@@ -1,5 +1,5 @@
 {
-  "codeCommit": "d81f35cc2ee8604305b12af6b6bb33c74eb72efb",
+  "codeCommit": "a160412e2fa7f4d34b04bdacb7e372a8bc1e4485",
   "baseCommit": "6544183a2c7aa4de4bf2993798fafd2571e7a957",
   "sourceDirtyAtCapture": [],
   "builds": {
@@ -11,7 +11,7 @@
       }
     },
     "after": {
-      "commit": "d81f35cc2ee8604305b12af6b6bb33c74eb72efb",
+      "commit": "a160412e2fa7f4d34b04bdacb7e372a8bc1e4485",
       "package": {
         "sha256": "87b6f2e66bdbaa6f007e2fd64586dc01abecc3bd3b342420d12d96c117a8ba50",
         "files": 83
@@ -57,7 +57,7 @@
       ],
       "before": "shots/before/matrix/kit-1024-dark-zh.png",
       "after": "shots/after/matrix/kit-1024-dark-zh.png",
-      "note": "Kit gallery matrix (B4 entries: Dialog/AlertDialog/Sheet/Tooltip/DropdownMenu/ContextMenu/MenuSeparator/Command) at 1024 dark zh; before/after differ in all 8 gallery cells.",
+      "note": "Kit gallery matrix at 1024 dark zh (B4 entries Dialog/AlertDialog/Sheet/Tooltip/DropdownMenu/ContextMenu/MenuSeparator/Command); before/after differ only in the gallery header status/dock counts (246→242 and 100→96), not in all 8 component cards — the per-component open states are the kit-<id> shots.",
       "registrant": "wedge1",
       "date": "2026-12-21"
     },
@@ -398,6 +398,13 @@
       "date": "2026-12-21"
     },
     {
+      "file": "web/src/screens/books/groups-ledger.web.test.tsx",
+      "type": "type 1",
+      "proof": "Test/harness only (B4 TUI/selector migration or the sg-v2.1.0 single-construction probe); no product pixels.",
+      "registrant": "wedge1",
+      "date": "2026-12-21"
+    },
+    {
       "file": "web/src/screens/books/groups.tsx",
       "type": "type 2",
       "proof": "Closed-state matrix identity pair is byte-identical (shots/before/matrix/identity-1024-dark-zh.png == shots/after/matrix/identity-1024-dark-zh.png): the changed block is an overlay that only renders when open. Its open surface is captured by the B4 specials/kit cards (the component's open state) and pinned by the B4 TUI suite.",
@@ -651,826 +658,6 @@
     }
   ],
   "assertions": [
-    {
-      "name": "special palette 390 light: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"command-palette\"]"
-    },
-    {
-      "name": "special palette-typing 390 light: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"command-palette\"]"
-    },
-    {
-      "name": "special palette-empty 390 light: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"command-palette\"]"
-    },
-    {
-      "name": "special alert-dialog-confirm 390 light: open state rendered",
-      "pass": true,
-      "detail": "删除这个会话"
-    },
-    {
-      "name": "special board-new-task-sheet 390 light: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"board-new-task-sheet\"]"
-    },
-    {
-      "name": "special board-filters-sheet 390 light: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"board-filter-sheet-body\"]"
-    },
-    {
-      "name": "special provider-add-dialog 390 light: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"provider-add-dialog\"]"
-    },
-    {
-      "name": "special model-picker 390 light: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"session-model-picker\"]"
-    },
-    {
-      "name": "special palette 390 dark: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"command-palette\"]"
-    },
-    {
-      "name": "special palette-typing 390 dark: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"command-palette\"]"
-    },
-    {
-      "name": "special palette-empty 390 dark: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"command-palette\"]"
-    },
-    {
-      "name": "special alert-dialog-confirm 390 dark: open state rendered",
-      "pass": true,
-      "detail": "删除这个会话"
-    },
-    {
-      "name": "special board-new-task-sheet 390 dark: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"board-new-task-sheet\"]"
-    },
-    {
-      "name": "special board-filters-sheet 390 dark: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"board-filter-sheet-body\"]"
-    },
-    {
-      "name": "special provider-add-dialog 390 dark: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"provider-add-dialog\"]"
-    },
-    {
-      "name": "special model-picker 390 dark: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"session-model-picker\"]"
-    },
-    {
-      "name": "special palette 768 light: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"command-palette\"]"
-    },
-    {
-      "name": "special palette-typing 768 light: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"command-palette\"]"
-    },
-    {
-      "name": "special palette-empty 768 light: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"command-palette\"]"
-    },
-    {
-      "name": "special alert-dialog-confirm 768 light: open state rendered",
-      "pass": true,
-      "detail": "删除这个会话"
-    },
-    {
-      "name": "special notifications-dialog 768 light: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"notifications-panel\"]"
-    },
-    {
-      "name": "special sound-menu 768 light: open state rendered",
-      "pass": true,
-      "detail": "声音设置"
-    },
-    {
-      "name": "special sound-settings-dialog 768 light: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"sound-settings\"]"
-    },
-    {
-      "name": "special board-new-task-sheet 768 light: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"board-new-task-sheet\"]"
-    },
-    {
-      "name": "special board-filters-sheet 768 light: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"board-filter-sheet-body\"]"
-    },
-    {
-      "name": "special provider-add-dialog 768 light: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"provider-add-dialog\"]"
-    },
-    {
-      "name": "special model-picker 768 light: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"session-model-picker\"]"
-    },
-    {
-      "name": "special palette 768 dark: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"command-palette\"]"
-    },
-    {
-      "name": "special palette-typing 768 dark: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"command-palette\"]"
-    },
-    {
-      "name": "special palette-empty 768 dark: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"command-palette\"]"
-    },
-    {
-      "name": "special alert-dialog-confirm 768 dark: open state rendered",
-      "pass": true,
-      "detail": "删除这个会话"
-    },
-    {
-      "name": "special notifications-dialog 768 dark: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"notifications-panel\"]"
-    },
-    {
-      "name": "special sound-menu 768 dark: open state rendered",
-      "pass": true,
-      "detail": "声音设置"
-    },
-    {
-      "name": "special sound-settings-dialog 768 dark: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"sound-settings\"]"
-    },
-    {
-      "name": "special board-new-task-sheet 768 dark: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"board-new-task-sheet\"]"
-    },
-    {
-      "name": "special board-filters-sheet 768 dark: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"board-filter-sheet-body\"]"
-    },
-    {
-      "name": "special provider-add-dialog 768 dark: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"provider-add-dialog\"]"
-    },
-    {
-      "name": "special model-picker 768 dark: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"session-model-picker\"]"
-    },
-    {
-      "name": "special palette 1024 light: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"command-palette\"]"
-    },
-    {
-      "name": "special palette-typing 1024 light: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"command-palette\"]"
-    },
-    {
-      "name": "special palette-empty 1024 light: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"command-palette\"]"
-    },
-    {
-      "name": "special alert-dialog-confirm 1024 light: open state rendered",
-      "pass": true,
-      "detail": "删除这个会话"
-    },
-    {
-      "name": "special notifications-dialog 1024 light: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"notifications-panel\"]"
-    },
-    {
-      "name": "special sound-menu 1024 light: open state rendered",
-      "pass": true,
-      "detail": "声音设置"
-    },
-    {
-      "name": "special sound-settings-dialog 1024 light: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"sound-settings\"]"
-    },
-    {
-      "name": "special board-new-task-sheet 1024 light: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"board-new-task-sheet\"]"
-    },
-    {
-      "name": "special board-filters-sheet 1024 light: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"board-filter-sheet-body\"]"
-    },
-    {
-      "name": "special provider-add-dialog 1024 light: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"provider-add-dialog\"]"
-    },
-    {
-      "name": "special model-picker 1024 light: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"session-model-picker\"]"
-    },
-    {
-      "name": "special palette 1024 dark: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"command-palette\"]"
-    },
-    {
-      "name": "special palette-typing 1024 dark: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"command-palette\"]"
-    },
-    {
-      "name": "special palette-empty 1024 dark: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"command-palette\"]"
-    },
-    {
-      "name": "special alert-dialog-confirm 1024 dark: open state rendered",
-      "pass": true,
-      "detail": "删除这个会话"
-    },
-    {
-      "name": "special notifications-dialog 1024 dark: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"notifications-panel\"]"
-    },
-    {
-      "name": "special sound-menu 1024 dark: open state rendered",
-      "pass": true,
-      "detail": "声音设置"
-    },
-    {
-      "name": "special sound-settings-dialog 1024 dark: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"sound-settings\"]"
-    },
-    {
-      "name": "special board-new-task-sheet 1024 dark: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"board-new-task-sheet\"]"
-    },
-    {
-      "name": "special board-filters-sheet 1024 dark: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"board-filter-sheet-body\"]"
-    },
-    {
-      "name": "special provider-add-dialog 1024 dark: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"provider-add-dialog\"]"
-    },
-    {
-      "name": "special model-picker 1024 dark: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"session-model-picker\"]"
-    },
-    {
-      "name": "special palette 1440 light: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"command-palette\"]"
-    },
-    {
-      "name": "special palette-typing 1440 light: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"command-palette\"]"
-    },
-    {
-      "name": "special palette-empty 1440 light: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"command-palette\"]"
-    },
-    {
-      "name": "special alert-dialog-confirm 1440 light: open state rendered",
-      "pass": true,
-      "detail": "删除这个会话"
-    },
-    {
-      "name": "special notifications-dialog 1440 light: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"notifications-panel\"]"
-    },
-    {
-      "name": "special sound-menu 1440 light: open state rendered",
-      "pass": true,
-      "detail": "声音设置"
-    },
-    {
-      "name": "special sound-settings-dialog 1440 light: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"sound-settings\"]"
-    },
-    {
-      "name": "special board-new-task-sheet 1440 light: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"board-new-task-sheet\"]"
-    },
-    {
-      "name": "special board-filters-sheet 1440 light: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"board-filter-sheet-body\"]"
-    },
-    {
-      "name": "special provider-add-dialog 1440 light: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"provider-add-dialog\"]"
-    },
-    {
-      "name": "special model-picker 1440 light: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"session-model-picker\"]"
-    },
-    {
-      "name": "special palette 1440 dark: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"command-palette\"]"
-    },
-    {
-      "name": "special palette-typing 1440 dark: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"command-palette\"]"
-    },
-    {
-      "name": "special palette-empty 1440 dark: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"command-palette\"]"
-    },
-    {
-      "name": "special alert-dialog-confirm 1440 dark: open state rendered",
-      "pass": true,
-      "detail": "删除这个会话"
-    },
-    {
-      "name": "special notifications-dialog 1440 dark: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"notifications-panel\"]"
-    },
-    {
-      "name": "special sound-menu 1440 dark: open state rendered",
-      "pass": true,
-      "detail": "声音设置"
-    },
-    {
-      "name": "special sound-settings-dialog 1440 dark: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"sound-settings\"]"
-    },
-    {
-      "name": "special board-new-task-sheet 1440 dark: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"board-new-task-sheet\"]"
-    },
-    {
-      "name": "special board-filters-sheet 1440 dark: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"board-filter-sheet-body\"]"
-    },
-    {
-      "name": "special provider-add-dialog 1440 dark: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"provider-add-dialog\"]"
-    },
-    {
-      "name": "special model-picker 1440 dark: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"session-model-picker\"]"
-    },
-    {
-      "name": "special palette 390 light: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"command-palette\"]"
-    },
-    {
-      "name": "special palette-typing 390 light: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"command-palette\"]"
-    },
-    {
-      "name": "special palette-empty 390 light: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"command-palette\"]"
-    },
-    {
-      "name": "special alert-dialog-confirm 390 light: open state rendered",
-      "pass": true,
-      "detail": "删除这个会话"
-    },
-    {
-      "name": "special board-new-task-sheet 390 light: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"board-new-task-sheet\"]"
-    },
-    {
-      "name": "special board-filters-sheet 390 light: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"board-filter-sheet-body\"]"
-    },
-    {
-      "name": "special provider-add-dialog 390 light: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"provider-add-dialog\"]"
-    },
-    {
-      "name": "special model-picker 390 light: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"session-model-picker\"]"
-    },
-    {
-      "name": "special palette 390 dark: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"command-palette\"]"
-    },
-    {
-      "name": "special palette-typing 390 dark: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"command-palette\"]"
-    },
-    {
-      "name": "special palette-empty 390 dark: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"command-palette\"]"
-    },
-    {
-      "name": "special alert-dialog-confirm 390 dark: open state rendered",
-      "pass": true,
-      "detail": "删除这个会话"
-    },
-    {
-      "name": "special board-new-task-sheet 390 dark: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"board-new-task-sheet\"]"
-    },
-    {
-      "name": "special board-filters-sheet 390 dark: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"board-filter-sheet-body\"]"
-    },
-    {
-      "name": "special provider-add-dialog 390 dark: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"provider-add-dialog\"]"
-    },
-    {
-      "name": "special model-picker 390 dark: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"session-model-picker\"]"
-    },
-    {
-      "name": "special palette 768 light: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"command-palette\"]"
-    },
-    {
-      "name": "special palette-typing 768 light: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"command-palette\"]"
-    },
-    {
-      "name": "special palette-empty 768 light: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"command-palette\"]"
-    },
-    {
-      "name": "special alert-dialog-confirm 768 light: open state rendered",
-      "pass": true,
-      "detail": "删除这个会话"
-    },
-    {
-      "name": "special notifications-dialog 768 light: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"notifications-panel\"]"
-    },
-    {
-      "name": "special sound-menu 768 light: open state rendered",
-      "pass": true,
-      "detail": "声音设置"
-    },
-    {
-      "name": "special sound-settings-dialog 768 light: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"sound-settings\"]"
-    },
-    {
-      "name": "special board-new-task-sheet 768 light: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"board-new-task-sheet\"]"
-    },
-    {
-      "name": "special board-filters-sheet 768 light: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"board-filter-sheet-body\"]"
-    },
-    {
-      "name": "special provider-add-dialog 768 light: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"provider-add-dialog\"]"
-    },
-    {
-      "name": "special model-picker 768 light: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"session-model-picker\"]"
-    },
-    {
-      "name": "special palette 768 dark: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"command-palette\"]"
-    },
-    {
-      "name": "special palette-typing 768 dark: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"command-palette\"]"
-    },
-    {
-      "name": "special palette-empty 768 dark: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"command-palette\"]"
-    },
-    {
-      "name": "special alert-dialog-confirm 768 dark: open state rendered",
-      "pass": true,
-      "detail": "删除这个会话"
-    },
-    {
-      "name": "special notifications-dialog 768 dark: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"notifications-panel\"]"
-    },
-    {
-      "name": "special sound-menu 768 dark: open state rendered",
-      "pass": true,
-      "detail": "声音设置"
-    },
-    {
-      "name": "special sound-settings-dialog 768 dark: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"sound-settings\"]"
-    },
-    {
-      "name": "special board-new-task-sheet 768 dark: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"board-new-task-sheet\"]"
-    },
-    {
-      "name": "special board-filters-sheet 768 dark: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"board-filter-sheet-body\"]"
-    },
-    {
-      "name": "special provider-add-dialog 768 dark: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"provider-add-dialog\"]"
-    },
-    {
-      "name": "special model-picker 768 dark: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"session-model-picker\"]"
-    },
-    {
-      "name": "special palette 1024 light: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"command-palette\"]"
-    },
-    {
-      "name": "special palette-typing 1024 light: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"command-palette\"]"
-    },
-    {
-      "name": "special palette-empty 1024 light: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"command-palette\"]"
-    },
-    {
-      "name": "special alert-dialog-confirm 1024 light: open state rendered",
-      "pass": true,
-      "detail": "删除这个会话"
-    },
-    {
-      "name": "special notifications-dialog 1024 light: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"notifications-panel\"]"
-    },
-    {
-      "name": "special sound-menu 1024 light: open state rendered",
-      "pass": true,
-      "detail": "声音设置"
-    },
-    {
-      "name": "special sound-settings-dialog 1024 light: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"sound-settings\"]"
-    },
-    {
-      "name": "special board-new-task-sheet 1024 light: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"board-new-task-sheet\"]"
-    },
-    {
-      "name": "special board-filters-sheet 1024 light: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"board-filter-sheet-body\"]"
-    },
-    {
-      "name": "special provider-add-dialog 1024 light: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"provider-add-dialog\"]"
-    },
-    {
-      "name": "special model-picker 1024 light: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"session-model-picker\"]"
-    },
-    {
-      "name": "special palette 1024 dark: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"command-palette\"]"
-    },
-    {
-      "name": "special palette-typing 1024 dark: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"command-palette\"]"
-    },
-    {
-      "name": "special palette-empty 1024 dark: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"command-palette\"]"
-    },
-    {
-      "name": "special alert-dialog-confirm 1024 dark: open state rendered",
-      "pass": true,
-      "detail": "删除这个会话"
-    },
-    {
-      "name": "special notifications-dialog 1024 dark: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"notifications-panel\"]"
-    },
-    {
-      "name": "special sound-menu 1024 dark: open state rendered",
-      "pass": true,
-      "detail": "声音设置"
-    },
-    {
-      "name": "special sound-settings-dialog 1024 dark: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"sound-settings\"]"
-    },
-    {
-      "name": "special board-new-task-sheet 1024 dark: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"board-new-task-sheet\"]"
-    },
-    {
-      "name": "special board-filters-sheet 1024 dark: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"board-filter-sheet-body\"]"
-    },
-    {
-      "name": "special provider-add-dialog 1024 dark: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"provider-add-dialog\"]"
-    },
-    {
-      "name": "special model-picker 1024 dark: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"session-model-picker\"]"
-    },
-    {
-      "name": "special palette 1440 light: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"command-palette\"]"
-    },
-    {
-      "name": "special palette-typing 1440 light: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"command-palette\"]"
-    },
-    {
-      "name": "special palette-empty 1440 light: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"command-palette\"]"
-    },
-    {
-      "name": "special alert-dialog-confirm 1440 light: open state rendered",
-      "pass": true,
-      "detail": "删除这个会话"
-    },
-    {
-      "name": "special notifications-dialog 1440 light: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"notifications-panel\"]"
-    },
-    {
-      "name": "special sound-menu 1440 light: open state rendered",
-      "pass": true,
-      "detail": "声音设置"
-    },
-    {
-      "name": "special sound-settings-dialog 1440 light: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"sound-settings\"]"
-    },
-    {
-      "name": "special board-new-task-sheet 1440 light: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"board-new-task-sheet\"]"
-    },
-    {
-      "name": "special board-filters-sheet 1440 light: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"board-filter-sheet-body\"]"
-    },
-    {
-      "name": "special provider-add-dialog 1440 light: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"provider-add-dialog\"]"
-    },
-    {
-      "name": "special model-picker 1440 light: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"session-model-picker\"]"
-    },
-    {
-      "name": "special palette 1440 dark: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"command-palette\"]"
-    },
-    {
-      "name": "special palette-typing 1440 dark: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"command-palette\"]"
-    },
-    {
-      "name": "special palette-empty 1440 dark: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"command-palette\"]"
-    },
-    {
-      "name": "special alert-dialog-confirm 1440 dark: open state rendered",
-      "pass": true,
-      "detail": "删除这个会话"
-    },
-    {
-      "name": "special notifications-dialog 1440 dark: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"notifications-panel\"]"
-    },
-    {
-      "name": "special sound-menu 1440 dark: open state rendered",
-      "pass": true,
-      "detail": "声音设置"
-    },
-    {
-      "name": "special sound-settings-dialog 1440 dark: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"sound-settings\"]"
-    },
-    {
-      "name": "special board-new-task-sheet 1440 dark: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"board-new-task-sheet\"]"
-    },
-    {
-      "name": "special board-filters-sheet 1440 dark: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"board-filter-sheet-body\"]"
-    },
-    {
-      "name": "special provider-add-dialog 1440 dark: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"provider-add-dialog\"]"
-    },
-    {
-      "name": "special model-picker 1440 dark: open state rendered",
-      "pass": true,
-      "detail": "[data-testid=\"session-model-picker\"]"
-    },
     {
       "name": "before/workspace/390/light/zh: screen rendered with body text",
       "pass": true,
@@ -5032,6 +4219,11 @@
       "detail": "kit=true galleryTitle=true"
     },
     {
+      "name": "special palette 390 light: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"command-palette\"]"
+    },
+    {
       "name": "before/special-palette/390/light/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=312 lang=zh-CN"
@@ -5067,6 +4259,11 @@
       "detail": "palette=true"
     },
     {
+      "name": "special palette-typing 390 light: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"command-palette\"]"
+    },
+    {
       "name": "before/special-palette-typing/390/light/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=186 lang=zh-CN"
@@ -5095,6 +4292,11 @@
       "name": "before/special-palette-typing/390/light/zh: 390 uses mobile nav and hides sidebar",
       "pass": true,
       "detail": "mobile=true sidebar=false"
+    },
+    {
+      "name": "special palette-empty 390 light: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"command-palette\"]"
     },
     {
       "name": "before/special-palette-empty/390/light/zh: screen rendered with body text",
@@ -5127,6 +4329,11 @@
       "detail": "mobile=true sidebar=false"
     },
     {
+      "name": "special alert-dialog-confirm 390 light: open state rendered",
+      "pass": true,
+      "detail": "删除这个会话"
+    },
+    {
       "name": "before/special-alert-dialog-confirm/390/light/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=6622 lang=en"
@@ -5135,6 +4342,11 @@
       "name": "before/special-alert-dialog-confirm/390/light/zh: preview canvas mounted",
       "pass": true,
       "detail": "canvas=true"
+    },
+    {
+      "name": "special board-new-task-sheet 390 light: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"board-new-task-sheet\"]"
     },
     {
       "name": "before/special-board-new-task-sheet/390/light/zh: screen rendered with body text",
@@ -5167,6 +4379,11 @@
       "detail": "mobile=true sidebar=false"
     },
     {
+      "name": "special board-filters-sheet 390 light: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"board-filter-sheet-body\"]"
+    },
+    {
       "name": "before/special-board-filters-sheet/390/light/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=588 lang=zh-CN"
@@ -5195,6 +4412,11 @@
       "name": "before/special-board-filters-sheet/390/light/zh: 390 uses mobile nav and hides sidebar",
       "pass": true,
       "detail": "mobile=true sidebar=false"
+    },
+    {
+      "name": "special provider-add-dialog 390 light: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"provider-add-dialog\"]"
     },
     {
       "name": "before/special-provider-add-dialog/390/light/zh: screen rendered with body text",
@@ -5227,6 +4449,11 @@
       "detail": "mobile=true sidebar=false"
     },
     {
+      "name": "special model-picker 390 light: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"session-model-picker\"]"
+    },
+    {
       "name": "before/special-model-picker/390/light/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=803 lang=zh-CN"
@@ -5255,6 +4482,11 @@
       "name": "before/special-model-picker/390/light/zh: 390 uses mobile nav and hides sidebar",
       "pass": true,
       "detail": "mobile=true sidebar=false"
+    },
+    {
+      "name": "special palette 390 dark: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"command-palette\"]"
     },
     {
       "name": "before/special-palette/390/dark/zh: screen rendered with body text",
@@ -5292,6 +4524,11 @@
       "detail": "palette=true"
     },
     {
+      "name": "special palette-typing 390 dark: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"command-palette\"]"
+    },
+    {
       "name": "before/special-palette-typing/390/dark/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=186 lang=zh-CN"
@@ -5320,6 +4557,11 @@
       "name": "before/special-palette-typing/390/dark/zh: 390 uses mobile nav and hides sidebar",
       "pass": true,
       "detail": "mobile=true sidebar=false"
+    },
+    {
+      "name": "special palette-empty 390 dark: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"command-palette\"]"
     },
     {
       "name": "before/special-palette-empty/390/dark/zh: screen rendered with body text",
@@ -5352,6 +4594,11 @@
       "detail": "mobile=true sidebar=false"
     },
     {
+      "name": "special alert-dialog-confirm 390 dark: open state rendered",
+      "pass": true,
+      "detail": "删除这个会话"
+    },
+    {
       "name": "before/special-alert-dialog-confirm/390/dark/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=6620 lang=en"
@@ -5360,6 +4607,11 @@
       "name": "before/special-alert-dialog-confirm/390/dark/zh: preview canvas mounted",
       "pass": true,
       "detail": "canvas=true"
+    },
+    {
+      "name": "special board-new-task-sheet 390 dark: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"board-new-task-sheet\"]"
     },
     {
       "name": "before/special-board-new-task-sheet/390/dark/zh: screen rendered with body text",
@@ -5392,6 +4644,11 @@
       "detail": "mobile=true sidebar=false"
     },
     {
+      "name": "special board-filters-sheet 390 dark: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"board-filter-sheet-body\"]"
+    },
+    {
       "name": "before/special-board-filters-sheet/390/dark/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=588 lang=zh-CN"
@@ -5420,6 +4677,11 @@
       "name": "before/special-board-filters-sheet/390/dark/zh: 390 uses mobile nav and hides sidebar",
       "pass": true,
       "detail": "mobile=true sidebar=false"
+    },
+    {
+      "name": "special provider-add-dialog 390 dark: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"provider-add-dialog\"]"
     },
     {
       "name": "before/special-provider-add-dialog/390/dark/zh: screen rendered with body text",
@@ -5452,6 +4714,11 @@
       "detail": "mobile=true sidebar=false"
     },
     {
+      "name": "special model-picker 390 dark: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"session-model-picker\"]"
+    },
+    {
       "name": "before/special-model-picker/390/dark/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=803 lang=zh-CN"
@@ -5480,6 +4747,11 @@
       "name": "before/special-model-picker/390/dark/zh: 390 uses mobile nav and hides sidebar",
       "pass": true,
       "detail": "mobile=true sidebar=false"
+    },
+    {
+      "name": "special palette 768 light: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"command-palette\"]"
     },
     {
       "name": "before/special-palette/768/light/zh: screen rendered with body text",
@@ -5517,6 +4789,11 @@
       "detail": "palette=true"
     },
     {
+      "name": "special palette-typing 768 light: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"command-palette\"]"
+    },
+    {
       "name": "before/special-palette-typing/768/light/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=287 lang=zh-CN"
@@ -5545,6 +4822,11 @@
       "name": "before/special-palette-typing/768/light/zh: desktop keeps NativeShell sidebar and no mobile nav",
       "pass": true,
       "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "special palette-empty 768 light: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"command-palette\"]"
     },
     {
       "name": "before/special-palette-empty/768/light/zh: screen rendered with body text",
@@ -5577,6 +4859,11 @@
       "detail": "sidebar=true mobile=false"
     },
     {
+      "name": "special alert-dialog-confirm 768 light: open state rendered",
+      "pass": true,
+      "detail": "删除这个会话"
+    },
+    {
       "name": "before/special-alert-dialog-confirm/768/light/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=6649 lang=en"
@@ -5585,6 +4872,11 @@
       "name": "before/special-alert-dialog-confirm/768/light/zh: preview canvas mounted",
       "pass": true,
       "detail": "canvas=true"
+    },
+    {
+      "name": "special notifications-dialog 768 light: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"notifications-panel\"]"
     },
     {
       "name": "before/special-notifications-dialog/768/light/zh: screen rendered with body text",
@@ -5617,6 +4909,11 @@
       "detail": "sidebar=true mobile=false"
     },
     {
+      "name": "special sound-menu 768 light: open state rendered",
+      "pass": true,
+      "detail": "声音设置"
+    },
+    {
       "name": "before/special-sound-menu/768/light/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=290 lang=zh-CN"
@@ -5645,6 +4942,11 @@
       "name": "before/special-sound-menu/768/light/zh: desktop keeps NativeShell sidebar and no mobile nav",
       "pass": true,
       "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "special sound-settings-dialog 768 light: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"sound-settings\"]"
     },
     {
       "name": "before/special-sound-settings-dialog/768/light/zh: screen rendered with body text",
@@ -5677,6 +4979,11 @@
       "detail": "sidebar=true mobile=false"
     },
     {
+      "name": "special board-new-task-sheet 768 light: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"board-new-task-sheet\"]"
+    },
+    {
       "name": "before/special-board-new-task-sheet/768/light/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=748 lang=zh-CN"
@@ -5705,6 +5012,11 @@
       "name": "before/special-board-new-task-sheet/768/light/zh: desktop keeps NativeShell sidebar and no mobile nav",
       "pass": true,
       "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "special board-filters-sheet 768 light: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"board-filter-sheet-body\"]"
     },
     {
       "name": "before/special-board-filters-sheet/768/light/zh: screen rendered with body text",
@@ -5737,6 +5049,11 @@
       "detail": "sidebar=true mobile=false"
     },
     {
+      "name": "special provider-add-dialog 768 light: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"provider-add-dialog\"]"
+    },
+    {
       "name": "before/special-provider-add-dialog/768/light/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=1963 lang=zh-CN"
@@ -5767,6 +5084,11 @@
       "detail": "sidebar=true mobile=false"
     },
     {
+      "name": "special model-picker 768 light: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"session-model-picker\"]"
+    },
+    {
       "name": "before/special-model-picker/768/light/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=1156 lang=zh-CN"
@@ -5795,6 +5117,11 @@
       "name": "before/special-model-picker/768/light/zh: desktop keeps NativeShell sidebar and no mobile nav",
       "pass": true,
       "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "special palette 768 dark: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"command-palette\"]"
     },
     {
       "name": "before/special-palette/768/dark/zh: screen rendered with body text",
@@ -5832,6 +5159,11 @@
       "detail": "palette=true"
     },
     {
+      "name": "special palette-typing 768 dark: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"command-palette\"]"
+    },
+    {
       "name": "before/special-palette-typing/768/dark/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=287 lang=zh-CN"
@@ -5860,6 +5192,11 @@
       "name": "before/special-palette-typing/768/dark/zh: desktop keeps NativeShell sidebar and no mobile nav",
       "pass": true,
       "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "special palette-empty 768 dark: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"command-palette\"]"
     },
     {
       "name": "before/special-palette-empty/768/dark/zh: screen rendered with body text",
@@ -5892,6 +5229,11 @@
       "detail": "sidebar=true mobile=false"
     },
     {
+      "name": "special alert-dialog-confirm 768 dark: open state rendered",
+      "pass": true,
+      "detail": "删除这个会话"
+    },
+    {
       "name": "before/special-alert-dialog-confirm/768/dark/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=6647 lang=en"
@@ -5900,6 +5242,11 @@
       "name": "before/special-alert-dialog-confirm/768/dark/zh: preview canvas mounted",
       "pass": true,
       "detail": "canvas=true"
+    },
+    {
+      "name": "special notifications-dialog 768 dark: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"notifications-panel\"]"
     },
     {
       "name": "before/special-notifications-dialog/768/dark/zh: screen rendered with body text",
@@ -5932,6 +5279,11 @@
       "detail": "sidebar=true mobile=false"
     },
     {
+      "name": "special sound-menu 768 dark: open state rendered",
+      "pass": true,
+      "detail": "声音设置"
+    },
+    {
       "name": "before/special-sound-menu/768/dark/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=290 lang=zh-CN"
@@ -5960,6 +5312,11 @@
       "name": "before/special-sound-menu/768/dark/zh: desktop keeps NativeShell sidebar and no mobile nav",
       "pass": true,
       "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "special sound-settings-dialog 768 dark: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"sound-settings\"]"
     },
     {
       "name": "before/special-sound-settings-dialog/768/dark/zh: screen rendered with body text",
@@ -5992,6 +5349,11 @@
       "detail": "sidebar=true mobile=false"
     },
     {
+      "name": "special board-new-task-sheet 768 dark: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"board-new-task-sheet\"]"
+    },
+    {
       "name": "before/special-board-new-task-sheet/768/dark/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=748 lang=zh-CN"
@@ -6020,6 +5382,11 @@
       "name": "before/special-board-new-task-sheet/768/dark/zh: desktop keeps NativeShell sidebar and no mobile nav",
       "pass": true,
       "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "special board-filters-sheet 768 dark: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"board-filter-sheet-body\"]"
     },
     {
       "name": "before/special-board-filters-sheet/768/dark/zh: screen rendered with body text",
@@ -6052,6 +5419,11 @@
       "detail": "sidebar=true mobile=false"
     },
     {
+      "name": "special provider-add-dialog 768 dark: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"provider-add-dialog\"]"
+    },
+    {
       "name": "before/special-provider-add-dialog/768/dark/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=1963 lang=zh-CN"
@@ -6082,6 +5454,11 @@
       "detail": "sidebar=true mobile=false"
     },
     {
+      "name": "special model-picker 768 dark: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"session-model-picker\"]"
+    },
+    {
       "name": "before/special-model-picker/768/dark/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=1156 lang=zh-CN"
@@ -6110,6 +5487,11 @@
       "name": "before/special-model-picker/768/dark/zh: desktop keeps NativeShell sidebar and no mobile nav",
       "pass": true,
       "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "special palette 1024 light: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"command-palette\"]"
     },
     {
       "name": "before/special-palette/1024/light/zh: screen rendered with body text",
@@ -6147,6 +5529,11 @@
       "detail": "palette=true"
     },
     {
+      "name": "special palette-typing 1024 light: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"command-palette\"]"
+    },
+    {
       "name": "before/special-palette-typing/1024/light/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=283 lang=zh-CN"
@@ -6175,6 +5562,11 @@
       "name": "before/special-palette-typing/1024/light/zh: desktop keeps NativeShell sidebar and no mobile nav",
       "pass": true,
       "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "special palette-empty 1024 light: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"command-palette\"]"
     },
     {
       "name": "before/special-palette-empty/1024/light/zh: screen rendered with body text",
@@ -6207,6 +5599,11 @@
       "detail": "sidebar=true mobile=false"
     },
     {
+      "name": "special alert-dialog-confirm 1024 light: open state rendered",
+      "pass": true,
+      "detail": "删除这个会话"
+    },
+    {
       "name": "before/special-alert-dialog-confirm/1024/light/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=7012 lang=en"
@@ -6215,6 +5612,11 @@
       "name": "before/special-alert-dialog-confirm/1024/light/zh: preview canvas mounted",
       "pass": true,
       "detail": "canvas=true"
+    },
+    {
+      "name": "special notifications-dialog 1024 light: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"notifications-panel\"]"
     },
     {
       "name": "before/special-notifications-dialog/1024/light/zh: screen rendered with body text",
@@ -6247,6 +5649,11 @@
       "detail": "sidebar=true mobile=false"
     },
     {
+      "name": "special sound-menu 1024 light: open state rendered",
+      "pass": true,
+      "detail": "声音设置"
+    },
+    {
       "name": "before/special-sound-menu/1024/light/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=286 lang=zh-CN"
@@ -6275,6 +5682,11 @@
       "name": "before/special-sound-menu/1024/light/zh: desktop keeps NativeShell sidebar and no mobile nav",
       "pass": true,
       "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "special sound-settings-dialog 1024 light: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"sound-settings\"]"
     },
     {
       "name": "before/special-sound-settings-dialog/1024/light/zh: screen rendered with body text",
@@ -6307,6 +5719,11 @@
       "detail": "sidebar=true mobile=false"
     },
     {
+      "name": "special board-new-task-sheet 1024 light: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"board-new-task-sheet\"]"
+    },
+    {
       "name": "before/special-board-new-task-sheet/1024/light/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=748 lang=zh-CN"
@@ -6335,6 +5752,11 @@
       "name": "before/special-board-new-task-sheet/1024/light/zh: desktop keeps NativeShell sidebar and no mobile nav",
       "pass": true,
       "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "special board-filters-sheet 1024 light: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"board-filter-sheet-body\"]"
     },
     {
       "name": "before/special-board-filters-sheet/1024/light/zh: screen rendered with body text",
@@ -6367,6 +5789,11 @@
       "detail": "sidebar=true mobile=false"
     },
     {
+      "name": "special provider-add-dialog 1024 light: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"provider-add-dialog\"]"
+    },
+    {
       "name": "before/special-provider-add-dialog/1024/light/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=1978 lang=zh-CN"
@@ -6397,6 +5824,11 @@
       "detail": "sidebar=true mobile=false"
     },
     {
+      "name": "special model-picker 1024 light: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"session-model-picker\"]"
+    },
+    {
       "name": "before/special-model-picker/1024/light/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=1188 lang=zh-CN"
@@ -6425,6 +5857,11 @@
       "name": "before/special-model-picker/1024/light/zh: desktop keeps NativeShell sidebar and no mobile nav",
       "pass": true,
       "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "special palette 1024 dark: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"command-palette\"]"
     },
     {
       "name": "before/special-palette/1024/dark/zh: screen rendered with body text",
@@ -6462,6 +5899,11 @@
       "detail": "palette=true"
     },
     {
+      "name": "special palette-typing 1024 dark: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"command-palette\"]"
+    },
+    {
       "name": "before/special-palette-typing/1024/dark/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=283 lang=zh-CN"
@@ -6490,6 +5932,11 @@
       "name": "before/special-palette-typing/1024/dark/zh: desktop keeps NativeShell sidebar and no mobile nav",
       "pass": true,
       "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "special palette-empty 1024 dark: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"command-palette\"]"
     },
     {
       "name": "before/special-palette-empty/1024/dark/zh: screen rendered with body text",
@@ -6522,6 +5969,11 @@
       "detail": "sidebar=true mobile=false"
     },
     {
+      "name": "special alert-dialog-confirm 1024 dark: open state rendered",
+      "pass": true,
+      "detail": "删除这个会话"
+    },
+    {
       "name": "before/special-alert-dialog-confirm/1024/dark/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=7010 lang=en"
@@ -6530,6 +5982,11 @@
       "name": "before/special-alert-dialog-confirm/1024/dark/zh: preview canvas mounted",
       "pass": true,
       "detail": "canvas=true"
+    },
+    {
+      "name": "special notifications-dialog 1024 dark: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"notifications-panel\"]"
     },
     {
       "name": "before/special-notifications-dialog/1024/dark/zh: screen rendered with body text",
@@ -6562,6 +6019,11 @@
       "detail": "sidebar=true mobile=false"
     },
     {
+      "name": "special sound-menu 1024 dark: open state rendered",
+      "pass": true,
+      "detail": "声音设置"
+    },
+    {
       "name": "before/special-sound-menu/1024/dark/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=286 lang=zh-CN"
@@ -6590,6 +6052,11 @@
       "name": "before/special-sound-menu/1024/dark/zh: desktop keeps NativeShell sidebar and no mobile nav",
       "pass": true,
       "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "special sound-settings-dialog 1024 dark: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"sound-settings\"]"
     },
     {
       "name": "before/special-sound-settings-dialog/1024/dark/zh: screen rendered with body text",
@@ -6622,6 +6089,11 @@
       "detail": "sidebar=true mobile=false"
     },
     {
+      "name": "special board-new-task-sheet 1024 dark: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"board-new-task-sheet\"]"
+    },
+    {
       "name": "before/special-board-new-task-sheet/1024/dark/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=748 lang=zh-CN"
@@ -6650,6 +6122,11 @@
       "name": "before/special-board-new-task-sheet/1024/dark/zh: desktop keeps NativeShell sidebar and no mobile nav",
       "pass": true,
       "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "special board-filters-sheet 1024 dark: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"board-filter-sheet-body\"]"
     },
     {
       "name": "before/special-board-filters-sheet/1024/dark/zh: screen rendered with body text",
@@ -6682,6 +6159,11 @@
       "detail": "sidebar=true mobile=false"
     },
     {
+      "name": "special provider-add-dialog 1024 dark: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"provider-add-dialog\"]"
+    },
+    {
       "name": "before/special-provider-add-dialog/1024/dark/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=1978 lang=zh-CN"
@@ -6712,6 +6194,11 @@
       "detail": "sidebar=true mobile=false"
     },
     {
+      "name": "special model-picker 1024 dark: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"session-model-picker\"]"
+    },
+    {
       "name": "before/special-model-picker/1024/dark/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=1188 lang=zh-CN"
@@ -6740,6 +6227,11 @@
       "name": "before/special-model-picker/1024/dark/zh: desktop keeps NativeShell sidebar and no mobile nav",
       "pass": true,
       "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "special palette 1440 light: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"command-palette\"]"
     },
     {
       "name": "before/special-palette/1440/light/zh: screen rendered with body text",
@@ -6777,6 +6269,11 @@
       "detail": "palette=true"
     },
     {
+      "name": "special palette-typing 1440 light: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"command-palette\"]"
+    },
+    {
       "name": "before/special-palette-typing/1440/light/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=283 lang=zh-CN"
@@ -6805,6 +6302,11 @@
       "name": "before/special-palette-typing/1440/light/zh: desktop keeps NativeShell sidebar and no mobile nav",
       "pass": true,
       "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "special palette-empty 1440 light: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"command-palette\"]"
     },
     {
       "name": "before/special-palette-empty/1440/light/zh: screen rendered with body text",
@@ -6837,6 +6339,11 @@
       "detail": "sidebar=true mobile=false"
     },
     {
+      "name": "special alert-dialog-confirm 1440 light: open state rendered",
+      "pass": true,
+      "detail": "删除这个会话"
+    },
+    {
       "name": "before/special-alert-dialog-confirm/1440/light/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=7012 lang=en"
@@ -6845,6 +6352,11 @@
       "name": "before/special-alert-dialog-confirm/1440/light/zh: preview canvas mounted",
       "pass": true,
       "detail": "canvas=true"
+    },
+    {
+      "name": "special notifications-dialog 1440 light: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"notifications-panel\"]"
     },
     {
       "name": "before/special-notifications-dialog/1440/light/zh: screen rendered with body text",
@@ -6877,6 +6389,11 @@
       "detail": "sidebar=true mobile=false"
     },
     {
+      "name": "special sound-menu 1440 light: open state rendered",
+      "pass": true,
+      "detail": "声音设置"
+    },
+    {
       "name": "before/special-sound-menu/1440/light/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=286 lang=zh-CN"
@@ -6905,6 +6422,11 @@
       "name": "before/special-sound-menu/1440/light/zh: desktop keeps NativeShell sidebar and no mobile nav",
       "pass": true,
       "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "special sound-settings-dialog 1440 light: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"sound-settings\"]"
     },
     {
       "name": "before/special-sound-settings-dialog/1440/light/zh: screen rendered with body text",
@@ -6937,6 +6459,11 @@
       "detail": "sidebar=true mobile=false"
     },
     {
+      "name": "special board-new-task-sheet 1440 light: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"board-new-task-sheet\"]"
+    },
+    {
       "name": "before/special-board-new-task-sheet/1440/light/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=748 lang=zh-CN"
@@ -6965,6 +6492,11 @@
       "name": "before/special-board-new-task-sheet/1440/light/zh: desktop keeps NativeShell sidebar and no mobile nav",
       "pass": true,
       "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "special board-filters-sheet 1440 light: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"board-filter-sheet-body\"]"
     },
     {
       "name": "before/special-board-filters-sheet/1440/light/zh: screen rendered with body text",
@@ -6997,6 +6529,11 @@
       "detail": "sidebar=true mobile=false"
     },
     {
+      "name": "special provider-add-dialog 1440 light: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"provider-add-dialog\"]"
+    },
+    {
       "name": "before/special-provider-add-dialog/1440/light/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=1978 lang=zh-CN"
@@ -7027,6 +6564,11 @@
       "detail": "sidebar=true mobile=false"
     },
     {
+      "name": "special model-picker 1440 light: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"session-model-picker\"]"
+    },
+    {
       "name": "before/special-model-picker/1440/light/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=1188 lang=zh-CN"
@@ -7055,6 +6597,11 @@
       "name": "before/special-model-picker/1440/light/zh: desktop keeps NativeShell sidebar and no mobile nav",
       "pass": true,
       "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "special palette 1440 dark: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"command-palette\"]"
     },
     {
       "name": "before/special-palette/1440/dark/zh: screen rendered with body text",
@@ -7092,6 +6639,11 @@
       "detail": "palette=true"
     },
     {
+      "name": "special palette-typing 1440 dark: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"command-palette\"]"
+    },
+    {
       "name": "before/special-palette-typing/1440/dark/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=283 lang=zh-CN"
@@ -7120,6 +6672,11 @@
       "name": "before/special-palette-typing/1440/dark/zh: desktop keeps NativeShell sidebar and no mobile nav",
       "pass": true,
       "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "special palette-empty 1440 dark: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"command-palette\"]"
     },
     {
       "name": "before/special-palette-empty/1440/dark/zh: screen rendered with body text",
@@ -7152,6 +6709,11 @@
       "detail": "sidebar=true mobile=false"
     },
     {
+      "name": "special alert-dialog-confirm 1440 dark: open state rendered",
+      "pass": true,
+      "detail": "删除这个会话"
+    },
+    {
       "name": "before/special-alert-dialog-confirm/1440/dark/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=7010 lang=en"
@@ -7160,6 +6722,11 @@
       "name": "before/special-alert-dialog-confirm/1440/dark/zh: preview canvas mounted",
       "pass": true,
       "detail": "canvas=true"
+    },
+    {
+      "name": "special notifications-dialog 1440 dark: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"notifications-panel\"]"
     },
     {
       "name": "before/special-notifications-dialog/1440/dark/zh: screen rendered with body text",
@@ -7192,6 +6759,11 @@
       "detail": "sidebar=true mobile=false"
     },
     {
+      "name": "special sound-menu 1440 dark: open state rendered",
+      "pass": true,
+      "detail": "声音设置"
+    },
+    {
       "name": "before/special-sound-menu/1440/dark/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=286 lang=zh-CN"
@@ -7220,6 +6792,11 @@
       "name": "before/special-sound-menu/1440/dark/zh: desktop keeps NativeShell sidebar and no mobile nav",
       "pass": true,
       "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "special sound-settings-dialog 1440 dark: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"sound-settings\"]"
     },
     {
       "name": "before/special-sound-settings-dialog/1440/dark/zh: screen rendered with body text",
@@ -7252,6 +6829,11 @@
       "detail": "sidebar=true mobile=false"
     },
     {
+      "name": "special board-new-task-sheet 1440 dark: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"board-new-task-sheet\"]"
+    },
+    {
       "name": "before/special-board-new-task-sheet/1440/dark/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=748 lang=zh-CN"
@@ -7280,6 +6862,11 @@
       "name": "before/special-board-new-task-sheet/1440/dark/zh: desktop keeps NativeShell sidebar and no mobile nav",
       "pass": true,
       "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "special board-filters-sheet 1440 dark: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"board-filter-sheet-body\"]"
     },
     {
       "name": "before/special-board-filters-sheet/1440/dark/zh: screen rendered with body text",
@@ -7312,6 +6899,11 @@
       "detail": "sidebar=true mobile=false"
     },
     {
+      "name": "special provider-add-dialog 1440 dark: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"provider-add-dialog\"]"
+    },
+    {
       "name": "before/special-provider-add-dialog/1440/dark/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=1978 lang=zh-CN"
@@ -7340,6 +6932,11 @@
       "name": "before/special-provider-add-dialog/1440/dark/zh: desktop keeps NativeShell sidebar and no mobile nav",
       "pass": true,
       "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "special model-picker 1440 dark: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"session-model-picker\"]"
     },
     {
       "name": "before/special-model-picker/1440/dark/zh: screen rendered with body text",
@@ -11572,6 +11169,11 @@
       "detail": "kit=true galleryTitle=true"
     },
     {
+      "name": "special palette 390 light: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"command-palette\"]"
+    },
+    {
       "name": "after/special-palette/390/light/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=304 lang=zh-CN"
@@ -11607,6 +11209,11 @@
       "detail": "palette=true"
     },
     {
+      "name": "special palette-typing 390 light: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"command-palette\"]"
+    },
+    {
       "name": "after/special-palette-typing/390/light/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=195 lang=zh-CN"
@@ -11635,6 +11242,11 @@
       "name": "after/special-palette-typing/390/light/zh: 390 uses mobile nav and hides sidebar",
       "pass": true,
       "detail": "mobile=true sidebar=false"
+    },
+    {
+      "name": "special palette-empty 390 light: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"command-palette\"]"
     },
     {
       "name": "after/special-palette-empty/390/light/zh: screen rendered with body text",
@@ -11667,6 +11279,11 @@
       "detail": "mobile=true sidebar=false"
     },
     {
+      "name": "special alert-dialog-confirm 390 light: open state rendered",
+      "pass": true,
+      "detail": "删除这个会话"
+    },
+    {
       "name": "after/special-alert-dialog-confirm/390/light/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=6681 lang=en"
@@ -11675,6 +11292,11 @@
       "name": "after/special-alert-dialog-confirm/390/light/zh: preview canvas mounted",
       "pass": true,
       "detail": "canvas=true"
+    },
+    {
+      "name": "special board-new-task-sheet 390 light: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"board-new-task-sheet\"]"
     },
     {
       "name": "after/special-board-new-task-sheet/390/light/zh: screen rendered with body text",
@@ -11707,6 +11329,11 @@
       "detail": "mobile=true sidebar=false"
     },
     {
+      "name": "special board-filters-sheet 390 light: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"board-filter-sheet-body\"]"
+    },
+    {
       "name": "after/special-board-filters-sheet/390/light/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=589 lang=zh-CN"
@@ -11735,6 +11362,11 @@
       "name": "after/special-board-filters-sheet/390/light/zh: 390 uses mobile nav and hides sidebar",
       "pass": true,
       "detail": "mobile=true sidebar=false"
+    },
+    {
+      "name": "special provider-add-dialog 390 light: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"provider-add-dialog\"]"
     },
     {
       "name": "after/special-provider-add-dialog/390/light/zh: screen rendered with body text",
@@ -11767,6 +11399,11 @@
       "detail": "mobile=true sidebar=false"
     },
     {
+      "name": "special model-picker 390 light: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"session-model-picker\"]"
+    },
+    {
       "name": "after/special-model-picker/390/light/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=800 lang=zh-CN"
@@ -11795,6 +11432,11 @@
       "name": "after/special-model-picker/390/light/zh: 390 uses mobile nav and hides sidebar",
       "pass": true,
       "detail": "mobile=true sidebar=false"
+    },
+    {
+      "name": "special palette 390 dark: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"command-palette\"]"
     },
     {
       "name": "after/special-palette/390/dark/zh: screen rendered with body text",
@@ -11832,6 +11474,11 @@
       "detail": "palette=true"
     },
     {
+      "name": "special palette-typing 390 dark: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"command-palette\"]"
+    },
+    {
       "name": "after/special-palette-typing/390/dark/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=195 lang=zh-CN"
@@ -11860,6 +11507,11 @@
       "name": "after/special-palette-typing/390/dark/zh: 390 uses mobile nav and hides sidebar",
       "pass": true,
       "detail": "mobile=true sidebar=false"
+    },
+    {
+      "name": "special palette-empty 390 dark: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"command-palette\"]"
     },
     {
       "name": "after/special-palette-empty/390/dark/zh: screen rendered with body text",
@@ -11892,6 +11544,11 @@
       "detail": "mobile=true sidebar=false"
     },
     {
+      "name": "special alert-dialog-confirm 390 dark: open state rendered",
+      "pass": true,
+      "detail": "删除这个会话"
+    },
+    {
       "name": "after/special-alert-dialog-confirm/390/dark/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=6679 lang=en"
@@ -11900,6 +11557,11 @@
       "name": "after/special-alert-dialog-confirm/390/dark/zh: preview canvas mounted",
       "pass": true,
       "detail": "canvas=true"
+    },
+    {
+      "name": "special board-new-task-sheet 390 dark: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"board-new-task-sheet\"]"
     },
     {
       "name": "after/special-board-new-task-sheet/390/dark/zh: screen rendered with body text",
@@ -11932,6 +11594,11 @@
       "detail": "mobile=true sidebar=false"
     },
     {
+      "name": "special board-filters-sheet 390 dark: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"board-filter-sheet-body\"]"
+    },
+    {
       "name": "after/special-board-filters-sheet/390/dark/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=589 lang=zh-CN"
@@ -11960,6 +11627,11 @@
       "name": "after/special-board-filters-sheet/390/dark/zh: 390 uses mobile nav and hides sidebar",
       "pass": true,
       "detail": "mobile=true sidebar=false"
+    },
+    {
+      "name": "special provider-add-dialog 390 dark: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"provider-add-dialog\"]"
     },
     {
       "name": "after/special-provider-add-dialog/390/dark/zh: screen rendered with body text",
@@ -11992,6 +11664,11 @@
       "detail": "mobile=true sidebar=false"
     },
     {
+      "name": "special model-picker 390 dark: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"session-model-picker\"]"
+    },
+    {
       "name": "after/special-model-picker/390/dark/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=800 lang=zh-CN"
@@ -12020,6 +11697,11 @@
       "name": "after/special-model-picker/390/dark/zh: 390 uses mobile nav and hides sidebar",
       "pass": true,
       "detail": "mobile=true sidebar=false"
+    },
+    {
+      "name": "special palette 768 light: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"command-palette\"]"
     },
     {
       "name": "after/special-palette/768/light/zh: screen rendered with body text",
@@ -12057,6 +11739,11 @@
       "detail": "palette=true"
     },
     {
+      "name": "special palette-typing 768 light: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"command-palette\"]"
+    },
+    {
       "name": "after/special-palette-typing/768/light/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=296 lang=zh-CN"
@@ -12085,6 +11772,11 @@
       "name": "after/special-palette-typing/768/light/zh: desktop keeps NativeShell sidebar and no mobile nav",
       "pass": true,
       "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "special palette-empty 768 light: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"command-palette\"]"
     },
     {
       "name": "after/special-palette-empty/768/light/zh: screen rendered with body text",
@@ -12117,6 +11809,11 @@
       "detail": "sidebar=true mobile=false"
     },
     {
+      "name": "special alert-dialog-confirm 768 light: open state rendered",
+      "pass": true,
+      "detail": "删除这个会话"
+    },
+    {
       "name": "after/special-alert-dialog-confirm/768/light/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=6708 lang=en"
@@ -12125,6 +11822,11 @@
       "name": "after/special-alert-dialog-confirm/768/light/zh: preview canvas mounted",
       "pass": true,
       "detail": "canvas=true"
+    },
+    {
+      "name": "special notifications-dialog 768 light: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"notifications-panel\"]"
     },
     {
       "name": "after/special-notifications-dialog/768/light/zh: screen rendered with body text",
@@ -12157,6 +11859,11 @@
       "detail": "sidebar=true mobile=false"
     },
     {
+      "name": "special sound-menu 768 light: open state rendered",
+      "pass": true,
+      "detail": "声音设置"
+    },
+    {
       "name": "after/special-sound-menu/768/light/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=290 lang=zh-CN"
@@ -12185,6 +11892,11 @@
       "name": "after/special-sound-menu/768/light/zh: desktop keeps NativeShell sidebar and no mobile nav",
       "pass": true,
       "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "special sound-settings-dialog 768 light: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"sound-settings\"]"
     },
     {
       "name": "after/special-sound-settings-dialog/768/light/zh: screen rendered with body text",
@@ -12217,6 +11929,11 @@
       "detail": "sidebar=true mobile=false"
     },
     {
+      "name": "special board-new-task-sheet 768 light: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"board-new-task-sheet\"]"
+    },
+    {
       "name": "after/special-board-new-task-sheet/768/light/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=748 lang=zh-CN"
@@ -12245,6 +11962,11 @@
       "name": "after/special-board-new-task-sheet/768/light/zh: desktop keeps NativeShell sidebar and no mobile nav",
       "pass": true,
       "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "special board-filters-sheet 768 light: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"board-filter-sheet-body\"]"
     },
     {
       "name": "after/special-board-filters-sheet/768/light/zh: screen rendered with body text",
@@ -12277,6 +11999,11 @@
       "detail": "sidebar=true mobile=false"
     },
     {
+      "name": "special provider-add-dialog 768 light: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"provider-add-dialog\"]"
+    },
+    {
       "name": "after/special-provider-add-dialog/768/light/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=1963 lang=zh-CN"
@@ -12307,6 +12034,11 @@
       "detail": "sidebar=true mobile=false"
     },
     {
+      "name": "special model-picker 768 light: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"session-model-picker\"]"
+    },
+    {
       "name": "after/special-model-picker/768/light/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=1156 lang=zh-CN"
@@ -12335,6 +12067,11 @@
       "name": "after/special-model-picker/768/light/zh: desktop keeps NativeShell sidebar and no mobile nav",
       "pass": true,
       "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "special palette 768 dark: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"command-palette\"]"
     },
     {
       "name": "after/special-palette/768/dark/zh: screen rendered with body text",
@@ -12372,6 +12109,11 @@
       "detail": "palette=true"
     },
     {
+      "name": "special palette-typing 768 dark: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"command-palette\"]"
+    },
+    {
       "name": "after/special-palette-typing/768/dark/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=296 lang=zh-CN"
@@ -12400,6 +12142,11 @@
       "name": "after/special-palette-typing/768/dark/zh: desktop keeps NativeShell sidebar and no mobile nav",
       "pass": true,
       "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "special palette-empty 768 dark: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"command-palette\"]"
     },
     {
       "name": "after/special-palette-empty/768/dark/zh: screen rendered with body text",
@@ -12432,6 +12179,11 @@
       "detail": "sidebar=true mobile=false"
     },
     {
+      "name": "special alert-dialog-confirm 768 dark: open state rendered",
+      "pass": true,
+      "detail": "删除这个会话"
+    },
+    {
       "name": "after/special-alert-dialog-confirm/768/dark/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=6706 lang=en"
@@ -12440,6 +12192,11 @@
       "name": "after/special-alert-dialog-confirm/768/dark/zh: preview canvas mounted",
       "pass": true,
       "detail": "canvas=true"
+    },
+    {
+      "name": "special notifications-dialog 768 dark: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"notifications-panel\"]"
     },
     {
       "name": "after/special-notifications-dialog/768/dark/zh: screen rendered with body text",
@@ -12472,6 +12229,11 @@
       "detail": "sidebar=true mobile=false"
     },
     {
+      "name": "special sound-menu 768 dark: open state rendered",
+      "pass": true,
+      "detail": "声音设置"
+    },
+    {
       "name": "after/special-sound-menu/768/dark/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=290 lang=zh-CN"
@@ -12500,6 +12262,11 @@
       "name": "after/special-sound-menu/768/dark/zh: desktop keeps NativeShell sidebar and no mobile nav",
       "pass": true,
       "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "special sound-settings-dialog 768 dark: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"sound-settings\"]"
     },
     {
       "name": "after/special-sound-settings-dialog/768/dark/zh: screen rendered with body text",
@@ -12532,6 +12299,11 @@
       "detail": "sidebar=true mobile=false"
     },
     {
+      "name": "special board-new-task-sheet 768 dark: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"board-new-task-sheet\"]"
+    },
+    {
       "name": "after/special-board-new-task-sheet/768/dark/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=748 lang=zh-CN"
@@ -12560,6 +12332,11 @@
       "name": "after/special-board-new-task-sheet/768/dark/zh: desktop keeps NativeShell sidebar and no mobile nav",
       "pass": true,
       "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "special board-filters-sheet 768 dark: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"board-filter-sheet-body\"]"
     },
     {
       "name": "after/special-board-filters-sheet/768/dark/zh: screen rendered with body text",
@@ -12592,6 +12369,11 @@
       "detail": "sidebar=true mobile=false"
     },
     {
+      "name": "special provider-add-dialog 768 dark: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"provider-add-dialog\"]"
+    },
+    {
       "name": "after/special-provider-add-dialog/768/dark/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=1963 lang=zh-CN"
@@ -12622,6 +12404,11 @@
       "detail": "sidebar=true mobile=false"
     },
     {
+      "name": "special model-picker 768 dark: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"session-model-picker\"]"
+    },
+    {
       "name": "after/special-model-picker/768/dark/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=1156 lang=zh-CN"
@@ -12650,6 +12437,11 @@
       "name": "after/special-model-picker/768/dark/zh: desktop keeps NativeShell sidebar and no mobile nav",
       "pass": true,
       "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "special palette 1024 light: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"command-palette\"]"
     },
     {
       "name": "after/special-palette/1024/light/zh: screen rendered with body text",
@@ -12687,6 +12479,11 @@
       "detail": "palette=true"
     },
     {
+      "name": "special palette-typing 1024 light: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"command-palette\"]"
+    },
+    {
       "name": "after/special-palette-typing/1024/light/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=292 lang=zh-CN"
@@ -12715,6 +12512,11 @@
       "name": "after/special-palette-typing/1024/light/zh: desktop keeps NativeShell sidebar and no mobile nav",
       "pass": true,
       "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "special palette-empty 1024 light: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"command-palette\"]"
     },
     {
       "name": "after/special-palette-empty/1024/light/zh: screen rendered with body text",
@@ -12747,6 +12549,11 @@
       "detail": "sidebar=true mobile=false"
     },
     {
+      "name": "special alert-dialog-confirm 1024 light: open state rendered",
+      "pass": true,
+      "detail": "删除这个会话"
+    },
+    {
       "name": "after/special-alert-dialog-confirm/1024/light/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=7071 lang=en"
@@ -12755,6 +12562,11 @@
       "name": "after/special-alert-dialog-confirm/1024/light/zh: preview canvas mounted",
       "pass": true,
       "detail": "canvas=true"
+    },
+    {
+      "name": "special notifications-dialog 1024 light: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"notifications-panel\"]"
     },
     {
       "name": "after/special-notifications-dialog/1024/light/zh: screen rendered with body text",
@@ -12787,6 +12599,11 @@
       "detail": "sidebar=true mobile=false"
     },
     {
+      "name": "special sound-menu 1024 light: open state rendered",
+      "pass": true,
+      "detail": "声音设置"
+    },
+    {
       "name": "after/special-sound-menu/1024/light/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=286 lang=zh-CN"
@@ -12815,6 +12632,11 @@
       "name": "after/special-sound-menu/1024/light/zh: desktop keeps NativeShell sidebar and no mobile nav",
       "pass": true,
       "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "special sound-settings-dialog 1024 light: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"sound-settings\"]"
     },
     {
       "name": "after/special-sound-settings-dialog/1024/light/zh: screen rendered with body text",
@@ -12847,6 +12669,11 @@
       "detail": "sidebar=true mobile=false"
     },
     {
+      "name": "special board-new-task-sheet 1024 light: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"board-new-task-sheet\"]"
+    },
+    {
       "name": "after/special-board-new-task-sheet/1024/light/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=748 lang=zh-CN"
@@ -12875,6 +12702,11 @@
       "name": "after/special-board-new-task-sheet/1024/light/zh: desktop keeps NativeShell sidebar and no mobile nav",
       "pass": true,
       "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "special board-filters-sheet 1024 light: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"board-filter-sheet-body\"]"
     },
     {
       "name": "after/special-board-filters-sheet/1024/light/zh: screen rendered with body text",
@@ -12907,6 +12739,11 @@
       "detail": "sidebar=true mobile=false"
     },
     {
+      "name": "special provider-add-dialog 1024 light: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"provider-add-dialog\"]"
+    },
+    {
       "name": "after/special-provider-add-dialog/1024/light/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=1978 lang=zh-CN"
@@ -12937,6 +12774,11 @@
       "detail": "sidebar=true mobile=false"
     },
     {
+      "name": "special model-picker 1024 light: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"session-model-picker\"]"
+    },
+    {
       "name": "after/special-model-picker/1024/light/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=1188 lang=zh-CN"
@@ -12965,6 +12807,11 @@
       "name": "after/special-model-picker/1024/light/zh: desktop keeps NativeShell sidebar and no mobile nav",
       "pass": true,
       "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "special palette 1024 dark: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"command-palette\"]"
     },
     {
       "name": "after/special-palette/1024/dark/zh: screen rendered with body text",
@@ -13002,6 +12849,11 @@
       "detail": "palette=true"
     },
     {
+      "name": "special palette-typing 1024 dark: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"command-palette\"]"
+    },
+    {
       "name": "after/special-palette-typing/1024/dark/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=292 lang=zh-CN"
@@ -13030,6 +12882,11 @@
       "name": "after/special-palette-typing/1024/dark/zh: desktop keeps NativeShell sidebar and no mobile nav",
       "pass": true,
       "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "special palette-empty 1024 dark: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"command-palette\"]"
     },
     {
       "name": "after/special-palette-empty/1024/dark/zh: screen rendered with body text",
@@ -13062,6 +12919,11 @@
       "detail": "sidebar=true mobile=false"
     },
     {
+      "name": "special alert-dialog-confirm 1024 dark: open state rendered",
+      "pass": true,
+      "detail": "删除这个会话"
+    },
+    {
       "name": "after/special-alert-dialog-confirm/1024/dark/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=7069 lang=en"
@@ -13070,6 +12932,11 @@
       "name": "after/special-alert-dialog-confirm/1024/dark/zh: preview canvas mounted",
       "pass": true,
       "detail": "canvas=true"
+    },
+    {
+      "name": "special notifications-dialog 1024 dark: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"notifications-panel\"]"
     },
     {
       "name": "after/special-notifications-dialog/1024/dark/zh: screen rendered with body text",
@@ -13102,6 +12969,11 @@
       "detail": "sidebar=true mobile=false"
     },
     {
+      "name": "special sound-menu 1024 dark: open state rendered",
+      "pass": true,
+      "detail": "声音设置"
+    },
+    {
       "name": "after/special-sound-menu/1024/dark/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=286 lang=zh-CN"
@@ -13130,6 +13002,11 @@
       "name": "after/special-sound-menu/1024/dark/zh: desktop keeps NativeShell sidebar and no mobile nav",
       "pass": true,
       "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "special sound-settings-dialog 1024 dark: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"sound-settings\"]"
     },
     {
       "name": "after/special-sound-settings-dialog/1024/dark/zh: screen rendered with body text",
@@ -13162,6 +13039,11 @@
       "detail": "sidebar=true mobile=false"
     },
     {
+      "name": "special board-new-task-sheet 1024 dark: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"board-new-task-sheet\"]"
+    },
+    {
       "name": "after/special-board-new-task-sheet/1024/dark/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=748 lang=zh-CN"
@@ -13190,6 +13072,11 @@
       "name": "after/special-board-new-task-sheet/1024/dark/zh: desktop keeps NativeShell sidebar and no mobile nav",
       "pass": true,
       "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "special board-filters-sheet 1024 dark: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"board-filter-sheet-body\"]"
     },
     {
       "name": "after/special-board-filters-sheet/1024/dark/zh: screen rendered with body text",
@@ -13222,6 +13109,11 @@
       "detail": "sidebar=true mobile=false"
     },
     {
+      "name": "special provider-add-dialog 1024 dark: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"provider-add-dialog\"]"
+    },
+    {
       "name": "after/special-provider-add-dialog/1024/dark/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=1978 lang=zh-CN"
@@ -13252,6 +13144,11 @@
       "detail": "sidebar=true mobile=false"
     },
     {
+      "name": "special model-picker 1024 dark: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"session-model-picker\"]"
+    },
+    {
       "name": "after/special-model-picker/1024/dark/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=1188 lang=zh-CN"
@@ -13280,6 +13177,11 @@
       "name": "after/special-model-picker/1024/dark/zh: desktop keeps NativeShell sidebar and no mobile nav",
       "pass": true,
       "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "special palette 1440 light: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"command-palette\"]"
     },
     {
       "name": "after/special-palette/1440/light/zh: screen rendered with body text",
@@ -13317,6 +13219,11 @@
       "detail": "palette=true"
     },
     {
+      "name": "special palette-typing 1440 light: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"command-palette\"]"
+    },
+    {
       "name": "after/special-palette-typing/1440/light/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=292 lang=zh-CN"
@@ -13345,6 +13252,11 @@
       "name": "after/special-palette-typing/1440/light/zh: desktop keeps NativeShell sidebar and no mobile nav",
       "pass": true,
       "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "special palette-empty 1440 light: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"command-palette\"]"
     },
     {
       "name": "after/special-palette-empty/1440/light/zh: screen rendered with body text",
@@ -13377,6 +13289,11 @@
       "detail": "sidebar=true mobile=false"
     },
     {
+      "name": "special alert-dialog-confirm 1440 light: open state rendered",
+      "pass": true,
+      "detail": "删除这个会话"
+    },
+    {
       "name": "after/special-alert-dialog-confirm/1440/light/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=7071 lang=en"
@@ -13385,6 +13302,11 @@
       "name": "after/special-alert-dialog-confirm/1440/light/zh: preview canvas mounted",
       "pass": true,
       "detail": "canvas=true"
+    },
+    {
+      "name": "special notifications-dialog 1440 light: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"notifications-panel\"]"
     },
     {
       "name": "after/special-notifications-dialog/1440/light/zh: screen rendered with body text",
@@ -13417,6 +13339,11 @@
       "detail": "sidebar=true mobile=false"
     },
     {
+      "name": "special sound-menu 1440 light: open state rendered",
+      "pass": true,
+      "detail": "声音设置"
+    },
+    {
       "name": "after/special-sound-menu/1440/light/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=286 lang=zh-CN"
@@ -13445,6 +13372,11 @@
       "name": "after/special-sound-menu/1440/light/zh: desktop keeps NativeShell sidebar and no mobile nav",
       "pass": true,
       "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "special sound-settings-dialog 1440 light: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"sound-settings\"]"
     },
     {
       "name": "after/special-sound-settings-dialog/1440/light/zh: screen rendered with body text",
@@ -13477,6 +13409,11 @@
       "detail": "sidebar=true mobile=false"
     },
     {
+      "name": "special board-new-task-sheet 1440 light: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"board-new-task-sheet\"]"
+    },
+    {
       "name": "after/special-board-new-task-sheet/1440/light/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=748 lang=zh-CN"
@@ -13505,6 +13442,11 @@
       "name": "after/special-board-new-task-sheet/1440/light/zh: desktop keeps NativeShell sidebar and no mobile nav",
       "pass": true,
       "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "special board-filters-sheet 1440 light: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"board-filter-sheet-body\"]"
     },
     {
       "name": "after/special-board-filters-sheet/1440/light/zh: screen rendered with body text",
@@ -13537,6 +13479,11 @@
       "detail": "sidebar=true mobile=false"
     },
     {
+      "name": "special provider-add-dialog 1440 light: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"provider-add-dialog\"]"
+    },
+    {
       "name": "after/special-provider-add-dialog/1440/light/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=1978 lang=zh-CN"
@@ -13567,6 +13514,11 @@
       "detail": "sidebar=true mobile=false"
     },
     {
+      "name": "special model-picker 1440 light: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"session-model-picker\"]"
+    },
+    {
       "name": "after/special-model-picker/1440/light/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=1188 lang=zh-CN"
@@ -13595,6 +13547,11 @@
       "name": "after/special-model-picker/1440/light/zh: desktop keeps NativeShell sidebar and no mobile nav",
       "pass": true,
       "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "special palette 1440 dark: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"command-palette\"]"
     },
     {
       "name": "after/special-palette/1440/dark/zh: screen rendered with body text",
@@ -13632,6 +13589,11 @@
       "detail": "palette=true"
     },
     {
+      "name": "special palette-typing 1440 dark: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"command-palette\"]"
+    },
+    {
       "name": "after/special-palette-typing/1440/dark/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=292 lang=zh-CN"
@@ -13660,6 +13622,11 @@
       "name": "after/special-palette-typing/1440/dark/zh: desktop keeps NativeShell sidebar and no mobile nav",
       "pass": true,
       "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "special palette-empty 1440 dark: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"command-palette\"]"
     },
     {
       "name": "after/special-palette-empty/1440/dark/zh: screen rendered with body text",
@@ -13692,6 +13659,11 @@
       "detail": "sidebar=true mobile=false"
     },
     {
+      "name": "special alert-dialog-confirm 1440 dark: open state rendered",
+      "pass": true,
+      "detail": "删除这个会话"
+    },
+    {
       "name": "after/special-alert-dialog-confirm/1440/dark/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=7069 lang=en"
@@ -13700,6 +13672,11 @@
       "name": "after/special-alert-dialog-confirm/1440/dark/zh: preview canvas mounted",
       "pass": true,
       "detail": "canvas=true"
+    },
+    {
+      "name": "special notifications-dialog 1440 dark: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"notifications-panel\"]"
     },
     {
       "name": "after/special-notifications-dialog/1440/dark/zh: screen rendered with body text",
@@ -13732,6 +13709,11 @@
       "detail": "sidebar=true mobile=false"
     },
     {
+      "name": "special sound-menu 1440 dark: open state rendered",
+      "pass": true,
+      "detail": "声音设置"
+    },
+    {
       "name": "after/special-sound-menu/1440/dark/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=286 lang=zh-CN"
@@ -13760,6 +13742,11 @@
       "name": "after/special-sound-menu/1440/dark/zh: desktop keeps NativeShell sidebar and no mobile nav",
       "pass": true,
       "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "special sound-settings-dialog 1440 dark: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"sound-settings\"]"
     },
     {
       "name": "after/special-sound-settings-dialog/1440/dark/zh: screen rendered with body text",
@@ -13792,6 +13779,11 @@
       "detail": "sidebar=true mobile=false"
     },
     {
+      "name": "special board-new-task-sheet 1440 dark: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"board-new-task-sheet\"]"
+    },
+    {
       "name": "after/special-board-new-task-sheet/1440/dark/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=748 lang=zh-CN"
@@ -13820,6 +13812,11 @@
       "name": "after/special-board-new-task-sheet/1440/dark/zh: desktop keeps NativeShell sidebar and no mobile nav",
       "pass": true,
       "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "special board-filters-sheet 1440 dark: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"board-filter-sheet-body\"]"
     },
     {
       "name": "after/special-board-filters-sheet/1440/dark/zh: screen rendered with body text",
@@ -13852,6 +13849,11 @@
       "detail": "sidebar=true mobile=false"
     },
     {
+      "name": "special provider-add-dialog 1440 dark: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"provider-add-dialog\"]"
+    },
+    {
       "name": "after/special-provider-add-dialog/1440/dark/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=1978 lang=zh-CN"
@@ -13880,6 +13882,11 @@
       "name": "after/special-provider-add-dialog/1440/dark/zh: desktop keeps NativeShell sidebar and no mobile nav",
       "pass": true,
       "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "special model-picker 1440 dark: open state rendered",
+      "pass": true,
+      "detail": "[data-testid=\"session-model-picker\"]"
     },
     {
       "name": "after/special-model-picker/1440/dark/zh: screen rendered with body text",
@@ -17192,69 +17199,9 @@
       "detail": "differing cells=8/8"
     },
     {
-      "name": "screen workspace: closed state may be identical (B4 overlay pixels only differ when open)",
+      "name": "closed matrix screens: all 13 are byte-identical before/after (overlay-only changes)",
       "pass": true,
-      "detail": "differing cells=0/8"
-    },
-    {
-      "name": "screen conversation: closed state may be identical (B4 overlay pixels only differ when open)",
-      "pass": true,
-      "detail": "differing cells=0/8"
-    },
-    {
-      "name": "screen settings: closed state may be identical (B4 overlay pixels only differ when open)",
-      "pass": true,
-      "detail": "differing cells=0/8"
-    },
-    {
-      "name": "screen settings-models: closed state may be identical (B4 overlay pixels only differ when open)",
-      "pass": true,
-      "detail": "differing cells=0/8"
-    },
-    {
-      "name": "screen settings-devices: closed state may be identical (B4 overlay pixels only differ when open)",
-      "pass": true,
-      "detail": "differing cells=0/8"
-    },
-    {
-      "name": "screen settings-skills: closed state may be identical (B4 overlay pixels only differ when open)",
-      "pass": true,
-      "detail": "differing cells=0/8"
-    },
-    {
-      "name": "screen settings-storage: closed state may be identical (B4 overlay pixels only differ when open)",
-      "pass": true,
-      "detail": "differing cells=0/8"
-    },
-    {
-      "name": "screen board: closed state may be identical (B4 overlay pixels only differ when open)",
-      "pass": true,
-      "detail": "differing cells=0/8"
-    },
-    {
-      "name": "screen board-task: closed state may be identical (B4 overlay pixels only differ when open)",
-      "pass": true,
-      "detail": "differing cells=0/8"
-    },
-    {
-      "name": "screen board-sync: closed state may be identical (B4 overlay pixels only differ when open)",
-      "pass": true,
-      "detail": "differing cells=0/8"
-    },
-    {
-      "name": "screen identity: closed state may be identical (B4 overlay pixels only differ when open)",
-      "pass": true,
-      "detail": "differing cells=0/8"
-    },
-    {
-      "name": "screen records: closed state may be identical (B4 overlay pixels only differ when open)",
-      "pass": true,
-      "detail": "differing cells=0/8"
-    },
-    {
-      "name": "screen plugins: closed state may be identical (B4 overlay pixels only differ when open)",
-      "pass": true,
-      "detail": "differing cells=0/8"
+      "detail": "workspace=0/8 conversation=0/8 settings=0/8 settings-models=0/8 settings-devices=0/8 settings-skills=0/8 settings-storage=0/8 board=0/8 board-task=0/8 board-sync=0/8 identity=0/8 records=0/8 plugins=0/8"
     },
     {
       "name": "before/after packaged bundles differ",
@@ -17262,14 +17209,19 @@
       "detail": "fb36d74b70 != 87b6f2e66b"
     },
     {
-      "name": "matrix closed-state pairs disclosed",
+      "name": "alert-dialog-confirm special and kit-alert-dialog render the same sg state (byte-equal disclosed)",
       "pass": true,
-      "detail": "104/112 matrix before/after pairs are byte-identical closed screens; each file's changed overlay block is captured as an open-state special or kit card (differing rows) and the closed-state files are reported as type 2 exemptions."
+      "detail": "8/8 cells byte-equal before/after between the two capture paths (same sg ConfirmDialog, same open state; each is one unit-dimension row, not a visual-row double count)."
     },
     {
       "name": "changed files covered (UNCOVERED=0)",
       "pass": true,
       "detail": "0 uncovered"
+    },
+    {
+      "name": "closed matrix pairs are disclosed and exempted (no visual row over an identical pair)",
+      "pass": true,
+      "detail": "104/112 matrix before/after pairs byte-identical; 17 closed-state file(s) reported type 2 exemption."
     },
     {
       "name": "source tree clean at capture",
@@ -17279,12 +17231,17 @@
     {
       "name": "sg-v2.1.0 Dialog/Sheet single construction (overlay.test.tsx mount counters 1/2, never 4)",
       "pass": true,
-      "detail": "exit=0; ✓ Built the Rust crate nsh-extra (413ms)\n✓ Built the development host for the terminal (594ms)\n✓ Src/ui/kit/components/overlay.test.tsx › TUI: C4 Dialog / AlertDialog / Sheet 打开与关闭 (2.8s)\n✓ Src/ui/kit"
+      "detail": "exit=0; ✓ Src/ui/kit/components/overlay.test.tsx › TUI: C4 Dialog / AlertDialog / Sheet 打开与关闭 (2.9s)\n✓ Src/ui/kit/components/overlay.test.tsx › TUI: C4 Popover / DropdownMenu / ContextMenu 交互 (1.9s)\n✓ Src/ui/"
     },
     {
       "name": "sg-v2.1.0 single construction on the real Bot grant Sheet (sandbox-grants.tui.test.tsx bot-sheet reads 1/1 then 2/2)",
       "pass": true,
-      "detail": "exit=0; ✓ Src/screens/sandbox-grants.tui.test.tsx › TUI: 项目 Sandbox——成功态列出授权、设备与所有者，并可移除 (781ms)\n✓ Src/screens/sandbox-grants.tui.test.tsx › TUI: 项目 Sandbox——添加一个 Sandbox 走服务端并重读列表 (1.3s)\n✓ Src/screens/sandbo"
+      "detail": "exit=0; ✓ Src/screens/sandbox-grants.tui.test.tsx › TUI: 项目 Sandbox——成功态列出授权、设备与所有者，并可移除 (700ms)\n✓ Src/screens/sandbox-grants.tui.test.tsx › TUI: 项目 Sandbox——添加一个 Sandbox 走服务端并重读列表 (1.3s)\n✓ Src/screens/sandbo"
+    },
+    {
+      "name": "web-extras regression: groups-ledger.web.test.tsx (LedgerSheet diff geometry inside sg Sheet group-ledger-sheet-body)",
+      "pass": true,
+      "detail": "exit=0; ✓ Bundled src/screens/native-target-probe.harness.tsx (446024 B in 7.1 ms)\n✓ Bundled App.tsx (5086451 B in 257.2 ms)\n✓ Src/screens/books/groups-ledger.web.test.tsx › HEADLESS: LedgerSheet diff ScrollA"
     }
   ],
   "residuals": {

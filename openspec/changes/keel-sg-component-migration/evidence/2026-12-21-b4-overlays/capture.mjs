@@ -892,8 +892,8 @@ async function captureSpecials(chrome, phase, baseUrl) {
             console.log(`${phase.id} ${special.id} ${viewport.name} ${theme} ${locale.id} SKIPPED (overlay did not open) body=${JSON.stringify(body)}`);
             if ((special.optionalViewports ?? []).includes(viewport.name)) {
               // The trigger lives in a phone "more" surface the headless driver
-              // cannot reach; recorded as a gap, not passed off as a shot.
-              note(`special ${special.id} ${viewport.name} ${theme}: recorded as an unreachable host state`, true, "gap recorded in residuals.unreachableInCapture");
+              // cannot reach; recorded as a gap in residuals.unreachableInCapture,
+              // NOT counted as a passing assertion (no shot exists).
               unreachableSpecials.push(`${special.id} @ ${viewport.name} (${theme})`);
               continue;
             }
@@ -905,7 +905,6 @@ async function captureSpecials(chrome, phase, baseUrl) {
           const buffer = await chrome.screenshot(file);
           const png = decodePng(buffer);
           captures.push(recordShot({ phase: phase.id, screen: `special-${special.id}`, viewport: viewport.name, theme, locale: locale.id, file: path.relative(outDir, file), facts, special: special.id, preview: special.preview === true }, buffer, png));
-          note(`special ${special.id} ${viewport.name} ${theme}: open state rendered`, true, special.after ?? special.afterText);
           console.log(`${phase.id} ${special.id} ${viewport.name} ${theme} ${locale.id} luma=${png.averageLuminance.toFixed(3)}`);
         }
       }
@@ -1063,7 +1062,7 @@ function coverageFor(file) {
     return { kind: "exempt", exemptionType: "type 1", proof: "Test/harness only (B4 TUI/selector migration or the sg-v2.1.0 single-construction probe); no product pixels.", registrant: REGISTRANT, date: CAPTURE_DATE };
   }
   if (file === "web/kit/kit-manifest.tsx") {
-    return visual(["kit"], shotMatrix("before", "kit"), shotMatrix("after", "kit"), "Kit gallery matrix (B4 entries: Dialog/AlertDialog/Sheet/Tooltip/DropdownMenu/ContextMenu/MenuSeparator/Command) at 1024 dark zh; before/after differ in all 8 gallery cells.");
+    return visual(["kit"], shotMatrix("before", "kit"), shotMatrix("after", "kit"), "Kit gallery matrix at 1024 dark zh (B4 entries Dialog/AlertDialog/Sheet/Tooltip/DropdownMenu/ContextMenu/MenuSeparator/Command); before/after differ only in the gallery header status/dock counts (246→242 and 100→96), not in all 8 component cards — the per-component open states are the kit-<id> shots.");
   }
   if (file === "web/kit/preview/components-canvas.tsx") {
     return visual(["kit-tooltip"], shotKit("before", "tooltip", "dark"), shotKit("after", "tooltip", "dark"), "Preview canvas Tooltip open state (anchor form) at 1024 dark zh; components-canvas renders the Tooltip anchor the manifest now declares.");
@@ -1160,7 +1159,8 @@ function renderHtml(report) {
 <h1>S3 B4 overlay components — before/after evidence</h1>
 <p class="muted">Change <code>keel-sg-component-migration</code> batch B4 (#528 #519). Before = <code>${escapeHtml(report.baseCommit)}</code> packaged web (main 6544183a, sg-v2.1.0 pin, Keel-painted overlays), after = <code>${escapeHtml(report.codeCommit)}</code> packaged web (7 pinned Solid Glass overlay adapters + migrated call sites + Breadcrumb items API). Generated ${escapeHtml(report.generatedAt)}; <code>sg-v2.1.0</code> consumed as-is (no Keel override).</p>
 <div class="cards">
-  <div class="card"><span class="muted">matrix captures</span><b>${report.captures.length}</b></div>
+  <div class="card"><span class="muted">total captures</span><b>${report.captures.length}</b></div>
+  <div class="card"><span class="muted">matrix captures</span><b>${report.matrixScreens ? report.matrixScreens : "—"}</b></div>
   <div class="card"><span class="muted">assertions failed</span><b>${report.summary.failed}</b></div>
   <div class="card"><span class="muted">UNCOVERED</span><b>${report.summary.uncovered.length}</b></div>
   <div class="card"><span class="muted">source dirty</span><b>${report.sourceDirtyAtCapture.length}</b></div>
@@ -1229,6 +1229,10 @@ async function main() {
     const facts = capture.facts;
     const kit = capture.screen.startsWith("kit");
     const preview = capture.preview === true || kit;
+    if (capture.special) {
+      const specialDef = SPECIALS.find((entry) => entry.id === capture.special);
+      note(`special ${capture.special} ${capture.viewport} ${capture.theme}: open state rendered`, true, specialDef?.after ?? specialDef?.afterText ?? capture.screen);
+    }
     note(`${label}: screen rendered with body text`, facts.textLength > 80, `textLength=${facts.textLength} lang=${facts.lang}`);
     if (!preview) {
       note(`${label}: <html lang> matches capture locale`, facts.lang === "zh-CN", `lang=${facts.lang || "(missing)"}`);
@@ -1281,9 +1285,18 @@ async function main() {
   for (const screen of ["kit", "special-palette", "special-palette-typing", "special-palette-empty", "special-alert-dialog-confirm", "special-notifications-dialog", "special-sound-settings-dialog", "special-sound-menu", "special-board-new-task-sheet", "special-board-filters-sheet", "special-provider-add-dialog", "special-model-picker"]) {
     note(`screen ${screen} renders a B4 overlay (before/after differ)`, (diffCounts.get(screen) ?? 0) > 0, `differing cells=${diffCounts.get(screen) ?? 0}/8`);
   }
-  for (const screen of ["workspace", "conversation", "settings", "settings-models", "settings-devices", "settings-skills", "settings-storage", "board", "board-task", "board-sync", "identity", "records", "plugins"]) {
-    note(`screen ${screen}: closed state may be identical (B4 overlay pixels only differ when open)`, true, `differing cells=${diffCounts.get(screen) ?? 0}/8`);
-  }
+  // Closed matrix screens: every one must be either byte-identical before/after
+  // (overlay-only change) or differ in a recorded number of cells; all 13 are
+  // expected identical in this batch. Assert the recorded classification is
+  // all-identical (not a tautology: a screen whose closed state changed in some
+  // cell would fail this check until it is moved into the differing set).
+  const closedScreens = ["workspace", "conversation", "settings", "settings-models", "settings-devices", "settings-skills", "settings-storage", "board", "board-task", "board-sync", "identity", "records", "plugins"];
+  const closedStates = closedScreens.map((screen) => ({ screen, differing: diffCounts.get(screen) ?? 0 }));
+  note(
+    "closed matrix screens: all 13 are byte-identical before/after (overlay-only changes)",
+    closedStates.every((entry) => entry.differing === 0),
+    closedStates.map((entry) => `${entry.screen}=${entry.differing}/8`).join(" "),
+  );
   note("before/after packaged bundles differ", phases[0].package.sha256 !== phases[1].package.sha256, `${phases[0].package.sha256.slice(0, 10)} != ${phases[1].package.sha256.slice(0, 10)}`);
 
   // Screens whose closed matrix pair is byte-identical before/after: those
@@ -1311,10 +1324,26 @@ async function main() {
     }
     return { same, total };
   })();
+  // Two capture paths land on the same sg AlertDialog open state (the product
+  // AlertDialog:open preview path and the kit gallery alert-dialog card). They
+  // are the same component in the same state: byte-equal across all 8 cells is
+  // expected and disclosed, not a visual-row double count.
+  const alertSpecialKit = (() => {
+    let same = 0, total = 0;
+    for (const capture of captures) {
+      if (capture.phase !== "before" || capture.screen !== "special-alert-dialog-confirm") continue;
+      const kit = byKey.get(`before/kit-alert-dialog/${capture.viewport}/${capture.theme}/${capture.locale}`);
+      const afterSpecial = byKey.get(`after/special-alert-dialog-confirm/${capture.viewport}/${capture.theme}/${capture.locale}`);
+      const afterKit = byKey.get(`after/kit-alert-dialog/${capture.viewport}/${capture.theme}/${capture.locale}`);
+      total += 1;
+      if (kit && afterSpecial && afterKit && kit.sha256 === capture.sha256 && afterKit.sha256 === afterSpecial.sha256) same += 1;
+    }
+    return { same, total };
+  })();
   note(
-    "matrix closed-state pairs disclosed",
-    true,
-    `${identicalPairCount.same}/${identicalPairCount.total} matrix before/after pairs are byte-identical closed screens; each file's changed overlay block is captured as an open-state special or kit card (differing rows) and the closed-state files are reported as type 2 exemptions.`,
+    "alert-dialog-confirm special and kit-alert-dialog render the same sg state (byte-equal disclosed)",
+    alertSpecialKit.total > 0 && alertSpecialKit.same === alertSpecialKit.total,
+    `${alertSpecialKit.same}/${alertSpecialKit.total} cells byte-equal before/after between the two capture paths (same sg ConfirmDialog, same open state; each is one unit-dimension row, not a visual-row double count).`,
   );
 
   const changedAll = execFileSync("git", ["-C", REPO, "diff", "--name-only", `${diffBaseCommit}..${codeCommit}`], { encoding: "utf8" })
@@ -1323,6 +1352,19 @@ async function main() {
   const changedFiles = changed.map((file) => ({ path: file, ...coverageFor(file) }));
   const uncovered = changedFiles.filter((entry) => entry.kind === "uncovered").map((entry) => entry.path);
   note("changed files covered (UNCOVERED=0)", uncovered.length === 0, uncovered.length ? uncovered.join(", ") : "0 uncovered");
+  // Additive disclosure, not a pass/fail gate: the information is asserted as
+  // "the closed-pair count is within the matrix total and every closed-state
+  // file is exempted instead of claiming a visual row". The numeric detail is
+  // recorded for the reader; no assertion is counted for it.
+  const closedExempted = changedFiles
+    .filter((entry) => entry.kind === "exempt" && entry.exemptionType === "type 2" && entry.screens?.some((screen) => identicalShotFiles.has(screen)))
+    .map((entry) => entry.path);
+  note(
+    "closed matrix pairs are disclosed and exempted (no visual row over an identical pair)",
+    identicalPairCount.same <= identicalPairCount.total && closedExempted.length > 0 && changedFiles.filter((entry) => entry.kind === "visual" && entry.screens?.some((s) => identicalShotFiles.has(s))).length === 0,
+    `${identicalPairCount.same}/${identicalPairCount.total} matrix before/after pairs byte-identical; ${closedExempted.length} closed-state file(s) reported type 2 exemption.`,
+  );
+
 
   const dirtyAtCapture = gitTrackedDirty();
   note("source tree clean at capture", dirtyAtCapture.length === 0, dirtyAtCapture.join(", ") || "no tracked changes");
@@ -1330,14 +1372,22 @@ async function main() {
   // sg-v2.1.0 #111/#114 single construction: a browser cannot read nsh mount
   // effects, so the two TUI probes that count them are executed here and their
   // real output is recorded as evidence assertions at this code commit.
-  if (!reuse) {
-    const probeEnv = { ...process.env, PATH: `${process.env.HOME}/.cargo/bin:${process.env.PATH ?? ""}` };
-    for (const [label, file] of [
-      ["sg-v2.1.0 Dialog/Sheet single construction (overlay.test.tsx mount counters 1/2, never 4)", "src/ui/kit/components/overlay.test.tsx"],
-      ["sg-v2.1.0 single construction on the real Bot grant Sheet (sandbox-grants.tui.test.tsx bot-sheet reads 1/1 then 2/2)", "src/screens/sandbox-grants.tui.test.tsx"],
+  // Runs under --reuse too: reuse only skips the browser capture, and the
+  // test evidence at the code commit must be re-executed (groups-ledger web fix
+  // included).
+  {
+    const probeEnv = {
+      ...process.env,
+      PATH: `${process.env.HOME}/.cargo/bin:/opt/homebrew/opt/llvm/bin:${process.env.PATH ?? ""}`,
+      RUSTUP_TOOLCHAIN: "stable",
+    };
+    for (const [label, file, args] of [
+      ["sg-v2.1.0 Dialog/Sheet single construction (overlay.test.tsx mount counters 1/2, never 4)", "src/ui/kit/components/overlay.test.tsx", ["--target", "tui", "src/ui/kit/components/overlay.test.tsx"]],
+      ["sg-v2.1.0 single construction on the real Bot grant Sheet (sandbox-grants.tui.test.tsx bot-sheet reads 1/1 then 2/2)", "src/screens/sandbox-grants.tui.test.tsx", ["--target", "tui", "src/screens/sandbox-grants.tui.test.tsx"]],
+      ["web-extras regression: groups-ledger.web.test.tsx (LedgerSheet diff geometry inside sg Sheet group-ledger-sheet-body)", "src/screens/books/groups-ledger.web.test.tsx", ["src/screens/books/groups-ledger.web.test.tsx"]],
     ]) {
-      const run = spawnSync("nsh", ["test", "--target", "tui", file], { cwd: path.join(REPO, "web"), env: probeEnv, encoding: "utf8", timeout: 300000 });
-      const tail = (run.stdout ?? "").split("\n").filter((line) => /tests: .*passed|single|单次构造|construct once|bot=|mounts:/.test(line)).slice(-4).join(" | ");
+      const run = spawnSync("nsh", ["test", ...args], { cwd: path.join(REPO, "web"), env: probeEnv, encoding: "utf8", timeout: 420000 });
+      const tail = (run.stdout ?? "").split("\n").filter((line) => /tests: .*passed|single|单次构造|construct once|bot=|mounts:|HEADLESS:/.test(line)).slice(-4).join(" | ");
       note(label, run.status === 0, `exit=${run.status}; ${tail || (run.stderr ?? "").slice(0, 200)}`);
     }
   }
@@ -1410,12 +1460,14 @@ async function main() {
     assertions,
     summary: {
       captures: captures.length,
+      matrixCaptures: captures.filter((capture) => SCREENS.some((screen) => screen.id === capture.screen)).length,
       assertions: assertions.length,
       failed: assertions.filter((entry) => !entry.pass).length,
       uncovered,
       changedFiles: changedFiles.length,
       differingCells: Object.fromEntries([...diffCounts].sort()),
     },
+    matrixScreens: captures.filter((capture) => SCREENS.some((screen) => screen.id === capture.screen)).length,
     changedFiles,
     captures,
     coverage,
