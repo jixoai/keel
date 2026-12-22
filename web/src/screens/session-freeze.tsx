@@ -181,8 +181,8 @@ export function FreezeDialog() {
           ? "解除后，会话恢复写入；待发送卡片和审批保持原样。"
           : "冻结后，会话保留历史并保持可见，但所有写入都会被拒绝。"
       }
-      onOpenChange={(event) => {
-        if (!event.open) closeFreezeDialog();
+      onOpenChange={(open) => {
+        if (!open) closeFreezeDialog();
       }}
       footer={
         <>

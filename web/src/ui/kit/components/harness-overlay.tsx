@@ -1,20 +1,20 @@
-// TUI harness · C4 overlays & navigation — Dialog / AlertDialog / Sheet with
-// app-owned `open` signals, Popover / Tooltip / DropdownMenu / ContextMenu,
-// a Toast viewport fed by a signal list, and the Empty / Breadcrumb surfaces.
-import { mount, signal, Text, View } from "nsh";
+// TUI harness · C4 overlays & navigation — the Solid Glass Dialog / AlertDialog
+// / Sheet with app-owned `open` signals, Popover / Tooltip / DropdownMenu /
+// ContextMenu (sg data rows), a Toast viewport fed by a signal list, and the
+// Empty / Breadcrumb surfaces. S3 B4: every overlay is the pinned sg component
+// through the Keel adapter; the Dialog probes pin sg's own panel/body parts
+// (`-panel`, `-body` when bounded), not the deleted Keel card/nav/fill frame.
+import { effect, mount, signal, Text, View, type Signal } from "nsh";
 import { typeScale } from "../tokens";
 import {
   AlertDialog,
+  Breadcrumb,
   Button,
   ContextMenu,
-  ContextMenuItem,
-  Breadcrumb,
   Dialog,
   DropdownMenu,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
   Empty,
+  type MenuAction,
   Popover,
   Sheet,
   ToastViewport,
@@ -24,11 +24,13 @@ import {
 const dialogOpen = signal(false);
 const dialogShortOpen = signal(false);
 const dialogLongOpen = signal(false);
-const dialogNavOpen = signal(false);
-const dialogFillOpen = signal(false);
 const dialogCappedOpen = signal(false);
 const alertOpen = signal(false);
 const sheetOpen = signal(false);
+const countedDialogOpen = signal(false);
+const countedSheetOpen = signal(false);
+const dialogMounts = signal(0);
+const sheetMounts = signal(0);
 const popoverOpen = signal(false);
 const menuOpen = signal(false);
 const toasts = signal<{ id: string; title: string; description?: string; tone?: "success" | "danger" }[]>([
@@ -38,7 +40,28 @@ const lastAction = signal("未操作");
 // Enough rows to overflow every hosted dialog cap the layout tests use.
 const dialogLines = Array.from({ length: 40 }, (_, index) => index);
 
+/** Counts its own construction: every nsh lazy children read that builds this
+ * subtree runs the mount effect once. Pins the sg-v2.1.0 #111/#114 single
+ * construction (one per open, one more per reopen). */
+function MountCounter(props: { counter: Signal<number>; testID: string }) {
+  effect(() => {
+    props.counter.update((n) => n + 1);
+  });
+  return (
+    <Text testID={props.testID} style={{ fontSize: typeScale.sm }}>
+      {`mounts: ${props.counter()}`}
+    </Text>
+  );
+}
+
 function Harness() {
+  const menuItems = (): MenuAction[] => [
+    { id: "rename", label: "重命名", icon: "file", onSelect: () => lastAction.set("已选 重命名") },
+    { id: "delete", label: "删除", icon: "trash", destructive: true, separatorBefore: true, onSelect: () => lastAction.set("已选 删除") },
+  ];
+  const contextItems = (): MenuAction[] => [
+    { id: "copy-path", label: "复制路径", icon: "copy", onSelect: () => lastAction.set("已选 复制路径") },
+  ];
   return (
     <View style={{ flex: 1, flexDirection: "column", gap: 8, padding: 8 }}>
       <View style={{ flexDirection: "row", gap: 8 }}>
@@ -65,9 +88,9 @@ function Harness() {
       <View style={{ flexDirection: "row", gap: 8 }}>
         <Button testID="open-dialog-short" label="短对话框" onPress={() => dialogShortOpen.set(true)} />
         <Button testID="open-dialog-long" label="长对话框" onPress={() => dialogLongOpen.set(true)} />
-        <Button testID="open-dialog-nav" label="导航对话框" onPress={() => dialogNavOpen.set(true)} />
-        <Button testID="open-dialog-fill" label="填充对话框" onPress={() => dialogFillOpen.set(true)} />
         <Button testID="open-dialog-capped" label="上限短对话框" onPress={() => dialogCappedOpen.set(true)} />
+        <Button testID="open-counted-dialog" label="计数对话框" onPress={() => countedDialogOpen.set(true)} />
+        <Button testID="open-counted-sheet" label="计数抽屉" onPress={() => countedSheetOpen.set(true)} />
       </View>
 
       <Button
@@ -77,15 +100,13 @@ function Harness() {
         tooltip="保存并继续"
       />
 
-      {/* A controlled tooltip: the app opens it, so the terminal host shows the
-          hint without a pointer to rest on the trigger. */}
-      <View
-        testID="tooltip-open-target"
-        tooltip={<Tooltip label="常显提示" open={true} />}
-        style={{ padding: 6, borderWidth: 1 }}
-      >
-        <Text style={{ fontSize: typeScale.sm }}>常显提示目标</Text>
-      </View>
+      {/* A controlled sg tooltip: the app opens it, so the terminal host shows
+          the hint without a pointer to rest on the anchor. */}
+      <Tooltip content="常显提示" open>
+        <View testID="tooltip-open-target" style={{ padding: 6, borderWidth: 1 }}>
+          <Text style={{ fontSize: typeScale.sm }}>常显提示目标</Text>
+        </View>
+      </Tooltip>
 
       <Popover
         trigger={<Button testID="popover-trigger" label="气泡" />}
@@ -100,23 +121,10 @@ function Harness() {
       <DropdownMenu
         trigger={<Button testID="menu-trigger" label="操作菜单" />}
         open={menuOpen()}
-        onOpenChange={(event) => menuOpen.set(event.open)}
+        onOpenChange={(open) => menuOpen.set(open)}
         accessibilityLabel="操作菜单"
-      >
-        <DropdownMenuLabel label="会话" />
-        <DropdownMenuItem
-          testID="menu-item-a"
-          label="重命名"
-          onSelect={() => lastAction.set("已选 重命名")}
-        />
-        <DropdownMenuSeparator />
-        <DropdownMenuItem
-          testID="menu-item-danger"
-          label="删除"
-          danger
-          onSelect={() => lastAction.set("已选 删除")}
-        />
-      </DropdownMenu>
+        items={menuItems()}
+      />
 
       <ContextMenu
         trigger={
@@ -124,7 +132,7 @@ function Harness() {
             <Text style={{ fontSize: typeScale.sm }}>右键区域</Text>
           </View>
         }
-        menu={<ContextMenuItem testID="context-item" label="复制路径" onSelect={() => lastAction.set("已选 复制路径")} />}
+        items={contextItems()}
       />
 
       <Empty
@@ -156,23 +164,23 @@ function Harness() {
         testID="dialog-plan"
         title="重命名会话"
         description="改名后列表会立即更新"
-        onOpenChange={(event) => {
-          if (!event.open) dialogOpen.set(false);
+        onOpenChange={(open) => {
+          if (!open) dialogOpen.set(false);
         }}
         footer={<Button testID="dialog-cancel" variant="outline" label="取消" onPress={() => dialogOpen.set(false)} />}
       >
         <Text style={{ fontSize: typeScale.sm }}>对话框内容</Text>
       </Dialog>
 
-      {/* Frame probes: a short card, a capped long card, a card with a fixed
-          left nav, and a fill card. The TUI gate measures their regions. */}
+      {/* Frame probes: a short panel, a bounded long panel (sg's `-body`
+          Scroll), and a capped short panel. */}
       <Dialog
         open={dialogShortOpen()}
         testID="dialog-short"
         title="短对话框"
         description="内容不多，卡片按内容收缩"
-        onOpenChange={(event) => {
-          if (!event.open) dialogShortOpen.set(false);
+        onOpenChange={(open) => {
+          if (!open) dialogShortOpen.set(false);
         }}
         footer={<Button testID="dialog-short-close" variant="outline" label="关闭短对话框" onPress={() => dialogShortOpen.set(false)} />}
       >
@@ -185,8 +193,8 @@ function Harness() {
         title="长对话框"
         description="只有正文滚动，标题与操作固定"
         maxHeight={420}
-        onOpenChange={(event) => {
-          if (!event.open) dialogLongOpen.set(false);
+        onOpenChange={(open) => {
+          if (!open) dialogLongOpen.set(false);
         }}
         footer={<Button testID="dialog-long-close" variant="outline" label="关闭长对话框" onPress={() => dialogLongOpen.set(false)} />}
       >
@@ -198,55 +206,13 @@ function Harness() {
       </Dialog>
 
       <Dialog
-        open={dialogNavOpen()}
-        testID="dialog-nav"
-        title="导航对话框"
-        description="左侧导航固定，右侧正文滚动"
-        navWidth={180}
-        maxHeight={420}
-        nav={
-          <View style={{ flexDirection: "column", gap: 8 }}>
-            <Text testID="dialog-nav-item-0" style={{ fontSize: typeScale.sm }}>常规</Text>
-            <Text testID="dialog-nav-item-1" style={{ fontSize: typeScale.sm }}>模型</Text>
-            <Text testID="dialog-nav-item-2" style={{ fontSize: typeScale.sm }}>凭据</Text>
-          </View>
-        }
-        onOpenChange={(event) => {
-          if (!event.open) dialogNavOpen.set(false);
-        }}
-        footer={<Button testID="dialog-nav-close" variant="outline" label="关闭导航对话框" onPress={() => dialogNavOpen.set(false)} />}
-      >
-        {dialogLines.map((line) => (
-          <Text testID={`dialog-nav-line-${line}`} style={{ fontSize: typeScale.sm }}>
-            {`导航右侧第 ${line + 1} 行`}
-          </Text>
-        ))}
-      </Dialog>
-
-      <Dialog
-        open={dialogFillOpen()}
-        testID="dialog-fill"
-        title="填充对话框"
-        description="正文占满剩余高度"
-        fill
-        onOpenChange={(event) => {
-          if (!event.open) dialogFillOpen.set(false);
-        }}
-        footer={<Button testID="dialog-fill-close" variant="outline" label="关闭填充对话框" onPress={() => dialogFillOpen.set(false)} />}
-      >
-        <View testID="dialog-fill-content" style={{ flexDirection: "column", gap: 4 }}>
-          <Text style={{ fontSize: typeScale.sm }}>填充对话框正文</Text>
-        </View>
-      </Dialog>
-
-      <Dialog
         open={dialogCappedOpen()}
         testID="dialog-capped"
         title="上限短对话框"
         description="有 maxHeight，但正文很短"
         maxHeight={720}
-        onOpenChange={(event) => {
-          if (!event.open) dialogCappedOpen.set(false);
+        onOpenChange={(open) => {
+          if (!open) dialogCappedOpen.set(false);
         }}
         footer={<Button testID="dialog-capped-close" variant="outline" label="关闭上限短对话框" onPress={() => dialogCappedOpen.set(false)} />}
       >
@@ -273,11 +239,32 @@ function Harness() {
         testID="sheet-filters"
         side="right"
         title="筛选"
-        onOpenChange={(event) => {
-          if (!event.open) sheetOpen.set(false);
+        onOpenChange={(open) => {
+          if (!open) sheetOpen.set(false);
         }}
       >
         <Text style={{ fontSize: typeScale.sm }}>抽屉内容</Text>
+      </Sheet>
+
+      <Dialog
+        open={countedDialogOpen()}
+        testID="counted-dialog"
+        title="计数对话框"
+        closeLabel="关闭计数对话框"
+        onOpenChange={(open) => countedDialogOpen.set(open)}
+      >
+        <MountCounter counter={dialogMounts} testID="counted-dialog-mounts" />
+      </Dialog>
+
+      <Sheet
+        open={countedSheetOpen()}
+        testID="counted-sheet"
+        side="right"
+        title="计数抽屉"
+        closeLabel="关闭计数抽屉"
+        onOpenChange={(open) => countedSheetOpen.set(open)}
+      >
+        <MountCounter counter={sheetMounts} testID="counted-sheet-mounts" />
       </Sheet>
 
       <ToastViewport

@@ -825,11 +825,11 @@ function CapabilityRow(props: {
               {changed() ? <Text style={{ color: color.warning }}>{t("identity.groups.dirtyMark")}</Text> : null}
             </Text>
             <If when={microLabel() !== ""}>
-              <View tooltip={<Tooltip label={held() === undefined ? t("identity.groups.cannotGrant") : t("identity.groups.maxGrant", { scope: scopeLabel(ceiling()) })} />}>
+              <Tooltip content={held() === undefined ? t("identity.groups.cannotGrant") : t("identity.groups.maxGrant", { scope: scopeLabel(ceiling()) })}>
                 <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground, numberOfLines: 1 }}>
                   {microLabel()}
                 </Text>
-              </View>
+              </Tooltip>
             </If>
             <If when={!isKnownKey(props.capability.key)}>
               <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.groups.unknownCapability")}</Text>
@@ -910,13 +910,13 @@ function ScopeSheet() {
       side={isMobile() ? "bottom" : "right"}
       title={key() ? capabilityLabel(key()!) : t("identity.group.scope.title")}
       description={t("identity.groups.scopeHint")}
-      style={isMobile() ? { height: overlayHeight.scope, maxHeight: "80%" } : undefined}
-      onOpenChange={(event) => {
-        if (!event.open) close();
+
+      onOpenChange={(open) => {
+        if (!open) close();
       }}
       footer={<Button variant="outline" label={t("identity.groups.done")} accessibilityLabel={t("identity.groups.doneScope")} onPress={close} style={touchStyle()} />}
     >
-      <ScrollArea style={{ flex: 1, minHeight: 0 }}>
+      <ScrollArea maxHeight={overlayHeight.full}>
       <View style={{ flexDirection: "column", gap: 0 }}>
         <ScopeChoice
           testID="scope-choice-unset"
@@ -1154,11 +1154,11 @@ function LedgerSheet() {
       testID="group-ledger-sheet"
       open={ledgerOpen()}
       side={isMobile() ? "bottom" : "right"}
-      style={isMobile() ? { height: overlayHeight.picker, maxHeight: "88%" } : undefined}
+
       title={t("identity.groups.confirmChanges", { count: changes().length })}
       description={t("identity.groups.confirmHint")}
-      onOpenChange={(event) => {
-        if (!event.open) close();
+      onOpenChange={(open) => {
+        if (!open) close();
       }}
       footer={
         <>
@@ -1176,7 +1176,7 @@ function LedgerSheet() {
         </>
       }
     >
-      <ScrollArea style={{ flex: 1, minHeight: 0 }}>
+      <ScrollArea maxHeight={overlayHeight.full}>
       <View style={{ flexDirection: "column", gap: space.md }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" }}>
         <If when={high().length > 0} else={<Badge variant="outline" label={t("identity.groups.noHighRisk")} />}>
@@ -1353,8 +1353,8 @@ function AddMemberDialog(props: { groupId: string }) {
     <Dialog
       testID="group-add-member-dialog"
       open={addMemberDialog()}
-      onOpenChange={(event) => {
-        if (!event.open) close();
+      onOpenChange={(open) => {
+        if (!open) close();
       }}
       title={t("identity.group.members.addDialogTitle")}
       description={t("identity.group.members.addDialogDescription")}
@@ -1452,8 +1452,8 @@ function CreateGroupDialog() {
     <Dialog
       testID="group-create-dialog"
       open={createGroupDialog()}
-      onOpenChange={(event) => {
-        if (!event.open) close();
+      onOpenChange={(open) => {
+        if (!open) close();
       }}
       title={t("identity.group.create.title")}
       description={t("identity.group.create.description")}
@@ -1563,8 +1563,8 @@ function CopyGroupDialog(props: { groupId: string }) {
     <Dialog
       testID="group-copy-dialog"
       open={groupCopyDialog()}
-      onOpenChange={(event) => {
-        if (!event.open) close();
+      onOpenChange={(open) => {
+        if (!open) close();
       }}
       title={t("identity.groups.saveCopy")}
       description={t("identity.groups.copyHint")}

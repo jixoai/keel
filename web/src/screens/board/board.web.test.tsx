@@ -490,29 +490,32 @@ test("WEB: 390 触控——同一组控件都清过 44px 下限（sg tab 30 高 
 
 // ---- issue #197: P1 visual conformance -------------------------------------
 
-test("WEB: 新建任务 Sheet——桌面 480px，390 全屏 100vh 且 radius 0 (issue #197)", async () => {
+test("WEB: 新建任务 Sheet——桌面 480px，390 全屏 100vh (issue #197)", async () => {
   const desktop = await openBoard(1440);
   if (!(await browserTarget(desktop))) return;
   await desktop.press("id:board-new-task");
   await desktop.waitFor("id:board-new-task-text", { timeout: 20_000 });
-  // The kit panel is inset by its 16px padding plus the 1px glass border;
-  // the popup around it is the 480px face.
-  const SHEET_INSET = 17;
-  const wide = desktop.layout("id:board-new-task-sheet-panel");
+  // sg's Sheet draws the face itself: `body` is the panel's content box, as wide
+  // as the 480px panel and flush with the window's right edge. Its height is the
+  // panel minus sg's titled header and footer band (67).
+  const SHEET_CHROME = 67;
+  const wide = desktop.layout("id:board-new-task-sheet-body");
   expect(wide).toBeDefined();
-  expect(Math.round(wide!.width)).toBe(480 - SHEET_INSET * 2);
-  expect(Math.round(wide!.x)).toBe(1440 - 480 + SHEET_INSET);
-  expect(Math.round(wide!.height)).toBe(844 - SHEET_INSET * 2);
+  expect(Math.round(wide!.width)).toBe(480);
+  expect(Math.round(wide!.x)).toBe(1440 - 480);
+  expect(Math.round(wide!.height)).toBe(844 - SHEET_CHROME);
 
   const phone = await openBoard(390);
   await phone.press("id:board-new-task");
   await phone.waitFor("id:board-new-task-text", { timeout: 20_000 });
-  const narrow = phone.layout("id:board-new-task-sheet-panel");
+  const narrow = phone.layout("id:board-new-task-sheet-body");
   expect(narrow).toBeDefined();
-  expect(Math.round(narrow!.width)).toBe(390 - SHEET_INSET * 2);
-  expect(Math.round(narrow!.height)).toBe(844 - SHEET_INSET * 2);
-  expect(Math.round(narrow!.x)).toBe(SHEET_INSET);
-  expect(Math.round(narrow!.y)).toBe(SHEET_INSET);
+  expect(Math.round(narrow!.width)).toBe(390);
+  // Fullscreen adds the sheet's safe-area padding to the same header/footer
+  // band, so its content box is 10 shorter than the desktop one.
+  expect(Math.round(narrow!.height)).toBe(844 - 77);
+  expect(Math.round(narrow!.x)).toBe(0);
+  expect(Math.round(narrow!.y)).toBe(0);
   // The fixed footer stays visible at the bottom of the full-screen sheet.
   const submit = phone.layout("id:board-new-task-submit");
   expect(submit).toBeDefined();

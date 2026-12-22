@@ -734,17 +734,17 @@ export function TaskPanelSheet(props: { open: boolean; sessionId: string; onClos
       testID="task-panel-sheet"
       open={props.open}
       side="bottom"
-      style={{ height: overlayHeight.tall, maxHeight: "92%" }}
+
       title="任务面板"
       description="任务图、事件流与资源引用；全部是这次会话账本的投影。"
-      onOpenChange={(event) => {
-        if (!event.open) props.onClose();
+      onOpenChange={(open) => {
+        if (!open) props.onClose();
       }}
       footer={
         <Button variant="outline" label="关闭" accessibilityLabel="关闭任务面板" onPress={props.onClose} style={touchStyle()} />
       }
     >
-      <ScrollArea style={{ flex: 1, minHeight: 0 }}>
+      <ScrollArea maxHeight={overlayHeight.full}>
         <TaskPanelBody sessionId={props.sessionId} />
       </ScrollArea>
     </Sheet>

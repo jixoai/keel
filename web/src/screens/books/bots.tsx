@@ -21,8 +21,7 @@ import {
   Checkbox,
   Dialog,
   DropdownMenu,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
+  type MenuAction,
   Field,
   Input,
   InputGroup,
@@ -390,38 +389,31 @@ export function EmployeeDetailPanel(props: {
           accessibilityLabel={t("identity.bots.action.more")}
           align="end"
           trigger={<Button variant="ghost" size="sm" icon="dots" label={isMobile() ? undefined : t("identity.bots.action.moreShort")} accessibilityLabel={t("identity.bots.action.more")} style={touchStyle()} />}
-        >
-          <DropdownMenuItem
-            label={t("identity.bots.action.try")}
-            icon="play"
-            disabled={tryReason() !== ""}
-            onSelect={openBotTry}
-          />
-          <DropdownMenuItem
-            label={t("identity.bots.action.share")}
-            icon="users"
-            disabled={!canShareResource("bot", bot()?.accountId)}
-            onSelect={() => openBotShare(id(), name())}
-          />
-          <DropdownMenuItem
-            label={t("identity.bots.action.rebind")}
-            icon="users"
-            disabled={!canBind() || !canManage()}
-            onSelect={() => {
-              botRebindAccount.set(bot()?.accountId ?? "");
-              botRebindProfile.set("");
-              botRebindOpen.set(true);
-            }}
-          />
-          <DropdownMenuSeparator />
-          <DropdownMenuItem
-            label={t("identity.bots.action.archive")}
-            icon="trash"
-            danger
-            disabled={!canManage() || bot()?.archived === true}
-            onSelect={() => botArchiveOpen.set(true)}
-          />
-        </DropdownMenu>
+          items={[
+            { id: "bot:try", label: t("identity.bots.action.try"), icon: "play", disabled: tryReason() !== "", onSelect: openBotTry },
+            { id: "bot:share", label: t("identity.bots.action.share"), icon: "users", disabled: !canShareResource("bot", bot()?.accountId), onSelect: () => openBotShare(id(), name()) },
+            {
+              id: "bot:rebind",
+              label: t("identity.bots.action.rebind"),
+              icon: "users",
+              disabled: !canBind() || !canManage(),
+              onSelect: () => {
+                botRebindAccount.set(bot()?.accountId ?? "");
+                botRebindProfile.set("");
+                botRebindOpen.set(true);
+              },
+            },
+            {
+              id: "bot:archive",
+              label: t("identity.bots.action.archive"),
+              icon: "trash",
+              destructive: true,
+              separatorBefore: true,
+              disabled: !canManage() || bot()?.archived === true,
+              onSelect: () => botArchiveOpen.set(true),
+            },
+          ]}
+        />
       </View>
 
       {isNarrow() ? (
@@ -1462,8 +1454,8 @@ function BotTrySheet() {
       side="right"
       title={bot() ? t("identity.bots.try.title", { name: bot()!.name }) : t("identity.bots.try.titleBare")}
       description={t("identity.bots.try.description")}
-      onOpenChange={(event) => {
-        if (!event.open) close();
+      onOpenChange={(open) => {
+        if (!open) close();
       }}
       footer={
         <>
@@ -1480,7 +1472,7 @@ function BotTrySheet() {
         </>
       }
     >
-      <ScrollArea style={{ flex: 1, minHeight: 0 }}>
+      <ScrollArea maxHeight={overlayHeight.full}>
         <View style={{ flexDirection: "column", gap: space.md }}>
           <Textarea
             testID="bot-try-input"
@@ -1568,11 +1560,11 @@ function BotLedgerSheet() {
       testID="bot-ledger-sheet"
       open={botLedgerOpen()}
       side={isMobile() ? "bottom" : "right"}
-      style={isMobile() ? { height: overlayHeight.create, maxHeight: "88%" } : undefined}
+
       title={`确认 ${changes().length} 项变更`}
       description="登记前核对：这次变更会影响这个 Bot 的下一次会话。"
-      onOpenChange={(event) => {
-        if (!event.open) close();
+      onOpenChange={(open) => {
+        if (!open) close();
       }}
       footer={
         <>
@@ -1589,7 +1581,7 @@ function BotLedgerSheet() {
         </>
       }
     >
-      <ScrollArea style={{ flex: 1, minHeight: 0 }}>
+      <ScrollArea maxHeight={overlayHeight.full}>
         <View style={{ flexDirection: "column", gap: space.md }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" }}>
             <If when={high().length > 0} else={<Badge variant="outline" label="无高危" />}>
@@ -1657,8 +1649,8 @@ function BotIssueDialog() {
       open={botIssueOpen()}
       title={t("identity.bots.keys.issueTitle")}
       description={t("identity.bots.keys.issueDescription")}
-      onOpenChange={(event) => {
-        if (!event.open) botIssueOpen.set(false);
+      onOpenChange={(open) => {
+        if (!open) botIssueOpen.set(false);
       }}
       footer={
         <>
@@ -1705,8 +1697,8 @@ function IssuedKeyDialog() {
       open={issued() !== null}
       title={t("identity.bots.keys.issuedTitle")}
       description={t("identity.bots.keys.issuedDescription")}
-      onOpenChange={(event) => {
-        if (!event.open) {
+      onOpenChange={(open) => {
+        if (!open) {
           botAccess.closeIssuedKey();
           botKeyCopied.set(false);
         }
@@ -1825,8 +1817,8 @@ function BotRebindDialog() {
       open={botRebindOpen()}
       title="改绑身份档案"
       description="Bot 的归属账号由身份档案决定；改绑后它按新账号的范围执行。"
-      onOpenChange={(event) => {
-        if (!event.open) botRebindOpen.set(false);
+      onOpenChange={(open) => {
+        if (!open) botRebindOpen.set(false);
       }}
       footer={
         <>
@@ -2044,8 +2036,8 @@ function BotCreateDialog() {
       description={t("identity.bot.create.description")}
       size="lg"
       maxHeight={isMobile() ? overlay.sheet : overlay.dialog}
-      onOpenChange={(event) => {
-        if (!event.open) close();
+      onOpenChange={(open) => {
+        if (!open) close();
       }}
       footer={
         <>

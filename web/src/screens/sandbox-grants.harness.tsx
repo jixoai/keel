@@ -23,7 +23,11 @@
 //   session-permission   lacks sandbox.read
 //   session-readonly     sandbox.read only
 //   session-unauthorized add refuses with sandbox_not_authorized
-import { host, mount, View } from "nsh";
+//   bot-sheet            the real Bot grant Sheet host (SandboxGrantSheets);
+//                        the readout counts bot/device list reads so the sg
+//                        overlay single-construction contract stays pinned
+import { host, mount, signal, Text, View } from "nsh";
+import { Button } from "../ui/kit";
 import { setLocale } from "nsh/i18n";
 import type { FetchLike } from "../data/http";
 import { setEffectivePermissions } from "../data/permissions";
@@ -31,13 +35,18 @@ import { setSandboxFetch } from "../data/sandboxes";
 import {
   BotSandboxesPanel,
   ProjectSandboxesSection,
+  SandboxGrantSheets,
   SessionSandboxesPanel,
+  openBotSandboxes,
   resetSandboxPanelsForTest,
 } from "./sandbox-grants";
 
 const scenario = (): string => String(host.params.scenario ?? "project");
 const family = (): "project" | "bot" | "session" =>
   scenario().startsWith("bot") ? "bot" : scenario().startsWith("session") ? "session" : "project";
+const sheetProbe = (): boolean => scenario() === "bot-sheet";
+const botReads = signal(0);
+const deviceReads = signal(0);
 
 setLocale("en");
 resetSandboxPanelsForTest();
@@ -122,6 +131,7 @@ const stub: FetchLike = async (input, init) => {
   const path = String(input);
   const method = (init?.method ?? "GET").toUpperCase();
   if (method === "GET" && path === "/v1/device-sandboxes") {
+    deviceReads.update((n) => n + 1);
     return respond(200, { sandboxes: sandboxRows });
   }
   if (method === "GET" && path === "/v1/projects/project-1/sandboxes") {
@@ -143,9 +153,10 @@ const stub: FetchLike = async (input, init) => {
     return respond(200, { projectId: "project-1", sandboxId, removed: true });
   }
   if (method === "GET" && path === "/v1/bots/bot-1/sandboxes") {
+    botReads.update((n) => n + 1);
     if (scenario() === "bot-permission") return respond(403, { error: "forbidden", code: "forbidden", requiredKey: "sandbox.read" });
     if (scenario() === "bot-error") return respond(500, { error: "store unavailable" });
-    return respond(200, { sandboxes: scenario() === "bot-empty" ? [] : botGrants });
+    return respond(200, { sandboxes: scenario() === "bot-empty" || sheetProbe() ? [] : botGrants });
   }
   if (method === "POST" && path === "/v1/bots/bot-1/sandboxes") {
     const body = JSON.parse(String(init?.body ?? "{}")) as { sandboxId?: string; access?: string };
@@ -199,6 +210,15 @@ const stub: FetchLike = async (input, init) => {
 setSandboxFetch(stub);
 
 function Harness() {
+  if (sheetProbe()) {
+    return (
+      <View style={{ flex: 1, flexDirection: "column", padding: 8, gap: 8 }}>
+        <Button testID="open-bot-sheet" label="open bot sheet" onPress={() => openBotSandboxes("bot-1", "Support")} />
+        <Text testID="sheet-probe-reads">{`bot=${botReads()} device=${deviceReads()}`}</Text>
+        <SandboxGrantSheets />
+      </View>
+    );
+  }
   const kind = family();
   return (
     <View style={{ flex: 1, flexDirection: "column", padding: 8 }}>

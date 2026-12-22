@@ -9,7 +9,7 @@
 // answers 404/405/501 gets the 待接入 face, never a sample ledger. The
 // development fixture serves the same read, so the whole surface (including
 // its five states) is exercised on the fixture transport.
-import { effect, keymap, platform, signal, Text, View, windowSize } from "nsh";
+import { effect, keymap, platform, signal, Text, View } from "nsh";
 import { t, type TranslationKey } from "nsh/i18n";
 import {
   Badge,
@@ -64,14 +64,8 @@ import {
   touchStyle,
 } from "./common";
 
-// The phone ledger's detail sheet: 72% of the window, never shorter than
-// 520px, so the facts, the denial explanation and the related actions get one
-// scroll below the header (the old 460px sheet cut Related at the footer).
 /** The one track list the Records table and its loading skeleton share. */
 export const RECORDS_COLUMNS = "144px minmax(0, 1fr) 104px";
-
-const RECORD_SHEET_HEIGHT = 0.72;
-const RECORD_SHEET_MIN_HEIGHT = 520;
 
 const KIND_LABEL: Record<AuditKind, TranslationKey> = {
   login: "records.kind.login",
@@ -245,10 +239,10 @@ function RecordsFilterSheet() {
       testID="records-filter-sheet"
       open={open() !== null}
       side="bottom"
-      style={{ height: overlayHeight.ledger }}
+
       title={open() === "kind" ? t("records.filter.title.kind") : t("records.filter.title.result")}
-      onOpenChange={(event) => {
-        if (!event.open) close();
+      onOpenChange={(open) => {
+        if (!open) close();
       }}
       footer={
         <Button
@@ -260,7 +254,7 @@ function RecordsFilterSheet() {
         />
       }
     >
-      <ScrollArea style={{ flex: 1, minHeight: 0 }}>
+      <ScrollArea maxHeight={overlayHeight.full}>
         <Each of={open() === "kind" ? kindItems() : resultItems} key={(item) => item.value}>
           {(item) => {
             const selected = () =>
@@ -970,21 +964,10 @@ function RecordSheet(props: { event: () => AuditEventView | null }) {
       testID="record-sheet"
       open={props.event() !== null}
       side={isMobile() || isNarrow() ? "bottom" : "right"}
-      style={
-        isMobile() || isNarrow()
-          ? {
-              // The ledger's detail is taller than a filter sheet: facts,
-              // denial explanation and related actions need one scroll below
-              // the header. 72% of the window keeps the footer above the home
-              // indicator and gives the last section room at 844px.
-              height: Math.max(RECORD_SHEET_MIN_HEIGHT, Math.round(windowSize().height * RECORD_SHEET_HEIGHT)),
-              maxHeight: "80%",
-            }
-          : undefined
-      }
+
       title={t("records.detail.title")}
-      onOpenChange={(event) => {
-        if (!event.open) store.openRecord(null);
+      onOpenChange={(open) => {
+        if (!open) store.openRecord(null);
       }}
       footer={
         <Button
@@ -996,7 +979,7 @@ function RecordSheet(props: { event: () => AuditEventView | null }) {
         />
       }
     >
-      <ScrollArea style={{ flex: 1, minHeight: 0 }}>
+      <ScrollArea maxHeight={overlayHeight.full}>
         <If when={props.event() !== null}>
           <RecordDetail event={() => props.event() as AuditEventView} />
         </If>

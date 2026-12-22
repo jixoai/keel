@@ -6,9 +6,10 @@
 // keep the trigger inside); plus a full-width bar whose tools and trigger must
 // hold the 44px floor at 390.
 import { mount, signal, Text, View } from "nsh";
+import { color } from "../tokens";
 import {
   Button,
-  DropdownMenuItem,
+  MenuItem,
   Toolbar,
   ToolbarGroup,
   ToolbarItem,
@@ -19,25 +20,33 @@ import {
 
 const chosen = signal(0);
 
+/** A folded tool's overflow row: sg `MenuItem` with the label as its accessible
+ * name and content (the caller owns the row's content in the overflow). */
+const Row = (props: { label: string; testID?: string; onSelect?: () => void }) => (
+  <MenuItem testID={props.testID} accessibilityLabel={props.label} onSelect={props.onSelect}>
+    <Text style={{ color: color.popoverForeground }}>{props.label}</Text>
+  </MenuItem>
+);
+
 function Harness() {
   return (
     <View style={{ flex: 1, flexDirection: "column", gap: 8, padding: 8 }}>
       {/* 180px: always narrower than its tools, so folding is deterministic. */}
       <Toolbar testID="followup-toolbar" accessibilityLabel="跟随工具栏" style={{ width: 180 }}>
         <ToolbarGroup accessibilityLabel="文本样式" priority={2}>
-          <ToolbarItem priority={2} menu={<DropdownMenuItem testID="followup-bold-menu" label="加粗菜单" onSelect={() => chosen.update((count) => count + 1)} />}>
+          <ToolbarItem priority={2} menu={<Row label="加粗菜单" testID="followup-bold-menu" onSelect={() => chosen.update((count) => count + 1)} />}>
             <Toggle testID="followup-bold" label="加粗" />
           </ToolbarItem>
-          <ToolbarItem priority={2} menu={<DropdownMenuItem testID="followup-italic-menu" label="斜体菜单" />}>
+          <ToolbarItem priority={2} menu={<Row label="斜体菜单" testID="followup-italic-menu" />}>
             <Toggle testID="followup-italic" label="斜体" />
           </ToolbarItem>
         </ToolbarGroup>
         <ToolbarSeparator />
         <ToolbarGroup accessibilityLabel="历史" priority={1}>
-          <ToolbarItem priority={1} menu={<DropdownMenuItem testID="followup-undo-menu" label="撤销菜单" />}>
+          <ToolbarItem priority={1} menu={<Row label="撤销菜单" testID="followup-undo-menu" />}>
             <Button testID="followup-undo" label="撤销" size="sm" />
           </ToolbarItem>
-          <ToolbarItem priority={0} menu={<DropdownMenuItem testID="followup-redo-menu" label="重做菜单" />}>
+          <ToolbarItem priority={0} menu={<Row label="重做菜单" testID="followup-redo-menu" />}>
             <Button testID="followup-redo" label="重做" size="sm" />
           </ToolbarItem>
         </ToolbarGroup>
@@ -46,11 +55,11 @@ function Harness() {
           <Toggle testID="followup-ruler" label="标尺" />
         </ToolbarItem>
         {/* A menu but explicitly not foldable: must stay on the bar. */}
-        <ToolbarItem priority={0} foldable={false} menu={<DropdownMenuItem testID="followup-lock-menu" label="锁定菜单" />}>
+        <ToolbarItem priority={0} foldable={false} menu={<Row label="锁定菜单" testID="followup-lock-menu" />}>
           <Toggle testID="followup-lock" label="锁定" />
         </ToolbarItem>
         <ToolbarOverflow testID="followup-overflow" accessibilityLabel="更多操作">
-          <DropdownMenuItem testID="followup-clear-menu" label="清空格式" onSelect={() => chosen.update((count) => count + 1)} />
+          <Row label="清空格式" testID="followup-clear-menu" onSelect={() => chosen.update((count) => count + 1)} />
         </ToolbarOverflow>
       </Toolbar>
       <Text testID="followup-readout" style={{ fontSize: 12 }}>{`chosen=${chosen()}`}</Text>
@@ -72,7 +81,7 @@ function Harness() {
           </ToolbarItem>
         </ToolbarGroup>
         <ToolbarOverflow testID="rigid-overflow" accessibilityLabel="更多操作">
-          <DropdownMenuItem label="固定行" />
+          <Row label="固定行" />
         </ToolbarOverflow>
       </Toolbar>
 
@@ -80,10 +89,10 @@ function Harness() {
           press target (the no-menu tool stays on the bar). */}
       <Toolbar testID="phone-toolbar" accessibilityLabel="手机工具栏" style={{ width: "100%" }}>
         <ToolbarGroup accessibilityLabel="手机工具">
-          <ToolbarItem priority={2} testID="phone-bold-item" menu={<DropdownMenuItem label="加粗菜单" />}>
+          <ToolbarItem priority={2} testID="phone-bold-item" menu={<Row label="加粗菜单" />}>
             <Toggle testID="phone-bold" label="加粗" />
           </ToolbarItem>
-          <ToolbarItem priority={1} testID="phone-italic-item" menu={<DropdownMenuItem label="斜体菜单" />}>
+          <ToolbarItem priority={1} testID="phone-italic-item" menu={<Row label="斜体菜单" />}>
             <Toggle testID="phone-italic" label="斜体" />
           </ToolbarItem>
         </ToolbarGroup>
@@ -91,7 +100,7 @@ function Harness() {
           <Button testID="phone-ruler" label="标尺" size="sm" />
         </ToolbarItem>
         <ToolbarOverflow testID="phone-overflow" accessibilityLabel="更多操作">
-          <DropdownMenuItem label="清空格式" />
+          <Row label="清空格式" />
         </ToolbarOverflow>
       </Toolbar>
       {/* A 44px point square: exactly 44 on a point layout, cell-quantized on

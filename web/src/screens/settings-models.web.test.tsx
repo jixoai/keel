@@ -243,7 +243,7 @@ test("WEB: 390 模型参数——摘要+能力+价格首屏可见，高级默认
   for (let i = 0; i < 20; i += 1) {
     const box = view.layout("id:model-advanced");
     if (box && !box.clipped) break;
-    await view.scroll("id:model-metadata-dialog-scroll", 160);
+    await view.scroll("id:model-metadata-dialog-body", 160);
   }
   const panel = view.layout("id:model-advanced");
   expect(panel).toBeDefined();

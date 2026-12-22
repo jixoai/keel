@@ -2667,11 +2667,8 @@ function ProviderConfigDialog() {
       <Dialog
         testID="provider-config-dialog"
         open={mode() !== "closed"}
-        // `margin: auto` is how nsh's dialog layer centers a card (the kit Dialog
-        // carries no placement of its own); without it the popup sits where the
-        // layer's default puts it and a tall form overflows over the sidebar.
-        // The cap keeps a long form on screen; the body below scrolls inside it.
-        style={{ margin: "auto" }}
+        // sg Dialog centers itself; the cap keeps a long form on screen and the
+        // body below scrolls inside it.
         maxHeight={overlay.form}
         title={title()}
         description={
@@ -2679,8 +2676,8 @@ function ProviderConfigDialog() {
             ? "填接口地址与凭据引用，再声明这个服务商可用的模型；保存后立即生效。"
             : "只编辑这一个 Provider；保存后回到列表，状态与徽标随之更新。"
         }
-        onOpenChange={(event) => {
-          if (!event.open) closeProviderEditor();
+        onOpenChange={(open) => {
+          if (!open) closeProviderEditor();
         }}
         footer={
           <>
@@ -5253,14 +5250,19 @@ function ProviderAddDialog() {
     <Dialog
       testID="provider-add-dialog"
       open={providerAddOpen()}
-      style={{ margin: "auto", maxWidth: overlay.dialog }}
+      // sg Dialog takes its width from `width`/`size` (`maxWidth` only caps).
+      // `width` carries the product's dialog width: the browse grid keeps its
+      // columns at 1440, and sg's own 92% cap still fits the panel inside 390.
+      width={overlay.dialog}
       maxHeight={overlay.tall}
       title={providerAddTitle()}
       description={providerAddDescription()}
-      closeOnEscape={!providerAddFlowBusy()}
-      closeOnBackdropPress={!providerAddFlowBusy()}
-      onOpenChange={(event) => {
-        if (!event.open) closeProviderAdd();
+      // The busy flow refuses native Escape/backdrop/close-button dismissal
+      // through the adapter guard: the sg layer re-opens while closeProviderAdd
+      // would early-return (the base dialog's closeOnEscape={!busy} guard).
+      closeGuard={providerAddFlowBusy}
+      onOpenChange={(open) => {
+        if (!open) closeProviderAdd();
       }}
       footer={<ProviderAddFooter />}
     >
@@ -5402,12 +5404,11 @@ function ModelMetadataDialog() {
     <Dialog
       testID="model-metadata-dialog"
       open={open()}
-      style={{ margin: "auto" }}
       maxHeight={overlay.settings}
       title={title()}
       description="改这一个模型的事实并立即生效。"
-      onOpenChange={(event) => {
-        if (!event.open) closeModelEditor();
+      onOpenChange={(open) => {
+        if (!open) closeModelEditor();
       }}
       footer={
         <>
@@ -5734,12 +5735,11 @@ function ChangeDefaultDialog() {
     <Dialog
       testID="default-model-dialog"
       open={replaceOpen()}
-      style={{ margin: "auto" }}
       maxHeight={overlay.dialog}
       title={t("settings.models.changeA11y")}
       description="保存后新的默认选择立即生效；在飞的任务继续用旧配置跑完。"
-      onOpenChange={(event) => {
-        if (!event.open) replaceOpen.set(false);
+      onOpenChange={(open) => {
+        if (!open) replaceOpen.set(false);
       }}
       footer={
         <>

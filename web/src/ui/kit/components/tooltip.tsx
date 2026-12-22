@@ -1,77 +1,60 @@
-// C4 · Tooltip — shadcn/ui `Tooltip` on NSH's native `nsh/base` Tooltip: the
-// hover delay, the keyboard-focus showing, Escape and the placement are the
-// component's. The tooltip is given to the element it explains, through that
-// element's `tooltip` prop (`<View tooltip={<Tooltip label="…" />}>`).
+// C4 · Tooltip — issue #528 S3 B4: Solid Glass `Tooltip` behind a thin Keel
+// adapter.
 //
-// Props
-// | prop | type | default | notes |
-// |---|---|---|---|
-// | label | string? | – | the hint's text |
-// | children | JSX.Element? | – | richer content in place of `label` |
-// | placement | "top" \| "bottom" \| "left" \| "right" | "top" | preferred side |
-// | align | "start" \| "center" \| "end" | "center" | along that side |
-// | delay | number? | 500 | ms the pointer rests before it shows (Infinity: never by itself) |
-// | open | boolean? | – | controlled showing (touch screens) |
-// | disabled | boolean? | false | no tooltip at all |
-// | accessibilityLabel | string? | label | what screen readers get from the bubble |
+// The face (glass bubble, placement, pointer delay / keyboard-focus showing,
+// reduced-motion popup) is the pinned Solid Glass component as-is. Keel keeps
+// only the call-site vocabulary.
 //
-// Props — TooltipText: a one-line muted bubble body, for the common case.
+// sg's shape is the anchor form: `<Tooltip content="…">{anchor}</Tooltip>`.
+// The old Keel `tooltip={<Tooltip label="…" />}` slot form is migrated at the
+// call sites to this anchor form (a `Tooltip` element is a view, not a native
+// tooltip bubble).
 //
-// States: hidden · shown (pointer delay / focus / controlled) · disabled.
-// TUI: the terminal shows it on the viewport's bottom row instead of a bubble.
-import type { JSX, StyleProp, ViewStyle } from "nsh";
-import { Text, View } from "nsh";
-import { Tooltip as NativeTooltip } from "nsh/base";
-import { color, radius, space, typeScale } from "../tokens";
-import { glassPopover } from "./styles";
+// Kept adapter surface
+// - `content` (sg-native) and the legacy `label` (mapped to `content` when
+//   `content` is absent), `children` (the anchor), `placement`, `align`,
+//   `offset`, `delay`, `disabled`, `open`, `accessibilityLabel`, `testID` are
+//   forwarded; `onOpenChange` takes the sg boolean.
+//
+// Deleted (no sg prop; recorded gaps)
+// - `defaultOpen`: sg's native tooltip is controlled or self-driven; no product
+//   call site used it.
+// - `style`: no Keel paint on the bubble (the teams mission hint's maxWidth is
+//   dropped; sg caps the bubble at 280).
+// - `TooltipText`: no product caller; `content` (or `label`) is the same thing
+//   without a second export.
+import type { JSX } from "nsh";
+import { Tooltip as GlassTooltip } from "../../solid-glass";
 
 export function Tooltip(props: {
+  content?: string | JSX.Element;
+  /** Legacy name for `content`; kept so existing hints read the same. */
   label?: string;
   children?: JSX.Element;
   placement?: "top" | "bottom" | "left" | "right";
   align?: "start" | "center" | "end";
   delay?: number;
   offset?: number;
-  open?: boolean | null;
-  defaultOpen?: boolean;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
   disabled?: boolean;
   accessibilityLabel?: string;
   testID?: string;
-  style?: StyleProp<ViewStyle>;
 }) {
   return (
-    <NativeTooltip
-      open={props.open ?? null}
-      defaultOpen={props.defaultOpen}
-      placement={props.placement ?? "top"}
-      align={props.align ?? "center"}
-      offset={props.offset ?? space.sm}
-      delay={props.delay ?? 500}
+    <GlassTooltip
+      content={props.content ?? props.label ?? ""}
+      open={props.open}
+      onOpenChange={(open) => props.onOpenChange?.(open)}
+      placement={props.placement}
+      align={props.align}
+      offset={props.offset}
+      delay={props.delay}
       disabled={props.disabled}
-      style={[
-        {
-          maxWidth: 320,
-          // A compact bubble: 12px inline, 4px block, both on the 4px ladder.
-          paddingHorizontal: space.lg,
-          paddingVertical: space.sm,
-          borderRadius: radius.md,
-          borderCurve: "continuous",
-          ...glassPopover(),
-        },
-        props.style ?? null,
-      ]}
+      accessibilityLabel={props.accessibilityLabel}
+      testID={props.testID}
     >
-      <View accessibilityLabel={props.accessibilityLabel ?? props.label} testID={props.testID}>
-        {props.label !== undefined ? (
-          <Text style={{ fontSize: typeScale.sm, color: color.popoverForeground }}>{props.label}</Text>
-        ) : null}
-        {props.children}
-      </View>
-    </NativeTooltip>
+      {props.children}
+    </GlassTooltip>
   );
-}
-
-/** The bubble body the kit uses for a one-line hint. */
-export function TooltipText(props: { label: string }) {
-  return <Tooltip label={props.label} />;
 }

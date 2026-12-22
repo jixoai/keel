@@ -151,6 +151,11 @@ export const BASELINE_CONSUMED = new Map([
   ["popover", { allowedHelpers: [], note: "S2-A direct re-export; no style" }],
   ["toast", { allowedHelpers: [], note: "S2-A adapter: Toast direct; ToastViewport forwards caller props/style only" }],
   ["toggle", { allowedHelpers: [], note: "S2-A adapter: uncontrolled + touch-floor wrapper + outline/tint variants recorded in slice-2 spec" }],
+  // B4 consumes only toolbar's bounded overflow-menu dependency (sg DropdownMenu
+  // + sg text roles for the section heading). The Toolbar family's own tray
+  // paint is pre-existing and untouched by B4; the family migration follows the
+  // sg pin (design §2/§3.1), so the one recorded helper stays until then.
+  ["toolbar", { allowedHelpers: ["glassTabsTray"], note: "B4 overflow-menu consume only; the Toolbar family's own tray paint is pre-existing (family migration follows the sg pin)" }],
 ]);
 
 function stripComments(source) {

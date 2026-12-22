@@ -47,8 +47,8 @@ test("work navigation: without the export capability the row menu has no export 
   await app.press("id:session-row-menu-s-work");
   // The menu is open: a control that is always there proves the assertion
   // below is not a closed-menu false negative.
-  await app.waitFor("id:session-delete-s-work");
-  expect(app.shows("id:session-export-s-work")).toBe(false);
+  await app.waitFor("label:删除会话");
+  expect(app.shows("label:导出会话")).toBe(false);
   expect(app.texts().join("\n")).not.toContain("导出会话");
 });
 
@@ -56,8 +56,8 @@ test("work navigation: with the export capability the row menu offers export", a
   const app = await openHarness("export-on");
   await app.waitFor("id:session-row-s-work");
   await app.press("id:session-row-menu-s-work");
-  await app.waitFor("id:session-export-s-work");
-  expect(app.shows("id:session-export-s-work")).toBe(true);
+  await app.waitFor("label:导出会话");
+  expect(app.shows("label:导出会话")).toBe(true);
   expect(app.texts().join("\n")).toContain("导出会话");
 });
 
@@ -139,14 +139,14 @@ test("work navigation: a shared row offers no delete; an owned row keeps it", as
   // The menu is open: a control that is always there proves the assertion
   // below is not a closed-menu false negative.
   await app.waitFor("label:关联到项目 · 新建");
-  expect(app.shows("id:session-delete-s-shared")).toBe(false);
+  expect(app.shows("label:删除会话")).toBe(false);
   expect(app.texts().join("\n")).not.toContain("删除会话");
 
   // An owned row keeps the entry (the gate is ownership, not row presence).
   // Close the shared row's menu first: its overlay covers another trigger.
   await app.keyboard.press("escape");
   await app.press("id:session-row-menu-s-work");
-  await app.waitFor("id:session-delete-s-work");
+  await app.waitFor("label:删除会话");
 });
 
 test("work navigation: a pre-A4 ownerless row keeps a delete path", async () => {
@@ -156,7 +156,7 @@ test("work navigation: a pre-A4 ownerless row keeps a delete path", async () => 
   await app.waitFor("label:关联到项目 · 新建");
   // No owner recorded is not the same as someone else's row: hiding it would
   // strand a session the reader may own. The server's owner decision answers.
-  expect(app.shows("id:session-delete-s-legacy")).toBe(true);
+  expect(app.shows("label:删除会话")).toBe(true);
 });
 
 test("work navigation: a failed refresh drops the stale Projects rows and surfaces the Pin read error", async () => {

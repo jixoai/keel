@@ -2,7 +2,7 @@
 // Combobox / Command, each driving a readout the TUI gate can assert on.
 import { mount, signal, Text, View } from "nsh";
 import { typeScale } from "../tokens";
-import { Checkbox, Combobox, Command, Field, RadioGroup, Select, Switch } from "../index";
+import { Button, Checkbox, Combobox, Command, Field, RadioGroup, Select, Spinner, Switch } from "../index";
 
 const retry = signal(true);
 const remember = signal(false);
@@ -10,6 +10,7 @@ const effort = signal("中");
 const model = signal<string | null>(null);
 const picks = signal<string[]>([]);
 const commandLog = signal("未选择");
+const commandLoading = signal(false);
 
 const models = [
   { value: "flash", title: "deepseek-flash" },
@@ -66,10 +67,14 @@ function Harness() {
           placeholder="搜索模型"
         />
       </Field>
+      <Button testID="command-toggle-loading" label="切换目录加载" onPress={() => commandLoading.set(!commandLoading())} />
       <Command
         testID="command-palette"
         accessibilityLabel="命令面板"
         items={commands}
+        emptyText="没有匹配的命令"
+        loading={commandLoading()}
+        searchSuffix={commandLoading() ? <Spinner size={14} accessibilityLabel="加载中" testID="command-suffix-loading" /> : undefined}
         onSelect={(id) => commandLog.set(`已选 ${id}`)}
       />
       <Text testID="readout-retry" style={{ fontSize: typeScale.sm }}>{`重试=${retry() ? "开" : "关"}`}</Text>

@@ -30,12 +30,16 @@ const openPalette = async (width: number) => {
 test("TUI: 命令面板——面板落在视口内，长标题行存在且不裁切", async () => {
   for (const width of [1440, 390]) {
     const app = await openPalette(width);
-    const card = app.layout("id:command-palette-card");
+    // sg owns the palette face; the Command root's testID is the panel box
+    // (the old `-card` part is gone with the Keel frame).
+    const card = app.layout("id:command-palette");
     // The terminal host draws the command's rows as terminal cells (its own
     // row height), so the pixel heights (32/44) are the browser evidence's
     // gates. Here the panel must fit the viewport and the long-title row must
     // be on screen and unclipped at both widths.
-    const row = app.layout("id:command-row-session:demo-long-4");
+    // sg Command rows carry their label as the accessible name/text, not a
+    // per-row testID (B0 selector contract: migrate to text/role).
+    const row = app.layout("text:角色：设计（产品研发团队）。任务：为「鹈鹕骑自行车」单一 HTML 页面出发布视觉与造型规格。硬约束：不得引入外部依赖。");
     expect(card).not.toBeNull();
     expect(row).not.toBeNull();
     expect(row?.clipped).toBe(false);
@@ -50,28 +54,27 @@ test("TUI: 命令面板——面板落在视口内，长标题行存在且不裁
 test("TUI: 命令面板——空态与两段 Esc", async () => {
   const app = await openPalette(1440);
   await app.type("id:command-palette", "zzzz");
-  await app.waitFor("id:command-palette-empty");
-  expect(app.texts()).toContain("没有匹配的命令");
+  await app.waitFor("text:没有匹配的命令");
 
   // First Escape clears the query: the full list returns and the field keeps
   // the focus (the native command's own Escape binding).
   await app.keyboard.press("escape");
-  await app.waitFor("id:command-palette-empty", { state: "gone" });
+  await app.waitFor("text:没有匹配的命令", { state: "gone" });
   expect(app.value("id:command-palette")).toBe("");
-  expect(app.shows("id:command-row-session:demo-long-4")).toBe(true);
+  expect(app.shows("text:角色：设计（产品研发团队）。任务：为「鹈鹕骑自行车」单一 HTML 页面出发布视觉与造型规格。硬约束：不得引入外部依赖。")).toBe(true);
 
-  // The second Escape reports cancel and the palette goes.
+  // Second stage: with the query already empty, Escape is reported through
+  // pinned sg-v2.1.0 `Command.onCancel` (shipped in v1.11.1), which closes the palette.
   await app.keyboard.press("escape");
-  await app.wait(500);
+  await app.waitFor("id:command-palette", { state: "gone", timeout: 10_000 });
   expect(app.shows("id:command-palette")).toBe(false);
 });
 
 test("TUI: 命令面板——输入过滤保留，行仍可点选", async () => {
   const app = await openPalette(1440);
   await app.type("id:command-palette", "发布准备");
-  await app.waitFor("id:command-row-session:demo-chat");
-  expect(app.texts()).toContain("发布准备周报");
+  await app.waitFor("text:发布准备周报");
   // A row is still a press target after the one-line change.
-  await app.press("id:command-row-session:demo-chat");
+  await app.press("text:发布准备周报");
   await app.waitFor("text:/本周发布准备已基本就绪/", { timeout: 10_000 });
 });

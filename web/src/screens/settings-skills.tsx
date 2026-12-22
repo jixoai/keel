@@ -343,8 +343,8 @@ function DetailDialog() {
       size="lg"
       title={detail()?.name ?? "技能详情"}
       description="SKILL.md 正文与资源清单。脚本不会在这里执行：需要运行时用 bash 工具，沙箱、作业与输出上限都由 bash 策略负责。"
-      onOpenChange={(event) => {
-        if (!event.open) store.closeSkillDetail();
+      onOpenChange={(open) => {
+        if (!open) store.closeSkillDetail();
       }}
       footer={
         <View style={{ flexDirection: "row", justifyContent: "flex-end" }}>

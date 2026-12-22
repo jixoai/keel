@@ -11,41 +11,31 @@
 // the three route commands. `items` is that source mapped to `CommandItem`s and
 // `onSelect` looks the same id up in it.
 //
-// All chrome is the kit's: `Dialog` is the modal card (no title and no close
-// button — the empty palette's Escape and the `Command`'s own cancel close it),
-// `Command` is the search field, the section headers and the virtualized rows.
-// This file draws no list, no search box and no row, writes no width and no
-// colour, and every size it names is a token (`scripts/kit-imports.mjs` gates
-// the consumer surface).
+// All chrome is the kit's: sg `Dialog` draws the modal card with its own
+// titled header and close control (the palette takes that native face; no Keel
+// modal paint), and sg `Command` is the search field, the section headers and
+// the rows. This file draws no list, no search box and no row, and writes no
+// colour: it sizes the dialog to the Command pane and gives each row its
+// section icon so sg's `circle-check` fallback never reads as a selection.
 //
-// The card's own chrome is one surface: the search bar sits flush at the top
-// edge (the Dialog's inter-slot gap is cleared, since a palette has no header),
-// the input is transparent inside the bar, and the list keeps a token inset
-// above the rounded bottom. Rows are the kit's one-line command rows — a long
-// session title ellipsizes instead of wrapping under its neighbour (issue
-// #186). The states stay the kit's: idle (every group), typing (the native
-// filter), results, empty (the query matches nothing), and the command
-// catalog's loading/error faces in the 命令 group; the search suffix carries
-// the catalog read's spinner.
+// Rows are the kit's one-line command rows — a long session title ellipsizes
+// instead of wrapping under its neighbour (issue #186). The states stay the
+// kit's: idle (every group), typing (the native filter), results, empty (the
+// query matches nothing, sg's localized `emptyText`), and the command
+// catalog's loading/error faces as rows in the 命令 group.
 //
-// The search field takes the keyboard focus on open (`autoFocus`): the kit's
-// `Command` forwards it to the native command, whose own `Input` focuses the
-// field once shown, so Mod+K opens a palette that is typed into directly.
-//
-// Escape, stated as the platform has it: with an empty query one press closes
-// the palette (the command reports cancel). With a query the native command's
-// own Escape first clears it, and only a second press closes. That binding is
-// a view-level shortcut (`nsh-base/src/command.rs:983-1005`), and the surface
-// table chains JS's `keymap` bindings before the views' — "a view's wins over
-// JS's of the same keystroke" (`nsh-core/src/core/components.rs:5580-5595`) —
-// so the app cannot bind Escape over it, and the dialog layer hears nothing
-// to close on. A one-press close needs the native command to give Escape up
-// (a prop or an nsh change), which this screen cannot do.
-import { cleanup, effect, keymap, openUrl, platform, signal, View, windowSize } from "nsh";
+// S3 B4 moved the palette onto the pinned Solid Glass `Command` + `Dialog`.
+// The upstream gap that the first rounds recorded (nsh-solid-glass#100) is
+// closed in sg-v1.11.1 and consumed here on the pinned sg-v2.1.0: Escape with an empty query
+// closes the palette through `Command.onCancel`, the field takes the keys on
+// open (`autoFocus`), and a catalog read shows the busy list plus the spinner
+// in the search bar (`loading` + `searchSuffix`). The JSX `empty` slot remains
+// sg's localized `emptyText`; `header`/`searchable`/`filterable` stay sg-side.
+import { cleanup, effect, keymap, openUrl, platform, signal, windowSize } from "nsh";
 import { t } from "nsh/i18n";
 import { isMobile } from "./books/common";
-import type { CommandItem } from "../ui/kit";
-import { Command, Dialog, Empty, Spinner, space } from "../ui/kit";
+import type { CommandAction } from "../ui/kit";
+import { Command, Dialog, Spinner } from "../ui/kit";
 import { store } from "../data/store";
 import { can } from "../data/permissions";
 import { commandAvailabilityText, commandNeedsForm, commandUsesFreeText } from "../data/commands";
@@ -90,7 +80,7 @@ const GROUP = {
 /** A row and what choosing it does: the one record both the items and the
  * selection read. */
 interface PaletteAction {
-  item: CommandItem;
+  item: CommandAction;
   run: () => void;
 }
 
@@ -280,9 +270,30 @@ const paletteActions = (openSession: OpenPaletteSession): PaletteAction[] => {
   ];
 };
 
+/** sg draws an icon slot on every Command row and falls back to its
+ * `circle-check` glyph (which reads as "selected"); rows without their own icon
+ * take their section's icon instead, so the palette never shows a fake check. */
+const SECTION_ICON: Record<string, CommandAction["icon"]> = {
+  [GROUP.sessions]: "message",
+  [GROUP.commands]: "terminal",
+  [GROUP.model]: "spark",
+  [GROUP.tasks]: "layers",
+  [GROUP.settings]: "settings",
+  [GROUP.plugins]: "tool",
+};
+
 /** The `Command`'s rows: the same actions, without their handlers. */
-const paletteItems = (openSession: OpenPaletteSession): CommandItem[] =>
-  paletteActions(openSession).map((action) => action.item);
+const paletteItems = (openSession: OpenPaletteSession): CommandAction[] =>
+  paletteActions(openSession).map((action) => ({
+    ...action.item,
+    icon: action.item.icon ?? SECTION_ICON[action.item.group ?? ""],
+  }));
+
+/** The Command pane's own width (sg's default); the Dialog is this plus its
+ * 18px body padding on each side, so the pane fills the body and no dead
+ * column or second seam shows beside it. */
+const PALETTE_COMMAND_WIDTH = 420;
+const PALETTE_DIALOG_WIDTH = PALETTE_COMMAND_WIDTH + 18 * 2;
 
 export function CommandPalette(props: {
   /** How a session row opens its session; the app root passes `selectSession`
@@ -334,62 +345,44 @@ export function CommandPalette(props: {
 
   return (
     <Dialog
+      testID="command-palette-dialog"
       open={paletteOpen()}
-      onOpenChange={(event) => {
-        if (!event.open) closePalette();
+      onOpenChange={(open) => {
+        if (!open) closePalette();
       }}
-      size="lg"
-      // A palette is its search field: no title row and no close button. The
-      // card's own padding would inset the search bar from the surface; the
-      // content fills it instead (the Command below is the card's body), and
-      // the header/body gap is cleared so the bar meets the card's top edge.
-      showClose={false}
-      style={{ padding: 0, margin: "auto", gap: 0 }}
-      accessibilityLabel={t("palette.a11y")}
-      testID="command-palette"
+      // sg Dialog takes width from `width`/`size`; `lg` (640) left a dead
+      // column beside the 420 Command pane. This width is the pane plus the
+      // dialog body's 18px gutters (design §3.2 palette spike).
+      width={PALETTE_DIALOG_WIDTH}
+      // sg Dialog names itself from its title and always renders its own header
+      // and close control; the palette takes that native face (design B4.1's
+      // spike: no Keel modal paint around the palette).
+      title={t("palette.a11y")}
+      // The list's own cap: sg bounds the dialog body and scrolls past it.
+      maxHeight={listCap()}
     >
-      <View style={{ flexDirection: "column" }}>
       <Command
         // `id:` also finds the search field for `type` in tests.
         testID="command-palette"
-        // A palette opens to be typed in: the field takes the focus at once.
-        autoFocus
         items={paletteItems(openSession)}
         query={paletteQuery()}
         onQueryChange={(query) => paletteQuery.set(query)}
         onSelect={select}
-        // Escape with an empty query: the platform's close path and the
-        // command's own cancel both end at the same flag. With a query the
-        // native command clears it first (the header note).
+        // pinned sg-v2.1.0 (props shipped in v1.11.1): Escape with an empty query closes the palette, the field
+        // takes the keys on open, and a catalog read shows the busy list with
+        // its spinner in the bar.
         onCancel={closePalette}
+        autoFocus
+        loading={store.commandCatalogLoading()}
+        searchSuffix={
+          store.commandCatalogLoading() ? <Spinner size={14} accessibilityLabel={t("palette.loading")} testID="command-palette-loading" /> : undefined
+        }
         placeholder={isMobile() ? t("palette.searchPlaceholderShort") : t("palette.searchPlaceholder")}
         accessibilityLabel={t("palette.a11y")}
         searchAccessibilityLabel={t("palette.searchA11y")}
-        // The command catalog is the one read this palette performs; while it
-        // lands the suffix shows its spinner and the list reports busy. The
-        // session rows are local, so they stay readable throughout.
-        loading={store.commandCatalogLoading()}
-        searchSuffix={
-          <If when={store.commandCatalogLoading()}>
-            <Spinner accessibilityLabel={t("palette.loading")} testID="command-palette-loading" />
-          </If>
-        }
-        maxHeight={listCap()}
-        // The kit's own empty slot, in the kit's empty-state vocabulary: an
-        // empty query lists everything, so this is only a query that matches
-        // nothing. The card's own inset is the compact one — the palette is a
-        // popup, not a page's empty body.
-        empty={
-          <Empty accessibilityLabel={t("palette.emptyTitle")} testID="command-palette-empty" icon="search" title={t("palette.emptyTitle")} description={t("palette.emptyBody")} />
-        }
-        // The Dialog is the card; a standalone Command draws its own surface.
-        // Clearing it here keeps the border and the shadow to one layer.
-        style={{ backgroundColor: "transparent", borderWidth: 0, boxShadow: "none" }}
+        // sg takes a localized line for the no-match state (it has no JSX slot).
+        emptyText={t("palette.emptyTitle")}
       />
-      {/* The card's own bottom inset: the list stops above the rounded corner,
-          so the last row — and its highlight — never touches the edge. */}
-      <View style={{ height: space.md }} />
-      </View>
     </Dialog>
   );
 }

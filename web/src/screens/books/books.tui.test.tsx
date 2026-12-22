@@ -124,7 +124,7 @@ test("TUI: headerMeta——声音选项合并，通知、主题与命令仍可�
   const view = await app(1440);
   expect(view.shows("id:native-shell")).toBe(true);
   expect(view.shows("id:app-chrome-sound")).toBe(true);
-  expect(view.shows("id:app-chrome-sound-settings")).toBe(false);
+  expect(view.shows("label:声音设置")).toBe(false);
   expect(view.shows("id:app-chrome-settings")).toBe(false);
   expect(view.shows("id:app-chrome-notifications")).toBe(true);
   expect(view.shows("id:app-chrome-command")).toBe(true);
@@ -132,12 +132,12 @@ test("TUI: headerMeta——声音选项合并，通知、主题与命令仍可�
   expect(view.shows("id:native-sidebar >> label:切换到浅色主题")).toBe(true);
 
   await view.press("id:app-chrome-sound");
-  await view.waitFor("id:app-chrome-sound-toggle");
+  await view.waitFor("label:/提示音/");
   expect(view.texts().join("\\n")).toContain("提示音");
-  await view.press("id:app-chrome-sound-toggle");
+  await view.press("label:/提示音/");
   await view.press("id:app-chrome-sound");
-  await view.waitFor("id:app-chrome-sound-settings");
-  await view.press("id:app-chrome-sound-settings");
+  await view.waitFor("label:声音设置");
+  await view.press("label:声音设置");
   await view.waitFor("id:sound-settings");
   expect(view.texts().join("\n")).toContain("提示音");
   expect(view.shows("id:sound-settings-enabled")).toBe(true);
@@ -702,9 +702,9 @@ test("TUI: 390 账号——危险操作走溢出菜单，二次确认后才禁�
   await phone.press("label:打开账号 李娜");
   await phone.waitFor("id:account-head");
   await phone.press("id:account-more-trigger");
-  await phone.waitFor("id:account-disable-menu");
+  await phone.waitFor("label:/禁用账号/");
   expect(phone.texts()).toContain("禁用账号");
-  await phone.press("id:account-disable-menu");
+  await phone.press("label:/禁用账号/");
   await phone.waitFor("id:account-disable-dialog");
   const confirm = phone.texts().join("\n");
   expect(confirm).toContain("禁用账号？");

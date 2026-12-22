@@ -242,14 +242,12 @@ function QueueCard(props: { queue: QueueItemView[] }) {
  * keycaps show on hover/focus, and on a phone (where Return is a newline) there
  * is nothing to show. */
 const sendHint = () => (
-  <Tooltip accessibilityLabel={t("composer.sendHint.a11y")}>
-    <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
-      <Kbd keys={["Enter"]} />
-      <Text style={{ fontSize: typeScale.sm, color: color.popoverForeground }}>{t("composer.sendHint.send")}</Text>
-      <Kbd keys={["Shift", "Enter"]} />
-      <Text style={{ fontSize: typeScale.sm, color: color.popoverForeground }}>{t("composer.sendHint.newline")}</Text>
-    </View>
-  </Tooltip>
+  <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
+    <Kbd keys={["Enter"]} />
+    <Text style={{ fontSize: typeScale.sm, color: color.popoverForeground }}>{t("composer.sendHint.send")}</Text>
+    <Kbd keys={["Shift", "Enter"]} />
+    <Text style={{ fontSize: typeScale.sm, color: color.popoverForeground }}>{t("composer.sendHint.newline")}</Text>
+  </View>
 );
 
 /** The `@handle`s a send carries (the pure extractor lives in the embed
@@ -1098,18 +1096,38 @@ export function Composer(props: {
             <If
               when={platform.idiom === "terminal"}
               else={
-                <Button
-                  testID="composer-send"
-                  variant="default"
-                  size="icon"
-                  icon="arrow-up"
-                  loading={sending()}
-                  disabled={!canSend() || stopping() || sending() || commandSubmitting()}
-                  accessibilityLabel={t("composer.send")}
-                  style={touchTargetStyle(touchLayout())}
-                  onPress={() => void send()}
-                  tooltip={submitOnEnter() ? sendHint() : undefined}
-                />
+                // sg's tooltip is the anchor form: the send control is the
+                // anchor and the shortcut hint is its content.
+                <If
+                  when={submitOnEnter()}
+                  else={
+                    <Button
+                      testID="composer-send"
+                      variant="default"
+                      size="icon"
+                      icon="arrow-up"
+                      loading={sending()}
+                      disabled={!canSend() || stopping() || sending() || commandSubmitting()}
+                      accessibilityLabel={t("composer.send")}
+                      style={touchTargetStyle(touchLayout())}
+                      onPress={() => void send()}
+                    />
+                  }
+                >
+                  <Tooltip content={sendHint()} accessibilityLabel={t("composer.sendHint.a11y")}>
+                    <Button
+                      testID="composer-send"
+                      variant="default"
+                      size="icon"
+                      icon="arrow-up"
+                      loading={sending()}
+                      disabled={!canSend() || stopping() || sending() || commandSubmitting()}
+                      accessibilityLabel={t("composer.send")}
+                      style={touchTargetStyle(touchLayout())}
+                      onPress={() => void send()}
+                    />
+                  </Tooltip>
+                </If>
               }
             >
               <Button

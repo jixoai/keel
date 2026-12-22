@@ -1621,11 +1621,11 @@ function RunInspectorSheet(props: { onStop: () => void }) {
       testID="run-inspector-sheet"
       open={inspectorOpen()}
       side="bottom"
-      style={{ height: overlayHeight.inspector, maxHeight: "86%" }}
+
       title={node()?.name ?? "检查器"}
       description={node() ? shortSpan(node()!.startedAt, node()!.endedAt) : ""}
-      onOpenChange={(event) => {
-        if (!event.open) inspectorOpen.set(false);
+      onOpenChange={(open) => {
+        if (!open) inspectorOpen.set(false);
       }}
       footer={
         <>
@@ -1647,7 +1647,7 @@ function RunInspectorSheet(props: { onStop: () => void }) {
         </>
       }
     >
-      <ScrollArea style={{ flex: 1, minHeight: 0 }}>
+      <ScrollArea maxHeight={overlayHeight.full}>
         <View style={{ flexDirection: "column", gap: space.md }}>
           <InspectorTabs />
           <InspectorBody node={node()} />
@@ -1664,18 +1664,18 @@ function GraphSheet() {
       testID="run-graph-sheet"
       open={graphSheetOpen()}
       side="bottom"
-      style={{ height: overlayHeight.full, maxHeight: "92%" }}
+
       title="运行图"
       description="同一份账本的拓扑视角；节点按调用深度分层。"
-      onOpenChange={(event) => {
-        if (!event.open) {
+      onOpenChange={(open) => {
+        if (!open) {
           graphSheetOpen.set(false);
           botAccess.runMode.set("lanes");
         }
       }}
       footer={<Button label="关闭" accessibilityLabel="关闭图" onPress={() => { graphSheetOpen.set(false); botAccess.runMode.set("lanes"); }} style={touchStyle()} />}
     >
-      <ScrollArea style={{ flex: 1, minHeight: 0 }}>
+      <ScrollArea maxHeight={overlayHeight.full}>
         <If when={run() !== null}>
           <RunGraph run={run()!} />
         </If>

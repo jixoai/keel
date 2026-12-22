@@ -55,9 +55,8 @@ import {
   Badge,
   Button,
   ContextMenu,
-  ContextMenuItem,
   DropdownMenu,
-  DropdownMenuItem,
+  type MenuAction,
   Empty,
   Input,
   Tabs,
@@ -211,6 +210,24 @@ function SessionRow(props: { row: () => SessionSummary; active: boolean; wide: b
   /** The pointer is on the row: the wide layout's overflow action only shows
    * then (or while the row is the open one — a terminal has no hover). */
   const hovered = signal(false);
+  /** The row menu's rows, shared by the wide overflow button and the narrow
+   * context menu (design §3.1: one data source, sg renders the rows). */
+  const rowMenuItems = (): MenuAction[] => [
+    { id: "session:export", label: "导出会话", icon: "download", onSelect: () => void openExport() },
+    ...(canFreezeSession(row())
+      ? [
+          {
+            id: "session:freeze",
+            label: row().frozen ? "解除冻结" : "冻结会话",
+            icon: "lock" as const,
+            onSelect: () => openSessionFreeze(row()),
+          },
+        ]
+      : []),
+    ...(canDeleteSession(row())
+      ? [{ id: "session:delete", label: "删除会话", icon: "trash" as const, destructive: true, onSelect: openDelete }]
+      : []),
+  ];
   /** The keyboard focus is on (or inside) the row. The overflow action is
    * pointer-only unless this is tracked too: a row is `focusable`, so Tab
    * lands on it, and without this the one control that reaches 「删除会话」
@@ -344,20 +361,8 @@ function SessionRow(props: { row: () => SessionSummary; active: boolean; wide: b
                 tooltip="会话操作"
               />
             }
-          >
-            <DropdownMenuItem label="导出会话" icon="download" onSelect={() => void openExport()} />
-            <If when={canFreezeSession(row())}>
-              <DropdownMenuItem
-                testID={`session-freeze-action-${row().sessionId}`}
-                label={row().frozen ? "解除冻结" : "冻结会话"}
-                icon="lock"
-                onSelect={() => openSessionFreeze(row())}
-              />
-            </If>
-            <If when={canDeleteSession(row())}>
-              <DropdownMenuItem label="删除会话" icon="trash" danger onSelect={openDelete} />
-            </If>
-          </DropdownMenu>
+            items={rowMenuItems()}
+          />
         </If>
       </View>
     </View>
@@ -367,22 +372,7 @@ function SessionRow(props: { row: () => SessionSummary; active: boolean; wide: b
     <ContextMenu
       accessibilityLabel={`会话操作 ${title()}`}
       trigger={trigger}
-      menu={
-        <View style={{ flexDirection: "column" }}>
-          <ContextMenuItem label="导出会话" icon="download" onSelect={() => void openExport()} />
-          <If when={canFreezeSession(row())}>
-            <ContextMenuItem
-              testID={`session-freeze-context-${row().sessionId}`}
-              label={row().frozen ? "解除冻结" : "冻结会话"}
-              icon="lock"
-              onSelect={() => openSessionFreeze(row())}
-            />
-          </If>
-          <If when={canDeleteSession(row())}>
-            <ContextMenuItem label="删除会话" icon="trash" danger onSelect={openDelete} />
-          </If>
-        </View>
-      }
+      items={rowMenuItems()}
     />
   );
 }

@@ -71,23 +71,22 @@ export const RETAINED = new Map([
 ]);
 
 /** Modules whose consume is scheduled later rather than in B1–B4's component
- * migrations. `toolbar` is published on the pinned sg-v2.1.0
- * (Toolbar/ToolbarGroup/ToolbarSeparator + MenuBar/MenuButton/Submenu) and
- * stays waiting/consume-later: B4 migrates only its bounded overflow-menu
- * dependency; a Toolbar-family migration follows the pin, and Keel drafts no
- * duplicate.
+ * migrations. `toolbar` is no longer listed: B4 consumed its bounded
+ * overflow-menu dependency (the module imports the Solid Glass barrel for the
+ * overflow menu and the section headings), so its disposition is `consumed`;
+ * the published Toolbar family (Toolbar/ToolbarGroup/ToolbarSeparator +
+ * MenuBar/MenuButton/Submenu, pinned sg-v2.1.0) still follows the pin as a
+ * separate migration and Keel drafts no duplicate.
  *
  * `combobox` waited here through B2 on upstream jixoai/nsh-solid-glass#115
  * (controlled query/filterable, free-text commit, prefix/suffix slots). That
  * additive parity shipped in pinned `sg-v2.1.0`, so `combobox` left this
  * registry like `nav-stack` left RETAINED on its bump: it is now `migrating`
- * (a migration candidate) but NOT migrated in the sg-v2.1.0 bump —
- * `combobox.tsx` stays frozen unchanged with its S2-A lint opt-out until a
- * separate B2 follow-up PR migrates it. Kept as an evolvable registry so a
- * future waiting item only needs an entry. */
-export const WAITING = new Map([
-  ["toolbar", "Toolbar family published on pinned sg-v2.1.0 (Toolbar/ToolbarGroup/ToolbarSeparator + MenuBar/MenuButton/Submenu); consume-later — B4 migrates only the bounded overflow-menu dependency; no duplicate family"],
-]);
+ * (a migration candidate) but NOT migrated here — `combobox.tsx` stays frozen
+ * unchanged with its S2-A lint opt-out until a separate follow-up PR migrates
+ * it. Kept as an evolvable registry so a future waiting item only needs an
+ * entry. */
+export const WAITING = new Map();
 
 /** Legacy compound/part exports the migration deletes in the same PR; once a
  * module is `consumed` they must not be exported by it. Only names whose

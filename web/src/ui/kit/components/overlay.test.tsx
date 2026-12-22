@@ -94,112 +94,88 @@ test("TUI: ToastViewport maps the kit tone names onto Solid Glass tones", () => 
   expect(glassToastTone(undefined)).toBe("info");
 });
 
-// ---- dialog layout contract ------------------------------------------------
+// ---- dialog layout contract (sg Dialog's own parts) ------------------------
 
-test("TUI: Dialog 短卡片按内容收缩", async () => {
+test("TUI: sg Dialog 短面板按内容收缩", async () => {
   const app = await open("./harness-overlay.tsx", { width: 390, height: 844 });
   await app.press("id:open-dialog-short");
   await app.waitFor("id:dialog-short");
 
-  const card = layoutOf(app, "dialog-short-card");
-  const header = layoutOf(app, "dialog-short-header");
-  const body = layoutOf(app, "dialog-short-body");
-  const footer = layoutOf(app, "dialog-short-footer");
-
-  // Content-sized: far short of the window cap (844 * 0.9 - 24 = 736).
-  expect(card.height).toBeLessThan(400);
-  expect(body.height).toBeGreaterThan(0);
-  expect(roundedY(header)).toBeLessThan(roundedY(body));
-  expect(roundedY(body)).toBeLessThan(roundedY(footer));
-  expect(roundedY(footer) + footer.height).toBeLessThanOrEqual(roundedY(card) + card.height + 1);
-  expect(app.shows("id:dialog-short-footer")).toBe(true);
+  const panel = layoutOf(app, "dialog-short-panel");
+  // Content-sized: far short of the window. sg has no separate card/header/
+  // footer probes; the panel is the one bounded surface.
+  expect(panel.height).toBeGreaterThan(0);
+  expect(panel.height).toBeLessThan(400);
+  // sg Dialog has no separate footer part; the caller's footer content still
+  // renders inside the one bounded panel (its close button is reachable).
+  expect(app.shows("id:dialog-short-close")).toBe(true);
+  expect(app.texts()).toContain("短对话框正文");
+  expect(app.texts()).toContain("关闭短对话框");
+  expect(app.shows("label:关闭")).toBe(true);
 });
 
-test("TUI: Dialog 长正文只滚动 body，标题与页脚偏移不变", async () => {
+test("TUI: sg Dialog maxHeight 只滚动 body，面板封顶", async () => {
   const app = await open("./harness-overlay.tsx", { width: 390, height: 844 });
   await app.press("id:open-dialog-long");
   await app.waitFor("id:dialog-long");
 
-  const card = layoutOf(app, "dialog-long-card");
-  const header = layoutOf(app, "dialog-long-header");
+  const panel = layoutOf(app, "dialog-long-panel");
   const body = layoutOf(app, "dialog-long-body");
-  const footer = layoutOf(app, "dialog-long-footer");
   const firstLine = layoutOf(app, "dialog-long-line-0");
 
-  // maxHeight bounds the card; the body is the scrolling remainder. The TUI's
-  // physical window is shorter than the desktop cap, so 420 is the ceiling and
-  // the actual bound may be the window cap.
-  expect(card.height).toBeLessThanOrEqual(421);
-  expect(card.height).toBeLessThan(40 * 18);
+  // maxHeight bounds the panel; the body is the scrolling remainder.
+  expect(panel.height).toBeLessThanOrEqual(421);
   expect(body.height).toBeGreaterThan(0);
-  expect(body.height).toBeLessThan(card.height);
+  expect(body.height).toBeLessThan(panel.height);
   expect(roundedY(firstLine)).toBeGreaterThanOrEqual(roundedY(body));
-  expect(app.shows("id:dialog-long-footer")).toBe(true);
 
-  // The body viewport ends where the footer begins; the last line is outside
-  // it (clipped), which is what the native/web body Scroll scrolls. The TUI
-  // harness' wheel helper does not drive a nested Scroll, so the contract is
-  // pinned by the region geometry rather than a synthetic scroll offset.
-  expect(roundedY(body) + body.height).toBeLessThanOrEqual(roundedY(footer) + 1);
+  // The body viewport ends where it ends; the last line is outside it
+  // (clipped), which is what sg's native body Scroll scrolls.
   const lastLine = layoutOf(app, "dialog-long-line-39");
   expect(lastLine.clipped).toBe(true);
   expect(firstLine.clipped).toBe(false);
-  expect(app.shows("id:dialog-long-footer")).toBe(true);
 });
 
-test("TUI: Dialog 左侧导航固定，只有右侧正文滚动", async () => {
-  const app = await open("./harness-overlay.tsx", { width: 900, height: 844 });
-  await app.press("id:open-dialog-nav");
-  await app.waitFor("id:dialog-nav");
-
-  const nav = layoutOf(app, "dialog-nav-nav");
-  const navItem = layoutOf(app, "dialog-nav-item-0");
-  const firstLine = layoutOf(app, "dialog-nav-line-0");
-
-  // The nav is its own fixed 180-wide column, left of the scrolling body.
-  // (The TUI quantizes to its cell grid, so 180 may land a few points short.)
-  expect(nav.width).toBeGreaterThanOrEqual(170);
-  expect(nav.width).toBeLessThanOrEqual(190);
-  expect(nav.x).toBeLessThan(firstLine.x);
-  expect(roundedY(navItem)).toBeGreaterThanOrEqual(roundedY(nav));
-
-  const lastLine = layoutOf(app, "dialog-nav-line-39");
-  expect(lastLine.clipped).toBe(true);
-  expect(app.shows("id:dialog-nav-nav")).toBe(true);
-  expect(roundedY(layoutOf(app, "dialog-nav-nav"))).toBe(roundedY(nav));
-  expect(roundedY(layoutOf(app, "dialog-nav-item-0"))).toBe(roundedY(navItem));
-});
-
-test("TUI: Dialog fill 让正文占满剩余高度，页脚仍然固定", async () => {
-  const app = await open("./harness-overlay.tsx", { width: 390, height: 844 });
-  await app.press("id:open-dialog-fill");
-  await app.waitFor("id:dialog-fill");
-
-  const card = layoutOf(app, "dialog-fill-card");
-  const body = layoutOf(app, "dialog-fill-body");
-  const footer = layoutOf(app, "dialog-fill-footer");
-
-  // The TUI does not carry an explicit card height through this host's style
-  // pipeline, so it renders the fill dialog content-sized; the web/native hosts
-  // do honor the definite height. What must hold everywhere is the region
-  // order and the fixed footer.
-  expect(card.height).toBeGreaterThan(0);
-  expect(body.height).toBeGreaterThan(0);
-  expect(roundedY(layoutOf(app, "dialog-fill-header"))).toBeLessThan(roundedY(body));
-  expect(roundedY(body)).toBeLessThan(roundedY(footer));
-  expect(roundedY(body) + body.height).toBeLessThanOrEqual(roundedY(footer) + 1);
-  expect(roundedY(footer) + footer.height).toBeLessThanOrEqual(roundedY(card) + card.height + 1);
-
-  const footerAfter = layoutOf(app, "dialog-fill-footer");
-  expect(roundedY(footerAfter)).toBe(roundedY(footer));
-});
-test("TUI: Dialog maxHeight 不把短正文撑满", async () => {
+test("TUI: sg Dialog maxHeight 不把短正文撑满", async () => {
   const app = await open("./harness-overlay.tsx", { width: 390, height: 844 });
   await app.press("id:open-dialog-capped");
   await app.waitFor("id:dialog-capped");
-  const card = layoutOf(app, "dialog-capped-card");
-  const body = layoutOf(app, "dialog-capped-body");
-  expect(card.height).toBeLessThan(300);
-  expect(body.height).toBeGreaterThan(0);
-  expect(app.shows("id:dialog-capped-footer")).toBe(true);
+  const panel = layoutOf(app, "dialog-capped-panel");
+  expect(panel.height).toBeGreaterThan(0);
+  expect(panel.height).toBeLessThan(300);
+  expect(app.texts()).toContain("短正文");
+});
+
+// ---- sg-v2.1.0 overlay single construction (#111/#114) ---------------------
+// Pinned sg-v2.1.0 memoizes DialogBody/DialogFooter/SheetBody/SheetFooter with
+// `computed()`, so each open constructs the lazy children once (not twice as on
+// the earlier pin). A reopen builds once more: 2, never 4.
+test("TUI: sg Dialog/Sheet children construct once per open (sg-v2.1.0 #111)", async () => {
+  const app = await open("./harness-overlay.tsx");
+
+  expect(app.texts()).not.toContain("mounts: 1");
+
+  await app.press("id:open-counted-dialog");
+  await app.waitFor("text:计数对话框");
+  expect(app.texts()).toContain("mounts: 1");
+  expect(app.texts()).not.toContain("mounts: 2");
+  await app.press("label:关闭计数对话框");
+  await app.waitFor("id:counted-dialog-mounts", { state: "gone" });
+  await app.press("id:open-counted-dialog");
+  await app.waitFor("text:计数对话框");
+  expect(app.texts()).toContain("mounts: 2");
+  expect(app.texts()).not.toContain("mounts: 4");
+  await app.press("label:关闭计数对话框");
+  await app.waitFor("id:counted-dialog-mounts", { state: "gone" });
+
+  await app.press("id:open-counted-sheet");
+  await app.waitFor("text:计数抽屉");
+  expect(app.texts()).toContain("mounts: 1");
+  expect(app.texts()).not.toContain("mounts: 2");
+  await app.press("label:关闭计数抽屉");
+  await app.waitFor("id:counted-sheet-mounts", { state: "gone" });
+  await app.press("id:open-counted-sheet");
+  await app.waitFor("text:计数抽屉");
+  expect(app.texts()).toContain("mounts: 2");
+  expect(app.texts()).not.toContain("mounts: 4");
 });

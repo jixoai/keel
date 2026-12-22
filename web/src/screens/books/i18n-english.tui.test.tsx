@@ -395,7 +395,8 @@ test("English: 390 Records cards and the detail sheet are translated", async () 
   expect(card).toBeDefined();
   await view.press("id:record-card-ev-1");
   await view.waitFor("id:record-detail");
-  const panel = view.layout("id:record-sheet-panel");
+  // sg Sheet exposes its content part as `-body` (the old `-panel` is gone).
+  const panel = view.layout("id:record-sheet-body");
   expect(panel).toBeDefined();
   // The old sheet cut the Related section at the footer; the panel must stay
   // inside the window and its footer/actions must be laid out, not clipped.

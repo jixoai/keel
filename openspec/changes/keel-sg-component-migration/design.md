@@ -44,9 +44,12 @@
 > `nav-stack` left the retained list with the `sg-v1.10.1` bump (`NavStack`/`NavPage`/
 > `createNavStack` exported; `PageHeader` still absent; still exported on
 > `sg-v1.11.1`) and is a migration candidate (still frozen, not migrated by
-> B1–B4). B4 PR #561 (open against `sg-v1.10.1`) recorded the `Command`
-> Escape/autofocus residual; on `sg-v1.11.1` those `Command` props exist for
-> its follow-up (not migrated in this bump). The B0 snapshot (written on
+> B1–B4). B4 PR #561 is rebased onto `sg-v2.1.0` (main `6544183a`), consumes
+> the `Command` props (`onCancel`/`autoFocus`/`loading`/`searchSuffix`) and
+> the upstream `#111` single-construction fix (`Dialog`/`Sheet` children),
+> migrated the harness Breadcrumb to the B3 `items` API and re-captured
+> evidence on the new base; the earlier residuals on `sg-v1.10.1` are resolved.
+> The B0 snapshot (written on
 > pinned `sg-v1.8.1` with 6 retained) is historical. B0
 > landed the shared prerequisites: `scripts/kit-disposition.mjs`,
 > `scripts/sg-no-style-override.mjs`, `scripts/s3-evidence-template.mjs`, the
@@ -360,7 +363,7 @@ upstream work).
 | `sheet` | `open?`, `side?`, `onOpenChange(event)`, `onClose?`, `title?`, `description?`, `children`, `footer`, `showClose`, `closeOnEscape/closeOnBackdropPress/closeOnSwipe`, `a11y`, `testID`, `style`, `width?`, `fullscreen?` | `Sheet({open?, onOpenChange(bool)?, defaultOpen?, side?, title?, description?, icon?, children?, footer?, grabber?, fullscreen?, width?, closeLabel?, accessibilityLabel?, popupStyle?, backdropStyle?, testID?})`; the released `Drawer` (Sheet composition) is **available on the pinned `sg-v1.11.1`** | **TA**. Map side/title/description/footer/width/fullscreen/testID; event→bool; unsupported close flags (sg uses its defaults) migrated/recorded; accepted sg grabber/insets; no old sheet/backdrop paint. **`Drawer` intersection:** `Drawer` composes Sheet with right-edge defaults; do not migrate Sheet to Drawer or duplicate it — B4 keeps the Sheet migration and reuses Drawer only if it replaces a Keel use case. |
 | `dropdown-menu` | `trigger?`, `children?`, `open?`, `onOpenChange(event)`, `placement/align/offset/margin`, `a11y`, `testID`, `style`; `DropdownMenuItem`, `DropdownMenuLabel` | `DropdownMenu({trigger, items?: MenuAction[], children?, open?, onOpenChange(bool)?, defaultOpen?, placement?, align?, offset?, popupStyle?, testID?})` + exported `MenuItem`/`MenuSeparator` | **TA plus B4 migrates toolbar's overflow dependency in the same PR; no legacy export remains.** `toolbar.tsx` currently imports `DropdownMenu`/`DropdownMenuLabel`/`DropdownMenuSeparator` and uses event-shaped `onOpenChange`, `margin` and `accessibilityLabel`; B4 edits only that overflow-menu block to the new sg-based API, preserving open/close, placement, folding and labels. Delete the old `DropdownMenuLabel` visual implementation and the legacy parts/exports (sg has no label export); map `items: MenuAction[]`/children, `DropdownMenuItem`→`MenuItem` (`danger`→`destructive`, checked/shortcut/disabled), forward item `testID`/a11y (5 menu a11y call sites audit), event→bool; update/keep `toolbar-followup` green. No dual export or compatibility exception; heading/margin/menu-a11y/`onOpenChange.reason` replacements are fixed in §3.1. |
 | `context-menu` | `trigger?`, `menu?: JSX.Element`, `disabled?`, `open?`, `onOpenChange(event)`, `a11y`, `testID`, `style` | `ContextMenu({trigger, items?: MenuAction[], children?, open?, onOpenChange(bool)?, offset?, popupStyle?, testID?})` | **TA**. sg v1.7.0 `ContextMenu` has **no `disabled` and no `accessibilityLabel`**: handle `disabled` in the Keel adapter (suppress opening) or migrate callers; preserve the **2 custom a11y/testID call sites** via wrapper/selector or record an Owner residual; `menu`→children/`items`, event→bool, `ContextMenuItem` testID/a11y forwarded; delete old popup paint; update 2 call-site files. |
-| `command` | `items?: CommandItem[]`, `query/defaultQuery`, `onQueryChange`, `onSelect(id)`, `onHighlightChange`, `onCancel`, `placeholder`, `searchable/filterable`, `loading`, `autoFocus`, `maxHeight`, `header/footer/empty`, `a11y/searchA11y`, `searchSuffix`, `testID`, `style` | `Command({items: CommandAction[], placeholder?, emptyText?, query?, onQueryChange?, onSelect(item)?, accessibilityLabel?, searchAccessibilityLabel?, footer?, width?, style?, testID?})` | **TA** for supported props: map Keel items→`CommandAction` (`id/label/group/icon/hint/keywords/shortcut/disabled/checked/onSelect`), `onSelect(id)` derive from action, query/onQueryChange/placeholder/a11y/footer/testID. **Gap:** `autoFocus` (sg hardcodes false), `loading`, `searchSuffix`, `maxHeight`, JSX `empty`, `header`, `searchable/filterable`, `onCancel`, `onHighlightChange` are not sg props. `command-palette` uses autofocus/loading/suffix/cancel/empty/maxHeight; spike migrating to sg Command or record an Owner residual. Do not inject styles or fork a local palette visual layer. |
+| `command` | `items?: CommandItem[]`, `query/defaultQuery`, `onQueryChange`, `onSelect(id)`, `onHighlightChange`, `onCancel`, `placeholder`, `searchable/filterable`, `loading`, `autoFocus`, `maxHeight`, `header/footer/empty`, `a11y/searchA11y`, `searchSuffix`, `testID`, `style` | `Command({items: CommandAction[], placeholder?, emptyText?, query?, onQueryChange?, onSelect(item)?, onCancel?, autoFocus?, loading?, searchPrefix?, searchSuffix?, accessibilityLabel?, searchAccessibilityLabel?, footer?, width?, style?, testID?})` (sg-v1.11.1) | **TA**: map Keel items→`CommandAction` (`id/label/group/icon/hint/keywords/shortcut/disabled/checked/onSelect`), `onSelect(id)` derive from action, query/onQueryChange/placeholder/a11y/footer/testID, and forward the sg-v1.11.1 `onCancel`/`autoFocus`/`loading`/`searchSuffix` props consumed by `command-palette` (Escape with empty query closes, field focused on open, busy list + spinner). Still dropped: `maxHeight` (fixed 320), JSX `empty` (localized `emptyText`), `header`, `searchable/filterable`, `onHighlightChange`. Do not inject styles or fork a local palette visual layer. |
 | `tooltip` | `label?`, `children?`, `placement/align/delay/offset`, `open/defaultOpen`, `disabled`, `a11y`, `testID`, `style`; `TooltipText` | `Tooltip({content: string\|JSX.Element, children?, open?, onOpenChange(bool)?, placement?, align?, offset?, delay?, disabled?, accessibilityLabel?, style?, testID?})` | **TA**. Map `label`→`content`; event→bool; `defaultOpen` unsupported → migrate/record; `TooltipText`→sg `Tooltip` content usage; delete old bubble paint; keep `accessibilityLabel`/testID. |
 
 ### 3.1 B4 toolbar overflow target contract (authoritative)
@@ -394,22 +397,113 @@ second menu or legacy export. The old toolbar usage maps as follows:
 - **`onOpenChange.reason`:** recorded as an **accepted residual**, not
   preserved: sg exposes a boolean, which can only approximate
   `"trigger"`/`"dismiss"` and cannot recover escape/outside/selection reasons.
-  B4's adapter maps `false`→`"dismiss"`, `true`→`"trigger"` for existing
-  callers, or the call site drops `reason`; the single compatibility adapter
-  lives only in B4's adapter/toolbar block and is deleted when callers use the
+  B4's bounded toolbar block maps `false`→`"cancel"`, `true`→`"triggerPress"`
+  for its one existing caller (`ToolbarOverflow`); every other call site drops
+  `reason`. That mapping lives only in B4's toolbar block and is deleted when callers use the
   boolean API or toolbar consumes the published `Toolbar` family (pinned `sg-v1.11.1`).
 - **Item IDs/a11y:** forward `testID`/`accessibilityLabel` where sg
   `MenuItem` supports them; otherwise migrate selectors or record a residual.
   No legacy `DropdownMenuItem`/`DropdownMenuLabel`/`DropdownMenuSeparator`
   exports remain.
 
+### 3.2 B4 accepted deltas and residuals (executed 2026-12-21; re-captured on sg-v2.1.0 2026-12-22)
+
+B4 consumes the pinned `sg-v2.1.0` overlays as-is; these are the gaps the
+adapter records instead of painting or forking. `Dialog`/`AlertDialog`/`Sheet`
+keep their Keel names and map `onOpenChange` to sg's boolean;
+`DropdownMenu`/`ContextMenu` use sg `MenuAction[]` rows (or custom sg
+`MenuItem` children) and `Command`/`Tooltip` use sg's data/anchor contracts.
+The sg-v2.1.0 overlay API is unchanged from `sg-v1.11.1` for all seven
+components (`Dialog`/`ConfirmDialog` `size`/`width`/`maxWidth`/`maxHeight`/
+`closeLabel`; `Sheet` side/title/description/footer/width/fullscreen/
+accessibilityLabel/closeLabel; `DropdownMenu`/`ContextMenu` trigger/items/
+children/open/onOpenChange/offset; `Command` items + `onCancel`/`autoFocus`/
+`loading`/`searchSuffix`; `Tooltip` content/children/open), so the adapters
+are unchanged.
+
+- **Dialog.** `size="default"` → `md`; `nav`/`navWidth` (no product use),
+  `fill` (the MCP fullscreen surface uses sg `width`/`maxWidth`/`maxHeight`),
+  `showClose` (sg always shows its own control) and `style` are dropped. The
+  base `closeOnEscape`/`closeOnBackdropPress` close-policy flags have no sg
+  prop: sg keeps nsh's native defaults. The one caller that refused close
+  while a flow is busy (provider-add: base passed
+  `closeOnEscape={!providerAddFlowBusy()}` / `closeOnBackdropPress={!busy}`)
+  now passes the adapter's optional `closeGuard={() => busy}`: a refused user
+  close (Escape, backdrop, sg close control) pulses the adapter's controlled
+  `open` (false→true on the next tick) so the same sg `Dialog` stays/re-opens
+  while the flow's state and draft remain in sync (no sg fork, no paint;
+  pinned by `settings-provider-add.test.tsx`: busy close control keeps the
+  dialog and the flow completes, free close dismisses normally). sg names a
+  dialog from `title` and has no `accessibilityLabel`: the three custom-label
+  sites (`command-palette.tsx`, `model-picker.tsx`, `surfaces/mcp-app/view.tsx`)
+  are Owner residuals (their visible titles remain the accessible name). The
+  titleless palette spike takes sg's native header/close (no Keel modal paint).
+- **AlertDialog.** `destructive`→`tone`, `size` maps ButtonSize→DialogSize
+  (`default`/`field`→`md`), close flags are sg defaults; a confirm also passes
+  through the dialog close notification, so `onCancel` handlers stay
+  idempotent.
+- **Sheet.** `showClose`/`onClose`/close flags/`style` are dropped; the
+  product's sheet `height`/`maxHeight` styles are gone (sg's own panel sizing).
+  The released `Drawer` was evaluated and not used (every Keel sheet names its
+  side; no use case is replaced, no duplicate). An inner `flex: 1` Scroll
+  cannot resolve against sg's body on the TUI, so sheet bodies bound it with a
+  window-based `maxHeight` (layout-only, on the Keel ScrollArea).
+- **DropdownMenu / ContextMenu.** Menu-level `accessibilityLabel` stays on a
+  no-paint wrapper (sg has no such prop: accepted residual / upstream request);
+  `onOpenChange.reason` is not recoverable from sg's boolean (accepted
+  residual; toolbar maps close→`"cancel"`, open→`"triggerPress"`); `margin` is
+  removed (toolbar keeps `offset={sideOffset ?? 6}`); `DropdownMenuItem`/
+  `DropdownMenuLabel`/`DropdownMenuSeparator` and the context-menu re-exports
+  are deleted. Per-item `testID`s that the product asserted (4 DropdownMenu /
+  9 ContextMenu items) migrate to `role:menuitem[<localized label>]`
+  selectors, because sg data rows carry no per-item id; custom `MenuItem`
+  children still support `testID`/`accessibilityLabel`.
+- **Command.** sg-v1.11.1 provides `onCancel`, `autoFocus`, `loading` and
+  `searchSuffix`; B4 forwards all four (Escape with an empty query closes the
+  palette; the field takes the keys on open; the catalog read shows sg's busy
+  state and the spinner suffix). Still dropped: the JSX `empty` slot (sg takes
+  localized `emptyText`), `header`, `searchable`/`filterable`,
+  `onHighlightChange` and the window-sized `maxHeight` (sg's list is a fixed
+  320). No local fork or style injection.
+- **Overlay surface deltas (sg-native, accepted).** sg's dialog/alert/sheet
+  backdrop is its own tint (no CSS `blur(4px)` shade as the old Keel backdrop
+  had); a `checked` menu row shows sg's check glyph instead of the muted row
+  icon and tint; the popup anchors to the trigger's edge, so the sound menu uses
+  `align="end"` to stay inside the window after `margin` was removed.
+- **Upstream #111 (child double construction) — resolved on the pinned sg-v2.1.0.**
+  On the earlier pin (`sg-v1.11.1`) sg `Dialog`/`Sheet` read `props.children`
+  twice (a Boolean guard then the render), so with nsh lazy children the
+  subtree was constructed twice per open and child mount effects ran twice.
+  Upstream shipped the single-construction patch (`DialogBody`/`DialogFooter`/
+  `SheetBody`/`SheetFooter` memoized with `computed()`) in **`sg-v2.1.0`
+  (#114)**, now pinned by main `6544183a`. B4 rebased onto that pin and pins
+  the behaviour: kit `harness-overlay` Dialog/Sheet mount counters construct
+  once per open (1, then 2 on reopen; never 4) in `overlay.test.tsx`, and the
+  real `SandboxGrantSheets` Bot sheet's `BotSandboxesPanel` reads
+  `/v1/bots/bot-1/sandboxes` and `/v1/device-sandboxes` once per open
+  (`sandbox-grants.tui.test.tsx` `bot-sheet` scenario: `bot=1 device=1`, then
+  `bot=2 device=2` on reopen). The A2 Filters Escape binding stays outside the
+  Sheet children (one binding), and the previously listed call sites
+  (`sandbox-grants`, `work-navigation` logo tickets, persona `rich.on`) no
+  longer double-run. B4 therefore claims **P1 = 0 on the pinned sg**.
+- **Tooltip.** `label`→`content`, the anchor form replaces the
+  `tooltip={<Tooltip/>}` slot, `defaultOpen`/`style` are dropped,
+  `TooltipText` is deleted (no product caller).
+- **Toolbar overflow (bounded).** `margin` removed; headings are non-interactive
+  `Text` in sg's muted role with literal 11/600 (design §3.1) and are never
+  `MenuItem`s; rows come from the folded tools' own `menu` JSX; module
+  disposition becomes `consumed` (the Toolbar family migration still follows the
+  pin), with the family's pre-existing `glassTabsTray` recorded as its one
+  allowed helper.
+
 ## 4. Retained / wait-consume components (6 on `sg-v1.8.1`; 5 on pinned sg-v2.1.0) — interface contracts and upstream judgment
 
 **Current (pinned `sg-v2.1.0`):** five components keep their implementation
 (frozen: no new styling/variants) — `input-group`, `item`, `listbox`,
 `password-input`, `status` (v2.1.0 adds no retained export); **`toolbar` is
-published and consumable** (wait/consume-later: no duplicate local family; B4
-migrates only its overflow-menu dependency). **With the `sg-v1.10.1`/`sg-v1.11.1` pin**
+published and consumable**, and B4 consumed its bounded overflow-menu
+dependency (toolbar's disposition is now `consumed`; the Toolbar-family
+migration still follows the pin; no duplicate local family). **With the `sg-v1.10.1`/`sg-v1.11.1` pin**
 (`NavStack`/`NavPage`/`createNavStack` exported; no `PageHeader`; unchanged on
 `sg-v2.1.0`) `nav-stack` moved out of
 the retained list (a migration candidate, still frozen, not migrated by
@@ -427,12 +521,12 @@ tests without migrating them.
 | `listbox` | Keyboard listbox/selection (`value/multiple/readOnly/activation/typeahead/Shift/Cmd+A`, groups/items/indicator) | No matching export (Select/Combobox are forms, not standalone list) | **Generic; upstream candidate (P1)**; keep frozen. | `feat(kit): add Listbox family`. Contract: single/multiple values, controlled/uncontrolled, arrow/Home/End/Page/typeahead/Shift/Cmd+A, orientation, disabled/readOnly, option roles/selected state, item indicator. Acceptance: keyboard + TUI tests, single/multiple/focus scenarios. |
 | `nav-stack` | `NavStack`/`NavPage`/`PageHeader` over `nsh/base` NavStack; route stack, back handling | **Pinned `sg-v1.10.1` exports `NavStack`/`NavPage`/`createNavStack`, not `PageHeader`** (B0 snapshot on `sg-v1.8.1` had no matching wrapper) | **No longer retained with the `sg-v1.10.1` pin (left the retained list); migration candidate (P2, lower usage), still frozen and not migrated by B1–B4.** Follow-up: migrate `NavStack`/`NavPage` to sg; `PageHeader` stays Keel-owned no-paint wrapper or residual. | Historical proposal: `feat(kit): add NavStack/NavPage/PageHeader wrapper`. Contract: state/initialRoutes/onChange/render pages, title/headerRight/backLabel/onBackPress/popOnBack, desktop/web header, TUI back. Acceptance: push/pop/back/header tests on native/TUI. |
 | `status` | Quiet dot + label with tones neutral/primary/success/warning/destructive/info; `StatusFact`/status rows use it | No matching export (`ui.Dot` is a demo atom; Badge is louder) | **Generic; upstream candidate (P1, high reuse)**; keep frozen. | `feat(kit): add Status (dot + label tone mark)`. Contract: label required, tone set, dot/label style slots only if no paint override, role/status + accessible label, empty-label a11y behavior, TUI text row. Acceptance: tone/contrast + TUI tests. |
-| `toolbar` | `Toolbar/ToolbarGroup/ToolbarSeparator/ToolbarItem/ToolbarOverflow` over `nsh/base`, priority folding/overflow; its overflow menu uses the DropdownMenu API (B4 migrates that bounded usage) | **Published from `sg-v1.8.0` onward; pinned in `sg-v2.1.0` (and v1.10.1/v1.11.1): `Toolbar`/`ToolbarGroup`/`ToolbarSeparator` + `MenuBar`/`MenuButton`/`Submenu` (`src/sg/kit/toolbar.tsx`)** | **Wait/consume-later (published, no pre-tag wait)**; keep the current implementation frozen except B4's bounded overflow-menu dependency migration; a separate Toolbar-family migration may follow the pin. **Do not propose a duplicate Toolbar family**; only if the released implementation lacks Keel's priority/folding/overflow semantics may such an extension be proposed. | Verify the released family: axis/disabled/a11y, groups priority/fold unit/none, items foldable/menu, separator, overflow trigger/menu, touch floor on phone, TUI roles. Historical planning text said "PR #81 OPEN, no tag" — that is no longer current. |
+| `toolbar` | `Toolbar/ToolbarGroup/ToolbarSeparator/ToolbarItem/ToolbarOverflow` over `nsh/base`, priority folding/overflow; its overflow menu uses the DropdownMenu API (B4 migrated that bounded usage: the module now imports the sg barrel for the overflow DropdownMenu and its section headings) | **Published from `sg-v1.8.0` onward; pinned in `sg-v2.1.0` (and v1.10.1/v1.11.1): `Toolbar`/`ToolbarGroup`/`ToolbarSeparator` + `MenuBar`/`MenuButton`/`Submenu` (`src/sg/kit/toolbar.tsx`)** | **B4 consumed the bounded overflow-menu dependency** (`consumed` on the registry; the family itself stays frozen and a separate Toolbar-family migration may follow the pin). **Do not propose a duplicate Toolbar family**; only if the released implementation lacks Keel's priority/folding/overflow semantics may such an extension be proposed. | Verify the released family: axis/disabled/a11y, groups priority/fold unit/none, items foldable/menu, separator, overflow trigger/menu, touch floor on phone, TUI roles. Historical planning text said "PR #81 OPEN, no tag" — that is no longer current. |
 
 Keel keeps the 5 retained items frozen (no new variants/styles, no migration
-claim, no parallel local component) on the pinned `sg-v2.1.0`; `toolbar` is
-published/consumable but stays frozen except B4's bounded overflow-menu
-dependency migration (not a Toolbar-family migration). **`combobox` moved to
+claim, no parallel local component) on the pinned `sg-v2.1.0`; `toolbar`'s
+bounded overflow-menu dependency is consumed by B4 (the family itself stays
+frozen, not a Toolbar-family migration). **`combobox` moved to
 WAITING in B2 (2026-12-21, Owner decision Option 1 upstream waiting; upstream
 `jixoai/nsh-solid-glass#115` shipped in pinned `sg-v2.1.0` — controlled
 query/filterable, free-text commit, prefix/suffix slots, item group/detail/icon
@@ -1134,13 +1228,11 @@ in `sg-v1.11.0`.
 `contentMode="fill"` (`web/App.tsx`), so `NativeShell` renders
 `<PageStack fill>` and passes no `scrollY`; the clone-anchor change is not
 reached on Keel's product shell path (`AppShell`/`UnifiedShell` are not used by
-Keel). `web/src/ui/kit/components/command.tsx` currently uses `nsh/base`
-`Command` (not sg `Command`); the B4 PR #561 adapter over sg `Command` was
-written on `sg-v1.10.1`, where `onCancel`/`autoFocus`/`loading`/`searchSuffix`
-were recorded as residual gaps. On `sg-v1.11.1` those props exist; resolving
-them (Escape with an empty query, autofocus, loading spinner, suffix) is a
-follow-up on the B4 overlay PR, NOT done in this bump. No product component is
-migrated in the bump PR.
+Keel). `web/src/ui/kit/components/command.tsx` adapts the pinned sg `Command`
+and forwards `onCancel`/`autoFocus`/`loading`/`searchSuffix`, which
+`command-palette` consumes (Escape with an empty query closes, the field is
+focused on open, the busy list and catalog spinner show). No product component
+is migrated in the pin-bump PRs; the B4 overlay PR carries the consumption.
 
 **S3 effect:** `sg-v1.11.1` adds no export for any retained item; **5 retained**
 remain (`input-group`, `item`, `listbox`, `password-input`, `status`),
@@ -1241,7 +1333,9 @@ notes; no breaking changes):**
   `hud-fill`/`hud-edge`.
 - **Overlay children single construction (#111/#114):** `Dialog`/`Sheet`
   children (and lazy `Reasoning`/`TurnStatus` bodies) are built once and stay
-  reactive; B4 PR #561's recorded upstream blocker is resolved on this tag.
+  reactive; B4 PR #561's recorded upstream blocker is resolved on this tag and
+  closed in the rebased B4 (pinned by `overlay.test.tsx` mount counters and the
+  `sandbox-grants.tui.test.tsx` `bot-sheet` read counters: one read per open).
 - **Visible disabled states (#118/#120/#124):** normalized controls
   (`GlassCheckbox`/`GlassRadio`/`RadioGroup`/`GlassNumberInput`/`GlassField`/
   `GlassOtpInput`/`GlassSlider`) dim at 55% when disabled; `GlassSwitch` dims
@@ -1308,7 +1402,11 @@ notes; no breaking changes):**
   round 1 by dropping the override (the inner content View is already a
   column); pinned by `books.tui.test.tsx` and the browser geometry case
   `web/src/screens/books/groups-ledger.web.test.tsx` (root row: viewport +
-  gutter bar beside it, diff inside `group-ledger-sheet-panel`). Grep of all
+  gutter bar beside it, diff inside sg Sheet `group-ledger-sheet-body`; sg
+  `Sheet` renders the root `testID` and `${testID}-body` only — the old Keel
+  kit `-panel` is gone after B4 migrated `sheet.tsx`, and the browser test was
+  updated from `group-ledger-sheet-panel` to `group-ledger-sheet-body`).
+  Grep of all
   product sg-component opening tags found no other ScrollArea/Tabs/Segmented
   root layout override; remaining `style` props are caller placement
   (`flex: 1`, `minHeight: 0`, width) only. Recorded as a visual/geometry
@@ -1363,9 +1461,9 @@ macOS/Windows hosts and the Windows frameless-caption path remain unverified
 - API gaps recorded for Owner (no silent local workaround): Empty's missing
   `accessibilityLabel` (**48** B0-re-audited call sites → TA/no-paint wrapper;
   planning snapshot said 46), Command palette
-  props (`autoFocus`/`loading`/`searchSuffix`/`maxHeight`/`empty` JSX; on
-  `sg-v1.11.1` `onCancel`/`autoFocus`/`loading`/`searchPrefix`/`searchSuffix`
-  exist — B4 follow-up; `maxHeight`/JSX `empty` remain gaps),
+  props (`onCancel`/`autoFocus`/`loading`/`searchSuffix` are provided by pinned
+  `sg-v1.11.1` and consumed in the B4 overlay PR; `maxHeight`/JSX `empty`
+  remain gaps),
   titleless/no-close Dialog for command-palette, Table `columns`/`bare` vs sg
   Table/`DataTable`, Card `size="sm"`/hover-style props, Input 44px touch
   height/multiline/readonly/autoFocus/submitBehavior (icon/trailing are sg

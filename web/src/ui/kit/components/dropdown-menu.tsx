@@ -1,134 +1,81 @@
-// C4 · DropdownMenu — shadcn/ui `DropdownMenu` (+ Item / Separator / Label /
-// CheckboxItem) on NSH's native `nsh/base` Menu + MenuItem + MenuSeparator: the
-// trigger's keyboard behavior (Down/Up open, Return chooses), the popup
-// placement, press-outside / Escape closing and the sheet form on touch screens
-// are the component's; the kit carries the surface and the rows.
+// C4 · DropdownMenu — issue #528 S3 B4: Solid Glass `DropdownMenu` behind a
+// thin Keel adapter, plus sg's own `MenuItem` / `MenuSeparator` rows.
 //
-// Props — DropdownMenu
-// | prop | type | default | notes |
-// |---|---|---|---|
-// | trigger | JSX.Element? | – | what opens the menu (an IconButton) |
-// | children | JSX.Element? | – | Items / Separators / Labels / Submenus |
-// | open | boolean? | – | controlled; omit for the menu's own state |
-// | onOpenChange | (e: { open, reason }) => void? | – | reports every open/close (required when `open` is controlled) |
-// | placement / align | "bottom" / "start"? | "bottom"/"start" | popup anchor |
-// | accessibilityLabel | string? | – | what screen readers call the menu |
-// | testID | string? | – | `id:` selector for tests |
+// The face (popover pane, popup motion, row height/ink, check/destructive
+// states, placement, keyboard and sheet-on-phone behaviour) is the pinned
+// Solid Glass component as-is. Keel keeps only the call-site vocabulary.
 //
-// Props — DropdownMenuItem
-// | prop | type | default | notes |
-// |---|---|---|---|
-// | label | string? | – | the row's text |
-// | icon | IconName? | – | leading glyph |
-// | shortcut | string? | – | trailing key hint (Kbd) |
-// | checked | boolean? | – | checkable row (`menuitemcheckbox` / radio) |
-// | danger | boolean? | false | destructive ink (Delete) |
-// | disabled | boolean? | false | not choosable; dimmed |
-// | onSelect | () => void? | – | chosen (closes the menu unless `closeOnSelect` is false) |
+// Kept adapter surface
+// - `trigger`, `items` (`MenuAction[]`), `children` (custom sg `MenuItem` rows),
+//   `open`, `defaultOpen`, `placement`, `align`, `offset`, `testID` are
+//   forwarded; `onOpenChange` takes the sg boolean (the old
+//   `{ open, reason }` event is gone — design §3.1's accepted residual: a
+//   boolean cannot recover escape/outside/selection reasons).
+// - `accessibilityLabel` and `testID` sit on a no-paint wrapper View around the
+//   menu (sg `DropdownMenu` has no menu-level label prop; design §3.1 records
+//   that as the accepted residual / upstream `MenuSectionHeading`-family
+//   request). Item rows keep their label as the accessible name; per-item
+//   `testID`/`accessibilityLabel` are carried by custom sg `MenuItem` children
+//   (`MenuItem` supports both).
 //
-// States: closed · open · item hovered/highlighted (`focus:`) · disabled item ·
-// checked item. TUI: the menu's rows render as their titles; the terminal marks
-// the highlighted row.
-import type { JSX, StyleProp, ViewStyle } from "nsh";
-import { Text, View } from "nsh";
-import { Menu as NativeMenu, MenuItem as NativeMenuItem, MenuSeparator, type OpenChangeReason } from "nsh/base";
-import { Icon, type IconName } from "../../icons";
-import { color, radius, space, typeScale, weight } from "../tokens";
-import { disabledOpacity, glassStateFill, menuRow, popupSurface } from "./styles";
+// Deleted (no sg export; no dual export)
+// - `DropdownMenuItem`: rows are `items: MenuAction[]` (sg-styled rows) or sg
+//   `MenuItem` children.
+// - `DropdownMenuLabel`: a section heading is a non-interactive `Text` child
+//   (sg text roles + literal type values, design §3.1) — never a fake action.
+// - `DropdownMenuSeparator`: sg `MenuSeparator`, or `separatorBefore` on the
+//   row after the break.
+// - `margin`: no prop. Spacing is the caller's trigger-wrapper or sg `offset`
+//   (toolbar's overflow keeps `offset={sideOffset ?? 6}`).
+import type { JSX } from "nsh";
+import { View } from "nsh";
+import {
+  DropdownMenu as GlassDropdownMenu,
+  MenuItem as GlassMenuItem,
+  MenuSeparator as GlassMenuSeparator,
+  type MenuAction as GlassMenuAction,
+} from "../../solid-glass";
+import type { IconName } from "../../icons";
+import { glassIconName } from "./icon-alias";
 
-export { MenuSeparator as DropdownMenuSeparator };
+/** sg's own row components; custom children use them with the caller's
+ * content, `testID` and `accessibilityLabel`. */
+export { GlassMenuItem as MenuItem, GlassMenuSeparator as MenuSeparator };
+
+/** A row of the menu: sg's `MenuAction` with Keel's icon names (mapped through
+ * `glassIconName`). `separatorBefore` draws sg's hairline above the row. */
+export type MenuAction = Omit<GlassMenuAction, "icon"> & { icon?: IconName };
+
+const toGlass = (items: MenuAction[]): GlassMenuAction[] =>
+  items.map((item) => ({ ...item, icon: item.icon ? glassIconName(item.icon) : undefined }));
 
 export function DropdownMenu(props: {
-  trigger?: JSX.Element;
+  trigger: JSX.Element;
+  items?: MenuAction[];
   children?: JSX.Element;
   open?: boolean | null;
-  onOpenChange?: (event: { open: boolean; reason: OpenChangeReason }) => void;
+  defaultOpen?: boolean;
+  onOpenChange?: (open: boolean) => void;
   placement?: "top" | "bottom" | "left" | "right";
   align?: "start" | "center" | "end";
   offset?: number;
-  /** The popup's safe-area margin (default 8). */
-  margin?: number;
   accessibilityLabel?: string;
   testID?: string;
-  style?: StyleProp<ViewStyle>;
 }) {
   return (
-    <View
-      accessibilityLabel={props.accessibilityLabel}
-      testID={props.testID}
-      style={[{ flexDirection: "column" }, props.style ?? null]}
-    >
-      <NativeMenu
-        open={props.open ?? null}
-        onOpenChange={(event) => props.onOpenChange?.(event)}
+    <View accessibilityLabel={props.accessibilityLabel} testID={props.testID} style={{ flexDirection: "column" }}>
+      <GlassDropdownMenu
         trigger={props.trigger}
-        placement={props.placement ?? "bottom"}
-        align={props.align ?? "start"}
-        offset={props.offset ?? space.sm}
-        margin={props.margin ?? space.sm}
-        popupStyle={{ ...popupSurface(radius.md), minWidth: 200, flexDirection: "column" }}
+        items={props.items ? toGlass(props.items) : undefined}
+        open={props.open ?? undefined}
+        defaultOpen={props.defaultOpen}
+        onOpenChange={(open) => props.onOpenChange?.(open)}
+        placement={props.placement}
+        align={props.align}
+        offset={props.offset}
       >
         {props.children}
-      </NativeMenu>
-    </View>
-  );
-}
-
-export function DropdownMenuItem(props: {
-  label?: string;
-  icon?: IconName;
-  shortcut?: string;
-  checked?: boolean | null;
-  role?: "menuitem" | "menuitemcheckbox" | "menuitemradio";
-  danger?: boolean;
-  disabled?: boolean;
-  closeOnSelect?: boolean;
-  onSelect?: () => void;
-  children?: JSX.Element;
-  accessibilityLabel?: string;
-  testID?: string;
-  style?: StyleProp<ViewStyle>;
-}) {
-  const ink = () => (props.danger ? color.danger : props.disabled ? color.mutedForeground : color.popoverForeground);
-  return (
-    <NativeMenuItem
-      testID={props.testID}
-      disabled={props.disabled}
-      checked={props.checked}
-      role={props.role}
-      closeOnSelect={props.closeOnSelect}
-      onSelect={props.onSelect}
-      accessibilityLabel={props.accessibilityLabel ?? props.label}
-      hoverStyle={{ backgroundColor: color.hover }}
-      // The one chosen / keyboard-highlighted state the whole kit wears: a
-      // small pane of clear glass, not a flat accent fill.
-      activeStyle={glassStateFill()}
-      disabledStyle={{ opacity: disabledOpacity }}
-      checkedStyle={glassStateFill()}
-      style={[menuRow(), props.style ?? null]}
-      indicator={
-        props.checked ? <Icon name="check" size={12} tint={color.popoverForeground} /> : <View style={{ width: 12 }} />
-      }
-    >
-      {props.icon ? <Icon name={props.icon} size={14} tint={ink()} /> : null}
-      {props.label !== undefined ? (
-        <Text style={{ flex: 1, fontSize: typeScale.base, color: ink() }}>{props.label}</Text>
-      ) : null}
-      {props.children}
-      {props.shortcut !== undefined ? (
-        <Text style={{ fontSize: typeScale["2xs"], color: color.mutedForeground }}>{props.shortcut}</Text>
-      ) : null}
-    </NativeMenuItem>
-  );
-}
-
-/** A section label inside a menu (shadcn's `DropdownMenuLabel`). */
-export function DropdownMenuLabel(props: { label: string; testID?: string }) {
-  return (
-    <View style={{ height: 24, justifyContent: "center", paddingHorizontal: space.sm }} testID={props.testID}>
-      <Text style={{ fontSize: typeScale["2xs"], fontWeight: weight.semibold, color: color.mutedForeground }}>
-        {props.label}
-      </Text>
+      </GlassDropdownMenu>
     </View>
   );
 }

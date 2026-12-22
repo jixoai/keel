@@ -7,8 +7,7 @@
 // state (the filters live in its search).
 import { effect, keymap, Text, View } from "nsh";
 import { t } from "nsh/i18n";
-import {
-  Badge,
+import { Badge,
   Button,
   Checkbox,
   Input,
@@ -25,8 +24,7 @@ import {
   column,
   corners,
   rowHeight,
-  box,
-} from "../../ui/kit";
+  box, overlayHeight } from "../../ui/kit";
 import {
   boardClock,
   boardFailureCopy,
@@ -55,7 +53,7 @@ import {
   touchStyle,
 } from "../books/common";
 import { BoardPermission } from "./permission";
-import { BoardQueue, BoardViewEscape, applyBoardQuery } from "./queue";
+import { BoardQueue, BoardViewEscape, applyBoardQuery, finishFilterSheetClose } from "./queue";
 import { BoardTaskPage, TaskDialogs, bindTaskKeys } from "./task";
 import { BoardSyncStatus } from "./sync";
 import { BoardAutomation } from "./automation";
@@ -481,8 +479,8 @@ function NewTaskSheet(props: { onCreated: (id: string) => void }) {
       fullscreen={isMobile()}
       title={t("board.newTask.title")}
       description={t("board.newTask.description")}
-      onOpenChange={(event) => !event.open && newTaskOpen.set(false)}
-      onClose={() => newTaskOpen.set(false)}
+      onOpenChange={(open) => !open && newTaskOpen.set(false)}
+
       footer={
         <>
           <Button variant="ghost" size="field" label={t("common.cancel")} accessibilityLabel={t("board.newTask.cancelA11y")} onPress={() => newTaskOpen.set(false)} style={touchStyle()} />
@@ -499,7 +497,7 @@ function NewTaskSheet(props: { onCreated: (id: string) => void }) {
         </>
       }
     >
-      <ScrollArea style={{ flex: 1, minHeight: 0 }}>
+      <ScrollArea maxHeight={overlayHeight.full}>
         <View style={{ flexDirection: "column", gap: space.md, paddingBottom: space.md }}>
           <View style={{ flexDirection: "column", gap: space.xs }}>
             <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("board.task.fact.channel")}</Text>
@@ -677,8 +675,8 @@ function ChannelSheet() {
       side={isMobile() ? "bottom" : "right"}
       title={t("board.channel.create")}
       description={t("board.channel.createDescription")}
-      onOpenChange={(event) => !event.open && newChannelOpen.set(false)}
-      onClose={() => newChannelOpen.set(false)}
+      onOpenChange={(open) => !open && newChannelOpen.set(false)}
+
       footer={
         <>
           <Button
@@ -839,14 +837,14 @@ function ChannelManageSheet() {
       side={isMobile() ? "bottom" : "right"}
       title={t("board.channelManage.title")}
       description={t("board.channelManage.description")}
-      onOpenChange={(event) => !event.open && channelManageOpen.set(false)}
-      onClose={() => {
+      // sg reports the close once (no separate onClose): the queued channel
+      // switch navigates after the sheet has gone, as before.
+      onOpenChange={(open) => {
+        if (open) return;
         channelManageOpen.set(false);
         const pending = channelSwitchPending();
         if (pending !== null) {
           channelSwitchPending.set(null);
-          // The native close has run; give NSH's own history step a turn to
-          // land before pushing the address (the Dialog-close pattern).
           navigateAfterDialogClose(() => void boardStore.setActiveChannel(pending));
         }
       }}
@@ -872,7 +870,7 @@ function ChannelManageSheet() {
         </>
       }
     >
-      <ScrollArea style={{ flex: 1, minHeight: 0 }}>
+      <ScrollArea maxHeight={overlayHeight.full}>
         <If when={phase() === "permission"}>
           <View testID="board-channel-manage-permission" style={{ paddingVertical: space["2xl"] }}>
             <BoardPermission capability={t("board.permission.manageBoard")} capabilityKey="board.manage" />
@@ -934,8 +932,8 @@ function ChannelRenameSheet() {
       side={isMobile() ? "bottom" : "right"}
       title={t("board.channelRename.title")}
       description={t("board.channelRename.description")}
-      onOpenChange={(event) => !event.open && channelRenamePath.set(null)}
-      onClose={() => channelRenamePath.set(null)}
+      onOpenChange={(open) => !open && channelRenamePath.set(null)}
+
       footer={
         <>
           <Button variant="ghost" size="field" label={t("common.cancel")} accessibilityLabel={t("board.channelRename.cancelA11y")} onPress={() => channelRenamePath.set(null)} style={touchStyle()} />
@@ -1024,8 +1022,8 @@ function ChannelOwnersSheet() {
       side={isMobile() ? "bottom" : "right"}
       title={t("board.channelOwners.title", { path: path() ?? "" })}
       description={t("board.channelOwners.description")}
-      onOpenChange={(event) => !event.open && channelOwnersPath.set(null)}
-      onClose={() => channelOwnersPath.set(null)}
+      onOpenChange={(open) => !open && channelOwnersPath.set(null)}
+
       footer={<Button size="field" label={t("common.close")} accessibilityLabel={t("board.channelOwners.closeA11y")} onPress={() => channelOwnersPath.set(null)} style={touchStyle()} />}
     >
       <View style={{ flexDirection: "column", gap: space.md }}>
@@ -1248,6 +1246,7 @@ export function BoardPage() {
       }
       if (filterSheetOpen()) {
         requestFilterSheetClose(boardStore.query());
+        finishFilterSheetClose();
         return;
       }
       if (view() !== "queue") store.openBoard("queue", null, boardSearchOf(boardStore.query()));

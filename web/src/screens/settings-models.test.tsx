@@ -329,7 +329,7 @@ test("TUI: 模型参数——编辑上下文/输出/模态/能力与价格，保
   await app.press("id:model-reasoning-minimal");
   // The form is longer than the hosted viewport; the reader scrolls to the
   // action row. The dialog's Scroll is the real one a reader uses.
-  await app.scroll("id:model-metadata-dialog-scroll", 4000);
+  await app.scroll("id:model-metadata-dialog-body", 4000);
   await app.press("id:model-metadata-save");
 
   await app.waitFor("id:model-metadata-dialog", { state: "gone" });
@@ -735,7 +735,7 @@ test("TUI: 模型分区 English — current default, Provider cards and errors a
   await app.waitFor("id:model-metadata-dialog");
   await app.press("label:高级模型参数");
   await app.waitFor("id:model-family");
-  await app.scroll("id:model-metadata-dialog-scroll", 4000);
+  await app.scroll("id:model-metadata-dialog-body", 4000);
   const dialog = app.texts().join("\n");
   expect(dialog).toContain("These declarations are enforced at runtime.");
   expect(dialog).not.toContain("运行时按这些声明执行能力门。");

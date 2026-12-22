@@ -4,8 +4,8 @@
 // a column and push the `-bar` track under the viewport (v1.11.1's bar was
 // absolutely positioned, so the override was harmless then). This browser case
 // opens the real fixture ledger and proves the row geometry, visibility and
-// containment of the diff list (the sheet card itself is mounted in the
-// overlay portal; its `-panel` geometry is checked for containment). Wrapped
+// containment of the diff list (the sg Sheet body `${testID}-body` carries the
+// title row and the content; its geometry is checked for containment). Wrapped
 // `-sheet` visibility is covered by the TUI ledger case.
 import { expect, open, test } from "nsh/test";
 import { setLocale } from "nsh/i18n";
@@ -55,7 +55,9 @@ test("HEADLESS: LedgerSheet diff ScrollArea keeps the row root (viewport + gutte
   const diff = view.layout("id:group-ledger-diff");
   const viewport = view.layout("id:group-ledger-diff-viewport");
   const bar = view.layout("id:group-ledger-diff-bar");
-  const panel = view.layout("id:group-ledger-sheet-panel");
+  // sg Sheet renders the root testID and a `${testID}-body` content View (no
+  // legacy Keel `-panel`); the diff ScrollArea sits inside that body.
+  const panel = view.layout("id:group-ledger-sheet-body");
   expect(diff !== null && viewport !== null && bar !== null && panel !== null).toBe(true);
   // The root row puts the gutter bar directly to the right of the viewport,
   // aligned to the same top and height (no column override squashing it below).

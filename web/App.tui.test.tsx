@@ -674,7 +674,8 @@ test("TUI: 打磨——不落裸 id/等待确认不是思考/错误横幅与重�
 // The global command palette (change keel-harness-shell, S2): Mod+K opens it
 // over the workspace; its search field takes the keys at once (a bare key
 // lands in the field — no press on it first); a row runs its action (the
-// settings entry leaves the workspace for the settings page); Escape closes.
+// settings entry leaves the workspace for the settings page); Escape with an
+// empty query closes the palette.
 test("TUI: 命令面板——Mod+K 打开、焦点在搜索框、选中设置", async () => {
   const app = await openApp();
   await app.waitFor("id:native-shell-fill");
@@ -683,7 +684,7 @@ test("TUI: 命令面板——Mod+K 打开、焦点在搜索框、选中设置", 
   await app.waitFor("id:command-palette");
 
   // The field has the focus on open: a key pressed without addressing it is
-  // the query (the native Command's `autoFocus`, forwarded by the kit).
+  // the query (sg-v1.11.1 `Command.autoFocus`, forwarded by the adapter).
   await app.keyboard.press("s");
   expect(app.value("id:command-palette")).toBe("s");
   // The query filters: `settings` (the settings row's keyword) is the search

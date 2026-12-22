@@ -120,7 +120,7 @@ function NotificationPanel(props: { onOpenSession?: (sessionId: string) => void 
     <Dialog
       testID="notifications-panel"
       open={notificationPanelOpen()}
-      onOpenChange={(event) => notificationPanelOpen.set(event.open)}
+      onOpenChange={(open) => notificationPanelOpen.set(open)}
       title="通知"
       description="需要你决定的审批，和这台客户端最近的提示。"
       size="default"
@@ -212,7 +212,7 @@ function SoundSettingsDialog() {
     <Dialog
       testID="sound-settings"
       open={soundSettingsOpen()}
-      onOpenChange={(event) => soundSettingsOpen.set(event.open)}
+      onOpenChange={(open) => soundSettingsOpen.set(open)}
       title="声音"
       description="审批到达时是否响提示音；普通运行输出不会响。"
       size="sm"

@@ -107,7 +107,7 @@ export function DeleteDialog() {
     <AlertDialog
       testID="confirm-dialog"
       open={confirmRequest() !== null}
-      title={confirmRequest()?.title}
+      title={confirmRequest()?.title ?? ""}
       description={confirmRequest()?.description}
       confirmLabel={confirmRequest()?.confirmLabel}
       cancelLabel={confirmRequest()?.cancelLabel ?? "取消"}

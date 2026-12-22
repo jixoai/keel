@@ -1,60 +1,66 @@
-// C4 · ContextMenu — shadcn/ui `ContextMenu` on NSH's native `nsh/base`
-// ContextMenu: the secondary click / two-finger click / held finger opening, the
-// shift+F10 keyboard path and the sheet form on touch screens are the
-// component's; the kit carries the surface and reuses the DropdownMenu rows.
+// C4 · ContextMenu — issue #528 S3 B4: Solid Glass `ContextMenu` behind a thin
+// Keel adapter.
 //
-// Props
-// | prop | type | default | notes |
-// |---|---|---|---|
-// | trigger | JSX.Element? | – | what the menu is about (the area right-clicked) |
-// | menu | JSX.Element? | – | the rows: `ContextMenuItem`, `ContextMenuSeparator`, submenus |
-// | open | boolean? | – | controlled; omit for the menu's own state |
-// | onOpenChange | (e: { open, reason }) => void? | – | reports every open/close |
-// | disabled | boolean? | false | no menu at all |
-// | accessibilityLabel | string? | – | what screen readers call the menu |
-// | testID | string? | – | `id:` selector for tests |
+// The face (popover pane, rows, placement at the pointer / keyboard path, the
+// sheet form on touch screens) is the pinned Solid Glass component as-is. Keel
+// keeps only the call-site vocabulary.
 //
-// Props — ContextMenuItem: the same table as `DropdownMenuItem` (label / icon /
-// shortcut / danger / disabled / onSelect).
+// Kept adapter surface
+// - `trigger`, `items` (`MenuAction[]`), `children` (custom sg `MenuItem` rows),
+//   `open`, `onOpenChange` (sg boolean), `offset`, `testID` are forwarded.
+// - `disabled`: sg `ContextMenu` has no `disabled` prop. The adapter suppresses
+//   the menu entirely (it renders the trigger alone, no popup and no context
+//   handler), so a disabled area cannot open a menu — the old behaviour.
+// - `accessibilityLabel` / `testID`: a no-paint wrapper View carries them (sg
+//   `ContextMenu` has no menu-level label; B0 recorded 6 custom-label sites).
 //
-// States: closed · open (at the pointer, or below the trigger on the keyboard
-// path) · disabled. TUI: the trigger renders; the terminal lists the menu's rows
-// as their titles when it opens.
-import type { JSX, StyleProp, ViewStyle } from "nsh";
+// Deleted (no sg export; no dual export; the old ones re-exported from
+// dropdown-menu)
+// - `ContextMenuItem` / `ContextMenuSeparator`: rows are `items: MenuAction[]`
+//   (sg-styled) or custom sg `MenuItem` children, which keep `testID` and
+//   `accessibilityLabel`. The 9 product item testIDs migrate to
+//   `role:menuitem[<label>]` selectors (sg's data rows expose no per-item id).
+// - `menu`: pass `items` or `children`. `style`: no paint.
+import type { JSX } from "nsh";
 import { View } from "nsh";
-import { ContextMenu as NativeContextMenu, type OpenChangeReason } from "nsh/base";
-import { radius, space } from "../tokens";
-import { popupSurface } from "./styles";
+import {
+  ContextMenu as GlassContextMenu,
+  type MenuAction as GlassMenuAction,
+} from "../../solid-glass";
+import type { MenuAction } from "./dropdown-menu";
+import { glassIconName } from "./icon-alias";
 
-export { DropdownMenuItem as ContextMenuItem, DropdownMenuSeparator as ContextMenuSeparator } from "./dropdown-menu";
+const toGlass = (items: MenuAction[]): GlassMenuAction[] =>
+  items.map((item) => ({ ...item, icon: item.icon ? glassIconName(item.icon) : undefined }));
 
 export function ContextMenu(props: {
-  trigger?: JSX.Element;
-  menu?: JSX.Element;
+  trigger: JSX.Element;
+  items?: MenuAction[];
+  children?: JSX.Element;
   open?: boolean | null;
-  onOpenChange?: (event: { open: boolean; reason: OpenChangeReason }) => void;
+  onOpenChange?: (open: boolean) => void;
+  offset?: number;
   disabled?: boolean;
   accessibilityLabel?: string;
   testID?: string;
-  style?: StyleProp<ViewStyle>;
 }) {
+  const area = (
+    <View accessibilityLabel={props.accessibilityLabel} testID={props.testID} style={{ flexDirection: "column" }}>
+      {props.trigger}
+    </View>
+  );
+  if (props.disabled) return area;
   return (
-    <View
-      accessibilityLabel={props.accessibilityLabel}
-      testID={props.testID}
-      style={[{ flexDirection: "column" }, props.style ?? null]}
-    >
-      <NativeContextMenu
-        open={props.open ?? null}
-        onOpenChange={(event) => props.onOpenChange?.(event)}
-        disabled={props.disabled}
+    <View accessibilityLabel={props.accessibilityLabel} testID={props.testID} style={{ flexDirection: "column" }}>
+      <GlassContextMenu
         trigger={props.trigger}
-        offset={space.sm}
-        margin={space.sm}
-        popupStyle={{ ...popupSurface(radius.md), minWidth: 200, flexDirection: "column" }}
+        items={props.items ? toGlass(props.items) : undefined}
+        open={props.open ?? undefined}
+        onOpenChange={(open) => props.onOpenChange?.(open)}
+        offset={props.offset}
       >
-        {props.menu}
-      </NativeContextMenu>
+        {props.children}
+      </GlassContextMenu>
     </View>
   );
 }

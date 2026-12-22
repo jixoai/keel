@@ -68,3 +68,25 @@ test("TUI: C2 Combobox 输入过滤与多选回读", async () => {
   await app.press("text:deepseek-pro");
   await app.waitFor("text:/多选=pro/");
 });
+
+test("TUI: C2 Command loading 隐藏空态并在搜索栏显示 suffix 加载指示", async () => {
+  const app = await open("./harness-choice.tsx");
+  await app.press("id:command-toggle-loading");
+  await app.type("id:command-palette", "zzzzzz");
+  // sg hides the no-match row while the catalog read is in flight and shows
+  // the caller's suffix spinner (an accessible progressbar).
+  await app.wait(150);
+  expect(app.shows("text:没有匹配的命令")).toBe(false);
+  const walk = (node: { role?: string | null; label?: string | null; busy: boolean; children: any[] } | null): any[] => {
+    if (!node) return [];
+    return [node, ...node.children.flatMap((child: any) => walk(child))];
+  };
+  const loading = walk(app.accessibility());
+  expect(loading.some((node) => node.role === "progressbar" && node.label === "加载中")).toBe(true);
+  expect(loading.find((node) => node.role === "listbox")?.busy).toBe(true);
+  await app.press("id:command-toggle-loading");
+  await app.waitFor("text:没有匹配的命令");
+  const ready = walk(app.accessibility());
+  expect(ready.some((node) => node.role === "progressbar" && node.label === "加载中")).toBe(false);
+  expect(ready.find((node) => node.role === "listbox")?.busy).toBe(false);
+});
