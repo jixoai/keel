@@ -2158,6 +2158,9 @@ type productLayer struct {
 	// browserPort is the v1 BrowserPort wire handler; nil when trusted context
 	// is unarmed and the route stays on the normal auth edge.
 	browserPort *browserPortWiring
+	// browserPortHost is the host BrowserPort runtime shared by the wire and
+	// the future model path.
+	browserPortHost *browserPortRuntime
 	// superagent is the assembled queue, nil when the deployment does not run
 	// one. serve attaches the board mirror/command bridge through it.
 	superagent harnessapi.SuperagentService
@@ -2371,6 +2374,49 @@ func fetchLimitsOf(service *fetchurl.Service) func() harnessapi.URLFetchLimits {
 			RatePerMinute:          limits.RatePerMinute,
 			MaxURLLength:           limits.MaxURLLength,
 		}
+	}
+}
+
+// newSessionCancelFunc builds the session-cancel seam used by the archive/cancel
+// routes. It stops the sub-agent subtree and, once the subtree cancel returns
+// without error, stops any pending model-path needs_human lease renewal for the
+// session (browserport S1). The durable stop routes (Stops/StopLocal) are a
+// separate harnessapi path and do not go through this function; wiring
+// renewal stop there is tracked for S2.
+func newSessionCancelFunc(st *store.Store, subagents *harnessext.SubagentRunner, browserPortHost *browserPortRuntime) func(context.Context, uuid.UUID, uuid.UUID) (harnessext.CancelResult, error) {
+	return func(cancelCtx context.Context, tenantID, sessionID uuid.UUID) (harnessext.CancelResult, error) {
+		owner, exists, err := st.SessionOwner(cancelCtx, tenantID, sessionID)
+		if err != nil {
+			return harnessext.CancelResult{}, err
+		}
+		if !exists {
+			return harnessext.CancelResult{}, harnessapi.ErrSessionNotFound
+		}
+		if owner == store.StateOwnerExternal {
+			return harnessext.CancelResult{Status: "idle", RunStatus: "external",
+				Detail: "external sessions have no native run to cancel"}, harnessapi.ErrExternalSession
+		}
+		// One subtree entry for the whole stop: it cancels this session (a local
+		// attempt or a durable queued row) and every descendant, persists the
+		// cancelled state and audits each outcome. A child failure is reported,
+		// never hidden.
+		result, err := subagents.CancelSubtree(cancelCtx, tenantID, sessionID, "parent session cancelled")
+		if err != nil {
+			return result, err
+		}
+		// The session's runs are stopped (or settled); a pending model-path
+		// needs_human continuation must not keep heartbeating its lease after
+		// the run/session ended. Nil-safe: the runtime is absent when the audit
+		// ledger is unwired.
+		if browserPortHost != nil {
+			browserPortHost.StopSessionRenewals(tenantID.String(), sessionID.String())
+		}
+		if len(result.FailedIDs) > 0 {
+			result.Detail = joinDetail(result.Detail, fmt.Sprintf("sub-agent tree cancel: %d cancelled, %d failed", len(result.CancelledIDs), len(result.FailedIDs)))
+		} else if len(result.CancelledIDs) > 0 {
+			result.Detail = joinDetail(result.Detail, fmt.Sprintf("sub-agent tree cancel: %d cancelled", len(result.CancelledIDs)))
+		}
+		return result, nil
 	}
 }
 
@@ -2729,33 +2775,7 @@ func newProductLayer(ctx context.Context, st *store.Store, hub *httpapi.Hub, ker
 	}()
 	manager, toolIndex, plugins := surface.manager, surface.toolIndex, surface.runtime
 
-	cancelFn := func(cancelCtx context.Context, tenantID, sessionID uuid.UUID) (harnessext.CancelResult, error) {
-		owner, exists, err := st.SessionOwner(cancelCtx, tenantID, sessionID)
-		if err != nil {
-			return harnessext.CancelResult{}, err
-		}
-		if !exists {
-			return harnessext.CancelResult{}, harnessapi.ErrSessionNotFound
-		}
-		if owner == store.StateOwnerExternal {
-			return harnessext.CancelResult{Status: "idle", RunStatus: "external",
-				Detail: "external sessions have no native run to cancel"}, harnessapi.ErrExternalSession
-		}
-		// One subtree entry for the whole stop: it cancels this session (a local
-		// attempt or a durable queued row) and every descendant, persists the
-		// cancelled state and audits each outcome. A child failure is reported,
-		// never hidden.
-		result, err := subagents.CancelSubtree(cancelCtx, tenantID, sessionID, "parent session cancelled")
-		if err != nil {
-			return result, err
-		}
-		if len(result.FailedIDs) > 0 {
-			result.Detail = joinDetail(result.Detail, fmt.Sprintf("sub-agent tree cancel: %d cancelled, %d failed", len(result.CancelledIDs), len(result.FailedIDs)))
-		} else if len(result.CancelledIDs) > 0 {
-			result.Detail = joinDetail(result.Detail, fmt.Sprintf("sub-agent tree cancel: %d cancelled", len(result.CancelledIDs)))
-		}
-		return result, nil
-	}
+	cancelFn := newSessionCancelFunc(st, subagents, surface.browserPortHost)
 
 	// The settings/registry projection (GET /v1/providers, GET /v1/models) comes
 	// from the same assembly as the selection vocabulary. It is read per request
@@ -3165,6 +3185,7 @@ func newProductLayer(ctx context.Context, st *store.Store, hub *httpapi.Hub, ker
 		api:                api,
 		auth:               auth,
 		browserPort:        surface.browserPort,
+		browserPortHost:    surface.browserPortHost,
 		access:             accessBridge,
 		servicePlugins:     servicePlugins,
 		superagent:         superagentService,
@@ -3181,7 +3202,12 @@ func newProductLayer(ctx context.Context, st *store.Store, hub *httpapi.Hub, ker
 		func(ctx context.Context) { triggers.CloseContext(ctx) },
 		func(ctx context.Context) { decisions.CloseContext(ctx) },
 		func(ctx context.Context) { hooks.CloseContext(ctx) },
-		func(context.Context) { surface.stopBrowserPortSweep() },
+		func(context.Context) {
+			surface.stopBrowserPortSweep()
+			if surface.browserPortHost != nil {
+				surface.browserPortHost.Close()
+			}
+		},
 	}
 	// productLayer.close owns the reverse unload and the namespace handle from
 	// here on.
@@ -3266,8 +3292,12 @@ type pluginSurface struct {
 	// browserPort is the v1 wire surface. It shares the sidecar verifier and its
 	// nonce registry; nil when trusted context is unarmed.
 	browserPort *browserPortWiring
+	// browserPortHost is the host BrowserPort runtime (adapter + auditor +
+	// journal + shared executor), independent of the sidecar wire route. It is
+	// nil only when no BrowserPort audit ledger is wired.
+	browserPortHost *browserPortRuntime
 	// stopBrowserPortSweep stops the idle lease-expiry audit ticker; nil when
-	// no BrowserPort route is armed.
+	// no BrowserPort surface is armed.
 	stopBrowserPortSweep func()
 	// networkBridge is the platform's plugin HTTP surface registry (change
 	// keel-plugin-network-bridge); nil when the deployment switch is off.
@@ -3417,6 +3447,28 @@ func newPluginSurface(ctx context.Context, rt *servicehost.Runtime, persistence 
 	if trusted != nil && persistence == nil {
 		log.Warn("plugin trusted context is unarmed: no durable plugin audit store is wired")
 		trusted = nil
+	}
+	// The host BrowserPort runtime is independent of the sidecar wire route: it
+	// is built from the core store's auditor, journal and selected adapter
+	// whenever the audit ledger is wired, so the model path can run without a
+	// sidecar audience/secret. Adapter selection stays fail-closed/mock-dev-only.
+	// Select the adapter once so the wire and the host runtime share one port
+	// (one lease registry and one lease-event queue when the mock is enabled).
+	browserPortSelected := browserPortAdapter(opts.BrowserPortMock)
+	browserPortSelectedName := browserPortAdapterName(opts.BrowserPortMock)
+	var browserPortHost *browserPortRuntime
+	if opts.BrowserPortAudit != nil {
+		hostRuntime, runtimeErr := newBrowserPortRuntime(browserPortRuntimeOptions{
+			Port:    browserPortSelected,
+			Audit:   opts.BrowserPortAudit,
+			Journal: opts.BrowserPortJournal,
+			Adapter: browserPortSelectedName,
+			Logger:  log,
+		})
+		if runtimeErr != nil {
+			return nil, fmt.Errorf("browser port runtime: %w", runtimeErr)
+		}
+		browserPortHost = hostRuntime
 	}
 	var callback *pluginContextCallback
 	hostEnv := map[string]string{}
@@ -3759,7 +3811,11 @@ func newPluginSurface(ctx context.Context, rt *servicehost.Runtime, persistence 
 		if opts.BrowserPortJournal != nil {
 			opts.BrowserPortJournal.SetAuditor(opts.BrowserPortAudit)
 		}
-		browserPort, err = newBrowserPortWiringWithSecret(trusted.Verifier, browserPortAdapter(opts.BrowserPortMock), audience, browserPortSecret, opts.BrowserPortAudit, opts.BrowserPortJournal, browserPortAdapterName(opts.BrowserPortMock), log)
+		var sharedExecutor *browserport.Executor
+		if browserPortHost != nil {
+			sharedExecutor = browserPortHost.executor
+		}
+		browserPort, err = newBrowserPortWiringWithExecutor(trusted.Verifier, browserPortSelected, audience, browserPortSecret, opts.BrowserPortAudit, opts.BrowserPortJournal, browserPortSelectedName, log, sharedExecutor)
 		if err != nil {
 			return nil, fmt.Errorf("browser port wire: %w", err)
 		}
@@ -3769,10 +3825,19 @@ func newPluginSurface(ctx context.Context, rt *servicehost.Runtime, persistence 
 			"tool", audience.Tool,
 			"mock", opts.BrowserPortMock)
 	}
-	stopBrowserPortSweep := startBrowserPortLeaseSweep(browserPort, log)
+	// One idle lease sweep covers both surfaces: when the runtime exists it
+	// shares the wire's executor (or is the only surface when no sidecar route
+	// is armed); without a runtime only a test-wired bare wire is swept.
+	var sweeper browserPortLeaseSweeper
+	if browserPortHost != nil {
+		sweeper = browserPortHost
+	} else if browserPort != nil {
+		sweeper = browserPort
+	}
+	stopBrowserPortSweep := startBrowserPortLeaseSweep(sweeper, log)
 	surface := &pluginSurface{manager: manager, toolIndex: toolIndex, runtime: plugins, callback: callback,
-		projectRoot: projectRoots, browserPort: browserPort, networkBridge: networkBridgeRegistry,
-		stopBrowserPortSweep: stopBrowserPortSweep}
+		projectRoot: projectRoots, browserPort: browserPort, browserPortHost: browserPortHost,
+		networkBridge: networkBridgeRegistry, stopBrowserPortSweep: stopBrowserPortSweep}
 	// The product layer owns the listeners and the live plugin runtime from here;
 	// the deferred cleanup is for the error paths above.
 	pluginsBooted = false

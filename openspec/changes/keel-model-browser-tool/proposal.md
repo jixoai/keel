@@ -19,14 +19,17 @@ use BrowserPort; issue `jixoai/keel#565` records that the BU adapter
 sidecar over the Omni bridge.
 
 This change plans the model surface over the existing BrowserPort contract. It
-is planning-only: it changes no product code, no wire contract, no plugin and
-no UI.
+started planning-only (no product code, no wire contract, no plugin, no UI);
+S1 is now implemented dark (shared host executor, host BrowserPort runtime,
+canonical binding resolver, needs_human-only heartbeat renewal), while S2/S3
+(tool surface, permission key, model backend) are not implemented.
 
 ## What Changes
 
-Planning only. The design fixes the surface entry, schema, identity/default
-binding, permissions, fail-closed behavior, audit/journal semantics, dependency
-ordering and test/evidence plan.
+Planning history plus S1 implementation. The design fixes the surface entry,
+schema, identity/default binding, permissions, fail-closed behavior,
+audit/journal semantics, dependency ordering and test/evidence plan; S1 has
+landed dark without wiring the model tool.
 
 ### 1. Model-facing entry: product-extra aggregate tool `browser`
 
@@ -110,9 +113,10 @@ ordering and test/evidence plan.
 ### 5. Explicitly not changed
 
 - No BrowserPort wire/contract change; no new command; no plugin branch merge;
-  no new UI; no new HTTP route; no product implementation in this planning PR
-  (the eventual key addition only updates the existing permission display
-  data).
+  no new UI; no new HTTP route; no product implementation in the planning PR.
+  S1 (already landed dark) adds only the shared host executor/runtime/binding
+  seam and renewal; S2 adds the tool surface, permission key and model
+  backend.
 
 ## Capabilities
 
