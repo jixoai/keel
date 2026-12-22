@@ -404,6 +404,17 @@ func (e *Executor) forgetRenewal(renewal *humanRenewal) {
 	}
 }
 
+// RenewalCount reports the number of pending needs_human renewals. It is a
+// host/test observability helper; callers only use it to verify stop paths.
+func (e *Executor) RenewalCount() int {
+	if e == nil {
+		return 0
+	}
+	e.renewalMu.Lock()
+	defer e.renewalMu.Unlock()
+	return len(e.renewals)
+}
+
 // StopRenewal stops the pending needs_human renewal for one lease and waits for
 // its ticker goroutine to exit. It is safe to call for a lease that has no
 // pending renewal.

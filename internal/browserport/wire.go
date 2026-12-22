@@ -93,11 +93,23 @@ type Wire struct {
 // verifier or audit writer fails at construction instead of degrading to an
 // anonymous or un-auditable port.
 func NewWire(opts WireOptions) (*Wire, error) {
+	// Preserve the pre-executor validation order when the wire builds its own
+	// executor (port, secret, verifier, audit, audience), so existing callers
+	// see the same wiring error for the same partial configuration. When a
+	// shared Executor is injected the port/audit checks belong to the executor
+	// constructor; secret, verifier and audience remain the wire's own edge
+	// requirements.
+	if opts.Executor == nil && opts.Port == nil {
+		return nil, errors.New("browserport: wire port is required")
+	}
 	if len(opts.Secret) < 16 {
 		return nil, errors.New("browserport: wire secret must be at least 16 bytes")
 	}
 	if opts.Verifier == nil {
 		return nil, errors.New("browserport: wire envelope verifier is required")
+	}
+	if opts.Executor == nil && opts.Audit == nil {
+		return nil, errors.New("browserport: wire audit writer is required")
 	}
 	if err := opts.Audience.Validate(); err != nil {
 		return nil, fmt.Errorf("browserport: wire audience: %w", err)
@@ -116,12 +128,6 @@ func NewWire(opts WireOptions) (*Wire, error) {
 	}
 	executor := opts.Executor
 	if executor == nil {
-		if opts.Port == nil {
-			return nil, errors.New("browserport: wire port is required")
-		}
-		if opts.Audit == nil {
-			return nil, errors.New("browserport: wire audit writer is required")
-		}
 		var err error
 		executor, err = NewExecutor(ExecutorOptions{
 			Port:    opts.Port,

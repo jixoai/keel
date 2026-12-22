@@ -16,7 +16,7 @@ BrowserPort v1 wire（Keel 宿主，loopback）  ──►  mock adapter（进�
 
 ## 1. Wire
 
-wire 是一条带版本的、语言中立的 HTTP 路由（`internal/browserport/wire.go:28`）：
+wire 是一条带版本的、语言中立的 HTTP 路由（`internal/browserport/wire.go:27`）：
 
 ```http
 POST /v1/browser-port/v1/commands
@@ -24,8 +24,8 @@ Authorization: Bearer <KEEL_BROWSER_PORT_SECRET>
 Content-Type: application/json
 ```
 
-- **仅 loopback。** `Host` 头与传输层对端都必须是 loopback；空值或非 loopback 值在读取 secret 之前就被拒绝（`internal/browserport/wire.go:473`）。
-- **有界。** 请求体上限 1 MiB，`deadlineMs` 限定在 1–300 秒（默认 30 秒）（`internal/browserport/wire.go:33`、`internal/browserport/wire.go:511`）。
+- **仅 loopback。** `Host` 头与传输层对端都必须是 loopback；空值或非 loopback 值在读取 secret 之前就被拒绝（`internal/browserport/wire.go:332`）。
+- **有界。** 请求体上限 1 MiB，`deadlineMs` 限定在 1–300 秒（默认 30 秒）（`internal/browserport/wire.go:32`, `internal/browserport/wire.go:33`、`internal/browserport/wire.go:370`）。
 - **严格 JSON。** 未知字段、错误的 `v`、该命令不允许的参数、畸形请求体都是 `invalid_request`；校验阶段不会运行任何 adapter。
 - **只有一种请求形状。** 不存在第二套进程内形状：wire 把 JSON 直接映射到 `browserport.Args`。
 
@@ -126,7 +126,7 @@ HTTP 200，由 `outcome`/`error.code` 承载语义。错误词表是封闭的
 
 audience 在启动时从**唯一**一个在 `entry.env` 中同时声明 `KEEL_BROWSER_PORT_URL` 与 `KEEL_BROWSER_PORT_SECRET`、且恰好声明一个 `trusted_context` 工具的 sidecar 清单派生（`cmd/keel/browser_port.go:36`）。没有匹配清单时路由不武装（路径留在普通 session/bot-key 边界并 fail closed）；两个匹配清单或 trusted-tool 声明有歧义则启动失败。
 
-宿主在 `manager.Boot` **之前**生成 loopback wire URL 与 secret，因此声明方 sidecar 的第一个进程拿到的就是 handler 校验的同一个值（`cmd/keel/serve.go:3427`）。只声明一个名字的清单会在激活时失败，诊断里带出缺失的名字；两个名字都不声明的清单两个值都拿不到。boot 后 host-env consumer 会冻结到唯一 audience 插件，之后安装的插件无法取得 secret，除非重启并重新派生路由。
+宿主在 `manager.Boot` **之前**生成 loopback wire URL 与 secret，因此声明方 sidecar 的第一个进程拿到的就是 handler 校验的同一个值（`cmd/keel/serve.go:3480`）。只声明一个名字的清单会在激活时失败，诊断里带出缺失的名字；两个名字都不声明的清单两个值都拿不到。boot 后 host-env consumer 会冻结到唯一 audience 插件，之后安装的插件无法取得 secret，除非重启并重新派生路由。
 
 `accountRef` 与 `profileRef` 是不透明的：调用方插件从可信主体与自己的领域存储派生它们。Keel 从不解析，只绑定与比较。跨 tenant/account 出示的 ref 返回 `policy_denied`；外来租约返回 `policy_denied`/`lease_lost`。
 
@@ -217,7 +217,7 @@ audience 在启动时从**唯一**一个在 `entry.env` 中同时声明 `KEEL_BR
 
 `internal/browserport/browserporttest` 中导出的套件只驱动公开契约（`internal/browserport/browserporttest/conformance.go:49`）；任何真实 adapter 在绑定前都必须通过它。用例覆盖封闭命令集、跨账号拒绝、租约争用/TTL/重启、人类 resume、timeout/cancel/unknown、证据哈希与脱敏、screenshot/download 字段、凭据缺席，以及不含 Omni 名称的不透明引用 Lens 流程。
 
-mock 是显式的开发/测试开关（`KEEL_BROWSER_PORT_MOCK`），永远不是生产默认。生产绑定 fail-closed port，在真实 adapter 于装配时替换之前，每个命令都返回 `adapter_unavailable`（`cmd/keel/browser_port.go:175`）；有效的 secret 与信封绝不可能在真实部署中产生 mock 成功。
+mock 是显式的开发/测试开关（`KEEL_BROWSER_PORT_MOCK`），永远不是生产默认。生产绑定 fail-closed port，在真实 adapter 于装配时替换之前，每个命令都返回 `adapter_unavailable`（`cmd/keel/browser_port.go:195`）；有效的 secret 与信封绝不可能在真实部署中产生 mock 成功。
 
 ## 8. 静态 adapter 装配
 

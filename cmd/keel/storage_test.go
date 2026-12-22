@@ -484,7 +484,6 @@ func TestStorageBindFlagsKeepWorking(t *testing.T) {
 		}
 	})
 	t.Run("existing form still accepted", func(t *testing.T) {
-		storageCLIProject(t)
 		// Isolate the working directory and global config so the "." project
 		// lookup never resolves a developer's ~/.keel config or writes a
 		// .keel/storage-identity.json anchor into the source tree.

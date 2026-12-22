@@ -237,7 +237,7 @@ func testLeaseEvent(leaseID string) LeaseEvent {
 	}
 }
 
-func TestWireLeaseDrainKeepsEventsAfterFailure(t *testing.T) {
+func TestExecutorLeaseDrainKeepsEventsAfterFailure(t *testing.T) {
 	port := &leaseEventPort{events: []LeaseEvent{
 		testLeaseEvent("lease-1"), testLeaseEvent("lease-2"), testLeaseEvent("lease-3"),
 	}}

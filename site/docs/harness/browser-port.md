@@ -29,7 +29,7 @@ trusted sidecar
 ## 1. The wire
 
 The wire is one versioned, language-neutral HTTP route
-(`internal/browserport/wire.go:28`):
+(`internal/browserport/wire.go:27`):
 
 ```http
 POST /v1/browser-port/v1/commands
@@ -39,10 +39,10 @@ Content-Type: application/json
 
 - **Loopback only.** Both the `Host` header and the transport peer must be loopback;
   an empty or non-loopback value is refused before the secret is read
-  (`internal/browserport/wire.go:473`).
+  (`internal/browserport/wire.go:332`).
 - **Bounded.** The body is capped at 1 MiB and `deadlineMs` is bound to
-  1–300 seconds (default 30 s) (`internal/browserport/wire.go:33`,
-  `internal/browserport/wire.go:511`).
+  1–300 seconds (default 30 s) (`internal/browserport/wire.go:32`, `internal/browserport/wire.go:33`,
+  `internal/browserport/wire.go:370`).
 - **Strict JSON.** Unknown fields, a wrong `v`, a wrong argument for the command and a
   malformed body are `invalid_request`; no adapter runs in the validation phase.
 - **One request shape.** There is no second in-process shape: the wire maps JSON directly
@@ -165,7 +165,7 @@ closed); two matching manifests or an ambiguous trusted-tool declaration fail st
 
 The host generates the loopback wire URL and the secret **before** `manager.Boot`, so a
 declaring sidecar's first process starts with the same secret the handler verifies
-(`cmd/keel/serve.go:3427`). A manifest that declares only one name fails activation with
+(`cmd/keel/serve.go:3480`). A manifest that declares only one name fails activation with
 the missing name in its diagnostics; a manifest that declares neither receives neither
 value. The host-env consumer is frozen to the one audience plugin after boot, so a later
 install cannot acquire the secret without a restart that re-derives the route.
@@ -328,7 +328,7 @@ Lens flow with no Omni names.
 The mock is an explicit development/test opt-in (`KEEL_BROWSER_PORT_MOCK`), never the
 production default. Production binds a fail-closed port that returns
 `adapter_unavailable` for every command until a real adapter replaces it at assembly
-time (`cmd/keel/browser_port.go:175`); a valid secret and envelope can never produce
+time (`cmd/keel/browser_port.go:195`); a valid secret and envelope can never produce
 mock success in a real deployment.
 
 ## 8. Static adapter assembly

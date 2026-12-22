@@ -2,12 +2,14 @@
 
 Issue jixoai/keel#565 (Void confirmed on jixoai/fde2e-void#50 that its V1 story
 needs a Keel-side model-facing `browser` tool with a closed schema, default
-profile binding and permission key). This change is **planning only**: it
-records the surface entry, schema, identity/default binding, permissions,
-dependencies, slices, tests and evidence. It implements no product code and
-does not merge.
+profile binding and permission key). This change started as **planning only**
+(section 0 below records that history). **Current state: S1 is implemented and
+landed dark — the shared host executor, host BrowserPort runtime, canonical
+binding resolver and needs_human-only heartbeat renewal exist, and the model
+tool is not wired. S2/S3 (tool surface, `browser.use` key, model backend) are
+not implemented.** Nothing is merged and #565 is not closed.
 
-## 0. Planning (this change)
+## 0. Planning (this change; historical)
 
 - [x] 0.1 Read jixoai/keel#565, `openspec/changes/keel-browser-port/`
   (proposal/design/tasks/specs), `internal/browserport/`, the toolsurface and
@@ -97,7 +99,11 @@ fail-closed.
       `StopRenewal`/`StopSessionRenewals`/`Close` and stop on
       resume/release/close, `lease_lost`/`policy_denied`, timeout/cancel, the
       60 min bound and host close; production without mock returns typed
-      `adapter_unavailable` for all 15 commands.
+      `adapter_unavailable` for all 15 commands. Production run/session cancel
+      stops pending renewal through `newSessionCancelFunc` (`cancelFn` in
+      `cmd/keel/serve.go`) after a successful `CancelSubtree`; durable stop
+      routes (`Stops`/`StopLocal`) do not go through `cancelFn` and are left
+      for S2 (`StopSessionRenewals` call there).
 - [x] S1.3 Add a `BrowserBindingResolver` seam with the canonical default:
       profile key `default`, `accountRef = "keel-account:" +
       accountId`, `profileRef = "keel-profile:" + accountId + ":default"`.
@@ -116,15 +122,25 @@ fail-closed.
       (`TestWireAndModelPathProduceEquivalentAuditAndJournalRows`,
       `TestExecutorValidatesRequestIDBeforeDispatch`,
       `TestExecutorRenewsPendingNeedsHumanLeaseThroughHeartbeat`, stop cases for
-      release/close/lease_lost/run termination/max lifetime,
-      `TestExecutorDoesNotRenewOrdinaryOrIdleLease`), existing `wire*_test.go`
-      green; `cmd/keel/browser_port_runtime_test.go`
+      release/close/lease_lost, `policy_denied`, timeout, cancelled, run
+      termination (`StopSessionRenewals`), the executor wall-clock 60-minute
+      bound, pending-resume preserving that bound, and goroutine-leak
+      assertions after each stop; `TestExecutorDoesNotRenewOrdinaryOrIdleLease`);
+      existing wire tests green, with `wire_persist_test.go` updated to
+      construct the shared Executor (its drain test is renamed
+      `TestExecutorLeaseDrainKeepsEventsAfterFailure`); `cmd/keel/browser_port_runtime_test.go`
       (`TestBrowserPortHostRuntimeIsIndependentOfTheWire` pins the unarmed
       edge, `TestBrowserPortHostRuntimeFailsClosedWithoutMock` over all
-      commands, binding and renewal Close tests). Also isolated the existing
-      `TestStorageBindFlagsKeepWorking` fixture with `t.Chdir`/`KEEL_HOME` so
-      `go test ./cmd/keel/...` never writes `.keel/storage-identity.json` into
-      the source tree.
+      commands, binding test, renewal Close test with goroutine check, and
+      `TestBrowserPortSessionCancelStopsPendingRenewal` which drives the
+      production `newSessionCancelFunc` seam). The production session-cancel
+      seam (`cancelFn`, built by `newSessionCancelFunc` in `cmd/keel/serve.go`)
+      calls `browserPortHost.StopSessionRenewals` after a successful subtree
+      cancel; durable stop routes (`Stops`/`StopLocal`) are a separate
+      harnessapi path and are not wired to renewal stop in S1 — tracked for S2.
+      Also isolated the existing `TestStorageBindFlagsKeepWorking` fixture with
+      `t.Chdir`/`KEEL_HOME` so `go test ./cmd/keel/...` never writes
+      `.keel/storage-identity.json` into the source tree.
 
 ## S2. Tool surface, permission key and model backend
 
@@ -326,7 +342,8 @@ fail-closed.
 
 ## Out of scope
 
-- Product implementation in this planning change.
+- Product implementation in the planning phase (historical); S1 is now
+  implemented dark, while S2/S3 remain unimplemented.
 - BrowserPort v1 contract/wire/auth/secret changes; new commands; a model
   journal-read tool; new HTTP/CLI/UI routes.
 - BU adapter 5.1/5.2 implementation and journal HTTP read route wiring.

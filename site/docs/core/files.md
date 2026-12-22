@@ -202,7 +202,7 @@ Configuration that matters:
 
 | Setting | Effect | Anchor |
 |---|---|---|
-| `KEEL_CAS_DIR` | CAS root for large blobs and layerfs; unset = ephemeral temp root with a warning | `cmd/keel/serve.go:3970` |
+| `KEEL_CAS_DIR` | CAS root for large blobs and layerfs; unset = ephemeral temp root with a warning | `cmd/keel/serve.go:4026` |
 | `KEEL_BLOB_GC_INTERVAL` / `KEEL_BLOB_ORPHAN_INTERVAL` | TTL sweep and orphan scan cadence | `cmd/keel/serve.go:1846` |
 | `KEEL_BLOB_THUMB_INTERVAL` | thumbnail scan cadence | `cmd/keel/serve.go:1842` |
 | `tenants.quota_storage_bytes` | per-tenant storage ceiling, `0` = unlimited | `internal/store/schema.sql:1202` |

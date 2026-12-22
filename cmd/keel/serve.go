@@ -2377,6 +2377,49 @@ func fetchLimitsOf(service *fetchurl.Service) func() harnessapi.URLFetchLimits {
 	}
 }
 
+// newSessionCancelFunc builds the session-cancel seam used by the archive/cancel
+// routes. It stops the sub-agent subtree and, once the subtree cancel returns
+// without error, stops any pending model-path needs_human lease renewal for the
+// session (browserport S1). The durable stop routes (Stops/StopLocal) are a
+// separate harnessapi path and do not go through this function; wiring
+// renewal stop there is tracked for S2.
+func newSessionCancelFunc(st *store.Store, subagents *harnessext.SubagentRunner, browserPortHost *browserPortRuntime) func(context.Context, uuid.UUID, uuid.UUID) (harnessext.CancelResult, error) {
+	return func(cancelCtx context.Context, tenantID, sessionID uuid.UUID) (harnessext.CancelResult, error) {
+		owner, exists, err := st.SessionOwner(cancelCtx, tenantID, sessionID)
+		if err != nil {
+			return harnessext.CancelResult{}, err
+		}
+		if !exists {
+			return harnessext.CancelResult{}, harnessapi.ErrSessionNotFound
+		}
+		if owner == store.StateOwnerExternal {
+			return harnessext.CancelResult{Status: "idle", RunStatus: "external",
+				Detail: "external sessions have no native run to cancel"}, harnessapi.ErrExternalSession
+		}
+		// One subtree entry for the whole stop: it cancels this session (a local
+		// attempt or a durable queued row) and every descendant, persists the
+		// cancelled state and audits each outcome. A child failure is reported,
+		// never hidden.
+		result, err := subagents.CancelSubtree(cancelCtx, tenantID, sessionID, "parent session cancelled")
+		if err != nil {
+			return result, err
+		}
+		// The session's runs are stopped (or settled); a pending model-path
+		// needs_human continuation must not keep heartbeating its lease after
+		// the run/session ended. Nil-safe: the runtime is absent when the audit
+		// ledger is unwired.
+		if browserPortHost != nil {
+			browserPortHost.StopSessionRenewals(tenantID.String(), sessionID.String())
+		}
+		if len(result.FailedIDs) > 0 {
+			result.Detail = joinDetail(result.Detail, fmt.Sprintf("sub-agent tree cancel: %d cancelled, %d failed", len(result.CancelledIDs), len(result.FailedIDs)))
+		} else if len(result.CancelledIDs) > 0 {
+			result.Detail = joinDetail(result.Detail, fmt.Sprintf("sub-agent tree cancel: %d cancelled", len(result.CancelledIDs)))
+		}
+		return result, nil
+	}
+}
+
 func newProductLayer(ctx context.Context, st *store.Store, hub *httpapi.Hub, kern *kernel.Kernel, admission kernel.Committer, admissionGate *placement.Gate, rt *servicehost.Runtime, hooks *harnessext.HookBus, runControl *harnessext.RunControl, partials *harnessext.PartialHub, taskLog *tasklog.Service, artifacts *layerfs.Store, opts serveOptions, secretBox *store.SecretBox, secretReason string, accessBridge *accesswire.Bridge, sandboxService *sandbox.Service, sandboxHostDevices, sandboxHostCommands bool, mcpApps *mcphost.Registry, mcpAppsSandboxOrigin string, theme json.RawMessage, edge *quota.Edge, maxUpload int64, fetchLimits func() harnessapi.URLFetchLimits, mcpMetrics *mcphost.Metrics, mrtr *mcphost.MRTR, compactSession harnessapi.CompactSessionFunc, checkpointPolicies harnessapi.SessionCheckpointPolicyService, boardSurface *boardintegration.Surface, log *slog.Logger) (*productLayer, error) {
 	sessions := storeSessions{Store: st}
 	decisions := harnessext.NewDecisionBroker(harnessext.DecisionBrokerOptions{
@@ -2732,33 +2775,7 @@ func newProductLayer(ctx context.Context, st *store.Store, hub *httpapi.Hub, ker
 	}()
 	manager, toolIndex, plugins := surface.manager, surface.toolIndex, surface.runtime
 
-	cancelFn := func(cancelCtx context.Context, tenantID, sessionID uuid.UUID) (harnessext.CancelResult, error) {
-		owner, exists, err := st.SessionOwner(cancelCtx, tenantID, sessionID)
-		if err != nil {
-			return harnessext.CancelResult{}, err
-		}
-		if !exists {
-			return harnessext.CancelResult{}, harnessapi.ErrSessionNotFound
-		}
-		if owner == store.StateOwnerExternal {
-			return harnessext.CancelResult{Status: "idle", RunStatus: "external",
-				Detail: "external sessions have no native run to cancel"}, harnessapi.ErrExternalSession
-		}
-		// One subtree entry for the whole stop: it cancels this session (a local
-		// attempt or a durable queued row) and every descendant, persists the
-		// cancelled state and audits each outcome. A child failure is reported,
-		// never hidden.
-		result, err := subagents.CancelSubtree(cancelCtx, tenantID, sessionID, "parent session cancelled")
-		if err != nil {
-			return result, err
-		}
-		if len(result.FailedIDs) > 0 {
-			result.Detail = joinDetail(result.Detail, fmt.Sprintf("sub-agent tree cancel: %d cancelled, %d failed", len(result.CancelledIDs), len(result.FailedIDs)))
-		} else if len(result.CancelledIDs) > 0 {
-			result.Detail = joinDetail(result.Detail, fmt.Sprintf("sub-agent tree cancel: %d cancelled", len(result.CancelledIDs)))
-		}
-		return result, nil
-	}
+	cancelFn := newSessionCancelFunc(st, subagents, surface.browserPortHost)
 
 	// The settings/registry projection (GET /v1/providers, GET /v1/models) comes
 	// from the same assembly as the selection vocabulary. It is read per request

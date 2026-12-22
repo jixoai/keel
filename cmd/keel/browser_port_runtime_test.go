@@ -13,6 +13,8 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
+	goruntime "runtime"
 	"testing"
 	"time"
 
@@ -21,6 +23,7 @@ import (
 	"github.com/jixoai/keel/internal/auth"
 	"github.com/jixoai/keel/internal/browserport"
 	"github.com/jixoai/keel/internal/harnessext"
+	"github.com/jixoai/keel/internal/store"
 )
 
 func buildBrowserPortRuntimeSurface(t *testing.T, opts serveOptions) *pluginSurface {
@@ -222,7 +225,7 @@ func TestBrowserPortHostRuntimeResolvesCanonicalBinding(t *testing.T) {
 		t.Fatal(err)
 	}
 	journal := newMemoryJournalForTest(t, auditor)
-	runtime, err := newBrowserPortRuntime(browserPortRuntimeOptions{
+	host, err := newBrowserPortRuntime(browserPortRuntimeOptions{
 		Port:    browserPortAdapter(true),
 		Audit:   auditor,
 		Journal: journal,
@@ -231,8 +234,8 @@ func TestBrowserPortHostRuntimeResolvesCanonicalBinding(t *testing.T) {
 	if err != nil {
 		t.Fatalf("runtime: %v", err)
 	}
-	defer runtime.Close()
-	binding, err := runtime.ResolveBinding(context.Background(), browserport.BindingPrincipal{
+	defer host.Close()
+	binding, err := host.ResolveBinding(context.Background(), browserport.BindingPrincipal{
 		TenantID: "tenant-a", BotID: "bot-1", AccountID: "account-1", SessionID: "session-1",
 	})
 	if err != nil {
@@ -243,14 +246,15 @@ func TestBrowserPortHostRuntimeResolvesCanonicalBinding(t *testing.T) {
 		binding.ProfileRef != "keel-profile:account-1:default" {
 		t.Fatalf("binding = %+v", binding)
 	}
-	if _, err := runtime.ResolveBinding(context.Background(), browserport.BindingPrincipal{TenantID: "tenant-a"}); err == nil {
+	if _, err := host.ResolveBinding(context.Background(), browserport.BindingPrincipal{TenantID: "tenant-a"}); err == nil {
 		t.Fatal("incomplete principal resolved a binding")
 	}
 }
 
-// TestBrowserPortHostRuntimeNeedsHumanRenewalStopsOnClose pins the run
-// termination path at the host runtime: a pending needs_human renewal keeps
-// the lease alive and Close stops the ticker.
+// TestBrowserPortHostRuntimeNeedsHumanRenewalStopsOnClose proves a pending
+// needs_human renewal keeps the lease alive and the runtime Close path stops the
+// ticker (and leaves no renewal goroutine behind). It does not exercise the
+// session-cancel path, which has its own test below.
 func TestBrowserPortHostRuntimeNeedsHumanRenewalStopsOnClose(t *testing.T) {
 	clock := browserport.NewClock(browserport.DefaultMockTime)
 	mock := browserport.NewMock(browserport.MockConfig{
@@ -266,7 +270,7 @@ func TestBrowserPortHostRuntimeNeedsHumanRenewalStopsOnClose(t *testing.T) {
 		t.Fatal(err)
 	}
 	journal := newMemoryJournalForTest(t, auditor)
-	runtime, err := newBrowserPortRuntime(browserPortRuntimeOptions{
+	host, err := newBrowserPortRuntime(browserPortRuntimeOptions{
 		Port: mock, Audit: auditor, Journal: journal, Adapter: "mock",
 		HumanRenewalInterval: 5 * time.Millisecond,
 	})
@@ -275,7 +279,7 @@ func TestBrowserPortHostRuntimeNeedsHumanRenewalStopsOnClose(t *testing.T) {
 	}
 	request := modelRequestForRuntime()
 	request.Args = browserport.Args{URL: "https://mock.example/login"}
-	execution := runtime.ExecuteModel(context.Background(), request, "req-open")
+	execution := host.ExecuteModel(context.Background(), request, "req-open")
 	if execution.Err != nil || execution.Result.Outcome != browserport.OutcomeNeedsHuman {
 		t.Fatalf("open = %+v err=%+v", execution.Result, execution.Err)
 	}
@@ -286,11 +290,117 @@ func TestBrowserPortHostRuntimeNeedsHumanRenewalStopsOnClose(t *testing.T) {
 	if countHeartbeatRows(auditStore.Events()) == 0 {
 		t.Fatal("pending needs_human did not trigger a host heartbeat")
 	}
-	runtime.Close()
+	goroutinesBefore := goruntime.NumGoroutine()
+	host.Close()
 	before := countHeartbeatRows(auditStore.Events())
 	time.Sleep(30 * time.Millisecond)
 	if got := countHeartbeatRows(auditStore.Events()); got != before {
 		t.Fatalf("heartbeats continued after runtime Close: %d -> %d", before, got)
+	}
+	deadline = time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) && goruntime.NumGoroutine() > goroutinesBefore {
+		time.Sleep(2 * time.Millisecond)
+	}
+	if got := goruntime.NumGoroutine(); got > goroutinesBefore {
+		t.Fatalf("runtime Close leaked goroutines: %d -> %d", goroutinesBefore, got)
+	}
+}
+
+// statusReader is the RunStatusReader seam CancelWithReason reads when no local
+// attempt is registered: a terminal status makes CancelSubtree report the
+// session as settled without error.
+type statusReader struct{ status string }
+
+func (r statusReader) RunState(context.Context, uuid.UUID, uuid.UUID) (harnessext.RunState, error) {
+	return harnessext.RunState{Status: r.status}, nil
+}
+
+// TestBrowserPortSessionCancelStopsPendingRenewal drives the production cancel
+// seam (newSessionCancelFunc) with a real SQLite store session and a pending
+// model-path needs_human renewal. A successful subtree cancel must stop the
+// session's renewal ticker and issue no further heartbeats.
+func TestBrowserPortSessionCancelStopsPendingRenewal(t *testing.T) {
+	ctx := context.Background()
+	st, err := store.Open(ctx, store.Config{
+		Backend: store.BackendSQLite,
+		DSN:     "sqlite:" + filepath.Join(t.TempDir(), "session-cancel.db"),
+	})
+	if err != nil {
+		t.Fatalf("open sqlite store: %v", err)
+	}
+	defer st.Close()
+	tenantID := uuid.New()
+	if err := st.CreateTenant(ctx, tenantID, "browser-port-cancel"); err != nil {
+		t.Fatal(err)
+	}
+	sessionID := uuid.New()
+	if err := st.CreateSession(ctx, tenantID, sessionID); err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+
+	clock := browserport.NewClock(browserport.DefaultMockTime)
+	mock := browserport.NewMock(browserport.MockConfig{
+		Clock: clock,
+		Bindings: []browserport.Binding{{
+			TenantID: tenantID.String(), AccountID: "account-1",
+			AccountRef: "keel-account:account-1", ProfileRef: "keel-profile:account-1:default",
+		}},
+	})
+	auditStore := browserport.NewMemoryAudit()
+	auditor, err := browserport.NewAuditor(auditStore)
+	if err != nil {
+		t.Fatal(err)
+	}
+	journal := newMemoryJournalForTest(t, auditor)
+	host, err := newBrowserPortRuntime(browserPortRuntimeOptions{
+		Port: mock, Audit: auditor, Journal: journal, Adapter: "mock",
+		HumanRenewalInterval: 5 * time.Millisecond,
+	})
+	if err != nil {
+		t.Fatalf("runtime: %v", err)
+	}
+	defer host.Close()
+	open := browserport.Request{
+		Invocation: browserport.Invocation{
+			TenantID: tenantID.String(), BotID: "bot-1", AccountID: "account-1",
+			SessionID: sessionID.String(), ToolCallID: "call-1",
+		},
+		AccountRef: "keel-account:account-1",
+		ProfileRef: "keel-profile:account-1:default",
+		Command:    browserport.CommandOpen,
+		Args:       browserport.Args{URL: "https://mock.example/login"},
+	}
+	execution := host.ExecuteModel(ctx, open, "req-open")
+	if execution.Err != nil || execution.Result.Outcome != browserport.OutcomeNeedsHuman {
+		t.Fatalf("open = %+v err=%+v", execution.Result, execution.Err)
+	}
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) && countHeartbeatRows(auditStore.Events()) == 0 {
+		time.Sleep(2 * time.Millisecond)
+	}
+	if countHeartbeatRows(auditStore.Events()) == 0 {
+		t.Fatal("pending needs_human did not trigger a host heartbeat")
+	}
+
+	hooks := harnessext.NewHookBus(harnessext.HookBusOptions{Logger: discardLogger()})
+	t.Cleanup(hooks.Close)
+	subagents := harnessext.NewSubagentRunner(harnessext.SubagentOptions{
+		Control: harnessext.NewRunControl(statusReader{status: "cancelled"}, discardLogger()),
+		Hooks:   hooks,
+		Logger:  discardLogger(),
+	})
+	cancel := newSessionCancelFunc(st, subagents, host)
+	result, err := cancel(ctx, tenantID, sessionID)
+	if err != nil {
+		t.Fatalf("session cancel: %v (result=%+v)", err, result)
+	}
+	if host.executor.RenewalCount() != 0 {
+		t.Fatalf("pending renewals after session cancel = %d", host.executor.RenewalCount())
+	}
+	before := countHeartbeatRows(auditStore.Events())
+	time.Sleep(30 * time.Millisecond)
+	if got := countHeartbeatRows(auditStore.Events()); got != before {
+		t.Fatalf("heartbeats continued after session cancel: %d -> %d", before, got)
 	}
 }
 

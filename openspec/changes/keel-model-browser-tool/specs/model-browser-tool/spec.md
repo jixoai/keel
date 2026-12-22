@@ -342,20 +342,17 @@ blob refs, cookies or credentials.
 - **THEN** they carry the five identity fields, refs, outcome and digests, and
   no page body, HTML/text, form value, blob ref, cookie or credential
 
-### Requirement: Planning scope stays planning-only
+### Requirement: Slice scope MUST stay explicit and tracked
 
-This change MUST contain only `openspec/changes/keel-model-browser-tool/`
-files, implement no product code, merge no plugin branch, edit no issue, touch
-no `web/` file (including `web/src/screens/board/*` and
-`web/src/ui/kit/components/{select,switch,checkbox,textarea}.tsx`), and pass
-`openspec validate keel-model-browser-tool --strict` with a clean
-`git diff --check`.
+The change MUST record its implementation state honestly: S1 landed dark, S2
+(tool surface, `browser.use` key, model backend) and S3 not implemented, no
+plugin branch merged, no issue edited, no `web/` file touched by S1, and
+`openspec validate keel-model-browser-tool --strict` passing.
 
-#### Scenario: planning-only PR
-- **WHEN** this change is reviewed
-- **THEN** its diff is only `openspec/changes/keel-model-browser-tool/`, strict
-  validation passes, `git diff --check` is clean, and no product code or issue
-  was modified
+#### Scenario: S1 landed dark, S2/S3 pending
+- **WHEN** this change's implementation state is reviewed
+- **THEN** S1 code exists and the S2/S3 surface, key and backend are absent;
+  strict validation passes and `git diff --check` is clean
 
 #### Scenario: implementation dependencies are explicit
 - **WHEN** the implementation slices are compared with the BrowserPort change

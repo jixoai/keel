@@ -3,6 +3,7 @@ package browserport
 import (
 	"context"
 	"encoding/json"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -92,6 +93,7 @@ func newExecutorFixture(t *testing.T, interval time.Duration, ttl, maxLifetime t
 		Journal:              journal,
 		Adapter:              "mock",
 		HumanRenewalInterval: interval,
+		Now:                  clock.Now,
 	})
 	if err != nil {
 		t.Fatalf("executor: %v", err)
@@ -114,6 +116,27 @@ func (f executorFixture) pendingRenewals() int {
 	f.executor.renewalMu.Lock()
 	defer f.executor.renewalMu.Unlock()
 	return len(f.executor.renewals)
+}
+
+func (e *Executor) renewalsCount() int {
+	e.renewalMu.Lock()
+	defer e.renewalMu.Unlock()
+	return len(e.renewals)
+}
+
+// waitGoroutinesAtMost polls until the goroutine count falls back to at most
+// limit (the baseline captured before the renewal ticker started). It is the
+// bounded leak assertion for Close/StopRenewal/StopSessionRenewals.
+func waitGoroutinesAtMost(t *testing.T, what string, limit int) {
+	t.Helper()
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		if runtime.NumGoroutine() <= limit {
+			return
+		}
+		time.Sleep(2 * time.Millisecond)
+	}
+	t.Fatalf("%s: goroutines = %d, want <= %d", what, runtime.NumGoroutine(), limit)
 }
 
 func waitFor(t *testing.T, what string, condition func() bool) {
@@ -231,6 +254,7 @@ func TestExecutorRenewsPendingNeedsHumanLeaseThroughHeartbeat(t *testing.T) {
 		step    = 2 * time.Second
 	)
 	fixture := newExecutorFixture(t, 5*time.Millisecond, ttl, maxLife)
+	goroutinesBefore := runtime.NumGoroutine()
 	open := testModelRequest("keel-profile:account-1:default")
 	open.Args = Args{URL: "https://mock.example/login"}
 	execution := fixture.executor.ExecuteModel(context.Background(), open, "call-open")
@@ -250,9 +274,8 @@ func TestExecutorRenewsPendingNeedsHumanLeaseThroughHeartbeat(t *testing.T) {
 		fixture.clock.Advance(step)
 		waitFor(t, "human heartbeat after clock step", func() bool { return fixture.heartbeats() > before })
 	}
-	if total := time.Duration(4) * step; total <= ttl {
-		t.Fatalf("test did not advance past TTL: %v <= %v", total, ttl)
-	}
+	// Four 2s steps (8s total) intentionally exceed the 5s idle TTL: the
+	// lease survives only because the host ticker renewed it.
 
 	if err := fixture.mock.AdvanceHuman("keel-profile:account-1:default"); err != nil {
 		t.Fatalf("advance human: %v", err)
@@ -273,6 +296,7 @@ func TestExecutorRenewsPendingNeedsHumanLeaseThroughHeartbeat(t *testing.T) {
 	if got := fixture.heartbeats(); got != afterResume {
 		t.Fatalf("heartbeats continued after resume: %d -> %d", afterResume, got)
 	}
+	waitGoroutinesAtMost(t, "resume stop", goroutinesBefore)
 }
 
 func TestExecutorDoesNotRenewOrdinaryOrIdleLease(t *testing.T) {
@@ -306,6 +330,7 @@ func TestExecutorRenewalStopsOnReleaseAndClose(t *testing.T) {
 	for _, command := range []Command{CommandRelease, CommandClose} {
 		t.Run(string(command), func(t *testing.T) {
 			fixture := newExecutorFixture(t, 5*time.Millisecond, 200*time.Millisecond, 10*time.Second)
+			goroutinesBefore := runtime.NumGoroutine()
 			open := testModelRequest("keel-profile:account-1:default")
 			open.Args = Args{URL: "https://mock.example/login"}
 			execution := fixture.executor.ExecuteModel(context.Background(), open, "call-open")
@@ -328,6 +353,7 @@ func TestExecutorRenewalStopsOnReleaseAndClose(t *testing.T) {
 			if got := fixture.heartbeats(); got != before {
 				t.Fatalf("heartbeats continued after %s: %d -> %d", command, before, got)
 			}
+			waitGoroutinesAtMost(t, "stop on "+string(command), goroutinesBefore)
 		})
 	}
 }
@@ -337,6 +363,7 @@ func TestExecutorRenewalStopsOnLeaseLostAndRunTermination(t *testing.T) {
 		// A long interval proves renewal did not fire; the resume observes the
 		// expired lease and stops the pending ticker.
 		fixture := newExecutorFixture(t, time.Hour, DefaultLeaseTTL, 10*time.Second)
+		goroutinesBefore := runtime.NumGoroutine()
 		open := testModelRequest("keel-profile:account-1:default")
 		open.Args = Args{URL: "https://mock.example/login"}
 		execution := fixture.executor.ExecuteModel(context.Background(), open, "call-open")
@@ -360,10 +387,12 @@ func TestExecutorRenewalStopsOnLeaseLostAndRunTermination(t *testing.T) {
 		if pending := fixture.pendingRenewals(); pending != 0 {
 			t.Fatalf("pending renewals after lease_lost = %d", pending)
 		}
+		waitGoroutinesAtMost(t, "lease_lost stop", goroutinesBefore)
 	})
 
 	t.Run("run termination", func(t *testing.T) {
 		fixture := newExecutorFixture(t, 5*time.Millisecond, DefaultLeaseTTL, 10*time.Second)
+		goroutinesBefore := runtime.NumGoroutine()
 		open := testModelRequest("keel-profile:account-1:default")
 		open.Args = Args{URL: "https://mock.example/login"}
 		execution := fixture.executor.ExecuteModel(context.Background(), open, "call-open")
@@ -381,10 +410,16 @@ func TestExecutorRenewalStopsOnLeaseLostAndRunTermination(t *testing.T) {
 		if got := fixture.heartbeats(); got != before {
 			t.Fatalf("heartbeats continued after run termination: %d -> %d", before, got)
 		}
+		waitGoroutinesAtMost(t, "StopSessionRenewals", goroutinesBefore)
 	})
 
-	t.Run("max lifetime stops renewal", func(t *testing.T) {
-		fixture := newExecutorFixture(t, 5*time.Millisecond, DefaultLeaseTTL, DefaultLeaseTTL)
+	t.Run("wall clock max lifetime stops renewal", func(t *testing.T) {
+		// The adapter lease is configured to outlive the executor bound, so
+		// this exercises the executor's own DefaultLeaseMaxLifetime guard
+		// rather than the mock's lease_lost. The executor shares the mock's
+		// virtual clock (fixture Now), which advances past 60 minutes.
+		fixture := newExecutorFixture(t, 5*time.Millisecond, 24*time.Hour, 24*time.Hour)
+		goroutinesBefore := runtime.NumGoroutine()
 		open := testModelRequest("keel-profile:account-1:default")
 		open.Args = Args{URL: "https://mock.example/login"}
 		execution := fixture.executor.ExecuteModel(context.Background(), open, "call-open")
@@ -392,14 +427,174 @@ func TestExecutorRenewalStopsOnLeaseLostAndRunTermination(t *testing.T) {
 			t.Fatalf("open = %+v err=%+v", execution.Result, execution.Err)
 		}
 		waitFor(t, "first human heartbeat", func() bool { return fixture.heartbeats() >= 1 })
-		fixture.clock.Advance(DefaultLeaseTTL + time.Second)
-		waitFor(t, "renewal stop at max lifetime", func() bool { return fixture.pendingRenewals() == 0 })
+		fixture.clock.Advance(DefaultLeaseMaxLifetime + time.Minute)
+		waitFor(t, "renewal stop at executor max lifetime", func() bool { return fixture.pendingRenewals() == 0 })
 		before := fixture.heartbeats()
 		time.Sleep(30 * time.Millisecond)
 		if got := fixture.heartbeats(); got != before {
-			t.Fatalf("heartbeats continued after max lifetime: %d -> %d", before, got)
+			t.Fatalf("heartbeats continued after executor max lifetime: %d -> %d", before, got)
 		}
+		waitGoroutinesAtMost(t, "max lifetime stop", goroutinesBefore)
 	})
+}
+
+// scriptedPort is a minimal Port for renewal lifecycle tests that need precise
+// result classes without the mock adapter's scripted pages.
+type scriptedPort struct {
+	mu            sync.Mutex
+	results       map[Command]Result
+	heartbeats    int
+	heartbeatFail *Error
+}
+
+func (p *scriptedPort) Execute(_ context.Context, request Request) Result {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if res, ok := p.results[request.Command]; ok {
+		return res
+	}
+	return Result{Outcome: OutcomeFailed, Error: &Error{Code: CodeUnsupported}}
+}
+
+func (p *scriptedPort) Heartbeat(context.Context, Invocation, AccountRef, ProfileRef, string) (LeaseInfo, *Error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.heartbeats++
+	if p.heartbeatFail != nil {
+		return LeaseInfo{}, p.heartbeatFail
+	}
+	return LeaseInfo{LeaseID: "lease-1", State: LeaseActive}, nil
+}
+
+func needsHumanResult() Result {
+	return Result{
+		Outcome: OutcomeNeedsHuman,
+		LeaseID: "lease-1",
+		Human: &HumanRequest{
+			Reason: HumanLogin, Instructions: "Sign in", WindowVisible: true,
+			ExpiresAt: DefaultMockTime.Add(time.Hour),
+		},
+		Error: &Error{Code: CodeNeedsHuman, Message: "a human is required"},
+	}
+}
+
+func newScriptedExecutor(t *testing.T, port *scriptedPort, interval time.Duration, now func() time.Time) *Executor {
+	t.Helper()
+	auditor, err := NewAuditor(NewMemoryAudit())
+	if err != nil {
+		t.Fatal(err)
+	}
+	executor, err := NewExecutor(ExecutorOptions{
+		Port: port, Audit: auditor, Adapter: "test",
+		HumanRenewalInterval: interval, Now: now,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(executor.Close)
+	return executor
+}
+
+func TestExecutorStopsRenewalOnPolicyDeniedTimeoutAndCancelled(t *testing.T) {
+	clock := NewClock(DefaultMockTime)
+	cases := []struct {
+		name   string
+		result Result
+	}{
+		{"policy_denied", Result{Outcome: OutcomeFailed, LeaseID: "lease-1", Error: &Error{Code: CodePolicyDenied, Message: "foreign"}}},
+		{"timeout", Result{Outcome: OutcomeTimeout, LeaseID: "lease-1", Error: &Error{Code: CodeTimeout, Message: "timed out"}}},
+		{"cancelled", Result{Outcome: OutcomeCancelled, LeaseID: "lease-1", Error: &Error{Code: CodeCancelled, Message: "cancelled"}}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			goroutinesBefore := runtime.NumGoroutine()
+			port := &scriptedPort{results: map[Command]Result{
+				CommandOpen:     needsHumanResult(),
+				CommandGetState: tc.result,
+			}}
+			executor := newScriptedExecutor(t, port, time.Hour, clock.Now)
+			open := testModelRequest("keel-profile:account-1:default")
+			open.Args = Args{URL: "https://mock.example/login"}
+			execution := executor.ExecuteModel(context.Background(), open, "call-open")
+			if execution.Err != nil || execution.Result.Outcome != OutcomeNeedsHuman {
+				t.Fatalf("open = %+v err=%+v", execution.Result, execution.Err)
+			}
+			state := testModelRequest("keel-profile:account-1:default")
+			state.Command = CommandGetState
+			state.LeaseID = "lease-1"
+			stateResult := executor.ExecuteModel(context.Background(), state, "call-state")
+			if stateResult.Err != nil {
+				t.Fatalf("state err = %+v", stateResult.Err)
+			}
+			if pending := executor.renewalsCount(); pending != 0 {
+				t.Fatalf("pending renewals after %s = %d", tc.name, pending)
+			}
+			port.mu.Lock()
+			beats := port.heartbeats
+			port.mu.Unlock()
+			if beats != 0 {
+				t.Fatalf("interval-hour renewal fired %d heartbeats unexpectedly", beats)
+			}
+			waitGoroutinesAtMost(t, tc.name+" stop", goroutinesBefore)
+		})
+	}
+}
+
+func TestExecutorPendingResumeKeepsMaxLifetimeBound(t *testing.T) {
+	clock := NewClock(DefaultMockTime)
+	goroutinesBefore := runtime.NumGoroutine()
+	port := &scriptedPort{results: map[Command]Result{
+		CommandOpen:   needsHumanResult(),
+		CommandResume: needsHumanResult(),
+	}}
+	executor := newScriptedExecutor(t, port, 5*time.Millisecond, clock.Now)
+	open := testModelRequest("keel-profile:account-1:default")
+	open.Args = Args{URL: "https://mock.example/login"}
+	execution := executor.ExecuteModel(context.Background(), open, "call-open")
+	if execution.Err != nil || execution.Result.Outcome != OutcomeNeedsHuman {
+		t.Fatalf("open = %+v err=%+v", execution.Result, execution.Err)
+	}
+	startedAt := executor.renewalStartedAt("lease-1")
+	if startedAt.IsZero() {
+		t.Fatal("renewal did not record a start bound")
+	}
+	waitFor(t, "first heartbeat", func() bool {
+		port.mu.Lock()
+		defer port.mu.Unlock()
+		return port.heartbeats >= 1
+	})
+	// Halfway to the 60-minute bound, a resume that is still pending must
+	// re-arm renewal without resetting the original start bound.
+	clock.Advance(30 * time.Minute)
+	resume := testModelRequest("keel-profile:account-1:default")
+	resume.Command = CommandResume
+	resume.LeaseID = "lease-1"
+	resumed := executor.ExecuteModel(context.Background(), resume, "call-resume")
+	if resumed.Err != nil || resumed.Result.Outcome != OutcomeNeedsHuman {
+		t.Fatalf("pending resume = %+v err=%+v", resumed.Result, resumed.Err)
+	}
+	if got := executor.renewalStartedAt("lease-1"); !got.Equal(startedAt) {
+		t.Fatalf("pending resume reset renewal start bound: got %v want %v", got, startedAt)
+	}
+	waitFor(t, "heartbeat after pending resume", func() bool {
+		port.mu.Lock()
+		defer port.mu.Unlock()
+		return port.heartbeats >= 2
+	})
+	// Past the original 60-minute bound the executor must stop renewing.
+	clock.Advance(31 * time.Minute)
+	waitFor(t, "renewal stop at original max lifetime", func() bool { return executor.renewalsCount() == 0 })
+	port.mu.Lock()
+	before := port.heartbeats
+	port.mu.Unlock()
+	time.Sleep(30 * time.Millisecond)
+	port.mu.Lock()
+	after := port.heartbeats
+	port.mu.Unlock()
+	if after != before {
+		t.Fatalf("heartbeats continued after original max lifetime: %d -> %d", before, after)
+	}
+	waitGoroutinesAtMost(t, "pending resume max lifetime", goroutinesBefore)
 }
 
 // --- wire/model equivalence ---

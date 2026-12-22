@@ -233,13 +233,12 @@ func newBrowserPortJournal(core *store.Store) (*browserport.Journal, error) {
 // shared executor, the host-side human-renewal lifecycle and the lease audit
 // drain.
 type browserPortRuntime struct {
-	port     browserport.Port
-	audit    *browserport.Auditor
-	journal  *browserport.Journal
+	// executor owns the selected adapter, auditor, journal and lease drain; the
+	// runtime keeps no duplicate references to them.
 	executor *browserport.Executor
-	adapter  string
+	// resolver is the default BrowserBindingResolver unless a product override
+	// was injected.
 	resolver browserport.BrowserBindingResolver
-	log      *slog.Logger
 }
 
 // browserPortRuntimeOptions wires one host runtime. Port and Audit are
@@ -290,13 +289,8 @@ func newBrowserPortRuntime(opts browserPortRuntimeOptions) (*browserPortRuntime,
 		resolver = browserport.DefaultBrowserBindingResolver{}
 	}
 	return &browserPortRuntime{
-		port:     opts.Port,
-		audit:    opts.Audit,
-		journal:  opts.Journal,
 		executor: executor,
-		adapter:  opts.Adapter,
 		resolver: resolver,
-		log:      opts.Logger,
 	}, nil
 }
 
