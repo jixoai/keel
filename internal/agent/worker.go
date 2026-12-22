@@ -206,30 +206,42 @@ func (w *Worker) Run(ctx context.Context) {
 			return
 		case <-ticker.C:
 		}
-		// A draining runtime stops claiming new work immediately: the gate is
-		// the handoff promise ("the old runtime stops taking work while the new
-		// one takes over"). Without this check the drain waits forever on runs
-		// the draining process itself keeps starting.
-		if w.DrainGate != nil && !w.DrainGate.Claiming() {
-			continue
-		}
-		select {
-		case sem <- struct{}{}:
-		default:
-			continue // all slots busy; do not claim more work
-		}
-		lease, err := w.Leases.Claim(ctx, w.Owner, w.Lease)
-		if err != nil {
-			<-sem
-			if !errors.Is(err, kernel.ErrNoRunnable) && ctx.Err() == nil {
-				w.Logger.Warn("claim run", "err", err)
+		// Drain the claim queue on this tick: Claim takes one run per call, and
+		// with one Run per accepted input a session FIFO can hold a long backlog.
+		// Claiming only once per Poll tick capped the worker at 1/Poll runs/s
+		// regardless of free concurrency slots (jixoai/keel#538). The drain loop
+		// stops when nothing is runnable, every slot is busy, the drain gate
+		// closes, the context is cancelled, or Claim errors.
+	drain:
+		for {
+			if ctx.Err() != nil {
+				return
 			}
-			continue
+			// A draining runtime stops claiming new work immediately: the gate is
+			// the handoff promise ("the old runtime stops taking work while the new
+			// one takes over"). Without this check the drain waits forever on runs
+			// the draining process itself keeps starting.
+			if w.DrainGate != nil && !w.DrainGate.Claiming() {
+				break
+			}
+			select {
+			case sem <- struct{}{}:
+			default:
+				break drain // all slots busy; do not claim more work
+			}
+			lease, err := w.Leases.Claim(ctx, w.Owner, w.Lease)
+			if err != nil {
+				<-sem
+				if !errors.Is(err, kernel.ErrNoRunnable) && ctx.Err() == nil {
+					w.Logger.Warn("claim run", "err", err)
+				}
+				break drain
+			}
+			if lease.Reclaimed {
+				w.countLeaseExpired()
+			}
+			go w.execute(ctx, sem, lease)
 		}
-		if lease.Reclaimed {
-			w.countLeaseExpired()
-		}
-		go w.execute(ctx, sem, lease)
 	}
 }
 
