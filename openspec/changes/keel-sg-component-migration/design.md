@@ -436,10 +436,15 @@ are unchanged.
   now passes the adapter's optional `closeGuard={() => busy}`: a refused user
   close (Escape, backdrop, sg close control) pulses the adapter's controlled
   `open` (false→true on the next tick) so the same sg `Dialog` stays/re-opens
-  while the flow's state and draft remain in sync (no sg fork, no paint;
-  pinned by `settings-provider-add.test.tsx`: busy close control keeps the
-  dialog and the flow completes, free close dismisses normally). sg names a
-  dialog from `title` and has no `accessibilityLabel`: the three custom-label
+  while the flow's state and draft remain in sync (no sg fork, no paint).
+  Accepted delta: the false→true pulse remounts the sg `Dialog` on each refused
+  close (entry fade and local child state such as the credential field query
+  reset), accepted to avoid an sg fork or painted surface. Pinned by
+  `settings-provider-add.test.tsx`: busy native Escape keeps the dialog open
+  and the flow completes (removing the guard fails this test), busy-end Escape
+  and free close dismiss normally, and the busy close control keeps the dialog
+  (that control's path is `closeProviderAdd`'s early return, not the guard).
+  sg names a dialog from `title` and has no `accessibilityLabel`: the three custom-label
   sites (`command-palette.tsx`, `model-picker.tsx`, `surfaces/mcp-app/view.tsx`)
   are Owner residuals (their visible titles remain the accessible name). The
   titleless palette spike takes sg's native header/close (no Keel modal paint).

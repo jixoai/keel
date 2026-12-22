@@ -897,7 +897,7 @@ async function captureSpecials(chrome, phase, baseUrl) {
               unreachableSpecials.push(`${special.id} @ ${viewport.name} (${theme})`);
               continue;
             }
-            note(`special ${special.id} ${viewport.name} ${theme}: open state rendered`, false, "overlay did not open in this phase/viewport");
+            note(`special ${phase.id}/${special.id} ${viewport.name} ${theme}: open state rendered`, false, "overlay did not open in this phase/viewport");
             continue;
           }
           await pause(500);
@@ -911,6 +911,20 @@ async function captureSpecials(chrome, phase, baseUrl) {
     }
   }
 }
+
+/** Closed route each product special is opened over (for its open-state probe). */
+const SPECIAL_BASE = {
+  palette: "workspace",
+  "palette-typing": "workspace",
+  "palette-empty": "workspace",
+  "notifications-dialog": "workspace",
+  "sound-menu": "workspace",
+  "sound-settings-dialog": "workspace",
+  "board-new-task-sheet": "board",
+  "board-filters-sheet": "board",
+  "provider-add-dialog": "settings-models",
+  "model-picker": "conversation",
+};
 
 const COMPONENT_IDS = [
   { id: "dialog", name: "Dialog", overlay: true, afterText: "对话框内容" },
@@ -990,9 +1004,9 @@ const EXEMPTIONS = {
   // Tooling / generated / documentation.
   "web/src/screens/command-palette-states.harness.tsx": ["type 1", "Test harness only (injects a command transport for the palette loading/ready TUI gate); no product pixels."],
   "scripts/preview-canvas-evidence.mjs": ["type 1", "Evidence driver only: the deleted TooltipText scenario now runs on Separator (single-variant case); no product pixels."],
-  "site/citations.lock.json": ["type 1", "Citation lock only: settings-plugins repointed to settings.tsx:6668; check-citations passes (1506 citations)."],
-  "site/docs/harness/plugins/index.md": ["type 1", "Documentation only: the settings-plugins citation moves to settings.tsx:6668."],
-  "site/docs/zh/harness/plugins/index.md": ["type 1", "Documentation only: the settings-plugins citation moves to settings.tsx:6668."],
+  "site/citations.lock.json": ["type 1", "Citation lock only: settings-plugins repointed to settings.tsx:6672; check-citations passes (1506 citations)."],
+  "site/docs/harness/plugins/index.md": ["type 1", "Documentation only: the settings-plugins citation moves to settings.tsx:6672."],
+  "site/docs/zh/harness/plugins/index.md": ["type 1", "Documentation only: the settings-plugins citation moves to settings.tsx:6672."],
   "web/src/surfaces/mcp-app/layout.ts": ["type 1", "Layout helper only: the dead fullscreenDialogStyle (sg width/maxWidth/maxHeight replaced it) is removed; frame geometry is pinned by layout.test.ts."],
   "scripts/kit-disposition.mjs": ["type 1", "Guard script only: the toolbar waiting entry moved to consumed and the overflow dependency is recorded; no product pixels."],
   "scripts/sg-no-style-override.mjs": ["type 1", "Guard script only: toolbar's pre-existing glassTabsTray is recorded as its one allowed helper for the bounded overflow consume."],
@@ -1231,7 +1245,26 @@ async function main() {
     const preview = capture.preview === true || kit;
     if (capture.special) {
       const specialDef = SPECIALS.find((entry) => entry.id === capture.special);
-      note(`special ${capture.special} ${capture.viewport} ${capture.theme}: open state rendered`, true, specialDef?.after ?? specialDef?.afterText ?? capture.screen);
+      // The overlay's own open state is probed from the captured facts: a
+      // preview special must show the canvas and its marker, and a product
+      // special must add its overlay text over the closed route (and, for the
+      // palette, still mount the palette). Name is phase-qualified: before
+      // and after are different captures, not duplicate assertions.
+      let open = false;
+      let probe = "unknown special";
+      if (specialDef?.preview) {
+        const marker = specialDef.afterText ? capture.facts.text.includes(specialDef.afterText) : true;
+        open = capture.facts.hasCanvas && marker;
+        probe = `canvas=${capture.facts.hasCanvas} marker=${marker}${specialDef.afterText ? ` text=${JSON.stringify(specialDef.afterText)}` : ""}`;
+      } else if (specialDef) {
+        const baseScreen = SPECIAL_BASE[specialDef.id];
+        const base = baseScreen && byKey.get(`${capture.phase}/${baseScreen}/${capture.viewport}/${capture.theme}/${capture.locale}`);
+        const grew = Boolean(base) && capture.facts.textLength > base.facts.textLength;
+        const palette = !specialDef.id.startsWith("palette") || capture.facts.hasCommandPalette;
+        open = grew && palette;
+        probe = `textLength=${capture.facts.textLength} base=${base ? base.facts.textLength : "missing"}${specialDef.id.startsWith("palette") ? ` palette=${capture.facts.hasCommandPalette}` : ""}`;
+      }
+      note(`special ${capture.phase}/${capture.special} ${capture.viewport} ${capture.theme}: open state rendered`, open, probe);
     }
     note(`${label}: screen rendered with body text`, facts.textLength > 80, `textLength=${facts.textLength} lang=${facts.lang}`);
     if (!preview) {
@@ -1352,17 +1385,18 @@ async function main() {
   const changedFiles = changed.map((file) => ({ path: file, ...coverageFor(file) }));
   const uncovered = changedFiles.filter((entry) => entry.kind === "uncovered").map((entry) => entry.path);
   note("changed files covered (UNCOVERED=0)", uncovered.length === 0, uncovered.length ? uncovered.join(", ") : "0 uncovered");
-  // Additive disclosure, not a pass/fail gate: the information is asserted as
-  // "the closed-pair count is within the matrix total and every closed-state
-  // file is exempted instead of claiming a visual row". The numeric detail is
-  // recorded for the reader; no assertion is counted for it.
+  // Closed-pair disclosure: every closed matrix cell is identical except the
+  // kit gallery cell(s) whose own matrix pair differs; and every closed-state
+  // file is exempted instead of claiming a visual row over an identical pair.
+  // (The count is tied to the kit's differing cells, not a tautological <=.)
   const closedExempted = changedFiles
     .filter((entry) => entry.kind === "exempt" && entry.exemptionType === "type 2" && entry.screens?.some((screen) => identicalShotFiles.has(screen)))
     .map((entry) => entry.path);
+  const kitDiffering = diffCounts.get("kit") ?? 0;
   note(
     "closed matrix pairs are disclosed and exempted (no visual row over an identical pair)",
-    identicalPairCount.same <= identicalPairCount.total && closedExempted.length > 0 && changedFiles.filter((entry) => entry.kind === "visual" && entry.screens?.some((s) => identicalShotFiles.has(s))).length === 0,
-    `${identicalPairCount.same}/${identicalPairCount.total} matrix before/after pairs byte-identical; ${closedExempted.length} closed-state file(s) reported type 2 exemption.`,
+    identicalPairCount.total > 0 && identicalPairCount.same > 0 && identicalPairCount.same === identicalPairCount.total - kitDiffering && kitDiffering > 0 && closedExempted.length > 0 && changedFiles.filter((entry) => entry.kind === "visual" && entry.screens?.some((s) => identicalShotFiles.has(s))).length === 0,
+    `${identicalPairCount.same}/${identicalPairCount.total} matrix before/after pairs byte-identical (${kitDiffering} differing kit cell(s)); ${closedExempted.length} closed-state file(s) reported type 2 exemption.`,
   );
 
 
@@ -1415,7 +1449,7 @@ async function main() {
         "Dialog: size default -> md; nav/navWidth (no product use), fill (MCP fullscreen uses width/maxWidth/maxHeight), showClose (sg always renders its own control), explicit close flags and style are dropped; sg's panel is centred and 420/360/640 wide.",
         "Dialog: sg names a dialog from its title and has no accessibilityLabel; the three custom-label sites (command-palette, model-picker, MCP app view) keep their visible title as the name (accepted Owner residual).",
         "Dialog (command palette spike): the titleless zero-padding card becomes sg's native titled header + close control and the sg Command's own glass pane; no Keel modal paint (accepted sg-native look).",
-        "Dialog close guard (review round 2 A-axis P1): base closeOnEscape/closeOnBackdropPress flags have no sg prop. ProviderAddDialog passes the adapter's optional closeGuard={providerAddFlowBusy}: a refused user close pulses the adapter's controlled open false->true so the same sg Dialog re-opens while the busy flow refuses closeProviderAdd (no sg fork, no paint; pinned by settings-provider-add.test.tsx busy/free close cases run inside this capture).",
+        "Dialog close guard (review round 2 A-axis P1): base closeOnEscape/closeOnBackdropPress flags have no sg prop. ProviderAddDialog passes the adapter's optional closeGuard={providerAddFlowBusy}: a refused user close pulses the adapter's controlled open false->true so the same sg Dialog re-opens while the busy flow refuses closeProviderAdd (no sg fork, no paint; pinned by settings-provider-add.test.tsx busy close/native Escape and free close cases; native Escape added in #584, run inside this capture). Accepted delta: the false->true pulse remounts the sg Dialog on each refused close (entry fade and local child state such as the credential field query reset), accepted to avoid an sg fork or painted surface.",
         "AlertDialog: destructive -> tone=destructive; size maps ButtonSize (sm/lg pass, default/field -> md); close flags are sg defaults; a confirm also passes through the dialog close notification, so onCancel handlers stay idempotent.",
         "Sheet: showClose/onClose/close flags/style are dropped; the product's sheet height/maxHeight styles are gone (sg's own panel sizing). An inner flex Scroll cannot resolve against sg's body on the TUI; sheet bodies bound it with a window-based maxHeight on the Keel ScrollArea (layout only).",
         "Sheet: the released Drawer was evaluated and not used (every Keel sheet names its side; no use case is replaced, no duplicate).",
