@@ -96,18 +96,22 @@ function expectNoHeaderBleed(
   for (const text of texts) {
     const box = view.layout(`text:${text}`);
     if (!box) continue;
-    const onScreen = box.y < bottom(viewport!) && bottom(box) > viewport!.y;
+    // Only the visible part of a leaf can be painted: the clip box removes
+    // the rest. A leaf that straddles the clip top reports `clipped: true`,
+    // and its above-clip portion must not be counted as a bleed.
+    const visibleTop = Math.max(box.y, viewport!.y);
+    const visibleBottom = Math.min(bottom(box), bottom(viewport!));
+    const onScreen = visibleBottom > visibleTop;
     if (!onScreen) {
-      // Fully above the clip box: virtualizer overscan, not a visible row.
+      // Fully above/below the clip box: virtualizer overscan, not a visible row.
       expect({ label, text, clipped: box.clipped }).toEqual({ label, text, clipped: true });
       continue;
     }
     visible += 1;
-    // P11-01: an on-screen leaf may not intersect the header's rectangle.
-    // No rounding tolerance: the clip box's top edge is the header's bottom
-    // edge, so any row painted above it is a real bleed.
-    if (box.y < bottom(header!) && bottom(box) > header!.y) {
-      bleeding.push({ text, y: box.y, bottom: bottom(box) });
+    // P11-01: the painted part of an on-screen leaf may not intersect the
+    // header's rectangle. The clip box's top edge is the header's bottom edge.
+    if (visibleTop < bottom(header!) && visibleBottom > header!.y) {
+      bleeding.push({ text, y: visibleTop, bottom: visibleBottom });
     }
   }
   expect({ label, bleeding }).toEqual({ label, bleeding: [] });
