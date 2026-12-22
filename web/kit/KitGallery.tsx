@@ -61,6 +61,12 @@ export const KIT_SHELL_LABELS: ShellLabels = {
   moreToolbarActions: "更多工具栏操作",
   allPages: "全部页面",
   close: "关闭",
+  // Frameless Windows caption names (sg-v2.1.0): the gallery is web-only, so
+  // they are never drawn, but ShellLabels is a complete type.
+  minimizeWindow: "最小化窗口",
+  maximizeWindow: "最大化窗口",
+  restoreWindow: "还原窗口",
+  closeWindow: "关闭窗口",
 };
 
 /** One rail icon per kit group; all are names the pinned sg icon table draws. */
@@ -364,7 +370,8 @@ const ENTRIES = KIT_MANIFEST;
  * around `/kit`). The rail selects a group and scroll-focuses its section; the
  * page body keeps every group mounted so `KitGallery.test.tsx` and the kit
  * gate's manifest probe still see every entry, and the page's own `Scroll` is
- * the only vertical owner (`contentMode="fullBleed"` leaves no outer scroll).
+ * the only vertical owner (`contentMode="fill"` leaves no outer scroll; sg-v2.0.0
+ * renamed `fullBleed` to `fill`).
  */
 export function KitGallery(props: { onExit?: () => void; onAppearanceChange?: (scheme: "light" | "dark") => void } = {}) {
   const missing = () => ENTRIES.filter((entry) => resolveEntry(entry).kind === "missing").map((entry) => entry.name);
@@ -426,7 +433,7 @@ export function KitGallery(props: { onExit?: () => void; onAppearanceChange?: (s
       brand={{ name: "Keel UI Kit", subtitle: "Solid Glass 组件门禁" }}
       title="Keel UI Kit Gallery"
       labels={KIT_SHELL_LABELS}
-      contentMode="fullBleed"
+      contentMode="fill"
       nativeGlass={false}
       appearanceToggle={true}
       onAppearanceChange={props.onAppearanceChange ?? applyAppearance}

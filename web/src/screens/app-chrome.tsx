@@ -65,6 +65,10 @@ export function shellLabels(): ShellLabels {
     moreToolbarActions: t("shell.native.moreToolbarActions"),
     allPages: t("shell.native.allPages"),
     close: t("shell.native.close"),
+    minimizeWindow: t("shell.native.minimizeWindow"),
+    maximizeWindow: t("shell.native.maximizeWindow"),
+    restoreWindow: t("shell.native.restoreWindow"),
+    closeWindow: t("shell.native.closeWindow"),
   };
 }
 

@@ -5,9 +5,11 @@
 // Legacy API → sg Select mapping:
 // - `items`: Keel item `{ value, title, detail?, icon?, disabled?, group? }`
 //   → sg `{ value, title, detail?, icon?, disabled? }`. `icon` maps through
-//   `glassIconName`. `group` has no sg counterpart (accepted delta; only the
-//   searchable model selectors carried group headings — those migrated to the
-//   frozen Keel `Combobox` which still renders group titles).
+//   `glassIconName`. sg-v2.1.0 `SelectItem` has `group?: string | null` and
+//   sg Select draws its section heading, but this adapter still drops
+//   `group` (accepted delta; only the searchable model selectors carried
+//   group headings — those use the frozen Keel `Combobox` which still renders
+//   group titles). Wire `group` through in a follow-up; no Keel paint.
 // - `value`/`onChange` forward (`null` = none); sg Select is controlled.
 // - `placeholder` defaults to the legacy "请选择".
 // - `size`: `sm` → sg `sm`; everything else (`default`/`field`/`lg`/`md`)

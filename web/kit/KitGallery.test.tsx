@@ -16,7 +16,7 @@ test("TUI: gallery renders the grid and every manifest entry is accounted for", 
   // S2-D: KitGallery owns exactly one full-bleed sg AppShell (no NativeShell
   // wrapper, no outer shell scroll; the gallery's own Scroll is the only one).
   expect(app.count("id:sg-shell")).toBe(1);
-  expect(app.shows("id:sg-shell-fullbleed")).toBe(true);
+  expect(app.shows("id:sg-shell-fill")).toBe(true);
   expect(app.shows("id:sg-shell-scroll")).toBe(false);
   expect(app.shows("id:kit-gallery-scroll")).toBe(true);
   expect(app.shows("id:native-shell")).toBe(false);

@@ -255,13 +255,15 @@ function parseManifest(file) {
  *
  * S2-D (#528): the gallery's sg AppShell rail carries the same KIT_GROUPS
  * labels, and the rail's own nav Scroll comes first in DOM order. Scope the
- * heading lookup to the shell's full-bleed content region when that exists so
+ * heading lookup to the shell's fill content region when that exists so
  * the group shots scroll the gallery, not the rail; the before (no AppShell)
  * build keeps the old whole-document lookup. */
 function scrollScript(label) {
   return `(() => {
   const label = ${JSON.stringify(label)};
-  const surface = document.querySelector('[data-testid="sg-shell-fullbleed"]');
+  // sg-v2.0.0 renamed AppShell contentMode "fullBleed" to "fill" and the
+  // fill container testID to sg-shell-fill (the old sg-shell-fullbleed is gone).
+  const surface = document.querySelector('[data-testid="sg-shell-fill"]');
   const scope = surface || document;
   const el = [...scope.querySelectorAll("div,span,p")].find((e) => (e.textContent || "").trim() === label)
     || [...document.querySelectorAll("div,span,p")].find((e) => (e.textContent || "").trim() === label);

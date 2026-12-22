@@ -3,15 +3,19 @@
 Applies to every migrated kit component and its tests/harnesses. The B0
 snapshot below was verified against the then-pinned `sg-v1.8.1` (`312ad02`)
 its `src/sg/**` and its TUI a11y tree (no paint added). The current pin is
-**`sg-v1.11.1`** (`fa024ff6…`, patch on v1.11.0; v1.11.0 additive on v1.10.1 `825d6e92…`); its v1.10.0
-additive `Editor`/`RichEditor`/`TextView`, `SplitView`/`DockArea`/`NavStack`/
-`NavPage`/`TitleBar`, Accordion parts and `Menu` + Input/Textarea host-prop
-follow-ups, its v1.10.1 contrast/platform-layout follow-ups, its v1.11.0
-additive `PageStack` clone anchor (`cloneTop`/`settleSelection`) and `Command`
-props (`onCancel`/`autoFocus`/`loading`/`searchPrefix`/`searchSuffix`) do not
-change these selector rules for the B1–B4 set (NavStack/NavPage remain exported
-— see the retained register; they are still not migrated; the new `Command`
-props leave the selector surface unchanged).
+**`sg-v2.1.0`** (`a5e55c8d…`, additive on the breaking `sg-v2.0.0` shell
+unification; prior pins `sg-v1.11.1` `fa024ff6…` and v1.10.1 `825d6e92…`);
+the v1.10.0 additive `Editor`/`RichEditor`/`TextView`, `SplitView`/`DockArea`/
+`NavStack`/`NavPage`/`TitleBar`, Accordion parts and `Menu` + Input/Textarea
+host-prop follow-ups, the v1.10.1 contrast/platform-layout follow-ups, the
+v1.11.0 `PageStack` clone anchor (`cloneTop`/`settleSelection`) and `Command`
+props (`onCancel`/`autoFocus`/`loading`/`searchPrefix`/`searchSuffix`), and the
+v2.0.0/v2.1.0 shell unification (AppShell `fullBleed`→`fill`, `sg-shell-fill`,
+HUD primitives, visible disabled states, `GlassSwitch accessibilityLabel`,
+Combobox parity #115) do not change these selector rules for the B1–B4 set
+(NavStack/NavPage remain exported — see the retained register; they are still
+not migrated; the new `Command`/Combobox props leave the selector surface
+unchanged except `combobox` is now a migration candidate, not yet migrated).
 
 ## 1. Rule summary
 
@@ -43,7 +47,7 @@ props leave the selector surface unchanged).
 6. **TUI + web parity:** a batch updates its TUI/web tests to the sg contract
    in the same PR; gallery/preview entries use sg's API.
 
-## 2. sg-v1.8.1 selector surface observed by B0 (snapshot; current pin is sg-v1.11.1)
+## 2. sg-v1.8.1 selector surface observed by B0 (snapshot; current pin is sg-v2.1.0)
 
 | Component | testID on sg? | role / accessible name | state exposed | Recommended test selector |
 |---|---|---|---|---|

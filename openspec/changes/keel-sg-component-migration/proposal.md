@@ -3,9 +3,17 @@
 Refs: #528, #485, #519. Planning only; no product code, no sg pin change, no
 issue edit, no upstream issue/PR.
 
-> **Current status (2026-12-21; B0 landed, the `sg-v1.10.1` pin bumped, and
-> the separate `feat/sg-v1.11.0-bump` PR now pins `sg-v1.11.1`):** the pinned
-> `third_party/nsh-solid-glass` is **`sg-v1.11.1`** (`f204efcb…` →
+> **Current status (2026-12-22; B0/B1/B2/B3 landed, and the separate
+> `chore/sg-v2.1.0-bump` PR now pins `sg-v2.1.0`):** the pinned
+> `third_party/nsh-solid-glass` is **`sg-v2.1.0`** (`0bf89120…` →
+> `a5e55c8d…`, additive on breaking `sg-v2.0.0`; Windows frameless captions,
+> HUD primitives, overlay single-construction children, visible disabled
+> states, Combobox parity; theme refreshed to stock v2.1.0; §9.9). `combobox`
+> upstream #115 shipped → migration candidate, NOT migrated in the bump;
+> 5 retained unchanged; `web/theme.solid-glass.json` now carries the stock
+> v2.1.0 tokens. **Prior current state (2026-12-21; the
+> separate `feat/sg-v1.11.0-bump` PR pinned `sg-v1.11.1`):** the pinned
+> `third_party/nsh-solid-glass` was **`sg-v1.11.1`** (`f204efcb…` →
 > `fa024ff6…`, patch on v1.11.0; v1.11.0 additive: `PageStack`
 > outgoing-clone scroll anchor + `cloneTop`/`settleSelection`, `Command`
 > `onCancel`/`autoFocus`/`loading`/`searchPrefix`/`searchSuffix` (#100,
@@ -98,15 +106,15 @@ S1 and S2 have moved the boundary:
 
 What remains is the component kit. The 47-module inventory is unchanged from
 the planning snapshot (`origin/main` `e8ee0d1d`; verified again on `82616bbc`,
-re-checked on the `sg-v1.10.1`/`sg-v1.11.1` pins, guarded by `scripts/kit-disposition.mjs`),
+re-checked on the `sg-v1.10.1`/`sg-v1.11.1`/`sg-v2.1.0` pins, guarded by `scripts/kit-disposition.mjs`),
 split as:
 
 - **8 already consume sg** (`accordion`, `badge`, `button`, `link`,
   `pagination`, `popover`, `toast`, `toggle`): four are direct re-exports and
   four are thin adapters.
 - **32 to migrate even though sg exports a counterpart** (on the pinned
-  `sg-v1.11.1` all 32 counterparts exist — sg-v1.7.0 already exported them, and
-  v1.7.1/v1.7.2/v1.8.0 added testIDs/families; v1.10.0/v1.10.1/v1.11.1 add no
+  `sg-v2.1.0` all 32 counterparts exist — sg-v1.7.0 already exported them, and
+  v1.7.1/v1.7.2/v1.8.0 added testIDs/families; v1.10.0–v2.1.0 add no
   rename to them): `alert`, `alert-dialog`,
   `avatar`, `breadcrumb`, `card`, `checkbox`, `collapsible`, `combobox`,
   `command`, `context-menu`, `dialog`, `dropdown-menu`, `empty`, `field`,
@@ -114,15 +122,15 @@ split as:
   `scroll-area`, `segmented`, `select`, `separator`, `sheet`, `skeleton`,
   `spinner`, `switch`, `table`, `tabs`, `textarea`, `tooltip`.
 - **5 retained + `toolbar` published/consumable** (current on pinned
-  `sg-v1.11.1`): **5 retained** = `input-group`, `item`, `listbox`,
-  `password-input`, `status` (no direct sg export on `sg-v1.11.1`) and
-  **`toolbar` published in `sg-v1.8.0` onward, pinned in `sg-v1.11.1`**
+  `sg-v2.1.0`): **5 retained** = `input-group`, `item`, `listbox`,
+  `password-input`, `status` (no direct sg export on `sg-v2.1.0`) and
+  **`toolbar` published in `sg-v1.8.0` onward, pinned in `sg-v2.1.0`**
   (`Toolbar`/`ToolbarGroup`/`ToolbarSeparator` + `MenuBar`/`MenuButton`/
   `Submenu` in `src/sg/kit/toolbar.tsx`) — no duplicate local Toolbar family;
   B4 migrates only its bounded overflow-menu dependency, and a Toolbar-family
   migration may follow. `nav-stack` moved out of retained with the
   `sg-v1.10.1` pin bump (`NavStack`/`NavPage`/`createNavStack` exported;
-  `PageHeader` still absent; still on `sg-v1.11.1`) → **5 retained**. *Historical snapshots: B0 was
+  `PageHeader` still absent; still exported on `sg-v2.1.0`) → **5 retained**. *Historical snapshots: B0 was
   written on pinned `sg-v1.8.1` with 6 retained and `sg-v1.10.1` released-
   but-unpinned; the planning snapshot had `sg-v1.7.0` pinned, PR #81 OPEN and
   `toolbar` wait/consume until the tag. Those are no longer the current state.*

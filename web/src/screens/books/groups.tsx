@@ -1186,7 +1186,7 @@ function LedgerSheet() {
       <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
         {t("identity.group.registrar", { name: me()?.displayName || me()?.username || t("identity.group.yourAccount") })} · {identityAccess.currentRoleLabel()}
       </Text>
-      <ScrollArea maxHeight={isMobile() ? column.ceiling : overlayHeight.scope} style={{ flexDirection: "column" }}>
+      <ScrollArea testID="group-ledger-diff" maxHeight={isMobile() ? column.ceiling : overlayHeight.scope}>
         <Each of={changes()} key={(change) => change.key}>
           {(change) => (
             <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, minHeight: box.row, borderTopWidth: 1, borderTopColor: color.border }}>

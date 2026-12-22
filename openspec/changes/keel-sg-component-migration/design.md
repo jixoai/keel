@@ -1,7 +1,22 @@
 # Design — keel-sg-component-migration (S3 planning)
 
-> **Current state (2026-12-21, kept current by B0 + the `sg-v1.11.1` pin
-> bump):** S2-A merged as `f41775ca`; the post-S2-A `sg-v1.8.1` bump landed as
+> **Current state (2026-12-22, kept current by B0 + the `sg-v1.11.1` pin
+> bump + the `sg-v2.1.0` pin bump):** the separate `chore/sg-v2.1.0-bump` PR
+> pins **`sg-v2.1.0`** (`0bf89120…` → `a5e55c8d…`, published 2026-12-22T08:23:53Z;
+> §9.9): on top of the **breaking shell unification** v2.0.0 it adds Windows
+> frameless caption buttons (#126), HUD primitives (#104–#108, #123),
+> overlay single-construction children (#111/#114), visible disabled states
+> (#118/#120/#124), Combobox parity (#119) and SmallWindow design docs
+> (#121). Keel call sites adjusted for v2.0.0: AppShell `contentMode
+> fullBleed→fill` + `sg-shell-fullbleed→sg-shell-fill` (KitGallery,
+> ComponentsPreview, gen-registry, tests), `ShellLabels` caption keys
+> (app-chrome/locales + KIT_SHELL_LABELS), and `web/theme.solid-glass.json`
+> refreshed to stock v2.1.0 (adds `signal*`/`hud-fill`/`hud-edge`; confirmed by
+> `theme-stock-equivalence`). `combobox` upstream #115 is now shipped → migration
+> candidate but NOT migrated in the bump; 5 retained unchanged. §9.8 (v1.11.1)
+> is historical; prior wording retained for the record. Earlier current-state
+> text below (v1.11.1):
+> S2-A merged as `f41775ca`; the post-S2-A `sg-v1.8.1` bump landed as
 > `82616bbc` (`312ad02`) with its NativeShell/AppShell visual baseline in
 > `openspec/changes/keel-s2-sg-shell/evidence/2026-12-20-sg-v1.8.1/`; the
 > separate pin bump `feat/sg-v1.10.0-bump` pinned **`sg-v1.10.1`**
@@ -74,7 +89,7 @@
 - The planning snapshot recorded `sg-v1.8.0` Batch 1 **component families** in
   upstream **PR #81** (then OPEN, head `adf750cf`, based on `90f4233`);
   **post-planning it merged and was tagged** as `sg-v1.8.0` (`3d9a8ee0`) and
-  is included in the pinned surface (`sg-v1.11.1`; previously `sg-v1.10.1`/`sg-v1.8.1`). The
+  is included in the pinned surface (`sg-v2.1.0`; previously `sg-v1.11.1`/`sg-v1.10.1`/`sg-v1.8.1`). The
   released surface adds
   `Toolbar`/`ToolbarGroup`/`ToolbarSeparator` + `MenuBar`/`MenuButton`/
   `Submenu` (`src/sg/kit/toolbar.tsx`); `DataTable`/`Tree`/`Scrollbar`;
@@ -212,14 +227,14 @@ Owner's 2026-12-19 rule applies to every transferred component:
    helpers are removed. If no such contract remains, it collapses to direct
    re-export + call-site migration.
 4. **Retained / wait-consume** — one of the **5 retained** components with no
-   direct counterpart on the pinned `sg-v1.11.1` (`input-group`, `item`,
+   direct counterpart on the pinned `sg-v2.1.0` (`input-group`, `item`,
    `listbox`, `password-input`, `status`) keeps the current
    implementation frozen (no new styling, no new variants) and documents its
    interface; pursue upstream contribution per §9 if generic. `toolbar` is a
    separate **wait/consume-later** item: the family is **published in
-   `sg-v1.8.0` onward and pinned in `sg-v1.11.1`** (no duplicate draft; B4
+   `sg-v1.8.0` onward and pinned in `sg-v2.1.0`** (no duplicate draft; B4
    migrates only its overflow-menu dependency, a separate Toolbar-family
-   migration may follow). With the `sg-v1.10.1` pin (still on `sg-v1.11.1`),
+   migration may follow). With the `sg-v1.10.1` pin (still exported on `sg-v2.1.0`),
    `nav-stack` moved out of
    the retained list (`NavStack`/`NavPage`/`createNavStack` exported;
    `PageHeader` remains Keel-owned or residual — **5 retained**); it is a
@@ -280,8 +295,8 @@ adapter; **BW** = business layout wrapper; mapping shows Keel legacy API →
 and updates `kit-manifest`/`preview-manifest`/registry/pages coverage/tests.
 
 **Pin/dependency note (current):** the mapping rows below were written against
-`sg-v1.7.0`; **the pinned surface is `sg-v1.11.1`** (§9.8; includes
-v1.7.1/v1.7.2/v1.8.0/v1.8.1/v1.9.0/v1.10.0/v1.10.1): `Tabs`/`CardTitle`/`CardDescription`
+`sg-v1.7.0`; **the pinned surface is `sg-v2.1.0`** (§9.9; includes
+v1.7.1/v1.7.2/v1.8.0/v1.8.1/v1.9.0/v1.10.0/v1.10.1/v1.11.0/v1.11.1/v2.0.0/v2.1.0): `Tabs`/`CardTitle`/`CardDescription`
 `testID`s, Badge `info`, the `NativeShell` collapseSidebar label + v1.7.2
 left-nav scroll/brand-search/sidebarBlur changes, and the v1.8.0 Batch 1
 families (`Toolbar*`/`MenuBar`/`MenuButton`/`Submenu`, `DataTable`/`Tree`,
@@ -388,15 +403,15 @@ second menu or legacy export. The old toolbar usage maps as follows:
   No legacy `DropdownMenuItem`/`DropdownMenuLabel`/`DropdownMenuSeparator`
   exports remain.
 
-## 4. Retained / wait-consume components (6 on `sg-v1.8.1`; 5 on pinned sg-v1.11.1) — interface contracts and upstream judgment
+## 4. Retained / wait-consume components (6 on `sg-v1.8.1`; 5 on pinned sg-v2.1.0) — interface contracts and upstream judgment
 
-**Current (pinned `sg-v1.11.1`):** five components keep their implementation
+**Current (pinned `sg-v2.1.0`):** five components keep their implementation
 (frozen: no new styling/variants) — `input-group`, `item`, `listbox`,
-`password-input`, `status` (v1.11.1 adds no retained export); **`toolbar` is
+`password-input`, `status` (v2.1.0 adds no retained export); **`toolbar` is
 published and consumable** (wait/consume-later: no duplicate local family; B4
 migrates only its overflow-menu dependency). **With the `sg-v1.10.1`/`sg-v1.11.1` pin**
 (`NavStack`/`NavPage`/`createNavStack` exported; no `PageHeader`; unchanged on
-`sg-v1.11.1`) `nav-stack` moved out of
+`sg-v2.1.0`) `nav-stack` moved out of
 the retained list (a migration candidate, still frozen, not migrated by
 B1–B4); no other retained item is covered. The live register is
 `s3-b0-retained-upstream-register.md`. The table below is the historical
@@ -412,21 +427,22 @@ tests without migrating them.
 | `listbox` | Keyboard listbox/selection (`value/multiple/readOnly/activation/typeahead/Shift/Cmd+A`, groups/items/indicator) | No matching export (Select/Combobox are forms, not standalone list) | **Generic; upstream candidate (P1)**; keep frozen. | `feat(kit): add Listbox family`. Contract: single/multiple values, controlled/uncontrolled, arrow/Home/End/Page/typeahead/Shift/Cmd+A, orientation, disabled/readOnly, option roles/selected state, item indicator. Acceptance: keyboard + TUI tests, single/multiple/focus scenarios. |
 | `nav-stack` | `NavStack`/`NavPage`/`PageHeader` over `nsh/base` NavStack; route stack, back handling | **Pinned `sg-v1.10.1` exports `NavStack`/`NavPage`/`createNavStack`, not `PageHeader`** (B0 snapshot on `sg-v1.8.1` had no matching wrapper) | **No longer retained with the `sg-v1.10.1` pin (left the retained list); migration candidate (P2, lower usage), still frozen and not migrated by B1–B4.** Follow-up: migrate `NavStack`/`NavPage` to sg; `PageHeader` stays Keel-owned no-paint wrapper or residual. | Historical proposal: `feat(kit): add NavStack/NavPage/PageHeader wrapper`. Contract: state/initialRoutes/onChange/render pages, title/headerRight/backLabel/onBackPress/popOnBack, desktop/web header, TUI back. Acceptance: push/pop/back/header tests on native/TUI. |
 | `status` | Quiet dot + label with tones neutral/primary/success/warning/destructive/info; `StatusFact`/status rows use it | No matching export (`ui.Dot` is a demo atom; Badge is louder) | **Generic; upstream candidate (P1, high reuse)**; keep frozen. | `feat(kit): add Status (dot + label tone mark)`. Contract: label required, tone set, dot/label style slots only if no paint override, role/status + accessible label, empty-label a11y behavior, TUI text row. Acceptance: tone/contrast + TUI tests. |
-| `toolbar` | `Toolbar/ToolbarGroup/ToolbarSeparator/ToolbarItem/ToolbarOverflow` over `nsh/base`, priority folding/overflow; its overflow menu uses the DropdownMenu API (B4 migrates that bounded usage) | **Published from `sg-v1.8.0` onward; pinned in `sg-v1.11.1` (and v1.10.1): `Toolbar`/`ToolbarGroup`/`ToolbarSeparator` + `MenuBar`/`MenuButton`/`Submenu` (`src/sg/kit/toolbar.tsx`)** | **Wait/consume-later (published, no pre-tag wait)**; keep the current implementation frozen except B4's bounded overflow-menu dependency migration; a separate Toolbar-family migration may follow the pin. **Do not propose a duplicate Toolbar family**; only if the released implementation lacks Keel's priority/folding/overflow semantics may such an extension be proposed. | Verify the released family: axis/disabled/a11y, groups priority/fold unit/none, items foldable/menu, separator, overflow trigger/menu, touch floor on phone, TUI roles. Historical planning text said "PR #81 OPEN, no tag" — that is no longer current. |
+| `toolbar` | `Toolbar/ToolbarGroup/ToolbarSeparator/ToolbarItem/ToolbarOverflow` over `nsh/base`, priority folding/overflow; its overflow menu uses the DropdownMenu API (B4 migrates that bounded usage) | **Published from `sg-v1.8.0` onward; pinned in `sg-v2.1.0` (and v1.10.1/v1.11.1): `Toolbar`/`ToolbarGroup`/`ToolbarSeparator` + `MenuBar`/`MenuButton`/`Submenu` (`src/sg/kit/toolbar.tsx`)** | **Wait/consume-later (published, no pre-tag wait)**; keep the current implementation frozen except B4's bounded overflow-menu dependency migration; a separate Toolbar-family migration may follow the pin. **Do not propose a duplicate Toolbar family**; only if the released implementation lacks Keel's priority/folding/overflow semantics may such an extension be proposed. | Verify the released family: axis/disabled/a11y, groups priority/fold unit/none, items foldable/menu, separator, overflow trigger/menu, touch floor on phone, TUI roles. Historical planning text said "PR #81 OPEN, no tag" — that is no longer current. |
 
 Keel keeps the 5 retained items frozen (no new variants/styles, no migration
-claim, no parallel local component) on the pinned `sg-v1.11.1`; `toolbar` is
+claim, no parallel local component) on the pinned `sg-v2.1.0`; `toolbar` is
 published/consumable but stays frozen except B4's bounded overflow-menu
 dependency migration (not a Toolbar-family migration). **`combobox` moved to
 WAITING in B2 (2026-12-21, Owner decision Option 1 upstream waiting; upstream
-`jixoai/nsh-solid-glass#115` accepted — additive pass-throughs implemented on
-the `sg-v2.0.0` worktree, targeted tag `sg-v2.1.0` not released yet):** the
-pinned `sg-v1.11.1` `Combobox` cannot forward controlled query/filtering,
-free-text commit or a prefix slot, so `combobox.tsx` stays frozen unchanged
-with its S2-A lint opt-out as the single waiting exception (waiting rationale
-“accepted upstream, pending sg-v2.1.0 tag”); no migration claimed, no dual
-export, no paint; see `s3-b0-retained-upstream-register.md` §2. With the `sg-v1.10.1` pin
-(still on `sg-v1.11.1`), `nav-stack` left the retained list and became a migration
+`jixoai/nsh-solid-glass#115` shipped in pinned `sg-v2.1.0` — controlled
+query/filterable, free-text commit, prefix/suffix slots, item group/detail/icon
+and renderItem/renderGroup):** it is now a migration candidate, but **NOT
+migrated in the sg-v2.1.0 bump** — `combobox.tsx` stays frozen unchanged with
+its S2-A lint opt-out as the single waiting exception (registry rationale
+updated to “available on sg-v2.1.0; frozen until a separate B2 follow-up”); no
+migration claimed, no dual export, no paint; see
+`s3-b0-retained-upstream-register.md` §2. With the `sg-v1.10.1` pin
+(still exported on `sg-v2.1.0`), `nav-stack` left the retained list and became a migration
 candidate (see `s3-b0-retained-upstream-register.md` §2). If the Owner decides
 an item is Keel business rather than generic, record that decision in this
 change's follow-up (and keep the existing Business composite contract) before
@@ -482,7 +498,7 @@ commit”. After a tagged release, a separate dependency-bump PR + the waiting
 batch task consume it. No other overlap is assumed before confirmation.
 *Historical planning text (superseded): the planning snapshot had
 `sg-v1.7.2` as latest published and PR #81 OPEN at head `adf750cf`; it merged
-as `sg-v1.8.0` and is included in pinned `sg-v1.8.1` (historical snapshot; now `sg-v1.11.1`).*
+as `sg-v1.8.0` and is included in pinned `sg-v1.8.1` (historical snapshot; now `sg-v2.1.0`).*
 
 ## 6. Conflict matrix, ownership and migration order
 
@@ -550,7 +566,7 @@ Shared/hot files and protocol:
   S3 re-generates after S2-D or S2-D merges first). Do not edit S2's shell
   files or `resizable*` in any S3 batch. (`sg-v1.7.2` was the original
   post-S2-A bump target; the executed bumps went to `sg-v1.8.1`, then
-  `sg-v1.10.1`, then `sg-v1.11.1` — see `s3-b0-retained-upstream-register.md`.)
+  `sg-v1.10.1`, then `sg-v1.11.1`, then `sg-v2.1.0` — see `s3-b0-retained-upstream-register.md`.)
 - **No cross-batch fixes:** if a batch discovers a problem in another batch's
   component, it records a note in its PR/tasks and does not edit that
   component; the owning batch handles it.
@@ -677,14 +693,14 @@ Shared/hot files and protocol:
   Keel does not open upstream PRs for them. If a legacy gap cannot be consumed
   as-is, migrate the call site to sg's native contract and record an accepted
   delta/residual for Owner; do not add a local restyle and do not open an
-  upstream PR without Owner confirmation. On the pinned `sg-v1.11.1` the
+  upstream PR without Owner confirmation. On the pinned `sg-v2.1.0` the
   `sg-v1.8.0` Batch 1 families and the `sg-v1.10.0`/`sg-v1.10.1` Batch 2 families are
   released and consumable; only a component family under *newer* active
   upstream work is a **wait item** (see §9.5): do not migrate it against the
   pinned surface or duplicate upstream work; wait for the tagged release.
   (Historical planning text said the Batch 1 families were "in development";
   PR #81 merged and shipped in `sg-v1.8.0`, and `sg-v1.10.0` shipped Batch 2 (v1.10.1 is its patch).)
-- For the **5 retained components** (on pinned `sg-v1.11.1`), **`toolbar`
+- For the **5 retained components** (on pinned `sg-v2.1.0`), **`toolbar`
   published/consumable**, and **S2 NativeShell gaps**, each item is judged
   below. Generic components should be offered upstream first; Keel-side tasks
   wait for an upstream release/tag before integrating and **must not pin an
@@ -692,7 +708,7 @@ Shared/hot files and protocol:
   `toolbar` is already published (originally in upstream PR #81), so no
   duplicate family proposal is allowed; only a priority/folding/overflow
   extension may be proposed if the released family lacks it. `nav-stack` left
-  the retained list with the `sg-v1.10.1` pin (current pin: `sg-v1.11.1`)
+  the retained list with the `sg-v1.10.1` pin (current pin: `sg-v2.1.0`)
   (`NavStack`/`NavPage`/`createNavStack` exported; `PageHeader` absent) —
   register in `s3-b0-retained-upstream-register.md`.
 - **Do not modify the upstream repository, open issues/PRs, or send session
@@ -703,12 +719,12 @@ Shared/hot files and protocol:
 
 ### 9.1 Recommended upstream contribution list
 
-**Current coverage status (pinned `sg-v1.11.1`, also latest released):**
+**Current coverage status (pinned `sg-v2.1.0`, also latest released):**
 `sg-v1.8.0` released `Toolbar`/`DataTable`/`Scrollbar`/`Drawer` (so
 `toolbar` is consumable, no duplicate); `sg-v1.10.0`/`sg-v1.10.1` added
 `NavStack`/`NavPage`/`createNavStack` (so `nav-stack` left the retained list
-with the `sg-v1.10.1` pin, not part of B1–B4); `sg-v1.11.1` adds no retained
-item export. The remaining **5 retained** on the pinned `sg-v1.11.1`
+with the `sg-v1.10.1` pin, not part of B1–B4); `sg-v2.1.0` adds no retained
+item export. The remaining **5 retained** on the pinned `sg-v2.1.0`
 (`input-group`, `item`, `listbox`, `password-input`, `status`) are **not
 covered** on the pinned/released surface: the column “v1.8.0
 coverage” below is the historical planning snapshot **待向 #NSH-Solid-Glass
@@ -725,18 +741,18 @@ not, the proposal below stays.
 | P1 | `status` (retained) | `feat(kit): add Status dot+label mark` | `Status({label, tone?: neutral\|primary\|success\|warning\|destructive\|info, accessibilityLabel?, testID?})`; role status, dot+word tint, no label empty a11y behavior, TUI text row. | Contrast + TUI tests; Keel `StatusFact`/status usages migrate by tag. | 待确认，不假设 |
 | P1 | `input-group` form parity (retained; evaluate in B2) | `feat(kit): add form InputGroup parity (field frame/addons/buttons)` | Single-line form frame (size sm/md/touch, invalid/disabled, focus-within), `InputGroupInput/Textarea` with controlled/uncontrolled, addons inline/block, text, button sizes/icons; separate from or a form mode of AI InputGroup with no breaking composer change. | Tests for focus/invalid/disabled/addons/keyboard/TUI; Keel form call sites migrate by tag. Do not break AI InputGroup consumers. | 待确认，不假设 |
 | P1 | `password-input` (retained; after InputGroup) | `feat(kit): add PasswordInput masked field with reveal toggle` | Builds on masked Input/form frame; controlled/uncontrolled visibility, `onVisibleChange`, `autoComplete` default current-password, invalid/disabled, accessible toggle label show/hide, optional custom trailing child. | Typing/masking/focus/toggle AT tests + TUI label; Keel login/credential call sites migrate by tag. | 待确认，不假设 |
-| P2 | `nav-stack` (left the retained list with the `sg-v1.10.1` pin; `NavStack`/`NavPage`/`createNavStack` exported, `PageHeader` still absent) | `feat(kit): add NavStack/NavPage/PageHeader wrapper` (PageHeader part still open; NavStack/NavPage now upstream) | `NavStack` state/initialRoutes/onChange/render pages; `NavPage` title/headerRight/header/backLabel/onBackPress/popOnBack; `PageHeader` desktop/web header; native/TUI back semantics. | Push/pop/back/header tests on native/TUI; Keel nav-stack usage/tests migrate by tag; with `sg-v1.11.1` pinned, migrate NavStack/NavPage to sg, PageHeader wrapper/residual. | NavStack/NavPage: sg-v1.10.1/v1.11.1 (pinned); PageHeader: 待确认，不假设 |
+| P2 | `nav-stack` (left the retained list with the `sg-v1.10.1` pin; `NavStack`/`NavPage`/`createNavStack` exported, `PageHeader` still absent) | `feat(kit): add NavStack/NavPage/PageHeader wrapper` (PageHeader part still open; NavStack/NavPage now upstream) | `NavStack` state/initialRoutes/onChange/render pages; `NavPage` title/headerRight/header/backLabel/onBackPress/popOnBack; `PageHeader` desktop/web header; native/TUI back semantics. | Push/pop/back/header tests on native/TUI; Keel nav-stack usage/tests migrate by tag; with `sg-v2.1.0` pinned, migrate NavStack/NavPage to sg, PageHeader wrapper/residual. | NavStack/NavPage: sg-v1.10.1/v1.11.1/v2.1.0 (pinned); PageHeader: 待确认，不假设 |
 | P2 | S2 NativeShell: draft bottom bar (optional) | `feat(NativeShell): allow hiding the mobile bottom bar per route` | A prop/slot to keep mobile mode/drawer while suppressing the bottom bar (or a documented `mobileNav` shape) so draft pages do not show it; no regression to 3+More. | Test at 390 with hidden bar + drawer intact; Keel draft route uses it after tag. | 待确认，不假设 |
 
 **Why these are upstream vs Keel:** the 5 retained items (after the
-`sg-v1.10.1` pin (now `sg-v1.11.1`), `nav-stack` moved to upstream exports) are generic,
+`sg-v1.10.1` pin (now `sg-v2.1.0`), `nav-stack` moved to upstream exports) are generic,
 reusable component/interface contracts with no Keel domain data; keeping them
 long-term in Keel would recreate a second UI library.
 `input-group`/`password-input`/`item`/`listbox`/`status` have substantial design
 contracts and tests, so propose them as kit additions; `nav-stack` is a thinner
 wrapper over `nsh/base` so it is P2 and its `NavStack`/`NavPage` half is pinned
-in `sg-v1.10.1`/`sg-v1.11.1`. `toolbar` is not in this proposal table because upstream
-already published it (`sg-v1.8.0` onward, pinned in `sg-v1.11.1`); Keel only
+in `sg-v1.10.1`/`sg-v1.11.1`/`sg-v2.1.0`. `toolbar` is not in this proposal table because upstream
+already published it (`sg-v1.8.0` onward, pinned in `sg-v2.1.0`); Keel only
 consumes it and may propose a folding/overflow extension if needed. S2 NativeShell gaps are P0
 because S2 already has recorded residuals. If upstream declines an item after
 evaluation, the fallback is an explicit Keel business-composite retention
@@ -766,7 +782,7 @@ decision by Owner, not a silent fork.
 
 > **Historical:** this was the planning-time briefing (when PR #81 was OPEN and
 > `sg-v1.7.2` was latest). **Use the current briefing in
-> `s3-b0-retained-upstream-register.md` §3**, which reflects `sg-v1.11.1`
+> `s3-b0-retained-upstream-register.md` §3**, which reflects `sg-v2.1.0`
 > pinned, `nav-stack` moved after the `sg-v1.10.1` bump and the 5 remaining
 > retained items.
 
@@ -849,13 +865,13 @@ evidence. This planning PR does not touch the pin.
 
 ### 9.5 `sg-v1.8.0` Batch 1 / PR #81 — waiting policy (verified facts only)
 
-**Status: released and included in the pinned `sg-v1.11.1`.** PR #81 merged
-and was tagged `sg-v1.8.0` (`3d9a8ee0`); the pinned `sg-v1.11.1` includes it.
+**Status: released and included in the pinned `sg-v1.11.1`/`sg-v2.1.0`.** PR #81 merged
+and was tagged `sg-v1.8.0` (`3d9a8ee0`); the pinned `sg-v1.11.1`/`sg-v2.1.0` includes it.
 The Toolbar/DataTable/Scrollbar/Drawer families are consumable now (no
 duplicate local family, no untagged pin). The waiting-policy facts below are
 the historical planning record (written while PR #81 was open); per-batch
 checks still apply to any *newer* active upstream family. **Pinned and latest
-released upstream is `sg-v1.11.1`** (see
+released upstream is `sg-v2.1.0`** (previously `sg-v1.11.1`; see
 `s3-b0-retained-upstream-register.md`).
 
 - **[Historical planning snapshot — PR #81 was OPEN at that time]**
@@ -877,15 +893,15 @@ released upstream is `sg-v1.11.1`** (see
   active upstream work. If so, move that component to the **waiting register**:
   do not migrate it against the pinned surface, do not duplicate upstream work,
   and do not pin an unreleased branch/commit. Its Keel task reads “等上游版本/
-  标签后再接，不 pin 未发布 commit”. On pinned `sg-v1.11.1` none of B1–B4's 32
+  标签后再接，不 pin 未发布 commit”. On pinned `sg-v2.1.0` none of B1–B4's 32
   is waiting for a tag; `toolbar` is consumable (B4 only migrates its overflow
   dependency).
 - For the retained items, the question to upstream is: which of `input-group`
   (form parity), `item`, `listbox`, `password-input`, `status` are
   planned next? **Current status:** `nav-stack`'s `NavStack`/`NavPage`/
-  `createNavStack` arrived in `sg-v1.10.0`/`sg-v1.10.1` (PageHeader still absent; unchanged on `sg-v1.11.1`), and the
+  `createNavStack` arrived in `sg-v1.10.0`/`sg-v1.10.1` (PageHeader still absent; unchanged on `sg-v1.11.1`/`sg-v2.1.0`), and the
   pin bump landed, so it left the retained list; the remaining **5** remain drafts and
-  are not covered on `sg-v1.11.1` (`sg-v1.11.1` adds none). `toolbar` is published/consumable,
+  are not covered on `sg-v2.1.0` (`sg-v2.1.0` adds none). `toolbar` is published/consumable,
   not a draft. Until answered, the §9.1 proposals remain drafts and none is
   assumed covered.
 - **Provisional wait-candidate register (not a coverage claim):** from the
@@ -906,21 +922,21 @@ released upstream is `sg-v1.11.1`** (see
 ### 9.6 PR #81 wait list, intersections and earliest tag (historical table + current resolution)
 
 **Current resolution:** everything below is released and included in the
-pinned `sg-v1.11.1` (PR #81 merged as `sg-v1.8.0`); see the last paragraph.
+pinned `sg-v1.11.1`/`sg-v2.1.0` (PR #81 merged as `sg-v1.8.0`); see the last paragraph.
 The table keeps the planning facts and decisions; the pinned-surface column
 texts were written against the then-pinned `sg-v1.8.1`.
 
 | Intersection | PR #81 fact | Keel decision | Earliest integration |
 |---|---|---|---|
-| `toolbar` (retained → wait/consume) | Adds `Toolbar`/`ToolbarGroup`/`ToolbarSeparator` + `MenuBar`/`MenuButton`/`Submenu` in `src/sg/kit/toolbar.tsx` | **Published/consumable (pinned since `sg-v1.8.1`, also in `sg-v1.10.1`/`sg-v1.11.1`)** (wait/consume-later: B4 migrates only the bounded overflow dependency); delete the “add Toolbar family” draft. Only propose priority/folding/overflow extension if the released family lacks Keel's semantics. Do not duplicate. | Available now on pinned `sg-v1.11.1`; a Toolbar-family migration follows the pin. |
-| `table` vs `DataTable` | Adds `DataTable` (virtualized rows/columns, sort/selection/resize) + `Tree` in `src/sg/kit/data.tsx` | B3.6 evaluates the released `DataTable` (available on pinned `sg-v1.11.1`) before choosing `Table` + columns/bare migration; may wait if DataTable is the intended future family. | B3 checks before starting the Table spike. |
-| `scroll-area` vs `Scrollbar` | Adds standalone `Scrollbar` over native Scroll/list ref in `src/sg/kit/layout-parts.tsx` | B3.3 checks whether `Scrollbar` (available on pinned `sg-v1.11.1`) supersedes/augments vertical `ScrollArea`; do not lock into the old API first. | B3.3 pre-check. |
-| `sheet` vs `Drawer` | Adds `Drawer` as a right-edge default composition of the existing `Sheet` | B4.3 keeps `Sheet` migration; do not rewrite it as Drawer or duplicate Drawer. Reuse Drawer only if the pinned `sg-v1.11.1` API replaces a Keel use case. | B4.3 pre-check. |
-| remaining retained | Not mentioned in PR #81 body/files for `item`, `listbox`, `status`, `input-group`, `password-input`, `nav-stack`; **`nav-stack` `NavStack`/`NavPage`/`createNavStack` shipped in `sg-v1.10.0`/`sg-v1.10.1` (now `sg-v1.11.1` pinned), `PageHeader` still absent; the other 5 remain uncovered** | Keep as §9.1 drafts for the 5; `nav-stack` is a migration candidate with `sg-v1.10.1`/`sg-v1.11.1` pinned (not migrated by B1–B4); ask `#NSH-Solid-Glass`; do not assume coverage. | Only after confirmed + tagged. |
+| `toolbar` (retained → wait/consume) | Adds `Toolbar`/`ToolbarGroup`/`ToolbarSeparator` + `MenuBar`/`MenuButton`/`Submenu` in `src/sg/kit/toolbar.tsx` | **Published/consumable (pinned since `sg-v1.8.1`, also in `sg-v1.10.1`/`sg-v1.11.1`/`sg-v2.1.0`)** (wait/consume-later: B4 migrates only the bounded overflow dependency); delete the “add Toolbar family” draft. Only propose priority/folding/overflow extension if the released family lacks Keel's semantics. Do not duplicate. | Available now on pinned `sg-v2.1.0`; a Toolbar-family migration follows the pin. |
+| `table` vs `DataTable` | Adds `DataTable` (virtualized rows/columns, sort/selection/resize) + `Tree` in `src/sg/kit/data.tsx` | B3.6 evaluates the released `DataTable` (available on pinned `sg-v2.1.0`) before choosing `Table` + columns/bare migration; may wait if DataTable is the intended future family. | B3 checks before starting the Table spike. |
+| `scroll-area` vs `Scrollbar` | Adds standalone `Scrollbar` over native Scroll/list ref in `src/sg/kit/layout-parts.tsx` | B3.3 checks whether `Scrollbar` (available on pinned `sg-v2.1.0`) supersedes/augments vertical `ScrollArea`; do not lock into the old API first. | B3.3 pre-check. |
+| `sheet` vs `Drawer` | Adds `Drawer` as a right-edge default composition of the existing `Sheet` | B4.3 keeps `Sheet` migration; do not rewrite it as Drawer or duplicate Drawer. Reuse Drawer only if the pinned `sg-v2.1.0` API replaces a Keel use case. | B4.3 pre-check. |
+| remaining retained | Not mentioned in PR #81 body/files for `item`, `listbox`, `status`, `input-group`, `password-input`, `nav-stack`; **`nav-stack` `NavStack`/`NavPage`/`createNavStack` shipped in `sg-v1.10.0`/`sg-v1.10.1` (now `sg-v1.11.1`/`sg-v2.1.0` pinned), `PageHeader` still absent; the other 5 remain uncovered** | Keep as §9.1 drafts for the 5; `nav-stack` is a migration candidate with `sg-v1.10.1`/`sg-v1.11.1`/`sg-v2.1.0` pinned (not migrated by B1–B4); ask `#NSH-Solid-Glass`; do not assume coverage. | Only after confirmed + tagged. |
 
 **Earliest tag policy (resolved):** at planning time PR #81 was open and no
 `sg-v1.8.0` tag existed; **post-planning it merged and was tagged `sg-v1.8.0`
-(`3d9a8ee0`), `sg-v1.8.1` (`312ad02`), `sg-v1.10.0` (`5b017d8d…`), `sg-v1.10.1` (`825d6e92…`) and `sg-v1.11.1` (`fa024ff6…`) are
+(`3d9a8ee0`), `sg-v1.8.1` (`312ad02`), `sg-v1.10.0` (`5b017d8d…`), `sg-v1.10.1` (`825d6e92…`), `sg-v1.11.1` (`fa024ff6…`) and `sg-v2.1.0` (`a5e55c8d…`) are
 pinned** by the separate dependency-bump PRs (NOTICE/SG_VERSION/gates). Keel
 never pinned `feat/sg-kit-batch1` or any untagged commit; waiting items are
 re-evaluated against the tagged surface, not a draft branch. Any future
@@ -1031,7 +1047,7 @@ Parity is asserted per viewport/theme pair (8 assertions; both images present
 and byte-identical; a mismatch fails the run). Windows Mica and native
 macOS/Windows hosts remain unverified (documented residual).
 
-### 9.8 `sg-v1.11.1` pin bump — compatibility/visual-risk inventory (executed by `feat/sg-v1.11.0-bump`; retargeted from `sg-v1.11.0`)
+### 9.8 `sg-v1.11.1` pin bump — compatibility/visual-risk inventory (historical; executed by `feat/sg-v1.11.0-bump`; retargeted from `sg-v1.11.0`)
 
 **Pin:** `third_party/nsh-solid-glass` gitlink
 `825d6e928934f9496af0bc0b786034c8a40939cf` (`sg-v1.10.1`, annotated tag
@@ -1150,6 +1166,191 @@ and the new `Command` props upstream (`src/sg/kit/command.test.tsx` + barrel
 typing, not smoke-tested). Windows Mica and native macOS/Windows hosts remain
 unverified (documented residual).
 
+### 9.9 `sg-v2.1.0` pin bump — compatibility/visual-risk inventory (executed by `chore/sg-v2.1.0-bump`)
+
+**Pin:** `third_party/nsh-solid-glass` gitlink
+`fa024ff69518d48e874895f877ec5c42d827245e` (`sg-v1.11.1`, annotated tag
+`f204efcb…`) → **`a5e55c8de29d9b78e6f7f03eb5c353fa698156ce`** (`sg-v2.1.0`,
+annotated tag object `0bf89120460c623131703974059213f8b465a3c7`, tagger date
+2026-12-22T08:22:44Z; commit `a5e55c8d`, 2026-12-22T16:22:23+08:00). GitHub
+release `sg-v2.1.0` published 2026-12-22T08:23:53Z with 3 assets
+(`nsh-solid-glass-web.zip`, `nsh-solid-glass-macos-arm64.zip`,
+`SHA256SUMS.txt`). `git ls-remote --tags` confirms `sg-v2.1.0` is the latest
+tag and upstream `main` is the same commit; no unreleased branch commit is
+pinned. `sg-v2.1.0` is an **additive release on top of the breaking
+`sg-v2.0.0`** shell unification (annotated tag `377e407b…` → commit
+`20c26768…`) plus the edge-ramp/scroll-gutter fixes.
+
+**Upstream delta `sg-v1.11.1..sg-v2.1.0`:** 27 commits, 137 files changed
+(+14013/−1452), **no `D` rows**; 55 `src/sg/**` files changed (+7163/−1116);
+`src/sg/index.ts` adds HUD exports (`Waveform`/`AudioLevel`/`LiveTranscript`/
+`InlineConfirm`/`WAVEFORM_BAR_ALPHA`/`isForbiddenConfirmKey` + types) and
+`ShellContentMode`; upstream README counts 260 components / 33 modules / 125
+Preview entries (v1.11.1: 257/32/122) and 424 tests / 53 files (v1.11.1:
+345/48). Runtime pin unchanged: nsh **0.10.1 (`b799cb0`)**, `web/nsh.lock`
+unchanged; `nsh.json` changes only `version` (`1.11.1` → `2.1.0`).
+
+**Theme (changed since v1.11.1):** `git diff sg-v1.11.1..sg-v2.1.0 -- theme`
+adds 10 lines — `signal`, `signal-soft`, `signal-line`, `hud-fill`,
+`hud-edge` in `light` and `dark`; `theme/solid-glass.json` sha256
+`3b0eb72b…` → `75ee5453…`. The HUD materials/components read these tokens
+through the barrel, so Keel refreshed `web/theme.solid-glass.json` to the
+stock v2.1.0 `cssVars` (same 4 technical tokens `radius-card`/`radius-pill`/
+`font-sans`/`font-mono`; sha256 `9ded4e10…` → `e288bd5b…`); the tokens are
+unused by Keel's own kit until a HUD feature consumes them.
+`theme-stock-equivalence.test.mjs` passes.
+
+**Breaking change — `sg-v2.0.0` shell unification (shared `shell-core.tsx`):**
+- `AppShell.contentMode="fullBleed"` → **`"fill"`**; `NativeShell.contentMode="scroll"`
+  → `"padded"` (default; union `"padded" | "fill"`). `AppShell` fill testID
+  `sg-shell-fullbleed` → **`sg-shell-fill`**.
+- `AppShell.showStatusDock` → `showStatusBar`; `NativeShell.statusBar` (one
+  slot) → `statusLeft`/`statusRight` + `showStatusBar`; UnifiedShell gains
+  `statusLeft`/`statusRight`/`showStatusBar`, `contentMode`, `sidebarBlur*`,
+  `floatingCanvas`, `floatingPanels`, `windowBackdrop`.
+- Added across shells: `sidebarSearch` and `toolbarLeading` on `AppShell`;
+  `ShellItem.count` in the AppShell rail; `onCollapsedChange` on
+  `NativeShell`; `windowBackdrop` on `AppShell`; new type
+  `ShellContentMode`.
+- Skin-specific slots unchanged (`topBar`/`topBarPlacement` AppShell;
+  `toolbarActions`/`toolbarSearch`/`secondaryNav`/`mobileNav`/`mobileNavMax`/
+  `forceMobile` NativeShell; `sidebarHeader` NativeShell+UnifiedShell).
+- Edge-ramp clipping (#112) and scroll-gutter (#113): `ScrollArea` lays its
+  viewport and a `SCROLLBAR_GUTTER` (12 pt) track side by side (`testID`
+  wrapper gains `${testID}-viewport`/`-bar`); `Scrollbar` default track fits
+  the same gutter; `Table`/`TileGrid`/`AI` content reserve the gutter;
+  shell sidebar/drawer padding moved into scroll content so ramps span the
+  panel; `Panel` gains an optional `testID`.
+
+**Additive — `sg-v2.1.0` on top of v2.0.0 (per `INTEGRATION.md` migration
+notes; no breaking changes):**
+- **Windows frameless caption buttons (#126):** all three shells draw
+  minimize/maximize-restore/close as `desktop={{ windowControl }}` views when
+  a Windows frameless (transparent) window has no system caption room and
+  reserve `WINDOW_CAPTION_WIDTH` 138 pt (`WINDOW_CAPTION_BUTTON` 46); helper
+  `appWindowControls()` in `window.ts`. `ShellLabels` gains
+  `minimizeWindow`/`maximizeWindow`/`restoreWindow`/`closeWindow` (defaults in
+  `DEFAULT_SHELL_LABELS`). Framed hidden-title-bar windows (opaque Mica path),
+  full screen, macOS, Linux, iOS, Android, web and terminals draw nothing new.
+- **HUD primitives (#104–#108, #123):** `Waveform`, `AudioLevel`,
+  `LiveTranscript`, `InlineConfirm`, `isForbiddenConfirmKey`,
+  `WAVEFORM_BAR_ALPHA`; materials `HUD_BLUR` (30 pt), `HUD_SHADOW_MARGIN`,
+  `HUD_SHADOW_EXTENT`, `hudSurface()`, `hudBackdrop()`, `HUD_SHADOW_LAYERS`,
+  `shadowLayerReach()`, `hudShadowExtent()`; `hudWindow()` in `window.ts`;
+  `MOTION.hud`/`hudMorph`/`hudPanel`/`breath`; theme tokens `signal*`/
+  `hud-fill`/`hud-edge`.
+- **Overlay children single construction (#111/#114):** `Dialog`/`Sheet`
+  children (and lazy `Reasoning`/`TurnStatus` bodies) are built once and stay
+  reactive; B4 PR #561's recorded upstream blocker is resolved on this tag.
+- **Visible disabled states (#118/#120/#124):** normalized controls
+  (`GlassCheckbox`/`GlassRadio`/`RadioGroup`/`GlassNumberInput`/`GlassField`/
+  `GlassOtpInput`/`GlassSlider`) dim at 55% when disabled; `GlassSwitch` dims
+  label/detail/track together (and a label-less switch paints no divider);
+  `GlassSwitch` gains optional `accessibilityLabel` (wins over `label`).
+  Upstream #118 is fixed on the pinned surface.
+- **Combobox parity (#119):** `ComboboxProps` gains controlled
+  `query`/`defaultQuery`/`onQueryChange`/`filterable`/`loading`/`open`/
+  `onOpenChange`/`autoFocus`, free-text `commitQuery`/`onEnter`, `prefix`/
+  `suffix`, `renderItem`/`renderGroup`/`groupStyle`; `SelectItem` gains
+  `group`, `Select` forwards it; `SelectGroup` type exported. Upstream #115
+  shipped.
+- **SmallWindow design (#121):** docs/prototype only; no runtime surface.
+- `src/sg/motion.ts` adds `hud`/`hudMorph`/`hudPanel`/`breath`; `ui.tsx`
+  `Panel` accepts `testID`; `Button` accepts `ref` for programmatic
+  focus/blur; `Alert`/`Empty`/`TableHead`/`TableCell`/`MarkerRowContent` etc.
+  use a single `computed()` child construction (same visual output, one
+  construction / reactive children).
+
+**Keel compatibility assessment (every shell consumer inspected):**
+- `web/App.tsx` `ProductShell` (`NativeShell`): `contentMode="fill"` stays
+  valid; `secondaryNav` (settings route), `toolbarLeading`, `headerMeta`,
+  `headerActions`, `brand`, `title`, `subtitle`, `labels`, `nativeGlass={false}`,
+  `mobileNav`, `mobileNavMax`, `forceMobile`, `defaultCollapsed`,
+  `appearanceToggle`, `onAppearanceChange` are all still in `NativeShellProps`
+  at sg-v2.1.0. It never passed `statusBar`, so the `statusLeft`/`statusRight`
+  rename is a no-op (the slim status row renders only when a slot is set).
+  `onCollapsedChange` exists now but is not wired in this bump (the existing
+  `defaultCollapsed` restore path is unchanged; write-through is a follow-up).
+- `web/kit/KitGallery.tsx` and `web/kit/ComponentsPreview.tsx` (`AppShell`):
+  both passed `contentMode="fullBleed"` — **breaking in v2.0.0**; changed to
+  `contentMode="fill"`. `componentsPreview`/KitGallery `statusLeft`/`statusRight`
+  unchanged; `headerActions`/`appearanceToggle`/`onAppearanceChange` unchanged.
+  `web/kit/KitGallery.test.tsx`, `web/kit/ComponentsPreviewShell.test.tsx` and
+  `web/kit/gen-registry.mjs` `scrollScript` asserted `sg-shell-fullbleed`;
+  updated to `sg-shell-fill` (the fill wrapper's new testID).
+- `web/src/screens/app-chrome.tsx` `shellLabels()` and
+  `web/kit/KitGallery.tsx` `KIT_SHELL_LABELS` are typed `ShellLabels`; v2.1.0
+  requires the four Windows caption keys, so both gained
+  `minimizeWindow`/`maximizeWindow`/`restoreWindow`/`closeWindow`, backed by
+  new `web/locales/zh-CN.json`/`en.json` keys (`shell.native.*`). (They are
+  never drawn on web/macOS; the shape is required by the type and would be
+  used on a Windows frameless window.)
+- Other shell consumers: `web/src/embed/chat-view.harness.tsx` and
+  `web/src/screens/board/harness.tsx` use `NativeShell` `contentMode="fill"`
+  (valid, no change); `web/src/ui/solid-glass.smoke.harness.tsx` exercises
+  `AppShell`/`NativeShell`/`UnifiedShell` type exports. No Keel code uses
+  `PanelTabs`/`PanelStack`/`UnifiedShell` in product screens.
+- Form adapters (B2, frozen in this bump): `Select`/`Checkbox`/`Switch`
+  adapters consume sg as-is; the v2.1.0 disabled visuals (55% dim, label-less
+  switch divider) and `GlassSwitch.accessibilityLabel` arrive through the pin.
+  `Checkbox`/`Switch` adapters do not pass `accessibilityLabel` yet — a
+  follow-up, not a bump requirement; their existing visible-label a11y
+  contract is unchanged. `Select`'s adapter still drops `group` (single
+  `filterable` sites went to the frozen Keel `Combobox`); `SelectItem.group`
+  is now forwarded by sg `Select` when passed, so no Keel call site changes.
+- `web/src/ui/kit/components/scroll-area.tsx` is a direct re-export; the
+  v2.0.0 scroll gutter adds a 12 pt trailing track beside the viewport for all
+  21 product files (+ the kit harness, 22 total). One product call site
+  (`web/src/screens/books/groups.tsx`, LedgerSheet diff) passed a root
+  `style={{ flexDirection: "column" }}` — harmless on v1.11.1 (the bar was
+  absolutely positioned) but on v2.1.0 it overrides sg ScrollArea's root row
+  layout and squashes the `-bar` gutter beneath the viewport. Fixed in fix
+  round 1 by dropping the override (the inner content View is already a
+  column); pinned by `books.tui.test.tsx` and the browser geometry case
+  `web/src/screens/books/groups-ledger.web.test.tsx` (root row: viewport +
+  gutter bar beside it, diff inside `group-ledger-sheet-panel`). Grep of all
+  product sg-component opening tags found no other ScrollArea/Tabs/Segmented
+  root layout override; remaining `style` props are caller placement
+  (`flex: 1`, `minHeight: 0`, width) only. Recorded as a visual/geometry
+  delta (captured in the bump evidence).
+- `web/src/ui/kit/components/combobox.tsx` remains frozen on `nsh/base` + its
+  `solid-glass-lint-ignore standard-select` opt-out. Upstream #115 is shipped
+  on sg-v2.1.0, so `combobox` moved from `WAITING` to `migrating` in
+  `scripts/kit-disposition.mjs` (a migration candidate) — **NOT migrated in
+  this bump**; a separate B2 follow-up PR owns the adapter/call-site/test
+  migration.
+- Version refs: `NOTICE`, `design/PRODUCT-DESIGN.md`, `web/README.md`,
+  `web/src/ui/solid-glass.smoke.test.tsx` (`SG_VERSION=2.1.0` + v2.1.0-only
+  assertions: HUD exports `Waveform`/`InlineConfirm`/`hudSurface`, HUD
+  material `HUD_BLUR`, `appWindowControls`/`WINDOW_CAPTION_*` constants,
+  `DEFAULT_SHELL_LABELS` caption keys, `GlassSwitch accessibilityLabel`
+  behaviour); `scripts/kit-disposition.mjs` pin wording; B3 component headers
+  (breadcrumb/collapsible/scroll-area/segmented/tabs), B0 prereq/form-contract
+  comments, and the Select adapter header comment updated to `sg-v2.1.0`
+  current state (Combobox upstream #115 shipped but Keel Combobox still
+  frozen/not migrated; SelectItem.group exists upstream while Keel's Select
+  adapter still drops group).
+
+**S3 effect:** `sg-v2.1.0` adds no export for any retained item; **5 retained
+unchanged** (`input-group`, `item`, `listbox`, `password-input`, `status`).
+`toolbar` stays published/consume-later. `combobox` is now a migration
+candidate (`migrating`, not migrated in this bump). Disposition partition
+after this pin: consumed=32, migrating=9, retained=5, waiting=1.
+
+**Visual smoke:** before/after packaged web builds on the same fixtures
+(`origin/main` `77778952` on `sg-v1.11.1` vs the bump head on `sg-v2.1.0`) at
+390/768/1024/1440 × light/dark × zh-CN over the workspace `NativeShell` and
+the `/kit` gallery + `/kit` preview `AppShell` surfaces; script-generated
+report under
+`openspec/changes/keel-sg-component-migration/evidence/2026-12-22-sg-v2.1.0/`.
+Visual deltas expected (and recorded, not hidden): edge-ramp clipping (#112),
+scroll gutter (#113), disabled-state dims (#118), and shell padding/ramp geometry
+(v2.0.0 unification); assertions check no
+crash/overflow/geometry regression (fill/page bounded), and report honest
+before/after diff counts per configuration. Windows Mica, native
+macOS/Windows hosts and the Windows frameless-caption path remain unverified
+(documented residual).
+
 ## 10. Explicit non-goals and residuals
 
 - S2 shell (`keel-s2-sg-shell`) and its S2-A PR #547: not duplicated here.
@@ -1203,3 +1404,10 @@ unverified (documented residual).
   hardening, Overview/Kit/zh demo polish; v1.11.1 patch i18n scanner edges,
   demo IconButton, docs, no public API change; see §9.8). Retained stays 5;
   no retained item is added. Register: `s3-b0-retained-upstream-register.md`.
+  **Pin bump (`chore/sg-v2.1.0-bump`, separate PR, 2026-12-22):** pins
+  **`sg-v2.1.0`** (`0bf89120…` → `a5e55c8d…`; breaking v2.0.0 shell
+  unification + v2.1.0 captions/HUD/overlay-children/disabled/Combobox; theme
+  refreshed to stock v2.1.0; AppShell `fullBleed`→`fill`; see §9.9).
+  `combobox` (#115 shipped) moved from waiting to migration candidate but is
+  NOT migrated in the bump; retained stays 5; disposition consumed=32/
+  migrating=9/retained=5/waiting=1.
