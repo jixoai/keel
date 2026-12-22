@@ -541,6 +541,8 @@ their then-current wording.
   `sourceDirtyAtCapture` recorded; no style overrides; independent A/B/C +
   **non-vision fallback PASS (vision model disabled, fde2e #130)**, P0/P1
   zero; all §7 gates; commit/PR open for review (no merge).
+- B3 follow-up (not this PR): `scripts/s3-evidence-template.mjs --check
+  --report` still writes the reduced report; tracked for an issue after merge.
 
 ## B4. Overlay components (subagent `s3-b4-overlays`)
 
