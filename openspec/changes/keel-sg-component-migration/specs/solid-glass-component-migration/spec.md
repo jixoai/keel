@@ -233,12 +233,16 @@ rewrite, and no batch edits another batch's components or shell files.
   (**delivered 2026-12-22:** five direct re-exports of the pinned `sg-v1.11.1`
   data APIs and compound parts deleted; `table` keeps the documented
   column-template business layout wrapper with no Keel paint (non-bare frame is
-  sg `Table`, bare a no-paint native table, header band sg `TableHeader`);
+  sg `Table`, `bare` removes only that outer panel, header band sg
+  `TableHeader` in both forms);
   released `DataTable` recorded as the future family but not adopted; accepted
   deltas: sg Collapsible trigger 42pt + custom trigger decorations collapse to
   title/description/icon, Segmented 36pt tray + no per-item a11y label,
-  Tabs `wrap`→`scrollable` + no deep-link reveal/per-tab underline, one
-  horizontal ScrollArea moved to `nsh` `Scroll`, model-picker `fade` dropped;
+  Tabs `wrap`→`scrollable` + no deep-link reveal/per-tab underline, sg Tab's
+  accessible name is its visible label only (task-panel counts are separate
+  visible text — recorded AT residual), tab touch height 44/38→30 and
+  Segmented tray 34/44→36, one horizontal ScrollArea moved to `nsh` `Scroll`,
+  model-picker `fade` dropped;
   the 5 retained + `toolbar` stay frozen/consume-later and their suites green)
 - **AND** B4 covers `alert-dialog`, `command`, `context-menu`, `dialog`,
   `dropdown-menu`, `sheet`, `tooltip` (7)

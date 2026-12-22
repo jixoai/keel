@@ -7,6 +7,13 @@
 // description, optional leading icon, rotating chevron) over a content
 // region the core animates from zero height; the content stays mounted.
 //
+// testID contract: sg puts `testID` on the **whole disclosure panel**, not on
+// the trigger. The trigger is an inner `role="button"` View whose accessible
+// name is `accessibilityLabel ?? title`; tests press it by that label
+// (`label:高级`), not by the panel's testID (pressing the panel does not
+// toggle). Keel call sites keep their old testIDs on the panel for layout /
+// presence assertions.
+//
 // Deleted: `CollapsibleTrigger` and the old header/panel paint
 // (`glassStateFill`, `focusRing`, `disabledOpacity`, `radius`, `space`,
 // `typeScale`, `weight`, chevron convention, the 32/44pt trigger height).

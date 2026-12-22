@@ -5,7 +5,9 @@
 // accessibilityLabel?, testID?, style? })` — vertical only; the native
 // indicator is off and the kit's rounded thumb follows the scroll handle;
 // `height` fixes the viewport, `maxHeight` caps it, and with neither the view
-// fills its parent's height (the parent must give it a height).
+// fills its parent's height: sg sets the wrapper and inner Scroll to
+// `height: 100%`, so the parent MUST give it a height (a flex track or a fixed
+// height). A ScrollArea under an auto-height parent does not scroll.
 //
 // Deleted: the `nsh` `Scroll` wrapper and its `horizontal`, `scrollbar` and
 // `fade` props. `horizontal` had one product call site (the books bot segment

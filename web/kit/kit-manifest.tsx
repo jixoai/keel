@@ -280,6 +280,15 @@ export const KIT_MANIFEST: KitEntry[] = [
     states: [
       { id: "default" },
       {
+        id: "disabled",
+        props: {
+          items: [
+            { id: "one", label: "选项一", disabled: true },
+            { id: "two", label: "选项二", disabled: true },
+          ],
+        },
+      },
+      {
         id: "empty",
         props: {
           items: [{ id: "one", label: "仅一项", count: 3 }],
@@ -700,6 +709,7 @@ export const KIT_MANIFEST: KitEntry[] = [
     },
     states: [
       { id: "default" },
+      { id: "disabled", props: { open: true, disabled: true } },
       { id: "empty", props: { open: false } },
     ],
     note: "可折叠区域（sg 数据 API）：标题/说明/图标 + 内容，收起后内容不占高度。",

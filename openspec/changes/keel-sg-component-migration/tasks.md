@@ -489,7 +489,7 @@ their then-current wording.
 - [x] B3.2 `collapsible.tsx`: DR sg `Collapsible`; migrate `Collapsible` +
   `CollapsibleTrigger` call sites to open/onOpenChange/title/description/icon/
   children; delete `CollapsibleTrigger` and old header/panel paint; update the
-  **26 product trigger refs (37 total including kit/gallery)** and tests.
+  26 product trigger refs / 37 total (**planning snapshot; actual B3 audit: 15 `CollapsibleTrigger` tags across 6 product files + kit harness**) and tests.
 - [x] B3.3 `scroll-area.tsx`: DR sg `ScrollArea` after call-site cleanup;
   **use the released `Scrollbar`** (pinned `sg-v1.11.1`, `src/sg/kit/layout-parts.tsx`)
   when evaluating the v1.7.0 vertical-only API; confirm no product horizontal
@@ -501,7 +501,7 @@ their then-current wording.
   itemAccessibilityPrefix; delete old tray/indicator paint; update 9-file
   call sites/tests.
 - [x] B3.5 `tabs.tsx`: DR sg `Tabs`/`Tab` data API; migrate `Tabs`/`Tab`/
-  `TabsContent` (**8 product files / 133 Tabs/Tab symbols**) to items +
+  `TabsContent` (**8 product files**; 133 Tabs/Tab symbols is the planning snapshot; actual call sites migrated) to items +
   conditional panels; delete `TabsContent` and old indicator/tab paint; update
   TUI/web tests and gallery entries; the pinned `sg-v1.11.1` (includes v1.7.2)
   carries the Tabs item/testID behavior; the testIDs are available now.

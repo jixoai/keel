@@ -11,9 +11,10 @@
 // width injection that NSH's render tree cannot do (children may be `Each`/
 // `If`). The wrapper keeps that one layout contract (`table-layout.ts`) and
 // removes every Keel surface helper: the old `glassCard` frame is gone; a
-// **non-bare** table renders sg's `Table` panel, a `bare` table stays a
-// no-paint native table; the header band is sg's `TableHeader`. Body rows
-// keep their hairline/hover/striped tokens as row layout (no sg override).
+// **non-bare** table renders sg's `Table` outer panel, while `bare` removes
+// only that outer frame (a native `Table` wrapper) — the header band is sg's
+// `TableHeader` in both forms. Body rows keep their hairline/hover/striped
+// tokens as row layout (no sg override).
 //
 // `DataTable` direction (recorded for Owner, not adopted here): if Keel later
 // needs sorting/selection/virtualization/pinned rows, migrate those tables to
