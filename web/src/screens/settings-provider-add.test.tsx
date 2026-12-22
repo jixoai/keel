@@ -556,9 +556,9 @@ test("TUI: 添加 Provider——保存密钥在途时关闭控件不丢弹层，
   await app.type("id:provider-add-credential-service-key", "sk-first-0123456789-aaaaaa");
   await app.press("id:provider-add-credential-save");
   expect(app.enabled("label:取消添加")).toBe(false);
-  // In flight: the sg close control must not dismiss the dialog (the base
-  // dialog's closeOnEscape={!busy} guard). The adapter's closeGuard re-opens
-  // its controlled layer while providerAddFlowBusy() refuses the close.
+  // In flight: the sg close control must not dismiss the dialog. Its click
+  // reaches closeProviderAdd's early return (not the guard); the native Escape
+  // path that pins closeGuard={providerAddFlowBusy} is the test below.
   await app.press("label:关闭");
   await app.wait(250);
   expect(app.shows("id:provider-add-dialog")).toBe(true);
@@ -573,6 +573,37 @@ test("TUI: 添加 Provider——保存密钥在途时关闭控件不丢弹层，
   await app.press("id:provider-add-probe");
   await app.waitFor("id:provider-add-model-deepseek-v4.1-pro");
   await app.press("label:取消添加");
+  await app.waitFor("id:provider-add-dialog", { state: "gone" });
+  await scrollToSecrets(app);
+  await app.waitFor("id:secret-preview-provider_openai", { state: "gone", timeout: 10_000 });
+}, 60_000);
+
+test("TUI: 添加 Provider——保存密钥在途时原生 Escape 不关闭弹层，busy 结束后 Escape 正常关闭", async () => {
+  // The close control goes through onOpenChange(false) and is refused by
+  // closeProviderAdd's early return even without closeGuard; native Escape
+  // dismisses the dialog layer itself, so only closeGuard={providerAddFlowBusy}
+  // keeps the dialog and the flow alive while the write is in flight.
+  const app = await openModelsWithSecrets({ fixtureCredentialDelayMs: 6000 });
+  await openAddSheet(app);
+  await app.press("id:provider-add-preset-openai");
+  await app.waitFor("id:provider-add-endpoint");
+  await app.press("id:provider-add-next");
+  await app.waitFor("id:provider-add-id");
+  await app.type("id:provider-add-credential-service-key", "sk-first-0123456789-aaaaaa");
+  await app.press("id:provider-add-credential-save");
+  expect(app.enabled("label:取消添加")).toBe(false);
+
+  // In flight: native Escape must not dismiss the dialog.
+  await app.keyboard.press("escape");
+  await app.wait(250);
+  expect(app.shows("id:provider-add-dialog")).toBe(true);
+  expect(app.texts()).toContain("服务密钥");
+  expect(app.enabled("label:取消添加")).toBe(false);
+
+  // Once the write settles the flow is no longer busy; Escape now closes.
+  await app.waitFor("id:provider-add-credential-preview", { timeout: 20_000 });
+  expect(app.enabled("label:取消添加")).toBe(true);
+  await app.keyboard.press("escape");
   await app.waitFor("id:provider-add-dialog", { state: "gone" });
   await scrollToSecrets(app);
   await app.waitFor("id:secret-preview-provider_openai", { state: "gone", timeout: 10_000 });
