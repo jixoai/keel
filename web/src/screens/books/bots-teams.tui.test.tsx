@@ -485,6 +485,11 @@ test("TUI: 运行页——泳道、失败横条、默认失败检查器与图切
   // Default selection is the failed node; the inspector names its owner.
   expect(view.shows("id:run-inspector-refusal")).toBe(true);
   expect(view.texts().join("\n")).toContain("对象归属者");
+  // InspectorTabs is sg Tabs: the tools tab is a real switch target.
+  expect(view.accessibility("id:run-inspector-tab-tools")?.selected).toBe(false);
+  await view.press("id:run-inspector-tab-tools");
+  await view.waitFor("text:/工具|没有可读的工具调用/");
+  expect(view.accessibility("id:run-inspector-tab-tools")?.selected).toBe(true);
   // Tools come from the captain's own ledger.
   expect(view.texts()).toContain("运行事件");
 
@@ -628,6 +633,16 @@ test("TUI: 运行页四档——768 检查器入口、390 时间线与检查器 
   await openPrimaryNav(pad, "teams");
   await pad.waitFor("id:teams-head");
   await pad.press("label:打开团队 客服团队");
+  await pad.waitFor("id:team-roster");
+  // Narrow TeamSummary mounts the sg Segmented section switch with item testIDs;
+  // pressing 记录 switches the section and the selected state.
+  expect(pad.shows("id:team-segment-roster")).toBe(true);
+  expect(pad.accessibility("id:team-segment-roster")?.selected).toBe(true);
+  await pad.press("id:team-segment-records");
+  await pad.waitFor("id:team-records");
+  expect(pad.accessibility("id:team-segment-records")?.selected).toBe(true);
+  expect(pad.accessibility("id:team-segment-roster")?.selected).toBe(false);
+  await pad.press("id:team-segment-roster");
   await pad.waitFor("id:team-roster");
   await pad.press("id:team-start");
   await pad.waitFor("id:team-start-dialog");

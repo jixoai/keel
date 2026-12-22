@@ -12,7 +12,7 @@
 //     so instead of following the older design's inheritance wording.
 //   - the model's answer is not this page's: 试跑 starts a real session and the
 //     page shows the receipt, then opens the workspace for the stream.
-import { effect, signal, Text, View } from "nsh";
+import { effect, Scroll, signal, Text, View } from "nsh";
 import { t } from "nsh/i18n";
 import {
   AlertDialog,
@@ -32,10 +32,8 @@ import {
   Combobox,
   IconButton,
   ScrollArea,
-  Segmented,
   Select,
   Sheet,
-  Tab,
   Tabs,
   Textarea,
   alpha,
@@ -427,7 +425,7 @@ export function EmployeeDetailPanel(props: {
       </View>
 
       {isNarrow() ? (
-        <ScrollArea
+        <Scroll
           testID="bot-segment"
           horizontal
           accessibilityLabel={t("identity.bots.sectionLabel")}
@@ -448,22 +446,20 @@ export function EmployeeDetailPanel(props: {
               />
             )}
           </Each>
-        </ScrollArea>
+        </Scroll>
       ) : (
         <View testID="bot-detail-tabs" style={{ flexShrink: 0, paddingHorizontal: space.xl, borderBottomWidth: 1, borderBottomColor: color.border }}>
-          <Tabs accessibilityLabel={t("identity.bots.sectionLabel")}>
-            <Each of={tabItems()} key={(item) => item.id}>
-              {(item) => (
-                <Tab
-                  testID={`bot-tab-${item().id}`}
-                  label={item().count === undefined ? item().label : `${item().label} ${item().count}`}
-                  selected={botSection() === item().id}
-                  onPress={() => selectSection(item().id)}
-                  style={touchStyle()}
-                />
-              )}
-            </Each>
-          </Tabs>
+          <Tabs
+            accessibilityLabel={t("identity.bots.sectionLabel")}
+            value={botSection()}
+            onChange={(id) => selectSection(id)}
+            items={tabItems().map((item) => ({
+              id: item.id,
+              label: item.label,
+              count: item.count,
+              testID: `bot-tab-${item.id}`,
+            }))}
+          />
         </View>
       )}
 

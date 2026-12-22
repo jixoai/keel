@@ -188,7 +188,6 @@ import {
   CardHeader,
   Checkbox,
   Collapsible,
-  CollapsibleTrigger,
   Dialog,
   Empty,
 
@@ -5595,7 +5594,11 @@ function ModelMetadataDialog() {
         <Collapsible
           open={modelAdvancedOpen()}
           accessibilityLabel="高级模型参数"
-          content={
+          title={t("settings.models.advanced")}
+          icon="settings"
+          testID="model-advanced"
+          onOpenChange={(next) => modelAdvancedOpen.set(next)}
+        >
             <View style={{ gap: space.md }}>
         <Field label="模型家族">
           <Select
@@ -5684,16 +5687,6 @@ function ModelMetadataDialog() {
           </View>
         </Field>
             </View>
-          }
-        >
-          <CollapsibleTrigger
-            testID="model-advanced"
-            label={t("settings.models.advanced")}
-            icon="settings"
-            expanded={modelAdvancedOpen()}
-            onPress={() => modelAdvancedOpen.set(!modelAdvancedOpen())}
-            height={isMobile() ? BOOK_TOUCH_PX : undefined}
-          />
         </Collapsible>
       </FieldGroup>
     </Dialog>
@@ -5859,7 +5852,11 @@ function AdvancedCard() {
       <Collapsible
         open={rawOpen()}
         accessibilityLabel={t("settings.models.advanced")}
-        content={
+        title={t("settings.models.advanced")}
+        icon="file"
+        testID="settings-advanced"
+        onOpenChange={(next) => rawOpen.set(next)}
+      >
           <View style={{ gap: space.md }}>
             <Text
               style={{
@@ -5926,16 +5923,6 @@ function AdvancedCard() {
               </Text>
             </View>
           </View>
-        }
-      >
-        <CollapsibleTrigger
-          testID="settings-advanced"
-          label={t("settings.models.advanced")}
-          icon="file"
-          expanded={rawOpen()}
-          onPress={() => rawOpen.set(!rawOpen())}
-          height={isMobile() ? BOOK_TOUCH_PX : undefined}
-        />
       </Collapsible>
       <AlertDialog
         testID="settings-reset"
@@ -5963,7 +5950,11 @@ function ModelsDiagnostics() {
       <Collapsible
         open={modelsDiagnosticsOpen()}
         accessibilityLabel={t("settings.models.diagnostics")}
-        content={
+        title={t("settings.models.diagnostics.trigger")}
+        icon="tool"
+        testID="settings-models-diagnostics"
+        onOpenChange={(next) => modelsDiagnosticsOpen.set(next)}
+      >
           <View style={{ gap: space.md }}>
             <Label label={t("settings.models.enforcement")} />
             <Table bare accessibilityLabel={t("settings.models.enforcement")}>
@@ -6001,16 +5992,6 @@ function ModelsDiagnostics() {
               </TableBody>
             </Table>
           </View>
-        }
-      >
-        <CollapsibleTrigger
-          testID="settings-models-diagnostics"
-          label={t("settings.models.diagnostics.trigger")}
-          icon="tool"
-          expanded={modelsDiagnosticsOpen()}
-          onPress={() => modelsDiagnosticsOpen.set(!modelsDiagnosticsOpen())}
-          height={isMobile() ? BOOK_TOUCH_PX : undefined}
-        />
       </Collapsible>
     </If>
   );
@@ -6508,7 +6489,11 @@ function PluginDiagnostics() {
       <Collapsible
         open={pluginDiagnosticsOpen()}
         accessibilityLabel={t("settings.plugins.diagnostics")}
-        content={
+        title={t("settings.models.diagnostics.trigger")}
+        icon="tool"
+        testID="settings-plugin-diagnostics"
+        onOpenChange={(next) => pluginDiagnosticsOpen.set(next)}
+      >
           <View style={{ gap: space.md }}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, flexWrap: "wrap" }}>
               <Label label={t("settings.plugins.hook.pipeline")} />
@@ -6592,15 +6577,6 @@ function PluginDiagnostics() {
               </TableBody>
             </Table>
           </View>
-        }
-      >
-        <CollapsibleTrigger
-          testID="settings-plugin-diagnostics"
-          label={t("settings.models.diagnostics.trigger")}
-          icon="tool"
-          expanded={pluginDiagnosticsOpen()}
-          onPress={() => pluginDiagnosticsOpen.set(!pluginDiagnosticsOpen())}
-        />
       </Collapsible>
     </If>
   );
@@ -7499,7 +7475,11 @@ function UpdateCard() {
                   <Collapsible
                     open={updateAdvancedOpen()}
                     accessibilityLabel="更新镜像设置"
-                    content={
+                    title="镜像与自定义清单"
+                    icon="settings"
+                    testID="settings-update-advanced"
+                    onOpenChange={(next) => updateAdvancedOpen.set(next)}
+                  >
                       <View style={{ gap: space.md }}>
                         <Field
                           label="镜像地址"
@@ -7540,15 +7520,6 @@ function UpdateCard() {
                           <Text style={hintStyle()}>留空表示直连；保存后立即生效。</Text>
                         </View>
                       </View>
-                    }
-                  >
-                    <CollapsibleTrigger
-                      testID="settings-update-advanced"
-                      label="镜像与自定义清单"
-                      icon="settings"
-                      expanded={updateAdvancedOpen()}
-                      onPress={() => updateAdvancedOpen.set(!updateAdvancedOpen())}
-                    />
                   </Collapsible>
                 </If>
               </View>

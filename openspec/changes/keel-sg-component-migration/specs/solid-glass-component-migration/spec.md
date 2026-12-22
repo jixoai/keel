@@ -230,6 +230,28 @@ rewrite, and no batch edits another batch's components or shell files.
   no Keel paint override)
 - **AND** B3 covers `breadcrumb`, `collapsible`, `scroll-area`, `segmented`,
   `tabs`, `table` (6) plus retained/waiting-interface verification
+  (**delivered 2026-12-22:** five direct re-exports of the pinned `sg-v1.11.1`
+  data APIs and compound parts deleted; `table` keeps the documented
+  column-template business layout wrapper with no Keel paint (non-bare frame is
+  sg `Table`, `bare` removes only that outer panel, header band sg
+  `TableHeader` in both forms);
+  released `DataTable` recorded as the future family but not adopted; accepted
+  deltas: sg Collapsible trigger 42pt + custom trigger decorations collapse to
+  title/description/icon, Segmented 36pt tray + no per-item a11y label,
+  Tabs `wrap`→`scrollable` + no deep-link reveal/per-tab underline, sg Tab's
+  accessible name is its visible label only (task-panel counts are separate
+  visible text — recorded AT residual), tab touch 44/38→30 high and 44→36 wide, and
+  Segmented tray 34/44→36, one horizontal ScrollArea moved to `nsh` `Scroll`,
+  model-picker `fade` dropped; Collapsible `testID` lands on the disclosure
+  panel (trigger pressed by its accessible label — external automation
+  residual);
+  the 5 retained + `toolbar` stay frozen/consume-later and their suites green)
+- **AND** the conversation header-bleed gate uses the painted region: measured
+  at the failing approval row `header 0..44`, `viewport.y=44`, leaf
+  `y=34,bottom=58,clipped=true`, so `visibleTop=44` equals the header bottom and
+  no visible pixel enters the header; an unclipped row whose visible top is
+  above the header bottom still fails (negative control in
+  `conversation.web.test.tsx`).
 - **AND** B4 covers `alert-dialog`, `command`, `context-menu`, `dialog`,
   `dropdown-menu`, `sheet`, `tooltip` (7)
 - **AND** B0 shared prerequisites land first and cover the advisory as-is lint

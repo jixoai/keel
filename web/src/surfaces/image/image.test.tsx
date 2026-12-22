@@ -160,7 +160,7 @@ test("TUI: 图像 surface——参数摘要只列已声明字段", async () => {
   await app.waitFor("id:image-mode-real");
   await app.press("id:image-sample-0");
   await app.press("id:image-aspect-16x9");
-  await app.press("id:image-negative-toggle");
+  await app.press("label:负向提示词（可选）");
   await app.waitFor("id:image-negative");
   await app.type("id:image-negative", "文字");
   await app.press("id:image-generate");

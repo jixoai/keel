@@ -58,7 +58,6 @@ import {
   isMobile,
   isNarrow,
   isWide,
-  fieldHeight,
   touchStyle,
   ObjectSpine,
 } from "./common";
@@ -444,16 +443,13 @@ export function RunBody(props: { run: RunProjection; isRunning: boolean }) {
           <Segmented
             testID="run-mode"
             accessibilityLabel="运行视图"
-            size="field"
-            height={fieldHeight()}
-            fullWidth
             style={{ width: isMobile() ? column.node : column.wide }}
             items={[
-              { id: "lanes", label: "泳道" },
-              { id: "graph", label: "图" },
+              { id: "lanes", label: "泳道", testID: "run-mode-lanes" },
+              { id: "graph", label: "图", testID: "run-mode-graph" },
             ]}
             value={botAccess.runMode()}
-            onSelect={(next) => {
+            onChange={(next) => {
               botAccess.runMode.set(next as "lanes" | "graph");
               if (isMobile() && next === "graph") graphSheetOpen.set(true);
             }}
@@ -1140,16 +1136,14 @@ function InspectorTabs() {
       <Segmented
         testID="run-inspector-tab"
         accessibilityLabel="检查器内容"
-        size="field"
-        height={fieldHeight()}
-        fullWidth
+        style={{ alignSelf: "stretch" }}
         items={[
-          { id: "summary", label: "摘要" },
-          { id: "tools", label: "工具" },
-          { id: "permissions", label: "权限" },
+          { id: "summary", label: "摘要", testID: "run-inspector-tab-summary" },
+          { id: "tools", label: "工具", testID: "run-inspector-tab-tools" },
+          { id: "permissions", label: "权限", testID: "run-inspector-tab-permissions" },
         ]}
         value={inspectorTab()}
-        onSelect={(next) => inspectorTab.set(next as "summary" | "tools" | "permissions")}
+        onChange={(next) => inspectorTab.set(next as "summary" | "tools" | "permissions")}
       />
     </View>
   );

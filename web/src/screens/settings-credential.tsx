@@ -210,18 +210,16 @@ export function CredentialField(props: {
       error={humanizeCredentialError(props.error) ?? undefined}
     >
       <View style={{ flexDirection: "column", gap: space.md }}>
-        <Segmented<CredentialMode>
+        <Segmented
           testID={`${testID()}-mode`}
           accessibilityLabel={t("settings.credential.modeA11y")}
-          size="field"
-          height={fieldHeight()}
-          fullWidth
+          style={{ alignSelf: "stretch" }}
           items={[
-            { id: "service-key", label: t("settings.credential.mode.serviceKey"), disabled: unavailable() || props.disabled },
-            { id: "reference", label: t("settings.credential.mode.reference"), disabled: props.disabled },
+            { id: "service-key", label: t("settings.credential.mode.serviceKey"), disabled: unavailable() || props.disabled, testID: `${testID()}-mode-service-key` },
+            { id: "reference", label: t("settings.credential.mode.reference"), disabled: props.disabled, testID: `${testID()}-mode-reference` },
           ]}
           value={props.mode}
-          onSelect={(mode) => props.onModeChange(mode)}
+          onChange={(mode) => props.onModeChange(mode as CredentialMode)}
         />
         {unavailable() ? (
           <View

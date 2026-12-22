@@ -1,36 +1,30 @@
-// C3 · Table — shadcn/ui `Table` (+ Header / Body / Footer / Row / Head /
-// Cell / Caption) on NSH's native table parts (the table/row/columnheader/cell
-// roles screen readers hear are native).
+// C3 · Table — issue #528 S3 B3: the Keel column-template contract kept as a
+// documented **business layout wrapper** over NSH's native table parts, with
+// the non-bare frame now the pinned Solid Glass `Table` panel.
 //
-// Props — Table
-// | prop | type | default | notes |
-// |---|---|---|---|
-// | children | JSX.Element? | – | Header / Body / Footer / Caption |
-// | accessibilityLabel | string? | – | what screen readers call the table |
-// | bare | boolean? | false | no card shell (a table inside a card) |
-// | testID | string? | – | `id:` selector for tests |
-// | columns | string? | – | the one column template every row shares |
+// Why a wrapper instead of a direct re-export (B3.6 spike result): sg's
+// `Table` is a flex-row table (`TableHead`/`TableCell` take `width`/`flex`)
+// and has no column-template tracks; sg's `DataTable` is a virtualized data
+// grid (sorting/selection/resize/virtual rows) that no Keel call site uses or
+// needs. Keel's five product tables share one `columns` track list
+// (`"minmax(0, 1fr) 150px 86px"`), which sg cannot express without a per-row
+// width injection that NSH's render tree cannot do (children may be `Each`/
+// `If`). The wrapper keeps that one layout contract (`table-layout.ts`) and
+// removes every Keel surface helper: the old `glassCard` frame is gone; a
+// **non-bare** table renders sg's `Table` outer panel, while `bare` removes
+// only that outer frame (a native `Table` wrapper) — the header band is sg's
+// `TableHeader` in both forms. Body rows keep their hairline/hover/striped
+// tokens as row layout (no sg override).
 //
-// Column template: pass `columns` a track list (`"minmax(0, 1fr) 150px 86px"`)
-// and the header and every body row receive that same list as NSH layout input.
-// NSH does not paint a CSS grid: the engine resolves the tracks into absolute
-// boxes (the DOM has `left/top/width` on each cell, and no `display: grid`).
-// Both rows resolve the one list against the same width, so the header labels
-// sit over their data — the failure issue #94 measured (a flex row per row
-// sizes each column from that row's own contents). Without `columns` the rows
-// keep the flex convention (a cell without `width` shares the row's room); a
-// table not yet on a template still uses that.
+// `DataTable` direction (recorded for Owner, not adopted here): if Keel later
+// needs sorting/selection/virtualization/pinned rows, migrate those tables to
+// sg `DataTable` wholesale instead of extending this wrapper. No `bare`
+// residual: `bare` stays a no-paint native table.
 //
-// Props — rows and cells: `children` (+ `style`); `TableHead` takes `width`
-// and `align` (`start` / `center` / `end`), and so does a body cell, so a
-// numeric column's header and its numbers share one edge. `width` is the flex
-// fallback: inside a `columns` table a cell `width` is a programming error
-// (the template owns every width), so it throws instead of being ignored.
-// `TableRow` hovers and stripes via `striped`.
-//
-// States: header/body/footer groups · hovered row · empty body (pass an
-// `Empty`/text row from the app) · caption present. TUI: cells render as their
-// own rows of text, in order.
+// Props — Table: `children`, `accessibilityLabel?`, `bare?`, `testID?`,
+// `columns?` (`style` is wrapper layout only). Rows/cells: `TableHeaderRow`,
+// `TableBodyRow` (`striped`), `Th`/`Td` (`width`, `align`); `TableBody` etc.
+// re-export NSH's native parts.
 import type { JSX, StyleProp, ViewStyle } from "nsh";
 import { context, View } from "nsh";
 import {
@@ -43,8 +37,8 @@ import {
   TableHeader,
   TableRow,
 } from "nsh/base";
-import { color, radius, space, typeScale, weight } from "../tokens";
-import { glassCard } from "./styles";
+import { Table as GlassTable, TableHeader as GlassTableHeader } from "../../solid-glass";
+import { color, space } from "../tokens";
 import { assertTemplateFitsRow, tableCellLayout, tableRowLayout } from "./table-layout";
 
 export { TableBody, TableCaption, TableCell, TableFooter, TableHead, TableHeader, TableRow };
@@ -66,26 +60,20 @@ export function Table(props: {
   columns?: string;
   style?: StyleProp<ViewStyle>;
 }) {
+  const table = () => (
+    <TableColumns.Provider value={props.columns ?? null}>
+      {props.children}
+    </TableColumns.Provider>
+  );
   return (
-    <View
-      testID={props.testID}
-      style={[
-        props.bare
-          ? {}
-          : {
-              borderRadius: radius.lg,
-              borderCurve: "continuous",
-              ...glassCard(),
-              overflow: "hidden",
-            },
-        props.style ?? null,
-      ]}
-    >
-      <TableColumns.Provider value={props.columns ?? null}>
+    <View testID={props.testID} style={props.style}>
+      {props.bare ? (
         <NativeTable accessibilityLabel={props.accessibilityLabel} style={{ flexDirection: "column" }}>
-          {props.children}
+          {table()}
         </NativeTable>
-      </TableColumns.Provider>
+      ) : (
+        <GlassTable accessibilityLabel={props.accessibilityLabel}>{table()}</GlassTable>
+      )}
     </View>
   );
 }
@@ -96,7 +84,8 @@ export type CellAlign = "start" | "center" | "end";
 const cellAlign = (align: CellAlign | undefined): "stretch" | "center" | "flex-end" =>
   align === "center" ? "center" : align === "end" ? "flex-end" : "stretch";
 
-/** A styled header cell: quiet, small, medium weight. */
+/** A header cell: the template (or the flex fallback) owns its box; the
+ * wrapper owns only the row height, padding and alignment. */
 export function Th(props: {
   children?: JSX.Element;
   width?: number | `${number}%`;
@@ -113,7 +102,7 @@ export function Th(props: {
   );
 }
 
-/** A styled body cell. */
+/** A body cell: same template/flex contract as `Th`. */
 export function Td(props: {
   children?: JSX.Element;
   width?: number | `${number}%`;
@@ -130,25 +119,17 @@ export function Td(props: {
   );
 }
 
-/** The standard table header row: a muted band with a bottom hairline. */
+/** The standard table header row: sg's quiet band with a bottom hairline over
+ * the shared track list. */
 export function TableHeaderRow(props: { children?: JSX.Element; testID?: string }) {
   const columns = TableColumns();
   assertTemplateFitsRow(columns, props.children, "TableHeaderRow");
   return (
-    <TableHeader>
-      <TableRow
-        testID={props.testID}
-        style={{
-          ...tableRowLayout(columns),
-          alignItems: "stretch",
-          backgroundColor: color.muted,
-          borderBottomWidth: 1,
-          borderBottomColor: color.border,
-        }}
-      >
+    <GlassTableHeader>
+      <TableRow testID={props.testID} style={{ ...tableRowLayout(columns), alignItems: "stretch" }}>
         {props.children}
       </TableRow>
-    </TableHeader>
+    </GlassTableHeader>
   );
 }
 

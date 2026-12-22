@@ -78,6 +78,20 @@ function messageTexts(view: Awaited<ReturnType<typeof open>>): string[] {
  * violation. A leaf that is even partially on screen must start below the
  * header's bottom edge — this is exactly the one-pixel attachment row the base
  * build lets through, and the outer clip box removes. */
+type BoxLike = { y: number; height: number; clipped?: boolean };
+/** The painted part of a leaf that intersects the header band, or `null`.
+ * A row the clip box clips paints only its visible region; an unclipped row
+ * paints its raw box (so a broken overflow still fails). */
+function visibleHeaderBleed(box: BoxLike, header: BoxLike, viewport: BoxLike): { y: number; bottom: number } | null {
+  const clipped = box.clipped !== false;
+  const paintedTop = clipped ? Math.max(box.y, viewport.y) : box.y;
+  const paintedBottom = clipped ? Math.min(box.y + box.height, viewport.y + viewport.height) : box.y + box.height;
+  if (paintedBottom <= paintedTop) return null;
+  return paintedTop < header.y + header.height && paintedBottom > header.y
+    ? { y: paintedTop, bottom: paintedBottom }
+    : null;
+}
+
 function expectNoHeaderBleed(
   view: Awaited<ReturnType<typeof open>>,
   label: string,
@@ -96,19 +110,20 @@ function expectNoHeaderBleed(
   for (const text of texts) {
     const box = view.layout(`text:${text}`);
     if (!box) continue;
-    const onScreen = box.y < bottom(viewport!) && bottom(box) > viewport!.y;
+    // Only the visible part of a leaf can be painted: the clip box removes
+    // the rest. A leaf that straddles the clip top reports `clipped: true`,
+    // and its above-clip portion must not be counted as a bleed.
+    const bleed = visibleHeaderBleed(box, header!, viewport!);
+    const onScreen = Math.min(bottom(box), bottom(viewport!)) > Math.max(box.y, viewport!.y);
     if (!onScreen) {
-      // Fully above the clip box: virtualizer overscan, not a visible row.
+      // Fully above/below the clip box: virtualizer overscan, not a visible row.
       expect({ label, text, clipped: box.clipped }).toEqual({ label, text, clipped: true });
       continue;
     }
     visible += 1;
-    // P11-01: an on-screen leaf may not intersect the header's rectangle.
-    // No rounding tolerance: the clip box's top edge is the header's bottom
-    // edge, so any row painted above it is a real bleed.
-    if (box.y < bottom(header!) && bottom(box) > header!.y) {
-      bleeding.push({ text, y: box.y, bottom: bottom(box) });
-    }
+    // P11-01: the painted part of an on-screen leaf may not intersect the
+    // header's rectangle. The clip box's top edge is the header's bottom edge.
+    if (bleed) bleeding.push({ text, ...bleed });
   }
   expect({ label, bleeding }).toEqual({ label, bleeding: [] });
   expect(visible).toBeGreaterThan(0);
@@ -224,6 +239,19 @@ function expectNoSlicedGlyphs(
   });
   return { straddling, veil: veil! };
 }
+
+test("WEB: header-bleed 判定——clipped 越界行不计，未 clipped 的 1px 交集仍 fail", () => {
+  const header = { y: 0, height: 44 };
+  const viewport = { y: 44, height: 700 };
+  // A row straddling the clip top with clipped:true: only 44..58 paints, so it
+  // cannot enter the header (old raw-box logic wrongly flagged 34..58).
+  expect(visibleHeaderBleed({ y: 34, height: 24, clipped: true }, header, viewport)).toBeNull();
+  // An unclipped row whose visible top starts above the header bottom fails.
+  expect(visibleHeaderBleed({ y: 30, height: 20, clipped: false }, header, viewport)).toEqual({ y: 30, bottom: 50 });
+  // Even with clipped:true, a clip box that starts above the header bottom
+  // paints the overlap and must fail.
+  expect(visibleHeaderBleed({ y: 30, height: 20, clipped: true }, header, { y: 40, height: 700 })).toEqual({ y: 40, bottom: 50 });
+});
 
 test("WEB: 1280 长会话——底部与上滚后的消息文字都不进入表头", async () => {
   const view = await app(1280);

@@ -275,17 +275,23 @@ export const KIT_MANIFEST: KitEntry[] = [
         { id: "two", label: "选项二" },
       ],
       value: "one",
-      onSelect: () => {},
-      size: "field",
-      fullWidth: true,
+      onChange: () => {},
     },
     states: [
       { id: "default" },
-      { id: "disabled", props: { disabled: true } },
+      {
+        id: "disabled",
+        props: {
+          items: [
+            { id: "one", label: "选项一", disabled: true },
+            { id: "two", label: "选项二", disabled: true },
+          ],
+        },
+      },
       {
         id: "empty",
         props: {
-          items: [{ id: "one", label: "仅一项", count: "3" }],
+          items: [{ id: "one", label: "仅一项", count: 3 }],
           value: "one",
         },
       },
@@ -693,17 +699,20 @@ export const KIT_MANIFEST: KitEntry[] = [
   {
     name: "Collapsible",
     group: "container",
-    base: { open: true, content: text("折叠内容") },
-    compose: (need) => {
-      const Trigger = need("CollapsibleTrigger");
-      return { children: <Trigger label="折叠标题" expanded={true} /> };
+    base: {
+      open: true,
+      title: "折叠标题",
+      description: "一行说明",
+      icon: "settings",
+      onOpenChange: () => {},
+      children: text("折叠内容"),
     },
     states: [
       { id: "default" },
-      { id: "disabled", props: { open: true } },
+      { id: "disabled", props: { open: true, disabled: true } },
       { id: "empty", props: { open: false } },
     ],
-    note: "可折叠区域：收起后内容不占高度。",
+    note: "可折叠区域（sg 数据 API）：标题/说明/图标 + 内容，收起后内容不占高度。",
   },
   {
     name: "Accordion",
@@ -728,26 +737,20 @@ export const KIT_MANIFEST: KitEntry[] = [
   {
     name: "Tabs",
     group: "container",
-    base: { accessibilityLabel: "标签" },
-    compose: (need) => {
-      const Tab = need("Tab");
-      const Content = need("TabsContent");
-      return {
-        children: (
-          <View>
-            <>
-              <Tab label="标签 A" selected={true} />
-              <Tab label="标签 B" />
-              <Content value="a" current="a">
-                {text("标签内容")}
-              </Content>
-            </>
-          </View>
-        ),
-      };
+    base: {
+      accessibilityLabel: "标签",
+      value: "a",
+      onChange: () => {},
+      items: [
+        { id: "a", label: "标签 A" },
+        { id: "b", label: "标签 B" },
+      ],
     },
-    states: defaultThenEmpty({ children: null }),
-    note: "标签页：Tab 列表 + TabsContent 面板。",
+    states: [
+      { id: "default" },
+      { id: "empty", props: { items: [] } },
+    ],
+    note: "标签页（sg 数据 API）：标签列表 + 调用方按 value 渲染当前面板。",
   },
   {
     name: "Table",
@@ -896,32 +899,19 @@ export const KIT_MANIFEST: KitEntry[] = [
   {
     name: "Breadcrumb",
     group: "overlay",
-    compose: (need) => {
-      const List = need("BreadcrumbList");
-      const Ellipsis = need("BreadcrumbEllipsis");
-      const Item = need("BreadcrumbItem");
-      const Link = need("BreadcrumbLink");
-      const Page = need("BreadcrumbPage");
-      const Separator = need("BreadcrumbSeparator");
-      return {
-        children: (
-          <List>
-            <>
-              <Item>
-                <Link label="首页" />
-              </Item>
-              <Separator />
-              <Ellipsis />
-              <Item>
-                <Page label="设置" />
-              </Item>
-            </>
-          </List>
-        ),
-      };
+    base: {
+      accessibilityLabel: "面包屑",
+      items: [
+        { label: "首页", onPress: () => {} },
+        { label: "组件" },
+        { label: "设置" },
+      ],
     },
-    states: defaultThenEmpty({ children: null }),
-    note: "层级路径：列表 / 项 / 链接 / 分隔符 / 当前页。",
+    states: [
+      { id: "default" },
+      { id: "empty", props: { items: [] } },
+    ],
+    note: "层级路径（sg 数据 API）：items 列表，最后一项是当前页。",
   },
   {
     name: "Link",

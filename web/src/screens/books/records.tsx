@@ -57,8 +57,6 @@ import {
   SheetHead,
   StateNote,
   copyText,
-  fieldHeight,
-  fieldHeightProp,
   formatWhen,
   isMobile,
   isNarrow,
@@ -530,12 +528,9 @@ function RecordsFilters() {
         <Segmented
           testID="records-range"
           accessibilityLabel={t("records.range.label")}
-          itemAccessibilityPrefix={t("records.range.label")}
-          size="field"
-          height={fieldHeight()}
-          items={rangeItems.map((item) => ({ id: item.value, label: item.title }))}
+          items={rangeItems.map((item) => ({ id: item.value, label: item.title, testID: `records-range-${item.value}` }))}
           value={identityAccess.recordsRange()}
-          onSelect={(id) => identityAccess.setRecordsRange(id as "today" | "7d" | "30d")}
+          onChange={(id) => identityAccess.setRecordsRange(id as "today" | "7d" | "30d")}
         />
         <If
           when={isMobile()}

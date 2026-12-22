@@ -23,7 +23,7 @@ const openModelsNoSelection = () =>
  * verdict under test is the malformed selection, not a provider list error. */
 const expectProviderIdOnlyRefused = async (app: Awaited<ReturnType<typeof openModels>>) => {
   await app.scroll("id:settings-models-scroll", 4000);
-  await app.press("id:settings-advanced");
+  await app.press("label:高级");
   await app.clear("id:settings-raw-document");
   await app.type(
     "id:settings-raw-document",
@@ -1052,7 +1052,7 @@ test("TUI: 添加 Provider——第 4 步显示每个模型探测到的参数与
   await app.press("label:完成添加");
   await app.waitFor("id:provider-add-dialog", { state: "gone" });
   await app.scroll("id:settings-models-scroll", 4000);
-  await app.press("id:settings-advanced");
+  await app.press("label:高级");
   const document = JSON.parse(app.value("id:settings-raw-document") ?? "") as Record<string, unknown>;
   const rules = (document.providerModelRules as Array<Record<string, unknown>>) ?? [];
   const rule = rules.find(
@@ -1130,7 +1130,7 @@ test("TUI: 添加 Provider——探测用模型填上游显示名时归一成 wi
   await app.press("label:完成添加");
   await app.waitFor("id:provider-add-dialog", { state: "gone" });
   await app.scroll("id:settings-models-scroll", 4000);
-  await app.press("id:settings-advanced");
+  await app.press("label:高级");
   const document = JSON.parse(app.value("id:settings-raw-document") ?? "") as Record<string, unknown>;
   const providers = (document.providers as Array<Record<string, unknown>>) ?? [];
   const openai = providers.find((row) => row.id === "openai") as Record<string, unknown>;
@@ -1169,7 +1169,7 @@ test("TUI: 添加 Provider——探测用模型填大小写不同的 wire id 仍
   await app.press("label:完成添加");
   await app.waitFor("id:provider-add-dialog", { state: "gone" });
   await app.scroll("id:settings-models-scroll", 4000);
-  await app.press("id:settings-advanced");
+  await app.press("label:高级");
   const document = JSON.parse(app.value("id:settings-raw-document") ?? "") as Record<string, unknown>;
   const providers = (document.providers as Array<Record<string, unknown>>) ?? [];
   const openai = providers.find((row) => row.id === "openai") as Record<string, unknown>;

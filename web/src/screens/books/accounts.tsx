@@ -31,7 +31,6 @@ import {
   InputGroupInput,
   ScrollArea,
   Select,
-  Tab,
   Table,
   TableBodyRow,
   TableHeaderRow,
@@ -1924,29 +1923,22 @@ function CreateAccountForm(props: {
         <StateNote tone="info" icon="info" text={t("identity.account.create.fixedSprite")} />
       </If>
       <If when={!fixed()}>
-        <Tabs testID="account-create-kind" accessibilityLabel={t("identity.account.create.kind")}>
-          <Tab
-            testID="account-create-kind-human"
-            label={t("identity.kind.human")}
-            selected={props.kind() === "human"}
-            disabled={props.busy()}
-            onPress={() => props.kind.set("human")}
-          />
-          <Tab
-            testID="account-create-kind-bot"
-            label={t("identity.kind.bot")}
-            selected={props.kind() === "bot"}
-            disabled={props.busy() || !canStoreSpriteProfile()}
-            onPress={() => props.kind.set("bot")}
-          />
-          <Tab
-            testID="account-create-kind-service"
-            label={t("identity.kind.service")}
-            selected={props.kind() === "service"}
-            disabled={props.busy()}
-            onPress={() => props.kind.set("service")}
-          />
-        </Tabs>
+        <Tabs
+          testID="account-create-kind"
+          accessibilityLabel={t("identity.account.create.kind")}
+          value={props.kind()}
+          onChange={(id) => props.kind.set(id as "human" | "bot" | "service")}
+          items={[
+            { id: "human", label: t("identity.kind.human"), disabled: props.busy(), testID: "account-create-kind-human" },
+            {
+              id: "bot",
+              label: t("identity.kind.bot"),
+              disabled: props.busy() || !canStoreSpriteProfile(),
+              testID: "account-create-kind-bot",
+            },
+            { id: "service", label: t("identity.kind.service"), disabled: props.busy(), testID: "account-create-kind-service" },
+          ]}
+        />
       </If>
       <If when={!canStoreSpriteProfile()}>
         <StateNote tone="info" icon="info" text={t("identity.account.create.spriteNeedsProfile")} />

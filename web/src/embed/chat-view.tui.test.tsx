@@ -157,7 +157,7 @@ test("TUI: readOnly 隐藏 composer，但失败原因仍可读", async () => {
   expect(screen).not.toContain("upstream 429");
   expect(screen).toContain("生成发布说明");
   // The provider's own words stay one press away, in the single 详情 fold.
-  await app.press("label:回合失败 >> id:turn-error-detail");
+  await app.press("label:回合失败 >> label:详情");
   await app.waitFor("id:turn-error-detail-text");
   expect(productTexts().filter((text) => text.includes("upstream 429")).length).toBe(1);
 });

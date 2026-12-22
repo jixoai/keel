@@ -55,7 +55,7 @@ import { fileURLToPath } from "node:url";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_WEB = path.resolve(HERE, "../web");
 
-const FIELD_CONTROLS = new Set(["Input", "Select", "Combobox", "InputGroup", "Segmented"]);
+const FIELD_CONTROLS = new Set(["Input", "Select", "Combobox", "InputGroup"]);
 /** The controls that each paint a field shell: what field-shell-consistency
  * compares. A nested ghost Select is a slot of another shell, not a shell —
  * `isOwnShell` filters it out. */
@@ -76,10 +76,6 @@ const RULES = [
     id: "no-raw-field-height",
     reason:
       "writes a numeric field height — derive it from controlHeight(size); the 44px touch floor goes through fieldHeight()/fieldHeightProp()/touchStyle()",
-  },
-  {
-    id: "segmented-size",
-    reason: "Segmented has no explicit size — pass size=\"sm\" for dense chrome or size=\"field\" for a form/toolbar control",
   },
   {
     id: "combobox-size",
@@ -104,10 +100,6 @@ const RULES = [
   {
     id: "combobox-prefix-ghost",
     reason: "a Combobox prefix Select must be variant=\"ghost\" with no height of its own — the Combobox shell owns the fill, edge, ring and the band the prefix shares with the input",
-  },
-  {
-    id: "field-segmented-size",
-    reason: "inside <Field> a Segmented is a form control — pass size=\"field\" so its tray is the same field height as the control beside it",
   },
   {
     id: "field-shell-consistency",
@@ -515,20 +507,14 @@ function scanSource(file, display, only = null) {
       }
     }
 
-    if (element.name === "Segmented" && attribute(element, "size") === null) {
-      add(line, "segmented-size", ruleReason("segmented-size"));
-    }
     if (element.name === "Combobox" && attribute(element, "size") === null) {
       add(line, "combobox-size", ruleReason("combobox-size"));
     }
 
-    if (["Input", "Select", "Combobox", "InputGroup", "Segmented"].includes(element.name) && hasAncestor(element, new Set(["Field"]))) {
+    if (["Input", "Select", "Combobox", "InputGroup"].includes(element.name) && hasAncestor(element, new Set(["Field"]))) {
       const size = attribute(element, "size");
       if (size === "sm" || size === "default" || size === "lg") {
         add(line, "field-control-size", ruleReason("field-control-size"));
-        // A Segmented in a form field is the same contract: a dense tray
-        // beside a 34px shell sits on a different ladder step.
-        if (element.name === "Segmented") add(line, "field-segmented-size", ruleReason("field-segmented-size"));
       }
     }
 
@@ -671,7 +657,7 @@ export function Bad() {
     <View>
       <Input height={44} />
       <Input style={{ minHeight: 32 }} />
-      <Segmented items={[{ id: "a", label: "A" }]} value="a" onSelect={() => {}} />
+      <Segmented items={[{ id: "a", label: "A" }]} value="a" onChange={() => {}} />
       <Combobox items={[]} />
       <Field label="dense">
         <Select size="sm" />
@@ -685,10 +671,6 @@ export function Bad() {
       <Combobox size="field" prefix={<Select size="field" />} />
       <Combobox size="field" prefix={<Select size="field" variant="ghost" height={32} />} />
       <Combobox size="field" style={{ height: 34 }} prefix={<Select size="field" variant="ghost" />} />
-      <Field label="dense tray beside a field shell">
-        <Segmented items={[{ id: "a", label: "A" }]} value="a" onSelect={() => {}} size="sm" />
-        <Combobox size="field" height={fieldHeightProp()} />
-      </Field>
       <Field label="mixed touch contract">
         <Combobox size="field" height={fieldHeightProp()} />
         <Input size="field" />
@@ -710,7 +692,7 @@ export function Good() {
       <Input height={fieldHeightProp()} size="field" />
       <Input style={{ height: touchStyle() }} size="field" />
       <Input height={controlHeight("field")} size="field" />
-      <Segmented items={[{ id: "a", label: "A" }]} value="a" onSelect={() => {}} size="field" height={fieldHeight()} />
+      <Segmented items={[{ id: "a", label: "A" }]} value="a" onChange={() => {}} />
       <Combobox items={[]} size="field" height={fieldHeightProp()} />
       <Field label="field">
         <Select size="field" />
@@ -724,7 +706,7 @@ export function Good() {
       </Field>
       <Field label="two shells, one touch contract">
         <Combobox size="field" height={fieldHeightProp()} prefix={<Select size="field" variant="ghost" />} />
-        <Segmented items={[{ id: "a", label: "A" }]} value="a" onSelect={() => {}} size="field" height={fieldHeight()} />
+        <Segmented items={[{ id: "a", label: "A" }]} value="a" onChange={() => {}} />
       </Field>
       <InputGroup size="field">
         <InputGroupInput />
@@ -770,14 +752,12 @@ function runSelfTest() {
   const bad = scanWeb(web);
   const expected = [
     "no-raw-field-height",
-    "segmented-size",
     "combobox-size",
     "field-control-size",
     "field-manual-offset",
     "no-nested-field-chrome",
     "input-group-composition",
     "combobox-prefix-ghost",
-    "field-segmented-size",
     "field-shell-consistency",
   ];
   const problems = [];
@@ -818,9 +798,6 @@ function runSelfTest() {
   }
   if (!atLine("combobox-prefix-ghost", 'variant="ghost" height={32}')) {
     problems.push("a numeric height on a ghost prefix Select was not caught at its line");
-  }
-  if (!atLine("field-segmented-size", 'value="a" onSelect={() => {}} size="sm"')) {
-    problems.push("a dense Segmented in a Field was not caught at its line");
   }
   if (!atLine("field-shell-consistency", '<Input size="field" />')) {
     problems.push("a Field mixing the touch helper was not caught at its line");

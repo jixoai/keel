@@ -11,9 +11,9 @@ test("TUI: C3 Card 三件套与 Collapsible 开合", async () => {
   expect(app.texts()).toContain("确认计划");
 
   expect(app.shows("id:collapsible-body")).toBe(false);
-  await app.press("id:collapsible-trigger");
+  await app.press("label:高级选项");
   await app.waitFor("id:collapsible-body");
-  await app.press("id:collapsible-trigger");
+  await app.press("label:高级选项");
   await app.waitFor("id:collapsible-body", { state: "gone" });
 });
 

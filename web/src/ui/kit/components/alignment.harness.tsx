@@ -29,17 +29,16 @@ function Harness() {
     <View style={{ flex: 1, flexDirection: "column", padding: 16 }}>
       <Field label="凭据" hint="模式、复合引用控件与输入在同一字段高度上">
         <View style={{ flexDirection: "column", gap: 8 }}>
-          <Segmented<"service-key" | "reference">
+          <Segmented
             testID="align-segmented"
             accessibilityLabel="凭据模式"
-            size="field"
-            fullWidth
+            style={{ alignSelf: "stretch" }}
             items={[
-              { id: "service-key", label: "服务密钥", accessibilityLabel: "服务密钥，2 条" },
-              { id: "reference", label: "凭据引用" },
+              { id: "service-key", label: "服务密钥", testID: "align-segmented-service-key" },
+              { id: "reference", label: "凭据引用", testID: "align-segmented-reference" },
             ]}
             value={mode()}
-            onSelect={(next) => mode.set(next)}
+            onChange={(next) => mode.set(next as "service-key" | "reference")}
           />
           <Combobox
             testID="align-combobox"

@@ -67,12 +67,13 @@ for (const width of [1280, 390]) {
     expect(app.viewStyle("id:align-combobox")?.backgroundColor ?? null).not.toBe(null);
 
     // The kit Segmented keeps its behaviour through the moved implementation.
-    await app.press("id:align-segmented-service-key");
+    await app.press("label:服务密钥");
     await app.waitFor("text:/模式=service-key/");
 
-    // An item's explicit accessibilityLabel wins over its visible label, so a
-    // visual count is not lost to screen readers.
-    expect(app.accessibility("id:align-segmented-service-key")?.label).toBe("服务密钥，2 条");
+    // S3 B3: sg Segmented's item accessible name is its visible label (NavItem
+    // has no per-item accessibilityLabel); the old visual-count override is an
+    // accepted delta.
+    expect(app.accessibility("label:服务密钥")?.label).toBe("服务密钥");
 
     // The sg ToggleGroup prefix switches the kind (the first harness row's
     // prefix; the touch row has its own ToggleGroup).
@@ -117,7 +118,9 @@ test("几何: prefix 与输入的像素盒子（1280/390，graphical target）",
     // The one ladder: shell 34, inner band 32 (34 − 2 edges), ToggleGroup 32.
     if (graphical) {
       expect(combobox.height).toBe(34);
-      expect(segmented.height).toBe(34);
+      // S3 B3: sg Segmented's own 36pt tray replaces the old field-height tray
+      // (accepted delta: sg has one tray size and no height override).
+      expect(segmented.height).toBe(36);
       expect(input.height).toBe(32);
       expect(kind.height).toBe(32);
       expect(Math.abs(center(kind) - center(input))).toBe(0);

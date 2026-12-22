@@ -430,7 +430,7 @@ test("TUI: 设置页——模型分区两层结构（默认卡 + provider 卡片
   // 原始 JSON 只放折叠内），先展开再编辑。整份文档一次粘贴进去，正是一个
   // 读者从外部带回配置的方式；在 TUI 里分块 `type` 会让原生 caret 停在第一
   // 行的换行处，第二块就插进文档中间（host 的按键节奏，不是产品行为）。
-  await app.press("id:settings-advanced");
+  await app.press("label:高级");
   await app.waitFor("id:settings-raw-document");
   const enterRawDocument = async (text: string) => {
     await app.clear("id:settings-raw-document");
@@ -499,7 +499,7 @@ test("TUI: 设置页——模型分区两层结构（默认卡 + provider 卡片
   // 每条命令带风险徽标、可重试标记、权限列表、可调用方与复制动作，声明即所见。
   await app.press("label:打开插件页");
   await app.waitFor("text:已装插件");
-  await app.press("id:plugin-detail-demo.workflow");
+  await app.press("label:Demo Workflow 详情");
   await app.waitFor("text:/CLI 能力 2 条/");
   expect(app.texts()).toContain("keel workflow plan");
   expect(app.texts()).toContain("写入");
@@ -652,7 +652,7 @@ test("TUI: 打磨——不落裸 id/等待确认不是思考/错误横幅与重�
   expect(app.texts().join("\n")).toContain("失败 · 1.2s");
   expect(app.texts().join("\n")).not.toContain("upstream 429: rate limit exceeded (retry-after 30s)");
   // 原始 provider 串只在「详情」里，展开后全屏只出现一次（气泡不再复读）。
-  await app.press("label:回合失败 >> id:turn-error-detail");
+  await app.press("label:回合失败 >> label:详情");
   await app.waitFor("text:/upstream 429/");
   expect(app.texts().filter((text) => text.includes("upstream 429")).length).toBe(1);
   await app.press("label:回合失败 >> label:重试本回合");

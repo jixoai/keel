@@ -15,7 +15,6 @@ import {
   Card,
   Checkbox,
   Collapsible,
-  CollapsibleTrigger,
   Dialog,
   Empty,
 
@@ -307,18 +306,12 @@ function CopyRow(props: { copy: BoardTaskCopy }) {
         <Collapsible
           open={open()}
           testID={`board-task-copy-error-panel-${id}`}
-          content={
-            <Text testID={`board-task-copy-error-raw-${id}`} style={{ fontFamily: font.mono, fontSize: typeScale.xs, color: color.mutedForeground }}>
-              {t("board.task.copy.rawError", { error: props.copy.lastError ?? "" })}
-            </Text>
-          }
+          title={open() ? t("board.task.copy.hideRaw") : t("board.task.copy.showRaw")}
+          onOpenChange={(next) => open.set(next)}
         >
-          <CollapsibleTrigger
-            testID={`board-task-copy-error-toggle-${id}`}
-            label={open() ? t("board.task.copy.hideRaw") : t("board.task.copy.showRaw")}
-            expanded={open()}
-            onPress={() => open.set(!open())}
-          />
+          <Text testID={`board-task-copy-error-raw-${id}`} style={{ fontFamily: font.mono, fontSize: typeScale.xs, color: color.mutedForeground }}>
+            {t("board.task.copy.rawError", { error: props.copy.lastError ?? "" })}
+          </Text>
         </Collapsible>
       </If>
     </View>

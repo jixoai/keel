@@ -60,7 +60,7 @@ test("TUI: C4 Empty / Breadcrumb / Toast", async () => {
   expect(app.texts()).toContain("新建会话");
 
   expect(app.texts()).toContain("首页");
-  await app.press("id:crumb-home");
+  await app.press("label:首页");
   await app.waitFor("text:/已选 首页/");
 
   expect(app.texts()).toContain("已保存");

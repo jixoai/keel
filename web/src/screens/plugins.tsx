@@ -52,7 +52,6 @@ import {
   CardContent,
   CardHeader,
   Collapsible,
-  CollapsibleTrigger,
   Empty,
 
 
@@ -683,8 +682,12 @@ function PluginCard(props: { plugin: () => PluginStatusView }) {
         <Collapsible
           open={detail()}
           accessibilityLabel={t("plugins.detailA11y", { name: pluginName(props.plugin().id) })}
-          content={
-            <View style={{ gap: space.md, paddingTop: space.sm }}>
+          title={t("plugins.action.detail")}
+          icon="file"
+          testID={`plugin-detail-${props.plugin().id}`}
+          onOpenChange={() => toggleDetail(props.plugin().id)}
+        >
+          <View style={{ gap: space.md }}>
             <View style={{ flexDirection: "row", gap: space["2xl"], flexWrap: "wrap" }}>
               <Fact label={t("plugins.fact.id")} value={props.plugin().id} />
               <If when={!!props.plugin().version}>
@@ -736,16 +739,7 @@ function PluginCard(props: { plugin: () => PluginStatusView }) {
                 </Each>
               </View>
             </If>
-            </View>
-          }
-        >
-          <CollapsibleTrigger
-            testID={`plugin-detail-${props.plugin().id}`}
-            label={t("plugins.action.detail")}
-            icon="file"
-            expanded={detail()}
-            onPress={() => toggleDetail(props.plugin().id)}
-          />
+          </View>
         </Collapsible>
       </CardContent>
     </Card>

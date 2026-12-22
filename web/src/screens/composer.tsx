@@ -56,7 +56,6 @@ import {
   rowHeight,
   box,
   space,
-  Tab,
   Tabs,
   Tooltip,
   typeScale,
@@ -1045,31 +1044,31 @@ export function Composer(props: {
             </If>
           </If>
           <If when={busy() && (options().queue || options().guide)}>
-            <Tabs accessibilityLabel={t("composer.deliveryMode")} testID="composer-mode">
-              <If when={options().queue}>
-                <Tab
-                  testID="composer-mode-queue"
-                  label={iconOnlyModes() ? undefined : t("composer.mode.queue")}
-                  icon={iconOnlyModes() ? "clock" : undefined}
-                  selected={effectiveMode() === "queue"}
-                  accessibilityLabel={t("composer.mode.queue")}
-                  style={compactTabStyle()}
-                  onPress={() => mode.set("queue")}
-                />
-              </If>
-              <If when={options().guide}>
-                <Tab
-                  testID="composer-mode-guide"
-                  label={iconOnlyModes() ? undefined : t("composer.mode.guide")}
-                  icon={iconOnlyModes() ? "external" : undefined}
-                  selected={effectiveMode() === "guide"}
-                  disabled={!busy()}
-                  accessibilityLabel={t("composer.mode.guide")}
-                  style={compactTabStyle()}
-                  onPress={() => mode.set("guide")}
-                />
-              </If>
-            </Tabs>
+            <Tabs
+              accessibilityLabel={t("composer.deliveryMode")}
+              testID="composer-mode"
+              value={effectiveMode()}
+              onChange={(id) => mode.set(id as Delivery)}
+              items={[
+                ...(options().queue
+                  ? [{
+                      id: "queue",
+                      label: t("composer.mode.queue"),
+                      icon: iconOnlyModes() ? ("clock" as const) : undefined,
+                      testID: "composer-mode-queue",
+                    }]
+                  : []),
+                ...(options().guide
+                  ? [{
+                      id: "guide",
+                      label: t("composer.mode.guide"),
+                      icon: iconOnlyModes() ? ("external" as const) : undefined,
+                      disabled: !busy(),
+                      testID: "composer-mode-guide",
+                    }]
+                  : []),
+              ]}
+            />
           </If>
           </View>
           <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, justifyContent: "flex-end", flex: 1, minWidth: 0 }}>

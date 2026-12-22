@@ -769,16 +769,15 @@ export function DevicesSection() {
           }
         />
         <CardContent>
-          <Segmented<DevicesTab>
+          <Segmented
             testID="settings-devices-tabs"
-            size="sm"
             accessibilityLabel={t("settings.devices.tabsLabel")}
             value={devicesTab()}
             items={[
-              { id: "devices", label: t("settings.devices.tab.devices") },
-              { id: "sandboxes", label: t("settings.devices.tab.sandboxes") },
+              { id: "devices", label: t("settings.devices.tab.devices"), testID: "settings-devices-tabs-devices" },
+              { id: "sandboxes", label: t("settings.devices.tab.sandboxes"), testID: "settings-devices-tabs-sandboxes" },
             ]}
-            onSelect={(id) => devicesTab.set(id)}
+            onChange={(id) => devicesTab.set(id as DevicesTab)}
           />
           <If when={devicesTab() === "devices"}>
             <View style={{ flexDirection: "column", gap: space.md }}>

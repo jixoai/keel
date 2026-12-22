@@ -58,17 +58,11 @@ import {
   alpha,
   Badge,
   Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
   Button,
   Card,
   CardContent,
   CardHeader,
   Collapsible,
-  CollapsibleTrigger,
   ComposerDock,
   ComposerSurface,
   ConversationColumn,
@@ -81,7 +75,6 @@ import {
   Separator,
   Skeleton,
   Spinner,
-  Tab,
   Tabs,
   Tooltip,
   color,
@@ -981,21 +974,14 @@ function renderPreview() {
             <Text style={{ fontSize: typeScale.sm, fontWeight: weight.medium, color: color.foreground }}>
               版本链
             </Text>
-            <Breadcrumb testID="image-preview-chain" accessibilityLabel="版本链">
-              <BreadcrumbList>
-                {asset
-                  ? ancestorsOf(asset).map((ancestor) => (
-                      <BreadcrumbItem>
-                        <BreadcrumbLink label={`v${ancestor.version}`} />
-                        <BreadcrumbSeparator />
-                      </BreadcrumbItem>
-                    ))
-                  : null}
-                <BreadcrumbItem>
-                  <BreadcrumbPage label={`v${asset?.version ?? 1}（当前）`} />
-                </BreadcrumbItem>
-              </BreadcrumbList>
-            </Breadcrumb>
+            <Breadcrumb
+              testID="image-preview-chain"
+              accessibilityLabel="版本链"
+              items={[
+                ...(asset ? ancestorsOf(asset).map((ancestor) => ({ label: `v${ancestor.version}` })) : []),
+                { label: `v${asset?.version ?? 1}（当前）` },
+              ]}
+            />
             <If when={!!asset && !!parentOf(asset)}>
               <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
                 {`来源 v${parentOf(asset!)?.version ?? 1}：${clip(parentOf(asset!)?.prompt ?? "", 42)}`}
@@ -1134,58 +1120,48 @@ function renderComposer() {
       <Collapsible
         open={negativeOpen()}
         reveal={false}
-        content={
-          <View style={{ paddingTop: space.xs }}>
-            <Input
-              size="sm"
-              testID="image-negative"
-              accessibilityLabel="负向提示词"
-              value={negative()}
-              onChange={negative.set}
-              placeholder="不想出现的内容，例如：文字、水印、过曝"
-            />
-          </View>
-        }
+        title={negativeOpen() ? "收起负向提示词" : "负向提示词（可选）"}
+        icon="x"
+        testID="image-negative-toggle"
+        onOpenChange={(next) => negativeOpen.set(next)}
       >
-        <CollapsibleTrigger
-          label={negativeOpen() ? "收起负向提示词" : "负向提示词（可选）"}
-          icon="x"
-          expanded={negativeOpen()}
-          onPress={() => negativeOpen.update((value) => !value)}
-          testID="image-negative-toggle"
+        <Input
+          size="sm"
+          testID="image-negative"
+          accessibilityLabel="负向提示词"
+          value={negative()}
+          onChange={negative.set}
+          placeholder="不想出现的内容，例如：文字、水印、过曝"
         />
       </Collapsible>
       <Separator />
       <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "flex-end", gap: space.md }}>
         <Field label="比例" testID="image-aspect-field">
-          <Tabs accessibilityLabel="画幅比例" testID="image-aspect">
-            <Tab
-              label="1:1"
-              selected={aspect() === "1:1"}
-              onPress={() => aspect.set("1:1")}
-              testID="image-aspect-1x1"
-            />
-            <Tab
-              label="16:9"
-              selected={aspect() === "16:9"}
-              onPress={() => aspect.set("16:9")}
-              testID="image-aspect-16x9"
-            />
-            <Tab
-              label="9:16"
-              selected={aspect() === "9:16"}
-              onPress={() => aspect.set("9:16")}
-              testID="image-aspect-9x16"
-            />
-          </Tabs>
+          <Tabs
+            accessibilityLabel="画幅比例"
+            testID="image-aspect"
+            value={aspect()}
+            onChange={(id) => aspect.set(id as AspectRatio)}
+            items={[
+              { id: "1:1", label: "1:1", testID: "image-aspect-1x1" },
+              { id: "16:9", label: "16:9", testID: "image-aspect-16x9" },
+              { id: "9:16", label: "9:16", testID: "image-aspect-9x16" },
+            ]}
+          />
         </Field>
         <Field label="数量" testID="image-count-field">
-          <Tabs accessibilityLabel="生成数量" testID="image-count">
-            <Tab label="1" selected={count() === 1} onPress={() => count.set(1)} testID="image-count-1" />
-            <Tab label="2" selected={count() === 2} onPress={() => count.set(2)} testID="image-count-2" />
-            <Tab label="3" selected={count() === 3} onPress={() => count.set(3)} testID="image-count-3" />
-            <Tab label="4" selected={count() === 4} onPress={() => count.set(4)} testID="image-count-4" />
-          </Tabs>
+          <Tabs
+            accessibilityLabel="生成数量"
+            testID="image-count"
+            value={String(count())}
+            onChange={(id) => count.set(Number(id) as 1 | 2 | 3 | 4)}
+            items={[
+              { id: "1", label: "1", testID: "image-count-1" },
+              { id: "2", label: "2", testID: "image-count-2" },
+              { id: "3", label: "3", testID: "image-count-3" },
+              { id: "4", label: "4", testID: "image-count-4" },
+            ]}
+          />
         </Field>
       </View>
       <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space.sm }}>

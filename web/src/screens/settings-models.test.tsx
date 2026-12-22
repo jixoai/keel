@@ -148,7 +148,7 @@ test("TUI: 模型分区——删除唯一 Provider 显式清空选择并被默�
   // Converge the document to one provider and a default on it through the raw
   // editor (the same write path the settings page uses).
   await app.scroll("id:settings-models-scroll", 4000);
-  await app.press("id:settings-advanced");
+  await app.press("label:高级");
   const solo = {
     schemaVersion: 1,
     providers: [
@@ -323,7 +323,7 @@ test("TUI: 模型参数——编辑上下文/输出/模态/能力与价格，保
   await app.type("id:model-pricing-input", "0.5");
   await app.clear("id:model-pricing-cache-read");
   // 模态与思考档 live under the §2.6 高级 disclosure now.
-  await app.press("id:model-advanced");
+  await app.press("label:高级模型参数");
   await app.waitFor("id:model-input-image");
   await app.press("id:model-input-image >> role:switch");
   await app.press("id:model-reasoning-minimal");
@@ -340,7 +340,7 @@ test("TUI: 模型参数——编辑上下文/输出/模态/能力与价格，保
   // editor shows the app's live document (the test's module store is a
   // different instance, so the UI is the honest read).
   await app.scroll("id:settings-models-scroll", 4000);
-  await app.press("id:settings-advanced");
+  await app.press("label:高级");
   const raw = app.value("id:settings-raw-document") ?? "";
   expect(raw.length).toBeGreaterThan(0);
   const document = JSON.parse(raw) as Record<string, unknown>;
@@ -398,7 +398,7 @@ test("TUI: 模型参数——清空上下文与输出上限写成 null，卡片�
   await app.waitFor("text:/上下文未声明 · 输出上限未声明/");
 
   await app.scroll("id:settings-models-scroll", 4000);
-  await app.press("id:settings-advanced");
+  await app.press("label:高级");
   const raw = app.value("id:settings-raw-document") ?? "";
   expect(raw.length).toBeGreaterThan(0);
   const document = JSON.parse(raw) as Record<string, unknown>;
@@ -421,7 +421,7 @@ test("TUI: 模型参数——原样保存是 no-op，不新增规则也不写 fa
   await app.waitFor("id:model-metadata-dialog", { state: "gone" });
 
   await app.scroll("id:settings-models-scroll", 4000);
-  await app.press("id:settings-advanced");
+  await app.press("label:高级");
   const document = JSON.parse(app.value("id:settings-raw-document") ?? "") as Record<string, unknown>;
   const rules = (document.providerModelRules as Array<Record<string, unknown>>) ?? [];
   // The untouched dialog writes nothing at all: no exact rule is invented, so
@@ -456,7 +456,7 @@ test("TUI: 模型参数——凭据不可解析的模型按解析视图回填，
   await app.waitFor("id:model-metadata-dialog", { state: "gone" });
 
   await app.scroll("id:settings-models-scroll", 4000);
-  await app.press("id:settings-advanced");
+  await app.press("label:高级");
   const document = JSON.parse(app.value("id:settings-raw-document") ?? "") as Record<string, unknown>;
   const rules = (document.providerModelRules as Array<Record<string, unknown>>) ?? [];
   // No rule, therefore no `text:false` flags and no `reasoningLevel:null`: the
@@ -477,7 +477,7 @@ test("TUI: 模型参数——只改一个字段时其它已解析事实原样保
   await app.waitFor("id:model-metadata-dialog", { state: "gone" });
 
   await app.scroll("id:settings-models-scroll", 4000);
-  await app.press("id:settings-advanced");
+  await app.press("label:高级");
   const document = JSON.parse(app.value("id:settings-raw-document") ?? "") as Record<string, unknown>;
   const rules = (document.providerModelRules as Array<Record<string, unknown>>) ?? [];
   const rule = rules.find(
@@ -628,7 +628,7 @@ test("TUI: 模型参数——390 首屏是摘要 + 能力 + 价格，模态/思�
   expect(app.shows("id:model-context-window")).toBe(true);
   expect(app.shows("id:model-pricing-input")).toBe(true);
   expect(app.shows("id:model-input-image")).toBe(false);
-  await app.press("id:model-advanced");
+  await app.press("label:高级模型参数");
   await app.waitFor("id:model-input-image");
 });
 
@@ -733,7 +733,7 @@ test("TUI: 模型分区 English — current default, Provider cards and errors a
   // follow the locale even though the dialog is below the card.
   await app.press("id:provider-model-edit-s2api-deepseek-v4.1-flash");
   await app.waitFor("id:model-metadata-dialog");
-  await app.press("id:model-advanced");
+  await app.press("label:高级模型参数");
   await app.waitFor("id:model-family");
   await app.scroll("id:model-metadata-dialog-scroll", 4000);
   const dialog = app.texts().join("\n");

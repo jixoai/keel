@@ -47,11 +47,15 @@ test("TUI: 运行页的任务面板入口——真实读数，图里有根卡、
   await view.press("id:run-task-panel-entry");
   await view.waitFor("id:task-panel");
   expect(view.shows("id:task-panel-graph")).toBe(true);
-  // The visible counts are part of each section's accessible name.
-  expect(view.accessibility("id:task-panel-section-graph")?.label).toMatch(/^任务图，\d+ 条$/);
-  expect(view.accessibility("id:task-panel-section-events")?.label).toMatch(/^事件流，\d+ 条$/);
-  expect(view.accessibility("id:task-panel-section-resources")?.label).toMatch(/^资源预览，\d+ 条$/);
+  // S3 B3: sg Tab's accessible name is its visible label only; the count is a
+  // separate visible Text (accepted AT delta, recorded in the B3 PR/spec).
+  expect(view.accessibility("id:task-panel-section-graph")?.label).toBe("任务图");
+  expect(view.accessibility("id:task-panel-section-events")?.label).toBe("事件流");
+  expect(view.accessibility("id:task-panel-section-resources")?.label).toBe("资源预览");
   const screen = view.texts().join("\n");
+  expect(screen).toMatch(/任务图\s+\d+/);
+  expect(screen).toMatch(/事件流\s+\d+/);
+  expect(screen).toMatch(/资源预览\s+\d+/);
   expect(screen).toContain("本周退款原因分析");
   expect(screen).toContain("汇总渠道异常");
   // The member card's row lives in another session: the panel says so.

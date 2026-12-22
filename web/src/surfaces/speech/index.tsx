@@ -48,7 +48,6 @@ import {
   Input,
   ScrollArea,
   Select,
-  Tab,
   Tabs,
   Textarea,
   color,
@@ -616,22 +615,16 @@ export function SpeechSurface(props: {
           >
             工作模式
           </Text>
-          <Tabs accessibilityLabel="工作模式：语音转写或语音合成" testID="speech-workbench">
-            <Tab
-              testID="speech-mode-stt"
-              label="转写"
-              icon="file"
-              selected={activeMode() === "stt"}
-              onPress={() => switchMode("stt")}
-            />
-            <Tab
-              testID="speech-mode-tts"
-              label="合成"
-              icon="play"
-              selected={activeMode() === "tts"}
-              onPress={() => switchMode("tts")}
-            />
-          </Tabs>
+          <Tabs
+            accessibilityLabel="工作模式：语音转写或语音合成"
+            testID="speech-workbench"
+            value={activeMode()}
+            onChange={(id) => switchMode(id as "stt" | "tts")}
+            items={[
+              { id: "stt", label: "转写", icon: "file", testID: "speech-mode-stt" },
+              { id: "tts", label: "合成", icon: "play", testID: "speech-mode-tts" },
+            ]}
+          />
         </View>
       </View>
 
@@ -815,29 +808,17 @@ export function SpeechSurface(props: {
                 >
                   输入方式
                 </Text>
-                <Tabs accessibilityLabel="输入方式：语音或文字" testID="speech-input-mode">
-                  <Tab
-                    testID="speech-mode-voice"
-                    label="语音"
-                    icon="message"
-                    selected={inputMode() === "voice"}
-                    onPress={() => chooseInputMode("voice")}
-                  />
-                  <Tab
-                    testID="speech-mode-text"
-                    label="文字"
-                    icon="keyboard"
-                    selected={inputMode() === "text"}
-                    onPress={() => chooseInputMode("text")}
-                  />
-                  <Tab
-                    testID="speech-mode-file"
-                    label="文件"
-                    icon="file"
-                    selected={inputMode() === "file"}
-                    onPress={() => chooseInputMode("file")}
-                  />
-                </Tabs>
+                <Tabs
+                  accessibilityLabel="输入方式：语音或文字"
+                  testID="speech-input-mode"
+                  value={inputMode()}
+                  onChange={(id) => chooseInputMode(id as "voice" | "text" | "file")}
+                  items={[
+                    { id: "voice", label: "语音", icon: "message", testID: "speech-mode-voice" },
+                    { id: "text", label: "文字", icon: "keyboard", testID: "speech-mode-text" },
+                    { id: "file", label: "文件", icon: "file", testID: "speech-mode-file" },
+                  ]}
+                />
               </View>
 
               {/* The text fallback is always reachable, and it is where a denied

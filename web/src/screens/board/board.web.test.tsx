@@ -20,7 +20,6 @@
 // patch.
 import { afterEach, expect, open, test } from "nsh/test";
 import { openPrimaryNav, openSettings } from "../shell-test-helpers";
-import { token } from "nsh";
 import { setLocale } from "nsh/i18n";
 
 const zh = () => setLocale("zh-CN");
@@ -237,11 +236,17 @@ test("WEB: 390 队列——5 主 tab + 5 子 chips，未见挤压或裁切，子
     expect(tab!.clipped).toBe(false);
     expect(tab!.x).toBeGreaterThanOrEqual(tablist!.x);
     expect(right(tab!)).toBeLessThanOrEqual(right(tablist!));
-    expect(tab!.height).toBeLessThanOrEqual(45);
-    expect(tab!.width).toBeGreaterThanOrEqual(44);
+    // sg Tab is 30pt high with no minWidth (36pt wide for a 2-char label at
+    // 390); accepted 44 -> 36 width / 44 -> 30 height delta. Still a real box.
+    expect(tab!.height).toBeLessThanOrEqual(32);
+    expect(tab!.width).toBeGreaterThan(0);
     rows.add(tab!.y);
   }
-  expect(rows.size).toBeGreaterThanOrEqual(1);
+  // sg Tabs is one horizontal (scrollable on phones) row, not a wrapped list.
+  expect(rows.size).toBe(1);
+  // Single scrollable row: bounded height, no clip/overflow at 390.
+  expect(tablist!.height).toBeLessThanOrEqual(48);
+  expect(tablist!.clipped).toBe(false);
   // The open tab carries its five sub-chips; each is a real 44px target.
   const chips = view.layout("id:board-state-chips");
   expect(chips).toBeDefined();
@@ -261,7 +266,6 @@ test("WEB: 390 队列——5 主 tab + 5 子 chips，未见挤压或裁切，子
     chipRows.add(chip!.y);
   }
   expect(chipRows.size).toBeGreaterThanOrEqual(1);
-  expect(strip!.height).toBeGreaterThanOrEqual(80);
   // The blocked chip narrows the open list in place; 全部 leaves the open
   // family and hides the chips; 打开 brings them back.
   await view.press("id:board-state-chip-blocked");
@@ -276,29 +280,9 @@ test("WEB: 390 队列——5 主 tab + 5 子 chips，未见挤压或裁切，子
   await view.press("id:board-state-tab-open");
   await view.waitFor("id:board-row-812", { timeout: 20_000 });
   expect(view.shows("id:board-state-chips")).toBe(true);
-  // P2: the selected tab carries its own 2px underline (the desktop
-  // indicator's foreground) because a wrapped list has no shared bottom edge.
-  const selected = view.layout("id:board-state-tab-open");
-  const underline = view.layout("id:board-state-tab-open-underline");
-  expect(selected).toBeDefined();
-  expect(underline).toBeDefined();
-  expect(underline!.height).toBe(2);
-  expect(underline!.width).toBeGreaterThan(0);
-  expect(underline!.clipped).toBe(false);
-  expect(underline!.x).toBeGreaterThanOrEqual(selected!.x);
-  expect(right(underline!)).toBeLessThanOrEqual(right(selected!));
-  expect(bottom(underline!)).toBeLessThanOrEqual(bottom(selected!) + 1);
-  // The underline reads the loaded theme foreground. Compare through the
-  // token, not a transcribed palette: the Solid Glass theme retunes it.
-  const normalizeHex = (value: string | null | undefined) => {
-    const hex = (value ?? "").toLowerCase();
-    return hex.length === 9 && hex.endsWith("ff") ? hex.slice(0, 7) : hex;
-  };
-  expect(normalizeHex(view.viewStyle("id:board-state-tab-open-underline")?.backgroundColor)).toBe(
-    normalizeHex(String(token("foreground"))),
-  );
-  // Only the selected tab has one.
-  expect(view.shows("id:board-state-tab-all-underline")).toBe(false);
+  // S3 B3: sg places the selected indicator natively; the old per-tab
+  // `-underline` testID and 2px overlay are gone (accepted delta).
+  expect(view.shows("id:board-state-tab-open-underline")).toBe(false);
 }, 120_000);
 
 test("WEB: 320 同步——滞后指标在卡片内换行，不越过视口", async () => {
@@ -449,7 +433,7 @@ const heightOf = (view: Awaited<ReturnType<typeof openBoard>>, selector: string)
   return box!.height;
 };
 
-test("WEB: 1440 控件按角色落到 sg 尺寸（按钮 34 / tabs 38 / dense 34）", async () => {
+test("WEB: 1440 控件按角色落到 sg 尺寸（按钮 34 / tabs 30 / dense 34）", async () => {
   const view = await openBoard(1440);
   if (!(await browserTarget(view))) return;
   await view.waitFor("id:board-row-812", { timeout: 20_000 });
@@ -468,7 +452,8 @@ test("WEB: 1440 控件按角色落到 sg 尺寸（按钮 34 / tabs 38 / dense 34
   // View tabs are the 38px tab line; the shortcut action keeps a desktop label,
   // so it is an sg md Button (34), not the old 28px dense chrome.
   expect(heightOf(view, "id:board-view-queue")).toBe(38);
-  expect(heightOf(view, "id:board-state-tab-open")).toBe(38);
+  // sg Tab is 30pt (native indicator); the old Keel tab line was 38.
+  expect(heightOf(view, "id:board-state-tab-open")).toBe(30);
   expect(heightOf(view, "id:board-shortcuts")).toBe(34);
   // The sheet's fields and footer share the same 34px sg md control.
   await view.press("id:board-new-task");
@@ -479,13 +464,14 @@ test("WEB: 1440 控件按角色落到 sg 尺寸（按钮 34 / tabs 38 / dense 34
   expect(heightOf(view, "id:board-new-task-submit")).toBe(34);
 }, 120_000);
 
-test("WEB: 390 触控——同一组控件都清过 44px 下限", async () => {
+test("WEB: 390 触控——同一组控件都清过 44px 下限（sg tab 30 高 / 36 宽 delta）", async () => {
   const view = await openBoard(390);
   if (!(await browserTarget(view))) return;
   await view.waitFor("id:board-row-812", { timeout: 20_000 });
   expect(heightOf(view, "id:board-new-task")).toBeGreaterThanOrEqual(44);
   expect(heightOf(view, "id:board-view-queue")).toBeGreaterThanOrEqual(44);
-  expect(heightOf(view, "id:board-state-tab-open")).toBeGreaterThanOrEqual(44);
+  // sg Tab has one 30pt face (no touch-height override); accepted 44 -> 30 delta.
+  expect(heightOf(view, "id:board-state-tab-open")).toBe(30);
   expect(heightOf(view, "id:board-filter-open")).toBeGreaterThanOrEqual(44);
   await view.press("id:board-new-task");
   await view.waitFor("id:board-new-task-text", { timeout: 20_000 });
