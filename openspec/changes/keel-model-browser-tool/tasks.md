@@ -102,8 +102,9 @@ fail-closed.
       `adapter_unavailable` for all 15 commands. Production run/session cancel
       stops pending renewal through `newSessionCancelFunc` (`cancelFn` in
       `cmd/keel/serve.go`) after a successful `CancelSubtree`; durable stop
-      routes (`Stops`/`StopLocal`) do not go through `cancelFn` and are left
-      for S2 (`StopSessionRenewals` call there).
+      routes (`Stops`/`StopLocal`) did not go through `cancelFn` in S1 and
+      were left for S2 — S2 wired them through the harnessapi `StopRenewals`
+      seam (see S2.6 evidence; historical S1 note kept).
 - [x] S1.3 Add a `BrowserBindingResolver` seam with the canonical default:
       profile key `default`, `accountRef = "keel-account:" +
       accountId`, `profileRef = "keel-profile:" + accountId + ":default"`.
@@ -137,7 +138,9 @@ fail-closed.
       seam (`cancelFn`, built by `newSessionCancelFunc` in `cmd/keel/serve.go`)
       calls `browserPortHost.StopSessionRenewals` after a successful subtree
       cancel; durable stop routes (`Stops`/`StopLocal`) are a separate
-      harnessapi path and are not wired to renewal stop in S1 — tracked for S2.
+      harnessapi path and were not wired to renewal stop in S1 — wired in S2
+      through the harnessapi `StopRenewals` seam (`executeStop` + subagent
+      cancel; test `TestBrowserPortDurableStopStopsPendingRenewal`).
       Also isolated the existing `TestStorageBindFlagsKeepWorking` fixture with
       `t.Chdir`/`KEEL_HOME` so `go test ./cmd/keel/...` never writes
       `.keel/storage-identity.json` into the source tree.
@@ -218,7 +221,7 @@ fail-closed.
       `profile_busy`/`lease_lost`); fail closed (`not_wired` /
       `adapter_unavailable`) when runtime/audit/journal/adapter is absent; do
       not expose a journal-read action.
-  - Evidence: `cmd/keel/browser_tool.go` (`browserToolBackend.Invoke`, `deriveRequestID`, `browserportArgs`, `browserProjection`, `browserToolErrorCode`, `browserErrorResult`); `cmd/keel/browser_tool_test.go` (`TestBrowserToolInvalidArgumentsRefusedBeforeDispatch`, `TestBrowserToolMissingExecutionContextFailsClosed`, `TestBrowserToolDefaultBindingAndLeaseLifecycle`, `TestBrowserToolAdapterUnavailableFailsClosed`, `TestBrowserToolNeedsHumanResumeAndProjection`, `TestBrowserToolUnknownOutcomeJournalledAndTerminal`, `TestBrowserToolWithholdsResultOnAuditFailure`, `TestBrowserToolAllFifteenActionsHappyPath`, `TestBrowserToolConformanceViaBackend`).
+  - Evidence: `cmd/keel/browser_tool.go` (`browserToolBackend.Invoke`, `deriveRequestID`, `validBrowserCallToken`, `browserportArgs`, `browserProjection`, `browserToolErrorCode`, `browserErrorResult`); `cmd/keel/browser_tool_test.go` (`TestBrowserToolInvalidArgumentsRefusedBeforeDispatch`, `TestBrowserToolMissingExecutionContextFailsClosed`, `TestBrowserToolDefaultBindingAndLeaseLifecycle`, `TestBrowserToolAdapterUnavailableFailsClosed`, `TestBrowserToolNeedsHumanResumeAndProjection`, `TestBrowserToolUnknownOutcomeJournalledAndTerminal`, `TestBrowserToolWithholdsResultOnAuditFailure`, `TestBrowserToolWithholdsUnknownOutcomeWhenJournalCannotPersist`, `TestBrowserToolUnsafeToolCallIDFallsBackToGeneratedRequestID`, `TestBrowserToolAllFifteenActionsHappyPath`, `TestBrowserToolConformanceViaBackend`).
 - [x] S2.6 Register `toolsurface.NewBrowserTool(browserToolBackend)` in
       `cmd/keel/serve.go` `ExtraTools` beside `NewOwnerTool`/`NewSandboxTool`
       (`serve.go:1528-1531`), with lazy runtime resolution because `ExtraTools`
@@ -228,7 +231,7 @@ fail-closed.
       (`pluginpkg/manifest.go:838-839`, `agenttool/registry.go:70-79`).
       `BuiltinNames()`/`BuiltinTools()` unchanged (11 builtins); manifest hash
       of the builtin set unchanged.
-  - Evidence: `cmd/keel/serve.go` (`opts.browserRuntime` holder at 1283, `ExtraTools` registration at 1528-1531, runtime hand-off at 2772-2777); `cmd/keel/browser_tool.go` (`browserRuntimeHolder`); `cmd/keel/browser_tool_test.go` (`TestBrowserToolNotWiredWhenRuntimeAbsent`, `TestBrowserToolExtraRegistrationRejectsPluginBrowserTool` — duplicate `browser` plugin tool fails registry registration, builtin manifest hash unchanged, 11 builtins).
+  - Evidence: `cmd/keel/serve.go` (`opts.browserRuntime` holder at 1283-1286, `ExtraTools` registration at 1530-1532, runtime hand-off at 2783-2784; termination wiring at 2531, 2699, 2956); `cmd/keel/browser_tool.go` (`browserRuntimeHolder`); `cmd/keel/browser_port.go` (`browserPortStopRenewals`); `internal/harnessapi/stops.go` (`executeStop` StopRenewals seam) and `internal/harnessapi/stops_test.go` (`TestStopRenewalsSeamNotifiesUniqueTargetSessions`); `internal/harnessext/{subagent.go,fork.go}` (`SessionStopped`) and `internal/harnessext/subagent_depth_test.go` (`TestSubagentCancelStopsSessionRenewalOncePerStoppedSession`); `cmd/keel/browser_tool_stop_test.go` (`TestBrowserPortDurableStopStopsPendingRenewal` real durable stop -> no heartbeats, lease expires at TTL; `TestBrowserServeAssemblesBrowserRuntimeHolder` runServe fills the holder); `cmd/keel/superagent_test.go` (`TestSuperagentCancelTreeStopsSessionRenewal`); `cmd/keel/browser_tool_test.go` (`TestBrowserToolNotWiredWhenRuntimeAbsent`, `TestBrowserToolExtraRegistrationRejectsPluginBrowserTool` — duplicate `browser` plugin tool fails registry registration, builtin manifest hash unchanged, adding the extra changes it, 11 builtins).
 
 ## S3. Tests and evidence
 
@@ -261,7 +264,7 @@ fail-closed.
       `keel-account:<accountId>` / `keel-profile:<accountId>:default` (or
       resolve the canonical refs to those fixtures) instead of relying on the
       default config.
-  - Evidence: `cmd/keel/browser_tool_test.go` (`TestBrowserToolDefaultBindingAndLeaseLifecycle`, `TestBrowserToolTwoAccountsDeriveDistinctBindings`; test mock `Bindings` use canonical `keel-account:<uuid>`/`keel-profile:<uuid>:default` refs); `cmd/keel/browser_port.go` runtime binding seam (`ResolveBinding`).
+  - Evidence: `cmd/keel/browser_tool_test.go` (`TestBrowserToolDefaultBindingAndLeaseLifecycle` — foreign unknown lease is exactly `conflict`/`lease_lost`, stale lease `conflict`; `TestBrowserToolTwoAccountsDeriveDistinctBindings` — cross-account lease is exactly `permission_denied`/`policy_denied`; test mock `Bindings` use canonical `keel-account:<uuid>`/`keel-profile:<uuid>:default` refs; `TestBrowserToolUnsafeToolCallIDFallsBackToGeneratedRequestID` covers control-char and overlong tool call ids); `cmd/keel/browser_port.go` runtime binding seam (`ResolveBinding`).
 - [x] S3.4 Adapter-unavailable fail-closed test: with
       `BrowserPortMock=false` every action returns `outcome:"failed"`,
       `error.code:"adapter_unavailable"`, non-retryable, no evidence or lease,
@@ -283,14 +286,14 @@ fail-closed.
       stops on `resume`/release/close/run termination, and an ordinary `open`
       abandoned without a human step expires at the 5 min idle TTL and frees
       the profile; heartbeat audit and lease expiry are covered.
-  - Evidence: `cmd/keel/browser_tool_test.go` (`TestBrowserToolAllFifteenActionsHappyPath`, `TestBrowserToolEvidenceRedactionAndBounds`, `TestBrowserToolNeedsHumanResumeAndProjection`, `TestBrowserToolTimeoutAndCancelledMapToEnvelope`, `TestBrowserToolUnknownOutcomeJournalledAndTerminal`, `TestBrowserToolNeedsHumanHeartbeatRenewalAndIdleExpiry`, `TestBrowserToolNeedsHumanRenewalStopsOnReleaseAndClose`, `TestBrowserToolNeedsHumanRenewalStopsOnSessionTermination`, `TestBrowserToolConformanceViaBackend`); S1 executor tests cover heartbeat audit/expiry and lease drain.
+  - Evidence: `cmd/keel/browser_tool_test.go` (`TestBrowserToolAllFifteenActionsHappyPath`, `TestBrowserToolEvidenceRedactionAndBounds`, `TestBrowserToolNeedsHumanResumeAndProjection`, `TestBrowserToolTimeoutAndCancelledMapToEnvelope`, `TestBrowserToolUnknownOutcomeJournalledAndTerminal`, `TestBrowserToolWithholdsUnknownOutcomeWhenJournalCannotPersist`, `TestBrowserToolNeedsHumanHeartbeatRenewalAndIdleExpiry`, `TestBrowserToolNeedsHumanRenewalStopsOnReleaseAndClose`, `TestBrowserToolNeedsHumanRenewalStopsOnSessionTermination`, `TestBrowserToolConformanceViaBackend`); `cmd/keel/browser_tool_stop_test.go` (`TestBrowserPortDurableStopStopsPendingRenewal`); S1 executor tests cover heartbeat audit/expiry and lease drain.
 - [x] S3.6 Audit tests: one `browser_port.command` row per call with all five
       identity fields, refs, command, outcome, error code, phase/attempted,
       duration, leaseId/journalId/requestId and the five evidence SHA-256
       digests; lease acquire/release/close rows; expiry sweep/drain; audit
       failure withholds the result; no page body/HTML/text/form value/blob ref/
       cookie/credential in any row.
-  - Evidence: `cmd/keel/browser_tool_test.go` (`TestBrowserToolAuditRowsAreIdentifierOnly`, `TestBrowserToolWithholdsResultOnAuditFailure`, `TestBrowserToolUnknownOutcomeJournalledAndTerminal`); browserport audit/executor/wire audit tests.
+  - Evidence: `cmd/keel/browser_tool_test.go` (`TestBrowserToolAuditRowsAreIdentifierOnly`, `TestBrowserToolWithholdsResultOnAuditFailure`, `TestBrowserToolWithholdsUnknownOutcomeWhenJournalCannotPersist`, `TestBrowserToolUnknownOutcomeJournalledAndTerminal`, `TestBrowserToolUnsafeToolCallIDFallsBackToGeneratedRequestID`); browserport audit/executor/wire audit tests.
 - [x] S3.7 Verification commands: `go test` on affected packages
       (`internal/browserport`, `internal/toolsurface`, `internal/access`,
       `internal/toolauth`, `cmd/keel`), `go vet` on those packages,
@@ -299,7 +302,7 @@ fail-closed.
       permission-catalogue/TUI assertions for `permission-catalog.ts`,
       `fixture-identity.ts`, locales and `books.tui.test.tsx`). Record output
       in the implementation PR.
-  - Evidence: exact commands and output recorded in PR #581 body (Gates section); all listed gates pass.
+  - Evidence: exact commands and output recorded in PR #581 body (Gates section); the gates marked pass there are the ones verified.
 
 ## S4. Documentation
 

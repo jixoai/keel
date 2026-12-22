@@ -62,6 +62,13 @@ type browserTestFixture struct {
 
 func newBrowserTestFixture(t *testing.T, mock bool, humanInterval time.Duration, ttl, maxLifetime time.Duration) *browserTestFixture {
 	t.Helper()
+	return newBrowserTestFixtureWith(t, mock, humanInterval, ttl, maxLifetime, nil)
+}
+
+// newBrowserTestFixtureWith is newBrowserTestFixture with an optional journal
+// builder (nil journal, failing store) for the fail-closed withholding tests.
+func newBrowserTestFixtureWith(t *testing.T, mock bool, humanInterval time.Duration, ttl, maxLifetime time.Duration, journalFn func(*browserport.Auditor) (*browserport.Journal, error)) *browserTestFixture {
+	t.Helper()
 	tenantID := uuid.MustParse(callbackTestTenant)
 	sessionID := uuid.MustParse(callbackTestSession)
 	accountID := uuid.MustParse(callbackTestAccount)
@@ -96,6 +103,12 @@ func newBrowserTestFixture(t *testing.T, mock bool, humanInterval time.Duration,
 		t.Fatalf("auditor: %v", err)
 	}
 	journal := newMemoryJournalForTest(t, auditor)
+	if journalFn != nil {
+		journal, err = journalFn(auditor)
+		if err != nil {
+			t.Fatalf("journal: %v", err)
+		}
+	}
 	runtime, err := newBrowserPortRuntime(browserPortRuntimeOptions{
 		Port:                 adapter,
 		Audit:                auditor,
@@ -455,16 +468,15 @@ func TestBrowserToolDefaultBindingAndLeaseLifecycle(t *testing.T) {
 		t.Fatalf("requestId refusal = %v", badRequest.StructuredContent)
 	}
 
-	// Foreign/cross-binding leaseId is lease_lost or policy_denied. Use a lease
-	// id that does not belong to this binding.
+	// A lease id that never belonged to this binding is exactly lease_lost
+	// (mapped to conflict), before any page command touches the adapter.
 	foreign := fixture.call(t, "call_foreign", `{"action":"getState","leaseId":"lease-foreign"}`)
 	foreignProblem := browserErrorDoc(t, foreign)
-	if foreignProblem["code"] != toolsurface.CodeConflict && foreignProblem["code"] != toolsurface.CodePermissionDenied {
-		t.Fatalf("foreign lease code = %v, want conflict or permission_denied", foreignProblem["code"])
+	if foreignProblem["code"] != toolsurface.CodeConflict {
+		t.Fatalf("foreign lease code = %v, want conflict", foreignProblem["code"])
 	}
-	foreignBrowser := foreignProblem["browserCode"]
-	if foreignBrowser != string(browserport.CodeLeaseLost) && foreignBrowser != string(browserport.CodePolicyDenied) {
-		t.Fatalf("foreign lease browserCode = %v", foreignBrowser)
+	if foreignBrowser := foreignProblem["browserCode"]; foreignBrowser != string(browserport.CodeLeaseLost) {
+		t.Fatalf("foreign lease browserCode = %v, want lease_lost", foreignBrowser)
 	}
 
 	// requestId fallback: no tool call id -> browser-req-<32 hex>, same in audit.
@@ -575,8 +587,11 @@ func TestBrowserToolTwoAccountsDeriveDistinctBindings(t *testing.T) {
 		t.Fatal(err)
 	}
 	problem := browserErrorDoc(t, cross)
-	if problem["code"] != toolsurface.CodeConflict && problem["code"] != toolsurface.CodePermissionDenied {
-		t.Fatalf("cross-account lease = %v", problem)
+	if problem["code"] != toolsurface.CodePermissionDenied {
+		t.Fatalf("cross-account lease code = %v, want permission_denied", problem["code"])
+	}
+	if problem["browserCode"] != string(browserport.CodePolicyDenied) {
+		t.Fatalf("cross-account lease browserCode = %v, want policy_denied", problem["browserCode"])
 	}
 }
 
@@ -833,6 +848,117 @@ func TestBrowserToolWithholdsResultOnAuditFailure(t *testing.T) {
 	}
 	if problem["evidence"] != nil || problem["leaseId"] != nil {
 		t.Fatalf("withheld result carried success fields: %v", problem)
+	}
+}
+
+// failingJournalStore fails every journal write (Record) while keeping the
+// Journal constructor valid, for the unknown_outcome withhold test.
+type failingJournalStore struct {
+	browserport.JournalStore
+	err error
+}
+
+func (s failingJournalStore) Record(context.Context, browserport.JournalEntry) error {
+	return s.err
+}
+
+// TestBrowserToolWithholdsUnknownOutcomeWhenJournalCannotPersist pins S3.5:
+// an unknown_outcome with no journal or a journal write failure is withheld as
+// non-retryable adapter_unavailable with no success/evidence; the command
+// audit row still records the failure.
+func TestBrowserToolWithholdsUnknownOutcomeWhenJournalCannotPersist(t *testing.T) {
+	args := `{"action":"click","leaseId":"lease-1","selector":"#pay"}`
+	for _, tc := range []struct {
+		name    string
+		journal func(*browserport.Auditor) (*browserport.Journal, error)
+	}{
+		{name: "nil journal", journal: func(*browserport.Auditor) (*browserport.Journal, error) { return nil, nil }},
+		{name: "journal write failure", journal: func(auditor *browserport.Auditor) (*browserport.Journal, error) {
+			j, err := browserport.NewJournal(failingJournalStore{JournalStore: &memoryJournalStore{entries: map[string]browserport.JournalEntry{}}, err: errors.New("journal store down")}, 0)
+			if err != nil {
+				return nil, err
+			}
+			j.SetAuditor(auditor)
+			return j, nil
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			fixture := newBrowserTestFixtureWith(t, true, time.Hour, 0, 0, tc.journal)
+			opened := fixture.call(t, "call-open", `{"action":"open","url":"https://mock.example/pay"}`)
+			if opened.IsError != nil && *opened.IsError {
+				t.Fatalf("open pay: %s", agentcore.ContentToText(opened.Content))
+			}
+			leaseID := browserResultDocument(t, opened)["leaseId"].(string)
+			withArgs := strings.Replace(args, "lease-1", leaseID, 1)
+			clicked := fixture.call(t, "call-pay", withArgs)
+			if clicked.IsError == nil || !*clicked.IsError {
+				t.Fatal("unknown_outcome was not withheld as an error result")
+			}
+			problem := browserErrorDoc(t, clicked)
+			if problem["browserCode"] != string(browserport.CodeAdapterUnavailable) {
+				t.Fatalf("withheld browserCode = %v, want adapter_unavailable", problem["browserCode"])
+			}
+			if problem["code"] != toolsurface.CodeBackendFailed {
+				t.Fatalf("withheld envelope code = %v, want backend_error", problem["code"])
+			}
+			if problem["retryable"] != false {
+				t.Fatalf("withheld retryable = %v, want false", problem["retryable"])
+			}
+			if problem["evidence"] != nil {
+				t.Fatalf("withheld result carried evidence: %v", problem)
+			}
+			if problem["outcome"] != string(browserport.OutcomeFailed) {
+				t.Fatalf("withheld outcome = %v, want failed", problem["outcome"])
+			}
+			if _, hasJournal := problem["journalId"]; hasJournal {
+				t.Fatalf("withheld result carried journalId: %v", problem)
+			}
+			// The executor still writes the terminal command row for the real
+			// result; what matters is the withheld model result and the row's
+			// correlation, not a fabricated success.
+			row := findCommandAuditRow(fixture.audit.Events(), browserport.CommandClick)
+			if row == nil || row.RequestID != "call-pay" || row.Outcome == browserport.OutcomeOK ||
+				row.ErrorCode == "" {
+				t.Fatalf("withheld command audit row = %+v", row)
+			}
+		})
+	}
+}
+
+// TestBrowserToolUnsafeToolCallIDFallsBackToGeneratedRequestID pins that a
+// control-character or overlong tool call id is not a valid request/audit
+// token: the backend generates browser-req-<32 hex> before dispatch and the
+// adapter/audit receive that value as both toolCallId and requestId.
+func TestBrowserToolUnsafeToolCallIDFallsBackToGeneratedRequestID(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		callID string
+	}{
+		{name: "control character", callID: "call\x01bad"},
+		{name: "overlong", callID: strings.Repeat("a", 129)},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			fixture := newBrowserTestFixture(t, true, time.Hour, 0, 0)
+			opened := fixture.call(t, tc.callID, `{"action":"open","url":"https://mock.example/dashboard"}`)
+			if opened.IsError != nil && *opened.IsError {
+				t.Fatalf("open with unsafe call id: %s", agentcore.ContentToText(opened.Content))
+			}
+			row := findCommandAuditRow(fixture.audit.Events(), browserport.CommandOpen)
+			if row == nil {
+				t.Fatal("no open audit row")
+			}
+			if !strings.HasPrefix(row.RequestID, "browser-req-") || len(row.RequestID) != len("browser-req-")+32 {
+				t.Fatalf("fallback requestId = %q, want browser-req-<32 hex>", row.RequestID)
+			}
+			if row.ToolCallID != row.RequestID {
+				t.Fatalf("fallback toolCallId = %q, want it to match requestId %q", row.ToolCallID, row.RequestID)
+			}
+			for _, r := range row.RequestID[len("browser-req-"):] {
+				if (r < '0' || r > '9') && (r < 'a' || r > 'f') {
+					t.Fatalf("fallback requestId %q is not lowercase hex", row.RequestID)
+				}
+			}
+		})
 	}
 }
 
@@ -1219,7 +1345,10 @@ func TestBrowserToolExtraRegistrationRejectsPluginBrowserTool(t *testing.T) {
 	} else if !strings.Contains(err.Error(), "already registered") {
 		t.Fatalf("duplicate error = %v", err)
 	}
-	// The builtin manifest hash is unaffected by adding a product extra.
+	// The builtin manifest hash is unaffected by adding the product extra: the
+	// builtin set alone hashes to the same digest before and after registering
+	// the extra in the same registry, and adding the extra to the builtin list
+	// is what changes the model-visible manifest.
 	builtinHashBefore, err := toolsurface.ManifestHash(toolsurface.BuiltinTools(nil, toolsurface.Backends{}))
 	if err != nil {
 		t.Fatalf("builtin manifest hash: %v", err)
@@ -1236,6 +1365,13 @@ func TestBrowserToolExtraRegistrationRejectsPluginBrowserTool(t *testing.T) {
 	}
 	if builtinHashBefore != builtinHashAfter {
 		t.Fatalf("builtin manifest hash changed: %s -> %s", builtinHashBefore, builtinHashAfter)
+	}
+	withExtra, err := toolsurface.ManifestHash(append(toolsurface.BuiltinTools(nil, toolsurface.Backends{}), toolsurface.NewBrowserTool(nil)))
+	if err != nil {
+		t.Fatalf("builtin+extra manifest hash: %v", err)
+	}
+	if withExtra == builtinHashBefore {
+		t.Fatalf("adding browser to the manifest did not change the hash: %s", withExtra)
 	}
 }
 

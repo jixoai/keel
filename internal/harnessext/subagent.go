@@ -551,6 +551,12 @@ type SubagentOptions struct {
 	TeamMemberCheck func(ctx context.Context, tenantID, parentSessionID uuid.UUID, botID string) error
 	// BudgetPoll bounds the detached budget supervisor's poll (default 1s).
 	BudgetPoll time.Duration
+	// SessionStopped is called once for each session whose run was stopped or
+	// found already settled by a sub-agent cancel path (cancel, subtree cancel,
+	// budget exhaustion, agent tool cancel, superagent tree cancel). It lets
+	// the hosting process stop transient session resources such as a pending
+	// BrowserPort needs_human lease renewal. Nil is a no-op.
+	SessionStopped func(tenantID, sessionID string)
 }
 
 const (
@@ -588,17 +594,18 @@ type SubagentRunner struct {
 
 	// Spawn gate / depth policy. optsMu guards the late SetHost call during
 	// assembly; every read takes the lock only to copy the interface.
-	optsMu      sync.RWMutex
-	host        SubagentSpawnHost
-	hostBound   bool
-	links       SubagentLinkStore
-	maxDepth    int
-	maxChildren int
-	modeID      string
-	audit       collab.AuditSink
-	botInvoker  func(ctx context.Context, tenantID, parentSessionID uuid.UUID, botID string) error
-	teamMember  func(ctx context.Context, tenantID, parentSessionID uuid.UUID, botID string) error
-	budgetPoll  time.Duration
+	optsMu         sync.RWMutex
+	host           SubagentSpawnHost
+	hostBound      bool
+	links          SubagentLinkStore
+	maxDepth       int
+	maxChildren    int
+	modeID         string
+	audit          collab.AuditSink
+	botInvoker     func(ctx context.Context, tenantID, parentSessionID uuid.UUID, botID string) error
+	teamMember     func(ctx context.Context, tenantID, parentSessionID uuid.UUID, botID string) error
+	budgetPoll     time.Duration
+	sessionStopped func(tenantID, sessionID string)
 	// budgetWatches dedupes detached budget supervisors (one per running child).
 	budgetMu      sync.Mutex
 	budgetWatches map[string]bool
@@ -675,6 +682,7 @@ func NewSubagentRunner(opts SubagentOptions) *SubagentRunner {
 		botInvoker:        opts.BotInvoker,
 		teamMember:        opts.TeamMemberCheck,
 		budgetPoll:        budgetPoll,
+		sessionStopped:    opts.SessionStopped,
 		budgetWatches:     make(map[string]bool),
 	}
 	if opts.Gate != nil && opts.Edge != nil {

@@ -257,10 +257,21 @@ func (b *browserToolBackend) deriveRequestID(toolCallID string) (requestID, call
 	return generated, generated, nil
 }
 
-// validBrowserCallToken mirrors browserport's journal token rule: non-empty,
-// at most 128 bytes and no whitespace.
+// validBrowserCallToken mirrors browserport's audit token rule (validAuditToken
+// in internal/browserport/audit.go): non-empty, at most 128 bytes, no control
+// characters and no whitespace. A tool call id with a control character is not
+// a valid requestId, so deriveRequestID falls back to browser-req-<32 hex>
+// before dispatch instead of letting the audit write withhold the result.
 func validBrowserCallToken(value string) bool {
-	return value != "" && len(value) <= 128 && !strings.ContainsAny(value, " \t\r\n")
+	if value == "" || len(value) > 128 || strings.ContainsAny(value, " \t\r\n") {
+		return false
+	}
+	for _, r := range value {
+		if r < 0x20 || r == 0x7f {
+			return false
+		}
+	}
+	return true
 }
 
 // browserportArgs maps the validated closed argument document onto the

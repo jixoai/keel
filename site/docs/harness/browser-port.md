@@ -167,7 +167,7 @@ closed); two matching manifests or an ambiguous trusted-tool declaration fail st
 
 The host generates the loopback wire URL and the secret **before** `manager.Boot`, so a
 declaring sidecar's first process starts with the same secret the handler verifies
-(`cmd/keel/serve.go:3527`). A manifest that declares only one name fails activation with
+(`cmd/keel/serve.go:3539`). A manifest that declares only one name fails activation with
 the missing name in its diagnostics; a manifest that declares neither receives neither
 value. The host-env consumer is frozen to the one audience plugin after boot, so a later
 install cannot acquire the secret without a restart that re-derives the route.
@@ -377,9 +377,12 @@ the wire cannot drift into a silent 401.
 The model-facing surface is exactly one product-extra aggregate tool named `browser`
 (not one of the eleven builtins; `BuiltinNames()` stays 11). It is registered by the
 product layer in host `ExtraTools` beside `owner` and `sandbox`, and every call requires
-the high-risk tenant-level permission key `browser.use` (`super-admin`
+the high-risk tenant-level permission key `browser.use` (`super-admin`,
 `tenant-admin` and `bot-operator` hold it; `viewer`/`auditor` default-deny). A Bot must
-also list `browser` in its Harness tool whitelist to see it.
+also list `browser` in its Harness tool whitelist to see it. Because `browser` is a
+product extra without a derivable builtin key, an Owner `create_bot`/`update_bot` call
+that lists `browser` in `tools` with `permissions` omitted is refused (`invalid_arguments`):
+the caller must pass `browser.use` explicitly (and hold it).
 
 - **Closed actions.** The action enum is exactly the 15 BrowserPort commands in contract
   order: `open`, `read`, `snapshot`, `click`, `fill`, `press`, `scroll`, `waitFor`,
@@ -391,8 +394,10 @@ also list `browser` in its Harness tool whitelist to see it.
   one). `upload` accepts `selector`, `fileRef` and `timeoutMs` only (no `ref`). Bounds:
   `url` ≤ 2048, `selector` ≤ 512, `value` ≤ 16 KiB, `key` ≤ 64, `text` ≤ 2048, `leaseId`
   ≤ 128, `timeoutMs` 1000–300000 ms (clamped to the host deadline), `dx`/`dy` ±100000.
-  `fileRef` is an adapter-local opaque token with a conservative non-path check; it is
-  never a host path. An out-of-matrix field is refused with `invalid_arguments`.
+  `selector`, `ref` and `leaseId` are non-empty whitespace-free tokens; `fileRef` is an
+  adapter-local opaque token with a conservative non-path check (no `/`, `\`, `..`,
+  `file:` or drive/UNC prefix, no whitespace) and is never a host path. An out-of-matrix
+  field is refused with `invalid_arguments`.
 - **Trusted identity.** The model never supplies `accountRef`, `profileRef`, `tenantId`,
   `botId`, `accountId`, `sessionId`, `toolCallId`, `pluginId`, `requestId` or
   `authMethod`; supplying any of them is refused as `invalid_arguments` before dispatch.
@@ -413,11 +418,17 @@ also list `browser` in its Harness tool whitelist to see it.
   `permission_denied`).
 - **Host renewal.** The host executor renews a pending `needs_human` lease with
   `Port.Heartbeat` on a bounded 30 s ticker (up to 60 min) and stops on
-  `resume`/`release`/`close`, `lease_lost`, timeout/cancel, session termination or host
-  close. Ordinary open/page-command/idle leases are not heartbeated, so an abandoned
-  `open` expires at the 5 min idle TTL and frees the profile.
-- **Journal/audit.** Every call writes one `browser_port.command` audit row (plus lease
-  rows); `unknown_outcome` is journalled before release with the host `journalId`.
+  `resume`/`release`/`close`, `lease_lost`, timeout/cancel, run/session termination or
+  host close. Every production termination path stops renewal: the session cancel seam
+  (`cancelFn`), durable stop routes (`POST /v1/{sessions,runs,tenants}:stop` and
+  `/v1/subagents/{id}/cancel` via the harnessapi `StopRenewals` seam), sub-agent
+  cancel/budget-exhaustion paths (`SubagentOptions.SessionStopped`) and superagent
+  `CancelTree`. Ordinary open/page-command/idle leases are not heartbeated, so an
+  abandoned `open` expires at the 5 min idle TTL and frees the profile.
+- **Journal/audit.** Each dispatched (executed) call writes one `browser_port.command`
+  audit row (plus lease rows); pre-dispatch refusals (argument/identity validation,
+  missing run scope or principal, `not_wired`) write no audit row and never reach the
+  adapter. `unknown_outcome` is journalled before release with the host `journalId`.
   Audit/journal failure withholds the result as non-retryable `adapter_unavailable`. The
   tool exposes no journal-read action.
 - **Fail-closed adapter.** The tool shares the wire's selected adapter. With no real

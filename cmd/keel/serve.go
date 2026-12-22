@@ -1280,7 +1280,9 @@ func runServe(parent context.Context, opts serveOptions) error {
 	// The host BrowserPort runtime is built later by newPluginSurface, so the
 	// backend resolves it lazily through this holder; before the runtime is set
 	// every call fails closed with not_wired.
-	opts.browserRuntime = &browserRuntimeHolder{}
+	if opts.browserRuntime == nil {
+		opts.browserRuntime = &browserRuntimeHolder{}
+	}
 	browserToolBackend := newBrowserToolBackend(opts.browserRuntime, accessBridge, log)
 
 	// The sandbox capability (change keel-sandbox): definitions, the rule
@@ -2521,6 +2523,12 @@ func newProductLayer(ctx context.Context, st *store.Store, hub *httpapi.Hub, ker
 	// while the Host enforces another.
 	subagentPermissions := collabPermissionChecker{store: st, access: accessBridge}
 	subagents := harnessext.NewSubagentRunner(harnessext.SubagentOptions{
+		// Any sub-agent cancel path (cancelFn, agent tool cancel, budget
+		// exhaustion, superagent CancelTree, subagent cancel) stops pending
+		// BrowserPort needs_human lease renewals for the stopped sessions. The
+		// host runtime is built later, so resolve it through the holder; nil
+		// (no audit ledger wired) is a no-op.
+		SessionStopped:   browserPortStopRenewals(opts.browserRuntime),
 		Gate:             sessions,
 		Edge:             admission,
 		PlacementPrepare: placementPrepare,
@@ -2688,7 +2696,7 @@ func newProductLayer(ctx context.Context, st *store.Store, hub *httpapi.Hub, ker
 				// missing requirement is visible.
 				Disabled: !superagentCfg.Enabled,
 				Build: func(buildCtx context.Context, board boardplugin.Service) (*superagentplugin.Built, error) {
-					runtime, err := newSuperagentRuntime(buildCtx, superagentCfg, opts.TenantID, st, domain, collabModes, accessBridge, subagents, starter, superagentChanges.Publish, log)
+					runtime, err := newSuperagentRuntime(buildCtx, superagentCfg, opts.TenantID, st, domain, collabModes, accessBridge, subagents, starter, superagentChanges.Publish, browserPortStopRenewals(opts.browserRuntime), log)
 					if err != nil {
 						return nil, err
 					}
@@ -2942,6 +2950,10 @@ func newProductLayer(ctx context.Context, st *store.Store, hub *httpapi.Hub, ker
 		// RunControl is the exact local-attempt cancel/wait seam.
 		Stops:     st,
 		StopLocal: runControl,
+		// Durable stop completion (S2): stop a pending BrowserPort needs_human
+		// lease renewal for every target session the stop settled. Nil-safe: the
+		// host runtime may be absent in a deployment without an audit ledger.
+		StopRenewals: browserPortStopRenewals(opts.browserRuntime),
 		// A product write must land on a session this tenant owns: a decision
 		// opened on a missing session would be an orphan row.
 		SessionExists: func(ctx context.Context, tenantID, sessionID uuid.UUID) (bool, error) {
