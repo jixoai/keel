@@ -131,6 +131,9 @@ var builtinGroups = []BuiltinGroup{
 		{Key: KeyApprovalWrite, Scope: ScopeTeam},
 		{Key: KeyDecisionAsk, Scope: ScopeTeam},
 		{Key: KeyVisionGround, Scope: ScopeTeam},
+		// The model-facing browser tool: a tenant-level key (no resource
+		// relation), so the operator preset holds it at tenant scope.
+		{Key: KeyBrowserUse, Scope: ScopeTenant},
 	}},
 	{Name: "viewer", Description: "Read-only: sees its own sessions and Bots plus the organization's models and plugins; changes nothing.", Grants: []Grant{
 		{Key: KeySessionRead, Scope: ScopeOwn},

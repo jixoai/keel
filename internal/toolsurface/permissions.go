@@ -78,6 +78,10 @@ type ToolPermission struct {
 //     for definition writes, sandbox.run for execution. None of them reuses
 //     shell.exec/file.*: a sandbox is not the session workspace and not blob
 //     storage (change keel-sandbox, design §10).
+//   - browser is the model-facing BrowserPort tool: browser.use for all 15
+//     closed actions (the browser is stateful; read actions require an open
+//     lease on a logged-in profile and open itself is a navigation side effect,
+//     so one high-risk tenant key covers the set; change keel-model-browser-tool).
 var toolPermissionCatalog = []ToolPermission{
 	{Tool: Bash, Action: ActionRun, Key: access.KeyShellExec},
 	{Tool: Bash, Action: ActionJobs, Key: access.KeyShellExec},
@@ -174,6 +178,24 @@ var toolPermissionCatalog = []ToolPermission{
 	// Answering a guardian request is part of the run authority: the sandbox
 	// backend additionally binds the caller to the owning parent session.
 	{Tool: Sandbox, Action: ActionDecide, Key: access.KeySandboxRun},
+
+	// The model-facing browser tool is a product extra over BrowserPort v1: one
+	// tenant-level high-risk key covers the whole closed action set (browser.use).
+	{Tool: Browser, Action: BrowserActionOpen, Key: access.KeyBrowserUse},
+	{Tool: Browser, Action: BrowserActionRead, Key: access.KeyBrowserUse},
+	{Tool: Browser, Action: BrowserActionSnapshot, Key: access.KeyBrowserUse},
+	{Tool: Browser, Action: BrowserActionClick, Key: access.KeyBrowserUse},
+	{Tool: Browser, Action: BrowserActionFill, Key: access.KeyBrowserUse},
+	{Tool: Browser, Action: BrowserActionPress, Key: access.KeyBrowserUse},
+	{Tool: Browser, Action: BrowserActionScroll, Key: access.KeyBrowserUse},
+	{Tool: Browser, Action: BrowserActionWaitFor, Key: access.KeyBrowserUse},
+	{Tool: Browser, Action: BrowserActionUpload, Key: access.KeyBrowserUse},
+	{Tool: Browser, Action: BrowserActionDownload, Key: access.KeyBrowserUse},
+	{Tool: Browser, Action: BrowserActionScreenshot, Key: access.KeyBrowserUse},
+	{Tool: Browser, Action: BrowserActionGetState, Key: access.KeyBrowserUse},
+	{Tool: Browser, Action: BrowserActionResume, Key: access.KeyBrowserUse},
+	{Tool: Browser, Action: BrowserActionRelease, Key: access.KeyBrowserUse},
+	{Tool: Browser, Action: BrowserActionClose, Key: access.KeyBrowserUse},
 }
 
 // ToolPermissionManifest returns a copy of the runtime tool permission map.
@@ -291,6 +313,7 @@ func knownToolActions() map[string][]string {
 		Report:        {""},
 		Ask:           {""},
 		Sandbox:       append([]string(nil), sandboxActions...),
+		Browser:       append([]string(nil), browserActions...),
 	}
 }
 

@@ -527,6 +527,9 @@ const CURRENT_PERMISSIONS: Record<string, PermissionScope> = {
   "device.manage": "tenant",
   "sandbox.read": "tenant",
   "sandbox.manage": "tenant",
+  // Model-facing browser tool (change keel-model-browser-tool): one tenant-level
+  // key covers every closed BrowserPort action; the fixture's owner holds it.
+  "browser.use": "tenant",
 };
 
 const fixtureScopeRank = (scope: PermissionScope): number =>

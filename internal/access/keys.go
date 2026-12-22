@@ -139,6 +139,15 @@ const (
 	// action like decision.ask, never implied by media.invoke/model.invoke.
 	KeyVisionGround = "vision.ground"
 
+	// KeyBrowserUse is the model-facing `browser` tool (change
+	// keel-model-browser-tool). It drives a real logged-in browser profile:
+	// navigation, form fills and uploads/downloads are side effects, and read
+	// commands require an open lease on that profile, so one key covers all 15
+	// BrowserPort commands. It is tenant-level (the profile binding is derived
+	// from the trusted account principal, not a Keel resource with relation
+	// tuples) and high risk.
+	KeyBrowserUse = "browser.use"
+
 	// Secrets. Reads are split so metadata can be shown without exposing the
 	// value; there is no coarse secret.read that would include both.
 	KeySecretReadMetadata = "secret.read.metadata"
@@ -403,6 +412,10 @@ var keyCatalog = []KeySpec{
 	key(KeyApprovalWrite, "Request human approvals", RiskHigh, RelationEditor, resourceScopes...),
 	key(KeyDecisionAsk, "Ask decision models", RiskHigh, RelationViewer, resourceScopes...),
 	key(KeyVisionGround, "Ground visual targets", RiskHigh, RelationViewer, resourceScopes...),
+	// The model-facing browser tool (change keel-model-browser-tool): the
+	// profile binding is account-scoped by trusted context, not a resource
+	// relation, so the key is tenant-level like mcp.use/sandbox.run.
+	key(KeyBrowserUse, "Use the browser", RiskHigh, RelationNone, tenantScopes...),
 
 	// Secrets.
 	key(KeySecretReadMetadata, "Read secret metadata", RiskNormal, RelationNone, tenantScopes...),

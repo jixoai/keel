@@ -138,6 +138,63 @@ func TestBuiltinTenantAdminIsTenantScoped(t *testing.T) {
 	}
 }
 
+// TestBrowserUseKeyAndPresetGrants pins the model-facing browser key (change
+// keel-model-browser-tool): high risk, tenant-level (no relation, tenant/all
+// scopes). super-admin/tenant-admin inherit it through allKeysAt; bot-operator
+// holds an explicit tenant-scope grant; viewer and auditor stay default-deny.
+func TestBrowserUseKeyAndPresetGrants(t *testing.T) {
+	spec, ok := Lookup(KeyBrowserUse)
+	if !ok {
+		t.Fatalf("key %q is missing from the registry", KeyBrowserUse)
+	}
+	if spec.Domain != "browser" {
+		t.Fatalf("key %q domain = %q, want browser", spec.Key, spec.Domain)
+	}
+	if spec.Risk != RiskHigh {
+		t.Fatalf("key %q risk = %q, want high", spec.Key, spec.Risk)
+	}
+	if spec.RequiresRelation() {
+		t.Fatalf("key %q declares relation %q; browser.use is tenant-level", spec.Key, spec.Relation)
+	}
+	if !spec.AllowsScope(ScopeTenant) || !spec.AllowsScope(ScopeAll) {
+		t.Fatalf("key %q scopes = %v, want tenant and all", spec.Key, spec.AllowedScopes)
+	}
+	for _, scope := range []Scope{ScopeOwn, ScopeTeam} {
+		if spec.AllowsScope(scope) {
+			t.Fatalf("key %q allows scope %q; a tenant-level key cannot be granted per resource", spec.Key, scope)
+		}
+	}
+
+	heldBy := func(presetName string) map[string]Scope {
+		preset, ok := LookupBuiltinGroup(presetName)
+		if !ok {
+			t.Fatalf("%s preset missing", presetName)
+		}
+		held := make(map[string]Scope, len(preset.Grants))
+		for _, grant := range preset.Grants {
+			held[grant.Key] = grant.Scope
+		}
+		return held
+	}
+	if scope, ok := heldBy("super-admin")[KeyBrowserUse]; !ok || scope != ScopeAll {
+		t.Fatalf("super-admin browser.use = %q (held=%v), want all", scope, ok)
+	}
+	if scope, ok := heldBy("tenant-admin")[KeyBrowserUse]; !ok || scope != ScopeTenant {
+		t.Fatalf("tenant-admin browser.use = %q (held=%v), want tenant", scope, ok)
+	}
+	if scope, ok := heldBy("bot-operator")[KeyBrowserUse]; !ok || scope != ScopeTenant {
+		t.Fatalf("bot-operator browser.use = %q (held=%v), want tenant", scope, ok)
+	}
+	for _, preset := range []string{"viewer", "auditor"} {
+		if _, ok := heldBy(preset)[KeyBrowserUse]; ok {
+			t.Fatalf("%s must not hold browser.use by default", preset)
+		}
+	}
+	if err := SelfCheck(); err != nil {
+		t.Fatalf("SelfCheck: %v", err)
+	}
+}
+
 func TestBuiltinGroupIDsAreDeterministicPerTenant(t *testing.T) {
 	first := BuiltinGroupID(tenantOne, "viewer")
 	second := BuiltinGroupID(tenantOne, "viewer")
