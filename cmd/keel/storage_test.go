@@ -485,6 +485,11 @@ func TestStorageBindFlagsKeepWorking(t *testing.T) {
 	})
 	t.Run("existing form still accepted", func(t *testing.T) {
 		storageCLIProject(t)
+		// Isolate the working directory and global config so the "." project
+		// lookup never resolves a developer's ~/.keel config or writes a
+		// .keel/storage-identity.json anchor into the source tree.
+		t.Chdir(t.TempDir())
+		t.Setenv("KEEL_HOME", t.TempDir())
 		code, _, stderr := storageCLIRun("bind", "board", "team-local", "--project", ".")
 		// "." is not this project's root, so the load fails, but the splitter
 		// must have kept the pair together and the positionals intact.

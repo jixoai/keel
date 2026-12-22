@@ -52,7 +52,7 @@ adapter 5.1/5.2 and journal HTTP read routes are not (see S5). S1 can land
 dark (model tool not yet wired) with the mock adapter for tests and production
 fail-closed.
 
-- [ ] S1.1 Factor the execute -> normalize -> journal -> audit -> lease-audit
+- [x] S1.1 Factor the execute -> normalize -> journal -> audit -> lease-audit
       pipeline out of `internal/browserport/wire.go:172-326` into a shared
       host executor (`internal/browserport/executor.go` or equivalent) used by
       both the wire handler and the model path, preserving exact semantics:
@@ -66,7 +66,12 @@ fail-closed.
       it as a journal token (`journal.go:302-304,612-614`, <=128 chars) and
       uses the same value for the command audit row and any unknown-outcome
       journal row.
-- [ ] S1.2 Build a host BrowserPort runtime in `cmd/keel` (`browser_port.go`
+      Evidence: `internal/browserport/executor.go` (`Executor.Execute`,
+      `Executor.ExecuteModel`, `Executor.Heartbeat`, `SweepLeaseAudits`); the
+      wire delegates through `WireOptions.Executor` while keeping its
+      secret/envelope/loopback/request validation; `internal/browserport`
+      tests green.
+- [x] S1.2 Build a host BrowserPort runtime in `cmd/keel` (`browser_port.go`
       or a new `browser_tool.go`) from the core store's auditor + journal +
       adapter, independent of the sidecar wire audience/secret. Keep adapter
       selection fail-closed/mock-dev-only (`cmd/keel/browser_port.go:179-195`);
@@ -83,15 +88,43 @@ fail-closed.
       (`conformance.go:512-514,553-558` does not guarantee it); if the host
       cannot renew before expiry, let the call return `lease_lost`. Keep the
       existing wire route/auth/secret behavior unchanged.
-- [ ] S1.3 Add a `BrowserBindingResolver` seam with the canonical default:
+      Evidence: `browserPortRuntime` in `cmd/keel/browser_port.go` (built in
+      `newPluginSurface` whenever `BrowserPortAudit` is wired; shares the one
+      selected adapter and executor with the wire via
+      `newBrowserPortWiringWithExecutor`; the single
+      `startBrowserPortLeaseSweep` covers both surfaces); default 30 s
+      `needs_human` renewal ticker in `internal/browserport/executor.go` with
+      `StopRenewal`/`StopSessionRenewals`/`Close` and stop on
+      resume/release/close, `lease_lost`/`policy_denied`, timeout/cancel, the
+      60 min bound and host close; production without mock returns typed
+      `adapter_unavailable` for all 15 commands.
+- [x] S1.3 Add a `BrowserBindingResolver` seam with the canonical default:
       profile key `default`, `accountRef = "keel-account:" +
       accountId`, `profileRef = "keel-profile:" + accountId + ":default"`.
       Resolution reads only the trusted principal (never model args, headers
       or query parameters). Adapter owns the opaque-ref-to-profile mapping.
-- [ ] S1.4 Regression tests: existing wire auth/loopback/secret/envelope/
+      Evidence: `internal/browserport/binding.go` (`BindingPrincipal`,
+      `BrowserBinding`, `BrowserBindingResolver`,
+      `DefaultBrowserBindingResolver`) and `browserPortRuntime.ResolveBinding`;
+      tests in `internal/browserport/executor_test.go` and
+      `cmd/keel/browser_port_runtime_test.go`.
+- [x] S1.4 Regression tests: existing wire auth/loopback/secret/envelope/
       lease/audit tests stay green against the shared executor; a wire call and
       a model-path call produce equivalent audit/journal rows; unarmed host
       still leaves the wire route on the normal edge (fail closed).
+      Evidence: `internal/browserport/executor_test.go`
+      (`TestWireAndModelPathProduceEquivalentAuditAndJournalRows`,
+      `TestExecutorValidatesRequestIDBeforeDispatch`,
+      `TestExecutorRenewsPendingNeedsHumanLeaseThroughHeartbeat`, stop cases for
+      release/close/lease_lost/run termination/max lifetime,
+      `TestExecutorDoesNotRenewOrdinaryOrIdleLease`), existing `wire*_test.go`
+      green; `cmd/keel/browser_port_runtime_test.go`
+      (`TestBrowserPortHostRuntimeIsIndependentOfTheWire` pins the unarmed
+      edge, `TestBrowserPortHostRuntimeFailsClosedWithoutMock` over all
+      commands, binding and renewal Close tests). Also isolated the existing
+      `TestStorageBindFlagsKeepWorking` fixture with `t.Chdir`/`KEEL_HOME` so
+      `go test ./cmd/keel/...` never writes `.keel/storage-identity.json` into
+      the source tree.
 
 ## S2. Tool surface, permission key and model backend
 

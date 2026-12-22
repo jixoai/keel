@@ -2158,6 +2158,9 @@ type productLayer struct {
 	// browserPort is the v1 BrowserPort wire handler; nil when trusted context
 	// is unarmed and the route stays on the normal auth edge.
 	browserPort *browserPortWiring
+	// browserPortHost is the host BrowserPort runtime shared by the wire and
+	// the future model path.
+	browserPortHost *browserPortRuntime
 	// superagent is the assembled queue, nil when the deployment does not run
 	// one. serve attaches the board mirror/command bridge through it.
 	superagent harnessapi.SuperagentService
@@ -3165,6 +3168,7 @@ func newProductLayer(ctx context.Context, st *store.Store, hub *httpapi.Hub, ker
 		api:                api,
 		auth:               auth,
 		browserPort:        surface.browserPort,
+		browserPortHost:    surface.browserPortHost,
 		access:             accessBridge,
 		servicePlugins:     servicePlugins,
 		superagent:         superagentService,
@@ -3181,7 +3185,12 @@ func newProductLayer(ctx context.Context, st *store.Store, hub *httpapi.Hub, ker
 		func(ctx context.Context) { triggers.CloseContext(ctx) },
 		func(ctx context.Context) { decisions.CloseContext(ctx) },
 		func(ctx context.Context) { hooks.CloseContext(ctx) },
-		func(context.Context) { surface.stopBrowserPortSweep() },
+		func(context.Context) {
+			surface.stopBrowserPortSweep()
+			if surface.browserPortHost != nil {
+				surface.browserPortHost.Close()
+			}
+		},
 	}
 	// productLayer.close owns the reverse unload and the namespace handle from
 	// here on.
@@ -3266,8 +3275,12 @@ type pluginSurface struct {
 	// browserPort is the v1 wire surface. It shares the sidecar verifier and its
 	// nonce registry; nil when trusted context is unarmed.
 	browserPort *browserPortWiring
+	// browserPortHost is the host BrowserPort runtime (adapter + auditor +
+	// journal + shared executor), independent of the sidecar wire route. It is
+	// nil only when no BrowserPort audit ledger is wired.
+	browserPortHost *browserPortRuntime
 	// stopBrowserPortSweep stops the idle lease-expiry audit ticker; nil when
-	// no BrowserPort route is armed.
+	// no BrowserPort surface is armed.
 	stopBrowserPortSweep func()
 	// networkBridge is the platform's plugin HTTP surface registry (change
 	// keel-plugin-network-bridge); nil when the deployment switch is off.
@@ -3417,6 +3430,28 @@ func newPluginSurface(ctx context.Context, rt *servicehost.Runtime, persistence 
 	if trusted != nil && persistence == nil {
 		log.Warn("plugin trusted context is unarmed: no durable plugin audit store is wired")
 		trusted = nil
+	}
+	// The host BrowserPort runtime is independent of the sidecar wire route: it
+	// is built from the core store's auditor, journal and selected adapter
+	// whenever the audit ledger is wired, so the model path can run without a
+	// sidecar audience/secret. Adapter selection stays fail-closed/mock-dev-only.
+	// Select the adapter once so the wire and the host runtime share one port
+	// (one lease registry and one lease-event queue when the mock is enabled).
+	browserPortSelected := browserPortAdapter(opts.BrowserPortMock)
+	browserPortSelectedName := browserPortAdapterName(opts.BrowserPortMock)
+	var browserPortHost *browserPortRuntime
+	if opts.BrowserPortAudit != nil {
+		hostRuntime, runtimeErr := newBrowserPortRuntime(browserPortRuntimeOptions{
+			Port:    browserPortSelected,
+			Audit:   opts.BrowserPortAudit,
+			Journal: opts.BrowserPortJournal,
+			Adapter: browserPortSelectedName,
+			Logger:  log,
+		})
+		if runtimeErr != nil {
+			return nil, fmt.Errorf("browser port runtime: %w", runtimeErr)
+		}
+		browserPortHost = hostRuntime
 	}
 	var callback *pluginContextCallback
 	hostEnv := map[string]string{}
@@ -3759,7 +3794,11 @@ func newPluginSurface(ctx context.Context, rt *servicehost.Runtime, persistence 
 		if opts.BrowserPortJournal != nil {
 			opts.BrowserPortJournal.SetAuditor(opts.BrowserPortAudit)
 		}
-		browserPort, err = newBrowserPortWiringWithSecret(trusted.Verifier, browserPortAdapter(opts.BrowserPortMock), audience, browserPortSecret, opts.BrowserPortAudit, opts.BrowserPortJournal, browserPortAdapterName(opts.BrowserPortMock), log)
+		var sharedExecutor *browserport.Executor
+		if browserPortHost != nil {
+			sharedExecutor = browserPortHost.executor
+		}
+		browserPort, err = newBrowserPortWiringWithExecutor(trusted.Verifier, browserPortSelected, audience, browserPortSecret, opts.BrowserPortAudit, opts.BrowserPortJournal, browserPortSelectedName, log, sharedExecutor)
 		if err != nil {
 			return nil, fmt.Errorf("browser port wire: %w", err)
 		}
@@ -3769,10 +3808,19 @@ func newPluginSurface(ctx context.Context, rt *servicehost.Runtime, persistence 
 			"tool", audience.Tool,
 			"mock", opts.BrowserPortMock)
 	}
-	stopBrowserPortSweep := startBrowserPortLeaseSweep(browserPort, log)
+	// One idle lease sweep covers both surfaces: when the runtime exists it
+	// shares the wire's executor (or is the only surface when no sidecar route
+	// is armed); without a runtime only a test-wired bare wire is swept.
+	var sweeper browserPortLeaseSweeper
+	if browserPortHost != nil {
+		sweeper = browserPortHost
+	} else if browserPort != nil {
+		sweeper = browserPort
+	}
+	stopBrowserPortSweep := startBrowserPortLeaseSweep(sweeper, log)
 	surface := &pluginSurface{manager: manager, toolIndex: toolIndex, runtime: plugins, callback: callback,
-		projectRoot: projectRoots, browserPort: browserPort, networkBridge: networkBridgeRegistry,
-		stopBrowserPortSweep: stopBrowserPortSweep}
+		projectRoot: projectRoots, browserPort: browserPort, browserPortHost: browserPortHost,
+		networkBridge: networkBridgeRegistry, stopBrowserPortSweep: stopBrowserPortSweep}
 	// The product layer owns the listeners and the live plugin runtime from here;
 	// the deferred cleanup is for the error paths above.
 	pluginsBooted = false

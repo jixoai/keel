@@ -140,6 +140,13 @@ func newBrowserPortWiring(verifier *plugincontext.Verifier, port browserport.Por
 // the environment must carry the same value; generating another one here would
 // leave the sidecar with a stale secret and turn every call into a 401.
 func newBrowserPortWiringWithSecret(verifier *plugincontext.Verifier, port browserport.Port, audience plugincontext.Audience, secret string, audit *browserport.Auditor, journal *browserport.Journal, adapter string, logger *slog.Logger) (*browserPortWiring, error) {
+	return newBrowserPortWiringWithExecutor(verifier, port, audience, secret, audit, journal, adapter, logger, nil)
+}
+
+// newBrowserPortWiringWithExecutor builds the wire handler over an optional
+// shared executor. Production passes the host runtime's executor so the wire
+// and model paths share one adapter, audit writer, journal and lease drain.
+func newBrowserPortWiringWithExecutor(verifier *plugincontext.Verifier, port browserport.Port, audience plugincontext.Audience, secret string, audit *browserport.Auditor, journal *browserport.Journal, adapter string, logger *slog.Logger, executor *browserport.Executor) (*browserPortWiring, error) {
 	if verifier == nil {
 		return nil, errors.New("browser port: an envelope verifier is required")
 	}
@@ -161,6 +168,7 @@ func newBrowserPortWiringWithSecret(verifier *plugincontext.Verifier, port brows
 		}
 	}
 	wire, err := browserport.NewWire(browserport.WireOptions{
+		Executor: executor,
 		Port:     port,
 		Secret:   []byte(secret),
 		Verifier: verifier,
@@ -217,10 +225,142 @@ func newBrowserPortJournal(core *store.Store) (*browserport.Journal, error) {
 	return browserport.NewJournal(browserportstoreadapter.New(core), 0)
 }
 
+// browserPortRuntime is the host BrowserPort runtime (change
+// keel-model-browser-tool, S1.2). It is built from the core store's auditor,
+// journal and selected adapter and is independent of the sidecar wire
+// audience/secret: the wire route stays unarmed when no sidecar declares it,
+// while the model path (S2) can still execute through this runtime. It owns the
+// shared executor, the host-side human-renewal lifecycle and the lease audit
+// drain.
+type browserPortRuntime struct {
+	port     browserport.Port
+	audit    *browserport.Auditor
+	journal  *browserport.Journal
+	executor *browserport.Executor
+	adapter  string
+	resolver browserport.BrowserBindingResolver
+	log      *slog.Logger
+}
+
+// browserPortRuntimeOptions wires one host runtime. Port and Audit are
+// mandatory; Journal may be nil only for test wiring, in which case an
+// unknown_outcome is refused fail-closed by the executor.
+type browserPortRuntimeOptions struct {
+	Port     browserport.Port
+	Audit    *browserport.Auditor
+	Journal  *browserport.Journal
+	Adapter  string
+	Logger   *slog.Logger
+	Resolver browserport.BrowserBindingResolver
+	// Now and HumanRenewalInterval are test seams; nil/<=0 select the
+	// production clock and the 30 s renewal ticker.
+	Now                  func() time.Time
+	HumanRenewalInterval time.Duration
+}
+
+// newBrowserPortRuntime validates the wiring and returns the host runtime. A
+// stateful adapter must expose lease expiry/lost events so natural expiry is
+// audited; the stateless fail-closed adapter is the only exception.
+func newBrowserPortRuntime(opts browserPortRuntimeOptions) (*browserPortRuntime, error) {
+	if opts.Port == nil {
+		return nil, errors.New("browser port runtime: an adapter is required")
+	}
+	if opts.Audit == nil {
+		return nil, errors.New("browser port runtime: an audit writer is required")
+	}
+	if _, stateless := opts.Port.(browserPortUnavailable); !stateless {
+		if _, ok := opts.Port.(browserport.LeaseEventDrainer); !ok {
+			return nil, fmt.Errorf("browser port runtime: adapter %q must expose lease expiry/lost events for audit", opts.Adapter)
+		}
+	}
+	executor, err := browserport.NewExecutor(browserport.ExecutorOptions{
+		Port:                 opts.Port,
+		Audit:                opts.Audit,
+		Journal:              opts.Journal,
+		Adapter:              opts.Adapter,
+		Logger:               opts.Logger,
+		Now:                  opts.Now,
+		HumanRenewalInterval: opts.HumanRenewalInterval,
+	})
+	if err != nil {
+		return nil, err
+	}
+	resolver := opts.Resolver
+	if resolver == nil {
+		resolver = browserport.DefaultBrowserBindingResolver{}
+	}
+	return &browserPortRuntime{
+		port:     opts.Port,
+		audit:    opts.Audit,
+		journal:  opts.Journal,
+		executor: executor,
+		adapter:  opts.Adapter,
+		resolver: resolver,
+		log:      opts.Logger,
+	}, nil
+}
+
+// ExecuteModel runs one model-path command through the shared host executor.
+// The caller supplies the host-derived requestId; authentication and identity
+// derivation stay outside the runtime.
+func (r *browserPortRuntime) ExecuteModel(ctx context.Context, request browserport.Request, requestID string) browserport.Execution {
+	if r == nil || r.executor == nil {
+		return browserport.Execution{Err: &browserport.Error{
+			Code:      browserport.CodeAdapterUnavailable,
+			Message:   "the browser port runtime is not wired",
+			Retryable: false,
+		}}
+	}
+	return r.executor.ExecuteModel(ctx, request, requestID)
+}
+
+// SweepLeaseAudits flushes adapter-observed expiry/lost transitions for the
+// model path as well as the wire path.
+func (r *browserPortRuntime) SweepLeaseAudits(ctx context.Context) error {
+	if r == nil || r.executor == nil {
+		return nil
+	}
+	return r.executor.SweepLeaseAudits(ctx)
+}
+
+// ResolveBinding resolves the trusted principal's browser binding through the
+// configured resolver (the canonical default unless a product override was
+// supplied). Request data is never consulted.
+func (r *browserPortRuntime) ResolveBinding(ctx context.Context, principal browserport.BindingPrincipal) (browserport.BrowserBinding, error) {
+	resolver := browserport.BrowserBindingResolver(browserport.DefaultBrowserBindingResolver{})
+	if r != nil && r.resolver != nil {
+		resolver = r.resolver
+	}
+	return resolver.Resolve(ctx, principal)
+}
+
+// StopSessionRenewals stops pending needs_human renewal for one trusted
+// session, for run/session termination.
+func (r *browserPortRuntime) StopSessionRenewals(tenantID, sessionID string) {
+	if r == nil || r.executor == nil {
+		return
+	}
+	r.executor.StopSessionRenewals(tenantID, sessionID)
+}
+
+// Close stops every pending needs_human renewal. The host close path calls it.
+func (r *browserPortRuntime) Close() {
+	if r == nil || r.executor == nil {
+		return
+	}
+	r.executor.Close()
+}
+
 // browserPortLeaseSweepInterval bounds how long a naturally expired lease can
 // stay unaudited when no command arrives. The wire also drains after every
 // command/control call, so this is the idle-path upper bound, not the only path.
 const browserPortLeaseSweepInterval = 30 * time.Second
+
+// browserPortLeaseSweeper is implemented by both the wire handler and the host
+// runtime; the idle sweep drains whichever one owns the shared adapter.
+type browserPortLeaseSweeper interface {
+	SweepLeaseAudits(ctx context.Context) error
+}
 
 // SweepLeaseAudits flushes adapter-observed expiry/lost transitions. The host
 // scheduler calls it; tests and the sweeper use the same path as the wire.
@@ -232,9 +372,9 @@ func (w *browserPortWiring) SweepLeaseAudits(ctx context.Context) error {
 }
 
 // startBrowserPortLeaseSweep runs the idle-path lease audit sweep until the
-// returned stop function is called. A nil wiring is a no-op.
-func startBrowserPortLeaseSweep(wiring *browserPortWiring, logger *slog.Logger) func() {
-	if wiring == nil || wiring.wire == nil {
+// returned stop function is called. A nil sweeper is a no-op.
+func startBrowserPortLeaseSweep(sweeper browserPortLeaseSweeper, logger *slog.Logger) func() {
+	if sweeper == nil {
 		return func() {}
 	}
 	ctx, cancel := context.WithCancel(context.Background())
@@ -249,7 +389,7 @@ func startBrowserPortLeaseSweep(wiring *browserPortWiring, logger *slog.Logger) 
 				return
 			case <-ticker.C:
 				sweepCtx, sweepCancel := context.WithTimeout(context.Background(), browserport.AuditWriteTimeout)
-				err := wiring.SweepLeaseAudits(sweepCtx)
+				err := sweeper.SweepLeaseAudits(sweepCtx)
 				sweepCancel()
 				if err != nil && logger != nil {
 					logger.Error("browser port lease audit sweep failed", "err", err)

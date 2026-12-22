@@ -247,11 +247,14 @@ func TestWireLeaseDrainKeepsEventsAfterFailure(t *testing.T) {
 		t.Fatal(err)
 	}
 	var logs bytes.Buffer
-	wire := &Wire{
-		port: port, audit: auditor, adapter: "test",
-		log: slog.New(slog.NewTextHandler(&logs, nil)),
+	executor, err := NewExecutor(ExecutorOptions{
+		Port: port, Audit: auditor, Adapter: "test",
+		Logger: slog.New(slog.NewTextHandler(&logs, nil)),
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
-	if err := wire.drainLeaseAudits(context.Background()); err == nil {
+	if err := executor.SweepLeaseAudits(context.Background()); err == nil {
 		t.Fatal("drain succeeded despite the injected audit failure")
 	}
 	if got := store.Events(); len(got) != 1 || got[0].LeaseID != "lease-1" {
@@ -267,7 +270,7 @@ func TestWireLeaseDrainKeepsEventsAfterFailure(t *testing.T) {
 	}
 
 	store.SetFailAt(0)
-	if err := wire.drainLeaseAudits(context.Background()); err != nil {
+	if err := executor.SweepLeaseAudits(context.Background()); err != nil {
 		t.Fatalf("drain after recovery: %v", err)
 	}
 	if got := store.Events(); len(got) != 3 ||
