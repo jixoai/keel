@@ -268,6 +268,15 @@ type MCPOAuthPending struct {
 // StartMCPOAuthPending supersedes the server's active pending steps and inserts
 // this one. A per-(tenant, server) transaction advisory lock serializes
 // concurrent starts, and a partial unique index allows at most one active row.
+//
+// On PostgreSQL the whole transaction is replayed on a transient concurrency
+// failure (deadlock, serialization failure, lock unavailable, statement
+// timeout) with the same bounded budget and backoff as UpsertNotificationDevice:
+// 4 attempts, 10+attempt*20ms, context cancellation returns immediately. Replay
+// is safe because the transaction is all-or-nothing: an aborted attempt rolls
+// back both the supersede and the insert, so the next attempt starts from the
+// same committed state. SQLite does not retry here; its write coordinator
+// queues concurrent writers instead.
 func (s *Store) StartMCPOAuthPending(ctx context.Context, pending MCPOAuthPending) error {
 	if pending.State == "" || pending.CodeVerifier == "" || pending.RedirectURL == "" {
 		return errors.New("store: MCP OAuth pending needs state, verifier, and redirect URI")
@@ -275,6 +284,15 @@ func (s *Store) StartMCPOAuthPending(ctx context.Context, pending MCPOAuthPendin
 	if s.sqlite != nil {
 		return s.sqlite.startMCPOAuthPending(ctx, pending)
 	}
+	return retryMCPOAuthPending(ctx, func() error {
+		return s.startMCPOAuthPendingOnce(ctx, pending)
+	})
+}
+
+// startMCPOAuthPendingOnce is one StartMCPOAuthPending attempt. Each attempt
+// begins a fresh transaction, so a transient rollback cannot leak state into
+// the replay.
+func (s *Store) startMCPOAuthPendingOnce(ctx context.Context, pending MCPOAuthPending) error {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return fmt.Errorf("store: pending begin: %w", err)
@@ -301,6 +319,53 @@ func (s *Store) StartMCPOAuthPending(ctx context.Context, pending MCPOAuthPendin
 		return fmt.Errorf("store: pending commit: %w", err)
 	}
 	return nil
+}
+
+// mcpOAuthPendingRetryAttempts mirrors the notification-device retry budget:
+// concurrent prune/supersede traffic on mcp_oauth_pending aborts one loser with
+// a deadlock (40P01) or, under sustained lock waits, the 5s statement timeout
+// (57014); both are safe to replay here.
+const mcpOAuthPendingRetryAttempts = 4
+
+// mcpOAuthPendingRetryable reports the transient failures of the pending
+// housekeeping statements. The adapter normalizes 40P01/40001/55P03 to
+// storage.ErrTransient; 57014 stays unclassified in the adapter because a slow
+// query elsewhere must not be replayed blindly, but here every attempt is an
+// idempotent DELETE or an all-or-nothing supersede+insert transaction, so a
+// statement timeout belongs to the same contention class.
+func mcpOAuthPendingRetryable(err error) bool {
+	if isRetryableTx(err) {
+		return true
+	}
+	return pgadapter.SQLState(err) == "57014"
+}
+
+// retryMCPOAuthPending runs one idempotent pending-operation attempt with the
+// bounded transient-retry budget used by UpsertNotificationDevice: 4 attempts
+// with a 10+attempt*20ms backoff, returning immediately on a non-transient
+// failure or when ctx is done. The worst-case wall clock is bounded by the
+// caller's context; the 5s statement timeout is the per-attempt ceiling.
+func retryMCPOAuthPending(ctx context.Context, fn func() error) error {
+	var lastErr error
+	for attempt := 0; attempt < mcpOAuthPendingRetryAttempts; attempt++ {
+		err := fn()
+		if err == nil {
+			return nil
+		}
+		lastErr = err
+		if !mcpOAuthPendingRetryable(err) {
+			return err
+		}
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(time.Duration(10+attempt*20) * time.Millisecond):
+		}
+	}
+	return lastErr
 }
 
 func scanPending(row storage.Row) (MCPOAuthPending, error) {
@@ -384,6 +449,13 @@ func (s *Store) ConsumeMCPOAuthPending(ctx context.Context, tenantID uuid.UUID, 
 //
 // This is housekeeping, not authentication: pruning a consumed row only loses
 // the audit of the browser step; credentials live in mcp_oauth_credentials.
+//
+// On PostgreSQL the DELETE is idempotent and retried on a bounded transient
+// budget (4 attempts, 10+attempt*20ms, matching UpsertNotificationDevice) so
+// concurrent DELETE scans and pending starts that abort each other with 40P01
+// or 57014 replay instead of failing a sweep (issue #580). An unexpired,
+// unconsumed row is never a deletion target, so a replay cannot remove it.
+// SQLite does not retry; its write coordinator serializes writers.
 func (s *Store) PruneMCPOAuthPending(ctx context.Context, before time.Time) (int64, error) {
 	if before.IsZero() {
 		before = time.Now()
@@ -391,13 +463,21 @@ func (s *Store) PruneMCPOAuthPending(ctx context.Context, before time.Time) (int
 	if s.sqlite != nil {
 		return s.sqlite.pruneMCPOAuthPending(ctx, before)
 	}
-	tag, err := s.pool.Exec(ctx,
-		`DELETE FROM mcp_oauth_pending
-		 WHERE (consumed_at IS NOT NULL AND consumed_at <= $1) OR expires_at <= $1`, before)
+	var removed int64
+	err := retryMCPOAuthPending(ctx, func() error {
+		tag, err := s.pool.Exec(ctx,
+			`DELETE FROM mcp_oauth_pending
+			 WHERE (consumed_at IS NOT NULL AND consumed_at <= $1) OR expires_at <= $1`, before)
+		if err != nil {
+			return fmt.Errorf("store: prune MCP OAuth pending: %w", err)
+		}
+		removed = tag.RowsAffected()
+		return nil
+	})
 	if err != nil {
-		return 0, fmt.Errorf("store: prune MCP OAuth pending: %w", err)
+		return 0, err
 	}
-	return tag.RowsAffected(), nil
+	return removed, nil
 }
 
 // WithMCPOAuthRefreshLock runs fn while holding the (tenant, server) refresh
