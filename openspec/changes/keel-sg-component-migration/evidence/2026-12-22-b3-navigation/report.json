@@ -4,7 +4,7 @@
   "ownerRule": "Pinned sg-v1.11.1 consumed as-is; no Keel surface/ink/geometry/radius/shadow override; layout-only wrappers only (Owner 2026-12-19).",
   "generatedAt": "2026-12-22T01:56:29.624Z",
   "codeCommit": "65a1b34b4ca27b8955118c2b165b963aaecb776f",
-  "headCommit": "evidence-head",
+  "headCommit": "3d300d1ee4cb0dc08db715cc34d59da8f51cad03",
   "baseCommit": "9f830f78a87353dc2cc07a48f2c6e0927e25b2ed",
   "diffBaseCommit": "9f830f78",
   "sourceDirtyAtCapture": [],
@@ -32972,7 +32972,7 @@
   ],
   "coverage": {
     "codeCommit": "65a1b34b4ca27b8955118c2b165b963aaecb776f",
-    "headCommit": "evidence-head",
+    "headCommit": "3d300d1ee4cb0dc08db715cc34d59da8f51cad03",
     "baseCommit": "9f830f78a87353dc2cc07a48f2c6e0927e25b2ed",
     "sourceDirtyAtCapture": [],
     "builds": {
