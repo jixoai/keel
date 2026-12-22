@@ -342,9 +342,10 @@ func mcpOAuthPendingRetryable(err error) bool {
 
 // retryMCPOAuthPending runs one idempotent pending-operation attempt with the
 // bounded transient-retry budget used by UpsertNotificationDevice: 4 attempts
-// with a 10+attempt*20ms backoff, returning immediately on a non-transient
-// failure or when ctx is done. The worst-case wall clock is bounded by the
-// caller's context; the 5s statement timeout is the per-attempt ceiling.
+// with a 10+attempt*20ms backoff between attempts (no wait after the final
+// failure), returning immediately on a non-transient failure or when ctx is
+// done. The worst-case wall clock is bounded by the caller's context; the 5s
+// statement timeout is the per-attempt ceiling.
 func retryMCPOAuthPending(ctx context.Context, fn func() error) error {
 	var lastErr error
 	for attempt := 0; attempt < mcpOAuthPendingRetryAttempts; attempt++ {
@@ -358,6 +359,9 @@ func retryMCPOAuthPending(ctx context.Context, fn func() error) error {
 		}
 		if ctx.Err() != nil {
 			return ctx.Err()
+		}
+		if attempt == mcpOAuthPendingRetryAttempts-1 {
+			break
 		}
 		select {
 		case <-ctx.Done():

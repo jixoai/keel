@@ -17,8 +17,8 @@
   成功尝试的 `RowsAffected` 原样返回，失败返回 `0, err`。
 - [x] 2.2 `StartMCPOAuthPending`（PG 路径）拆出 `startMCPOAuthPendingOnce`，整事务重放
   （每次新 `Begin`，保留 advisory xact lock、supersede、insert、commit 顺序）。
-- [x] 2.3 `retryMCPOAuthPending`：4 次尝试、`10+attempt*20ms` 退避、`ctx.Done()` 返回
-  `ctx.Err()`；可重试 = `isRetryableTx`（40P01/40001/55P03）+ `57014`；非 transient 立即返回。
+- [x] 2.3 `retryMCPOAuthPending`：4 次尝试、`10+attempt*20ms` 退避（最后一次失败后不再等待）、
+  `ctx.Done()` 返回 `ctx.Err()`；可重试 = `isRetryableTx`（40P01/40001/55P03）+ `57014`；非 transient 立即返回。
 - [x] 2.4 SQLite 路径不变；`pgadapter` 分类不变。
 - [x] 2.5 函数注释写明重试预算、范式来源与可重放理由。
 
@@ -30,12 +30,14 @@
   `TestMCPOAuthPendingRetryHonorsCancellation`、
   `TestMCPOAuthPendingPruneReplaysTransientFailure`、
   `TestMCPOAuthPendingStartReplaysWholeTransaction`、
+  `TestMCPOAuthPendingStartReplaysBeginFailure`（E2 复核补充）、
   `TestMCPOAuthPendingStartDoesNotRetryPermanentFailure`。
 - [x] 3.2 修复后 PG 18 `-run 'TestMCPOAuthPending' -count=50 -v`：0 失败（50/50 PASS）。
 - [x] 3.3 PG 18 全量 `go test -tags pgtest ./internal/store`：PASS。
 - [x] 3.4 `go test ./internal/store/... ./internal/mcp/oauth/...`：PASS；
   `go vet ./internal/store/...`、`gofmt`、`git diff --check` 通过。
 - [x] 3.5 PR 引用 #580，正文贴修复前后 `-count=50` 与全量 pgtest 输出摘要；独立复核另行安排。
+- [x] 3.6 `openspec validate keel-mcp-oauth-deadlock-retry --strict` 通过（Requirement 拆分后两条均 ≤500 字符，exit 0）。
 
 ## Review gates
 

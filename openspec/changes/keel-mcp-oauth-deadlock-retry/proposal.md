@@ -29,7 +29,10 @@ PR #576 的 gates 还出现过一次 `57014`（statement timeout）。
   `RowsAffected`；`StartMCPOAuthPending` 每次重试从全新事务开始，保留
   advisory xact lock、one-active 部分唯一索引与既有返回值/错误文案。
 - 新增无 PG 依赖的单测：重试分类（40P01/40001/55P03/57014）、永久错误不重放、
-  重试预算有界、取消立即返回、prune 幂等重放、start 整事务重放、start 永久错误不重放。
+  重试预算有界、取消立即返回、prune 幂等重放、start 整事务重放（含 Begin 瞬态失败重开事务）、
+  start 永久错误不重放。
+- 复核 P2 修正：Requirement 拆为两条（每条 ≤500 字符，`openspec validate --strict` exit 0）；
+  重试最后一次失败后不再 sleep（退避总时长 ~90ms，原 ~140ms）；补齐 `beginFailures` 用例。
 
 ## Non-goals
 

@@ -896,6 +896,25 @@ func TestMCPOAuthPendingStartReplaysWholeTransaction(t *testing.T) {
 	}
 }
 
+func TestMCPOAuthPendingStartReplaysBeginFailure(t *testing.T) {
+	db := &retryFakeDB{beginFailures: 1}
+	st := &Store{pool: db}
+	err := st.StartMCPOAuthPending(context.Background(), MCPOAuthPending{
+		TenantID: uuid.New(), Server: "retry-server", State: uuid.NewString(),
+		CodeVerifier: "verifier", RedirectURL: "https://app.example/callback",
+		AuthorizationURL: "https://auth.example/authorize", ExpiresAt: time.Now().Add(time.Minute),
+	})
+	if err != nil {
+		t.Fatalf("start: %v", err)
+	}
+	if db.beginCalls != 2 {
+		t.Fatalf("begin calls = %d, want 2 (one transient begin failure + one successful begin)", db.beginCalls)
+	}
+	if db.txExecCalls != 3 {
+		t.Fatalf("tx exec calls = %d, want 3 on the successful attempt", db.txExecCalls)
+	}
+}
+
 func TestMCPOAuthPendingStartDoesNotRetryPermanentFailure(t *testing.T) {
 	db := &retryFakeDB{txPermanent: pgadapter.Classify(&pgconn.PgError{Code: "23505"})}
 	st := &Store{pool: db}
