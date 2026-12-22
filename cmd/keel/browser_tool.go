@@ -239,8 +239,9 @@ func browserHostDeadline(ctx context.Context) time.Duration {
 
 // deriveRequestID returns the host-derived requestId and the ToolCallID used
 // for the invocation. The tool call id is reused when it is a valid journal
-// token (non-empty, at most 128 bytes, no whitespace); otherwise a fresh
-// browser-req-<32 lowercase hex> is generated and used for both.
+// token (non-empty, at most 128 bytes, no whitespace and no control characters
+// 0x00–0x1f or 0x7f); otherwise a fresh browser-req-<32 lowercase hex> is
+// generated and used for both.
 func (b *browserToolBackend) deriveRequestID(toolCallID string) (requestID, callID string, err error) {
 	if validBrowserCallToken(toolCallID) {
 		return toolCallID, toolCallID, nil

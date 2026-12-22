@@ -300,7 +300,7 @@ type superagentTreeCanceller struct {
 	// stopRenewals stops a pending BrowserPort needs_human lease renewal for a
 	// stopped worker session (and its cancelled/settled descendants). Nil is a
 	// no-op; the runner's SessionStopped hook normally covers each cancelOne,
-	// and this seam also covers a nil runner or a root cancel error.
+	// and this seam also covers a nil runner or a real stopped descendant.
 	stopRenewals func(tenantID, sessionID string)
 }
 
@@ -312,11 +312,11 @@ func (c superagentTreeCanceller) CancelTree(ctx context.Context, tenantID, sessi
 		return nil
 	}
 	result, err := c.runner.CancelSubtree(ctx, tenantID, sessionID, reason)
+	// Notify only for a real stop result (cancelled/settled ids): a failed,
+	// idle or unwired CancelSubtree with no stopped ids must not stop the
+	// root session's renewal.
 	if c.stopRenewals != nil {
 		stopped := append(append([]string(nil), result.CancelledIDs...), result.SettledIDs...)
-		if len(stopped) == 0 {
-			stopped = []string{sessionID.String()}
-		}
 		for _, id := range stopped {
 			c.stopRenewals(tenantID.String(), id)
 		}
