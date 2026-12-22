@@ -6,14 +6,18 @@ single recipe; nothing below is hand-written per batch.
 
 ## 1. Baseline facts (record before any capture)
 
-- **Pinned sg:** `sg-v2.1.0` (`a5e55c8de29d9b78e6f7f03eb5c353fa698156ce`,
-  annotated tag `0bf89120…`, published 2026-12-22T08:23:53Z; additive on the
-  breaking `sg-v2.0.0` shell unification), latest released upstream too (see
-  `s3-b0-retained-upstream-register.md`). Prior pins: `sg-v1.11.1`
-  (`fa024ff6…`) and `sg-v1.10.1` (`825d6e92…`); the B0 baseline capture was on
-  `sg-v1.8.1` (`312ad02`); B1–B4 record the pin they were captured on (B4 PR #561
-  is rebased onto `sg-v2.1.0` at main `6544183a`, re-captured on that pin, and
-  consumes the upstream `#111` single-construction fix).
+- **Pinned sg:** `sg-v2.1.1` (`44deada93e88096a3183708f6f9c1eef051b2448`,
+  annotated tag `fe25713b…`, published 2026-12-22T14:07:25Z; patch on
+  `sg-v2.1.0`: RingMeter HUD primitive #109/#128 + Windows framed Mica demo
+  fix #129/#130; theme sha unchanged; no breaking API), latest released upstream
+  too (see `s3-b0-retained-upstream-register.md`). Prior pins: `sg-v2.1.0`
+  (`a5e55c8d…`, additive on the breaking `sg-v2.0.0` shell unification),
+  `sg-v1.11.1` (`fa024ff6…`) and `sg-v1.10.1` (`825d6e92…`); the B0 baseline
+  capture was on `sg-v1.8.1` (`312ad02`); B1–B4 record the pin they were
+  captured on (B4 PR #561 was rebased onto `sg-v2.1.0` at main `6544183a`,
+  re-captured on that pin, and consumes the upstream `#111` single-construction
+  fix; merged as #561 on main `889b6321`). The `sg-v2.1.1` patch bump has no
+  new evidence dir (theme unchanged, no product visual change).
 - **Shell baseline sequence (already executed):** S2-A merged `f41775ca` →
   `chore/sg-v1.8.1` bump `82616bbc` (includes v1.7.2 left-nav scroll,
   brand/search overlay header, sidebarBlur top ramp) → post-bump NativeShell

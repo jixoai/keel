@@ -20,10 +20,16 @@ IconButton, docs, no public API change; `design.md` §9.8); **the separate
 captions, HUD primitives, overlay single-construction children, visible
 disabled states, Combobox parity; theme refreshed to stock v2.1.0; AppShell
 `fullBleed`→`fill` call sites adjusted; 5 retained unchanged; `combobox`
-WAITING→migration candidate, NOT migrated; `design.md` §9.9). B1–B4 are
-tracked in their batch PRs (the B4 overlay PR #561 is rebased onto `sg-v2.1.0`
+WAITING→migration candidate, NOT migrated; `design.md` §9.9); **the separate
+`chore/sg-v2.1.1-bump` PR (2026-12-23) pins the latest released tag
+`sg-v2.1.1`** (annotated tag `fe25713b…` → commit `44deada9`, published
+2026-12-22T14:07:25Z; patch on v2.1.0: RingMeter HUD primitive #109/#128 +
+Windows framed Mica window demo fix #129/#130; theme sha unchanged; no
+breaking API; 5 retained unchanged; `design.md` §9.9.1). B1–B4 are
+tracked in their batch PRs (the B4 overlay PR #561 was rebased onto `sg-v2.1.0`
 at main `6544183a`, consumes its `Command` props, migrated the harness
-Breadcrumb to the B3 `items` API, and closed the `#111` blocker fixed upstream).
+Breadcrumb to the B3 `items` API, and closed the `#111` blocker fixed upstream;
+B4 merged as #561 on main `889b6321`).
 No product component is migrated in a pin bump and no issue/upstream is edited
 in this change. Historical entries (B0/planning snapshots on `sg-v1.8.1`/
 `sg-v1.7.0`) keep their then-current wording.
@@ -465,7 +471,7 @@ in this change. Historical entries (B0/planning snapshots on `sg-v1.8.1`/
 - [x] B2.12 Update B2 manifest/preview/registry/pages entries; update form
   harness/tests (`form`, `p1-coverage`, affected TUI/web suites); verify
   retained input-group tests still pass.
-- [x] B2.13 Upstream wait gate (`sg-v1.11.1` pinned and latest released at B2 time; current pin is `sg-v2.1.0` on main `6544183a`):
+- [x] B2.13 Upstream wait gate (`sg-v1.11.1` pinned and latest released at B2 time; current pin at B2 review was `sg-v2.1.0` on main `6544183a`; now `sg-v2.1.1` per X.11):
   before starting/merging, run
   `s3-b0-retained-upstream-register.md` §4 for B2's 9 components and the 5
   retained items on the pinned surface (none of the 5 is covered; v1.11.1 adds
@@ -820,3 +826,25 @@ in this change. Historical entries (B0/planning snapshots on `sg-v1.8.1`/
   §9.9; visual smoke
   `openspec/changes/keel-sg-component-migration/evidence/2026-12-22-sg-v2.1.0/`.
   B4 #561 unblocked (upstream #111 residual now shipped) for rebase.
+- [x] X.11 `sg-v2.1.1` dependency bump (separate PR `chore/sg-v2.1.1-bump`,
+  2026-12-23, batch-bump on merged B4 #561 / main `889b6321`): pinned the
+  released patch tag `sg-v2.1.1` (annotated tag object
+  `fe25713bd8d9ec61f18f18fa7051282521f6d361` → commit
+  `44deada93e88096a3183708f6f9c1eef051b2448`; GitHub release `Solid Glass v2.1.1`
+  published 2026-12-22T14:07:25Z with 3 assets) from `sg-v2.1.0` (`a5e55c8d…`).
+  Upstream 6 commits / 56 files, no `D` rows: RingMeter direction-B HUD
+  primitive (#109/#128: `RingMeter`, `ringMeterTicks`, `RING_METER_TICKS` 60,
+  `RING_METER_SIZES` [96,196], `RING_METER_MARK_ALPHA` 1, Preview hud entry)
+  + Windows framed Mica demo window fix (#129/#130: demo App `<Window
+  transparent={false} backdrop="window">` on Windows, `windowBackdrop="window"`
+  on the three demo wrappers, `nsh.json` `capabilities.windows`/
+  `capabilities.application` + `application.quitMode: "lastWindowClosed"`).
+  Theme sha unchanged (`75ee5453…`); nsh 0.10.1 unchanged; no breaking API; no
+  new retained export; `windowBackdrop` optional prop already existed in
+  v2.1.0 and Keel does not pass it; Keel `web/nsh.json` window config
+  (hidden titleBar 44 + controls system) unchanged. Version refs ->
+  `sg-v2.1.1`: NOTICE, PRODUCT-DESIGN, README, smoke `SG_VERSION=2.1.1` +
+  v2.1.1-only RingMeter assertions, `scripts/kit-disposition.mjs` pin wording.
+  Compatibility inventory `design.md` §9.9.1. No product component migrated;
+  no new evidence dir (patch, no visual change); retained stays 5;
+  disposition partition unchanged. Not merged; independent review follows.
