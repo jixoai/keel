@@ -31,9 +31,16 @@ const ITEMS: readonly ListRow[] = [
   { id: "preview-build", title: "更新预览构建脚本", meta: "三 Player 无 iframe 画布", owner: "陈墨", status: "已完成", tone: "success", time: "周一" },
 ];
 
+/** Width below which a row stacks (checkbox row, then avatar + copy + status):
+ * the 390 single column keeps every line horizontal instead of wrapping the
+ * compact density row into one-character columns. */
+const STACK_ROW_BELOW_PX = 520;
+
 export function ListPreview(props: { state?: string; density?: "comfortable" | "compact" }) {
   const mode = () => props.state ?? "default";
   const dense = () => props.density === "compact";
+  const measuredWidth = signal(0);
+  const narrow = () => measuredWidth() > 0 && measuredWidth() < STACK_ROW_BELOW_PX;
   const selectedId = signal<string | null>("select-anchor");
   const created = signal(false);
   const retried = signal(false);
@@ -57,29 +64,31 @@ export function ListPreview(props: { state?: string; density?: "comfortable" | "
 
   const listSurface = () => <View testID="list-preview-rows" style={{ borderWidth: 1, borderColor: color.border, borderRadius: radius.xl, backgroundColor: color.card, boxShadow: `0 8px 24px ${alpha(color.foreground, 0.04)}` }}>
     <Each of={rows()} key={(item) => item.id}>
-      {(item) => <View testID={`list-preview-row-${item().id}`} role="button" accessibilityLabel={`${item().title} · ${item().status}`} onPress={() => selectedId.set(selectedId() === item().id ? null : item().id)} hoverStyle={{ backgroundColor: alpha(color.foreground, 0.035) }} style={{ flexDirection: "row", alignItems: "center", gap: space.md, paddingHorizontal: space.lg, paddingVertical: rowPadding(), borderBottomWidth: 1, borderColor: alpha(color.border, 0.65), backgroundColor: selectedId() === item().id ? alpha(color.primary, 0.08) : "transparent" }}>
+      {(item) => <View testID={`list-preview-row-${item().id}`} role="button" accessibilityLabel={`${item().title} · ${item().status}`} onPress={() => selectedId.set(selectedId() === item().id ? null : item().id)} hoverStyle={{ backgroundColor: alpha(color.foreground, 0.035) }} style={{ flexDirection: narrow() ? "column" : "row", alignItems: narrow() ? "stretch" : "center", gap: narrow() ? space.xs : space.md, paddingHorizontal: narrow() ? space.md : space.lg, paddingVertical: rowPadding(), borderBottomWidth: 1, borderColor: alpha(color.border, 0.65), backgroundColor: selectedId() === item().id ? alpha(color.primary, 0.08) : "transparent" }}>
         <Checkbox checked={selectedId() === item().id} onChange={(next: boolean) => selectedId.set(next ? item().id : null)} label={`选择 ${item().title}`} />
-        <Avatar name={item().owner} size={avatarSize()} />
-        <View style={{ flex: 1, minWidth: 0, gap: space.xxs }}>
-          <Text style={{ fontSize: typeScale.sm, fontWeight: weight.semibold, color: color.foreground }}>{item().title}</Text>
-          <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>{`${item().meta} · ${item().owner}`}</Text>
+        <View style={{ flex: narrow() ? undefined : 1, flexDirection: "row", alignItems: "center", gap: narrow() ? space.sm : space.md, minWidth: 0 }}>
+          <Avatar name={item().owner} size={avatarSize()} />
+          <View style={{ flex: 1, minWidth: 0, gap: space.xxs }}>
+            <Text style={{ fontSize: typeScale.sm, fontWeight: weight.semibold, color: color.foreground }}>{item().title}</Text>
+            <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>{`${item().meta} · ${item().owner}`}</Text>
+          </View>
+          <Badge variant={item().tone} label={item().status} />
+          <Text style={{ width: narrow() ? undefined : 44, textAlign: "right", fontSize: typeScale.xs, color: color.mutedForeground }}>{item().time}</Text>
         </View>
-        <Badge variant={item().tone} label={item().status} />
-        <Text style={{ width: 44, textAlign: "right", fontSize: typeScale.xs, color: color.mutedForeground }}>{item().time}</Text>
       </View>}
     </Each>
   </View>;
 
   const loadingRows = () => <View testID="list-preview-loading" style={{ borderWidth: 1, borderColor: color.border, borderRadius: radius.xl, backgroundColor: color.card }}>
     <Each of={[0, 1, 2]} key={(index) => index}>
-      {(index) => <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, paddingHorizontal: space.lg, paddingVertical: rowPadding(), borderBottomWidth: index() === 2 ? 0 : 1, borderColor: alpha(color.border, 0.65) }}>
+      {(index) => <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, paddingHorizontal: narrow() ? space.md : space.lg, paddingVertical: rowPadding(), borderBottomWidth: index() === 2 ? 0 : 1, borderColor: alpha(color.border, 0.65) }}>
         <View style={{ width: 16, height: 16, borderRadius: radius.xs, backgroundColor: color.muted }} />
         <View style={{ width: 32, height: 32, borderRadius: radius.pill, backgroundColor: color.muted }} />
-        <View style={{ flex: 1, gap: space.xs }}>
-          <Skeleton width={180} height={12} />
-          <Skeleton width={120} height={10} />
+        <View style={{ flex: 1, minWidth: 0, gap: space.xs }}>
+          <Skeleton width={narrow() ? 150 : 180} height={12} />
+          <Skeleton width={narrow() ? 96 : 120} height={10} />
         </View>
-        <Skeleton width={64} height={20} radius={radius.pill} />
+        <Skeleton width={narrow() ? 48 : 64} height={20} radius={radius.pill} />
       </View>}
     </Each>
   </View>;
@@ -120,9 +129,9 @@ export function ListPreview(props: { state?: string; density?: "comfortable" | "
     </View>;
   };
 
-  return <View testID="list-preview" style={{ width: "100%", gap: space.md }}>
-    <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
-      <View style={{ flex: 1, gap: space.xxs }}>
+  return <View testID="list-preview" onLayout={(event) => { const next = Math.round(event.bounds.size.width); if (next !== measuredWidth()) measuredWidth.set(next); }} style={{ width: "100%", gap: space.md }}>
+    <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, flexWrap: "wrap" }}>
+      <View style={{ flex: 1, minWidth: 160, gap: space.xxs }}>
         <Text style={{ fontSize: typeScale.base, fontWeight: weight.semibold, color: color.foreground }}>近期会话</Text>
         <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>{`${props.density === "compact" ? "紧凑密度" : "标准密度"} · ${showingList() ? `${rows().length} 个工作项` : mode() === "loading" ? "同步中…" : mode() === "empty" ? "0 个工作项" : mode() === "error" ? "加载失败" : "权限受限"}`}</Text>
       </View>

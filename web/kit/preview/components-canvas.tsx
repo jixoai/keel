@@ -778,11 +778,14 @@ export function ComponentsCanvas(props: { previewRegistry?: Record<string, unkno
           </If>
         </View>
         <If when={matches().length > 0} else={<Text testID="canvas-focus-empty" style={{ fontSize: typeScale.sm, color: color.warning }}>{`无匹配 · ${totalCount} 个组件保持挂载 · 清空搜索可继续浏览`}</Text>}>
-          <Scroll testID="canvas-focus-index" horizontal scrollbar={false} style={{ maxHeight: 32, flex: 1, minWidth: 160 }} contentStyle={{ flexDirection: "row", alignItems: "center", gap: space.xs }}>
-            <If when={searching()} else={<View style={{ flexDirection: "row", alignItems: "center", gap: space.xs }}>{visibleGroups().map((group) => <Button testID={`canvas-group-jump-${group.id}`} size="sm" variant={activeGroup() === group.id ? "secondary" : "ghost"} label={`${group.label} · ${entriesByGroup(group.id).length}`} accessibilityLabel={`跳到 ${group.label}`} onPress={() => { const first = entriesByGroup(group.id)[0]; if (first) focusEntry(first.id); }} />)}</View>}>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: space.xs }}>{matches().map((entry) => <Button testID={`canvas-focus-item-${entry.id}`} size="sm" variant={focusId() === entry.id ? "secondary" : "outline"} label={entry.id} accessibilityLabel={`居中 ${entry.id}`} onPress={() => focusEntry(entry.id)} />)}</View>
+          {/* Wrap the group chips instead of a clipped horizontal strip: the
+              old hidden-scrollbar Scroll cut labels mid-word at 768/1440 with
+              no affordance; wrapping shows every group without clipping. */}
+          <View testID="canvas-focus-index" style={{ flex: 1, minWidth: 160, flexDirection: "row", alignItems: "center", gap: space.xs, flexWrap: "wrap" }}>
+            <If when={searching()} else={<View style={{ width: "100%", flexDirection: "row", alignItems: "center", gap: space.xs, flexWrap: "wrap" }}>{visibleGroups().map((group) => <Button testID={`canvas-group-jump-${group.id}`} size="sm" variant={activeGroup() === group.id ? "secondary" : "ghost"} label={`${group.label} · ${entriesByGroup(group.id).length}`} accessibilityLabel={`跳到 ${group.label}`} onPress={() => { const first = entriesByGroup(group.id)[0]; if (first) focusEntry(first.id); }} />)}</View>}>
+              <View style={{ width: "100%", flexDirection: "row", alignItems: "center", gap: space.xs, flexWrap: "wrap" }}>{matches().map((entry) => <Button testID={`canvas-focus-item-${entry.id}`} size="sm" variant={focusId() === entry.id ? "secondary" : "outline"} label={entry.id} accessibilityLabel={`居中 ${entry.id}`} onPress={() => focusEntry(entry.id)} />)}</View>
             </If>
-          </Scroll>
+          </View>
         </If>
       </View>
       <View testID="canvas-overlay-control" style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap", padding: space.sm, borderWidth: 1, borderColor: alpha(color.border, 0.7), borderRadius: radius.lg, backgroundColor: color.card }}>
