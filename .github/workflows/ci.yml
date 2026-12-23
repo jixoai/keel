@@ -849,6 +849,15 @@ jobs:
         # permission-face cases. The TUI shards return early on
         # ERR_NSH_TEST_UNSUPPORTED; this step gives the file real teeth.
         run: cd web && nsh test --target web src/screens/workspace-s2c.web.test.tsx
+      - name: settings secondary nav floating-card gate (extras)
+        # #602 slice 2: settings-nav-floating.web.test.tsx holds the
+        # browser-only settings secondary-nav-in-card geometry (secondary column
+        # + content inside the floating card, one inner scroll, SettingsFrame
+        # fit, 767/390 phone band hides the column and keeps the group home,
+        # row press changes content and selected state, light/dark WCAG AA).
+        # The TUI shards return early on ERR_NSH_TEST_UNSUPPORTED; this step
+        # gives the file real teeth.
+        run: cd web && nsh test --target web src/screens/settings-nav-floating.web.test.tsx
       - name: headless mount-count gate (extras)
         # Issue #303: `workCounts()` is headless-only in nsh 0.10.0, so the
         # mount-item budget cannot be asserted by the `--target tui` shards (the

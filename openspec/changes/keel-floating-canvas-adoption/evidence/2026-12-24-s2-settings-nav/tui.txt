@@ -1,0 +1,3 @@
+cd web && nsh test --target tui src/screens/settings-ia.tui.test.tsx
+13 tests: 13 passed, 0 failed (1m 2s)
+exit=0

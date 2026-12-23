@@ -1,0 +1,3 @@
+cd web && nsh test --target web src/screens/settings-nav-floating.web.test.tsx
+13 tests: 13 passed, 0 failed (57.5s)
+exit=0
