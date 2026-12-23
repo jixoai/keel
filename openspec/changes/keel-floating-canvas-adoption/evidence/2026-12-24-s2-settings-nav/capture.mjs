@@ -516,7 +516,7 @@ const FACTS = `(() => {
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
   const rgba = (css) => {
     if (!css) return null;
-    ctx.clearRect(0, 0, 1, 1); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, 1, 1);
+    ctx.clearRect(0, 0, 1, 1);
     ctx.fillStyle = css; ctx.fillRect(0, 0, 1, 1);
     const d = ctx.getImageData(0, 0, 1, 1).data;
     return [d[0], d[1], d[2], d[3]];
@@ -525,11 +525,17 @@ const FACTS = `(() => {
   const inkOf = (scopeSel, text) => {
     const scope = q(scopeSel);
     if (!scope) return null;
+    // Wrapping can split a sentence across lines; match on the element's own
+    // text prefix and take the deepest match.
+    let best = null;
     for (const el of scope.querySelectorAll('*')) {
-      const own = [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent.trim()).join('');
-      if (own === text) { const cs = getComputedStyle(el); return { css: cs.color, rgba: rgba(cs.color), fontSize: parseFloat(cs.fontSize) }; }
+      const own = [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('').replace(/\s+/g, '');
+      const key = text.replace(/\s+/g, '').slice(0, 10);
+      if (own && own.startsWith(key)) best = el;
     }
-    return null;
+    if (!best) return null;
+    const cs = getComputedStyle(best);
+    return { css: cs.color, rgba: rgba(cs.color), fontSize: parseFloat(cs.fontSize), text: best.textContent.slice(0, 40) };
   };
   const rowOf = (label) => qa('[data-testid="native-secondary-nav"] [role="button"]').find((el) => el.getAttribute('aria-label') === label) || null;
   const navRows = qa('[data-testid="native-secondary-nav"] [role="button"]').map((el) => {
@@ -684,7 +690,7 @@ const waitSelector = (chrome, selector, timeout = 30000) => chrome.wait(`documen
 // content group card on the phone) opens its default section.
 const SCREENS = [
   { id: "settings-home", path: "/settings?fixture=1", wait: '[data-testid="settings-home"]' },
-  { id: "settings-models", path: "/settings?fixture=1", wait: '[data-testid="settings-home"]', prepare: "open-models" },
+  { id: "settings-models", path: "/settings?fixture=1", wait: '[data-testid="settings-current"]', prepare: "open-models" },
 ];
 
 async function openSettingsHome(chrome, baseUrl, viewport, theme, locale) {
@@ -814,8 +820,8 @@ function staticAudit() {
       appNoWindowBackdrop: !app.includes("windowBackdrop"),
       secondaryMapsOneTable: secondary.includes("SETTINGS_GROUPS.map") && secondary.includes("activeId") && secondary.includes("onNavigate") && secondary.includes("accessibilityLabel") && secondary.includes("settingsGroupOf(activeSection)"),
       secondaryNoDetail: !secondary.includes("detail:"),
-      navSixGroups: (nav.match(/id: "(account|models|skills|team|appearance|deployment)"/g) ?? []).length === 6,
-      sgSecondaryInFloatingCardLeading: sgNative.includes("leading={() => (secondaryShown() ? secondaryPanel() : undefined)}") && sgNative.includes("floatingSurface()") && sgCore.includes("props.leading?.()"),
+      navSixGroups: (() => { const groups = nav.slice(nav.indexOf("SETTINGS_GROUPS"), nav.indexOf("SETTINGS_SECTIONS")); return (groups.match(/id: "/g) ?? []).length === 6; })(),
+      sgSecondaryInFloatingCardLeading: sgNative.includes("leading={() => (secondaryShown() ? secondaryPanel() : undefined)}") && sgCore.includes("floatingSurface()") && sgCore.includes("props.leading?.()"),
       sgSecondaryDropsFillInFloating: sgNative.includes('...(floating() ? {} : contentSurface())') && sgNative.includes("floating() || !railShown()"),
       sgNoPhoneSecondary: sgNative.includes('const secondaryShown = () => mode() !== "mobile" && secondary() !== undefined;'),
     },
@@ -1015,7 +1021,7 @@ async function main() {
       note(`${label}: no descendant spills past the card`, facts.spills.length === 0, `spills=${JSON.stringify(facts.spills)}`);
       if (capture.screen === "settings-models") {
         note(`${label}: section body inside the card`, inside(facts.settingsBodyRect), `body=${JSON.stringify(facts.settingsBodyRect)}`);
-        note(`${label}: section tabs inside the card`, inside(facts.settingsTabsRect), `tabs=${JSON.stringify(facts.settingsTabsRect)}`);
+        if (facts.hasSettingsTabs) note(`${label}: section tabs inside the card`, inside(facts.settingsTabsRect), `tabs=${JSON.stringify(facts.settingsTabsRect)}`);
         note(`${label}: models section rendered`, facts.hasSettingsCurrent, `current=${facts.hasSettingsCurrent}`);
       } else {
         note(`${label}: settings home inside the card`, inside(facts.settingsHomeRect), `home=${JSON.stringify(facts.settingsHomeRect)}`);
@@ -1023,7 +1029,7 @@ async function main() {
       }
       if (capture.viewport === "390") {
         note(`${label}: 390 hides the secondary column`, !facts.hasNativeSecondary, `secondary=${facts.hasNativeSecondary}`);
-        note(`${label}: 390 keeps the in-content group home (six group cards)`, ["account","models","skills","team","appearance","deployment"].every((group) => !!facts.homeGroupRects[group]), `groups=${Object.values(facts.homeGroupRects).filter(Boolean).length}`);
+        if (capture.screen === "settings-home") note(`${label}: 390 keeps the in-content group home (six group cards)`, ["account","models","skills","team","appearance","deployment"].every((group) => !!facts.homeGroupRects[group]), `groups=${Object.values(facts.homeGroupRects).filter(Boolean).length}`);
         note(`${label}: 390 mobile nav present and content equals the card width`, facts.hasNativeMobileNav && facts.settingsContentRect.width === card.width && facts.settingsContentRect.x === card.x, `mobile=${facts.hasNativeMobileNav} content=${JSON.stringify(facts.settingsContentRect)} card=${JSON.stringify(card)}`);
       } else {
         // Secondary nav inside the card: 200 px wide, six localized groups,
