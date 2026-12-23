@@ -710,16 +710,37 @@ func validateSystemCapturePayload(payload json.RawMessage) error {
 
 // samePayload compares two JSON payloads by content, not by formatting: the
 // same request retried with re-ordered keys or different whitespace is still
-// the same request.
+// the same request. The top-level "timestamp" field is commit metadata, not
+// content: a retried commit is stamped at its own commit time, so comparing
+// it would turn every replay into a key conflict. The first committed
+// timestamp stays on the event.
 func samePayload(a, b json.RawMessage) bool {
-	ca, errA := canonicalJSON(a)
-	cb, errB := canonicalJSON(b)
+	ca, errA := canonicalPayloadContent(a)
+	cb, errB := canonicalPayloadContent(b)
 	if errA != nil || errB != nil {
 		// A payload that cannot be canonicalized (should not happen: the
 		// kernel validated it) falls back to a byte comparison.
 		return string(a) == string(b)
 	}
 	return ca == cb
+}
+
+// canonicalPayloadContent is canonicalJSON with the commit-clock metadata
+// removed from the top level. Only a top-level object field is stripped: a
+// content message's own nested fields stay part of the compared content.
+func canonicalPayloadContent(raw json.RawMessage) (string, error) {
+	var v any
+	if err := json.Unmarshal(raw, &v); err != nil {
+		return "", err
+	}
+	if obj, ok := v.(map[string]any); ok {
+		delete(obj, "timestamp")
+	}
+	out, err := json.Marshal(v)
+	if err != nil {
+		return "", err
+	}
+	return string(out), nil
 }
 
 func canonicalJSON(raw json.RawMessage) (string, error) {

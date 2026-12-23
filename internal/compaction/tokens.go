@@ -223,11 +223,17 @@ func lastAssistantUsage(msgs []agentcore.Message) (agentcore.Usage, int, bool) {
 	var usage agentcore.Usage
 	for i, msg := range msgs {
 		if a, ok := msg.(agentcore.AssistantMessage); ok {
-			if a.Timestamp >= latestPrefixTimestamp && usageApplies(a) {
+			// Timestamp 0 means "not stamped" (the live loop's in-memory
+			// messages before commit; providers never set a clock). It is
+			// treated as the newest assistant rather than as epoch-zero history:
+			// a live answer after a timestamped committed answer must still
+			// supply the current context usage. An absent timestamp never
+			// advances latestPrefixTimestamp either.
+			if (a.Timestamp == 0 || a.Timestamp >= latestPrefixTimestamp) && usageApplies(a) {
 				usage, idx = *a.Usage, i
 			}
 		}
-		if ts := messageTimestamp(msg); ts > latestPrefixTimestamp {
+		if ts := messageTimestamp(msg); ts > 0 && ts > latestPrefixTimestamp {
 			latestPrefixTimestamp = ts
 		}
 	}

@@ -813,6 +813,14 @@ func (s *Server) appendEvent(w http.ResponseWriter, r *http.Request) {
 	if len(body.Payload) == 0 {
 		body.Payload = json.RawMessage(`{}`)
 	}
+	if body.Kind == string(kernel.KindUserMessage) {
+		stamped, err := stampUserMessagePayload(body.Payload)
+		if err != nil {
+			writeErr(w, 400, err)
+			return
+		}
+		body.Payload = stamped
+	}
 	// The edge event is a second door into the event log, so it must apply the
 	// same selection gate as POST /input. Without it a selection the server
 	// cannot honour (unknown/archived/unsealed TeamBot, unknown Bot) would be

@@ -25,6 +25,7 @@ import type {
 import {
   asArray,
   asRecord,
+  EARLIEST_PLAUSIBLE_MS,
   outcomeForStopReason,
   parseAssistantMessage,
   parseCommandInvoked,
@@ -33,6 +34,7 @@ import {
   parseRunFinished,
   parseToolResult,
   parseUserMessage,
+  plausibleTimestamp,
   str,
 } from "./events";
 
@@ -795,7 +797,9 @@ export class ConversationProjection {
       if (parsed.error !== undefined) entry.call.error = parsed.error;
       if (timestamp !== undefined) {
         entry.call.finishedAt = timestamp;
-        if (entry.call.startedAt === undefined && parsed.durationMs !== undefined) {
+        if (parsed.durationMs !== undefined) {
+          // The execution timing is the measured start; the assistant message's
+          // commit time is when the model finished, before execution began.
           entry.call.startedAt = timestamp - parsed.durationMs;
         }
       }
@@ -1171,32 +1175,80 @@ export class ConversationProjection {
       workSegments: [],
       postTurnEvents: [],
     };
-    turn.workSegments.push({
-      segmentId: `${turnId}:s0`,
-      triggerInput: inputs[0],
-      toolCalls: [],
-    });
+    turn.workSegments.push(this.newSegment(turn, inputs[0], 0));
     this.turns.push(turn);
     this.turnById.set(turnId, turn);
     this.trimTurns();
     return turn;
   }
 
-  private addSegment(turn: TurnView, trigger: InputView | undefined): WorkSegment {
+  /** A segment's start is the commit clock of the input that opened it, but
+   * only for an idle user prompt: a queued turn starts when the previous
+   * settled turn ended (its input may have arrived long before), and a guide
+   * segment starts at the boundary where the previous segment's work ended
+   * (its input may have arrived mid-tool). Without a plausible boundary stamp
+   * the segment stays undated and the renderer uses the local clock. */
+  private newSegment(turn: TurnView, trigger: InputView | undefined, index: number): WorkSegment {
     const segment: WorkSegment = {
-      segmentId: `${turn.turnId}:s${turn.workSegments.length}`,
+      segmentId: `${turn.turnId}:s${index}`,
       toolCalls: [],
     };
-    if (trigger) segment.triggerInput = trigger;
+    if (trigger) {
+      segment.triggerInput = trigger;
+      const seed = this.segmentSeed(turn, trigger, index);
+      if (seed !== undefined) segment.startedAt = seed;
+    }
+    return segment;
+  }
+
+  private segmentSeed(turn: TurnView, trigger: InputView, index: number): number | undefined {
+    const arrived = plausibleTimestamp(trigger.createdAt);
+    if (index > 0) {
+      // A guide/steer segment opens at the boundary where the prior segment's
+      // work ended; the guide's arrival may be much earlier (mid-tool). With
+      // no plausible prior boundary the segment stays undated.
+      const previous = turn.workSegments[index - 1];
+      const previousEnd = previous ? plausibleTimestamp(previous.endedAt) : undefined;
+      if (previousEnd === undefined) return undefined;
+      return arrived !== undefined ? Math.max(previousEnd, arrived) : previousEnd;
+    }
+    // An idle user_prompt seed is strictly its own input's commit time (or
+    // undated for legacy/mixed logs without a plausible stamp): it must never
+    // inherit a previous turn's end, which would show the idle gap as elapsed
+    // work. A queued/continuation turn starts at the newest prior settled
+    // turn's end (its input may have arrived while that turn was still running).
+    if (turn.origin === "user_prompt") return arrived;
+    const previousEnd = this.previousSettledEnd();
+    if (previousEnd === undefined) return undefined;
+    return arrived !== undefined ? Math.max(arrived, previousEnd) : previousEnd;
+  }
+
+  /** The newest prior settled turn's last segment end, or undefined when that
+   * turn has no plausible end (a queued turn must not fall back to the input's
+   * arrival time). */
+  private previousSettledEnd(): number | undefined {
+    for (let i = this.turns.length - 1; i >= 0; i -= 1) {
+      const previous = this.turns[i]!;
+      if (isOpen(previous.status)) continue;
+      const last = previous.workSegments[previous.workSegments.length - 1];
+      return last ? plausibleTimestamp(last.endedAt) : undefined;
+    }
+    return undefined;
+  }
+
+  private addSegment(turn: TurnView, trigger: InputView | undefined): WorkSegment {
+    const segment = this.newSegment(turn, trigger, turn.workSegments.length);
     turn.workSegments.push(segment);
     return segment;
   }
 
   /** Widen a segment's ledger-derived time window: the earliest and the latest
    * event timestamp seen in it. No timestamp, no claim — the renderer uses a
-   * local clock for what the ledger has not dated yet. */
+   * local clock for what the ledger has not dated yet. Implausible stamps
+   * (0 / second-precision) are refused here too: a parser must never plant an
+   * epoch-zero window the timer would render as a天文数字. */
   private touchSegment(segment: WorkSegment, timestamp: number | undefined): void {
-    if (timestamp === undefined) return;
+    if (timestamp === undefined || !Number.isFinite(timestamp) || timestamp < EARLIEST_PLAUSIBLE_MS) return;
     if (segment.startedAt === undefined || timestamp < segment.startedAt) segment.startedAt = timestamp;
     if (segment.endedAt === undefined || timestamp > segment.endedAt) segment.endedAt = timestamp;
   }

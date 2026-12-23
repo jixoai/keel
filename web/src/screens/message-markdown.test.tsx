@@ -5,6 +5,7 @@
 // copy button, link presses) is asserted on the web target; the terminal
 // branch checks the text face.
 import { expect, open, test } from "nsh/test";
+import type { AccessibilityNode } from "nsh/test";
 import { FENCE_PREFIX, FULL_PREFIX, RICH, TABLE_PREFIX } from "./chat-markdown-fixture";
 import { isExternalUrl } from "./message-markdown";
 
@@ -149,4 +150,87 @@ test("fixture is the harness fixture", () => {
   expect(RICH.startsWith("## 发布检查")).toBe(true);
   expect(FENCE_PREFIX).toBeGreaterThan(TABLE_PREFIX);
   expect(TABLE_PREFIX).toBeGreaterThan(0);
+});
+
+// ---- running-turn loading indicator and the timeline labels (issue #601) ----
+
+/** Walk the accessible tree: the Spinner is an accessible progressbar (the
+ * TUI target exposes it only in the accessibility tree; `shows("id:...")`
+ * matches layout-backed views only). */
+const a11yNodes = (app: { accessibility(): AccessibilityNode | null }): AccessibilityNode[] => {
+  const out: AccessibilityNode[] = [];
+  const walk = (node: AccessibilityNode | null) => {
+    if (!node) return;
+    out.push(node);
+    for (const child of node.children) walk(child);
+  };
+  walk(app.accessibility());
+  return out;
+};
+const hasRunningSpinner = (app: { accessibility(): AccessibilityNode | null }) =>
+  a11yNodes(app).some((node) => node.role === "progressbar" && (node.label ?? "") === "加载中");
+
+const runningHarness = (phase: string, extra: Record<string, unknown> = {}) =>
+  open("./message-markdown.harness.tsx", {
+    locale: "zh-CN",
+    localeSettings: { languages: ["zh-CN"] },
+    width: 760,
+    host: { params: { scenario: "running", phase, ...extra } },
+  });
+
+test("running: 底部行在开字前 / 流式中 / 工具调用中都显示 loading 指示器", async () => {
+  for (const phase of ["before", "streaming", "tools"]) {
+    const app = await runningHarness(phase);
+    await app.waitFor("text:/Keel/");
+    expect(`${phase}:${hasRunningSpinner(app)}`).toBe(`${phase}:true`);
+  }
+});
+
+test("running: 等待审批 / 已完成 / 已停止 / 失败时不显示 loading 指示器", async () => {
+  for (const phase of ["waiting", "completed", "interrupted", "failed"]) {
+    const app = await runningHarness(phase);
+    await app.waitFor("text:/Keel/");
+    expect(`${phase}:${hasRunningSpinner(app)}`).toBe(`${phase}:false`);
+  }
+});
+
+test("running: 工作中显示真实经过时间，思考折叠标题是真实秒数", async () => {
+  const app = await runningHarness("tools", { elapsedMs: 12_000 });
+  await app.waitFor("text:/工作中/");
+  const screen = screenOf(app);
+  // The segment started when the user input was committed (12s before now).
+  expect(screen).toContain("工作中 12 秒");
+  expect(screen).not.toMatch(/工作中 2996/);
+  // The real ledger order: input at T0, assistant MessageEnd at T0+2s, tool
+  // result at T0+2.6s with durationMs 600 -> the tool started at T0+2s. The
+  // segment was seeded from the input commit, so the thinking window is 2s.
+  await app.waitFor("text:/思考 · 持续了 2 秒/");
+  expect(screen).not.toContain("持续了几秒");
+});
+
+test("running: 没有账本时间戳的分段用本地时钟显示工作中秒数", async () => {
+  // The projection only seeds startedAt from a plausible input stamp. A log
+  // with an unstamped input (timestamp 0 -> seq fallback) has no segment
+  // start, so TurnRow keeps its own started-at reference for the running turn
+  // and shows the local elapsed instead of the bare 工作中.
+  const app = await runningHarness("unstamped", { elapsedMs: 9_000 });
+  await app.waitFor("text:/工作中/");
+  const screen = screenOf(app);
+  expect(screen).toContain("工作中 9 秒");
+  expect(screen).not.toContain("工作中\n");
+});
+
+test("settled: 已完成回合显示已工作时间与真实思考秒数", async () => {
+  const app = await runningHarness("completed");
+  await app.waitFor("text:/复制回答/");
+  const screen = screenOf(app);
+  // Input at T0, first tool at T0+2s -> thinking 2s; the segment spans 6.4s.
+  expect(screen).toContain("思考 · 持续了 2 秒");
+  expect(screen).not.toContain("持续了几秒");
+  expect(screen).toContain("完成 · 6.4s");
+  // Two work segments (a guide opened the second): the earlier segment's
+  // settled header is labelled with its real elapsed span (T0 -> T0+6s).
+  const guided = await runningHarness("completed-two");
+  await guided.waitFor("text:/已工作/");
+  expect(screenOf(guided)).toContain("已工作 6 秒");
 });

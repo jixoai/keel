@@ -1510,6 +1510,7 @@ func (r *Runner) run(ctx context.Context, lease kernel.Lease, span telemetry.Spa
 				continue
 			}
 			committedText := ""
+			committed := e.Message
 			if assistant, ok := e.Message.(agentcore.AssistantMessage); ok {
 				// The body a resumed preview may be seeded with: text blocks
 				// only. Thinking and tool-call content never become answer text.
@@ -1530,8 +1531,15 @@ func (r *Runner) run(ctx context.Context, lease kernel.Lease, span telemetry.Spa
 				if assistant.StopReason == agentcore.StopReasonError {
 					summary.ErrorMessage = assistant.ErrorMessage
 				}
+				// Stamp the commit clock on a copy: providers never set Timestamp,
+				// so an unstamped payload would read as epoch 0 on the timeline.
+				// The loop's in-memory message stays untouched.
+				if assistant.Timestamp == 0 {
+					assistant.Timestamp = time.Now().UnixMilli()
+					committed = assistant
+				}
 			}
-			raw, err := marshalPayload(e.Message)
+			raw, err := marshalPayload(committed)
 			if err != nil {
 				res.Cursor = cursor
 				return res, err
@@ -1601,6 +1609,9 @@ func (r *Runner) run(ctx context.Context, lease kernel.Lease, span telemetry.Spa
 				Content:    e.Result.Content,
 				Details:    e.Result.Details,
 				IsError:    e.IsError,
+				// The execution timing travels with the durable result so the
+				// timeline derives startedAt from timestamp - durationMs.
+				DurationMs: e.DurationMs,
 			}
 			seq, err := r.appendToolResult(ctx, lease, msg)
 			if err != nil {
@@ -2604,6 +2615,11 @@ func (r *Runner) toolStartRecorder(lease kernel.Lease) func(context.Context, age
 // log holds exactly one result per call, and the kernel rejects a result whose
 // call is not committed (no orphan results).
 func (r *Runner) appendToolResult(ctx context.Context, lease kernel.Lease, msg agentcore.ToolResultMessage) (int64, error) {
+	// The single commit choke point for live and recovered tool results: a
+	// result without a clock is stamped with the commit time.
+	if msg.Timestamp == 0 {
+		msg.Timestamp = time.Now().UnixMilli()
+	}
 	raw, err := marshalPayload(msg)
 	if err != nil {
 		r.Logger.Error("marshal tool result", "err", err)

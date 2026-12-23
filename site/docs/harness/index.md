@@ -88,8 +88,8 @@ keel serve (one process)
 │   ├─ decisions        approval/clarify primitive with durable rows      internal/harnessext/decisions.go:692
 │   ├─ triggers         interval/cron/webhook + idempotency + audit       internal/harnessext/triggers.go:364
 │   ├─ sub-agents       child sessions with budgets and structured result internal/harnessext/subagent.go:205
-│   ├─ run control      cancel registration for the executing attempt     internal/harnessext/turns.go:330
-│   └─ partials         process-local token deltas (never in the log)     internal/harnessext/turns.go:460
+│   ├─ run control      cancel registration for the executing attempt     internal/harnessext/turns.go:339
+│   └─ partials         process-local token deltas (never in the log)     internal/harnessext/turns.go:469
 ├─ Host assembly        system prompt, skills, tool registry, MCP         internal/host/host.go
 ├─ Service graph        store/llm/prompt/mcp/tools/pi-loop/…              internal/loadout/loadout.go:63
 ├─ Worker               claim → execute → settle                          internal/agent/worker.go:170
@@ -173,7 +173,7 @@ This site uses three tiers, and every row below names the tier it is in:
 `internal/httpapi/server.go:565` is the status-code truth for input: `201` when
 the submission is created, `200` when the same `requestId` is replayed, `202`
 when the input is durable but its run waits for a group slot, and `429` only for
-tenant quota or the in-memory cap (`internal/httpapi/server.go:926`).
+tenant quota or the in-memory cap (`internal/httpapi/server.go:934`).
 
 ## 6. Where to go next
 

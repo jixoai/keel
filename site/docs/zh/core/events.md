@@ -97,7 +97,7 @@ handoff drain 期间 edge 输入照常落账（这就是「换进程时用户还
   但同一 dedupe key 每个会话只能插入一次，所以最终日志里每个 `toolCallId` 恰好一条结果。
   replay-safe ≠ exactly-once，框架不假装保证前者等于后者（`docs/ARCHITECTURE.md:55`）。
 - 载荷比较忽略格式：键顺序不同、空白不同仍是同一个请求（`samePayload`/`canonicalJSON`，
-  `internal/kernel/validate.go:714`）。
+  `internal/kernel/validate.go:717`）。
 
 ## 4. 投递模式：`queue` 与 `guide`
 

@@ -195,6 +195,15 @@ func (s *TurnStarter) StartTurn(ctx context.Context, req StartTurnRequest) (Star
 	for key, value := range req.Extras {
 		payload[key] = value
 	}
+	if _, present := payload["timestamp"]; !present {
+		// Commit metadata for the timeline: the starter's clock (injectable in
+		// tests) stamped the turn.
+		now := time.Now().UTC()
+		if s.Now != nil {
+			now = s.Now()
+		}
+		payload["timestamp"] = now.UnixMilli()
+	}
 	raw, err := json.Marshal(payload)
 	if err != nil {
 		return StartTurnResult{}, fmt.Errorf("harnessext: encode turn: %w", err)

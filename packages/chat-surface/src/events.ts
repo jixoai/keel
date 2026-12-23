@@ -81,6 +81,21 @@ export function bool(value: unknown): boolean | undefined {
   return typeof value === "boolean" ? value : undefined;
 }
 
+/** The earliest instant a real epoch-millisecond event timestamp can point at
+ * (2000-01-01 UTC). `0` (an unstamped payload), negatives and second-precision
+ * values are not times this timeline may claim: a missing timestamp must stay
+ * absent so the renderer falls back to a local clock, never render 1970 as
+ * an elapsed span. */
+export const EARLIEST_PLAUSIBLE_MS = Date.UTC(2000, 0, 1);
+
+/** A payload timestamp as epoch milliseconds, or undefined when it cannot be
+ * a real commit time (missing, 0, negative, or second-precision). */
+export function plausibleTimestamp(value: unknown): number | undefined {
+  const ts = num(value);
+  if (ts === undefined || ts < EARLIEST_PLAUSIBLE_MS) return undefined;
+  return ts;
+}
+
 export function parseOrigin(value: unknown): TurnOrigin | undefined {
   return typeof value === "string" && ORIGIN_SET.has(value) ? (value as TurnOrigin) : undefined;
 }
@@ -139,7 +154,7 @@ export function parseUserMessage(payload: unknown): ParsedUserMessage {
     delivery,
     origin: parseOrigin(p.origin),
     turnId: str(p.turnId),
-    timestamp: num(p.timestamp) ?? num(p.createdAt),
+    timestamp: plausibleTimestamp(p.timestamp) ?? plausibleTimestamp(p.createdAt),
   };
 }
 
@@ -234,7 +249,7 @@ export function parseAssistantMessage(payload: unknown): ParsedAssistantMessage 
     origin: parseOrigin(p.origin),
     stopReason: str(p.stopReason) ?? str(p.stop_reason),
     errorMessage: str(p.errorMessage) ?? str(p.error),
-    timestamp: num(p.timestamp),
+    timestamp: plausibleTimestamp(p.timestamp),
     tokensIn,
     tokensOut,
   };
@@ -268,7 +283,7 @@ export function parseToolResult(payload: unknown): ParsedToolResult {
     isError,
     error: explicitError ?? (isError ? text || "tool error" : undefined),
     durationMs: num(p.durationMs) ?? num(p.duration),
-    timestamp: num(p.timestamp),
+    timestamp: plausibleTimestamp(p.timestamp),
   };
 }
 
@@ -301,7 +316,7 @@ export function parseCompaction(payload: unknown): ParsedCompaction {
     operationId: str(p.operationId) ?? str(p.id),
     manual: bool(p.manual) ?? p.reason === "manual",
     tokensBefore: num(p.tokensBefore),
-    timestamp: num(p.timestamp),
+    timestamp: plausibleTimestamp(p.timestamp),
   };
 }
 
@@ -349,7 +364,7 @@ export function parseRunFinished(payload: unknown): ParsedRunFinished {
     errorMessage: str(p.errorMessage) ?? str(p.error),
     provider: str(p.provider),
     model: str(p.model),
-    timestamp: num(p.timestamp),
+    timestamp: plausibleTimestamp(p.timestamp),
   };
 }
 

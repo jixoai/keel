@@ -74,8 +74,8 @@ keel serve（单进程）
 │   ├─ 审批             开/答/等/超时/取消 + durable 行             internal/harnessext/decisions.go:692
 │   ├─ 触发器           interval/cron/webhook + 幂等 + 审计         internal/harnessext/triggers.go:364
 │   ├─ 子代理           带预算与结构化结果的子会话                  internal/harnessext/subagent.go:205
-│   ├─ run 控制         为正在执行的 attempt 注册取消               internal/harnessext/turns.go:330
-│   └─ partials         进程本地 token 增量（永不进日志）           internal/harnessext/turns.go:460
+│   ├─ run 控制         为正在执行的 attempt 注册取消               internal/harnessext/turns.go:339
+│   └─ partials         进程本地 token 增量（永不进日志）           internal/harnessext/turns.go:469
 ├─ 宿主装配             system prompt、技能、工具 registry、MCP     internal/host/host.go
 ├─ 服务图               store/llm/prompt/mcp/tools/pi-loop/…        internal/loadout/loadout.go:63
 ├─ Worker               claim → execute → settle                    internal/agent/worker.go:170
@@ -150,7 +150,7 @@ keel serve（单进程）
 
 输入的状态码真值在 `internal/httpapi/server.go:565`：新建为 `201`、同一 `requestId` 重放为
 `200`、输入已落账但 run 在等组槽位为 `202`，`429` 只用于租户配额或内存上限
-（`internal/httpapi/server.go:926`）。
+（`internal/httpapi/server.go:934`）。
 
 ## 6. 接下来读什么
 

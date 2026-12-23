@@ -19,13 +19,13 @@ import type { ConversationView, WireEvent } from "./types";
 import {
   asRecord,
   asArray,
-  num,
   parseAssistantMessage,
   parseCompaction,
   parseDecision,
   parseRunFinished,
   parseToolResult,
   parseUserMessage,
+  plausibleTimestamp,
   str,
 } from "./events";
 
@@ -177,7 +177,7 @@ export interface AgUiOptions {
 }
 
 function withTimestamp<T extends AgUiEvent>(event: T, payload: unknown): T {
-  const ts = num(asRecord(payload).timestamp);
+  const ts = plausibleTimestamp(asRecord(payload).timestamp);
   if (ts !== undefined) (event as AgUiBase).timestamp = ts;
   return event;
 }
