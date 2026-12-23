@@ -6,13 +6,23 @@ single recipe; nothing below is hand-written per batch.
 
 ## 1. Baseline facts (record before any capture)
 
-- **Pinned sg:** `sg-v2.3.0` (`eaa9a6746e241d6dd32e055e3b82da3f87d625b0`,
-  annotated tag `053c2298…`, published 2026-12-23T13:29:33Z; additive minor on
-  `sg-v2.2.0`: runtime pin nsh 0.11.0 (`02c8f4f`), `GradientText` +
-  `gradientTextStyle`, `TurnStatus`/`Reasoning` shimmer, native TitleBar
-  height snapshot (issue #141 / PR #144), Batch 3 a11y/state-matrix tests;
-  theme sha unchanged; no breaking API), latest released upstream
-  too (see `s3-b0-retained-upstream-register.md`). Prior pins: `sg-v2.2.0`
+- **Pinned sg:** `sg-v2.4.0` (`ea1dc514e63bfaac99f35026b5d2cea13dcdcd72`,
+  annotated tag `772aa15d…`, published 2026-12-23T23:25:37Z; additive minor on
+  `sg-v2.3.2`: AI Chat View public module `src/sg/views/ai-chat/` (36th module,
+  barrel-exported `AIChatView`/`AIChatProvider`/`useAIChat`/`createAIChat`/
+  `DEFAULT_AI_CHAT_LABELS`/`resolveAIChatLabels` + public types; Preview entry
+  `ai`/`AIChatView`), AI-elements consumer asks (`Suggestion` rows,
+  `AttachmentMedia` image children, `MessageHeader`/`MessageFooter` testID),
+  NativeShell + UnifiedShell lazy bar-frame styles (#141 follow-ups), AI a11y
+  follow-up (#33); theme sha unchanged; nsh 0.11.0 unchanged; no breaking API),
+  latest released upstream too (see `s3-b0-retained-upstream-register.md`).
+  Prior pins: `sg-v2.3.2` (`39cadaa9…`, patch on `sg-v2.3.1`: AI-elements
+  consumer asks + UnifiedShell lazy bar-frame), `sg-v2.3.1` (`afd4639d…`,
+  patch on `sg-v2.3.0`: AI a11y follow-up #33 + NativeShell lazy bar-frame),
+  `sg-v2.3.0` (`eaa9a674…`, additive minor on `sg-v2.2.0`: runtime pin nsh
+  0.11.0 (`02c8f4f`), `GradientText` + `gradientTextStyle`,
+  `TurnStatus`/`Reasoning` shimmer, native TitleBar height snapshot (issue
+  #141 / PR #144), Batch 3 a11y/state-matrix tests), `sg-v2.2.0`
   (`731782b0…`, additive minor on `sg-v2.1.1`: `SmallWindow` layout #133 +
   consumer components issue #135/PR #136 — Item family, Listbox, Status,
   PasswordInput, PageHeader, InputGroup inline orientation,
@@ -23,8 +33,9 @@ single recipe; nothing below is hand-written per batch.
   capture was on `sg-v1.8.1` (`312ad02`); B1–B4 record the pin they were
   captured on (B4 PR #561 was rebased onto `sg-v2.1.0` at main `6544183a`,
   re-captured on that pin, and consumes the upstream `#111` single-construction
-  fix; merged as #561 on main `889b6321`). The `sg-v2.1.1` patch bump and the
-  `sg-v2.2.0` minor bump have no new evidence dir (theme unchanged, no product
+  fix; merged as #561 on main `889b6321`). The `sg-v2.1.1` patch bump, the
+  `sg-v2.2.0` minor bump, the `sg-v2.3.0` minor bump and the `sg-v2.4.0`
+  minor bump have no new evidence dir (theme unchanged, no product
   visual change; no component migrated in the bump).
 - **Shell baseline sequence (already executed):** S2-A merged `f41775ca` →
   `chore/sg-v1.8.1` bump `82616bbc` (includes v1.7.2 left-nav scroll,

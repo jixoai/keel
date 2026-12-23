@@ -1,16 +1,25 @@
 # Design — keel-sg-component-migration (S3 planning)
 
-> **Current state (2026-12-23, kept current by B0 + the `sg-v1.11.1` pin
+> **Current state (2026-12-24, kept current by B0 + the `sg-v1.11.1` pin
 > bump + the `sg-v2.1.0` pin bump + the `sg-v2.1.1` patch bump + the
-> `sg-v2.2.0` minor bump + the `sg-v2.3.0` minor bump):** the
-> `chore/sg-v2.3.0-bump` PR pins **`sg-v2.3.0`** (`053c2298…` → `eaa9a674…`,
-> published 2026-12-23T13:29:33Z; additive minor on v2.2.0 with runtime
-> pin nsh 0.11.0: `GradientText` + `gradientTextStyle`,
+> `sg-v2.2.0` minor bump + the `sg-v2.3.0` minor bump + the `sg-v2.4.0` minor
+> bump):** the `chore/sg-v2.4.0-bump` PR pins **`sg-v2.4.0`** (`772aa15d…` →
+> `ea1dc514…`, published 2026-12-23T23:25:37Z; additive minor on v2.3.2, nsh
+> 0.11.0 unchanged: AI Chat View 36th public module `src/sg/views/ai-chat/`
+> barrel-exported `AIChatView`/`AIChatProvider`/`useAIChat`/`createAIChat`/
+> `DEFAULT_AI_CHAT_LABELS`/`resolveAIChatLabels` + public types, Preview entry
+> `ai`/`AIChatView`, AI-elements consumer asks (`Suggestion` rows,
+> `AttachmentMedia` image children, `MessageHeader`/`MessageFooter` testID),
+> UnifiedShell + NativeShell lazy bar-frame styles (#141 follow-ups), AI a11y
+> follow-up (#33); theme sha unchanged; §9.9.4). No component migrated in the
+> bump; disposition partition unchanged (consumed=46/migrating=1/retained=0/
+> waiting=0). The prior current state below is the separate
+> `chore/sg-v2.3.0-bump` PR, which pins **`sg-v2.3.0`** (`053c2298…` →
+> `eaa9a674…`, published 2026-12-23T13:29:33Z; additive minor on v2.2.0 with
+> runtime pin nsh 0.11.0: `GradientText` + `gradientTextStyle`,
 > `TurnStatus`/`Reasoning` shimmer, native TitleBar height snapshot
 > (issue #141 / PR #144), Batch 3 a11y/state-matrix tests; theme sha
-> unchanged; §9.9.3). No component migrated in the bump; disposition
-> partition unchanged (consumed=46/migrating=1/retained=0/waiting=0). The
-> prior current state below is the separate `chore/sg-v2.2.0-bump` PR, which
+> unchanged; §9.9.3). Before that, the separate `chore/sg-v2.2.0-bump` PR
 > pinned **`sg-v2.2.0`** (`8aab89aa…` → `731782b0…`, published
 > 2026-12-23T00:00:31Z; additive minor on v2.1.1: `SmallWindow` layout #133 +
 > consumer components issue #135/PR #136: `Item`/`ItemGroup`/`ItemSeparator`,
@@ -331,8 +340,8 @@ adapter; **BW** = business layout wrapper; mapping shows Keel legacy API →
 and updates `kit-manifest`/`preview-manifest`/registry/pages coverage/tests.
 
 **Pin/dependency note (current):** the mapping rows below were written against
-`sg-v1.7.0`; **the pinned surface is `sg-v2.3.0`** (§9.9/§9.9.1/§9.9.2/§9.9.3; includes
-v1.7.1/v1.7.2/v1.8.0/v1.8.1/v1.9.0/v1.10.0/v1.10.1/v1.11.0/v1.11.1/v2.0.0/v2.1.0/v2.1.1/v2.2.0/v2.3.0): `Tabs`/`CardTitle`/`CardDescription`
+`sg-v1.7.0`; **the pinned surface is `sg-v2.4.0`** (§9.9/§9.9.1/§9.9.2/§9.9.3/§9.9.4; includes
+v1.7.1/v1.7.2/v1.8.0/v1.8.1/v1.9.0/v1.10.0/v1.10.1/v1.11.0/v1.11.1/v2.0.0/v2.1.0/v2.1.1/v2.2.0/v2.3.0/v2.4.0): `Tabs`/`CardTitle`/`CardDescription`
 `testID`s, Badge `info`, the `NativeShell` collapseSidebar label + v1.7.2
 left-nav scroll/brand-search/sidebarBlur changes, and the v1.8.0 Batch 1
 families (`Toolbar*`/`MenuBar`/`MenuButton`/`Submenu`, `DataTable`/`Tree`,
@@ -853,7 +862,7 @@ Shared/hot files and protocol:
   `toolbar` is already published (originally in upstream PR #81), so no
   duplicate family proposal is allowed; only a priority/folding/overflow
   extension may be proposed if the released family lacks it. `nav-stack` left
-  the retained list with the `sg-v1.10.1` pin (current pin: `sg-v2.2.0`)
+  the retained list with the `sg-v1.10.1` pin (current pin: `sg-v2.4.0`)
   (`NavStack`/`NavPage`/`createNavStack` exported; `PageHeader` shipped in
   `sg-v2.2.0`, not yet adopted) — register in
   `s3-b0-retained-upstream-register.md`.
@@ -865,7 +874,7 @@ Shared/hot files and protocol:
 
 ### 9.1 Recommended upstream contribution list
 
-**Current coverage status (pinned `sg-v2.3.0`, also latest released):**
+**Current coverage status (pinned `sg-v2.4.0`, also latest released):**
 `sg-v1.8.0` released `Toolbar`/`DataTable`/`Scrollbar`/`Drawer` (so
 `toolbar` is consumable, no duplicate); `sg-v1.10.0`/`sg-v1.10.1` added
 `NavStack`/`NavPage`/`createNavStack` (so `nav-stack` left the retained list
@@ -1746,6 +1755,90 @@ wording, kit comment current-pin wording, OpenSpec current-pin text. **Visual
 risk:** theme identical and no product visual source changed; no new evidence
 dir (smoke renders GradientText; no screenshot diff claimed). The 5 retained
 modules were migrated in the separate `keel-sg-retained-migration` (#611).
+
+### 9.9.4 `sg-v2.4.0` minor bump — compatibility/visual-risk inventory (executed by `chore/sg-v2.4.0-bump`)
+
+**Pin:** `third_party/nsh-solid-glass` gitlink
+`eaa9a6746e241d6dd32e055e3b82da3f87d625b0` (`sg-v2.3.0`, annotated tag
+`053c229876fcda17df902060a3dae86a2f458d42`) →
+**`ea1dc514e63bfaac99f35026b5d2cea13dcdcd72`** (`sg-v2.4.0`, annotated tag
+object `772aa15de71cadc842c08b94f61c7decb0d02ea8` — `git cat-file -t` = `tag`,
+tagger date 2026-12-24T07:24:09+08:00; peeled commit `ea1dc514`, 2026-12-24).
+GitHub release `sg-v2.4.0` (`Solid Glass v2.4.0 — AI Chat View public module +
+Preview entry`) published 2026-12-23T23:25:37Z with 3 assets
+(`nsh-solid-glass-web.zip` 18374806 B sha256 `96702188…`,
+`nsh-solid-glass-macos-arm64.zip` 20417578 B sha256 `21274f96…`,
+`SHA256SUMS.txt` 188 B sha256 `b0509e67…`). `git ls-remote --tags` confirms `sg-v2.4.0` is the latest tag;
+upstream `main` is at the same commit `ea1dc514` (0 post-tag commits at
+verification) — the pin is the released tag commit either way, never an
+untagged commit. Releases between the pins: `sg-v2.3.1` (2026-12-23T17:13:03Z;
+annotated tag `92916e4e…` → commit `afd4639d…`; AI a11y follow-up #33/PR #145
++ NativeShell lazy bar-frame appearance-toggle fix #141/PR #146; 525 tests /
+58 files, 133 Preview / 271 components / 35 modules, contract gate 202
+self-checks) and `sg-v2.3.2` (2026-12-23T18:18:55Z; annotated tag `5f9b1e5c…`
+→ commit `39cadaa9…`; AI-elements consumer asks `Suggestion` `layout:
+"pills"|"rows"`/`rowMinHeight`/`description`/`testID`, `AttachmentMedia` image
+`children`, `MessageHeader`/`MessageFooter` `testID` + UnifiedShell lazy
+bar-frame style #141/PR #148; 571 tests / 61 files, contract gate 208
+self-checks).
+
+**Upstream delta `sg-v2.3.0..sg-v2.4.0`:** 22 commits, 65 files changed
+(+9845/−333), **no `D` rows** (28 `A` + 37 `M`); `src/sg/**` 21 files
+(+6894/−191). New public surface: the 36th public module
+`src/sg/views/ai-chat/` barrel-exported (`src/sg/index.ts`): `AIChatView`,
+`AIChatProvider`, `useAIChat`, `createAIChat`, `DEFAULT_AI_CHAT_LABELS`,
+`resolveAIChatLabels` plus public types (`AIChatController`, `AIChatOptions`,
+`AIChatTransport`, `AIChatRequest`, `AIChatRun`, `AIChatEvent`,
+`AIChatMessage`, `AIChatMessagePart`, `AIChatMessagePage`, `AIChatPageRequest`,
+`AIChatApprovalRequest`, `AIChatApprovalPart`, `AIChatModel`,
+`AIChatAttachment`, `AIChatCapabilities`, `AIChatLabels`, `AIChatError`,
+`AIChatCacheStats`, `AIChatCoalesceOptions`, `AIChatTelemetryEvent`,
+`AIChatStatus`, `AIChatViewProps`, `AIChatViewSlots`, `AIChatRenderers`,
+`AIChatTranscriptApi`, `AIChatModelPickerApi`); Preview entry `ai`/`AIChatView`
+(covers `AIChatView`, `AIChatProvider`; variants
+default/empty/streaming/tools/approval/paged/compact; states default/empty/
+error); AI-elements consumer asks (`Suggestion` rows layout + per-item
+`description`/`testID`, `AttachmentMedia` image `children`,
+`MessageHeader`/`MessageFooter` `testID`); AI a11y follow-up (#33:
+`StepGroup`/`QuestionnaireChoice` labels, `ModelSelector`/`ComposerPick`
+roving); NativeShell + UnifiedShell `barFrame` lazy style accessors; contract
+gate 248 self-checks (40 AI Chat View probes on top of 208); `version.ts`
+`SG_VERSION` `"2.3.0"` → `"2.4.0"`. Upstream README at the tag reports **273
+public components in 36 modules · 134 Preview entries · 583 tests in 62
+files**; contract gate 248 self-checks. Runtime pin nsh **0.11.0 (`02c8f4f`)
+unchanged** in upstream `nsh.json`; Keel's `web/nsh.json`, `web/kit/nsh.json`,
+both `nsh.lock` files, CI/release `setup-nsh` and app version 0.33.0 are
+untouched by this bump.
+
+**No breaking or renamed Keel-used export:** searched every symbol Keel imports
+through `web/src/ui/solid-glass` against the `sg-v2.4.0` barrel — all resolve;
+the only removed declaration is `SG_VERSION`'s old value. `floatingCanvas`
+unchanged across the delta (no `floatingCanvas` diff in `native-shell.tsx`/
+`unified-shell.tsx`); `id:native-toolbar` still resolves. Keel product call
+sites unchanged.
+
+**Theme / runtime:** `git diff sg-v2.3.0 sg-v2.4.0 -- theme` is empty;
+`theme/solid-glass.json` blob `ec6f7d3a…`, sha256 `75ee5453…` at both tags;
+`web/theme.solid-glass.json` unchanged (sha256 `e288bd5b…`);
+`theme-stock-equivalence` passes. Upstream `nsh.json` version only `2.3.0` →
+`2.4.0` plus runtime pin unchanged. `git diff sg-v2.3.0 sg-v2.4.0 --
+scripts/lint-solid-glass.mjs` is empty.
+
+**Keel impact:** no product call site changes and no component migration in
+this bump; disposition partition unchanged (consumed=46, migrating=1,
+retained=0, waiting=0). Version refs updated to `sg-v2.4.0`: `NOTICE`,
+`design/PRODUCT-DESIGN.md`, `web/README.md`,
+`web/src/ui/solid-glass.smoke.test.tsx` (`SG_VERSION=2.4.0` + `AIChatView`/
+`AIChatProvider`/`useAIChat`/`createAIChat`/`DEFAULT_AI_CHAT_LABELS`/
+`resolveAIChatLabels` assertions), `web/src/ui/solid-glass.smoke.harness.tsx`
+(renders `aiChatView=`), `scripts/kit-disposition.mjs` pin wording, kit comment
+current-pin wording, OpenSpec current-pin text. **Visual risk:** theme
+identical and no product visual source changed; no new evidence dir (smoke
+renders the module presence only; no screenshot diff claimed). **Hold for
+v0.33.0:** this PR's base is `origin/main` `8d1056988`; it is held until the
+v0.33.0 release PR completes (merge after PR #620 is tagged/released), and is
+rebased onto main after that if needed. Not merged; independent review
+follows.
 
 ## 10. Explicit non-goals and residuals
 

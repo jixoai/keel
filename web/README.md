@@ -76,7 +76,7 @@ web/
 ├── App.tsx                    入口：路由决定 shell（工作区 / 设置页）；工作区宽屏侧栏+主区 / 窄屏两屏；自动打开最近会话
 ├── App.tui.test.tsx           TUI 行为测试（会话/审批/引导/停止/partial + 设置页 + 会话模型选择器）
 ├── nsh.json                   app 元数据、外观、theme、capabilities、web.host
-├── theme.solid-glass.json     stock Solid Glass 设计令牌（light/dark，sg-v2.3.0 原样，theme 与 v2.1.0 相同；含 v2.1.0 新增 signal*/hud-fill/hud-edge）
+├── theme.solid-glass.json     stock Solid Glass 设计令牌（light/dark，sg-v2.4.0 原样，theme 与 v2.1.0 相同；含 v2.1.0 新增 signal*/hud-fill/hud-edge）
 ├── theme.json                 回滚参考（不被 nsh/预览/运行时引用）
 ├── host.js                    web host：keel.notify / keel.info / keel.route / keel.navigate
 ├── src/
