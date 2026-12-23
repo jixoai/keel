@@ -74,14 +74,29 @@ and does not merge.
 
 ## B0. Contract, runtime seam, transport/permission bootstrap
 
-- [ ] B0.1 Add `web/src/embed/board-contract.ts`: `BoardViewFace`,
+> **Slice B0 status (PR opened, not merged):** B0.1–B0.5 implemented in
+> `web/src/embed/{board-contract.ts,board-runtime.ts,board-runtime.test.ts}`
+> and `web/src/data/{store.ts,board.ts,board-transport.test.ts}`; B1–B4 remain
+> unchecked. The `board.ts` seam adds an explicit-detach flag so
+> `boardStore.setTransport(null)` never falls back to `store.boardApi()`.
+> `slots.empty` is documented to cover the default zero-row queue empty face
+> and the `task-missing` face (design §13 leaves the latter optional; the
+> contract reserves it so B3/B4 can render host artwork for the no-task state);
+> B3/B4 UI render wiring remains. Gates: `nsh check` clean; new headless tests
+> 19/19; `board.tui` 45/45, `board.i18n` 5/5, `chat-view` + `runtime` +
+> `collaboration` 20/20, board data suites 82/82; `web-tests-shards --check`
+> clean; `ui-doctrine-lint` 0 fresh (baseline 587); kit/solid-glass/
+> sg-no-style-override self-tests clean; `git diff --check` clean; OpenSpec
+> strict valid.
+
+- [x] B0.1 Add `web/src/embed/board-contract.ts`: `BoardViewFace`,
   `BoardViewLayout`, `BoardViewTheme`, `BoardViewDensity`,
   `BoardViewTransport`, `BoardViewDataOptions`, `BoardViewVisibility`,
   `BoardViewNavigationIntent`, `BoardViewSlots`,
   `KeelHarnessBoardViewProps` per design §2 (aliases
   `onOpenTask`/`onBack`, `readOnly` default true, `channel` pin,
   `initialQuery` ignoring `project`).
-- [ ] B0.2 Add `web/src/embed/board-runtime.ts`: `BoardViewRuntime`,
+- [x] B0.2 Add `web/src/embed/board-runtime.ts`: `BoardViewRuntime`,
   `createBoardViewRuntime`, `setBoardViewRuntime`, `boardViewRuntime`, the
   measured-width signal/setter (`boardViewSetMeasuredWidth`,
   `boardViewResetMeasuredWidth`) and all `boardView*` readers (readOnly,
@@ -89,7 +104,7 @@ and does not merge.
   width, mobile, twoPane, compact, openTask, back, navigate, queryChange,
   workspace) with app defaults; document one BoardView per NSH engine and the
   separate `chatViewRuntime` slot.
-- [ ] B0.3 Add `store.installBoardTransport({ baseUrl?, fetch? })` and
+- [x] B0.3 Add `store.installBoardTransport({ baseUrl?, fetch? })` and
   `store.uninstallBoardTransport()` in `web/src/data/store.ts`: dedicated
   `KeelHttp` via `boardStore.setTransport(http)` (never `store.http`/
   `store.client`, never ChatView generations/epoch, never
@@ -100,7 +115,7 @@ and does not merge.
   me.isSuperAdmin)`, fail-closed `resetPermissions()` on whoami error, no
   fallback to `store.boardApi()`/host origin; uninstall clears
   phase/error/generation, `stopLive/closeThread/reset`, `setTransport(null)`.
-- [ ] B0.4 Add `web/src/embed/board-runtime.test.ts` and
+- [x] B0.4 Add `web/src/embed/board-runtime.test.ts` and
   `web/src/data/board-transport.test.ts`: defaults (readOnly true; header/
   filters true; newTask/channelAdmin/sync/automation false), alias callback
   behavior + throwing handler swallow, layout readers (auto/compact/wide,
@@ -111,7 +126,7 @@ and does not merge.
   and never calls `installUnauthorized`, uninstall/detach clears everything,
   no `store.boardApi()` fallback, `queryChange` notification only, no route
   writes.
-- [ ] B0.5 Gates: `cd web && nsh check`; focused headless tests; existing
+- [x] B0.5 Gates: `cd web && nsh check`; focused headless tests; existing
   `chat-view`/`board` suites untouched; `git diff --check`.
 
 ## B1. BoardSurface extraction, BoardPage adapter, minimal embed component

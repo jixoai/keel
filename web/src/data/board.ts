@@ -1402,6 +1402,11 @@ class BoardStoreImpl {
   readonly clock = signal(Date.now());
 
   private attached: BoardApi | null = null;
+  /** Set by `setTransport`, even when the value is null: an explicit detach
+   * (the embeddable BoardView's `uninstallBoardTransport`) must not fall back
+   * to the app's `store.boardApi()`/host origin. Untouched until a seam calls
+   * `setTransport`, so the app and tests keep today's fallback. */
+  private transportAttached = false;
   private opened = false;
   private closeStream: (() => void) | null = null;
   private queueToken = 0;
@@ -1421,14 +1426,18 @@ class BoardStoreImpl {
   private idempotencySeq = 0;
   private augmentTokens = new Map<string, number>();
 
-  /** The transport in force. A harness installs one before `open()`. */
+  /** The transport in force. A harness or the embeddable BoardView installs
+   * one before `open()`; an explicit detach (`setTransport(null)`) leaves no
+   * transport instead of falling back to `store.boardApi()`. */
   api(): BoardApi | null {
     if (this.attached) return this.attached;
+    if (this.transportAttached) return null;
     return store.boardApi();
   }
 
   setTransport(api: BoardApi | null): void {
     this.attached = api;
+    this.transportAttached = true;
   }
 
   /** Whether the transport implements channel creation. A client that predates
