@@ -150,7 +150,7 @@ keel serve（单进程）
 
 输入的状态码真值在 `internal/httpapi/server.go:565`：新建为 `201`、同一 `requestId` 重放为
 `200`、输入已落账但 run 在等组槽位为 `202`，`429` 只用于租户配额或内存上限
-（`internal/httpapi/server.go:926`）。
+（`internal/httpapi/server.go:934`）。
 
 ## 6. 接下来读什么
 

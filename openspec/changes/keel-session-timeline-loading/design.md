@@ -12,10 +12,18 @@
   zero. `appendToolResult` is the single commit choke point for both live and
   recovery tool results, so recovery results (already carrying `DurationMs`)
   are stamped too.
-- `internal/httpapi/input_commit.go` (`marshalClientInputPayload`) and
+- `internal/httpapi/input_commit.go` (`stampUserMessagePayload`, shared by
+  `marshalClientInputPayload` and the `/events` door) and
   `internal/harnessext/turns.go` (`TurnStarter.StartTurn`, using injectable
-  `s.Now`) stamp `timestamp` on user input. A replay carries a newer millis
-  value; kernel dedupe must not turn that into `ErrKeyConflict`.
+  `s.Now`) stamp `timestamp` on user input. `appendEvent` replaces any
+  client-supplied timestamp on `user.message` before vetting and commit. A
+  replay carries a newer millis value; kernel dedupe must not turn that into
+  `ErrKeyConflict`.
+- `internal/compaction/tokens.go`: an assistant with `Timestamp == 0` is
+  treated as unknown/latest (`a.Timestamp == 0 || a.Timestamp >=
+  latestPrefixTimestamp`) and never advances `latestPrefixTimestamp`, so a
+  live loop answer still supplies context usage after timestamped committed
+  history or a compaction marker.
 - `internal/kernel/validate.go`: `samePayload` canonicalizes JSON after
   deleting the top-level `timestamp` key. `timestamp` is commit metadata, not
   content: the same request/generation/toolCall retried later must dedupe to
@@ -31,10 +39,28 @@
 - Applied to `parseUserMessage` (timestamp/createdAt), `parseAssistantMessage`,
   `parseToolResult`, `parseCompaction`, `parseRunFinished`, and AG-UI's
   `withTimestamp`. `touchSegment` checks the same gate defensively.
+- Segment seeding (`projection.ts` `newSegment`/`segmentSeed`): a segment's
+  `startedAt` is the commit clock of the input that opened it, bounded by the
+  previous boundary:
+  - an idle `user_prompt` turn seeds strictly to its trigger input's own
+    commit time (or stays undated for a legacy/mixed log without a plausible
+    stamp — it never inherits a previous turn's end, which would show idle
+    time as elapsed work); real ledger order input `T0`, assistant commit
+    `T0+Δ`, tool result `T0+Δ+ε` with `durationMs=ε` gives `startedAt=T0`,
+    tool start `T0+Δ`, and a real thinking window `Δ`;
+  - a queued/continuation (`queue_drain`, etc.) turn seeds to
+    `max(input.createdAt, previous settled turn's last segment.endedAt)` (no
+    seed from raw arrival when the previous turn has no plausible end);
+  - a guide-opened segment seeds to
+    `max(guide.createdAt, previous segment.endedAt)` — the boundary where the
+    prior segment's work ended — so a guide that arrived mid-tool does not
+    create an overlapping segment window.
 - Consequence: a payload stamped `0` never sets `startedAt/endedAt`,
   `ToolCallView.startedAt/finishedAt`; the renderer falls back to
   `runSummary.durationMs` or the local clock as the frozen `WorkSegment`
-  contract requires.
+  contract requires. While a running turn has no ledger start, `TurnRow` keeps
+  a local started-at reference for that session/turn (never written back) and
+  renders `工作中 N 秒` rather than the bare `工作中`.
 
 ## Running indicator
 

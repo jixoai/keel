@@ -173,7 +173,7 @@ This site uses three tiers, and every row below names the tier it is in:
 `internal/httpapi/server.go:565` is the status-code truth for input: `201` when
 the submission is created, `200` when the same `requestId` is replayed, `202`
 when the input is durable but its run waits for a group slot, and `429` only for
-tenant quota or the in-memory cap (`internal/httpapi/server.go:926`).
+tenant quota or the in-memory cap (`internal/httpapi/server.go:934`).
 
 ## 6. Where to go next
 

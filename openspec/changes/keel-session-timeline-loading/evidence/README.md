@@ -36,7 +36,7 @@ Client projection (`cd packages/chat-surface && bun test`):
 
 - `event timestamp plausibility (issue #601)` three cases: baseline FAIL
   (startedAt/endedAt were 0; valid ms tool result did not use durationMs);
-  head 91/91 PASS.
+  head 96/96 PASS.
 
 Web harness (`cd web && nsh test src/screens/message-markdown.test.tsx`,
 also `--target tui`):
@@ -44,7 +44,7 @@ also `--target tui`):
 - `running: 底部行在开字前 / 流式中 / 工具调用中都显示 loading 指示器`:
   baseline FAIL `streaming:false` (old `waitingForWords` only covered the
   before-text phase, and head pins the 开字前 phase too because the old code
-  rendered the spinner before text); head PASS (14/14) on both targets.
+  rendered the spinner before text); head PASS (15/15) on both targets.
 - `running: 工作中显示真实经过时间，思考折叠标题是真实秒数`,
   `settled: 已完成回合显示已工作时间与真实思考秒数`,
   `running: 等待审批 / 已完成 / 已停止 / 失败时不显示 loading 指示器`:
@@ -59,10 +59,10 @@ Timeline formatting (`web/src/screens/message-timing.test.ts`): 4/4 PASS
 - With temporary PostgreSQL 18 (`127.0.0.1:13751`, removed afterwards):
   `KEEL_TEST_DSN=... go test -p 1 -count=1 ./internal/agent/... ./internal/provider/... ./internal/kernel/... ./internal/harnessext/... ./internal/httpapi/...` — PASS.
   (A parallel `-p` run of httpapi hit an unrelated pre-existing `TestSessionSingleResourceAllowsOwner` 40P01 deadlock; serial `-p 1` passes.)
-- `cd packages/chat-surface && bun test` — 91 pass, 0 fail.
+- `cd packages/chat-surface && bun test` — 96 pass, 0 fail.
 - `cd web && nsh check` — No type errors.
-- `cd web && nsh test src/screens/message-markdown.test.tsx` — 14 pass.
-- `cd web && nsh test --target tui src/screens/message-markdown.test.tsx` — 14 pass.
+- `cd web && nsh test src/screens/message-markdown.test.tsx` — 15 pass.
+- `cd web && nsh test --target tui src/screens/message-markdown.test.tsx` — 15 pass.
 - `cd web && nsh test src/screens/message-timing.test.ts` — 4 pass.
 - `cd web && nsh test src/screens/conversation-i18n.tui.test.tsx` — 6 pass.
 - `cd web && nsh test App.tui.test.tsx --filter "waiting session row"` / `--filter "打磨"` — pass.
@@ -74,6 +74,33 @@ Known baseline (unchanged, reproduced on `/private/tmp/keel-601-base`):
 `origin/main`: 工具工作默认收束 (row height 93 vs 64), 开放审批使用 20px,
 审批箭头游标, 运行中的队列与停止, 模型选择状态栏, 长历史页码提示.
 The same 6 fail on head with this change — no new failures.
+
+## Reviewer NO-MERGE follow-up (head `d09393292` findings)
+
+- P1-1: `projection.ts` `newSegment`/`segmentSeed` seeds a segment's
+  `startedAt` from a plausible trigger input `createdAt` with boundary caps:
+  idle `user_prompt` -> input commit; queued/continuation -> previous settled
+  turn end (no raw-arrival seed without a plausible prior end); guide segment
+  -> previous segment's end boundary. Projection tests feed the real ledger
+  order (`user T0 -> assistant T0+Δ -> tool.result T0+Δ+ε/durationMs`) and
+  assert `startedAt == T0`, tool start `T0+Δ`, thinking window `Δ`; they also
+  cover the queue_drain boundary repro and the mid-tool guide boundary; an
+  unstamped idle `user_prompt` after a timestamped turn stays undated (never
+  inherits previous end).
+- P2-1: `message-markdown.harness.tsx` `running` fixture is now built from
+  real wire events and run through the production `ConversationProjection`;
+  tests read `思考 · 持续了 2 秒` from the projected `TurnView` (non-vacuous).
+- P1-2: `compaction/tokens.go` treats `Timestamp == 0` as unknown/latest and
+  never advances the prefix watermark; `usage_test.go` adds live-answer
+  regressions after committed history and after a compaction marker.
+- P2-2: `httpapi` `stampUserMessagePayload` is shared by `/input` and
+  `POST /v1/sessions/{id}/events`; `/events` replaces any client timestamp
+  before vetting/commit; tests cover both paths.
+- P2-3: `TurnRow` keeps a local started-at reference (`localRunStart`, keyed
+  by session+turn, never written back) when a running segment has no plausible
+  `startedAt`; harness `unstamped` phase asserts `工作中 9 秒`.
+- P3: `internal/agent/timestamp_test.go` commits its input with the edge's
+  commit timestamp and asserts `user.message` non-zero near now (no skip).
 
 No persistent daemons were left: the temporary postgres container
 `keel-601-pg` was removed; the baseline worktree `/private/tmp/keel-601-base`

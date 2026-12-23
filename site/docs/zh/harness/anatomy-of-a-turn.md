@@ -20,13 +20,13 @@
 ## 2. ① 提交：先提交，再谈其他
 
 客户端发送 `{text, requestId?, delivery?, selection?, attachments?}`
-（`internal/httpapi/input_commit.go:35`）。输入端点与重试端点汇入同一条提交路径
-`commitUserInput`（`internal/httpapi/input_commit.go:66`），因此载荷形状、外部会话预检与
+（`internal/httpapi/input_commit.go:36`）。输入端点与重试端点汇入同一条提交路径
+`commitUserInput`（`internal/httpapi/input_commit.go:67`），因此载荷形状、外部会话预检与
 内核提交不会在两者之间漂移。
 
 - 提交是 **edge 类**：不携带租约围栏。内核校验 tenant/session/kind/幂等键、分配 `seq`，并
   **在同一事务中把 run 入队**——输入绝不会可见而没有 run 等待它
-  （`internal/httpapi/input_commit.go:66`、`docs/KERNEL.md` §2）。
+  （`internal/httpapi/input_commit.go:67`、`docs/KERNEL.md` §2）。
 - `requestId` 是 durable 幂等键（`KeyRequest`）：同一请求重投返回同一 submission 与 seq，
   绝不会产生第二条消息（`internal/kernel/validate.go:37`）。
 - `delivery` 取 `queue`（默认）或 `guide`。`guide` 意为「注入运行中的 turn」；若没有活跃
@@ -140,7 +140,7 @@ provider 失败由 loop 以终止消息 `stopReason: error` 交付，worker 将�
 ## 8. ⑧ 投影
 
 客户端视图只由已提交事件构建。SSE 端点以 `id: <seq>` 发出它们；partials 以无 id 的帧旁路
-传输（`internal/httpapi/server.go:1145`，见[流式与 partial](/zh/harness/streaming-and-partial)）。
+传输（`internal/httpapi/server.go:1153`，见[流式与 partial](/zh/harness/streaming-and-partial)）。
 `@keel/chat-surface` 解析载荷，投影为 turns/work segments/queue/decisions，并以
 `run.started`/`run.finished` 作为回合边界（`packages/chat-surface/src/projection.ts`）。
 

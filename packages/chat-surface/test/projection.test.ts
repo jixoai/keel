@@ -345,10 +345,149 @@ describe("event timestamp plausibility (issue #601)", () => {
     p.apply(assistantMessage(4, { text: "Done", inputSeqs: [1], timestamp: t0 + 3_000 }));
     p.apply(runFinished(5, { stopReason: "done", durationMs: 3_000, timestamp: t0 + 3_000 }));
     const segment = p.view().turns[0]!.workSegments[0]!;
-    expect(segment.startedAt).toBe(t0 + 500);
+    // The trigger input's commit time seeds the segment: the thinking/latency
+    // window starts when the user sent the input, not when the model answered.
+    expect(segment.startedAt).toBe(t0);
     expect(segment.endedAt).toBe(t0 + 3_000);
     // The measured execution timing wins over the assistant commit time.
     expect(segment.toolCalls[0]!.startedAt).toBe(t0 + 1_880);
     expect(segment.toolCalls[0]!.finishedAt).toBe(t0 + 2_000);
+  });
+
+  test("real ledger order seeds the segment from the user input commit time", () => {
+    // The producer stamps commit time at the MessageEndEvent and tool end, so
+    // a real log is: user ts T0 -> assistant commit T0+Δ (after thinking ran)
+    // -> tool.result T0+Δ+ε with durationMs ε (execution started right after
+    // the assistant commit). Without the input seed the segment would start
+    // at T0+Δ and the thinking window (tool start - segment start) would be
+    // empty.
+    const p = projection();
+    const t0 = 1_800_000_000_000;
+    const delta = 4_200;
+    const toolMs = 300;
+    p.apply(userMessage(1, "hi", { requestId: "r1", timestamp: t0 }));
+    p.apply(
+      assistantMessage(2, {
+        text: "",
+        thinking: "let me check",
+        toolCalls: [{ toolCallId: "c1", name: "echo" }],
+        inputSeqs: [1],
+        timestamp: t0 + delta,
+      }),
+    );
+    p.apply(
+      toolResult(3, {
+        toolCallId: "c1",
+        text: "ok",
+        durationMs: toolMs,
+        timestamp: t0 + delta + toolMs,
+      }),
+    );
+    const segment = p.view().turns[0]!.workSegments[0]!;
+    expect(segment.startedAt).toBe(t0);
+    expect(segment.endedAt).toBe(t0 + delta + toolMs);
+    expect(segment.toolCalls[0]!.startedAt).toBe(t0 + delta);
+    expect(segment.toolCalls[0]!.finishedAt).toBe(t0 + delta + toolMs);
+    // Thinking ran from the input commit to the first tool execution.
+    const firstToolStart = Math.min(...segment.toolCalls.map((call) => call.startedAt!));
+    expect(firstToolStart - segment.startedAt!).toBe(delta);
+  });
+
+  test("a guide segment starts at the boundary, not at the guide's arrival", () => {
+    // Guide committed at T0+3s while the previous tool runs until T0+6s, then
+    // the guided assistant commits at T0+8s: s0 spans T0..T0+6s, s1 starts at
+    // the boundary T0+6s (no overlap), and the thinking window is T0+6s..
+    // T0+8s = 2s rather than 5s.
+    const p = projection();
+    const t0 = 1_800_000_000_000;
+    p.apply(userMessage(1, "first", { requestId: "r1", timestamp: t0 }));
+    p.apply(
+      assistantMessage(2, {
+        text: "step one",
+        toolCalls: [{ toolCallId: "c1", name: "echo" }],
+        inputSeqs: [1],
+        timestamp: t0 + 1_000,
+      }),
+    );
+    p.apply(toolResult(3, { toolCallId: "c1", text: "ok", durationMs: 5_000, timestamp: t0 + 6_000 }));
+    p.apply(userMessage(4, "guide me", { requestId: "r2", delivery: "guide", timestamp: t0 + 3_000 }));
+    p.apply(assistantMessage(5, { text: "step two", inputSeqs: [1, 4], timestamp: t0 + 8_000 }));
+    const turn = p.view().turns[0]!;
+    expect(turn.workSegments[0]!.startedAt).toBe(t0);
+    expect(turn.workSegments[0]!.endedAt).toBe(t0 + 6_000);
+    expect(turn.workSegments[1]!.startedAt).toBe(t0 + 6_000);
+    // No overlap: the second segment starts where the first ended.
+    expect(turn.workSegments[1]!.startedAt!).toBeGreaterThanOrEqual(turn.workSegments[0]!.endedAt!);
+  });
+
+  test("a queued turn starts at the previous turn's settle time, not its input arrival", () => {
+    // Queued input committed at T0+120s while turn 1 is still running; turn 1
+    // settles at T0+130s; the queued turn's answer commits at T0+131s with
+    // runSummary.durationMs=1000. s0 of turn 2 must start at T0+130s so the
+    // settled span is 1s, not 11s (the input's arrival-to-answer span).
+    const p = projection();
+    const t0 = 1_800_000_000_000;
+    p.apply(userMessage(1, "first", { requestId: "r1", timestamp: t0 }));
+    p.apply(assistantMessage(2, { text: "working", inputSeqs: [1], timestamp: t0 + 1_000 }));
+    p.submit("queued", "queue", "r2");
+    p.apply(userMessage(3, "queued", { requestId: "r2", timestamp: t0 + 120_000 }));
+    expect(p.view().queue.map((q) => q.requestId)).toEqual(["r2"]);
+    p.apply(assistantMessage(4, { text: "done", inputSeqs: [1], timestamp: t0 + 130_000 }));
+    p.apply(runFinished(5, { stopReason: "done", durationMs: 100_000, timestamp: t0 + 130_000 }));
+    expect(p.view().busy).toBe(false);
+
+    p.apply(assistantMessage(6, { text: "answer to the queue", inputSeqs: [1, 3], timestamp: t0 + 131_000 }));
+    p.apply(runFinished(7, { stopReason: "done", durationMs: 1_000, timestamp: t0 + 131_000 }));
+
+    const turn = p.view().turns[1]!;
+    expect(turn.origin).toBe("queue_drain");
+    const segment = turn.workSegments[0]!;
+    expect(segment.startedAt).toBe(t0 + 130_000);
+    expect(segment.endedAt).toBe(t0 + 131_000);
+    expect(turn.runSummary?.durationMs).toBe(1_000);
+  });
+
+  test("an unstamped user_prompt after a settled timestamped turn stays undated", () => {
+    // Legacy/mixed log: the idle prompt has no plausible timestamp (createdAt
+    // falls back to its seq), while the earlier turn is timestamped. The new
+    // segment must NOT inherit the old turn's end as its start (that would show
+    // the 3-hour idle gap as elapsed work); it stays undated for the local
+    // clock fallback.
+    const p = projection();
+    const t0 = 1_800_000_000_000;
+    p.apply(userMessage(1, "first", { requestId: "r1", timestamp: t0 }));
+    p.apply(assistantMessage(2, { text: "done", inputSeqs: [1], timestamp: t0 + 1_000 }));
+    p.apply(runFinished(3, { stopReason: "done", durationMs: 1_000, timestamp: t0 + 1_000 }));
+    p.apply(userMessage(4, "later", { requestId: "r2" }));
+    expect(p.view().queue).toHaveLength(0);
+    const turn = p.view().turns[1]!;
+    expect(turn.origin).toBe("user_prompt");
+    expect(turn.workSegments[0]!.startedAt).toBeUndefined();
+    expect(turn.workSegments[0]!.triggerInput!.createdAt).toBe(4);
+    p.apply(assistantMessage(5, { text: "later answer", inputSeqs: [1, 4] }));
+    p.apply(runFinished(6, { stopReason: "done", durationMs: 500 }));
+    // A stamped idle prompt later than the previous end seeds from its own time.
+    p.apply(userMessage(7, "stamped", { requestId: "r3", timestamp: t0 + 10_000_000 }));
+    const stamped = p.view().turns[2]!;
+    expect(stamped.origin).toBe("user_prompt");
+    expect(stamped.workSegments[0]!.startedAt).toBe(t0 + 10_000_000);
+  });
+
+  test("a queued turn with no plausible previous end is not seeded from input arrival", () => {
+    const p = projection();
+    const t0 = 1_800_000_000_000;
+    p.apply(userMessage(1, "first", { requestId: "r1" }));
+    p.apply(assistantMessage(2, { text: "working", inputSeqs: [1] }));
+    p.submit("queued", "queue", "r2");
+    p.apply(userMessage(3, "queued", { requestId: "r2", timestamp: t0 + 120_000 }));
+    // The prior turn settled without any plausible end timestamp.
+    p.apply(runFinished(4, { stopReason: "done", timestamp: 0 }));
+    p.apply(assistantMessage(5, { text: "answer", inputSeqs: [1, 3], timestamp: t0 + 131_000 }));
+    const turn = p.view().turns[1]!;
+    expect(turn.origin).toBe("queue_drain");
+    const segment = turn.workSegments[0]!;
+    // No boundary end -> the input's arrival must not be invented as the start.
+    expect(segment.startedAt).not.toBe(t0 + 120_000);
+    expect(segment.startedAt).toBe(t0 + 131_000);
   });
 });

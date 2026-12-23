@@ -36,7 +36,13 @@ starts answering.
 - chat-surface: a shared plausibility gate rejects `0`/second-precision
   stamps (`< EARLIEST_PLAUSIBLE_MS`); parsers return `undefined` and
   `touchSegment` refuses to write them, so missing stamps fall back to
-  `runSummary.durationMs` / local clock.
+  `runSummary.durationMs` / local clock. A segment is seeded from its trigger
+  input's commit timestamp so the thinking window starts when the input was
+  committed, not when the model answered.
+- Compaction: a live in-memory assistant message still carries `Timestamp: 0`
+  (providers never stamp it); `lastAssistantUsage` treats 0 as unknown/latest
+  so it continues to supply context usage after timestamped committed history
+  or a compaction marker.
 - Web: while the last turn is `running` and not `waiting`, the bottom
   `ActionLine` is always rendered, pinned visible and carries a spinner
   (`turn-running-indicator`); the pre-text spinner block is removed. The line

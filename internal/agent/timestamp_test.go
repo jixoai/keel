@@ -43,7 +43,13 @@ func sqliteTestRun(t *testing.T, text string) []store.Event {
 	scope := kernel.Scope{TenantID: tenant, SessionID: session}
 	if _, err := k.Commit(ctx, kernel.CommitRequest{
 		Scope: scope, Kind: kernel.KindUserMessage, RequestID: "r1",
-		Payload: mustJSON(map[string]any{"text": text, "requestId": "r1"}),
+		// The edge stamps the commit clock on user.message (covered by the
+		// httpapi input and harnessext TurnStarter tests); this raw kernel
+		// commit stands in for that edge commit so the runner test observes a
+		// stamped input alongside its own assistant/tool stamps.
+		Payload: mustJSON(map[string]any{
+			"text": text, "requestId": "r1", "timestamp": time.Now().UnixMilli(),
+		}),
 	}); err != nil {
 		t.Fatalf("commit input: %v", err)
 	}
@@ -83,7 +89,7 @@ func assertNearNow(t *testing.T, label string, got int64, slack time.Duration) {
 // run summary reports.
 func TestRunnerStampsAssistantAndToolTimestamps(t *testing.T) {
 	events := sqliteTestRun(t, "echo hi")
-	var assistantCount, toolResultCount int
+	var userMessages, assistantCount, toolResultCount int
 	var assistantTs, toolTs int64
 	var toolDurationMs *int64
 	for _, ev := range events {
@@ -95,9 +101,8 @@ func TestRunnerStampsAssistantAndToolTimestamps(t *testing.T) {
 			if err := json.Unmarshal(ev.Payload, &p); err != nil {
 				t.Fatalf("decode user.message: %v", err)
 			}
-			if p.Timestamp != 0 {
-				assertNearNow(t, "user.message", p.Timestamp, 2*time.Minute)
-			}
+			assertNearNow(t, "user.message", p.Timestamp, 2*time.Minute)
+			userMessages++
 		case store.EventAssistantMessage:
 			var msg agentcore.AssistantMessage
 			if err := json.Unmarshal(ev.Payload, &msg); err != nil {
@@ -137,7 +142,11 @@ func TestRunnerStampsAssistantAndToolTimestamps(t *testing.T) {
 			}
 		}
 	}
-	// Echo round trip: tool-call assistant + final answer, one tool result.
+	// Echo round trip: one input, tool-call assistant + final answer, one tool
+	// result.
+	if userMessages != 1 {
+		t.Fatalf("user messages = %d, want 1", userMessages)
+	}
 	if assistantCount != 2 {
 		t.Fatalf("assistant messages = %d, want 2", assistantCount)
 	}

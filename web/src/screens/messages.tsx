@@ -14,7 +14,7 @@
 // Tool families are *derived* from the tool's own name (`./tool-families`):
 // `ToolCallView` is a frozen contract with no family field, so the words and
 // the counts the summary line says them with live in that pure module.
-import { Clipboard, cleanup, effect, type JSX, keymap, lifecycle, platform, reduceMotion, signal, Text, View, windowSize } from "nsh";
+import { Clipboard, cleanup, effect, type JSX, keymap, lifecycle, platform, reduceMotion, signal, Text, untracked, View, windowSize } from "nsh";
 import { TextView } from "nsh/base";
 import { t } from "nsh/i18n";
 import { isMobile } from "./books/common";
@@ -100,6 +100,11 @@ const approvalCursor = signal<Record<string, number>>({});
 const copiedKey = signal<string | null>(null);
 /** The turn the pointer is over: its action line becomes fully visible (C3). */
 const hoveredTurn = signal<string | null>(null);
+/** Local-clock fallback for a running turn whose ledger has no plausible
+ * timestamp: when this turn was first seen running (local wall clock). It is
+ * a render reference, never written back to the view; a turn change or settle
+ * resets it. */
+const localRunStart = signal<{ key: string; at: number } | null>(null);
 let copiedTimer: number | undefined;
 
 const toggle = (mapSignal: typeof expandedTools, key: string, fallback = false) => {
@@ -1086,6 +1091,26 @@ export function TurnRow(props: {
    * the indicator too. */
   const runningActive = () =>
     (props.turn().status === "running" || props.turn().status === "settling") && !props.waiting();
+  // A running turn with no ledger timestamp still needs a started-at
+  // reference for 工作中 N 秒. Remember when this turn (in this session) was
+  // first seen running; the reference is local to the renderer and never
+  // written into the view. A turn change or settle resets it.
+  const localRunKey = () => `${props.sessionId()}:${props.turn().turnId}`;
+  effect(() => {
+    const key = localRunKey();
+    const active = runningActive();
+    const current = untracked(localRunStart);
+    if (!active) {
+      if (current?.key === key) localRunStart.set(null);
+      return;
+    }
+    if (current?.key === key) return;
+    localRunStart.set({ key, at: Date.now() });
+  });
+  cleanup(() => {
+    const key = localRunKey();
+    if (untracked(localRunStart)?.key === key) localRunStart.set(null);
+  });
   /** The turn's merged assistant text: what 复制 puts on the clipboard, tool
    * JSON excluded (C3). */
   const copyText = () => props.turn().assistantOutput ?? "";
@@ -1163,7 +1188,13 @@ export function TurnRow(props: {
                   // A parked question is not work in progress (C2): the clock
                   // is not running while the run waits on the human.
                   if (props.waiting()) return t("conversation.segment.waiting");
-                  const elapsed = segment.startedAt !== undefined ? formatElapsed(props.now() - segment.startedAt) : "";
+                  const localStart = localRunStart();
+                  const elapsed =
+                    segment.startedAt !== undefined
+                      ? formatElapsed(props.now() - segment.startedAt)
+                      : localStart?.key === localRunKey()
+                        ? formatElapsed(Math.max(0, props.now() - localStart.at))
+                        : "";
                   return elapsed
                     ? t("conversation.segment.working", { elapsed })
                     : t("conversation.segment.workingBare");

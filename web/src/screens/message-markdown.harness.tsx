@@ -11,7 +11,9 @@
 //   elapsedMs running scenario clock offset (default 6400)
 import { host, mount, signal, View } from "nsh";
 import { TextView } from "nsh/base";
-import type { TurnView, WorkSegment } from "../data/contract";
+import { ConversationProjection } from "../../../packages/chat-surface/src/index";
+import type { WireEvent } from "../../../packages/chat-surface/src/index";
+import type { TurnView } from "../data/contract";
 import { MessageResponse } from "./message-markdown";
 import { ReasoningBlock, TurnRow } from "./messages";
 import { RICH } from "./chat-markdown-fixture";
@@ -185,98 +187,148 @@ function TransitionHarness() {
  *   waiting    running, but the conversation is parked on an approval
  *   completed / interrupted / failed  settled turns
  *
- * Segment timestamps are real epoch ms so the "工作中 N 秒" / "已工作" labels
- * (and the thinking fold title) render from the ledger, never from epoch 0. */
+ * The fixture is the REAL ledger shape the producer emits: the user input is
+ * stamped at commit (T0), the assistant message at its MessageEnd commit
+ * (T0 + Δ, after the model thought), and a tool result at the end of its
+ * measured execution (T0 + Δ + ε with durationMs ε). It is projected through
+ * the production conversation projection, so the timeline labels are read
+ * from the same `TurnView` a live shell renders, never invented here. */
 function RunningHarness() {
   const phase = () => String(params.phase ?? "before");
-  const startedAt = Date.now() - 12_000;
   const elapsed = () => {
     const value = Number(params.elapsedMs ?? 6_400);
     return Number.isFinite(value) && value >= 0 ? value : 6_400;
   };
-  const status = () => {
+  const mountedAt = Date.now();
+  const t0 = mountedAt - 12_000;
+  const thinking = "先检查发布清单。\n再确认验收与剩余项。";
+  const userEvent = (seq: number, timestamp: number, delivery = "queue"): WireEvent => ({
+    seq,
+    kind: "user.message",
+    payload: { text: "请给我一份发布检查清单", requestId: "harness-input", delivery, timestamp },
+  });
+  const assistantEvent = (
+    seq: number,
+    timestamp: number,
+    opts: {
+      text?: string;
+      thinking?: string;
+      toolCallId?: string;
+      inputSeqs: number[];
+      stopReason?: string;
+      errorMessage?: string;
+    },
+  ): WireEvent => {
+    const content: unknown[] = [];
+    if (opts.thinking !== undefined) content.push({ type: "thinking", thinking: opts.thinking });
+    if (opts.text !== undefined) content.push({ type: "text", text: opts.text });
+    if (opts.toolCallId !== undefined) {
+      content.push({ type: "toolCall", id: opts.toolCallId, name: "echo", arguments: {} });
+    }
+    const payload: Record<string, unknown> = {
+      role: "assistant",
+      content,
+      inputSeqs: opts.inputSeqs,
+      timestamp,
+    };
+    if (opts.stopReason !== undefined) payload.stopReason = opts.stopReason;
+    if (opts.errorMessage !== undefined) payload.errorMessage = opts.errorMessage;
+    return { seq, kind: "assistant.message", payload };
+  };
+  const toolResultEvent = (seq: number, timestamp: number, durationMs: number): WireEvent => ({
+    seq,
+    kind: "tool.result",
+    payload: {
+      role: "toolResult",
+      toolCallId: "harness-call",
+      toolName: "echo",
+      content: [{ type: "text", text: "ok" }],
+      isError: false,
+      durationMs,
+      timestamp,
+    },
+  });
+  const runFinishedEvent = (seq: number, timestamp: number, stopReason: string, durationMs: number): WireEvent => ({
+    seq,
+    kind: "run.finished",
+    payload: { stopReason, turns: 1, tokensIn: 10, tokensOut: 5, durationMs, timestamp },
+  });
+  const events = (): WireEvent[] => {
     switch (phase()) {
+      case "before":
+        return [userEvent(1, t0)];
+      case "streaming":
+        // The model already committed its thinking (T0+Δ); the answer text is
+        // still arriving as the host's partial preview.
+        return [userEvent(1, t0), assistantEvent(2, t0 + 2_000, { thinking, inputSeqs: [1] })];
+      case "tools":
+        // Δ=2000ms of thinking/latency, then a 600ms tool execution: the tool
+        // result lands at T0+Δ+ε and its measured start is T0+Δ.
+        return [
+          userEvent(1, t0),
+          assistantEvent(2, t0 + 2_000, { thinking, toolCallId: "harness-call", inputSeqs: [1] }),
+          toolResultEvent(3, t0 + 2_600, 600),
+        ];
+      case "waiting":
+        return [userEvent(1, t0), assistantEvent(2, t0 + 2_000, { thinking, inputSeqs: [1] })];
       case "completed":
-      case "completed-two":
-        return "completed" as const;
+        // One tool round: input T0, tool call assistant T0+2s, tool result
+        // T0+2.6s (durationMs 600 -> start T0+2s), final answer T0+6.4s.
+        return [
+          userEvent(1, t0),
+          assistantEvent(2, t0 + 2_000, { thinking, toolCallId: "harness-call", inputSeqs: [1] }),
+          toolResultEvent(3, t0 + 2_600, 600),
+          assistantEvent(4, t0 + 6_400, { text: RICH, inputSeqs: [1], stopReason: "end_turn" }),
+          runFinishedEvent(5, t0 + 6_400, "done", 6_400),
+        ];
+      case "completed-two": {
+        // Two work segments (a guide opened the second one): the first runs a
+        // 4.5s tool (result at T0+6s, so its segment spans 6s), then a guide
+        // committed at T0+7s opens segment two, answered at T0+12s.
+        return [
+          userEvent(1, t0),
+          assistantEvent(2, t0 + 1_000, { thinking, toolCallId: "harness-call", inputSeqs: [1] }),
+          toolResultEvent(3, t0 + 6_000, 4_500),
+          userEvent(4, t0 + 7_000, "guide"),
+          assistantEvent(5, t0 + 12_000, {
+            thinking: "第二段思考。",
+            text: "第二段回答。",
+            inputSeqs: [1, 4],
+            stopReason: "end_turn",
+          }),
+          runFinishedEvent(6, t0 + 12_000, "done", 12_000),
+        ];
+      }
       case "interrupted":
-        return "interrupted" as const;
+        return [
+          userEvent(1, t0),
+          assistantEvent(2, t0 + 2_000, { thinking, inputSeqs: [1], stopReason: "aborted" }),
+          runFinishedEvent(3, t0 + 2_000, "cancelled", 2_000),
+        ];
       case "failed":
-        return "failed" as const;
+        return [
+          userEvent(1, t0),
+          assistantEvent(2, t0 + 2_000, { thinking, inputSeqs: [1], stopReason: "error", errorMessage: "provider failed" }),
+          runFinishedEvent(3, t0 + 2_000, "error", 2_000),
+        ];
+      case "unstamped":
+        // A ledger without commit stamps (the pre-fix shape, timestamp 0): the
+        // projection has no segment start; the renderer falls back to a local
+        // clock for the running turn.
+        return [
+          userEvent(1, 0),
+          assistantEvent(2, 0, { thinking, inputSeqs: [1] }),
+        ];
       default:
-        return "running" as const;
+        return [userEvent(1, t0)];
     }
   };
-  const settled = () => status() !== "running";
-  const turn = (): TurnView => {
-    const p = phase();
-    const hasTools = p === "tools";
-    const toolCalls = hasTools
-      ? [{ toolCallId: "harness-call", name: "echo", startedAt: startedAt + 2_000, finishedAt: startedAt + 2_600 }]
-      : [];
-    const thinking = p === "streaming" || p === "tools" || settled() ? "先检查发布清单。\n再确认验收与剩余项。" : undefined;
-    // completed-two: two work segments (a guide opened the second one), so the
-    // settled header row shows the first segment's 已工作 duration.
-    const segments: WorkSegment[] =
-      p === "completed-two"
-        ? [
-            {
-              segmentId: "segment-a",
-              startedAt,
-              endedAt: startedAt + 6_000,
-              toolCalls: [{ toolCallId: "harness-call", name: "echo", startedAt: startedAt + 1_000, finishedAt: startedAt + 1_500 }],
-              assistantThinking: thinking,
-              assistantText: RICH,
-            },
-            {
-              segmentId: "segment-b",
-              startedAt: startedAt + 6_000,
-              endedAt: startedAt + 12_000,
-              toolCalls: [],
-              assistantThinking: "第二段思考。",
-              assistantText: "第二段回答。",
-            },
-          ]
-        : [
-            {
-              segmentId: "segment-a",
-              startedAt,
-              endedAt: settled() ? startedAt + 6_400 : undefined,
-              toolCalls,
-              assistantThinking: thinking,
-              assistantText: settled() ? RICH : undefined,
-            },
-          ];
-    return {
-      turnId: "harness-turn",
-      ordinal: 1,
-      origin: "user_prompt",
-      status: status(),
-      visibleInputs: [
-        {
-          seq: 1,
-          requestId: "harness-input",
-          text: "请给我一份发布检查清单",
-          delivery: "queue",
-          createdAt: startedAt,
-        },
-      ],
-      workSegments: segments,
-      assistantOutput: settled() ? RICH : undefined,
-      postTurnEvents: [],
-      ...(settled()
-        ? {
-            runSummary: {
-              turns: 1,
-              tokensIn: 10,
-              tokensOut: 5,
-              stopReason: status() === "failed" ? "error" : status() === "interrupted" ? "aborted" : "end_turn",
-              durationMs: 6_400,
-            },
-          }
-        : {}),
-    };
-  };
+  const mountedTurn = (() => {
+    const projection = new ConversationProjection({ sessionId: "harness-session", windowTurns: 0 });
+    projection.applyMany(events());
+    return projection.view().turns[0]!;
+  })();
+  const turn = () => mountedTurn;
   return (
     <View style={{ flex: 1 }}>
       <TurnRow
@@ -284,10 +336,15 @@ function RunningHarness() {
         sessionId={() => "harness-session"}
         attachmentsFor={() => undefined}
         partialText={() => (phase() === "streaming" ? partial() : undefined)}
-        isLastRunning={() => !settled()}
+        isLastRunning={() =>
+          phase() !== "completed" &&
+          phase() !== "completed-two" &&
+          phase() !== "interrupted" &&
+          phase() !== "failed"
+        }
         waiting={() => phase() === "waiting"}
         isLast={() => true}
-        now={() => startedAt + elapsed()}
+        now={() => (phase() === "unstamped" ? mountedAt + elapsed() : t0 + elapsed())}
       />
     </View>
   );

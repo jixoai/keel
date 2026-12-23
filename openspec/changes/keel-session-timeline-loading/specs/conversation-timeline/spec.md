@@ -20,10 +20,41 @@ renderer falls back to `runSummary.durationMs` or a local clock.
 
 #### Scenario: real millisecond timestamp
 
-- **WHEN** an assistant message carries an epoch-ms timestamp
-- **THEN** the segment records it as `startedAt`/`endedAt`
-- **AND** a tool result with `durationMs` derives its `startedAt` as
-  `timestamp - durationMs`
+- **WHEN** the ledger order is input at `T0`, assistant commit at `T0+Δ`, and
+  a tool result at `T0+Δ+ε` with `durationMs=ε`
+- **THEN** the segment is seeded with `startedAt = T0` from the trigger input
+  commit timestamp
+- **AND** the tool call records `startedAt = T0+Δ` and `finishedAt = T0+Δ+ε`
+- **AND** the thinking window is `first tool start − T0 = Δ`, not undefined
+
+#### Scenario: unstamped idle prompt after a timestamped turn stays undated
+
+- **WHEN** an idle `user_prompt` has no plausible timestamp (legacy/mixed
+  log) and an earlier turn settled with a timestamp
+- **THEN** the new segment has no `startedAt` (never the previous turn's end)
+- **AND** a stamped idle prompt later than the previous end seeds from its own
+  commit timestamp
+
+#### Scenario: queued turn starts at the previous turn's settle boundary
+
+- **WHEN** a queued input was committed while an earlier turn was running,
+  that turn settled at `T1`, and the queued turn's answer commits at `T2`
+- **THEN** the queued turn's first segment seeds `startedAt = max(input
+  commit, T1)`, so its settled span is `T2 − T1`, not `T2 − input commit`
+
+#### Scenario: guide segment starts at the previous segment's end boundary
+
+- **WHEN** a guide input arrives mid-tool at `T0+3s` and the prior segment
+  ends at `T0+6s`
+- **THEN** the guide segment seeds `startedAt = max(guide commit,
+  prior.endedAt)` and does not overlap the prior segment
+
+#### Scenario: running turn without ledger timestamps
+
+- **WHEN** a running turn's segment has no plausible `startedAt`
+- **THEN** `TurnRow` uses a local started-at reference for that session/turn
+  (never written back to the view) and renders `工作中 N 秒`, not the bare
+  `工作中`
 
 ### Requirement: Running turn keeps a bottom loading indicator
 

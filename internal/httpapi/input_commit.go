@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -261,13 +262,24 @@ func buildClientInputPayload(ctx context.Context, st *store.Store, in ClientInpu
 	return requestPayload, nil
 }
 
+// stampUserMessagePayload writes the server commit clock (epoch ms) into a
+// user.message payload, replacing any timestamp the caller supplied. It is the
+// one stamping rule shared by every submission door: POST /input builds its
+// payload through marshalClientInputPayload, and POST /events passes its raw
+// object payload here before commit.
+func stampUserMessagePayload(raw json.RawMessage) (json.RawMessage, error) {
+	var doc map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &doc); err != nil || doc == nil {
+		return nil, errors.New("user.message payload must be a JSON object")
+	}
+	doc["timestamp"] = json.RawMessage(strconv.FormatInt(time.Now().UnixMilli(), 10))
+	return json.Marshal(doc)
+}
+
 func marshalClientInputPayload(in ClientInput, attachments json.RawMessage) (json.RawMessage, error) {
 	fields := map[string]any{
 		"text":      in.Text,
 		"requestId": in.RequestID,
-		// Commit metadata: the client's own claim is absent, so the server
-		// stamps the input with the wall clock (epoch ms) the timeline reads.
-		"timestamp": time.Now().UnixMilli(),
 	}
 	if in.Delivery != "" {
 		fields["delivery"] = in.Delivery
@@ -284,7 +296,11 @@ func marshalClientInputPayload(in ClientInput, attachments json.RawMessage) (jso
 	if in.RetryOf != nil {
 		fields["retryOf"] = *in.RetryOf
 	}
-	return json.Marshal(fields)
+	raw, err := json.Marshal(fields)
+	if err != nil {
+		return nil, err
+	}
+	return stampUserMessagePayload(raw)
 }
 
 // writeInputError maps the shared input commit path's refusals onto the wire: a

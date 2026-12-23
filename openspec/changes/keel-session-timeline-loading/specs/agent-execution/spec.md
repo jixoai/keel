@@ -19,8 +19,36 @@ so clients derive tool start as `timestamp - durationMs`.
 
 #### Scenario: user input is stamped
 
-- **WHEN** a client or product turn commits `user.message`
-- **THEN** the payload carries the commit millisecond `timestamp`
+- **WHEN** a client or product turn commits `user.message` through
+  `POST /input`, `POST /events`, or `TurnStarter.StartTurn`
+- **THEN** the payload carries the server commit millisecond `timestamp`
+- **AND** a client-supplied timestamp on `POST /events` is replaced, not
+  trusted
+
+### Requirement: Unstamped live answers still supply context usage
+
+Context-token estimation MUST treat an assistant message with an absent
+(`0`) timestamp as unknown/latest rather than as epoch-zero history, and an
+absent timestamp MUST NOT advance the applicable-prefix watermark. A live
+in-memory answer after timestamped committed history or a compaction
+checkpoint MUST still provide the newest usage to `EstimateContextTokens`.
+
+#### Scenario: live answer after timestamped history
+
+- **GIVEN** a committed assistant message with `Timestamp: 100` and usage 120
+- **AND** a fresh live assistant message with `Timestamp: 0` and usage 600
+- **WHEN** `EstimateContextTokens` runs
+- **THEN** it reports the fresh usage 600, not the stale 120
+
+#### Scenario: live answer after a compaction marker
+
+- **GIVEN** a timestamped committed answer before a `CompactionMessage`
+  carrying the commit clock
+- **AND** a fresh live assistant message with `Timestamp: 0` and usage 600
+  after the marker
+- **WHEN** `EstimateContextTokens` runs
+- **THEN** it reports the live usage 600; without the live answer the
+  pre-marker usage remains ignored
 
 ### Requirement: Timestamp is not idempotency content
 
