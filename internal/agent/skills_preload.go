@@ -49,9 +49,27 @@ type loadedSkill struct {
 // pendingLoadedSkills returns the skills loaded since the newest committed
 // assistant message, last load per name wins, in first-load order.
 func pendingLoadedSkills(events []store.Event) []loadedSkill {
-	lastAnswer := int64(0)
+	// A session that never loaded a skill (the common case) has nothing
+	// pending: the kind-only scan skips every assistant payload parse, which
+	// otherwise reparses the cumulative inputSeqs of every answer on every
+	// attempt (jixoai/keel#538).
+	hasSkill := false
 	for _, event := range events {
-		if event.Kind != store.EventAssistantMessage || event.Seq <= lastAnswer {
+		if event.Kind == store.EventSkillLoaded {
+			hasSkill = true
+			break
+		}
+	}
+	if !hasSkill {
+		return nil
+	}
+	// The newest assistant message is the only one that can bound the pending
+	// set: the loop looks from the end and stops at the first terminal-success
+	// answer. Earlier answers cannot move lastAnswer further forward.
+	lastAnswer := int64(0)
+	for i := len(events) - 1; i >= 0; i-- {
+		event := events[i]
+		if event.Kind != store.EventAssistantMessage {
 			continue
 		}
 		// Only a terminal SUCCESS consumes the pin. A failed or aborted
@@ -67,6 +85,7 @@ func pendingLoadedSkills(events []store.Event) []loadedSkill {
 			}
 		}
 		lastAnswer = event.Seq
+		break
 	}
 	order := make([]string, 0)
 	byName := make(map[string]loadedSkill)

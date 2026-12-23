@@ -121,6 +121,17 @@ func refuseFrozenConsumption(ctx context.Context, txn SessionTxn, payload json.R
 	if len(seqs) == 0 {
 		return nil
 	}
+	// Freezing is derived from input.edit markers alone: a session with none
+	// has no frozen pending input, so the full pending-input fold (every input
+	// and every growing inputSeqs payload, under the session lock) is skipped
+	// (jixoai/keel#538).
+	edited, err := txn.HasInputEdit(ctx)
+	if err != nil {
+		return err
+	}
+	if !edited {
+		return nil
+	}
 	inputs, err := pendingInputs(ctx, txn)
 	if err != nil {
 		return err

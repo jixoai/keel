@@ -43,7 +43,7 @@ claim 是否接管了过期租约（`internal/kernel/kernel.go:142`、`internal/
 claim 是「恰好一个写者」成立的根源：attempt 的每次提交都携带令牌，内核以
 `stale-epoch`/`lease-lost` 拒绝过期 owner（`internal/kernel/kernel.go:393`）。worker 每
 `ttl/3` 续租，一旦续租证明 claim 已丢立即取消 attempt，被取代的 run 无法继续写入
-（`internal/agent/worker.go:339`）。
+（`internal/agent/worker.go:352`）。
 
 ## 4. ③–④ 装载与决策
 
@@ -91,7 +91,7 @@ loop 产出的每条事件都通过 `Committer.Commit` 携带 run 的 fencing �
 | `assistant.message` | `generationId`（`u<promptSeq>-a<ordinal>`） | pi `AssistantMessage` + **`inputSeqs`** + usage/stopReason | `internal/agent/runner.go:649`、`:651` |
 | `tool.result` | `toolCallId` | 结果 content/details、`isError` | `internal/agent/runner.go:1049` |
 | `compaction` | — | `summary`、`firstKept`、`summarized`、`timestamp` | `internal/agent/runner.go:560` |
-| `run.finished` | — | attempt 摘要（见下） | `internal/agent/worker.go:406` |
+| `run.finished` | — | attempt 摘要（见下） | `internal/agent/worker.go:419` |
 
 `inputSeqs` 是整个设计的承重事实：`assistant.message.payload.inputSeqs` 列出该请求呈现给
 模型的已提交 `user.message` 序列号。「未答输入」因此从水位启发式变成日志中的事实——继任者
@@ -122,20 +122,20 @@ work segment，UI 因此可以展示它（`packages/chat-surface/src/projection.
 
 结算前，worker 先提交 `run.finished`——attempt 自己的账目：status、turns、tokens、工具耗时、
 最终上下文大小、stop reason、错误、provider/model 与耗时
-（`internal/agent/runner.go:148`、`internal/agent/worker.go:403`）。它是记账而非消息：
+（`internal/agent/runner.go:148`、`internal/agent/worker.go:416`）。它是记账而非消息：
 转录解码器会跳过它（`internal/kernel/validate.go:31`）。
 
-随后 `Kernel.Finish` 在同一租约下结算 run（`internal/agent/worker.go:414`）：
+随后 `Kernel.Finish` 在同一租约下结算 run（`internal/agent/worker.go:427`）：
 
 - **cursor** 与 **read watermark** 随结算提交；水位之上的输入会让会话重新入队——这正是
   运行中途到达的消息会被回答而不是被搁置的原因（`internal/agent/runner.go:240`）；
 - **取消**以终态结算而非重排队（`Cancelled: true`）；
-- 钉住的 **loadout** 写入 run 行，供审计（`internal/agent/worker.go:429`、
+- 钉住的 **loadout** 写入 run 行，供审计（`internal/agent/worker.go:458`、
   `docs/LOADOUT.md` §5）。
 
 失败策略：失败的 attempt 最多重试 `MaxAttempts`（默认 3，`internal/agent/worker.go:163`）；
 provider 失败由 loop 以终止消息 `stopReason: error` 交付，worker 将其转为失败结算，使输入
-被重试、run 行记录原因（`internal/agent/worker.go:373`）。
+被重试、run 行记录原因（`internal/agent/worker.go:386`）。
 
 ## 8. ⑧ 投影
 

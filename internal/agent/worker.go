@@ -200,11 +200,16 @@ func (w *Worker) Run(ctx context.Context) {
 	sem := make(chan struct{}, w.Concurrency)
 	ticker := time.NewTicker(w.Poll)
 	defer ticker.Stop()
+	// slotFreed wakes the claim loop as soon as an attempt returns its slot:
+	// waiting for the next Poll tick capped throughput at Concurrency/Poll and
+	// left a freed slot idle while runnable work was waiting (jixoai/keel#538).
+	slotFreed := make(chan struct{}, 1)
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
+		case <-slotFreed:
 		}
 		// Drain the claim queue on this tick: Claim takes one run per call, and
 		// with one Run per accepted input a session FIFO can hold a long backlog.
@@ -240,7 +245,15 @@ func (w *Worker) Run(ctx context.Context) {
 			if lease.Reclaimed {
 				w.countLeaseExpired()
 			}
-			go w.execute(ctx, sem, lease)
+			go func(lease kernel.Lease) {
+				defer func() {
+					select {
+					case slotFreed <- struct{}{}:
+					default:
+					}
+				}()
+				w.execute(ctx, sem, lease)
+			}(lease)
 		}
 	}
 }
@@ -423,19 +436,37 @@ func (w *Worker) execute(ctx context.Context, sem chan struct{}, lease kernel.Le
 	// so the lease expires and another worker takes over. A rejection means the
 	// claim is gone (taken over or expired): stop the run so it cannot write
 	// with a stale token.
+	//
+	// The goroutine is joined before Finish clears the lease: a tick that fires
+	// after the settle would renew a lease that Finish just cleared and log a
+	// spurious "lease lost, abandoning run" (jixoai/keel#538: 607/652 of the
+	// soak's lease-lost lines landed within 200ms after that same attempt
+	// settled). Stopping and waiting here keeps the renewer from outliving the
+	// ownership it was guarding.
+	renewDone := make(chan struct{})
+	stopRenew, stopRenewCancel := context.WithCancel(runCtx)
+	defer func() {
+		// Every exit path (including early shutdown abandons) joins the
+		// renewer: it must never outlive the ownership it guards.
+		stopRenewCancel()
+		<-renewDone
+	}()
 	go func() {
+		defer close(renewDone)
 		t := time.NewTicker(w.Lease / 3)
 		defer t.Stop()
 		for {
 			select {
-			case <-runCtx.Done():
+			case <-stopRenew.Done():
 				return
 			case <-t.C:
-				if _, err := w.Leases.Renew(runCtx, lease, w.Lease); err != nil && runCtx.Err() == nil {
+				if _, err := w.Leases.Renew(stopRenew, lease, w.Lease); err != nil && stopRenew.Err() == nil {
 					if isFenceError(err) {
 						w.Logger.Info("lease lost, abandoning run", "run_id", runID,
 							"tenant_id", lease.Scope.TenantID, "session_id", lease.Scope.SessionID,
 							"token", lease.Token.String(), "err", err)
+						// Cancel the attempt context, not the renewer's own
+						// context, so the worker's settle path still runs.
 						cancel()
 						return
 					}
@@ -522,6 +553,11 @@ func (w *Worker) execute(ctx context.Context, sem chan struct{}, lease kernel.Le
 			cursor = receipt.Seq
 		}
 	}
+	// Stop and join the lease renewer before Finish clears the lease. Without
+	// the join a tick already in flight can renew after Finish and log a
+	// concern that never happened (the attempt owned the lease to the end).
+	stopRenewCancel()
+	<-renewDone
 	if err := w.Leases.Finish(ctx, kernel.FinishRequest{
 		Lease: lease,
 		// The read-through watermark is what makes input that arrived mid-run

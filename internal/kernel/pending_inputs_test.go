@@ -198,6 +198,59 @@ func TestInputMutationRefusesConsumedInput(t *testing.T) {
 	}
 }
 
+// TestInputEditProbeTracksLedger pins the cheap freeze pre-check: HasInputEdit
+// is false until an input.edit is committed, and an assistant consuming a
+// pending input on an edit-free session commits normally (the fold is skipped
+// only when freezing is impossible).
+func TestInputEditProbeTracksLedger(t *testing.T) {
+	for _, impl := range implementations(t) {
+		t.Run(impl.name, func(t *testing.T) {
+			h := impl.build(t)
+			ctx := context.Background()
+			if got, err := h.k.log.BeginSession(ctx, h.tenant, h.session); err != nil {
+				t.Fatalf("begin session: %v", err)
+			} else {
+				has, err := got.HasInputEdit(ctx)
+				if err != nil {
+					t.Fatalf("probe: %v", err)
+				}
+				if has {
+					t.Fatal("empty session reported an input.edit")
+				}
+				_ = got.Rollback(ctx)
+			}
+
+			seq := commitUserForTest(t, h, "card-probe", "hello")
+			token := claimForTest(t, h, "runtime-probe")
+			if receipt := commitAssistantForTest(t, h, "gen-probe", token, []int64{seq}); receipt.Seq <= seq {
+				t.Fatalf("assistant seq %d, want > input seq %d", receipt.Seq, seq)
+			}
+
+			// A new pending input with no edit on the session still consumes.
+			seq2 := commitUserForTest(t, h, "card-probe-2", "second")
+			if receipt := commitAssistantForTest(t, h, "gen-probe-2", token, []int64{seq2}); receipt.Seq <= seq2 {
+				t.Fatalf("assistant seq %d, want > input seq %d", receipt.Seq, seq2)
+			}
+
+			// A third pending input, left unconsumed, can be marked editing.
+			commitUserForTest(t, h, "card-probe-3", "third")
+			commitInputEditForTest(t, h, "card-probe-3", true)
+			txn, err := h.k.log.BeginSession(ctx, h.tenant, h.session)
+			if err != nil {
+				t.Fatalf("begin session: %v", err)
+			}
+			defer txn.Rollback(ctx)
+			has, err := txn.HasInputEdit(ctx)
+			if err != nil {
+				t.Fatalf("probe after edit: %v", err)
+			}
+			if !has {
+				t.Fatal("session with an input.edit reported none")
+			}
+		})
+	}
+}
+
 // TestInputEditValidation pins the payload contract: a mutation without an
 // editing marker, an unknown requestId, and a delivery outside the vocabulary
 // are all refused before anything is appended.
