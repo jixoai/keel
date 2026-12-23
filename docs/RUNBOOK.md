@@ -1317,7 +1317,7 @@ docker stop keel-keel-1   # SIGTERM -> drain -> 关闭
 `.github/workflows/ci.yml`：
 
 - `gofmt -l .` 零输出、`go vet ./...`、`go test -race ./...`（GitHub Actions
-  `public.ecr.aws/docker/library/postgres:18` service，注入 `KEEL_TEST_DSN`）、
+  由显式步骤启动 `postgres:18` 容器（缓存 tar 或带重试的多镜像回退，见 #596），注入 `KEEL_TEST_DSN`）、
   `go build ./...`、`scripts/acceptance-rss.sh --self-test`（VmRSS 解析/求和/阈值
   夹具，不启动进程）；
 - `gates` 内的 `docker build -t keel:ci .`（#434 把原 `image` job 折入 `gates`）；
