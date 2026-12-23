@@ -59,14 +59,14 @@
 // its buttons and toggles are its items, and folding is off (the terminal is a
 // fixed grid).
 import type { Bounds, JSX, StyleProp, ViewProps, ViewStyle } from "nsh";
-import { cleanup, computed, context, platform, signal, split, Text, View, windowSize } from "nsh";
+import { cleanup, computed, context, platform, signal, split, View, windowSize } from "nsh";
 import {
   Toolbar as BaseToolbar,
   ToolbarGroup as BaseToolbarGroup,
   ToolbarSeparator as BaseToolbarSeparator,
   type OpenChangeReason,
 } from "nsh/base";
-import { text as sgText } from "../../solid-glass";
+import { MenuSectionHeading } from "../../solid-glass";
 import { color, space, touchTarget } from "../tokens";
 import {
   controlHeight,
@@ -508,7 +508,7 @@ export function ToolbarOverflow(props: ToolbarOverflowProps) {
         offset={props.sideOffset ?? 6}
       >
         <If when={props.label}>
-          <OverflowHeading label={props.label ?? ""} />
+          <MenuSectionHeading label={props.label ?? ""} />
           <If when={foldedSections().length > 0 || hasExtra}>
             <MenuSeparator />
           </If>
@@ -520,7 +520,7 @@ export function ToolbarOverflow(props: ToolbarOverflowProps) {
                 <MenuSeparator />
               </If>
               <If when={section().label}>
-                {(label) => <OverflowHeading label={label()} />}
+                {(label) => <MenuSectionHeading label={label()} />}
               </If>
               <Each of={section().items} key={(item) => item.id}>
                 {(item) => {
@@ -537,29 +537,6 @@ export function ToolbarOverflow(props: ToolbarOverflowProps) {
         {readExtra()}
       </DropdownMenu>
     </If>
-  );
-}
-
-/** A section heading inside the overflow menu: non-interactive text, never a
- * `MenuItem` (a heading is not an action). It uses Solid Glass's muted text
- * role plus literal type values — design §3.1's explicit "sg text role +
- * literal values" no-paint composition exception (owner: B4 toolbar overflow).
- * Deletion condition: replace it with the upstream `MenuSectionHeading`
- * primitive once it ships and Keel pins that tag. */
-function OverflowHeading(props: { label: string }) {
-  return (
-    <Text
-      style={{
-        fontSize: 11,
-        fontWeight: "600",
-        color: sgText.muted(),
-        paddingHorizontal: 8,
-        paddingTop: 8,
-        paddingBottom: 3,
-      }}
-    >
-      {props.label}
-    </Text>
   );
 }
 

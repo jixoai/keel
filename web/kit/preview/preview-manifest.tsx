@@ -184,10 +184,9 @@ const PREVIEW_VARIANTS: Partial<Record<string, readonly PreviewVariant[]>> = {
     { id: "current", props: { current: true } },
     { id: "disabled", props: { disabled: true } },
   ],
-  NavStack: [
-    { id: "stacked", props: { initialRoutes: ["工作区", "任务详情"] } },
-    { id: "deep", props: { initialRoutes: ["工作区", "任务详情", "任务日志"] } },
-    { id: "root", props: { initialRoutes: ["工作区"] } },
+  PageHeader: [
+    { id: "wide", props: { eyebrow: "概览", title: "发布流水线", description: "每次运行、产物与审批都在一处。" } },
+    { id: "narrow", props: { eyebrow: "工作区", title: "较窄的页头标题", description: "容器低于 520pt 时 actions 换行。" } },
   ],
   Listbox: [
     { id: "single", props: { multiple: false, value: "recent" } },
@@ -247,6 +246,7 @@ const PREVIEW_TAGS: Partial<Record<string, readonly PreviewTag[]>> = {
   Breadcrumb: ["navigation"],
   Link: ["navigation"],
   NavStack: ["navigation", "container"],
+  PageHeader: ["navigation", "container"],
   Pagination: ["navigation"],
   Toggle: ["form", "primitive"],
   ToggleGroup: ["form"],
@@ -475,7 +475,6 @@ export const KIT_COMPOSITE_CHILDREN = [
   { parent: "TableHeaderRow", child: "TableHeader" },
   { parent: "TableHeaderRow", child: "TableRow" },
   { parent: "ComposerDock", child: "ComposerBackToBottomButton" },
-  { parent: "NavPage", child: "PageHeader" },
 
 ] as const;
 
@@ -518,11 +517,9 @@ export const EXCLUDED_KIT_EXPORTS: Record<string, string> = {
   ControlSize: "Type alias declared by web/src/ui/kit/components/styles.tsx; no runtime value or renderer.",
   ToggleSize: "Type alias declared by web/src/ui/kit/components/toggle.tsx; no runtime value or renderer.",
   ToggleVariant: "Type alias declared by web/src/ui/kit/components/toggle.tsx; no runtime value or renderer.",
-  NavPageSlot: "Type alias declared by web/src/ui/kit/components/nav-stack.tsx; no runtime value or renderer.",
-  NavStackProps: "Type alias declared by web/src/ui/kit/components/nav-stack.tsx; no runtime value or renderer.",
-  NavPageHeader: "Type alias declared by web/src/ui/kit/components/nav-stack.tsx; no runtime value or renderer.",
-  NavPageProps: "Type alias declared by web/src/ui/kit/components/nav-stack.tsx; no runtime value or renderer.",
-  PageHeaderProps: "Type alias declared by web/src/ui/kit/components/nav-stack.tsx; no runtime value or renderer.",
+  NavStackProps: "Type alias declared by third_party/nsh-solid-glass/src/sg/kit/layout.tsx; no runtime value or renderer.",
+  NavPageProps: "Type alias declared by third_party/nsh-solid-glass/src/sg/kit/layout.tsx; no runtime value or renderer.",
+  PageHeaderProps: "Interface declared by third_party/nsh-solid-glass/src/sg/kit/consumer.tsx; no runtime value or renderer.",
   NavStackState: "Interface declared by web/.nsh/types/nsh/base.d.ts; no runtime value or renderer.",
   NavStackChangeEvent: "Interface declared by web/.nsh/types/nsh/base.d.ts; no runtime value or renderer.",
   createNavStack: "Navigation state factory; not a renderable component.",

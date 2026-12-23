@@ -15,7 +15,12 @@
 // has not landed renders as "missing child: <Name>" instead of breaking the
 // build). The kit's `harness-*.tsx` files are the usage reference.
 import { Text, View, type JSX } from "nsh";
+import { createNavStack, NavPage, PageHeader } from "../src/ui/kit";
 import { alpha, color, radius, space, typeScale, weight } from "../src/ui/kit/tokens";
+
+// sg NavStack owns its routes in a `createNavStack` state (no initialRoutes prop).
+const demoNavState = createNavStack<string>(["工作区", "任务详情"]);
+const demoNavRoot = createNavStack<string>(["工作区"]);
 
 export type KitGroupId = "base" | "form" | "container" | "overlay" | "layout" | "block";
 
@@ -855,30 +860,56 @@ export const KIT_MANIFEST: KitEntry[] = [
     name: "NavStack",
     group: "overlay",
     base: {
-      initialRoutes: ["工作区", "任务详情"],
+      state: demoNavState,
       style: { height: 220, borderWidth: 1, borderColor: color.border, borderRadius: radius.lg, borderCurve: "continuous", overflow: "hidden" },
-    },
-    compose: (need) => {
-      const Page = need("NavPage");
-      return {
-        children: (route: string) => (
-          <Page title={route}>
-            <View style={{ padding: space.lg }}>
-              <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-                {route === "工作区" ? "选择一项任务查看详情。" : `当前页面：${route}`}
-              </Text>
-            </View>
-          </Page>
-        ),
-      };
+      // sg NavStack renders its children callback at the runtime, so the demo
+      // supplies the page + explicit sg PageHeader header directly (no compose
+      // child relation is needed for a direct re-export).
+      children: (route: string) => (
+        <NavPage header={<PageHeader title={route} description={route === "工作区" ? "选择一项任务查看详情。" : `当前页面：${route}`} />}>
+          <View style={{ padding: space.lg }}>
+            <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
+              {route === "工作区" ? "选择一项任务查看详情。" : `当前页面：${route}`}
+            </Text>
+          </View>
+        </NavPage>
+      ),
     },
     states: [
       { id: "default" },
-      { id: "empty", props: { initialRoutes: ["工作区"] } },
+      { id: "empty", props: { state: demoNavRoot } },
     ],
-    note: "页面导航栈：原生 NavStack/NavPage + 桌面/Web 页头与返回按钮。",
+    note: "页面导航栈（sg NavStack/NavPage + PageHeader）：state=createNavStack 路由栈，页面显式传 header。",
   },
-
+  {
+    name: "NavPage",
+    group: "overlay",
+    base: {
+      header: <PageHeader title="页面标题" description="页面说明" eyebrow="概览" />,
+      children: text("页面内容"),
+    },
+    states: [
+      { id: "default" },
+      { id: "empty", props: { header: undefined, children: null } },
+    ],
+    note: "导航页（sg NavPage）：桌面/Web 由调用方传 header（sg PageHeader），内容区由页面拥有。",
+  },
+  {
+    name: "PageHeader",
+    group: "overlay",
+    wide: true,
+    base: {
+      eyebrow: "概览",
+      title: "发布流水线",
+      description: "每次运行、产物与审批都在一处。",
+      actions: text("查看日志"),
+    },
+    states: [
+      { id: "default" },
+      { id: "empty", props: { title: "", description: "", eyebrow: undefined, actions: undefined } },
+    ],
+    note: "页头（sg PageHeader）：eyebrow/标题/说明/leading/actions，容器低于 520pt 时 actions 换行到标题下方。",
+  },
   {
     name: "Pagination",
     group: "overlay",
