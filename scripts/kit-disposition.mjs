@@ -27,12 +27,12 @@
 // pinned sg surface. On pinned sg-v2.2.0 the 5 retained modules now HAVE an
 // upstream counterpart (issue #135, `src/sg/kit/consumer.tsx`: Item/ItemGroup/
 // ItemSeparator, Listbox, Status, PasswordInput, PageHeader; InputGroup gains
-// `orientation: "inline"` form mode in kit/ai.tsx) — they stay registered here
-// because Keel still consumes its local implementations until the separate
-// migration PR (no component migrated in this bump). sg-v1.10.0+ exports
-// NavStack/NavPage/createNavStack (not PageHeader), so `nav-stack` left this
-// registry with the sg-v1.10.1 pin bump (it is an ordinary module now: a
-// migration candidate, still not migrated).
+// `orientation: "inline"` form mode in kit/ai.tsx). **The separate
+// `keel-sg-retained-migration` PR (2026-12-23) migrated all 5 modules and
+// `nav-stack` onto those sg-v2.2.0 counterparts, so RETAINED is now empty**
+// (kept as an evolvable registry for a future item that would have to freeze).
+// `nav-stack` left this registry with the sg-v1.10.1 pin bump and is now
+// `consumed` via its sg import (NavStack/NavPage/createNavStack + PageHeader).
 //
 // Limits (static lexical scan, no TS parser): a multi-declarator `export const
 // A = 1, B = 2;` contributes only its first name to the dual-export check, and
@@ -63,14 +63,13 @@ const SOLID_GLASS_SPECIFIER = "../../solid-glass";
  * pin bumps, the entry's rationale updates to "available upstream, still
  * retained until the migration PR"; the migration PR that switches the module
  * to the sg implementation removes the entry and the module becomes ordinary
- * (component -> consumed / migrating). `nav-stack` is the recorded example:
- * sg-v1.10.0+ exports NavStack/NavPage/createNavStack (no PageHeader), so the
- * sg-v1.10.1 pin bump removed it from this registry; it is now `migrating` (a
- * migration candidate, still not migrated by B1–B4). sg-v2.1.0/sg-v2.1.1 add
- * no export for any of the 5 retained modules; **sg-v2.2.0 (issue #135) ships
- * all 5 counterparts in `kit/consumer.tsx` + InputGroup inline orientation —
- * they are AVAILABLE upstream now, but Keel still consumes its local
- * implementations (retained=frozen) until the separate migration PR.** */
+ * (component -> consumed / migrating).
+ *
+ * Empty now: the `keel-sg-retained-migration` PR (2026-12-23, pinned
+ * sg-v2.2.0) migrated the 5 retained modules (`input-group`, `item`,
+ * `listbox`, `password-input`, `status`) and `nav-stack` onto their sg-v2.2.0
+ * counterparts (issue #135), so all six are `consumed` via their sg imports.
+ * A future retained item would add an entry here again. */
 export const RETAINED = new Map([
 ]);
 
