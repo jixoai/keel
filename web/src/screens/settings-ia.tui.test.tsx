@@ -20,8 +20,11 @@ import {
   settingsGroupLabel,
   settingsSecondaryGroup,
 } from "./settings-test-helpers";
+import { SETTINGS_GROUPS } from "./settings-nav";
 import type { SettingsSection } from "./settings-nav";
+import { contrastRatio } from "../ui/kit";
 import { setLocale } from "nsh/i18n";
+import appSourceUrl from "../../App.tsx?url";
 
 /** The real shell with no embedding handlers. The TUI host cannot play an
  * embedding app's `host.handlers` (`ERR_NSH_TEST_UNSUPPORTED`), so every case
@@ -257,3 +260,195 @@ test("TUI: 390 英文设置面包屑只保留分组与分区，返回键仍在�
     setLocale("zh-CN");
   }
 }, 60_000);
+
+// ---- #602 slice 2: settings secondary nav inside the floating card -------
+
+/** Read the shell's six groups rows and their accessible selected state. */
+const secondaryState = (app: Awaited<ReturnType<typeof open>>) => {
+  const nav = app.accessibility("id:native-secondary-nav");
+  return {
+    nav,
+    rows: (nav?.children ?? []).map((row) => ({
+      label: row.label ?? "",
+      role: row.role ?? "",
+      selected: row.selected,
+      disabled: row.disabled,
+    })),
+    selected: (nav?.children ?? []).filter((row) => row.selected).map((row) => row.label ?? ""),
+  };
+};
+
+test("TUI: 二级导航在浮层卡片内——1440/1280/1024/768 六组、点击切内容、选中态保持", async () => {
+  for (const width of [1440, 1280, 1024, 768]) {
+    const app = await openShell(width);
+    await app.waitFor("id:native-shell", { timeout: 30_000 });
+    await openSettings(app);
+    if (!app.shows("id:settings-home")) await backToSettingsHome(app);
+    await app.waitFor("id:settings-home");
+
+    // The floating card and its chrome exist; the settings page is fill with
+    // no outer shell scroll; the secondary column is mounted inside the card
+    // (not floatingPanels.right, which would render native-panel-right).
+    expect(`${width}:canvas:${app.shows("id:native-canvas")}`).toBe(`${width}:canvas:true`);
+    expect(`${width}:fill:${app.shows("id:native-shell-fill")}`).toBe(`${width}:fill:true`);
+    expect(`${width}:outerscroll:${app.shows("id:native-shell-scroll")}`).toBe(`${width}:outerscroll:false`);
+    expect(`${width}:panelright:${app.shows("id:native-panel-right")}`).toBe(`${width}:panelright:false`);
+    expect(`${width}:panelbottom:${app.shows("id:native-panel-bottom")}`).toBe(`${width}:panelbottom:false`);
+    expect(`${width}:secondary:${app.shows("id:native-secondary-nav")}`).toBe(`${width}:secondary:true`);
+
+    const card = app.layout("id:native-canvas");
+    const secondary = app.layout("id:native-secondary-nav");
+    const content = app.layout("id:settings-content");
+    expect(`${width}:card:${!!card}`).toBe(`${width}:card:true`);
+    expect(`${width}:secondary_layout:${!!secondary}`).toBe(`${width}:secondary_layout:true`);
+    // The secondary column's frame sits inside the card's frame.
+    expect(`${width}:secondaryInCard:${secondary!.x >= card!.x && secondary!.x + secondary!.width <= card!.x + card!.width + 0.5}`).toBe(`${width}:secondaryInCard:true`);
+    // The content starts at/right of the secondary column inside the card.
+    expect(`${width}:contentInCard:${content!.x >= secondary!.x && content!.x + content!.width <= card!.x + card!.width + 0.5}`).toBe(`${width}:contentInCard:true`);
+
+    // Six groups, localized labels, one selected row on the home (the last
+    // visited group; models is the default landing section).
+    const initial = secondaryState(app);
+    expect(`${width}:navRole:${initial.nav?.role}`).toBe(`${width}:navRole:navigation`);
+    expect(`${width}:rowCount:${initial.rows.length}`).toBe(`${width}:rowCount:6`);
+    for (const group of SETTINGS_GROUPS) {
+      expect(`${width}:row:${group.id}:${initial.rows.some((row) => row.label === settingsGroupLabel(group.id))}`).toBe(`${width}:row:${group.id}:true`);
+    }
+    expect(`${width}:allButtons:${initial.rows.every((row) => row.role === "button")}`).toBe(`${width}:allButtons:true`);
+    expect(`${width}:selectedCount:${initial.selected.length}`).toBe(`${width}:selectedCount:1`);
+    expect(`${width}:homeSelected:${initial.selected[0] === settingsGroupLabel("models")}`).toBe(`${width}:homeSelected:true`);
+
+    // Press a group row: the settings content changes (a real body mounts)
+    // and the selected state moves to that row; the nav stays in the card.
+    const homeText = app.texts().join("\n");
+    await app.press(settingsSecondaryGroup("appearance"));
+    await app.waitFor("id:settings-appearance");
+    const pressed = secondaryState(app);
+    expect(`${width}:pressedSelected:${pressed.selected.length === 1 && pressed.selected[0] === settingsGroupLabel("appearance")}`).toBe(`${width}:pressedSelected:true`);
+    expect(`${width}:stillInCard:${app.shows("id:native-secondary-nav") && app.layout("id:native-secondary-nav")!.x >= app.layout("id:native-canvas")!.x}`).toBe(`${width}:stillInCard:true`);
+    expect(`${width}:body:${app.shows("id:settings-appearance")}`).toBe(`${width}:body:true`);
+    expect(`${width}:contentChanged:${!app.texts().join("\n").includes("当前登录的账号，以及这台部署持有的密钥。") && app.texts().join("\n") !== homeText}`).toBe(`${width}:contentChanged:true`);
+    expect(`${width}:tabs:${app.shows("id:settings-section-tabs")}`).toBe(`${width}:tabs:true`);
+    // The content column is the single inner scroll (no second content scroll
+    // beside it in the card is asserted by the web suite; here the page stays
+    // inside the card and the width stays positive).
+    expect(`${width}:contentWidth:${app.layout("id:settings-content")!.width > 0}`).toBe(`${width}:contentWidth:true`);
+
+    // A second press (same group's second section tab) keeps the group
+    // selected and changes the body again.
+    const bodyText = app.texts().join("\n");
+    await app.press("id:settings-section-general");
+    await app.waitFor("id:settings-general");
+    const again = secondaryState(app);
+    expect(`${width}:tabSelected:${again.selected[0] === settingsGroupLabel("appearance")}`).toBe(`${width}:tabSelected:true`);
+    expect(`${width}:tabBody:${!app.texts().join("\n").includes("主题跟随系统，或固定为浅色 / 深色；选择会被记住，下次启动照此显示。") && app.texts().join("\n") !== bodyText}`).toBe(`${width}:tabBody:true`);
+  }
+}, 180_000);
+
+test("TUI: 二级导航在 ≤767 手机带隐藏，内容内分组首页仍可进组与返回", async () => {
+  // The shell's phone band is <=767 (singleColumn); the TUI host lays out on
+  // an 8px cell grid, so 767 rounds to 768 there and the 767 boundary itself
+  // is pinned by the web suite (`settings-nav-floating.web.test.tsx`). 390,
+  // 640 and 759 are the phone-band TUI widths.
+  for (const width of [390, 640, 759]) {
+    const app = await openShell(width);
+    await app.waitFor("id:native-shell", { timeout: 30_000 });
+    await openSettings(app);
+    if (!app.shows("id:settings-home")) await backToSettingsHome(app);
+    await app.waitFor("id:settings-home");
+    expect(`${width}:secondary:${app.shows("id:native-secondary-nav")}`).toBe(`${width}:secondary:false`);
+    expect(`${width}:canvas:${app.shows("id:native-canvas")}`).toBe(`${width}:canvas:true`);
+    expect(`${width}:fill:${app.shows("id:native-shell-fill")}`).toBe(`${width}:fill:true`);
+    expect(`${width}:mobile:${app.shows("id:native-mobile-nav")}`).toBe(`${width}:mobile:true`);
+    // The in-content home carries every group card.
+    for (const group of SETTINGS_GROUPS) {
+      expect(`${width}:groupCard:${group.id}:${app.shows(`id:settings-group-${group.id}`)}`).toBe(`${width}:groupCard:${group.id}:true`);
+    }
+    // The content column fits the floating card (card content width: 376 TUI
+    // cells at 390 on the 8px grid, measured; the ≤392.5 bound of the 390 case
+    // stays card-content-relative).
+    const card = app.layout("id:native-canvas");
+    const content = app.layout("id:settings-content");
+    expect(`${width}:card:${!!card}`).toBe(`${width}:card:true`);
+    expect(`${width}:contentInCard:${content!.x >= card!.x && content!.x + content!.width <= card!.x + card!.width + 0.5}`).toBe(`${width}:contentInCard:true`);
+    if (width === 390) {
+      expect(`390:contentWidth:${Math.abs(content!.width - 376) <= 0.5}`).toBe("390:contentWidth:true");
+      expect(`390:contentWidthBound:${content!.width <= 392.5}`).toBe("390:contentWidthBound:true");
+    }
+
+    // Open a group from the content home, land in the section, return home
+    // and to the workspace: the phone path stays in-content.
+    await app.press("id:settings-group-appearance");
+    await app.waitFor("id:settings-appearance");
+    expect(`${width}:stillNoSecondary:${app.shows("id:native-secondary-nav")}`).toBe(`${width}:stillNoSecondary:false`);
+    expect(`${width}:tabs:${app.shows("id:settings-section-tabs")}`).toBe(`${width}:tabs:true`);
+    expect(`${width}:bodyInCard:${app.layout("id:settings-appearance")!.x >= card!.x && app.layout("id:settings-appearance")!.x + app.layout("id:settings-appearance")!.width <= card!.x + card!.width + 0.5}`).toBe(`${width}:bodyInCard:true`);
+    await app.press("id:settings-back-section");
+    await app.waitFor("id:settings-home");
+    expect(`${width}:homeBack:${app.shows("id:settings-home")}`).toBe(`${width}:homeBack:true`);
+    await app.press("id:settings-back-workspace");
+    await app.waitFor("id:work-mode-sessions");
+  }
+}, 120_000);
+
+test("TUI: 设置浮层卡片明暗对比——卡片/标题/说明/选中行在浅深两色均达 WCAG AA", async () => {
+  for (const scheme of ["light", "dark"] as const) {
+    const app = await open("../../App.tsx", {
+      width: 1280,
+      height: 900,
+      locale: "zh-CN",
+      localeSettings: { languages: ["zh-CN"] },
+      storage: { "keel:appearance": scheme },
+      host: { params: { fixture: true } },
+    });
+    await app.waitFor("id:native-shell", { timeout: 30_000 });
+    await openSettings(app);
+    if (!app.shows("id:settings-home")) await backToSettingsHome(app);
+    await app.waitFor("id:settings-home");
+
+    // The card face follows the appearance and differs between light/dark.
+    const cardBg = app.viewStyle("id:native-canvas")?.backgroundColor ?? null;
+    expect({ scheme, cardBg: cardBg !== null }).toEqual({ scheme, cardBg: true });
+    if (scheme === "light") expect(cardBg).not.toBe("#0d0d0dff");
+    if (scheme === "dark") expect(cardBg).toBe("#0d0d0dff");
+
+    // The selected secondary row paints glass-state (not the plain row); its
+    // ink clears AA on the card face, and the muted home description clears AA.
+    const selectedRow = app.viewStyle(`id:native-secondary-nav >> label:${settingsGroupLabel("models")}`);
+    const plainRow = app.viewStyle(`id:native-secondary-nav >> label:${settingsGroupLabel("account")}`);
+    expect({ scheme, selected: selectedRow?.backgroundColor !== undefined }).toEqual({ scheme, selected: true });
+    expect({ scheme, plain: plainRow?.backgroundColor ?? null }).toEqual({ scheme, plain: null });
+
+    const titles: Array<[string, string]> = [
+      ["nav-active", `id:native-secondary-nav >> label:${settingsGroupLabel("models")} >> text:${settingsGroupLabel("models")}`],
+      ["home-title", `id:settings-group-account >> text:${settingsGroupLabel("account")}`],
+      ["home-desc", `id:settings-group-account >> text:当前登录的账号，以及这台部署持有的密钥。`],
+    ];
+    for (const [name, selector] of titles) {
+      const ink = app.spanStyle(selector)?.color ?? null;
+      expect({ scheme, name, ink: ink !== null }).toEqual({ scheme, name, ink: true });
+      const ratio = contrastRatio(ink!, cardBg!);
+      expect({ scheme, name, aa: ratio >= 4.5, ratio: Number(ratio.toFixed(2)) }).toEqual({ scheme, name, aa: true, ratio: Number(ratio.toFixed(2)) });
+    }
+  }
+}, 120_000);
+
+test("TUI: 设置二级导航静态审计——secondaryNav 保持原生 slot，无 floatingPanels/UnifiedShell", async () => {
+  const response = await fetch(appSourceUrl);
+  const source = await response.text();
+  expect(source.length).toBeGreaterThan(1000);
+  // The product shell keeps the settings groups as the NativeShell's native
+  // secondaryNav slot (never floatingPanels.right) and stays on the one
+  // NativeShell (never UnifiedShell). Comments are stripped so a word in a
+  // comment cannot satisfy the audit.
+  const stripped = source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+  expect(stripped).toContain("settingsSecondaryNav(activeSettingsSection(), activeSettingsGroup(), openSettingsGroup)");
+  expect(stripped.includes("floatingPanels")).toBe(false);
+  expect(stripped.includes("<UnifiedShell")).toBe(false);
+  expect(stripped.includes("windowBackdrop")).toBe(false);
+  // Exactly one NativeShell, carrying floatingCanvas as its own prop line.
+  const tags = stripped.match(/<NativeShell[\s\S]*?<\/NativeShell>/g) ?? [];
+  expect(tags.length).toBe(1);
+  expect((stripped.match(/<NativeShell\b/g) ?? []).length).toBe(1);
+  expect(/^\s*floatingCanvas\s*$/m.test(tags[0] ?? "")).toBe(true);
+});

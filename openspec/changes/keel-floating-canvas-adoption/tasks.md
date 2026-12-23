@@ -121,19 +121,50 @@
 
 ## 2. Slice 2 — settings secondary nav inside the card
 
-- [ ] 2.1 Verify `settings-secondary-nav.ts` six groups mount in
+- [x] 2.1 Verify `settings-secondary-nav.ts` six groups mount in
       `native-secondary-nav` inside `native-canvas` at 1440/1280/1024/768 and
       stay selectable (press changes the settings content), labels/selected
       state intact, no `floatingPanels`; phone ≤767 hides the column and keeps
       the in-content group home. Update `settings-ia.tui.test.tsx` geometry if
       card widths change the content assertions (≤392.5 at phone remains
       card-content-relative; record the measured value).
-- [ ] 2.2 Verify settings route still uses `contentMode="fill"` with one inner
+      Evidence: `settings-ia.tui.test.tsx` (`native-secondary-nav` inside
+      `native-canvas`, six rows + selected state, appearance press changes the
+      content, phone 390/640/759 band hides the column and keeps the in-content
+      group home, measured 390 content width 376 ≤ 392.5; 13/13);
+      `settings-nav-floating.web.test.tsx` (browser: secondary 200 px inside
+      card, six rows, press moves selected state + content, 767/390 hide column;
+      13/13); `capture.mjs` static audit + evidence/2026-12-24-s2-settings-nav
+      (no `floatingPanels`, no `UnifiedShell`).
+- [x] 2.2 Verify settings route still uses `contentMode="fill"` with one inner
       scroll and `SettingsFrame` breadcrumb/tabs/reading column fit inside the
       card at 1440/1280/1024/768/390; no clip/overflow; light/dark contrast.
-- [ ] 2.3 Evidence: settings home + one section at 1440/1280/1024/768/390 ×
+      Evidence: `settings-nav-floating.web.test.tsx` (fill + no outer
+      `native-shell-scroll`, settings-content is the single inner scroller,
+      content/reading column/children inside card at 1440/1280/1024/768/767/390,
+      card spills 0, light/dark AA ink on card face); TUI contrast case in
+      `settings-ia.tui.test.tsx`; evidence/2026-12-24-s2-settings-nav measured
+      geometry (card 1224/1064/808/560/374, content 1024/864/608/360/374,
+      secondary 200) and AA ratios ≥ 5.0.
+- [x] 2.3 Evidence: settings home + one section at 1440/1280/1024/768/390 ×
       light/dark with secondary-nav press interaction; assertions non-vacuous
       (content text before/after differs, selected row state).
+      Evidence: `evidence/2026-12-24-s2-settings-nav/` (script-generated
+      capture.mjs + coverage.json/report.json/report.html + shots; verification-
+      only slice: before base `5a7cf9c15` and after head packages are
+      byte-identical and the bundle asserts before==after; press specials assert
+      the content text changes and selected row moves; UNCOVERED=0;
+      s3-evidence-template --check PASS).
+
+> **Slice 2 status (this PR; verification-only, no product code change at
+> `base 5a7cf9c15`).** 2.1–2.3 are ticked because the measurements and the
+> evidence bundle exist in the tree and the named gates ran green: no product
+> defect was found (settings secondary nav already mounts in
+> `FloatingCard.leading` at 1440/1280/1024/768, the phone ≤767 band hides it and
+> keeps the content group home, `contentMode="fill"` has one inner scroll,
+> SettingsFrame fits the card at every width, light/dark ink clears WCAG AA).
+> Changes are tests, CI harness, shard declaration and this evidence only.
+> Slices 3–5 remain unchecked and are separate PRs.
 
 ## 3. Slice 3 — right pane (`SessionStatusPane`) geometry and policy under card
 
