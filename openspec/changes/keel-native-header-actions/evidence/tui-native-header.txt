@@ -1,0 +1,2 @@
+○ src/screens/native-header.test.tsx › native-only（--target macos）：NativeShell 顶部按钮可用 › headerMeta 与 headerActions 的每个按钮都打开对应面板 skipped
+✓ 1 test: 0 passed, 0 failed, 1 skipped (489ms)
