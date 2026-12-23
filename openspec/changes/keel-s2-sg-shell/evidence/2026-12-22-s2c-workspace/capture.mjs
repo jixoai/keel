@@ -59,6 +59,9 @@ const baseCommit = (() => { try { return execFileSync("git", ["-C", REPO, "rev-p
 const codeCommit = arg("code-commit", execFileSync("git", ["-C", REPO, "rev-parse", "HEAD"], { encoding: "utf8" }).trim());
 const codeCommitFull = (() => { try { return execFileSync("git", ["-C", REPO, "rev-parse", `${codeCommit}^{commit}`], { encoding: "utf8" }).trim(); } catch { return codeCommit; } })();
 const diffBaseCommit = arg("diff-base", baseCommit);
+// Follow-up PR commit that rebuilt the after package while the S2-C change
+// baseline (base..code) stays the historical diff for coverage.
+const followUpCommit = arg("follow-up-commit", null);
 const CHROME = process.env.CHROME_PATH || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const only = arg("only", "all"); // all | specials | matrix (diagnostic rerun switch)
 const onlyScreen = arg("screen", null);
@@ -882,10 +885,6 @@ function coverageFor(file, matrixScreenIds) {
   if (file === "web/src/ui/kit/layout/resizable-pane.tsx") return visual(["workspace-chat", "pane-restore", "pane-autocollapse-open"], "Surviving width policy: list/pane clamps, persistence and the right-pane <480 auto-collapse.");
   if (file === "web/src/ui/kit/layout/index.ts") return visual(["workspace-chat", "workspace-sessions"], "Barrel removes WorkspaceShell/Sidebar/SidePane exports and exports the surviving content policy.");
   if (file === "web/src/screens/model-picker.tsx") return visual(["workspace-chat"], "Removed the unused compact model-facts line; the single column's model fact is NativeShell's subtitle and the chip remains.");
-  if (file === "web/src/screens/messages.tsx") return visual(["workspace-chat", "workspace-chat-pane"], "Approval recommended badge ink now follows the primary CTA surface (contrast in both appearances).");
-  if (file === "web/src/screens/books/bots.tsx") return visual(["employee"], "Employee detail header no longer repeats the Bot name under the shell title.");
-  if (file === ".github/workflows/ci.yml" || file === "scripts/kit-gate.sh") return exempt(1, `CI/gate wiring for scripts/kit-imports.test.mjs: ${file}`, "CI/gate configuration; no product pixels.");
-  if (file === "scripts/kit-imports.test.mjs") return exempt(1, `Node test pinning the allow-layout-primitive marker: ${file}`, "Static gate test; no product pixel surface.");
   if (["web/kit/kit-manifest.tsx", "web/kit/kit-registry.generated.tsx", "web/kit/preview/preview-manifest.tsx", "web/kit/preview/components-canvas.tsx", "web/kit/preview/pages-coverage.generated.ts"].includes(file)) {
     return exempt(1, `kit config/registry path: ${file}; node web/kit/gen-registry.mjs --check and the kit suite pass; workspace pixels are covered by the visual rows`, "Kit gallery/registry/configuration metadata, not a product screen.");
   }
@@ -989,9 +988,11 @@ async function main() {
       // toolbarLeading, not headerActions.
       const expectedActions = capture.screen === "workspace-sessions"
         ? []
-        : capture.viewport === "1280" || capture.viewport === "1440"
-          ? ["session-model-chip", "workspace-header-share", "workspace-header-side-pane"]
-          : ["session-model-chip", "workspace-header-share"];
+        : capture.screen === "workspace-chat-pane"
+          ? ["workspace-header-share", "workspace-header-side-pane"]
+          : capture.viewport === "1280" || capture.viewport === "1440"
+            ? ["session-model-chip", "workspace-header-share", "workspace-header-side-pane"]
+            : ["session-model-chip", "workspace-header-share"];
       const actualActions = (facts.headerActions ?? []).slice().sort();
       note(`${label}: header actions are the exact visible set`, !facts.hasOldWorkspaceHeader && JSON.stringify(actualActions) === JSON.stringify(expectedActions.slice().sort()), `actions=${JSON.stringify(actualActions)} expected=${JSON.stringify(expectedActions)}`);
       if (capture.screen === "workspace-chat-pane") {
@@ -1142,6 +1143,7 @@ async function main() {
     ownerRule: "pinned Solid Glass NativeShell consumed as-is (Owner 2026-12-19); no Keel style overrides on sg chrome; workspace content columns use the kept resizable content utility.",
     generatedAt: new Date().toISOString(),
     codeCommit: codeCommitFull, baseCommit, diffBaseCommit,
+    ...(followUpCommit ? { followUpCommit } : {}),
     sourceDirtyAtCapture: dirtyAtCapture,
     builds: {
       before: { commit: baseCommit, label: "origin/main packaged web (v0.30.0 + sg-v1.11.1 + S3 B2 + S2-D gallery; WorkspaceShell/Sidebar chrome)", package: phases[0].package },
