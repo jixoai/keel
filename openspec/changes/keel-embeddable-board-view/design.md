@@ -21,26 +21,26 @@ line number is unchanged.
   set; `chat-view.tsx:143-148` measures its own view width (`onLayout`) and
   falls back to `windowSize()` only before the first layout; `theme` applies
   through `setColorScheme` (`chat-view.tsx:203-206`).
-- `store.installChatTransport` (`web/src/data/store.ts:3523-3577`) builds a
+- `store.installChatTransport` (`web/src/data/store.ts:3542-3596`) builds a
   `KeelHttp(options.baseUrl ?? apiBase(), options.fetch)` (lines 3544-3547),
   sets `store.http`/`store.client`, installs `installUnauthorized(http)`
   (line 3549) and fences prior reads, but does **not** read whoami or call
   `setEffectivePermissions` anywhere in the method.
-- `loadIdentity()` (`store.ts:1460-1488`, called from `finishSignIn` at
-  `store.ts:1452`) is the only production whoami → permissions path:
-  `http.whoami()` (`store.ts:1468`), then
-  `setEffectivePermissions(me.permissions, me.isSuperAdmin)` (`store.ts:1471`);
+- `loadIdentity()` (`store.ts:1479-1507`, called from `finishSignIn` at
+  `store.ts:1471`) is the only production whoami → permissions path:
+  `http.whoami()` (`store.ts:1487`), then
+  `setEffectivePermissions(me.permissions, me.isSuperAdmin)` (`store.ts:1490`);
   a failed read sets identity null and calls `resetPermissions()`
-  (`store.ts:1474-1475`). `can()` reads the module-level effective map and
+  (`store.ts:1493-1494`). `can()` reads the module-level effective map and
   super-admin flag (`web/src/data/permissions.ts:44-47,62-91`);
   `permissionsLoaded()` is `permissions.ts:39-41`. An empty set is "not read",
   not "denied".
-- `installUnauthorized(http)` (`store.ts:1689-1714`) wires
+- `installUnauthorized(http)` (`store.ts:1708-1733`) wires
   `setSessionEpoch`, `setSignInStart` and `onUnauthorized`; on a live 401 it
   calls `clearSessionState()`, sets `auth "required"` and records a notice.
   `KeelHttp.request` calls `unauthorizedHandler` only when one is installed
-  (`web/src/data/http.ts:1381-1391`); `boardStream` treats 401 as `offline`
-  (`http.ts:3858-3863`).
+  (`web/src/data/http.ts:1395-1405`); `boardStream` treats 401 as `offline`
+  (`http.ts:3873-3876`).
 - Thin single-view harness: `web/src/screens/board/harness.tsx` sets
   `store.setBoardTransport(...)` (`harness.tsx:661`), permissions
   (`harness.tsx:659`), `boardStore.reset()` (`harness.tsx:677`), then
@@ -174,40 +174,40 @@ line number is unchanged.
 
 ### 1.3 Board data and transport seam
 
-- `boardStore` is the singleton `new BoardStoreImpl()` (`web/src/data/board.ts:3074`,
+- `boardStore` is the singleton `new BoardStoreImpl()` (`web/src/data/board.ts:3097`,
   class at `1326`). Its transport seam is `api()` → `this.attached ??
-  store.boardApi()` (`board.ts:1425-1428`) and `setTransport(api | null)`
-  (`board.ts:1430-1432`); `attached` is private (`board.ts:1404`) and is
-  **not** cleared by `reset()` (`board.ts:1442-1511`).
-- Lifecycle methods: `open()` (`board.ts:1556-1611`, idempotent, reads
+  store.boardApi()` (`board.ts:1433-1437`) and `setTransport(api | null, opts?)`
+  (`board.ts:1439-1447`); `attached` is private (`board.ts:1404`) and is
+  **not** cleared by `reset()` (`board.ts:1457-1526`).
+- Lifecycle methods: `open()` (`board.ts:1573-1634`, idempotent, reads
   `boardMe`, `boardChannels`, `boardActors`, then `loadQueue`, then
   `connectStream`), `refresh()` (`1614`), `setQuery()` (`1630-1634`),
   `openThread()` (`1767-1770`), `closeThread()` (`1772-1780`), `stopLive()`
   (`1513`), `resumeLive()` (`1521`), `reconnect()` (`1530`), `loadSync()`
   (`2651`), `loadAutomation()` (`2807`), `canManage()` (`2640-2642`), and
-  `setActiveChannel(path)` (`board.ts:2268-2276`) which currently writes the
+  `setActiveChannel(path)` (`board.ts:2291-2299`) which currently writes the
   URL: `store.setBoardSearch(boardSearchOf(this.applyQuery({ channel: path })))`
-  at `board.ts:2273`. `updateChannel` archiving the active channel calls
-  `setActiveChannel("")` (`board.ts:2336`).
-- `store.boardApi()` (`store.ts:3830-3834`) returns
+  at `board.ts:2296`. `updateChannel` archiving the active channel calls
+  `setActiveChannel("")` (`board.ts:2359`).
+- `store.boardApi()` (`store.ts:3907-3910`) returns
   `this.boardClient ?? this.client` when it implements `boardTasks`;
-  `store.setBoardTransport(client)` (`store.ts:3799-3801`) is the current test
-  seam. `store.identityApi()` (`store.ts:3670-3672`) reads
+  `store.setBoardTransport(client)` (`store.ts:3876-3878`) is the current test
+  seam. `store.identityApi()` (`store.ts:3747-3750`) reads
   `identityClient ?? client`, not `boardClient`.
-- `KeelHttp implements SettingsApi, BoardApi` (`web/src/data/http.ts:1223`),
-  constructed `(base = "", fetchImpl?: FetchLike)` (`http.ts:1253-1258`,
+- `KeelHttp implements SettingsApi, BoardApi` (`web/src/data/http.ts:1231`),
+  constructed `(base = "", fetchImpl?: FetchLike, options?)` (`http.ts:1266-1272`,
   `FetchLike` at `http.ts:295`). It implements `whoami()` at
-  `http.ts:1499-1502`, `boardMe()` (`3264`), `boardChannels()` (`3311`),
+  `http.ts:1513-1516`, `boardMe()` (`3278`), `boardChannels()` (`3325`),
   `boardCreateChannel()` (`3318`), `boardTasks()` (`3360`),
-  `boardCreateTask()` (`3404`), mutations, and `boardStream(opts)`
-  (`http.ts:3828`; options at `web/src/data/board-wire.ts:513-518`).
+  `boardCreateTask()` (`http.ts:3418`), mutations, and `boardStream(opts)`
+  (`http.ts:3842`; options at `web/src/data/board-wire.ts:513-518`).
   `BoardApi` is `web/src/data/board-wire.ts:375-465`.
 - `BoardFailure` maps 401→`auth`, 403→`permission`, 404→`not_found`,
-  `board_disabled`→`disabled` (`board.ts:1111-1155`).
+  `board_disabled`→`disabled` (`board.ts:1111-1171`).
 - Board permission keys in the UI: `board.read` gate (`page.tsx:1279`),
   `board.write` (`page.tsx:290`, `queue.tsx:279,1193`, `task.tsx:346,485`),
-  `board.manage` (`page.tsx:291,329,865,1165,1336-1338`, `board.ts:2229,2284,
-  2292,2641`).
+  `board.manage` (`page.tsx:291,329,865,1165,1336-1338`, `board.ts:2252,2307,
+  2315,2664`).
 - `web/App.tsx` root resets board state on auth change (`boardStore.reset()`
   at `App.tsx:796`) and when leaving workspace/board routes (`App.tsx:812-816`);
   client capability `"board": true` at `App.tsx:109-120`; App shell mounts
@@ -394,42 +394,47 @@ shared surface needs (review P1-4):
 ### 4.1 `store.installBoardTransport(options)` (new, `web/src/data/store.ts`)
 
 - Builds a **dedicated** `new KeelHttp(options.baseUrl ?? apiBase(),
-  options.fetch)` (`http.ts:1253`), stored only via
-  `boardStore.setTransport(http)` (`board.ts:1430-1432`). It MUST NOT assign
+  options.fetch, { ambientToken: false })` (`http.ts:1266`), stored only via
+  `boardStore.setTransport(http)` (`board.ts:1439-1447`). It MUST NOT assign
   `store.http`/`store.client`, MUST NOT call `installChatTransport`, MUST NOT
   bump ChatView's `transportGeneration`/`sessionEpoch`/`identityReadToken`,
   and MUST NOT call `installUnauthorized(http)` or wire `onUnauthorized`,
   `setSessionEpoch` or `setSignInStart` on the board client.
 - **Board 401 is board-local**: `KeelHttp.request` invokes an unauthorized
-  handler only when one is installed (`http.ts:1381-1391`); with none
+  handler only when one is installed (`http.ts:1395-1405`); with none
   installed the request throws `KeelApiError(401)`, `boardStore` maps it to
   `BoardFailure kind "auth"` (`board.ts:1114-1116`) and the board shows its
   error/auth face. `store.auth`, `store.identity` and the sibling ChatView's
   session are untouched. `resetPermissions()` is NOT called on a board 401
   (only on whoami failure while bootstrapping).
 - New store state (module singletons, generation-fenced like
-  `identityReadToken`, `store.ts:855-859`): `boardTransportPhase` signal
+  `identityReadToken`, `store.ts:866-870`): `boardTransportPhase` signal
   `"idle" | "loading" | "ready" | "error"`, `boardTransportError` signal, a
   private generation counter.
   - `installBoardTransport({baseUrl, fetch})`: increment generation; set
     phase `"loading"`, clear error; build the dedicated client; attach
     `boardStore.setTransport(http)`; `boardStore.reset()`; read `whoami()`
-    through that client (`http.ts:1499`); on success (generation still
+    through that client (`http.ts:1513`); on success (generation still
     current) `this.identity.set(me)` and
     `setEffectivePermissions(me.permissions, me.isSuperAdmin)`
-    (`store.ts:1470-1471` pattern), phase `"ready"`; on failure fail closed
-    on permissions (`resetPermissions()`, `store.ts:1474-1475` pattern), set
+    (`store.ts:1489-1490` pattern), phase `"ready"`; on failure fail closed
+    on permissions (`resetPermissions()`, `store.ts:1493-1494` pattern), set
     `boardTransportError` and phase `"error"`.
   - `uninstallBoardTransport()`: increment generation; `boardStore.stopLive()`,
     `boardStore.closeThread()`, `boardStore.reset()`,
-    `boardStore.setTransport(null)`; phase back to `"idle"`, error null —
+    `boardStore.setTransport(null, { detach: true })`; phase back to `"idle"`, error null —
     stale `"ready"` can never survive an unmount/remount or prop removal.
   - `boardTransportPhase() === "idle"` means no transport was installed: the
     embed renders `board-view-no-transport` (needs `data.transport`) and issues
     no board reads and never falls back to `store.boardApi()`/host origin.
-- `boardStore.api()` (`board.ts:1425-1428`) prefers `attached`, i.e. the
+- `boardStore.api()` (`board.ts:1433-1437`) prefers `attached`, i.e. the
   dedicated client, so every `/v1/board/*` read/write and `boardStream` SSE
-  (`http.ts:3828`, `board-wire.ts:513-518`) follows the injected origin/fetch.
+  (`http.ts:3842`, `board-wire.ts:513-518`) follows the injected origin/fetch.
+  An `openToken` fence (`board.ts:1411,1444,1523,1576,1594,1629`) drops a boot
+  read that settles after a reset/transport replacement, so a stale `open()`
+  cannot commit data or set phase `"ready"`. The dedicated client opts out of
+  the app's ambient session bearer (`ambientToken: false`), so board requests
+  carry no Authorization header unless the host `fetch` adds one.
 - Engine-scoped permissions caveat: `permissions.ts` is a module singleton, so
   in one engine with Chat+Board the board's whoami answer is the engine's
   effective set (ChatView's `installChatTransport` never loads it; ChatView
@@ -593,7 +598,7 @@ export function BoardSurface(props: BoardSurfaceProps) { … }
 | `page.tsx:1445,1460,1484` deny faces → `store.openChapter("workspace")` | `boardViewWorkspace()` (moved with the faces into `surface.tsx`). |
 | `permission.tsx:12` `BoardPermission` → `PagePermission` default back (`common.tsx:1065` `store.openChapter("workspace")`) | `PagePermission` gains optional `onBack?: () => void` (default keeps `store.openChapter("workspace")` for other callers); `BoardPermission` passes `onBack={() => boardViewWorkspace()}`. `common.tsx` enters the future file list. |
 | `sync.tsx:134` `store.openBoardTask`; `sync.tsx:760,779` `store.openBoard("queue")` | `boardViewOpenTask(id)` / `boardViewNavigate({kind:"view",view:"queue"})`; app mappings preserve current behavior. |
-| `board.ts:2273` `setActiveChannel` → `store.setBoardSearch`; `board.ts:2336` archive auto-clear | `setActiveChannel` stops touching the store route (state + `loadQueue` + `connectStream` only). `BoardSurface` observes `boardStore.query()` and calls `boardViewQueryChange(boardSearchOf(query()))` when the serialized search changes (app runtime writes URL only when different from `store.routeSearch()`; embed no-op/`onQueryChange`). `board.test.ts` `routeSearch` assertion moves to the runtime/adapter test. |
+| `board.ts:2296` `setActiveChannel` → `store.setBoardSearch`; `board.ts:2359` archive auto-clear | `setActiveChannel` stops touching the store route (state + `loadQueue` + `connectStream` only). `BoardSurface` observes `boardStore.query()` and calls `boardViewQueryChange(boardSearchOf(query()))` when the serialized search changes (app runtime writes URL only when different from `store.routeSearch()`; embed no-op/`onQueryChange`). `board.test.ts` `routeSearch` assertion moves to the runtime/adapter test. |
 | `queue.tsx:349,352,455,518,1201` `workNavigation`/project | Gated by runtime `projectFilter()` (app `true`, embed `false`): `FilterBar.projectFilterAvailable` adds `boardViewProjectFilter()`; the Project Select, `ActiveFilterChips` project chip/back (`509-525`), `ProjectFilterNote` (`899-940`) and `QueueEmpty` project branch (`842-861`) cannot appear in the embed because `query.project` is forced `""` and `projectFilter()` is false; `projectDisplayName` (`454-456`) is only reached with a non-empty project; `onBackProject` calls `boardViewWorkspace()` after the app-only `workNavigation.focusProject`. The `workNavigation` import remains in `queue.tsx` but no call is reachable in the embed. |
 | `task.tsx:75` unused `store` import | Removed; `task.tsx` keeps only `boardStore` data calls. |
 
@@ -703,6 +708,10 @@ layout, channel/project gating and query notifications, not the data cache.
   zero-row queue empty branch (`queue.tsx:879-892`), not the filtered
   (`862-878`), archived (`825-841`), no-channel (`794-824`) or project
   (`842-861`) branches. Loading/error/permission/stale faces are unchanged.
+  Void confirmed `slots.empty` (2026-12-21) for host-themed no-task/no-channel
+  guidance; B0 reserves the `task-missing` face for a later slice (`B3`
+  decides), and B0/B3 wire `slots.empty` only into the default zero-row queue
+  empty branch.
 
 ## 9. Same-engine Chat + Board
 
@@ -711,7 +720,7 @@ layout, channel/project gating and query notifications, not the data cache.
   only the chat slot (`chat-view.tsx:136`), `KeelHarnessBoardView` sets only
   the board slot. Neither clears the other (each cleanup checks identity).
 - Independent transports: ChatView calls `store.installChatTransport`
-  (`chat-view.tsx:161`, `store.ts:3523-3577`); BoardView calls
+  (`chat-view.tsx:161`, `store.ts:3542-3596`); BoardView calls
   `store.installBoardTransport` (§4.1), which uses `boardStore.setTransport`
   and never touches `store.http`/`store.client`, ChatView's install
   generations, `installUnauthorized` or `store.auth`.
@@ -942,6 +951,9 @@ Resolved in this plan (per Void's confirmed props and source behavior):
 8. Embed management faces are never rendered in the first slice regardless of
    `visibility`; app runtime renders them.
 
-Remaining confirmation for Void (optional, non-blocking): whether
-`slots.empty` should also cover the `task-missing` face (plan default: only
-the default zero-row queue empty face).
+Resolved after Void confirmed `slots.empty` (2026-12-21): `slots.empty` is
+required for host-themed empty/no-task guidance. The B0 contract reserves the
+`task-missing` face (`view="task"` without `taskId`) as an optional extension
+(plan default: `slots.empty` replaces only the default zero-row queue empty
+face; `B3` decides whether `task-missing` also consumes it), and B0/B3 wire it
+only into the default zero-row queue empty branch.

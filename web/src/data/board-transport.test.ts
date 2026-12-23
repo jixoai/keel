@@ -65,6 +65,8 @@ function boardFetch(options: {
   tasksStatus?: number;
   holdWhoami?: Promise<void>;
   onWhoami?: () => void;
+  holdBoard?: Promise<void>;
+  onBoard?: () => void;
 } = {}): { fetchImpl: FetchLike; calls: Call[] } {
   const calls: Call[] = [];
   const fetchImpl: FetchLike = async (input, init) => {
@@ -77,6 +79,10 @@ function boardFetch(options: {
     });
     const path = url.split("?")[0] ?? url;
     const rel = new URL(path).pathname;
+    if (options.holdBoard && rel.startsWith("/v1/board/") && rel !== "/v1/board/events") {
+      options.onBoard?.();
+      await options.holdBoard;
+    }
     if (rel === "/v1/auth/whoami") {
       options.onWhoami?.();
       if (options.holdWhoami) await options.holdWhoami;
@@ -391,6 +397,157 @@ test("uninstall clears phase/error/generation and detaches with no boardApi fall
   expect(boardStore.phase()).toBe("error");
   expect(boardStore.failure()?.message).toBeTruthy();
   expect(board.calls.length).toBe(beforeCalls);
+});
+
+test("stale open(): a boot read in flight across uninstall/reinstall cannot commit or set ready", async () => {
+  // Uninstall while open() is awaiting its boot reads: the held answer must
+  // not commit channels/actors/me, set phase ready or start a stream.
+  prepare();
+  let releaseBoard!: () => void;
+  const boardGate = new Promise<void>((resolve) => {
+    releaseBoard = resolve;
+  });
+  let boardStarted = false;
+  const first = boardFetch({
+    whoamiBody: whoami("acct-old", { "board.read": "tenant" }),
+    holdBoard: boardGate,
+    onBoard: () => {
+      boardStarted = true;
+    },
+  });
+  await store.installBoardTransport({ baseUrl: BOARD, fetch: first.fetchImpl });
+  const opening = boardStore.open();
+  await waitFor(() => boardStarted, "old open boot read in flight");
+  store.uninstallBoardTransport();
+  expect(store.boardTransportPhase()).toBe("idle");
+  releaseBoard();
+  await opening;
+  expect(boardStore.phase()).toBe("idle");
+  expect(boardStore.failure()).toBe(null);
+  expect(boardStore.channels()).toEqual([]);
+  expect(boardStore.actors()).toEqual([]);
+  expect(boardStore.me()).toBe(null);
+  expect(boardStore.cache().channels).toEqual({});
+  expect(boardStore.liveStatus()).not.toBe("live");
+  expect(first.calls.filter((call) => call.url.startsWith(`${BOARD}/v1/board/events`))).toEqual([]);
+
+  // Reinstall replaces the held open: the old transport's answer is dropped
+  // and the replacement's open owns the state.
+  prepare();
+  let releaseOld!: () => void;
+  const oldGate = new Promise<void>((resolve) => {
+    releaseOld = resolve;
+  });
+  let oldBoardStarted = false;
+  const old = boardFetch({
+    whoamiBody: whoami("acct-old", { "board.read": "all" }),
+    holdBoard: oldGate,
+    onBoard: () => {
+      oldBoardStarted = true;
+    },
+  });
+  await store.installBoardTransport({ baseUrl: BOARD, fetch: old.fetchImpl });
+  const oldOpening = boardStore.open();
+  await waitFor(() => oldBoardStarted, "old transport boot read in flight");
+
+  const fresh = boardFetch({ whoamiBody: whoami("acct-new", { "board.read": "tenant" }) });
+  await store.installBoardTransport({ baseUrl: BOARD2, fetch: fresh.fetchImpl });
+  await boardStore.open();
+  expect(boardStore.phase()).toBe("ready");
+  expect(boardStore.channels().map((channel) => channel.path)).toEqual(["work"]);
+
+  releaseOld();
+  await oldOpening;
+  expect(boardStore.phase()).toBe("ready");
+  expect(boardStore.channels().map((channel) => channel.path)).toEqual(["work"]);
+  expect(old.calls.filter((call) => call.url.startsWith(`${BOARD}/v1/board/events`))).toEqual([]);
+});
+
+test("dedicated board client never borrows the app's ambient session bearer", async () => {
+  // The app client captures a host bearer (the ambient token the app and the
+  // embedded ChatView share in this engine).
+  const hostLogin: FetchLike = async (input) => {
+    const url = String(input);
+    if (url.startsWith(`${HOST}/v1/auth/login`)) {
+      return json(200, {
+        authenticated: true,
+        mode: "required",
+        token: "keel_sess_host",
+        tenantId: "t-1",
+        account: { id: "host-acct", username: "host", displayName: "Host", kind: "human", isSuperAdmin: false },
+      });
+    }
+    return json(404, { error: "not found" });
+  };
+  const hostClient = new KeelHttp(HOST, hostLogin);
+  try {
+    const session = await hostClient.login("host", "host-password");
+    expect(session.token).toBe("keel_sess_host");
+
+    const board = boardFetch({ whoamiBody: whoami("acct-board", { "board.read": "tenant" }) });
+    await store.installBoardTransport({ baseUrl: BOARD, fetch: board.fetchImpl });
+    await boardStore.open();
+    await waitFor(
+      () => board.calls.some((call) => call.url.startsWith(`${BOARD}/v1/board/events`)),
+      "board stream on the injected origin",
+    );
+    const boardRequests = board.calls.filter((call) => call.url.startsWith(BOARD));
+    expect(boardRequests.length).toBeGreaterThanOrEqual(6);
+    for (const call of boardRequests) {
+      expect(call.headers.Authorization).toBeUndefined();
+      expect(call.headers.authorization).toBeUndefined();
+    }
+
+    // The host fetch may still add its own credential; the board transport
+    // passes that header through untouched.
+    const authed = boardFetch({});
+    const wrapped: FetchLike = (input, init) =>
+      authed.fetchImpl(input, {
+        ...init,
+        headers: { ...((init?.headers as Record<string, string> | undefined) ?? {}), Authorization: "Bearer host-added" },
+      });
+    await store.installBoardTransport({ baseUrl: BOARD2, fetch: wrapped });
+    const whoamiCall = authed.calls.find((call) => call.url === `${BOARD2}/v1/auth/whoami`);
+    expect(whoamiCall?.headers.Authorization).toBe("Bearer host-added");
+
+    // The app client still attaches the ambient token (unchanged behavior).
+    const appCalls: Call[] = [];
+    const ambientClient = new KeelHttp(HOST, async (input, init) => {
+      appCalls.push({ url: String(input), method: (init?.method ?? "GET").toUpperCase(), headers: (init?.headers as Record<string, string> | undefined) ?? {} });
+      return json(200, { sessions: [] });
+    });
+    await ambientClient.listSessions(10);
+    expect(appCalls[0]?.headers.Authorization).toBe("Bearer keel_sess_host");
+  } finally {
+    hostClient.clearAuth();
+  }
+});
+
+test("explicit detach is not sticky: reset or a stray uninstall restores the app fallback", async () => {
+  const hostFetch: FetchLike = async (input) => {
+    const url = String(input);
+    if (url.startsWith(`${HOST}/v1/sessions`)) return json(200, { sessions: [] });
+    return json(404, { error: "not found" });
+  };
+  store.useHTTPForTest(new KeelHttp(HOST, hostFetch));
+  store.auth.set("ok");
+  const fallback = store.boardApi();
+  expect(fallback).not.toBe(null);
+
+  // A stray uninstall with nothing installed never disables the fallback.
+  store.uninstallBoardTransport();
+  expect(boardStore.api()).toBe(fallback);
+
+  // Install then uninstall with no host client would detach; with a host client
+  // the explicit detach yields null until reset() restores the fallback.
+  const board = boardFetch({});
+  await store.installBoardTransport({ baseUrl: BOARD, fetch: board.fetchImpl });
+  await boardStore.open();
+  expect(boardStore.api()).not.toBe(null);
+  store.uninstallBoardTransport();
+  expect(boardStore.api()).toBe(null);
+  boardStore.reset();
+  expect(boardStore.api()).toBe(fallback);
 });
 
 test("a throwing/erroring fetch fails whoami closed without host fallback", async () => {

@@ -1250,6 +1250,11 @@ export class KeelHttp implements SettingsApi, BoardApi {
    * that arrives while login() is still in flight can never match the live
    * epoch and clear the token the answer is about to carry. */
   private signInStart: (() => void) | null = null;
+  /** Whether a request without its own bearer may borrow the app's ambient
+   * session token (`activeSessionToken`). App and test clients keep the
+   * default; a dedicated client for another origin (the embeddable BoardView)
+   * opts out so a host session never leaks to that origin. */
+  private readonly ambientToken: boolean;
   /** Called on a 401 that means "the session is no longer valid" (an expired,
    * revoked or disabled session). The store turns that into the login gate; a
    * failed login attempt is not routed here. `generation` is the session the
@@ -1258,8 +1263,9 @@ export class KeelHttp implements SettingsApi, BoardApi {
     | ((error: KeelApiError, path: string, generation: number) => void)
     | null = null;
 
-  constructor(base = "", fetchImpl?: FetchLike) {
+  constructor(base = "", fetchImpl?: FetchLike, options: { ambientToken?: boolean } = {}) {
     this.base = base.replace(/\/$/, "");
+    this.ambientToken = options.ambientToken !== false;
     // Deferred, so constructing a client never touches a platform without
     // `fetch`; only a request does.
     this.fetchImpl = fetchImpl ?? ((input: string, init?: RequestInit) => fetch(input, init));
@@ -1360,7 +1366,7 @@ export class KeelHttp implements SettingsApi, BoardApi {
     } else if (raw) {
       Object.assign(headers, raw as Record<string, string>);
     }
-    const token = this.sessionToken ?? activeSessionToken;
+    const token = this.sessionToken ?? (this.ambientToken ? activeSessionToken : null);
     if (token && !headers.Authorization && !headers.authorization) {
       headers.Authorization = `Bearer ${token}`;
     }

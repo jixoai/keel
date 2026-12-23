@@ -75,9 +75,11 @@ export interface BoardViewSlots {
   header?: JSX.Element;
   /** A band below the queue/task content. */
   footer?: JSX.Element;
-  /** Replaces the default zero-row queue empty face and the task-missing face
-   * (`view="task"` without `taskId`), not the filtered/archived/no-channel
-   * branches or loading/error/permission faces. */
+  /** Replaces only the default zero-row queue empty face (`board-queue-empty`),
+   * not the filtered/archived/no-channel/project branches or loading/error/
+   * permission faces. The task-missing face (`view="task"` without `taskId`)
+   * is reserved for a later slice per design §13 (B3 decides whether it also
+   * consumes this slot); B0 wires no render for either. */
   empty?: JSX.Element;
 }
 

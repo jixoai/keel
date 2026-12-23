@@ -900,6 +900,10 @@ class KeelStore {
    * bumping it on install/uninstall fences a whoami answer from a previous
    * transport so it can never commit to the replacement. */
   private boardTransportToken = 0;
+  /** Whether a board transport was actually installed; `uninstall` only
+   * detaches a transport this seam attached, so a stray uninstall never flips
+   * the board store's host-origin fallback. */
+  private boardTransportInstalled = false;
   /** Per-module session teardown hooks (identity-access, bots and shares
    * register theirs at module load). clearSessionState runs them, so a
    * logout/401 drops every chapter's rows, drafts and tokens, not just the
@@ -3612,7 +3616,8 @@ class KeelStore {
     const token = ++this.boardTransportToken;
     this.boardTransportPhase.set("loading");
     this.boardTransportError.set(null);
-    const http = new KeelHttp(options.baseUrl ?? apiBase(), options.fetch);
+    const http = new KeelHttp(options.baseUrl ?? apiBase(), options.fetch, { ambientToken: false });
+    this.boardTransportInstalled = true;
     boardStore.setTransport(http);
     boardStore.reset();
     try {
@@ -3637,11 +3642,13 @@ class KeelStore {
    * BoardView transport. Bumping the generation drops a late whoami answer so
    * a stale `"ready"` can never survive an unmount/remount or prop removal. */
   uninstallBoardTransport(): void {
+    const installed = this.boardTransportInstalled;
+    this.boardTransportInstalled = false;
     this.boardTransportToken += 1;
     boardStore.stopLive();
     boardStore.closeThread();
     boardStore.reset();
-    boardStore.setTransport(null);
+    if (installed) boardStore.setTransport(null, { detach: true });
     this.boardTransportPhase.set("idle");
     this.boardTransportError.set(null);
   }

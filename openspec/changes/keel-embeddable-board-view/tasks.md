@@ -1,9 +1,10 @@
 # Tasks: keel-embeddable-board-view
 
-Issue #550 (Void coordination in jixoai/fde2e-void#50). This change is
-**planning only**: it records the contract, runtime seam, transport/whoami
-bootstrap, surface split, slices and evidence. It implements no product code
-and does not merge.
+Issue #550 (Void coordination in jixoai/fde2e-void#50). Planning recorded the
+contract, runtime seam, transport/whoami bootstrap, surface split, slices and
+evidence; implementation lands in independent slices B0–B4 (B0 merged in its
+own PR; B1–B4 pending). Each slice PR merges only after its gates pass and an
+independent review gives MERGE.
 
 ## 0. Planning (this change)
 
@@ -76,18 +77,20 @@ and does not merge.
 
 > **Slice B0 status (PR opened, not merged):** B0.1–B0.5 implemented in
 > `web/src/embed/{board-contract.ts,board-runtime.ts,board-runtime.test.ts}`
-> and `web/src/data/{store.ts,board.ts,board-transport.test.ts}`; B1–B4 remain
-> unchecked. The `board.ts` seam adds an explicit-detach flag so
-> `boardStore.setTransport(null)` never falls back to `store.boardApi()`.
-> `slots.empty` is documented to cover the default zero-row queue empty face
-> and the `task-missing` face (design §13 leaves the latter optional; the
-> contract reserves it so B3/B4 can render host artwork for the no-task state);
-> B3/B4 UI render wiring remains. Gates: `nsh check` clean; new headless tests
-> 19/19; `board.tui` 45/45, `board.i18n` 5/5, `chat-view` + `runtime` +
-> `collaboration` 20/20, board data suites 82/82; `web-tests-shards --check`
-> clean; `ui-doctrine-lint` 0 fresh (baseline 587); kit/solid-glass/
+> and `web/src/data/{store.ts,board.ts,http.ts,board-transport.test.ts}`; B1–B4
+> remain unchecked. The `board.ts` seam adds an explicit-detach option
+> (`setTransport(null, { detach: true })`, cleared by `reset()`) so the embed's
+> uninstall never falls back to `store.boardApi()`, and an `openToken` fence so
+> a stale `open()` cannot commit after reset/transport replacement. The
+> dedicated board `KeelHttp` opts out of the app's ambient session bearer
+> (`ambientToken: false`). `slots.empty` replaces only the default zero-row
+> queue empty face per design §8/§13; the `task-missing` face stays reserved
+> for B3. Gates: `nsh check` clean; new headless tests 22/22; `board.tui`
+> 45/45, `board.i18n` 5/5, `chat-view` + `runtime` + `collaboration` 20/20,
+> board data suites 82/82; `web-tests-shards --check` clean;
+> `ui-doctrine-lint` 0 fresh (baseline 587); kit/solid-glass/
 > sg-no-style-override self-tests clean; `git diff --check` clean; OpenSpec
-> strict valid.
+> strict valid; citations 1508 OK.
 
 - [x] B0.1 Add `web/src/embed/board-contract.ts`: `BoardViewFace`,
   `BoardViewLayout`, `BoardViewTheme`, `BoardViewDensity`,
@@ -114,16 +117,20 @@ and does not merge.
   `this.identity.set(me)` + `setEffectivePermissions(me.permissions,
   me.isSuperAdmin)`, fail-closed `resetPermissions()` on whoami error, no
   fallback to `store.boardApi()`/host origin; uninstall clears
-  phase/error/generation, `stopLive/closeThread/reset`, `setTransport(null)`.
+  phase/error/generation, `stopLive/closeThread/reset`,
+  `setTransport(null, { detach: true })`. ``ambientToken: false`` on the
+  dedicated client; `boardStore` `openToken` fence drops stale `open()` reads;
+  detach flag clears on `reset()` and only an installed transport detaches.
 - [x] B0.4 Add `web/src/embed/board-runtime.test.ts` and
   `web/src/data/board-transport.test.ts`: defaults (readOnly true; header/
   filters true; newTask/channelAdmin/sync/automation false), alias callback
   behavior + throwing handler swallow, layout readers (auto/compact/wide,
   measured-width fallback), `channel` precedence, `slot` accessor,
   `projectFilter`, injected origin hits for whoami and board reads/stream,
-  permissions applied, whoami 401/5xx fail-closed, stale generation dropped,
-  Chat transport untouched, board 401 leaves `store.auth`/identity unchanged
-  and never calls `installUnauthorized`, uninstall/detach clears everything,
+  permissions applied, whoami 401/5xx fail-closed, stale generation dropped
+  (whoami and in-flight `open()`), ambient bearer opt-out, Chats transport
+  untouched, board 401 leaves `store.auth`/identity unchanged and never calls
+  `installUnauthorized`, uninstall/detach clears everything and is not sticky,
   no `store.boardApi()` fallback, `queryChange` notification only, no route
   writes.
 - [x] B0.5 Gates: `cd web && nsh check`; focused headless tests; existing
