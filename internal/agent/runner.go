@@ -162,7 +162,9 @@ type Runner struct {
 	// per attempt, so a policy rotation affects only later attempts. Nil keeps
 	// the default policy (the same environment-driven defaults the process
 	// uses); an explicit function returning a zero policy disables guardrails.
-	Guardrails func() supervisor.GuardrailPolicy
+	// An error (an invalid repeat-tool policy, fail loud) fails the attempt
+	// before any model work.
+	Guardrails func() (supervisor.GuardrailPolicy, error)
 	// Models, when set, resolves the execution identity per attempt from the
 	// run's selection fact (the product-layer provider configuration). It is
 	// consulted per attempt, so a configuration change applies to runs that
@@ -224,8 +226,11 @@ type Runner struct {
 	// off keeps the pre-feature request bytes, on canonicalizes the system/tool
 	// prefix and lets a wire with a cache breakpoint use it.
 	PromptCache bool
-	MaxTurns    int
-	Logger      *slog.Logger
+	// MaxTurns caps the number of completed turns (one provider response plus
+	// its tool batch). Zero (the default) means unlimited; a positive value is
+	// a hard cap and labels the attempt stopReason "max_turns" (issue #600).
+	MaxTurns int
+	Logger   *slog.Logger
 	// Images resolves the durable image references in the transcript into the
 	// wire form the attempt's provider accepts, immediately before each request
 	// (see internal/agent/images.go). Nil means the deployment has no image
@@ -505,11 +510,11 @@ func NewRunner(committer kernel.Committer, events kernel.Reader, stream provider
 		Model:        model,
 		APIKey:       apiKey,
 		Tools:        agenttool.NewToolRegistry(),
-		MaxTurns:     8,
+		MaxTurns:     0,
 		Logger:       logger,
 		// Guardrails are built in: the environment can tune the budgets, and a
 		// test remaps the field to disable them. The policy is read per attempt.
-		Guardrails: func() supervisor.GuardrailPolicy {
+		Guardrails: func() (supervisor.GuardrailPolicy, error) {
 			return supervisor.GuardrailsFromEnvironment(os.Getenv)
 		},
 	}
@@ -892,9 +897,23 @@ func (r *Runner) run(ctx context.Context, lease kernel.Lease, span telemetry.Spa
 	// The guardrail policy is captured once for this attempt: a rotation
 	// affecting the process later changes only later attempts. The guarded
 	// registry preserves tool names/schemas, so the manifest hash is unchanged.
-	guard := newRunGuard(r, lease)
+	// An invalid repeat-tool policy fails the attempt here, before any model
+	// work (fail loud).
+	guard, err := newRunGuard(r, lease)
+	if err != nil {
+		return res, err
+	}
 	if guard != nil {
 		tools, err = guard.wrapRegistry(tools)
+		if err != nil {
+			return res, err
+		}
+	}
+	// The advisory repeat-tool detector is per attempt (a resumed attempt
+	// starts with a fresh chain). It shares the attempt's guardrail snapshot.
+	var repeatDetector *repeatToolDetector
+	if guard != nil {
+		repeatDetector, err = newRepeatToolDetector(guard.policySnapshot(), guard)
 		if err != nil {
 			return res, err
 		}
@@ -955,7 +974,7 @@ func (r *Runner) run(ctx context.Context, lease kernel.Lease, span telemetry.Spa
 	// tool the binding does not grant (a removed grant, or a captain that
 	// explicitly disabled delegation, would otherwise only hold until the next
 	// restart).
-	msgs, seqs, cursor, err = r.fillMissingToolResults(runCtx, lease, msgs, seqs, cursor, tools, guard)
+	msgs, seqs, cursor, err = r.fillMissingToolResults(runCtx, lease, msgs, seqs, cursor, tools, guard, repeatDetector)
 	res.Cursor = cursor
 	if err != nil {
 		return res, err
@@ -1087,6 +1106,7 @@ func (r *Runner) run(ctx context.Context, lease kernel.Lease, span telemetry.Spa
 	// committed after this attempt loaded its transcript, handed out one at a
 	// time at PI's drain points (see guideFeed).
 	feed := newGuideFeed(r, lease, res.ReadThrough)
+	feed.repeat = repeatDetector
 	summary := &res.Summary
 	turns := 0
 	// maxTurnsHit is written by the loop goroutine (ShouldStopAfterTurn) and read
@@ -1171,8 +1191,9 @@ func (r *Runner) run(ctx context.Context, lease kernel.Lease, span telemetry.Spa
 				// principal (Bot Account ∩ Harness) before it executes. The guard
 				// is fail-closed when no access seam is wired. Guardrails run
 				// after authorization, so a refusal is never counted as a repeat.
-				BeforeToolCall: beforeToolCall,
-				AfterToolCall:  r.hookAfterToolCall(),
+				BeforeToolCall:    beforeToolCall,
+				AfterToolCall:     r.hookAfterToolCall(),
+				ObserveToolResult: observeRepeatTool(repeatDetector),
 				// The ordered event consumer commits tool.started and acks before
 				// the executor runs the tool, so the assistant call is durable
 				// first even though the event stream is buffered (#524).
@@ -1202,6 +1223,8 @@ func (r *Runner) run(ctx context.Context, lease kernel.Lease, span telemetry.Spa
 		},
 		ShouldStopAfterTurn: func(ctx context.Context, agentCtx *agentcore.AgentContext) bool {
 			turns++
+			// MaxTurns == 0 means unlimited (issue #600); only an explicit
+			// positive cap stops the run and labels it max_turns.
 			if r.MaxTurns > 0 && turns >= r.MaxTurns {
 				maxTurnsHit.Store(true)
 				return true
@@ -1877,7 +1900,7 @@ func legacyOwedTurn(events []store.Event, readWatermark int64) bool {
 // The registry is the attempt's filtered surface (toolsForRun), not the host
 // one: recovery replays work the same agent asked for under the same grants, so
 // a call outside the surface must fail as an unknown tool rather than execute.
-func (r *Runner) fillMissingToolResults(ctx context.Context, lease kernel.Lease, msgs agentcore.MessageList, seqs []int64, cursor int64, tools *agenttool.ToolRegistry, guard *runGuard) (agentcore.MessageList, []int64, int64, error) {
+func (r *Runner) fillMissingToolResults(ctx context.Context, lease kernel.Lease, msgs agentcore.MessageList, seqs []int64, cursor int64, tools *agenttool.ToolRegistry, guard *runGuard, repeat *repeatToolDetector) (agentcore.MessageList, []int64, int64, error) {
 	lastAssistant := -1
 	for i := len(msgs) - 1; i >= 0; i-- {
 		if _, ok := msgs[i].(agentcore.AssistantMessage); ok {
@@ -1920,11 +1943,16 @@ func (r *Runner) fillMissingToolResults(ctx context.Context, lease kernel.Lease,
 	if r.Hooks != nil {
 		before = r.hookBeforeToolCall(before)
 	}
+	var observe func(agentcore.AgentToolCall, bool)
+	if repeat != nil {
+		observe = repeat.observe
+	}
 	results, _ := agenttool.ExecuteToolCalls(ctx, agenttool.BatchConfig{
 		ToolExecutorConfig: agenttool.ToolExecutorConfig{
-			Registry:       tools,
-			BeforeToolCall: before,
-			AfterToolCall:  r.hookAfterToolCall(),
+			Registry:          tools,
+			BeforeToolCall:    before,
+			AfterToolCall:     r.hookAfterToolCall(),
+			ObserveToolResult: observe,
 			// A recovered call is a real re-execution: it must leave the same
 			// start fact as a live call (deduped by toolCallId when the crashed
 			// attempt already committed it).

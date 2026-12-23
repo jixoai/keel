@@ -67,7 +67,7 @@ func TestRecoveryCrashHelper(t *testing.T) {
 	runner := NewRunner(kern, kern, FakeStream(), "fake", "fake", "", discardLog())
 	runner.ConfigHash = "sha256:crash-fixture"
 	runner.ConfigRevision = 9
-	runner.Guardrails = func() supervisor.GuardrailPolicy { return supervisor.GuardrailPolicy{} }
+	runner.Guardrails = func() (supervisor.GuardrailPolicy, error) { return supervisor.GuardrailPolicy{}, nil }
 	scope := kernel.Scope{TenantID: tenantID, SessionID: sessionID}
 
 	switch mode {

@@ -800,6 +800,8 @@ func newPiLoopFactory(tenant host.TenantConfig, cfg Config) servicegraph.Factory
 		// The MCP app context (P5.5) is read per attempt and merged into the last
 		// user message in memory. Without a source the prompt is untouched.
 		runner.SessionContexts = cfg.SessionContexts
+		// agent.maxTurns: omitted/0 keeps the runner default (0 = unlimited,
+		// issue #600); a positive tenant value is the explicit hard cap.
 		if cfg.Tenant.Agent.MaxTurns > 0 {
 			runner.MaxTurns = cfg.Tenant.Agent.MaxTurns
 		}

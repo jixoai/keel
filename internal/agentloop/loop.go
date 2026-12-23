@@ -49,9 +49,10 @@ import (
 )
 
 // DefaultMaxTurns is the turn cap the default loop (PiLoop) applies when
-// Limits.MaxTurns is 0. It mirrors agent.NewRunner's production cap so the
-// default loadout keeps today's bounded-run behavior.
-const DefaultMaxTurns = 8
+// Limits.MaxTurns is 0. It mirrors agent.NewRunner's production default: 0
+// means unlimited turns (issue #600); a positive Limits.MaxTurns is a hard
+// cap, and a negative value also disables the cap.
+const DefaultMaxTurns = 0
 
 // Service errors. They are returned by Run before any event is emitted.
 var (
@@ -163,12 +164,12 @@ type ModelConfig struct {
 	Extra map[string]any
 }
 
-// Limits bounds one run. The zero value is the production default: the loop's
-// DefaultMaxTurns cap and synchronous event back-pressure.
+// Limits bounds one run. The zero value is the production default: no turn cap
+// (DefaultMaxTurns is 0 = unlimited) and synchronous event back-pressure.
 type Limits struct {
 	// MaxTurns caps the number of completed turns (one provider response plus
-	// its tool batch). 0 selects the loop's DefaultMaxTurns; a negative value
-	// disables the cap and leaves only Hooks.ShouldStopAfterTurn.
+	// its tool batch). 0 selects the loop's DefaultMaxTurns (0 = unlimited); a
+	// negative value disables the cap and leaves only Hooks.ShouldStopAfterTurn.
 	MaxTurns int
 	// EventBuffer is the event channel buffer size. 0 gives fully synchronous
 	// back-pressure — each event is delivered before the loop continues,

@@ -42,6 +42,12 @@ type ToolExecutorConfig struct {
 	PrepareArguments agentcore.PrepareArgumentsFunc
 	BeforeToolCall   agentcore.BeforeToolCallFunc
 	AfterToolCall    agentcore.AfterToolCallFunc
+	// ObserveToolResult, when set, is called synchronously for every finalized
+	// model-direct tool call — executed calls and short-circuited prepare
+	// failures (unknown tool, invalid arguments, beforeToolCall block) — right
+	// before tool_execution_end. It is observation only: it cannot alter the
+	// result. Nested calls routed through RunToolCall never invoke it.
+	ObserveToolResult func(call agentcore.AgentToolCall, isError bool)
 	// MaxResultBytes overrides the executor-layer per-result text budget. Zero
 	// (the default) uses toolResultMaxBytes; a negative value disables the
 	// budget entirely.
