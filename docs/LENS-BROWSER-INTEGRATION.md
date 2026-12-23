@@ -139,6 +139,23 @@ adapter 结果通常 HTTP 200，由 `outcome` 与 `error.code` 承载语义；di
 lease 对象会回显绑定的 `accountRef`/`profileRef`，但不含页面、cookie 或凭据。证据字节留在
 adapter 本地，按租约存活；v1 没有 wire 读路由，租约结束后 ref 解析为 `not_found`。
 
+### 3.4 Journal 读路由
+
+`unknown_outcome` 返回的 `journalId` 可通过两条宿主路由读取（响应只含标识符与哈希，不含
+页面正文、表单值、cookie 或凭据）：
+
+- **caller**：`GET /v1/browser-port/v1/journal/{journalId}`，与命令同一条 loopback
+  edge-bypass 面——`Authorization: Bearer <KEEL_BROWSER_PORT_SECRET>`，并由于 GET 无请求体，
+  把工具调用里收到的 `keel.invocation` 信封对象放进 `X-Keel-Invocation` 请求头。只有校验过的
+  tenant/Bot/account/session/tool-call 五项绑定与存储行完全匹配才返回；不匹配或不存在一律
+  `404 not_found`。
+- **operator**：`GET /v1/admin/browser-port/journal/{journalId}`，走宿主 admin 面，凭据为
+  `KEEL_ADMIN_KEY` Bearer，tenant 取 `X-Tenant-ID` 或 `?tenantId=`；跨 tenant 返回
+  `404 not_found`。
+
+每次读取都写一条 `browser_port.journal` 审计行；审计或存储失败返回 `503 adapter_unavailable`
+且不释放任何行数据。
+
 ## 4. 身份映射
 
 | Lens 概念 | BrowserPort 字段 | 规则 |
