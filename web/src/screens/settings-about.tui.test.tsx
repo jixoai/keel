@@ -21,7 +21,7 @@ setLocale("zh-CN");
 const VERSION = bundleVersion();
 // Pinned nsh toolchain (`web/nsh.lock`, CI/release `setup-nsh`); this is the
 // fixture value standing in for the packaged page's injected build fact.
-const NSH = "0.10.1";
+const NSH = "0.11.0";
 
 const openAbout = async (width: number, injectNsh = true) => {
   const app = await open("../../App.tsx", {

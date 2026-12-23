@@ -203,7 +203,7 @@ func packageClient(cfg packageConfig, out io.Writer) error {
 	if err := ensureToolchain(run, toolchain, out); err != nil {
 		return err
 	}
-	// The probe is the version gate: nsh 0.10.x and the pinned toolchain.
+	// The probe is the version gate: nsh 0.11.x and the pinned toolchain.
 	if err := assertProbe(run, toolchain, out); err != nil {
 		return err
 	}

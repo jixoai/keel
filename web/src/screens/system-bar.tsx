@@ -5,7 +5,7 @@
 // app-drawn window controls are deleted: NativeShell owns the two native
 // TitleBar panes and reserves the platform's window-control area; the buttons
 // themselves stay the platform's (macOS traffic lights; Windows caption
-// buttons drawn by nsh 0.10.1's chrome for an opaque hidden title bar). The
+// buttons drawn by nsh 0.11.0's chrome for an opaque hidden title bar). The
 // notification panel and the sound dialog remain app-root siblings so they
 // are available on every route (including the unauthenticated face) and are
 // never clipped by the toolbar row.

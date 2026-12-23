@@ -4,16 +4,22 @@ Refs: #528, #485, #519. Planning only; no product code, no sg pin change, no
 issue edit, no upstream issue/PR.
 
 > **Current status (2026-12-23; B0/B1/B2/B3/B4 landed, and the separate
-> `chore/sg-v2.2.0-bump` PR now pins `sg-v2.2.0`):** the pinned
-> `third_party/nsh-solid-glass` is **`sg-v2.2.0`** (`8aab89aa…` →
-> `731782b0…`, additive minor on `sg-v2.1.1`: `SmallWindow` layout #133 +
-> consumer components issue #135/PR #136: `Item`/`ItemGroup`/`ItemSeparator`,
-> `Listbox`, `Status`, `PasswordInput`, `PageHeader`, `InputGroup` inline
-> orientation, `MenuSectionHeading`; theme sha unchanged; nsh 0.10.1
-> unchanged; no breaking API; §9.9.2). **The 5 retained modules are now
-> available upstream but stay frozen on their local implementations until the
-> separate migration PR (no component migrated in the bump).** The prior
-> current state was the separate `chore/sg-v2.1.1-bump` PR pinning
+> `chore/sg-v2.3.0-bump` PR now pins `sg-v2.3.0`):** the pinned
+> `third_party/nsh-solid-glass` is **`sg-v2.3.0`** (`053c2298…` →
+> `eaa9a674…`, additive minor on `sg-v2.2.0` with runtime pin nsh 0.11.0:
+> `GradientText` + `gradientTextStyle`, `TurnStatus`/`Reasoning` shimmer,
+> native TitleBar height snapshot (issue #141 / PR #144), Batch 3
+> a11y/state-matrix tests; theme sha unchanged; no breaking API; §9.9.3).
+> No component migrated in the bump; disposition partition unchanged
+> (consumed=46/migrating=1/retained=0/waiting=0) — the 5 retained modules
+> were migrated in the separate `keel-sg-retained-migration` PR (#611). The
+> prior current state was the separate `chore/sg-v2.2.0-bump` PR pinning
+> **`sg-v2.2.0`** (`8aab89aa…` → `731782b0…`, additive minor on `sg-v2.1.1`:
+> `SmallWindow` layout #133 + consumer components issue #135/PR #136:
+> `Item`/`ItemGroup`/`ItemSeparator`, `Listbox`, `Status`, `PasswordInput`,
+> `PageHeader`, `InputGroup` inline orientation, `MenuSectionHeading`; theme
+> sha unchanged; nsh 0.10.1 unchanged; §9.9.2). Before that, the separate
+> `chore/sg-v2.1.1-bump` PR pinned
 > **`sg-v2.1.1`** (`fe25713b…` → `44deada9…`, patch on `sg-v2.1.0`: RingMeter
 > HUD primitive #109/#128 + Windows framed Mica window demo fix #129/#130;
 > theme sha unchanged; no breaking API; no new retained export; §9.9.1). Before

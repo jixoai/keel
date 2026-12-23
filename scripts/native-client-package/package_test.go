@@ -44,7 +44,7 @@ func newPackageRecorder(t *testing.T, appDir string) *packageRecorder {
 		envs:   map[string][]string{},
 		appDir: appDir,
 		host:   "x86_64-pc-windows-msvc",
-		nshVer: "nsh 0.10.0\n",
+		nshVer: "nsh 0.11.0\n",
 		listed: "stable-x86_64-pc-windows-msvc (default)\n1.100.1-x86_64-pc-windows-msvc\n",
 	}
 }
@@ -244,7 +244,7 @@ func TestPackageRefusesADriftedNsh(t *testing.T) {
 	rec, cfg := newPackageCase(t)
 	rec.nshVer = "nsh 0.8.1\n"
 	err := packageClient(cfg, &strings.Builder{})
-	if err == nil || !strings.Contains(err.Error(), "0.10.x is required") {
+	if err == nil || !strings.Contains(err.Error(), "0.11.x is required") {
 		t.Fatalf("drifted nsh: %v", err)
 	}
 	for _, c := range rec.calls {

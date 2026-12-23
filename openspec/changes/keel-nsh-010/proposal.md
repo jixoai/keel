@@ -3,10 +3,11 @@
 > 立项：2026-12-17，对应 issue #423。
 > 基线：`origin/main` @ `f2409a57`。消费方：keel 自身的 web / native / TUI 客户端、发布流水线与插件体系。
 >
-> **状态更新（2026-12-20，issue #531）：** 下方 T0 记录的是 0.10.0 升级基线；当前 pin 已由
-> PR #527 升到 nsh 0.10.1（`web/nsh.json` `^0.10.1`、`web/nsh.lock`、CI/release 的
-> `setup-nsh` 与缓存键、`web/README.md` / `docs/WEBUI.md`）。下文 0.10.0 数值保留作 T0
-> 历史基线；T1–T4 计划不变。
+> **状态更新（2026-12-23，sg-v2.3.0 bump）：** 下方 T0 记录的是 0.10.0 升级基线；当前 pin
+> 已由 PR `chore/sg-v2.3.0-bump` 升到 **0.11.0**（`web/nsh.json` / `web/kit/nsh.json`
+> `^0.11.0`、两份 `nsh.lock`、CI/release 的 `setup-nsh` `v0.11.0` 与缓存键、
+> `web/README.md` / `docs/WEBUI.md`；0.10.1 为 PR #527 的中间 pin）。下文 0.10.0 数值保留
+> 作 T0 历史基线；T1–T4 计划不变。
 
 ## Why
 

@@ -1,5 +1,5 @@
 // C3 · ScrollArea — issue #528 S3 B3: Solid Glass `ScrollArea` re-exported
-// from the pinned `sg-v2.2.0`, consumed as-is.
+// from the pinned `sg-v2.3.0`, consumed as-is.
 //
 // sg's contract: `ScrollArea({ children?, height?, maxHeight?, contentStyle?,
 // accessibilityLabel?, testID?, style? })` — vertical only; the native

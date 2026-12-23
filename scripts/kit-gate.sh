@@ -336,11 +336,11 @@ product_code=$?
 if [ "$product_code" = 0 ]; then
   VERDICTS+=("package-product=PASS")
   tail -n 2 "$PRODUCT_LOG" | sed 's/^/   /'
-elif grep -q "needs the wasm-bindgen CLI of that version" "$PRODUCT_LOG"; then
+elif grep -Eq "needs the wasm-bindgen CLI of that version|they must be the same version" "$PRODUCT_LOG"; then
   VERDICTS+=("package-product=UNCOVERED")
   {
     say "   UNCOVERED (exit $product_code) — the build stopped at the wasm-bindgen requirement:"
-    grep "needs the wasm-bindgen CLI of that version" "$PRODUCT_LOG" | sed 's/^/   /'
+    grep -E "needs the wasm-bindgen CLI of that version|they must be the same version" "$PRODUCT_LOG" | sed 's/^/   /'
   }
 else
   VERDICTS+=("package-product=FAIL")

@@ -726,7 +726,7 @@ run_block "nsh-check" "$repo_root/web" "$raw_dir/nsh-check.log" "nsh check" nsh 
 # 3b. Board phone reachability (#94): real 390 clipping/coordinates, wrapped
 # state tabs, the selected 2px underline and the 1280 no-regression rows.
 # Issue #309: the web target runs when the wasm toolchain is present
-# (wasm32 target, llvm-tools, wasm-bindgen-cli 0.2.129 — see web/README.md);
+# (wasm32 target, llvm-tools, wasm-bindgen-cli 0.2.130 — see web/README.md);
 # CI's `web-extras` job installs the same toolchain and runs this file with
 # `--target web` (issue #434; the TUI shards run the TUI suite in parallel).
 # nsh 0.10.0 ships the nsh-testing wasm32 fix (upstream longbridge/nsh#5348,

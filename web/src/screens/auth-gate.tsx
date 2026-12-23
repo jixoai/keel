@@ -31,7 +31,7 @@ export function NativeAdminGate() {
           `rowHeight.base` (44) drag area, independent of `titleBar().top`.
           The strip is not rendered on the web login face (this component only
           renders for the native shell). Window buttons stay the platform's:
-          with an opaque hidden title bar, nsh 0.10.1 draws the Windows caption
+          with an opaque hidden title bar, nsh 0.11.0 draws the Windows caption
           buttons and keeps the macOS traffic lights; Keel draws no window
           controls (a `transparent` window would be frameless on Windows and
           lose both the caption buttons and `titleBar()` area). */}

@@ -2,16 +2,24 @@
 
 > **Current state (2026-12-23, kept current by B0 + the `sg-v1.11.1` pin
 > bump + the `sg-v2.1.0` pin bump + the `sg-v2.1.1` patch bump + the
-> `sg-v2.2.0` minor bump):** the `chore/sg-v2.2.0-bump` PR pins **`sg-v2.2.0`**
-> (`8aab89aa…` → `731782b0…`, published 2026-12-23T00:00:31Z; additive minor
-> on v2.1.1: `SmallWindow` layout #133 + consumer components issue #135/PR
-> #136: `Item`/`ItemGroup`/`ItemSeparator`, `Listbox`, `Status`,
-> `PasswordInput`, `PageHeader`, `InputGroup` inline orientation,
-> `MenuSectionHeading`; theme sha unchanged; nsh 0.10.1 unchanged; no breaking
-> API; §9.9.2). The 5 retained modules are now **available upstream** but stay
-> frozen on their local implementations until the separate migration PR (no
-> component migrated in the bump; disposition partition unchanged). The prior
-> current state below is the separate `chore/sg-v2.1.1-bump` PR, which pinned
+> `sg-v2.2.0` minor bump + the `sg-v2.3.0` minor bump):** the
+> `chore/sg-v2.3.0-bump` PR pins **`sg-v2.3.0`** (`053c2298…` → `eaa9a674…`,
+> published 2026-12-23T13:29:33Z; additive minor on v2.2.0 with runtime
+> pin nsh 0.11.0: `GradientText` + `gradientTextStyle`,
+> `TurnStatus`/`Reasoning` shimmer, native TitleBar height snapshot
+> (issue #141 / PR #144), Batch 3 a11y/state-matrix tests; theme sha
+> unchanged; §9.9.3). No component migrated in the bump; disposition
+> partition unchanged (consumed=46/migrating=1/retained=0/waiting=0). The
+> prior current state below is the separate `chore/sg-v2.2.0-bump` PR, which
+> pinned **`sg-v2.2.0`** (`8aab89aa…` → `731782b0…`, published
+> 2026-12-23T00:00:31Z; additive minor on v2.1.1: `SmallWindow` layout #133 +
+> consumer components issue #135/PR #136: `Item`/`ItemGroup`/`ItemSeparator`,
+> `Listbox`, `Status`, `PasswordInput`, `PageHeader`, `InputGroup` inline
+> orientation, `MenuSectionHeading`; theme sha unchanged; nsh 0.10.1
+> unchanged; no breaking API; §9.9.2); its retained modules are **available
+> upstream** and were migrated in the separate `keel-sg-retained-migration`
+> PR (#611). Earlier current state was the separate `chore/sg-v2.1.1-bump`
+> PR, which pinned
 > **`sg-v2.1.1`** (`fe25713b…` → `44deada9…`, published 2026-12-22T14:07:25Z;
 > patch on v2.1.0: RingMeter HUD primitive #109/#128 + Windows framed Mica
 > window demo fix #129/#130; theme unchanged; no breaking API; §9.9.1). Earlier
@@ -323,8 +331,8 @@ adapter; **BW** = business layout wrapper; mapping shows Keel legacy API →
 and updates `kit-manifest`/`preview-manifest`/registry/pages coverage/tests.
 
 **Pin/dependency note (current):** the mapping rows below were written against
-`sg-v1.7.0`; **the pinned surface is `sg-v2.2.0`** (§9.9/§9.9.1/§9.9.2; includes
-v1.7.1/v1.7.2/v1.8.0/v1.8.1/v1.9.0/v1.10.0/v1.10.1/v1.11.0/v1.11.1/v2.0.0/v2.1.0/v2.1.1/v2.2.0): `Tabs`/`CardTitle`/`CardDescription`
+`sg-v1.7.0`; **the pinned surface is `sg-v2.3.0`** (§9.9/§9.9.1/§9.9.2/§9.9.3; includes
+v1.7.1/v1.7.2/v1.8.0/v1.8.1/v1.9.0/v1.10.0/v1.10.1/v1.11.0/v1.11.1/v2.0.0/v2.1.0/v2.1.1/v2.2.0/v2.3.0): `Tabs`/`CardTitle`/`CardDescription`
 `testID`s, Badge `info`, the `NativeShell` collapseSidebar label + v1.7.2
 left-nav scroll/brand-search/sidebarBlur changes, and the v1.8.0 Batch 1
 families (`Toolbar*`/`MenuBar`/`MenuButton`/`Submenu`, `DataTable`/`Tree`,
@@ -528,7 +536,7 @@ are unchanged.
 
 ## 4. Retained / wait-consume components (6 on `sg-v1.8.1`; 5 on pinned sg-v2.2.0) — interface contracts and upstream judgment
 
-**Current (pinned `sg-v2.2.0`):** five components keep their implementation
+**Historical (pinned `sg-v2.2.0`; the 5 were migrated in `keel-sg-retained-migration` #611 on the pinned `sg-v2.3.0`):** five components keep their implementation
 (frozen: no new styling/variants) — `input-group`, `item`, `listbox`,
 `password-input`, `status` — **their sg counterparts are now AVAILABLE
 upstream** (`sg-v2.2.0`, issue #135: `Item`/`ItemGroup`/`ItemSeparator`,
@@ -857,7 +865,7 @@ Shared/hot files and protocol:
 
 ### 9.1 Recommended upstream contribution list
 
-**Current coverage status (pinned `sg-v2.2.0`, also latest released):**
+**Current coverage status (pinned `sg-v2.3.0`, also latest released):**
 `sg-v1.8.0` released `Toolbar`/`DataTable`/`Scrollbar`/`Drawer` (so
 `toolbar` is consumable, no duplicate); `sg-v1.10.0`/`sg-v1.10.1` added
 `NavStack`/`NavPage`/`createNavStack` (so `nav-stack` left the retained list
@@ -1675,6 +1683,69 @@ macOS/Windows hosts, the Windows framed-Mica demo path and the SmallWindow
 native-material visuals remain unverified (documented residual; upstream
 documents SmallWindow visuals as headless-verified).
 
+
+### 9.9.3 `sg-v2.3.0` minor bump — compatibility/visual-risk inventory (executed by `chore/sg-v2.3.0-bump`)
+
+**Pin:** `third_party/nsh-solid-glass` gitlink
+`731782b05e6abdec38ca6fd8d95dec727470655e` (`sg-v2.2.0`, annotated tag
+`8aab89aa137ffd1789b74cc0176bdafb0c1d79e6`) →
+**`eaa9a6746e241d6dd32e055e3b82da3f87d625b0`** (`sg-v2.3.0`, annotated tag
+object `053c229876fcda17df902060a3dae86a2f458d42` — `git cat-file -t` = `tag`,
+tagger date 2026-12-23T21:22:05+08:00; peeled commit `eaa9a674`, 2026-12-23
+21:21:55 +08:00). GitHub release `sg-v2.3.0` (`Solid Glass v2.3.0 — nsh 0.11.0
++ gradient text + TitleBar snapshot + a11y coverage`) published
+2026-12-23T13:29:33Z with 3 assets (`nsh-solid-glass-web.zip`,
+`nsh-solid-glass-macos-arm64.zip`, `SHA256SUMS.txt`). `git ls-remote --tags`
+confirms `sg-v2.3.0` is the latest tag; upstream `main` is at the same commit
+`eaa9a674` (0 post-tag commits at verification) — the pin is the released tag
+commit either way, never an untagged commit.
+
+**Upstream delta `sg-v2.2.0..sg-v2.3.0`:** 17 commits, 116 files changed
+(+4577/−331), **no `D` rows**; `src/sg/**` 37 files (+2755/−30). New public
+surface: `GradientText` + `gradientTextStyle` (`src/sg/kit/base.tsx` barrel
+wildcard; tones `brand`/`signal`/`foreground`/`shimmer`, `backgroundClip:
+"text"` + transparent ink; upstream `.status-shimmer` 35/50/65% stops);
+`signal` added to `TONE_TOKEN`; `TurnStatus` label and streaming `Reasoning`
+summary render the shimmer gradient (`src/sg/kit/solid-ai.tsx`,
+`src/sg/kit/ai.tsx`); **fixes #141 / PR #144**: all three shells and the kit
+`TitleBar` snapshot the native title-bar height once at mount (`barHeightInitial`)
+so no `titleBar().height` read remains in a `TitleBar` host style function;
+Batch 3 a11y/state-matrix tests; `version.ts` `SG_VERSION` `"2.2.0"` → `"2.3.0"`.
+Upstream README at the tag reports **271 public components in 35 modules · 133
+Preview entries · 523 tests in 58 files**; contract gate 181 self-checks.
+Runtime pin moves nsh **0.10.1 (`b799cb0`) → 0.11.0 (`02c8f4f`)** in upstream
+`nsh.json`/INTEGRATION/toolchain; Keel's own `web/nsh.json`/`web/nsh.lock` and
+CI/release move to 0.11.0 in the same PR (see `keel-nsh-010` current-pin note).
+
+**No breaking or renamed Keel-used export:** searched every symbol Keel imports
+through `web/src/ui/solid-glass` against the `sg-v2.3.0` barrel — all resolve;
+the only removed declaration is `SG_VERSION`'s old value. Keel passes no
+`windowBackdrop`; `id:native-toolbar` still resolves. Keel call sites unchanged.
+
+**Theme / runtime:** `git diff sg-v2.2.0 sg-v2.3.0 -- theme` is empty;
+`theme/solid-glass.json` sha256 `75ee5453…` at both tags; `web/theme.solid-glass.json`
+unchanged (sha256 `e288bd5b…`); `theme-stock-equivalence` passes. Upstream
+`nsh.json` version only `2.2.0` → `2.3.0` plus runtime pin; Keel
+`web/nsh.lock` moves to nsh-extra 0.11.0 (checksum `sha256-be71f8d9…`).
+Recorded upstream limitations: the 2.4 s shimmer sweep is static on nsh 0.11
+(no `backgroundPosition`/`backgroundSize`/custom keyframes; `transitionProperty`
+does not animate `backgroundImage`); Windows fills glyphs with the top gradient
+layer only; GPUI draws the first visible stop; TUI per-character; the
+appearance-toggle quirk is an open upstream follow-up.
+
+**Keel impact / #603:** no product call site changes and no component migration
+in this bump; disposition partition unchanged (consumed=46, migrating=1,
+retained=0, waiting=0). `web/src/screens/native-header.test.tsx` (PR #610) was
+red on `sg-v2.2.0` + nsh 0.10.1; on `sg-v2.3.0` + nsh 0.11.0 it passes
+(`nsh test --target macos`, 1/1, 13.2 s test / 15.7 s log) — #603's upstream
+blocker is resolved at this pin (issue stays open for MainAgent record). Version
+refs updated to `sg-v2.3.0`: `NOTICE`, `design/PRODUCT-DESIGN.md`, `web/README.md`,
+`web/src/ui/solid-glass.smoke.test.tsx` (`SG_VERSION=2.3.0` + `GradientText`/
+`gradientTextStyle` + shimmer assertions), `scripts/kit-disposition.mjs` pin
+wording, kit comment current-pin wording, OpenSpec current-pin text. **Visual
+risk:** theme identical and no product visual source changed; no new evidence
+dir (smoke renders GradientText; no screenshot diff claimed). The 5 retained
+modules were migrated in the separate `keel-sg-retained-migration` (#611).
 
 ## 10. Explicit non-goals and residuals
 
