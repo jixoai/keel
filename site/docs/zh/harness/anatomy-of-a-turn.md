@@ -20,13 +20,13 @@
 ## 2. ① 提交：先提交，再谈其他
 
 客户端发送 `{text, requestId?, delivery?, selection?, attachments?}`
-（`internal/httpapi/input_commit.go:34`）。输入端点与重试端点汇入同一条提交路径
-`commitUserInput`（`internal/httpapi/input_commit.go:65`），因此载荷形状、外部会话预检与
+（`internal/httpapi/input_commit.go:35`）。输入端点与重试端点汇入同一条提交路径
+`commitUserInput`（`internal/httpapi/input_commit.go:66`），因此载荷形状、外部会话预检与
 内核提交不会在两者之间漂移。
 
 - 提交是 **edge 类**：不携带租约围栏。内核校验 tenant/session/kind/幂等键、分配 `seq`，并
   **在同一事务中把 run 入队**——输入绝不会可见而没有 run 等待它
-  （`internal/httpapi/input_commit.go:65`、`docs/KERNEL.md` §2）。
+  （`internal/httpapi/input_commit.go:66`、`docs/KERNEL.md` §2）。
 - `requestId` 是 durable 幂等键（`KeyRequest`）：同一请求重投返回同一 submission 与 seq，
   绝不会产生第二条消息（`internal/kernel/validate.go:37`）。
 - `delivery` 取 `queue`（默认）或 `guide`。`guide` 意为「注入运行中的 turn」；若没有活跃
@@ -66,7 +66,7 @@ claim 是「恰好一个写者」成立的根源：attempt 的每次提交都携
    内核保证每个 `toolCallId` 恰好一条结果（`internal/agent/runner.go:934`）；
 7. **把未读输入挪到最后**：上一 attempt 运行期间到达的输入在日志里位于该 attempt 的答案
    *之前*；runner 把未读输入移到转录末尾，让模型把它当作自己的 prompt 而不是「已答过的
-   内容」（`internal/agent/runner.go:1707`、`:888`）。
+   内容」（`internal/agent/runner.go:1718`、`:888`）。
 
 ## 5. ⑤ loop 运行
 

@@ -92,7 +92,7 @@ harnessext.StreamTee            wraps the provider StreamFn; extracts text/think
    │                          internal/harnessext/streamtee.go:28
    ▼
 harnessext.PartialHub           process-local, per (tenant, session); bounded buffer (16)
-   │  Publish / Subscribe     internal/harnessext/turns.go:460, :386, :407
+   │  Publish / Subscribe     internal/harnessext/turns.go:469, :386, :407
    ▼
 harnessapi.PartialSource        adapts the hub to the HTTP frame type
    │                          internal/harnessapi/partials.go:16
@@ -107,7 +107,7 @@ Properties, verbatim from the design:
   `GET /events`; a reconnecting client cannot replay them
   (`internal/harnessext/doc.go`).
 - **droppable** — the hub is a bounded ring; a slow consumer drops frames
-  rather than blocking the producer (`internal/harnessext/turns.go:480`,
+  rather than blocking the producer (`internal/harnessext/turns.go:489`,
   `internal/httpapi/partials.go:28`).
 - **no cursor** — because the frame has no `id:`, `Last-Event-ID` is untouched;
   the committed `assistant.message` that follows is the authoritative copy and
@@ -119,7 +119,7 @@ Properties, verbatim from the design:
 
 If a process needs to know whether partials are flowing, the hub exposes
 counters (published, dropped, subscribers) through its `Stats`
-(`internal/harnessext/turns.go:1115`).
+(`internal/harnessext/turns.go:1124`).
 
 ## 5. Draining a stream
 

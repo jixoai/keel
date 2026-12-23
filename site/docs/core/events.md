@@ -114,7 +114,7 @@ The uniqueness scope is `(tenant_id, session_id, dedupe_key)` — a partial uniq
   the final log holds exactly one result per `toolCallId`. Replay-safe ≠ exactly-once, and the
   framework does not pretend otherwise (`docs/ARCHITECTURE.md:55`).
 - Comparing payloads ignores formatting: the same request with re-ordered keys or different
-  whitespace is still the same request (`samePayload`/`canonicalJSON`, `internal/kernel/validate.go:714`).
+  whitespace is still the same request (`samePayload`/`canonicalJSON`, `internal/kernel/validate.go:717`).
 
 ## 4. Delivery: `queue` and `guide`
 

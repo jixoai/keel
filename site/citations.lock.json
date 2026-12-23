@@ -235,7 +235,7 @@
       "1017": "e60cb5c278555c010add114ed2d92cab16d674c044d62c8b5a409ef127e1e00e",
       "1049": "229beb7c2cd4fc19e389e0c72a208d4a9eaa3902663ca817a8f2c97c0a067a5c",
       "1059": "938efee6ba88701719e42b005151697e480f3f4b5ecc632e1349a8aa57b4a549",
-      "1707": "afaea0926e3057c8646c766250b1c42f584f5b64648d135527692da003613d13"
+      "1718": "afaea0926e3057c8646c766250b1c42f584f5b64648d135527692da003613d13"
     },
     "internal/agent/worker.go": {
       "70": "a89093c2589a788dde6c76932fa5aaba714ef5327d8353851f9cd426088e2bc0",
@@ -513,10 +513,10 @@
       "364": "97844d75354f885e1135d3727fadf7333545cf88294bddd2a693c856e29ccfcd"
     },
     "internal/harnessext/turns.go": {
-      "330": "a3ff171a9b4e9aac24b97acb34d73bda69985eff0abb48bfed5d12188cbf18ab",
-      "460": "6adc4fa74aa25ef53c09a331006e543bc4f5559a322b93b068512edd81fd2f8a",
-      "480": "d10b36aa74a59bcf4a88185837f658afaf3646eff2bb16c3928d0e9335e945d2",
-      "1115": "4c83a2d17ff22fa22aac1c2f899a6460b03f77c57f17bdb05eaedbe449f48faf"
+      "339": "a3ff171a9b4e9aac24b97acb34d73bda69985eff0abb48bfed5d12188cbf18ab",
+      "469": "6adc4fa74aa25ef53c09a331006e543bc4f5559a322b93b068512edd81fd2f8a",
+      "489": "d10b36aa74a59bcf4a88185837f658afaf3646eff2bb16c3928d0e9335e945d2",
+      "1124": "4c83a2d17ff22fa22aac1c2f899a6460b03f77c57f17bdb05eaedbe449f48faf"
     },
     "internal/host/config.go": {
       "222": "81ee6fc6ade7eb0971eadecc80df553799b3d39dd050fac70305f4e1773b14fb"
@@ -529,9 +529,9 @@
       "188": "adfdaca0dcec2855e0522352334e81ab9a571afb9705f88fc031ad4a7fe922b3"
     },
     "internal/httpapi/input_commit.go": {
-      "34": "1b3125ab9d1fe3dfebb6755205df35a8697c9ddc65020e8fbaad8dc397f7b6a0",
-      "45": "cd9fe1ba58efe46d4fb68c16a81e4dc498796e1e2a71bad65e466c184503e3e1",
-      "65": "ab7bc91bff3b74bf1679a469fab94924d2c5e20f0800417285471f62c8d5ab17"
+      "35": "1b3125ab9d1fe3dfebb6755205df35a8697c9ddc65020e8fbaad8dc397f7b6a0",
+      "46": "cd9fe1ba58efe46d4fb68c16a81e4dc498796e1e2a71bad65e466c184503e3e1",
+      "66": "ab7bc91bff3b74bf1679a469fab94924d2c5e20f0800417285471f62c8d5ab17"
     },
     "internal/httpapi/partials.go": {
       "5": "fa1cb66530a88e861e58b3b22d206298e42eb76692b135a6394133e181746707",
@@ -599,7 +599,7 @@
       "454": "b8c7e25b49e33d6fdad21ba8c0cf120ae554860d1a77f8ea39103b9ed56bd8a8",
       "493": "db7f9d50f37bcdabe84543d4495df224320ff9845ec16ac5d4cc64063380eb9a",
       "646": "dfa51478f260d293d2d1e463d5102a7fd2c3c6e20a053e4cbf2c82149723fee6",
-      "714": "a9f591fa1b7a94f198cacffc9ba2396e5677b7f3f1682f70121dd28f547606cb"
+      "717": "a9f591fa1b7a94f198cacffc9ba2396e5677b7f3f1682f70121dd28f547606cb"
     },
     "internal/layerfs/doc.go": {
       "5": "7158fac1ba0a47799594d8a5be703306f9fe2f206426e4b71ff1cc537c5914d3"
@@ -968,7 +968,7 @@
       "internal/kernel/validate.go:454",
       "internal/kernel/validate.go:493",
       "internal/kernel/validate.go:646",
-      "internal/kernel/validate.go:714",
+      "internal/kernel/validate.go:717",
       "internal/store/schema.sql:127",
       "internal/store/schema.sql:323",
       "internal/store/schema.sql:543"
@@ -1306,7 +1306,7 @@
       "internal/agent/runner.go:1017",
       "internal/agent/runner.go:1049",
       "internal/agent/runner.go:1059",
-      "internal/agent/runner.go:1707",
+      "internal/agent/runner.go:1718",
       "internal/agent/worker.go:163",
       "internal/agent/worker.go:170",
       "internal/agent/worker.go:339",
@@ -1315,9 +1315,9 @@
       "internal/agent/worker.go:406",
       "internal/agent/worker.go:414",
       "internal/agent/worker.go:429",
-      "internal/httpapi/input_commit.go:34",
-      "internal/httpapi/input_commit.go:65",
-      "internal/httpapi/input_commit.go:65",
+      "internal/httpapi/input_commit.go:35",
+      "internal/httpapi/input_commit.go:66",
+      "internal/httpapi/input_commit.go:66",
       "internal/httpapi/server.go:1145",
       "internal/kernel/kernel.go:142",
       "internal/kernel/kernel.go:393",
@@ -1428,8 +1428,8 @@
       "internal/harnessext/plugin_manager_ops.go:504",
       "internal/harnessext/subagent.go:205",
       "internal/harnessext/triggers.go:364",
-      "internal/harnessext/turns.go:330",
-      "internal/harnessext/turns.go:460",
+      "internal/harnessext/turns.go:339",
+      "internal/harnessext/turns.go:469",
       "internal/httpapi/server.go:274",
       "internal/httpapi/server.go:565",
       "internal/httpapi/server.go:926",
@@ -1633,7 +1633,7 @@
       "internal/agent/worker.go:200",
       "internal/agent/worker.go:380",
       "internal/agent/worker.go:414",
-      "internal/httpapi/input_commit.go:45",
+      "internal/httpapi/input_commit.go:46",
       "internal/httpapi/runtime.go:183",
       "internal/httpapi/server.go:290",
       "internal/kernel/kernel.go:142",
@@ -1655,9 +1655,9 @@
       "internal/harnessapi/api.go:877",
       "internal/harnessapi/partials.go:16",
       "internal/harnessext/streamtee.go:28",
-      "internal/harnessext/turns.go:460",
-      "internal/harnessext/turns.go:480",
-      "internal/harnessext/turns.go:1115",
+      "internal/harnessext/turns.go:469",
+      "internal/harnessext/turns.go:489",
+      "internal/harnessext/turns.go:1124",
       "internal/httpapi/drain.go:105",
       "internal/httpapi/drain.go:129",
       "internal/httpapi/hub.go:188",
@@ -1792,7 +1792,7 @@
       "internal/kernel/validate.go:454",
       "internal/kernel/validate.go:493",
       "internal/kernel/validate.go:646",
-      "internal/kernel/validate.go:714",
+      "internal/kernel/validate.go:717",
       "internal/store/schema.sql:127",
       "internal/store/schema.sql:323",
       "internal/store/schema.sql:543"
@@ -2132,7 +2132,7 @@
       "internal/agent/runner.go:1017",
       "internal/agent/runner.go:1049",
       "internal/agent/runner.go:1059",
-      "internal/agent/runner.go:1707",
+      "internal/agent/runner.go:1718",
       "internal/agent/worker.go:163",
       "internal/agent/worker.go:170",
       "internal/agent/worker.go:339",
@@ -2141,9 +2141,9 @@
       "internal/agent/worker.go:406",
       "internal/agent/worker.go:414",
       "internal/agent/worker.go:429",
-      "internal/httpapi/input_commit.go:34",
-      "internal/httpapi/input_commit.go:65",
-      "internal/httpapi/input_commit.go:65",
+      "internal/httpapi/input_commit.go:35",
+      "internal/httpapi/input_commit.go:66",
+      "internal/httpapi/input_commit.go:66",
       "internal/httpapi/server.go:1145",
       "internal/kernel/kernel.go:142",
       "internal/kernel/kernel.go:393",
@@ -2253,8 +2253,8 @@
       "internal/harnessext/plugin_manager_ops.go:504",
       "internal/harnessext/subagent.go:205",
       "internal/harnessext/triggers.go:364",
-      "internal/harnessext/turns.go:330",
-      "internal/harnessext/turns.go:460",
+      "internal/harnessext/turns.go:339",
+      "internal/harnessext/turns.go:469",
       "internal/httpapi/server.go:274",
       "internal/httpapi/server.go:565",
       "internal/httpapi/server.go:926",
@@ -2461,7 +2461,7 @@
       "internal/agent/worker.go:200",
       "internal/agent/worker.go:380",
       "internal/agent/worker.go:414",
-      "internal/httpapi/input_commit.go:45",
+      "internal/httpapi/input_commit.go:46",
       "internal/httpapi/runtime.go:183",
       "internal/httpapi/server.go:290",
       "internal/kernel/kernel.go:142",
@@ -2483,9 +2483,9 @@
       "internal/harnessapi/api.go:877",
       "internal/harnessapi/partials.go:16",
       "internal/harnessext/streamtee.go:28",
-      "internal/harnessext/turns.go:460",
-      "internal/harnessext/turns.go:480",
-      "internal/harnessext/turns.go:1115",
+      "internal/harnessext/turns.go:469",
+      "internal/harnessext/turns.go:489",
+      "internal/harnessext/turns.go:1124",
       "internal/httpapi/drain.go:105",
       "internal/httpapi/drain.go:129",
       "internal/httpapi/hub.go:188",

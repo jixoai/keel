@@ -22,16 +22,16 @@ process dies mid-turn.
 ## 2. ① Submit: commit before anything else
 
 The client sends `{text, requestId?, delivery?, selection?, attachments?}`
-(`internal/httpapi/input_commit.go:34`). Both the input endpoint and the retry
+(`internal/httpapi/input_commit.go:35`). Both the input endpoint and the retry
 endpoint funnel into the same commit path, `commitUserInput`
-(`internal/httpapi/input_commit.go:65`), so the payload shape, the
+(`internal/httpapi/input_commit.go:66`), so the payload shape, the
 external-session pre-check and the kernel commit cannot drift apart between
 them.
 
 - The commit is **edge class**: it carries no lease fence. The kernel validates
   tenant/session/kind/idempotency-key, assigns the `seq`, and **queues the run
   in the same transaction** — an input can never be visible without a run
-  queued for it (`internal/httpapi/input_commit.go:65`, `docs/KERNEL.md` §2).
+  queued for it (`internal/httpapi/input_commit.go:66`, `docs/KERNEL.md` §2).
 - `requestId` is the durable idempotency key (`KeyRequest`): a retry of the
   same request returns the same submission and sequence, never a second
   message (`internal/kernel/validate.go:37`).
@@ -83,7 +83,7 @@ claim is gone, so a superseded run cannot keep writing
 7. **present unread input last**: input that arrived while the previous attempt
    was running sits *before* that attempt's answer in the log; the runner moves
    the unread inputs to the end of the transcript so the model treats them as
-   its prompt instead of "already answered" (`internal/agent/runner.go:1707`,
+   its prompt instead of "already answered" (`internal/agent/runner.go:1718`,
    `:888`).
 
 ## 5. ⑤ The loop runs
