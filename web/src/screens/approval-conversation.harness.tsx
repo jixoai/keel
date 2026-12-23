@@ -15,6 +15,7 @@ import { KeelHttp } from "../data/http";
 import { apiBase } from "../data/native-origin";
 import { setEffectivePermissions } from "../data/permissions";
 import { store } from "../data/store";
+import { color } from "../ui/kit";
 import { Conversation } from "./conversation";
 
 const scenario = (): string => String(host.params.scenario ?? "timeout");
@@ -124,7 +125,7 @@ if (scenario() === "submitting") {
 
 function Harness() {
   return (
-    <View style={{ flex: 1 }}>
+    <View style={{ flex: 1, backgroundColor: color.background }}>
       <Conversation wide={true} />
     </View>
   );

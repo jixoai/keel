@@ -104,26 +104,72 @@ test("TUI: forceMobile 只在单列开启——768 为桌面侧栏，390 才是�
   expect(phone.shows("id:native-sidebar")).toBe(false);
 });
 
-test("TUI: 不透明窗口的平台壳显式 nativeGlass=false，macOS 侧栏走 token 填充而非空透明", async () => {
-  // The product window is opaque (`nsh.json` has no `transparent`), so the
-  // nativeGlass default would leave the macOS/Windows/iOS sidebar with only
-  // the OS window background (no token fill). INTEGRATION §5: the consumer
-  // opts into the fallback explicitly; the fallback paints `sidebarFill()`
-  // (`color-mix(foreground 6%, transparent)` in dark) on the sidebar panel.
+// The floating canvas (#602): the product NativeShell passes `floatingCanvas`,
+// so one full-window chrome layer (opaque fallback: nativeGlass={false}) owns
+// the material and one 18 pt inset card carries the page. The TUI host lays
+// out on a cell grid, so the exact inset/width literals live in the web suite
+// (`workspace-s2c.web.test.tsx`); these cases pin the structure, corners and
+// the opaque fallback at every width.
+test("TUI: floatingCanvas 结构——1440/1280/1024/768/390 的 chrome/卡片/圆角与不透明回退", async () => {
+  for (const width of [1440, 1280, 1024, 768, 390]) {
+    const app = await open("../../App.tsx", {
+      width,
+      height: width <= 390 ? 844 : 900,
+      platform: "macos",
+      locale: "zh-CN",
+      localeSettings: { languages: ["zh-CN"] },
+      host: { params: { fixture: true } },
+    });
+    await app.waitFor("id:native-shell", { timeout: 30_000 });
+    expect(`${width}:chrome:${app.shows("id:native-chrome")}`).toBe(`${width}:chrome:true`);
+    expect(`${width}:canvas:${app.shows("id:native-canvas")}`).toBe(`${width}:canvas:true`);
+    expect(`${width}:content:${app.shows("id:native-content")}`).toBe(`${width}:content:true`);
+    expect(`${width}:outerscroll:${app.shows("id:native-shell-scroll")}`).toBe(`${width}:outerscroll:false`);
+    const card = app.layout("id:native-canvas");
+    expect(`${width}:card:${!!card}`).toBe(`${width}:card:true`);
+    // The card is inset from the window edge (desktop 12 pt, compact 8 pt on
+    // a cell grid; assert a positive inset and narrower-than-window card).
+    expect(`${width}:cardInset:${card!.x > 0 && card!.width < width}`).toBe(`${width}:cardInset:true`);
+    // 18 pt continuous card corners (R.floating).
+    const corners = JSON.stringify(app.viewStyle("id:native-canvas")?.cornerRadii ?? null);
+    expect(`${width}:corners:${corners}`).toBe(`${width}:corners:[18,18,18,18]`);
+    // Opaque fallback: the chrome layer paints the token background, and
+    // neither the toolbar nor the docked sidebar adds a second fill in the
+    // floating branch (no divider lines between chrome and card).
+    const chrome = app.viewStyle("id:native-chrome");
+    expect(`${width}:chromeBg:${(chrome?.backgroundColor ?? null) !== null}`).toBe(`${width}:chromeBg:true`);
+    expect(`${width}:toolbarBg:${app.viewStyle("id:native-toolbar")?.backgroundColor ?? null}`).toBe(`${width}:toolbarBg:null`);
+    if (width !== 390) {
+      expect(`${width}:sidebarBg:${app.viewStyle("id:native-sidebar")?.backgroundColor ?? null}`).toBe(`${width}:sidebarBg:null`);
+    }
+  }
+}, 120_000);
+
+test("TUI: floatingCanvas 卡片明暗随主题切换，页面根面透明不遮蔽卡片面", async () => {
   const app = await open("../../App.tsx", {
     width: 1440,
-    platform: "macos",
+    height: 900,
     locale: "zh-CN",
     localeSettings: { languages: ["zh-CN"] },
     host: { params: { fixture: true } },
   });
-  await app.waitFor("id:native-shell");
-  await app.waitFor("id:native-sidebar");
-  const sidebar = app.viewStyle("id:native-sidebar");
-  expect(sidebar?.backgroundColor ?? null).not.toBe(null);
-  // The shell root keeps the opaque token background in the fallback branch.
-  const root = app.viewStyle("id:native-shell");
-  expect(root?.backgroundColor ?? null).not.toBe(null);
+  await app.waitFor("id:native-shell", { timeout: 30_000 });
+  const darkCard = app.viewStyle("id:native-canvas")?.backgroundColor ?? null;
+  expect(darkCard).not.toBe(null);
+  // The chrome layer's opaque fallback stays painted in both schemes.
+  expect(app.viewStyle("id:native-chrome")?.backgroundColor ?? null).not.toBe(null);
+  await app.press("label:切换到浅色主题");
+  await app.wait(400);
+  const lightCard = app.viewStyle("id:native-canvas")?.backgroundColor ?? null;
+  expect(lightCard).not.toBe(null);
+  expect(lightCard).not.toBe(darkCard);
+  expect(app.viewStyle("id:native-chrome")?.backgroundColor ?? null).not.toBe(null);
+  // The workspace route root is transparent under FilledContent so the card
+  // face and ambient light show through; the list column keeps its token fill.
+  expect(app.viewStyle("id:workspace-content")?.backgroundColor ?? null).toBe(null);
+  expect(app.viewStyle("id:workspace-main")?.backgroundColor ?? null).toBe(null);
+  expect(app.viewStyle("id:workspace-sidebar")?.backgroundColor ?? null).not.toBe(null);
+  expect(app.shows("id:native-chrome")).toBe(true);
 });
 
 test("TUI: 包裹路由都使用 contentMode=fill，无外层 scroll", async () => {
@@ -137,6 +183,10 @@ test("TUI: 包裹路由都使用 contentMode=fill，无外层 scroll", async () 
   const expectFill = () => {
     expect(app.shows("id:native-shell-fill")).toBe(true);
     expect(app.shows("id:native-shell-scroll")).toBe(false);
+    // The floating shell keeps its one card and chrome across every route.
+    expect(app.shows("id:native-chrome")).toBe(true);
+    expect(app.shows("id:native-canvas")).toBe(true);
+    expect(app.shows("id:native-content")).toBe(true);
   };
   expectFill();
   await openPrimaryNav(app, "board");

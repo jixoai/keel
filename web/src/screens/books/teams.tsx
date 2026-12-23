@@ -48,6 +48,7 @@ import {
   overlay,
   Tooltip,
 } from "../../ui/kit";
+import { pageSurface } from "../page-surface";
 import { Icon } from "../../ui/icons";
 import { store } from "../../data/store";
 import { can } from "../../data/permissions";
@@ -738,7 +739,9 @@ function TeamMobileBar(props: { canManage: boolean }) {
   return (
     <View
       testID="team-mobile-bar"
-      style={{ flexDirection: "row", gap: space.sm, padding: space.md, borderTopWidth: 1, borderTopColor: color.border, backgroundColor: color.background }}
+      // A fixed bottom bar over the page: opaque, matched to the floating
+      // card's page face rather than the window background.
+      style={{ flexDirection: "row", gap: space.sm, padding: space.md, borderTopWidth: 1, borderTopColor: color.border, ...pageSurface() }}
     >
       <Button
         variant="outline"

@@ -239,7 +239,7 @@ import {
 } from "./settings-credential";
 import { CheckpointsSection } from "./settings-checkpoints";
 import { DevicesSection } from "./settings-devices";
-import { SettingsFrame } from "./settings-frame";
+import { SettingsFrame, settingsPhoneLayout } from "./settings-frame";
 import {
   defaultSectionOfGroup,
   isSettingsSection,
@@ -7819,11 +7819,14 @@ export function SettingsScreen() {
   const breadcrumb = () => {
     const section = active();
     if (section === null) return [t("settings.title")];
-    return [
-      t("settings.title"),
-      t(settingsGroupEntry(settingsGroupOf(section)).labelKey as Parameters<typeof t>[0]),
-      t(settingsSectionEntry(section).labelKey as Parameters<typeof t>[0]),
-    ];
+    const group = t(settingsGroupEntry(settingsGroupOf(section)).labelKey as Parameters<typeof t>[0]);
+    const label = t(settingsSectionEntry(section).labelKey as Parameters<typeof t>[0]);
+    // On a phone the shell's toolbar already titles the page "Settings", and
+    // the 374 px floating card leaves no room for three crumbs plus the Back
+    // control in the English locale; the phone band keeps group > section
+    // (matching the compact band, which already drops the middle crumb).
+    if (settingsPhoneLayout(windowSize().width)) return [group, label];
+    return [t("settings.title"), group, label];
   };
 
   return (

@@ -485,7 +485,8 @@ export function ObjectSpine(props: {
         flexDirection: "column",
         borderRightWidth: 1,
         borderRightColor: color.border,
-        backgroundColor: color.background,
+        // The spine is the route's page root inside the floating card: no
+        // opaque page fill, so the card surface shows through (design §4).
       }}
     >
       <ScrollArea style={{ flex: 1, minHeight: 0 }}>

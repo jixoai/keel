@@ -35,7 +35,8 @@ import type { CommandInvocationView, ConversationView, DecisionView, QueueItemVi
 import { store } from "../data/store";
 import { can } from "../data/capabilities";
 import { localizeDecision } from "../data/commands";
-import { alpha, Badge, color, ComposerDock, ConversationColumn, focusRingInset, radius, row, Skeleton, space, typeScale, zIndex,
+import { pageSurface } from "./page-surface";
+import { Badge, color, ComposerDock, ConversationColumn, focusRingInset, radius, row, Skeleton, space, typeScale, zIndex,
   box,} from "../ui/kit";
 import { ApprovalCard, EmptyConversation, GuideWaitingRow, OfflineBanner, TurnErrorBanner, TurnRow } from "./messages";
 import { CommandInvocationRow } from "./command-invocation";
@@ -374,7 +375,12 @@ function ConversationTopCollar() {
       {TOP_VEIL_ALPHAS.map((value, index) => (
         <View
           testID={index === 0 ? "conversation-top-collar-edge" : undefined}
-          style={{ height: box.bar, backgroundColor: alpha(color.background, value) }}
+          // The page face is the floating card's surface (background with the
+          // card tint over it), not the opaque window background: a flat
+          // `color.background` strip would read as a dark band at the top of
+          // the card. `opacity` fades the whole strip so the taper still
+          // dissolves into whatever the card paints behind it.
+          style={{ height: box.bar, ...pageSurface(), opacity: value }}
         />
       ))}
     </View>
@@ -553,9 +559,11 @@ function LlmConversation(props: {
         minWidth: 0,
         // The containing block for the absolute layers a kit block may draw
         // (the status rail, the dock's back-to-bottom button), and the sibling
-        // of both columns' geometry.
+        // of both columns' geometry. No page fill: the route root is
+        // transparent inside the floating card (design §4), so the card's
+        // surface and ambient light show behind the column's own cards; an
+        // embed host supplies its own surface at its wrapper.
         position: "relative",
-        backgroundColor: color.background,
       }}
     >
       {/* Connection state is a kit Badge, not a hand-mixed alpha bar: one short

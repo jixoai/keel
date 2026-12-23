@@ -86,9 +86,10 @@
 
 接入 MUST 按切片交付（产品壳翻转与根面审计、设置二级导航验证、右栏策略、
 gallery/preview、证据与 A/B/C 复核），每切片有脚本生成 before/after 证据、
-`s3-evidence-template --check` PASS、UNCOVERED=0 与真实 diff 绑定。MUST NOT 在
-本 change 修复 #603 或假设其已修；native 验收 MUST 重测 headerMeta/headerActions
-按压并记录通过或已知 #603 阻塞。
+`s3-evidence-template --check` PASS、UNCOVERED=0 与真实 diff 绑定。本 change
+MUST NOT 修复 #603：#603 的上游修复（TitleBar 高度快照）已在 base 的 pinned
+sg-v2.3.0 中；native 验收 MUST 重测 headerMeta/headerActions 按压，无 AppKit
+host 的切片记录为 deferred（不宣称通过），不得把 #603 当作未修阻塞。
 
 #### Scenario: 切片证据门
 

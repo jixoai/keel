@@ -1254,11 +1254,14 @@ export function ImageSurface(props: { wide: boolean }) {
     <View
       testID="image-surface"
       onLayout={(event) => paneWidthPx.set(event.bounds.size.width)}
+      // The surface fills the conversation page inside the floating card, so
+      // it paints no opaque page background: the card face shows through
+      // (floating canvas audit, design §4), while its own cards/strips keep
+      // their fills.
       style={{
         flex: 1,
         minWidth: 0,
         position: "relative",
-        backgroundColor: color.background,
       }}
     >
       <ConversationColumn

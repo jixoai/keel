@@ -154,7 +154,11 @@ function DefaultReview(props: { previewRegistry?: Record<string, unknown>; previ
     const registrySource = () => resolvedEntrySource(selected().source, resolvedName(), props.previewSources);
     const resolvedName = () => resolvedNameOf(selected());
     return (
-      <View style={{ flex: 1, minHeight: 0, backgroundColor: color.background }}>
+      // The review page root sits directly under the shell's FilledContent:
+      // transparent so the floating card's surface shows through (floating
+      // canvas audit, design §4); the controls band and the preview card keep
+      // their own fills.
+      <View style={{ flex: 1, minHeight: 0 }}>
         <View testID="preview-review-controls" style={{ padding: space.xl, gap: space.md, borderBottomWidth: 1, borderColor: color.border, backgroundColor: color.panel }}>
           <Text testID="preview-review-section" style={{ fontSize: typeScale.sm, fontWeight: weight.semibold, color: color.foreground }}>{`${sectionLabel(sectionFilter())} · ${visibleEntries().length} 项`}</Text>
           <Combobox testID="components-preview-search" accessibilityLabel="组件" size="default" cleanable={false} placeholder="搜索页面、复合组件或组件" items={visibleEntries().map((item) => ({ value: item.id, title: `${item.id} · ${PREVIEW_SOURCE_LABELS[item.source]}` }))} value={selectedId() ? [selectedId()] : []} onChange={(values) => { const value = values[0]; if (!value) return; const picked = COMPONENTS_MANIFEST.find((item) => item.id === value); batch(() => { entryId.set(value); stateId.set("default"); variantId.set(picked?.variants[0]?.id ?? "no-variants"); }); }} />

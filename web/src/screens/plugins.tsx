@@ -1321,7 +1321,10 @@ export function PluginsScreen() {
   return (
     <View
       testID="plugins-page"
-      style={{ flex: 1, minWidth: 0, backgroundColor: color.background }}
+      // Route root under the shell's FilledContent: transparent so the
+      // floating card surface and ambient light show through (design §4);
+      // the header band keeps its own hairline, cards keep their fills.
+      style={{ flex: 1, minWidth: 0 }}
     >
       <View
         testID="plugins-header"
