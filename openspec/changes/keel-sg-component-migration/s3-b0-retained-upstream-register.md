@@ -3,15 +3,18 @@
 Confirmed against source on **2026-12-20** via `git ls-remote --tags` and
 `gh release list -R jixoai/nsh-solid-glass` (proxy env unset), plus the pinned
 submodule source; re-checked on **2026-12-21** for `sg-v1.11.1`, again on
-**2026-12-22** for `sg-v2.1.0`, and again on **2026-12-23** for `sg-v2.1.1`.
+**2026-12-22** for `sg-v2.1.0`, and again on **2026-12-23** for `sg-v2.1.1`
+and `sg-v2.2.0`.
 The B0 register was written on `sg-v1.8.1`; the separate `sg-v1.10.1` pin
 bump (PR `feat/sg-v1.10.0-bump`) moved the pin, the separate `sg-v1.11.1`
 pin bump (PR `feat/sg-v1.11.0-bump`) pinned `sg-v1.11.1`, the separate
 `sg-v2.1.0` pin bump (`chore/sg-v2.1.0-bump`) pinned `sg-v2.1.0` (additive on
-the breaking `sg-v2.0.0` shell unification), and the separate `sg-v2.1.1`
-patch bump (`chore/sg-v2.1.1-bump`) now pins `sg-v2.1.1` and updated the
-current-state facts below. No migrations, no upstream actions. Historical
-B0-check facts remain marked as historical.
+the breaking `sg-v2.0.0` shell unification), the separate `sg-v2.1.1`
+patch bump (`chore/sg-v2.1.1-bump`) pinned `sg-v2.1.1`, and the separate
+**`sg-v2.2.0` minor bump (`chore/sg-v2.2.0-bump`) now pins `sg-v2.2.0`** —
+which **ships the counterparts of all 5 retained modules (issue #135)** —
+and updated the current-state facts below. No migrations, no upstream
+actions. Historical B0-check facts remain marked as historical.
 
 **B2 upstream wait gate check (2026-12-21, before B2 commit; Owner decision
 Option 1 upstream waiting on `jixoai/nsh-solid-glass#115`):**
@@ -43,9 +46,9 @@ list`/`gh release view` and the issue view.
 
 | Fact | Value | Verified how |
 |---|---|---|
-| **Pinned in this repo** (`third_party/nsh-solid-glass`) | **`sg-v2.1.1`** — annotated tag `fe25713bd8d9ec61f18f18fa7051282521f6d361` → commit `44deada93e88096a3183708f6f9c1eef051b2448` (pinned by PR `chore/sg-v2.1.1-bump`, 2026-12-23; prior pin `sg-v2.1.0` — annotated tag `0bf89120460c623131703974059213f8b465a3c7` → `a5e55c8de29d9b78e6f7f03eb5c353fa698156ce`, PR `chore/sg-v2.1.0-bump`; before that `sg-v1.11.1` — annotated tag `f204efcb…` → `fa024ff6…`, PR `feat/sg-v1.11.0-bump`; `sg-v1.10.1` was `feat/sg-v1.10.0-bump`; B0 had pinned `sg-v1.8.1`, `5ff83383…` → `312ad02…`) | `git submodule status`, `git ls-remote --tags`, `gh release view sg-v2.1.1` |
-| **Latest released upstream** | **`sg-v2.1.1`** (published `2026-12-22T14:07:25Z`, 3 assets; patch on `sg-v2.1.0`: RingMeter HUD primitive #109/#128, Windows framed Mica window demo fix #129/#130; theme sha unchanged; pinned here by `chore/sg-v2.1.1-bump`) — prior latest `sg-v2.1.0` (published `2026-12-22T08:23:53Z`, 3 assets; additive on breaking `sg-v2.0.0`: Windows frameless captions #126, HUD primitives #104–#108/#123, overlay single-construction children #111/#114, visible disabled states #118/#120/#124, Combobox parity #119, SmallWindow design #121; pinned by `chore/sg-v2.1.0-bump`), before it `sg-v2.0.0` (published `2026-12-21T11:06:21Z`, **breaking** shell unification #116 + scroll gutter #113 + edge ramps #112, no B2 form component change at that tag) and `sg-v1.11.1` (`2026-12-21T05:30:39Z`, patch on v1.11.0) | `gh release list -R jixoai/nsh-solid-glass`, `gh release view sg-v2.1.1`, `gh release view sg-v2.1.0` |
-| Between them | `sg-v2.1.0` — annotated tag `0bf89120…` → commit `a5e55c8d…` (additive on breaking `sg-v2.0.0`: Windows frameless captions #126, HUD primitives #104–#108/#123, overlay single-construction children #111/#114, visible disabled states #118/#120/#124, Combobox parity #119, SmallWindow design #121; published 2026-12-22T08:23:53Z); `sg-v1.11.0` — annotated tag `c6fd2ed5…` → commit `a12dd900…` (additive: `PageStack` clone anchor, `Command` props, Preview dialog variant, i18n scanner hardening; published 2026-12-21T02:49:03Z, prior pin); `sg-v1.10.1` — annotated tag `a2c4f8e8…` → commit `825d6e92…` (contrast + platform/layout follow-ups, published 2026-12-20T20:32:55Z); `sg-v1.10.0` — annotated tag `c22f7d11…` → commit `5b017d8d…` (Batch 2 editors/layout/nav + review follow-ups, published 2026-12-20T16:26:42Z); `sg-v1.9.0` — annotated tag `fb2e2dad…` → commit `f5f47d0c…` (Windows 11 Mica window-backdrop for NativeShell; tag-only, no GitHub release object at B0; v1.10.0/v1.10.1 notes record v1.9.0 PRs #93–#95). `sg-v1.10.1` is a patch on v1.10.0; `sg-v1.11.1` is a patch on v1.11.0; `sg-v2.0.0` (`377e407b…` → `20c26768…`, published 2026-12-21T11:06:21Z, breaking shell unification #116 + #112/#113) has `sg-v2.1.0` as its additive successor | `git ls-remote --tags`, `gh release view sg-v1.10.0`, `gh release view sg-v2.1.0` |
+| **Pinned in this repo** (`third_party/nsh-solid-glass`) | **`sg-v2.2.0`** — annotated tag `8aab89aa137ffd1789b74cc0176bdafb0c1d79e6` → commit `731782b05e6abdec38ca6fd8d95dec727470655e` (pinned by PR `chore/sg-v2.2.0-bump`, 2026-12-23; prior pin `sg-v2.1.1` — annotated tag `fe25713bd8d9ec61f18f18fa7051282521f6d361` → `44deada93e88096a3183708f6f9c1eef051b2448`, PR `chore/sg-v2.1.1-bump`; before that `sg-v2.1.0` — annotated tag `0bf89120460c623131703974059213f8b465a3c7` → `a5e55c8de29d9b78e6f7f03eb5c353fa698156ce`, PR `chore/sg-v2.1.0-bump`; `sg-v1.11.1` — annotated tag `f204efcb…` → `fa024ff6…`, PR `feat/sg-v1.11.0-bump`; `sg-v1.10.1` was `feat/sg-v1.10.0-bump`; B0 had pinned `sg-v1.8.1`, `5ff83383…` → `312ad02…`) | `git submodule status`, `git ls-remote --tags`, `gh release view sg-v2.2.0` |
+| **Latest released upstream** | **`sg-v2.2.0`** (published `2026-12-23T00:00:31Z`, 3 assets; additive minor on `sg-v2.1.1`: `SmallWindow` layout #133 + consumer components issue #135/PR #136 — `Item`/`ItemGroup`/`ItemSeparator`, `Listbox`, `Status`, `PasswordInput`, `PageHeader`, `InputGroup` inline orientation, `MenuSectionHeading`; theme sha unchanged; nsh 0.10.1 unchanged; pinned here by `chore/sg-v2.2.0-bump`) — prior latest `sg-v2.1.1` (published `2026-12-22T14:07:25Z`, 3 assets; patch on `sg-v2.1.0`: RingMeter HUD primitive #109/#128, Windows framed Mica window demo fix #129/#130; pinned by `chore/sg-v2.1.1-bump`) and `sg-v2.1.0` (published `2026-12-22T08:23:53Z`, 3 assets; additive on breaking `sg-v2.0.0`: Windows frameless captions #126, HUD primitives #104–#108/#123, overlay single-construction children #111/#114, visible disabled states #118/#120/#124, Combobox parity #119, SmallWindow design #121; pinned by `chore/sg-v2.1.0-bump`), before it `sg-v2.0.0` (published `2026-12-21T11:06:21Z`, **breaking** shell unification #116 + scroll gutter #113 + edge ramps #112, no B2 form component change at that tag) and `sg-v1.11.1` (`2026-12-21T05:30:39Z`, patch on v1.11.0) | `gh release list -R jixoai/nsh-solid-glass`, `gh release view sg-v2.2.0`, `gh release view sg-v2.1.1` |
+| Between them | `sg-v2.1.1` — annotated tag `fe25713b…` → commit `44deada9…` (patch on `sg-v2.1.0`: RingMeter HUD primitive #109/#128, Windows framed Mica demo fix #129/#130; published 2026-12-22T14:07:25Z; 3 assets); `sg-v2.1.0` — annotated tag `0bf89120…` → commit `a5e55c8d…` (additive on breaking `sg-v2.0.0`: Windows frameless captions #126, HUD primitives #104–#108/#123, overlay single-construction children #111/#114, visible disabled states #118/#120/#124, Combobox parity #119, SmallWindow design #121; published 2026-12-22T08:23:53Z); `sg-v1.11.0` — annotated tag `c6fd2ed5…` → commit `a12dd900…` (additive: `PageStack` clone anchor, `Command` props, Preview dialog variant, i18n scanner hardening; published 2026-12-21T02:49:03Z, prior pin); `sg-v1.10.1` — annotated tag `a2c4f8e8…` → commit `825d6e92…` (contrast + platform/layout follow-ups, published 2026-12-20T20:32:55Z); `sg-v1.10.0` — annotated tag `c22f7d11…` → commit `5b017d8d…` (Batch 2 editors/layout/nav + review follow-ups, published 2026-12-20T16:26:42Z); `sg-v1.9.0` — annotated tag `fb2e2dad…` → commit `f5f47d0c…` (Windows 11 Mica window-backdrop for NativeShell; tag-only, no GitHub release object at B0; v1.10.0/v1.10.1 notes record v1.9.0 PRs #93–#95). `sg-v1.10.1` is a patch on v1.10.0; `sg-v1.11.1` is a patch on v1.11.0; `sg-v2.0.0` (`377e407b…` → `20c26768…`, published 2026-12-21T11:06:21Z, breaking shell unification #116 + #112/#113) has `sg-v2.1.0` as its additive successor | `git ls-remote --tags`, `gh release view sg-v1.10.0`, `gh release view sg-v2.1.0` |
 | Prior releases | `sg-v1.8.0` `857d4e4c…` → `3d9a8ee0`; `sg-v1.7.2` `77eeaa85…` → `90f42330`; `sg-v1.7.1` `8c968d9e…` → `d1f16455`; `sg-v1.7.0` `54a343db…` → `66ab9724` | `git ls-remote --tags` |
 
 **Historical B0 check (2026-12-20):** `sg-v1.8.1` was then the *pinned*
@@ -54,10 +57,67 @@ version; a separate dependency-bump PR moved the pin (first to `sg-v1.10.0`,
 then retargeted to the patch release **`sg-v1.10.1`** `825d6e92…`); a later
 separate bump pinned **`sg-v1.11.0`** `a12dd900…` and was retargeted to its
 patch **`sg-v1.11.1`** `fa024ff6…` (2026-12-21). **Now:** the pin
-is `sg-v2.1.1`, which is both the pinned and latest released version;
+is `sg-v2.2.0`, which is both the pinned and latest released version;
 `sg-v1.8.1`/`sg-v1.10.0`/`sg-v1.10.1`/`sg-v1.11.0`/`sg-v1.11.1`/`sg-v2.0.0`/
-`sg-v2.1.0` are historical. Any batch PR
+`sg-v2.1.0`/`sg-v2.1.1` are historical. Any batch PR
 records the pin it captured on.
+
+### What `sg-v2.2.0` is (additive minor on `sg-v2.1.1`: SmallWindow + consumer components; release notes + source diff vs `sg-v2.1.1`)
+
+- **Pin facts:** annotated tag object `8aab89aa137ffd1789b74cc0176bdafb0c1d79e6`
+  (`git cat-file -t` = `tag`) → commit
+  `731782b05e6abdec38ca6fd8d95dec727470655e`; GitHub release
+  `Solid Glass v2.2.0` published `2026-12-23T00:00:31Z` with 3 assets
+  (`nsh-solid-glass-web.zip`, `nsh-solid-glass-macos-arm64.zip`,
+  `SHA256SUMS.txt`); upstream `main` is at the same commit (0 post-tag commits
+  at verification). Upstream delta `sg-v2.1.1..sg-v2.2.0`: 8 commits, 74 files
+  (+5309/−285), no `D` rows; catalog **270 public components in 35 modules ·
+  132 interactive Preview entries**; **475 tests in 55 files**; contract gate
+  168 self-checks.
+- **SmallWindow layout (#133, PR `7881629`, OpenSpec `feat-sg-small-window`):**
+  new public layout `SmallWindow` (`src/sg/small-window.tsx`, exported from
+  the barrel): compact native-material window with variants `top`/`bottom`/
+  `whole`, slots `header?`/`children`/`footer` plus `brand`/`title`/
+  `kindLabel`/`labels`/`nativeGlass`/`webGlass`/`windowBackdrop`/`onClose`;
+  pure helpers `smallWindowTier`, `smallWindowMaterial`, `smallWindowWash`,
+  `smallWindowTint`, `smallWindowWindow`, `smallWindowBand`,
+  `smallWindowLabel` + constants `SMALL_WINDOW_TOP_BAND` 44,
+  `SMALL_WINDOW_BOTTOM_BAND` 64, `SMALL_WINDOW_FACE_INSET` 4,
+  `DEFAULT_SMALL_WINDOW_LABELS`; `materials.ts` recipes
+  `smallWindowFrameSurface`/`smallWindowFaceSurface`.
+- **Consumer components (issue #135, PR #136, `src/sg/kit/consumer.tsx`, 35th
+  module):** `Item`/`ItemGroup`/`ItemSeparator`; `Listbox` (inline
+  keyboard-navigable single/multiple list); `Status` (dot + label + optional
+  detail, tones ok/warn/bad/muted/busy); `PasswordInput` (masked `Input` +
+  eye/eye-off reveal toggle); `PageHeader` (title/description/eyebrow/leading/
+  actions, container-query stack below 520 pt). **`InputGroup` gains
+  `orientation?: "stacked" | "inline"`** (`kit/ai.tsx`, default `"stacked"` —
+  the AI composer unchanged). **`MenuSectionHeading`** (`kit/overlays.tsx`)
+  add a muted non-focusable section heading for `Menu`/`DropdownMenu`
+  children (`role="header"`). Preview entries: `Item`, `Status`, `Listbox`,
+  `PasswordInput`, `PageHeader`; `InputGroup` gains `stacked`/`singleLine`
+  variants; `Menu` covers `MenuSectionHeading`.
+- **Mica follow-ups included:** the Windows framed-Mica shell refinements
+  from `sg-v2.1.1`'s `main` follow-ups (`f18a565`/`b591c7b`/`5500a70`/`1db1d24`)
+  move the 40% wash + bottom hairline onto the `native-toolbar-bar`/
+  `native-sidebar-bar` `TitleBar` frame on the `windowBackdrop="window"`
+  Windows path; the inner `id:native-toolbar` `View` still exists without its
+  own wash/fill. Keel passes no `windowBackdrop`, so nothing on Keel's path
+  changes.
+- **No retained-item coverage claim changed in the bump:** `sg-v2.2.0` ships
+  all 5 retained counterparts, so the **5 retained modules become AVAILABLE
+  upstream** (`input-group`, `item`, `listbox`, `password-input`, `status`)
+  and `PageHeader` ships upstream too (`nav-stack` continues as `migrating`,
+  not adopted in the bump). **Keel still consumes its local implementations
+  until the separate migration PR; disposition counts are unchanged
+  (consumed=40, migrating=2, retained=5, waiting=0).**
+- **Runtime/theme pins unchanged:** nsh `0.10.1` (`b799cb0`); theme
+  `theme/solid-glass.json` blob `ec6f7d3a…` / sha256 `75ee5453…` identical to
+  `sg-v2.1.1` (`git diff sg-v2.1.1 sg-v2.2.0 -- theme` empty); upstream
+  `nsh.json` changes only `version` (`2.1.1` → `2.2.0`); Keel `web/nsh.lock`
+  unchanged. Additive minor, no breaking public API, no removed or renamed
+  export (only `SG_VERSION` value `2.1.1` → `2.2.0`).
+
 
 ### What `sg-v1.11.1` is (v1.11.0 additive release + v1.11.1 patch; release notes + source diff vs `sg-v1.10.1`)
 
@@ -152,7 +212,11 @@ records the pin it captured on.
 
 ## 2. Retained / waiting register
 
-### On the pinned `sg-v2.1.1` (what B1–B4 must treat as retained today)
+### On the pinned `sg-v2.1.1` (what B1–B4 must treat as retained today) — *historical after the `sg-v2.2.0` bump*
+
+> **2026-12-23 update (`sg-v2.2.0`, issue #135):** all 5 counterparts below
+> now ship upstream; see **§2.1** for the current availability. The table is
+> kept as the `sg-v2.1.1` snapshot the batches were written against.
 
 | Component | Keel interface | Pinned sg-v2.1.1 status | Decision |
 |---|---|---|---|
@@ -161,6 +225,38 @@ records the pin it captured on.
 | `listbox` | keyboard listbox/selection (`value/multiple/readOnly/typeahead/Shift/Cmd+A`) | No matching export | **Retained**; upstream candidate P1 |
 | `password-input` | masked `InputGroup` + eye toggle | No direct component (only masked `Input` + trailing slot) | **Retained**; upstream candidate P1, blocked by InputGroup decision |
 | `status` | quiet dot + label with tones | No matching export (except demo `ui.Dot` atom) | **Retained**; upstream candidate P1 |
+
+### 2.1 On the pinned `sg-v2.2.0` — the 5 retained components are now AVAILABLE upstream (not yet adopted)
+
+**Dated note, 2026-12-23 — release `sg-v2.2.0` / upstream issue #135 (PR #136,
+`src/sg/kit/consumer.tsx`, 35th module; `kit/ai.tsx` InputGroup inline
+orientation).** The 5 retained modules now have direct upstream counterparts
+(checked at tag `sg-v2.2.0`, commit `731782b0…`, annotated tag `8aab89aa…`):
+
+| Component | Keel local implementation (still the consumed one) | Upstream counterpart now available on pinned `sg-v2.2.0` | Disposition in THIS bump |
+|---|---|---|---|
+| `input-group` | `web/src/ui/kit/components/input-group.tsx` — form frame (`size`/`height`/`invalid`/`disabled`, `InputGroupInput`/`InputGroupTextarea`/`InputGroupAddon`/`InputGroupText`/`InputGroupButton`) | `InputGroup` `orientation?: "stacked" \| "inline"` (`src/sg/kit/ai.tsx`; `inline` = 36pt single-line form frame with `inline-start`/`inline-end` addons and borderless 34pt input; default `stacked` = AI composer unchanged); `InputGroupOrientation`; still no `size`/`height` prop ladder or `invalid` on the frame/input — Keel adapter/call-site gap audit belongs to the migration PR | **Retained** (available upstream; NOT migrated in this bump; `RETAINED` entry kept with availability wording) |
+| `item` | `web/src/ui/kit/components/item.tsx` — `ItemGroup`/`Item`/`ItemMedia`/`ItemContent`/`ItemTitle`/`ItemDescription`/`ItemActions`/`ItemHeader`/`ItemFooter`/`ItemSeparator` | `Item`, `ItemGroup`, `ItemSeparator` (`ItemProps`: `title`/`description`/`leading`/`trailing`/`icon`/`selected`/`disabled`/`onPress`; `ItemGroup` heading; `ItemSeparator`) — no `ItemMedia`/`ItemContent`/`ItemTitle`/`ItemDescription`/`ItemActions`/`ItemHeader`/`ItemFooter` compound parts | **Retained** (available upstream; NOT migrated in this bump) |
+| `listbox` | `web/src/ui/kit/components/listbox.tsx` — keyboard listbox/selection (`value`/`multiple`/`readOnly`/activation/typeahead/Shift/Cmd+A, groups/items/indicator) | `Listbox` (`ListboxItem`, `ListboxProps`: single `string \| null` / multiple `string[]`, arrow clamp + skip disabled, Home/End, Space/Enter select, groups, empty state, `role="listbox"`/`role="option"`) | **Retained** (available upstream; NOT migrated in this bump) |
+| `password-input` | `web/src/ui/kit/components/password-input.tsx` — masked `InputGroup` + eye toggle | `PasswordInput` (`masked` kit `Input` + eye/eye-off `IconButton`, `labels.reveal`/`labels.hide`, `error`, `invalid`, `size`, `testID`, `testID-reveal`) | **Retained** (available upstream; NOT migrated in this bump) |
+| `status` | `web/src/ui/kit/components/status.tsx` — quiet dot + label with tones | `Status` (`label`, `tone?: "ok"\|"warn"\|"bad"\|"muted"\|"busy"`, `detail?`, `size`, `role="status"`, `busy` live region, decorative dot, `testID-dot`) | **Retained** (available upstream; NOT migrated in this bump) |
+
+Also newly shipped upstream on `sg-v2.2.0`: `PageHeader`
+(`title`/`description`/`eyebrow`/`leading`/`actions`, stacks under 520 pt) —
+the `PageHeader` half that `nav-stack` had left as Keel-owned/residual;
+`MenuSectionHeading` for `Menu`/`DropdownMenu` section headings; the
+`SmallWindow` compact-window layout (#133). None is adopted or migrated in
+this bump; `nav-stack` stays `migrating`.
+
+**Recorded availability fact:** the 47-module disposition partition is
+**unchanged** by this bump — `scripts/kit-disposition.mjs` still lists the 5
+in `RETAINED` with rationale updated to "available on sg-v2.2.0, still
+consumed locally until the migration PR"; live counts remain **consumed=40,
+migrating=2, retained=5, waiting=0**. The **next step is a separate migration
+PR** (not this bump) that moves the 5 (and `PageHeader` on `nav-stack`) onto
+the sg-v2.2.0 counterparts, removing each `RETAINED` entry as it migrates.
+**No product call site, component implementation, manifest/registry or theme
+file is changed by the `sg-v2.2.0` pin bump.**
 
 **`nav-stack` is no longer retained after the `sg-v1.10.1` pin bump:** the
 pinned surface now exports `NavStack`/`NavPage`/`createNavStack`
@@ -172,9 +268,9 @@ migration candidate, still frozen and NOT migrated by B1–B4).
 
 | Component | Status | Decision |
 |---|---|---|
-| `toolbar` | **Published from `sg-v1.8.0` onward (pinned in `sg-v2.1.1`) and consumable** — `Toolbar`/`ToolbarGroup`/`ToolbarSeparator` + `MenuBar`/`MenuButton`/`Submenu` (`kit/toolbar.tsx`). No duplicate local family | **B4 consumed the bounded overflow-menu dependency** (`toolbar.tsx` now imports the sg barrel for the overflow DropdownMenu and its section headings), so the module's disposition is `consumed` and it left this waiting registry. The Toolbar-family migration still follows the pin, not B4. Keel drafts no duplicate Toolbar family; only a priority/folding/overflow extension may be proposed if the released family lacks it |
+| `toolbar` | **Published from `sg-v1.8.0` onward (pinned in `sg-v2.2.0`) and consumable** — `Toolbar`/`ToolbarGroup`/`ToolbarSeparator` + `MenuBar`/`MenuButton`/`Submenu` (`kit/toolbar.tsx`). No duplicate local family | **B4 consumed the bounded overflow-menu dependency** (`toolbar.tsx` now imports the sg barrel for the overflow DropdownMenu and its section headings), so the module's disposition is `consumed` and it left this waiting registry. The Toolbar-family migration still follows the pin, not B4. Keel drafts no duplicate Toolbar family; only a priority/folding/overflow extension may be proposed if the released family lacks it |
 | `combobox` | Keel `Combobox` (`items/value[]/onChange/multiple/query/onQueryChange/height/invalid/cleanable/prefix/suffix/a11y/testID/inputTestID/empty`; single product call site `screens/settings-credential.tsx` free-text credential-reference reader + inline `env`/`secret` kind slot; 6 additional searchable-Select sites migrated to the frozen Keel Combobox in B2) | On pinned `sg-v1.11.1` (and `sg-v2.0.0`) sg `Combobox` was strict over `nsh/base`: `items → {value,title,disabled}` (drops group/detail/icon), owns filtering (no `query`/`onQueryChange`/`filterable`), no free-text commit, hardcodes `prefix` to value chips (no prefix/suffix slot), no `renderItem`/`leading`. **Upstream issue `jixoai/nsh-solid-glass#115` shipped in `sg-v2.1.0` (PR #119):** `ComboboxProps` gains controlled `query`/`defaultQuery`/`onQueryChange`/`filterable`/`loading`/`open`/`onOpenChange`/`autoFocus`, free-text `commitQuery`/`onEnter`, `prefix`/`suffix`, `renderItem`/`renderGroup`/`groupStyle`; `SelectItem.group` + `Select` forwarding. | **Migration candidate (moved from WAITING by the `sg-v2.1.0` bump; NOT migrated in that bump)** — `combobox.tsx` stays frozen unchanged (current nsh/base implementation + its S2-A `solid-glass-lint-ignore standard-select` opt-out; no dual export, no paint); `scripts/kit-disposition.mjs` `WAITING` no longer lists `combobox` (it is now `migrating`: consumed=32/migrating=9/retained=5/waiting=1). **Keel usage:** `web/src/screens/settings-credential.tsx` (free-text `env:NAME` commit + ToggleGroup prefix), `books/bots.tsx`/`accounts.tsx`/`teams.tsx`, `sandbox-grants.tsx`, `share-dialog.tsx`, `ComponentsPreview.tsx` (searchable single-select via frozen `Combobox`). **Next:** a separate B2 follow-up PR migrates `combobox.tsx` → thin adapter over sg `Combobox` forwarding controlled `query`/`onQueryChange`/`filterable`, free-text commit hook, `prefix`/`suffix` slots, `group`/`detail`/`icon`/`renderItem` parity; call sites/tests migrated; no Keel paint. |
-| `#118` disabled-state gaps (B2 residual, upstream blocking for disabled visuals) | B2 migrated 8 components as-is on pinned `sg-v1.11.1`, where disabled `GlassCheckbox`/`GlassRadio`/`RadioGroup`/`GlassNumberInput` were visually identical to default, `GlassSwitch` disabled kept label/detail at full brightness, and a label-less `GlassSwitch` painted a stray 46px top divider | **Upstream issue `jixoai/nsh-solid-glass#118` is fixed and shipped in `sg-v2.1.0`** (#120/#124: normalized controls dim at 55%, Switch dims label/detail/track together, label-less switch paints no divider, `GlassSwitch` gains `accessibilityLabel`); Keel side had fixed label-less sites with visible labels + `first`; wrappers carry only `testID` (visible label is accessible name; no duplicate announcement) | **Resolved on the pinned surface (`sg-v2.1.0`, carried on `sg-v2.1.1`)** — the v2.1.0 bump is the pin move; Keel adapters consume it as-is (no paint override/fork); adapting Keel `Checkbox`/`Switch` to pass sg `accessibilityLabel` is a follow-up, not a bump requirement. **Recorded in:** evidence report `residuals.residualOwnerItems`, `design.md` §4/§5, `tasks.md` B2.4/B2.5/B2.14, `specs/.../spec.md`, PR body. |
+| `#118` disabled-state gaps (B2 residual, upstream blocking for disabled visuals) | B2 migrated 8 components as-is on pinned `sg-v1.11.1`, where disabled `GlassCheckbox`/`GlassRadio`/`RadioGroup`/`GlassNumberInput` were visually identical to default, `GlassSwitch` disabled kept label/detail at full brightness, and a label-less `GlassSwitch` painted a stray 46px top divider | **Upstream issue `jixoai/nsh-solid-glass#118` is fixed and shipped in `sg-v2.1.0`** (#120/#124: normalized controls dim at 55%, Switch dims label/detail/track together, label-less switch paints no divider, `GlassSwitch` gains `accessibilityLabel`); Keel side had fixed label-less sites with visible labels + `first`; wrappers carry only `testID` (visible label is accessible name; no duplicate announcement) | **Resolved on the pinned surface (`sg-v2.1.0`, carried on `sg-v2.1.1`/`sg-v2.2.0`)** — the v2.1.0 bump is the pin move; Keel adapters consume it as-is (no paint override/fork); adapting Keel `Checkbox`/`Switch` to pass sg `accessibilityLabel` is a follow-up, not a bump requirement. **Recorded in:** evidence report `residuals.residualOwnerItems`, `design.md` §4/§5, `tasks.md` B2.4/B2.5/B2.14, `specs/.../spec.md`, PR body. |
 | `#111` Dialog/Sheet children constructed twice | **Fixed and shipped in `sg-v2.1.0` (#114):** `DialogBody`/`DialogFooter`/`SheetBody`/`SheetFooter` use one `computed()` memo per open (reactive, single construction) | **Resolved on the pinned surface** — B4 PR #561 rebased onto the pin and pins single construction (`overlay.test.tsx` mount counters; `sandbox-grants.tui.test.tsx` `bot-sheet` read counters: one read per open) |
 | any other family under active upstream work | none at B2 check beyond #115 (HUD #104–#110 unrelated) | move to waiting register with “等上游版本/标签后再接，不 pin 未发布 commit” |
 
@@ -193,7 +289,7 @@ records the register and the check; B1–B4 run the gate before starting/merging
   `nav-stack` was retained/frozen (`scripts/kit-disposition.mjs` kept it in
   `RETAINED`). No batch migrated any retained item.
 - **After the pin bump to `sg-v1.10.1` (historical; v1.10.0 already carried
-  these exports; current pin at that time was `sg-v1.11.1`, now `sg-v2.1.1`):** the pinned surface gained
+  these exports; current pin at that time was `sg-v1.11.1`, now `sg-v2.2.0`):** the pinned surface gained
   `NavStack`/`NavPage`/`createNavStack`, so **`nav-stack` left the retained
   list** (`scripts/kit-disposition.mjs` removed its `RETAINED` entry; it
   is now `migrating`, a migration candidate — NOT migrated by this bump or by
@@ -202,7 +298,7 @@ records the register and the check; B1–B4 run the gate before starting/merging
   `kit/layout.tsx`), while **`PageHeader`** (Keel's desktop/web page header
   wrapper) has no sg export and stays a Keel no-paint layout wrapper or an
   explicit residual. That migration is a follow-up, not part of the bump PR.
-- **Retained on the pinned `sg-v1.10.1` (historical; same 5 on current `sg-v2.1.1`):** `input-group`, `item`, `listbox`,
+- **Retained on the pinned `sg-v1.10.1` (historical; same 5 retained through `sg-v2.1.1`, now available upstream on `sg-v2.2.0`):** `input-group`, `item`, `listbox`,
   `password-input`, `status` — **5 retained** (checked against `sg-v1.10.1`
   `src/sg/index.ts` + `kit/ai.tsx` + `kit/layout.tsx`: no `ItemGroup`,
   `Listbox`, `Status`, `PasswordInput`; `InputGroup` remains the AI composer
@@ -211,7 +307,7 @@ records the register and the check; B1–B4 run the gate before starting/merging
   v1.11.1 patch):** the 5 retained items were unchanged — `sg-v1.11.1` added
   no export for any of them. `scripts/kit-disposition.mjs` `RETAINED` stayed
   5; `toolbar` stayed published/consumable.
-- **After the `sg-v2.1.0` pin bump (historical at `sg-v2.1.1`; v1.11.1 → breaking v2.0.0 shell
+- **After the `sg-v2.1.0` pin bump (historical at `sg-v2.1.1`/`sg-v2.2.0`; v1.11.1 → breaking v2.0.0 shell
   unification + additive v2.1.0):** the 5 retained items are unchanged —
   `sg-v2.1.0` adds no export for any of them (checked `src/sg/index.ts`: no
   `ItemGroup`, `Listbox`, `Status`, `PasswordInput`; `InputGroup` remains the
@@ -221,39 +317,61 @@ records the register and the check; B1–B4 run the gate before starting/merging
   `toolbar` stays published/consumable. Themes: `web/theme.solid-glass.json`
   refreshed to stock v2.1.0 (adds `signal*`/`hud-fill`/`hud-edge`). Upstream
   #118 disabled visuals are fixed on the pinned surface.
-- **After the `sg-v2.1.1` patch bump (current; v2.1.0 → patch: RingMeter HUD
+- **After the `sg-v2.1.1` patch bump (historical at `sg-v2.2.0`; v2.1.0 → patch: RingMeter HUD
   primitive #109/#128 + Windows framed Mica window demo fix #129/#130):** the
   5 retained items are unchanged — `sg-v2.1.1` adds no export for any of them
   (RingMeter is a new HUD primitive, not a retained-item counterpart);
   `scripts/kit-disposition.mjs` `RETAINED` stays 5 with pin wording
   `sg-v2.1.1`; `toolbar` stays published/consumable; theme sha unchanged,
   nsh 0.10.1 unchanged; no breaking API.
+- **After the `sg-v2.2.0` minor bump (current; v2.1.1 → additive minor:
+  `SmallWindow` layout #133 + consumer components issue #135/PR #136):** all
+  5 retained items **become AVAILABLE upstream** — `Item`/`ItemGroup`/
+  `ItemSeparator`, `Listbox`, `Status`, `PasswordInput`, `PageHeader` in
+  `src/sg/kit/consumer.tsx`, and `InputGroup` `orientation: "inline"` form
+  mode in `src/sg/kit/ai.tsx` (plus `MenuSectionHeading` in
+  `kit/overlays.tsx`). **No migration in this bump:** the 5 modules keep
+  their local implementations (retained/frozen); `scripts/kit-disposition.mjs`
+  `RETAINED` stays 5 with rationale wording updated to "available on
+  sg-v2.2.0, still consumed locally until the migration PR"; disposition
+  partition unchanged (consumed=40, migrating=2, retained=5, waiting=0);
+  `toolbar` stays published/consumable; theme sha unchanged, nsh 0.10.1
+  unchanged; no breaking API. The migration is a separate follow-up PR
+  (see §2.1).
 
 ## 3. Ready-to-send `#NSH-Solid-Glass` briefing (updated facts)
 
 > 我们是 Keel（jixoai/keel），S1 已完成 Button/IconButton/Badge 原样消费，S2
-> 已确认 NativeShell/AppShell 路线（S2-A 已合并；当前 pin `sg-v2.1.1`）。
+> 已确认 NativeShell/AppShell 路线（S2-A 已合并；当前 pin `sg-v2.2.0`）。
 > 现在准备 S3 组件迁移（B0 前置已落地），想确认剩余通用组件的去向：
 >
 > 1) 通用组件：`InputGroup`（单行表单 frame，区别于现有 AI InputGroup，
 >    请不要破坏 composer 消费者）、`Item` 家族、`Listbox`、`Status`（dot+label）、
->    `PasswordInput`（masked + reveal）是否在后续计划里？
-> 2) 已 pin **`sg-v2.1.1`**（annotated tag `fe25713b…` → commit `44deada9…`，
->    release 已发布，2026-12-22T14:07:25Z；v2.1.0 之上补丁：RingMeter HUD
->    原语 #109/#128 + Windows framed Mica 演示窗口修复 #129/#130；theme sha
->    不变；无 breaking API；前 pin **`sg-v2.1.0`**（annotated tag `0bf89120…` → commit `a5e55c8d…`，
+>    `PasswordInput`（masked + reveal）是否在后续计划里？（已确认：#135 随
+>    `sg-v2.2.0` 交付：`Item`/`ItemGroup`/`ItemSeparator`、`Listbox`、`Status`、
+>    `PasswordInput`、`PageHeader` + `InputGroup` `orientation:"inline"`；
+>    Keel 将在后续迁移 PR 对齐。）
+> 2) 已 pin **`sg-v2.2.0`**（annotated tag `8aab89aa…` → commit `731782b0…`，
+>    release 已发布，2026-12-23T00:00:31Z；v2.1.1 之上加法 minor：SmallWindow
+>    布局 #133 + 消费端组件 issue #135/PR #136：Item/ItemGroup/ItemSeparator、
+>    Listbox、Status、PasswordInput、PageHeader、InputGroup inline orientation、
+>    MenuSectionHeading；theme sha 与 nsh 0.10.1 不变；无 breaking API；前 pin
+>    **`sg-v2.1.1`**（annotated tag `fe25713b…` → commit `44deada9…`，
+>    release 2026-12-22T14:07:25Z；v2.1.0 之上补丁：RingMeter HUD
+>    原语 #109/#128 + Windows framed Mica 演示窗口修复 #129/#130），再前 **`sg-v2.1.0`**（annotated tag `0bf89120…` → commit `a5e55c8d…`，
 >    release 已发布，2026-12-22；在 breaking 的 `sg-v2.0.0` shell 合一
 >    （`contentMode:"padded"|"fill"`、`sg-shell-fill`、统一 status 槽、
 >    edge-ramp/scroll-gutter 修复）之上新增 Windows 无边框标题栏按钮、
 >    HUD 原语与材质、overlay 单次构造子节点、可见禁用态、Combobox parity
 >    （#115 已随本标签交付）与 SmallWindow 设计文档）。
->    `nav-stack` 已从 retained 清单移出、后续按 sg `NavStack`/`NavPage` 迁移。想确认：
->    `PageHeader`（desktop/web 页头 wrapper）是否有上游计划，还是由 Keel 保留无绘制布局
->    wrapper？
+>    `nav-stack` 已从 retained 清单移出、后续按 sg `NavStack`/`NavPage` 迁移。
+>    `PageHeader`（desktop/web 页头 wrapper）已随 `sg-v2.2.0` 提供
+>    （`kit/consumer.tsx`），后续迁移 PR 对齐。
 > 3) `Toolbar` 家族（v1.8.0 起已发布，v2.1.0 已 pin）我们只做消费，不再另提重复草案；
 >    想确认是否有 priority/folding/overflow 扩展计划。
 > 4) 我们在 S3 里用到 sg `DropdownMenu` 的自定义 heading；上游 `Menu`（v1.10.0）
->    是否有分组标题（`MenuSectionHeading`）计划？
+>    是否有分组标题（`MenuSectionHeading`）计划？（已确认：`sg-v2.2.0` 已提供
+>    `MenuSectionHeading`，后续迁移对齐。）
 > 5) Keel 侧原则不变：等上游版本/标签后再接，不 pin 未发布 commit；不在 Keel
 >    本地重画样式；32 个 sg 已有组件只做消费迁移，不麻烦上游开 PR。
 >
@@ -306,7 +424,7 @@ env -u http_proxy -u https_proxy -u all_proxy -u HTTP_PROXY -u HTTPS_PROXY -u AL
 env -u http_proxy -u https_proxy -u all_proxy -u HTTP_PROXY -u HTTPS_PROXY -u ALL_PROXY \
   gh release list -R jixoai/nsh-solid-glass --limit 10
 env -u http_proxy -u https_proxy -u all_proxy -u HTTP_PROXY -u HTTPS_PROXY -u ALL_PROXY \
-  gh api repos/jixoai/nsh-solid-glass/releases/tags/sg-v2.1.1
+  gh api repos/jixoai/nsh-solid-glass/releases/tags/sg-v2.2.0
 ```
 
 ## 5. No upstream action in B0

@@ -24,8 +24,12 @@
 //      must be gone; a `migrating` module may still carry them.
 //
 // The retained/waiting registry is deliberately small and honest about the
-// pinned sg surface. On pinned sg-v2.1.1 the 5 retained modules have no direct
-// sg export (v2.1.0/v2.1.1 add no retained-item export). sg-v1.10.0+ exports
+// pinned sg surface. On pinned sg-v2.2.0 the 5 retained modules now HAVE an
+// upstream counterpart (issue #135, `src/sg/kit/consumer.tsx`: Item/ItemGroup/
+// ItemSeparator, Listbox, Status, PasswordInput, PageHeader; InputGroup gains
+// `orientation: "inline"` form mode in kit/ai.tsx) — they stay registered here
+// because Keel still consumes its local implementations until the separate
+// migration PR (no component migrated in this bump). sg-v1.10.0+ exports
 // NavStack/NavPage/createNavStack (not PageHeader), so `nav-stack` left this
 // registry with the sg-v1.10.1 pin bump (it is an ordinary module now: a
 // migration candidate, still not migrated).
@@ -53,22 +57,26 @@ const DEFAULT_WEB = path.resolve(HERE, "../web");
 const EXPECTED_MODULES = 47;
 const SOLID_GLASS_SPECIFIER = "../../solid-glass";
 
-/** Modules that keep their current implementation because the pinned sg
- * surface has no direct counterpart (sg-v2.1.1). Keyed by module slug. This
- * is a registry, not a count: as upstream ships an export and the pin bumps,
- * remove the entry and the module becomes ordinary (component -> consumed /
- * migrating). `nav-stack` is the recorded example: sg-v1.10.0+ exports
- * NavStack/NavPage/createNavStack (no PageHeader), so the sg-v1.10.1 pin bump
- * removed it from this registry; it is now `migrating` (a migration
- * candidate, still not migrated by B1–B4). sg-v2.1.0 and the sg-v2.1.1 patch
- * add no export for any of the 5 retained modules (RingMeter is a new HUD
- * primitive, not a retained-item counterpart). */
+/** Modules that keep their current implementation because they were frozen
+ * while the pinned sg surface had no direct counterpart. Keyed by module
+ * slug. This is a registry, not a count: as upstream ships an export and the
+ * pin bumps, the entry's rationale updates to "available upstream, still
+ * retained until the migration PR"; the migration PR that switches the module
+ * to the sg implementation removes the entry and the module becomes ordinary
+ * (component -> consumed / migrating). `nav-stack` is the recorded example:
+ * sg-v1.10.0+ exports NavStack/NavPage/createNavStack (no PageHeader), so the
+ * sg-v1.10.1 pin bump removed it from this registry; it is now `migrating` (a
+ * migration candidate, still not migrated by B1–B4). sg-v2.1.0/sg-v2.1.1 add
+ * no export for any of the 5 retained modules; **sg-v2.2.0 (issue #135) ships
+ * all 5 counterparts in `kit/consumer.tsx` + InputGroup inline orientation —
+ * they are AVAILABLE upstream now, but Keel still consumes its local
+ * implementations (retained=frozen) until the separate migration PR.** */
 export const RETAINED = new Map([
-  ["input-group", "pinned sg-v2.1.1 has only the AI composer InputGroup (kit/ai.tsx), not a single-line form frame"],
-  ["item", "no matching export on pinned sg-v2.1.1"],
-  ["listbox", "no matching export on pinned sg-v2.1.1"],
-  ["password-input", "no matching export on pinned sg-v2.1.1"],
-  ["status", "no matching export on pinned sg-v2.1.1"],
+  ["input-group", "sg-v2.2.0 ships a form InputGroup (`orientation: \"inline\"`, kit/ai.tsx); Keel still consumes its local input-group until the migration PR"],
+  ["item", "sg-v2.2.0 ships Item/ItemGroup/ItemSeparator (kit/consumer.tsx, issue #135); Keel still consumes its local item until the migration PR"],
+  ["listbox", "sg-v2.2.0 ships Listbox (kit/consumer.tsx, issue #135); Keel still consumes its local listbox until the migration PR"],
+  ["password-input", "sg-v2.2.0 ships PasswordInput (kit/consumer.tsx, issue #135); Keel still consumes its local password-input until the migration PR"],
+  ["status", "sg-v2.2.0 ships Status (kit/consumer.tsx, issue #135); Keel still consumes its local status until the migration PR"],
 ]);
 
 /** Modules whose consume is scheduled later rather than in B1–B4's component
@@ -81,7 +89,7 @@ export const RETAINED = new Map([
  *
  * `combobox` waited here through B2 on upstream jixoai/nsh-solid-glass#115
  * (controlled query/filterable, free-text commit, prefix/suffix slots). That
- * additive parity shipped in pinned `sg-v2.1.0` (and carried in sg-v2.1.1), so `combobox` left this
+ * additive parity shipped in pinned `sg-v2.1.0` (carried in sg-v2.1.1/sg-v2.2.0), so `combobox` left this
  * registry like `nav-stack` left RETAINED on its bump: it is now `migrating`
  * (a migration candidate) but NOT migrated here — `combobox.tsx` stays frozen
  * unchanged with its S2-A lint opt-out until a separate follow-up PR migrates
