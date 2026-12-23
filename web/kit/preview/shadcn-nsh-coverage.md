@@ -84,22 +84,22 @@ Extraction targets for page-fitted components: `attachment`, `bubble`, `code-blo
 | hover-card | HoverCard | missing | None | P2 | Yes |
 | image-viewer | ImageViewer | missing | Thumbnails only — `web/src/screens/attachment-row.tsx:349` | P1 | No |
 | input | Input | covered | `Input` — `web/src/ui/kit/components/input.tsx:32` | — | No |
-| input-group | InputGroup | covered | `InputGroup` — `web/src/ui/kit/components/input-group.tsx:117` | — | No |
-| item | Item | covered | `Item` / `ItemGroup` / `ItemMedia` — `web/src/ui/kit/components/item.tsx:222`, `:188`, `:240` | — | Yes |
+| input-group | InputGroup | covered | sg-v2.2.0 family re-export (`InputGroup` / `InputGroupInput` / `InputGroupTextarea` / `InputGroupAddon` / `InputGroupText` / `InputGroupButton`) — `web/src/ui/kit/components/input-group.tsx:44` | — (Keel size/height/invalid frame and visible-label button deleted) | No |
+| item | Item | covered | `Item` / `ItemGroup` / `ItemSeparator` (sg-v2.2.0 re-exports) — `web/src/ui/kit/components/item.tsx:26` | — (compound parts migrated to sg data props; old `ItemMedia` etc. deleted) | Yes |
 | kbd | Kbd | covered | `Kbd` — `web/src/ui/kit/components/kbd.tsx:54` | — | No |
 | label | Label | covered | `Label` — `web/src/ui/kit/components/label.tsx:19` | — | No |
 | link | Link | covered | `Link` — `web/src/ui/kit/components/link.tsx:38` | — | Yes |
-| listbox | Listbox | covered | `Listbox` / `ListboxItem` / `ListboxItemIndicator` / `ListboxGroup` / `ListboxGroupLabel` / `ListboxSeparator` — `web/src/ui/kit/components/listbox.tsx:196`, `:374`, `:440`, `:458`, `:502`, `:520` | — | Yes |
+| listbox | Listbox | covered | `Listbox` (sg-v2.2.0 re-export, data `items` array) — `web/src/ui/kit/components/listbox.tsx:30` | — (compound parts `ListboxGroup`/`ListboxGroupLabel`/`ListboxItemIndicator`/`ListboxSeparator` deleted) | Yes |
 | marker | CompactionRow | page-fitted | Conversation marker — `web/src/screens/messages.tsx:903` | Extract to kit | No |
 | menu | DropdownMenu | covered | `DropdownMenu` — `web/src/ui/kit/components/dropdown-menu.tsx:41`; items/separators only, no submenu | — | No |
 | menubar | Menubar | missing | `TitleBar` only — `web/src/screens/system-bar.tsx:139` | P2 | No |
 | message | TurnRow | page-fitted | `TurnRow` — `web/src/screens/messages.tsx:1202`; `UserInputRow` at `:150` | Extract to kit | Yes |
 | message-scroller | conversation List | page-fitted | `List` with scroll intent/restore — `web/src/screens/conversation.tsx:623`, `:639` | Extract to kit | No |
-| nav-stack | NavStack | covered | `NavStack` / `NavPage` / `PageHeader` — `web/src/ui/kit/components/nav-stack.tsx:97`, `:164`, `:118` | — | No |
+| nav-stack | NavStack | covered | sg-v2.2.0 re-exports (`NavStack` / `NavPage` / `createNavStack` / `PageHeader`) — `web/src/ui/kit/components/nav-stack.tsx:30`, `:32` | — (Keel 48px header bar and NavPageSlot adapter deleted) | No |
 | number-input | NumberInput | covered | `NumberInput` — `web/src/ui/kit/components/number-input.tsx:54` | — | Yes |
 | otp-input | OTP Input | missing | None | P2 | Yes |
 | pagination | Pagination | covered | `Pagination` — `web/src/ui/kit/components/pagination.tsx:27` | — | No |
-| password-input | PasswordInput | covered | `PasswordInput` / `PasswordInputToggle` — `web/src/ui/kit/components/password-input.tsx:59`, `:134` | — | Yes |
+| password-input | PasswordInput | covered | `PasswordInput` (sg-v2.2.0 re-export, internal reveal toggle) — `web/src/ui/kit/components/password-input.tsx:23` | — (`PasswordInputToggle` deleted) | Yes |
 | plot | Plot | missing | None | P2 | No |
 | popover | Popover | covered | `Popover` — `web/src/ui/kit/components/popover.tsx:27` | — | No |
 | pressable | Pressable | missing | No kit export; legacy `Press` in `web/src/ui/primitives.tsx:13` is unused by screens | P2 | No |
@@ -119,7 +119,7 @@ Extraction targets for page-fitted components: `attachment`, `bubble`, `code-blo
 | spinner | Spinner | covered | `Spinner` — `web/src/ui/kit/components/spinner.tsx:18` | — | No |
 | split-view | ResizablePanelGroup | covered | `ResizablePanelGroup` — `web/src/ui/kit/layout/resizable.tsx:177` | — | No |
 | stat | Metric | page-fitted | Label-above-value metric — `web/src/screens/board/sync.tsx:155` | Extract to kit | Yes |
-| status | Status | covered | `Status` — `web/src/ui/kit/components/status.tsx:49` | — | Yes |
+| status | Status | covered | `Status` (sg-v2.2.0 re-export, `tone` ok/warn/bad/muted/busy + `detail`) — `web/src/ui/kit/components/status.tsx:19` | — (Keel tone aliases deleted) | Yes |
 | swipe-actions | SwipeActions | missing | None | P2 | No |
 | switch | Switch | covered | `Switch` — `web/src/ui/kit/components/switch.tsx:28` | — | No |
 | system-date-time-picker | SystemDateTimePicker | missing | None; no date/time picker at all | P1 | No |
@@ -133,7 +133,7 @@ Extraction targets for page-fitted components: `attachment`, `bubble`, `code-blo
 | title-bar | TitleBar | page-fitted | `TitleBar` — `web/src/screens/system-bar.tsx:139` | Extract to kit | No |
 | toast | Toast | covered | `Toast` / `ToastViewport` — `web/src/ui/kit/components/toast.tsx:61`, `:147` | — | No |
 | toggle | Toggle | covered | `Toggle` / `ToggleGroup` — `web/src/ui/kit/components/toggle.tsx:68`, `:180` | — | Yes |
-| toolbar | Toolbar | covered | `Toolbar` / `ToolbarGroup` / `ToolbarOverflow` — `web/src/ui/kit/components/toolbar.tsx:299`, `:328`, `:433` | — | Yes |
+| toolbar | Toolbar | covered | `Toolbar` / `ToolbarGroup` / `ToolbarOverflow` — `web/src/ui/kit/components/toolbar.tsx:324`, `:353`, `:469`; overflow heading is sg `MenuSectionHeading` | — | Yes |
 | tooltip | Tooltip | covered | `Tooltip` — `web/src/ui/kit/components/tooltip.tsx:28` | — | No |
 | trace | ToolRow | page-fitted | Agent step rows — `web/src/screens/messages.tsx:400`; `ReasoningBlock` at `:256` | Extract to kit | No |
 | tree | SandboxRow | page-fitted | Tree rows — `web/src/screens/sandbox-tree.tsx:187`; `web/src/screens/books/task-panel.tsx:257` | Extract to kit | Yes |

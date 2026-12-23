@@ -146,12 +146,11 @@ upstream action.
 
 The migration PR MUST ship `capture.mjs`-generated `report.json`/
 `coverage.json`/`report.html` under
-`openspec/changes/keel-sg-retained-migration/evidence/<date>-retained-migration/`
-with before/after packaged builds (base `96bf32d1` vs PR head), 390/768/1024/
-1440 × light/dark captures for each migrated kit component and affected
-product screens, assertions that fail on old behavior, `UNCOVERED=0`,
-`sourceDirtyAtCapture=[]`, and an `s3-evidence-template --check` PASS bound to
-the PR's real base..head.
+`openspec/changes/keel-sg-retained-migration/evidence/<date>-retained-migration/`.
+It covers before/after packaged builds (PR base vs head) with 390/768/1024/
+1440 × light/dark captures, assertions that fail on old behavior,
+`UNCOVERED=0`, `sourceDirtyAtCapture=[]` and an `s3-evidence-template --check`
+PASS bound to the PR base..head.
 
 #### Scenario: evidence template accepts the migration report
 

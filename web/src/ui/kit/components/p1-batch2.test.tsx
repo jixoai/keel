@@ -4,6 +4,15 @@
 // and read the Item family through the list role and the rendered texts.
 import { expect, open, test } from "nsh/test";
 
+/** Target probe (same pattern as b2-forms.test.tsx): the TUI host renders no
+ * node for a blank hairline view (no text cell), while headless/web lays the
+ * ItemSeparator out; the packaged web evidence asserts its height and place. */
+async function targetTerminal(): Promise<boolean> {
+  const probe = await open("../../../screens/native-target-probe.harness.tsx");
+  await probe.waitFor("id:native-target-probe");
+  return (JSON.parse(probe.texts().join("\n")) as { idiom?: string }).idiom === "terminal";
+}
+
 test("TUI: Toolbar exposes one toolbar, presses its items and honors disabled", async () => {
   const app = await open("./harness-p1-batch2.tsx", { platform: "macos", reducedMotion: true });
   expect(app.accessibility("label:编辑器工具栏")?.role).toBe("toolbar");
@@ -30,6 +39,7 @@ test("TUI: ToolbarOverflow keeps a permanent trigger and honors disabled", async
 });
 
 test("TUI: sg Item row, ItemGroup heading and ItemSeparator", async () => {
+  const terminal = await targetTerminal();
   const app = await open("./harness-p1-batch2.tsx", { platform: "macos", reducedMotion: true });
   // ItemGroup is a role=group with the optional heading; the heading is a
   // role=header level-3 row, not a list item.
@@ -39,9 +49,11 @@ test("TUI: sg Item row, ItemGroup heading and ItemSeparator", async () => {
   expect(app.texts()).toContain("本地推理已启用");
   expect(app.texts()).toContain("工作区同步");
   // The separator is a blank hairline: the TUI host renders no node for a view
-  // with no text cell. The packaged web evidence asserts its height and place
-  // between the rows instead.
-  expect(app.shows("id:item-separator")).toBe(true);
+  // with no text cell (shows=false), while headless/web lays it out
+  // (shows=true; the packaged web evidence asserts its height and place between
+  // the rows). Assert the target's truth instead of a vacuous constant.
+  expect(app.shows("id:item-separator")).toBe(terminal ? false : true);
+  expect(app.texts()).not.toContain("item-separator");
 
   // The row is a pressable role=button named by its title (or explicit
   // accessibilityLabel) carrying selected/disabled state.

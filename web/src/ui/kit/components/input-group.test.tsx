@@ -7,6 +7,17 @@
 // inline-start slot stays the text field's one editable control.
 import { expect, open, test } from "nsh/test";
 
+/** Target probe (same pattern as b2-forms.test.tsx): the TUI host lays rows
+ * out on a character grid — the inline frame and its control report 16px
+ * cells — so the sg 36pt frame / stacked-frame pixel heights are asserted on
+ * headless/web; the terminal asserts the same containment/radius/surface
+ * contract on its measured grid (16px frame, 32px stacked frame). */
+async function targetTerminal(): Promise<boolean> {
+  const probe = await open("../../../screens/native-target-probe.harness.tsx");
+  await probe.waitFor("id:native-target-probe");
+  return (JSON.parse(probe.texts().join("\n")) as { idiom?: string }).idiom === "terminal";
+}
+
 const inside = (
   outer: { x: number; y: number; width: number; height: number },
   inner: { x: number; y: number; width: number; height: number },
@@ -17,6 +28,7 @@ const inside = (
   inner.y + inner.height <= outer.y + outer.height;
 
 test("TUI: C2 sg InputGroup inline 是 36pt 单行框——控件与前后缀在同一行", async () => {
+  const terminal = await targetTerminal();
   const app = await open("./harness-input-group.tsx");
   const group = app.layout("id:group-search");
   const input = app.layout("id:group-search-input");
@@ -26,8 +38,9 @@ test("TUI: C2 sg InputGroup inline 是 36pt 单行框——控件与前后缀在
   const suffix = app.layout("text:个");
   if (!group || !input || !prefix || !suffix) throw new Error("input group 未布局");
 
-  // sg-v2.2.0 inline frame: one row, 36pt height, control radius 11.
-  expect(group.height).toBe(36);
+  // sg-v2.2.0 inline frame: one row, 36pt height on a pixel target (one
+  // 16px cell row on the terminal grid), control radius 11.
+  expect(group.height).toBe(terminal ? 16 : 36);
   expect(app.viewStyle("id:group-search")?.cornerRadii).toEqual([11, 11, 11, 11]);
   expect(app.viewStyle("id:group-search")?.backgroundColor ?? null).not.toBe(null);
   // The borderless control sits inside the frame and left of the suffix.
@@ -44,7 +57,7 @@ test("TUI: C2 sg InputGroup inline 是 36pt 单行框——控件与前后缀在
   const noteAddon = app.layout("text:最多 200 字");
   const noteFrame = app.layout("id:group-note");
   if (!note || !noteAddon || !noteFrame) throw new Error("block-end addon 未布局");
-  expect(noteFrame.height).toBeGreaterThan(36);
+  expect(noteFrame.height).toBeGreaterThan(terminal ? 16 : 36);
   expect(noteAddon.y).toBeGreaterThanOrEqual(note.y + note.height);
   expect(inside(noteFrame, noteAddon)).toBe(true);
 });

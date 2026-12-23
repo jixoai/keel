@@ -4,6 +4,16 @@
 // accessibility tree and the rendered texts.
 import { expect, open, test } from "nsh/test";
 
+/** Target probe (same pattern as b2-forms.test.tsx): the TUI host renders no
+ * node for a decorative view with no text cell (the Status dot, the empty
+ * Status), while headless/web lays them out; the packaged web evidence asserts
+ * both. */
+async function targetTerminal(): Promise<boolean> {
+  const probe = await open("../../../screens/native-target-probe.harness.tsx");
+  await probe.waitFor("id:native-target-probe");
+  return (JSON.parse(probe.texts().join("\n")) as { idiom?: string }).idiom === "terminal";
+}
+
 test("TUI: NumberInput types, steps within min/max and keeps the framed pair layout", async () => {
   const app = await open("./harness-p1-coverage.tsx", { platform: "macos", reducedMotion: true });
   expect(app.texts()).toContain("number=2");
@@ -92,12 +102,27 @@ test("TUI: Status renders a decorative dot + label + detail through the status r
   expect(app.texts()).toContain("刚刚检查");
   expect(app.accessibility("id:status-ok")?.busy).toBe(false);
   expect(app.accessibility("id:status-busy")?.busy).toBe(true);
-  // The tone dot is decorative and hidden from assistive technology (it still
-  // lays out under the status testID as `${testID}-dot`).
+  // The tone dot is decorative and hidden from assistive technology. On the
+  // terminal grid a dot view with no text cell renders no node (shows=false);
+  // headless/web lays it out under `${testID}-dot` (shows=true; the packaged
+  // web evidence asserts the dot). The a11y contract holds on every target:
+  // the dot is never in the accessibility tree.
+  const terminal = await targetTerminal();
   expect(app.accessibility("id:status-ok-dot")).toBeNull();
-  expect(app.shows("id:status-ok-dot")).toBe(true);
-  // The empty state keeps the sg role/label contract (label is the name; no
-  // Keel "状态" fallback remains — alpha zero-compat).
-  expect(app.accessibility("id:status-empty")?.role).toBe("status");
-  expect(app.accessibility("id:status-empty")?.label ?? "").toBe("");
+  expect(app.shows("id:status-ok-dot")).toBe(terminal ? false : true);
+  // The empty state keeps the sg role/label contract on a pixel target (label
+  // is the name; no Keel "状态" fallback remains — alpha zero-compat). On the
+  // terminal grid an empty label with only the decorative dot renders no node
+  // (accessibility() is null, shows() false); headless/web reports
+  // role=status with the empty name and the packaged web evidence asserts it.
+  const empty = app.accessibility("id:status-empty");
+  if (terminal) {
+    expect(empty).toBeNull();
+    expect(app.shows("id:status-empty")).toBe(false);
+  } else {
+    expect(empty?.role).toBe("status");
+    expect(empty?.label ?? "").toBe("");
+    expect(app.shows("id:status-empty")).toBe(true);
+  }
+  expect(app.texts()).not.toContain("状态");
 });

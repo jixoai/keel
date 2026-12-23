@@ -104,6 +104,7 @@ export const LEGACY_COMPOUND_EXPORTS = {
   "input-group": ["InputGroupButtonSize"],
   item: ["ItemMedia", "ItemContent", "ItemTitle", "ItemDescription", "ItemActions", "ItemHeader", "ItemFooter"],
   listbox: ["ListboxGroup", "ListboxGroupLabel", "ListboxItemIndicator", "ListboxSeparator"],
+  "password-input": ["PasswordInputToggle"],
   empty: ["EmptyMedia", "EmptyTitle", "EmptyDescription", "EmptyContent"],
   pagination: ["PaginationContent", "PaginationItem", "PaginationLink", "PaginationPrevious", "PaginationNext", "PaginationEllipsis"],
   tabs: ["TabsContent"],

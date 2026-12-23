@@ -1,4 +1,15 @@
 import { expect, open, test } from "nsh/test";
+
+/** Target probe (same pattern as src/ui/kit/components/b2-forms.test.tsx):
+ * the TUI host lays inputs out on a character grid (the inner control is one
+ * 16px text cell), so the sg 36pt/34pt pixel height assertion runs on
+ * headless/web where the pixel geometry is real; the terminal keeps the
+ * role/label/count assertions and the TUI-truth height check. */
+async function targetTerminal(): Promise<boolean> {
+  const probe = await open("../src/screens/native-target-probe.harness.tsx");
+  await probe.waitFor("id:native-target-probe");
+  return (JSON.parse(probe.texts().join("\n")) as { idiom?: string }).idiom === "terminal";
+}
 import { resolvedEntrySource } from "./ComponentsPreview";
 import { KIT_MANIFEST } from "./kit-manifest";
 import { CANVAS_CAMERA_ORIGIN, CANVAS_CARD_STEP_KEYS, CANVAS_FOCUS_INSET, canvasSchemeFromSearch, cardStepIndex, clampCamera, fitCamera, fitScale, focusOffset, pinchAt, pinchTouches, resizeCamera, wheelScale, zoomAt, zoomFloor, type Camera } from "./preview/components-canvas";
@@ -255,8 +266,15 @@ test("TUI: ContainerProof renders its real 720px 2-column renderer", async () =>
   expect(app.accessibility("id:canvas-inputgroup-input")?.label).toBe("api.example.test");
   expect(app.accessibility("id:canvas-inputgroup-textarea")?.label).toBe("输入说明…");
   expect(app.accessibility("id:canvas-inputgroup-button")?.label).toBe("检查");
-  // The default InputGroup preview variant is the sg inline 36pt row.
-  expect(app.layout("id:canvas-inputgroup-input")?.height).toBe(34);
+  // The default InputGroup preview variant is the sg inline 36pt row; the
+  // inner control is 34pt on a pixel target. The terminal grid reports one
+  // 16px text cell instead, so the height assertion is pixel-target only.
+  const inputHeight = app.layout("id:canvas-inputgroup-input")?.height;
+  if (await targetTerminal()) {
+    expect(inputHeight).toBe(16);
+  } else {
+    expect(inputHeight).toBe(34);
+  }
 });
 
 test("TUI: controlled demos respond through their real controls", async () => {
