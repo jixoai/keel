@@ -341,10 +341,9 @@ export function EmployeeDetailPanel(props: {
           style={touchStyle()}
         />
         <BotMark avatar={bot()?.avatar} name={name()} size={26} />
+        {/* The Bot name is NativeShell's toolbar title (S2-C); this row owns
+            only the detail's own fact, never a second copy of the name. */}
         <View style={{ flex: 1, minWidth: 0, flexDirection: "column", gap: space.xxs }}>
-          <Text style={{ fontSize: typeScale.base, fontWeight: weight.semibold, color: color.foreground, numberOfLines: 1, textOverflow: "ellipsis" }}>
-            {name()}
-          </Text>
           <If when={!isMobile()}>
             <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground, numberOfLines: 1, textOverflow: "ellipsis" }}>
               {bot() ? `${bot()!.modelKind} · ${modelLabel(bot()!.defaultModel)}` : ""}

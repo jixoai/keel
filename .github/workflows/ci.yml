@@ -157,6 +157,9 @@ jobs:
           node scripts/kit-icon-lint.mjs --web web
           node scripts/kit-imports.mjs --self-test
           node scripts/kit-imports.mjs --web web
+          # Issue #573: pin the allow-layout-primitive marker (reverting it
+          # must fail the gate) in the workspace content split.
+          node scripts/kit-imports.test.mjs
           # Issue #488: only web/src/ui/solid-glass.ts may reach the pinned
           # nsh-solid-glass submodule. The self-test first proves both a direct
           # import and a drifted barrel fail.

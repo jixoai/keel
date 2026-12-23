@@ -177,6 +177,9 @@ test("TUI: 草稿/员工详情替换上一个会话的 shell 标题与位置上�
   await app.press("label:查看员工详情");
   await app.waitFor("id:bot-page");
   expect(app.shows("role:header[客服一号]")).toBe(true);
+  // S2-C P2: the shell title owns the Bot name; the detail's own header must
+  // not draw a second copy of it.
+  expect(app.shows("id:bot-page-header >> text:客服一号")).toBe(false);
   expect(app.shows("role:header[发布审批]")).toBe(false);
   expect(app.shows("id:app-chrome-location")).toBe(false);
   expect(app.shows("id:workspace-header-actions")).toBe(false);
