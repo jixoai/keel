@@ -1254,7 +1254,7 @@ async function main() {
     console.error(`evidence: ${report.summary.failed} assertion(s) failed, ${uncovered.length} uncovered, ${dirtyAtCapture.length} dirty; see report.json`);
     process.exitCode = 1;
   } else {
-    console.log(`evidence: ${captures.length} matrix captures, ${specials.length} special captures, ${assertions.length} assertions, 0 failed, UNCOVERED=0`);
+    console.log(`evidence: ${captures.length} matrix captures, ${specials.length} special captures, ${assertions.length} assertions, 0 failed, UNCOVERED=0${tui ? `, tui=${tui.summary}` : ", tui=omitted"}`);
   }
 }
 
