@@ -1,5 +1,5 @@
 {
-  "codeCommit": "55938bc2ef897f9fb701fae4c04ff26a5374a2fd",
+  "codeCommit": "3b1ce0f09a1b3810cab4afd3c312e40d6a45c236",
   "baseCommit": "1c97b7edaff5c930175f463278620eaf5a248330",
   "matrix": {
     "viewports": [
@@ -170,14 +170,29 @@
   ],
   "exemptions": [
     {
+      "file": "openspec/changes/keel-floating-canvas-adoption/specs/app-shell/spec.md",
+      "type": 1,
+      "proof": "documentation/spec change; openspec validate keel-floating-canvas-adoption --strict; tasks/design/proposal unchanged by this slice"
+    },
+    {
       "file": "openspec/changes/keel-floating-canvas-adoption/specs/client-shell/spec.md",
       "type": 1,
       "proof": "documentation/spec change; openspec validate keel-floating-canvas-adoption --strict; tasks/design/proposal unchanged by this slice"
     },
     {
+      "file": "openspec/changes/keel-floating-canvas-adoption/tasks.md",
+      "type": 1,
+      "proof": "documentation/spec change; openspec validate keel-floating-canvas-adoption --strict; tasks/design/proposal unchanged by this slice"
+    },
+    {
+      "file": "scripts/web-tests-shards.json",
+      "type": 1,
+      "proof": "documentation/config/tool path: scripts/web-tests-shards.json; gates pass"
+    },
+    {
       "file": "web/src/screens/app-shell-s2a.tui.test.tsx",
       "type": 1,
-      "proof": "test path executed by the TUI suite and/or the --target web step (app-shell-s2a / workspace-s2c / conversation.web)"
+      "proof": "test path executed by the TUI suite (or the --target web step for *.web.test.tsx): gates + targeted runs pass"
     },
     {
       "file": "web/src/screens/approval-conversation.harness.tsx",
@@ -185,9 +200,19 @@
       "proof": "test/harness path executed by the TUI suite: the harness wrapper keeps an explicit backgroundColor: color.background surface for its standalone mount"
     },
     {
+      "file": "web/src/screens/books/bots-teams.tui.test.tsx",
+      "type": 1,
+      "proof": "test path executed by the TUI suite (or the --target web step for *.web.test.tsx): gates + targeted runs pass"
+    },
+    {
       "file": "web/src/screens/conversation.web.test.tsx",
       "type": 1,
-      "proof": "test path executed by the TUI suite and/or the --target web step (app-shell-s2a / workspace-s2c / conversation.web)"
+      "proof": "test path executed by the TUI suite (or the --target web step for *.web.test.tsx): gates + targeted runs pass"
+    },
+    {
+      "file": "web/src/screens/open-intelligent.tui.test.tsx",
+      "type": 1,
+      "proof": "test path executed by the TUI suite (or the --target web step for *.web.test.tsx): gates + targeted runs pass"
     },
     {
       "file": "web/src/screens/session-freeze.harness.tsx",
@@ -195,9 +220,24 @@
       "proof": "test/harness path executed by the TUI suite: the harness wrapper keeps an explicit backgroundColor: color.background surface for its standalone mount"
     },
     {
+      "file": "web/src/screens/settings-ia.tui.test.tsx",
+      "type": 1,
+      "proof": "test path executed by the TUI suite (or the --target web step for *.web.test.tsx): gates + targeted runs pass"
+    },
+    {
       "file": "web/src/screens/workspace-s2c.web.test.tsx",
       "type": 1,
-      "proof": "test path executed by the TUI suite and/or the --target web step (app-shell-s2a / workspace-s2c / conversation.web)"
+      "proof": "test path executed by the TUI suite (or the --target web step for *.web.test.tsx): gates + targeted runs pass"
+    },
+    {
+      "file": "web/src/surfaces/roots.harness.tsx",
+      "type": 1,
+      "proof": "TUI harness mounted by web/src/surfaces/roots.tui.test.tsx to assert the three provider surface roots; harness only, no product pixels"
+    },
+    {
+      "file": "web/src/surfaces/roots.tui.test.tsx",
+      "type": 1,
+      "proof": "test path executed by the TUI suite (or the --target web step for *.web.test.tsx): gates + targeted runs pass"
     }
   ],
   "assertions": [
@@ -252,9 +292,19 @@
       "detail": "toolbar=true sidebar=false mobile=true"
     },
     {
+      "name": "after/window-drag/390/light: measured drag panes",
+      "pass": true,
+      "detail": "panes=[\"native-toolbar-bar\"] expected=[\"native-toolbar-bar\"]"
+    },
+    {
       "name": "after/window-drag/390/dark: both TitleBar panes render in floating",
       "pass": true,
       "detail": "toolbar=true sidebar=false mobile=true"
+    },
+    {
+      "name": "after/window-drag/390/dark: measured drag panes",
+      "pass": true,
+      "detail": "panes=[\"native-toolbar-bar\"] expected=[\"native-toolbar-bar\"]"
     },
     {
       "name": "after/window-drag/768/light: both TitleBar panes render in floating",
@@ -262,9 +312,19 @@
       "detail": "toolbar=true sidebar=true mobile=false"
     },
     {
+      "name": "after/window-drag/768/light: measured drag panes",
+      "pass": true,
+      "detail": "panes=[\"native-sidebar-bar\",\"native-toolbar-bar\"] expected=[\"native-sidebar-bar\",\"native-toolbar-bar\"]"
+    },
+    {
       "name": "after/window-drag/768/dark: both TitleBar panes render in floating",
       "pass": true,
       "detail": "toolbar=true sidebar=true mobile=false"
+    },
+    {
+      "name": "after/window-drag/768/dark: measured drag panes",
+      "pass": true,
+      "detail": "panes=[\"native-sidebar-bar\",\"native-toolbar-bar\"] expected=[\"native-sidebar-bar\",\"native-toolbar-bar\"]"
     },
     {
       "name": "after/window-drag/1024/light: both TitleBar panes render in floating",
@@ -272,9 +332,19 @@
       "detail": "toolbar=true sidebar=true mobile=false"
     },
     {
+      "name": "after/window-drag/1024/light: measured drag panes",
+      "pass": true,
+      "detail": "panes=[\"native-sidebar-bar\",\"native-toolbar-bar\"] expected=[\"native-sidebar-bar\",\"native-toolbar-bar\"]"
+    },
+    {
       "name": "after/window-drag/1024/dark: both TitleBar panes render in floating",
       "pass": true,
       "detail": "toolbar=true sidebar=true mobile=false"
+    },
+    {
+      "name": "after/window-drag/1024/dark: measured drag panes",
+      "pass": true,
+      "detail": "panes=[\"native-sidebar-bar\",\"native-toolbar-bar\"] expected=[\"native-sidebar-bar\",\"native-toolbar-bar\"]"
     },
     {
       "name": "after/window-drag/1280/light: both TitleBar panes render in floating",
@@ -282,9 +352,19 @@
       "detail": "toolbar=true sidebar=true mobile=false"
     },
     {
+      "name": "after/window-drag/1280/light: measured drag panes",
+      "pass": true,
+      "detail": "panes=[\"native-sidebar-bar\",\"native-toolbar-bar\"] expected=[\"native-sidebar-bar\",\"native-toolbar-bar\"]"
+    },
+    {
       "name": "after/window-drag/1280/dark: both TitleBar panes render in floating",
       "pass": true,
       "detail": "toolbar=true sidebar=true mobile=false"
+    },
+    {
+      "name": "after/window-drag/1280/dark: measured drag panes",
+      "pass": true,
+      "detail": "panes=[\"native-sidebar-bar\",\"native-toolbar-bar\"] expected=[\"native-sidebar-bar\",\"native-toolbar-bar\"]"
     },
     {
       "name": "after/window-drag/1440/light: both TitleBar panes render in floating",
@@ -292,9 +372,19 @@
       "detail": "toolbar=true sidebar=true mobile=false"
     },
     {
+      "name": "after/window-drag/1440/light: measured drag panes",
+      "pass": true,
+      "detail": "panes=[\"native-sidebar-bar\",\"native-toolbar-bar\"] expected=[\"native-sidebar-bar\",\"native-toolbar-bar\"]"
+    },
+    {
       "name": "after/window-drag/1440/dark: both TitleBar panes render in floating",
       "pass": true,
       "detail": "toolbar=true sidebar=true mobile=false"
+    },
+    {
+      "name": "after/window-drag/1440/dark: measured drag panes",
+      "pass": true,
+      "detail": "panes=[\"native-sidebar-bar\",\"native-toolbar-bar\"] expected=[\"native-sidebar-bar\",\"native-toolbar-bar\"]"
     },
     {
       "name": "before/workspace-sessions/768/light/zh: rendered with text",
@@ -9329,7 +9419,7 @@
     {
       "name": "after/settings-home/768/light/zh: secondary nav inside the card",
       "pass": true,
-      "detail": "secondary=true labels=6"
+      "detail": "secondary=true labels=6 unique=6"
     },
     {
       "name": "after/settings-home/768/light/en: NativeShell present once",
@@ -9384,7 +9474,7 @@
     {
       "name": "after/settings-home/768/light/en: secondary nav inside the card",
       "pass": true,
-      "detail": "secondary=true labels=6"
+      "detail": "secondary=true labels=6 unique=6"
     },
     {
       "name": "after/settings-home/768/dark/zh: NativeShell present once",
@@ -9439,7 +9529,7 @@
     {
       "name": "after/settings-home/768/dark/zh: secondary nav inside the card",
       "pass": true,
-      "detail": "secondary=true labels=6"
+      "detail": "secondary=true labels=6 unique=6"
     },
     {
       "name": "after/settings-home/768/dark/en: NativeShell present once",
@@ -9494,7 +9584,7 @@
     {
       "name": "after/settings-home/768/dark/en: secondary nav inside the card",
       "pass": true,
-      "detail": "secondary=true labels=6"
+      "detail": "secondary=true labels=6 unique=6"
     },
     {
       "name": "after/settings-home/1024/light/zh: NativeShell present once",
@@ -9549,7 +9639,7 @@
     {
       "name": "after/settings-home/1024/light/zh: secondary nav inside the card",
       "pass": true,
-      "detail": "secondary=true labels=6"
+      "detail": "secondary=true labels=6 unique=6"
     },
     {
       "name": "after/settings-home/1024/light/en: NativeShell present once",
@@ -9604,7 +9694,7 @@
     {
       "name": "after/settings-home/1024/light/en: secondary nav inside the card",
       "pass": true,
-      "detail": "secondary=true labels=6"
+      "detail": "secondary=true labels=6 unique=6"
     },
     {
       "name": "after/settings-home/1024/dark/zh: NativeShell present once",
@@ -9659,7 +9749,7 @@
     {
       "name": "after/settings-home/1024/dark/zh: secondary nav inside the card",
       "pass": true,
-      "detail": "secondary=true labels=6"
+      "detail": "secondary=true labels=6 unique=6"
     },
     {
       "name": "after/settings-home/1024/dark/en: NativeShell present once",
@@ -9714,7 +9804,7 @@
     {
       "name": "after/settings-home/1024/dark/en: secondary nav inside the card",
       "pass": true,
-      "detail": "secondary=true labels=6"
+      "detail": "secondary=true labels=6 unique=6"
     },
     {
       "name": "after/settings-home/1280/light/zh: NativeShell present once",
@@ -9769,7 +9859,7 @@
     {
       "name": "after/settings-home/1280/light/zh: secondary nav inside the card",
       "pass": true,
-      "detail": "secondary=true labels=6"
+      "detail": "secondary=true labels=6 unique=6"
     },
     {
       "name": "after/settings-home/1280/light/en: NativeShell present once",
@@ -9824,7 +9914,7 @@
     {
       "name": "after/settings-home/1280/light/en: secondary nav inside the card",
       "pass": true,
-      "detail": "secondary=true labels=6"
+      "detail": "secondary=true labels=6 unique=6"
     },
     {
       "name": "after/settings-home/1280/dark/zh: NativeShell present once",
@@ -9879,7 +9969,7 @@
     {
       "name": "after/settings-home/1280/dark/zh: secondary nav inside the card",
       "pass": true,
-      "detail": "secondary=true labels=6"
+      "detail": "secondary=true labels=6 unique=6"
     },
     {
       "name": "after/settings-home/1280/dark/en: NativeShell present once",
@@ -9934,7 +10024,7 @@
     {
       "name": "after/settings-home/1280/dark/en: secondary nav inside the card",
       "pass": true,
-      "detail": "secondary=true labels=6"
+      "detail": "secondary=true labels=6 unique=6"
     },
     {
       "name": "after/settings-home/1440/light/zh: NativeShell present once",
@@ -9989,7 +10079,7 @@
     {
       "name": "after/settings-home/1440/light/zh: secondary nav inside the card",
       "pass": true,
-      "detail": "secondary=true labels=6"
+      "detail": "secondary=true labels=6 unique=6"
     },
     {
       "name": "after/settings-home/1440/light/en: NativeShell present once",
@@ -10044,7 +10134,7 @@
     {
       "name": "after/settings-home/1440/light/en: secondary nav inside the card",
       "pass": true,
-      "detail": "secondary=true labels=6"
+      "detail": "secondary=true labels=6 unique=6"
     },
     {
       "name": "after/settings-home/1440/dark/zh: NativeShell present once",
@@ -10099,7 +10189,7 @@
     {
       "name": "after/settings-home/1440/dark/zh: secondary nav inside the card",
       "pass": true,
-      "detail": "secondary=true labels=6"
+      "detail": "secondary=true labels=6 unique=6"
     },
     {
       "name": "after/settings-home/1440/dark/en: NativeShell present once",
@@ -10154,7 +10244,7 @@
     {
       "name": "after/settings-home/1440/dark/en: secondary nav inside the card",
       "pass": true,
-      "detail": "secondary=true labels=6"
+      "detail": "secondary=true labels=6 unique=6"
     },
     {
       "name": "after/settings-models/390/light/zh: NativeShell present once",
@@ -10429,7 +10519,7 @@
     {
       "name": "after/settings-models/768/light/zh: secondary nav inside the card",
       "pass": true,
-      "detail": "secondary=true labels=6"
+      "detail": "secondary=true labels=6 unique=6"
     },
     {
       "name": "after/settings-models/768/light/zh: models section rendered",
@@ -10489,7 +10579,7 @@
     {
       "name": "after/settings-models/768/light/en: secondary nav inside the card",
       "pass": true,
-      "detail": "secondary=true labels=6"
+      "detail": "secondary=true labels=6 unique=6"
     },
     {
       "name": "after/settings-models/768/light/en: models section rendered",
@@ -10549,7 +10639,7 @@
     {
       "name": "after/settings-models/768/dark/zh: secondary nav inside the card",
       "pass": true,
-      "detail": "secondary=true labels=6"
+      "detail": "secondary=true labels=6 unique=6"
     },
     {
       "name": "after/settings-models/768/dark/zh: models section rendered",
@@ -10609,7 +10699,7 @@
     {
       "name": "after/settings-models/768/dark/en: secondary nav inside the card",
       "pass": true,
-      "detail": "secondary=true labels=6"
+      "detail": "secondary=true labels=6 unique=6"
     },
     {
       "name": "after/settings-models/768/dark/en: models section rendered",
@@ -10669,7 +10759,7 @@
     {
       "name": "after/settings-models/1024/light/zh: secondary nav inside the card",
       "pass": true,
-      "detail": "secondary=true labels=6"
+      "detail": "secondary=true labels=6 unique=6"
     },
     {
       "name": "after/settings-models/1024/light/zh: models section rendered",
@@ -10729,7 +10819,7 @@
     {
       "name": "after/settings-models/1024/light/en: secondary nav inside the card",
       "pass": true,
-      "detail": "secondary=true labels=6"
+      "detail": "secondary=true labels=6 unique=6"
     },
     {
       "name": "after/settings-models/1024/light/en: models section rendered",
@@ -10789,7 +10879,7 @@
     {
       "name": "after/settings-models/1024/dark/zh: secondary nav inside the card",
       "pass": true,
-      "detail": "secondary=true labels=6"
+      "detail": "secondary=true labels=6 unique=6"
     },
     {
       "name": "after/settings-models/1024/dark/zh: models section rendered",
@@ -10849,7 +10939,7 @@
     {
       "name": "after/settings-models/1024/dark/en: secondary nav inside the card",
       "pass": true,
-      "detail": "secondary=true labels=6"
+      "detail": "secondary=true labels=6 unique=6"
     },
     {
       "name": "after/settings-models/1024/dark/en: models section rendered",
@@ -10909,7 +10999,7 @@
     {
       "name": "after/settings-models/1280/light/zh: secondary nav inside the card",
       "pass": true,
-      "detail": "secondary=true labels=6"
+      "detail": "secondary=true labels=6 unique=6"
     },
     {
       "name": "after/settings-models/1280/light/zh: models section rendered",
@@ -10969,7 +11059,7 @@
     {
       "name": "after/settings-models/1280/light/en: secondary nav inside the card",
       "pass": true,
-      "detail": "secondary=true labels=6"
+      "detail": "secondary=true labels=6 unique=6"
     },
     {
       "name": "after/settings-models/1280/light/en: models section rendered",
@@ -11029,7 +11119,7 @@
     {
       "name": "after/settings-models/1280/dark/zh: secondary nav inside the card",
       "pass": true,
-      "detail": "secondary=true labels=6"
+      "detail": "secondary=true labels=6 unique=6"
     },
     {
       "name": "after/settings-models/1280/dark/zh: models section rendered",
@@ -11089,7 +11179,7 @@
     {
       "name": "after/settings-models/1280/dark/en: secondary nav inside the card",
       "pass": true,
-      "detail": "secondary=true labels=6"
+      "detail": "secondary=true labels=6 unique=6"
     },
     {
       "name": "after/settings-models/1280/dark/en: models section rendered",
@@ -11149,7 +11239,7 @@
     {
       "name": "after/settings-models/1440/light/zh: secondary nav inside the card",
       "pass": true,
-      "detail": "secondary=true labels=6"
+      "detail": "secondary=true labels=6 unique=6"
     },
     {
       "name": "after/settings-models/1440/light/zh: models section rendered",
@@ -11209,7 +11299,7 @@
     {
       "name": "after/settings-models/1440/light/en: secondary nav inside the card",
       "pass": true,
-      "detail": "secondary=true labels=6"
+      "detail": "secondary=true labels=6 unique=6"
     },
     {
       "name": "after/settings-models/1440/light/en: models section rendered",
@@ -11269,7 +11359,7 @@
     {
       "name": "after/settings-models/1440/dark/zh: secondary nav inside the card",
       "pass": true,
-      "detail": "secondary=true labels=6"
+      "detail": "secondary=true labels=6 unique=6"
     },
     {
       "name": "after/settings-models/1440/dark/zh: models section rendered",
@@ -11329,7 +11419,7 @@
     {
       "name": "after/settings-models/1440/dark/en: secondary nav inside the card",
       "pass": true,
-      "detail": "secondary=true labels=6"
+      "detail": "secondary=true labels=6 unique=6"
     },
     {
       "name": "after/settings-models/1440/dark/en: models section rendered",
@@ -14724,7 +14814,7 @@
     {
       "name": "changed files covered (UNCOVERED=0)",
       "pass": true,
-      "detail": "0 uncovered (21 changed files at 55938bc2ef897f9fb701fae4c04ff26a5374a2fd)"
+      "detail": "0 uncovered (29 changed files at 3b1ce0f09a1b3810cab4afd3c312e40d6a45c236)"
     },
     {
       "name": "source tree clean at capture",
@@ -14734,7 +14824,7 @@
     {
       "name": "TUI suite: 0 failed",
       "pass": true,
-      "detail": "1503 tests: 1491 passed, 0 failed, 12 skipped (32m 39s)"
+      "detail": "1507 tests: 1495 passed, 0 failed, 12 skipped (33m 49s)"
     }
   ]
 }

@@ -2,11 +2,11 @@
   "change": "keel-floating-canvas-adoption",
   "slice": "S1 — product NativeShell floatingCanvas + page surface audit (#602)",
   "ownerRule": "pinned sg-v2.3.0 (eaa9a674) consumed as-is (Owner 2026-12-23); no Keel style overrides on sg components.",
-  "generatedAt": "2026-12-23T17:00:25.708Z",
-  "codeCommit": "55938bc2ef897f9fb701fae4c04ff26a5374a2fd",
+  "generatedAt": "2026-12-23T19:07:23.082Z",
+  "codeCommit": "3b1ce0f09a1b3810cab4afd3c312e40d6a45c236",
   "baseCommit": "1c97b7edaff5c930175f463278620eaf5a248330",
   "diffBaseCommit": "1c97b7eda",
-  "coverageHead": "55938bc2ef897f9fb701fae4c04ff26a5374a2fd",
+  "coverageHead": "3b1ce0f09a1b3810cab4afd3c312e40d6a45c236",
   "sourceDirtyAtCapture": [],
   "builds": {
     "before-product": {
@@ -23,7 +23,7 @@
         "sha256": "74cd00d6b0ec4087029d42691a89faa8721634489d35996761ded49a513ab4f4",
         "files": 87
       },
-      "commit": "55938bc2ef897f9fb701fae4c04ff26a5374a2fd",
+      "commit": "3b1ce0f09a1b3810cab4afd3c312e40d6a45c236",
       "label": "after-product",
       "port": 13911
     },
@@ -41,7 +41,7 @@
         "sha256": "27528e33aac9f4c2bf80e1242f502f06a523de7e87e5a1b5c583422d2bd0a65f",
         "files": 49
       },
-      "commit": "55938bc2ef897f9fb701fae4c04ff26a5374a2fd",
+      "commit": "3b1ce0f09a1b3810cab4afd3c312e40d6a45c236",
       "label": "after-kit",
       "port": 13913
     }
@@ -82,7 +82,7 @@
     "nativeHosts": {
       "macos": {
         "status": "UNCOVERED",
-        "reason": "No AppKit capture host; the floating NativeShell runs the packaged web fallback render (nativeGlass={false}). Native macOS window drag + header presses re-check: the upstream #603 fix (jixoai/nsh-solid-glass#141 TitleBar height snapshot) is in the pinned sg-v2.3.0 base; this slice runs no AppKit capture host (see windowDrag.nativePress)."
+        "reason": "No AppKit capture host in CI; the floating NativeShell runs the packaged web fallback render (nativeGlass={false}). #603 is closed and its upstream fix (jixoai/nsh-solid-glass#141 TitleBar height snapshot) is in the base pinned sg-v2.3.0; the native headerMeta/headerActions press re-check is deferred to the native/release pass (not captured in this slice)."
       },
       "windows": {
         "status": "DOCUMENTED_NOT_CAPTURED",
@@ -90,27 +90,28 @@
       }
     },
     "windowDrag": {
-      "row": "special window-drag: two TitleBar panes render in floating at 1440/1280/1024/768/390; the chrome layer is pointer-inert (static audit). Header controls: #603 upstream fix is in the rebased base sg-v2.3.0; no AppKit host ran in this slice, so the native press check is recorded as not captured rather than claimed pass.",
+      "row": "special window-drag: the TitleBar panes render in floating at 1440/1280/1024/768/390 (sidebar + toolbar panes at >=768, toolbar pane at 390; web host renders them as divs with no windowDrag attribute) and the chrome layer is pointer-inert (static audit). Native headerMeta/headerActions press re-check: deferred to the native/release pass (#603 fixed in base sg-v2.3.0; no AppKit target in CI here, so no native pass is claimed).",
       "staticAudit": {
         "twoTitleBarPanesInFloating": true,
         "chromePointerInert": true,
+        "chromeLayerMountedWithFloating": true,
         "noKeelWindowDragOverride": true
       },
-      "blocker": "issue #603 — upstream root cause jixoai/nsh-solid-glass#141 / longbridge/nsh#7518; the fix (TitleBar height snapshot) ships in pinned sg-v2.3.0 (base 6f21411c1). Re-check under --target macos is outside this slice's host; no native pass is claimed."
+      "nativeRecheck": "issue #603 closed 2026-12-23T15:07Z; upstream root cause jixoai/nsh-solid-glass#141 / longbridge/nsh#7518; the fix (TitleBar height snapshot) ships in base pinned sg-v2.3.0. Native headerMeta/headerActions press re-check is deferred to the native/release pass (not captured in this slice; no AppKit target in CI)."
     },
     "knownLimitations": [
       "Matrix: 5 viewports x 2 themes x 2 locales for the product screens (workspace sessions/chat/chat-pane, settings home/models) + 5 viewports x 2 themes for the 4 kit/preview hosts = 248 captures.",
       "Slice 4 hosts (KitGallery / ComponentsPreview AppShell) stay classic in this slice: kit-preview/product-kit/preview-canvas are the before/after byte-identical control; preview-default differs only by the slice-1 review-root surface audit (design §4). The floatingCanvas opt-in lands in slice 4.",
       "Slice 3 (right-pane card-width policy) is NOT implemented here: the stored 300 px restore and the 1100 px auto-collapse keep the existing policy; the 1280 conversation is 466 px wide (below the 480 floor) until slice 3 lands.",
       "right-pane stored width policy under the card is the slice-3 decision; this slice records the measured 1280 pane restore and the unchanged auto-collapse only.",
-      "Provider surfaces (image/realtime/speech) are reached through the conversation dispatch; the matrix's workspace-chat screenshot is the LLM surface; the surface root transparency is pinned by the static audit and the TUI/web tests.",
-      "No sg style override was added; no sg pin change by this branch (the base rebased onto the merged sg-v2.3.0 bump 6f21411c1); no theme change; no nsh.json change.",
+      "Provider surfaces (image/realtime/speech) and the books/plugins pages are not in the capture matrix; their coverage rows use the workspace/settings route pairs as visual proxies. The root/mask transparency of those files is asserted directly by the TUI/web tests (surfaces/roots.tui.test.tsx, open-intelligent.tui.test.tsx, bots-teams.tui.test.tsx, workspace-s2c.web.test.tsx) and the static audit.",
+      "No sg style override was added; no sg pin change by this branch (the base rebased onto the merged sg-v2.3.0 bump); no theme change; no nsh.json change.",
       "The change is not merged; independent A/B/C review is required before merge."
     ]
   },
   "tui": {
     "command": "cd web && nsh test --target tui",
-    "summary": "1503 tests: 1491 passed, 0 failed, 12 skipped (32m 39s)",
+    "summary": "1507 tests: 1495 passed, 0 failed, 12 skipped (33m 49s)",
     "passed": true
   },
   "staticAudit": {
@@ -131,7 +132,6 @@
       "authGateOutside": true
     },
     "pageSurfaceAudit": {
-      "workspaceRootTransparent": true,
       "workspaceRootNoOpaque": true,
       "workspaceMainTransparent": true,
       "workspaceSidebarKeepsFill": true,
@@ -141,6 +141,11 @@
       "pluginsRootTransparent": true,
       "embedRootTransparent": true,
       "previewRootTransparent": true,
+      "imageSurfaceRootTransparent": true,
+      "realtimeSurfaceRootTransparent": true,
+      "speechSurfaceRootTransparent": true,
+      "runInspectorTransparent": true,
+      "booksMasksUsePageSurface": true,
       "pageSurfaceHelper": true,
       "pageSurfaceUsedForMasks": true,
       "noSgRestyle": true
@@ -148,6 +153,7 @@
     "windowDrag": {
       "twoTitleBarPanesInFloating": true,
       "chromePointerInert": true,
+      "chromeLayerMountedWithFloating": true,
       "noKeelWindowDragOverride": true
     }
   },
@@ -203,9 +209,19 @@
       "detail": "toolbar=true sidebar=false mobile=true"
     },
     {
+      "name": "after/window-drag/390/light: measured drag panes",
+      "pass": true,
+      "detail": "panes=[\"native-toolbar-bar\"] expected=[\"native-toolbar-bar\"]"
+    },
+    {
       "name": "after/window-drag/390/dark: both TitleBar panes render in floating",
       "pass": true,
       "detail": "toolbar=true sidebar=false mobile=true"
+    },
+    {
+      "name": "after/window-drag/390/dark: measured drag panes",
+      "pass": true,
+      "detail": "panes=[\"native-toolbar-bar\"] expected=[\"native-toolbar-bar\"]"
     },
     {
       "name": "after/window-drag/768/light: both TitleBar panes render in floating",
@@ -213,9 +229,19 @@
       "detail": "toolbar=true sidebar=true mobile=false"
     },
     {
+      "name": "after/window-drag/768/light: measured drag panes",
+      "pass": true,
+      "detail": "panes=[\"native-sidebar-bar\",\"native-toolbar-bar\"] expected=[\"native-sidebar-bar\",\"native-toolbar-bar\"]"
+    },
+    {
       "name": "after/window-drag/768/dark: both TitleBar panes render in floating",
       "pass": true,
       "detail": "toolbar=true sidebar=true mobile=false"
+    },
+    {
+      "name": "after/window-drag/768/dark: measured drag panes",
+      "pass": true,
+      "detail": "panes=[\"native-sidebar-bar\",\"native-toolbar-bar\"] expected=[\"native-sidebar-bar\",\"native-toolbar-bar\"]"
     },
     {
       "name": "after/window-drag/1024/light: both TitleBar panes render in floating",
@@ -223,9 +249,19 @@
       "detail": "toolbar=true sidebar=true mobile=false"
     },
     {
+      "name": "after/window-drag/1024/light: measured drag panes",
+      "pass": true,
+      "detail": "panes=[\"native-sidebar-bar\",\"native-toolbar-bar\"] expected=[\"native-sidebar-bar\",\"native-toolbar-bar\"]"
+    },
+    {
       "name": "after/window-drag/1024/dark: both TitleBar panes render in floating",
       "pass": true,
       "detail": "toolbar=true sidebar=true mobile=false"
+    },
+    {
+      "name": "after/window-drag/1024/dark: measured drag panes",
+      "pass": true,
+      "detail": "panes=[\"native-sidebar-bar\",\"native-toolbar-bar\"] expected=[\"native-sidebar-bar\",\"native-toolbar-bar\"]"
     },
     {
       "name": "after/window-drag/1280/light: both TitleBar panes render in floating",
@@ -233,9 +269,19 @@
       "detail": "toolbar=true sidebar=true mobile=false"
     },
     {
+      "name": "after/window-drag/1280/light: measured drag panes",
+      "pass": true,
+      "detail": "panes=[\"native-sidebar-bar\",\"native-toolbar-bar\"] expected=[\"native-sidebar-bar\",\"native-toolbar-bar\"]"
+    },
+    {
       "name": "after/window-drag/1280/dark: both TitleBar panes render in floating",
       "pass": true,
       "detail": "toolbar=true sidebar=true mobile=false"
+    },
+    {
+      "name": "after/window-drag/1280/dark: measured drag panes",
+      "pass": true,
+      "detail": "panes=[\"native-sidebar-bar\",\"native-toolbar-bar\"] expected=[\"native-sidebar-bar\",\"native-toolbar-bar\"]"
     },
     {
       "name": "after/window-drag/1440/light: both TitleBar panes render in floating",
@@ -243,9 +289,19 @@
       "detail": "toolbar=true sidebar=true mobile=false"
     },
     {
+      "name": "after/window-drag/1440/light: measured drag panes",
+      "pass": true,
+      "detail": "panes=[\"native-sidebar-bar\",\"native-toolbar-bar\"] expected=[\"native-sidebar-bar\",\"native-toolbar-bar\"]"
+    },
+    {
       "name": "after/window-drag/1440/dark: both TitleBar panes render in floating",
       "pass": true,
       "detail": "toolbar=true sidebar=true mobile=false"
+    },
+    {
+      "name": "after/window-drag/1440/dark: measured drag panes",
+      "pass": true,
+      "detail": "panes=[\"native-sidebar-bar\",\"native-toolbar-bar\"] expected=[\"native-sidebar-bar\",\"native-toolbar-bar\"]"
     },
     {
       "name": "before/workspace-sessions/768/light/zh: rendered with text",
@@ -9280,7 +9336,7 @@
     {
       "name": "after/settings-home/768/light/zh: secondary nav inside the card",
       "pass": true,
-      "detail": "secondary=true labels=6"
+      "detail": "secondary=true labels=6 unique=6"
     },
     {
       "name": "after/settings-home/768/light/en: NativeShell present once",
@@ -9335,7 +9391,7 @@
     {
       "name": "after/settings-home/768/light/en: secondary nav inside the card",
       "pass": true,
-      "detail": "secondary=true labels=6"
+      "detail": "secondary=true labels=6 unique=6"
     },
     {
       "name": "after/settings-home/768/dark/zh: NativeShell present once",
@@ -9390,7 +9446,7 @@
     {
       "name": "after/settings-home/768/dark/zh: secondary nav inside the card",
       "pass": true,
-      "detail": "secondary=true labels=6"
+      "detail": "secondary=true labels=6 unique=6"
     },
     {
       "name": "after/settings-home/768/dark/en: NativeShell present once",
@@ -9445,7 +9501,7 @@
     {
       "name": "after/settings-home/768/dark/en: secondary nav inside the card",
       "pass": true,
-      "detail": "secondary=true labels=6"
+      "detail": "secondary=true labels=6 unique=6"
     },
     {
       "name": "after/settings-home/1024/light/zh: NativeShell present once",
@@ -9500,7 +9556,7 @@
     {
       "name": "after/settings-home/1024/light/zh: secondary nav inside the card",
       "pass": true,
-      "detail": "secondary=true labels=6"
+      "detail": "secondary=true labels=6 unique=6"
     },
     {
       "name": "after/settings-home/1024/light/en: NativeShell present once",
@@ -9555,7 +9611,7 @@
     {
       "name": "after/settings-home/1024/light/en: secondary nav inside the card",
       "pass": true,
-      "detail": "secondary=true labels=6"
+      "detail": "secondary=true labels=6 unique=6"
     },
     {
       "name": "after/settings-home/1024/dark/zh: NativeShell present once",
@@ -9610,7 +9666,7 @@
     {
       "name": "after/settings-home/1024/dark/zh: secondary nav inside the card",
       "pass": true,
-      "detail": "secondary=true labels=6"
+      "detail": "secondary=true labels=6 unique=6"
     },
     {
       "name": "after/settings-home/1024/dark/en: NativeShell present once",
@@ -9665,7 +9721,7 @@
     {
       "name": "after/settings-home/1024/dark/en: secondary nav inside the card",
       "pass": true,
-      "detail": "secondary=true labels=6"
+      "detail": "secondary=true labels=6 unique=6"
     },
     {
       "name": "after/settings-home/1280/light/zh: NativeShell present once",
@@ -9720,7 +9776,7 @@
     {
       "name": "after/settings-home/1280/light/zh: secondary nav inside the card",
       "pass": true,
-      "detail": "secondary=true labels=6"
+      "detail": "secondary=true labels=6 unique=6"
     },
     {
       "name": "after/settings-home/1280/light/en: NativeShell present once",
@@ -9775,7 +9831,7 @@
     {
       "name": "after/settings-home/1280/light/en: secondary nav inside the card",
       "pass": true,
-      "detail": "secondary=true labels=6"
+      "detail": "secondary=true labels=6 unique=6"
     },
     {
       "name": "after/settings-home/1280/dark/zh: NativeShell present once",
@@ -9830,7 +9886,7 @@
     {
       "name": "after/settings-home/1280/dark/zh: secondary nav inside the card",
       "pass": true,
-      "detail": "secondary=true labels=6"
+      "detail": "secondary=true labels=6 unique=6"
     },
     {
       "name": "after/settings-home/1280/dark/en: NativeShell present once",
@@ -9885,7 +9941,7 @@
     {
       "name": "after/settings-home/1280/dark/en: secondary nav inside the card",
       "pass": true,
-      "detail": "secondary=true labels=6"
+      "detail": "secondary=true labels=6 unique=6"
     },
     {
       "name": "after/settings-home/1440/light/zh: NativeShell present once",
@@ -9940,7 +9996,7 @@
     {
       "name": "after/settings-home/1440/light/zh: secondary nav inside the card",
       "pass": true,
-      "detail": "secondary=true labels=6"
+      "detail": "secondary=true labels=6 unique=6"
     },
     {
       "name": "after/settings-home/1440/light/en: NativeShell present once",
@@ -9995,7 +10051,7 @@
     {
       "name": "after/settings-home/1440/light/en: secondary nav inside the card",
       "pass": true,
-      "detail": "secondary=true labels=6"
+      "detail": "secondary=true labels=6 unique=6"
     },
     {
       "name": "after/settings-home/1440/dark/zh: NativeShell present once",
@@ -10050,7 +10106,7 @@
     {
       "name": "after/settings-home/1440/dark/zh: secondary nav inside the card",
       "pass": true,
-      "detail": "secondary=true labels=6"
+      "detail": "secondary=true labels=6 unique=6"
     },
     {
       "name": "after/settings-home/1440/dark/en: NativeShell present once",
@@ -10105,7 +10161,7 @@
     {
       "name": "after/settings-home/1440/dark/en: secondary nav inside the card",
       "pass": true,
-      "detail": "secondary=true labels=6"
+      "detail": "secondary=true labels=6 unique=6"
     },
     {
       "name": "after/settings-models/390/light/zh: NativeShell present once",
@@ -10380,7 +10436,7 @@
     {
       "name": "after/settings-models/768/light/zh: secondary nav inside the card",
       "pass": true,
-      "detail": "secondary=true labels=6"
+      "detail": "secondary=true labels=6 unique=6"
     },
     {
       "name": "after/settings-models/768/light/zh: models section rendered",
@@ -10440,7 +10496,7 @@
     {
       "name": "after/settings-models/768/light/en: secondary nav inside the card",
       "pass": true,
-      "detail": "secondary=true labels=6"
+      "detail": "secondary=true labels=6 unique=6"
     },
     {
       "name": "after/settings-models/768/light/en: models section rendered",
@@ -10500,7 +10556,7 @@
     {
       "name": "after/settings-models/768/dark/zh: secondary nav inside the card",
       "pass": true,
-      "detail": "secondary=true labels=6"
+      "detail": "secondary=true labels=6 unique=6"
     },
     {
       "name": "after/settings-models/768/dark/zh: models section rendered",
@@ -10560,7 +10616,7 @@
     {
       "name": "after/settings-models/768/dark/en: secondary nav inside the card",
       "pass": true,
-      "detail": "secondary=true labels=6"
+      "detail": "secondary=true labels=6 unique=6"
     },
     {
       "name": "after/settings-models/768/dark/en: models section rendered",
@@ -10620,7 +10676,7 @@
     {
       "name": "after/settings-models/1024/light/zh: secondary nav inside the card",
       "pass": true,
-      "detail": "secondary=true labels=6"
+      "detail": "secondary=true labels=6 unique=6"
     },
     {
       "name": "after/settings-models/1024/light/zh: models section rendered",
@@ -10680,7 +10736,7 @@
     {
       "name": "after/settings-models/1024/light/en: secondary nav inside the card",
       "pass": true,
-      "detail": "secondary=true labels=6"
+      "detail": "secondary=true labels=6 unique=6"
     },
     {
       "name": "after/settings-models/1024/light/en: models section rendered",
@@ -10740,7 +10796,7 @@
     {
       "name": "after/settings-models/1024/dark/zh: secondary nav inside the card",
       "pass": true,
-      "detail": "secondary=true labels=6"
+      "detail": "secondary=true labels=6 unique=6"
     },
     {
       "name": "after/settings-models/1024/dark/zh: models section rendered",
@@ -10800,7 +10856,7 @@
     {
       "name": "after/settings-models/1024/dark/en: secondary nav inside the card",
       "pass": true,
-      "detail": "secondary=true labels=6"
+      "detail": "secondary=true labels=6 unique=6"
     },
     {
       "name": "after/settings-models/1024/dark/en: models section rendered",
@@ -10860,7 +10916,7 @@
     {
       "name": "after/settings-models/1280/light/zh: secondary nav inside the card",
       "pass": true,
-      "detail": "secondary=true labels=6"
+      "detail": "secondary=true labels=6 unique=6"
     },
     {
       "name": "after/settings-models/1280/light/zh: models section rendered",
@@ -10920,7 +10976,7 @@
     {
       "name": "after/settings-models/1280/light/en: secondary nav inside the card",
       "pass": true,
-      "detail": "secondary=true labels=6"
+      "detail": "secondary=true labels=6 unique=6"
     },
     {
       "name": "after/settings-models/1280/light/en: models section rendered",
@@ -10980,7 +11036,7 @@
     {
       "name": "after/settings-models/1280/dark/zh: secondary nav inside the card",
       "pass": true,
-      "detail": "secondary=true labels=6"
+      "detail": "secondary=true labels=6 unique=6"
     },
     {
       "name": "after/settings-models/1280/dark/zh: models section rendered",
@@ -11040,7 +11096,7 @@
     {
       "name": "after/settings-models/1280/dark/en: secondary nav inside the card",
       "pass": true,
-      "detail": "secondary=true labels=6"
+      "detail": "secondary=true labels=6 unique=6"
     },
     {
       "name": "after/settings-models/1280/dark/en: models section rendered",
@@ -11100,7 +11156,7 @@
     {
       "name": "after/settings-models/1440/light/zh: secondary nav inside the card",
       "pass": true,
-      "detail": "secondary=true labels=6"
+      "detail": "secondary=true labels=6 unique=6"
     },
     {
       "name": "after/settings-models/1440/light/zh: models section rendered",
@@ -11160,7 +11216,7 @@
     {
       "name": "after/settings-models/1440/light/en: secondary nav inside the card",
       "pass": true,
-      "detail": "secondary=true labels=6"
+      "detail": "secondary=true labels=6 unique=6"
     },
     {
       "name": "after/settings-models/1440/light/en: models section rendered",
@@ -11220,7 +11276,7 @@
     {
       "name": "after/settings-models/1440/dark/zh: secondary nav inside the card",
       "pass": true,
-      "detail": "secondary=true labels=6"
+      "detail": "secondary=true labels=6 unique=6"
     },
     {
       "name": "after/settings-models/1440/dark/zh: models section rendered",
@@ -11280,7 +11336,7 @@
     {
       "name": "after/settings-models/1440/dark/en: secondary nav inside the card",
       "pass": true,
-      "detail": "secondary=true labels=6"
+      "detail": "secondary=true labels=6 unique=6"
     },
     {
       "name": "after/settings-models/1440/dark/en: models section rendered",
@@ -14675,7 +14731,7 @@
     {
       "name": "changed files covered (UNCOVERED=0)",
       "pass": true,
-      "detail": "0 uncovered (21 changed files at 55938bc2ef897f9fb701fae4c04ff26a5374a2fd)"
+      "detail": "0 uncovered (29 changed files at 3b1ce0f09a1b3810cab4afd3c312e40d6a45c236)"
     },
     {
       "name": "source tree clean at capture",
@@ -14685,18 +14741,28 @@
     {
       "name": "TUI suite: 0 failed",
       "pass": true,
-      "detail": "1503 tests: 1491 passed, 0 failed, 12 skipped (32m 39s)"
+      "detail": "1507 tests: 1495 passed, 0 failed, 12 skipped (33m 49s)"
     }
   ],
   "summary": {
     "captures": 248,
     "specials": 34,
-    "assertions": 2907,
+    "assertions": 2917,
     "failed": 0,
     "uncovered": [],
-    "changedFiles": 21
+    "changedFiles": 29
   },
   "changedFiles": [
+    {
+      "path": "openspec/changes/keel-floating-canvas-adoption/specs/app-shell/spec.md",
+      "kind": "exempt",
+      "screens": [],
+      "exemptionType": 1,
+      "proof": "documentation/spec change; openspec validate keel-floating-canvas-adoption --strict; tasks/design/proposal unchanged by this slice",
+      "registrant": "rudder613",
+      "date": "2026-12-23",
+      "note": "Documentation/spec change; no product pixels."
+    },
     {
       "path": "openspec/changes/keel-floating-canvas-adoption/specs/client-shell/spec.md",
       "kind": "exempt",
@@ -14706,6 +14772,26 @@
       "registrant": "rudder613",
       "date": "2026-12-23",
       "note": "Documentation/spec change; no product pixels."
+    },
+    {
+      "path": "openspec/changes/keel-floating-canvas-adoption/tasks.md",
+      "kind": "exempt",
+      "screens": [],
+      "exemptionType": 1,
+      "proof": "documentation/spec change; openspec validate keel-floating-canvas-adoption --strict; tasks/design/proposal unchanged by this slice",
+      "registrant": "rudder613",
+      "date": "2026-12-23",
+      "note": "Documentation/spec change; no product pixels."
+    },
+    {
+      "path": "scripts/web-tests-shards.json",
+      "kind": "exempt",
+      "screens": [],
+      "exemptionType": 1,
+      "proof": "documentation/config/tool path: scripts/web-tests-shards.json; gates pass",
+      "registrant": "rudder613",
+      "date": "2026-12-23",
+      "note": "Documentation, configuration or tooling; no product pixel surface."
     },
     {
       "path": "web/App.tsx",
@@ -14758,7 +14844,7 @@
       "kind": "exempt",
       "screens": [],
       "exemptionType": 1,
-      "proof": "test path executed by the TUI suite and/or the --target web step (app-shell-s2a / workspace-s2c / conversation.web)",
+      "proof": "test path executed by the TUI suite (or the --target web step for *.web.test.tsx): gates + targeted runs pass",
       "registrant": "rudder613",
       "date": "2026-12-23",
       "note": "Test-only assertion change; no product pixel surface."
@@ -14774,6 +14860,16 @@
       "note": "Harness-only wrapper surface; no product pixel surface."
     },
     {
+      "path": "web/src/screens/books/bots-teams.tui.test.tsx",
+      "kind": "exempt",
+      "screens": [],
+      "exemptionType": 1,
+      "proof": "test path executed by the TUI suite (or the --target web step for *.web.test.tsx): gates + targeted runs pass",
+      "registrant": "rudder613",
+      "date": "2026-12-23",
+      "note": "Test-only assertion change; no product pixel surface."
+    },
+    {
       "path": "web/src/screens/books/common.tsx",
       "kind": "visual",
       "screens": [
@@ -14784,10 +14880,10 @@
       "exemptionType": null,
       "before": "shots/before/matrix/workspace-chat-1280-dark-zh.png",
       "after": "shots/after/matrix/workspace-chat-1280-dark-zh.png",
-      "proof": "script-generated before/after screenshots (workspace-chat, settings-home, workspace-chat-pane)",
+      "proof": "script-generated before/after screenshots (workspace route proxy: workspace-chat); root transparency asserted by tests + static audit",
       "registrant": "rudder613",
       "date": "2026-12-23",
-      "note": "Route-root/mask surface aligned to the card page face in this books screen; inner cards/composers keep their fills."
+      "note": "Visual pair is the workspace route proxy (the books pages are not in the capture matrix); this file's root/mask transparency is asserted directly by the TUI/web tests (bots-teams.tui.test.tsx: team-spine/run-spine/run-inspector/team-mobile-bar; workspace-s2c.web.test.tsx) and the static audit, not by the proxy screenshot."
     },
     {
       "path": "web/src/screens/books/groups.tsx",
@@ -14800,10 +14896,10 @@
       "exemptionType": null,
       "before": "shots/before/matrix/workspace-chat-1280-dark-zh.png",
       "after": "shots/after/matrix/workspace-chat-1280-dark-zh.png",
-      "proof": "script-generated before/after screenshots (workspace-chat, settings-home, workspace-chat-pane)",
+      "proof": "script-generated before/after screenshots (workspace route proxy: workspace-chat); root transparency asserted by tests + static audit",
       "registrant": "rudder613",
       "date": "2026-12-23",
-      "note": "Route-root/mask surface aligned to the card page face in this books screen; inner cards/composers keep their fills."
+      "note": "Visual pair is the workspace route proxy (the books pages are not in the capture matrix); this file's root/mask transparency is asserted directly by the TUI/web tests (bots-teams.tui.test.tsx: team-spine/run-spine/run-inspector/team-mobile-bar; workspace-s2c.web.test.tsx) and the static audit, not by the proxy screenshot."
     },
     {
       "path": "web/src/screens/books/run.tsx",
@@ -14816,10 +14912,10 @@
       "exemptionType": null,
       "before": "shots/before/matrix/workspace-chat-1280-dark-zh.png",
       "after": "shots/after/matrix/workspace-chat-1280-dark-zh.png",
-      "proof": "script-generated before/after screenshots (workspace-chat, settings-home, workspace-chat-pane)",
+      "proof": "script-generated before/after screenshots (workspace route proxy: workspace-chat); root transparency asserted by tests + static audit",
       "registrant": "rudder613",
       "date": "2026-12-23",
-      "note": "Route-root/mask surface aligned to the card page face in this books screen; inner cards/composers keep their fills."
+      "note": "Visual pair is the workspace route proxy (the books pages are not in the capture matrix); this file's root/mask transparency is asserted directly by the TUI/web tests (bots-teams.tui.test.tsx: team-spine/run-spine/run-inspector/team-mobile-bar; workspace-s2c.web.test.tsx) and the static audit, not by the proxy screenshot."
     },
     {
       "path": "web/src/screens/books/teams.tsx",
@@ -14832,10 +14928,10 @@
       "exemptionType": null,
       "before": "shots/before/matrix/workspace-chat-1280-dark-zh.png",
       "after": "shots/after/matrix/workspace-chat-1280-dark-zh.png",
-      "proof": "script-generated before/after screenshots (workspace-chat, settings-home, workspace-chat-pane)",
+      "proof": "script-generated before/after screenshots (workspace route proxy: workspace-chat); root transparency asserted by tests + static audit",
       "registrant": "rudder613",
       "date": "2026-12-23",
-      "note": "Route-root/mask surface aligned to the card page face in this books screen; inner cards/composers keep their fills."
+      "note": "Visual pair is the workspace route proxy (the books pages are not in the capture matrix); this file's root/mask transparency is asserted directly by the TUI/web tests (bots-teams.tui.test.tsx: team-spine/run-spine/run-inspector/team-mobile-bar; workspace-s2c.web.test.tsx) and the static audit, not by the proxy screenshot."
     },
     {
       "path": "web/src/screens/conversation.tsx",
@@ -14857,7 +14953,17 @@
       "kind": "exempt",
       "screens": [],
       "exemptionType": 1,
-      "proof": "test path executed by the TUI suite and/or the --target web step (app-shell-s2a / workspace-s2c / conversation.web)",
+      "proof": "test path executed by the TUI suite (or the --target web step for *.web.test.tsx): gates + targeted runs pass",
+      "registrant": "rudder613",
+      "date": "2026-12-23",
+      "note": "Test-only assertion change; no product pixel surface."
+    },
+    {
+      "path": "web/src/screens/open-intelligent.tui.test.tsx",
+      "kind": "exempt",
+      "screens": [],
+      "exemptionType": 1,
+      "proof": "test path executed by the TUI suite (or the --target web step for *.web.test.tsx): gates + targeted runs pass",
       "registrant": "rudder613",
       "date": "2026-12-23",
       "note": "Test-only assertion change; no product pixel surface."
@@ -14886,10 +14992,10 @@
       "exemptionType": null,
       "before": "shots/before/matrix/settings-home-1280-light-zh.png",
       "after": "shots/after/matrix/settings-home-1280-light-zh.png",
-      "proof": "script-generated before/after screenshots (workspace-chat, settings-home)",
+      "proof": "script-generated before/after screenshots (settings route proxy: settings-home); plugins-page root transparency asserted by TUI test + static audit",
       "registrant": "rudder613",
       "date": "2026-12-23",
-      "note": "Plugins route root transparent under the floating card; header hairline and cards keep their fills."
+      "note": "Visual pair is the settings route proxy (the plugins page is not in the capture matrix); the plugins root/header/card surfaces are asserted directly by open-intelligent.tui.test.tsx (plugins-page / plugins-inventory / native-canvas) and the static audit."
     },
     {
       "path": "web/src/screens/session-freeze.harness.tsx",
@@ -14900,6 +15006,16 @@
       "registrant": "rudder613",
       "date": "2026-12-23",
       "note": "Harness-only wrapper surface; no product pixel surface."
+    },
+    {
+      "path": "web/src/screens/settings-ia.tui.test.tsx",
+      "kind": "exempt",
+      "screens": [],
+      "exemptionType": 1,
+      "proof": "test path executed by the TUI suite (or the --target web step for *.web.test.tsx): gates + targeted runs pass",
+      "registrant": "rudder613",
+      "date": "2026-12-23",
+      "note": "Test-only assertion change; no product pixel surface."
     },
     {
       "path": "web/src/screens/settings.tsx",
@@ -14937,7 +15053,7 @@
       "kind": "exempt",
       "screens": [],
       "exemptionType": 1,
-      "proof": "test path executed by the TUI suite and/or the --target web step (app-shell-s2a / workspace-s2c / conversation.web)",
+      "proof": "test path executed by the TUI suite (or the --target web step for *.web.test.tsx): gates + targeted runs pass",
       "registrant": "rudder613",
       "date": "2026-12-23",
       "note": "Test-only assertion change; no product pixel surface."
@@ -14951,10 +15067,10 @@
       "exemptionType": null,
       "before": "shots/before/matrix/workspace-chat-390-light-zh.png",
       "after": "shots/after/matrix/workspace-chat-390-light-zh.png",
-      "proof": "script-generated before/after screenshots (workspace-chat)",
+      "proof": "script-generated before/after screenshots (workspace-chat route proxy: workspace-chat 390); provider surface roots asserted directly by surfaces/roots.tui.test.tsx + static audit",
       "registrant": "rudder613",
       "date": "2026-12-23",
-      "note": "Provider surface root transparent inside the floating card; its own cards/strips keep their fills."
+      "note": "Visual pair is the workspace-chat route proxy (the provider surfaces are reached through the conversation dispatch and may not be captured directly); each root's own background is asserted directly by web/src/surfaces/roots.tui.test.tsx (image-surface / realtime-surface / speech-surface transparent; image-composer / realtime-composer keep their fills) and the static audit."
     },
     {
       "path": "web/src/surfaces/realtime/index.tsx",
@@ -14965,10 +15081,30 @@
       "exemptionType": null,
       "before": "shots/before/matrix/workspace-chat-390-light-zh.png",
       "after": "shots/after/matrix/workspace-chat-390-light-zh.png",
-      "proof": "script-generated before/after screenshots (workspace-chat)",
+      "proof": "script-generated before/after screenshots (workspace-chat route proxy: workspace-chat 390); provider surface roots asserted directly by surfaces/roots.tui.test.tsx + static audit",
       "registrant": "rudder613",
       "date": "2026-12-23",
-      "note": "Provider surface root transparent inside the floating card; its own cards/strips keep their fills."
+      "note": "Visual pair is the workspace-chat route proxy (the provider surfaces are reached through the conversation dispatch and may not be captured directly); each root's own background is asserted directly by web/src/surfaces/roots.tui.test.tsx (image-surface / realtime-surface / speech-surface transparent; image-composer / realtime-composer keep their fills) and the static audit."
+    },
+    {
+      "path": "web/src/surfaces/roots.harness.tsx",
+      "kind": "exempt",
+      "screens": [],
+      "exemptionType": 1,
+      "proof": "TUI harness mounted by web/src/surfaces/roots.tui.test.tsx to assert the three provider surface roots; harness only, no product pixels",
+      "registrant": "rudder613",
+      "date": "2026-12-23",
+      "note": "Harness-only mount for the surface-root assertions."
+    },
+    {
+      "path": "web/src/surfaces/roots.tui.test.tsx",
+      "kind": "exempt",
+      "screens": [],
+      "exemptionType": 1,
+      "proof": "test path executed by the TUI suite (or the --target web step for *.web.test.tsx): gates + targeted runs pass",
+      "registrant": "rudder613",
+      "date": "2026-12-23",
+      "note": "Test-only assertion change; no product pixel surface."
     },
     {
       "path": "web/src/surfaces/speech/index.tsx",
@@ -14979,10 +15115,10 @@
       "exemptionType": null,
       "before": "shots/before/matrix/workspace-chat-390-light-zh.png",
       "after": "shots/after/matrix/workspace-chat-390-light-zh.png",
-      "proof": "script-generated before/after screenshots (workspace-chat)",
+      "proof": "script-generated before/after screenshots (workspace-chat route proxy: workspace-chat 390); provider surface roots asserted directly by surfaces/roots.tui.test.tsx + static audit",
       "registrant": "rudder613",
       "date": "2026-12-23",
-      "note": "Provider surface root transparent inside the floating card; its own cards/strips keep their fills."
+      "note": "Visual pair is the workspace-chat route proxy (the provider surfaces are reached through the conversation dispatch and may not be captured directly); each root's own background is asserted directly by web/src/surfaces/roots.tui.test.tsx (image-surface / realtime-surface / speech-surface transparent; image-composer / realtime-composer keep their fills) and the static audit."
     }
   ],
   "captures": [
