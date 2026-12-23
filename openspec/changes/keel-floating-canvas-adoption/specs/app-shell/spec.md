@@ -65,7 +65,9 @@
 
 路由根面 MUST 让浮层卡片的 `floatingSurface()` 面与 ambient light 在页面内可见：
 直接位于 `FilledContent` 下的路由根面 MUST NOT 保留不透明 `color.background` 覆盖
-卡片（内层卡片、列、输入条与 embed 宿主包装保留自身表面）。窗口 MUST 保持
+卡片。内层卡片、输入条与 embed 宿主包装保留自身表面；内容列的
+`color.sidebar`/`color.panel` 填色仅在卡片圆角裁剪干净且对比度保持 AA 时保留，
+否则退回卡片表面（判定记录在切片证据）。窗口 MUST 保持
 `web/nsh.json` 不透明隐藏标题栏与 `nativeGlass={false}`：MUST NOT 传
 `windowBackdrop="window"`，MUST NOT 声称 Windows 11 Mica 或 macOS vibrancy 生效。
 

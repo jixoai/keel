@@ -62,12 +62,15 @@
       `MessageResponse compact`; `expandedThinking` prune of dead keys not
       required but record memory if segments grow.
 - [ ] A.4 `ToolRow` (`messages.tsx:386`) → sg `Tool` (`ai.tsx:1929`):
-      `title`, `status` (`toolTone`: done→done, failed→error, running→running,
-      denied is not a ChatView state), `description` (`formatArgs` + duration),
-      `input` (`argumentBody`), `output` (`resultText`, MCP indexed text
-      first), localized `inputLabel`/`outputLabel`/`statusLabels` via
-      `conversation.tool.*`, children = `PluginToolRendererSlot` +
-      `McpAppSlot` + waiting text; `defaultOpen` for
+      `title`, `status` (`toolTone`: done→done, failed→error, running→running;
+      `denied` is not a ChatView state), `description` (`formatArgs` +
+      duration), `input` (`argumentBody`), `output` (`resultText`, MCP
+      indexed text first), `inputLabel`/`outputLabel` from
+      `conversation.tool.args`/`.result`, `statusLabels` for
+      running/done/failed requires NEW zh-CN/en locale keys (existing
+      `conversation.tool.*` has no status words and no `denied`; no English
+      defaults may show), children = `PluginToolRendererSlot` + `McpAppSlot`
+      + waiting text (`conversation.tool.waiting`); `defaultOpen` for
       `hasPluginToolRenderer`; `testID=tool-<id>`; record input/output order
       as accepted sg order delta. Keep result text fallback rules (1400
       preview, error tone).
@@ -125,8 +128,9 @@
       matrix 1440/1280/1024/768/390 × light/dark × zh (en chrome states) over
       fixture sessions (发布审批, 并行工具检查, 发布准备周报, 1000 条消息, 空会话),
       states: empty/welcome, running/streaming, thinking, tool group folded/
-      open, family folded/open, tool running/done/failed/denied, plugin/MCP
-      tool child, settled+run summary, error/offline; non-vacuous assertions
+      open, family folded/open, tool running/done/failed (ChatView never
+      emits `denied`), plugin/MCP tool child, settled+run summary,
+      error/offline; non-vacuous assertions
       (component present text + before/after press changes + light≠dark +
       zh≠en where chrome differs), `s3-evidence-template --check` PASS,
       `UNCOVERED=0`, `sourceDirtyAtCapture=[]`, base/codeCommit recorded.
@@ -144,7 +148,7 @@
       evaluated for mode select (not required if `Tabs` contract stays; record
       decision); keep RichEditor/Input, queue card, commands, completion,
       draft restore, touch targets (`conversation.web.test.tsx:476-508`).
-- [ ] B.2 Pending attachment chips (`composer.tsx` ~855) → sg `Tag`
+- [ ] B.2 Pending attachment chips (`composer.tsx:813-833`) → sg `Tag`
       (`solid-ai.tsx:1182`): icon, name, `onRemove` with localized
       `removeLabel`, testID per chip; keep `composer.attachmentsA11y` /
       `composer.attachmentA11y` / `removeAttachmentA11y` labels; no upload

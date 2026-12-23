@@ -51,23 +51,27 @@
       components; no `windowBackdrop`. Acceptance: product routes
       (workspace/settings/plugins/board/teams/records/identity) and `/kit`
       bypass/AuthGate boundaries unchanged.
-- [ ] 1.2 Page surface audit per `design.md` §4: for each route root that
-      paints an opaque `color.background` directly under `FilledContent`
+- [ ] 1.2 Page surface audit per `design.md` §4 and the app-shell spec
+      requirement: every route root painted directly under `FilledContent`
       (`workspace-columns.tsx:214`; `conversation.tsx:558`;
-      `books/common.tsx:488`; `plugins.tsx:1324`; plus each file inspected),
-      decide root transparent vs keep by contrast/visual evidence, keep inner
-      bars/cards/composers and embed wrappers explicit, and record the
-      per-file disposition table in the slice evidence. MUST NOT restyle sg
-      components or pass style overrides to sg.
+      `books/common.tsx:488`; `plugins.tsx:1324`; plus each file inspected)
+      MUST drop its opaque `color.background` so the floating card's
+      `floatingSurface()` face and ambient light show through. Inner
+      bars/cards/composers/columns and embed-host wrappers keep their own
+      surfaces; record the per-file disposition table (changed `file:line` +
+      before/after) in the slice evidence. MUST NOT restyle sg components or
+      pass style overrides to sg.
 - [ ] 1.3 Confirm `workspace-columns.tsx` root/column surfaces under the card
-      (design §3.4): transparent page root with `color.sidebar`/`color.panel`
-      column fills if the card rim/corners clip cleanly and contrast stays AA,
-      or the documented alternative; verify the card's 18 pt corners are not
-      squared off by an inner fill. Evidence: light/dark screenshots at
-      1440/1280 and 390.
+      (design §3.4): the page root (`:214`) MUST be transparent; the
+      `color.sidebar`/`color.panel` column fills (`:240,290`) stay only if the
+      card rim/corners clip cleanly and contrast remains AA, otherwise drop
+      them to the card surface with the existing hairlines (record which in
+      the slice evidence); verify the card's 18 pt corners are not squared
+      off by an inner fill. Evidence: light/dark screenshots at 1440/1280 and
+      390.
 - [ ] 1.4 Verify card geometry at 1440/1280/1024/768/390: `native-chrome` and
       `native-canvas` present, `native-content` present, no
-      `native-shell-scroll`; `native-canvas` x≈204/w≈1212 (1440), ≈204/1064
+      `native-shell-scroll`; `native-canvas` x≈204/w≈1224 (1440), ≈204/1064
       (1280), ≈204/808 (1024), ≈200/560 (768), 8/374 (390); corners 18; card
       `overflow: hidden`; no horizontal overflow at 390; inner columns keep
       their own scroll (`work-navigation-scroll`, `conversation-list`,
@@ -174,7 +178,12 @@
       diff (`git diff base..head`), `UNCOVERED=0`, `sourceDirtyAtCapture=[]`,
       `codeCommit`/`base` recorded; `node scripts/s3-evidence-template.mjs
       --check` PASS on each final slice head; evidence excluded from changed
-      files per its own definition.
+      files per its own definition. The evidence matrix MUST also carry a
+      window-drag row (#602): the two `TitleBar` panes stay `window_drag`
+      across 1440/1280/1024/768/390 and a press on a header control resolves
+      as `has_press` (never swallowed as window drag), via native run or
+      static capture audit; if #603 blocks the native press check, record the
+      known blocker instead of claiming pass.
 - [ ] 5.2 Gate transcript in the slice report: `nsh check` (`web`, `web/kit`,
       `apple`), `nsh test --target tui`, `nsh test --target web` suites,
       `solid-glass-imports`, `sg-no-style-override`, `kit-disposition`,

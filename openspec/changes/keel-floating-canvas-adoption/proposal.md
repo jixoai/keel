@@ -73,7 +73,7 @@ the page and status row move inside `FloatingCard` (`:1079-1093`;
 
 ### 2. Settings `secondaryNav` stays native secondary nav, inside the card
 
-`secondaryNav` (`settings-secondary-nav.ts:29-59`, passed only on
+`secondaryNav` (`settings-secondary-nav.ts:29-50`, passed only on
 `app.route()==="settings"` at `web/App.tsx:701-705`) is a `NativeShell` option;
 sg already supports it in the floating branch: `FloatingCard`'s `leading` slot
 mounts `secondaryPanel` inside the card, drops its own fill and keeps a hairline
@@ -122,7 +122,7 @@ update the affected tests/evidence accordingly.
 keep `contentMode="fill"`, `nativeGlass={false}`, labels, status slots,
 appearance settings and `?mode=shell` untouched (`ComponentsPreview.tsx:187-198`).
 The status dock now sits inside the card (sg `StatusDock` overlay,
-`layout.tsx:654-705`); the existing inner Scroll bottom padding
+`layout.tsx:699-710`); the existing inner Scroll bottom padding
 (`KitGallery.tsx:461`) and preview Scroll bottom padding
 (`ComponentsPreview.tsx:166`) MUST be re-checked against the dock-inside-card
 geometry. No `floatingPanels` on either.
@@ -136,9 +136,10 @@ root cover the card's `floatingSurface()` tint and ambient light inside the card
 `books/common.tsx:488`, `plugins.tsx:1324`, `ComponentsPreview.tsx:157`,
 `preview/components-canvas.tsx:756,810`, and similar route roots listed in
 Design §4. The slice MUST audit every route mounted under the product shell and
-both gallery hosts, and where a Keel root fill covers the card it MUST become
-transparent/let the card surface show (inner cards, rows, columns and inputs
-keep their own surfaces). This is Keel content reading its own tokens; it MUST
+both gallery hosts: every route root painted directly under `FilledContent`
+MUST become transparent so the card surface shows (inner cards, rows, columns
+and inputs keep their own surfaces; the `color.sidebar`/`color.panel` column
+fills stay only if corners clip cleanly and contrast stays AA). This is Keel content reading its own tokens; it MUST
 NOT restyle an sg component or pass style overrides to sg. Harness and embed
 mounts that rely on a page root fill (e.g. `KeelHarnessChatView` in a host
 window) MUST keep an explicit surface at their host wrapper.

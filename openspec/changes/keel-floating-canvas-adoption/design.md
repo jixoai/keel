@@ -32,7 +32,7 @@ baseline. This is design only; slice 1 updates the anchors and the spec delta.
   `testID="native-canvas"`, `contentTestID="native-content"`,
   `bottomTestID="native-panel-bottom"`, `rightTestID="native-panel-right"`
   (`native-shell.tsx:1080-1092`); `AppShell` passes `sg-shell-canvas` and
-  `sg-shell-panel-*` (`layout.tsx:736-746`).
+  `sg-shell-panel-*` (`layout.tsx:741-752`).
 - `useFloatingPanels` (`shell-core.tsx:459-466`): panels exist only when
   `floating && platform.desktop && windowSize().width >= collapseBelow`
   (default 1100). sg tests pin that a web host is never a desktop
@@ -53,7 +53,7 @@ baseline. This is design only; slice 1 updates the anchors and the spec delta.
 
 - `web/App.tsx:683-726` `ProductShell`: `NativeShell` with `contentMode="fill"`
   (`:700`), `secondaryNav` only for settings (`:701-705`, from
-  `settings-secondary-nav.ts:29-59`), `nativeGlass={false}` (`:714`),
+  `settings-secondary-nav.ts:29-50`), `nativeGlass={false}` (`:714`),
   `mobileNav` (`:715`), `mobileNavMax` (`:716`), `forceMobile={singleColumn() ?
   true : undefined}` (`:717`), `defaultCollapsed` (`:718`), `appearanceToggle`
   (`:719`), `headerMeta`/`headerActions`/`toolbarLeading` (`:696-698`). No
@@ -91,7 +91,7 @@ baseline. This is design only; slice 1 updates the anchors and the spec delta.
   panel-shaped body.
 - Settings: `SettingsFrame` (`settings-frame.tsx:81-426`) is the content inside
   the settings route with its own breadcrumb, section tabs and reading column;
-  `settings-secondary-nav.ts:29-59` builds the six groups as
+  `settings-secondary-nav.ts:29-50` builds the six groups as
   `NativeShellSecondaryNav` (no `detail`, icon + title, accessibility label
   `settings.title`).
 - `web/nsh.json:8-14`: opaque window, `titleBar: { style: "hidden", height: 44,
@@ -100,8 +100,8 @@ baseline. This is design only; slice 1 updates the anchors and the spec delta.
   this opaque window and records native material as unverified residual.
 - Tests that assert shell structure/geometry today:
   - `web/src/screens/app-shell-s2a.tui.test.tsx`: fill on all routes
-    (`:132-157`), opaque sidebar/root (`:112-128`), 1440 workspace shell slots
-    and side-pane toggle (`:215-232`), 390 no side-pane toggle (`:233-260`),
+    (`:132-157`), opaque sidebar/root (`:112-128`), 1280 workspace shell slots
+    and side-pane toggle (`:197-231`), 390 no side-pane toggle (`:233-260`),
     `/kit` bypass/AuthGate (`:31-61`), 768 desktop vs 390 phone (`:85-106`).
   - `web/src/screens/workspace-s2c.web.test.tsx`: 1280 fill only, split, main
     width (`:43-58`), 768 fill = 576 px with 192 px rail (`:62-77`), stored
@@ -115,7 +115,7 @@ baseline. This is design only; slice 1 updates the anchors and the spec delta.
     header/viewport/dock vertical relations throughout (`:102-135`, `:331-345`).
   - `web/kit/KitGallery.test.tsx:13-56`: one `sg-shell`, `sg-shell-fill`
     present, `sg-shell-scroll` absent, `kit-gallery-scroll` present, one
-    inventory count in the dock; `web/kit/ComponentsPreviewShell.test.tsx:19-58`:
+    inventory count in the dock; `web/kit/ComponentsPreviewShell.test.tsx:19-50`:
     same for default and `?mode=canvas`, rail sections switch.
   - `web/src/screens/settings-ia.tui.test.tsx:60-220`: `native-secondary-nav`
     present at desktop widths, content width ≤ 392.5 at phone (`:141-144`),
@@ -189,22 +189,21 @@ Audit consequences to resolve in the behaviour slices:
    (`:241-242,291-292`). Inside the floating card these full-height side fills
    reach the card's rounded clip edge and conflict with the card's elevation
    language (no divider lines between chrome and card: `INTEGRATION.md:463-464`).
-   Decide in slice 1 whether the content columns keep their token fills inside
-   the card (readable, but a second surface inside the card) or the page root
-   becomes transparent and the list/pane columns use the card surface with
-   their existing hairlines. Either way the decision is Keel content style, not
-   an sg component override; evidence must show the card corners are not
-   squared off by an opaque inner column fill. Recommended: let the card
-   surface show through at the page root (`workspace-columns.tsx:214`),
-   keep `color.sidebar`/`color.panel` only if the columns' contrast remains
-   AA and the card corners clip cleanly (the card has `overflow: hidden`
-   (`shell-core.tsx:581`), so corners are clipped but the fill hides the card
-   rim); preferred is transparent root + hairline borders + inner surfaces as
-   today, verified in light/dark screenshots.
+   The page root MUST be transparent at every route root
+   (`workspace-columns.tsx:214` and the routes in §4) so the card's
+   `floatingSurface()` face and ambient light show through the page; the
+   content columns keep their `color.sidebar`/`color.panel` token fills
+   (`:240,290`) only if the card corners clip cleanly and contrast remains AA,
+   otherwise they fall back to the card surface with their existing hairlines
+   (record the chosen form per file in slice 1 evidence). Either way it is
+   Keel content style, not an sg component override; the card has
+   `overflow: hidden` (`shell-core.tsx:581`), so inner fills are clipped by
+   the card corners but must not hide the card rim; verify in light/dark
+   screenshots.
 5. **Bottom dock / status bar inside the card.** Gallery/preview inner Scrolls
    already reserve `DOCK_HEIGHT + DOCK_RAMP_HEIGHT` at the bottom
    (`KitGallery.tsx:461`, `ComponentsPreview.tsx:166`). In floating mode the
-   dock is inside the card (`layout.tsx:698-705`) and the ramp overlays the
+   dock is inside the card (`layout.tsx:698-710`) and the ramp overlays the
    scroll; verify the last row is not hidden at 1440 and at 390 where the dock
    is hidden? (sg `StatusDock` has no phone branch; check the 390 evidence and
    adjust only if a real overlap is measured — not by overriding sg styles).
@@ -225,14 +224,14 @@ card's `floatingSurface()` tint and ambient light inside the card. Audit list
 
 | File | Lines | Surface | Proposed action |
 | --- | --- | --- | --- |
-| `web/src/screens/workspace-columns.tsx` | 214, 240, 267, 290, 327 | root `background`; list `sidebar`; main `background`; pane `panel` | Slice 1 decision per §3.4; root transparent or kept with evidence |
+| `web/src/screens/workspace-columns.tsx` | 214, 240, 267, 290, 327 | root `background`; list `sidebar`; main `background`; pane `panel` | root (`:214`) transparent mandatory; column fills (`:240,290`) per §3.4 clip/contrast check; inner main (`:267,327`) surfaces audited |
 | `web/src/screens/conversation.tsx` | 558 | panel root `background` | transparent inside card (column content has its own surfaces); keep embed/host wrapper explicit |
-| `web/src/screens/books/common.tsx` | 488 | `object-spine` `background` | transparent (inner sections carry surfaces) or keep if needed for its width band; verify at 1440/390 |
+| `web/src/screens/books/common.tsx` | 488 | `object-spine` `background` | route root: transparent (inner sections carry surfaces); verify at 1440/390 |
 | `web/src/screens/plugins.tsx` | 1324 | `plugins-page` root `background` | transparent; verify header band border still reads |
 | `web/src/screens/board/task.tsx` | 625 | `board-composer` `background` | keep: it is an inner composer bar with a top border, not a full-page root |
 | `web/src/screens/settings*.tsx` | none at root (`SettingsFrame` has no root fill) | — | no change |
 | `web/kit/ComponentsPreview.tsx` | 157 | default review content root `background` | transparent inside the floating card; preview cards keep their fills |
-| `web/kit/preview/components-canvas.tsx` | 756, 810, 520, 906 | `canvas-root` and `canvas-viewport` `background`; cards | canvas is its own tool surface; verify it meets the card edge cleanly (it should stay a canvas fill) |
+| `web/kit/preview/components-canvas.tsx` | 756, 810, 520, 906 | `canvas-root` and `canvas-viewport` `background`; cards | canvas is a tool surface, not a route root: it may keep its own fill; verify it meets the card edge cleanly and corners are clipped |
 | `web/kit/KitGallery.tsx` | none (Scroll content only) | — | no change |
 | `web/src/screens/books/groups.tsx`, `books/run.tsx`, `books/teams.tsx`, `books/bots.tsx`, `board/page.tsx` | `groups.tsx:739`, `run.tsx:791,1107,1581`, `teams.tsx:741`, `board/task.tsx` above | inner panels/composers, not route roots | inspect each in slice 1; keep inner bars, make only route roots transparent |
 
@@ -269,10 +268,11 @@ Behavior slices (see tasks):
   switch content; workspace columns and right pane still mount inside
   `native-canvas`; `AuthGate` and `/kit` bypass unchanged; theme toggle
   light/dark keeps card.
-- **Web (`nsh test --target web`)**: card inset/geometry (1440 x≈204/w≈1212+,
+- **Web (`nsh test --target web`)**: card inset/geometry (1440 x≈204/w≈1224,
   1280 x≈204/w≈1064, 1024 w≈808, 768 x≈200/w≈560, 390 x=8/w=374), card corners 18,
   card `overflow: hidden`, no horizontal overflow at 390, 768 columns fit the
-  card (list ≥230, main = 320), 1280 right pane policy per slice decision, 390
+  card (list ≈238, main = 320) and route roots transparent so the card face
+  shows, 1280 right pane policy per slice decision, 390
   header/viewport aligned to card content width, gallery/preview inner Scroll
   bottom clearance vs dock, canvas viewport bounded.
 - **`nsh check`** in `web`, `web/kit`, `web/kit/preview/canvas/apple`.
@@ -332,12 +332,15 @@ Behavior slices (see tasks):
 ## 8. Residuals and open questions
 
 1. **Right-pane policy** (§3.1): recommended card-content-aware gate + 480
-   floor; exact threshold (e.g. card width ≥ ~1286 for 300 px stored pane, or
+   floor; exact threshold (e.g. window ≥ ≈1294 for a 300 px stored pane, or
    clamp stored pane width into the remaining room instead of closing) is an
    implementation choice in slice 3 with tests; Owner confirmation is not
    needed unless the slice changes the reading floor or pane defaults.
-2. **Column surfaces inside the card** (§3.4): transparent root vs token
-   column fills; decide by contrast/visual evidence, no sg override.
+2. **Column surfaces inside the card** (§3.4): route roots MUST be
+   transparent (spec normative); the `color.sidebar`/`color.panel` column
+   fills stay only if corners clip cleanly and contrast stays AA, else fall
+   back to the card surface; decided by slice 1 contrast/visual evidence, no
+   sg override.
 3. **Mica** (§2, §5): out of scope; a future change would need opaque framed
    `<Window backdrop="window">`, `windowBackdrop="window"`, Windows native
    verification and a spec update. Recorded residual, not claimed.

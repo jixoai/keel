@@ -94,10 +94,12 @@ evidence, and records the dependency on #601 and merge order against #602/#603.
   `reasoning-${turnId}-${segmentId}`; the body stays `MessageResponse
   compact`. No `duration` seconds double-format when `durationLabel` is given.
 - **Tool work (adapt):** `ToolRow` → sg `Tool` (`ai.tsx:1929`, props
-  `:1908-1928`): `title`, `status` (`running`/`done`/`error`/`denied` from
-  `toolTone`), `description` (`formatArgs` + duration), `input`/`output`
-  (`argumentBody` / `resultText`), localized `inputLabel`/`outputLabel`/
-  `statusLabels` from the existing `conversation.tool.*` keys, and
+  `:1908-1926`): `title`, `status` (`running`/`done`/`error` from `toolTone`;
+  ChatView has no `denied` tool state), `description` (`formatArgs` +
+  duration), `input`/`output` (`argumentBody` / `resultText`),
+  `inputLabel`/`outputLabel` from `conversation.tool.args`/`.result`,
+  `statusLabels` for running/done/failed requires **new** zh-CN/en locale keys
+  (existing `conversation.tool.*` has no status words and no `denied`), and
   `PluginToolRendererSlot` + `McpAppSlot` + waiting text in `children`
   (`Tool` renders input, output, then children; the result-first/args-second
   order becomes input/output — recorded as an accepted visual delta).
@@ -210,7 +212,7 @@ Every slice ships script-generated before/after evidence bound to its real
 diff (`s3-evidence-template --check`, `UNCOVERED=0`,
 `sourceDirtyAtCapture=[]`), matrix light/dark × locale zh/en × viewports
 1440/1280/1024/768/390 across states: empty/welcome, running/streaming,
-thinking, tool (group folded/open, family, failed/denied, plugin/MCP child),
+thinking, tool (group folded/open, family, running/done/failed; ChatView has no `denied`, plugin/MCP child),
 approval (open/paused/sensitive/batch/answered/timeout/readonly),
 settled/run summary, error/offline, attachments. TUI + web tests
 (`nsh test --target tui`, `nsh test --target web`, `nsh check`), kit gates
