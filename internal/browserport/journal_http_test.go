@@ -4,7 +4,7 @@ package browserport
 // keel-browser-port, design §1/§5). The route shares the command wire's
 // loopback check, per-process bearer secret and host-signed keel.invocation
 // envelope; a row is released only when the verified five-field binding matches
-// the stored row. Every read is audited (identifiers only), and an audit
+// the stored row. Every read is audited (identifiers and opaque refs only), and an audit
 // failure withholds the row.
 
 import (
@@ -80,9 +80,14 @@ func newJournalHTTPFixture(t *testing.T, withJournal bool) journalHTTPFixture {
 
 func (f journalHTTPFixture) envelopeHeader(t *testing.T) string {
 	t.Helper()
+	return f.envelopeForToolCall(t, "tool-call-1")
+}
+
+func (f journalHTTPFixture) envelopeForToolCall(t *testing.T, toolCallID string) string {
+	t.Helper()
 	envelope, err := f.signer.Sign(context.Background(), plugincontext.Principal{
 		TenantID: "tenant-a", BotID: "bot-1", AccountID: "account-1",
-		SessionID: "session-1", ToolCallID: "tool-call-1",
+		SessionID: "session-1", ToolCallID: toolCallID,
 		Permissions: []string{"browser.use"},
 	}, plugincontext.Audience{PluginID: "lens", Tool: "browser"})
 	if err != nil {
@@ -93,6 +98,41 @@ func (f journalHTTPFixture) envelopeHeader(t *testing.T) string {
 		t.Fatalf("marshal envelope: %v", err)
 	}
 	return string(raw)
+}
+
+func (f journalHTTPFixture) postCommand(t *testing.T, requestID string, command Command, leaseID, rawEnvelope string, args map[string]any) *httptest.ResponseRecorder {
+	t.Helper()
+	wrapper, err := json.Marshal(map[string]json.RawMessage{
+		plugincontext.EnvelopeKey: json.RawMessage(rawEnvelope),
+	})
+	if err != nil {
+		t.Fatalf("wrapper: %v", err)
+	}
+	body, err := json.Marshal(struct {
+		V          int             `json:"v"`
+		RequestID  string          `json:"requestId"`
+		Command    string          `json:"command"`
+		LeaseID    string          `json:"leaseId"`
+		AccountRef string          `json:"accountRef"`
+		ProfileRef string          `json:"profileRef"`
+		DeadlineMs int             `json:"deadlineMs"`
+		Invocation json.RawMessage `json:"invocation"`
+		Args       map[string]any  `json:"args"`
+	}{
+		V: 1, RequestID: requestID, Command: string(command), LeaseID: leaseID,
+		AccountRef: "acct-alpha", ProfileRef: "profile-alpha", DeadlineMs: 30000,
+		Invocation: wrapper, Args: args,
+	})
+	if err != nil {
+		t.Fatalf("marshal command: %v", err)
+	}
+	req := httptest.NewRequest(http.MethodPost, WirePath, strings.NewReader(string(body)))
+	req.Host = "127.0.0.1:13750"
+	req.RemoteAddr = "127.0.0.1:54321"
+	req.Header.Set("Authorization", "Bearer "+f.secret)
+	recorder := httptest.NewRecorder()
+	f.wire.ServeHTTP(recorder, req)
+	return recorder
 }
 
 func (f journalHTTPFixture) recordEntry(t *testing.T) JournalEntry {
@@ -156,11 +196,12 @@ func TestJournalHTTPCallerReadsOwnRow(t *testing.T) {
 	if response.V != WireVersion || response.Journal.JournalID != entry.JournalID ||
 		response.Journal.TenantID != "tenant-a" || response.Journal.BotID != "bot-1" ||
 		response.Journal.ToolCallID != "tool-call-1" ||
+		response.Journal.AccountRef != "acct-alpha" || response.Journal.ProfileRef != "profile-alpha" ||
 		response.Journal.HTMLSHA256 != strings.Repeat("a", 64) {
 		t.Fatalf("journal response = %+v", response)
 	}
-	// The response is identifiers/hashes only: no page body, form value, ref or
-	// credential.
+	// The response carries identifiers, the opaque accountRef/profileRef and
+	// evidence hashes only: no page body, form value, blob ref or credential.
 	body := recorder.Body.String()
 	for _, forbidden := range []string{"secret page", "hunter2", "blob:", "tok-live", "Bearer", "<html>"} {
 		if strings.Contains(body, forbidden) {
@@ -201,14 +242,18 @@ func TestJournalHTTPRequiresSecretAndEnvelope(t *testing.T) {
 			t.Fatalf("%s envelope: status %d: %s", name, recorder.Code, recorder.Body.String())
 		}
 	}
-	// A wrong secret must not consume the one-time envelope: reusing the same
-	// envelope with the real secret still succeeds.
+	// A wrong secret must not consume anything: reusing the same envelope with
+	// the real secret still succeeds.
 	if recorder := fixture.do(t, http.MethodGet, path, fixture.secret, valid, "", ""); recorder.Code != http.StatusOK {
-		t.Fatalf("read with the unconsumed envelope: status %d: %s", recorder.Code, recorder.Body.String())
+		t.Fatalf("read with the real secret: status %d: %s", recorder.Code, recorder.Body.String())
 	}
-	// The same envelope cannot be replayed on the journal route.
-	if recorder := fixture.do(t, http.MethodGet, path, fixture.secret, valid, "", ""); recorder.Code != http.StatusUnauthorized {
-		t.Fatalf("replayed envelope: status %d: %s", recorder.Code, recorder.Body.String())
+	// The journal read is idempotent on its authority factors: it verifies the
+	// envelope read-only without consuming the nonce, so the sidecar can read a
+	// journalId produced by its command POST with the same trusted tool-call
+	// envelope (TestJournalHTTPCommandThenJournalReadSameEnvelope proves that
+	// exact order).
+	if recorder := fixture.do(t, http.MethodGet, path, fixture.secret, valid, "", ""); recorder.Code != http.StatusOK {
+		t.Fatalf("repeated read with the same envelope: status %d: %s", recorder.Code, recorder.Body.String())
 	}
 }
 
@@ -299,51 +344,89 @@ func TestJournalHTTPLoopbackMethodAndPathContract(t *testing.T) {
 	}
 }
 
-func TestJournalHTTPSingleUseAcrossCommandAndJournal(t *testing.T) {
+// TestJournalHTTPCommandThenJournalReadSameEnvelope proves the real sidecar
+// flow: one trusted tool call signs one envelope, its command POST returns
+// unknown_outcome with a journalId (consuming the nonce), and the follow-up
+// journal GET with that same envelope still reads the row. Replaying the
+// command POST with the consumed envelope stays refused, and a mismatched
+// binding stays not_found.
+func TestJournalHTTPCommandThenJournalReadSameEnvelope(t *testing.T) {
 	fixture := newJournalHTTPFixture(t, true)
-	entry := fixture.recordEntry(t)
-	// The journal read consumes the envelope; a command using the same envelope
-	// must be refused.
-	envelope, err := fixture.signer.Sign(context.Background(), plugincontext.Principal{
-		TenantID: "tenant-a", BotID: "bot-1", AccountID: "account-1",
-		SessionID: "session-1", ToolCallID: "tool-call-1",
-		Permissions: []string{"browser.use"},
-	}, plugincontext.Audience{PluginID: "lens", Tool: "browser"})
-	if err != nil {
-		t.Fatalf("sign: %v", err)
+
+	// A prior tool call opened a lease on the pay page.
+	openEnvelope := fixture.envelopeForToolCall(t, "tool-call-open")
+	openRecorder := fixture.postCommand(t, "req-open", CommandOpen, "", openEnvelope, map[string]any{
+		"url": "https://mock.example/pay",
+	})
+	if openRecorder.Code != http.StatusOK {
+		t.Fatalf("open status %d: %s", openRecorder.Code, openRecorder.Body.String())
 	}
-	raw, err := plugincontext.MarshalEnvelope(envelope)
-	if err != nil {
-		t.Fatalf("marshal: %v", err)
+	var openResult wireResponse
+	if err := json.Unmarshal(openRecorder.Body.Bytes(), &openResult); err != nil {
+		t.Fatalf("decode open: %v", err)
 	}
-	if recorder := fixture.do(t, http.MethodGet, WireJournalPrefix+entry.JournalID, fixture.secret, string(raw), "", ""); recorder.Code != http.StatusOK {
-		t.Fatalf("journal read: status %d: %s", recorder.Code, recorder.Body.String())
+	if openResult.Outcome != OutcomeOK || openResult.LeaseID == "" {
+		t.Fatalf("open result = %+v", openResult.Result)
 	}
-	wrapper, err := json.Marshal(map[string]json.RawMessage{plugincontext.EnvelopeKey: raw})
-	if err != nil {
-		t.Fatalf("wrapper: %v", err)
+
+	// The trusted tool call under test signs one envelope and sends the
+	// side-effecting click that returns unknown_outcome + journalId.
+	clickEnvelope := fixture.envelopeForToolCall(t, "tool-call-1")
+	clickRecorder := fixture.postCommand(t, "req-click", CommandClick, openResult.LeaseID, clickEnvelope,
+		map[string]any{"selector": "#pay"})
+	if clickRecorder.Code != http.StatusOK {
+		t.Fatalf("click status %d: %s", clickRecorder.Code, clickRecorder.Body.String())
 	}
-	body, err := json.Marshal(struct {
-		V          int             `json:"v"`
-		RequestID  string          `json:"requestId"`
-		Command    string          `json:"command"`
-		AccountRef string          `json:"accountRef"`
-		ProfileRef string          `json:"profileRef"`
-		Invocation json.RawMessage `json:"invocation"`
-		Args       map[string]any  `json:"args"`
-	}{V: 1, RequestID: "req-replay", Command: "open", AccountRef: "acct-alpha", ProfileRef: "profile-alpha",
-		Invocation: wrapper, Args: map[string]any{"url": "https://mock.example/dashboard"}})
-	if err != nil {
-		t.Fatalf("marshal command: %v", err)
+	var clickResult wireResponse
+	if err := json.Unmarshal(clickRecorder.Body.Bytes(), &clickResult); err != nil {
+		t.Fatalf("decode click: %v", err)
 	}
-	req := httptest.NewRequest(http.MethodPost, WirePath, strings.NewReader(string(body)))
-	req.Host = "127.0.0.1:13750"
-	req.RemoteAddr = "127.0.0.1:54321"
-	req.Header.Set("Authorization", "Bearer "+fixture.secret)
-	recorder := httptest.NewRecorder()
-	fixture.wire.ServeHTTP(recorder, req)
-	if recorder.Code != http.StatusUnauthorized {
-		t.Fatalf("replayed envelope on command route: status %d: %s", recorder.Code, recorder.Body.String())
+	if clickResult.Outcome != OutcomeUnknownOutcome || clickResult.JournalID == "" {
+		t.Fatalf("click result = %+v", clickResult.Result)
+	}
+
+	// The same tool call now reads the journalId it just produced, reusing the
+	// envelope whose nonce the command POST consumed.
+	readRecorder := fixture.do(t, http.MethodGet, WireJournalPrefix+clickResult.JournalID,
+		fixture.secret, clickEnvelope, "", "")
+	if readRecorder.Code != http.StatusOK {
+		t.Fatalf("journal read after command: status %d: %s", readRecorder.Code, readRecorder.Body.String())
+	}
+	var response journalHTTPResponse
+	if err := json.Unmarshal(readRecorder.Body.Bytes(), &response); err != nil {
+		t.Fatalf("decode journal: %v (%s)", err, readRecorder.Body.String())
+	}
+	if response.V != WireVersion || response.Journal.JournalID != clickResult.JournalID ||
+		response.Journal.TenantID != "tenant-a" || response.Journal.BotID != "bot-1" ||
+		response.Journal.ToolCallID != "tool-call-1" || response.Journal.Command != CommandClick ||
+		response.Journal.Outcome != OutcomeUnknownOutcome ||
+		response.Journal.AccountRef != "acct-alpha" || response.Journal.ProfileRef != "profile-alpha" {
+		t.Fatalf("journal response = %+v", response)
+	}
+	for _, forbidden := range []string{"secret page", "hunter2", "blob:", "tok-live", "Bearer", "<html>", "Confirm payment"} {
+		if strings.Contains(readRecorder.Body.String(), forbidden) {
+			t.Fatalf("journal response leaked %q: %s", forbidden, readRecorder.Body.String())
+		}
+	}
+
+	// The command POST stays single-use: replaying it with the consumed envelope
+	// is refused, even after the idempotent read succeeded.
+	replay := fixture.postCommand(t, "req-replay", CommandClick, openResult.LeaseID, clickEnvelope,
+		map[string]any{"selector": "#pay"})
+	if replay.Code != http.StatusUnauthorized {
+		t.Fatalf("replayed command POST: status %d: %s", replay.Code, replay.Body.String())
+	}
+
+	// A different tool-call binding with the same tenant/Bot/account/session is
+	// still refused and releases no row content.
+	foreignEnvelope := fixture.envelopeForToolCall(t, "tool-call-other")
+	foreignRead := fixture.do(t, http.MethodGet, WireJournalPrefix+clickResult.JournalID,
+		fixture.secret, foreignEnvelope, "", "")
+	if foreignRead.Code != http.StatusNotFound {
+		t.Fatalf("foreign binding read: status %d: %s", foreignRead.Code, foreignRead.Body.String())
+	}
+	if strings.Contains(foreignRead.Body.String(), clickResult.JournalID) {
+		t.Fatalf("foreign read leaked journal content: %s", foreignRead.Body.String())
 	}
 }
 

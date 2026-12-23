@@ -107,7 +107,11 @@ func (w *Wire) ServeJournalHTTP(rw http.ResponseWriter, r *http.Request) {
 }
 
 // authenticateJournalHeader verifies the header-carried envelope through the
-// same wire authentication path (signature, expiry, audience, nonce, Bot id).
+// read-only wire authentication path: structure, signature, expiry, audience,
+// permissions and the Bot-owned five-field binding, without consuming the
+// nonce. The sidecar's command POST consumed the nonce for this invocation, so
+// requiring liveness here would make the row it just journalled unreadable; the
+// command route itself stays single-use.
 func (w *Wire) authenticateJournalHeader(r *http.Request) (Invocation, *Error, int) {
 	values := r.Header.Values(WireInvocationHeader)
 	if len(values) != 1 {
@@ -121,7 +125,7 @@ func (w *Wire) authenticateJournalHeader(r *http.Request) (Invocation, *Error, i
 	if err != nil {
 		return Invocation{}, &Error{Code: CodePolicyDenied, Message: "the invocation envelope is malformed"}, http.StatusUnauthorized
 	}
-	return w.authenticate(wireRequest{Invocation: wrapper})
+	return w.authenticateReadOnly(wireRequest{Invocation: wrapper})
 }
 
 func (w *Wire) executorJournal() *Journal {

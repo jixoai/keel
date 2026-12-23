@@ -172,8 +172,14 @@
       when it cannot.
       Evidence: `internal/browserport/journal_http.go` (`WireJournalPrefix`,
       `WireInvocationHeader`, `Wire.ServeJournalHTTP`, header-envelope verification through
-      the same wire verifier, `ForCaller` call, error mapping not_found/invalid_request/
-      adapter_unavailable), `cmd/keel/browser_port.go` (`browserPortRoute` GET journal
+      the read-only wire authentication path (`VerifyReadOnly`: structure, signature,
+      expiry, audience, permissions, Bot id and the five-field binding without consuming or
+      requiring nonce liveness so a sidecar can read the row its own command just
+      journalled; the command POST keeps `VerifyAndConsume` and refuses replay),
+      `ForCaller` call, error mapping not_found/invalid_request/
+      adapter_unavailable), `internal/browserport/wire.go` (`authenticateReadOnly`),
+      `internal/plugincontext/verify.go` (`VerifyReadOnly`/`verifyFactors` shared factor
+      checks), `cmd/keel/browser_port.go` (`browserPortRoute` GET journal
       arm, `browserJournalHandler`), `cmd/keel/auth.go` edge bypass (existing
       `browserPortRoute` branch covers both routes) and `cmd/keel/serve.go` mounts the
       journal handler beside the command wire; `internal/harnessapi/browser_port_journal.go`
@@ -184,8 +190,11 @@
       SQLite `ErrNoTenant` to `ErrJournalNotFound` for foreign tenants
       (`storeadapter/storeadapter.go`). Tests: `internal/browserport/journal_http_test.go`
       (secret/envelope/loopback/method/path contract, binding mismatch fail-closed,
-      single-use across command+journal, identifiers-only audit rows, audit/journal
-      failure, error mapping), `cmd/keel/browser_port_journal_test.go` (edge bypass on/off,
+      command POST → journal GET with the same envelope (the real sidecar flow; exact
+      `unknown_outcome` journalId read), command POST replay still refused, opaque
+      `accountRef`/`profileRef` present and identifiers-only audit rows, audit/journal
+      failure, error mapping), `internal/plugincontext/envelope_test.go` (`VerifyReadOnly`
+      factor checks and non-consumption), `cmd/keel/browser_port_journal_test.go` (edge bypass on/off,
       wrong binding/factors, loopback, route scope) and
       `internal/harnessapi/browser_port_journal_test.go` (operator credential, tenant
       scoping, audit rows, unwired fail-closed, SQLite round-trip). Docs updated

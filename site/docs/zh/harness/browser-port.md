@@ -24,8 +24,8 @@ Authorization: Bearer <KEEL_BROWSER_PORT_SECRET>
 Content-Type: application/json
 ```
 
-- **仅 loopback。** `Host` 头与传输层对端都必须是 loopback；空值或非 loopback 值在读取 secret 之前就被拒绝（`internal/browserport/wire.go:338`）。
-- **有界。** 请求体上限 1 MiB，`deadlineMs` 限定在 1–300 秒（默认 30 秒）（`internal/browserport/wire.go:32`, `internal/browserport/wire.go:33`、`internal/browserport/wire.go:376`）。
+- **仅 loopback。** `Host` 头与传输层对端都必须是 loopback；空值或非 loopback 值在读取 secret 之前就被拒绝（`internal/browserport/wire.go:358`）。
+- **有界。** 请求体上限 1 MiB，`deadlineMs` 限定在 1–300 秒（默认 30 秒）（`internal/browserport/wire.go:32`, `internal/browserport/wire.go:33`、`internal/browserport/wire.go:396`）。
 - **严格 JSON。** 未知字段、错误的 `v`、该命令不允许的参数、畸形请求体都是 `invalid_request`；校验阶段不会运行任何 adapter。
 - **只有一种请求形状。** 不存在第二套进程内形状：wire 把 JSON 直接映射到 `browserport.Args`。
 
@@ -122,7 +122,7 @@ HTTP 200，由 `outcome`/`error.code` 承载语义。错误词表是封闭的
 该路由是在 `machinePrincipal` 之前求值的显式 edge-bypass，形状与 board bridge 相同。它要求两个因素同时成立：
 
 1. `Authorization: Bearer <KEEL_BROWSER_PORT_SECRET>`——启动时生成的每进程随机 secret，只驻留内存，常量时间比较，绝不持久化或写日志。
-2. 有效的 `keel.invocation` 信封——签名、过期时间与一次性 nonce 都由宿主签名器验证，audience 必须是唯一声明方 sidecar 的。
+2. 有效的 `keel.invocation` 信封——签名、过期时间与权限都由宿主签名器验证，audience 必须是唯一声明方 sidecar 的。命令 `POST` 还会消耗一次性 nonce（`VerifyAndConsume`），使重放无法两次触达 adapter；幂等的 caller journal `GET` 只以只读方式校验同样的信封因素，不要求也不消耗 nonce 活跃性，因此 sidecar 能读到它自己的工具调用刚产生的 `journalId`。
 
 audience 在启动时从**唯一**一个在 `entry.env` 中同时声明 `KEEL_BROWSER_PORT_URL` 与 `KEEL_BROWSER_PORT_SECRET`、且恰好声明一个 `trusted_context` 工具的 sidecar 清单派生（`cmd/keel/browser_port.go:36`）。没有匹配清单时路由不武装（路径留在普通 session/bot-key 边界并 fail closed）；两个匹配清单或 trusted-tool 声明有歧义则启动失败。
 
@@ -195,7 +195,7 @@ audience 在启动时从**唯一**一个在 `entry.env` 中同时声明 `KEEL_BR
 
 表是 `browser_port_journal`，PostgreSQL 与 SQLite 语义一致（`internal/store/schema.sql:2075`）。数据库 CHECK 重复 unknown-only 规则。宿主写入 `purge_at = created_at + retention`；保留期默认 30 天，限定 7–90 天（`internal/browserport/journal.go:39`）。purge 按 tenant 与时间范围执行。对账更新同一行，绝不插入第二条命令行。
 
-读是宿主面，不是模型工具（`internal/browserport/journal.go:5`）：可信调用方只有在其校验过的 tenant/Bot/account/session/tool-call 绑定与存储行完全匹配时才能读；operator 按 tenant + `journalId` 或 tenant 时间范围读。caller 路由是 `GET /v1/browser-port/v1/journal/{journalId}`，走同一 loopback edge-bypass 面（同一每进程 secret + `X-Keel-Invocation` 头携带的宿主签名 `keel.invocation` 信封，`internal/browserport/journal_http.go:30`）；operator 路由是 `GET /v1/admin/browser-port/journal/{journalId}`，走宿主 admin 面（operator 凭证 `KEEL_ADMIN_KEY`，tenant 取自 `X-Tenant-ID` 或 `?tenantId=`）。
+读是宿主面，不是模型工具（`internal/browserport/journal.go:5`）：可信调用方只有在其校验过的 tenant/Bot/account/session/tool-call 绑定与存储行完全匹配时才能读；operator 按 tenant + `journalId` 或 tenant 时间范围读。caller 路由是 `GET /v1/browser-port/v1/journal/{journalId}`，走同一 loopback edge-bypass 面（同一每进程 secret + `X-Keel-Invocation` 头携带的宿主签名 `keel.invocation` 信封，`internal/browserport/journal_http.go:30`）。该 GET 以只读方式校验信封（签名、过期、audience、权限与绑定；不消耗 nonce），因为同一工具调用的命令 POST 已消耗 nonce；命令路由保持一次性。行响应是完整的 `JournalEntry`：标识符、不透明 `accountRef`/`profileRef`（绝不含 blob ref）、五个证据 SHA-256 摘要与时间戳——不含页面正文、表单值、cookie 或凭据。operator 路由是 `GET /v1/admin/browser-port/journal/{journalId}`，走宿主 admin 面（operator 凭证 `KEEL_ADMIN_KEY`，tenant 取自 `X-Tenant-ID` 或 `?tenantId=`）。
 
 ### 6.2 审计
 
@@ -230,7 +230,7 @@ mock 是显式的开发/测试开关（`KEEL_BROWSER_PORT_MOCK`），永远不�
 - **离线工作队列与平台/选择器漂移检测属于 Lens Core。** Keel v1 不对浏览器动作排队，也不检测平台变更。它提供 Lens 构建其上的信号：持久 `unknown_outcome` journal、`retryAfterMs`、证据哈希与 `lease_lost`。这是对 Lens issue #4 的有意处置，不是遗漏。
 - **每个 profile 一个活跃租约，没有持久会话。** 并发多租约与跨 adapter 重启的浏览器会话是非目标。
 - **BU adapter 是后续工作。** 任务 5.1/5.2（把现有 loopback Omni bridge 映射到 BrowserPort，并把 Omni 命令名/profile id/错误保持为 adapter 内部）**不在本 change 交付**。bridge 实现位于本仓库之外。契约不暴露 Omni 名称，adapter 必须通过同一 conformance 套件；在它绑定之前，生产保持 fail-closed。
-- **Journal HTTP 读路由已接线。** caller `GET /v1/browser-port/v1/journal/{journalId}`（同一 loopback secret + `X-Keel-Invocation` 信封）与 operator `GET /v1/admin/browser-port/journal/{journalId}`（operator 凭证 + tenant）返回标识符/哈希条目；对账与 purge 仍是服务方法，任何路由都不暴露证据字节。
+- **Journal HTTP 读路由已接线。** caller `GET /v1/browser-port/v1/journal/{journalId}`（同一 loopback secret + `X-Keel-Invocation` 信封，只读校验，使同一可信工具调用信封能读取其命令 POST 产生的行）与 operator `GET /v1/admin/browser-port/journal/{journalId}`（operator 凭证 + tenant）返回带不透明 `accountRef`/`profileRef` 的标识符/哈希条目；对账与 purge 仍是服务方法，任何路由都不暴露证据字节。
 - **设计中的随租约 `requestId` 回放缓存尚未实现。** `requestId` 目前只关联审计与 journal 行；有副作用的重复请求仍是一条新命令。
 
 ## 10. 模型侧 `browser` 工具

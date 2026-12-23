@@ -314,8 +314,8 @@
       "27": "d6d60876d36272294575c8d7afaefcf3d92a7ea5a601435445beb79d5d95bfe8",
       "32": "c435a25d9793a9573d6bef3c20a2b0d1ca6d1f625c7606d23d702243117e1f68",
       "33": "701dc404892b283261c94599201644a44e4b2409424d3be57e67cf53385997cf",
-      "338": "e9a31ecdb5e68024ac4f51d6dccfe15c1fcd27a0884c948fda35bd52bde3bf1a",
-      "376": "43f69a575dc6b837866b0e3a3b9f0514f77dede5d296523d40ef7da3bed11648"
+      "358": "e9a31ecdb5e68024ac4f51d6dccfe15c1fcd27a0884c948fda35bd52bde3bf1a",
+      "396": "43f69a575dc6b837866b0e3a3b9f0514f77dede5d296523d40ef7da3bed11648"
     },
     "internal/fileplugin/fork.go": {
       "18": "91fa9476cae08c93442238f28379b86a7758e4e4854c995f4cd721369631eecb"
@@ -1394,8 +1394,8 @@
       "internal/browserport/wire.go:27",
       "internal/browserport/wire.go:32",
       "internal/browserport/wire.go:33",
-      "internal/browserport/wire.go:338",
-      "internal/browserport/wire.go:376",
+      "internal/browserport/wire.go:358",
+      "internal/browserport/wire.go:396",
       "internal/store/schema.sql:2075"
     ],
     "docs/harness/creation-mode.md": [
@@ -2220,8 +2220,8 @@
       "internal/browserport/wire.go:27",
       "internal/browserport/wire.go:32",
       "internal/browserport/wire.go:33",
-      "internal/browserport/wire.go:338",
-      "internal/browserport/wire.go:376",
+      "internal/browserport/wire.go:358",
+      "internal/browserport/wire.go:396",
       "internal/store/schema.sql:2075"
     ],
     "docs/zh/harness/creation-mode.md": [

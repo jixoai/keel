@@ -141,14 +141,17 @@ adapter 本地，按租约存活；v1 没有 wire 读路由，租约结束后 re
 
 ### 3.4 Journal 读路由
 
-`unknown_outcome` 返回的 `journalId` 可通过两条宿主路由读取（响应只含标识符与哈希，不含
-页面正文、表单值、cookie 或凭据）：
+`unknown_outcome` 返回的 `journalId` 可通过两条宿主路由读取（响应是完整 `JournalEntry`：
+标识符、不透明的 `accountRef`/`profileRef`、五个证据 SHA-256 摘要与时间戳，不含页面正文、
+表单值、blob ref、cookie 或凭据）：
 
 - **caller**：`GET /v1/browser-port/v1/journal/{journalId}`，与命令同一条 loopback
   edge-bypass 面——`Authorization: Bearer <KEEL_BROWSER_PORT_SECRET>`，并由于 GET 无请求体，
   把工具调用里收到的 `keel.invocation` 信封对象放进 `X-Keel-Invocation` 请求头。只有校验过的
   tenant/Bot/account/session/tool-call 五项绑定与存储行完全匹配才返回；不匹配或不存在一律
-  `404 not_found`。
+  `404 not_found`。该 GET 以只读方式校验信封（结构、签名、有效期、audience、权限与五项绑定），
+  **不要求也不消耗 nonce**：同一可信工具调用的命令 `POST` 已消耗该信封 nonce，因此提交命令后
+  立即用同一信封读取它刚产生的 `journalId` 是正常且受支持的流程；命令 `POST` 本身仍单次使用。
 - **operator**：`GET /v1/admin/browser-port/journal/{journalId}`，走宿主 admin 面，凭据为
   `KEEL_ADMIN_KEY` Bearer，tenant 取 `X-Tenant-ID` 或 `?tenantId=`；跨 tenant 返回
   `404 not_found`。
@@ -238,11 +241,13 @@ Issue #4 的剩余两项（离线队列、平台变更检测）是**有意的范
 ## 10. 当前实现边界
 
 1. **Journal HTTP 读路由已接线。** caller 用 `GET /v1/browser-port/v1/journal/{journalId}`
-   （同一 loopback secret + 请求头 `X-Keel-Invocation` 携带宿主签名 `keel.invocation` 信封；
-   只有校验过的 tenant/Bot/account/session/tool-call 五项绑定与存储行完全匹配才返回，否则
-   一律 `not_found`）；operator 用 `GET /v1/admin/browser-port/journal/{journalId}`
-   （`KEEL_ADMIN_KEY` + tenant `X-Tenant-ID` 或 `?tenantId=`）。两者只返回标识符与哈希，
-   不返回页面正文、表单值、cookie 或凭据。
+   （同一 loopback secret + 请求头 `X-Keel-Invocation` 携带宿主签名 `keel.invocation` 信封，
+   只读校验签名/有效期/audience/权限/绑定而不消耗 nonce，使提交命令后的同一工具调用能读取
+   刚产生的 `journalId`；只有校验过的 tenant/Bot/account/session/tool-call 五项绑定与存储行
+   完全匹配才返回，否则一律 `not_found`）；operator 用
+   `GET /v1/admin/browser-port/journal/{journalId}`（`KEEL_ADMIN_KEY` + tenant `X-Tenant-ID`
+   或 `?tenantId=`）。两者返回完整 `JournalEntry`（标识符、不透明 `accountRef`/`profileRef`、
+   证据哈希与时间戳），不返回页面正文、表单值、blob ref、cookie 或凭据。
 2. **`requestId` 幂等缓存未实现。** 当前是关联键，不是去重保证。
 3. **模型侧 `browser` 工具是宿主产品扩展，不是 sidecar。** 模型不能直接触达 wire（它需要
    每进程 secret 与可信信封）；模型可调用宿主注册的产品扩展工具 `browser`（`browser.use`，

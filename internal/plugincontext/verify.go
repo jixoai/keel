@@ -68,9 +68,35 @@ func NewVerifier(opts VerifierOptions) (*Verifier, error) {
 
 // Verify checks signature, window, audience, permissions and nonce liveness
 // without consuming the nonce. Callers that must make a token single-use use
-// VerifyAndConsume; a plain Verify is for diagnostics and in-process checks
-// that do not grant authority.
+// VerifyAndConsume; a plain Verify is for diagnostics and in-process checks.
+// Idempotent read surfaces whose authority does not depend on nonce liveness
+// use VerifyReadOnly explicitly instead.
 func (v *Verifier) Verify(envelope Envelope, want Audience) (Principal, error) {
+	principal, err := v.verifyFactors(envelope, want)
+	if err != nil {
+		return Principal{}, err
+	}
+	if v.replay == nil || !v.replay.Has(envelope.Nonce) {
+		return Principal{}, fail(CodeReplay, ErrReplay, "the nonce is unknown or already consumed")
+	}
+	return principal, nil
+}
+
+// VerifyReadOnly checks structure, signature, issuance/expiry window, audience
+// and permissions without requiring or consuming the nonce. It is for
+// idempotent read surfaces that reuse the host-signed envelope of the trusted
+// tool call whose mutating command already consumed that invocation: the
+// command route stays single-use through VerifyAndConsume, while the read
+// route re-checks every authority factor and is audited. A nil verifier fails
+// closed.
+func (v *Verifier) VerifyReadOnly(envelope Envelope, want Audience) (Principal, error) {
+	return v.verifyFactors(envelope, want)
+}
+
+// verifyFactors performs every envelope check except nonce liveness. It is
+// shared by Verify, VerifyReadOnly and VerifyAndConsume so the three paths
+// cannot drift.
+func (v *Verifier) verifyFactors(envelope Envelope, want Audience) (Principal, error) {
 	if v == nil {
 		return Principal{}, fail(CodeMalformed, ErrMalformed, "no verifier is configured")
 	}
@@ -106,9 +132,6 @@ func (v *Verifier) Verify(envelope Envelope, want Audience) (Principal, error) {
 	}
 	if err := validatePermissions(v.registry, envelope.Permissions, envelope.Scopes); err != nil {
 		return Principal{}, err
-	}
-	if v.replay == nil || !v.replay.Has(envelope.Nonce) {
-		return Principal{}, fail(CodeReplay, ErrReplay, "the nonce is unknown or already consumed")
 	}
 	return envelope.Principal(), nil
 }

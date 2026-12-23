@@ -155,7 +155,10 @@ func TestBrowserPortJournalEdgeBypassReadsOwnRow(t *testing.T) {
 	if err := json.Unmarshal(recorder.Body.Bytes(), &response); err != nil {
 		t.Fatalf("decode: %v (%s)", err, recorder.Body.String())
 	}
-	if response.V != browserport.WireVersion || response.Journal.JournalID != host.entry.JournalID {
+	if response.V != browserport.WireVersion || response.Journal.JournalID != host.entry.JournalID ||
+		response.Journal.AccountRef != host.entry.AccountRef ||
+		response.Journal.ProfileRef != host.entry.ProfileRef ||
+		response.Journal.TenantID != host.entry.TenantID {
 		t.Fatalf("journal response = %+v", response)
 	}
 	if strings.Contains(recorder.Body.String(), "secret page") ||

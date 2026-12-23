@@ -167,10 +167,13 @@ All citations were read from the isolated worktree at `origin/main`
   and `tasks.md:57-59,182-185` record the v1 boundary: no model tool, mock is
   dev/test only, journal reads are host surfaces, BU adapter tasks 5.1/5.2
   remain open.
-- `docs/LENS-BROWSER-INTEGRATION.md:220-229` records the current limits:
-  journal HTTP read routes are not wired, `requestId` idempotency is not a
-  replay guarantee, no model-side `browser` tool, CA/USB unsupported.
-  `site/docs/harness/browser-port.md:16,351-353` says the same.
+- `docs/LENS-BROWSER-INTEGRATION.md` §3.4/§10 and
+  `site/docs/harness/browser-port.md` §6.1 record the current limits: journal
+  HTTP read routes are wired (caller `GET /v1/browser-port/v1/journal/{journalId}`
+  verifying the envelope read-only without consuming the nonce; operator admin
+  route), `requestId` idempotency is not a replay guarantee, the BU adapter is
+  not delivered, `site/docs/harness/browser-port.md` §10 describes the
+  model-side `browser` tool, CA/USB unsupported.
 
 ### 1.4 The unmerged `keel.browser-use` reference
 
@@ -594,7 +597,8 @@ envelope is:
   report the outcome and journalId; an operator can reconcile the journal."
   The model is not given a journal read tool; `journal.go:18-20` keeps reads
   as host surfaces (`ForCaller`/`ForOperator`), and the caller journal HTTP
-  route remains a separate follow-up (`LENS-BROWSER-INTEGRATION.md:220-229`).
+  route (wired by `keel-browser-port` task 3.6) remains a host surface
+  (`LENS-BROWSER-INTEGRATION.md` §3.4), not a model tool.
 - `getState` after a lost lease returns `lease_lost`, never a fabricated ok
   (`keel-browser-port/design.md:207-210`).
 
@@ -808,13 +812,12 @@ key(KeyBrowserUse, "Use the browser", RiskHigh, RelationNone, tenantScopes...)
    pass the conformance suite (`internal/browserport/browserporttest`) before
    production can do more than `adapter_unavailable`. The model tool can land
    first and stay fail-closed; it must not ship a mock success path.
-2. **Journal HTTP read routes (optional for model tool, needed for HTTP
-   reconciliation/UI).** Caller `GET /v1/browser-port/v1/journal/{journalId}`
-   and operator admin route are designed but not wired
-   (`LENS-BROWSER-INTEGRATION.md:220-229`, `keel-browser-port/design.md:286-292`). The model
-   tool returns `journalId` and can call `getState`; it does not read the
-   journal. If Void/UI needs HTTP journal reads, wire those routes in their
-   own change (with their endpoint permission declarations).
+2. **Journal HTTP read routes (delivered separately).** Caller
+   `GET /v1/browser-port/v1/journal/{journalId}` and operator admin
+   `GET /v1/admin/browser-port/journal/{journalId}` are wired by
+   `keel-browser-port` task 3.6 (PR #614; `LENS-BROWSER-INTEGRATION.md` §3.4,
+   `keel-browser-port/design.md` §1/§5). The model tool returns `journalId`
+   and can call `getState`; it does not read the journal through the model.
 3. **No dependency on UI/board work or plugin install.** No board/form screen
    or kit component files are touched: `web/src/screens/board/*`,
    `web/src/ui/kit/components/{select,switch,checkbox,textarea}.tsx` are owned
@@ -852,11 +855,13 @@ key(KeyBrowserUse, "Use the browser", RiskHigh, RelationNone, tenantScopes...)
 - **S4 — Docs**: update `site/docs/harness/browser-port.md` and the `zh`
   mirror, `docs/LENS-BROWSER-INTEGRATION.md`,
   `docs/PLUGIN-EXTENSIBILITY.md` §4.2, and any harness docs index link;
-  state the model surface is now planned/implemented and keep the BU
-  adapter/journal-route limitations accurate.
+  state the model surface is now planned/implemented and keep the BU adapter
+  limitations accurate (journal HTTP read routes are wired by
+  `keel-browser-port` task 3.6).
 - **S5 — Later external follow-ups (not this change)**: BU adapter 5.1/5.2
-  binding, journal HTTP read routes, any browser UI. These are tracked in
-  keel-browser-port/issue #565; this change must not claim them.
+  binding, any browser UI. These are tracked in keel-browser-port/issue #565;
+  this change must not claim them; journal HTTP read routes were delivered by
+  `keel-browser-port` task 3.6.
 
 ## 7. Tests, evidence and acceptance
 
@@ -943,8 +948,8 @@ Implementation acceptance (tracked in `tasks.md`):
   `openspec/changes/keel-model-browser-tool/` files).
 - No BrowserPort v1 contract change, no new command, no wire route/auth/secret
   change, no model-visible journal read tool.
-- No BU adapter implementation (keel-browser-port tasks 5.1/5.2) and no
-  journal HTTP read routes; these are dependencies/follow-ups.
+- No BU adapter implementation (keel-browser-port tasks 5.1/5.2); journal HTTP
+  read routes are wired by `keel-browser-port` task 3.6, not this change.
 - No reviving or merging `plugins/keel.browser-use` or its Omni/Node bridge;
   no `keel.plugin-market` catalog changes; no new plugin.
 - No model-selected profile/account/tenant; no multiple profiles per account;

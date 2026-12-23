@@ -2,7 +2,8 @@ package harnessapi
 
 // Operator BrowserPort journal read route tests: the admin surface requires
 // the deployment operator credential, is tenant-scoped (X-Tenant-ID or
-// ?tenantId=), returns only the identifier/hash JournalEntry, and writes the
+// ?tenantId=), returns only the identifier/hash JournalEntry (including the
+// opaque accountRef/profileRef, never blob refs or page content), and writes the
 // operator-scoped browser_port.journal read audit row. The journal and audit are
 // the production SQLite adapters, not test fakes, so the whole path is real.
 
@@ -132,6 +133,8 @@ func TestBrowserPortJournalAdminReadsTenantRow(t *testing.T) {
 	if response.V != 1 || response.Journal.JournalID != fixture.entry.JournalID ||
 		response.Journal.TenantID != fixture.tenant.String() ||
 		response.Journal.BotID != "bot-1" ||
+		response.Journal.AccountRef != fixture.entry.AccountRef ||
+		response.Journal.ProfileRef != fixture.entry.ProfileRef ||
 		response.Journal.HTMLSHA256 != strings.Repeat("a", 64) {
 		t.Fatalf("journal response = %+v", response)
 	}
