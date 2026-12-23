@@ -1,8 +1,8 @@
 {
   "codeCommit": "438d08048aabe9ce8768b297c8113e10a588bdf0",
-  "headCommit": "9234a09df85e04de8240637c9f03887897dfc00b",
+  "headCommit": "75db79d839cbb6171a7d46633a9c30d4e09b196c",
   "baseCommit": "8dc2df9171eb7b3c0e680255cea02b9316a31c6c",
-  "diffBaseCommit": "8dc2df917",
+  "diffBaseCommit": "2b92874fcc197f6d88fd742b9100c9a7b13b1c01",
   "sourceDirtyAtCapture": [],
   "builds": {
     "before": {
@@ -400,6 +400,13 @@
       "file": "web/kit/preview/preview-manifest.tsx",
       "type": "type 1",
       "proof": "Metadata for the standalone ComponentsPreview host (web/preview-app.tsx); the product bundle mounts the kit-only gallery. gen-registry --check + preview-boundary prove manifest/registry/page coverage consistency.",
+      "registrant": "walnut604",
+      "date": "2026-12-23"
+    },
+    {
+      "file": "web/kit/preview/shadcn-nsh-coverage.md",
+      "type": "type 1",
+      "proof": "Documentation only: coverage inventory rows updated for the sg-v2.2.0 re-exports (item/listbox/password-input/input-group/nav-stack/status/toolbar) and deleted compound names; no runtime surface.",
       "registrant": "walnut604",
       "date": "2026-12-23"
     },
@@ -10251,7 +10258,7 @@
     {
       "name": "before kit: no PageHeader/NavPage manifest entries existed in the legacy gallery",
       "pass": true,
-      "detail": "missing before=[\"nav-page\",\"page-header\",\"nav-page\",\"page-header\",\"nav-page\",\"page-header\",\"nav-page\",\"page-header\",\"nav-page\",\"page-header\",\"nav-page\",\"page-header\",\"nav-page\",\"page-header\",\"nav-page\",\"page-header\"]"
+      "detail": "missing before=[\"page-header\",\"nav-page\"]"
     },
     {
       "name": "after kit-toolbar-overflow: sg MenuSectionHeading is the heading row (role=heading level 3, 更多工具) inside the menu",

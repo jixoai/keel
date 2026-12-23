@@ -1207,6 +1207,7 @@ const EXEMPTIONS = {
   "web/kit/preview/components-canvas.tsx": ["type 1", "Standalone preview renderer (not in the product bundle); preview-manifest/ComponentsCanvas tests cover the sg InputGroup orientations."],
   "web/kit/preview/preview-manifest.tsx": ["type 1", "Metadata for the standalone ComponentsPreview host (web/preview-app.tsx); the product bundle mounts the kit-only gallery. gen-registry --check + preview-boundary prove manifest/registry/page coverage consistency."],
   "web/kit/preview/preview-manifest.test.ts": ["type 1", "Test-only change: InputGroup variants inline/stacked replace the old sm/default/lg/field size ladder."],
+  "web/kit/preview/shadcn-nsh-coverage.md": ["type 1", "Documentation only: coverage inventory rows updated for the sg-v2.2.0 re-exports (item/listbox/password-input/input-group/nav-stack/status/toolbar) and deleted compound names; no runtime surface."],
   "web/src/ui/kit/components/harness-p1-batch3-boundary.tsx": ["type 2", "Deleted harness: the old Listbox split harnesses (boundary/nav/dynamic) were consolidated into harness-p1-batch3.tsx on the sg data-items contract; the consolidated harness screenshots cover it."],
   "web/src/ui/kit/components/harness-p1-batch3-dynamic.tsx": ["type 2", "Deleted harness: the old Listbox split harnesses (boundary/nav/dynamic) were consolidated into harness-p1-batch3.tsx on the sg data-items contract; the consolidated harness screenshots cover it."],
   "web/src/ui/kit/components/harness-p1-batch3-nav.tsx": ["type 2", "Deleted harness: the old Listbox split harnesses (boundary/nav/dynamic) were consolidated into harness-p1-batch3.tsx on the sg data-items contract; the consolidated harness screenshots cover it."],
@@ -1636,6 +1637,67 @@ async function main() {
     const reportPath = path.join(outDir, "report.json");
     const report = JSON.parse(readFileSync(reportPath, "utf8"));
     setHead(report);
+    const recomputeBase = arg("recompute-base", null);
+    const recomputeCode = arg("recompute-code", null);
+    if (recomputeBase && recomputeCode) {
+      // Recompute the changed-file coverage map and the capture-derived
+      // assertions from the captures already on disk (no recapture): used when
+      // the PR base moves on main without product-UI changes.
+      const recomputeBaseFull = execFileSync("git", ["-C", REPO, "rev-parse", `${recomputeBase}^{commit}`], { encoding: "utf8" }).trim();
+      const recomputeCodeFull = execFileSync("git", ["-C", REPO, "rev-parse", `${recomputeCode}^{commit}`], { encoding: "utf8" }).trim();
+      captures.length = 0;
+      for (const capture of report.captures) captures.push(capture);
+      assertions.length = 0;
+      missingCards.before = captures.some((c) => c.phase === "before" && c.screen === "kit-page-header") ? [] : ["page-header", "nav-page"];
+      missingCards.after = [];
+      const phases = [
+        { id: "before", commit: report.builds.before.commit, package: report.builds.before.package },
+        { id: "after", commit: report.builds.after.commit, package: report.builds.after.package },
+      ];
+      const { failed, diffCounts, identicalCells } = captureVerdict(phases);
+      const changedAll = execFileSync("git", ["-C", REPO, "diff", "--name-only", `${recomputeBaseFull}..${recomputeCodeFull}`], { encoding: "utf8" })
+        .split("\n").map((line) => line.trim()).filter(Boolean);
+      const changed = changedAll.filter((file) => !file.startsWith(EVIDENCE_REL));
+      const changedFiles = changed.map((file) => ({ path: file, ...coverageFor(file) }));
+      const uncovered = changedFiles.filter((entry) => entry.kind === "uncovered").map((entry) => entry.path);
+      note("changed files covered (UNCOVERED=0)", uncovered.length === 0, uncovered.length ? uncovered.join(", ") : "0 uncovered");
+      for (const entry of changedFiles.filter((item) => item.kind === "visual")) {
+        const beforeFile = path.join(outDir, entry.before);
+        const afterFile = path.join(outDir, entry.after);
+        const beforeHash = existsSync(beforeFile) ? sha256(readFileSync(beforeFile)) : "missing";
+        const afterHash = existsSync(afterFile) ? sha256(readFileSync(afterFile)) : "missing";
+        note(`visual ${entry.path}: before/after pair differs (${entry.screens.join(", ")})`, beforeHash !== "missing" && afterHash !== "missing" && beforeHash !== afterHash, `before=${beforeHash.slice(0, 10)} after=${afterHash.slice(0, 10)} representative=${entry.representative} differingCells=${diffCounts.get(entry.representative) ?? 0}`);
+      }
+      note("source tree clean at capture", (report.sourceDirtyAtCapture ?? []).length === 0, (report.sourceDirtyAtCapture ?? []).join(", ") || "no tracked changes");
+      report.diffBaseCommit = recomputeBaseFull;
+      report.recompute = {
+        note: "Coverage map and capture-derived assertions recomputed from the captures on disk (no recapture) after the PR base moved to main without product-UI changes; shots are the original capture at codeCommit/baseCommit.",
+        recomputeBase: recomputeBaseFull,
+        recomputeCode: recomputeCodeFull,
+        originalBase: report.baseCommit,
+        originalCode: report.codeCommit,
+      };
+      report.changedFiles = changedFiles;
+      report.summary = { ...report.summary, failed: assertions.filter((a) => !a.pass).length, uncovered, changedFiles: changedFiles.length, differingCells: Object.fromEntries([...diffCounts].sort()) };
+      report.assertions = assertions;
+      report.coverage = {
+        ...report.coverage,
+        codeCommit: report.coverage.codeCommit,
+        headCommit,
+        baseCommit: report.coverage.baseCommit,
+        diffBaseCommit: recomputeBaseFull,
+        visual: changedFiles.filter((entry) => entry.kind === "visual").map((entry) => ({ file: entry.path, screens: entry.screens, before: entry.before, after: entry.after, note: entry.note, registrant: entry.registrant, date: entry.date })),
+        exemptions: changedFiles.filter((entry) => entry.kind === "exempt").map((entry) => ({ file: entry.path, type: entry.exemptionType, proof: entry.proof, registrant: entry.registrant, date: entry.date })),
+        assertions,
+        residuals: { ...report.coverage.residuals, identicalCells: [...identicalCells.entries()].sort().map(([screen, cells]) => ({ screen, cells })) },
+      };
+      report.residuals = report.coverage.residuals;
+      writeFileSync(path.join(outDir, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
+      writeFileSync(path.join(outDir, "report.html"), renderHtml(report));
+      writeFileSync(path.join(outDir, "coverage.json"), `${JSON.stringify(report.coverage, null, 2)}\n`);
+      console.log(`evidence: recomputed coverage/assertions for ${recomputeBaseFull.slice(0, 8)}..${recomputeCodeFull.slice(0, 8)} at head ${headCommit} (no recapture); ${captures.length} captures, ${assertions.length} assertions, ${report.summary.failed} failed, ${uncovered.length} uncovered, ${changedFiles.length} changed files`);
+      return;
+    }
     writeFileSync(reportPath, `${JSON.stringify(report, null, 2)}\n`);
     writeFileSync(path.join(outDir, "report.html"), renderHtml(report));
     const coveragePath = path.join(outDir, "coverage.json");
