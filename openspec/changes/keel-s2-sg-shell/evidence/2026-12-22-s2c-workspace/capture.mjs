@@ -94,11 +94,15 @@ const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const sha256 = (buf) => createHash("sha256").update(buf).digest("hex");
 
 function gitTrackedDirty() {
+  const evidenceRel = path.relative(REPO, HERE).split(path.sep).join("/") + "/";
   const out = execFileSync("git", ["-C", REPO, "status", "--porcelain", "--untracked-files=no"], { encoding: "utf8" });
   return out
     .split("\n")
     .map((line) => line.slice(3).trim())
-    .filter(Boolean);
+    .filter(Boolean)
+    // This generator's own output (shots/report/coverage under the evidence
+    // dir) is not a source change; a prior run's shots are overwritten here.
+    .filter((file) => !file.startsWith(evidenceRel));
 }
 
 function decodePng(buffer) {
