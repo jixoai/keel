@@ -357,6 +357,18 @@ does not change `third_party/nsh-solid-glass` or issue #528.
   independent A/B/C axes, fresh vision PASS and P0/P1-zero verdict are NOT
   claimed by this PR; they remain the parent review gate. PR cites the Owner
   2026-12-19 as-is rule and the pinned `sg-v1.11.1` prerequisite.
+- [x] S2-D follow-up P2s (#571): ShellPreview 390 list rows stack in ListPreview
+  (measured width < 520 px; no one-character columns); KitGallery inventory
+  prints once in the status dock (rail subtitle `detail` removed; metadata card
+  keeps barrel/state/missing-name facts; one `inventory()` source); canvas group
+  chips wrap (no clipped hidden-scrollbar strip); 390 drawer-open specials for
+  `/kit`, `?mode=kit` and default preview plus three harness-level shots added
+  to the evidence capture; S2-D evidence re-shot on current main (sg-v2.1.1,
+  code `3407e6a3`, before `3f5c6eaa`) with 72 captures + 10 specials, 596
+  assertions 0 failed, `UNCOVERED=0`, `sourceDirtyAtCapture=[]`; `web/App.tsx`
+  exemption corrected to type 1 (comment-only) in coverage.json/report at the
+  historical S2-D head `bddc52fa`; rail-mode readout stays pinned sg English
+  enum (explicit upstream-request exemption).
 
 ## Cross-slice gates / open items
 
@@ -374,8 +386,12 @@ does not change `third_party/nsh-solid-glass` or issue #528.
   `contentMode="fullBleed"` and own one inner Scroll (gallery/preview canvas)
   or none (canvas viewport); no `sg-shell-scroll`/NativeShell wrapper, no
   nested outer scroll, no zero-height page.
-- [x] X.4 Residual list kept current: `?mode=shell` preview-only,
-  no native gallery window capture (`web/kit/nsh.json` unchanged), topBar
-  deliberately unused (44 pt bar / narrow-title rule), preview-local theme not
-  written to product appearance storage, and the sg pin is `sg-v1.11.1`
-  (S2-0 bump delivered). Existing S2-A/B/C residuals are unchanged.
+- [x] X.4 Residual list kept current: `?mode=shell` preview-only (390 list rows
+  stack; fixed #571), no native gallery window capture (`web/kit/nsh.json`
+  unchanged), topBar deliberately unused (44 pt bar / narrow-title rule),
+  preview-local theme not written to product appearance storage, the rail-mode
+  readout English enum is pinned sg's own contract (no `ShellLabels` key/override
+  — upstream request, explicit exemption in the S2-D report), inventory counts
+  live only in the status dock (`kit-status-counts`/`kit-status-runtime`),
+  canvas group chips wrap instead of clipping, and the sg pin is `sg-v2.1.1`
+  (S2-0 bump + #585 patch). Existing S2-A/B/C residuals are unchanged.

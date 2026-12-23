@@ -53,28 +53,28 @@
     },
     {
       "file": "web/App.tsx",
-      "type": 2,
-      "proof": "git diff 3f5c6eaa..67c1b5596f9380274eb1b1f3ed0c44bd69a86a38 -- web/App.tsx: updates only the ReadyRoute doc comment that still said \"temporary bare page until S2-D\"; the S2-A kit bypass (KitGallery outside NativeShell) is unchanged and covered by app-shell-s2a.tui.test.tsx"
+      "type": 1,
+      "proof": "comment-only: git diff 3f5c6eaa..bddc52fa785ed2e1d58450aef664c7945949e97b -- web/App.tsx updates only the ReadyRoute doc comment that still said \"temporary bare page until S2-D\"; the S2-A kit bypass (KitGallery outside NativeShell) is unchanged and covered by app-shell-s2a.tui.test.tsx"
     },
     {
       "file": "web/kit/ComponentsPreviewCanvasHarness.tsx",
       "type": 1,
-      "proof": "test/harness path executed by the kit suite (`cd web/kit && nsh test`) and the affected TUI selectors"
+      "proof": "test/harness path executed by the kit suite (`cd web/kit && nsh test`) and the affected TUI selectors; the two review harnesses are also rendered by the harness-level shots (special: harness-*)"
     },
     {
       "file": "web/kit/ComponentsPreviewHarness.tsx",
       "type": 1,
-      "proof": "test/harness path executed by the kit suite (`cd web/kit && nsh test`) and the affected TUI selectors"
+      "proof": "test/harness path executed by the kit suite (`cd web/kit && nsh test`) and the affected TUI selectors; the two review harnesses are also rendered by the harness-level shots (special: harness-*)"
     },
     {
       "file": "web/kit/ComponentsPreviewShell.test.tsx",
       "type": 1,
-      "proof": "test/harness path executed by the kit suite (`cd web/kit && nsh test`) and the affected TUI selectors"
+      "proof": "test/harness path executed by the kit suite (`cd web/kit && nsh test`) and the affected TUI selectors; the two review harnesses are also rendered by the harness-level shots (special: harness-*)"
     },
     {
       "file": "web/kit/KitGallery.test.tsx",
       "type": 1,
-      "proof": "test/harness path executed by the kit suite (`cd web/kit && nsh test`) and the affected TUI selectors"
+      "proof": "test/harness path executed by the kit suite (`cd web/kit && nsh test`) and the affected TUI selectors; the two review harnesses are also rendered by the harness-level shots (special: harness-*)"
     },
     {
       "file": "web/kit/gen-registry.mjs",
@@ -84,12 +84,12 @@
     {
       "file": "web/kit/kit-canvas-mode.ts",
       "type": 1,
-      "proof": "test/harness path executed by the kit suite (`cd web/kit && nsh test`) and the affected TUI selectors"
+      "proof": "test/harness path executed by the kit suite (`cd web/kit && nsh test`) and the affected TUI selectors; the two review harnesses are also rendered by the harness-level shots (special: harness-*)"
     },
     {
       "file": "web/kit/preview/canvas/shell-app.test.tsx",
       "type": 1,
-      "proof": "test/harness path executed by the kit suite (`cd web/kit && nsh test`) and the affected TUI selectors"
+      "proof": "test/harness path executed by the kit suite (`cd web/kit && nsh test`) and the affected TUI selectors; the two review harnesses are also rendered by the harness-level shots (special: harness-*)"
     }
   ]
 }

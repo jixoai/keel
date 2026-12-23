@@ -32,3 +32,25 @@ test("TUI: gallery renders the grid and every manifest entry is accounted for", 
     expect(`${entry.name}: ${accounted}`).toContain("true");
   }
 });
+
+test("TUI: inventory counts appear once (status dock only; no subtitle or summary copy)", async () => {
+  const app = await open("./KitGalleryHarness.tsx", { width: 1440, height: 900 });
+  const counts = app.accessibility("id:kit-status-counts")?.name ?? "";
+  const runtime = app.accessibility("id:kit-status-runtime")?.name ?? "";
+  const summary = app.accessibility("id:kit-gallery-summary")?.name ?? "";
+  // One source, one printed count: the status dock prints the inventory once,
+  // the AppShell bar has no group-count subtitle, and the metadata card repeats
+  // no count or runtime line. The card must still exist and carry its
+  // barrel/state facts — removing it entirely cannot satisfy this test.
+  expect(app.shows("id:kit-gallery-summary")).toBe(true);
+  expect(summary).toContain("公共出口：web/src/ui/kit");
+  expect(summary).toContain("状态：每组");
+  expect(counts).toContain("组件清单");
+  expect(counts).toContain("缺件 0");
+  expect(runtime).toContain("公开 runtime");
+  expect(app.texts().filter((line) => line.startsWith("组件清单") || line.startsWith("组件 ")).length).toBe(1);
+  expect(app.texts().filter((line) => line.includes("公开 runtime")).length).toBe(1);
+  expect(app.shows("id:sg-shell-subtitle")).toBe(false);
+  expect(summary.includes("组件清单")).toBe(false);
+  expect(summary.includes("公开 runtime")).toBe(false);
+});

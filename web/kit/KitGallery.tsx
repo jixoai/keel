@@ -79,13 +79,15 @@ const GROUP_ICONS: Record<KitGroupId, IconName> = {
   block: "blocks",
 };
 
-/** The rail contract: the six manifest groups, in manifest order. */
+/** The rail contract: the six manifest groups, in manifest order. No `detail`:
+ * AppShell falls back to `detail` for the bar subtitle, and a group count there
+ * would repeat the group heading and the status-dock inventory (the dock is the
+ * one inventory readout, `kit-status-counts`). */
 const SHELL_ITEMS: ShellItem[] = KIT_GROUPS.map((group) => ({
   id: group.id,
   title: group.label,
   icon: GROUP_ICONS[group.id],
   group: "Kit",
-  detail: `${KIT_MANIFEST.filter((entry) => entry.group === group.id).length} 件`,
 }));
 
 /** Sub-components for composite demos: what the registry has, or a visible
@@ -289,10 +291,11 @@ function EntryCard(props: { entry: KitEntry }) {
   );
 }
 
-/** The inventory summary that used to be the gallery's custom header. It is
- * page content now (the AppShell bar owns the title), and the AppShell status
- * dock carries the always-visible counts. */
-function GallerySummary(props: { rendered: number; objects: number; missing: string[] }) {
+/** The gallery's metadata card that used to be its custom header. The AppShell
+ * status dock is the single inventory readout (`kit-status-counts` /
+ * `kit-status-runtime`); this card carries only the non-count facts — the
+ * public barrel, the state contract and the missing names when there are any. */
+function GallerySummary(props: { missing: string[] }) {
   return (
     <View
       testID="kit-gallery-summary"
@@ -305,12 +308,6 @@ function GallerySummary(props: { rendered: number; objects: number; missing: str
         backgroundColor: alpha(color.card, 0.55),
       }}
     >
-      <Text style={{ fontSize: typeScale.sm, fontWeight: weight.semibold, color: color.foreground }}>
-        {`组件清单 ${KIT_MANIFEST.length} 件 · 已渲染 ${props.rendered} · 复合对象 ${props.objects} · 缺件 ${props.missing.length}`}
-      </Text>
-      <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
-        {`公开 runtime 出口 ${kitPublicInventory.runtime} 件 · 扫描到的模块值 ${kitDetected.length} 件（含公开出口；清单引用 ${kitDetected.length - kitUnlisted.length} · 未引用 ${kitUnlisted.length}）`}
-      </Text>
       <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
         {kitBarrelPresent
           ? "公共出口：web/src/ui/kit（index）"
@@ -407,13 +404,21 @@ export function KitGallery(props: { onExit?: () => void; onAppearanceChange?: (s
     setTimeout(() => scrollToGroup(id), 0);
   };
 
+  // The one inventory source: every count shown anywhere in the gallery reads
+  // this object; only the status dock prints it (no second copy in the page).
+  const inventory = () => ({
+    total: KIT_MANIFEST.length,
+    rendered: rendered(),
+    objects: objects(),
+    missing: missing().length,
+  });
   const statusLeft = (
     <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
-      <Dot tone={missing().length > 0 ? "warn" : "ok"} />
+      <Dot tone={inventory().missing > 0 ? "warn" : "ok"} />
       <Text testID="kit-status-counts" style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
         {windowSize().width < 600
-          ? `组件 ${KIT_MANIFEST.length} · 缺件 ${missing().length}`
-          : `组件清单 ${KIT_MANIFEST.length} 件 · 已渲染 ${rendered()} · 复合对象 ${objects()} · 缺件 ${missing().length}`}
+          ? `组件 ${inventory().total} · 缺件 ${inventory().missing}`
+          : `组件清单 ${inventory().total} 件 · 已渲染 ${inventory().rendered} · 复合对象 ${inventory().objects} · 缺件 ${inventory().missing}`}
       </Text>
     </View>
   );
@@ -455,7 +460,7 @@ export function KitGallery(props: { onExit?: () => void; onAppearanceChange?: (s
         style={{ flex: 1 }}
         contentStyle={{ padding: pad(), paddingBottom: pad() + DOCK_HEIGHT + DOCK_RAMP_HEIGHT, gap: space["2xl"] }}
       >
-        <GallerySummary rendered={rendered()} objects={objects()} missing={missing()} />
+        <GallerySummary missing={missing()} />
         {KIT_GROUPS.map((group) => (
           <Group
             id={group.id}

@@ -26,7 +26,7 @@
 //     --after-shell /path/to/after-shell/ComponentsPreviewShell \
 //     --base-commit fb01585a --code-commit <HEAD> --diff-base fb01585a \
 //     --out openspec/changes/keel-s2-sg-shell/evidence/2026-12-22-s2d-gallery
-import { execFileSync, spawn } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { createServer } from "node:http";
 import {
@@ -93,12 +93,17 @@ const PHASE_BUILD = {
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const sha256 = (buf) => createHash("sha256").update(buf).digest("hex");
 
+const EVIDENCE_REL = path.relative(REPO, HERE).split(path.sep).join("/");
+
 function gitTrackedDirty() {
   const out = execFileSync("git", ["-C", REPO, "status", "--porcelain", "--untracked-files=no"], { encoding: "utf8" });
   return out
     .split("\n")
     .map((line) => line.slice(3).trim())
-    .filter(Boolean);
+    .filter(Boolean)
+    // Generated evidence outputs are written during the capture; they are not
+    // source dirt (the runbook excludes the batch's evidence dir).
+    .filter((file) => !file.startsWith(`${EVIDENCE_REL}/`));
 }
 
 // ---- minimal PNG reader (8-bit RGB/RGBA, no interlace) ----
@@ -523,7 +528,7 @@ const FACTS = `(() => {
     hasSgBar: Boolean(q('[data-testid="sg-shell-bar"]')),
     hasSgTitle: Boolean(q('[data-testid="sg-shell-title"]')),
     hasSgRail: Boolean(q('[data-testid="sg-shell-rail"]')),
-    hasFullBleed: Boolean(q('[data-testid="sg-shell-fullbleed"]')),
+    hasFullBleed: Boolean(q('[data-testid="sg-shell-fill"]')),
     hasOuterScroll: Boolean(q('[data-testid="sg-shell-scroll"]')),
     hasNativeShell: Boolean(q('[data-testid="native-shell"]')),
     nativeShellCount: qa('[data-testid="native-shell"]').length,
@@ -548,8 +553,32 @@ const FACTS = `(() => {
     hasShellPreview: Boolean(q('[data-testid="shell-preview"]')),
     hasShellAppRoot: Boolean(q('[data-testid="shell-app-root"]')),
     sgRect: rect('[data-testid="sg-shell"]'),
-    fullBleedRect: rect('[data-testid="sg-shell-fullbleed"]'),
+    fullBleedRect: rect('[data-testid="sg-shell-fill"]'),
     kitScrollRect: rect('[data-testid="kit-gallery-scroll"]'),
+    // S2-D follow-up evidence: count dedupe, drawer-open, wrapped chips and
+    // the preview-only shell's row geometry.
+    sgSubtitleText: q('[data-testid="sg-shell-subtitle"]')?.innerText?.trim() ?? "",
+    gallerySummaryText: q('[data-testid="kit-gallery-summary"]')?.innerText?.trim() ?? "",
+    hasSgDrawer: Boolean(q('[data-testid="sg-shell-drawer"]')),
+    hasSgDrawerNav: Boolean(q('[data-testid="sg-shell-drawer-nav"]')),
+    drawerRect: rect('[data-testid="sg-shell-drawer"]'),
+    railModeReadout: (() => { const dock = q('[data-testid="sg-shell-dock"]'); const text = (dock?.innerText || "").trim(); const m = /(?:^|[^A-Za-z])(full|compact|drawer)(?:[^A-Za-z]|$)/.exec(text); return m ? m[1] : ""; })(),
+    canvasGroupChips: qa('[data-testid^="canvas-group-jump-"]').map((el) => {
+      const r = el.getBoundingClientRect();
+      let clipped = false;
+      let node = el.parentElement;
+      while (node && node !== document.body) {
+        const style = getComputedStyle(node);
+        const overflow = style.overflowX || style.overflow || "";
+        if (/(hidden|auto|scroll|clip)/.test(overflow)) {
+          const nr = node.getBoundingClientRect();
+          if (r.left < nr.left - 1 || r.right > nr.right + 1) clipped = true;
+        }
+        node = node.parentElement;
+      }
+      return { label: el.getAttribute("aria-label") || (el.innerText || "").trim(), width: Math.round(r.width), left: Math.round(r.left), right: Math.round(r.right), clipped };
+    }),
+    listRowRects: qa('[data-testid^="list-preview-row-"]').map((el) => { const r = el.getBoundingClientRect(); return { x: Math.round(r.x), y: Math.round(r.y), width: Math.round(r.width), height: Math.round(r.height) }; }),
     bodyText: text.slice(0, 700),
   };
 })()`;
@@ -584,6 +613,83 @@ async function captureScreen(chrome, phase, build, screen, viewport, theme, base
   captures.push(entry);
   console.log(`${phase} ${screen.id} ${viewport.name} ${theme} luma=${png.averageLuminance.toFixed(3)}`);
   return entry;
+}
+
+/** After-only S2-D follow-up specials: 390 drawer-open (phone rail contents
+ * photographed) and harness-level review shots. Each records the real DOM facts
+ * of the state it claims. */
+async function captureFollowUpSpecials(chrome, builds) {
+  // 390 drawer-open for the product /kit route and the kit preview host.
+  for (const [screenId, buildId, urlFor, waitText] of [
+    ["product-kit-drawer", "after-product", (theme) => `/kit?fixture=1&theme=${theme}`, "Keel UI Kit Gallery"],
+    ["kit-preview-drawer", "after-kit", (theme) => `/?mode=kit&theme=${theme}`, "Keel UI Kit Gallery"],
+    ["preview-default-drawer", "after-kit", (theme) => `/?theme=${theme}`, "Components Preview"],
+  ]) {
+    const baseUrl = `http://127.0.0.1:${builds[buildId].port}`;
+    for (const theme of THEMES) {
+      await chrome.setLocale(LOCALES[0]);
+      await chrome.viewport(390, 844);
+      const urlPath = urlFor(theme);
+      await chrome.navigateWithStorage(`${baseUrl}${urlPath}`, theme, {});
+      await chrome.wait(`(document.body.innerText || "").includes(${JSON.stringify(waitText)})`, 30000);
+      await pause(500);
+      await chrome.clickSelector('button[aria-label="打开菜单"], [aria-label="打开菜单"]');
+      await chrome.wait(`document.querySelector('[data-testid="sg-shell-drawer"]')`, 5000);
+      await pause(400);
+      const facts = await chrome.evaluate(FACTS);
+      const file = path.join(outDir, "shots", "after", `${screenId}-390-${theme}.png`);
+      const buffer = await chrome.screenshot(file);
+      const png = decodePng(buffer);
+      specials.push(recordShot({ phase: "after", screen: screenId, viewport: "390", theme, locale: "zh", file: path.relative(outDir, file), facts }, buffer, png));
+      note(`after/${screenId}/390/${theme}: drawer opens over the phone page`, facts.hasSgDrawer && facts.hasSgDrawerNav && facts.hasSgShell && !facts.hasNativeShell, `drawer=${facts.hasSgDrawer} nav=${facts.hasSgDrawerNav} shell=${facts.hasSgShell}`);
+    }
+  }
+}
+
+/** Harness-level shots: the two S2-D review harnesses rendered by the real NSH
+ * web test host (the shipped test entry points, not a second renderer). The
+ * test files are written under web/kit and removed after the run. */
+function captureHarnessShots() {
+  const kitDir = path.join(REPO, "web", "kit");
+  const shotsDir = path.join(outDir, "shots", "after");
+  mkdirSync(shotsDir, { recursive: true });
+  const harnesses = [
+    ["harness-kit-gallery-1024", "KitGalleryHarness.tsx", "id:sg-shell", "Keel UI Kit Gallery"],
+    ["harness-components-preview-1024", "ComponentsPreviewHarness.tsx", "id:sg-shell", "Components Preview"],
+    ["harness-components-canvas-1024", "ComponentsPreviewCanvasHarness.tsx", "id:canvas-root", "Components Preview"],
+  ];
+  for (const [id, harness, wait, text] of harnesses) {
+    const shot = path.join(shotsDir, `${id}.png`);
+    const testPath = path.join(kitDir, `evidence-s2d-${id}.tmp.test.tsx`);
+    const source = `import { expect, open, test } from "nsh/test";
+test(${JSON.stringify(id)}, async () => {
+  const app = await open("./${harness}", { width: 1024, height: 800 });
+  await app.waitFor(${JSON.stringify(wait)});
+  expect(app.shows(${JSON.stringify(wait)})).toBe(true);
+  expect(app.texts().join("\\n")).toContain(${JSON.stringify(text)});
+  await app.screenshot(${JSON.stringify(shot)});
+});
+`;
+    writeFileSync(testPath, source);
+    try {
+      const result = spawnSync("nsh", ["test", "--target", "web", path.basename(testPath)], {
+        cwd: kitDir,
+        env: { ...process.env, PATH: `${process.env.HOME}/.cargo/bin:${process.env.PATH ?? ""}` },
+        encoding: "utf8",
+        timeout: 420000,
+      });
+      const output = `${result.stdout || ""}\n${result.stderr || ""}`;
+      if (result.status !== 0) throw new Error(`harness shot test failed (${id}): ${output.slice(-800)}`);
+      if (!/1 passed, 0 failed/.test(output)) throw new Error(`harness shot test did not report a pass: ${output.slice(-600)}`);
+    } finally {
+      rmSync(testPath, { force: true });
+    }
+    if (!existsSync(shot)) throw new Error(`harness shot missing: ${shot}`);
+    const buffer = readFileSync(shot);
+    const png = decodePng(buffer);
+    specials.push(recordShot({ phase: "after", screen: id, viewport: "1024", theme: "system", locale: "zh", file: path.relative(outDir, shot), facts: { testPassed: true, waitSelector: wait, expectedText: text, screenshotBytes: buffer.length } }, buffer, png));
+    console.log(`after ${id} 1024 system harness luma=${png.averageLuminance.toFixed(3)}`);
+  }
 }
 
 function escapeHtml(value) {
@@ -621,9 +727,9 @@ function renderHtml(report) {
 </style></head>
 <body>
 <h1>Keel S2-D — gallery and preview AppShell adoption</h1>
-<p class="muted">Change <code>keel-s2-sg-shell</code> S2-D (#528), pinned Solid Glass <code>sg-v1.11.1</code> consumed as-is (Owner 2026-12-19). Before = <code>${escapeHtml(report.baseCommit)}</code>, after = <code>${escapeHtml(report.codeCommit)}</code>; changed-file audit against <code>${escapeHtml(report.diffBaseCommit)}</code>; generated ${escapeHtml(report.generatedAt)}.</p>
+<p class="muted">Change <code>keel-s2-sg-shell</code> S2-D (#528), pinned Solid Glass consumed as-is (Owner 2026-12-19; S2-D captured on sg-v1.11.1, follow-up recapture on current pin sg-v2.1.1 where <code>contentMode="fill"</code> exposes <code>sg-shell-fill</code>). Before = <code>${escapeHtml(report.baseCommit)}</code>, after = <code>${escapeHtml(report.codeCommit)}</code>; changed-file audit at <code>${escapeHtml(report.diffBaseCommit)}..${escapeHtml(report.coverageHead ?? changedHead)}</code>; generated ${escapeHtml(report.generatedAt)}. Follow-up recapture (#571): all 72 matrix captures + 10 specials re-shot; historical 2026-12-22 shots replaced in place.</p>
 <div class="cards">
-  <div class="card"><span class="muted">captures</span><b>${report.captures.length} (+${report.specials.length} interaction)</b></div>
+  <div class="card"><span class="muted">captures</span><b>${report.captures.length} (+${report.specials.length} special)</b></div>
   <div class="card"><span class="muted">assertions failed</span><b>${failed.length}</b></div>
   <div class="card"><span class="muted">UNCOVERED</span><b>${report.summary.uncovered.length}</b></div>
   <div class="card"><span class="muted">source dirty</span><b>${report.sourceDirtyAtCapture.length}</b></div>
@@ -633,6 +739,8 @@ function renderHtml(report) {
 <table><thead><tr><th>result</th><th>assertion</th><th>detail</th></tr></thead><tbody>${assertionRows}</tbody></table>
 <h2>Before / after (same surface, viewport, theme)</h2>
 <table><thead><tr><th>configuration</th><th>before — bare gallery / preview</th><th>after — AppShell</th></tr></thead><tbody>${rows}</tbody></table>
+<h2>Special captures (drawer-open, rail scroll-focus, harness shots)</h2>
+<table><thead><tr><th>special</th><th>viewport / theme</th><th>image</th></tr></thead><tbody>${report.specials.map((entry) => `<tr><td><code>${escapeHtml(entry.screen)}</code></td><td>${escapeHtml(entry.viewport)} · ${escapeHtml(entry.theme)}</td><td><figure><img src="${escapeHtml(entry.file)}" loading="lazy"><figcaption>${escapeHtml(entry.sha256.slice(0, 10))} · luma ${entry.averageLuminance}</figcaption></figure></td></tr>`).join("\n")}</tbody></table>
 <h2>Changed-file coverage</h2>
 <table><thead><tr><th>file</th><th>kind</th><th>screens/states</th><th>proof</th></tr></thead><tbody>${changedRows}</tbody></table>
 <p class="muted">Generated by <code>capture.mjs</code>; screenshots and numbers are not hand-written. Native macOS/Windows hosts are not captured here (the packaged web build provides the fallback render); native host parity remains a recorded residual. <code>?mode=shell</code> is preview-only ShellPreview, never claimed as AppShell.</p>
@@ -650,8 +758,8 @@ function changedFilesAt(head) {
 }
 
 function coverageFor(file) {
-  const date = "2026-12-22";
-  const registrant = "wedge1";
+  const date = "2026-12-23";
+  const registrant = "needle589";
   const visual = (screens, before, after, note) => ({ kind: "visual", screens, exemptionType: null, before, after, proof: `script-generated before/after screenshots (${screens.join(", ")})`, registrant, date, note });
   const exempt = (type, proof, note) => ({ kind: "exempt", screens: [], exemptionType: type, proof, registrant, date, note });
   const shot = (phase, screen) => `shots/${phase}/${screen}-1440-light.png`;
@@ -665,10 +773,10 @@ function coverageFor(file) {
     return visual(["preview-canvas"], shot("before", "preview-canvas"), shot("after", "preview-canvas"), "Canvas review mode keeps its content and gains shell section filtering (rail sections reduce the visible groups).");
   }
   if (/\.(test|spec)\.(ts|tsx)$/.test(file) || /harness\.tsx$/i.test(file) || file === "web/kit/kit-canvas-mode.ts") {
-    return exempt(1, `test/harness path executed by the kit suite (\`cd web/kit && nsh test\`) and the affected TUI selectors`, "Test/harness-only change; no product pixel surface.");
+    return exempt(1, `test/harness path executed by the kit suite (\`cd web/kit && nsh test\`) and the affected TUI selectors; the two review harnesses are also rendered by the harness-level shots (special: harness-*)`, "Test/harness-only change; no product pixel surface.");
   }
   if (file === "web/App.tsx") {
-    return exempt(2, `git diff ${diffBaseCommit}..${changedHead} -- web/App.tsx: updates only the ReadyRoute doc comment that still said "temporary bare page until S2-D"; the S2-A kit bypass (KitGallery outside NativeShell) is unchanged and covered by app-shell-s2a.tui.test.tsx`, "Comment-only change; no rendered surface.");
+    return exempt(1, `comment-only: git diff ${diffBaseCommit}..${changedHead} -- web/App.tsx updates only the ReadyRoute doc comment that still said "temporary bare page until S2-D"; the S2-A kit bypass (KitGallery outside NativeShell) is unchanged and covered by app-shell-s2a.tui.test.tsx`, "Comment-only change (runbook type 1 includes comment-only); no rendered surface.");
   }
   if (file === "web/kit/gen-registry.mjs") {
     return exempt(1, "node web/kit/gen-registry.mjs --check PASS (registry freshness and the gallery gate probe selector); the script is tooling, not UI", "Kit gate tooling; no pixel surface.");
@@ -767,11 +875,13 @@ async function main() {
       const png = decodePng(buffer);
       specials.push(recordShot({ phase: "after", screen: "gallery-group-nav", viewport: "1440", theme: "light", locale: "zh", file: path.relative(outDir, file), facts }, buffer, png));
       note("gallery rail press scroll-focuses the content, not the rail", facts.contentScrollTop > 0 && facts.railScrollTop === 0, `content=${facts.contentScrollTop} rail=${facts.railScrollTop}`);
+      await captureFollowUpSpecials(chrome, builds);
     }
   } finally {
     await chrome.close();
     for (const server of servers) server.close();
   }
+  if (only !== "shell") captureHarnessShots();
 
   const byKey = new Map();
   for (const capture of captures) byKey.set(`${capture.phase}/${capture.screen}/${capture.viewport}/${capture.theme}`, capture);
@@ -805,6 +915,8 @@ async function main() {
     if (capture.screen === "product-kit" || capture.screen === "kit-preview") {
       note(`${label}: gallery title, all six groups and the status dock counts`, facts.hasGalleryTitle && facts.hasAllGroups && facts.hasStatusCounts && facts.hasStatusRuntime, `title=${facts.hasGalleryTitle} groups=${facts.hasAllGroups} counts=${facts.hasStatusCounts}/${facts.hasStatusRuntime}`);
       note(`${label}: the gallery Scroll owns the vertical scroll`, facts.hasGalleryScroll && facts.galleryScrollable, `scroll=${facts.hasGalleryScroll} scrollable=${facts.galleryScrollable}`);
+      // S2-D follow-up (#571): the inventory count has one printed source.
+      note(`${label}: inventory counts print once (status dock only)`, facts.hasStatusCounts && facts.hasStatusRuntime && facts.gallerySummaryText.length > 0 && !facts.gallerySummaryText.includes("组件清单") && !facts.gallerySummaryText.includes("公开 runtime") && !(/^\d+ 件$/.test(facts.sgSubtitleText)), `summaryHasCounts=${facts.gallerySummaryText.includes("组件清单") || facts.gallerySummaryText.includes("公开 runtime")} subtitle=${JSON.stringify(facts.sgSubtitleText)}`);
     }
     if (capture.screen === "product-kit") note(`${label}: the product /kit route keeps its return action`, facts.hasKitExit, `kitExit=${facts.hasKitExit}`);
     if (capture.screen === "preview-default") {
@@ -816,12 +928,51 @@ async function main() {
     }
     if (capture.screen === "preview-canvas") {
       note(`${label}: canvas content is preserved inside the shell`, facts.hasCanvasRoot && facts.hasCanvasGroupBase && facts.hasCanvasGroupPages, `canvas=${facts.hasCanvasRoot} groups=${facts.hasCanvasGroupBase}/${facts.hasCanvasGroupPages}`);
+      const chips = facts.canvasGroupChips || [];
+      const clipped = chips.filter((chip) => chip.clipped).map((chip) => chip.label);
+      note(`${label}: canvas group chips are not clipped`, chips.length > 0 && clipped.length === 0, `chips=${chips.length} clipped=${clipped.join("|") || "0"}`);
     }
     if (capture.screen === "shell-preview") {
       note(`${label}: ?mode=shell stays preview-only ShellPreview`, facts.hasShellPreview && facts.hasShellAppRoot, `preview=${facts.hasShellPreview} root=${facts.hasShellAppRoot}`);
       note(`${label}: ?mode=shell never mounts AppShell/NativeShell`, !facts.hasSgShell && !facts.hasNativeShell && !facts.hasFullBleed, `sg=${facts.hasSgShell} native=${facts.hasNativeShell} fullBleed=${facts.hasFullBleed}`);
+      const rows = facts.listRowRects || [];
+      // Narrow rows (measured width < 520px) stack: >= 60px tall and ordered top
+      // to bottom; wide rows stay one horizontal line (<= 60px). 390 must be
+      // stacked. The old single-row layout was 43px tall at 390 and fails.
+      const fitsStacked = rows.length === 3 && rows.every((row) => row.width >= 300) &&
+        rows.every((row) => row.width < 520 ? row.height >= 60 && row.height <= 120 : row.height <= 60) &&
+        rows.every((row, i) => i === 0 || row.y >= rows[i - 1].y + rows[i - 1].height - 1) &&
+        (capture.viewport !== "390" || rows.every((row) => row.height >= 60));
+      note(`${label}: shell preview list rows follow the stacked narrow layout`, fitsStacked, `rows=${rows.map((row) => `${row.width}x${row.height}@${row.y}`).join(",")}`);
+    }
+    if (capture.screen !== "shell-preview") {
+      const expectedReadout = capture.viewport === "390" ? "drawer" : capture.viewport === "768" ? "compact" : "full";
+      note(`${label}: rail-mode readout matches the viewport`, facts.railModeReadout === expectedReadout, `readout=${facts.railModeReadout || "(none)"} expected=${expectedReadout}`);
     }
   }
+
+  const drawerSpecials = specials.filter((entry) => entry.screen.endsWith("-drawer"));
+  note("390 drawer-open captured for /kit, ?mode=kit and default preview (light/dark)", drawerSpecials.length === 6 && drawerSpecials.every((entry) => entry.facts.hasSgDrawer && entry.facts.hasSgDrawerNav), `drawerSpecials=${drawerSpecials.length}`);
+  // Special light/dark honesty: every special with light+dark pair must differ
+  // in hash and luminance (the drawer captures use the per-theme URL now).
+  const specialThemeGroups = new Map();
+  for (const entry of specials) {
+    if (entry.theme !== "light" && entry.theme !== "dark") continue;
+    const group = specialThemeGroups.get(entry.screen) ?? {};
+    group[entry.theme] = entry;
+    specialThemeGroups.set(entry.screen, group);
+  }
+  for (const [screen, pair] of specialThemeGroups) {
+    if (!pair.light || !pair.dark) {
+      if (screen.endsWith("-drawer")) note(`special ${screen}: light and dark captures exist`, false, "missing pair");
+      continue;
+    }
+    note(`special ${screen}: light and dark screenshots differ`, pair.light.sha256 !== pair.dark.sha256, `${pair.light.sha256.slice(0, 10)} != ${pair.dark.sha256.slice(0, 10)}`);
+    note(`special ${screen}: light is brighter than dark`, pair.light.averageLuminance > pair.dark.averageLuminance + 0.12, `light=${pair.light.averageLuminance} dark=${pair.dark.averageLuminance}`);
+  }
+  note("drawer specials have distinct light/dark pairs", [...specialThemeGroups.keys()].filter((screen) => screen.endsWith("-drawer")).every((screen) => specialThemeGroups.get(screen)?.light && specialThemeGroups.get(screen)?.dark && specialThemeGroups.get(screen).light.sha256 !== specialThemeGroups.get(screen).dark.sha256), `drawerGroups=${[...specialThemeGroups.keys()].filter((screen) => screen.endsWith("-drawer")).length}`);
+  const harnessSpecials = specials.filter((entry) => entry.screen.startsWith("harness-"));
+  note("harness-level review shots captured for the three S2-D harnesses", harnessSpecials.length === 3 && harnessSpecials.every((entry) => entry.facts.testPassed === true && entry.facts.waitSelector && entry.facts.expectedText && entry.facts.screenshotBytes > 0), `harnessSpecials=${harnessSpecials.length}`);
 
   // 4. Before/after differ on every paired configuration.
   for (const capture of captures.filter((entry) => entry.phase === "after" && entry.screen !== "shell-preview")) {
@@ -871,7 +1022,12 @@ async function main() {
       "web/kit/nsh.json keeps no window config: native gallery evidence was not run, so AppShell was validated on the packaged web build only. A native gallery smoke run is a residual.",
       "The review AppShell disables the built-in appearance toggle: the default preview's 主题 select and the canvas toolbar own the preview-local theme signal, and preview must not write product appearance storage.",
       "topBar/topBarPlacement are supported by pinned sg-v1.11.1 but intentionally not used: five review selects cannot fit the 44 pt bar at 390/768, and a topBar slot suppresses the title below 960. Review actions remain page content; the rail owns section navigation.",
-      "`?mode=shell` is the separate ShellCanvasApp/ShellPreview player (preview-only); it was smoke-loaded and photographed after-only and is not claimed as AppShell.",
+      "`?mode=shell` is the separate ShellCanvasApp/ShellPreview player (preview-only); it was smoke-loaded and photographed after-only and is not claimed as AppShell. Its 390 list rows stack (ListPreview measures its own width) so the compact row no longer wraps one character per line.",
+      "Rail-mode readout locale (S2-D follow-up P2, explicit exemption): the status dock's trailing `full`/`compact`/`drawer` text is the pinned sg-v2.1.1 AppShell's own hardcoded `RailMode` enum (`third_party/nsh-solid-glass/src/sg/layout.tsx:205,704` passes `readout={mode}` into `StatusDock`; `ShellLabels` has no rail-mode key and `AppShellProps` exposes no override). Keel cannot localize it without patching or forking the pinned sg shell (forbidden by the Owner 2026-12-19 as-is rule); recorded as an upstream request, not a Keel copy bug.",
+      "Inventory counts are deduped to the status dock (S2-D follow-up P2): KitGallery's rail items no longer set `detail` (which AppShell used as the bar subtitle) and its metadata card carries only barrel/state/missing-name facts; one `inventory()` source feeds `kit-status-counts`/`kit-status-runtime`.",
+      "Canvas group chips wrap inside the toolbar (S2-D follow-up P2) instead of the pre-existing clipped hidden-scrollbar horizontal strip; shell preview rows stack under 520 px measured width (S2-D follow-up P2).",
+      "Harness-level shots (S2-D follow-up P2) are produced by the real NSH web test host on the three committed S2-D harnesses (`KitGalleryHarness.tsx`, `ComponentsPreviewHarness.tsx`, `ComponentsPreviewCanvasHarness.tsx`); the temporary test files are removed after capture. The harness files stay type-1 test exemptions (no product route of their own).",
+      `Changed-file coverage is the S2-D PR diff ${diffBaseCommit}..${changedHead} (13 files, UNCOVERED=0) with \`web/App.tsx\` corrected to type 1 (comment-only) per the s3-b0 runbook; the follow-up code commit ${codeCommit.slice(0, 8)} and its evidence commit are outside that historical S2-D PR diff. All 72 matrix captures and ${specials.length} specials were re-shot from fresh packaged web builds (before = ${baseCommit.slice(0, 8)}, after = ${codeCommit.slice(0, 8)} on current main/sg-v2.1.1); the 2026-12-22 shots are replaced, none are stale.`,
       "The change is not merged; independent A/B/C review and a fresh vision run are required before merge.",
     ],
   };
@@ -884,6 +1040,7 @@ async function main() {
     codeCommit: codeCommitFull,
     baseCommit,
     diffBaseCommit,
+    coverageHead: changedHead,
     sourceDirtyAtCapture: dirtyAtCapture,
     builds,
     matrix: { viewports: VIEWPORTS.map((viewport) => `${viewport.width}x${viewport.height}`), themes: THEMES, screens: SCREENS.map((screen) => screen.id) },
