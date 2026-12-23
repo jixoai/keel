@@ -1,0 +1,5 @@
+# Design-only planning change for jixoai/keel#604. The spec delta records the
+# AI-Elements contract (client-shell); product behavior lands in slice PRs
+# (tasks.md).
+schema: spec-driven
+created: 2026-12-23

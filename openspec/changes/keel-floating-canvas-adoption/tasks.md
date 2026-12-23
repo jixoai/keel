@@ -1,0 +1,221 @@
+# Tasks: keel-floating-canvas-adoption (#602)
+
+> Design-only change (Owner 2026-12-23, issue #602). A task is checked only
+> when its evidence exists in the tree and the gates named on it were run.
+> Unchecked tasks are not implemented and MUST NOT be claimed in a PR, status
+> report or demo. Slices are independent PRs; each carries the changed-file
+> coverage manifest and its own evidence directory under
+> `openspec/changes/keel-floating-canvas-adoption/evidence/<date>-<slice>/`.
+
+## 0. Planning and contract freeze (this change)
+
+- [x] 0.1 Read issue #602 and its acceptance口径; record baseline
+      `origin/main` `4b2d5efc`, pin `sg-v2.2.0`
+      (`731782b05e6abdec38ca6fd8d95dec727470655e`), `INTEGRATION.md:414-482`
+      floating canvas contract, and the Owner 2026-12-23 as-is direction.
+      Evidence: `proposal.md` header, `design.md` §1.
+- [x] 0.2 Audit current shell consumers and geometry at 1440/1280/1024/768/390:
+      `web/App.tsx:683-726`, `web/kit/KitGallery.tsx:434-474`,
+      `web/kit/ComponentsPreview.tsx:123-146`,
+      `web/src/screens/workspace-columns.tsx:63-335`,
+      `web/src/screens/settings-frame.tsx:81-426`,
+      `web/src/screens/session-status-pane.tsx:368-549`,
+      `web/theme.solid-glass.json` tokens, `web/nsh.json:8-14`.
+      Evidence: `design.md` §§2–4.
+- [x] 0.3 Record decisions and rejected alternatives: product `NativeShell`
+      + both `AppShell` hosts opt in; settings keeps `secondaryNav`; right pane
+      stays in fill columns (not `floatingPanels.right`); no Mica; page-root
+      surface audit; #603 not assumed.
+      Evidence: `proposal.md` §§1–7, `design.md` §5.
+- [x] 0.4 Spec delta written as ADDED requirements with scenarios in
+      `specs/app-shell/spec.md` and `specs/client-shell/spec.md` (floatingCanvas
+      adoption, settings secondaryNav in card, right pane kept in fill columns,
+      page-root surfaces, opaque fallback, slice/evidence gate, fill/geometry)
+      and validated with `openspec validate keel-floating-canvas-adoption
+      --strict` (exit 0). Archive only after all slices are delivered.
+- [x] 0.5 Planning docs committed on branch `docs/plan-floating-ai` and PR
+      opened docs-only with `Refs #602 #603` and no product code, no sg pin
+      change, no merge.
+      Evidence: this PR.
+
+## 1. Slice 1 — product `NativeShell` floating flip + page surface audit
+
+### A. Flip and shell structure
+
+- [ ] 1.1 `web/App.tsx` `ProductShell`: add `floatingCanvas` to the single
+      `NativeShell`; keep every existing prop unchanged (`contentMode="fill"`,
+      `secondaryNav` for settings, `nativeGlass={false}`, `mobileNav`,
+      `mobileNavMax`, `forceMobile`, `defaultCollapsed`, `appearanceToggle`,
+      `onAppearanceChange`, `headerMeta`, `headerActions`, `toolbarLeading`,
+      `brand`, `title`, `subtitle`, `labels`); no Keel style override on sg
+      components; no `windowBackdrop`. Acceptance: product routes
+      (workspace/settings/plugins/board/teams/records/identity) and `/kit`
+      bypass/AuthGate boundaries unchanged.
+- [ ] 1.2 Page surface audit per `design.md` §4 and the app-shell spec
+      requirement: every route root painted directly under `FilledContent`
+      (`workspace-columns.tsx:214`; `conversation.tsx:558`;
+      `books/common.tsx:488`; `plugins.tsx:1324`; plus each file inspected)
+      MUST drop its opaque `color.background` so the floating card's
+      `floatingSurface()` face and ambient light show through. Inner
+      bars/cards/composers/columns and embed-host wrappers keep their own
+      surfaces; record the per-file disposition table (changed `file:line` +
+      before/after) in the slice evidence. MUST NOT restyle sg components or
+      pass style overrides to sg.
+- [ ] 1.3 Confirm `workspace-columns.tsx` root/column surfaces under the card
+      (design §3.4): the page root (`:214`) MUST be transparent; the
+      `color.sidebar`/`color.panel` column fills (`:240,290`) stay only if the
+      card rim/corners clip cleanly and contrast remains AA, otherwise drop
+      them to the card surface with the existing hairlines (record which in
+      the slice evidence); verify the card's 18 pt corners are not squared
+      off by an inner fill. Evidence: light/dark screenshots at 1440/1280 and
+      390.
+- [ ] 1.4 Verify card geometry at 1440/1280/1024/768/390: `native-chrome` and
+      `native-canvas` present, `native-content` present, no
+      `native-shell-scroll`; `native-canvas` x≈204/w≈1224 (1440), ≈204/1064
+      (1280), ≈204/808 (1024), ≈200/560 (768), 8/374 (390); corners 18; card
+      `overflow: hidden`; no horizontal overflow at 390; inner columns keep
+      their own scroll (`work-navigation-scroll`, `conversation-list`,
+      settings content scroll).
+- [ ] 1.5 Window drag and #603 boundary: confirm the two `TitleBar` panes still
+      render in floating and the chrome layer is pointer-inert; do not fix
+      #603; run headerMeta/headerActions press checks in native floating if
+      #603 has landed, else record the known #603 blocker in the slice report.
+      Evidence: slice report + test ids; no claim of a #603 fix.
+
+### B. Tests
+
+- [ ] 1.6 TUI: update/extend `app-shell-s2a.tui.test.tsx` and
+      `workspace-s2c.web.test.tsx` assertions from classic fills to floating
+      structure (chrome/card/inset); keep `/kit` bypass, AuthGate, 768 desktop
+      vs 390 phone, fill-only/no-outer-scroll, opaque fallback tests green.
+- [ ] 1.7 Web: update 390 literal assertions in
+      `conversation.web.test.tsx:286-289` to card-relative alignment (header x
+      == card content x, header width == card content width) and verify gutter
+      assertions `:529-540`; update `workspace-s2c.web.test.tsx:62-77` 768
+      content width (560 px card page at 8 pt inset; list ≈238, main 320); add card geometry
+      assertions for 1440/1280/1024/768/390.
+- [ ] 1.8 Accept `nsh check` in `web`, `web/kit`, `web/kit/preview/canvas/apple`;
+      `nsh test --target tui`; `nsh test --target web` for geometry-bearing
+      suites (`workspace-s2c.web.test.tsx`, `conversation.web.test.tsx`);
+      `solid-glass-imports`, `sg-no-style-override`, `kit-disposition`,
+      `gen-registry --check`, `pages-coverage --check`, `preview-boundary`,
+      `web-tests-shards --check`, `lint-solid-glass --root web`/`web/kit`,
+      `git diff --check`, `check-citations` (1506).
+
+## 2. Slice 2 — settings secondary nav inside the card
+
+- [ ] 2.1 Verify `settings-secondary-nav.ts` six groups mount in
+      `native-secondary-nav` inside `native-canvas` at 1440/1280/1024/768 and
+      stay selectable (press changes the settings content), labels/selected
+      state intact, no `floatingPanels`; phone ≤767 hides the column and keeps
+      the in-content group home. Update `settings-ia.tui.test.tsx` geometry if
+      card widths change the content assertions (≤392.5 at phone remains
+      card-content-relative; record the measured value).
+- [ ] 2.2 Verify settings route still uses `contentMode="fill"` with one inner
+      scroll and `SettingsFrame` breadcrumb/tabs/reading column fit inside the
+      card at 1440/1280/1024/768/390; no clip/overflow; light/dark contrast.
+- [ ] 2.3 Evidence: settings home + one section at 1440/1280/1024/768/390 ×
+      light/dark with secondary-nav press interaction; assertions non-vacuous
+      (content text before/after differs, selected row state).
+
+## 3. Slice 3 — right pane (`SessionStatusPane`) geometry and policy under card
+
+- [ ] 3.1 Pick and implement the `design.md` §3.1 policy: keep the 480 px
+      conversation reading floor; make `sidePaneFits()` / the header toggle
+      depend on the card's measured content width (from `WorkspaceColumns`
+      `shellWidthPx`, not `windowSize().width`) so the pane opens only when
+      the content page can hold sidebar floor 264 + main floor 320 + pane
+      floor 240 + 2 separators; keep stored width clamp/persistence and
+      auto-collapse policy (`resizable-pane.tsx:64-71`,
+      `workspace-columns.tsx:170-201`). Record the exact threshold and the
+      rejected alternatives (lowering 480; window-width-only gate) in the
+      slice evidence.
+- [ ] 3.2 Verify stored width restore (`keel:pane:extension-rail-width-px`),
+      drag/keyboard/double-click reset, policy close below the floor, pane
+      open/close toggle reachability and focus order inside the card; verify
+      `SessionStatusPane` remains a bounded column with its own sections and
+      no second outer scroll.
+- [ ] 3.3 Tests: update `workspace-s2c.web.test.tsx:80-108`
+      (stored 300 px restore + policy close at 1100) and
+      `app-shell-s2a.tui.test.tsx:215-232` to the card-aware numbers; add web
+      cases at 1280/1100/1024/1025 for open/close/fit; ensure 390 has no
+      toggle and no pane.
+- [ ] 3.4 Evidence: workspace conversation with right pane closed and open
+      (where the policy allows) at 1440/1280/1024/768/390 × light/dark; pane
+      layout metrics and auto-collapse assertion; non-vacuous policy check.
+
+## 4. Slice 4 — gallery and preview `AppShell` floating
+
+- [ ] 4.1 `web/kit/KitGallery.tsx:434-474`: add `floatingCanvas` to the single
+      `AppShell`, keeping `contentMode="fill"`, `nativeGlass={false}`,
+      `appearanceToggle`/`onAppearanceChange`, `headerActions` (`kit-exit`),
+      `statusLeft`/`statusRight`, labels, inner `Scroll`; no
+      `floatingPanels`; `?mode=kit` still returns `KitGallery` once.
+- [ ] 4.2 `web/kit/ComponentsPreview.tsx:123-146` `ReviewShell`: add
+      `floatingCanvas`, keeping `contentMode="fill"`, `nativeGlass={false}`,
+      `appearanceToggle={false}`, status slots, rail section navigation, and
+      `?mode=shell` preview-only untouched; `?mode=canvas` shares the shell.
+- [ ] 4.3 Verify dock-inside-card geometry: `kit-gallery-scroll` and
+      `preview-review-scroll` bottom clearance against the in-card
+      `sg-shell-dock` (last row not hidden at 1440/1280/1024/768/390); card
+      corners not squared by `ComponentsPreview.tsx:157` / canvas fills
+      (surface audit per §4; canvas is its own surface, verify edge).
+- [ ] 4.4 Tests/evidence: update `KitGallery.test.tsx` and
+      `ComponentsPreviewShell.test.tsx` to assert `sg-shell-chrome`/
+      `sg-shell-canvas` and card geometry; run kit `nsh check`/`nsh test`,
+      `gen-registry --check`, `pages-coverage --check`, `preview-boundary`,
+      `kit-disposition` (unchanged); capture `/kit`, `?mode=kit`, default
+      preview and `?mode=canvas` at 1440/1280/1024/768/390 × light/dark
+      before/after with non-vacuous assertions (rail press changes content,
+      inventory counts present and single-sourced, theme differs).
+
+## 5. Slice 5 — evidence, gates and review
+
+- [ ] 5.1 Script-generated evidence bundle per slice with coverage.json,
+      report.json, report.html, shots: matrix 1440/1280/1024/768/390 ×
+      light/dark across workspace (list/conversation/pane), settings,
+      `/kit`, preview default + `?mode=canvas`; coverage bound to the real
+      diff (`git diff base..head`), `UNCOVERED=0`, `sourceDirtyAtCapture=[]`,
+      `codeCommit`/`base` recorded; `node scripts/s3-evidence-template.mjs
+      --check` PASS on each final slice head; evidence excluded from changed
+      files per its own definition. The evidence matrix MUST also carry a
+      window-drag row (#602): the two `TitleBar` panes stay `window_drag`
+      across 1440/1280/1024/768/390 and a press on a header control resolves
+      as `has_press` (never swallowed as window drag), via native run or
+      static capture audit; if #603 blocks the native press check, record the
+      known blocker instead of claiming pass.
+- [ ] 5.2 Gate transcript in the slice report: `nsh check` (`web`, `web/kit`,
+      `apple`), `nsh test --target tui`, `nsh test --target web` suites,
+      `solid-glass-imports`, `sg-no-style-override`, `kit-disposition`,
+      `gen-registry --check`, `pages-coverage --check`, `preview-boundary`,
+      `web-tests-shards --check`, `lint-solid-glass`, `git diff --check`,
+      `node site/scripts/check-citations.mjs` (1506 unchanged or updated with
+      proof).
+- [ ] 5.3 Native check (if target available): packaged macOS build launch,
+      floating window drag, headerMeta/headerActions presses, settings
+      secondary nav, theme switch; if #603 is open, record the known blocker
+      without claiming a fix; no Windows Mica claim.
+- [ ] 5.4 Independent A/B/C review gates (implementation team MUST NOT
+      self-review): A security/red-team (no sg style override, no extra import
+      door, no permission/route regression, no secret/leak in config); B
+      functional/link (each button/row/route press → real state change → UI
+      reflects; five states; settings group nav; pane toggle; theme toggle);
+      C visual/device (390/768/1024/1280/1440 light/dark before/after,
+      contrast AA, card corners/inset, no overflow, dock clearance). P0/P1
+      zero, P2s in backlog with destination; defect table filled.
+- [ ] 5.5 PR cites Owner 2026-12-23 as-is direction, the pinned `sg-v2.2.0`,
+      baseline `4b2d5efc`, `Refs #602` (and #603 dependency note), evidence
+      paths, validation output; no merge until review verdict; after merge
+      archive this change (with the slice-1 spec delta applied) and close
+      #602 only when all slices are delivered.
+
+## 审查门禁（交付前必须全勾；缺一不得声称「完成」）
+
+- [ ] **A 安全红队**（独立子代理）：无 sg 样式覆盖/第二导入门；无路由、权限门、能力门变更；无敏感信息/配置泄漏；`solid-glass-imports` + `sg-no-style-override` 绿。
+  - 证据：`openspec/changes/keel-floating-canvas-adoption/evidence/<date>-<slice>/report.json`（A 轴段）
+- [ ] **B 功能与链路红队**（独立子代理）：产品壳 workspace/settings/plugins/board/teams/records/identity 与 `/kit`、preview 逐项「点击/导航 → 数据真实变化 → UI 反映 → 失败可读」；设置二级导航选组切内容；右栏开关/拖拽/恢复/策略；五态齐备；无横向溢出。
+  - 证据：`openspec/changes/keel-floating-canvas-adoption/evidence/<date>-<slice>/report.html`（B 轴段）
+- [ ] **C 视觉与设备红队**（独立子代理）：390×844 / 768×1024 / 1024×900 / 1280×900 / 1440×900 明暗截图；卡片存在/内嵌 12/8、18pt 圆角、无外层滚动、内部列各自滚动；对比度与圆角裁剪；before/after 审计 UNCOVERED=0。
+  - 证据：`openspec/changes/keel-floating-canvas-adoption/evidence/<date>-<slice>/report.html`（C 轴段）+ shots/
+- [ ] **P0/P1 清零**；P2 已进 backlog 并标注去向
+- [ ] 缺陷分级表已回填（P0/P1/P2 数量、修复提交、豁免理由）
