@@ -13,7 +13,8 @@ The gap is now concrete. Void confirmed on `jixoai/fde2e-void#50` that its V1
 story needs a **Keel-side model-facing `browser` tool** (closed schema +
 default profile binding + permission key). Void's own WebView viewer does not
 use BrowserPort; issue `jixoai/keel#565` records that the BU adapter
-(tasks 5.1/5.2) and the journal HTTP read routes are unshipped, and that
+(tasks 5.1/5.2) is unshipped (journal HTTP read routes were wired by
+`keel-browser-port` task 3.6 / PR #614), and that
 `keel.browser-use` only exists on the unmerged branch
 `feat/fde2e-bu-cu-plugins` (`429b83fe`, not an ancestor of `main`) as a Node
 sidecar over the Omni bridge.
@@ -24,8 +25,8 @@ S1 is implemented and landed dark (shared host executor, host BrowserPort
 runtime, canonical binding resolver, needs_human-only heartbeat renewal), and
 S2 (tool surface, `browser.use` key, model backend), S3 (tests/evidence) and
 S4 (docs) are implemented on `feat/565-s2-browser-tool` (PR #581). S5 (BU
-adapter binding, journal HTTP read routes, browser UI) remains out of scope
-and unimplemented.
+adapter binding, browser UI; journal HTTP read routes are delivered separately)
+remains out of scope and unimplemented.
 
 ## What Changes
 
@@ -34,8 +35,8 @@ schema, identity/default binding, permissions, fail-closed behavior,
 audit/journal semantics, dependency ordering and test/evidence plan; S1 has
 landed dark and S2–S4 (tool surface, permission key, model backend, tests and
 docs) are implemented on `feat/565-s2-browser-tool` (PR #581), while S5
-(real adapter binding, journal HTTP read routes, browser UI) remains out of
-scope.
+(real adapter binding, browser UI; journal HTTP read routes delivered by the
+`keel-browser-port` change) remains out of scope.
 
 ### 1. Model-facing entry: product-extra aggregate tool `browser`
 
@@ -105,10 +106,9 @@ scope.
 ### 4. Dependencies and slices
 
 - Implementation depends on (i) a real BrowserPort adapter binding (BU adapter
-  5.1/5.2 or another adapter) for production use, and (ii) the journal HTTP
-  read routes only if the model/UI needs HTTP reconciliation; the model tool
-  can ship dark with mock + conformance tests and fail-closed production
-  first.
+  5.1/5.2 or another adapter) for production use; the journal HTTP read routes
+  are separately wired by `keel-browser-port` task 3.6, and the model tool can
+  ship dark with mock + conformance tests and fail-closed production first.
 - Slices S1 (host runtime/executor + default binding + lease renewal), S2
   (tool surface + permission key/display set + backend), S3 (tests/evidence),
   S4 (docs). S1–S4 are implemented (S1 merged dark; S2–S4 in PR #581, on
@@ -159,7 +159,7 @@ adds the new capability's delta only.
    `tenant-admin`/explicit grants.
 5. Ship order: land the tool dark (mock/conformance + fail-closed production)
    before the BU adapter binding, or hold implementation until keel-browser-port
-   5.1/5.2 and journal HTTP read routes land.
+   5.1/5.2 lands (journal HTTP read routes are already wired by task 3.6).
 
 ## Impact
 

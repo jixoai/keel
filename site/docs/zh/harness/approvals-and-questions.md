@@ -93,7 +93,7 @@ broker 也是答案日志的唯一居所：行自带有序事件（`DecisionEven
 Decision 以两种等价方式暴露给客户端：
 
 1. **HTTP**——`/v1/sessions/{id}/decisions` 路由，由产品 API 与其他 `/v1` 路由挂在一起
-   （`internal/harnessapi/api.go:642`）。wire 类型是 `Decision` 文档（id、kind、prompt、
+   （`internal/harnessapi/api.go:645`）。wire 类型是 `Decision` 文档（id、kind、prompt、
    options、questions、answers、remaining、skipAllowed、recommendation、status、answer、时间戳）。
 2. **投影**——UI 消费 `decision` 事件。宿主可以把决策 API 的事件喂进去，或从 SSE 邻近通道
    合成同形状事件；投影只认识事件形状，从不访问该 API（`docs/CHAT-SURFACE.md` §3）。
@@ -104,7 +104,7 @@ Decision 以两种等价方式暴露给客户端：
 永不阻塞 worker 线程。
 
 若部署没有装配 decision broker，路由返回 503，且 `GET /v1/capabilities` 报告
-`"decisions": false`，客户端据此隐藏该区域而不是瞎猜（`internal/harnessapi/api.go:866`）。
+`"decisions": false`，客户端据此隐藏该区域而不是瞎猜（`internal/harnessapi/api.go:869`）。
 能力文档同时暴露 `decision.batchClarify` / `decision.skip`；未声明这些能力的部署会拒绝
 `questions[]` 与 `skip` 请求（fail-closed），客户端据此隐藏批量/跳过控件而不是猜测。
 

@@ -36,7 +36,9 @@ service secret and the host-signed `keel.invocation` envelope from the archived
 `plugin-trusted-context` contract. The wire route is an explicit edge-bypass route
 evaluated before machine-principal authentication, in the same shape as the board bridge:
 the handler compares the secret in constant time, then verifies the envelope signature,
-expiry and nonce. There is no anonymous access, no human-session caller, no bot-key
+expiry and permissions; the mutating command route consumes the single-use nonce, while the
+read-only caller journal route verifies the same signature/expiry/audience/permission/binding
+factors without consuming or requiring nonce liveness. There is no anonymous access, no human-session caller, no bot-key
 substitute and no CSRF on this route. The schema MUST be language-neutral and versioned;
 unknown versions and unknown arguments MUST be refused without a browser action. The host
 MUST derive the envelope audience from the one sidecar manifest that declares both
@@ -79,8 +81,8 @@ production default: without a real adapter the route MUST fail closed with
 - **WHEN** the request's Host header or transport peer is not loopback
 - **THEN** it is refused before the service secret or envelope is read
 
-#### Scenario: the bypass is exactly one route
-- **WHEN** the same service secret is presented on another `/v1` path or with a non-POST method
+#### Scenario: the bypass is exactly two routes
+- **WHEN** the same service secret is presented on another `/v1` path or with a non-POST method on the command route (or a non-GET method on the journal route)
 - **THEN** the normal machine-principal/session edge owns the request and the browser-port handler is not reached
 
 #### Scenario: foreign audience
@@ -177,6 +179,18 @@ other error may.
 #### Scenario: caller reads only its own journal entry
 - **WHEN** a trusted caller reads a `journalId` whose stored Bot/account/session/tool-call binding differs from its verified invocation
 - **THEN** the read reports not found and returns no journal content
+
+#### Scenario: caller journal read route
+- **WHEN** a trusted caller sends `GET /v1/browser-port/v1/journal/{journalId}` on the loopback edge-bypass surface with the per-process secret and a valid `keel.invocation` envelope
+- **THEN** a matching row is returned with its identifier, opaque `accountRef`/`profileRef` and hash fields only, a foreign or missing row reports `not_found`, and the read writes one `browser_port.journal` audit row
+
+#### Scenario: caller reads the journalId its own command produced
+- **WHEN** one trusted tool call's command POST returns `unknown_outcome` with a `journalId` (consuming the envelope nonce) and the same tool call then sends `GET /v1/browser-port/v1/journal/{journalId}` with that same envelope
+- **THEN** the read verifies the envelope signature, expiry, audience and binding without requiring or consuming nonce liveness, returns the row, and a replay of the command POST with the consumed envelope is still refused
+
+#### Scenario: operator journal read route
+- **WHEN** an operator sends `GET /v1/admin/browser-port/journal/{journalId}` with the deployment operator credential and a tenant
+- **THEN** a row in that tenant is returned, a row in another tenant reports `not_found`, and a request without the operator credential is refused
 
 #### Scenario: journal retention
 - **WHEN** a journal entry's purge time is reached

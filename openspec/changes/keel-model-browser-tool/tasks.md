@@ -5,8 +5,9 @@ needs a Keel-side model-facing `browser` tool with a closed schema, default
 profile binding and permission key). This change started as **planning only**
 (section 0 below records that history). **Current state: S1 landed dark and
 S2 (tool surface, `browser.use` key, model backend), S3 tests/evidence and S4
-docs are implemented on `feat/565-s2-browser-tool`; S5 (BU adapter, journal
-HTTP read routes, UI) remains out of scope and unshipped.** Nothing is merged
+docs are implemented on `feat/565-s2-browser-tool`; S5 (BU adapter, UI) remains
+out of scope and unshipped; the journal HTTP read routes were delivered
+separately by `keel-browser-port` task 3.6.** Nothing is merged
 and #565 is not closed.
 
 ## 0. Planning (this change; historical)
@@ -49,10 +50,10 @@ and #565 is not closed.
 
 ## S1. Host BrowserPort runtime, executor and default binding
 
-Implementation prerequisites: keel-browser-port 1.x–4.x are shipped; the BU
-adapter 5.1/5.2 and journal HTTP read routes are not (see S5). S1 can land
-dark (model tool not yet wired) with the mock adapter for tests and production
-fail-closed.
+Implementation prerequisites: keel-browser-port 1.x–4.x are shipped, including
+the journal HTTP read routes (task 3.6); the BU adapter 5.1/5.2 is not (see
+S5). S1 can land dark (model tool not yet wired) with the mock adapter for
+tests and production fail-closed.
 
 - [x] S1.1 Factor the execute -> normalize -> journal -> audit -> lease-audit
       pipeline out of `internal/browserport/wire.go:172-326` into a shared
@@ -325,11 +326,11 @@ fail-closed.
 - [ ] S5.1 keel-browser-port tasks 5.1/5.2: bind a real BrowserPort adapter
       (BU adapter or another) statically and pass the exported conformance
       suite; production browser tool stays `adapter_unavailable` until then.
-- [ ] S5.2 keel-browser-port journal HTTP read routes: caller
+- [x] S5.2 keel-browser-port journal HTTP read routes: caller
       `GET /v1/browser-port/v1/journal/{journalId}` and operator
-      `GET /v1/admin/browser-port/journal/{journalId}`, with their own
-      permission endpoint declarations; the model tool itself only returns
-      `journalId` and uses `getState`.
+      `GET /v1/admin/browser-port/journal/{journalId}`. Delivered by
+      `keel-browser-port` task 3.6 (PR #614), not by this change; the model
+      tool itself still only returns `journalId` and uses `getState`.
 - [ ] S5.3 Any browser UI/CLI/admin surface: separate change with its own
       `browser.use` endpoint declarations. This change only updates the
       existing permission display set (S2.1); it does not touch
@@ -362,10 +363,11 @@ fail-closed.
 ## Out of scope
 
 - Product implementation in the planning phase (historical); S1 is now
-  implemented dark; S2 (tool surface, `browser.use` key, model backend), S3 tests and S4 docs are implemented on `feat/565-s2-browser-tool` (PR #581); S5 (BU adapter, journal HTTP read routes, UI) remains unimplemented.
+  implemented dark; S2 (tool surface, `browser.use` key, model backend), S3 tests and S4 docs are implemented on `feat/565-s2-browser-tool` (PR #581); S5 (BU adapter, UI) remains unimplemented, while the journal HTTP read routes were delivered separately by `keel-browser-port` task 3.6.
 - BrowserPort v1 contract/wire/auth/secret changes; new commands; a model
   journal-read tool; new HTTP/CLI/UI routes.
-- BU adapter 5.1/5.2 implementation and journal HTTP read route wiring.
+- BU adapter 5.1/5.2 implementation (journal HTTP read routes are wired by
+  `keel-browser-port` task 3.6, not this change).
 - Reviving/merging `keel.browser-use` or its Omni/Node bridge; plugin-market
   catalog updates; any plugin install.
 - Model-selected profile/account/tenant; multiple profiles per account;

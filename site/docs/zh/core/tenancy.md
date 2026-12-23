@@ -52,12 +52,12 @@ run 并发由放置闸门做持久准入，内核只保留 event-rate 桶；这�
 
 租户级操作都是运维操作，且不存在「租户级」API 凭据：人类账号用密码登录，Bot 用绑定到自己的
 `keel_bot_…` key（`internal/harnessapi/tenancy.go:7`）。provisioning 需要部署的运维密钥作为 Bearer 头
-（`internal/harnessapi/tenancy.go:158`、`docs/HOST.md:184`）。
+（`internal/harnessapi/tenancy.go:159`、`docs/HOST.md:184`）。
 
 | 方法 / 路径 | 作用 | 说明 |
 |---|---|---|
 | `POST /v1/admin/tenants` | 创建租户并播种内置权限组 | `201`；按 id 幂等（`internal/harnessapi/tenancy.go:58`） |
-| `GET /v1/quota` | 租户自己的限额与当前用量 | `streams`、`bytesPerSec`、`storageBytes`；只有计数，无价格（`internal/harnessapi/tenancy.go:141`） |
+| `GET /v1/quota` | 租户自己的限额与当前用量 | `streams`、`bytesPerSec`、`storageBytes`；只有计数，无价格（`internal/harnessapi/tenancy.go:142`） |
 | `GET /v1/auth/whoami` | 解析出的租户、账号、Bot 与权限集 | 说明当前凭据到底是什么（`internal/harnessapi/tenancy.go:56`） |
 | `PUT /v1/tenants/{id}/config` | 替换租户配置文档 | body 即文档；非法 `400`、超限 `413`、租户不存在 `404`（`docs/HOST.md:190`） |
 | `GET /v1/tenants/{id}/config` | `{tenantId, revision, config}` | `config_revision` 是变更身份 |

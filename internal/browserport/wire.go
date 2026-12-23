@@ -290,6 +290,20 @@ func writeWireAuditFailure(rw http.ResponseWriter, requestID string) {
 // then binds the five mandatory identity fields. The nonce is consumed so a
 // replay cannot reach the adapter twice.
 func (w *Wire) authenticate(request wireRequest) (Invocation, *Error, int) {
+	return w.authenticateInvocation(request, true)
+}
+
+// authenticateReadOnly verifies the same envelope factors (structure,
+// signature, expiry, audience, permissions and the five mandatory identity
+// fields) without consuming the nonce. The caller journal GET reuses the
+// envelope of the trusted tool call whose command already consumed it; the
+// mutating command route keeps VerifyAndConsume, and this read is idempotent,
+// binding-checked and audited.
+func (w *Wire) authenticateReadOnly(request wireRequest) (Invocation, *Error, int) {
+	return w.authenticateInvocation(request, false)
+}
+
+func (w *Wire) authenticateInvocation(request wireRequest, consumeNonce bool) (Invocation, *Error, int) {
 	var wrapper invocationWrapper
 	if err := strictJSON(request.Invocation, &wrapper); err != nil || len(wrapper.Envelope) == 0 {
 		return Invocation{}, &Error{Code: CodePolicyDenied, Message: "the invocation envelope is missing"}, http.StatusUnauthorized
@@ -298,7 +312,13 @@ func (w *Wire) authenticate(request wireRequest) (Invocation, *Error, int) {
 	if err := strictJSON(wrapper.Envelope, &envelope); err != nil {
 		return Invocation{}, &Error{Code: CodePolicyDenied, Message: "the invocation envelope is malformed"}, http.StatusUnauthorized
 	}
-	principal, err := w.verifier.VerifyAndConsume(envelope, w.audience)
+	var principal plugincontext.Principal
+	var err error
+	if consumeNonce {
+		principal, err = w.verifier.VerifyAndConsume(envelope, w.audience)
+	} else {
+		principal, err = w.verifier.VerifyReadOnly(envelope, w.audience)
+	}
 	if err != nil {
 		return Invocation{}, &Error{Code: CodePolicyDenied, Message: "the invocation envelope does not verify"}, http.StatusUnauthorized
 	}

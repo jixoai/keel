@@ -357,20 +357,21 @@ blob refs, cookies or credentials.
 
 The change MUST record its implementation state honestly: S1 landed dark, S2
 (tool surface, `browser.use` key, model backend), S3 tests/evidence and S4
-docs are implemented (PR #581, `feat/565-s2-browser-tool`), S5 follow-ups
-(real adapter binding, journal HTTP read routes, browser UI) remain
-unimplemented, no plugin branch is merged, no issue is edited (planning only
-touched planning files; S1 did not touch `web/`), and
-`openspec validate keel-model-browser-tool --strict` passes.
+docs are implemented (PR #581), S5 follow-ups (real adapter binding, browser
+UI) remain unimplemented, no plugin branch is merged, no issue is edited, and
+`openspec validate keel-model-browser-tool --strict` passes. Journal read
+routes are delivered by `keel-browser-port` task 3.6.
 
 #### Scenario: S1-S4 implemented, S5 pending
 - **WHEN** this change's implementation state is reviewed
 - **THEN** S1 code exists and the S2/S3 surface, key and backend exist on the
-  implementation branch, S5 is recorded as unimplemented, strict validation
-  passes and `git diff --check` is clean
+  implementation branch, S5 is recorded as unimplemented (journal HTTP read
+  routes noted as delivered by `keel-browser-port` task 3.6), strict
+  validation passes and `git diff --check` is clean
 
 #### Scenario: implementation dependencies are explicit
 - **WHEN** the implementation slices are compared with the BrowserPort change
-- **THEN** the real adapter binding (keel-browser-port 5.1/5.2) and journal
-  HTTP read routes are recorded as external dependencies/follow-ups, not
-  claimed delivered by this change
+- **THEN** the real adapter binding (keel-browser-port 5.1/5.2) is recorded as
+  an external dependency/follow-up, not claimed delivered by this change, and
+  the journal HTTP read routes are recorded as delivered by `keel-browser-port`
+  task 3.6

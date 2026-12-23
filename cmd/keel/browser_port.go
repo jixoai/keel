@@ -38,10 +38,22 @@ const (
 )
 
 // browserPortRoute reports whether (method, path) is the explicit edge-bypass
-// route. Only POST is a wire call; other methods are not an unauthenticated
-// surface and stay on the normal auth path.
+// route. POST is the command wire; GET is the caller journal read route on the
+// same loopback secret + envelope surface. Every other method/path stays on the
+// normal auth path.
 func browserPortRoute(method, path string) bool {
-	return method == http.MethodPost && path == browserPortPath
+	return (method == http.MethodPost && path == browserPortPath) ||
+		(method == http.MethodGet && browserport.IsJournalPath(path))
+}
+
+// browserJournalHandler exposes the caller journal read route
+// (GET /v1/browser-port/v1/journal/{journalId}) on the same edge-bypass
+// surface as the command wire. It delegates all authentication, binding and
+// audit to the wire handler.
+func browserJournalHandler(wire *browserport.Wire) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		wire.ServeJournalHTTP(w, r)
+	})
 }
 
 // browserPortWiring is the process-lifetime BrowserPort surface. secret is the

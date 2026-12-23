@@ -56,6 +56,7 @@ func (s *Server) registerTenancyRoutes() {
 	s.mux.HandleFunc("GET /v1/auth/whoami", s.whoAmI)
 	s.mux.HandleFunc("GET /v1/quota", s.getQuota)
 	s.mux.HandleFunc("POST /v1/admin/tenants", s.provisionTenant)
+	s.registerBrowserPortJournalRoute()
 }
 
 // whoAmI reports the caller's identity and effective permissions. It returns

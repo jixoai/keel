@@ -187,6 +187,64 @@ func TestReplayIsRefusedAfterConsume(t *testing.T) {
 	}
 }
 
+// TestVerifyReadOnlyDoesNotConsumeAndStillRechecksFactors pins the read-only
+// verification contract used by idempotent read surfaces: every authority
+// factor except nonce liveness is checked (so an expired, tampered, foreign or
+// over-powered envelope still fails), a live token stays consumable by a
+// mutating route, and a consumed token still verifies for a read without
+// re-enabling VerifyAndConsume.
+func TestVerifyReadOnlyDoesNotConsumeAndStillRechecksFactors(t *testing.T) {
+	clock := newFakeClock()
+	signer := newTestSigner(t, clock)
+	verifier := newTestVerifier(t, clock, signer.Replay())
+	audience := Audience{PluginID: "demo.plugin", Tool: "greet", ToolCallID: "call-1"}
+	envelope, err := signer.Sign(context.Background(), testPrincipal(), Audience{PluginID: "demo.plugin", Tool: "greet"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	principal, err := verifier.VerifyReadOnly(envelope, audience)
+	if err != nil {
+		t.Fatalf("VerifyReadOnly: %v", err)
+	}
+	if principal.TenantID != envelope.TenantID || principal.ToolCallID != envelope.ToolCallID {
+		t.Fatalf("principal = %+v", principal)
+	}
+	// Read-only verification did not consume the nonce: the mutating path still
+	// succeeds once and then refuses replay.
+	if _, err := verifier.VerifyAndConsume(envelope, audience); err != nil {
+		t.Fatalf("VerifyAndConsume after VerifyReadOnly: %v", err)
+	}
+	// A consumed token is still readable (the idempotent read path) but not
+	// consumable again.
+	if _, err := verifier.VerifyReadOnly(envelope, audience); err != nil {
+		t.Fatalf("VerifyReadOnly after consume: %v", err)
+	}
+	if _, err := verifier.VerifyAndConsume(envelope, audience); !errors.Is(err, ErrReplay) {
+		t.Fatalf("replayed VerifyAndConsume error = %v, want ErrReplay", err)
+	}
+
+	// Read-only is not a bypass: tampered signature, wrong audience and expiry
+	// all still fail.
+	tampered := envelope
+	tampered.AccountID = "99999999-9999-4999-8999-999999999999"
+	if _, err := verifier.VerifyReadOnly(tampered, audience); !errors.Is(err, ErrSignature) {
+		t.Fatalf("tampered VerifyReadOnly error = %v, want ErrSignature", err)
+	}
+	if _, err := verifier.VerifyReadOnly(envelope, Audience{PluginID: "demo.plugin", Tool: "other"}); !errors.Is(err, ErrAudience) {
+		t.Fatalf("audience VerifyReadOnly error = %v, want ErrAudience", err)
+	}
+	expired := envelope
+	clock.Advance(31 * time.Second)
+	if _, err := verifier.VerifyReadOnly(expired, audience); !errors.Is(err, ErrExpired) {
+		t.Fatalf("expired VerifyReadOnly error = %v, want ErrExpired", err)
+	}
+	var nilVerifier *Verifier
+	if _, err := nilVerifier.VerifyReadOnly(envelope, audience); err == nil {
+		t.Fatal("nil verifier VerifyReadOnly succeeded")
+	}
+}
+
 func TestExpiryIsRefused(t *testing.T) {
 	clock := newFakeClock()
 	signer := newTestSigner(t, clock)

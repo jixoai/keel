@@ -7,10 +7,10 @@
 > adapter with its exported conformance suite, and the model-facing `browser`
 > product-extra tool (`browser.use`) over the shared host executor. **Not delivered
 > here:** the BU adapter (change tasks 5.1/5.2, which depend on the existing loopback
-> Omni bridge outside this repository) and the journal HTTP read routes; the journal
-> store and its caller/operator service methods exist, but the only mounted wire route
-> is `POST /v1/browser-port/v1/commands`. Production without a bound real adapter still
-> fails closed with `adapter_unavailable`.
+> Omni bridge outside this repository). The caller journal read route
+> (`GET /v1/browser-port/v1/journal/{journalId}`) and the operator admin route
+> (`GET /v1/admin/browser-port/journal/{journalId}`) are wired. Production without a
+> bound real adapter still fails closed with `adapter_unavailable`.
 
 BrowserPort is a contract between Keel and one browser adapter. It is not a browser
 engine, not a new model primitive and not a queue. Keel defines the wire, identity,
@@ -41,10 +41,10 @@ Content-Type: application/json
 
 - **Loopback only.** Both the `Host` header and the transport peer must be loopback;
   an empty or non-loopback value is refused before the secret is read
-  (`internal/browserport/wire.go:338`).
+  (`internal/browserport/wire.go:358`).
 - **Bounded.** The body is capped at 1 MiB and `deadlineMs` is bound to
   1–300 seconds (default 30 s) (`internal/browserport/wire.go:32`, `internal/browserport/wire.go:33`,
-  `internal/browserport/wire.go:376`).
+  `internal/browserport/wire.go:396`).
 - **Strict JSON.** Unknown fields, a wrong `v`, a wrong argument for the command and a
   malformed body are `invalid_request`; no adapter runs in the validation phase.
 - **One request shape.** There is no second in-process shape: the wire maps JSON directly
@@ -156,8 +156,12 @@ shape as the board bridge. It requires both factors:
 
 1. `Authorization: Bearer <KEEL_BROWSER_PORT_SECRET>` — a per-process secret generated at
    boot, held in memory, compared in constant time, never persisted or logged.
-2. A valid `keel.invocation` envelope — signature, expiry and single-use nonce verified
-   against the host signer, for the audience of the one declaring sidecar.
+2. A valid `keel.invocation` envelope — signature, expiry and permissions verified
+   against the host signer, for the audience of the one declaring sidecar. The command
+   `POST` additionally consumes the single-use nonce (`VerifyAndConsume`) so a replay
+   cannot reach the adapter twice; the idempotent caller journal `GET` verifies the same
+   envelope factors read-only without requiring or consuming nonce liveness, so a sidecar
+   can read the `journalId` its own tool call just produced.
 
 The audience is derived at boot from the **one** sidecar manifest that declares both
 `KEEL_BROWSER_PORT_URL` and `KEEL_BROWSER_PORT_SECRET` in `entry.env` and declares
@@ -167,7 +171,7 @@ closed); two matching manifests or an ambiguous trusted-tool declaration fail st
 
 The host generates the loopback wire URL and the secret **before** `manager.Boot`, so a
 declaring sidecar's first process starts with the same secret the handler verifies
-(`cmd/keel/serve.go:3539`). A manifest that declares only one name fails activation with
+(`cmd/keel/serve.go:3541`). A manifest that declares only one name fails activation with
 the missing name in its diagnostics; a manifest that declares neither receives neither
 value. The host-env consumer is frozen to the one audience plugin after boot, so a later
 install cannot acquire the secret without a restart that re-derives the route.
@@ -279,9 +283,17 @@ A reconciliation updates the same row and never inserts a second command row.
 Reads are host surfaces, not a model tool (`internal/browserport/journal.go:5`): a
 trusted caller reads only when its verified tenant/Bot/account/session/tool-call binding
 matches the stored row, and an operator reads by tenant + `journalId` or a tenant time
-range. The service methods exist; the design's journal HTTP read routes
-(`GET /v1/browser-port/v1/journal/{journalId}` and the admin route) are **not wired in
-this build**. Only the command route is mounted.
+range. The caller route is `GET /v1/browser-port/v1/journal/{journalId}` on the same
+loopback edge-bypass surface with the same per-process secret and a host-signed
+`keel.invocation` envelope in the `X-Keel-Invocation` header
+(`internal/browserport/journal_http.go:30`). The GET verifies the envelope read-only
+(signature, expiry, audience, permissions and binding; no nonce consumption) because the
+command POST of the same tool call already consumed the nonce; the command route stays
+single-use. A row response is the full `JournalEntry`: identifiers, the opaque
+`accountRef`/`profileRef` (never blob refs), the five evidence SHA-256 digests and
+timestamps — no page body, form value, cookie or credential. The operator route is
+`GET /v1/admin/browser-port/journal/{journalId}` on the host admin surface with the
+operator credential (`KEEL_ADMIN_KEY`, tenant from `X-Tenant-ID` or `?tenantId=`).
 
 ### 6.2 Audit
 
@@ -330,7 +342,7 @@ Lens flow with no Omni names.
 The mock is an explicit development/test opt-in (`KEEL_BROWSER_PORT_MOCK`), never the
 production default. Production binds a fail-closed port that returns
 `adapter_unavailable` for every command until a real adapter replaces it at assembly
-time (`cmd/keel/browser_port.go:195`); a valid secret and envelope can never produce
+time (`cmd/keel/browser_port.go:207`); a valid secret and envelope can never produce
 mock success in a real deployment.
 
 ## 8. Static adapter assembly
@@ -366,8 +378,12 @@ the wire cannot drift into a silent 401.
   delivered in this change**. The bridge implementation is outside this repository. The
   contract does not expose Omni names, and the adapter must pass the same conformance
   suite; until it is bound, production stays fail-closed.
-- **Journal HTTP read routes are not wired.** The store, caller/operator reads,
-  reconciliation and purge service methods ship; only the command wire route is mounted.
+- **Journal HTTP read routes are wired.** Caller `GET /v1/browser-port/v1/journal/{journalId}`
+  (same loopback secret + `X-Keel-Invocation` envelope, verified read-only so the same
+  trusted tool-call envelope can read the row its command POST produced) and operator
+  `GET /v1/admin/browser-port/journal/{journalId}` (operator credential + tenant) return the
+  identifier/hash entry with its opaque `accountRef`/`profileRef`; reconciliation and purge
+  remain service methods, and no route exposes evidence bytes.
 - **The design's live-lease `requestId` replay cache is not implemented.** `requestId`
   currently correlates audit and journal rows; a side-effecting retry is still a new
   command.

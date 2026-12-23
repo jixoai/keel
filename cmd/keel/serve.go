@@ -1982,11 +1982,12 @@ func runServe(parent context.Context, opts serveOptions) error {
 
 	// BrowserPort is a separate auth surface beside httpapi: the wire handler
 	// owns the per-process secret and the signed invocation envelope, and the
-	// auth edge bypasses machinePrincipal only for this exact POST path. It is
-	// not part of the accessgate route matrix for the same reason as the board
-	// bridge: there is no keel principal to scope.
+	// auth edge bypasses machinePrincipal only for the command POST path and the
+	// caller journal GET path. It is not part of the accessgate route matrix for
+	// the same reason as the board bridge: there is no keel principal to scope.
 	if product.browserPort != nil {
 		apiMux.Handle(browserPortPath, product.browserPort.handler)
+		apiMux.Handle(browserport.WireJournalPrefix, browserJournalHandler(product.browserPort.wire))
 	}
 
 	// Plugin UIs are hosted on the same origin (the bridge and the static app
@@ -3153,8 +3154,9 @@ func newProductLayer(ctx context.Context, st *store.Store, hub *httpapi.Hub, ker
 		Quota:       quotaReporter{store: st, edge: edge},
 		// The discovery document reports the same budget the fetch route enforces;
 		// the closure reads the live service, so a lowered/raised budget is published.
-		URLFetchLimits: fetchLimits,
-		AdminKey:       adminKeyFromEnv,
+		URLFetchLimits:     fetchLimits,
+		AdminKey:           adminKeyFromEnv,
+		BrowserPortJournal: opts.BrowserPortJournal,
 		RunStatus: func(tenantID, sessionID uuid.UUID) (string, bool) {
 			return runControl.Status(kernel.Scope{TenantID: tenantID, SessionID: sessionID})
 		},

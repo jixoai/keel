@@ -14,10 +14,11 @@ BrowserPort v1 wire (host, loopback)  ──►  mock adapter (in-process, devel
         ▼
 Lens / trusted sidecar
 
-There is one callable surface with one contract: the BrowserPort v1 wire
-(`POST /v1/browser-port/v1/commands`, loopback only). v1 has no model-facing `browser`
-tool; a future model surface MUST be a separate change with a closed schema and a default
-profile binding, not an argument sanitizer.
+There is one callable wire surface with one contract and two routes on the same
+loopback edge-bypass: the command route `POST /v1/browser-port/v1/commands` and the
+trusted-caller journal read route `GET /v1/browser-port/v1/journal/{journalId}` (design
+§5). v1 has no model-facing `browser` tool; a future model surface MUST be a separate change
+with a closed schema and a default profile binding, not an argument sanitizer.
 
 The only caller is a sidecar whose manifest lists both `KEEL_BROWSER_PORT_URL` and
 `KEEL_BROWSER_PORT_SECRET` in `entry.env`; listing only one is an activation error. The
@@ -25,12 +26,18 @@ request carries the host-signed `keel.invocation` envelope it received in the to
 `_meta` plus `Authorization: Bearer <KEEL_BROWSER_PORT_SECRET>`. The route is an explicit
 edge-bypass route evaluated before `machinePrincipal`, in the same shape as
 `/v1/board/sync/bridge`; the handler compares the per-process secret in constant time, then
-verifies the envelope signature, expiry and nonce, and binds tenant/Bot/account/session/
-tool-call id from the verified envelope. There is no anonymous access, no human session, no
+verifies the envelope signature, expiry and permissions, and binds tenant/Bot/account/session/
+tool-call id from the verified envelope. The command route consumes the single-use nonce
+(`VerifyAndConsume`). The caller journal read route reuses the same trusted tool-call
+envelope after that command consumed the nonce, so it verifies the envelope read-only —
+structure, signature, issuance/expiry window, audience, permissions and the five-field
+binding, without consuming or requiring nonce liveness — and remains fail-closed, idempotent
+and audited; the mutating command route stays single-use. There is no anonymous access, no human session, no
 bot-key substitute and no CSRF on this route. Evidence bytes stay adapter-local in v1 and
 have no wire read route; the result carries inline bounded evidence plus refs/hashes, and a
 ref resolves as `not_found` after its lease ends. The caller journal read route is `GET /v1/browser-port/v1/journal/{journalId}` with the same
-edge-bypass secret and trusted caller binding. Operators read the journal through the host
+edge-bypass secret and trusted caller binding; a GET has no body, so its envelope travels
+in the `X-Keel-Invocation` header. Operators read the journal through the host
 admin surface (`GET /v1/admin/browser-port/journal/{journalId}`), not through the sidecar
 secret.
 
@@ -42,7 +49,8 @@ and declares exactly one `trusted_context` tool: the boot derives the envelope a
 into a silent 401. No matching sidecar leaves the route unarmed; two matching sidecars or a
 matching sidecar without exactly one trusted tool is a startup error. The handler is built
 with the sidecar verifier (same signing key and nonce registry, so an envelope is
-single-use across the callback and the wire) and a per-process secret generated from the
+single-use across the callback and the mutating wire command route; the read-only journal
+GET verifies the same factors without consuming the nonce) and a per-process secret generated from the
 host RNG. Because the sidecar loader reads `HostEnv` at activation, the loopback wire URL
 and secret are generated before `manager.Boot`; only the audience waits for the discovered
 manifests, and the handler is then built with that same secret. This is why task 1.6 needs
@@ -286,11 +294,19 @@ enforced by this contract.
 - Journal reads are host surfaces, not a model tool. A trusted caller reads by
   `journalId` only when its verified tenant/Bot/account/session/tool-call binding matches
   every stored identity field; an operator reads by tenant + `journalId` or a tenant time
-  range. The journal HTTP routes remain open (the 1.3 edge route currently covers
-  `POST /v1/browser-port/v1/commands`); task 3.3 delivers the store and service those
-  routes will call. Every journal operation (record, caller/operator read, list,
-  reconcile, purge) is itself audited by task 3.5 and refuses to complete when its audit
-  row cannot be written.
+  range. The caller route `GET /v1/browser-port/v1/journal/{journalId}` is mounted on the
+  same edge-bypass surface (the command route is `POST /v1/browser-port/v1/commands`); a
+  GET has no body, so its `keel.invocation` envelope travels in the `X-Keel-Invocation`
+  header. Because the command POST already consumed that envelope's nonce, the GET verifies
+  the envelope read-only (signature, expiry, audience, permissions, Bot id and the five-field
+  binding) without consuming or requiring nonce liveness, so a sidecar can read the
+  `journalId` its own trusted tool call just produced; the command route keeps
+  `VerifyAndConsume` and refuses replay. The response is the full `JournalEntry`:
+  identifiers, the opaque `accountRef`/`profileRef` (never blob refs), the five evidence
+  SHA-256 digests and timestamps. The operator route `GET /v1/admin/browser-port/journal/{journalId}` is a
+  mode-operator admin route with tenant scoping. Every journal operation (record,
+  caller/operator read, list, reconcile, purge) is itself audited by task 3.5 and refuses
+  to complete when its audit row cannot be written.
 - Host audit reuses the existing `auth_events` ledger; there is no parallel browser-port
   log table. It records one terminal row per wire command/control operation
   (`browser_port.command`, including `resume`, `release` and `close`), one row per lease

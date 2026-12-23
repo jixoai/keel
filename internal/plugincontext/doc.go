@@ -15,7 +15,9 @@
 // carries a short TTL (default 30s, bounded by the tool call deadline), a nonce
 // and an audience (plugin id + tool). The host keeps a bounded nonce registry:
 // signing adds the nonce, verification consumes it, so a callback token is
-// single-use.
+// single-use. VerifyReadOnly checks every other authority factor (structure,
+// signature, window, audience, permissions) for idempotent read surfaces whose
+// authority does not depend on nonce liveness; it never consumes the nonce.
 //
 // Nothing here logs, returns to the model, or persists the envelope or its
 // signature. Audit records carry only correlation ids.

@@ -71,9 +71,9 @@ keel serve (one process)
 ├─ HTTP edge            /v1/tenants, /v1/sessions/{id}/input, /v1/sessions/{id}/events[/stream],
 │                       /v1/files, /v1/runtime/{drain,status}      internal/httpapi/server.go:274
 ├─ Product API (Harness API)
-│   ├─ discovery        GET /v1/capabilities                        internal/harnessapi/api.go:877
+│   ├─ discovery        GET /v1/capabilities                        internal/harnessapi/api.go:880
 │   ├─ sessions         GET /v1/sessions, POST …/{id}/stop         internal/harnessapi/stops.go
-│   ├─ decisions        GET/POST /v1/sessions/{id}/decisions[/…]    internal/harnessapi/api.go:642
+│   ├─ decisions        GET/POST /v1/sessions/{id}/decisions[/…]    internal/harnessapi/api.go:645
 │   ├─ tasks            POST/PATCH /v1/sessions/{id}/tasks[/…]      internal/harnessapi/task_write.go:100
 │   ├─ plugins          GET /v1/plugins, POST …/install|{id}/enable|disable|uninstall|update,
 │   │                   GET …/audit, POST /v1/plugin-approvals/{id} internal/harnessapi/plugins.go:56
@@ -163,7 +163,7 @@ This site uses three tiers, and every row below names the tier it is in:
 | Decisions (approvals/questions) | Implemented | [Approvals and questions](/harness/approvals-and-questions) |
 | In-process declarative plugins (`harnessext.Plugin`) | Implemented | [Plugin host](/harness/plugins/) |
 | MCP Apps host (catalogue, sandbox, bridge, events/era) | Implemented (P1–P5; P6 acceptance in progress) | [MCP Apps](/harness/mcp-apps) |
-| BrowserPort v1 (contract, loopback wire, lease, journal/audit, mock, model-facing `browser` tool) | Implemented (model tool behind `browser.use`, fail-closed without a real adapter); BU adapter (5.1/5.2) and journal HTTP read routes Deferred | [BrowserPort](/harness/browser-port) |
+| BrowserPort v1 (contract, loopback wire, lease, journal/audit, mock, model-facing `browser` tool) | Implemented (model tool behind `browser.use`, fail-closed without a real adapter); BU adapter (5.1/5.2) Deferred | [BrowserPort](/harness/browser-port) |
 | `plugin.yaml` packages, install/lifecycle API, sidecar and webview kinds | Implemented; `agent_backend` sidecars Deferred | [Manifest](/harness/plugins/manifest), [Kinds](/harness/plugins/kinds), [Lifecycle](/harness/plugins/lifecycle) |
 | Plugin permissions and audit endpoint | Partly implemented: tools + sidecar env enforced; `net`/`secrets` gates not routed; `fs` declaration-only | [Permissions](/harness/plugins/permissions) |
 | Plugin UI bridge (`keel.plugin.*`), `/plugins/<id>/` hosting | Implemented (backend + client open path); client install/update cards not wired | [Plugin UI](/harness/plugins/ui) |

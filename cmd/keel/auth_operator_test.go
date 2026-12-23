@@ -26,6 +26,7 @@ func TestOperatorAdminRouteFollowsTheAccessMatrix(t *testing.T) {
 		{http.MethodGet, "/v1/tenants/" + tenant + "/config", true},
 		{http.MethodGet, "/v1/tenants/" + tenant + "/usage", true},
 		{http.MethodPost, "/v1/admin/tenants", true},
+		{http.MethodGet, "/v1/admin/browser-port/journal/bpj_0123456789abcdef", true},
 		{http.MethodGet, "/v1/metrics", true},
 		{http.MethodGet, "/v1/sessions", false},
 		{http.MethodGet, "/v1/plugins", false},
