@@ -95,7 +95,7 @@
       ],
       "before": "shots/before/harness/queue-error-1024-zh.png",
       "after": "shots/after/harness/queue-error-1024-zh.png",
-      "note": "Matrix rows for queue-error at 390/768/1024/1440 x light/dark (zh-CN); representative pair is queue-error 1024 dark zh.",
+      "note": "Harness representative pair is queue-error 1024 zh (没能读到任务队列; file queue-error-1024-zh.png is historical).",
       "registrant": "wedge1",
       "date": "2026-12-21"
     },
@@ -106,7 +106,7 @@
       ],
       "before": "shots/before/harness/queue-error-1024-zh.png",
       "after": "shots/after/harness/queue-error-1024-zh.png",
-      "note": "Matrix rows for queue-error at 390/768/1024/1440 x light/dark (zh-CN); representative pair is queue-error 1024 dark zh.",
+      "note": "Harness representative pair is queue-error 1024 zh (没能读到任务队列; file queue-error-1024-zh.png is historical).",
       "registrant": "wedge1",
       "date": "2026-12-21"
     },
@@ -184,7 +184,7 @@
       ],
       "before": "shots/before/harness/sandbox-permission-1024-zh.png",
       "after": "shots/after/harness/sandbox-permission-1024-zh.png",
-      "note": "Matrix rows for sandbox-permission at 390/768/1024/1440 x light/dark (zh-CN); representative pair is sandbox-permission 1024 dark zh.",
+      "note": "Harness representative pair is sandbox-permission 1024 en (Requires project.read; file sandbox-permission-1024-zh.png is historical).",
       "registrant": "wedge1",
       "date": "2026-12-21"
     },
@@ -207,7 +207,7 @@
       ],
       "before": "shots/before/matrix/settings-devices-1024-dark-zh.png",
       "after": "shots/after/matrix/settings-devices-1024-dark-zh.png",
-      "note": "Matrix rows for devices-error, settings-devices at 390/768/1024/1440 x light/dark (zh-CN); representative pair is settings-devices 1024 dark zh.",
+      "note": "Matrix rows for settings-devices at 390/768/1024/1440 x light/dark (zh-CN); representative pair is settings-devices 1024 dark zh. Harness rows: devices-error 1024 en (Could not read the device list; file devices-error-1024-zh.png is historical).",
       "registrant": "wedge1",
       "date": "2026-12-21"
     },
@@ -241,7 +241,7 @@
       ],
       "before": "shots/before/matrix/settings-models-1024-dark-zh.png",
       "after": "shots/after/matrix/settings-models-1024-dark-zh.png",
-      "note": "Matrix rows for secrets-unavailable, settings-models at 390/768/1024/1440 x light/dark (zh-CN); representative pair is settings-models 1024 dark zh.",
+      "note": "Matrix rows for settings-models at 390/768/1024/1440 x light/dark (zh-CN); representative pair is settings-models 1024 dark zh. Harness rows: secrets-unavailable 1024 zh (密钥存储未启用; file secrets-unavailable-1024-zh.png is historical).",
       "registrant": "wedge1",
       "date": "2026-12-21"
     },
@@ -253,7 +253,7 @@
       ],
       "before": "shots/before/harness/work-board-empty-1024-zh.png",
       "after": "shots/after/harness/work-board-empty-1024-zh.png",
-      "note": "Matrix rows for workspace, work-board-empty at 390/768/1024/1440 x light/dark (zh-CN); representative pair is work-board-empty 1024 dark zh.",
+      "note": "Harness representative pair is work-board-empty 1024 zh (board; file work-board-empty-1024-zh.png is historical). Matrix rows for workspace at 390/768/1024/1440 x light/dark (zh-CN).",
       "registrant": "wedge1",
       "date": "2026-12-21"
     },
@@ -264,7 +264,7 @@
       ],
       "before": "shots/before/harness/realtime-rows-1024-zh.png",
       "after": "shots/after/harness/realtime-rows-1024-zh.png",
-      "note": "Matrix rows for realtime-rows at 390/768/1024/1440 x light/dark (zh-CN); representative pair is realtime-rows 1024 dark zh.",
+      "note": "Harness representative pair is realtime-rows 1024 zh (转写中; file realtime-rows-1024-zh.png is historical).",
       "registrant": "wedge1",
       "date": "2026-12-21"
     },
@@ -422,7 +422,7 @@
     {
       "file": "site/citations.lock.json",
       "type": "type 1",
-      "proof": "Generated citation lock refreshed for the shifted settings.tsx anchor; site/scripts/check-citations.mjs passes (1506 citations).",
+      "proof": "Generated citation lock refreshed for the shifted settings.tsx anchor; site/scripts/check-citations.mjs passes (1504 citations).",
       "registrant": "wedge1",
       "date": "2026-12-21"
     },
@@ -5506,12 +5506,12 @@
       "detail": "bytes=76986 size=1024x900"
     },
     {
-      "name": "before/devices-error/1024/system/zh: harness state reached (nsh test single-session assertions passed: 设备)",
+      "name": "before/devices-error/1024/system/en: harness state reached (nsh test single-session assertions passed: Could not read the device list; expected notice copy for the en label, not a rerun result of this metadata-only re-render)",
       "pass": true,
       "detail": "bytes=22563 size=1024x900"
     },
     {
-      "name": "before/devices-permission/1024/system/zh: harness state reached (nsh test single-session assertions passed: 设备)",
+      "name": "before/devices-permission/1024/system/en: harness state reached (nsh test single-session assertions passed: You can see this section, but reading devices needs the device.read capability; expected notice copy for the en label, not a rerun result of this metadata-only re-render)",
       "pass": true,
       "detail": "bytes=19692 size=1024x900"
     },
@@ -5521,7 +5521,7 @@
       "detail": "bytes=75938 size=1024x900"
     },
     {
-      "name": "before/sandbox-permission/1024/system/zh: harness state reached (nsh test single-session assertions passed: sandbox)",
+      "name": "before/sandbox-permission/1024/system/en: harness state reached (nsh test single-session assertions passed: Requires project.read; expected notice copy for the en label, not a rerun result of this metadata-only re-render)",
       "pass": true,
       "detail": "bytes=15315 size=1024x900"
     },
@@ -10861,12 +10861,12 @@
       "detail": "bytes=78792 size=1024x900"
     },
     {
-      "name": "after/devices-error/1024/system/zh: harness state reached (nsh test single-session assertions passed: 设备)",
+      "name": "after/devices-error/1024/system/en: harness state reached (nsh test single-session assertions passed: Could not read the device list; expected notice copy for the en label, not a rerun result of this metadata-only re-render)",
       "pass": true,
       "detail": "bytes=25863 size=1024x900"
     },
     {
-      "name": "after/devices-permission/1024/system/zh: harness state reached (nsh test single-session assertions passed: 设备)",
+      "name": "after/devices-permission/1024/system/en: harness state reached (nsh test single-session assertions passed: You can see this section, but reading devices needs the device.read capability; expected notice copy for the en label, not a rerun result of this metadata-only re-render)",
       "pass": true,
       "detail": "bytes=22895 size=1024x900"
     },
@@ -10876,7 +10876,7 @@
       "detail": "bytes=77160 size=1024x900"
     },
     {
-      "name": "after/sandbox-permission/1024/system/zh: harness state reached (nsh test single-session assertions passed: sandbox)",
+      "name": "after/sandbox-permission/1024/system/en: harness state reached (nsh test single-session assertions passed: Requires project.read; expected notice copy for the en label, not a rerun result of this metadata-only re-render)",
       "pass": true,
       "detail": "bytes=17481 size=1024x900"
     },

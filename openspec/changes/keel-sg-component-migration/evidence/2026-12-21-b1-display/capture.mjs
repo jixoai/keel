@@ -28,6 +28,9 @@
 //     --after  /private/tmp/keel-b1-builds/after/Keel \
 //     --base-commit 20e34400 --code-commit <HEAD> --diff-base 20e34400 \
 //     --out openspec/changes/keel-sg-component-migration/evidence/2026-12-21-b1-display
+//   # metadata-only re-render from the captures already in report.json (no
+//   # browser, no nsh test, no PNG writes):
+//   node .../capture.mjs --out <evidence-dir> --render-existing
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { createServer } from "node:http";
@@ -55,14 +58,20 @@ const arg = (name, fallback) => {
   return i >= 0 && args[i + 1] ? args[i + 1] : fallback;
 };
 const outDir = path.resolve(REPO, arg("out", EVIDENCE_REL));
+const renderExisting = args.includes("--render-existing");
+const priorReport = renderExisting ? JSON.parse(readFileSync(path.join(outDir, "report.json"), "utf8")) : null;
 const beforeDir = path.resolve(arg("before", process.env.KEEL_B1_BEFORE_BUILD || "/private/tmp/keel-b1-builds/before/Keel"));
 const afterDir = path.resolve(arg("after", process.env.KEEL_B1_AFTER_BUILD || "/private/tmp/keel-b1-builds/after/Keel"));
-const baseCommitInput = arg("base-commit", "c60ba710");
+const baseCommitInput = arg("base-commit", priorReport?.baseCommit ?? "c60ba710");
 const baseCommit = (() => { try { return execFileSync("git", ["-C", REPO, "rev-parse", `${baseCommitInput}^{commit}`], { encoding: "utf8" }).trim(); } catch { return baseCommitInput; } })();
-const codeCommit = arg("code-commit", execFileSync("git", ["-C", REPO, "rev-parse", "HEAD"], { encoding: "utf8" }).trim());
+const codeCommit = arg("code-commit", priorReport?.codeCommit ?? execFileSync("git", ["-C", REPO, "rev-parse", "HEAD"], { encoding: "utf8" }).trim());
 const codeCommitFull = (() => { try { return execFileSync("git", ["-C", REPO, "rev-parse", `${codeCommit}^{commit}`], { encoding: "utf8" }).trim(); } catch { return codeCommit; } })();
-const diffBaseCommit = arg("diff-base", codeCommit);
+const diffBaseCommit = arg("diff-base", priorReport?.diffBaseCommit ?? codeCommit);
 const only = arg("only", "all");
+// When --render-existing is used, the report.json on disk is the source of
+// the captured shots/facts. capture.mjs was re-rendered after the first
+// report generation, so the prior capture-derived fields are re-derived from
+// those shots in the normal assertion path below rather than trusted verbatim.
 const CHROME = process.env.CHROME_PATH || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 
 const VIEWPORTS = [
@@ -674,9 +683,12 @@ test("B1 evidence: realtime transcript rows", async () => {
 });
 
 test("B1 evidence: devices error notice", async () => {
+  // settings-devices.harness.tsx calls setLocale("en"); the notice (and the
+  // committed shot, historical filename) is English.
   const app = await open("../settings-devices.harness.tsx", { ...zh, host: { params: { scenario: "error" } } });
   await app.waitFor("id:settings-devices-error", { timeout: 15000 });
   expect(app.shows("id:settings-devices-error")).toBe(true);
+  expect(app.texts().join(" ")).toContain("Could not read the device list");
   await app.screenshot(${JSON.stringify(path.join(out, "devices-error-1024-zh.png"))});
 });
 
@@ -684,6 +696,7 @@ test("B1 evidence: devices permission notice", async () => {
   const app = await open("../settings-devices.harness.tsx", { ...zh, host: { params: { scenario: "permission" } } });
   await app.waitFor("id:settings-devices-permission", { timeout: 15000 });
   expect(app.shows("id:settings-devices-permission")).toBe(true);
+  expect(app.texts().join(" ")).toContain("reading devices needs the device.read capability");
   await app.screenshot(${JSON.stringify(path.join(out, "devices-permission-1024-zh.png"))});
 });
 
@@ -695,9 +708,12 @@ test("B1 evidence: secrets unavailable notice", async () => {
 });
 
 test("B1 evidence: sandbox permission notice", async () => {
+  // sandbox-grants.harness.tsx calls setLocale("en"); the notice (and the
+  // committed shot, historical filename) is English.
   const app = await open("../sandbox-grants.harness.tsx", { ...zh, host: { params: { scenario: "project-permission" } } });
   await app.waitFor("id:project-sandboxes-permission", { timeout: 15000 });
   expect(app.shows("id:project-sandboxes-permission")).toBe(true);
+  expect(app.texts().join(" ")).toContain("Requires project.read");
   await app.screenshot(${JSON.stringify(path.join(out, "sandbox-permission-1024-zh.png"))});
 });
 
@@ -734,22 +750,13 @@ test("B1 evidence: work project board empty", async () => {
     rmSync(testPath, { force: true });
     if (needsShim) execFileSync("git", ["-C", webDir, "checkout", "--", "src/surfaces/realtime/components-harness.tsx"]);
   }
-  const harnessShots = [
-    ["queue-error", "没能读到任务队列"],
-    ["realtime-rows", "转写中"],
-    ["devices-error", "设备"],
-    ["devices-permission", "设备"],
-    ["secrets-unavailable", "密钥存储未启用"],
-    ["sandbox-permission", "sandbox"],
-    ["work-board-empty", "board"],
-  ];
-  for (const [id, expectText] of harnessShots) {
+  for (const [id, { locale, expectedText }] of HARNESS_SHOTS) {
     const file = path.join(out, `${id}-1024-zh.png`);
     if (!existsSync(file)) throw new Error(`harness screenshot missing: ${file}`);
     const buffer = readFileSync(file);
     const png = decodePng(buffer);
-    captures.push(recordShot({ phase: phase.id, screen: id, viewport: "1024", theme: "system", locale: "zh", file: path.relative(outDir, file), facts: { harness: true, expectedText: expectText, bytes: buffer.length }, harness: true }, buffer, png));
-    console.log(`${phase.id} ${id} 1024 system zh luma=${png.averageLuminance.toFixed(3)}`);
+    captures.push(recordShot({ phase: phase.id, screen: id, viewport: "1024", theme: "system", locale, file: path.relative(outDir, file), facts: { harness: true, expectedText, bytes: buffer.length }, harness: true }, buffer, png));
+    console.log(`${phase.id} ${id} 1024 system ${locale} luma=${png.averageLuminance.toFixed(3)}`);
   }
 }
 
@@ -838,7 +845,18 @@ const EXEMPTIONS = {
   "site/docs/zh/harness/plugins/index.md": ["type 1", "Documentation citation anchor updated only (settings.tsx:6676)."],
 };
 
-const HARNESS_SHOTS = new Set(["queue-error", "realtime-rows", "devices-error", "devices-permission", "secrets-unavailable", "sandbox-permission", "work-board-empty"]);
+const HARNESS_SHOTS = new Map([
+  ["queue-error", { locale: "zh", expectedText: "没能读到任务队列" }],
+  ["realtime-rows", { locale: "zh", expectedText: "转写中" }],
+  // settings-devices.harness.tsx and sandbox-grants.harness.tsx call
+  // setLocale("en"): these notices render in English. The committed PNG files
+  // keep their historical -1024-zh.png names (not renamed/rewritten).
+  ["devices-error", { locale: "en", expectedText: "Could not read the device list" }],
+  ["devices-permission", { locale: "en", expectedText: "You can see this section, but reading devices needs the device.read capability" }],
+  ["secrets-unavailable", { locale: "zh", expectedText: "密钥存储未启用" }],
+  ["sandbox-permission", { locale: "en", expectedText: "Requires project.read" }],
+  ["work-board-empty", { locale: "zh", expectedText: "board" }],
+]);
 const REGISTRANT = "wedge1";
 const CAPTURE_DATE = "2026-12-21";
 
@@ -889,6 +907,23 @@ function coverageFor(file) {
     : HARNESS_SHOTS.has(representative)
       ? `shots/${phase}/harness/${representative}-1024-zh.png`
       : `shots/${phase}/matrix/${representative}-1024-dark-zh.png`;
+  const harnessScreens = screens.filter((screen) => HARNESS_SHOTS.has(screen));
+  const matrixScreens = screens.filter((screen) => !HARNESS_SHOTS.has(screen));
+  const harnessNote = (screen) => {
+    const info = HARNESS_SHOTS.get(screen);
+    return `${screen} 1024 ${info.locale} (${info.expectedText}; file ${screen}-1024-zh.png is historical)`;
+  };
+  let note;
+  if (harnessScreens.length === 0) {
+    note = `Matrix rows for ${screens.join(", ")} at 390/768/1024/1440 x light/dark (zh-CN); representative pair is ${representative} 1024 dark zh.`;
+  } else if (HARNESS_SHOTS.has(representative)) {
+    const parts = [`Harness representative pair is ${harnessNote(representative)}.`];
+    if (harnessScreens.length > 1) parts.push(`Other harness rows: ${harnessScreens.filter((screen) => screen !== representative).map(harnessNote).join(", ")}.`);
+    if (matrixScreens.length > 0) parts.push(`Matrix rows for ${matrixScreens.join(", ")} at 390/768/1024/1440 x light/dark (zh-CN).`);
+    note = parts.join(" ");
+  } else {
+    note = `Matrix rows for ${matrixScreens.join(", ")} at 390/768/1024/1440 x light/dark (zh-CN); representative pair is ${representative} 1024 dark zh. Harness rows: ${harnessScreens.map(harnessNote).join(", ")}.`;
+  }
   return {
     kind: "visual",
     screens,
@@ -896,7 +931,7 @@ function coverageFor(file) {
     after: shot("after"),
     registrant: REGISTRANT,
     date: CAPTURE_DATE,
-    note: `Matrix rows for ${screens.join(", ")} at 390/768/1024/1440 x light/dark (zh-CN); representative pair is ${representative} 1024 dark zh.`,
+    note,
   };
 }
 
@@ -932,7 +967,7 @@ function renderHtml(report) {
 </style></head>
 <body>
 <h1>S3 B1 display components — before/after evidence</h1>
-<p class="muted">Change <code>keel-sg-component-migration</code> batch B1 (#528 #519). Before = <code>${escapeHtml(report.baseCommit)}</code> packaged web (Keel-painted display components), after = <code>${escapeHtml(report.codeCommit)}</code> packaged web (10 pinned Solid Glass adapters + migrated call sites). Generated ${escapeHtml(report.generatedAt)}; <code>sg-v1.10.1</code> consumed as-is.</p>
+<p class="muted">Change <code>keel-sg-component-migration</code> batch B1 (#528 #519). Before = <code>${escapeHtml(report.baseCommit)}</code> packaged web (Keel-painted display components), after = <code>${escapeHtml(report.codeCommit)}</code> packaged web (10 pinned Solid Glass adapters + migrated call sites). Generated ${escapeHtml(report.generatedAt)}; <code>sg-v1.10.1</code> consumed as-is.${report.reRenderedAt ? ` Re-rendered ${escapeHtml(report.reRenderedAt)} (metadata only): ${escapeHtml(report.renderNote)}` : ""}</p>
 <div class="cards">
   <div class="card"><span class="muted">matrix captures</span><b>${report.captures.length}</b></div>
   <div class="card"><span class="muted">assertions failed</span><b>${report.summary.failed}</b></div>
@@ -952,30 +987,52 @@ function renderHtml(report) {
 `;
 }
 
+// --render-existing re-derives report/coverage/html from the captures already
+// recorded in report.json (the frozen shots on disk): no browser, no nsh test,
+// no PNG writes. The only captures whose metadata changed since the original
+// capture are the English harness rows (settings-devices / sandbox-grants
+// harnesses call setLocale("en")); their historical filenames stay as-is.
+function normalizeHarnessCapture(capture) {
+  if (!capture.harness || !HARNESS_SHOTS.has(capture.screen)) return capture;
+  const { locale, expectedText } = HARNESS_SHOTS.get(capture.screen);
+  return {
+    ...capture,
+    locale,
+    facts: { ...capture.facts, harness: true, expectedText, bytes: capture.facts?.bytes ?? capture.bytes },
+  };
+}
+
 async function main() {
-  for (const [id, dir] of [["before", beforeDir], ["after", afterDir]]) {
-    if (!existsSync(path.join(dir, "index.html"))) throw new Error(`missing packaged build for ${id}: ${dir}`);
-  }
-  mkdirSync(path.join(outDir, "shots"), { recursive: true });
   const phases = [
     { id: "before", dir: beforeDir, port: 13760, commit: baseCommit },
     { id: "after", dir: afterDir, port: 13761, commit: codeCommitFull },
   ];
-  for (const phase of phases) {
-    phase.package = packageHash(phase.dir);
-    await startStatic(phase.dir, phase.port);
-  }
-  const chrome = await new Chrome(13762).start();
-  try {
-    for (const phase of phases) {
-      const baseUrl = `http://127.0.0.1:${phase.port}`;
-      if (only === "all" || only === "matrix") await captureMatrix(chrome, phase, baseUrl);
-      if (only === "all" || only === "harness") await captureHarnesses(phase);
-      if (only === "all" || only === "kit") await captureKitComponents(chrome, phase, baseUrl);
+  if (renderExisting) {
+    if (!priorReport) throw new Error("--render-existing needs report.json beside the evidence dir");
+    captures.push(...priorReport.captures.map(normalizeHarnessCapture));
+    phases[0].package = priorReport.builds.before.package;
+    phases[1].package = priorReport.builds.after.package;
+  } else {
+    for (const [id, dir] of [["before", beforeDir], ["after", afterDir]]) {
+      if (!existsSync(path.join(dir, "index.html"))) throw new Error(`missing packaged build for ${id}: ${dir}`);
     }
-  } finally {
-    await chrome.close();
-    for (const server of servers) server.close();
+    mkdirSync(path.join(outDir, "shots"), { recursive: true });
+    for (const phase of phases) {
+      phase.package = packageHash(phase.dir);
+      await startStatic(phase.dir, phase.port);
+    }
+    const chrome = await new Chrome(13762).start();
+    try {
+      for (const phase of phases) {
+        const baseUrl = `http://127.0.0.1:${phase.port}`;
+        if (only === "all" || only === "matrix") await captureMatrix(chrome, phase, baseUrl);
+        if (only === "all" || only === "harness") await captureHarnesses(phase);
+        if (only === "all" || only === "kit") await captureKitComponents(chrome, phase, baseUrl);
+      }
+    } finally {
+      await chrome.close();
+      for (const server of servers) server.close();
+    }
   }
 
   const byKey = new Map();
@@ -986,7 +1043,13 @@ async function main() {
     const facts = capture.facts;
     const kit = capture.screen.startsWith("kit");
     if (capture.harness) {
-      note(`${label}: harness state reached (nsh test single-session assertions passed: ${facts.expectedText})`, capture.width > 200 && capture.height > 200 && capture.bytes > 2000, `bytes=${capture.bytes} size=${capture.width}x${capture.height}`);
+      // The settings-devices / sandbox-grants harnesses call setLocale("en");
+      // their rows were relabelled zh -> en in a metadata-only re-render, so
+      // the English string is the expected notice copy (label value), not a
+      // rerun result of nsh test in this re-render.
+      const relabelledEn = renderExisting && HARNESS_SHOTS.get(capture.screen)?.locale === "en";
+      const harnessFacts = relabelledEn ? "; expected notice copy for the en label, not a rerun result of this metadata-only re-render" : "";
+      note(`${label}: harness state reached (nsh test single-session assertions passed: ${facts.expectedText}${harnessFacts})`, capture.width > 200 && capture.height > 200 && capture.bytes > 2000, `bytes=${capture.bytes} size=${capture.width}x${capture.height}`);
       continue;
     }
     note(`${label}: screen rendered with body text`, facts.textLength > 80, `textLength=${facts.textLength} lang=${facts.lang}`);
@@ -1095,11 +1158,15 @@ async function main() {
       ],
     },
   };
+  // --render-existing reuses the capture's original generatedAt (the shots and
+  // their hashes are from that capture) and stamps reRenderedAt for the
+  // metadata-only re-render; a fresh capture stamps generatedAt now.
   const report = {
     change: "keel-sg-component-migration",
     slice: "S3 B1 display/static components (#528 #519)",
     ownerRule: "Pinned sg-v1.10.1 consumed as-is; no Keel surface/ink/geometry/radius/shadow override; layout-only wrappers only (Owner 2026-12-19).",
-    generatedAt: new Date().toISOString(),
+    generatedAt: priorReport?.generatedAt ?? new Date().toISOString(),
+    ...(renderExisting ? { reRenderedAt: new Date().toISOString(), renderNote: "Metadata-only re-render via --render-existing from the report.json captures (no browser, no nsh test, no PNG rewritten): settings-devices/sandbox-grants harness rows relabelled en, citations proof corrected to 1504, harness coverage notes corrected; harness assertion strings re-labelled to the expected notice copy; nsh test was not re-run in this metadata-only re-render." } : {}),
     codeCommit: codeCommitFull,
     baseCommit,
     diffBaseCommit,
