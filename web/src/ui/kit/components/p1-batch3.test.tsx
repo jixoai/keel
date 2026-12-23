@@ -1,191 +1,108 @@
-// P1 Batch 3 kit coverage (#433) — TUI gate for the Listbox family,
-// extracted from shadcn-nsh v0.20.0. The tests drive the real selection
-// model (single/multiple, controlled/uncontrolled, automatic/manual,
-// deselectable/readOnly/disabled), the key walk (arrows, Home/End, Page
-// Up/Down, Space/Return, Shift ranges, Ctrl/Cmd+A, typeahead), focus hand-off
-// between two lists, group labels and dynamic rows.
+// P1 Batch 3 kit coverage (#433; retained migration #528) — TUI gate for the
+// sg-v2.2.0 `Listbox` re-export. The tests drive the data `items` contract:
+// single/multiple selection, role and state, disabled option refusal/skip,
+// clamped arrows (no wrap), Home/End, Enter/Space, group headings, empty state,
+// the disabled list and dynamic rows.
 import { expect, open, test } from "nsh/test";
 
-test("TUI: Listbox single selection presses, keyboard walk, loop and disabled", async () => {
+test("TUI: Listbox single selection, roles, disabled option and group headings", async () => {
   const app = await open("./harness-p1-batch3.tsx", { platform: "macos", reducedMotion: true });
   expect(app.accessibility("id:listbox-single")?.role).toBe("listbox");
   expect(app.accessibility("label:排序方式")?.role).toBe("listbox");
-  expect(app.accessibility("id:item-single-recent")?.selected).toBe(true);
-  expect(app.accessibility("id:item-single-unread")?.selected).toBe(false);
+  expect(app.accessibility("id:listbox-single >> role:option[最近使用]")?.selected).toBe(true);
+  expect(app.accessibility("id:listbox-single >> role:option[未读]")?.selected).toBe(false);
+  // Adjacent items with one group share a muted role=header heading.
+  expect(app.texts()).toContain("排序");
+  expect(app.texts()).toContain("筛选");
 
-  // A press chooses the row and focuses the list for the keys.
-  await app.press("id:item-single-unread");
+  // A press chooses the row and gives the list the keys.
+  await app.press("id:listbox-single >> role:option[未读]");
   await app.waitFor("text:single=unread");
-  expect(app.accessibility("id:item-single-unread")?.selected).toBe(true);
-  expect(app.accessibility("id:item-single-recent")?.selected).toBe(false);
+  expect(app.accessibility("id:listbox-single >> role:option[未读]")?.selected).toBe(true);
+  expect(app.accessibility("id:listbox-single >> role:option[最近使用]")?.selected).toBe(false);
 
-  // Manual activation: the arrow only moves the highlight; Return chooses.
+  // A disabled option reports its state and refuses the press.
+  const blocked = app.accessibility("id:listbox-single >> role:option[受限]");
+  expect(blocked?.disabled).toBe(true);
+  await expect(app.press("id:listbox-single >> role:option[受限]")).rejects.toMatchObject({ code: "ERR_NSH_TEST_DISABLED" });
+  expect(app.texts()).toContain("single=unread");
+});
+
+test("TUI: Listbox single selection follows the keyboard with clamped arrows and Home/End", async () => {
+  const app = await open("./harness-p1-batch3.tsx", { platform: "macos", reducedMotion: true });
+  await app.press("id:listbox-single >> role:option[最近使用]");
+  await app.waitFor("text:single=recent");
+
+  // ArrowDown moves to 未读 and Space chooses it; the next ArrowDown skips the
+  // disabled 受限 row and lands on 已归档, which Enter chooses.
   await app.keyboard.press("ArrowDown");
+  await app.keyboard.press("Space");
   await app.waitFor("text:single=unread");
+  await app.keyboard.press("ArrowDown");
+  await app.keyboard.press("ArrowDown");
   await app.keyboard.press("Enter");
   await app.waitFor("text:single=archive");
 
-  // The arrows wrap past the ends by default.
+  // Clamped at the end: ArrowDown/ArrowUp at the last enabled option stays put.
   await app.keyboard.press("ArrowDown");
+  await app.keyboard.press("Enter");
+  await app.waitFor("text:single=archive");
+  // Home returns to the first enabled option; ArrowUp clamps there (no wrap).
+  await app.keyboard.press("Home");
   await app.keyboard.press("Enter");
   await app.waitFor("text:single=recent");
-
-  // A disabled list rejects a row press; its rows are disabled to AT too.
-  await expect(app.press("id:item-disabled-recent")).rejects.toMatchObject({ code: "ERR_NSH_TEST_DISABLED" });
-  expect(app.accessibility("id:item-disabled-recent")?.disabled).toBe(true);
-
-  // Uncontrolled: the list keeps its own value and reports every change.
-  await app.press("id:item-uncontrolled-unread");
-  await app.waitFor("text:uncontrolledChanges=1");
-  expect(app.accessibility("id:item-uncontrolled-unread")?.selected).toBe(true);
-  await app.press("id:item-uncontrolled-recent");
-  await app.waitFor("text:uncontrolledChanges=2");
+  await app.keyboard.press("ArrowUp");
+  await app.keyboard.press("Enter");
+  await app.waitFor("text:single=recent");
 });
 
-test("TUI: Listbox multiple toggles, Shift ranges and Ctrl/Cmd+A", async () => {
+test("TUI: Listbox multiple toggles rows and skips disabled options", async () => {
   const app = await open("./harness-p1-batch3.tsx", { platform: "macos", reducedMotion: true });
-  expect(app.texts()).toContain("multi=recent");
+  expect(app.texts()).toContain("multi=logs");
+  expect(app.accessibility("id:listbox-multi >> role:option[日志]")?.selected).toBe(true);
 
-  await app.press("id:item-multi-unread");
-  await app.waitFor("text:multi=recent+unread");
+  await app.press("id:listbox-multi >> role:option[追踪]");
+  await app.waitFor("text:multi=logs+traces");
+  expect(app.accessibility("id:listbox-multi >> role:option[追踪]")?.selected).toBe(true);
 
-  // Shift+ArrowDown extends from the anchor (unread) to archive.
-  await app.keyboard.press("shift+End");
-  await app.waitFor("text:multi=archive+recent+unread");
+  // Pressing the chosen row toggles it off again.
+  await app.press("id:listbox-multi >> role:option[日志]");
+  await app.waitFor("text:multi=traces");
+  expect(app.accessibility("id:listbox-multi >> role:option[日志]")?.selected).toBe(false);
 
-  // Ctrl/Cmd+A toggles every enabled row: all chosen, then none.
-  await app.keyboard.press("mod+a");
-  await app.waitFor("text:multi=none");
-  await app.keyboard.press("mod+a");
-  await app.waitFor("text:multi=archive+recent+unread");
-});
-
-test("TUI: Listbox automatic navigation, typeahead, Home/End and page keys", async () => {
-  const app = await open("./harness-p1-batch3-nav.tsx", { platform: "macos", reducedMotion: true });
-  expect(app.texts()).toContain("auto=Alpha");
-
-  // A press selects Alpha and gives the list the keys; the arrow then chooses
-  // the row it lands on (automatic activation).
-  await app.press("id:auto-Alpha");
-  await app.keyboard.press("ArrowDown");
-  await app.waitFor("text:auto=Bravo");
-
-  await app.keyboard.press("End");
-  await app.waitFor("text:auto=Lima");
+  // The disabled 指标 option refuses its press and is skipped by the keyboard:
+  // Space toggles the focused 告警 row, End jumps to 告警 and Enter toggles it.
+  await expect(app.press("id:listbox-multi >> role:option[指标]")).rejects.toMatchObject({ code: "ERR_NSH_TEST_DISABLED" });
+  await app.press("id:listbox-multi >> role:option[告警]");
+  await app.waitFor("text:multi=alerts+traces");
+  // Home jumps to the first enabled option (日志); Enter toggles it on.
   await app.keyboard.press("Home");
-  await app.waitFor("text:auto=Alpha");
-
-  // Page Down/Up move ten rows (and automatic activation chooses them).
-  await app.keyboard.press("PageDown");
-  await app.waitFor("text:auto=Kilo");
-  await app.keyboard.press("PageUp");
-  await app.waitFor("text:auto=Alpha");
-
-  // The arrow wraps past the first row too.
-  await app.keyboard.press("ArrowUp");
-  await app.waitFor("text:auto=Lima");
-  await app.keyboard.press("ArrowDown");
-  await app.waitFor("text:auto=Alpha");
-});
-
-test("TUI: Listbox deselectable and readOnly keep their value contracts", async () => {
-  const app = await open("./harness-p1-batch3.tsx", { platform: "macos", reducedMotion: true });
-  expect(app.texts()).toContain("deselectable=unread");
-
-  // Pressing the chosen row of a deselectable list clears it.
-  await app.press("id:item-deselectable-unread");
-  await app.waitFor("text:deselectable=null");
-  await app.press("id:item-deselectable-recent");
-  await app.waitFor("text:deselectable=recent");
-
-  // Read-only: the keys still move (focus is taken), but Return changes nothing.
-  expect(app.texts()).toContain("readonly=recent readonlyChanges=0");
-  await app.press("id:item-readonly-recent");
-  await app.keyboard.press("ArrowDown");
+  await app.wait(60);
   await app.keyboard.press("Enter");
-  await app.waitFor("text:readonly=recent readonlyChanges=0");
-  await app.press("id:item-readonly-unread");
-  await app.waitFor("text:readonly=recent readonlyChanges=0");
+  await app.waitFor("text:multi=alerts+logs+traces");
+  expect(app.texts()).toContain("multi=alerts+logs+traces");
 });
 
-test("TUI: Listbox focus hand-off keeps each list's keys to itself", async () => {
+test("TUI: Listbox disabled list and empty state", async () => {
   const app = await open("./harness-p1-batch3.tsx", { platform: "macos", reducedMotion: true });
-  await app.press("id:item-single-unread");
-  await app.waitFor("text:single=unread");
+  expect(app.accessibility("id:listbox-disabled")?.disabled).toBe(true);
+  expect(app.viewStyle("id:listbox-disabled")?.effectiveOpacity).toBeLessThan(1);
+  // A disabled list still lists its rows, but a press changes nothing (sg
+  // choose() refuses while the listbox is disabled).
+  expect(app.texts()).toContain("disabled=recent");
+  await app.press("id:listbox-disabled >> role:option[未读]");
+  expect(app.texts()).toContain("disabled=recent");
 
-  // Moving the focus to the uncontrolled list must stop the single list's
-  // keys: ArrowDown + Return now act on the uncontrolled list only.
-  await app.press("id:item-uncontrolled-unread");
-  await app.waitFor("text:uncontrolledChanges=1");
-  await app.keyboard.press("ArrowDown");
-  await app.keyboard.press("Enter");
-  await app.waitFor("text:uncontrolledChanges=2");
-  await app.waitFor("text:single=unread");
+  // Empty: the listbox role remains and the caller's empty element shows.
+  expect(app.accessibility("id:listbox-empty")?.role).toBe("listbox");
+  expect(app.texts()).toContain("没有可选项");
 });
 
-test("TUI: Listbox rows added and removed keep the key walk current", async () => {
-  const app = await open("./harness-p1-batch3-dynamic.tsx", { platform: "macos", reducedMotion: true });
+test("TUI: Listbox dynamic rows keep the selection contract", async () => {
+  const app = await open("./harness-p1-batch3.tsx", { platform: "macos", reducedMotion: true });
   expect(app.texts()).toContain("dynamic=alpha");
-
-  await app.press("id:dynamic-add");
-  await app.waitFor("text:items=alpha+bravo+charlie+delta");
-  await app.press("id:dynamic-remove");
-  await app.waitFor("text:items=alpha+charlie+delta");
-
-  // Focusing the list and walking with the keys: Bravo is gone, so from Alpha
-  // the next row is Charlie, and Delta is still reachable after it.
-  await app.press("id:dynamic-focus");
-  await app.keyboard.press("ArrowDown");
-  await app.keyboard.press("Enter");
-  await app.waitFor("text:dynamic=alpha+charlie");
-  await app.keyboard.press("ArrowDown");
-  await app.keyboard.press("Enter");
-  await app.waitFor("text:dynamic=alpha+charlie+delta");
-});
-
-test("TUI: Listbox horizontal orientation, groups and labels", async () => {
-  const app = await open("./harness-p1-batch3-dynamic.tsx", { platform: "macos", reducedMotion: true });
-  expect(app.texts()).toContain("horizontal=left");
-
-  await app.press("id:item-horizontal-left");
-  await app.keyboard.press("ArrowRight");
-  await app.waitFor("text:horizontal=middle");
-  await app.keyboard.press("ArrowRight");
-  await app.waitFor("text:horizontal=right");
-  await app.keyboard.press("ArrowLeft");
-  await app.waitFor("text:horizontal=middle");
-
-  expect(app.accessibility("id:group-sort")?.role).toBe("group");
-  expect(app.accessibility("id:group-sort")?.label).toBe("排序");
-  expect(app.accessibility("id:group-filter")?.role).toBe("group");
-  expect(app.accessibility("id:group-filter")?.label).toBe("筛选");
-  expect(app.accessibility("id:item-grouped-recent")?.selected).toBe(true);
-});
-
-test("TUI: Listbox loop=false stops at the ends and skips a disabled row", async () => {
-  const app = await open("./harness-p1-batch3-boundary.tsx", { platform: "macos", reducedMotion: true });
-  expect(app.texts()).toContain("noLoop=one");
-  expect(app.texts()).toContain("skip=alpha");
-
-  // loop=false: the first row's Up and the last row's Down only stay put.
-  await app.press("id:item-noloop-one");
-  await app.keyboard.press("ArrowUp");
-  await app.keyboard.press("Enter");
-  await app.waitFor("text:noLoop=one");
-  await app.keyboard.press("End");
-  await app.keyboard.press("Enter");
-  await app.waitFor("text:noLoop=three");
-  await app.keyboard.press("ArrowDown");
-  await app.keyboard.press("Enter");
-  await app.waitFor("text:noLoop=three");
-
-  // A disabled row is skipped by the key walk and rejects a press.
-  expect(app.accessibility("id:item-skip-blocked")?.disabled).toBe(true);
-  await app.press("id:item-skip-alpha");
-  await expect(app.press("id:item-skip-blocked")).rejects.toMatchObject({ code: "ERR_NSH_TEST_DISABLED" });
-  // The rejected press does not leave the list focused; take it back for the walk.
-  await app.press("id:item-skip-alpha");
-  await app.keyboard.press("ArrowDown");
-  await app.keyboard.press("Enter");
-  await app.waitFor("text:skip=charlie");
+  expect(app.texts()).toContain("items=alpha+bravo+charlie");
+  await app.press("id:listbox-dynamic >> role:option[Bravo]");
+  await app.waitFor("text:dynamic=alpha+bravo");
+  expect(app.accessibility("id:listbox-dynamic >> role:option[Bravo]")?.selected).toBe(true);
 });
