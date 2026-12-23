@@ -199,7 +199,6 @@ import {
   Input,
   InputGroup,
   InputGroupAddon,
-  InputGroupButton,
   InputGroupInput,
   Kbd,
   Label,
@@ -2931,18 +2930,17 @@ function ProviderConfigDialog() {
                 )}
               </Each>
             </View>
-            <InputGroup size="field">
+            <InputGroup orientation="inline">
               <InputGroupInput
                 testID="provider-config-model-input"
                 accessibilityLabel="要添加的模型 ID"
                 value={editorModelInput()}
                 placeholder="模型 ID，例如 deepseek-v4.1-flash"
-                submitBehavior="submit"
                 onChange={(value) => editorModelInput.set(value)}
                 onSubmit={() => addEditorModel()}
               />
               <InputGroupAddon align="inline-end">
-                <InputGroupButton
+                <Button
                   variant="outline"
                   size="sm"
                   icon="plus"
@@ -4210,19 +4208,17 @@ function ProviderAddBrowseStep() {
   const results = () => searchPresets(providerAddQuery());
   return (
     <View style={{ gap: space.lg }}>
-      <InputGroup size="field">
-        <InputGroupAddon align="inline-start">
-          <Icon name="search" size={iconSize.sm} tint={color.mutedForeground} />
-        </InputGroupAddon>
-        <InputGroupInput
-          testID="provider-add-search"
-          accessibilityLabel="搜索 Provider 预设"
-          autoFocus
-          value={providerAddQuery()}
-          placeholder="搜索服务商、地址或模型…"
-          onChange={(value) => providerAddQuery.set(value)}
-        />
-      </InputGroup>
+      {/* Retained-migration gap: sg InputGroupInput has no autoFocus host prop,
+          so the search field uses the sg-backed kit Input with its native icon slot. */}
+      <Input
+        testID="provider-add-search"
+        accessibilityLabel="搜索 Provider 预设"
+        icon="search"
+        autoFocus
+        value={providerAddQuery()}
+        placeholder="搜索服务商、地址或模型…"
+        onChange={(value) => providerAddQuery.set(value)}
+      />
       <View style={{ flexDirection: "row", gap: space.sm, flexWrap: "wrap" }}>
         <Button
           testID="provider-add-custom"
@@ -4826,18 +4822,17 @@ function ProviderAddModelsStep() {
           </Each>
         </View>
       </If>
-      <InputGroup size="field">
+      <InputGroup orientation="inline">
         <InputGroupInput
           testID="provider-add-model-input"
           accessibilityLabel="要手动添加的模型 ID"
           value={providerAddModelInput()}
           placeholder="模型 ID，例如 deepseek-v4.1-flash"
-          submitBehavior="submit"
           onChange={(value) => providerAddModelInput.set(value)}
           onSubmit={() => addProviderAddManualModel()}
         />
         <InputGroupAddon align="inline-end">
-          <InputGroupButton
+          <Button
             variant="outline"
             size="sm"
             icon="plus"

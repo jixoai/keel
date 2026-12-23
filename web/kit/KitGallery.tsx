@@ -129,10 +129,9 @@ const statesOf = (entry: KitEntry): KitState[] => entry.states ?? TRIO;
 
 const cellProps = (entry: KitEntry, state: KitState): Record<string, unknown> => ({
   ...(entry.base ?? {}),
-  // InputGroup's compound children require lexical provider ownership. The
-  // standalone preview supplies its provider-safe adapter; the historical kit
-  // gallery keeps this entry renderable with its safe base text only.
-  ...(entry.name !== "InputGroup" && entry.compose ? entry.compose(subComponent) : {}),
+  // The sg InputGroup family carries its orientation through its own provider;
+  // the compose children resolve inside it like every other compound entry.
+  ...(entry.compose ? entry.compose(subComponent) : {}),
   ...(state.props ?? {}),
 });
 
@@ -273,7 +272,6 @@ function EntryCard(props: { entry: KitEntry }) {
       {props.entry.note ? (
         <Text style={{ fontSize: typeScale["2xs"], color: color.mutedForeground }}>{props.entry.note}</Text>
       ) : null}
-      {props.entry.name === "InputGroup" ? <Text style={{ fontSize: typeScale["2xs"], color: color.warning }}>inventory-only · provider-safe compound unavailable in legacy gallery; base content only (not a full compound demo)</Text> : null}
 
       {resolved.kind === "component" ? (
         <View style={{ gap: space.lg }}>

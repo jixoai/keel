@@ -16,10 +16,6 @@ import {
   Combobox,
   Field,
   Input,
-  InputGroup,
-  InputGroupAddon,
-  InputGroupButton,
-  InputGroupInput,
   Segmented,
   ToggleGroup,
   type SelectItem,
@@ -239,26 +235,24 @@ export function CredentialField(props: {
         ) : null}
         {serviceKeyActive() ? (
           <View style={{ flexDirection: "column", gap: space.sm }}>
-            <InputGroup
-              size="field"
-              height={fieldHeightProp()}
+            {/* Retained-migration gap: sg InputGroupInput would be strict controlled and has no
+                masked/maxLength/invalid/readonly contract, so the credential field keeps the
+                sg-backed kit Input (sg Input with masked/invalid/maxLength) and a trailing Button. */}
+            <Input
+              testID={`${testID()}-service-key`}
+              accessibilityLabel={t("settings.credential.mode.serviceKey")}
+              value={props.keyValue}
+              placeholder={unavailable() ? t("settings.credential.serviceKeyPlaceholderUnavailable") : t("settings.credential.serviceKeyPlaceholder")}
+              masked
+              maxLength={4096}
               invalid={props.invalid}
               disabled={props.disabled || unavailable() || props.keySaving}
-            >
-              <InputGroupInput
-                testID={`${testID()}-service-key`}
-                accessibilityLabel={t("settings.credential.mode.serviceKey")}
-                value={props.keyValue}
-                placeholder={unavailable() ? t("settings.credential.serviceKeyPlaceholderUnavailable") : t("settings.credential.serviceKeyPlaceholder")}
-                masked
-                maxLength={4096}
-                onChange={(value) => props.onKeyValueChange(value)}
-              />
-              <InputGroupAddon align="inline-end">
-                <InputGroupButton
+              onChange={(value) => props.onKeyValueChange(value)}
+              trailing={
+                <Button
                   testID={`${testID()}-save`}
                   variant="outline"
-                  size="sm"
+                  size="default"
                   icon="key"
                   label={props.keySaving ? t("settings.credential.saving") : t("settings.credential.save")}
                   accessibilityLabel={t("settings.credential.saveA11y")}
@@ -266,8 +260,8 @@ export function CredentialField(props: {
                   disabled={!canSaveKey()}
                   onPress={() => props.onSaveKey?.()}
                 />
-              </InputGroupAddon>
-            </InputGroup>
+              }
+            />
             {props.preview ? (
               <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" }}>
                 <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>{t("settings.credential.current")}</Text>

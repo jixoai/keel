@@ -15,7 +15,12 @@
 // has not landed renders as "missing child: <Name>" instead of breaking the
 // build). The kit's `harness-*.tsx` files are the usage reference.
 import { Text, View, type JSX } from "nsh";
+import { createNavStack, NavPage, PageHeader } from "../src/ui/kit";
 import { alpha, color, radius, space, typeScale, weight } from "../src/ui/kit/tokens";
+
+// sg NavStack owns its routes in a `createNavStack` state (no initialRoutes prop).
+const demoNavState = createNavStack<string>(["工作区", "任务详情"]);
+const demoNavRoot = createNavStack<string>(["工作区"]);
 
 export type KitGroupId = "base" | "form" | "container" | "overlay" | "layout" | "block";
 
@@ -194,16 +199,35 @@ export const KIT_MANIFEST: KitEntry[] = [
     name: "InputGroup",
     wide: true,
     group: "form",
-    base: { accessibilityLabel: "搜索", children: text("过滤条件") },
+    base: { orientation: "stacked" },
     compose: (need) => {
       const Input = need("InputGroupInput");
       const Addon = need("InputGroupAddon");
       const AddonText = need("InputGroupText");
       const Button = need("InputGroupButton");
-      const TextInput = need("InputGroupTextarea");
-      return { children: <><Addon><AddonText>https://</AddonText></Addon><Input placeholder="api.example.test" /><Button label="检查" /><TextInput rows={2} placeholder="多行" /></> };
+      const Textarea = need("InputGroupTextarea");
+      return {
+        children: (
+          <>
+            <Addon align="block-start">
+              <AddonText>https://</AddonText>
+            </Addon>
+            <Input value="api.example.test" onChange={() => {}} placeholder="api.example.test" accessibilityLabel="API 地址" />
+            <Textarea value="" onChange={() => {}} placeholder="说明（可选）" accessibilityLabel="说明" />
+            <Addon align="block-end">
+              <Button icon="search" label="检查" variant="ghost" />
+              <AddonText>最多 200 字</AddonText>
+            </Addon>
+          </>
+        ),
+      };
     },
-    states: defaultThenEmpty({ children: null }),
+    states: [
+      { id: "default" },
+      { id: "disabled", props: { disabled: true } },
+      { id: "empty", props: { children: null } },
+    ],
+    note: "输入组（sg InputGroup）：orientation inline 为 36pt 单行框，stacked 为 composer 框；输入严格受控，按钮为图标按钮。",
   },
   {
     name: "NumberInput",
@@ -221,24 +245,25 @@ export const KIT_MANIFEST: KitEntry[] = [
     group: "form",
     // The preview page renders without a change handler; a controlled value
     // makes the masked text (not the placeholder) visible in every variant.
-    base: { value: "keel-2026", placeholder: "输入密码", accessibilityLabel: "密码" },
+    base: { value: "keel-2026", placeholder: "输入密码", accessibilityLabel: "密码", labels: { reveal: "显示密码", hide: "隐藏密码" } },
     states: [
       { id: "default" },
       { id: "disabled", props: { disabled: true } },
-      { id: "error", props: { invalid: true } },
+      { id: "error", props: { invalid: true, error: "密码太短" } },
       { id: "empty", props: { value: "" } },
     ],
-    note: "密码字段：InputGroup 外框 + 掩码控制 + 显隐眼睛；invalid/disabled 与空态。",
+    note: "密码字段（sg PasswordInput）：掩码控件 + 显隐眼睛；reveal 为组件自身状态，invalid/error/disabled 与空态。",
   },
   {
     name: "Status",
     group: "base",
-    base: { label: "运行中", tone: "success" },
+    base: { label: "运行中", tone: "ok", detail: "刚刚检查" },
     states: [
       { id: "default" },
+      { id: "loading", props: { tone: "busy", label: "同步中" } },
       { id: "empty", props: { label: "" } },
     ],
-    note: "状态标记：圆点 + 单词，按 tone 着色；neutral 保持安静。",
+    note: "状态标记（sg Status）：装饰圆点 + 标签 + 可选 detail，role=status；ok/warn/bad/muted/busy。",
   },
   {
     name: "ButtonGroup",
@@ -423,75 +448,23 @@ export const KIT_MANIFEST: KitEntry[] = [
   {
     name: "Listbox",
     group: "form",
-    base: { testID: "listbox-demo", accessibilityLabel: "排序方式" },
-    compose: (need) => {
-      const Group = need("ListboxGroup");
-      const Label = need("ListboxGroupLabel");
-      const Separator = need("ListboxSeparator");
-      const Item = need("ListboxItem");
-      const Indicator = need("ListboxItemIndicator");
-      const Content = need("ItemContent");
-      const Title = need("ItemTitle");
-      return {
-        // Deferred: the list's and each section's providers mount before these
-        // children resolve, so every composed part sees its context.
-        children: () => (
-          <>
-            <Group testID="listbox-group-sort">
-              {() => (
-                <>
-                  <Label>排序</Label>
-                  <Item value="recent" testID="listbox-item-recent">
-                    {() => (
-                      <>
-                        <Content>
-                          <Title>最近</Title>
-                        </Content>
-                        <Indicator testID="listbox-indicator-recent" />
-                      </>
-                    )}
-                  </Item>
-                  <Item value="unread" testID="listbox-item-unread">
-                    {() => (
-                      <>
-                        <Content>
-                          <Title>未读</Title>
-                        </Content>
-                        <Indicator testID="listbox-indicator-unread" />
-                      </>
-                    )}
-                  </Item>
-                </>
-              )}
-            </Group>
-            <Separator testID="listbox-group-separator" />
-            <Group testID="listbox-group-filter">
-              {() => (
-                <>
-                  <Label>筛选</Label>
-                  <Item value="archive" testID="listbox-item-archive">
-                    {() => (
-                      <>
-                        <Content>
-                          <Title>归档</Title>
-                        </Content>
-                        <Indicator testID="listbox-indicator-archive" />
-                      </>
-                    )}
-                  </Item>
-                </>
-              )}
-            </Group>
-          </>
-        ),
-      };
+    base: {
+      items: [
+        { id: "recent", label: "最近", description: "按最后活动时间排序", group: "排序" },
+        { id: "unread", label: "未读", group: "排序" },
+        { id: "archive", label: "归档", group: "筛选" },
+      ],
+      value: "recent",
+      onChange: () => {},
+      accessibilityLabel: "排序方式",
+      testID: "listbox-demo",
     },
     states: [
       { id: "default" },
       { id: "disabled", props: { disabled: true } },
-      { id: "empty", props: { children: null } },
+      { id: "empty", props: { items: [], value: null } },
     ],
-    note: "列表选择：ListboxGroup/Label/Separator 分区；单一/多选、automatic/manual、横向与纵向。",
+    note: "列表选择（sg Listbox 数据 API）：items 数组、分区标题（group）、单一/多选、键盘钳制与空态。",
   },
 
   // C3 · 容器件
@@ -602,42 +575,18 @@ export const KIT_MANIFEST: KitEntry[] = [
   {
     name: "Item",
     group: "container",
-    compose: (need) => {
-      const Media = need("ItemMedia");
-      const Content = need("ItemContent");
-      const Title = need("ItemTitle");
-      const Description = need("ItemDescription");
-      const Actions = need("ItemActions");
-      const Header = need("ItemHeader");
-      const Footer = need("ItemFooter");
-      const Toggle = need("Toggle");
-      const Badge = need("Badge");
-      return {
-        children: (
-          <>
-            <Header>
-              {text("今日")}
-              {text("2 项")}
-            </Header>
-            <Media variant="icon">{text("K")}</Media>
-            <Content>
-              <Title>龙骨运行时</Title>
-              <Description>本地推理已启用 · 2 个任务运行中</Description>
-            </Content>
-            <Actions>
-              <Badge label="运行中" variant="success" />
-              <Toggle label="关注" />
-            </Actions>
-            <Footer>{text("更新于 09:41")}</Footer>
-          </>
-        ),
-      };
+    base: {
+      title: "龙骨运行时",
+      description: "本地推理已启用 · 2 个任务运行中",
+      icon: "layers",
+      selected: true,
     },
     states: [
       { id: "default" },
-      { id: "empty", props: { children: null } },
+      { id: "disabled", props: { disabled: true } },
+      { id: "empty", props: { title: "", description: "", icon: undefined, selected: false } },
     ],
-    note: "条目行：媒体、标题/描述与末尾操作；variant 与 size 由预览变体切换。",
+    note: "条目行（sg Item）：可按下 role=button，标题/描述/图标/leading/trailing，选中与禁用态。",
   },
   {
     name: "ItemGroup",
@@ -646,38 +595,24 @@ export const KIT_MANIFEST: KitEntry[] = [
       const Group = need("ItemGroup");
       const Item = need("Item");
       const Separator = need("ItemSeparator");
-      const Media = need("ItemMedia");
-      const Content = need("ItemContent");
-      const Title = need("ItemTitle");
-      const Description = need("ItemDescription");
-      const Actions = need("ItemActions");
       const Toggle = need("Toggle");
       const Badge = need("Badge");
       return {
         children: (
-          <Group>
-            <Item variant="outline">
-              <Media variant="icon">{text("K")}</Media>
-              <Content>
-                <Title>龙骨运行时</Title>
-                <Description>本地推理已启用 · 2 个任务运行中</Description>
-              </Content>
-              <Actions>
-                <Badge label="运行中" variant="success" />
-                <Toggle label="关注" testID="item-group-toggle" />
-              </Actions>
-            </Item>
+          <Group title="今日">
+            <Item
+              icon="layers"
+              title="龙骨运行时"
+              description="本地推理已启用 · 2 个任务运行中"
+              trailing={<Badge label="运行中" variant="success" />}
+            />
             <Separator />
-            <Item size="sm">
-              <Media variant="icon">{text("W")}</Media>
-              <Content>
-                <Title>工作区同步</Title>
-                <Description>事件日志已追平</Description>
-              </Content>
-              <Actions>
-                <Badge label="空闲" variant="outline" />
-              </Actions>
-            </Item>
+            <Item
+              icon="panel"
+              title="工作区同步"
+              description="事件日志已追平"
+              trailing={<Toggle label="关注" testID="item-group-toggle" />}
+            />
           </Group>
         ),
       };
@@ -686,7 +621,7 @@ export const KIT_MANIFEST: KitEntry[] = [
       { id: "default" },
       { id: "empty", props: { children: null } },
     ],
-    note: "条目列表：ItemGroup + Item + ItemSeparator，列表语义 role=list。",
+    note: "条目列表（sg ItemGroup）：可选 muted 标题（role=header）+ Item 行 + ItemSeparator 细线。",
   },
   {
     name: "ScrollArea",
@@ -925,30 +860,56 @@ export const KIT_MANIFEST: KitEntry[] = [
     name: "NavStack",
     group: "overlay",
     base: {
-      initialRoutes: ["工作区", "任务详情"],
+      state: demoNavState,
       style: { height: 220, borderWidth: 1, borderColor: color.border, borderRadius: radius.lg, borderCurve: "continuous", overflow: "hidden" },
-    },
-    compose: (need) => {
-      const Page = need("NavPage");
-      return {
-        children: (route: string) => (
-          <Page title={route}>
-            <View style={{ padding: space.lg }}>
-              <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-                {route === "工作区" ? "选择一项任务查看详情。" : `当前页面：${route}`}
-              </Text>
-            </View>
-          </Page>
-        ),
-      };
+      // sg NavStack renders its children callback at the runtime, so the demo
+      // supplies the page + explicit sg PageHeader header directly (no compose
+      // child relation is needed for a direct re-export).
+      children: (route: string) => (
+        <NavPage header={<PageHeader title={route} description={route === "工作区" ? "选择一项任务查看详情。" : `当前页面：${route}`} />}>
+          <View style={{ padding: space.lg }}>
+            <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
+              {route === "工作区" ? "选择一项任务查看详情。" : `当前页面：${route}`}
+            </Text>
+          </View>
+        </NavPage>
+      ),
     },
     states: [
       { id: "default" },
-      { id: "empty", props: { initialRoutes: ["工作区"] } },
+      { id: "empty", props: { state: demoNavRoot } },
     ],
-    note: "页面导航栈：原生 NavStack/NavPage + 桌面/Web 页头与返回按钮。",
+    note: "页面导航栈（sg NavStack/NavPage + PageHeader）：state=createNavStack 路由栈，页面显式传 header。",
   },
-
+  {
+    name: "NavPage",
+    group: "overlay",
+    base: {
+      header: <PageHeader title="页面标题" description="页面说明" eyebrow="概览" />,
+      children: text("页面内容"),
+    },
+    states: [
+      { id: "default" },
+      { id: "empty", props: { header: undefined, children: null } },
+    ],
+    note: "导航页（sg NavPage）：桌面/Web 由调用方传 header（sg PageHeader），内容区由页面拥有。",
+  },
+  {
+    name: "PageHeader",
+    group: "overlay",
+    wide: true,
+    base: {
+      eyebrow: "概览",
+      title: "发布流水线",
+      description: "每次运行、产物与审批都在一处。",
+      actions: text("查看日志"),
+    },
+    states: [
+      { id: "default" },
+      { id: "empty", props: { title: "", description: "", eyebrow: undefined, actions: undefined } },
+    ],
+    note: "页头（sg PageHeader）：eyebrow/标题/说明/leading/actions，容器低于 520pt 时 actions 换行到标题下方。",
+  },
   {
     name: "Pagination",
     group: "overlay",

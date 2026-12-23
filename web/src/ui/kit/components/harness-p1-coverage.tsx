@@ -10,8 +10,6 @@ import { NumberInput, PasswordInput, Status } from "../index";
 const number = signal<number | null>(2);
 const splitNumber = signal<number | null>(5);
 const password = signal("");
-const visible = signal(false);
-const visibleChanges = signal(0);
 
 function readout(testID: string, value: string) {
   return <Text testID={testID} style={{ fontSize: typeScale.sm }}>{value}</Text>;
@@ -42,53 +40,36 @@ function Harness() {
 
       <PasswordInput
         testID="password"
-        inputTestID="password-field"
-        toggleTestID="password-toggle"
         value={password()}
-        onValueChange={(value) => password.set(value)}
+        onChange={(value) => password.set(value)}
         placeholder="密码"
         accessibilityLabel="密码"
+        labels={{ reveal: "显示密码", hide: "隐藏密码" }}
       />
       {readout("password-readout", `password=${password()}`)}
 
       <PasswordInput
-        testID="password-visible"
-        inputTestID="password-visible-field"
-        toggleTestID="password-visible-toggle"
-        defaultValue="revealed"
-        visible={visible()}
-        onVisibleChange={(next) => {
-          visible.set(next);
-          visibleChanges.update((count) => count + 1);
-        }}
-        accessibilityLabel="可见密码"
-      />
-      {readout("password-visible-readout", `visible=${visible()} changes=${visibleChanges()}`)}
-
-      <PasswordInput
         testID="password-disabled"
-        inputTestID="password-disabled-field"
-        toggleTestID="password-disabled-toggle"
-        defaultValue="secret"
+        value="secret"
+        onChange={() => {}}
         disabled
         accessibilityLabel="禁用密码"
       />
       <PasswordInput
         testID="password-invalid"
-        inputTestID="password-invalid-field"
-        toggleTestID="password-invalid-toggle"
-        defaultValue="bad"
+        value="bad"
+        onChange={() => {}}
         invalid
+        error="密码太短"
         accessibilityLabel="无效密码"
       />
 
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-        <Status testID="status-success" label="在线" tone="success" />
-        <Status testID="status-primary" label="同步中" tone="primary" />
-        <Status testID="status-warning" label="降级" tone="warning" />
-        <Status testID="status-destructive" label="失败" tone="destructive" />
-        <Status testID="status-info" label="说明" tone="info" />
-        <Status testID="status-neutral" label="空闲" tone="neutral" />
+        <Status testID="status-ok" label="在线" tone="ok" detail="刚刚检查" />
+        <Status testID="status-busy" label="同步中" tone="busy" />
+        <Status testID="status-warn" label="降级" tone="warn" />
+        <Status testID="status-bad" label="失败" tone="bad" />
+        <Status testID="status-muted" label="空闲" tone="muted" />
         <Status testID="status-empty" label="" />
       </View>
     </View>

@@ -233,30 +233,33 @@ records the pin it captured on.
 orientation).** The 5 retained modules now have direct upstream counterparts
 (checked at tag `sg-v2.2.0`, commit `731782b0…`, annotated tag `8aab89aa…`):
 
-| Component | Keel local implementation (still the consumed one) | Upstream counterpart now available on pinned `sg-v2.2.0` | Disposition in THIS bump |
+| Component | Keel local implementation (migrated by `keel-sg-retained-migration`, 2026-12-23) | Upstream counterpart on pinned `sg-v2.2.0` | Disposition after the migration PR |
 |---|---|---|---|
-| `input-group` | `web/src/ui/kit/components/input-group.tsx` — form frame (`size`/`height`/`invalid`/`disabled`, `InputGroupInput`/`InputGroupTextarea`/`InputGroupAddon`/`InputGroupText`/`InputGroupButton`) | `InputGroup` `orientation?: "stacked" \| "inline"` (`src/sg/kit/ai.tsx`; `inline` = 36pt single-line form frame with `inline-start`/`inline-end` addons and borderless 34pt input; default `stacked` = AI composer unchanged); `InputGroupOrientation`; still no `size`/`height` prop ladder or `invalid` on the frame/input — Keel adapter/call-site gap audit belongs to the migration PR | **Retained** (available upstream; NOT migrated in this bump; `RETAINED` entry kept with availability wording) |
-| `item` | `web/src/ui/kit/components/item.tsx` — `ItemGroup`/`Item`/`ItemMedia`/`ItemContent`/`ItemTitle`/`ItemDescription`/`ItemActions`/`ItemHeader`/`ItemFooter`/`ItemSeparator` | `Item`, `ItemGroup`, `ItemSeparator` (`ItemProps`: `title`/`description`/`leading`/`trailing`/`icon`/`selected`/`disabled`/`onPress`; `ItemGroup` heading; `ItemSeparator`) — no `ItemMedia`/`ItemContent`/`ItemTitle`/`ItemDescription`/`ItemActions`/`ItemHeader`/`ItemFooter` compound parts | **Retained** (available upstream; NOT migrated in this bump) |
-| `listbox` | `web/src/ui/kit/components/listbox.tsx` — keyboard listbox/selection (`value`/`multiple`/`readOnly`/activation/typeahead/Shift/Cmd+A, groups/items/indicator) | `Listbox` (`ListboxItem`, `ListboxProps`: single `string \| null` / multiple `string[]`, arrow clamp + skip disabled, Home/End, Space/Enter select, groups, empty state, `role="listbox"`/`role="option"`) | **Retained** (available upstream; NOT migrated in this bump) |
-| `password-input` | `web/src/ui/kit/components/password-input.tsx` — masked `InputGroup` + eye toggle | `PasswordInput` (`masked` kit `Input` + eye/eye-off `IconButton`, `labels.reveal`/`labels.hide`, `error`, `invalid`, `size`, `testID`, `testID-reveal`) | **Retained** (available upstream; NOT migrated in this bump) |
-| `status` | `web/src/ui/kit/components/status.tsx` — quiet dot + label with tones | `Status` (`label`, `tone?: "ok"\|"warn"\|"bad"\|"muted"\|"busy"`, `detail?`, `size`, `role="status"`, `busy` live region, decorative dot, `testID-dot`) | **Retained** (available upstream; NOT migrated in this bump) |
+| `input-group` | `web/src/ui/kit/components/input-group.tsx` direct re-export of sg `InputGroup` family (`orientation: "stacked"\|"inline"`, strict controlled input, icon-only `InputGroupButton`, JSX-only `InputGroupText`); Keel `size`/`height`/`invalid` frame, `InputGroupButtonSize`, ghost shell and paint deleted; product call sites migrated to sg `InputGroup orientation="inline"` + sg `Button` or the sg-backed kit `Input`/`Button` where sg lacks masked/readonly/autoFocus/maxLength | `InputGroup` `orientation?: "stacked" \| "inline"` (`src/sg/kit/ai.tsx`), `InputGroupInput/Textarea/Addon/Button/Text`; no `size`/`height`/`invalid` frame/input, no `defaultValue`/`masked`/`readonly`/`autoFocus`/`submitBehavior` on the input, `InputGroupButton` requires `icon`+`label` (icon-only), `InputGroupAddon` has no testID, group `disabled` does not propagate to parts (recorded gaps) | **Consumed** (migrated; `RETAINED` entry removed; alpha zero-compat, gap call sites use kit `Input`/`Button`) |
+| `item` | `item.tsx` direct re-export of sg `Item`/`ItemGroup`/`ItemSeparator` (data props `title`/`description`/`leading`/`trailing`/`icon`/`selected`/`disabled`/`onPress`; `ItemGroup.title`); Keel `ItemMedia/Content/Title/Description/Actions/Header/Footer`, `variant`/`size`/`selectable`, `role="list"` semantics and paint deleted | `Item`, `ItemGroup`, `ItemSeparator` (`src/sg/kit/consumer.tsx`); no compound parts, row is a pressable `role="button"` 44pt row with 28pt icon tile (`leading`/`icon`/`trailing` slots) | **Consumed** (migrated; `RETAINED` removed) |
+| `listbox` | `listbox.tsx` direct re-export of sg `Listbox`/`ListboxItem`/`ListboxProps` (data `items`, single/multiple `value`, clamped arrows, Home/End, Enter/Space, groups, empty, disabled); Keel `ListboxItem`/`Group`/`GroupLabel`/`ItemIndicator`/`Separator` compound parts, selection model, paint deleted; Keel-only keyboard extras (loop/wrap, readOnly, deselectable, horizontal, automatic/manual, typeahead, Shift/Cmd+A) recorded as gaps | `Listbox` (`ListboxItem`, `ListboxProps`, `src/sg/kit/consumer.tsx`) | **Consumed** (migrated; `RETAINED` removed) |
+| `password-input` | `password-input.tsx` direct re-export of sg `PasswordInput` (controlled `value`/`onChange`, internal reveal `IconButton` `${testID}-reveal`, `labels`, `error`/`invalid`/`size`); Keel `PasswordInputToggle`, uncontrolled/visible/onVisibleChange/autoComplete/maxLength/readonly/autoFocus/children/extra testIDs deleted | `PasswordInput` (`src/sg/kit/consumer.tsx`) | **Consumed** (migrated; `RETAINED` removed) |
+| `status` | `status.tsx` direct re-export of sg `Status` (tones `ok/warn/bad/muted/busy`, `detail`, `size`, `testID-dot`, busy live region); Keel tone aliases (`neutral/primary/success/warning/destructive/info`), dot/label style overrides and paint deleted | `Status` (`StatusProps`, `StatusTone`, `src/sg/kit/consumer.tsx`) | **Consumed** (migrated; `RETAINED` removed) |
 
-Also newly shipped upstream on `sg-v2.2.0`: `PageHeader`
-(`title`/`description`/`eyebrow`/`leading`/`actions`, stacks under 520 pt) —
-the `PageHeader` half that `nav-stack` had left as Keel-owned/residual;
-`MenuSectionHeading` for `Menu`/`DropdownMenu` section headings; the
-`SmallWindow` compact-window layout (#133). None is adopted or migrated in
-this bump; `nav-stack` stays `migrating`.
+Also shipped upstream on `sg-v2.2.0`: `PageHeader`
+(`title`/`description`/`eyebrow`/`leading`/`actions`, stacks under 520 pt),
+`MenuSectionHeading` for `Menu`/`DropdownMenu` section headings, and the
+`SmallWindow` compact-window layout (#133). **Migrated by the separate
+`keel-sg-retained-migration` PR (2026-12-23, no pin bump):** `nav-stack.tsx`
+now direct-re-exports `NavStack`/`NavPage`/`createNavStack` (sg `kit/layout.tsx`)
+plus `PageHeader` (sg `kit/consumer.tsx`); the Keel `NavPageSlot` context and
+48px painted header bar are deleted; `toolbar.tsx`'s hand-rolled overflow
+heading (B4 §3.1 deletion condition) is replaced by sg `MenuSectionHeading`.
 
-**Recorded availability fact:** the 47-module disposition partition is
-**unchanged** by this bump — `scripts/kit-disposition.mjs` still lists the 5
-in `RETAINED` with rationale updated to "available on sg-v2.2.0, still
-consumed locally until the migration PR"; live counts remain **consumed=40,
-migrating=2, retained=5, waiting=0**. The **next step is a separate migration
-PR** (not this bump) that moves the 5 (and `PageHeader` on `nav-stack`) onto
-the sg-v2.2.0 counterparts, removing each `RETAINED` entry as it migrates.
-**No product call site, component implementation, manifest/registry or theme
-file is changed by the `sg-v2.2.0` pin bump.**
+**Recorded availability fact (post-migration, 2026-12-23):** the 47-module
+disposition partition is **consumed=46, migrating=1 (`combobox`), retained=0,
+waiting=0**. `scripts/kit-disposition.mjs` `RETAINED` is now an empty
+(evolvable) registry: the 5 entries were removed as each module migrated to
+its sg-v2.2.0 counterpart, and `nav-stack` is `consumed` via its sg import.
+`combobox` remains the one `migrating` module (not migrated here). The
+bump itself changed no component implementation or product call site; the
+migration PR's evidence lives under
+`openspec/changes/keel-sg-retained-migration/evidence/`.
 
 **`nav-stack` is no longer retained after the `sg-v1.10.1` pin bump:** the
 pinned surface now exports `NavStack`/`NavPage`/`createNavStack`

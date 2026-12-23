@@ -4,6 +4,15 @@
 // and read the Item family through the list role and the rendered texts.
 import { expect, open, test } from "nsh/test";
 
+/** Target probe (same pattern as b2-forms.test.tsx): the TUI host renders no
+ * node for a blank hairline view (no text cell), while headless/web lays the
+ * ItemSeparator out; the packaged web evidence asserts its height and place. */
+async function targetTerminal(): Promise<boolean> {
+  const probe = await open("../../../screens/native-target-probe.harness.tsx");
+  await probe.waitFor("id:native-target-probe");
+  return (JSON.parse(probe.texts().join("\n")) as { idiom?: string }).idiom === "terminal";
+}
+
 test("TUI: Toolbar exposes one toolbar, presses its items and honors disabled", async () => {
   const app = await open("./harness-p1-batch2.tsx", { platform: "macos", reducedMotion: true });
   expect(app.accessibility("label:编辑器工具栏")?.role).toBe("toolbar");
@@ -29,18 +38,38 @@ test("TUI: ToolbarOverflow keeps a permanent trigger and honors disabled", async
   await expect(app.press("id:toolbar-overflow-disabled")).rejects.toMatchObject({ code: "ERR_NSH_TEST_DISABLED" });
 });
 
-test("TUI: Item family renders a list, titles, descriptions and actions", async () => {
+test("TUI: sg Item row, ItemGroup heading and ItemSeparator", async () => {
+  const terminal = await targetTerminal();
   const app = await open("./harness-p1-batch2.tsx", { platform: "macos", reducedMotion: true });
-  expect(app.accessibility("id:item-group")?.role).toBe("list");
+  // ItemGroup is a role=group with the optional heading; the heading is a
+  // role=header level-3 row, not a list item.
+  expect(app.accessibility("id:item-group")?.role).toBe("group");
+  expect(app.texts()).toContain("今日");
   expect(app.texts()).toContain("模型配置");
   expect(app.texts()).toContain("本地推理已启用");
   expect(app.texts()).toContain("工作区同步");
-  expect(app.shows("id:item-media")).toBe(true);
-  // The separator is a blank hairline: the TUI host renders no node for a
-  // view with no text cell. The packaged web evidence asserts its height and
-  // place between the rows instead.
+  // The separator is a blank hairline: the TUI host renders no node for a view
+  // with no text cell (shows=false), while headless/web lays it out
+  // (shows=true; the packaged web evidence asserts its height and place between
+  // the rows). Assert the target's truth instead of a vacuous constant.
+  expect(app.shows("id:item-separator")).toBe(terminal ? false : true);
+  expect(app.texts()).not.toContain("item-separator");
+
+  // The row is a pressable role=button named by its title (or explicit
+  // accessibilityLabel) carrying selected/disabled state.
+  expect(app.accessibility("id:item-row")?.role).toBe("button");
+  expect(app.accessibility("id:item-row")?.label).toBe("模型配置");
+  expect(app.accessibility("id:item-row")?.selected).toBe(true);
+  expect(app.accessibility("id:item-row-plain")?.label).toBe("工作区同步行");
+  expect(app.accessibility("id:item-row-plain")?.selected).toBe(false);
 
   expect(app.texts()).toContain("opened=0");
-  await app.press("id:item-open");
+  await app.press("id:item-row");
   await app.waitFor("text:opened=1");
+
+  // A disabled row reports its state and refuses its press (the handler never
+  // runs, so the opened count stays at 1).
+  expect(app.accessibility("id:item-row-disabled")?.disabled).toBe(true);
+  await expect(app.press("id:item-row-disabled")).rejects.toMatchObject({ code: "ERR_NSH_TEST_DISABLED" });
+  expect(app.texts()).toContain("opened=1");
 });

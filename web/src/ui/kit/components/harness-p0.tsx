@@ -1,11 +1,14 @@
-// TUI harness · P0 kit components (#441) — Toggle/ToggleGroup, Link and
-// NavStack/NavPage/PageHeader, each driving a readout the TUI gate asserts on.
-// NavStack mutations come from external controls because the TUI host does not
-// deliver presses to controls mounted inside a native NavPage; PageHeader's
-// back button is exercised directly.
+// TUI harness · P0 kit components (#441; retained/PagerHeader migration #528) —
+// Toggle/ToggleGroup, Link and NavStack/NavPage/PageHeader, each driving a
+// readout the TUI gate asserts on. NavStack mutations come from external
+// controls because the TUI host does not deliver presses to controls mounted
+// inside a native NavPage. `@sg-v2.2.0` NavStack takes a `createNavStack`
+// state and reports `onChange(event.routes)`; NavPage takes an explicit
+// `header` element — the harness builds it with sg `PageHeader` (title,
+// leading back IconButton, actions).
 import { mount, signal, Text, View } from "nsh";
 import { typeScale } from "../tokens";
-import { Button, createNavStack, Link, NavPage, NavStack, PageHeader, Toggle, ToggleGroup } from "../index";
+import { Button, createNavStack, IconButton, Link, NavPage, NavStack, PageHeader, Toggle, ToggleGroup } from "../index";
 
 const standalone = signal(0);
 const controlled = signal(false);
@@ -15,7 +18,43 @@ const routes = signal("首页");
 const headerBacks = signal(0);
 const nav = createNavStack<string>(["首页"]);
 
+function Page(props: { title: string; testID?: string; back?: () => void; depth?: () => number; content: string; contentTestID: string; custom?: boolean }) {
+  return (
+    <NavPage
+      testID={props.testID}
+      header={
+        <PageHeader
+          title={props.title}
+          leading={
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+              {props.back ? (
+                <IconButton
+                  testID={props.testID ? `${props.testID}-back` : undefined}
+                  icon="chevron-left"
+                  label="返回"
+                  variant="ghost"
+                  size="sm"
+                  onPress={props.back}
+                />
+              ) : null}
+              {props.custom && props.depth ? (
+                <Text testID="nav-custom-depth" style={{ fontSize: typeScale.sm }}>{`depth=${props.depth()}`}</Text>
+              ) : null}
+            </View>
+          }
+          actions={props.custom ? <Text style={{ fontSize: typeScale.sm }}>自定义页头</Text> : undefined}
+        />
+      }
+    >
+      <View style={{ padding: 8 }}>
+        <Text testID={props.contentTestID} style={{ fontSize: typeScale.sm }}>{props.content}</Text>
+      </View>
+    </NavPage>
+  );
+}
+
 function Harness() {
+  const depth = () => nav.routes().length;
   return (
     <View style={{ flex: 1, flexDirection: "column", gap: 8, padding: 8 }}>
       <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
@@ -72,40 +111,16 @@ function Harness() {
         <Button testID="nav-external-pop" label="外部返回" onPress={() => nav.pop()} />
       </View>
       <View testID="nav-demo" style={{ height: 160, borderWidth: 1 }}>
-        <NavStack state={nav} onChange={(next) => routes.set(next.join(","))}>
+        <NavStack state={nav} onChange={(event) => routes.set(event.routes.join(","))}>
           {(route) =>
             route === "首页" ? (
-              <NavPage testID="nav-page-home" title="首页">
-                <View style={{ padding: 8 }}>
-                  <Text testID="nav-home-content" style={{ fontSize: typeScale.sm }}>选择一项任务查看详情。</Text>
-                </View>
-              </NavPage>
+              <Page testID="nav-page-home" title="首页" content="选择一项任务查看详情。" contentTestID="nav-home-content" />
             ) : route === "详情" ? (
-              <NavPage testID="nav-page-detail" title="详情">
-                <View style={{ padding: 8 }}>
-                  <Text testID="nav-detail-content" style={{ fontSize: typeScale.sm }}>详情内容</Text>
-                </View>
-              </NavPage>
+              <Page testID="nav-page-detail" title="详情" back={() => nav.pop()} content="详情内容" contentTestID="nav-detail-content" />
             ) : route === "拦截" ? (
-              <NavPage testID="nav-page-guard" title="拦截" popOnBack={false}>
-                <View style={{ padding: 8 }}>
-                  <Text testID="nav-guard-content" style={{ fontSize: typeScale.sm }}>拦截内容</Text>
-                </View>
-              </NavPage>
+              <Page testID="nav-page-guard" title="拦截" back={() => nav.pop()} content="拦截内容" contentTestID="nav-guard-content" />
             ) : (
-              <NavPage
-                testID="nav-page-custom"
-                header={(page) => (
-                  <View style={{ flexDirection: "row", alignItems: "center", gap: 8, padding: 8 }}>
-                    <Text testID="nav-custom-depth">{`depth=${page.pages()}`}</Text>
-                    <Text style={{ fontSize: typeScale.sm }}>自定义页头</Text>
-                  </View>
-                )}
-              >
-                <View style={{ padding: 8 }}>
-                  <Text testID="nav-custom-content" style={{ fontSize: typeScale.sm }}>自定义页头内容</Text>
-                </View>
-              </NavPage>
+              <Page testID="nav-page-custom" title="自定义" back={() => nav.pop()} depth={depth} custom content="自定义页头内容" contentTestID="nav-custom-content" />
             )
           }
         </NavStack>
@@ -113,9 +128,20 @@ function Harness() {
       <Text testID="nav-on-change" style={{ fontSize: typeScale.sm }}>{`onChange=${routes()}`}</Text>
       <PageHeader
         title="独立页头"
-        above={() => true}
-        back={() => headerBacks.update((n) => n + 1)}
+        description="sg PageHeader：标题/说明/eyebrow/leading/actions"
+        eyebrow="概览"
+        leading={
+          <IconButton
+            testID="standalone-header-back"
+            icon="chevron-left"
+            label="返回"
+            variant="ghost"
+            size="sm"
+            onPress={() => headerBacks.update((n) => n + 1)}
+          />
+        }
         testID="standalone-header"
+        titleTestID="standalone-header-title"
       />
     </View>
   );

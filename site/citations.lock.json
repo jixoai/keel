@@ -853,7 +853,7 @@
       "13": "a2c2339691fc48fbd14fb307292dff3e21222712d9240810742d7df0c6d74dfb"
     },
     "web/src/screens/settings.tsx": {
-      "6672": "7702fe2c466b3d94fc7aa2ce5999917b38302f98831bb2b7221601cd75ea65c3"
+      "6666": "8cc149e81c3b94581601061fdf77ee182f1f85e91b2143ee2022bd9cd0a74359"
     }
   },
   "documents": {
@@ -1486,7 +1486,7 @@
       "scripts/plugin-catalog.mjs:13",
       "web/src/plugins/slots.tsx:1",
       "web/src/screens/plugins.tsx:1",
-      "web/src/screens/settings.tsx:6672"
+      "web/src/screens/settings.tsx:6666"
     ],
     "docs/harness/plugins/kinds.md": [
       "cmd/keel/plugins_ui.go:17",
@@ -2312,7 +2312,7 @@
       "scripts/plugin-catalog.mjs:13",
       "web/src/plugins/slots.tsx:1",
       "web/src/screens/plugins.tsx:1",
-      "web/src/screens/settings.tsx:6672"
+      "web/src/screens/settings.tsx:6666"
     ],
     "docs/zh/harness/plugins/kinds.md": [
       "cmd/keel/plugins_ui.go:17",
