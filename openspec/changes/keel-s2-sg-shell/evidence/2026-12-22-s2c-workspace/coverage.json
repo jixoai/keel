@@ -1,6 +1,6 @@
 {
-  "codeCommit": "684eecdccc4279cd48faf1f63de5970040b61330",
-  "baseCommit": "07608f446aa589fd8390731bd51b498b5e2fee16",
+  "codeCommit": "fd29fec014dbf26bd764ffe412d183e14e8d5a3a",
+  "baseCommit": "203e97494bd6b4deed6ffa65727a97521f852495",
   "matrix": {
     "viewports": [
       "390x844",
@@ -32,213 +32,94 @@
     {
       "file": "web/App.tsx",
       "screens": [
+        "permission",
         "workspace-chat-pane",
         "workspace-chat",
         "workspace-sessions"
       ],
-      "before": "shots/before/matrix/workspace-chat-pane-1440-dark-zh.png",
-      "after": "shots/after/matrix/workspace-chat-pane-1440-dark-zh.png"
+      "before": "shots/before/special/permission-1280.png",
+      "after": "shots/after/special/permission-1280.png"
     },
     {
-      "file": "web/src/screens/model-picker.tsx",
+      "file": "web/src/screens/books/bots.tsx",
       "screens": [
-        "workspace-chat"
+        "employee"
       ],
-      "before": "shots/before/matrix/workspace-chat-390-dark-en.png",
-      "after": "shots/after/matrix/workspace-chat-390-dark-en.png"
+      "before": "shots/before/special/employee-1280.png",
+      "after": "shots/after/special/employee-1280.png"
     },
     {
-      "file": "web/src/screens/workspace-columns.tsx",
-      "screens": [
-        "workspace-chat",
-        "workspace-chat-pane",
-        "workspace-sessions"
-      ],
-      "before": "shots/before/matrix/workspace-chat-1280-light-zh.png",
-      "after": "shots/after/matrix/workspace-chat-1280-light-zh.png"
-    },
-    {
-      "file": "web/src/ui/kit/layout/index.ts",
+      "file": "web/src/screens/messages.tsx",
       "screens": [
         "workspace-chat",
-        "workspace-sessions"
+        "workspace-chat-pane"
       ],
-      "before": "shots/before/matrix/workspace-sessions-1440-dark-en.png",
-      "after": "shots/after/matrix/workspace-sessions-1440-dark-en.png"
-    },
-    {
-      "file": "web/src/ui/kit/layout/resizable-pane.tsx",
-      "screens": [
-        "workspace-chat",
-        "pane-restore",
-        "pane-autocollapse-open"
-      ],
-      "before": "shots/before/matrix/workspace-chat-pane-1440-light-en.png",
-      "after": "shots/after/matrix/workspace-chat-pane-1440-light-en.png"
+      "before": "shots/before/matrix/workspace-chat-768-dark-zh.png",
+      "after": "shots/after/matrix/workspace-chat-768-dark-zh.png"
     }
   ],
   "exemptions": [
     {
-      "file": "openspec/changes/keel-s2-sg-shell/design.md",
+      "file": ".github/workflows/ci.yml",
       "type": 1,
-      "proof": "openspec validate keel-s2-sg-shell --strict; base app-shell/pane-resize/ui-kit workspace clauses updated"
+      "proof": "CI wiring only: workspace-s2c.web.test.tsx runs under --target web in web-extras; kit-imports.test.mjs runs in the gates job"
     },
     {
-      "file": "openspec/changes/keel-s2-sg-shell/tasks.md",
+      "file": "scripts/keel-shell-nav-material-evidence.mjs",
       "type": 1,
-      "proof": "openspec validate keel-s2-sg-shell --strict; base app-shell/pane-resize/ui-kit workspace clauses updated"
+      "proof": "evidence/gate tool path: scripts/keel-shell-nav-material-evidence.mjs; SUPERSEDED fail-loud preflight (or the marker pin) verified by node --check and --self-test"
     },
     {
-      "file": "openspec/specs/app-shell/spec.md",
+      "file": "scripts/kit-gate.sh",
       "type": 1,
-      "proof": "openspec validate keel-s2-sg-shell --strict; base app-shell/pane-resize/ui-kit workspace clauses updated"
+      "proof": "Kit gate wiring only: kit-imports-marker step runs scripts/kit-imports.test.mjs"
     },
     {
-      "file": "openspec/specs/pane-resize/spec.md",
+      "file": "scripts/kit-imports.test.mjs",
       "type": 1,
-      "proof": "openspec validate keel-s2-sg-shell --strict; base app-shell/pane-resize/ui-kit workspace clauses updated"
+      "proof": "evidence/gate tool path: scripts/kit-imports.test.mjs; SUPERSEDED fail-loud preflight (or the marker pin) verified by node --check and --self-test"
     },
     {
-      "file": "openspec/specs/ui-kit/spec.md",
+      "file": "scripts/pane-resize-evidence.mjs",
       "type": 1,
-      "proof": "openspec validate keel-s2-sg-shell --strict; base app-shell/pane-resize/ui-kit workspace clauses updated"
+      "proof": "evidence/gate tool path: scripts/pane-resize-evidence.mjs; SUPERSEDED fail-loud preflight (or the marker pin) verified by node --check and --self-test"
     },
     {
-      "file": "scripts/kit-imports.mjs",
+      "file": "scripts/provider-logos-evidence.mjs",
       "type": 1,
-      "proof": "documentation/config/tool path: scripts/kit-imports.mjs; gates and registry freshness pass"
+      "proof": "evidence/gate tool path: scripts/provider-logos-evidence.mjs; SUPERSEDED fail-loud preflight (or the marker pin) verified by node --check and --self-test"
     },
     {
-      "file": "scripts/preview-production-regression.mjs",
+      "file": "scripts/search-panel-evidence.mjs",
       "type": 1,
-      "proof": "documentation/config/tool path: scripts/preview-production-regression.mjs; gates and registry freshness pass"
+      "proof": "evidence/gate tool path: scripts/search-panel-evidence.mjs; SUPERSEDED fail-loud preflight (or the marker pin) verified by node --check and --self-test"
     },
     {
-      "file": "scripts/web-tests-shards.json",
+      "file": "scripts/ui-hygiene-evidence.mjs",
       "type": 1,
-      "proof": "documentation/config/tool path: scripts/web-tests-shards.json; gates and registry freshness pass"
-    },
-    {
-      "file": "web/App.tui.test.tsx",
-      "type": 1,
-      "proof": "test path: web/App.tui.test.tsx; executed by web/TUI suites and the CI shards"
-    },
-    {
-      "file": "web/kit/ComponentsCanvas.test.tsx",
-      "type": 1,
-      "proof": "test path: web/kit/ComponentsCanvas.test.tsx; executed by web/TUI suites and the CI shards"
-    },
-    {
-      "file": "web/kit/kit-manifest.tsx",
-      "type": 1,
-      "proof": "kit config/registry path: web/kit/kit-manifest.tsx; node web/kit/gen-registry.mjs --check and the kit suite pass; workspace pixels are covered by the visual rows"
-    },
-    {
-      "file": "web/kit/kit-registry.generated.tsx",
-      "type": 1,
-      "proof": "kit config/registry path: web/kit/kit-registry.generated.tsx; node web/kit/gen-registry.mjs --check and the kit suite pass; workspace pixels are covered by the visual rows"
-    },
-    {
-      "file": "web/kit/preview/components-canvas.tsx",
-      "type": 1,
-      "proof": "kit config/registry path: web/kit/preview/components-canvas.tsx; node web/kit/gen-registry.mjs --check and the kit suite pass; workspace pixels are covered by the visual rows"
-    },
-    {
-      "file": "web/kit/preview/pages-coverage.generated.ts",
-      "type": 1,
-      "proof": "kit config/registry path: web/kit/preview/pages-coverage.generated.ts; node web/kit/gen-registry.mjs --check and the kit suite pass; workspace pixels are covered by the visual rows"
-    },
-    {
-      "file": "web/kit/preview/pages-coverage.md",
-      "type": 1,
-      "proof": "documentation/config/tool path: web/kit/preview/pages-coverage.md; gates and registry freshness pass"
-    },
-    {
-      "file": "web/kit/preview/preview-manifest.tsx",
-      "type": 1,
-      "proof": "kit config/registry path: web/kit/preview/preview-manifest.tsx; node web/kit/gen-registry.mjs --check and the kit suite pass; workspace pixels are covered by the visual rows"
-    },
-    {
-      "file": "web/src/embed/chat-view.harness.tsx",
-      "type": 1,
-      "proof": "test path: web/src/embed/chat-view.harness.tsx; executed by web/TUI suites and the CI shards"
+      "proof": "evidence/gate tool path: scripts/ui-hygiene-evidence.mjs; SUPERSEDED fail-loud preflight (or the marker pin) verified by node --check and --self-test"
     },
     {
       "file": "web/src/screens/app-shell-s2a.tui.test.tsx",
       "type": 1,
-      "proof": "test path: web/src/screens/app-shell-s2a.tui.test.tsx; executed by web/TUI suites and the CI shards"
-    },
-    {
-      "file": "web/src/screens/command-palette.tui.test.tsx",
-      "type": 1,
-      "proof": "test path: web/src/screens/command-palette.tui.test.tsx; executed by web/TUI suites and the CI shards"
-    },
-    {
-      "file": "web/src/screens/conversation.tsx",
-      "type": 2,
-      "proof": "git diff 07608f44..684eecdc -- web/src/screens/conversation.tsx contains comment-only changes; the product code is unchanged"
+      "proof": "test path: web/src/screens/app-shell-s2a.tui.test.tsx; executed by the TUI suite and/or the CI --target web step (workspace-s2c / conversation / app-shell-s2a / kit-imports.test.mjs)"
     },
     {
       "file": "web/src/screens/conversation.tui.test.tsx",
       "type": 1,
-      "proof": "test path: web/src/screens/conversation.tui.test.tsx; executed by web/TUI suites and the CI shards"
-    },
-    {
-      "file": "web/src/screens/conversation.web.test.tsx",
-      "type": 1,
-      "proof": "test path: web/src/screens/conversation.web.test.tsx; executed by web/TUI suites and the CI shards"
-    },
-    {
-      "file": "web/src/screens/session-list.tsx",
-      "type": 2,
-      "proof": "git diff 07608f44..684eecdc -- web/src/screens/session-list.tsx contains comment-only changes; the product code is unchanged"
-    },
-    {
-      "file": "web/src/screens/share.tui.test.tsx",
-      "type": 1,
-      "proof": "test path: web/src/screens/share.tui.test.tsx; executed by web/TUI suites and the CI shards"
+      "proof": "test path: web/src/screens/conversation.tui.test.tsx; executed by the TUI suite and/or the CI --target web step (workspace-s2c / conversation / app-shell-s2a / kit-imports.test.mjs)"
     },
     {
       "file": "web/src/screens/workspace-s2c.web.test.tsx",
       "type": 1,
-      "proof": "test path: web/src/screens/workspace-s2c.web.test.tsx; executed by web/TUI suites and the CI shards"
-    },
-    {
-      "file": "web/src/ui/kit/layout/materials.test.ts",
-      "type": 1,
-      "proof": "test path: web/src/ui/kit/layout/materials.test.ts; executed by web/TUI suites and the CI shards"
-    },
-    {
-      "file": "web/src/ui/kit/layout/resizable-pane.test.tsx",
-      "type": 1,
-      "proof": "test path: web/src/ui/kit/layout/resizable-pane.test.tsx; executed by web/TUI suites and the CI shards"
-    },
-    {
-      "file": "web/src/ui/kit/layout/sidebar-collapse-affordance.fixture.tsx",
-      "type": 3,
-      "proof": "Deleted preview fixture/test for the removed collapse strip; no product import remains"
-    },
-    {
-      "file": "web/src/ui/kit/layout/sidebar-collapse-affordance.test.tsx",
-      "type": 1,
-      "proof": "test path: web/src/ui/kit/layout/sidebar-collapse-affordance.test.tsx; executed by web/TUI suites and the CI shards"
-    },
-    {
-      "file": "web/src/ui/kit/layout/sidebar.tsx",
-      "type": 3,
-      "proof": "Deleted web/src/ui/kit/layout/sidebar.tsx; static audit proves the file is absent and no manifest/preview/registry/test reference remains"
-    },
-    {
-      "file": "web/src/ui/kit/layout/workspace-shell.tsx",
-      "type": 3,
-      "proof": "Deleted web/src/ui/kit/layout/workspace-shell.tsx; static audit proves the file is absent and no manifest/preview/registry/test reference remains"
+      "proof": "test path: web/src/screens/workspace-s2c.web.test.tsx; executed by the TUI suite and/or the CI --target web step (workspace-s2c / conversation / app-shell-s2a / kit-imports.test.mjs)"
     }
   ],
   "assertions": [
     {
       "name": "before/workspace-sessions/768/light/zh: workspace rendered with text",
       "pass": true,
-      "detail": "textLength=508 shell=true"
+      "detail": "textLength=463 shell=true"
     },
     {
       "name": "before/workspace-sessions/768/light/zh: <html lang> matches capture locale",
@@ -263,17 +144,17 @@
     {
       "name": "before/workspace-sessions/768/light/zh: list column is bounded left of the main column",
       "pass": true,
-      "detail": "nav={\"x\":192,\"y\":44,\"width\":296,\"height\":856,\"right\":488,\"bottom\":900} main={\"x\":489,\"y\":44,\"width\":315,\"height\":856,\"right\":804,\"bottom\":900}"
+      "detail": "nav={\"x\":192,\"y\":44,\"width\":254,\"height\":856,\"right\":446,\"bottom\":900} main={\"x\":447,\"y\":44,\"width\":321,\"height\":856,\"right\":768,\"bottom\":900}"
     },
     {
-      "name": "before/workspace-sessions/768/light/zh: before build used the old workspace shell/header",
+      "name": "before/workspace-sessions/768/light/zh: base build carries NativeShell fill content",
       "pass": true,
-      "detail": "shell=true header=false"
+      "detail": "shell=true fill=true scroll=false oldShell=false oldHeader=false"
     },
     {
       "name": "before/workspace-sessions/768/light/en: workspace rendered with text",
       "pass": true,
-      "detail": "textLength=928 shell=true"
+      "detail": "textLength=858 shell=true"
     },
     {
       "name": "before/workspace-sessions/768/light/en: <html lang> matches capture locale",
@@ -298,17 +179,17 @@
     {
       "name": "before/workspace-sessions/768/light/en: list column is bounded left of the main column",
       "pass": true,
-      "detail": "nav={\"x\":192,\"y\":44,\"width\":296,\"height\":856,\"right\":488,\"bottom\":900} main={\"x\":489,\"y\":44,\"width\":315,\"height\":856,\"right\":804,\"bottom\":900}"
+      "detail": "nav={\"x\":192,\"y\":44,\"width\":254,\"height\":856,\"right\":446,\"bottom\":900} main={\"x\":447,\"y\":44,\"width\":321,\"height\":856,\"right\":768,\"bottom\":900}"
     },
     {
-      "name": "before/workspace-sessions/768/light/en: before build used the old workspace shell/header",
+      "name": "before/workspace-sessions/768/light/en: base build carries NativeShell fill content",
       "pass": true,
-      "detail": "shell=true header=false"
+      "detail": "shell=true fill=true scroll=false oldShell=false oldHeader=false"
     },
     {
       "name": "before/workspace-sessions/768/dark/zh: workspace rendered with text",
       "pass": true,
-      "detail": "textLength=508 shell=true"
+      "detail": "textLength=463 shell=true"
     },
     {
       "name": "before/workspace-sessions/768/dark/zh: <html lang> matches capture locale",
@@ -333,17 +214,17 @@
     {
       "name": "before/workspace-sessions/768/dark/zh: list column is bounded left of the main column",
       "pass": true,
-      "detail": "nav={\"x\":192,\"y\":44,\"width\":296,\"height\":856,\"right\":488,\"bottom\":900} main={\"x\":489,\"y\":44,\"width\":315,\"height\":856,\"right\":804,\"bottom\":900}"
+      "detail": "nav={\"x\":192,\"y\":44,\"width\":254,\"height\":856,\"right\":446,\"bottom\":900} main={\"x\":447,\"y\":44,\"width\":321,\"height\":856,\"right\":768,\"bottom\":900}"
     },
     {
-      "name": "before/workspace-sessions/768/dark/zh: before build used the old workspace shell/header",
+      "name": "before/workspace-sessions/768/dark/zh: base build carries NativeShell fill content",
       "pass": true,
-      "detail": "shell=true header=false"
+      "detail": "shell=true fill=true scroll=false oldShell=false oldHeader=false"
     },
     {
       "name": "before/workspace-sessions/768/dark/en: workspace rendered with text",
       "pass": true,
-      "detail": "textLength=929 shell=true"
+      "detail": "textLength=859 shell=true"
     },
     {
       "name": "before/workspace-sessions/768/dark/en: <html lang> matches capture locale",
@@ -368,17 +249,17 @@
     {
       "name": "before/workspace-sessions/768/dark/en: list column is bounded left of the main column",
       "pass": true,
-      "detail": "nav={\"x\":192,\"y\":44,\"width\":296,\"height\":856,\"right\":488,\"bottom\":900} main={\"x\":489,\"y\":44,\"width\":315,\"height\":856,\"right\":804,\"bottom\":900}"
+      "detail": "nav={\"x\":192,\"y\":44,\"width\":254,\"height\":856,\"right\":446,\"bottom\":900} main={\"x\":447,\"y\":44,\"width\":321,\"height\":856,\"right\":768,\"bottom\":900}"
     },
     {
-      "name": "before/workspace-sessions/768/dark/en: before build used the old workspace shell/header",
+      "name": "before/workspace-sessions/768/dark/en: base build carries NativeShell fill content",
       "pass": true,
-      "detail": "shell=true header=false"
+      "detail": "shell=true fill=true scroll=false oldShell=false oldHeader=false"
     },
     {
       "name": "before/workspace-sessions/1024/light/zh: workspace rendered with text",
       "pass": true,
-      "detail": "textLength=504 shell=true"
+      "detail": "textLength=496 shell=true"
     },
     {
       "name": "before/workspace-sessions/1024/light/zh: <html lang> matches capture locale",
@@ -406,14 +287,14 @@
       "detail": "nav={\"x\":192,\"y\":44,\"width\":296,\"height\":856,\"right\":488,\"bottom\":900} main={\"x\":489,\"y\":44,\"width\":535,\"height\":856,\"right\":1024,\"bottom\":900}"
     },
     {
-      "name": "before/workspace-sessions/1024/light/zh: before build used the old workspace shell/header",
+      "name": "before/workspace-sessions/1024/light/zh: base build carries NativeShell fill content",
       "pass": true,
-      "detail": "shell=true header=false"
+      "detail": "shell=true fill=true scroll=false oldShell=false oldHeader=false"
     },
     {
       "name": "before/workspace-sessions/1024/light/en: workspace rendered with text",
       "pass": true,
-      "detail": "textLength=931 shell=true"
+      "detail": "textLength=919 shell=true"
     },
     {
       "name": "before/workspace-sessions/1024/light/en: <html lang> matches capture locale",
@@ -441,14 +322,14 @@
       "detail": "nav={\"x\":192,\"y\":44,\"width\":296,\"height\":856,\"right\":488,\"bottom\":900} main={\"x\":489,\"y\":44,\"width\":535,\"height\":856,\"right\":1024,\"bottom\":900}"
     },
     {
-      "name": "before/workspace-sessions/1024/light/en: before build used the old workspace shell/header",
+      "name": "before/workspace-sessions/1024/light/en: base build carries NativeShell fill content",
       "pass": true,
-      "detail": "shell=true header=false"
+      "detail": "shell=true fill=true scroll=false oldShell=false oldHeader=false"
     },
     {
       "name": "before/workspace-sessions/1024/dark/zh: workspace rendered with text",
       "pass": true,
-      "detail": "textLength=504 shell=true"
+      "detail": "textLength=496 shell=true"
     },
     {
       "name": "before/workspace-sessions/1024/dark/zh: <html lang> matches capture locale",
@@ -476,14 +357,14 @@
       "detail": "nav={\"x\":192,\"y\":44,\"width\":296,\"height\":856,\"right\":488,\"bottom\":900} main={\"x\":489,\"y\":44,\"width\":535,\"height\":856,\"right\":1024,\"bottom\":900}"
     },
     {
-      "name": "before/workspace-sessions/1024/dark/zh: before build used the old workspace shell/header",
+      "name": "before/workspace-sessions/1024/dark/zh: base build carries NativeShell fill content",
       "pass": true,
-      "detail": "shell=true header=false"
+      "detail": "shell=true fill=true scroll=false oldShell=false oldHeader=false"
     },
     {
       "name": "before/workspace-sessions/1024/dark/en: workspace rendered with text",
       "pass": true,
-      "detail": "textLength=932 shell=true"
+      "detail": "textLength=920 shell=true"
     },
     {
       "name": "before/workspace-sessions/1024/dark/en: <html lang> matches capture locale",
@@ -511,14 +392,14 @@
       "detail": "nav={\"x\":192,\"y\":44,\"width\":296,\"height\":856,\"right\":488,\"bottom\":900} main={\"x\":489,\"y\":44,\"width\":535,\"height\":856,\"right\":1024,\"bottom\":900}"
     },
     {
-      "name": "before/workspace-sessions/1024/dark/en: before build used the old workspace shell/header",
+      "name": "before/workspace-sessions/1024/dark/en: base build carries NativeShell fill content",
       "pass": true,
-      "detail": "shell=true header=false"
+      "detail": "shell=true fill=true scroll=false oldShell=false oldHeader=false"
     },
     {
       "name": "before/workspace-sessions/1280/light/zh: workspace rendered with text",
       "pass": true,
-      "detail": "textLength=504 shell=true"
+      "detail": "textLength=496 shell=true"
     },
     {
       "name": "before/workspace-sessions/1280/light/zh: <html lang> matches capture locale",
@@ -546,14 +427,14 @@
       "detail": "nav={\"x\":192,\"y\":44,\"width\":296,\"height\":856,\"right\":488,\"bottom\":900} main={\"x\":489,\"y\":44,\"width\":791,\"height\":856,\"right\":1280,\"bottom\":900}"
     },
     {
-      "name": "before/workspace-sessions/1280/light/zh: before build used the old workspace shell/header",
+      "name": "before/workspace-sessions/1280/light/zh: base build carries NativeShell fill content",
       "pass": true,
-      "detail": "shell=true header=false"
+      "detail": "shell=true fill=true scroll=false oldShell=false oldHeader=false"
     },
     {
       "name": "before/workspace-sessions/1280/light/en: workspace rendered with text",
       "pass": true,
-      "detail": "textLength=931 shell=true"
+      "detail": "textLength=919 shell=true"
     },
     {
       "name": "before/workspace-sessions/1280/light/en: <html lang> matches capture locale",
@@ -581,14 +462,14 @@
       "detail": "nav={\"x\":192,\"y\":44,\"width\":296,\"height\":856,\"right\":488,\"bottom\":900} main={\"x\":489,\"y\":44,\"width\":791,\"height\":856,\"right\":1280,\"bottom\":900}"
     },
     {
-      "name": "before/workspace-sessions/1280/light/en: before build used the old workspace shell/header",
+      "name": "before/workspace-sessions/1280/light/en: base build carries NativeShell fill content",
       "pass": true,
-      "detail": "shell=true header=false"
+      "detail": "shell=true fill=true scroll=false oldShell=false oldHeader=false"
     },
     {
       "name": "before/workspace-sessions/1280/dark/zh: workspace rendered with text",
       "pass": true,
-      "detail": "textLength=504 shell=true"
+      "detail": "textLength=496 shell=true"
     },
     {
       "name": "before/workspace-sessions/1280/dark/zh: <html lang> matches capture locale",
@@ -616,14 +497,14 @@
       "detail": "nav={\"x\":192,\"y\":44,\"width\":296,\"height\":856,\"right\":488,\"bottom\":900} main={\"x\":489,\"y\":44,\"width\":791,\"height\":856,\"right\":1280,\"bottom\":900}"
     },
     {
-      "name": "before/workspace-sessions/1280/dark/zh: before build used the old workspace shell/header",
+      "name": "before/workspace-sessions/1280/dark/zh: base build carries NativeShell fill content",
       "pass": true,
-      "detail": "shell=true header=false"
+      "detail": "shell=true fill=true scroll=false oldShell=false oldHeader=false"
     },
     {
       "name": "before/workspace-sessions/1280/dark/en: workspace rendered with text",
       "pass": true,
-      "detail": "textLength=932 shell=true"
+      "detail": "textLength=920 shell=true"
     },
     {
       "name": "before/workspace-sessions/1280/dark/en: <html lang> matches capture locale",
@@ -651,14 +532,14 @@
       "detail": "nav={\"x\":192,\"y\":44,\"width\":296,\"height\":856,\"right\":488,\"bottom\":900} main={\"x\":489,\"y\":44,\"width\":791,\"height\":856,\"right\":1280,\"bottom\":900}"
     },
     {
-      "name": "before/workspace-sessions/1280/dark/en: before build used the old workspace shell/header",
+      "name": "before/workspace-sessions/1280/dark/en: base build carries NativeShell fill content",
       "pass": true,
-      "detail": "shell=true header=false"
+      "detail": "shell=true fill=true scroll=false oldShell=false oldHeader=false"
     },
     {
       "name": "before/workspace-sessions/1440/light/zh: workspace rendered with text",
       "pass": true,
-      "detail": "textLength=504 shell=true"
+      "detail": "textLength=496 shell=true"
     },
     {
       "name": "before/workspace-sessions/1440/light/zh: <html lang> matches capture locale",
@@ -686,14 +567,14 @@
       "detail": "nav={\"x\":192,\"y\":44,\"width\":296,\"height\":856,\"right\":488,\"bottom\":900} main={\"x\":489,\"y\":44,\"width\":951,\"height\":856,\"right\":1440,\"bottom\":900}"
     },
     {
-      "name": "before/workspace-sessions/1440/light/zh: before build used the old workspace shell/header",
+      "name": "before/workspace-sessions/1440/light/zh: base build carries NativeShell fill content",
       "pass": true,
-      "detail": "shell=true header=false"
+      "detail": "shell=true fill=true scroll=false oldShell=false oldHeader=false"
     },
     {
       "name": "before/workspace-sessions/1440/light/en: workspace rendered with text",
       "pass": true,
-      "detail": "textLength=931 shell=true"
+      "detail": "textLength=919 shell=true"
     },
     {
       "name": "before/workspace-sessions/1440/light/en: <html lang> matches capture locale",
@@ -721,14 +602,14 @@
       "detail": "nav={\"x\":192,\"y\":44,\"width\":296,\"height\":856,\"right\":488,\"bottom\":900} main={\"x\":489,\"y\":44,\"width\":951,\"height\":856,\"right\":1440,\"bottom\":900}"
     },
     {
-      "name": "before/workspace-sessions/1440/light/en: before build used the old workspace shell/header",
+      "name": "before/workspace-sessions/1440/light/en: base build carries NativeShell fill content",
       "pass": true,
-      "detail": "shell=true header=false"
+      "detail": "shell=true fill=true scroll=false oldShell=false oldHeader=false"
     },
     {
       "name": "before/workspace-sessions/1440/dark/zh: workspace rendered with text",
       "pass": true,
-      "detail": "textLength=504 shell=true"
+      "detail": "textLength=496 shell=true"
     },
     {
       "name": "before/workspace-sessions/1440/dark/zh: <html lang> matches capture locale",
@@ -756,14 +637,14 @@
       "detail": "nav={\"x\":192,\"y\":44,\"width\":296,\"height\":856,\"right\":488,\"bottom\":900} main={\"x\":489,\"y\":44,\"width\":951,\"height\":856,\"right\":1440,\"bottom\":900}"
     },
     {
-      "name": "before/workspace-sessions/1440/dark/zh: before build used the old workspace shell/header",
+      "name": "before/workspace-sessions/1440/dark/zh: base build carries NativeShell fill content",
       "pass": true,
-      "detail": "shell=true header=false"
+      "detail": "shell=true fill=true scroll=false oldShell=false oldHeader=false"
     },
     {
       "name": "before/workspace-sessions/1440/dark/en: workspace rendered with text",
       "pass": true,
-      "detail": "textLength=932 shell=true"
+      "detail": "textLength=920 shell=true"
     },
     {
       "name": "before/workspace-sessions/1440/dark/en: <html lang> matches capture locale",
@@ -791,14 +672,14 @@
       "detail": "nav={\"x\":192,\"y\":44,\"width\":296,\"height\":856,\"right\":488,\"bottom\":900} main={\"x\":489,\"y\":44,\"width\":951,\"height\":856,\"right\":1440,\"bottom\":900}"
     },
     {
-      "name": "before/workspace-sessions/1440/dark/en: before build used the old workspace shell/header",
+      "name": "before/workspace-sessions/1440/dark/en: base build carries NativeShell fill content",
       "pass": true,
-      "detail": "shell=true header=false"
+      "detail": "shell=true fill=true scroll=false oldShell=false oldHeader=false"
     },
     {
       "name": "before/workspace-chat/390/light/zh: workspace rendered with text",
       "pass": true,
-      "detail": "textLength=381 shell=true"
+      "detail": "textLength=372 shell=true"
     },
     {
       "name": "before/workspace-chat/390/light/zh: <html lang> matches capture locale",
@@ -823,17 +704,17 @@
     {
       "name": "before/workspace-chat/390/light/zh: conversation viewport starts at the toolbar's bottom edge",
       "pass": true,
-      "detail": "toolbar={\"x\":0,\"y\":0,\"width\":390,\"height\":44,\"right\":390,\"bottom\":44} viewport={\"x\":0,\"y\":96,\"width\":390,\"height\":560,\"right\":390,\"bottom\":656}"
+      "detail": "toolbar={\"x\":0,\"y\":0,\"width\":390,\"height\":44,\"right\":390,\"bottom\":44} viewport={\"x\":0,\"y\":44,\"width\":390,\"height\":618,\"right\":390,\"bottom\":662}"
     },
     {
-      "name": "before/workspace-chat/390/light/zh: before build used the old workspace shell/header",
+      "name": "before/workspace-chat/390/light/zh: base build carries NativeShell fill content",
       "pass": true,
-      "detail": "shell=true header=true"
+      "detail": "shell=true fill=true scroll=false oldShell=false oldHeader=false"
     },
     {
       "name": "before/workspace-chat/390/light/en: workspace rendered with text",
       "pass": true,
-      "detail": "textLength=647 shell=true"
+      "detail": "textLength=635 shell=true"
     },
     {
       "name": "before/workspace-chat/390/light/en: <html lang> matches capture locale",
@@ -858,17 +739,17 @@
     {
       "name": "before/workspace-chat/390/light/en: conversation viewport starts at the toolbar's bottom edge",
       "pass": true,
-      "detail": "toolbar={\"x\":0,\"y\":0,\"width\":390,\"height\":44,\"right\":390,\"bottom\":44} viewport={\"x\":0,\"y\":96,\"width\":390,\"height\":560,\"right\":390,\"bottom\":656}"
+      "detail": "toolbar={\"x\":0,\"y\":0,\"width\":390,\"height\":44,\"right\":390,\"bottom\":44} viewport={\"x\":0,\"y\":44,\"width\":390,\"height\":618,\"right\":390,\"bottom\":662}"
     },
     {
-      "name": "before/workspace-chat/390/light/en: before build used the old workspace shell/header",
+      "name": "before/workspace-chat/390/light/en: base build carries NativeShell fill content",
       "pass": true,
-      "detail": "shell=true header=true"
+      "detail": "shell=true fill=true scroll=false oldShell=false oldHeader=false"
     },
     {
       "name": "before/workspace-chat/390/dark/zh: workspace rendered with text",
       "pass": true,
-      "detail": "textLength=381 shell=true"
+      "detail": "textLength=372 shell=true"
     },
     {
       "name": "before/workspace-chat/390/dark/zh: <html lang> matches capture locale",
@@ -893,17 +774,17 @@
     {
       "name": "before/workspace-chat/390/dark/zh: conversation viewport starts at the toolbar's bottom edge",
       "pass": true,
-      "detail": "toolbar={\"x\":0,\"y\":0,\"width\":390,\"height\":44,\"right\":390,\"bottom\":44} viewport={\"x\":0,\"y\":96,\"width\":390,\"height\":560,\"right\":390,\"bottom\":656}"
+      "detail": "toolbar={\"x\":0,\"y\":0,\"width\":390,\"height\":44,\"right\":390,\"bottom\":44} viewport={\"x\":0,\"y\":44,\"width\":390,\"height\":618,\"right\":390,\"bottom\":662}"
     },
     {
-      "name": "before/workspace-chat/390/dark/zh: before build used the old workspace shell/header",
+      "name": "before/workspace-chat/390/dark/zh: base build carries NativeShell fill content",
       "pass": true,
-      "detail": "shell=true header=true"
+      "detail": "shell=true fill=true scroll=false oldShell=false oldHeader=false"
     },
     {
       "name": "before/workspace-chat/390/dark/en: workspace rendered with text",
       "pass": true,
-      "detail": "textLength=647 shell=true"
+      "detail": "textLength=635 shell=true"
     },
     {
       "name": "before/workspace-chat/390/dark/en: <html lang> matches capture locale",
@@ -928,17 +809,17 @@
     {
       "name": "before/workspace-chat/390/dark/en: conversation viewport starts at the toolbar's bottom edge",
       "pass": true,
-      "detail": "toolbar={\"x\":0,\"y\":0,\"width\":390,\"height\":44,\"right\":390,\"bottom\":44} viewport={\"x\":0,\"y\":96,\"width\":390,\"height\":560,\"right\":390,\"bottom\":656}"
+      "detail": "toolbar={\"x\":0,\"y\":0,\"width\":390,\"height\":44,\"right\":390,\"bottom\":44} viewport={\"x\":0,\"y\":44,\"width\":390,\"height\":618,\"right\":390,\"bottom\":662}"
     },
     {
-      "name": "before/workspace-chat/390/dark/en: before build used the old workspace shell/header",
+      "name": "before/workspace-chat/390/dark/en: base build carries NativeShell fill content",
       "pass": true,
-      "detail": "shell=true header=true"
+      "detail": "shell=true fill=true scroll=false oldShell=false oldHeader=false"
     },
     {
       "name": "before/workspace-chat/768/light/zh: workspace rendered with text",
       "pass": true,
-      "detail": "textLength=775 shell=true"
+      "detail": "textLength=728 shell=true"
     },
     {
       "name": "before/workspace-chat/768/light/zh: <html lang> matches capture locale",
@@ -963,22 +844,22 @@
     {
       "name": "before/workspace-chat/768/light/zh: list column is bounded left of the main column",
       "pass": true,
-      "detail": "nav={\"x\":192,\"y\":44,\"width\":296,\"height\":856,\"right\":488,\"bottom\":900} main={\"x\":489,\"y\":44,\"width\":315,\"height\":856,\"right\":804,\"bottom\":900}"
+      "detail": "nav={\"x\":192,\"y\":44,\"width\":254,\"height\":856,\"right\":446,\"bottom\":900} main={\"x\":447,\"y\":44,\"width\":321,\"height\":856,\"right\":768,\"bottom\":900}"
     },
     {
       "name": "before/workspace-chat/768/light/zh: conversation viewport starts at the toolbar's bottom edge",
       "pass": true,
-      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":576,\"height\":44,\"right\":768,\"bottom\":44} viewport={\"x\":489,\"y\":96,\"width\":315,\"height\":688,\"right\":804,\"bottom\":784}"
+      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":576,\"height\":44,\"right\":768,\"bottom\":44} viewport={\"x\":447,\"y\":44,\"width\":321,\"height\":736,\"right\":768,\"bottom\":780}"
     },
     {
-      "name": "before/workspace-chat/768/light/zh: before build used the old workspace shell/header",
+      "name": "before/workspace-chat/768/light/zh: base build carries NativeShell fill content",
       "pass": true,
-      "detail": "shell=true header=true"
+      "detail": "shell=true fill=true scroll=false oldShell=false oldHeader=false"
     },
     {
       "name": "before/workspace-chat/768/light/en: workspace rendered with text",
       "pass": true,
-      "detail": "textLength=1248 shell=true"
+      "detail": "textLength=1178 shell=true"
     },
     {
       "name": "before/workspace-chat/768/light/en: <html lang> matches capture locale",
@@ -1003,22 +884,22 @@
     {
       "name": "before/workspace-chat/768/light/en: list column is bounded left of the main column",
       "pass": true,
-      "detail": "nav={\"x\":192,\"y\":44,\"width\":296,\"height\":856,\"right\":488,\"bottom\":900} main={\"x\":489,\"y\":44,\"width\":315,\"height\":856,\"right\":804,\"bottom\":900}"
+      "detail": "nav={\"x\":192,\"y\":44,\"width\":254,\"height\":856,\"right\":446,\"bottom\":900} main={\"x\":447,\"y\":44,\"width\":321,\"height\":856,\"right\":768,\"bottom\":900}"
     },
     {
       "name": "before/workspace-chat/768/light/en: conversation viewport starts at the toolbar's bottom edge",
       "pass": true,
-      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":576,\"height\":44,\"right\":768,\"bottom\":44} viewport={\"x\":489,\"y\":96,\"width\":315,\"height\":688,\"right\":804,\"bottom\":784}"
+      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":576,\"height\":44,\"right\":768,\"bottom\":44} viewport={\"x\":447,\"y\":44,\"width\":321,\"height\":736,\"right\":768,\"bottom\":780}"
     },
     {
-      "name": "before/workspace-chat/768/light/en: before build used the old workspace shell/header",
+      "name": "before/workspace-chat/768/light/en: base build carries NativeShell fill content",
       "pass": true,
-      "detail": "shell=true header=true"
+      "detail": "shell=true fill=true scroll=false oldShell=false oldHeader=false"
     },
     {
       "name": "before/workspace-chat/768/dark/zh: workspace rendered with text",
       "pass": true,
-      "detail": "textLength=775 shell=true"
+      "detail": "textLength=728 shell=true"
     },
     {
       "name": "before/workspace-chat/768/dark/zh: <html lang> matches capture locale",
@@ -1043,22 +924,22 @@
     {
       "name": "before/workspace-chat/768/dark/zh: list column is bounded left of the main column",
       "pass": true,
-      "detail": "nav={\"x\":192,\"y\":44,\"width\":296,\"height\":856,\"right\":488,\"bottom\":900} main={\"x\":489,\"y\":44,\"width\":315,\"height\":856,\"right\":804,\"bottom\":900}"
+      "detail": "nav={\"x\":192,\"y\":44,\"width\":254,\"height\":856,\"right\":446,\"bottom\":900} main={\"x\":447,\"y\":44,\"width\":321,\"height\":856,\"right\":768,\"bottom\":900}"
     },
     {
       "name": "before/workspace-chat/768/dark/zh: conversation viewport starts at the toolbar's bottom edge",
       "pass": true,
-      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":576,\"height\":44,\"right\":768,\"bottom\":44} viewport={\"x\":489,\"y\":96,\"width\":315,\"height\":688,\"right\":804,\"bottom\":784}"
+      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":576,\"height\":44,\"right\":768,\"bottom\":44} viewport={\"x\":447,\"y\":44,\"width\":321,\"height\":736,\"right\":768,\"bottom\":780}"
     },
     {
-      "name": "before/workspace-chat/768/dark/zh: before build used the old workspace shell/header",
+      "name": "before/workspace-chat/768/dark/zh: base build carries NativeShell fill content",
       "pass": true,
-      "detail": "shell=true header=true"
+      "detail": "shell=true fill=true scroll=false oldShell=false oldHeader=false"
     },
     {
       "name": "before/workspace-chat/768/dark/en: workspace rendered with text",
       "pass": true,
-      "detail": "textLength=1249 shell=true"
+      "detail": "textLength=1179 shell=true"
     },
     {
       "name": "before/workspace-chat/768/dark/en: <html lang> matches capture locale",
@@ -1083,22 +964,22 @@
     {
       "name": "before/workspace-chat/768/dark/en: list column is bounded left of the main column",
       "pass": true,
-      "detail": "nav={\"x\":192,\"y\":44,\"width\":296,\"height\":856,\"right\":488,\"bottom\":900} main={\"x\":489,\"y\":44,\"width\":315,\"height\":856,\"right\":804,\"bottom\":900}"
+      "detail": "nav={\"x\":192,\"y\":44,\"width\":254,\"height\":856,\"right\":446,\"bottom\":900} main={\"x\":447,\"y\":44,\"width\":321,\"height\":856,\"right\":768,\"bottom\":900}"
     },
     {
       "name": "before/workspace-chat/768/dark/en: conversation viewport starts at the toolbar's bottom edge",
       "pass": true,
-      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":576,\"height\":44,\"right\":768,\"bottom\":44} viewport={\"x\":489,\"y\":96,\"width\":315,\"height\":688,\"right\":804,\"bottom\":784}"
+      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":576,\"height\":44,\"right\":768,\"bottom\":44} viewport={\"x\":447,\"y\":44,\"width\":321,\"height\":736,\"right\":768,\"bottom\":780}"
     },
     {
-      "name": "before/workspace-chat/768/dark/en: before build used the old workspace shell/header",
+      "name": "before/workspace-chat/768/dark/en: base build carries NativeShell fill content",
       "pass": true,
-      "detail": "shell=true header=true"
+      "detail": "shell=true fill=true scroll=false oldShell=false oldHeader=false"
     },
     {
       "name": "before/workspace-chat/1024/light/zh: workspace rendered with text",
       "pass": true,
-      "detail": "textLength=783 shell=true"
+      "detail": "textLength=766 shell=true"
     },
     {
       "name": "before/workspace-chat/1024/light/zh: <html lang> matches capture locale",
@@ -1128,17 +1009,17 @@
     {
       "name": "before/workspace-chat/1024/light/zh: conversation viewport starts at the toolbar's bottom edge",
       "pass": true,
-      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":832,\"height\":44,\"right\":1024,\"bottom\":44} viewport={\"x\":489,\"y\":96,\"width\":535,\"height\":688,\"right\":1024,\"bottom\":784}"
+      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":832,\"height\":44,\"right\":1024,\"bottom\":44} viewport={\"x\":489,\"y\":44,\"width\":535,\"height\":736,\"right\":1024,\"bottom\":780}"
     },
     {
-      "name": "before/workspace-chat/1024/light/zh: before build used the old workspace shell/header",
+      "name": "before/workspace-chat/1024/light/zh: base build carries NativeShell fill content",
       "pass": true,
-      "detail": "shell=true header=true"
+      "detail": "shell=true fill=true scroll=false oldShell=false oldHeader=false"
     },
     {
       "name": "before/workspace-chat/1024/light/en: workspace rendered with text",
       "pass": true,
-      "detail": "textLength=1282 shell=true"
+      "detail": "textLength=1260 shell=true"
     },
     {
       "name": "before/workspace-chat/1024/light/en: <html lang> matches capture locale",
@@ -1168,17 +1049,17 @@
     {
       "name": "before/workspace-chat/1024/light/en: conversation viewport starts at the toolbar's bottom edge",
       "pass": true,
-      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":832,\"height\":44,\"right\":1024,\"bottom\":44} viewport={\"x\":489,\"y\":96,\"width\":535,\"height\":688,\"right\":1024,\"bottom\":784}"
+      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":832,\"height\":44,\"right\":1024,\"bottom\":44} viewport={\"x\":489,\"y\":44,\"width\":535,\"height\":736,\"right\":1024,\"bottom\":780}"
     },
     {
-      "name": "before/workspace-chat/1024/light/en: before build used the old workspace shell/header",
+      "name": "before/workspace-chat/1024/light/en: base build carries NativeShell fill content",
       "pass": true,
-      "detail": "shell=true header=true"
+      "detail": "shell=true fill=true scroll=false oldShell=false oldHeader=false"
     },
     {
       "name": "before/workspace-chat/1024/dark/zh: workspace rendered with text",
       "pass": true,
-      "detail": "textLength=783 shell=true"
+      "detail": "textLength=766 shell=true"
     },
     {
       "name": "before/workspace-chat/1024/dark/zh: <html lang> matches capture locale",
@@ -1208,17 +1089,17 @@
     {
       "name": "before/workspace-chat/1024/dark/zh: conversation viewport starts at the toolbar's bottom edge",
       "pass": true,
-      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":832,\"height\":44,\"right\":1024,\"bottom\":44} viewport={\"x\":489,\"y\":96,\"width\":535,\"height\":688,\"right\":1024,\"bottom\":784}"
+      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":832,\"height\":44,\"right\":1024,\"bottom\":44} viewport={\"x\":489,\"y\":44,\"width\":535,\"height\":736,\"right\":1024,\"bottom\":780}"
     },
     {
-      "name": "before/workspace-chat/1024/dark/zh: before build used the old workspace shell/header",
+      "name": "before/workspace-chat/1024/dark/zh: base build carries NativeShell fill content",
       "pass": true,
-      "detail": "shell=true header=true"
+      "detail": "shell=true fill=true scroll=false oldShell=false oldHeader=false"
     },
     {
       "name": "before/workspace-chat/1024/dark/en: workspace rendered with text",
       "pass": true,
-      "detail": "textLength=1283 shell=true"
+      "detail": "textLength=1261 shell=true"
     },
     {
       "name": "before/workspace-chat/1024/dark/en: <html lang> matches capture locale",
@@ -1248,17 +1129,17 @@
     {
       "name": "before/workspace-chat/1024/dark/en: conversation viewport starts at the toolbar's bottom edge",
       "pass": true,
-      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":832,\"height\":44,\"right\":1024,\"bottom\":44} viewport={\"x\":489,\"y\":96,\"width\":535,\"height\":688,\"right\":1024,\"bottom\":784}"
+      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":832,\"height\":44,\"right\":1024,\"bottom\":44} viewport={\"x\":489,\"y\":44,\"width\":535,\"height\":736,\"right\":1024,\"bottom\":780}"
     },
     {
-      "name": "before/workspace-chat/1024/dark/en: before build used the old workspace shell/header",
+      "name": "before/workspace-chat/1024/dark/en: base build carries NativeShell fill content",
       "pass": true,
-      "detail": "shell=true header=true"
+      "detail": "shell=true fill=true scroll=false oldShell=false oldHeader=false"
     },
     {
       "name": "before/workspace-chat/1280/light/zh: workspace rendered with text",
       "pass": true,
-      "detail": "textLength=783 shell=true"
+      "detail": "textLength=766 shell=true"
     },
     {
       "name": "before/workspace-chat/1280/light/zh: <html lang> matches capture locale",
@@ -1288,17 +1169,17 @@
     {
       "name": "before/workspace-chat/1280/light/zh: conversation viewport starts at the toolbar's bottom edge",
       "pass": true,
-      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":1088,\"height\":44,\"right\":1280,\"bottom\":44} viewport={\"x\":489,\"y\":96,\"width\":791,\"height\":688,\"right\":1280,\"bottom\":784}"
+      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":1088,\"height\":44,\"right\":1280,\"bottom\":44} viewport={\"x\":489,\"y\":44,\"width\":791,\"height\":736,\"right\":1280,\"bottom\":780}"
     },
     {
-      "name": "before/workspace-chat/1280/light/zh: before build used the old workspace shell/header",
+      "name": "before/workspace-chat/1280/light/zh: base build carries NativeShell fill content",
       "pass": true,
-      "detail": "shell=true header=true"
+      "detail": "shell=true fill=true scroll=false oldShell=false oldHeader=false"
     },
     {
       "name": "before/workspace-chat/1280/light/en: workspace rendered with text",
       "pass": true,
-      "detail": "textLength=1282 shell=true"
+      "detail": "textLength=1260 shell=true"
     },
     {
       "name": "before/workspace-chat/1280/light/en: <html lang> matches capture locale",
@@ -1328,17 +1209,17 @@
     {
       "name": "before/workspace-chat/1280/light/en: conversation viewport starts at the toolbar's bottom edge",
       "pass": true,
-      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":1088,\"height\":44,\"right\":1280,\"bottom\":44} viewport={\"x\":489,\"y\":96,\"width\":791,\"height\":688,\"right\":1280,\"bottom\":784}"
+      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":1088,\"height\":44,\"right\":1280,\"bottom\":44} viewport={\"x\":489,\"y\":44,\"width\":791,\"height\":736,\"right\":1280,\"bottom\":780}"
     },
     {
-      "name": "before/workspace-chat/1280/light/en: before build used the old workspace shell/header",
+      "name": "before/workspace-chat/1280/light/en: base build carries NativeShell fill content",
       "pass": true,
-      "detail": "shell=true header=true"
+      "detail": "shell=true fill=true scroll=false oldShell=false oldHeader=false"
     },
     {
       "name": "before/workspace-chat/1280/dark/zh: workspace rendered with text",
       "pass": true,
-      "detail": "textLength=783 shell=true"
+      "detail": "textLength=766 shell=true"
     },
     {
       "name": "before/workspace-chat/1280/dark/zh: <html lang> matches capture locale",
@@ -1368,17 +1249,17 @@
     {
       "name": "before/workspace-chat/1280/dark/zh: conversation viewport starts at the toolbar's bottom edge",
       "pass": true,
-      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":1088,\"height\":44,\"right\":1280,\"bottom\":44} viewport={\"x\":489,\"y\":96,\"width\":791,\"height\":688,\"right\":1280,\"bottom\":784}"
+      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":1088,\"height\":44,\"right\":1280,\"bottom\":44} viewport={\"x\":489,\"y\":44,\"width\":791,\"height\":736,\"right\":1280,\"bottom\":780}"
     },
     {
-      "name": "before/workspace-chat/1280/dark/zh: before build used the old workspace shell/header",
+      "name": "before/workspace-chat/1280/dark/zh: base build carries NativeShell fill content",
       "pass": true,
-      "detail": "shell=true header=true"
+      "detail": "shell=true fill=true scroll=false oldShell=false oldHeader=false"
     },
     {
       "name": "before/workspace-chat/1280/dark/en: workspace rendered with text",
       "pass": true,
-      "detail": "textLength=1283 shell=true"
+      "detail": "textLength=1261 shell=true"
     },
     {
       "name": "before/workspace-chat/1280/dark/en: <html lang> matches capture locale",
@@ -1408,17 +1289,17 @@
     {
       "name": "before/workspace-chat/1280/dark/en: conversation viewport starts at the toolbar's bottom edge",
       "pass": true,
-      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":1088,\"height\":44,\"right\":1280,\"bottom\":44} viewport={\"x\":489,\"y\":96,\"width\":791,\"height\":688,\"right\":1280,\"bottom\":784}"
+      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":1088,\"height\":44,\"right\":1280,\"bottom\":44} viewport={\"x\":489,\"y\":44,\"width\":791,\"height\":736,\"right\":1280,\"bottom\":780}"
     },
     {
-      "name": "before/workspace-chat/1280/dark/en: before build used the old workspace shell/header",
+      "name": "before/workspace-chat/1280/dark/en: base build carries NativeShell fill content",
       "pass": true,
-      "detail": "shell=true header=true"
+      "detail": "shell=true fill=true scroll=false oldShell=false oldHeader=false"
     },
     {
       "name": "before/workspace-chat/1440/light/zh: workspace rendered with text",
       "pass": true,
-      "detail": "textLength=783 shell=true"
+      "detail": "textLength=766 shell=true"
     },
     {
       "name": "before/workspace-chat/1440/light/zh: <html lang> matches capture locale",
@@ -1448,17 +1329,17 @@
     {
       "name": "before/workspace-chat/1440/light/zh: conversation viewport starts at the toolbar's bottom edge",
       "pass": true,
-      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":1248,\"height\":44,\"right\":1440,\"bottom\":44} viewport={\"x\":605,\"y\":96,\"width\":720,\"height\":688,\"right\":1325,\"bottom\":784}"
+      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":1248,\"height\":44,\"right\":1440,\"bottom\":44} viewport={\"x\":605,\"y\":44,\"width\":720,\"height\":736,\"right\":1325,\"bottom\":780}"
     },
     {
-      "name": "before/workspace-chat/1440/light/zh: before build used the old workspace shell/header",
+      "name": "before/workspace-chat/1440/light/zh: base build carries NativeShell fill content",
       "pass": true,
-      "detail": "shell=true header=true"
+      "detail": "shell=true fill=true scroll=false oldShell=false oldHeader=false"
     },
     {
       "name": "before/workspace-chat/1440/light/en: workspace rendered with text",
       "pass": true,
-      "detail": "textLength=1282 shell=true"
+      "detail": "textLength=1260 shell=true"
     },
     {
       "name": "before/workspace-chat/1440/light/en: <html lang> matches capture locale",
@@ -1488,17 +1369,17 @@
     {
       "name": "before/workspace-chat/1440/light/en: conversation viewport starts at the toolbar's bottom edge",
       "pass": true,
-      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":1248,\"height\":44,\"right\":1440,\"bottom\":44} viewport={\"x\":605,\"y\":96,\"width\":720,\"height\":688,\"right\":1325,\"bottom\":784}"
+      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":1248,\"height\":44,\"right\":1440,\"bottom\":44} viewport={\"x\":605,\"y\":44,\"width\":720,\"height\":736,\"right\":1325,\"bottom\":780}"
     },
     {
-      "name": "before/workspace-chat/1440/light/en: before build used the old workspace shell/header",
+      "name": "before/workspace-chat/1440/light/en: base build carries NativeShell fill content",
       "pass": true,
-      "detail": "shell=true header=true"
+      "detail": "shell=true fill=true scroll=false oldShell=false oldHeader=false"
     },
     {
       "name": "before/workspace-chat/1440/dark/zh: workspace rendered with text",
       "pass": true,
-      "detail": "textLength=783 shell=true"
+      "detail": "textLength=766 shell=true"
     },
     {
       "name": "before/workspace-chat/1440/dark/zh: <html lang> matches capture locale",
@@ -1528,17 +1409,17 @@
     {
       "name": "before/workspace-chat/1440/dark/zh: conversation viewport starts at the toolbar's bottom edge",
       "pass": true,
-      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":1248,\"height\":44,\"right\":1440,\"bottom\":44} viewport={\"x\":605,\"y\":96,\"width\":720,\"height\":688,\"right\":1325,\"bottom\":784}"
+      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":1248,\"height\":44,\"right\":1440,\"bottom\":44} viewport={\"x\":605,\"y\":44,\"width\":720,\"height\":736,\"right\":1325,\"bottom\":780}"
     },
     {
-      "name": "before/workspace-chat/1440/dark/zh: before build used the old workspace shell/header",
+      "name": "before/workspace-chat/1440/dark/zh: base build carries NativeShell fill content",
       "pass": true,
-      "detail": "shell=true header=true"
+      "detail": "shell=true fill=true scroll=false oldShell=false oldHeader=false"
     },
     {
       "name": "before/workspace-chat/1440/dark/en: workspace rendered with text",
       "pass": true,
-      "detail": "textLength=1283 shell=true"
+      "detail": "textLength=1261 shell=true"
     },
     {
       "name": "before/workspace-chat/1440/dark/en: <html lang> matches capture locale",
@@ -1568,17 +1449,17 @@
     {
       "name": "before/workspace-chat/1440/dark/en: conversation viewport starts at the toolbar's bottom edge",
       "pass": true,
-      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":1248,\"height\":44,\"right\":1440,\"bottom\":44} viewport={\"x\":605,\"y\":96,\"width\":720,\"height\":688,\"right\":1325,\"bottom\":784}"
+      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":1248,\"height\":44,\"right\":1440,\"bottom\":44} viewport={\"x\":605,\"y\":44,\"width\":720,\"height\":736,\"right\":1325,\"bottom\":780}"
     },
     {
-      "name": "before/workspace-chat/1440/dark/en: before build used the old workspace shell/header",
+      "name": "before/workspace-chat/1440/dark/en: base build carries NativeShell fill content",
       "pass": true,
-      "detail": "shell=true header=true"
+      "detail": "shell=true fill=true scroll=false oldShell=false oldHeader=false"
     },
     {
       "name": "before/workspace-chat-pane/1280/light/zh: workspace rendered with text",
       "pass": true,
-      "detail": "textLength=982 shell=true"
+      "detail": "textLength=972 shell=true"
     },
     {
       "name": "before/workspace-chat-pane/1280/light/zh: <html lang> matches capture locale",
@@ -1608,17 +1489,17 @@
     {
       "name": "before/workspace-chat-pane/1280/light/zh: conversation viewport starts at the toolbar's bottom edge",
       "pass": true,
-      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":1088,\"height\":44,\"right\":1280,\"bottom\":44} viewport={\"x\":489,\"y\":96,\"width\":320,\"height\":686,\"right\":809,\"bottom\":782}"
+      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":1088,\"height\":44,\"right\":1280,\"bottom\":44} viewport={\"x\":489,\"y\":44,\"width\":320,\"height\":736,\"right\":809,\"bottom\":780}"
     },
     {
-      "name": "before/workspace-chat-pane/1280/light/zh: before build used the old workspace shell/header",
+      "name": "before/workspace-chat-pane/1280/light/zh: base build carries NativeShell fill content",
       "pass": true,
-      "detail": "shell=true header=true"
+      "detail": "shell=true fill=true scroll=false oldShell=false oldHeader=false"
     },
     {
       "name": "before/workspace-chat-pane/1280/light/en: workspace rendered with text",
       "pass": true,
-      "detail": "textLength=1651 shell=true"
+      "detail": "textLength=1641 shell=true"
     },
     {
       "name": "before/workspace-chat-pane/1280/light/en: <html lang> matches capture locale",
@@ -1648,17 +1529,17 @@
     {
       "name": "before/workspace-chat-pane/1280/light/en: conversation viewport starts at the toolbar's bottom edge",
       "pass": true,
-      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":1088,\"height\":44,\"right\":1280,\"bottom\":44} viewport={\"x\":489,\"y\":96,\"width\":320,\"height\":686,\"right\":809,\"bottom\":782}"
+      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":1088,\"height\":44,\"right\":1280,\"bottom\":44} viewport={\"x\":489,\"y\":44,\"width\":320,\"height\":736,\"right\":809,\"bottom\":780}"
     },
     {
-      "name": "before/workspace-chat-pane/1280/light/en: before build used the old workspace shell/header",
+      "name": "before/workspace-chat-pane/1280/light/en: base build carries NativeShell fill content",
       "pass": true,
-      "detail": "shell=true header=true"
+      "detail": "shell=true fill=true scroll=false oldShell=false oldHeader=false"
     },
     {
       "name": "before/workspace-chat-pane/1280/dark/zh: workspace rendered with text",
       "pass": true,
-      "detail": "textLength=982 shell=true"
+      "detail": "textLength=972 shell=true"
     },
     {
       "name": "before/workspace-chat-pane/1280/dark/zh: <html lang> matches capture locale",
@@ -1688,17 +1569,17 @@
     {
       "name": "before/workspace-chat-pane/1280/dark/zh: conversation viewport starts at the toolbar's bottom edge",
       "pass": true,
-      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":1088,\"height\":44,\"right\":1280,\"bottom\":44} viewport={\"x\":489,\"y\":96,\"width\":320,\"height\":686,\"right\":809,\"bottom\":782}"
+      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":1088,\"height\":44,\"right\":1280,\"bottom\":44} viewport={\"x\":489,\"y\":44,\"width\":320,\"height\":736,\"right\":809,\"bottom\":780}"
     },
     {
-      "name": "before/workspace-chat-pane/1280/dark/zh: before build used the old workspace shell/header",
+      "name": "before/workspace-chat-pane/1280/dark/zh: base build carries NativeShell fill content",
       "pass": true,
-      "detail": "shell=true header=true"
+      "detail": "shell=true fill=true scroll=false oldShell=false oldHeader=false"
     },
     {
       "name": "before/workspace-chat-pane/1280/dark/en: workspace rendered with text",
       "pass": true,
-      "detail": "textLength=1652 shell=true"
+      "detail": "textLength=1642 shell=true"
     },
     {
       "name": "before/workspace-chat-pane/1280/dark/en: <html lang> matches capture locale",
@@ -1728,17 +1609,17 @@
     {
       "name": "before/workspace-chat-pane/1280/dark/en: conversation viewport starts at the toolbar's bottom edge",
       "pass": true,
-      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":1088,\"height\":44,\"right\":1280,\"bottom\":44} viewport={\"x\":489,\"y\":96,\"width\":320,\"height\":686,\"right\":809,\"bottom\":782}"
+      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":1088,\"height\":44,\"right\":1280,\"bottom\":44} viewport={\"x\":489,\"y\":44,\"width\":320,\"height\":736,\"right\":809,\"bottom\":780}"
     },
     {
-      "name": "before/workspace-chat-pane/1280/dark/en: before build used the old workspace shell/header",
+      "name": "before/workspace-chat-pane/1280/dark/en: base build carries NativeShell fill content",
       "pass": true,
-      "detail": "shell=true header=true"
+      "detail": "shell=true fill=true scroll=false oldShell=false oldHeader=false"
     },
     {
       "name": "before/workspace-chat-pane/1440/light/zh: workspace rendered with text",
       "pass": true,
-      "detail": "textLength=987 shell=true"
+      "detail": "textLength=970 shell=true"
     },
     {
       "name": "before/workspace-chat-pane/1440/light/zh: <html lang> matches capture locale",
@@ -1768,17 +1649,17 @@
     {
       "name": "before/workspace-chat-pane/1440/light/zh: conversation viewport starts at the toolbar's bottom edge",
       "pass": true,
-      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":1248,\"height\":44,\"right\":1440,\"bottom\":44} viewport={\"x\":489,\"y\":96,\"width\":390,\"height\":686,\"right\":879,\"bottom\":782}"
+      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":1248,\"height\":44,\"right\":1440,\"bottom\":44} viewport={\"x\":489,\"y\":44,\"width\":390,\"height\":736,\"right\":879,\"bottom\":780}"
     },
     {
-      "name": "before/workspace-chat-pane/1440/light/zh: before build used the old workspace shell/header",
+      "name": "before/workspace-chat-pane/1440/light/zh: base build carries NativeShell fill content",
       "pass": true,
-      "detail": "shell=true header=true"
+      "detail": "shell=true fill=true scroll=false oldShell=false oldHeader=false"
     },
     {
       "name": "before/workspace-chat-pane/1440/light/en: workspace rendered with text",
       "pass": true,
-      "detail": "textLength=1661 shell=true"
+      "detail": "textLength=1639 shell=true"
     },
     {
       "name": "before/workspace-chat-pane/1440/light/en: <html lang> matches capture locale",
@@ -1808,17 +1689,17 @@
     {
       "name": "before/workspace-chat-pane/1440/light/en: conversation viewport starts at the toolbar's bottom edge",
       "pass": true,
-      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":1248,\"height\":44,\"right\":1440,\"bottom\":44} viewport={\"x\":489,\"y\":96,\"width\":390,\"height\":686,\"right\":879,\"bottom\":782}"
+      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":1248,\"height\":44,\"right\":1440,\"bottom\":44} viewport={\"x\":489,\"y\":44,\"width\":390,\"height\":736,\"right\":879,\"bottom\":780}"
     },
     {
-      "name": "before/workspace-chat-pane/1440/light/en: before build used the old workspace shell/header",
+      "name": "before/workspace-chat-pane/1440/light/en: base build carries NativeShell fill content",
       "pass": true,
-      "detail": "shell=true header=true"
+      "detail": "shell=true fill=true scroll=false oldShell=false oldHeader=false"
     },
     {
       "name": "before/workspace-chat-pane/1440/dark/zh: workspace rendered with text",
       "pass": true,
-      "detail": "textLength=987 shell=true"
+      "detail": "textLength=970 shell=true"
     },
     {
       "name": "before/workspace-chat-pane/1440/dark/zh: <html lang> matches capture locale",
@@ -1848,17 +1729,17 @@
     {
       "name": "before/workspace-chat-pane/1440/dark/zh: conversation viewport starts at the toolbar's bottom edge",
       "pass": true,
-      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":1248,\"height\":44,\"right\":1440,\"bottom\":44} viewport={\"x\":489,\"y\":96,\"width\":390,\"height\":686,\"right\":879,\"bottom\":782}"
+      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":1248,\"height\":44,\"right\":1440,\"bottom\":44} viewport={\"x\":489,\"y\":44,\"width\":390,\"height\":736,\"right\":879,\"bottom\":780}"
     },
     {
-      "name": "before/workspace-chat-pane/1440/dark/zh: before build used the old workspace shell/header",
+      "name": "before/workspace-chat-pane/1440/dark/zh: base build carries NativeShell fill content",
       "pass": true,
-      "detail": "shell=true header=true"
+      "detail": "shell=true fill=true scroll=false oldShell=false oldHeader=false"
     },
     {
       "name": "before/workspace-chat-pane/1440/dark/en: workspace rendered with text",
       "pass": true,
-      "detail": "textLength=1662 shell=true"
+      "detail": "textLength=1640 shell=true"
     },
     {
       "name": "before/workspace-chat-pane/1440/dark/en: <html lang> matches capture locale",
@@ -1888,12 +1769,12 @@
     {
       "name": "before/workspace-chat-pane/1440/dark/en: conversation viewport starts at the toolbar's bottom edge",
       "pass": true,
-      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":1248,\"height\":44,\"right\":1440,\"bottom\":44} viewport={\"x\":489,\"y\":96,\"width\":390,\"height\":686,\"right\":879,\"bottom\":782}"
+      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":1248,\"height\":44,\"right\":1440,\"bottom\":44} viewport={\"x\":489,\"y\":44,\"width\":390,\"height\":736,\"right\":879,\"bottom\":780}"
     },
     {
-      "name": "before/workspace-chat-pane/1440/dark/en: before build used the old workspace shell/header",
+      "name": "before/workspace-chat-pane/1440/dark/en: base build carries NativeShell fill content",
       "pass": true,
-      "detail": "shell=true header=true"
+      "detail": "shell=true fill=true scroll=false oldShell=false oldHeader=false"
     },
     {
       "name": "after/workspace-sessions/768/light/zh: workspace rendered with text",
@@ -4536,224 +4417,9 @@
       "detail": "pane=true status=true rect={\"x\":880,\"y\":44,\"width\":560,\"height\":856,\"right\":1440,\"bottom\":900}"
     },
     {
-      "name": "workspace-sessions/768/light/zh: before and after differ",
+      "name": "matrix differing pairs are the approval-card screens (recommended badge ink); session-list pairs are identical to base",
       "pass": true,
-      "detail": "143dd789f3e5 != 2afe3a5c400d"
-    },
-    {
-      "name": "workspace-sessions/768/light/en: before and after differ",
-      "pass": true,
-      "detail": "a3ce6e356433 != aa36b249cfe6"
-    },
-    {
-      "name": "workspace-sessions/768/dark/zh: before and after differ",
-      "pass": true,
-      "detail": "2f4745f27448 != 9753294136fc"
-    },
-    {
-      "name": "workspace-sessions/768/dark/en: before and after differ",
-      "pass": true,
-      "detail": "dde6a39e491b != becbf35910df"
-    },
-    {
-      "name": "workspace-sessions/1024/light/zh: before and after differ",
-      "pass": true,
-      "detail": "565c763d83f5 != 9fe177503189"
-    },
-    {
-      "name": "workspace-sessions/1024/light/en: before and after differ",
-      "pass": true,
-      "detail": "7fe9a36d2ee0 != e6dc93ffea23"
-    },
-    {
-      "name": "workspace-sessions/1024/dark/zh: before and after differ",
-      "pass": true,
-      "detail": "9da2cb57a187 != 1744959b81cb"
-    },
-    {
-      "name": "workspace-sessions/1024/dark/en: before and after differ",
-      "pass": true,
-      "detail": "540aed3e16e1 != fb237de7cc8e"
-    },
-    {
-      "name": "workspace-sessions/1280/light/zh: before and after differ",
-      "pass": true,
-      "detail": "fd2fce2b1b51 != a5300ddd6ac9"
-    },
-    {
-      "name": "workspace-sessions/1280/light/en: before and after differ",
-      "pass": true,
-      "detail": "e24970167047 != 1b3ee48ee7c2"
-    },
-    {
-      "name": "workspace-sessions/1280/dark/zh: before and after differ",
-      "pass": true,
-      "detail": "5d5d662e28bc != 32ff0255bb68"
-    },
-    {
-      "name": "workspace-sessions/1280/dark/en: before and after differ",
-      "pass": true,
-      "detail": "b8288d6227d3 != 55c03b40d180"
-    },
-    {
-      "name": "workspace-sessions/1440/light/zh: before and after differ",
-      "pass": true,
-      "detail": "72e92af56bb0 != 77cbba1c695b"
-    },
-    {
-      "name": "workspace-sessions/1440/light/en: before and after differ",
-      "pass": true,
-      "detail": "53bb7dda10c8 != 812a8c3aa732"
-    },
-    {
-      "name": "workspace-sessions/1440/dark/zh: before and after differ",
-      "pass": true,
-      "detail": "cabb291243c5 != fa2609312722"
-    },
-    {
-      "name": "workspace-sessions/1440/dark/en: before and after differ",
-      "pass": true,
-      "detail": "e48467f9fec8 != 57d36f87e2f0"
-    },
-    {
-      "name": "workspace-chat/390/light/zh: before and after differ",
-      "pass": true,
-      "detail": "29bc7197442a != 6c889f839d37"
-    },
-    {
-      "name": "workspace-chat/390/light/en: before and after differ",
-      "pass": true,
-      "detail": "02c0ff67e869 != f386aebc6b32"
-    },
-    {
-      "name": "workspace-chat/390/dark/zh: before and after differ",
-      "pass": true,
-      "detail": "3ecc50195339 != b490f4ff83d9"
-    },
-    {
-      "name": "workspace-chat/390/dark/en: before and after differ",
-      "pass": true,
-      "detail": "0ee3a8b0df79 != 2c4ecdf37458"
-    },
-    {
-      "name": "workspace-chat/768/light/zh: before and after differ",
-      "pass": true,
-      "detail": "9a6ed433a7c4 != ce47e7ef3697"
-    },
-    {
-      "name": "workspace-chat/768/light/en: before and after differ",
-      "pass": true,
-      "detail": "316ffb269f66 != 03bb52c5c98a"
-    },
-    {
-      "name": "workspace-chat/768/dark/zh: before and after differ",
-      "pass": true,
-      "detail": "623e294b1ffb != 2cba1d69207a"
-    },
-    {
-      "name": "workspace-chat/768/dark/en: before and after differ",
-      "pass": true,
-      "detail": "951ff31d5989 != 408e28a30690"
-    },
-    {
-      "name": "workspace-chat/1024/light/zh: before and after differ",
-      "pass": true,
-      "detail": "7ddd2e73b45d != cfab588a4ff4"
-    },
-    {
-      "name": "workspace-chat/1024/light/en: before and after differ",
-      "pass": true,
-      "detail": "16a367f8bf3a != 88516dbc47df"
-    },
-    {
-      "name": "workspace-chat/1024/dark/zh: before and after differ",
-      "pass": true,
-      "detail": "aa53055cdbbd != 35b9bcd59358"
-    },
-    {
-      "name": "workspace-chat/1024/dark/en: before and after differ",
-      "pass": true,
-      "detail": "b8c3c55cf0ae != e309bfb1bcbd"
-    },
-    {
-      "name": "workspace-chat/1280/light/zh: before and after differ",
-      "pass": true,
-      "detail": "67aa7f99f2aa != 890e375d34e5"
-    },
-    {
-      "name": "workspace-chat/1280/light/en: before and after differ",
-      "pass": true,
-      "detail": "29333a2ea9ef != d2ce874cab4f"
-    },
-    {
-      "name": "workspace-chat/1280/dark/zh: before and after differ",
-      "pass": true,
-      "detail": "87b90c25e3b9 != 3bb839a2d5c4"
-    },
-    {
-      "name": "workspace-chat/1280/dark/en: before and after differ",
-      "pass": true,
-      "detail": "80488bc55a82 != cc7d9e78c084"
-    },
-    {
-      "name": "workspace-chat/1440/light/zh: before and after differ",
-      "pass": true,
-      "detail": "5b7cfd6a5297 != c77fef8ac55a"
-    },
-    {
-      "name": "workspace-chat/1440/light/en: before and after differ",
-      "pass": true,
-      "detail": "bb55a4db404a != 695a6a42f49d"
-    },
-    {
-      "name": "workspace-chat/1440/dark/zh: before and after differ",
-      "pass": true,
-      "detail": "628f18335dc7 != c5d59d41919e"
-    },
-    {
-      "name": "workspace-chat/1440/dark/en: before and after differ",
-      "pass": true,
-      "detail": "5c16d63baa01 != 8f68d72d20ba"
-    },
-    {
-      "name": "workspace-chat-pane/1280/light/zh: before and after differ",
-      "pass": true,
-      "detail": "fab0f8da9d83 != 77c4168b140b"
-    },
-    {
-      "name": "workspace-chat-pane/1280/light/en: before and after differ",
-      "pass": true,
-      "detail": "0dc1174fc41a != b675ce69aec4"
-    },
-    {
-      "name": "workspace-chat-pane/1280/dark/zh: before and after differ",
-      "pass": true,
-      "detail": "2b05afd457bd != 181e6e165e1e"
-    },
-    {
-      "name": "workspace-chat-pane/1280/dark/en: before and after differ",
-      "pass": true,
-      "detail": "1b2cbd8d1061 != 049ce215d141"
-    },
-    {
-      "name": "workspace-chat-pane/1440/light/zh: before and after differ",
-      "pass": true,
-      "detail": "b9deaf8345a0 != 4ef8e5ef98df"
-    },
-    {
-      "name": "workspace-chat-pane/1440/light/en: before and after differ",
-      "pass": true,
-      "detail": "418cc8049398 != 39448d0adfc6"
-    },
-    {
-      "name": "workspace-chat-pane/1440/dark/zh: before and after differ",
-      "pass": true,
-      "detail": "ea3bb272d970 != 03ce1d43235c"
-    },
-    {
-      "name": "workspace-chat-pane/1440/dark/en: before and after differ",
-      "pass": true,
-      "detail": "ec646023d15b != 5783e522d4ab"
+      "detail": "28/44 matrix pairs differ: workspace-chat/390/light/zh, workspace-chat/390/light/en, workspace-chat/390/dark/zh, workspace-chat/390/dark/en, workspace-chat/768/light/zh, workspace-chat/768/light/en, workspace-chat/768/dark/zh, workspace-chat/768/dark/en, workspace-chat/1024/light/zh, workspace-chat/1024/light/en, workspace-chat/1024/dark/zh, workspace-chat/1024/dark/en, workspace-chat/1280/light/zh, workspace-chat/1280/light/en, workspace-chat/1280/dark/zh, workspace-chat/1280/dark/en, workspace-chat/1440/light/zh, workspace-chat/1440/light/en, workspace-chat/1440/dark/zh, workspace-chat/1440/dark/en, workspace-chat-pane/1280/light/zh, workspace-chat-pane/1280/light/en, workspace-chat-pane/1280/dark/zh, workspace-chat-pane/1280/dark/en, workspace-chat-pane/1440/light/zh, workspace-chat-pane/1440/light/en, workspace-chat-pane/1440/dark/zh, workspace-chat-pane/1440/dark/en; identical=16"
     },
     {
       "name": "workspace-sessions/768/zh: light and dark differ",
@@ -4866,9 +4532,9 @@
       "detail": "light=0.7843 dark=0.0403"
     },
     {
-      "name": "before/pane-restore/1280/light: before also restores the stored width",
+      "name": "before/pane-restore/1280/light: base also restores the stored width",
       "pass": true,
-      "detail": "pane=true shell=true"
+      "detail": "pane=true"
     },
     {
       "name": "before/pane-autocollapse-open/1280/light: pane open before the shrink",
@@ -4911,6 +4577,11 @@
       "detail": "location=false text="
     },
     {
+      "name": "before/employee/1280/light: base still repeats the Bot name in the detail header",
+      "pass": true,
+      "detail": "duplicated=true"
+    },
+    {
       "name": "before/permission/1280/light: session.read permission face rendered",
       "pass": true,
       "detail": "permission=true"
@@ -4921,9 +4592,14 @@
       "detail": "overflowsX=false"
     },
     {
+      "name": "before/permission/1280/light: base permission face is the sentence-only face (no icon/retry)",
+      "pass": true,
+      "detail": "icon=false retry=false"
+    },
+    {
       "name": "before/long-history/1280/light: long-history viewport is below the toolbar",
       "pass": true,
-      "detail": "toolbar=44 viewport=96"
+      "detail": "toolbar=44 viewport=44"
     },
     {
       "name": "before/long-history/1280/light: transcript list is present with no outer scroll",
@@ -4941,9 +4617,9 @@
       "detail": "location=false"
     },
     {
-      "name": "before/collapsed/1440/light: before collapsed view used the old shell",
+      "name": "before/collapsed/1440/light: base collapsed view also uses NativeShell with no old shell",
       "pass": true,
-      "detail": "shell=true"
+      "detail": "sidebar=false content=true oldShell=false overflowsX=false"
     },
     {
       "name": "after/pane-restore/1280/light: stored right-pane width restores (300px)",
@@ -5061,6 +4737,21 @@
       "detail": "specials=20"
     },
     {
+      "name": "special permission: before and after differ (PR visible change)",
+      "pass": true,
+      "detail": "0c1083485c8e != d0bf44c181b2"
+    },
+    {
+      "name": "special employee: before and after differ (PR visible change)",
+      "pass": true,
+      "detail": "b5c50bcdfee3 != b31bd77633ca"
+    },
+    {
+      "name": "identical after captures are the disclosed same state (pane-autocollapse-open = workspace-chat-pane 1280 light zh)",
+      "pass": true,
+      "detail": "pane-autocollapse-open/1280/light/zh + workspace-chat-pane/1280/light/zh"
+    },
+    {
       "name": "changed files covered (UNCOVERED=0)",
       "pass": true,
       "detail": "0 uncovered"
@@ -5069,6 +4760,11 @@
       "name": "source tree clean at capture",
       "pass": true,
       "detail": "no tracked changes"
+    },
+    {
+      "name": "TUI suite passes (text-bearing title/subtitle/nav/content checks)",
+      "pass": true,
+      "detail": "1496 tests: 1485 passed, 0 failed, 11 skipped"
     },
     {
       "name": "static audit: ownerAsIs",
