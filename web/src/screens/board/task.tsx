@@ -83,7 +83,6 @@ import {
   SectionLabel,
   StateNote,
   copyText,
-  fieldHeightProp,
   formatWhen,
   isMobile,
   touchStyle,

@@ -67,11 +67,15 @@ function Harness() {
           />
         </Field>
         <Textarea testID="b2-textarea-disabled" rows={2} placeholder="不可用" disabled accessibilityLabel="禁用描述" />
+        {/* No `rows`: sg's 4-row default (the 3→4 accepted delta at speech). */}
+        <Textarea testID="b2-textarea-default" placeholder="默认多行" value="" onChange={() => {}} accessibilityLabel="默认多行" />
       </FieldGroup>
 
       <Checkbox testID="b2-check" label="记住选择" checked={checked()} onChange={(next) => checked.set(next)} />
       <Checkbox testID="b2-check-disabled" label="不可勾选" disabled />
       <Checkbox testID="b2-check-mixed" label="部分选中" indeterminate onChange={() => {}} />
+      {/* Labeled first row: `first` suppresses the 1pt divider (40 vs 41 high). */}
+      <Switch testID="b2-switch-first" label="首行开关" checked={switched()} onChange={(next) => switched.set(next)} first />
       <Switch testID="b2-switch" label="自动重试" checked={switched()} onChange={(next) => switched.set(next)} />
       <Switch testID="b2-switch-disabled" label="禁用开关" disabled />
       {/* Label-less standalone probe: no visible label; `first` suppresses the row divider. */}
@@ -107,6 +111,16 @@ function Harness() {
         value={null}
         disabled
         placeholder="不可选"
+      />
+      {/* Invalid-only with no error string: the adapter's edge-only space sentinel
+          (sg renders no error row; no English text). */}
+      <Select
+        testID="b2-select-invalid"
+        accessibilityLabel="无效选择"
+        items={models}
+        value={null}
+        invalid
+        placeholder="请选择协议"
       />
 
       <Field label="数量">

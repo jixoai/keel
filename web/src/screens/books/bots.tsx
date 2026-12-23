@@ -80,8 +80,6 @@ import {
   StateNote,
   accountKindLabel,
   copyText,
-  fieldHeight,
-  fieldHeightProp,
   firstLetter,
   formatWhen,
   isMobile,

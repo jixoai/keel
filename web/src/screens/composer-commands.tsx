@@ -320,7 +320,7 @@ function CommandFieldControl(props: {
           testID={testID()}
           checked={value() === true}
           disabled={props.disabled}
-          label={value() === true ? "开" : "关"}
+          label={`启用 ${field().label}`}
           onChange={(next) => props.onChange(next)}
         />
       </If>

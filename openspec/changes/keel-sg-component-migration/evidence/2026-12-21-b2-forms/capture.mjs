@@ -28,6 +28,13 @@
 //     --after  /private/tmp/keel-b2-builds/after/Keel \
 //     --base-commit 7bcdd846 --code-commit <HEAD> --diff-base 7bcdd846 \
 //     --out openspec/changes/keel-sg-component-migration/evidence/2026-12-21-b2-forms
+//
+// Follow-up regeneration (#569, 2026-12-23): `--reuse` re-renders
+// report/coverage/html from the prior report's on-disk historical captures
+// (browser not started; shots left historical), matching the B4 follow-up
+// pattern. Pass `--before /private/tmp/keel-b2-builds/before/Keel --after
+// /private/tmp/keel-b2-builds/after-new/Keel --base-commit 7bcdd846
+// --code-commit 700a0881 --diff-base 7bcdd846 --reuse`.
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { createServer } from "node:http";
@@ -54,6 +61,7 @@ const arg = (name, fallback) => {
   const i = args.indexOf(`--${name}`);
   return i >= 0 && args[i + 1] ? args[i + 1] : fallback;
 };
+const reuse = args.includes("--reuse");
 const outDir = path.resolve(REPO, arg("out", EVIDENCE_REL));
 const beforeDir = path.resolve(arg("before", process.env.KEEL_B2_BEFORE_BUILD || "/private/tmp/keel-b2-builds/before/Keel"));
 const afterDir = path.resolve(arg("after", process.env.KEEL_B2_AFTER_BUILD || "/private/tmp/keel-b2-builds/after/Keel"));
@@ -753,7 +761,7 @@ test("B2 evidence: settings devices add dialog (standalone Switch row)", async (
   await app.waitFor("id:settings-devices-add", { timeout: 15000 });
   expect(app.shows("id:settings-devices-add-name")).toBe(true);
   expect(app.shows("id:settings-devices-add-skip")).toBe(true);
-  expect(app.texts().join("\\n")).toContain("Skip the probe");
+${afterOnly ? `  expect(app.texts().join("\\n")).toContain("跳过探测");` : `  expect(app.texts().join("\\n")).toContain("Skip the probe");`}
   await app.screenshot(${JSON.stringify(path.join(out, "devices-add-1024-zh.png"))});
 });
 
@@ -975,7 +983,7 @@ const EXEMPTIONS = {
   "web/src/screens/model-picker.tsx": ["type 1", "The only B2 change is removing optionStyle from the RadioGroup (model-picker dialog opened by an interaction not scripted in the matrix). The dialog is covered by model-picker/settings-models TUI tests; accepted touch delta recorded."],
   "web/src/screens/share-dialog.tsx": ["type 1", "Share dialog opens only via the session/Bot share action (not a matrix route). B2 change: searchable Select -> frozen Combobox for the subject picker. Covered by share.tui.test.tsx (add/revoke journey)."],
   "web/src/screens/system-bar.tsx": ["type 1", "B2 owns only the SoundSettings Switch block (sound-settings-enabled), rendered in the system-bar overlay not captured on matrix routes. Covered by books.tui.test.tsx (sound-settings-enabled shows) and system-bar.test.tsx."],
-  "web/src/screens/composer-commands.tsx": ["type 1", "The changed form controls (field/input/select/switch/textarea) live in the slash-command argument form, which the fixture conversation does not open. Covered by commands-states.tui.test.tsx / commands.tui.test.tsx; the Select invalid edge (the only invalid-only product site) is captured in the select-invalid harness shot and assert no English 'Invalid'."],
+  "web/src/screens/composer-commands.tsx": ["type 1", "The changed form controls (field/input/select/switch/textarea) live in the slash-command argument form, which the fixture conversation does not open. Covered by commands-states.tui.test.tsx / commands.tui.test.tsx; the boolean Switch row is named 启用 <field> (pinned by commands-states.test.tsx role:switch[启用 dryRun], #569); the Select invalid edge (the only invalid-only product site) is captured in the select-invalid harness shot and assert no English 'Invalid'."],
   "web/src/screens/sandbox-grants.tsx": ["type 1", "Sandbox grants Field + add-value Select->frozen Combobox; the matrix has no sandbox-grants route; the grants journey is covered by sandbox-grants.tui.test.tsx."],
   "web/kit/ComponentsPreview.tsx": ["type 1", "Standalone ComponentsPreview host (web/kit/App.tsx, not in the packaged product bundle); its searchable Select -> frozen Combobox change is covered by preview-manifest/ComponentsCanvas tests and the kit gallery; no product pixels."],
   "web/kit/preview/preview-manifest.tsx": ["type 1", "Standalone preview manifest metadata (not in the product bundle); preview-manifest.test.ts and gen-registry --check cover the manifest/exclusion changes; form component contracts are exercised by the kit per-component shots."],
@@ -1085,7 +1093,7 @@ function renderHtml(report) {
 </style></head>
 <body>
 <h1>S3 B2 form components — before/after evidence</h1>
-<p class="muted">Change <code>keel-sg-component-migration</code> batch B2 (#528 #519). Before = <code>${escapeHtml(report.baseCommit)}</code> packaged web (Keel-painted form components), after = <code>${escapeHtml(report.codeCommit)}</code> packaged web (8 pinned Solid Glass adapters/DRs + Combobox frozen waiting on upstream #115 accepted pending sg-v2.1.0 + migrated call sites; upstream #118 disabled residual). Generated ${escapeHtml(report.generatedAt)}; <code>sg-v1.11.1</code> consumed as-is.</p>
+<p class="muted">Change <code>keel-sg-component-migration</code> batch B2 (#528 #519). Before = <code>${escapeHtml(report.baseCommit)}</code> packaged web (Keel-painted form components), after = <code>${escapeHtml(report.codeCommit)}</code> packaged web (8 pinned Solid Glass adapters/DRs + Combobox frozen waiting on upstream #115 at B2; upstream #118 enabled-residual at B2, fixed on pinned sg-v2.1.0/sg-v2.1.1). Generated ${escapeHtml(report.generatedAt)}; <code>sg-v1.11.1</code> consumed as-is. Follow-up #569: report/coverage/html regenerated with --reuse from on-disk historical captures (shots unchanged); see residuals.followUp569.</p>
 <div class="cards">
   <div class="card"><span class="muted">matrix captures</span><b>${report.captures.length}</b></div>
   <div class="card"><span class="muted">assertions failed</span><b>${report.summary.failed}</b></div>
@@ -1116,19 +1124,29 @@ async function main() {
   ];
   for (const phase of phases) {
     phase.package = packageHash(phase.dir);
-    await startStatic(phase.dir, phase.port);
+    if (!reuse) await startStatic(phase.dir, phase.port);
   }
-  const chrome = await new Chrome(13772).start();
-  try {
-    for (const phase of phases) {
-      const baseUrl = `http://127.0.0.1:${phase.port}`;
-      if (only === "all" || only === "matrix") await captureMatrix(chrome, phase, baseUrl);
-      if (only === "all" || only === "harness") await captureHarnesses(phase);
-      if (only === "all" || only === "kit") await captureKitComponents(chrome, phase, baseUrl);
+  let prior = null;
+  if (reuse && existsSync(path.join(outDir, "report.json"))) {
+    // Follow-up: re-render coverage/report from the shots already on disk
+    // (mapping/residual-only fixes after the historical capture; browser not
+    // started again, shots stay historical).
+    prior = JSON.parse(readFileSync(path.join(outDir, "report.json"), "utf8"));
+    captures.push(...prior.captures);
+    console.log(`evidence: reuse ${captures.length} captures from the prior report`);
+  } else {
+    const chrome = await new Chrome(13772).start();
+    try {
+      for (const phase of phases) {
+        const baseUrl = `http://127.0.0.1:${phase.port}`;
+        if (only === "all" || only === "matrix") await captureMatrix(chrome, phase, baseUrl);
+        if (only === "all" || only === "harness") await captureHarnesses(phase);
+        if (only === "all" || only === "kit") await captureKitComponents(chrome, phase, baseUrl);
+      }
+    } finally {
+      await chrome.close();
+      for (const server of servers) server.close();
     }
-  } finally {
-    await chrome.close();
-    for (const server of servers) server.close();
   }
 
   const byKey = new Map();
@@ -1202,10 +1220,42 @@ async function main() {
     note(`visual ${entry.path}: before/after pair differs (${entry.screens.join(", ")})`, beforeHash !== "missing" && afterHash !== "missing" && beforeHash !== afterHash, `before=${beforeHash.slice(0, 10)} after=${afterHash.slice(0, 10)} representative=${entry.representative} matrixDiffCells=${diffCounts.get(entry.representative) ?? 0}`);
   }
 
+  // #569: disclose matrix identical cells and the dark-only harness capture
+  // explicitly (no visual row claims an identical pair as a change).
+  const matrixIds = new Set(SCREENS.map((screen) => screen.id));
+  const identicalByScreen = new Map();
+  for (const capture of captures) {
+    if (capture.phase !== "before" || capture.harness || !matrixIds.has(capture.screen)) continue;
+    const after = byKey.get(`after/${capture.screen}/${capture.viewport}/${capture.theme}/${capture.locale}`);
+    if (after && after.sha256 === capture.sha256) {
+      identicalByScreen.set(capture.screen, (identicalByScreen.get(capture.screen) ?? 0) + 1);
+    }
+  }
+  note(
+    "matrix byte-identical cells are disclosed and exempted (no fake diffs) (#569)",
+    (identicalByScreen.get("board-sync") ?? 0) === 8 &&
+      (identicalByScreen.get("workspace") ?? 0) === 2 &&
+      changedFiles.filter((entry) => entry.kind === "visual" && entry.screens?.some((screen) => screen === "board-sync")).length === 0,
+    `identical cells: board-sync=${identicalByScreen.get("board-sync") ?? 0}/8 (fixture lacks boardSyncSetEnabled so SyncEnabledSwitch is hidden; harness board-sync-switch pair is the representative), workspace=${identicalByScreen.get("workspace") ?? 0}/8 (768 welcome-only has no roster search; 1024-dark workspace is the work-navigation representative), total identical matrix cells=${[...identicalByScreen.values()].reduce((sum, n) => sum + n, 0)}`,
+  );
+  const harnessCaptures = captures.filter((capture) => capture.harness);
+  note(
+    "harness captures are dark-only (system) — explicit exemption (#569)",
+    harnessCaptures.length > 0 && harnessCaptures.every((capture) => capture.theme === "system"),
+    `${harnessCaptures.length} harness captures at theme=system; light theme covered by matrix routes and kit per-component light/dark cards`,
+  );
+
   note("before/after packaged bundles differ", phases[0].package.sha256 !== phases[1].package.sha256, `${phases[0].package.sha256.slice(0, 10)} != ${phases[1].package.sha256.slice(0, 10)}`);
 
-  const dirtyAtCapture = gitTrackedDirty();
-  note("source tree clean at capture", dirtyAtCapture.length === 0, dirtyAtCapture.join(", ") || "no tracked changes");
+  // `--reuse` re-renders the report from the historical capture: the capture
+  // happened on a clean tree (prior report's sourceDirtyAtCapture=[]), so carry
+  // that historical fact instead of this follow-up's own working-tree edits.
+  const dirtyAtCapture = reuse && prior ? prior.sourceDirtyAtCapture ?? [] : gitTrackedDirty();
+  note(
+    "source tree clean at capture",
+    dirtyAtCapture.length === 0,
+    reuse && prior ? `reuse: historical capture sourceDirtyAtCapture=${JSON.stringify(dirtyAtCapture)}` : dirtyAtCapture.join(", ") || "no tracked changes",
+  );
 
   const coverage = {
     codeCommit: codeCommitFull,
@@ -1229,7 +1279,7 @@ async function main() {
         "Field: sg FormField is column-only; the 2 orientation=\"horizontal\" product rows (settings General partials, settings-devices add skipProbe) migrated to standalone sg Switch rows with label + detail (former hint moved into detail). accessibilityLabel on Field is dropped (sg FormField has no label prop; the control + sg Label name the field).",
         "Input: sg size ladder replaces the Keel 24/28/32/34 ladder with sm=30/md=36; the 44px touch height override is dropped (accepted phone delta, sg Input has no height prop). multiline/focusStyle/height removed; product's only multiline Input is nsh/base Input in composer (not kit).",
         "Select: sg Select is 30/36 (size sm/md); height ladder (field 34/44 touch) dropped (accepted phone delta). sg Select renders no error text row; invalid-only maps to an edge-only space sentinel (error=\" \") so the sg error edge paints with no hardcoded English text. group headings dropped (searchable group-heading sites moved to frozen Keel Combobox). triggerLeading/renderItemLeading provider logos in books/bots.tsx dropped (recorded residual/upstream request).",
-        "Checkbox/Switch: sg row layout (34pt min height; Switch 34x20 track) replaces the Keel bare box/32x18 track; sg has no testID/accessibilityLabel/style. A testID-only no-paint View wrapper carries testID + caller layout style; it carries NO accessibility label, so the native checkbox/switch role has exactly one accessible node and its name is the visible label (no duplicate announcement). Custom accessibilityLabel names that differed are dropped to the visible label; sg has no accessibilityLabel prop (upstream parity request noted). Label-less Switch product sites (board automation watcher/schedule, board sync) gained visible labels from existing i18n and pass `first` (no 46px divider stub; sync is one labeled row). Switch track hit target is the 34x20 track only (label no longer toggles; before the label was inside the native Switch) — accepted sg row behavior, phone target note: track 34x20 vs 44 floor, row itself ≥46pt; record phone verification. style/touchStyle and size=\"sm\" props dropped.",
+        "Checkbox/Switch: sg row layout (34pt min height; Switch 34x20 track) replaces the Keel bare box/32x18 track; sg has no testID/accessibilityLabel/style. A testID-only no-paint View wrapper carries testID + caller layout style; it carries NO accessibility label, so the native checkbox/switch role has exactly one accessible node and its name is the visible label (no duplicate announcement). Custom accessibilityLabel names that differed are dropped to the visible label; at B2 the pin had no accessibilityLabel prop (upstream parity request noted; pinned sg-v2.1.1 GlassSwitch now has optional accessibilityLabel but the Keel Switch does not pass one yet — follow-up candidate). Label-less Switch product sites (board automation watcher/schedule, board sync) gained visible labels from existing i18n and pass `first` (no 46px divider stub; sync is one labeled row). Switch track hit target is the 34x20 track only (label no longer toggles; before the label was inside the native Switch) — accepted sg row behavior, phone target note: track 34x20 vs 44 floor, row itself ≥46pt; record phone verification. style/touchStyle and size=\"sm\" props dropped.",
         "RadioGroup: sg RadioGroup + Radio composition has fixed 34pt rows; optionStyle (touchTargetStyle/touchStyle) dropped; testID carried by a no-paint View wrapper. orientation maps to sg axis.",
         "NumberInput: direct re-export; legacy defaultValue/steps/size/height/placeholder/invalid/readOnly/prefix/suffix/onValueChange/testID/a11y dropped (0 product call sites; gallery/harness migrated to sg controlled value/onChange/label; no testID on sg, selectors use the required label). Disabled visual state is identical to default (upstream #118).",
         "Textarea: direct re-export; sg heights rows*20+16 and padding replace the Keel frame; testID lands on input + ${testID}-field wrapper. work-navigation.tsx project description omitted rows and now passes rows={3} explicitly (legacy 3-row height preserved); surfaces/speech/index.tsx TTS text still omits rows — Keel default was 3 rows vs sg default 4, an accepted 3→4 height delta at that site (recorded here; no local override prop).",
@@ -1238,11 +1288,17 @@ async function main() {
         "Alignment test: the old ghost-Select kindRow same-band helper and kind backgroundColor null assertion no longer apply because the sg ToggleGroup prefix is a 32pt tray with its own sg surface inside the one 34pt Combobox shell; alignment.test.tsx now pins TUI center equality and graphical 32/32 height + center 0 explicitly (same-band height coverage kept on the graphical target), and the Combobox shell fill assertion remains; recorded here and in the PR.",
       ],
       residualOwnerItems: [
-        "UPSTREAM BLOCKING RESIDUAL — jixoai/nsh-solid-glass#118 (OPEN, P1, filed by Owner 2026-12-21): disabled visual states are invisible on GlassCheckbox/GlassRadio/RadioGroup/GlassNumberInput (disabled identical to default), GlassSwitch disabled keeps label/detail at full brightness, and a label-less GlassSwitch paints a stray 46px top divider. Keel-side label-less Switch sites are fixed (visible label + first; sync/automation captures show no divider stub) and wrappers carry no a11y label; B2 makes NO Keel paint override/fork and does NOT claim disabled visuals as changed. Disabled cells in kit-checkbox/kit-radio-group/kit-number-input/kit-switch are identical to default and are kept as documentation of #118. Resolution: upstream release then separate pin bump/adapter follow-up. Recorded in evidence residuals here, retained-upstream-register §2/§4, design §4/§5, tasks B2.4/B2.5/B2.14, spec, and PR body.",
-        "Combobox waiting on jixoai/nsh-solid-glass#115: OPEN P2, accepted upstream 2026-12-21 (additive pass-throughs implemented on the sg-v2.0.0 worktree; targeted next tag sg-v2.1.0 not released yet; no PR number/tag yet). Waiting rationale: accepted upstream, pending sg-v2.1.0 tag. combobox.tsx stays frozen (lint opt-out is the single waiting exception); a separate pin-bump PR then migrates combobox.tsx after sg-v2.1.0 ships.",
+        "UPSTREAM BLOCKING RESIDUAL AT B2 DELIVERY — jixoai/nsh-solid-glass#118 (then OPEN, P1, filed by Owner 2026-12-21; CLOSED/fixed on pinned sg-v2.1.0/sg-v2.1.1 by upstream #120/#124): disabled visual states are invisible on GlassCheckbox/GlassRadio/RadioGroup/GlassNumberInput (disabled identical to default), GlassSwitch disabled keeps label/detail at full brightness, and a label-less GlassSwitch paints a stray 46px top divider. Keel-side label-less Switch sites are fixed (visible label + first; sync/automation captures show no divider stub) and wrappers carry no a11y label; B2 makes NO Keel paint override/fork and does NOT claim disabled visuals as changed. Disabled cells in kit-checkbox/kit-radio-group/kit-number-input/kit-switch are identical to default and are kept as documentation of #118. Resolution: upstream release then separate pin bump/adapter follow-up. Recorded in evidence residuals here, retained-upstream-register §2/§4, design §4/§5, tasks B2.4/B2.5/B2.14, spec, and PR body.",
+        "Combobox waiting at B2 on jixoai/nsh-solid-glass#115: accepted upstream 2026-12-21; #115 shipped in pinned sg-v2.1.0/sg-v2.1.1 (#119). combobox is now a registry migrating candidate (waiting=0) but NOT migrated: combobox.tsx stays frozen unchanged with its S2-A lint opt-out as the one unmigrated-candidate exception; a separate B2 follow-up PR migrates it.",
         "ProviderLogo marks in books/bots.tsx Select call sites (bot-default-model, bot-rebind-account, bot-create-model) moved out of the field: sg Select has no triggerLeading/renderItemLeading slots; recorded upstream request (generic leading/renderItem slot parity).",
-        "Checkbox/Switch visible-label a11y: custom accessibilityLabel names on 9 Checkbox sites and 10 Switch sites were dropped to the visible label because sg GlassCheckbox/GlassSwitch have no accessibilityLabel prop; wrapper a11y is removed (testID-only wrapper; no duplicate announcement). Recorded upstream parity request for accessibilityLabel; selectors/tests use role:checkbox|switch[visible label] or id:<testID> >> role.",
+        "Checkbox/Switch visible-label a11y: custom accessibilityLabel names on 9 Checkbox sites and 9 Switch sites (8 custom each; B0-re-audited; #569 corrected the B2 text that said 10 Switch sites) were dropped to the visible label because sg GlassCheckbox/GlassSwitch at the B2 pin had no accessibilityLabel prop; wrapper a11y is removed (testID-only wrapper; no duplicate announcement). Recorded upstream parity request for accessibilityLabel; selectors/tests use role:checkbox|switch[visible label] or id:<testID> >> role. Pinned sg-v2.1.1 GlassSwitch has an optional accessibilityLabel that wins over label; Keel Switch does not pass one yet (follow-up candidate).",
         "Switch track hit target 34x20 only (label no longer toggles); phone 390 verification required for the track row (row ≥46pt, track 34x20 vs 44 floor); accepted sg row behavior, no touch override.",
+        "UPSTREAM VISUAL RESIDUAL — dark on-Switch thumb contrast (#569 item 7): sg GlassSwitch on-state track is token primary (dark oklch(0.94 0 0), ~rgb 235) and the thumb is token knob (dark oklch(0.97 0 0), ~rgb 245) — approx 1.06:1 in dark (settings-general-1440-dark-zh, board-automation-1024-dark-zh). This is upstream sg Switch rendering; jixoai/nsh-solid-glass had no open issue for it (open issue list checked 2026-12-23) and no duplicate issue was opened; Keel and the sg submodule were NOT modified; recorded as upstream visual residual for pin-bump follow-up.",
+        "UPSTREAM VISUAL RESIDUAL — unselected Radio affordance (#569 item 11): sg GlassRadio unselected draws field() without the 42% foreground boundary edge GlassCheckbox uses, so the unselected ring is faint against the dark card (kit-radio-group dark cells). Upstream sg rendering; not restyled in Keel (no local paint, no submodule change); no open upstream issue covers it (open list checked 2026-12-23); recorded as upstream visual residual.",
+        "UPSTREAM VISUAL RESIDUAL — label-less Separator center seam (#569 item 10): sg Separator(horizontal) always lays out two flex:1 1px rules with gap 10 and renders the optional label between them, so a label-less Separator paints two segments with a 10px gap at the center. Visible above the 订阅源 card in skills-addable (segments x 24..506 and 517..999 with a 10px gap; same in before and after). Upstream sg Separator rendering (keel separator.tsx is a DR); no Keel restyle and no submodule change; recorded as upstream visual residual.",
+        "MATRIX IDENTICAL-CELL EXEMPTION (#569 item 8): board-sync matrix route before/after pairs are byte-identical at 390/768/1024/1440 x light/dark (8 cells) because the fixture board transport exposes boardSyncStatus but not boardSyncSetEnabled, so canSwitchSync() is false and SyncEnabledSwitch does not render on /board/sync?fixture=1; the migrated sync row is evidenced by the board-sync-switch harness pair. workspace 768 light/dark before/after pairs are byte-identical because the migrated work-navigation search Input lives in the roster column, which the 768 workspace does not render (welcome-only at 390/768; roster at 1024/1440, and the 1024-dark workspace pair is the work-navigation representative). No visual row claims any identical matrix pair.",
+        "HARNESS DARK-ONLY EXEMPTION (#569 item 9): harness captures are recorded at theme=system (dark) because the packaged app locks its launch appearance to dark (web/nsh.json appearance=dark; web/src/ui/appearance.ts LAUNCH_APPEARANCE=dark) and the TUI harness open has no stored appearance in the web capture step. Light theme is covered by the matrix route light/dark pairs and the kit per-component light/dark cards; no light harness variants were captured in B2.",
+        "DEVICES-ADD ZH ENGLISH COPY (#569 item 12): root cause was settings-devices.harness.tsx calling setLocale(en) at module scope, which overrode the packaged capture's zh-CN launch locale (the product screen uses settings.devices.add.skipProbe = 跳过探测). Fixed in this follow-up: the harness follows the launch locale and the TUI test pins en itself (setLocale en + open locale/localeSettings en). The historical devices-add-1024-zh shot (and the historical capture assertion) stays English because shots are historical (not re-captured); the capture script now expects 跳过探测 for after.",
         "input-group/password-input stay retained/frozen pending the InputGroup evaluation (s3-b2-input-group-password-evaluation.md); no implementation change in B2.",
         "B2.14 lint exit gate adjusted per Owner decision: --root web/src/ui/kit clean 83 consumer files after select migrates; combobox.tsx opt-out remains as the single waiting exception; --root web clean 431 consumer files / only the 2 recorded open-intelligent hits.",
       ],
@@ -1250,8 +1306,24 @@ async function main() {
       unreachableInCapture: [
         "share dialog, model picker dialog, session-list product mount, system-bar sound switch, composer slash-command form (type 1 exemptions with TUI/web test proofs)",
         "standalone ComponentsPreview host (web/kit/App.tsx) and preview-specific files (not in product package; type 1 exemptions with preview tests + gen-registry proof)",
-        "Disabled visual states on Checkbox/Radio/RadioGroup/NumberInput/Switch are upstream #118: unchanged from default in both builds; not claimed as changed.",
+        "Disabled visual states on Checkbox/Radio/RadioGroup/NumberInput/Switch were upstream #118 at B2: unchanged from default in both builds; not claimed as changed; fixed on pinned sg-v2.1.0/sg-v2.1.1.",
       ],
+      followUp569: {
+        issue: "#569 (S3 B2 follow-up P2s) + #575 B4.10b leftover, 2026-12-23",
+        historicalVsRegenerated:
+          "captures and shots/ are HISTORICAL from the B2 capture at code commit 700a0881 (after build sha256 818a407c..., package files 83); report.json, coverage.json and report.html were REGENERATED with --reuse from those on-disk historical captures (no browser run, shots byte-identical). The report's codeCommit/baseCommit/diffBaseCommit remain the B2 capture commits; the follow-up code changes are outside the historical diff and listed here.",
+        codeChanges: [
+          "web/src/screens/composer-commands.tsx: boolean command Switch visible name 开/关 -> 启用 <field label> (behavior unchanged; pinned by commands-states.test.tsx role:switch[启用 dryRun]).",
+          "web/src/screens/settings-devices.harness.tsx: removed module-scope setLocale(en); harness now follows launch locale (zh evidence capture renders 跳过探测; TUI tests pin en via openDevices). settings-devices.tui.test.tsx gained the zh-harness case; historical devices-add-1024-zh shot stays English (not re-captured).",
+          "web/locales/zh-CN.json + en.json: removed 4 dead keys (board.newTask.needA11y, board.task.dialog.needA11y, board.sync.switch.onA11y, board.sync.switch.offA11y).",
+          "Removed unused height-helper imports: settings-credential.tsx (fieldHeight), books/bots.tsx (fieldHeight, fieldHeightProp), books/accounts.tsx, books/groups.tsx, board/page.tsx, board/task.tsx (fieldHeightProp).",
+          "web/src/ui/kit/components/b2-forms.test.tsx + harness-b2-forms.tsx: committed tests pin Switch first divider (40 vs 41), Textarea rows height (rows*20+16; omitted = 4-row default 96), and Select invalid-only edge sentinel (destructive edge, no English Invalid); headless geometry case also run by CI web-extras.",
+          "docs: design.md §3/§4/§5 and s3-b0-selector-a11y-touch.md/tasks.md B2.5 unified Switch a11y count to 9 sites / 8 custom (B0 table 10 tags / 7 files); design §3/§4/§5 synced to post-wrapper-removal a11y and #115/#118 current state; tasks.md B4.10b annotated non-vision fallback (fde2e #130).",
+          ".github/workflows/ci.yml: web-extras runs b2-forms.test.tsx headless so the pixel geometry case is CI-enforced.",
+        ],
+        evidenceContract:
+          "report.json/coverage.json/report.html rendered by capture.mjs --reuse; s3-evidence-template --check --base 7bcdd846 --head 700a0881 --coverage ... --dir ... validates the historical 71 changed files (UNCOVERED=0); the working tree is dirty with this PR's own edits, so the template's dirty-tree check refuses as it did for the B4 follow-up #584.",
+      },
     },
   };
   const report = {

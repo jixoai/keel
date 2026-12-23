@@ -22,7 +22,6 @@
 //   refused             the forced delete answers 409
 //   slow                the device list resolves after a short delay
 import { host, mount, View } from "nsh";
-import { setLocale } from "nsh/i18n";
 import type { FetchLike } from "../data/http";
 import { setEffectivePermissions } from "../data/permissions";
 import { DevicesSection, resetDevicesSectionForTest, setDevicesFetch } from "./settings-devices";
@@ -31,7 +30,6 @@ import { closeSandboxDetail, openSandboxDetail } from "./sandbox-tree";
 
 const scenario = (): string => String(host.params.scenario ?? "blocking");
 
-setLocale("en");
 
 resetDevicesSectionForTest();
 
