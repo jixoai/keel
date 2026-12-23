@@ -1758,24 +1758,39 @@ func owedTurn(events []store.Event, readWatermark int64) bool {
 // treated as answered (re-answering old input is the one outcome this fact
 // must never cause).
 func unreadInputs(events []store.Event, readWatermark int64) (map[int64]bool, bool) {
-	answered := make(map[int64]bool)
 	// withdrawn names requestIds an input.withdraw fact removed (change
 	// keel-message-cards): a withdrawn input is never consumed by a later run,
 	// so it must not re-open the queue in order to drain the card the client
 	// just deleted.
-	withdrawn := make(map[string]bool)
-	var boundary int64
-	known := false
+	withdrawn := map[string]bool{}
+	// The cheap kind-only pass collects the user inputs and any withdraw facts.
+	// Neither needs an assistant payload parse.
+	var users []store.Event
 	for _, ev := range events {
-		if ev.Kind == store.EventInputWithdraw {
+		switch ev.Kind {
+		case store.EventInputWithdraw:
 			var payload struct {
 				RequestID string `json:"requestId"`
 			}
 			if err := json.Unmarshal(ev.Payload, &payload); err == nil && payload.RequestID != "" {
 				withdrawn[payload.RequestID] = true
 			}
-			continue
+		case store.EventUserMessage:
+			users = append(users, ev)
 		}
+	}
+	// Walk assistants from the end. Every committed assistant message carries
+	// its inputSeqs, and in practice each answer lists the whole transcript
+	// prefix, so the newest successful answer covers every earlier input: after
+	// it, any input still unanswered is newer than that answer and no earlier
+	// answer can consume it. That makes the common case one payload parse
+	// instead of one per answer — the per-attempt cost used to grow with the
+	// session transcript (jixoai/keel#538).
+	answered := make(map[int64]bool)
+	var boundary int64
+	known := false
+	for i := len(events) - 1; i >= 0; i-- {
+		ev := events[i]
 		if ev.Kind != store.EventAssistantMessage {
 			continue
 		}
@@ -1789,23 +1804,42 @@ func unreadInputs(events []store.Event, readWatermark int64) (map[int64]bool, bo
 		if len(payload.InputSeqs) == 0 {
 			continue
 		}
-		if !known {
+		if !known || ev.Seq < boundary {
 			boundary = ev.Seq
-			known = true
 		}
+		known = true
 		if payload.StopReason == agentcore.StopReasonError || payload.StopReason == agentcore.StopReasonAborted {
+			// A terminal failure presented the input but produced no answer; it
+			// consumes nothing, so the input stays owed (the retry re-asks).
+			// Keep walking: an earlier completed answer may still have consumed
+			// earlier inputs, and the pre-upgrade boundary lives further back.
 			continue
 		}
 		for _, seq := range payload.InputSeqs {
 			answered[seq] = true
+		}
+		// Stop as soon as every input that could be consumed by an earlier
+		// assistant is consumed: an unscanned assistant has seq < ev.Seq, so an
+		// input whose seq is above ev.Seq cannot appear in it. Any input left
+		// unanswered above this point (the current unread tail) is already final,
+		// and boundary <= ev.Seq, so the pre-upgrade rule cannot apply to it.
+		wantMore := false
+		for _, ev2 := range users {
+			if !answered[ev2.Seq] && ev2.Seq < ev.Seq {
+				wantMore = true
+				break
+			}
+		}
+		if !wantMore {
+			break
 		}
 	}
 	if !known {
 		return nil, false
 	}
 	unread := make(map[int64]bool)
-	for _, ev := range events {
-		if ev.Kind != store.EventUserMessage || answered[ev.Seq] {
+	for _, ev := range users {
+		if answered[ev.Seq] {
 			continue
 		}
 		if len(withdrawn) > 0 {

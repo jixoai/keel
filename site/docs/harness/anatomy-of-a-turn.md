@@ -54,7 +54,7 @@ carries the token, and the kernel rejects a stale owner with
 `stale-epoch`/`lease-lost` (`internal/kernel/kernel.go:393`). The worker renews
 the lease at `ttl/3` and cancels the attempt the moment renewal proves the
 claim is gone, so a superseded run cannot keep writing
-(`internal/agent/worker.go:339`).
+(`internal/agent/worker.go:352`).
 
 ## 4. ③–④ Load and decide
 
@@ -112,7 +112,7 @@ run's fencing token (`internal/agent/runner.go:1059`):
 | `assistant.message` | `generationId` (`u<promptSeq>-a<ordinal>`) | pi `AssistantMessage` + **`inputSeqs`** + usage/stopReason | `internal/agent/runner.go:649`, `:651` |
 | `tool.result` | `toolCallId` | result content/details, `isError` | `internal/agent/runner.go:1049` |
 | `compaction` | — | `summary`, `firstKept`, `summarized`, `timestamp` | `internal/agent/runner.go:560` |
-| `run.finished` | — | the attempt summary (below) | `internal/agent/worker.go:406` |
+| `run.finished` | — | the attempt summary (below) | `internal/agent/worker.go:419` |
 
 `inputSeqs` is the load-bearing fact of the whole design:
 `assistant.message.payload.inputSeqs` lists the committed `user.message`
@@ -150,24 +150,24 @@ guide input so the UI can show it (`packages/chat-surface/src/projection.ts`).
 Before settling, the worker commits `run.finished` — the attempt's own account:
 status, turns, tokens, tool timings, final context size, stop reason, error,
 provider/model and duration (`internal/agent/runner.go:148`,
-`internal/agent/worker.go:403`). It is bookkeeping, not a message: the
+`internal/agent/worker.go:416`). It is bookkeeping, not a message: the
 transcript decoder skips it (`internal/kernel/validate.go:31`).
 
 Then `Kernel.Finish` settles the run under the same lease
-(`internal/agent/worker.go:414`):
+(`internal/agent/worker.go:427`):
 
 - the **cursor** and the **read watermark** travel with the settle; input above
   the watermark re-queues the session — this is why a message that arrived
   mid-run is answered rather than stranded (`internal/agent/runner.go:240`);
 - a **cancel** settles terminally instead of re-queuing (`Cancelled: true`);
 - the pinned **loadout** is written into the run row for audit
-  (`internal/agent/worker.go:429`, `docs/LOADOUT.md` §5).
+  (`internal/agent/worker.go:458`, `docs/LOADOUT.md` §5).
 
 Failure policy: an attempt that fails is retried up to `MaxAttempts` (default
 3, `internal/agent/worker.go:163`); a provider failure is delivered by the loop
 as a terminal `stopReason: error` message, which the worker converts into a
 failed settle so the input is retried and the run row records why
-(`internal/agent/worker.go:373`).
+(`internal/agent/worker.go:386`).
 
 ## 8. ⑧ Projection
 

@@ -182,6 +182,13 @@ type SessionTxn interface {
 	// race the append it authorizes.
 	InputFacts(ctx context.Context) ([]PendingInputFact, error)
 
+	// HasInputEdit reports whether the session carries any input.edit fact.
+	// Freezing is derived from these markers alone, so an assistant commit on a
+	// session with no edit can skip the full pending-input fold. It must be a
+	// cheap existence probe (no payload transfer), because it runs under the
+	// session lock on every assistant commit.
+	HasInputEdit(ctx context.Context) (bool, error)
+
 	// Append stages one event. The sequence is allocated by the store and only
 	// materializes on Commit; a rolled-back transaction leaves no gap.
 	//

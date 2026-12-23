@@ -398,6 +398,20 @@ func (t *sqliteTxn) FindToolCall(ctx context.Context, callID string) (ToolCallRe
 	return ToolCallRef{}, false, nil
 }
 
+// HasInputEdit answers whether the session has any input.edit marker using an
+// existence probe: no payload is read or parsed.
+func (t *sqliteTxn) HasInputEdit(ctx context.Context) (bool, error) {
+	var exists int64
+	if err := t.txn.QueryRow(ctx,
+		`SELECT EXISTS (
+		   SELECT 1 FROM events
+		    WHERE tenant_id = ?1 AND session_id = ?2 AND kind = ?3)`,
+		t.tenantID.String(), t.sessionID.String(), string(KindInputEdit)).Scan(&exists); err != nil {
+		return false, fmt.Errorf("kernel: input edit probe: %w", sqliteFail(err))
+	}
+	return exists != 0, nil
+}
+
 // InputFacts reads the ledger rows the pending-input projection folds, under
 // the tenant writer lock the transaction already holds (the same serialization
 // point PostgreSQL's FOR UPDATE provides).

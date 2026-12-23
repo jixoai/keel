@@ -90,6 +90,12 @@ func (in Input) Pending() bool { return !in.Consumed && !in.Withdrawn }
 // a foreign payload must not fail a read projection.
 func Project(facts []Fact) []Input {
 	byRequest := map[string]*Input{}
+	// bySeq resolves a consumed input seq in O(1). Without it every assistant
+	// message's inputSeqs rescanned the whole order slice, which made the fold
+	// cubic in session length: a growing session (every answer consumes the
+	// whole transcript prefix) spent seconds under the session row lock and
+	// starved lease renewal and input commits (jixoai/keel#538).
+	bySeq := map[int64]*Input{}
 	var order []string
 	for _, fact := range facts {
 		switch fact.Kind {
@@ -128,6 +134,7 @@ func Project(facts []Fact) []Input {
 				CreatedAt:   firstPositive(p.Timestamp, p.CreatedAt),
 			}
 			byRequest[requestID] = in
+			bySeq[fact.Seq] = in
 			order = append(order, requestID)
 		case KindAssistantMsg:
 			var p struct {
@@ -143,11 +150,8 @@ func Project(facts []Fact) []Input {
 				continue
 			}
 			for _, seq := range p.InputSeqs {
-				for _, requestID := range order {
-					if byRequest[requestID].Seq == seq {
-						byRequest[requestID].Consumed = true
-						break
-					}
+				if in, ok := bySeq[seq]; ok {
+					in.Consumed = true
 				}
 			}
 		case KindInputEdit:

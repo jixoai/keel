@@ -244,3 +244,60 @@ func TestWorkerRunCancelBetweenClaims(t *testing.T) {
 		t.Fatalf("claims = %d after cancel between claims, want 1", got)
 	}
 }
+
+// TestWorkerRunWakesOnSlotFree: a freed slot must wake the claim loop
+// immediately instead of waiting for the next Poll tick. Poll is set to 2s, so
+// the second claim can only land within 500ms of the first attempt returning
+// its slot if the wake signal fires (the tick would arrive a full 2s later).
+func TestWorkerRunWakesOnSlotFree(t *testing.T) {
+	const poll = 2 * time.Second
+	q := newQueuedLeases(2)
+	release := make(chan struct{})
+	var blocked atomic.Int32
+	worker := fastWorker(q, 1, poll)
+	worker.Runner = &Runner{
+		Logger: discardLog(),
+		CapturePolicy: func(ctx context.Context, _ kernel.Scope) (RunCapture, error) {
+			if blocked.Add(1) == 1 {
+				select {
+				case <-release:
+				case <-ctx.Done():
+				}
+			}
+			return RunCapture{}, errors.New("attempt failed after slot release")
+		},
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		worker.Run(ctx)
+	}()
+	// The first poll tick claims one run; its slot is then held.
+	deadline := time.Now().Add(3 * time.Second)
+	for q.claims.Load() < 1 && time.Now().Before(deadline) {
+		time.Sleep(5 * time.Millisecond)
+	}
+	if q.claims.Load() != 1 {
+		cancel()
+		<-done
+		t.Fatalf("claims = %d, want 1 while the only slot is busy", q.claims.Load())
+	}
+	releasedAt := time.Now()
+	close(release)
+	deadline = time.Now().Add(500 * time.Millisecond)
+	for q.claims.Load() < 2 && time.Now().Before(deadline) {
+		time.Sleep(5 * time.Millisecond)
+	}
+	got := q.claims.Load()
+	since := time.Since(releasedAt)
+	cancel()
+	<-done
+	if got != 2 {
+		t.Fatalf("claims = %d after slot freed (waited %s), want 2 from the wake signal, not the %s poll tick", got, since, poll)
+	}
+	if since >= poll/2 {
+		t.Fatalf("second claim took %s after release, want < %s (woke on slot free, not the poll tick)", since, poll/2)
+	}
+}

@@ -35,11 +35,11 @@ sidebar: false
 | **事件 kind** | durable 事实的闭集词汇——**共 33 个已注册 kind**：`user.message`、`assistant.message`、`tool.started`、`tool.result`、`compaction`、`run.started`/`run.failed`（保留）、`run.finished`（携带 `run` 键）、`external.event`、`team.started`/`agent.dispatch`/`agent.message`、六个 `task.*`、`fs.write`/`fs.capture`/`fs.capture_failed`、`input.edit`/`input.withdraw`、`session.frozen`/`session.unfrozen`，以及 system 类 `config.rotated`、`placement.joined`/`placement.left`、`supervision.escalated`、`guardrail.tripped`、`resume.attempt`、`notification.ack`/`notification.push_sent`。 | `internal/kernel/validate.go:46` |
 | **seq** | 会话内事件序号；客户端续传的游标（`id: <seq>`）。 | `internal/httpapi/server.go:1366` |
 | **会话（Session）** | 一段对话：一份事件日志，任一时刻至多一个写者。 | `docs/KERNEL.md` |
-| **run / attempt** | 会话待办工作的一次执行。一个 run 可被多次 attempt（重试）；每次 attempt 被 claim、围栏与结算。 | `internal/kernel/lease.go`、`internal/agent/worker.go:234` |
+| **run / attempt** | 会话待办工作的一次执行。一个 run 可被多次 attempt（重试）；每次 attempt 被 claim、围栏与结算。 | `internal/kernel/lease.go`、`internal/agent/worker.go:239` |
 | **claim / lease / epoch** | 内核的所有权机制：owner 获得带 fencing 令牌 `owner@epoch` 的租约；过期 owner 被拒。 | `internal/kernel/lease.go:16` |
 | **Turn（回合）** | run 内一次模型请求/响应循环；一个回合可包含一个工具批次。 | `internal/loop/loop.go` |
 | **`inputSeqs`** | `assistant.message.payload.inputSeqs`——某次请求呈现给模型的 user 消息序号集合。消费事实：输入被回答当且仅当有完成态 assistant 消息引用它。 | `internal/agent/runner.go:794` |
-| **read watermark** | attempt 装载到的最高已提交 seq；水位之上的输入在结算时使会话重排队。 | `internal/agent/worker.go:414` |
+| **read watermark** | attempt 装载到的最高已提交 seq；水位之上的输入在结算时使会话重排队。 | `internal/agent/worker.go:427` |
 | **`delivery: queue` / `guide`** | 已提交输入的消费方式：`queue` 等下一次 claim；`guide` 在 drain 点注入运行中的回合（无活跃 attempt 时降级为 `queue`，且在事件里可见）。 | `docs/KERNEL.md` §2 |
 | **Partial** | 沿日志旁路传输的 token 级增量；永不入库、永不重放、不携带游标。 | `internal/httpapi/partials.go:5` |
 | **压缩（Compaction）** | 用一条已提交的摘要事件替换转录最旧的一段；历史绝不被编辑。 | `internal/compaction/compact.go` |

@@ -387,6 +387,21 @@ func (t *pgTxn) FindToolCall(ctx context.Context, callID string) (ToolCallRef, b
 	return ToolCallRef{}, false, nil
 }
 
+// HasInputEdit answers whether the session has any input.edit marker using an
+// existence probe: no payload is read or parsed, so the cost is one session
+// range scan under the lock the transaction already holds.
+func (t *pgTxn) HasInputEdit(ctx context.Context) (bool, error) {
+	var exists bool
+	if err := t.tx.QueryRow(ctx,
+		`SELECT EXISTS (
+		   SELECT 1 FROM events
+		    WHERE tenant_id = $1 AND session_id = $2 AND kind = $3)`,
+		t.tenantID, t.sessionID, string(KindInputEdit)).Scan(&exists); err != nil {
+		return false, fmt.Errorf("kernel: input edit probe: %w", pgFail(err))
+	}
+	return exists, nil
+}
+
 // InputFacts reads the ledger rows the pending-input projection folds: the
 // submissions, the consumption facts, and the edit/withdraw markers. The scan is
 // bounded to those four kinds and by seq inside the session transaction.

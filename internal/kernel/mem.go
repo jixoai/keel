@@ -971,6 +971,19 @@ func (t *memTxn) FindToolCall(ctx context.Context, callID string) (ToolCallRef, 
 	return ToolCallRef{}, false, nil
 }
 
+// HasInputEdit answers whether the in-memory log carries any input.edit marker.
+func (t *memTxn) HasInputEdit(ctx context.Context) (bool, error) {
+	if err := ctx.Err(); err != nil {
+		return false, err
+	}
+	for _, ev := range t.s.events {
+		if ev.Kind == KindInputEdit {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
 // InputFacts returns the in-memory rows the pending-input projection folds, in
 // log order. The fake carries the whole log in memory, so the scan needs no
 // index.

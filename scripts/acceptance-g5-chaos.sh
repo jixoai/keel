@@ -156,6 +156,7 @@ say "-- assert chaos invariants"
 python3 -I - "$OUT_DIR/chaos-kill.json" "$OUT_DIR/result.json" \
   "$EXPECTED_KILLS" "$KILL_EVERY_SEC" "$DURATION_SEC" "$SESSIONS" "$CHAOS_EXIT" <<'PY'
 import json
+import re
 import sys
 from datetime import datetime
 
@@ -195,8 +196,14 @@ intervals = []
 times = []
 for kill in kills:
     stamp = kill.get("at") or ""
+    # Go's RFC3339Nano trims trailing zeros in the fractional part (e.g.
+    # "...80774Z"), which Python <3.11 fromisoformat rejects; it only accepts
+    # 3- or 6-digit fractions. Pad to 6 digits before parsing so a valid kill
+    # timestamp is never silently dropped (it would merge two intervals into a
+    # bogus gap).
+    normalized = re.sub(r"\.(\d+)", lambda m: "." + (m.group(1) + "000000")[:6], stamp)
     try:
-        times.append(datetime.fromisoformat(stamp.replace("Z", "+00:00")).timestamp())
+        times.append(datetime.fromisoformat(normalized.replace("Z", "+00:00")).timestamp())
     except Exception:
         pass
 for a, b in zip(times, times[1:]):
