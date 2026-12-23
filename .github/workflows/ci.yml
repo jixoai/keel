@@ -55,28 +55,110 @@ jobs:
     # Static/behavior gates that need no -race and no build of the product:
     # Node/NSH lints, gofmt, vet, the cross-platform hotrestart build, the
     # size/CI-resolution fixtures, plugin catalog, site citations, the
-    # `keel:ci` image. The PostgreSQL service here
+    # `keel:ci` image. The PostgreSQL container here
     # exists only for the pgtest store suite at the end (a fresh container per
     # job, so the race job's migrations cannot collide with it).
+    #
+    # Issue #596: `services.postgres` runs before any step, so a registry pull
+    # limit (`Data limit exceeded` from public.ecr.aws) failed the job at
+    # "Initialize containers" with no retry or cache hook. The job now starts
+    # postgres from an explicit step below: restore a cached `docker save` tar,
+    # or pull with bounded retries across ECR / mirror.gcr.io / Docker Hub and
+    # wait for `pg_isready`. The container keeps the same port, database,
+    # password and user the service used.
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    services:
-      postgres:
-        # Issue #444: Docker Hub anonymous pulls intermittently returned
-        # "authentication required" on hosted runners; use the AWS-maintained
-        # mirror of the same Docker Official Image.
-        image: public.ecr.aws/docker/library/postgres:18
-        env:
-          POSTGRES_PASSWORD: runtime
-          POSTGRES_DB: runtime
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres -d runtime"
-          --health-interval 5s
-          --health-timeout 3s
-          --health-retries 20
     steps:
+      # Issue #596: postgres used to be a `services:` container, which starts
+      # before any step. A registry pull limit ("Data limit exceeded" from
+      # public.ecr.aws) then failed the job at "Initialize containers" before
+      # any workflow code ran, with no retry or cache hook. The image tar is
+      # now restored from the actions cache when present (zero registry
+      # traffic); otherwise it is pulled with bounded retries across the ECR
+      # mirror, Google's Docker Hub mirror and Docker Hub, then started with
+      # the same port, database, password and user the service used.
+      # The key is deliberately fixed (not digest-resolved): a warm cache is
+      # zero registry traffic, and bumping `v1` is the one-line way to refresh
+      # the image if postgres:18 changes upstream. `runner.temp` is per-job,
+      # so parallel matrix jobs cannot see each other's tar.
+      - uses: actions/cache/restore@v4
+        id: pg-cache
+        with:
+          path: ${{ runner.temp }}/postgres-18.tar
+          key: postgres-image-18-${{ runner.os }}-${{ runner.arch }}-v1
+      - name: start postgres
+        id: postgres
+        run: |
+          set -euo pipefail
+          tar="$RUNNER_TEMP/postgres-18.tar"
+          image=""
+          need_save=0
+          if [ -f "$tar" ]; then
+            echo "loading cached postgres image from $tar"
+            if loaded=$(docker load -i "$tar" 2>&1); then
+              echo "$loaded"
+              image=$(printf '%s\n' "$loaded" | sed -n 's/^Loaded image: //p' | head -n1 || true)
+              if [ -z "$image" ]; then
+                image=$(printf '%s\n' "$loaded" | sed -n 's/^Loaded image ID: //p' | head -n1 || true)
+              fi
+            else
+              echo "cached image tar failed to load: $loaded"
+            fi
+          fi
+          if [ -z "$image" ]; then
+            # Bounded retry budget: at most ~6 minutes of pull attempts, so a
+            # hanging registry cannot eat the job timeout before failing loudly.
+            deadline=$((SECONDS + 360))
+            for candidate in \
+              public.ecr.aws/docker/library/postgres:18 \
+              mirror.gcr.io/library/postgres:18 \
+              docker.io/library/postgres:18; do
+              for attempt in 1 2 3; do
+                if [ "$SECONDS" -ge "$deadline" ]; then
+                  echo "pull budget exhausted"
+                  break 2
+                fi
+                echo "pulling $candidate (attempt $attempt/3)"
+                if timeout 90 docker pull "$candidate"; then
+                  image="$candidate"
+                  need_save=1
+                  break 2
+                fi
+                sleep "$((attempt * 5))"
+              done
+            done
+          fi
+          if [ -z "$image" ]; then
+            echo "::error::postgres image pull failed from every registry after retries"
+            exit 1
+          fi
+          if [ "$need_save" = 1 ]; then
+            docker save -o "$tar" "$image"
+            echo "pulled=true" >> "$GITHUB_OUTPUT"
+          fi
+          docker run -d --name postgres \
+            -e POSTGRES_PASSWORD=runtime \
+            -e POSTGRES_DB=runtime \
+            -p 5432:5432 "$image"
+          for _ in $(seq 1 60); do
+            if docker exec postgres pg_isready -h 127.0.0.1 -p 5432 -U postgres -d runtime >/dev/null 2>&1; then
+              echo "postgres is ready on 127.0.0.1:5432 ($image)"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "::error::postgres did not become ready within 60s"
+          docker logs postgres || true
+          exit 1
+      # Only main writes the cache, and only on a miss; a PR run's cache is
+      # scoped to its ephemeral ref (same rule as the NSH cache below). Race
+      # restores this key read-only, so only gates saves it.
+      - name: save the postgres image cache (main, miss, after pull)
+        if: github.ref == 'refs/heads/main' && steps.pg-cache.outputs.cache-hit != 'true' && steps.postgres.outputs.pulled == 'true' && steps.postgres.outcome == 'success'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/postgres-18.tar
+          key: ${{ steps.pg-cache.outputs.cache-primary-key }}
       # Full history: the binary size gate builds the base commit's tree, and a
       # depth-1 checkout does not contain that commit (scripts/binary-size.sh).
       - uses: actions/checkout@v7.0.1
@@ -316,35 +398,86 @@ jobs:
     # — so a package added to the repo without a group assignment is a red
     # run, never a silently skipped package.
     #
-    # Each matrix job gets its own service container (a service is created per
-    # job, not shared across a matrix), so the same `runtime` database is a
-    # fresh one in each group: no group can see another group's migrations,
-    # while the migrations within a group still run serially because `-p 1` is
-    # unchanged. No `--filter`, no retry, no `continue-on-error`;
-    # `fail-fast: false` keeps the other groups' verdicts when one fails.
+    # Each matrix job gets its own postgres container (the step below starts a
+    # fresh one per job, not shared across a matrix), so the same `runtime`
+    # database is a fresh one in each group: no group can see another group's
+    # migrations, while the migrations within a group still run serially
+    # because `-p 1` is unchanged. No `--filter`, no retry, no
+    # `continue-on-error`; `fail-fast: false` keeps the other groups' verdicts
+    # when one fails.
     strategy:
       fail-fast: false
       matrix:
         group: [a, b, c]
     runs-on: ubuntu-latest
     timeout-minutes: 40
-    services:
-      postgres:
-        # Issue #444: Docker Hub anonymous pulls intermittently returned
-        # "authentication required" on hosted runners; use the AWS-maintained
-        # mirror of the same Docker Official Image.
-        image: public.ecr.aws/docker/library/postgres:18
-        env:
-          POSTGRES_PASSWORD: runtime
-          POSTGRES_DB: runtime
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres -d runtime"
-          --health-interval 5s
-          --health-timeout 3s
-          --health-retries 20
     steps:
+      # Issue #596: same explicit postgres startup as `gates` above (a cached
+      # `docker save` tar, or a pull with bounded retries across registries),
+      # so a public.ecr.aws "Data limit exceeded" pull can no longer fail the
+      # job at "Initialize containers" before any step runs. The fixed cache
+      # key is shared with `gates`; this job only restores it (read-only).
+      - uses: actions/cache/restore@v4
+        id: pg-cache
+        with:
+          path: ${{ runner.temp }}/postgres-18.tar
+          key: postgres-image-18-${{ runner.os }}-${{ runner.arch }}-v1
+      - name: start postgres
+        run: |
+          set -euo pipefail
+          tar="$RUNNER_TEMP/postgres-18.tar"
+          image=""
+          if [ -f "$tar" ]; then
+            echo "loading cached postgres image from $tar"
+            if loaded=$(docker load -i "$tar" 2>&1); then
+              echo "$loaded"
+              image=$(printf '%s\n' "$loaded" | sed -n 's/^Loaded image: //p' | head -n1 || true)
+              if [ -z "$image" ]; then
+                image=$(printf '%s\n' "$loaded" | sed -n 's/^Loaded image ID: //p' | head -n1 || true)
+              fi
+            else
+              echo "cached image tar failed to load: $loaded"
+            fi
+          fi
+          if [ -z "$image" ]; then
+            # Same bounded pull budget as `gates` (~6 minutes max).
+            deadline=$((SECONDS + 360))
+            for candidate in \
+              public.ecr.aws/docker/library/postgres:18 \
+              mirror.gcr.io/library/postgres:18 \
+              docker.io/library/postgres:18; do
+              for attempt in 1 2 3; do
+                if [ "$SECONDS" -ge "$deadline" ]; then
+                  echo "pull budget exhausted"
+                  break 2
+                fi
+                echo "pulling $candidate (attempt $attempt/3)"
+                if timeout 90 docker pull "$candidate"; then
+                  image="$candidate"
+                  break 2
+                fi
+                sleep "$((attempt * 5))"
+              done
+            done
+          fi
+          if [ -z "$image" ]; then
+            echo "::error::postgres image pull failed from every registry after retries"
+            exit 1
+          fi
+          docker run -d --name postgres \
+            -e POSTGRES_PASSWORD=runtime \
+            -e POSTGRES_DB=runtime \
+            -p 5432:5432 "$image"
+          for _ in $(seq 1 60); do
+            if docker exec postgres pg_isready -h 127.0.0.1 -p 5432 -U postgres -d runtime >/dev/null 2>&1; then
+              echo "postgres is ready on 127.0.0.1:5432 ($image)"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "::error::postgres did not become ready within 60s"
+          docker logs postgres || true
+          exit 1
       # No history: only the gates job builds the base commit's tree for the
       # binary-size gate; the race suites read the checkout only.
       - uses: actions/checkout@v7.0.1
