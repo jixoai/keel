@@ -10,8 +10,6 @@ import { NumberInput, PasswordInput, Status } from "../index";
 const number = signal<number | null>(2);
 const splitNumber = signal<number | null>(5);
 const password = signal("");
-const visible = signal(false);
-const visibleChanges = signal(0);
 
 function readout(testID: string, value: string) {
   return <Text testID={testID} style={{ fontSize: typeScale.sm }}>{value}</Text>;
@@ -42,43 +40,27 @@ function Harness() {
 
       <PasswordInput
         testID="password"
-        inputTestID="password-field"
-        toggleTestID="password-toggle"
         value={password()}
-        onValueChange={(value) => password.set(value)}
+        onChange={(value) => password.set(value)}
         placeholder="密码"
         accessibilityLabel="密码"
+        labels={{ reveal: "显示密码", hide: "隐藏密码" }}
       />
       {readout("password-readout", `password=${password()}`)}
 
       <PasswordInput
-        testID="password-visible"
-        inputTestID="password-visible-field"
-        toggleTestID="password-visible-toggle"
-        defaultValue="revealed"
-        visible={visible()}
-        onVisibleChange={(next) => {
-          visible.set(next);
-          visibleChanges.update((count) => count + 1);
-        }}
-        accessibilityLabel="可见密码"
-      />
-      {readout("password-visible-readout", `visible=${visible()} changes=${visibleChanges()}`)}
-
-      <PasswordInput
         testID="password-disabled"
-        inputTestID="password-disabled-field"
-        toggleTestID="password-disabled-toggle"
-        defaultValue="secret"
+        value="secret"
+        onChange={() => {}}
         disabled
         accessibilityLabel="禁用密码"
       />
       <PasswordInput
         testID="password-invalid"
-        inputTestID="password-invalid-field"
-        toggleTestID="password-invalid-toggle"
-        defaultValue="bad"
+        value="bad"
+        onChange={() => {}}
         invalid
+        error="密码太短"
         accessibilityLabel="无效密码"
       />
 

@@ -221,14 +221,14 @@ export const KIT_MANIFEST: KitEntry[] = [
     group: "form",
     // The preview page renders without a change handler; a controlled value
     // makes the masked text (not the placeholder) visible in every variant.
-    base: { value: "keel-2026", placeholder: "输入密码", accessibilityLabel: "密码" },
+    base: { value: "keel-2026", placeholder: "输入密码", accessibilityLabel: "密码", labels: { reveal: "显示密码", hide: "隐藏密码" } },
     states: [
       { id: "default" },
       { id: "disabled", props: { disabled: true } },
-      { id: "error", props: { invalid: true } },
+      { id: "error", props: { invalid: true, error: "密码太短" } },
       { id: "empty", props: { value: "" } },
     ],
-    note: "密码字段：InputGroup 外框 + 掩码控制 + 显隐眼睛；invalid/disabled 与空态。",
+    note: "密码字段（sg PasswordInput）：掩码控件 + 显隐眼睛；reveal 为组件自身状态，invalid/error/disabled 与空态。",
   },
   {
     name: "Status",

@@ -39,35 +39,38 @@ test("TUI: NumberInput types, steps within min/max and keeps the framed pair lay
   expect(app.enabled("label:禁用数量")).toBe(false);
 });
 
-test("TUI: PasswordInput types, toggles the eye and honors controlled visibility", async () => {
+test("TUI: PasswordInput types, toggles the eye (uncontrolled reveal) and honors disabled/invalid/error", async () => {
   const app = await open("./harness-p1-coverage.tsx", { platform: "macos", reducedMotion: true });
   expect(app.texts()).toContain("password=");
   expect(app.accessibility("id:password")?.disabled).toBe(false);
-  expect(app.accessibility("id:password-toggle")?.label).toBe("显示密码");
+  // sg names the reveal control through its `labels` prop; masked first.
+  expect(app.accessibility("id:password-reveal")?.label).toBe("显示密码");
+  expect(app.accessibility("id:password-reveal")?.selected).toBe(false);
 
-  await app.type("id:password-field", "hunter2");
+  await app.type("id:password", "hunter2");
   await app.waitFor("text:password=hunter2");
-  expect(app.value("id:password-field")).toBe("hunter2");
+  expect(app.value("id:password")).toBe("hunter2");
 
-  await app.press("id:password-toggle");
-  expect(app.accessibility("id:password-toggle")?.label).toBe("隐藏密码");
-  expect(app.value("id:password-field")).toBe("hunter2");
+  // The reveal toggle is sg's own uncontrolled state: pressing flips its label
+  // and selected state without any caller visibility prop.
+  await app.press("id:password-reveal");
+  expect(app.accessibility("id:password-reveal")?.label).toBe("隐藏密码");
+  expect(app.accessibility("id:password-reveal")?.selected).toBe(true);
+  expect(app.value("id:password")).toBe("hunter2");
+  await app.type("id:password", "!");
+  await app.waitFor("text:password=hunter2!");
+  await app.press("id:password-reveal");
+  expect(app.accessibility("id:password-reveal")?.label).toBe("显示密码");
+  expect(app.accessibility("id:password-reveal")?.selected).toBe(false);
 
-  // Controlled visibility: the press reports the next value and waits for the
-  // app to pass it back before the eye's label flips.
-  expect(app.texts()).toContain("visible=false changes=0");
-  await app.press("id:password-visible-toggle");
-  await app.waitFor("text:visible=true changes=1");
-  expect(app.accessibility("id:password-visible-toggle")?.label).toBe("隐藏密码");
-  await app.press("id:password-visible-toggle");
-  await app.waitFor("text:visible=false changes=2");
-  expect(app.accessibility("id:password-visible-toggle")?.label).toBe("显示密码");
-
-  // A disabled password disables its eye; an invalid one stays usable.
-  await expect(app.press("id:password-disabled-toggle")).rejects.toMatchObject({ code: "ERR_NSH_TEST_DISABLED" });
+  // A disabled password disables its eye; an invalid one stays usable and
+  // shows the sg error line under the field.
+  await expect(app.press("id:password-disabled-reveal")).rejects.toMatchObject({ code: "ERR_NSH_TEST_DISABLED" });
+  expect(app.enabled("id:password-disabled")).toBe(false);
   expect(app.enabled("id:password-invalid")).toBe(true);
-  await app.type("id:password-invalid-field", "!");
-  expect(app.value("id:password-invalid-field")).toBe("bad!");
+  expect(app.texts()).toContain("密码太短");
+  await app.type("id:password-invalid", "!");
+  expect(app.value("id:password-invalid")).toBe("bad!");
 });
 
 test("TUI: Status renders a decorative dot + label + detail through the status role (sg tones)", async () => {

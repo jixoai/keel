@@ -75,7 +75,6 @@ export const RETAINED = new Map([
   ["input-group", "sg-v2.2.0 ships a form InputGroup (`orientation: \"inline\"`, kit/ai.tsx); Keel still consumes its local input-group until the migration PR"],
   ["item", "sg-v2.2.0 ships Item/ItemGroup/ItemSeparator (kit/consumer.tsx, issue #135); Keel still consumes its local item until the migration PR"],
   ["listbox", "sg-v2.2.0 ships Listbox (kit/consumer.tsx, issue #135); Keel still consumes its local listbox until the migration PR"],
-  ["password-input", "sg-v2.2.0 ships PasswordInput (kit/consumer.tsx, issue #135); Keel still consumes its local password-input until the migration PR"],
 ]);
 
 /** Modules whose consume is scheduled later rather than in B1–B4's component

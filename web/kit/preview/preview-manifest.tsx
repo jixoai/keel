@@ -159,8 +159,8 @@ const PREVIEW_VARIANTS: Partial<Record<string, readonly PreviewVariant[]>> = {
     { id: "vertical", props: { axis: "vertical" } },
   ],
   PasswordInput: [
-    { id: "masked", props: { defaultVisible: false } },
-    { id: "visible", props: { defaultVisible: true } },
+    { id: "masked", props: { labels: { reveal: "显示密码", hide: "隐藏密码" } } },
+    { id: "sm", props: { size: "sm" } },
   ],
   Status: [
     { id: "muted", props: { tone: "muted", label: "空闲" } },
@@ -480,7 +480,7 @@ export const KIT_COMPOSITE_CHILDREN = [
   { parent: "TableHeaderRow", child: "TableRow" },
   { parent: "ComposerDock", child: "ComposerBackToBottomButton" },
   { parent: "NavPage", child: "PageHeader" },
-  { parent: "PasswordInput", child: "PasswordInputToggle" },
+
 ] as const;
 
 export const EXCLUDED_KIT_EXPORTS: Record<string, string> = {
@@ -496,6 +496,8 @@ export const EXCLUDED_KIT_EXPORTS: Record<string, string> = {
   SpinnerSize: "Type alias declared by web/src/ui/kit/components/spinner.tsx; no runtime value or renderer.",
   StatusTone: "Type alias declared by third_party/nsh-solid-glass/src/sg/kit/consumer.tsx; no runtime value or renderer.",
   StatusProps: "Interface declared by third_party/nsh-solid-glass/src/sg/kit/consumer.tsx; no runtime value or renderer.",
+  PasswordInputLabels: "Interface declared by third_party/nsh-solid-glass/src/sg/kit/consumer.tsx; no runtime value or renderer.",
+  PasswordInputProps: "Interface declared by third_party/nsh-solid-glass/src/sg/kit/consumer.tsx; no runtime value or renderer.",
   ToolbarGroupFold: "Type alias declared by web/src/ui/kit/components/toolbar.tsx; no runtime value or renderer.",
   ToolbarRule: "Interface declared by web/src/ui/kit/components/toolbar.tsx; no runtime value or renderer.",
   ToolbarProps: "Type alias declared by web/src/ui/kit/components/toolbar.tsx; no runtime value or renderer.",
