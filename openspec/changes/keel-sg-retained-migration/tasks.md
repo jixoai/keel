@@ -138,5 +138,8 @@ Refs: #528. Pin: `sg-v2.2.0` (`8aab89aa…` → `731782b0…`), no pin bump.
   bound to PR base..head (`8dc2df917..438d08048`: PASS — 44 changed files,
   UNCOVERED=0, clean capture).
 - [x] 8.3 Commit(s) with `🤖jixoai/keel@<alias>⌨️` marker/trailer, push branch,
-  open PR against `main` (PR #611, head `1c8dbf7f`, base `8dc2df917`) with
-  base/head/review/evidence sections, `Refs #528`, change name; no merge/tag.
+  open PR against `main` (PR #611, head `e59d6235`, base `2b92874fc` after the
+  #610 rebase) with base/head/review/evidence sections, `Refs #528`, change
+  name; no merge/tag. CI-red round fixed the 5 TUI-target assertions (probe-
+  gated), P2/P3 review items, and recomputed the evidence coverage for the
+  new base (45 changed files).
