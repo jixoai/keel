@@ -36,6 +36,11 @@
   src/screens/native-header.test.tsx` → `1 skipped`，记录
   `evidence/tui-native-header.txt`。
 - [x] 2.5 `evidence/README.md` 写明命令、exit code、截图说明与红/绿路径。
+- [x] 2.6 上游修复后复验（2026-12-23，`chore/sg-v2.3.0-bump`）：
+  pinned `sg-v2.3.0`（`eaa9a674…`，含 #141/PR #144 TitleBar 高度快照）+ nsh 0.11.0
+  （`02c8f4f`）下同一命令 → `exit 0`，`1 passed, 0 failed`（测试行 13.2 s / 日志 15.7 s），
+  六个控件全部打开对应面板；#603 上游阻塞解除（PR 只写 `Refs #603`，issue 关闭由
+  MainAgent 记录）。复验重拍的六张截图字节不同且会原地改写 evidence，未提交。
 
 ## 3. 变更文档与提交
 
@@ -53,7 +58,8 @@
   无 logger/secret 改动）。
 - [x] B 功能与链路红队：原生 macOS 实证证明六个控件对应面板/选择器/侧栏；
   TUI skip 不冒充证据；未修复处（上游）明确记录，不宣称「完成」。结论：#603
-  仍开放（上游阻塞），本 PR 为 `Refs`，测试红在 pinned sg、快照 workaround 绿。
+  仍开放（上游阻塞），本 PR 为 `Refs`，测试红在 pinned sg、快照 workaround 绿；
+  随后 `sg-v2.3.0` + nsh 0.11.0 bump 复验转绿（2.6）。
 - [x] C 视觉与设备红队：六张原生窗口截图（before/after 面板）；Windows 原生未
   实测，标 UNCOVERED。结论：macOS 截图清楚展示各面板；Windows UNCOVERED。
 - [x] P0/P1：本 PR 不修复产品（上游阻塞中，PR 为 `Refs` 非 `Closes`），无新增

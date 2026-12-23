@@ -2,21 +2,22 @@
 
 ## ADDED Requirements
 
-### Requirement: NSH 工具链固定到具体 release（当前 0.10.1）
+### Requirement: NSH 工具链固定到具体 release（当前 0.11.0）
 
 客户端的构建与发布 MUST 把 NSH 固定到具体 release，MUST NOT 跟随 nightly 或浮动
-minor。T0 基线为 `v0.10.0`；自 PR #527 / issue #531 起现行 pin 为 `v0.10.1`。发布
+minor。T0 基线为 `v0.10.0`；PR #527 曾升到 `v0.10.1`，现由 PR `chore/sg-v2.3.0-bump`
+升到现行 pin `v0.11.0`。发布
 workflow 的每个构建 job MUST 通过官方 `native-shell/setup-nsh@v1` 的
-`with: version` 安装同一版本，并在安装后断言解析出的版本恰为 `0.10.1`；CI 与 release 的
+`with: version` 安装同一版本，并在安装后断言解析出的版本恰为 `0.11.0`；CI 与 release 的
 NSH 缓存键 MUST 随工具链版本换代。`web/nsh.json` 的 `nsh-extra` MUST 锁定到与 CLI 同版本的
-`^0.10.1`，`web/nsh.lock` MUST 记录 0.10.1 的 checksum 与目录。
+`^0.11.0`，`web/nsh.lock` MUST 记录 0.11.0 的 checksum 与目录（`sha256-be71f8d9…`, `dir: nsh-extra/0.11.0`）。
 
 #### Scenario: CI 与 release 同一 pin
 
 - **WHEN** 检查 `.github/workflows/ci.yml` 与 `.github/workflows/release.yml`
-- **THEN** 每个安装 NSH 的 job 都用 `native-shell/setup-nsh@v1` + `with: version: v0.10.1`
-- **AND** 每个 job 都在安装后断言 action 输出 `version` 等于 `0.10.1`
-- **AND** CI 的 `nsh-web-tests-*` 与 release 的 `nsh-native-*` 缓存键含 `0.10.1`
+- **THEN** 每个安装 NSH 的 job 都用 `native-shell/setup-nsh@v1` + `with: version: v0.11.0`
+- **AND** 每个 job 都在安装后断言 action 输出 `version` 等于 `0.11.0`
+- **AND** CI 的 `nsh-web-tests-*` 与 release 的 `nsh-native-*` 缓存键含 `0.11.0`
 
 #### Scenario: 打包脚本拒绝错版本
 
@@ -27,8 +28,8 @@ NSH 缓存键 MUST 随工具链版本换代。`web/nsh.json` 的 `nsh-extra` MUS
 #### Scenario: nshm 与 CLI 同版本
 
 - **WHEN** 读取 `web/nsh.json` 与 `web/nsh.lock`
-- **THEN** `nsh-extra` 的要求是 `^0.10.1`
-- **AND** lock 记录 `version: 0.10.1`、对应的 `sha256-…` checksum 与 `dir: nsh-extra/0.10.1`
+- **THEN** `nsh-extra` 的要求是 `^0.11.0`
+- **AND** lock 记录 `version: 0.11.0`、对应的 `sha256-…` checksum 与 `dir: nsh-extra/0.11.0`
 
 ### Requirement: 0.10 破坏性变更在客户端内消化
 

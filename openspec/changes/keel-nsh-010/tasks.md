@@ -3,9 +3,11 @@
 > T0 在本 PR 实现并保持绿；T1–T4 只立计划，不在本 PR 写功能代码。
 > 每条验证命令都能在没有 CI 的机器上复现；未跑的目标必须标 UNCOVERED。
 >
-> **状态更新（2026-12-20，issue #531）：** 下列 T0 勾选项记录 0.10.0 升级当时的事实；
-> 当前 pin 为 0.10.1（PR #527：`web/nsh.lock` `nsh-extra 0.10.1`、CI/release
-> `setup-nsh` `v0.10.1`）。不要把本节的 0.10.0 数值当作现状。
+> **状态更新（2026-12-23，sg-v2.3.0 bump）：** 下列 T0 勾选项记录 0.10.0 升级当时的事实；
+> 当前 pin 为 **0.11.0**（PR `chore/sg-v2.3.0-bump`：`web/nsh.json` / `web/kit/nsh.json`
+> `^0.11.0`、两份 `nsh.lock` `nsh-extra 0.11.0` checksum `sha256-be71f8d9…`、CI/release
+> `setup-nsh` `v0.11.0` 与缓存键 `0-0.11.0-ps2-`）。不要把本节的 0.10.0 数值当作现状。
+> 0.10.1 是 PR #527 的中间 pin。
 
 ## 1. T0 — 工具链与 nshm（本 PR）
 

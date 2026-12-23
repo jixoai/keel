@@ -220,12 +220,12 @@ jobs:
       - uses: native-shell/setup-nsh@v1
         id: nsh
         with:
-          version: v0.10.1
+          version: v0.11.0
       - name: generate NSH typings
         run: |
           set -euo pipefail
           echo "setup-nsh resolved: ${{ steps.nsh.outputs.nsh-version }}"
-          test "${{ steps.nsh.outputs.version }}" = "0.10.1"
+          test "${{ steps.nsh.outputs.version }}" = "0.11.0"
           cd web && nsh check
       # The page sizing and icon gates (issues #142/#143): a screen writes no
       # one-off size and draws no icon from a character. Both are Node-only;
@@ -576,12 +576,12 @@ jobs:
       - uses: native-shell/setup-nsh@v1
         id: nsh
         with:
-          version: v0.10.1
+          version: v0.11.0
       - name: verify the NSH pin
         run: |
           set -euo pipefail
           echo "setup-nsh resolved: ${{ steps.nsh.outputs.nsh-version }}"
-          test "${{ steps.nsh.outputs.version }}" = "0.10.1"
+          test "${{ steps.nsh.outputs.version }}" = "0.11.0"
       # A cold suite pays ~14 minutes building NSH's Rust app module and the TUI
       # host. The generated workspace is `~/.nsh/builds/<fingerprint>` and its
       # Cargo target is `~/.nsh/target`; nsh installs the nshm in `~/.nsh/nshms`.
@@ -609,7 +609,7 @@ jobs:
       #
       # `web/nsh.json` is in the key because its `dependencies`/`features`
       # change what the `nsh-extra` crate builds; `web/nsh.lock` pins the
-      # resolved version. The key also names the NSH version (0.10.1). A
+      # resolved version. The key also names the NSH version (0.11.0). A
       # manifest change therefore lands on a fresh key instead of reusing
       # objects built for a different feature set.
       #
@@ -627,9 +627,9 @@ jobs:
             ~/.nsh/target
             ~/.nsh/nshms
             ~/.nsh/builds
-          key: nsh-web-tests-${{ runner.os }}-0.10.1-ps2-${{ hashFiles('web/nsh.lock', 'web/nsh.json') }}
+          key: nsh-web-tests-${{ runner.os }}-0.11.0-ps2-${{ hashFiles('web/nsh.lock', 'web/nsh.json') }}
           restore-keys: |
-            nsh-web-tests-${{ runner.os }}-0.10.1-ps2-
+            nsh-web-tests-${{ runner.os }}-0.11.0-ps2-
       # Issue #212: a self-hosted runner keeps its cache between jobs, so the
       # archive restore/save above is pure overhead there and the job is told to
       # reuse the persistent dirs in place. A hosted runner has a fresh home per
@@ -755,12 +755,12 @@ jobs:
       - uses: native-shell/setup-nsh@v1
         id: nsh
         with:
-          version: v0.10.1
+          version: v0.11.0
       - name: verify the NSH pin
         run: |
           set -euo pipefail
           echo "setup-nsh resolved: ${{ steps.nsh.outputs.nsh-version }}"
-          test "${{ steps.nsh.outputs.version }}" = "0.10.1"
+          test "${{ steps.nsh.outputs.version }}" = "0.11.0"
       - uses: actions/cache/restore@v4
         id: nsh-cache
         with:
@@ -770,14 +770,14 @@ jobs:
             ~/.nsh/target
             ~/.nsh/nshms
             ~/.nsh/builds
-          key: nsh-web-tests-${{ runner.os }}-0.10.1-ps2-${{ hashFiles('web/nsh.lock', 'web/nsh.json') }}
+          key: nsh-web-tests-${{ runner.os }}-0.11.0-ps2-${{ hashFiles('web/nsh.lock', 'web/nsh.json') }}
           restore-keys: |
-            nsh-web-tests-${{ runner.os }}-0.10.1-ps2-
+            nsh-web-tests-${{ runner.os }}-0.11.0-ps2-
       - name: web test toolchain (extras)
         # `nsh test --target web` builds the wasm test harness, so it needs the
         # wasm32 target and the wasm-bindgen CLI matching nsh's runtime. The CLI
         # is installed into ~/.keel-tools/bin (not the runner's ~/.cargo/bin),
-        # path-gated and version-pinned to 0.2.129, and asserted after the
+        # path-gated and version-pinned to 0.2.130, and asserted after the
         # install so a stale binary fails closed. Moved here from shard a by
         # #434; the TUI shards no longer install this toolchain. It is not in
         # the main-save NSH cache path: shard a (the only writer) does not
@@ -796,7 +796,7 @@ jobs:
           if ! rustup component list --installed 2>/dev/null | grep -q '^llvm-tools'; then
             rustup component add llvm-tools
           fi
-          wasm_bindgen_version="0.2.129"
+          wasm_bindgen_version="0.2.130"
           if ! command -v wasm-bindgen >/dev/null 2>&1 || [ "$(wasm-bindgen --version 2>/dev/null | awk '{print $2}')" != "$wasm_bindgen_version" ]; then
             cargo install --root "$HOME/.keel-tools" wasm-bindgen-cli --version "$wasm_bindgen_version" --locked
           fi
@@ -896,7 +896,7 @@ jobs:
     # `web-tests`, and `board.web.test.tsx` + the headless mount case run in
     # `web-extras`.
     #
-    # 30, not 20: a new `web/nsh.lock` identity (0.10.1) means the first PR
+    # 30, not 20: a new `web/nsh.lock` identity (0.11.0) means the first PR
     # builds the nsh-extra web runtime cold; with no main cache to restore, the
     # cold kit job reached ~19m across suite + package (package alone 5m41s in
     # run 50477213080), so 30m leaves headroom. `web-extras`/`web-tests` are
@@ -917,12 +917,12 @@ jobs:
       - uses: native-shell/setup-nsh@v1
         id: nsh
         with:
-          version: v0.10.1
+          version: v0.11.0
       - name: verify the NSH pin
         run: |
           set -euo pipefail
           echo "setup-nsh resolved: ${{ steps.nsh.outputs.nsh-version }}"
-          test "${{ steps.nsh.outputs.version }}" = "0.10.1"
+          test "${{ steps.nsh.outputs.version }}" = "0.11.0"
       # Read-only restore of the same identity the shards and web-extras use.
       # The product package's web runtime artifacts live in `~/.nsh/target`
       # (nsh forces its own cargo target dir), so a warm entry skips most of
@@ -937,14 +937,14 @@ jobs:
             ~/.nsh/target
             ~/.nsh/nshms
             ~/.nsh/builds
-          key: nsh-web-tests-${{ runner.os }}-0.10.1-ps2-${{ hashFiles('web/nsh.lock', 'web/nsh.json') }}
+          key: nsh-web-tests-${{ runner.os }}-0.11.0-ps2-${{ hashFiles('web/nsh.lock', 'web/nsh.json') }}
           restore-keys: |
-            nsh-web-tests-${{ runner.os }}-0.10.1-ps2-
+            nsh-web-tests-${{ runner.os }}-0.11.0-ps2-
       # Issue #445: the product package needs the same wasm toolchain `web-extras`
       # installs (nsh 0.10 builds nsh-extra's web runtime from Rust/wasm), but
       # paying a `cargo install wasm-bindgen-cli` in a fourth job is waste.
       # release.yml already proved this exact cache identity: the CLI is a
-      # 0.2.129-pinned binary under ~/.cargo/bin, restored from main. PRs
+      # 0.2.130-pinned binary under ~/.cargo/bin, restored from main. PRs
       # restore and never save (the repository's cache rule); the save step
       # below is main + miss only. The version assertion still fails closed on
       # a stale binary.
@@ -955,7 +955,7 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             ~/.cargo/bin/wasm-bindgen
-          key: wasm-bindgen-0.2.129-v1
+          key: wasm-bindgen-0.2.130-v1
       - name: wasm toolchain (nsh-extra web runtime)
         # Mirrors web-extras' install (rustup fallback, wasm32 target,
         # llvm-tools for the Rust crate's archiver) and release.yml's
@@ -973,7 +973,7 @@ jobs:
           if ! rustup component list --installed 2>/dev/null | grep -q '^llvm-tools'; then
             rustup component add llvm-tools
           fi
-          wasm_bindgen_version="0.2.129"
+          wasm_bindgen_version="0.2.130"
           if ! command -v wasm-bindgen >/dev/null 2>&1 || [ "$(wasm-bindgen --version 2>/dev/null | awk '{print $2}')" != "$wasm_bindgen_version" ]; then
             cargo install wasm-bindgen-cli --version "$wasm_bindgen_version" --locked
           fi
@@ -993,7 +993,7 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             ~/.cargo/bin/wasm-bindgen
-          key: wasm-bindgen-0.2.129-v1
+          key: wasm-bindgen-0.2.130-v1
       - name: kit type check
         # `nsh check` generates the kit's typings and type-checks the app; it is
         # the same invocation kit-gate.sh runs for the kit.

@@ -30,7 +30,7 @@ test("TUI: vendored Solid Glass renders through the barrel and loads the stock t
   expect([STOCK_BRAND.dark, `${STOCK_BRAND.dark}ff`].some((hex) => brand === `brand=${hex}`)).toBe(true);
   // Solid Glass's own radii (14 card / 11 control).
   expect(texts.find((text) => text.startsWith("radii="))).toBe("radii=14/11");
-  // `sg-v2.2.0` publishes the three layout entries, the generic kit, the
+  // `sg-v2.3.0` publishes the three layout entries, the generic kit, the
   // Batch 1 families (date/time, color, emoji, data collections, toolbar,
   // drawer/scrollbar) and the Batch 2 families (editors; split/dock/nav/title
   // bar; menu): the barrel must forward them; the smoke checks one
@@ -50,7 +50,7 @@ test("TUI: vendored Solid Glass renders through the barrel and loads the stock t
   expect(texts).toContain("scrollbar=function");
   expect(texts).toContain("accordionTrigger=function");
   expect(texts).toContain("accordionPanel=function");
-  expect(texts).toContain("sgVersion=2.2.0");
+  expect(texts).toContain("sgVersion=2.3.0");
   // sg-v2.1.0 additive surface (HUD primitives, HUD material, frameless
   // Windows caption helpers): absent on sg-v1.11.1, so these fail there.
   // sg-v2.1.0 GlassSwitch accessibilityLabel prop: names a bare/visible row by
@@ -78,6 +78,19 @@ test("TUI: vendored Solid Glass renders through the barrel and loads the stock t
   expect(texts).toContain("pageHeader=function");
   expect(texts).toContain("menuSectionHeading=function");
   expect(texts).toContain("inputGroup=function");
+  // sg-v2.3.0 additive surface: GradientText (tone gradient clipped to the
+  // glyphs) and the streaming AI surfaces that adopt the shimmer tone
+  // (`TurnStatus` label, streaming `Reasoning` summary). Absent on sg-v2.2.0,
+  // so these fail on the previous pin.
+  expect(texts).toContain("gradientText=function");
+  expect(texts).toContain("Gradient smoke");
+  // The gradient ink is transparent so the clipped gradient shows; the words
+  // stay real text (screen readers and `shows` read them).
+  expect(app.spanStyle("text:Gradient smoke")?.color).toBe("#00000000");
+  expect(app.shows("text:smoke turn")).toBe(true);
+  expect(app.spanStyle("text:smoke turn")?.color).toBe("#00000000");
+  expect(app.shows("text:smoke reasoning")).toBe(true);
+  expect(app.spanStyle("text:smoke reasoning")?.color).toBe("#00000000");
   setColorScheme("dark");
 });
 
@@ -87,7 +100,7 @@ test("TUI: the Solid Glass barrel forwards the upstream public export surface", 
   // Assert one representative per group (not an exhaustive name list) so a
   // dropped public re-export fails without tying the test to every upstream
   // symbol.
-  expect(solidGlass.SG_VERSION).toBe("2.2.0");
+  expect(solidGlass.SG_VERSION).toBe("2.3.0");
   expect(solidGlass.SG_RELEASE).toBe(`sg-v${solidGlass.SG_VERSION}`);
   expect(typeof solidGlass.SG_RELEASES_URL).toBe("string");
   expect(typeof solidGlass.Bubble).toBe("function");
@@ -100,7 +113,7 @@ test("TUI: the Solid Glass barrel forwards the upstream public export surface", 
   expect(typeof solidGlass.Drawer).toBe("function");
   expect(typeof solidGlass.Scrollbar).toBe("function");
   expect(typeof solidGlass.Calendar).toBe("function");
-  // Batch 2 families (sg-v1.10.0, included in sg-v2.2.0): editors,
+  // Batch 2 families (sg-v1.10.0, included in sg-v2.3.0): editors,
   // layout/navigation wrappers,
   // Accordion parts and Menu.
   expect(typeof solidGlass.Editor).toBe("function");
@@ -117,7 +130,7 @@ test("TUI: the Solid Glass barrel forwards the upstream public export surface", 
   expect(typeof solidGlass.AccordionItem).toBe("function");
   expect(typeof solidGlass.AccordionTrigger).toBe("function");
   expect(typeof solidGlass.AccordionPanel).toBe("function");
-  // sg-v1.11.0 additive exports from page-transition (barrel), kept in sg-v2.2.0: the outgoing
+  // sg-v1.11.0 additive exports from page-transition (barrel), kept in sg-v2.3.0: the outgoing
   // clone scroll anchor helper and the reduced-motion settle rule. Absent on
   // sg-v1.10.1, so these fail on the previous pin.
   expect(typeof solidGlass.cloneTop).toBe("function");
@@ -193,4 +206,22 @@ test("TUI: the Solid Glass barrel forwards the upstream public export surface", 
   expect(solidGlass.smallWindowTier({ os: "web" })).toBe("web");
   expect(solidGlass.smallWindowTier({ os: "linux" })).toBe("fallback");
   expect(solidGlass.smallWindowLabel(undefined, "closeWindow")).toBe("Close window");
+  // sg-v2.3.0 additive exports: GradientText + gradientTextStyle (theme-token
+  // gradient clipped to the glyphs, `backgroundClip: "text"`, transparent
+  // ink). Absent on sg-v2.2.0, so these fail on the previous pin. The
+  // shimmer tone matches upstream's `.status-shimmer` 35/50/65% stops.
+  expect(typeof solidGlass.GradientText).toBe("function");
+  expect(typeof solidGlass.gradientTextStyle).toBe("function");
+  const brand = solidGlass.gradientTextStyle({ tone: "brand" });
+  expect(brand.backgroundClip).toBe("text");
+  expect(brand.color).toBe("transparent");
+  expect(String(brand.backgroundImage)).toContain("linear-gradient(90deg,");
+  expect(solidGlass.gradientTextStyle({ tone: "signal" }).backgroundImage).not.toBe(brand.backgroundImage);
+  const shimmer = solidGlass.gradientTextStyle({ tone: "shimmer" });
+  expect(shimmer.backgroundClip).toBe("text");
+  expect(String(shimmer.backgroundImage)).toContain("linear-gradient(100deg,");
+  expect(String(shimmer.backgroundImage)).toContain(" 35%,");
+  expect(String(shimmer.backgroundImage)).toContain(" 50%,");
+  expect(String(shimmer.backgroundImage)).toContain(" 65%)");
+  expect(String(shimmer.backgroundImage).includes("token(")).toBe(false);
 });

@@ -6,15 +6,17 @@ single recipe; nothing below is hand-written per batch.
 
 ## 1. Baseline facts (record before any capture)
 
-- **Pinned sg:** `sg-v2.2.0` (`731782b05e6abdec38ca6fd8d95dec727470655e`,
-  annotated tag `8aab89aa…`, published 2026-12-23T00:00:31Z; additive minor on
-  `sg-v2.1.1`: `SmallWindow` layout #133 + consumer components issue #135/PR
-  #136 — Item family, Listbox, Status, PasswordInput, PageHeader, InputGroup
-  inline orientation, MenuSectionHeading; theme sha unchanged; nsh 0.10.1
-  unchanged; no breaking API), latest released upstream
-  too (see `s3-b0-retained-upstream-register.md`). The 5 retained modules are
-  now available upstream but stay frozen until the separate migration PR.
-  Prior pins: `sg-v2.1.1` (`44deada9…`, patch on `sg-v2.1.0`: RingMeter HUD
+- **Pinned sg:** `sg-v2.3.0` (`eaa9a6746e241d6dd32e055e3b82da3f87d625b0`,
+  annotated tag `053c2298…`, published 2026-12-23T13:29:33Z; additive minor on
+  `sg-v2.2.0`: runtime pin nsh 0.11.0 (`02c8f4f`), `GradientText` +
+  `gradientTextStyle`, `TurnStatus`/`Reasoning` shimmer, native TitleBar
+  height snapshot (issue #141 / PR #144), Batch 3 a11y/state-matrix tests;
+  theme sha unchanged; no breaking API), latest released upstream
+  too (see `s3-b0-retained-upstream-register.md`). Prior pins: `sg-v2.2.0`
+  (`731782b0…`, additive minor on `sg-v2.1.1`: `SmallWindow` layout #133 +
+  consumer components issue #135/PR #136 — Item family, Listbox, Status,
+  PasswordInput, PageHeader, InputGroup inline orientation,
+  MenuSectionHeading), `sg-v2.1.1` (`44deada9…`, patch on `sg-v2.1.0`: RingMeter HUD
   primitive #109/#128 + Windows framed Mica demo fix #129/#130), `sg-v2.1.0`
   (`a5e55c8d…`, additive on the breaking `sg-v2.0.0` shell unification),
   `sg-v1.11.1` (`fa024ff6…`) and `sg-v1.10.1` (`825d6e92…`); the B0 baseline

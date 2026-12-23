@@ -19,19 +19,19 @@ case "$out" in
   *) out="$root/$out" ;;
 esac
 
-# nsh 0.10 builds the official nsh-extra module (speech) from Rust/wasm: use the
+# nsh 0.11 builds the official nsh-extra module (speech) from Rust/wasm: use the
 # rustup toolchain and its llvm-ar, and fail early with the install commands when
 # wasm-bindgen is missing.
 if [ -x "$HOME/.cargo/bin/cargo" ]; then PATH="$HOME/.cargo/bin:$PATH"; fi
 if ! command -v nsh >/dev/null 2>&1; then
-  echo "package-web: nsh 0.10.x is required" >&2
+  echo "package-web: nsh 0.11.x is required" >&2
   exit 1
 fi
 nsh_version="$(nsh --version 2>/dev/null | awk '{print $2}')"
 case "$nsh_version" in
-  0.10.*) ;;
+  0.11.*) ;;
   *)
-    echo "package-web: nsh 0.10.x is required (found ${nsh_version:-unknown})" >&2
+    echo "package-web: nsh 0.11.x is required (found ${nsh_version:-unknown})" >&2
     exit 1
     ;;
 esac
@@ -42,7 +42,7 @@ fi
 if ! command -v wasm-bindgen >/dev/null 2>&1; then
   echo "package-web: wasm-bindgen is required (nsh-extra web runtime):" >&2
   echo "  rustup target add wasm32-unknown-unknown && rustup component add llvm-tools" >&2
-  echo "  cargo install wasm-bindgen-cli --version 0.2.129 --locked" >&2
+  echo "  cargo install wasm-bindgen-cli --version 0.2.130 --locked" >&2
   exit 1
 fi
 (cd "$root/web" && nsh package --target web -o "$out")

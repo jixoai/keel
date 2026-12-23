@@ -1,7 +1,7 @@
 // How the native test files tell a real macOS native target from a TUI or
 // headless run (issue #207).
 //
-// nsh 0.10.0 does NOT expose `nsh test --target` to the test file: the file
+// nsh 0.11.0 does NOT expose `nsh test --target` to the test file: the file
 // always executes in the headless engine (`platform.os === "ios"`,
 // `host.available() === false`) and `nsh/test` exports no target. The app the
 // file opens does expose target facts, though: `platform.idiom` is

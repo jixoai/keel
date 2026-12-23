@@ -3,7 +3,10 @@
 Applies to every migrated kit component and its tests/harnesses. The B0
 snapshot below was verified against the then-pinned `sg-v1.8.1` (`312ad02`)
 its `src/sg/**` and its TUI a11y tree (no paint added). The current pin is
-**`sg-v2.2.0`** (`731782b0…`, additive minor on `sg-v2.1.1`: `SmallWindow` +
+**`sg-v2.3.0`** (`eaa9a674…`, additive minor on `sg-v2.2.0`:
+`GradientText`/`gradientTextStyle`, TitleBar height snapshot #141, a11y
+coverage; theme sha unchanged; runtime nsh 0.11.0; prior pin `sg-v2.2.0`
+`731782b0…`, additive minor on `sg-v2.1.1`: `SmallWindow` +
 consumer components issue #135: `Item`/`ItemGroup`/`ItemSeparator`, `Listbox`,
 `Status`, `PasswordInput`, `PageHeader`, `InputGroup` inline orientation,
 `MenuSectionHeading`; theme sha unchanged; nsh 0.10.1 unchanged; no breaking

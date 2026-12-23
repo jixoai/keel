@@ -11,7 +11,7 @@
 // Script-generated, never hand-written. Build both states first (a separate
 // worktree at the pre-batch `cd26376d` is the "before"):
 //
-//   cd web && PATH="<wasm-bindgen 0.2.129 dir>:<rust llvm-ar dir>:$PATH" \
+//   cd web && PATH="<wasm-bindgen 0.2.130 dir>:<rust llvm-ar dir>:$PATH" \
 //     nsh package --target web -o /tmp/keel-motion-after-app
 //   (cd <worktree-at-cd26376d>/web && PATH=… nsh package --target web \
 //     -o /tmp/keel-motion-before-app)

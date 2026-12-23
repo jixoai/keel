@@ -882,3 +882,30 @@ in this change. Historical entries (B0/planning snapshots on `sg-v1.8.1`/
   partition unchanged consumed=40/migrating=2/retained=5/waiting=0); no new
   evidence dir (theme unchanged, no product visual change). Not merged;
   independent review follows.
+
+- [x] X.13 `sg-v2.3.0` + nsh 0.11.0 dependency bump (separate PR
+  `chore/sg-v2.3.0-bump`, 2026-12-23, on `origin/main` `fa8cca5db`): pinned the
+  released tag `sg-v2.3.0` (annotated tag object
+  `053c229876fcda17df902060a3dae86a2f458d42`, `git cat-file -t` = tag → commit
+  `eaa9a6746e241d6dd32e055e3b82da3f87d625b0`; GitHub release `Solid Glass
+  v2.3.0` published 2026-12-23T13:29:33Z with 3 assets) from `sg-v2.2.0`
+  (`731782b0…`); upstream `main` is the same commit (0 post-tag commits).
+  Upstream 17 commits / 116 files (+4577/−331), no `D` rows: runtime pin nsh
+  0.11.0 (`02c8f4f`, nsh-extra 0.11.0 checksum `sha256-be71f8d9…`),
+  `GradientText` + `gradientTextStyle` (`kit/base.tsx`; tones brand/signal/
+  foreground/shimmer), `TurnStatus`/`Reasoning` shimmer, native TitleBar
+  height snapshot (issue #141 / PR #144), Batch 3 a11y/state-matrix tests;
+  catalog 271 components / 35 modules / 133 Preview / 523 tests in 58 files.
+  Theme sha unchanged (`75ee5453…`); no breaking/renamed export (only
+  `SG_VERSION` value); Keel call sites unchanged; `web/nsh.json`,
+  `web/kit/nsh.json`, both `nsh.lock` files, CI/release `setup-nsh` v0.11.0
+  + assertions + cache keys + `NSH_VERSION`, packaging gates and `web/README`
+  / `docs/WEBUI.md` nsh current-pin text updated. Version refs -> `sg-v2.3.0`:
+  NOTICE, PRODUCT-DESIGN, README, smoke `SG_VERSION=2.3.0` + `GradientText`/
+  `gradientTextStyle`/shimmer assertions, `scripts/kit-disposition.mjs` pin
+  wording, kit comment current-pin wording, OpenSpec current-pin text;
+  compatibility inventory `design.md` §9.9.3. No component migrated; no new
+  evidence dir (theme unchanged). `native-header.test.tsx` (`--target macos`)
+  is green at this pin (1/1, 13.2 s) — #603's upstream blocker is resolved
+  (issue stays open for MainAgent record; PR cites `Refs #603`). Not merged;
+  independent review follows.

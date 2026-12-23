@@ -2,6 +2,11 @@
 
 > 立项：2026-12-23。Issue：jixoai/keel#603（Owner 原生 macOS 实测：顶部右上角按钮全部无法工作）。
 > 基线：`origin/main` @ `4c127d8d9`（分支自 `4b2d5efcb` 切出，rebase 到最新 main；evidence 日志在 rebase 前的分支提交 `65b90831e` 采集，见 `evidence/README.md`）。
+>
+> **状态更新（2026-12-23）：** 上游修复已随 `sg-v2.3.0`（#141 / PR #144）与 nsh 0.11.0
+> 交付；`chore/sg-v2.3.0-bump` 把 pin 升到 `sg-v2.3.0` 后，`nsh test --target macos
+> src/screens/native-header.test.tsx` 通过（1/1，13.2 s）。#603 的上游阻塞已解除；
+> 本 change 保留为原生测试与根因证据记录，issue 关闭由 MainAgent 处理。
 
 ## Why
 

@@ -1,7 +1,13 @@
 # Evidence — keel-native-header-actions (#603)
 
-Pinned environment: nsh 0.10.1 (`b799cb0`), `third_party/nsh-solid-glass` `sg-v2.2.0`
-(`731782b`).
+Pinned environment at capture: nsh 0.10.1 (`b799cb0`), `third_party/nsh-solid-glass`
+`sg-v2.2.0` (`731782b`). **Resolution (2026-12-23):** `sg-v2.3.0` (`eaa9a67`) + nsh
+0.11.0 (`02c8f4f`) ship the upstream fix (sg#141 / PR #144); on the
+`chore/sg-v2.3.0-bump` pin the same command is green (`exit 0`, `1 passed, 0 failed`,
+test line 13.2 s, log 15.7 s). The committed PNGs/logs belong to the red/green
+evidence run at `sg-v2.2.0`; the resolution run re-captured the six panel screenshots
+byte-differently (`2048×...` window state) and those were not committed here (the
+test rewrites these files in place, so a native run on the new pin dirties them).
 
 Provenance: branch `fix/603-header-buttons` was cut from `origin/main` `4b2d5efcb`.
 The command logs below were captured on branch commit `65b90831e` (pre-rebase; the

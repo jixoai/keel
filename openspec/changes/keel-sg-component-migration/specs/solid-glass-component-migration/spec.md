@@ -4,11 +4,12 @@
 
 Define S3 of Keel's Solid Glass adoption: migrate the remaining kit components
 that have a pinned-sg counterpart as-is in independent reviewable batches,
-keep the retained interfaces explicit (**5 retained** on the pinned
-`sg-v2.2.0`; the `sg-v1.10.1` bump dropped `nav-stack`; B0's `sg-v1.8.1`
-snapshot had 6; `sg-v2.1.0`/`sg-v2.1.1` added no retained item; **`sg-v2.2.0`
-ships all 5 retained counterparts, issue #135 — available upstream, still
-retained/frozen until the separate migration PR**; plus
+keep the retained interfaces explicit (**5 retained** historically; the
+`sg-v1.10.1` bump dropped `nav-stack`; B0's `sg-v1.8.1` snapshot had 6;
+`sg-v2.1.0`/`sg-v2.1.1` added no retained item; **`sg-v2.2.0` shipped all 5
+retained counterparts, issue #135 — migrated in the separate
+`keel-sg-retained-migration` PR #611; on the current `sg-v2.3.0` pin
+disposition is consumed=46/migrating=1/retained=0/waiting=0**; plus
 published/consumable `toolbar`), and record the upstream
 contribution path without changing upstream. Planning rows written against
 `sg-v1.7.0` and B0 snapshots on `sg-v1.8.1` are the historical decision record;
@@ -19,14 +20,18 @@ not migrated in the bump). The `sg-v2.1.1` patch bump (2026-12-23,
 `design.md` §9.9.1) carried that surface unchanged: theme sha unchanged, no
 breaking API, RingMeter HUD primitive added (not a retained/migration item),
 Windows framed Mica demo fix (demo-only), 5 retained unchanged. The
-`sg-v2.2.0` additive minor bump (2026-12-23, `design.md` §9.9.2) adds the
+`sg-v2.2.0` additive minor bump (2026-12-23, `design.md` §9.9.2) added the
 `SmallWindow` layout (PR #133), the consumer components (issue #135 / PR
 #136: `Item`/`ItemGroup`/`ItemSeparator`, `Listbox`, `Status`,
 `PasswordInput`, `PageHeader`), `InputGroup` inline orientation and
 `MenuSectionHeading`; theme sha unchanged, nsh 0.10.1 unchanged, no breaking
-API; the 5 retained modules are now available upstream but stay frozen on
-their local implementations until the separate migration PR (no component
-migrated in the bump; disposition partition unchanged).
+API; the 5 retained modules were migrated in the separate
+`keel-sg-retained-migration` PR (#611). The `sg-v2.3.0` additive minor bump
+(2026-12-23, `design.md` §9.9.3) moves the runtime pin to nsh 0.11.0 and
+adds `GradientText` + `gradientTextStyle`, `TurnStatus`/`Reasoning` shimmer,
+the native TitleBar height snapshot (issue #141 / PR #144) and Batch 3
+a11y/state-matrix tests; theme sha unchanged, no breaking API, no migration
+content change; disposition consumed=46/migrating=1/retained=0/waiting=0.
 Refs #528, #485, #519.
 
 ## ADDED Requirements
@@ -35,10 +40,9 @@ Refs #528, #485, #519.
 
 The change MUST record the 47-component inventory as 8 already consuming sg,
 32 to migrate, 5 retained on the pinned `sg-v2.2.0`, and `toolbar`
-published/consumable. The 32 MUST cover every component Keel self-maintains
-while the pinned sg exports a counterpart; the 5 retained MUST stay frozen
-until a separate migration PR (their counterparts are available upstream on
-`sg-v2.2.0`, issue #135).
+published/consumable. The 5 retained counterparts are available upstream on
+`sg-v2.2.0` (issue #135) and were migrated in PR #611 (current `sg-v2.3.0`
+disposition: consumed=46/migrating=1/retained=0/waiting=0).
 
 #### Scenario: the 47-module split is verified
 

@@ -20,6 +20,7 @@ import {
   hudSurface,
   Editor,
   EmojiPicker,
+  GradientText,
   InputGroup,
   ItemGroup,
   Listbox,
@@ -38,8 +39,10 @@ import {
   SG_VERSION,
   SmallWindow,
   SplitView,
+  Reasoning,
   Status,
   TextView,
+  TurnStatus,
   TitleBar,
   Toolbar,
   UnifiedShell,
@@ -98,6 +101,10 @@ function SolidGlassSmoke() {
         <Text>{`pageHeader=${typeof PageHeader}`}</Text>
         <Text>{`menuSectionHeading=${typeof MenuSectionHeading}`}</Text>
         <Text>{`inputGroup=${typeof InputGroup}`}</Text>
+        <GradientText testID="gradient-text" label="Gradient smoke" tone="brand" fontSize={18} />
+        <Text>{`gradientText=${typeof GradientText}`}</Text>
+        <TurnStatus testID="turn-status" label="smoke turn" />
+        <Reasoning testID="reasoning-stream" streaming title="smoke reasoning" />
       </View>
     </Panel>
   );

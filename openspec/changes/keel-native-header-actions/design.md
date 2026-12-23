@@ -53,11 +53,25 @@ TitleBar (nsh/base, Rust component host)
   六张面板截图）。
 - 不改 `third_party/nsh-solid-glass` / `web/nsh.json` / `web/nsh.lock` / 产品代码。
 
+## 上游修复与当前 pin（2026-12-23 更新）
+
+- 上游修复已随 **`sg-v2.3.0`**（annotated tag `053c2298…` → commit `eaa9a674…`，
+  2026-12-23T13:29:33Z 发布；issue #141 / PR #144：三个 shell 与 kit `TitleBar` 在
+  mount 时一次性快照原生标题栏高度 `barHeightInitial`）与运行时 **nsh 0.11.0**
+  （`02c8f4f`）交付。Keel 的 `chore/sg-v2.3.0-bump`（`Refs #603`，不 Closes）把 pin
+  升到 `sg-v2.3.0` 并验证：`KEEL_AGENT_URL=http://127.0.0.1:13750 nsh test --target
+  macos src/screens/native-header.test.tsx` → `exit 0`，`1 passed, 0 failed`
+  （测试行 13.2 s，日志 15.7 s）。#603 的上游阻塞在本 pin 已解除；issue 是否关闭
+  由 MainAgent 记录。
+- 快照方案的权衡（上游已采用）：mount 后系统标题栏 area/安全区变化（macOS 全屏、
+  旋转）不再跟随 shell 自身高度；运行时 `TitleBar` 仍重排自身控件内边距。上游
+  appearance-toggle quirk 仍记为后续项。
+
 ## 风险 / 未覆盖
 
-- 当前 pinned sg (`sg-v2.2.0`) + nsh 0.10.1 下该测试是**红的**（真实反映 #603）；
-  这不是回归，是上游未修复的事实。CI 不跑 `--target macos`（#199），因此不会
-  把 main 变红。
+- 旧 pin（`sg-v2.2.0` + nsh 0.10.1）下该测试是**红的**（真实反映 #603）；这不是
+  回归，是上游当时未修复的事实。当前 pin（`sg-v2.3.0` + nsh 0.11.0）下已转绿。
+  CI 不跑 `--target macos`（#199），因此不会把 main 变红。
 - 快照 workaround 的语义：全屏切入/切出时系统标题栏 area 变化不再跟随；上游
   修复后应采用完整方案而非快照。
 - Windows：`WindowCaptionControls` 仅在 `appWindowControls().shown`（Windows
