@@ -861,43 +861,26 @@ function staticAudit() {
   };
 }
 
-function coverageFor(file, matrixScreenIds) {
-  const date = "2026-12-22";
-  const registrant = "wedge1";
+function coverageFor(file) {
+  const date = "2026-12-23";
+  const registrant = "salmon589";
   const visual = (screens, note) => ({ kind: "visual", screens, exemptionType: null, proof: "before/after screenshot pairs under shots/{before,after}/matrix or /special for the listed workspace screen/state", registrant, date, note });
   const exempt = (type, proof, note) => ({ kind: "exempt", screens: [], exemptionType: type, proof, registrant, date, note });
   const evidenceRel = path.relative(REPO, HERE).split(path.sep).join("/");
-  const workspaceScreens = [...matrixScreenIds, "pane-restore", "pane-autocollapse-open", "pane-autocollapse-closed", "draft-390", "employee", "permission", "long-history", "more-390", "collapsed"];
 
-  if (/\.(test|spec)\.(ts|tsx)$/.test(file) || /\.harness\.tsx$/.test(file)) {
-    return exempt(1, `test path: ${file}; executed by web/TUI suites and the CI shards`, "Test/harness change; no product pixel surface.");
+  if (/\\.(test|spec)\\.(ts|tsx)$/.test(file) || /\\.harness\\.tsx$/.test(file)) {
+    return exempt(1, `test path: ${file}; executed by the TUI suite and/or the CI --target web step (workspace-s2c / conversation / app-shell-s2a / kit-imports.test.mjs)`, "Test/harness change; no product pixel surface.");
   }
-  if (file === `${evidenceRel}/capture.mjs`) return exempt(1, `node ${evidenceRel}/capture.mjs (this generator); report.json/report.html/shots are its output`, "Evidence generator/tool, not product UI.");
-  if (file.startsWith("openspec/")) return exempt(1, "openspec validate keel-s2-sg-shell --strict; base app-shell/pane-resize/ui-kit workspace clauses updated", "Documentation/spec change; no product pixels.");
-  if (/\.(md|json)$/.test(file) || file.startsWith("scripts/") || file.startsWith("web/scripts/")) {
-    return exempt(1, `documentation/config/tool path: ${file}; gates and registry freshness pass`, "Documentation, configuration or evidence tooling; no product pixel surface.");
-  }
-  if (file === "web/src/ui/kit/layout/workspace-shell.tsx" || file === "web/src/ui/kit/layout/sidebar.tsx") {
-    return exempt(3, `Deleted ${file}; static audit proves the file is absent and no manifest/preview/registry/test reference remains`, "Deleted source is unreachable from the product.");
-  }
-  if (file === "web/src/ui/kit/layout/sidebar-collapse-affordance.fixture.tsx" || file === "web/src/ui/kit/layout/sidebar-collapse-affordance.test.tsx") {
-    return exempt(3, "Deleted preview fixture/test for the removed collapse strip; no product import remains", "Deleted preview-only fixture has no product pixel surface.");
-  }
-  if (file === "web/src/screens/session-list.tsx" || file === "web/src/screens/conversation.tsx") {
-    return exempt(2, `git diff ${diffBaseCommit}..${codeCommit} -- ${file} contains comment-only changes; the product code is unchanged`, "Comment-only change with diff proof.");
-  }
-  if (file === "web/App.tsx") return visual(["workspace-chat-pane", "workspace-chat", "workspace-sessions"], "App mounts the content page in NativeShell fill and fills title/subtitle/toolbarLeading/headerActions; the old content header row is gone.");
-  if (file === "web/src/screens/workspace-columns.tsx") return visual(["workspace-chat", "workspace-chat-pane", "workspace-sessions"], "New content-only columns: WorkNavigation + main + optional SessionStatusPane with the kept resizable utility; no shell chrome.");
-  if (file === "web/src/ui/kit/layout/resizable-pane.tsx") return visual(["workspace-chat", "pane-restore", "pane-autocollapse-open"], "Surviving width policy: list/pane clamps, persistence and the right-pane <480 auto-collapse.");
-  if (file === "web/src/ui/kit/layout/index.ts") return visual(["workspace-chat", "workspace-sessions"], "Barrel removes WorkspaceShell/Sidebar/SidePane exports and exports the surviving content policy.");
-  if (file === "web/src/screens/model-picker.tsx") return visual(["workspace-chat"], "Removed the unused compact model-facts line; the single column's model fact is NativeShell's subtitle and the chip remains.");
-  if (file === "web/src/screens/messages.tsx") return visual(["workspace-chat", "workspace-chat-pane"], "Approval recommended badge ink follows the primary CTA surface (default variant); contrast in both appearances.");
-  if (file === "web/src/screens/books/bots.tsx") return visual(["employee"], "Employee-detail header no longer repeats the Bot name under the NativeShell toolbar title.");
+  if (file === `${evidenceRel}/capture.mjs`) return exempt(1, `node ${evidenceRel}/capture.mjs (this generator); report.json/report.html/coverage.json/shots/tui.txt are its output`, "Evidence generator/tool, not product UI.");
   if (file === ".github/workflows/ci.yml") return exempt(1, "CI wiring only: workspace-s2c.web.test.tsx runs under --target web in web-extras; kit-imports.test.mjs runs in the gates job", "CI configuration; no product pixel surface.");
   if (file === "scripts/kit-gate.sh") return exempt(1, "Kit gate wiring only: kit-imports-marker step runs scripts/kit-imports.test.mjs", "Gate configuration; no product pixel surface.");
-  if (["web/kit/kit-manifest.tsx", "web/kit/kit-registry.generated.tsx", "web/kit/preview/preview-manifest.tsx", "web/kit/preview/components-canvas.tsx", "web/kit/preview/pages-coverage.generated.ts"].includes(file)) {
-    return exempt(1, `kit config/registry path: ${file}; node web/kit/gen-registry.mjs --check and the kit suite pass; workspace pixels are covered by the visual rows`, "Kit gallery/registry/configuration metadata, not a product screen.");
+  if (file.startsWith("scripts/")) return exempt(1, `evidence/gate tool path: ${file}; SUPERSEDED fail-loud preflight (or the marker pin) verified by node --check and --self-test`, "Tooling/script change; no product pixel surface.");
+  if (/\\.(md|json)$/.test(file) || file.startsWith("openspec/")) {
+    return exempt(1, `documentation/config path: ${file}; openspec validate and the evidence template check pass`, "Documentation/configuration; no product pixel surface.");
   }
+  if (file === "web/App.tsx") return visual(["permission", "workspace-chat-pane", "workspace-chat", "workspace-sessions"], "Desktop session.read permission face is the designed kit Empty (icon, title, description, session.read key, retry action) inside the NativeShell fill main column.");
+  if (file === "web/src/screens/messages.tsx") return visual(["workspace-chat", "workspace-chat-pane"], "Approval recommended 「推荐」 badge ink follows the primary CTA surface (default variant); 17.34:1 light / 15.71:1 dark, pinned by conversation.tui.test.tsx.");
+  if (file === "web/src/screens/books/bots.tsx") return visual(["employee"], "Employee-detail header no longer repeats the Bot name under the NativeShell toolbar title.");
   return { kind: "uncovered", screens: [], exemptionType: null, proof: "", registrant, date, note: "UNCOVERED" };
 }
 
@@ -1021,14 +1004,31 @@ async function main() {
         note(`${label}: subtitle carries the ${capture.viewport === "390" ? "model line" : "run-state word"}`, subtitleOk, `subtitle=${JSON.stringify(facts.shellSubtitle)} expected=${capture.viewport === "390" ? modelText : waiting}`);
       }
     } else {
-      note(`${label}: before build used the old workspace shell/header`, facts.hasOldShellRoot || facts.hasOldWorkspaceHeader, `shell=${facts.hasOldShellRoot} header=${facts.hasOldWorkspaceHeader}`);
+      // Before = this PR's base (origin/main; S2-C is already merged), so the
+      // base build also carries NativeShell's fill page and the content columns.
+      note(`${label}: base build carries NativeShell fill content`, facts.hasNativeShell && facts.hasNativeFill && !facts.hasNativeScroll && !facts.hasOldShellRoot && !facts.hasOldWorkspaceHeader, `shell=${facts.hasNativeShell} fill=${facts.hasNativeFill} scroll=${facts.hasNativeScroll} oldShell=${facts.hasOldShellRoot} oldHeader=${facts.hasOldWorkspaceHeader}`);
     }
   }
 
-  for (const capture of captures.filter((entry) => entry.phase === "after")) {
+  // This PR's matrix change is the approval 「推荐」 badge ink (messages.tsx):
+  // the conversation screens that show the approval card differ; the session
+  // list and any screen without the card are identical to the base and are
+  // disclosed rather than claimed as changed.
+  const matrixPairs = captures.filter((entry) => entry.phase === "after").map((capture) => {
     const before = byKey.get(`before/${capture.screen}/${capture.viewport}/${capture.theme}/${capture.locale}`);
-    note(`${capture.screen}/${capture.viewport}/${capture.theme}/${capture.locale}: before and after differ`, before ? before.sha256 !== capture.sha256 : false, before ? `${before.sha256.slice(0, 12)} != ${capture.sha256.slice(0, 12)}` : "missing before");
-  }
+    return { capture, before, differs: !!before && before.sha256 !== capture.sha256 };
+  });
+  const matrixDiffering = matrixPairs.filter((pair) => pair.differs);
+  const approvalScreen = (pair) => pair.capture.screen === "workspace-chat" || pair.capture.screen === "workspace-chat-pane";
+  note(
+    "matrix differing pairs are the approval-card screens (recommended badge ink); session-list pairs are identical to base",
+    matrixDiffering.length > 0 &&
+      matrixDiffering.length < matrixPairs.length &&
+      matrixDiffering.every(approvalScreen) &&
+      matrixPairs.filter((pair) => pair.capture.screen === "workspace-sessions").every((pair) => pair.before && !pair.differs) &&
+      matrixPairs.every((pair) => !!pair.before),
+    `${matrixDiffering.length}/${matrixPairs.length} matrix pairs differ: ${matrixDiffering.map((pair) => `${pair.capture.screen}/${pair.capture.viewport}/${pair.capture.theme}/${pair.capture.locale}`).join(", ")}; identical=${matrixPairs.length - matrixDiffering.length}`,
+  );
   for (const capture of captures.filter((entry) => entry.phase === "after" && entry.theme === "light")) {
     const dark = byKey.get(`after/${capture.screen}/${capture.viewport}/dark/${capture.locale}`);
     note(`${capture.screen}/${capture.viewport}/${capture.locale}: light and dark differ`, dark && dark.sha256 !== capture.sha256 && capture.averageLuminance > dark.averageLuminance + 0.12, dark ? `light=${capture.averageLuminance} dark=${dark.averageLuminance}` : "missing dark");
@@ -1040,7 +1040,7 @@ async function main() {
     if (entry.id === "pane-restore") {
       if (entry.phase === "after") {
         note(`${label}: stored right-pane width restores (300px)`, facts.hasWorkspaceSidePane && facts.sidePaneRect && Math.abs(facts.sidePaneRect.width - 300) <= 3, `rect=${JSON.stringify(facts.sidePaneRect)} stored=${facts.storedPaneWidth}`);
-      } else note(`${label}: before also restores the stored width`, facts.hasWorkspaceSidePane || facts.hasOldShellRoot, `pane=${facts.hasWorkspaceSidePane} shell=${facts.hasOldShellRoot}`);
+      } else note(`${label}: base also restores the stored width`, facts.hasWorkspaceSidePane, `pane=${facts.hasWorkspaceSidePane}`);
     }
     if (entry.id === "pane-autocollapse-open") note(`${label}: pane open before the shrink`, facts.hasWorkspaceSidePane && facts.hasSessionStatusPane, `pane=${facts.hasWorkspaceSidePane}`);
     if (entry.id === "pane-autocollapse-closed") note(`${label}: content policy closed the pane below 480`, !facts.hasWorkspaceSidePane && facts.hasWorkspaceMain && facts.hasConversationList, `pane=${facts.hasWorkspaceSidePane} main=${facts.hasWorkspaceMain} list=${facts.hasConversationList}`);
@@ -1056,7 +1056,7 @@ async function main() {
       if (entry.phase === "after") {
         note(`${label}: no old content header on the detail face`, !facts.hasOldWorkspaceHeader && !facts.hasHeaderActions, `header=${facts.hasOldWorkspaceHeader} actions=${facts.hasHeaderActions}`);
         note(`${label}: Bot name is not duplicated in the detail header`, !facts.botPageHeaderHasName, `duplicated=${facts.botPageHeaderHasName}`);
-      }
+      } else note(`${label}: base still repeats the Bot name in the detail header`, facts.botPageHeaderHasName, `duplicated=${facts.botPageHeaderHasName}`);
     }
     if (entry.id === "permission") {
       // The designed face is the marker, not a caption in the roster: a
@@ -1068,7 +1068,7 @@ async function main() {
         // S2-C review P2: the desktop face is the designed kit Empty, not one
         // centered sentence — lock icon, heading, description, key and retry.
         note(`${label}: permission face has icon, title, description, key and retry`, facts.hasPermissionIcon && facts.hasPermissionRetry && facts.permissionText.includes("暂无访问权限") && facts.permissionText.includes("然后重试") && facts.permissionText.includes("session.read"), `icon=${facts.hasPermissionIcon} retry=${facts.hasPermissionRetry} text=${JSON.stringify((facts.permissionText || "").slice(0, 120))}`);
-      }
+      } else note(`${label}: base permission face is the sentence-only face (no icon/retry)`, facts.hasPermissionFace && !facts.hasPermissionIcon && !facts.hasPermissionRetry, `icon=${facts.hasPermissionIcon} retry=${facts.hasPermissionRetry}`);
     }
     if (entry.id === "long-history") {
       note(`${label}: long-history viewport is below the toolbar`, facts.viewportRect && facts.toolbarRect && facts.viewportRect.y >= facts.toolbarRect.bottom - 1, `toolbar=${facts.toolbarRect?.bottom} viewport=${facts.viewportRect?.y}`);
@@ -1083,12 +1083,20 @@ async function main() {
       if (entry.phase === "after") {
         note(`${label}: stored collapsed preference hides only the primary sidebar`, !facts.hasNativeSidebar && facts.hasWorkspaceContent && facts.hasWorkspaceSplit, `sidebar=${facts.hasNativeSidebar} content=${facts.hasWorkspaceContent} split=${facts.hasWorkspaceSplit}`);
         note(`${label}: collapsed view has no old shell chrome or overflow`, !facts.hasOldWorkspaceHeader && !facts.hasOldCollapseStrip && !facts.overflowsX, `header=${facts.hasOldWorkspaceHeader} strip=${facts.hasOldCollapseStrip} overflowsX=${facts.overflowsX}`);
-      } else note(`${label}: before collapsed view used the old shell`, facts.hasOldShellRoot && !facts.overflowsX, `shell=${facts.hasOldShellRoot}`);
+      } else note(`${label}: base collapsed view also uses NativeShell with no old shell`, !facts.hasNativeSidebar && facts.hasWorkspaceContent && !facts.hasOldShellRoot && !facts.overflowsX, `sidebar=${facts.hasNativeSidebar} content=${facts.hasWorkspaceContent} oldShell=${facts.hasOldShellRoot} overflowsX=${facts.overflowsX}`);
     }
   }
   note("special scenarios cover pane width/restore/auto-collapse, draft, employee, permission, long history, More and collapsed rail",
     ["pane-restore", "pane-autocollapse-open", "pane-autocollapse-closed", "draft-390", "employee", "permission", "long-history", "more-390", "collapsed"].every((id) => specials.some((entry) => entry.id === id)),
     `specials=${specials.length}`);
+
+  // The two specials this PR visibly changes must differ from base: the
+  // desktop permission face (App.tsx) and the employee-detail title (bots.tsx).
+  for (const id of ["permission", "employee"]) {
+    const after = specials.find((entry) => entry.phase === "after" && entry.id === id);
+    const before = specials.find((entry) => entry.phase === "before" && entry.id === id);
+    note(`special ${id}: before and after differ (PR visible change)`, !!before && !!after && before.sha256 !== after.sha256, before && after ? `${before.sha256.slice(0, 12)} != ${after.sha256.slice(0, 12)}` : "missing capture");
+  }
 
   // After captures with identical pixels: only the disclosed matrix/special
   // alias is allowed (the pane-autocollapse-open special is the same state as
@@ -1112,7 +1120,7 @@ async function main() {
     .filter((file) => !file.startsWith(evidenceRel));
   const changed = changedAll;
   const matrixScreenIds = SCREENS.map((screen) => screen.id);
-  const changedFiles = changed.map((file) => ({ path: file, ...coverageFor(file, matrixScreenIds) }));
+  const changedFiles = changed.map((file) => ({ path: file, ...coverageFor(file) }));
   const uncovered = changedFiles.filter((entry) => entry.kind === "uncovered").map((entry) => entry.path);
   note("changed files covered (UNCOVERED=0)", uncovered.length === 0, uncovered.length ? uncovered.join(", ") : "0 uncovered");
   const dirtyAtCapture = gitTrackedDirty();
