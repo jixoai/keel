@@ -42,7 +42,7 @@ Recovery is a normal claim path, not a special mode
 | Was this input already answered? | the **consumption fact**: a completed assistant message's `inputSeqs` | `internal/agent/runner.go:789` |
 | Did the dead attempt answer only partially? | unresolved tool calls after the newest assistant message | `internal/agent/runner.go:915` |
 | Must this exact answer be written twice? | no — the **generation id** is derived from the log, so a retried answer dedupes | `internal/agent/runner.go:707` |
-| Did input arrive while the attempt was running? | `FinishRequest.ReadThrough` re-queues everything above the watermark | `internal/agent/worker.go:402` |
+| Did input arrive while the attempt was running? | `FinishRequest.ReadThrough` re-queues everything above the watermark | `internal/agent/worker.go:414` |
 
 ### At-least-once tools
 
@@ -60,7 +60,7 @@ deliberate product contract — the framework never pretends to be exactly-once:
 A process that shuts down *while executing* does not settle the run as failed;
 it **gives the claim back** (`Release`), so the next process claims the run
 immediately and the tenant's admission slot is returned instead of leaking
-(`internal/agent/worker.go:368`, `internal/kernel/lease.go:112`).
+(`internal/agent/worker.go:380`, `internal/kernel/lease.go:112`).
 
 ### Retrying input by hand
 

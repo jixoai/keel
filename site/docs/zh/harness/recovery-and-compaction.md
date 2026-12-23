@@ -33,7 +33,7 @@ at-least-once 契约与推导式 generation id，存在的意义就是让「缺�
 | 这条输入是否已被回答？ | **消费事实**：完成态 assistant 消息的 `inputSeqs` | `internal/agent/runner.go:789` |
 | 死掉的 attempt 是否只答了一半？ | 最新 assistant 消息之后未解析的工具调用 | `internal/agent/runner.go:915` |
 | 同一条答案会不会被写两次？ | 不会——**generation id** 从日志推导，重试答案自动去重 | `internal/agent/runner.go:707` |
-| attempt 运行期间有输入到达吗？ | `FinishRequest.ReadThrough` 让水位之上的一切重新入队 | `internal/agent/worker.go:402` |
+| attempt 运行期间有输入到达吗？ | `FinishRequest.ReadThrough` 让水位之上的一切重新入队 | `internal/agent/worker.go:414` |
 
 ### 工具是 at-least-once
 
@@ -47,7 +47,7 @@ at-least-once 契约与推导式 generation id，存在的意义就是让「缺�
 ### 干净关闭是另一回事
 
 执行中途关闭的进程不会把 run 结算为失败；它**把 claim 还回去**（`Release`），下一个进程立即
-领取该 run，租户准入槽位被归还而不是泄漏（`internal/agent/worker.go:368`、
+领取该 run，租户准入槽位被归还而不是泄漏（`internal/agent/worker.go:380`、
 `internal/kernel/lease.go:112`）。
 
 ### 手工重试输入
