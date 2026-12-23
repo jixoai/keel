@@ -498,7 +498,32 @@ test("TUI: 运行页——泳道、失败横条、默认失败检查器与图切
   expect(view.texts()).toContain("下发使命");
   await view.press("id:run-mode-lanes");
   await waitRun(view);
+  // Floating canvas page-surface audit (#602 slice 1): the object spine and
+  // the run inspector are inner columns under the transparent page; the card
+  // face shows through both while the hairlines stay the boundary.
+  expect(view.viewStyle("id:team-spine")?.backgroundColor ?? null).toBe(null);
+  expect(view.viewStyle("id:run-spine")?.backgroundColor ?? null).toBe(null);
+  expect(view.viewStyle("id:run-inspector")?.backgroundColor ?? null).toBe(null);
+  // The card itself is filled, and the inspector's action buttons keep theirs.
+  expect(view.viewStyle("id:native-canvas")?.backgroundColor ?? null).not.toBe(null);
+  expect(view.viewStyle("id:run-inspector-open")?.backgroundColor ?? null).not.toBe(null);
 });
+
+test("TUI: 运行页——390 的手机底栏用卡片页面面，不透明且与卡片同色", async () => {
+  const view = await app(390);
+  await view.press(mobileItem("teams"));
+  await view.waitFor("id:teams-head");
+  await view.press("label:打开团队 客服团队");
+  await view.waitFor("id:team-roster");
+  // 390 shows the team mobile bar; its opaque fill is the floating card face
+  // (pageSurface: background under the card tint), never a transparent bar
+  // over scrolling content.
+  expect(view.shows("id:team-mobile-bar")).toBe(true);
+  const bar = view.viewStyle("id:team-mobile-bar")?.backgroundColor ?? null;
+  const canvas = view.viewStyle("id:native-canvas")?.backgroundColor ?? null;
+  expect(bar).not.toBe(null);
+  expect(bar).toBe(canvas);
+}, 60_000);
 
 test("TUI: 团队页——启动后出现最近运行入口", async () => {
   const view = await app(1440);

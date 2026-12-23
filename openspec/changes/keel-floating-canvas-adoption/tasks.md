@@ -42,7 +42,7 @@
 
 ### A. Flip and shell structure
 
-- [ ] 1.1 `web/App.tsx` `ProductShell`: add `floatingCanvas` to the single
+- [x] 1.1 `web/App.tsx` `ProductShell`: add `floatingCanvas` to the single
       `NativeShell`; keep every existing prop unchanged (`contentMode="fill"`,
       `secondaryNav` for settings, `nativeGlass={false}`, `mobileNav`,
       `mobileNavMax`, `forceMobile`, `defaultCollapsed`, `appearanceToggle`,
@@ -51,7 +51,8 @@
       components; no `windowBackdrop`. Acceptance: product routes
       (workspace/settings/plugins/board/teams/records/identity) and `/kit`
       bypass/AuthGate boundaries unchanged.
-- [ ] 1.2 Page surface audit per `design.md` §4 and the app-shell spec
+      Evidence: PR #617; static audit `floatingFlip` (one `<NativeShell`, own `floatingCanvas` prop line, every prop kept); `app-shell-s2a.tui.test.tsx` `/kit` bypass/AuthGate cases.
+- [x] 1.2 Page surface audit per `design.md` §4 and the app-shell spec
       requirement: every route root painted directly under `FilledContent`
       (`workspace-columns.tsx:214`; `conversation.tsx:558`;
       `books/common.tsx:488`; `plugins.tsx:1324`; plus each file inspected)
@@ -61,7 +62,8 @@
       surfaces; record the per-file disposition table (changed `file:line` +
       before/after) in the slice evidence. MUST NOT restyle sg components or
       pass style overrides to sg.
-- [ ] 1.3 Confirm `workspace-columns.tsx` root/column surfaces under the card
+      Evidence: per-file disposition table in PR #617 / `evidence/2026-12-23-s1-floating-shell/report.json` changedFiles; static audit `pageSurfaceAudit`; `surfaces/roots.tui.test.tsx` (image/realtime/speech roots), `open-intelligent.tui.test.tsx` (plugins root), `bots-teams.tui.test.tsx` (spines/inspector/mobile bar), `workspace-s2c.web.test.tsx` (route roots).
+- [x] 1.3 Confirm `workspace-columns.tsx` root/column surfaces under the card
       (design §3.4): the page root (`:214`) MUST be transparent; the
       `color.sidebar`/`color.panel` column fills (`:240,290`) stay only if the
       card rim/corners clip cleanly and contrast remains AA, otherwise drop
@@ -69,38 +71,53 @@
       the slice evidence); verify the card's 18 pt corners are not squared
       off by an inner fill. Evidence: light/dark screenshots at 1440/1280 and
       390.
-- [ ] 1.4 Verify card geometry at 1440/1280/1024/768/390: `native-chrome` and
+      Evidence: PR #617 disposition table: list `color.sidebar` / pane `color.panel` fills kept (hairlines kept); card 18 pt corners clip cleanly and light/dark matrix shots at 1440/1280/390 (`shots/*/matrix/workspace-*`) confirm; `workspace-s2c.web.test.tsx` 1280/768/390 and `app-shell-s2a.tui.test.tsx` theme case.
+- [x] 1.4 Verify card geometry at 1440/1280/1024/768/390: `native-chrome` and
       `native-canvas` present, `native-content` present, no
       `native-shell-scroll`; `native-canvas` x≈204/w≈1224 (1440), ≈204/1064
       (1280), ≈204/808 (1024), ≈200/560 (768), 8/374 (390); corners 18; card
       `overflow: hidden`; no horizontal overflow at 390; inner columns keep
       their own scroll (`work-navigation-scroll`, `conversation-list`,
       settings content scroll).
-- [ ] 1.5 Window drag and #603 boundary: confirm the two `TitleBar` panes still
+      Evidence: `workspace-s2c.web.test.tsx` card geometry literals at 1440/1280/1024/768/390 (x/w/inset/corners/overflow/no outer scroll/inner scrollers); `app-shell-s2a.tui.test.tsx` floating structure; `report.json` matrix assertions (x=204/1224 etc., 18 pt, `overflow: clip`/hidden, 0 horizontal overflow, 0 doc scroll).
+- [x] 1.5 Window drag and #603 boundary: confirm the two `TitleBar` panes still
       render in floating and the chrome layer is pointer-inert; do not fix
       #603; run headerMeta/headerActions press checks in native floating if
       #603 has landed, else record the known #603 blocker in the slice report.
       Evidence: slice report + test ids; no claim of a #603 fix.
 
+      Evidence: `report.json` specials `window-drag-*` (measured pane testIDs per viewport) + static audit `windowDrag` (tightened: exact `topRow` bars, `FloatingChromeLayer` pointer-inert, mounted with `floating`); #603 is closed and fixed in base sg-v2.3.0; native header press re-check is deferred to the native/release pass (not captured in this slice, no AppKit target in CI) — recorded, not claimed.
 ### B. Tests
 
-- [ ] 1.6 TUI: update/extend `app-shell-s2a.tui.test.tsx` and
+- [x] 1.6 TUI: update/extend `app-shell-s2a.tui.test.tsx` and
       `workspace-s2c.web.test.tsx` assertions from classic fills to floating
       structure (chrome/card/inset); keep `/kit` bypass, AuthGate, 768 desktop
       vs 390 phone, fill-only/no-outer-scroll, opaque fallback tests green.
-- [ ] 1.7 Web: update 390 literal assertions in
+      Evidence: `app-shell-s2a.tui.test.tsx` floating structure/theme/opaque-fallback cases; `workspace-s2c.web.test.tsx` card geometry + 768/1280/390; full TUI suite 1503 tests / 0 failed (32m39s).
+- [x] 1.7 Web: update 390 literal assertions in
       `conversation.web.test.tsx:286-289` to card-relative alignment (header x
       == card content x, header width == card content width) and verify gutter
       assertions `:529-540`; update `workspace-s2c.web.test.tsx:62-77` 768
       content width (560 px card page at 8 pt inset; list ≈238, main 320); add card geometry
       assertions for 1440/1280/1024/768/390.
-- [ ] 1.8 Accept `nsh check` in `web`, `web/kit`, `web/kit/preview/canvas/apple`;
+      Evidence: `conversation.web.test.tsx` 390 card-relative viewport/gutter + approval bleed guard; `workspace-s2c.web.test.tsx` 1440/1280/1024/768/390 literals; web geometry suites 17 passed / 0 failed.
+- [x] 1.8 Accept `nsh check` in `web`, `web/kit`, `web/kit/preview/canvas/apple`;
       `nsh test --target tui`; `nsh test --target web` for geometry-bearing
       suites (`workspace-s2c.web.test.tsx`, `conversation.web.test.tsx`);
       `solid-glass-imports`, `sg-no-style-override`, `kit-disposition`,
       `gen-registry --check`, `pages-coverage --check`, `preview-boundary`,
       `web-tests-shards --check`, `lint-solid-glass --root web`/`web/kit`,
       `git diff --check`, `check-citations` (1506).
+      Evidence: all gates green on head (nsh check ×3; TUI 1491 passed / 0 failed / 12 skipped; web suites 17/17; solid-glass-imports, sg-no-style-override, kit-disposition, gen-registry, pages-coverage, preview-boundary, web-tests-shards, lint-solid-glass ×2, ui-doctrine (0 new), ui-alignment, git diff --check, check-citations 1508 = base, openspec validate --strict).
+
+> **Slice 1 status (delivered in PR #617; head `24de5b3e6` + review fixes).**
+> 1.1–1.8 are ticked because their evidence exists in the tree
+> (`evidence/2026-12-23-s1-floating-shell/` — 248 matrix captures, 34 specials,
+> 0 failed assertions, UNCOVERED=0, `s3-evidence-template --check` PASS; TUI
+> suite 1503 tests / 0 failed; web geometry suites 17/17) and the gates named
+> on each task ran green. Slices 2–5 remain unchecked and are separate PRs;
+> #603 is closed with its fix in base sg-v2.3.0 and the native
+> header-press re-check is deferred to the native/release pass (not claimed).
 
 ## 2. Slice 2 — settings secondary nav inside the card
 

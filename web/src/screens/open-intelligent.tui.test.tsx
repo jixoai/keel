@@ -165,3 +165,16 @@ test("TUI: [data, chunk] 多路由选择 chunk，而不是 data 失败面", asyn
   expect(app.texts().join("\n")).not.toContain("插件贡献失败");
   expect(app.texts().join("\n")).not.toContain("ERR_NOT_FOUND");
 });
+
+test("TUI: 插件页根面在浮层卡片下透明，标题带保留细线、卡片保留填色", async () => {
+  // Floating canvas page-surface audit (#602 slice 1, design §4): the plugins
+  // route root sits directly under FilledContent and must not paint an opaque
+  // page background; the header band and the inventory card keep their own.
+  const app = await openPlugins();
+  expect(app.viewStyle("id:plugins-page")?.backgroundColor ?? null).toBe(null);
+  expect(app.viewStyle("id:plugins-inventory")?.backgroundColor ?? null).not.toBe(null);
+  expect(app.viewStyle("id:native-canvas")?.backgroundColor ?? null).not.toBe(null);
+  // The header band keeps its own layout (no page fill copied onto it).
+  expect(app.shows("id:plugins-header")).toBe(true);
+  expect(app.viewStyle("id:plugins-header")?.backgroundColor ?? null).toBe(null);
+});

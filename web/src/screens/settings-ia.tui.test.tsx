@@ -217,3 +217,43 @@ test("TUI: 1280 声明布局——全局侧栏 + 分组二级列 + 内容，旧 
   await backToSettingsHome(app);
   expect(app.shows("id:native-secondary-nav")).toBe(true);
 }, 30_000);
+
+test("TUI: 390 英文设置面包屑只保留分组与分区，返回键仍在卡片内可点", async () => {
+  // #602 slice 1: inside the 374 px floating card the English three-crumb
+  // band squeezed the Back control out; the phone breadcrumb now drops the
+  // duplicate root crumb (the shell toolbar already titles the page
+  // "Settings") and keeps group > section.
+  setLocale("en");
+  try {
+    const app = await open("../../App.tsx", {
+      width: 390,
+      height: 844,
+      locale: "en",
+      localeSettings: { languages: ["en"] },
+      host: { params: { fixture: true } },
+    });
+    await app.waitFor("id:native-shell", { timeout: 30_000 });
+    await openSettings(app);
+    await app.waitFor("id:settings-page");
+    await openSettingsGroup(app, "models");
+    await app.waitFor("id:settings-current");
+    const crumb = (text: string) => app.shows(`id:settings-breadcrumb >> text:${text}`);
+    expect(crumb("Models & providers")).toBe(true);
+    expect(crumb("Model access")).toBe(true);
+    // The root crumb is dropped on the phone band; the shell toolbar title
+    // still names the page.
+    expect(crumb("Settings")).toBe(false);
+    expect(app.shows("id:settings-back-section")).toBe(true);
+    const back = app.layout("id:settings-back-section");
+    const card = app.layout("id:native-canvas");
+    expect(back).toBeDefined();
+    expect(card).toBeDefined();
+    expect(back!.x).toBeGreaterThanOrEqual(card!.x);
+    expect(back!.x + back!.width).toBeLessThanOrEqual(card!.x + card!.width);
+    // The back control still navigates home.
+    await app.press("id:settings-back-section");
+    await app.waitFor("id:settings-home");
+  } finally {
+    setLocale("zh-CN");
+  }
+}, 60_000);

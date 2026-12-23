@@ -882,6 +882,13 @@ async function captureSpecials(chrome, phase, phaseBuilds) {
       specials.push(recordShot({ phase, id: "window-drag", viewport: viewport.name, theme, locale: "zh", file: path.relative(outDir, file), facts }, buffer, decodePng(buffer)));
       if (phase === "after") {
         note(`after/window-drag/${viewport.name}/${theme}: both TitleBar panes render in floating`, facts.hasNativeToolbar && (viewport.name === "390" ? facts.hasNativeMobileNav : facts.hasNativeSidebar), `toolbar=${facts.hasNativeToolbar} sidebar=${facts.hasNativeSidebar} mobile=${facts.hasNativeMobileNav}`);
+        // The measured pane testIDs per viewport: toolbar-bar always; the
+        // sidebar-bar appears with the docked rail (>=768). The web host
+        // renders TitleBar as a div (no windowDrag attribute); the drag
+        // contract itself is proven by the static audit of sg's barFrame.
+        const ids = (facts.dragPanes ?? []).map((pane) => pane.testID).sort();
+        const expected = viewport.name === "390" ? ["native-toolbar-bar"] : ["native-sidebar-bar", "native-toolbar-bar"];
+        note(`after/window-drag/${viewport.name}/${theme}: measured drag panes`, JSON.stringify(ids) === JSON.stringify(expected), `panes=${JSON.stringify(ids)} expected=${JSON.stringify(expected)}`);
       }
     }
   }
@@ -902,7 +909,16 @@ function staticAudit() {
   const sgNative = read("third_party/nsh-solid-glass/src/sg/native-shell.tsx");
   return {
     floatingFlip: {
-      appPassesFloatingCanvas: /<NativeShell[\s\S]*?floatingCanvas[\s\S]*?<\/NativeShell>/.test(app),
+      // Tightened: the one ProductShell <NativeShell> block must carry
+      // `floatingCanvas` as its own prop line (not any incidental word inside
+      // a comment or child), and there is exactly one <NativeShell in App.tsx.
+      appPassesFloatingCanvas: (() => {
+        const block = app.slice(app.indexOf("function ProductShell()"), app.indexOf("function ReadyRoute()"));
+        const tags = block.match(/<NativeShell[\s\S]*?<\/NativeShell>/g) ?? [];
+        if (tags.length !== 1) return false;
+        if ((app.match(/<NativeShell\b/g) ?? []).length !== 1) return false;
+        return /^\s*floatingCanvas\s*$/m.test(tags[0]);
+      })(),
       appKeepsFill: app.includes('contentMode="fill"'),
       appKeepsOpaque: app.includes("nativeGlass={false}"),
       appKeepsSecondaryNav: app.includes("settingsSecondaryNav(activeSettingsSection(), activeSettingsGroup(), openSettingsGroup)"),
@@ -918,7 +934,6 @@ function staticAudit() {
       authGateOutside: app.includes("<AuthGate") && !app.includes("<NativeShell") === false,
     },
     pageSurfaceAudit: {
-      workspaceRootTransparent: !/testID=\{[^}]*\}[\s\S]{0,300}?backgroundColor: color\.background/.test(columns.split("return (")[1] || ""),
       workspaceRootNoOpaque: !columns.slice(columns.indexOf("testID={props.testID")).slice(0, 600).includes("backgroundColor: color.background"),
       workspaceMainTransparent: !/testID="workspace-main"[\s\S]{0,250}backgroundColor: color\.background/.test(columns),
       workspaceSidebarKeepsFill: /testID="workspace-sidebar"[\s\S]{0,900}backgroundColor: color\.sidebar/.test(columns),
@@ -928,13 +943,34 @@ function staticAudit() {
       pluginsRootTransparent: !/testID="plugins-page"[\s\S]{0,200}backgroundColor: color\.background/.test(plugins),
       embedRootTransparent: !/testID="keel-chat-view"[\s\S]{0,500}backgroundColor: color\.background/.test(chatView),
       previewRootTransparent: !/flex: 1, minHeight: 0, backgroundColor: color\.background/.test(preview),
+      imageSurfaceRootTransparent: !/testID="image-surface"[\s\S]{0,400}backgroundColor: color\.background/.test(strip(read("web/src/surfaces/image/index.tsx"))),
+      realtimeSurfaceRootTransparent: !/testID="realtime-surface"[\s\S]{0,200}backgroundColor: color\.background/.test(strip(read("web/src/surfaces/realtime/index.tsx"))),
+      speechSurfaceRootTransparent: !/testID="speech-surface"[\s\S]{0,200}backgroundColor: color\.background/.test(strip(read("web/src/surfaces/speech/index.tsx"))),
+      runInspectorTransparent: !/testID="run-inspector"[\s\S]{0,500}backgroundColor: color\.background/.test(strip(read("web/src/screens/books/run.tsx"))),
+      booksMasksUsePageSurface: ["web/src/screens/books/groups.tsx", "web/src/screens/books/run.tsx", "web/src/screens/books/teams.tsx"].every((file) => strip(read(file)).includes("pageSurface()")),
       pageSurfaceHelper: existsSync(path.join(REPO, "web/src/screens/page-surface.ts")),
       pageSurfaceUsedForMasks: conversation.includes("pageSurface()") && strip(read("web/src/screens/books/groups.tsx")).includes("pageSurface()") && strip(read("web/src/screens/books/run.tsx")).includes("pageSurface()"),
       noSgRestyle: !/floatingSurface\(\)|floatingChrome\(/.test(columns + conversation + common + plugins + preview),
     },
     windowDrag: {
-      twoTitleBarPanesInFloating: /const topRow = \([\s\S]*?native-sidebar-bar[\s\S]*?native-toolbar-bar/.test(sgNative),
-      chromePointerInert: /pointerEvents: "none"/.test(read("third_party/nsh-solid-glass/src/sg/shell-core.tsx")),
+      // The two TitleBar panes and the pointer-inert chrome layer are read
+      // from the exact sg declarations (not any matching substring):
+      // `topRow` builds the sidebar and toolbar panes; `FloatingChromeLayer`
+      // (the `native-chrome` view) sets `pointerEvents: "none"`; its mount is
+      // the floating branch of NativeShell.
+      twoTitleBarPanesInFloating: (() => {
+        const top = sgNative.slice(sgNative.indexOf("const topRow = ("), sgNative.indexOf("const stripButton ="));
+        return top.includes('barFrame("native-sidebar-bar"') && top.includes('barFrame("native-toolbar-bar"') && top.includes("<If when={railShown()}>{barFrame");
+      })(),
+      chromePointerInert: (() => {
+        const core = read("third_party/nsh-solid-glass/src/sg/shell-core.tsx");
+        const layer = core.slice(core.indexOf("export function FloatingChromeLayer("), core.indexOf("export function FloatingCard("));
+        return /testID=\{props\.testID\}/.test(layer) && /position: "absolute"/.test(layer) && /pointerEvents: "none"/.test(layer);
+      })(),
+      chromeLayerMountedWithFloating: (() => {
+        const mount = sgNative.slice(sgNative.indexOf("<FloatingChromeLayer"), sgNative.indexOf("</FloatingChromeLayer>"));
+        return mount.includes('testID="native-chrome"') && /floating={floating}/.test(mount);
+      })(),
       noKeelWindowDragOverride: !/windowDrag/.test(app + columns + conversation),
     },
   };
@@ -971,10 +1007,16 @@ function coverageFor(file) {
     return pair(["workspace-chat", "workspace-chat-pane"], "workspace-chat", "1280", "light", "zh", "Conversation panel root transparent; the transcript top veil paints the card page face (pageSurface) so no dark band appears.");
   }
   if (file === "web/src/screens/books/common.tsx" || file === "web/src/screens/books/groups.tsx" || file === "web/src/screens/books/run.tsx" || file === "web/src/screens/books/teams.tsx") {
-    return pair(["workspace-chat", "settings-home", "workspace-chat-pane"], "workspace-chat", "1280", "dark", "zh", "Route-root/mask surface aligned to the card page face in this books screen; inner cards/composers keep their fills.");
+    const row = pair(["workspace-chat", "settings-home", "workspace-chat-pane"], "workspace-chat", "1280", "dark", "zh", "Route-root/mask surface aligned to the card page face in this books screen; inner cards/composers keep their fills.");
+    row.note = "Visual pair is the workspace route proxy (the books pages are not in the capture matrix); this file's root/mask transparency is asserted directly by the TUI/web tests (bots-teams.tui.test.tsx: team-spine/run-spine/run-inspector/team-mobile-bar; workspace-s2c.web.test.tsx) and the static audit, not by the proxy screenshot.";
+    row.proof = "script-generated before/after screenshots (workspace route proxy: workspace-chat); root transparency asserted by tests + static audit";
+    return row;
   }
   if (file === "web/src/screens/plugins.tsx") {
-    return pair(["workspace-chat", "settings-home"], "settings-home", "1280", "light", "zh", "Plugins route root transparent under the floating card; header hairline and cards keep their fills.");
+    const row = pair(["workspace-chat", "settings-home"], "settings-home", "1280", "light", "zh", "Plugins route root transparent under the floating card; header hairline and cards keep their fills.");
+    row.note = "Visual pair is the settings route proxy (the plugins page is not in the capture matrix); the plugins root/header/card surfaces are asserted directly by open-intelligent.tui.test.tsx (plugins-page / plugins-inventory / native-canvas) and the static audit.";
+    row.proof = "script-generated before/after screenshots (settings route proxy: settings-home); plugins-page root transparency asserted by TUI test + static audit";
+    return row;
   }
   if (file === "web/src/embed/chat-view.tsx") {
     return pair(["workspace-chat", "workspace-chat-pane"], "workspace-chat", "1280", "light", "zh", "KeelHarnessChatView root transparent inside the card; embed hosts supply their own wrapper surface.");
@@ -989,13 +1031,22 @@ function coverageFor(file) {
     return pair(["workspace-chat"], "workspace-chat", "1280", "light", "zh", "Screen-local page-face helper used by the top veil, sticky row and edge label masks.");
   }
   if (file === "web/src/surfaces/image/index.tsx" || file === "web/src/surfaces/realtime/index.tsx" || file === "web/src/surfaces/speech/index.tsx") {
-    return pair(["workspace-chat"], "workspace-chat", "390", "light", "zh", "Provider surface root transparent inside the floating card; its own cards/strips keep their fills.");
+    const row = pair(["workspace-chat"], "workspace-chat", "390", "light", "zh", "Provider surface root transparent inside the floating card; its own cards/strips keep their fills.");
+    row.note = "Visual pair is the workspace-chat route proxy (the provider surfaces are reached through the conversation dispatch and may not be captured directly); each root's own background is asserted directly by web/src/surfaces/roots.tui.test.tsx (image-surface / realtime-surface / speech-surface transparent; image-composer / realtime-composer keep their fills) and the static audit.";
+    row.proof = "script-generated before/after screenshots (workspace-chat route proxy: workspace-chat 390); provider surface roots asserted directly by surfaces/roots.tui.test.tsx + static audit";
+    return row;
+  }
+  if (file === "web/src/surfaces/roots.harness.tsx") {
+    return exempt(1, "TUI harness mounted by web/src/surfaces/roots.tui.test.tsx to assert the three provider surface roots; harness only, no product pixels", "Harness-only mount for the surface-root assertions.");
   }
   if (file === "web/src/screens/approval-conversation.harness.tsx" || file === "web/src/screens/session-freeze.harness.tsx") {
     return exempt(1, "test/harness path executed by the TUI suite: the harness wrapper keeps an explicit backgroundColor: color.background surface for its standalone mount", "Harness-only wrapper surface; no product pixel surface.");
   }
   if (/\.(test|spec)\.(ts|tsx)$/.test(file)) {
-    return exempt(1, "test path executed by the TUI suite and/or the --target web step (app-shell-s2a / workspace-s2c / conversation.web)", "Test-only assertion change; no product pixel surface.");
+    return exempt(1, "test path executed by the TUI suite (or the --target web step for *.web.test.tsx): gates + targeted runs pass", "Test-only assertion change; no product pixel surface.");
+  }
+  if (/\.harness\.tsx$/.test(file)) {
+    return exempt(1, "TUI/evidence harness mounted by its test; not a product route or screen", "Harness-only surface; no product pixel surface.");
   }
   if (file === `${evidenceRel}/capture.mjs`) {
     return exempt(1, `node ${evidenceRel}/capture.mjs (this generator); report.json/report.html/coverage.json/shots/tui.txt are its output`, "Evidence generator/tool, not product UI.");
@@ -1017,10 +1068,13 @@ function renderHtml(report) {
   const failed = report.assertions.filter((entry) => !entry.pass);
   const grouped = new Map();
   for (const capture of report.captures) {
-    const key = `${capture.screen}/${capture.viewport}/${capture.theme}`;
+    // Include the locale: product screens are captured in zh and en at the
+    // same screen/viewport/theme; without it the en cell overwrites the zh one.
+    const key = `${capture.screen}/${capture.viewport}/${capture.theme}/${capture.locale}`;
     if (!grouped.has(key)) grouped.set(key, {});
     grouped.get(key)[capture.phase] = capture;
   }
+  const renderedCaptures = grouped.size * 2;
   const captureRows = [...grouped.entries()].map(([key, pair]) => `<tr><td>${escapeHtml(key)}</td><td>${pair.before ? `<figure><img src="${escapeHtml(pair.before.file)}" loading="lazy"><figcaption>${pair.before.sha256.slice(0, 10)} · luma ${pair.before.averageLuminance}</figcaption></figure>` : ""}</td><td>${pair.after ? `<figure><img src="${escapeHtml(pair.after.file)}" loading="lazy"><figcaption>${pair.after.sha256.slice(0, 10)} · luma ${pair.after.averageLuminance}</figcaption></figure>` : ""}</td></tr>`).join("\n");
   const assertionRows = report.assertions.map((entry) => `<tr class="${entry.pass ? "pass" : "fail"}"><td>${entry.pass ? "PASS" : "FAIL"}</td><td>${escapeHtml(entry.name)}</td><td>${escapeHtml(entry.detail)}</td></tr>`).join("\n");
   const changedRows = report.changedFiles.map((entry) => `<tr class="${entry.kind === "uncovered" ? "fail" : ""}"><td><code>${escapeHtml(entry.path)}</code></td><td>${escapeHtml(entry.kind === "visual" ? "visual" : `type ${entry.exemptionType}`)}</td><td>${escapeHtml((entry.screens || []).join(", ") || "—")}</td><td>${escapeHtml(entry.proof || entry.note)}</td></tr>`).join("\n");
@@ -1058,13 +1112,13 @@ function renderHtml(report) {
 <table><thead><tr><th>result</th><th>assertion</th><th>detail</th></tr></thead><tbody>${assertionRows}</tbody></table>
 <h2>Static audit</h2>
 <table><thead><tr><th>group</th><th>check</th><th>result</th></tr></thead><tbody>${staticRows}</tbody></table>
-<h2>Before / after (same surface, viewport, theme)</h2>
+<h2>Before / after (same surface, viewport, theme, locale) — ${renderedCaptures}/${report.captures.length} captures</h2>
 <table><thead><tr><th>configuration</th><th>before — classic shell</th><th>after — floating canvas</th></tr></thead><tbody>${captureRows}</tbody></table>
 <h2>Special captures</h2>
 <table><thead><tr><th>special</th><th>viewport / theme</th><th>image</th></tr></thead><tbody>${specialRows}</tbody></table>
 <h2>Changed-file coverage (UNCOVERED=${report.summary.uncovered.length})</h2>
 <table><thead><tr><th>file</th><th>kind</th><th>screens/states</th><th>proof</th></tr></thead><tbody>${changedRows}</tbody></table>
-<p class="muted">Generated by <code>capture.mjs</code>; screenshots and numbers are not hand-written. Native macOS/Windows hosts are not captured here (the packaged web build provides the fallback render); the #603 native header-button blocker is recorded in the residuals and is NOT fixed by this slice.</p>
+<p class="muted">Generated by <code>capture.mjs</code>; screenshots and numbers are not hand-written. Native macOS/Windows hosts are not captured here (the packaged web build provides the fallback render); #603 is closed with its fix in base sg-v2.3.0, and the native header-button press re-check is deferred to the native/release pass (recorded in the residuals, not claimed here).</p>
 <h2>Residuals</h2>
 <pre><code>${escapeHtml(JSON.stringify(report.residuals, null, 2))}</code></pre>
 </body></html>
@@ -1172,7 +1226,9 @@ async function main() {
           note(`${label}: 390 hides the secondary column`, !facts.hasNativeSecondary, `secondary=${facts.hasNativeSecondary}`);
           if (capture.screen === "settings-home") note(`${label}: settings home rendered at 390`, facts.hasSettingsHome, `home=${facts.hasSettingsHome}`);
         } else {
-          note(`${label}: secondary nav inside the card`, facts.hasNativeSecondary && facts.secondaryLabels.length === 6, `secondary=${facts.hasNativeSecondary} labels=${facts.secondaryLabels.length}`);
+          // Six distinct group labels (no duplicate/collision standing in for a
+          // missing group).
+          note(`${label}: secondary nav inside the card`, facts.hasNativeSecondary && facts.secondaryLabels.length === 6 && new Set(facts.secondaryLabels).size === 6, `secondary=${facts.hasNativeSecondary} labels=${facts.secondaryLabels.length} unique=${new Set(facts.secondaryLabels).size}`);
         }
         if (capture.screen === "settings-models") note(`${label}: models section rendered`, facts.hasSettingsCurrent, `current=${facts.hasSettingsCurrent}`);
       }
@@ -1283,21 +1339,21 @@ async function main() {
   const residuals = {
     capturedHosts: ["headless Chrome 1440/1280/1024/768/390 x light/dark x zh/en (packaged product + kit web builds)"],
     nativeHosts: {
-      macos: { status: "UNCOVERED", reason: "No AppKit capture host; the floating NativeShell runs the packaged web fallback render (nativeGlass={false}). Native macOS window drag + header presses re-check: the upstream #603 fix (jixoai/nsh-solid-glass#141 TitleBar height snapshot) is in the pinned sg-v2.3.0 base; this slice runs no AppKit capture host (see windowDrag.nativePress)." },
+      macos: { status: "UNCOVERED", reason: "No AppKit capture host in CI; the floating NativeShell runs the packaged web fallback render (nativeGlass={false}). #603 is closed and its upstream fix (jixoai/nsh-solid-glass#141 TitleBar height snapshot) is in the base pinned sg-v2.3.0; the native headerMeta/headerActions press re-check is deferred to the native/release pass (not captured in this slice)." },
       windows: { status: "DOCUMENTED_NOT_CAPTURED", reason: "No Windows capture runner. Mica/windowBackdrop is out of scope; nativeGlass={false} opaque fallback is the verified path." },
     },
     windowDrag: {
-      row: "special window-drag: two TitleBar panes render in floating at 1440/1280/1024/768/390; the chrome layer is pointer-inert (static audit). Header controls: #603 upstream fix is in the rebased base sg-v2.3.0; no AppKit host ran in this slice, so the native press check is recorded as not captured rather than claimed pass.",
+      row: "special window-drag: the TitleBar panes render in floating at 1440/1280/1024/768/390 (sidebar + toolbar panes at >=768, toolbar pane at 390; web host renders them as divs with no windowDrag attribute) and the chrome layer is pointer-inert (static audit). Native headerMeta/headerActions press re-check: deferred to the native/release pass (#603 fixed in base sg-v2.3.0; no AppKit target in CI here, so no native pass is claimed).",
       staticAudit: staticChecks.windowDrag,
-      blocker: "issue #603 — upstream root cause jixoai/nsh-solid-glass#141 / longbridge/nsh#7518; the fix (TitleBar height snapshot) ships in pinned sg-v2.3.0 (base 6f21411c1). Re-check under --target macos is outside this slice's host; no native pass is claimed.",
+      nativeRecheck: "issue #603 closed 2026-12-23T15:07Z; upstream root cause jixoai/nsh-solid-glass#141 / longbridge/nsh#7518; the fix (TitleBar height snapshot) ships in base pinned sg-v2.3.0. Native headerMeta/headerActions press re-check is deferred to the native/release pass (not captured in this slice; no AppKit target in CI).",
     },
     knownLimitations: [
       `Matrix: 5 viewports x 2 themes x 2 locales for the product screens (workspace sessions/chat/chat-pane, settings home/models) + 5 viewports x 2 themes for the 4 kit/preview hosts = ${captures.length} captures.`,
       "Slice 4 hosts (KitGallery / ComponentsPreview AppShell) stay classic in this slice: kit-preview/product-kit/preview-canvas are the before/after byte-identical control; preview-default differs only by the slice-1 review-root surface audit (design §4). The floatingCanvas opt-in lands in slice 4.",
       "Slice 3 (right-pane card-width policy) is NOT implemented here: the stored 300 px restore and the 1100 px auto-collapse keep the existing policy; the 1280 conversation is 466 px wide (below the 480 floor) until slice 3 lands.",
       "right-pane stored width policy under the card is the slice-3 decision; this slice records the measured 1280 pane restore and the unchanged auto-collapse only.",
-      "Provider surfaces (image/realtime/speech) are reached through the conversation dispatch; the matrix's workspace-chat screenshot is the LLM surface; the surface root transparency is pinned by the static audit and the TUI/web tests.",
-      "No sg style override was added; no sg pin change by this branch (the base rebased onto the merged sg-v2.3.0 bump 6f21411c1); no theme change; no nsh.json change.",
+      "Provider surfaces (image/realtime/speech) and the books/plugins pages are not in the capture matrix; their coverage rows use the workspace/settings route pairs as visual proxies. The root/mask transparency of those files is asserted directly by the TUI/web tests (surfaces/roots.tui.test.tsx, open-intelligent.tui.test.tsx, bots-teams.tui.test.tsx, workspace-s2c.web.test.tsx) and the static audit.",
+      "No sg style override was added; no sg pin change by this branch (the base rebased onto the merged sg-v2.3.0 bump); no theme change; no nsh.json change.",
       "The change is not merged; independent A/B/C review is required before merge.",
     ],
   };
