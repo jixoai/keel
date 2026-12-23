@@ -1898,7 +1898,7 @@
     {
       "name": "after/workspace-sessions/768/light/zh: workspace rendered with text",
       "pass": true,
-      "detail": "textLength=476 shell=true"
+      "detail": "textLength=463 shell=true"
     },
     {
       "name": "after/workspace-sessions/768/light/zh: <html lang> matches capture locale",
@@ -1941,9 +1941,9 @@
       "detail": "root=false header=false title=false strip=false"
     },
     {
-      "name": "after/workspace-sessions/768/light/zh: header actions live in the NativeShell toolbar",
+      "name": "after/workspace-sessions/768/light/zh: header actions are the exact visible set",
       "pass": true,
-      "detail": "actions=false"
+      "detail": "actions=[] expected=[]"
     },
     {
       "name": "after/workspace-sessions/768/light/zh: right status pane starts closed",
@@ -1953,7 +1953,7 @@
     {
       "name": "after/workspace-sessions/768/light/en: workspace rendered with text",
       "pass": true,
-      "detail": "textLength=876 shell=true"
+      "detail": "textLength=858 shell=true"
     },
     {
       "name": "after/workspace-sessions/768/light/en: <html lang> matches capture locale",
@@ -1996,9 +1996,9 @@
       "detail": "root=false header=false title=false strip=false"
     },
     {
-      "name": "after/workspace-sessions/768/light/en: header actions live in the NativeShell toolbar",
+      "name": "after/workspace-sessions/768/light/en: header actions are the exact visible set",
       "pass": true,
-      "detail": "actions=false"
+      "detail": "actions=[] expected=[]"
     },
     {
       "name": "after/workspace-sessions/768/light/en: right status pane starts closed",
@@ -2008,7 +2008,7 @@
     {
       "name": "after/workspace-sessions/768/dark/zh: workspace rendered with text",
       "pass": true,
-      "detail": "textLength=476 shell=true"
+      "detail": "textLength=463 shell=true"
     },
     {
       "name": "after/workspace-sessions/768/dark/zh: <html lang> matches capture locale",
@@ -2051,9 +2051,9 @@
       "detail": "root=false header=false title=false strip=false"
     },
     {
-      "name": "after/workspace-sessions/768/dark/zh: header actions live in the NativeShell toolbar",
+      "name": "after/workspace-sessions/768/dark/zh: header actions are the exact visible set",
       "pass": true,
-      "detail": "actions=false"
+      "detail": "actions=[] expected=[]"
     },
     {
       "name": "after/workspace-sessions/768/dark/zh: right status pane starts closed",
@@ -2063,7 +2063,7 @@
     {
       "name": "after/workspace-sessions/768/dark/en: workspace rendered with text",
       "pass": true,
-      "detail": "textLength=877 shell=true"
+      "detail": "textLength=859 shell=true"
     },
     {
       "name": "after/workspace-sessions/768/dark/en: <html lang> matches capture locale",
@@ -2106,9 +2106,9 @@
       "detail": "root=false header=false title=false strip=false"
     },
     {
-      "name": "after/workspace-sessions/768/dark/en: header actions live in the NativeShell toolbar",
+      "name": "after/workspace-sessions/768/dark/en: header actions are the exact visible set",
       "pass": true,
-      "detail": "actions=false"
+      "detail": "actions=[] expected=[]"
     },
     {
       "name": "after/workspace-sessions/768/dark/en: right status pane starts closed",
@@ -2118,7 +2118,7 @@
     {
       "name": "after/workspace-sessions/1024/light/zh: workspace rendered with text",
       "pass": true,
-      "detail": "textLength=504 shell=true"
+      "detail": "textLength=496 shell=true"
     },
     {
       "name": "after/workspace-sessions/1024/light/zh: <html lang> matches capture locale",
@@ -2161,9 +2161,9 @@
       "detail": "root=false header=false title=false strip=false"
     },
     {
-      "name": "after/workspace-sessions/1024/light/zh: header actions live in the NativeShell toolbar",
+      "name": "after/workspace-sessions/1024/light/zh: header actions are the exact visible set",
       "pass": true,
-      "detail": "actions=false"
+      "detail": "actions=[] expected=[]"
     },
     {
       "name": "after/workspace-sessions/1024/light/zh: right status pane starts closed",
@@ -2173,7 +2173,7 @@
     {
       "name": "after/workspace-sessions/1024/light/en: workspace rendered with text",
       "pass": true,
-      "detail": "textLength=931 shell=true"
+      "detail": "textLength=919 shell=true"
     },
     {
       "name": "after/workspace-sessions/1024/light/en: <html lang> matches capture locale",
@@ -2216,9 +2216,9 @@
       "detail": "root=false header=false title=false strip=false"
     },
     {
-      "name": "after/workspace-sessions/1024/light/en: header actions live in the NativeShell toolbar",
+      "name": "after/workspace-sessions/1024/light/en: header actions are the exact visible set",
       "pass": true,
-      "detail": "actions=false"
+      "detail": "actions=[] expected=[]"
     },
     {
       "name": "after/workspace-sessions/1024/light/en: right status pane starts closed",
@@ -2228,7 +2228,7 @@
     {
       "name": "after/workspace-sessions/1024/dark/zh: workspace rendered with text",
       "pass": true,
-      "detail": "textLength=504 shell=true"
+      "detail": "textLength=496 shell=true"
     },
     {
       "name": "after/workspace-sessions/1024/dark/zh: <html lang> matches capture locale",
@@ -2271,9 +2271,9 @@
       "detail": "root=false header=false title=false strip=false"
     },
     {
-      "name": "after/workspace-sessions/1024/dark/zh: header actions live in the NativeShell toolbar",
+      "name": "after/workspace-sessions/1024/dark/zh: header actions are the exact visible set",
       "pass": true,
-      "detail": "actions=false"
+      "detail": "actions=[] expected=[]"
     },
     {
       "name": "after/workspace-sessions/1024/dark/zh: right status pane starts closed",
@@ -2283,7 +2283,7 @@
     {
       "name": "after/workspace-sessions/1024/dark/en: workspace rendered with text",
       "pass": true,
-      "detail": "textLength=932 shell=true"
+      "detail": "textLength=920 shell=true"
     },
     {
       "name": "after/workspace-sessions/1024/dark/en: <html lang> matches capture locale",
@@ -2326,9 +2326,9 @@
       "detail": "root=false header=false title=false strip=false"
     },
     {
-      "name": "after/workspace-sessions/1024/dark/en: header actions live in the NativeShell toolbar",
+      "name": "after/workspace-sessions/1024/dark/en: header actions are the exact visible set",
       "pass": true,
-      "detail": "actions=false"
+      "detail": "actions=[] expected=[]"
     },
     {
       "name": "after/workspace-sessions/1024/dark/en: right status pane starts closed",
@@ -2338,7 +2338,7 @@
     {
       "name": "after/workspace-sessions/1280/light/zh: workspace rendered with text",
       "pass": true,
-      "detail": "textLength=504 shell=true"
+      "detail": "textLength=496 shell=true"
     },
     {
       "name": "after/workspace-sessions/1280/light/zh: <html lang> matches capture locale",
@@ -2381,9 +2381,9 @@
       "detail": "root=false header=false title=false strip=false"
     },
     {
-      "name": "after/workspace-sessions/1280/light/zh: header actions live in the NativeShell toolbar",
+      "name": "after/workspace-sessions/1280/light/zh: header actions are the exact visible set",
       "pass": true,
-      "detail": "actions=false"
+      "detail": "actions=[] expected=[]"
     },
     {
       "name": "after/workspace-sessions/1280/light/zh: right status pane starts closed",
@@ -2393,7 +2393,7 @@
     {
       "name": "after/workspace-sessions/1280/light/en: workspace rendered with text",
       "pass": true,
-      "detail": "textLength=931 shell=true"
+      "detail": "textLength=919 shell=true"
     },
     {
       "name": "after/workspace-sessions/1280/light/en: <html lang> matches capture locale",
@@ -2436,9 +2436,9 @@
       "detail": "root=false header=false title=false strip=false"
     },
     {
-      "name": "after/workspace-sessions/1280/light/en: header actions live in the NativeShell toolbar",
+      "name": "after/workspace-sessions/1280/light/en: header actions are the exact visible set",
       "pass": true,
-      "detail": "actions=false"
+      "detail": "actions=[] expected=[]"
     },
     {
       "name": "after/workspace-sessions/1280/light/en: right status pane starts closed",
@@ -2448,7 +2448,7 @@
     {
       "name": "after/workspace-sessions/1280/dark/zh: workspace rendered with text",
       "pass": true,
-      "detail": "textLength=504 shell=true"
+      "detail": "textLength=496 shell=true"
     },
     {
       "name": "after/workspace-sessions/1280/dark/zh: <html lang> matches capture locale",
@@ -2491,9 +2491,9 @@
       "detail": "root=false header=false title=false strip=false"
     },
     {
-      "name": "after/workspace-sessions/1280/dark/zh: header actions live in the NativeShell toolbar",
+      "name": "after/workspace-sessions/1280/dark/zh: header actions are the exact visible set",
       "pass": true,
-      "detail": "actions=false"
+      "detail": "actions=[] expected=[]"
     },
     {
       "name": "after/workspace-sessions/1280/dark/zh: right status pane starts closed",
@@ -2503,7 +2503,7 @@
     {
       "name": "after/workspace-sessions/1280/dark/en: workspace rendered with text",
       "pass": true,
-      "detail": "textLength=932 shell=true"
+      "detail": "textLength=920 shell=true"
     },
     {
       "name": "after/workspace-sessions/1280/dark/en: <html lang> matches capture locale",
@@ -2546,9 +2546,9 @@
       "detail": "root=false header=false title=false strip=false"
     },
     {
-      "name": "after/workspace-sessions/1280/dark/en: header actions live in the NativeShell toolbar",
+      "name": "after/workspace-sessions/1280/dark/en: header actions are the exact visible set",
       "pass": true,
-      "detail": "actions=false"
+      "detail": "actions=[] expected=[]"
     },
     {
       "name": "after/workspace-sessions/1280/dark/en: right status pane starts closed",
@@ -2558,7 +2558,7 @@
     {
       "name": "after/workspace-sessions/1440/light/zh: workspace rendered with text",
       "pass": true,
-      "detail": "textLength=504 shell=true"
+      "detail": "textLength=496 shell=true"
     },
     {
       "name": "after/workspace-sessions/1440/light/zh: <html lang> matches capture locale",
@@ -2601,9 +2601,9 @@
       "detail": "root=false header=false title=false strip=false"
     },
     {
-      "name": "after/workspace-sessions/1440/light/zh: header actions live in the NativeShell toolbar",
+      "name": "after/workspace-sessions/1440/light/zh: header actions are the exact visible set",
       "pass": true,
-      "detail": "actions=false"
+      "detail": "actions=[] expected=[]"
     },
     {
       "name": "after/workspace-sessions/1440/light/zh: right status pane starts closed",
@@ -2613,7 +2613,7 @@
     {
       "name": "after/workspace-sessions/1440/light/en: workspace rendered with text",
       "pass": true,
-      "detail": "textLength=931 shell=true"
+      "detail": "textLength=919 shell=true"
     },
     {
       "name": "after/workspace-sessions/1440/light/en: <html lang> matches capture locale",
@@ -2656,9 +2656,9 @@
       "detail": "root=false header=false title=false strip=false"
     },
     {
-      "name": "after/workspace-sessions/1440/light/en: header actions live in the NativeShell toolbar",
+      "name": "after/workspace-sessions/1440/light/en: header actions are the exact visible set",
       "pass": true,
-      "detail": "actions=false"
+      "detail": "actions=[] expected=[]"
     },
     {
       "name": "after/workspace-sessions/1440/light/en: right status pane starts closed",
@@ -2668,7 +2668,7 @@
     {
       "name": "after/workspace-sessions/1440/dark/zh: workspace rendered with text",
       "pass": true,
-      "detail": "textLength=504 shell=true"
+      "detail": "textLength=496 shell=true"
     },
     {
       "name": "after/workspace-sessions/1440/dark/zh: <html lang> matches capture locale",
@@ -2711,9 +2711,9 @@
       "detail": "root=false header=false title=false strip=false"
     },
     {
-      "name": "after/workspace-sessions/1440/dark/zh: header actions live in the NativeShell toolbar",
+      "name": "after/workspace-sessions/1440/dark/zh: header actions are the exact visible set",
       "pass": true,
-      "detail": "actions=false"
+      "detail": "actions=[] expected=[]"
     },
     {
       "name": "after/workspace-sessions/1440/dark/zh: right status pane starts closed",
@@ -2723,7 +2723,7 @@
     {
       "name": "after/workspace-sessions/1440/dark/en: workspace rendered with text",
       "pass": true,
-      "detail": "textLength=932 shell=true"
+      "detail": "textLength=920 shell=true"
     },
     {
       "name": "after/workspace-sessions/1440/dark/en: <html lang> matches capture locale",
@@ -2766,9 +2766,9 @@
       "detail": "root=false header=false title=false strip=false"
     },
     {
-      "name": "after/workspace-sessions/1440/dark/en: header actions live in the NativeShell toolbar",
+      "name": "after/workspace-sessions/1440/dark/en: header actions are the exact visible set",
       "pass": true,
-      "detail": "actions=false"
+      "detail": "actions=[] expected=[]"
     },
     {
       "name": "after/workspace-sessions/1440/dark/en: right status pane starts closed",
@@ -2813,7 +2813,7 @@
     {
       "name": "after/workspace-chat/390/light/zh: conversation viewport starts at the toolbar's bottom edge",
       "pass": true,
-      "detail": "toolbar={\"x\":0,\"y\":0,\"width\":390,\"height\":44,\"right\":390,\"bottom\":44} viewport={\"x\":0,\"y\":44,\"width\":390,\"height\":612,\"right\":390,\"bottom\":656}"
+      "detail": "toolbar={\"x\":0,\"y\":0,\"width\":390,\"height\":44,\"right\":390,\"bottom\":44} viewport={\"x\":0,\"y\":44,\"width\":390,\"height\":618,\"right\":390,\"bottom\":662}"
     },
     {
       "name": "after/workspace-chat/390/light/zh: old WorkspaceShell chrome/header/collapse strip absent",
@@ -2821,9 +2821,9 @@
       "detail": "root=false header=false title=false strip=false"
     },
     {
-      "name": "after/workspace-chat/390/light/zh: header actions live in the NativeShell toolbar",
+      "name": "after/workspace-chat/390/light/zh: header actions are the exact visible set",
       "pass": true,
-      "detail": "actions=true"
+      "detail": "actions=[\"session-model-chip\",\"workspace-header-share\"] expected=[\"session-model-chip\",\"workspace-header-share\"]"
     },
     {
       "name": "after/workspace-chat/390/light/zh: right status pane starts closed",
@@ -2831,9 +2831,9 @@
       "detail": "pane=false"
     },
     {
-      "name": "after/workspace-chat/390/light/zh: desktop subtitle carries the run state, not a duplicate model line",
+      "name": "after/workspace-chat/390/light/zh: subtitle carries the model line",
       "pass": true,
-      "detail": "subtitle=DeepSeek V4.1 Flash · 高"
+      "detail": "subtitle=\"DeepSeek V4.1 Flash · 高\" expected=DeepSeek V4.1 Flash · 高"
     },
     {
       "name": "after/workspace-chat/390/light/en: workspace rendered with text",
@@ -2873,7 +2873,7 @@
     {
       "name": "after/workspace-chat/390/light/en: conversation viewport starts at the toolbar's bottom edge",
       "pass": true,
-      "detail": "toolbar={\"x\":0,\"y\":0,\"width\":390,\"height\":44,\"right\":390,\"bottom\":44} viewport={\"x\":0,\"y\":44,\"width\":390,\"height\":612,\"right\":390,\"bottom\":656}"
+      "detail": "toolbar={\"x\":0,\"y\":0,\"width\":390,\"height\":44,\"right\":390,\"bottom\":44} viewport={\"x\":0,\"y\":44,\"width\":390,\"height\":618,\"right\":390,\"bottom\":662}"
     },
     {
       "name": "after/workspace-chat/390/light/en: old WorkspaceShell chrome/header/collapse strip absent",
@@ -2881,9 +2881,9 @@
       "detail": "root=false header=false title=false strip=false"
     },
     {
-      "name": "after/workspace-chat/390/light/en: header actions live in the NativeShell toolbar",
+      "name": "after/workspace-chat/390/light/en: header actions are the exact visible set",
       "pass": true,
-      "detail": "actions=true"
+      "detail": "actions=[\"session-model-chip\",\"workspace-header-share\"] expected=[\"session-model-chip\",\"workspace-header-share\"]"
     },
     {
       "name": "after/workspace-chat/390/light/en: right status pane starts closed",
@@ -2891,9 +2891,9 @@
       "detail": "pane=false"
     },
     {
-      "name": "after/workspace-chat/390/light/en: desktop subtitle carries the run state, not a duplicate model line",
+      "name": "after/workspace-chat/390/light/en: subtitle carries the model line",
       "pass": true,
-      "detail": "subtitle=DeepSeek V4.1 Flash · H…"
+      "detail": "subtitle=\"DeepSeek V4.1 Flash · H…\" expected=DeepSeek V4.1 Flash · High"
     },
     {
       "name": "after/workspace-chat/390/dark/zh: workspace rendered with text",
@@ -2933,7 +2933,7 @@
     {
       "name": "after/workspace-chat/390/dark/zh: conversation viewport starts at the toolbar's bottom edge",
       "pass": true,
-      "detail": "toolbar={\"x\":0,\"y\":0,\"width\":390,\"height\":44,\"right\":390,\"bottom\":44} viewport={\"x\":0,\"y\":44,\"width\":390,\"height\":612,\"right\":390,\"bottom\":656}"
+      "detail": "toolbar={\"x\":0,\"y\":0,\"width\":390,\"height\":44,\"right\":390,\"bottom\":44} viewport={\"x\":0,\"y\":44,\"width\":390,\"height\":618,\"right\":390,\"bottom\":662}"
     },
     {
       "name": "after/workspace-chat/390/dark/zh: old WorkspaceShell chrome/header/collapse strip absent",
@@ -2941,9 +2941,9 @@
       "detail": "root=false header=false title=false strip=false"
     },
     {
-      "name": "after/workspace-chat/390/dark/zh: header actions live in the NativeShell toolbar",
+      "name": "after/workspace-chat/390/dark/zh: header actions are the exact visible set",
       "pass": true,
-      "detail": "actions=true"
+      "detail": "actions=[\"session-model-chip\",\"workspace-header-share\"] expected=[\"session-model-chip\",\"workspace-header-share\"]"
     },
     {
       "name": "after/workspace-chat/390/dark/zh: right status pane starts closed",
@@ -2951,9 +2951,9 @@
       "detail": "pane=false"
     },
     {
-      "name": "after/workspace-chat/390/dark/zh: desktop subtitle carries the run state, not a duplicate model line",
+      "name": "after/workspace-chat/390/dark/zh: subtitle carries the model line",
       "pass": true,
-      "detail": "subtitle=DeepSeek V4.1 Flash · 高"
+      "detail": "subtitle=\"DeepSeek V4.1 Flash · 高\" expected=DeepSeek V4.1 Flash · 高"
     },
     {
       "name": "after/workspace-chat/390/dark/en: workspace rendered with text",
@@ -2993,7 +2993,7 @@
     {
       "name": "after/workspace-chat/390/dark/en: conversation viewport starts at the toolbar's bottom edge",
       "pass": true,
-      "detail": "toolbar={\"x\":0,\"y\":0,\"width\":390,\"height\":44,\"right\":390,\"bottom\":44} viewport={\"x\":0,\"y\":44,\"width\":390,\"height\":612,\"right\":390,\"bottom\":656}"
+      "detail": "toolbar={\"x\":0,\"y\":0,\"width\":390,\"height\":44,\"right\":390,\"bottom\":44} viewport={\"x\":0,\"y\":44,\"width\":390,\"height\":618,\"right\":390,\"bottom\":662}"
     },
     {
       "name": "after/workspace-chat/390/dark/en: old WorkspaceShell chrome/header/collapse strip absent",
@@ -3001,9 +3001,9 @@
       "detail": "root=false header=false title=false strip=false"
     },
     {
-      "name": "after/workspace-chat/390/dark/en: header actions live in the NativeShell toolbar",
+      "name": "after/workspace-chat/390/dark/en: header actions are the exact visible set",
       "pass": true,
-      "detail": "actions=true"
+      "detail": "actions=[\"session-model-chip\",\"workspace-header-share\"] expected=[\"session-model-chip\",\"workspace-header-share\"]"
     },
     {
       "name": "after/workspace-chat/390/dark/en: right status pane starts closed",
@@ -3011,14 +3011,14 @@
       "detail": "pane=false"
     },
     {
-      "name": "after/workspace-chat/390/dark/en: desktop subtitle carries the run state, not a duplicate model line",
+      "name": "after/workspace-chat/390/dark/en: subtitle carries the model line",
       "pass": true,
-      "detail": "subtitle=DeepSeek V4.1 Flash · H…"
+      "detail": "subtitle=\"DeepSeek V4.1 Flash · H…\" expected=DeepSeek V4.1 Flash · High"
     },
     {
       "name": "after/workspace-chat/768/light/zh: workspace rendered with text",
       "pass": true,
-      "detail": "textLength=734 shell=true"
+      "detail": "textLength=728 shell=true"
     },
     {
       "name": "after/workspace-chat/768/light/zh: <html lang> matches capture locale",
@@ -3058,7 +3058,7 @@
     {
       "name": "after/workspace-chat/768/light/zh: conversation viewport starts at the toolbar's bottom edge",
       "pass": true,
-      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":576,\"height\":44,\"right\":768,\"bottom\":44} viewport={\"x\":447,\"y\":44,\"width\":321,\"height\":740,\"right\":768,\"bottom\":784}"
+      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":576,\"height\":44,\"right\":768,\"bottom\":44} viewport={\"x\":447,\"y\":44,\"width\":321,\"height\":736,\"right\":768,\"bottom\":780}"
     },
     {
       "name": "after/workspace-chat/768/light/zh: old WorkspaceShell chrome/header/collapse strip absent",
@@ -3066,9 +3066,9 @@
       "detail": "root=false header=false title=false strip=false"
     },
     {
-      "name": "after/workspace-chat/768/light/zh: header actions live in the NativeShell toolbar",
+      "name": "after/workspace-chat/768/light/zh: header actions are the exact visible set",
       "pass": true,
-      "detail": "actions=true"
+      "detail": "actions=[\"session-model-chip\",\"workspace-header-share\"] expected=[\"session-model-chip\",\"workspace-header-share\"]"
     },
     {
       "name": "after/workspace-chat/768/light/zh: right status pane starts closed",
@@ -3076,14 +3076,14 @@
       "detail": "pane=false"
     },
     {
-      "name": "after/workspace-chat/768/light/zh: desktop subtitle carries the run state, not a duplicate model line",
+      "name": "after/workspace-chat/768/light/zh: subtitle carries the run-state word",
       "pass": true,
-      "detail": "subtitle=等待确认"
+      "detail": "subtitle=\"等待确认\" expected=等待确认"
     },
     {
       "name": "after/workspace-chat/768/light/en: workspace rendered with text",
       "pass": true,
-      "detail": "textLength=1184 shell=true"
+      "detail": "textLength=1178 shell=true"
     },
     {
       "name": "after/workspace-chat/768/light/en: <html lang> matches capture locale",
@@ -3123,7 +3123,7 @@
     {
       "name": "after/workspace-chat/768/light/en: conversation viewport starts at the toolbar's bottom edge",
       "pass": true,
-      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":576,\"height\":44,\"right\":768,\"bottom\":44} viewport={\"x\":447,\"y\":44,\"width\":321,\"height\":740,\"right\":768,\"bottom\":784}"
+      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":576,\"height\":44,\"right\":768,\"bottom\":44} viewport={\"x\":447,\"y\":44,\"width\":321,\"height\":736,\"right\":768,\"bottom\":780}"
     },
     {
       "name": "after/workspace-chat/768/light/en: old WorkspaceShell chrome/header/collapse strip absent",
@@ -3131,9 +3131,9 @@
       "detail": "root=false header=false title=false strip=false"
     },
     {
-      "name": "after/workspace-chat/768/light/en: header actions live in the NativeShell toolbar",
+      "name": "after/workspace-chat/768/light/en: header actions are the exact visible set",
       "pass": true,
-      "detail": "actions=true"
+      "detail": "actions=[\"session-model-chip\",\"workspace-header-share\"] expected=[\"session-model-chip\",\"workspace-header-share\"]"
     },
     {
       "name": "after/workspace-chat/768/light/en: right status pane starts closed",
@@ -3141,14 +3141,14 @@
       "detail": "pane=false"
     },
     {
-      "name": "after/workspace-chat/768/light/en: desktop subtitle carries the run state, not a duplicate model line",
+      "name": "after/workspace-chat/768/light/en: subtitle carries the run-state word",
       "pass": true,
-      "detail": "subtitle=Waiting for you"
+      "detail": "subtitle=\"Waiting for you\" expected=Waiting for you"
     },
     {
       "name": "after/workspace-chat/768/dark/zh: workspace rendered with text",
       "pass": true,
-      "detail": "textLength=734 shell=true"
+      "detail": "textLength=728 shell=true"
     },
     {
       "name": "after/workspace-chat/768/dark/zh: <html lang> matches capture locale",
@@ -3188,7 +3188,7 @@
     {
       "name": "after/workspace-chat/768/dark/zh: conversation viewport starts at the toolbar's bottom edge",
       "pass": true,
-      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":576,\"height\":44,\"right\":768,\"bottom\":44} viewport={\"x\":447,\"y\":44,\"width\":321,\"height\":740,\"right\":768,\"bottom\":784}"
+      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":576,\"height\":44,\"right\":768,\"bottom\":44} viewport={\"x\":447,\"y\":44,\"width\":321,\"height\":736,\"right\":768,\"bottom\":780}"
     },
     {
       "name": "after/workspace-chat/768/dark/zh: old WorkspaceShell chrome/header/collapse strip absent",
@@ -3196,9 +3196,9 @@
       "detail": "root=false header=false title=false strip=false"
     },
     {
-      "name": "after/workspace-chat/768/dark/zh: header actions live in the NativeShell toolbar",
+      "name": "after/workspace-chat/768/dark/zh: header actions are the exact visible set",
       "pass": true,
-      "detail": "actions=true"
+      "detail": "actions=[\"session-model-chip\",\"workspace-header-share\"] expected=[\"session-model-chip\",\"workspace-header-share\"]"
     },
     {
       "name": "after/workspace-chat/768/dark/zh: right status pane starts closed",
@@ -3206,14 +3206,14 @@
       "detail": "pane=false"
     },
     {
-      "name": "after/workspace-chat/768/dark/zh: desktop subtitle carries the run state, not a duplicate model line",
+      "name": "after/workspace-chat/768/dark/zh: subtitle carries the run-state word",
       "pass": true,
-      "detail": "subtitle=等待确认"
+      "detail": "subtitle=\"等待确认\" expected=等待确认"
     },
     {
       "name": "after/workspace-chat/768/dark/en: workspace rendered with text",
       "pass": true,
-      "detail": "textLength=1185 shell=true"
+      "detail": "textLength=1179 shell=true"
     },
     {
       "name": "after/workspace-chat/768/dark/en: <html lang> matches capture locale",
@@ -3253,7 +3253,7 @@
     {
       "name": "after/workspace-chat/768/dark/en: conversation viewport starts at the toolbar's bottom edge",
       "pass": true,
-      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":576,\"height\":44,\"right\":768,\"bottom\":44} viewport={\"x\":447,\"y\":44,\"width\":321,\"height\":740,\"right\":768,\"bottom\":784}"
+      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":576,\"height\":44,\"right\":768,\"bottom\":44} viewport={\"x\":447,\"y\":44,\"width\":321,\"height\":736,\"right\":768,\"bottom\":780}"
     },
     {
       "name": "after/workspace-chat/768/dark/en: old WorkspaceShell chrome/header/collapse strip absent",
@@ -3261,9 +3261,9 @@
       "detail": "root=false header=false title=false strip=false"
     },
     {
-      "name": "after/workspace-chat/768/dark/en: header actions live in the NativeShell toolbar",
+      "name": "after/workspace-chat/768/dark/en: header actions are the exact visible set",
       "pass": true,
-      "detail": "actions=true"
+      "detail": "actions=[\"session-model-chip\",\"workspace-header-share\"] expected=[\"session-model-chip\",\"workspace-header-share\"]"
     },
     {
       "name": "after/workspace-chat/768/dark/en: right status pane starts closed",
@@ -3271,14 +3271,14 @@
       "detail": "pane=false"
     },
     {
-      "name": "after/workspace-chat/768/dark/en: desktop subtitle carries the run state, not a duplicate model line",
+      "name": "after/workspace-chat/768/dark/en: subtitle carries the run-state word",
       "pass": true,
-      "detail": "subtitle=Waiting for you"
+      "detail": "subtitle=\"Waiting for you\" expected=Waiting for you"
     },
     {
       "name": "after/workspace-chat/1024/light/zh: workspace rendered with text",
       "pass": true,
-      "detail": "textLength=774 shell=true"
+      "detail": "textLength=766 shell=true"
     },
     {
       "name": "after/workspace-chat/1024/light/zh: <html lang> matches capture locale",
@@ -3318,7 +3318,7 @@
     {
       "name": "after/workspace-chat/1024/light/zh: conversation viewport starts at the toolbar's bottom edge",
       "pass": true,
-      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":832,\"height\":44,\"right\":1024,\"bottom\":44} viewport={\"x\":489,\"y\":44,\"width\":535,\"height\":740,\"right\":1024,\"bottom\":784}"
+      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":832,\"height\":44,\"right\":1024,\"bottom\":44} viewport={\"x\":489,\"y\":44,\"width\":535,\"height\":736,\"right\":1024,\"bottom\":780}"
     },
     {
       "name": "after/workspace-chat/1024/light/zh: old WorkspaceShell chrome/header/collapse strip absent",
@@ -3326,9 +3326,9 @@
       "detail": "root=false header=false title=false strip=false"
     },
     {
-      "name": "after/workspace-chat/1024/light/zh: header actions live in the NativeShell toolbar",
+      "name": "after/workspace-chat/1024/light/zh: header actions are the exact visible set",
       "pass": true,
-      "detail": "actions=true"
+      "detail": "actions=[\"session-model-chip\",\"workspace-header-share\"] expected=[\"session-model-chip\",\"workspace-header-share\"]"
     },
     {
       "name": "after/workspace-chat/1024/light/zh: right status pane starts closed",
@@ -3336,14 +3336,14 @@
       "detail": "pane=false"
     },
     {
-      "name": "after/workspace-chat/1024/light/zh: desktop subtitle carries the run state, not a duplicate model line",
+      "name": "after/workspace-chat/1024/light/zh: subtitle carries the run-state word",
       "pass": true,
-      "detail": "subtitle=等待确认"
+      "detail": "subtitle=\"等待确认\" expected=等待确认"
     },
     {
       "name": "after/workspace-chat/1024/light/en: workspace rendered with text",
       "pass": true,
-      "detail": "textLength=1272 shell=true"
+      "detail": "textLength=1260 shell=true"
     },
     {
       "name": "after/workspace-chat/1024/light/en: <html lang> matches capture locale",
@@ -3383,7 +3383,7 @@
     {
       "name": "after/workspace-chat/1024/light/en: conversation viewport starts at the toolbar's bottom edge",
       "pass": true,
-      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":832,\"height\":44,\"right\":1024,\"bottom\":44} viewport={\"x\":489,\"y\":44,\"width\":535,\"height\":740,\"right\":1024,\"bottom\":784}"
+      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":832,\"height\":44,\"right\":1024,\"bottom\":44} viewport={\"x\":489,\"y\":44,\"width\":535,\"height\":736,\"right\":1024,\"bottom\":780}"
     },
     {
       "name": "after/workspace-chat/1024/light/en: old WorkspaceShell chrome/header/collapse strip absent",
@@ -3391,9 +3391,9 @@
       "detail": "root=false header=false title=false strip=false"
     },
     {
-      "name": "after/workspace-chat/1024/light/en: header actions live in the NativeShell toolbar",
+      "name": "after/workspace-chat/1024/light/en: header actions are the exact visible set",
       "pass": true,
-      "detail": "actions=true"
+      "detail": "actions=[\"session-model-chip\",\"workspace-header-share\"] expected=[\"session-model-chip\",\"workspace-header-share\"]"
     },
     {
       "name": "after/workspace-chat/1024/light/en: right status pane starts closed",
@@ -3401,14 +3401,14 @@
       "detail": "pane=false"
     },
     {
-      "name": "after/workspace-chat/1024/light/en: desktop subtitle carries the run state, not a duplicate model line",
+      "name": "after/workspace-chat/1024/light/en: subtitle carries the run-state word",
       "pass": true,
-      "detail": "subtitle=Waiting for you"
+      "detail": "subtitle=\"Waiting for you\" expected=Waiting for you"
     },
     {
       "name": "after/workspace-chat/1024/dark/zh: workspace rendered with text",
       "pass": true,
-      "detail": "textLength=774 shell=true"
+      "detail": "textLength=766 shell=true"
     },
     {
       "name": "after/workspace-chat/1024/dark/zh: <html lang> matches capture locale",
@@ -3448,7 +3448,7 @@
     {
       "name": "after/workspace-chat/1024/dark/zh: conversation viewport starts at the toolbar's bottom edge",
       "pass": true,
-      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":832,\"height\":44,\"right\":1024,\"bottom\":44} viewport={\"x\":489,\"y\":44,\"width\":535,\"height\":740,\"right\":1024,\"bottom\":784}"
+      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":832,\"height\":44,\"right\":1024,\"bottom\":44} viewport={\"x\":489,\"y\":44,\"width\":535,\"height\":736,\"right\":1024,\"bottom\":780}"
     },
     {
       "name": "after/workspace-chat/1024/dark/zh: old WorkspaceShell chrome/header/collapse strip absent",
@@ -3456,9 +3456,9 @@
       "detail": "root=false header=false title=false strip=false"
     },
     {
-      "name": "after/workspace-chat/1024/dark/zh: header actions live in the NativeShell toolbar",
+      "name": "after/workspace-chat/1024/dark/zh: header actions are the exact visible set",
       "pass": true,
-      "detail": "actions=true"
+      "detail": "actions=[\"session-model-chip\",\"workspace-header-share\"] expected=[\"session-model-chip\",\"workspace-header-share\"]"
     },
     {
       "name": "after/workspace-chat/1024/dark/zh: right status pane starts closed",
@@ -3466,14 +3466,14 @@
       "detail": "pane=false"
     },
     {
-      "name": "after/workspace-chat/1024/dark/zh: desktop subtitle carries the run state, not a duplicate model line",
+      "name": "after/workspace-chat/1024/dark/zh: subtitle carries the run-state word",
       "pass": true,
-      "detail": "subtitle=等待确认"
+      "detail": "subtitle=\"等待确认\" expected=等待确认"
     },
     {
       "name": "after/workspace-chat/1024/dark/en: workspace rendered with text",
       "pass": true,
-      "detail": "textLength=1273 shell=true"
+      "detail": "textLength=1261 shell=true"
     },
     {
       "name": "after/workspace-chat/1024/dark/en: <html lang> matches capture locale",
@@ -3513,7 +3513,7 @@
     {
       "name": "after/workspace-chat/1024/dark/en: conversation viewport starts at the toolbar's bottom edge",
       "pass": true,
-      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":832,\"height\":44,\"right\":1024,\"bottom\":44} viewport={\"x\":489,\"y\":44,\"width\":535,\"height\":740,\"right\":1024,\"bottom\":784}"
+      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":832,\"height\":44,\"right\":1024,\"bottom\":44} viewport={\"x\":489,\"y\":44,\"width\":535,\"height\":736,\"right\":1024,\"bottom\":780}"
     },
     {
       "name": "after/workspace-chat/1024/dark/en: old WorkspaceShell chrome/header/collapse strip absent",
@@ -3521,9 +3521,9 @@
       "detail": "root=false header=false title=false strip=false"
     },
     {
-      "name": "after/workspace-chat/1024/dark/en: header actions live in the NativeShell toolbar",
+      "name": "after/workspace-chat/1024/dark/en: header actions are the exact visible set",
       "pass": true,
-      "detail": "actions=true"
+      "detail": "actions=[\"session-model-chip\",\"workspace-header-share\"] expected=[\"session-model-chip\",\"workspace-header-share\"]"
     },
     {
       "name": "after/workspace-chat/1024/dark/en: right status pane starts closed",
@@ -3531,14 +3531,14 @@
       "detail": "pane=false"
     },
     {
-      "name": "after/workspace-chat/1024/dark/en: desktop subtitle carries the run state, not a duplicate model line",
+      "name": "after/workspace-chat/1024/dark/en: subtitle carries the run-state word",
       "pass": true,
-      "detail": "subtitle=Waiting for you"
+      "detail": "subtitle=\"Waiting for you\" expected=Waiting for you"
     },
     {
       "name": "after/workspace-chat/1280/light/zh: workspace rendered with text",
       "pass": true,
-      "detail": "textLength=774 shell=true"
+      "detail": "textLength=766 shell=true"
     },
     {
       "name": "after/workspace-chat/1280/light/zh: <html lang> matches capture locale",
@@ -3578,7 +3578,7 @@
     {
       "name": "after/workspace-chat/1280/light/zh: conversation viewport starts at the toolbar's bottom edge",
       "pass": true,
-      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":1088,\"height\":44,\"right\":1280,\"bottom\":44} viewport={\"x\":489,\"y\":44,\"width\":791,\"height\":740,\"right\":1280,\"bottom\":784}"
+      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":1088,\"height\":44,\"right\":1280,\"bottom\":44} viewport={\"x\":489,\"y\":44,\"width\":791,\"height\":736,\"right\":1280,\"bottom\":780}"
     },
     {
       "name": "after/workspace-chat/1280/light/zh: old WorkspaceShell chrome/header/collapse strip absent",
@@ -3586,9 +3586,9 @@
       "detail": "root=false header=false title=false strip=false"
     },
     {
-      "name": "after/workspace-chat/1280/light/zh: header actions live in the NativeShell toolbar",
+      "name": "after/workspace-chat/1280/light/zh: header actions are the exact visible set",
       "pass": true,
-      "detail": "actions=true"
+      "detail": "actions=[\"session-model-chip\",\"workspace-header-share\",\"workspace-header-side-pane\"] expected=[\"session-model-chip\",\"workspace-header-share\",\"workspace-header-side-pane\"]"
     },
     {
       "name": "after/workspace-chat/1280/light/zh: right status pane starts closed",
@@ -3596,14 +3596,14 @@
       "detail": "pane=false"
     },
     {
-      "name": "after/workspace-chat/1280/light/zh: desktop subtitle carries the run state, not a duplicate model line",
+      "name": "after/workspace-chat/1280/light/zh: subtitle carries the run-state word",
       "pass": true,
-      "detail": "subtitle=等待确认"
+      "detail": "subtitle=\"等待确认\" expected=等待确认"
     },
     {
       "name": "after/workspace-chat/1280/light/en: workspace rendered with text",
       "pass": true,
-      "detail": "textLength=1272 shell=true"
+      "detail": "textLength=1260 shell=true"
     },
     {
       "name": "after/workspace-chat/1280/light/en: <html lang> matches capture locale",
@@ -3643,7 +3643,7 @@
     {
       "name": "after/workspace-chat/1280/light/en: conversation viewport starts at the toolbar's bottom edge",
       "pass": true,
-      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":1088,\"height\":44,\"right\":1280,\"bottom\":44} viewport={\"x\":489,\"y\":44,\"width\":791,\"height\":740,\"right\":1280,\"bottom\":784}"
+      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":1088,\"height\":44,\"right\":1280,\"bottom\":44} viewport={\"x\":489,\"y\":44,\"width\":791,\"height\":736,\"right\":1280,\"bottom\":780}"
     },
     {
       "name": "after/workspace-chat/1280/light/en: old WorkspaceShell chrome/header/collapse strip absent",
@@ -3651,9 +3651,9 @@
       "detail": "root=false header=false title=false strip=false"
     },
     {
-      "name": "after/workspace-chat/1280/light/en: header actions live in the NativeShell toolbar",
+      "name": "after/workspace-chat/1280/light/en: header actions are the exact visible set",
       "pass": true,
-      "detail": "actions=true"
+      "detail": "actions=[\"session-model-chip\",\"workspace-header-share\",\"workspace-header-side-pane\"] expected=[\"session-model-chip\",\"workspace-header-share\",\"workspace-header-side-pane\"]"
     },
     {
       "name": "after/workspace-chat/1280/light/en: right status pane starts closed",
@@ -3661,14 +3661,14 @@
       "detail": "pane=false"
     },
     {
-      "name": "after/workspace-chat/1280/light/en: desktop subtitle carries the run state, not a duplicate model line",
+      "name": "after/workspace-chat/1280/light/en: subtitle carries the run-state word",
       "pass": true,
-      "detail": "subtitle=Waiting for you"
+      "detail": "subtitle=\"Waiting for you\" expected=Waiting for you"
     },
     {
       "name": "after/workspace-chat/1280/dark/zh: workspace rendered with text",
       "pass": true,
-      "detail": "textLength=774 shell=true"
+      "detail": "textLength=766 shell=true"
     },
     {
       "name": "after/workspace-chat/1280/dark/zh: <html lang> matches capture locale",
@@ -3708,7 +3708,7 @@
     {
       "name": "after/workspace-chat/1280/dark/zh: conversation viewport starts at the toolbar's bottom edge",
       "pass": true,
-      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":1088,\"height\":44,\"right\":1280,\"bottom\":44} viewport={\"x\":489,\"y\":44,\"width\":791,\"height\":740,\"right\":1280,\"bottom\":784}"
+      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":1088,\"height\":44,\"right\":1280,\"bottom\":44} viewport={\"x\":489,\"y\":44,\"width\":791,\"height\":736,\"right\":1280,\"bottom\":780}"
     },
     {
       "name": "after/workspace-chat/1280/dark/zh: old WorkspaceShell chrome/header/collapse strip absent",
@@ -3716,9 +3716,9 @@
       "detail": "root=false header=false title=false strip=false"
     },
     {
-      "name": "after/workspace-chat/1280/dark/zh: header actions live in the NativeShell toolbar",
+      "name": "after/workspace-chat/1280/dark/zh: header actions are the exact visible set",
       "pass": true,
-      "detail": "actions=true"
+      "detail": "actions=[\"session-model-chip\",\"workspace-header-share\",\"workspace-header-side-pane\"] expected=[\"session-model-chip\",\"workspace-header-share\",\"workspace-header-side-pane\"]"
     },
     {
       "name": "after/workspace-chat/1280/dark/zh: right status pane starts closed",
@@ -3726,14 +3726,14 @@
       "detail": "pane=false"
     },
     {
-      "name": "after/workspace-chat/1280/dark/zh: desktop subtitle carries the run state, not a duplicate model line",
+      "name": "after/workspace-chat/1280/dark/zh: subtitle carries the run-state word",
       "pass": true,
-      "detail": "subtitle=等待确认"
+      "detail": "subtitle=\"等待确认\" expected=等待确认"
     },
     {
       "name": "after/workspace-chat/1280/dark/en: workspace rendered with text",
       "pass": true,
-      "detail": "textLength=1273 shell=true"
+      "detail": "textLength=1261 shell=true"
     },
     {
       "name": "after/workspace-chat/1280/dark/en: <html lang> matches capture locale",
@@ -3773,7 +3773,7 @@
     {
       "name": "after/workspace-chat/1280/dark/en: conversation viewport starts at the toolbar's bottom edge",
       "pass": true,
-      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":1088,\"height\":44,\"right\":1280,\"bottom\":44} viewport={\"x\":489,\"y\":44,\"width\":791,\"height\":740,\"right\":1280,\"bottom\":784}"
+      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":1088,\"height\":44,\"right\":1280,\"bottom\":44} viewport={\"x\":489,\"y\":44,\"width\":791,\"height\":736,\"right\":1280,\"bottom\":780}"
     },
     {
       "name": "after/workspace-chat/1280/dark/en: old WorkspaceShell chrome/header/collapse strip absent",
@@ -3781,9 +3781,9 @@
       "detail": "root=false header=false title=false strip=false"
     },
     {
-      "name": "after/workspace-chat/1280/dark/en: header actions live in the NativeShell toolbar",
+      "name": "after/workspace-chat/1280/dark/en: header actions are the exact visible set",
       "pass": true,
-      "detail": "actions=true"
+      "detail": "actions=[\"session-model-chip\",\"workspace-header-share\",\"workspace-header-side-pane\"] expected=[\"session-model-chip\",\"workspace-header-share\",\"workspace-header-side-pane\"]"
     },
     {
       "name": "after/workspace-chat/1280/dark/en: right status pane starts closed",
@@ -3791,14 +3791,14 @@
       "detail": "pane=false"
     },
     {
-      "name": "after/workspace-chat/1280/dark/en: desktop subtitle carries the run state, not a duplicate model line",
+      "name": "after/workspace-chat/1280/dark/en: subtitle carries the run-state word",
       "pass": true,
-      "detail": "subtitle=Waiting for you"
+      "detail": "subtitle=\"Waiting for you\" expected=Waiting for you"
     },
     {
       "name": "after/workspace-chat/1440/light/zh: workspace rendered with text",
       "pass": true,
-      "detail": "textLength=774 shell=true"
+      "detail": "textLength=766 shell=true"
     },
     {
       "name": "after/workspace-chat/1440/light/zh: <html lang> matches capture locale",
@@ -3838,7 +3838,7 @@
     {
       "name": "after/workspace-chat/1440/light/zh: conversation viewport starts at the toolbar's bottom edge",
       "pass": true,
-      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":1248,\"height\":44,\"right\":1440,\"bottom\":44} viewport={\"x\":605,\"y\":44,\"width\":720,\"height\":740,\"right\":1325,\"bottom\":784}"
+      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":1248,\"height\":44,\"right\":1440,\"bottom\":44} viewport={\"x\":605,\"y\":44,\"width\":720,\"height\":736,\"right\":1325,\"bottom\":780}"
     },
     {
       "name": "after/workspace-chat/1440/light/zh: old WorkspaceShell chrome/header/collapse strip absent",
@@ -3846,9 +3846,9 @@
       "detail": "root=false header=false title=false strip=false"
     },
     {
-      "name": "after/workspace-chat/1440/light/zh: header actions live in the NativeShell toolbar",
+      "name": "after/workspace-chat/1440/light/zh: header actions are the exact visible set",
       "pass": true,
-      "detail": "actions=true"
+      "detail": "actions=[\"session-model-chip\",\"workspace-header-share\",\"workspace-header-side-pane\"] expected=[\"session-model-chip\",\"workspace-header-share\",\"workspace-header-side-pane\"]"
     },
     {
       "name": "after/workspace-chat/1440/light/zh: right status pane starts closed",
@@ -3856,14 +3856,14 @@
       "detail": "pane=false"
     },
     {
-      "name": "after/workspace-chat/1440/light/zh: desktop subtitle carries the run state, not a duplicate model line",
+      "name": "after/workspace-chat/1440/light/zh: subtitle carries the run-state word",
       "pass": true,
-      "detail": "subtitle=等待确认"
+      "detail": "subtitle=\"等待确认\" expected=等待确认"
     },
     {
       "name": "after/workspace-chat/1440/light/en: workspace rendered with text",
       "pass": true,
-      "detail": "textLength=1272 shell=true"
+      "detail": "textLength=1260 shell=true"
     },
     {
       "name": "after/workspace-chat/1440/light/en: <html lang> matches capture locale",
@@ -3903,7 +3903,7 @@
     {
       "name": "after/workspace-chat/1440/light/en: conversation viewport starts at the toolbar's bottom edge",
       "pass": true,
-      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":1248,\"height\":44,\"right\":1440,\"bottom\":44} viewport={\"x\":605,\"y\":44,\"width\":720,\"height\":740,\"right\":1325,\"bottom\":784}"
+      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":1248,\"height\":44,\"right\":1440,\"bottom\":44} viewport={\"x\":605,\"y\":44,\"width\":720,\"height\":736,\"right\":1325,\"bottom\":780}"
     },
     {
       "name": "after/workspace-chat/1440/light/en: old WorkspaceShell chrome/header/collapse strip absent",
@@ -3911,9 +3911,9 @@
       "detail": "root=false header=false title=false strip=false"
     },
     {
-      "name": "after/workspace-chat/1440/light/en: header actions live in the NativeShell toolbar",
+      "name": "after/workspace-chat/1440/light/en: header actions are the exact visible set",
       "pass": true,
-      "detail": "actions=true"
+      "detail": "actions=[\"session-model-chip\",\"workspace-header-share\",\"workspace-header-side-pane\"] expected=[\"session-model-chip\",\"workspace-header-share\",\"workspace-header-side-pane\"]"
     },
     {
       "name": "after/workspace-chat/1440/light/en: right status pane starts closed",
@@ -3921,14 +3921,14 @@
       "detail": "pane=false"
     },
     {
-      "name": "after/workspace-chat/1440/light/en: desktop subtitle carries the run state, not a duplicate model line",
+      "name": "after/workspace-chat/1440/light/en: subtitle carries the run-state word",
       "pass": true,
-      "detail": "subtitle=Waiting for you"
+      "detail": "subtitle=\"Waiting for you\" expected=Waiting for you"
     },
     {
       "name": "after/workspace-chat/1440/dark/zh: workspace rendered with text",
       "pass": true,
-      "detail": "textLength=774 shell=true"
+      "detail": "textLength=766 shell=true"
     },
     {
       "name": "after/workspace-chat/1440/dark/zh: <html lang> matches capture locale",
@@ -3968,7 +3968,7 @@
     {
       "name": "after/workspace-chat/1440/dark/zh: conversation viewport starts at the toolbar's bottom edge",
       "pass": true,
-      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":1248,\"height\":44,\"right\":1440,\"bottom\":44} viewport={\"x\":605,\"y\":44,\"width\":720,\"height\":740,\"right\":1325,\"bottom\":784}"
+      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":1248,\"height\":44,\"right\":1440,\"bottom\":44} viewport={\"x\":605,\"y\":44,\"width\":720,\"height\":736,\"right\":1325,\"bottom\":780}"
     },
     {
       "name": "after/workspace-chat/1440/dark/zh: old WorkspaceShell chrome/header/collapse strip absent",
@@ -3976,9 +3976,9 @@
       "detail": "root=false header=false title=false strip=false"
     },
     {
-      "name": "after/workspace-chat/1440/dark/zh: header actions live in the NativeShell toolbar",
+      "name": "after/workspace-chat/1440/dark/zh: header actions are the exact visible set",
       "pass": true,
-      "detail": "actions=true"
+      "detail": "actions=[\"session-model-chip\",\"workspace-header-share\",\"workspace-header-side-pane\"] expected=[\"session-model-chip\",\"workspace-header-share\",\"workspace-header-side-pane\"]"
     },
     {
       "name": "after/workspace-chat/1440/dark/zh: right status pane starts closed",
@@ -3986,14 +3986,14 @@
       "detail": "pane=false"
     },
     {
-      "name": "after/workspace-chat/1440/dark/zh: desktop subtitle carries the run state, not a duplicate model line",
+      "name": "after/workspace-chat/1440/dark/zh: subtitle carries the run-state word",
       "pass": true,
-      "detail": "subtitle=等待确认"
+      "detail": "subtitle=\"等待确认\" expected=等待确认"
     },
     {
       "name": "after/workspace-chat/1440/dark/en: workspace rendered with text",
       "pass": true,
-      "detail": "textLength=1273 shell=true"
+      "detail": "textLength=1261 shell=true"
     },
     {
       "name": "after/workspace-chat/1440/dark/en: <html lang> matches capture locale",
@@ -4033,7 +4033,7 @@
     {
       "name": "after/workspace-chat/1440/dark/en: conversation viewport starts at the toolbar's bottom edge",
       "pass": true,
-      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":1248,\"height\":44,\"right\":1440,\"bottom\":44} viewport={\"x\":605,\"y\":44,\"width\":720,\"height\":740,\"right\":1325,\"bottom\":784}"
+      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":1248,\"height\":44,\"right\":1440,\"bottom\":44} viewport={\"x\":605,\"y\":44,\"width\":720,\"height\":736,\"right\":1325,\"bottom\":780}"
     },
     {
       "name": "after/workspace-chat/1440/dark/en: old WorkspaceShell chrome/header/collapse strip absent",
@@ -4041,9 +4041,9 @@
       "detail": "root=false header=false title=false strip=false"
     },
     {
-      "name": "after/workspace-chat/1440/dark/en: header actions live in the NativeShell toolbar",
+      "name": "after/workspace-chat/1440/dark/en: header actions are the exact visible set",
       "pass": true,
-      "detail": "actions=true"
+      "detail": "actions=[\"session-model-chip\",\"workspace-header-share\",\"workspace-header-side-pane\"] expected=[\"session-model-chip\",\"workspace-header-share\",\"workspace-header-side-pane\"]"
     },
     {
       "name": "after/workspace-chat/1440/dark/en: right status pane starts closed",
@@ -4051,14 +4051,14 @@
       "detail": "pane=false"
     },
     {
-      "name": "after/workspace-chat/1440/dark/en: desktop subtitle carries the run state, not a duplicate model line",
+      "name": "after/workspace-chat/1440/dark/en: subtitle carries the run-state word",
       "pass": true,
-      "detail": "subtitle=Waiting for you"
+      "detail": "subtitle=\"Waiting for you\" expected=Waiting for you"
     },
     {
       "name": "after/workspace-chat-pane/1280/light/zh: workspace rendered with text",
       "pass": true,
-      "detail": "textLength=973 shell=true"
+      "detail": "textLength=972 shell=true"
     },
     {
       "name": "after/workspace-chat-pane/1280/light/zh: <html lang> matches capture locale",
@@ -4098,7 +4098,7 @@
     {
       "name": "after/workspace-chat-pane/1280/light/zh: conversation viewport starts at the toolbar's bottom edge",
       "pass": true,
-      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":1088,\"height\":44,\"right\":1280,\"bottom\":44} viewport={\"x\":489,\"y\":44,\"width\":320,\"height\":738,\"right\":809,\"bottom\":782}"
+      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":1088,\"height\":44,\"right\":1280,\"bottom\":44} viewport={\"x\":489,\"y\":44,\"width\":320,\"height\":736,\"right\":809,\"bottom\":780}"
     },
     {
       "name": "after/workspace-chat-pane/1280/light/zh: old WorkspaceShell chrome/header/collapse strip absent",
@@ -4106,9 +4106,9 @@
       "detail": "root=false header=false title=false strip=false"
     },
     {
-      "name": "after/workspace-chat-pane/1280/light/zh: header actions live in the NativeShell toolbar",
+      "name": "after/workspace-chat-pane/1280/light/zh: header actions are the exact visible set",
       "pass": true,
-      "detail": "actions=true"
+      "detail": "actions=[\"workspace-header-share\",\"workspace-header-side-pane\"] expected=[\"workspace-header-share\",\"workspace-header-side-pane\"]"
     },
     {
       "name": "after/workspace-chat-pane/1280/light/zh: right status pane is a visible content column",
@@ -4158,7 +4158,7 @@
     {
       "name": "after/workspace-chat-pane/1280/light/en: conversation viewport starts at the toolbar's bottom edge",
       "pass": true,
-      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":1088,\"height\":44,\"right\":1280,\"bottom\":44} viewport={\"x\":489,\"y\":44,\"width\":320,\"height\":738,\"right\":809,\"bottom\":782}"
+      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":1088,\"height\":44,\"right\":1280,\"bottom\":44} viewport={\"x\":489,\"y\":44,\"width\":320,\"height\":736,\"right\":809,\"bottom\":780}"
     },
     {
       "name": "after/workspace-chat-pane/1280/light/en: old WorkspaceShell chrome/header/collapse strip absent",
@@ -4166,9 +4166,9 @@
       "detail": "root=false header=false title=false strip=false"
     },
     {
-      "name": "after/workspace-chat-pane/1280/light/en: header actions live in the NativeShell toolbar",
+      "name": "after/workspace-chat-pane/1280/light/en: header actions are the exact visible set",
       "pass": true,
-      "detail": "actions=true"
+      "detail": "actions=[\"workspace-header-share\",\"workspace-header-side-pane\"] expected=[\"workspace-header-share\",\"workspace-header-side-pane\"]"
     },
     {
       "name": "after/workspace-chat-pane/1280/light/en: right status pane is a visible content column",
@@ -4178,7 +4178,7 @@
     {
       "name": "after/workspace-chat-pane/1280/dark/zh: workspace rendered with text",
       "pass": true,
-      "detail": "textLength=973 shell=true"
+      "detail": "textLength=972 shell=true"
     },
     {
       "name": "after/workspace-chat-pane/1280/dark/zh: <html lang> matches capture locale",
@@ -4218,7 +4218,7 @@
     {
       "name": "after/workspace-chat-pane/1280/dark/zh: conversation viewport starts at the toolbar's bottom edge",
       "pass": true,
-      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":1088,\"height\":44,\"right\":1280,\"bottom\":44} viewport={\"x\":489,\"y\":44,\"width\":320,\"height\":738,\"right\":809,\"bottom\":782}"
+      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":1088,\"height\":44,\"right\":1280,\"bottom\":44} viewport={\"x\":489,\"y\":44,\"width\":320,\"height\":736,\"right\":809,\"bottom\":780}"
     },
     {
       "name": "after/workspace-chat-pane/1280/dark/zh: old WorkspaceShell chrome/header/collapse strip absent",
@@ -4226,9 +4226,9 @@
       "detail": "root=false header=false title=false strip=false"
     },
     {
-      "name": "after/workspace-chat-pane/1280/dark/zh: header actions live in the NativeShell toolbar",
+      "name": "after/workspace-chat-pane/1280/dark/zh: header actions are the exact visible set",
       "pass": true,
-      "detail": "actions=true"
+      "detail": "actions=[\"workspace-header-share\",\"workspace-header-side-pane\"] expected=[\"workspace-header-share\",\"workspace-header-side-pane\"]"
     },
     {
       "name": "after/workspace-chat-pane/1280/dark/zh: right status pane is a visible content column",
@@ -4278,7 +4278,7 @@
     {
       "name": "after/workspace-chat-pane/1280/dark/en: conversation viewport starts at the toolbar's bottom edge",
       "pass": true,
-      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":1088,\"height\":44,\"right\":1280,\"bottom\":44} viewport={\"x\":489,\"y\":44,\"width\":320,\"height\":738,\"right\":809,\"bottom\":782}"
+      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":1088,\"height\":44,\"right\":1280,\"bottom\":44} viewport={\"x\":489,\"y\":44,\"width\":320,\"height\":736,\"right\":809,\"bottom\":780}"
     },
     {
       "name": "after/workspace-chat-pane/1280/dark/en: old WorkspaceShell chrome/header/collapse strip absent",
@@ -4286,9 +4286,9 @@
       "detail": "root=false header=false title=false strip=false"
     },
     {
-      "name": "after/workspace-chat-pane/1280/dark/en: header actions live in the NativeShell toolbar",
+      "name": "after/workspace-chat-pane/1280/dark/en: header actions are the exact visible set",
       "pass": true,
-      "detail": "actions=true"
+      "detail": "actions=[\"workspace-header-share\",\"workspace-header-side-pane\"] expected=[\"workspace-header-share\",\"workspace-header-side-pane\"]"
     },
     {
       "name": "after/workspace-chat-pane/1280/dark/en: right status pane is a visible content column",
@@ -4298,7 +4298,7 @@
     {
       "name": "after/workspace-chat-pane/1440/light/zh: workspace rendered with text",
       "pass": true,
-      "detail": "textLength=978 shell=true"
+      "detail": "textLength=970 shell=true"
     },
     {
       "name": "after/workspace-chat-pane/1440/light/zh: <html lang> matches capture locale",
@@ -4338,7 +4338,7 @@
     {
       "name": "after/workspace-chat-pane/1440/light/zh: conversation viewport starts at the toolbar's bottom edge",
       "pass": true,
-      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":1248,\"height\":44,\"right\":1440,\"bottom\":44} viewport={\"x\":489,\"y\":44,\"width\":390,\"height\":738,\"right\":879,\"bottom\":782}"
+      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":1248,\"height\":44,\"right\":1440,\"bottom\":44} viewport={\"x\":489,\"y\":44,\"width\":390,\"height\":736,\"right\":879,\"bottom\":780}"
     },
     {
       "name": "after/workspace-chat-pane/1440/light/zh: old WorkspaceShell chrome/header/collapse strip absent",
@@ -4346,9 +4346,9 @@
       "detail": "root=false header=false title=false strip=false"
     },
     {
-      "name": "after/workspace-chat-pane/1440/light/zh: header actions live in the NativeShell toolbar",
+      "name": "after/workspace-chat-pane/1440/light/zh: header actions are the exact visible set",
       "pass": true,
-      "detail": "actions=true"
+      "detail": "actions=[\"workspace-header-share\",\"workspace-header-side-pane\"] expected=[\"workspace-header-share\",\"workspace-header-side-pane\"]"
     },
     {
       "name": "after/workspace-chat-pane/1440/light/zh: right status pane is a visible content column",
@@ -4358,7 +4358,7 @@
     {
       "name": "after/workspace-chat-pane/1440/light/en: workspace rendered with text",
       "pass": true,
-      "detail": "textLength=1651 shell=true"
+      "detail": "textLength=1639 shell=true"
     },
     {
       "name": "after/workspace-chat-pane/1440/light/en: <html lang> matches capture locale",
@@ -4398,7 +4398,7 @@
     {
       "name": "after/workspace-chat-pane/1440/light/en: conversation viewport starts at the toolbar's bottom edge",
       "pass": true,
-      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":1248,\"height\":44,\"right\":1440,\"bottom\":44} viewport={\"x\":489,\"y\":44,\"width\":390,\"height\":738,\"right\":879,\"bottom\":782}"
+      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":1248,\"height\":44,\"right\":1440,\"bottom\":44} viewport={\"x\":489,\"y\":44,\"width\":390,\"height\":736,\"right\":879,\"bottom\":780}"
     },
     {
       "name": "after/workspace-chat-pane/1440/light/en: old WorkspaceShell chrome/header/collapse strip absent",
@@ -4406,9 +4406,9 @@
       "detail": "root=false header=false title=false strip=false"
     },
     {
-      "name": "after/workspace-chat-pane/1440/light/en: header actions live in the NativeShell toolbar",
+      "name": "after/workspace-chat-pane/1440/light/en: header actions are the exact visible set",
       "pass": true,
-      "detail": "actions=true"
+      "detail": "actions=[\"workspace-header-share\",\"workspace-header-side-pane\"] expected=[\"workspace-header-share\",\"workspace-header-side-pane\"]"
     },
     {
       "name": "after/workspace-chat-pane/1440/light/en: right status pane is a visible content column",
@@ -4418,7 +4418,7 @@
     {
       "name": "after/workspace-chat-pane/1440/dark/zh: workspace rendered with text",
       "pass": true,
-      "detail": "textLength=978 shell=true"
+      "detail": "textLength=970 shell=true"
     },
     {
       "name": "after/workspace-chat-pane/1440/dark/zh: <html lang> matches capture locale",
@@ -4458,7 +4458,7 @@
     {
       "name": "after/workspace-chat-pane/1440/dark/zh: conversation viewport starts at the toolbar's bottom edge",
       "pass": true,
-      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":1248,\"height\":44,\"right\":1440,\"bottom\":44} viewport={\"x\":489,\"y\":44,\"width\":390,\"height\":738,\"right\":879,\"bottom\":782}"
+      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":1248,\"height\":44,\"right\":1440,\"bottom\":44} viewport={\"x\":489,\"y\":44,\"width\":390,\"height\":736,\"right\":879,\"bottom\":780}"
     },
     {
       "name": "after/workspace-chat-pane/1440/dark/zh: old WorkspaceShell chrome/header/collapse strip absent",
@@ -4466,9 +4466,9 @@
       "detail": "root=false header=false title=false strip=false"
     },
     {
-      "name": "after/workspace-chat-pane/1440/dark/zh: header actions live in the NativeShell toolbar",
+      "name": "after/workspace-chat-pane/1440/dark/zh: header actions are the exact visible set",
       "pass": true,
-      "detail": "actions=true"
+      "detail": "actions=[\"workspace-header-share\",\"workspace-header-side-pane\"] expected=[\"workspace-header-share\",\"workspace-header-side-pane\"]"
     },
     {
       "name": "after/workspace-chat-pane/1440/dark/zh: right status pane is a visible content column",
@@ -4478,7 +4478,7 @@
     {
       "name": "after/workspace-chat-pane/1440/dark/en: workspace rendered with text",
       "pass": true,
-      "detail": "textLength=1652 shell=true"
+      "detail": "textLength=1640 shell=true"
     },
     {
       "name": "after/workspace-chat-pane/1440/dark/en: <html lang> matches capture locale",
@@ -4518,7 +4518,7 @@
     {
       "name": "after/workspace-chat-pane/1440/dark/en: conversation viewport starts at the toolbar's bottom edge",
       "pass": true,
-      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":1248,\"height\":44,\"right\":1440,\"bottom\":44} viewport={\"x\":489,\"y\":44,\"width\":390,\"height\":738,\"right\":879,\"bottom\":782}"
+      "detail": "toolbar={\"x\":192,\"y\":0,\"width\":1248,\"height\":44,\"right\":1440,\"bottom\":44} viewport={\"x\":489,\"y\":44,\"width\":390,\"height\":736,\"right\":879,\"bottom\":780}"
     },
     {
       "name": "after/workspace-chat-pane/1440/dark/en: old WorkspaceShell chrome/header/collapse strip absent",
@@ -4526,9 +4526,9 @@
       "detail": "root=false header=false title=false strip=false"
     },
     {
-      "name": "after/workspace-chat-pane/1440/dark/en: header actions live in the NativeShell toolbar",
+      "name": "after/workspace-chat-pane/1440/dark/en: header actions are the exact visible set",
       "pass": true,
-      "detail": "actions=true"
+      "detail": "actions=[\"workspace-header-share\",\"workspace-header-side-pane\"] expected=[\"workspace-header-share\",\"workspace-header-side-pane\"]"
     },
     {
       "name": "after/workspace-chat-pane/1440/dark/en: right status pane is a visible content column",
@@ -4538,332 +4538,332 @@
     {
       "name": "workspace-sessions/768/light/zh: before and after differ",
       "pass": true,
-      "detail": "143dd789f3e5 != 1552dd8b8f1b"
+      "detail": "143dd789f3e5 != 2afe3a5c400d"
     },
     {
       "name": "workspace-sessions/768/light/en: before and after differ",
       "pass": true,
-      "detail": "a3ce6e356433 != b312556f9fee"
+      "detail": "a3ce6e356433 != aa36b249cfe6"
     },
     {
       "name": "workspace-sessions/768/dark/zh: before and after differ",
       "pass": true,
-      "detail": "2f4745f27448 != c7424108b180"
+      "detail": "2f4745f27448 != 9753294136fc"
     },
     {
       "name": "workspace-sessions/768/dark/en: before and after differ",
       "pass": true,
-      "detail": "dde6a39e491b != 519bacf178ce"
+      "detail": "dde6a39e491b != becbf35910df"
     },
     {
       "name": "workspace-sessions/1024/light/zh: before and after differ",
       "pass": true,
-      "detail": "565c763d83f5 != b2494adef6ad"
+      "detail": "565c763d83f5 != 9fe177503189"
     },
     {
       "name": "workspace-sessions/1024/light/en: before and after differ",
       "pass": true,
-      "detail": "7fe9a36d2ee0 != 22908a58d542"
+      "detail": "7fe9a36d2ee0 != e6dc93ffea23"
     },
     {
       "name": "workspace-sessions/1024/dark/zh: before and after differ",
       "pass": true,
-      "detail": "9da2cb57a187 != 97ef9e255089"
+      "detail": "9da2cb57a187 != 1744959b81cb"
     },
     {
       "name": "workspace-sessions/1024/dark/en: before and after differ",
       "pass": true,
-      "detail": "540aed3e16e1 != 3841dfaf0524"
+      "detail": "540aed3e16e1 != fb237de7cc8e"
     },
     {
       "name": "workspace-sessions/1280/light/zh: before and after differ",
       "pass": true,
-      "detail": "fd2fce2b1b51 != 0f02626a9edf"
+      "detail": "fd2fce2b1b51 != a5300ddd6ac9"
     },
     {
       "name": "workspace-sessions/1280/light/en: before and after differ",
       "pass": true,
-      "detail": "e24970167047 != 5bce749ffb40"
+      "detail": "e24970167047 != 1b3ee48ee7c2"
     },
     {
       "name": "workspace-sessions/1280/dark/zh: before and after differ",
       "pass": true,
-      "detail": "5d5d662e28bc != 7338c9eb4b67"
+      "detail": "5d5d662e28bc != 32ff0255bb68"
     },
     {
       "name": "workspace-sessions/1280/dark/en: before and after differ",
       "pass": true,
-      "detail": "b8288d6227d3 != 9079be71efd8"
+      "detail": "b8288d6227d3 != 55c03b40d180"
     },
     {
       "name": "workspace-sessions/1440/light/zh: before and after differ",
       "pass": true,
-      "detail": "72e92af56bb0 != 4eb01756a2c7"
+      "detail": "72e92af56bb0 != 77cbba1c695b"
     },
     {
       "name": "workspace-sessions/1440/light/en: before and after differ",
       "pass": true,
-      "detail": "53bb7dda10c8 != 102dc3a71ee6"
+      "detail": "53bb7dda10c8 != 812a8c3aa732"
     },
     {
       "name": "workspace-sessions/1440/dark/zh: before and after differ",
       "pass": true,
-      "detail": "cabb291243c5 != 8a28f33750c1"
+      "detail": "cabb291243c5 != fa2609312722"
     },
     {
       "name": "workspace-sessions/1440/dark/en: before and after differ",
       "pass": true,
-      "detail": "e48467f9fec8 != 500cd80ed19b"
+      "detail": "e48467f9fec8 != 57d36f87e2f0"
     },
     {
       "name": "workspace-chat/390/light/zh: before and after differ",
       "pass": true,
-      "detail": "29bc7197442a != 7d94099743f0"
+      "detail": "29bc7197442a != 6c889f839d37"
     },
     {
       "name": "workspace-chat/390/light/en: before and after differ",
       "pass": true,
-      "detail": "02c0ff67e869 != c62d2ca89dba"
+      "detail": "02c0ff67e869 != f386aebc6b32"
     },
     {
       "name": "workspace-chat/390/dark/zh: before and after differ",
       "pass": true,
-      "detail": "3ecc50195339 != af8eaf226d88"
+      "detail": "3ecc50195339 != b490f4ff83d9"
     },
     {
       "name": "workspace-chat/390/dark/en: before and after differ",
       "pass": true,
-      "detail": "0ee3a8b0df79 != 217a253b1d6c"
+      "detail": "0ee3a8b0df79 != 2c4ecdf37458"
     },
     {
       "name": "workspace-chat/768/light/zh: before and after differ",
       "pass": true,
-      "detail": "9a6ed433a7c4 != f9a2aa627299"
+      "detail": "9a6ed433a7c4 != ce47e7ef3697"
     },
     {
       "name": "workspace-chat/768/light/en: before and after differ",
       "pass": true,
-      "detail": "316ffb269f66 != 0ec3db8fa8e3"
+      "detail": "316ffb269f66 != 03bb52c5c98a"
     },
     {
       "name": "workspace-chat/768/dark/zh: before and after differ",
       "pass": true,
-      "detail": "623e294b1ffb != c7400567b711"
+      "detail": "623e294b1ffb != 2cba1d69207a"
     },
     {
       "name": "workspace-chat/768/dark/en: before and after differ",
       "pass": true,
-      "detail": "951ff31d5989 != e4c3b843c9e3"
+      "detail": "951ff31d5989 != 408e28a30690"
     },
     {
       "name": "workspace-chat/1024/light/zh: before and after differ",
       "pass": true,
-      "detail": "7ddd2e73b45d != ae03327d798f"
+      "detail": "7ddd2e73b45d != cfab588a4ff4"
     },
     {
       "name": "workspace-chat/1024/light/en: before and after differ",
       "pass": true,
-      "detail": "16a367f8bf3a != f542d6feb49d"
+      "detail": "16a367f8bf3a != 88516dbc47df"
     },
     {
       "name": "workspace-chat/1024/dark/zh: before and after differ",
       "pass": true,
-      "detail": "aa53055cdbbd != 1470804bcf3f"
+      "detail": "aa53055cdbbd != 35b9bcd59358"
     },
     {
       "name": "workspace-chat/1024/dark/en: before and after differ",
       "pass": true,
-      "detail": "b8c3c55cf0ae != 0018602e9716"
+      "detail": "b8c3c55cf0ae != e309bfb1bcbd"
     },
     {
       "name": "workspace-chat/1280/light/zh: before and after differ",
       "pass": true,
-      "detail": "67aa7f99f2aa != 5249e83d7c36"
+      "detail": "67aa7f99f2aa != 890e375d34e5"
     },
     {
       "name": "workspace-chat/1280/light/en: before and after differ",
       "pass": true,
-      "detail": "29333a2ea9ef != 63c2ce8310c7"
+      "detail": "29333a2ea9ef != d2ce874cab4f"
     },
     {
       "name": "workspace-chat/1280/dark/zh: before and after differ",
       "pass": true,
-      "detail": "87b90c25e3b9 != 9e4cccd4d23f"
+      "detail": "87b90c25e3b9 != 3bb839a2d5c4"
     },
     {
       "name": "workspace-chat/1280/dark/en: before and after differ",
       "pass": true,
-      "detail": "80488bc55a82 != a4b8e4f531ef"
+      "detail": "80488bc55a82 != cc7d9e78c084"
     },
     {
       "name": "workspace-chat/1440/light/zh: before and after differ",
       "pass": true,
-      "detail": "5b7cfd6a5297 != c0315c433e5d"
+      "detail": "5b7cfd6a5297 != c77fef8ac55a"
     },
     {
       "name": "workspace-chat/1440/light/en: before and after differ",
       "pass": true,
-      "detail": "bb55a4db404a != 9f9847be6711"
+      "detail": "bb55a4db404a != 695a6a42f49d"
     },
     {
       "name": "workspace-chat/1440/dark/zh: before and after differ",
       "pass": true,
-      "detail": "628f18335dc7 != 302153c76979"
+      "detail": "628f18335dc7 != c5d59d41919e"
     },
     {
       "name": "workspace-chat/1440/dark/en: before and after differ",
       "pass": true,
-      "detail": "5c16d63baa01 != 6bfb91ad3c51"
+      "detail": "5c16d63baa01 != 8f68d72d20ba"
     },
     {
       "name": "workspace-chat-pane/1280/light/zh: before and after differ",
       "pass": true,
-      "detail": "fab0f8da9d83 != 4ed83a265901"
+      "detail": "fab0f8da9d83 != 77c4168b140b"
     },
     {
       "name": "workspace-chat-pane/1280/light/en: before and after differ",
       "pass": true,
-      "detail": "1636bb81cdcc != 56f736688386"
+      "detail": "0dc1174fc41a != b675ce69aec4"
     },
     {
       "name": "workspace-chat-pane/1280/dark/zh: before and after differ",
       "pass": true,
-      "detail": "2b05afd457bd != 6bf46e598ca3"
+      "detail": "2b05afd457bd != 181e6e165e1e"
     },
     {
       "name": "workspace-chat-pane/1280/dark/en: before and after differ",
       "pass": true,
-      "detail": "1b2cbd8d1061 != 5a6e9fda6158"
+      "detail": "1b2cbd8d1061 != 049ce215d141"
     },
     {
       "name": "workspace-chat-pane/1440/light/zh: before and after differ",
       "pass": true,
-      "detail": "b9deaf8345a0 != 6acb17495334"
+      "detail": "b9deaf8345a0 != 4ef8e5ef98df"
     },
     {
       "name": "workspace-chat-pane/1440/light/en: before and after differ",
       "pass": true,
-      "detail": "418cc8049398 != f7f002bca90a"
+      "detail": "418cc8049398 != 39448d0adfc6"
     },
     {
       "name": "workspace-chat-pane/1440/dark/zh: before and after differ",
       "pass": true,
-      "detail": "ea3bb272d970 != a9aa1206bfd2"
+      "detail": "ea3bb272d970 != 03ce1d43235c"
     },
     {
       "name": "workspace-chat-pane/1440/dark/en: before and after differ",
       "pass": true,
-      "detail": "ec646023d15b != 7cfae5cd27f0"
+      "detail": "ec646023d15b != 5783e522d4ab"
     },
     {
       "name": "workspace-sessions/768/zh: light and dark differ",
       "pass": true,
-      "detail": "light=0.7619 dark=0.0351"
+      "detail": "light=0.7644 dark=0.0342"
     },
     {
       "name": "workspace-sessions/768/en: light and dark differ",
       "pass": true,
-      "detail": "light=0.7578 dark=0.0369"
+      "detail": "light=0.7651 dark=0.0337"
     },
     {
       "name": "workspace-sessions/1024/zh: light and dark differ",
       "pass": true,
-      "detail": "light=0.7749 dark=0.0287"
+      "detail": "light=0.7761 dark=0.0286"
     },
     {
       "name": "workspace-sessions/1024/en: light and dark differ",
       "pass": true,
-      "detail": "light=0.7741 dark=0.0297"
+      "detail": "light=0.7754 dark=0.0293"
     },
     {
       "name": "workspace-sessions/1280/zh: light and dark differ",
       "pass": true,
-      "detail": "light=0.7803 dark=0.0242"
+      "detail": "light=0.7813 dark=0.0241"
     },
     {
       "name": "workspace-sessions/1280/en: light and dark differ",
       "pass": true,
-      "detail": "light=0.7796 dark=0.025"
+      "detail": "light=0.7807 dark=0.0247"
     },
     {
       "name": "workspace-sessions/1440/zh: light and dark differ",
       "pass": true,
-      "detail": "light=0.7816 dark=0.022"
+      "detail": "light=0.7824 dark=0.0219"
     },
     {
       "name": "workspace-sessions/1440/en: light and dark differ",
       "pass": true,
-      "detail": "light=0.781 dark=0.0227"
+      "detail": "light=0.782 dark=0.0224"
     },
     {
       "name": "workspace-chat/390/zh: light and dark differ",
       "pass": true,
-      "detail": "light=0.7434 dark=0.0788"
+      "detail": "light=0.7438 dark=0.0783"
     },
     {
       "name": "workspace-chat/390/en: light and dark differ",
       "pass": true,
-      "detail": "light=0.7467 dark=0.0758"
+      "detail": "light=0.7456 dark=0.0765"
     },
     {
       "name": "workspace-chat/768/zh: light and dark differ",
       "pass": true,
-      "detail": "light=0.7401 dark=0.0573"
+      "detail": "light=0.7473 dark=0.0574"
     },
     {
       "name": "workspace-chat/768/en: light and dark differ",
       "pass": true,
-      "detail": "light=0.7397 dark=0.0576"
+      "detail": "light=0.7496 dark=0.0551"
     },
     {
       "name": "workspace-chat/1024/zh: light and dark differ",
       "pass": true,
-      "detail": "light=0.7485 dark=0.0559"
+      "detail": "light=0.7585 dark=0.0574"
     },
     {
       "name": "workspace-chat/1024/en: light and dark differ",
       "pass": true,
-      "detail": "light=0.7477 dark=0.0564"
+      "detail": "light=0.7579 dark=0.0576"
     },
     {
       "name": "workspace-chat/1280/zh: light and dark differ",
       "pass": true,
-      "detail": "light=0.7538 dark=0.0568"
+      "detail": "light=0.7653 dark=0.0586"
     },
     {
       "name": "workspace-chat/1280/en: light and dark differ",
       "pass": true,
-      "detail": "light=0.7531 dark=0.0573"
+      "detail": "light=0.7648 dark=0.0588"
     },
     {
       "name": "workspace-chat/1440/zh: light and dark differ",
       "pass": true,
-      "detail": "light=0.7588 dark=0.0483"
+      "detail": "light=0.7682 dark=0.0497"
     },
     {
       "name": "workspace-chat/1440/en: light and dark differ",
       "pass": true,
-      "detail": "light=0.7582 dark=0.0486"
+      "detail": "light=0.7677 dark=0.0499"
     },
     {
       "name": "workspace-chat-pane/1280/zh: light and dark differ",
       "pass": true,
-      "detail": "light=0.776 dark=0.0413"
+      "detail": "light=0.7796 dark=0.0419"
     },
     {
       "name": "workspace-chat-pane/1280/en: light and dark differ",
       "pass": true,
-      "detail": "light=0.7764 dark=0.0417"
+      "detail": "light=0.7798 dark=0.0416"
     },
     {
       "name": "workspace-chat-pane/1440/zh: light and dark differ",
       "pass": true,
-      "detail": "light=0.7803 dark=0.0398"
+      "detail": "light=0.7847 dark=0.0402"
     },
     {
       "name": "workspace-chat-pane/1440/en: light and dark differ",
       "pass": true,
-      "detail": "light=0.7802 dark=0.0403"
+      "detail": "light=0.7843 dark=0.0403"
     },
     {
       "name": "before/pane-restore/1280/light: before also restores the stored width",
@@ -4911,9 +4911,9 @@
       "detail": "location=false text="
     },
     {
-      "name": "before/permission/1280/light: designed session.read permission face rendered",
+      "name": "before/permission/1280/light: session.read permission face rendered",
       "pass": true,
-      "detail": "permission=true text=工作台\n导航\n工作\n任务\n团队\n系统\n设置\nKeel\n深色\n工作\n6\n按最近活动\n新建员工\n智能体 6\n项目\n会话\n售\n售后升级\n员工 · 无权限查看会话\n知\n知识库\n员工 · 无权限查看会话\n退\n退款专员\n员工 · 无权限查看会话\n订单查"
+      "detail": "permission=true"
     },
     {
       "name": "before/permission/1280/light: permission face has no horizontal overflow",
@@ -4996,9 +4996,14 @@
       "detail": "header=false actions=false"
     },
     {
-      "name": "after/permission/1280/light: designed session.read permission face rendered",
+      "name": "after/employee/1280/light: Bot name is not duplicated in the detail header",
       "pass": true,
-      "detail": "permission=true text=工作台\n导航\n工作\n任务\n团队\n系统\n设置\nKeel\n深色\n工作\n6\n按最近活动\n新建员工\n智能体 6\n项目\n会话\n售\n售后升级\n员工 · 无权限查看会话\n知\n知识库\n员工 · 无权限查看会话\n退\n退款专员\n员工 · 无权限查看会话\n订单查"
+      "detail": "duplicated=false"
+    },
+    {
+      "name": "after/permission/1280/light: session.read permission face rendered",
+      "pass": true,
+      "detail": "permission=true"
     },
     {
       "name": "after/permission/1280/light: permission face has no horizontal overflow",
@@ -5009,6 +5014,11 @@
       "name": "after/permission/1280/light: permission face stays on NativeShell fill",
       "pass": true,
       "detail": "fill=true scroll=false"
+    },
+    {
+      "name": "after/permission/1280/light: permission face has icon, title, description, key and retry",
+      "pass": true,
+      "detail": "icon=true retry=true text=\"暂无访问权限\\n当前账号没有查看工作区的权限。请联系管理员在团队权\\n限中授予「查看会话」，然后重试。\\nsession.read\\n重试\""
     },
     {
       "name": "after/long-history/1280/light: long-history viewport is below the toolbar",
@@ -5059,11 +5069,6 @@
       "name": "source tree clean at capture",
       "pass": true,
       "detail": "no tracked changes"
-    },
-    {
-      "name": "TUI suite passes (text-bearing title/subtitle/nav/content checks)",
-      "pass": true,
-      "detail": "1482 tests: 1472 passed, 0 failed, 10 skipped"
     },
     {
       "name": "static audit: ownerAsIs",
