@@ -50,7 +50,7 @@ template `${x}|${y}`) is not a join; a glued name (`Alpha·Beta`, `path·with`)
 is not a join; a TOML/config snippet's comment (`profile = "cluster" # single
 | cluster`) is exempt. The first rule revision missed JSX-expression joins,
 standalone `·` Text and multiline/nested templates; that is why the baseline
-increased from 546 to 588 (+56 added, -14 removed, net +42; see §D3).
+increased from 546 to 587 (+49 added, -8 removed, net +41; see §D3).
 
 ## §D1 Scan surface (and why each exclusion)
 
@@ -129,7 +129,7 @@ built-in plugin (`keel.open-intelligent`, registered in
 ## §D3 Baseline ratchet
 
 `scripts/ui-doctrine-baseline.json` lists `{file, rule, fingerprint, line,
-message}` for the current 588 hits. `fingerprint = rule|file|sha1(normalized
+message}` for the current 587 hits. `fingerprint = rule|file|sha1(normalized
 detail)[0..12]` — **no line number**, so moving/rewrapping code keeps the entry;
 identical details in one file get a `-2`, `-3`… ordinal suffix in source order
 so two identical hits (`messages.tsx` approval submit at 1502 and 2075) still
@@ -139,22 +139,27 @@ count as two entries. `ratchet()` is pure: existing keys pass, a new key is
 a negative ratchet case (baseline `{A}` vs current `{A,B}` → `B` fresh; same
 fingerprint on another line → not fresh; baseline entry removed → resolved).
 
-Second revision (P2/P3): the extended `no-middot-separator` raised the middot
-baseline from 493 to 535 lines (**+56 added, -14 replaced, net +42**; total
-546 → **588**): 45 new visible lines (43 product, 1 kit `KitGallery.tsx:276`,
-1 oi catalog `sections-files.tsx:188`) across 21 files, plus 11 existing lines
-whose detail changed to the full JSX text (the `-14`/`+11` pair; the 3 truly
-gone lines are the TOML snippet `storage-admin.ts:509` and the two doc-comment
-examples `wire.ts:318/369`, now read as comments, not strings). Added files:
+Second revision (P2/P3), after rebasing on `fa8cca5db` (#611/#612 landed):
+the extended `no-middot-separator` raised the middot baseline from 493 to 534
+lines (total 546 → **587**; net +41): **+49 added, -8 removed** (multiset by
+detail): 44 new `file:line` findings across 20 files (43 product, 1 oi catalog
+`sections-files.tsx:188`), 5 existing lines whose detail changed to the full
+JSX text (`catalog/screen.tsx:179`, `catalog/section-layout.tsx:181`,
+`oar-run.tsx:210/455`, `cli-capability.tsx:106`), and 8 old detail strings
+removed (3 truly gone lines: the TOML snippet `storage-admin.ts:509` and the
+two doc-comment examples `wire.ts:318/369`, now read as comments, not strings).
+`kit-manifest.tsx:580/606` describe the same two middot hits as `:625/663` on
+`c903cb240` (#611 moved the manifest lines). Added files:
 `books/accounts.tsx` (8), `books/run.tsx` (6), `settings.tsx` (6),
 `books/task-panel.tsx` (4), `books/groups.tsx` (3), `books/teams.tsx` (2),
-`work-navigation.tsx` (2), and 15 single-line files; 490 middot lines unchanged.
-The scan is now 264 files (`evidence-chrome.ts` excluded).
+`work-navigation.tsx` (2), and 13 single-line files. The scan is 264 files
+(`evidence-chrome.ts` excluded); #611 had already dropped `KitGallery.tsx`'s
+old `inventory-only · …` note.
 
 ## 2. Inventory (derived from the scanner; exact baseline counts)
 
 Scan: `node scripts/ui-doctrine-lint.mjs --web web` → `scanned 264`, baseline
-**588**, fresh **0**, exemptions **7** (2 fade/material + 4 brand names + 1 DAG
+**587**, fresh **0**, exemptions **7** (2 fade/material + 4 brand names + 1 DAG
 edge; the TOML snippet is a scanner-level exemption, not a finding).
 `--self-test` PASS.
 
@@ -162,7 +167,7 @@ edge; the TOML snippet is a scanner-level exemption, not a finding).
 
 | rule | total | locale | product | kit gallery | oi catalog | classification |
 |---|---:|---:|---:|---:|---:|---|
-| `no-middot-separator` | 535 | 298 | 205 | 17 | 15 | true violations; mostly copy/data composition + JSX expression joins |
+| `no-middot-separator` | 534 | 298 | 205 | 16 | 15 | true violations; mostly copy/data composition + JSX expression joins |
 | `no-zero-padded-number` | 39 | 18 | 21 | — | — | true violations (numbered sections/kickers) |
 | `no-generic-submit-button` | 3 | — | 2 | 1 | — | true violations (generic approval submit ×2, kit demo) |
 | `no-sparkles-icon` | 3 | — | — | — | 3 | true violations (catalog header/brand/demo data) |
@@ -181,7 +186,7 @@ scanner and not a finding.
 
 ### 2.2 True violations — evidence
 
-**`no-middot-separator` (535; 62 files)** — the dominant pattern, in two
+**`no-middot-separator` (534; 60 files)** — the dominant pattern, in two
 families:
 - *Locale copy (298: zh-CN 148, en 150)* — visible labels join words with ` · `:
   `web/locales/zh-CN.json:1983` `正在思考 · %{line}`, `:1985` `思考 · 持续了
@@ -214,9 +219,10 @@ families:
   `settings-devices.tsx:494` (`{props.title} · {props.count}`),
   `data/store.ts:2393` (`配置版本 ${saved.revision} · 可执行 Provider … · 可选
   模型 …`), `surfaces/realtime/components/live-waveform.tsx:34`, etc.
-- *Kit gallery (17)*: `web/kit/kit-manifest.tsx:52-57` (`C1 · 基础件` …),
-  `:81` (`3 个工作项 · 2 个待确认`), `KitGallery.tsx:276` (`inventory-only ·
-  provider-safe…`), `:420/421/429` status lines.
+- *Kit gallery (16)*: `web/kit/kit-manifest.tsx:57-62` (`C1 · 基础件` …),
+  `:86` (`3 个工作项 · 2 个待确认`), `:271` (`上一项 · 下一项`), `:580/606`
+  (`本地推理已启用 · 2 个任务运行中`), `KitGallery.tsx:195/313/354/418/419/427`
+  status lines (at base `fa8cca5db`; #611 moved the manifest lines).
 - *Open Intelligent catalog (15)*: `catalog/screen.tsx:179/182/197/199/416`
   (`内置 · 默认启用`, `NSH 0.8 · MIT · 0ab5d27`), `section-layout.tsx:181`
   (`Production · main · three replicas…`), `sections-files.tsx:188`
@@ -323,7 +329,7 @@ High value, low risk, grouped so one slice can fix table + locales together:
 6. **Selected weight in settings tabs** (`settings-frame.tsx:384`): drop the
    `fontWeight` ternary; the tab's `glassState()` fill already marks selection.
    Can ride the settings polish slice.
-7. **Middot separators (535)** — the largest by far, mostly `settings.tsx`
+7. **Middot separators (534)** — the largest by far, mostly `settings.tsx`
    (24), `books/run.tsx` (17), `data/bots.ts` (16), `books/accounts.tsx` (11),
    `books/bots.tsx` (10), `plugins.tsx` (9), locale copy (298). Not one slice: scope per surface (settings rows, run ledger,
    plugins facts, model catalog facts) and convert each `a · b` to a layout
@@ -357,7 +363,7 @@ visual doctrine, not data loss/blocking; reported, not edited).
   dialogs do not, a reasoned inline exemption passes and a reasonless one fails,
   ratchet negative case fails a new hit.
 - `node scripts/ui-doctrine-lint.mjs --web web` — scan 264 files, compare to
-  baseline; exit 0 when only baseline entries (588), exit 1 on any fresh hit
+  baseline; exit 0 when only baseline entries (587), exit 1 on any fresh hit
   (proved with a temp `web/src/screens/__doctrine_probe__/probe.tsx`:
   `probe exit=1`, `❌ web/src/screens/__doctrine_probe__/probe.tsx:2
   [no-eyebrow-uppercase] 全大写（眉标/标签）`; after removal `exit=0`).

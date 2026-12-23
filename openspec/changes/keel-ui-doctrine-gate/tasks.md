@@ -51,15 +51,15 @@
       2/0), a fade mask is exempt, and the ratchet negative case fails a new
       hit` (exit 0).
 - [x] 2.3 Generate `scripts/ui-doctrine-baseline.json` from the current tree:
-      588 entries, 264 scanned files, 7 structural/allowlist exemptions.
+      587 entries, 264 scanned files, 7 structural/allowlist exemptions.
       `--update-baseline` prints `+/-` entries (observed
-      `✅ baseline 已更新：588 条（+0 / -0），扫描 264 文件`; earlier runs printed
+      `✅ baseline 已更新：587 条（+0 / -0），扫描 264 文件`; earlier runs printed
       `+`/`-` diffs when the rule set changed).
 - [x] 2.4 Prove the ratchet fails a new hit: temp
       `web/src/screens/__doctrine_probe__/probe.tsx` with
       `textTransform: "uppercase"` → `❌ web/src/screens/__doctrine_probe__/
       probe.tsx:2 [no-eyebrow-uppercase] 全大写（眉标/标签）`, exit 1; file
-      removed → `✅ 0 新增违例（基线 588 条，扫描 264 文件；说明豁免 7 条：
+      removed → `✅ 0 新增违例（基线 587 条，扫描 264 文件；说明豁免 7 条：
       滚动渐隐/材质/品牌名/DAG 边）`, exit 0. Probe dir removed; `git status` shows only the
       new script + baseline at this point.
 - [x] 2.5 Determinism: two `--json` runs are identical (no line/timestamp
@@ -73,10 +73,10 @@
       exempted the TOML config-comment literal (`storage-admin.ts:509`) and the
       run-DAG edge stroke (`books/run.tsx:779`, `ink()`); excluded
       `web/src/screens/evidence-chrome.ts` (harness-only); added `borderColor`
-      shorthand and template-literal sparkles/button forms. Baseline: 546 →
-      588 (+56 added, -14 removed, net +42, all middot rule; 45 new visible lines
-      in 21 files + 11 changed-detail lines; 490 unchanged).
-
+      shorthand and template-literal sparkles/button forms. Rebased on
+      `fa8cca5db` (#611/#612). Baseline: 546 → 587 (+49 added, -8 removed, net
+      +41, all middot rule; 44 new file:line hits in 20 files, 5 detail-updated
+      lines, 3 gone lines).
 ## 3. CI wiring
 
 - [x] 3.1 Add `ui-doctrine lint` step to `gates` in `.github/workflows/ci.yml`
@@ -112,12 +112,12 @@
 
 - [x] 6.1 `node scripts/ui-doctrine-lint.mjs --self-test` → PASS (exit 0).
 - [x] 6.2 `node scripts/ui-doctrine-lint.mjs --web web` → `✅ 0 新增违例（基线
-      588 条，扫描 264 文件；说明豁免 7 条：滚动渐隐/材质/品牌名/DAG 边）` (exit 0);
-      `--json` → `scanned: 264, baseline: 588, fresh: 0, resolved: 0,
+      587 条，扫描 264 文件；说明豁免 7 条：滚动渐隐/材质/品牌名/DAG 边）` (exit 0);
+      `--json` → `scanned: 264, baseline: 587, fresh: 0, resolved: 0,
       exemptions: 7`; `--json | jq` parses complete (piped exit 0).
 - [x] 6.2b Probe negative re-run after the rule extension: temp
       `web/src/screens/__doctrine_probe__/probe.tsx` with `textTransform:
-      "uppercase"` → exit 1; removed → exit 0 (264 files, baseline 588).
+      "uppercase"` → exit 1; removed → exit 0 (264 files, baseline 587).
 - [x] 6.3 `node scripts/ui-alignment.mjs --self-test` and
       `node scripts/ui-alignment.mjs --web web` → PASS / clean (sanity; records
       below).

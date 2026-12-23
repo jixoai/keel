@@ -3,14 +3,14 @@
   "generatedAt": "2026-12-23",
   "scannedFiles": 264,
   "counts": {
-    "total": 588,
+    "total": 587,
     "byRule": {
       "no-colored-left-border": 2,
       "no-decorative-gradient": 1,
       "no-eyebrow-uppercase": 1,
       "no-flashing-dot": 2,
       "no-generic-submit-button": 3,
-      "no-middot-separator": 535,
+      "no-middot-separator": 534,
       "no-selected-weight-change": 2,
       "no-sparkles-icon": 3,
       "no-zero-padded-number": 39
@@ -21,126 +21,119 @@
       "file": "web/kit/kit-manifest.tsx",
       "rule": "no-middot-separator",
       "fingerprint": "no-middot-separator|web/kit/kit-manifest.tsx|faf11985fd24",
-      "line": 52,
+      "line": 57,
       "message": "分隔符连词：C1 · 基础件"
     },
     {
       "file": "web/kit/kit-manifest.tsx",
       "rule": "no-middot-separator",
       "fingerprint": "no-middot-separator|web/kit/kit-manifest.tsx|eef7f76c93e1",
-      "line": 53,
+      "line": 58,
       "message": "分隔符连词：C2 · 表单件"
     },
     {
       "file": "web/kit/kit-manifest.tsx",
       "rule": "no-middot-separator",
       "fingerprint": "no-middot-separator|web/kit/kit-manifest.tsx|2f0c9de13d54",
-      "line": 54,
+      "line": 59,
       "message": "分隔符连词：C3 · 容器件"
     },
     {
       "file": "web/kit/kit-manifest.tsx",
       "rule": "no-middot-separator",
       "fingerprint": "no-middot-separator|web/kit/kit-manifest.tsx|ad83ff46a65b",
-      "line": 55,
+      "line": 60,
       "message": "分隔符连词：C4 · 浮层与导航"
     },
     {
       "file": "web/kit/kit-manifest.tsx",
       "rule": "no-middot-separator",
       "fingerprint": "no-middot-separator|web/kit/kit-manifest.tsx|8d52b6837a44",
-      "line": 56,
+      "line": 61,
       "message": "分隔符连词：C5 · 布局原语"
     },
     {
       "file": "web/kit/kit-manifest.tsx",
       "rule": "no-middot-separator",
       "fingerprint": "no-middot-separator|web/kit/kit-manifest.tsx|bf6d3bc5bbc4",
-      "line": 57,
+      "line": 62,
       "message": "分隔符连词：L · 布局块"
     },
     {
       "file": "web/kit/kit-manifest.tsx",
       "rule": "no-middot-separator",
       "fingerprint": "no-middot-separator|web/kit/kit-manifest.tsx|cab080adaef9",
-      "line": 81,
+      "line": 86,
       "message": "分隔符连词：3 个工作项 · 2 个待确认"
     },
     {
       "file": "web/kit/kit-manifest.tsx",
       "rule": "no-middot-separator",
       "fingerprint": "no-middot-separator|web/kit/kit-manifest.tsx|f6553b1602d3",
-      "line": 246,
+      "line": 271,
       "message": "分隔符连词：上一项 · 下一项"
     },
     {
       "file": "web/kit/kit-manifest.tsx",
       "rule": "no-generic-submit-button",
       "fingerprint": "no-generic-submit-button|web/kit/kit-manifest.tsx|a3b27ee3753e",
-      "line": 527,
+      "line": 500,
       "message": "按钮写具体操作（当前「确认」）"
     },
     {
       "file": "web/kit/kit-manifest.tsx",
       "rule": "no-middot-separator",
-      "fingerprint": "no-middot-separator|web/kit/kit-manifest.tsx|3b5b28a7f785",
-      "line": 625,
-      "message": "分隔符连词：<Description>本地推理已启用 · 2 个任务运行中</Description>"
+      "fingerprint": "no-middot-separator|web/kit/kit-manifest.tsx|f07727646991",
+      "line": 580,
+      "message": "分隔符连词：本地推理已启用 · 2 个任务运行中"
     },
     {
       "file": "web/kit/kit-manifest.tsx",
       "rule": "no-middot-separator",
-      "fingerprint": "no-middot-separator|web/kit/kit-manifest.tsx|3b5b28a7f785-2",
-      "line": 663,
-      "message": "分隔符连词：<Description>本地推理已启用 · 2 个任务运行中</Description>"
+      "fingerprint": "no-middot-separator|web/kit/kit-manifest.tsx|f07727646991-2",
+      "line": 606,
+      "message": "分隔符连词：本地推理已启用 · 2 个任务运行中"
     },
     {
       "file": "web/kit/KitGallery.tsx",
       "rule": "no-middot-separator",
       "fingerprint": "no-middot-separator|web/kit/KitGallery.tsx|263a4a945026",
-      "line": 196,
+      "line": 195,
       "message": "分隔符连词：${props.entry.name} · ${props.state.id}"
     },
     {
       "file": "web/kit/KitGallery.tsx",
       "rule": "no-middot-separator",
-      "fingerprint": "no-middot-separator|web/kit/KitGallery.tsx|8b76e4bb4221",
-      "line": 276,
-      "message": "分隔符连词：{props.entry.name === \"InputGroup\" ? <Text style={{ fontSiz…"
-    },
-    {
-      "file": "web/kit/KitGallery.tsx",
-      "rule": "no-middot-separator",
       "fingerprint": "no-middot-separator|web/kit/KitGallery.tsx|d296c75f7901",
-      "line": 315,
+      "line": 313,
       "message": "分隔符连词：· 状态：每组 default / disabled / error（显示件为 default / empty）"
     },
     {
       "file": "web/kit/KitGallery.tsx",
       "rule": "no-middot-separator",
       "fingerprint": "no-middot-separator|web/kit/KitGallery.tsx|1fdf0d90c37a",
-      "line": 356,
+      "line": 354,
       "message": "分隔符连词：·"
     },
     {
       "file": "web/kit/KitGallery.tsx",
       "rule": "no-middot-separator",
       "fingerprint": "no-middot-separator|web/kit/KitGallery.tsx|1f0c03cb0f53",
-      "line": 420,
+      "line": 418,
       "message": "分隔符连词：组件 ${inventory().total} · 缺件 ${inventory().missing}"
     },
     {
       "file": "web/kit/KitGallery.tsx",
       "rule": "no-middot-separator",
       "fingerprint": "no-middot-separator|web/kit/KitGallery.tsx|6c8907a2c381",
-      "line": 421,
+      "line": 419,
       "message": "分隔符连词：组件清单 ${inventory().total} 件 · 已渲染 ${inventory().rendered} ·…"
     },
     {
       "file": "web/kit/KitGallery.tsx",
       "rule": "no-middot-separator",
       "fingerprint": "no-middot-separator|web/kit/KitGallery.tsx|e3fbc04fb1a8",
-      "line": 429,
+      "line": 427,
       "message": "分隔符连词：公开 runtime ${kitPublicInventory.runtime} 件 · 扫描模块 ${kitDete…"
     },
     {
@@ -2947,105 +2940,105 @@
       "file": "web/src/screens/books/accounts.tsx",
       "rule": "no-zero-padded-number",
       "fingerprint": "no-zero-padded-number|web/src/screens/books/accounts.tsx|38d777af5797",
-      "line": 101,
+      "line": 100,
       "message": "补零编号 num: \"01"
     },
     {
       "file": "web/src/screens/books/accounts.tsx",
       "rule": "no-zero-padded-number",
       "fingerprint": "no-zero-padded-number|web/src/screens/books/accounts.tsx|10958393064d",
-      "line": 102,
+      "line": 101,
       "message": "补零编号 num: \"02"
     },
     {
       "file": "web/src/screens/books/accounts.tsx",
       "rule": "no-zero-padded-number",
       "fingerprint": "no-zero-padded-number|web/src/screens/books/accounts.tsx|8cef3e362b6e",
-      "line": 103,
+      "line": 102,
       "message": "补零编号 num: \"03"
     },
     {
       "file": "web/src/screens/books/accounts.tsx",
       "rule": "no-zero-padded-number",
       "fingerprint": "no-zero-padded-number|web/src/screens/books/accounts.tsx|62d4ab90fb1e",
-      "line": 104,
+      "line": 103,
       "message": "补零编号 num: \"04"
     },
     {
       "file": "web/src/screens/books/accounts.tsx",
       "rule": "no-zero-padded-number",
       "fingerprint": "no-zero-padded-number|web/src/screens/books/accounts.tsx|b234611f4b5c",
-      "line": 105,
+      "line": 104,
       "message": "补零编号 num: \"05"
     },
     {
       "file": "web/src/screens/books/accounts.tsx",
       "rule": "no-middot-separator",
       "fingerprint": "no-middot-separator|web/src/screens/books/accounts.tsx|1fdf0d90c37a",
-      "line": 146,
+      "line": 145,
       "message": "分隔符连词：·"
     },
     {
       "file": "web/src/screens/books/accounts.tsx",
       "rule": "no-middot-separator",
       "fingerprint": "no-middot-separator|web/src/screens/books/accounts.tsx|b5350fe76988",
-      "line": 189,
+      "line": 188,
       "message": "分隔符连词：{props.row.username} · {accountKindLabel(props.row.kind)}"
     },
     {
       "file": "web/src/screens/books/accounts.tsx",
       "rule": "no-middot-separator",
       "fingerprint": "no-middot-separator|web/src/screens/books/accounts.tsx|55eb34b22771",
-      "line": 519,
+      "line": 518,
       "message": "分隔符连词：{row().username} · {accountKindLabel(row().kind)}"
     },
     {
       "file": "web/src/screens/books/accounts.tsx",
       "rule": "no-middot-separator",
       "fingerprint": "no-middot-separator|web/src/screens/books/accounts.tsx|55eb34b22771-2",
-      "line": 570,
+      "line": 569,
       "message": "分隔符连词：{row().username} · {accountKindLabel(row().kind)}"
     },
     {
       "file": "web/src/screens/books/accounts.tsx",
       "rule": "no-middot-separator",
       "fingerprint": "no-middot-separator|web/src/screens/books/accounts.tsx|28dc068d9da0",
-      "line": 854,
+      "line": 853,
       "message": "分隔符连词：<Text style={{ fontSize: typeScale.sm, color: color.mutedFo…"
     },
     {
       "file": "web/src/screens/books/accounts.tsx",
       "rule": "no-middot-separator",
       "fingerprint": "no-middot-separator|web/src/screens/books/accounts.tsx|28dc068d9da0-2",
-      "line": 858,
+      "line": 857,
       "message": "分隔符连词：<Text style={{ fontSize: typeScale.sm, color: color.mutedFo…"
     },
     {
       "file": "web/src/screens/books/accounts.tsx",
       "rule": "no-middot-separator",
       "fingerprint": "no-middot-separator|web/src/screens/books/accounts.tsx|3e798631551d",
-      "line": 939,
+      "line": 938,
       "message": "分隔符连词：{props.bot.modelKind || t(\"identity.accounts.modelUnknown\")…"
     },
     {
       "file": "web/src/screens/books/accounts.tsx",
       "rule": "no-middot-separator",
       "fingerprint": "no-middot-separator|web/src/screens/books/accounts.tsx|1fdf0d90c37a-2",
-      "line": 996,
+      "line": 995,
       "message": "分隔符连词：·"
     },
     {
       "file": "web/src/screens/books/accounts.tsx",
       "rule": "no-middot-separator",
       "fingerprint": "no-middot-separator|web/src/screens/books/accounts.tsx|7ac73a58e22e",
-      "line": 1392,
+      "line": 1391,
       "message": "分隔符连词：{props.keyView.prefix}… · {t(\"identity.account.keys.lastUse…"
     },
     {
       "file": "web/src/screens/books/accounts.tsx",
       "rule": "no-middot-separator",
       "fingerprint": "no-middot-separator|web/src/screens/books/accounts.tsx|a147b4147dae",
-      "line": 1491,
+      "line": 1490,
       "message": "分隔符连词：{issued()?.key.label || t(\"identity.account.keys.unnamed\")}…"
     },
     {
@@ -3059,105 +3052,105 @@
       "file": "web/src/screens/books/bots.tsx",
       "rule": "no-zero-padded-number",
       "fingerprint": "no-zero-padded-number|web/src/screens/books/bots.tsx|38d777af5797",
-      "line": 136,
+      "line": 132,
       "message": "补零编号 num: \"01"
     },
     {
       "file": "web/src/screens/books/bots.tsx",
       "rule": "no-zero-padded-number",
       "fingerprint": "no-zero-padded-number|web/src/screens/books/bots.tsx|10958393064d",
-      "line": 137,
+      "line": 133,
       "message": "补零编号 num: \"02"
     },
     {
       "file": "web/src/screens/books/bots.tsx",
       "rule": "no-zero-padded-number",
       "fingerprint": "no-zero-padded-number|web/src/screens/books/bots.tsx|8cef3e362b6e",
-      "line": 138,
+      "line": 134,
       "message": "补零编号 num: \"03"
     },
     {
       "file": "web/src/screens/books/bots.tsx",
       "rule": "no-zero-padded-number",
       "fingerprint": "no-zero-padded-number|web/src/screens/books/bots.tsx|62d4ab90fb1e",
-      "line": 139,
+      "line": 135,
       "message": "补零编号 num: \"04"
     },
     {
       "file": "web/src/screens/books/bots.tsx",
       "rule": "no-zero-padded-number",
       "fingerprint": "no-zero-padded-number|web/src/screens/books/bots.tsx|b234611f4b5c",
-      "line": 140,
+      "line": 136,
       "message": "补零编号 num: \"05"
     },
     {
       "file": "web/src/screens/books/bots.tsx",
       "rule": "no-middot-separator",
       "fingerprint": "no-middot-separator|web/src/screens/books/bots.tsx|0e863ca8d7de",
-      "line": 349,
+      "line": 345,
       "message": "分隔符连词：${bot()!.modelKind} · ${modelLabel(bot()!.defaultModel)}"
     },
     {
       "file": "web/src/screens/books/bots.tsx",
       "rule": "no-middot-separator",
       "fingerprint": "no-middot-separator|web/src/screens/books/bots.tsx|7242b1013635",
-      "line": 543,
+      "line": 539,
       "message": "分隔符连词：数据已更新 · 你的未保存修改仍在"
     },
     {
       "file": "web/src/screens/books/bots.tsx",
       "rule": "no-middot-separator",
       "fingerprint": "no-middot-separator|web/src/screens/books/bots.tsx|b7e8814ce235",
-      "line": 752,
+      "line": 748,
       "message": "分隔符连词：${displayNameOf(model.modelId) || model.modelId} · ${model.…"
     },
     {
       "file": "web/src/screens/books/bots.tsx",
       "rule": "no-middot-separator",
       "fingerprint": "no-middot-separator|web/src/screens/books/bots.tsx|1fdf0d90c37a",
-      "line": 905,
+      "line": 901,
       "message": "分隔符连词：·"
     },
     {
       "file": "web/src/screens/books/bots.tsx",
       "rule": "no-middot-separator",
       "fingerprint": "no-middot-separator|web/src/screens/books/bots.tsx|293a1b73f394",
-      "line": 1310,
+      "line": 1306,
       "message": "分隔符连词：{props.keyView.prefix}… · {t(\"identity.bots.keys.lastUsed\",…"
     },
     {
       "file": "web/src/screens/books/bots.tsx",
       "rule": "no-middot-separator",
       "fingerprint": "no-middot-separator|web/src/screens/books/bots.tsx|e926dc286cad",
-      "line": 1585,
+      "line": 1581,
       "message": "分隔符连词：${high().length} 项高危 · 需确认"
     },
     {
       "file": "web/src/screens/books/bots.tsx",
       "rule": "no-middot-separator",
       "fingerprint": "no-middot-separator|web/src/screens/books/bots.tsx|0ef95a99ab4d",
-      "line": 1612,
+      "line": 1608,
       "message": "分隔符连词：影响下一次会话 · 写入记录 05。"
     },
     {
       "file": "web/src/screens/books/bots.tsx",
       "rule": "no-middot-separator",
       "fingerprint": "no-middot-separator|web/src/screens/books/bots.tsx|1fdf0d90c37a-2",
-      "line": 1804,
+      "line": 1801,
       "message": "分隔符连词：·"
     },
     {
       "file": "web/src/screens/books/bots.tsx",
       "rule": "no-middot-separator",
       "fingerprint": "no-middot-separator|web/src/screens/books/bots.tsx|693d2f39b2c9",
-      "line": 1846,
+      "line": 1843,
       "message": "分隔符连词：${entry.displayName || entry.username} · ${entry.kind === \"…"
     },
     {
       "file": "web/src/screens/books/bots.tsx",
       "rule": "no-middot-separator",
       "fingerprint": "no-middot-separator|web/src/screens/books/bots.tsx|b7e8814ce235-2",
-      "line": 1970,
+      "line": 1967,
       "message": "分隔符连词：${displayNameOf(model.modelId) || model.modelId} · ${model.…"
     },
     {
@@ -3801,168 +3794,168 @@
       "file": "web/src/screens/settings.tsx",
       "rule": "no-middot-separator",
       "fingerprint": "no-middot-separator|web/src/screens/settings.tsx|1fdf0d90c37a",
-      "line": 775,
+      "line": 774,
       "message": "分隔符连词：·"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "no-middot-separator",
       "fingerprint": "no-middot-separator|web/src/screens/settings.tsx|7050b4e8a181",
-      "line": 1248,
+      "line": 1247,
       "message": "分隔符连词：{transport()} · 租户 本部署"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "no-middot-separator",
       "fingerprint": "no-middot-separator|web/src/screens/settings.tsx|2671ce08841e",
-      "line": 1390,
+      "line": 1389,
       "message": "分隔符连词：${props.facts.capability} ·"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "no-middot-separator",
       "fingerprint": "no-middot-separator|web/src/screens/settings.tsx|f0db6059f246",
-      "line": 1395,
+      "line": 1394,
       "message": "分隔符连词：· （${props.facts.unit}）"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "no-middot-separator",
       "fingerprint": "no-middot-separator|web/src/screens/settings.tsx|19499b360840",
-      "line": 1406,
+      "line": 1405,
       "message": "分隔符连词：${props.facts.price} · ${props.facts.unit}"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "no-middot-separator",
       "fingerprint": "no-middot-separator|web/src/screens/settings.tsx|29c1599ec39b",
-      "line": 2198,
+      "line": 2197,
       "message": "分隔符连词：${protocol} · ${provider.baseUrl}"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "no-middot-separator",
       "fingerprint": "no-middot-separator|web/src/screens/settings.tsx|4cc3c4a39c01",
-      "line": 2199,
+      "line": 2198,
       "message": "分隔符连词：${protocol} · ${t(\"settings.models.baseUrl.unset\")}"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "no-middot-separator",
       "fingerprint": "no-middot-separator|web/src/screens/settings.tsx|932d7f10bd8b",
-      "line": 2357,
+      "line": 2356,
       "message": "分隔符连词：· ${store.providerCredentialPreview(props.provider().id) ??…"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "no-middot-separator",
       "fingerprint": "no-middot-separator|web/src/screens/settings.tsx|932d7f10bd8b-2",
-      "line": 2405,
+      "line": 2404,
       "message": "分隔符连词：· ${store.providerCredentialPreview(props.provider().id) ??…"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "no-middot-separator",
       "fingerprint": "no-middot-separator|web/src/screens/settings.tsx|1fdf0d90c37a-2",
-      "line": 2479,
+      "line": 2478,
       "message": "分隔符连词：·"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "no-middot-separator",
       "fingerprint": "no-middot-separator|web/src/screens/settings.tsx|026fe6dc5255",
-      "line": 4147,
+      "line": 4145,
       "message": "分隔符连词：第 ${index()} / 4 步 · ${label()}"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "no-middot-separator",
       "fingerprint": "no-middot-separator|web/src/screens/settings.tsx|0afb9e5a85f2",
-      "line": 4468,
+      "line": 4464,
       "message": "分隔符连词：服务密钥 · ${providerAddCredentialPreview() ?? \"\"}"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "no-middot-separator",
       "fingerprint": "no-middot-separator|web/src/screens/settings.tsx|b8fe096b8bec",
-      "line": 4488,
+      "line": 4484,
       "message": "分隔符连词：${protocolLabel(providerAddApiType())} · ${providerAddBaseU…"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "no-middot-separator",
       "fingerprint": "no-middot-separator|web/src/screens/settings.tsx|1d8939d63a08",
-      "line": 4870,
+      "line": 4865,
       "message": "分隔符连词：模型参数 · ${modelId()}"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "no-middot-separator",
       "fingerprint": "no-middot-separator|web/src/screens/settings.tsx|281530ad52fd",
-      "line": 5094,
+      "line": 5089,
       "message": "分隔符连词：${row().id} · ${protocolLabel(row().apiType)} · ${row().bas…"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "no-middot-separator",
       "fingerprint": "no-middot-separator|web/src/screens/settings.tsx|e5ee3621a091",
-      "line": 5367,
+      "line": 5362,
       "message": "分隔符连词：模型参数 · ${displayNameOf(modelEditorModelId())}"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "no-middot-separator",
       "fingerprint": "no-middot-separator|web/src/screens/settings.tsx|51ce20497d56",
-      "line": 5711,
+      "line": 5706,
       "message": "分隔符连词：· ${windowSummary(resolved)} · ${priceSummary(resolved.pric…"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "no-middot-separator",
       "fingerprint": "no-middot-separator|web/src/screens/settings.tsx|a8140cfe97d1",
-      "line": 6132,
+      "line": 6127,
       "message": "分隔符连词：· ${t(\"settings.secrets.rowTimes\", { created: formatTime(pr…"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "no-middot-separator",
       "fingerprint": "no-middot-separator|web/src/screens/settings.tsx|4ab145585c95",
-      "line": 6357,
+      "line": 6352,
       "message": "分隔符连词：· ${t(\"settings.plugins.row.stopped\", { when: formatTime(pr…"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "no-middot-separator",
       "fingerprint": "no-middot-separator|web/src/screens/settings.tsx|1fdf0d90c37a-3",
-      "line": 6377,
+      "line": 6372,
       "message": "分隔符连词：·"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "no-middot-separator",
       "fingerprint": "no-middot-separator|web/src/screens/settings.tsx|1fdf0d90c37a-4",
-      "line": 6382,
+      "line": 6377,
       "message": "分隔符连词：·"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "no-middot-separator",
       "fingerprint": "no-middot-separator|web/src/screens/settings.tsx|1fdf0d90c37a-5",
-      "line": 6387,
+      "line": 6382,
       "message": "分隔符连词：·"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "no-middot-separator",
       "fingerprint": "no-middot-separator|web/src/screens/settings.tsx|1fdf0d90c37a-6",
-      "line": 6664,
+      "line": 6659,
       "message": "分隔符连词：·"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "no-middot-separator",
       "fingerprint": "no-middot-separator|web/src/screens/settings.tsx|1fdf0d90c37a-7",
-      "line": 7051,
+      "line": 7046,
       "message": "分隔符连词：·"
     },
     {

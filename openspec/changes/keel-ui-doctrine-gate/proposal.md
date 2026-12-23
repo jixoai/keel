@@ -32,7 +32,7 @@ ratchet + CI 接线 + 盘点**；产品代码的修复作为后续切片（#602/
   `web/src/open-intelligent/ui/**` 排除，理由写在脚本头与 `design.md` §D1。Keel 自有的
   `web/src/open-intelligent/catalog/**` 是真实产品路由，**在扫描面内**（判定结论：
   product surface，不是只要实验页；见 §D1）。
-- 新增 `scripts/ui-doctrine-baseline.json`：**588 条**存量命中（扫描 264 文件）按
+- 新增 `scripts/ui-doctrine-baseline.json`：**587 条**存量命中（扫描 264 文件）按
   file+rule+detail-fingerprint（不含行号；同文件相同 detail 以 `-2`/`-3` 序号区分）
   记录；存量不失败，任何新命中 exit 1；`--update-baseline` 打印 `+/-` 差异。
 - `.github/workflows/ci.yml` 的 `gates` job 增加 `ui-doctrine lint` 步骤：先
