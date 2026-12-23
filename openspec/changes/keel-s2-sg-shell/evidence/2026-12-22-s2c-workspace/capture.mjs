@@ -536,6 +536,16 @@ const MATRIX_FACTS = `(() => {
     hasWorkDraftDock: !!document.querySelector('[data-testid="work-draft-dock"]'),
     hasBotPage: !!document.querySelector('[data-testid="bot-page"]'),
     hasPermissionFace: !!document.querySelector('[data-testid="work-permission"], [data-testid="workspace-session-permission"]'),
+    permissionTitle: text('[data-testid="workspace-session-permission"] [role="heading"], [data-testid="work-permission"]'),
+    hasPermissionRetry: !!document.querySelector('[data-testid="workspace-session-permission-retry"]'),
+    hasPermissionIcon: !!document.querySelector('[data-testid="workspace-session-permission"] canvas'),
+    permissionText: text('[data-testid="workspace-session-permission"], [data-testid="work-permission"]'),
+    botPageHeaderHasName: (() => {
+      const h = document.querySelector('[data-testid="bot-page-header"]');
+      const t = text('[data-testid="native-shell-title"]');
+      return !!h && !!t && (h.innerText || "").includes(t);
+    })(),
+    headerActions: [...document.querySelectorAll('[data-testid="workspace-header-actions"] [data-testid], [data-testid="workspace-header-actions"] [role="button"]')].map((el) => el.getAttribute('data-testid')).filter(Boolean),
     hasMorePanel: !!document.querySelector('[data-testid="native-more-panel"]'),
     hasLocation: !!document.querySelector('[data-testid="app-chrome-location"]'),
     hasOldShellRoot: !!document.querySelector('[data-testid="workspace-shell"]'),
@@ -872,6 +882,10 @@ function coverageFor(file, matrixScreenIds) {
   if (file === "web/src/ui/kit/layout/resizable-pane.tsx") return visual(["workspace-chat", "pane-restore", "pane-autocollapse-open"], "Surviving width policy: list/pane clamps, persistence and the right-pane <480 auto-collapse.");
   if (file === "web/src/ui/kit/layout/index.ts") return visual(["workspace-chat", "workspace-sessions"], "Barrel removes WorkspaceShell/Sidebar/SidePane exports and exports the surviving content policy.");
   if (file === "web/src/screens/model-picker.tsx") return visual(["workspace-chat"], "Removed the unused compact model-facts line; the single column's model fact is NativeShell's subtitle and the chip remains.");
+  if (file === "web/src/screens/messages.tsx") return visual(["workspace-chat", "workspace-chat-pane"], "Approval recommended badge ink now follows the primary CTA surface (contrast in both appearances).");
+  if (file === "web/src/screens/books/bots.tsx") return visual(["employee"], "Employee detail header no longer repeats the Bot name under the shell title.");
+  if (file === ".github/workflows/ci.yml" || file === "scripts/kit-gate.sh") return exempt(1, `CI/gate wiring for scripts/kit-imports.test.mjs: ${file}`, "CI/gate configuration; no product pixels.");
+  if (file === "scripts/kit-imports.test.mjs") return exempt(1, `Node test pinning the allow-layout-primitive marker: ${file}`, "Static gate test; no product pixel surface.");
   if (["web/kit/kit-manifest.tsx", "web/kit/kit-registry.generated.tsx", "web/kit/preview/preview-manifest.tsx", "web/kit/preview/components-canvas.tsx", "web/kit/preview/pages-coverage.generated.ts"].includes(file)) {
     return exempt(1, `kit config/registry path: ${file}; node web/kit/gen-registry.mjs --check and the kit suite pass; workspace pixels are covered by the visual rows`, "Kit gallery/registry/configuration metadata, not a product screen.");
   }
@@ -969,14 +983,31 @@ async function main() {
     }
     if (capture.phase === "after") {
       note(`${label}: old WorkspaceShell chrome/header/collapse strip absent`, !facts.hasOldShellRoot && !facts.hasOldWorkspaceHeader && !facts.hasOldWorkspaceHeaderTitle && !facts.hasOldCollapseStrip, `root=${facts.hasOldShellRoot} header=${facts.hasOldWorkspaceHeader} title=${facts.hasOldWorkspaceHeaderTitle} strip=${facts.hasOldCollapseStrip}`);
-      note(`${label}: header actions live in the NativeShell toolbar`, !facts.hasOldWorkspaceHeader && (capture.screen === "workspace-sessions" ? !facts.hasHeaderActions || true : true), `actions=${facts.hasHeaderActions}`);
+      // The visible action set is exact: the list face carries none; the
+      // conversation carries model chip + owner share, plus the side-pane
+      // toggle only where sidePaneFits (>1024). At 390 the back entry is
+      // toolbarLeading, not headerActions.
+      const expectedActions = capture.screen === "workspace-sessions"
+        ? []
+        : capture.viewport === "1280" || capture.viewport === "1440"
+          ? ["session-model-chip", "workspace-header-share", "workspace-header-side-pane"]
+          : ["session-model-chip", "workspace-header-share"];
+      const actualActions = (facts.headerActions ?? []).slice().sort();
+      note(`${label}: header actions are the exact visible set`, !facts.hasOldWorkspaceHeader && JSON.stringify(actualActions) === JSON.stringify(expectedActions.slice().sort()), `actions=${JSON.stringify(actualActions)} expected=${JSON.stringify(expectedActions)}`);
       if (capture.screen === "workspace-chat-pane") {
         note(`${label}: right status pane is a visible content column`, facts.hasWorkspaceSidePane && facts.hasSessionStatusPane && facts.sidePaneRect && facts.sidePaneRect.width >= 240, `pane=${facts.hasWorkspaceSidePane} status=${facts.hasSessionStatusPane} rect=${JSON.stringify(facts.sidePaneRect)}`);
       } else {
         note(`${label}: right status pane starts closed`, !facts.hasWorkspaceSidePane, `pane=${facts.hasWorkspaceSidePane}`);
       }
       if (capture.screen === "workspace-chat") {
-        note(`${label}: desktop subtitle carries the run state, not a duplicate model line`, capture.viewport !== "390" ? !facts.shellSubtitle.includes("DeepSeek") : facts.shellSubtitle.includes("DeepSeek"), `subtitle=${facts.shellSubtitle}`);
+        // The subtitle is the actual run-state word on desktop and the model
+        // line on the single column (never just "not the model").
+        const waiting = capture.locale === "zh" ? "等待确认" : "Waiting for you";
+        const modelText = capture.locale === "zh" ? "DeepSeek V4.1 Flash · 高" : "DeepSeek V4.1 Flash · High";
+        const subtitleOk = capture.viewport === "390"
+          ? facts.shellSubtitle.startsWith(capture.locale === "zh" ? modelText : "DeepSeek V4.1 Flash · H") && !facts.shellSubtitle.includes(waiting)
+          : facts.shellSubtitle === waiting;
+        note(`${label}: subtitle carries the ${capture.viewport === "390" ? "model line" : "run-state word"}`, subtitleOk, `subtitle=${JSON.stringify(facts.shellSubtitle)} expected=${capture.viewport === "390" ? modelText : waiting}`);
       }
     } else {
       note(`${label}: before build used the old workspace shell/header`, facts.hasOldShellRoot || facts.hasOldWorkspaceHeader, `shell=${facts.hasOldShellRoot} header=${facts.hasOldWorkspaceHeader}`);
@@ -1011,14 +1042,22 @@ async function main() {
     if (entry.id === "employee") {
       note(`${label}: employee detail owns the toolbar title`, facts.hasBotPage && facts.shellTitle.includes("客服一号"), `bot=${facts.hasBotPage} title=${facts.shellTitle}`);
       note(`${label}: employee detail hides the previous session location`, !facts.hasLocation, `location=${facts.hasLocation} text=${facts.locationText}`);
-      if (entry.phase === "after") note(`${label}: no old content header on the detail face`, !facts.hasOldWorkspaceHeader && !facts.hasHeaderActions, `header=${facts.hasOldWorkspaceHeader} actions=${facts.hasHeaderActions}`);
+      if (entry.phase === "after") {
+        note(`${label}: no old content header on the detail face`, !facts.hasOldWorkspaceHeader && !facts.hasHeaderActions, `header=${facts.hasOldWorkspaceHeader} actions=${facts.hasHeaderActions}`);
+        note(`${label}: Bot name is not duplicated in the detail header`, !facts.botPageHeaderHasName, `duplicated=${facts.botPageHeaderHasName}`);
+      }
     }
     if (entry.id === "permission") {
       // The designed face is the marker, not a caption in the roster: a
       // text-only match let a list-row screenshot pass as the permission state.
-      note(`${label}: designed session.read permission face rendered`, facts.hasPermissionFace, `permission=${facts.hasPermissionFace} text=${facts.bodyText.slice(0, 120)}`);
+      note(`${label}: session.read permission face rendered`, facts.hasPermissionFace, `permission=${facts.hasPermissionFace}`);
       note(`${label}: permission face has no horizontal overflow`, !facts.overflowsX, `overflowsX=${facts.overflowsX}`);
-      if (entry.phase === "after") note(`${label}: permission face stays on NativeShell fill`, facts.hasNativeFill && !facts.hasNativeScroll && facts.hasWorkspaceContent, `fill=${facts.hasNativeFill} scroll=${facts.hasNativeScroll}`);
+      if (entry.phase === "after") {
+        note(`${label}: permission face stays on NativeShell fill`, facts.hasNativeFill && !facts.hasNativeScroll && facts.hasWorkspaceContent, `fill=${facts.hasNativeFill} scroll=${facts.hasNativeScroll}`);
+        // S2-C review P2: the desktop face is the designed kit Empty, not one
+        // centered sentence — lock icon, heading, description, key and retry.
+        note(`${label}: permission face has icon, title, description, key and retry`, facts.hasPermissionIcon && facts.hasPermissionRetry && facts.permissionText.includes("暂无访问权限") && facts.permissionText.includes("然后重试") && facts.permissionText.includes("session.read"), `icon=${facts.hasPermissionIcon} retry=${facts.hasPermissionRetry} text=${JSON.stringify((facts.permissionText || "").slice(0, 120))}`);
+      }
     }
     if (entry.id === "long-history") {
       note(`${label}: long-history viewport is below the toolbar`, facts.viewportRect && facts.toolbarRect && facts.viewportRect.y >= facts.toolbarRect.bottom - 1, `toolbar=${facts.toolbarRect?.bottom} viewport=${facts.viewportRect?.y}`);
@@ -1090,7 +1129,8 @@ async function main() {
       "390 permission exemption: with session.read denied the single-column layout intentionally shows the roster with permission captions, not a separate empty face; the designed face is captured at 1280 (`permission-1280.png`) and that marker is asserted. A phone-specific empty face is outside S2-C.",
       "Pre-existing, not introduced by S2-C: with the right pane open at 1280/1440 the pane takes the room the main floor leaves (470/560px vs 320/390px chat); identical at base. The stored-width special shows the intended 300px restoration. Pane ratio is tracked as a follow-up.",
       "Pre-existing, not introduced by S2-C: employee detail repeats the bot name under the toolbar title and its controls stretch to the column width at 1280; identical at base. Tracked as a detail-page density follow-up.",
-      "Pre-existing, not introduced by S2-C: the transcript's top fade shows a faint previous-card ghost at 1440/long-history; identical at base. Tracked as a scroll-veil polish follow-up.",
+      "Re-checked 2026-12-23 (#573 item 9): the 1440 top-fade ghost is NOT identical at base. Before, the old content header row covered y44-96 and the transcript started lower; after S2-C removes that row, the scrolled user bubble sits at y102-142 behind the top veil, whose 58px opaque section ends at y126 and the 16px taper (0.9→0.05) lets a 3,294-pixel low-contrast remnant show in y126-141 (long-history-1280: 8,648 px in y126-148). The veil taper is the pre-existing conversation.tsx top-veil design; S2-C exposes it by removing the header row. Tracked as a scroll-veil polish follow-up (not silently waived).",
+      "Re-checked 2026-12-23 (#573 item 10): at 768 the 192px expanded primary rail is NativeShell's own `mode() === full` (drawer only below 760, native-shell.tsx:272-281) and the Owner as-is rule forbids overriding sg shell geometry. The content list is fitted to 254px so the main column keeps the 320px floor and ends at the fill edge (chat 321px). Auto-collapsing the rail at 768 would require an upstream NativeShell breakpoint/controlled-collapse change; recorded as a decision/exemption, not a content-side override.",
       "Native macOS/Windows visual hosts are not captured; the packaged web build is the fallback render.",
       "The change is not merged; independent A/B/C review and a fresh vision run are required before merge.",
     ],
