@@ -3,9 +3,12 @@
 Applies to every migrated kit component and its tests/harnesses. The B0
 snapshot below was verified against the then-pinned `sg-v1.8.1` (`312ad02`)
 its `src/sg/**` and its TUI a11y tree (no paint added). The current pin is
-**`sg-v2.1.1`** (`44deada9…`, patch on `sg-v2.1.0`: RingMeter HUD primitive +
-Windows framed Mica demo fix; theme sha unchanged; no breaking API; prior pins
-`sg-v2.1.0` `a5e55c8d…`, `sg-v1.11.1` `fa024ff6…` and v1.10.1 `825d6e92…`);
+**`sg-v2.2.0`** (`731782b0…`, additive minor on `sg-v2.1.1`: `SmallWindow` +
+consumer components issue #135: `Item`/`ItemGroup`/`ItemSeparator`, `Listbox`,
+`Status`, `PasswordInput`, `PageHeader`, `InputGroup` inline orientation,
+`MenuSectionHeading`; theme sha unchanged; nsh 0.10.1 unchanged; no breaking
+API; prior pins `sg-v2.1.1` `44deada9…`, `sg-v2.1.0` `a5e55c8d…`,
+`sg-v1.11.1` `fa024ff6…` and v1.10.1 `825d6e92…`);
 the v1.10.0 additive `Editor`/`RichEditor`/`TextView`, `SplitView`/`DockArea`/
 `NavStack`/`NavPage`/`TitleBar`, Accordion parts and `Menu` + Input/Textarea
 host-prop follow-ups, the v1.10.1 contrast/platform-layout follow-ups, the
@@ -18,8 +21,13 @@ Combobox parity #115) do not change these selector rules for the B1–B4 set
 not migrated; the new `Command`/Combobox props leave the selector surface
 unchanged except `combobox` is now a migration candidate, not yet migrated).
 `sg-v2.1.1` adds only the RingMeter HUD primitive and the Windows framed Mica
-demo fix (no form/overlay/shell selector change) — the B1–B4 selector rules
-are unchanged.
+demo fix (no form/overlay/shell selector change); `sg-v2.2.0` adds the
+`SmallWindow` layout, the consumer module (new `Item`/`Listbox`/`Status`/
+`PasswordInput`/`PageHeader` roles: `role="button"`, `role="listbox"`/
+`role="option"`, `role="status"`, plus `MenuSectionHeading` `role="header"`)
+and `InputGroup` inline orientation — the B1–B4 selector rules for already
+migrated components are unchanged, and the new modules are not consumed by
+Keel in the bump (their selector contracts belong to the migration PR).
 
 ## 1. Rule summary
 
@@ -51,7 +59,7 @@ are unchanged.
 6. **TUI + web parity:** a batch updates its TUI/web tests to the sg contract
    in the same PR; gallery/preview entries use sg's API.
 
-## 2. sg-v1.8.1 selector surface observed by B0 (snapshot; current pin is sg-v2.1.1)
+## 2. sg-v1.8.1 selector surface observed by B0 (snapshot; current pin is sg-v2.2.0)
 
 | Component | testID on sg? | role / accessible name | state exposed | Recommended test selector |
 |---|---|---|---|---|

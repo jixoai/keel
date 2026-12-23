@@ -4,18 +4,26 @@ Refs: #528, #485, #519. Planning only; no product code, no sg pin change, no
 issue edit, no upstream issue/PR.
 
 > **Current status (2026-12-23; B0/B1/B2/B3/B4 landed, and the separate
-> `chore/sg-v2.1.1-bump` PR now pins `sg-v2.1.1`):** the pinned
-> `third_party/nsh-solid-glass` is **`sg-v2.1.1`** (`fe25713b…` →
-> `44deada9…`, patch on `sg-v2.1.0`: RingMeter HUD primitive #109/#128 +
-> Windows framed Mica window demo fix #129/#130; theme sha unchanged; no
-> breaking API; no new retained export; §9.9.1). The prior current state was
-> the `chore/sg-v2.1.0-bump` PR pinning **`sg-v2.1.0`** (`0bf89120…` →
+> `chore/sg-v2.2.0-bump` PR now pins `sg-v2.2.0`):** the pinned
+> `third_party/nsh-solid-glass` is **`sg-v2.2.0`** (`8aab89aa…` →
+> `731782b0…`, additive minor on `sg-v2.1.1`: `SmallWindow` layout #133 +
+> consumer components issue #135/PR #136: `Item`/`ItemGroup`/`ItemSeparator`,
+> `Listbox`, `Status`, `PasswordInput`, `PageHeader`, `InputGroup` inline
+> orientation, `MenuSectionHeading`; theme sha unchanged; nsh 0.10.1
+> unchanged; no breaking API; §9.9.2). **The 5 retained modules are now
+> available upstream but stay frozen on their local implementations until the
+> separate migration PR (no component migrated in the bump).** The prior
+> current state was the separate `chore/sg-v2.1.1-bump` PR pinning
+> **`sg-v2.1.1`** (`fe25713b…` → `44deada9…`, patch on `sg-v2.1.0`: RingMeter
+> HUD primitive #109/#128 + Windows framed Mica window demo fix #129/#130;
+> theme sha unchanged; no breaking API; no new retained export; §9.9.1). Before
+> that, the `chore/sg-v2.1.0-bump` PR pinned **`sg-v2.1.0`** (`0bf89120…` →
 > `a5e55c8d…`, additive on breaking `sg-v2.0.0`; Windows frameless captions,
 > HUD primitives, overlay single-construction children, visible disabled
 > states, Combobox parity; theme refreshed to stock v2.1.0; §9.9). `combobox`
 > upstream #115 shipped → migration candidate, NOT migrated in the bump;
 > 5 retained unchanged; `web/theme.solid-glass.json` carries the stock
-> v2.1.0 tokens (unchanged in v2.1.1). **Prior current state (2026-12-21; the
+> v2.1.0 tokens (unchanged in v2.1.1/v2.2.0). **Prior current state (2026-12-21; the
 > separate `feat/sg-v1.11.0-bump` PR pinned `sg-v1.11.1`):** the pinned
 > `third_party/nsh-solid-glass` was **`sg-v1.11.1`** (`f204efcb…` →
 > `fa024ff6…`, patch on v1.11.0; v1.11.0 additive: `PageStack`
@@ -103,9 +111,12 @@ S1 and S2 have moved the boundary:
   local proposal, no branch/commit pin). The `DataTable`/`Scrollbar`/`Drawer`
   intersections with B3 `table`/`scroll-area` and B4 `sheet` are evaluated
   against the tagged API in those batches (`design.md` §9.6); on the pinned
-  `sg-v1.11.1` the 5 retained items remain retained (checked `src/sg/index.ts`:
-  no matching exports; `nav-stack` moved out with `NavStack`/`NavPage`/
-  `createNavStack`; v1.11.1 adds none of the 5).
+  `sg-v1.11.1` the 5 retained items remained retained (checked
+  `src/sg/index.ts`: no matching exports; `nav-stack` moved out with
+  `NavStack`/`NavPage`/`createNavStack`; v1.11.1 added none of the 5); on the
+  current `sg-v2.2.0` pin all 5 counterparts ship (issue #135, `kit/consumer.tsx`
+  + InputGroup inline orientation) — available upstream, still retained/frozen
+  until the separate migration PR.
 - S2 planning (`keel-s2-sg-shell`, PR #544) selected `NativeShell`/`AppShell`
   and split implementation into S2-A/B/C/D. S2-A merged as `f41775ca` (PR
   #547); S2-B/C/D are not yet merged; this change does not duplicate shell
@@ -113,15 +124,15 @@ S1 and S2 have moved the boundary:
 
 What remains is the component kit. The 47-module inventory is unchanged from
 the planning snapshot (`origin/main` `e8ee0d1d`; verified again on `82616bbc`,
-re-checked on the `sg-v1.10.1`/`sg-v1.11.1`/`sg-v2.1.0` pins, guarded by `scripts/kit-disposition.mjs`),
+re-checked on the `sg-v1.10.1`/`sg-v1.11.1`/`sg-v2.1.0`/`sg-v2.1.1`/`sg-v2.2.0` pins, guarded by `scripts/kit-disposition.mjs`),
 split as:
 
 - **8 already consume sg** (`accordion`, `badge`, `button`, `link`,
   `pagination`, `popover`, `toast`, `toggle`): four are direct re-exports and
   four are thin adapters.
 - **32 to migrate even though sg exports a counterpart** (on the pinned
-  `sg-v2.1.0` all 32 counterparts exist — sg-v1.7.0 already exported them, and
-  v1.7.1/v1.7.2/v1.8.0 added testIDs/families; v1.10.0–v2.1.0 add no
+  `sg-v2.2.0` all 32 counterparts exist — sg-v1.7.0 already exported them, and
+  v1.7.1/v1.7.2/v1.8.0 added testIDs/families; v1.10.0–v2.2.0 add no
   rename to them): `alert`, `alert-dialog`,
   `avatar`, `breadcrumb`, `card`, `checkbox`, `collapsible`, `combobox`,
   `command`, `context-menu`, `dialog`, `dropdown-menu`, `empty`, `field`,
@@ -129,15 +140,20 @@ split as:
   `scroll-area`, `segmented`, `select`, `separator`, `sheet`, `skeleton`,
   `spinner`, `switch`, `table`, `tabs`, `textarea`, `tooltip`.
 - **5 retained + `toolbar` published/consumable** (current on pinned
-  `sg-v2.1.1`): **5 retained** = `input-group`, `item`, `listbox`,
-  `password-input`, `status` (no direct sg export on `sg-v2.1.1`) and
-  **`toolbar` published in `sg-v1.8.0` onward, pinned in `sg-v2.1.1`**
+  `sg-v2.2.0`): **5 retained** = `input-group`, `item`, `listbox`,
+  `password-input`, `status` — **all 5 counterparts are now AVAILABLE upstream
+  on `sg-v2.2.0` (issue #135: `Item`/`ItemGroup`/`ItemSeparator`, `Listbox`,
+  `Status`, `PasswordInput`, `PageHeader` in `src/sg/kit/consumer.tsx`;
+  `InputGroup` `orientation: "inline"` in `src/sg/kit/ai.tsx`), but Keel still
+  consumes its local implementations until the separate migration PR (not
+  migrated in the pin bump)**; and
+  **`toolbar` published in `sg-v1.8.0` onward, pinned in `sg-v2.2.0`**
   (`Toolbar`/`ToolbarGroup`/`ToolbarSeparator` + `MenuBar`/`MenuButton`/
   `Submenu` in `src/sg/kit/toolbar.tsx`) — no duplicate local Toolbar family;
   B4 migrates only its bounded overflow-menu dependency, and a Toolbar-family
   migration may follow. `nav-stack` moved out of retained with the
   `sg-v1.10.1` pin bump (`NavStack`/`NavPage`/`createNavStack` exported;
-  `PageHeader` still absent; still exported on `sg-v2.1.0`/`sg-v2.1.1`) → **5 retained**. *Historical snapshots: B0 was
+  `PageHeader` shipped on `sg-v2.2.0`; still exported on `sg-v2.1.0`/`sg-v2.1.1`) → **5 retained**. *Historical snapshots: B0 was
   written on pinned `sg-v1.8.1` with 6 retained and `sg-v1.10.1` released-
   but-unpinned; the planning snapshot had `sg-v1.7.0` pinned, PR #81 OPEN and
   `toolbar` wait/consume until the tag. Those are no longer the current state.*
@@ -161,8 +177,10 @@ cleanup.
   its Keel → sg API mapping, deletions, known gaps and call-site migration.
   Retained/waiting components keep their current implementation (frozen) and
   receive an explicit interface contract; `toolbar` is published/consumable on
-  the pinned `sg-v1.11.1` (wait/consume-later), and neither it nor the 5
-  retained items (`nav-stack` moved out) are force-migrated.
+  the pinned `sg-v2.2.0` (wait/consume-later), and neither it nor the 5
+  retained items (`nav-stack` moved out) are force-migrated — the 5
+  counterparts are available upstream on `sg-v2.2.0` and migrate in a separate
+  PR.
 - **Four parallel implementation batches + shared batch 0:** every batch is an
   independent PR with its own component scope, tests, script-generated evidence,
   independent three-axis review (security / functional-link / visual-device)
@@ -201,7 +219,7 @@ cleanup.
     open upstream PRs for them;
   - the **5 retained components + `toolbar` published/consumable** are each
     judged generic-upstream vs Keel business composite. Toolbar is already
-    published upstream (`sg-v1.8.0` onward, pinned in `sg-v1.11.1`), so Keel
+    published upstream (`sg-v1.8.0` onward, pinned in `sg-v2.2.0`), so Keel
     records no duplicate family proposal; only a folding/overflow extension may
     be proposed if the released family lacks it. The five remaining retained
     items stay drafts with suggested titles/contracts/acceptance and stay
@@ -261,7 +279,8 @@ cleanup.
 - Keep the Owner's as-is rule testable: no style override, no dual export, no
   unreleased upstream pin, and honest evidence/review per batch.
 - Make the upstream-vs-Keel boundary explicit for the 5 retained items on the
-  pinned `sg-v1.11.1` (`nav-stack` moved out with the pin bump),
+  pinned `sg-v2.2.0` (available upstream since issue #135; `nav-stack` moved
+  out with the pin bump),
   `toolbar` published/consumable and S2 shell gaps instead of defaulting
   everything to local maintenance.
 
@@ -322,8 +341,10 @@ cleanup.
   and any family under active upstream work, the plan may intentionally wait
   for an upstream tag. Batch tasks must say so and must not pin an unreleased
   commit or create a parallel local implementation. (`toolbar` is published on
-  the pinned `sg-v1.11.1`; `nav-stack`'s NavStack/NavPage is published and
-  pinned in `sg-v1.10.1`/`sg-v1.11.1`, so `nav-stack` left the retained list.)
+  the pinned `sg-v2.2.0`; `nav-stack`'s NavStack/NavPage is published and
+  pinned in `sg-v1.10.1`/`sg-v1.11.1`/`sg-v2.2.0`, so `nav-stack` left the
+  retained list; the 5 retained counterparts shipped in `sg-v2.2.0`, issue
+  #135, and migrate in a separate PR.)
 - **Upstream churn (`sg-v1.11.1` pinned/released; before it `sg-v1.10.1`).**
   *Historical planning text:* `sg-v1.7.2` was published and PR #81 (`sg-v1.8.0`
   Batch 1) was in re-review. **Current:** S2-A merged (`f41775ca`), the
@@ -331,8 +352,10 @@ cleanup.
   post-bump NativeShell/AppShell baseline review is
   `openspec/changes/keel-s2-sg-shell/evidence/2026-12-20-sg-v1.8.1/`, and the
   `sg-v1.10.1` bump (`feat/sg-v1.10.0-bump`) pinned `sg-v1.10.1`, and the
-  `sg-v1.11.1` bump (`feat/sg-v1.11.0-bump`) now pins the latest released
-  upstream `sg-v1.11.1` (v1.11.0 additive + v1.11.1 patch; no breaking change). B0 defines the per-batch upstream
+  `sg-v1.11.1` bump (`feat/sg-v1.11.0-bump`) pinned `sg-v1.11.1`, the
+  `sg-v2.1.0`/`sg-v2.1.1` bumps pinned those tags, and the `sg-v2.2.0` bump
+  (`chore/sg-v2.2.0-bump`) now pins the latest released upstream `sg-v2.2.0`
+  (additive minor: SmallWindow + consumer components; no breaking change). B0 defines the per-batch upstream
   check/register (`s3-b0-retained-upstream-register.md`); no unpinned commit
   is allowed. A batch whose counterpart is reworked upstream moves to waiting.
 
@@ -342,8 +365,9 @@ cleanup.
 
 - `solid-glass-component-migration`: S3's component migration contract — the
   47-module inventory (8 consumed / 32 migrated / 5 retained on pinned
-  `sg-v1.11.1` + 1 published/consumable `toolbar`; `nav-stack` moved out with
-  the `sg-v1.10.1` pin bump; `sg-v1.11.1` adds no retained export), as-is consumption rules,
+  `sg-v2.2.0` + 1 published/consumable `toolbar`; `nav-stack` moved out with
+  the `sg-v1.10.1` pin bump; the 5 retained counterparts are available
+  upstream on `sg-v2.2.0` — issue #135 — and migrate in a separate PR), as-is consumption rules,
   disposition/adapter/wrapper limits,
   no-dual-export rule, batch boundaries/acceptance/evidence,
   retained-interface rules, upstream contribution process and S2/S4

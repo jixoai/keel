@@ -25,7 +25,16 @@ WAITING→migration candidate, NOT migrated; `design.md` §9.9); **the separate
 `sg-v2.1.1`** (annotated tag `fe25713b…` → commit `44deada9`, published
 2026-12-22T14:07:25Z; patch on v2.1.0: RingMeter HUD primitive #109/#128 +
 Windows framed Mica window demo fix #129/#130; theme sha unchanged; no
-breaking API; 5 retained unchanged; `design.md` §9.9.1). B1–B4 are
+breaking API; 5 retained unchanged; `design.md` §9.9.1); **the separate
+`chore/sg-v2.2.0-bump` PR (2026-12-23) pins the latest released tag
+`sg-v2.2.0`** (annotated tag object `8aab89aa…` → commit `731782b0`, published
+2026-12-23T00:00:31Z; additive minor on v2.1.1: `SmallWindow` layout #133 +
+consumer components issue #135/PR #136 — `Item`/`ItemGroup`/`ItemSeparator`,
+`Listbox`, `Status`, `PasswordInput`, `PageHeader`, `InputGroup` inline
+orientation, `MenuSectionHeading`; theme sha unchanged; nsh 0.10.1 unchanged;
+no breaking API; the 5 retained counterparts are now available upstream but
+stay retained/frozen until the separate migration PR; `design.md` §9.9.2).
+B1–B4 are
 tracked in their batch PRs (the B4 overlay PR #561 was rebased onto `sg-v2.1.0`
 at main `6544183a`, consumes its `Command` props, migrated the harness
 Breadcrumb to the B3 `items` API, and closed the `#111` blocker fixed upstream;
@@ -471,7 +480,7 @@ in this change. Historical entries (B0/planning snapshots on `sg-v1.8.1`/
 - [x] B2.12 Update B2 manifest/preview/registry/pages entries; update form
   harness/tests (`form`, `p1-coverage`, affected TUI/web suites); verify
   retained input-group tests still pass.
-- [x] B2.13 Upstream wait gate (`sg-v1.11.1` pinned and latest released at B2 time; current pin at B2 review was `sg-v2.1.0` on main `6544183a`; now `sg-v2.1.1` per X.11):
+- [x] B2.13 Upstream wait gate (`sg-v1.11.1` pinned and latest released at B2 time; current pin at B2 review was `sg-v2.1.0` on main `6544183a`; now `sg-v2.2.0` per X.11/X.12):
   before starting/merging, run
   `s3-b0-retained-upstream-register.md` §4 for B2's 9 components and the 5
   retained items on the pinned surface (none of the 5 is covered; v1.11.1 adds
@@ -848,3 +857,29 @@ in this change. Historical entries (B0/planning snapshots on `sg-v1.8.1`/
   Compatibility inventory `design.md` §9.9.1. No product component migrated;
   no new evidence dir (patch, no visual change); retained stays 5;
   disposition partition unchanged. Not merged; independent review follows.
+- [x] X.12 `sg-v2.2.0` dependency bump (separate PR `chore/sg-v2.2.0-bump`,
+  2026-12-23, additive minor on main `5a528eef` / merged B4 #561): pinned the
+  released tag `sg-v2.2.0` (annotated tag object
+  `8aab89aa137ffd1789b74cc0176bdafb0c1d79e6`, `git cat-file -t` = tag →
+  commit `731782b05e6abdec38ca6fd8d95dec727470655e`; GitHub release `Solid
+  Glass v2.2.0` published 2026-12-23T00:00:31Z with 3 assets) from
+  `sg-v2.1.1` (`44deada9…`); upstream `main` is the same commit (0 post-tag
+  commits). Upstream 8 commits / 74 files (+5309/−285), no `D` rows:
+  `SmallWindow` layout (#133, PR `7881629`: `SmallWindow`,
+  `smallWindowTier`/`Material`/`Wash`/`Tint`/`Window`/`Band`/`Label`,
+  `SMALL_WINDOW_TOP_BAND` 44/`BOTTOM_BAND` 64/`FACE_INSET` 4,
+  `DEFAULT_SMALL_WINDOW_LABELS`, surface recipes) + consumer components
+  (issue #135 / PR #136, `kit/consumer.tsx`: `Item`/`ItemGroup`/`ItemSeparator`,
+  `Listbox`, `Status`, `PasswordInput`, `PageHeader`; `InputGroup`
+  `orientation: "stacked"|"inline"`; `MenuSectionHeading`). Theme sha
+  unchanged (`75ee5453…`, blob `ec6f7d3a…`); nsh 0.10.1 unchanged; no breaking
+  API, no removed/renamed export (only `SG_VERSION` value); no Keel-used
+  symbol missing. Version refs -> `sg-v2.2.0`: NOTICE, PRODUCT-DESIGN, README,
+  smoke `SG_VERSION=2.2.0` + v2.2.0-only export/constant/smallWindowTier
+  assertions, `scripts/kit-disposition.mjs` pin wording + retained rationale
+  (now available upstream), kit comment current-pin wording, OpenSpec
+  current-pin text; compatibility inventory `design.md` §9.9.2. The 5 retained
+  components are AVAILABLE upstream but NOT migrated here (disposition
+  partition unchanged consumed=40/migrating=2/retained=5/waiting=0); no new
+  evidence dir (theme unchanged, no product visual change). Not merged;
+  independent review follows.

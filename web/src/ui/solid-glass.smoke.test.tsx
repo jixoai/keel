@@ -30,7 +30,7 @@ test("TUI: vendored Solid Glass renders through the barrel and loads the stock t
   expect([STOCK_BRAND.dark, `${STOCK_BRAND.dark}ff`].some((hex) => brand === `brand=${hex}`)).toBe(true);
   // Solid Glass's own radii (14 card / 11 control).
   expect(texts.find((text) => text.startsWith("radii="))).toBe("radii=14/11");
-  // `sg-v2.1.1` publishes the three layout entries, the generic kit, the
+  // `sg-v2.2.0` publishes the three layout entries, the generic kit, the
   // Batch 1 families (date/time, color, emoji, data collections, toolbar,
   // drawer/scrollbar) and the Batch 2 families (editors; split/dock/nav/title
   // bar; menu): the barrel must forward them; the smoke checks one
@@ -50,7 +50,7 @@ test("TUI: vendored Solid Glass renders through the barrel and loads the stock t
   expect(texts).toContain("scrollbar=function");
   expect(texts).toContain("accordionTrigger=function");
   expect(texts).toContain("accordionPanel=function");
-  expect(texts).toContain("sgVersion=2.1.1");
+  expect(texts).toContain("sgVersion=2.2.0");
   // sg-v2.1.0 additive surface (HUD primitives, HUD material, frameless
   // Windows caption helpers): absent on sg-v1.11.1, so these fail there.
   // sg-v2.1.0 GlassSwitch accessibilityLabel prop: names a bare/visible row by
@@ -65,6 +65,19 @@ test("TUI: vendored Solid Glass renders through the barrel and loads the stock t
   // these fail on the previous pin.
   expect(texts).toContain("ringMeter=function");
   expect(texts).toContain("ringMeterTicks=function");
+  // sg-v2.2.0 additive surface: SmallWindow layout + consumer components
+  // (issue #135) + MenuSectionHeading. Absent on sg-v2.1.1, so these fail on
+  // the previous pin.
+  expect(texts).toContain("smallWindow=function");
+  expect(texts).toContain("smallWindowTier=function");
+  expect(texts).toContain("smallWindowLabel=function");
+  expect(texts).toContain("itemGroup=function");
+  expect(texts).toContain("listbox=function");
+  expect(texts).toContain("status=function");
+  expect(texts).toContain("passwordInput=function");
+  expect(texts).toContain("pageHeader=function");
+  expect(texts).toContain("menuSectionHeading=function");
+  expect(texts).toContain("inputGroup=function");
   setColorScheme("dark");
 });
 
@@ -74,7 +87,7 @@ test("TUI: the Solid Glass barrel forwards the upstream public export surface", 
   // Assert one representative per group (not an exhaustive name list) so a
   // dropped public re-export fails without tying the test to every upstream
   // symbol.
-  expect(solidGlass.SG_VERSION).toBe("2.1.1");
+  expect(solidGlass.SG_VERSION).toBe("2.2.0");
   expect(solidGlass.SG_RELEASE).toBe(`sg-v${solidGlass.SG_VERSION}`);
   expect(typeof solidGlass.SG_RELEASES_URL).toBe("string");
   expect(typeof solidGlass.Bubble).toBe("function");
@@ -87,7 +100,7 @@ test("TUI: the Solid Glass barrel forwards the upstream public export surface", 
   expect(typeof solidGlass.Drawer).toBe("function");
   expect(typeof solidGlass.Scrollbar).toBe("function");
   expect(typeof solidGlass.Calendar).toBe("function");
-  // Batch 2 families (sg-v1.10.0, included in sg-v2.1.1): editors,
+  // Batch 2 families (sg-v1.10.0, included in sg-v2.2.0): editors,
   // layout/navigation wrappers,
   // Accordion parts and Menu.
   expect(typeof solidGlass.Editor).toBe("function");
@@ -104,7 +117,7 @@ test("TUI: the Solid Glass barrel forwards the upstream public export surface", 
   expect(typeof solidGlass.AccordionItem).toBe("function");
   expect(typeof solidGlass.AccordionTrigger).toBe("function");
   expect(typeof solidGlass.AccordionPanel).toBe("function");
-  // sg-v1.11.0 additive exports from page-transition (barrel), kept in sg-v2.1.1: the outgoing
+  // sg-v1.11.0 additive exports from page-transition (barrel), kept in sg-v2.2.0: the outgoing
   // clone scroll anchor helper and the reduced-motion settle rule. Absent on
   // sg-v1.10.1, so these fail on the previous pin.
   expect(typeof solidGlass.cloneTop).toBe("function");
@@ -151,4 +164,33 @@ test("TUI: the Solid Glass barrel forwards the upstream public export surface", 
   expect(ringTicks[1].fill > 0.59 && ringTicks[1].fill < 0.61).toBe(true);
   expect(ringTicks[2].fill).toBe(0);
   expect(ringTicks[3].fill).toBe(0);
+  // sg-v2.2.0 additive exports: SmallWindow layout + pure helpers (PR #133,
+  // feat-sg-small-window) and the consumer components (issue #135, PR #136:
+  // Item family, Listbox, Status, PasswordInput, PageHeader) plus
+  // MenuSectionHeading. Also added: InputGroup's `orientation: "inline"`
+  // form mode — the InputGroup symbol itself existed on sg-v2.1.1 via
+  // kit/ai, so this assertion is a presence check, not a v2.2.0-only check.
+  // The other symbols are absent on sg-v2.1.1, so those fail on the previous
+  // pin.
+  expect(typeof solidGlass.SmallWindow).toBe("function");
+  expect(typeof solidGlass.ItemGroup).toBe("function");
+  expect(typeof solidGlass.Listbox).toBe("function");
+  expect(typeof solidGlass.Status).toBe("function");
+  expect(typeof solidGlass.PasswordInput).toBe("function");
+  expect(typeof solidGlass.PageHeader).toBe("function");
+  expect(typeof solidGlass.MenuSectionHeading).toBe("function");
+  expect(typeof solidGlass.InputGroup).toBe("function");
+  expect(typeof solidGlass.smallWindowTier).toBe("function");
+  expect(typeof solidGlass.smallWindowWindow).toBe("function");
+  expect(typeof solidGlass.smallWindowLabel).toBe("function");
+  expect(solidGlass.SMALL_WINDOW_TOP_BAND).toBe(44);
+  expect(solidGlass.SMALL_WINDOW_BOTTOM_BAND).toBe(64);
+  expect(solidGlass.SMALL_WINDOW_FACE_INSET).toBe(4);
+  expect(solidGlass.smallWindowTier({ os: "macos", version: "26.0", nativeGlass: true })).toBe("mac26");
+  expect(solidGlass.smallWindowTier({ os: "macos", version: "15.0", nativeGlass: true })).toBe("macpre");
+  expect(solidGlass.smallWindowTier({ os: "windows", windowBackdrop: "window", nativeGlass: true })).toBe("windows-mica");
+  expect(solidGlass.smallWindowTier({ os: "windows", nativeGlass: true })).toBe("windows-acrylic");
+  expect(solidGlass.smallWindowTier({ os: "web" })).toBe("web");
+  expect(solidGlass.smallWindowTier({ os: "linux" })).toBe("fallback");
+  expect(solidGlass.smallWindowLabel(undefined, "closeWindow")).toBe("Close window");
 });

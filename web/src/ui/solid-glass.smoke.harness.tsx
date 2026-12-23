@@ -20,23 +20,33 @@ import {
   hudSurface,
   Editor,
   EmojiPicker,
+  InputGroup,
+  ItemGroup,
+  Listbox,
   Menu,
   MenuBar,
+  MenuSectionHeading,
   NativeShell,
   NavPage,
   NavStack,
+  PageHeader,
   Panel,
+  PasswordInput,
   RichEditor,
   RingMeter,
   Scrollbar,
   SG_VERSION,
+  SmallWindow,
   SplitView,
+  Status,
   TextView,
   TitleBar,
   Toolbar,
   UnifiedShell,
   createNavStack,
   ringMeterTicks,
+  smallWindowLabel,
+  smallWindowTier,
 } from "./solid-glass";
 
 function SolidGlassSmoke() {
@@ -78,6 +88,16 @@ function SolidGlassSmoke() {
         <Text>{`hudSurface=${typeof hudSurface}`}</Text>
         <Text>{`ringMeter=${typeof RingMeter}`}</Text>
         <Text>{`ringMeterTicks=${typeof ringMeterTicks}`}</Text>
+        <Text>{`smallWindow=${typeof SmallWindow}`}</Text>
+        <Text>{`smallWindowTier=${typeof smallWindowTier}`}</Text>
+        <Text>{`smallWindowLabel=${typeof smallWindowLabel}`}</Text>
+        <Text>{`itemGroup=${typeof ItemGroup}`}</Text>
+        <Text>{`listbox=${typeof Listbox}`}</Text>
+        <Text>{`status=${typeof Status}`}</Text>
+        <Text>{`passwordInput=${typeof PasswordInput}`}</Text>
+        <Text>{`pageHeader=${typeof PageHeader}`}</Text>
+        <Text>{`menuSectionHeading=${typeof MenuSectionHeading}`}</Text>
+        <Text>{`inputGroup=${typeof InputGroup}`}</Text>
       </View>
     </Panel>
   );
