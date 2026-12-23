@@ -125,3 +125,32 @@ test("WEB: 390 workspace is one content column — list/chat switch with no spli
   expect(main).toBeDefined();
   expect(main!.x + main!.width).toBeLessThanOrEqual(391);
 }, 120_000);
+
+test("WEB: 1280 without session.read renders the designed permission face inside the main column", async () => {
+  const view = await open("../../App.tsx", {
+    locale: "zh-CN",
+    localeSettings: { languages: ["zh-CN"] },
+    width: 1280,
+    height: 900,
+    host: { params: { fixture: true, fixtureNavigationDeniedPermissions: ["session.read", "project.read", "project.manage", "session.pin"] } },
+  });
+  if (!(await browserTarget(view))) return;
+  await view.waitFor("id:workspace-session-permission", { timeout: 30_000 });
+  // The S2-C review P2: the desktop permission face must be the designed
+  // kit Empty (icon, title, description, key and a retry action), not one
+  // centered sentence.
+  const face = view.layout("id:workspace-session-permission");
+  const main = view.layout("id:workspace-main");
+  const retry = view.layout("id:workspace-session-permission-retry");
+  expect(face).toBeDefined();
+  expect(main).toBeDefined();
+  expect(retry).toBeDefined();
+  expect(retry!.hidden).toBe(false);
+  expect(retry!.clipped).toBe(false);
+  expect(face!.x).toBeGreaterThanOrEqual(main!.x - 1);
+  expect(face!.x + face!.width).toBeLessThanOrEqual(main!.x + main!.width + 1);
+  expect(view.shows("id:workspace-session-permission >> text:暂无访问权限")).toBe(true);
+  expect(view.shows("id:workspace-session-permission >> text:当前账号没有查看工作区的权限。请联系管理员在团队权限中授予「查看会话」，然后重试。")).toBe(true);
+  expect(view.shows("id:workspace-session-permission >> text:session.read")).toBe(true);
+  expect(view.shows("label:重试")).toBe(true);
+}, 120_000);

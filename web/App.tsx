@@ -86,9 +86,11 @@ import { NativeShell } from "./src/ui/solid-glass";
 import {
   AlertDialog,
   Button,
+  Empty,
   alpha,
   box,
   color,
+  font,
   radius,
   IconButton,
   space,
@@ -510,11 +512,26 @@ function Workspace() {
           singleColumn() ? (
             <WorkNavigation onSelect={selectSession} activeId={store.activeId()} wide={false} />
           ) : (
-            <View testID="workspace-session-permission" style={{ flex: 1, minWidth: 0, alignItems: "center", justifyContent: "center", padding: space["2xl"] }}>
-              <Text style={{ fontSize: typeScale.base, color: color.mutedForeground, textAlign: "center" }}>
-                {t("work.column.permissionDescription")}
-              </Text>
-            </View>
+            <Empty
+              testID="workspace-session-permission"
+              accessibilityLabel={t("work.column.permissionTitle")}
+              icon="lock"
+              title={t("work.column.permissionTitle")}
+              description={t("work.column.permissionDescription")}
+              style={{ flex: 1, minWidth: 0, justifyContent: "center", padding: space["2xl"] }}
+              action={
+                <Button
+                  testID="workspace-session-permission-retry"
+                  variant="outline"
+                  icon="refresh"
+                  label={t("common.retry")}
+                  accessibilityLabel={t("common.retry")}
+                  onPress={() => void store.loadIdentity()}
+                />
+              }
+            >
+              <Text style={{ fontFamily: font.mono, fontSize: typeScale.key, color: color.mutedForeground }}>session.read</Text>
+            </Empty>
           )
         ) : listVisible() ? (
           <WorkNavigation onSelect={selectSession} activeId={store.activeId()} wide={false} />

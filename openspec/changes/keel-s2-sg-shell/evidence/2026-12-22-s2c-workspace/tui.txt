@@ -1,4 +1,4 @@
 cd web && nsh test --target tui
-1482 tests: 1472 passed, 0 failed, 10 skipped
+1496 tests: 1485 passed, 0 failed, 11 skipped
 exit=0
 TUI text-bearing checks only: title/subtitle/nav/content. sg icon-only collapse/appearance controls remain the S2-A recorded gap (no label-parity claim).

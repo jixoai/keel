@@ -9,6 +9,7 @@
 import { expect, open, test } from "nsh/test";
 import type { DecisionView } from "../data/contract";
 import { store } from "../data/store";
+import { contrastRatio } from "../ui/kit";
 import { decisionTimeoutOf } from "./conversation";
 
 const openApp = async (
@@ -35,8 +36,8 @@ test("TUI: 长会话——视口在表头下沿，dock 在视口外，列表是�
   // The geometry under test is the shell column plus the conversation, not the
   // workspace's session index: opening the 1,000-message session through the
   // full app shell spent the test's 30s budget inside the shell's list
-  // transaction on CI runners. The harness mounts the real WorkspaceShell
-  // header slot around the same chat view, so the header/viewport/dock
+  // transaction on CI runners. The harness mounts the real NativeShell
+  // (contentMode="fill") around the same chat view, so the header/viewport/dock
   // hand-off and the bottom-of-history state are still the product's.
   const app = await open("../embed/chat-view.harness.tsx", {
     locale: "zh-CN",
@@ -570,3 +571,28 @@ test("TUI: 插件清单 403 只说明权限且不显示无效重试", async () =
   expect(app.texts()).toContain("当前账号没有读取插件清单的权限。");
   expect(app.shows("id:session-status-plugins-retry")).toBe(false);
 });
+
+test("TUI: 推荐徽标在推荐选项的实心面上保持可读对比度", async () => {
+  // P2 from S2-C review (#573): the badge on the recommended CTA used the
+  // secondary ink (opposite scheme), which collapses to ~1:1 on the dark
+  // primary and ~1.07:1 on the light one. The ink and the surface must clear
+  // WCAG AA (4.5:1) in both appearances.
+  for (const scheme of ["light", "dark"] as const) {
+    const app = await open("../../App.tsx", { locale: "zh-CN", localeSettings: { languages: ["zh-CN"] },
+      width: 1280,
+      storage: { "keel:appearance": scheme },
+      host: { params: { fixture: true } },
+    });
+    await app.waitFor("id:work-mode-sessions");
+    await app.press("id:work-mode-sessions");
+    await app.waitFor("id:session-row-demo-approval", { timeout: 30_000 });
+    await app.press("id:session-row-demo-approval");
+    await app.waitFor("text:需要你的确认");
+    await app.waitFor("id:approval-option-approve");
+    const surface = app.viewStyle("id:approval-option-approve")?.backgroundColor ?? null;
+    const badgeInk = app.spanStyle("id:approval-option-approve >> text:推荐")?.color ?? null;
+    expect({ scheme, surface: surface !== null }).toEqual({ scheme, surface: true });
+    expect({ scheme, badgeInk: badgeInk !== null }).toEqual({ scheme, badgeInk: true });
+    expect({ scheme, ratio: contrastRatio(surface!, badgeInk!) >= 4.5 }).toEqual({ scheme, ratio: true });
+  }
+}, 120_000);

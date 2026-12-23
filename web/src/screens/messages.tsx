@@ -2179,7 +2179,11 @@ export function ApprovalCard(props: {
                               </If>
                             </View>
                             <If when={recommended()}>
-                              <Badge variant="secondary" label={t("approval.recommended")} />
+                              {/* The recommended row is the primary button surface; the
+                                  badge must take the primary ink (not the secondary tone,
+                                  which is the opposite scheme's ink and collapses to 1:1
+                                  on the dark primary and 1.07:1 on the light one). */}
+                              <Badge variant="default" label={t("approval.recommended")} />
                             </If>
                           </Button>
                           </View>

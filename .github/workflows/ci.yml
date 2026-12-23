@@ -239,6 +239,9 @@ jobs:
           node scripts/kit-icon-lint.mjs --web web
           node scripts/kit-imports.mjs --self-test
           node scripts/kit-imports.mjs --web web
+          # Issue #573: pin the allow-layout-primitive marker (reverting it
+          # must fail the gate) in the workspace content split.
+          node scripts/kit-imports.test.mjs
           # Issue #488: only web/src/ui/solid-glass.ts may reach the pinned
           # nsh-solid-glass submodule. The self-test first proves both a direct
           # import and a drifted barrel fail.
@@ -829,6 +832,12 @@ jobs:
         # attachment row, and the status-pane + busy composer geometry. They do
         # not touch the known 390 baseline bleed.
         run: cd web && nsh test --target web src/screens/conversation.web.test.tsx --filter "1280"
+      - name: workspace-s2c browser geometry gate (extras)
+        # #573: workspace-s2c.web.test.tsx holds the browser-only S2-C fill
+        # page, 768 fill-fit, right-pane restore/auto-collapse and desktop
+        # permission-face cases. The TUI shards return early on
+        # ERR_NSH_TEST_UNSUPPORTED; this step gives the file real teeth.
+        run: cd web && nsh test --target web src/screens/workspace-s2c.web.test.tsx
       - name: headless mount-count gate (extras)
         # Issue #303: `workCounts()` is headless-only in nsh 0.10.0, so the
         # mount-item budget cannot be asserted by the `--target tui` shards (the

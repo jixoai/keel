@@ -387,6 +387,9 @@ step kit-icon-self-test node "$ROOT/scripts/kit-icon-lint.mjs" --self-test
 step kit-icon-web node "$ROOT/scripts/kit-icon-lint.mjs" --web "$WEB"
 step kit-imports-self-test node "$ROOT/scripts/kit-imports.mjs" --self-test
 step kit-imports-web node "$ROOT/scripts/kit-imports.mjs" --web "$WEB"
+# Issue #573: the allow-layout-primitive marker is pinned by a negative
+# fixture (removing it fails the gate).
+step kit-imports-marker node "$ROOT/scripts/kit-imports.test.mjs"
 # The vendored Solid Glass layer (issue #488): one barrel, one door. The
 # self-test must reject a direct submodule import and a drifted barrel before
 # the tree itself is allowed to pass.
