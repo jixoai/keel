@@ -12,6 +12,16 @@
 //   migration claimed).
 import { expect, open, test } from "nsh/test";
 
+/** Target probe: the TUI host lays rows out on a character grid, so the
+ * pixel geometry assertions below run on headless/web and skip on a terminal
+ * target (never a vacuous green). */
+async function targetIdiom(): Promise<string> {
+  const probe = await open("../../../screens/native-target-probe.harness.tsx");
+  await probe.waitFor("id:native-target-probe");
+  return (JSON.parse(probe.texts().join("\n")) as { idiom?: string }).idiom ?? "";
+}
+const pixelTest = (await targetIdiom()) === "terminal" ? test.skip : test;
+
 test("TUI: B2 adapters — default, disabled, error and press/selection states", async () => {
   const app = await open("./harness-b2-forms.tsx", { platform: "macos", reducedMotion: true });
 
@@ -101,4 +111,48 @@ test("TUI: B2 adapters — Field orientation is column-only (horizontal migrated
   const box = app.layout("id:b2-field");
   expect(box).toBeDefined();
   expect(box!.width).toBeGreaterThan(0);
+});
+
+test("B2 adapters — Select invalid-only maps to an edge sentinel without English text", async () => {
+  const app = await open("./harness-b2-forms.tsx", { platform: "macos", reducedMotion: true, width: 1024, height: 900 });
+  const ringOf = (testID: string) =>
+    app.viewStyle(`id:${testID}`)?.boxShadow?.find((layer) => !layer.inset)?.color ?? null;
+  // `invalid` without an error string passes the single-space sentinel into sg
+  // `error`: the trigger paints the destructive edge, no error row and no
+  // hardcoded English "Invalid" text.
+  const invalidEdge = ringOf("b2-select-invalid");
+  const normalEdge = ringOf("b2-select");
+  expect(invalidEdge).not.toBe(null);
+  expect(normalEdge).not.toBe(null);
+  expect(invalidEdge).not.toBe(normalEdge);
+  expect(app.texts().join("\n")).not.toContain("Invalid");
+  expect(app.shows("text:Invalid")).toBe(false);
+  expect(app.shows("id:b2-select-invalid")).toBe(true);
+});
+
+pixelTest("HEADLESS: B2 adapters — Switch first drops the row divider, Textarea rows sets the field height", async () => {
+  const app = await open("./harness-b2-forms.tsx", { platform: "macos", reducedMotion: true, width: 1024, height: 900 });
+  // Labeled rows: `first` drops the 1pt top border (40 vs 41 for the next row);
+  // a bare label-less switch paints no divider either way (40).
+  const first = app.layout("id:b2-switch-first");
+  const next = app.layout("id:b2-switch");
+  const bare = app.layout("id:b2-switch-standalone");
+  const disabled = app.layout("id:b2-switch-disabled");
+  expect(first).not.toBe(null);
+  expect(next).not.toBe(null);
+  expect(bare).not.toBe(null);
+  expect(disabled).not.toBe(null);
+  expect(first!.height).toBe(40);
+  expect(next!.height).toBe(first!.height + 1);
+  expect(bare!.height).toBe(40);
+  expect(disabled!.height).toBe(41);
+  // Textarea rows: sg's frame is rows * 20 + 16; explicit rows={2} = 56, the
+  // omitted default is 4 rows = 96 (the accepted 3→4 delta at TTS text).
+  const twoRows = app.layout("id:b2-textarea-field");
+  const defaultRows = app.layout("id:b2-textarea-default-field");
+  expect(twoRows).not.toBe(null);
+  expect(defaultRows).not.toBe(null);
+  expect(twoRows!.height).toBe(2 * 20 + 16);
+  expect(defaultRows!.height).toBe(4 * 20 + 16);
+  expect(defaultRows!.height - twoRows!.height).toBe(40);
 });

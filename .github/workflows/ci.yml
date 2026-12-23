@@ -710,6 +710,11 @@ jobs:
         # assertions would otherwise run only on a developer's headless host.
         # Run this one file headless once so the regression gate is real in CI.
         run: cd web && nsh test src/ui/kit/components/toolbar-followup.test.tsx
+      - name: headless B2 form adapter geometry gate (extras)
+        # #569: b2-forms pins the Switch `first` row divider (40 vs 41) and
+        # Textarea `rows` height (rows*20+16; omitted = sg 4-row default) on a
+        # pixel-reporting target; the TUI shards self-skip that case.
+        run: cd web && nsh test src/ui/kit/components/b2-forms.test.tsx
       - name: headless LedgerSheet ScrollArea geometry gate (extras)
         # PR #579 review P1: the books ledger diff ScrollArea root is a row
         # (viewport + 12 pt `-bar` gutter). The TUI shards have no layout tree

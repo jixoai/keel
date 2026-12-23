@@ -47,7 +47,6 @@ import {
   SheetHead,
   StateNote,
   copyText,
-  fieldHeightProp,
   isMobile,
   navigateAfterDialogClose,
   touchStyle,

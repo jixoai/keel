@@ -87,7 +87,6 @@ import {
   StateNote,
   ScopeStamp,
   accountKindLabel,
-  fieldHeightProp,
   formatWhen,
   isMobile,
   touchStyle,

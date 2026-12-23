@@ -65,5 +65,9 @@ test("TUI: 390 命令菜单与表单——卡片宽度不超出视口", async ()
   const text = form.texts().join("\n");
   expect(text).toContain("goal");
   expect(text).toContain("depth");
-  expect(text).toContain("dryRun");
+  // A boolean field is named semantically (not a bare 开/关): its visible label
+  // and accessible name are `启用 <field label>`.
+  expect(text).toContain("启用 dryRun");
+  expect(form.accessibility("role:switch[启用 dryRun]")?.label).toBe("启用 dryRun");
+  expect(form.accessibility("role:switch[启用 dryRun]")?.checked).toBe("false");
 });

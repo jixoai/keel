@@ -27,7 +27,7 @@ import {
   lineHeight,} from "../ui/kit";
 import { color, font, space, typeScale } from "../ui/kit";
 import { FIXED_SECRET_MASK, secretPreviewLabel } from "../data/model-catalog";
-import { fieldHeight, fieldHeightProp } from "./books/common";
+import { fieldHeightProp } from "./books/common";
 
 export type CredentialMode = "service-key" | "reference";
 export type CredentialKind = "env" | "secret";

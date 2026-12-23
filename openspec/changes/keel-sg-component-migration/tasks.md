@@ -379,9 +379,8 @@ in this change. Historical entries (B0/planning snapshots on `sg-v1.8.1`/
 - [x] B1.13 Evidence + review: script-generated before/after report per
   changed file at 390/768/1024/1440 × light/dark (+ TUI where reachable),
   changed-file coverage `UNCOVERED=0`, `sourceDirtyAtCapture` recorded; no
-  Keel style overrides; independent A/B/C + fresh vision PASS with P0/P1 zero
-  (recorded review was non-vision fallback — vision model unavailable, fde2e
-  #130); run all gates in `design.md` §7; commit/PR open for review (do not
+  Keel style overrides; independent A/B/C + non-vision fallback PASS (vision model unavailable,
+  fde2e #130), P0/P1 zero; run all gates in `design.md` §7; commit/PR open for review (do not
   merge).
 
 ## B2. Form components (subagent `s3-b2-forms`)
@@ -415,9 +414,9 @@ in this change. Historical entries (B0/planning snapshots on `sg-v1.8.1`/
   Upstream #118 (disabled invisible) recorded as blocking residual. Decision
   table: `s3-b0-form-contract.ts` (Checkbox row).
 - [x] B2.5 `switch.tsx`: thin adapter over sg `Switch`/`GlassSwitch`; map
-  label/detail/checked/onChange/disabled/first; preserve the 10
-  `accessibilityLabel` sites by migrating to the **visible label as the
-  accessible name** (custom a11y names dropped; testID-only no-paint wrapper,
+  label/detail/checked/onChange/disabled/first; migrate the 9
+  `accessibilityLabel` sites (8 custom; B0-re-audited 9 sites / 6 files) to the
+  **visible label as the accessible name** (custom a11y names dropped; testID-only no-paint wrapper,
   no wrapper a11y — no duplicate announcement; upstream `accessibilityLabel`
   parity request noted); label-less product switches (board/automation
   watcher/schedule, board/sync) gained visible labels from existing i18n and
@@ -505,9 +504,8 @@ in this change. Historical entries (B0/planning snapshots on `sg-v1.8.1`/
   settings-general, devices/skills/storage harness states, board
   sync/automation switch rows and board sheets, and kit-select; upstream
   **#118** recorded as blocking residual for disabled visuals; independent
-  A/B/C + fresh vision PASS, P0/P1 zero on pinned sg apart from #118 upstream
-  residual (recorded review was non-vision fallback — vision model
-  unavailable, fde2e #130); all §7 gates; commit/PR open for review (no merge).
+  A/B/C + non-vision fallback PASS (vision model unavailable, fde2e #130),
+  P0/P1 zero on pinned sg apart from #118 upstream residual; all §7 gates; commit/PR open for review (no merge).
 
 ## B3. Navigation/layout components (subagent `s3-b3-navigation`)
 
@@ -686,7 +684,8 @@ in this change. Historical entries (B0/planning snapshots on `sg-v1.8.1`/
   `sourceDirtyAtCapture=[]`, no style overrides; all §7 gates; commit/PR open
   for review (no merge).
 - [x] B4.10b Independent A/B/C + fresh vision review rounds executed; B4's own
-  code P0/P1 zero (previous findings fixed and re-verified).
+  code P0/P1 zero (previous findings fixed and re-verified); recorded review
+  was non-vision fallback — vision model unavailable, fde2e #130.
 - [x] B4.10c Final "P0/P1 zero on the pinned sg" gate — **closed on the
   `sg-v2.1.0` pin** (main `6544183a`; upstream `#111/#114` shipped the
   single-construction `computed()` body/footer memos): B4 rebased onto that
