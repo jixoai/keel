@@ -551,42 +551,18 @@ export const KIT_MANIFEST: KitEntry[] = [
   {
     name: "Item",
     group: "container",
-    compose: (need) => {
-      const Media = need("ItemMedia");
-      const Content = need("ItemContent");
-      const Title = need("ItemTitle");
-      const Description = need("ItemDescription");
-      const Actions = need("ItemActions");
-      const Header = need("ItemHeader");
-      const Footer = need("ItemFooter");
-      const Toggle = need("Toggle");
-      const Badge = need("Badge");
-      return {
-        children: (
-          <>
-            <Header>
-              {text("今日")}
-              {text("2 项")}
-            </Header>
-            <Media variant="icon">{text("K")}</Media>
-            <Content>
-              <Title>龙骨运行时</Title>
-              <Description>本地推理已启用 · 2 个任务运行中</Description>
-            </Content>
-            <Actions>
-              <Badge label="运行中" variant="success" />
-              <Toggle label="关注" />
-            </Actions>
-            <Footer>{text("更新于 09:41")}</Footer>
-          </>
-        ),
-      };
+    base: {
+      title: "龙骨运行时",
+      description: "本地推理已启用 · 2 个任务运行中",
+      icon: "layers",
+      selected: true,
     },
     states: [
       { id: "default" },
-      { id: "empty", props: { children: null } },
+      { id: "disabled", props: { disabled: true } },
+      { id: "empty", props: { title: "", description: "", icon: undefined, selected: false } },
     ],
-    note: "条目行：媒体、标题/描述与末尾操作；variant 与 size 由预览变体切换。",
+    note: "条目行（sg Item）：可按下 role=button，标题/描述/图标/leading/trailing，选中与禁用态。",
   },
   {
     name: "ItemGroup",
@@ -595,38 +571,24 @@ export const KIT_MANIFEST: KitEntry[] = [
       const Group = need("ItemGroup");
       const Item = need("Item");
       const Separator = need("ItemSeparator");
-      const Media = need("ItemMedia");
-      const Content = need("ItemContent");
-      const Title = need("ItemTitle");
-      const Description = need("ItemDescription");
-      const Actions = need("ItemActions");
       const Toggle = need("Toggle");
       const Badge = need("Badge");
       return {
         children: (
-          <Group>
-            <Item variant="outline">
-              <Media variant="icon">{text("K")}</Media>
-              <Content>
-                <Title>龙骨运行时</Title>
-                <Description>本地推理已启用 · 2 个任务运行中</Description>
-              </Content>
-              <Actions>
-                <Badge label="运行中" variant="success" />
-                <Toggle label="关注" testID="item-group-toggle" />
-              </Actions>
-            </Item>
+          <Group title="今日">
+            <Item
+              icon="layers"
+              title="龙骨运行时"
+              description="本地推理已启用 · 2 个任务运行中"
+              trailing={<Badge label="运行中" variant="success" />}
+            />
             <Separator />
-            <Item size="sm">
-              <Media variant="icon">{text("W")}</Media>
-              <Content>
-                <Title>工作区同步</Title>
-                <Description>事件日志已追平</Description>
-              </Content>
-              <Actions>
-                <Badge label="空闲" variant="outline" />
-              </Actions>
-            </Item>
+            <Item
+              icon="panel"
+              title="工作区同步"
+              description="事件日志已追平"
+              trailing={<Toggle label="关注" testID="item-group-toggle" />}
+            />
           </Group>
         ),
       };
@@ -635,7 +597,7 @@ export const KIT_MANIFEST: KitEntry[] = [
       { id: "default" },
       { id: "empty", props: { children: null } },
     ],
-    note: "条目列表：ItemGroup + Item + ItemSeparator，列表语义 role=list。",
+    note: "条目列表（sg ItemGroup）：可选 muted 标题（role=header）+ Item 行 + ItemSeparator 细线。",
   },
   {
     name: "ScrollArea",

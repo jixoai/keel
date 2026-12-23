@@ -4,16 +4,12 @@
 import { mount, signal, Text, View } from "nsh";
 import { color } from "../tokens";
 import {
+  Badge,
   Button,
   MenuItem,
   Item,
-  ItemActions,
-  ItemContent,
-  ItemDescription,
   ItemGroup,
-  ItemMedia,
   ItemSeparator,
-  ItemTitle,
   Toolbar,
   ToolbarGroup,
   ToolbarItem,
@@ -75,26 +71,25 @@ function Harness() {
         </ToolbarGroup>
       </Toolbar>
 
-      <ItemGroup testID="item-group">
-        <Item testID="item-row">
-          <ItemMedia testID="item-media" variant="icon">
-            <Text>K</Text>
-          </ItemMedia>
-          <ItemContent>
-            <ItemTitle>模型配置</ItemTitle>
-            <ItemDescription>本地推理已启用</ItemDescription>
-          </ItemContent>
-          <ItemActions>
-            <Button testID="item-open" label="打开" size="sm" onPress={() => opened.update((count) => count + 1)} />
-          </ItemActions>
-        </Item>
+      <ItemGroup testID="item-group" title="今日">
+        <Item
+          testID="item-row"
+          icon="layers"
+          title="模型配置"
+          description="本地推理已启用"
+          selected
+          trailing={<Badge label="运行中" variant="success" />}
+          onPress={() => opened.update((count) => count + 1)}
+        />
         <ItemSeparator testID="item-separator" />
-        <Item testID="item-row-plain" size="sm" selectable={false}>
-          <ItemContent>
-            <ItemTitle>工作区同步</ItemTitle>
-            <ItemDescription>事件日志已追平</ItemDescription>
-          </ItemContent>
-        </Item>
+        <Item
+          testID="item-row-plain"
+          title="工作区同步"
+          description="事件日志已追平"
+          trailing={<Badge label="空闲" variant="outline" />}
+          accessibilityLabel="工作区同步行"
+        />
+        <Item testID="item-row-disabled" title="已停用" disabled onPress={() => opened.update((count) => count + 10)} />
       </ItemGroup>
       <Text testID="item-readout" style={{ fontSize: 12 }}>{`opened=${opened()}`}</Text>
     </View>

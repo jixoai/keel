@@ -73,7 +73,6 @@ const SOLID_GLASS_SPECIFIER = "../../solid-glass";
  * implementations (retained=frozen) until the separate migration PR.** */
 export const RETAINED = new Map([
   ["input-group", "sg-v2.2.0 ships a form InputGroup (`orientation: \"inline\"`, kit/ai.tsx); Keel still consumes its local input-group until the migration PR"],
-  ["item", "sg-v2.2.0 ships Item/ItemGroup/ItemSeparator (kit/consumer.tsx, issue #135); Keel still consumes its local item until the migration PR"],
 ]);
 
 /** Modules whose consume is scheduled later rather than in B1–B4's component
@@ -104,6 +103,7 @@ export const LEGACY_COMPOUND_EXPORTS = {
   breadcrumb: ["BreadcrumbList", "BreadcrumbItem", "BreadcrumbLink", "BreadcrumbPage", "BreadcrumbSeparator", "BreadcrumbEllipsis"],
   collapsible: ["CollapsibleTrigger"],
   "dropdown-menu": ["DropdownMenuItem", "DropdownMenuLabel", "DropdownMenuSeparator"],
+  item: ["ItemMedia", "ItemContent", "ItemTitle", "ItemDescription", "ItemActions", "ItemHeader", "ItemFooter"],
   listbox: ["ListboxGroup", "ListboxGroupLabel", "ListboxItemIndicator", "ListboxSeparator"],
   empty: ["EmptyMedia", "EmptyTitle", "EmptyDescription", "EmptyContent"],
   pagination: ["PaginationContent", "PaginationItem", "PaginationLink", "PaginationPrevious", "PaginationNext", "PaginationEllipsis"],
