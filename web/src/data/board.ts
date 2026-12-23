@@ -1402,8 +1402,13 @@ class BoardStoreImpl {
   readonly clock = signal(Date.now());
 
   private attached: BoardApi | null = null;
+  /** True only after an explicit detach from an installed transport, so the
+   * embeddable BoardView never falls back to the app's host origin; cleared by
+   * `reset()` so a later app/test lifecycle gets its fallback back. */
+  private transportAttached = false;
   private opened = false;
   private closeStream: (() => void) | null = null;
+  private openToken = 0;
   private queueToken = 0;
   private threadToken = 0;
   private clockTimer: number | undefined;
@@ -1421,14 +1426,24 @@ class BoardStoreImpl {
   private idempotencySeq = 0;
   private augmentTokens = new Map<string, number>();
 
-  /** The transport in force. A harness installs one before `open()`. */
+  /** The transport in force. A harness or the embeddable BoardView installs
+   * one before `open()`; `setTransport(null, { detach: true })` (the embed's
+   * uninstall) leaves no transport instead of falling back to
+   * `store.boardApi()`. */
   api(): BoardApi | null {
     if (this.attached) return this.attached;
+    if (this.transportAttached) return null;
     return store.boardApi();
   }
 
-  setTransport(api: BoardApi | null): void {
+  setTransport(api: BoardApi | null, options: { detach?: boolean } = {}): void {
     this.attached = api;
+    this.transportAttached = api === null && options.detach === true;
+    // A transport change fences an open() that is still awaiting its boot
+    // reads, so the previous transport's answer cannot commit on the new one.
+    this.openToken += 1;
+    this.queueToken += 1;
+    this.threadToken += 1;
   }
 
   /** Whether the transport implements channel creation. A client that predates
@@ -1504,6 +1519,8 @@ class BoardStoreImpl {
     this.replyKeys.clear();
     this.newTaskKey = null;
     this.augmentTokens.clear();
+    this.transportAttached = false;
+    this.openToken += 1;
     this.queueToken += 1;
     this.threadToken += 1;
   }
@@ -1556,6 +1573,7 @@ class BoardStoreImpl {
   async open(): Promise<void> {
     if (this.opened) return;
     this.opened = true;
+    const token = ++this.openToken;
     this.phase.set("loading");
     this.failure.set(null);
     this.startClock();
@@ -1570,6 +1588,10 @@ class BoardStoreImpl {
       api.boardChannels(undefined, 100),
       api.boardActors(200),
     ]);
+    // A reset/transport replacement while the boot reads were in flight owns
+    // the state now: the previous transport's answer must not commit or
+    // promote the phase to ready.
+    if (token !== this.openToken) return;
     if (channelsResult.status === "fulfilled") {
       const page = channelsResult.value;
       this.channels.set(page.channels);
@@ -1604,6 +1626,7 @@ class BoardStoreImpl {
       this.meFailure.set(boardFailureOf(meResult.reason));
     }
     await this.loadQueue(true);
+    if (token !== this.openToken) return;
     if (this.phase() !== "error" && this.phase() !== "permission" && this.phase() !== "not_found" && this.phase() !== "disabled") {
       this.phase.set("ready");
       this.connectStream();

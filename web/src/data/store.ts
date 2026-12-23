@@ -25,6 +25,7 @@ import {
   commandTargetFor,
 } from "./commands";
 import { setEffectivePermissions, resetPermissions } from "./permissions";
+import { boardStore } from "./board";
 import { playApprovalCue } from "./sound";
 import type { AuthSessionView, WhoAmI } from "./identity";
 import type { IdentityApi } from "./identity-api";
@@ -132,6 +133,11 @@ import {
  * is no demo state — the fixture is a development transport, not a mode the
  * product can present. */
 export type Mode = "checking" | "http" | "offline";
+
+/** The embeddable BoardView's dedicated transport lifecycle (change
+ * keel-embeddable-board-view): no transport installed, whoami in flight,
+ * identity/permissions applied, or whoami failed (permissions fail closed). */
+export type BoardTransportPhase = "idle" | "loading" | "ready" | "error";
 
 // The route model lives in `route.ts` (pure, no transport); the store holds its
 // signals and re-exports the words the shell compares.
@@ -549,6 +555,11 @@ class KeelStore {
   /** The caller's identity and effective permissions (whoami); `null` until
    * the first successful read, and on the login gate. */
   readonly identity = signal<WhoAmI | null>(null);
+  /** The embeddable BoardView's dedicated transport (change
+   * keel-embeddable-board-view). Module singletons: the board transport is
+   * independent of the chat transport, `store.auth` and `store.identity`. */
+  readonly boardTransportPhase = signal<BoardTransportPhase>("idle");
+  readonly boardTransportError = signal<string | null>(null);
   readonly sessions = signal<SessionSummary[]>([]);
   readonly sessionsLoading = signal(true);
   /** True once this signed-in account's session list was actually read. An
@@ -885,6 +896,14 @@ class KeelStore {
    * under the previous origin are fenced by it (identity-access captures it per
    * load), so their answers cannot land in the replacement's pages. */
   private transportGeneration = 0;
+  /** The BoardView transport generation (change keel-embeddable-board-view):
+   * bumping it on install/uninstall fences a whoami answer from a previous
+   * transport so it can never commit to the replacement. */
+  private boardTransportToken = 0;
+  /** Whether a board transport was actually installed; `uninstall` only
+   * detaches a transport this seam attached, so a stray uninstall never flips
+   * the board store's host-origin fallback. */
+  private boardTransportInstalled = false;
   /** Per-module session teardown hooks (identity-access, bots and shares
    * register theirs at module load). clearSessionState runs them, so a
    * logout/401 drops every chapter's rows, drafts and tokens, not just the
@@ -3574,6 +3593,64 @@ class KeelStore {
     // does not, so an anonymous install stays quiet.
     this.identityStreamStarter?.();
     void this.refreshSessions();
+  }
+
+  /** Host seam (change keel-embeddable-board-view, slice B0): install the
+   * dedicated transport an embedded BoardView reads/writes, without the app's
+   * page-route boot or the chat transport.
+   *
+   * A native host supplies `baseUrl` and a `fetch` that adds its credentials.
+   * The dedicated `KeelHttp` is attached only through `boardStore.setTransport`
+   * so every `/v1/board/*` read, write and SSE stream follows the injected
+   * origin; it is never `store.http`/`store.client`, never the chat transport's
+   * generations/epoch, and never wires `installUnauthorized` — a board 401
+   * stays board-local (the board shows its own error/auth face and `store.auth`
+   * and the sibling ChatView session are untouched). Identity/permissions are
+   * read through that same client (`whoami`): success applies identity and
+   * effective permissions, failure fails closed (`resetPermissions()`) and sets
+   * the error phase.
+   *
+   * One BoardView per NSH engine: the store is a process singleton and an
+   * embedded NSH view is its own engine. */
+  async installBoardTransport(options: { baseUrl?: string; fetch?: FetchLike } = {}): Promise<void> {
+    const token = ++this.boardTransportToken;
+    this.boardTransportPhase.set("loading");
+    this.boardTransportError.set(null);
+    const http = new KeelHttp(options.baseUrl ?? apiBase(), options.fetch, { ambientToken: false });
+    this.boardTransportInstalled = true;
+    boardStore.setTransport(http);
+    boardStore.reset();
+    try {
+      const me = await http.whoami();
+      if (token !== this.boardTransportToken) return;
+      this.identity.set(me);
+      setEffectivePermissions(me.permissions, me.isSuperAdmin);
+      this.boardTransportPhase.set("ready");
+    } catch (error) {
+      if (token !== this.boardTransportToken) return;
+      // Fail closed: a whoami answer is the only proof of what the caller may
+      // see, so a network/5xx/401 failure clears identity/permissions rather
+      // than leaving a previous account's set loaded.
+      this.identity.set(null);
+      resetPermissions();
+      this.boardTransportError.set(messageOf(error));
+      this.boardTransportPhase.set("error");
+    }
+  }
+
+  /** Host seam (change keel-embeddable-board-view, slice B0): tear down the
+   * BoardView transport. Bumping the generation drops a late whoami answer so
+   * a stale `"ready"` can never survive an unmount/remount or prop removal. */
+  uninstallBoardTransport(): void {
+    const installed = this.boardTransportInstalled;
+    this.boardTransportInstalled = false;
+    this.boardTransportToken += 1;
+    boardStore.stopLive();
+    boardStore.closeThread();
+    boardStore.reset();
+    if (installed) boardStore.setTransport(null, { detach: true });
+    this.boardTransportPhase.set("idle");
+    this.boardTransportError.set(null);
   }
 
   // ---- test seams ---------------------------------------------------------
