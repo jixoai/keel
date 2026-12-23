@@ -18,23 +18,23 @@ does not see skills at all:
   `templates/`, `scripts/`, `assets/`) and an atomic index
   (`<SkillsRoot>/<tenant>/.registry.json`). Discovery additionally walks deployment-wide
   read roots (`KEEL_SKILLS_ROOTS`, project roots) and appends the tenant `active/` root
-  (`cmd/keel/serve.go:1053-1069`; `internal/skilllib/library.go:1-30`).
+  (`cmd/keel/serve.go:1081-1097`; `internal/skilllib/library.go:1-30`).
 - **The model can read a skill, the shell cannot.** `skills ls|view|manage|sources`
   (`internal/toolsurface/skills.go`) and the prompt index (`internal/host/prompt.go`,
   `skills.FormatForPrompt`) show a skill's **host** path; `/skill:<name>` pins a skill
   body as a system-prompt section via a durable `skill.loaded` event
-  (`internal/harnessapi/commands.go:1195-1210`, `internal/agent/skills_preload.go`).
+  (`internal/harnessapi/commands.go:1206-1214`, `internal/agent/skills_preload.go`).
 - **The bash tool runs in a virtual gbash shell with no host binaries and no network**
   (`internal/bashbridge/sandbox.go`, `docs/GBASH-CONTRACT.md`). Its session mounts the
   session workspace at `/workspace` (layerfs, writable, captured by `fs.capture`) and
   nothing else. `SessionOptions.ExtraMounts` exists, but only `internal/sandbox/runner.go`
   calls `NewSessionWithOptions`; the model `bash` path goes
   `toolsurface bash → harnessext keel.shell → jobqueue.Manager → m.bridge.NewSession`
-  (`internal/jobqueue/manager.go:428,601`) with zero options, so there is **no per-session
+  (`internal/jobqueue/manager.go:464,645`) with zero options, so there is **no per-session
   mount seam on the production bash path today**.
-- **A cron task cannot declare a skill.** `TriggerSpec` (`internal/harnessext/triggers.go:62-115`)
+- **A cron task cannot declare a skill.** `TriggerSpec` (`internal/harnessext/triggers.go:63-116`)
   has `prompt`, `schedule`, `kind`, `botId` — no skill reference. A fire commits
-  `rt.spec.Prompt` as the turn text (`triggers.go:1042-1055`). The v1 schedules are not
+  `rt.spec.Prompt` as the turn text (`triggers.go:1083-1096`). The v1 schedules are not
   migrated (`pack/omni/keel.pack` `templates.schedules: []`); that is the orthogonal design,
   not a gap. The v1 skill bodies still reference a v1-only tool `cronjob_manage`, which is a
   migration hazard (see `design.md` §6).

@@ -31,7 +31,7 @@ second index.
 ```
 
 - `SkillsRoot` is `KEEL_SKILLS_ROOT` → `$KEEL_HOME/skills` → `~/.keel/skills`
-  (`cmd/keel/serve.go:1053-1058`, `cmd/keel/main.go:defaultSkillsRoot`).
+  (`cmd/keel/serve.go:1081-1086`, `cmd/keel/main.go:defaultSkillsRoot`).
 - Bundle limits (`internal/skills/bundle.go:43-49`): `MaxBundleFiles = 256`,
   `MaxBundleBytes = 8 MiB`, `MaxBundleFileBytes = 2 MiB`; hidden names, `node_modules`
   and symlinks are refused by `skills.LoadBundle`.
@@ -40,7 +40,7 @@ second index.
   roots (`internal/skills/support.go:43`). `skills` view reads one support file up to
   `MaxSupportFileBytes` (1 MiB) as text.
 - Deployment-wide read roots: `opts.ProjectRoots` + `KEEL_SKILLS_ROOTS`
-  (`pack/omni/templates/skills` on desktop, `cmd/keel/serve.go:1063-1068`), and the
+  (`pack/omni/templates/skills` on desktop, `cmd/keel/serve.go:1091-1096`), and the
   tenant `active` root appended last. `skills.Discover` keeps the first skill per name
   and reports collisions as warnings (`internal/skills/skills.go:360-387, 518-558`).
 - The **tenant skill registry** for a session is exactly what discovery produced for that
@@ -65,13 +65,13 @@ mount in the current bridge for three independent reasons:
 
 1. `bashbridge.NewSessionWithOptions` refuses any extra mount that equals, is inside, or
    contains an existing mount (`internal/bashbridge/sandbox.go:190-203`, `isWithin`). The
-   session workspace is mounted at `/workspace` (`internal/bashbridge/workspace.go:17`), so
+   session workspace is mounted at `/workspace` (`internal/bashbridge/workspace.go:18`), so
    `/workspace/.keel/skills` is rejected as "overlaps mount /workspace".
 2. Seeding the skill files into the workspace filesystem instead would make them
    writable by the model and put them into the session's `fs.capture` snapshot (layerfs
    index), polluting the session's content and file manifest.
 3. `mountFactory` reserves `/` and `/bin`, `/usr/bin`, `/tmp`
-   (`internal/bashbridge/workspace.go:93-…`, `internal/layerfs/gbashfs/mount.go:111-127`);
+   (`internal/bashbridge/workspace.go:101-…`, `internal/layerfs/gbashfs/mount.go:111-127`);
    a sibling top-level mount is the only safe place.
 
 **Decision:** mount the projection at `/skills` (a sibling of `/workspace`, reserved for
@@ -113,7 +113,7 @@ For every skill in the session's tenant skill registry (the resolution in §2):
 `SessionOptions` already carries `ExtraMounts []ExtraMount` and `BaseEnv map[string]string`
 (`internal/bashbridge/sandbox.go:140-166`). An `ExtraMount` accepts any `gbfs.Factory` or
 `gbfs.FileSystem` through the opaque `FS any` (`mountFactory`,
-`internal/bashbridge/workspace.go:93-…`). The design uses that seam unchanged:
+`internal/bashbridge/workspace.go:101-…`). The design uses that seam unchanged:
 
 - **Mount point:** `/skills`.
 - **Filesystem:** a read-only snapshot of the tenant skill tree, built from the resolved
@@ -142,9 +142,9 @@ For every skill in the session's tenant skill registry (the resolution in §2):
 
 Today the model bash path has no place to hand `SessionOptions` to the bridge:
 `jobqueue.Manager.runSync` and `runJob` call `m.bridge.NewSession(flushCtx)`
-(`internal/jobqueue/manager.go:428,601`), which is `NewSessionWithOptions(ctx,
+(`internal/jobqueue/manager.go:464,645`), which is `NewSessionWithOptions(ctx,
 SessionOptions{})` (`internal/bashbridge/bridge.go:145-147`). `NewSessionWithOptions`
-is otherwise only called by `internal/sandbox/runner.go:152`.
+is otherwise only called by `internal/sandbox/runner.go:206`.
 
 Design adds one additive hook on the bridge config:
 
@@ -162,14 +162,14 @@ SessionOptions func(ctx context.Context) (SessionOptions, error)
   caller-supplied `ExtraMounts` are appended last; the existing overlap validation
   covers both. Errors from the provider fail the session (fail closed, typed message).
 - `internal/sandbox/runner.go` builds its own `bashbridge.New(bashbridge.Config{})`
-  (`internal/sandbox/runner.go:151`), so a sandbox `run` gets no projection.
+  (`internal/sandbox/runner.go:205`), so a sandbox `run` gets no projection.
 - This is the **same seam** `keel-bash-modules` slice 1b needs to inject the `keel`
   command into the session command view. Slice 1b should own it (one provider, both
   features attach). This change only registers the skills provider.
 
 ### 3.5 CLI (`keel skill ls|cat`) — deferred, optional
 
-- gbash has no host binaries and no network (`internal/bashbridge/sandbox.go:20`), so a
+- gbash has no host binaries and no network (`internal/bashbridge/doc.go:15-17`), so a
   CLI inside bash can only be an in-process injected command — the reserved `keel`
   command from `keel-bash-modules` proposal §7 (slice 1b, not landed).
 - A CLI is *additive*, not a replacement: it cannot serve `source`/`cp`/template/asset
@@ -186,7 +186,7 @@ SessionOptions func(ctx context.Context) (SessionOptions, error)
   host library bytes and the library's recorded hash are untouched.
 - **Read gate:** a projection is built only when the session's principal holds
   `skill.read` at tenant scope (the same key `skills ls|view` requires;
-  `internal/access/keys.go:105-106`, `internal/toolsurface/permissions.go`). The provider
+  `internal/access/keys.go:117-118`, `internal/toolsurface/permissions.go`). The provider
   resolves the principal the way the run's tool authorizer does (`toolauth.Authorizer`,
   `internal/toolauth/authorizer.go`) and returns no mount + no `KEEL_SKILLS_DIR` when the
   key is absent. `bash`'s own key stays `shell.exec`.
@@ -216,7 +216,7 @@ SessionOptions func(ctx context.Context) (SessionOptions, error)
 ### 3.8 Isolation
 
 - **Tenant:** the provider reads the tenant from `bashbridge.SessionIdentity` stamped on
-  the tool-call context (`cmd/keel/serve.go:360-381`), never from model arguments. Only
+  the tool-call context (`cmd/keel/serve.go:371-391`), never from model arguments. Only
   `<SkillsRoot>/<tenant>/active` and the deployment-wide read roots are considered. No
   other tenant's directory is ever walked; a tenant B skill is absent from tenant A's
   `/skills`.
@@ -231,7 +231,7 @@ SessionOptions func(ctx context.Context) (SessionOptions, error)
 
 ### 4.1 Declaration
 
-`TriggerSpec` (`internal/harnessext/triggers.go:62-115`) gains:
+`TriggerSpec` (`internal/harnessext/triggers.go:63-116`) gains:
 
 ```go
 // Skills names skill registry entries this trigger uses (optional). Each name
@@ -240,31 +240,31 @@ SessionOptions func(ctx context.Context) (SessionOptions, error)
 Skills []string `json:"skills,omitempty"`
 ```
 
-- Validation lives in `prepareRuntime` (`triggers.go:500-…`, the single registration
+- Validation lives in `prepareRuntime` (`triggers.go:541-…`, the single registration
   validator per `trigger-crud`). Each name is trimmed and deduplicated; an empty or
   unknown name (not in the owner tenant's resolved registry) is `ErrInvalidTrigger` →
   400. A tenantless manual/webhook trigger has no tenant at registration and validates
   the names at fire time in the caller's tenant.
 - `PATCH /v1/triggers/{id}` gains `skills` to its mutable field set
-  (`internal/harnessapi/ext.go:323-…`; `trigger-crud` requirement "PATCH accepts exactly
+  (`internal/harnessapi/ext.go:326-…`; `trigger-crud` requirement "PATCH accepts exactly
   the mutable fields"). `POST` rejects unknown fields as before; `skills` is now a known
   field. Status responses (`GET/POST/PATCH`) include `skills`.
 
 ### 4.2 Prompt injection (fire)
 
-At fire (`TriggerEngine.Fire`, `triggers.go:882-…`), after the bot and tenant are
+At fire (`TriggerEngine.Fire`, `triggers.go:923-…`), after the bot and tenant are
 resolved and before/with the turn commit:
 
 1. Resolve each declared skill from the same tenant skill registry (§2) — the same
    lookup the prompt index and the projection use. Produce the exact payload the
-   `/skill:<name>` command already writes (`internal/harnessapi/commands.go:1195-1210`):
+   `/skill:<name>` command already writes (`internal/harnessapi/commands.go:1206-1214`):
    `name`, `description` (bounded 1024), `hash` (the library's `CurrentHash` / bundle
    hash), `location` (logical `active/<name>`), `body` (bounded), `allowedTools`.
 2. Persist one durable `skill.loaded` event per skill in the fired session, with a
    dedupe key bound to the fire's idempotency key (`trigger:<id>:<idempotencyKey>:skill:
    <name>`), **before** `StartTurn` commits the `user.message` (requestId is already
-   `trigger:<id>:<idempotencyKey>`, `triggers.go:989`). The runner's existing
-   `pendingLoadedSkills` (`internal/agent/skills_preload.go:51-110`) projects them into
+   `trigger:<id>:<idempotencyKey>`, `triggers.go:1030`). The runner's existing
+   `pendingLoadedSkills` (`internal/agent/skills_preload.go:51-114`) projects them into
    the attempt's system prompt as `<loaded_skills>` for the next turn, with
    `MaxLoadedSkillsBytes = 256 KiB` cap and `allowed-tools` enforcement
    (`internal/agent/skill_tools.go`) unchanged. Ordering works because pending pins are
