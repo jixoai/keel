@@ -2,7 +2,7 @@
   "change": "keel-sg-component-migration",
   "slice": "S3 B2 form components (#528 #519)",
   "ownerRule": "Pinned sg-v1.11.1 consumed as-is; no Keel surface/ink/geometry/radius/shadow override; layout-only/testID-only wrappers only (Owner 2026-12-19); combobox waiting on upstream jixoai/nsh-solid-glass#115 (Owner Option 1; accepted upstream pending sg-v2.1.0 tag); upstream #118 disabled-state gaps recorded as blocking residual.",
-  "generatedAt": "2026-12-23T00:44:31.692Z",
+  "generatedAt": "2026-12-23T02:45:22.625Z",
   "codeCommit": "700a0881f9fa63af9df4978e4869bfbd52e891c5",
   "baseCommit": "7bcdd84634e53144384ee632c629195e868a2cbf",
   "diffBaseCommit": "7bcdd846",
@@ -82,11 +82,11 @@
       "ProviderLogo marks in books/bots.tsx Select call sites (bot-default-model, bot-rebind-account, bot-create-model) moved out of the field: sg Select has no triggerLeading/renderItemLeading slots; recorded upstream request (generic leading/renderItem slot parity).",
       "Checkbox/Switch visible-label a11y: custom accessibilityLabel names on 9 Checkbox sites and 9 Switch sites (8 custom each; B0-re-audited; #569 corrected the B2 text that said 10 Switch sites) were dropped to the visible label because sg GlassCheckbox/GlassSwitch at the B2 pin had no accessibilityLabel prop; wrapper a11y is removed (testID-only wrapper; no duplicate announcement). Recorded upstream parity request for accessibilityLabel; selectors/tests use role:checkbox|switch[visible label] or id:<testID> >> role. Pinned sg-v2.1.1 GlassSwitch has an optional accessibilityLabel that wins over label; Keel Switch does not pass one yet (follow-up candidate).",
       "Switch track hit target 34x20 only (label no longer toggles); phone 390 verification required for the track row (row ≥46pt, track 34x20 vs 44 floor); accepted sg row behavior, no touch override.",
-      "UPSTREAM VISUAL RESIDUAL — dark on-Switch thumb contrast (#569 item 7): sg GlassSwitch on-state track is token primary (dark oklch(0.94 0 0), ~rgb 235) and the thumb is token knob (dark oklch(0.97 0 0), ~rgb 245) — approx 1.06:1 in dark (settings-general-1440-dark-zh, board-automation-1024-dark-zh). This is upstream sg Switch rendering; jixoai/nsh-solid-glass had no open issue for it (open issue list checked 2026-12-23) and no duplicate issue was opened; Keel and the sg submodule were NOT modified; recorded as upstream visual residual for pin-bump follow-up.",
+      "UPSTREAM VISUAL RESIDUAL — dark on-Switch thumb contrast (#569 item 7): sg GlassSwitch on-state track is token primary (dark oklch(0.94 0 0), ~rgb 235) and the thumb is token knob (dark oklch(0.97 0 0), ~rgb 245) — WCAG 2.x contrast approx 1.09:1 in dark (relative luminance L(245)=0.913 vs L(235)=0.831 -> (0.913+0.05)/(0.831+0.05)=1.09) (settings-general-1440-dark-zh, board-automation-1024-dark-zh). This is upstream sg Switch rendering; jixoai/nsh-solid-glass had no open issue for it (open issue list checked 2026-12-23) and no duplicate issue was opened; Keel and the sg submodule were NOT modified; recorded as upstream visual residual for pin-bump follow-up.",
       "UPSTREAM VISUAL RESIDUAL — unselected Radio affordance (#569 item 11): sg GlassRadio unselected draws field() without the 42% foreground boundary edge GlassCheckbox uses, so the unselected ring is faint against the dark card (kit-radio-group dark cells). Upstream sg rendering; not restyled in Keel (no local paint, no submodule change); no open upstream issue covers it (open list checked 2026-12-23); recorded as upstream visual residual.",
       "UPSTREAM VISUAL RESIDUAL — label-less Separator center seam (#569 item 10): sg Separator(horizontal) always lays out two flex:1 1px rules with gap 10 and renders the optional label between them, so a label-less Separator paints two segments with a 10px gap at the center. Visible above the 订阅源 card in skills-addable (segments x 24..506 and 517..999 with a 10px gap; same in before and after). Upstream sg Separator rendering (keel separator.tsx is a DR); no Keel restyle and no submodule change; recorded as upstream visual residual.",
-      "MATRIX IDENTICAL-CELL EXEMPTION (#569 item 8): board-sync matrix route before/after pairs are byte-identical at 390/768/1024/1440 x light/dark (8 cells) because the fixture board transport exposes boardSyncStatus but not boardSyncSetEnabled, so canSwitchSync() is false and SyncEnabledSwitch does not render on /board/sync?fixture=1; the migrated sync row is evidenced by the board-sync-switch harness pair. workspace 768 light/dark before/after pairs are byte-identical because the migrated work-navigation search Input lives in the roster column, which the 768 workspace does not render (welcome-only at 390/768; roster at 1024/1440, and the 1024-dark workspace pair is the work-navigation representative). No visual row claims any identical matrix pair.",
-      "HARNESS DARK-ONLY EXEMPTION (#569 item 9): harness captures are recorded at theme=system (dark) because the packaged app locks its launch appearance to dark (web/nsh.json appearance=dark; web/src/ui/appearance.ts LAUNCH_APPEARANCE=dark) and the TUI harness open has no stored appearance in the web capture step. Light theme is covered by the matrix route light/dark pairs and the kit per-component light/dark cards; no light harness variants were captured in B2.",
+      "MATRIX IDENTICAL-CELL EXEMPTION (#569 item 8): board-sync matrix route before/after pairs are byte-identical at 390/768/1024/1440 x light/dark (8 cells) because the fixture board transport exposes boardSyncStatus but not boardSyncSetEnabled, so canSwitchSync() is false and SyncEnabledSwitch does not render on /board/sync?fixture=1; the migrated sync row is evidenced by the board-sync-switch harness pair. workspace 768 light/dark before/after pairs are byte-identical (2 cells) because the migrated work-navigation search Input lives in the roster column, which only the 768 workspace does not render (the 768 capture is welcome-only, 137 chars; the 390 capture does render the roster, 153 chars, and differs in 6/8 cells; roster at 1024/1440, and the 1024-dark workspace pair is the work-navigation representative). No visual row claims any identical matrix pair.",
+      "HARNESS LIGHT COVERAGE / DARK-ONLY EXEMPTION (#569 item 9; corrected by #593): the B2 harness capture passed `appearance:'light'` to nsh-testing `open()`, which ignores that option (OpenOptions exposes `colorScheme`, not `appearance`), so the historical B2 harness shots are dark (average luminance 0.0006..0.029). A harness follows a stored appearance only if its root calls restoreAppearance() (web/src/ui/appearance.ts reads keel:appearance; web/nsh.json appearance=dark is the launch default). LIGHT-COVERED (7 states, re-captured in this follow-up with colorScheme:'light' + storage {keel:appearance:'light'} from the historical B2 worktrees before 7bcdd846 / after 0776cde5 whose web/src equals code commit 700a0881, both pin sg-v1.11.1 fa024ff6; shots under shots/<phase>/light/; measured pixel luma 0.510..0.798 with 18.2..98.2% light pixels (luminance > 0.5), vs 0.0006..0.029 dark): login, provider-add, board-sync-switch, board-automation-switch, board-new-task, board-filter, board-needs. A login dark control (old `appearance:'light'` option only -> ignored, restoreAppearance falls back to LAUNCH_APPEARANCE dark, measured luma 0.042, 3.7% bright pixels at RGB>128 / 0.7% at luminance>0.5) proves the light luma assertion fails on the old code path. DARK-ONLY EXEMPTION (8 states; group/matrix/kit shots remain representative): form, choice, number-input, input-group, devices-add, skills-addable, storage-add, select-invalid — their harnesses mount without restoreAppearance() so sg tokens render dark even with colorScheme light; light theme for the form/control components is covered by the matrix route light/dark pairs and the kit per-component light/dark cards. These 7 light harness shots are historical re-captures from the historical B2 worktrees, not current-main/current-head captures.",
       "DEVICES-ADD ZH ENGLISH COPY (#569 item 12): root cause was settings-devices.harness.tsx calling setLocale(en) at module scope, which overrode the packaged capture's zh-CN launch locale (the product screen uses settings.devices.add.skipProbe = 跳过探测). Fixed in this follow-up: the harness follows the launch locale and the TUI test pins en itself (setLocale en + open locale/localeSettings en). The historical devices-add-1024-zh shot (and the historical capture assertion) stays English because shots are historical (not re-captured); the capture script now expects 跳过探测 for after.",
       "input-group/password-input stay retained/frozen pending the InputGroup evaluation (s3-b2-input-group-password-evaluation.md); no implementation change in B2.",
       "B2.14 lint exit gate adjusted per Owner decision: --root web/src/ui/kit clean 83 consumer files after select migrates; combobox.tsx opt-out remains as the single waiting exception; --root web clean 431 consumer files / only the 2 recorded open-intelligent hits."
@@ -99,17 +99,18 @@
     ],
     "followUp569": {
       "issue": "#569 (S3 B2 follow-up P2s) + #575 B4.10b leftover, 2026-12-23",
-      "historicalVsRegenerated": "captures and shots/ are HISTORICAL from the B2 capture at code commit 700a0881 (after build sha256 818a407c..., package files 83); report.json, coverage.json and report.html were REGENERATED with --reuse from those on-disk historical captures (no browser run, shots byte-identical). The report's codeCommit/baseCommit/diffBaseCommit remain the B2 capture commits; the follow-up code changes are outside the historical diff and listed here.",
+      "historicalVsRegenerated": "matrix/kit/harness captures and their shots/ are HISTORICAL from the B2 capture at code commit 700a0881 (after build sha256 818a407c..., package files 83); report.json, coverage.json and report.html were REGENERATED with --reuse from those on-disk historical captures (no browser run; shots byte-identical). #593 adds 14 HISTORICAL LIGHT RE-CAPTURE shots under shots/<phase>/light/ (7 states x before/after + 2 login dark controls) from the historical B2 worktrees (before 7bcdd846, after 0776cde5 with web/src equal to 700a0881; both pin sg-v1.11.1 fa024ff6) — not current-main/current-head captures. The report's codeCommit/baseCommit/diffBaseCommit remain the B2 capture commits; the follow-up code changes are outside the historical diff and listed here.",
       "codeChanges": [
         "web/src/screens/composer-commands.tsx: boolean command Switch visible name 开/关 -> 启用 <field label> (behavior unchanged; pinned by commands-states.test.tsx role:switch[启用 dryRun]).",
         "web/src/screens/settings-devices.harness.tsx: removed module-scope setLocale(en); harness now follows launch locale (zh evidence capture renders 跳过探测; TUI tests pin en via openDevices). settings-devices.tui.test.tsx gained the zh-harness case; historical devices-add-1024-zh shot stays English (not re-captured).",
         "web/locales/zh-CN.json + en.json: removed 4 dead keys (board.newTask.needA11y, board.task.dialog.needA11y, board.sync.switch.onA11y, board.sync.switch.offA11y).",
-        "Removed unused height-helper imports: settings-credential.tsx (fieldHeight), books/bots.tsx (fieldHeight, fieldHeightProp), books/accounts.tsx, books/groups.tsx, board/page.tsx, board/task.tsx (fieldHeightProp).",
+        "Removed 7 unused height-helper imports (5 fieldHeightProp + 2 fieldHeight): settings-credential.tsx (fieldHeight), books/bots.tsx (fieldHeight, fieldHeightProp), books/accounts.tsx (fieldHeightProp), books/groups.tsx (fieldHeightProp), board/page.tsx (fieldHeightProp), board/task.tsx (fieldHeightProp).",
         "web/src/ui/kit/components/b2-forms.test.tsx + harness-b2-forms.tsx: committed tests pin Switch first divider (40 vs 41), Textarea rows height (rows*20+16; omitted = 4-row default 96), and Select invalid-only edge sentinel (destructive edge, no English Invalid); headless geometry case also run by CI web-extras.",
         "docs: design.md §3/§4/§5 and s3-b0-selector-a11y-touch.md/tasks.md B2.5 unified Switch a11y count to 9 sites / 8 custom (B0 table 10 tags / 7 files); design §3/§4/§5 synced to post-wrapper-removal a11y and #115/#118 current state; tasks.md B4.10b annotated non-vision fallback (fde2e #130).",
-        ".github/workflows/ci.yml: web-extras runs b2-forms.test.tsx headless so the pixel geometry case is CI-enforced."
+        ".github/workflows/ci.yml: web-extras runs b2-forms.test.tsx headless so the pixel geometry case is CI-enforced.",
+        "Evidence review #593: capture.mjs --light-harness re-captures 7 restoreAppearance harness states in light from the historical B2 worktrees (before 7bcdd846 / after 0776cde5 whose web/src equals 700a0881; sg-v1.11.1) with colorScheme:light + storage {keel:appearance:light}, plus a login dark control from the old ignored appearance option; pixel luma/light-pixel assertions prove light vs dark. 8 states stay dark-only with the honest reason. Residuals corrected: on-Switch contrast 1.09:1, workspace 390 has roster (only 768 welcome-only), item-5 split 5 fieldHeightProp + 2 fieldHeight."
       ],
-      "evidenceContract": "report.json/coverage.json/report.html rendered by capture.mjs --reuse; s3-evidence-template --check --base 7bcdd846 --head 700a0881 --coverage ... --dir ... validates the historical 71 changed files (UNCOVERED=0); the working tree is dirty with this PR's own edits, so the template's dirty-tree check refuses as it did for the B4 follow-up #584."
+      "evidenceContract": "report.json/coverage.json/report.html rendered by capture.mjs --reuse (+ --light-harness for the 7 light harness states, #593); s3-evidence-template --check --base 7bcdd846 --head 700a0881 --coverage ... --dir ... validates the historical 71 changed files (UNCOVERED=0); run on the committed clean head it PASSes (reviewer verified PASS, 71 files, UNCOVERED=0; the only failing condition on a dirty worktree was the template's pre-commit dirty-tree refusal, same as B4 follow-up #584)."
     }
   },
   "assertions": [
@@ -12424,6 +12425,86 @@
       "detail": "kit=true"
     },
     {
+      "name": "before/login/1024/light/zh: harness state reached (nsh test single-session assertions passed: login)",
+      "pass": true,
+      "detail": "bytes=33888 size=1024x900"
+    },
+    {
+      "name": "before/provider-add/1024/light/zh: harness state reached (nsh test single-session assertions passed: provider-add)",
+      "pass": true,
+      "detail": "bytes=205618 size=1024x900"
+    },
+    {
+      "name": "before/board-sync-switch/1024/light/zh: harness state reached (nsh test single-session assertions passed: board-sync-switch)",
+      "pass": true,
+      "detail": "bytes=141227 size=1024x900"
+    },
+    {
+      "name": "before/board-automation-switch/1024/light/zh: harness state reached (nsh test single-session assertions passed: board-automation-switch)",
+      "pass": true,
+      "detail": "bytes=154406 size=1024x900"
+    },
+    {
+      "name": "before/board-new-task/1024/light/zh: harness state reached (nsh test single-session assertions passed: board-new-task)",
+      "pass": true,
+      "detail": "bytes=168306 size=1024x900"
+    },
+    {
+      "name": "before/board-filter/1024/light/zh: harness state reached (nsh test single-session assertions passed: board-filter)",
+      "pass": true,
+      "detail": "bytes=151108 size=1024x900"
+    },
+    {
+      "name": "before/board-needs/1024/light/zh: harness state reached (nsh test single-session assertions passed: board-needs)",
+      "pass": true,
+      "detail": "bytes=169160 size=1024x900"
+    },
+    {
+      "name": "before/control-old-appearance-login/1024/dark/zh: harness state reached (nsh test single-session assertions passed: undefined)",
+      "pass": true,
+      "detail": "bytes=26161 size=1024x900"
+    },
+    {
+      "name": "after/login/1024/light/zh: harness state reached (nsh test single-session assertions passed: login)",
+      "pass": true,
+      "detail": "bytes=34119 size=1024x900"
+    },
+    {
+      "name": "after/provider-add/1024/light/zh: harness state reached (nsh test single-session assertions passed: provider-add)",
+      "pass": true,
+      "detail": "bytes=204841 size=1024x900"
+    },
+    {
+      "name": "after/board-sync-switch/1024/light/zh: harness state reached (nsh test single-session assertions passed: board-sync-switch)",
+      "pass": true,
+      "detail": "bytes=139834 size=1024x900"
+    },
+    {
+      "name": "after/board-automation-switch/1024/light/zh: harness state reached (nsh test single-session assertions passed: board-automation-switch)",
+      "pass": true,
+      "detail": "bytes=169527 size=1024x900"
+    },
+    {
+      "name": "after/board-new-task/1024/light/zh: harness state reached (nsh test single-session assertions passed: board-new-task)",
+      "pass": true,
+      "detail": "bytes=166932 size=1024x900"
+    },
+    {
+      "name": "after/board-filter/1024/light/zh: harness state reached (nsh test single-session assertions passed: board-filter)",
+      "pass": true,
+      "detail": "bytes=150893 size=1024x900"
+    },
+    {
+      "name": "after/board-needs/1024/light/zh: harness state reached (nsh test single-session assertions passed: board-needs)",
+      "pass": true,
+      "detail": "bytes=167137 size=1024x900"
+    },
+    {
+      "name": "after/control-old-appearance-login/1024/dark/zh: harness state reached (nsh test single-session assertions passed: undefined)",
+      "pass": true,
+      "detail": "bytes=26103 size=1024x900"
+    },
+    {
       "name": "before/workspace/390/zh: light and dark screenshots differ",
       "pass": true,
       "detail": "73861ce37d != cd8443dba6"
@@ -14376,27 +14457,27 @@
     {
       "name": "visual web/src/screens/board/automation.tsx: before/after pair differs (board-automation-switch, board-automation)",
       "pass": true,
-      "detail": "before=bad4b5046f after=2a330474d5 representative=board-automation-switch matrixDiffCells=1"
+      "detail": "before=bad4b5046f after=2a330474d5 representative=board-automation-switch matrixDiffCells=2"
     },
     {
       "name": "visual web/src/screens/board/page.tsx: before/after pair differs (board-new-task)",
       "pass": true,
-      "detail": "before=3edbcbb539 after=e8fbe86bf1 representative=board-new-task matrixDiffCells=1"
+      "detail": "before=3edbcbb539 after=e8fbe86bf1 representative=board-new-task matrixDiffCells=2"
     },
     {
       "name": "visual web/src/screens/board/queue.tsx: before/after pair differs (board-filter)",
       "pass": true,
-      "detail": "before=3d4ab0aef3 after=a84f9dc115 representative=board-filter matrixDiffCells=1"
+      "detail": "before=3d4ab0aef3 after=a84f9dc115 representative=board-filter matrixDiffCells=2"
     },
     {
       "name": "visual web/src/screens/board/sync.tsx: before/after pair differs (board-sync-switch)",
       "pass": true,
-      "detail": "before=9eec5c1801 after=462e271832 representative=board-sync-switch matrixDiffCells=1"
+      "detail": "before=9eec5c1801 after=462e271832 representative=board-sync-switch matrixDiffCells=2"
     },
     {
       "name": "visual web/src/screens/board/task.tsx: before/after pair differs (board-needs, board-task)",
       "pass": true,
-      "detail": "before=607d312726 after=cb48951c82 representative=board-needs matrixDiffCells=1"
+      "detail": "before=607d312726 after=cb48951c82 representative=board-needs matrixDiffCells=2"
     },
     {
       "name": "visual web/src/screens/books/accounts.tsx: before/after pair differs (account-create-bot, identity)",
@@ -14426,7 +14507,7 @@
     {
       "name": "visual web/src/screens/login.tsx: before/after pair differs (login)",
       "pass": true,
-      "detail": "before=989df27fd6 after=249d8a986b representative=login matrixDiffCells=1"
+      "detail": "before=989df27fd6 after=249d8a986b representative=login matrixDiffCells=2"
     },
     {
       "name": "visual web/src/screens/settings-checkpoints.tsx: before/after pair differs (settings-checkpoints)",
@@ -14436,7 +14517,7 @@
     {
       "name": "visual web/src/screens/settings-credential.tsx: before/after pair differs (provider-add)",
       "pass": true,
-      "detail": "before=0316093577 after=0c7c9152a7 representative=provider-add matrixDiffCells=1"
+      "detail": "before=0316093577 after=0c7c9152a7 representative=provider-add matrixDiffCells=2"
     },
     {
       "name": "visual web/src/screens/settings-devices.tsx: before/after pair differs (devices-add)",
@@ -14509,9 +14590,24 @@
       "detail": "identical cells: board-sync=8/8 (fixture lacks boardSyncSetEnabled so SyncEnabledSwitch is hidden; harness board-sync-switch pair is the representative), workspace=2/8 (768 welcome-only has no roster search; 1024-dark workspace is the work-navigation representative), total identical matrix cells=80"
     },
     {
-      "name": "harness captures are dark-only (system) — explicit exemption (#569)",
+      "name": "harness captures are dark-only (system) for 8 states — explicit exemption (#569)",
       "pass": true,
-      "detail": "30 harness captures at theme=system; light theme covered by matrix routes and kit per-component light/dark cards"
+      "detail": "30 harness captures at theme=system cover 8 states (form, choice, number-input, input-group, devices-add, skills-addable, storage-add, select-invalid); these harnesses do not call restoreAppearance(), so sg tokens render dark even with colorScheme light"
+    },
+    {
+      "name": "light harness re-captures are genuinely light (luma > 0.5; light pixels > 5%) (#593)",
+      "pass": true,
+      "detail": "login: before=0.7974 after=0.7981; provider-add: before=0.6526 after=0.6563; board-sync-switch: before=0.7862 after=0.7848; board-automation-switch: before=0.749 after=0.7452; board-new-task: before=0.72 after=0.7172; board-filter: before=0.6888 after=0.6875; board-needs: before=0.5119 after=0.5101"
+    },
+    {
+      "name": "light harness before/after pairs differ (real light state on both historical builds) (#593)",
+      "pass": true,
+      "detail": "login: d27aff314f != fa06260fce; provider-add: ad32e8bfd5 != 7ef00a24b8; board-sync-switch: 127c81a1ae != c23e09a725; board-automation-switch: 7de8c30714 != 53fbf92b18; board-new-task: 4eeb9db7b5 != d506c6ae60; board-filter: 059f8a24aa != 374e5dd29b; board-needs: 46e87c6587 != 7a1fa6557b"
+    },
+    {
+      "name": "light harness is not a dark re-capture (old ignored appearance option stays dark) (#593)",
+      "pass": true,
+      "detail": "before control dark luma=0.0419; after control dark luma=0.0421"
     },
     {
       "name": "before/after packaged bundles differ",
@@ -14525,22 +14621,23 @@
     }
   ],
   "summary": {
-    "captures": 418,
-    "assertions": 2882,
+    "captures": 434,
+    "assertions": 2901,
     "failed": 0,
     "uncovered": [],
     "changedFiles": 71,
     "differingCells": {
       "account-create-bot": 8,
       "board-automation": 8,
-      "board-automation-switch": 1,
-      "board-filter": 1,
-      "board-needs": 1,
-      "board-new-task": 1,
-      "board-sync-switch": 1,
+      "board-automation-switch": 2,
+      "board-filter": 2,
+      "board-needs": 2,
+      "board-new-task": 2,
+      "board-sync-switch": 2,
       "board-task": 6,
       "bot-work": 8,
       "choice": 1,
+      "control-old-appearance-login": 1,
       "conversation": 4,
       "devices-add": 1,
       "form": 1,
@@ -14556,9 +14653,9 @@
       "kit-select": 2,
       "kit-switch": 2,
       "kit-textarea": 2,
-      "login": 1,
+      "login": 2,
       "number-input": 1,
-      "provider-add": 1,
+      "provider-add": 2,
       "records": 8,
       "select-invalid": 1,
       "settings-checkpoints": 8,
@@ -32617,6 +32714,466 @@
       "maxLuminance": 0.956,
       "width": 333,
       "height": 428
+    },
+    {
+      "phase": "before",
+      "screen": "login",
+      "viewport": "1024",
+      "theme": "light",
+      "locale": "zh",
+      "file": "shots/before/light/login-1024-light-zh.png",
+      "facts": {
+        "harness": true,
+        "lightHarness": true,
+        "expectedText": "login",
+        "provenance": {
+          "worktree": "/private/tmp/keel-b2-before",
+          "commit": "7bcdd84634e53144384ee632c629195e868a2cbf",
+          "sgPin": "fa024ff69518d48e874895f877ec5c42d827245e (sg-v1.11.1)"
+        }
+      },
+      "harness": true,
+      "lightHarness": true,
+      "bytes": 33888,
+      "sha256": "d27aff314f41d4269b4948eee1336e37dd6ebccc6b4deb6ca885e0a9311e5ad4",
+      "averageLuminance": 0.7974,
+      "minLuminance": 0.004,
+      "maxLuminance": 1,
+      "lightPixelFraction": 0.9818,
+      "width": 1024,
+      "height": 900
+    },
+    {
+      "phase": "before",
+      "screen": "provider-add",
+      "viewport": "1024",
+      "theme": "light",
+      "locale": "zh",
+      "file": "shots/before/light/provider-add-1024-light-zh.png",
+      "facts": {
+        "harness": true,
+        "lightHarness": true,
+        "expectedText": "provider-add",
+        "provenance": {
+          "worktree": "/private/tmp/keel-b2-before",
+          "commit": "7bcdd84634e53144384ee632c629195e868a2cbf",
+          "sgPin": "fa024ff69518d48e874895f877ec5c42d827245e (sg-v1.11.1)"
+        }
+      },
+      "harness": true,
+      "lightHarness": true,
+      "bytes": 205618,
+      "sha256": "ad32e8bfd5d181347b0a741eb58cb2aade117fb60e177f1842c70d35a93cb872",
+      "averageLuminance": 0.6526,
+      "minLuminance": 0.004,
+      "maxLuminance": 0.9911,
+      "lightPixelFraction": 0.4606,
+      "width": 1024,
+      "height": 900
+    },
+    {
+      "phase": "before",
+      "screen": "board-sync-switch",
+      "viewport": "1024",
+      "theme": "light",
+      "locale": "zh",
+      "file": "shots/before/light/board-sync-switch-1024-light-zh.png",
+      "facts": {
+        "harness": true,
+        "lightHarness": true,
+        "expectedText": "board-sync-switch",
+        "provenance": {
+          "worktree": "/private/tmp/keel-b2-before",
+          "commit": "7bcdd84634e53144384ee632c629195e868a2cbf",
+          "sgPin": "fa024ff69518d48e874895f877ec5c42d827245e (sg-v1.11.1)"
+        }
+      },
+      "harness": true,
+      "lightHarness": true,
+      "bytes": 141227,
+      "sha256": "127c81a1ae9d02fd5cc0605ba9a8082d6f3014e5199e3b91db2da3abe985aa41",
+      "averageLuminance": 0.7862,
+      "minLuminance": 0.004,
+      "maxLuminance": 1,
+      "lightPixelFraction": 0.9615,
+      "width": 1024,
+      "height": 900
+    },
+    {
+      "phase": "before",
+      "screen": "board-automation-switch",
+      "viewport": "1024",
+      "theme": "light",
+      "locale": "zh",
+      "file": "shots/before/light/board-automation-switch-1024-light-zh.png",
+      "facts": {
+        "harness": true,
+        "lightHarness": true,
+        "expectedText": "board-automation-switch",
+        "provenance": {
+          "worktree": "/private/tmp/keel-b2-before",
+          "commit": "7bcdd84634e53144384ee632c629195e868a2cbf",
+          "sgPin": "fa024ff69518d48e874895f877ec5c42d827245e (sg-v1.11.1)"
+        }
+      },
+      "harness": true,
+      "lightHarness": true,
+      "bytes": 154406,
+      "sha256": "7de8c30714e9d206a3e7348ef0823e5b88da3df8c0f03b4ccb8ff724339dc8c4",
+      "averageLuminance": 0.749,
+      "minLuminance": 0.004,
+      "maxLuminance": 1,
+      "lightPixelFraction": 0.9575,
+      "width": 1024,
+      "height": 900
+    },
+    {
+      "phase": "before",
+      "screen": "board-new-task",
+      "viewport": "1024",
+      "theme": "light",
+      "locale": "zh",
+      "file": "shots/before/light/board-new-task-1024-light-zh.png",
+      "facts": {
+        "harness": true,
+        "lightHarness": true,
+        "expectedText": "board-new-task",
+        "provenance": {
+          "worktree": "/private/tmp/keel-b2-before",
+          "commit": "7bcdd84634e53144384ee632c629195e868a2cbf",
+          "sgPin": "fa024ff69518d48e874895f877ec5c42d827245e (sg-v1.11.1)"
+        }
+      },
+      "harness": true,
+      "lightHarness": true,
+      "bytes": 168306,
+      "sha256": "4eeb9db7b537dd01be6e7966f3e75d73ff782caa18e955b1e0ff9ce7936c66e6",
+      "averageLuminance": 0.72,
+      "minLuminance": 0.004,
+      "maxLuminance": 0.9741,
+      "lightPixelFraction": 0.9349,
+      "width": 1024,
+      "height": 900
+    },
+    {
+      "phase": "before",
+      "screen": "board-filter",
+      "viewport": "1024",
+      "theme": "light",
+      "locale": "zh",
+      "file": "shots/before/light/board-filter-1024-light-zh.png",
+      "facts": {
+        "harness": true,
+        "lightHarness": true,
+        "expectedText": "board-filter",
+        "provenance": {
+          "worktree": "/private/tmp/keel-b2-before",
+          "commit": "7bcdd84634e53144384ee632c629195e868a2cbf",
+          "sgPin": "fa024ff69518d48e874895f877ec5c42d827245e (sg-v1.11.1)"
+        }
+      },
+      "harness": true,
+      "lightHarness": true,
+      "bytes": 151108,
+      "sha256": "059f8a24aaaa1ef42e2ddfc5c752ebc93277d586438d5fcd12464b5a2a1e1a15",
+      "averageLuminance": 0.6888,
+      "minLuminance": 0.004,
+      "maxLuminance": 0.9741,
+      "lightPixelFraction": 0.9363,
+      "width": 1024,
+      "height": 900
+    },
+    {
+      "phase": "before",
+      "screen": "board-needs",
+      "viewport": "1024",
+      "theme": "light",
+      "locale": "zh",
+      "file": "shots/before/light/board-needs-1024-light-zh.png",
+      "facts": {
+        "harness": true,
+        "lightHarness": true,
+        "expectedText": "board-needs",
+        "provenance": {
+          "worktree": "/private/tmp/keel-b2-before",
+          "commit": "7bcdd84634e53144384ee632c629195e868a2cbf",
+          "sgPin": "fa024ff69518d48e874895f877ec5c42d827245e (sg-v1.11.1)"
+        }
+      },
+      "harness": true,
+      "lightHarness": true,
+      "bytes": 169160,
+      "sha256": "46e87c6587ea2d544b71407b369e9fd2c5d8b5cfdb94423563f59a063382cb08",
+      "averageLuminance": 0.5119,
+      "minLuminance": 0.004,
+      "maxLuminance": 0.9741,
+      "lightPixelFraction": 0.1845,
+      "width": 1024,
+      "height": 900
+    },
+    {
+      "phase": "before",
+      "screen": "control-old-appearance-login",
+      "viewport": "1024",
+      "theme": "dark",
+      "locale": "zh",
+      "file": "shots/before/light/control-old-appearance-login-1024-dark-zh.png",
+      "facts": {
+        "harness": true,
+        "lightHarness": true,
+        "darkControl": true,
+        "oldAppearanceOption": "light",
+        "provenance": {
+          "worktree": "/private/tmp/keel-b2-before",
+          "commit": "7bcdd84634e53144384ee632c629195e868a2cbf",
+          "sgPin": "fa024ff69518d48e874895f877ec5c42d827245e (sg-v1.11.1)"
+        }
+      },
+      "harness": true,
+      "lightHarness": true,
+      "darkControl": true,
+      "bytes": 26161,
+      "sha256": "eeb90639d648c005c5fdf98bdb4e0456bb625f1b1079d9de79b9ea93e109f842",
+      "averageLuminance": 0.0419,
+      "minLuminance": 0.0027,
+      "maxLuminance": 1,
+      "lightPixelFraction": 0.0339,
+      "width": 1024,
+      "height": 900
+    },
+    {
+      "phase": "after",
+      "screen": "login",
+      "viewport": "1024",
+      "theme": "light",
+      "locale": "zh",
+      "file": "shots/after/light/login-1024-light-zh.png",
+      "facts": {
+        "harness": true,
+        "lightHarness": true,
+        "expectedText": "login",
+        "provenance": {
+          "worktree": "/private/tmp/keel-s3-b2",
+          "commit": "0776cde55d97d2cbe3bca24938d16e7e07844678",
+          "webSrcEquals": "700a0881f9fa63af9df4978e4869bfbd52e891c5",
+          "sgPin": "fa024ff69518d48e874895f877ec5c42d827245e (sg-v1.11.1)"
+        }
+      },
+      "harness": true,
+      "lightHarness": true,
+      "bytes": 34119,
+      "sha256": "fa06260fcef612403e11d71ea35a99bed1c4489a38cf200b5ef3a2b633e3f46b",
+      "averageLuminance": 0.7981,
+      "minLuminance": 0.004,
+      "maxLuminance": 1,
+      "lightPixelFraction": 0.9822,
+      "width": 1024,
+      "height": 900
+    },
+    {
+      "phase": "after",
+      "screen": "provider-add",
+      "viewport": "1024",
+      "theme": "light",
+      "locale": "zh",
+      "file": "shots/after/light/provider-add-1024-light-zh.png",
+      "facts": {
+        "harness": true,
+        "lightHarness": true,
+        "expectedText": "provider-add",
+        "provenance": {
+          "worktree": "/private/tmp/keel-s3-b2",
+          "commit": "0776cde55d97d2cbe3bca24938d16e7e07844678",
+          "webSrcEquals": "700a0881f9fa63af9df4978e4869bfbd52e891c5",
+          "sgPin": "fa024ff69518d48e874895f877ec5c42d827245e (sg-v1.11.1)"
+        }
+      },
+      "harness": true,
+      "lightHarness": true,
+      "bytes": 204841,
+      "sha256": "7ef00a24b8c9ab39ca876626095ea864460912e9b162ea7c716aed2aedbfd88d",
+      "averageLuminance": 0.6563,
+      "minLuminance": 0.004,
+      "maxLuminance": 1,
+      "lightPixelFraction": 0.4668,
+      "width": 1024,
+      "height": 900
+    },
+    {
+      "phase": "after",
+      "screen": "board-sync-switch",
+      "viewport": "1024",
+      "theme": "light",
+      "locale": "zh",
+      "file": "shots/after/light/board-sync-switch-1024-light-zh.png",
+      "facts": {
+        "harness": true,
+        "lightHarness": true,
+        "expectedText": "board-sync-switch",
+        "provenance": {
+          "worktree": "/private/tmp/keel-s3-b2",
+          "commit": "0776cde55d97d2cbe3bca24938d16e7e07844678",
+          "webSrcEquals": "700a0881f9fa63af9df4978e4869bfbd52e891c5",
+          "sgPin": "fa024ff69518d48e874895f877ec5c42d827245e (sg-v1.11.1)"
+        }
+      },
+      "harness": true,
+      "lightHarness": true,
+      "bytes": 139834,
+      "sha256": "c23e09a7250b71b9a0a4ff6b18ec5ded27c9ffb203bfd57191f774c391ec069c",
+      "averageLuminance": 0.7848,
+      "minLuminance": 0.0037,
+      "maxLuminance": 1,
+      "lightPixelFraction": 0.9618,
+      "width": 1024,
+      "height": 900
+    },
+    {
+      "phase": "after",
+      "screen": "board-automation-switch",
+      "viewport": "1024",
+      "theme": "light",
+      "locale": "zh",
+      "file": "shots/after/light/board-automation-switch-1024-light-zh.png",
+      "facts": {
+        "harness": true,
+        "lightHarness": true,
+        "expectedText": "board-automation-switch",
+        "provenance": {
+          "worktree": "/private/tmp/keel-s3-b2",
+          "commit": "0776cde55d97d2cbe3bca24938d16e7e07844678",
+          "webSrcEquals": "700a0881f9fa63af9df4978e4869bfbd52e891c5",
+          "sgPin": "fa024ff69518d48e874895f877ec5c42d827245e (sg-v1.11.1)"
+        }
+      },
+      "harness": true,
+      "lightHarness": true,
+      "bytes": 169527,
+      "sha256": "53fbf92b1820523a7200d34b188f45accde01bf023d8f17c0d8e84843bea046d",
+      "averageLuminance": 0.7452,
+      "minLuminance": 0.0037,
+      "maxLuminance": 1,
+      "lightPixelFraction": 0.9519,
+      "width": 1024,
+      "height": 900
+    },
+    {
+      "phase": "after",
+      "screen": "board-new-task",
+      "viewport": "1024",
+      "theme": "light",
+      "locale": "zh",
+      "file": "shots/after/light/board-new-task-1024-light-zh.png",
+      "facts": {
+        "harness": true,
+        "lightHarness": true,
+        "expectedText": "board-new-task",
+        "provenance": {
+          "worktree": "/private/tmp/keel-s3-b2",
+          "commit": "0776cde55d97d2cbe3bca24938d16e7e07844678",
+          "webSrcEquals": "700a0881f9fa63af9df4978e4869bfbd52e891c5",
+          "sgPin": "fa024ff69518d48e874895f877ec5c42d827245e (sg-v1.11.1)"
+        }
+      },
+      "harness": true,
+      "lightHarness": true,
+      "bytes": 166932,
+      "sha256": "d506c6ae60161d21be91e226c9e39f4ed3e14b15ed6fb6376ed886ccdf2dfb2e",
+      "averageLuminance": 0.7172,
+      "minLuminance": 0.004,
+      "maxLuminance": 1,
+      "lightPixelFraction": 0.9353,
+      "width": 1024,
+      "height": 900
+    },
+    {
+      "phase": "after",
+      "screen": "board-filter",
+      "viewport": "1024",
+      "theme": "light",
+      "locale": "zh",
+      "file": "shots/after/light/board-filter-1024-light-zh.png",
+      "facts": {
+        "harness": true,
+        "lightHarness": true,
+        "expectedText": "board-filter",
+        "provenance": {
+          "worktree": "/private/tmp/keel-s3-b2",
+          "commit": "0776cde55d97d2cbe3bca24938d16e7e07844678",
+          "webSrcEquals": "700a0881f9fa63af9df4978e4869bfbd52e891c5",
+          "sgPin": "fa024ff69518d48e874895f877ec5c42d827245e (sg-v1.11.1)"
+        }
+      },
+      "harness": true,
+      "lightHarness": true,
+      "bytes": 150893,
+      "sha256": "374e5dd29b652c12a2848c44a78e71e26964fe89196074554097298182de5d74",
+      "averageLuminance": 0.6875,
+      "minLuminance": 0.004,
+      "maxLuminance": 1,
+      "lightPixelFraction": 0.9365,
+      "width": 1024,
+      "height": 900
+    },
+    {
+      "phase": "after",
+      "screen": "board-needs",
+      "viewport": "1024",
+      "theme": "light",
+      "locale": "zh",
+      "file": "shots/after/light/board-needs-1024-light-zh.png",
+      "facts": {
+        "harness": true,
+        "lightHarness": true,
+        "expectedText": "board-needs",
+        "provenance": {
+          "worktree": "/private/tmp/keel-s3-b2",
+          "commit": "0776cde55d97d2cbe3bca24938d16e7e07844678",
+          "webSrcEquals": "700a0881f9fa63af9df4978e4869bfbd52e891c5",
+          "sgPin": "fa024ff69518d48e874895f877ec5c42d827245e (sg-v1.11.1)"
+        }
+      },
+      "harness": true,
+      "lightHarness": true,
+      "bytes": 167137,
+      "sha256": "7a1fa6557b20703bb0e4ed5b2d58a08a30dd82794690252a9ae340a3c091bfd1",
+      "averageLuminance": 0.5101,
+      "minLuminance": 0.004,
+      "maxLuminance": 1,
+      "lightPixelFraction": 0.1821,
+      "width": 1024,
+      "height": 900
+    },
+    {
+      "phase": "after",
+      "screen": "control-old-appearance-login",
+      "viewport": "1024",
+      "theme": "dark",
+      "locale": "zh",
+      "file": "shots/after/light/control-old-appearance-login-1024-dark-zh.png",
+      "facts": {
+        "harness": true,
+        "lightHarness": true,
+        "darkControl": true,
+        "oldAppearanceOption": "light",
+        "provenance": {
+          "worktree": "/private/tmp/keel-s3-b2",
+          "commit": "0776cde55d97d2cbe3bca24938d16e7e07844678",
+          "webSrcEquals": "700a0881f9fa63af9df4978e4869bfbd52e891c5",
+          "sgPin": "fa024ff69518d48e874895f877ec5c42d827245e (sg-v1.11.1)"
+        }
+      },
+      "harness": true,
+      "lightHarness": true,
+      "darkControl": true,
+      "bytes": 26103,
+      "sha256": "bc37f06d4babaa597667b640083c2636e45c0c61374fff409c9faaa666b74bae",
+      "averageLuminance": 0.0421,
+      "minLuminance": 0.0027,
+      "maxLuminance": 1,
+      "lightPixelFraction": 0.0339,
+      "width": 1024,
+      "height": 900
     }
   ],
   "coverage": {
@@ -45604,6 +46161,86 @@
         "detail": "kit=true"
       },
       {
+        "name": "before/login/1024/light/zh: harness state reached (nsh test single-session assertions passed: login)",
+        "pass": true,
+        "detail": "bytes=33888 size=1024x900"
+      },
+      {
+        "name": "before/provider-add/1024/light/zh: harness state reached (nsh test single-session assertions passed: provider-add)",
+        "pass": true,
+        "detail": "bytes=205618 size=1024x900"
+      },
+      {
+        "name": "before/board-sync-switch/1024/light/zh: harness state reached (nsh test single-session assertions passed: board-sync-switch)",
+        "pass": true,
+        "detail": "bytes=141227 size=1024x900"
+      },
+      {
+        "name": "before/board-automation-switch/1024/light/zh: harness state reached (nsh test single-session assertions passed: board-automation-switch)",
+        "pass": true,
+        "detail": "bytes=154406 size=1024x900"
+      },
+      {
+        "name": "before/board-new-task/1024/light/zh: harness state reached (nsh test single-session assertions passed: board-new-task)",
+        "pass": true,
+        "detail": "bytes=168306 size=1024x900"
+      },
+      {
+        "name": "before/board-filter/1024/light/zh: harness state reached (nsh test single-session assertions passed: board-filter)",
+        "pass": true,
+        "detail": "bytes=151108 size=1024x900"
+      },
+      {
+        "name": "before/board-needs/1024/light/zh: harness state reached (nsh test single-session assertions passed: board-needs)",
+        "pass": true,
+        "detail": "bytes=169160 size=1024x900"
+      },
+      {
+        "name": "before/control-old-appearance-login/1024/dark/zh: harness state reached (nsh test single-session assertions passed: undefined)",
+        "pass": true,
+        "detail": "bytes=26161 size=1024x900"
+      },
+      {
+        "name": "after/login/1024/light/zh: harness state reached (nsh test single-session assertions passed: login)",
+        "pass": true,
+        "detail": "bytes=34119 size=1024x900"
+      },
+      {
+        "name": "after/provider-add/1024/light/zh: harness state reached (nsh test single-session assertions passed: provider-add)",
+        "pass": true,
+        "detail": "bytes=204841 size=1024x900"
+      },
+      {
+        "name": "after/board-sync-switch/1024/light/zh: harness state reached (nsh test single-session assertions passed: board-sync-switch)",
+        "pass": true,
+        "detail": "bytes=139834 size=1024x900"
+      },
+      {
+        "name": "after/board-automation-switch/1024/light/zh: harness state reached (nsh test single-session assertions passed: board-automation-switch)",
+        "pass": true,
+        "detail": "bytes=169527 size=1024x900"
+      },
+      {
+        "name": "after/board-new-task/1024/light/zh: harness state reached (nsh test single-session assertions passed: board-new-task)",
+        "pass": true,
+        "detail": "bytes=166932 size=1024x900"
+      },
+      {
+        "name": "after/board-filter/1024/light/zh: harness state reached (nsh test single-session assertions passed: board-filter)",
+        "pass": true,
+        "detail": "bytes=150893 size=1024x900"
+      },
+      {
+        "name": "after/board-needs/1024/light/zh: harness state reached (nsh test single-session assertions passed: board-needs)",
+        "pass": true,
+        "detail": "bytes=167137 size=1024x900"
+      },
+      {
+        "name": "after/control-old-appearance-login/1024/dark/zh: harness state reached (nsh test single-session assertions passed: undefined)",
+        "pass": true,
+        "detail": "bytes=26103 size=1024x900"
+      },
+      {
         "name": "before/workspace/390/zh: light and dark screenshots differ",
         "pass": true,
         "detail": "73861ce37d != cd8443dba6"
@@ -47556,27 +48193,27 @@
       {
         "name": "visual web/src/screens/board/automation.tsx: before/after pair differs (board-automation-switch, board-automation)",
         "pass": true,
-        "detail": "before=bad4b5046f after=2a330474d5 representative=board-automation-switch matrixDiffCells=1"
+        "detail": "before=bad4b5046f after=2a330474d5 representative=board-automation-switch matrixDiffCells=2"
       },
       {
         "name": "visual web/src/screens/board/page.tsx: before/after pair differs (board-new-task)",
         "pass": true,
-        "detail": "before=3edbcbb539 after=e8fbe86bf1 representative=board-new-task matrixDiffCells=1"
+        "detail": "before=3edbcbb539 after=e8fbe86bf1 representative=board-new-task matrixDiffCells=2"
       },
       {
         "name": "visual web/src/screens/board/queue.tsx: before/after pair differs (board-filter)",
         "pass": true,
-        "detail": "before=3d4ab0aef3 after=a84f9dc115 representative=board-filter matrixDiffCells=1"
+        "detail": "before=3d4ab0aef3 after=a84f9dc115 representative=board-filter matrixDiffCells=2"
       },
       {
         "name": "visual web/src/screens/board/sync.tsx: before/after pair differs (board-sync-switch)",
         "pass": true,
-        "detail": "before=9eec5c1801 after=462e271832 representative=board-sync-switch matrixDiffCells=1"
+        "detail": "before=9eec5c1801 after=462e271832 representative=board-sync-switch matrixDiffCells=2"
       },
       {
         "name": "visual web/src/screens/board/task.tsx: before/after pair differs (board-needs, board-task)",
         "pass": true,
-        "detail": "before=607d312726 after=cb48951c82 representative=board-needs matrixDiffCells=1"
+        "detail": "before=607d312726 after=cb48951c82 representative=board-needs matrixDiffCells=2"
       },
       {
         "name": "visual web/src/screens/books/accounts.tsx: before/after pair differs (account-create-bot, identity)",
@@ -47606,7 +48243,7 @@
       {
         "name": "visual web/src/screens/login.tsx: before/after pair differs (login)",
         "pass": true,
-        "detail": "before=989df27fd6 after=249d8a986b representative=login matrixDiffCells=1"
+        "detail": "before=989df27fd6 after=249d8a986b representative=login matrixDiffCells=2"
       },
       {
         "name": "visual web/src/screens/settings-checkpoints.tsx: before/after pair differs (settings-checkpoints)",
@@ -47616,7 +48253,7 @@
       {
         "name": "visual web/src/screens/settings-credential.tsx: before/after pair differs (provider-add)",
         "pass": true,
-        "detail": "before=0316093577 after=0c7c9152a7 representative=provider-add matrixDiffCells=1"
+        "detail": "before=0316093577 after=0c7c9152a7 representative=provider-add matrixDiffCells=2"
       },
       {
         "name": "visual web/src/screens/settings-devices.tsx: before/after pair differs (devices-add)",
@@ -47689,9 +48326,24 @@
         "detail": "identical cells: board-sync=8/8 (fixture lacks boardSyncSetEnabled so SyncEnabledSwitch is hidden; harness board-sync-switch pair is the representative), workspace=2/8 (768 welcome-only has no roster search; 1024-dark workspace is the work-navigation representative), total identical matrix cells=80"
       },
       {
-        "name": "harness captures are dark-only (system) — explicit exemption (#569)",
+        "name": "harness captures are dark-only (system) for 8 states — explicit exemption (#569)",
         "pass": true,
-        "detail": "30 harness captures at theme=system; light theme covered by matrix routes and kit per-component light/dark cards"
+        "detail": "30 harness captures at theme=system cover 8 states (form, choice, number-input, input-group, devices-add, skills-addable, storage-add, select-invalid); these harnesses do not call restoreAppearance(), so sg tokens render dark even with colorScheme light"
+      },
+      {
+        "name": "light harness re-captures are genuinely light (luma > 0.5; light pixels > 5%) (#593)",
+        "pass": true,
+        "detail": "login: before=0.7974 after=0.7981; provider-add: before=0.6526 after=0.6563; board-sync-switch: before=0.7862 after=0.7848; board-automation-switch: before=0.749 after=0.7452; board-new-task: before=0.72 after=0.7172; board-filter: before=0.6888 after=0.6875; board-needs: before=0.5119 after=0.5101"
+      },
+      {
+        "name": "light harness before/after pairs differ (real light state on both historical builds) (#593)",
+        "pass": true,
+        "detail": "login: d27aff314f != fa06260fce; provider-add: ad32e8bfd5 != 7ef00a24b8; board-sync-switch: 127c81a1ae != c23e09a725; board-automation-switch: 7de8c30714 != 53fbf92b18; board-new-task: 4eeb9db7b5 != d506c6ae60; board-filter: 059f8a24aa != 374e5dd29b; board-needs: 46e87c6587 != 7a1fa6557b"
+      },
+      {
+        "name": "light harness is not a dark re-capture (old ignored appearance option stays dark) (#593)",
+        "pass": true,
+        "detail": "before control dark luma=0.0419; after control dark luma=0.0421"
       },
       {
         "name": "before/after packaged bundles differ",
@@ -47723,11 +48375,11 @@
         "ProviderLogo marks in books/bots.tsx Select call sites (bot-default-model, bot-rebind-account, bot-create-model) moved out of the field: sg Select has no triggerLeading/renderItemLeading slots; recorded upstream request (generic leading/renderItem slot parity).",
         "Checkbox/Switch visible-label a11y: custom accessibilityLabel names on 9 Checkbox sites and 9 Switch sites (8 custom each; B0-re-audited; #569 corrected the B2 text that said 10 Switch sites) were dropped to the visible label because sg GlassCheckbox/GlassSwitch at the B2 pin had no accessibilityLabel prop; wrapper a11y is removed (testID-only wrapper; no duplicate announcement). Recorded upstream parity request for accessibilityLabel; selectors/tests use role:checkbox|switch[visible label] or id:<testID> >> role. Pinned sg-v2.1.1 GlassSwitch has an optional accessibilityLabel that wins over label; Keel Switch does not pass one yet (follow-up candidate).",
         "Switch track hit target 34x20 only (label no longer toggles); phone 390 verification required for the track row (row ≥46pt, track 34x20 vs 44 floor); accepted sg row behavior, no touch override.",
-        "UPSTREAM VISUAL RESIDUAL — dark on-Switch thumb contrast (#569 item 7): sg GlassSwitch on-state track is token primary (dark oklch(0.94 0 0), ~rgb 235) and the thumb is token knob (dark oklch(0.97 0 0), ~rgb 245) — approx 1.06:1 in dark (settings-general-1440-dark-zh, board-automation-1024-dark-zh). This is upstream sg Switch rendering; jixoai/nsh-solid-glass had no open issue for it (open issue list checked 2026-12-23) and no duplicate issue was opened; Keel and the sg submodule were NOT modified; recorded as upstream visual residual for pin-bump follow-up.",
+        "UPSTREAM VISUAL RESIDUAL — dark on-Switch thumb contrast (#569 item 7): sg GlassSwitch on-state track is token primary (dark oklch(0.94 0 0), ~rgb 235) and the thumb is token knob (dark oklch(0.97 0 0), ~rgb 245) — WCAG 2.x contrast approx 1.09:1 in dark (relative luminance L(245)=0.913 vs L(235)=0.831 -> (0.913+0.05)/(0.831+0.05)=1.09) (settings-general-1440-dark-zh, board-automation-1024-dark-zh). This is upstream sg Switch rendering; jixoai/nsh-solid-glass had no open issue for it (open issue list checked 2026-12-23) and no duplicate issue was opened; Keel and the sg submodule were NOT modified; recorded as upstream visual residual for pin-bump follow-up.",
         "UPSTREAM VISUAL RESIDUAL — unselected Radio affordance (#569 item 11): sg GlassRadio unselected draws field() without the 42% foreground boundary edge GlassCheckbox uses, so the unselected ring is faint against the dark card (kit-radio-group dark cells). Upstream sg rendering; not restyled in Keel (no local paint, no submodule change); no open upstream issue covers it (open list checked 2026-12-23); recorded as upstream visual residual.",
         "UPSTREAM VISUAL RESIDUAL — label-less Separator center seam (#569 item 10): sg Separator(horizontal) always lays out two flex:1 1px rules with gap 10 and renders the optional label between them, so a label-less Separator paints two segments with a 10px gap at the center. Visible above the 订阅源 card in skills-addable (segments x 24..506 and 517..999 with a 10px gap; same in before and after). Upstream sg Separator rendering (keel separator.tsx is a DR); no Keel restyle and no submodule change; recorded as upstream visual residual.",
-        "MATRIX IDENTICAL-CELL EXEMPTION (#569 item 8): board-sync matrix route before/after pairs are byte-identical at 390/768/1024/1440 x light/dark (8 cells) because the fixture board transport exposes boardSyncStatus but not boardSyncSetEnabled, so canSwitchSync() is false and SyncEnabledSwitch does not render on /board/sync?fixture=1; the migrated sync row is evidenced by the board-sync-switch harness pair. workspace 768 light/dark before/after pairs are byte-identical because the migrated work-navigation search Input lives in the roster column, which the 768 workspace does not render (welcome-only at 390/768; roster at 1024/1440, and the 1024-dark workspace pair is the work-navigation representative). No visual row claims any identical matrix pair.",
-        "HARNESS DARK-ONLY EXEMPTION (#569 item 9): harness captures are recorded at theme=system (dark) because the packaged app locks its launch appearance to dark (web/nsh.json appearance=dark; web/src/ui/appearance.ts LAUNCH_APPEARANCE=dark) and the TUI harness open has no stored appearance in the web capture step. Light theme is covered by the matrix route light/dark pairs and the kit per-component light/dark cards; no light harness variants were captured in B2.",
+        "MATRIX IDENTICAL-CELL EXEMPTION (#569 item 8): board-sync matrix route before/after pairs are byte-identical at 390/768/1024/1440 x light/dark (8 cells) because the fixture board transport exposes boardSyncStatus but not boardSyncSetEnabled, so canSwitchSync() is false and SyncEnabledSwitch does not render on /board/sync?fixture=1; the migrated sync row is evidenced by the board-sync-switch harness pair. workspace 768 light/dark before/after pairs are byte-identical (2 cells) because the migrated work-navigation search Input lives in the roster column, which only the 768 workspace does not render (the 768 capture is welcome-only, 137 chars; the 390 capture does render the roster, 153 chars, and differs in 6/8 cells; roster at 1024/1440, and the 1024-dark workspace pair is the work-navigation representative). No visual row claims any identical matrix pair.",
+        "HARNESS LIGHT COVERAGE / DARK-ONLY EXEMPTION (#569 item 9; corrected by #593): the B2 harness capture passed `appearance:'light'` to nsh-testing `open()`, which ignores that option (OpenOptions exposes `colorScheme`, not `appearance`), so the historical B2 harness shots are dark (average luminance 0.0006..0.029). A harness follows a stored appearance only if its root calls restoreAppearance() (web/src/ui/appearance.ts reads keel:appearance; web/nsh.json appearance=dark is the launch default). LIGHT-COVERED (7 states, re-captured in this follow-up with colorScheme:'light' + storage {keel:appearance:'light'} from the historical B2 worktrees before 7bcdd846 / after 0776cde5 whose web/src equals code commit 700a0881, both pin sg-v1.11.1 fa024ff6; shots under shots/<phase>/light/; measured pixel luma 0.510..0.798 with 18.2..98.2% light pixels (luminance > 0.5), vs 0.0006..0.029 dark): login, provider-add, board-sync-switch, board-automation-switch, board-new-task, board-filter, board-needs. A login dark control (old `appearance:'light'` option only -> ignored, restoreAppearance falls back to LAUNCH_APPEARANCE dark, measured luma 0.042, 3.7% bright pixels at RGB>128 / 0.7% at luminance>0.5) proves the light luma assertion fails on the old code path. DARK-ONLY EXEMPTION (8 states; group/matrix/kit shots remain representative): form, choice, number-input, input-group, devices-add, skills-addable, storage-add, select-invalid — their harnesses mount without restoreAppearance() so sg tokens render dark even with colorScheme light; light theme for the form/control components is covered by the matrix route light/dark pairs and the kit per-component light/dark cards. These 7 light harness shots are historical re-captures from the historical B2 worktrees, not current-main/current-head captures.",
         "DEVICES-ADD ZH ENGLISH COPY (#569 item 12): root cause was settings-devices.harness.tsx calling setLocale(en) at module scope, which overrode the packaged capture's zh-CN launch locale (the product screen uses settings.devices.add.skipProbe = 跳过探测). Fixed in this follow-up: the harness follows the launch locale and the TUI test pins en itself (setLocale en + open locale/localeSettings en). The historical devices-add-1024-zh shot (and the historical capture assertion) stays English because shots are historical (not re-captured); the capture script now expects 跳过探测 for after.",
         "input-group/password-input stay retained/frozen pending the InputGroup evaluation (s3-b2-input-group-password-evaluation.md); no implementation change in B2.",
         "B2.14 lint exit gate adjusted per Owner decision: --root web/src/ui/kit clean 83 consumer files after select migrates; combobox.tsx opt-out remains as the single waiting exception; --root web clean 431 consumer files / only the 2 recorded open-intelligent hits."
@@ -47740,17 +48392,18 @@
       ],
       "followUp569": {
         "issue": "#569 (S3 B2 follow-up P2s) + #575 B4.10b leftover, 2026-12-23",
-        "historicalVsRegenerated": "captures and shots/ are HISTORICAL from the B2 capture at code commit 700a0881 (after build sha256 818a407c..., package files 83); report.json, coverage.json and report.html were REGENERATED with --reuse from those on-disk historical captures (no browser run, shots byte-identical). The report's codeCommit/baseCommit/diffBaseCommit remain the B2 capture commits; the follow-up code changes are outside the historical diff and listed here.",
+        "historicalVsRegenerated": "matrix/kit/harness captures and their shots/ are HISTORICAL from the B2 capture at code commit 700a0881 (after build sha256 818a407c..., package files 83); report.json, coverage.json and report.html were REGENERATED with --reuse from those on-disk historical captures (no browser run; shots byte-identical). #593 adds 14 HISTORICAL LIGHT RE-CAPTURE shots under shots/<phase>/light/ (7 states x before/after + 2 login dark controls) from the historical B2 worktrees (before 7bcdd846, after 0776cde5 with web/src equal to 700a0881; both pin sg-v1.11.1 fa024ff6) — not current-main/current-head captures. The report's codeCommit/baseCommit/diffBaseCommit remain the B2 capture commits; the follow-up code changes are outside the historical diff and listed here.",
         "codeChanges": [
           "web/src/screens/composer-commands.tsx: boolean command Switch visible name 开/关 -> 启用 <field label> (behavior unchanged; pinned by commands-states.test.tsx role:switch[启用 dryRun]).",
           "web/src/screens/settings-devices.harness.tsx: removed module-scope setLocale(en); harness now follows launch locale (zh evidence capture renders 跳过探测; TUI tests pin en via openDevices). settings-devices.tui.test.tsx gained the zh-harness case; historical devices-add-1024-zh shot stays English (not re-captured).",
           "web/locales/zh-CN.json + en.json: removed 4 dead keys (board.newTask.needA11y, board.task.dialog.needA11y, board.sync.switch.onA11y, board.sync.switch.offA11y).",
-          "Removed unused height-helper imports: settings-credential.tsx (fieldHeight), books/bots.tsx (fieldHeight, fieldHeightProp), books/accounts.tsx, books/groups.tsx, board/page.tsx, board/task.tsx (fieldHeightProp).",
+          "Removed 7 unused height-helper imports (5 fieldHeightProp + 2 fieldHeight): settings-credential.tsx (fieldHeight), books/bots.tsx (fieldHeight, fieldHeightProp), books/accounts.tsx (fieldHeightProp), books/groups.tsx (fieldHeightProp), board/page.tsx (fieldHeightProp), board/task.tsx (fieldHeightProp).",
           "web/src/ui/kit/components/b2-forms.test.tsx + harness-b2-forms.tsx: committed tests pin Switch first divider (40 vs 41), Textarea rows height (rows*20+16; omitted = 4-row default 96), and Select invalid-only edge sentinel (destructive edge, no English Invalid); headless geometry case also run by CI web-extras.",
           "docs: design.md §3/§4/§5 and s3-b0-selector-a11y-touch.md/tasks.md B2.5 unified Switch a11y count to 9 sites / 8 custom (B0 table 10 tags / 7 files); design §3/§4/§5 synced to post-wrapper-removal a11y and #115/#118 current state; tasks.md B4.10b annotated non-vision fallback (fde2e #130).",
-          ".github/workflows/ci.yml: web-extras runs b2-forms.test.tsx headless so the pixel geometry case is CI-enforced."
+          ".github/workflows/ci.yml: web-extras runs b2-forms.test.tsx headless so the pixel geometry case is CI-enforced.",
+          "Evidence review #593: capture.mjs --light-harness re-captures 7 restoreAppearance harness states in light from the historical B2 worktrees (before 7bcdd846 / after 0776cde5 whose web/src equals 700a0881; sg-v1.11.1) with colorScheme:light + storage {keel:appearance:light}, plus a login dark control from the old ignored appearance option; pixel luma/light-pixel assertions prove light vs dark. 8 states stay dark-only with the honest reason. Residuals corrected: on-Switch contrast 1.09:1, workspace 390 has roster (only 768 welcome-only), item-5 split 5 fieldHeightProp + 2 fieldHeight."
         ],
-        "evidenceContract": "report.json/coverage.json/report.html rendered by capture.mjs --reuse; s3-evidence-template --check --base 7bcdd846 --head 700a0881 --coverage ... --dir ... validates the historical 71 changed files (UNCOVERED=0); the working tree is dirty with this PR's own edits, so the template's dirty-tree check refuses as it did for the B4 follow-up #584."
+        "evidenceContract": "report.json/coverage.json/report.html rendered by capture.mjs --reuse (+ --light-harness for the 7 light harness states, #593); s3-evidence-template --check --base 7bcdd846 --head 700a0881 --coverage ... --dir ... validates the historical 71 changed files (UNCOVERED=0); run on the committed clean head it PASSes (reviewer verified PASS, 71 files, UNCOVERED=0; the only failing condition on a dirty worktree was the template's pre-commit dirty-tree refusal, same as B4 follow-up #584)."
       }
     }
   }

@@ -35,6 +35,18 @@
 // pattern. Pass `--before /private/tmp/keel-b2-builds/before/Keel --after
 // /private/tmp/keel-b2-builds/after-new/Keel --base-commit 7bcdd846
 // --code-commit 700a0881 --diff-base 7bcdd846 --reuse`.
+//
+// #593 review P1 light harness re-capture: `--light-harness` (with `--reuse`)
+// runs the 7 restoreAppearance harness states in LIGHT on the historical B2
+// worktrees (before 7bcdd846, after /private/tmp/keel-s3-b2 0776cde5 whose
+// web/src equals code commit 700a0881; pin sg-v1.11.1 fa024ff6) with
+// colorScheme:"light" + storage {keel:appearance:"light"}, plus a login dark
+// control; pixel luma assertions prove light > dark. The 8 harnesses without
+// restoreAppearance stay dark-only (recorded in residuals).
+// Full command:
+//   node openspec/changes/keel-sg-component-migration/evidence/2026-12-21-b2-forms/capture.mjs \
+//     --before /private/tmp/keel-b2-builds/before/Keel --after /private/tmp/keel-b2-builds/after-new/Keel \
+//     --base-commit 7bcdd846 --code-commit 700a0881 --diff-base 7bcdd846 --reuse --light-harness
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { createServer } from "node:http";
@@ -62,7 +74,10 @@ const arg = (name, fallback) => {
   return i >= 0 && args[i + 1] ? args[i + 1] : fallback;
 };
 const reuse = args.includes("--reuse");
+const lightHarness = args.includes("--light-harness");
 const outDir = path.resolve(REPO, arg("out", EVIDENCE_REL));
+const lightBeforeWeb = path.resolve(arg("light-before-web", process.env.KEEL_B2_LIGHT_BEFORE_WEB || "/private/tmp/keel-b2-before/web"));
+const lightAfterWeb = path.resolve(arg("light-after-web", process.env.KEEL_B2_LIGHT_AFTER_WEB || "/private/tmp/keel-s3-b2/web"));
 const beforeDir = path.resolve(arg("before", process.env.KEEL_B2_BEFORE_BUILD || "/private/tmp/keel-b2-builds/before/Keel"));
 const afterDir = path.resolve(arg("after", process.env.KEEL_B2_AFTER_BUILD || "/private/tmp/keel-b2-builds/after/Keel"));
 const baseCommitInput = arg("base-commit", "7bcdd846");
@@ -183,6 +198,7 @@ function decodePng(buffer) {
   let sum = 0;
   let min = 1;
   let max = 0;
+  let lightPixels = 0;
   const pixels = width * height;
   for (let i = 0; i < pixels; i++) {
     const base = i * bpp;
@@ -190,6 +206,7 @@ function decodePng(buffer) {
     sum += luminance;
     if (luminance < min) min = luminance;
     if (luminance > max) max = luminance;
+    if (luminance > 0.5) lightPixels++;
   }
   return {
     width,
@@ -197,6 +214,7 @@ function decodePng(buffer) {
     averageLuminance: sum / pixels,
     minLuminance: min,
     maxLuminance: max,
+    lightPixelFraction: lightPixels / pixels,
   };
 }
 
@@ -551,6 +569,7 @@ const recordShot = (entry, buffer, png) => ({
   averageLuminance: Number(png.averageLuminance.toFixed(4)),
   minLuminance: Number(png.minLuminance.toFixed(4)),
   maxLuminance: Number(png.maxLuminance.toFixed(4)),
+  lightPixelFraction: Number(png.lightPixelFraction.toFixed(4)),
   width: png.width,
   height: png.height,
 });
@@ -921,6 +940,96 @@ mount(() => (
   }
 }
 
+// ---- #593 P1 light harness re-capture --------------------------------------
+// Only the harnesses whose root calls restoreAppearance() follow a stored
+// appearance (web/src/ui/appearance.ts reads keel:appearance); the 8 kit/
+// settings harnesses that mount without that call stay on the dark tokens.
+// These 7 states are re-captured in LIGHT from the historical B2 worktrees
+// (before 7bcdd846, after /private/tmp/keel-s3-b2 0776cde5 whose web/src equals
+// code commit 700a0881; both pin sg-v1.11.1 fa024ff6) with colorScheme:light
+// and storage {keel:appearance:"light"}. A login dark control passes the old
+// `appearance:"light"` option only (ignored by nsh-testing -> restoreAppearance
+// falls back to LAUNCH_APPEARANCE dark), proving the luma assertion fails on
+// the old code path.
+const LIGHT_HARNESS_STATES = [
+  { id: "login", entry: "../../../screens/login.harness.tsx", extra: ', host: { params: { scenario: "login" } }', wait: "id:login-username", lines: [] },
+  { id: "provider-add", entry: "../../../screens/settings-models.harness.tsx", extra: ', host: { params: { fixture: true } }', wait: "id:provider-add", lines: ['await app.press("id:provider-add");', 'await app.waitFor("id:provider-add-dialog");', 'await app.press("id:provider-add-custom");', 'await app.waitFor("id:provider-add-endpoint");', 'await app.type("id:provider-add-endpoint", "https://cred.example.com/v1");', 'await app.press("id:provider-add-next");', 'await app.waitFor("id:provider-add-id");', 'await app.type("id:provider-add-id", "cred-demo");', 'await app.press("label:凭据引用");', 'await app.waitFor("id:provider-add-credential-reference");', 'await app.type("id:provider-add-credential-reference", "provider");', 'await app.waitFor("text:/使用环境变量/");'] },
+  { id: "board-sync-switch", entry: "../../../screens/board/harness.tsx", extra: ', host: { params: { scenario: "success" } }', wait: "id:board-view-sync", lines: ['await app.press("id:board-view-sync");', 'await app.waitFor("id:board-sync-enabled-switch", { timeout: 15000 });'] },
+  { id: "board-automation-switch", entry: "../../../screens/board/harness.tsx", extra: ', host: { params: { scenario: "success" } }', wait: "id:board-view-automation", lines: ['await app.press("id:board-view-automation");', 'await app.waitFor("id:board-automation", { timeout: 15000 });', 'await app.waitFor("id:board-watcher-switch-triage-inbox", { timeout: 15000 });'] },
+  { id: "board-new-task", entry: "../../../screens/board/harness.tsx", extra: ', host: { params: { scenario: "success" } }', wait: "id:board-new-task", lines: ['await app.press("id:board-new-task");', 'await app.waitFor("id:board-new-task-text", { timeout: 15000 });'] },
+  { id: "board-filter", entry: "../../../screens/board/harness.tsx", extra: ', host: { params: { scenario: "success" } }', wait: "id:board-filter-open", lines: ['await app.press("id:board-filter-open");', 'await app.waitFor("id:board-filter-sheet-body", { timeout: 15000 });'] },
+  { id: "board-needs", entry: "../../../screens/board/harness.tsx", extra: ', host: { params: { scenario: "success", task: "798" } }', wait: "id:board-action-needs", lines: ['await app.press("id:board-action-needs");', 'await app.waitFor("id:board-dialog-needs", { timeout: 15000 });'] },
+];
+const DARK_ONLY_HARNESS_STATES = ["form", "choice", "number-input", "input-group", "devices-add", "skills-addable", "storage-add", "select-invalid"];
+const LIGHT_HARNESS_PROVENANCE = {
+  before: { worktree: "/private/tmp/keel-b2-before", commit: "7bcdd84634e53144384ee632c629195e868a2cbf", sgPin: "fa024ff69518d48e874895f877ec5c42d827245e (sg-v1.11.1)" },
+  after: { worktree: "/private/tmp/keel-s3-b2", commit: "0776cde55d97d2cbe3bca24938d16e7e07844678", webSrcEquals: "700a0881f9fa63af9df4978e4869bfbd52e891c5", sgPin: "fa024ff69518d48e874895f877ec5c42d827245e (sg-v1.11.1)" },
+};
+
+function nshTestEnv() {
+  const home = process.env.HOME ?? "";
+  const stable = path.join(home, ".rustup/toolchains/stable-aarch64-apple-darwin/bin");
+  const legacy = path.join(home, ".rustup/toolchains/1.100.1-aarch64-apple-darwin/bin");
+  const rustBin = existsSync(stable) ? stable : legacy;
+  return { ...process.env, PATH: `${path.join(home, ".cargo/bin")}:${rustBin}:${process.env.PATH ?? ""}`, RUSTUP_TOOLCHAIN: existsSync(stable) ? "stable" : process.env.RUSTUP_TOOLCHAIN };
+}
+
+async function captureLightHarnesses() {
+  for (const phase of ["before", "after"]) {
+    const webDir = phase === "before" ? lightBeforeWeb : lightAfterWeb;
+    const expected = LIGHT_HARNESS_PROVENANCE[phase];
+    const actual = execFileSync("git", ["-C", webDir, "rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+    if (actual !== expected.commit) throw new Error(`light harness ${phase} worktree commit ${actual} != expected ${expected.commit}`);
+    const sgLine = execFileSync("git", ["-C", path.dirname(webDir), "submodule", "status"], { encoding: "utf8" }).split("\n").find((line) => line.includes("third_party/nsh-solid-glass")) ?? "";
+    if (!sgLine.trim().startsWith(expected.sgPin.slice(0, 8)) && !sgLine.includes(expected.sgPin.split(" ")[0])) throw new Error(`light harness ${phase} sg pin mismatch: ${sgLine}`);
+    const out = path.join(outDir, "shots", phase, "light");
+    mkdirSync(out, { recursive: true });
+    const testPath = path.join(webDir, "src/ui/kit/components/evidence-b2-light.tmp.test.tsx");
+    const tests = LIGHT_HARNESS_STATES.map((state) => `test("B2 light evidence: ${state.id}", async () => {
+  const app = await open(${JSON.stringify(state.entry)}, { ...light${state.extra} });
+  await app.waitFor(${JSON.stringify(state.wait)}, { timeout: 15000 });
+${state.lines.map((line) => `  ${line}`).join("\n")}
+  await app.screenshot(${JSON.stringify(path.join(out, `${state.id}-1024-light-zh.png`))});
+});`).join("\n\n");
+    const control = `test("B2 light evidence: control old appearance option (login, must stay dark)", async () => {
+  const app = await open("../../../screens/login.harness.tsx", { ...zh, appearance: "light", host: { params: { scenario: "login" } } });
+  await app.waitFor("id:login-username", { timeout: 15000 });
+  await app.screenshot(${JSON.stringify(path.join(out, "control-old-appearance-login-1024-dark-zh.png"))});
+});`;
+    const source = `import { expect, open, test } from "nsh/test";
+
+const zh = { locale: "zh-CN", localeSettings: { languages: ["zh-CN"] }, width: 1024, height: 900 };
+const light = { ...zh, colorScheme: "light" as const, storage: { "keel:appearance": "light" } };
+
+${tests}
+
+${control}
+`;
+    writeFileSync(testPath, source);
+    try {
+      const result = spawnSync("nsh", ["test", "--target", "web", "src/ui/kit/components/evidence-b2-light.tmp.test.tsx"], { cwd: webDir, env: nshTestEnv(), encoding: "utf8" });
+      if (result.status !== 0) throw new Error(`light harness screenshot test failed (${phase}): ${result.stdout}\n${result.stderr}`);
+    } finally {
+      rmSync(testPath, { force: true });
+    }
+    const provenance = LIGHT_HARNESS_PROVENANCE[phase];
+    for (const state of LIGHT_HARNESS_STATES) {
+      const file = path.join(out, `${state.id}-1024-light-zh.png`);
+      if (!existsSync(file)) throw new Error(`light harness screenshot missing: ${file}`);
+      const buffer = readFileSync(file);
+      const png = decodePng(buffer);
+      captures.push(recordShot({ phase, screen: state.id, viewport: "1024", theme: "light", locale: "zh", file: path.relative(outDir, file), facts: { harness: true, lightHarness: true, expectedText: state.id, provenance }, harness: true, lightHarness: true }, buffer, png));
+      console.log(`${phase} ${state.id} 1024 light zh luma=${png.averageLuminance.toFixed(3)} lightPx=${png.lightPixelFraction.toFixed(3)}`);
+    }
+    const controlFile = path.join(out, "control-old-appearance-login-1024-dark-zh.png");
+    if (!existsSync(controlFile)) throw new Error(`light control screenshot missing: ${controlFile}`);
+    const controlBuffer = readFileSync(controlFile);
+    const controlPng = decodePng(controlBuffer);
+    captures.push(recordShot({ phase, screen: "control-old-appearance-login", viewport: "1024", theme: "dark", locale: "zh", file: path.relative(outDir, controlFile), facts: { harness: true, lightHarness: true, darkControl: true, oldAppearanceOption: "light", provenance }, harness: true, lightHarness: true, darkControl: true }, controlBuffer, controlPng));
+    console.log(`${phase} control-old-appearance-login 1024 dark zh luma=${controlPng.averageLuminance.toFixed(3)}`);
+  }
+}
+
 const COMPONENT_IDS = ["input", "textarea", "checkbox", "switch", "radio-group", "select", "combobox", "field", "number-input"];
 
 async function captureKitComponents(chrome, phase, baseUrl) {
@@ -1093,7 +1202,7 @@ function renderHtml(report) {
 </style></head>
 <body>
 <h1>S3 B2 form components — before/after evidence</h1>
-<p class="muted">Change <code>keel-sg-component-migration</code> batch B2 (#528 #519). Before = <code>${escapeHtml(report.baseCommit)}</code> packaged web (Keel-painted form components), after = <code>${escapeHtml(report.codeCommit)}</code> packaged web (8 pinned Solid Glass adapters/DRs + Combobox frozen waiting on upstream #115 at B2; upstream #118 enabled-residual at B2, fixed on pinned sg-v2.1.0/sg-v2.1.1). Generated ${escapeHtml(report.generatedAt)}; <code>sg-v1.11.1</code> consumed as-is. Follow-up #569: report/coverage/html regenerated with --reuse from on-disk historical captures (shots unchanged); see residuals.followUp569.</p>
+<p class="muted">Change <code>keel-sg-component-migration</code> batch B2 (#528 #519). Before = <code>${escapeHtml(report.baseCommit)}</code> packaged web (Keel-painted form components), after = <code>${escapeHtml(report.codeCommit)}</code> packaged web (8 pinned Solid Glass adapters/DRs + Combobox frozen waiting on upstream #115 at B2; upstream #118 enabled-residual at B2, fixed on pinned sg-v2.1.0/sg-v2.1.1). Generated ${escapeHtml(report.generatedAt)}; <code>sg-v1.11.1</code> consumed as-is. Follow-up #569: report/coverage/html regenerated with --reuse from on-disk historical captures (shots unchanged); see residuals.followUp569. #593: 7 harness states re-captured in light from the historical B2 worktrees (before 7bcdd846 / after 0776cde5, sg-v1.11.1) under shots/&lt;phase&gt;/light/; 8 states remain dark-only (see residuals).</p>
 <div class="cards">
   <div class="card"><span class="muted">matrix captures</span><b>${report.captures.length}</b></div>
   <div class="card"><span class="muted">assertions failed</span><b>${report.summary.failed}</b></div>
@@ -1132,8 +1241,9 @@ async function main() {
     // (mapping/residual-only fixes after the historical capture; browser not
     // started again, shots stay historical).
     prior = JSON.parse(readFileSync(path.join(outDir, "report.json"), "utf8"));
-    captures.push(...prior.captures);
+    captures.push(...prior.captures.filter((capture) => !capture.lightHarness && !capture.facts?.lightHarness));
     console.log(`evidence: reuse ${captures.length} captures from the prior report`);
+    if (lightHarness) await captureLightHarnesses();
   } else {
     const chrome = await new Chrome(13772).start();
     try {
@@ -1238,11 +1348,37 @@ async function main() {
       changedFiles.filter((entry) => entry.kind === "visual" && entry.screens?.some((screen) => screen === "board-sync")).length === 0,
     `identical cells: board-sync=${identicalByScreen.get("board-sync") ?? 0}/8 (fixture lacks boardSyncSetEnabled so SyncEnabledSwitch is hidden; harness board-sync-switch pair is the representative), workspace=${identicalByScreen.get("workspace") ?? 0}/8 (768 welcome-only has no roster search; 1024-dark workspace is the work-navigation representative), total identical matrix cells=${[...identicalByScreen.values()].reduce((sum, n) => sum + n, 0)}`,
   );
-  const harnessCaptures = captures.filter((capture) => capture.harness);
+  const harnessCaptures = captures.filter((capture) => capture.harness && !capture.lightHarness);
+  const lightHarnessCaptures = captures.filter((capture) => capture.harness && capture.lightHarness && capture.theme === "light");
+  const darkControlCaptures = captures.filter((capture) => capture.harness && capture.lightHarness && capture.theme === "dark");
   note(
-    "harness captures are dark-only (system) — explicit exemption (#569)",
-    harnessCaptures.length > 0 && harnessCaptures.every((capture) => capture.theme === "system"),
-    `${harnessCaptures.length} harness captures at theme=system; light theme covered by matrix routes and kit per-component light/dark cards`,
+    "harness captures are dark-only (system) for 8 states — explicit exemption (#569)",
+    harnessCaptures.length > 0 &&
+      harnessCaptures.every((capture) => capture.theme === "system") &&
+      DARK_ONLY_HARNESS_STATES.every((id) => harnessCaptures.some((capture) => capture.screen === id)),
+    `${harnessCaptures.length} harness captures at theme=system cover ${DARK_ONLY_HARNESS_STATES.length} states (${DARK_ONLY_HARNESS_STATES.join(", ")}); these harnesses do not call restoreAppearance(), so sg tokens render dark even with colorScheme light`,
+  );
+  const lightByScreen = new Map();
+  for (const capture of lightHarnessCaptures) {
+    if (capture.phase !== "before") continue;
+    const after = lightHarnessCaptures.find((other) => other.phase === "after" && other.screen === capture.screen);
+    if (after) lightByScreen.set(capture.screen, { before: capture, after });
+  }
+  note(
+    "light harness re-captures are genuinely light (luma > 0.5; light pixels > 5%) (#593)",
+    lightByScreen.size === LIGHT_HARNESS_STATES.length &&
+      [...lightByScreen.values()].every(({ before, after }) => before.averageLuminance > 0.5 && after.averageLuminance > 0.5 && (before.lightPixelFraction ?? 0) > 0.05 && (after.lightPixelFraction ?? 0) > 0.05),
+    [...lightByScreen.entries()].map(([screen, { before, after }]) => `${screen}: before=${before.averageLuminance} after=${after.averageLuminance}`).join("; "),
+  );
+  note(
+    "light harness before/after pairs differ (real light state on both historical builds) (#593)",
+    lightByScreen.size === LIGHT_HARNESS_STATES.length && [...lightByScreen.values()].every(({ before, after }) => before.sha256 !== after.sha256),
+    [...lightByScreen.entries()].map(([screen, { before, after }]) => `${screen}: ${before.sha256.slice(0, 10)} != ${after.sha256.slice(0, 10)}`).join("; "),
+  );
+  note(
+    "light harness is not a dark re-capture (old ignored appearance option stays dark) (#593)",
+    darkControlCaptures.length > 0 && darkControlCaptures.every((capture) => capture.averageLuminance < 0.1) && lightHarnessCaptures.length > 0 && lightHarnessCaptures.every((capture) => capture.averageLuminance > 0.5 && capture.sha256 !== darkControlCaptures.find((c) => c.phase === capture.phase).sha256),
+    darkControlCaptures.map((capture) => `${capture.phase} control dark luma=${capture.averageLuminance}`).join("; "),
   );
 
   note("before/after packaged bundles differ", phases[0].package.sha256 !== phases[1].package.sha256, `${phases[0].package.sha256.slice(0, 10)} != ${phases[1].package.sha256.slice(0, 10)}`);
@@ -1293,11 +1429,11 @@ async function main() {
         "ProviderLogo marks in books/bots.tsx Select call sites (bot-default-model, bot-rebind-account, bot-create-model) moved out of the field: sg Select has no triggerLeading/renderItemLeading slots; recorded upstream request (generic leading/renderItem slot parity).",
         "Checkbox/Switch visible-label a11y: custom accessibilityLabel names on 9 Checkbox sites and 9 Switch sites (8 custom each; B0-re-audited; #569 corrected the B2 text that said 10 Switch sites) were dropped to the visible label because sg GlassCheckbox/GlassSwitch at the B2 pin had no accessibilityLabel prop; wrapper a11y is removed (testID-only wrapper; no duplicate announcement). Recorded upstream parity request for accessibilityLabel; selectors/tests use role:checkbox|switch[visible label] or id:<testID> >> role. Pinned sg-v2.1.1 GlassSwitch has an optional accessibilityLabel that wins over label; Keel Switch does not pass one yet (follow-up candidate).",
         "Switch track hit target 34x20 only (label no longer toggles); phone 390 verification required for the track row (row ≥46pt, track 34x20 vs 44 floor); accepted sg row behavior, no touch override.",
-        "UPSTREAM VISUAL RESIDUAL — dark on-Switch thumb contrast (#569 item 7): sg GlassSwitch on-state track is token primary (dark oklch(0.94 0 0), ~rgb 235) and the thumb is token knob (dark oklch(0.97 0 0), ~rgb 245) — approx 1.06:1 in dark (settings-general-1440-dark-zh, board-automation-1024-dark-zh). This is upstream sg Switch rendering; jixoai/nsh-solid-glass had no open issue for it (open issue list checked 2026-12-23) and no duplicate issue was opened; Keel and the sg submodule were NOT modified; recorded as upstream visual residual for pin-bump follow-up.",
+        "UPSTREAM VISUAL RESIDUAL — dark on-Switch thumb contrast (#569 item 7): sg GlassSwitch on-state track is token primary (dark oklch(0.94 0 0), ~rgb 235) and the thumb is token knob (dark oklch(0.97 0 0), ~rgb 245) — WCAG 2.x contrast approx 1.09:1 in dark (relative luminance L(245)=0.913 vs L(235)=0.831 -> (0.913+0.05)/(0.831+0.05)=1.09) (settings-general-1440-dark-zh, board-automation-1024-dark-zh). This is upstream sg Switch rendering; jixoai/nsh-solid-glass had no open issue for it (open issue list checked 2026-12-23) and no duplicate issue was opened; Keel and the sg submodule were NOT modified; recorded as upstream visual residual for pin-bump follow-up.",
         "UPSTREAM VISUAL RESIDUAL — unselected Radio affordance (#569 item 11): sg GlassRadio unselected draws field() without the 42% foreground boundary edge GlassCheckbox uses, so the unselected ring is faint against the dark card (kit-radio-group dark cells). Upstream sg rendering; not restyled in Keel (no local paint, no submodule change); no open upstream issue covers it (open list checked 2026-12-23); recorded as upstream visual residual.",
         "UPSTREAM VISUAL RESIDUAL — label-less Separator center seam (#569 item 10): sg Separator(horizontal) always lays out two flex:1 1px rules with gap 10 and renders the optional label between them, so a label-less Separator paints two segments with a 10px gap at the center. Visible above the 订阅源 card in skills-addable (segments x 24..506 and 517..999 with a 10px gap; same in before and after). Upstream sg Separator rendering (keel separator.tsx is a DR); no Keel restyle and no submodule change; recorded as upstream visual residual.",
-        "MATRIX IDENTICAL-CELL EXEMPTION (#569 item 8): board-sync matrix route before/after pairs are byte-identical at 390/768/1024/1440 x light/dark (8 cells) because the fixture board transport exposes boardSyncStatus but not boardSyncSetEnabled, so canSwitchSync() is false and SyncEnabledSwitch does not render on /board/sync?fixture=1; the migrated sync row is evidenced by the board-sync-switch harness pair. workspace 768 light/dark before/after pairs are byte-identical because the migrated work-navigation search Input lives in the roster column, which the 768 workspace does not render (welcome-only at 390/768; roster at 1024/1440, and the 1024-dark workspace pair is the work-navigation representative). No visual row claims any identical matrix pair.",
-        "HARNESS DARK-ONLY EXEMPTION (#569 item 9): harness captures are recorded at theme=system (dark) because the packaged app locks its launch appearance to dark (web/nsh.json appearance=dark; web/src/ui/appearance.ts LAUNCH_APPEARANCE=dark) and the TUI harness open has no stored appearance in the web capture step. Light theme is covered by the matrix route light/dark pairs and the kit per-component light/dark cards; no light harness variants were captured in B2.",
+        "MATRIX IDENTICAL-CELL EXEMPTION (#569 item 8): board-sync matrix route before/after pairs are byte-identical at 390/768/1024/1440 x light/dark (8 cells) because the fixture board transport exposes boardSyncStatus but not boardSyncSetEnabled, so canSwitchSync() is false and SyncEnabledSwitch does not render on /board/sync?fixture=1; the migrated sync row is evidenced by the board-sync-switch harness pair. workspace 768 light/dark before/after pairs are byte-identical (2 cells) because the migrated work-navigation search Input lives in the roster column, which only the 768 workspace does not render (the 768 capture is welcome-only, 137 chars; the 390 capture does render the roster, 153 chars, and differs in 6/8 cells; roster at 1024/1440, and the 1024-dark workspace pair is the work-navigation representative). No visual row claims any identical matrix pair.",
+        "HARNESS LIGHT COVERAGE / DARK-ONLY EXEMPTION (#569 item 9; corrected by #593): the B2 harness capture passed `appearance:'light'` to nsh-testing `open()`, which ignores that option (OpenOptions exposes `colorScheme`, not `appearance`), so the historical B2 harness shots are dark (average luminance 0.0006..0.029). A harness follows a stored appearance only if its root calls restoreAppearance() (web/src/ui/appearance.ts reads keel:appearance; web/nsh.json appearance=dark is the launch default). LIGHT-COVERED (7 states, re-captured in this follow-up with colorScheme:'light' + storage {keel:appearance:'light'} from the historical B2 worktrees before 7bcdd846 / after 0776cde5 whose web/src equals code commit 700a0881, both pin sg-v1.11.1 fa024ff6; shots under shots/<phase>/light/; measured pixel luma 0.510..0.798 with 18.2..98.2% light pixels (luminance > 0.5), vs 0.0006..0.029 dark): login, provider-add, board-sync-switch, board-automation-switch, board-new-task, board-filter, board-needs. A login dark control (old `appearance:'light'` option only -> ignored, restoreAppearance falls back to LAUNCH_APPEARANCE dark, measured luma 0.042, 3.7% bright pixels at RGB>128 / 0.7% at luminance>0.5) proves the light luma assertion fails on the old code path. DARK-ONLY EXEMPTION (8 states; group/matrix/kit shots remain representative): form, choice, number-input, input-group, devices-add, skills-addable, storage-add, select-invalid — their harnesses mount without restoreAppearance() so sg tokens render dark even with colorScheme light; light theme for the form/control components is covered by the matrix route light/dark pairs and the kit per-component light/dark cards. These 7 light harness shots are historical re-captures from the historical B2 worktrees, not current-main/current-head captures.",
         "DEVICES-ADD ZH ENGLISH COPY (#569 item 12): root cause was settings-devices.harness.tsx calling setLocale(en) at module scope, which overrode the packaged capture's zh-CN launch locale (the product screen uses settings.devices.add.skipProbe = 跳过探测). Fixed in this follow-up: the harness follows the launch locale and the TUI test pins en itself (setLocale en + open locale/localeSettings en). The historical devices-add-1024-zh shot (and the historical capture assertion) stays English because shots are historical (not re-captured); the capture script now expects 跳过探测 for after.",
         "input-group/password-input stay retained/frozen pending the InputGroup evaluation (s3-b2-input-group-password-evaluation.md); no implementation change in B2.",
         "B2.14 lint exit gate adjusted per Owner decision: --root web/src/ui/kit clean 83 consumer files after select migrates; combobox.tsx opt-out remains as the single waiting exception; --root web clean 431 consumer files / only the 2 recorded open-intelligent hits.",
@@ -1311,18 +1447,19 @@ async function main() {
       followUp569: {
         issue: "#569 (S3 B2 follow-up P2s) + #575 B4.10b leftover, 2026-12-23",
         historicalVsRegenerated:
-          "captures and shots/ are HISTORICAL from the B2 capture at code commit 700a0881 (after build sha256 818a407c..., package files 83); report.json, coverage.json and report.html were REGENERATED with --reuse from those on-disk historical captures (no browser run, shots byte-identical). The report's codeCommit/baseCommit/diffBaseCommit remain the B2 capture commits; the follow-up code changes are outside the historical diff and listed here.",
+          "matrix/kit/harness captures and their shots/ are HISTORICAL from the B2 capture at code commit 700a0881 (after build sha256 818a407c..., package files 83); report.json, coverage.json and report.html were REGENERATED with --reuse from those on-disk historical captures (no browser run; shots byte-identical). #593 adds 14 HISTORICAL LIGHT RE-CAPTURE shots under shots/<phase>/light/ (7 states x before/after + 2 login dark controls) from the historical B2 worktrees (before 7bcdd846, after 0776cde5 with web/src equal to 700a0881; both pin sg-v1.11.1 fa024ff6) — not current-main/current-head captures. The report's codeCommit/baseCommit/diffBaseCommit remain the B2 capture commits; the follow-up code changes are outside the historical diff and listed here.",
         codeChanges: [
           "web/src/screens/composer-commands.tsx: boolean command Switch visible name 开/关 -> 启用 <field label> (behavior unchanged; pinned by commands-states.test.tsx role:switch[启用 dryRun]).",
           "web/src/screens/settings-devices.harness.tsx: removed module-scope setLocale(en); harness now follows launch locale (zh evidence capture renders 跳过探测; TUI tests pin en via openDevices). settings-devices.tui.test.tsx gained the zh-harness case; historical devices-add-1024-zh shot stays English (not re-captured).",
           "web/locales/zh-CN.json + en.json: removed 4 dead keys (board.newTask.needA11y, board.task.dialog.needA11y, board.sync.switch.onA11y, board.sync.switch.offA11y).",
-          "Removed unused height-helper imports: settings-credential.tsx (fieldHeight), books/bots.tsx (fieldHeight, fieldHeightProp), books/accounts.tsx, books/groups.tsx, board/page.tsx, board/task.tsx (fieldHeightProp).",
+          "Removed 7 unused height-helper imports (5 fieldHeightProp + 2 fieldHeight): settings-credential.tsx (fieldHeight), books/bots.tsx (fieldHeight, fieldHeightProp), books/accounts.tsx (fieldHeightProp), books/groups.tsx (fieldHeightProp), board/page.tsx (fieldHeightProp), board/task.tsx (fieldHeightProp).",
           "web/src/ui/kit/components/b2-forms.test.tsx + harness-b2-forms.tsx: committed tests pin Switch first divider (40 vs 41), Textarea rows height (rows*20+16; omitted = 4-row default 96), and Select invalid-only edge sentinel (destructive edge, no English Invalid); headless geometry case also run by CI web-extras.",
           "docs: design.md §3/§4/§5 and s3-b0-selector-a11y-touch.md/tasks.md B2.5 unified Switch a11y count to 9 sites / 8 custom (B0 table 10 tags / 7 files); design §3/§4/§5 synced to post-wrapper-removal a11y and #115/#118 current state; tasks.md B4.10b annotated non-vision fallback (fde2e #130).",
           ".github/workflows/ci.yml: web-extras runs b2-forms.test.tsx headless so the pixel geometry case is CI-enforced.",
+          "Evidence review #593: capture.mjs --light-harness re-captures 7 restoreAppearance harness states in light from the historical B2 worktrees (before 7bcdd846 / after 0776cde5 whose web/src equals 700a0881; sg-v1.11.1) with colorScheme:light + storage {keel:appearance:light}, plus a login dark control from the old ignored appearance option; pixel luma/light-pixel assertions prove light vs dark. 8 states stay dark-only with the honest reason. Residuals corrected: on-Switch contrast 1.09:1, workspace 390 has roster (only 768 welcome-only), item-5 split 5 fieldHeightProp + 2 fieldHeight.",
         ],
         evidenceContract:
-          "report.json/coverage.json/report.html rendered by capture.mjs --reuse; s3-evidence-template --check --base 7bcdd846 --head 700a0881 --coverage ... --dir ... validates the historical 71 changed files (UNCOVERED=0); the working tree is dirty with this PR's own edits, so the template's dirty-tree check refuses as it did for the B4 follow-up #584.",
+          "report.json/coverage.json/report.html rendered by capture.mjs --reuse (+ --light-harness for the 7 light harness states, #593); s3-evidence-template --check --base 7bcdd846 --head 700a0881 --coverage ... --dir ... validates the historical 71 changed files (UNCOVERED=0); run on the committed clean head it PASSes (reviewer verified PASS, 71 files, UNCOVERED=0; the only failing condition on a dirty worktree was the template's pre-commit dirty-tree refusal, same as B4 follow-up #584).",
       },
     },
   };

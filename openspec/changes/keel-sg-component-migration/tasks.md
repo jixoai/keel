@@ -379,9 +379,8 @@ in this change. Historical entries (B0/planning snapshots on `sg-v1.8.1`/
 - [x] B1.13 Evidence + review: script-generated before/after report per
   changed file at 390/768/1024/1440 × light/dark (+ TUI where reachable),
   changed-file coverage `UNCOVERED=0`, `sourceDirtyAtCapture` recorded; no
-  Keel style overrides; independent A/B/C + fresh vision PASS with P0/P1 zero
-  (recorded review was non-vision fallback — vision model unavailable, fde2e
-  #130); run all gates in `design.md` §7; commit/PR open for review (do not
+  Keel style overrides; independent A/B/C + non-vision fallback PASS (vision model unavailable,
+  fde2e #130), P0/P1 zero; run all gates in `design.md` §7; commit/PR open for review (do not
   merge).
 
 ## B2. Form components (subagent `s3-b2-forms`)
@@ -505,9 +504,8 @@ in this change. Historical entries (B0/planning snapshots on `sg-v1.8.1`/
   settings-general, devices/skills/storage harness states, board
   sync/automation switch rows and board sheets, and kit-select; upstream
   **#118** recorded as blocking residual for disabled visuals; independent
-  A/B/C + fresh vision PASS, P0/P1 zero on pinned sg apart from #118 upstream
-  residual (recorded review was non-vision fallback — vision model
-  unavailable, fde2e #130); all §7 gates; commit/PR open for review (no merge).
+  A/B/C + non-vision fallback PASS (vision model unavailable, fde2e #130),
+  P0/P1 zero on pinned sg apart from #118 upstream residual; all §7 gates; commit/PR open for review (no merge).
 
 ## B3. Navigation/layout components (subagent `s3-b3-navigation`)
 
