@@ -83,12 +83,11 @@ function Harness() {
       />
 
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-        <Status testID="status-success" label="在线" tone="success" />
-        <Status testID="status-primary" label="同步中" tone="primary" />
-        <Status testID="status-warning" label="降级" tone="warning" />
-        <Status testID="status-destructive" label="失败" tone="destructive" />
-        <Status testID="status-info" label="说明" tone="info" />
-        <Status testID="status-neutral" label="空闲" tone="neutral" />
+        <Status testID="status-ok" label="在线" tone="ok" detail="刚刚检查" />
+        <Status testID="status-busy" label="同步中" tone="busy" />
+        <Status testID="status-warn" label="降级" tone="warn" />
+        <Status testID="status-bad" label="失败" tone="bad" />
+        <Status testID="status-muted" label="空闲" tone="muted" />
         <Status testID="status-empty" label="" />
       </View>
     </View>

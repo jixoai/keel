@@ -70,25 +70,31 @@ test("TUI: PasswordInput types, toggles the eye and honors controlled visibility
   expect(app.value("id:password-invalid-field")).toBe("bad!");
 });
 
-test("TUI: Status renders a dot + word per tone through the status role", async () => {
+test("TUI: Status renders a decorative dot + label + detail through the status role (sg tones)", async () => {
   const app = await open("./harness-p1-coverage.tsx", { platform: "macos", reducedMotion: true });
   for (const [testID, label] of [
-    ["status-success", "在线"],
-    ["status-primary", "同步中"],
-    ["status-warning", "降级"],
-    ["status-destructive", "失败"],
-    ["status-info", "说明"],
-    ["status-neutral", "空闲"],
+    ["status-ok", "在线"],
+    ["status-busy", "同步中"],
+    ["status-warn", "降级"],
+    ["status-bad", "失败"],
+    ["status-muted", "空闲"],
   ]) {
     const node = app.accessibility(`id:${testID}`);
     expect(node?.role).toBe("status");
     expect(node?.label).toBe(label);
     expect(app.shows(`id:${testID}`)).toBe(true);
   }
-  expect(app.texts().join(",")).toContain("在线");
-  expect(app.texts().join(",")).toContain("空闲");
-  // The empty state is a dot-only mark: the TUI host renders no layout or
-  // accessibility node for a row with no text cell. Its "状态" accessible name
-  // is asserted by the packaged web evidence; the six labels above are the TUI
-  // proof for the tone set.
+  // sg details are a second quieter text beside the label; busy reports the
+  // live-region busy state to assistive technology.
+  expect(app.texts()).toContain("刚刚检查");
+  expect(app.accessibility("id:status-ok")?.busy).toBe(false);
+  expect(app.accessibility("id:status-busy")?.busy).toBe(true);
+  // The tone dot is decorative and hidden from assistive technology (it still
+  // lays out under the status testID as `${testID}-dot`).
+  expect(app.accessibility("id:status-ok-dot")).toBeNull();
+  expect(app.shows("id:status-ok-dot")).toBe(true);
+  // The empty state keeps the sg role/label contract (label is the name; no
+  // Keel "状态" fallback remains — alpha zero-compat).
+  expect(app.accessibility("id:status-empty")?.role).toBe("status");
+  expect(app.accessibility("id:status-empty")?.label ?? "").toBe("");
 });

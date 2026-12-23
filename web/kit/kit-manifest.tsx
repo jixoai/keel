@@ -233,12 +233,13 @@ export const KIT_MANIFEST: KitEntry[] = [
   {
     name: "Status",
     group: "base",
-    base: { label: "运行中", tone: "success" },
+    base: { label: "运行中", tone: "ok", detail: "刚刚检查" },
     states: [
       { id: "default" },
+      { id: "loading", props: { tone: "busy", label: "同步中" } },
       { id: "empty", props: { label: "" } },
     ],
-    note: "状态标记：圆点 + 单词，按 tone 着色；neutral 保持安静。",
+    note: "状态标记（sg Status）：装饰圆点 + 标签 + 可选 detail，role=status；ok/warn/bad/muted/busy。",
   },
   {
     name: "ButtonGroup",
