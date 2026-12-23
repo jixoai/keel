@@ -877,9 +877,6 @@ function AssistantHeader(props: { ordinal: number }) {
   );
 }
 
-/** A segment's settled span from the ledger, with the run's duration as the
- * fallback for the single-run turn (the segment was the run). */
-
 /** The first non-empty line of a segment — the preview a folded segment keeps. */
 function firstLineOf(text: string | undefined, max = 64): string {
   const line = (text ?? "")
