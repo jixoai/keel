@@ -36,6 +36,7 @@ import {
   overlayHeight,
   step,
   offset,} from "../../ui/kit";
+import { pageSurface } from "../page-surface";
 import { Icon } from "../../ui/icons";
 import { store } from "../../data/store";
 import { identityAccess } from "../../data/identity-access";
@@ -788,7 +789,10 @@ function RunLanes(props: { run: RunProjection }) {
                       top: childY() + offset.edge,
                       fontSize: typeScale.key,
                       color: refused() ? color.danger : color.mutedForeground,
-                      backgroundColor: color.background,
+                      // The label masks the connector behind it on the page
+                      // face: use the same card-face fill, not the window
+                      // background.
+                      ...pageSurface(),
                       paddingHorizontal: space.xxs,
                     }}
                   >
@@ -1104,7 +1108,9 @@ function RunInspector(props: { node: RunNode | undefined; width: number; onClose
         minHeight: 0,
         borderLeftWidth: 1,
         borderLeftColor: color.border,
-        backgroundColor: color.background,
+        // An inner column of the run page; no opaque page fill so the card
+        // face shows through (floating canvas audit), the left border is the
+        // boundary.
         flexDirection: "column",
       }}
     >
@@ -1578,7 +1584,9 @@ function RunMobileBar(props: { isRunning: boolean; runId: string; onInspector: (
         padding: space.md,
         borderTopWidth: 1,
         borderTopColor: color.border,
-        backgroundColor: color.background,
+        // A fixed bottom bar over the page: opaque, matched to the floating
+        // card's page face rather than the window background.
+        ...pageSurface(),
       }}
     >
       <Button

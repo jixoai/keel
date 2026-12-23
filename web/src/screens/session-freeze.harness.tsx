@@ -6,6 +6,7 @@ import { host, mount, View } from "nsh";
 import type { ConversationView, QueueItemView } from "../data/contract";
 import { setEffectivePermissions } from "../data/permissions";
 import { store } from "../data/store";
+import { color } from "../ui/kit";
 import { Conversation } from "./conversation";
 import { FreezeDialog } from "./session-freeze";
 import { SessionList } from "./session-list";
@@ -96,14 +97,14 @@ if (scenario() === "history-unfrozen") {
 function Harness() {
   if (scenario() === "list") {
     return (
-      <View style={{ flex: 1 }}>
+      <View style={{ flex: 1, backgroundColor: color.background }}>
         <SessionList onSelect={() => {}} activeId={SESSION} wide={true} />
         <FreezeDialog />
       </View>
     );
   }
   return (
-    <View style={{ flex: 1 }}>
+    <View style={{ flex: 1, backgroundColor: color.background }}>
       <Conversation wide={true} />
       <FreezeDialog />
     </View>

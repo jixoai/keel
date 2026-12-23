@@ -974,7 +974,7 @@ export function RealtimeSurface(props: { wide: boolean }): JSX.Element {
   const stripDetail = () => detail() || (blocker() ? BLOCKED_NOTE[blocker() as keyof typeof BLOCKED_NOTE] : "");
 
   return (
-    <View testID="realtime-surface" style={{ flex: 1, minHeight: 0, backgroundColor: color.background }}>
+    <View testID="realtime-surface" style={{ flex: 1, minHeight: 0 }}>
       {StatusStrip({
         phase: shownPhase(),
         detail: stripDetail(),

@@ -45,6 +45,7 @@ import {
   corners,
   overlay,
   touchTarget,} from "../../ui/kit";
+import { pageSurface } from "../page-surface";
 import { Icon, type IconName } from "../../ui/icons";
 import { store } from "../../data/store";
 import {
@@ -736,7 +737,9 @@ function GroupMatrix(props: { editable: boolean; builtin: boolean }) {
                 position: "sticky",
                 top: 0,
                 zIndex: zIndex.sticky,
-                backgroundColor: color.background,
+                // Opaque page face under the sticky row: matches the floating
+                // card surface it masks (not the darker window background).
+                ...pageSurface(),
               }}
             >
               <Icon name={domain().icon as IconName} size={14} tint={color.mutedForeground} />

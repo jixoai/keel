@@ -206,12 +206,15 @@ export function WorkspaceColumns(props: WorkspaceColumnsProps) {
     <View
       testID={props.testID ?? "workspace-content"}
       onLayout={(event) => shellWidthPx.set(event.bounds.size.width)}
+      // The route root sits directly under the shell's FilledContent: it is
+      // transparent so the floating card's surface and ambient light show
+      // through (floating canvas audit, design §4), while the columns keep
+      // their own surfaces.
       style={{
         flex: 1,
         minWidth: 0,
         minHeight: 0,
         flexDirection: "row",
-        backgroundColor: color.background,
       }}
     >
       <If
@@ -237,6 +240,9 @@ export function WorkspaceColumns(props: WorkspaceColumnsProps) {
                   commitSidebarWidth(event.size);
                 }}
                 style={{
+                  // The list column keeps its token fill and hairline: the
+                  // card clips it at the 18 pt corners and the ink stays AA
+                  // (floating canvas audit, design §3.4).
                   backgroundColor: color.sidebar,
                   borderRightWidth: 1,
                   borderColor: color.sidebarBorder,
@@ -264,7 +270,6 @@ export function WorkspaceColumns(props: WorkspaceColumnsProps) {
                   minWidth: 0,
                   minHeight: 0,
                   flexDirection: "column",
-                  backgroundColor: color.background,
                 }}
               >
                 {props.main}
@@ -287,6 +292,8 @@ export function WorkspaceColumns(props: WorkspaceColumnsProps) {
                   commitSidePaneWidth(next);
                 }}
                 style={{
+                  // The right status column keeps its token pane fill and
+                  // hairline (floating canvas audit, design §3.4).
                   backgroundColor: color.panel,
                   borderLeftWidth: 1,
                   borderColor: color.border,
@@ -324,7 +331,6 @@ export function WorkspaceColumns(props: WorkspaceColumnsProps) {
             minWidth: 0,
             minHeight: 0,
             flexDirection: "column",
-            backgroundColor: color.background,
           }}
         >
           {props.main}

@@ -560,7 +560,7 @@ export function SpeechSurface(props: {
   return (
     <View
       testID="speech-surface"
-      style={{ flex: 1, minHeight: 0, backgroundColor: color.background }}
+      style={{ flex: 1, minHeight: 0 }}
     >
       {/* Header: what the workbench is, one honest status badge, and the mode
           switch — which names itself 工作模式 so it cannot be mistaken for

@@ -679,7 +679,12 @@ function DeleteConfirm() {
  * the pages own their bounded height and internal scrolling. On `/settings`
  * the shell's secondary column is the settings groups (S2-B); the page owns
  * the section tabs and the content. The phone layout (≤767, forceMobile) hides
- * that column, so the same groups stay reachable in the content home. */
+ * that column, so the same groups stay reachable in the content home.
+ *
+ * `floatingCanvas` arms pinned sg's one-chrome + one-card canvas (issue #602):
+ * the chrome layer owns the opaque material, the page fills the 18 pt card, and
+ * the route roots that sit directly under the fill page are transparent so the
+ * card surface and ambient light show through. No other prop changes. */
 function ProductShell() {
   return (
     <If
@@ -698,6 +703,7 @@ function ProductShell() {
         toolbarLeading={singleColumn() && workspaceHeaderVisible() ? <WorkspaceBackAction /> : undefined}
         labels={shellLabels()}
         contentMode="fill"
+        floatingCanvas
         secondaryNav={
           appRoute() === "settings"
             ? settingsSecondaryNav(activeSettingsSection(), activeSettingsGroup(), openSettingsGroup)

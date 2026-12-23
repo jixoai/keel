@@ -277,12 +277,14 @@ export function KeelHarnessChatView(props: KeelHarnessChatViewProps) {
         if (Math.abs(next - measuredWidth()) < 0.5) return;
         measuredWidth.set(next);
       }}
+      // No page fill of its own: in the product workspace this mounts inside
+      // the floating card's transparent page (the card face shows through);
+      // a downstream embed host supplies its own surface at its wrapper.
       style={{
         flex: 1,
         minWidth: 0,
         minHeight: 0,
         flexDirection: "row",
-        backgroundColor: color.background,
       }}
     >
       <View style={{ flex: 1, minWidth: 0, minHeight: 0, flexDirection: "column" }}>

@@ -30,7 +30,10 @@ records/identity）MUST 继续以 `contentMode="fill"` 渲染在卡片内容列�
 #### Scenario: 390 对齐
 
 - **WHEN** 390 打开长会话
-- **THEN** header/viewport x 等于卡片内容 x、宽度等于卡片内容宽度；消息叶不越界
+- **THEN** `conversation-viewport` 的 x 与宽度等于浮层卡片内容（实测 x=8、w=374），
+  位于 `native-toolbar`（整窗 chrome 条）下沿之下；消息叶不越出卡片内容边界，无横向溢出
+  （实测 2026-12-23：header 是 NativeShell 的整窗工具条 x=0/w=390，卡片在 8 pt inset
+  之下，故以卡片内容坐标断言 viewport，不断言 header 等于卡片宽度）
 
 #### Scenario: 右侧栏打开
 

@@ -278,22 +278,35 @@ test("WEB: 1280 长会话——底部与上滚后的消息文字都不进入表�
   // conversation.tsx, so the messages under it stay reachable.
 }, 120_000);
 
-test("WEB: 390 长会话——视口与表头同宽对齐，无横向滚动、无表头叠字", async () => {
+test("WEB: 390 长会话——视口对齐浮层卡片内容，无横向滚动、无表头叠字", async () => {
   const view = await app(390);
   if (!(await browserTarget(view))) return;
   await openSession(view, "1000 条消息（压测）");
+  // Floating canvas (#602): the 390 shell is a mobile card inset 8 pt
+  // (x=8, w=374); the chrome bar spans the window above it. The conversation
+  // viewport aligns to the card content (x == card x, width == card width),
+  // not to the literal window width 390.
+  const card = view.layout("id:native-canvas");
+  expect(card).toBeDefined();
+  expect(Math.round(card!.x)).toBe(8);
+  expect(Math.round(card!.width)).toBe(374);
   const { header, viewport } = expectNoHeaderBleed(view, "390 bottom");
+  // The header is NativeShell's full-window chrome bar (the card sits below
+  // it by the 8 pt inset); the conversation clip box aligns to the card
+  // content, not to the literal window width 390.
   expect(header.x).toBe(0);
   expect(header.width).toBe(390);
-  expect(viewport.x).toBe(0);
-  expect(viewport.width).toBe(390);
+  expect(viewport.x).toBe(Math.round(card!.x));
+  expect(viewport.width).toBe(Math.round(card!.width));
+  expect(card!.y).toBeGreaterThanOrEqual(header.y + header.height);
   // P11-05: no horizontal overflow, and every visible message leaf stays in
-  // the viewport's width.
+  // the card content width.
+  const contentRight = Math.round(card!.x + card!.width);
   for (const text of messageTexts(view).slice(0, 6)) {
     const box = view.layout(`text:${text}`);
     if (!box || box.clipped) continue;
-    expect(box.x).toBeGreaterThanOrEqual(-1);
-    expect(right(box)).toBeLessThanOrEqual(391);
+    expect(box.x).toBeGreaterThanOrEqual(card!.x - 1);
+    expect(right(box)).toBeLessThanOrEqual(contentRight + 1);
   }
   await view.scroll("id:conversation-list", -300);
   await view.wait(500);
@@ -321,6 +334,39 @@ test("WEB: 1280 发布审批滚到底——可见的附件行不跨过表头下�
     "把 0.1.0 发布到生产环境，并附上截图。",
   ].filter((text) => view.texts().includes(text));
   expect(attachmentLeaves.length).toBeGreaterThanOrEqual(5);
+  // Floating card (#602): the card shrinks the viewport by the 12 pt inset and
+  // its bottom inset (24 px total), so the same bottom-aligned approval row
+  // now ends above the clip top (measured raw leaf y=26..50, viewport top 56 =
+  // card y). Scroll up until the attachment line straddles the clip edge again
+  // — the geometry this case exists to guard — then assert no visible pixel
+  // enters the header. The straddle is asserted so an empty set can never pass.
+  const viewport = view.layout("id:conversation-viewport");
+  expect(viewport).toBeDefined();
+  const firstBox = () => {
+    for (const text of attachmentLeaves) {
+      const box = view.layout(`text:${text}`);
+      if (box) return box;
+    }
+    return null;
+  };
+  const first = firstBox();
+  expect(first).not.toBeNull();
+  // Scroll in small steps until the first attachment leaf straddles the clip
+  // top (its top above the edge, its bottom below), the exact cut geometry
+  // this case guards. Bounded passes; a missing straddle fails below.
+  let straddling = false;
+  for (let pass = 0; pass < 40 && !straddling; pass += 1) {
+    const box = firstBox();
+    if (!box) break;
+    if (box.y < viewport!.y && bottom(box) > viewport!.y) {
+      straddling = true;
+      break;
+    }
+    const step = Math.max(1, Math.min(8, Math.round(viewport!.y - bottom(box)) + 4));
+    await view.scroll("id:conversation-list", -step);
+    await view.wait(120);
+  }
+  expect({ attachmentStraddlesClipTop: straddling }).toEqual({ attachmentStraddlesClipTop: true });
   expectNoHeaderBleed(view, "approval bottom", attachmentLeaves);
 }, 120_000);
 
@@ -522,13 +568,20 @@ test("WEB: 390 欢迎/输入区共用 20px gutter，项目 chip 满足 44px 触�
     await view.waitFor("id:session-list", { timeout: 30_000 });
   }
   await view.waitFor("id:session-row-demo-approval", { timeout: 30_000 });
+  // The 20 px gutter is page-local to the 8 pt-inset floating card: the card
+  // content spans x=8..382, so the row starts at 8 + 20 = 28 (±1 rounding)
+  // and ends inside the card's 20 px right gutter.
+  const card = view.layout("id:native-canvas");
+  expect(card).toBeDefined();
+  const cardLeft = Math.round(card!.x);
+  const cardRight = Math.round(card!.x + card!.width);
   const row = view.layout("id:session-row-demo-approval");
   const chip = view.layout("id:project-chip-685a2d53-1111-4111-8111-685a2d53685a >> nth=0");
   expect(row).toBeDefined();
   expect(chip).toBeDefined();
-  expect(row!.x).toBeGreaterThanOrEqual(19);
-  expect(row!.x).toBeLessThanOrEqual(22);
-  expect(row!.x + row!.width).toBeLessThanOrEqual(371);
+  expect(row!.x).toBeGreaterThanOrEqual(cardLeft + 19);
+  expect(row!.x).toBeLessThanOrEqual(cardLeft + 22);
+  expect(row!.x + row!.width).toBeLessThanOrEqual(cardRight - 19);
   expect(chip!.height).toBeGreaterThanOrEqual(44);
   await view.press("id:session-row-demo-empty");
   await view.waitFor("id:conversation-welcome", { timeout: 30_000 });
@@ -537,9 +590,9 @@ test("WEB: 390 欢迎/输入区共用 20px gutter，项目 chip 满足 44px 触�
   const suggestion = view.layout("id:conversation-welcome-suggestion-1");
   expect(composer).toBeDefined();
   expect(suggestion).toBeDefined();
-  expect(composer!.x).toBeGreaterThanOrEqual(19);
-  expect(composer!.x).toBeLessThanOrEqual(22);
-  expect(composer!.x + composer!.width).toBeLessThanOrEqual(371);
-  expect(suggestion!.x).toBeGreaterThanOrEqual(20);
-  expect(suggestion!.x + suggestion!.width).toBeLessThanOrEqual(371);
+  expect(composer!.x).toBeGreaterThanOrEqual(cardLeft + 19);
+  expect(composer!.x).toBeLessThanOrEqual(cardLeft + 22);
+  expect(composer!.x + composer!.width).toBeLessThanOrEqual(cardRight - 19);
+  expect(suggestion!.x).toBeGreaterThanOrEqual(cardLeft + 20);
+  expect(suggestion!.x + suggestion!.width).toBeLessThanOrEqual(cardRight - 19);
 }, 120_000);
