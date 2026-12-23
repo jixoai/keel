@@ -1,6 +1,6 @@
 # BrowserPort（浏览器自动化契约）
 
-> **状态。** 本仓库交付的是提供方无关的 BrowserPort v1 契约：封闭的命令/结果/错误词表、loopback wire 命令路由、单 profile 租约注册表、PostgreSQL 与 SQLite 上的持久 unknown_outcome journal、复用既有 `auth_events` 账本的审计行、进程内 mock adapter 与其导出的 conformance 套件，以及基于共享宿主执行器的模型侧 `browser` 产品扩展工具（`browser.use`）。**本次未交付：** BU adapter（change 任务 5.1/5.2，依赖本仓库之外现有的 loopback Omni bridge）与 journal 的 HTTP 读路由；journal 存储及其 caller/operator 服务方法已经存在，但挂载的 wire 路由只有 `POST /v1/browser-port/v1/commands`。未绑定真实 adapter 时，生产仍以 `adapter_unavailable` fail-closed。
+> **状态。** 本仓库交付的是提供方无关的 BrowserPort v1 契约：封闭的命令/结果/错误词表、loopback wire 命令路由、单 profile 租约注册表、PostgreSQL 与 SQLite 上的持久 unknown_outcome journal、复用既有 `auth_events` 账本的审计行、进程内 mock adapter 与其导出的 conformance 套件，以及基于共享宿主执行器的模型侧 `browser` 产品扩展工具（`browser.use`）。**本次未交付：** BU adapter（change 任务 5.1/5.2，依赖本仓库之外现有的 loopback Omni bridge）。journal 的 HTTP 读路由已接线：caller `GET /v1/browser-port/v1/journal/{journalId}` 与 operator `GET /v1/admin/browser-port/journal/{journalId}`。未绑定真实 adapter 时，生产仍以 `adapter_unavailable` fail-closed。
 
 BrowserPort 是 Keel 与一个浏览器 adapter 之间的契约。它不是浏览器引擎，不是新的模型原语，也不是队列。Keel 定义 wire、身份、租约、类型化结果、证据、journal 与审计边界；真正执行浏览的是 adapter。v1 的调用方是 loopback wire 上的可信 sidecar，以及自 `keel-model-browser-tool` 起的模型侧 `browser` 产品扩展工具（见 §10）。
 
@@ -126,7 +126,7 @@ HTTP 200，由 `outcome`/`error.code` 承载语义。错误词表是封闭的
 
 audience 在启动时从**唯一**一个在 `entry.env` 中同时声明 `KEEL_BROWSER_PORT_URL` 与 `KEEL_BROWSER_PORT_SECRET`、且恰好声明一个 `trusted_context` 工具的 sidecar 清单派生（`cmd/keel/browser_port.go:36`）。没有匹配清单时路由不武装（路径留在普通 session/bot-key 边界并 fail closed）；两个匹配清单或 trusted-tool 声明有歧义则启动失败。
 
-宿主在 `manager.Boot` **之前**生成 loopback wire URL 与 secret，因此声明方 sidecar 的第一个进程拿到的就是 handler 校验的同一个值（`cmd/keel/serve.go:3539`）。只声明一个名字的清单会在激活时失败，诊断里带出缺失的名字；两个名字都不声明的清单两个值都拿不到。boot 后 host-env consumer 会冻结到唯一 audience 插件，之后安装的插件无法取得 secret，除非重启并重新派生路由。
+宿主在 `manager.Boot` **之前**生成 loopback wire URL 与 secret，因此声明方 sidecar 的第一个进程拿到的就是 handler 校验的同一个值（`cmd/keel/serve.go:3541`）。只声明一个名字的清单会在激活时失败，诊断里带出缺失的名字；两个名字都不声明的清单两个值都拿不到。boot 后 host-env consumer 会冻结到唯一 audience 插件，之后安装的插件无法取得 secret，除非重启并重新派生路由。
 
 `accountRef` 与 `profileRef` 是不透明的：调用方插件从可信主体与自己的领域存储派生它们。Keel 从不解析，只绑定与比较。跨 tenant/account 出示的 ref 返回 `policy_denied`；外来租约返回 `policy_denied`/`lease_lost`。
 
@@ -195,7 +195,7 @@ audience 在启动时从**唯一**一个在 `entry.env` 中同时声明 `KEEL_BR
 
 表是 `browser_port_journal`，PostgreSQL 与 SQLite 语义一致（`internal/store/schema.sql:2075`）。数据库 CHECK 重复 unknown-only 规则。宿主写入 `purge_at = created_at + retention`；保留期默认 30 天，限定 7–90 天（`internal/browserport/journal.go:39`）。purge 按 tenant 与时间范围执行。对账更新同一行，绝不插入第二条命令行。
 
-读是宿主面，不是模型工具（`internal/browserport/journal.go:5`）：可信调用方只有在其校验过的 tenant/Bot/account/session/tool-call 绑定与存储行完全匹配时才能读；operator 按 tenant + `journalId` 或 tenant 时间范围读。服务方法已经存在；设计中的 journal HTTP 读路由（`GET /v1/browser-port/v1/journal/{journalId}` 与管理路由）**在本构建中尚未接线**。当前只挂载了命令路由。
+读是宿主面，不是模型工具（`internal/browserport/journal.go:5`）：可信调用方只有在其校验过的 tenant/Bot/account/session/tool-call 绑定与存储行完全匹配时才能读；operator 按 tenant + `journalId` 或 tenant 时间范围读。caller 路由是 `GET /v1/browser-port/v1/journal/{journalId}`，走同一 loopback edge-bypass 面（同一每进程 secret + `X-Keel-Invocation` 头携带的宿主签名 `keel.invocation` 信封，`internal/browserport/journal_http.go:30`）；operator 路由是 `GET /v1/admin/browser-port/journal/{journalId}`，走宿主 admin 面（operator 凭证 `KEEL_ADMIN_KEY`，tenant 取自 `X-Tenant-ID` 或 `?tenantId=`）。
 
 ### 6.2 审计
 
@@ -217,7 +217,7 @@ audience 在启动时从**唯一**一个在 `entry.env` 中同时声明 `KEEL_BR
 
 `internal/browserport/browserporttest` 中导出的套件只驱动公开契约（`internal/browserport/browserporttest/conformance.go:49`）；任何真实 adapter 在绑定前都必须通过它。用例覆盖封闭命令集、跨账号拒绝、租约争用/TTL/重启、人类 resume、timeout/cancel/unknown、证据哈希与脱敏、screenshot/download 字段、凭据缺席，以及不含 Omni 名称的不透明引用 Lens 流程。
 
-mock 是显式的开发/测试开关（`KEEL_BROWSER_PORT_MOCK`），永远不是生产默认。生产绑定 fail-closed port，在真实 adapter 于装配时替换之前，每个命令都返回 `adapter_unavailable`（`cmd/keel/browser_port.go:195`）；有效的 secret 与信封绝不可能在真实部署中产生 mock 成功。
+mock 是显式的开发/测试开关（`KEEL_BROWSER_PORT_MOCK`），永远不是生产默认。生产绑定 fail-closed port，在真实 adapter 于装配时替换之前，每个命令都返回 `adapter_unavailable`（`cmd/keel/browser_port.go:207`）；有效的 secret 与信封绝不可能在真实部署中产生 mock 成功。
 
 ## 8. 静态 adapter 装配
 
@@ -230,7 +230,7 @@ mock 是显式的开发/测试开关（`KEEL_BROWSER_PORT_MOCK`），永远不�
 - **离线工作队列与平台/选择器漂移检测属于 Lens Core。** Keel v1 不对浏览器动作排队，也不检测平台变更。它提供 Lens 构建其上的信号：持久 `unknown_outcome` journal、`retryAfterMs`、证据哈希与 `lease_lost`。这是对 Lens issue #4 的有意处置，不是遗漏。
 - **每个 profile 一个活跃租约，没有持久会话。** 并发多租约与跨 adapter 重启的浏览器会话是非目标。
 - **BU adapter 是后续工作。** 任务 5.1/5.2（把现有 loopback Omni bridge 映射到 BrowserPort，并把 Omni 命令名/profile id/错误保持为 adapter 内部）**不在本 change 交付**。bridge 实现位于本仓库之外。契约不暴露 Omni 名称，adapter 必须通过同一 conformance 套件；在它绑定之前，生产保持 fail-closed。
-- **Journal HTTP 读路由尚未接线。** 存储、caller/operator 读、对账与 purge 服务方法已交付；当前只挂载命令 wire 路由。
+- **Journal HTTP 读路由已接线。** caller `GET /v1/browser-port/v1/journal/{journalId}`（同一 loopback secret + `X-Keel-Invocation` 信封）与 operator `GET /v1/admin/browser-port/journal/{journalId}`（operator 凭证 + tenant）返回标识符/哈希条目；对账与 purge 仍是服务方法，任何路由都不暴露证据字节。
 - **设计中的随租约 `requestId` 回放缓存尚未实现。** `requestId` 目前只关联审计与 journal 行；有副作用的重复请求仍是一条新命令。
 
 ## 10. 模型侧 `browser` 工具

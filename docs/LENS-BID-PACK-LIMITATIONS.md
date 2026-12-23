@@ -49,7 +49,7 @@ adapter 为后续工作，当前生产 fail-closed」。
 | 项目 | 结论 | 说明 |
 | --- | --- | --- |
 | 证据字节持久化 | **不持久化** | 证据字节是 adapter 本地、租约范围；v1 没有 wire 读路由，租约结束后 ref 解析为 `not_found`。持久产物是有界内联证据 + SHA-256 哈希。 |
-| Journal 读取 | **HTTP 路由未接线** | `browser_port_journal` 表与 caller/operator/reconcile/purge 服务方法已交付；当前只挂载 `POST /v1/browser-port/v1/commands`。在路由接线前不能通过 HTTP 读取 journal。 |
+| Journal 读取 | **已接线（受限于身份绑定）** | caller：`GET /v1/browser-port/v1/journal/{journalId}`（同 loopback secret + `X-Keel-Invocation` 信封，绑定不匹配一律 `not_found`）；operator：`GET /v1/admin/browser-port/journal/{journalId}`（admin 凭证 + tenant）。 |
 | Journal 内容 | 仅 `unknown_outcome` | 只存身份、命令、结果、phase/attempted、租约、证据哈希与时间戳；没有页面正文、表单值、blob ref、cookie 或凭据列。 |
 | Journal 保留期 | 默认 30 天，7–90 天可配 | 按 tenant + 时间 purge；对账更新同一行，不新增命令行。 |
 | 审计 | 复用 `auth_events` | 每个命令/租约/journal 操作一行（含失败尝试）；审计写失败会扣住结果（`adapter_unavailable`），不会未审计就返回成功。 |
@@ -85,8 +85,8 @@ adapter 为后续工作，当前生产 fail-closed」。
 - 「支持 CA 证书 / USB key」或「即将支持」——当前是显式非目标。
 - 「Keel 提供离线队列 / 平台变更检测」——属于 Lens Core。
 - 「BU adapter 已交付」——任务 5.1/5.2 仍 open，且依赖仓库外 loopback Omni bridge。
-- 「证据可长期回放 / 可通过 HTTP 读取」——证据字节 adapter 本地、租约范围；journal HTTP
-  读路由未接线。
+- 「证据可长期回放 / 可通过 HTTP 读取」——证据字节 adapter 本地、租约范围；journal 有
+  caller/operator HTTP 读路由，但其中只有哈希与元数据，没有证据字节。
 - 「自动重试有副作用命令」——`unknown_outcome` 是自动化终态。
 - 「一个账号可以有多个并发 profile 租约」——同一 profile 同时最多一个活跃租约。
 - 「requestId 保证幂等」——随租约幂等缓存未实现。

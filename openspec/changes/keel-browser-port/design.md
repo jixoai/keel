@@ -30,7 +30,8 @@ tool-call id from the verified envelope. There is no anonymous access, no human 
 bot-key substitute and no CSRF on this route. Evidence bytes stay adapter-local in v1 and
 have no wire read route; the result carries inline bounded evidence plus refs/hashes, and a
 ref resolves as `not_found` after its lease ends. The caller journal read route is `GET /v1/browser-port/v1/journal/{journalId}` with the same
-edge-bypass secret and trusted caller binding. Operators read the journal through the host
+edge-bypass secret and trusted caller binding; a GET has no body, so its envelope travels
+in the `X-Keel-Invocation` header. Operators read the journal through the host
 admin surface (`GET /v1/admin/browser-port/journal/{journalId}`), not through the sidecar
 secret.
 
@@ -286,11 +287,13 @@ enforced by this contract.
 - Journal reads are host surfaces, not a model tool. A trusted caller reads by
   `journalId` only when its verified tenant/Bot/account/session/tool-call binding matches
   every stored identity field; an operator reads by tenant + `journalId` or a tenant time
-  range. The journal HTTP routes remain open (the 1.3 edge route currently covers
-  `POST /v1/browser-port/v1/commands`); task 3.3 delivers the store and service those
-  routes will call. Every journal operation (record, caller/operator read, list,
-  reconcile, purge) is itself audited by task 3.5 and refuses to complete when its audit
-  row cannot be written.
+  range. The caller route `GET /v1/browser-port/v1/journal/{journalId}` is mounted on the
+  same edge-bypass surface (the command route is `POST /v1/browser-port/v1/commands`); a
+  GET has no body, so its `keel.invocation` envelope travels in the `X-Keel-Invocation`
+  header. The operator route `GET /v1/admin/browser-port/journal/{journalId}` is a
+  mode-operator admin route with tenant scoping. Every journal operation (record,
+  caller/operator read, list, reconcile, purge) is itself audited by task 3.5 and refuses
+  to complete when its audit row cannot be written.
 - Host audit reuses the existing `auth_events` ledger; there is no parallel browser-port
   log table. It records one terminal row per wire command/control operation
   (`browser_port.command`, including `resume`, `release` and `close`), one row per lease

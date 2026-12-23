@@ -516,8 +516,11 @@ type Config struct {
 	// every save). The host binds it to the assembled plugin/tool surface, so an
 	// uninstalled plugin stops validating new saves without a restart.
 	ToolExists func(toolID string) bool
-	Logger     *slog.Logger
-	MaxBody    int64
+	// BrowserPortJournal is the operator journal read seam behind
+	// GET /v1/admin/browser-port/journal/{journalId}. Nil answers 503.
+	BrowserPortJournal BrowserPortJournalReader
+	Logger             *slog.Logger
+	MaxBody            int64
 }
 
 // Server is the HarnessAPI HTTP handler. Mount it on the runtime's mux under

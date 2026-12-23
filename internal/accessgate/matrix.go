@@ -195,6 +195,9 @@ var rules = []Rule{
 	// The legacy tenant provisioning API accepts KEEL_ADMIN_KEY or a
 	// super-admin principal; the handler enforces it (A4.2b deletes the route).
 	route(http.MethodPost, "/v1/admin/tenants", ModeOperator, ""),
+	// Operator journal read (keel-browser-port): the handler enforces the same
+	// operator credential as /v1/admin/tenants and scopes by tenant.
+	route(http.MethodGet, "/v1/admin/browser-port/journal/{journalId}", ModeOperator, ""),
 
 	// --- storage topology (change keel-storage-mounts) ----------------------
 	// The mount topology is deployment infrastructure, not a tenant surface:

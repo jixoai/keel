@@ -46,6 +46,7 @@ func TestAdminAndOperatorSurfacesAreExplicit(t *testing.T) {
 		{"POST", "/v1/tenants"},
 		{"GET", "/v1/tenants/00000000-0000-0000-0000-000000000000/config"},
 		{"POST", "/v1/admin/tenants"},
+		{"GET", "/v1/admin/browser-port/journal/bpj_0123456789abcdef"},
 	} {
 		match, ok := accessgate.Match(probe.method, probe.path)
 		if !ok {

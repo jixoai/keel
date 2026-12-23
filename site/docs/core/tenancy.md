@@ -63,12 +63,12 @@ a blob really releases quota (`internal/quota/edge.go:24`). Placement details ar
 Tenant-wide operations are operator operations, and there is no tenant-wide API credential: human
 accounts log in with passwords and Bots use bot-bound `keel_bot_…` keys
 (`internal/harnessapi/tenancy.go:7`). Provisioning requires the deployment's operator key as a
-Bearer header (`internal/harnessapi/tenancy.go:158`, `docs/HOST.md:184`).
+Bearer header (`internal/harnessapi/tenancy.go:159`, `docs/HOST.md:184`).
 
 | Method / path | Purpose | Notes |
 |---|---|---|
 | `POST /v1/admin/tenants` | create a tenant and seed its built-in permission groups | `201`; idempotent by id (`internal/harnessapi/tenancy.go:58`) |
-| `GET /v1/quota` | the tenant's own limits and current usage | `streams`, `bytesPerSec`, `storageBytes`; counts only, no price (`internal/harnessapi/tenancy.go:141`) |
+| `GET /v1/quota` | the tenant's own limits and current usage | `streams`, `bytesPerSec`, `storageBytes`; counts only, no price (`internal/harnessapi/tenancy.go:142`) |
 | `GET /v1/auth/whoami` | resolved tenant, account, Bot and permission set | what the presented credential actually is (`internal/harnessapi/tenancy.go:56`) |
 | `PUT /v1/tenants/{id}/config` | replace the tenant configuration document | body is the document; `400` invalid, `413` too large, `404` unknown tenant (`docs/HOST.md:190`) |
 | `GET /v1/tenants/{id}/config` | `{tenantId, revision, config}` | `config_revision` is the change identity |

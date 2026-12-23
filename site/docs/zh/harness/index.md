@@ -57,9 +57,9 @@ keel serve（单进程）
 ├─ HTTP 边缘            /v1/tenants, /v1/sessions/{id}/input, /v1/sessions/{id}/events[/stream],
 │                       /v1/files, /v1/runtime/{drain,status}      internal/httpapi/server.go:274
 ├─ 产品 API（Harness API）
-│   ├─ 能力发现         GET /v1/capabilities                        internal/harnessapi/api.go:877
+│   ├─ 能力发现         GET /v1/capabilities                        internal/harnessapi/api.go:880
 │   ├─ 会话             GET /v1/sessions, POST …/{id}/stop         internal/harnessapi/stops.go
-│   ├─ 审批             GET/POST /v1/sessions/{id}/decisions[/…]    internal/harnessapi/api.go:642
+│   ├─ 审批             GET/POST /v1/sessions/{id}/decisions[/…]    internal/harnessapi/api.go:645
 │   ├─ 任务             POST/PATCH /v1/sessions/{id}/tasks[/…]      internal/harnessapi/task_write.go:100
 │   ├─ 插件             GET /v1/plugins, POST …/install|{id}/enable|disable|uninstall|update,
 │   │                   GET …/audit, POST /v1/plugin-approvals/{id} internal/harnessapi/plugins.go:56
@@ -141,7 +141,7 @@ keel serve（单进程）
 | 审批/问句（decision 原语） | 已实现 | [审批与问句](/zh/harness/approvals-and-questions) |
 | 进程内声明式插件（`harnessext.Plugin`） | 已实现 | [插件宿主](/zh/harness/plugins/) |
 | MCP Apps 宿主（目录/沙箱/桥/events/era） | 已实现（P1–P5；P6 验收进行中） | [MCP Apps](/zh/harness/mcp-apps) |
-| BrowserPort v1（契约、loopback wire、租约、journal/审计、mock、模型侧 `browser` 工具） | 已实现（模型工具受 `browser.use` 门控，无真实 adapter 时 fail-closed）；BU adapter（5.1/5.2）与 journal HTTP 读路由为 Deferred | [BrowserPort](/zh/harness/browser-port) |
+| BrowserPort v1（契约、loopback wire、租约、journal/审计、mock、模型侧 `browser` 工具） | 已实现（模型工具受 `browser.use` 门控，无真实 adapter 时 fail-closed）；BU adapter（5.1/5.2）为 Deferred | [BrowserPort](/zh/harness/browser-port) |
 | `plugin.yaml` 包、安装/生命周期 API、sidecar 与 webview kind | 已实现；`agent_backend` sidecar 为 Deferred | [清单](/zh/harness/plugins/manifest)、[三种 kind](/zh/harness/plugins/kinds)、[生命周期](/zh/harness/plugins/lifecycle) |
 | 插件权限与审计端点 | 部分实现：工具与 sidecar 环境已强制；`net`/`secrets` gate 未路由；`fs` 仅声明 | [权限](/zh/harness/plugins/permissions) |
 | 插件 UI 桥（`keel.plugin.*`）、`/plugins/<id>/` 托管 | 已实现（后端 + 客户端打开路径）；客户端安装/更新卡未接线 | [插件 UI](/zh/harness/plugins/ui) |

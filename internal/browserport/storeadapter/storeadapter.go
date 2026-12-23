@@ -203,6 +203,12 @@ func contractError(err error) error {
 		return nil
 	case errors.Is(err, store.ErrBrowserPortJournalNotFound):
 		return browserport.ErrJournalNotFound
+	// SQLite has no shared catalog: an operator reading a tenant that was never
+	// created hits ErrNoTenant while PostgreSQL's row query simply finds no row.
+	// Both dialects answer the same not_found instead of a 503 for a foreign
+	// tenant.
+	case errors.Is(err, store.ErrNoTenant):
+		return browserport.ErrJournalNotFound
 	case errors.Is(err, store.ErrBrowserPortJournalExists):
 		return browserport.ErrJournalExists
 	case errors.Is(err, store.ErrBrowserPortJournalReconciled):

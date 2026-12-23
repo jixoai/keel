@@ -1,7 +1,8 @@
 # Lens × Keel BrowserPort 集成说明
 
-> 状态：Keel 侧 BrowserPort v1 契约、loopback wire、单 profile 租约、unknown_outcome
-> journal、审计与 in-process mock 已交付（change `keel-browser-port`，任务 1.x–4.x）。
+> 状态：Keel 侧 BrowserPort v1 契约、loopback wire、journal HTTP 读路由、单 profile 租约、
+> unknown_outcome journal、审计与 in-process mock 已交付（change `keel-browser-port`，
+> 任务 1.x–4.x 及 journal 路由）。
 > **BU adapter（任务 5.1/5.2）尚未交付**：它依赖本仓库之外现有的 loopback Omni bridge，
 > 本说明只记录边界，不声称 adapter 可用。Lens 领域内的账号/profile 规则、离线队列与
 > 平台变更检测由 Lens 拥有（issue #4 处置见 §7）。
@@ -24,7 +25,7 @@
 | `auth_events` 审计行（command/lease/journal） | 已交付 | Keel |
 | in-process mock + 导出 conformance 套件 | 已交付 | Keel |
 | BU adapter（Omni bridge 映射） | **未交付**（任务 5.1/5.2 open） | Keel 后续 + 仓库外 bridge |
-| journal HTTP 读路由 | **未接线**（服务方法已交付） | Keel 后续 |
+| journal HTTP 读路由（caller + operator） | 已交付（`GET /v1/browser-port/v1/journal/{journalId}` / `GET /v1/admin/browser-port/journal/{journalId}`） | Keel |
 | 账号/profile 归属与「一账号一 profile」 | Lens 领域规则 | Lens |
 | 离线工作队列、平台/选择器变更检测 | Lens Core | Lens |
 | bid pack（含 CA/USB 限制声明） | Lens 交付物 | Lens |
@@ -219,10 +220,12 @@ Issue #4 的剩余两项（离线队列、平台变更检测）是**有意的范
 
 ## 10. 当前实现边界
 
-1. **Journal HTTP 读路由未接线。** `browser_port_journal` 表、`Journal` 服务的
-   caller/operator 读、reconcile、purge 方法已交付；当前挂载的 wire 路由只有
-   `POST /v1/browser-port/v1/commands`。在路由接线前，Lens 不能通过 HTTP 读取 journal；
-   只能依赖结果里的 `journalId` 与宿主服务层。
+1. **Journal HTTP 读路由已接线。** caller 用 `GET /v1/browser-port/v1/journal/{journalId}`
+   （同一 loopback secret + 请求头 `X-Keel-Invocation` 携带宿主签名 `keel.invocation` 信封；
+   只有校验过的 tenant/Bot/account/session/tool-call 五项绑定与存储行完全匹配才返回，否则
+   一律 `not_found`）；operator 用 `GET /v1/admin/browser-port/journal/{journalId}`
+   （`KEEL_ADMIN_KEY` + tenant `X-Tenant-ID` 或 `?tenantId=`）。两者只返回标识符与哈希，
+   不返回页面正文、表单值、cookie 或凭据。
 2. **`requestId` 幂等缓存未实现。** 当前是关联键，不是去重保证。
 3. **模型侧 `browser` 工具是宿主产品扩展，不是 sidecar。** 模型不能直接触达 wire（它需要
    每进程 secret 与可信信封）；模型可调用宿主注册的产品扩展工具 `browser`（`browser.use`，
