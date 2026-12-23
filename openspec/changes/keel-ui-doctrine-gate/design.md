@@ -1,6 +1,7 @@
 # Design: keel-ui-doctrine-gate
 
-> Issue #609. Base `origin/main` @ `c903cb240`; fde2e truth @ `8def71331`.
+> Issue #609. PR base `origin/main` @ `fa8cca5db` (branch parent/head base
+> `c903cb240`); fde2e truth @ `8def71331`.
 > The inventory (§2) is generated from `node scripts/ui-doctrine-lint.mjs --web web
 > --json` / `scripts/ui-doctrine-baseline.json`, not hand-counted.
 
@@ -15,14 +16,14 @@ rewritten against Keel's syntax:
 
 | fde2e rule | Keel rule | Keel form checked |
 |---|---|---|
-| `no-sparkles-icon` | `no-sparkles-icon` | `icon`/`name` `: "sparkles"`, `icon="sparkles"`, `<Sparkles/>`, wand names |
+| `no-sparkles-icon` | `no-sparkles-icon` | `icon`/`name` `: "sparkles"` or template `` {`sparkles`} ``, `icon="sparkles"`, `<Sparkles/>`, wand names |
 | `no-flashing-dot` | `no-flashing-dot` | `animationName: "pulse"/"bounce"/"ping"` on a style object whose `width`/`height` are equal and whose `borderRadius` is half / `pill` / `50%` (a pulsing rounded rect or the streaming caret is not a dot) |
-| `no-colored-left-border` | `no-colored-left-border` | inline `borderLeftColor` with a non-neutral `color.*` token or raw colour (hairlines `color.border`/`headerBorder`/`sidebarBorder`/`popoverEdge`/`fieldEdge`/`glass*` pass); CSS `border-left` colour; `transparent` passes |
+| `no-colored-left-border` | `no-colored-left-border` | inline `borderLeftColor` with a non-neutral `color.*` token or raw colour, or the RN shorthand `borderLeftWidth` + `borderColor` in one style object (hairlines `color.border`/`headerBorder`/`sidebarBorder`/`popoverEdge`/`fieldEdge`/`glass*` pass); CSS `border-left` colour; `transparent` passes |
 | `no-zero-padded-number` | `no-zero-padded-number` | `num="01"`, `num="04 / 02"`, `` num={`03 / …`} ``, JSX text `>01<`, locale values `NN / …` |
 | `no-eyebrow-uppercase` | `no-eyebrow-uppercase` | `textTransform: "uppercase"`, CSS `text-transform: uppercase` |
-| `no-middot-separator` | `no-middot-separator` | JS string/template literals with ` · ` or ` | `, JSX text nodes with ` · `, locale JSON values with ` · ` / ` | ` |
+| `no-middot-separator` | `no-middot-separator` | JS string / nested / multiline template literals with ` · ` or ` | `, raw JSX text incl. expression joins (`{a} · {b}`, `{a} · text`, standalone `·` Text) and locale JSON values |
 | `no-mono-in-menu-item` | `no-mono-in-menu-item` | `fontFamily: font.mono` inside a `<MenuItem>`/`<DropdownMenuItem>`/`<ListboxItem>`/`<SelectItem>`/`<CommandItem>`/`<ContextMenuItem>`/`<MenuAction>` JSX row |
-| `no-generic-submit-button` | `no-generic-submit-button` | `<Button>` `label`/children literal `提交/确定/确认/Submit/OK/Confirm`, or `t("key")` resolving to one in the bundled locales |
+| `no-generic-submit-button` | `no-generic-submit-button` | `<Button>` `label`/children literal/template `提交/确定/确认/Submit/OK/Confirm`, or `t("key")` resolving to one in the bundled locales |
 | `no-selected-weight-change` | `no-selected-weight-change` | `fontWeight: <cond with active/selected/current/chosen> ? …` or a selected-state `{ … fontWeight: … }` branch |
 | `no-decorative-gradient` (doctrine §2 glow/gradient) | `no-decorative-gradient` | `backgroundImage: …gradient(…)` except a scroll-fade mask (`pointerEvents: "none"` + fully transparent stop) and the Solid Glass material token module |
 | `no-nested-modal` | `no-nested-modal` | a modal element (Dialog/AlertDialog/Sheet/Drawer/Modal/ConfirmDialog) with any modal ancestor in the parsed JSX tree (not a lexical stack: a modal in a `footer` prop is a child) |
@@ -39,24 +40,32 @@ Two fde2e rules have no static Keel form and are documented, not invented:
   rows carry no font slot (`dropdown-menu.tsx` / `command.tsx` map `icon` only),
   so mono cannot be passed through the data API; the JSX row form is checked.
 
-fde2e's `|` branch is matched only for string literals and locale values; JSX
-text matches a real `·` join (a template `${…}` or a TS union inside a `>` … `<`
-run is code, not visible text — the JSX regex reads a string-masked copy that
-keeps `·`).
+`no-middot-separator` reads visible text, not code: a string scanner with
+`${}` nesting reads nested/multiline templates whole and records their static
+text segments (a nested literal inside an expression is its own literal); the
+same pass blanks strings/templates/regex/comments into a mask, and any raw `·`
+left outside them is JSX text (`{a} · {b}`, `待审批 · {n}`, `<Text>·</Text>`) —
+one finding per line. A bare `|` machine join (`a|b`, `a|b|c` key encoding, a
+template `${x}|${y}`) is not a join; a glued name (`Alpha·Beta`, `path·with`)
+is not a join; a TOML/config snippet's comment (`profile = "cluster" # single
+| cluster`) is exempt. The first rule revision missed JSX-expression joins,
+standalone `·` Text and multiline/nested templates; that is why the baseline
+increased from 546 to 588 (+56 added, -14 removed, net +42; see §D3).
 
 ## §D1 Scan surface (and why each exclusion)
 
 - **Included**: `web/src/**` + `web/kit/**` `.tsx`/`.ts`/`.css`, `web/App.tsx`,
   and the two bundled product locale files `web/locales/{zh-CN,en}.json`.
-  The scanner reports `scannedFiles: 265` (263 TS/TSX + 2 locales).
+  The scanner reports `scannedFiles: 264` (262 TS/TSX + 2 locales).
 - **Excluded** (predicate `isProductSurface`):
   - tests/specs/fixtures: `*.test.*`, `*.spec.*`, `*.fixture.*`, `*.harness.*`,
     `harness.tsx` / `harness-*.tsx`, `*Harness.tsx`, `-harness.tsx`,
     `fixtures/**`, `web/src/data/fixture*.ts`, `*-fixture.ts` — not shipped.
   - evidence/preview hosts: `web/Evidence*.tsx`, `web/evidence-*.tsx`,
     `web/evidence/**`, `web/evidence-nav/**`, `web/BoardStates.tsx`,
-    `web/preview-app.tsx`, `web/realtime-harness.tsx`, `web/speech-harness.tsx`
-    — screenshot roots only.
+    `web/preview-app.tsx`, `web/realtime-harness.tsx`, `web/speech-harness.tsx`,
+    and `web/src/screens/evidence-chrome.ts` (harness-only seed, imported only by
+    `.harness.tsx` roots; "Not part of a product launch") — screenshot roots only.
   - `web/kit/preview/**`, `web/kit/ComponentsPreview.tsx`, `web/kit/App.tsx`,
     `web/kit/*.generated.*` — the review canvas/preview harness, not product
     chrome. `web/kit/KitGallery.tsx` and `web/kit/kit-manifest.tsx` **are**
@@ -78,7 +87,7 @@ built-in plugin (`keel.open-intelligent`, registered in
 - `catalog/**` = Keel-owned product route (`keel-ui.route` chunk rendered at the
   Plugins screen, with a TUI reduced view) — **product surface**, scanned. It
   is not a separate experimental page: it is reachable from the product's
-  Plugins route and ships in every web/native/TUI build. Its 14 middot hits,
+  Plugins route and ships in every web/native/TUI build. Its 15 middot hits,
   3 sparkles hits, 1 gradient and 1 selected-weight hit below are therefore
   real product-UI violations (not demo-only noise); the sparkles/gradient sit in
   the catalog's header/brand tile, which is a catalog page, not the Keel brand.
@@ -96,19 +105,31 @@ built-in plugin (`keel.open-intelligent`, registered in
 3. **Provider display names** (`web/src/data/provider-presets.ts:157/187`,
    `provider-logos.ts:95/103`: `Moonshot · Kimi`, `Zhipu · GLM`): a proper brand
    name containing `·`, not a UI separator; file+rule+match allowlisted.
-4. **Neutral left border** (`color.border` hairlines) passes `no-colored-left-border`;
+4. **DAG edge stroke** (`web/src/screens/books/run.tsx:779`, run topology
+   diagram): `borderLeftWidth` + `borderStyle: "dashed"` + `borderColor: ink()`
+   is the vertical connector between run nodes; the colour encodes the edge
+   kind (danger refused / muted invoke / border default), not a card accent bar.
+   File+rule+match (`ink()`) allowlisted with that reason.
+5. **Config-snippet comment** (`web/src/data/storage-admin.ts:509`, TOML
+   `'profile = "cluster" # single | cluster'`): the `|` is a comment note in a
+   copyable config literal, not a UI label join. Exempt in the literal scanner
+   by the config-comment shape (`key = value ... # ... | ...`); removed from the
+   baseline.
+6. **Neutral left border** (`color.border` hairlines) passes `no-colored-left-border`;
    only non-neutral tokens (`color.primary`, `color.foreground` as an active
-   accent) fail. The two baseline hits are `books/records.tsx:608` (`3px
-   color.primary` selected-row accent) and `books/common.tsx:562` (2px
+   accent, raw colours) fail — including the old RN shorthand
+   `borderLeftWidth` + `borderStyle` + `borderColor` inside one style object.
+   The two baseline hits are `books/records.tsx:608` (`3px color.primary`
+   selected-row accent) and `books/common.tsx:562` (2px
    `active() ? color.foreground : "transparent"` row accent).
-5. **Row inline marker** `ui-doctrine: allow-<rule> <reason>` (line or line
+7. **Row inline marker** `ui-doctrine: allow-<rule> <reason>` (line or line
    above) exempts a single finding; a marker without a reason is its own
    `exemption-without-reason` failure. Same contract as `ui-alignment`.
 
 ## §D3 Baseline ratchet
 
 `scripts/ui-doctrine-baseline.json` lists `{file, rule, fingerprint, line,
-message}` for the current 546 hits. `fingerprint = rule|file|sha1(normalized
+message}` for the current 588 hits. `fingerprint = rule|file|sha1(normalized
 detail)[0..12]` — **no line number**, so moving/rewrapping code keeps the entry;
 identical details in one file get a `-2`, `-3`… ordinal suffix in source order
 so two identical hits (`messages.tsx` approval submit at 1502 and 2075) still
@@ -118,17 +139,30 @@ count as two entries. `ratchet()` is pure: existing keys pass, a new key is
 a negative ratchet case (baseline `{A}` vs current `{A,B}` → `B` fresh; same
 fingerprint on another line → not fresh; baseline entry removed → resolved).
 
+Second revision (P2/P3): the extended `no-middot-separator` raised the middot
+baseline from 493 to 535 lines (**+56 added, -14 replaced, net +42**; total
+546 → **588**): 45 new visible lines (43 product, 1 kit `KitGallery.tsx:276`,
+1 oi catalog `sections-files.tsx:188`) across 21 files, plus 11 existing lines
+whose detail changed to the full JSX text (the `-14`/`+11` pair; the 3 truly
+gone lines are the TOML snippet `storage-admin.ts:509` and the two doc-comment
+examples `wire.ts:318/369`, now read as comments, not strings). Added files:
+`books/accounts.tsx` (8), `books/run.tsx` (6), `settings.tsx` (6),
+`books/task-panel.tsx` (4), `books/groups.tsx` (3), `books/teams.tsx` (2),
+`work-navigation.tsx` (2), and 15 single-line files; 490 middot lines unchanged.
+The scan is now 264 files (`evidence-chrome.ts` excluded).
+
 ## 2. Inventory (derived from the scanner; exact baseline counts)
 
-Scan: `node scripts/ui-doctrine-lint.mjs --web web` → `scanned 265`, baseline
-**546**, fresh **0**, exemptions **6** (2 fade/material + 4 brand names).
+Scan: `node scripts/ui-doctrine-lint.mjs --web web` → `scanned 264`, baseline
+**588**, fresh **0**, exemptions **7** (2 fade/material + 4 brand names + 1 DAG
+edge; the TOML snippet is a scanner-level exemption, not a finding).
 `--self-test` PASS.
 
 ### 2.1 Counts by rule
 
 | rule | total | locale | product | kit gallery | oi catalog | classification |
 |---|---:|---:|---:|---:|---:|---|
-| `no-middot-separator` | 493 | 298 | 165 | 16 | 14 | true violations; mostly copy/data composition |
+| `no-middot-separator` | 535 | 298 | 205 | 17 | 15 | true violations; mostly copy/data composition + JSX expression joins |
 | `no-zero-padded-number` | 39 | 18 | 21 | — | — | true violations (numbered sections/kickers) |
 | `no-generic-submit-button` | 3 | — | 2 | 1 | — | true violations (generic approval submit ×2, kit demo) |
 | `no-sparkles-icon` | 3 | — | — | — | 3 | true violations (catalog header/brand/demo data) |
@@ -141,39 +175,57 @@ Scan: `node scripts/ui-doctrine-lint.mjs --web web` → `scanned 265`, baseline
 
 Exemptions (not counted): `model-picker.tsx:625` scroll fade (legit),
 `materials.ts:172` SG shell material (legit), `provider-presets.ts:157/187` +
-`provider-logos.ts:95/103` brand names (legit).
+`provider-logos.ts:95/103` brand names (legit), `books/run.tsx:779` DAG edge
+stroke (legit); `storage-admin.ts:509` TOML snippet is exempt at the literal
+scanner and not a finding.
 
 ### 2.2 True violations — evidence
 
-**`no-middot-separator` (493; 58 files)** — the dominant pattern, in two
+**`no-middot-separator` (535; 62 files)** — the dominant pattern, in two
 families:
 - *Locale copy (298: zh-CN 148, en 150)* — visible labels join words with ` · `:
   `web/locales/zh-CN.json:1983` `正在思考 · %{line}`, `:1985` `思考 · 持续了
   %{seconds} 秒`, `:1986` `思考 · 持续了几秒`, `:213` `身份 · 账号`, `:454`
   `04 / 身份 · 账号`, `:1942` `输入 %{input} · 输出 %{output}`, `:608` etc. The
-  issue's cited `messages.tsx:274/277/376` lines are **now locale keys**
-  (`conversation.thinking.running/settled/unknown`), which is why the lowercase
-  `messages.tsx` has only 3 remaining hits (`:368` `formatArgs` join, `:602`,
-  `:605` run summary) — the issue's line numbers were at `358424064` before the
-  i18n extraction.
-- *Product TS/TSX (165, 49 files)* — `settings.tsx` 18 (e.g. `:2198`
-  `${protocol} · ${provider.baseUrl}`, `:4147` `第 ${index()} / 4 步 · ${label()}`,
-  `:4870` `模型参数 · ${modelId()}`), `data/bots.ts` 16 (e.g. `:235` `depth 0 · 主`),
-  `books/run.tsx` 11 (`:213` `运行 · …`, `:382` `团队 · 运行`), `books/bots.tsx` 9,
-  `plugins.tsx` 9, `plugins/chunks/oar-run.tsx` 8, `data/model-catalog.ts` 5
-  (`:442` `${output} · ${priceSummary(…)}`), `data/wire.ts` 5 (`:324` `${id} ·
-  ${reasoningLabel(…)}`), `ui/run-state.ts:76/79` (`排队中 · 第 N 位`),
-  `ui/session-title.ts:20` (`新会话 · ${time}`), `screens/model-picker.tsx:239`,
-  `surfaces/realtime/components/status-strip.tsx:187` (`麦克风开启 · 持续收音`).
-- *Kit gallery (16)*: `web/kit/kit-manifest.tsx:52-57` (`C1 · 基础件` …),
-  `:81` (`3 个工作项 · 2 个待确认`), `KitGallery.tsx:420/421/429` status lines.
-- *Open Intelligent catalog (14)*: `catalog/screen.tsx:179/182/197/199/416`
+  issue's cited `messages.tsx:274/277/376` anchors are stale against current
+  main: those lines are no longer the `·` joins; the text now lives in locale
+  keys (`conversation.thinking.running/settled/unknown`), which have existed
+  since `8693a066a` (2026-12-18, before the issue's `358424064` measurement
+  commit), and `messages.tsx` now has 4 remaining hits (`:368` `formatArgs`
+  join, `:418` tool duration, `:602`, `:605` run summary) plus the locale keys.
+- *Product TS/TSX (205, 53 files)* — `settings.tsx` 24 (e.g. `:1248`
+  `{transport()} · 租户 本部署`, `:1390/1395` capability/price/unit fact
+  pieces, `:2198` `${protocol} · ${provider.baseUrl}`, `:4147`
+  `第 ${index()} / 4 步 · ${label()}`, `:4870` `模型参数 · ${modelId()}`),
+  `books/run.tsx` 17 (`:213` `运行 · …`, `:382` `团队 · 运行`, `:394`
+  `{shortSpan(…)} · {formatRunDuration(…)} · {tokensText(…)}`, `:1002`
+  `使命 · 队长 …`, `:1496` `{edgeLabel(node())} · {node().name}`),
+  `data/bots.ts` 16 (e.g. `:235` `depth 0 · 主`), `books/accounts.tsx` 11
+  (`:189/519/570` `{row().username} · {accountKindLabel(…)}`, `:854/858`
+  standalone `<Text>·</Text>`, `:939` model kind · model id, `:1392/1491`
+  key prefix · date/name), `books/bots.tsx` 10, `plugins.tsx` 9,
+  `plugins/chunks/oar-run.tsx` 8, `books/task-panel.tsx` 7, `sandbox-tree.tsx`
+  6, `data/model-catalog.ts` 5 (`:442` `${output} · ${priceSummary(…)}`),
+  `data/wire.ts` 5 (`:324` `${id} · ${reasoningLabel(…)}`),
+  `work-navigation.tsx` 5, `ui/run-state.ts:76/79` (`排队中 · 第 N 位`),
+  `ui/session-title.ts:20` (`新会话 · ${time}`), `system-bar.tsx:132`
+  (`待审批 · {pendingApprovals().length}`), `session-status-pane.tsx:221`
+  (`{deliverableSize(…)} · {shortDeliverableHash(…)} · {matchLabel()}`),
+  `settings-devices.tsx:494` (`{props.title} · {props.count}`),
+  `data/store.ts:2393` (`配置版本 ${saved.revision} · 可执行 Provider … · 可选
+  模型 …`), `surfaces/realtime/components/live-waveform.tsx:34`, etc.
+- *Kit gallery (17)*: `web/kit/kit-manifest.tsx:52-57` (`C1 · 基础件` …),
+  `:81` (`3 个工作项 · 2 个待确认`), `KitGallery.tsx:276` (`inventory-only ·
+  provider-safe…`), `:420/421/429` status lines.
+- *Open Intelligent catalog (15)*: `catalog/screen.tsx:179/182/197/199/416`
   (`内置 · 默认启用`, `NSH 0.8 · MIT · 0ab5d27`), `section-layout.tsx:181`
-  (`Production · main · three replicas…`), `sections-foundations.tsx:17` etc.
+  (`Production · main · three replicas…`), `sections-files.tsx:188`
+  (`{files().length} / 5 files · {formatFileSize(…)} total`),
+  `sections-foundations.tsx:17` etc.
 
 **`no-zero-padded-number` (39)** — `books/accounts.tsx:101-105`,
 `books/bots.tsx:136-140`, `books/teams.tsx:119-122/653`, `books/run.tsx:226-229`,
-`books/groups.tsx:648/1248` (`num="04 / 02"`, `` `04 / 02` ``), plus the matching
+`books/groups.tsx:648/1248` (`num="04 / 02"` and `num="04 / 03"`), plus the matching
 locale kickers `zh-CN/en.json:454/602/851/1368-1371/2394/3025` (`04 / 身份 ·
 账号`, `02 / 任务 · 队列`, …). Rendered by `books/common.tsx:342` (`BandHead
 num`) and `:565` (section-row `item().num`). The zero-pad is a deliberate
@@ -215,10 +267,10 @@ borders).
 
 **`no-eyebrow-uppercase` (1)** — `plugins/slots.tsx:320`
 `textTransform: "uppercase"` on the plugin sidebar slot header. The issue's
-`web/src/ui/kit/layout/settings-shell.tsx:240` no longer exists: the file was
-removed by #556 (`11877e727 feat(settings): S2-B secondary navigation + legacy
-settings shell removal`); no uppercase remains anywhere else in the scanned
-tree.
+cited anchor `web/src/ui/kit/layout/settings-shell.tsx:240` is stale against
+current main: that file is already absent at current main (and at the issue's
+`358424064` measurement commit); no uppercase remains anywhere else in the
+scanned tree.
 
 **`no-flashing-dot` (2)** — `ui/primitives.tsx:98` (`StatusDot`,
 `tone === "running"/"brand"/"warning"` → `animationName: "pulse"` on a circle)
@@ -237,7 +289,9 @@ surfaces (#604).
 | `ui/kit/layout/materials.ts:172` | `linear-gradient(180deg, sidebar→popover)` | **exempt**: Solid Glass shell material token (doctrine §2 material exception) |
 | `data/provider-presets.ts:157/187`, `provider-logos.ts:95/103` | `Moonshot · Kimi`, `Zhipu · GLM` | **exempt**: provider proper names, not UI separators |
 | `ui/kit/components/*` (sg re-exports) | sg faces / Solid Glass materials | **exempt**: consumed as-is per keel#528; not scanned for paint |
-| `open-intelligent/ui/**` | 5 middot lines (`ui/media.tsx`, `cropper.tsx`, `files.tsx`, `preferences.tsx`) + upstream `sparkles` | **exempt**: vendored upstream pinned c728eba, kept as-is; record upstream or patch upstream, do not edit Keel's copy |
+| `books/run.tsx:779` | `borderLeftWidth` + `borderColor: ink()` DAG connector | **exempt**: topology edge stroke whose colour encodes edge kind, not a card accent |
+| `data/storage-admin.ts:509` | TOML `profile = "cluster" # single \| cluster` | **exempt**: config-comment note in copyable literal, not a UI join |
+| `open-intelligent/ui/**` | 5 middot lines: `cropper.tsx:819`, `files.tsx:495,496`, `preferences.tsx:188,270` (no other file) + upstream `sparkles` (`icons.tsx:112`, `media.tsx:90`) | **exempt**: vendored upstream pinned c728eba, kept as-is; record upstream or patch upstream, do not edit Keel's copy |
 
 ### 2.4 Repair-slice recommendation (follow-ups; NOT in this PR)
 
@@ -269,9 +323,9 @@ High value, low risk, grouped so one slice can fix table + locales together:
 6. **Selected weight in settings tabs** (`settings-frame.tsx:384`): drop the
    `fontWeight` ternary; the tab's `glassState()` fill already marks selection.
    Can ride the settings polish slice.
-7. **Middot separators (493)** — the largest by far, mostly `settings.tsx`
-   (18), `data/bots.ts` (16), `books/run.tsx` (11), `plugins.tsx` (9), locale
-   copy (298). Not one slice: scope per surface (settings rows, run ledger,
+7. **Middot separators (535)** — the largest by far, mostly `settings.tsx`
+   (24), `books/run.tsx` (17), `data/bots.ts` (16), `books/accounts.tsx` (11),
+   `books/bots.tsx` (10), `plugins.tsx` (9), locale copy (298). Not one slice: scope per surface (settings rows, run ledger,
    plugins facts, model catalog facts) and convert each `a · b` to a layout
    (columns / two-line label + value / separate facts) rather than a single
    mega-edit. Keep the baseline shrinking slice by slice with
@@ -282,8 +336,10 @@ High value, low risk, grouped so one slice can fix table + locales together:
    make running a steady semantic dot and leave motion only under
    reduced-motion-off. Not trivially a crash, but a visible doctrine breach;
    listed for #604 / #602 alignment.
-9. **Vendored `open-intelligent/ui/**` residuals** (5 middot lines,
-   upstream `sparkles`): upstream request or leave; no Keel edit (keel#528).
+9. **Vendored `open-intelligent/ui/**` residuals** (5 middot lines:
+   `cropper.tsx:819`, `files.tsx:495,496`, `preferences.tsx:188,270`; upstream
+   `sparkles` in `icons.tsx:112` / `media.tsx:90`): upstream request or leave;
+   no Keel edit (keel#528).
 
 No P0/P1 crash-like bugs were found by this scan (the two flashing dots are
 visual doctrine, not data loss/blocking; reported, not edited).
@@ -291,13 +347,17 @@ visual doctrine, not data loss/blocking; reported, not edited).
 ## 3. Gate behavior
 
 - `node scripts/ui-doctrine-lint.mjs --self-test` — bad fixture: all 11 rules
-  fire (twice for two generic buttons), clean fixture 0 findings, a scroll-fade
-  mask is reported exempt and not a finding, pulsing circle vs pulsing rect
-  distinguish, generic button literal + `t()` both hit, nested Dialog hits
-  once while sibling/conditional dialogs do not, a reasoned inline exemption
-  passes and a reasonless one fails, ratchet negative case fails a new hit.
-- `node scripts/ui-doctrine-lint.mjs --web web` — scan 265 files, compare to
-  baseline; exit 0 when only baseline entries (546), exit 1 on any fresh hit
+  fire (3 generic buttons: literal + template + `t()`; 2 colored left borders:
+  `borderLeftColor` + `borderColor` shorthand; 2 sparkles: name + template;
+  JSX expression joins `{a} · {b}` / `{a} · text` + standalone `·` Text +
+  multiline/nested templates), clean fixture 0 findings (glued `Alpha·Beta`,
+  URL middots, neutral shorthand border, TOML comment literal, body-font menu
+  row), a scroll-fade mask is reported exempt and not a finding, pulsing circle
+  vs pulsing rect distinguish, nested Dialog hits once while sibling/conditional
+  dialogs do not, a reasoned inline exemption passes and a reasonless one fails,
+  ratchet negative case fails a new hit.
+- `node scripts/ui-doctrine-lint.mjs --web web` — scan 264 files, compare to
+  baseline; exit 0 when only baseline entries (588), exit 1 on any fresh hit
   (proved with a temp `web/src/screens/__doctrine_probe__/probe.tsx`:
   `probe exit=1`, `❌ web/src/screens/__doctrine_probe__/probe.tsx:2
   [no-eyebrow-uppercase] 全大写（眉标/标签）`; after removal `exit=0`).
@@ -305,9 +365,10 @@ visual doctrine, not data loss/blocking; reported, not edited).
   `+`/`-` entry and writes `scripts/ui-doctrine-baseline.json` (deterministic
   except `generatedAt`, which is date-only).
 - `--json` — machine-readable `{scanned, counts, baseline, fresh, resolved,
-  freshFindings, exemptions, findings}`; two runs byte-identical except the
-  summary is deterministic (checked `diff <(… --json) <(… --json)` ignoring
-  nothing: identical).
+  freshFindings, exemptions, findings}`; two runs byte-identical. The script
+  sets `process.exitCode = main()` instead of `process.exit(main())`, so stdout
+  drains fully through a pipe (`node … --json | jq` parses the complete
+  147 KB+ document; before the fix a pipe truncated at the 131072-byte buffer).
 - Deterministic ordering: findings sorted by `file|rule|fingerprint`, entries
   by file+source order for ordinal suffixes, exemptions by file:line.
 - Node compatibility: no dependencies, ESM (`.mjs`), only `node:fs`,

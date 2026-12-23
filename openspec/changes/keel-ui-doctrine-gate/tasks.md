@@ -1,6 +1,7 @@
 # Tasks: keel-ui-doctrine-gate
 
-> Issue jixoai/keel#609. Base `origin/main` @ `c903cb240`. Verification
+> Issue jixoai/keel#609. Base `origin/main` PR base @ `fa8cca5db` (branch parent
+> `c903cb240`). Verification
 > commands and outputs are recorded inline below.
 
 ## 1. Scope and source
@@ -14,11 +15,13 @@
       `keel.open-intelligent` product route (`plugins/open-intelligent.ts` +
       `bundled.ts` + TUI view) → scanned. Documented in design.md §D1.
 - [x] 1.3 Survey the Keel patterns named in the issue and classify each as
-      violation vs exemption: `settings-shell.tsx:240` no longer exists
-      (removed in #556 `11877e727`); uppercase is now `plugins/slots.tsx:320`;
-      `messages.tsx` `·` separators moved into locale keys
-      (`zh-CN.json:1983/1985/1986`) and `:368/:602/:605`; `open-intelligent`
-      sparkles = 3 in `catalog/**` + vendored `ui/icons.tsx:112`/`ui/media.tsx:90`;
+      violation vs exemption. The issue's cited anchors are **stale against
+      current main** (`358424064`): `settings-shell.tsx:240` is already absent;
+      uppercase is now `plugins/slots.tsx:320`; `messages.tsx:274/277/376` are
+      not the `·` joins — the copy lives in locale keys
+      (`zh-CN.json:1983/1985/1986`, present since `8693a066a`) and the remaining
+      TS hits are `:368/:418/:602/:605`; `open-intelligent` sparkles = 3 in
+      `catalog/**` + vendored `ui/icons.tsx:112`/`ui/media.tsx:90`;
       `model-picker.tsx:625` gradient = scroll-fade exemption.
 
 ## 2. Static gate
@@ -30,34 +33,49 @@
       `web/locales/*.json`, `web/App.tsx`; exclusions documented in the header
       and design.md §D1 (`isProductSurface`).
       Evidence: `node --check scripts/ui-doctrine-lint.mjs` exit 0.
-- [x] 2.2 Self-test fixtures: bad TSX hits every rule (sparkles, pulsing circle
-      dot, `color.primary` left border, `num="04 / 02"`, uppercase,
-      `Alpha · Beta`, menu-item mono, literal + `t()` generic buttons, selected
-      weight, decorative gradient, nested Dialog); clean TSX/CSS 0 findings
-      (pulsing rounded rect, neutral `color.border` left border, body-font menu
-      row, sibling/conditional dialogs, scroll-fade mask); bad CSS hits
-      border-left + uppercase; locale fixture hits zero-pad + middot; reasoned
-      inline exemption passes, reasonless exemption fails; ratchet negative
-      case (baseline `{A}` vs `{A,B}` → B fresh; moved line not fresh; removed
-      entry resolved).
+- [x] 2.2 Self-test fixtures: bad TSX hits every rule (sparkles name +
+      template, pulsing circle dot, `color.primary` left border + `borderColor`
+      shorthand, `num="04 / 02"`, uppercase, `Alpha · Beta`, JSX expression
+      joins `{a} · {b}` / `{a} · text`, standalone `·` Text, multiline/nested
+      templates, menu-item mono, literal + template + `t()` generic buttons,
+      selected weight, decorative gradient, nested Dialog); clean TSX/CSS 0
+      findings (pulsing rounded rect, neutral `color.border` left border +
+      neutral shorthand, glued `Alpha·Beta`, URL middots, TOML comment literal,
+      body-font menu row, sibling/conditional dialogs, scroll-fade mask);
+      bad CSS hits border-left + uppercase; locale fixture hits zero-pad +
+      middot; reasoned inline exemption passes, reasonless exemption fails;
+      ratchet negative case (baseline `{A}` vs `{A,B}` → B fresh; moved line not
+      fresh; removed entry resolved).
       Evidence: `node scripts/ui-doctrine-lint.mjs --self-test` →
       `self-test PASS — 11 rules hit their bad fixture (0 clean findings, css
       2/0), a fade mask is exempt, and the ratchet negative case fails a new
       hit` (exit 0).
 - [x] 2.3 Generate `scripts/ui-doctrine-baseline.json` from the current tree:
-      546 entries, 265 scanned files, 6 structural/allowlist exemptions.
+      588 entries, 264 scanned files, 7 structural/allowlist exemptions.
       `--update-baseline` prints `+/-` entries (observed
-      `✅ baseline 已更新：546 条（+0 / -0），扫描 265 文件`; earlier runs printed
+      `✅ baseline 已更新：588 条（+0 / -0），扫描 264 文件`; earlier runs printed
       `+`/`-` diffs when the rule set changed).
 - [x] 2.4 Prove the ratchet fails a new hit: temp
       `web/src/screens/__doctrine_probe__/probe.tsx` with
       `textTransform: "uppercase"` → `❌ web/src/screens/__doctrine_probe__/
       probe.tsx:2 [no-eyebrow-uppercase] 全大写（眉标/标签）`, exit 1; file
-      removed → `✅ 0 新增违例（基线 546 条，扫描 265 文件；说明豁免 6 条：
-      滚动渐隐/材质/品牌名）`, exit 0. Probe dir removed; `git status` shows only the
+      removed → `✅ 0 新增违例（基线 588 条，扫描 264 文件；说明豁免 7 条：
+      滚动渐隐/材质/品牌名/DAG 边）`, exit 0. Probe dir removed; `git status` shows only the
       new script + baseline at this point.
 - [x] 2.5 Determinism: two `--json` runs are identical (no line/timestamp
-      fields in the scan output; baseline `generatedAt` is date-only).
+      fields in the scan output; baseline `generatedAt` is date-only). Piped
+      stdout is complete: `node scripts/ui-doctrine-lint.mjs --web web --json |
+      jq '{scanned, baseline, fresh}'` parses the full document (the script sets
+      `process.exitCode = main()` so the 147 KB JSON drains before exit; the
+      earlier `process.exit(main())` truncated at 131072 bytes).
+- [x] 2.6 P2/P3 round (reviewer): extended `no-middot-separator` to JSX
+      expression joins, standalone `·` Text and nested/multiline templates;
+      exempted the TOML config-comment literal (`storage-admin.ts:509`) and the
+      run-DAG edge stroke (`books/run.tsx:779`, `ink()`); excluded
+      `web/src/screens/evidence-chrome.ts` (harness-only); added `borderColor`
+      shorthand and template-literal sparkles/button forms. Baseline: 546 →
+      588 (+56 added, -14 removed, net +42, all middot rule; 45 new visible lines
+      in 21 files + 11 changed-detail lines; 490 unchanged).
 
 ## 3. CI wiring
 
@@ -74,7 +92,7 @@
 - [x] 4.1 Write the inventory in `design.md` §2: counts by rule, true
       violations with `file:line` evidence (locale vs product vs kit vs oi
       catalog), exemptions table, `open-intelligent` classification, and the
-      issue's line-number drift note (#556 removal and i18n extraction).
+      issue's stale-anchor note (current-main line drift, not a claim about who moved it).
 - [x] 4.2 Recommend repair slices (design.md §2.4): generic approval submit
       (#604 sequencing), numbered kickers + books accents, plugin sidebar
       uppercase, OI catalog brand tile, settings tab weight, per-surface middot
@@ -94,9 +112,12 @@
 
 - [x] 6.1 `node scripts/ui-doctrine-lint.mjs --self-test` → PASS (exit 0).
 - [x] 6.2 `node scripts/ui-doctrine-lint.mjs --web web` → `✅ 0 新增违例（基线
-      546 条，扫描 265 文件；说明豁免 6 条：滚动渐隐/材质/品牌名）` (exit 0);
-      `--json` → `scanned: 265, baseline: 546, fresh: 0, resolved: 0,
-      exemptions: 6`.
+      588 条，扫描 264 文件；说明豁免 7 条：滚动渐隐/材质/品牌名/DAG 边）` (exit 0);
+      `--json` → `scanned: 264, baseline: 588, fresh: 0, resolved: 0,
+      exemptions: 7`; `--json | jq` parses complete (piped exit 0).
+- [x] 6.2b Probe negative re-run after the rule extension: temp
+      `web/src/screens/__doctrine_probe__/probe.tsx` with `textTransform:
+      "uppercase"` → exit 1; removed → exit 0 (264 files, baseline 588).
 - [x] 6.3 `node scripts/ui-alignment.mjs --self-test` and
       `node scripts/ui-alignment.mjs --web web` → PASS / clean (sanity; records
       below).

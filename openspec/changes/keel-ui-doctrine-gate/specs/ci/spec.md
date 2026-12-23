@@ -17,6 +17,6 @@ Existing baseline entries MUST pass; any new finding MUST fail the job.
 - **THEN** the `ui-doctrine lint` step exits 1 and the `gates` job is red
 
 #### Scenario: baseline-only tree stays green
-- **WHEN** the product tree contains only the 546 recorded baseline hits and 6
+- **WHEN** the product tree contains only the 588 recorded baseline hits and 7
   documented exemptions
 - **THEN** both commands exit 0 and the step prints the baseline count
