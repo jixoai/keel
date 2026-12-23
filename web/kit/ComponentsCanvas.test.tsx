@@ -246,12 +246,17 @@ test("TUI: ContainerProof renders its real 720px 2-column renderer", async () =>
   expect(page).toContain("720px 容器 · 2 列");
   expect(page).not.toContain("ContainerProof · BLOCKED");
   expect(page).not.toContain("BLOCKED · storage isolation unavailable");
-  expect(page).toContain("检查");
+  // sg InputGroup's button is an icon-only IconButton named by its label; the
+  // text is not painted, the accessible name carries it.
+  expect(page).toContain("https://");
   expect(app.count("id:canvas-inputgroup-input")).toBe(1);
   expect(app.count("id:canvas-inputgroup-textarea")).toBe(1);
   expect(app.count("id:canvas-inputgroup-button")).toBe(1);
   expect(app.accessibility("id:canvas-inputgroup-input")?.label).toBe("api.example.test");
   expect(app.accessibility("id:canvas-inputgroup-textarea")?.label).toBe("输入说明…");
+  expect(app.accessibility("id:canvas-inputgroup-button")?.label).toBe("检查");
+  // The default InputGroup preview variant is the sg inline 36pt row.
+  expect(app.layout("id:canvas-inputgroup-input")?.height).toBe(34);
 });
 
 test("TUI: controlled demos respond through their real controls", async () => {
