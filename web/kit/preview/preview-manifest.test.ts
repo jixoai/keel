@@ -156,7 +156,7 @@ test("manifest: form controls, selectors and popups expose their real variant/si
   const ids = (entryId: string) => COMPONENTS_MANIFEST.find((entry) => entry.id === entryId)?.variants.map((variant) => variant.id) ?? [];
   expect(ids("Button").join(",")).toContain("link,sm,lg,field");
   expect(ids("Segmented").join(",")).toBe("sm,default,lg,field");
-  expect(ids("InputGroup").join(",")).toBe("sm,default,lg,field");
+  expect(ids("InputGroup").join(",")).toBe("inline,stacked");
   expect(ids("Combobox").join(",")).toBe("sm,default,lg,field");
   expect(ids("Select").join(",")).toBe("default,sm");
   expect(ids("Popover").join(",")).toBe("bottom,top,left,right");

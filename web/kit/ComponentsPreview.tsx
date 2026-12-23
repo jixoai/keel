@@ -99,15 +99,15 @@ function Unsupported(props: { explanation: string }) {
   return <View class="ui-preview-support-unsupported" testID="ui-preview-support-unsupported" style={{ padding: space.lg, borderWidth: 1, borderColor: color.warning, borderRadius: radius.md, gap: space.sm }}><Text style={{ color: color.warning, fontWeight: weight.semibold }}>此状态不支持预览</Text><Text style={{ color: color.mutedForeground }}>{props.explanation}</Text></View>;
 }
 
-/** Build the compound InputGroup with JSX lexically nested under its provider. */
+/** Build the sg InputGroup inline form with JSX lexically nested under its provider. */
 export function InputGroupPreview(props: { state: () => string }) {
   const Group = kitComponents.InputGroup as (props: Record<string, unknown>) => JSX.Element;
   const Addon = kitComponents.InputGroupAddon as (props: Record<string, unknown>) => JSX.Element;
   const AddonText = kitComponents.InputGroupText as (props: Record<string, unknown>) => JSX.Element;
   const Input = kitComponents.InputGroupInput as (props: Record<string, unknown>) => JSX.Element;
   const Button = kitComponents.InputGroupButton as (props: Record<string, unknown>) => JSX.Element;
-  const Textarea = kitComponents.InputGroupTextarea as (props: Record<string, unknown>) => JSX.Element;
-  return <If when={props.state() !== "empty"} else={<Group accessibilityLabel="搜索" size="default" />}><Group accessibilityLabel="搜索" size="default"><Addon align="inline-start"><AddonText testID="inputgroup-addon-text">https://</AddonText></Addon><Input testID="inputgroup-input" placeholder="api.example.test" /><Button testID="inputgroup-button" label="检查" /><Textarea testID="inputgroup-textarea" rows={2} placeholder="多行" /></Group></If>;
+  const value = signal("api.example.test");
+  return <If when={props.state() !== "empty"} else={<Group orientation="inline" />}><Group orientation="inline"><Addon align="inline-start"><AddonText>https://</AddonText></Addon><Input testID="inputgroup-input" value={value()} onChange={value.set} placeholder="api.example.test" accessibilityLabel="API 地址" /><Addon align="inline-end"><Button testID="inputgroup-button" icon="search" label="检查" /></Addon></Group></If>;
 }
 
 function ContainerScenario() {

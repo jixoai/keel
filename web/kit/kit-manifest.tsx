@@ -194,16 +194,35 @@ export const KIT_MANIFEST: KitEntry[] = [
     name: "InputGroup",
     wide: true,
     group: "form",
-    base: { accessibilityLabel: "搜索", children: text("过滤条件") },
+    base: { orientation: "stacked" },
     compose: (need) => {
       const Input = need("InputGroupInput");
       const Addon = need("InputGroupAddon");
       const AddonText = need("InputGroupText");
       const Button = need("InputGroupButton");
-      const TextInput = need("InputGroupTextarea");
-      return { children: <><Addon><AddonText>https://</AddonText></Addon><Input placeholder="api.example.test" /><Button label="检查" /><TextInput rows={2} placeholder="多行" /></> };
+      const Textarea = need("InputGroupTextarea");
+      return {
+        children: (
+          <>
+            <Addon align="block-start">
+              <AddonText>https://</AddonText>
+            </Addon>
+            <Input value="api.example.test" onChange={() => {}} placeholder="api.example.test" accessibilityLabel="API 地址" />
+            <Textarea value="" onChange={() => {}} placeholder="说明（可选）" accessibilityLabel="说明" />
+            <Addon align="block-end">
+              <Button icon="search" label="检查" variant="ghost" />
+              <AddonText>最多 200 字</AddonText>
+            </Addon>
+          </>
+        ),
+      };
     },
-    states: defaultThenEmpty({ children: null }),
+    states: [
+      { id: "default" },
+      { id: "disabled", props: { disabled: true } },
+      { id: "empty", props: { children: null } },
+    ],
+    note: "输入组（sg InputGroup）：orientation inline 为 36pt 单行框，stacked 为 composer 框；输入严格受控，按钮为图标按钮。",
   },
   {
     name: "NumberInput",

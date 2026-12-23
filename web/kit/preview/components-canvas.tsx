@@ -357,9 +357,9 @@ function resolve(entry: PreviewEntry, previewRegistry?: Record<string, unknown>)
   return { registry, name, Component: name ? registry[name] as ((props: Record<string, unknown>) => JSX.Element) : undefined };
 }
 
-/** Provider-owned InputGroup demo: two valid compositions (inline addons for a
- * field, block addons for a textarea) with live typed/checked outcomes. */
-function InputGroupPreviewDemo(props: { groupSize: () => string; supportProps: Record<string, unknown> }) {
+/** Provider-owned sg InputGroup demo: the inline 36pt single-line form with
+ * prefix/suffix addons and the stacked composer frame with block addons. */
+function InputGroupPreviewDemo(props: { orientation: () => string; supportProps: Record<string, unknown> }) {
   const endpoint = signal("api.example.test");
   const note = signal("");
   const checked = signal(false);
@@ -370,16 +370,16 @@ function InputGroupPreviewDemo(props: { groupSize: () => string; supportProps: R
   const Action = kitComponents.InputGroupButton as (props: Record<string, unknown>) => JSX.Element;
   const Textarea = kitComponents.InputGroupTextarea as (props: Record<string, unknown>) => JSX.Element;
   return <View style={{ gap: space.md, width: "100%" }}>
-    <Group accessibilityLabel="API 地址" size={props.groupSize()} {...props.supportProps}>
+    <Group orientation={props.orientation()} {...props.supportProps}>
       <Addon align="inline-start"><AddonText>https://</AddonText></Addon>
-      <Input testID="canvas-inputgroup-input" value={endpoint()} onChange={endpoint.set} placeholder="api.example.test" />
+      <Input testID="canvas-inputgroup-input" value={endpoint()} onChange={endpoint.set} placeholder="api.example.test" accessibilityLabel="api.example.test" />
       <Addon align="inline-end">
-        <Action testID="canvas-inputgroup-button" label={checked() ? "已检查" : "检查"} variant="secondary" onPress={() => checked.set(true)} />
+        <Action testID="canvas-inputgroup-button" icon="search" label={checked() ? "已检查" : "检查"} variant="secondary" onPress={() => checked.set(true)} />
       </Addon>
     </Group>
-    <Group accessibilityLabel="备注" size={props.groupSize()} {...props.supportProps}>
+    <Group {...props.supportProps}>
       <Addon align="block-start"><AddonText>备注</AddonText></Addon>
-      <Textarea testID="canvas-inputgroup-textarea" value={note()} onChange={note.set} rows={2} placeholder="输入说明…" />
+      <Textarea testID="canvas-inputgroup-textarea" value={note()} onChange={note.set} placeholder="输入说明…" accessibilityLabel="输入说明…" />
       <Addon align="block-end"><AddonText>{`${note().length} / 200`}</AddonText></Addon>
     </Group>
   </View>;
@@ -421,12 +421,12 @@ export function EntryScenario(props: { entry: PreviewEntry; compact?: boolean; o
     const Group = kitComponents.InputGroup as (props: Record<string, unknown>) => JSX.Element;
     const Addon = kitComponents.InputGroupAddon as (props: Record<string, unknown>) => JSX.Element;
     const AddonText = kitComponents.InputGroupText as (props: Record<string, unknown>) => JSX.Element;
-    const groupSize = () => {
+    const orientation = () => {
       const current = entry.variants.find((candidate) => candidate.id === variantId())?.props;
-      return typeof current?.size === "string" ? current.size : "default";
+      return typeof current?.orientation === "string" ? current.orientation : "inline";
     };
-    return <If when={stateId() === "empty"} else={<InputGroupPreviewDemo groupSize={groupSize} supportProps={support.props ?? {}} />}>
-      <Group accessibilityLabel="搜索" size={groupSize()} {...support.props}><Addon align="inline-start"><AddonText>未配置接口地址</AddonText></Addon></Group>
+    return <If when={stateId() === "empty"} else={<InputGroupPreviewDemo orientation={orientation} supportProps={support.props ?? {}} />}>
+      <Group orientation={orientation()} {...support.props}><Addon align="inline-start"><AddonText>未配置接口地址</AddonText></Addon></Group>
     </If>;
   }
   if (entry.name === "ContainerProof") {

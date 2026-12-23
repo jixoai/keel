@@ -1720,17 +1720,18 @@ function IssuedKeyDialog() {
             prefix: issued()?.key.prefix ?? "",
           })}
         </Text>
-        <InputGroup size="field">
-          <InputGroupInput
-            testID="bot-issued-plaintext"
-            value={issued()?.plaintext ?? ""}
-            readonly
-            accessibilityLabel={t("identity.bots.keys.issuedTitle")}
-            style={{ fontFamily: font.mono, fontSize: typeScale.key }}
-          />
-          <InputGroupAddon align="inline-end">
-            <InputGroupButton
+        {/* Retained-migration gap: sg InputGroupInput has no readonly/maxLength/style
+            contract, so the one-time plaintext uses the sg-backed kit Input + a trailing copy Button. */}
+        <Input
+          testID="bot-issued-plaintext"
+          value={issued()?.plaintext ?? ""}
+          readonly
+          accessibilityLabel={t("identity.bots.keys.issuedTitle")}
+          trailing={
+            <Button
               testID="bot-issued-copy"
+              variant="ghost"
+              size="sm"
               icon="copy"
               label={t("identity.bots.keys.copy")}
               accessibilityLabel={t("identity.bots.keys.copy")}
@@ -1738,8 +1739,8 @@ function IssuedKeyDialog() {
                 void copyText(issued()?.plaintext ?? "").then((ok) => botKeyCopied.set(ok));
               }}
             />
-          </InputGroupAddon>
-        </InputGroup>
+          }
+        />
         <If when={copied()}>
           <Text style={{ fontSize: typeScale.sm, color: color.success }}>{t("identity.bots.keys.copied")}</Text>
         </If>
