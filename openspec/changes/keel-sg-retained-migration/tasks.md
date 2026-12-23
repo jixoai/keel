@@ -1,0 +1,129 @@
+# Tasks — keel-sg-retained-migration
+
+Refs: #528. Pin: `sg-v2.2.0` (`8aab89aa…` → `731782b0…`), no pin bump.
+
+## 0. Change and baseline
+
+- [x] 0.1 Worktree `/private/tmp/keel-retained-migration` from `origin/main`
+  `96bf32d1` on branch `feat/sg-v2.22-retained-migration`; submodule init at
+  pinned `sg-v2.2.0` (`731782b0`). Did not touch the main worktree or other
+  agents' worktrees.
+- [x] 0.2 Read `keel-sg-component-migration` `design.md`, `tasks.md`,
+  `s3-b0-retained-upstream-register.md` §2.1, `s3-b2-input-group-password-evaluation.md`,
+  the pinned sg consumer/ai/overlays sources, and B1–B4 PR patterns/evidence.
+- [x] 0.3 Wrote `proposal.md`, `design.md`, this `tasks.md` and
+  `specs/solid-glass-retained-migration/spec.md`.
+- [ ] 0.4 Committed the OpenSpec change before implementation (durable start).
+
+## 1. Status (module 1)
+
+- [ ] 1.1 `web/src/ui/kit/components/status.tsx` → direct re-export of sg
+  `Status` (+ `StatusProps`, `StatusTone` types); delete Keel tone aliases,
+  dot/label style overrides and paint.
+- [ ] 1.2 Migrate `harness-p1-coverage.tsx`, `p1-coverage.test.tsx`,
+  `kit-manifest.tsx`, `preview/preview-manifest.tsx` to sg tones
+  (`ok/warn/bad/muted/busy`) and `detail`; remove old variants/notes.
+- [ ] 1.3 Update `EXCLUDED_KIT_EXPORTS` for `StatusTone`/`StatusProps`
+  (sg consumer.tsx declarations) and remove obsolete entries; regenerate
+  registry; run web/kit check + p1-coverage test.
+
+## 2. PasswordInput (module 2)
+
+- [ ] 2.1 `password-input.tsx` → direct re-export of sg `PasswordInput`
+  (+ `PasswordInputLabels`, `PasswordInputProps`); delete `PasswordInputToggle`
+  and legacy props/paint; add legacy compound entry.
+- [ ] 2.2 Migrate harness/kit-manifest/preview to controlled `value`/`onChange`
+  and `testID` + `-reveal`; tests pin masked default, reveal label flip,
+  disabled/invalid/error.
+- [ ] 2.3 Update exclusions, manifests/registry; run tests.
+
+## 3. Listbox (module 3)
+
+- [ ] 3.1 `listbox.tsx` → direct re-export of sg `Listbox` (+ `ListboxItem`,
+  `ListboxProps`); delete compound parts, selection model, paint and
+  keyboard extras; add legacy compound entries; record gaps in design/PR.
+- [ ] 3.2 Rewrite `harness-p1-batch3*.tsx` and `p1-batch3.test.tsx` against sg
+  data `items` contract (single/multiple, disabled skip, Home/End, clamped
+  arrows, groups, empty, disabled list, dynamic items) — non-vacuous assertions
+  that fail on old behavior.
+- [ ] 3.3 Migrate kit-manifest Listbox entry & preview variants; update
+  exclusions; regenerate registry; run tests.
+
+## 4. Item (module 4)
+
+- [ ] 4.1 `item.tsx` → direct re-export of sg `Item`, `ItemGroup`,
+  `ItemSeparator` (+ `ItemProps`, `ItemGroupProps`, `ItemSeparatorProps`);
+  delete compound parts `ItemMedia/Content/Title/Description/Actions/Header/
+  Footer`, variants/sizes/paint; add legacy compound entries.
+- [ ] 4.2 Rewrite `harness-p1-batch2.tsx` and `p1-batch2.test.tsx` Item
+  assertions to sg row (title/description/leading/trailing/icon/selected/
+  disabled/press, ItemGroup heading, ItemSeparator) and keep Toolbar tests
+  green.
+- [ ] 4.3 Migrate kit-manifest Item/ItemGroup entries & preview variants; update
+  exclusions; regenerate registry; run tests.
+
+## 5. InputGroup (module 5)
+
+- [ ] 5.1 `input-group.tsx` → direct re-export of sg `InputGroup`,
+  `InputGroupAddon`, `InputGroupButton`, `InputGroupInput`, `InputGroupText`,
+  `InputGroupTextarea` (+ types); delete Keel frame/size/height/invalid paint,
+  input/textarea styles, addon/button geometry, `InputGroupButtonSize`.
+- [ ] 5.2 Audit + migrate all product call sites (settings-credential,
+  settings.tsx 3 sites, books/bots, books/accounts 4 sites): use sg `InputGroup`
+  `orientation="inline"` or sg-backed kit `Input`/`Button` per gap; remove
+  `fieldHeightProp()`/size/height usages and unused imports; preserve testIDs,
+  labels, disabled/loading, read-only/copy/preview/regenerate semantics.
+- [ ] 5.3 Migrate `harness-input-group.tsx`, `input-group.test.tsx`,
+  `kit-manifest.tsx`, `preview/preview-manifest.tsx`,
+  `ComponentsPreview.tsx`, `preview/components-canvas.tsx` InputGroup demos to
+  sg API and assert inline 36pt frame, prefix audio, button press, disabled,
+  no Keel style override.
+- [ ] 5.4 Update `ui-alignment` rules/self-tests where they encode the old
+  InputGroup `size="field"`/height contract; update exclusions/registry; run
+  tests (kit + settings + books).
+
+## 6. nav-stack + PageHeader + MenuSectionHeading (module 6)
+
+- [ ] 6.1 `nav-stack.tsx` → direct re-export of sg `NavStack`, `NavPage`,
+  `createNavStack`, `PageHeader` (+ types); delete Keel NavStack/NavPage
+  adapters, 48px header paint, `NavPageSlot`/`NavPageHeader`.
+- [ ] 6.2 Rewrite `harness-p0.tsx` and `p0.test.tsx` to sg NavStack `state` +
+  `onChange(event.routes)` and explicit `header={<PageHeader .../>}` with back
+  `IconButton`; migrate `kit-manifest` NavStack entry (`createNavStack`),
+  add `PageHeader` manifest/preview entry and variants, update
+  `KIT_COMPOSITE_CHILDREN`/`EXCLUDED_KIT_EXPORTS`.
+- [ ] 6.3 `toolbar.tsx`: replace hand-rolled `OverflowHeading` with sg
+  `MenuSectionHeading` (delete exception + unused sgText import); update
+  `toolbar-followup`/gallery assertions if needed and docs deletion condition.
+- [ ] 6.4 Regenerate registry; run p0/toolbar tests and typecheck.
+
+## 7. Disposition, register and OpenSpec docs
+
+- [ ] 7.1 `scripts/kit-disposition.mjs`: empty `RETAINED` (keep evolvable),
+  extend `LEGACY_COMPOUND_EXPORTS`, update comments; live counts after
+  consumed=46/migrating=1/retained=0/waiting=0; `--self-test` + `--web web`.
+- [ ] 7.2 Update `s3-b0-retained-upstream-register.md` §2.1 (migrated
+  disposition table, counts) and `keel-sg-component-migration` tasks/design
+  current-state note; update this change's tasks.
+- [ ] 7.3 `openspec validate` (if CLI available) / strict checks; `git diff --check`.
+
+## 8. Evidence + review
+
+- [ ] 8.1 Package before (`96bf32d1`) and after (head) web builds; write
+  `capture.mjs` under
+  `openspec/changes/keel-sg-retained-migration/evidence/<date>-retained-migration/`
+  and capture kit component pairs (Status, PasswordInput, Listbox, Item,
+  ItemGroup, InputGroup, NavStack, PageHeader, MenuSectionHeading) + affected
+  product screens at 390/768/1024/1440 × light/dark; assertion set includes
+  non-vacuous before/after diff, luma/theme pair, coverage (`UNCOVERED=0`),
+  `sourceDirtyAtCapture=[]`; generate report.json/html/coverage.json.
+- [ ] 8.2 Run gates: `nsh check` web+kit, kit `nsh test`, affected web TUI/web
+  suites/shards, `gen-registry --check`, `pages-coverage --check`,
+  `kit-disposition`, `sg-no-style-override`, `solid-glass-imports`,
+  `kit-imports`, `ui-alignment`, size/icon lint, `theme-stock-equivalence`,
+  `preview-boundary`, `web-tests-shards --check`, `site/check-citations`
+  (1506), `site/parity`, `git diff --check`, `s3-evidence-template --check`
+  bound to PR base..head.
+- [ ] 8.3 Commit(s) with `🤖jixoai/keel@<alias>⌨️` marker/trailer, push branch,
+  open PR against `main` with base/head/review/evidence sections, `Refs #528`,
+  change name; no merge/tag.
