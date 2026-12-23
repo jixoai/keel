@@ -357,12 +357,10 @@ blob refs, cookies or credentials.
 
 The change MUST record its implementation state honestly: S1 landed dark, S2
 (tool surface, `browser.use` key, model backend), S3 tests/evidence and S4
-docs are implemented (PR #581, `feat/565-s2-browser-tool`), S5 follow-ups
-(real adapter binding, browser UI) remain unimplemented (the journal HTTP read
-routes were delivered separately by `keel-browser-port` task 3.6), no plugin
-branch is merged, no issue is edited (planning only touched planning files; S1
-did not touch `web/`), and `openspec validate keel-model-browser-tool --strict`
-passes.
+docs are implemented (PR #581), S5 follow-ups (real adapter binding, browser
+UI) remain unimplemented, no plugin branch is merged, no issue is edited, and
+`openspec validate keel-model-browser-tool --strict` passes. Journal read
+routes are delivered by `keel-browser-port` task 3.6.
 
 #### Scenario: S1-S4 implemented, S5 pending
 - **WHEN** this change's implementation state is reviewed
