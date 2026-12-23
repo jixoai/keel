@@ -72,6 +72,7 @@ import { currentPluginTarget } from "../plugins/forms";
 import { PluginMessagePartSlot, PluginToolRendererEntry, PluginToolRendererSlot, hasPluginToolRenderer } from "../plugins/slots";
 import { AttachmentRow, uniqueAttachments } from "./attachment-row";
 import { MessageResponse } from "./message-markdown";
+import { formatElapsed, segmentDurationMs, thinkingDurationMs } from "./message-timing";
 import { oarAccess } from "../data/oar";
 import { taskPanelAccess } from "../data/tasks";
 import {
@@ -876,47 +877,8 @@ function AssistantHeader(props: { ordinal: number }) {
   );
 }
 
-/** The ledger's own thinking window for a segment: from the segment's first
- * event to the first tool it triggered; a segment that never called a tool
- * falls back to its own span, then to the run's duration (C11). */
-function thinkingDurationMs(turn: TurnView, segment: WorkSegment): number | undefined {
-  const start = segment.startedAt;
-  if (start !== undefined) {
-    const toolStarts = segment.toolCalls
-      .map((call) => call.startedAt)
-      .filter((value): value is number => value !== undefined);
-    if (toolStarts.length) {
-      const first = Math.min(...toolStarts);
-      return first > start ? first - start : undefined;
-    }
-    if (segment.endedAt !== undefined && segment.endedAt > start) return segment.endedAt - start;
-  }
-  if (!segment.toolCalls.length && (turn.runSummary?.durationMs ?? 0) > 0) {
-    return turn.runSummary?.durationMs;
-  }
-  return undefined;
-}
-
-/** `12 秒` / `1 分 20 秒` — a work segment's own words (C10). */
-function formatElapsed(ms: number): string {
-  const seconds = Math.max(0, Math.round(ms / 1000));
-  if (seconds < 60) return t("conversation.elapsed.seconds", { seconds });
-  const minutes = Math.floor(seconds / 60);
-  const rest = seconds % 60;
-  return rest
-    ? t("conversation.elapsed.minutesSeconds", { minutes, seconds: rest })
-    : t("conversation.elapsed.minutes", { minutes });
-}
-
 /** A segment's settled span from the ledger, with the run's duration as the
  * fallback for the single-run turn (the segment was the run). */
-function segmentDurationMs(turn: TurnView, segment: WorkSegment, isLast: boolean): number | undefined {
-  if (segment.startedAt !== undefined && segment.endedAt !== undefined && segment.endedAt > segment.startedAt) {
-    return segment.endedAt - segment.startedAt;
-  }
-  if (isLast && (turn.runSummary?.durationMs ?? 0) > 0) return turn.runSummary?.durationMs;
-  return undefined;
-}
 
 /** The first non-empty line of a segment — the preview a folded segment keeps. */
 function firstLineOf(text: string | undefined, max = 64): string {
@@ -967,9 +929,15 @@ const actionsAlwaysVisible = () =>
 
 /** The quiet action line under a message: only a pointer over the turn (or a
  * platform without hover) reveals it — it reserves its place either way, so
- * nothing on screen jumps when it appears (C3). */
-function ActionLine(props: { turnId: string; time?: number; children: JSX.Element | JSX.Element[] }) {
-  const revealed = () => actionsAlwaysVisible() || hoveredTurn() === props.turnId;
+ * nothing on screen jumps when it appears (C3). `pinned` overrides the hover
+ * gate while a turn is active: its running indicator must always be visible. */
+function ActionLine(props: {
+  turnId: string;
+  time?: number;
+  pinned?: () => boolean;
+  children: JSX.Element | JSX.Element[];
+}) {
+  const revealed = () => props.pinned?.() === true || actionsAlwaysVisible() || hoveredTurn() === props.turnId;
   // `formatTime` answers "" for a missing/epoch stamp: no empty Text either.
   const stamp = () => formatTime(props.time);
   return (
@@ -1115,15 +1083,12 @@ export function TurnRow(props: {
    * committed text will occupy — and only floats free before any segment
    * exists (C7). */
   const streamInSegment = () => streaming() && props.turn().workSegments.length > 0;
-  const waitingForWords = () => {
-    const turn = props.turn();
-    return (
-      turn.status === "running" &&
-      !props.waiting() &&
-      !turn.workSegments.some((segment) => segment.assistantText || segment.toolCalls.length || segment.assistantThinking) &&
-      !streaming()
-    );
-  };
+  /** The running turn's persistent loading state: whole turn (before words,
+   * streaming, thinking, tool calls) except while parked on an approval. A
+   * settling turn is still an open run (the verifier is working), so it keeps
+   * the indicator too. */
+  const runningActive = () =>
+    (props.turn().status === "running" || props.turn().status === "settling") && !props.waiting();
   /** The turn's merged assistant text: what 复制 puts on the clipboard, tool
    * JSON excluded (C3). */
   const copyText = () => props.turn().assistantOutput ?? "";
@@ -1337,12 +1302,6 @@ export function TurnRow(props: {
             >
               <InlineError text={turnErrorCopy(props.turn().error ?? "").summary} />
             </If>
-            <If when={waitingForWords()}>
-              {/* Loading is motion only (C7): no "thinking…" words. */}
-              <View style={{ flexDirection: "row", alignItems: "center", height: space["2xl"] }}>
-                <Spinner size={iconSize.xs} tint={color.brand} />
-              </View>
-            </If>
             {props.turn().postTurnEvents.map((event) => {
               if (event.kind === "compaction") return <CompactionRow note={event.note} />;
               if (event.kind === "assistant.error") {
@@ -1361,9 +1320,14 @@ export function TurnRow(props: {
               }
               return null;
             })}
-            <If when={!!copyText() || retryable()}>
-              {/* 复制/重试/时间 for the turn's answer (C3). */}
-              <ActionLine turnId={props.turn().turnId} time={settledTime()}>
+            <If when={runningActive() || !!copyText() || retryable()}>
+              {/* 复制/重试/时间 for the turn's answer (C3); while the turn is
+                  running the same bottom row carries the persistent loading
+                  indicator (no "thinking…" words: motion only, C7). */}
+              <ActionLine turnId={props.turn().turnId} time={settledTime()} pinned={runningActive}>
+                <If when={runningActive()}>
+                  <Spinner size={iconSize.xs} tint={color.brand} testID="turn-running-indicator" />
+                </If>
                 <If when={!!copyText()}>
                   <CopyPress id={`turn-${props.turn().turnId}`} text={copyText()} label={t("conversation.copyAnswer")} />
                 </If>

@@ -5,6 +5,7 @@
 // copy button, link presses) is asserted on the web target; the terminal
 // branch checks the text face.
 import { expect, open, test } from "nsh/test";
+import type { AccessibilityNode } from "nsh/test";
 import { FENCE_PREFIX, FULL_PREFIX, RICH, TABLE_PREFIX } from "./chat-markdown-fixture";
 import { isExternalUrl } from "./message-markdown";
 
@@ -149,4 +150,72 @@ test("fixture is the harness fixture", () => {
   expect(RICH.startsWith("## 发布检查")).toBe(true);
   expect(FENCE_PREFIX).toBeGreaterThan(TABLE_PREFIX);
   expect(TABLE_PREFIX).toBeGreaterThan(0);
+});
+
+// ---- running-turn loading indicator and the timeline labels (issue #601) ----
+
+/** Walk the accessible tree: the Spinner is an accessible progressbar (the
+ * TUI target exposes it only in the accessibility tree; `shows("id:...")`
+ * matches layout-backed views only). */
+const a11yNodes = (app: { accessibility(): AccessibilityNode | null }): AccessibilityNode[] => {
+  const out: AccessibilityNode[] = [];
+  const walk = (node: AccessibilityNode | null) => {
+    if (!node) return;
+    out.push(node);
+    for (const child of node.children) walk(child);
+  };
+  walk(app.accessibility());
+  return out;
+};
+const hasRunningSpinner = (app: { accessibility(): AccessibilityNode | null }) =>
+  a11yNodes(app).some((node) => node.role === "progressbar" && (node.label ?? "") === "加载中");
+
+const runningHarness = (phase: string, extra: Record<string, unknown> = {}) =>
+  open("./message-markdown.harness.tsx", {
+    locale: "zh-CN",
+    localeSettings: { languages: ["zh-CN"] },
+    width: 760,
+    host: { params: { scenario: "running", phase, ...extra } },
+  });
+
+test("running: 底部行在开字前 / 流式中 / 工具调用中都显示 loading 指示器", async () => {
+  for (const phase of ["before", "streaming", "tools"]) {
+    const app = await runningHarness(phase);
+    await app.waitFor("text:/Keel/");
+    expect(`${phase}:${hasRunningSpinner(app)}`).toBe(`${phase}:true`);
+  }
+});
+
+test("running: 等待审批 / 已完成 / 已停止 / 失败时不显示 loading 指示器", async () => {
+  for (const phase of ["waiting", "completed", "interrupted", "failed"]) {
+    const app = await runningHarness(phase);
+    await app.waitFor("text:/Keel/");
+    expect(`${phase}:${hasRunningSpinner(app)}`).toBe(`${phase}:false`);
+  }
+});
+
+test("running: 工作中显示真实经过时间，思考折叠标题是真实秒数", async () => {
+  const app = await runningHarness("tools", { elapsedMs: 12_000 });
+  await app.waitFor("text:/工作中/");
+  const screen = screenOf(app);
+  // The segment started 12s before now (real ms timestamps, never 0).
+  expect(screen).toContain("工作中 12 秒");
+  expect(screen).not.toMatch(/工作中 2996/);
+  // Thinking from segment start (T0) to the tool start (T0+2s): 2 秒, not 几秒.
+  await app.waitFor("text:/思考 · 持续了 2 秒/");
+  expect(screen).not.toContain("持续了几秒");
+});
+
+test("settled: 已完成回合显示已工作时间与真实思考秒数", async () => {
+  const app = await runningHarness("completed");
+  await app.waitFor("text:/复制回答/");
+  const screen = screenOf(app);
+  expect(screen).toContain("思考 · 持续了 6 秒");
+  expect(screen).not.toContain("持续了几秒");
+  expect(screen).toContain("完成 · 6.4s");
+  // Two work segments (a guide opened the second): the earlier segment's
+  // settled header is labelled with its real elapsed span.
+  const guided = await runningHarness("completed-two");
+  await guided.waitFor("text:/已工作/");
+  expect(screenOf(guided)).toContain("已工作 6 秒");
 });

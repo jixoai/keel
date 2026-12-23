@@ -74,8 +74,11 @@ import { ChatSurfaceEngine, toAgUi } from "@keel/chat-surface";
 | 其它 | 任意 | 前进兼容：落到 `postTurnEvents`（找不到 turn 时丢弃） |
 
 > 服务端 SHOULD 在 `user.message`/`assistant.message` 带 `turnId` 与 `origin`；缺失时见 §4。
-> 时间字段缺失时 `InputView.createdAt` 回退到事件 `seq`（确定性优先；服务端应带
-> `timestamp`，工具耗时则用 `timestamp + durationMs` 反推）。
+> 服务端 MUST 在 `user.message`/`assistant.message`/`tool.result` 带提交时钟 `timestamp`（epoch ms，
+> 由提交点写入；`tool.result` 的 `timestamp` 为结果提交时刻，执行起点用 `timestamp - durationMs` 反推）。
+> 客户端对 `< EARLIEST_PLAUSIBLE_MS`（2000-01-01）的时间戳按缺失处理（0、秒级、负值都不写入
+> `startedAt/endedAt`），时间字段缺失时 `InputView.createdAt` 回退到事件 `seq`，分段计时回退到
+> `runSummary.durationMs` 或本地时钟。
 > 审批在 `harnessext` 是产品层原语（独立 decision journal，不是内核事件 kind）。服务端通过
 > `GET /v1/sessions/{id}/decisions/stream` 推送同形状的 `decision` 事件（§3.1）；`web/` 已由
 > `keel-decision-live-client` 订阅该流：活动会话以快照为替换状态、帧映射为 `decision` 事件，

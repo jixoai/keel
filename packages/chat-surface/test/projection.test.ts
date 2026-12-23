@@ -26,7 +26,7 @@ describe("turn projection", () => {
         inputSeqs: [1],
       }),
     );
-    p.apply(toolResult(3, { toolCallId: "c1", text: "ok", durationMs: 12, timestamp: 1_003 }));
+    p.apply(toolResult(3, { toolCallId: "c1", text: "ok", durationMs: 12, timestamp: 1_700_000_000_003 }));
     p.apply(assistantMessage(4, { text: "Done", inputSeqs: [1] }));
     p.apply(runFinished(5, { stopReason: "done", turns: 2, tokensIn: 10, tokensOut: 5, durationMs: 200 }));
 
@@ -44,8 +44,8 @@ describe("turn projection", () => {
     expect(segment.toolCalls).toHaveLength(1);
     expect(segment.toolCalls[0]!.name).toBe("echo");
     expect(segment.toolCalls[0]!.result).toBe("ok");
-    expect(segment.toolCalls[0]!.finishedAt).toBe(1_003);
-    expect(segment.toolCalls[0]!.startedAt).toBe(991);
+    expect(segment.toolCalls[0]!.finishedAt).toBe(1_700_000_000_003);
+    expect(segment.toolCalls[0]!.startedAt).toBe(1_699_999_999_991);
     expect(turn.assistantOutput).toBe("Let me check.\n\nDone");
     expect(turn.runSummary).toEqual({
       turns: 2,
@@ -288,5 +288,67 @@ describe("determinism and bounds", () => {
     p.apply({ seq: 4, kind: "future.kind", payload: { anything: true } });
     const turn = p.view().turns[0]!;
     expect(turn.postTurnEvents.map((e) => e.kind)).toEqual(["external.event", "future.kind"]);
+  });
+});
+
+describe("event timestamp plausibility (issue #601)", () => {
+  test("a zero payload timestamp never claims the segment or tool timeline", () => {
+    const p = projection();
+    p.apply(userMessage(1, "hi", { requestId: "r1", timestamp: 0 }));
+    p.apply(
+      assistantMessage(2, {
+        text: "answer",
+        thinking: "thought",
+        toolCalls: [{ toolCallId: "c1", name: "echo" }],
+        inputSeqs: [1],
+        timestamp: 0,
+      }),
+    );
+    p.apply(toolResult(3, { toolCallId: "c1", text: "ok", durationMs: 12, timestamp: 0 }));
+    p.apply(runFinished(4, { stopReason: "done", turns: 1, durationMs: 6_400, timestamp: 0 }));
+    const turn = p.view().turns[0]!;
+    const segment = turn.workSegments[0]!;
+    expect(segment.startedAt).toBeUndefined();
+    expect(segment.endedAt).toBeUndefined();
+    expect(segment.toolCalls[0]!.startedAt).toBeUndefined();
+    expect(segment.toolCalls[0]!.finishedAt).toBeUndefined();
+    // The run summary is still the settled fallback the renderer reads.
+    expect(turn.runSummary?.durationMs).toBe(6_400);
+  });
+
+  test("second-precision and pre-2000 timestamps are treated as absent", () => {
+    const p = projection();
+    p.apply(userMessage(1, "hi", { requestId: "r1", timestamp: 1_700_000_000 }));
+    p.apply(assistantMessage(2, { text: "answer", inputSeqs: [1], timestamp: 1_700_000_001 }));
+    p.apply(toolResult(3, { toolCallId: "c1", text: "ok", timestamp: 1_700_000_002 }));
+    p.apply(runFinished(4, { stopReason: "done", durationMs: 1_234 }));
+    const segment = p.view().turns[0]!.workSegments[0]!;
+    expect(segment.startedAt).toBeUndefined();
+    expect(segment.endedAt).toBeUndefined();
+    expect(segment.toolCalls[0]!.startedAt).toBeUndefined();
+    expect(segment.toolCalls[0]!.finishedAt).toBeUndefined();
+  });
+
+  test("a real millisecond timestamp still sets the segment and tool window", () => {
+    const p = projection();
+    const t0 = 1_800_000_000_000;
+    p.apply(userMessage(1, "hi", { requestId: "r1", timestamp: t0 }));
+    p.apply(
+      assistantMessage(2, {
+        text: "answer",
+        toolCalls: [{ toolCallId: "c1", name: "echo" }],
+        inputSeqs: [1],
+        timestamp: t0 + 500,
+      }),
+    );
+    p.apply(toolResult(3, { toolCallId: "c1", text: "ok", durationMs: 120, timestamp: t0 + 2_000 }));
+    p.apply(assistantMessage(4, { text: "Done", inputSeqs: [1], timestamp: t0 + 3_000 }));
+    p.apply(runFinished(5, { stopReason: "done", durationMs: 3_000, timestamp: t0 + 3_000 }));
+    const segment = p.view().turns[0]!.workSegments[0]!;
+    expect(segment.startedAt).toBe(t0 + 500);
+    expect(segment.endedAt).toBe(t0 + 3_000);
+    // The measured execution timing wins over the assistant commit time.
+    expect(segment.toolCalls[0]!.startedAt).toBe(t0 + 1_880);
+    expect(segment.toolCalls[0]!.finishedAt).toBe(t0 + 2_000);
   });
 });

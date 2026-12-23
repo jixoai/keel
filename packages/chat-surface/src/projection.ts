@@ -25,6 +25,7 @@ import type {
 import {
   asArray,
   asRecord,
+  EARLIEST_PLAUSIBLE_MS,
   outcomeForStopReason,
   parseAssistantMessage,
   parseCommandInvoked,
@@ -795,7 +796,9 @@ export class ConversationProjection {
       if (parsed.error !== undefined) entry.call.error = parsed.error;
       if (timestamp !== undefined) {
         entry.call.finishedAt = timestamp;
-        if (entry.call.startedAt === undefined && parsed.durationMs !== undefined) {
+        if (parsed.durationMs !== undefined) {
+          // The execution timing is the measured start; the assistant message's
+          // commit time is when the model finished, before execution began.
           entry.call.startedAt = timestamp - parsed.durationMs;
         }
       }
@@ -1194,9 +1197,11 @@ export class ConversationProjection {
 
   /** Widen a segment's ledger-derived time window: the earliest and the latest
    * event timestamp seen in it. No timestamp, no claim — the renderer uses a
-   * local clock for what the ledger has not dated yet. */
+   * local clock for what the ledger has not dated yet. Implausible stamps
+   * (0 / second-precision) are refused here too: a parser must never plant an
+   * epoch-zero window the timer would render as a天文数字. */
   private touchSegment(segment: WorkSegment, timestamp: number | undefined): void {
-    if (timestamp === undefined) return;
+    if (timestamp === undefined || !Number.isFinite(timestamp) || timestamp < EARLIEST_PLAUSIBLE_MS) return;
     if (segment.startedAt === undefined || timestamp < segment.startedAt) segment.startedAt = timestamp;
     if (segment.endedAt === undefined || timestamp > segment.endedAt) segment.endedAt = timestamp;
   }

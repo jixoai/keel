@@ -7,6 +7,7 @@ import (
 	"errors"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jixoai/keel/internal/attachment"
@@ -261,7 +262,13 @@ func buildClientInputPayload(ctx context.Context, st *store.Store, in ClientInpu
 }
 
 func marshalClientInputPayload(in ClientInput, attachments json.RawMessage) (json.RawMessage, error) {
-	fields := map[string]any{"text": in.Text, "requestId": in.RequestID}
+	fields := map[string]any{
+		"text":      in.Text,
+		"requestId": in.RequestID,
+		// Commit metadata: the client's own claim is absent, so the server
+		// stamps the input with the wall clock (epoch ms) the timeline reads.
+		"timestamp": time.Now().UnixMilli(),
+	}
 	if in.Delivery != "" {
 		fields["delivery"] = in.Delivery
 	}
