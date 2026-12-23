@@ -71,6 +71,11 @@ test("TUI: a ToolbarItem without menu never folds and stays pressable", async ()
   // permanent row, and no row for the tools the bar kept.
   await app.press("id:followup-overflow");
   await app.waitFor("label:加粗菜单");
+  // The overflow heading is sg MenuSectionHeading (a non-focusable role=header
+  // row, never a menuitem) — the B4 hand-rolled Text exception is deleted.
+  expect(app.texts()).toContain("更多工具");
+  expect(app.accessibility("role:header[更多工具]")?.role).toBe("header");
+  expect(app.accessibility("role:menuitem[更多工具]")).toBeNull();
   expect(app.texts()).toContain("加粗菜单");
   expect(app.texts()).toContain("斜体菜单");
   expect(app.texts()).toContain("撤销菜单");

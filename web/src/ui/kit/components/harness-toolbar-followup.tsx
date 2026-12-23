@@ -58,7 +58,7 @@ function Harness() {
         <ToolbarItem priority={0} foldable={false} menu={<Row label="锁定菜单" testID="followup-lock-menu" />}>
           <Toggle testID="followup-lock" label="锁定" />
         </ToolbarItem>
-        <ToolbarOverflow testID="followup-overflow" accessibilityLabel="更多操作">
+        <ToolbarOverflow testID="followup-overflow" accessibilityLabel="更多操作" label="更多工具">
           <Row label="清空格式" testID="followup-clear-menu" onSelect={() => chosen.update((count) => count + 1)} />
         </ToolbarOverflow>
       </Toolbar>
