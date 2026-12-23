@@ -188,6 +188,17 @@ jobs:
         run: |
           node scripts/ui-alignment.mjs --self-test
           node scripts/ui-alignment.mjs --web web
+      # Issue #609: the design-doctrine gate (fde2e ui-doctrine.md, Owner
+      # 2026-12-23) adapted to Keel's NSH + Solid Glass inline-style UI.
+      # Node-only like the lint above; the self-test proves all 11 rules (incl.
+      # a ratchet negative case) on fixtures, then the product surface scans
+      # against `scripts/ui-doctrine-baseline.json` — existing hits pass, any
+      # NEW hit fails. It rides in `gates` because it needs no NSH/browser and
+      # must block every PR before the screens are built.
+      - name: ui-doctrine lint
+        run: |
+          node scripts/ui-doctrine-lint.mjs --self-test
+          node scripts/ui-doctrine-lint.mjs --web web
       # A version drift must fail the PR, not the tag. release.yml rejects a
       # `cmd/keel/main.go` / `web/nsh.json` mismatch while packaging the web
       # client, but by then the tag is pushed and the only exits are deleting
