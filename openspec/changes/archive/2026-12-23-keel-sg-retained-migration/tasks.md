@@ -121,8 +121,9 @@ Refs: #528. Pin: `sg-v2.2.0` (`8aab89aa…` → `731782b0…`), no pin bump.
   states at 1024 dark; non-vacuous before/after diff, luma/theme pairs,
   identical-cell disclosure, coverage (`UNCOVERED=0`),
   `sourceDirtyAtCapture=[]`; generated report.json/report.html/coverage.json
-  (`350 captures, 1992 assertions, 0 failed, 0 uncovered, 44 changed files
-  = 19 visual + 25 exemptions (22 type 1, 3 type 2)`).
+  (`350 captures, 1992 assertions, 0 failed, 0 uncovered, 45 changed files
+  = 19 visual + 26 exemptions (23 type 1, 3 type 2)` after the #610 rebase
+  recompute; original PR base `8dc2df917` had 44/19/25).
 - [x] 8.2 Run gates on the rebased head: `nsh check` web+kit, kit `nsh test`
   (68/68), affected web TUI/web suites (input-group 5/5, p0 3/3, p1-batch2
   3/3, p1-batch3 5/5, p1-coverage 3/3, toolbar-followup 3/3, input-group web
@@ -133,10 +134,11 @@ Refs: #528. Pin: `sg-v2.2.0` (`8aab89aa…` → `731782b0…`), no pin bump.
   (`--self-test` + `--web web` clean 46/1/0/0), `sg-no-style-override`,
   `solid-glass-imports`, `kit-imports`, `ui-alignment`, size/icon lint,
   `theme-stock-equivalence`, `preview-boundary` (SOURCE-PASS),
-  `web-tests-shards --check` (195 files), `site/check-citations` (1506),
+  `web-tests-shards --check` (196 files), `site/check-citations` (1506),
   `site/parity`, `git diff --check`, `s3-evidence-template.mjs --check`
-  bound to PR base..head (`8dc2df917..438d08048`: PASS — 44 changed files,
-  UNCOVERED=0, clean capture).
+  bound to PR base..head (`8dc2df917..438d08048` original capture PASS — 44
+  changed files; rebased final `2b92874fc..688bf1732` PASS — 45 changed
+  files, UNCOVERED=0, clean capture).
 - [x] 8.3 Commit(s) with `🤖jixoai/keel@<alias>⌨️` marker/trailer, push branch,
   open PR against `main` (PR #611, head `e59d6235`, base `2b92874fc` after the
   #610 rebase) with base/head/review/evidence sections, `Refs #528`, change
