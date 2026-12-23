@@ -868,14 +868,14 @@ function coverageFor(file) {
   const exempt = (type, proof, note) => ({ kind: "exempt", screens: [], exemptionType: type, proof, registrant, date, note });
   const evidenceRel = path.relative(REPO, HERE).split(path.sep).join("/");
 
-  if (/\\.(test|spec)\\.(ts|tsx)$/.test(file) || /\\.harness\\.tsx$/.test(file)) {
+  if (/\.(test|spec)\.(ts|tsx)$/.test(file) || /\.harness\.tsx$/.test(file)) {
     return exempt(1, `test path: ${file}; executed by the TUI suite and/or the CI --target web step (workspace-s2c / conversation / app-shell-s2a / kit-imports.test.mjs)`, "Test/harness change; no product pixel surface.");
   }
   if (file === `${evidenceRel}/capture.mjs`) return exempt(1, `node ${evidenceRel}/capture.mjs (this generator); report.json/report.html/coverage.json/shots/tui.txt are its output`, "Evidence generator/tool, not product UI.");
   if (file === ".github/workflows/ci.yml") return exempt(1, "CI wiring only: workspace-s2c.web.test.tsx runs under --target web in web-extras; kit-imports.test.mjs runs in the gates job", "CI configuration; no product pixel surface.");
   if (file === "scripts/kit-gate.sh") return exempt(1, "Kit gate wiring only: kit-imports-marker step runs scripts/kit-imports.test.mjs", "Gate configuration; no product pixel surface.");
   if (file.startsWith("scripts/")) return exempt(1, `evidence/gate tool path: ${file}; SUPERSEDED fail-loud preflight (or the marker pin) verified by node --check and --self-test`, "Tooling/script change; no product pixel surface.");
-  if (/\\.(md|json)$/.test(file) || file.startsWith("openspec/")) {
+  if (/\.(md|json)$/.test(file) || file.startsWith("openspec/")) {
     return exempt(1, `documentation/config path: ${file}; openspec validate and the evidence template check pass`, "Documentation/configuration; no product pixel surface.");
   }
   if (file === "web/App.tsx") return visual(["permission", "workspace-chat-pane", "workspace-chat", "workspace-sessions"], "Desktop session.read permission face is the designed kit Empty (icon, title, description, session.read key, retry action) inside the NativeShell fill main column.");
