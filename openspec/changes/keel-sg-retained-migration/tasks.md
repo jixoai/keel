@@ -110,21 +110,33 @@ Refs: #528. Pin: `sg-v2.2.0` (`8aab89aa…` → `731782b0…`), no pin bump.
 
 ## 8. Evidence + review
 
-- [ ] 8.1 Package before (`96bf32d1`) and after (head) web builds; write
+- [x] 8.1 Package before (`origin/main` `8dc2df917`, rebased from `4b2d5efc`
+  after v0.32.1 landed) and after (head `438d08048`) web builds; wrote
   `capture.mjs` under
-  `openspec/changes/keel-sg-retained-migration/evidence/<date>-retained-migration/`
-  and capture kit component pairs (Status, PasswordInput, Listbox, Item,
-  ItemGroup, InputGroup, NavStack, PageHeader, MenuSectionHeading) + affected
-  product screens at 390/768/1024/1440 × light/dark; assertion set includes
-  non-vacuous before/after diff, luma/theme pair, coverage (`UNCOVERED=0`),
-  `sourceDirtyAtCapture=[]`; generate report.json/html/coverage.json.
-- [ ] 8.2 Run gates: `nsh check` web+kit, kit `nsh test`, affected web TUI/web
-  suites/shards, `gen-registry --check`, `pages-coverage --check`,
-  `kit-disposition`, `sg-no-style-override`, `solid-glass-imports`,
-  `kit-imports`, `ui-alignment`, size/icon lint, `theme-stock-equivalence`,
-  `preview-boundary`, `web-tests-shards --check`, `site/check-citations`
-  (1506), `site/parity`, `git diff --check`, `s3-evidence-template --check`
-  bound to PR base..head.
+  `openspec/changes/keel-sg-retained-migration/evidence/2026-12-23-retained-migration/`
+  and captured kit cards (Status, PasswordInput, Listbox, Item, ItemGroup,
+  InputGroup, NavStack, NavPage, PageHeader, Toolbar) + Toolbar overflow popup
+  (MenuSectionHeading) + full kit page at 390/768/1024/1440 × light/dark, ten
+  affected product dialog states at the same matrix, and the six kit harness
+  states at 1024 dark; non-vacuous before/after diff, luma/theme pairs,
+  identical-cell disclosure, coverage (`UNCOVERED=0`),
+  `sourceDirtyAtCapture=[]`; generated report.json/report.html/coverage.json
+  (`350 captures, 1992 assertions, 0 failed, 0 uncovered, 44 changed files
+  = 19 visual + 25 exemptions (22 type 1, 3 type 2)`).
+- [x] 8.2 Run gates on the rebased head: `nsh check` web+kit, kit `nsh test`
+  (68/68), affected web TUI/web suites (input-group 5/5, p0 3/3, p1-batch2
+  3/3, p1-batch3 5/5, p1-coverage 3/3, toolbar-followup 3/3, input-group web
+  5/5, settings-models.web 10/10, settings-credential 2/2, settings-secrets
+  7/7, books 新建服务账号 1/1, bots 密钥列表 1/1; settings-models 28/30 and
+  settings-provider-add 32/37 are the same failures as base `8dc2df917`),
+  `gen-registry --check`, `pages-coverage --check`, `kit-disposition`
+  (`--self-test` + `--web web` clean 46/1/0/0), `sg-no-style-override`,
+  `solid-glass-imports`, `kit-imports`, `ui-alignment`, size/icon lint,
+  `theme-stock-equivalence`, `preview-boundary` (SOURCE-PASS),
+  `web-tests-shards --check` (195 files), `site/check-citations` (1506),
+  `site/parity`, `git diff --check`, `s3-evidence-template.mjs --check`
+  bound to PR base..head (`8dc2df917..438d08048`: PASS — 44 changed files,
+  UNCOVERED=0, clean capture).
 - [ ] 8.3 Commit(s) with `🤖jixoai/keel@<alias>⌨️` marker/trailer, push branch,
   open PR against `main` with base/head/review/evidence sections, `Refs #528`,
   change name; no merge/tag.
