@@ -101,6 +101,16 @@ func ExecuteToolCalls(ctx context.Context, cfg BatchConfig, calls []agentcore.Ag
 		wg.Wait()
 	}
 
+	// Observation seam (issue #600): every finalized call of the batch —
+	// executed, blocked, unknown or aborted — is reported in source order, so
+	// an advisory observer sees the model's call sequence deterministically
+	// even when parallel calls finish out of order. Observation cannot alter
+	// the results (called after they are final).
+	if cfg.ObserveToolResult != nil {
+		for i, call := range calls {
+			cfg.ObserveToolResult(call, results[i].IsError)
+		}
+	}
 	// Whole batch terminates only when every result terminates (pi semantics).
 	allTerminate := true
 	for _, t := range terminates {

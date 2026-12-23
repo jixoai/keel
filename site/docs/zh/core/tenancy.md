@@ -52,17 +52,17 @@ run 并发由放置闸门做持久准入，内核只保留 event-rate 桶；这�
 
 租户级操作都是运维操作，且不存在「租户级」API 凭据：人类账号用密码登录，Bot 用绑定到自己的
 `keel_bot_…` key（`internal/harnessapi/tenancy.go:7`）。provisioning 需要部署的运维密钥作为 Bearer 头
-（`internal/harnessapi/tenancy.go:158`、`docs/HOST.md:172`）。
+（`internal/harnessapi/tenancy.go:158`、`docs/HOST.md:184`）。
 
 | 方法 / 路径 | 作用 | 说明 |
 |---|---|---|
 | `POST /v1/admin/tenants` | 创建租户并播种内置权限组 | `201`；按 id 幂等（`internal/harnessapi/tenancy.go:58`） |
 | `GET /v1/quota` | 租户自己的限额与当前用量 | `streams`、`bytesPerSec`、`storageBytes`；只有计数，无价格（`internal/harnessapi/tenancy.go:141`） |
 | `GET /v1/auth/whoami` | 解析出的租户、账号、Bot 与权限集 | 说明当前凭据到底是什么（`internal/harnessapi/tenancy.go:56`） |
-| `PUT /v1/tenants/{id}/config` | 替换租户配置文档 | body 即文档；非法 `400`、超限 `413`、租户不存在 `404`（`docs/HOST.md:178`） |
+| `PUT /v1/tenants/{id}/config` | 替换租户配置文档 | body 即文档；非法 `400`、超限 `413`、租户不存在 `404`（`docs/HOST.md:190`） |
 | `GET /v1/tenants/{id}/config` | `{tenantId, revision, config}` | `config_revision` 是变更身份 |
 | `GET /v1/tenants/{id}/usage` | 按 session/provider/model 分组的 token 计数 | 只有计数，含 `unaccountedEntries` |
-| `POST /v1/tenants` | 用显式 id 创建租户 | `X-Tenant-ID` 只是行 id，不是凭证（`docs/HOST.md:177`） |
+| `POST /v1/tenants` | 用显式 id 创建租户 | `X-Tenant-ID` 只是行 id，不是凭证（`docs/HOST.md:189`） |
 
 ```bash
 # 创建租户；运维凭据是部署的 KEEL_ADMIN_KEY
@@ -84,8 +84,8 @@ provisioning（`internal/accessgate/matrix.go:197`、`internal/accessgate/matrix
 `keel serve` 是**单个租户**的产品进程（项目配置的 `[server].tenant`）：它的扩展读接口（plugins/triggers）返回
 该进程的全局装配状态，要做多租户复用需要另立 change（`docs/HARNESS.md:69`）。进程级资源无法在一个
 进程里假装按租户隔离——MCP 目录就是文档举的例子——因此多租户部署是**每租户一个进程**
-（`docs/HOST.md:262`）。
+（`docs/HOST.md:274`）。
 
 `cmd/runtime` 是裸运行时而不是产品外壳：它仍以 `X-Tenant-ID` 作为运行时租户接口，其它地方鉴权中间件
-注入该头并删除客户端自带的值（`docs/HOST.md:270`）。所以多租户是一种部署形态（一个库、多个租户、
+注入该头并删除客户端自带的值（`docs/HOST.md:282`）。所以多租户是一种部署形态（一个库、多个租户、
 每个租户一个产品进程），而不是单个 `keel serve` 里的按请求模式切换。

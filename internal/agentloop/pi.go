@@ -174,14 +174,15 @@ func registryFromTools(tools []agentcore.AgentTool) (*agenttool.ToolRegistry, er
 }
 
 // stopAfterTurn builds the run's turn cap. Limits.MaxTurns == 0 selects
-// DefaultMaxTurns (mirroring producer defaults); a negative value disables the
-// cap and leaves only the caller's hook. The cap short-circuits the hook, so a
-// reached cap can never be overridden by a later-turn hook.
+// DefaultMaxTurns (0 = unlimited, mirroring producer defaults); a negative
+// value also disables the cap and leaves only the caller's hook. The cap
+// short-circuits the hook, so a reached cap can never be overridden by a
+// later-turn hook.
 func stopAfterTurn(max int, hook func(context.Context, *agentcore.AgentContext) bool) func(context.Context, *agentcore.AgentContext) bool {
 	if max == 0 {
 		max = DefaultMaxTurns
 	}
-	if max < 0 && hook == nil {
+	if max <= 0 && hook == nil {
 		return nil
 	}
 	turns := 0

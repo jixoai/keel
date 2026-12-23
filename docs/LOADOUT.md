@@ -56,7 +56,7 @@ host.TenantConfig ──resolve──▶ Loadout(revision, summary) ──Apply�
 |---|---|
 | `agent.provider/model/baseUrl/protocol/apiKeyRef` | `llm` 的 provider 选择（`apiKeyRef` 只存引用） |
 | `agent.systemPrompt/sections` | preamble 与额外 prompt section |
-| `agent.maxTurns/contextWindow` | run 回合上限 / compaction 窗口 |
+| `agent.maxTurns/contextWindow` | run 回合上限（省略/0 = 沿用默认 0 = 无限；正整数 = 显式硬上限，停止原因 `max_turns`）/ compaction 窗口 |
 | `agent.promptCache` | 显式开启稳定 system/tool 前缀缓存（默认 false；开启后规范化工具顺序/schema 键序，Anthropic 在最后一个 tool 放 `cache_control` 断点） |
 | `skills.enabled/roots/fileReadTool` | 技能发现与索引措辞 |
 | `mcp.servers` | 非空即启用 `mcp` 服务 |
@@ -69,6 +69,21 @@ host.TenantConfig ──resolve──▶ Loadout(revision, summary) ──Apply�
 | `external.quota.unmetered` | 外部会话计量策略的**显式选择**：`allow`（记录 `metering=none` 放行）/ `deny`（拒绝打开）；声明了 backends 时必填 |
 | `external.quota.maxSessionsPerBackend` | 每个 backend 的并发会话上限（与 provider 自己的 `maxSessions` 取更小值） |
 | `quota.runConcurrency/eventsPerMinute` | 契约内核的 per-tenant 准入（见 §6） |
+
+进程级护栏策略（不是租户文档；`KEEL_SUPERVISOR_POLICY` / `KEEL_SUPERVISOR_POLICY_FILE`
+的 `[guardrails]` 段，或 `KEEL_GUARDRAIL_*` 环境变量覆盖）：
+
+- **默认建议式重复工具提醒**（issue #600，`repeatToolReminder` 默认 `true`）：按模型直接调用的
+  `(tool name, canonical JSON arguments)` 连续相同次数，在阈值 `repeatToolThresholds`（默认
+  `[3, 5, 8]`）给提醒；首个阈值温和提醒，后续阈值详细提醒（工具名/连续次数/参数预览，
+  `repeatToolArgumentsPreviewChars` 默认 500）；提醒随下一次模型请求注入、不阻断调用，
+  并在账本记 `guardrail.tripped`（`trigger=repeat_tool_call`, `outcome=advisory`）。
+  `repeatToolInclude` / `repeatToolExclude` 为 `*` 通配；成功的 `repeatToolRestartAfter`
+  调用清空链不计数（失败照常计数）；同一 attempt 内独立，新用户消息重置链。空阈值、
+  阈值 < 2、重复阈值或预览 < 1 会在校验/attempt 开始时直接失败。
+- **硬性重复阻断默认关闭**：`duplicateCallLimit` 默认 `0`（仅建议式提醒）；显式配置正數
+  （policy 或 `KEEL_GUARDRAIL_DUPLICATE_LIMIT`）时，超过该次数的相同调用仍被阻断并记
+  `duplicate_call`。`consecutiveFailureLimit`（5）与 `callTimeout`（10m）默认不变。
 
 进程级、不属于租户文档的输入放 `loadout.Options`：`ID` / `Revision` / `Version` /
 `Worker`（`-no-worker`）/ `RunConcurrency`（`-runs`）。它们是“这个进程怎么跑”，

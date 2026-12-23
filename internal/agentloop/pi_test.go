@@ -230,15 +230,22 @@ func TestPiLoopTurnCap(t *testing.T) {
 		assertToolResultsPaired(t, "capped run", result)
 	})
 
-	t.Run("zero selects the default cap", func(t *testing.T) {
-		prov := script()
+	t.Run("zero is unlimited by default", func(t *testing.T) {
+		// Issue #600: 0 means unlimited, not the old 8-turn cap. A script of
+		// more than 8 tool turns therefore completes naturally.
+		responses := make([]agentcore.AssistantMessage, 0, 11)
+		for i := 0; i < 10; i++ {
+			responses = append(responses, assistantToolUse(toolCall(fmt.Sprintf("call-%d", i+1), "echo", fmt.Sprintf(`{"value":"%d"}`, i+1))))
+		}
+		responses = append(responses, assistantText("done", agentcore.StopReasonEndTurn))
+		prov := newFakeProvider(responses...)
 		loop := agentloop.NewPiLoop(prov.stream)
 		in := baseInput()
 		in.Context.Tools = []agentcore.AgentTool{tool}
 		in.Limits.MaxTurns = 0
 		_, result := runLoopOnce(t, loop, in)
-		if got := prov.callCount(); got != 3 {
-			t.Fatalf("provider calls = %d, want 3 (DefaultMaxTurns is 8, not 1)", got)
+		if got := prov.callCount(); got != 11 {
+			t.Fatalf("provider calls = %d, want 11 (0 must mean unlimited, not 8)", got)
 		}
 		if got := result[len(result)-1].(agentcore.AssistantMessage).StopReason; got != agentcore.StopReasonEndTurn {
 			t.Fatalf("final stop reason = %q, want end_turn", got)

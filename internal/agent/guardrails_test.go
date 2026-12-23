@@ -82,9 +82,12 @@ func guardForTest(t *testing.T, policy supervisor.GuardrailPolicy, ledger kernel
 		Logger:         discardLog(),
 		ConfigHash:     "sha256:guard",
 		ConfigRevision: 5,
-		Guardrails:     func() supervisor.GuardrailPolicy { return policy },
+		Guardrails:     func() (supervisor.GuardrailPolicy, error) { return policy, nil },
 	}
-	guard := newRunGuard(runner, lease)
+	guard, err := newRunGuard(runner, lease)
+	if err != nil {
+		t.Fatalf("newRunGuard: %v", err)
+	}
 	if guard == nil {
 		t.Fatalf("guard is nil for policy %+v", policy)
 	}
@@ -325,9 +328,13 @@ func TestGuardrailDisabledPolicyKeepsRunPathUnchanged(t *testing.T) {
 	runner := &Runner{
 		Committer:  &recordingCommitter{},
 		Logger:     discardLog(),
-		Guardrails: func() supervisor.GuardrailPolicy { return supervisor.GuardrailPolicy{} },
+		Guardrails: func() (supervisor.GuardrailPolicy, error) { return supervisor.GuardrailPolicy{}, nil },
 	}
-	if guard := newRunGuard(runner, kernel.Lease{Scope: kernel.Scope{TenantID: uuid.New(), SessionID: uuid.New()}}); guard != nil {
+	guard, err := newRunGuard(runner, kernel.Lease{Scope: kernel.Scope{TenantID: uuid.New(), SessionID: uuid.New()}})
+	if err != nil {
+		t.Fatalf("newRunGuard: %v", err)
+	}
+	if guard != nil {
 		t.Fatalf("guard = %+v, want nil for a zero policy", guard)
 	}
 }

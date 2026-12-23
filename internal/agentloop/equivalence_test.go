@@ -36,6 +36,9 @@ func directSetup(stream provider.StreamFn, in agentloop.Input) (*agentcore.Agent
 	if maxTurns == 0 {
 		maxTurns = agentloop.DefaultMaxTurns
 	}
+	if maxTurns < 0 {
+		maxTurns = 0
+	}
 	turns := 0
 	cfg := loop.RunConfig{
 		LoopConfig: loop.LoopConfig{

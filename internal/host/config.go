@@ -111,10 +111,13 @@ type AgentConfig struct {
 	// Sections has no omitempty: a nil slice means "inherit the default
 	// sections" while an explicit [] means "clear them". Both must survive the
 	// canonical JSON stored by the admin API.
-	Sections      []PromptSection `json:"sections"`
-	Thinking      string          `json:"thinking,omitempty"`
-	MaxTurns      int             `json:"maxTurns,omitempty"`
-	ContextWindow int             `json:"contextWindow,omitempty"`
+	Sections []PromptSection `json:"sections"`
+	Thinking string          `json:"thinking,omitempty"`
+	// MaxTurns is the explicit turn cap for a run. Omitted/0 inherits the
+	// deployment default, which is 0 = unlimited turns (issue #600); a positive
+	// value is an explicit hard cap (the run stops with stopReason=max_turns).
+	MaxTurns      int `json:"maxTurns,omitempty"`
+	ContextWindow int `json:"contextWindow,omitempty"`
 	// PromptCache opts into keel.prompt-cache: the loop canonicalizes the tool
 	// list (stable order and schema keys) and the wire driver places its prefix
 	// cache breakpoint at the end of the system/tool prefix. Nil/false keeps the

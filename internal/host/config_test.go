@@ -717,3 +717,25 @@ func TestCaptureModeRoundTripsCanonicalJSON(t *testing.T) {
 		}
 	}
 }
+
+// TestAgentMaxTurnsContract pins issue #600's config merge semantics:
+// agent.maxTurns omitted/0 inherits the deployment default (0 = unlimited),
+// a positive tenant value overrides it, and a negative value is rejected.
+func TestAgentMaxTurnsContract(t *testing.T) {
+	defaults := TenantConfig{Agent: AgentConfig{MaxTurns: 10}}
+	merged := Merge(defaults, TenantConfig{})
+	if merged.Agent.MaxTurns != 10 {
+		t.Fatalf("omitted tenant maxTurns = %d, want inherited 10", merged.Agent.MaxTurns)
+	}
+	merged = Merge(defaults, TenantConfig{Agent: AgentConfig{MaxTurns: 3}})
+	if merged.Agent.MaxTurns != 3 {
+		t.Fatalf("tenant maxTurns = %d, want 3", merged.Agent.MaxTurns)
+	}
+	// The shipped default is zero (unlimited) and remains valid.
+	if err := (TenantConfig{}).Validate(); err != nil {
+		t.Fatalf("zero maxTurns invalid: %v", err)
+	}
+	if err := (TenantConfig{Agent: AgentConfig{MaxTurns: -1}}).Validate(); err == nil {
+		t.Fatal("negative maxTurns was accepted")
+	}
+}

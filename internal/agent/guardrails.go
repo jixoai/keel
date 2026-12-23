@@ -36,6 +36,10 @@ const (
 	GuardrailTokenBudget        = "token_budget"
 	GuardrailCostBudget         = "cost_budget"
 	GuardrailMemoryPressure     = "memory_pressure"
+	// GuardrailRepeatToolCall is the advisory repeat-tool-call reminder fact
+	// (outcome "advisory", source repeat-tool-reminder). Unlike the other
+	// triggers it never blocks or aborts anything.
+	GuardrailRepeatToolCall = "repeat_tool_call"
 )
 
 // ErrGuardrailAborted is the attempt error a run-level guardrail settles with.
@@ -68,15 +72,21 @@ type runGuard struct {
 
 // newRunGuard returns nil when every guardrail is disabled, so the run path is
 // byte-identical to the pre-guardrail behavior.
-func newRunGuard(r *Runner, lease kernel.Lease) *runGuard {
-	if r == nil || r.Guardrails == nil {
-		return nil
+func newRunGuard(r *Runner, lease kernel.Lease) (*runGuard, error) {
+	if r == nil {
+		return nil, nil
 	}
-	policy := r.Guardrails()
+	if r.Guardrails == nil {
+		return nil, nil
+	}
+	policy, err := attemptGuardrailPolicy(r)
+	if err != nil {
+		return nil, err
+	}
 	if policy.DuplicateCallLimit <= 0 && policy.CallTimeout <= 0 &&
 		policy.ConsecutiveFailureLimit <= 0 && policy.MaxTokens <= 0 &&
-		policy.MaxCostUSD <= 0 && policy.MaxMemoryMB <= 0 {
-		return nil
+		policy.MaxCostUSD <= 0 && policy.MaxMemoryMB <= 0 && !policy.RepeatToolReminder {
+		return nil, nil
 	}
 	now := func() time.Time { return time.Now().UTC() }
 	return &runGuard{
@@ -89,7 +99,32 @@ func newRunGuard(r *Runner, lease kernel.Lease) *runGuard {
 		log:            r.Logger,
 		now:            now,
 		memoryInUse:    memoryInUse,
+	}, nil
+}
+
+// attemptGuardrailPolicy resolves and validates the attempt's guardrail policy
+// once. A policy source error or an invalid repeat-tool policy fails the
+// attempt fail-loud (issue #600): an explicit misconfiguration must never
+// silently fall back to defaults.
+func attemptGuardrailPolicy(r *Runner) (supervisor.GuardrailPolicy, error) {
+	if r == nil || r.Guardrails == nil {
+		return supervisor.GuardrailPolicy{}, nil
 	}
+	policy, err := r.Guardrails()
+	if err != nil {
+		return supervisor.GuardrailPolicy{}, fmt.Errorf("agent: guardrail policy: %w", err)
+	}
+	if err := supervisor.ValidateRepeatToolPolicy(policy); err != nil {
+		return supervisor.GuardrailPolicy{}, fmt.Errorf("agent: guardrail policy: %w", err)
+	}
+	return policy, nil
+}
+
+// policySnapshot returns the policy the attempt captured.
+func (g *runGuard) policySnapshot() supervisor.GuardrailPolicy {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return g.policy
 }
 
 // bindCancel installs the run-local cancel function. Only this run's context is
@@ -275,6 +310,12 @@ func (g *runGuard) toolTimedOut(tool, callID string, timeout time.Duration) {
 // a run-level abort cancels the attempt context before the fact is written, and
 // the audit must not be lost to that cancellation.
 func (g *runGuard) trip(trigger, outcome, detail string, fields map[string]any) {
+	g.tripWithKey(trigger, outcome, detail, fields, "")
+}
+
+// tripWithKey is trip with an optional explicit idempotency key tail; an empty
+// keyTail keeps the legacy <session>:<trigger>:<epoch>:<ordinal> key.
+func (g *runGuard) tripWithKey(trigger, outcome, detail string, fields map[string]any, keyTail string) {
 	g.mu.Lock()
 	g.trips++
 	ordinal := g.trips
@@ -304,12 +345,19 @@ func (g *runGuard) trip(trigger, outcome, detail string, fields map[string]any) 
 		Scope:        g.scope,
 		Kind:         kernel.KindGuardrailTripped,
 		System:       true,
-		GuardrailKey: fmt.Sprintf("%s:%s:%d:%d", g.scope.SessionID, trigger, g.epoch, ordinal),
+		GuardrailKey: guardrailKey(g.scope.SessionID.String(), trigger, g.epoch, ordinal, keyTail),
 		Payload:      encoded,
 	}); err != nil {
 		g.log.Warn("commit guardrail fact", "trigger", trigger,
 			"tenant_id", g.scope.TenantID, "session_id", g.scope.SessionID, "err", err)
 	}
+}
+
+func guardrailKey(sessionID, trigger string, epoch int64, ordinal int, keyTail string) string {
+	if keyTail != "" {
+		return fmt.Sprintf("%s:%s:%d:%s", sessionID, trigger, epoch, keyTail)
+	}
+	return fmt.Sprintf("%s:%s:%d:%d", sessionID, trigger, epoch, ordinal)
 }
 
 // recordRecovery commits the automatic-recovery fact when a worker claims a run

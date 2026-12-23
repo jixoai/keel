@@ -158,24 +158,34 @@ func (s *supervisorPolicyReader) setRuntime(rt *servicehost.Runtime) {
 	s.mu.Unlock()
 }
 
-// guardrails is the runner's per-attempt source.
-func (s *supervisorPolicyReader) guardrails() supervisor.GuardrailPolicy {
+// guardrails is the runner's per-attempt source. An invalid policy document
+// returns its error so the runner fails the attempt fail-loud (issue #600)
+// instead of silently running with fallback defaults.
+func (s *supervisorPolicyReader) guardrails() (supervisor.GuardrailPolicy, error) {
+	if _, err := supervisor.LoadPolicy(os.Getenv); err != nil {
+		s.recordInvalid(err)
+		return supervisor.GuardrailPolicy{}, err
+	}
 	policy, _ := s.policy()
-	return policy.Guardrails
+	return policy.Guardrails, nil
+}
+
+func (s *supervisorPolicyReader) recordInvalid(err error) {
+	s.mu.Lock()
+	changed := err.Error() != s.lastErr
+	s.lastErr = err.Error()
+	s.mu.Unlock()
+	if changed {
+		// Fail closed: an unreadable policy must not silently auto-resume
+		// with defaults. An explicit resume still works.
+		s.log.Error("supervisor policy is invalid; automatic recovery is manual until it is fixed", "err", err)
+	}
 }
 
 func (s *supervisorPolicyReader) policy() (supervisor.Policy, supervisor.ConfigVersion) {
 	policy, err := supervisor.LoadPolicy(os.Getenv)
 	if err != nil {
-		s.mu.Lock()
-		changed := err.Error() != s.lastErr
-		s.lastErr = err.Error()
-		s.mu.Unlock()
-		if changed {
-			// Fail closed: an unreadable policy must not silently auto-resume
-			// with defaults. An explicit resume still works.
-			s.log.Error("supervisor policy is invalid; automatic recovery is manual until it is fixed", "err", err)
-		}
+		s.recordInvalid(err)
 		policy = supervisor.DefaultPolicy()
 		policy.Resume.Mode = supervisor.ModeManual
 	}

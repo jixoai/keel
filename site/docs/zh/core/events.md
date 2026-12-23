@@ -34,7 +34,7 @@ edge-scoped 条目。
 | `placement.joined` | system-scoped | `placement` | **否——仅有词汇** | 会话的组归属事实；placement 包把归属放在行里而非事件里 |
 | `placement.left` | system-scoped | `placement` | **否——仅有词汇** | 离开组 |
 | `supervision.escalated` | system-scoped | `supervision` | 是（supervisor） | supervisor 对停滞/被弃 run 的升级 |
-| `guardrail.tripped` | system-scoped | `guardrail` | 是（agent guardrails） | 护栏拒绝或中止了一次 attempt |
+| `guardrail.tripped` | system-scoped | `guardrail` | 是（agent guardrails） | 护栏拒绝/中止了一次 attempt，或（`outcome=advisory`、`trigger=repeat_tool_call`）建议式重复工具提醒触发 |
 | `resume.attempt` | system-scoped | `resume` | 是（supervisor） | 对被恢复 attempt 的续跑 |
 | `notification.ack` | system-scoped | `notif-ack` | 是（notify） | 某个消费者消费了通知 |
 | `notification.push_sent` | system-scoped | `notif-push` | 是（notify） | 通知的唯一原生/页内推送兜底 |

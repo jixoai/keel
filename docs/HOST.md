@@ -71,6 +71,18 @@ filesystem:
     mode: "per-tool-call" # per-tool-call | checkpoint | manual（省略 = per-tool-call）
 ```
 
+### 进程级护栏策略（`[guardrails]`，issue #600）
+
+不是租户文档字段：来自 `KEEL_SUPERVISOR_POLICY` / `KEEL_SUPERVISOR_POLICY_FILE` 的
+`[guardrails]` 段，或 `KEEL_GUARDRAIL_*` 环境变量覆盖（如
+`KEEL_GUARDRAIL_REPEAT_THRESHOLDS=3,5,8`、`KEEL_GUARDRAIL_REPEAT_EXCLUDE=tasks`、
+`KEEL_GUARDRAIL_DUPLICATE_LIMIT=3`）。默认值：`repeatToolReminder=true`、
+`repeatToolThresholds=[3,5,8]`、`repeatToolArgumentsPreviewChars=500`、
+`duplicateCallLimit=0`（硬阻断 opt-in）、`consecutiveFailureLimit=5`、
+`callTimeout=10m`。非法配置（显式空阈值、阈值 < 2、重复阈值、预览 < 1）在加载/校验或
+attempt 开始时失败，不静默回退。`agent.maxTurns` 省略/0 = 沿用默认（0 = 无限回合），
+正整数 = 显式硬上限（停止原因 `max_turns`）。
+
 同一份文档也是 `config.toml` 的词汇来源：文件里的
 `[filesystem.capture] mode = "..."` 会覆盖租户文档的 `filesystem.capture.mode`
 （文件是最外层用户层，见 §2 后半与 `docs/ASSEMBLY.md` §5.5）。文件不改写 JSON

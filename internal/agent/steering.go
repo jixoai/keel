@@ -29,6 +29,11 @@ import (
 type guideFeed struct {
 	runner *Runner
 	lease  kernel.Lease
+	// repeat, when set, supplies advisory repeat-tool reminders queued during
+	// the completed turn; they are drawn before any guide input and delivered
+	// as synthetic user-role messages (in-attempt context only, not ledger
+	// user.message events), matching dsh's additional-context delivery.
+	repeat *repeatToolDetector
 	// after is the load watermark of this attempt: everything at or below it is
 	// already in the transcript, so steering must not inject it again (an input
 	// committed while no attempt was live is consumed at the run boundary —
@@ -63,10 +68,14 @@ func (f *guideFeed) poll(ctx context.Context) []agentcore.AgentMessage {
 		// A stop/cancel request is in flight: steering must not extend the run.
 		return nil
 	}
+	// Advisory repeat-tool reminders queued during the completed turn ride the
+	// steering poll: the loop injects them after all sibling tool results and
+	// before the next provider request, so the tool result stays intact.
+	reminders := f.repeat.drain()
 	events, err := f.load(ctx)
 	if err != nil {
 		f.runner.Logger.Warn("steering poll", "session_id", f.lease.Scope.SessionID, "err", err)
-		return nil
+		return reminders
 	}
 	f.mu.Lock()
 	handed := make(map[int64]bool, len(f.handed))
@@ -102,19 +111,24 @@ func (f *guideFeed) poll(ctx context.Context) []agentcore.AgentMessage {
 			// would answer it with the running model while the log says it asked for
 			// another one. It waits for the next attempt, which resolves what it
 			// carries — and the scan stops here so a later plain guide cannot jump
-			// ahead of it (the answer order follows the submission order).
-			return nil
+			// ahead of it (the answer order follows the submission order). Any
+			// advisory reminders already queued still ride this poll.
+			return reminders
 		}
 		f.mu.Lock()
 		f.handed[ev.Seq] = true
 		f.seqs = append(f.seqs, ev.Seq)
 		f.mu.Unlock()
-		return []agentcore.AgentMessage{agentcore.UserMessage{
+		// A new user message changes the context: repetition across it is not a
+		// loop, so the repeat chain resets (dsh agent/pre-step semantics).
+		f.repeat.reset()
+		guide := agentcore.AgentMessage(agentcore.UserMessage{
 			RoleField: agentcore.RoleUser,
 			Content:   agentcore.ContentList{agentcore.NewTextContent(payload.Text)},
-		}}
+		})
+		return append(reminders, guide)
 	}
-	return nil
+	return reminders
 }
 
 // beginRequest snapshots the hand-outs for the provider request the loop is

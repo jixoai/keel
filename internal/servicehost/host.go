@@ -292,8 +292,9 @@ type Config struct {
 	ToolAccess agent.ToolAccess
 	// GuardrailPolicy is the runner's per-attempt guardrail policy source. The
 	// runner consults it once per attempt, so a policy rotation affects only
-	// later attempts. Nil keeps the runner's environment-driven defaults.
-	GuardrailPolicy func() supervisor.GuardrailPolicy
+	// later attempts. Nil keeps the runner's environment-driven defaults. An
+	// error (an invalid repeat-tool policy, fail loud) fails the attempt.
+	GuardrailPolicy func() (supervisor.GuardrailPolicy, error)
 	// CapturePolicy resolves the run's workspace capture policy once per
 	// attempt. The hosting process supplies it when it owns the execution space
 	// (the bash bridge's per-session workspace); a deployment without the seam

@@ -19,7 +19,13 @@ func TestDefaultPolicyIsAutomatic(t *testing.T) {
 	if policy.Resume.OnExhausted != ExhaustedEscalate {
 		t.Fatalf("default onExhausted = %q, want escalate", policy.Resume.OnExhausted)
 	}
-	if policy.Guardrails.DuplicateCallLimit == 0 || policy.Guardrails.ConsecutiveFailureLimit == 0 || policy.Guardrails.CallTimeout == 0 {
+	if policy.Guardrails.DuplicateCallLimit != 0 {
+		t.Fatalf("default duplicateCallLimit = %d, want 0 (advisory guard by default)", policy.Guardrails.DuplicateCallLimit)
+	}
+	if !policy.Guardrails.RepeatToolReminder || len(policy.Guardrails.RepeatToolThresholds) != 3 {
+		t.Fatalf("default repeat-tool detector is not armed: %+v", policy.Guardrails)
+	}
+	if policy.Guardrails.ConsecutiveFailureLimit == 0 || policy.Guardrails.CallTimeout == 0 {
 		t.Fatalf("default guardrails are not armed: %+v", policy.Guardrails)
 	}
 	if err := policy.Validate(); err != nil {
@@ -145,7 +151,10 @@ func TestPolicyEnvironmentOverrides(t *testing.T) {
 		"KEEL_GUARDRAIL_MAX_MEMORY_MB":   "256",
 	}
 	getenv := func(key string) string { return environment[key] }
-	policy := PolicyFromEnvironment(getenv)
+	policy, err := PolicyFromEnvironment(getenv)
+	if err != nil {
+		t.Fatalf("PolicyFromEnvironment: %v", err)
+	}
 	if policy.Resume.Mode != ModeManual || policy.Resume.MaxAttempts != 9 ||
 		policy.Resume.Backoff.Initial != 3*time.Second || policy.Resume.OnExhausted != ExhaustedStop {
 		t.Fatalf("resume = %+v", policy.Resume)
@@ -224,5 +233,145 @@ func TestPolicyHashChangesWithRotation(t *testing.T) {
 	}
 	if !strings.HasPrefix(first.Hash(), "sha256:") {
 		t.Fatalf("hash = %q", first.Hash())
+	}
+}
+
+func TestRepeatToolPolicyDefaultsAndValidation(t *testing.T) {
+	policy := DefaultPolicy()
+	if !policy.Guardrails.RepeatToolReminder {
+		t.Fatal("repeat-tool detector is off by default")
+	}
+	if got := policy.Guardrails.RepeatToolThresholds; len(got) != 3 || got[0] != 3 || got[1] != 5 || got[2] != 8 {
+		t.Fatalf("default thresholds = %v, want [3 5 8]", got)
+	}
+	if policy.Guardrails.RepeatToolArgumentsPreviewChars == nil || *policy.Guardrails.RepeatToolArgumentsPreviewChars != 500 {
+		t.Fatalf("default preview = %v, want 500", policy.Guardrails.RepeatToolArgumentsPreviewChars)
+	}
+	if policy.Guardrails.DuplicateCallLimit != 0 {
+		t.Fatalf("default duplicateCallLimit = %d, want 0", policy.Guardrails.DuplicateCallLimit)
+	}
+	if err := policy.Validate(); err != nil {
+		t.Fatalf("default policy invalid: %v", err)
+	}
+	if _, err := LoadPolicy(func(string) string { return "" }); err != nil {
+		t.Fatalf("LoadPolicy default: %v", err)
+	}
+
+	preview := 0
+	invalid := []GuardrailPolicy{
+		{RepeatToolReminder: true, RepeatToolThresholds: []int{}},
+		{RepeatToolReminder: true, RepeatToolThresholds: []int{1}},
+		{RepeatToolReminder: true, RepeatToolThresholds: []int{0, 3}},
+		{RepeatToolReminder: true, RepeatToolThresholds: []int{3, 3}},
+		{RepeatToolReminder: true, RepeatToolArgumentsPreviewChars: &preview},
+	}
+	for i, g := range invalid {
+		p := DefaultPolicy()
+		p.Guardrails = g
+		if err := p.Validate(); err == nil {
+			t.Fatalf("invalid repeat-tool policy %d accepted: %+v", i, g)
+		}
+		if err := ValidateRepeatToolPolicy(g); err == nil {
+			t.Fatalf("ValidateRepeatToolPolicy accepted invalid %d: %+v", i, g)
+		}
+	}
+	// An explicit [] parsed from JSON/TOML is preserved as non-nil empty and
+	// rejected (inherit vs explicit empty: only nil inherits).
+	if _, err := ParsePolicy([]byte(`{"guardrails":{"repeatToolReminder":true,"repeatToolThresholds":[]}}`)); err == nil {
+		t.Fatal("explicit empty thresholds were accepted")
+	}
+	// Positive thresholds from JSON and TOML parse and validate.
+	parsed, err := ParsePolicy([]byte(`{"guardrails":{"repeatToolReminder":true,"repeatToolThresholds":[2,4],"repeatToolInclude":["read","mcp_*"],"repeatToolExclude":["tasks"],"repeatToolRestartAfter":["wait_agent"],"repeatToolArgumentsPreviewChars":80}}`))
+	if err != nil {
+		t.Fatalf("ParsePolicy JSON repeat-tool: %v", err)
+	}
+	g := parsed.Guardrails
+	if !g.RepeatToolReminder || len(g.RepeatToolThresholds) != 2 || g.RepeatToolThresholds[0] != 2 ||
+		len(g.RepeatToolInclude) != 2 || g.RepeatToolExclude[0] != "tasks" || g.RepeatToolRestartAfter[0] != "wait_agent" ||
+		g.RepeatToolArgumentsPreviewChars == nil || *g.RepeatToolArgumentsPreviewChars != 80 {
+		t.Fatalf("parsed repeat-tool policy = %+v", g)
+	}
+	toml := `
+[guardrails]
+repeatToolReminder = true
+repeatToolThresholds = [2, 4]
+repeatToolInclude = ["read", "mcp_*"]
+repeatToolExclude = ["tasks"]
+repeatToolRestartAfter = ["wait_agent"]
+repeatToolArgumentsPreviewChars = 80
+`
+	parsed, err = ParsePolicy([]byte(toml))
+	if err != nil {
+		t.Fatalf("ParsePolicy TOML repeat-tool: %v", err)
+	}
+	g = parsed.Guardrails
+	if len(g.RepeatToolThresholds) != 2 || g.RepeatToolThresholds[1] != 4 ||
+		len(g.RepeatToolInclude) != 2 || g.RepeatToolExclude[0] != "tasks" ||
+		g.RepeatToolArgumentsPreviewChars == nil || *g.RepeatToolArgumentsPreviewChars != 80 {
+		t.Fatalf("parsed TOML repeat-tool policy = %+v", g)
+	}
+}
+
+func TestRepeatToolPolicyEnvironmentOverrides(t *testing.T) {
+	environment := map[string]string{
+		"KEEL_GUARDRAIL_REPEAT_REMINDER":                "true",
+		"KEEL_GUARDRAIL_REPEAT_THRESHOLDS":              "2,4",
+		"KEEL_GUARDRAIL_REPEAT_INCLUDE":                 "read, mcp_*",
+		"KEEL_GUARDRAIL_REPEAT_EXCLUDE":                 "tasks",
+		"KEEL_GUARDRAIL_REPEAT_RESTART_AFTER":           "wait_agent, job_output",
+		"KEEL_GUARDRAIL_REPEAT_ARGUMENTS_PREVIEW_CHARS": "64",
+	}
+	getenv := func(key string) string { return environment[key] }
+	guardrails, err := GuardrailsFromEnvironment(getenv)
+	if err != nil {
+		t.Fatalf("GuardrailsFromEnvironment: %v", err)
+	}
+	if !guardrails.RepeatToolReminder || len(guardrails.RepeatToolThresholds) != 2 ||
+		guardrails.RepeatToolThresholds[0] != 2 || guardrails.RepeatToolThresholds[1] != 4 ||
+		len(guardrails.RepeatToolInclude) != 2 || guardrails.RepeatToolInclude[1] != "mcp_*" ||
+		guardrails.RepeatToolExclude[0] != "tasks" ||
+		len(guardrails.RepeatToolRestartAfter) != 2 || guardrails.RepeatToolRestartAfter[1] != "job_output" ||
+		guardrails.RepeatToolArgumentsPreviewChars == nil || *guardrails.RepeatToolArgumentsPreviewChars != 64 {
+		t.Fatalf("env repeat-tool guardrails = %+v", guardrails)
+	}
+	// Invalid env override fails loud, never silently falls back.
+	for key, value := range map[string]string{
+		"KEEL_GUARDRAIL_REPEAT_THRESHOLDS":              "3,3",
+		"KEEL_GUARDRAIL_REPEAT_ARGUMENTS_PREVIEW_CHARS": "0",
+		"KEEL_GUARDRAIL_REPEAT_REMINDER":                "maybe",
+	} {
+		bad := map[string]string{key: value}
+		if _, err := GuardrailsFromEnvironment(func(k string) string { return bad[k] }); err == nil {
+			t.Fatalf("invalid env %s=%q was accepted", key, value)
+		}
+	}
+	// An empty explicit list from env is rejected by validation.
+	if _, err := GuardrailsFromEnvironment(func(k string) string {
+		if k == "KEEL_GUARDRAIL_REPEAT_THRESHOLDS" {
+			return " , "
+		}
+		return ""
+	}); err == nil {
+		t.Fatal("empty env thresholds were accepted")
+	}
+	// Disabling the detector through env is allowed.
+	disabled, err := GuardrailsFromEnvironment(func(k string) string {
+		if k == "KEEL_GUARDRAIL_REPEAT_REMINDER" {
+			return "false"
+		}
+		return ""
+	})
+	if err != nil || disabled.RepeatToolReminder {
+		t.Fatalf("disabled detector = %+v (err %v)", disabled, err)
+	}
+}
+
+func TestDefaultPolicyTOMLStillParses(t *testing.T) {
+	parsed, err := ParsePolicy([]byte("[guardrails]\nduplicateCallLimit = 4\n"))
+	if err != nil {
+		t.Fatalf("ParsePolicy: %v", err)
+	}
+	if parsed.Guardrails.DuplicateCallLimit != 4 || !parsed.Guardrails.RepeatToolReminder {
+		t.Fatalf("parsed = %+v, want explicit duplicate limit and default repeat reminder", parsed.Guardrails)
 	}
 }

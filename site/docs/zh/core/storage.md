@@ -215,7 +215,7 @@ GA 规模条件（2GB cgroup、1000 SSE、64 并发 run、周期 1MiB 图片、R
 
 无状态 E2E 为 **8/8**：跨重启的 `requestId` 幂等、跨重启的 SSE 游标、跨重启的 blob wire-offset 续传、
 agent 回复、retry 追加、模型调用中 `SIGKILL`、工具执行中 `SIGKILL`、100 并发会话 × 2000 事件无缺口
-（`cmd/e2e/main.go:86`、`docs/LOADOUT.md:168`）。
+（`cmd/e2e/main.go:86`、`docs/LOADOUT.md:183`）。
 
 ## 6. 运行运行时
 

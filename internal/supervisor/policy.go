@@ -308,6 +308,30 @@ type GuardrailPolicy struct {
 	// threshold at a turn boundary. Zero disables it. Only the tripping run is
 	// cancelled; other runs are untouched.
 	MaxMemoryMB int `json:"maxMemoryMB"`
+
+	// RepeatToolReminder enables the advisory repeat-tool-call detector (issue
+	// #600). It watches consecutive model-direct tool calls with the same tool
+	// name and canonical arguments and injects a gentle/detailed reminder at
+	// configured thresholds without blocking the call. Default true; a zero
+	// GuardrailPolicy leaves it off, like every other guardrail.
+	RepeatToolReminder bool `json:"repeatToolReminder"`
+	// RepeatToolThresholds are the consecutive-repeat counts that fire a
+	// reminder. Nil selects the built-in [3, 5, 8]; an explicit list must be
+	// non-empty, every value an integer >= 2, with no duplicates (fail loud).
+	RepeatToolThresholds []int `json:"repeatToolThresholds"`
+	// RepeatToolInclude limits tracking to matching tool names (`*` wildcards,
+	// anchored); empty tracks every tool. RepeatToolExclude names tools whose
+	// calls are transparent to the chain (neither count nor reset).
+	RepeatToolInclude []string `json:"repeatToolInclude,omitempty"`
+	RepeatToolExclude []string `json:"repeatToolExclude,omitempty"`
+	// RepeatToolRestartAfter names tools whose SUCCESSFUL calls clear the
+	// chain without counting (wait/poll style tools). A failed or denied call
+	// goes through the normal chain.
+	RepeatToolRestartAfter []string `json:"repeatToolRestartAfter,omitempty"`
+	// RepeatToolArgumentsPreviewChars caps the canonical arguments quoted in a
+	// detailed reminder (default 500). Nil selects 500; an explicit value must
+	// be >= 1.
+	RepeatToolArgumentsPreviewChars *int `json:"repeatToolArgumentsPreviewChars,omitempty"`
 }
 
 // Policy is the complete supervisor policy document (`[resume]` and
@@ -343,13 +367,51 @@ func DefaultPolicy() Policy {
 }
 
 // DefaultGuardrails is the guardrail set a deployment runs without overrides.
+// The repeat-tool guard is advisory by default (thresholds 3/5/8); the hard
+// duplicate block is opt-in (DuplicateCallLimit > 0).
 func DefaultGuardrails() GuardrailPolicy {
+	preview := 500
 	return GuardrailPolicy{
-		DuplicateCallLimit:      3,
-		CallTimeout:             Duration(10 * time.Minute),
-		CallTimeoutExempt:       []string{"bash", "agent"},
-		ConsecutiveFailureLimit: 5,
+		DuplicateCallLimit:              0,
+		CallTimeout:                     Duration(10 * time.Minute),
+		CallTimeoutExempt:               []string{"bash", "agent"},
+		ConsecutiveFailureLimit:         5,
+		RepeatToolReminder:              true,
+		RepeatToolThresholds:            []int{3, 5, 8},
+		RepeatToolArgumentsPreviewChars: &preview,
 	}
+}
+
+// DefaultRepeatToolThresholds is the built-in threshold list of the advisory
+// repeat-tool detector when the policy leaves it unset.
+func DefaultRepeatToolThresholds() []int { return []int{3, 5, 8} }
+
+// DefaultRepeatToolArgumentsPreviewChars is the built-in argument preview cap.
+const DefaultRepeatToolArgumentsPreviewChars = 500
+
+// ValidateRepeatToolPolicy validates the repeat-tool fields alone. It is the
+// same fail-loud rule Policy.Validate applies, exported so the runner can
+// validate the per-attempt policy before any model work.
+func ValidateRepeatToolPolicy(g GuardrailPolicy) error {
+	if g.RepeatToolThresholds != nil {
+		if len(g.RepeatToolThresholds) == 0 {
+			return fmt.Errorf("guardrails.repeatToolThresholds must not be empty")
+		}
+		seen := make(map[int]bool, len(g.RepeatToolThresholds))
+		for _, value := range g.RepeatToolThresholds {
+			if value < 2 {
+				return fmt.Errorf("guardrails.repeatToolThresholds: invalid threshold %d — every threshold must be an integer >= 2", value)
+			}
+			if seen[value] {
+				return fmt.Errorf("guardrails.repeatToolThresholds must not contain duplicates")
+			}
+			seen[value] = true
+		}
+	}
+	if g.RepeatToolArgumentsPreviewChars != nil && *g.RepeatToolArgumentsPreviewChars < 1 {
+		return fmt.Errorf("guardrails.repeatToolArgumentsPreviewChars: invalid %d — must be an integer >= 1", *g.RepeatToolArgumentsPreviewChars)
+	}
+	return nil
 }
 
 // Validate rejects values the supervisor cannot honor. It is fail-closed: an
@@ -385,6 +447,9 @@ func (p Policy) Validate() error {
 	}
 	if p.Guardrails.MaxTokens < 0 || p.Guardrails.MaxCostUSD < 0 || p.Guardrails.MaxMemoryMB < 0 {
 		return fmt.Errorf("guardrail budgets must be >= 0")
+	}
+	if err := ValidateRepeatToolPolicy(p.Guardrails); err != nil {
+		return err
 	}
 	return nil
 }
@@ -466,7 +531,9 @@ func LoadPolicy(getenv func(string) string) (Policy, error) {
 			return Policy{}, err
 		}
 	}
-	applyEnvironment(&policy, getenv)
+	if err := applyEnvironment(&policy, getenv); err != nil {
+		return Policy{}, err
+	}
 	if err := policy.Validate(); err != nil {
 		return Policy{}, err
 	}
@@ -476,22 +543,32 @@ func LoadPolicy(getenv func(string) string) (Policy, error) {
 // PolicyFromEnvironment returns the default policy with environment overrides.
 // It is the guardrail source the runner consults when no deployment policy was
 // injected.
-func PolicyFromEnvironment(getenv func(string) string) Policy {
+func PolicyFromEnvironment(getenv func(string) string) (Policy, error) {
 	policy := DefaultPolicy()
-	applyEnvironment(&policy, getenv)
-	return policy
+	if err := applyEnvironment(&policy, getenv); err != nil {
+		return Policy{}, err
+	}
+	if err := policy.Validate(); err != nil {
+		return Policy{}, err
+	}
+	return policy, nil
 }
 
 // GuardrailsFromEnvironment is the runner's per-attempt source. The runner
 // captures the value once per attempt, so a policy rotation changes only later
-// attempts.
-func GuardrailsFromEnvironment(getenv func(string) string) GuardrailPolicy {
-	return PolicyFromEnvironment(getenv).Guardrails
+// attempts. An invalid override returns an error; the runner fails the attempt
+// rather than silently falling back.
+func GuardrailsFromEnvironment(getenv func(string) string) (GuardrailPolicy, error) {
+	policy, err := PolicyFromEnvironment(getenv)
+	if err != nil {
+		return GuardrailPolicy{}, err
+	}
+	return policy.Guardrails, nil
 }
 
-func applyEnvironment(policy *Policy, getenv func(string) string) {
+func applyEnvironment(policy *Policy, getenv func(string) string) error {
 	if getenv == nil {
-		return
+		return nil
 	}
 	if value := strings.TrimSpace(getenv("KEEL_RESUME_MODE")); value != "" {
 		policy.Resume.Mode = ResumeMode(value)
@@ -560,6 +637,71 @@ func applyEnvironment(policy *Policy, getenv func(string) string) {
 			policy.Guardrails.MaxMemoryMB = parsed
 		}
 	}
+	if value := strings.TrimSpace(getenv("KEEL_GUARDRAIL_REPEAT_REMINDER")); value != "" {
+		parsed, err := strconv.ParseBool(value)
+		if err != nil {
+			return fmt.Errorf("supervisor: KEEL_GUARDRAIL_REPEAT_REMINDER %q: %w", value, err)
+		}
+		policy.Guardrails.RepeatToolReminder = parsed
+	}
+	if value := strings.TrimSpace(getenv("KEEL_GUARDRAIL_REPEAT_THRESHOLDS")); value != "" {
+		thresholds, err := parseThresholdList(value)
+		if err != nil {
+			return fmt.Errorf("supervisor: KEEL_GUARDRAIL_REPEAT_THRESHOLDS: %w", err)
+		}
+		policy.Guardrails.RepeatToolThresholds = thresholds
+	}
+	if value := strings.TrimSpace(getenv("KEEL_GUARDRAIL_REPEAT_INCLUDE")); value != "" {
+		policy.Guardrails.RepeatToolInclude = splitCommaList(value)
+	}
+	if value := strings.TrimSpace(getenv("KEEL_GUARDRAIL_REPEAT_EXCLUDE")); value != "" {
+		policy.Guardrails.RepeatToolExclude = splitCommaList(value)
+	}
+	if value := strings.TrimSpace(getenv("KEEL_GUARDRAIL_REPEAT_RESTART_AFTER")); value != "" {
+		policy.Guardrails.RepeatToolRestartAfter = splitCommaList(value)
+	}
+	if value := strings.TrimSpace(getenv("KEEL_GUARDRAIL_REPEAT_ARGUMENTS_PREVIEW_CHARS")); value != "" {
+		parsed, err := strconv.Atoi(value)
+		if err != nil {
+			return fmt.Errorf("supervisor: KEEL_GUARDRAIL_REPEAT_ARGUMENTS_PREVIEW_CHARS %q: %w", value, err)
+		}
+		policy.Guardrails.RepeatToolArgumentsPreviewChars = &parsed
+	}
+	return nil
+}
+
+// parseThresholdList parses the comma-separated threshold override. An empty
+// list is handed to validation (which rejects it fail-loud).
+func parseThresholdList(raw string) ([]int, error) {
+	parts := strings.Split(raw, ",")
+	out := make([]int, 0, len(parts))
+	for _, part := range parts {
+		part = strings.TrimSpace(part)
+		if part == "" {
+			continue
+		}
+		parsed, err := strconv.Atoi(part)
+		if err != nil {
+			return nil, fmt.Errorf("invalid threshold %q", part)
+		}
+		out = append(out, parsed)
+	}
+	if len(out) == 0 {
+		return []int{}, nil
+	}
+	return out, nil
+}
+
+func splitCommaList(raw string) []string {
+	parts := strings.Split(raw, ",")
+	out := make([]string, 0, len(parts))
+	for _, part := range parts {
+		part = strings.TrimSpace(part)
+		if part != "" {
+			out = append(out, part)
+		}
+	}
+	return out
 }
 
 func parseDuration(raw string) (time.Duration, error) {

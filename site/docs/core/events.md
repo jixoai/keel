@@ -37,7 +37,7 @@ edge-scoped entries.
 | `placement.joined` | system-scoped | `placement` | **no — vocabulary only** | a session's group membership fact; the placement package keeps membership in rows, not events |
 | `placement.left` | system-scoped | `placement` | **no — vocabulary only** | leaving a group |
 | `supervision.escalated` | system-scoped | `supervision` | yes (supervisor) | the supervisor escalated a stalled/abandoned run |
-| `guardrail.tripped` | system-scoped | `guardrail` | yes (agent guardrails) | a guardrail refused or stopped an attempt |
+| `guardrail.tripped` | system-scoped | `guardrail` | yes (agent guardrails) | a guardrail refused/stopped an attempt, or (outcome `advisory`, trigger `repeat_tool_call`) an advisory repeat-tool reminder fired |
 | `resume.attempt` | system-scoped | `resume` | yes (supervisor) | a resume of a recovered attempt |
 | `notification.ack` | system-scoped | `notif-ack` | yes (notify) | a consumer consumed a notification |
 | `notification.push_sent` | system-scoped | `notif-push` | yes (notify) | the one native/in-page push fallback for a notification |

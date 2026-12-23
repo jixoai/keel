@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/jixoai/keel/internal/agentcore"
@@ -225,4 +226,100 @@ func (clockToolForSubset) ExecutionMode() agentcore.ToolExecutionMode {
 }
 func (clockToolForSubset) Execute(context.Context, string, json.RawMessage, agentcore.ToolUpdateFunc) (agentcore.AgentToolResult, error) {
 	return agentcore.AgentToolResult{}, nil
+}
+
+// TestObserveToolResultCoversExecutedAndBlockedCallsInSourceOrder proves the
+// issue #600 observation seam: ExecuteToolCalls reports every finalized call
+// (executed and short-circuited) once, in source order even for parallel
+// execution, and the observer cannot alter the result.
+func TestObserveToolResultCoversExecutedAndBlockedCallsInSourceOrder(t *testing.T) {
+	registry := NewToolRegistry()
+	if err := registry.Register(echoToolWithOutput{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := registry.Register(failingTool{}); err != nil {
+		t.Fatal(err)
+	}
+	type seen struct {
+		name    string
+		isError bool
+	}
+	var observed []seen
+	cfg := BatchConfig{ToolExecutorConfig: ToolExecutorConfig{
+		Registry: registry,
+		BeforeToolCall: func(_ context.Context, call agentcore.AgentToolCall) *agentcore.BeforeToolCallDecision {
+			if strings.Contains(string(call.Arguments), "blocked") {
+				content := text("denied")
+				return &agentcore.BeforeToolCallDecision{Block: true, Content: &content}
+			}
+			return nil
+		},
+		ObserveToolResult: func(call agentcore.AgentToolCall, isError bool) {
+			observed = append(observed, seen{name: call.Name, isError: isError})
+		},
+	}}
+	calls := []agentcore.AgentToolCall{
+		toolCall("c1", "echo", `{"value":"a"}`),
+		toolCall("c2", "missing", `{}`),
+		toolCall("c3", "failing", `{}`),
+		toolCall("c4", "echo", `{"value":"blocked"}`),
+		toolCall("c5", "echo", `{"value":`), // schema-invalid (malformed args)
+	}
+	results, _ := ExecuteToolCalls(context.Background(), cfg, calls, nil)
+	if len(results) != len(calls) {
+		t.Fatalf("results = %d, want %d", len(results), len(calls))
+	}
+	want := []seen{
+		{"echo", false},
+		{"missing", true},
+		{"failing", true},
+		{"echo", true},
+		{"echo", true},
+	}
+	if !reflect.DeepEqual(observed, want) {
+		t.Fatalf("observed = %+v, want %+v", observed, want)
+	}
+	// Results are untouched by the observation: the successful call still has
+	// its content and the blocked call its denial message.
+	if got := contentText(results[0].Content); got != "a" {
+		t.Fatalf("first result content = %q, want a", got)
+	}
+	if got := contentText(results[3].Content); got != "denied" {
+		t.Fatalf("blocked result content = %q, want denied", got)
+	}
+	if !results[3].IsError || results[0].IsError {
+		t.Fatalf("result error flags changed: %+v", results)
+	}
+}
+
+// TestRunToolCallDoesNotObserveNestedCalls pins that nested calls routed
+// through RunToolCall (PTC-style) never reach the model-direct observer.
+func TestRunToolCallDoesNotObserveNestedCalls(t *testing.T) {
+	// RunToolCallOptions has no ObserveToolResult field; the nested path cannot
+	// observe by construction. This test guards the contract if a field is ever
+	// added: the batch observer remains the only model-direct observation point.
+	registry := NewToolRegistry()
+	if err := registry.Register(echoToolWithOutput{}); err != nil {
+		t.Fatal(err)
+	}
+	var observed int
+	cfg := ToolExecutorConfig{
+		Registry: registry,
+		ObserveToolResult: func(agentcore.AgentToolCall, bool) {
+			observed++
+		},
+	}
+	// A direct executor call through RunToolCall uses RunToolCallOptions, not
+	// ToolExecutorConfig; verify the nested call does not mutate cfg.
+	_ = RunToolCall(context.Background(), toolCall("nested", "echo", `{"value":"n"}`), RunToolCallOptions{
+		Tools: []agentcore.AgentTool{echoToolWithOutput{}},
+	})
+	if observed != 0 {
+		t.Fatalf("nested call reached the observer %d times", observed)
+	}
+	// The same config applied to a model-direct batch observes exactly once.
+	if _, _ = ExecuteToolCalls(context.Background(), BatchConfig{ToolExecutorConfig: cfg},
+		[]agentcore.AgentToolCall{toolCall("direct", "echo", `{"value":"d"}`)}, nil); observed != 1 {
+		t.Fatalf("direct batch observed %d, want 1", observed)
+	}
 }

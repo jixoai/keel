@@ -19,8 +19,8 @@ func TestGuardrailMemoryPressureIsAuditedInTheLedger(t *testing.T) {
 	enqueueLegacyRun(t, st, tenant, session)
 	ctx := context.Background()
 	runner, kern := newTestRunner(t, st)
-	runner.Guardrails = func() supervisor.GuardrailPolicy {
-		return supervisor.GuardrailPolicy{MaxMemoryMB: 1}
+	runner.Guardrails = func() (supervisor.GuardrailPolicy, error) {
+		return supervisor.GuardrailPolicy{MaxMemoryMB: 1}, nil
 	}
 	if _, err := st.AppendEvent(ctx, tenant, session, store.EventUserMessage, map[string]string{"text": "hello"}); err != nil {
 		t.Fatal(err)

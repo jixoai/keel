@@ -51,7 +51,7 @@ One method, one input state, one output stream:
 | `Context.Tools` | model-facing tool set; the loop derives the executable registry from it when `Batch.Registry` is nil |
 | `Context.TransformContext` / `ConvertToLlm` | PI's two provider-boundary conversion seams |
 | `Model.*` | model id, provider, static API key, dynamic key resolver, thinking level, provider extras |
-| `Limits.MaxTurns` | completed-turn cap; 0 selects `DefaultMaxTurns` (8, `agent.NewRunner`'s cap), negative = uncapped |
+| `Limits.MaxTurns` | completed-turn cap; 0 selects `DefaultMaxTurns` (0 = unlimited, `agent.NewRunner`'s default), negative = uncapped |
 | `Limits.EventBuffer` | event channel buffer; 0 = synchronous back-pressure (PI's awaited emit), the default loadout uses 32 |
 | `Compaction.*` | context window + compaction settings (disabled while window ≤ 0 or `Enabled` is false) |
 | `Batch` | optional tool-execution wiring (prepare/before/after hooks, budgets); `Registry` nil → derived from `Tools` |
