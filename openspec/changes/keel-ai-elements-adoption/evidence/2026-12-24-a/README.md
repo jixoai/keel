@@ -2,55 +2,54 @@
 
 Script-generated bundle for Slice A (transcript rows, reasoning, tool work,
 dividers, running glyph). Owner 2026-12-23 direction: pinned sg AI Elements
-(`sg-v2.3.0`, commit `eaa9a674`) consumed as-is, no Keel paint/style overrides.
+(`sg-v2.4.1` at PR base/head, commit `aa85fcd`) consumed as-is, no Keel
+paint/style overrides.
 
 - change: `keel-ai-elements-adoption` · issue #604 · Slice A
-- before: base `8d1056988` packaged web (Keel Collapsible/Spinner/Separator/Card rows)
-- after: code `328d591e4` packaged web (sg Message*/Bubble*/Reasoning/Tool/Trace/Marker/TurnStatus)
-- generator: `capture.mjs` (re-run: `node openspec/changes/keel-ai-elements-adoption/evidence/2026-12-24-a/capture.mjs --before …/before/Keel --after …/after/Keel --base-commit 8d1056988 --code-commit 328d591e4 --diff-base 8d1056988 --out <dir>`; `--recompute <report.json>` recomputes assertions/coverage from existing captures)
+- before: PR base `6c6506602` packaged web (sg-v2.4.1; Keel Collapsible/Spinner/Separator/Card rows)
+- after: PR branch code commit `6f3bdcf53` (ancestor of head) packaged web (same base + Slice A diff; sg-v2.4.1 AI Elements: Message*/Bubble*/Reasoning/Tool/Trace/Marker/TurnStatus)
+- generator: `capture.mjs` (re-run: `node openspec/changes/keel-ai-elements-adoption/evidence/2026-12-24-a/capture.mjs --before …/before/Keel --after …/after/Keel --base-commit 6c6506602 --code-commit <HEAD> --diff-base 6c6506602 --out <dir>`; `--recompute <report.json>` recomputes assertions/coverage from existing captures)
 - outputs: `report.json` (facts + assertions + coverage), `report.html`, `coverage.json`, `shots/{before,after}/matrix/*.png`
-- numbers: 212 captures (106 before + 106 after) · 91 assertions · 0 failed · UNCOVERED=0 · 10 changed files · `sourceDirtyAtCapture=[]` · package hashes before `50bca09b638abaf6…` / after `d72157aa32845245…`
-- `s3-evidence-template --check --base 8d1056988 --head 328d591e4 --coverage coverage.json --dir <this dir>`: PASS (10 changed files, UNCOVERED=0, clean capture)
+- numbers: 228 captures (114 before + 114 after) · 97 assertions · 0 failed · UNCOVERED=0 · 10 changed files · `sourceDirtyAtCapture=[]`
+- `s3-evidence-template --check --base 6c6506602 --head <head> --coverage coverage.json --dir <this dir>`: PASS (10 changed files, UNCOVERED=0, clean capture)
 
-## Post-rebase note (branch head)
+## Provenance (review P2 #3)
 
-The capture above was taken at code commit `328d591e4` on base `8d1056988`
-(sg pin `sg-v2.3.0` `eaa9a674`); `report.json`'s `codeCommit` / `baseCommit`
-fields record that captured pair. Before opening the PR the branch was rebased
-onto `origin/main` `6c6506602` — which moved the sg pin to `sg-v2.4.1`
-(`aa85fcd`) and added board-embed and right-pane shell changes; the transcript
-code files (`web/src/screens/messages.tsx`, `web/src/surfaces/mcp-app/index.tsx`,
-`web/src/ui/solid-glass.ts`, `web/src/screens/message-markdown.test.tsx`,
-`web/src/screens/conversation-i18n.tui.test.tsx`,
-`web/src/screens/transcript-ai-elements.tui.test.tsx`,
-`openspec/changes/keel-ai-elements-adoption/tasks.md`) are byte-identical to
-the captured code commit — `git diff 328d591e4 56d047f65 --name-only -- <those
-files>` is empty (only main's `board.embed.*` locale keys and its new shard
-entries differ around our additions in `web/locales/*.json` and
-`scripts/web-tests-shards.json`).
-`git diff eaa9a674 aa85fcd -- third_party/nsh-solid-glass/src/sg/kit/ai.tsx`
-shows the pin bump touches only `MessageHeader`/`MessageFooter` (adds a
-`testID` prop), `AttachmentMedia`, `ModelSelector` and `Suggestion` — the
-transcript components consumed here (`Message*`, `Bubble*`, `Reasoning`,
-`Tool`, `Trace`, `Marker`, `TurnStatus`, `CodeBlock`) are unchanged.
-Re-run at the rebased head:
-`s3-evidence-template --check --base origin/main --head HEAD --coverage coverage.json --dir <this dir>`
-PASS (10 changed files, UNCOVERED=0, clean capture); `nsh check` (web + kit);
-focused TUI 81 passed / 0 failed; web target 16 passed / 0 failed.
+The first capture of this bundle was taken on base `8d1056988` / code `328d591e4`
+(sg-v2.3.0), before the branch was rebased onto `origin/main` `6c6506602`
+(sg-v2.4.1 pin + #602 slice 3 shell changes). Review flagged that provenance:
+`328d591e4` is no longer an ancestor of the PR head and the base differed from
+the PR base. The whole matrix was **recaptured on the rebased pair**: before
+built from a detached worktree at `6c6506602` (`third_party/nsh-solid-glass`
+`aa85fcd`), after built from the branch head tree (`6f3bdcf53`), and the
+`codeCommit` / `baseCommit` / `diffBaseCommit` fields in `report.json` and
+`coverage.json` now record that pair (`6f3bdcf53` is an ancestor of the head
+evidence commit; `baseCommit = 6c6506602 = origin/main` at capture). No
+screenshots from the old capture remain.
+
+The capture ran with `--code-commit HEAD` (= `6f3bdcf53`), the commit carrying
+the code + comment + tasks fix; the evidence commit that follows is a
+descendant of it, so the recorded `codeCommit` is an ancestor of the PR head.
 
 ## Matrix and states
 
 Viewports 1440×900, 1280×900, 1024×900, 768×900, 390×844 × light/dark × zh;
 en chrome states (`chat-tools-open-en`) at 1280/768 × light/dark; remaining
 states (failed, running/guide, running tools open, streaming, settled after
-streaming, MCP child, plugin child, compaction) at 1280/768 × light/dark × zh.
+streaming, MCP child, plugin child, compaction, **reasoning open after a
+press**, **group open with the family still folded**) at 1280/768 ×
+light/dark × zh.
 
 Screens: `chat-tools-folded`, `chat-tools-open`, `chat-weekly` (发布准备周报),
-`chat-approval` (发布审批), `chat-stress-bottom` / `chat-stress-top` (1000 条消息),
-`chat-empty` (空会话), `chat-failed` (生成发布说明), `chat-running-guide`
-(会议纪要整理), `chat-running-tools-open`, `chat-streaming` (send + partial),
-`chat-sent-settled` (send settled), `chat-mcp-child` (天气面板), `chat-plugin-child`
-(插件渲染, `?plugins=1`), `chat-compact` (仅压缩记录), `chat-tools-open-en`.
+`chat-reasoning-open` (发布准备周报, sg `Reasoning` trigger pressed → body
+visible), `chat-group-open-family-folded` (并行工具检查, group Trace pressed,
+family Trace still folded), `chat-approval` (发布审批), `chat-stress-bottom` /
+`chat-stress-top` (1000 条消息), `chat-empty` (空会话), `chat-failed`
+(生成发布说明), `chat-running-guide` (会议纪要整理),
+`chat-running-tools-open`, `chat-streaming` (send + partial),
+`chat-sent-settled` (send settled), `chat-mcp-child` (天气面板),
+`chat-plugin-child` (插件渲染, `?plugins=1`), `chat-compact` (仅压缩记录),
+`chat-tools-open-en`.
 
 ## Non-vacuous assertions (DOM/text/geometry — no visual PASS claimed)
 
@@ -60,25 +59,35 @@ Screens: `chat-tools-folded`, `chat-tools-open`, `chat-weekly` (发布准备周�
    `tool-family-<group>-<family>` on the sg Trace family trigger;
    `tool-<id>` on each sg Tool trigger; `reasoning-*` testID on the sg
    Reasoning trigger (role=button, 思考过程); before has none of these
-   (`msg-user=0 bubble=0`, reasoning testID sat on the old Collapsible panel).
+   (`msg-user=0 bubble=0`; in `before` reasoning's testID sat on the old
+   Collapsible body panel, in `after` it is on the sg trigger line).
 2. **Before/after press changes** — group folded default preserved (`探索`
-   hidden in both); group → open shows family trace; family → open shows 3
-   `Tool health.check` triggers; tool → open reveals localized `参数`/`结果`,
+   hidden in both); group → open shows family trace while the family stays
+   folded (dedicated `chat-group-open-family-folded`: group `expanded=true`,
+   family `expanded=false`, no tool rows, `探索` visible); family → open shows
+   3 `Tool health.check` triggers; tool → open reveals localized `参数`/`结果`,
    the result text `status=ok version=0.1.0 p95=42ms` in sg CodeBlock, and 3
-   copy buttons (before had 1 × 复制; after 3 = user copy + input/output).
+   copy buttons (before had 1 × 复制; after 3 = user copy + input/output);
+   reasoning trigger press flips `expanded=false→true` and reveals the thinking
+   body `先看发布清单，再确认验收与剩余项。` (before/after both toggle; dedicated
+   `chat-reasoning-open` captures, `chat-weekly` shows the collapsed baseline).
 3. **zh ≠ en** — after `chat-tools-open(-en)` at 1280/768 × light/dark:
    `lang=zh-CN` vs `en`; `完成/失败/参数/结果` vs `Done/Failed/Arguments/Result`;
    en contains no Chinese tool words; pixels differ.
-4. **light ≠ dark** — 51/51 screen×viewport pairs differ in luminance and
-   pixels in after; before/after pairs differ for all 14 transcript screens at
-   1280 dark zh; `chat-empty` (welcome, Slice B untouched) is pixel-identical.
+4. **light ≠ dark** — 55/55 screen×viewport pairs differ in luminance and
+   pixels in after; before/after pairs differ for all 16 changed-transcript
+   screens at 1280 dark zh; `chat-empty` (welcome, Slice B untouched) is
+   pixel-identical.
 5. **#601 running indicator** — visible in before and after for running/guide
    and streaming; after the sg TurnStatus node carries `role=status` and
    `aria-label=运行中`; elapsed copy `工作中 N 秒` kept; hidden in waiting,
    failed, settled states; `chat-sent-settled` shows indicator=false.
-6. **Tool running/done** — unfinished tool call prints `运行中`, finished
-   `完成` (sg Tool `statusLabels` from new locale keys); `denied` is never
-   emitted by ChatView.
+6. **Tool running/done** — the unfinished call's own sg `Tool` trigger prints
+   `运行中` and the finished trigger prints `完成` (asserted on tool-row
+   trigger text, not on the bottom `TurnStatus` word which also prints `运行中`
+   in after; before has no `运行中` on any tool trigger); the guide waiting row
+   is asserted by its labeled card (`等待引导当前任务`, `hasGuideRow`), not by
+   a substring of list text; `denied` is never emitted by ChatView.
 7. **Plugin/MCP child** — plugin-rendered tool visible without a second press
    (group defaultOpen, `expanded=true`, `发布次数`/`128`); MCP tool open shows
    the app slot (`连接中`, `ui://weather/dashboard`) plus the text result.
@@ -126,6 +135,16 @@ Screens: `chat-tools-folded`, `chat-tools-open`, `chat-weekly` (发布准备周�
     `nsh/base TextView` inside — no Keel paint.
   - sg `CodeBlock` has no syntax highlighting; tool input/output are plain mono
     CodeBlocks with sg copy (labels localized via `copyLabel`/`copiedLabel`).
+  - **Failed tool result loses its red error tone (review P2 #1)**: the old
+    `ToolRow` rendered `props.call.error` in `color.danger`; pinned sg `Tool`
+    paints its output `CodeBlock` in fixed foreground and has no error-tone
+    prop (`solid-ai.tsx` `OutputBlock` has `tone="error"`, but `Tool`'s
+    CodeBlock path does not expose it). Owner as-is rule: no sg style override,
+    so the red text is dropped; the failed call stays marked by sg's error
+    status word/icon (`失败`/`Failed`) and the group summary `N 个失败` /
+    `N failed`. Recorded in `report.json.residuals.acceptedDeltas` and
+    `residuals.upstreamAsks` (ask: expose an error tone on sg Tool output).
+    `tasks.md` A.4 wording updated to this accepted delta.
   - A parked approval leaves an unfinished tool call at sg `running` (sg has no
     paused status); group/family Trace status is `pending` while waiting so no
     spinner shows on the fold line.
@@ -167,8 +186,20 @@ Kept ids: `conversation-list`, `conversation-viewport`, `composer-dock`, all
 
 - **Vision limitation (honest)**: this environment's vision model receives only
   a text description of a screenshot (no pixels). No visual PASS is claimed;
-  every assertion in this bundle is DOM/text/geometry/luminance based. The 212
+  every assertion in this bundle is DOM/text/geometry/luminance based. The 228
   screenshots are in `shots/` for human/vision review.
+- **Upstream asks recorded** (`report.json.residuals.upstreamAsks`): sg
+  Tool/CodeBlock error tone prop; sg Tool paused/waiting status face; sg
+  Reasoning structured title/detail split or elapsed formatter slot; sg
+  Trace/Tool testID on the body/trigger pair.
+- **sg pin note (PR base vs original capture base)**: the old capture used
+  `8d1056988` (sg `sg-v2.3.0` `eaa9a674`); this recapture uses `6c6506602`
+  (sg `sg-v2.4.1` `aa85fcd`). Between the two pins `src/sg/kit/ai.tsx` touched
+  only `MessageHeader`/`MessageFooter` (adds `testID`), `AttachmentMedia`,
+  `ModelSelector`, `Suggestion`; `src/sg/kit/solid-ai.tsx` touched
+  `ComposerPick`, `StepRow`/`StepGroup` (adds `accessibilityLabel`),
+  `QuestionnaireChoice` — none consumed by Slice A, and `TurnStatus`/
+  `StatusGlyph`/`DotLoader` are unchanged.
 - **`chat-offline` declared unreachable in this capture**: `OfflineBanner`
   renders only when `store.mode()==='offline'` inside an authenticated open
   conversation; the static packaged build has no service to go offline from,

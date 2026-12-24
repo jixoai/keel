@@ -1,20 +1,20 @@
 {
-  "codeCommit": "328d591e4cff0f81a5820c8f68398647fe6beaaf",
-  "baseCommit": "8d1056988247d0fd5c76379d11af93d1d606b13d",
-  "diffBaseCommit": "8d1056988247d0fd5c76379d11af93d1d606b13d",
+  "codeCommit": "6f3bdcf535d2699180ac43d45dcff571572c4b18",
+  "baseCommit": "6c65066028165cbf49ce801c108701151effa663",
+  "diffBaseCommit": "6c65066028165cbf49ce801c108701151effa663",
   "sourceDirtyAtCapture": [],
   "builds": {
     "before": {
-      "commit": "8d1056988247d0fd5c76379d11af93d1d606b13d",
+      "commit": "6c65066028165cbf49ce801c108701151effa663",
       "package": {
-        "sha256": "50bca09b638abaf689f30f43e2945c7b6266aad3fe022f7c0f739c88134e17d3",
+        "sha256": "fcd9ca956a04504b53d3dffb226e98ac4b556117130ddd3e867d8f07dfc24cd5",
         "files": 89
       }
     },
     "after": {
-      "commit": "328d591e4cff0f81a5820c8f68398647fe6beaaf",
+      "commit": "6f3bdcf535d2699180ac43d45dcff571572c4b18",
       "package": {
-        "sha256": "d72157aa328452450f6590fb8329dd3b5f89d56abed2cd9a162a865305a966bd",
+        "sha256": "344229379d672665d484eac62d60486225f6e6ba6dffa4f2604b205d068758b6",
         "files": 89
       }
     }
@@ -39,6 +39,8 @@
       "chat-tools-folded",
       "chat-tools-open",
       "chat-weekly",
+      "chat-reasoning-open",
+      "chat-group-open-family-folded",
       "chat-approval",
       "chat-stress-bottom",
       "chat-stress-top",
@@ -348,6 +350,36 @@
       "detail": "done=true failed=true"
     },
     {
+      "name": "reasoning open: settled trigger starts collapsed (expanded=false, body hidden) before the press",
+      "pass": true,
+      "detail": "weekly.expanded=false body=false"
+    },
+    {
+      "name": "reasoning open: press flips sg Reasoning trigger expanded false->true and reveals the thinking body",
+      "pass": true,
+      "detail": "{\"trigger\":{\"role\":\"button\",\"label\":\"思考过程\",\"expanded\":\"true\",\"testID\":\"reasoning-t_1-t_1:s0\",\"testIDOnTrigger\":true,\"panelTestID\":null},\"body\":true,\"openText\":\"推理思考·持续了8秒先看发布清单，再确认验收与剩余项。\"}"
+    },
+    {
+      "name": "reasoning open: before build also toggles expanded=false->true (old Collapsible panel keeps behavior)",
+      "pass": true,
+      "detail": "{\"trigger\":{\"role\":\"button\",\"label\":\"思考过程\",\"expanded\":\"true\",\"testID\":null,\"testIDOnTrigger\":false,\"panelTestID\":\"reasoning-t_1-t_1:s0\"},\"body\":true}"
+    },
+    {
+      "name": "reasoning open: before/after pixel pair differs",
+      "pass": true,
+      "detail": "before=625c1c635c after=dfe9eb66f2"
+    },
+    {
+      "name": "group open + family folded: group trigger expanded=true while family trigger stays expanded=false (family line visible, no tool rows)",
+      "pass": true,
+      "detail": "{\"group\":{\"role\":\"button\",\"label\":\"工具调用组\",\"expanded\":\"true\",\"testID\":\"activity-group-t_1:s0\"},\"family\":{\"role\":\"button\",\"label\":\"工具家族 探索\",\"expanded\":\"false\",\"testID\":\"tool-family-t_1:s0-explore\"},\"tools\":[]}"
+    },
+    {
+      "name": "group open + family folded: before/after pixel pair differs",
+      "pass": true,
+      "detail": "before=a5c570cc30 after=af3b91cc26"
+    },
+    {
       "name": "chat-weekly: before/after pixel pair differs",
       "pass": true,
       "detail": "before=ef8ee95ca3 after=799d288fa1"
@@ -383,9 +415,9 @@
       "detail": "before=true after=true role=status label=运行中"
     },
     {
-      "name": "running: elapsed copy 工作中 N 秒 kept and guide waiting row intact",
+      "name": "running: elapsed copy 工作中 N 秒 kept and guide waiting row intact (guide row is the labeled card, not the bottom TurnStatus word)",
       "pass": true,
-      "detail": "working=true guide=true"
+      "detail": "working=true guideText=true guideRow=true"
     },
     {
       "name": "streaming: indicator visible while the partial streams in both builds",
@@ -403,9 +435,9 @@
       "detail": "indicator=false summary=true"
     },
     {
-      "name": "tool running/done: unfinished call prints 运行中 and finished call prints 完成 in after",
+      "name": "tool running/done: unfinished transcript.load trigger prints 运行中 and finished calendar.read trigger prints 完成 (tool-row text, not the bottom TurnStatus label)",
       "pass": true,
-      "detail": "running=true done=true"
+      "detail": "runTrigger=\"transcript.load source=meeting-notes 运行中\" doneTrigger=\"calendar.read range=this-week · 180ms 完成\" beforeTriggers=[\"calendar.read range=this-week · 180ms\",\"transcript.load source=meeting-notes\"]"
     },
     {
       "name": "tool running/done: before/after pixel pair differs",
@@ -420,7 +452,7 @@
     {
       "name": "MCP child: before/after pixel pair differs",
       "pass": true,
-      "detail": "before=c8b1883005 after=afe597a7a2"
+      "detail": "before=688c03a5eb after=afe597a7a2"
     },
     {
       "name": "plugin child: plugin-rendered tool is visible without a second press (group defaultOpen)",
@@ -485,7 +517,7 @@
     {
       "name": "after matrix: light != dark in luminance and pixels for every screen/viewport",
       "pass": true,
-      "detail": "51/51 pairs"
+      "detail": "55/55 pairs"
     },
     {
       "name": "stress 1440: mounted transcript rows bounded (<= 64)",
@@ -575,7 +607,7 @@
     {
       "name": "before/after: every changed-transcript screen pixel-differs at 1280 dark zh",
       "pass": true,
-      "detail": "14/14"
+      "detail": "16/16"
     },
     {
       "name": "chat-empty (welcome, Slice B untouched): pixels identical",
@@ -627,10 +659,17 @@
       "sg Reasoning shows title (+durationLabel in a second line) — settled title is the short localized `推理`/`Reasoning` and the detail is `思考 · 持续了 N 秒` (zh) / `Thought · Ns` (en); streaming title is `正在思考`/`Thinking` with the last line as streamingDescription.",
       "Assistant header: MessageAvatar name=\"Keel\" icon=\"sparkles\" (sg spark→sparkles map, same glyph) + MessageHeader name/detail `#N` with icon=\"sparkles\"; sg MessageHeader has no height prop (layout-only style kept off sg).",
       "User BubbleContent variant=\"secondary\" (same as sg's default clear-glass secondary fill) with keel's TextView inside; no Keel paint override.",
+      "Failed tool result loses its red error tone: the old ToolRow rendered `props.call.error` in `color.danger`; pinned sg Tool/CodeBlock paints output in fixed foreground with no error-tone prop, and no sg style override is added (Owner as-is). The failed state stays marked by sg's error status icon/word (失败/Failed) and the group summary `N 个失败` — upstream ask: an `OutputBlock`/`CodeBlock` error tone prop on sg Tool (solid-ai.tsx OutputBlock already has tone=\"error\" but Tool's CodeBlock path does not expose it).",
       "sg CodeBlock has no syntax highlighting; tool input/output now render as plain monospace CodeBlocks with sg's built-in copy (label localized via copyLabel/copiedLabel).",
       "A parked conversation (approval open) leaves an unfinished tool call at sg's `running` status word (sg has no paused status); the group/family Trace status is `pending` while waiting, so no spinner shows on the fold line.",
       "Unsupported (MCP app terminal/text face) now reads catalogue title/documentUrl reactively (getters) instead of snapshot props; needed because sg Trace/Tool mount children lazily and the catalogue fetch lands after mount — same rendered text as before, pinned by App.tui.test.tsx.",
       "A11y delta: the #601 running indicator moved from a `progressbar` labelled 加载中 to sg TurnStatus `role=status` labelled 运行中; the message-markdown #601 visibility/elapsed assertions were kept, only the accessibility-node selector changed (listed in the PR)."
+    ],
+    "upstreamAsks": [
+      "sg Tool/CodeBlock: expose an error tone (or OutputBlock tone) for a failed tool result's output text — old Keel ToolRow colored `props.call.error` with color.danger; pinned sg Tool renders CodeBlock output in fixed foreground. Recorded as accepted delta; no sg style override added.",
+      "sg Tool: a paused/waiting status face (ChatView keeps an unfinished tool call at sg `running` while an approval parks the turn).",
+      "sg Reasoning: a structured title/detail split or an elapsed formatter slot so consumers can localize the duration line without omitting `duration` (Keel passes localized `durationLabel` instead of sg's English `formatDuration`).",
+      "sg Trace/Tool: accept a testID on the body/trigger pair or expose a trigger testID prop — testIDs currently land on the disclosure line only."
     ],
     "residualOwnerItems": [
       "Native macOS evidence not captured here (TUI + packed web only); Slice D owns the native pass if a target is available.",

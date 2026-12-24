@@ -1,23 +1,23 @@
 {
   "change": "keel-ai-elements-adoption",
   "slice": "A (#604 transcript rows/reasoning/tools/dividers/loading glyph)",
-  "generatedAt": "2026-12-24T04:24:21.045Z",
-  "codeCommit": "328d591e4cff0f81a5820c8f68398647fe6beaaf",
-  "baseCommit": "8d1056988247d0fd5c76379d11af93d1d606b13d",
-  "diffBaseCommit": "8d1056988247d0fd5c76379d11af93d1d606b13d",
+  "generatedAt": "2026-12-24T06:20:30.390Z",
+  "codeCommit": "6f3bdcf535d2699180ac43d45dcff571572c4b18",
+  "baseCommit": "6c65066028165cbf49ce801c108701151effa663",
+  "diffBaseCommit": "6c65066028165cbf49ce801c108701151effa663",
   "sourceDirtyAtCapture": [],
   "builds": {
     "before": {
-      "commit": "8d1056988247d0fd5c76379d11af93d1d606b13d",
+      "commit": "6c65066028165cbf49ce801c108701151effa663",
       "package": {
-        "sha256": "50bca09b638abaf689f30f43e2945c7b6266aad3fe022f7c0f739c88134e17d3",
+        "sha256": "fcd9ca956a04504b53d3dffb226e98ac4b556117130ddd3e867d8f07dfc24cd5",
         "files": 89
       }
     },
     "after": {
-      "commit": "328d591e4cff0f81a5820c8f68398647fe6beaaf",
+      "commit": "6f3bdcf535d2699180ac43d45dcff571572c4b18",
       "package": {
-        "sha256": "d72157aa328452450f6590fb8329dd3b5f89d56abed2cd9a162a865305a966bd",
+        "sha256": "344229379d672665d484eac62d60486225f6e6ba6dffa4f2604b205d068758b6",
         "files": 89
       }
     }
@@ -42,6 +42,8 @@
       "chat-tools-folded",
       "chat-tools-open",
       "chat-weekly",
+      "chat-reasoning-open",
+      "chat-group-open-family-folded",
       "chat-approval",
       "chat-stress-bottom",
       "chat-stress-top",
@@ -71,10 +73,17 @@
       "sg Reasoning shows title (+durationLabel in a second line) — settled title is the short localized `推理`/`Reasoning` and the detail is `思考 · 持续了 N 秒` (zh) / `Thought · Ns` (en); streaming title is `正在思考`/`Thinking` with the last line as streamingDescription.",
       "Assistant header: MessageAvatar name=\"Keel\" icon=\"sparkles\" (sg spark→sparkles map, same glyph) + MessageHeader name/detail `#N` with icon=\"sparkles\"; sg MessageHeader has no height prop (layout-only style kept off sg).",
       "User BubbleContent variant=\"secondary\" (same as sg's default clear-glass secondary fill) with keel's TextView inside; no Keel paint override.",
+      "Failed tool result loses its red error tone: the old ToolRow rendered `props.call.error` in `color.danger`; pinned sg Tool/CodeBlock paints output in fixed foreground with no error-tone prop, and no sg style override is added (Owner as-is). The failed state stays marked by sg's error status icon/word (失败/Failed) and the group summary `N 个失败` — upstream ask: an `OutputBlock`/`CodeBlock` error tone prop on sg Tool (solid-ai.tsx OutputBlock already has tone=\"error\" but Tool's CodeBlock path does not expose it).",
       "sg CodeBlock has no syntax highlighting; tool input/output now render as plain monospace CodeBlocks with sg's built-in copy (label localized via copyLabel/copiedLabel).",
       "A parked conversation (approval open) leaves an unfinished tool call at sg's `running` status word (sg has no paused status); the group/family Trace status is `pending` while waiting, so no spinner shows on the fold line.",
       "Unsupported (MCP app terminal/text face) now reads catalogue title/documentUrl reactively (getters) instead of snapshot props; needed because sg Trace/Tool mount children lazily and the catalogue fetch lands after mount — same rendered text as before, pinned by App.tui.test.tsx.",
       "A11y delta: the #601 running indicator moved from a `progressbar` labelled 加载中 to sg TurnStatus `role=status` labelled 运行中; the message-markdown #601 visibility/elapsed assertions were kept, only the accessibility-node selector changed (listed in the PR)."
+    ],
+    "upstreamAsks": [
+      "sg Tool/CodeBlock: expose an error tone (or OutputBlock tone) for a failed tool result's output text — old Keel ToolRow colored `props.call.error` with color.danger; pinned sg Tool renders CodeBlock output in fixed foreground. Recorded as accepted delta; no sg style override added.",
+      "sg Tool: a paused/waiting status face (ChatView keeps an unfinished tool call at sg `running` while an approval parks the turn).",
+      "sg Reasoning: a structured title/detail split or an elapsed formatter slot so consumers can localize the duration line without omitting `duration` (Keel passes localized `durationLabel` instead of sg's English `formatDuration`).",
+      "sg Trace/Tool: accept a testID on the body/trigger pair or expose a trigger testID prop — testIDs currently land on the disclosure line only."
     ],
     "residualOwnerItems": [
       "Native macOS evidence not captured here (TUI + packed web only); Slice D owns the native pass if a target is available.",
@@ -273,6 +282,36 @@
       "detail": "done=true failed=true"
     },
     {
+      "name": "reasoning open: settled trigger starts collapsed (expanded=false, body hidden) before the press",
+      "pass": true,
+      "detail": "weekly.expanded=false body=false"
+    },
+    {
+      "name": "reasoning open: press flips sg Reasoning trigger expanded false->true and reveals the thinking body",
+      "pass": true,
+      "detail": "{\"trigger\":{\"role\":\"button\",\"label\":\"思考过程\",\"expanded\":\"true\",\"testID\":\"reasoning-t_1-t_1:s0\",\"testIDOnTrigger\":true,\"panelTestID\":null},\"body\":true,\"openText\":\"推理思考·持续了8秒先看发布清单，再确认验收与剩余项。\"}"
+    },
+    {
+      "name": "reasoning open: before build also toggles expanded=false->true (old Collapsible panel keeps behavior)",
+      "pass": true,
+      "detail": "{\"trigger\":{\"role\":\"button\",\"label\":\"思考过程\",\"expanded\":\"true\",\"testID\":null,\"testIDOnTrigger\":false,\"panelTestID\":\"reasoning-t_1-t_1:s0\"},\"body\":true}"
+    },
+    {
+      "name": "reasoning open: before/after pixel pair differs",
+      "pass": true,
+      "detail": "before=625c1c635c after=dfe9eb66f2"
+    },
+    {
+      "name": "group open + family folded: group trigger expanded=true while family trigger stays expanded=false (family line visible, no tool rows)",
+      "pass": true,
+      "detail": "{\"group\":{\"role\":\"button\",\"label\":\"工具调用组\",\"expanded\":\"true\",\"testID\":\"activity-group-t_1:s0\"},\"family\":{\"role\":\"button\",\"label\":\"工具家族 探索\",\"expanded\":\"false\",\"testID\":\"tool-family-t_1:s0-explore\"},\"tools\":[]}"
+    },
+    {
+      "name": "group open + family folded: before/after pixel pair differs",
+      "pass": true,
+      "detail": "before=a5c570cc30 after=af3b91cc26"
+    },
+    {
       "name": "chat-weekly: before/after pixel pair differs",
       "pass": true,
       "detail": "before=ef8ee95ca3 after=799d288fa1"
@@ -308,9 +347,9 @@
       "detail": "before=true after=true role=status label=运行中"
     },
     {
-      "name": "running: elapsed copy 工作中 N 秒 kept and guide waiting row intact",
+      "name": "running: elapsed copy 工作中 N 秒 kept and guide waiting row intact (guide row is the labeled card, not the bottom TurnStatus word)",
       "pass": true,
-      "detail": "working=true guide=true"
+      "detail": "working=true guideText=true guideRow=true"
     },
     {
       "name": "streaming: indicator visible while the partial streams in both builds",
@@ -328,9 +367,9 @@
       "detail": "indicator=false summary=true"
     },
     {
-      "name": "tool running/done: unfinished call prints 运行中 and finished call prints 完成 in after",
+      "name": "tool running/done: unfinished transcript.load trigger prints 运行中 and finished calendar.read trigger prints 完成 (tool-row text, not the bottom TurnStatus label)",
       "pass": true,
-      "detail": "running=true done=true"
+      "detail": "runTrigger=\"transcript.load source=meeting-notes 运行中\" doneTrigger=\"calendar.read range=this-week · 180ms 完成\" beforeTriggers=[\"calendar.read range=this-week · 180ms\",\"transcript.load source=meeting-notes\"]"
     },
     {
       "name": "tool running/done: before/after pixel pair differs",
@@ -345,7 +384,7 @@
     {
       "name": "MCP child: before/after pixel pair differs",
       "pass": true,
-      "detail": "before=c8b1883005 after=afe597a7a2"
+      "detail": "before=688c03a5eb after=afe597a7a2"
     },
     {
       "name": "plugin child: plugin-rendered tool is visible without a second press (group defaultOpen)",
@@ -410,7 +449,7 @@
     {
       "name": "after matrix: light != dark in luminance and pixels for every screen/viewport",
       "pass": true,
-      "detail": "51/51 pairs"
+      "detail": "55/55 pairs"
     },
     {
       "name": "stress 1440: mounted transcript rows bounded (<= 64)",
@@ -500,7 +539,7 @@
     {
       "name": "before/after: every changed-transcript screen pixel-differs at 1280 dark zh",
       "pass": true,
-      "detail": "14/14"
+      "detail": "16/16"
     },
     {
       "name": "chat-empty (welcome, Slice B untouched): pixels identical",
@@ -539,8 +578,8 @@
     }
   ],
   "summary": {
-    "captures": 212,
-    "assertions": 91,
+    "captures": 228,
+    "assertions": 97,
     "failed": 0,
     "uncovered": [],
     "changedFiles": 10
@@ -721,6 +760,9 @@
         "hasDoneWord": true,
         "hasFailedWord": true,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "思考·持续了8秒3个工具，1个失败",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -811,6 +853,9 @@
         "hasDoneWord": true,
         "hasFailedWord": true,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "思考·持续了8秒3个工具，1个失败",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -901,6 +946,9 @@
         "hasDoneWord": true,
         "hasFailedWord": true,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "思考·持续了8秒3个工具，1个失败",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -991,6 +1039,9 @@
         "hasDoneWord": true,
         "hasFailedWord": true,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "思考·持续了8秒3个工具，1个失败",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -1081,6 +1132,9 @@
         "hasDoneWord": true,
         "hasFailedWord": true,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "思考·持续了8秒3个工具，1个失败",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -1171,6 +1225,9 @@
         "hasDoneWord": true,
         "hasFailedWord": true,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "思考·持续了8秒3个工具，1个失败",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -1261,6 +1318,9 @@
         "hasDoneWord": true,
         "hasFailedWord": true,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "思考·持续了8秒3个工具，1个失败",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -1351,6 +1411,9 @@
         "hasDoneWord": true,
         "hasFailedWord": true,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "思考·持续了8秒3个工具，1个失败",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -1441,6 +1504,9 @@
         "hasDoneWord": true,
         "hasFailedWord": true,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "思考·持续了8秒3个工具，1个失败",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -1531,6 +1597,9 @@
         "hasDoneWord": true,
         "hasFailedWord": true,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "思考·持续了8秒3个工具，1个失败",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -1645,6 +1714,28 @@
         "hasDoneWord": true,
         "hasFailedWord": true,
         "hasRunningWord": false,
+        "statusTriggers": [
+          {
+            "label": "工具 health.check",
+            "testID": null,
+            "expanded": "true",
+            "text": "health.check service=api · timeoutMs=2000 · 320ms"
+          },
+          {
+            "label": "工具 health.check",
+            "testID": null,
+            "expanded": "false",
+            "text": "health.check service=worker · timeoutMs=2000 · 410ms"
+          },
+          {
+            "label": "工具 health.check",
+            "testID": null,
+            "expanded": "false",
+            "text": "health.check service=web · timeoutMs=2000 · 280ms"
+          }
+        ],
+        "hasGuideRow": false,
+        "reasoningOpenText": "思考·持续了8秒3个工具，1个失败探索3个·1个失败health.checkservice=api·timeoutMs=2000·320ms结果status=okversion=0.1.0p95=42ms参数service=apitimeoutMs=2000health.checkservice=worker·time",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -1759,6 +1850,28 @@
         "hasDoneWord": true,
         "hasFailedWord": true,
         "hasRunningWord": false,
+        "statusTriggers": [
+          {
+            "label": "工具 health.check",
+            "testID": null,
+            "expanded": "true",
+            "text": "health.check service=api · timeoutMs=2000 · 320ms"
+          },
+          {
+            "label": "工具 health.check",
+            "testID": null,
+            "expanded": "false",
+            "text": "health.check service=worker · timeoutMs=2000 · 410ms"
+          },
+          {
+            "label": "工具 health.check",
+            "testID": null,
+            "expanded": "false",
+            "text": "health.check service=web · timeoutMs=2000 · 280ms"
+          }
+        ],
+        "hasGuideRow": false,
+        "reasoningOpenText": "思考·持续了8秒3个工具，1个失败探索3个·1个失败health.checkservice=api·timeoutMs=2000·320ms结果status=okversion=0.1.0p95=42ms参数service=apitimeoutMs=2000health.checkservice=worker·time",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -1873,6 +1986,28 @@
         "hasDoneWord": true,
         "hasFailedWord": true,
         "hasRunningWord": false,
+        "statusTriggers": [
+          {
+            "label": "工具 health.check",
+            "testID": null,
+            "expanded": "true",
+            "text": "health.check service=api · timeoutMs=2000 · 320ms"
+          },
+          {
+            "label": "工具 health.check",
+            "testID": null,
+            "expanded": "false",
+            "text": "health.check service=worker · timeoutMs=2000 · 410ms"
+          },
+          {
+            "label": "工具 health.check",
+            "testID": null,
+            "expanded": "false",
+            "text": "health.check service=web · timeoutMs=2000 · 280ms"
+          }
+        ],
+        "hasGuideRow": false,
+        "reasoningOpenText": "思考·持续了8秒3个工具，1个失败探索3个·1个失败health.checkservice=api·timeoutMs=2000·320ms结果status=okversion=0.1.0p95=42ms参数service=apitimeoutMs=2000health.checkservice=worker·time",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -1987,6 +2122,28 @@
         "hasDoneWord": true,
         "hasFailedWord": true,
         "hasRunningWord": false,
+        "statusTriggers": [
+          {
+            "label": "工具 health.check",
+            "testID": null,
+            "expanded": "true",
+            "text": "health.check service=api · timeoutMs=2000 · 320ms"
+          },
+          {
+            "label": "工具 health.check",
+            "testID": null,
+            "expanded": "false",
+            "text": "health.check service=worker · timeoutMs=2000 · 410ms"
+          },
+          {
+            "label": "工具 health.check",
+            "testID": null,
+            "expanded": "false",
+            "text": "health.check service=web · timeoutMs=2000 · 280ms"
+          }
+        ],
+        "hasGuideRow": false,
+        "reasoningOpenText": "思考·持续了8秒3个工具，1个失败探索3个·1个失败health.checkservice=api·timeoutMs=2000·320ms结果status=okversion=0.1.0p95=42ms参数service=apitimeoutMs=2000health.checkservice=worker·time",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -2101,6 +2258,28 @@
         "hasDoneWord": true,
         "hasFailedWord": true,
         "hasRunningWord": false,
+        "statusTriggers": [
+          {
+            "label": "工具 health.check",
+            "testID": null,
+            "expanded": "true",
+            "text": "health.check service=api · timeoutMs=2000 · 320ms"
+          },
+          {
+            "label": "工具 health.check",
+            "testID": null,
+            "expanded": "false",
+            "text": "health.check service=worker · timeoutMs=2000 · 410ms"
+          },
+          {
+            "label": "工具 health.check",
+            "testID": null,
+            "expanded": "false",
+            "text": "health.check service=web · timeoutMs=2000 · 280ms"
+          }
+        ],
+        "hasGuideRow": false,
+        "reasoningOpenText": "思考·持续了8秒3个工具，1个失败探索3个·1个失败health.checkservice=api·timeoutMs=2000·320ms结果status=okversion=0.1.0p95=42ms参数service=apitimeoutMs=2000health.checkservice=worker·time",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -2215,6 +2394,28 @@
         "hasDoneWord": true,
         "hasFailedWord": true,
         "hasRunningWord": false,
+        "statusTriggers": [
+          {
+            "label": "工具 health.check",
+            "testID": null,
+            "expanded": "true",
+            "text": "health.check service=api · timeoutMs=2000 · 320ms"
+          },
+          {
+            "label": "工具 health.check",
+            "testID": null,
+            "expanded": "false",
+            "text": "health.check service=worker · timeoutMs=2000 · 410ms"
+          },
+          {
+            "label": "工具 health.check",
+            "testID": null,
+            "expanded": "false",
+            "text": "health.check service=web · timeoutMs=2000 · 280ms"
+          }
+        ],
+        "hasGuideRow": false,
+        "reasoningOpenText": "思考·持续了8秒3个工具，1个失败探索3个·1个失败health.checkservice=api·timeoutMs=2000·320ms结果status=okversion=0.1.0p95=42ms参数service=apitimeoutMs=2000health.checkservice=worker·time",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -2329,6 +2530,28 @@
         "hasDoneWord": true,
         "hasFailedWord": true,
         "hasRunningWord": false,
+        "statusTriggers": [
+          {
+            "label": "工具 health.check",
+            "testID": null,
+            "expanded": "true",
+            "text": "healt h.ch eck servic e=api · time outMs =200 0 · 32 0ms"
+          },
+          {
+            "label": "工具 health.check",
+            "testID": null,
+            "expanded": "false",
+            "text": "healt h.ch eck servic e=wor ker · ti meout Ms=2 000 · 410m s"
+          },
+          {
+            "label": "工具 health.check",
+            "testID": null,
+            "expanded": "false",
+            "text": "healt h.ch eck servic e=we b · tim eoutM s=200 0 · 28 0ms"
+          }
+        ],
+        "hasGuideRow": false,
+        "reasoningOpenText": "思考·持续了8秒3个工具，1个失败探索3个·1个失败health.checkservice=api·timeoutMs=2000·320ms结果status=okversion=0.1.0p95=42ms参数service=apitimeoutMs=2000health.checkservice=worker·time",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -2347,7 +2570,7 @@
         "canvasBg": "rgb(228, 230, 235)",
         "bodyBg": "rgb(0, 0, 0)"
       },
-      "sha256": "ff0f478fcb4dbdf3359baf85e86e547d3487599e6332cc3b82a379acadb41072",
+      "sha256": "4b24d54fff715b578ee363e4e18a31a769ce21da131be0f9f4c6945e4e0f3131",
       "width": 768,
       "height": 900,
       "averageLuminance": 0.8053,
@@ -2443,6 +2666,28 @@
         "hasDoneWord": true,
         "hasFailedWord": true,
         "hasRunningWord": false,
+        "statusTriggers": [
+          {
+            "label": "工具 health.check",
+            "testID": null,
+            "expanded": "true",
+            "text": "healt h.ch eck servic e=api · time outMs =200 0 · 32 0ms"
+          },
+          {
+            "label": "工具 health.check",
+            "testID": null,
+            "expanded": "false",
+            "text": "healt h.ch eck servic e=wor ker · ti meout Ms=2 000 · 410m s"
+          },
+          {
+            "label": "工具 health.check",
+            "testID": null,
+            "expanded": "false",
+            "text": "healt h.ch eck servic e=we b · tim eoutM s=200 0 · 28 0ms"
+          }
+        ],
+        "hasGuideRow": false,
+        "reasoningOpenText": "思考·持续了8秒3个工具，1个失败探索3个·1个失败health.checkservice=api·timeoutMs=2000·320ms结果status=okversion=0.1.0p95=42ms参数service=apitimeoutMs=2000health.checkservice=worker·time",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -2557,6 +2802,28 @@
         "hasDoneWord": true,
         "hasFailedWord": true,
         "hasRunningWord": false,
+        "statusTriggers": [
+          {
+            "label": "工具 health.check",
+            "testID": null,
+            "expanded": "true",
+            "text": "health.check service=api · ti meoutMs=2000 · 320ms"
+          },
+          {
+            "label": "工具 health.check",
+            "testID": null,
+            "expanded": "false",
+            "text": "health.check service=worker · timeoutMs=20 00 · 410ms"
+          },
+          {
+            "label": "工具 health.check",
+            "testID": null,
+            "expanded": "false",
+            "text": "health.check service=web · ti meoutMs=2000 · 280ms"
+          }
+        ],
+        "hasGuideRow": false,
+        "reasoningOpenText": "思考·持续了8秒3个工具，1个失败探索3个·1个失败health.checkservice=api·timeoutMs=2000·320ms结果status=okversion=0.1.0p95=42ms参数service=apitimeoutMs=2000health.checkservice=worker·time",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -2671,6 +2938,28 @@
         "hasDoneWord": true,
         "hasFailedWord": true,
         "hasRunningWord": false,
+        "statusTriggers": [
+          {
+            "label": "工具 health.check",
+            "testID": null,
+            "expanded": "true",
+            "text": "health.check service=api · ti meoutMs=2000 · 320ms"
+          },
+          {
+            "label": "工具 health.check",
+            "testID": null,
+            "expanded": "false",
+            "text": "health.check service=worker · timeoutMs=20 00 · 410ms"
+          },
+          {
+            "label": "工具 health.check",
+            "testID": null,
+            "expanded": "false",
+            "text": "health.check service=web · ti meoutMs=2000 · 280ms"
+          }
+        ],
+        "hasGuideRow": false,
+        "reasoningOpenText": "思考·持续了8秒3个工具，1个失败探索3个·1个失败health.checkservice=api·timeoutMs=2000·320ms结果status=okversion=0.1.0p95=42ms参数service=apitimeoutMs=2000health.checkservice=worker·time",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -2689,7 +2978,7 @@
         "canvasBg": "rgb(13, 13, 13)",
         "bodyBg": "rgb(0, 0, 0)"
       },
-      "sha256": "b151a5070c88cf8a9b9feb6d4d65b6990c8577ed1b236594562b615161b18a62",
+      "sha256": "050d452ad3f43eacfd65a8b9410e8d803ad92e83f33b57f9a44da525dacb4c13",
       "width": 390,
       "height": 844,
       "averageLuminance": 0.0434,
@@ -2754,6 +3043,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "思考·持续了8秒",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -2837,6 +3129,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "思考·持续了8秒",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -2920,6 +3215,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "思考·持续了8秒",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -3003,6 +3301,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "思考·持续了8秒",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -3086,6 +3387,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "思考·持续了8秒",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -3169,6 +3473,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "思考·持续了8秒",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -3252,6 +3559,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "思考·持续了8秒",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -3335,6 +3645,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "思考·持续了8秒",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -3418,6 +3731,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "思考·持续了8秒",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -3501,6 +3817,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "思考·持续了8秒",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -3523,6 +3842,742 @@
       "width": 390,
       "height": 844,
       "averageLuminance": 0.0517,
+      "minLuminance": 1,
+      "maxLuminance": 0
+    },
+    {
+      "phase": "before",
+      "build": "before-product",
+      "screen": "chat-reasoning-open",
+      "viewport": "1280",
+      "theme": "light",
+      "locale": "zh",
+      "file": "shots/before/matrix/chat-reasoning-open-1280-light-zh.png",
+      "facts": {
+        "url": "/?fixture=1",
+        "lang": "zh-CN",
+        "viewport": {
+          "width": 1280,
+          "height": 900
+        },
+        "overflowsX": false,
+        "docScrollWidth": 1280,
+        "bodyText": "发布准备周报\n就绪\n工作台 › 发布准备周报\n4\nDeepSeek V4.1 Flash · 高\n导航\n工作\n任务\n团队\n系统\n设置\nKeel\n深色\n工作\n6\n新建员工\n智能体 6\n项目 1\n会话 11\n置顶\n1\n发布准备周报\n共享\n帮我总结一下这周的发…\n刚刚\n发布准备\n由 陈墨 共享\n新会话 · 刚刚\n还没有消息\n刚刚\n未\n审批不可输入\n等待确认\n还没有消息\n刚刚\n未\n审批输入\n等待确认\n还没有消息\n刚刚\n发布审批\n等待确认\n是否在 22:00–23:00 窗…\n刚刚\n发布准备\n部署卡在确认\n等待确认\n预发包已就绪：继续推…\n刚刚\n发布准备\n天气面板\n用天气面板看看上海今…\n刚刚\n会议纪要整理\n运行中\n另外，把行动项按负责…\n刚刚\n未\n仅压缩记录\n运行中\n上一轮 68 条消息已压缩…\n刚刚\n并行工具检查\n检查 api、worker、we…\n刚刚\n发布准备\n重构方案续传\n继续上一轮的重构方案…\n刚刚\n未\n生成发布说明\n失败\n调用模型生成发布说明。\n刚刚\n帮我总结一下这周的发布准备情况。\n复制\n9 分钟前\nKeel\n#1\n思考 · 持续了 8 秒\n先看发布清单，再确认验收与剩余项。\n本周发布准备已基本就绪：\n1.\n构建与签名流程已跑通，web 产物可同源托管；\n2.\n端到端验收覆盖了会话、审批、工具卡与断线重连；\n3.\n还差一项——发布说明需要补齐关键截图。\n建议今天完成截图与说明，明天进入发布窗口。\n复制回答\n重试\n8 分钟前\n完成 · 6.4s · ↑1.8k ↓364\nDeepSeek V4.1 Flash\n​\n说说你想完成什么…",
+        "listText": "帮我总结一下这周的发布准备情况。\n复制\n9 分钟前\nKeel\n#1\n思考 · 持续了 8 秒\n先看发布清单，再确认验收与剩余项。\n本周发布准备已基本就绪：\n1.\n构建与签名流程已跑通，web 产物可同源托管；\n2.\n端到端验收覆盖了会话、审批、工具卡与断线重连；\n3.\n还差一项——发布说明需要补齐关键截图。\n建议今天完成截图与说明，明天进入发布窗口。\n复制回答\n重试\n8 分钟前\n完成 · 6.4s · ↑1.8k ↓364\nDeepSeek V4.1 Flash",
+        "listTextFlat": "帮我总结一下这周的发布准备情况。复制9分钟前Keel#1思考·持续了8秒先看发布清单，再确认验收与剩余项。本周发布准备已基本就绪：1.构建与签名流程已跑通，web产物可同源托管；2.端到端验收覆盖了会话、审批、工具卡与断线重连；3.还差一项——发布说明需要补齐关键截图。建议今天完成截图与说明，明天进入发布窗口。复制回答重试8分钟前完成·6.4s·↑1.8k↓364DeepSeekV4.1Flash",
+        "hasConversationList": true,
+        "hasWelcome": false,
+        "welcomeText": "",
+        "hasComposer": true,
+        "hasRunningIndicator": false,
+        "runningIndicatorRole": null,
+        "runningIndicatorLabel": null,
+        "msgUserIds": [],
+        "bubbleUserIds": [],
+        "msgAssistantIds": [],
+        "actionsIds": [],
+        "reasoningIds": [
+          "reasoning-t_1-t_1:s0"
+        ],
+        "activityGroupIds": [],
+        "toolFamilyIds": [],
+        "toolRowIds": [],
+        "reasoningTrigger": {
+          "role": "button",
+          "label": "思考过程",
+          "expanded": "true",
+          "testID": null,
+          "testIDOnTrigger": false,
+          "panelTestID": "reasoning-t_1-t_1:s0"
+        },
+        "groupTrigger": null,
+        "familyTrigger": null,
+        "toolTriggers": [],
+        "copyButtonCount": 1,
+        "listFlat": "帮我总结一下这周的发布准备情况。复制9分钟前Keel#1思考·持续了8秒先看发布清单，再确认验收与剩余项。本周发布准备已基本就绪：1.构建与签名流程已跑通，web产物可同源托管；2.端到端验收覆盖了会话、审批、工具卡与断线重连；3.还差一项——发布说明需要补齐关键截图。建议今天完成截图与说明，明天进入发布窗口。复制回答重试8分钟前完成·6.4s·↑1.8k↓364DeepSeekV4.1Flash",
+        "hasArguments": false,
+        "hasResult": false,
+        "hasResultValue": false,
+        "hasReasoningBody": true,
+        "hasThinkingText": true,
+        "hasDoneWord": true,
+        "hasFailedWord": false,
+        "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "思考·持续了8秒先看发布清单，再确认验收与剩余项。",
+        "hasWaitingWord": false,
+        "hasPreparingWord": false,
+        "hasSettledOnly": true,
+        "hasRunSummary": true,
+        "hasMergedText": false,
+        "hasMcpResult": false,
+        "hasMcpChild": false,
+        "hasPluginChild": false,
+        "hasCompaction": false,
+        "hasErrorBanner": false,
+        "hasApprovalCard": false,
+        "hasGuideWaiting": false,
+        "hasAttachment": false,
+        "hasStressText": false,
+        "mountedTranscriptRows": 0,
+        "canvasBg": "rgb(228, 230, 235)",
+        "bodyBg": "rgb(0, 0, 0)"
+      },
+      "sha256": "7fc5920cf615d628a7f2bd5cc8267ca3fb54a45620ccddd9cb4c58713db954e2",
+      "width": 1280,
+      "height": 900,
+      "averageLuminance": 0.8044,
+      "minLuminance": 1,
+      "maxLuminance": 0
+    },
+    {
+      "phase": "before",
+      "build": "before-product",
+      "screen": "chat-reasoning-open",
+      "viewport": "1280",
+      "theme": "dark",
+      "locale": "zh",
+      "file": "shots/before/matrix/chat-reasoning-open-1280-dark-zh.png",
+      "facts": {
+        "url": "/?fixture=1",
+        "lang": "zh-CN",
+        "viewport": {
+          "width": 1280,
+          "height": 900
+        },
+        "overflowsX": false,
+        "docScrollWidth": 1280,
+        "bodyText": "发布准备周报\n就绪\n工作台 › 发布准备周报\n4\nDeepSeek V4.1 Flash · 高\n导航\n工作\n任务\n团队\n系统\n设置\nKeel\n浅色\n工作\n6\n新建员工\n智能体 6\n项目 1\n会话 11\n置顶\n1\n发布准备周报\n共享\n帮我总结一下这周的发…\n刚刚\n发布准备\n由 陈墨 共享\n新会话 · 刚刚\n还没有消息\n刚刚\n未\n审批不可输入\n等待确认\n还没有消息\n刚刚\n未\n审批输入\n等待确认\n还没有消息\n刚刚\n发布审批\n等待确认\n是否在 22:00–23:00 窗…\n刚刚\n发布准备\n部署卡在确认\n等待确认\n预发包已就绪：继续推…\n刚刚\n发布准备\n天气面板\n用天气面板看看上海今…\n刚刚\n会议纪要整理\n运行中\n另外，把行动项按负责…\n刚刚\n未\n仅压缩记录\n运行中\n上一轮 68 条消息已压缩…\n刚刚\n并行工具检查\n检查 api、worker、we…\n刚刚\n发布准备\n重构方案续传\n继续上一轮的重构方案…\n刚刚\n未\n生成发布说明\n失败\n调用模型生成发布说明。\n刚刚\n帮我总结一下这周的发布准备情况。\n复制\n9 分钟前\nKeel\n#1\n思考 · 持续了 8 秒\n先看发布清单，再确认验收与剩余项。\n本周发布准备已基本就绪：\n1.\n构建与签名流程已跑通，web 产物可同源托管；\n2.\n端到端验收覆盖了会话、审批、工具卡与断线重连；\n3.\n还差一项——发布说明需要补齐关键截图。\n建议今天完成截图与说明，明天进入发布窗口。\n复制回答\n重试\n8 分钟前\n完成 · 6.4s · ↑1.8k ↓364\nDeepSeek V4.1 Flash\n​\n说说你想完成什么…",
+        "listText": "帮我总结一下这周的发布准备情况。\n复制\n9 分钟前\nKeel\n#1\n思考 · 持续了 8 秒\n先看发布清单，再确认验收与剩余项。\n本周发布准备已基本就绪：\n1.\n构建与签名流程已跑通，web 产物可同源托管；\n2.\n端到端验收覆盖了会话、审批、工具卡与断线重连；\n3.\n还差一项——发布说明需要补齐关键截图。\n建议今天完成截图与说明，明天进入发布窗口。\n复制回答\n重试\n8 分钟前\n完成 · 6.4s · ↑1.8k ↓364\nDeepSeek V4.1 Flash",
+        "listTextFlat": "帮我总结一下这周的发布准备情况。复制9分钟前Keel#1思考·持续了8秒先看发布清单，再确认验收与剩余项。本周发布准备已基本就绪：1.构建与签名流程已跑通，web产物可同源托管；2.端到端验收覆盖了会话、审批、工具卡与断线重连；3.还差一项——发布说明需要补齐关键截图。建议今天完成截图与说明，明天进入发布窗口。复制回答重试8分钟前完成·6.4s·↑1.8k↓364DeepSeekV4.1Flash",
+        "hasConversationList": true,
+        "hasWelcome": false,
+        "welcomeText": "",
+        "hasComposer": true,
+        "hasRunningIndicator": false,
+        "runningIndicatorRole": null,
+        "runningIndicatorLabel": null,
+        "msgUserIds": [],
+        "bubbleUserIds": [],
+        "msgAssistantIds": [],
+        "actionsIds": [],
+        "reasoningIds": [
+          "reasoning-t_1-t_1:s0"
+        ],
+        "activityGroupIds": [],
+        "toolFamilyIds": [],
+        "toolRowIds": [],
+        "reasoningTrigger": {
+          "role": "button",
+          "label": "思考过程",
+          "expanded": "true",
+          "testID": null,
+          "testIDOnTrigger": false,
+          "panelTestID": "reasoning-t_1-t_1:s0"
+        },
+        "groupTrigger": null,
+        "familyTrigger": null,
+        "toolTriggers": [],
+        "copyButtonCount": 1,
+        "listFlat": "帮我总结一下这周的发布准备情况。复制9分钟前Keel#1思考·持续了8秒先看发布清单，再确认验收与剩余项。本周发布准备已基本就绪：1.构建与签名流程已跑通，web产物可同源托管；2.端到端验收覆盖了会话、审批、工具卡与断线重连；3.还差一项——发布说明需要补齐关键截图。建议今天完成截图与说明，明天进入发布窗口。复制回答重试8分钟前完成·6.4s·↑1.8k↓364DeepSeekV4.1Flash",
+        "hasArguments": false,
+        "hasResult": false,
+        "hasResultValue": false,
+        "hasReasoningBody": true,
+        "hasThinkingText": true,
+        "hasDoneWord": true,
+        "hasFailedWord": false,
+        "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "思考·持续了8秒先看发布清单，再确认验收与剩余项。",
+        "hasWaitingWord": false,
+        "hasPreparingWord": false,
+        "hasSettledOnly": true,
+        "hasRunSummary": true,
+        "hasMergedText": false,
+        "hasMcpResult": false,
+        "hasMcpChild": false,
+        "hasPluginChild": false,
+        "hasCompaction": false,
+        "hasErrorBanner": false,
+        "hasApprovalCard": false,
+        "hasGuideWaiting": false,
+        "hasAttachment": false,
+        "hasStressText": false,
+        "mountedTranscriptRows": 0,
+        "canvasBg": "rgb(13, 13, 13)",
+        "bodyBg": "rgb(0, 0, 0)"
+      },
+      "sha256": "625c1c635cdf73841da4fc08648ed5c0a74ae1b9abcacdb94314ce5cfb254fc1",
+      "width": 1280,
+      "height": 900,
+      "averageLuminance": 0.0317,
+      "minLuminance": 1,
+      "maxLuminance": 0
+    },
+    {
+      "phase": "before",
+      "build": "before-product",
+      "screen": "chat-reasoning-open",
+      "viewport": "768",
+      "theme": "light",
+      "locale": "zh",
+      "file": "shots/before/matrix/chat-reasoning-open-768-light-zh.png",
+      "facts": {
+        "url": "/?fixture=1",
+        "lang": "zh-CN",
+        "viewport": {
+          "width": 768,
+          "height": 900
+        },
+        "overflowsX": false,
+        "docScrollWidth": 768,
+        "bodyText": "发布准备周报\n就绪\n工作台 › 发布准备周报\n4\nDeepSeek V4.1 Flash · 高\n导航\n工作\n任务\n团队\n系统\n设置\nKeel\n深色\n工作\n6\n新建员工\n智能体 6\n项目 1\n会话 11\n置顶\n1\n发布准备…\n共享\n帮我总结一下…\n刚刚\n发布准备\n由 陈墨 共享\n新会话 · 刚刚\n还没有消息\n刚刚\n未\n审批…\n等待确认\n还没有消息\n刚刚\n未\n审批…\n等待确认\n还没有消息\n刚刚\n发布…\n等待确认\n是否在 22:00…\n刚刚\n发布准备\n部署…\n等待确认\n预发包已就绪…\n刚刚\n发布准备\n天气面板\n用天气面板看…\n刚刚\n会议纪…\n运行中\n另外，把行动…\n刚刚\n未\n仅压缩…\n运行中\n上一轮 68 条…\n刚刚\n并行工具检查\n检查 api、wo…\n刚刚\n发布准备\n重构方案续传\n继续上一轮的…\n刚刚\n未\n生成发布…\n失败\n调用模型生成…\n刚刚\n帮我总结一下这周的发布准备情\n况。\n复制\n9 分钟前\nKeel\n#1\n思考 · 持续了 8 秒\n先看发布清单，再确认验收与剩\n余项。\n本周发布准备已基本就绪：\n1.\n构建与签名流程已跑通，web 产物\n可同源托管；\n2.\n端到端验收覆盖了会话、审批、工\n具卡与断线重连；\n3.\n还差一项——发布说明需要补齐关键\n截图。\n建议今天完成截图与说明，明天进入发\n布窗口。\n复制回答\n重试\n8 分钟前\n完成 · 6.4s · ↑1.8k ↓364\nDeepSeek V4.1 Flash\n​\n说说你想完成什么…",
+        "listText": "帮我总结一下这周的发布准备情\n况。\n复制\n9 分钟前\nKeel\n#1\n思考 · 持续了 8 秒\n先看发布清单，再确认验收与剩\n余项。\n本周发布准备已基本就绪：\n1.\n构建与签名流程已跑通，web 产物\n可同源托管；\n2.\n端到端验收覆盖了会话、审批、工\n具卡与断线重连；\n3.\n还差一项——发布说明需要补齐关键\n截图。\n建议今天完成截图与说明，明天进入发\n布窗口。\n复制回答\n重试\n8 分钟前\n完成 · 6.4s · ↑1.8k ↓364\nDeepSeek V4.1 Flash",
+        "listTextFlat": "帮我总结一下这周的发布准备情况。复制9分钟前Keel#1思考·持续了8秒先看发布清单，再确认验收与剩余项。本周发布准备已基本就绪：1.构建与签名流程已跑通，web产物可同源托管；2.端到端验收覆盖了会话、审批、工具卡与断线重连；3.还差一项——发布说明需要补齐关键截图。建议今天完成截图与说明，明天进入发布窗口。复制回答重试8分钟前完成·6.4s·↑1.8k↓364DeepSeekV4.1Flash",
+        "hasConversationList": true,
+        "hasWelcome": false,
+        "welcomeText": "",
+        "hasComposer": true,
+        "hasRunningIndicator": false,
+        "runningIndicatorRole": null,
+        "runningIndicatorLabel": null,
+        "msgUserIds": [],
+        "bubbleUserIds": [],
+        "msgAssistantIds": [],
+        "actionsIds": [],
+        "reasoningIds": [
+          "reasoning-t_1-t_1:s0"
+        ],
+        "activityGroupIds": [],
+        "toolFamilyIds": [],
+        "toolRowIds": [],
+        "reasoningTrigger": {
+          "role": "button",
+          "label": "思考过程",
+          "expanded": "true",
+          "testID": null,
+          "testIDOnTrigger": false,
+          "panelTestID": "reasoning-t_1-t_1:s0"
+        },
+        "groupTrigger": null,
+        "familyTrigger": null,
+        "toolTriggers": [],
+        "copyButtonCount": 1,
+        "listFlat": "帮我总结一下这周的发布准备情况。复制9分钟前Keel#1思考·持续了8秒先看发布清单，再确认验收与剩余项。本周发布准备已基本就绪：1.构建与签名流程已跑通，web产物可同源托管；2.端到端验收覆盖了会话、审批、工具卡与断线重连；3.还差一项——发布说明需要补齐关键截图。建议今天完成截图与说明，明天进入发布窗口。复制回答重试8分钟前完成·6.4s·↑1.8k↓364DeepSeekV4.1Flash",
+        "hasArguments": false,
+        "hasResult": false,
+        "hasResultValue": false,
+        "hasReasoningBody": true,
+        "hasThinkingText": true,
+        "hasDoneWord": true,
+        "hasFailedWord": false,
+        "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "思考·持续了8秒先看发布清单，再确认验收与剩余项。",
+        "hasWaitingWord": false,
+        "hasPreparingWord": false,
+        "hasSettledOnly": true,
+        "hasRunSummary": true,
+        "hasMergedText": false,
+        "hasMcpResult": false,
+        "hasMcpChild": false,
+        "hasPluginChild": false,
+        "hasCompaction": false,
+        "hasErrorBanner": false,
+        "hasApprovalCard": false,
+        "hasGuideWaiting": false,
+        "hasAttachment": false,
+        "hasStressText": false,
+        "mountedTranscriptRows": 0,
+        "canvasBg": "rgb(228, 230, 235)",
+        "bodyBg": "rgb(0, 0, 0)"
+      },
+      "sha256": "ff494fa04b5aac69f34548aaa0a8923c2a6ad4817eeefb456707192565824310",
+      "width": 768,
+      "height": 900,
+      "averageLuminance": 0.782,
+      "minLuminance": 1,
+      "maxLuminance": 0
+    },
+    {
+      "phase": "before",
+      "build": "before-product",
+      "screen": "chat-reasoning-open",
+      "viewport": "768",
+      "theme": "dark",
+      "locale": "zh",
+      "file": "shots/before/matrix/chat-reasoning-open-768-dark-zh.png",
+      "facts": {
+        "url": "/?fixture=1",
+        "lang": "zh-CN",
+        "viewport": {
+          "width": 768,
+          "height": 900
+        },
+        "overflowsX": false,
+        "docScrollWidth": 768,
+        "bodyText": "发布准备周报\n就绪\n工作台 › 发布准备周报\n4\nDeepSeek V4.1 Flash · 高\n导航\n工作\n任务\n团队\n系统\n设置\nKeel\n浅色\n工作\n6\n新建员工\n智能体 6\n项目 1\n会话 11\n置顶\n1\n发布准备…\n共享\n帮我总结一下…\n刚刚\n发布准备\n由 陈墨 共享\n新会话 · 刚刚\n还没有消息\n刚刚\n未\n审批…\n等待确认\n还没有消息\n刚刚\n未\n审批…\n等待确认\n还没有消息\n刚刚\n发布…\n等待确认\n是否在 22:00…\n刚刚\n发布准备\n部署…\n等待确认\n预发包已就绪…\n刚刚\n发布准备\n天气面板\n用天气面板看…\n刚刚\n会议纪…\n运行中\n另外，把行动…\n刚刚\n未\n仅压缩…\n运行中\n上一轮 68 条…\n刚刚\n并行工具检查\n检查 api、wo…\n刚刚\n发布准备\n重构方案续传\n继续上一轮的…\n刚刚\n未\n生成发布…\n失败\n调用模型生成…\n刚刚\n帮我总结一下这周的发布准备情\n况。\n复制\n9 分钟前\nKeel\n#1\n思考 · 持续了 8 秒\n先看发布清单，再确认验收与剩\n余项。\n本周发布准备已基本就绪：\n1.\n构建与签名流程已跑通，web 产物\n可同源托管；\n2.\n端到端验收覆盖了会话、审批、工\n具卡与断线重连；\n3.\n还差一项——发布说明需要补齐关键\n截图。\n建议今天完成截图与说明，明天进入发\n布窗口。\n复制回答\n重试\n8 分钟前\n完成 · 6.4s · ↑1.8k ↓364\nDeepSeek V4.1 Flash\n​\n说说你想完成什么…",
+        "listText": "帮我总结一下这周的发布准备情\n况。\n复制\n9 分钟前\nKeel\n#1\n思考 · 持续了 8 秒\n先看发布清单，再确认验收与剩\n余项。\n本周发布准备已基本就绪：\n1.\n构建与签名流程已跑通，web 产物\n可同源托管；\n2.\n端到端验收覆盖了会话、审批、工\n具卡与断线重连；\n3.\n还差一项——发布说明需要补齐关键\n截图。\n建议今天完成截图与说明，明天进入发\n布窗口。\n复制回答\n重试\n8 分钟前\n完成 · 6.4s · ↑1.8k ↓364\nDeepSeek V4.1 Flash",
+        "listTextFlat": "帮我总结一下这周的发布准备情况。复制9分钟前Keel#1思考·持续了8秒先看发布清单，再确认验收与剩余项。本周发布准备已基本就绪：1.构建与签名流程已跑通，web产物可同源托管；2.端到端验收覆盖了会话、审批、工具卡与断线重连；3.还差一项——发布说明需要补齐关键截图。建议今天完成截图与说明，明天进入发布窗口。复制回答重试8分钟前完成·6.4s·↑1.8k↓364DeepSeekV4.1Flash",
+        "hasConversationList": true,
+        "hasWelcome": false,
+        "welcomeText": "",
+        "hasComposer": true,
+        "hasRunningIndicator": false,
+        "runningIndicatorRole": null,
+        "runningIndicatorLabel": null,
+        "msgUserIds": [],
+        "bubbleUserIds": [],
+        "msgAssistantIds": [],
+        "actionsIds": [],
+        "reasoningIds": [
+          "reasoning-t_1-t_1:s0"
+        ],
+        "activityGroupIds": [],
+        "toolFamilyIds": [],
+        "toolRowIds": [],
+        "reasoningTrigger": {
+          "role": "button",
+          "label": "思考过程",
+          "expanded": "true",
+          "testID": null,
+          "testIDOnTrigger": false,
+          "panelTestID": "reasoning-t_1-t_1:s0"
+        },
+        "groupTrigger": null,
+        "familyTrigger": null,
+        "toolTriggers": [],
+        "copyButtonCount": 1,
+        "listFlat": "帮我总结一下这周的发布准备情况。复制9分钟前Keel#1思考·持续了8秒先看发布清单，再确认验收与剩余项。本周发布准备已基本就绪：1.构建与签名流程已跑通，web产物可同源托管；2.端到端验收覆盖了会话、审批、工具卡与断线重连；3.还差一项——发布说明需要补齐关键截图。建议今天完成截图与说明，明天进入发布窗口。复制回答重试8分钟前完成·6.4s·↑1.8k↓364DeepSeekV4.1Flash",
+        "hasArguments": false,
+        "hasResult": false,
+        "hasResultValue": false,
+        "hasReasoningBody": true,
+        "hasThinkingText": true,
+        "hasDoneWord": true,
+        "hasFailedWord": false,
+        "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "思考·持续了8秒先看发布清单，再确认验收与剩余项。",
+        "hasWaitingWord": false,
+        "hasPreparingWord": false,
+        "hasSettledOnly": true,
+        "hasRunSummary": true,
+        "hasMergedText": false,
+        "hasMcpResult": false,
+        "hasMcpChild": false,
+        "hasPluginChild": false,
+        "hasCompaction": false,
+        "hasErrorBanner": false,
+        "hasApprovalCard": false,
+        "hasGuideWaiting": false,
+        "hasAttachment": false,
+        "hasStressText": false,
+        "mountedTranscriptRows": 0,
+        "canvasBg": "rgb(13, 13, 13)",
+        "bodyBg": "rgb(0, 0, 0)"
+      },
+      "sha256": "43bc43080451be8c22083422ce8da95dff51bc899ce9b1d5ba64e679d25ad71d",
+      "width": 768,
+      "height": 900,
+      "averageLuminance": 0.0413,
+      "minLuminance": 1,
+      "maxLuminance": 0
+    },
+    {
+      "phase": "before",
+      "build": "before-product",
+      "screen": "chat-group-open-family-folded",
+      "viewport": "1280",
+      "theme": "light",
+      "locale": "zh",
+      "file": "shots/before/matrix/chat-group-open-family-folded-1280-light-zh.png",
+      "facts": {
+        "url": "/?fixture=1",
+        "lang": "zh-CN",
+        "viewport": {
+          "width": 1280,
+          "height": 900
+        },
+        "overflowsX": false,
+        "docScrollWidth": 1280,
+        "bodyText": "并行工具检查\n就绪\n工作台 › 并行工具检查\n4\nDeepSeek V4.1 Flash · 高\n导航\n工作\n任务\n团队\n系统\n设置\nKeel\n深色\n工作\n6\n新建员工\n智能体 6\n项目 1\n会话 11\n置顶\n1\n发布准备周报\n共享\n帮我总结一下这周的发…\n刚刚\n发布准备\n由 陈墨 共享\n新会话 · 刚刚\n还没有消息\n刚刚\n未\n审批不可输入\n等待确认\n还没有消息\n刚刚\n未\n审批输入\n等待确认\n还没有消息\n刚刚\n发布审批\n等待确认\n是否在 22:00–23:00 窗…\n刚刚\n发布准备\n部署卡在确认\n等待确认\n预发包已就绪：继续推…\n刚刚\n发布准备\n天气面板\n用天气面板看看上海今…\n刚刚\n会议纪要整理\n运行中\n另外，把行动项按负责…\n刚刚\n未\n仅压缩记录\n运行中\n上一轮 68 条消息已压缩…\n刚刚\n并行工具检查\n检查 api、worker、we…\n刚刚\n发布准备\n重构方案续传\n继续上一轮的重构方案…\n刚刚\n未\n生成发布说明\n失败\n调用模型生成发布说明。\n刚刚\n检查 api、worker、web 三个服务的健康状态。\n复制\n25 分钟前\nKeel\n#1\n思考 · 持续了 8 秒\n3 个工具，1 个失败\n探索\n3 个 · 1 个失败\napi 与 worker 正常；web 上游返回 503（已重试 2 次），建议先切到只读降级页。\n复制回答\n重试\n24 分钟前\n完成 · 5.1s · ↑2.2k ↓268\nDeepSeek V4.1 Flash\n​\n说说你想完成什么…",
+        "listText": "检查 api、worker、web 三个服务的健康状态。\n复制\n25 分钟前\nKeel\n#1\n思考 · 持续了 8 秒\n3 个工具，1 个失败\n探索\n3 个 · 1 个失败\napi 与 worker 正常；web 上游返回 503（已重试 2 次），建议先切到只读降级页。\n复制回答\n重试\n24 分钟前\n完成 · 5.1s · ↑2.2k ↓268\nDeepSeek V4.1 Flash",
+        "listTextFlat": "检查api、worker、web三个服务的健康状态。复制25分钟前Keel#1思考·持续了8秒3个工具，1个失败探索3个·1个失败api与worker正常；web上游返回503（已重试2次），建议先切到只读降级页。复制回答重试24分钟前完成·5.1s·↑2.2k↓268DeepSeekV4.1Flash",
+        "hasConversationList": true,
+        "hasWelcome": false,
+        "welcomeText": "",
+        "hasComposer": true,
+        "hasRunningIndicator": false,
+        "runningIndicatorRole": null,
+        "runningIndicatorLabel": null,
+        "msgUserIds": [],
+        "bubbleUserIds": [],
+        "msgAssistantIds": [],
+        "actionsIds": [],
+        "reasoningIds": [
+          "reasoning-t_1-t_1:s0"
+        ],
+        "activityGroupIds": [
+          "activity-group-t_1:s0"
+        ],
+        "toolFamilyIds": [],
+        "toolRowIds": [],
+        "reasoningTrigger": {
+          "role": "button",
+          "label": "思考过程",
+          "expanded": "false",
+          "testID": null,
+          "testIDOnTrigger": false,
+          "panelTestID": "reasoning-t_1-t_1:s0"
+        },
+        "groupTrigger": {
+          "role": "button",
+          "label": "工具调用组",
+          "expanded": "true",
+          "testID": null
+        },
+        "familyTrigger": {
+          "role": "button",
+          "label": "工具家族 探索",
+          "expanded": "false",
+          "testID": null
+        },
+        "toolTriggers": [],
+        "copyButtonCount": 1,
+        "listFlat": "检查api、worker、web三个服务的健康状态。复制25分钟前Keel#1思考·持续了8秒3个工具，1个失败探索3个·1个失败api与worker正常；web上游返回503（已重试2次），建议先切到只读降级页。复制回答重试24分钟前完成·5.1s·↑2.2k↓268DeepSeekV4.1Flash",
+        "hasArguments": false,
+        "hasResult": false,
+        "hasResultValue": false,
+        "hasReasoningBody": false,
+        "hasThinkingText": true,
+        "hasDoneWord": true,
+        "hasFailedWord": true,
+        "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "思考·持续了8秒3个工具，1个失败探索3个·1个失败",
+        "hasWaitingWord": false,
+        "hasPreparingWord": false,
+        "hasSettledOnly": true,
+        "hasRunSummary": true,
+        "hasMergedText": true,
+        "hasMcpResult": false,
+        "hasMcpChild": false,
+        "hasPluginChild": false,
+        "hasCompaction": false,
+        "hasErrorBanner": false,
+        "hasApprovalCard": false,
+        "hasGuideWaiting": false,
+        "hasAttachment": false,
+        "hasStressText": false,
+        "mountedTranscriptRows": 0,
+        "canvasBg": "rgb(228, 230, 235)",
+        "bodyBg": "rgb(0, 0, 0)"
+      },
+      "sha256": "e65dadd977da9d8d746b0482ad85c941a216d76bc49582b5983a8f74ad197648",
+      "width": 1280,
+      "height": 900,
+      "averageLuminance": 0.8095,
+      "minLuminance": 1,
+      "maxLuminance": 0
+    },
+    {
+      "phase": "before",
+      "build": "before-product",
+      "screen": "chat-group-open-family-folded",
+      "viewport": "1280",
+      "theme": "dark",
+      "locale": "zh",
+      "file": "shots/before/matrix/chat-group-open-family-folded-1280-dark-zh.png",
+      "facts": {
+        "url": "/?fixture=1",
+        "lang": "zh-CN",
+        "viewport": {
+          "width": 1280,
+          "height": 900
+        },
+        "overflowsX": false,
+        "docScrollWidth": 1280,
+        "bodyText": "并行工具检查\n就绪\n工作台 › 并行工具检查\n4\nDeepSeek V4.1 Flash · 高\n导航\n工作\n任务\n团队\n系统\n设置\nKeel\n浅色\n工作\n6\n新建员工\n智能体 6\n项目 1\n会话 11\n置顶\n1\n发布准备周报\n共享\n帮我总结一下这周的发…\n刚刚\n发布准备\n由 陈墨 共享\n新会话 · 刚刚\n还没有消息\n刚刚\n未\n审批不可输入\n等待确认\n还没有消息\n刚刚\n未\n审批输入\n等待确认\n还没有消息\n刚刚\n发布审批\n等待确认\n是否在 22:00–23:00 窗…\n刚刚\n发布准备\n部署卡在确认\n等待确认\n预发包已就绪：继续推…\n刚刚\n发布准备\n天气面板\n用天气面板看看上海今…\n刚刚\n会议纪要整理\n运行中\n另外，把行动项按负责…\n刚刚\n未\n仅压缩记录\n运行中\n上一轮 68 条消息已压缩…\n刚刚\n并行工具检查\n检查 api、worker、we…\n刚刚\n发布准备\n重构方案续传\n继续上一轮的重构方案…\n刚刚\n未\n生成发布说明\n失败\n调用模型生成发布说明。\n刚刚\n检查 api、worker、web 三个服务的健康状态。\n复制\n25 分钟前\nKeel\n#1\n思考 · 持续了 8 秒\n3 个工具，1 个失败\n探索\n3 个 · 1 个失败\napi 与 worker 正常；web 上游返回 503（已重试 2 次），建议先切到只读降级页。\n复制回答\n重试\n24 分钟前\n完成 · 5.1s · ↑2.2k ↓268\nDeepSeek V4.1 Flash\n​\n说说你想完成什么…",
+        "listText": "检查 api、worker、web 三个服务的健康状态。\n复制\n25 分钟前\nKeel\n#1\n思考 · 持续了 8 秒\n3 个工具，1 个失败\n探索\n3 个 · 1 个失败\napi 与 worker 正常；web 上游返回 503（已重试 2 次），建议先切到只读降级页。\n复制回答\n重试\n24 分钟前\n完成 · 5.1s · ↑2.2k ↓268\nDeepSeek V4.1 Flash",
+        "listTextFlat": "检查api、worker、web三个服务的健康状态。复制25分钟前Keel#1思考·持续了8秒3个工具，1个失败探索3个·1个失败api与worker正常；web上游返回503（已重试2次），建议先切到只读降级页。复制回答重试24分钟前完成·5.1s·↑2.2k↓268DeepSeekV4.1Flash",
+        "hasConversationList": true,
+        "hasWelcome": false,
+        "welcomeText": "",
+        "hasComposer": true,
+        "hasRunningIndicator": false,
+        "runningIndicatorRole": null,
+        "runningIndicatorLabel": null,
+        "msgUserIds": [],
+        "bubbleUserIds": [],
+        "msgAssistantIds": [],
+        "actionsIds": [],
+        "reasoningIds": [
+          "reasoning-t_1-t_1:s0"
+        ],
+        "activityGroupIds": [
+          "activity-group-t_1:s0"
+        ],
+        "toolFamilyIds": [],
+        "toolRowIds": [],
+        "reasoningTrigger": {
+          "role": "button",
+          "label": "思考过程",
+          "expanded": "false",
+          "testID": null,
+          "testIDOnTrigger": false,
+          "panelTestID": "reasoning-t_1-t_1:s0"
+        },
+        "groupTrigger": {
+          "role": "button",
+          "label": "工具调用组",
+          "expanded": "true",
+          "testID": null
+        },
+        "familyTrigger": {
+          "role": "button",
+          "label": "工具家族 探索",
+          "expanded": "false",
+          "testID": null
+        },
+        "toolTriggers": [],
+        "copyButtonCount": 1,
+        "listFlat": "检查api、worker、web三个服务的健康状态。复制25分钟前Keel#1思考·持续了8秒3个工具，1个失败探索3个·1个失败api与worker正常；web上游返回503（已重试2次），建议先切到只读降级页。复制回答重试24分钟前完成·5.1s·↑2.2k↓268DeepSeekV4.1Flash",
+        "hasArguments": false,
+        "hasResult": false,
+        "hasResultValue": false,
+        "hasReasoningBody": false,
+        "hasThinkingText": true,
+        "hasDoneWord": true,
+        "hasFailedWord": true,
+        "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "思考·持续了8秒3个工具，1个失败探索3个·1个失败",
+        "hasWaitingWord": false,
+        "hasPreparingWord": false,
+        "hasSettledOnly": true,
+        "hasRunSummary": true,
+        "hasMergedText": true,
+        "hasMcpResult": false,
+        "hasMcpChild": false,
+        "hasPluginChild": false,
+        "hasCompaction": false,
+        "hasErrorBanner": false,
+        "hasApprovalCard": false,
+        "hasGuideWaiting": false,
+        "hasAttachment": false,
+        "hasStressText": false,
+        "mountedTranscriptRows": 0,
+        "canvasBg": "rgb(13, 13, 13)",
+        "bodyBg": "rgb(0, 0, 0)"
+      },
+      "sha256": "a5c570cc3075adcacef57390d81fe2a806f004d88f56c8db4b4ff332b94314c1",
+      "width": 1280,
+      "height": 900,
+      "averageLuminance": 0.0289,
+      "minLuminance": 1,
+      "maxLuminance": 0
+    },
+    {
+      "phase": "before",
+      "build": "before-product",
+      "screen": "chat-group-open-family-folded",
+      "viewport": "768",
+      "theme": "light",
+      "locale": "zh",
+      "file": "shots/before/matrix/chat-group-open-family-folded-768-light-zh.png",
+      "facts": {
+        "url": "/?fixture=1",
+        "lang": "zh-CN",
+        "viewport": {
+          "width": 768,
+          "height": 900
+        },
+        "overflowsX": false,
+        "docScrollWidth": 768,
+        "bodyText": "并行工具…\n就绪\n工作台 › 并行工具检查\n4\nDeepSeek V4.1 Flash · 高\n导航\n工作\n任务\n团队\n系统\n设置\nKeel\n深色\n工作\n6\n新建员工\n智能体 6\n项目 1\n会话 11\n置顶\n1\n发布准备…\n共享\n帮我总结一下…\n刚刚\n发布准备\n由 陈墨 共享\n新会话 · 刚刚\n还没有消息\n刚刚\n未\n审批…\n等待确认\n还没有消息\n刚刚\n未\n审批…\n等待确认\n还没有消息\n刚刚\n发布…\n等待确认\n是否在 22:00…\n刚刚\n发布准备\n部署…\n等待确认\n预发包已就绪…\n刚刚\n发布准备\n天气面板\n用天气面板看…\n刚刚\n会议纪…\n运行中\n另外，把行动…\n刚刚\n未\n仅压缩…\n运行中\n上一轮 68 条…\n刚刚\n并行工具检查\n检查 api、wo…\n刚刚\n发布准备\n重构方案续传\n继续上一轮的…\n刚刚\n未\n生成发布…\n失败\n调用模型生成…\n刚刚\n检查 api、worker、web 三个服\n务的健康状态。\n复制\n25 分钟前\nKeel\n#1\n思考 · 持续了 8 秒\n3 个工具，1 个失败\n探索\n3 个 · 1 个失败\napi 与 worker 正常；web 上游返回\n503（已重试 2 次），建议先切到只读\n降级页。\n复制回答\n重试\n24 分钟前\n完成 · 5.1s · ↑2.2k ↓268\nDeepSeek V4.1 Flash\n​\n说说你想完成什么…",
+        "listText": "检查 api、worker、web 三个服\n务的健康状态。\n复制\n25 分钟前\nKeel\n#1\n思考 · 持续了 8 秒\n3 个工具，1 个失败\n探索\n3 个 · 1 个失败\napi 与 worker 正常；web 上游返回\n503（已重试 2 次），建议先切到只读\n降级页。\n复制回答\n重试\n24 分钟前\n完成 · 5.1s · ↑2.2k ↓268\nDeepSeek V4.1 Flash",
+        "listTextFlat": "检查api、worker、web三个服务的健康状态。复制25分钟前Keel#1思考·持续了8秒3个工具，1个失败探索3个·1个失败api与worker正常；web上游返回503（已重试2次），建议先切到只读降级页。复制回答重试24分钟前完成·5.1s·↑2.2k↓268DeepSeekV4.1Flash",
+        "hasConversationList": true,
+        "hasWelcome": false,
+        "welcomeText": "",
+        "hasComposer": true,
+        "hasRunningIndicator": false,
+        "runningIndicatorRole": null,
+        "runningIndicatorLabel": null,
+        "msgUserIds": [],
+        "bubbleUserIds": [],
+        "msgAssistantIds": [],
+        "actionsIds": [],
+        "reasoningIds": [
+          "reasoning-t_1-t_1:s0"
+        ],
+        "activityGroupIds": [
+          "activity-group-t_1:s0"
+        ],
+        "toolFamilyIds": [],
+        "toolRowIds": [],
+        "reasoningTrigger": {
+          "role": "button",
+          "label": "思考过程",
+          "expanded": "false",
+          "testID": null,
+          "testIDOnTrigger": false,
+          "panelTestID": "reasoning-t_1-t_1:s0"
+        },
+        "groupTrigger": {
+          "role": "button",
+          "label": "工具调用组",
+          "expanded": "true",
+          "testID": null
+        },
+        "familyTrigger": {
+          "role": "button",
+          "label": "工具家族 探索",
+          "expanded": "false",
+          "testID": null
+        },
+        "toolTriggers": [],
+        "copyButtonCount": 1,
+        "listFlat": "检查api、worker、web三个服务的健康状态。复制25分钟前Keel#1思考·持续了8秒3个工具，1个失败探索3个·1个失败api与worker正常；web上游返回503（已重试2次），建议先切到只读降级页。复制回答重试24分钟前完成·5.1s·↑2.2k↓268DeepSeekV4.1Flash",
+        "hasArguments": false,
+        "hasResult": false,
+        "hasResultValue": false,
+        "hasReasoningBody": false,
+        "hasThinkingText": true,
+        "hasDoneWord": true,
+        "hasFailedWord": true,
+        "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "思考·持续了8秒3个工具，1个失败探索3个·1个失败",
+        "hasWaitingWord": false,
+        "hasPreparingWord": false,
+        "hasSettledOnly": true,
+        "hasRunSummary": true,
+        "hasMergedText": true,
+        "hasMcpResult": false,
+        "hasMcpChild": false,
+        "hasPluginChild": false,
+        "hasCompaction": false,
+        "hasErrorBanner": false,
+        "hasApprovalCard": false,
+        "hasGuideWaiting": false,
+        "hasAttachment": false,
+        "hasStressText": false,
+        "mountedTranscriptRows": 0,
+        "canvasBg": "rgb(228, 230, 235)",
+        "bodyBg": "rgb(0, 0, 0)"
+      },
+      "sha256": "f3b6da1d457b949a21957d685aadcc48faf118c28740a1451bfdbfb6c88dc67d",
+      "width": 768,
+      "height": 900,
+      "averageLuminance": 0.7889,
+      "minLuminance": 1,
+      "maxLuminance": 0
+    },
+    {
+      "phase": "before",
+      "build": "before-product",
+      "screen": "chat-group-open-family-folded",
+      "viewport": "768",
+      "theme": "dark",
+      "locale": "zh",
+      "file": "shots/before/matrix/chat-group-open-family-folded-768-dark-zh.png",
+      "facts": {
+        "url": "/?fixture=1",
+        "lang": "zh-CN",
+        "viewport": {
+          "width": 768,
+          "height": 900
+        },
+        "overflowsX": false,
+        "docScrollWidth": 768,
+        "bodyText": "并行工具…\n就绪\n工作台 › 并行工具检查\n4\nDeepSeek V4.1 Flash · 高\n导航\n工作\n任务\n团队\n系统\n设置\nKeel\n浅色\n工作\n6\n新建员工\n智能体 6\n项目 1\n会话 11\n置顶\n1\n发布准备…\n共享\n帮我总结一下…\n刚刚\n发布准备\n由 陈墨 共享\n新会话 · 刚刚\n还没有消息\n刚刚\n未\n审批…\n等待确认\n还没有消息\n刚刚\n未\n审批…\n等待确认\n还没有消息\n刚刚\n发布…\n等待确认\n是否在 22:00…\n刚刚\n发布准备\n部署…\n等待确认\n预发包已就绪…\n刚刚\n发布准备\n天气面板\n用天气面板看…\n刚刚\n会议纪…\n运行中\n另外，把行动…\n刚刚\n未\n仅压缩…\n运行中\n上一轮 68 条…\n刚刚\n并行工具检查\n检查 api、wo…\n刚刚\n发布准备\n重构方案续传\n继续上一轮的…\n刚刚\n未\n生成发布…\n失败\n调用模型生成…\n刚刚\n检查 api、worker、web 三个服\n务的健康状态。\n复制\n25 分钟前\nKeel\n#1\n思考 · 持续了 8 秒\n3 个工具，1 个失败\n探索\n3 个 · 1 个失败\napi 与 worker 正常；web 上游返回\n503（已重试 2 次），建议先切到只读\n降级页。\n复制回答\n重试\n24 分钟前\n完成 · 5.1s · ↑2.2k ↓268\nDeepSeek V4.1 Flash\n​\n说说你想完成什么…",
+        "listText": "检查 api、worker、web 三个服\n务的健康状态。\n复制\n25 分钟前\nKeel\n#1\n思考 · 持续了 8 秒\n3 个工具，1 个失败\n探索\n3 个 · 1 个失败\napi 与 worker 正常；web 上游返回\n503（已重试 2 次），建议先切到只读\n降级页。\n复制回答\n重试\n24 分钟前\n完成 · 5.1s · ↑2.2k ↓268\nDeepSeek V4.1 Flash",
+        "listTextFlat": "检查api、worker、web三个服务的健康状态。复制25分钟前Keel#1思考·持续了8秒3个工具，1个失败探索3个·1个失败api与worker正常；web上游返回503（已重试2次），建议先切到只读降级页。复制回答重试24分钟前完成·5.1s·↑2.2k↓268DeepSeekV4.1Flash",
+        "hasConversationList": true,
+        "hasWelcome": false,
+        "welcomeText": "",
+        "hasComposer": true,
+        "hasRunningIndicator": false,
+        "runningIndicatorRole": null,
+        "runningIndicatorLabel": null,
+        "msgUserIds": [],
+        "bubbleUserIds": [],
+        "msgAssistantIds": [],
+        "actionsIds": [],
+        "reasoningIds": [
+          "reasoning-t_1-t_1:s0"
+        ],
+        "activityGroupIds": [
+          "activity-group-t_1:s0"
+        ],
+        "toolFamilyIds": [],
+        "toolRowIds": [],
+        "reasoningTrigger": {
+          "role": "button",
+          "label": "思考过程",
+          "expanded": "false",
+          "testID": null,
+          "testIDOnTrigger": false,
+          "panelTestID": "reasoning-t_1-t_1:s0"
+        },
+        "groupTrigger": {
+          "role": "button",
+          "label": "工具调用组",
+          "expanded": "true",
+          "testID": null
+        },
+        "familyTrigger": {
+          "role": "button",
+          "label": "工具家族 探索",
+          "expanded": "false",
+          "testID": null
+        },
+        "toolTriggers": [],
+        "copyButtonCount": 1,
+        "listFlat": "检查api、worker、web三个服务的健康状态。复制25分钟前Keel#1思考·持续了8秒3个工具，1个失败探索3个·1个失败api与worker正常；web上游返回503（已重试2次），建议先切到只读降级页。复制回答重试24分钟前完成·5.1s·↑2.2k↓268DeepSeekV4.1Flash",
+        "hasArguments": false,
+        "hasResult": false,
+        "hasResultValue": false,
+        "hasReasoningBody": false,
+        "hasThinkingText": true,
+        "hasDoneWord": true,
+        "hasFailedWord": true,
+        "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "思考·持续了8秒3个工具，1个失败探索3个·1个失败",
+        "hasWaitingWord": false,
+        "hasPreparingWord": false,
+        "hasSettledOnly": true,
+        "hasRunSummary": true,
+        "hasMergedText": true,
+        "hasMcpResult": false,
+        "hasMcpChild": false,
+        "hasPluginChild": false,
+        "hasCompaction": false,
+        "hasErrorBanner": false,
+        "hasApprovalCard": false,
+        "hasGuideWaiting": false,
+        "hasAttachment": false,
+        "hasStressText": false,
+        "mountedTranscriptRows": 0,
+        "canvasBg": "rgb(13, 13, 13)",
+        "bodyBg": "rgb(0, 0, 0)"
+      },
+      "sha256": "2e489d361e529f8928ef64983c0acd528442a30999d29ce2e3f78f6ab4697ec0",
+      "width": 768,
+      "height": 900,
+      "averageLuminance": 0.0349,
       "minLuminance": 1,
       "maxLuminance": 0
     },
@@ -3591,6 +4646,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "思考·持续了8秒1个工具，全部完成",
         "hasWaitingWord": true,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -3681,6 +4739,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "思考·持续了8秒1个工具，全部完成",
         "hasWaitingWord": true,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -3771,6 +4832,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "思考·持续了8秒1个工具，全部完成",
         "hasWaitingWord": true,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -3861,6 +4925,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "思考·持续了8秒1个工具，全部完成",
         "hasWaitingWord": true,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -3951,6 +5018,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "思考·持续了8秒1个工具，全部完成",
         "hasWaitingWord": true,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -4041,6 +5111,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "思考·持续了8秒1个工具，全部完成",
         "hasWaitingWord": true,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -4131,6 +5204,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "思考·持续了8秒1个工具，全部完成",
         "hasWaitingWord": true,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -4221,6 +5297,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "思考·持续了8秒1个工具，全部完成",
         "hasWaitingWord": true,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -4311,6 +5390,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "思考·持续了8秒1个工具，全部完成",
         "hasWaitingWord": true,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -4401,6 +5483,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "思考·持续了8秒1个工具，全部完成",
         "hasWaitingWord": true,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -4475,6 +5560,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -4549,6 +5637,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -4623,6 +5714,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -4697,6 +5791,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -4771,6 +5868,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -4845,6 +5945,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -4919,6 +6022,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -4993,6 +6099,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -5067,6 +6176,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -5141,6 +6253,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -5215,6 +6330,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -5289,6 +6407,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -5363,6 +6484,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -5437,6 +6561,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -5511,6 +6638,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -5585,6 +6715,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -5659,6 +6792,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -5733,6 +6869,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -5807,6 +6946,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -5881,6 +7023,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -5955,6 +7100,9 @@
         "hasDoneWord": false,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": false,
@@ -6029,6 +7177,9 @@
         "hasDoneWord": false,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": false,
@@ -6103,6 +7254,9 @@
         "hasDoneWord": false,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": false,
@@ -6177,6 +7331,9 @@
         "hasDoneWord": false,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": false,
@@ -6251,6 +7408,9 @@
         "hasDoneWord": false,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": false,
@@ -6325,6 +7485,9 @@
         "hasDoneWord": false,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": false,
@@ -6399,6 +7562,9 @@
         "hasDoneWord": false,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": false,
@@ -6473,6 +7639,9 @@
         "hasDoneWord": false,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": false,
@@ -6547,6 +7716,9 @@
         "hasDoneWord": false,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": false,
@@ -6621,6 +7793,9 @@
         "hasDoneWord": false,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": false,
@@ -6695,10 +7870,13 @@
         "hasDoneWord": false,
         "hasFailedWord": true,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": false,
-        "hasRunSummary": false,
+        "hasRunSummary": true,
         "hasMergedText": false,
         "hasMcpResult": false,
         "hasMcpChild": false,
@@ -6769,10 +7947,13 @@
         "hasDoneWord": false,
         "hasFailedWord": true,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": false,
-        "hasRunSummary": false,
+        "hasRunSummary": true,
         "hasMergedText": false,
         "hasMcpResult": false,
         "hasMcpChild": false,
@@ -6843,10 +8024,13 @@
         "hasDoneWord": false,
         "hasFailedWord": true,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": false,
-        "hasRunSummary": false,
+        "hasRunSummary": true,
         "hasMergedText": false,
         "hasMcpResult": false,
         "hasMcpChild": false,
@@ -6917,10 +8101,13 @@
         "hasDoneWord": false,
         "hasFailedWord": true,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": false,
-        "hasRunSummary": false,
+        "hasRunSummary": true,
         "hasMergedText": false,
         "hasMcpResult": false,
         "hasMcpChild": false,
@@ -7007,6 +8194,9 @@
         "hasDoneWord": false,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": true,
+        "reasoningOpenText": "思考·持续了6秒2个工具",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -7097,6 +8287,9 @@
         "hasDoneWord": false,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": true,
+        "reasoningOpenText": "思考·持续了6秒2个工具",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -7187,6 +8380,9 @@
         "hasDoneWord": false,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": true,
+        "reasoningOpenText": "思考·持续了6秒2个工具",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -7277,6 +8473,9 @@
         "hasDoneWord": false,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": true,
+        "reasoningOpenText": "思考·持续了6秒2个工具",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -7372,6 +8571,22 @@
         "hasDoneWord": false,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [
+          {
+            "label": "工具 calendar.read",
+            "testID": null,
+            "expanded": "false",
+            "text": "calendar.read range=this-week · 180ms"
+          },
+          {
+            "label": "工具 transcript.load",
+            "testID": null,
+            "expanded": "false",
+            "text": "transcript.load source=meeting-notes"
+          }
+        ],
+        "hasGuideRow": true,
+        "reasoningOpenText": "思考·持续了6秒2个工具探索2个·1个进行中calendar.readrange=this-week·180mstranscript.loadsource=meeting-notes",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -7467,6 +8682,22 @@
         "hasDoneWord": false,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [
+          {
+            "label": "工具 calendar.read",
+            "testID": null,
+            "expanded": "false",
+            "text": "calendar.read range=this-week · 180ms"
+          },
+          {
+            "label": "工具 transcript.load",
+            "testID": null,
+            "expanded": "false",
+            "text": "transcript.load source=meeting-notes"
+          }
+        ],
+        "hasGuideRow": true,
+        "reasoningOpenText": "思考·持续了6秒2个工具探索2个·1个进行中calendar.readrange=this-week·180mstranscript.loadsource=meeting-notes",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -7562,6 +8793,22 @@
         "hasDoneWord": false,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [
+          {
+            "label": "工具 calendar.read",
+            "testID": null,
+            "expanded": "false",
+            "text": "c a l e n d a r . r e a d r a n g e = t h i s - w e e k · 1 8 0 m s"
+          },
+          {
+            "label": "工具 transcript.load",
+            "testID": null,
+            "expanded": "false",
+            "text": "t r a n s c r i p t . l o a d s o u r c e = m e e t i n g - n o t e s"
+          }
+        ],
+        "hasGuideRow": true,
+        "reasoningOpenText": "思考·持续了6秒2个工具探索2个·1个进行中calendar.readrange=this-week·180mstranscript.loadsource=meeting-notes",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -7657,6 +8904,22 @@
         "hasDoneWord": false,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [
+          {
+            "label": "工具 calendar.read",
+            "testID": null,
+            "expanded": "false",
+            "text": "c a l e n d a r . r e a d r a n g e = t h i s - w e e k · 1 8 0 m s"
+          },
+          {
+            "label": "工具 transcript.load",
+            "testID": null,
+            "expanded": "false",
+            "text": "t r a n s c r i p t . l o a d s o u r c e = m e e t i n g - n o t e s"
+          }
+        ],
+        "hasGuideRow": true,
+        "reasoningOpenText": "思考·持续了6秒2个工具探索2个·1个进行中calendar.readrange=this-week·180mstranscript.loadsource=meeting-notes",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -7748,6 +9011,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "思考·持续了8秒",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -7839,6 +9105,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "思考·持续了8秒",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -7930,6 +9199,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "思考·持续了8秒",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -8021,6 +9293,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "思考·持续了8秒",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -8112,6 +9387,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "思考·持续了8秒",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -8203,6 +9481,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "思考·持续了8秒",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -8294,6 +9575,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "思考·持续了8秒",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -8385,6 +9669,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "思考·持续了8秒",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -8475,6 +9762,16 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [
+          {
+            "label": "工具 mcp",
+            "testID": null,
+            "expanded": "true",
+            "text": "mcp action=call · server=weather · tool=dashboard · arguments={\"city\":\"上海\"} · 420ms"
+          }
+        ],
+        "hasGuideRow": false,
+        "reasoningOpenText": "思考·持续了6秒1个工具，全部完成mcpaction=call·server=weather·tool=dashboard·arguments={\"city\":\"上海\"}·420ms天气面板连接中全屏ui://weather/dashboard结果上海24°C多云，湿度62%参数action=callserver=we",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -8565,6 +9862,16 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [
+          {
+            "label": "工具 mcp",
+            "testID": null,
+            "expanded": "true",
+            "text": "mcp action=call · server=weather · tool=dashboard · arguments={\"city\":\"上海\"} · 420ms"
+          }
+        ],
+        "hasGuideRow": false,
+        "reasoningOpenText": "思考·持续了6秒1个工具，全部完成mcpaction=call·server=weather·tool=dashboard·arguments={\"city\":\"上海\"}·420ms天气面板连接中全屏ui://weather/dashboard结果上海24°C多云，湿度62%参数action=callserver=we",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -8583,7 +9890,7 @@
         "canvasBg": "rgb(13, 13, 13)",
         "bodyBg": "rgb(0, 0, 0)"
       },
-      "sha256": "c8b1883005769b7aa81efb1baefda6f30f8180ffdf0afc7e72ef9fdd18b8709e",
+      "sha256": "688c03a5ebda1fce43d32e0588fdb218448cc403dfe108b1154f1c509f9c897a",
       "width": 1280,
       "height": 900,
       "averageLuminance": 0.0316,
@@ -8655,6 +9962,16 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [
+          {
+            "label": "工具 mcp",
+            "testID": null,
+            "expanded": "true",
+            "text": "mcp action=call · server=weather · tool=dashboard · ar guments={\"city\":\" 上海\"} · 420ms"
+          }
+        ],
+        "hasGuideRow": false,
+        "reasoningOpenText": "思考·持续了6秒1个工具，全部完成mcpaction=call·server=weather·tool=dashboard·arguments={\"city\":\"上海\"}·420ms…连接中全屏ui://weather/…结果上海24°C多云，湿度62%参数action=callserver=weathertool=d",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -8745,6 +10062,16 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [
+          {
+            "label": "工具 mcp",
+            "testID": null,
+            "expanded": "true",
+            "text": "mcp action=call · server=weather · tool=dashboard · ar guments={\"city\":\" 上海\"} · 420ms"
+          }
+        ],
+        "hasGuideRow": false,
+        "reasoningOpenText": "思考·持续了6秒1个工具，全部完成mcpaction=call·server=weather·tool=dashboard·arguments={\"city\":\"上海\"}·420ms…连接中全屏ui://weather/…结果上海24°C多云，湿度62%参数action=callserver=weathertool=d",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -8835,6 +10162,16 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [
+          {
+            "label": "工具 open_intelligent_render",
+            "testID": null,
+            "expanded": "true",
+            "text": "open_intelligent_render component=Stat · 260ms"
+          }
+        ],
+        "hasGuideRow": false,
+        "reasoningOpenText": "思考·持续了6秒1个工具，全部完成open_intelligent_rendercomponent=Stat·260msOpenIntelligentStat发布次数128+12%较上周结果发布次数128，较上周+12%参数component=Stat",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -8925,6 +10262,16 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [
+          {
+            "label": "工具 open_intelligent_render",
+            "testID": null,
+            "expanded": "true",
+            "text": "open_intelligent_render component=Stat · 260ms"
+          }
+        ],
+        "hasGuideRow": false,
+        "reasoningOpenText": "思考·持续了6秒1个工具，全部完成open_intelligent_rendercomponent=Stat·260msOpenIntelligentStat发布次数128+12%较上周结果发布次数128，较上周+12%参数component=Stat",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -9015,6 +10362,16 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [
+          {
+            "label": "工具 open_intelligent_render",
+            "testID": null,
+            "expanded": "true",
+            "text": "open_intelligent _render component=Stat · 260ms"
+          }
+        ],
+        "hasGuideRow": false,
+        "reasoningOpenText": "思考·持续了6秒1个工具，全部完成open_intelligent_rendercomponent=Stat·260msOpenIntelligentStat发布次数128+12%较上周结果发布次数128，较上周+12%参数component=Stat",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -9105,6 +10462,16 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [
+          {
+            "label": "工具 open_intelligent_render",
+            "testID": null,
+            "expanded": "true",
+            "text": "open_intelligent _render component=Stat · 260ms"
+          }
+        ],
+        "hasGuideRow": false,
+        "reasoningOpenText": "思考·持续了6秒1个工具，全部完成open_intelligent_rendercomponent=Stat·260msOpenIntelligentStat发布次数128+12%较上周结果发布次数128，较上周+12%参数component=Stat",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -9179,6 +10546,9 @@
         "hasDoneWord": false,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": false,
@@ -9253,6 +10623,9 @@
         "hasDoneWord": false,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": false,
@@ -9327,6 +10700,9 @@
         "hasDoneWord": false,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": false,
@@ -9401,6 +10777,9 @@
         "hasDoneWord": false,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": false,
@@ -9515,6 +10894,40 @@
         "hasDoneWord": false,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [
+          {
+            "label": "Tool call group",
+            "testID": null,
+            "expanded": "true",
+            "text": "3 tools, 1 failed"
+          },
+          {
+            "label": "Tool family: Explore",
+            "testID": null,
+            "expanded": "true",
+            "text": "Explore 3 · 1 failed"
+          },
+          {
+            "label": "Tool health.check",
+            "testID": null,
+            "expanded": "true",
+            "text": "health.check service=api · timeoutMs=2000 · 320ms"
+          },
+          {
+            "label": "Tool health.check",
+            "testID": null,
+            "expanded": "false",
+            "text": "health.check service=worker · timeoutMs=2000 · 410ms"
+          },
+          {
+            "label": "Tool health.check",
+            "testID": null,
+            "expanded": "false",
+            "text": "health.check service=web · timeoutMs=2000 · 280ms"
+          }
+        ],
+        "hasGuideRow": false,
+        "reasoningOpenText": "Thought·8s3tools,1failedExplore3·1failedhealth.checkservice=api·timeoutMs=2000·320msResultstatus=okversion=0.1.0p95=42msArgumentsservice=apitimeoutMs=2000health",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -9629,6 +11042,40 @@
         "hasDoneWord": false,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [
+          {
+            "label": "Tool call group",
+            "testID": null,
+            "expanded": "true",
+            "text": "3 tools, 1 failed"
+          },
+          {
+            "label": "Tool family: Explore",
+            "testID": null,
+            "expanded": "true",
+            "text": "Explore 3 · 1 failed"
+          },
+          {
+            "label": "Tool health.check",
+            "testID": null,
+            "expanded": "true",
+            "text": "health.check service=api · timeoutMs=2000 · 320ms"
+          },
+          {
+            "label": "Tool health.check",
+            "testID": null,
+            "expanded": "false",
+            "text": "health.check service=worker · timeoutMs=2000 · 410ms"
+          },
+          {
+            "label": "Tool health.check",
+            "testID": null,
+            "expanded": "false",
+            "text": "health.check service=web · timeoutMs=2000 · 280ms"
+          }
+        ],
+        "hasGuideRow": false,
+        "reasoningOpenText": "Thought·8s3tools,1failedExplore3·1failedhealth.checkservice=api·timeoutMs=2000·320msResultstatus=okversion=0.1.0p95=42msArgumentsservice=apitimeoutMs=2000health",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -9743,6 +11190,40 @@
         "hasDoneWord": false,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [
+          {
+            "label": "Tool call group",
+            "testID": null,
+            "expanded": "true",
+            "text": "3 tools, 1 failed"
+          },
+          {
+            "label": "Tool family: Explore",
+            "testID": null,
+            "expanded": "true",
+            "text": "Explore 3 · 1 failed"
+          },
+          {
+            "label": "Tool health.check",
+            "testID": null,
+            "expanded": "true",
+            "text": "healt h.ch eck servic e=api · time outMs =200 0 · 32 0ms"
+          },
+          {
+            "label": "Tool health.check",
+            "testID": null,
+            "expanded": "false",
+            "text": "healt h.ch eck servic e=wor ker · ti meout Ms=2 000 · 410m s"
+          },
+          {
+            "label": "Tool health.check",
+            "testID": null,
+            "expanded": "false",
+            "text": "healt h.ch eck servic e=we b · tim eoutM s=200 0 · 28 0ms"
+          }
+        ],
+        "hasGuideRow": false,
+        "reasoningOpenText": "Thought·8s3tools,1failedExplore3·1failedhealth.checkservice=api·timeoutMs=2000·320msResultstatus=okversion=0.1.0p95=42msArgumentsservice=apitimeoutMs=2000health",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -9857,6 +11338,40 @@
         "hasDoneWord": false,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [
+          {
+            "label": "Tool call group",
+            "testID": null,
+            "expanded": "true",
+            "text": "3 tools, 1 failed"
+          },
+          {
+            "label": "Tool family: Explore",
+            "testID": null,
+            "expanded": "true",
+            "text": "Explore 3 · 1 failed"
+          },
+          {
+            "label": "Tool health.check",
+            "testID": null,
+            "expanded": "true",
+            "text": "healt h.ch eck servic e=api · time outMs =200 0 · 32 0ms"
+          },
+          {
+            "label": "Tool health.check",
+            "testID": null,
+            "expanded": "false",
+            "text": "healt h.ch eck servic e=wor ker · ti meout Ms=2 000 · 410m s"
+          },
+          {
+            "label": "Tool health.check",
+            "testID": null,
+            "expanded": "false",
+            "text": "healt h.ch eck servic e=we b · tim eoutM s=200 0 · 28 0ms"
+          }
+        ],
+        "hasGuideRow": false,
+        "reasoningOpenText": "Thought·8s3tools,1failedExplore3·1failedhealth.checkservice=api·timeoutMs=2000·320msResultstatus=okversion=0.1.0p95=42msArgumentsservice=apitimeoutMs=2000health",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -9957,6 +11472,9 @@
         "hasDoneWord": true,
         "hasFailedWord": true,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "推理思考·持续了8秒",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -10057,6 +11575,9 @@
         "hasDoneWord": true,
         "hasFailedWord": true,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "推理思考·持续了8秒",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -10157,6 +11678,9 @@
         "hasDoneWord": true,
         "hasFailedWord": true,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "推理思考·持续了8秒",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -10257,6 +11781,9 @@
         "hasDoneWord": true,
         "hasFailedWord": true,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "推理思考·持续了8秒",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -10357,6 +11884,9 @@
         "hasDoneWord": true,
         "hasFailedWord": true,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "推理思考·持续了8秒",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -10457,6 +11987,9 @@
         "hasDoneWord": true,
         "hasFailedWord": true,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "推理思考·持续了8秒",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -10557,6 +12090,9 @@
         "hasDoneWord": true,
         "hasFailedWord": true,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "推理思考·持续了8秒",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -10657,6 +12193,9 @@
         "hasDoneWord": true,
         "hasFailedWord": true,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "推理思考·持续了8秒",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -10757,6 +12296,9 @@
         "hasDoneWord": true,
         "hasFailedWord": true,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "推理思考·持续了8秒",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -10857,6 +12399,9 @@
         "hasDoneWord": true,
         "hasFailedWord": true,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "推理思考·持续了8秒",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -10987,6 +12532,28 @@
         "hasDoneWord": true,
         "hasFailedWord": true,
         "hasRunningWord": false,
+        "statusTriggers": [
+          {
+            "label": "工具 health.check",
+            "testID": "tool-call-api",
+            "expanded": "true",
+            "text": "health.check service=api · timeoutMs=2000 · 320ms 完成"
+          },
+          {
+            "label": "工具 health.check",
+            "testID": "tool-call-worker",
+            "expanded": "false",
+            "text": "health.check service=worker · timeoutMs=2000 · 410ms 完成"
+          },
+          {
+            "label": "工具 health.check",
+            "testID": "tool-call-web",
+            "expanded": "false",
+            "text": "health.check service=web · timeoutMs=2000 · 280ms 失败"
+          }
+        ],
+        "hasGuideRow": false,
+        "reasoningOpenText": "推理思考·持续了8秒",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -11117,6 +12684,28 @@
         "hasDoneWord": true,
         "hasFailedWord": true,
         "hasRunningWord": false,
+        "statusTriggers": [
+          {
+            "label": "工具 health.check",
+            "testID": "tool-call-api",
+            "expanded": "true",
+            "text": "health.check service=api · timeoutMs=2000 · 320ms 完成"
+          },
+          {
+            "label": "工具 health.check",
+            "testID": "tool-call-worker",
+            "expanded": "false",
+            "text": "health.check service=worker · timeoutMs=2000 · 410ms 完成"
+          },
+          {
+            "label": "工具 health.check",
+            "testID": "tool-call-web",
+            "expanded": "false",
+            "text": "health.check service=web · timeoutMs=2000 · 280ms 失败"
+          }
+        ],
+        "hasGuideRow": false,
+        "reasoningOpenText": "推理思考·持续了8秒",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -11247,6 +12836,28 @@
         "hasDoneWord": true,
         "hasFailedWord": true,
         "hasRunningWord": false,
+        "statusTriggers": [
+          {
+            "label": "工具 health.check",
+            "testID": "tool-call-api",
+            "expanded": "true",
+            "text": "health.check service=api · timeoutMs=2000 · 320ms 完成"
+          },
+          {
+            "label": "工具 health.check",
+            "testID": "tool-call-worker",
+            "expanded": "false",
+            "text": "health.check service=worker · timeoutMs=2000 · 410ms 完成"
+          },
+          {
+            "label": "工具 health.check",
+            "testID": "tool-call-web",
+            "expanded": "false",
+            "text": "health.check service=web · timeoutMs=2000 · 280ms 失败"
+          }
+        ],
+        "hasGuideRow": false,
+        "reasoningOpenText": "推理思考·持续了8秒",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -11377,6 +12988,28 @@
         "hasDoneWord": true,
         "hasFailedWord": true,
         "hasRunningWord": false,
+        "statusTriggers": [
+          {
+            "label": "工具 health.check",
+            "testID": "tool-call-api",
+            "expanded": "true",
+            "text": "health.check service=api · timeoutMs=2000 · 320ms 完成"
+          },
+          {
+            "label": "工具 health.check",
+            "testID": "tool-call-worker",
+            "expanded": "false",
+            "text": "health.check service=worker · timeoutMs=2000 · 410ms 完成"
+          },
+          {
+            "label": "工具 health.check",
+            "testID": "tool-call-web",
+            "expanded": "false",
+            "text": "health.check service=web · timeoutMs=2000 · 280ms 失败"
+          }
+        ],
+        "hasGuideRow": false,
+        "reasoningOpenText": "推理思考·持续了8秒",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -11507,6 +13140,28 @@
         "hasDoneWord": true,
         "hasFailedWord": true,
         "hasRunningWord": false,
+        "statusTriggers": [
+          {
+            "label": "工具 health.check",
+            "testID": "tool-call-api",
+            "expanded": "true",
+            "text": "health.check service=api · timeoutMs=2000 · 320ms 完成"
+          },
+          {
+            "label": "工具 health.check",
+            "testID": "tool-call-worker",
+            "expanded": "false",
+            "text": "health.check service=worker · timeoutMs=2000 · 410ms 完成"
+          },
+          {
+            "label": "工具 health.check",
+            "testID": "tool-call-web",
+            "expanded": "false",
+            "text": "health.check service=web · timeoutMs=2000 · 280ms 失败"
+          }
+        ],
+        "hasGuideRow": false,
+        "reasoningOpenText": "推理思考·持续了8秒",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -11637,6 +13292,28 @@
         "hasDoneWord": true,
         "hasFailedWord": true,
         "hasRunningWord": false,
+        "statusTriggers": [
+          {
+            "label": "工具 health.check",
+            "testID": "tool-call-api",
+            "expanded": "true",
+            "text": "health.check service=api · timeoutMs=2000 · 320ms 完成"
+          },
+          {
+            "label": "工具 health.check",
+            "testID": "tool-call-worker",
+            "expanded": "false",
+            "text": "health.check service=worker · timeoutMs=2000 · 410ms 完成"
+          },
+          {
+            "label": "工具 health.check",
+            "testID": "tool-call-web",
+            "expanded": "false",
+            "text": "health.check service=web · timeoutMs=2000 · 280ms 失败"
+          }
+        ],
+        "hasGuideRow": false,
+        "reasoningOpenText": "推理思考·持续了8秒",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -11767,6 +13444,28 @@
         "hasDoneWord": true,
         "hasFailedWord": true,
         "hasRunningWord": false,
+        "statusTriggers": [
+          {
+            "label": "工具 health.check",
+            "testID": "tool-call-api",
+            "expanded": "true",
+            "text": "health.check service=api · timeoutMs=2000 · 320ms 完成"
+          },
+          {
+            "label": "工具 health.check",
+            "testID": "tool-call-worker",
+            "expanded": "false",
+            "text": "health.check service=worker · timeoutMs=2000 · 410ms 完成"
+          },
+          {
+            "label": "工具 health.check",
+            "testID": "tool-call-web",
+            "expanded": "false",
+            "text": "health.check service=web · timeoutMs=2000 · 280ms 失败"
+          }
+        ],
+        "hasGuideRow": false,
+        "reasoningOpenText": "推理思考·持续了8秒",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -11897,6 +13596,28 @@
         "hasDoneWord": true,
         "hasFailedWord": true,
         "hasRunningWord": false,
+        "statusTriggers": [
+          {
+            "label": "工具 health.check",
+            "testID": "tool-call-api",
+            "expanded": "true",
+            "text": "health.check service=api · timeoutMs=2000 · 320ms 完成"
+          },
+          {
+            "label": "工具 health.check",
+            "testID": "tool-call-worker",
+            "expanded": "false",
+            "text": "health.check service=worker · timeoutMs=2000 · 410ms 完成"
+          },
+          {
+            "label": "工具 health.check",
+            "testID": "tool-call-web",
+            "expanded": "false",
+            "text": "health.check service=web · timeoutMs=2000 · 280ms 失败"
+          }
+        ],
+        "hasGuideRow": false,
+        "reasoningOpenText": "推理思考·持续了8秒",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -12027,6 +13748,28 @@
         "hasDoneWord": true,
         "hasFailedWord": true,
         "hasRunningWord": false,
+        "statusTriggers": [
+          {
+            "label": "工具 health.check",
+            "testID": "tool-call-api",
+            "expanded": "true",
+            "text": "health.check service=api · timeoutMs=2000 · 320ms 完成"
+          },
+          {
+            "label": "工具 health.check",
+            "testID": "tool-call-worker",
+            "expanded": "false",
+            "text": "health.check service=worker · timeoutMs=2000 · 410ms 完成"
+          },
+          {
+            "label": "工具 health.check",
+            "testID": "tool-call-web",
+            "expanded": "false",
+            "text": "health.check service=web · timeoutMs=2000 · 280ms 失败"
+          }
+        ],
+        "hasGuideRow": false,
+        "reasoningOpenText": "推理思考·持续了8秒",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -12157,6 +13900,28 @@
         "hasDoneWord": true,
         "hasFailedWord": true,
         "hasRunningWord": false,
+        "statusTriggers": [
+          {
+            "label": "工具 health.check",
+            "testID": "tool-call-api",
+            "expanded": "true",
+            "text": "health.check service=api · timeoutMs=2000 · 320ms 完成"
+          },
+          {
+            "label": "工具 health.check",
+            "testID": "tool-call-worker",
+            "expanded": "false",
+            "text": "health.check service=worker · timeoutMs=2000 · 410ms 完成"
+          },
+          {
+            "label": "工具 health.check",
+            "testID": "tool-call-web",
+            "expanded": "false",
+            "text": "health.check service=web · timeoutMs=2000 · 280ms 失败"
+          }
+        ],
+        "hasGuideRow": false,
+        "reasoningOpenText": "推理思考·持续了8秒",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -12250,6 +14015,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "推理思考·持续了8秒",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -12343,6 +14111,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "推理思考·持续了8秒",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -12436,6 +14207,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "推理思考·持续了8秒",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -12529,6 +14303,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "推理思考·持续了8秒",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -12622,6 +14399,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "推理思考·持续了8秒",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -12715,6 +14495,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "推理思考·持续了8秒",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -12808,6 +14591,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "推理思考·持续了8秒",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -12901,6 +14687,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "推理思考·持续了8秒",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -12994,6 +14783,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "推理思考·持续了8秒",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -13087,6 +14879,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "推理思考·持续了8秒",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -13109,6 +14904,830 @@
       "width": 390,
       "height": 844,
       "averageLuminance": 0.0495,
+      "minLuminance": 1,
+      "maxLuminance": 0
+    },
+    {
+      "phase": "after",
+      "build": "after-product",
+      "screen": "chat-reasoning-open",
+      "viewport": "1280",
+      "theme": "light",
+      "locale": "zh",
+      "file": "shots/after/matrix/chat-reasoning-open-1280-light-zh.png",
+      "facts": {
+        "url": "/?fixture=1",
+        "lang": "zh-CN",
+        "viewport": {
+          "width": 1280,
+          "height": 900
+        },
+        "overflowsX": false,
+        "docScrollWidth": 1280,
+        "bodyText": "发布准备周报\n就绪\n工作台 › 发布准备周报\n4\nDeepSeek V4.1 Flash · 高\n导航\n工作\n任务\n团队\n系统\n设置\nKeel\n深色\n工作\n6\n新建员工\n智能体 6\n项目 1\n会话 11\n置顶\n1\n发布准备周报\n共享\n帮我总结一下这周的发…\n刚刚\n发布准备\n由 陈墨 共享\n新会话 · 刚刚\n还没有消息\n刚刚\n未\n审批不可输入\n等待确认\n还没有消息\n刚刚\n未\n审批输入\n等待确认\n还没有消息\n刚刚\n发布审批\n等待确认\n是否在 22:00–23:00 窗…\n刚刚\n发布准备\n部署卡在确认\n等待确认\n预发包已就绪：继续推…\n刚刚\n发布准备\n天气面板\n用天气面板看看上海今…\n刚刚\n会议纪要整理\n运行中\n另外，把行动项按负责…\n刚刚\n未\n仅压缩记录\n运行中\n上一轮 68 条消息已压缩…\n刚刚\n并行工具检查\n检查 api、worker、we…\n刚刚\n发布准备\n重构方案续传\n继续上一轮的重构方案…\n刚刚\n未\n生成发布说明\n失败\n调用模型生成发布说明。\n刚刚\n帮我总结一下这周的发布准\n备情况。\n复制\n9 分钟前\nKeel\n#1\n推理\n思考 · 持续了 8 秒\n先看发布清单，再确认验收与剩余项。\n本周发布准备已基本就绪：\n1.\n构建与签名流程已跑通，web 产物可同源托管；\n2.\n端到端验收覆盖了会话、审批、工具卡与断线重连；\n3.\n还差一项——发布说明需要补齐关键截图。\n建议今天完成截图与说明，明天进入发布窗口。\n复制回答\n重试\n8 分钟前\n完成 · 6.4s · ↑1.8k ↓364\nDeepSeek V4.1 Flash\n​\n说说你想完成什么…",
+        "listText": "帮我总结一下这周的发布准\n备情况。\n复制\n9 分钟前\nKeel\n#1\n推理\n思考 · 持续了 8 秒\n先看发布清单，再确认验收与剩余项。\n本周发布准备已基本就绪：\n1.\n构建与签名流程已跑通，web 产物可同源托管；\n2.\n端到端验收覆盖了会话、审批、工具卡与断线重连；\n3.\n还差一项——发布说明需要补齐关键截图。\n建议今天完成截图与说明，明天进入发布窗口。\n复制回答\n重试\n8 分钟前\n完成 · 6.4s · ↑1.8k ↓364\nDeepSeek V4.1 Flash",
+        "listTextFlat": "帮我总结一下这周的发布准备情况。复制9分钟前Keel#1推理思考·持续了8秒先看发布清单，再确认验收与剩余项。本周发布准备已基本就绪：1.构建与签名流程已跑通，web产物可同源托管；2.端到端验收覆盖了会话、审批、工具卡与断线重连；3.还差一项——发布说明需要补齐关键截图。建议今天完成截图与说明，明天进入发布窗口。复制回答重试8分钟前完成·6.4s·↑1.8k↓364DeepSeekV4.1Flash",
+        "hasConversationList": true,
+        "hasWelcome": false,
+        "welcomeText": "",
+        "hasComposer": true,
+        "hasRunningIndicator": false,
+        "runningIndicatorRole": null,
+        "runningIndicatorLabel": null,
+        "msgUserIds": [
+          "msg-user-seed-chat-1"
+        ],
+        "bubbleUserIds": [
+          "bubble-user-seed-chat-1"
+        ],
+        "msgAssistantIds": [
+          "msg-assistant-t_1",
+          "msg-assistant-content-t_1"
+        ],
+        "actionsIds": [
+          "actions-user-seed-chat-1",
+          "actions-t_1"
+        ],
+        "reasoningIds": [
+          "reasoning-t_1-t_1:s0"
+        ],
+        "activityGroupIds": [],
+        "toolFamilyIds": [],
+        "toolRowIds": [],
+        "reasoningTrigger": {
+          "role": "button",
+          "label": "思考过程",
+          "expanded": "true",
+          "testID": "reasoning-t_1-t_1:s0",
+          "testIDOnTrigger": true,
+          "panelTestID": null
+        },
+        "groupTrigger": null,
+        "familyTrigger": null,
+        "toolTriggers": [],
+        "copyButtonCount": 1,
+        "listFlat": "帮我总结一下这周的发布准备情况。复制9分钟前Keel#1推理思考·持续了8秒先看发布清单，再确认验收与剩余项。本周发布准备已基本就绪：1.构建与签名流程已跑通，web产物可同源托管；2.端到端验收覆盖了会话、审批、工具卡与断线重连；3.还差一项——发布说明需要补齐关键截图。建议今天完成截图与说明，明天进入发布窗口。复制回答重试8分钟前完成·6.4s·↑1.8k↓364DeepSeekV4.1Flash",
+        "hasArguments": false,
+        "hasResult": false,
+        "hasResultValue": false,
+        "hasReasoningBody": true,
+        "hasThinkingText": true,
+        "hasDoneWord": true,
+        "hasFailedWord": false,
+        "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "推理思考·持续了8秒先看发布清单，再确认验收与剩余项。",
+        "hasWaitingWord": false,
+        "hasPreparingWord": false,
+        "hasSettledOnly": true,
+        "hasRunSummary": true,
+        "hasMergedText": false,
+        "hasMcpResult": false,
+        "hasMcpChild": false,
+        "hasPluginChild": false,
+        "hasCompaction": false,
+        "hasErrorBanner": false,
+        "hasApprovalCard": false,
+        "hasGuideWaiting": false,
+        "hasAttachment": false,
+        "hasStressText": false,
+        "mountedTranscriptRows": 3,
+        "canvasBg": "rgb(228, 230, 235)",
+        "bodyBg": "rgb(0, 0, 0)"
+      },
+      "sha256": "c454037d5a3de7979df9078ee7760ef1869f8a8e6c02ba9bf794a5a4349d04dd",
+      "width": 1280,
+      "height": 900,
+      "averageLuminance": 0.8023,
+      "minLuminance": 1,
+      "maxLuminance": 0
+    },
+    {
+      "phase": "after",
+      "build": "after-product",
+      "screen": "chat-reasoning-open",
+      "viewport": "1280",
+      "theme": "dark",
+      "locale": "zh",
+      "file": "shots/after/matrix/chat-reasoning-open-1280-dark-zh.png",
+      "facts": {
+        "url": "/?fixture=1",
+        "lang": "zh-CN",
+        "viewport": {
+          "width": 1280,
+          "height": 900
+        },
+        "overflowsX": false,
+        "docScrollWidth": 1280,
+        "bodyText": "发布准备周报\n就绪\n工作台 › 发布准备周报\n4\nDeepSeek V4.1 Flash · 高\n导航\n工作\n任务\n团队\n系统\n设置\nKeel\n浅色\n工作\n6\n新建员工\n智能体 6\n项目 1\n会话 11\n置顶\n1\n发布准备周报\n共享\n帮我总结一下这周的发…\n刚刚\n发布准备\n由 陈墨 共享\n新会话 · 刚刚\n还没有消息\n刚刚\n未\n审批不可输入\n等待确认\n还没有消息\n刚刚\n未\n审批输入\n等待确认\n还没有消息\n刚刚\n发布审批\n等待确认\n是否在 22:00–23:00 窗…\n刚刚\n发布准备\n部署卡在确认\n等待确认\n预发包已就绪：继续推…\n刚刚\n发布准备\n天气面板\n用天气面板看看上海今…\n刚刚\n会议纪要整理\n运行中\n另外，把行动项按负责…\n刚刚\n未\n仅压缩记录\n运行中\n上一轮 68 条消息已压缩…\n刚刚\n并行工具检查\n检查 api、worker、we…\n刚刚\n发布准备\n重构方案续传\n继续上一轮的重构方案…\n刚刚\n未\n生成发布说明\n失败\n调用模型生成发布说明。\n刚刚\n帮我总结一下这周的发布准\n备情况。\n复制\n9 分钟前\nKeel\n#1\n推理\n思考 · 持续了 8 秒\n先看发布清单，再确认验收与剩余项。\n本周发布准备已基本就绪：\n1.\n构建与签名流程已跑通，web 产物可同源托管；\n2.\n端到端验收覆盖了会话、审批、工具卡与断线重连；\n3.\n还差一项——发布说明需要补齐关键截图。\n建议今天完成截图与说明，明天进入发布窗口。\n复制回答\n重试\n8 分钟前\n完成 · 6.4s · ↑1.8k ↓364\nDeepSeek V4.1 Flash\n​\n说说你想完成什么…",
+        "listText": "帮我总结一下这周的发布准\n备情况。\n复制\n9 分钟前\nKeel\n#1\n推理\n思考 · 持续了 8 秒\n先看发布清单，再确认验收与剩余项。\n本周发布准备已基本就绪：\n1.\n构建与签名流程已跑通，web 产物可同源托管；\n2.\n端到端验收覆盖了会话、审批、工具卡与断线重连；\n3.\n还差一项——发布说明需要补齐关键截图。\n建议今天完成截图与说明，明天进入发布窗口。\n复制回答\n重试\n8 分钟前\n完成 · 6.4s · ↑1.8k ↓364\nDeepSeek V4.1 Flash",
+        "listTextFlat": "帮我总结一下这周的发布准备情况。复制9分钟前Keel#1推理思考·持续了8秒先看发布清单，再确认验收与剩余项。本周发布准备已基本就绪：1.构建与签名流程已跑通，web产物可同源托管；2.端到端验收覆盖了会话、审批、工具卡与断线重连；3.还差一项——发布说明需要补齐关键截图。建议今天完成截图与说明，明天进入发布窗口。复制回答重试8分钟前完成·6.4s·↑1.8k↓364DeepSeekV4.1Flash",
+        "hasConversationList": true,
+        "hasWelcome": false,
+        "welcomeText": "",
+        "hasComposer": true,
+        "hasRunningIndicator": false,
+        "runningIndicatorRole": null,
+        "runningIndicatorLabel": null,
+        "msgUserIds": [
+          "msg-user-seed-chat-1"
+        ],
+        "bubbleUserIds": [
+          "bubble-user-seed-chat-1"
+        ],
+        "msgAssistantIds": [
+          "msg-assistant-t_1",
+          "msg-assistant-content-t_1"
+        ],
+        "actionsIds": [
+          "actions-user-seed-chat-1",
+          "actions-t_1"
+        ],
+        "reasoningIds": [
+          "reasoning-t_1-t_1:s0"
+        ],
+        "activityGroupIds": [],
+        "toolFamilyIds": [],
+        "toolRowIds": [],
+        "reasoningTrigger": {
+          "role": "button",
+          "label": "思考过程",
+          "expanded": "true",
+          "testID": "reasoning-t_1-t_1:s0",
+          "testIDOnTrigger": true,
+          "panelTestID": null
+        },
+        "groupTrigger": null,
+        "familyTrigger": null,
+        "toolTriggers": [],
+        "copyButtonCount": 1,
+        "listFlat": "帮我总结一下这周的发布准备情况。复制9分钟前Keel#1推理思考·持续了8秒先看发布清单，再确认验收与剩余项。本周发布准备已基本就绪：1.构建与签名流程已跑通，web产物可同源托管；2.端到端验收覆盖了会话、审批、工具卡与断线重连；3.还差一项——发布说明需要补齐关键截图。建议今天完成截图与说明，明天进入发布窗口。复制回答重试8分钟前完成·6.4s·↑1.8k↓364DeepSeekV4.1Flash",
+        "hasArguments": false,
+        "hasResult": false,
+        "hasResultValue": false,
+        "hasReasoningBody": true,
+        "hasThinkingText": true,
+        "hasDoneWord": true,
+        "hasFailedWord": false,
+        "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "推理思考·持续了8秒先看发布清单，再确认验收与剩余项。",
+        "hasWaitingWord": false,
+        "hasPreparingWord": false,
+        "hasSettledOnly": true,
+        "hasRunSummary": true,
+        "hasMergedText": false,
+        "hasMcpResult": false,
+        "hasMcpChild": false,
+        "hasPluginChild": false,
+        "hasCompaction": false,
+        "hasErrorBanner": false,
+        "hasApprovalCard": false,
+        "hasGuideWaiting": false,
+        "hasAttachment": false,
+        "hasStressText": false,
+        "mountedTranscriptRows": 3,
+        "canvasBg": "rgb(13, 13, 13)",
+        "bodyBg": "rgb(0, 0, 0)"
+      },
+      "sha256": "dfe9eb66f2af99be019bbfe28bee5a103e0e2f042c78da3751221f8754caaf1f",
+      "width": 1280,
+      "height": 900,
+      "averageLuminance": 0.031,
+      "minLuminance": 1,
+      "maxLuminance": 0
+    },
+    {
+      "phase": "after",
+      "build": "after-product",
+      "screen": "chat-reasoning-open",
+      "viewport": "768",
+      "theme": "light",
+      "locale": "zh",
+      "file": "shots/after/matrix/chat-reasoning-open-768-light-zh.png",
+      "facts": {
+        "url": "/?fixture=1",
+        "lang": "zh-CN",
+        "viewport": {
+          "width": 768,
+          "height": 900
+        },
+        "overflowsX": false,
+        "docScrollWidth": 768,
+        "bodyText": "发布准备周报\n就绪\n工作台 › 发布准备周报\n4\nDeepSeek V4.1 Flash · 高\n导航\n工作\n任务\n团队\n系统\n设置\nKeel\n深色\n工作\n6\n新建员工\n智能体 6\n项目 1\n会话 11\n置顶\n1\n发布准备…\n共享\n帮我总结一下…\n刚刚\n发布准备\n由 陈墨 共享\n新会话 · 刚刚\n还没有消息\n刚刚\n未\n审批…\n等待确认\n还没有消息\n刚刚\n未\n审批…\n等待确认\n还没有消息\n刚刚\n发布…\n等待确认\n是否在 22:00…\n刚刚\n发布准备\n部署…\n等待确认\n预发包已就绪…\n刚刚\n发布准备\n天气面板\n用天气面板看…\n刚刚\n会议纪…\n运行中\n另外，把行动…\n刚刚\n未\n仅压缩…\n运行中\n上一轮 68 条…\n刚刚\n并行工具检查\n检查 api、wo…\n刚刚\n发布准备\n重构方案续传\n继续上一轮的…\n刚刚\n未\n生成发布…\n失败\n调用模型生成…\n刚刚\n帮我总结一下这周的发布准\n备情况。\n复制\n9 分钟前\nKeel\n#1\n推理\n思考 · 持续了 8 秒\n先看发布清单，再确认验收与剩余项。\n本周发布准备已基本就绪：\n1.\n构建与签名流程已跑通，web 产物\n可同源托管；\n2.\n端到端验收覆盖了会话、审批、工具\n卡与断线重连；\n3.\n还差一项——发布说明需要补齐关键\n截图。\n建议今天完成截图与说明，明天进入发\n布窗口。\n复制回答\n重试\n8 分钟前\n完成 · 6.4s · ↑1.8k ↓364\nDeepSeek V4.1 Flash\n​\n说说你想完成什么…",
+        "listText": "帮我总结一下这周的发布准\n备情况。\n复制\n9 分钟前\nKeel\n#1\n推理\n思考 · 持续了 8 秒\n先看发布清单，再确认验收与剩余项。\n本周发布准备已基本就绪：\n1.\n构建与签名流程已跑通，web 产物\n可同源托管；\n2.\n端到端验收覆盖了会话、审批、工具\n卡与断线重连；\n3.\n还差一项——发布说明需要补齐关键\n截图。\n建议今天完成截图与说明，明天进入发\n布窗口。\n复制回答\n重试\n8 分钟前\n完成 · 6.4s · ↑1.8k ↓364\nDeepSeek V4.1 Flash",
+        "listTextFlat": "帮我总结一下这周的发布准备情况。复制9分钟前Keel#1推理思考·持续了8秒先看发布清单，再确认验收与剩余项。本周发布准备已基本就绪：1.构建与签名流程已跑通，web产物可同源托管；2.端到端验收覆盖了会话、审批、工具卡与断线重连；3.还差一项——发布说明需要补齐关键截图。建议今天完成截图与说明，明天进入发布窗口。复制回答重试8分钟前完成·6.4s·↑1.8k↓364DeepSeekV4.1Flash",
+        "hasConversationList": true,
+        "hasWelcome": false,
+        "welcomeText": "",
+        "hasComposer": true,
+        "hasRunningIndicator": false,
+        "runningIndicatorRole": null,
+        "runningIndicatorLabel": null,
+        "msgUserIds": [
+          "msg-user-seed-chat-1"
+        ],
+        "bubbleUserIds": [
+          "bubble-user-seed-chat-1"
+        ],
+        "msgAssistantIds": [
+          "msg-assistant-t_1",
+          "msg-assistant-content-t_1"
+        ],
+        "actionsIds": [
+          "actions-user-seed-chat-1",
+          "actions-t_1"
+        ],
+        "reasoningIds": [
+          "reasoning-t_1-t_1:s0"
+        ],
+        "activityGroupIds": [],
+        "toolFamilyIds": [],
+        "toolRowIds": [],
+        "reasoningTrigger": {
+          "role": "button",
+          "label": "思考过程",
+          "expanded": "true",
+          "testID": "reasoning-t_1-t_1:s0",
+          "testIDOnTrigger": true,
+          "panelTestID": null
+        },
+        "groupTrigger": null,
+        "familyTrigger": null,
+        "toolTriggers": [],
+        "copyButtonCount": 1,
+        "listFlat": "帮我总结一下这周的发布准备情况。复制9分钟前Keel#1推理思考·持续了8秒先看发布清单，再确认验收与剩余项。本周发布准备已基本就绪：1.构建与签名流程已跑通，web产物可同源托管；2.端到端验收覆盖了会话、审批、工具卡与断线重连；3.还差一项——发布说明需要补齐关键截图。建议今天完成截图与说明，明天进入发布窗口。复制回答重试8分钟前完成·6.4s·↑1.8k↓364DeepSeekV4.1Flash",
+        "hasArguments": false,
+        "hasResult": false,
+        "hasResultValue": false,
+        "hasReasoningBody": true,
+        "hasThinkingText": true,
+        "hasDoneWord": true,
+        "hasFailedWord": false,
+        "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "推理思考·持续了8秒先看发布清单，再确认验收与剩余项。",
+        "hasWaitingWord": false,
+        "hasPreparingWord": false,
+        "hasSettledOnly": true,
+        "hasRunSummary": true,
+        "hasMergedText": false,
+        "hasMcpResult": false,
+        "hasMcpChild": false,
+        "hasPluginChild": false,
+        "hasCompaction": false,
+        "hasErrorBanner": false,
+        "hasApprovalCard": false,
+        "hasGuideWaiting": false,
+        "hasAttachment": false,
+        "hasStressText": false,
+        "mountedTranscriptRows": 3,
+        "canvasBg": "rgb(228, 230, 235)",
+        "bodyBg": "rgb(0, 0, 0)"
+      },
+      "sha256": "c1f91a684ed71ecc51621b2df974719d8bcb728ead96ffa30b7a38d294daa122",
+      "width": 768,
+      "height": 900,
+      "averageLuminance": 0.7816,
+      "minLuminance": 1,
+      "maxLuminance": 0
+    },
+    {
+      "phase": "after",
+      "build": "after-product",
+      "screen": "chat-reasoning-open",
+      "viewport": "768",
+      "theme": "dark",
+      "locale": "zh",
+      "file": "shots/after/matrix/chat-reasoning-open-768-dark-zh.png",
+      "facts": {
+        "url": "/?fixture=1",
+        "lang": "zh-CN",
+        "viewport": {
+          "width": 768,
+          "height": 900
+        },
+        "overflowsX": false,
+        "docScrollWidth": 768,
+        "bodyText": "发布准备周报\n就绪\n工作台 › 发布准备周报\n4\nDeepSeek V4.1 Flash · 高\n导航\n工作\n任务\n团队\n系统\n设置\nKeel\n浅色\n工作\n6\n新建员工\n智能体 6\n项目 1\n会话 11\n置顶\n1\n发布准备…\n共享\n帮我总结一下…\n刚刚\n发布准备\n由 陈墨 共享\n新会话 · 刚刚\n还没有消息\n刚刚\n未\n审批…\n等待确认\n还没有消息\n刚刚\n未\n审批…\n等待确认\n还没有消息\n刚刚\n发布…\n等待确认\n是否在 22:00…\n刚刚\n发布准备\n部署…\n等待确认\n预发包已就绪…\n刚刚\n发布准备\n天气面板\n用天气面板看…\n刚刚\n会议纪…\n运行中\n另外，把行动…\n刚刚\n未\n仅压缩…\n运行中\n上一轮 68 条…\n刚刚\n并行工具检查\n检查 api、wo…\n刚刚\n发布准备\n重构方案续传\n继续上一轮的…\n刚刚\n未\n生成发布…\n失败\n调用模型生成…\n刚刚\n帮我总结一下这周的发布准\n备情况。\n复制\n9 分钟前\nKeel\n#1\n推理\n思考 · 持续了 8 秒\n先看发布清单，再确认验收与剩余项。\n本周发布准备已基本就绪：\n1.\n构建与签名流程已跑通，web 产物\n可同源托管；\n2.\n端到端验收覆盖了会话、审批、工具\n卡与断线重连；\n3.\n还差一项——发布说明需要补齐关键\n截图。\n建议今天完成截图与说明，明天进入发\n布窗口。\n复制回答\n重试\n8 分钟前\n完成 · 6.4s · ↑1.8k ↓364\nDeepSeek V4.1 Flash\n​\n说说你想完成什么…",
+        "listText": "帮我总结一下这周的发布准\n备情况。\n复制\n9 分钟前\nKeel\n#1\n推理\n思考 · 持续了 8 秒\n先看发布清单，再确认验收与剩余项。\n本周发布准备已基本就绪：\n1.\n构建与签名流程已跑通，web 产物\n可同源托管；\n2.\n端到端验收覆盖了会话、审批、工具\n卡与断线重连；\n3.\n还差一项——发布说明需要补齐关键\n截图。\n建议今天完成截图与说明，明天进入发\n布窗口。\n复制回答\n重试\n8 分钟前\n完成 · 6.4s · ↑1.8k ↓364\nDeepSeek V4.1 Flash",
+        "listTextFlat": "帮我总结一下这周的发布准备情况。复制9分钟前Keel#1推理思考·持续了8秒先看发布清单，再确认验收与剩余项。本周发布准备已基本就绪：1.构建与签名流程已跑通，web产物可同源托管；2.端到端验收覆盖了会话、审批、工具卡与断线重连；3.还差一项——发布说明需要补齐关键截图。建议今天完成截图与说明，明天进入发布窗口。复制回答重试8分钟前完成·6.4s·↑1.8k↓364DeepSeekV4.1Flash",
+        "hasConversationList": true,
+        "hasWelcome": false,
+        "welcomeText": "",
+        "hasComposer": true,
+        "hasRunningIndicator": false,
+        "runningIndicatorRole": null,
+        "runningIndicatorLabel": null,
+        "msgUserIds": [
+          "msg-user-seed-chat-1"
+        ],
+        "bubbleUserIds": [
+          "bubble-user-seed-chat-1"
+        ],
+        "msgAssistantIds": [
+          "msg-assistant-t_1",
+          "msg-assistant-content-t_1"
+        ],
+        "actionsIds": [
+          "actions-user-seed-chat-1",
+          "actions-t_1"
+        ],
+        "reasoningIds": [
+          "reasoning-t_1-t_1:s0"
+        ],
+        "activityGroupIds": [],
+        "toolFamilyIds": [],
+        "toolRowIds": [],
+        "reasoningTrigger": {
+          "role": "button",
+          "label": "思考过程",
+          "expanded": "true",
+          "testID": "reasoning-t_1-t_1:s0",
+          "testIDOnTrigger": true,
+          "panelTestID": null
+        },
+        "groupTrigger": null,
+        "familyTrigger": null,
+        "toolTriggers": [],
+        "copyButtonCount": 1,
+        "listFlat": "帮我总结一下这周的发布准备情况。复制9分钟前Keel#1推理思考·持续了8秒先看发布清单，再确认验收与剩余项。本周发布准备已基本就绪：1.构建与签名流程已跑通，web产物可同源托管；2.端到端验收覆盖了会话、审批、工具卡与断线重连；3.还差一项——发布说明需要补齐关键截图。建议今天完成截图与说明，明天进入发布窗口。复制回答重试8分钟前完成·6.4s·↑1.8k↓364DeepSeekV4.1Flash",
+        "hasArguments": false,
+        "hasResult": false,
+        "hasResultValue": false,
+        "hasReasoningBody": true,
+        "hasThinkingText": true,
+        "hasDoneWord": true,
+        "hasFailedWord": false,
+        "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "推理思考·持续了8秒先看发布清单，再确认验收与剩余项。",
+        "hasWaitingWord": false,
+        "hasPreparingWord": false,
+        "hasSettledOnly": true,
+        "hasRunSummary": true,
+        "hasMergedText": false,
+        "hasMcpResult": false,
+        "hasMcpChild": false,
+        "hasPluginChild": false,
+        "hasCompaction": false,
+        "hasErrorBanner": false,
+        "hasApprovalCard": false,
+        "hasGuideWaiting": false,
+        "hasAttachment": false,
+        "hasStressText": false,
+        "mountedTranscriptRows": 3,
+        "canvasBg": "rgb(13, 13, 13)",
+        "bodyBg": "rgb(0, 0, 0)"
+      },
+      "sha256": "1449ca74ddea6170aebd0006dca9090d1898a4a09fdcd6a359cbff80ec8bdfd2",
+      "width": 768,
+      "height": 900,
+      "averageLuminance": 0.0396,
+      "minLuminance": 1,
+      "maxLuminance": 0
+    },
+    {
+      "phase": "after",
+      "build": "after-product",
+      "screen": "chat-group-open-family-folded",
+      "viewport": "1280",
+      "theme": "light",
+      "locale": "zh",
+      "file": "shots/after/matrix/chat-group-open-family-folded-1280-light-zh.png",
+      "facts": {
+        "url": "/?fixture=1",
+        "lang": "zh-CN",
+        "viewport": {
+          "width": 1280,
+          "height": 900
+        },
+        "overflowsX": false,
+        "docScrollWidth": 1280,
+        "bodyText": "并行工具检查\n就绪\n工作台 › 并行工具检查\n4\nDeepSeek V4.1 Flash · 高\n导航\n工作\n任务\n团队\n系统\n设置\nKeel\n深色\n工作\n6\n新建员工\n智能体 6\n项目 1\n会话 11\n置顶\n1\n发布准备周报\n共享\n帮我总结一下这周的发…\n刚刚\n发布准备\n由 陈墨 共享\n新会话 · 刚刚\n还没有消息\n刚刚\n未\n审批不可输入\n等待确认\n还没有消息\n刚刚\n未\n审批输入\n等待确认\n还没有消息\n刚刚\n发布审批\n等待确认\n是否在 22:00–23:00 窗…\n刚刚\n发布准备\n部署卡在确认\n等待确认\n预发包已就绪：继续推…\n刚刚\n发布准备\n天气面板\n用天气面板看看上海今…\n刚刚\n会议纪要整理\n运行中\n另外，把行动项按负责…\n刚刚\n未\n仅压缩记录\n运行中\n上一轮 68 条消息已压缩…\n刚刚\n并行工具检查\n检查 api、worker、we…\n刚刚\n发布准备\n重构方案续传\n继续上一轮的重构方案…\n刚刚\n未\n生成发布说明\n失败\n调用模型生成发布说明。\n刚刚\n检查 api、worker、web 三个服务的\n健康状态。\n复制\n25 分钟前\nKeel\n#1\n推理\n思考 · 持续了 8 秒\n3 个工具，1 个失败\n探索\n3 个 · 1 个失败\napi 与 worker 正常；web 上游返回 503（已重试 2 次），建议先切到只读降级页。\n复制回答\n重试\n24 分钟前\n完成 · 5.1s · ↑2.2k ↓268\nDeepSeek V4.1 Flash\n​\n说说你想完成什么…",
+        "listText": "检查 api、worker、web 三个服务的\n健康状态。\n复制\n25 分钟前\nKeel\n#1\n推理\n思考 · 持续了 8 秒\n3 个工具，1 个失败\n探索\n3 个 · 1 个失败\napi 与 worker 正常；web 上游返回 503（已重试 2 次），建议先切到只读降级页。\n复制回答\n重试\n24 分钟前\n完成 · 5.1s · ↑2.2k ↓268\nDeepSeek V4.1 Flash",
+        "listTextFlat": "检查api、worker、web三个服务的健康状态。复制25分钟前Keel#1推理思考·持续了8秒3个工具，1个失败探索3个·1个失败api与worker正常；web上游返回503（已重试2次），建议先切到只读降级页。复制回答重试24分钟前完成·5.1s·↑2.2k↓268DeepSeekV4.1Flash",
+        "hasConversationList": true,
+        "hasWelcome": false,
+        "welcomeText": "",
+        "hasComposer": true,
+        "hasRunningIndicator": false,
+        "runningIndicatorRole": null,
+        "runningIndicatorLabel": null,
+        "msgUserIds": [
+          "msg-user-seed-tools-1"
+        ],
+        "bubbleUserIds": [
+          "bubble-user-seed-tools-1"
+        ],
+        "msgAssistantIds": [
+          "msg-assistant-t_1",
+          "msg-assistant-content-t_1"
+        ],
+        "actionsIds": [
+          "actions-user-seed-tools-1",
+          "actions-t_1"
+        ],
+        "reasoningIds": [
+          "reasoning-t_1-t_1:s0"
+        ],
+        "activityGroupIds": [
+          "activity-group-t_1:s0"
+        ],
+        "toolFamilyIds": [
+          "tool-family-t_1:s0-explore"
+        ],
+        "toolRowIds": [],
+        "reasoningTrigger": {
+          "role": "button",
+          "label": "思考过程",
+          "expanded": "false",
+          "testID": "reasoning-t_1-t_1:s0",
+          "testIDOnTrigger": true,
+          "panelTestID": null
+        },
+        "groupTrigger": {
+          "role": "button",
+          "label": "工具调用组",
+          "expanded": "true",
+          "testID": "activity-group-t_1:s0"
+        },
+        "familyTrigger": {
+          "role": "button",
+          "label": "工具家族 探索",
+          "expanded": "false",
+          "testID": "tool-family-t_1:s0-explore"
+        },
+        "toolTriggers": [],
+        "copyButtonCount": 1,
+        "listFlat": "检查api、worker、web三个服务的健康状态。复制25分钟前Keel#1推理思考·持续了8秒3个工具，1个失败探索3个·1个失败api与worker正常；web上游返回503（已重试2次），建议先切到只读降级页。复制回答重试24分钟前完成·5.1s·↑2.2k↓268DeepSeekV4.1Flash",
+        "hasArguments": false,
+        "hasResult": false,
+        "hasResultValue": false,
+        "hasReasoningBody": false,
+        "hasThinkingText": true,
+        "hasDoneWord": true,
+        "hasFailedWord": true,
+        "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "推理思考·持续了8秒",
+        "hasWaitingWord": false,
+        "hasPreparingWord": false,
+        "hasSettledOnly": true,
+        "hasRunSummary": true,
+        "hasMergedText": true,
+        "hasMcpResult": false,
+        "hasMcpChild": false,
+        "hasPluginChild": false,
+        "hasCompaction": false,
+        "hasErrorBanner": false,
+        "hasApprovalCard": false,
+        "hasGuideWaiting": false,
+        "hasAttachment": false,
+        "hasStressText": false,
+        "mountedTranscriptRows": 3,
+        "canvasBg": "rgb(228, 230, 235)",
+        "bodyBg": "rgb(0, 0, 0)"
+      },
+      "sha256": "0cf42996b2477993583eb7cac8cd4faf1dd4c095f5e6134bc2e10cfaa5ffcaf4",
+      "width": 1280,
+      "height": 900,
+      "averageLuminance": 0.7953,
+      "minLuminance": 1,
+      "maxLuminance": 0
+    },
+    {
+      "phase": "after",
+      "build": "after-product",
+      "screen": "chat-group-open-family-folded",
+      "viewport": "1280",
+      "theme": "dark",
+      "locale": "zh",
+      "file": "shots/after/matrix/chat-group-open-family-folded-1280-dark-zh.png",
+      "facts": {
+        "url": "/?fixture=1",
+        "lang": "zh-CN",
+        "viewport": {
+          "width": 1280,
+          "height": 900
+        },
+        "overflowsX": false,
+        "docScrollWidth": 1280,
+        "bodyText": "并行工具检查\n就绪\n工作台 › 并行工具检查\n4\nDeepSeek V4.1 Flash · 高\n导航\n工作\n任务\n团队\n系统\n设置\nKeel\n浅色\n工作\n6\n新建员工\n智能体 6\n项目 1\n会话 11\n置顶\n1\n发布准备周报\n共享\n帮我总结一下这周的发…\n刚刚\n发布准备\n由 陈墨 共享\n新会话 · 刚刚\n还没有消息\n刚刚\n未\n审批不可输入\n等待确认\n还没有消息\n刚刚\n未\n审批输入\n等待确认\n还没有消息\n刚刚\n发布审批\n等待确认\n是否在 22:00–23:00 窗…\n刚刚\n发布准备\n部署卡在确认\n等待确认\n预发包已就绪：继续推…\n刚刚\n发布准备\n天气面板\n用天气面板看看上海今…\n刚刚\n会议纪要整理\n运行中\n另外，把行动项按负责…\n刚刚\n未\n仅压缩记录\n运行中\n上一轮 68 条消息已压缩…\n刚刚\n并行工具检查\n检查 api、worker、we…\n刚刚\n发布准备\n重构方案续传\n继续上一轮的重构方案…\n刚刚\n未\n生成发布说明\n失败\n调用模型生成发布说明。\n刚刚\n检查 api、worker、web 三个服务的\n健康状态。\n复制\n25 分钟前\nKeel\n#1\n推理\n思考 · 持续了 8 秒\n3 个工具，1 个失败\n探索\n3 个 · 1 个失败\napi 与 worker 正常；web 上游返回 503（已重试 2 次），建议先切到只读降级页。\n复制回答\n重试\n24 分钟前\n完成 · 5.1s · ↑2.2k ↓268\nDeepSeek V4.1 Flash\n​\n说说你想完成什么…",
+        "listText": "检查 api、worker、web 三个服务的\n健康状态。\n复制\n25 分钟前\nKeel\n#1\n推理\n思考 · 持续了 8 秒\n3 个工具，1 个失败\n探索\n3 个 · 1 个失败\napi 与 worker 正常；web 上游返回 503（已重试 2 次），建议先切到只读降级页。\n复制回答\n重试\n24 分钟前\n完成 · 5.1s · ↑2.2k ↓268\nDeepSeek V4.1 Flash",
+        "listTextFlat": "检查api、worker、web三个服务的健康状态。复制25分钟前Keel#1推理思考·持续了8秒3个工具，1个失败探索3个·1个失败api与worker正常；web上游返回503（已重试2次），建议先切到只读降级页。复制回答重试24分钟前完成·5.1s·↑2.2k↓268DeepSeekV4.1Flash",
+        "hasConversationList": true,
+        "hasWelcome": false,
+        "welcomeText": "",
+        "hasComposer": true,
+        "hasRunningIndicator": false,
+        "runningIndicatorRole": null,
+        "runningIndicatorLabel": null,
+        "msgUserIds": [
+          "msg-user-seed-tools-1"
+        ],
+        "bubbleUserIds": [
+          "bubble-user-seed-tools-1"
+        ],
+        "msgAssistantIds": [
+          "msg-assistant-t_1",
+          "msg-assistant-content-t_1"
+        ],
+        "actionsIds": [
+          "actions-user-seed-tools-1",
+          "actions-t_1"
+        ],
+        "reasoningIds": [
+          "reasoning-t_1-t_1:s0"
+        ],
+        "activityGroupIds": [
+          "activity-group-t_1:s0"
+        ],
+        "toolFamilyIds": [
+          "tool-family-t_1:s0-explore"
+        ],
+        "toolRowIds": [],
+        "reasoningTrigger": {
+          "role": "button",
+          "label": "思考过程",
+          "expanded": "false",
+          "testID": "reasoning-t_1-t_1:s0",
+          "testIDOnTrigger": true,
+          "panelTestID": null
+        },
+        "groupTrigger": {
+          "role": "button",
+          "label": "工具调用组",
+          "expanded": "true",
+          "testID": "activity-group-t_1:s0"
+        },
+        "familyTrigger": {
+          "role": "button",
+          "label": "工具家族 探索",
+          "expanded": "false",
+          "testID": "tool-family-t_1:s0-explore"
+        },
+        "toolTriggers": [],
+        "copyButtonCount": 1,
+        "listFlat": "检查api、worker、web三个服务的健康状态。复制25分钟前Keel#1推理思考·持续了8秒3个工具，1个失败探索3个·1个失败api与worker正常；web上游返回503（已重试2次），建议先切到只读降级页。复制回答重试24分钟前完成·5.1s·↑2.2k↓268DeepSeekV4.1Flash",
+        "hasArguments": false,
+        "hasResult": false,
+        "hasResultValue": false,
+        "hasReasoningBody": false,
+        "hasThinkingText": true,
+        "hasDoneWord": true,
+        "hasFailedWord": true,
+        "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "推理思考·持续了8秒",
+        "hasWaitingWord": false,
+        "hasPreparingWord": false,
+        "hasSettledOnly": true,
+        "hasRunSummary": true,
+        "hasMergedText": true,
+        "hasMcpResult": false,
+        "hasMcpChild": false,
+        "hasPluginChild": false,
+        "hasCompaction": false,
+        "hasErrorBanner": false,
+        "hasApprovalCard": false,
+        "hasGuideWaiting": false,
+        "hasAttachment": false,
+        "hasStressText": false,
+        "mountedTranscriptRows": 3,
+        "canvasBg": "rgb(13, 13, 13)",
+        "bodyBg": "rgb(0, 0, 0)"
+      },
+      "sha256": "af3b91cc26527be76cdda5d41f86a9293ba40be194acd02a8deca154089b34ee",
+      "width": 1280,
+      "height": 900,
+      "averageLuminance": 0.0287,
+      "minLuminance": 1,
+      "maxLuminance": 0
+    },
+    {
+      "phase": "after",
+      "build": "after-product",
+      "screen": "chat-group-open-family-folded",
+      "viewport": "768",
+      "theme": "light",
+      "locale": "zh",
+      "file": "shots/after/matrix/chat-group-open-family-folded-768-light-zh.png",
+      "facts": {
+        "url": "/?fixture=1",
+        "lang": "zh-CN",
+        "viewport": {
+          "width": 768,
+          "height": 900
+        },
+        "overflowsX": false,
+        "docScrollWidth": 768,
+        "bodyText": "并行工具…\n就绪\n工作台 › 并行工具检查\n4\nDeepSeek V4.1 Flash · 高\n导航\n工作\n任务\n团队\n系统\n设置\nKeel\n深色\n工作\n6\n新建员工\n智能体 6\n项目 1\n会话 11\n置顶\n1\n发布准备…\n共享\n帮我总结一下…\n刚刚\n发布准备\n由 陈墨 共享\n新会话 · 刚刚\n还没有消息\n刚刚\n未\n审批…\n等待确认\n还没有消息\n刚刚\n未\n审批…\n等待确认\n还没有消息\n刚刚\n发布…\n等待确认\n是否在 22:00…\n刚刚\n发布准备\n部署…\n等待确认\n预发包已就绪…\n刚刚\n发布准备\n天气面板\n用天气面板看…\n刚刚\n会议纪…\n运行中\n另外，把行动…\n刚刚\n未\n仅压缩…\n运行中\n上一轮 68 条…\n刚刚\n并行工具检查\n检查 api、wo…\n刚刚\n发布准备\n重构方案续传\n继续上一轮的…\n刚刚\n未\n生成发布…\n失败\n调用模型生成…\n刚刚\n检查 api、worker、web 三个\n服务的健康状态。\n复制\n25 分钟前\nKeel\n#1\n推理\n思考 · 持续了 8 秒\n3 个工具，1 个失败\n探索\n3 个 · 1 个失败\napi 与 worker 正常；web 上游返回\n503（已重试 2 次），建议先切到只读\n降级页。\n复制回答\n重试\n24 分钟前\n完成 · 5.1s · ↑2.2k ↓268\nDeepSeek V4.1 Flash\n​\n说说你想完成什么…",
+        "listText": "检查 api、worker、web 三个\n服务的健康状态。\n复制\n25 分钟前\nKeel\n#1\n推理\n思考 · 持续了 8 秒\n3 个工具，1 个失败\n探索\n3 个 · 1 个失败\napi 与 worker 正常；web 上游返回\n503（已重试 2 次），建议先切到只读\n降级页。\n复制回答\n重试\n24 分钟前\n完成 · 5.1s · ↑2.2k ↓268\nDeepSeek V4.1 Flash",
+        "listTextFlat": "检查api、worker、web三个服务的健康状态。复制25分钟前Keel#1推理思考·持续了8秒3个工具，1个失败探索3个·1个失败api与worker正常；web上游返回503（已重试2次），建议先切到只读降级页。复制回答重试24分钟前完成·5.1s·↑2.2k↓268DeepSeekV4.1Flash",
+        "hasConversationList": true,
+        "hasWelcome": false,
+        "welcomeText": "",
+        "hasComposer": true,
+        "hasRunningIndicator": false,
+        "runningIndicatorRole": null,
+        "runningIndicatorLabel": null,
+        "msgUserIds": [
+          "msg-user-seed-tools-1"
+        ],
+        "bubbleUserIds": [
+          "bubble-user-seed-tools-1"
+        ],
+        "msgAssistantIds": [
+          "msg-assistant-t_1",
+          "msg-assistant-content-t_1"
+        ],
+        "actionsIds": [
+          "actions-user-seed-tools-1",
+          "actions-t_1"
+        ],
+        "reasoningIds": [
+          "reasoning-t_1-t_1:s0"
+        ],
+        "activityGroupIds": [
+          "activity-group-t_1:s0"
+        ],
+        "toolFamilyIds": [
+          "tool-family-t_1:s0-explore"
+        ],
+        "toolRowIds": [],
+        "reasoningTrigger": {
+          "role": "button",
+          "label": "思考过程",
+          "expanded": "false",
+          "testID": "reasoning-t_1-t_1:s0",
+          "testIDOnTrigger": true,
+          "panelTestID": null
+        },
+        "groupTrigger": {
+          "role": "button",
+          "label": "工具调用组",
+          "expanded": "true",
+          "testID": "activity-group-t_1:s0"
+        },
+        "familyTrigger": {
+          "role": "button",
+          "label": "工具家族 探索",
+          "expanded": "false",
+          "testID": "tool-family-t_1:s0-explore"
+        },
+        "toolTriggers": [],
+        "copyButtonCount": 1,
+        "listFlat": "检查api、worker、web三个服务的健康状态。复制25分钟前Keel#1推理思考·持续了8秒3个工具，1个失败探索3个·1个失败api与worker正常；web上游返回503（已重试2次），建议先切到只读降级页。复制回答重试24分钟前完成·5.1s·↑2.2k↓268DeepSeekV4.1Flash",
+        "hasArguments": false,
+        "hasResult": false,
+        "hasResultValue": false,
+        "hasReasoningBody": false,
+        "hasThinkingText": true,
+        "hasDoneWord": true,
+        "hasFailedWord": true,
+        "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "推理思考·持续了8秒",
+        "hasWaitingWord": false,
+        "hasPreparingWord": false,
+        "hasSettledOnly": true,
+        "hasRunSummary": true,
+        "hasMergedText": true,
+        "hasMcpResult": false,
+        "hasMcpChild": false,
+        "hasPluginChild": false,
+        "hasCompaction": false,
+        "hasErrorBanner": false,
+        "hasApprovalCard": false,
+        "hasGuideWaiting": false,
+        "hasAttachment": false,
+        "hasStressText": false,
+        "mountedTranscriptRows": 3,
+        "canvasBg": "rgb(228, 230, 235)",
+        "bodyBg": "rgb(0, 0, 0)"
+      },
+      "sha256": "94946724820666373d32892d8c0e38c985e1fa5edf65019133dd3e07e2ab0c77",
+      "width": 768,
+      "height": 900,
+      "averageLuminance": 0.7791,
+      "minLuminance": 1,
+      "maxLuminance": 0
+    },
+    {
+      "phase": "after",
+      "build": "after-product",
+      "screen": "chat-group-open-family-folded",
+      "viewport": "768",
+      "theme": "dark",
+      "locale": "zh",
+      "file": "shots/after/matrix/chat-group-open-family-folded-768-dark-zh.png",
+      "facts": {
+        "url": "/?fixture=1",
+        "lang": "zh-CN",
+        "viewport": {
+          "width": 768,
+          "height": 900
+        },
+        "overflowsX": false,
+        "docScrollWidth": 768,
+        "bodyText": "并行工具…\n就绪\n工作台 › 并行工具检查\n4\nDeepSeek V4.1 Flash · 高\n导航\n工作\n任务\n团队\n系统\n设置\nKeel\n浅色\n工作\n6\n新建员工\n智能体 6\n项目 1\n会话 11\n置顶\n1\n发布准备…\n共享\n帮我总结一下…\n刚刚\n发布准备\n由 陈墨 共享\n新会话 · 刚刚\n还没有消息\n刚刚\n未\n审批…\n等待确认\n还没有消息\n刚刚\n未\n审批…\n等待确认\n还没有消息\n刚刚\n发布…\n等待确认\n是否在 22:00…\n刚刚\n发布准备\n部署…\n等待确认\n预发包已就绪…\n刚刚\n发布准备\n天气面板\n用天气面板看…\n刚刚\n会议纪…\n运行中\n另外，把行动…\n刚刚\n未\n仅压缩…\n运行中\n上一轮 68 条…\n刚刚\n并行工具检查\n检查 api、wo…\n刚刚\n发布准备\n重构方案续传\n继续上一轮的…\n刚刚\n未\n生成发布…\n失败\n调用模型生成…\n刚刚\n检查 api、worker、web 三个\n服务的健康状态。\n复制\n25 分钟前\nKeel\n#1\n推理\n思考 · 持续了 8 秒\n3 个工具，1 个失败\n探索\n3 个 · 1 个失败\napi 与 worker 正常；web 上游返回\n503（已重试 2 次），建议先切到只读\n降级页。\n复制回答\n重试\n24 分钟前\n完成 · 5.1s · ↑2.2k ↓268\nDeepSeek V4.1 Flash\n​\n说说你想完成什么…",
+        "listText": "检查 api、worker、web 三个\n服务的健康状态。\n复制\n25 分钟前\nKeel\n#1\n推理\n思考 · 持续了 8 秒\n3 个工具，1 个失败\n探索\n3 个 · 1 个失败\napi 与 worker 正常；web 上游返回\n503（已重试 2 次），建议先切到只读\n降级页。\n复制回答\n重试\n24 分钟前\n完成 · 5.1s · ↑2.2k ↓268\nDeepSeek V4.1 Flash",
+        "listTextFlat": "检查api、worker、web三个服务的健康状态。复制25分钟前Keel#1推理思考·持续了8秒3个工具，1个失败探索3个·1个失败api与worker正常；web上游返回503（已重试2次），建议先切到只读降级页。复制回答重试24分钟前完成·5.1s·↑2.2k↓268DeepSeekV4.1Flash",
+        "hasConversationList": true,
+        "hasWelcome": false,
+        "welcomeText": "",
+        "hasComposer": true,
+        "hasRunningIndicator": false,
+        "runningIndicatorRole": null,
+        "runningIndicatorLabel": null,
+        "msgUserIds": [
+          "msg-user-seed-tools-1"
+        ],
+        "bubbleUserIds": [
+          "bubble-user-seed-tools-1"
+        ],
+        "msgAssistantIds": [
+          "msg-assistant-t_1",
+          "msg-assistant-content-t_1"
+        ],
+        "actionsIds": [
+          "actions-user-seed-tools-1",
+          "actions-t_1"
+        ],
+        "reasoningIds": [
+          "reasoning-t_1-t_1:s0"
+        ],
+        "activityGroupIds": [
+          "activity-group-t_1:s0"
+        ],
+        "toolFamilyIds": [
+          "tool-family-t_1:s0-explore"
+        ],
+        "toolRowIds": [],
+        "reasoningTrigger": {
+          "role": "button",
+          "label": "思考过程",
+          "expanded": "false",
+          "testID": "reasoning-t_1-t_1:s0",
+          "testIDOnTrigger": true,
+          "panelTestID": null
+        },
+        "groupTrigger": {
+          "role": "button",
+          "label": "工具调用组",
+          "expanded": "true",
+          "testID": "activity-group-t_1:s0"
+        },
+        "familyTrigger": {
+          "role": "button",
+          "label": "工具家族 探索",
+          "expanded": "false",
+          "testID": "tool-family-t_1:s0-explore"
+        },
+        "toolTriggers": [],
+        "copyButtonCount": 1,
+        "listFlat": "检查api、worker、web三个服务的健康状态。复制25分钟前Keel#1推理思考·持续了8秒3个工具，1个失败探索3个·1个失败api与worker正常；web上游返回503（已重试2次），建议先切到只读降级页。复制回答重试24分钟前完成·5.1s·↑2.2k↓268DeepSeekV4.1Flash",
+        "hasArguments": false,
+        "hasResult": false,
+        "hasResultValue": false,
+        "hasReasoningBody": false,
+        "hasThinkingText": true,
+        "hasDoneWord": true,
+        "hasFailedWord": true,
+        "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "推理思考·持续了8秒",
+        "hasWaitingWord": false,
+        "hasPreparingWord": false,
+        "hasSettledOnly": true,
+        "hasRunSummary": true,
+        "hasMergedText": true,
+        "hasMcpResult": false,
+        "hasMcpChild": false,
+        "hasPluginChild": false,
+        "hasCompaction": false,
+        "hasErrorBanner": false,
+        "hasApprovalCard": false,
+        "hasGuideWaiting": false,
+        "hasAttachment": false,
+        "hasStressText": false,
+        "mountedTranscriptRows": 3,
+        "canvasBg": "rgb(13, 13, 13)",
+        "bodyBg": "rgb(0, 0, 0)"
+      },
+      "sha256": "dd121b048ec8ae4106d57dd5d087204297aab372a8cdf0a2e8e966371f98022c",
+      "width": 768,
+      "height": 900,
+      "averageLuminance": 0.0346,
       "minLuminance": 1,
       "maxLuminance": 0
     },
@@ -13187,6 +15806,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "推理思考·持续了8秒",
         "hasWaitingWord": true,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -13287,6 +15909,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "推理思考·持续了8秒",
         "hasWaitingWord": true,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -13387,6 +16012,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "推理思考·持续了8秒",
         "hasWaitingWord": true,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -13487,6 +16115,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "推理思考·持续了8秒",
         "hasWaitingWord": true,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -13587,6 +16218,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "推理思考·持续了8秒",
         "hasWaitingWord": true,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -13687,6 +16321,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "推理思考·持续了8秒",
         "hasWaitingWord": true,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -13787,6 +16424,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "推理思考·持续了8秒",
         "hasWaitingWord": true,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -13887,6 +16527,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "推理思考·持续了8秒",
         "hasWaitingWord": true,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -13987,6 +16630,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "推理思考·持续了8秒",
         "hasWaitingWord": true,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -14087,6 +16733,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "推理思考·持续了8秒",
         "hasWaitingWord": true,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -14225,6 +16874,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -14363,6 +17015,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -14501,6 +17156,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -14639,6 +17297,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -14771,6 +17432,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -14903,6 +17567,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -15029,6 +17696,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -15155,6 +17825,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -15275,6 +17948,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -15293,7 +17969,7 @@
         "canvasBg": "rgb(228, 230, 235)",
         "bodyBg": "rgb(0, 0, 0)"
       },
-      "sha256": "e7bb1c5d635afdd12d76555e6c0a29afc4c415010228b4c0dcc744c7c42a31ea",
+      "sha256": "9582dc5c741efebaf60e9e349ffe2536bc74c2a790ec26385fe6b222a463deb4",
       "width": 390,
       "height": 844,
       "averageLuminance": 0.786,
@@ -15395,6 +18071,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -15533,6 +18212,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -15671,6 +18353,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -15809,6 +18494,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -15947,6 +18635,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -16079,6 +18770,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -16211,6 +18905,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -16337,6 +19034,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -16463,6 +19163,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -16583,6 +19286,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -16703,6 +19409,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -16777,6 +19486,9 @@
         "hasDoneWord": false,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": false,
@@ -16851,6 +19563,9 @@
         "hasDoneWord": false,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": false,
@@ -16925,6 +19640,9 @@
         "hasDoneWord": false,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": false,
@@ -16999,6 +19717,9 @@
         "hasDoneWord": false,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": false,
@@ -17073,6 +19794,9 @@
         "hasDoneWord": false,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": false,
@@ -17147,6 +19871,9 @@
         "hasDoneWord": false,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": false,
@@ -17221,6 +19948,9 @@
         "hasDoneWord": false,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": false,
@@ -17295,6 +20025,9 @@
         "hasDoneWord": false,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": false,
@@ -17369,6 +20102,9 @@
         "hasDoneWord": false,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": false,
@@ -17443,6 +20179,9 @@
         "hasDoneWord": false,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": false,
@@ -17527,10 +20266,13 @@
         "hasDoneWord": false,
         "hasFailedWord": true,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": false,
-        "hasRunSummary": false,
+        "hasRunSummary": true,
         "hasMergedText": false,
         "hasMcpResult": false,
         "hasMcpChild": false,
@@ -17611,10 +20353,13 @@
         "hasDoneWord": false,
         "hasFailedWord": true,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": false,
-        "hasRunSummary": false,
+        "hasRunSummary": true,
         "hasMergedText": false,
         "hasMcpResult": false,
         "hasMcpChild": false,
@@ -17695,10 +20440,13 @@
         "hasDoneWord": false,
         "hasFailedWord": true,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": false,
-        "hasRunSummary": false,
+        "hasRunSummary": true,
         "hasMergedText": false,
         "hasMcpResult": false,
         "hasMcpChild": false,
@@ -17779,10 +20527,13 @@
         "hasDoneWord": false,
         "hasFailedWord": true,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": false,
-        "hasRunSummary": false,
+        "hasRunSummary": true,
         "hasMergedText": false,
         "hasMcpResult": false,
         "hasMcpChild": false,
@@ -17879,6 +20630,9 @@
         "hasDoneWord": false,
         "hasFailedWord": false,
         "hasRunningWord": true,
+        "statusTriggers": [],
+        "hasGuideRow": true,
+        "reasoningOpenText": "推理思考·持续了6秒",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -17979,6 +20733,9 @@
         "hasDoneWord": false,
         "hasFailedWord": false,
         "hasRunningWord": true,
+        "statusTriggers": [],
+        "hasGuideRow": true,
+        "reasoningOpenText": "推理思考·持续了6秒",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -18079,6 +20836,9 @@
         "hasDoneWord": false,
         "hasFailedWord": false,
         "hasRunningWord": true,
+        "statusTriggers": [],
+        "hasGuideRow": true,
+        "reasoningOpenText": "推理思考·持续了6秒",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -18179,6 +20939,9 @@
         "hasDoneWord": false,
         "hasFailedWord": false,
         "hasRunningWord": true,
+        "statusTriggers": [],
+        "hasGuideRow": true,
+        "reasoningOpenText": "推理思考·持续了6秒",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -18289,6 +21052,22 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": true,
+        "statusTriggers": [
+          {
+            "label": "工具 calendar.read",
+            "testID": "tool-call-calendar",
+            "expanded": "false",
+            "text": "calendar.read range=this-week · 180ms 完成"
+          },
+          {
+            "label": "工具 transcript.load",
+            "testID": "tool-call-transcripts",
+            "expanded": "false",
+            "text": "transcript.load source=meeting-notes 运行中"
+          }
+        ],
+        "hasGuideRow": true,
+        "reasoningOpenText": "推理思考·持续了6秒",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -18399,6 +21178,22 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": true,
+        "statusTriggers": [
+          {
+            "label": "工具 calendar.read",
+            "testID": "tool-call-calendar",
+            "expanded": "false",
+            "text": "calendar.read range=this-week · 180ms 完成"
+          },
+          {
+            "label": "工具 transcript.load",
+            "testID": "tool-call-transcripts",
+            "expanded": "false",
+            "text": "transcript.load source=meeting-notes 运行中"
+          }
+        ],
+        "hasGuideRow": true,
+        "reasoningOpenText": "推理思考·持续了6秒",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -18509,6 +21304,22 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": true,
+        "statusTriggers": [
+          {
+            "label": "工具 calendar.read",
+            "testID": "tool-call-calendar",
+            "expanded": "false",
+            "text": "calendar.re ad range=this- week · 180ms 完成"
+          },
+          {
+            "label": "工具 transcript.load",
+            "testID": "tool-call-transcripts",
+            "expanded": "false",
+            "text": "transcript. load source=me eting-notes 运行中"
+          }
+        ],
+        "hasGuideRow": true,
+        "reasoningOpenText": "推理思考·持续了6秒",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -18619,6 +21430,22 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": true,
+        "statusTriggers": [
+          {
+            "label": "工具 calendar.read",
+            "testID": "tool-call-calendar",
+            "expanded": "false",
+            "text": "calendar.re ad range=this- week · 180ms 完成"
+          },
+          {
+            "label": "工具 transcript.load",
+            "testID": "tool-call-transcripts",
+            "expanded": "false",
+            "text": "transcript. load source=me eting-notes 运行中"
+          }
+        ],
+        "hasGuideRow": true,
+        "reasoningOpenText": "推理思考·持续了6秒",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -18673,11 +21500,11 @@
         "runningIndicatorLabel": "运行中",
         "msgUserIds": [
           "msg-user-seed-chat-1",
-          "msg-user-82be9ad8-1b0d-4e82-aa28-3dbfd8c76976"
+          "msg-user-4c75b58a-31f9-4029-b670-5f9cb35ee841"
         ],
         "bubbleUserIds": [
           "bubble-user-seed-chat-1",
-          "bubble-user-82be9ad8-1b0d-4e82-aa28-3dbfd8c76976"
+          "bubble-user-4c75b58a-31f9-4029-b670-5f9cb35ee841"
         ],
         "msgAssistantIds": [
           "msg-assistant-t_1",
@@ -18688,7 +21515,7 @@
         "actionsIds": [
           "actions-user-seed-chat-1",
           "actions-t_1",
-          "actions-user-82be9ad8-1b0d-4e82-aa28-3dbfd8c76976",
+          "actions-user-4c75b58a-31f9-4029-b670-5f9cb35ee841",
           "actions-t_4"
         ],
         "reasoningIds": [
@@ -18726,6 +21553,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": true,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "推理思考·持续了8秒",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -18780,11 +21610,11 @@
         "runningIndicatorLabel": "运行中",
         "msgUserIds": [
           "msg-user-seed-chat-1",
-          "msg-user-cd3b1be0-4c9c-4e1f-9fab-a050ccc4af27"
+          "msg-user-2ce01d53-319b-45c8-aa23-88f110276845"
         ],
         "bubbleUserIds": [
           "bubble-user-seed-chat-1",
-          "bubble-user-cd3b1be0-4c9c-4e1f-9fab-a050ccc4af27"
+          "bubble-user-2ce01d53-319b-45c8-aa23-88f110276845"
         ],
         "msgAssistantIds": [
           "msg-assistant-t_1",
@@ -18795,7 +21625,7 @@
         "actionsIds": [
           "actions-user-seed-chat-1",
           "actions-t_1",
-          "actions-user-cd3b1be0-4c9c-4e1f-9fab-a050ccc4af27",
+          "actions-user-2ce01d53-319b-45c8-aa23-88f110276845",
           "actions-t_4"
         ],
         "reasoningIds": [
@@ -18833,6 +21663,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": true,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "推理思考·持续了8秒",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -18887,11 +21720,11 @@
         "runningIndicatorLabel": "运行中",
         "msgUserIds": [
           "msg-user-seed-chat-1",
-          "msg-user-10b02fcd-d95e-49a5-a75d-c1343af0bb85"
+          "msg-user-0435e34a-fe0d-49b4-a19e-5fcfabad5758"
         ],
         "bubbleUserIds": [
           "bubble-user-seed-chat-1",
-          "bubble-user-10b02fcd-d95e-49a5-a75d-c1343af0bb85"
+          "bubble-user-0435e34a-fe0d-49b4-a19e-5fcfabad5758"
         ],
         "msgAssistantIds": [
           "msg-assistant-t_1",
@@ -18902,7 +21735,7 @@
         "actionsIds": [
           "actions-user-seed-chat-1",
           "actions-t_1",
-          "actions-user-10b02fcd-d95e-49a5-a75d-c1343af0bb85",
+          "actions-user-0435e34a-fe0d-49b4-a19e-5fcfabad5758",
           "actions-t_4"
         ],
         "reasoningIds": [
@@ -18940,6 +21773,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": true,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "推理思考·持续了8秒",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -18994,11 +21830,11 @@
         "runningIndicatorLabel": "运行中",
         "msgUserIds": [
           "msg-user-seed-chat-1",
-          "msg-user-b0f6f5b0-24dc-429d-839c-0725a632cbe6"
+          "msg-user-5f287acf-2c68-448b-9769-f0ede3687204"
         ],
         "bubbleUserIds": [
           "bubble-user-seed-chat-1",
-          "bubble-user-b0f6f5b0-24dc-429d-839c-0725a632cbe6"
+          "bubble-user-5f287acf-2c68-448b-9769-f0ede3687204"
         ],
         "msgAssistantIds": [
           "msg-assistant-t_1",
@@ -19009,7 +21845,7 @@
         "actionsIds": [
           "actions-user-seed-chat-1",
           "actions-t_1",
-          "actions-user-b0f6f5b0-24dc-429d-839c-0725a632cbe6",
+          "actions-user-5f287acf-2c68-448b-9769-f0ede3687204",
           "actions-t_4"
         ],
         "reasoningIds": [
@@ -19047,6 +21883,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": true,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "推理思考·持续了8秒",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -19101,11 +21940,11 @@
         "runningIndicatorLabel": null,
         "msgUserIds": [
           "msg-user-seed-chat-1",
-          "msg-user-c958020c-4af0-41f9-a0fe-5dbf395cb8a9"
+          "msg-user-79b1e2df-bb8f-400f-a35f-854fc032e3c7"
         ],
         "bubbleUserIds": [
           "bubble-user-seed-chat-1",
-          "bubble-user-c958020c-4af0-41f9-a0fe-5dbf395cb8a9"
+          "bubble-user-79b1e2df-bb8f-400f-a35f-854fc032e3c7"
         ],
         "msgAssistantIds": [
           "msg-assistant-t_1",
@@ -19116,7 +21955,7 @@
         "actionsIds": [
           "actions-user-seed-chat-1",
           "actions-t_1",
-          "actions-user-c958020c-4af0-41f9-a0fe-5dbf395cb8a9",
+          "actions-user-79b1e2df-bb8f-400f-a35f-854fc032e3c7",
           "actions-t_4"
         ],
         "reasoningIds": [
@@ -19154,6 +21993,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "推理思考·持续了8秒",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -19208,11 +22050,11 @@
         "runningIndicatorLabel": null,
         "msgUserIds": [
           "msg-user-seed-chat-1",
-          "msg-user-f6c38043-4208-4965-85f0-50439de9cedb"
+          "msg-user-feadb2fe-c055-4f93-99c6-2e7cba89db23"
         ],
         "bubbleUserIds": [
           "bubble-user-seed-chat-1",
-          "bubble-user-f6c38043-4208-4965-85f0-50439de9cedb"
+          "bubble-user-feadb2fe-c055-4f93-99c6-2e7cba89db23"
         ],
         "msgAssistantIds": [
           "msg-assistant-t_1",
@@ -19223,7 +22065,7 @@
         "actionsIds": [
           "actions-user-seed-chat-1",
           "actions-t_1",
-          "actions-user-f6c38043-4208-4965-85f0-50439de9cedb",
+          "actions-user-feadb2fe-c055-4f93-99c6-2e7cba89db23",
           "actions-t_4"
         ],
         "reasoningIds": [
@@ -19261,6 +22103,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "推理思考·持续了8秒",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -19315,11 +22160,11 @@
         "runningIndicatorLabel": null,
         "msgUserIds": [
           "msg-user-seed-chat-1",
-          "msg-user-09fb1055-0964-4bdb-89a4-94b066d4b54e"
+          "msg-user-8599af67-a1c2-4dd6-8abf-2ea164afa18f"
         ],
         "bubbleUserIds": [
           "bubble-user-seed-chat-1",
-          "bubble-user-09fb1055-0964-4bdb-89a4-94b066d4b54e"
+          "bubble-user-8599af67-a1c2-4dd6-8abf-2ea164afa18f"
         ],
         "msgAssistantIds": [
           "msg-assistant-t_1",
@@ -19330,7 +22175,7 @@
         "actionsIds": [
           "actions-user-seed-chat-1",
           "actions-t_1",
-          "actions-user-09fb1055-0964-4bdb-89a4-94b066d4b54e",
+          "actions-user-8599af67-a1c2-4dd6-8abf-2ea164afa18f",
           "actions-t_4"
         ],
         "reasoningIds": [
@@ -19368,6 +22213,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "推理思考·持续了8秒",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -19422,11 +22270,11 @@
         "runningIndicatorLabel": null,
         "msgUserIds": [
           "msg-user-seed-chat-1",
-          "msg-user-13256c27-f753-4544-b666-e23cf4ee475b"
+          "msg-user-c5b8e022-0889-49d3-bf63-05d69728ecb3"
         ],
         "bubbleUserIds": [
           "bubble-user-seed-chat-1",
-          "bubble-user-13256c27-f753-4544-b666-e23cf4ee475b"
+          "bubble-user-c5b8e022-0889-49d3-bf63-05d69728ecb3"
         ],
         "msgAssistantIds": [
           "msg-assistant-t_1",
@@ -19437,7 +22285,7 @@
         "actionsIds": [
           "actions-user-seed-chat-1",
           "actions-t_1",
-          "actions-user-13256c27-f753-4544-b666-e23cf4ee475b",
+          "actions-user-c5b8e022-0889-49d3-bf63-05d69728ecb3",
           "actions-t_4"
         ],
         "reasoningIds": [
@@ -19475,6 +22323,9 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "推理思考·持续了8秒",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -19577,6 +22428,16 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [
+          {
+            "label": "工具 mcp",
+            "testID": "tool-call-mcp-app",
+            "expanded": "true",
+            "text": "mcp action=call · server=weather · tool=dashboard · arguments={\"city\":\"上海\"} · 420ms 完成"
+          }
+        ],
+        "hasGuideRow": false,
+        "reasoningOpenText": "推理思考·持续了6秒",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -19595,7 +22456,7 @@
         "canvasBg": "rgb(228, 230, 235)",
         "bodyBg": "rgb(0, 0, 0)"
       },
-      "sha256": "91d7d04bb8691991399f1cbaf160dc9435eaa33cde93ca494fdf3ad2463b2d32",
+      "sha256": "d551416e583ca0a0dbcd879374daf869da2663064ce6793287a1b4351912e965",
       "width": 1280,
       "height": 900,
       "averageLuminance": 0.7005,
@@ -19679,6 +22540,16 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [
+          {
+            "label": "工具 mcp",
+            "testID": "tool-call-mcp-app",
+            "expanded": "true",
+            "text": "mcp action=call · server=weather · tool=dashboard · arguments={\"city\":\"上海\"} · 420ms 完成"
+          }
+        ],
+        "hasGuideRow": false,
+        "reasoningOpenText": "推理思考·持续了6秒",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -19781,6 +22652,16 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [
+          {
+            "label": "工具 mcp",
+            "testID": "tool-call-mcp-app",
+            "expanded": "true",
+            "text": "mcp action=call · server=weather · tool=dashboard · arguments={\"city\":\"上海\"} · 420ms 完成"
+          }
+        ],
+        "hasGuideRow": false,
+        "reasoningOpenText": "推理思考·持续了6秒",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -19883,6 +22764,16 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [
+          {
+            "label": "工具 mcp",
+            "testID": "tool-call-mcp-app",
+            "expanded": "true",
+            "text": "mcp action=call · server=weather · tool=dashboard · arguments={\"city\":\"上海\"} · 420ms 完成"
+          }
+        ],
+        "hasGuideRow": false,
+        "reasoningOpenText": "推理思考·持续了6秒",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -19901,7 +22792,7 @@
         "canvasBg": "rgb(13, 13, 13)",
         "bodyBg": "rgb(0, 0, 0)"
       },
-      "sha256": "d5dbac7117ef66e58486081619454df4a341c81a05555b57903b92a892455a08",
+      "sha256": "0165ceebdcf6c52a54c47bb56488f2c0f15bd37eb0908845774be24c4c4caa86",
       "width": 768,
       "height": 900,
       "averageLuminance": 0.0365,
@@ -19985,6 +22876,16 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [
+          {
+            "label": "工具 open_intelligent_render",
+            "testID": "tool-call-oi-render",
+            "expanded": "true",
+            "text": "open_intelligent_render component=Stat · 260ms 完成"
+          }
+        ],
+        "hasGuideRow": false,
+        "reasoningOpenText": "推理思考·持续了6秒",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -20087,6 +22988,16 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [
+          {
+            "label": "工具 open_intelligent_render",
+            "testID": "tool-call-oi-render",
+            "expanded": "true",
+            "text": "open_intelligent_render component=Stat · 260ms 完成"
+          }
+        ],
+        "hasGuideRow": false,
+        "reasoningOpenText": "推理思考·持续了6秒",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -20189,6 +23100,16 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [
+          {
+            "label": "工具 open_intelligent_render",
+            "testID": "tool-call-oi-render",
+            "expanded": "true",
+            "text": "open_intelligent_render component=Stat · 260ms 完成"
+          }
+        ],
+        "hasGuideRow": false,
+        "reasoningOpenText": "推理思考·持续了6秒",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -20291,6 +23212,16 @@
         "hasDoneWord": true,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [
+          {
+            "label": "工具 open_intelligent_render",
+            "testID": "tool-call-oi-render",
+            "expanded": "true",
+            "text": "open_intelligent_render component=Stat · 260ms 完成"
+          }
+        ],
+        "hasGuideRow": false,
+        "reasoningOpenText": "推理思考·持续了6秒",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -20365,6 +23296,9 @@
         "hasDoneWord": false,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": false,
@@ -20439,6 +23373,9 @@
         "hasDoneWord": false,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": false,
@@ -20513,6 +23450,9 @@
         "hasDoneWord": false,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": false,
@@ -20587,6 +23527,9 @@
         "hasDoneWord": false,
         "hasFailedWord": false,
         "hasRunningWord": false,
+        "statusTriggers": [],
+        "hasGuideRow": false,
+        "reasoningOpenText": "",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": false,
@@ -20717,6 +23660,40 @@
         "hasDoneWord": true,
         "hasFailedWord": true,
         "hasRunningWord": false,
+        "statusTriggers": [
+          {
+            "label": "Tool call group",
+            "testID": "activity-group-t_1:s0",
+            "expanded": "true",
+            "text": "3 tools, 1 failed"
+          },
+          {
+            "label": "Tool family: Explore",
+            "testID": "tool-family-t_1:s0-explore",
+            "expanded": "true",
+            "text": "Explore 3 · 1 failed"
+          },
+          {
+            "label": "Tool health.check",
+            "testID": "tool-call-api",
+            "expanded": "true",
+            "text": "health.check service=api · timeoutMs=2000 · 320ms Done"
+          },
+          {
+            "label": "Tool health.check",
+            "testID": "tool-call-worker",
+            "expanded": "false",
+            "text": "health.check service=worker · timeoutMs=2000 · 410ms Done"
+          },
+          {
+            "label": "Tool health.check",
+            "testID": "tool-call-web",
+            "expanded": "false",
+            "text": "health.check service=web · timeoutMs=2000 · 280ms Failed"
+          }
+        ],
+        "hasGuideRow": false,
+        "reasoningOpenText": "ReasoningThought·8s",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -20847,6 +23824,40 @@
         "hasDoneWord": true,
         "hasFailedWord": true,
         "hasRunningWord": false,
+        "statusTriggers": [
+          {
+            "label": "Tool call group",
+            "testID": "activity-group-t_1:s0",
+            "expanded": "true",
+            "text": "3 tools, 1 failed"
+          },
+          {
+            "label": "Tool family: Explore",
+            "testID": "tool-family-t_1:s0-explore",
+            "expanded": "true",
+            "text": "Explore 3 · 1 failed"
+          },
+          {
+            "label": "Tool health.check",
+            "testID": "tool-call-api",
+            "expanded": "true",
+            "text": "health.check service=api · timeoutMs=2000 · 320ms Done"
+          },
+          {
+            "label": "Tool health.check",
+            "testID": "tool-call-worker",
+            "expanded": "false",
+            "text": "health.check service=worker · timeoutMs=2000 · 410ms Done"
+          },
+          {
+            "label": "Tool health.check",
+            "testID": "tool-call-web",
+            "expanded": "false",
+            "text": "health.check service=web · timeoutMs=2000 · 280ms Failed"
+          }
+        ],
+        "hasGuideRow": false,
+        "reasoningOpenText": "ReasoningThought·8s",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -20977,6 +23988,40 @@
         "hasDoneWord": true,
         "hasFailedWord": true,
         "hasRunningWord": false,
+        "statusTriggers": [
+          {
+            "label": "Tool call group",
+            "testID": "activity-group-t_1:s0",
+            "expanded": "true",
+            "text": "3 tools, 1 failed"
+          },
+          {
+            "label": "Tool family: Explore",
+            "testID": "tool-family-t_1:s0-explore",
+            "expanded": "true",
+            "text": "Explore 3 · 1 failed"
+          },
+          {
+            "label": "Tool health.check",
+            "testID": "tool-call-api",
+            "expanded": "true",
+            "text": "health.check service=api · timeoutMs=2000 · 320ms Done"
+          },
+          {
+            "label": "Tool health.check",
+            "testID": "tool-call-worker",
+            "expanded": "false",
+            "text": "health.check service=worker · timeoutMs=2000 · 410ms Done"
+          },
+          {
+            "label": "Tool health.check",
+            "testID": "tool-call-web",
+            "expanded": "false",
+            "text": "health.check service=web · timeoutMs=2000 · 280ms Failed"
+          }
+        ],
+        "hasGuideRow": false,
+        "reasoningOpenText": "ReasoningThought·8s",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -21107,6 +24152,40 @@
         "hasDoneWord": true,
         "hasFailedWord": true,
         "hasRunningWord": false,
+        "statusTriggers": [
+          {
+            "label": "Tool call group",
+            "testID": "activity-group-t_1:s0",
+            "expanded": "true",
+            "text": "3 tools, 1 failed"
+          },
+          {
+            "label": "Tool family: Explore",
+            "testID": "tool-family-t_1:s0-explore",
+            "expanded": "true",
+            "text": "Explore 3 · 1 failed"
+          },
+          {
+            "label": "Tool health.check",
+            "testID": "tool-call-api",
+            "expanded": "true",
+            "text": "health.check service=api · timeoutMs=2000 · 320ms Done"
+          },
+          {
+            "label": "Tool health.check",
+            "testID": "tool-call-worker",
+            "expanded": "false",
+            "text": "health.check service=worker · timeoutMs=2000 · 410ms Done"
+          },
+          {
+            "label": "Tool health.check",
+            "testID": "tool-call-web",
+            "expanded": "false",
+            "text": "health.check service=web · timeoutMs=2000 · 280ms Failed"
+          }
+        ],
+        "hasGuideRow": false,
+        "reasoningOpenText": "ReasoningThought·8s",
         "hasWaitingWord": false,
         "hasPreparingWord": false,
         "hasSettledOnly": true,
@@ -21134,22 +24213,22 @@
     }
   ],
   "coverage": {
-    "codeCommit": "328d591e4cff0f81a5820c8f68398647fe6beaaf",
-    "baseCommit": "8d1056988247d0fd5c76379d11af93d1d606b13d",
-    "diffBaseCommit": "8d1056988247d0fd5c76379d11af93d1d606b13d",
+    "codeCommit": "6f3bdcf535d2699180ac43d45dcff571572c4b18",
+    "baseCommit": "6c65066028165cbf49ce801c108701151effa663",
+    "diffBaseCommit": "6c65066028165cbf49ce801c108701151effa663",
     "sourceDirtyAtCapture": [],
     "builds": {
       "before": {
-        "commit": "8d1056988247d0fd5c76379d11af93d1d606b13d",
+        "commit": "6c65066028165cbf49ce801c108701151effa663",
         "package": {
-          "sha256": "50bca09b638abaf689f30f43e2945c7b6266aad3fe022f7c0f739c88134e17d3",
+          "sha256": "fcd9ca956a04504b53d3dffb226e98ac4b556117130ddd3e867d8f07dfc24cd5",
           "files": 89
         }
       },
       "after": {
-        "commit": "328d591e4cff0f81a5820c8f68398647fe6beaaf",
+        "commit": "6f3bdcf535d2699180ac43d45dcff571572c4b18",
         "package": {
-          "sha256": "d72157aa328452450f6590fb8329dd3b5f89d56abed2cd9a162a865305a966bd",
+          "sha256": "344229379d672665d484eac62d60486225f6e6ba6dffa4f2604b205d068758b6",
           "files": 89
         }
       }
@@ -21174,6 +24253,8 @@
         "chat-tools-folded",
         "chat-tools-open",
         "chat-weekly",
+        "chat-reasoning-open",
+        "chat-group-open-family-folded",
         "chat-approval",
         "chat-stress-bottom",
         "chat-stress-top",
@@ -21483,6 +24564,36 @@
         "detail": "done=true failed=true"
       },
       {
+        "name": "reasoning open: settled trigger starts collapsed (expanded=false, body hidden) before the press",
+        "pass": true,
+        "detail": "weekly.expanded=false body=false"
+      },
+      {
+        "name": "reasoning open: press flips sg Reasoning trigger expanded false->true and reveals the thinking body",
+        "pass": true,
+        "detail": "{\"trigger\":{\"role\":\"button\",\"label\":\"思考过程\",\"expanded\":\"true\",\"testID\":\"reasoning-t_1-t_1:s0\",\"testIDOnTrigger\":true,\"panelTestID\":null},\"body\":true,\"openText\":\"推理思考·持续了8秒先看发布清单，再确认验收与剩余项。\"}"
+      },
+      {
+        "name": "reasoning open: before build also toggles expanded=false->true (old Collapsible panel keeps behavior)",
+        "pass": true,
+        "detail": "{\"trigger\":{\"role\":\"button\",\"label\":\"思考过程\",\"expanded\":\"true\",\"testID\":null,\"testIDOnTrigger\":false,\"panelTestID\":\"reasoning-t_1-t_1:s0\"},\"body\":true}"
+      },
+      {
+        "name": "reasoning open: before/after pixel pair differs",
+        "pass": true,
+        "detail": "before=625c1c635c after=dfe9eb66f2"
+      },
+      {
+        "name": "group open + family folded: group trigger expanded=true while family trigger stays expanded=false (family line visible, no tool rows)",
+        "pass": true,
+        "detail": "{\"group\":{\"role\":\"button\",\"label\":\"工具调用组\",\"expanded\":\"true\",\"testID\":\"activity-group-t_1:s0\"},\"family\":{\"role\":\"button\",\"label\":\"工具家族 探索\",\"expanded\":\"false\",\"testID\":\"tool-family-t_1:s0-explore\"},\"tools\":[]}"
+      },
+      {
+        "name": "group open + family folded: before/after pixel pair differs",
+        "pass": true,
+        "detail": "before=a5c570cc30 after=af3b91cc26"
+      },
+      {
         "name": "chat-weekly: before/after pixel pair differs",
         "pass": true,
         "detail": "before=ef8ee95ca3 after=799d288fa1"
@@ -21518,9 +24629,9 @@
         "detail": "before=true after=true role=status label=运行中"
       },
       {
-        "name": "running: elapsed copy 工作中 N 秒 kept and guide waiting row intact",
+        "name": "running: elapsed copy 工作中 N 秒 kept and guide waiting row intact (guide row is the labeled card, not the bottom TurnStatus word)",
         "pass": true,
-        "detail": "working=true guide=true"
+        "detail": "working=true guideText=true guideRow=true"
       },
       {
         "name": "streaming: indicator visible while the partial streams in both builds",
@@ -21538,9 +24649,9 @@
         "detail": "indicator=false summary=true"
       },
       {
-        "name": "tool running/done: unfinished call prints 运行中 and finished call prints 完成 in after",
+        "name": "tool running/done: unfinished transcript.load trigger prints 运行中 and finished calendar.read trigger prints 完成 (tool-row text, not the bottom TurnStatus label)",
         "pass": true,
-        "detail": "running=true done=true"
+        "detail": "runTrigger=\"transcript.load source=meeting-notes 运行中\" doneTrigger=\"calendar.read range=this-week · 180ms 完成\" beforeTriggers=[\"calendar.read range=this-week · 180ms\",\"transcript.load source=meeting-notes\"]"
       },
       {
         "name": "tool running/done: before/after pixel pair differs",
@@ -21555,7 +24666,7 @@
       {
         "name": "MCP child: before/after pixel pair differs",
         "pass": true,
-        "detail": "before=c8b1883005 after=afe597a7a2"
+        "detail": "before=688c03a5eb after=afe597a7a2"
       },
       {
         "name": "plugin child: plugin-rendered tool is visible without a second press (group defaultOpen)",
@@ -21620,7 +24731,7 @@
       {
         "name": "after matrix: light != dark in luminance and pixels for every screen/viewport",
         "pass": true,
-        "detail": "51/51 pairs"
+        "detail": "55/55 pairs"
       },
       {
         "name": "stress 1440: mounted transcript rows bounded (<= 64)",
@@ -21710,7 +24821,7 @@
       {
         "name": "before/after: every changed-transcript screen pixel-differs at 1280 dark zh",
         "pass": true,
-        "detail": "14/14"
+        "detail": "16/16"
       },
       {
         "name": "chat-empty (welcome, Slice B untouched): pixels identical",
@@ -21762,10 +24873,17 @@
         "sg Reasoning shows title (+durationLabel in a second line) — settled title is the short localized `推理`/`Reasoning` and the detail is `思考 · 持续了 N 秒` (zh) / `Thought · Ns` (en); streaming title is `正在思考`/`Thinking` with the last line as streamingDescription.",
         "Assistant header: MessageAvatar name=\"Keel\" icon=\"sparkles\" (sg spark→sparkles map, same glyph) + MessageHeader name/detail `#N` with icon=\"sparkles\"; sg MessageHeader has no height prop (layout-only style kept off sg).",
         "User BubbleContent variant=\"secondary\" (same as sg's default clear-glass secondary fill) with keel's TextView inside; no Keel paint override.",
+        "Failed tool result loses its red error tone: the old ToolRow rendered `props.call.error` in `color.danger`; pinned sg Tool/CodeBlock paints output in fixed foreground with no error-tone prop, and no sg style override is added (Owner as-is). The failed state stays marked by sg's error status icon/word (失败/Failed) and the group summary `N 个失败` — upstream ask: an `OutputBlock`/`CodeBlock` error tone prop on sg Tool (solid-ai.tsx OutputBlock already has tone=\"error\" but Tool's CodeBlock path does not expose it).",
         "sg CodeBlock has no syntax highlighting; tool input/output now render as plain monospace CodeBlocks with sg's built-in copy (label localized via copyLabel/copiedLabel).",
         "A parked conversation (approval open) leaves an unfinished tool call at sg's `running` status word (sg has no paused status); the group/family Trace status is `pending` while waiting, so no spinner shows on the fold line.",
         "Unsupported (MCP app terminal/text face) now reads catalogue title/documentUrl reactively (getters) instead of snapshot props; needed because sg Trace/Tool mount children lazily and the catalogue fetch lands after mount — same rendered text as before, pinned by App.tui.test.tsx.",
         "A11y delta: the #601 running indicator moved from a `progressbar` labelled 加载中 to sg TurnStatus `role=status` labelled 运行中; the message-markdown #601 visibility/elapsed assertions were kept, only the accessibility-node selector changed (listed in the PR)."
+      ],
+      "upstreamAsks": [
+        "sg Tool/CodeBlock: expose an error tone (or OutputBlock tone) for a failed tool result's output text — old Keel ToolRow colored `props.call.error` with color.danger; pinned sg Tool renders CodeBlock output in fixed foreground. Recorded as accepted delta; no sg style override added.",
+        "sg Tool: a paused/waiting status face (ChatView keeps an unfinished tool call at sg `running` while an approval parks the turn).",
+        "sg Reasoning: a structured title/detail split or an elapsed formatter slot so consumers can localize the duration line without omitting `duration` (Keel passes localized `durationLabel` instead of sg's English `formatDuration`).",
+        "sg Trace/Tool: accept a testID on the body/trigger pair or expose a trigger testID prop — testIDs currently land on the disclosure line only."
       ],
       "residualOwnerItems": [
         "Native macOS evidence not captured here (TUI + packed web only); Slice D owns the native pass if a target is available.",

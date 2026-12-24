@@ -3,18 +3,20 @@
 // (issue #604; change keel-ai-elements-adoption, task A.12).
 //
 // Two real packaged web builds are driven through headless Chrome over CDP:
-//   before = PR base (origin/main 8d1056988; Keel-owned transcript rows:
-//            Collapsible/Spinner/Separator/Card rows + raw Avatar header)
-//   after  = the Slice A code commit (pinned sg-v2.3.0 AI Elements:
-//            Message/MessageContent/MessageAvatar/MessageHeader/MessageFooter,
-//            BubbleGroup/Bubble/BubbleContent, Reasoning, Tool, Trace, Marker,
-//            TurnStatus rung indicator)
+//   before = PR base (origin/main 6c6506602; sg-v2.4.1 pin; Keel-owned
+//            transcript rows: Collapsible/Spinner/Separator/Card rows + raw
+//            Avatar header)
+//   after  = the Slice A code commit (same base + the Slice A diff; pinned
+//            sg-v2.4.1 AI Elements: Message/MessageContent/MessageAvatar/
+//            MessageHeader/MessageFooter, BubbleGroup/Bubble/BubbleContent,
+//            Reasoning, Tool, Trace, Marker, TurnStatus running indicator)
 //
 // Matrix: 1440/1280/1024/768/390 x light/dark x zh over fixture sessions
 // (并行工具检查, 发布准备周报, 发布审批, 1000 条消息, 空会话), plus en chrome
 // states at 1280/768 x light/dark and the remaining states (failed, running/
-// guide, streaming+settled, compact, MCP child, plugin child, reasoning open)
-// at 1280/768 x light/dark x zh.
+// guide, streaming+settled, compact, MCP child, plugin child, reasoning open
+// after a press, group open with the family still folded) at 1280/768 x
+// light/dark x zh.
 //
 // Non-vacuous assertions (DOM/text/geometry — no image interpretation: the
 // vision model in this environment receives only a text description of a
@@ -24,7 +26,9 @@
 //     role=button with accessibilityLabel, MessageAvatar/MessageHeader);
 //   - before/after press changes (group folded -> open reveals family; family
 //     -> open reveals tool rows; tool -> open reveals localized 参数/结果 +
-//     CodeBlock copy; reasoning -> open reveals body; light != dark);
+//     CodeBlock copy; reasoning trigger press flips expanded=false->true and
+//     reveals the thinking body; group open keeps the family folded until a
+//     second press; light != dark);
 //   - zh != en chrome (Done/Failed/Arguments/Copy vs 完成/失败/参数/复制);
 //   - before != after pixels (sha256 pair differs on every visual row);
 //   - 1000-message window bounded (mounted msg-* count <= 64) and no
@@ -34,7 +38,7 @@
 //   node openspec/changes/keel-ai-elements-adoption/evidence/2026-12-24-a/capture.mjs \
 //     --before /private/tmp/keel-604-builds/before/Keel \
 //     --after  /private/tmp/keel-604-builds/after/Keel \
-//     --base-commit 8d1056988 --code-commit <HEAD> --diff-base 8d1056988 \
+//     --base-commit 6c6506602 --code-commit <HEAD> --diff-base 6c6506602 \
 //     --tui-log <log from focused tui suites> \
 //     --out openspec/changes/keel-ai-elements-adoption/evidence/2026-12-24-a
 import { execFileSync, spawn } from "node:child_process";
@@ -66,7 +70,7 @@ const arg = (name, fallback) => {
 const outDir = path.resolve(REPO, arg("out", EVIDENCE_REL));
 const beforeDir = path.resolve(arg("before", "/private/tmp/keel-604-builds/before/Keel"));
 const afterDir = path.resolve(arg("after", "/private/tmp/keel-604-builds/after/Keel"));
-const baseCommitInput = arg("base-commit", "8d1056988");
+const baseCommitInput = arg("base-commit", "6c6506602");
 const baseCommit = (() => { try { return execFileSync("git", ["-C", REPO, "rev-parse", `${baseCommitInput}^{commit}`], { encoding: "utf8" }).trim(); } catch { return baseCommitInput; } })();
 const codeCommit = arg("code-commit", execFileSync("git", ["-C", REPO, "rev-parse", "HEAD"], { encoding: "utf8" }).trim());
 const codeCommitFull = (() => { try { return execFileSync("git", ["-C", REPO, "rev-parse", `${codeCommit}^{commit}`], { encoding: "utf8" }).trim(); } catch { return codeCommit; } })();
@@ -482,6 +486,9 @@ const FACTS = `(() => {
     hasDoneWord: (text.replace(/\\s+/g, "")).includes("完成") || (text.replace(/\\s+/g, "")).includes("Done"),
     hasFailedWord: (text.replace(/\\s+/g, "")).includes("失败") || (text.replace(/\\s+/g, "")).includes("Failed"),
     hasRunningWord: (text.replace(/\\s+/g, "")).includes("运行中") || (text.replace(/\\s+/g, "")).includes("Running"),
+    statusTriggers: qa('[role="button"]').filter((e) => visible(e) && /^(工具 |Tool )/.test(e.getAttribute("aria-label") || "")).map((e) => ({ label: e.getAttribute("aria-label"), testID: e.getAttribute("data-testid"), expanded: e.getAttribute("aria-expanded"), text: (e.innerText || "").replace(/\\s+/g, " ").slice(0, 120) })),
+    hasGuideRow: label("等待引导当前任务").some(visible) || label("Waiting to guide the current task").some(visible),
+    reasoningOpenText: (() => { const el = q('[data-testid^="reasoning-"]'); if (!el) return ""; const root = el.parentElement || el; return (root.innerText || "").replace(/\\s+/g, "").slice(0, 160); })(),
     hasWaitingWord: (text.replace(/\\s+/g, "")).includes("等待确认") || (text.replace(/\\s+/g, "")).includes("等待结果…"),
     hasPreparingWord: (text.replace(/\\s+/g, "")).includes("正在准备工具"),
     hasSettledOnly: (text.replace(/\\s+/g, "")).includes("复制回答") || (text.replace(/\\s+/g, "")).includes("Copyanswer"),
@@ -598,6 +605,33 @@ const SCREENS = [
     prepare: (chrome) => openSession(chrome, "发布准备周报"),
     wait: `(document.querySelector('[data-testid="conversation-list"]').innerText || '').replace(/\\s+/g, '').includes('本周发布准备已基本就绪')`,
     states: ["settled", "thinking folded", "run summary", "message footer"],
+  },
+  {
+    id: "chat-reasoning-open",
+    path: "/?fixture=1",
+    mode: "extra",
+    prepare: async (chrome) => {
+      await openSession(chrome, "发布准备周报");
+      await chrome.wait(`!!document.querySelector('[data-testid^="reasoning-"][role="button"], [data-testid^="reasoning-"] [role="button"]')`);
+      await chrome.click(`[data-testid^="reasoning-"][role="button"], [data-testid^="reasoning-"] [role="button"]`);
+      await chrome.wait(`(document.querySelector('[data-testid="conversation-list"]')?.innerText || '').replace(/\\s+/g, '').includes('先看发布清单')`);
+      await pause(300);
+    },
+    wait: `(document.querySelector('[data-testid="conversation-list"]').innerText || '').replace(/\\s+/g, '').includes('先看发布清单')`,
+    states: ["reasoning open (pressed trigger, body visible)"],
+  },
+  {
+    id: "chat-group-open-family-folded",
+    path: "/?fixture=1",
+    mode: "extra",
+    prepare: async (chrome) => {
+      await openSession(chrome, "并行工具检查");
+      await chrome.click(`[aria-label="工具调用组"]`);
+      await chrome.wait(`!!document.querySelector('[aria-label="工具家族 探索"]')`);
+      await pause(300);
+    },
+    wait: `!!document.querySelector('[aria-label="工具家族 探索"]')`,
+    states: ["tool group open", "tool family folded"],
   },
   {
     id: "chat-approval",
@@ -903,7 +937,7 @@ function renderHtml(report) {
 </style></head>
 <body>
 <h1>keel-ai-elements-adoption Slice A — before/after evidence</h1>
-<p class="muted">Change <code>keel-ai-elements-adoption</code> (#604, Slice A). Before = <code>${escapeHtml(report.baseCommit)}</code> packaged web (Keel-owned Collapsible/Spinner/Separator/Card transcript rows); after = <code>${escapeHtml(report.codeCommit)}</code> packaged web (pinned <code>sg-v2.3.0</code> AI Elements: Message*, Bubble*, Reasoning, Tool, Trace, Marker, TurnStatus). Generated ${escapeHtml(report.generatedAt)}. Vision limitation: the capture environment's vision model receives only a text description of a screenshot, so this report claims DOM/text/geometry/contrast facts, not a visual PASS.</p>
+<p class="muted">Change <code>keel-ai-elements-adoption</code> (#604, Slice A). Before = <code>${escapeHtml(report.baseCommit)}</code> packaged web (Keel-owned Collapsible/Spinner/Separator/Card transcript rows); after = <code>${escapeHtml(report.codeCommit)}</code> packaged web (pinned <code>sg-v2.4.1</code> AI Elements: Message*, Bubble*, Reasoning, Tool, Trace, Marker, TurnStatus). Generated ${escapeHtml(report.generatedAt)}. Vision limitation: the capture environment's vision model receives only a text description of a screenshot, so this report claims DOM/text/geometry/contrast facts, not a visual PASS.</p>
 <div class="cards">
   <div class="card"><span class="muted">captures</span><b>${report.captures.length}</b></div>
   <div class="card"><span class="muted">assertions failed</span><b>${failed.length}</b></div>
@@ -957,7 +991,29 @@ function buildAssertions(phases) {
     note("after: tool open exposes 3 sg CodeBlock copy buttons (input/output), before had none", aOpen.facts.copyButtonCount === 3 && (bOpen.facts.copyButtonCount ?? 0) < 3, `before=${bOpen.facts.copyButtonCount} after=${aOpen.facts.copyButtonCount}`);
     note("after: zh tool status words localized (no English Done/Failed defaults)", aOpen.facts.listFlat.includes("完成") && aOpen.facts.listFlat.includes("失败"), `done=${aOpen.facts.hasDoneWord} failed=${aOpen.facts.hasFailedWord}`);
   }
-  // 3. reasoning open state (chat-weekly unfolded via extra state? use chat-weekly + press in a dedicated capture not present; use chat-tools-open reasoning press? we did not press reasoning there. Instead chat-weekly covers folded; chatbot assertions below cover open via transcript test. Add dedicated press assertion from chat-running-guide? no.)
+  // 3. reasoning open state (dedicated chat-reasoning-open press) and
+  // group-open-with-family-folded state.
+  {
+    const bRow = pick("before", "chat-reasoning-open");
+    const aRO = pick("after", "chat-reasoning-open");
+    const aWeekly = pick("after", "chat-weekly");
+    if (!bRow || !aRO || !aWeekly) {
+      note("reasoning open: before/after captures present", false, "missing capture");
+    } else {
+      note("reasoning open: settled trigger starts collapsed (expanded=false, body hidden) before the press", aWeekly.facts.reasoningTrigger?.expanded === "false" && !aWeekly.facts.hasReasoningBody, `weekly.expanded=${aWeekly.facts.reasoningTrigger?.expanded} body=${aWeekly.facts.hasReasoningBody}`);
+      note("reasoning open: press flips sg Reasoning trigger expanded false->true and reveals the thinking body", aRO.facts.reasoningTrigger?.testIDOnTrigger === true && aRO.facts.reasoningTrigger?.role === "button" && aRO.facts.reasoningTrigger?.expanded === "true" && aRO.facts.hasReasoningBody && aRO.facts.reasoningOpenText.includes("先看发布清单"), JSON.stringify({ trigger: aRO.facts.reasoningTrigger, body: aRO.facts.hasReasoningBody, openText: aRO.facts.reasoningOpenText }));
+      note("reasoning open: before build also toggles expanded=false->true (old Collapsible panel keeps behavior)", bRow.facts.reasoningTrigger?.expanded === "true" && bRow.facts.hasReasoningBody, JSON.stringify({ trigger: bRow.facts.reasoningTrigger, body: bRow.facts.hasReasoningBody }));
+      note("reasoning open: before/after pixel pair differs", bRow.sha256 !== aRO.sha256, `before=${bRow.sha256.slice(0, 10)} after=${aRO.sha256.slice(0, 10)}`);
+    }
+    const bGo = pick("before", "chat-group-open-family-folded");
+    const aGo = pick("after", "chat-group-open-family-folded");
+    if (!bGo || !aGo) {
+      note("group open + family folded: before/after captures present", false, "missing capture");
+    } else {
+      note("group open + family folded: group trigger expanded=true while family trigger stays expanded=false (family line visible, no tool rows)", aGo.facts.groupTrigger?.expanded === "true" && aGo.facts.familyTrigger?.expanded === "false" && aGo.facts.toolRowIds.length === 0 && !aGo.facts.hasResultValue && aGo.facts.listFlat.includes("探索"), JSON.stringify({ group: aGo.facts.groupTrigger, family: aGo.facts.familyTrigger, tools: aGo.facts.toolRowIds }));
+      note("group open + family folded: before/after pixel pair differs", bGo.sha256 !== aGo.sha256, `before=${bGo.sha256.slice(0, 10)} after=${aGo.sha256.slice(0, 10)}`);
+    }
+  }
   for (const id of ["chat-weekly", "chat-approval", "chat-failed"]) {
     const b = pick("before", id);
     const a = pick("after", id);
@@ -980,7 +1036,7 @@ function buildAssertions(phases) {
   const aRun = pick("after", "chat-running-guide");
   if (bRun && aRun) {
     note("running: #601 indicator visible on both builds, sg TurnStatus label 运行中 in after", aRun.facts.hasRunningIndicator && aRun.facts.runningIndicatorRole === "status" && aRun.facts.runningIndicatorLabel === "运行中", `before=${bRun.facts.hasRunningIndicator} after=${aRun.facts.hasRunningIndicator} role=${aRun.facts.runningIndicatorRole} label=${aRun.facts.runningIndicatorLabel}`);
-    note("running: elapsed copy 工作中 N 秒 kept and guide waiting row intact", aRun.facts.listFlat.includes("工作中") && aRun.facts.hasGuideWaiting && aRun.facts.hasRunningWord, `working=${aRun.facts.listFlat.includes("工作中")} guide=${aRun.facts.hasGuideWaiting}`);
+    note("running: elapsed copy 工作中 N 秒 kept and guide waiting row intact (guide row is the labeled card, not the bottom TurnStatus word)", aRun.facts.listFlat.includes("工作中") && aRun.facts.hasGuideWaiting && aRun.facts.hasGuideRow, `working=${aRun.facts.listFlat.includes("工作中")} guideText=${aRun.facts.hasGuideWaiting} guideRow=${aRun.facts.hasGuideRow}`);
   }
   const bStream = pick("before", "chat-streaming");
   const aStream = pick("after", "chat-streaming");
@@ -996,7 +1052,10 @@ function buildAssertions(phases) {
   const aRunTools = pick("after", "chat-running-tools-open");
   const bRunTools = pick("before", "chat-running-tools-open");
   if (aRunTools && bRunTools) {
-    note("tool running/done: unfinished call prints 运行中 and finished call prints 完成 in after", aRunTools.facts.listFlat.includes("calendar.read") && aRunTools.facts.hasRunningWord && aRunTools.facts.hasDoneWord, `running=${aRunTools.facts.hasRunningWord} done=${aRunTools.facts.hasDoneWord}`);
+    const doneTrig = (aRunTools.facts.statusTriggers || []).find((t) => t.text.replace(/\s+/g, "").includes("calendar.read"));
+    const runTrig = (aRunTools.facts.statusTriggers || []).find((t) => t.text.replace(/\s+/g, "").includes("transcript.load"));
+    const bRunTrig = (bRunTools.facts.statusTriggers || []).map((t) => t.text);
+    note("tool running/done: unfinished transcript.load trigger prints 运行中 and finished calendar.read trigger prints 完成 (tool-row text, not the bottom TurnStatus label)", !!runTrig && /运行中|Running/.test(runTrig.text) && !!doneTrig && /完成|Done/.test(doneTrig.text) && !bRunTrig.some((t) => /运行中|Running/.test(t)), `runTrigger=${JSON.stringify(runTrig?.text)} doneTrigger=${JSON.stringify(doneTrig?.text)} beforeTriggers=${JSON.stringify(bRunTrig)}`);
     note("tool running/done: before/after pixel pair differs", bRunTools.sha256 !== aRunTools.sha256, `before=${bRunTools.sha256.slice(0, 10)} after=${aRunTools.sha256.slice(0, 10)}`);
   }
   // 5. MCP + plugin children.
@@ -1149,10 +1208,17 @@ async function main() {
       "sg Reasoning shows title (+durationLabel in a second line) — settled title is the short localized `推理`/`Reasoning` and the detail is `思考 · 持续了 N 秒` (zh) / `Thought · Ns` (en); streaming title is `正在思考`/`Thinking` with the last line as streamingDescription.",
       "Assistant header: MessageAvatar name=\"Keel\" icon=\"sparkles\" (sg spark→sparkles map, same glyph) + MessageHeader name/detail `#N` with icon=\"sparkles\"; sg MessageHeader has no height prop (layout-only style kept off sg).",
       "User BubbleContent variant=\"secondary\" (same as sg's default clear-glass secondary fill) with keel's TextView inside; no Keel paint override.",
+      "Failed tool result loses its red error tone: the old ToolRow rendered `props.call.error` in `color.danger`; pinned sg Tool/CodeBlock paints output in fixed foreground with no error-tone prop, and no sg style override is added (Owner as-is). The failed state stays marked by sg's error status icon/word (失败/Failed) and the group summary `N 个失败` — upstream ask: an `OutputBlock`/`CodeBlock` error tone prop on sg Tool (solid-ai.tsx OutputBlock already has tone=\"error\" but Tool's CodeBlock path does not expose it).",
       "sg CodeBlock has no syntax highlighting; tool input/output now render as plain monospace CodeBlocks with sg's built-in copy (label localized via copyLabel/copiedLabel).",
       "A parked conversation (approval open) leaves an unfinished tool call at sg's `running` status word (sg has no paused status); the group/family Trace status is `pending` while waiting, so no spinner shows on the fold line.",
       "Unsupported (MCP app terminal/text face) now reads catalogue title/documentUrl reactively (getters) instead of snapshot props; needed because sg Trace/Tool mount children lazily and the catalogue fetch lands after mount — same rendered text as before, pinned by App.tui.test.tsx.",
       "A11y delta: the #601 running indicator moved from a `progressbar` labelled 加载中 to sg TurnStatus `role=status` labelled 运行中; the message-markdown #601 visibility/elapsed assertions were kept, only the accessibility-node selector changed (listed in the PR).",
+    ],
+    upstreamAsks: [
+      "sg Tool/CodeBlock: expose an error tone (or OutputBlock tone) for a failed tool result's output text — old Keel ToolRow colored `props.call.error` with color.danger; pinned sg Tool renders CodeBlock output in fixed foreground. Recorded as accepted delta; no sg style override added.",
+      "sg Tool: a paused/waiting status face (ChatView keeps an unfinished tool call at sg `running` while an approval parks the turn).",
+      "sg Reasoning: a structured title/detail split or an elapsed formatter slot so consumers can localize the duration line without omitting `duration` (Keel passes localized `durationLabel` instead of sg's English `formatDuration`).",
+      "sg Trace/Tool: accept a testID on the body/trigger pair or expose a trigger testID prop — testIDs currently land on the disclosure line only.",
     ],
     residualOwnerItems: [
       "Native macOS evidence not captured here (TUI + packed web only); Slice D owns the native pass if a target is available.",
