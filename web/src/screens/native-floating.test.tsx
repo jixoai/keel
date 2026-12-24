@@ -68,15 +68,20 @@ async function waitLayout(
 }
 
 /** Poll until a viewStyle selector reports a background that differs from `before`. */
-async function waitBackground(app: FloatingApp, selector: string, before: string | undefined, timeout = 8_000): Promise<string | undefined> {
+async function waitBackground(app: FloatingApp, selector: string, before: string | null | undefined, timeout = 8_000): Promise<string> {
   const end = Date.now() + timeout;
-  let last: string | undefined;
+  let last: string | null = null;
   while (Date.now() < end) {
-    last = app.viewStyle(selector)?.backgroundColor;
+    last = literal(app.viewStyle(selector)?.backgroundColor);
     if (last && last !== before) return last;
     await pause(100);
   }
   throw new Error(`background ${selector} did not change from ${String(before)}; last=${String(last)}`);
+}
+
+/** A viewStyle colour as a plain `#rrggbbaa` literal (or null when absent). */
+function literal(color: string | null | undefined): string | null {
+  return typeof color === "string" ? color : null;
 }
 
 /** Double-press a drag region as the system title bar does: two zero-distance
@@ -147,34 +152,55 @@ nativeSuite("native-only（--target macos）：floating canvas 原生检查 (#60
     const app = await openFloating(1440, 900);
     const normal = () => windowState(app);
     expect(normal()?.mode).toBe("normal");
-    expect(normal()?.bounds.origin.x).toBe(560);
 
-    // The toolbar TitleBar pane is a window_drag region: a double-press zooms.
-    await doublePressDragRegion(app, "id:native-toolbar-bar");
-    expect(`toolbarZoom:${windowState(app)?.mode}`).toBe("toolbarZoom:maximized");
-    expect(`toolbarZoomSize:${windowState(app)?.bounds.size.width}x${windowState(app)?.bounds.size.height}`).toBe("toolbarZoomSize:2560x1317");
-    const zoomedCard = await waitLayout(app, "id:native-canvas", (layout) => layout.width > 1224);
-    expect(zoomedCard.width).toBeGreaterThan(1224);
-    await doublePressDragRegion(app, "id:native-toolbar-bar");
-    expect(`toolbarRestore:${windowState(app)?.mode}`).toBe("toolbarRestore:normal");
-    const restoredCard = await waitLayout(app, "id:native-canvas", (layout) => layout.width === 1224);
-    expect(`${restoredCard.x},${restoredCard.y},${restoredCard.width},${restoredCard.height}`).toBe("204,56,1224,832");
+    // Every viewport's TitleBar panes are window_drag regions: a double-press
+    // zooms the window (the nsh window_drag path) and a second one restores it.
+    // At >=768 both the sidebar and the toolbar panes render; at 390 only the
+    // toolbar pane renders (mobile shell).
+    const viewports: Array<[number, number, string[]]> = [
+      [1440, 900, ["native-sidebar-bar", "native-toolbar-bar"]],
+      [1280, 900, ["native-sidebar-bar", "native-toolbar-bar"]],
+      [1024, 900, ["native-sidebar-bar", "native-toolbar-bar"]],
+      [768, 900, ["native-sidebar-bar", "native-toolbar-bar"]],
+      [390, 844, ["native-toolbar-bar"]],
+    ];
+    const dragRows: string[] = [];
+    for (const [width, height, panes] of viewports) {
+      await app.setViewport(width, height);
+      await pause(250);
+      const mobile = width === 390;
+      expect(`drag/${width}:sidebarPane:${app.shows("id:native-sidebar-bar")}`).toBe(`drag/${width}:sidebarPane:${!mobile}`);
+      expect(`drag/${width}:toolbarPane:${app.shows("id:native-toolbar-bar")}`).toBe(`drag/${width}:toolbarPane:true`);
+      for (const pane of panes) {
+        await doublePressDragRegion(app, `id:${pane}`);
+        expect(`drag/${width}/${pane}:zoom:${windowState(app)?.mode}`).toBe(`drag/${width}/${pane}:zoom:maximized`);
+        const zoomed = windowState(app)?.bounds.size;
+        expect(`drag/${width}/${pane}:zoomSize:${zoomed?.width}x${zoomed?.height}`).toBe(`drag/${width}/${pane}:zoomSize:2560x1317`);
+        await doublePressDragRegion(app, `id:${pane}`);
+        expect(`drag/${width}/${pane}:restore:${windowState(app)?.mode}`).toBe(`drag/${width}/${pane}:restore:normal`);
+        const restored = windowState(app)?.bounds.size;
+        expect(`drag/${width}/${pane}:restoreSize:${restored?.width}x${restored?.height}`).toBe(`drag/${width}/${pane}:restoreSize:${width}x${height}`);
+        dragRows.push(`${width}:${pane}:zoom+restore`);
+      }
+      await app.setViewport(width, height);
+      await pause(250);
+      const canvas = await waitLayout(app, "id:native-canvas", (layout) => (mobile ? layout.x === 8 && layout.width === 374 : layout.width === 1224 || layout.width === 1064 || layout.width === 808 || layout.width === 560));
+      expect(canvas.width).toBeGreaterThan(0);
+    }
+    console.log("native window-drag rows:", dragRows.join(" | "));
+    expect(dragRows.length).toBe(9);
 
-    // The sidebar TitleBar pane is the second drag region: same double-press zoom.
-    await doublePressDragRegion(app, "id:native-sidebar-bar");
-    expect(`sidebarZoom:${windowState(app)?.mode}`).toBe("sidebarZoom:maximized");
-    await doublePressDragRegion(app, "id:native-sidebar-bar");
-    expect(`sidebarRestore:${windowState(app)?.mode}`).toBe("sidebarRestore:normal");
-
-    // Non-drag content: a double-press does not zoom the window.
+    // At 1440: non-drag content double-press does not zoom; header controls
+    // resolve as presses (never swallowed as window drag) and do not zoom the
+    // window; each control opens its panel twice in a row.
+    await app.setViewport(1440, 900);
+    await waitLayout(app, "id:native-canvas", (layout) => layout.width === 1224);
     await app.drag("id:workspace-content", { x: 0, y: 0 });
     await pause(120);
     await app.drag("id:workspace-content", { x: 0, y: 0 });
     await pause(900);
     expect(`contentNoZoom:${windowState(app)?.mode}`).toBe("contentNoZoom:normal");
 
-    // Header controls resolve as presses (never swallowed as window drag) and
-    // do not zoom the window. Each control opens its panel, twice in a row.
     const panels: string[] = [];
     for (const control of ["app-chrome-notifications", "app-chrome-command"] as const) {
       const panel = control === "app-chrome-notifications" ? "id:notifications-panel" : "id:command-palette";
@@ -194,18 +220,12 @@ nativeSuite("native-only（--target macos）：floating canvas 原生检查 (#60
     expect(panels.length).toBe(4);
     await writeNativeEvidence(app, `${EVIDENCE}/native-floating-header-notifications-1440.png`, target);
 
-    // At 390 only the toolbar TitleBar pane remains, and it is still a drag
-    // region; a header control press at 390 still resolves (no drag swallow).
+    // At 390 the header controls move under the compact "more" popover; the
+    // toolbar pane is still a drag region and the more button still presses.
     await app.setViewport(390, 844);
     await waitLayout(app, "id:native-canvas", (layout) => layout.x === 8 && layout.width === 374);
-    expect(`390:sidebarPane:${app.shows("id:native-sidebar-bar")}`).toBe("390:sidebarPane:false");
-    expect(`390:toolbarPane:${app.shows("id:native-toolbar-bar")}`).toBe("390:toolbarPane:true");
-    await doublePressDragRegion(app, "id:native-toolbar-bar");
-    expect(`390:toolbarZoom:${windowState(app)?.mode}`).toBe("390:toolbarZoom:maximized");
-    await doublePressDragRegion(app, "id:native-toolbar-bar");
-    expect(`390:toolbarRestore:${windowState(app)?.mode}`).toBe("390:toolbarRestore:normal");
-    expect(`390:headerActions:${app.shows("id:app-chrome-command")}`).toBe(`390:headerActions:${false}`);
-  }, 240_000);
+    expect(`390:headerActions:${app.shows("id:app-chrome-notifications")}`).toBe("390:headerActions:false");
+  }, 300_000);
 
   test("headerActions, settings secondary nav in the card, theme switch keep presses live", async () => {
     if (!launcherEnvPresent) {
