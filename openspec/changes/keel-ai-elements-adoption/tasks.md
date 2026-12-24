@@ -227,12 +227,17 @@
       132 `approval-*` tokens / 110 `id:approval-*` refs / 25 distinct selectors
       across 12 test files (the task's "~129" is not exactly reproducible);
       new `approval-model-ai-elements.tui.test.tsx` 4/4 PASS.
-- [ ] C.5 Evidence: approval state matrix (open, paused, typing-paused,
+- [x] C.5 Evidence: approval state matrix (open, paused, typing-paused,
       sensitive masked/revealed, batch partial, skipped, timeout, cancelled,
       readonly, conflict, submitting, answered receipt) × light/dark × zh/en
       × viewports; model picker states (default/empty/error/surface-switch
       confirm/current-tenant); context ring not mounted (absent, truthful);
       template `--check` PASS; gates as A.11.
+      Evidence: `openspec/changes/keel-ai-elements-adoption/evidence/2026-12-24-c/`
+      (single-phase audit, code `6a25f6a5b`: 22 states × 5 viewports × light/dark
+      × zh/en = 440 captures + 2 TUI cursor dumps, 63 assertions 0 failed,
+      UNCOVERED=0, `sourceDirtyAtCapture=[]`; `s3-evidence-template --check`
+      PASS; README/report.json/report.html/coverage.json).
 
 ## 4. Slice D — evidence, gates, native, issue #38 closure
 

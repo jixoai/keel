@@ -2,7 +2,7 @@
 
 Drafts only: the parent/owner opens any upstream issue in `jixoai/nsh-solid-glass`
 (or the Keel data layer) and links these bodies. Nothing here was filed by the
-Slice C lane. Baseline: pinned sg `sg-v2.4.2` (`8a4b6b5`), Keel `4291294cb`.
+Slice C lane. Baseline: pinned sg `sg-v2.4.2` (`8a4b6b5`), Keel `3716ee453`.
 
 **Status of the five C.2 asks at the pin:**
 

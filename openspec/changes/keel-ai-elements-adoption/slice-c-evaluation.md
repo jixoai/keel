@@ -1,7 +1,7 @@
 # Slice C evaluation — approval card, model picker, context/sources and gaps
 
 Change `keel-ai-elements-adoption` (#604, Slice C, tasks C.1–C.4). Baseline
-`origin/main` `4291294cb` (2026-12-24); pinned sg `sg-v2.4.2`
+`origin/main` `3716ee453` (2026-12-25); pinned sg `sg-v2.4.2`
 (`8a4b6b5f656f1f7121ad5060454b34cdaa5ef54d`, submodule
 `third_party/nsh-solid-glass`); NSH 0.11.0. This note is the Slice C deliverable
 C.1 (chosen over appending to `design.md` §3, which carries a one-line pointer
@@ -229,7 +229,7 @@ Candidates evaluated against the full approval protocol suite:
 
 **Result: keep ApprovalCard, BatchQuestionRow, SessionModelPicker and
 SessionStatusPane unchanged; no selector moved, no test edited, no sg AI
-component newly mounted.** Verified counts at base `4291294cb`:
+component newly mounted.** Verified counts at base `3716ee453`:
 
 - 6 approval test files (`approval-answered-layout`, `approval-answered-receipt`,
   `approval-batch.tui`, `approval-layout`, `approval-prompt.tui`,
@@ -240,12 +240,12 @@ component newly mounted.** Verified counts at base `4291294cb`:
   `headless` log binding).
 - All tracked test files that mention `approval-`: 12 files, **132**
   `approval-*` tokens, **110** `id:approval-*` selector occurrences, **25**
-  distinct selector literals (plus 1 `approval-sensitive-harness` harness root
-  and 2 templated option ids that expand to concrete ids). The task text's
-  "~129 approval selector assertions" is not exactly reproducible at this
-  base; the nearest measurement is 132 `approval-*` tokens / 110
-  `id:approval-*` references / 25 distinct literals (recorded honestly rather
-  than rounded).
+  distinct selector literals (23 concrete including the
+  `approval-sensitive-harness` root, plus 2 templated option ids that expand
+  to concrete ids). The task text's "~129 approval selector assertions" is
+  not exactly reproducible at this base; the nearest measurement is 132
+  `approval-*` tokens / 110 `id:approval-*` references / 25 distinct literals
+  (recorded honestly rather than rounded).
 - All 25 distinct selectors remain addressable in the captured states: the
   Slice C TUI test (`approval-model-ai-elements.tui.test.tsx`, 4/4 PASS) pins
   the keep-unchanged decision, and the evidence matrix asserts every one of
@@ -261,7 +261,7 @@ that it is not an `AskCard` record; (3) the model picker's session/tenant/reset/
 empty/error/surface-switch states and that no sg `ModelSelector` popup
 (`role=menuitem`) is mounted; (4) no `ContextRing`/`Context` is mounted and the
 status pane shows only the summed run usage. `scripts/web-tests-shards.json`
-declares the new test in shard c (208 files: a=68, b=68, c=72; `--check` PASS).
+declares the new test in shard c (209 files: a=68, b=69, c=72; `--check` PASS).
 
 ## 5. Residuals / observations (honest, not fixed here)
 
