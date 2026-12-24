@@ -3,9 +3,12 @@
 Applies to every migrated kit component and its tests/harnesses. The B0
 snapshot below was verified against the then-pinned `sg-v1.8.1` (`312ad02`)
 its `src/sg/**` and its TUI a11y tree (no paint added). The current pin is
-**`sg-v2.3.0`** (`eaa9a674…`, additive minor on `sg-v2.2.0`:
+**`sg-v2.4.0`** (`ea1dc514…`, additive minor on `sg-v2.3.2`: AI Chat View
+public module + Preview entry, AI-elements consumer asks, lazy bar-frame fixes,
+AI a11y follow-up; theme sha unchanged; runtime nsh 0.11.0 unchanged; prior pin
+`sg-v2.3.0` `eaa9a674…`, additive minor on `sg-v2.2.0`:
 `GradientText`/`gradientTextStyle`, TitleBar height snapshot #141, a11y
-coverage; theme sha unchanged; runtime nsh 0.11.0; prior pin `sg-v2.2.0`
+coverage; prior pin `sg-v2.2.0`
 `731782b0…`, additive minor on `sg-v2.1.1`: `SmallWindow` +
 consumer components issue #135: `Item`/`ItemGroup`/`ItemSeparator`, `Listbox`,
 `Status`, `PasswordInput`, `PageHeader`, `InputGroup` inline orientation,
@@ -62,7 +65,7 @@ Keel in the bump (their selector contracts belong to the migration PR).
 6. **TUI + web parity:** a batch updates its TUI/web tests to the sg contract
    in the same PR; gallery/preview entries use sg's API.
 
-## 2. sg-v1.8.1 selector surface observed by B0 (snapshot; current pin is sg-v2.2.0)
+## 2. sg-v1.8.1 selector surface observed by B0 (snapshot; current pin is sg-v2.4.0)
 
 | Component | testID on sg? | role / accessible name | state exposed | Recommended test selector |
 |---|---|---|---|---|

@@ -3,6 +3,7 @@
 // submodule compiles, imports and reads its theme — not just that files exist.
 import { mount, Text, token, View } from "nsh";
 import {
+  AIChatView,
   AccordionPanel,
   AccordionTrigger,
   AppShell,
@@ -105,6 +106,7 @@ function SolidGlassSmoke() {
         <Text>{`gradientText=${typeof GradientText}`}</Text>
         <TurnStatus testID="turn-status" label="smoke turn" />
         <Reasoning testID="reasoning-stream" streaming title="smoke reasoning" />
+        <Text>{`aiChatView=${typeof AIChatView}`}</Text>
       </View>
     </Panel>
   );

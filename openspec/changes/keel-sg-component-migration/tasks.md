@@ -909,3 +909,32 @@ in this change. Historical entries (B0/planning snapshots on `sg-v1.8.1`/
   is green at this pin (1/1, 13.2 s) — #603's upstream blocker is resolved
   (issue stays open for MainAgent record; PR cites `Refs #603`). Not merged;
   independent review follows.
+
+- [x] X.14 `sg-v2.4.0` dependency bump (separate PR `chore/sg-v2.4.0-bump`,
+  2026-12-24, on `origin/main` `8d1056988`): pinned the released tag
+  `sg-v2.4.0` (annotated tag object
+  `772aa15de71cadc842c08b94f61c7decb0d02ea8`, `git cat-file -t` = tag → commit
+  `ea1dc514e63bfaac99f35026b5d2cea13dcdcd72`; GitHub release `Solid Glass
+  v2.4.0 — AI Chat View public module + Preview entry` published
+  2026-12-23T23:25:37Z with 3 assets) from `sg-v2.3.0` (`eaa9a674…`); upstream
+  `main` is the same commit (0 post-tag commits). Upstream 22 commits / 65
+  files (+9845/−333), no `D` rows; runtime pin nsh 0.11.0 (`02c8f4f`)
+  unchanged: 36th public module `src/sg/views/ai-chat/` barrel-exported
+  `AIChatView`/`AIChatProvider`/`useAIChat`/`createAIChat`/
+  `DEFAULT_AI_CHAT_LABELS`/`resolveAIChatLabels` + public types, Preview entry
+  `ai`/`AIChatView`, AI-elements consumer asks (`Suggestion` rows +
+  per-item `description`/`testID`, `AttachmentMedia` image `children`,
+  `MessageHeader`/`MessageFooter` `testID`), NativeShell + UnifiedShell lazy
+  bar-frame styles (#141 follow-ups), AI a11y follow-up (#33); catalog 273
+  components / 36 modules / 134 Preview / 583 tests in 62 files; contract gate
+  248 self-checks. Theme sha unchanged (`75ee5453…`); lint script unchanged;
+  no breaking/renamed export (only `SG_VERSION` value); `floatingCanvas`
+  unchanged across the delta; Keel call sites unchanged; `web/nsh.json`,
+  `web/kit/nsh.json`, both `nsh.lock` files, CI/release and app version 0.33.0
+  untouched. Version refs -> `sg-v2.4.0`: NOTICE, PRODUCT-DESIGN, README,
+  smoke `SG_VERSION=2.4.0` + `AIChatView`/provider/hook/factory/labels
+  assertions, `scripts/kit-disposition.mjs` pin wording, kit comment
+  current-pin wording, OpenSpec current-pin text; compatibility inventory
+  `design.md` §9.9.4. No component migrated; no new evidence dir (theme
+  unchanged). Held for the v0.33.0 release: merge after PR #620 is released.
+  Not merged; independent review follows.
