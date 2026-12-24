@@ -3,7 +3,17 @@
 > **Current state (2026-12-24, kept current by B0 + the `sg-v1.11.1` pin
 > bump + the `sg-v2.1.0` pin bump + the `sg-v2.1.1` patch bump + the
 > `sg-v2.2.0` minor bump + the `sg-v2.3.0` minor bump + the `sg-v2.4.0` minor
-> bump):** the `chore/sg-v2.4.0-bump` PR pins **`sg-v2.4.0`** (`772aa15d…` →
+> bump + the `sg-v2.4.1` patch bump):** the `chore/sg-v2.4.1-bump` PR pins
+> **`sg-v2.4.1`** (`c7b50fd3…` → `aa85fcdb0…`, published 2026-12-24T02:28:22Z;
+> additive patch on v2.4.0, nsh 0.11.0 unchanged: AI Chat View default
+> attachment thumbnails — `attachmentThumbnailSource` (module-only) +
+> `AIChatAttachmentCard` rendering `thumbnailUri`/image `uri` through kit
+> `AttachmentMedia variant="image"` + nsh `Image` (`objectFit: "cover"`), spinner
+> precedence, icon/onError fallback, `renderAttachment` still overrides;
+> Preview default variant thumbnail; theme sha unchanged; §9.9.5). No component
+> migrated in the bump; disposition partition unchanged (consumed=46/migrating=1/
+> retained=0/waiting=0). The prior current state below is the separate
+> `chore/sg-v2.4.0-bump` PR, which pins **`sg-v2.4.0`** (`772aa15d…` →
 > `ea1dc514…`, published 2026-12-23T23:25:37Z; additive minor on v2.3.2, nsh
 > 0.11.0 unchanged: AI Chat View 36th public module `src/sg/views/ai-chat/`
 > barrel-exported `AIChatView`/`AIChatProvider`/`useAIChat`/`createAIChat`/
@@ -11,10 +21,8 @@
 > `ai`/`AIChatView`, AI-elements consumer asks (`Suggestion` rows,
 > `AttachmentMedia` image children, `MessageHeader`/`MessageFooter` testID),
 > UnifiedShell + NativeShell lazy bar-frame styles (#141 follow-ups), AI a11y
-> follow-up (#33); theme sha unchanged; §9.9.4). No component migrated in the
-> bump; disposition partition unchanged (consumed=46/migrating=1/retained=0/
-> waiting=0). The prior current state below is the separate
-> `chore/sg-v2.3.0-bump` PR, which pins **`sg-v2.3.0`** (`053c2298…` →
+> follow-up (#33); theme sha unchanged; §9.9.4). Before that, the separate
+> `chore/sg-v2.3.0-bump` PR pins **`sg-v2.3.0`** (`053c2298…` →
 > `eaa9a674…`, published 2026-12-23T13:29:33Z; additive minor on v2.2.0 with
 > runtime pin nsh 0.11.0: `GradientText` + `gradientTextStyle`,
 > `TurnStatus`/`Reasoning` shimmer, native TitleBar height snapshot
@@ -340,8 +348,8 @@ adapter; **BW** = business layout wrapper; mapping shows Keel legacy API →
 and updates `kit-manifest`/`preview-manifest`/registry/pages coverage/tests.
 
 **Pin/dependency note (current):** the mapping rows below were written against
-`sg-v1.7.0`; **the pinned surface is `sg-v2.4.0`** (§9.9/§9.9.1/§9.9.2/§9.9.3/§9.9.4; includes
-v1.7.1/v1.7.2/v1.8.0/v1.8.1/v1.9.0/v1.10.0/v1.10.1/v1.11.0/v1.11.1/v2.0.0/v2.1.0/v2.1.1/v2.2.0/v2.3.0/v2.4.0): `Tabs`/`CardTitle`/`CardDescription`
+`sg-v1.7.0`; **the pinned surface is `sg-v2.4.1`** (§9.9/§9.9.1/§9.9.2/§9.9.3/§9.9.4/§9.9.5; includes
+v1.7.1/v1.7.2/v1.8.0/v1.8.1/v1.9.0/v1.10.0/v1.10.1/v1.11.0/v1.11.1/v2.0.0/v2.1.0/v2.1.1/v2.2.0/v2.3.0/v2.4.0/v2.4.1): `Tabs`/`CardTitle`/`CardDescription`
 `testID`s, Badge `info`, the `NativeShell` collapseSidebar label + v1.7.2
 left-nav scroll/brand-search/sidebarBlur changes, and the v1.8.0 Batch 1
 families (`Toolbar*`/`MenuBar`/`MenuButton`/`Submenu`, `DataTable`/`Tree`,
@@ -862,7 +870,7 @@ Shared/hot files and protocol:
   `toolbar` is already published (originally in upstream PR #81), so no
   duplicate family proposal is allowed; only a priority/folding/overflow
   extension may be proposed if the released family lacks it. `nav-stack` left
-  the retained list with the `sg-v1.10.1` pin (current pin: `sg-v2.4.0`)
+  the retained list with the `sg-v1.10.1` pin (current pin: `sg-v2.4.1`)
   (`NavStack`/`NavPage`/`createNavStack` exported; `PageHeader` shipped in
   `sg-v2.2.0`, not yet adopted) — register in
   `s3-b0-retained-upstream-register.md`.
@@ -874,7 +882,7 @@ Shared/hot files and protocol:
 
 ### 9.1 Recommended upstream contribution list
 
-**Current coverage status (pinned `sg-v2.4.0`, also latest released):**
+**Current coverage status (pinned `sg-v2.4.1`, also latest released):**
 `sg-v1.8.0` released `Toolbar`/`DataTable`/`Scrollbar`/`Drawer` (so
 `toolbar` is consumable, no duplicate); `sg-v1.10.0`/`sg-v1.10.1` added
 `NavStack`/`NavPage`/`createNavStack` (so `nav-stack` left the retained list
@@ -1839,6 +1847,87 @@ v0.33.0:** this PR's base is `origin/main` `8d1056988`; it is held until the
 v0.33.0 release PR completes (merge after PR #620 is tagged/released), and is
 rebased onto main after that if needed. Not merged; independent review
 follows.
+
+### 9.9.5 `sg-v2.4.1` patch bump — compatibility/visual-risk inventory (executed by `chore/sg-v2.4.1-bump`)
+
+**Pin:** `third_party/nsh-solid-glass` gitlink
+`ea1dc514e63bfaac99f35026b5d2cea13dcdcd72` (`sg-v2.4.0`, annotated tag
+`772aa15de71cadc842c08b94f61c7decb0d02ea8`) →
+**`aa85fcdb0c7fccd965fd637b6813daf62c6aa3d8`** (`sg-v2.4.1`, annotated tag
+object `c7b50fd3501798681fab14849ac1f180a8ae9bb8` — `git cat-file -t` = `tag`,
+tagger date 2026-12-24T10:27:27+08:00; peeled commit `aa85fcdb`, 2026-12-24).
+GitHub release `sg-v2.4.1` (`Solid Glass v2.4.1 — AI Chat View default
+attachment thumbnails`) published 2026-12-24T02:28:22Z with 3 assets
+(`nsh-solid-glass-web.zip` 18376723 B sha256 `1cf5a6d9…`,
+`nsh-solid-glass-macos-arm64.zip` 20418391 B sha256 `0110ce9b…`,
+`SHA256SUMS.txt` 188 B sha256 `bfbabec5…`). `git ls-remote --tags` confirms
+`sg-v2.4.1` is the latest tag; upstream `main` is at the same commit `aa85fcdb`
+(0 post-tag commits at verification) — the pin is the released tag commit
+either way, never an untagged commit.
+
+**Upstream delta `sg-v2.4.0..sg-v2.4.1`:** 4 commits, 27 files changed
+(+619/−87), **no `D` rows** (4 `A` + 23 `M`): commits `ca944c3` (docs AGENTS
+current-version), `43fef23` (feat default attachment thumbnails),
+`1d594e9` (review P3 fixes), `aa85fcd` (release sg-v2.4.1). Changed:
+`AGENTS.md`, `INTEGRATION.md`, README×12, `locales/preview-catalog.en.yml`/
+`.zh-CN.yml`, `nsh.json` (upstream version `2.4.0` → `2.4.1`),
+`src/sg/version.ts` (`SG_VERSION` `"2.4.0"` → `"2.4.1"`), `src/sg/views/ai-chat/*`
+(view, test, new fixture), `src/preview/specimens/ai.tsx`, `src/preview/README.md`,
+`scripts/check-kit-contracts.mjs`, and the archived upstream change
+`openspec/changes/archive/2026-12-24-feat-sg-ai-chat-attachment-thumbnails/*`.
+`src/sg/index.ts` is unchanged (no new barrel export): the new
+`attachmentThumbnailSource` helper is module-only (imported by
+`view.tsx`/`view.test.tsx`); `AIChatView` stays barrel-exported. `SG_VERSION`
+is the only public value change. Upstream README at the tag reports **273
+public components in 36 modules · 22 live pages · 134 Preview entries · 585
+tests in 62 files**; INTEGRATION reports contract gate **262 self-checks**
+(248 → 262, 14 attachment-thumbnail probes). Runtime pin nsh **0.11.0
+(`02c8f4f`) unchanged** in upstream `nsh.json`; Keel's `web/nsh.json`,
+`web/kit/nsh.json`, both `nsh.lock` files, CI/release `setup-nsh` and app
+version 0.33.0 are untouched by this bump.
+
+**What `sg-v2.4.1` adds (additive patch on `sg-v2.4.0`):** AI Chat View
+default attachment thumbnails — `AIChatAttachmentCard` renders `thumbnailUri`
+(any MIME) or `uri` only when `mimeType` is `image/*` (trimmed, case-insensitive)
+through kit `AttachmentMedia variant="image"` + nsh `Image` (`objectFit:
+"cover"`, 28 pt square, `<prefix>-attachment-<id>-thumb`,
+`accessible={false}`); uploading/processing keeps kit spinner precedence;
+missing URI / `Image.onError` falls back to the type icon (failed URI is
+recorded, changed URI retries); `attachmentThumbnailSource(attachment)` returns
+`{ kind: "thumb", src }` / `{ kind: "icon" }` / `{ kind: "spinner" }` (module
+only); no timers/cache/bytes in controller; `renderAttachment` override still
+wins. Preview `AIChatView` default variant now shows a data-URI thumbnail + a
+document icon attachment (`catalog.spec.aiChat.thumbnailName` en/zh-CN), and
+`compact` no longer inherits attachment parts. Upstream OpenSpec archived
+`feat-sg-ai-chat-attachment-thumbnails` (PR #150).
+
+**No breaking or renamed Keel-used export:** searched every symbol Keel imports
+through `web/src/ui/solid-glass` against the `sg-v2.4.1` barrel — all resolve;
+the only removed declaration is `SG_VERSION`'s old value. `floatingCanvas`
+unchanged across the delta; `id:native-toolbar` still resolves. **Keel impact:**
+the AIChatView default-thumbnail change is upstream-only; Keel has no
+`AIChatView` call site yet (`renderAttachment` override wins for Keel's
+`AttachmentRow` if/when adopted) — no product call-site changes and no
+component migration in this bump. Disposition partition unchanged (consumed=46,
+migrating=1, retained=0, waiting=0).
+
+**Theme / runtime:** `git diff sg-v2.4.0 sg-v2.4.1 -- theme` is empty;
+`theme/solid-glass.json` sha256 `75ee5453…` at both tags;
+`web/theme.solid-glass.json` unchanged (sha256 `e288bd5b…`);
+`theme-stock-equivalence` passes. Upstream `nsh.json` version only `2.4.0` →
+`2.4.1` plus runtime pin unchanged. `git diff sg-v2.4.0 sg-v2.4.1 --
+scripts/lint-solid-glass.mjs` is empty; `git diff sg-v2.4.0 sg-v2.4.1 --
+src/sg/index.ts` is empty.
+
+**Version refs updated to `sg-v2.4.1`:** `NOTICE`, `design/PRODUCT-DESIGN.md`,
+`web/README.md`, `web/src/ui/solid-glass.smoke.test.tsx` (`SG_VERSION=2.4.1` +
+`sgVersion=2.4.1`; existing `AIChatView`/`AIChatProvider`/`useAIChat`/
+`createAIChat`/`DEFAULT_AI_CHAT_LABELS`/`resolveAIChatLabels` assertions kept;
+no barrel assertion for module-only `attachmentThumbnailSource`),
+`scripts/kit-disposition.mjs` pin wording, kit comment current-pin wording,
+OpenSpec current-pin text. **Visual risk:** theme identical and no product
+visual source changed; no new evidence dir (no screenshot diff claimed). Not
+merged; independent review follows.
 
 ## 10. Explicit non-goals and residuals
 

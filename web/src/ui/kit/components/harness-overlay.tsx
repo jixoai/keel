@@ -41,7 +41,7 @@ const lastAction = signal("未操作");
 const dialogLines = Array.from({ length: 40 }, (_, index) => index);
 
 /** Counts its own construction: every nsh lazy children read that builds this
- * subtree runs the mount effect once. Pins the sg-v2.1.0+ (unchanged in sg-v2.1.1/v2.2.0/v2.3.0/v2.4.0) #111/#114 single
+ * subtree runs the mount effect once. Pins the sg-v2.1.0+ (unchanged in sg-v2.1.1/v2.2.0/v2.3.0/v2.4.0/v2.4.1) #111/#114 single
  * construction (one per open, one more per reopen). */
 function MountCounter(props: { counter: Signal<number>; testID: string }) {
   effect(() => {

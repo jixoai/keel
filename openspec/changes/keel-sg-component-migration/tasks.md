@@ -938,3 +938,33 @@ in this change. Historical entries (B0/planning snapshots on `sg-v1.8.1`/
   `design.md` §9.9.4. No component migrated; no new evidence dir (theme
   unchanged). Held for the v0.33.0 release: merge after PR #620 is released.
   Not merged; independent review follows.
+
+- [x] X.15 `sg-v2.4.1` dependency bump (separate PR `chore/sg-v2.4.1-bump`,
+  2026-12-24, on `origin/main` `f29168067`): pinned the released tag
+  `sg-v2.4.1` (annotated tag object
+  `c7b50fd3501798681fab14849ac1f180a8ae9bb8`, `git cat-file -t` = tag → commit
+  `aa85fcdb0c7fccd965fd637b6813daf62c6aa3d8`; GitHub release `Solid Glass
+  v2.4.1 — AI Chat View default attachment thumbnails` published
+  2026-12-24T02:28:22Z with 3 assets) from `sg-v2.4.0` (`ea1dc514…`); upstream
+  `main` is the same commit (0 post-tag commits). Upstream 4 commits / 27
+  files (+619/−87), no `D` rows; runtime pin nsh 0.11.0 (`02c8f4f`) unchanged:
+  AI Chat View default attachment thumbnails (`AIChatAttachmentCard` renders
+  `thumbnailUri` / image-mime `uri` through kit `AttachmentMedia variant="image"`
+  + nsh `Image`, cover 28pt, uploading spinner precedence, missing
+  URI/`onError` icon fallback, `renderAttachment` still overrides;
+  `attachmentThumbnailSource` module-only helper, no barrel change); Preview
+  default variant now shows a thumbnail attachment; upstream OpenSpec archived
+  `feat-sg-ai-chat-attachment-thumbnails`. Catalog 273 components / 36 modules
+  / 134 Preview / 585 tests in 62 files; contract gate 262 self-checks. Theme
+  sha unchanged (`75ee5453…`); lint script unchanged; `src/sg/index.ts`
+  unchanged; no breaking/renamed export (only `SG_VERSION` value);
+  `floatingCanvas` unchanged across the delta; Keel has no `AIChatView` call
+  site yet (upstream-only change) — no Keel product changes; `web/nsh.json`,
+  `web/kit/nsh.json`, both `nsh.lock` files, CI/release and app version 0.33.0
+  untouched. Version refs -> `sg-v2.4.1`: NOTICE, PRODUCT-DESIGN, README,
+  smoke `SG_VERSION=2.4.1` + `sgVersion=2.4.1` (existing AIChatView assertions
+  kept; no barrel assertion for the module-only helper),
+  `scripts/kit-disposition.mjs` pin wording, kit comment current-pin wording,
+  OpenSpec current-pin text; compatibility inventory `design.md` §9.9.5. No
+  component migrated; no new evidence dir (theme unchanged). Not merged;
+  independent review follows.

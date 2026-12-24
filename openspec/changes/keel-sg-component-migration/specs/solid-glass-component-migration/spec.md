@@ -8,7 +8,7 @@ keep the retained interfaces explicit (**5 retained** historically; the
 `sg-v1.10.1` bump dropped `nav-stack`; B0's `sg-v1.8.1` snapshot had 6;
 `sg-v2.1.0`/`sg-v2.1.1` added no retained item; **`sg-v2.2.0` shipped all 5
 retained counterparts, issue #135 — migrated in the separate
-`keel-sg-retained-migration` PR #611; on the current `sg-v2.4.0` pin
+`keel-sg-retained-migration` PR #611; on the current `sg-v2.4.1` pin
 disposition is consumed=46/migrating=1/retained=0/waiting=0**; plus
 published/consumable `toolbar`), and record the upstream
 contribution path without changing upstream. Planning rows written against
@@ -38,6 +38,13 @@ entry, the AI-elements consumer asks, the NativeShell/UnifiedShell lazy
 bar-frame styles (#141), and the AI a11y follow-up (#33); theme sha unchanged,
 nsh 0.11.0 unchanged, no breaking API, no migration content change;
 disposition consumed=46/migrating=1/retained=0/waiting=0.
+The `sg-v2.4.1` additive patch bump (2026-12-24, `design.md` §9.9.5) adds AI
+Chat View default attachment thumbnails (`attachmentThumbnailSource`
+module-only; `AIChatAttachmentCard` renders `thumbnailUri`/image `uri` through
+kit `AttachmentMedia variant="image"` + nsh `Image`, uploading spinner
+precedence, icon/onError fallback; Preview default variant thumbnail); theme
+sha unchanged, nsh 0.11.0 unchanged, no breaking API, no migration content
+change; disposition consumed=46/migrating=1/retained=0/waiting=0.
 Refs #528, #485, #519.
 
 ## ADDED Requirements
@@ -47,7 +54,7 @@ Refs #528, #485, #519.
 The change MUST record the 47-component inventory as 8 already consuming sg,
 32 to migrate, 5 retained on the pinned `sg-v2.2.0`, and `toolbar`
 published/consumable. The 5 retained counterparts are available upstream on
-`sg-v2.2.0` (issue #135) and were migrated in PR #611 (current `sg-v2.4.0`
+`sg-v2.2.0` (issue #135) and were migrated in PR #611 (current `sg-v2.4.1`
 disposition: consumed=46/migrating=1/retained=0/waiting=0).
 
 #### Scenario: the 47-module split is verified

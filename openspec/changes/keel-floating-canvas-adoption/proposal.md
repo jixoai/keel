@@ -7,8 +7,10 @@
 > `INTEGRATION.md` §floating canvas at lines 414–482).
 >
 > **Pin note (2026-12-23, after `chore/sg-v2.3.0-bump`; pin note 2026-12-24,
-> after `chore/sg-v2.4.0-bump`):** the current pin is now
-> `sg-v2.4.0` (`ea1dc514…`, nsh 0.11.0 unchanged; prior pin `sg-v2.3.0`
+> after `chore/sg-v2.4.0-bump`; pin note 2026-12-24, after
+> `chore/sg-v2.4.1-bump`):** the current pin is now
+> `sg-v2.4.1` (`aa85fcdb…`, nsh 0.11.0 unchanged; prior pin `sg-v2.4.0`
+> (`ea1dc514…`, nsh 0.11.0 unchanged) and `sg-v2.3.0`
 > (`eaa9a674…`) + nsh 0.11.0); `floatingCanvas` is unchanged on that
 > surface, and the baseline anchors below remain against `4b2d5efc` / `sg-v2.2.0`.
 >
