@@ -201,7 +201,28 @@ independent review gives MERGE.
 
 ## B2. Queue store decoupling and query/navigation runtime
 
-- [ ] B2.1 `web/src/screens/board/queue.tsx`: `applyBoardQuery` enforces
+> **Slice B2 status (PR opened, not merged):** B2.1–B2.5 implemented in
+> `web/src/screens/board/{queue.tsx,surface.tsx,state.ts,runtime.ts,sync.tsx,automation.tsx}`,
+> `web/src/data/board.ts`, the new `web/src/screens/board/runtime.test.ts`
+> (registered in `scripts/web-tests-shards.json`, a 68/b 67/c 70 = 205 files)
+> and the embed tests `board-view.store.test.tsx` / `board-view.smoke.tui.test.tsx`
+> / `board-view.smoke.harness.tsx`; `board.test.ts` setActiveChannel now
+> asserts the data layer leaves `store.routeSearch()` untouched. Gates: `cd web
+> && nsh check` clean; `board.tui.test.tsx` 45/45 (`--target tui`),
+> `board.i18n.test.tsx` 5/5, `board.web.test.tsx` 14/15 (pre-existing
+> “390 claimed 任务折叠以下” clip, unchanged on base), `board.test.ts` 44/44,
+> `board-runtime.test.ts` + `board-transport.test.ts` + `board-view.store.test.tsx`
+> 31/31 (incl. 2 new embed cases), embed smoke 6/6, `runtime.test.ts` +
+> `filter-close` 9/9; `grep -n "store\."` on `queue.tsx`/`surface.tsx`/`task.tsx`/`sync.tsx`/
+> `automation.tsx` returns nothing (`task.tsx`'s unused store import is B3.1);
+> `work-navigation.test.tsx` 12/12 (`--target tui`; the Work→Board Project
+> link regression fixed: `resetBoardUi()` no longer clears the shared query
+> notice, so an untouched URL-applied search is never re-notified as a
+> change); `web-tests-shards --check` clean; `ui-doctrine-lint` 0 fresh
+> (baseline 587); solid-glass/kit-disposition/sg-no-style-override self-tests
+> clean; citations 1508 OK; OpenSpec strict valid; `git diff --check` clean.
+
+- [x] B2.1 `web/src/screens/board/queue.tsx`: `applyBoardQuery` enforces
   `boardViewChannel()` in the merged patch and calls only
   `boardStore.setQuery` + `boardViewQueryChange(boardSearchOf(next))`;
   filters-close restore uses `boardViewQueryChange`; workspace exits call
@@ -209,22 +230,22 @@ independent review gives MERGE.
   switcher hidden when pinned; Project control/chip/note/back gated by
   `boardViewProjectFilter()`; `BoardViewEscape` uses runtime view/navigate
   (app-only).
-- [ ] B2.2 `web/src/data/board.ts`: `setActiveChannel` stops calling
+- [x] B2.2 `web/src/data/board.ts`: `setActiveChannel` stops calling
   `store.setBoardSearch` (state + load + stream only) and `updateChannel`
   archive auto-clear stops writing the URL.
-- [ ] B2.3 `web/src/screens/board/surface.tsx`: observe `boardStore.query()`
+- [x] B2.3 `web/src/screens/board/surface.tsx`: observe `boardStore.query()`
   and notify `boardViewQueryChange` when serialized search changed (app
   runtime writes URL guarded; embed no-op/`onQueryChange`); pass runtime
   open/back/workspace/view intents to queue/task/sheets; remove remaining
   `store.*` from shared board screens; `sync.tsx`/`automation.tsx` runtime
   navigation.
-- [ ] B2.4 Tests: `web/src/screens/board/runtime.test.ts` (app mapping,
+- [x] B2.4 Tests: `web/src/screens/board/runtime.test.ts` (app mapping,
   guarded URL write, no-op when unchanged); move/substitute the
   `store.routeSearch()` assertion in `board.test.ts` (setActiveChannel test)
   to the adapter/runtime test; add embed "no route writes" and pinned-channel
   tests (clear-all/reset keep channel; `initialQuery.channel` loses); existing
   board filter/escape/project TUI tests pass.
-- [ ] B2.5 Gates: `nsh check`; focused tests; `grep -n "store\\." ` on
+- [x] B2.5 Gates: `nsh check`; focused tests; `grep -n "store\\." ` on
   `queue.tsx`/`surface.tsx`/`task.tsx`/`sync.tsx`/`automation.tsx` shows no
   direct store nav calls (only unreachable `workNavigation` app code gated by
   `boardViewProjectFilter()` in `queue.tsx`).

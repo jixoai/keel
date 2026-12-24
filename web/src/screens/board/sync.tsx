@@ -42,8 +42,8 @@ import type {
   BoardSyncLag,
   BoardSyncTargetView,
 } from "../../data/board-wire";
-import { store } from "../../data/store";
-import { PageEmpty, PageError, StateNote, isMobile, touchStyle } from "../books/common";
+import { boardViewMobile, boardViewNavigate, boardViewOpenTask } from "../../embed/board-runtime";
+import { PageEmpty, PageError, StateNote, touchStyle } from "../books/common";
 import { BoardPermission } from "./permission";
 import { syncInboxOpen, syncSwitchConfirm } from "./state";
 
@@ -130,7 +130,7 @@ function TargetRow(props: { target: BoardSyncTargetView }) {
             size="default"
             label={`#${props.target.root}`}
             accessibilityLabel={t("board.sync.openTaskA11y", { id: props.target.root ?? "" })}
-            onPress={() => store.openBoardTask(props.target.root!)}
+            onPress={() => boardViewOpenTask(props.target.root!)}
             style={touchStyle()}
           />
         </If>
@@ -446,15 +446,15 @@ function DeadLetters(props: { data: BoardSyncData }) {
             <View
               testID={`board-dead-${item().id}`}
               style={{
-                flexDirection: isMobile() ? "column" : "row",
-                alignItems: isMobile() ? "flex-start" : "center",
+                flexDirection: boardViewMobile() ? "column" : "row",
+                alignItems: boardViewMobile() ? "flex-start" : "center",
                 gap: space.sm,
                 paddingVertical: space.sm,
                 borderBottomWidth: 1,
                 borderBottomColor: color.border,
               }}
             >
-              <Text style={{ fontSize: typeScale.sm, color: color.foreground, minWidth: isMobile() ? 0 : column.filterWide, flexShrink: 1 }}>
+              <Text style={{ fontSize: typeScale.sm, color: color.foreground, minWidth: boardViewMobile() ? 0 : column.filterWide, flexShrink: 1 }}>
                 {boardEventRefLabel(item().dedupe ?? item().id)}
               </Text>
               <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground, flex: 1, minWidth: 0 }}>
@@ -494,8 +494,8 @@ function Failures(props: { failures: BoardSyncFailure[] }) {
             <View
               testID={`board-sync-failure-${failure().delivery}`}
               style={{
-                flexDirection: isMobile() ? "column" : "row",
-                alignItems: isMobile() ? "stretch" : "center",
+                flexDirection: boardViewMobile() ? "column" : "row",
+                alignItems: boardViewMobile() ? "stretch" : "center",
                 gap: space.sm,
                 paddingVertical: space.sm,
                 borderBottomWidth: 1,
@@ -504,7 +504,7 @@ function Failures(props: { failures: BoardSyncFailure[] }) {
             >
               <View
                 style={
-                  isMobile()
+                  boardViewMobile()
                     ? { flexDirection: "column", gap: space.xxs, minWidth: 0 }
                     : { flexDirection: "row", alignItems: "center", gap: space.sm, flex: 1, minWidth: 0 }
                 }
@@ -515,13 +515,13 @@ function Failures(props: { failures: BoardSyncFailure[] }) {
                     fontFamily: font.mono,
                     fontSize: typeScale.sm,
                     color: color.foreground,
-                    minWidth: isMobile() ? 0 : column.filter,
+                    minWidth: boardViewMobile() ? 0 : column.filter,
                     flexShrink: 1,
                   }}
                 >
                   #{failure().message}
                 </Text>
-                <Text style={{ flex: isMobile() ? undefined : 1, minWidth: 0, flexShrink: 1, fontSize: typeScale.sm, color: color.mutedForeground }}>
+                <Text style={{ flex: boardViewMobile() ? undefined : 1, minWidth: 0, flexShrink: 1, fontSize: typeScale.sm, color: color.mutedForeground }}>
                   {boardThreadRefLabel(failure().target)}
                 </Text>
                 <Text
@@ -530,7 +530,7 @@ function Failures(props: { failures: BoardSyncFailure[] }) {
                     minWidth: 0,
                     // Desktop keeps the baseline's intrinsic error width; on a
                     // phone the explanation wraps inside the card instead.
-                    flexShrink: isMobile() ? 1 : 0,
+                    flexShrink: boardViewMobile() ? 1 : 0,
                     fontSize: typeScale.sm,
                     color: color.destructive,
                   }}
@@ -538,7 +538,7 @@ function Failures(props: { failures: BoardSyncFailure[] }) {
                   {boardProviderErrorLine(failure().error)}
                 </Text>
               </View>
-              <View style={{ flexDirection: "row", justifyContent: isMobile() ? "flex-end" : "flex-start", flexShrink: 0 }}>
+              <View style={{ flexDirection: "row", justifyContent: boardViewMobile() ? "flex-end" : "flex-start", flexShrink: 0 }}>
                 <Button
                   testID={`board-sync-failure-retry-${failure().delivery}`}
                   variant="outline"
@@ -743,7 +743,7 @@ function SyncContent() {
           description={t("board.sync.disabledDescription")}
           primaryLabel={t("board.sync.backQueue")}
           buttonSize="field"
-          onPrimary={() => store.openBoard("queue")}
+          onPrimary={() => boardViewNavigate({ kind: "view", view: "queue" })}
         />
       </If>
       <If when={data() !== null}>
@@ -762,7 +762,7 @@ function SyncContent() {
             }
             primaryLabel={t("board.sync.backQueue")}
             buttonSize="field"
-            onPrimary={() => store.openBoard("queue")}
+            onPrimary={() => boardViewNavigate({ kind: "view", view: "queue" })}
           />
         </If>
         <If when={data()!.entries.length > 0 || data()!.status.keys.length > 0}>

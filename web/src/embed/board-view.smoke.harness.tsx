@@ -130,6 +130,8 @@ function Harness() {
         <KeelHarnessBoardView
           view={name === "task" || name === "task-missing" ? "task" : "queue"}
           taskId={name === "task" ? "809" : undefined}
+          channel={name === "channel" ? "work" : undefined}
+          initialQuery={name === "channel" ? { channel: "tasks/777" } : undefined}
           data={transport ? { transport } : undefined}
           onOpenTask={(id) => log(`open:${id}`)}
           onBack={() => log("back")}

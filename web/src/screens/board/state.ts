@@ -70,6 +70,23 @@ export const filterCloseQuery = signal<BoardQuery | null>(null);
  * history pop restores. The close restore only re-applies over that value, so a
  * filter the user picks right after closing is not overwritten. */
 export const filterOpenQuery = signal<BoardQuery | null>(null);
+/** The serialized queue search last delivered to the board runtime (slice B2).
+ * `applyBoardQuery` notifies synchronously and `BoardSurface` observes
+ * out-of-band `boardStore.query()` changes (a channel switch from the manage
+ * sheet, an embed's `initialQuery`); sharing the last delivered search keeps
+ * one change from firing two notifications.
+ *
+ * Deliberately NOT cleared by `resetBoardUi()`: the app route effect calls
+ * `resetBoardUi()` on a task-id route change and then applies the parsed
+ * query, and `BoardSurface`'s mount baseline writes the search it opens with.
+ * Clearing it inside a reset makes the observation see a spurious change and
+ * write the URL with the transient query — the Work→Board Project link
+ * regression (work-navigation.test.tsx). Mount only (re)baselines it. */
+let queryNotice = "";
+export const boardQueryNotice = (): string => queryNotice;
+export const setBoardQueryNotice = (search: string): void => {
+  queryNotice = search;
+};
 
 /** Close the Filters sheet while remembering the query to restore. The first
  * close wins: a second close signal from the native overlay must not overwrite

@@ -10,12 +10,14 @@
 import { mount, signal, type Component } from "nsh";
 import { afterEach, beforeEach, expect, test } from "nsh/test";
 import { boardStore } from "../data/board";
+import type { BoardQuery } from "../data/board";
 import type { FetchLike } from "../data/http";
 import { store } from "../data/store";
 import type { KeelHarnessBoardViewProps } from "./board-contract";
 import { KeelHarnessBoardView, boardViewFace } from "./board-view";
 import { boardViewResetMeasuredWidth, setBoardViewRuntime } from "./board-runtime";
 import { boardDialog, openDialog } from "../screens/board/state";
+import { applyBoardQuery } from "../screens/board/queue";
 
 const BOARD = "https://board.example";
 
@@ -134,6 +136,7 @@ interface HostState {
   channel?: string;
   initialQuery?: KeelHarnessBoardViewProps["initialQuery"];
   transport?: KeelHarnessBoardViewProps["data"];
+  queryChange?: (query: BoardQuery) => void;
 }
 
 function mountBoardView(initial: HostState) {
@@ -149,6 +152,7 @@ function mountBoardView(initial: HostState) {
         data={current().transport}
         onOpenTask={() => {}}
         onBack={() => {}}
+        onQueryChange={(query) => current().queryChange?.(query)}
       />
     );
   };
@@ -301,4 +305,85 @@ test("whoami failure fails closed and keeps phase error until retry", async () =
   expect(boardStore.phase()).toBe("idle");
   expect(failing.calls.filter((call) => call.url.includes("/v1/board/")).length).toBe(0);
   view.unmount();
+});
+
+test("pinned channel: clear-all and reset keep the pin, initialQuery.channel loses, no route writes", async () => {
+  const board = boardFetch();
+  const queries: BoardQuery[] = [];
+  const view = mountBoardView({
+    channel: "tasks/777",
+    initialQuery: { state: "all", channel: "work" },
+    transport: { transport: { baseUrl: BOARD, fetch: board.fetchImpl } },
+    queryChange: (query) => queries.push(query),
+  });
+  await waitFor(() => boardStore.phase() === "ready", "board ready");
+  await waitFor(() => boardStore.channels().length === 2, "channels loaded");
+
+  // initialQuery.channel loses to the pinned channel.
+  expect(boardStore.query().channel).toBe("tasks/777");
+  expect(boardStore.query().state).toBe("all");
+  // The mount's effective query is announced once through the host callback.
+  await waitFor(() => queries.length > 0, "query notification");
+  expect(queries[queries.length - 1]!.channel).toBe("tasks/777");
+
+  const routeBefore = store.route();
+  const viewBefore = store.routeBoardView();
+  const objectBefore = store.routeObjectId();
+  const searchBefore = store.routeSearch();
+  // Add a label filter, then clear-all and the sheet reset both pass
+  // `channel: ""`; the pin wins and the search returns to the pinned baseline.
+  applyBoardQuery({ labelKey: "bug", labelValue: "yes" });
+  await waitFor(() => queries[queries.length - 1]?.labelKey === "bug", "query notification for the label filter");
+  expect(boardStore.query().channel).toBe("tasks/777");
+  const countBefore = queries.length;
+  applyBoardQuery({ channel: "", labelKey: "", labelValue: "", owner: "", for: "all", archived: false, project: "" });
+  expect(boardStore.query().channel).toBe("tasks/777");
+  expect(boardStore.query().labelKey).toBe("");
+  await waitFor(() => queries.length > countBefore, "query notification for the cleared filter");
+  expect(queries[queries.length - 1]!.channel).toBe("tasks/777");
+  // Clearing an unchanged filter is a no-op: no duplicate notification.
+  const countAfter = queries.length;
+  applyBoardQuery({ channel: "", project: "project-1" });
+  expect(boardStore.query().channel).toBe("tasks/777");
+  expect(boardStore.query().project).toBe("");
+  await sleep(60);
+  expect(queries.length).toBe(countAfter);
+
+  // The embed writes no route and no route search, and posts no board write.
+  expect(store.route()).toBe(routeBefore);
+  expect(store.routeBoardView()).toBe(viewBefore);
+  expect(store.routeObjectId()).toBe(objectBefore);
+  expect(store.routeSearch()).toBe(searchBefore);
+  expect(board.calls.some((call) => call.method !== "GET")).toBe(false);
+
+  view.unmount();
+  await waitFor(() => store.boardTransportPhase() === "idle", "transport torn down");
+});
+
+test("boardStore query changes made outside the queue are observed and notified once", async () => {
+  const board = boardFetch();
+  const queries: BoardQuery[] = [];
+  const view = mountBoardView({
+    transport: { transport: { baseUrl: BOARD, fetch: board.fetchImpl } },
+    queryChange: (query) => queries.push(query),
+  });
+  await waitFor(() => boardStore.phase() === "ready", "board ready");
+  await waitFor(() => boardStore.channels().length === 2, "channels loaded");
+  await sleep(60);
+  const countBefore = queries.length;
+  const searchBefore = store.routeSearch();
+
+  // A data-layer change (a channel switch in the manage sheet or a task
+  // read's state) is not routed through the queue's applyBoardQuery; the
+  // shared surface observes the query signal and notifies the runtime.
+  await boardStore.setQuery({ state: "claimed", channel: "tasks/777" });
+  await waitFor(() => queries.length > countBefore, "observed query notification");
+  expect(queries[queries.length - 1]).toMatchObject({ state: "claimed", channel: "tasks/777" });
+  // One signal change produces one notification, not one per observation pass.
+  await sleep(60);
+  expect(queries.length).toBe(countBefore + 1);
+  expect(store.routeSearch()).toBe(searchBefore);
+
+  view.unmount();
+  await waitFor(() => store.boardTransportPhase() === "idle", "transport torn down");
 });

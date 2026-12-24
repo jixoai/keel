@@ -59,9 +59,16 @@ import {
   type BoardStateTab,
   type BoardTone,
 } from "../../data/board";
-import { store } from "../../data/store";
 import { can } from "../../data/permissions";
 import { workNavigation } from "../../data/work-navigation";
+import {
+  boardViewChannel,
+  boardViewNavigate,
+  boardViewProjectFilter,
+  boardViewQueryChange,
+  boardViewView,
+  boardViewWorkspace,
+} from "../../embed/board-runtime";
 import { copyText, isMobile, PageEmpty, PressRow, StateNote, touchStyle } from "../books/common";
 import {
   boardDialog,
@@ -70,12 +77,14 @@ import {
   filterEscapeBindings,
   filterOpenQuery,
   filterSheetOpen,
+  boardQueryNotice,
   newChannelOpen,
   newChannelPath,
   newTaskOpen,
   projectFilterRetry,
   queueCursor,
   requestFilterSheetClose,
+  setBoardQueryNotice,
   takeFilterCloseQuery,
   takeFilterOpenQuery,
   trackFilterEscape,
@@ -96,18 +105,34 @@ const toneVariant = (tone: BoardTone): BadgeVariant =>
               ? "default"
               : "secondary";
 
-/** Apply a query patch to both the data layer and the address bar. Opening the
+/** Deliver one serialized search to the board runtime, deduped against the
+ * last search delivered (shared with `BoardSurface`'s query observation). */
+function notifyBoardQuery(search: string): void {
+  if (search === boardQueryNotice()) return;
+  setBoardQueryNotice(search);
+  boardViewQueryChange(search);
+}
+
+/** Apply a query patch to the data layer and notify the runtime. Opening the
  * archive switches the state tab to all: archived rows are terminal history,
- * so an `open` state would hide the very rows the filter asks for. */
+ * so an `open` state would hide the very rows the filter asks for. A pinned
+ * channel (`boardViewChannel()`) is enforced through every patch, including
+ * clear-all/reset, and the embed's Project filter stays off. */
 export function applyBoardQuery(patch: Partial<BoardQuery>): void {
+  const pinned = boardViewChannel();
+  const projectFilter = boardViewProjectFilter();
   const merged = { ...boardStore.query(), ...patch };
   if (patch.archived === true && patch.state === undefined) merged.state = "all";
+  if (pinned) merged.channel = pinned;
+  if (!projectFilter) merged.project = "";
   const next = merged;
   void boardStore.setQuery({
     ...patch,
     ...(patch.archived === true && patch.state === undefined ? { state: "all" as BoardStateTab } : {}),
+    ...(pinned ? { channel: pinned } : {}),
+    ...(projectFilter ? {} : { project: "" }),
   });
-  store.setBoardSearch(boardSearchOf(next));
+  notifyBoardQuery(boardSearchOf(next));
 }
 
 function StateBadge(props: { state: string; testID?: string }) {
@@ -309,7 +334,8 @@ function FilterBar(props: { query: BoardQuery; disabled?: boolean }) {
   // and both permissions are required (project.read to name the Project,
   // board.read for the page itself). A transport without the Project reads
   // hides the control instead of offering a dead filter.
-  const projectFilterAvailable = () => can("project.read") && workNavigation.projectsAvailable();
+  const projectFilterAvailable = () =>
+    boardViewProjectFilter() && can("project.read") && workNavigation.projectsAvailable();
   const projectItems = () => {
     const items = [{ value: "", title: t("board.filter.allProjects") }];
     for (const project of workNavigation.projects()) items.push({ value: project.projectId, title: project.name });
@@ -418,7 +444,7 @@ function ActiveFilterChips(props: { query: BoardQuery }) {
   const chips = () => {
     const out: Array<{ id: string; label: string; clear: Partial<BoardQuery> }> = [];
     if (props.query.channel) out.push({ id: "channel", label: t("board.query.channel", { channel: props.query.channel }), clear: { channel: "" } });
-    if (props.query.project) {
+    if (boardViewProjectFilter() && props.query.project) {
       out.push({
         id: "project",
         label: t("board.query.project", { name: projectDisplayName(props.query.project) }),
@@ -465,7 +491,7 @@ function ActiveFilterChips(props: { query: BoardQuery }) {
             />
           )}
         </Each>
-        <If when={!!props.query.project}>
+        <If when={boardViewProjectFilter() && !!props.query.project}>
           <Button
             testID="board-project-back"
             variant="ghost"
@@ -475,7 +501,7 @@ function ActiveFilterChips(props: { query: BoardQuery }) {
             accessibilityLabel={t("board.project.backA11y", { name: projectDisplayName(props.query.project) })}
             onPress={() => {
               workNavigation.focusProject(props.query.project);
-              store.openChapter("workspace");
+              boardViewWorkspace();
             }}
             style={touchStyle()}
           />
@@ -753,7 +779,7 @@ function QueueEmpty(props: {
           buttonSize="field"
           onPrimary={props.onCreateChannel}
           secondaryLabel={t("board.queue.backWorkspace")}
-          onSecondary={() => store.openChapter("workspace")}
+          onSecondary={() => boardViewWorkspace()}
         />
       );
     }
@@ -767,7 +793,7 @@ function QueueEmpty(props: {
         buttonSize="field"
         onPrimary={() => void copyText(t("board.queue.noAccessRequest"))}
         secondaryLabel={t("board.queue.backWorkspace")}
-        onSecondary={() => store.openChapter("workspace")}
+        onSecondary={() => boardViewWorkspace()}
       />
     );
   }
@@ -788,7 +814,7 @@ function QueueEmpty(props: {
       />
     );
   }
-  if (props.query.project) {
+  if (boardViewProjectFilter() && props.query.project) {
     // The Project filter is a client-side intersection over the loaded queue.
     // The copy names that window instead of claiming the Project has no work
     // at all; load-more stays reachable while the queue has more pages.
@@ -850,7 +876,7 @@ function ProjectFilterNote() {
   const phase = () => boardStore.projectPhase();
   const clear = () => applyBoardQuery({ project: "" });
   return (
-    <If when={!!project() && phase() !== "ready"}>
+    <If when={boardViewProjectFilter() && !!project() && phase() !== "ready"}>
       <View testID="board-project-state" style={{ paddingBottom: space.sm }}>
         <If when={phase() === "loading"}>
           <StateNote testID="board-project-loading" tone="info" icon="refresh" text={t("board.project.loading")} />
@@ -917,10 +943,17 @@ export const clearFilterRestoreTimers = (): void => {
  * A no-op after the first call (the taken query is null). */
 export const finishFilterSheetClose = (): void => {
   filterSheetOpen.set(false);
-  const kept = takeFilterCloseQuery();
+  const taken = takeFilterCloseQuery();
   const opened = takeFilterOpenQuery();
   clearFilterRestoreTimers();
-  if (kept === null) return;
+  if (taken === null) return;
+  const pinned = boardViewChannel();
+  const projectFilter = boardViewProjectFilter();
+  const kept = {
+    ...taken,
+    ...(pinned ? { channel: pinned } : {}),
+    ...(projectFilter ? {} : { project: "" }),
+  };
   const want = boardSearchOf(kept);
   const reverted = opened === null ? null : boardSearchOf(opened);
   // The overlay's history pop lands at different times per host (it can arrive
@@ -933,7 +966,7 @@ export const finishFilterSheetClose = (): void => {
     if (now === want) return;
     if (reverted !== null && now !== reverted) return;
     void boardStore.setQuery(kept);
-    store.setBoardSearch(want);
+    notifyBoardQuery(want);
   };
   queueMicrotask(restore);
   for (const delay of [60, 160, 320, 640]) filterRestoreTimers.push(setTimeout(restore, delay));
@@ -947,7 +980,7 @@ export function BoardViewEscape() {
     const unbind = keymap.bind(
       "escape",
       () => {
-        if (store.routeBoardView() !== "queue") store.openBoard("queue", null, boardSearchOf(boardStore.query()));
+        if (boardViewView() !== "queue") boardViewNavigate({ kind: "view", view: "queue" });
       },
       { when: "notEditing" },
     );
@@ -1147,7 +1180,9 @@ export function BoardQueue(props: {
             }}
             style={{ flexDirection: "column", gap: space.md }}
           >
-            <ChannelSwitcher />
+            <If when={!boardViewChannel()}>
+              <ChannelSwitcher />
+            </If>
             <ActiveFilterChips query={query()} />
             <FilterBar query={query()} />
           </View>
@@ -1189,7 +1224,7 @@ export function BoardQueue(props: {
               onShowAll={() => applyBoardQuery({ state: "all" })}
               onBackProject={() => {
                 workNavigation.focusProject(query().project);
-                store.openChapter("workspace");
+                boardViewWorkspace();
               }}
             />
           }
