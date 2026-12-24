@@ -36,18 +36,21 @@ does not see skills at all:
   has `prompt`, `schedule`, `kind`, `botId` — no skill reference. A fire commits
   `rt.spec.Prompt` as the turn text (`triggers.go:1083-1096`). The v1 schedules are not
   migrated (`jixoai/fde2e-omni-v2` `pack/omni/keel.pack` `templates.schedules: []`); that
-  is the orthogonal design, not a gap. The v1 skill bodies still reference a v1-only
-  tool `cronjob_manage`, which is a migration hazard (see `design.md` §6).
+  is the orthogonal design, not a gap. The v1 skill bodies still reference v1-only tools
+  (`cronjob_manage`, `attachment_search`, `note-manager`), which are a migration hazard
+  (see `design.md` §6).
 
 The Owner's requirement: a cron task declares "use skill X"; the prompt gets the skill's
 `SKILL.md` as context **and** bash can read the skill's files, both from one registry.
 
 ## Goals
 
-1. **One skill registry.** The bash view, the prompt index and the cron task declaration
-   resolve from the same tenant skill set (skill library `active/` + the tenant's
-   configured discovery roots, deduplicated first-wins exactly like `skills.Discover`).
-   No second index, no copy of skill content in a trigger.
+1. **One skill registry.** The bash view and the prompt index resolve from the same
+   tenant skill set (skill library `active/` + the tenant's configured discovery roots,
+   deduplicated first-wins exactly like `skills.Discover`). The cron task declaration
+   resolves the **skill-library subset** of that set: deployment-root registry skills are
+   projected and prompt-indexed, but are not declarable in `TriggerSpec.skills` (400; see
+   `design.md` §4.1/§4.3). No second index, no copy of skill content in a trigger.
 2. **Bash sees skills at a fixed, read-only sandbox path** (`/skills/<name>/SKILL.md` +
    support files), with `KEEL_SKILLS_DIR=/skills` in the session env, per-tenant and
    per-exec isolated, updated on the next exec after install/update/remove.

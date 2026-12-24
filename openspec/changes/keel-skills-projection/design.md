@@ -64,8 +64,10 @@ second index.
   index advertises `visibleSkills` (`DisableModelInvocation == false`,
   `internal/host/host.go:250-258`).
 
-**Rule.** Projection, prompt index, `skills ls|view` and a cron skill declaration all read
-this same tenant skill registry. No component may build a second list of skills.
+**Rule.** Projection, prompt index and `skills ls|view` all read this same tenant skill
+registry; a cron skill declaration reads its **skill-library subset** (deployment-root
+registry skills are projected and prompt-indexed but cannot be declared; §4.1/§4.3). No
+component may build a second list of skills.
 
 ## 3. Bash visibility — recommendation
 
@@ -269,7 +271,7 @@ SessionOptions func(ctx context.Context) (SessionOptions, error)
   execution**.
 - Install / update / pin / unpin / remove through `skilllib` (or the settings page / the
   `skills manage` tool) is visible to the **next** bash execution, with no restart and no
-  refresh call. `host.RefreshSkills` (`internal/host/host.go:209-231`) already updates the
+  refresh call. `host.RefreshSkills` (`internal/host/host.go:209-227`) already updates the
   prompt on the library's `OnChange`.
 - A background job keeps the snapshot it was started with (a skill installed after the
   job starts is not seen by that job); a new execution sees it. This is deterministic and
