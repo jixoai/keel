@@ -60,7 +60,6 @@ import {
   corners,
   rowHeight,
   workshop,
-  touchTarget,
   touchTargetStyle,
 } from "../ui/kit";
 import {
@@ -74,6 +73,7 @@ import {
   MessageFooter,
   MessageHeader,
   Reasoning,
+  Suggestion,
   Tool,
   Trace,
   TurnStatus as SgTurnStatus,
@@ -2331,59 +2331,6 @@ export function GuideWaitingRow(props: { item: QueueItemView; stopping: boolean 
   );
 }
 
-export function QueuePanel(props: { queue: QueueItemView[]; onRemove?: (requestId: string) => void }) {
-  // Guides render at the stream's tail (C12); the panel keeps the queue.
-  const items = () => props.queue.filter((item) => item.delivery !== "guide");
-  return (
-    <If when={items().length > 0}>
-      <Card accessibilityLabel={t("conversation.queue.a11y")} style={{ gap: space.sm }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
-          <Icon name="clock" size={iconSize.sm} tint={color.mutedForeground} />
-          <Text style={{ fontSize: typeScale.sm, fontWeight: weight.bold, color: color.mutedForeground }}>
-            {t("conversation.queue.title", { count: items().length })}
-          </Text>
-          <Text style={{ flex: 1, minWidth: 0, fontSize: typeScale.xs, color: color.mutedForeground }}>
-            {t("conversation.queue.description")}
-          </Text>
-        </View>
-        {items().map((item, index) => (
-          <View
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              gap: space.sm,
-              minHeight: space["2xl"],
-            }}
-          >
-            <Text
-              style={{
-                width: space.xl,
-                fontSize: typeScale.xs,
-                color: color.mutedForeground,
-                fontVariant: ["tabular-nums"],
-              }}
-            >
-              {index + 1}
-            </Text>
-            <Text style={{ flex: 1, numberOfLines: 1, fontSize: typeScale.sm, color: color.foreground }}>
-              {item.text}
-            </Text>
-            <If when={!!props.onRemove}>
-              <IconButton
-                icon="x"
-                label={t("conversation.queue.remove")}
-                size="sm"
-                focusStyle={focusRingInset()}
-                onPress={() => props.onRemove?.(item.requestId)}
-              />
-            </If>
-          </View>
-        ))}
-      </Card>
-    </If>
-  );
-}
-
 export function EmptyConversation(props: {
   onSuggestion: (text: string) => void;
   suggestions?: boolean;
@@ -2392,12 +2339,13 @@ export function EmptyConversation(props: {
   title?: string;
   description?: string;
 }) {
-  // Kept reactive: a language switch re-reads the four keys without a reload
-  // (the component body runs once; every read sits in the JSX getter).
-  const suggestionTexts = (): string[] => [
-    t("welcome.suggestion1"),
-    t("welcome.suggestion2"),
-    t("welcome.suggestion3"),
+  // Kept reactive: a language switch re-reads the three suggestion keys
+  // without a reload (the component body runs once; every read sits in the
+  // JSX getter).
+  const suggestionOptions = () => [
+    { id: "suggestion-1", label: t("welcome.suggestion1"), icon: "message" as const, testID: "conversation-welcome-suggestion-1" },
+    { id: "suggestion-2", label: t("welcome.suggestion2"), icon: "message" as const, testID: "conversation-welcome-suggestion-2" },
+    { id: "suggestion-3", label: t("welcome.suggestion3"), icon: "message" as const, testID: "conversation-welcome-suggestion-3" },
   ];
   return (
     <View
@@ -2463,74 +2411,18 @@ export function EmptyConversation(props: {
         </Text>
       </View>
       {/* Suggestions only prefill the real composer; they never submit a turn.
-          One bordered group with hairline dividers keeps the three starts
-          together instead of three unowned rows floating on the canvas. */}
+          Owner #604: the rows are the pinned sg `Suggestion` as-is in its
+          `rows` layout (44 pt floor, `rowMinHeight` 56 for the welcome band) —
+          each option carries its own `testID` and its accessible name is the
+          suggestion text. The wrapper is layout-only (the reading measure). */}
       <If when={props.suggestions !== false}>
-        <View
-          style={{
-            width: "100%",
-            maxWidth: workshop.welcomeMeasure,
-            flexDirection: "column",
-            alignItems: "stretch",
-            gap: space.none,
-            borderRadius: radius.xl,
-            ...corners(),
-            borderWidth: 1,
-            borderColor: color.border,
-            backgroundColor: color.card,
-            overflow: "hidden",
-          }}
-        >
-          {suggestionTexts().map((text, index, list) => (
-            <Button
-              testID={`conversation-welcome-suggestion-${index + 1}`}
-              variant="ghost"
-              accessibilityLabel={t("welcome.suggestionA11y", { text })}
-              focusStyle={focusRingInset()}
-              style={{
-                height: rowHeight.band,
-                minHeight: rowHeight.band,
-                alignSelf: "stretch",
-                justifyContent: "flex-start",
-                paddingHorizontal: space.lg,
-                borderRadius: radius.none,
-                ...corners(),
-                borderBottomWidth: index < list.length - 1 ? 1 : 0,
-                borderBottomColor: color.border,
-              }}
-              onPress={() => props.onSuggestion(text)}
-            >
-              <View
-                accessibilityElementsHidden
-                style={{
-                  width: box.tile,
-                  height: box.tile,
-                  marginRight: space.md,
-                  borderRadius: radius.sm,
-                  ...corners(),
-                  alignItems: "center",
-                  justifyContent: "center",
-                  backgroundColor: color.brandTint,
-                }}
-              >
-                <Icon name="message" size={14} tint={color.brand} />
-              </View>
-              <Text
-                style={{
-                  flex: 1,
-                  minWidth: 0,
-                  fontSize: typeScale.base,
-                  lineHeight: Math.round(typeScale.base * lineHeight.snug),
-                  color: color.foreground,
-                  numberOfLines: 2,
-                  textOverflow: "ellipsis",
-                }}
-              >
-                {text}
-              </Text>
-              <Icon name="chevron-right" size={14} tint={color.mutedForeground} />
-            </Button>
-          ))}
+        <View style={{ width: "100%", maxWidth: workshop.welcomeMeasure }}>
+          <Suggestion
+            layout="rows"
+            rowMinHeight={rowHeight.band}
+            suggestions={suggestionOptions()}
+            onSelect={(option) => props.onSuggestion(option.label)}
+          />
         </View>
       </If>
     </View>

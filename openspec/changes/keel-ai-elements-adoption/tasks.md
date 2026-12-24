@@ -139,12 +139,15 @@
       (component present text + before/after press changes + light≠dark +
       zh≠en where chrome differs), `s3-evidence-template --check` PASS,
       `UNCOVERED=0`, `sourceDirtyAtCapture=[]`, base/codeCommit recorded.
-- [ ] A.13 Review A/B/C (security/functional/visual) from parent; P0/P1 zero;
+- [x] A.13 Review A/B/C (security/functional/visual) from parent; P0/P1 zero;
       Owner as-is cited (no sg paint overrides; layout-only wrappers listed).
+      Evidence: independent review delta MERGE on head `3a5209871`, P0/P1 zero,
+      PR CI 10/10 (run 51525934937), Owner #604 as-is cited; merged as
+      `bccd2aff3` (#627).
 
 ## 2. Slice B — composer controls, attachments, welcome suggestions
 
-- [ ] B.1 `composer.tsx`: wrap the toolbar controls row with sg
+- [x] B.1 `composer.tsx`: wrap the toolbar controls row with sg
       `ComposerFooter` + `ComposerFooterEnd` (`solid-ai.tsx:213,236`) keeping
       existing kit buttons, mode `Tabs`, hint, stop/send and their testIDs
       (`composer-surface`, `composer-input`, `composer-attach`,
@@ -153,12 +156,12 @@
       evaluated for mode select (not required if `Tabs` contract stays; record
       decision); keep RichEditor/Input, queue card, commands, completion,
       draft restore, touch targets (`conversation.web.test.tsx:476-508`).
-- [ ] B.2 Pending attachment chips (`composer.tsx:813-833`) → sg `Tag`
+- [x] B.2 Pending attachment chips (`composer.tsx:813-833`) → sg `Tag`
       (`solid-ai.tsx:1182`): icon, name, `onRemove` with localized
       `removeLabel`, testID per chip; keep `composer.attachmentsA11y` /
       `composer.attachmentA11y` / `removeAttachmentA11y` labels; no upload
       progress until a real state exists.
-- [ ] B.3 `AttachmentRow` (`attachment-row.tsx:88`) → sg `Attachment` family:
+- [x] B.3 `AttachmentRow` (`attachment-row.tsx:88`) → sg `Attachment` family:
       `Attachment` root with `state` mapping (ready→done, loading→processing,
       forbidden/error→error, terminal face stays child), `AttachmentContent` +
       `AttachmentTitle` + `AttachmentDescription` (name/size/mime),
@@ -169,19 +172,19 @@
       keep `attachment-<id>`, `attachment-state-loading/forbidden/error/
       file-forbidden`, `attachment-thumb-pending/failed`, `attachment-delivery`,
       `attachment-terminal-face` and `PluginAttachmentPreview`.
-- [ ] B.4 `EmptyConversation` (`messages.tsx:2389`): suggestion rows → sg
+- [x] B.4 `EmptyConversation` (`messages.tsx:2389`): suggestion rows → sg
       `Suggestion` (`ai.tsx:2708`) with `onSelect` prefill; resolve touch size
       (56 pt rows / 44 pt mobile floor) via layout-only wrapper or upstream
       prop, keep `conversation-welcome`, `conversation-welcome-title`,
       `conversation-welcome-suggestion-N` testIDs (wrapper if sg lacks
       per-item testID); `QueuePanel` (`messages.tsx:2336`): remove dead code
       if no caller/test depends, else record TODO.
-- [ ] B.5 Tests: `conversation-welcome.layout.test.tsx`,
+- [x] B.5 Tests: `conversation-welcome.layout.test.tsx`,
       `conversation-queue-preview.tui.test.tsx`,
       `conversation.web.test.tsx:511-540`, `composer-*`, `attachment-row`
       harness/tests, `App.tui.test.tsx:137-160`; update selectors explicitly;
       keep prefill-never-send behavior.
-- [ ] B.6 Evidence: composer/attachments/welcome states matrix (queue card +
+- [x] B.6 Evidence: composer/attachments/welcome states matrix (queue card +
       guide mode + mode tabs, attachment loading/ready/forbidden/error/
       terminal, welcome default + pressed prefill, light/dark × zh/en ×
       viewports 1440/1280/1024/768/390) with non-vacuous assertions

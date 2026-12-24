@@ -142,7 +142,9 @@ test("TUI: 空闲会话不前置投递模式；建议只预填，外观切换不
   expect(app.texts()).toContain("新会话 · 刚刚");
 
   const suggestion = "先问我几句，再帮我梳理今天的优先事项";
-  await app.press(`label:填入建议，不会发送：${suggestion}`);
+  // Owner #604: the welcome rows are sg Suggestion; their per-item testIDs keep
+  // `conversation-welcome-suggestion-N` and the accessible name is the row text.
+  await app.press("id:conversation-welcome-suggestion-1");
   await app.waitFor(`text:/${suggestion}/`);
   expect(app.value("id:composer-input")).toBe(suggestion);
   expect(app.shows("id:conversation-welcome")).toBe(true);
@@ -665,7 +667,7 @@ test("TUI: 打磨——不落裸 id/等待确认不是思考/错误横幅与重�
   // empty session by id instead of the now-ambiguous preview text.
   await app.press("id:session-row-demo-empty");
   await app.waitFor("text:从一件事开始");
-  await app.press("label:填入建议，不会发送：把这段材料整理成清晰的行动项");
+  await app.press("id:conversation-welcome-suggestion-2");
   await app.waitFor("text:/把这段材料整理成清晰的行动项/");
   expect(app.value("id:composer-input")).toBe("把这段材料整理成清晰的行动项");
   expect(app.shows("id:conversation-welcome")).toBe(true);

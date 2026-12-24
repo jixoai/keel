@@ -554,6 +554,47 @@ test("WEB: 1280 右侧状态栏打开——忙碌输入区仍显示发送按钮�
   expect(bottom(send!)).toBeLessThanOrEqual(bottom(composer!) + 1);
 }, 120_000);
 
+test("WEB: 768 忙碌输入区单行工具栏——模式标签不换行，壳高不增", async () => {
+  const view = await open("../../App.tsx", {
+    locale: "zh-CN",
+    localeSettings: { languages: ["zh-CN"] },
+    width: 768,
+    height: 900,
+    host: { params: { fixture: true } },
+  });
+  if (!(await browserTarget(view))) return;
+  await openSession(view, "会议纪要整理");
+  await view.waitFor("id:composer-stop", { timeout: 30_000 });
+  await view.wait(400);
+  const composer = view.layout("id:composer-surface");
+  const footer = view.layout("id:composer-footer");
+  const attach = view.layout("id:composer-attach");
+  const mode = view.layout("id:composer-mode");
+  const stop = view.layout("id:composer-stop");
+  const send = view.layout("id:composer-send");
+  expect(composer).toBeDefined();
+  expect(footer).toBeDefined();
+  expect(attach).toBeDefined();
+  expect(mode).toBeDefined();
+  expect(stop).toBeDefined();
+  expect(send).toBeDefined();
+  // One toolbar row: sg ComposerFooter stays a single band (36 px, not the
+  // wrapped 72 px two-row case) and every control shares its vertical band.
+  expect(footer!.height).toBeLessThanOrEqual(40);
+  for (const box of [attach!, mode!, stop!, send!]) {
+    expect(box.y).toBeGreaterThanOrEqual(footer!.y - 1);
+    expect(bottom(box)).toBeLessThanOrEqual(bottom(footer!) + 1);
+  }
+  // The narrow single-row contract keeps Stop and Send on that one row inside
+  // the writing surface, and the shell does not grow a third line (108 px:
+  // 12+12 padding, 26 placeholder, 10 gap, 36 footer + gaps; the old Keel
+  // toolbar was 104 px, a wrapped two-row footer was 144 px).
+  expect(composer!.height).toBeLessThanOrEqual(112);
+  expect(send!.clipped).toBe(false);
+  expect(right(send!)).toBeLessThanOrEqual(right(composer!) + 1);
+  expect(bottom(send!)).toBeLessThanOrEqual(bottom(composer!) + 1);
+}, 120_000);
+
 test("WEB: 390 欢迎/输入区共用 20px gutter，项目 chip 满足 44px 触控", async () => {
   const view = await open("../../App.tsx", {
     locale: "zh-CN",

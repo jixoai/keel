@@ -52,7 +52,6 @@ import {
   IconButton,
   Kbd,
   lineHeight,
-  radius,
   rowHeight,
   box,
   space,
@@ -60,9 +59,9 @@ import {
   Tooltip,
   typeScale,
   weight,
-  touchTarget,
   touchTargetStyle,
 } from "../ui/kit";
+import { ComposerFooter, ComposerFooterEnd, Tag } from "../ui/solid-glass";
 
 import {
   buildLearnInstruction,
@@ -154,8 +153,11 @@ const oneLine = () => Math.round(typeScale.base * lineHeight.relaxed) + space.xs
 const fieldCeiling = () => oneLine() * 5;
 
 /** A chip is one line: a longer name is ellipsised, and the full name stays
- * reachable through the chip's and the remove button's accessibility labels. */
-const CHIP_NAME_MAX = 28;
+ * reachable through the chip's and the remove button's accessibility labels.
+ * The cap also keeps the sg `Tag`'s remove control inside its fixed 176 pt
+ * max width (icon + label + remove), so a long file name never clips the
+ * remove action out of reach. */
+const CHIP_NAME_MAX = 16;
 const chipName = (name: string) =>
   name.length > CHIP_NAME_MAX ? `${name.slice(0, CHIP_NAME_MAX - 1)}…` : name;
 
@@ -336,17 +338,15 @@ export function Composer(props: {
   // toolbar is noise. Keep the hint only for a host-supplied placeholder that
   // does not carry the delivery fact itself.
   const showHint = () => !props.compact && (composerWidth() === 0 || composerWidth() >= 460) && !!options().placeholder;
-  /** A narrow composer (the right status pane open at 1280, or a phone while
-   * a run is active) keeps one action row: the mode tabs go icon-only so Stop
-   * and Send stay inside the writing surface without a third line. */
+  /** A narrow composer (the right status pane open at 1280/1440, or a 768
+   * column while a run is active) keeps ONE action row: the mode tabs are the
+   * pinned sg `Tabs` as-is with their labels and no extra icon (sg Tabs always
+   * renders the label; the old "icon-only" narrow mode added a 14 pt icon per
+   * tab and no longer fits inside sg `ComposerFooter`'s 10/9 pt padding +
+   * 4 pt gap — removing the icon keeps the row on one line at 768, asserted
+   * by conversation.web.test.tsx at 768 and the 1280 side-pane case).
+   * `stackedToolbar` still drives Stop's icon-only size. */
   const stackedToolbar = () => busy() && composerWidth() > 0 && composerWidth() < 420;
-  /** Inside the one-row narrow toolbar the mode labels stay when they fit; the
-   * status pane's ~285px column only has room for icons. */
-  const iconOnlyModes = () => stackedToolbar() && composerWidth() < 320;
-  const compactTabStyle = () =>
-    stackedToolbar()
-      ? { ...(touchLayout() ? { minWidth: touchTarget, minHeight: touchTarget } : {}), paddingHorizontal: space.sm }
-      : touchTargetStyle(touchLayout());
   const fieldHeight = () => Math.min(Math.max(inputHeight(), oneLine()), fieldCeiling());
   const touchLayout = () => props.compact === true || platform.idiom === "phone";
 
@@ -810,24 +810,27 @@ export function Composer(props: {
       <If when={options().queue}>
         <QueueCard queue={view()?.queue ?? []} />
       </If>
+      {/* Owner #604: pending attachment chips are the pinned sg `Tag` as-is
+          (icon, name, `onRemove` + localized `removeLabel`); no upload progress
+          until an upload state exists. The list wrapper is layout-only: it
+          carries the group's accessible name, and each chip wrapper carries
+          Keel's per-attachment label (`Tag` has no label prop). */}
       <If when={options().attachments && attachments().length > 0}>
         <View
+          testID="composer-attachments"
           style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space.sm }}
           accessibilityLabel={t("composer.attachmentsA11y")}
         >
           {attachments().map((item, index) => (
-            <View style={{ flexDirection: "row", alignItems: "center", gap: space.xxs }}>
-              <Badge
-                variant="secondary"
+            <View accessibilityLabel={t("composer.attachmentA11y", { name: item.name })}>
+              <Tag
+                testID={`composer-attachment-${index + 1}`}
                 icon="image"
-                label={chipName(item.name)}
-                accessibilityLabel={t("composer.attachmentA11y", { name: item.name })}
-              />
-              <IconButton
-                icon="x"
-                label={t("composer.removeAttachmentA11y", { name: item.name })}
-                onPress={() => removeAttachment(index)}
-              />
+                onRemove={() => removeAttachment(index)}
+                removeLabel={t("composer.removeAttachmentA11y", { name: item.name })}
+              >
+                {chipName(item.name)}
+              </Tag>
             </View>
           ))}
         </View>
@@ -1013,7 +1016,11 @@ export function Composer(props: {
             </If>
           </View>
         </If>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
+        {/* Owner #604: the toolbar row is the pinned sg `ComposerFooter` as-is
+            with `ComposerFooterEnd` for the trailing cluster; the controls
+            inside stay kit Buttons/Tabs and their `composer-*` testIDs. The
+            inner Views are layout-only wrappers (row/nowrap/flex-end). */}
+        <ComposerFooter testID="composer-footer">
           <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "nowrap", flexShrink: 0 }}>
           <If when={options().attachments}>
             {/* A terminal draws no icon-only action: the same attach action
@@ -1052,7 +1059,6 @@ export function Composer(props: {
                   ? [{
                       id: "queue",
                       label: t("composer.mode.queue"),
-                      icon: iconOnlyModes() ? ("clock" as const) : undefined,
                       testID: "composer-mode-queue",
                     }]
                   : []),
@@ -1060,7 +1066,6 @@ export function Composer(props: {
                   ? [{
                       id: "guide",
                       label: t("composer.mode.guide"),
-                      icon: iconOnlyModes() ? ("external" as const) : undefined,
                       disabled: !busy(),
                       testID: "composer-mode-guide",
                     }]
@@ -1069,6 +1074,7 @@ export function Composer(props: {
             />
           </If>
           </View>
+          <ComposerFooterEnd testID="composer-footer-end">
           <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, justifyContent: "flex-end", flex: 1, minWidth: 0 }}>
           <If when={showHint() && busy()}>
             <Text
@@ -1144,7 +1150,8 @@ export function Composer(props: {
             </If>
           </If>
           </View>
-        </View>
+          </ComposerFooterEnd>
+        </ComposerFooter>
       </ComposerSurface>
     </View>
   );

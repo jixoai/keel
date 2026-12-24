@@ -51,4 +51,18 @@ test("TUI: the running-session queue preview presents the pending cards", async 
     expect(box!.hidden).toBe(false);
     expect(box!.clipped).toBe(false);
   }
+  // Owner #604: the toolbar row is sg ComposerFooter/ComposerFooterEnd with
+  // the mode Tabs inside; switching Guide flips the selected tab and back to
+  // Queue restores it (the delivery control stays functional).
+  expect(app.shows("id:composer-footer")).toBe(true);
+  expect(app.shows("id:composer-footer-end")).toBe(true);
+  expect(app.shows("id:composer-mode-queue")).toBe(true);
+  expect(app.shows("id:composer-mode-guide")).toBe(true);
+  expect(app.accessibility("id:composer-mode-queue")?.selected).toBe(true);
+  await app.press("id:composer-mode-guide");
+  await app.waitUntil(() => app.accessibility("id:composer-mode-guide")?.selected === true, { timeout: 5000 });
+  expect(app.accessibility("id:composer-mode-queue")?.selected).toBe(false);
+  await app.press("id:composer-mode-queue");
+  await app.waitUntil(() => app.accessibility("id:composer-mode-queue")?.selected === true, { timeout: 5000 });
+  expect(app.accessibility("id:composer-mode-guide")?.selected).toBe(false);
 });
