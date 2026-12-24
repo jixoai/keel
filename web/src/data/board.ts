@@ -2282,18 +2282,19 @@ class BoardStoreImpl {
     return this.channels().filter((channel) => channel.path === include || !this.channelArchived(channel.path));
   }
 
-  /** The active channel is the queue's channel filter; one source (the route
-   * search owns it), so the header, the filter bar and the switcher agree. */
+  /** The active channel is the queue's channel filter; one source (the query
+   * state), so the header, the filter bar and the switcher agree. */
   activeChannel(): string {
     return this.query().channel;
   }
 
   async setActiveChannel(path: string): Promise<void> {
-    // Write the address synchronously with the state, before any read. The
-    // management sheet closes in the same turn as this call; awaiting the
-    // queue first let NSH's sheet-close history step run before the address
-    // existed, so a switch from the sheet left the old URL (review P1-B).
-    store.setBoardSearch(boardSearchOf(this.applyQuery({ channel: path })));
+    // State + read + stream only (change keel-embeddable-board-view, slice B2).
+    // The address is written by the board surface's query observation (via
+    // the runtime), never by the data layer: an embedded view must not touch
+    // the host's route, and the app's runtime still writes the URL when the
+    // serialized search differs.
+    this.applyQuery({ channel: path });
     await this.loadQueue(true);
     this.connectStream();
   }
@@ -2355,7 +2356,8 @@ class BoardStoreImpl {
       this.replaceChannelAdmin(updated);
       if (input.archived === true && this.activeChannel() === updated.path) {
         // An archived channel is not an active choice; clear the queue filter
-        // so the header does not keep offering it.
+        // so the header does not keep offering it. `setActiveChannel` no
+        // longer writes the URL; the surface's query observation does.
         await this.setActiveChannel("");
       }
       this.flash(input.archived === true ? t("board.notice.channelArchived", { path: updated.path }) : input.archived === false ? t("board.notice.channelRestored", { path: updated.path }) : t("board.notice.channelUpdated", { path: updated.path }));

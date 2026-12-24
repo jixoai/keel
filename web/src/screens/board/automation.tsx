@@ -31,8 +31,8 @@ import {
   boardWatcherActionLabel,
 } from "../../data/board";
 import type { BoardScheduleView, BoardWatcherView } from "../../data/board-wire";
-import { store } from "../../data/store";
-import { PageEmpty, PageError, StateNote, isMobile, touchStyle } from "../books/common";
+import { boardViewMobile } from "../../embed/board-runtime";
+import { PageEmpty, PageError, StateNote, touchStyle } from "../books/common";
 import { BoardPermission } from "./permission";
 import {
   newScheduleChannel,
@@ -108,8 +108,8 @@ function WatcherRow(props: { watcher: BoardWatcherView }) {
     <View
       testID={`board-watcher-${props.watcher.id}`}
       style={{
-        flexDirection: isMobile() ? "column" : "row",
-        alignItems: isMobile() ? "flex-start" : "center",
+        flexDirection: boardViewMobile() ? "column" : "row",
+        alignItems: boardViewMobile() ? "flex-start" : "center",
         gap: space.md,
         paddingVertical: space.md,
         borderBottomWidth: 1,
@@ -192,8 +192,8 @@ function ScheduleRow(props: { schedule: BoardScheduleView }) {
     <View
       testID={`board-schedule-${props.schedule.id}`}
       style={{
-        flexDirection: isMobile() ? "column" : "row",
-        alignItems: isMobile() ? "flex-start" : "center",
+        flexDirection: boardViewMobile() ? "column" : "row",
+        alignItems: boardViewMobile() ? "flex-start" : "center",
         gap: space.md,
         paddingVertical: space.md,
         borderBottomWidth: 1,
@@ -367,7 +367,7 @@ function NewWatcherSheet() {
     <Sheet
       testID="board-watcher-create-sheet"
       open={newWatcherOpen()}
-      side={isMobile() ? "bottom" : "right"}
+      side={boardViewMobile() ? "bottom" : "right"}
       title={t("board.auto.newWatcher.title")}
       description={t("board.auto.newWatcher.description")}
       onOpenChange={(open) => !open && newWatcherOpen.set(false)}
@@ -452,7 +452,7 @@ function NewScheduleSheet() {
     <Sheet
       testID="board-schedule-create-sheet"
       open={newScheduleOpen()}
-      side={isMobile() ? "bottom" : "right"}
+      side={boardViewMobile() ? "bottom" : "right"}
       title={t("board.auto.newSchedule.title")}
       description={t("board.auto.newSchedule.description")}
       onOpenChange={(open) => !open && newScheduleOpen.set(false)}

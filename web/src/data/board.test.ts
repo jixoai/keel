@@ -637,12 +637,15 @@ test("board store：频道管理加载、切换、改名、归档与所有者 (i
     expect(boardStore.channelAdmin().some((channel) => channel.path === "work")).toBe(true);
     expect(boardStore.canManageChannels()).toBe(true);
 
+    // Slice B2: the data layer owns state + read + stream only. The address is
+    // written by the board runtime's query notification (`runtime.test.ts`
+    // pins the guarded app URL write), so the app's route search is untouched
+    // here and an embedded view never writes the host's route.
+    const routeBefore = store.routeSearch();
     await boardStore.setActiveChannel("work/production");
     expect(boardStore.activeChannel()).toBe("work/production");
     expect(boardStore.query().channel).toBe("work/production");
-    // The route search is the single navigation truth: the URL now carries the
-    // channel and a reload restores it (review P1-B).
-    expect(store.routeSearch()).toContain("channel=work%2Fproduction");
+    expect(store.routeSearch()).toBe(routeBefore);
 
     expect(await boardStore.updateChannel({ path: "work", displayName: "工作台" })).toBe(true);
     expect(boardStore.channelLabel("work")).toBe("工作台");
@@ -669,6 +672,13 @@ test("board store：频道管理加载、切换、改名、归档与所有者 (i
     expect(after?.owners.length).toBe(existing.size + 1);
     expect(await boardStore.updateChannelOwner("work", candidate!, "remove")).toBe(true);
     expect(boardStore.channelAdmin().find((channel) => channel.path === "work")?.owners.length).toBe(existing.size);
+
+    // Archiving the active channel clears the queue filter in state only; the
+    // address write belongs to the runtime's query notification (slice B2).
+    await boardStore.setActiveChannel("work");
+    expect(await boardStore.updateChannel({ path: "work", archived: true })).toBe(true);
+    expect(boardStore.activeChannel()).toBe("");
+    expect(store.routeSearch()).toBe(routeBefore);
   } finally {
     boardStore.reset();
     store.setBoardTransport(null);

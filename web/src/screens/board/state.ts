@@ -70,6 +70,20 @@ export const filterCloseQuery = signal<BoardQuery | null>(null);
  * history pop restores. The close restore only re-applies over that value, so a
  * filter the user picks right after closing is not overwritten. */
 export const filterOpenQuery = signal<BoardQuery | null>(null);
+/** The serialized queue search last delivered to the board runtime (slice B2).
+ * `applyBoardQuery` notifies synchronously and `BoardSurface` observes
+ * out-of-band `boardStore.query()` changes (a channel switch from the manage
+ * sheet, an embed's `initialQuery`); sharing the last delivered search keeps
+ * one change from firing two notifications. Module-level like the rest of the
+ * board UI state and cleared by `resetBoardUi()`. */
+let queryNotice = "";
+export const boardQueryNotice = (): string => queryNotice;
+export const setBoardQueryNotice = (search: string): void => {
+  queryNotice = search;
+};
+export const resetBoardQueryNotice = (): void => {
+  queryNotice = "";
+};
 
 /** Close the Filters sheet while remembering the query to restore. The first
  * close wins: a second close signal from the native overlay must not overwrite
@@ -152,6 +166,7 @@ export function resetBoardUi(): void {
   newScheduleEvery.set(3600);
   filterSheetOpen.set(false);
   filterCloseQuery.set(null);
+  resetBoardQueryNotice();
   projectFilterRetry.set(0);
   shortcutHelpOpen.set(false);
   moreSheetOpen.set(false);

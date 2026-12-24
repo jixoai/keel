@@ -69,3 +69,15 @@ test("TUI: board-view whoami 失败——显示 error 面与重试", async () =>
   expect(app.shows("id:board-view-error-retry")).toBe(true);
   expect(app.shows("id:board-queue")).toBe(false);
 });
+
+test("TUI: board-view 频道固定——隐藏频道切换器，固定频道压过 initialQuery.channel", async () => {
+  const app = await harness("channel");
+  await app.waitFor("id:board-row-809", { timeout: 20_000 });
+  await app.press("id:board-filter-open");
+  await app.waitFor("id:board-filter-sheet-body", { timeout: 20_000 });
+  // The switcher is hidden when the host pins a channel; initialQuery.channel
+  // never replaces the pin (the queue read still carries channel=work).
+  expect(app.shows("id:board-channel-switcher")).toBe(false);
+  expect(app.shows("id:board-filter-channel")).toBe(false);
+  expect(app.shows("id:board-filter-label")).toBe(true);
+});

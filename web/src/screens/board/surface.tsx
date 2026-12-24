@@ -31,6 +31,7 @@ import { Badge,
 import {
   boardClock,
   boardFailureCopy,
+  boardSearchOf,
   boardStore,
   newTaskChannelSelectable,
   normalizeNewTaskChannel,
@@ -53,6 +54,7 @@ import {
   boardViewMobile,
   boardViewNavigate,
   boardViewOpenTask,
+  boardViewQueryChange,
   boardViewReadOnly,
   boardViewSetMeasuredWidth,
   boardViewSlot,
@@ -67,7 +69,9 @@ import { BoardSyncStatus } from "./sync";
 import { BoardAutomation } from "./automation";
 import {
   boardDialog,
+  boardQueryNotice,
   filterSheetOpen,
+  setBoardQueryNotice,
   requestFilterSheetClose,
   newTaskChannel,
   newTaskClaim,
@@ -1101,8 +1105,20 @@ function BoardSurfaceImpl(props: BoardSurfaceProps) {
   let focused = false;
   // Module-level dialog/draft state is one BoardView per engine (design §7):
   // a fresh mount and a leaving mount both start from a clean UI state.
+  // A fresh mount baselines the serialized search without notifying (the
+  // runtime never hears "changed" for the state it opens with); later query
+  // changes notify once. `applyBoardQuery` already delivered its search
+  // synchronously, so the shared dedupe keeps one notification per change.
+  const baselineSearch = boardSearchOf(boardStore.query());
   resetBoardUi();
+  setBoardQueryNotice(baselineSearch);
   cleanup(() => resetBoardUi());
+  effect(() => {
+    const search = boardSearchOf(boardStore.query());
+    if (search === boardQueryNotice()) return;
+    setBoardQueryNotice(search);
+    boardViewQueryChange(search);
+  });
   effect(() => {
     if (focused) return;
     focused = true;
