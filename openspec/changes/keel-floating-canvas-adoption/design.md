@@ -451,7 +451,7 @@ Behavior slices (see tasks):
     361 px) and `board.web.test.tsx:205`'s fixed `scroll("id:board-task-scroll",
     40)` left `copy-link` 7 px below the scroll viewport bottom (556..600 vs
     593); base `4b2d5efc` passes with nsh 0.10.1 and 0.11.0, slice 1
-    `5a7cf9c15` and head `41e55b8ae` failed on macOS, CI Linux passed by font
+    `5a7cf9c15` and pre-rebase head `41e55b8ae` failed on macOS, CI Linux passed by font
     metrics. Fixed test-only with a bounded scroll-until-unclipped loop (all
     geometry + accessibility assertions kept); `board.web.test.tsx` 15/15 on
     macOS. Earlier "pre-existing" wording was relative to `8d1056988`, which

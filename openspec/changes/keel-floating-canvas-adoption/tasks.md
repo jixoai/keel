@@ -353,14 +353,15 @@
       panel opens, card rect unchanged) and native macOS double-press zoom/restore
       per pane at all 5 viewports; #603 is closed-fixed (sg-v2.3.0, main
       `6f21411c1`, base now sg-v2.4.2) and re-checked live natively; static audit
-      `windowDrag` (twoTitleBarPanesInFloating, barFrameIsTitleBar,
+      `windowDrag` (twoTitleBarPanesInFloating, barFrameBuildsTitleBar,
       chromePointerInert, chromeLayerMountedWithFloating,
-      noKeelWindowDragOverride, headerControlsArePressButtons). Defect table records
+      noKeelWindowDragOverride, headerControlsArePressable). Defect table records
       P2-s5-01 (slice-1 390 card narrowing left a fixed 40 pt scroll 7 px short in
       `board.web.test.tsx`; test-only bounded scroll fix, verified base 4b2d5efc
-      passes with nsh 0.10.1 and 0.11.0; slice 1 `5a7cf9c15` and head `41e55b8ae`
-      failed on macOS; CI Linux passed by font metrics); no product code change.
-      `s3-evidence-template --check --base 41e55b8ae --head <head>` PASS;
+      passes with nsh 0.10.1 and 0.11.0; slice 1 `5a7cf9c15` and pre-rebase head `41e55b8ae`
+      failed on macOS; CI Linux passed by font metrics; rebased onto `75ffd9a49`
+      (the PR base) with #630's board runtime and the web suites stay 59/59); no product code change.
+      `s3-evidence-template --check --base 75ffd9a49 --head <head>` PASS;
       `UNCOVERED=0`, `sourceDirtyAtCapture=[]`.
 - [x] 5.2 Gate transcript in the slice report: `nsh check` (`web`, `web/kit`,
       `apple`), `nsh test --target tui`, `nsh test --target web` suites,
@@ -378,7 +379,7 @@
       macOS head); kit `nsh test` 75/75; solid-glass-imports, sg-no-style-override,
       kit-disposition, gen-registry --check, pages-coverage --check,
       preview-boundary (self-test + source + package = PASS), web-tests-shards
-      --check (205 files a=67/b=68/c=70) + test, lint-solid-glass web (440) + kit
+      --check (206 files a=68/b=68/c=70) + test, lint-solid-glass web (440) + kit
       (43), git diff --check, check-citations 1508; openspec validate --strict.
       No product code change in slice 5 (only test-only fix + new native test +
       shard manifest + docs + evidence).
