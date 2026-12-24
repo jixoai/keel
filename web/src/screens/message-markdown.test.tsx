@@ -62,18 +62,25 @@ test("reasoning is folded while streaming and expands after completion", async (
   const app = await harness({ scenario: "reasoning", streaming: true });
   await app.waitFor("id:reasoning-harness-turn-segment-a");
   const screen = screenOf(app);
-  // One live summary line, the body is not in the tree.
+  // One live summary line, the body is not in the tree. sg Reasoning: the
+  // title is the localized streaming word; the live last line is the detail.
   expect(screen).toContain("正在思考");
   expect(screen).not.toContain("先检查发布清单");
   // Expanding the first segment shows its body; the second stays folded.
-  await app.press("text:/正在思考/");
+  // (sg Reasoning puts testID on its disclosure line; the summary text is
+  // inside the line, the settled duration detail is below it.)
+  await app.press("id:reasoning-harness-turn-segment-a");
   await app.waitFor("text:/先检查发布清单/");
   expect(screenOf(app)).not.toContain("第二段思考");
-  // The second segment expands independently.
-  await app.press("text:/思考 · 持续了 2 秒/");
+  // The settled segment carries its own localized title + duration detail
+  // (`conversation.thinking.title` / `.settled`), not sg's English duration.
+  expect(screenOf(app)).toContain("推理");
+  expect(screenOf(app)).toContain("思考 · 持续了 2 秒");
+  // The second segment expands independently, pressed on its own line.
+  await app.press("id:reasoning-harness-turn-segment-b");
   await app.waitFor("text:/第二段思考/");
   // Collapsing the first leaves the second open: keys are per segment.
-  await app.press("text:/正在思考/");
+  await app.press("id:reasoning-harness-turn-segment-a");
   await app.waitFor("text:/先检查发布清单/", { state: "gone" });
   await app.waitFor("text:/第二段思考/");
   expect(screenOf(app)).toContain("第二段思考");
@@ -154,9 +161,10 @@ test("fixture is the harness fixture", () => {
 
 // ---- running-turn loading indicator and the timeline labels (issue #601) ----
 
-/** Walk the accessible tree: the Spinner is an accessible progressbar (the
- * TUI target exposes it only in the accessibility tree; `shows("id:...")`
- * matches layout-backed views only). */
+/** Walk the accessible tree: the running indicator is sg `TurnStatus`, an
+ * accessible `role="status"` node with the localized running word (the old
+ * #601 spinner was a `progressbar` labelled 加载中; A.8 moved the selector to
+ * sg's status line, the visibility gate and timestamps stay #601's). */
 const a11yNodes = (app: { accessibility(): AccessibilityNode | null }): AccessibilityNode[] => {
   const out: AccessibilityNode[] = [];
   const walk = (node: AccessibilityNode | null) => {
@@ -168,7 +176,7 @@ const a11yNodes = (app: { accessibility(): AccessibilityNode | null }): Accessib
   return out;
 };
 const hasRunningSpinner = (app: { accessibility(): AccessibilityNode | null }) =>
-  a11yNodes(app).some((node) => node.role === "progressbar" && (node.label ?? "") === "加载中");
+  a11yNodes(app).some((node) => node.role === "status" && (node.label ?? "") === "运行中");
 
 const runningHarness = (phase: string, extra: Record<string, unknown> = {}) =>
   open("./message-markdown.harness.tsx", {

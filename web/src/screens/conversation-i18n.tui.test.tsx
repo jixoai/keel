@@ -48,10 +48,22 @@ test("TUI: English conversation chrome — tool group, summary and timestamps", 
   await app.press("label:Tool call group");
   await app.waitFor("label:Tool family: Explore", { timeout: 10_000 });
   await app.press("label:Tool family: Explore");
-  await app.press("text:health.check >> nth=0");
+  // sg Tool rows paint their status word from statusLabels: English chrome
+  // never falls back to the sg default or to the Chinese word.
+  await app.waitFor("text:Done", { timeout: 10_000 });
+  const familyScreen = screenOf(app);
+  expect(familyScreen).toContain("Done");
+  expect(familyScreen).toContain("Failed");
+  expect(familyScreen).not.toContain("完成");
+  expect(familyScreen).not.toContain("失败");
+  await app.waitFor("label:Tool health.check >> nth=0", { timeout: 10_000 });
+  await app.press("label:Tool health.check >> nth=0");
   await app.waitFor("text:Result", { timeout: 10_000 });
   expect(app.texts()).toContain("Arguments");
   expect(app.texts()).not.toContain("参数");
+  // sg CodeBlock copy buttons take the localized labels.
+  expect(app.shows("label:Copy")).toBe(true);
+  expect(app.shows("label:复制")).toBe(false);
 });
 
 test("TUI: English approval board — state title, countdown and actions", async () => {

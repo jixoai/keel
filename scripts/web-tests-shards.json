@@ -194,6 +194,7 @@
       "src/screens/settings-storage.test.tsx",
       "src/screens/slice5-tui.evidence.test.tsx",
       "src/screens/tool-families.test.ts",
+      "src/screens/transcript-ai-elements.tui.test.tsx",
       "src/screens/work-icon-tickets.test.tsx",
       "src/surfaces/mcp-app/reload-budget.test.ts",
       "src/surfaces/realtime/components/components.test.tsx",
