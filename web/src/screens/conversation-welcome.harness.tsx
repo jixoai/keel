@@ -1,8 +1,11 @@
 import { mount, signal, Text, View } from "nsh";
+import { restoreAppearance } from "../ui/appearance";
 import { EmptyConversation } from "./messages";
 import { color, typeScale } from "../ui/kit";
 
 const prefilled = signal("");
+
+void restoreAppearance();
 
 function Harness() {
   return (

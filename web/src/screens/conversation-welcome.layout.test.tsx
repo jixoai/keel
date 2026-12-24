@@ -43,6 +43,13 @@ pixelTest("HEADLESS: welcome suggestions are 56px rows and only prefill the comp
     expect(row!.x + row!.width).toBeLessThanOrEqual(391);
   }
 
+  // Owner #604: the rows are the pinned sg `Suggestion` in its `rows` layout;
+  // each row's accessible name is the suggestion text (sg's option label), and
+  // the testID stays `conversation-welcome-suggestion-N` on the sg row.
+  expect(app.accessibility("id:conversation-welcome-suggestion-1")?.name).toBe(suggestions[0]);
+  expect(app.accessibility("id:conversation-welcome-suggestion-2")?.role).toBe("button");
+  expect(app.accessibility("id:conversation-welcome-suggestion-3")?.role).toBe("button");
+
   await app.press("id:conversation-welcome-suggestion-1");
   await app.waitFor(`text:已填入：${suggestions[0]}`);
   expect(app.texts()).not.toContain("发送中");

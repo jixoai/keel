@@ -26,6 +26,14 @@ test("TUI: 成功态——chunk 预览渲染，事实行与下载入口仍在", 
   factsVisible(app);
   expect(app.texts()).toContain("image/png · image · chunk");
   expect(app.shows("label:下载附件 shot.png")).toBe(true);
+  // Owner #604: the row root is the sg Attachment card with
+  // `attachment-<fileId>` kept; the row's a11y name is on the layout wrapper.
+  expect(app.shows("id:attachment-11111111-1111-4111-8111-111111111111")).toBe(true);
+  expect(app.shows("label:附件 shot.png")).toBe(true);
+  expect(app.shows("id:attachment-state-loading")).toBe(false);
+  expect(app.shows("id:attachment-state-forbidden")).toBe(false);
+  expect(app.shows("id:attachment-state-error")).toBe(false);
+  expect(app.shows("id:attachment-state-file-forbidden")).toBe(false);
 });
 
 test("TUI: 缩略图 pending——显示生成中，不把原图当缩略图", async () => {
@@ -52,6 +60,7 @@ test("TUI: 投影加载态——保留事实行并说明正在读取", async () 
   const app = await openHarness("loading");
   await app.waitFor("text:/正在读取附件/");
   factsVisible(app);
+  expect(app.shows("id:attachment-state-loading")).toBe(true);
 });
 
 test("TUI: 投影错误态——显示可解释原因与重试", async () => {
@@ -59,6 +68,7 @@ test("TUI: 投影错误态——显示可解释原因与重试", async () => {
   await app.waitFor("text:/附件读取失败/");
   expect(app.texts().join("\n")).toContain("投影读取失败（测试夹具）");
   expect(app.shows("label:重试读取附件")).toBe(true);
+  expect(app.shows("id:attachment-state-error")).toBe(true);
   factsVisible(app);
 });
 
@@ -66,6 +76,7 @@ test("TUI: part 403——显示无权限态，不泄露字节", async () => {
   const app = await openHarness("part-forbidden");
   await app.waitFor("text:/无权限查看附件/");
   expect(app.texts().join("\n")).toContain("没有返回任何字节");
+  expect(app.shows("id:attachment-state-forbidden")).toBe(true);
   factsVisible(app);
 });
 
@@ -73,6 +84,7 @@ test("TUI: file.read 403——显示无权限并禁用下载", async () => {
   const app = await openHarness("file-forbidden");
   await app.waitFor("text:/无权限查看附件内容/");
   expect(app.shows("label:无权限下载附件 shot.png")).toBe(true);
+  expect(app.shows("id:attachment-state-file-forbidden")).toBe(true);
   factsVisible(app);
 });
 

@@ -32,7 +32,6 @@ import { Icon, type IconName } from "../ui/icons";
 import {
   Alert,
   Button,
-  Card,
   Skeleton,
   Spinner,
   color,
@@ -43,7 +42,15 @@ import {
   space,
   typeScale,
   box,
-  corners,} from "../ui/kit";
+  corners,
+} from "../ui/kit";
+import {
+  Attachment,
+  AttachmentActions,
+  AttachmentContent,
+  AttachmentDescription,
+  AttachmentTitle,
+} from "../ui/solid-glass";
 import { apiBase } from "../data/native-origin";
 import { PluginAttachmentPreview } from "../plugins/slots";
 import type { SlotRegistry } from "../plugins/registry";
@@ -239,199 +246,234 @@ export function AttachmentRow(props: {
         return "";
     }
   };
+  // The projection's lifecycle mapped onto sg `Attachment`'s state vocabulary
+  // (Owner #604): reading → processing, refused/failed → error, ready → done.
+  const attachmentState = (): "done" | "processing" | "error" => {
+    if (status() === "loading") return "processing";
+    if (status() === "forbidden" || status() === "error" || accessDenied()) return "error";
+    return "done";
+  };
   return (
-    <Card
-      testID={`attachment-${props.item.fileId || `local-${props.index}`}`}
+    // Owner #604: the row root is the pinned sg `Attachment` card as-is with
+    // its state mapped from the projection (`loading`→processing,
+    // `forbidden`/`error`/access refused→error, `ready`→done). The outer View
+    // is a layout-only wrapper (alignment, width 320, the row's accessible
+    // name — sg `Attachment` exposes no a11y label prop), and the sg root's
+    // single layout-only `style={{ width: "100%" }}` lets it fill that 320 px
+    // column (sg's `fit-content` root would otherwise collapse to its 160 px
+    // minWidth; sg's own specimen passes a width the same way). No paint,
+    // colour, radius or type prop is passed. `AttachmentContent` is the column:
+    // state faces, plugin preview, the Keel thumbnail block (sg
+    // `AttachmentMedia` is not mounted: its 40 pt square cannot carry the
+    // 280×158 preview block; its `image` variant would need an `Image` child
+    // of a 40 pt square), then the title/description facts and the download
+    // `AttachmentActions` row. There is no whole-card open press (download is
+    // the one action), so `AttachmentTrigger` is not mounted.
+    <View
       accessibilityLabel={t("attachment.a11y", { name: name() })}
-      style={{ alignSelf: "flex-end", maxWidth: "100%", width: column.attachment, gap: space.sm, padding: space.sm }}
+      style={{ alignSelf: "flex-end", maxWidth: "100%", width: column.attachment }}
     >
-      <If when={status() === "loading"}>
-        <View testID="attachment-state-loading" style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
-          <Spinner size={iconSize.xs} tint={color.mutedForeground} />
-          <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>{t("attachment.state.loading")}</Text>
-        </View>
-      </If>
-      <If when={status() === "forbidden"}>
-        <Alert
-          variant="destructive"
-          icon="lock"
-          title={t("attachment.forbidden.title")}
-          description={t("attachment.forbidden.body")}
-          testID="attachment-state-forbidden"
-        />
-      </If>
-      <If when={status() === "error"}>
-        <Alert
-          variant="destructive"
-          icon="alert"
-          title={t("attachment.error.title")}
-          description={state()?.reason ?? t("attachment.error.body")}
-          action={
-            <Button
-              variant="ghost"
-              size="sm"
-              icon="refresh"
-              label={t("attachment.error.retry")}
-              accessibilityLabel={t("attachment.error.retryA11y")}
-              focusStyle={focusRingInset()}
-              onPress={reloadPart}
-            />
-          }
-          testID="attachment-state-error"
-        />
-      </If>
-      <If when={accessDenied()}>
-        <Alert
-          variant="destructive"
-          icon="lock"
-          title={t("attachment.fileForbidden.title")}
-          description={t("attachment.fileForbidden.body")}
-          testID="attachment-state-file-forbidden"
-        />
-      </If>
-      {/* The preview: only the plugin's additive face. The default facts below
-          always render, so a preview can never make an attachment undownloadable. */}
-      <If when={ready()}>
-        <PluginAttachmentPreview part={part()} registry={props.registry} />
-      </If>
-      <If when={platform.idiom === "terminal"}>
-        <View
-          testID="attachment-terminal-face"
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            gap: space.sm,
-            padding: space.sm,
-            borderRadius: radius.sm, ...corners(),
-            backgroundColor: color.muted,
-            borderWidth: 1,
-            borderColor: color.border,
-          }}
-        >
-          <Icon name={attachmentIcon(part().kind)} size={iconSize.sm} tint={color.mutedForeground} />
-          <Text style={{ flexShrink: 1, minWidth: 0, fontSize: typeScale.xs, color: color.mutedForeground, numberOfLines: 2 }}>
-            {part().kind === "image"
-              ? t("attachment.terminal.image", { status: thumbStatusLabel() })
-              : t("attachment.terminal.text", { mime: part().mime || t("attachment.terminal.unknownMime") })}
-          </Text>
-        </View>
-      </If>
-      <If when={platform.idiom !== "terminal" && thumbSrc() !== "" && !accessDenied()}>
-        <View
-          style={{
-            position: "relative",
-            width: column.index,
-            maxWidth: "100%",
-            height: box.thumb,
-            borderRadius: radius.sm, ...corners(),
-            overflow: "hidden",
-            borderWidth: 1,
-            borderColor: color.border,
-            backgroundColor: color.muted,
-          }}
-        >
-          <If when={access() === "checking" || (!thumbLoaded() && !thumbFailure())}>
-            <Skeleton
-              width="100%"
-              height={box.thumb}
-              radius={radius.sm}
-              accessibilityLabel={t("attachment.thumb.a11yPending")}
-              testID="attachment-thumb-pending"
-              style={{ position: "absolute", left: 0, top: 0, right: 0, bottom: 0 }}
-            />
-          </If>
-          <If when={!!thumbFailure()}>
-            <View
-              testID="attachment-thumb-failed"
-              style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: space.xs, padding: space.sm }}
-            >
-              <Icon name="image" size={iconSize.md} tint={color.mutedForeground} />
-              <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground, textAlign: "center" }}>
-                {thumbStatusLabel()}
-              </Text>
+      <Attachment
+        testID={`attachment-${props.item.fileId || `local-${props.index}`}`}
+        state={attachmentState()}
+        style={{ width: "100%" }}
+      >
+        <AttachmentContent>
+          <View style={{ flexDirection: "column", gap: space.sm, width: "100%", maxWidth: "100%" }}>
+            <If when={status() === "loading"}>
+              <View testID="attachment-state-loading" style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
+                <Spinner size={iconSize.xs} tint={color.mutedForeground} />
+                <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>{t("attachment.state.loading")}</Text>
+              </View>
+            </If>
+            <If when={status() === "forbidden"}>
+              <Alert
+                variant="destructive"
+                icon="lock"
+                title={t("attachment.forbidden.title")}
+                description={t("attachment.forbidden.body")}
+                testID="attachment-state-forbidden"
+              />
+            </If>
+            <If when={status() === "error"}>
+              <Alert
+                variant="destructive"
+                icon="alert"
+                title={t("attachment.error.title")}
+                description={state()?.reason ?? t("attachment.error.body")}
+                action={
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    icon="refresh"
+                    label={t("attachment.error.retry")}
+                    accessibilityLabel={t("attachment.error.retryA11y")}
+                    focusStyle={focusRingInset()}
+                    onPress={reloadPart}
+                  />
+                }
+                testID="attachment-state-error"
+              />
+            </If>
+            <If when={accessDenied()}>
+              <Alert
+                variant="destructive"
+                icon="lock"
+                title={t("attachment.fileForbidden.title")}
+                description={t("attachment.fileForbidden.body")}
+                testID="attachment-state-file-forbidden"
+              />
+            </If>
+            {/* The preview: only the plugin's additive face. The default facts
+                below always render, so a preview can never make an attachment
+                undownloadable. */}
+            <If when={ready()}>
+              <PluginAttachmentPreview part={part()} registry={props.registry} />
+            </If>
+            <If when={platform.idiom === "terminal"}>
+              <View
+                testID="attachment-terminal-face"
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: space.sm,
+                  padding: space.sm,
+                  borderRadius: radius.sm,
+                  ...corners(),
+                  backgroundColor: color.muted,
+                  borderWidth: 1,
+                  borderColor: color.border,
+                }}
+              >
+                <Icon name={attachmentIcon(part().kind)} size={iconSize.sm} tint={color.mutedForeground} />
+                <Text style={{ flexShrink: 1, minWidth: 0, fontSize: typeScale.xs, color: color.mutedForeground, numberOfLines: 2 }}>
+                  {part().kind === "image"
+                    ? t("attachment.terminal.image", { status: thumbStatusLabel() })
+                    : t("attachment.terminal.text", { mime: part().mime || t("attachment.terminal.unknownMime") })}
+                </Text>
+              </View>
+            </If>
+            <If when={platform.idiom !== "terminal" && thumbSrc() !== "" && !accessDenied()}>
+              <View
+                style={{
+                  position: "relative",
+                  width: column.index,
+                  maxWidth: "100%",
+                  height: box.thumb,
+                  borderRadius: radius.sm,
+                  ...corners(),
+                  overflow: "hidden",
+                  borderWidth: 1,
+                  borderColor: color.border,
+                  backgroundColor: color.muted,
+                }}
+              >
+                <If when={access() === "checking" || (!thumbLoaded() && !thumbFailure())}>
+                  <Skeleton
+                    width="100%"
+                    height={box.thumb}
+                    radius={radius.sm}
+                    accessibilityLabel={t("attachment.thumb.a11yPending")}
+                    testID="attachment-thumb-pending"
+                    style={{ position: "absolute", left: 0, top: 0, right: 0, bottom: 0 }}
+                  />
+                </If>
+                <If when={!!thumbFailure()}>
+                  <View
+                    testID="attachment-thumb-failed"
+                    style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: space.xs, padding: space.sm }}
+                  >
+                    <Icon name="image" size={iconSize.md} tint={color.mutedForeground} />
+                    <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground, textAlign: "center" }}>
+                      {thumbStatusLabel()}
+                    </Text>
+                  </View>
+                </If>
+                <If when={access() !== "checking"}>
+                  <Image
+                    src={thumbSrc()}
+                    accessibilityLabel={t("attachment.thumb.a11y", { name: name() })}
+                    onLoad={() => thumbLoadedFor.set(thumbSrc())}
+                    onError={(event) => thumbError.set({ src: thumbSrc(), code: event.code })}
+                    style={{
+                      position: "absolute",
+                      left: 0,
+                      top: 0,
+                      width: "100%",
+                      height: box.thumb,
+                      objectFit: "cover",
+                      opacity: thumbLoaded() ? 1 : 0,
+                    }}
+                  />
+                </If>
+              </View>
+            </If>
+            <If when={platform.idiom !== "terminal" && part().kind === "image" && thumbSrc() === ""}>
+              <View
+                testID={part().thumbStatus === "failed" ? "attachment-thumb-failed" : "attachment-thumb-none"}
+                style={{
+                  width: column.index,
+                  maxWidth: "100%",
+                  height: box.thumbEmpty,
+                  borderRadius: radius.sm,
+                  ...corners(),
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: space.xs,
+                  backgroundColor: color.muted,
+                  borderWidth: 1,
+                  borderColor: color.border,
+                }}
+              >
+                <Icon name="image" size={iconSize.lg} tint={color.mutedForeground} />
+                <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>{thumbStatusLabel()}</Text>
+              </View>
+            </If>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" }}>
+              <Icon name={attachmentIcon(part().kind)} size={iconSize.sm} tint={color.mutedForeground} />
+              <View style={{ flexShrink: 1, minWidth: 0 }}>
+                <AttachmentTitle>{name()}</AttachmentTitle>
+              </View>
+              <If when={!!sizeLabel()}>
+                <AttachmentDescription>{sizeLabel()}</AttachmentDescription>
+              </If>
+              <If when={!!part().mime}>
+                <AttachmentDescription>{part().mime}</AttachmentDescription>
+              </If>
+              <If when={!!download()}>
+                <AttachmentActions>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    icon={accessDenied() ? "lock" : "download"}
+                    label={accessDenied() ? t("attachment.downloadDenied") : t("attachment.download")}
+                    accessibilityLabel={
+                      accessDenied()
+                        ? t("attachment.downloadDeniedA11y", { name: name() })
+                        : t("attachment.downloadA11y", { name: name() })
+                    }
+                    disabled={accessDenied()}
+                    focusStyle={focusRingInset()}
+                    onPress={() => void openDownload()}
+                  />
+                </AttachmentActions>
+              </If>
             </View>
-          </If>
-          <If when={access() !== "checking"}>
-            <Image
-              src={thumbSrc()}
-              accessibilityLabel={t("attachment.thumb.a11y", { name: name() })}
-              onLoad={() => thumbLoadedFor.set(thumbSrc())}
-              onError={(event) => thumbError.set({ src: thumbSrc(), code: event.code })}
-              style={{
-                position: "absolute",
-                left: 0,
-                top: 0,
-                width: "100%",
-                height: box.thumb,
-                objectFit: "cover",
-                opacity: thumbLoaded() ? 1 : 0,
-              }}
-            />
-          </If>
-        </View>
-      </If>
-      <If when={platform.idiom !== "terminal" && part().kind === "image" && thumbSrc() === ""}>
-        <View
-          testID={part().thumbStatus === "failed" ? "attachment-thumb-failed" : "attachment-thumb-none"}
-          style={{
-            width: column.index,
-            maxWidth: "100%",
-            height: box.thumbEmpty,
-            borderRadius: radius.sm, ...corners(),
-            alignItems: "center",
-            justifyContent: "center",
-            gap: space.xs,
-            backgroundColor: color.muted,
-            borderWidth: 1,
-            borderColor: color.border,
-          }}
-        >
-          <Icon name="image" size={iconSize.lg} tint={color.mutedForeground} />
-          <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>{thumbStatusLabel()}</Text>
-        </View>
-      </If>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" }}>
-        <Icon name={attachmentIcon(part().kind)} size={iconSize.sm} tint={color.mutedForeground} />
-        <Text
-          style={{ flexShrink: 1, minWidth: 0, numberOfLines: 1, fontSize: typeScale.sm, color: color.foreground }}
-        >
-          {name()}
-        </Text>
-        <If when={!!sizeLabel()}>
-          <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>{sizeLabel()}</Text>
-        </If>
-        <If when={!!part().mime}>
-          <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>{part().mime}</Text>
-        </If>
-        <If when={!!download()}>
-          <Button
-            variant="ghost"
-            size="sm"
-            icon={accessDenied() ? "lock" : "download"}
-            label={accessDenied() ? t("attachment.downloadDenied") : t("attachment.download")}
-            accessibilityLabel={
-              accessDenied()
-                ? t("attachment.downloadDeniedA11y", { name: name() })
-                : t("attachment.downloadA11y", { name: name() })
-            }
-            disabled={accessDenied()}
-            focusStyle={focusRingInset()}
-            onPress={() => void openDownload()}
-          />
-        </If>
-      </View>
-      <If when={!!part().delivery.reason && !part().delivery.native}>
-        <Text
-          style={{ fontSize: typeScale.xs, color: color.mutedForeground, numberOfLines: 2 }}
-          testID="attachment-delivery"
-        >
-          {deliveryLabel(part().delivery)}
-        </Text>
-      </If>
-      <If when={!!openNote()}>
-        <Text style={{ fontSize: typeScale.xs, color: color.danger }}>{openNote()}</Text>
-      </If>
-    </Card>
+            <If when={!!part().delivery.reason && !part().delivery.native}>
+              <Text
+                style={{ fontSize: typeScale.xs, color: color.mutedForeground, numberOfLines: 2 }}
+                testID="attachment-delivery"
+              >
+                {deliveryLabel(part().delivery)}
+              </Text>
+            </If>
+            <If when={!!openNote()}>
+              <Text style={{ fontSize: typeScale.xs, color: color.danger }}>{openNote()}</Text>
+            </If>
+          </View>
+        </AttachmentContent>
+      </Attachment>
+    </View>
   );
 }
 

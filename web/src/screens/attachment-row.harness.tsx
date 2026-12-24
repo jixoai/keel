@@ -20,12 +20,15 @@
 // The row is the production component with a host-supplied source; the facts
 // line is what every scenario must keep.
 import { host, mount, Text, View } from "nsh";
+import { restoreAppearance } from "../ui/appearance";
 import type { AttachmentPart } from "../data/contract";
 import type { AttachmentAccess, AttachmentPartStatus } from "../data/attachments";
 import { SlotRegistry } from "../plugins/registry";
 import { AttachmentRow, type AttachmentRowSource, uniqueAttachments } from "./attachment-row";
 
 const scenario = (): string => String(host.params.scenario ?? "success");
+
+void restoreAppearance();
 
 const basePart = (overrides: Partial<AttachmentPart> = {}): AttachmentPart => ({
   fileId: "11111111-1111-4111-8111-111111111111",
