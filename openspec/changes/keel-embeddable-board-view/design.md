@@ -477,6 +477,18 @@ shared surface needs (review P1-4):
 
 ### 5.1 `web/src/screens/board/surface.tsx` (new)
 
+> **Post-B1 locations (implemented):** the pre-split `page.tsx` line refs in
+> §1.2/§5/§6 are the planning baseline; after B1 those symbols live in
+> `surface.tsx` (`BoardHeader` 280, `NewTaskSheet` 406, `ChannelSheet` 618,
+> `ChannelManageSheet` 801, `BoardSurface` 1168, `DeniedGate` 1172,
+> `BoardPhaseGate` 1180, `QuietBoardPermission` 1207, `BoardSurfaceContent`
+> 1215, `MigrationPage` 1343, `NotFoundPage` 1361, `DisabledPage` 1385), and
+> `page.tsx` is the adapter (`GonePage` 44, `BoardPage` 77, route effect 92,
+> Project effect 141, `BoardSurface` render 189). `common.tsx` helper lines:
+> `touchStyle` 88, `touchSquare` 91, `fieldHeight` 94, `fieldHeightProp` 100,
+> `SheetHead` 251, `SectionLabel` 365, `PageLoading` 747, `PageError` 924,
+> `PageEmpty` 972, `PagePermission` 1029.
+
 Type boundary (P1-3): `BoardSurface` uses the app route vocabulary for its
 `view` prop, so it can carry all three app faces and the task thread, while
 the embed maps its `view="task"` to the queue route entry plus `taskId`:
@@ -766,12 +778,18 @@ Each slice is a separate PR; this planning change implements none.
   props per §8); `web/src/screens/board/permission.tsx` (`BoardPermission`
   passes `onBack`/`mobile`); `web/src/embed/board-view.tsx` (bootstrap gate
   idle/loading/ready/error + transport install/uninstall + runtime + prop-driven
-  boardStore effects per §5.3).
+  boardStore effects per §5.3); B1 tests: `web/src/embed/board-view.store.test.tsx`
+  (headless store effects) and `web/src/embed/board-view.smoke.{harness,tui.test}.tsx`
+  (embed smoke); the embedded faces' copy in `web/locales/{en,zh-CN}.json`
+  (`board.embed.*`).
 - Acceptance: app board behavior unchanged —
   `board.tui.test.tsx` (45), `board.web.test.tsx` (15, browser target),
   `board.i18n.test.tsx` (5) pass; `web-tests-shards --check`; embed smoke
   queue-only; headless boardStore effect test with fake dedicated client;
-  `nsh check`.
+  `nsh check`. B1 evidence (2026-12-24): 45/45 TUI, 5/5 i18n, 14/15 web —
+  `WEB: 390 claimed 任务…折叠以下的复制链接滚动后完整可见` fails by the same
+  1px `clipped` flag on pristine `origin/main` `8d1056988` (pre-existing, not
+  caused by B1).
 
 ### B2 — Queue store decoupling and query/navigation runtime
 

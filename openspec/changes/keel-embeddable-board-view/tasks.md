@@ -138,7 +138,23 @@ independent review gives MERGE.
 
 ## B1. BoardSurface extraction, BoardPage adapter, minimal embed component
 
-- [ ] B1.1 Add `web/src/screens/board/surface.tsx` exporting `BoardSurface
+> **Slice B1 status (PR opened, not merged):** B1.1–B1.7 implemented in
+> `web/src/screens/board/{surface.tsx,runtime.ts,page.tsx,permission.tsx}`,
+> `web/src/screens/books/common.tsx`, `web/src/embed/board-view.tsx`, the embed
+> smoke harness/test (`board-view.smoke.harness.tsx`,
+> `board-view.smoke.tui.test.tsx`) and the headless effect test
+> (`board-view.store.test.tsx`, declared in `scripts/web-tests-shards.json`
+> shards b/c). Gates: `nsh check` clean; `board.tui.test.tsx` 45/45;
+> `board.i18n.test.tsx` 5/5; `board.web.test.tsx` 14/15 (the one failure —
+> “390 claimed 任务…折叠以下” — reproduces unchanged on pristine `origin/main`
+> `8d1056988`, pre-existing and not caused by B1); embed smoke 5/5; headless
+> store test 7/7; related suites 89/89; `web-tests-shards --check` clean;
+> `ui-doctrine-lint` 0 fresh; kit/solid-glass/sg-no-style-override clean;
+> citations 1508 OK; parity OK; OpenSpec strict valid; `git diff --check` clean.
+> Residuals: `BoardSurface` mounts the `BoardMessageView`-less missing-task face
+> in `board-view.tsx`; B2 queue decoupling/B3 prop surface remain pending.
+
+- [x] B1.1 Add `web/src/screens/board/surface.tsx` exporting `BoardSurface
   ({view: BoardView, taskId})` (`BoardView` = `"queue"|"sync"|"automation"`):
   move `BoardContent` composition (header, tabs, notices, phase gates,
   `DeniedGate`/`MigrationPage`/`NotFoundPage`/`DisabledPage`/
@@ -148,27 +164,27 @@ independent review gives MERGE.
   with `onLayout` measure when `boardViewMeasuresView()`; focusable root;
   `resetBoardUi()` on mount and unmount; workspace exits/deny-face backs via
   `boardViewWorkspace()`.
-- [ ] B1.2 Add `web/src/screens/board/runtime.ts`:
+- [x] B1.2 Add `web/src/screens/board/runtime.ts`:
   `createAppBoardViewRuntime` (readOnly false, all visibility true,
   projectFilter true, `width=windowSize().width`, mobile 767, twoPane 1180,
   intents → `store.openBoardTask/closeBoardTask/openChapter/openBoard`,
   `queryChange` → `store.setBoardSearch` only when serialized search differs)
   and the app-default reader mapping.
-- [ ] B1.3 Reduce `web/src/screens/board/page.tsx` to the route adapter:
+- [x] B1.3 Reduce `web/src/screens/board/page.tsx` to the route adapter:
   keep exports `BoardPage`/`GonePage`, route effect (`boardStore.open/setQuery/
   openThread/closeThread/resumeLive/loadSync/loadAutomation`), Project filter
   effect, app runtime install/cleanup, `boardViewResetMeasuredWidth`; render
   `<BoardSurface view={store.routeBoardView()} taskId={store.routeObjectId()}
   />`; `GonePage` stays app-only with its `store.openBoard`/
   `openChapter` calls.
-- [ ] B1.4 Add `web/src/screens/books/common.tsx` seams:
+- [x] B1.4 Add `web/src/screens/books/common.tsx` seams:
   `PagePermission({ mobile?, onBack? })` (default back keeps
   `store.openChapter("workspace")`) and `mobile?` props on `touchStyle`,
   `touchSquare`, `fieldHeight`, `fieldHeightProp`, `SheetHead`,
   `SectionLabel`, `PageEmpty`, `PageError`, `PageLoading`; update
   `web/src/screens/board/permission.tsx` `BoardPermission` to pass
   `onBack={() => boardViewWorkspace()}` and `mobile`.
-- [ ] B1.5 Add `web/src/embed/board-view.tsx` `KeelHarnessBoardView`:
+- [x] B1.5 Add `web/src/embed/board-view.tsx` `KeelHarnessBoardView`:
   runtime set/clear + measured-width reset, theme `setColorScheme`, transport
   install/uninstall effect, bootstrap gate (`board-view-no-transport`,
   `board-view-loading`, `board-view-error` + retry; ready renders
@@ -176,10 +192,10 @@ independent review gives MERGE.
   (`reset` + `open` + query apply + `resumeLive`; task thread open/close;
   prop-change diffs; cleanup `stopLive`/`closeThread`/`resetBoardUi`),
   missing-task designed face.
-- [ ] B1.6 Tests: app board TUI/web/i18n suites pass unchanged; embed smoke
+- [x] B1.6 Tests: app board TUI/web/i18n suites pass unchanged; embed smoke
   renders queue-only with injected transport; headless boardStore effect test
   (open/query/channel/task/unmount) with fake dedicated client.
-- [ ] B1.7 Gates: `nsh check`; `board.tui.test.tsx` (45),
+- [x] B1.7 Gates: `nsh check`; `board.tui.test.tsx` (45),
   `board.web.test.tsx` (15, web target), `board.i18n.test.tsx` (5);
   `node scripts/web-tests-shards.mjs --check`.
 
