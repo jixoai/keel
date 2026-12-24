@@ -5,7 +5,7 @@ Confirmed against source on **2026-12-20** via `git ls-remote --tags` and
 submodule source; re-checked on **2026-12-21** for `sg-v1.11.1`, again on
 **2026-12-22** for `sg-v2.1.0`, again on **2026-12-23** for `sg-v2.1.1`,
 `sg-v2.2.0` and `sg-v2.3.0`, and again on **2026-12-24** for `sg-v2.3.1`
-`sg-v2.3.2` and `sg-v2.4.0`.
+`sg-v2.3.2`, `sg-v2.4.0` and `sg-v2.4.1`.
 The B0 register was written on `sg-v1.8.1`; the separate `sg-v1.10.1` pin
 bump (PR `feat/sg-v1.10.0-bump`) moved the pin, the separate `sg-v1.11.1`
 pin bump (PR `feat/sg-v1.11.0-bump`) pinned `sg-v1.11.1`, the separate
@@ -16,15 +16,19 @@ patch bump (`chore/sg-v2.1.1-bump`) pinned `sg-v2.1.1`, the separate
 **ships the counterparts of all 5 retained modules, issue #135**), the
 separate `sg-v2.3.0` minor bump (`chore/sg-v2.3.0-bump`) pinned `sg-v2.3.0`
 (nsh 0.11.0 runtime pin + `GradientText`/`gradientTextStyle`, TitleBar height
-snapshot #141, a11y coverage), and the separate **`sg-v2.4.0` minor bump
-(`chore/sg-v2.4.0-bump`) now pins `sg-v2.4.0`** — AI Chat View public module
-(36th module `src/sg/views/ai-chat/`, Preview entry `ai`/`AIChatView`),
-AI-elements consumer asks (`Suggestion` rows, `AttachmentMedia` image
-children, `MessageHeader`/`MessageFooter` testID), NativeShell/UnifiedShell
-lazy bar-frame styles (#141 follow-ups), AI a11y follow-up (#33); theme sha
-unchanged; nsh 0.11.0 unchanged; no retained/migration change — and updated
-the current-state facts below. No migrations, no upstream actions. Historical
-B0-check facts remain marked as historical.
+snapshot #141, a11y coverage), the separate `sg-v2.4.0` minor bump
+(`chore/sg-v2.4.0-bump`) pinned `sg-v2.4.0` (AI Chat View public module 36th
+module `src/sg/views/ai-chat/`, Preview entry `ai`/`AIChatView`, AI-elements
+consumer asks, NativeShell/UnifiedShell lazy bar-frame styles #141, AI a11y
+follow-up #33), and the separate **`sg-v2.4.1` patch bump
+(`chore/sg-v2.4.1-bump`) now pins `sg-v2.4.1`** — AI Chat View default
+attachment thumbnails (`attachmentThumbnailSource` module-only +
+`AIChatAttachmentCard` `thumbnailUri`/image `uri` via kit `AttachmentMedia
+variant="image"` + nsh `Image`, spinner precedence, icon/onError fallback;
+Preview default variant thumbnail); theme sha unchanged; nsh 0.11.0 unchanged;
+no retained/migration change — and updated the current-state facts below. No
+migrations, no upstream actions. Historical B0-check facts remain marked as
+historical.
 
 **B2 upstream wait gate check (2026-12-21, before B2 commit; Owner decision
 Option 1 upstream waiting on `jixoai/nsh-solid-glass#115`):**
@@ -56,8 +60,8 @@ list`/`gh release view` and the issue view.
 
 | Fact | Value | Verified how |
 |---|---|---|
-| **Pinned in this repo** (`third_party/nsh-solid-glass`) | **`sg-v2.4.0`** — annotated tag `772aa15de71cadc842c08b94f61c7decb0d02ea8` → commit `ea1dc514e63bfaac99f35026b5d2cea13dcdcd72` (pinned by PR `chore/sg-v2.4.0-bump`, 2026-12-24; prior pin `sg-v2.3.0` — annotated tag `053c229876fcda17df902060a3dae86a2f458d42` → commit `eaa9a6746e241d6dd32e055e3b82da3f87d625b0`, PR `chore/sg-v2.3.0-bump`; before that `sg-v2.2.0` — annotated tag `8aab89aa137ffd1789b74cc0176bdafb0c1d79e6` → commit `731782b05e6abdec38ca6fd8d95dec727470655e`, PR `chore/sg-v2.2.0-bump`; before that `sg-v2.1.1` — annotated tag `fe25713bd8d9ec61f18f18fa7051282521f6d361` → `44deada93e88096a3183708f6f9c1eef051b2448`, PR `chore/sg-v2.1.1-bump`; before that `sg-v2.1.0` — annotated tag `0bf89120460c623131703974059213f8b465a3c7` → `a5e55c8de29d9b78e6f7f03eb5c353fa698156ce`, PR `chore/sg-v2.1.0-bump`; `sg-v1.11.1` — annotated tag `f204efcb…` → `fa024ff6…`, PR `feat/sg-v1.11.0-bump`; `sg-v1.10.1` was `feat/sg-v1.10.0-bump`; B0 had pinned `sg-v1.8.1`, `5ff83383…` → `312ad02…`) | `git submodule status`, `git ls-remote --tags`, `gh release view sg-v2.4.0` |
-| **Latest released upstream** | **`sg-v2.4.0`** (published `2026-12-23T23:25:37Z`, 3 assets; additive minor on `sg-v2.3.2`: AI Chat View public module `src/sg/views/ai-chat/` (36th module: `AIChatView`/`AIChatProvider`/`useAIChat`/`createAIChat`/`DEFAULT_AI_CHAT_LABELS`/`resolveAIChatLabels` + public types, Preview entry `ai`/`AIChatView`), AI-elements consumer asks (`Suggestion` rows, `AttachmentMedia` image children, `MessageHeader`/`MessageFooter` testID), NativeShell + UnifiedShell lazy bar-frame styles (#141 follow-ups), AI a11y follow-up (#33); theme sha unchanged; nsh 0.11.0 unchanged; pinned here by `chore/sg-v2.4.0-bump`) — prior latest `sg-v2.3.2` (published `2026-12-23T18:18:55Z`, 3 assets; patch on `sg-v2.3.1`: AI-elements consumer asks + UnifiedShell lazy bar-frame; not pinned here) and `sg-v2.3.1` (published `2026-12-23T17:13:03Z`, 3 assets; patch on `sg-v2.3.0`: AI a11y follow-up #33 + NativeShell lazy bar-frame; not pinned here) and `sg-v2.3.0` (published `2026-12-23T13:29:33Z`, 3 assets; additive minor on `sg-v2.2.0`: nsh 0.11.0 runtime pin + `GradientText`/`gradientTextStyle`, `TurnStatus`/`Reasoning` shimmer, native TitleBar height snapshot #141/PR #144, Batch 3 a11y/state-matrix tests; theme sha unchanged; pinned here by `chore/sg-v2.3.0-bump`) — prior latest `sg-v2.2.0` (published `2026-12-23T00:00:31Z`, 3 assets; additive minor on `sg-v2.1.1`: `SmallWindow` layout #133 + consumer components issue #135/PR #136 — `Item`/`ItemGroup`/`ItemSeparator`, `Listbox`, `Status`, `PasswordInput`, `PageHeader`, `InputGroup` inline orientation, `MenuSectionHeading`; theme sha unchanged; nsh 0.10.1 unchanged; pinned here by `chore/sg-v2.2.0-bump`) — prior latest `sg-v2.1.1` (published `2026-12-22T14:07:25Z`, 3 assets; patch on `sg-v2.1.0`: RingMeter HUD primitive #109/#128, Windows framed Mica window demo fix #129/#130; pinned by `chore/sg-v2.1.1-bump`) and `sg-v2.1.0` (published `2026-12-22T08:23:53Z`, 3 assets; additive on breaking `sg-v2.0.0`: Windows frameless captions #126, HUD primitives #104–#108/#123, overlay single-construction children #111/#114, visible disabled states #118/#120/#124, Combobox parity #119, SmallWindow design #121; pinned by `chore/sg-v2.1.0-bump`), before it `sg-v2.0.0` (published `2026-12-21T11:06:21Z`, **breaking** shell unification #116 + scroll gutter #113 + edge ramps #112, no B2 form component change at that tag) and `sg-v1.11.1` (`2026-12-21T05:30:39Z`, patch on v1.11.0) | `gh release list -R jixoai/nsh-solid-glass`, `gh release view sg-v2.4.0`, `gh release view sg-v2.1.1` |
+| **Pinned in this repo** (`third_party/nsh-solid-glass`) | **`sg-v2.4.1`** — annotated tag `c7b50fd3501798681fab14849ac1f180a8ae9bb8` → commit `aa85fcdb0c7fccd965fd637b6813daf62c6aa3d8` (pinned by PR `chore/sg-v2.4.1-bump`, 2026-12-24; prior pin `sg-v2.4.0` — annotated tag `772aa15de71cadc842c08b94f61c7decb0d02ea8` → commit `ea1dc514e63bfaac99f35026b5d2cea13dcdcd72`, PR `chore/sg-v2.4.0-bump`; before that `sg-v2.3.0` — annotated tag `053c229876fcda17df902060a3dae86a2f458d42` → commit `eaa9a6746e241d6dd32e055e3b82da3f87d625b0`, PR `chore/sg-v2.3.0-bump`; before that `sg-v2.2.0` — annotated tag `8aab89aa137ffd1789b74cc0176bdafb0c1d79e6` → commit `731782b05e6abdec38ca6fd8d95dec727470655e`, PR `chore/sg-v2.2.0-bump`; before that `sg-v2.1.1` — annotated tag `fe25713bd8d9ec61f18f18fa7051282521f6d361` → `44deada93e88096a3183708f6f9c1eef051b2448`, PR `chore/sg-v2.1.1-bump`; before that `sg-v2.1.0` — annotated tag `0bf89120460c623131703974059213f8b465a3c7` → `a5e55c8de29d9b78e6f7f03eb5c353fa698156ce`, PR `chore/sg-v2.1.0-bump`; `sg-v1.11.1` — annotated tag `f204efcb…` → `fa024ff6…`, PR `feat/sg-v1.11.0-bump`; `sg-v1.10.1` was `feat/sg-v1.10.0-bump`; B0 had pinned `sg-v1.8.1`, `5ff83383…` → `312ad02…`) | `git submodule status`, `git ls-remote --tags`, `gh release view sg-v2.4.1` |
+| **Latest released upstream** | **`sg-v2.4.1`** (published `2026-12-24T02:28:22Z`, 3 assets; additive patch on `sg-v2.4.0`: AI Chat View default attachment thumbnails — `AIChatAttachmentCard` renders `thumbnailUri`/image `uri` via kit `AttachmentMedia variant="image"` + nsh `Image` cover 28pt, uploading spinner precedence, icon/onError fallback, `attachmentThumbnailSource` module-only; Preview default variant thumbnail; 585 tests / 62 files, contract gate 262 self-checks; theme sha unchanged; nsh 0.11.0 unchanged; pinned here by `chore/sg-v2.4.1-bump`) — prior latest `sg-v2.4.0` (published `2026-12-23T23:25:37Z`, 3 assets; additive minor on `sg-v2.3.2`: AI Chat View public module `src/sg/views/ai-chat/` (36th module: `AIChatView`/`AIChatProvider`/`useAIChat`/`createAIChat`/`DEFAULT_AI_CHAT_LABELS`/`resolveAIChatLabels` + public types, Preview entry `ai`/`AIChatView`), AI-elements consumer asks (`Suggestion` rows, `AttachmentMedia` image children, `MessageHeader`/`MessageFooter` testID), NativeShell + UnifiedShell lazy bar-frame styles (#141 follow-ups), AI a11y follow-up (#33); theme sha unchanged; nsh 0.11.0 unchanged; pinned here by `chore/sg-v2.4.0-bump`) — prior latest `sg-v2.3.2` (published `2026-12-23T18:18:55Z`, 3 assets; patch on `sg-v2.3.1`: AI-elements consumer asks + UnifiedShell lazy bar-frame; not pinned here) and `sg-v2.3.1` (published `2026-12-23T17:13:03Z`, 3 assets; patch on `sg-v2.3.0`: AI a11y follow-up #33 + NativeShell lazy bar-frame; not pinned here) and `sg-v2.3.0` (published `2026-12-23T13:29:33Z`, 3 assets; additive minor on `sg-v2.2.0`: nsh 0.11.0 runtime pin + `GradientText`/`gradientTextStyle`, `TurnStatus`/`Reasoning` shimmer, native TitleBar height snapshot #141/PR #144, Batch 3 a11y/state-matrix tests; theme sha unchanged; pinned here by `chore/sg-v2.3.0-bump`) — prior latest `sg-v2.2.0` (published `2026-12-23T00:00:31Z`, 3 assets; additive minor on `sg-v2.1.1`: `SmallWindow` layout #133 + consumer components issue #135/PR #136 — `Item`/`ItemGroup`/`ItemSeparator`, `Listbox`, `Status`, `PasswordInput`, `PageHeader`, `InputGroup` inline orientation, `MenuSectionHeading`; theme sha unchanged; nsh 0.10.1 unchanged; pinned here by `chore/sg-v2.2.0-bump`) — prior latest `sg-v2.1.1` (published `2026-12-22T14:07:25Z`, 3 assets; patch on `sg-v2.1.0`: RingMeter HUD primitive #109/#128, Windows framed Mica window demo fix #129/#130; pinned by `chore/sg-v2.1.1-bump`) and `sg-v2.1.0` (published `2026-12-22T08:23:53Z`, 3 assets; additive on breaking `sg-v2.0.0`: Windows frameless captions #126, HUD primitives #104–#108/#123, overlay single-construction children #111/#114, visible disabled states #118/#120/#124, Combobox parity #119, SmallWindow design #121; pinned by `chore/sg-v2.1.0-bump`), before it `sg-v2.0.0` (published `2026-12-21T11:06:21Z`, **breaking** shell unification #116 + scroll gutter #113 + edge ramps #112, no B2 form component change at that tag) and `sg-v1.11.1` (`2026-12-21T05:30:39Z`, patch on v1.11.0) | `gh release list -R jixoai/nsh-solid-glass`, `gh release view sg-v2.4.1`, `gh release view sg-v2.1.1` |
 | Between them | `sg-v2.1.1` — annotated tag `fe25713b…` → commit `44deada9…` (patch on `sg-v2.1.0`: RingMeter HUD primitive #109/#128, Windows framed Mica demo fix #129/#130; published 2026-12-22T14:07:25Z; 3 assets); `sg-v2.1.0` — annotated tag `0bf89120…` → commit `a5e55c8d…` (additive on breaking `sg-v2.0.0`: Windows frameless captions #126, HUD primitives #104–#108/#123, overlay single-construction children #111/#114, visible disabled states #118/#120/#124, Combobox parity #119, SmallWindow design #121; published 2026-12-22T08:23:53Z); `sg-v1.11.0` — annotated tag `c6fd2ed5…` → commit `a12dd900…` (additive: `PageStack` clone anchor, `Command` props, Preview dialog variant, i18n scanner hardening; published 2026-12-21T02:49:03Z, prior pin); `sg-v1.10.1` — annotated tag `a2c4f8e8…` → commit `825d6e92…` (contrast + platform/layout follow-ups, published 2026-12-20T20:32:55Z); `sg-v1.10.0` — annotated tag `c22f7d11…` → commit `5b017d8d…` (Batch 2 editors/layout/nav + review follow-ups, published 2026-12-20T16:26:42Z); `sg-v1.9.0` — annotated tag `fb2e2dad…` → commit `f5f47d0c…` (Windows 11 Mica window-backdrop for NativeShell; tag-only, no GitHub release object at B0; v1.10.0/v1.10.1 notes record v1.9.0 PRs #93–#95). `sg-v1.10.1` is a patch on v1.10.0; `sg-v1.11.1` is a patch on v1.11.0; `sg-v2.0.0` (`377e407b…` → `20c26768…`, published 2026-12-21T11:06:21Z, breaking shell unification #116 + #112/#113) has `sg-v2.1.0` as its additive successor | `git ls-remote --tags`, `gh release view sg-v1.10.0`, `gh release view sg-v2.1.0` |
 | Prior releases | `sg-v1.8.0` `857d4e4c…` → `3d9a8ee0`; `sg-v1.7.2` `77eeaa85…` → `90f42330`; `sg-v1.7.1` `8c968d9e…` → `d1f16455`; `sg-v1.7.0` `54a343db…` → `66ab9724` | `git ls-remote --tags` |
 
@@ -67,10 +71,42 @@ version; a separate dependency-bump PR moved the pin (first to `sg-v1.10.0`,
 then retargeted to the patch release **`sg-v1.10.1`** `825d6e92…`); a later
 separate bump pinned **`sg-v1.11.0`** `a12dd900…` and was retargeted to its
 patch **`sg-v1.11.1`** `fa024ff6…` (2026-12-21). **Now:** the pin
-is `sg-v2.4.0`, which is both the pinned and latest released version;
+is `sg-v2.4.1`, which is both the pinned and latest released version;
 `sg-v1.8.1`/`sg-v1.10.0`/`sg-v1.10.1`/`sg-v1.11.0`/`sg-v1.11.1`/`sg-v2.0.0`/
-`sg-v2.1.0`/`sg-v2.1.1` are historical. Any batch PR
+`sg-v2.1.0`/`sg-v2.1.1`/`sg-v2.4.0` are historical. Any batch PR
 records the pin it captured on.
+
+### What `sg-v2.4.1` is (additive patch on `sg-v2.4.0`: AI Chat View default attachment thumbnails; release notes + source diff vs `sg-v2.4.0`)
+
+- **Pin facts:** annotated tag object `c7b50fd3501798681fab14849ac1f180a8ae9bb8`
+  (`git cat-file -t` = `tag`) → commit
+  `aa85fcdb0c7fccd965fd637b6813daf62c6aa3d8`; GitHub release
+  `Solid Glass v2.4.1` published `2026-12-24T02:28:22Z` with 3 assets
+  (`nsh-solid-glass-web.zip` 18376723, `nsh-solid-glass-macos-arm64.zip`
+  20418391, `SHA256SUMS.txt` 188); upstream `main` is at the same commit
+  (0 post-tag commits at verification). Upstream delta `sg-v2.4.0..sg-v2.4.1`:
+  4 commits, 27 files (+619/−87), no `D` rows (4 `A` + 23 `M`); catalog
+  **273 public components in 36 modules · 134 interactive Preview entries ·
+  585 tests in 62 files**; contract gate 262 self-checks (248 → 262; 14
+  attachment-thumbnail probes).
+- **AI Chat View default attachment thumbnails (PR #150, upstream OpenSpec
+  `feat-sg-ai-chat-attachment-thumbnails` archived 2026-12-24):**
+  `AIChatAttachmentCard` renders `thumbnailUri` (any MIME) or `uri` only when
+  `mimeType` is `image/*` through kit `AttachmentMedia variant="image"` + nsh
+  `Image` (`objectFit: "cover"`, fills the 28 pt square, `<prefix>-attachment-
+  <id>-thumb`, `accessible={false}`); uploading/processing keeps the kit
+  spinner precedence; missing URI or `Image.onError` falls back to the type
+  icon (failed URI recorded, a changed URI retries); `attachmentThumbnailSource
+  (attachment)` returns `{ kind: "thumb", src }` / `{ kind: "icon" }` /
+  `{ kind: "spinner" }` (module-only, not barrel-exported); no cache/timers/
+  bytes in the controller; `renderAttachment` override still wins. Preview
+  `AIChatView` default variant shows a data-URI thumbnail + document icon
+  attachment (`catalog.spec.aiChat.thumbnailName` en/zh-CN); `compact` no
+  longer inherits attachment parts.
+- **No retained-item coverage claim changed in the bump:** `sg-v2.4.1` ships
+  no retained/migration counterpart change. Theme sha unchanged (`75ee5453…`);
+  nsh 0.11.0 (`02c8f4f`) unchanged; `src/sg/index.ts` unchanged; no breaking
+  public API (only `SG_VERSION` value).
 
 ### What `sg-v2.4.0` is (additive minor on `sg-v2.3.2`: AI Chat View public module + Preview entry; release notes + source diff vs `sg-v2.3.0`)
 
@@ -348,7 +384,7 @@ records the register and the check; B1–B4 run the gate before starting/merging
   `nav-stack` was retained/frozen (`scripts/kit-disposition.mjs` kept it in
   `RETAINED`). No batch migrated any retained item.
 - **After the pin bump to `sg-v1.10.1` (historical; v1.10.0 already carried
-  these exports; current pin at that time was `sg-v1.11.1`, now `sg-v2.4.0`):** the pinned surface gained
+  these exports; current pin at that time was `sg-v1.11.1`, now `sg-v2.4.1`):** the pinned surface gained
   `NavStack`/`NavPage`/`createNavStack`, so **`nav-stack` left the retained
   list** (`scripts/kit-disposition.mjs` removed its `RETAINED` entry; it
   is now `migrating`, a migration candidate — NOT migrated by this bump or by
