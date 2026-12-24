@@ -1,0 +1,640 @@
+{
+  "codeCommit": "328d591e4cff0f81a5820c8f68398647fe6beaaf",
+  "baseCommit": "8d1056988247d0fd5c76379d11af93d1d606b13d",
+  "diffBaseCommit": "8d1056988247d0fd5c76379d11af93d1d606b13d",
+  "sourceDirtyAtCapture": [],
+  "builds": {
+    "before": {
+      "commit": "8d1056988247d0fd5c76379d11af93d1d606b13d",
+      "package": {
+        "sha256": "50bca09b638abaf689f30f43e2945c7b6266aad3fe022f7c0f739c88134e17d3",
+        "files": 89
+      }
+    },
+    "after": {
+      "commit": "328d591e4cff0f81a5820c8f68398647fe6beaaf",
+      "package": {
+        "sha256": "d72157aa328452450f6590fb8329dd3b5f89d56abed2cd9a162a865305a966bd",
+        "files": 89
+      }
+    }
+  },
+  "matrix": {
+    "viewports": [
+      "1440x900",
+      "1280x900",
+      "1024x900",
+      "768x900",
+      "390x844"
+    ],
+    "themes": [
+      "light",
+      "dark"
+    ],
+    "locales": [
+      "zh",
+      "en"
+    ],
+    "screens": [
+      "chat-tools-folded",
+      "chat-tools-open",
+      "chat-weekly",
+      "chat-approval",
+      "chat-stress-bottom",
+      "chat-stress-top",
+      "chat-empty",
+      "chat-failed",
+      "chat-running-guide",
+      "chat-running-tools-open",
+      "chat-streaming",
+      "chat-sent-settled",
+      "chat-mcp-child",
+      "chat-plugin-child",
+      "chat-compact",
+      "chat-tools-open-en"
+    ]
+  },
+  "visual": [
+    {
+      "file": "web/locales/en.json",
+      "screens": [
+        "chat-tools-open",
+        "chat-tools-open-en"
+      ],
+      "before": "shots/before/matrix/chat-tools-open-1280-dark-zh.png",
+      "after": "shots/after/matrix/chat-tools-open-1280-dark-zh.png",
+      "note": "New conversation.tool.status.* and conversation.thinking.title keys; zh/en tool state printed in chat-tools-open(-en) and asserted in conversation-i18n.tui.test.tsx.",
+      "registrant": "spark621",
+      "date": "2026-12-24"
+    },
+    {
+      "file": "web/locales/zh-CN.json",
+      "screens": [
+        "chat-tools-open",
+        "chat-tools-open-en"
+      ],
+      "before": "shots/before/matrix/chat-tools-open-1280-dark-zh.png",
+      "after": "shots/after/matrix/chat-tools-open-1280-dark-zh.png",
+      "note": "New conversation.tool.status.* and conversation.thinking.title keys; zh/en tool state printed in chat-tools-open(-en) and asserted in conversation-i18n.tui.test.tsx.",
+      "registrant": "spark621",
+      "date": "2026-12-24"
+    },
+    {
+      "file": "web/src/screens/messages.tsx",
+      "screens": [
+        "chat-tools-folded",
+        "chat-tools-open",
+        "chat-weekly",
+        "chat-approval",
+        "chat-empty",
+        "chat-failed",
+        "chat-running-guide",
+        "chat-stress-bottom",
+        "chat-mcp-child",
+        "chat-plugin-child"
+      ],
+      "before": "shots/before/matrix/chat-tools-folded-1280-dark-zh.png",
+      "after": "shots/after/matrix/chat-tools-folded-1280-dark-zh.png",
+      "note": "Representative pair: transcript rows/reasoning/tools/markers/running indicator across fixture sessions; full matrix captured for every screen.",
+      "registrant": "spark621",
+      "date": "2026-12-24"
+    },
+    {
+      "file": "web/src/ui/solid-glass.ts",
+      "screens": [
+        "chat-tools-folded",
+        "chat-weekly"
+      ],
+      "before": "shots/before/matrix/chat-weekly-1280-dark-zh.png",
+      "after": "shots/after/matrix/chat-weekly-1280-dark-zh.png",
+      "note": "Comment-only change (barrel comment: AI kit now mounted); solid-glass.smoke + chat captures exercise the barrel.",
+      "registrant": "spark621",
+      "date": "2026-12-24"
+    }
+  ],
+  "exemptions": [
+    {
+      "file": "openspec/changes/keel-ai-elements-adoption/tasks.md",
+      "type": "type 1",
+      "proof": "OpenSpec task checklist for Slice A; openspec validate keel-ai-elements-adoption --strict PASS.",
+      "registrant": "spark621",
+      "date": "2026-12-24"
+    },
+    {
+      "file": "scripts/web-tests-shards.json",
+      "type": "type 1",
+      "proof": "Test shard manifest: declares the new src/screens/transcript-ai-elements.tui.test.tsx in shard c; web-tests-shards --check PASS.",
+      "registrant": "spark621",
+      "date": "2026-12-24"
+    },
+    {
+      "file": "web/src/screens/conversation-i18n.tui.test.tsx",
+      "type": "type 1",
+      "proof": "Test-only change: English chrome suite now asserts sg Tool status words (Done/Failed) and localized CodeBlock copy labels; nsh test --target tui conversation-i18n.tui.test.tsx 6/6 PASS.",
+      "registrant": "spark621",
+      "date": "2026-12-24"
+    },
+    {
+      "file": "web/src/screens/message-markdown.test.tsx",
+      "type": "type 1",
+      "proof": "Test-only change: reasoning test presses sg Reasoning by its testID line and expects the localized title + duration detail; nsh test --target tui message-markdown.test.tsx 15/15 PASS.",
+      "registrant": "spark621",
+      "date": "2026-12-24"
+    },
+    {
+      "file": "web/src/screens/transcript-ai-elements.tui.test.tsx",
+      "type": "type 1",
+      "proof": "New TUI test: pins the sg Message/Bubble/Reasoning/Tool/Trace/Marker structure, selector moves and copy behavior; nsh test --target tui 4/4 PASS.",
+      "registrant": "spark621",
+      "date": "2026-12-24"
+    },
+    {
+      "file": "web/src/surfaces/mcp-app/index.tsx",
+      "type": "type 1",
+      "proof": "Keeps the MCP app slot code untouched in its structure; only Unsupported's catalogue title/link reads became reactive (getters) because sg Trace/Tool mount their body lazily — pinned by App.tui.test.tsx 'MCP app 结果' and the chat-mcp-child evidence state. No pixels of MCP slot styling changed.",
+      "registrant": "spark621",
+      "date": "2026-12-24"
+    }
+  ],
+  "assertions": [
+    {
+      "name": "after chat-tools-folded: sg Message user/assistant roots present",
+      "pass": true,
+      "detail": "msg-user=1 msg-assistant=2"
+    },
+    {
+      "name": "after chat-tools-folded: sg BubbleContent root present",
+      "pass": true,
+      "detail": "bubbles=1"
+    },
+    {
+      "name": "after chat-tools-folded: sg MessageFooter action line present",
+      "pass": true,
+      "detail": "actions=2"
+    },
+    {
+      "name": "after chat-tools-open: sg Message user/assistant roots present",
+      "pass": true,
+      "detail": "msg-user=1 msg-assistant=2"
+    },
+    {
+      "name": "after chat-tools-open: sg BubbleContent root present",
+      "pass": true,
+      "detail": "bubbles=1"
+    },
+    {
+      "name": "after chat-tools-open: sg MessageFooter action line present",
+      "pass": true,
+      "detail": "actions=2"
+    },
+    {
+      "name": "after chat-weekly: sg Message user/assistant roots present",
+      "pass": true,
+      "detail": "msg-user=1 msg-assistant=2"
+    },
+    {
+      "name": "after chat-weekly: sg BubbleContent root present",
+      "pass": true,
+      "detail": "bubbles=1"
+    },
+    {
+      "name": "after chat-weekly: sg MessageFooter action line present",
+      "pass": true,
+      "detail": "actions=2"
+    },
+    {
+      "name": "after chat-approval: sg Message user/assistant roots present",
+      "pass": true,
+      "detail": "msg-user=1 msg-assistant=2"
+    },
+    {
+      "name": "after chat-approval: sg BubbleContent root present",
+      "pass": true,
+      "detail": "bubbles=1"
+    },
+    {
+      "name": "after chat-approval: sg MessageFooter action line present",
+      "pass": true,
+      "detail": "actions=2"
+    },
+    {
+      "name": "after chat-empty: sg transcript rows absent in empty, welcome present",
+      "pass": true,
+      "detail": "welcome=true"
+    },
+    {
+      "name": "after chat-failed: sg Message user/assistant roots present",
+      "pass": true,
+      "detail": "msg-user=1 msg-assistant=2"
+    },
+    {
+      "name": "after chat-failed: sg BubbleContent root present",
+      "pass": true,
+      "detail": "bubbles=1"
+    },
+    {
+      "name": "after chat-failed: sg MessageFooter action line present",
+      "pass": true,
+      "detail": "actions=2"
+    },
+    {
+      "name": "after chat-running-guide: sg Message user/assistant roots present",
+      "pass": true,
+      "detail": "msg-user=1 msg-assistant=2"
+    },
+    {
+      "name": "after chat-running-guide: sg BubbleContent root present",
+      "pass": true,
+      "detail": "bubbles=1"
+    },
+    {
+      "name": "after chat-running-guide: sg MessageFooter action line present",
+      "pass": true,
+      "detail": "actions=2"
+    },
+    {
+      "name": "after chat-stress-bottom: sg Message user/assistant roots present",
+      "pass": true,
+      "detail": "msg-user=10 msg-assistant=20"
+    },
+    {
+      "name": "after chat-stress-bottom: sg BubbleContent root present",
+      "pass": true,
+      "detail": "bubbles=10"
+    },
+    {
+      "name": "after chat-stress-bottom: sg MessageFooter action line present",
+      "pass": true,
+      "detail": "actions=20"
+    },
+    {
+      "name": "after chat-mcp-child: sg Message user/assistant roots present",
+      "pass": true,
+      "detail": "msg-user=1 msg-assistant=2"
+    },
+    {
+      "name": "after chat-mcp-child: sg BubbleContent root present",
+      "pass": true,
+      "detail": "bubbles=1"
+    },
+    {
+      "name": "after chat-mcp-child: sg MessageFooter action line present",
+      "pass": true,
+      "detail": "actions=2"
+    },
+    {
+      "name": "after chat-plugin-child: sg Message user/assistant roots present",
+      "pass": true,
+      "detail": "msg-user=1 msg-assistant=2"
+    },
+    {
+      "name": "after chat-plugin-child: sg BubbleContent root present",
+      "pass": true,
+      "detail": "bubbles=1"
+    },
+    {
+      "name": "after chat-plugin-child: sg MessageFooter action line present",
+      "pass": true,
+      "detail": "actions=2"
+    },
+    {
+      "name": "before: transcript has no sg Message/Bubble roots",
+      "pass": true,
+      "detail": "msg-user=0 bubble=0"
+    },
+    {
+      "name": "before: reasoning testID sits on the old Collapsible panel, not the trigger",
+      "pass": true,
+      "detail": "{\"role\":\"button\",\"label\":\"思考过程\",\"expanded\":\"false\",\"testID\":null,\"testIDOnTrigger\":false,\"panelTestID\":\"reasoning-t_1-t_1:s0\"}"
+    },
+    {
+      "name": "after: reasoning testID is on the sg Reasoning trigger (role=button, 思考过程)",
+      "pass": true,
+      "detail": "{\"role\":\"button\",\"label\":\"思考过程\",\"expanded\":\"false\",\"testID\":\"reasoning-t_1-t_1:s0\",\"testIDOnTrigger\":true,\"panelTestID\":null}"
+    },
+    {
+      "name": "after: tool group trigger is sg Trace testID + role=button",
+      "pass": true,
+      "detail": "{\"role\":\"button\",\"label\":\"工具调用组\",\"expanded\":\"false\",\"testID\":\"activity-group-t_1:s0\"}"
+    },
+    {
+      "name": "before/after fold default preserved (group collapsed, family hidden)",
+      "pass": true,
+      "detail": "group starts collapsed in both builds (tools hidden)"
+    },
+    {
+      "name": "after: family open reveals sg Trace family trigger",
+      "pass": true,
+      "detail": "{\"role\":\"button\",\"label\":\"工具家族 探索\",\"expanded\":\"true\",\"testID\":\"tool-family-t_1:s0-explore\"}"
+    },
+    {
+      "name": "after: tool rows are sg Tool triggers with testID=tool-<id> and localized status",
+      "pass": true,
+      "detail": "rows=[\"tool-call-api\",\"tool-call-worker\",\"tool-call-web\"] triggers=[\"health.check service=api · timeoutMs=2000 · 320ms 完成\",\"health.check service=worker · timeoutMs=2000 · 410ms 完成\",\"health.check service=web · timeoutMs=2000 · 280ms 失败\"]"
+    },
+    {
+      "name": "after: tool open shows localized 参数/结果 and the result text in sg CodeBlock",
+      "pass": true,
+      "detail": "args=true result=true"
+    },
+    {
+      "name": "after: tool open exposes 3 sg CodeBlock copy buttons (input/output), before had none",
+      "pass": true,
+      "detail": "before=1 after=3"
+    },
+    {
+      "name": "after: zh tool status words localized (no English Done/Failed defaults)",
+      "pass": true,
+      "detail": "done=true failed=true"
+    },
+    {
+      "name": "chat-weekly: before/after pixel pair differs",
+      "pass": true,
+      "detail": "before=ef8ee95ca3 after=799d288fa1"
+    },
+    {
+      "name": "chat-weekly: thinking disclosed as sg Reasoning + run summary kept",
+      "pass": true,
+      "detail": "thinking=true summary=true"
+    },
+    {
+      "name": "chat-approval: before/after pixel pair differs",
+      "pass": true,
+      "detail": "before=2e5364b219 after=44303383a5"
+    },
+    {
+      "name": "chat-approval: approval card untouched + waiting hides running indicator",
+      "pass": true,
+      "detail": "card=true running=false"
+    },
+    {
+      "name": "chat-failed: before/after pixel pair differs",
+      "pass": true,
+      "detail": "before=5222da364b after=53825bd987"
+    },
+    {
+      "name": "chat-failed: error banner + failed summary kept, no running indicator",
+      "pass": true,
+      "detail": "banner=true summary=true"
+    },
+    {
+      "name": "running: #601 indicator visible on both builds, sg TurnStatus label 运行中 in after",
+      "pass": true,
+      "detail": "before=true after=true role=status label=运行中"
+    },
+    {
+      "name": "running: elapsed copy 工作中 N 秒 kept and guide waiting row intact",
+      "pass": true,
+      "detail": "working=true guide=true"
+    },
+    {
+      "name": "streaming: indicator visible while the partial streams in both builds",
+      "pass": true,
+      "detail": "indicator=true working=true"
+    },
+    {
+      "name": "streaming: before/after pixel pair differs",
+      "pass": true,
+      "detail": "before=3747fa76f0 after=9e752d1933"
+    },
+    {
+      "name": "settled after streaming: indicator gone, answer + run summary + footer shown",
+      "pass": true,
+      "detail": "indicator=false summary=true"
+    },
+    {
+      "name": "tool running/done: unfinished call prints 运行中 and finished call prints 完成 in after",
+      "pass": true,
+      "detail": "running=true done=true"
+    },
+    {
+      "name": "tool running/done: before/after pixel pair differs",
+      "pass": true,
+      "detail": "before=19505a24ef after=63d6e33365"
+    },
+    {
+      "name": "MCP child: tool open reveals the MCP app slot (title/link) with the text fallback",
+      "pass": true,
+      "detail": "result=true child=true"
+    },
+    {
+      "name": "MCP child: before/after pixel pair differs",
+      "pass": true,
+      "detail": "before=c8b1883005 after=afe597a7a2"
+    },
+    {
+      "name": "plugin child: plugin-rendered tool is visible without a second press (group defaultOpen)",
+      "pass": true,
+      "detail": "plugin=true expanded=true"
+    },
+    {
+      "name": "plugin child: before/after pixel pair differs",
+      "pass": true,
+      "detail": "before=ff4d17bfe2 after=2e8c21c845"
+    },
+    {
+      "name": "compaction: sg Marker divider keeps localized 上下文已压缩 + note",
+      "pass": true,
+      "detail": "compaction=true"
+    },
+    {
+      "name": "compaction: before/after pixel pair differs",
+      "pass": true,
+      "detail": "before=62499121b2 after=e47a0d268a"
+    },
+    {
+      "name": "after zh vs en 1280 dark: tool chrome differs (Done/Failed/Arguments/Result/Copy vs 完成/失败/参数/结果/复制)",
+      "pass": true,
+      "detail": "en.lang=en zh.lang=zh-CN en.done=true en.failed=true en.args=true"
+    },
+    {
+      "name": "after zh vs en 1280 dark: pixel pair differs",
+      "pass": true,
+      "detail": "zh=81e3f70a31 en=b9f5476699"
+    },
+    {
+      "name": "after zh vs en 768 dark: tool chrome differs (Done/Failed/Arguments/Result/Copy vs 完成/失败/参数/结果/复制)",
+      "pass": true,
+      "detail": "en.lang=en zh.lang=zh-CN en.done=true en.failed=true en.args=true"
+    },
+    {
+      "name": "after zh vs en 768 dark: pixel pair differs",
+      "pass": true,
+      "detail": "zh=253ac63d2a en=45cf88d95d"
+    },
+    {
+      "name": "after zh vs en 1280 light: tool chrome differs (Done/Failed/Arguments/Result/Copy vs 完成/失败/参数/结果/复制)",
+      "pass": true,
+      "detail": "en.lang=en zh.lang=zh-CN en.done=true en.failed=true en.args=true"
+    },
+    {
+      "name": "after zh vs en 1280 light: pixel pair differs",
+      "pass": true,
+      "detail": "zh=b0551e0a3f en=863e1f24f3"
+    },
+    {
+      "name": "after zh vs en 768 light: tool chrome differs (Done/Failed/Arguments/Result/Copy vs 完成/失败/参数/结果/复制)",
+      "pass": true,
+      "detail": "en.lang=en zh.lang=zh-CN en.done=true en.failed=true en.args=true"
+    },
+    {
+      "name": "after zh vs en 768 light: pixel pair differs",
+      "pass": true,
+      "detail": "zh=a73080dfab en=0e773dec1c"
+    },
+    {
+      "name": "after matrix: light != dark in luminance and pixels for every screen/viewport",
+      "pass": true,
+      "detail": "51/51 pairs"
+    },
+    {
+      "name": "stress 1440: mounted transcript rows bounded (<= 64)",
+      "pass": true,
+      "detail": "rows=30"
+    },
+    {
+      "name": "stress 1440: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=1440 innerWidth=1440"
+    },
+    {
+      "name": "stress 1280: mounted transcript rows bounded (<= 64)",
+      "pass": true,
+      "detail": "rows=30"
+    },
+    {
+      "name": "stress 1280: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=1280 innerWidth=1280"
+    },
+    {
+      "name": "stress 1024: mounted transcript rows bounded (<= 64)",
+      "pass": true,
+      "detail": "rows=27"
+    },
+    {
+      "name": "stress 1024: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=1024 innerWidth=1024"
+    },
+    {
+      "name": "stress 768: mounted transcript rows bounded (<= 64)",
+      "pass": true,
+      "detail": "rows=24"
+    },
+    {
+      "name": "stress 768: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=768 innerWidth=768"
+    },
+    {
+      "name": "stress 390: mounted transcript rows bounded (<= 64)",
+      "pass": true,
+      "detail": "rows=21"
+    },
+    {
+      "name": "stress 390: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390 chat-tools-folded: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390 chat-tools-open: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390 chat-weekly: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390 chat-approval: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390 chat-stress-bottom: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390 chat-stress-top: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390 chat-empty: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "before/after: every changed-transcript screen pixel-differs at 1280 dark zh",
+      "pass": true,
+      "detail": "14/14"
+    },
+    {
+      "name": "chat-empty (welcome, Slice B untouched): pixels identical",
+      "pass": true,
+      "detail": "efb2083970 vs efb2083970"
+    },
+    {
+      "name": "changed files covered (UNCOVERED=0)",
+      "pass": true,
+      "detail": "0 uncovered"
+    },
+    {
+      "name": "source tree clean at capture",
+      "pass": true,
+      "detail": "no tracked changes"
+    },
+    {
+      "name": "visual web/locales/en.json: before/after pair exists and differs",
+      "pass": true,
+      "detail": "before=a36645f543 after=81e3f70a31 screens=chat-tools-open, chat-tools-open-en"
+    },
+    {
+      "name": "visual web/locales/zh-CN.json: before/after pair exists and differs",
+      "pass": true,
+      "detail": "before=a36645f543 after=81e3f70a31 screens=chat-tools-open, chat-tools-open-en"
+    },
+    {
+      "name": "visual web/src/screens/messages.tsx: before/after pair exists and differs",
+      "pass": true,
+      "detail": "before=97af346476 after=9835c6cc4c screens=chat-tools-folded, chat-tools-open, chat-weekly, chat-approval, chat-empty, chat-failed, chat-running-guide, chat-stress-bottom, chat-mcp-child, chat-plugin-child"
+    },
+    {
+      "name": "visual web/src/ui/solid-glass.ts: before/after pair exists and differs",
+      "pass": true,
+      "detail": "before=ef8ee95ca3 after=799d288fa1 screens=chat-tools-folded, chat-weekly"
+    }
+  ],
+  "residuals": {
+    "visionLimitation": "The capture environment's vision model receives only a text description of a screenshot (no pixels), so no visual PASS is claimed; the bundle's screenshots are available for human/vision review, and every assertion here is DOM/text/geometry/luminance based.",
+    "unreachableInCapture": [
+      "offline banner (conversation-offline): OfflineBanner renders only when store.mode()==='offline' inside an authenticated open conversation; the static packaged build has no service to go offline from, and a non-fixture boot lands on the login gate (无法连接 Keel 服务) with no conversation shell — declared unreachable rather than faked.",
+      "Tool status 'denied': ChatView never emits it (per design; sg's denied word kept localized in statusLabels for completeness)."
+    ],
+    "workActivityRailDecision": "Dropped the 2px Keel brand rail: pinned sg Reasoning carries its own left-border body and sg Trace/Tool are quiet-surface panes, so the rail would be a second Keel decoration over sg's own visual. WorkActivityRail keeps only the layout column (gap/padding); no sg restyle.",
+    "acceptedDeltas": [
+      "ToolRow result-first -> sg Tool input/output order (sg renders input then output then children); accepted per design §2.",
+      "ToolRow waiting text stays as a child after the MCP slot when no result exists; sg Tool has no built-in waiting face.",
+      "sg Trace/Tool put testID on the disclosure line; the group line keeps activity-group-<segment>, tool rows keep tool-<id>, and the family line gains tool-family-<group>-<family> (a new id; no existing test referenced one).",
+      "sg Reasoning shows title (+durationLabel in a second line) — settled title is the short localized `推理`/`Reasoning` and the detail is `思考 · 持续了 N 秒` (zh) / `Thought · Ns` (en); streaming title is `正在思考`/`Thinking` with the last line as streamingDescription.",
+      "Assistant header: MessageAvatar name=\"Keel\" icon=\"sparkles\" (sg spark→sparkles map, same glyph) + MessageHeader name/detail `#N` with icon=\"sparkles\"; sg MessageHeader has no height prop (layout-only style kept off sg).",
+      "User BubbleContent variant=\"secondary\" (same as sg's default clear-glass secondary fill) with keel's TextView inside; no Keel paint override.",
+      "sg CodeBlock has no syntax highlighting; tool input/output now render as plain monospace CodeBlocks with sg's built-in copy (label localized via copyLabel/copiedLabel).",
+      "A parked conversation (approval open) leaves an unfinished tool call at sg's `running` status word (sg has no paused status); the group/family Trace status is `pending` while waiting, so no spinner shows on the fold line.",
+      "Unsupported (MCP app terminal/text face) now reads catalogue title/documentUrl reactively (getters) instead of snapshot props; needed because sg Trace/Tool mount children lazily and the catalogue fetch lands after mount — same rendered text as before, pinned by App.tui.test.tsx.",
+      "A11y delta: the #601 running indicator moved from a `progressbar` labelled 加载中 to sg TurnStatus `role=status` labelled 运行中; the message-markdown #601 visibility/elapsed assertions were kept, only the accessibility-node selector changed (listed in the PR)."
+    ],
+    "residualOwnerItems": [
+      "Native macOS evidence not captured here (TUI + packed web only); Slice D owns the native pass if a target is available.",
+      "No image-pixel visual review in this environment (vision model receives only text descriptions); human/vision review of shots/ still required for C-axis visual sign-off."
+    ]
+  }
+}
