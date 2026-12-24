@@ -232,7 +232,8 @@ matrix + A/B/C review + native run (if possible) + #38 disposition comment +
 
 ## 5. Evidence payload (all slices)
 
-- Matrix: viewports 1440×900, 1280×900, 1024×900, 768×1024, 390×844; themes
+- Matrix: viewports 1440×900, 1280×900, 1024×900, 768×900 (Slice B evidence
+  follows Slice A's 768×900 precedent for the same desktop height), 390×844; themes
   light/dark; locales zh-CN/en (at least zh for every row, en for chrome
   states); surfaces: workspace conversation (fixture sessions: `发布审批`,
   `并行工具检查`, `发布准备周报`, `1000 条消息（压测）` scroll top/bottom,

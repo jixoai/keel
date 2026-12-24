@@ -21,6 +21,7 @@
 // line is what every scenario must keep.
 import { host, mount, Text, View } from "nsh";
 import { restoreAppearance } from "../ui/appearance";
+import { color } from "../ui/kit";
 import type { AttachmentPart } from "../data/contract";
 import type { AttachmentAccess, AttachmentPartStatus } from "../data/attachments";
 import { SlotRegistry } from "../plugins/registry";
@@ -115,7 +116,7 @@ const rows = uniqueAttachments(items);
 
 function Harness() {
   return (
-    <View testID="attachment-harness" style={{ padding: 16, gap: 12, flexDirection: "column" }}>
+    <View testID="attachment-harness" style={{ padding: 16, gap: 12, flexDirection: "column", backgroundColor: color.background }}>
       <If when={rows.length === 0}>
         <Text testID="list-empty">没有附件行</Text>
       </If>

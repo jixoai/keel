@@ -2,8 +2,9 @@
 // attachment row and welcome surface (Owner #604 / change
 // keel-ai-elements-adoption). Each assertion reads the app a reader sees:
 // sg `ComposerFooter`/`ComposerFooterEnd` wrapping the toolbar with every
-// `composer-*` selector kept, sg `Attachment` family on the row with the
-// projection's five states mapped to its `state`, sg `Suggestion` rows on the
+// `composer-*` selector kept, sg `Attachment` row root + terminal face on the
+// fixture attachment (the five projection states are pinned by
+// attachment-row.tui.test.tsx + the web harness), sg `Suggestion` rows on the
 // welcome surface with prefill-only semantics.
 import { expect, open, test } from "nsh/test";
 
@@ -47,12 +48,16 @@ test("TUI: 工具栏位于 sg ComposerFooter/ComposerFooterEnd，控件与 testI
   expect(footer!.y).toBeGreaterThanOrEqual(shell!.y);
   expect(footer!.y + footer!.height).toBeLessThanOrEqual(shell!.y + shell!.height + 1);
 
-  // Mode switch still flips the effective delivery: press Guide and send a
-  // guide (the running run receives it at the stream tail), never a queue.
+  // Mode switch still flips the selected delivery control in both directions
+  // (the effective mode is a control for an active run only; the sending
+  // path itself is pinned by conversation.tui.test.tsx "运行中的队列、引导与停止
+  // 保留明确状态" — here the toolbar row keeps the Tabs contract).
   await app.press("id:composer-mode-guide");
   expect(app.accessibility("id:composer-mode-guide")?.selected).toBe(true);
+  expect(app.accessibility("id:composer-mode-queue")?.selected).toBe(false);
   await app.press("id:composer-mode-queue");
   expect(app.accessibility("id:composer-mode-queue")?.selected).toBe(true);
+  expect(app.accessibility("id:composer-mode-guide")?.selected).toBe(false);
 });
 
 test("TUI: 附件行使用 sg Attachment 家族并保留五态/权限面/缩略图占位", async () => {

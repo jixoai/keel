@@ -2339,8 +2339,9 @@ export function EmptyConversation(props: {
   title?: string;
   description?: string;
 }) {
-  // Kept reactive: a language switch re-reads the four keys without a reload
-  // (the component body runs once; every read sits in the JSX getter).
+  // Kept reactive: a language switch re-reads the three suggestion keys
+  // without a reload (the component body runs once; every read sits in the
+  // JSX getter).
   const suggestionOptions = () => [
     { id: "suggestion-1", label: t("welcome.suggestion1"), icon: "message" as const, testID: "conversation-welcome-suggestion-1" },
     { id: "suggestion-2", label: t("welcome.suggestion2"), icon: "message" as const, testID: "conversation-welcome-suggestion-2" },

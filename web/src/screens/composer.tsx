@@ -59,7 +59,6 @@ import {
   Tooltip,
   typeScale,
   weight,
-  touchTarget,
   touchTargetStyle,
 } from "../ui/kit";
 import { ComposerFooter, ComposerFooterEnd, Tag } from "../ui/solid-glass";
@@ -339,17 +338,15 @@ export function Composer(props: {
   // toolbar is noise. Keep the hint only for a host-supplied placeholder that
   // does not carry the delivery fact itself.
   const showHint = () => !props.compact && (composerWidth() === 0 || composerWidth() >= 460) && !!options().placeholder;
-  /** A narrow composer (the right status pane open at 1280, or a phone while
-   * a run is active) keeps one action row: the mode tabs go icon-only so Stop
-   * and Send stay inside the writing surface without a third line. */
+  /** A narrow composer (the right status pane open at 1280/1440, or a 768
+   * column while a run is active) keeps ONE action row: the mode tabs are the
+   * pinned sg `Tabs` as-is with their labels and no extra icon (sg Tabs always
+   * renders the label; the old "icon-only" narrow mode added a 14 pt icon per
+   * tab and no longer fits inside sg `ComposerFooter`'s 10/9 pt padding +
+   * 4 pt gap — removing the icon keeps the row on one line at 768, asserted
+   * by conversation.web.test.tsx at 768 and the 1280 side-pane case).
+   * `stackedToolbar` still drives Stop's icon-only size. */
   const stackedToolbar = () => busy() && composerWidth() > 0 && composerWidth() < 420;
-  /** Inside the one-row narrow toolbar the mode labels stay when they fit; the
-   * status pane's ~285px column only has room for icons. */
-  const iconOnlyModes = () => stackedToolbar() && composerWidth() < 320;
-  const compactTabStyle = () =>
-    stackedToolbar()
-      ? { ...(touchLayout() ? { minWidth: touchTarget, minHeight: touchTarget } : {}), paddingHorizontal: space.sm }
-      : touchTargetStyle(touchLayout());
   const fieldHeight = () => Math.min(Math.max(inputHeight(), oneLine()), fieldCeiling());
   const touchLayout = () => props.compact === true || platform.idiom === "phone";
 
@@ -1062,7 +1059,6 @@ export function Composer(props: {
                   ? [{
                       id: "queue",
                       label: t("composer.mode.queue"),
-                      icon: iconOnlyModes() ? ("clock" as const) : undefined,
                       testID: "composer-mode-queue",
                     }]
                   : []),
@@ -1070,7 +1066,6 @@ export function Composer(props: {
                   ? [{
                       id: "guide",
                       label: t("composer.mode.guide"),
-                      icon: iconOnlyModes() ? ("external" as const) : undefined,
                       disabled: !busy(),
                       testID: "composer-mode-guide",
                     }]
