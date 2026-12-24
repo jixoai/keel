@@ -7,8 +7,10 @@ import { restoreAppearance } from "../ui/appearance";
 // Scenarios (`host.params.scenario`):
 //
 //   timeout     a decision the server timed out
+//   cancelled   a decision the server cancelled
 //   readonly    an open decision in a frozen session
 //   submitting  an open decision whose answer write never settles
+//   conflict    an open decision whose answer write is refused with 409
 import { host, mount, View } from "nsh";
 import type { ConversationView, DecisionView } from "../data/contract";
 import { KeelHttp } from "../data/http";
@@ -47,6 +49,16 @@ const decision = (): DecisionView => {
       question: "Release Keel 0.1.0 to production?",
       options: [{ optionId: "approve", label: "Approve release" }],
       status: "timeout",
+    };
+  }
+  if (scenario() === "cancelled") {
+    return {
+      decisionId: "dec-cancelled",
+      seq: 1,
+      kind: "confirm",
+      question: "Release Keel 0.1.0 to production?",
+      options: [{ optionId: "approve", label: "Approve release" }],
+      status: "cancelled",
     };
   }
   return {
@@ -115,6 +127,24 @@ if (scenario() === "readonly") {
   });
 }
 store.conversation.set(view());
+if (scenario() === "conflict") {
+  // The answer write is refused by the server (another window answered it): a
+  // real 409 through KeelHttp exercises the store's conflict path without a
+  // card-only test seam.
+  (globalThis as { fetch: typeof fetch }).fetch = (input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) =>
+    Promise.resolve(
+      init?.method === "POST" && /\/decisions\//.test(String(input))
+        ? new Response(JSON.stringify({ error: "decision is already terminal" }), {
+            status: 409,
+            headers: { "content-type": "application/json" },
+          })
+        : new Response(JSON.stringify({ decisions: [] }), {
+            status: 200,
+            headers: { "content-type": "application/json" },
+          }),
+    );
+  store.useHTTPForTest(new KeelHttp(apiBase()));
+}
 if (scenario() === "submitting") {
   // The answer write never settles: the card stays on its submitting face. A
   // real client with its fetch held open exercises the same await the product

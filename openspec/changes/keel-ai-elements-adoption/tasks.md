@@ -194,37 +194,50 @@
 
 ## 3. Slice C — approval card, model picker, context/sources and gaps
 
-- [ ] C.1 Write the protocol-vs-component evaluation note (design §3):
+- [x] C.1 Write the protocol-vs-component evaluation note (design §3):
       `Confirmation`, `AskCard`, `Questionnaire*` vs Keel ApprovalCard states
       (deadline, pause/resume, typing-pause self-heal, sensitive mask/reveal,
       free-text, batch locking, skip, recommendation, readonly, conflict,
       timeout, cancelled, answered receipt) and list every missing prop/slot.
       No component replacement unless an upstream capability is pinned.
-- [ ] C.2 Write upstream request texts (draft in evidence/report, link as
+      Evidence: `openspec/changes/keel-ai-elements-adoption/slice-c-evaluation.md`
+      §1 (states matrix + missing props/slots with file:line; chosen over
+      appending to design §3, which now links here).
+- [x] C.2 Write upstream request texts (draft in evidence/report, link as
       issue bodies when an upstream repo issue is opened by the owner):
       virtualized `MessageScroller`/List adapter; `Confirmation`/decision card
       protocol extensions or new `DecisionCard`; `ModelSelector` slots
       (header/footer/note/renderOption/controlled open) for session-vs-tenant
       picker; `AttachmentMedia` children/image; `Suggestion` touch size and
       per-item `testID`.
-- [ ] C.3 Data-gap requests recorded without inventing facts: context usage
+- [x] C.3 Data-gap requests recorded without inventing facts: context usage
       (`contextUsage {used,window}` or per-run context tokens), structured
       `sources[]`/`citations[]`, data-driven plan/task/checkpoint/stack/
       test/file/terminal/subagent/notices/diff (evaluate `StepRow` diff when
       `ToolCallView` gains a patch field). Confirm `ModelSelector` adoption
       decision (keep picker now; revisit when slots exist) and `ContextRing`/
       `Context` absence honest state (no fake ring).
-- [ ] C.4 Safe sub-piece adoption only if it keeps full protocol tests green:
+- [x] C.4 Safe sub-piece adoption only if it keeps full protocol tests green:
       e.g. option rows/buttons using sg-backed kit components or `AskCard` for
       record-only answered state if it preserves all 129 approval selector
       assertions; else record "keep unchanged" with evidence. Update
       `approval-*` tests only for selector moves explicitly listed.
-- [ ] C.5 Evidence: approval state matrix (open, paused, typing-paused,
+      Evidence: `slice-c-evaluation.md` §4 — keep unchanged, zero selector
+      moves; measured 6 approval files (28 tests / 95 expect / 82 id: refs) and
+      132 `approval-*` tokens / 110 `id:approval-*` refs / 25 distinct selectors
+      across 12 test files (the task's "~129" is not exactly reproducible);
+      new `approval-model-ai-elements.tui.test.tsx` 4/4 PASS.
+- [x] C.5 Evidence: approval state matrix (open, paused, typing-paused,
       sensitive masked/revealed, batch partial, skipped, timeout, cancelled,
       readonly, conflict, submitting, answered receipt) × light/dark × zh/en
       × viewports; model picker states (default/empty/error/surface-switch
       confirm/current-tenant); context ring not mounted (absent, truthful);
       template `--check` PASS; gates as A.11.
+      Evidence: `openspec/changes/keel-ai-elements-adoption/evidence/2026-12-24-c/`
+      (single-phase audit, code `6a25f6a5b`: 22 states × 5 viewports × light/dark
+      × zh/en = 440 captures + 2 TUI cursor dumps, 63 assertions 0 failed,
+      UNCOVERED=0, `sourceDirtyAtCapture=[]`; `s3-evidence-template --check`
+      PASS; README/report.json/report.html/coverage.json).
 
 ## 4. Slice D — evidence, gates, native, issue #38 closure
 

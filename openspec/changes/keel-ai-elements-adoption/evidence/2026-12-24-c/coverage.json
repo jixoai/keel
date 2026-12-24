@@ -1,0 +1,436 @@
+{
+  "batch": "keel-ai-elements-adoption-slice-c",
+  "singlePhaseAudit": true,
+  "codeCommit": "6a25f6a5bc3707d1107d1d5a638b7a2b9a106ca5",
+  "baseCommit": "3716ee453d6ff06aeca2cd6b8456cc76c72830da",
+  "diffBaseCommit": "3716ee453d6ff06aeca2cd6b8456cc76c72830da",
+  "sourceDirtyAtCapture": [],
+  "builds": {
+    "audit": {
+      "commit": "6a25f6a5bc3707d1107d1d5a638b7a2b9a106ca5",
+      "runner": "nsh test --target web (harnesses/fixtures) + nsh test --target tui (cell dumps)",
+      "note": "product code identical at base and code commit (Slice C changed docs/tests only)"
+    }
+  },
+  "matrix": {
+    "viewports": [
+      "1440x900",
+      "1280x900",
+      "1024x900",
+      "768x900",
+      "390x844"
+    ],
+    "themes": [
+      "light",
+      "dark"
+    ],
+    "locales": [
+      "zh",
+      "en"
+    ],
+    "states": [
+      "approval-open",
+      "approval-paused",
+      "approval-typing-paused",
+      "approval-sensitive-masked",
+      "approval-sensitive-revealed",
+      "approval-batch-partial",
+      "approval-batch-skip",
+      "approval-single-skip",
+      "approval-skipped",
+      "approval-timeout",
+      "approval-cancelled",
+      "approval-readonly",
+      "approval-conflict",
+      "approval-submitting",
+      "approval-answered",
+      "picker-default",
+      "picker-session",
+      "picker-tenant",
+      "picker-empty",
+      "picker-error",
+      "picker-switch",
+      "context-absent"
+    ]
+  },
+  "visual": [],
+  "exemptions": [
+    {
+      "file": "openspec/changes/keel-ai-elements-adoption/design.md",
+      "type": "type 1",
+      "proof": "Docs-only pointer to the Slice C evaluation note and upstream drafts; no runtime surface.",
+      "registrant": "turnip1",
+      "date": "2026-12-24"
+    },
+    {
+      "file": "openspec/changes/keel-ai-elements-adoption/slice-c-evaluation.md",
+      "type": "type 1",
+      "proof": "C.1 evaluation note (protocol-vs-component matrix with file:line evidence). Docs only; `openspec validate keel-ai-elements-adoption --strict` PASS.",
+      "registrant": "turnip1",
+      "date": "2026-12-24"
+    },
+    {
+      "file": "openspec/changes/keel-ai-elements-adoption/tasks.md",
+      "type": "type 1",
+      "proof": "OpenSpec task checklist for Slice C (C.1–C.5); `openspec validate keel-ai-elements-adoption --strict` PASS.",
+      "registrant": "turnip1",
+      "date": "2026-12-24"
+    },
+    {
+      "file": "openspec/changes/keel-ai-elements-adoption/upstream-requests.md",
+      "type": "type 1",
+      "proof": "C.2/C.3 upstream request drafts and data-gap requests. Docs only; no runtime surface.",
+      "registrant": "turnip1",
+      "date": "2026-12-24"
+    },
+    {
+      "file": "scripts/web-tests-shards.json",
+      "type": "type 1",
+      "proof": "Test shard manifest: declares the new src/screens/approval-model-ai-elements.tui.test.tsx in shard c (209 files: a=68, b=69, c=72); `node scripts/web-tests-shards.mjs --check` PASS.",
+      "registrant": "turnip1",
+      "date": "2026-12-24"
+    },
+    {
+      "file": "web/src/screens/approval-conversation.harness.tsx",
+      "type": "type 1",
+      "proof": "Harness-only: adds two scenarios — `cancelled` (a decision the server cancelled) and `conflict` (an answer refused with a real 409 through KeelHttp, no card-only seam). The production ApprovalCard is unchanged; harness pinned by the focused TUI suites and the Slice C evidence matrix.",
+      "registrant": "turnip1",
+      "date": "2026-12-24"
+    },
+    {
+      "file": "web/src/screens/approval-model-ai-elements.tui.test.tsx",
+      "type": "type 1",
+      "proof": "New TUI test: pins the keep-unchanged Slice C decision — approval protocol states (open/typing-pause/pause-resume/batch lock/skip/timeout/cancelled/readonly/conflict) with no sg Confirmation/AskCard chrome, answered receipt facts, model picker session/tenant/reset/empty/error/switch states with no sg ModelSelector popup, and no mounted ContextRing/Context (status pane shows only summed run usage). `nsh test --target tui` 4/4 PASS.",
+      "registrant": "turnip1",
+      "date": "2026-12-24"
+    }
+  ],
+  "assertions": [
+    {
+      "name": "changed files covered (UNCOVERED=0)",
+      "pass": true,
+      "detail": "0 uncovered"
+    },
+    {
+      "name": "source tree clean at capture",
+      "pass": true,
+      "detail": "no tracked changes"
+    },
+    {
+      "name": "single-phase audit: no product visual surface changed (all changed files exempt)",
+      "pass": true,
+      "detail": "visual=0 exempt=7 changed=7"
+    },
+    {
+      "name": "captures complete: 22 states × 5 viewports × 2 themes × 2 locales",
+      "pass": true,
+      "detail": "440/440 captures; missing/small=0"
+    },
+    {
+      "name": "web capture run: nsh test --target web passed with 0 failed",
+      "pass": true,
+      "detail": "{\"command\":\"cd web && nsh test --target web src/screens/evidence-c-{approval,picker}.tmp.test.tsx\",\"tests\":88,\"passed\":88,\"failed\":0,\"skipped\":0,\"summary\":\"88 tests: 88 passed, 0 failed\"}"
+    },
+    {
+      "name": "approval-open zh: chrome text + protocol DOM facts at every viewport × theme",
+      "pass": true,
+      "detail": "10/10"
+    },
+    {
+      "name": "approval-open en: chrome text + protocol DOM facts at every viewport × theme",
+      "pass": true,
+      "detail": "10/10"
+    },
+    {
+      "name": "approval-paused zh: chrome text + protocol DOM facts at every viewport × theme",
+      "pass": true,
+      "detail": "10/10"
+    },
+    {
+      "name": "approval-paused en: chrome text + protocol DOM facts at every viewport × theme",
+      "pass": true,
+      "detail": "10/10"
+    },
+    {
+      "name": "approval-typing-paused zh: chrome text + protocol DOM facts at every viewport × theme",
+      "pass": true,
+      "detail": "10/10"
+    },
+    {
+      "name": "approval-typing-paused en: chrome text + protocol DOM facts at every viewport × theme",
+      "pass": true,
+      "detail": "10/10"
+    },
+    {
+      "name": "approval-sensitive-masked zh: chrome text + protocol DOM facts at every viewport × theme",
+      "pass": true,
+      "detail": "10/10"
+    },
+    {
+      "name": "approval-sensitive-masked en: chrome text + protocol DOM facts at every viewport × theme",
+      "pass": true,
+      "detail": "10/10"
+    },
+    {
+      "name": "approval-sensitive-revealed zh: chrome text + protocol DOM facts at every viewport × theme",
+      "pass": true,
+      "detail": "10/10"
+    },
+    {
+      "name": "approval-sensitive-revealed en: chrome text + protocol DOM facts at every viewport × theme",
+      "pass": true,
+      "detail": "10/10"
+    },
+    {
+      "name": "approval-batch-partial zh: chrome text + protocol DOM facts at every viewport × theme",
+      "pass": true,
+      "detail": "10/10"
+    },
+    {
+      "name": "approval-batch-partial en: chrome text + protocol DOM facts at every viewport × theme",
+      "pass": true,
+      "detail": "10/10"
+    },
+    {
+      "name": "approval-batch-skip zh: chrome text + protocol DOM facts at every viewport × theme",
+      "pass": true,
+      "detail": "10/10"
+    },
+    {
+      "name": "approval-batch-skip en: chrome text + protocol DOM facts at every viewport × theme",
+      "pass": true,
+      "detail": "10/10"
+    },
+    {
+      "name": "approval-single-skip zh: chrome text + protocol DOM facts at every viewport × theme",
+      "pass": true,
+      "detail": "10/10"
+    },
+    {
+      "name": "approval-single-skip en: chrome text + protocol DOM facts at every viewport × theme",
+      "pass": true,
+      "detail": "10/10"
+    },
+    {
+      "name": "approval-skipped zh: chrome text + protocol DOM facts at every viewport × theme",
+      "pass": true,
+      "detail": "10/10"
+    },
+    {
+      "name": "approval-skipped en: chrome text + protocol DOM facts at every viewport × theme",
+      "pass": true,
+      "detail": "10/10"
+    },
+    {
+      "name": "approval-timeout zh: chrome text + protocol DOM facts at every viewport × theme",
+      "pass": true,
+      "detail": "10/10"
+    },
+    {
+      "name": "approval-timeout en: chrome text + protocol DOM facts at every viewport × theme",
+      "pass": true,
+      "detail": "10/10"
+    },
+    {
+      "name": "approval-cancelled zh: chrome text + protocol DOM facts at every viewport × theme",
+      "pass": true,
+      "detail": "10/10"
+    },
+    {
+      "name": "approval-cancelled en: chrome text + protocol DOM facts at every viewport × theme",
+      "pass": true,
+      "detail": "10/10"
+    },
+    {
+      "name": "approval-readonly zh: chrome text + protocol DOM facts at every viewport × theme",
+      "pass": true,
+      "detail": "10/10"
+    },
+    {
+      "name": "approval-readonly en: chrome text + protocol DOM facts at every viewport × theme",
+      "pass": true,
+      "detail": "10/10"
+    },
+    {
+      "name": "approval-conflict zh: chrome text + protocol DOM facts at every viewport × theme",
+      "pass": true,
+      "detail": "10/10"
+    },
+    {
+      "name": "approval-conflict en: chrome text + protocol DOM facts at every viewport × theme",
+      "pass": true,
+      "detail": "10/10"
+    },
+    {
+      "name": "approval-submitting zh: chrome text + protocol DOM facts at every viewport × theme",
+      "pass": true,
+      "detail": "10/10"
+    },
+    {
+      "name": "approval-submitting en: chrome text + protocol DOM facts at every viewport × theme",
+      "pass": true,
+      "detail": "10/10"
+    },
+    {
+      "name": "approval-answered zh: chrome text + protocol DOM facts at every viewport × theme",
+      "pass": true,
+      "detail": "10/10"
+    },
+    {
+      "name": "approval-answered en: chrome text + protocol DOM facts at every viewport × theme",
+      "pass": true,
+      "detail": "10/10"
+    },
+    {
+      "name": "picker-default zh: chrome text + protocol DOM facts at every viewport × theme",
+      "pass": true,
+      "detail": "10/10"
+    },
+    {
+      "name": "picker-default en: chrome text + protocol DOM facts at every viewport × theme",
+      "pass": true,
+      "detail": "10/10"
+    },
+    {
+      "name": "picker-session zh: chrome text + protocol DOM facts at every viewport × theme",
+      "pass": true,
+      "detail": "10/10"
+    },
+    {
+      "name": "picker-session en: chrome text + protocol DOM facts at every viewport × theme",
+      "pass": true,
+      "detail": "10/10"
+    },
+    {
+      "name": "picker-tenant zh: chrome text + protocol DOM facts at every viewport × theme",
+      "pass": true,
+      "detail": "10/10"
+    },
+    {
+      "name": "picker-tenant en: chrome text + protocol DOM facts at every viewport × theme",
+      "pass": true,
+      "detail": "10/10"
+    },
+    {
+      "name": "picker-empty zh: chrome text + protocol DOM facts at every viewport × theme",
+      "pass": true,
+      "detail": "10/10"
+    },
+    {
+      "name": "picker-empty en: chrome text + protocol DOM facts at every viewport × theme",
+      "pass": true,
+      "detail": "10/10"
+    },
+    {
+      "name": "picker-error zh: chrome text + protocol DOM facts at every viewport × theme",
+      "pass": true,
+      "detail": "10/10"
+    },
+    {
+      "name": "picker-error en: chrome text + protocol DOM facts at every viewport × theme",
+      "pass": true,
+      "detail": "10/10"
+    },
+    {
+      "name": "picker-switch zh: chrome text + protocol DOM facts at every viewport × theme",
+      "pass": true,
+      "detail": "10/10"
+    },
+    {
+      "name": "picker-switch en: chrome text + protocol DOM facts at every viewport × theme",
+      "pass": true,
+      "detail": "10/10"
+    },
+    {
+      "name": "selector coverage: 23 web-visible `id:approval-*` selectors present in the captured state matrix",
+      "pass": true,
+      "detail": "all web selectors seen; total ids=66"
+    },
+    {
+      "name": "selector coverage: terminal cursor markers from the TUI dump (approval-option-marker-hold present, -approve absent)",
+      "pass": true,
+      "detail": "{\"zh\":{\"hold\":true,\"approve\":false,\"glyph\":true,\"hint\":true},\"en\":{\"hold\":true,\"approve\":false,\"glyph\":true,\"hint\":true}}"
+    },
+    {
+      "name": "TUI cursor capture: › glyph and Enter hint in zh and en cell dumps",
+      "pass": true,
+      "detail": "{\"zh\":\"4c5d7ef841b3df69bc0fd1007722facce919b7a403aab700f4fdb71feeb1163b\",\"en\":\"28d68196942495473116f758bd8749a5c826c02a530a9d88e6ee9c30d22bf15b\"}"
+    },
+    {
+      "name": "TUI cursor run: nsh test --target tui passed with 0 failed",
+      "pass": true,
+      "detail": "{\"tests\":2,\"passed\":2,\"failed\":0,\"summary\":\"2 passed, 0 failed\"}"
+    },
+    {
+      "name": "light ≠ dark (luminance and pixels) for every state × viewport × locale",
+      "pass": true,
+      "detail": "220/220 pairs"
+    },
+    {
+      "name": "zh ≠ en: pixel pair differs for every state × viewport × theme",
+      "pass": true,
+      "detail": "220/220 pairs"
+    },
+    {
+      "name": "390: no horizontal overflow for every state × theme × locale",
+      "pass": true,
+      "detail": "88/88 captures"
+    },
+    {
+      "name": "no horizontal overflow at any viewport for every state × theme × locale",
+      "pass": true,
+      "detail": "440/440 captures"
+    },
+    {
+      "name": "390: approval card / picker panel inside the window horizontally",
+      "pass": true,
+      "detail": "84/84"
+    },
+    {
+      "name": "approval options ≥ 56 px rows at 1280 and 390 (row == button height)",
+      "pass": true,
+      "detail": "24/24 rows (min row=56 button=56)"
+    },
+    {
+      "name": "model picker panel fits every viewport (inside window, not hidden)",
+      "pass": true,
+      "detail": "120/120"
+    },
+    {
+      "name": "model picker row layout measured (picker-model-row-s2api-deepseek-v4.1-flash at 1440 dark zh)",
+      "pass": true,
+      "detail": "{\"x\":528,\"y\":366,\"width\":368,\"height\":228,\"hidden\":false,\"clipped\":false}"
+    },
+    {
+      "name": "context ring absent: no ContextRing/Context control mounted and no context-usage wording in any viewport × theme × locale",
+      "pass": true,
+      "detail": "20/20 captures (labels/ids scanned)"
+    },
+    {
+      "name": "status pane (1440/1280): shows only the summed per-run usage fact (zh 输入 2.2k · 输出 268 / en Input 2.2k · output 268), no context ratio",
+      "pass": true,
+      "detail": "{\"zh\":{\"shown\":true,\"text\":\"会话状态就绪这些事实来自当前会话的运行记录。模型DeepSeek V4.1 Flash · 高思考档高连接服务已连接用量输入 2.2k · 输出 268工具调用3 次插件3 个插件 · 3 个工具交付物 · 工作区变更2 个文件重新读取交付物这些是会话文件清单里的写入；路径、大小与哈希都来自清单本身。docs/release.md640 Bsha256:646f63732f…src/compose\"},\"en\":{\"shown\":true,\"text\":\"Session statusReadyThese facts come from the open session's run record.ModelDeepSeek V4.1 Flash · HighReasoningHighConnectionConnectedUsageInput 2.2k · output 268Tool calls3 callsPlugins3 plugins · 3 \"}}"
+    },
+    {
+      "name": "status pane not fitted at 1024/768/390 (no fake pane/ring mounted)",
+      "pass": true,
+      "detail": "undefined:false, undefined:false, undefined:false"
+    },
+    {
+      "name": "focused TUI suites (approval + conversation + model picker + new Slice C test): 0 failed",
+      "pass": true,
+      "detail": "✓ 64 tests: 60 passed, 0 failed, 4 skipped (3m 2s)"
+    }
+  ],
+  "residuals": {
+    "singlePhaseAudit": "Slice C adopts no sg AI component (C.4 = keep unchanged), so no product UI surface changed; this bundle is a single-phase current-state audit on the code commit, not a before/after pair. No before/after image pair is required (visual rows = 0; all changed files are docs/tests/harness exemptions).",
+    "visionLimitation": "The capture environment's vision model receives only a text description of a screenshot (no pixels), so no visual PASS is claimed; the 440 audit screenshots + 2 TUI cell dumps are in shots/ for human/vision review; every assertion here is DOM/text/geometry/luminance based.",
+    "mixedLanguageConflictResidual": "Pre-existing (not introduced by Slice C): the store's decision-conflict sentences are hard-coded Chinese strings (web/src/data/store.ts:5114,5117,5120,5122,5152-5213) and not locale keys; in the English approval-conflict state the inline refusal line stays Chinese while the card chrome is English. Kept unchanged; recorded honestly. The approval.empty.* locale keys (`locales/*.json:2115-2116`) are also unused pre-existing keys.",
+    "contextRingAbsent": "No authoritative used-context fact exists on ConversationView: ModelView.properties.contextWindow (contract.ts:491-498) is only the window, RunSummary.tokensIn/out (packages/chat-surface/src/types.ts:89-99) are per-run totals summed by the status pane (session-status-pane.tsx:120-135); the server estimator EstimateContextTokens (internal/compaction/tokens.go:254-313) is not exposed in the conversation projection. ContextRing/Context are NOT mounted; the status pane shows only `用量`/`Usage` (输入 2.2k · 输出 268 / Input 2.2k · output 268). Data request in upstream-requests.md §4.",
+    "modelSelectorDecision": "Keep SessionModelPicker now; revisit when sg ModelSelector gains controlled open + header/footer/note slots + a per-row renderer (see slice-c-evaluation.md §2 / upstream-requests.md §3).",
+    "safeSubPieceDecision": "Keep ApprovalCard/BatchQuestionRow/SessionModelPicker/SessionStatusPane unchanged; no sg AI component newly mounted, no selector moved, no test edited. Option/action buttons already sit on sg-backed kit Button. See slice-c-evaluation.md §4.",
+    "tuiAndOrdering": "Each state was opened once per (theme, locale) at 1440×900 and captured at 1280/1024/768/390 via app.setViewport (live reflow, the API the web geometry tests use). `approval-option-marker-*` is terminal-only and captured via the TUI cell dumps (shots/audit/tui/).",
+    "upstreamRequests": "Drafts in upstream-requests.md: (1) virtualized MessageScroller/List adapter; (2) Confirmation extensions or a new DecisionCard; (3) ModelSelector slots; (4) contextUsage {used, window}; (5) structured sources[]/citations[]; (6) transcript data fields + ToolCallView.patch; (7) optional AttachmentMedia non-square preview variant. Two C.2 asks (Suggestion rows/testID, AttachmentMedia image children, header/footer testIDs) are already shipped in sg-v2.4.2 (43fae2a).",
+    "native": "Native macOS evidence not captured in Slice C (Slice D owns it)."
+  }
+}
