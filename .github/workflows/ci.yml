@@ -788,7 +788,7 @@ jobs:
         # `nsh test --target web` builds the wasm test harness, so it needs the
         # wasm32 target and the wasm-bindgen CLI matching nsh's runtime. The CLI
         # is installed into ~/.keel-tools/bin (not the runner's ~/.cargo/bin),
-        # path-gated and version-pinned to 0.2.130, and asserted after the
+        # path-gated and version-pinned to 0.2.131, and asserted after the
         # install so a stale binary fails closed. Moved here from shard a by
         # #434; the TUI shards no longer install this toolchain. It is not in
         # the main-save NSH cache path: shard a (the only writer) does not
@@ -807,7 +807,7 @@ jobs:
           if ! rustup component list --installed 2>/dev/null | grep -q '^llvm-tools'; then
             rustup component add llvm-tools
           fi
-          wasm_bindgen_version="0.2.130"
+          wasm_bindgen_version="0.2.131"
           if ! command -v wasm-bindgen >/dev/null 2>&1 || [ "$(wasm-bindgen --version 2>/dev/null | awk '{print $2}')" != "$wasm_bindgen_version" ]; then
             cargo install --root "$HOME/.keel-tools" wasm-bindgen-cli --version "$wasm_bindgen_version" --locked
           fi
@@ -964,7 +964,7 @@ jobs:
       # installs (nsh 0.10 builds nsh-extra's web runtime from Rust/wasm), but
       # paying a `cargo install wasm-bindgen-cli` in a fourth job is waste.
       # release.yml already proved this exact cache identity: the CLI is a
-      # 0.2.130-pinned binary under ~/.cargo/bin, restored from main. PRs
+      # 0.2.131-pinned binary under ~/.cargo/bin, restored from main. PRs
       # restore and never save (the repository's cache rule); the save step
       # below is main + miss only. The version assertion still fails closed on
       # a stale binary.
@@ -975,7 +975,7 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             ~/.cargo/bin/wasm-bindgen
-          key: wasm-bindgen-0.2.130-v1
+          key: wasm-bindgen-0.2.131-v1
       - name: wasm toolchain (nsh-extra web runtime)
         # Mirrors web-extras' install (rustup fallback, wasm32 target,
         # llvm-tools for the Rust crate's archiver) and release.yml's
@@ -993,7 +993,7 @@ jobs:
           if ! rustup component list --installed 2>/dev/null | grep -q '^llvm-tools'; then
             rustup component add llvm-tools
           fi
-          wasm_bindgen_version="0.2.130"
+          wasm_bindgen_version="0.2.131"
           if ! command -v wasm-bindgen >/dev/null 2>&1 || [ "$(wasm-bindgen --version 2>/dev/null | awk '{print $2}')" != "$wasm_bindgen_version" ]; then
             cargo install wasm-bindgen-cli --version "$wasm_bindgen_version" --locked
           fi
@@ -1013,7 +1013,7 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             ~/.cargo/bin/wasm-bindgen
-          key: wasm-bindgen-0.2.130-v1
+          key: wasm-bindgen-0.2.131-v1
       - name: kit type check
         # `nsh check` generates the kit's typings and type-checks the app; it is
         # the same invocation kit-gate.sh runs for the kit.

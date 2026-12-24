@@ -391,7 +391,7 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             ~/.cargo/bin/wasm-bindgen
-          key: wasm-bindgen-0.2.130-v1
+          key: wasm-bindgen-0.2.131-v1
 
       - name: build the web client
         # A failed web build fails the release: v0.2.0 shipped without its zip
@@ -401,8 +401,8 @@ jobs:
           # 0.11 packages the official nsh-extra module (speech) from Rust/wasm.
           rustup target add wasm32-unknown-unknown
           rustup component add llvm-tools
-          if ! command -v wasm-bindgen >/dev/null 2>&1 || [ "$(wasm-bindgen --version | awk '{print $2}')" != "0.2.130" ]; then
-            cargo install wasm-bindgen-cli --version 0.2.130 --locked
+          if ! command -v wasm-bindgen >/dev/null 2>&1 || [ "$(wasm-bindgen --version | awk '{print $2}')" != "0.2.131" ]; then
+            cargo install wasm-bindgen-cli --version 0.2.131 --locked
           fi
           RUSTBIN="$(rustc --print sysroot)/lib/rustlib/$(rustc -vV | sed -n 's/^host: //p')/bin"
           # nsh is already on PATH from the setup action; only the Rust toolchain

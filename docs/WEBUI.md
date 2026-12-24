@@ -66,7 +66,7 @@ NSH 0.9 起 `nsh package --target tui` 已可打包终端产物，但 keel 的�
 不再跟随 nightly，理由见 `web/README.md`）：0.11 是带 breaking change 的 minor。
 `Speech` 在官方 `nsh-extra` 0.11 模块
 （`nsh add nsh-extra --features speech`，`app.fake("nsh-extra/speech", ...)`）；web 打包需要
-rustup 的 `wasm32-unknown-unknown`、`llvm-tools` 与 `wasm-bindgen-cli 0.2.130`；macOS 原生包
+rustup 的 `wasm32-unknown-unknown`、`llvm-tools` 与 `wasm-bindgen-cli 0.2.131`；macOS 原生包
 固定 Rust 1.100.1。0.11 对本仓的 breaking 面已逐项核对：`Picker.pickFolder`/`pickSavePath` 改为
 `nsh/desktop` `FileDialog`（本仓只用仍保留的 `Picker.pickFiles`）、`NavPage` 桌面端默认立即切页
 （本仓路由按 `store.route()` 条件渲染，不依赖 NavPage 动画）、`nsh-extra`/`nsh-icon` 不再内建在

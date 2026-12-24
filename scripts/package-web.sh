@@ -42,7 +42,7 @@ fi
 if ! command -v wasm-bindgen >/dev/null 2>&1; then
   echo "package-web: wasm-bindgen is required (nsh-extra web runtime):" >&2
   echo "  rustup target add wasm32-unknown-unknown && rustup component add llvm-tools" >&2
-  echo "  cargo install wasm-bindgen-cli --version 0.2.130 --locked" >&2
+  echo "  cargo install wasm-bindgen-cli --version 0.2.131 --locked" >&2
   exit 1
 fi
 (cd "$root/web" && nsh package --target web -o "$out")
