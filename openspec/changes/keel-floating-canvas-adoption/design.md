@@ -388,8 +388,9 @@ Behavior slices (see tasks):
    added or removed, so no disposition registry row changes; the slice runs the
    gate to prove it.
 8. **Gallery and preview floating (slice 4, PR pending).** Measured on the
-   packaged web builds (base `bccd2aff3`, head `75f64c472`; sg-v2.4.1 + nsh
-   0.11.0): both AppShell hosts pass `floatingCanvas` only (every other prop
+   packaged web builds (base `bccd2aff3`; after product source `75f64c472`;
+   evidence `report.json`/`coverage.json` `codeCommit` `e9608290d`; sg-v2.4.1
+   + nsh 0.11.0): both AppShell hosts pass `floatingCanvas` only (every other prop
    unchanged; no `floatingPanels`; `?mode=shell` preview-only untouched). The
    AppShell floating card mirrors the product shell geometry: 1440/1280/1024
    x=244 y=56 w=1184/1024/768 h=832 (bottom 888; 232 rail + 12 pt inset);
@@ -410,11 +411,13 @@ Behavior slices (see tasks):
    repeats no count; preview dock prints coverage 9/32 and exports 220/71 from
    the generated sources.
    **Recorded residual (pre-existing, unchanged):** the canvas status hint row
-   (24 pt; 39 pt at 390) draws under the AppShell dock in both phases (classic:
-   status 876..900 under dock 866..900; floating: status 864..888 under dock
-   854..888 at >=768, status 797..836 under dock 802..836 at 390). It is a
-   canvas-owned row, not a scroll; no sg override is added; same behaviour in
-   classic and floating, so not a slice-4 regression.
+   draws under the AppShell dock in both phases at every width. Classic
+   (before): status 876..900 under dock 866..900 at 1440/1280/1024/768 (24 pt
+   row), status 805..844 under dock 810..844 at 390 (39 pt row). Floating
+   (after): status 864..888 under dock 854..888 at 1440/1280/1024, status
+   868..892 under dock 858..892 at 768, status 797..836 under dock 802..836 at
+   390. It is a canvas-owned row, not a scroll; no sg override is added; same
+   behaviour in classic and floating, so not a slice-4 regression.
 9. **#603 on AppShell hosts.** The AppShell hosts are web/gallery builds; no
    native AppKit/Windows capture is claimed in slice 4 (the packaged web build
    is the floating fallback render, `nativeGlass={false}`); native header

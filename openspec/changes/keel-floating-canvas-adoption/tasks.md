@@ -249,7 +249,10 @@
       `floatingCanvas` line, every prop kept, no `floatingPanels`, `?mode=kit`
       returns KitGallery once); `KitGallery.test.tsx` (one chrome + one card,
       fill, no outer scroll, no panels, 18 pt corners, inner
-      `kit-gallery-scroll`, `kit-exit`).
+      `kit-gallery-scroll`); the return action `kit-exit` is asserted by
+      `web/src/screens/app-shell-s2a.tui.test.tsx:27-34` (the `/kit` bypass
+      case presses `kit-exit` back to NativeShell) and by the capture facts
+      `hasKitExit=true` for `product-kit` at every viewport/theme/locale.
 - [x] 4.2 `web/kit/ComponentsPreview.tsx:123-146` `ReviewShell`: add
       `floatingCanvas`, keeping `contentMode="fill"`, `nativeGlass={false}`,
       `appearanceToggle={false}`, status slots, rail section navigation, and
@@ -314,7 +317,10 @@
 > each), `gen-registry --check`, `pages-coverage --check`, `preview-boundary
 > --self-test` + source gate, `kit-disposition`, `solid-glass-imports`,
 > `sg-no-style-override`, `kit-imports`, `ui-doctrine-lint` (0 new, baseline
-> 587), `lint-solid-glass`, `check-citations` (1508), `parity`,
+> 587), `lint-solid-glass`, `check-citations` (1508),
+> `node site/scripts/parity.mjs` (bilingual site-docs parity: EN/ZH page sets
+> match; NOT sg shell-parity coverage — `third_party/nsh-solid-glass/src/sg/shell-parity.test.tsx`
+> and any `check-ai-parity` script were not run by this slice),
 > `openspec validate --strict`, `git diff --check`. No product route screens,
 > `web/App.tsx`, `web/src/screens/**` or `board/*` were touched. Slices 5.x
 > remain unchecked and are separate PRs.
