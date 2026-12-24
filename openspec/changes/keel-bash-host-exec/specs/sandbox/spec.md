@@ -27,12 +27,13 @@
 
 ### Requirement: Sandbox and session host execution share one evaluator and catalog
 
-The sandbox `CommandPolicy` and the session `shell.host_exec` policy MUST use one
-shared rule engine: same modes, precedence (deny > guardian > allow > default),
-alias resolution and validation. Both MUST resolve host executables through the
-deployment's host executable roots and forbidden roots; neither may start an
-executable outside them. The session capability MUST NOT alter sandbox
-definitions, mounts or file rules.
+The sandbox `CommandPolicy` and session `shell.host_exec` policy MUST share one
+rule engine: same modes, precedence (deny > guardian > allow > default), alias
+resolution and rule-shape validation (alias only on `allow`; `default:"deny"`
+needs a non-deny rule). Both MUST use the deployment host executable roots and
+forbidden roots and launch none outside them. Sandbox keeps its
+`DefaultAllowAcknowledged` gate; session has none. Session MUST NOT alter
+sandbox definitions, mounts or file rules.
 
 #### Scenario: identical rule semantics
 - **GIVEN** the same command rules `{default:"deny", rules:[{mode:"allow", name:"node", alias:"n"}]}`

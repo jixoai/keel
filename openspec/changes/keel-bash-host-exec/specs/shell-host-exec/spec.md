@@ -31,10 +31,11 @@ policy row. Virtual gbash and keel-injected commands (`jobs`, `ps`, `nohup`,
 
 The permission system MUST store one typed executable policy per subject and
 kind (`shell.host_exec`): `default: allow|deny` plus rules `{mode:
-allow|deny|guardian, name?, pattern?, alias?, executable?}`. It MUST express
-all-open, custom blacklist, custom whitelist (with aliases) and guardian.
+allow|deny|guardian, name?, pattern?, alias?, executable?}`. All-open, custom
+blacklist, custom whitelist (with aliases) and guardian MUST be expressible.
 Precedence MUST be deny > guardian > allow > default; aliases MUST resolve to
-their target before matching and MUST be refused on deny rules.
+targets before matching and MUST be refused on deny and guardian rules; a
+tenant-subject guardian rule MUST be refused.
 
 #### Scenario: blacklist blocks a selected executable
 - **GIVEN** a policy `{default:"allow", rules:[{mode:"deny", name:"vite"},{mode:"deny", pattern:"vite*"}]}`
@@ -46,18 +47,22 @@ their target before matching and MUST be refused on deny rules.
 - **WHEN** a session runs `n -v`, `git --version` and `node -v`
 - **THEN** `git` and `node` (directly or via `n`) run, and any other host executable is refused
 
-#### Scenario: alias is refused on a deny rule
-- **WHEN** a policy supplies `{mode:"deny", name:"node", alias:"n"}`
+#### Scenario: alias is refused on deny and guardian rules
+- **WHEN** a policy supplies `{mode:"deny", name:"node", alias:"n"}` or `{mode:"guardian", name:"node", alias:"n"}`
 - **THEN** the policy write is refused as invalid and nothing is stored
+
+#### Scenario: tenant-scope guardian rule is refused
+- **WHEN** a tenant-scope policy supplies `{mode:"guardian", name:"node"}`
+- **THEN** the policy write is refused as invalid because a guardian needs a concrete bot/account/session declaring authority
 
 ### Requirement: Policy scopes inherit and evaluate at run time
 
-A policy subject MUST be `tenant`, `account`, `bot` or `session`. Effective
-evaluation MUST follow the chain `session → bot → account → tenant →
-deployment default`, applying the strictest mode across every declaration
-(deny > guardian > allow > scope default), and MUST use the deployment default
-(all-open) when no scope declares a policy. Evaluation MUST read live policy
-rows at session build and command start; no copy is stored on child subjects.
+A policy subject MUST be `tenant`, `account`, `bot` or `session`. For a
+command, each scope with a policy in `session → bot → account → tenant`
+decides by its matching rule mode or its `default`; the strictest scope
+decision wins (deny > guardian > allow), and the deployment default all-open
+applies only when no scope has a policy. Evaluation MUST read live rows at
+session build and command start; no copies on child subjects.
 
 #### Scenario: inherited tightening applies without a stored copy
 - **GIVEN** a tenant policy denying `vite` and a Bot and session with no policy rows
@@ -94,17 +99,18 @@ at tenant scope.
 
 ### Requirement: Host commands resolve only inside deployment executable roots
 
-A host executable MUST be resolved by searching the deployment's host executable
-roots in order, requiring a regular executable file; every resolved path MUST be
-symlink-canonicalized, outside every forbidden root and inside a configured
-host executable root, re-validated at every command start. A policy rule with
-`executable` MUST pass the same checks. No host executable outside the roots
-MUST ever start, including under an all-open policy or a root-kind sandbox.
+A host executable MUST resolve by searching the deployment's host executable
+roots in order, requiring a regular executable file; every resolved path MUST
+be symlink-canonicalized, outside forbidden roots and inside a configured root,
+re-validated at every command start. A rule `executable` MUST pass the same
+checks. This constrains only the executable the session policy directly
+resolves or launches; a permitted interpreter's child processes and syscalls
+are outside it (residual boundary).
 
-#### Scenario: executable outside roots is never started
+#### Scenario: directly resolved executable outside roots is refused
 - **GIVEN** a command name resolving only to a path outside every host executable root
 - **WHEN** an all-open session runs that command
-- **THEN** the command is not found in the host view and no process starts
+- **THEN** the command is not found in the host view and the session policy launches no process for it
 
 #### Scenario: swapped symlink is refused at run time
 - **GIVEN** a host executable path replaced by a symlink into a forbidden root after session build
@@ -117,21 +123,28 @@ MUST ever start, including under an all-open policy or a root-kind sandbox.
 
 ### Requirement: Host commands run as bounded host processes
 
-A session host command MUST run with a constructed environment (PATH = host
-executable roots, scratch HOME/TMPDIR, loader variables stripped), its process
-group killed on timeout, cancellation or output-budget termination, returning
-exit code and bounded streams. The workspace MUST be materialized into a
-short-lived host directory, reconciled back into layerfs after exit and removed;
-symlinks inside that root MUST be refused.
+A host command MUST run with a constructed environment (PATH = host executable
+roots, scratch HOME/TMPDIR, loader variables stripped), returning exit code and
+bounded streams. A foreground timeout MUST NOT kill it: it keeps running as a
+background job (existing bash contract); only cancel/kill terminates the
+process group. The workspace MUST be materialized into a short-lived host dir
+living with the command, reconciled into layerfs on settle and removed;
+symlinks inside it are refused.
 
 #### Scenario: host command sees the session workspace
 - **GIVEN** a session workspace containing `a.txt`
 - **WHEN** the session runs a host executable that reads and writes `a.txt`
 - **THEN** the host process sees the file, the following gbash command reads the new content, and the session capture includes the change
 
-#### Scenario: timeout kills the process group
-- **WHEN** a host command exceeds the tool timeout and moves to a background job, or is canceled
-- **THEN** the whole process group is terminated, no process survives, and the materialized directory is removed
+#### Scenario: timeout moves the command to a background job
+- **GIVEN** a host command that exceeds the bash tool timeout
+- **WHEN** the timeout fires
+- **THEN** the process keeps running as a background job, the tool returns the job id and bounded output so far, and the materialized directory stays with the job until it settles
+
+#### Scenario: cancellation kills the process group
+- **WHEN** a running host command job is killed or canceled, or its session is deleted
+- **THEN** the whole process group is terminated, no process survives, the materialized directory is reconciled and removed, and the terminal state is canceled (exit 130)
+- **AND** output over the capture/blob bound is truncated and flagged, never used to kill the process
 
 #### Scenario: loader variables do not reach the host process
 - **WHEN** the script exports `LD_PRELOAD`, `DYLD_INSERT_LIBRARIES` or `BASH_ENV`
@@ -139,12 +152,13 @@ symlinks inside that root MUST be refused.
 
 ### Requirement: Guardian for host executables is fail-closed and auditable
 
-A `guardian` executable rule MUST intercept before the host process starts and
-open a durable decision on the owning parent Bot's session with Allow/Deny, a
-reason and a bounded deadline. Missing answer, transport or parent session MUST
-deny (`guardian_timeout`/`guardian_unavailable`); a late answer MUST be stale;
-every decision MUST be audited. Only the owning principal in the exact parent
-session may answer.
+A `guardian` rule MUST intercept before the host process starts and open a
+durable decision on the owning parent session with Allow/Deny, a reason and a
+bounded deadline. The declaring subject (`bot`, `account` or `session`) is the
+authority (a tenant guardian rule is refused). Missing answer, transport or
+session MUST deny (`guardian_timeout`/`guardian_unavailable`); late answers
+MUST be stale; every decision MUST be audited; only the declaring authority in
+the exact parent session may answer.
 
 #### Scenario: guardian timeout denies
 - **GIVEN** a guardian rule on `node` and no answer before the deadline
@@ -180,11 +194,12 @@ audit projections MUST NOT include an absolute host path or ENV value.
 
 ### Requirement: Host process boundary is stated honestly
 
-The spec MUST state that a session host executable runs as a real process under
-the keel process identity; the executable policy and workspace materialization
-constrain which executable starts, its environment and its working directory,
-not its syscalls. A permitted interpreter MUST be treated as a trusted
-capability, not an OS sandbox. No OS-level syscall containment or container
+A session host executable MUST run as a real process under the keel process
+identity; the policy and materialization constrain only the directly
+resolved/launched executable, its environment and cwd — not syscalls, child
+processes or paths an allowed interpreter opens or spawns. A permitted
+interpreter MUST be a trusted capability, not an OS sandbox; deny/guardian
+rules cannot constrain its subprocesses; no OS syscall containment or container
 isolation is claimed.
 
 #### Scenario: documented boundary is asserted
@@ -194,11 +209,12 @@ isolation is claimed.
 
 ### Requirement: Policy writes need consent for loosening and are audited
 
-A policy write that makes the effective policy strictly looser than the
-inherited policy (default deny→allow, deny→guardian/allow, removing a guardian
-or deny) MUST require an operator-bound consent handle; a self-minted token
-MUST NOT count; the refusal or approved loosening MUST be audited. A tightening
-write MUST be accepted under `shell.exec.policy`.
+A policy write MUST be compared over the subject's effective chain before vs
+after the write (the chain with the subject's row replaced by the candidate);
+any command name whose before decision is stricter than after (deny > guardian
+> allow) MUST make the write a loosening and require an operator-bound consent
+handle; a self-minted token MUST NOT count; the refusal or approved loosening
+MUST be audited. A tightening write MUST be accepted under `shell.exec.policy`.
 
 #### Scenario: loosening without consent is refused
 - **GIVEN** a tenant policy `default:"deny"` and a caller with `shell.exec.policy`

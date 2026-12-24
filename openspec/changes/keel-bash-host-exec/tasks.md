@@ -19,13 +19,13 @@
       Evidence: `proposal.md` header, `design.md` §1–§2.
 - [x] 0.2 Verified code facts: `internal/bashbridge/{bridge.go,sandbox.go,commands.go}`
       (`bridge.go:145`, `sandbox.go:127-170,296,388`), `internal/jobqueue/manager.go:425-464,507-645`,
-      `cmd/keel/serve.go:864-900,1288-1323`, `internal/sandbox/{definition.go,rules.go,hostexec.go}`
+      `cmd/keel/serve.go:864-900,1288-1323`; `internal/store/rls.go:66-125` (`rlsTenantTables`, permission tables at `:121-124`), `internal/sandbox/{definition.go,rules.go,guardian.go,hostexec.go}` (guardian `Approver` at `guardian.go:76-81`)
       (`CommandPolicy` `definition.go:93-99`, `ResolveExecutable` `:709-721`,
       `runHostProcess` `hostexec.go:557`), `cmd/keel/sandbox_tool.go:267-330`,
       `internal/access/{keys.go:130,408,grants.go:13-15,authorize.go:80-148,builtin.go:67-73}`,
       `internal/toolsurface/{permissions.go:86-87,bash.go:33}`,
       `internal/botteam/coherence.go:45-46`, `internal/harnessext/shell.go:163-235`,
-      `internal/approval/approval.go:65-71`, `internal/harnessapi/decisions.go:263-355`,
+      `internal/approval/approval.go:65-71`; `internal/harnessapi/decisions.go:263-355` (guardian answer gate at `:267`); `internal/architecture/bashbridge_boundary_test.go:17-30`, `internal/harnessapi/decisions.go:263-355`,
       `internal/store/schema.sql:1717-1793`, `internal/store/sqliteadapter/schema.go:89-110`,
       `openspec/changes/keel-sandbox/{proposal,design}.md` and
       `specs/sandbox/spec.md:197`, `openspec/changes/keel-bash-modules/tasks.md:243`,
@@ -55,11 +55,12 @@
 
 - [ ] 1.1 Add pure package `internal/execpolicy`: `RuleMode`
       (`allow|deny|guardian`), `Rule{Mode, Name, Pattern, Alias, Executable}`,
-      `Policy{Default, Rules}`, validation (name token/pattern bounds/alias
-      rules/executable containment shape), precedence `deny > guardian > allow >
-      default`, alias resolution to target identity, bounded shell-glob pattern
-      matching, and a deterministic `Evaluate(policies, commandName)` over a
-      scope chain. Stdlib only; no gbash/store/sandbox imports.
+      `Policy{Default, Rules}`, validation (name token/pattern bounds; alias
+      allowed only on `allow`, refused on deny and guardian, matching
+      `sandbox/definition.go:948-952`; executable containment shape; tenant
+      guardian refused), precedence `deny > guardian > allow > default`, alias
+      resolution to target identity, bounded shell-glob pattern matching, and a
+      deterministic `Evaluate(policies, commandName)` over a scope chain. Stdlib only; no gbash/store/sandbox imports.
       Evidence: `internal/execpolicy/*_test.go` table tests for every mode,
       precedence, alias, pattern, chain.
 - [ ] 1.2 Make `internal/sandbox` delegate its command rule language to
@@ -90,20 +91,27 @@
       (`cmd/keel/owner_bot.go:66-77`).
       Evidence: `TestRegistrySelfCheck`, catalog pin tests, `go test ./internal/access`.
 - [ ] 1.5 `internal/access/policy.go`: `PolicySubject{Kind, ID}`,
-      `PolicyDocument{Kind, Subject, Default, Rules, Revision, UpdatedAt,
-      UpdatedBy}`, validation (`execpolicy.Validate`), `LoadEffectivePolicies`
-      over a `PolicySource` seam resolving the chain `session → bot → account →
-      tenant → deployment default (all-open)`, and `DescribeLoosening` for
-      consent checks. Tests for each scope, inheritance, strictest-wins,
-      default fallback, alias, and loosening detection.
+      `PermissionPolicy{Kind, Subject, Default, Rules, Revision, CreatedBy,
+      UpdatedBy, UpdatedReason}`, validation (`execpolicy.Validate`; guardian
+      alias refused per `sandbox/definition.go:948-952`; tenant-scope guardian
+      rule refused), `LoadEffectivePolicies` over a `PolicySource` seam
+      resolving each scope in `session → bot → account → tenant` (strictest
+      decision wins; deployment default all-open only when no scope has a
+      policy), and `DescribeLoosening` comparing the subject's before/after
+      effective chain over resolvable names. Tests for each scope, inheritance,
+      strictest-wins, default fallback, alias refusal, tenant guardian refusal,
+      and loosening detection.
       Evidence: `internal/access/policy_test.go`.
-- [ ] 1.6 Store `permission_policies`: PG `schema.sql` table with tenant guard
-      / RLS pattern matching `permission_grants`; SQLite tenant migration v32
+- [ ] 1.6 Store `permission_policies`: PG `schema.sql` table AND add
+      `permission_policies` to `rlsTenantTables` in `internal/store/rls.go:66-125`
+      (the permission tables sit at `:121-124`; PG RLS applies the
+      `permission_grants` row policy to it); SQLite tenant migration v32
       (`internal/store/sqliteadapter/schema_v32.go`, bump `tenantSpec.version`
       to 32) plus schema test; store API create/get/list/update/delete with
-      revision increment and audit (`permission_policy.write`). PG + SQLite
-      parity tests (same results, tenant isolation, unique subject+kind
-      conflict, RLS/tenant guard).
+      revision increment and audit (`permission_policy.write`), `created_by`/
+      `updated_by`/`updated_reason` columns. PG + SQLite parity tests (same
+      results, tenant isolation, unique subject+kind conflict, RLS/tenant
+      guard).
       Evidence: `internal/store/permission_policies*.go`,
       `internal/store/sqliteadapter/schema_v32_test.go`, PG parity test.
 - [ ] 1.7 Policy read/write HTTP route rows and endpoint catalog entries:
@@ -131,21 +139,28 @@
       `SessionOptions func(ctx, tenant, session) bashbridge.SessionOptions`)
       used by both `runSync` (`manager.go:464`) and `runJob` (`:645`), replacing
       bare `NewSession` with `NewSessionWithOptions`; zero value reproduces
-      today's behavior. `bashbridge.SessionOptions` carries the per-session
-      `ExtraCommands` (the injected `keel` command from slice 1b plus the host
-      wrappers), `AllowedCommands`, `CommandAliases` and `Policy` together so
-      neither change introduces a second construction path.
+      today's behavior. The builder produces one `bashbridge.SessionOptions`
+      carrying the `ExtraCommands` seam (the injected `keel` command from slice
+      1b plus the host wrappers built by the assembly layer),
+      `AllowedCommands`, `CommandAliases` and `Policy` together so neither
+      change introduces a second construction path.
       Evidence: `internal/jobqueue/manager_test.go` seam tests,
       `internal/bashbridge/sandbox_test.go`; coordinate with
       `keel-bash-modules` tasks 2.1-2.3; if slice 1b already landed the seam,
       rebase onto it and do not duplicate.
 - [ ] 2.2 `internal/bashbridge`: keep `internal/bashbridge` free of `os/exec`
-      (architecture test); extend `SessionOptions` with the host-exec policy
-      hook and structural denial channel (reuse `hookPolicy` + `OnTrace`);
-      host command wrappers are plain `bashbridge.Command`s calling
-      `internal/hostcmd`; preserve virtual/`jobs`/`keel` precedence over host
-      names. Unit tests: command view truthfulness (`command -v`), precedence,
-      structural denial trace, no stderr-text inference.
+      AND free of any transitive import of `internal/hostcmd` (the architecture
+      test at `bashbridge_boundary_test.go:17-30` checks the dependency graph);
+      extend `SessionOptions` with the host-exec policy hook and structural
+      denial channel (reuse `hookPolicy` + `OnTrace`); host command wrappers
+      are constructed by the assembly layer (`cmd/keel/serve.go` / `jobqueue`
+      session builder, mirroring `internal/sandbox/runner.go:206-214`) from a
+      host-exec runner and injected as `SessionOptions.Commands`; `bashbridge`
+      only invokes the opaque `Command.Run`; preserve virtual/`jobs`/`keel`
+      precedence over host names. Unit tests: command view truthfulness
+      (`command -v`), precedence, structural denial trace, no stderr-text
+      inference; architecture test proves no `os/exec` (including via
+      `internal/hostcmd`) in `internal/bashbridge` deps.
       Evidence: `internal/bashbridge/*_test.go`, architecture test green.
 
 ### B. Host command execution package
@@ -155,10 +170,14 @@
       forbidden-root/containment check at every start (reuse S1 resolver);
       constructed env (`PATH` roots, scratch `HOME`/`TMPDIR`, loader/shell
       vars stripped, `hostEnvBlocked` rules); unix process group (`Setpgid` +
-      kill `-pid`) and platform stub; bounded output via provided writers;
-      exit code / timeout (`124`-style) / cancel (`130`) mapping; audit hook.
-      Tests: containment, symlink swap, env sanitization, process-group kill
-      proving no surviving child, platform typed unsupported.
+      kill `-pid`) and platform stub; bounded output via provided writers
+      (truncate/flag on bound, never kill); exit code / cancel (`130`) mapping;
+      **foreground timeout MUST NOT kill the process**: it continues as a
+      background job per the existing bash contract
+      (`internal/jobqueue/manager.go:9-13,421-424`), inheriting the job context;
+      audit hook. Tests: containment, symlink swap, env sanitization,
+      cancel-time process-group kill proving no surviving child, timeout keeps
+      the process alive and returns a job id, platform typed unsupported.
       Evidence: `internal/hostcmd/*_test.go` (unix + non-unix), process
       cleanup proof.
 - [ ] 2.4 Workspace materialization: copy the session's `gbashfs.Workspace`
@@ -166,17 +185,21 @@
       short-lived host temp root for the host process, refuse symlinks inside
       it, reconcile changed/created/deleted paths back into layerfs
       (`Seed`/`WriteFile`/`RemoveFile`, `workspace.go:610-700`) after exit, and
-      remove the temp root on every path (success, timeout, cancel, error).
+      remove the temp root on every path (success, cancel, kill, error; a
+      timed-out command keeps its temp root until its background job settles).
       Tests: visible file read/write, diff-back into the next gbash command and
       the session capture, large/binary file, cleanup on failure, concurrent
       job isolation.
       Evidence: `internal/hostcmd/materialize_test.go`.
 - [ ] 2.5 Default-open wiring in `cmd/keel/serve.go`: build the session
       builder from the existing sandbox catalog (`HostExecutableRoots`,
-      `ForbiddenRoots`; `serve.go:1294-1300`) and the policy source; **no new
-      `KEEL_BASH_HOST_*` env var**; the session principal's policy chain is
-      loaded live at session build and at each command start; all-open is the
-      default when no policy row exists. Windows/js typed unsupported.
+      `ForbiddenRoots`; `serve.go:1294-1300`) and the policy source, and
+      construct the host-exec runner in the assembly layer (injected as
+      `SessionOptions.Commands` wrappers; `bashbridge` never imports the
+      runner); **no new `KEEL_BASH_HOST_*` env var**; the session principal's
+      policy chain is loaded live at session build and at each command start;
+      all-open is the default when no policy row exists. Windows/js typed
+      unsupported.
       Evidence: `cmd/keel/serve.go` diff, `cmd/keel` tests, default-install
       acceptance transcript (`node --version`, `git --version`, virtual `ls`).
 - [ ] 2.6 Enforcement: evaluate the effective policy in the session policy
@@ -192,14 +215,25 @@
 - [ ] 2.7 Guardian wiring for session host commands: reuse the
       `sandboxguardian` transport pattern (parent-chain resolver, decision
       broker, Allow/Deny, deadline default 5000 ms bounded 50..60000,
-      deny-on-timeout/unavailable, stale answer, owner + exact parent-session
-      authority on the HTTP route through `GuardianAnswers`); add the `bash`
-      `decide` action (`internal/toolsurface/bash.go:33`, permission
-      `shell.exec`, tool-surface spec delta), and route answer provenance
-      (`approval.KindGuardian` with session scope discriminator, or the chosen
-      open decision §8.1). Tests: timeout, unavailable (session-less), allow,
-      deny, stale, unauthorized decider, audit fields.
-      Evidence: `internal/sandboxguardian`/`cmd/keel` tests, decision transcripts.
+      deny-on-timeout/unavailable, stale answer); authority derives from the
+      policy subject (`bot`: that bot's principal in highest parent-chain
+      session; `account`: that account's principal; `session`: that session's
+      principal in the exact bound parent session; tenant guardian refused at
+      write) through a shared pending/answer authorizer that extends the
+      `GuardianAnswers` hook (`internal/harnessapi/decisions.go:263-355`; note
+      `:267` currently routes every `approval.KindGuardian` to `sandboxService`)
+      by kind+scope; add a dedicated `bash.host_exec.guardian` kind to
+      `approval.IsApprovalKind` (`internal/approval/approval.go:67-71`); add the
+      `bash` `decide` action end-to-end: closed action table
+      (`internal/toolsurface/bash.go:33`), permission row
+      `{Bash, decide, shell.exec}` in `internal/toolsurface/permissions.go`,
+      the mirror row in `internal/botteam/coherence.go` (coherence test), schema/
+      description in `internal/toolsurface/bash.go`, and dispatch in
+      `internal/harnessext/shell.go:135-160` (`shellInvoke` + schema). Tests:
+      timeout, unavailable (session-less), allow, deny, stale, unauthorized
+      decider, bot/account/session authority, audit fields.
+      Evidence: `internal/sandboxguardian`/`internal/harnessext`/`cmd/keel` tests,
+      decision transcripts.
 - [ ] 2.8 Audit: `session.host_command` and `session.host_exec_denied`
       structured events (command, resolved identity, matched scope+rule, mode,
       exit/duration/timed_out/canceled/denial reason); tenant-facing fields
@@ -209,8 +243,9 @@
 - [ ] 2.9 Background jobs: timeout-to-background and `nohup` jobs build the
       same session/policy/hook; a denied command cannot run as a job; job
       output/settlement semantics unchanged; audit attributes job id. Tests:
-      foreground vs background policy equivalence, `nohup` denied path, job
-      timeout process-group kill, no orphan processes.
+      foreground vs background policy equivalence, `nohup` denied path, a
+      timed-out foreground host command keeps running as a job and is killed
+      only by explicit kill/cancel, no orphan processes.
       Evidence: `internal/jobqueue` tests, orphan cleanup proof.
 - [ ] 2.10 Gates: `gofmt -l .` empty, `go vet ./...`, `go test -race -p 1`
       touched packages (`internal/hostcmd`, `internal/bashbridge`,
@@ -239,18 +274,24 @@
       Evidence: `cmd/keel/*_test.go`, `internal/modulecli/*_test.go`.
 - [ ] 3.3 OwnerBot tool: `create_bot`/`update_bot` accept an optional
       `hostExec` policy object (`internal/toolsurface/owner.go` schema/description,
-      `cmd/keel/owner_tool.go`); default omitted/empty = inherit (all-open);
-      a requested policy MUST be narrower-or-equal to the caller's own
-      effective policy (`grant ⊆ own` analog) and validated; policy write is
-      audited and returned in the result. Tests: create with all-open/blacklist/
-      whitelist; escalation refused; omitted inherits; update tightens/loosens
-      with consent.
+      `cmd/keel/owner_tool.go`). Real semantics: `create_bot` creates an
+      independent Bot account (`owner_tool.go:342-375`), so an omitted policy
+      writes no bot-scope row and the new Bot/account inherits the tenant
+      default (all-open) — not the creator's policy; a requested policy is a
+      bot-scope row and MUST be narrower-or-equal per executable name than the
+      caller's own effective policy (a caller whose effective policy denies
+      `node` cannot grant a child policy allowing `node`), validated by the
+      shared validator; policy write is audited (actor, bot id, revision) and
+      returned. Tests: create omitted -> tenant default; create with
+      blacklist/whitelist; escalation refused; update tightens directly /
+      loosens only with consent.
       Evidence: `cmd/keel/owner_tool_test.go`.
 - [ ] 3.4 Session-owned policy action/route: manual set of session scope
       through the HTTP/CLI policy surface (subject `session`), inheritance live
       re-evaluation, and the parent-session guardian answer route binding for
-      session-scoped policies. Tests: session override narrows; removing it
-      re-inherits; child cannot loosen itself.
+      session-scope policies through the shared authorizer (§2.7). Tests:
+      session override narrows; removing it re-inherits; child cannot loosen
+      itself; a non-owner with `session.write` cannot answer.
       Evidence: handler/tool tests.
 - [ ] 3.5 Web display catalog: `shell.exec.policy` entry in
       `web/src/data/permission-catalog.ts` (zh-CN label + risk + `TENANT_SCOPES`),
@@ -313,10 +354,14 @@
       no second session construction path.
 - [ ] 5.2 `keel-sandbox` / `keel-task-workspace-link`: do not alter sandbox
       definitions, mounts, `root` creation or workspace kind. The S1 evaluator
-      delegation must keep the sandbox suites green. The `sandbox` spec delta's
-      MODIFIED resolves `openspec/changes/keel-sandbox/specs/sandbox/spec.md:197`;
-      if either change archives first, reconcile the requirement name/context
-      before archiving the other (see design §7).
+      delegation must keep the sandbox suites green. **Archive prerequisite**:
+      `openspec/specs/sandbox/spec.md` does not exist on main; this change's
+      `sandbox` MODIFIED targets the unarchived `keel-sandbox` capability and
+      `openspec archive` will refuse it until `keel-sandbox` archives first
+      (same dependency as `keel-bash-modules`). `keel-sandbox` MUST archive
+      before `keel-bash-host-exec`; if that order cannot be met, move the
+      `sandbox` MODIFIED requirement into a follow-up change after archive (see
+      design §7).
 - [ ] 5.3 `keel-bash-modules` slice 3 (profile binding / `sandbox run` over
       address): session host-exec is not a sandbox device view; no shared
       profile table. `sandbox.host_command` keeps its event; session uses
@@ -325,23 +370,31 @@
 
 ## 审查门禁（交付前必须全勾；缺一不得声称「完成」）
 
-- [ ] **A 安全红队**（独立子代理）：`internal/bashbridge` 无 `os/exec`；宿主可执行文件
-      仅在 `HostExecutableRoots` 内且每次启动重新 canonicalize/拒绝 forbidden root 与符号
-      链接交换；guardian/别名/pattern 不可绕过；`source`/`command`/`builtin`/显式路径/相对路径
-      等 shell 逃逸被同钩子覆盖；策略加载器/环境变量无注入；无自签 consent；审计与租户
-      投影无绝对宿主路径/ENV 值；策略拒绝只来自结构化 trace 而非 stderr 文本；无 `sudo`
-      临时提权实现；Windows/js typed unsupported；进程组终止与临时目录清理无孤儿。
+- [ ] **A 安全红队**（独立子代理）：`internal/bashbridge` 的传递依赖图无 `os/exec`（含
+      不传递依赖 `internal/hostcmd`）；会话策略直接解析/拉起的宿主可执行文件仅在
+      `HostExecutableRoots` 内且每次启动重新 canonicalize/拒绝 forbidden root 与符号链接
+      交换；直接解析的命令名/别名/pattern 不可绕过 deny/guardian（guardian 规则禁止别名、
+      tenant 级 guardian 规则在写入期拒绝）；`source`/`command`/`builtin`/显式路径/相对路径
+      等 shell 逃逸被同钩子覆盖；**残余边界**（被允许解释器的子进程/任意路径读取不受规则
+      约束）已如实写入 spec/文档并测试为声明边界；策略加载器/环境变量无注入；guardian
+      回答仅由声明 subject 对应主体在精确父会话做出（共享 pending/answer authorizer），
+      无自签 consent；审计与租户投影无绝对宿主路径/ENV 值；策略拒绝只来自结构化 trace
+      而非 stderr 文本；无 `sudo` 临时提权实现；Windows/js typed unsupported；取消/显式
+      kill 进程组终止与临时目录清理无孤儿（前台 timeout 不 kill，转后台）。
+
   - 证据：`openspec/changes/keel-bash-host-exec/evidence/<date>-<slice>/report.json`（A 轴段）
 - [ ] **B 功能与链路红队**（独立子代理）：默认安装 `node`/`git` 可执行；全开/黑名单
       （含 pattern）/白名单（含别名）/guardian 四态逐项「调用 → 拒绝或执行 → 审计与 UI/CLI
       可读」；继承链 `session → bot → account → tenant → 默认` 实时生效；`shell.exec` 与
       `shell.exec.policy` 独立；前台与后台作业同一策略；`keel`/`jobs`/虚拟命令优先级；
-      sandbox `CommandPolicy` 行为不变；OwnerBot `create_bot`/`update_bot` 策略路径含
-      `grant ⊆ own` 类比；五态齐备；错误可读、可恢复动作正确。
+      sandbox `CommandPolicy` 行为不变；OwnerBot `create_bot` 省略策略落 tenant 默认
+      （不是创建者策略）、显式策略每可执行名不宽于调用者有效策略；`bash decide` 与
+      会话决策路由均可回答；五态齐备；错误可读、可恢复动作正确。
   - 证据：`openspec/changes/keel-bash-host-exec/evidence/<date>-<slice>/report.html`（B 轴段）
 - [ ] **C 运行/设备与证据红队**（独立子代理）：macOS/Linux 真实 `node`/`git` 执行与退出码
       转录；Windows/js typed unsupported；工作区物化与回写（下一条 gbash 与 `fs.capture`
-      可见）、大文件、失败/取消清理；无孤儿进程（进程组 kill 与临时目录删除实证）；PG +
+      可见）、大文件、失败/取消清理；前台 timeout 转后台继续与取消/显式 kill 进程组终止
+      实证；无孤儿进程（进程组 kill 与临时目录删除实证）；PG +
       SQLite 策略表与 v32 迁移对表；证据脚本可复现、覆盖绑定真实 diff、`UNCOVERED=0`、
       `s3-evidence-template --check` PASS；`check-citations` 与 zh/en 文档对表；UI 截图
       1440/1280/1024/768/390 × 明暗。

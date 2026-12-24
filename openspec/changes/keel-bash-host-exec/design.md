@@ -13,7 +13,7 @@ Status: **design-only contract**. All implementation slices are unchecked in
   unreachable by construction".
 - `internal/bashbridge/sandbox.go:170` `NewSessionWithOptions` builds the
   session: workspace mount, extra mounts, `/bin`/`/usr/bin`/`/tmp` memory mounts
-  (`:201-206`), `registryFor` (`:296`): `gbash.DefaultRegistry()` + bridge
+  (`:207-211`), `registryFor` (`:296`): `gbash.DefaultRegistry()` + bridge
   `Commands` + session `Commands` + aliases; the command view is enforced only
   by `hookPolicy` (`:388`), never by filtering the registry. `SessionOptions`
   (`:140-166`) has `ExtraMounts`, `AllowedCommands`, `Commands`,
@@ -29,12 +29,12 @@ Status: **design-only contract**. All implementation slices are unchecked in
   once in `serve.go:889` with `Workspace` + `Commands: jobCommands`.
 - The bash tool reaches `JobManager.Run` through `internal/harnessext/shell.go`
   (`shellRun`, `:200`; `shellScope`, `:163-171`); background jobs carry
-  `bashbridge.SessionIdentity` (`internal/bashbridge/layerworkspace.go:33-53`).
+  `bashbridge.SessionIdentity` (`internal/bashbridge/layerworkspace.go:30-52`).
 - gbash v0.0.41 resolves unqualified names via `PATH` candidates through the
   session FS and builtin command dir `/bin` (`gbash/internal/shell/core.go:1125-1280`),
   with a `command not found` exit 127 when no candidate resolves; no host exec
-  fallback exists. `internal/architecture/bashbridge_boundary_test.go:15` asserts
-  `internal/bashbridge` never imports `os/exec`.
+  fallback exists. `internal/architecture/bashbridge_boundary_test.go:17-30` asserts
+  the transitive dependency graph of `internal/bashbridge` never contains `os/exec`.
 
 ### 1.2 Host executables exist only in the sandbox plane
 
@@ -57,7 +57,7 @@ Status: **design-only contract**. All implementation slices are unchecked in
   (`internal/sandbox/runner.go:286-303`), `AllowBuiltin` (`:308-341`),
   `AllowPath` (`:354-392`). Guardian requests go through
   `internal/sandbox/guardian.go` (`GuardianRequest`, `Guardian`,
-  `GuardianAnswerAuthorizer`) and `internal/sandboxguardian/guardian.go`
+  `GuardianAnswerAuthorizer`, `Approver` at `:76-81`) and `internal/sandboxguardian/guardian.go`
   (`Transport.Decide` `:182`, `Answer` `:365`; owner + exact parent-session
   gate; `GuardianKind = approval.KindGuardian` = `"sandbox.guardian"`
   `internal/approval/approval.go:65`; answer route
@@ -162,7 +162,7 @@ PermissionPolicy {
   rules[]       { mode: "allow"|"deny"|"guardian",
                   name?: "node",            // exact command name (token grammar)
                   pattern?: "vite*",        // bounded glob on basename (no '/', max 64 chars)
-                  alias?: "g",              // whitelist/guardian alias name; refused on deny
+                  alias?: "g",              // whitelist/guardian alias name; refused on deny; guardian alias is refused (same as definition.go:948-952)
                   executable?: absolute host path // optional explicit mapping, outside session default
                 }
   revision, createdAt, updatedAt, updatedBy
@@ -170,11 +170,13 @@ PermissionPolicy {
 ```
 
 Schema columns: `permission_policies(tenant_id, policy_id, subject_kind,
-subject_id, kind, policy jsonb, revision, created_at, updated_at, updated_by)`
-with a unique key `(tenant_id, subject_kind, subject_id, kind)`. Both PG and
-SQLite carry the table; SQLite tenant schema bumps to **v32** with a new
-`schema_v32.go` (PG `schema.sql` adds the table with the tenant guard/RLS
-pattern used by `permission_grants`). No data migration from old env vars or
+subject_id, kind, policy jsonb, revision, created_at, updated_at, created_by,
+updated_by, updated_reason)` with a unique key `(tenant_id, subject_kind,
+subject_id, kind)`. Both PG and SQLite carry the table; SQLite tenant schema
+bumps to **v32** with a new `schema_v32.go` (PG `schema.sql` adds the table and
+the table name MUST be added to `rlsTenantTables` in `internal/store/rls.go:66-125`,
+where `permission_grants`/`permission_group_grants` sit at `:121-124`, so PG RLS
+applies to it; the same row-level policy as `permission_grants`). No data migration from old env vars or
 grants: absence of a policy row means the deployment default (all-open) at
 every scope, and the old sandbox env-configured behavior is not copied.
 
@@ -184,10 +186,16 @@ Rules constraints:
 - `mode` must be `allow`, `deny` or `guardian`.
 - at least one of `name`, `pattern`, `executable` is present; `name`/`pattern`
   are validated by `^[a-z][a-z0-9._-]{0,63}$`/bounded glob; `alias` is allowed
-  only on `allow`/`guardian` and must be a valid command token not already
-  used; `executable` must be absolute, regular, executable, canonical, inside a
-  `HostExecutableRoot` and outside `ForbiddenRoots` (the same checks as
-  `Catalog.ResolveExecutable`, `definition.go:709-721`).
+  only on `allow` (never on `deny` or `guardian`, matching
+  `internal/sandbox/definition.go:948-952` and the pinned test
+  `internal/sandbox/definition_test.go:43-55`; a guardian alias would be a
+  second name the interception could miss) and must be a valid command token
+  not already used; `executable` must be absolute, regular, executable,
+  canonical, inside a `HostExecutableRoot` and outside `ForbiddenRoots` (the
+  same checks as `Catalog.ResolveExecutable`, `definition.go:709-721`).
+- a `guardian` rule MUST be declared only on a `bot`, `account` or `session`
+  policy subject; a tenant-subject guardian rule is refused as invalid (no
+  concrete declaring authority for the parent decision — see §4.5).
 - a deny rule removes a name/pattern; a guardian rule keeps the command in view
   and intercepts every invocation; allow keeps it; unmatched uses `default`.
 - Precedence for one command: `deny` > `guardian` > `allow` > `default`;
@@ -198,22 +206,30 @@ Rules constraints:
 ### 3.3 Scopes and inheritance
 
 Subject kinds: `tenant`, `account`, `bot`, `session`. A subject chain is
-`session → bot → account → tenant → deployment default`. Inheritance evaluates
-from most specific to broadest; the effective mode for a command is the
-strictest mode any scope declares (deny > guardian > allow > scope default),
-and a `default` only applies when no scope rule matched. If a scope evaluates
-to no policy at all, the next scope decides; if none exists, the deployment
-default is **all-open** (`default: allow`, zero rules) — Owner's "默认开放".
+`session → bot → account → tenant`. For one command, each scope that has a
+policy decides by its matching rule mode (deny > guardian > allow) or, when no
+rule matches, by its `default`; the effective decision is the strictest across
+those scope decisions (deny > guardian > allow). The deployment default is
+**all-open** (`default: allow`, zero rules) only when no scope has a policy —
+Owner's "默认开放".
 This mirrors the existing host-protection inheritance pattern
 (`internal/sandbox/protection.go:protectionsFromDefinitions`): derived at
 runtime from the live declarations, not copied into child rows, so tightening
 or loosening a parent applies to descendants on the very next run and there is
 no stale copy.
 
-For `create_bot`, the OwnerBot/member can either (a) create the Bot with a
-policy at bot scope, or (b) omit it and inherit the creating Bot's/account's
-policy (the OwnerBot's all-open default means child agents are free). Creating
-a Bot with a narrower policy explicitly is the customization path.
+For `create_bot`, `cmd/keel/owner_tool.go:342-375` creates a fresh independent
+Bot account, Profile and Bot; there is no account-level creator chain to
+inherit from. The real semantics are therefore: (a) an omitted policy means the
+new Bot/account has no policy row and its session inherits the tenant default
+(all-open — the OwnerBot's created child agents are free by default); (b) the
+creator MAY pass an explicit bot-scope policy with the create/update request,
+validated against the caller's own effective executable policy (a creator whose
+effective policy denies `node` cannot grant the child a policy that allows
+`node`), audited with the bot id and actor. No automatic copy from the creating
+Bot/account is performed, and no creator-chain schema is added. An explicit
+narrower policy is the customization path; `update_bot` edits the bot-scope
+row under the same authority rule plus loosening consent.
 
 ### 3.4 Relationship to `shell.exec`
 
@@ -226,7 +242,7 @@ a Bot with a narrower policy explicitly is the customization path.
   distinct from `shell.exec` so a principal can run shells without editing the
   policy, and a policy admin does not gain shell execution. `tenant-admin` holds
   it via `allKeysAt`; `bot-operator` does not (same rationale as
-  `sandbox.manage`, `internal/access/builtin.go:127`). `ownerTenantPermissions`
+  `sandbox.manage`: the operator preset omits the management key, `internal/access/builtin.go:75-135`; `shell.exec` is in `bot-operator` at `:121` and `sandbox.*` is only in `tenant-admin` via `allKeysAt`, `:71-74`). `ownerTenantPermissions`
   picks it up automatically (`owner_bot.go:66-77`).
 - The permission structure change is **breaking** for the same reason a new key
   is: `Grant` remains allow-only for key authorization, and the policy document
@@ -244,10 +260,11 @@ a Bot with a narrower policy explicitly is the customization path.
   identity, scope+rule that matched, exit, duration, timed_out, canceled) and
   `session.host_exec_denied` (subject, rule, reason, mode) next to the existing
   `sandbox.host_command` / `sandbox.denied` (`internal/sandbox/service.go:460-476`).
-  Guardian decisions keep the `sandbox.guardian` kind or a new
-  `bash.host_exec.guardian` kind — see §8 open decisions; the recommended
-  default is a dedicated kind in the same `approval.IsApprovalKind` family so
-  provenance recording already works (`internal/approval/approval.go:67-71`).
+  Guardian decisions for bash use the dedicated kind
+  `bash.host_exec.guardian` added to the `approval.IsApprovalKind` family
+  (`internal/approval/approval.go:67-71`) so provenance recording works and the
+  shared answer route can dispatch by kind; the existing `sandbox.guardian`
+  (`internal/approval/approval.go:65`) stays unchanged for the sandbox path.
 - Absolute host paths are never published to tenant surfaces; the resolved
   executable identity is logged as basename+scope, host paths only in operator
   logs (same redaction rule as the sandbox plane).
@@ -268,7 +285,16 @@ resolution, glob matching, precedence, and validation. It imports only stdlib
 `commandAliases`/`hostExecutables`/`guardianCommands` and `execPolicy.AllowCommand`
 produce the same view/decisions as today). **No second rule engine**: sandbox
 `CommandPolicy` becomes a thin conversion `CommandPolicy -> execpolicy.Policy`.
-The existing sandbox tests (`internal/sandbox/definition_test.go`,
+The shared validation covers modes, precedence, alias (allowed only on `allow`,
+refused on deny and guardian per `internal/sandbox/definition.go:948-952`),
+pattern/name grammar, `executable` containment, and "`default:"deny"` needs at
+least one non-deny rule" (`definition.go:880-890`). Sandbox definitions keep
+`DefaultAllowAcknowledged` (`definition.go:891-897`) as a sandbox-only guard
+for the virtual registry view; the session policy has no acknowledgement gate
+because default-open is the Owner ruling and it governs host binaries, not the
+virtual registry. A "no host executables" session policy is expressed as
+`{default:"allow", rules:[{mode:"deny", pattern:"*"}]}`. The existing sandbox
+tests (`internal/sandbox/definition_test.go`,
 `security_test.go`, `hostcap*_test.go`) must stay green unchanged, proving
 semantic equivalence.
 
@@ -284,8 +310,10 @@ The deployment root set is the **same** `HostExecutableRoots` +
 a session host command is never allowed to resolve an executable outside those
 roots. `KEEL_BASH_HOST_*` env vars are deliberately **not** introduced (Owner:
 governed by the permission system, not env vars). A deployment that wants no
-host executables at all sets a tenant policy `{default:"deny", rules:[]}` or
-`default:"allow"` with a deny-all pattern; no separate enable switch.
+host executables at all sets a tenant policy `{default:"allow", rules:[{mode:"deny", pattern:"*"}]}`
+(the sandbox `validateCommands` rule at `definition.go:880-890` requires a
+`default:"deny"` policy to carry at least one non-deny rule, and the shared
+validator keeps that rule); no separate enable switch.
 
 ### 4.3 Command visibility and precedence in the session
 
@@ -302,15 +330,25 @@ for the resolved host PATH. Precedence:
 The command view names host executables as `hostExecutableNames(candidateNames,
 hostRoots)` — the union of the resolvable names in the host roots that the
 effective policy does **not** remove with a deny rule (blacklist) or only keeps
-with an allow whitelist. Refusal remains structural (`hooks.Policy` →
+with an allow whitelist. This view constrains only what the session policy
+directly resolves and launches; an allowed interpreter (`sh -c`, `node -e`) can
+spawn child processes or open paths outside any rule — the residual boundary is
+stated in §6. Refusal remains structural (`hooks.Policy` →
 `policy.denied` trace → `PolicyDenial`, `internal/bashbridge/sandbox.go:388-405`),
 never stderr text. The shell's `command -v` must stay truthful: `commandView` is
 computed from the rules, as `sandbox/definition.go:1056-1059` does.
 
-Gateway vs wrappers: host commands are registered as `bashbridge.Command`
-wrappers calling `internal/hostcmd.Run` (not `os/exec` in `bashbridge`), so
-`internal/architecture/bashbridge_boundary_test.go:15` stays green and the
-hard-policy hook still sees every `AllowCommand` call before execution.
+Gateway vs wrappers: `internal/bashbridge` MUST NOT import `internal/hostcmd`
+(even transitively) because `internal/architecture/bashbridge_boundary_test.go:17-30`
+forbids `os/exec` anywhere in the bridge's dependency graph. Following the
+sandbox precedent (`internal/sandbox/runner.go:206-214` builds host wrappers and
+injects them as `SessionOptions.Commands`), the assembly layer (`cmd/keel/serve.go`
+and `internal/jobqueue` via the session builder) constructs the
+`bashbridge.Command` wrappers from a host-exec runner provided to the assembly
+layer and injects them through `SessionOptions.Commands`; `bashbridge` only
+calls the opaque `Command.Run` closure. The hard-policy hook still sees every
+`AllowCommand` call before execution, and host process ownership stays in
+`internal/hostcmd` (plus the sandbox runner's existing `hostexec.go`).
 
 ### 4.4 Session workspace and host process boundary
 
@@ -332,11 +370,17 @@ temp root cleanup is bounded and fails closed on clean-up errors as a typed
   workspace mount. A command that opens an absolute host path outside the
   materialized root is subject to the OS permissions of the keel user, not to
   file rules; this boundary is stated honestly in §7.
-- Output: bounded capture (existing bridge capture limits), exit code, timeout
-  cancellation and process-group kill (`internal/hostcmd` unix `Setpgid` +
-  kill `-pid`, adapted from `internal/sandbox/hostproc_unix.go`), cancellation
-  = exit 130, timeout = `bash_timeout` behavior (same timeout-to-job semantics
-  as the bash tool: `jobqueue` owns timeout/background).
+- Output and timeout: bounded capture (existing bridge capture limits) and
+  total byte volume; a foreground tool timeout MUST NOT kill the host process —
+  it moves to a background job and keeps running (the existing bash contract,
+  `internal/jobqueue/manager.go:9-13,421-424`; `shellRun` timeout semantics in
+  `internal/harnessext/shell.go:173-190`). Only cancellation/explicit kill
+  terminates the process group (`internal/hostcmd` unix `Setpgid` + kill
+  `-pid`, adapted from `internal/sandbox/hostproc_unix.go`:14-22); cancellation
+  maps to exit 130; output over the blob/capture bound is truncated and
+  flagged, never used to kill the process. The host process inherits its job's
+  context, so a timed-out foreground command continues in the job's goroutine
+  and its materialized directory lives until that job settles.
 - Environment: constructed, never inherited: `PATH` = host executable roots,
   `HOME`/`TMPDIR` = throwaway scratch, shell/loader variables stripped
   (`LD_*`, `DYLD_*`, `BASH_ENV`, `SHELLOPTS`, ...), reusing
@@ -347,21 +391,37 @@ temp root cleanup is bounded and fails closed on clean-up errors as a typed
 
 A `guardian` policy rule intercepts before the host process starts, using the
 existing decision chain semantics of #159:
-- request opens a durable decision on the owning (parent) Bot's session
-  (highest parent-chain session owned by the declaring subject owner; the
-  existing `sandboxguardian.StoreSessions` resolver generalizes),
-  Allow/Deny options, reason, deadline (default 5000 ms, bounded 50..60000, same
-  limits as `definition.go:185-196`); missing answer, transport or session
-  denies (`guardian_timeout` / `guardian_unavailable`); answer after deadline
-  is stale; free text without Allow denies;
-- for a session-owned policy the authority is the session's Bot/account (the
-  parent session binding); for a tenant/account/bot policy, the owner of that
-  policy declaration (same declaring-owner rule as `protection.go`);
-- answers go through the existing `sandbox decide` primitive and the session
-  decision HTTP route; the new `bash` `decide` action is added to the closed
-  `bash` action set so a parent Bot answers from its own tool surface without
-  holding the `sandbox` tool. This is additive to the closed bash action table
-  (`internal/toolsurface/bash.go:33`) and needs a tool-surface delta.
+- request opens a durable decision on the owning (parent) session, Allow/Deny
+  options, reason, deadline (default 5000 ms, bounded 50..60000, same limits as
+  `definition.go:185-196`); missing answer, transport or session denies
+  (`guardian_timeout` / `guardian_unavailable`); answer after deadline is stale;
+  free text without Allow denies;
+- declaring authority, matched to what the schema actually records: the policy
+  row carries `subject {kind, id}` plus `created_by`/`updated_by` account id
+  (no "declaring owner" field beyond that); a **bot-scope** rule is answered by
+  the bot's owning principal in the highest parent-chain session owned by that
+  bot/account; an **account-scope** rule by that account's principal in the
+  highest parent-chain session; a **session-scope** rule by the session's
+  Bot/account principal in the exact bound parent session. A **tenant-scope**
+  guardian rule is refused at write (no single declaring owner exists across
+  tenants); the shared pending/answer authorizer is one new seam used by both
+  the sandbox guardian and the bash host-exec guardian, extending the existing
+  `GuardianAnswers` hook (`internal/harnessapi/decisions.go:263-355`) so the
+  answer route resolves authority by the pending request's kind+scope instead
+  of routing every `approval.KindGuardian` to `sandboxService`. The sandbox
+  path keeps its existing owner rule unchanged; the bash path binds the
+  declaring subject derived from the request's policy scope.
+- answers go through the session decision HTTP route and a new `bash`
+  `decide` action (`run | jobs | checkpoint | decide`) so a parent Bot answers
+  from its own tool surface; wiring is: closed action table
+  `internal/toolsurface/bash.go:33`, permission row
+  `{Tool: Bash, Action: ActionDecide, Key: access.KeyShellExec}` in
+  `internal/toolsurface/permissions.go` (next to `:86-87`), the mirror row in
+  `internal/botteam/coherence.go` (pinned by `coherence_test.go`), dispatch in
+  `internal/harnessext/shell.go` (`shellInvoke` `:135-160` gains a `decide`
+  branch backed by the guardian answer transport; schema/description updated),
+  and a tool-surface delta. The existing `sandbox decide` action stays
+  unchanged for sandbox requests.
 - Only the owner principal in the exact parent session may answer; the HTTP
   `session.write` gate alone is not enough (existing `GuardianAnswers`
   `internal/harnessapi/decisions.go:328-355` pattern is reused).
@@ -378,7 +438,9 @@ for the **session principal** (not only for the immediate tool-call context);
 background jobs carry the session identity and outlive the run, so the policy
 is evaluated at session build and re-evaluated at every command start through
 the hooks. The `keel-bash-modules` slice 1b per-session extra-command seam is
-shared: one `SessionBuild` context carries `ExtraCommands` (jobs + `keel`),
+shared: the per-session build (`jobqueue.Options` session builder producing
+one `bashbridge.SessionOptions`) carries `Commands` (jobs + `keel` + host
+wrappers; the `ExtraCommands` seam shared with slice 1b),
 `AllowedCommands` (virtual + injected + host view), `Policy` (host-exec hook)
 and `CommandAliases`; both slices consume it and MUST NOT add a second session
 construction path.
@@ -414,7 +476,7 @@ construction path.
   `tenantScopes`) to `keyCatalog` (`keys.go:408` area), the web display catalog,
   and the catalog-size pin test (`keys_test.go:111-122`).
 - Add `internal/access/policy.go` (or a small `PolicyStore` seam) defining
-  `PolicySubject`, `PolicyDocument`, validation, and a `LoadEffectivePolicies`
+  `PolicySubject`, `PermissionPolicy`, validation, and a `LoadEffectivePolicies`
   function that takes a `PolicySource` and resolves a command's effective
   decision for a chain (`session → bot → account → tenant → default`).
   `Authorizer` remains the key-authority engine; policy evaluation is a separate
@@ -434,22 +496,26 @@ construction path.
   `DELETE /v1/permission-policies/{id}` require `shell.exec.policy`;
   a request body includes `{subject:{kind,id}, kind:"shell.host_exec",
   default, rules[], requestId?}`; validation reuses `execpolicy.Validate`.
-- Loosening a policy (default deny→allow, deny→guardian/allow, removing a
-  guardian) needs an operator consent handle, reusing the sandbox loosening
-  pattern (`internal/sandbox/loosening.go`, `Approver`); a self-minted token is
-  refused; a refusal/approval is audited. A create of a policy that is
-  *narrower* than the inherited default is not a loosening; removing a policy
-  to fall back to `all-open` is a loosening and needs consent (or is an
-  explicit owner action).
+- Loosening baseline is precise: compare the subject's effective chain before
+  vs after the write (the subject's row replaced by the candidate), over every
+  executable name resolvable in the host roots; a name whose decision becomes
+  strictly less restrictive (deny > guardian > allow) makes the write a
+  loosening. That needs an operator consent handle (reusing the sandbox
+  loosening pattern `internal/sandbox/loosening.go` and `Approver`, which is
+  declared at `internal/sandbox/guardian.go:76-81`); a self-minted token is
+  refused; refusal/approval is audited. Tightening is direct; deleting a policy
+  row is a loosening only when it widens at least one name, otherwise neutral.
 - CLI: `keel permission policy list|show|set|delete` (operator host, HTTP
   client) and the agent `keel` command subcommand when slice 1b/3 are present;
   keep the closed dispatcher table in `internal/modulecli`.
-- OwnerBot tool: `create_bot`/`update_bot` accept an optional
-  `hostExec` policy object (default open = omitted/empty), validated against
-  the caller's own authority (`grant ⊆ own` analog: a child policy may not be
-  looser than the creator's, e.g. cannot grant `default:"allow"` if the creator
-  itself has `default:"deny"` without a deny-excepted allow rule); audit records
-  the policy write. The OwnerBot default remains all-open.
+- OwnerBot tool: `create_bot`/`update_bot` accept an optional `hostExec`
+  policy object (omitted = no bot-scope row, inherits tenant default all-open;
+  see §3.3). A requested policy MUST be narrower-or-equal than the caller's own
+  effective policy per executable name (a `default:"allow"` child is refused
+  when the caller's effective policy denies any host name; an explicit
+  `default:"deny"` + allow list is accepted only for names the caller can run);
+  audit records the policy write with actor, bot id and revision. `update_bot`
+  follows the same authority rule plus loosening consent.
 
 ### 5.3 Configuration surface and UI (S4)
 
@@ -479,9 +545,12 @@ construction path.
    plus the host executable allowlist's trust.
 3. **Root sandbox mapping.** `root` remains an explicit read-only host device
    view; `/` is never mapped; the session shell never mounts `/`. The host
-   executable roots are the deployment's allowlist; no path outside them can be
-   executed even by the owner of a all-open policy (a rule `executable` must
-   still be inside the roots).
+   executable roots are the deployment's allowlist for every executable the
+   session policy directly resolves or launches; a rule `executable` must still
+   be inside the roots. **Residual boundary:** an allowed interpreter
+   (`sh -c`, `node -e`) can spawn child processes or open paths outside the
+   roots and outside deny/guardian rules; the policy cannot constrain those
+   subprocesses, and OS-level containment is a separate hardening item.
 4. **Default open means executable view open, not host file open.** Session
    bash's file view remains its layerfs workspace; host file reach occurs only
    inside a host process's own syscalls, which is the explicit boundary of this
@@ -489,9 +558,10 @@ construction path.
 5. **Guardian fail-closed.** Unwired transport, missing parent session,
    timeout, stale answer or unauthorized decider is a denial; an allow is never
    inferred.
-6. **Policy loosening consent.** A looser-than-inherited policy write requires
-   an operator-bound consent handle; a model cannot self-elevate; every
-   refusal/approval is audited.
+6. **Policy loosening consent.** A policy write that makes any executable
+   name's effective decision strictly looser across the subject's before/after
+   chain requires an operator-bound consent handle; a model cannot
+   self-elevate; every refusal/approval is audited.
 7. **Audit redaction.** Tenant-facing audit/log projections never include
    absolute host paths or ENV values; only command basename, subject scope,
    rule identity, decision and result. Operator logs may include the host path
@@ -501,6 +571,10 @@ construction path.
    remains available.
 9. **`shell.exec` still required.** A policy without `shell.exec` cannot run
    bash at all; `shell.exec.policy` alone does not run a command.
+10. **Runs as keel identity, not contained.** The host process shares the keel
+    UID/GID; a permitted binary's syscalls are unconstrained (same boundary as
+    `internal/sandbox/hostexec.go` mapped commands); no `sudo`/temporary
+    elevation exists in this change.
 
 ## 7. Slice plan and merge order
 
@@ -511,7 +585,7 @@ Each slice is an independent PR with its own evidence directory under
 - **S1 — permission model and evaluator** (breaking schema + shared evaluator):
   - `internal/execpolicy` new package; hoist sandbox command rule language into
     it and make `internal/sandbox` delegate (semantic equivalence tests).
-  - `internal/access`: `shell.exec.policy` key + `PolicyDocument` validation +
+  - `internal/access`: `shell.exec.policy` key + `PermissionPolicy` validation +
     effective-chain evaluator + catalog pins/tests.
   - Store: `permission_policies` PG + SQLite v32 + RLS/tenant guard + store API
     + PG/SQLite parity tests.
@@ -522,7 +596,10 @@ Each slice is an independent PR with its own evidence directory under
     materialization, bounded output, audit.
   - `bashbridge`/`jobqueue`: `ExtraCommands` seam shared with `keel-bash-modules`
     slice 1b; `NewSessionWithOptions` session build carrying policy + host view;
-    structured denial channel; keep `os/exec` out of `bashbridge`.
+    structured denial channel; host wrappers built in the assembly layer
+    (`serve.go` / `jobqueue` session builder) from a host-exec runner and
+    injected as `SessionOptions.Commands`, so `bashbridge` never imports
+    `internal/hostcmd` or `os/exec` (architecture test `:17-30`).
   - default install: host executable view open by default under the deployment
     host executable roots; gbash/injected commands precedence; blacklist /
     whitelist / guardian evaluator at `AllowCommand` and `AllowBuiltin`;
@@ -563,20 +640,27 @@ Merge order and dependencies:
 - `keel-bash-modules` slice 1b (`ExtraCommands` seam; tasks 2.1-2.3) shares
   one session-construction seam with S2. Recommended order: land the seam and
   `keel` injection first (bash-modules 1b) or co-land in S2; whichever lands
-  first owns the `SessionOptions.ExtraCommands`/session-builder API and the
+  first owns the `ExtraCommands` + `SessionOptions` session-builder API and the
   other rebases onto it. No duplicate seam.
 - `keel-task-workspace-link` depends on `keel-bash-modules` slice 3 (profile
   binding/run); this change does not touch that flow. Its workspace sandbox
   stays a device view; no conflict expected in `internal/sandbox` except the
   delegating evaluator import (S1 rebase).
-- `keel-sandbox` spec remains open; its requirement at
+- **Archive prerequisite (blocking for archive, not for implementation)**:
+  `openspec/specs/sandbox/spec.md` does not exist on main; the `sandbox`
+  capability is still an unarchived change (`keel-sandbox`). `openspec
+  validate keel-bash-host-exec --strict` reports only INFO (exit 0), but
+  `openspec archive keel-bash-host-exec` WILL refuse the `sandbox` MODIFIED
+  until the target spec exists. Prerequisite: `keel-sandbox` MUST archive
+  first (same dependency as `keel-bash-modules`' `sandbox` ADDED delta), and
+  only then may this change's `sandbox` MODIFIED apply; alternatively, an
+  implementation slice may move the requirement into a follow-up change once
+  `keel-sandbox` is archived. `keel-sandbox`'s requirement at
   `openspec/changes/keel-sandbox/specs/sandbox/spec.md:195-197` is resolved by
-  the context sentence in this change's `sandbox` delta. Archive order: this
-  change's delta references the keel-sandbox ADDED requirement by name; if
-  keel-sandbox archives first it moves into `openspec/specs/sandbox/spec.md`
-  and this delta's MODIFIED resolves cleanly; if this change archives first,
-  the archive gate reports the missing base and the changes must be merged
-  before either archive.
+  the context sentence in this change's `sandbox` delta; after keel-sandbox
+  archives, the target name is the one in `openspec/specs/sandbox/spec.md` and
+  this delta's MODIFIED resolves cleanly. Record this prerequisite in tasks
+  5.2/0.x and in the archive checklist.
 
 ## 8. Open decisions (recommended defaults chosen; Owner input only if listed)
 
@@ -585,13 +669,15 @@ system governs, three modes + guardian, breaking upgrade allowed, sudo deferred.
 The following are engineering choices with recommended defaults; they are listed
 for review, not for re-asking the Owner.
 
-1. **Guardian decision kind.** Recommended: reuse the existing
-   `sandbox.guardian` kind (`internal/approval/approval.go:65`) for session
-   guardian requests too, with the request carrying a `scope: "session"`
-   discriminator, so `IsApprovalKind`, provenance recording and the existing
-   answer route work without a new kind. Alternative: a new
-   `bash.host_exec.guardian` kind added to `IsApprovalKind` — larger diff,
-   clearer audit vocabulary. Default: reuse the existing kind + discriminator.
+1. **Guardian decision kind.** Recommended and chosen: a dedicated
+   `bash.host_exec.guardian` kind added to `IsApprovalKind`
+   (`internal/approval/approval.go:67-71`) so provenance recording works and
+   the shared answer authorizer dispatches by kind+scope; the existing
+   `sandbox.guardian` stays for the sandbox path. Alternative: reuse
+   `sandbox.guardian` + a scope discriminator (smaller diff, but every
+   `KindGuardian` answer is currently routed to `sandboxService` at
+   `internal/harnessapi/decisions.go:267`, so the discriminator must be threaded
+   through that route anyway).
 2. **Policy `pattern` grammar.** Recommended: bounded shell-glob on the
    command basename (`*`, `?`, `[class]`, no `/`, max 64 chars, case-sensitive
    on POSIX); exact `name` rules take precedence over pattern rules only in the
@@ -612,11 +698,14 @@ for review, not for re-asking the Owner.
    openness" (the env controls *where binaries live*, not whether the policy is
    open). Alternative: a separate `KEEL_BASH_HOST_PATH` (rejected: Owner asked
    for the permission system, and two root lists would drift).
-5. **Loosening consent scope.** Recommended: any write that makes the effective
-   policy strictly looser than inherited requires an operator approval bound to
-   the change; tightening is direct under `shell.exec.policy`. Alternative:
-   only tenant-default changes need consent. Default: match the sandbox
-   loosening rule (`internal/sandbox/loosening.go`) for consistency.
+5. **Loosening consent scope.** Recommended: compare the subject's effective
+   chain before vs after the write (subject row replaced by the candidate) over
+   every resolvable executable name; any name whose decision becomes strictly
+   less restrictive requires an operator approval bound to the change;
+   tightening is direct under `shell.exec.policy`. Alternative: only
+   tenant-default changes need consent. Default: match the sandbox loosening
+   rule (`internal/sandbox/loosening.go`, `Approver` at
+   `internal/sandbox/guardian.go:76-81`) for consistency.
 6. **Policy read key.** Recommended: `shell.exec.policy` covers read+write;
    `permission.read` does not read executable policies (it is the key catalog
    view). Alternative: read under `shell.exec` (not recommended: a shell runner

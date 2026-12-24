@@ -14,10 +14,14 @@
 （`PermissionPolicy`，类型化资源视图规则）不属于 grant，不授予任何 key，其 `deny`
 规则仅在可执行文件视图内拒绝命令，MUST NOT 被实现为负向 grant 或从 grant 表扣减权限。
 `PermissionPolicy` MUST 是一等权限数据结构：按 subject（`tenant|account|bot|session`）
-存储、沿 `session → bot → account → tenant → 部署默认` 继承、运行时从实时声明求值
-（不拷贝到子 subject）、缺省为全开（`default: allow`，无规则）；其模式与优先级
+存储；对一条命令，链 `session → bot → account → tenant` 中每个有策略的 scope 按匹配规则模式
+（deny > guardian > allow）或 `default` 决定，跨 scope 取最严（deny > guardian > allow），
+仅当无任何 scope 有策略时用部署默认全开（`default: allow`，无规则）；运行时从实时声明求值
+（不拷贝到子 subject）；其模式与优先级
 （deny > guardian > allow > default、别名先解析到目标）MUST 与 sandbox 的
-`CommandPolicy` 共用同一求值器，MUST NOT 存在第二套规则引擎。
+`CommandPolicy` 共用同一求值器，MUST NOT 存在第二套规则引擎（sandbox 定义的
+`DefaultAllowAcknowledged` 仅约束虚拟注册表命令视图，会话宿主策略因 Owner 默认开放裁决
+不设该确认项；两者都拒绝无任何非 deny 规则的 `default:"deny"` 策略）。
 
 #### Scenario: 多组取并集（tenant 级 key）
 - **GIVEN** 账号 A 属于组 G1（`account.read` + tenant）与 G2（`account.read` + all）

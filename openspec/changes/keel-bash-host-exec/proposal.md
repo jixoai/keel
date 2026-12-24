@@ -46,20 +46,24 @@ are a widest-scope union (`grants.go:95-130`), and `shell.exec` is a boolean
 resource-scoped key (`internal/access/keys.go:408`). The design makes the
 **breaking permission-structure upgrade** Owner called for:
 
-- a typed executable policy document `{default: allow|deny, rules[]: {mode:
-  allow|deny|guardian, name, alias?, pattern?, executable?}}` with the exact
-  semantics of `internal/sandbox`'s `CommandPolicy` (`default` + allow/deny/
-  guardian rules + alias), hoisted to one shared evaluator package; sandbox
-  `CommandPolicy` delegates to it (no second rule engine);
+- a typed executable policy document `PermissionPolicy` (`kind:
+  shell.host_exec`, `{default: allow|deny, rules[]: {mode: allow|deny|guardian,
+  name?, pattern?, alias?, executable?}}`) with the semantics of
+  `internal/sandbox`'s `CommandPolicy` (`default` + allow/deny/guardian rules +
+  alias), hoisted to one shared evaluator package `internal/execpolicy`;
+  sandbox `CommandPolicy` delegates to it (no second rule engine; alias allowed
+  only on `allow`, refusals match `definition.go:948-952`);
 - a new `permission_policies` store (PG + SQLite tenant migration) scoped by
   subject `tenant | account | bot | session`, inherited down the chain; absence
   means the deployment default (all-open);
 - one new permission key `shell.exec.policy` to read/write policy documents;
   `shell.exec` remains the gate that lets `bash` run at all and the policy
   decides which host executables;
-- guardian rules reuse the existing durable decision chain (parent Bot's
-  session, Allow/Deny, deadline, deny by default, audited), with the same
-  semantics as #159;
+- guardian rules reuse the existing durable decision chain (parent session,
+  Allow/Deny, deadline, deny by default, audited), with the same semantics as
+  #159; guardian is valid only on `bot`/`account`/`session` subjects (tenant
+  scope has no single declaring authority) and a dedicated
+  `bash.host_exec.guardian` decision kind + shared answer authorizer serve it;
 - alpha zero-compat: no shim, no legacy env-configured mode; existing
   `shell.exec` holders become all-open by default, and a deployment that wants
   the old virtual-only behavior sets a tenant blacklist/whitelist policy.
@@ -68,10 +72,12 @@ resource-scoped key (`internal/access/keys.go:408`). The design makes the
 
 One evaluator (`internal/execpolicy`) decides all command rules for both the
 sandbox and session bash; one host-process bridge (`internal/hostcmd`, `os/exec`
-owner) runs host executables with a constructed environment, process-group kill,
-bounded output and workspace materialization, keeping `internal/bashbridge`
-os/exec-free (`docs/GBASH-CONTRACT.md` §4.3). The session exposes host wrappers
-through the existing `bashbridge` command injection seam and the
+owner) runs host executables with a constructed environment, process-group kill
+(on cancel/kill; a foreground timeout never kills and moves to a background
+job), bounded output and workspace materialization, keeping
+`internal/bashbridge` free of `os/exec` and of `internal/hostcmd`
+(`docs/GBASH-CONTRACT.md` §4.3). The assembly layer builds host wrappers and
+injects them through the existing `bashbridge` command injection seam and the
 `keel-bash-modules` slice 1b per-session `ExtraCommands` seam.
 
 ### 4. Explicitly out of scope: temporary elevation (`sudo`)
@@ -117,11 +123,14 @@ tests and gates are detailed in `design.md` and `tasks.md`.
   `internal/hostcmd` (new, the `os/exec` owner and workspace materialization),
   `internal/sandbox` (`definition.go`, `rules.go`, `hostexec.go` delegate),
   `internal/bashbridge` / `internal/jobqueue` (per-session policy hook,
-  extra-command seam, structured denials), `internal/access` (key + policy
-  model), `internal/accesswire` / `internal/harnessapi` (policy HTTP surface and
-  guardian answer gate), `internal/store` (policy table, PG + SQLite v32),
+  `ExtraCommands`/session-builder seam, structured denials; assembly-layer host
+  wrappers so `internal/bashbridge` stays `os/exec`- and `internal/hostcmd`-free),
+  `internal/access` (key + policy model), `internal/accesswire` /
+  `internal/harnessapi` (policy HTTP surface and shared guardian answer gate),
+  `internal/store` (policy table, PG + SQLite v32, `rlsTenantTables`),
   `cmd/keel` (`serve.go` wiring, OwnerBot tool, CLI, sandbox catalog reuse),
-  `internal/toolsurface` (`bash decide` action / permission docs),
+  `internal/toolsurface` + `internal/botteam` + `internal/harnessext` (`bash
+  decide` action, permission row, coherence mirror, dispatch),
   `web/src/data/permission-catalog.ts` + settings UI + locales (S4).
 - Documentation: `docs/GBASH-CONTRACT.md` amendment, deployment/security boundary
   docs and release notes (S4).
