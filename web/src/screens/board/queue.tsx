@@ -1010,11 +1010,16 @@ export const finishFilterSheetClose = (): void => {
  * not reached while those views own focus, so BoardContent mounts this small
  * binding; unmounting it restores the page's own keys. */
 export function BoardViewEscape() {
+  // The management view's own Escape scope: bound only while a management
+  // view is shown. On the queue it would be a newer binding that consumes
+  // Escape even when the guard is false — and swallow an open dialog's own
+  // close. Leaving the management view removes it (design §7).
   effect(() => {
+    if (boardViewView() === "queue") return;
     const unbind = keymap.bind(
       "escape",
       () => {
-        if (boardViewView() !== "queue") boardViewNavigate({ kind: "view", view: "queue" });
+        if (!boardDialog()) boardViewNavigate({ kind: "view", view: "queue" });
       },
       { when: "notEditing" },
     );
