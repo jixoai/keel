@@ -1,0 +1,6 @@
+# Design-only planning change for jixoai/keel#621 (Owner decision on #599).
+# The spec deltas record the session-bash host-exec contract (shell-host-exec,
+# identity-access, tool-surface, sandbox); product behavior lands in slice PRs
+# (tasks.md).
+schema: spec-driven
+created: 2026-12-24
