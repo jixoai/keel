@@ -23,9 +23,13 @@ export function bindingOf(call: ToolCallView): McpAppBinding | null {
   return appBindingOf(raw) ?? appBindingOf(call.result);
 }
 
-function Unsupported(props: { binding: McpAppBinding; title?: string; link?: string }) {
-  const label = props.title?.trim() || props.binding.resourceUri;
-  const link = props.link?.trim() || props.binding.resourceUri;
+function Unsupported(props: { binding: McpAppBinding }) {
+  // Reactive catalogue reads: sg `Trace`/`Tool` mount their body only while
+  // open, so this component mounts together with the catalogue fetch; the
+  // title and document link follow the catalogue state when it arrives.
+  const entry = () => appCatalogueEntry(props.binding.appId);
+  const label = () => entry()?.title?.trim() || props.binding.resourceUri;
+  const link = () => entry()?.documentUrl?.trim() || props.binding.resourceUri;
   return (
     <View
       testID={`mcp-app-unsupported-${props.binding.appId}`}
@@ -43,7 +47,7 @@ function Unsupported(props: { binding: McpAppBinding; title?: string; link?: str
       <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
         <Icon name="panel" size={14} tint={color.mutedForeground} />
         <Text style={{ flex: 1, fontSize: typeScale.sm, fontWeight: weight.semibold, color: color.foreground }}>
-          {label}
+          {label()}
         </Text>
         <Badge variant="secondary" label="文本" />
       </View>
@@ -51,7 +55,7 @@ function Unsupported(props: { binding: McpAppBinding; title?: string; link?: str
         此结果带交互界面；当前客户端以文本显示。
       </Text>
       <Text style={{ fontFamily: font.mono, fontSize: typeScale.xs, color: color.mutedForeground, userSelect: "text" }}>
-        {link}
+        {link()}
       </Text>
     </View>
   );
@@ -158,16 +162,7 @@ export function McpAppSlot(props: { call: ToolCallView }) {
       {() => (
         <View style={{ flexDirection: "column", gap: space.sm }}>
           <If when={!can("mcp.apps")} else={readyOrFallback()}>
-            {() => {
-              const app = entry();
-              return (
-                <Unsupported
-                  binding={binding() as McpAppBinding}
-                  title={app?.title}
-                  link={app?.documentUrl}
-                />
-              );
-            }}
+            {() => <Unsupported binding={binding() as McpAppBinding} />}
           </If>
         </View>
       )}
