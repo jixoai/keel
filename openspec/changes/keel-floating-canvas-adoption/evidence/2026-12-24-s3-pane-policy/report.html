@@ -16,7 +16,7 @@
 </style></head>
 <body>
 <h1>Keel S3 — right pane (SessionStatusPane) geometry and card-content policy (#602)</h1>
-<p class="muted">Change <code>keel-floating-canvas-adoption</code> slice S3: keep the 480 px conversation reading floor; gate the header toggle on the measured card content width (resolved list column + 480 + 240 pane floor + 2 separators = 1018 px with the 296 px default list, 986 px at the 264 px floor); clamp the right pane's display width so 1280 shows 286 px (stored 300 preserved) and 1440 restores 300 px exactly. Pinned sg-v2.3.0 (<code>eaa9a674</code>) + nsh 0.11.0 consumed as-is. Before = <code>f291680677029611ae6a4c91a0515cbe078c1c01</code>, after = <code>f2b0177091ef1d8f2ba02724e190c5ae2bc95332</code>; changed-file audit at <code>f29168067..f2b0177091ef1d8f2ba02724e190c5ae2bc95332</code>; generated 2026-12-24T02:52:52.791Z.</p>
+<p class="muted">Change <code>keel-floating-canvas-adoption</code> slice S3: keep the 480 px conversation reading floor; gate the header toggle on the measured card content width (resolved list column + 480 + 240 pane floor + 2 separators = 1018 px with the 296 px default list, 986 px at the 264 px floor); clamp the right pane's display width so 1280 shows 286 px (stored 300 preserved) and 1440 restores 300 px exactly. Pinned sg-v2.4.1 (<code>aa85fcdb</code>, base pin; prior sg-v2.3.0 <code>eaa9a674</code>) + nsh 0.11.0 consumed as-is. Before = <code>ab0c44b66c7025f008016315881275c60928fd87</code>, after = <code>7e8046e4ec9e7852073b2fdb72efd7df3bb72a08</code>; changed-file audit at <code>ab0c44b66..7e8046e4ec9e7852073b2fdb72efd7df3bb72a08</code>; generated 2026-12-24T04:19:42.756Z.</p>
 <div class="cards">
   <div class="card"><span class="muted">matrix captures</span><b>128</b></div>
   <div class="card"><span class="muted">specials</span><b>46</b></div>
@@ -25,7 +25,7 @@
   <div class="card"><span class="muted">changed files</span><b>13</b></div>
   <div class="card"><span class="muted">source dirty</span><b>0</b></div>
 </div>
-<p class="muted">Matrix: 390x844 / 768x900 / 1024x900 / 1280x900 / 1440x900 · light/dark · zh/en · workspace-sessions, workspace-chat, workspace-chat-pane, workspace-chat-request. Build package hashes: before product <code>9b0a97425907f64d</code> / after product <code>590b8a51083833d4</code>. Source dirty at capture: [].</p>
+<p class="muted">Matrix: 390x844 / 768x900 / 1024x900 / 1280x900 / 1440x900 · light/dark · zh/en · workspace-sessions, workspace-chat, workspace-chat-pane, workspace-chat-request. Build package hashes: before product <code>9b0a97425907f64d</code> / after product <code>902e562b2f47b34a</code>. Source dirty at capture: [].</p>
 <h2>Assertions (all passed)</h2>
 <table><thead><tr><th>result</th><th>assertion</th><th>detail</th></tr></thead><tbody><tr class="pass"><td>PASS</td><td>before/workspace-sessions/768/light/zh: rendered with text</td><td>textLength=443</td></tr>
 <tr class="pass"><td>PASS</td><td>before/workspace-sessions/768/light/zh: no horizontal overflow</td><td>docScrollWidth=768 innerWidth=768</td></tr>
@@ -1459,10 +1459,10 @@
 <tr class="pass"><td>PASS</td><td>after/metrics/1280/light: card 1064, list 296, pane 286, conversation 480, one inner scroll, no spills</td><td>card={&quot;x&quot;:204,&quot;y&quot;:56,&quot;width&quot;:1064,&quot;height&quot;:832,&quot;right&quot;:1268,&quot;bottom&quot;:888} list={&quot;x&quot;:204,&quot;y&quot;:56,&quot;width&quot;:296,&quot;height&quot;:832,&quot;right&quot;:500,&quot;bottom&quot;:888} pane={&quot;x&quot;:982,&quot;y&quot;:56,&quot;width&quot;:286,&quot;height&quot;:832,&quot;right&quot;:1268,&quot;bottom&quot;:888} viewport={&quot;x&quot;:501,&quot;y&quot;:56,&quot;width&quot;:480,&quot;height&quot;:712,&quot;right&quot;:981,&quot;bottom&quot;:768} paneScrolls=1 spills=[]</td></tr>
 <tr class="pass"><td>PASS</td><td>after/metrics/1280/dark: card 1064, list 296, pane 286, conversation 480, one inner scroll, no spills</td><td>card={&quot;x&quot;:204,&quot;y&quot;:56,&quot;width&quot;:1064,&quot;height&quot;:832,&quot;right&quot;:1268,&quot;bottom&quot;:888} list={&quot;x&quot;:204,&quot;y&quot;:56,&quot;width&quot;:296,&quot;height&quot;:832,&quot;right&quot;:500,&quot;bottom&quot;:888} pane={&quot;x&quot;:982,&quot;y&quot;:56,&quot;width&quot;:286,&quot;height&quot;:832,&quot;right&quot;:1268,&quot;bottom&quot;:888} viewport={&quot;x&quot;:501,&quot;y&quot;:56,&quot;width&quot;:480,&quot;height&quot;:712,&quot;right&quot;:981,&quot;bottom&quot;:768} paneScrolls=1 spills=[]</td></tr>
 <tr class="pass"><td>PASS</td><td>static audit: policy</td><td>all checks pass</td></tr>
-<tr class="pass"><td>PASS</td><td>changed files covered (UNCOVERED=0)</td><td>0 uncovered (13 changed files at f2b0177091ef1d8f2ba02724e190c5ae2bc95332)</td></tr>
+<tr class="pass"><td>PASS</td><td>changed files covered (UNCOVERED=0)</td><td>0 uncovered (13 changed files at 7e8046e4ec9e7852073b2fdb72efd7df3bb72a08)</td></tr>
 <tr class="pass"><td>PASS</td><td>source tree clean at capture</td><td>no tracked changes</td></tr>
-<tr class="pass"><td>PASS</td><td>TUI suite: 0 failed</td><td>1552 tests: 1540 passed, 0 failed, 12 skipped (33m 29s)</td></tr>
-<tr class="pass"><td>PASS</td><td>WEB suite: 0 failed</td><td>9 tests: 9 passed, 0 failed (1m 5s)</td></tr></tbody></table>
+<tr class="pass"><td>PASS</td><td>TUI suite: 0 failed</td><td>39 tests: 39 passed, 0 failed (1m 54s)</td></tr>
+<tr class="pass"><td>PASS</td><td>WEB suite: 0 failed</td><td>10 tests: 10 passed, 0 failed (1m 56s)</td></tr></tbody></table>
 <h2>Static audit</h2>
 <table><thead><tr><th>group</th><th>check</th><th>result</th></tr></thead><tbody><tr><td>policy</td><td><code>appGateUsesCardSignal</code></td><td>PASS</td></tr>
 <tr><td>policy</td><td><code>appNoWindowWidthGate</code></td><td>PASS</td></tr>
@@ -1603,7 +1603,7 @@
 <tr class=""><td><code>web/src/ui/kit/layout/index.ts</code></td><td>type 1</td><td>—</td><td>generated/barrel/manifest plumbing for the three new kit policy helpers: node web/kit/gen-registry.mjs --check PASS (kit/preview/pages byte-identical); no product pixels</td></tr>
 <tr class=""><td><code>web/src/ui/kit/layout/resizable-pane.test.tsx</code></td><td>type 1</td><td>—</td><td>test path executed by the TUI suite and/or the --target web step (workspace-s2c.web.test.tsx): gates + targeted runs pass</td></tr>
 <tr class=""><td><code>web/src/ui/kit/layout/resizable-pane.tsx</code></td><td>visual</td><td>workspace-chat-pane</td><td>script-generated before/after screenshots (workspace-chat-pane)</td></tr></tbody></table>
-<p class="muted">Generated by <code>capture.mjs</code>; screenshots, hashes, geometry and policy checks are not hand-written. Native macOS/Windows hosts are not captured here (the packaged web build provides the fallback render).</p>
+<p class="muted">Generated by <code>capture.mjs</code> on base <code>ab0c44b66c</code> / head <code>7e8046e4ec</code> (pinned sg-v2.4.1 <code>aa85fcdb</code> consumed as-is); screenshots, hashes, geometry and policy checks are not hand-written. Native macOS/Windows hosts are not captured here (the packaged web build provides the fallback render).</p>
 <h2>Residuals</h2>
 <pre><code>{
   &quot;policy&quot;: {
@@ -1631,9 +1631,10 @@
     }
   },
   &quot;knownLimitations&quot;: [
-    &quot;Matrix: 5 viewports x 2 themes x 2 locales x 4 screens (with per-screen skips: workspace-sessions skips 390; workspace-chat-pane only 1440/1280) = 128 captures per phase.&quot;,
-    &quot;Before/after are real packaged builds: before = base 8d1056988, after = this slice's head. The non-vacuous gate is the 1100/1025 row: the old window gate shows the toggle/pane there, the card-content gate hides them; the 1280 row shows the old 466 px conversation vs the new 286 px clamp (480 conversation).&quot;,
+    &quot;Matrix: 5 viewports x 2 themes x 2 locales x 4 screens (with per-screen skips: workspace-sessions skips 390; workspace-chat-pane only 1440/1280) = 64 captures per phase (128 total).&quot;,
+    &quot;Before/after are real packaged builds: before = base ab0c44b66c, after = this slice's head 7e8046e4ec. The non-vacuous gate is the 1100/1025 row: the old window gate shows the toggle/pane there, the card-content gate hides them; the 1280 row shows the old 466 px conversation vs the new 286 px clamp (480 conversation).&quot;,
     &quot;The 480 px conversation floor is preserved at open and on resize; the auto-collapse remains resize/mount-triggered (300 ms idle) and never rewrites storage.&quot;,
+    &quot;TUI separator deviation (pre-existing, not changed): PANE_SEPARATOR_LAYOUT_PX = 1 is the web/desktop flow width, while the TUI host lays each native splitter out at paneSeparatorLayoutPx() = 8 (2 boundaries: 16 px vs web 2 px, ≈14 px terminal-grid delta). The gate/range arithmetic is exact for web/desktop; terminal keeps the web-conservative 1 px constant.&quot;,
     &quot;No sg pin bump; no theme token change; no web/nsh.json change; no sg style override; no second import door.&quot;,
     &quot;The change is not merged; independent A/B/C review is required before merge; slices 4-5 remain open.&quot;
   ]

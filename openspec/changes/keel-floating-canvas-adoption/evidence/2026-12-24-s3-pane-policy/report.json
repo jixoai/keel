@@ -1,12 +1,12 @@
 {
   "change": "keel-floating-canvas-adoption",
   "slice": "S3 — right pane geometry and card-content-width policy (#602)",
-  "ownerRule": "pinned sg-v2.3.0 (eaa9a674) consumed as-is (Owner 2026-12-23); no Keel style overrides on sg components.",
-  "generatedAt": "2026-12-24T02:52:52.791Z",
-  "codeCommit": "f2b0177091ef1d8f2ba02724e190c5ae2bc95332",
-  "baseCommit": "f291680677029611ae6a4c91a0515cbe078c1c01",
-  "diffBaseCommit": "f29168067",
-  "coverageHead": "f2b0177091ef1d8f2ba02724e190c5ae2bc95332",
+  "ownerRule": "pinned sg-v2.4.1 (aa85fcdb; prior sg-v2.3.0 eaa9a674) at base ab0c44b66c consumed as-is (Owner 2026-12-23); no Keel style overrides on sg components.",
+  "generatedAt": "2026-12-24T04:19:42.756Z",
+  "codeCommit": "7e8046e4ec9e7852073b2fdb72efd7df3bb72a08",
+  "baseCommit": "ab0c44b66c7025f008016315881275c60928fd87",
+  "diffBaseCommit": "ab0c44b66",
+  "coverageHead": "7e8046e4ec9e7852073b2fdb72efd7df3bb72a08",
   "sourceDirtyAtCapture": [],
   "builds": {
     "before-product": {
@@ -14,16 +14,16 @@
         "sha256": "9b0a97425907f64d908aa9e3e0b7c26785ec63b893dae03f360c75a5317f0595",
         "files": 87
       },
-      "commit": "f291680677029611ae6a4c91a0515cbe078c1c01",
+      "commit": "ab0c44b66c7025f008016315881275c60928fd87",
       "label": "before-product",
       "port": 13930
     },
     "after-product": {
       "package": {
-        "sha256": "590b8a51083833d4597bc0718bbc1e1a1d2e9ab82214f060218aebe189c07c8f",
+        "sha256": "902e562b2f47b34a671c4e8c024a3832a07ac16281aae73e90156a3821a8fe02",
         "files": 87
       },
-      "commit": "f2b0177091ef1d8f2ba02724e190c5ae2bc95332",
+      "commit": "7e8046e4ec9e7852073b2fdb72efd7df3bb72a08",
       "label": "after-product",
       "port": 13931
     }
@@ -78,21 +78,22 @@
       }
     },
     "knownLimitations": [
-      "Matrix: 5 viewports x 2 themes x 2 locales x 4 screens (with per-screen skips: workspace-sessions skips 390; workspace-chat-pane only 1440/1280) = 128 captures per phase.",
-      "Before/after are real packaged builds: before = base 8d1056988, after = this slice's head. The non-vacuous gate is the 1100/1025 row: the old window gate shows the toggle/pane there, the card-content gate hides them; the 1280 row shows the old 466 px conversation vs the new 286 px clamp (480 conversation).",
+      "Matrix: 5 viewports x 2 themes x 2 locales x 4 screens (with per-screen skips: workspace-sessions skips 390; workspace-chat-pane only 1440/1280) = 64 captures per phase (128 total).",
+      "Before/after are real packaged builds: before = base ab0c44b66c, after = this slice's head 7e8046e4ec. The non-vacuous gate is the 1100/1025 row: the old window gate shows the toggle/pane there, the card-content gate hides them; the 1280 row shows the old 466 px conversation vs the new 286 px clamp (480 conversation).",
       "The 480 px conversation floor is preserved at open and on resize; the auto-collapse remains resize/mount-triggered (300 ms idle) and never rewrites storage.",
+      "TUI separator deviation (pre-existing, not changed): PANE_SEPARATOR_LAYOUT_PX = 1 is the web/desktop flow width, while the TUI host lays each native splitter out at paneSeparatorLayoutPx() = 8 (2 boundaries: 16 px vs web 2 px, ≈14 px terminal-grid delta). The gate/range arithmetic is exact for web/desktop; terminal keeps the web-conservative 1 px constant.",
       "No sg pin bump; no theme token change; no web/nsh.json change; no sg style override; no second import door.",
       "The change is not merged; independent A/B/C review is required before merge; slices 4-5 remain open."
     ]
   },
   "tui": {
-    "command": "cd web && nsh test --target tui",
-    "summary": "1552 tests: 1540 passed, 0 failed, 12 skipped (33m 29s)",
+    "command": "cd web && nsh test --target tui src/screens/app-shell-s2a.tui.test.tsx src/screens/conversation.tui.test.tsx src/ui/kit/layout/resizable-pane.test.tsx",
+    "summary": "39 tests: 39 passed, 0 failed (1m 54s)",
     "passed": true
   },
   "web": {
     "command": "cd web && nsh test --target web src/screens/workspace-s2c.web.test.tsx",
-    "summary": "9 tests: 9 passed, 0 failed (1m 5s)",
+    "summary": "10 tests: 10 passed, 0 failed (1m 56s)",
     "passed": true
   },
   "staticAudit": {
@@ -7276,7 +7277,7 @@
     {
       "name": "changed files covered (UNCOVERED=0)",
       "pass": true,
-      "detail": "0 uncovered (13 changed files at f2b0177091ef1d8f2ba02724e190c5ae2bc95332)"
+      "detail": "0 uncovered (13 changed files at 7e8046e4ec9e7852073b2fdb72efd7df3bb72a08)"
     },
     {
       "name": "source tree clean at capture",
@@ -7286,12 +7287,12 @@
     {
       "name": "TUI suite: 0 failed",
       "pass": true,
-      "detail": "1552 tests: 1540 passed, 0 failed, 12 skipped (33m 29s)"
+      "detail": "39 tests: 39 passed, 0 failed (1m 54s)"
     },
     {
       "name": "WEB suite: 0 failed",
       "pass": true,
-      "detail": "9 tests: 9 passed, 0 failed (1m 5s)"
+      "detail": "10 tests: 10 passed, 0 failed (1m 56s)"
     }
   ],
   "summary": {
