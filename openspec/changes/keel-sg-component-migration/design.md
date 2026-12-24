@@ -3,16 +3,25 @@
 > **Current state (2026-12-24, kept current by B0 + the `sg-v1.11.1` pin
 > bump + the `sg-v2.1.0` pin bump + the `sg-v2.1.1` patch bump + the
 > `sg-v2.2.0` minor bump + the `sg-v2.3.0` minor bump + the `sg-v2.4.0` minor
-> bump + the `sg-v2.4.1` patch bump):** the `chore/sg-v2.4.1-bump` PR pins
-> **`sg-v2.4.1`** (`c7b50fd3…` → `aa85fcdb0…`, published 2026-12-24T02:28:22Z;
-> additive patch on v2.4.0, nsh 0.11.0 unchanged: AI Chat View default
-> attachment thumbnails — `attachmentThumbnailSource` (module-only) +
-> `AIChatAttachmentCard` rendering `thumbnailUri`/image `uri` through kit
-> `AttachmentMedia variant="image"` + nsh `Image` (`objectFit: "cover"`), spinner
-> precedence, icon/onError fallback, `renderAttachment` still overrides;
-> Preview default variant thumbnail; theme sha unchanged; §9.9.5). No component
+> bump + the `sg-v2.4.1` patch bump + the `sg-v2.4.2` patch bump):** the
+> `chore/sg-v2.4.2-bump` PR pins **`sg-v2.4.2`** (`51996799…` →
+> `8a4b6b5f…`, published 2026-12-24T08:36:12Z; additive patch on v2.4.1, nsh
+> 0.11.0 unchanged: IME/CJK composition gating — internal `compositionGate()`
+> (`src/sg/kit/composition.ts`, not barrel-exported); `Composer`/`PromptInput`
+> refuse submit while composing or in the turn a composition ends; additive
+> `onCompositionChange?: (composing: boolean) => void` on `Composer`,
+> `PromptInput`, `InputGroupInput`/`InputGroupTextarea`; `AIChatView` default
+> composer inherits the gate; theme sha unchanged; §9.9.6). No component
 > migrated in the bump; disposition partition unchanged (consumed=46/migrating=1/
 > retained=0/waiting=0). The prior current state below is the separate
+> `chore/sg-v2.4.1-bump` PR, which pins **`sg-v2.4.1`** (`c7b50fd3…` →
+> `aa85fcdb0…`, published 2026-12-24T02:28:22Z; additive patch on v2.4.0, nsh
+> 0.11.0 unchanged: AI Chat View default attachment thumbnails —
+> `attachmentThumbnailSource` (module-only) + `AIChatAttachmentCard` rendering
+> `thumbnailUri`/image `uri` through kit `AttachmentMedia variant="image"` + nsh
+> `Image` (`objectFit: "cover"`), spinner precedence, icon/onError fallback,
+> `renderAttachment` still overrides; Preview default variant thumbnail; theme
+> sha unchanged; §9.9.5). The prior current state below is the separate
 > `chore/sg-v2.4.0-bump` PR, which pins **`sg-v2.4.0`** (`772aa15d…` →
 > `ea1dc514…`, published 2026-12-23T23:25:37Z; additive minor on v2.3.2, nsh
 > 0.11.0 unchanged: AI Chat View 36th public module `src/sg/views/ai-chat/`
@@ -348,8 +357,8 @@ adapter; **BW** = business layout wrapper; mapping shows Keel legacy API →
 and updates `kit-manifest`/`preview-manifest`/registry/pages coverage/tests.
 
 **Pin/dependency note (current):** the mapping rows below were written against
-`sg-v1.7.0`; **the pinned surface is `sg-v2.4.1`** (§9.9/§9.9.1/§9.9.2/§9.9.3/§9.9.4/§9.9.5; includes
-v1.7.1/v1.7.2/v1.8.0/v1.8.1/v1.9.0/v1.10.0/v1.10.1/v1.11.0/v1.11.1/v2.0.0/v2.1.0/v2.1.1/v2.2.0/v2.3.0/v2.4.0/v2.4.1): `Tabs`/`CardTitle`/`CardDescription`
+`sg-v1.7.0`; **the pinned surface is `sg-v2.4.2`** (§9.9/§9.9.1/§9.9.2/§9.9.3/§9.9.4/§9.9.5/§9.9.6; includes
+v1.7.1/v1.7.2/v1.8.0/v1.8.1/v1.9.0/v1.10.0/v1.10.1/v1.11.0/v1.11.1/v2.0.0/v2.1.0/v2.1.1/v2.2.0/v2.3.0/v2.4.0/v2.4.1/v2.4.2): `Tabs`/`CardTitle`/`CardDescription`
 `testID`s, Badge `info`, the `NativeShell` collapseSidebar label + v1.7.2
 left-nav scroll/brand-search/sidebarBlur changes, and the v1.8.0 Batch 1
 families (`Toolbar*`/`MenuBar`/`MenuButton`/`Submenu`, `DataTable`/`Tree`,
@@ -870,7 +879,7 @@ Shared/hot files and protocol:
   `toolbar` is already published (originally in upstream PR #81), so no
   duplicate family proposal is allowed; only a priority/folding/overflow
   extension may be proposed if the released family lacks it. `nav-stack` left
-  the retained list with the `sg-v1.10.1` pin (current pin: `sg-v2.4.1`)
+  the retained list with the `sg-v1.10.1` pin (current pin: `sg-v2.4.2`)
   (`NavStack`/`NavPage`/`createNavStack` exported; `PageHeader` shipped in
   `sg-v2.2.0`, not yet adopted) — register in
   `s3-b0-retained-upstream-register.md`.
@@ -882,7 +891,7 @@ Shared/hot files and protocol:
 
 ### 9.1 Recommended upstream contribution list
 
-**Current coverage status (pinned `sg-v2.4.1`, also latest released):**
+**Current coverage status (pinned `sg-v2.4.2`, also latest released):**
 `sg-v1.8.0` released `Toolbar`/`DataTable`/`Scrollbar`/`Drawer` (so
 `toolbar` is consumable, no duplicate); `sg-v1.10.0`/`sg-v1.10.1` added
 `NavStack`/`NavPage`/`createNavStack` (so `nav-stack` left the retained list
@@ -1924,6 +1933,104 @@ src/sg/index.ts` is empty.
 `sgVersion=2.4.1`; existing `AIChatView`/`AIChatProvider`/`useAIChat`/
 `createAIChat`/`DEFAULT_AI_CHAT_LABELS`/`resolveAIChatLabels` assertions kept;
 no barrel assertion for module-only `attachmentThumbnailSource`),
+`scripts/kit-disposition.mjs` pin wording, kit comment current-pin wording,
+OpenSpec current-pin text. **Visual risk:** theme identical and no product
+visual source changed; no new evidence dir (no screenshot diff claimed). Not
+merged; independent review follows.
+
+### 9.9.6 `sg-v2.4.2` patch bump — compatibility/visual-risk inventory (executed by `chore/sg-v2.4.2-bump`)
+
+**Pin:** `third_party/nsh-solid-glass` gitlink
+`aa85fcdb0c7fccd965fd637b6813daf62c6aa3d8` (`sg-v2.4.1`, annotated tag
+`c7b50fd3501798681fab14849ac1f180a8ae9bb8`) →
+**`8a4b6b5f656f1f7121ad5060454b34cdaa5ef54d`** (`sg-v2.4.2`, annotated tag
+object `51996799218d59f204d7c6aa2a4de21b91c6a5c2` — `git cat-file -t` = `tag`,
+tagger date 2026-12-24T16:30:55+08:00; peeled commit `8a4b6b5f`, 2026-12-24).
+GitHub release `sg-v2.4.2` (`Solid Glass v2.4.2 — IME composition gating for
+composers`) published 2026-12-24T08:36:12Z with 3 assets
+(`nsh-solid-glass-web.zip` 18377224 B sha256 `278778b1…`,
+`nsh-solid-glass-macos-arm64.zip` 20418207 B sha256 `51f5d511…`,
+`SHA256SUMS.txt` 188 B sha256 `d4a98327…`). `git ls-remote --tags` confirms
+`sg-v2.4.2` is the latest tag; upstream `main` is at the same commit `8a4b6b5f`
+(0 post-tag commits at verification) — the pin is the released tag commit
+either way, never an untagged commit.
+
+**Upstream delta `sg-v2.4.1..sg-v2.4.2`:** 7 commits, 33 files changed
+(+795/−96), **1 `D` row** (9 `A` + 22 `M` + 1 `R100` + 1 `D`): commits
+`5418455` (openspec native-gap HTML report task tick), `fde3261` (archive
+`nsh-native-gap-research`), `5fa7853` (fix IME composition gate), `6eba8a6`
+(docs tighten IME probes/wording), `17f8d88` (release sg-v2.4.2 IME
+composition gating), `8b1f2e7` (docs current-version claim), `8a4b6b5`
+(release version pins, counts, migration notes). Changed (A/M/D/R map):
+`AGENTS.md`, `INTEGRATION.md`, README×12 (version/count lines), `nsh.json`
+(upstream version `2.4.1` → `2.4.2`), `src/sg/version.ts` (`SG_VERSION`
+`"2.4.1"` → `"2.4.2"`), `src/sg/kit/ai.tsx` (`PromptInput` gate +
+`InputGroupInput`/`InputGroupTextarea` `onCompositionChange`),
+`src/sg/kit/solid-ai.tsx` (`Composer` gate + `onCompositionChange`),
+`src/sg/kit/composition.ts` (A; internal `compositionGate()`),
+`src/sg/kit/composer-ime.fixture.tsx`/`.test.tsx` (A, 3 live tests),
+`src/sg/views/ai-chat/ime.fixture.tsx`/`.test.tsx` (A, 1 live test),
+`src/preview/README.md`, `scripts/check-kit-contracts.mjs` (rule (k);
+20 IME self-test cases; 262 → 282 self-checks), and upstream OpenSpec
+archive `fix-sg-composer-ime-composition/*` (A) plus
+`nsh-native-gap-research` moved to archive (R100 proposal + A tasks + D
+old tasks); `openspec/changes/feat-sg-ai-chat-view/{proposal,tasks}.md`
+modified. `src/sg/index.ts` is unchanged (no new barrel export):
+`compositionGate` is module-only, and `Composer`/`PromptInput` were already
+public kit components. `SG_VERSION` is the only public value change; the
+additive `onCompositionChange` prop is the only public signature addition.
+Upstream README at the tag reports **273 public components in 36 modules ·
+22 live pages · 134 Preview entries · 589 tests in 64 files**; INTEGRATION
+reports contract gate **282 self-checks** (262 → 282, 20 IME composition
+cases, rule (k)). Runtime pin nsh **0.11.0 (`02c8f4f`) unchanged** in upstream
+`nsh.json`; Keel's `web/nsh.json`, `web/kit/nsh.json`, both `nsh.lock` files,
+CI/release `setup-nsh` and app version 0.33.0 are untouched by this bump.
+
+**What `sg-v2.4.2` adds (additive patch on `sg-v2.4.1`):** IME/CJK
+composition gating for composers — internal `compositionGate()`
+(`src/sg/kit/composition.ts`, not barrel-exported) tracks nsh's
+`onCompositionChange` events: `composing()` is true while an IME composition
+is active and `blocked()` is true while composing **or** in the turn a
+composition ends (one-macrotask hold; timers cleaned on cleanup). `Composer`
+(`src/sg/kit/solid-ai.tsx`) and `PromptInput` (`src/sg/kit/ai.tsx`) build the
+gate, wire it to the `nsh/base` Input's `onCompositionChange`, and refuse
+`onSubmit` while `blocked()` (covers Enter, programmatic submit and Send
+press); additive `onCompositionChange?: (composing: boolean) => void` on
+`ComposerProps` and `PromptInputProps` (plus forwarding on
+`InputGroupInput`/`InputGroupTextarea`). `AIChatView`'s default composer
+inherits the gate through kit `Composer`. Tests: `composer-ime.test.tsx` (3)
+and `src/sg/views/ai-chat/ime.test.tsx` (1) → 589 tests / 64 files; contract
+gate rule (k) 20 self-test cases → 282 self-checks. Limits: real-host IME
+confirm (macOS Pinyin / Windows IME) unverified on a physical host (headless
+engine + `onCompositionChange` contract); a Send press while composing is
+refused, not commit-and-send; the one-macrotask hold assumes composition-end
+and its submit share a turn. Upstream OpenSpec archived
+`fix-sg-composer-ime-composition`; stage-1 `feat-sg-ai-chat-view` stays open.
+
+**No breaking or renamed Keel-used export:** searched every symbol Keel imports
+through `web/src/ui/solid-glass` against the `sg-v2.4.2` barrel — all resolve;
+the only removed declaration is `SG_VERSION`'s old value; `floatingCanvas`
+unchanged across the delta; `id:native-toolbar` still resolves. **Keel impact:**
+the IME composition gate is upstream-only for Keel consumers; Keel has no
+`Composer`/`PromptInput` call site yet (and no `AIChatView` call site yet —
+`renderAttachment` override wins for Keel's `AttachmentRow` if/when adopted) —
+no product call-site changes and no component migration in this bump.
+Disposition partition unchanged (consumed=46, migrating=1, retained=0,
+waiting=0).
+
+**Theme / runtime:** `git diff sg-v2.4.1 sg-v2.4.2 -- theme` is empty;
+`theme/solid-glass.json` sha256 `75ee5453…` at both tags;
+`web/theme.solid-glass.json` unchanged (sha256 `e288bd5b…`);
+`theme-stock-equivalence` passes. Upstream `nsh.json` version only `2.4.1` →
+`2.4.2` plus runtime pin unchanged. `git diff sg-v2.4.1 sg-v2.4.2 --
+scripts/lint-solid-glass.mjs` is empty; `git diff sg-v2.4.1 sg-v2.4.2 --
+src/sg/index.ts` is empty.
+
+**Version refs updated to `sg-v2.4.2`:** `NOTICE`, `design/PRODUCT-DESIGN.md`,
+`web/README.md`, `web/src/ui/solid-glass.smoke.test.tsx` (`SG_VERSION=2.4.2` +
+`sgVersion=2.4.2`; existing `AIChatView`/`AIChatProvider`/`useAIChat`/
+`createAIChat`/`DEFAULT_AI_CHAT_LABELS`/`resolveAIChatLabels` assertions kept;
+no barrel assertion for module-only `compositionGate`),
 `scripts/kit-disposition.mjs` pin wording, kit comment current-pin wording,
 OpenSpec current-pin text. **Visual risk:** theme identical and no product
 visual source changed; no new evidence dir (no screenshot diff claimed). Not

@@ -6,23 +6,28 @@ single recipe; nothing below is hand-written per batch.
 
 ## 1. Baseline facts (record before any capture)
 
-- **Pinned sg:** `sg-v2.4.1` (`aa85fcdb0c7fccd965fd637b6813daf62c6aa3d8`,
-  annotated tag `c7b50fd3…`, published 2026-12-24T02:28:22Z; additive patch on
-  `sg-v2.4.0`: AI Chat View default attachment thumbnails —
-  `AIChatAttachmentCard` renders `thumbnailUri`/image `uri` through kit
-  `AttachmentMedia variant="image"` + nsh `Image` cover 28pt, uploading spinner
-  precedence, icon/onError fallback, `attachmentThumbnailSource` module-only;
-  Preview default variant thumbnail; theme sha unchanged; nsh 0.11.0 unchanged;
-  no breaking API), latest released upstream too (see
-  `s3-b0-retained-upstream-register.md`). Prior pins: `sg-v2.4.0`
-  (`ea1dc514…`, additive minor on `sg-v2.3.2`: AI Chat View public module
-  `src/sg/views/ai-chat/` (36th module, barrel-exported `AIChatView`/
-  `AIChatProvider`/`useAIChat`/`createAIChat`/`DEFAULT_AI_CHAT_LABELS`/
-  `resolveAIChatLabels` + public types; Preview entry `ai`/`AIChatView`),
-  AI-elements consumer asks (`Suggestion` rows, `AttachmentMedia` image
-  children, `MessageHeader`/`MessageFooter` testID), NativeShell + UnifiedShell
-  lazy bar-frame styles (#141 follow-ups), AI a11y follow-up (#33)),
-  `sg-v2.3.2` (`39cadaa9…`, patch on `sg-v2.3.1`: AI-elements
+- **Pinned sg:** `sg-v2.4.2` (`8a4b6b5f656f1f7121ad5060454b34cdaa5ef54d`,
+  annotated tag `51996799…`, published 2026-12-24T08:36:12Z; additive patch on
+  `sg-v2.4.1`: IME/CJK composition gating — internal `compositionGate()`
+  (`src/sg/kit/composition.ts`, not barrel-exported); `Composer`/`PromptInput`
+  refuse submit while composing or in the turn a composition ends; additive
+  `onCompositionChange` on both plus `InputGroupInput`/`InputGroupTextarea`;
+  `AIChatView` default composer inherits the gate; theme sha unchanged; nsh
+  0.11.0 unchanged; no breaking API), latest released upstream too (see
+  `s3-b0-retained-upstream-register.md`). Prior pins: `sg-v2.4.1`
+  (`aa85fcdb…`, additive patch on `sg-v2.4.0`: AI Chat View default attachment
+  thumbnails — `AIChatAttachmentCard` renders `thumbnailUri`/image `uri`
+  through kit `AttachmentMedia variant="image"` + nsh `Image` cover 28pt,
+  uploading spinner precedence, icon/onError fallback,
+  `attachmentThumbnailSource` module-only; Preview default variant thumbnail),
+  `sg-v2.4.0` (`ea1dc514…`, additive minor on `sg-v2.3.2`: AI Chat View
+  public module `src/sg/views/ai-chat/` (36th module, barrel-exported
+  `AIChatView`/`AIChatProvider`/`useAIChat`/`createAIChat`/
+  `DEFAULT_AI_CHAT_LABELS`/`resolveAIChatLabels` + public types; Preview entry
+  `ai`/`AIChatView`), AI-elements consumer asks (`Suggestion` rows,
+  `AttachmentMedia` image children, `MessageHeader`/`MessageFooter` testID),
+  NativeShell + UnifiedShell lazy bar-frame styles (#141 follow-ups), AI a11y
+  follow-up (#33)), `sg-v2.3.2` (`39cadaa9…`, patch on `sg-v2.3.1`: AI-elements
   consumer asks + UnifiedShell lazy bar-frame), `sg-v2.3.1` (`afd4639d…`,
   patch on `sg-v2.3.0`: AI a11y follow-up #33 + NativeShell lazy bar-frame),
   `sg-v2.3.0` (`eaa9a674…`, additive minor on `sg-v2.2.0`: runtime pin nsh
@@ -41,9 +46,9 @@ single recipe; nothing below is hand-written per batch.
   re-captured on that pin, and consumes the upstream `#111` single-construction
   fix; merged as #561 on main `889b6321`). The `sg-v2.1.1` patch bump, the
   `sg-v2.2.0` minor bump, the `sg-v2.3.0` minor bump, the `sg-v2.4.0`
-  minor bump and the `sg-v2.4.1` patch bump have no new evidence dir (theme
-  unchanged, no product
-  visual change; no component migrated in the bump).
+  minor bump, the `sg-v2.4.1` patch bump and the `sg-v2.4.2` patch bump have
+  no new evidence dir (theme unchanged, no product visual change; no component
+  migrated in the bump).
 - **Shell baseline sequence (already executed):** S2-A merged `f41775ca` →
   `chore/sg-v1.8.1` bump `82616bbc` (includes v1.7.2 left-nav scroll,
   brand/search overlay header, sidebarBlur top ramp) → post-bump NativeShell
