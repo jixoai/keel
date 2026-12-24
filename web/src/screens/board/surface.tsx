@@ -8,7 +8,7 @@
 // and layout come from the board runtime seam (embed/board-runtime.ts) so the
 // app and an embed share one tree. The retired /superagent face stays in
 // page.tsx as the app-only exception.
-import { cleanup, effect, Text, View, type ViewRef } from "nsh";
+import { cleanup, effect, keymap, signal, Text, View, type ViewRef } from "nsh";
 import { t } from "nsh/i18n";
 import { Badge,
   Button,
@@ -1182,22 +1182,42 @@ function BoardSurfaceImpl(props: BoardSurfaceProps) {
     if (!boardSurfaceFocused()) return;
     openDialog("shortcuts");
   };
-  // One binding set for the surface (shift+/, escape and the task keys); it
-  // reads the current task id each time, so entering/leaving a task never
-  // duplicates or loses a key. Both surface keys are focus-scoped so a sibling
-  // ChatView in the same engine keeps its Escape and typing.
-  bindTaskKeys(
-    () => props.taskId,
-    () => boardViewBack(),
-    (id) => boardViewOpenTask(id),
-    {
-      escape: () => {
-        if (!boardSurfaceFocused()) return;
-        surfaceEscape();
+  // The surface's own keys (shift+/, escape and bindTaskKeys) bind only while
+  // the board owns focus and no board dialog is open: a newer binding consumes
+  // its key even when its guard is false, so an always-bound board Escape
+  // would swallow both a sibling ChatView's Escape and an open dialog's own
+  // close (design §7: the dialog's scope owns the key). Leaving the surface or
+  // opening a dialog removes them; entering/closing re-arms them.
+  effect(() => {
+    if (!boardSurfaceFocused() || boardDialog()) return;
+    const unbind = bindTaskKeys(
+      () => props.taskId,
+      () => boardViewBack(),
+      (id) => boardViewOpenTask(id),
+      {
+        escape: surfaceEscape,
+        shortcuts: surfaceShortcuts,
       },
-      shortcuts: surfaceShortcuts,
-    },
-  );
+    );
+    cleanup(unbind);
+  });
+  // The task view has no Enter/arrow meaning of its own, but a sibling
+  // ChatView's approval card binds those keys globally (a newer binding wins).
+  // While the surface root itself holds the keyboard focus, bind them as
+  // no-ops with `forFocus` so an Enter in the board thread never answers the
+  // chat's open decision (design §11.1 key isolation); leaving the root drops
+  // them and the chat keeps its keys. `selfFocused` is the root's own focus
+  // (onFocus/onBlur), not a descendant button's.
+  const selfFocused = signal(false);
+  effect(() => {
+    if (!selfFocused() || taskId() === null) return;
+    const remove = ["enter", "up", "down", "left", "right"].map((key) =>
+      keymap.bind(key, () => {}, { when: "notEditing", forFocus: true }),
+    );
+    cleanup(() => {
+      for (const fn of remove) fn();
+    });
+  });
   // The gates are an <If> chain, not a body-level return: NSH runs a component
   // body once, so a permission/phase read made in a body-level `if` would
   // freeze the first (often unknown) answer.
@@ -1210,6 +1230,8 @@ function BoardSurfaceImpl(props: BoardSurfaceProps) {
       }}
       onFocusIn={() => boardSurfaceFocused.set(true)}
       onFocusOut={() => boardSurfaceFocused.set(false)}
+      onFocus={() => selfFocused.set(true)}
+      onBlur={() => selfFocused.set(false)}
       onLayout={(event) => {
         if (!boardViewMeasuresView()) return;
         boardViewSetMeasuredWidth(event.bounds.size.width);

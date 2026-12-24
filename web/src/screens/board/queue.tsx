@@ -871,9 +871,9 @@ function QueueEmpty(props: {
         primaryLabel={t("board.filter.clearA11y")}
         buttonSize="field"
         onPrimary={props.onClear}
-        secondaryLabel={boardViewReadOnly() ? undefined : t("board.action.newTask")}
+        secondaryLabel={boardViewReadOnly() || !boardViewVisibility("newTask") ? undefined : t("board.action.newTask")}
         secondaryTestID="board-queue-empty-new-task"
-        onSecondary={boardViewReadOnly() ? undefined : props.onNewTask}
+        onSecondary={boardViewReadOnly() || !boardViewVisibility("newTask") ? undefined : props.onNewTask}
       />
     );
   }
@@ -888,10 +888,10 @@ function QueueEmpty(props: {
         icon="inbox"
         title={t("board.queue.emptyTitle")}
         description={t("board.queue.emptyDescription")}
-        primaryLabel={boardViewReadOnly() ? undefined : t("board.action.newTask")}
+        primaryLabel={boardViewReadOnly() || !boardViewVisibility("newTask") ? undefined : t("board.action.newTask")}
         primaryTestID="board-queue-empty-new-task"
         buttonSize="field"
-        onPrimary={boardViewReadOnly() ? undefined : props.onNewTask}
+        onPrimary={boardViewReadOnly() || !boardViewVisibility("newTask") ? undefined : props.onNewTask}
         secondaryLabel={t("board.queue.viewCompleted")}
         onSecondary={props.onShowAll}
       />
@@ -1088,43 +1088,55 @@ export function BoardQueue(props: {
       trackFilterEscape(-1);
     });
   });
-  keymap.bind("j", () => guard() && move(1), { when: "notEditing" });
-  keymap.bind("k", () => guard() && move(-1), { when: "notEditing" });
-  keymap.bind("down", () => guard() && move(1), { when: "notEditing" });
-  keymap.bind("up", () => guard() && move(-1), { when: "notEditing" });
-  keymap.bind("home", () => guard() && rows().length > 0 && queueCursor.set(0), { when: "notEditing" });
-  keymap.bind("end", () => guard() && rows().length > 0 && queueCursor.set(rows().length - 1), { when: "notEditing" });
-  keymap.bind("enter", () => guard() && openAt(cursor()), { when: "notEditing" });
-  keymap.bind(
-    "[",
-    () => {
-      if (!guard()) return;
-      const index = BOARD_PRIMARY_STATE_TABS.indexOf(boardPrimaryStateOf(query().state));
-      applyBoardQuery({ state: BOARD_PRIMARY_STATE_TABS[(index - 1 + BOARD_PRIMARY_STATE_TABS.length) % BOARD_PRIMARY_STATE_TABS.length] });
-    },
-    { when: "notEditing" },
-  );
-  keymap.bind(
-    "]",
-    () => {
-      if (!guard()) return;
-      const index = BOARD_PRIMARY_STATE_TABS.indexOf(boardPrimaryStateOf(query().state));
-      applyBoardQuery({ state: BOARD_PRIMARY_STATE_TABS[(index + 1) % BOARD_PRIMARY_STATE_TABS.length] });
-    },
-    { when: "notEditing" },
-  );
-  // DESIGN §10.1: 1–5 pick a sub-chip while 打开 is selected.
-  BOARD_OPEN_SUB_TABS.forEach((state, index) => {
-    keymap.bind(
-      String(index + 1),
-      () => {
-        if (!guard() || boardPrimaryStateOf(query().state) !== "open") return;
-        applyBoardQuery({ state });
-      },
-      { when: "notEditing" },
-    );
+  // The queue keys bind only while the board surface owns the keyboard focus:
+  // a newer binding consumes its key even when its guard is false, so a
+  // sibling ChatView in the same engine must not lose Enter/Escape to unbound
+  // board keys. Leaving the surface unbinds them; entering binds them again.
+  effect(() => {
+    if (!boardSurfaceFocused()) return;
+    const unbind = [
+      keymap.bind("j", () => guard() && move(1), { when: "notEditing" }),
+      keymap.bind("k", () => guard() && move(-1), { when: "notEditing" }),
+      keymap.bind("down", () => guard() && move(1), { when: "notEditing" }),
+      keymap.bind("up", () => guard() && move(-1), { when: "notEditing" }),
+      keymap.bind("home", () => guard() && rows().length > 0 && queueCursor.set(0), { when: "notEditing" }),
+      keymap.bind("end", () => guard() && rows().length > 0 && queueCursor.set(rows().length - 1), { when: "notEditing" }),
+      keymap.bind("enter", () => guard() && openAt(cursor()), { when: "notEditing" }),
+      keymap.bind(
+        "[",
+        () => {
+          if (!guard()) return;
+          const index = BOARD_PRIMARY_STATE_TABS.indexOf(boardPrimaryStateOf(query().state));
+          applyBoardQuery({ state: BOARD_PRIMARY_STATE_TABS[(index - 1 + BOARD_PRIMARY_STATE_TABS.length) % BOARD_PRIMARY_STATE_TABS.length] });
+        },
+        { when: "notEditing" },
+      ),
+      keymap.bind(
+        "]",
+        () => {
+          if (!guard()) return;
+          const index = BOARD_PRIMARY_STATE_TABS.indexOf(boardPrimaryStateOf(query().state));
+          applyBoardQuery({ state: BOARD_PRIMARY_STATE_TABS[(index + 1) % BOARD_PRIMARY_STATE_TABS.length] });
+        },
+        { when: "notEditing" },
+      ),
+      // DESIGN §10.1: 1–5 pick a sub-chip while 打开 is selected.
+      ...BOARD_OPEN_SUB_TABS.map((state, index) =>
+        keymap.bind(
+          String(index + 1),
+          () => {
+            if (!guard() || boardPrimaryStateOf(query().state) !== "open") return;
+            applyBoardQuery({ state });
+          },
+          { when: "notEditing" },
+        ),
+      ),
+      keymap.bind("/", () => guard() && boardViewVisibility("filters") && filterSheetOpen.set(true), { when: "notEditing" }),
+    ];
+    cleanup(() => {
+      for (const remove of unbind) remove();
+    });
   });
-  keymap.bind("/", () => guard() && boardViewVisibility("filters") && filterSheetOpen.set(true), { when: "notEditing" });
   return (
     <View testID="board-queue" style={{ flexDirection: "column", flex: 1, minHeight: 0 }}>
       <If when={boardViewVisibility("filters")}>
@@ -1256,7 +1268,7 @@ export function BoardQueue(props: {
               filtered={!emptyQuery(query())}
               archived={query().archived}
               query={query()}
-              canCreateChannel={!boardViewReadOnly() && (can("board.write") || can("board.manage")) && boardStore.canCreateChannel()}
+              canCreateChannel={boardViewVisibility("channelAdmin") && !boardViewReadOnly() && (can("board.write") || can("board.manage")) && boardStore.canCreateChannel()}
               onNewTask={props.onNewTask}
               onCreateChannel={props.onCreateChannel}
               onClear={() =>

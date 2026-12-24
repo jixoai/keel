@@ -1374,7 +1374,8 @@ export function bindTaskKeys(
   onBack: () => void,
   onOpenTask: (id: string) => void,
   handlers?: { escape?: () => void; shortcuts?: () => void },
-): void {
+): () => void {
+  const unbind: Array<() => void> = [];
   const task = () => {
     const id = taskId();
     return id ? boardStore.cache().tasks[id] : undefined;
@@ -1395,7 +1396,7 @@ export function bindTaskKeys(
   // covers a readOnly prop that flips after mount.
   if (!boardViewReadOnly()) {
     for (const [key, move] of Object.entries(BOARD_KEY_MOVES)) {
-      keymap.bind(key, () => {
+      unbind.push(keymap.bind(key, () => {
         if (boardViewReadOnly()) return;
         const id = taskId();
         if (!id || !guard() || !allowed(move)) return;
@@ -1409,17 +1410,20 @@ export function bindTaskKeys(
       }
         if (move === "reply" || move === "release.force" || move === "takeover") return;
         openDialog(move, id);
-      }, { when: "notEditing" });
+      }, { when: "notEditing" }));
     }
   }
-  keymap.bind("escape", handlers?.escape ?? (() => {
+  unbind.push(keymap.bind("escape", handlers?.escape ?? (() => {
     if (!guard()) return;
     onBack();
-  }), { when: "notEditing" });
-  keymap.bind("shift+/", handlers?.shortcuts ?? (() => {
+  }), { when: "notEditing" }));
+  unbind.push(keymap.bind("shift+/", handlers?.shortcuts ?? (() => {
     if (!guard()) return;
     openDialog("shortcuts");
-  }), { when: "notEditing" });
+  }), { when: "notEditing" }));
+  return () => {
+    for (const remove of unbind) remove();
+  };
 }
 
 export function leaseStateForTest(task: BoardTaskView, now: number, hasToken: boolean) {

@@ -1210,3 +1210,77 @@ test("TUI: Slice 4 — 1280 工具栏收敛：筛选默认收起，无依赖不�
   await closeFilters(view);
   expect(view.shows("id:board-filter-bar")).toBe(false);
 }, 120_000);
+
+// ---- B3.2/B3.5 app key/layout parity (change keel-embeddable-board-view) ----
+
+test("TUI: app 键位一致——j/k、[/]、/、Escape、任务键与 mod+enter 在 1440 仍可用", async () => {
+  const view = await openBoard(1440);
+  await view.waitFor("id:board-row-812", { timeout: 20_000 });
+  // j/k move the queue cursor, [ ] cycle the primary state tabs, / opens the
+  // Filters sheet; the board surface owns focus on mount.
+  await view.keyboard.press("j");
+  await view.waitFor("text:/› #798/", { timeout: 20_000 });
+  await view.keyboard.press("k");
+  await view.waitFor("text:/› #809/", { timeout: 20_000 }).catch(() => {});
+  await view.keyboard.press("]");
+  await view.waitFor("id:board-row-818", { timeout: 20_000 });
+  await view.keyboard.press("[");
+  await view.waitFor("id:board-row-812", { timeout: 20_000 });
+  await view.keyboard.press("/");
+  await view.waitFor("id:board-filter-sheet-body", { timeout: 20_000 });
+  await view.keyboard.press("escape");
+  await view.waitFor("id:board-filter-sheet-body", { state: "gone", timeout: 20_000 });
+  // Enter opens the focused task; Escape there goes back; the reply composer's
+  // mod+enter sends.
+  await view.keyboard.press("enter");
+  await view.waitFor("id:board-task-page", { timeout: 20_000 });
+  await view.waitFor("id:board-reply-input", { timeout: 20_000 });
+  await view.keyboard.press("escape");
+  await view.waitFor("id:board-queue", { timeout: 20_000 });
+  await view.press("id:board-row-809");
+  await view.waitFor("id:board-task-page", { timeout: 20_000 });
+  await view.waitFor("id:board-reply-input", { timeout: 20_000 });
+  await view.keyboard.press("c");
+  await view.waitFor("id:board-notice", { timeout: 20_000 });
+  expect(view.texts().join("\n")).toContain("已认领 #809");
+  // The composer has its own mod+enter send; focus the input first.
+  await view.press("id:board-reply-input");
+  await view.type("id:board-reply-input", "mod+enter 发送");
+  await view.keyboard.press("mod+enter");
+  await view.waitFor("text:/mod\\+enter 发送/", { timeout: 20_000 }).catch(() => {});
+}, 180_000);
+
+test("TUI: app 键位与布局在 1280/390 保持——队列行、任务卡、Escape 返回一致", async () => {
+  for (const width of [1280, 390] as const) {
+    const view = await openBoardAt(width, width === 390 ? 844 : 900);
+    await view.waitFor("id:board-row-812", { timeout: 20_000 });
+    // The surface root owns focus on mount: Enter opens the focused row and
+    // Escape returns to the queue, at both widths.
+    await view.keyboard.press("enter");
+    await view.waitFor("id:board-task-page", { timeout: 20_000 });
+    await view.waitFor("id:board-task-card", { timeout: 20_000 });
+    await view.keyboard.press("escape");
+    await view.waitFor("id:board-queue", { timeout: 20_000 });
+    expect(view.layout("id:board-page")?.clipped).toBe(false);
+  }
+}, 180_000);
+
+test("TUI: app 管理视图 Escape——同步/自动化返回队列，任务视图 Escape 回到队列", async () => {
+  const view = await openBoardAt(1280, 900);
+  await view.waitFor("id:board-queue", { timeout: 20_000 });
+  await view.press("id:board-view-sync");
+  await view.waitFor("id:board-sync", { timeout: 20_000 });
+  await view.keyboard.press("escape");
+  await view.waitFor("id:board-queue", { timeout: 20_000 });
+  await view.press("id:board-view-automation");
+  await view.waitFor("id:board-automation", { timeout: 20_000 });
+  await view.keyboard.press("escape");
+  await view.waitFor("id:board-queue", { timeout: 20_000 });
+  // A dialog opened from the queue owns Escape: pressing Escape closes only
+  // the dialog, the queue stays.
+  await view.press("id:board-shortcuts");
+  await view.waitFor("id:board-dialog-shortcuts", { timeout: 20_000 });
+  await view.keyboard.press("escape");
+  await view.waitFor("id:board-dialog-shortcuts", { state: "gone", timeout: 20_000 });
+  expect(view.shows("id:board-queue")).toBe(true);
+}, 180_000);

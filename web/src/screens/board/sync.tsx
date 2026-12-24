@@ -764,6 +764,7 @@ function SyncContent() {
             }
             primaryLabel={t("board.sync.backQueue")}
             buttonSize="field"
+            mobile={boardViewMobile()}
             onPrimary={() => boardViewNavigate({ kind: "view", view: "queue" })}
           />
         </If>
