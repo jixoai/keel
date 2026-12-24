@@ -10,7 +10,7 @@
 |---|---|
 | CLI | **nsh 0.11.0 (02c8f4f)**，2026-12-23 由 0.10.1 (b799cb0) `nsh upgrade` 升级 |
 | 安装 | CI 用官方 action `native-shell/setup-nsh@v1`（`with: version: v0.11.0`，SHA-256 校验 + 缓存，自动上 PATH）；本机新机安装见 <https://nsh.dev/docs/installation/>，之后升级走 `nsh upgrade` |
-| 组件 | `web`、`tui`（由 `nsh package/run/test` 自动安装）；Rust 1.100.1 + `wasm32-unknown-unknown` + `llvm-tools` + `wasm-bindgen-cli 0.2.130`（web 打包的 nshm 前置） |
+| 组件 | `web`、`tui`（由 `nsh package/run/test` 自动安装）；Rust 1.100.1 + `wasm32-unknown-unknown` + `llvm-tools` + `wasm-bindgen-cli 0.2.131`（web 打包的 nshm 前置） |
 | 关键特性 | `List alignment="bottom"`、`--target tui` 开发宿主、`TextView` markdown/streaming、`Picker`、`host` 通道、`nsh test --target tui`、`nshm`（`nsh add` + `nsh.lock`）、`app.fake` |
 | 本地参考检出 | `~/Development/GitHub/longbridge/nsh` |
 | 0.11.0 升级适配 | `nsh update` 把 `nsh-extra` 升到 0.11.0（checksum 见 `nsh.lock`）。0.11 是带 breaking change 的 minor（2026-12-23 发布）；本仓影响：`Picker.pickFolder`/`pickSavePath` 迁到 `nsh/desktop` `FileDialog`（本仓只用仍保留的 `Picker.pickFiles`）、`NavPage` 桌面端默认立即切页（不再滑动；本仓路由按 `store.route()` 条件渲染，不依赖 NavPage 动画）、`nsh-extra`/`nsh-icon` 不再内建在 macOS dev host/app runner（首次 `nsh run` 需从源码构建，web 打包仍走 Rust/wasm 工具链）、`DataTable` 列顺序（本仓未用 nsh DataTable 作为产品表格）、shared elements 默认 morph（本仓未用 `sharedElement`）、Android target API 36（本仓无 Android 构建）。`nsh check` 0 错；`solid-glass` smoke 2/2；`native-header` 原生 macOS 1/1（sg-v2.3.0 #141 修复）。 |
@@ -28,7 +28,7 @@
 作为发布路径继续使用（`scripts/package-web.sh` 与 `scripts/package-native.sh` 断言 0.11.x）。
 **web target 测试需要 wasm 工具链**：`nsh test --target web` 会构建 wasm 测试宿主，
 需要 `rustup target add wasm32-unknown-unknown`、`rustup component add llvm-tools` 和
-`cargo install wasm-bindgen-cli --version 0.2.130 --locked`，并让 `~/.cargo/bin` 与
+`cargo install wasm-bindgen-cli --version 0.2.131 --locked`，并让 `~/.cargo/bin` 与
 rustup 的 `llvm-ar` 目录在 `PATH` 内。CI 的 `web-extras` 作业安装同一工具链，
 并在三个 TUI 分片并行时运行 `nsh test --target web src/screens/board/board.web.test.tsx`
 （#309/#434）。`nsh package --target web` 同样使用这套 wasm 工具链，本仓每次发布都走它。
