@@ -154,6 +154,11 @@ tests address by label when pressing).
    extensions (`deadline`/`paused`/`onAdjustDeadline`/`sensitive`/`batch`
    slots) or a new `DecisionCard`; Keel records this in Slice C as an
    upstream request and keeps the current card (sg-backed Button/Input/Alert).
+   **Slice C evaluation:** the complete protocol-vs-component matrix, every
+   missing prop/slot with `file:line` evidence, the ModelSelector/context/
+   sources decisions and the keep-unchanged sub-piece evaluation are in
+   [`slice-c-evaluation.md`](slice-c-evaluation.md); the upstream issue
+   drafts are in [`upstream-requests.md`](upstream-requests.md).
 3. **ModelSelector slots.** Session vs tenant read-only comparison, reset,
    facts (context/reasoning levels), provider logo, surface-switch confirm,
    registry note/empty/error — propose `slots: { header?, footer?, note? }`,
