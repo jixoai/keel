@@ -11588,6 +11588,11 @@
       "detail": "section=全部 · 67 项 -> Pages · 页面 · 1 项"
     },
     {
+      "name": "evidence PNGs: every shot on disk is hash-bound in report.json",
+      "pass": true,
+      "detail": "pngs=260 referenced=260 unbound=[] missing=[]"
+    },
+    {
       "name": "static audit: galleryShell",
       "pass": true,
       "detail": "all checks pass"
@@ -11615,12 +11620,12 @@
     {
       "name": "TUI suite: 0 failed",
       "pass": true,
-      "detail": "11 tests: 11 passed, 0 failed (23.0s)"
+      "detail": "11 tests: 11 passed, 0 failed (24.2s)"
     },
     {
       "name": "WEB suite: 0 failed",
       "pass": true,
-      "detail": "11 tests: 11 passed, 0 failed (51.0s)"
+      "detail": "11 tests: 11 passed, 0 failed (1m 50s)"
     }
   ]
 }

@@ -1,3 +1,3 @@
-cd web && nsh test --target tui
-11 tests: 11 passed, 0 failed (23.0s)
+cd web && nsh test --target tui kit/KitGallery.test.tsx kit/ComponentsPreviewShell.test.tsx
+11 tests: 11 passed, 0 failed (24.2s)
 exit=0

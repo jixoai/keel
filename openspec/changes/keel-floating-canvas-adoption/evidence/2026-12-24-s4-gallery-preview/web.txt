@@ -1,3 +1,3 @@
 cd web && nsh test --target web kit/KitGallery.test.tsx kit/ComponentsPreviewShell.test.tsx
-11 tests: 11 passed, 0 failed (51.0s)
+11 tests: 11 passed, 0 failed (1m 50s)
 exit=0

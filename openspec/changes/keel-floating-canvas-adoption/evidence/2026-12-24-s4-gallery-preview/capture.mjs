@@ -4,7 +4,7 @@
 //
 // Two real packaged web builds (product + kit) are driven through headless
 // Chrome over CDP:
-//   before = PR base (origin/main 6c6506602, slices 1-3 merged; pin sg-v2.4.1)
+//   before = PR base (origin/main bccd2aff3, slices 1-3 + #627 merged; pin sg-v2.4.1)
 //   after  = this slice's head (floatingCanvas on the KitGallery AppShell and
 //            on the ComponentsPreview ReviewShell; tests + docs; same pin)
 //
@@ -19,6 +19,9 @@
 // preview default: section label + entry card swap Button -> Conversation;
 // preview canvas: group jumps lose base and keep pages). 390 opens the sg
 // drawer first (AppShell drawer mode) and asserts it closes after the press.
+// Each special carries both the before-press shot (`beforeShot`) and the
+// after-press shot (`file`), both hash-bound in report.json; every PNG on
+// disk is referenced there and the assertion below enforces it.
 //
 // Non-vacuous gate: before carries the classic layout (no `sg-shell-chrome`,
 // no `sg-shell-canvas`, `sg-shell-content` present); after carries one chrome
@@ -40,7 +43,7 @@
 //     --after  /private/tmp/keel-602-s4-builds/after-product/Keel \
 //     --before-kit /private/tmp/keel-602-s4-builds/before-kit/KitGallery \
 //     --after-kit  /private/tmp/keel-602-s4-builds/after-kit/KitGallery \
-//     --base-commit 6c6506602 --diff-base 6c6506602 --code-commit <HEAD> \
+//     --base-commit bccd2aff3 --diff-base bccd2aff3 --code-commit <HEAD> \
 //     --tui-log <log from kit/KitGallery.test.tsx + kit/ComponentsPreviewShell.test.tsx> \
 //     --web-log <log from --target web kit/KitGallery.test.tsx + kit/ComponentsPreviewShell.test.tsx> \
 //     --out openspec/changes/keel-floating-canvas-adoption/evidence/2026-12-24-s4-gallery-preview
@@ -88,7 +91,7 @@ const onlyPhase = arg("phase", null); // before | after (diagnostic rerun switch
 const onlyScreen = arg("screen", null);
 const onlyViewport = arg("viewport", null);
 const tuiLogPath = arg("tui-log", null);
-const tuiCommand = arg("tui-command", "cd web && nsh test --target tui");
+const tuiCommand = arg("tui-command", "cd web && nsh test --target tui kit/KitGallery.test.tsx kit/ComponentsPreviewShell.test.tsx");
 const webLogPath = arg("web-log", null);
 
 const VIEWPORTS = [
@@ -805,13 +808,24 @@ async function captureSpecials(chrome, phase, phaseBuilds) {
         await pause(450);
         const before = await chrome.evaluate(FACTS);
         const beforeFile = path.join(outDir, "shots", phase, "special", `${screen.id}-presstarget-${viewport.name}-${theme}.png`);
-        await chrome.screenshot(beforeFile);
+        const beforeBuffer = await chrome.screenshot(beforeFile);
+        const beforePng = decodePng(beforeBuffer);
         await openRailAndPress(chrome, screen.pressLabel);
         const after = await chrome.evaluate(FACTS);
         const file = path.join(outDir, "shots", phase, "special", `${screen.id}-railpress-${viewport.name}-${theme}.png`);
         const buffer = await chrome.screenshot(file);
         const png = decodePng(buffer);
-        specials.push(recordShot({ phase, build: buildId, id: `${screen.id}-railpress`, screen: screen.id, viewport: viewport.name, theme, locale: "zh", file: path.relative(outDir, file), beforeFacts: { railButtons: before.railButtons, previewSectionText: before.previewSectionText, previewEntryCards: before.previewEntryCards, canvasGroupJumps: before.canvasGroupJumps, scrollEnd: before.scrollEnd, groupRects: before.groupRects, hasSgDrawer: before.hasSgDrawer }, facts: after }, buffer, png));
+        const special = recordShot({ phase, build: buildId, id: `${screen.id}-railpress`, screen: screen.id, viewport: viewport.name, theme, locale: "zh", file: path.relative(outDir, file), beforeFacts: { railButtons: before.railButtons, previewSectionText: before.previewSectionText, previewEntryCards: before.previewEntryCards, canvasGroupJumps: before.canvasGroupJumps, scrollEnd: before.scrollEnd, groupRects: before.groupRects, hasSgDrawer: before.hasSgDrawer }, facts: after }, buffer, png);
+        special.beforeShot = {
+          file: path.relative(outDir, beforeFile).split(path.sep).join("/"),
+          sha256: sha256(beforeBuffer),
+          width: beforePng.width,
+          height: beforePng.height,
+          averageLuminance: Number(beforePng.averageLuminance.toFixed(4)),
+          minLuminance: Number(beforePng.minLuminance.toFixed(4)),
+          maxLuminance: Number(beforePng.maxLuminance.toFixed(4)),
+        };
+        specials.push(special);
         console.log(`${phase} special ${screen.id} ${viewport.name} ${theme} luma=${png.averageLuminance.toFixed(3)}`);
       }
     }
@@ -926,7 +940,7 @@ function renderHtml(report) {
   const captureRows = [...grouped.entries()].map(([key, pair]) => `<tr><td>${escapeHtml(key)}</td><td>${pair.before ? `<figure><img src="${escapeHtml(pair.before.file)}" loading="lazy"><figcaption>${pair.before.sha256.slice(0, 10)} · luma ${pair.before.averageLuminance}</figcaption></figure>` : ""}</td><td>${pair.after ? `<figure><img src="${escapeHtml(pair.after.file)}" loading="lazy"><figcaption>${pair.after.sha256.slice(0, 10)} · luma ${pair.after.averageLuminance}</figcaption></figure>` : ""}</td></tr>`).join("\n");
   const assertionRows = report.assertions.map((entry) => `<tr class="${entry.pass ? "pass" : "fail"}"><td>${entry.pass ? "PASS" : "FAIL"}</td><td>${escapeHtml(entry.name)}</td><td>${escapeHtml(entry.detail)}</td></tr>`).join("\n");
   const changedRows = report.changedFiles.map((entry) => `<tr class="${entry.kind === "uncovered" ? "fail" : ""}"><td><code>${escapeHtml(entry.path)}</code></td><td>${escapeHtml(entry.kind === "visual" ? "visual" : `type ${entry.exemptionType}`)}</td><td>${escapeHtml((entry.screens || []).join(", ") || "—")}</td><td>${escapeHtml(entry.proof || entry.note)}</td></tr>`).join("\n");
-  const specialRows = report.specials.map((entry) => `<tr><td><code>${escapeHtml(entry.id)}</code></td><td>${escapeHtml(entry.viewport)} · ${escapeHtml(entry.theme)}</td><td><figure><img src="${escapeHtml(entry.file)}" loading="lazy"><figcaption>${escapeHtml(entry.sha256.slice(0, 10))} · luma ${entry.averageLuminance}</figcaption></figure></td></tr>`).join("\n");
+  const specialRows = report.specials.map((entry) => `<tr><td><code>${escapeHtml(entry.id)}</code></td><td>${escapeHtml(entry.phase)} · ${escapeHtml(entry.viewport)} · ${escapeHtml(entry.theme)}</td><td>${entry.beforeShot ? `<figure><img src="${escapeHtml(entry.beforeShot.file)}" loading="lazy"><figcaption>${escapeHtml(entry.beforeShot.sha256.slice(0, 10))} · luma ${entry.beforeShot.averageLuminance}</figcaption></figure>` : ""}</td><td><figure><img src="${escapeHtml(entry.file)}" loading="lazy"><figcaption>${escapeHtml(entry.sha256.slice(0, 10))} · luma ${entry.averageLuminance}</figcaption></figure></td></tr>`).join("\n");
   const staticRows = Object.entries(report.staticAudit).flatMap(([group, values]) => Object.entries(values).map(([key, value]) => `<tr><td>${escapeHtml(group)}</td><td><code>${escapeHtml(key)}</code></td><td>${value ? "PASS" : "FAIL"}</td></tr>`)).join("\n");
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -963,7 +977,7 @@ function renderHtml(report) {
 <h2>Before / after (same surface, viewport, theme, locale) — ${renderedCaptures}/${report.captures.length} captures</h2>
 <table><thead><tr><th>configuration</th><th>before — classic AppShell (no floatingCanvas)</th><th>after — floating canvas</th></tr></thead><tbody>${captureRows}</tbody></table>
 <h2>Special captures (rail press)</h2>
-<table><thead><tr><th>special</th><th>viewport / theme</th><th>image (after press)</th></tr></thead><tbody>${specialRows}</tbody></table>
+<table><thead><tr><th>special</th><th>phase / viewport / theme</th><th>before press</th><th>after press</th></tr></thead><tbody>${specialRows}</tbody></table>
 <h2>Changed-file coverage (UNCOVERED=${report.summary.uncovered.length})</h2>
 <table><thead><tr><th>file</th><th>kind</th><th>screens/states</th><th>proof</th></tr></thead><tbody>${changedRows}</tbody></table>
 <p class="muted">Generated by <code>capture.mjs</code>; screenshots, hashes, pixels, geometry and assertions are not hand-written. Native macOS/Windows hosts are not captured here (the packaged web build provides the fallback render).</p>
@@ -1172,8 +1186,10 @@ async function main() {
       const root = facts.canvasRootRect;
       note(`${label}: canvas root fills the card exactly (clipped by the 18 pt corners)`, !!card && !!root && root.x === card.x && root.y === card.y && root.width === card.width && root.height === card.height, `root=${JSON.stringify(root)} card=${JSON.stringify(card)}`);
       // Measured residual: the canvas status bar has always drawn under the
-      // AppShell dock (classic: status 876..900 under dock 866..900; floating:
-      // status 864..888 under dock 854..888 — same 24 pt row under a 34 pt dock).
+      // AppShell dock at every width (classic: status 876..900 under dock
+      // 866..900 at >=768; 805..844 under 810..844 at 390. Floating: status
+      // 864..888 under dock 854..888 at 1440/1280/1024; 868..892 under
+      // 858..892 at 768; 797..836 under 802..836 at 390).
       note(`${label}: canvas status bar stays at the card bottom (same under-dock position as classic)`, !!facts.canvasStatusBarRect && facts.canvasStatusBarRect.bottom === card.bottom && facts.dockRect.bottom === card.bottom, `status=${JSON.stringify(facts.canvasStatusBarRect)} dock=${JSON.stringify(facts.dockRect)} cardBottom=${card.bottom}`);
     }
   }
@@ -1230,6 +1246,31 @@ async function main() {
     note(`before/${special.id}/${special.viewport}/${special.theme}: classic rail press also changes content`, special.beforeFacts.previewSectionText === `全部 · ${COMPONENTS_TOTAL} 项` && special.facts.previewSectionText === "Pages · 页面 · 1 项", `section=${special.beforeFacts.previewSectionText} -> ${special.facts.previewSectionText}`);
   }
 
+  // 7b. Every PNG on disk is hash-bound in report.json and every referenced
+  //     shot exists (matrix captures + both rail-press shots).
+  {
+    const pngFiles = [];
+    const walkPng = (dir, prefix = "") => {
+      if (!existsSync(dir)) return;
+      for (const entry of readdirSync(dir).sort()) {
+        const full = path.join(dir, entry);
+        const rel = prefix ? `${prefix}/${entry}` : entry;
+        if (statSync(full).isDirectory()) walkPng(full, rel);
+        else if (entry.endsWith(".png")) pngFiles.push(rel);
+      }
+    };
+    walkPng(path.join(outDir, "shots"), "shots");
+    const referenced = new Set();
+    for (const capture of captures) referenced.add(capture.file);
+    for (const special of specials) {
+      if (special.file) referenced.add(special.file);
+      if (special.beforeShot?.file) referenced.add(special.beforeShot.file);
+    }
+    const unbound = pngFiles.filter((file) => !referenced.has(file));
+    const missing = [...referenced].filter((file) => !existsSync(path.join(outDir, file)));
+    note("evidence PNGs: every shot on disk is hash-bound in report.json", unbound.length === 0 && missing.length === 0 && pngFiles.length === referenced.size, `pngs=${pngFiles.length} referenced=${referenced.size} unbound=${JSON.stringify(unbound.slice(0, 5))} missing=${JSON.stringify(missing.slice(0, 5))}`);
+  }
+
   // 8. Static audit.
   const staticChecks = staticAudit();
   for (const [group, values] of Object.entries(staticChecks)) {
@@ -1278,7 +1319,7 @@ async function main() {
     measuredGeometry: {
       card: "AppShell floatingCanvas card (rail 232 full / 64 compact; inset 12 desktop, 8 below 960 px): 1440/1280/1024 x=244 y=56 w=1184/1024/768 h=832 (bottom 888, inset 12); 768 x=72 y=52 w=688 h=840 (bottom 892, inset 8); 390 x=8 y=52 w=374 h=784 (bottom 836, inset 8).",
       dockClearance: "gallery kit-gallery-scroll content reserves 74 pt at the end (pad 24 + DOCK_HEIGHT 34 + DOCK_RAMP_HEIGHT 16); scrolled to the end the last content block's bottom is 814 at 1440/1280/1024, 818 at 768, 762 at 390 — 20+ pt above the ramp top and 30+ pt above the dock top. Preview preview-review-scroll content reserves 66 pt (pad 16 + 34 + 16); its last line is at 676/693/689/723, above the ramp top (838/858/786).",
-      canvasStatusBar: "Pre-existing, unchanged: the canvas status hint row (24 pt) draws under the AppShell dock in both phases (classic: status 876..900 under dock 866..900; floating: status 864..888 under dock 854..888). Not a slice-4 regression; no sg override added (design §3.5 verification: the gallery/preview scrolls clear; the canvas status bar is a canvas-owned row, not a scroll). Recorded as residual.",
+      canvasStatusBar: "Pre-existing, unchanged: the canvas status hint row draws under the AppShell dock in both phases at every width. Classic (before): status 876..900 under dock 866..900 at 1440/1280/1024/768 (24 pt row); status 805..844 under dock 810..844 at 390 (39 pt row). Floating (after): status 864..888 under dock 854..888 at 1440/1280/1024; status 868..892 under dock 858..892 at 768; status 797..836 under dock 802..836 at 390. Not a slice-4 regression; no sg override added (design §3.5 verification: the gallery/preview scrolls clear; the canvas status bar is a canvas-owned row, not a scroll). Recorded as residual.",
       previewReviewScroll: "preview default content is shorter than the viewport at every width (no scroll at 0 offset); its bottom padding (66 pt) is measured from the content frame and keeps the last line above the dock ramp.",
     },
     defaultReviewRoot: "DefaultReview root is transparent (computed rgba(0,0,0,0)) under the floating card; controls band (panel fill) and preview entry card (card fill, 12 pt radius) keep their fills; the canvas root/viewport keep their own tool-surface fills, clipped by the card's 18 pt corners.",
@@ -1291,6 +1332,7 @@ async function main() {
       `Matrix: 5 viewports x 2 themes x 4 screens (product-kit zh+en; kit-preview/preview-default/preview-canvas zh) = ${captures.length} captures (${captures.length / 2} pairs); rail press specials 4 screens x 5 viewports x 2 themes x 2 phases = ${specials.length}.`,
       `Before/after are real packaged builds: before = base ${baseCommit.slice(0, 10)} (product + kit packages), after = this slice's head ${codeCommitFull.slice(0, 10)}. Non-vacuous: before has no sg-shell-chrome/sg-shell-canvas and classic sg-shell-content; every after card/chrome/geometry assertion fails there.`,
       "The corner clip is proven by a DOM hit test at (2,2) inside the card's bounding box (outside the 18 pt rounded card, chrome/shell behind) plus the corner pixel matching the chrome and the interior pixel differing; the canvas status bar's under-dock row is a pre-existing behaviour recorded above.",
+      `Every PNG under shots/ is hash-bound in this report: ${captures.length} matrix captures + ${specials.length} after-press shots + ${specials.filter((entry) => entry.beforeShot).length} before-press shots (beforeShot); the assertion 'evidence PNGs: every shot on disk is hash-bound' enforces disk count == referenced count.`,
       "No sg style override; no sg pin bump; no theme token change; no nsh.json change; no product route screens touched (only web/kit/KitGallery.tsx and web/kit/ComponentsPreview.tsx + their tests and docs).",
       "The change is not merged; independent A/B/C review is required before merge; slices 5.x remain open.",
     ],
