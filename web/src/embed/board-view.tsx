@@ -13,6 +13,7 @@ import { cleanup, effect, setColorScheme, signal, View } from "nsh";
 import { t } from "nsh/i18n";
 import type { KeelHarnessBoardViewProps, BoardViewFace } from "./board-contract";
 import {
+  boardViewMobile,
   boardViewResetMeasuredWidth,
   boardViewRuntime,
   createBoardViewRuntime,
@@ -94,7 +95,7 @@ function LoadingFace() {
   return (
     <View style={{ flex: 1, minHeight: 0, alignItems: "center", justifyContent: "center", padding: space.xl }}>
       <View testID="board-view-loading" style={{ width: "100%", maxWidth: 640 }}>
-        <PageLoading rows={4} label={t("board.embed.loading")} testID="board-view-loading-skeleton" />
+        <PageLoading rows={4} label={t("board.embed.loading")} testID="board-view-loading-skeleton" mobile={boardViewMobile()} />
       </View>
     </View>
   );
@@ -136,6 +137,7 @@ function NotLoadingGate(props: {
               retryLabel={t("board.common.retry")}
               retryA11y={t("board.embed.error.retryA11y")}
               buttonSize="field"
+              mobile={boardViewMobile()}
             />
           </View>
         </If>

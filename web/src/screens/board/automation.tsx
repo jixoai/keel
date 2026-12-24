@@ -154,7 +154,7 @@ function WatcherRow(props: { watcher: BoardWatcherView }) {
             watcherSheetId.set(props.watcher.id);
             void boardStore.loadWatcherDeliveries(props.watcher.id);
           }}
-          style={touchStyle()}
+          style={touchStyle(boardViewMobile())}
         />
         <If when={dead() > 0}>
           <Button
@@ -166,7 +166,7 @@ function WatcherRow(props: { watcher: BoardWatcherView }) {
             accessibilityLabel={t("board.auto.watcher.retryDeadA11y", { id: props.watcher.id })}
             loading={busy()}
             onPress={() => void boardStore.retryWatcherDead(props.watcher.id)}
-            style={touchStyle()}
+            style={touchStyle(boardViewMobile())}
           />
         </If>
         <Switch
@@ -237,7 +237,7 @@ function ScheduleRow(props: { schedule: BoardScheduleView }) {
             accessibilityLabel={t("board.auto.schedule.clearA11y", { id: props.schedule.id })}
             disabled={busy()}
             onPress={() => scheduleCancelId.set(props.schedule.id)}
-            style={touchStyle()}
+            style={touchStyle(boardViewMobile())}
           />
         </If>
         <If when={canCancel()}>
@@ -250,7 +250,7 @@ function ScheduleRow(props: { schedule: BoardScheduleView }) {
             accessibilityLabel={t("board.auto.schedule.cancelA11y", { id: props.schedule.id })}
             disabled={busy()}
             onPress={() => scheduleCancelId.set(props.schedule.id)}
-            style={touchStyle()}
+            style={touchStyle(boardViewMobile())}
           />
         </If>
         <Switch
@@ -280,7 +280,7 @@ function WatcherSheet() {
       description={t("board.auto.deliveries.description")}
       onOpenChange={(open) => !open && watcherSheetId.set(null)}
 
-      footer={<Button size="field" label={t("common.close")} accessibilityLabel={t("board.auto.deliveries.closeA11y")} onPress={() => watcherSheetId.set(null)} style={touchStyle()} />}
+      footer={<Button size="field" label={t("common.close")} accessibilityLabel={t("board.auto.deliveries.closeA11y")} onPress={() => watcherSheetId.set(null)} style={touchStyle(boardViewMobile())} />}
     >
       <ScrollArea maxHeight={overlayHeight.full}>
         <View style={{ flexDirection: "column", gap: space.sm }}>
@@ -374,7 +374,7 @@ function NewWatcherSheet() {
 
       footer={
         <>
-          <Button variant="ghost" size="field" label={t("common.cancel")} accessibilityLabel={t("board.auto.newWatcher.cancelA11y")} onPress={() => newWatcherOpen.set(false)} style={touchStyle()} />
+          <Button variant="ghost" size="field" label={t("common.cancel")} accessibilityLabel={t("board.auto.newWatcher.cancelA11y")} onPress={() => newWatcherOpen.set(false)} style={touchStyle(boardViewMobile())} />
           <Button
             testID="board-watcher-create-submit"
             size="field"
@@ -396,7 +396,7 @@ function NewWatcherSheet() {
                   newWatcherText.set("");
                 });
             }}
-            style={touchStyle()}
+            style={touchStyle(boardViewMobile())}
           />
         </>
       }
@@ -459,7 +459,7 @@ function NewScheduleSheet() {
 
       footer={
         <>
-          <Button variant="ghost" size="field" label={t("common.cancel")} accessibilityLabel={t("board.auto.newSchedule.cancelA11y")} onPress={() => newScheduleOpen.set(false)} style={touchStyle()} />
+          <Button variant="ghost" size="field" label={t("common.cancel")} accessibilityLabel={t("board.auto.newSchedule.cancelA11y")} onPress={() => newScheduleOpen.set(false)} style={touchStyle(boardViewMobile())} />
           <Button
             testID="board-schedule-create-submit"
             size="field"
@@ -481,7 +481,7 @@ function NewScheduleSheet() {
                   newScheduleText.set("");
                 });
             }}
-            style={touchStyle()}
+            style={touchStyle(boardViewMobile())}
           />
         </>
       }
@@ -566,6 +566,7 @@ function AutomationContent() {
           retryLabel={t("board.common.retry")}
           retryA11y={t("board.auto.retryA11y")}
           buttonSize="field"
+          mobile={boardViewMobile()}
           onRetry={() => void boardStore.loadAutomation()}
         />
       </If>
@@ -581,6 +582,7 @@ function AutomationContent() {
             description={t("board.auto.emptyDescription")}
             primaryLabel={t("board.auto.emptySchedule")}
             buttonSize="field"
+            mobile={boardViewMobile()}
             primaryTestID="board-schedule-create-open"
             onPrimary={() => {
               newScheduleChannel.set(boardStore.channelChoices()[0]?.path ?? "");
@@ -609,7 +611,7 @@ function AutomationContent() {
                 newWatcherText.set("");
                 newWatcherOpen.set(true);
               }}
-              style={touchStyle()}
+              style={touchStyle(boardViewMobile())}
             />
             <Button
               testID="board-schedule-create-open"
@@ -623,7 +625,7 @@ function AutomationContent() {
                 newScheduleText.set("");
                 newScheduleOpen.set(true);
               }}
-              style={touchStyle()}
+              style={touchStyle(boardViewMobile())}
             />
           </View>
           <ScrollArea testID="board-automation-scroll" style={{ flex: 1, minHeight: 0 }}>

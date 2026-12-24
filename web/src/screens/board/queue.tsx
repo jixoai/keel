@@ -63,13 +63,18 @@ import { can } from "../../data/permissions";
 import { workNavigation } from "../../data/work-navigation";
 import {
   boardViewChannel,
+  boardViewDensity,
+  boardViewMobile,
+  boardViewReadOnly,
   boardViewNavigate,
   boardViewProjectFilter,
   boardViewQueryChange,
+  boardViewSlot,
   boardViewView,
+  boardViewVisibility,
   boardViewWorkspace,
 } from "../../embed/board-runtime";
-import { copyText, isMobile, PageEmpty, PressRow, StateNote, touchStyle } from "../books/common";
+import { copyText, PageEmpty, PressRow, StateNote, touchStyle } from "../books/common";
 import {
   boardDialog,
   channelManageOpen,
@@ -89,6 +94,22 @@ import {
   takeFilterOpenQuery,
   trackFilterEscape,
 } from "./state";
+
+/** Whether the board surface owns the keyboard focus (set by `BoardSurface`'s
+ * root focus events). Queue keys only fire while it is true, so a sibling
+ * ChatView in the same engine keeps its own keys. Exported for the tests'
+ * focus cases and for the hint row's focus entry. */
+export const boardSurfaceFocused = signal(false);
+
+let boardSurfaceFocus: (() => void) | null = null;
+/** `BoardSurface` registers its focus entry here so the queue hint row can
+ * put the keyboard focus back on the surface root. */
+export const setBoardSurfaceFocusEntry = (entry: (() => void) | null): void => {
+  boardSurfaceFocus = entry;
+};
+export const focusBoardSurface = (): void => {
+  boardSurfaceFocus?.();
+};
 
 const toneVariant = (tone: BoardTone): BadgeVariant =>
   tone === "destructive"
@@ -163,7 +184,7 @@ function StateTabs(props: { query: BoardQuery; onOpenFilters?: () => void; filte
       testID="board-state-chips"
       role="group"
       accessibilityLabel={t("board.queue.stateChipsA11y")}
-      style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space.xs, paddingTop: space.xs }}
+      style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space.xs, paddingTop: boardViewDensity() === "compact" ? 0 : space.xs }}
     >
       <Each of={BOARD_OPEN_SUB_TABS} key={(state) => state}>
         {(state) => {
@@ -179,7 +200,7 @@ function StateTabs(props: { query: BoardQuery; onOpenFilters?: () => void; filte
               selected={selected()}
               accessibilityLabel={`${boardStateSubLabel(state())}${selected() ? t("board.view.currentSuffix") : ""}`}
               onPress={() => applyBoardQuery({ state: state() })}
-              style={[{ height: isMobile() ? touchTarget : rowHeight.compact, paddingHorizontal: space.sm }, touchTargetStyle(isMobile())]}
+              style={[{ height: boardViewMobile() ? touchTarget : rowHeight.compact, paddingHorizontal: space.sm }, touchTargetStyle(boardViewMobile())]}
             />
           );
         }}
@@ -193,7 +214,7 @@ function StateTabs(props: { query: BoardQuery; onOpenFilters?: () => void; filte
   // on every primary tab; the five Selects still live in the sheet.
   const filterButton = () => (
     <If when={props.onOpenFilters !== undefined}>
-      <View style={{ paddingTop: isMobile() ? space.xs : 0 }}>
+      <View style={{ paddingTop: boardViewMobile() || boardViewDensity() === "compact" ? space.xs : 0 }}>
         <Button
           testID="board-filter-open"
           variant="outline"
@@ -202,7 +223,7 @@ function StateTabs(props: { query: BoardQuery; onOpenFilters?: () => void; filte
           label={(props.filterCount ?? 0) > 0 ? t("board.filter.buttonWithCount", { count: props.filterCount ?? 0 }) : t("board.filter.button")}
           accessibilityLabel={t("board.filter.openA11y")}
           onPress={() => props.onOpenFilters?.()}
-          style={[{ height: isMobile() ? touchTarget : undefined, paddingHorizontal: space.sm }, touchTargetStyle(isMobile())]}
+          style={[{ height: boardViewMobile() ? touchTarget : undefined, paddingHorizontal: space.sm }, touchTargetStyle(boardViewMobile())]}
         />
       </View>
     </If>
@@ -210,7 +231,7 @@ function StateTabs(props: { query: BoardQuery; onOpenFilters?: () => void; filte
   return (
     <View testID="board-state-tabs" style={{ width: "100%" }}>
       <If
-        when={isMobile()}
+        when={boardViewMobile()}
         else={
           // 1280: one toolbar row — the primary tabs, the one Filters entry on
           // every tab, and while 打开 is selected its sub-chips. The five
@@ -270,7 +291,7 @@ function ChannelSwitcher() {
     <View testID="board-channel-switcher" style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: space.sm }}>
       <Icon name="layers" size={iconSize.md} tint={color.mutedForeground} />
       <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("board.channel.current")}</Text>
-      <View style={{ minWidth: isMobile() ? "100%" : column.node, flexGrow: 1, maxWidth: isMobile() ? "100%" : column.nodemax }}>
+      <View style={{ minWidth: boardViewMobile() ? "100%" : column.node, flexGrow: 1, maxWidth: boardViewMobile() ? "100%" : column.nodemax }}>
         <Select
           testID="board-filter-channel"
           items={items()}
@@ -281,7 +302,7 @@ function ChannelSwitcher() {
           onChange={(value) => applyBoardQuery({ channel: value ?? "" })}
         />
       </View>
-      <If when={boardStore.canManageChannels() || canCreate()}>
+      <If when={(boardStore.canManageChannels() || canCreate()) && boardViewVisibility("channelAdmin")}>
         <Button
           testID="board-channel-manage"
           variant="outline"
@@ -300,7 +321,7 @@ function ChannelSwitcher() {
               newChannelOpen.set(true);
             }
           }}
-          style={touchStyle()}
+          style={touchStyle(boardViewMobile())}
         />
       </If>
     </View>
@@ -350,7 +371,7 @@ function FilterBar(props: { query: BoardQuery; disabled?: boolean }) {
       style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: space.sm }}
     >
       <If when={projectFilterAvailable()}>
-        <View style={{ minWidth: isMobile() ? "100%" : column.filter, flexGrow: 1 }}>
+        <View style={{ minWidth: boardViewMobile() ? "100%" : column.filter, flexGrow: 1 }}>
           <Select
             testID="board-filter-project"
             items={projectItems()}
@@ -363,7 +384,7 @@ function FilterBar(props: { query: BoardQuery; disabled?: boolean }) {
           />
         </View>
       </If>
-      <View style={{ minWidth: isMobile() ? "100%" : column.filter, flexGrow: 1 }}>
+      <View style={{ minWidth: boardViewMobile() ? "100%" : column.filter, flexGrow: 1 }}>
         <Select
           testID="board-filter-label"
           items={labelItems()}
@@ -383,7 +404,7 @@ function FilterBar(props: { query: BoardQuery; disabled?: boolean }) {
           }}
         />
       </View>
-      <View style={{ minWidth: isMobile() ? "100%" : column.filter, flexGrow: 1 }}>
+      <View style={{ minWidth: boardViewMobile() ? "100%" : column.filter, flexGrow: 1 }}>
         <Select
           testID="board-filter-owner"
           items={ownerItems()}
@@ -395,7 +416,7 @@ function FilterBar(props: { query: BoardQuery; disabled?: boolean }) {
           onChange={(value) => applyBoardQuery({ owner: value ?? "" })}
         />
       </View>
-      <View style={{ minWidth: isMobile() ? "100%" : column.filter, flexGrow: 1 }}>
+      <View style={{ minWidth: boardViewMobile() ? "100%" : column.filter, flexGrow: 1 }}>
         <Select
           testID="board-filter-for"
           items={forItems()}
@@ -417,9 +438,9 @@ function FilterBar(props: { query: BoardQuery; disabled?: boolean }) {
         disabled={props.disabled}
         accessibilityLabel={props.query.archived ? t("board.filter.archiveOnA11y") : t("board.filter.archiveA11y")}
         onPress={() => applyBoardQuery({ archived: !props.query.archived })}
-        style={[touchStyle(), isMobile() ? { width: "100%" } : null]}
+        style={[touchStyle(boardViewMobile()), boardViewMobile() ? { width: "100%" } : null]}
       />
-      <If when={!emptyQuery(props.query) && !isMobile()}>
+      <If when={!emptyQuery(props.query) && !boardViewMobile()}>
         <Button
           testID="board-filter-clear"
           variant="ghost"
@@ -429,7 +450,7 @@ function FilterBar(props: { query: BoardQuery; disabled?: boolean }) {
           onPress={() =>
             applyBoardQuery({ channel: "", labelKey: "", labelValue: "", owner: "", for: "all", archived: false, project: "" })
           }
-          style={touchStyle()}
+          style={touchStyle(boardViewMobile())}
         />
       </If>
     </View>
@@ -503,7 +524,7 @@ function ActiveFilterChips(props: { query: BoardQuery }) {
               workNavigation.focusProject(props.query.project);
               boardViewWorkspace();
             }}
-            style={touchStyle()}
+            style={touchStyle(boardViewMobile())}
           />
         </If>
       </View>
@@ -561,13 +582,13 @@ function QueueRow(props: { row: BoardQueueRow; selected: boolean; onPress: () =>
       selected={props.selected}
       onPress={props.onPress}
       style={
-        isMobile()
+        boardViewMobile()
           ? { flexDirection: "column", alignItems: "stretch", minHeight: rowHeight.board, paddingVertical: space.sm, gap: space.xs }
           : { minHeight: rowHeight.task, paddingVertical: space.xs, gap: space.md }
       }
     >
       <If
-        when={isMobile()}
+        when={boardViewMobile()}
         else={
           <>
             <View style={{ width: column.boardId, flexShrink: 0, flexDirection: "column", gap: space.xxs }}>
@@ -692,7 +713,7 @@ function QueueRow(props: { row: BoardQueueRow; selected: boolean; onPress: () =>
 }
 
 function QueueSkeleton() {
-  const rows = () => (isMobile() ? 3 : 6);
+  const rows = () => (boardViewMobile() ? 3 : 6);
   return (
     <View testID="board-queue-skeleton" accessibilityLabel={t("board.common.loading")} style={{ flexDirection: "column" }}>
       <Each of={Array.from({ length: rows() }, (_, index) => index)} key={(index) => index}>
@@ -700,10 +721,10 @@ function QueueSkeleton() {
           <View
             testID={`board-skeleton-row-${index()}`}
             style={{
-              flexDirection: isMobile() ? "column" : "row",
-              alignItems: isMobile() ? "flex-start" : "center",
+              flexDirection: boardViewMobile() ? "column" : "row",
+              alignItems: boardViewMobile() ? "flex-start" : "center",
               gap: space.sm,
-              minHeight: isMobile() ? rowHeight.board : rowHeight.task,
+              minHeight: boardViewMobile() ? rowHeight.board : rowHeight.task,
               paddingVertical: space.xs,
               borderBottomWidth: 1,
               borderBottomColor: color.border,
@@ -713,10 +734,10 @@ function QueueSkeleton() {
               <Skeleton width={48} height={12} accessibilityLabel={t("board.common.loading")} />
               <Skeleton width={72} height={20} radius={radius.pill} accessibilityLabel={t("board.common.loading")} />
             </View>
-            <Skeleton width={isMobile() ? "86%" : "40%"} height={12} accessibilityLabel={t("board.common.loading")} />
-            <Skeleton width={isMobile() ? "62%" : "22%"} height={10} accessibilityLabel={t("board.common.loading")} />
+            <Skeleton width={boardViewMobile() ? "86%" : "40%"} height={12} accessibilityLabel={t("board.common.loading")} />
+            <Skeleton width={boardViewMobile() ? "62%" : "22%"} height={10} accessibilityLabel={t("board.common.loading")} />
             <View style={{ flex: 1 }} />
-            <Skeleton width={isMobile() ? 90 : 140} height={10} accessibilityLabel={t("board.common.loading")} />
+            <Skeleton width={boardViewMobile() ? 90 : 140} height={10} accessibilityLabel={t("board.common.loading")} />
           </View>
         )}
       </Each>
@@ -741,7 +762,7 @@ function QueueError(props: { failure: NonNullable<ReturnType<typeof boardStore.q
           accessibilityLabel={t("board.queue.retryA11y")}
           size="field"
           onPress={() => void boardStore.refresh()}
-          style={touchStyle()}
+          style={touchStyle(boardViewMobile())}
         /></>} children={<If when={props.failure.requestId !== undefined}>
         <Text style={{ fontFamily: font.mono, fontSize: typeScale.sm, color: color.mutedForeground }}>
           {t("board.common.requestId", { id: props.failure.requestId ?? "" })}
@@ -770,6 +791,7 @@ function QueueEmpty(props: {
     if (props.canCreateChannel) {
       return (
         <PageEmpty
+          mobile={boardViewMobile()}
           testID="board-queue-empty-channels"
           icon="inbox"
           title={t("board.queue.emptyChannelsTitle")}
@@ -785,7 +807,8 @@ function QueueEmpty(props: {
     }
     return (
       <PageEmpty
-        testID="board-queue-empty-channels"
+        mobile={boardViewMobile()}
+          testID="board-queue-empty-channels"
         icon="lock"
         title={t("board.queue.noAccessTitle")}
         description={t("board.queue.noAccessDescription")}
@@ -800,7 +823,8 @@ function QueueEmpty(props: {
   if (props.archived) {
     return (
       <PageEmpty
-        testID="board-queue-empty-archived"
+        mobile={boardViewMobile()}
+          testID="board-queue-empty-archived"
         icon="layers"
         title={t("board.queue.archivedTitle")}
         description={
@@ -820,7 +844,8 @@ function QueueEmpty(props: {
     // at all; load-more stays reachable while the queue has more pages.
     return (
       <PageEmpty
-        testID="board-queue-empty-project"
+        mobile={boardViewMobile()}
+          testID="board-queue-empty-project"
         icon="inbox"
         title={t("board.project.emptyTitle")}
         description={t("board.project.emptyBody")}
@@ -838,6 +863,7 @@ function QueueEmpty(props: {
     const summary = boardQuerySummary(props.query, (id) => boardActorName(boardStore.cache(), id), projectDisplayName);
     return (
       <PageEmpty
+        mobile={boardViewMobile()}
         testID="board-queue-empty-filtered"
         icon="search"
         title={t("board.queue.filteredTitle")}
@@ -845,25 +871,33 @@ function QueueEmpty(props: {
         primaryLabel={t("board.filter.clearA11y")}
         buttonSize="field"
         onPrimary={props.onClear}
-        secondaryLabel={t("board.action.newTask")}
+        secondaryLabel={boardViewReadOnly() ? undefined : t("board.action.newTask")}
         secondaryTestID="board-queue-empty-new-task"
-        onSecondary={props.onNewTask}
+        onSecondary={boardViewReadOnly() ? undefined : props.onNewTask}
       />
     );
   }
+  // Host-owned no-task guidance replaces only this default zero-row branch;
+  // the filtered/archived/no-channel/project faces keep their own copy.
+  const emptySlot = () => boardViewSlot("empty");
   return (
-    <PageEmpty
-      testID="board-queue-empty"
-      icon="inbox"
-      title={t("board.queue.emptyTitle")}
-      description={t("board.queue.emptyDescription")}
-      primaryLabel={t("board.action.newTask")}
-      primaryTestID="board-queue-empty-new-task"
-      buttonSize="field"
-      onPrimary={props.onNewTask}
-      secondaryLabel={t("board.queue.viewCompleted")}
-      onSecondary={props.onShowAll}
-    />
+    <If when={!!emptySlot()} else={
+      <PageEmpty
+        mobile={boardViewMobile()}
+        testID="board-queue-empty"
+        icon="inbox"
+        title={t("board.queue.emptyTitle")}
+        description={t("board.queue.emptyDescription")}
+        primaryLabel={boardViewReadOnly() ? undefined : t("board.action.newTask")}
+        primaryTestID="board-queue-empty-new-task"
+        buttonSize="field"
+        onPrimary={boardViewReadOnly() ? undefined : props.onNewTask}
+        secondaryLabel={t("board.queue.viewCompleted")}
+        onSecondary={props.onShowAll}
+      />
+    }>
+      {emptySlot()}
+    </If>
   );
 }
 
@@ -890,7 +924,7 @@ function ProjectFilterNote() {
               label={t("board.project.clear")}
               accessibilityLabel={t("board.project.clearA11y")}
               onPress={clear}
-              style={touchStyle()}
+              style={touchStyle(boardViewMobile())}
             />
           </StateNote>
         </If>
@@ -910,7 +944,7 @@ function ProjectFilterNote() {
                 label={t("board.common.retry")}
                 accessibilityLabel={t("board.project.retryA11y")}
                 onPress={() => projectFilterRetry.update((value) => value + 1)}
-                style={touchStyle()}
+                style={touchStyle(boardViewMobile())}
               />
               <Button
                 testID="board-project-clear-error"
@@ -919,7 +953,7 @@ function ProjectFilterNote() {
                 label={t("board.project.clear")}
                 accessibilityLabel={t("board.project.clearA11y")}
                 onPress={clear}
-                style={touchStyle()}
+                style={touchStyle(boardViewMobile())}
               />
             </View>
           </StateNote>
@@ -1014,7 +1048,9 @@ export function BoardQueue(props: {
     const next = (cursor() + delta + rows().length) % rows().length;
     queueCursor.set(next);
   };
-  const guard = () => !boardDialog() && !newTaskOpen() && !filterSheetOpen();
+  // Queue keys belong to the board surface's focus only: a sibling ChatView
+  // (or any control outside it) keeps its keys and cursor untouched.
+  const guard = () => boardSurfaceFocused() && !boardDialog() && !newTaskOpen() && !filterSheetOpen();
   const filterSheetFocus = signal<ViewRef | null>(null);
   // Track the chosen query while the sheet is open, and the address it had
   // when the sheet opened. Escape can arrive as the native sheet's own close
@@ -1088,10 +1124,12 @@ export function BoardQueue(props: {
       { when: "notEditing" },
     );
   });
-  keymap.bind("/", () => guard() && filterSheetOpen.set(true), { when: "notEditing" });
+  keymap.bind("/", () => guard() && boardViewVisibility("filters") && filterSheetOpen.set(true), { when: "notEditing" });
   return (
     <View testID="board-queue" style={{ flexDirection: "column", flex: 1, minHeight: 0 }}>
-      <StateTabs query={query()} onOpenFilters={() => filterSheetOpen.set(true)} filterCount={activeFilterCount(query())} />
+      <If when={boardViewVisibility("filters")}>
+        <StateTabs query={query()} onOpenFilters={() => filterSheetOpen.set(true)} filterCount={activeFilterCount(query())} />
+      </If>
       <If when={platform.idiom === "terminal"}>
         {/* The terminal draws no hover and no background on a selected row:
             the hint is the focus entry and its text names the keys that work
@@ -1102,8 +1140,11 @@ export function BoardQueue(props: {
           focusable
           accessibilityLabel={t("board.keyboardHintA11y")}
           accessibilityDescription={host.params?.fixture === true ? `filters-escape:${filterEscapeBindings()}` : undefined}
-          onPress={() => move(0)}
-          style={{ paddingTop: space.xs }}
+          onPress={() => {
+            focusBoardSurface();
+            move(0);
+          }}
+          style={{ paddingTop: boardViewDensity() === "compact" ? 0 : space.xs }}
         >
           <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>{t("board.keyboardHint")}</Text>
         </View>
@@ -1120,7 +1161,7 @@ export function BoardQueue(props: {
         // named apart to avoid a duplicate testID.
         testID="board-filter-overlay"
         open={filterSheetOpen()}
-        side={isMobile() ? "bottom" : "right"}
+        side={boardViewMobile() ? "bottom" : "right"}
         // A phone bottom sheet sized by its content showed one Select and hid
         // the rest behind a 200px scroll window; 520px keeps the five
         // controls and the archive toggle in view on the 844px phone.
@@ -1145,7 +1186,7 @@ export function BoardQueue(props: {
               onPress={() =>
                 applyBoardQuery({ channel: "", labelKey: "", labelValue: "", owner: "", for: "all", archived: false, project: "" })
               }
-              style={touchStyle()}
+              style={touchStyle(boardViewMobile())}
             />
             <Text
               testID="board-filter-selected-count"
@@ -1159,7 +1200,7 @@ export function BoardQueue(props: {
               label={t("board.filter.done")}
               accessibilityLabel={t("board.filter.closeA11y")}
               onPress={closeFilterSheet}
-              style={touchStyle()}
+              style={touchStyle(boardViewMobile())}
             />
           </>
         }
@@ -1215,7 +1256,7 @@ export function BoardQueue(props: {
               filtered={!emptyQuery(query())}
               archived={query().archived}
               query={query()}
-              canCreateChannel={(can("board.write") || can("board.manage")) && boardStore.canCreateChannel()}
+              canCreateChannel={!boardViewReadOnly() && (can("board.write") || can("board.manage")) && boardStore.canCreateChannel()}
               onNewTask={props.onNewTask}
               onCreateChannel={props.onCreateChannel}
               onClear={() =>
@@ -1259,7 +1300,7 @@ export function BoardQueue(props: {
               loading={boardStore.queueMore()}
               accessibilityLabel={t("board.queue.loadMoreA11y")}
               onPress={() => void boardStore.loadMore()}
-              style={touchStyle()}
+              style={touchStyle(boardViewMobile())}
             />
           </If>
         </View>

@@ -131,7 +131,7 @@ function TargetRow(props: { target: BoardSyncTargetView }) {
             label={`#${props.target.root}`}
             accessibilityLabel={t("board.sync.openTaskA11y", { id: props.target.root ?? "" })}
             onPress={() => boardViewOpenTask(props.target.root!)}
-            style={touchStyle()}
+            style={touchStyle(boardViewMobile())}
           />
         </If>
         <Badge variant={status().variant} label={status().label} />
@@ -373,7 +373,7 @@ function EntryCard(props: { entry: BoardSyncEntryView; data: BoardSyncData }) {
             label={t("board.sync.retryDead")}
             accessibilityLabel={t("board.sync.retryDeadA11y", { key: props.entry.key })}
             onPress={() => void boardStore.retryAllDead()}
-            style={touchStyle()}
+            style={touchStyle(boardViewMobile())}
           />
         </If>
         <If when={failures().length > 0}>
@@ -388,7 +388,7 @@ function EntryCard(props: { entry: BoardSyncEntryView; data: BoardSyncData }) {
             onPress={() => {
               for (const failure of failures()) void boardStore.retryOutbox(failure.delivery);
             }}
-            style={touchStyle()}
+            style={touchStyle(boardViewMobile())}
           />
         </If>
         <Button
@@ -402,7 +402,7 @@ function EntryCard(props: { entry: BoardSyncEntryView; data: BoardSyncData }) {
             boardStore.syncInboxKey.set(props.entry.key);
             syncInboxOpen.set(props.entry.key);
           }}
-          style={touchStyle()}
+          style={touchStyle(boardViewMobile())}
         />
       </View>
     </Card>
@@ -428,7 +428,7 @@ function DeadLetters(props: { data: BoardSyncData }) {
             label={t("board.sync.retryAll")}
             accessibilityLabel={t("board.sync.retryAllA11y")}
             onPress={() => void boardStore.retryAllDead()}
-            style={touchStyle()}
+            style={touchStyle(boardViewMobile())}
           />
         </If>
       </View>
@@ -471,7 +471,7 @@ function DeadLetters(props: { data: BoardSyncData }) {
                 loading={retrying(item().id)}
                 accessibilityLabel={t("board.sync.retryDeadLetterA11y", { ref: boardEventRefLabel(item().dedupe ?? item().id) })}
                 onPress={() => void boardStore.retryInbox(item().id, item().key)}
-                style={touchStyle()}
+                style={touchStyle(boardViewMobile())}
               />
             </View>
           )}
@@ -547,7 +547,7 @@ function Failures(props: { failures: BoardSyncFailure[] }) {
                   loading={retrying(failure().delivery)}
                   accessibilityLabel={t("board.sync.retryOutboxFailureA11y", { id: failure().message })}
                   onPress={() => void boardStore.retryOutbox(failure().delivery)}
-                  style={touchStyle()}
+                  style={touchStyle(boardViewMobile())}
                 />
               </View>
             </View>
@@ -583,7 +583,7 @@ function InboxSheet(props: { data: BoardSyncData }) {
             syncInboxOpen.set(null);
             boardStore.syncInboxKey.set("");
           }}
-          style={touchStyle()}
+          style={touchStyle(boardViewMobile())}
         />
       }
     >
@@ -732,6 +732,7 @@ function SyncContent() {
           retryLabel={t("board.common.retry")}
           retryA11y={t("board.sync.retryA11y")}
           buttonSize="field"
+          mobile={boardViewMobile()}
           onRetry={() => void boardStore.loadSync()}
         />
       </If>
@@ -743,6 +744,7 @@ function SyncContent() {
           description={t("board.sync.disabledDescription")}
           primaryLabel={t("board.sync.backQueue")}
           buttonSize="field"
+          mobile={boardViewMobile()}
           onPrimary={() => boardViewNavigate({ kind: "view", view: "queue" })}
         />
       </If>

@@ -8,7 +8,7 @@
 // and layout come from the board runtime seam (embed/board-runtime.ts) so the
 // app and an embed share one tree. The retired /superagent face stays in
 // page.tsx as the app-only exception.
-import { cleanup, effect, keymap, Text, View, type ViewRef } from "nsh";
+import { cleanup, effect, Text, View, type ViewRef } from "nsh";
 import { t } from "nsh/i18n";
 import { Badge,
   Button,
@@ -50,6 +50,7 @@ import {
 } from "../books/common";
 import {
   boardViewBack,
+  boardViewDensity,
   boardViewMeasuresView,
   boardViewMobile,
   boardViewNavigate,
@@ -63,7 +64,7 @@ import {
 } from "../../embed/board-runtime";
 import type { BoardView } from "../../data/route";
 import { BoardPermission } from "./permission";
-import { BoardQueue, BoardViewEscape, finishFilterSheetClose } from "./queue";
+import { BoardQueue, BoardViewEscape, boardSurfaceFocused, finishFilterSheetClose, setBoardSurfaceFocusEntry } from "./queue";
 import { BoardTaskPage, TaskDialogs, bindTaskKeys } from "./task";
 import { BoardSyncStatus } from "./sync";
 import { BoardAutomation } from "./automation";
@@ -198,7 +199,7 @@ function BoardConnectionNotice() {
               label={t("board.connection.reconnect")}
               accessibilityLabel={t("board.connection.reconnectA11y")}
               onPress={() => boardStore.reconnect()}
-              style={touchStyle()}
+              style={touchStyle(boardViewMobile())}
             />
           </View>
         </StateNote>
@@ -265,7 +266,7 @@ function ViewTabs(props: { view: string; manage: boolean }) {
       selected={props.view === id}
       accessibilityLabel={`${label}${props.view === id ? t("board.view.currentSuffix") : ""}`}
       onPress={() => boardViewNavigate({ kind: "view", view: id })}
-      style={[{ height: rowHeight.line }, touchStyle()]}
+      style={[{ height: rowHeight.line }, touchStyle(boardViewMobile())]}
     />
   );
   return (
@@ -353,10 +354,10 @@ function BoardHeader(props: {
               loading={props.refreshing}
               accessibilityLabel={t("board.action.rereadA11y")}
               onPress={props.onRefresh}
-              style={touchStyle()}
+              style={touchStyle(boardViewMobile())}
             />
           </If>
-          <If when={props.view === "queue" && !props.taskId && canWrite() && !boardViewReadOnly()}>
+          <If when={props.view === "queue" && !props.taskId && canWrite() && !boardViewReadOnly() && boardViewVisibility("newTask")}>
             <Button
               testID="board-new-task"
               size="field"
@@ -364,7 +365,7 @@ function BoardHeader(props: {
               label={t("board.action.newTask")}
               accessibilityLabel={t("board.action.newTask")}
               onPress={startNewTask}
-              style={touchStyle()}
+              style={touchStyle(boardViewMobile())}
             />
           </If>
           <Button
@@ -375,7 +376,7 @@ function BoardHeader(props: {
             label={boardViewMobile() ? undefined : t("board.action.shortcuts")}
             accessibilityLabel={t("board.action.shortcutsA11y")}
             onPress={() => openDialog("shortcuts")}
-            style={touchStyle()}
+            style={touchStyle(boardViewMobile())}
           />
         </>
       }
@@ -459,7 +460,7 @@ function NewTaskSheet(props: { onCreated: (id: string) => void }) {
 
       footer={
         <>
-          <Button variant="ghost" size="field" label={t("common.cancel")} accessibilityLabel={t("board.newTask.cancelA11y")} onPress={() => newTaskOpen.set(false)} style={touchStyle()} />
+          <Button variant="ghost" size="field" label={t("common.cancel")} accessibilityLabel={t("board.newTask.cancelA11y")} onPress={() => newTaskOpen.set(false)} style={touchStyle(boardViewMobile())} />
           <Button
             testID="board-new-task-submit"
             size="field"
@@ -468,7 +469,7 @@ function NewTaskSheet(props: { onCreated: (id: string) => void }) {
             disabled={!valid()}
             accessibilityLabel={t("board.newTask.create")}
             onPress={submit}
-            style={touchStyle()}
+            style={touchStyle(boardViewMobile())}
           />
         </>
       }
@@ -661,7 +662,7 @@ function ChannelSheet() {
             label={t("common.cancel")}
             accessibilityLabel={t("board.channel.cancelCreateA11y")}
             onPress={() => newChannelOpen.set(false)}
-            style={touchStyle()}
+            style={touchStyle(boardViewMobile())}
           />
           <Button
             testID="board-new-channel-submit"
@@ -671,7 +672,7 @@ function ChannelSheet() {
             disabled={!canSubmit()}
             accessibilityLabel={t("board.channel.create")}
             onPress={submit}
-            style={touchStyle()}
+            style={touchStyle(boardViewMobile())}
           />
         </>
       }
@@ -758,7 +759,7 @@ function ChannelManageRow(props: { channel: ReturnType<typeof boardStore.channel
             channelSwitchPending.set(props.channel.path);
             channelManageOpen.set(false);
           }}
-          style={touchStyle()}
+          style={touchStyle(boardViewMobile())}
         />
         <Button
           testID={`board-channel-rename-${props.channel.path}`}
@@ -771,7 +772,7 @@ function ChannelManageRow(props: { channel: ReturnType<typeof boardStore.channel
             channelRenamePath.set(props.channel.path);
             channelRenameDraft.set(props.channel.displayName ?? "");
           }}
-          style={touchStyle()}
+          style={touchStyle(boardViewMobile())}
         />
         <Button
           testID={`board-channel-archive-${props.channel.path}`}
@@ -782,7 +783,7 @@ function ChannelManageRow(props: { channel: ReturnType<typeof boardStore.channel
           loading={busy()}
           accessibilityLabel={props.channel.archived ? t("board.channelManage.restoreA11y", { path: props.channel.path }) : t("board.channelManage.archiveA11y", { path: props.channel.path })}
           onPress={() => void boardStore.updateChannel({ path: props.channel.path, archived: !props.channel.archived })}
-          style={touchStyle()}
+          style={touchStyle(boardViewMobile())}
         />
         <Button
           testID={`board-channel-owners-${props.channel.path}`}
@@ -795,7 +796,7 @@ function ChannelManageRow(props: { channel: ReturnType<typeof boardStore.channel
             channelOwnersPath.set(props.channel.path);
             channelOwnerDraft.set("");
           }}
-          style={touchStyle()}
+          style={touchStyle(boardViewMobile())}
         />
       </View>
     </View>
@@ -839,10 +840,10 @@ function ChannelManageSheet() {
                 newChannelPath.set("");
                 newChannelOpen.set(true);
               }}
-              style={touchStyle()}
+              style={touchStyle(boardViewMobile())}
             />
           </If>
-          <Button size="field" label={t("common.close")} accessibilityLabel={t("board.channelManage.closeA11y")} onPress={() => channelManageOpen.set(false)} style={touchStyle()} />
+          <Button size="field" label={t("common.close")} accessibilityLabel={t("board.channelManage.closeA11y")} onPress={() => channelManageOpen.set(false)} style={touchStyle(boardViewMobile())} />
         </>
       }
     >
@@ -914,7 +915,7 @@ function ChannelRenameSheet() {
 
       footer={
         <>
-          <Button variant="ghost" size="field" label={t("common.cancel")} accessibilityLabel={t("board.channelRename.cancelA11y")} onPress={() => channelRenamePath.set(null)} style={touchStyle()} />
+          <Button variant="ghost" size="field" label={t("common.cancel")} accessibilityLabel={t("board.channelRename.cancelA11y")} onPress={() => channelRenamePath.set(null)} style={touchStyle(boardViewMobile())} />
           <Button
             testID="board-channel-rename-submit"
             size="field"
@@ -929,7 +930,7 @@ function ChannelRenameSheet() {
                 if (ok) channelRenamePath.set(null);
               });
             }}
-            style={touchStyle()}
+            style={touchStyle(boardViewMobile())}
           />
         </>
       }
@@ -1002,7 +1003,7 @@ function ChannelOwnersSheet() {
       description={t("board.channelOwners.description")}
       onOpenChange={(open) => !open && channelOwnersPath.set(null)}
 
-      footer={<Button size="field" label={t("common.close")} accessibilityLabel={t("board.channelOwners.closeA11y")} onPress={() => channelOwnersPath.set(null)} style={touchStyle()} />}
+      footer={<Button size="field" label={t("common.close")} accessibilityLabel={t("board.channelOwners.closeA11y")} onPress={() => channelOwnersPath.set(null)} style={touchStyle(boardViewMobile())} />}
     >
       <View style={{ flexDirection: "column", gap: space.md }}>
         <Each of={channel()?.owners ?? []} key={(owner) => `${owner.subjectType}:${owner.subjectId}`}>
@@ -1033,7 +1034,7 @@ function ChannelOwnersSheet() {
                       : t("board.channelOwners.removeA11y", { id: owner().accountId || owner().subjectId })
                   }
                   onPress={() => void boardStore.updateChannelOwner(path()!, owner().accountId!, "remove")}
-                  style={touchStyle()}
+                  style={touchStyle(boardViewMobile())}
                 />
               </If>
             </View>
@@ -1080,7 +1081,7 @@ function ChannelOwnersSheet() {
                 if (ok) channelOwnerDraft.set("");
               });
             }}
-            style={touchStyle()}
+            style={touchStyle(boardViewMobile())}
           />
         </View>
         <If when={boardStore.channelAdminError() !== null}>
@@ -1113,49 +1114,90 @@ function BoardSurfaceImpl(props: BoardSurfaceProps) {
   resetBoardUi();
   setBoardQueryNotice(baselineSearch);
   cleanup(() => resetBoardUi());
+  // A readOnly transition resets module UI state (design §7): a write dialog or
+  // draft left open by a previous writable instance cannot leak across it.
+  let lastReadOnly = boardViewReadOnly();
+  effect(() => {
+    const readOnly = boardViewReadOnly();
+    if (readOnly === lastReadOnly) return;
+    lastReadOnly = readOnly;
+    resetBoardUi();
+  });
   effect(() => {
     const search = boardSearchOf(boardStore.query());
     if (search === boardQueryNotice()) return;
     setBoardQueryNotice(search);
     boardViewQueryChange(search);
   });
+  // The surface root owns the board's keyboard focus scope: mounting and
+  // every route enter put focus on it, and leaving it (a sibling ChatView, a
+  // control outside the board) releases the queue keys. `boardViewRouteKey`
+  // tracks view/taskId so entering a task or a management view re-arms focus.
+  let lastRouteKey = "";
   effect(() => {
-    if (focused) return;
+    const routeKey = `${view()}|${taskId() ?? ""}`;
+    if (focused && lastRouteKey === routeKey) return;
     focused = true;
+    lastRouteKey = routeKey;
+    boardSurfaceFocused.set(true);
     self?.focus();
   });
-  keymap.bind(
-    "shift+/",
-    () => {
-      if (boardDialog() || newTaskOpen() || newChannelOpen()) return;
-      openDialog("shortcuts");
+  cleanup(() => {
+    boardSurfaceFocused.set(false);
+    setBoardSurfaceFocusEntry(null);
+  });
+  setBoardSurfaceFocusEntry(() => {
+    self?.focus();
+    boardSurfaceFocused.set(true);
+  });
+  // Escape precedence (design §7): an open dialog keeps its own scope, then
+  // the sheets close, then a task view goes back, then a management view
+  // returns to the queue. The queue view is a no-op. ReadOnly changes nothing
+  // here: navigation keys stay usable.
+  const surfaceEscape = () => {
+    if (boardDialog()) return;
+    if (newChannelOpen()) {
+      newChannelOpen.set(false);
+      return;
+    }
+    if (newTaskOpen()) {
+      newTaskOpen.set(false);
+      return;
+    }
+    if (filterSheetOpen()) {
+      requestFilterSheetClose(boardStore.query());
+      finishFilterSheetClose();
+      return;
+    }
+    if (view() === "queue" && taskId() !== null) {
+      boardViewBack();
+      return;
+    }
+    if (view() !== "queue") {
+      boardViewNavigate({ kind: "view", view: "queue" });
+    }
+  };
+  const surfaceShortcuts = () => {
+    if (boardDialog() || newTaskOpen() || newChannelOpen() || filterSheetOpen()) return;
+    if (!boardSurfaceFocused()) return;
+    openDialog("shortcuts");
+  };
+  // One binding set for the surface (shift+/, escape and the task keys); it
+  // reads the current task id each time, so entering/leaving a task never
+  // duplicates or loses a key. Both surface keys are focus-scoped so a sibling
+  // ChatView in the same engine keeps its Escape and typing.
+  bindTaskKeys(
+    () => props.taskId,
+    () => boardViewBack(),
+    (id) => boardViewOpenTask(id),
+    {
+      escape: () => {
+        if (!boardSurfaceFocused()) return;
+        surfaceEscape();
+      },
+      shortcuts: surfaceShortcuts,
     },
-    { when: "notEditing" },
   );
-  keymap.bind(
-    "escape",
-    () => {
-      if (boardDialog()) return;
-      if (newChannelOpen()) {
-        newChannelOpen.set(false);
-        return;
-      }
-      if (newTaskOpen()) {
-        newTaskOpen.set(false);
-        return;
-      }
-      if (filterSheetOpen()) {
-        requestFilterSheetClose(boardStore.query());
-        finishFilterSheetClose();
-        return;
-      }
-      if (view() !== "queue") boardViewNavigate({ kind: "view", view: "queue" });
-    },
-    { when: "notEditing" },
-  );
-  // One binding set for the surface; it reads the current task id each time,
-  // so entering/leaving a task never duplicates or loses a key.
-  bindTaskKeys(() => props.taskId, () => boardViewBack(), (id) => boardViewOpenTask(id));
   // The gates are an <If> chain, not a body-level return: NSH runs a component
   // body once, so a permission/phase read made in a body-level `if` would
   // freeze the first (often unknown) answer.
@@ -1166,6 +1208,8 @@ function BoardSurfaceImpl(props: BoardSurfaceProps) {
       ref={(node) => {
         self = node;
       }}
+      onFocusIn={() => boardSurfaceFocused.set(true)}
+      onFocusOut={() => boardSurfaceFocused.set(false)}
       onLayout={(event) => {
         if (!boardViewMeasuresView()) return;
         boardViewSetMeasuredWidth(event.bounds.size.width);
@@ -1274,11 +1318,12 @@ function BoardSurfaceContent(props: BoardSurfaceProps) {
         <BoardViewEscape />
       </If>
       <If when={!!headerSlot()}>
-        <View testID="board-slot-header" style={{ flexShrink: 0, paddingHorizontal: boardViewMobile() ? space.lg : space["2xl"], paddingTop: space.sm }}>
+        <View testID="board-slot-header" style={{ flexShrink: 0, paddingHorizontal: boardViewMobile() ? space.lg : space["2xl"], paddingTop: boardViewDensity() === "compact" ? space.xs : space.sm }}>
           {headerSlot()}
         </View>
       </If>
       <View
+        testID="board-content"
         style={{
           width: "100%",
           maxWidth: BOOK_PAPER_MAX_WIDTH_PX,
@@ -1286,10 +1331,10 @@ function BoardSurfaceContent(props: BoardSurfaceProps) {
           flex: 1,
           minHeight: 0,
           paddingHorizontal: boardViewMobile() ? space.lg : space["2xl"],
-          paddingTop: space.lg,
+          paddingTop: boardViewDensity() === "compact" ? space.sm : space.lg,
           paddingBottom: boardViewMobile() ? space["2xl"] : space["3xl"],
           flexDirection: "column",
-          gap: space.md,
+          gap: boardViewDensity() === "compact" ? space.sm : space.md,
         }}
       >
         <If when={!denied() && boardViewVisibility("header")}>
@@ -1336,8 +1381,10 @@ function BoardSurfaceContent(props: BoardSurfaceProps) {
             <QuietBoardPermission testID="board-automation-permission" />
           </If>
         </If>
-        <If when={!boardViewReadOnly()}>
+        <If when={!boardViewReadOnly() && boardViewVisibility("newTask")}>
           <NewTaskSheet onCreated={(id) => boardViewOpenTask(id)} />
+        </If>
+        <If when={!boardViewReadOnly() && boardViewVisibility("channelAdmin")}>
           <ChannelSheet />
           <ChannelManageSheet />
           <ChannelRenameSheet />
