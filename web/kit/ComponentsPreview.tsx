@@ -131,6 +131,11 @@ function ReviewShell(props: { title: string; subtitle: string; children: JSX.Ele
       subtitle={props.subtitle}
       labels={KIT_SHELL_LABELS}
       contentMode="fill"
+      // Floating canvas (#602 slice 4): the same single chrome layer + 18 pt
+      // card as KitGallery; the default review root stays transparent so the
+      // card face shows through and the canvas keeps its own tool-surface fill
+      // clipped by the card. No other prop changes, no `floatingPanels`.
+      floatingCanvas
       nativeGlass={false}
       // The review surface owns its preview-local theme control (the content
       // 主题 select below and the canvas toolbar), so the shell's built-in

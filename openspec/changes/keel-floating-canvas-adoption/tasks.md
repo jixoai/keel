@@ -238,21 +238,53 @@
 
 ## 4. Slice 4 — gallery and preview `AppShell` floating
 
-- [ ] 4.1 `web/kit/KitGallery.tsx:434-474`: add `floatingCanvas` to the single
+- [x] 4.1 `web/kit/KitGallery.tsx:434-474`: add `floatingCanvas` to the single
       `AppShell`, keeping `contentMode="fill"`, `nativeGlass={false}`,
       `appearanceToggle`/`onAppearanceChange`, `headerActions` (`kit-exit`),
       `statusLeft`/`statusRight`, labels, inner `Scroll`; no
       `floatingPanels`; `?mode=kit` still returns `KitGallery` once.
-- [ ] 4.2 `web/kit/ComponentsPreview.tsx:123-146` `ReviewShell`: add
+      Evidence: `web/kit/KitGallery.tsx` (`floatingCanvas` on the one
+      `<AppShell>`); static audit `galleryShell` in
+      `evidence/2026-12-24-s4-gallery-preview/capture.mjs` (one AppShell, own
+      `floatingCanvas` line, every prop kept, no `floatingPanels`, `?mode=kit`
+      returns KitGallery once); `KitGallery.test.tsx` (one chrome + one card,
+      fill, no outer scroll, no panels, 18 pt corners, inner
+      `kit-gallery-scroll`); the return action `kit-exit` is asserted by
+      `web/src/screens/app-shell-s2a.tui.test.tsx:27-34` (the `/kit` bypass
+      case presses `kit-exit` back to NativeShell) and by the capture facts
+      `hasKitExit=true` for `product-kit` at every viewport/theme/locale.
+- [x] 4.2 `web/kit/ComponentsPreview.tsx:123-146` `ReviewShell`: add
       `floatingCanvas`, keeping `contentMode="fill"`, `nativeGlass={false}`,
       `appearanceToggle={false}`, status slots, rail section navigation, and
       `?mode=shell` preview-only untouched; `?mode=canvas` shares the shell.
-- [ ] 4.3 Verify dock-inside-card geometry: `kit-gallery-scroll` and
+      Evidence: `web/kit/ComponentsPreview.tsx` (`floatingCanvas` on
+      `ReviewShell`); static audit `previewShell` (one AppShell, every prop
+      kept, rail nav, default review root transparent, `?mode=shell`
+      ShellCanvasApp untouched, `?mode=canvas` shares ReviewShell);
+      `ComponentsPreviewShell.test.tsx` (default and `?mode=canvas`: one
+      chrome/card/fill, no outer scroll, no panels, rail press changes
+      section/entry or canvas groups).
+- [x] 4.3 Verify dock-inside-card geometry: `kit-gallery-scroll` and
       `preview-review-scroll` bottom clearance against the in-card
       `sg-shell-dock` (last row not hidden at 1440/1280/1024/768/390); card
       corners not squared by `ComponentsPreview.tsx:157` / canvas fills
       (surface audit per §4; canvas is its own surface, verify edge).
-- [ ] 4.4 Tests/evidence: update `KitGallery.test.tsx` and
+      Evidence: `evidence/2026-12-24-s4-gallery-preview/report.json` measured
+      numbers: AppShell card at 1440/1280/1024 x=244 y=56 w=1184/1024/768
+      h=832 (bottom 888, inset 12), 768 x=72 y=52 w=688 h=840 (bottom 892,
+      inset 8), 390 x=8 y=52 w=374 h=784 (bottom 836, inset 8); gallery Scroll
+      content reserves 74 pt (pad 24 + dock 34 + ramp 16), scrolled to end the
+      last block bottom is 814 (1440/1280/1024), 818 (768), 762 (390) — 20+ pt
+      above the ramp top (838/842/786) and 30+ pt above the dock top
+      (854/858/802); preview Scroll reserves 66 pt (pad 16 + 34 + 16), last
+      line 676/693/689/723 above the ramp top; default review root transparent
+      (computed rgba(0,0,0,0)), controls band/entry card keep fills; canvas
+      root+viewport keep their tool-surface fill clipped by the 18 pt card
+      corners (corner hit behind the card, corner pixel matches the chrome,
+      straight-edge pixels brighter page content; no unclipped spills). See
+      also `KitGallery.test.tsx` / `ComponentsPreviewShell.test.tsx` dock
+      clearance + geometry cases.
+- [x] 4.4 Tests/evidence: update `KitGallery.test.tsx` and
       `ComponentsPreviewShell.test.tsx` to assert `sg-shell-chrome`/
       `sg-shell-canvas` and card geometry; run kit `nsh check`/`nsh test`,
       `gen-registry --check`, `pages-coverage --check`, `preview-boundary`,
@@ -260,6 +292,38 @@
       preview and `?mode=canvas` at 1440/1280/1024/768/390 × light/dark
       before/after with non-vacuous assertions (rail press changes content,
       inventory counts present and single-sourced, theme differs).
+      Evidence: `evidence/2026-12-24-s4-gallery-preview/` (`capture.mjs`,
+      `coverage.json`, `report.json`, `report.html`, `shots/`, `tui.txt`,
+      `web.txt`): 100 matrix captures (5 viewports × light/dark × 4 screens:
+      product-kit zh+en, kit-preview/preview-default/preview-canvas zh), 80
+      rail-press specials (4 screens × 5 viewports × 2 themes × before/after),
+      2311 assertions / 0 failed, UNCOVERED=0, sourceDirtyAtCapture=[]; before
+      = base `bccd2aff3` classic AppShell (no chrome/canvas, classic content
+      column), after = head; every after card/chrome/geometry/dock assertion
+      fails on the before build; rail press moves selection + content
+      (gallery C1→L scroll, preview 全部→Pages / Button→Conversation, canvas
+      base→pages); inventory counts read from the generators' single source
+      (manifest 61, runtime 220, detected 232, unlisted 147, typeOnly 71,
+      coverage 9/32/41) and print once in the in-card dock while the summary
+      card repeats none; light≠dark on every pair and before≠after on every
+      pair; `s3-evidence-template --check` PASS; `tui.txt`/`web.txt` 11/11
+      each.
+
+> **Slice 4 status (this PR).** 4.1–4.4 are ticked because
+> `floatingCanvas` is on both AppShell hosts, the dock-inside-card geometry
+> and surface audit were measured on real packaged builds, the tests and the
+> evidence bundle exist in the tree, and the named gates ran green: `nsh check`
+> (`web`, `web/kit`), `nsh test` (kit suite 75/75 + TUI/web targeted 11/11
+> each), `gen-registry --check`, `pages-coverage --check`, `preview-boundary
+> --self-test` + source gate, `kit-disposition`, `solid-glass-imports`,
+> `sg-no-style-override`, `kit-imports`, `ui-doctrine-lint` (0 new, baseline
+> 587), `lint-solid-glass`, `check-citations` (1508),
+> `node site/scripts/parity.mjs` (bilingual site-docs parity: EN/ZH page sets
+> match; NOT sg shell-parity coverage — `third_party/nsh-solid-glass/src/sg/shell-parity.test.tsx`
+> and any `check-ai-parity` script were not run by this slice),
+> `openspec validate --strict`, `git diff --check`. No product route screens,
+> `web/App.tsx`, `web/src/screens/**` or `board/*` were touched. Slices 5.x
+> remain unchecked and are separate PRs.
 
 ## 5. Slice 5 — evidence, gates and review
 

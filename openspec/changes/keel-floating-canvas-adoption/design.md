@@ -72,7 +72,8 @@ kept against the baseline.** This is design only; slice 1 updates the anchors an
   `contentMode="fill"` (`:133`), `nativeGlass={false}` (`:134`),
   `appearanceToggle={false}` (`:139`), status slots (`:140-141`). `?mode=kit`
   returns `KitGallery` directly (`:187`); default and `?mode=canvas` share
-  `ReviewShell` (`:188-198`).
+  `ReviewShell` (`:188-198`). **Slice 4:** both `AppShell` call sites now pass
+  `floatingCanvas`; the measured geometry is in §8.8.
 - `web/src/screens/workspace-columns.tsx:63-335`: the fill page's own
   `ResizablePanelGroup` with `workspace-sidebar` (`:226-258`, WorkNavigation,
   `color.sidebar` + right border at `:239-243`), `workspace-main`
@@ -252,9 +253,9 @@ card's `floatingSurface()` tint and ambient light inside the card. Audit list
 | `web/src/screens/plugins.tsx` | 1324 | `plugins-page` root `background` | transparent; verify header band border still reads |
 | `web/src/screens/board/task.tsx` | 625 | `board-composer` `background` | keep: it is an inner composer bar with a top border, not a full-page root |
 | `web/src/screens/settings*.tsx` | none at root (`SettingsFrame` has no root fill) | — | no change |
-| `web/kit/ComponentsPreview.tsx` | 157 | default review content root `background` | transparent inside the floating card; preview cards keep their fills |
-| `web/kit/preview/components-canvas.tsx` | 756, 810, 520, 906 | `canvas-root` and `canvas-viewport` `background`; cards | canvas is a tool surface, not a route root: it may keep its own fill; verify it meets the card edge cleanly and corners are clipped |
-| `web/kit/KitGallery.tsx` | none (Scroll content only) | — | no change |
+| `web/kit/ComponentsPreview.tsx` | 157 | default review content root `background` | audited (slice 1, verified slice 4): root is transparent (`rgba(0,0,0,0)` computed at every viewport/theme); controls band (panel fill) and preview entry card (card fill, 12 pt radius) keep their fills |
+| `web/kit/preview/components-canvas.tsx` | 756, 810, 520, 906 | `canvas-root` and `canvas-viewport` `background`; cards | canvas is a tool surface, not a route root: keeps its own fill (same token as the card face); fills the card exactly at all widths, clipped by the 18 pt corners; corner hit-test behind the card, corner pixel equals the chrome, straight-edge pixels are page content, no unclipped spills |
+| `web/kit/KitGallery.tsx` | none (Scroll content only) | — | no change (gallery Scroll content; cards keep their fills) |
 | `web/src/screens/books/groups.tsx`, `books/run.tsx`, `books/teams.tsx`, `books/bots.tsx`, `board/page.tsx` | `groups.tsx:739`, `run.tsx:791,1107,1581`, `teams.tsx:741`, `board/task.tsx` above | inner panels/composers, not route roots | inspect each in slice 1; keep inner bars, make only route roots transparent |
 
 The audit rule: a **route root** sits directly under `FilledContent` (inside
@@ -386,3 +387,38 @@ Behavior slices (see tasks):
 7. **`kit-disposition`** remains unaffected: no `web/kit` manifest component is
    added or removed, so no disposition registry row changes; the slice runs the
    gate to prove it.
+8. **Gallery and preview floating (slice 4, PR pending).** Measured on the
+   packaged web builds (base `bccd2aff3`; after product source `75f64c472`;
+   evidence `report.json`/`coverage.json` `codeCommit` `e9608290d`; sg-v2.4.1
+   + nsh 0.11.0): both AppShell hosts pass `floatingCanvas` only (every other prop
+   unchanged; no `floatingPanels`; `?mode=shell` preview-only untouched). The
+   AppShell floating card mirrors the product shell geometry: 1440/1280/1024
+   x=244 y=56 w=1184/1024/768 h=832 (bottom 888; 232 rail + 12 pt inset);
+   768 x=72 y=52 w=688 h=840 (bottom 892; 64 compact rail + 8 pt inset); 390
+   x=8 y=52 w=374 h=784 (bottom 836; 8 pt inset). Dock-inside-card clearance:
+   `kit-gallery-scroll` content reserves 74 pt at the end (pad 24 + dock 34 +
+   ramp 16); scrolled to end the last block bottom is 814 (1440/1280/1024),
+   818 (768), 762 (390) — 20+ pt above the ramp top (838/842/786) and 30+ pt
+   above the dock top (854/858/802). `preview-review-scroll` content reserves
+   66 pt (pad 16 + 34 + 16); its last line is at 676/693/689/723, above the
+   ramp top at every width. Default review root computed `rgba(0,0,0,0)` under
+   the card; controls band + preview card keep fills; the canvas root/viewport
+   keep their own tool-surface fill filling the card exactly and clipped by the
+   18 pt corners (no squared corners; no unclipped spills). Single-sourced
+   inventory: `kit-status-counts`/`kit-status-runtime` print the manifest/
+   registry counts (61 total, 61 rendered, 0 compound, 0 missing; runtime 220,
+   detected 232, unlisted 147) once in the in-card dock while the summary card
+   repeats no count; preview dock prints coverage 9/32 and exports 220/71 from
+   the generated sources.
+   **Recorded residual (pre-existing, unchanged):** the canvas status hint row
+   draws under the AppShell dock in both phases at every width. Classic
+   (before): status 876..900 under dock 866..900 at 1440/1280/1024/768 (24 pt
+   row), status 805..844 under dock 810..844 at 390 (39 pt row). Floating
+   (after): status 864..888 under dock 854..888 at 1440/1280/1024, status
+   868..892 under dock 858..892 at 768, status 797..836 under dock 802..836 at
+   390. It is a canvas-owned row, not a scroll; no sg override is added; same
+   behaviour in classic and floating, so not a slice-4 regression.
+9. **#603 on AppShell hosts.** The AppShell hosts are web/gallery builds; no
+   native AppKit/Windows capture is claimed in slice 4 (the packaged web build
+   is the floating fallback render, `nativeGlass={false}`); native header
+   press re-check stays deferred as recorded in slices 1–2.
