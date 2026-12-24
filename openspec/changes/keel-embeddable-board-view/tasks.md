@@ -212,12 +212,15 @@ independent review gives MERGE.
 > `board.i18n.test.tsx` 5/5, `board.web.test.tsx` 14/15 (pre-existing
 > “390 claimed 任务折叠以下” clip, unchanged on base), `board.test.ts` 44/44,
 > `board-runtime.test.ts` + `board-transport.test.ts` + `board-view.store.test.tsx`
-> 29/29 pre-B2 + store test 9/9, embed smoke 6/6, `runtime.test.ts` + `filter-close`
-> 8/8; `grep -n "store\."` on `queue.tsx`/`surface.tsx`/`task.tsx`/`sync.tsx`/
+> 31/31 (incl. 2 new embed cases), embed smoke 6/6, `runtime.test.ts` +
+> `filter-close` 9/9; `grep -n "store\."` on `queue.tsx`/`surface.tsx`/`task.tsx`/`sync.tsx`/
 > `automation.tsx` returns nothing (`task.tsx`'s unused store import is B3.1);
-> `web-tests-shards --check` clean; `ui-doctrine-lint` 0 fresh (baseline 587);
-> solid-glass/kit-disposition/sg-no-style-override self-tests clean; citations
-> 1508 OK; OpenSpec strict valid; `git diff --check` clean.
+> `work-navigation.test.tsx` 12/12 (`--target tui`; the Work→Board Project
+> link regression fixed: `resetBoardUi()` no longer clears the shared query
+> notice, so an untouched URL-applied search is never re-notified as a
+> change); `web-tests-shards --check` clean; `ui-doctrine-lint` 0 fresh
+> (baseline 587); solid-glass/kit-disposition/sg-no-style-override self-tests
+> clean; citations 1508 OK; OpenSpec strict valid; `git diff --check` clean.
 
 - [x] B2.1 `web/src/screens/board/queue.tsx`: `applyBoardQuery` enforces
   `boardViewChannel()` in the merged patch and calls only

@@ -74,15 +74,18 @@ export const filterOpenQuery = signal<BoardQuery | null>(null);
  * `applyBoardQuery` notifies synchronously and `BoardSurface` observes
  * out-of-band `boardStore.query()` changes (a channel switch from the manage
  * sheet, an embed's `initialQuery`); sharing the last delivered search keeps
- * one change from firing two notifications. Module-level like the rest of the
- * board UI state and cleared by `resetBoardUi()`. */
+ * one change from firing two notifications.
+ *
+ * Deliberately NOT cleared by `resetBoardUi()`: the app route effect calls
+ * `resetBoardUi()` on a task-id route change and then applies the parsed
+ * query, and `BoardSurface`'s mount baseline writes the search it opens with.
+ * Clearing it inside a reset makes the observation see a spurious change and
+ * write the URL with the transient query — the Work→Board Project link
+ * regression (work-navigation.test.tsx). Mount only (re)baselines it. */
 let queryNotice = "";
 export const boardQueryNotice = (): string => queryNotice;
 export const setBoardQueryNotice = (search: string): void => {
   queryNotice = search;
-};
-export const resetBoardQueryNotice = (): void => {
-  queryNotice = "";
 };
 
 /** Close the Filters sheet while remembering the query to restore. The first
@@ -166,7 +169,6 @@ export function resetBoardUi(): void {
   newScheduleEvery.set(3600);
   filterSheetOpen.set(false);
   filterCloseQuery.set(null);
-  resetBoardQueryNotice();
   projectFilterRetry.set(0);
   shortcutHelpOpen.set(false);
   moreSheetOpen.set(false);

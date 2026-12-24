@@ -37,7 +37,11 @@ import {
   createAppBoardViewRuntime,
 } from "./runtime";
 import { applyBoardQuery } from "./queue";
-import { resetBoardUi } from "./state";
+import {
+  boardQueryNotice,
+  resetBoardUi,
+  setBoardQueryNotice,
+} from "./state";
 
 const resetRoute = () => {
   store.skipBootForTest();
@@ -196,6 +200,18 @@ test("pinned channel: applyBoardQuery forces the pin through clear-all and reset
   // Every change is delivered as a parsed query notification.
   expect(seen.length).toBeGreaterThan(0);
   expect(seen[seen.length - 1]?.channel).toBe("tasks/777");
+});
+
+test("resetBoardUi keeps the delivered query notice so an observation cannot rewrite a route-applied search", () => {
+  // The Work→Board Project link regression (work-navigation.test.tsx): the
+  // Board route effect calls `resetBoardUi()` on entering the route and then
+  // applies the query parsed from the URL. Clearing the notice inside that
+  // reset made BoardSurface's query observation fire for the unchanged query
+  // and the app runtime rewrite the URL search without `project`. Only a new
+  // mount (or a real query change) may move the notice.
+  setBoardQueryNotice("state=all&project=project-1");
+  resetBoardUi();
+  expect(boardQueryNotice()).toBe("state=all&project=project-1");
 });
 
 test("embed runtime queryChange writes no route and no route search", () => {
