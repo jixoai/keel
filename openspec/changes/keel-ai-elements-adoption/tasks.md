@@ -43,16 +43,16 @@
 
 ### A. Rows and message shell
 
-- [ ] A.1 `UserInputRow` (`messages.tsx:150`) → sg `Message`/`MessageContent`/
+- [x] A.1 `UserInputRow` (`messages.tsx:150`) → sg `Message`/`MessageContent`/
       `BubbleGroup`/`Bubble`/`BubbleContent` + `MessageFooter`; keep
       attachments above, guide/downgraded Badges, copy/time footer,
       `TextView` user text, `input.consumed/pending/inert` state and all
       accessibility labels.
-- [ ] A.2 `AssistantHeader` (`messages.tsx:857`) → `MessageHeader` +
+- [x] A.2 `AssistantHeader` (`messages.tsx:857`) → `MessageHeader` +
       `MessageAvatar icon="sparkles"` (spark→sparkles map); assistant answer
       row wrapped in `Message`/`MessageContent`; markdown body stays
       `MessageResponse` (`nsh/base TextView`, `chat-markdown` spec).
-- [ ] A.3 `ReasoningBlock` (`messages.tsx:260`) → sg `Reasoning`
+- [x] A.3 `ReasoningBlock` (`messages.tsx:260`) → sg `Reasoning`
       (`ai.tsx:1841`): localized `title`/`streamingDescription`/
       `durationLabel` from `conversation.thinking.*` (no raw English or
       seconds mixing; when `durationLabel` is set, `duration` omitted),
@@ -61,7 +61,7 @@
       the line), `accessibilityLabel=t("conversation.thinking.a11y")`, body
       `MessageResponse compact`; `expandedThinking` prune of dead keys not
       required but record memory if segments grow.
-- [ ] A.4 `ToolRow` (`messages.tsx:386`) → sg `Tool` (`ai.tsx:1929`):
+- [x] A.4 `ToolRow` (`messages.tsx:386`) → sg `Tool` (`ai.tsx:1929`):
       `title`, `status` (`toolTone`: done→done, failed→error, running→running;
       `denied` is not a ChatView state), `description` (`formatArgs` +
       duration), `input` (`argumentBody`), `output` (`resultText`, MCP
@@ -74,7 +74,7 @@
       `hasPluginToolRenderer`; `testID=tool-<id>`; record input/output order
       as accepted sg order delta. Keep result text fallback rules (1400
       preview, error tone).
-- [ ] A.5 `ToolGroup` (`messages.tsx:520`) and `ToolFamilyGroup` (:482) → sg
+- [x] A.5 `ToolGroup` (`messages.tsx:520`) and `ToolFamilyGroup` (:482) → sg
       `Trace` (`ai.tsx:1645`) for the folded group/family line with sg `Tool`
       rows (or `StepGroup`/`StepList`/`StepRow` when all calls are plain
       steps), `title`=`summarizeCalls`/`familyLabel`, `description`=
@@ -83,20 +83,20 @@
       (`conversation.tui.test.tsx:137-159`), plugin-rendered opens by default;
       `activity-group-<segment>` testID; `conversation.tool.preparing` waiting
       body; `tool-families.ts` remains the grouping source.
-- [ ] A.6 `CompactionRow` (`messages.tsx:834`) and guide divider (:1283) →
+- [x] A.6 `CompactionRow` (`messages.tsx:834`) and guide divider (:1283) →
       sg `Marker` (legacy divider form) with existing labels + note text.
-- [ ] A.7 `ActionLine`/`CopyPress` (`messages.tsx:971,931`) → `MessageFooter`
+- [x] A.7 `ActionLine`/`CopyPress` (`messages.tsx:971,931`) → `MessageFooter`
       with kit Button copy/retry and #601 timestamp; preserve hover/always-
       visible modes, copied state, touch targets; no duplicate spinner logic
       (#601 owns running indicator visibility).
-- [ ] A.8 Running indicator presentation (from #601's bottom line/spinner):
+- [x] A.8 Running indicator presentation (from #601's bottom line/spinner):
       use sg `StatusGlyph`/`DotLoader`/`TurnStatus`/`RollingNumber`
       (`solid-ai.tsx:516,1123,655,560`) for the glyph/loader; localize
       `label`; omit `since` unless elapsed formatting is localized (sg
       `formatDuration` is English seconds); reduced motion honored. Do not
       alter #601 tests' visibility/timestamp assertions except selector moves
       listed in the PR.
-- [ ] A.9 Keep/verify untouched: `RunSummaryRow`, `TurnErrorBanner`,
+- [x] A.9 Keep/verify untouched: `RunSummaryRow`, `TurnErrorBanner`,
       `OfflineBanner`, `InlineError`, `RetryPress`, `ExternalRunRow`,
       `ExternalEventRow`, `PluginMessagePartSlot`, `McpAppSlot`,
       `ApprovalCard` (Slice C), `GuideWaitingRow`, `EmptyConversation`
@@ -107,7 +107,7 @@
 
 ### B. Tests and evidence
 
-- [ ] A.10 Update/extend tests whose structure or selectors move; list every
+- [x] A.10 Update/extend tests whose structure or selectors move; list every
       moved selector in the PR: `message-markdown.test.tsx` (reasoning test
       `:60-79`, turn row streaming `:81-136`), `conversation.tui.test.tsx`
       (tools folded/expanded `:137-160`, running/queue/stop `:286-316`,
@@ -115,7 +115,7 @@
       (`:137-160`, `:778`), `message-markdown.harness.tsx`,
       `oar-run.harness.tsx`. Keep every selector from design §2's list or
       record its replacement; no test deleted without a replacement assertion.
-- [ ] A.11 Gates: `nsh check` (`web`, `web/kit`, apple), `nsh test --target
+- [x] A.11 Gates: `nsh check` (`web`, `web/kit`, apple), `nsh test --target
       tui` (conversation/App/approval suites), `nsh test --target web`
       (`conversation.web.test.tsx`, `conversation.mounts.test.tsx` for the
       1,000-message window), `nsh test src/screens` focus suites,
@@ -123,7 +123,7 @@
       `sg-no-style-override`, `gen-registry --check`, `pages-coverage --check`,
       `preview-boundary`, `web-tests-shards --check`, `lint-solid-glass`,
       `git diff --check`, `check-citations`.
-- [ ] A.12 Evidence: script-generated bundle at
+- [x] A.12 Evidence: script-generated bundle at
       `openspec/changes/keel-ai-elements-adoption/evidence/<date>-a/` with
       matrix 1440/1280/1024/768/390 × light/dark × zh (en chrome states) over
       fixture sessions (发布审批, 并行工具检查, 发布准备周报, 1000 条消息, 空会话),
