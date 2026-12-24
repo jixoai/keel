@@ -104,6 +104,10 @@ test("WEB: 768 columns fit the floating card (560 px page, 238 px list, 320 px m
   expect(main!.width).toBeGreaterThanOrEqual(320);
   expect(view.shows("id:workspace-sidebar")).toBe(true);
   expect(view.shows("id:workspace-split")).toBe(true);
+  // 560 px card content < 1018 px gate: the right-pane toggle is not rendered
+  // either (no pane, no toggle at the tablet width).
+  expect(view.shows("id:workspace-header-side-pane")).toBe(false);
+  expect(view.shows("id:workspace-side-pane")).toBe(false);
   // The list owns its scroll inside the card; no page-wide horizontal overflow.
   expect(view.shows("id:work-navigation-scroll")).toBe(true);
   const docWidth = view.layout("id:native-shell");
@@ -239,13 +243,14 @@ test("WEB: 1440 restores the stored 300px exactly; pane is one bounded inner scr
   expect(view.shows("id:conversation-list")).toBe(true);
 }, 120_000);
 
-test("WEB: right-pane toggle follows the card-content gate (visible 1440/1280; hidden 1100/1025/1024) with no 1025 window-gate leak", async () => {
+test("WEB: right-pane toggle follows the card-content gate (visible 1440/1280; hidden 1100/1025/1024/768) with no 1025 window-gate leak", async () => {
   const cases: Array<{ width: number; toggle: boolean }> = [
     { width: 1440, toggle: true },
     { width: 1280, toggle: true },
     { width: 1100, toggle: false },
     { width: 1025, toggle: false },
     { width: 1024, toggle: false },
+    { width: 768, toggle: false },
   ];
   for (const { width, toggle } of cases) {
     const view = await app(width, {
@@ -268,6 +273,66 @@ test("WEB: right-pane toggle follows the card-content gate (visible 1440/1280; h
     // The stored open intent is not rewritten by the gate.
     expect(view.storage()["keel:workspace-shell:side-pane-open"]).toBe("1");
   }
+}, 180_000);
+
+test("WEB: 1280 clamped right pane — Left/End/drag-left/double-click are no-ops at the 286 px clamp (stored 300 stays; conversation 480)", async () => {
+  const view = await app(1280, {
+    "keel:pane:extension-rail-width-px": "300",
+    "keel:workspace-shell:side-pane-open": "1",
+  });
+  if (!(await browserTarget(view))) return;
+  await openSession(view, "发布审批");
+  await view.waitFor("id:session-status-pane", { timeout: 30_000 });
+  await view.wait(500);
+  const paneWidth = () => Math.round(view.layout("id:workspace-side-pane")?.width ?? 0);
+  const viewportWidth = () => Math.round(view.layout("id:conversation-viewport")?.width ?? 0);
+  const stored = () => view.storage()["keel:pane:extension-rail-width-px"];
+  expect(paneWidth()).toBe(286);
+  expect(viewportWidth()).toBe(480);
+  expect(stored()).toBe("300");
+
+  // Keyboard steps that cannot move the clamped pane are no-ops: the pane
+  // stays 286, the conversation stays 480 and the stored 300 is untouched.
+  await view.press("id:pane-grip-1");
+  await view.wait(150);
+  for (const key of ["left", "end", "shift+left"]) {
+    await view.keyboard.press(key);
+    await view.wait(200);
+    expect({ key, pane: paneWidth(), conv: viewportWidth(), stored: stored() }).toEqual({ key, pane: 286, conv: 480, stored: "300" });
+  }
+
+  // Pointer drag further left is clamped at the reading floor and stores
+  // nothing; only a drag that can actually move the pane commits a width.
+  await view.drag("role:adjustable[调整面板尺寸] >> nth=1", { x: -120 });
+  await view.wait(500);
+  expect(paneWidth()).toBe(286);
+  expect(viewportWidth()).toBe(480);
+  expect(stored()).toBe("300");
+
+  // Double-click reset at the clamp is a no-op too: it must not overwrite the
+  // stored 300 px preference with the display clamp.
+  await view.press("id:pane-grip-1");
+  await view.press("id:pane-grip-1");
+  await view.wait(400);
+  expect(paneWidth()).toBe(286);
+  expect(viewportWidth()).toBe(480);
+  expect(stored()).toBe("300");
+
+  // A step that moves the pane commits again: Right narrows to 270 and stores
+  // it, and End returns to the 286 clamp (stored 286, conversation 480).
+  await view.keyboard.press("right");
+  await view.wait(200);
+  expect(paneWidth()).toBe(270);
+  expect(stored()).toBe("270");
+  await view.keyboard.press("home");
+  await view.wait(200);
+  expect(paneWidth()).toBe(240);
+  expect(stored()).toBe("240");
+  await view.keyboard.press("end");
+  await view.wait(200);
+  expect(paneWidth()).toBe(286);
+  expect(viewportWidth()).toBe(480);
+  expect(stored()).toBe("286");
 }, 180_000);
 
 test("WEB: 1440 right-pane grip — drag, keyboard steps, double-click reset, focus scope clears on close, floor clamp", async () => {

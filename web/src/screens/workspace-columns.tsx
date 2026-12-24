@@ -187,8 +187,15 @@ export function WorkspaceColumns(props: WorkspaceColumnsProps) {
     if (next === resolvedSidePaneWidthPx()) return;
     commitSidePaneWidth(next);
   };
-  const resetSidePaneWidth = () =>
-    commitSidePaneWidth(defaultPaneWidth("extensionRail", splitWidthPx(), sidePaneRangePx()));
+  const resetSidePaneWidth = () => {
+    // Like a step, a reset that cannot move the clamped pane is a no-op: at
+    // 1280 with stored 300 the display sits at the 286 clamp, and a
+    // double-click must not overwrite the stored preference with the clamp.
+    const range = sidePaneRangePx();
+    const next = clampPaneWidth(defaultPaneWidth("extensionRail", splitWidthPx(), range), range);
+    if (next === resolvedSidePaneWidthPx()) return;
+    commitSidePaneWidth(next);
+  };
 
   // ---- card-content fit gate (measured page, not window width) -------------
   // The toggle exists only while the card page can hold the resolved list

@@ -3,9 +3,9 @@
 // right pane (SessionStatusPane) geometry and card-content-width policy.
 //
 // Two real packaged web builds are driven through headless Chrome over CDP:
-//   before = PR base (origin/main 8d1056988, slices 1+2 merged)
+//   before = PR base (origin/main ab0c44b66, slices 1+2 merged; pin sg-v2.4.1)
 //   after  = this slice's head (card-content gate + 480 px conversation floor
-//            display clamp + tests/spec/evidence)
+//            display clamp + tests/spec/evidence; same sg-v2.4.1 pin)
 //
 // Matrix: 390/768/1024/1280/1440 x light/dark x zh/en for workspace-sessions,
 // workspace-chat, workspace-chat-pane (right pane open where the policy allows
@@ -31,7 +31,7 @@
 //   node openspec/changes/keel-floating-canvas-adoption/evidence/2026-12-24-s3-pane-policy/capture.mjs \
 //     --before /private/tmp/keel-602-s3-builds/before-product/Keel \
 //     --after  /private/tmp/keel-602-s3-builds/after-product/Keel \
-//     --base-commit 8d1056988 --diff-base 8d1056988 --code-commit <HEAD> \
+//     --base-commit ab0c44b66 --diff-base ab0c44b66 --code-commit <HEAD> \
 //     --tui-log <log from app-shell-s2a.tui.test.tsx + conversation.tui.test.tsx + resizable-pane.test.tsx> \
 //     --web-log <log from workspace-s2c.web.test.tsx> \
 //     --out openspec/changes/keel-floating-canvas-adoption/evidence/2026-12-24-s3-pane-policy
@@ -78,6 +78,7 @@ const onlyPhase = arg("phase", null); // before | after (diagnostic rerun switch
 const onlyScreen = arg("screen", null);
 const onlyViewport = arg("viewport", null);
 const tuiLogPath = arg("tui-log", null);
+const tuiCommand = arg("tui-command", "cd web && nsh test --target tui");
 const webLogPath = arg("web-log", null);
 
 const VIEWPORTS = [
@@ -902,7 +903,7 @@ function staticAudit() {
       columnsShownRequiresIntentAndFit: columns.includes("const sidePaneShown = () => props.sidePaneOpen && cardFitsPx();"),
       policyGateFormula: pane.includes("CONVERSATION_AUTO_COLLAPSE_SIDE_PANE_WIDTH_PX +") && pane.includes("paneWidth.extensionRail.min +") && pane.includes("2 * PANE_SEPARATOR_LAYOUT_PX"),
       policyRangeKeepsFloor: /export function sidePaneRangeWithinConversationFloor[\s\S]{0,500}CONVERSATION_AUTO_COLLAPSE_SIDE_PANE_WIDTH_PX/.test(pane),
-      policyStepNoOpAtClamp: columns.includes("if (next === resolvedSidePaneWidthPx()) return;"),
+      policyStepNoOpAtClamp: (columns.match(/if \(next === resolvedSidePaneWidthPx\(\)\) return;/g) ?? []).length >= 2,
       policyDoesNotRewriteStoredOnClamp: !/sidePaneRangePx\(\)[\s\S]{0,200}Storage\.setItem/.test(columns.replace(/const commitSidePaneWidth[\s\S]{0,400}/, "")),
       collapseFloorUnchanged: pane.includes("export const CONVERSATION_AUTO_COLLAPSE_SIDE_PANE_WIDTH_PX = 480;"),
       manifestExcludesNewHelpers: ["sidePaneFitWidthPx", "sidePaneFitsWidth", "sidePaneRangeWithinConversationFloor"].every((name) => manifest.includes(name + ":")),
@@ -992,7 +993,7 @@ function renderHtml(report) {
 </style></head>
 <body>
 <h1>Keel S3 — right pane (SessionStatusPane) geometry and card-content policy (#602)</h1>
-<p class="muted">Change <code>keel-floating-canvas-adoption</code> slice S3: keep the 480 px conversation reading floor; gate the header toggle on the measured card content width (resolved list column + 480 + 240 pane floor + 2 separators = 1018 px with the 296 px default list, 986 px at the 264 px floor); clamp the right pane's display width so 1280 shows 286 px (stored 300 preserved) and 1440 restores 300 px exactly. Pinned sg-v2.3.0 (<code>eaa9a674</code>) + nsh 0.11.0 consumed as-is. Before = <code>${escapeHtml(report.baseCommit)}</code>, after = <code>${escapeHtml(report.codeCommit)}</code>; changed-file audit at <code>${escapeHtml(report.diffBaseCommit)}..${escapeHtml(report.coverageHead ?? changedHead)}</code>; generated ${escapeHtml(report.generatedAt)}.</p>
+<p class="muted">Change <code>keel-floating-canvas-adoption</code> slice S3: keep the 480 px conversation reading floor; gate the header toggle on the measured card content width (resolved list column + 480 + 240 pane floor + 2 separators = 1018 px with the 296 px default list, 986 px at the 264 px floor); clamp the right pane's display width so 1280 shows 286 px (stored 300 preserved) and 1440 restores 300 px exactly. Pinned sg-v2.4.1 (<code>aa85fcdb</code>, base pin; prior sg-v2.3.0 <code>eaa9a674</code>) + nsh 0.11.0 consumed as-is. Before = <code>${escapeHtml(report.baseCommit)}</code>, after = <code>${escapeHtml(report.codeCommit)}</code>; changed-file audit at <code>${escapeHtml(report.diffBaseCommit)}..${escapeHtml(report.coverageHead ?? changedHead)}</code>; generated ${escapeHtml(report.generatedAt)}.</p>
 <div class="cards">
   <div class="card"><span class="muted">matrix captures</span><b>${report.captures.length}</b></div>
   <div class="card"><span class="muted">specials</span><b>${report.specials.length}</b></div>
@@ -1012,7 +1013,7 @@ function renderHtml(report) {
 <table><thead><tr><th>special</th><th>viewport / theme</th><th>image</th></tr></thead><tbody>${specialRows}</tbody></table>
 <h2>Changed-file coverage (UNCOVERED=${report.summary.uncovered.length})</h2>
 <table><thead><tr><th>file</th><th>kind</th><th>screens/states</th><th>proof</th></tr></thead><tbody>${changedRows}</tbody></table>
-<p class="muted">Generated by <code>capture.mjs</code>; screenshots, hashes, geometry and policy checks are not hand-written. Native macOS/Windows hosts are not captured here (the packaged web build provides the fallback render).</p>
+<p class="muted">Generated by <code>capture.mjs</code> on base <code>${escapeHtml(report.baseCommit.slice(0, 10))}</code> / head <code>${escapeHtml(report.codeCommit.slice(0, 10))}</code> (pinned sg-v2.4.1 <code>aa85fcdb</code> consumed as-is); screenshots, hashes, geometry and policy checks are not hand-written. Native macOS/Windows hosts are not captured here (the packaged web build provides the fallback render).</p>
 <h2>Residuals</h2>
 <pre><code>${escapeHtml(JSON.stringify(report.residuals, null, 2))}</code></pre>
 </body></html>
@@ -1208,7 +1209,7 @@ async function main() {
     const summaryLine = (clean.match(/^.*?\b(\d+ tests?: \d+ passed, \d+ failed[^\n]*)$/m) ?? [])[1] ?? "";
     const passed = /\b0 failed\b/.test(summaryLine) && summaryLine.length > 0;
     note("TUI suite: 0 failed", passed, summaryLine || "no summary line in log");
-    tui = { command: "cd web && nsh test --target tui", summary: summaryLine.trim(), passed };
+    tui = { command: tuiCommand, summary: summaryLine.trim(), passed };
   }
   let web = null;
   if (webLogPath) {
@@ -1248,9 +1249,10 @@ async function main() {
       windows: { status: "DOCUMENTED_NOT_CAPTURED", reason: "No Windows capture runner. Mica/windowBackdrop is out of scope; nativeGlass={false} opaque fallback is the verified path." },
     },
     knownLimitations: [
-      `Matrix: ${VIEWPORTS.length} viewports x ${THEMES.length} themes x ${LOCALES.length} locales x ${SCREENS.length} screens (with per-screen skips: workspace-sessions skips 390; workspace-chat-pane only 1440/1280) = ${captures.length} captures per phase.`,
-      "Before/after are real packaged builds: before = base 8d1056988, after = this slice's head. The non-vacuous gate is the 1100/1025 row: the old window gate shows the toggle/pane there, the card-content gate hides them; the 1280 row shows the old 466 px conversation vs the new 286 px clamp (480 conversation).",
+      `Matrix: ${VIEWPORTS.length} viewports x ${THEMES.length} themes x ${LOCALES.length} locales x ${SCREENS.length} screens (with per-screen skips: workspace-sessions skips 390; workspace-chat-pane only 1440/1280) = ${captures.length / 2} captures per phase (${captures.length} total).`,
+      `Before/after are real packaged builds: before = base ${baseCommit.slice(0, 10)}, after = this slice's head ${codeCommitFull.slice(0, 10)}. The non-vacuous gate is the 1100/1025 row: the old window gate shows the toggle/pane there, the card-content gate hides them; the 1280 row shows the old 466 px conversation vs the new 286 px clamp (480 conversation).`,
       "The 480 px conversation floor is preserved at open and on resize; the auto-collapse remains resize/mount-triggered (300 ms idle) and never rewrites storage.",
+      "TUI separator deviation (pre-existing, not changed): PANE_SEPARATOR_LAYOUT_PX = 1 is the web/desktop flow width, while the TUI host lays each native splitter out at paneSeparatorLayoutPx() = 8 (2 boundaries: 16 px vs web 2 px, ≈14 px terminal-grid delta). The gate/range arithmetic is exact for web/desktop; terminal keeps the web-conservative 1 px constant.",
       "No sg pin bump; no theme token change; no web/nsh.json change; no sg style override; no second import door.",
       "The change is not merged; independent A/B/C review is required before merge; slices 4-5 remain open.",
     ],
@@ -1259,7 +1261,7 @@ async function main() {
   const report = {
     change: "keel-floating-canvas-adoption",
     slice: "S3 — right pane geometry and card-content-width policy (#602)",
-    ownerRule: "pinned sg-v2.3.0 (eaa9a674) consumed as-is (Owner 2026-12-23); no Keel style overrides on sg components.",
+    ownerRule: `pinned sg-v2.4.1 (aa85fcdb; prior sg-v2.3.0 eaa9a674) at base ${baseCommit.slice(0, 10)} consumed as-is (Owner 2026-12-23); no Keel style overrides on sg components.`,
     generatedAt: new Date().toISOString(),
     codeCommit: codeCommitFull,
     baseCommit,

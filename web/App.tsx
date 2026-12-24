@@ -385,9 +385,12 @@ function WorkspaceBackAction() {
 
 /** The minimal critical workspace actions, moved to NativeShell's
  * `headerActions` slot (S2-A): the session model chip, owner-only sharing and
- * the right-pane toggle only when it fits (>1024). NativeShell's built-in 31pt
- * appearance circle counts against the 390 budget; no global actions live
- * here (they are in headerMeta so the phone More sheet keeps them). */
+ * the right-pane toggle only when the card's measured content page fits
+ * (sidePaneFits: resolved list column + 480 px conversation floor + 240 px
+ * pane floor + 2 separators; 1018 px at the 296 px default list, #602 slice
+ * 3). NativeShell's built-in 31pt appearance circle counts against the 390
+ * budget; no global actions live here (they are in headerMeta so the phone
+ * More sheet keeps them). */
 function WorkspaceHeaderActions() {
   return (
     <View

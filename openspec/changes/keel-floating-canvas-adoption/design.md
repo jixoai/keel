@@ -353,13 +353,21 @@ Behavior slices (see tasks):
 
 ## 8. Residuals and open questions
 
-1. **Right-pane policy** (§3.1): resolved in slice 3 (PR #621): card-content-aware
+1. **Right-pane policy** (§3.1): resolved in slice 3 (PR #626): card-content-aware
    gate (measured card page ≥ resolved list column + 480 px reading floor +
    240 px pane floor + 2 separators; 1018 px with the 296 px default list,
    986 px at the 264 px floor) plus a display-only clamp of the pane's width
    to preserve the 480 px conversation floor (1280 → 286 px, stored 300
    preserved; 1440 → 300 px exact). The 480 px floor and pane defaults are
    unchanged; no Owner confirmation needed.
+   **Known terminal-grid deviation (not changed by this slice):** the
+   separator constant `PANE_SEPARATOR_LAYOUT_PX = 1` is the web/desktop flow
+   width, while the TUI host lays each native splitter out at
+   `paneSeparatorLayoutPx() = 8` (8 px per boundary; 2 boundaries = 16 px vs
+   the web 2 px — the card-width arithmetic above is exact for web/desktop and
+   off by ≈14 px on the terminal grid, where the gate/range still use the
+   web-conservative 1 px constant). Not a regression of this slice; recorded
+   as a residual rather than changing terminal behaviour.
 2. **Column surfaces inside the card** (§3.4): route roots MUST be
    transparent (spec normative); the `color.sidebar`/`color.panel` column
    fills stay only if corners clip cleanly and contrast stays AA, else fall
