@@ -24,9 +24,9 @@ const launcherEnv = processEnv();
 const launcherEnvPresent = !!launcherEnv && "KEEL_AGENT_URL" in launcherEnv;
 const nativeSuite = target.macos ? describe : describe.skip;
 
-// Screenshots land in the unarchived change's evidence directory; when the
-// change is archived, update this path to the archived location.
-const EVIDENCE = "../openspec/changes/keel-floating-canvas-adoption/evidence/2026-12-24-s5-final/shots/native";
+// Screenshots land in the archived change's evidence directory (keel issue #602
+// archived 2026-12-24; the change lived at openspec/changes/keel-floating-canvas-adoption).
+const EVIDENCE = "../openspec/changes/archive/2026-12-24-keel-floating-canvas-adoption/evidence/2026-12-24-s5-final/shots/native";
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 

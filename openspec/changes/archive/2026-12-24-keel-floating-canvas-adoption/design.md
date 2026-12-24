@@ -308,7 +308,7 @@ Behavior slices (see tasks):
   (record pre-existing hits as before), `git diff --check`,
   `node site/scripts/check-citations.mjs` (1506).
 - **Evidence**: script-generated capture per slice under
-  `openspec/changes/keel-floating-canvas-adoption/evidence/<date>-<slice>/`
+  `openspec/changes/archive/2026-12-24-keel-floating-canvas-adoption/evidence/<date>-<slice>/`
   with coverage.json/report.json/report.html and shots; matrix 1440/1280/
   1024/768/390 × light/dark × surfaces:
   - product workspace list, workspace conversation (right pane closed and
