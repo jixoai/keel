@@ -5,6 +5,7 @@
 import { t } from "nsh/i18n";
 import { PagePermission } from "../books/common";
 import { store } from "../../data/store";
+import { boardViewMobile, boardViewWorkspace } from "../../embed/board-runtime";
 
 export function BoardPermission(props: { capability: string; capabilityKey: string; testID?: string }) {
   const account = () => store.identity()?.displayName || store.identity()?.username || t("board.permission.accountFallback");
@@ -15,6 +16,8 @@ export function BoardPermission(props: { capability: string; capabilityKey: stri
       testID={props.testID}
       accountName={account()}
       buttonSize="field"
+      mobile={boardViewMobile()}
+      onBack={() => boardViewWorkspace()}
       title={t("board.permission.title")}
       description={t("board.permission.description", { capability: props.capability, account: account() })}
       request={t("board.permission.request", {
