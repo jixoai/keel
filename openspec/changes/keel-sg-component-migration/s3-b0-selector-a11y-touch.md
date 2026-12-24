@@ -3,12 +3,15 @@
 Applies to every migrated kit component and its tests/harnesses. The B0
 snapshot below was verified against the then-pinned `sg-v1.8.1` (`312ad02`)
 its `src/sg/**` and its TUI a11y tree (no paint added). The current pin is
-**`sg-v2.4.1`** (`aa85fcdb…`, additive patch on `sg-v2.4.0`: AI Chat View
-default attachment thumbnails — `AttachmentMedia variant="image"` + nsh
+**`sg-v2.4.2`** (`8a4b6b5f…`, additive patch on `sg-v2.4.1`: IME/CJK
+composition gating — internal `compositionGate()`, `Composer`/`PromptInput`
+refuse submit while composing or in the turn a composition ends; additive
+`onCompositionChange`; theme sha unchanged; runtime nsh 0.11.0 unchanged;
+prior pin `sg-v2.4.1` `aa85fcdb…`, additive patch on `sg-v2.4.0`: AI Chat
+View default attachment thumbnails — `AttachmentMedia variant="image"` + nsh
 `Image` cover 28pt, spinner precedence, icon/onError fallback,
-`attachmentThumbnailSource` module-only; theme sha unchanged; runtime nsh
-0.11.0 unchanged; prior pin `sg-v2.4.0` `ea1dc514…`, additive minor on
-`sg-v2.3.2`: AI Chat View
+`attachmentThumbnailSource` module-only; prior pin `sg-v2.4.0` `ea1dc514…`,
+additive minor on `sg-v2.3.2`: AI Chat View
 public module + Preview entry, AI-elements consumer asks, lazy bar-frame fixes,
 AI a11y follow-up; prior pin
 `sg-v2.3.0` `eaa9a674…`, additive minor on `sg-v2.2.0`:
@@ -70,7 +73,7 @@ Keel in the bump (their selector contracts belong to the migration PR).
 6. **TUI + web parity:** a batch updates its TUI/web tests to the sg contract
    in the same PR; gallery/preview entries use sg's API.
 
-## 2. sg-v1.8.1 selector surface observed by B0 (snapshot; current pin is sg-v2.4.1)
+## 2. sg-v1.8.1 selector surface observed by B0 (snapshot; current pin is sg-v2.4.2)
 
 | Component | testID on sg? | role / accessible name | state exposed | Recommended test selector |
 |---|---|---|---|---|

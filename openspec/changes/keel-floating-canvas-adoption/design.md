@@ -5,9 +5,10 @@ Baseline: `origin/main` `4b2d5efcbac55d3f223a8a9382497a5ab54caca8`; pinned sg
 submodule gitlink); NSH 0.10.1. All `file:line` anchors are against that
 baseline. **Since 2026-12-23 (`chore/sg-v2.3.0-bump`) the pin is `sg-v2.3.0`
 (`eaa9a674…`) + nsh 0.11.0, since 2026-12-24 (`chore/sg-v2.4.0-bump`)
-`sg-v2.4.0` (`ea1dc514…`, nsh 0.11.0 unchanged) and since 2026-12-24
-(`chore/sg-v2.4.1-bump`) `sg-v2.4.1` (`aa85fcdb…`, nsh 0.11.0 unchanged;
-`floatingCanvas` unchanged there too); anchors are
+`sg-v2.4.0` (`ea1dc514…`, nsh 0.11.0 unchanged), since 2026-12-24
+(`chore/sg-v2.4.1-bump`) `sg-v2.4.1` (`aa85fcdb…`, nsh 0.11.0 unchanged) and
+since 2026-12-24 (`chore/sg-v2.4.2-bump`) `sg-v2.4.2` (`8a4b6b5f…`, nsh 0.11.0
+unchanged; `floatingCanvas` unchanged there too); anchors are
 kept against the baseline.** This is design only; slice 1 updates the anchors and the spec delta.
 
 ## 1. What sg's floating canvas is (verified source facts)

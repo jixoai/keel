@@ -1,9 +1,9 @@
 # S3 B2.10/B2.11 — input-group evaluation and password-input dependency (no implementation change)
 
 Recorded 2026-12-21 in the B2 worktree (`feat/s3-b2-forms`, base `origin/main`
-`7bcdd846`, pinned `sg-v1.11.1`; the current pin is `sg-v2.4.1` — the
+`7bcdd846`, pinned `sg-v1.11.1`; the current pin is `sg-v2.4.2` — the
 evaluation's form-component conclusions are unchanged by
-v2.0.0/v2.1.0/v2.1.1/v2.2.0/v2.3.0/v2.4.0/v2.4.1, except that **`sg-v2.2.0` now ships
+v2.0.0/v2.1.0/v2.1.1/v2.2.0/v2.3.0/v2.4.0/v2.4.1/v2.4.2, except that **`sg-v2.2.0` now ships
 `InputGroup` `orientation: "inline"` (single-line form frame) and
 `PasswordInput` (masked `Input` + reveal toggle) — available upstream; the
 separate migration PR evaluates adoption**). B2 evaluates the Keel form `InputGroup` against
@@ -11,7 +11,7 @@ the pinned sg surface; **no implementation change** is made to `input-group` or
 `password-input`, both stay frozen, and no upstream issue/PR/session message is
 opened by this batch (Owner action).
 
-## 1. Contracts compared (audited on pinned `sg-v1.11.1`; `sg-v2.0.0`/`sg-v2.1.0`/`sg-v2.1.1`/`sg-v2.2.0`/`sg-v2.3.0`/`sg-v2.4.0`/`sg-v2.4.1` unchanged for form components; `sg-v2.2.0` adds `InputGroup` inline orientation and `PasswordInput`, evaluated in the separate migration PR)
+## 1. Contracts compared (audited on pinned `sg-v1.11.1`; `sg-v2.0.0`/`sg-v2.1.0`/`sg-v2.1.1`/`sg-v2.2.0`/`sg-v2.3.0`/`sg-v2.4.0`/`sg-v2.4.1`/`sg-v2.4.2` unchanged for form components; `sg-v2.2.0` adds `InputGroup` inline orientation and `PasswordInput`, evaluated in the separate migration PR)
 
 | Surface | Keel form `InputGroup` (`web/src/ui/kit/components/input-group.tsx`) | sg `InputGroup` (`third_party/nsh-solid-glass/src/sg/kit/ai.tsx`) |
 |---|---|---|

@@ -968,3 +968,40 @@ in this change. Historical entries (B0/planning snapshots on `sg-v1.8.1`/
   OpenSpec current-pin text; compatibility inventory `design.md` §9.9.5. No
   component migrated; no new evidence dir (theme unchanged). Not merged;
   independent review follows.
+
+- [x] X.16 `sg-v2.4.2` dependency bump (separate PR `chore/sg-v2.4.2-bump`,
+  2026-12-24, on `origin/main` `bccd2aff3`): pinned the released tag
+  `sg-v2.4.2` (annotated tag object
+  `51996799218d59f204d7c6aa2a4de21b91c6a5c2`, `git cat-file -t` = tag → commit
+  `8a4b6b5f656f1f7121ad5060454b34cdaa5ef54d`; GitHub release `Solid Glass
+  v2.4.2 — IME composition gating for composers` published
+  2026-12-24T08:36:12Z with 3 assets: `nsh-solid-glass-web.zip` 18377224
+  sha256 `278778b14869cdc0da965b4340e40093b0c80cb9bae6c2fe9b05dbf292f1a1d9`,
+  `nsh-solid-glass-macos-arm64.zip` 20418207 sha256
+  `51f5d511534c82a4b3a1009ef5e9284338cf81fbcada9ae5cd13d5f824cb417f`,
+  `SHA256SUMS.txt` 188 sha256
+  `d4a983270f0a9c42f16a719b25e3eaad189cb4af8603985c7d7be2d28599c770`) from
+  `sg-v2.4.1` (`aa85fcdb…`); upstream `main` is the same commit (0 post-tag
+  commits). Upstream 7 commits / 33 files (+795/−96), 1 `D` row (9 `A` +
+  22 `M` + 1 `R100` + 1 `D`); runtime pin nsh 0.11.0 (`02c8f4f`) unchanged:
+  IME/CJK composition gating for composers — internal `compositionGate()`
+  (`src/sg/kit/composition.ts`, not barrel-exported); `Composer` and
+  `PromptInput` refuse submit while composing or in the turn a composition
+  ends (one-macrotask hold); additive `onCompositionChange?: (composing:
+  boolean) => void` on `ComposerProps`/`PromptInputProps` plus forwarding on
+  `InputGroupInput`/`InputGroupTextarea`; `AIChatView` default composer
+  inherits the gate; tests `composer-ime.test.tsx` (3) + `ai-chat/ime.test.tsx`
+  (1). Catalog 273 components / 36 modules / 134 Preview / 589 tests in 64
+  files; contract gate 282 self-checks (rule (k), 20 IME cases). Theme sha
+  unchanged (`75ee5453…`); lint script unchanged; `src/sg/index.ts` unchanged;
+  no breaking/renamed export (only `SG_VERSION` value plus additive
+  `onCompositionChange`); `floatingCanvas` unchanged across the delta; Keel has
+  no `Composer`/`PromptInput`/`AIChatView` call site yet (upstream-only
+  change) — no Keel product changes; `web/nsh.json`, `web/kit/nsh.json`, both
+  `nsh.lock` files, CI/release and app version 0.33.0 untouched. Version refs
+  -> `sg-v2.4.2`: NOTICE, PRODUCT-DESIGN, README, smoke `SG_VERSION=2.4.2` +
+  `sgVersion=2.4.2` (existing AIChatView assertions kept; no barrel assertion
+  for module-only `compositionGate`), `scripts/kit-disposition.mjs` pin
+  wording, kit comment current-pin wording, OpenSpec current-pin text;
+  compatibility inventory `design.md` §9.9.6. No component migrated; no new
+  evidence dir (theme unchanged). Not merged; independent review follows.
