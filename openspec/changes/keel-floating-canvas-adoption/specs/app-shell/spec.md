@@ -46,15 +46,26 @@
 
 `SessionStatusPane` MUST 继续作为 `WorkspaceColumns` 的右侧列渲染在浮层卡片的
 `contentMode="fill"` 页面内，MUST NOT 映射到 `floatingPanels.right`。其宽度恢复、
-拖拽/键盘/双击复位与持久化（`keel:pane:extension-rail-width-px`）、<480 px 会话
-自动收起策略 MUST 保留；展开开关 MUST 仅在卡片实测内容宽度可容纳列表列/主列/
-右栏下限时提供，阈值与测试记录在切片证据中。390 MUST 无右栏开关与右栏。
+拖拽/键盘/双击复位与持久化（`keel:pane:extension-rail-width-px`）、480 px 会话
+自动收起策略 MUST 保留。展开开关 MUST 由卡片实测内容宽度决定，右栏显示宽度
+MUST 以 480 px 会话下限 clamp；390 MUST 无右栏开关与右栏。
 
 #### Scenario: 卡片内右栏恢复与策略
 
-- **WHEN** 1280 视口打开已存 300 px 的右栏
-- **THEN** `workspace-side-pane` 宽度在 ±2 px 内恢复；内容宽度不足 480 px 或低于
-  新阈值时策略关闭右栏且不改写入的存储值
+- **WHEN** 1280 视口以已存 300 px 宽度打开右栏（卡片内容 1064 px ≥ 1018）
+- **THEN** `workspace-side-pane` 宽度为 286 ±2 px（1064 − 296 − 480 − 2）、
+  会话列 480 ±2 px，`keel:pane:extension-rail-width-px` 保持 300（不改写）
+- **WHEN** 1440 视口恢复同一存储宽度（卡片内容 1224 px ≥ 1078）
+- **THEN** `workspace-side-pane` 恢复 300 ±2 px
+
+#### Scenario: 卡片内容宽度门与自动收起
+
+- **WHEN** 卡片实测内容宽度（`WorkspaceColumns` 的 `shellWidthPx`，非
+  `windowSize().width`）低于 实际列表列宽 + 480 + 240 + 2
+  （默认 296 px 列表 = 1018 px；列表下限 264 px = 986 px），例如 1100 的
+  884 px、1025 的 809 px、1024 的 808 px，或会话宽度不足 480 px
+- **THEN** 不渲染 `workspace-header-side-pane`，内容策略关闭右栏，且不改写
+  存储的展开/宽度偏好；390 亦无右栏开关与右栏
 
 #### Scenario: 手机无右栏
 

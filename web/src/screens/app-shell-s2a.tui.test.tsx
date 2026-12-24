@@ -272,13 +272,41 @@ test("TUI: active session exposes NativeShell headerActions and the 1280 three-c
   expect(app.shows("id:workspace-main")).toBe(true);
   expect(app.shows("id:workspace-side-pane")).toBe(false);
 
-  // The >1024 toggle opens the right status pane; the main column stays.
+  // The card-content gate at 1280 (card 1064 px web / 1072 px TUI) holds the
+  // 296 px list + 480 px conversation floor + 240 px pane floor + 2
+  // separators (1018 px), so the toggle opens the right status pane; the
+  // main column stays.
   await app.press("id:workspace-header-side-pane");
   await app.waitFor("id:session-status-pane");
   expect(app.shows("id:workspace-side-pane")).toBe(true);
   expect(app.shows("id:workspace-main")).toBe(true);
   expect(app.shows("id:session-model-chip")).toBe(false);
 }, 60_000);
+
+test("TUI: right-pane toggle follows the floating card content width (1280 shown; 1100/1025/1024 hidden)", async () => {
+  // The old window-width gate (>1024) would show the toggle at 1100/1025;
+  // the card content pages there are 896/824 px, below the 1018 px gate
+  // (296 list + 480 reading floor + 240 pane floor + 2 separators), so the
+  // pairing proves the tests are not vacuous.
+  for (const [width, shown] of [[1280, true], [1100, false], [1025, false], [1024, false]] as const) {
+    const app = await open("../../App.tsx", {
+      width,
+      height: 900,
+      locale: "zh-CN",
+      localeSettings: { languages: ["zh-CN"] },
+      host: { params: { fixture: true } },
+    });
+    await app.waitFor("id:native-shell");
+    await app.press("id:work-mode-sessions");
+    await app.waitFor("label:打开会话 发布审批");
+    await app.press("label:打开会话 发布审批");
+    await app.waitFor("id:composer-input");
+    const card = app.layout("id:native-canvas");
+    expect(`${width}:card:${!!card && card.width >= 1018}`).toBe(`${width}:card:${shown}`);
+    expect(`${width}:toggle:${app.shows("id:workspace-header-side-pane")}`).toBe(`${width}:toggle:${shown}`);
+    expect(`${width}:pane:${app.shows("id:workspace-side-pane")}`).toBe(`${width}:pane:false`);
+  }
+}, 120_000);
 
 test("TUI: 390 active session keeps model/share/back in the shell and no side-pane toggle", async () => {
   const app = await open("../../App.tsx", {

@@ -70,6 +70,49 @@ export function autoCollapseDecision(event: {
   return { closeSidePane: event.conversationWidthPx < CONVERSATION_AUTO_COLLAPSE_SIDE_PANE_WIDTH_PX };
 }
 
+/** The page content width needed to show the right status pane beside the
+ * session-list column without breaking the reading floor: the list column's
+ * resolved width + the 480 px conversation floor + the 240 px pane floor + 2
+ * separators (1018 px with the 296 px default list; 986 px at the 264 px
+ * floor). The floating card's measured page width is the subject, not the
+ * window width. */
+export function sidePaneFitWidthPx(sidebarWidthPx: number): number {
+  const sidebar = sidebarWidthPx > 0 ? sidebarWidthPx : paneWidth.secondaryNav.default;
+  return (
+    Math.round(sidebar) +
+    CONVERSATION_AUTO_COLLAPSE_SIDE_PANE_WIDTH_PX +
+    paneWidth.extensionRail.min +
+    2 * PANE_SEPARATOR_LAYOUT_PX
+  );
+}
+
+/** Whether a card content page `contentWidthPx` wide can hold the list column
+ * `sidebarWidthPx` wide, the 480 px conversation floor, the 240 px right pane
+ * floor and two splitters. A zero/unknown width is not a fit. */
+export function sidePaneFitsWidth(contentWidthPx: number, sidebarWidthPx: number): boolean {
+  if (!(contentWidthPx > 0)) return false;
+  return contentWidthPx >= sidePaneFitWidthPx(sidebarWidthPx);
+}
+
+/** The right pane's width range on a content page `contentWidthPx` wide: its
+ * token/ratio/room ceilings, with the 480 px conversation floor reserved so an
+ * opened pane can never squeeze the reading column below it. Display clamp
+ * only: a stored width larger than the room stays stored and comes back on a
+ * wider page. */
+export function sidePaneRangeWithinConversationFloor(
+  contentWidthPx: number,
+  sidebarWidthPx: number,
+  separatorsPx: number = 2 * PANE_SEPARATOR_LAYOUT_PX,
+): PaneRange {
+  return paneRange(
+    "extensionRail",
+    contentWidthPx,
+    sidebarWidthPx > 0 ? sidebarWidthPx : paneWidth.secondaryNav.default,
+    CONVERSATION_AUTO_COLLAPSE_SIDE_PANE_WIDTH_PX,
+    separatorsPx,
+  );
+}
+
 /** Which band a viewport is in: phone < 768 ≤ tablet < 1024 ≤ desktop < 1280 ≤ wide. */
 export type PaneStep = "phone" | "tablet" | "desktop" | "wide";
 

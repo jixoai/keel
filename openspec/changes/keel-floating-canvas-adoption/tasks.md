@@ -168,29 +168,73 @@
 
 ## 3. Slice 3 — right pane (`SessionStatusPane`) geometry and policy under card
 
-- [ ] 3.1 Pick and implement the `design.md` §3.1 policy: keep the 480 px
+- [x] 3.1 Pick and implement the `design.md` §3.1 policy: keep the 480 px
       conversation reading floor; make `sidePaneFits()` / the header toggle
       depend on the card's measured content width (from `WorkspaceColumns`
       `shellWidthPx`, not `windowSize().width`) so the pane opens only when
-      the content page can hold sidebar floor 264 + main floor 320 + pane
-      floor 240 + 2 separators; keep stored width clamp/persistence and
-      auto-collapse policy (`resizable-pane.tsx:64-71`,
+      the content page can hold the resolved list column + the 480 px
+      conversation floor + pane floor 240 + 2 separators; keep stored width
+      clamp/persistence and auto-collapse policy (`resizable-pane.tsx:64-71`,
       `workspace-columns.tsx:170-201`). Record the exact threshold and the
       rejected alternatives (lowering 480; window-width-only gate) in the
       slice evidence.
-- [ ] 3.2 Verify stored width restore (`keel:pane:extension-rail-width-px`),
+      Evidence: `resizable-pane.tsx` `sidePaneFitWidthPx`/`sidePaneFitsWidth`
+      (1018 px at the 296 px default list, 986 px at the 264 px floor) and
+      `sidePaneRangeWithinConversationFloor` (display clamp, stored key
+      untouched); `workspace-columns.tsx` `cardFitsPx`/`onSidePaneFitsChange`
+      + fit-close through `onSidePaneOpenChange(false)`; `App.tsx`
+      `workspaceSidePaneFits` (no window-width gate); `resizable-pane.test.tsx`
+      new pure cases; evidence `evidence/2026-12-24-s3-pane-policy/`
+      `residuals.policy` (gate/clamp/rejected alternatives) + static audit
+      `policy` group + non-vacuous 1100/1025 before/after row.
+- [x] 3.2 Verify stored width restore (`keel:pane:extension-rail-width-px`),
       drag/keyboard/double-click reset, policy close below the floor, pane
       open/close toggle reachability and focus order inside the card; verify
       `SessionStatusPane` remains a bounded column with its own sections and
       no second outer scroll.
-- [ ] 3.3 Tests: update `workspace-s2c.web.test.tsx:80-108`
+      Evidence: `workspace-s2c.web.test.tsx` 1440 exact 300 restore + 1280
+      clamp 286 (stored 300 preserved) + pane tree (one inner Scroll,
+      deliverables/status/composer sections, no outer shell scroll);
+      1440 grip case (named adjustable after the list grip, Left/Shift/Alt/
+      Right/End/Home steps 16/64/4 clamped at 446, drag clamp, double-click
+      reset to 446, close clears the keyboard scope and arrows do not
+      rewrite storage); evidence `pane-metrics` specials at 1280 light/dark
+      and `pane-interact-*` specials at 1440.
+- [x] 3.3 Tests: update `workspace-s2c.web.test.tsx:80-108`
       (stored 300 px restore + policy close at 1100) and
       `app-shell-s2a.tui.test.tsx:215-232` to the card-aware numbers; add web
       cases at 1280/1100/1024/1025 for open/close/fit; ensure 390 has no
       toggle and no pane.
-- [ ] 3.4 Evidence: workspace conversation with right pane closed and open
+      Evidence: `workspace-s2c.web.test.tsx` (1280 clamp + 1100 close; 1440
+      exact restore + pane tree; gate visible 1440/1280 and hidden
+      1100/1025/1024; 1440 grip interactions; 390 no toggle/no pane);
+      `app-shell-s2a.tui.test.tsx` (1280 toggle + new card-content gate case
+      at 1280/1100/1025/1024); `conversation.tui.test.tsx` pane cases moved
+      to 1440 (the 1200 TUI card 992 px no longer holds the 1018 px gate,
+      matching the new policy); `resizable-pane.test.tsx` +2 pure cases.
+- [x] 3.4 Evidence: workspace conversation with right pane closed and open
       (where the policy allows) at 1440/1280/1024/768/390 × light/dark; pane
       layout metrics and auto-collapse assertion; non-vacuous policy check.
+      Evidence: `evidence/2026-12-24-s3-pane-policy/` (`capture.mjs`,
+      `coverage.json`, `report.json`, `report.html`, `shots/`, `tui.txt`,
+      `web.txt`): matrix `workspace-sessions`/`workspace-chat`/
+      `workspace-chat-pane` (1440/1280)/`workspace-chat-request` (stored open
+      intent at every viewport) × light/dark × zh/en; specials pane-gate
+      (1440/1280/1100/1025/1024 × light/dark), pane-restore (1440/1280),
+      pane-autocollapse (1280→1100), pane-interact (keyboard/double-click),
+      pane-metrics (1280); non-vacuous 1100/1025: before build shows the
+      toggle/pane (old window gate), after hides them.
+
+> **Slice 3 status (this PR).** 3.1–3.4 are ticked because the policy,
+> tests and evidence exist in the tree and the named gates ran green: card-
+> content gate (1018 px at the 296 px default list / 986 px at the 264 px
+> floor) replacing the window-width gate; display-only clamp keeps the
+> 480 px conversation floor (1280 pane 286, stored 300 preserved; 1440 exact
+> 300); 480 px auto-collapse, drag/keyboard/double-click reset and persistence
+> kept; 390 no toggle/no pane. Delta spec scenario wording updated (1280
+> clamps to 286; exact 300 restore asserted at 1440); design §3.1/§8 record
+> the resolved policy and rejected alternatives. Slices 4–5 remain unchecked
+> and are separate PRs.
 
 ## 4. Slice 4 — gallery and preview `AppShell` floating
 

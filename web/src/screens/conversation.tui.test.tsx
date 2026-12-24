@@ -315,7 +315,9 @@ test("TUI: 运行中的队列、引导与停止保留明确状态", async () => 
 });
 
 test("TUI: 模型选择区分会话与租户默认，状态栏随当前会话更新", async () => {
-  const app = await openApp();
+  // 1440: the card content (1232 px TUI) holds the 296 px list, the 480 px
+  // reading floor, the 240 px pane floor and 2 separators (1018 px gate).
+  const app = await openApp(0, 1440);
   await app.press("id:work-mode-sessions");
   await app.waitFor("label:打开会话 并行工具检查", { timeout: 30_000 });
   await app.press("label:打开会话 并行工具检查");
@@ -541,7 +543,7 @@ test("TUI: store 的 deadline map 为空时，卡片回退 projection 自己的 
 });
 
 test("TUI: 状态栏插件读取失败可重试并恢复成功清单", async () => {
-  const app = await openApp(0, 1200, { fixturePluginsFailStatus: 503 });
+  const app = await openApp(0, 1440, { fixturePluginsFailStatus: 503 });
   await app.waitFor("label:打开会话 并行工具检查", { timeout: 30_000 });
   await app.press("label:打开会话 并行工具检查");
   await app.waitFor("id:conversation-list", { timeout: 30_000 });
@@ -560,7 +562,7 @@ test("TUI: 状态栏插件读取失败可重试并恢复成功清单", async () 
 });
 
 test("TUI: 插件清单 403 只说明权限且不显示无效重试", async () => {
-  const app = await openApp(0, 1200, { fixturePluginsFailStatus: 403 });
+  const app = await openApp(0, 1440, { fixturePluginsFailStatus: 403 });
   await app.waitFor("label:打开会话 并行工具检查", { timeout: 30_000 });
   await app.press("label:打开会话 并行工具检查");
   await app.waitFor("id:conversation-list", { timeout: 30_000 });
