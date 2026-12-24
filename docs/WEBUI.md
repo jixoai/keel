@@ -252,10 +252,10 @@ workspace 实际写入的 Cargo target；#376 时期写的 `~/.cargo/targets` �
 `produced=false`，由 #434 修正。
 
 **缓存只有一个身份，且只有 main 写**（#376，Owner 计划 P0）：key 是
-`nsh-web-tests-<os>-0.11.0-ps2-<sha256(web/nsh.lock, web/nsh.json)>`，**不带分片后缀**——三片跑
+`nsh-web-tests-<os>-0.11.0-ps3-<sha256(web/nsh.lock, web/nsh.json)>`，**不带分片后缀**——三片跑
 的是同一个 `nsh-extra` crate 与 TUI 宿主编译，输入相同。`ps2` 是显式的 path-set 版本：
 #434 把缓存载荷从从未出现的 `~/.cargo/targets` 改为 `~/.nsh/target`，actions/cache
-本身也会因 path set 变化而失效，key 里再写一段让旧的 0.9 分片缓存不可能被 0.10 恢复。
+本身也会因 path set 变化而失效，key 里再写一段让旧的 0.9 分片缓存不可能被 0.10 恢复；`ps3` 同时作废了 `~/.nsh/target`/`~/.nsh/builds` 里冻结旧 wasm-bindgen 的缓存，该 key 需随 wasm-bindgen-cli pin 一起 bump（#637）。
 旧 key 以 `-a/-b/-c` 结尾，三个
 分片各存了一份字节相同的 132 MB（合计 396 MB 只对应一个内容）；`web/nsh.json` 进 key 是
 因为它的 `dependencies`/`features` 决定 crate 编什么。PR 只 `actions/cache/restore`，

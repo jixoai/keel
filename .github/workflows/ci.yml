@@ -624,11 +624,20 @@ jobs:
       # manifest change therefore lands on a fresh key instead of reusing
       # objects built for a different feature set.
       #
-      # `ps2` is the explicit path-set version. #434 changed the payload from
+      # `ps2` was the explicit path-set version: #434 changed the payload from
       # the never-written `~/.cargo/targets` to the real `~/.nsh/target`;
       # actions/cache already derives its own path-set version, and this
       # segment records the same invalidation in the key so the pre-#434 0.9
       # shard entries can never be restored by a 0.10 runner again.
+      #
+      # `ps3` also invalidates entries whose `~/.nsh/target` / `~/.nsh/builds`
+      # Cargo.lock froze a wasm-bindgen older than the current CLI pin. The
+      # `nsh-extra 0.11.0` dependency `wasm-bindgen = "0.2.129"` is a caret, so
+      # a fresh resolve picks the newest release (0.2.131); a cached target dir
+      # keeps the old lock and then `nsh test --target web` fails the
+      # runtime-vs-CLI version check. A warm cache key must therefore track
+      # both NSH and the wasm-bindgen-cli pin. Bump this segment whenever the
+      # `wasm_bindgen_version` pin changes (PR #637 web-extras failure).
       - uses: actions/cache/restore@v4
         id: nsh-cache
         with:
@@ -638,9 +647,9 @@ jobs:
             ~/.nsh/target
             ~/.nsh/nshms
             ~/.nsh/builds
-          key: nsh-web-tests-${{ runner.os }}-0.11.0-ps2-${{ hashFiles('web/nsh.lock', 'web/nsh.json') }}
+          key: nsh-web-tests-${{ runner.os }}-0.11.0-ps3-${{ hashFiles('web/nsh.lock', 'web/nsh.json') }}
           restore-keys: |
-            nsh-web-tests-${{ runner.os }}-0.11.0-ps2-
+            nsh-web-tests-${{ runner.os }}-0.11.0-ps3-
       # Issue #212: a self-hosted runner keeps its cache between jobs, so the
       # archive restore/save above is pure overhead there and the job is told to
       # reuse the persistent dirs in place. A hosted runner has a fresh home per
@@ -781,19 +790,21 @@ jobs:
             ~/.nsh/target
             ~/.nsh/nshms
             ~/.nsh/builds
-          key: nsh-web-tests-${{ runner.os }}-0.11.0-ps2-${{ hashFiles('web/nsh.lock', 'web/nsh.json') }}
+          key: nsh-web-tests-${{ runner.os }}-0.11.0-ps3-${{ hashFiles('web/nsh.lock', 'web/nsh.json') }}
           restore-keys: |
-            nsh-web-tests-${{ runner.os }}-0.11.0-ps2-
+            nsh-web-tests-${{ runner.os }}-0.11.0-ps3-
       - name: web test toolchain (extras)
         # `nsh test --target web` builds the wasm test harness, so it needs the
         # wasm32 target and the wasm-bindgen CLI matching nsh's runtime. The CLI
         # is installed into ~/.keel-tools/bin (not the runner's ~/.cargo/bin),
         # path-gated and version-pinned to 0.2.131, and asserted after the
-        # install so a stale binary fails closed. Moved here from shard a by
-        # #434; the TUI shards no longer install this toolchain. It is not in
-        # the main-save NSH cache path: shard a (the only writer) does not
-        # produce it, so extras installs it on every run, in parallel with the
-        # suite shards.
+        # install so a stale binary fails closed. The NSH cache identity above
+        # carries the same pin (`-ps3-`); bump it with the pin or a warm target
+        # dir restores a stale wasm-bindgen resolution (PR #637). Moved here
+        # from shard a by #434; the TUI shards no longer install this toolchain.
+        # It is not in the main-save NSH cache path: shard a (the only writer)
+        # does not produce it, so extras installs it on every run, in parallel
+        # with the suite shards.
         run: |
           set -euo pipefail
           if ! command -v cargo >/dev/null 2>&1; then
@@ -947,7 +958,8 @@ jobs:
       # The product package's web runtime artifacts live in `~/.nsh/target`
       # (nsh forces its own cargo target dir), so a warm entry skips most of
       # the Rust build. This job never saves: `web-tests` shard a is the single
-      # writer of this key (see the cache comment there).
+      # writer of this key (see the cache comment there). The `-ps3-` key
+      # tracks the wasm-bindgen-cli pin too: bump both together.
       - uses: actions/cache/restore@v4
         id: nsh-cache
         with:
@@ -957,9 +969,9 @@ jobs:
             ~/.nsh/target
             ~/.nsh/nshms
             ~/.nsh/builds
-          key: nsh-web-tests-${{ runner.os }}-0.11.0-ps2-${{ hashFiles('web/nsh.lock', 'web/nsh.json') }}
+          key: nsh-web-tests-${{ runner.os }}-0.11.0-ps3-${{ hashFiles('web/nsh.lock', 'web/nsh.json') }}
           restore-keys: |
-            nsh-web-tests-${{ runner.os }}-0.11.0-ps2-
+            nsh-web-tests-${{ runner.os }}-0.11.0-ps3-
       # Issue #445: the product package needs the same wasm toolchain `web-extras`
       # installs (nsh 0.10 builds nsh-extra's web runtime from Rust/wasm), but
       # paying a `cargo install wasm-bindgen-cli` in a fourth job is waste.
@@ -979,7 +991,8 @@ jobs:
       - name: wasm toolchain (nsh-extra web runtime)
         # Mirrors web-extras' install (rustup fallback, wasm32 target,
         # llvm-tools for the Rust crate's archiver) and release.yml's
-        # wasm-bindgen pin. The final `test` is the fail-closed version check:
+        # wasm-bindgen pin. The `-ps3-` NSH cache identity tracks this pin too
+        # (bump both together). The final `test` is the fail-closed version check:
         # a restored or freshly installed CLI of another version fails here.
         run: |
           set -euo pipefail
