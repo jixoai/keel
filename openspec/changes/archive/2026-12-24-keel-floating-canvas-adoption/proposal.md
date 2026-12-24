@@ -211,7 +211,7 @@ remains unaffected (no kit manifest component added/removed).
   change, no backend/protocol change, no change to `openspec/specs` (delta lands
   with slice 1), no change to issue #603 or #601.
 - Evidence directories under
-  `openspec/changes/keel-floating-canvas-adoption/evidence/<date>-<slice>/`
+  `openspec/changes/archive/2026-12-24-keel-floating-canvas-adoption/evidence/<date>-<slice>/`
   (script-generated only), plus any change-local capture scripts.
 
 ## Non-goals

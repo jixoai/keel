@@ -5,7 +5,7 @@
 > Unchecked tasks are not implemented and MUST NOT be claimed in a PR, status
 > report or demo. Slices are independent PRs; each carries the changed-file
 > coverage manifest and its own evidence directory under
-> `openspec/changes/keel-floating-canvas-adoption/evidence/<date>-<slice>/`.
+> `openspec/changes/archive/2026-12-24-keel-floating-canvas-adoption/evidence/<date>-<slice>/`.
 
 ## 0. Planning and contract freeze (this change)
 
@@ -409,7 +409,7 @@
       leftover process or listener). Shots under `shots/native/` hash-bound in
       `report.json` `native`; Windows native/Mica NOT captured and not claimed
       (`DOCUMENTED_NOT_CAPTURED`).
-- [ ] 5.4 Independent A/B/C review gates (implementation team MUST NOT
+- [x] 5.4 Independent A/B/C review gates (implementation team MUST NOT
       self-review): A security/red-team (no sg style override, no extra import
       door, no permission/route regression, no secret/leak in config); B
       functional/link (each button/row/route press → real state change → UI
@@ -417,27 +417,39 @@
       C visual/device (390/768/1024/1280/1440 light/dark before/after,
       contrast AA, card corners/inset, no overflow, dock clearance). P0/P1
       zero, P2s in backlog with destination; defect table filled.
-      Note: review package prepared in `report.json` `review` (A/B/C scope +
-      evidence pointers + defect table skeleton with P2-s5-01); verdicts left
-      null for the independent reviewers; 5.4 + the 审查门禁 boxes stay unchecked
-      until the parent runs the reviewers after this PR.
-- [ ] 5.5 PR cites Owner 2026-12-23 as-is direction, the pinned `sg-v2.2.0`,
+      Evidence: independent A/B/C reviewer subagent on head `d90879141`
+      returned MERGE (P0 0 · P1 0 · P2 4 = P2-s5-01 closed test-literal + 3
+      review-package accuracy findings P2-s5-02/03/04 + P3 8), all fixed in
+      `2fbf99821` (docs/evidence only) and delta-confirmed CONFIRM. Defect
+      table: P0 0 · P1 0 · P2 4 (P2-s5-01 fixed test-only `26858eaef`;
+      P2-s5-02 PR body closing-reference reworded; P2-s5-03 native press
+      wording aligned to test; P2-s5-04 settings-press assertion named
+      content-change + pointers) · P3 8 (all fixed in `2fbf99821`). C
+      contrast AA pointer: slice 2 settings 36 clears-AA assertions
+      (ratios 5.44–18.62) + identical workspace surface colours before/after;
+      dock clearance pointer: slice 4 `dockClearance` facts + S5 `scrollEnd`;
+      corner clip: S5 radius/clip facts + slice 4 pixel/hit test. Report:
+      `report.json` `review` (status MERGE, verdicts + reviewDelta).
+- [x] 5.5 PR cites Owner 2026-12-23 as-is direction, the pinned `sg-v2.2.0`,
       baseline `4b2d5efc`, `Refs #602` (and #603 dependency note), evidence
       paths, validation output; no merge until review verdict; after merge
       archive this change (with the slice-1 spec delta applied) and close
       #602 only when all slices are delivered.
-      Note: PR body cites the Owner direction, pinned sg (current `sg-v2.4.2`,
-      baseline `sg-v2.2.0`), baseline `4b2d5efc`, `Refs #602`, the #603 note
-      (closed/fixed) and the evidence paths; 5.5 stays unchecked until the
-      parent merges after the review verdict and archives this change.
+      Evidence: PR #632 body cites the Owner direction, pinned sg (current
+      `sg-v2.4.2`, baseline `sg-v2.2.0`), baseline `4b2d5efc`, `Refs #602`,
+      the #603 note (closed/fixed) and the evidence paths; merged as
+      `4291294cb..` squash after the independent review (MERGE + delta
+      CONFIRM) + CI 10/10; this change archived with both spec deltas applied
+      (`app-shell` + `client-shell`); #602 closed with the disposition
+      comment.
 
 ## 审查门禁（交付前必须全勾；缺一不得声称「完成」）
 
-- [ ] **A 安全红队**（独立子代理）：无 sg 样式覆盖/第二导入门；无路由、权限门、能力门变更；无敏感信息/配置泄漏；`solid-glass-imports` + `sg-no-style-override` 绿。
-  - 证据：`openspec/changes/keel-floating-canvas-adoption/evidence/<date>-<slice>/report.json`（A 轴段）
-- [ ] **B 功能与链路红队**（独立子代理）：产品壳 workspace/settings/plugins/board/teams/records/identity 与 `/kit`、preview 逐项「点击/导航 → 数据真实变化 → UI 反映 → 失败可读」；设置二级导航选组切内容；右栏开关/拖拽/恢复/策略；五态齐备；无横向溢出。
-  - 证据：`openspec/changes/keel-floating-canvas-adoption/evidence/<date>-<slice>/report.html`（B 轴段）
-- [ ] **C 视觉与设备红队**（独立子代理）：390×844 / 768×1024 / 1024×900 / 1280×900 / 1440×900 明暗截图；卡片存在/内嵌 12/8、18pt 圆角、无外层滚动、内部列各自滚动；对比度与圆角裁剪；before/after 审计 UNCOVERED=0。
-  - 证据：`openspec/changes/keel-floating-canvas-adoption/evidence/<date>-<slice>/report.html`（C 轴段）+ shots/
-- [ ] **P0/P1 清零**；P2 已进 backlog 并标注去向
-- [ ] 缺陷分级表已回填（P0/P1/P2 数量、修复提交、豁免理由）
+- [x] **A 安全红队**（独立子代理）：无 sg 样式覆盖/第二导入门；无路由、权限门、能力门变更；无敏感信息/配置泄漏；`solid-glass-imports` + `sg-no-style-override` 绿。
+  - 证据：`openspec/changes/archive/2026-12-24-keel-floating-canvas-adoption/evidence/2026-12-24-s5-final/report.json`（A 轴段；独立复核 `d90879141` MERGE P0/P1=0 + `2fbf99821` CONFIRM；diff 0 产品代码，仅测试/文档/证据）
+- [x] **B 功能与链路红队**（独立子代理）：产品壳 workspace/settings/plugins/board/teams/records/identity 与 `/kit`、preview 逐项「点击/导航 → 数据真实变化 → UI 反映 → 失败可读」；设置二级导航选组切内容；右栏开关/拖拽/恢复/策略；五态齐备；无横向溢出。
+  - 证据：`openspec/changes/archive/2026-12-24-keel-floating-canvas-adoption/evidence/2026-12-24-s5-final/report.html`（B 轴段）+ 各 slice 证据（settings-navpress 内容变化、pane gate 1100/1025、restore 1440/1280、header press、rail press、appearance toggle；S5 矩阵覆盖 workspace/settings/kit/preview，plugins/board/teams/records/identity 由各 slice 测试与 roots 测试覆盖——见 `report.json` `knownLimitations`）
+- [x] **C 视觉与设备红队**（独立子代理）：390×844 / 768×1024 / 1024×900 / 1280×900 / 1440×900 明暗截图；卡片存在/内嵌 12/8、18pt 圆角、无外层滚动、内部列各自滚动；对比度与圆角裁剪；before/after 审计 UNCOVERED=0。
+  - 证据：`openspec/changes/archive/2026-12-24-keel-floating-canvas-adoption/evidence/2026-12-24-s5-final/report.html`（C 轴段）+ shots/（308 matrix captures + 108 specials + 8 native shots；对比度指针 slice 2 36 clears-AA 断言 ratios 5.44–18.62 + workspace 表面色 before/after 相同；dock clearance 指针 slice 4 `dockClearance` + S5 `scrollEnd`；18pt 圆角 clipping：S5 radius/clip facts + slice 4 像素/命中测试）
+- [x] **P0/P1 清零**；P2 已进 backlog 并标注去向（P2-s5-01 已修；P2-s5-02/03/04 均为评审包/证据措辞，已在 `2fbf99821` 修正；无遗留 P2 产品项）
+- [x] 缺陷分级表已回填（P0/P1/P2 数量、修复提交、豁免理由）：P0 0 · P1 0 · P2 4（全部修复/关闭：P2-s5-01 `26858eaef`；P2-s5-02/03/04 `2fbf99821`）· P3 8（`2fbf99821`）
