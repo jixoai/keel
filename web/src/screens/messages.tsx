@@ -1351,9 +1351,11 @@ export function TurnRow(props: {
                 <If when={runningActive() || !!copyText() || retryable()}>
                   {/* 复制/重试/时间 for the turn's answer (C3); while the turn is
                       running the same bottom row carries the persistent loading
-                      indicator (no "thinking…" words: motion only, C7). #601 owns
-                      the visibility gate; the presentation is pinned sg TurnStatus
-                      with the localized label (no sg English elapsed formatter). */}
+                      indicator — pinned sg TurnStatus, which renders the localized
+                      status label (运行中 / Running) beside its motion glyph, so
+                      the earlier "no 'thinking…' words: motion only" note no
+                      longer applies; no sg English elapsed formatter is shown.
+                      #601 owns the visibility gate. */}
                   <ActionLine turnId={props.turn().turnId} time={settledTime()} pinned={runningActive} testID={`actions-${props.turn().turnId}`}>
                     <If when={runningActive()}>
                       <SgTurnStatus activity="running" label={t("runState.running")} testID="turn-running-indicator" />

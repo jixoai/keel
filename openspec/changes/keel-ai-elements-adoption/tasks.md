@@ -72,8 +72,13 @@
       defaults may show), children = `PluginToolRendererSlot` + `McpAppSlot`
       + waiting text (`conversation.tool.waiting`); `defaultOpen` for
       `hasPluginToolRenderer`; `testID=tool-<id>`; record input/output order
-      as accepted sg order delta. Keep result text fallback rules (1400
-      preview, error tone).
+      as accepted sg order delta, and record the failed-result error tone as
+      an accepted delta + upstream ask: the old ToolRow colored
+      `props.call.error` result text with `color.danger`, while pinned sg
+      `Tool`/`CodeBlock` has no error-tone prop (fixed foreground) and no sg
+      style override is added — the failed state stays marked by the sg error
+      status word/icon and the group "N 个失败" count. Keep result text
+      fallback rules (1400 preview) and the failed status word/icon.
 - [x] A.5 `ToolGroup` (`messages.tsx:520`) and `ToolFamilyGroup` (:482) → sg
       `Trace` (`ai.tsx:1645`) for the folded group/family line with sg `Tool`
       rows (or `StepGroup`/`StepList`/`StepRow` when all calls are plain
