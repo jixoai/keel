@@ -83,20 +83,21 @@ export const isNarrow = (): boolean => windowSize().width < 1024;
 export const recordsInline = (): boolean => windowSize().width >= BOOK_RECORDS_INLINE_MIN_PX;
 
 /** A control that meets the 44px touch floor on a phone and keeps the kit's
- * own height elsewhere. */
-export const touchStyle = (): StyleProp<ViewStyle> => kitTouchStyle(isMobile());
+ * own height elsewhere. A board surface inside a narrow host pane passes its
+ * own `mobile` (`boardViewMobile()`) instead of the window's width. */
+export const touchStyle = (mobile: boolean = isMobile()): StyleProp<ViewStyle> => kitTouchStyle(mobile);
 
 /** A 44 × 44 square press target (a phone's icon button). */
-export const touchSquare = (): StyleProp<ViewStyle> => kitTouchTargetStyle(isMobile());
+export const touchSquare = (mobile: boolean = isMobile()): StyleProp<ViewStyle> => kitTouchTargetStyle(mobile);
 
 /** The height of a field-row control on this layout. */
-export const fieldHeight = (): number => (isMobile() ? BOOK_TOUCH_PX : BOOK_FIELD_HEIGHT_PX);
+export const fieldHeight = (mobile: boolean = isMobile()): number => (mobile ? BOOK_TOUCH_PX : BOOK_FIELD_HEIGHT_PX);
 
 /** The `height` prop for an Input/Select: `undefined` on a pointer layout (its
  * `size="field"` decides), the 44px floor on a phone. Never pass
  * `height: undefined` through `style`: NSH's later-wins merge would erase the
  * component's own height and collapse the field to its text line. */
-export const fieldHeightProp = (): number | undefined => (isMobile() ? BOOK_TOUCH_PX : undefined);
+export const fieldHeightProp = (mobile: boolean = isMobile()): number | undefined => (mobile ? BOOK_TOUCH_PX : undefined);
 
 /** The focus ring at the kit's measured contrast (the kit's own helper is not
  * part of its public surface, so the same two values are repeated here: an
@@ -260,8 +261,11 @@ export function SheetHead(props: {
   testID?: string;
   /** Keep the 28/34 title scale on a phone instead of dropping to 20/24. */
   titleScale?: "display" | "title";
+  /** A board surface inside a narrow host pane passes its own mobile state. */
+  mobile?: boolean;
 }) {
-  const titleSize = !isMobile() || props.titleScale === "title" ? typeScale["2xl"] : typeScale.section;
+  const mobile = () => props.mobile ?? isMobile();
+  const titleSize = !mobile() || props.titleScale === "title" ? typeScale["2xl"] : typeScale.section;
   const titleLineHeight = Math.round(titleSize * lineHeight.tight);
   return (
     <View testID={props.testID} style={{ flexDirection: "column", gap: space.sm, paddingBottom: space.md }}>
@@ -288,13 +292,13 @@ export function SheetHead(props: {
               // A phone gives the page's primary actions their own row: the
               // title keeps its full width instead of competing with a button
               // for the same line.
-              marginLeft: isMobile() ? 0 : "auto",
-              width: isMobile() ? "100%" : undefined,
-              flexBasis: isMobile() ? "100%" : undefined,
+              marginLeft: mobile() ? 0 : "auto",
+              width: mobile() ? "100%" : undefined,
+              flexBasis: mobile() ? "100%" : undefined,
               flexDirection: "row",
               alignItems: "center",
               flexWrap: "wrap",
-              justifyContent: isMobile() ? "flex-end" : "flex-start",
+              justifyContent: mobile() ? "flex-end" : "flex-start",
               gap: space.sm,
             }}
           >
@@ -358,7 +362,8 @@ export function BandHead(props: { num: string; title: string; right?: JSX.Elemen
  * page keeps the object's one source of truth one tap away. On a phone the
  * note wraps to its own line: a long English sentence cannot share the row
  * with the label and the hairline without running past the viewport. */
-export function SectionLabel(props: { text: string; note?: string; onNotePress?: () => void; testID?: string }) {
+export function SectionLabel(props: { text: string; note?: string; onNotePress?: () => void; testID?: string; mobile?: boolean }) {
+  const mobile = () => props.mobile ?? isMobile();
   const note = () =>
     props.note ? (
       props.onNotePress ? (
@@ -368,7 +373,7 @@ export function SectionLabel(props: { text: string; note?: string; onNotePress?:
           label={props.note}
           accessibilityLabel={props.note}
           onPress={props.onNotePress}
-          style={isMobile() ? { alignSelf: "flex-start", maxWidth: "100%", minHeight: BOOK_TOUCH_PX } : undefined}
+          style={mobile() ? { alignSelf: "flex-start", maxWidth: "100%", minHeight: BOOK_TOUCH_PX } : undefined}
         />
       ) : (
         <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{props.note}</Text>
@@ -376,7 +381,7 @@ export function SectionLabel(props: { text: string; note?: string; onNotePress?:
     ) : null;
   return (
     <If
-      when={isMobile()}
+      when={mobile()}
       else={
         <View testID={props.testID} style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
           <Text style={{ fontSize: typeScale.sm, fontWeight: weight.semibold, color: color.foreground }}>{props.text}</Text>
@@ -766,7 +771,10 @@ export function PageLoading(props: {
   cardSecondHeight?: number;
   cardIdentityGap?: number;
   cardMetaHeight?: number;
+  /** A board surface inside a narrow host pane passes its own mobile state. */
+  mobile?: boolean;
 }) {
+  const mobile = () => props.mobile ?? isMobile();
   const rows = () => Math.max(5, props.rows ?? 6);
   const label = () => props.label ?? t("common.loading");
   const avatar = () => props.leading !== "none";
@@ -779,7 +787,7 @@ export function PageLoading(props: {
   const secondHeight = () => props.cardSecondHeight ?? typeScale["2xs"];
   const identityGap = () => props.cardIdentityGap ?? space.md;
   const metaHeight = () => props.cardMetaHeight ?? typeScale.base;
-  const shape = (): "table" | "cards" | "rows" => props.shape ?? (isMobile() ? "cards" : "table");
+  const shape = (): "table" | "cards" | "rows" => props.shape ?? (mobile() ? "cards" : "table");
   // A detail loader without a table template still gets four equal text
   // tracks; a list passes its real template so geometry is shared, never px.
   const tracks = () => props.columns ?? "minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) 120px";
@@ -925,6 +933,8 @@ export function PageError(props: {
   retryingLabel?: string;
   retryA11y?: string;
   buttonSize?: ButtonSize;
+  /** A board surface inside a narrow host pane passes its own mobile state. */
+  mobile?: boolean;
 }) {
   return (
     <Empty
@@ -943,7 +953,7 @@ export function PageError(props: {
             loading={props.retrying}
             accessibilityLabel={props.retryA11y ?? t("common.retry")}
             onPress={props.onRetry}
-            style={touchStyle()}
+            style={touchStyle(props.mobile)}
           />
         ) : undefined
       }
@@ -971,6 +981,8 @@ export function PageEmpty(props: {
   primaryTestID?: string;
   secondaryTestID?: string;
   buttonSize?: ButtonSize;
+  /** A board surface inside a narrow host pane passes its own mobile state. */
+  mobile?: boolean;
 }) {
   return (
     <Empty
@@ -989,7 +1001,7 @@ export function PageEmpty(props: {
                 label={props.primaryLabel}
                 accessibilityLabel={props.primaryLabel}
                 onPress={props.onPrimary}
-                style={touchStyle()}
+                style={touchStyle(props.mobile)}
               />
             ) : null}
             {props.secondaryLabel && props.onSecondary ? (
@@ -1000,7 +1012,7 @@ export function PageEmpty(props: {
                 label={props.secondaryLabel}
                 accessibilityLabel={props.secondaryLabel}
                 onPress={props.onSecondary}
-                style={touchStyle()}
+                style={touchStyle(props.mobile)}
               />
             ) : null}
           </>
@@ -1029,6 +1041,10 @@ export function PagePermission(props: {
   technicalDetail?: string;
   accountName?: string;
   buttonSize?: ButtonSize;
+  /** Board permission faces inside a narrow host pane pass the runtime mobile. */
+  mobile?: boolean;
+  /** Override the default workspace back (the board goes through its runtime). */
+  onBack?: () => void;
 }) {
   const account = () => props.accountName || store.identity()?.displayName || store.identity()?.username || t("permission.page.accountFallback");
   const request = () =>
@@ -1060,8 +1076,8 @@ export function PagePermission(props: {
               size={props.buttonSize}
               label={props.backLabel ?? t("permission.page.back")}
               accessibilityLabel={props.backLabel ?? t("permission.page.back")}
-              onPress={() => store.openChapter("workspace")}
-              style={touchStyle()}
+              onPress={() => (props.onBack ? props.onBack() : store.openChapter("workspace"))}
+              style={touchStyle(props.mobile)}
             />
             <Button
               testID="page-permission-copy"
@@ -1070,7 +1086,7 @@ export function PagePermission(props: {
               label={props.copyLabel ?? t("permission.page.copy")}
               accessibilityLabel={props.copyLabel ?? t("permission.page.copy")}
               onPress={copy}
-              style={touchStyle()}
+              style={touchStyle(props.mobile)}
             />
           </View>
           <If when={!!props.capabilityKey}>
