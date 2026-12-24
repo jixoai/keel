@@ -1,0 +1,835 @@
+{
+  "codeCommit": "44b3f5c924089ae9f610dd524089ca98f0fe1cec",
+  "baseCommit": "41e55b8aee07910553066ef6ccea33cd748a83dd",
+  "diffBaseCommit": "41e55b8aee07910553066ef6ccea33cd748a83dd",
+  "sourceDirtyAtCapture": [],
+  "builds": {
+    "before": {
+      "commit": "41e55b8aee07910553066ef6ccea33cd748a83dd",
+      "package": {
+        "sha256": "c422eb5e175efff2735b8832fae5fdbd49cfdaca5e330faf8ae7ae0dd26ea9e5",
+        "files": 87
+      }
+    },
+    "after": {
+      "commit": "44b3f5c924089ae9f610dd524089ca98f0fe1cec",
+      "package": {
+        "sha256": "1f90ce7627a6ad53063685ce5dcd22e6f8124538ddf653c12652c87f706b0fe2",
+        "files": 87
+      }
+    }
+  },
+  "matrix": {
+    "viewports": [
+      "1440x900",
+      "1280x900",
+      "1024x900",
+      "768x900",
+      "390x844"
+    ],
+    "themes": [
+      "light",
+      "dark"
+    ],
+    "locales": [
+      "zh",
+      "en"
+    ],
+    "screens": [
+      "welcome",
+      "composer-queue",
+      "attachment-ready",
+      "composer-chips",
+      "welcome-prefill",
+      "composer-guide",
+      "composer-chips-remove",
+      "welcome-en",
+      "composer-queue-en",
+      "attachment-ready-en"
+    ],
+    "harnessStates": [
+      "attachment-ready",
+      "attachment-loading",
+      "attachment-forbidden",
+      "attachment-error",
+      "attachment-file-forbidden",
+      "welcome-default",
+      "welcome-prefill"
+    ]
+  },
+  "visual": [
+    {
+      "file": "web/src/screens/attachment-row.tsx",
+      "screens": [
+        "attachment-ready",
+        "attachment-ready-en",
+        "harness-attachment-ready",
+        "harness-attachment-loading",
+        "harness-attachment-forbidden",
+        "harness-attachment-error",
+        "harness-attachment-file-forbidden"
+      ],
+      "before": "shots/before/matrix/attachment-ready-1280-dark-zh.png",
+      "after": "shots/after/matrix/attachment-ready-1280-dark-zh.png",
+      "note": "Row root → sg Attachment family (state mapping; AttachmentContent/Title/Description/Actions; Keel thumbnail block kept outside AttachmentMedia). Representative pair: attachment-ready 1280 dark zh; harness five-state pairs at 1024 light/dark in shots/<phase>/harness/.",
+      "registrant": "pinch629",
+      "date": "2026-12-24"
+    },
+    {
+      "file": "web/src/screens/composer.tsx",
+      "screens": [
+        "composer-queue",
+        "composer-guide",
+        "composer-chips",
+        "composer-chips-remove",
+        "composer-queue-en"
+      ],
+      "before": "shots/before/matrix/composer-chips-1280-dark-zh.png",
+      "after": "shots/after/matrix/composer-chips-1280-dark-zh.png",
+      "note": "Toolbar row → sg ComposerFooter/ComposerFooterEnd with kept composer-* controls; pending chips → sg Tag (removeLabel). Representative pair: composer-chips 1280 dark zh; queue/guide/mode-tabs and remove states also captured across the matrix.",
+      "registrant": "pinch629",
+      "date": "2026-12-24"
+    },
+    {
+      "file": "web/src/screens/messages.tsx",
+      "screens": [
+        "welcome",
+        "welcome-prefill",
+        "welcome-en"
+      ],
+      "before": "shots/before/matrix/welcome-1280-dark-zh.png",
+      "after": "shots/after/matrix/welcome-1280-dark-zh.png",
+      "note": "EmptyConversation suggestions → sg Suggestion rows (accessible name = row text, 56 pt rowMinHeight) and dead QueuePanel removed. Representative pair: welcome 1280 dark zh; full matrix at 5 viewports × light/dark, extra welcome-prefill, and en chrome.",
+      "registrant": "pinch629",
+      "date": "2026-12-24"
+    }
+  ],
+  "exemptions": [
+    {
+      "file": "openspec/changes/keel-ai-elements-adoption/design.md",
+      "type": "type 1",
+      "proof": "OpenSpec design doc: aligns the documented matrix with the captured viewports (Slice B follows Slice A's 768×900 precedent for the same desktop height). No runtime surface; `openspec validate keel-ai-elements-adoption --strict` PASS.",
+      "registrant": "pinch629",
+      "date": "2026-12-24"
+    },
+    {
+      "file": "openspec/changes/keel-ai-elements-adoption/tasks.md",
+      "type": "type 1",
+      "proof": "OpenSpec change tasks checklist for Slice B (B.1–B.6 + A.13); no runtime surface; `openspec validate keel-ai-elements-adoption --strict` PASS.",
+      "registrant": "pinch629",
+      "date": "2026-12-24"
+    },
+    {
+      "file": "scripts/ui-doctrine-baseline.json",
+      "type": "type 1",
+      "proof": "Baseline ratchet tightened: 587→585 entries (removed the two `conversation.queue.title` no-middot-separator rows of the deleted QueuePanel keys). `node scripts/ui-doctrine-lint.mjs --self-test` PASS + `--web web` 0 new violations.",
+      "registrant": "pinch629",
+      "date": "2026-12-24"
+    },
+    {
+      "file": "scripts/web-tests-shards.json",
+      "type": "type 1",
+      "proof": "Test shard manifest: adds src/screens/composer-ai-elements.tui.test.tsx (c) and src/screens/composer-attachments.tui.test.tsx (b). `node scripts/web-tests-shards.mjs --check` PASS (206 files).",
+      "registrant": "pinch629",
+      "date": "2026-12-24"
+    },
+    {
+      "file": "web/App.tui.test.tsx",
+      "type": "type 1",
+      "proof": "Test-only selector update: the two welcome-suggestion presses address the sg Suggestion rows by `id:conversation-welcome-suggestion-N` (the old `label:填入建议，不会发送：…` chrome is gone); prefill-never-send assertions kept. Focused TUI run PASS.",
+      "registrant": "pinch629",
+      "date": "2026-12-24"
+    },
+    {
+      "file": "web/locales/en.json",
+      "type": "type 1",
+      "proof": "Removed only dead locale keys: `welcome.suggestionA11y` (the old per-row label) and the four `conversation.queue.*` keys (QueuePanel removed). After the change no source references them (static audit) and the rendered copy is otherwise identical; the welcome/composer/attachment captures prove the live chrome.",
+      "registrant": "pinch629",
+      "date": "2026-12-24"
+    },
+    {
+      "file": "web/locales/zh-CN.json",
+      "type": "type 1",
+      "proof": "Removed only dead locale keys: `welcome.suggestionA11y` (the old per-row label) and the four `conversation.queue.*` keys (QueuePanel removed). After the change no source references them (static audit) and the rendered copy is otherwise identical; the welcome/composer/attachment captures prove the live chrome.",
+      "registrant": "pinch629",
+      "date": "2026-12-24"
+    },
+    {
+      "file": "web/src/screens/attachment-row.harness.tsx",
+      "type": "type 1",
+      "proof": "Harness-only: the committed edit adds the page backdrop (`backgroundColor: color.background`, copied from the production page shell) and calls restoreAppearance() so the before/after harness screenshots follow the stored light/dark appearance; the after capture runs this committed file unchanged (no runtime patch). Product row unchanged by this edit.",
+      "registrant": "pinch629",
+      "date": "2026-12-24"
+    },
+    {
+      "file": "web/src/screens/attachment-row.tui.test.tsx",
+      "type": "type 1",
+      "proof": "Test-only: pins the sg Attachment root (`attachment-<fileId>`, wrapper accessible name) and the existing five state testIDs; nsh test --target tui PASS 15/15.",
+      "registrant": "pinch629",
+      "date": "2026-12-24"
+    },
+    {
+      "file": "web/src/screens/composer-ai-elements.tui.test.tsx",
+      "type": "type 1",
+      "proof": "New TUI test: pins sg ComposerFooter/ComposerFooterEnd with composer-* testIDs, the sg Attachment row root + terminal face on the fixture attachment (the five projection states are pinned by attachment-row.tui.test.tsx + the web harness), sg Suggestion rows prefill-only, and the queue↔guide mode switch both directions; nsh test --target tui PASS 3/3.",
+      "registrant": "pinch629",
+      "date": "2026-12-24"
+    },
+    {
+      "file": "web/src/screens/composer-attachments.harness.tsx",
+      "type": "type 1",
+      "proof": "New TUI/web harness: seeds the real composer pending list through prefillComposer and mounts the production Composer; test-only.",
+      "registrant": "pinch629",
+      "date": "2026-12-24"
+    },
+    {
+      "file": "web/src/screens/composer-attachments.tui.test.tsx",
+      "type": "type 1",
+      "proof": "New TUI test: sg Tag pending chips (icon/name/removeLabel), removal changes the list, zh/en labels; nsh test --target tui PASS 2/2.",
+      "registrant": "pinch629",
+      "date": "2026-12-24"
+    },
+    {
+      "file": "web/src/screens/composer-queue-preview.tui.test.tsx",
+      "type": "type 1",
+      "proof": "Test-only: extends the queue preview case with sg footer testIDs and the queue↔guide tab switch; nsh test --target tui PASS 1/1.",
+      "registrant": "pinch629",
+      "date": "2026-12-24"
+    },
+    {
+      "file": "web/src/screens/conversation-welcome.harness.tsx",
+      "type": "type 1",
+      "proof": "Harness-only: calls restoreAppearance() so the welcome harness screenshots follow the stored light/dark appearance; the after capture runs this committed file unchanged (no runtime patch).",
+      "registrant": "pinch629",
+      "date": "2026-12-24"
+    },
+    {
+      "file": "web/src/screens/conversation-welcome.layout.test.tsx",
+      "type": "type 1",
+      "proof": "Test-only: pins the sg Suggestion rows (accessible name = suggestion text, per-item testIDs) alongside the 56 px row geometry and prefill-only behaviour; nsh test --target web PASS 1/1.",
+      "registrant": "pinch629",
+      "date": "2026-12-24"
+    },
+    {
+      "file": "web/src/screens/conversation.web.test.tsx",
+      "type": "type 1",
+      "proof": "Test-only: adds the 768 busy-composer single-row assertion (composer-footer height <= 40, attach/mode/stop/send on the same row, composer-surface height <= 112, send not clipped) and keeps the existing web cases; nsh test --target web PASS 12/12.",
+      "registrant": "pinch629",
+      "date": "2026-12-24"
+    }
+  ],
+  "assertions": [
+    {
+      "name": "after welcome: 3 sg Suggestion rows, per-item testIDs, role=button, accessible name = row text, >=56 px",
+      "pass": true,
+      "detail": "[{\"id\":\"conversation-welcome-suggestion-1\",\"role\":\"button\",\"label\":\"先问我几句，再帮我梳理今天的优先事项\",\"h\":56},{\"id\":\"conversation-welcome-suggestion-2\",\"role\":\"button\",\"label\":\"把这段材料整理成清晰的行动项\",\"h\":56},{\"id\":\"conversation-welcome-suggestion-3\",\"role\":\"button\",\"label\":\"帮我检查一项工作，并说明结果依据\",\"h\":56}]"
+    },
+    {
+      "name": "after welcome: old Keel suggestion label ('填入建议，不会发送：') is gone",
+      "pass": true,
+      "detail": "rows=[\"先问我几句，再帮我梳理今天的优先事项\",\"把这段材料整理成清晰的行动项\",\"帮我检查一项工作，并说明结果依据\"]"
+    },
+    {
+      "name": "before welcome: old Keel Button rows (label prefixed '填入建议，不会发送：', 56 px)",
+      "pass": true,
+      "detail": "[{\"id\":\"conversation-welcome-suggestion-1\",\"label\":\"填入建议，不会发送：先问我几句，再帮我梳理今天的优先事项\",\"h\":56},{\"id\":\"conversation-welcome-suggestion-2\",\"label\":\"填入建议，不会发送：把这段材料整理成清晰的行动项\",\"h\":56},{\"id\":\"conversation-welcome-suggestion-3\",\"label\":\"填入建议，不会发送：帮我检查一项工作，并说明结果依据\",\"h\":56}]"
+    },
+    {
+      "name": "welcome: before/after pixel pair differs",
+      "pass": true,
+      "detail": "before=efb2083970 after=6addedcdfc"
+    },
+    {
+      "name": "before welcome-prefill: suggestion press pre-fills the input without sending",
+      "pass": true,
+      "detail": "input=\"把这段材料整理成清晰的行动项\" welcome=true running=false"
+    },
+    {
+      "name": "after welcome-prefill: suggestion press pre-fills the input without sending",
+      "pass": true,
+      "detail": "input=\"把这段材料整理成清晰的行动项\" welcome=true running=false"
+    },
+    {
+      "name": "welcome-prefill: before/after pixel pair differs",
+      "pass": true,
+      "detail": "before=6d3dea08fe after=bbfbf85056"
+    },
+    {
+      "name": "after welcome: sg ComposerFooter + ComposerFooterEnd present inside composer-surface",
+      "pass": true,
+      "detail": "footer=true end=true footerRect={\"x\":538,\"y\":827,\"width\":694,\"height\":32,\"right\":1232,\"bottom\":859} shell={\"x\":525,\"y\":768,\"width\":720,\"height\":104,\"right\":1245,\"bottom\":872}"
+    },
+    {
+      "name": "before welcome: no composer-footer / composer-footer-end testIDs (Keel plain toolbar row)",
+      "pass": true,
+      "detail": "footer=false end=false"
+    },
+    {
+      "name": "composer footer rows welcome: before/after pixel pair differs",
+      "pass": true,
+      "detail": "before=efb2083970 after=6addedcdfc"
+    },
+    {
+      "name": "after composer-queue: sg ComposerFooter + ComposerFooterEnd present inside composer-surface",
+      "pass": true,
+      "detail": "footer=true end=true footerRect={\"x\":530,\"y\":823,\"width\":709,\"height\":36,\"right\":1239,\"bottom\":859} shell={\"x\":517,\"y\":764,\"width\":735,\"height\":108,\"right\":1252,\"bottom\":872}"
+    },
+    {
+      "name": "before composer-queue: no composer-footer / composer-footer-end testIDs (Keel plain toolbar row)",
+      "pass": true,
+      "detail": "footer=false end=false"
+    },
+    {
+      "name": "composer footer rows composer-queue: before/after pixel pair differs",
+      "pass": true,
+      "detail": "before=615c2a91f2 after=11b71d1435"
+    },
+    {
+      "name": "after attachment-ready: sg ComposerFooter + ComposerFooterEnd present inside composer-surface",
+      "pass": true,
+      "detail": "footer=true end=true footerRect={\"x\":530,\"y\":823,\"width\":709,\"height\":36,\"right\":1239,\"bottom\":859} shell={\"x\":517,\"y\":764,\"width\":735,\"height\":108,\"right\":1252,\"bottom\":872}"
+    },
+    {
+      "name": "before attachment-ready: no composer-footer / composer-footer-end testIDs (Keel plain toolbar row)",
+      "pass": true,
+      "detail": "footer=false end=false"
+    },
+    {
+      "name": "composer footer rows attachment-ready: before/after pixel pair differs",
+      "pass": true,
+      "detail": "before=16c036c55d after=8653576eff"
+    },
+    {
+      "name": "before composer-queue: queue card with 1 item + mode tabs (Queue selected, Guide not) + stop/send",
+      "pass": true,
+      "detail": "queue=true items=1 tabs=[{\"id\":\"composer-mode-queue\",\"text\":\"队列\",\"sel\":\"true\"},{\"id\":\"composer-mode-guide\",\"text\":\"引导\",\"sel\":null}]"
+    },
+    {
+      "name": "before composer-guide: pressing Guide flips the selected tab and the placeholder",
+      "pass": true,
+      "detail": "placeholder=\"输入引导，注入当前任务…\" tabs=[{\"id\":\"composer-mode-queue\",\"sel\":null},{\"id\":\"composer-mode-guide\",\"sel\":\"true\"}]"
+    },
+    {
+      "name": "after composer-queue: queue card with 1 item + mode tabs (Queue selected, Guide not) + stop/send",
+      "pass": true,
+      "detail": "queue=true items=1 tabs=[{\"id\":\"composer-mode-queue\",\"text\":\"队列\",\"sel\":\"true\"},{\"id\":\"composer-mode-guide\",\"text\":\"引导\",\"sel\":null}]"
+    },
+    {
+      "name": "after composer-guide: pressing Guide flips the selected tab and the placeholder",
+      "pass": true,
+      "detail": "placeholder=\"输入引导，注入当前任务…\" tabs=[{\"id\":\"composer-mode-queue\",\"sel\":null},{\"id\":\"composer-mode-guide\",\"sel\":\"true\"}]"
+    },
+    {
+      "name": "composer-queue: before/after pixel pair differs",
+      "pass": true,
+      "detail": "before=615c2a91f2 after=11b71d1435"
+    },
+    {
+      "name": "composer-guide: before/after pixel pair differs",
+      "pass": true,
+      "detail": "before=ddb0cd93f8 after=070d6a0353"
+    },
+    {
+      "name": "after composer-chips: 2 sg Tag chips (composer-attachment-N, 28 px, wrapper accessible label, localized removeLabel)",
+      "pass": true,
+      "detail": "group=true/已添加附件 chips=[{\"id\":\"composer-attachment-1\",\"text\":\"demo-shot.png\",\"h\":28,\"wrap\":\"附件 demo-shot.png\"},{\"id\":\"composer-attachment-2\",\"text\":\"demo-shot.png\",\"h\":28,\"wrap\":\"附件 demo-shot.png\"}] removes=[{\"label\":\"移除附件 demo-shot.png\",\"h\":16},{\"label\":\"移除附件 demo-shot.png\",\"h\":16}]"
+    },
+    {
+      "name": "before composer-chips: Keel Badge + 32 px IconButton chips (no composer-attachment-N testID, no composer-attachments testID)",
+      "pass": true,
+      "detail": "groupTestID=false chips=0 removes=[{\"label\":\"移除附件 demo-shot.png\",\"h\":32},{\"label\":\"移除附件 demo-shot.png\",\"h\":32}]"
+    },
+    {
+      "name": "composer-chips: before/after pixel pair differs",
+      "pass": true,
+      "detail": "before=3130b454fe after=88d6f42bf3"
+    },
+    {
+      "name": "before composer-chips-remove: removing one chip leaves one chip/remove control (list changed)",
+      "pass": true,
+      "detail": "chips=0 removes=1"
+    },
+    {
+      "name": "after composer-chips-remove: removing one chip leaves one chip/remove control (list changed)",
+      "pass": true,
+      "detail": "chips=1 removes=1"
+    },
+    {
+      "name": "composer-chips-remove: before/after pixel pair differs",
+      "pass": true,
+      "detail": "before=2e37d57565 after=687eb0fcad"
+    },
+    {
+      "name": "after attachment-ready: sg Attachment root (attachment-local-0) with wrapper accessible name; facts inside AttachmentContent",
+      "pass": true,
+      "detail": "{\"id\":\"attachment-local-0\",\"selfLabel\":null,\"parentLabel\":\"附件 demo-shot.png\",\"rect\":{\"x\":932,\"y\":88,\"width\":320,\"height\":227,\"right\":1252,\"bottom\":315},\"delivery\":true,\"download\":[\"下载附件 demo-shot.png\"]}"
+    },
+    {
+      "name": "before attachment-ready: Keel Card root carried the accessible name itself (243 px tall)",
+      "pass": true,
+      "detail": "{\"id\":\"attachment-local-0\",\"selfLabel\":\"附件 demo-shot.png\",\"parentLabel\":null,\"rect\":{\"x\":932,\"y\":88,\"width\":320,\"height\":243,\"right\":1252,\"bottom\":331},\"delivery\":true}"
+    },
+    {
+      "name": "attachment-ready: before/after pixel pair differs",
+      "pass": true,
+      "detail": "before=16c036c55d after=8653576eff"
+    },
+    {
+      "name": "harness (before): nsh test --target web assertions passed (7 states × light/dark)",
+      "pass": true,
+      "detail": "{\"passed\":true,\"summary\":\"✓ 14 tests: 14 passed, 0 failed (16.0s)\",\"tests\":14,\"passedCount\":14,\"failed\":0,\"harnessPatched\":true,\"packageRole\":\"base 41e55b8ae\"}"
+    },
+    {
+      "name": "harness (before): light != dark for every state",
+      "pass": true,
+      "detail": "7/7 pairs"
+    },
+    {
+      "name": "harness (after): nsh test --target web assertions passed (7 states × light/dark)",
+      "pass": true,
+      "detail": "{\"passed\":true,\"summary\":\"✓ 14 tests: 14 passed, 0 failed (15.4s)\",\"tests\":14,\"passedCount\":14,\"failed\":0,\"harnessPatched\":false,\"packageRole\":\"after code commit\"}"
+    },
+    {
+      "name": "harness (after): light != dark for every state",
+      "pass": true,
+      "detail": "7/7 pairs"
+    },
+    {
+      "name": "harness attachment-ready: before/after pixel pair differs",
+      "pass": true,
+      "detail": "before=ddee1a691b after=d6d31a3877"
+    },
+    {
+      "name": "harness welcome-default: before/after pixel pair differs",
+      "pass": true,
+      "detail": "before=f52dca49f1 after=13c3eb7908"
+    },
+    {
+      "name": "harness welcome-prefill: before/after pixel pair differs",
+      "pass": true,
+      "detail": "before=73bb631e65 after=7fa79cf206"
+    },
+    {
+      "name": "tui terminal face (before): attachment-terminal-face shown, image status + name in cells",
+      "pass": true,
+      "detail": "{\"passed\":true,\"summary\":\"✓ 1 test: 1 passed, 0 failed (1.3s)\",\"hasImageFace\":true,\"hasShotName\":true}"
+    },
+    {
+      "name": "tui terminal face (after): attachment-terminal-face shown, image status + name in cells",
+      "pass": true,
+      "detail": "{\"passed\":true,\"summary\":\"✓ 1 test: 1 passed, 0 failed (1.2s)\",\"hasImageFace\":true,\"hasShotName\":true}"
+    },
+    {
+      "name": "before welcome zh vs en 1280 dark: localized chrome differs, no mixed language",
+      "pass": true,
+      "detail": "zh.lang=zh-CN en.lang=en zh.download=undefined en.download=undefined en.tab=[]"
+    },
+    {
+      "name": "before welcome zh vs en 1280 dark: pixel pair differs",
+      "pass": true,
+      "detail": "zh=efb2083970 en=0d8c8e5964"
+    },
+    {
+      "name": "before composer-queue zh vs en 1280 dark: localized chrome differs, no mixed language",
+      "pass": true,
+      "detail": "zh.lang=zh-CN en.lang=en zh.download=undefined en.download=undefined en.tab=[\"Queue\",\"Guide\"]"
+    },
+    {
+      "name": "before composer-queue zh vs en 1280 dark: pixel pair differs",
+      "pass": true,
+      "detail": "zh=615c2a91f2 en=6e341f9c15"
+    },
+    {
+      "name": "before attachment-ready zh vs en 1280 dark: localized chrome differs, no mixed language",
+      "pass": true,
+      "detail": "zh.lang=zh-CN en.lang=en zh.download=[\"下载附件 demo-shot.png\"] en.download=[\"Download attachment demo-shot.png\"] en.tab=[\"Queue\",\"Guide\"]"
+    },
+    {
+      "name": "before attachment-ready zh vs en 1280 dark: pixel pair differs",
+      "pass": true,
+      "detail": "zh=16c036c55d en=e03c38b94a"
+    },
+    {
+      "name": "before welcome zh vs en 768 dark: localized chrome differs, no mixed language",
+      "pass": true,
+      "detail": "zh.lang=zh-CN en.lang=en zh.download=undefined en.download=undefined en.tab=[]"
+    },
+    {
+      "name": "before welcome zh vs en 768 dark: pixel pair differs",
+      "pass": true,
+      "detail": "zh=6efb214f88 en=8a42db252c"
+    },
+    {
+      "name": "before composer-queue zh vs en 768 dark: localized chrome differs, no mixed language",
+      "pass": true,
+      "detail": "zh.lang=zh-CN en.lang=en zh.download=undefined en.download=undefined en.tab=[\"Queue\",\"Guide\"]"
+    },
+    {
+      "name": "before composer-queue zh vs en 768 dark: pixel pair differs",
+      "pass": true,
+      "detail": "zh=5ec7c80201 en=1ccfd41ffa"
+    },
+    {
+      "name": "before attachment-ready zh vs en 768 dark: localized chrome differs, no mixed language",
+      "pass": true,
+      "detail": "zh.lang=zh-CN en.lang=en zh.download=[\"下载附件 demo-shot.png\"] en.download=[\"Download attachment demo-shot.png\"] en.tab=[\"Queue\",\"Guide\"]"
+    },
+    {
+      "name": "before attachment-ready zh vs en 768 dark: pixel pair differs",
+      "pass": true,
+      "detail": "zh=e2a899ff97 en=cdb84ac2f1"
+    },
+    {
+      "name": "before welcome zh vs en 1280 light: localized chrome differs, no mixed language",
+      "pass": true,
+      "detail": "zh.lang=zh-CN en.lang=en zh.download=undefined en.download=undefined en.tab=[]"
+    },
+    {
+      "name": "before welcome zh vs en 1280 light: pixel pair differs",
+      "pass": true,
+      "detail": "zh=15e9527204 en=36ac8da057"
+    },
+    {
+      "name": "before composer-queue zh vs en 1280 light: localized chrome differs, no mixed language",
+      "pass": true,
+      "detail": "zh.lang=zh-CN en.lang=en zh.download=undefined en.download=undefined en.tab=[\"Queue\",\"Guide\"]"
+    },
+    {
+      "name": "before composer-queue zh vs en 1280 light: pixel pair differs",
+      "pass": true,
+      "detail": "zh=b9a8be0338 en=e49a97183d"
+    },
+    {
+      "name": "before attachment-ready zh vs en 1280 light: localized chrome differs, no mixed language",
+      "pass": true,
+      "detail": "zh.lang=zh-CN en.lang=en zh.download=[\"下载附件 demo-shot.png\"] en.download=[\"Download attachment demo-shot.png\"] en.tab=[\"Queue\",\"Guide\"]"
+    },
+    {
+      "name": "before attachment-ready zh vs en 1280 light: pixel pair differs",
+      "pass": true,
+      "detail": "zh=ddd0595564 en=3fdb200f60"
+    },
+    {
+      "name": "before welcome zh vs en 768 light: localized chrome differs, no mixed language",
+      "pass": true,
+      "detail": "zh.lang=zh-CN en.lang=en zh.download=undefined en.download=undefined en.tab=[]"
+    },
+    {
+      "name": "before welcome zh vs en 768 light: pixel pair differs",
+      "pass": true,
+      "detail": "zh=f6cfeba78b en=055fce083d"
+    },
+    {
+      "name": "before composer-queue zh vs en 768 light: localized chrome differs, no mixed language",
+      "pass": true,
+      "detail": "zh.lang=zh-CN en.lang=en zh.download=undefined en.download=undefined en.tab=[\"Queue\",\"Guide\"]"
+    },
+    {
+      "name": "before composer-queue zh vs en 768 light: pixel pair differs",
+      "pass": true,
+      "detail": "zh=e0a9ebdd90 en=2ec5006049"
+    },
+    {
+      "name": "before attachment-ready zh vs en 768 light: localized chrome differs, no mixed language",
+      "pass": true,
+      "detail": "zh.lang=zh-CN en.lang=en zh.download=[\"下载附件 demo-shot.png\"] en.download=[\"Download attachment demo-shot.png\"] en.tab=[\"Queue\",\"Guide\"]"
+    },
+    {
+      "name": "before attachment-ready zh vs en 768 light: pixel pair differs",
+      "pass": true,
+      "detail": "zh=05ed0ba7dc en=1b8b8fb099"
+    },
+    {
+      "name": "after welcome zh vs en 1280 dark: localized chrome differs, no mixed language",
+      "pass": true,
+      "detail": "zh.lang=zh-CN en.lang=en zh.download=undefined en.download=undefined en.tab=[]"
+    },
+    {
+      "name": "after welcome zh vs en 1280 dark: pixel pair differs",
+      "pass": true,
+      "detail": "zh=6addedcdfc en=e27952de74"
+    },
+    {
+      "name": "after composer-queue zh vs en 1280 dark: localized chrome differs, no mixed language",
+      "pass": true,
+      "detail": "zh.lang=zh-CN en.lang=en zh.download=undefined en.download=undefined en.tab=[\"Queue\",\"Guide\"]"
+    },
+    {
+      "name": "after composer-queue zh vs en 1280 dark: pixel pair differs",
+      "pass": true,
+      "detail": "zh=11b71d1435 en=193e45ee08"
+    },
+    {
+      "name": "after attachment-ready zh vs en 1280 dark: localized chrome differs, no mixed language",
+      "pass": true,
+      "detail": "zh.lang=zh-CN en.lang=en zh.download=[\"下载附件 demo-shot.png\"] en.download=[\"Download attachment demo-shot.png\"] en.tab=[\"Queue\",\"Guide\"]"
+    },
+    {
+      "name": "after attachment-ready zh vs en 1280 dark: pixel pair differs",
+      "pass": true,
+      "detail": "zh=8653576eff en=e996e043f6"
+    },
+    {
+      "name": "after welcome zh vs en 768 dark: localized chrome differs, no mixed language",
+      "pass": true,
+      "detail": "zh.lang=zh-CN en.lang=en zh.download=undefined en.download=undefined en.tab=[]"
+    },
+    {
+      "name": "after welcome zh vs en 768 dark: pixel pair differs",
+      "pass": true,
+      "detail": "zh=10928f4d29 en=3246364da7"
+    },
+    {
+      "name": "after composer-queue zh vs en 768 dark: localized chrome differs, no mixed language",
+      "pass": true,
+      "detail": "zh.lang=zh-CN en.lang=en zh.download=undefined en.download=undefined en.tab=[\"Queue\",\"Guide\"]"
+    },
+    {
+      "name": "after composer-queue zh vs en 768 dark: pixel pair differs",
+      "pass": true,
+      "detail": "zh=5515d201eb en=169d9d4d79"
+    },
+    {
+      "name": "after attachment-ready zh vs en 768 dark: localized chrome differs, no mixed language",
+      "pass": true,
+      "detail": "zh.lang=zh-CN en.lang=en zh.download=[\"下载附件 demo-shot.png\"] en.download=[\"Download attachment demo-shot.png\"] en.tab=[\"Queue\",\"Guide\"]"
+    },
+    {
+      "name": "after attachment-ready zh vs en 768 dark: pixel pair differs",
+      "pass": true,
+      "detail": "zh=3685155577 en=b79e41d3a7"
+    },
+    {
+      "name": "after welcome zh vs en 1280 light: localized chrome differs, no mixed language",
+      "pass": true,
+      "detail": "zh.lang=zh-CN en.lang=en zh.download=undefined en.download=undefined en.tab=[]"
+    },
+    {
+      "name": "after welcome zh vs en 1280 light: pixel pair differs",
+      "pass": true,
+      "detail": "zh=b5f504f31b en=7d2fe22ba1"
+    },
+    {
+      "name": "after composer-queue zh vs en 1280 light: localized chrome differs, no mixed language",
+      "pass": true,
+      "detail": "zh.lang=zh-CN en.lang=en zh.download=undefined en.download=undefined en.tab=[\"Queue\",\"Guide\"]"
+    },
+    {
+      "name": "after composer-queue zh vs en 1280 light: pixel pair differs",
+      "pass": true,
+      "detail": "zh=cc3700ce9c en=d2402e1e9b"
+    },
+    {
+      "name": "after attachment-ready zh vs en 1280 light: localized chrome differs, no mixed language",
+      "pass": true,
+      "detail": "zh.lang=zh-CN en.lang=en zh.download=[\"下载附件 demo-shot.png\"] en.download=[\"Download attachment demo-shot.png\"] en.tab=[\"Queue\",\"Guide\"]"
+    },
+    {
+      "name": "after attachment-ready zh vs en 1280 light: pixel pair differs",
+      "pass": true,
+      "detail": "zh=ffc199157a en=54c3957a91"
+    },
+    {
+      "name": "after welcome zh vs en 768 light: localized chrome differs, no mixed language",
+      "pass": true,
+      "detail": "zh.lang=zh-CN en.lang=en zh.download=undefined en.download=undefined en.tab=[]"
+    },
+    {
+      "name": "after welcome zh vs en 768 light: pixel pair differs",
+      "pass": true,
+      "detail": "zh=c6da17a3e8 en=35ef832b64"
+    },
+    {
+      "name": "after composer-queue zh vs en 768 light: localized chrome differs, no mixed language",
+      "pass": true,
+      "detail": "zh.lang=zh-CN en.lang=en zh.download=undefined en.download=undefined en.tab=[\"Queue\",\"Guide\"]"
+    },
+    {
+      "name": "after composer-queue zh vs en 768 light: pixel pair differs",
+      "pass": true,
+      "detail": "zh=beac449068 en=8457a2db95"
+    },
+    {
+      "name": "after attachment-ready zh vs en 768 light: localized chrome differs, no mixed language",
+      "pass": true,
+      "detail": "zh.lang=zh-CN en.lang=en zh.download=[\"下载附件 demo-shot.png\"] en.download=[\"Download attachment demo-shot.png\"] en.tab=[\"Queue\",\"Guide\"]"
+    },
+    {
+      "name": "after attachment-ready zh vs en 768 light: pixel pair differs",
+      "pass": true,
+      "detail": "zh=6be4ab17c2 en=283fac84fe"
+    },
+    {
+      "name": "after matrix: light != dark in luminance and pixels for every matrix screen/viewport",
+      "pass": true,
+      "detail": "20/20 pairs"
+    },
+    {
+      "name": "before/after: every changed zh screen pixel-differs at 1280 dark zh",
+      "pass": true,
+      "detail": "7/7"
+    },
+    {
+      "name": "before/after: every matrix cell pixel-differs (4 screens × 5 viewports × light/dark)",
+      "pass": true,
+      "detail": "40/40"
+    },
+    {
+      "name": "before 390: welcome rows >= 44 px and composer attach/send >= 44 px",
+      "pass": true,
+      "detail": "rows=[56,56,56] attach=44 send=44"
+    },
+    {
+      "name": "before 390: busy composer attach/send/stop >= 44 px",
+      "pass": true,
+      "detail": "attach=44 send=44 stop=44"
+    },
+    {
+      "name": "after 390: welcome rows >= 44 px and composer attach/send >= 44 px",
+      "pass": true,
+      "detail": "rows=[56,56,56] attach=44 send=44"
+    },
+    {
+      "name": "after 390: busy composer attach/send/stop >= 44 px",
+      "pass": true,
+      "detail": "attach=44 send=44 stop=44"
+    },
+    {
+      "name": "after 390 welcome: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "after 390 composer-queue: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "after 390 attachment-ready: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "after 390 composer-chips: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "Owner as-is: no sg paint props/classes on ComposerFooter/Tag/Attachment*/Suggestion in changed screens",
+      "pass": true,
+      "detail": "0 paint overrides (layout-only width on sg Attachment allowed)"
+    },
+    {
+      "name": "Owner as-is: changed screens import sg only through ../ui/solid-glass (no direct third_party path)",
+      "pass": true,
+      "detail": "one door only"
+    },
+    {
+      "name": "dead QueuePanel removed from messages.tsx",
+      "pass": true,
+      "detail": "export function QueuePanel absent"
+    },
+    {
+      "name": "dead locale keys removed from both locales (welcome.suggestionA11y, conversation.queue.*) and unreferenced in sources",
+      "pass": true,
+      "detail": "zh=[] en=[] refs=0"
+    },
+    {
+      "name": "after 1440 composer-queue: busy composer toolbar stays one row (footer <= 40, attach/mode/stop/send in it, shell <= 112)",
+      "pass": true,
+      "detail": "shell={\"x\":621,\"y\":764,\"width\":688,\"height\":108,\"right\":1309,\"bottom\":872} footer={\"x\":634,\"y\":823,\"width\":662,\"height\":36,\"right\":1296,\"bottom\":859} attach={\"x\":644,\"y\":825,\"width\":32,\"height\":32,\"right\":676,\"bottom\":857} mode={\"x\":680,\"y\":823,\"width\":108,\"height\":36,\"right\":788,\"bottom\":859} stop={\"x\":1187,\"y\":827,\"width\":64,\"height\":28,\"right\":1251,\"bottom\":855} send={\"x\":1255,\"y\":825,\"width\":32,\"height\":32,\"right\":1287,\"bottom\":857} end={\"x\":792,\"y\":825,\"width\":495,\"height\":32,\"right\":1287,\"bottom\":857} tabs=[{\"id\":\"composer-mode-queue\",\"text\":\"队列\",\"w\":50},{\"id\":\"composer-mode-guide\",\"text\":\"引导\",\"w\":50}]"
+    },
+    {
+      "name": "after 1280 composer-queue: busy composer toolbar stays one row (footer <= 40, attach/mode/stop/send in it, shell <= 112)",
+      "pass": true,
+      "detail": "shell={\"x\":517,\"y\":764,\"width\":735,\"height\":108,\"right\":1252,\"bottom\":872} footer={\"x\":530,\"y\":823,\"width\":709,\"height\":36,\"right\":1239,\"bottom\":859} attach={\"x\":540,\"y\":825,\"width\":32,\"height\":32,\"right\":572,\"bottom\":857} mode={\"x\":576,\"y\":823,\"width\":108,\"height\":36,\"right\":684,\"bottom\":859} stop={\"x\":1130,\"y\":827,\"width\":64,\"height\":28,\"right\":1194,\"bottom\":855} send={\"x\":1198,\"y\":825,\"width\":32,\"height\":32,\"right\":1230,\"bottom\":857} end={\"x\":688,\"y\":825,\"width\":542,\"height\":32,\"right\":1230,\"bottom\":857} tabs=[{\"id\":\"composer-mode-queue\",\"text\":\"队列\",\"w\":50},{\"id\":\"composer-mode-guide\",\"text\":\"引导\",\"w\":50}]"
+    },
+    {
+      "name": "after 1024 composer-queue: busy composer toolbar stays one row (footer <= 40, attach/mode/stop/send in it, shell <= 112)",
+      "pass": true,
+      "detail": "shell={\"x\":517,\"y\":764,\"width\":479,\"height\":108,\"right\":996,\"bottom\":872} footer={\"x\":530,\"y\":823,\"width\":453,\"height\":36,\"right\":983,\"bottom\":859} attach={\"x\":540,\"y\":825,\"width\":32,\"height\":32,\"right\":572,\"bottom\":857} mode={\"x\":576,\"y\":823,\"width\":108,\"height\":36,\"right\":684,\"bottom\":859} stop={\"x\":874,\"y\":827,\"width\":64,\"height\":28,\"right\":938,\"bottom\":855} send={\"x\":942,\"y\":825,\"width\":32,\"height\":32,\"right\":974,\"bottom\":857} end={\"x\":688,\"y\":825,\"width\":286,\"height\":32,\"right\":974,\"bottom\":857} tabs=[{\"id\":\"composer-mode-queue\",\"text\":\"队列\",\"w\":50},{\"id\":\"composer-mode-guide\",\"text\":\"引导\",\"w\":50}]"
+    },
+    {
+      "name": "after 768 composer-queue: busy composer toolbar stays one row (footer <= 40, attach/mode/stop/send in it, shell <= 112)",
+      "pass": true,
+      "detail": "shell={\"x\":455,\"y\":768,\"width\":289,\"height\":108,\"right\":744,\"bottom\":876} footer={\"x\":468,\"y\":827,\"width\":263,\"height\":36,\"right\":731,\"bottom\":863} attach={\"x\":478,\"y\":829,\"width\":32,\"height\":32,\"right\":510,\"bottom\":861} mode={\"x\":514,\"y\":827,\"width\":108,\"height\":36,\"right\":622,\"bottom\":863} stop={\"x\":654,\"y\":829,\"width\":32,\"height\":32,\"right\":686,\"bottom\":861} send={\"x\":690,\"y\":829,\"width\":32,\"height\":32,\"right\":722,\"bottom\":861} end={\"x\":626,\"y\":829,\"width\":96,\"height\":32,\"right\":722,\"bottom\":861} tabs=[{\"id\":\"composer-mode-queue\",\"text\":\"队列\",\"w\":50},{\"id\":\"composer-mode-guide\",\"text\":\"引导\",\"w\":50}]"
+    },
+    {
+      "name": "768 composer-queue: shell height delta <= 4 px (before plain row vs after sg ComposerFooter single row; wrapped would be +40)",
+      "pass": true,
+      "detail": "before shell={\"x\":455,\"y\":772,\"width\":289,\"height\":104,\"right\":744,\"bottom\":876} footer=null; after shell={\"x\":455,\"y\":768,\"width\":289,\"height\":108,\"right\":744,\"bottom\":876} footer={\"x\":468,\"y\":827,\"width\":263,\"height\":36,\"right\":731,\"bottom\":863}"
+    },
+    {
+      "name": "768 composer-queue: before/after pixel pair differs",
+      "pass": true,
+      "detail": "before=5ec7c80201 after=5515d201eb"
+    },
+    {
+      "name": "after 390 composer-queue: busy composer toolbar stays one row at 390 (footer <= 48, all controls inside, shell <= 124)",
+      "pass": true,
+      "detail": "shell={\"x\":28,\"y\":650,\"width\":334,\"height\":116,\"right\":362,\"bottom\":766} footer={\"x\":41,\"y\":709,\"width\":308,\"height\":44,\"right\":349,\"bottom\":753} attach={\"x\":51,\"y\":709,\"width\":44,\"height\":44,\"right\":95,\"bottom\":753} mode={\"x\":99,\"y\":709,\"width\":108,\"height\":36,\"right\":207,\"bottom\":745} stop={\"x\":248,\"y\":709,\"width\":44,\"height\":44,\"right\":292,\"bottom\":753} send={\"x\":296,\"y\":709,\"width\":44,\"height\":44,\"right\":340,\"bottom\":753} end={\"x\":211,\"y\":709,\"width\":129,\"height\":44,\"right\":340,\"bottom\":753} tabs=[{\"id\":\"composer-mode-queue\",\"text\":\"队列\",\"w\":50},{\"id\":\"composer-mode-guide\",\"text\":\"引导\",\"w\":50}]"
+    },
+    {
+      "name": "changed files covered (UNCOVERED=0)",
+      "pass": true,
+      "detail": "0 uncovered"
+    },
+    {
+      "name": "source tree clean at capture",
+      "pass": true,
+      "detail": "no tracked changes"
+    },
+    {
+      "name": "visual web/src/screens/attachment-row.tsx: before/after pair exists and differs",
+      "pass": true,
+      "detail": "before=16c036c55d after=8653576eff screens=attachment-ready, attachment-ready-en, harness-attachment-ready, harness-attachment-loading, harness-attachment-forbidden, harness-attachment-error, harness-attachment-file-forbidden"
+    },
+    {
+      "name": "visual web/src/screens/composer.tsx: before/after pair exists and differs",
+      "pass": true,
+      "detail": "before=3130b454fe after=88d6f42bf3 screens=composer-queue, composer-guide, composer-chips, composer-chips-remove, composer-queue-en"
+    },
+    {
+      "name": "visual web/src/screens/messages.tsx: before/after pair exists and differs",
+      "pass": true,
+      "detail": "before=efb2083970 after=6addedcdfc screens=welcome, welcome-prefill, welcome-en"
+    }
+  ],
+  "residuals": {
+    "visionLimitation": "The capture environment's vision model receives only a text description of a screenshot (no pixels), so no visual PASS is claimed; the bundle's screenshots are available for human/vision review, and every assertion here is DOM/text/geometry/luminance based.",
+    "unreachableInCapture": [
+      "The attachment-row harness 'ready' scenario's fixture thumbnail URL (/v1/files/…/thumbnail) is not served by the static build, so the thumbnail block shows the failure placeholder in the harness screenshots; the product demo-approval capture uses the bundled demo-shot asset and shows the ready thumbnail. The five projection states (loading/ready/forbidden/error/file-forbidden) and the terminal face are all captured.",
+      "A real file-picker dialog cannot be shown headless; Chrome's file-chooser interception answers Picker.pickImages with web/assets/demo-shot.png, running the real picker path."
+    ],
+    "decisions": [
+      "ComposerPick evaluated for the queue/guide mode control and NOT mounted: the mode control is the kit/sg `Tabs` (two-way selected state + item testIDs `composer-mode-queue`/`composer-mode-guide`, pinned by existing tests and the tests here) and its contract stays; `ComposerPick` is a single-value popover trigger with no tab semantics. The toolbar row uses sg `ComposerFooter`/`ComposerFooterEnd` as-is with the kit Buttons/Tabs inside; the mode Tabs keep their labels only (no icon) so the 768 busy row stays one line within sg ComposerFooter 10/9 pt padding + 4 pt gap (footer 36 px, shell 108 px vs 104 px before; wrapped would be 144 px).",
+      "QueuePanel (messages.tsx, previously exported with no product caller or test) removed as dead code together with its four `conversation.queue.*` locale keys; ui-doctrine baseline ratcheted 587→585.",
+      "Welcome suggestions use sg `Suggestion` in its `rows` layout with `rowMinHeight={rowHeight.band}` (56) — upstream sg-v2.4.2 already ships `layout=\"rows\"`, `rowMinHeight` and per-option `testID`, so no call-site wrapper is needed for touch size or per-row testIDs. The reading-measure wrapper is layout-only.",
+      "The attachment row root is sg `Attachment` with `state` mapped ready→done, loading→processing, forbidden/error/access-denied→error. The per-state faces (loading spinner row, forbidden/error Alerts, file-forbidden Alert), plugin preview, thumbnail block, delivery fact and download action stay children inside `AttachmentContent`/`AttachmentActions`; `attachment-*` testIDs are unchanged.",
+      "`Attachment` sg root gets one layout-only `style={{ width: \"100%\" }}` so the card fills the 320 px attachment column (sg's own `fit-content` root collapses to its 160 px minWidth; sg's specimen passes a width the same way). No paint/radius/type/colour prop is passed.",
+      "No `AttachmentTrigger` is mounted: there is no whole-card open press (download is the one action); the row's accessible name stays on the layout wrapper (`attachment.a11y`), since sg `Attachment` has no label prop.",
+      "No `AttachmentMedia` is mounted: the 280×158 thumbnail block stays a Keel Image/Skeleton block outside sg's 40 pt media square (sg-v2.4.2 `AttachmentMedia` image children now render, but at 40 pt for the chat chip size only; the row's full preview block is a different shape).",
+      "Pending chips: `Tag` is sg's 28 pt chip with its built-in remove control; Keel's chip name cap is tightened 28→16 characters so a long name never pushes the 16 pt remove control out of Tag's fixed 176 pt max width. Removal still changes the pending list and keeps `composer.attachmentsA11y` / `composer.attachmentA11y` / `removeAttachmentA11y` (the per-chip accessible label is on the layout wrapper because `Tag` has no label prop; `removeLabel` carries the localized remove sentence)."
+    ],
+    "acceptedDeltas": [
+      "Welcome suggestion rows: the old Keel card group (single bordered card with hairline dividers + brand icon tile + chevron) becomes three sg `Suggestion` rows (glass-control each, message glyph, no chevron); row height stays 56 px (`rowMinHeight`), touch floor ≥44 at 390. The accessible name of each row is now the suggestion text itself (old: '填入建议，不会发送：<text>'), so the two App.tui presses moved from `label:` to `id:conversation-welcome-suggestion-N`.",
+      "Pending chips: old Keel Badge + trailing x IconButton (two controls) becomes one sg `Tag` (icon + label + inline remove); chip height 28 px, remove control 16 pt (see residual/upstream ask).",
+      "Attachment row: Keel Card (pane, 243 px tall at 1280) becomes sg `Attachment` pane (320 px wide, 227 px tall with Keel thumbnail block); the row's accessible name moves from the root to a layout-only wrapper; facts keep name/size/mime/download/delivery; error/forbidden faces remain kit sg-backed Alerts.",
+      "Toolbar row: sg `ComposerFooter` gives the row its own padding (4 top, 10 left, 9 right) and 4 pt gaps, so a closed composer shell is 108 px tall at 1440/1280/1024/768 vs 104 px before (+4 px, single row); at 390 the shell is 116 px vs 112 px (+4 px) with attach/send/stop still 44 px. The narrow mode tabs no longer add a 14 pt icon (sg `Tabs` always renders its label, so the old icon-only branch only widened the row and wrapped it to 144 px); the row is one line at 768 and 390 (asserted here and in conversation.web.test.tsx). The hint stays hidden on narrow columns as before; all composer-* controls and testIDs unchanged.",
+      "sg `Tabs` mode control remains 30 px at 390 (sg's accepted B3 tab height; unchanged by this slice).",
+      "sg `Tag` and `Attachment` have no accessible-label prop: per-chip/per-row labels sit on layout-only wrapper Views (documented above)."
+    ],
+    "upstreamAsks": [
+      "sg `Tag`: accept `hitSlop` or a touch-size option for the remove action — pinned Tag's remove control is 16 pt inside the 28 pt chip (below the 44 pt mobile touch floor); Keel does not override sg's face, so the hit target stays as shipped on this slice.",
+      "sg `Tag`: a label/accessibilityLabel prop (today the only accessible name of the tag root is `error` or the inner text; Keel puts the richer `附件 <name>` sentence on a wrapper View) and a max-width/label cap prop if longer file names are wanted upstream.",
+      "sg `Attachment`: a label/accessibilityLabel prop and a `width: \"full\"` size/boolean so the card can fill a fixed column without the caller passing a layout style width; and an `error`/`forbidden` message slot distinct from `state` so the row's error face does not have to embed an Alert in children.",
+      "sg `AttachmentAction`/`AttachmentActions`: a labeled action variant (text + icon) for the download action; today the kit Button is used for the localized '下载/Download' text action.",
+      "sg `ComposerFooter`: no prop for label-less/icon-only `Tabs` or for suppressing the footer wrap on narrow columns; the row stays one line at 768/390 because the mode `Tabs` carry their labels only (no added icon), and a future upstream `compact`/`nowrap` prop would let callers drop the layout-only wrapper Views."
+    ],
+    "residualOwnerItems": [
+      "Native macOS evidence not captured here (TUI + packed web only); Slice D owns the native pass if a target is available.",
+      "No image-pixel visual review in this environment (vision model receives only text descriptions); human/vision review of shots/ still required for C-axis visual sign-off.",
+      "The sg Tag chip's 16 pt remove control and 28 pt chip height at 390 are the pinned upstream behaviour (as-is rule); a touch-size upstream ask is recorded above. Welcome rows and primary composer controls meet the 44 pt floor."
+    ]
+  }
+}
