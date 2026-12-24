@@ -437,6 +437,10 @@ export function KitGallery(props: { onExit?: () => void; onAppearanceChange?: (s
       title="Keel UI Kit Gallery"
       labels={KIT_SHELL_LABELS}
       contentMode="fill"
+      // Floating canvas (#602 slice 4): pinned sg paints one chrome layer and
+      // one 18 pt card around the gallery page; the page fills the card and
+      // owns its one Scroll. No other prop changes, no `floatingPanels`.
+      floatingCanvas
       nativeGlass={false}
       appearanceToggle={true}
       onAppearanceChange={props.onAppearanceChange ?? applyAppearance}
