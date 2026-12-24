@@ -1,0 +1,3 @@
+cd web && nsh test --target tui
+1552 tests: 1540 passed, 0 failed, 12 skipped (33m 29s)
+exit=0
