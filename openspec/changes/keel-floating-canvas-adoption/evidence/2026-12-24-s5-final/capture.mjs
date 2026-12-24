@@ -8,7 +8,7 @@
 //   after  = the final slice head (slices 1-4 merged on main plus this slice's
 //            test-only fix + native test; pinned sg-v2.4.2 + nsh 0.11.0)
 //
-// Coverage binds to THIS PR's real diff (`--diff-base` = origin/main 41e55b8ae
+// Coverage binds to THIS PR's real diff (`--diff-base` = PR base 75ffd9a49
 // .. `--code-commit`); the before build is the visual baseline 4b2d5efc
 // (`--visual-baseline`, recorded separately as `visualBaselineCommit`). The
 // evidence directory's own outputs are excluded from the changed-file range.
@@ -36,10 +36,17 @@
 //     --after  /private/tmp/keel-602-s5-builds/after-product/Keel \
 //     --before-kit /private/tmp/keel-602-s5-builds/before-kit/KitGallery \
 //     --after-kit  /private/tmp/keel-602-s5-builds/after-kit/KitGallery \
-//     --visual-baseline 4b2d5efc --base-commit 41e55b8ae --diff-base 41e55b8ae \
+//     --visual-baseline 4b2d5efc --base-commit 75ffd9a49 --diff-base 75ffd9a49 \
 //     --code-commit <HEAD> --gates <gates.json> --tui-log <log> --web-log <log> \
 //     --native-log <native-floating macos log> \
 //     --out openspec/changes/keel-floating-canvas-adoption/evidence/2026-12-24-s5-final
+//
+// Recompute (docs-only review follow-up, no rebuilds): pass `--recompute` with
+// the committed report.json (captures/specials/builds/tui/web/native/gates) and
+// the same --gates/--tui-log/--web-log/--native-log logs; it re-runs the static
+// audit, the changed-file coverage and every assertion over the recorded facts
+// and rewrites report.json / report.html / coverage.json. Screenshots are not
+// re-captured. `--recompute <report.json>` defaults to the report.json in --out.
 import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { createServer } from "node:http";
@@ -93,6 +100,9 @@ const gatesPath = arg("gates", null);
 const nativeLogPath = arg("native-log", null);
 const tuiLogPath = arg("tui-log", null);
 const webLogPath = arg("web-log", null);
+const recomputeArg = args.includes("--recompute")
+  ? (args[args.indexOf("--recompute") + 1] && !args[args.indexOf("--recompute") + 1].startsWith("--") ? args[args.indexOf("--recompute") + 1] : path.join(outDir, "report.json"))
+  : null;
 
 const VIEWPORTS = [
   { name: "390", width: 390, height: 844 },
@@ -1238,7 +1248,7 @@ function coverageFor(file) {
     return exempt(1, "test-only fix (#602 slice 5): the 390 claimed copy-link case scrolls in bounded steps until the row reports unclipped instead of one fixed 40 pt step, then keeps every geometry and accessibility assertion; `cd web && nsh test --target web src/screens/board/board.web.test.tsx` 15/15 on macOS; base/slice-1 verification recorded in report.json defects", "Test-literal correction only; no product pixel surface.");
   }
   if (file === "scripts/web-tests-shards.json") {
-    return exempt(1, "test-shard manifest: `node scripts/web-tests-shards.mjs --check` (205 files, a=67/b=68/c=70) + `node scripts/web-tests-shards.test.mjs` PASS", "Test-shard manifest only.");
+    return exempt(1, "test-shard manifest: `node scripts/web-tests-shards.mjs --check` (206 files, a=68/b=68/c=70) + `node scripts/web-tests-shards.test.mjs` PASS", "Test-shard manifest only.");
   }
   if (file === "openspec/changes/keel-floating-canvas-adoption/tasks.md" || file === "openspec/changes/keel-floating-canvas-adoption/design.md") {
     return exempt(1, "documentation/task status: `bunx --bun @fission-ai/openspec@2.4.1 validate --strict keel-floating-canvas-adoption` PASS; tasks/design carry slice-5 status and measured numbers", "Documentation/spec change; no product pixels.");
@@ -1328,31 +1338,41 @@ function renderHtml(report) {
 // ---- main ------------------------------------------------------------------
 
 async function main() {
-  for (const [id, dir] of Object.entries(BUILDS)) {
-    if (!existsSync(path.join(dir, "index.html"))) throw new Error(`missing packaged build for ${id}: ${dir}`);
-  }
-  mkdirSync(path.join(outDir, "shots"), { recursive: true });
-  const builds = {};
-  let nextPort = portFirst;
-  for (const [id, dir] of Object.entries(BUILDS)) {
-    const port = nextPort++;
-    builds[id] = { package: packageHash(dir), commit: id.startsWith("before") ? visualBaselineCommit : codeCommitFull, label: id };
-    await startStatic(dir, port);
-    builds[id].port = port;
-  }
-  const chrome = await new Chrome(chromePort).start();
-  try {
-    for (const phase of ["before", "after"]) {
-      if (onlyPhase && phase !== onlyPhase) continue;
-      const baseProduct = `http://127.0.0.1:${builds[`${phase}-product`].port}`;
-      if (only !== "specials") await captureMatrix(chrome, phase, baseProduct, `${phase}-product`);
-      if (only !== "specials") await captureKitMatrix(chrome, phase, builds);
-      if (only === "matrix") continue;
-      await captureSpecials(chrome, phase, builds);
+  let builds = {};
+  if (recomputeArg) {
+    // Docs-only recompute: reuse the committed captures/specials/builds sha
+    // bindings; no packaged build and no browser is started.
+    const prior = JSON.parse(readFileSync(path.resolve(recomputeArg), "utf8"));
+    for (const capture of prior.captures ?? []) captures.push(capture);
+    for (const special of prior.specials ?? []) specials.push(special);
+    builds = prior.builds ?? {};
+    if (captures.length === 0 || specials.length === 0) throw new Error(`recompute: no captures/specials in ${recomputeArg}`);
+  } else {
+    for (const [id, dir] of Object.entries(BUILDS)) {
+      if (!existsSync(path.join(dir, "index.html"))) throw new Error(`missing packaged build for ${id}: ${dir}`);
     }
-  } finally {
-    await chrome.close();
-    for (const server of servers) server.close();
+    mkdirSync(path.join(outDir, "shots"), { recursive: true });
+    let nextPort = portFirst;
+    for (const [id, dir] of Object.entries(BUILDS)) {
+      const port = nextPort++;
+      builds[id] = { package: packageHash(dir), commit: id.startsWith("before") ? visualBaselineCommit : codeCommitFull, label: id };
+      await startStatic(dir, port);
+      builds[id].port = port;
+    }
+    const chrome = await new Chrome(chromePort).start();
+    try {
+      for (const phase of ["before", "after"]) {
+        if (onlyPhase && phase !== onlyPhase) continue;
+        const baseProduct = `http://127.0.0.1:${builds[`${phase}-product`].port}`;
+        if (only !== "specials") await captureMatrix(chrome, phase, baseProduct, `${phase}-product`);
+        if (only !== "specials") await captureKitMatrix(chrome, phase, builds);
+        if (only === "matrix") continue;
+        await captureSpecials(chrome, phase, builds);
+      }
+    } finally {
+      await chrome.close();
+      for (const server of servers) server.close();
+    }
   }
 
   const byKey = new Map();
@@ -1520,11 +1540,15 @@ async function main() {
     const afterSpecial = (id, viewport, theme, screen) => specials.find((entry) => entry.phase === "after" && entry.id === id && entry.viewport === viewport && entry.theme === theme && (screen === undefined || entry.screen === screen)) ?? null;
     const beforeSpecial = (id, viewport, theme) => specials.find((entry) => entry.phase === "before" && entry.id === id && entry.viewport === viewport && entry.theme === theme) ?? null;
 
-    // Settings group press: content changes and the selected state moves.
+    // Settings group press: the content area changes to the pressed group. The
+    // capture presses the already-selected group ("模型与 Provider"); selected
+    // state movement is verified in slice 2 web evidence
+    // (evidence/2026-12-24-s2-settings-nav/report.json: ["模型与 Provider"] ->
+    // ["外观与动画"]) and in the native test (selected:技能与插件, line 285).
     for (const theme of THEMES) {
       const home = afterSpecial("settings-home", "1440", theme);
       const press = afterSpecial("settings-navpress", "1440", theme);
-      note(`after/settings-navpress/${theme}: the group press changes the settings content and selected state`, !!home && !!press && home.facts.settingsText !== press.facts.settingsText && press.facts.hasSettingsCurrent && press.facts.secondaryLabels.includes("模型与 Provider"), `beforeText=${JSON.stringify(home?.facts.settingsText?.slice(0, 50))} afterText=${JSON.stringify(press?.facts.settingsText?.slice(0, 50))}`);
+      note(`after/settings-navpress/${theme}: the group press changes the settings content (selected-state movement verified in slice 2 web evidence + native settings test)`, !!home && !!press && home.facts.settingsText !== press.facts.settingsText && press.facts.hasSettingsCurrent && press.facts.secondaryLabels.includes("模型与 Provider"), `beforeText=${JSON.stringify(home?.facts.settingsText?.slice(0, 50))} afterText=${JSON.stringify(press?.facts.settingsText?.slice(0, 50))}`);
       const beforePress = beforeSpecial("settings-navpress", "1440", theme);
       const beforeHome = beforeSpecial("settings-home", "1440", theme);
       note(`before/settings-navpress/${theme}: classic layout also changes content`, !!beforePress && !!beforeHome && beforePress.facts.settingsText !== beforeHome.facts.settingsText, `changed=${!!beforePress && !!beforeHome && beforePress.facts.settingsText !== beforeHome.facts.settingsText}`);
@@ -1733,7 +1757,7 @@ async function main() {
   writeFileSync(path.join(outDir, "coverage.json"), `${JSON.stringify(coverage, null, 2)}\n`);
 
   const residuals = {
-    baseBinding: `PR base = ${baseCommit.slice(0, 10)} (origin/main, coverage diff ${diffBaseCommit.slice(0, 10)}..${changedHead.slice(0, 10)}); visual baseline (before build) = ${visualBaselineCommit.slice(0, 10)} (the change's recorded baseline, classic layout, sg-v2.2.0 + nsh 0.10.1); after build = ${codeCommitFull.slice(0, 10)} (floating, sg-v2.4.2 + nsh 0.11.0).`,
+    baseBinding: `Evidence binding: PR base ref 75ffd9a49 (origin/main at the time this branch was rebased)..code ${codeCommitFull.slice(0, 10)} (coverage diff ${diffBaseCommit.slice(0, 10)}..${changedHead.slice(0, 10)}) — this accurately reflects the branch's 5-file diff. The PR's current base ref is 4291294cb (main advanced by #631, composer AI Elements slice B, after the branch commits); the after build predates #631's product changes, and the PR's merged tree (75ffd9a49 + #631 + this branch) is green on CI. Visual baseline (before build) = ${visualBaselineCommit.slice(0, 10)} (the change's recorded baseline, classic layout, sg-v2.2.0 + nsh 0.10.1); after build = ${codeCommitFull.slice(0, 10)} (floating, sg-v2.4.2 + nsh 0.11.0).`,
     measuredGeometry: {
       product: "NativeShell floatingCanvas card (chrome owns material; card inset 12 desktop, 8 compact <960 px): 1440 x=204 y=56 w=1224 h=832; 1280 x=204 y=56 w=1064 h=832; 1024 x=204 y=56 w=808 h=832; 768 x=200 y=52 w=560 h=840; 390 x=8 y=52 w=374 h=784; 18 pt corners, overflow clip, no outer shell scroll, no spills, no panels.",
       kit: "AppShell floatingCanvas card: 1440/1280/1024 x=244 y=56 w=1184/1024/768 h=832; 768 x=72 y=52 w=688 h=840; 390 x=8 y=52 w=374 h=784; 18 pt corners, corner hit outside the card, no spills, no panels.",
@@ -1742,7 +1766,7 @@ async function main() {
     windowDrag: {
       row: "special window-drag across 1440/1280/1024/768/390 x light/dark: the TitleBar panes render in floating (sidebar+toolbar at >=768, toolbar at 390), the chrome layer is pointer-inert, and the header controls render in the toolbar at >=768 and resolve as presses (notifications panel opens, card rect unchanged).",
       staticAudit: staticChecks.windowDrag,
-      native: "#603 closed (fixed upstream sg-v2.3.0, base now sg-v2.4.2): the native macOS run re-checks it live — native-floating.test.tsx passes on the macOS target; both TitleBar panes zoom/restore the window on double-press at all 5 viewports, non-drag content does not zoom, and headerMeta/headerActions controls (notifications, command, sound, model picker, share, side pane) open their panels twice in a row without zooming.",
+      native: "#603 closed (fixed upstream sg-v2.3.0, base now sg-v2.4.2): the native macOS run re-checks it live — native-floating.test.tsx passes on the macOS target; both TitleBar panes zoom/restore the window on double-press at all 5 viewports, non-drag content does not zoom, and headerMeta/headerActions controls resolve as presses: notifications and command are pressed twice each (4 panel opens, `panels.length === 4`), sound is pressed once (menu opens), model picker, share and side pane are pressed once each; header controls keep the window at `mode:normal` after their presses (asserted in the window-drag test for notifications/command/sound; headerActions presses are not followed by a zoom assertion). At 390 only notifications-hidden (`headerActions:false`) is asserted.",
     },
     nativeHosts: {
       macos: { status: "CAPTURED", reason: "web/src/screens/native-floating.test.tsx on `nsh test --target macos` (KEEL_AGENT_URL contract) + packaged Keel.app (arm64, adhoc) built and launched/terminated cleanly; log and shots in report.json native + shots/native.", note: "The dev host draws the app in process (window server picture blank, nsh warning); geometry/style facts are read from the live AppKit layout/style APIs." },
@@ -1762,27 +1786,37 @@ async function main() {
     ],
     knownLimitations: [
       `Matrix: 5 viewports x 2 themes x product screens (workspace-sessions, workspace-chat, workspace-chat-pane, workspace-chat-request, settings-home, settings-models; zh+en) + kit hosts (product-kit zh+en; kit-preview, preview-default, preview-canvas zh) = ${captures.length} captures (${captures.length / 2} before/after pairs). Specials: settings press, pane gate/restore/autocollapse, window-drag, header press, appearance toggle, kit rail press = ${specials.length}.`,
-      `Before/after are real packaged builds: before = visual baseline ${visualBaselineCommit.slice(0, 10)} (product + kit packages, sg-v2.2.0, nsh 0.10.1), after = final slice head ${codeCommitFull.slice(0, 10)} (product + kit packages, sg-v2.4.2, nsh 0.11.0). Non-vacuous: before carries the classic layout (no chrome/canvas), every after floating/card assertion fails there; the pane gate row differs at 1100/1025.`,
+      `Before/after are real packaged builds: before = visual baseline ${visualBaselineCommit.slice(0, 10)} (product + kit packages, sg-v2.2.0, nsh 0.10.1), after = final slice head ${codeCommitFull.slice(0, 10)} (product + kit packages, sg-v2.4.2, nsh 0.11.0). Non-vacuous: before carries the classic layout (no chrome/canvas), so the after-specific floating predicates (chrome/canvas/content presence, card geometry, 18 pt corner radius, clip, no spills, no panels) fail on the before facts; the pane-gate row differs at 1100/1025 (classic window gate opens a pane the card hides).`,
       "Every PNG under shots/ (matrix + specials + beforeShot + shots/native) is hash-bound in report.json; the assertion 'evidence PNGs: every shot on disk is hash-bound' enforces disk count == referenced count.",
+      "Build directories were not retained after capture: the package hashes recorded under builds (before product 0e0ff699…, after product 5f818099…, before kit 6df78a5e…, after kit 76ca579c…) cannot be independently re-hashed from this repo now — recorded verification limit for reviewers.",
+      "S5 matrix scope: the final-state matrix re-captures workspace (list/conversation/pane/stored request), settings home/models, /kit and preview default/canvas; plugins, board, teams, records and identity are not re-captured in S5 (they are covered by slices 1–2 and the TUI/web suites).",
+      "Inherited residuals (from earlier slices, unchanged by S5): slice-1 provider surfaces (image/realtime/speech) and books/plugins pages are not in the slice-1 capture matrix — covered by surfaces/roots tests (surfaces/roots.tui.test.tsx, open-intelligent.tui.test.tsx, bots-teams.tui.test.tsx, workspace-s2c.web.test.tsx) and static audit (see evidence/2026-12-23-s1-floating-shell/report.json); slice-3 terminal-grid separator deviation (PANE_SEPARATOR_LAYOUT_PX = 1 web vs 8 px native splitter, design.md §8.1); slice-4 canvas status hint row draws under the AppShell dock in both phases (pre-existing, design.md §8.8); TUI full-suite provenance below.",
+      "TUI provenance: the full TUI run (1579 tests: 1564 passed, 0 failed, 15 skipped) ran at pre-rebase head 651ea1cdc; the rebased targeted rerun of board.web + native-floating (15 passed, 0 failed, 3 skipped) is recorded here as text only — no separate log file. The changed test files' tree blobs are identical at 651ea1cdc and cd348553b (native-floating a43b5ecbc505, board.web 13f3318c590), and #630-only main CI run 51581203126 is green, so the full-suite provenance covers the rebased diff; the absent targeted log is a recorded verification limit.",
       "No sg style override; no sg pin bump; no theme token change; no nsh.json/nsh.lock change; no product route screen change (only a test-only fix in board.web.test.tsx + the new native test + docs + evidence).",
-      "The change is not merged; independent A/B/C review is REQUIRED before merge (5.4 + 审查门禁 are left unchecked for the parent to tick after the review verdict).",
+      "The change is not merged; independent A/B/C review returned MERGE (P0/P1 = 0) with P2/P3 accuracy/hygiene findings fixed in the docs/evidence follow-up commit; 5.4 + 审查门禁 remain unchecked for the parent to tick after delta confirmation.",
       "Windows native/Mica not captured (DOCUMENTED_NOT_CAPTURED); macOS native captured; iOS/Android not applicable to the product shell's desktop floating checks.",
     ],
   };
 
   const review = {
-    status: "PENDING — independent A/B/C reviewers not yet run (5.4 + 审查门禁 unchecked); merge only after review verdict",
+    status: "INDEPENDENT A/B/C REVIEW RETURNED MERGE (P0/P1 = 0) with P2-s5-02/03/04 + 8 P3 accuracy/hygiene findings, all fixed in the follow-up docs/evidence commit; 5.4 + 审查门禁 remain UNCHECKED for the parent to tick after delta confirmation",
     sections: {
       A: { name: "security / red-team", scope: ["no sg style override", "no extra import door", "no permission/route regression", "no secret/leak in config", "solid-glass-imports + sg-no-style-override"], evidence: ["report.json staticAudit.boundary", "report.json staticAudit.pageSurfaceAudit.noSgRestyle", "report.json gates (solid-glass-imports, sg-no-style-override, kit-disposition, preview-boundary, check-citations)", "coverage.json exemptions (no product route/config file changed)"], verdict: null },
       B: { name: "functional / linkage", scope: ["workspace/settings/plugins/board/teams/records/identity + /kit + preview press -> state change -> UI reflects", "settings secondary nav press", "right pane toggle/drag/restore/policy", "five states", "no horizontal overflow", "theme toggle", "header control presses"], evidence: ["report.json assertions *settings-navpress*, *pane-gate*, *pane-restore*, *pane-autocollapse*, *header-press-notifications*, *appearance-toggle*, *railpress*", "report.json native", "web/tui gate transcript", "report.html"], verdict: null },
-      C: { name: "visual / device", scope: ["390/768/1024/1280/1440 light/dark before/after", "contrast AA", "card corners/inset", "no overflow", "dock clearance", "UNCOVERED=0"], evidence: ["report.html before/after matrix + shots/", "report.json captures/specials facts", "coverage.json + s3-evidence-template --check PASS", "shot hashes and PNG bounds in report.json"], verdict: null },
+      C: { name: "visual / device", scope: ["390/768/1024/1280/1440 light/dark before/after", "contrast AA — pointer: slice 2 web evidence (evidence/2026-12-24-s2-settings-nav/report.json: 36 `clears AA` assertions, ratios 5.44–18.62, light title 15.56 / desc 5.44, dark 18.62 / 7.80); S5 asserts not contrast AA itself", "card corners/inset", "no overflow", "dock clearance — pointer: slice 4 evidence (evidence/2026-12-24-s4-gallery-preview/report.json.dockClearance: kit-gallery-scroll reserves 74 pt and preview-review-scroll 66 pt, last block 20+ pt above ramp top, 30+ pt above dock top at every width); S5 asserts not dock clearance itself", "workspace surface colors before/after (facts: sidebar fill rgba(245, 247, 250, 0.44) identical; main transparent; content/conversation panel rgb(228, 230, 235) before -> transparent after)", "UNCOVERED=0"], evidence: ["report.html before/after matrix + shots/", "report.json captures/specials facts", "coverage.json + s3-evidence-template --check PASS", "shot hashes and PNG bounds in report.json"], verdict: null },
     },
     defectTable: {
       P0: { count: 0, commits: [], exemption: "" },
       P1: { count: 0, commits: [], exemption: "" },
-      P2: { count: 1, items: [{ id: "P2-s5-01", file: "web/src/screens/board/board.web.test.tsx:205", description: "slice-1 390 card narrowing left a fixed 40 pt scroll short by 7 px; test-only bounded scroll fix", commit: "041e437fc (test-only commit in this PR)", destination: "closed in this PR (5.2 green on macOS) — not a product defect" }], exemption: "" },
+      P2: { count: 1, items: [{ id: "P2-s5-01", file: "web/src/screens/board/board.web.test.tsx:205", description: "slice-1 390 card narrowing left a fixed 40 pt scroll short by 7 px; test-only bounded scroll fix", commit: "26858eaef (test-only commit in this PR)", destination: "closed in this PR (5.2 green on macOS) — not a product defect" }], exemption: "" },
     },
-    notes: "Fill verdicts and tick 5.4 + 审查门禁 only after the independent A/B/C reviewer subagents report; P0/P1 zero is a review claim, not self-asserted here.",
+    reviewDelta: [
+      { id: "P2-s5-02", severity: "P2", kind: "PR body accuracy/hygiene", finding: "PR body `Refs #602 (no \"Closes\"; ... closes #602 ...)` contained the substring `closes #602`, so GitHub registered a closing reference to #602.", status: "fixed in this follow-up docs/evidence commit: PR body reworded to avoid any close/fix/resolve + #602 substring; verified closingIssuesReferences empty" },
+      { id: "P2-s5-03", severity: "P2", kind: "evidence overclaim", finding: "Native press claims said notifications/command/sound were pressed twice each and all six controls opened panels twice without zooming; the test presses notifications + command twice each (panels.length === 4), sound once, model picker/share/side pane once each, and asserts mode:normal only for the header controls in the window-drag test.", status: "fixed in this follow-up docs/evidence commit: PR body, tasks.md, design.md, report.json residuals.windowDrag.native and the native test comments now match the test exactly" },
+      { id: "P2-s5-04", severity: "P2", kind: "assertion-name overclaim", finding: "`after/settings-navpress/*` was named 'changes the settings content and selected state' but the predicate only checks the content text + hasSettingsCurrent + all six labels; the capture presses the already-selected group.", status: "fixed in this follow-up docs/evidence commit: assertion renamed to content change with pointers to slice-2 web evidence (selected [\"模型与 Provider\"] -> [\"外观与动画\"]) and native test (selected:技能与插件); noted in design.md §8.10" },
+      { id: "P3-s5-01..08", severity: "P3", kind: "stale numbers/citations/residuals/verification limits", finding: "shards proof 205 (a=67) -> 206 (a=68); fix commit 041e437fc -> 26858eaef; PR diff +427/-5 -> +428/-5; capture usage header base 41e55b8ae -> 75ffd9a49; tasks.md README citation; base ref 4291294cb (#631); inherited residuals; TUI provenance; non-vacuity wording; C-scope pointers; non-retained build hashes note; native/settings comment accuracy.", status: "fixed in this follow-up docs/evidence commit; report.json/html/coverage.json regenerated via recompute (no rebuilds)" },
+    ],
+    notes: "Verdicts stay null and 5.4 + 审查门禁 stay unchecked until the parent ticks them after confirming the delta; P0/P1 zero is the independent review's claim, recorded here from the review result (MERGE), not self-asserted. defectTable counts the code/test defect P2-s5-01; the review-delta accuracy/hygiene findings are listed under reviewDelta and fixed in the follow-up commit.",
   };
 
   const report = {

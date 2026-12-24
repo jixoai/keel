@@ -440,8 +440,10 @@ Behavior slices (see tasks):
     as the web facts), both `TitleBar` panes are window-drag regions (double-
     press zooms 1440×900→2560×1317 and restores; toolbar pane alone at 390;
     non-drag content does not zoom), headerMeta/headerActions presses resolve
-    (notifications/command/sound twice each, model picker, share, status pane;
-    #603 closed-fixed re-checked live), settings secondary nav 6 rows at
+    (notifications + command pressed twice each, 4 panel opens; sound pressed
+    once; model picker, share, status pane pressed once each; `mode:normal`
+    asserted for the notifications/command/sound presses, not for
+    headerActions; #603 closed-fixed re-checked live), settings secondary nav 6 rows at
     x=204 w=200 moves selection/content, theme dark↔light `#0d0d0dff`↔
     `#e4e6ebff` keeps 18 pt corners and live presses. Packaged `Keel.app`
     (arm64, adhoc) built and launched/terminated cleanly. Windows native/Mica
@@ -456,6 +458,15 @@ Behavior slices (see tasks):
     geometry + accessibility assertions kept); `board.web.test.tsx` 15/15 on
     macOS. Earlier "pre-existing" wording was relative to `8d1056988`, which
     already contained slice 1; corrected here.
-    **Review gates (5.4 + 审查门禁) stay unchecked** until independent A/B/C
-    reviewers run after this PR; `report.json` `review` carries the scope,
-    evidence pointers and defect-table skeleton (P0 0 / P1 0 / P2 1).
+    **Settings group press in S5:** the S5 special presses the already-selected
+    group (`模型与 Provider`); its assertion is a content change only. Selected
+    state movement is verified in slice-2 web evidence
+    (`evidence/2026-12-24-s2-settings-nav/report.json`:
+    `["模型与 Provider"] -> ["外观与动画"]`) and in the native settings test
+    (`selected:技能与插件`).
+    **Review gates (5.4 + 审查门禁) stay unchecked** until the parent ticks them
+    after confirming the review delta; independent A/B/C review returned MERGE
+    (P0/P1 = 0) and the P2/P3 accuracy/hygiene findings are fixed in the
+    docs/evidence follow-up commit; `report.json` `review` carries the scope,
+    evidence pointers, defect table (P0 0 / P1 0 / P2 1 = P2-s5-01) and
+    `reviewDelta`.

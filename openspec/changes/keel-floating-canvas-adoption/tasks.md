@@ -370,7 +370,7 @@
       `web-tests-shards --check`, `lint-solid-glass`, `git diff --check`,
       `node site/scripts/check-citations.mjs` (1506 unchanged or updated with
       proof).
-      Evidence: `report.json` `gates` + `tui`/`web` + README/report.html: nsh
+      Evidence: `report.json` `gates` + `tui`/`web` + `report.html`: nsh
       check web/kit/apple = 0; `nsh test --target tui` 1579 tests: 1564 passed,
       0 failed, 15 skipped (36m 04s; includes new `native-floating.test.tsx` 3
       skipped on TUI); `nsh test --target web` (conversation.web, workspace-s2c.web,
@@ -395,9 +395,13 @@
       8,52,374,784, 18 pt corners, no outer scroll; window-drag row at all 5
       viewports: both TitleBar panes double-press zoom 1440×900→2560×1317 and
       restore (toolbar pane at 390; sidebar pane at ≥768), non-drag content does
-      not zoom; header controls (notifications/command/sound twice each, model
-      picker, share, status pane) open their panels without zooming (#603
-      re-check live, closure note at `6f21411c1`); settings secondary nav 6 rows
+      not zoom; header controls notifications and command pressed twice each
+      (4 panel opens, `panels.length === 4`), sound pressed once (menu opens),
+      model picker, share, status pane pressed once each; `mode:normal` asserted
+      after the notifications/command/sound presses in the window-drag test
+      (headerActions presses not followed by a zoom assertion), at 390 only
+      notifications-hidden asserted (#603 re-check live, closure note at
+      `6f21411c1`); settings secondary nav 6 rows
       at x=204 w=200 moves selected + content; theme dark↔light chrome/card
       `#0d0d0dff`↔`#e4e6ebff`, corners stay 18, header press works after switch.
       TUI target skips all 3 (not evidence). Packaged `Keel.app` (arm64, adhoc,

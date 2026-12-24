@@ -46,7 +46,7 @@
     {
       "file": "scripts/web-tests-shards.json",
       "type": 1,
-      "proof": "test-shard manifest: `node scripts/web-tests-shards.mjs --check` (205 files, a=67/b=68/c=70) + `node scripts/web-tests-shards.test.mjs` PASS"
+      "proof": "test-shard manifest: `node scripts/web-tests-shards.mjs --check` (206 files, a=68/b=68/c=70) + `node scripts/web-tests-shards.test.mjs` PASS"
     },
     {
       "file": "web/src/screens/board/board.web.test.tsx",
@@ -21411,7 +21411,7 @@
       "detail": "85284f966eec != 4d3abc6f3084"
     },
     {
-      "name": "after/settings-navpress/light: the group press changes the settings content and selected state",
+      "name": "after/settings-navpress/light: the group press changes the settings content (selected-state movement verified in slice 2 web evidence + native settings test)",
       "pass": true,
       "detail": "beforeText=\"账号与安全\\n当前登录的账号，以及这台部署持有的密钥。\\n当前账号\\n密钥\\n模型与 Provider\\n默认\" afterText=\"模型接入\\n这里决定每个会话能用哪个模型、按什么计费；保存后新会话立即生效，在飞的任务继续用旧配置跑完\""
     },
@@ -21426,7 +21426,7 @@
       "detail": "card={\"x\":204,\"y\":56,\"width\":1224,\"height\":832,\"right\":1428,\"bottom\":888}"
     },
     {
-      "name": "after/settings-navpress/dark: the group press changes the settings content and selected state",
+      "name": "after/settings-navpress/dark: the group press changes the settings content (selected-state movement verified in slice 2 web evidence + native settings test)",
       "pass": true,
       "detail": "beforeText=\"账号与安全\\n当前登录的账号，以及这台部署持有的密钥。\\n当前账号\\n密钥\\n模型与 Provider\\n默认\" afterText=\"模型接入\\n这里决定每个会话能用哪个模型、按什么计费；保存后新会话立即生效，在飞的任务继续用旧配置跑完\""
     },

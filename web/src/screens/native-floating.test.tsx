@@ -191,8 +191,9 @@ nativeSuite("native-only（--target macos）：floating canvas 原生检查 (#60
     expect(dragRows.length).toBe(9);
 
     // At 1440: non-drag content double-press does not zoom; header controls
-    // resolve as presses (never swallowed as window drag) and do not zoom the
-    // window; each control opens its panel twice in a row.
+    // resolve as presses (never swallowed as window drag) and leave the window
+    // at mode:normal; notifications and command are pressed twice each (4
+    // panel opens), sound once (menu opens).
     await app.setViewport(1440, 900);
     await waitLayout(app, "id:native-canvas", (layout) => layout.width === 1224);
     await app.drag("id:workspace-content", { x: 0, y: 0 });
@@ -221,7 +222,8 @@ nativeSuite("native-only（--target macos）：floating canvas 原生检查 (#60
     await writeNativeEvidence(app, `${EVIDENCE}/native-floating-header-notifications-1440.png`, target);
 
     // At 390 the header controls move under the compact "more" popover; the
-    // toolbar pane is still a drag region and the more button still presses.
+    // toolbar pane is still a drag region; only notifications-hidden is
+    // asserted here (the "more" popover itself is not pressed).
     await app.setViewport(390, 844);
     await waitLayout(app, "id:native-canvas", (layout) => layout.x === 8 && layout.width === 374);
     expect(`390:headerActions:${app.shows("id:app-chrome-notifications")}`).toBe("390:headerActions:false");
