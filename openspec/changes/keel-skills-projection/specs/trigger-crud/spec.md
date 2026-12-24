@@ -6,9 +6,10 @@
 
 The create body MUST be a `TriggerSpec` object and MUST reject unknown fields with 400. `id`,
 `kind` (interval/cron/webhook), `prompt` and `botId` MUST be required. `skills` is an optional
-array of skill names; an unresolvable name MUST answer 400. The server MUST override `tenantId`
-with the caller's tenant and MUST set `owner` to the stable non-plugin token `api`; a body value
-for either field MUST be ignored, never honored.
+array of skill names; a blank/whitespace name, an unresolvable name, or a name that is not in
+the owner tenant's skill library MUST answer 400 (`design.md` §4.1). The server MUST override
+`tenantId` with the caller's tenant and MUST set `owner` to the stable non-plugin token `api`;
+a body value for either field MUST be ignored, never honored.
 
 #### Scenario: forged tenant or owner
 - **WHEN** a create body carries another tenant's `tenantId` or `owner: "plugin:x"`
@@ -19,8 +20,13 @@ for either field MUST be ignored, never honored.
 - **THEN** the server answers 409 and the original registration is unchanged
 
 #### Scenario: unknown skill name
-- **WHEN** a create body names a skill that is not in the owner tenant's skill registry
+- **WHEN** a create body names a skill that is not in the owner tenant's skill library
+  (including a deployment-root skill that is not library-installed)
 - **THEN** the server answers 400 and nothing is registered
+
+#### Scenario: blank skill name
+- **WHEN** a create or patch body carries `skills: ["a", ""]` or `skills: ["a", "   "]`
+- **THEN** the server answers 400 and nothing is registered/changed
 
 ### Requirement: PATCH accepts exactly the mutable fields
 
@@ -28,6 +34,8 @@ The PATCH body MUST be exactly `enabled` (bool), `schedule` (string), `prompt` (
 `skills` (array of strings), `catchUpLimit`, `maxAttempts` and `maxConcurrent` (int). Any other
 field MUST answer 400, and a body naming no field MUST answer 400. A non-positive
 attempt/concurrency bound MUST answer 400. `schedule` MUST NOT be writable on a webhook trigger.
+`skills` runs the same normalization and validation as create (blank/unknown/non-library → 400);
+`skills: []` clears the declaration.
 
 #### Scenario: unknown patch field
 - **WHEN** a PATCH body carries `tenantId` or an empty object
@@ -43,30 +51,35 @@ attempt/concurrency bound MUST answer 400. `schedule` MUST NOT be writable on a 
 ### Requirement: A trigger may declare the skills its turn uses
 
 The engine MUST accept an optional `skills` list on a `TriggerSpec`. Each name MUST be trimmed
-and deduplicated and MUST resolve in the owner tenant's skill registry at registration. A
-tenantless trigger (manual/webhook) resolves the names at fire time in the caller's tenant.
+and duplicate trimmed names MUST collapse to the first occurrence, preserving order. A blank or
+whitespace-only name, an unknown name, or a name not installed in the owner tenant's skill
+library MUST fail validation with `ErrInvalidTrigger` (400). A tenantless trigger
+(manual/webhook) resolves the names in the caller's tenant library at fire time.
 
 #### Scenario: a declared skill is stored and reported
 
-- **WHEN** a trigger is created with `skills: ["scheduled-ops"]` and that skill exists
+- **WHEN** a trigger is created with `skills: ["scheduled-ops"]` and that skill exists in the
+  owner tenant's skill library
 - **THEN** `GET /v1/triggers/{id}` reports `skills: ["scheduled-ops"]`
 
-#### Scenario: duplicate and blank names are normalized
+#### Scenario: duplicate names are normalized
 
-- **WHEN** a create body carries `skills: [" a ", "a", ""]`
+- **WHEN** a create body carries `skills: [" a ", "a"]` and `a` is a library skill
 - **THEN** the stored declaration is exactly `["a"]`
 
 #### Scenario: trigger status reports declared skills
 
 - **WHEN** any trigger is read, created or patched
-- **THEN** the response carries the trigger's declared `skills` (empty when none declared)
+- **THEN** the response carries the trigger's declared `skills` array when declared, and
+  omits the `skills` field (`json:"skills,omitempty"`) when no skill is declared
 
 ### Requirement: A fire pins declared skills through durable skill.loaded events
 
-On fire the engine MUST resolve each declared skill from the same tenant skill registry and
-persist one durable `skill.loaded` event per skill carrying name, description, hash, location,
-bounded body and allowed tools, deduplicated against the fire idempotency key, before the turn
-is committed. The fired `user.message` text MUST remain the trigger prompt.
+On fire the engine MUST resolve each declared skill from the owner tenant's skill library (the
+same library subset of the tenant skill registry, `skilllib.Library.Show`) and persist one
+durable `skill.loaded` event per skill carrying name, description, hash, location, bounded body
+and allowed tools, deduplicated against the fire idempotency key, before the turn is committed.
+The fired `user.message` text MUST remain the trigger prompt.
 
 #### Scenario: the fired turn carries the skill body
 

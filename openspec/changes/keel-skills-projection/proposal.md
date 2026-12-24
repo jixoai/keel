@@ -35,9 +35,9 @@ does not see skills at all:
 - **A cron task cannot declare a skill.** `TriggerSpec` (`internal/harnessext/triggers.go:63-116`)
   has `prompt`, `schedule`, `kind`, `botId` — no skill reference. A fire commits
   `rt.spec.Prompt` as the turn text (`triggers.go:1083-1096`). The v1 schedules are not
-  migrated (`pack/omni/keel.pack` `templates.schedules: []`); that is the orthogonal design,
-  not a gap. The v1 skill bodies still reference a v1-only tool `cronjob_manage`, which is a
-  migration hazard (see `design.md` §6).
+  migrated (`jixoai/fde2e-omni-v2` `pack/omni/keel.pack` `templates.schedules: []`); that
+  is the orthogonal design, not a gap. The v1 skill bodies still reference a v1-only
+  tool `cronjob_manage`, which is a migration hazard (see `design.md` §6).
 
 The Owner's requirement: a cron task declares "use skill X"; the prompt gets the skill's
 `SKILL.md` as context **and** bash can read the skill's files, both from one registry.
@@ -73,7 +73,10 @@ The Owner's requirement: a cron task declares "use skill X"; the prompt gets the
 
 ## Non-goals
 
-- No new shell, no host binary, no network in gbash (`docs/GBASH-CONTRACT.md`).
+- No new shell, no host binary, no network in gbash (`docs/GBASH-CONTRACT.md`). Issue
+  #621's session-bash host-executable policy is a separate boundary owned by
+  `keel-bash-host-exec`: `/skills` read-only snapshot and the `skill.read` gate do not
+  claim host-file confidentiality when host executables can read host paths.
 - **No writable skill projection from bash in v1.** Skills are immutable, content-addressed
   bundles; `active/` is a copy whose hash must match the recorded version (a drift is a
   `modified` conflict, `skilllib`). Authoring stays on `skills manage` (`skill.manage`) and

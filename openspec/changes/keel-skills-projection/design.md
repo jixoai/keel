@@ -36,16 +36,31 @@ second index.
   `MaxBundleBytes = 8 MiB`, `MaxBundleFileBytes = 2 MiB`; hidden names, `node_modules`
   and symlinks are refused by `skills.LoadBundle`.
 - A skill directory holds `SKILL.md` (YAML frontmatter + Markdown body; parsed by
-  `internal/skills/skills.go:ParseSKILLMD`) and optionally files under the four support
-  roots (`internal/skills/support.go:43`). `skills` view reads one support file up to
+  `skills.ParseSKILLMD`, `internal/skills/skills.go:98-100`) and optionally files under
+  the four support roots (`internal/skills/support.go:43`). The parsed body is
+  normalized and frontmatter-stripped (`internal/skills/skills.go:317-341`); the skill's
+  raw `SKILL.md` bytes are what `skills.Discover` reads from disk
+  (`internal/skills/skills.go:527-533`) and what `Skill.Hash = ContentHash(raw)` covers
+  (`internal/skills/skills.go:143, 343-348`, `ContentHash` = SHA-256 of the byte-exact
+  file). A library bundle exposes the same raw bytes through
+  `Bundle.ReadFile("SKILL.md")` (`internal/skills/bundle.go:301-314`; loaded by
+  `skills.LoadBundle`, `internal/skills/bundle.go:117`) and carries the same content
+  hash in `Bundle.Skill.Hash` (`internal/skills/bundle.go:268-282`). The model-facing
+  `skills view` tool returns `name`/`description`/`path`/`body`/`linkedFiles` with a
+  normalized body and **no hash** (`internal/toolsurface/skills.go:192-198`); this
+  change does not alter the `skills` tool's read/write semantics. The projection and
+  raw-byte assertions therefore use the host raw `SKILL.md` bytes / `skills.Skill.Hash`,
+  never `skills view` output. `skills view` reads one support file up to
   `MaxSupportFileBytes` (1 MiB) as text.
 - Deployment-wide read roots: `opts.ProjectRoots` + `KEEL_SKILLS_ROOTS`
-  (`pack/omni/templates/skills` on desktop, `cmd/keel/serve.go:1091-1096`), and the
-  tenant `active` root appended last. `skills.Discover` keeps the first skill per name
-  and reports collisions as warnings (`internal/skills/skills.go:360-387, 518-558`).
+  (`cmd/keel/serve.go:1091-1094`; on desktop the packaged root comes from the sibling
+  repository `jixoai/fde2e-omni-v2` at `pack/omni/templates/skills` and is passed in
+  through these roots), and the tenant `active` root appended last.
+  `skills.Discover` keeps the first skill per name and reports collisions as warnings
+  (`internal/skills/skills.go:360-387, 518-555`).
 - The **tenant skill registry** for a session is exactly what discovery produced for that
-  tenant: `host.Skills()` (`internal/host/host.go:65, 237`). The `skills` tool merges the
-  library list into the same set (`internal/toolsurface/skills.go:91-113`); the prompt
+  tenant: `host.Skills()` (`internal/host/host.go:64, 237`). The `skills` tool merges the
+  library list into the same set (`internal/toolsurface/skills.go:95-113`); the prompt
   index advertises `visibleSkills` (`DisableModelInvocation == false`,
   `internal/host/host.go:250-258`).
 
@@ -71,7 +86,7 @@ mount in the current bridge for three independent reasons:
    writable by the model and put them into the session's `fs.capture` snapshot (layerfs
    index), polluting the session's content and file manifest.
 3. `mountFactory` reserves `/` and `/bin`, `/usr/bin`, `/tmp`
-   (`internal/bashbridge/workspace.go:101-…`, `internal/layerfs/gbashfs/mount.go:111-127`);
+   (`internal/bashbridge/workspace.go:101-128`, `internal/layerfs/gbashfs/mount.go:111-128`);
    a sibling top-level mount is the only safe place.
 
 **Decision:** mount the projection at `/skills` (a sibling of `/workspace`, reserved for
@@ -97,6 +112,13 @@ For every skill in the session's tenant skill registry (the resolution in §2):
 /skills/<name>/assets/...
 ```
 
+- Projection bytes are the host raw bytes: `SKILL.md` is copied byte-for-byte (no
+  normalization, trimming or frontmatter stripping), from the library active bundle
+  (`Bundle.ReadFile("SKILL.md")` and the other bundle files) or, for a deployment-root
+  skill, from the host file under `Skill.Path` that discovery hashed into `Skill.Hash`.
+- The projected visible set is the run's visible set: registry skills with
+  `disable-model-invocation: false` (`internal/host/host.go:250-258`) plus skills
+  explicitly pinned by the run (explicit-pin seam in §3.4).
 - Only the current `active/` content is projected; versions, `.registry.json`,
   `.versions/`, sources and hidden files are never projected.
 - Total projection is bounded: each bundle is already capped by `MaxBundleBytes` (8 MiB)
@@ -113,30 +135,42 @@ For every skill in the session's tenant skill registry (the resolution in §2):
 `SessionOptions` already carries `ExtraMounts []ExtraMount` and `BaseEnv map[string]string`
 (`internal/bashbridge/sandbox.go:140-166`). An `ExtraMount` accepts any `gbfs.Factory` or
 `gbfs.FileSystem` through the opaque `FS any` (`mountFactory`,
-`internal/bashbridge/workspace.go:101-…`). The design uses that seam unchanged:
+`internal/bashbridge/workspace.go:101-128`). The design uses that seam unchanged:
 
 - **Mount point:** `/skills`.
 - **Filesystem:** a read-only snapshot of the tenant skill tree, built from the resolved
   skill registry at session creation:
-  1. read every file of every resolved skill from the host (the same bytes discovery
-     read; bounded as §3.2);
-  2. seed an in-memory gbash FS (`gbfs.NewMemory()` / `gbfs.SeededMemory`,
-     `fs/initial_files.go`) keyed by `/skills/<name>/…`;
-  3. wrap it in `gbfs.Snapshot(source)`, whose `SnapshotFS` refuses every write-intent
-     `OpenFile` and every mutation (`symlink`, `link`, `chmod`, `chown`, `chtime`,
-     `mkdir`, `remove`, `rename`) with `fs.ErrPermission` (`fs/snapshot.go:30-95`).
+  1. read every file of every resolved skill from the host as raw bytes (the same bytes
+     discovery hashed into `Skill.Hash`; bounded as §3.2);
+  2. seed an in-memory gbash FS (`gbfs.SeededMemory`,
+     `github.com/ewhauser/gbash@v0.0.41/fs/initial_files.go:38-42`) with initial-file
+     keys **relative to the mount root**: `/<name>/SKILL.md`, `/<name>/references/…`.
+     gbash's `MountableFS.routeLocked` strips the mount point and routes the remainder
+     to the mounted filesystem
+     (`github.com/ewhauser/gbash@v0.0.41/fs/mountable.go:524-535`), and `namespacedFS`
+     forwards that relative path unchanged
+     (`.../fs/mountable.go:637-650`). Keys must therefore be `/<name>/…`, not
+     `/skills/<name>/…`: the latter would resolve inside the inner FS to
+     `/skills/<name>/…` and `cat /skills/<name>/SKILL.md` would be ENOENT;
+  3. wrap it in `gbfs.Snapshot(source)` (`.../fs/fs.go:75-80`), whose `SnapshotFS`
+     refuses every write-intent `OpenFile` (`.../fs/snapshot.go:31-36`) and every
+     mutation (`symlink`, `link`, `chmod`, `chown`, `chtimes`, `mkdir`, `remove`,
+     `rename`; `.../fs/snapshot.go:58-88`) with `fs.ErrPermission`
+     (`.../fs/snapshot.go:98-100`).
 - **Why not `gbfs.Host` / `bashbridge.HostMount`:** `HostFS` is a read-only host
   directory view but is POSIX-only; `bashbridge.HostMount` returns `ErrHostUnsupported`
-  on Windows and js (`HostDevicesSupported`, `internal/bashbridge/sandbox.go:53-57`).
+  on Windows and js (`HostDevicesSupported`,
+  `internal/bashbridge/sandbox.go:60-61`; the platform variable is at `52-53`).
   The product ships native Windows (`keel-native-windows`); the projection must exist on
-  every platform. The in-memory snapshot is portable and exposes no host path.
+  every platform. The in-memory snapshot is portable and its tree carries no host root
+  path (host-file confidentiality is a separate boundary, §3.6).
 - **Why `Snapshot` and not `Reusable`:** `Reusable` gives each session a writable
   overlay above the base (`fs/reusable.go`), which would let a write succeed in-session.
   Read-only must be an actual refusal.
 - **Environment:** the per-session `BaseEnv` carries `KEEL_SKILLS_DIR=/skills`. The
   model's `bash {env:...}` argument is allow-listed to `PATH`, `HOME`, `TMPDIR`, `TEMP`,
-  `TMP`, locale, `TZ`, `TERM` (`internal/harnessext/shell.go:193-196`), so the model
-  cannot override or unset it.
+  `TMP`, locale, `TZ`, `TERM`, `NO_COLOR`, `FORCE_COLOR`, `COLUMNS`, `LINES`
+  (`internal/harnessext/shell.go:193-198`), so the model cannot override or unset it.
 
 ### 3.4 The per-session seam (the only bashbridge change)
 
@@ -166,6 +200,33 @@ SessionOptions func(ctx context.Context) (SessionOptions, error)
 - This is the **same seam** `keel-bash-modules` slice 1b needs to inject the `keel`
   command into the session command view. Slice 1b should own it (one provider, both
   features attach). This change only registers the skills provider.
+- **Explicit-pin visibility channel (slice 1b seam).** The provider only receives
+  `SessionIdentity` (`internal/bashbridge/layerworkspace.go:26-57`), which carries
+  tenant/session/task/call/job/capture mode — not the turn's pinned skills. The
+  visible-set rule (§3.2, §3.8) needs the run's explicit pins to be visible to the
+  provider without the provider re-deriving them. The provider is invoked from the
+  attempt's tool-call context (`cmd/keel/serve.go:371-391` stamps
+  `bashbridge.SessionIdentity` from the run scope; `internal/agent/runner.go:958-964`
+  stamps `agentcore.ToolRunScope` with the attempt identity), and slice 1b owns
+  the `SessionOptions` seam; therefore slice 1b adds the pin channel: an additive
+  `PinnedSkills []string` (or equivalent) on the run/tool context or `SessionIdentity`,
+  populated when a turn has pending `skill.loaded` pins (`internal/agent/skills_preload.go:51-114`,
+  produced by `/skill:<name>` or a trigger declaration), and read by the provider.
+  Until slice 1b ships it, the explicit-pin clause is a marked seam, not something the
+  provider invents. The default visible set is still `visibleSkills`
+  (`internal/host/host.go:250-258`); pins only **add** `disable-model-invocation`
+  skills, never remove a visible one.
+- **Host-exec boundary (#621).** Issue `jixoai/keel#621` (Owner ruling 2026-12-23: a
+  session `bash` defaults to host executables governed by the permission system; design
+  change `keel-bash-host-exec` in flight) means bash can run host processes that read
+  host skill directories directly. The `/skills` snapshot and
+  the `skill.read` gate are **not** a host-file confidentiality boundary: they gate
+  the projection surface, while host filesystem reachability is governed by #621's
+  host-exec policy. The `SessionOptions` seam above is shared with #621's
+  command-visibility/policy machinery (`keel-bash-modules` slice 1b owns the shared
+  `bashbridge` session options/policy seam); this change neither modifies #621's files
+  nor claims its boundary. A deployment that must hide host skill dirs relies on
+  #621's permission policy, not on `/skills` being read-only.
 
 ### 3.5 CLI (`keel skill ls|cat`) — deferred, optional
 
@@ -195,8 +256,11 @@ SessionOptions func(ctx context.Context) (SessionOptions, error)
   edit the `active/` copy behind the immutable version hash and create a silent
   `modified` conflict; a "write-back" path would need a new versioned API and trust
   semantics, which is not in this change (and is refused as a v1 goal).
-- **No host-path disclosure:** the sandbox only sees `/skills/<name>/…`; the snapshot is
-  in-memory so no `HostFS` root path exists in the sandbox at all.
+- **No host-path disclosure in the sandbox tree:** the sandbox only sees
+  `/skills/<name>/…`; the snapshot is in-memory so no `HostFS` root path exists in the
+  sandbox tree at all. This is a property of the projection tree, not a host-file
+  confidentiality boundary: with #621 host executables a session bash can read host
+  paths according to its host-exec policy (§3.4).
 
 ### 3.7 Lifecycle
 
@@ -241,22 +305,38 @@ Skills []string `json:"skills,omitempty"`
 ```
 
 - Validation lives in `prepareRuntime` (`triggers.go:541-…`, the single registration
-  validator per `trigger-crud`). Each name is trimmed and deduplicated; an empty or
-  unknown name (not in the owner tenant's resolved registry) is `ErrInvalidTrigger` →
-  400. A tenantless manual/webhook trigger has no tenant at registration and validates
-  the names at fire time in the caller's tenant.
+  validator per `trigger-crud`). Each name is trimmed (`strings.TrimSpace`) and
+  duplicate trimmed names collapse to the first occurrence, preserving order. An empty
+  or whitespace-only name (`""`, `"   "`) is `ErrInvalidTrigger` → 400; so is an
+  unknown name or a name that is not a skill in the owner tenant's skill library
+  (below). Nothing is registered on any validation failure.
+- **Library scope of declarations.** A declaration resolves in the owner tenant's
+  **skill library** — the library subset of the tenant registry, the same
+  `skilllib.Library.Show` lookup `/skill:<name>` uses (`commands.go:1191-1213`). A
+  deployment-root registry skill (read from `ProjectRoots`/`KEEL_SKILLS_ROOTS`, not in
+  the tenant library) is projected in `/skills` and advertised in the prompt, but it is
+  **not declarable** in `TriggerSpec.skills` (nor via `/skill:<name>`), because the pin
+  needs the library record's `CurrentHash`, logical `location` (`active/<name>`) and
+  `allowedTools`. Declaring one is `ErrInvalidTrigger` → 400. A tenantless
+  manual/webhook trigger has no tenant at registration and validates the names against
+  the caller's tenant library at fire time (missing/blank → fail closed, §4.2.4).
 - `PATCH /v1/triggers/{id}` gains `skills` to its mutable field set
-  (`internal/harnessapi/ext.go:326-…`; `trigger-crud` requirement "PATCH accepts exactly
-  the mutable fields"). `POST` rejects unknown fields as before; `skills` is now a known
-  field. Status responses (`GET/POST/PATCH`) include `skills`.
+  (`internal/harnessapi/ext.go:307-318, 326-…`; `trigger-crud` requirement "PATCH
+  accepts exactly the mutable fields"). `POST` rejects unknown fields as before;
+  `skills` is now a known field. `PATCH` runs the same validation (trim, dedupe,
+  blank/unknown/non-library → 400); `skills: []` clears the declaration. Status
+  responses (`GET/POST/PATCH`) serialize the embedded `TriggerSpec.skills`
+  (`json:"skills,omitempty"`): the field is present with the normalized array when
+  declared and omitted when no skill is declared.
 
 ### 4.2 Prompt injection (fire)
 
 At fire (`TriggerEngine.Fire`, `triggers.go:923-…`), after the bot and tenant are
 resolved and before/with the turn commit:
 
-1. Resolve each declared skill from the same tenant skill registry (§2) — the same
-   lookup the prompt index and the projection use. Produce the exact payload the
+1. Resolve each declared skill from the owner tenant's skill library (the same
+   `skilllib.Library.Show` lookup `/skill:<name>` uses, §4.1) — the library subset of
+   the registry the prompt index and the projection read. Produce the exact payload the
    `/skill:<name>` command already writes (`internal/harnessapi/commands.go:1206-1214`):
    `name`, `description` (bounded 1024), `hash` (the library's `CurrentHash` / bundle
    hash), `location` (logical `active/<name>`), `body` (bounded), `allowedTools`.
@@ -286,16 +366,19 @@ optional `tasks` / `hooks` / audit seams); it does not gain a second event store
 
 | view | resolved from | identity |
 | --- | --- | --- |
-| prompt index (`<skills>`/`<available_skills>`) | `host.Skills()` | `Skill.Hash` = `ContentHash(SKILL.md bytes)` |
-| `skills` tool `ls`/`view` | discovery + `skilllib` merge | `Skill.Hash` (content) and record `CurrentHash` (bundle hash) |
-| bash `/skills` projection | same resolved set | projected SKILL.md bytes; `sha256(SKILL.md)` == `Skill.Hash` |
-| cron task declaration | `TriggerSpec.skills` → same resolved set | `skill.loaded.hash` == record `CurrentHash` (bundle hash) |
+| prompt index (`<skills>`/`<available_skills>`) | `host.Skills()` | `Skill.Hash` = `ContentHash(raw SKILL.md bytes)` |
+| `skills` tool `ls`/`view` | discovery + `skilllib` merge | `skills view` reports `name`/`description`/`path`/`body` (normalized)/`linkedFiles` — no hash (`internal/toolsurface/skills.go:192-198`); the resolved `skills.Skill.Hash` is the registry content hash |
+| bash `/skills` projection | same resolved set (raw host bytes; §3.2, §3.3) | `sha256(projected SKILL.md bytes)` == registry `Skill.Hash`; for a library skill `Bundle.Skill.Hash` equals the same raw-byte hash |
+| cron task declaration | owner tenant's skill library (subset of the same registry; §4.1) | `skill.loaded.hash` == library record `CurrentHash` (bundle hash) |
 
-The projection builder and the fire pin both call the same resolver function. A test
-asserts the projected `SKILL.md` bytes hash equals the `Skill.Hash` `skills view` reports,
-and the trigger pin's `hash` equals the library record's `CurrentHash` — one registry,
-using the two identity vocabularies Keel already has (content hash vs bundle hash). There
-is no per-trigger copy of skill content.
+The projection builder and the fire pin both call the same resolver function (the fire
+pin restricted to the library subset). A test asserts the projected `SKILL.md` bytes
+SHA-256 equals the resolved registry entry's `Skill.Hash` (and a library bundle's
+`Bundle.Skill.Hash`, computed from the raw bytes — not `skills view` output, which
+exposes no hash and returns a normalized body), and the trigger pin's `hash` equals the
+library record's `CurrentHash` — one registry, using the two identity vocabularies
+Keel already has (content hash vs bundle hash). There is no per-trigger copy of skill
+content.
 
 ## 5. Acceptance scenarios (what the evidence must show)
 
@@ -306,8 +389,9 @@ Each scenario names the assertion, not an implementation detail.
    - the fired session has `skill.loaded` event(s) for `<name>` with hash H;
    - the attempt's system prompt contains `<loaded_skills><skill name="<name>"
      hash="H">…`, and the attempt's `user.message` text equals the trigger prompt;
-   - inside that attempt, bash `cat /skills/<name>/SKILL.md` returns the same bytes as
-     `skills view` and `echo $KEEL_SKILLS_DIR` is `/skills`;
+   - inside that attempt, bash `cat /skills/<name>/SKILL.md` returns the host raw
+     `SKILL.md` bytes whose SHA-256 equals the resolved registry `Skill.Hash`, and
+     `echo $KEEL_SKILLS_DIR` is `/skills`;
    - `cat /skills/<name>/<support-file>` reads a bundled reference/template;
    - the produced artifact follows the skill's instruction (the test fixture skill
      requires a template/format only present in its `references/`/`templates/`).
@@ -338,16 +422,18 @@ Each scenario names the assertion, not an implementation detail.
 
 ## 6. v1 migration path
 
-Owner ruling: **do not migrate schedules**. `pack/omni/keel.pack` keeps
-`"schedules": []` (`pack/omni/keel.pack:199`); its `templates.skills` list (22 bundles)
-already names the content bundles (`sourceDir`). Migration steps for a v1 deployment:
+Owner ruling: **do not migrate schedules**. The sibling repository
+`jixoai/fde2e-omni-v2` is the source of the pack: `pack/omni/keel.pack` keeps
+`"schedules": []` (`fde2e-omni-v2/pack/omni/keel.pack:193`); its `templates.skills` list
+(22 bundles) already names the content bundles (`sourceDir`). (Cross-repo path: there
+is no `pack/omni` directory in keel itself.) Migration steps for a v1 deployment:
 
 1. **Skills content** → tenant skill registry: install each bundle through the existing
    write path (`POST /v1/settings/skills` / `keel skills install --dir`, or a pack apply
    when `templates.skills` hash coverage lands; on desktop the staged
-   `pack/omni/templates/skills` directory is a read root via `KEEL_SKILLS_ROOTS`). Once
-   installed, the content is immediately available to the prompt index and the bash
-   projection.
+   `fde2e-omni-v2/pack/omni/templates/skills` directory is a read root via
+   `KEEL_SKILLS_ROOTS`). Once installed, the content is immediately available to the
+   prompt index and the bash projection.
 2. **Cron tasks** → created new (do not read v1 schedules into Keel):
    `POST /v1/triggers` with
    `{id, kind:"cron", schedule, prompt, botId, enabled, skills:[...]}`. Mapping from a
@@ -366,9 +452,12 @@ already names the content bundles (`sourceDir`). Migration steps for a v1 deploy
 3. **Skill-content hazard:** the v1 skill bodies reference v1-only tools (`cronjob_manage
    {action:'list'|'update'|'pause'}`, `attachment_search`, `note-manager`) that do not
    exist in Keel's tool surface (the 11 builtin tools + plugins;
-   `internal/toolsurface/surface.go`). A migrated cron-fired model following such a skill
-   would call a missing tool. Migrating content therefore includes rewriting those
-   references to Keel's trigger HTTP surface/CLI or providing an equivalent plugin — a
+   `internal/toolsurface/surface.go`). Measured in
+   `jixoai/fde2e-omni-v2/pack/omni/templates/skills` @ `e6b72fb`: 9 of the 22 skill roots
+   contain at least one of those names (`cronjob_manage` 3 roots, `attachment_search` 8,
+   `note-manager` 4). A migrated cron-fired model following such a skill would call a
+   missing tool. Migrating content therefore includes rewriting those references to
+   Keel's trigger HTTP surface/CLI or providing an equivalent plugin — a
    content/migration task, not a code need of this change.
 
 ## 7. Dependencies and conflicts with the bash slice
@@ -416,9 +505,9 @@ it shipped; the contract in §3.4 is the required capability, not a mandate on n
    semantics (new work + risk of `modified` conflicts); not in v1.
 3. **Projected visible set.** Recommended: the prompt-visible set (excludes
    `disable-model-invocation` skills) **plus** skills explicitly pinned by the run
-   (`/skill:<name>` or a trigger declaration). Alternative: project every installed
-   tenant skill including `disable-model-invocation` ones. (The cron declaration is
-   always authoritative, like `/skill:<name>`.)
+   (`/skill:<name>` or a trigger declaration, over the explicit-pin seam in §3.4).
+   Alternative: project every installed tenant skill including `disable-model-invocation`
+   ones. (The cron declaration is always authoritative, like `/skill:<name>`.)
 
 ## 9. Risks
 
@@ -430,10 +519,11 @@ it shipped; the contract in §3.4 is the required capability, not a mandate on n
   so it can read the session identity; if slice 1b calls it elsewhere the identity must
   already be on the context (it is stamped by `bashSessionBackend.Invoke` before the
   plugin manager).
-- **Skill text drift:** 22 pack skills reference `cronjob_manage`/`attachment_search`
-  (v1 tools). The projection makes those bytes visible to bash, so a migrated cron run
-  will genuinely read instructions that name nonexistent tools; the migration task must
-  rewrite them (§6.3).
+- **Skill text drift:** 9 of the 22 pack skill roots contain references to v1-only tools
+  `cronjob_manage` (3 roots), `attachment_search` (8) or `note-manager` (4) — measured in
+  `jixoai/fde2e-omni-v2` `pack/omni/templates/skills` @ `e6b72fb`. The projection makes
+  those bytes visible to bash, so a migrated cron run will genuinely read instructions
+  that name nonexistent tools; the migration task must rewrite them (§6.3).
 - **Prompt index host path:** `<location>` stays the host path; a future follow-up may
   add the sandbox path or switch to logical locations, but that is the skills tool's
   semantic surface and is out of scope here.

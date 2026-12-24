@@ -50,13 +50,17 @@
       Evidence: `internal/bashbridge` tests: provider runs for `NewSession` (jobqueue path),
       `sandbox run` bridge has no provider, provider error fails the session closed.
 - [ ] 2.2 Add the tenant skill resolver + read-only projection builder: resolve the same
-      registry as discovery (`host.Skills()`), read the active bytes, seed an in-memory
-      `gbfs` FS and wrap in `gbfs.Snapshot`; 32 MiB whole-tree cap with skip+log.
-      Evidence: unit tests: tree layout, support files, cap, load failure absence, hash
-      equality with the resolved skill.
-- [ ] 2.3 Measure snapshot cost per exec (~1 MB expected for 22 omni skills); add a
-      `(tenant, digest)` seed cache if the per-exec build exceeds the measured budget,
-      keeping one `SnapshotFS` per session.
+      registry as discovery (`host.Skills()`), read the host raw bytes, seed an in-memory
+      `gbfs.SeededMemory` FS keyed relative to the mount root (`/<name>/SKILL.md`,
+      `/<name>/references/…`; gbash maps the inner FS root to the mount point, see
+      `design.md` §3.3) and wrap in `gbfs.Snapshot`; visible set = prompt-visible skills
+      plus explicit pins (§3.4 seam); 32 MiB whole-tree cap with skip+log.
+      Evidence: unit tests: tree layout, support files, cap, load failure absence, raw
+      bytes hash equality with the resolved registry `Skill.Hash`.
+- [ ] 2.3 Measure snapshot cost per exec (~1 MB expected for the 22 skills in
+      `jixoai/fde2e-omni-v2/pack/omni/templates/skills`); add a `(tenant, digest)` seed
+      cache if the per-exec build exceeds the measured budget, keeping one `SnapshotFS`
+      per session.
       Evidence: benchmark/test numbers.
 - [ ] 2.4 Register the provider in `cmd/keel/serve.go`: tenant from `bashbridge.SessionIdentity`,
       `skill.read` gate through the same authorizer seam as the tool path; mount `/skills`,
@@ -68,19 +72,21 @@
       capture; `fs.capture` contains no `/skills` path.
       Evidence: bashbridge/integration tests + capture assertion.
 - [ ] 2.6 Isolation tests: tenant B session never lists tenant A skills; no host path in
-      `ls /skills` or `$KEEL_SKILLS_DIR`; sandbox run has no `/skills`.
+      the `ls /skills` tree or `$KEEL_SKILLS_DIR`; sandbox run has no `/skills`.
 - [ ] 2.7 Lifecycle tests: install visible next exec; remove absent next exec; a background
       job keeps its start snapshot; in-flight execs unaffected by a concurrent install.
 - [ ] 2.8 Visible-set rule: `disable-model-invocation` skills absent unless explicitly
-      pinned (`/skill:<name>` or trigger declaration); uninstalled/other-tenant skills absent.
+      pinned (`/skill:<name>` or trigger declaration) through the additive explicit-pin
+      channel slice 1b owns (`design.md` §3.4); uninstalled/other-tenant skills absent.
 
 ## 3. Cron task skill declaration (after 0.4; independent of 1.1)
 
 - [ ] 3.1 `TriggerSpec.Skills []string` (`json:"skills,omitempty"`); validation in
-      `prepareRuntime` (trim, dedupe, resolve in owner tenant's registry; tenantless
-      triggers defer to fire). `TriggerStatus` reports `skills`.
-      Evidence: engine tests: valid stored, unknown 400, duplicate/blank normalized,
-      status includes skills.
+      `prepareRuntime` (trim, dedupe preserving order, blank/unknown/non-library → 400;
+      resolve in owner tenant's skill library; tenantless triggers defer to fire).
+      `TriggerStatus` reports `skills` when declared (omitted when empty).
+      Evidence: engine tests: valid stored, blank 400, unknown 400, non-library 400,
+      duplicate normalized, status includes/omits skills.
 - [ ] 3.2 `harnessapi/ext.go`: `skills` accepted on create (not an unknown field) and in the
       PATCH mutable field set (replace, not merge); `trigger-crud` conformance tests.
       Evidence: `POST`/`PATCH`/`GET` tests; `trigger-crud` spec cases.
@@ -93,8 +99,10 @@
 - [ ] 3.4 Fail closed: a declared skill missing at fire → typed refusal, audit entry naming
       the skill, no `user.message`; `skills` API/engine tests.
 - [ ] 3.5 End-to-end acceptance: cron trigger with `skills` → fire → prompt has
-      `<loaded_skills>` → bash `cat /skills/<name>/SKILL.md` equals `skills view` →
-      fixture skill's template/reference is used and the produced artifact follows it.
+      `<loaded_skills>` → bash `cat /skills/<name>/SKILL.md` returns the host raw
+      `SKILL.md` bytes whose SHA-256 equals the resolved registry `Skill.Hash` (not
+      `skills view` output) → fixture skill's template/reference is used and the produced
+      artifact follows it.
       Evidence: E2E test/transcript (no UI change; no screenshot required).
 
 ## 4. Optional CLI (deferred; only after slice 1b injects `keel`)

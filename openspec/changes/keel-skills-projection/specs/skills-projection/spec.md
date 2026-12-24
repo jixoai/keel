@@ -16,10 +16,12 @@ MAY be consulted.
 
 #### Scenario: the registry is the same one the prompt uses
 
-- **WHEN** the same skill is resolved for the prompt index, `skills view`, the projected
+- **WHEN** the same skill is resolved for the prompt index, the projected
   `/skills/<name>/SKILL.md`, and a trigger's `skill.loaded` pin
-- **THEN** the projected file bytes hash equals the `Skill.Hash` reported by
-  `skills view`, and the pin's `hash` equals the library record's `currentHash`
+- **THEN** the projected `SKILL.md` bytes are the host raw `SKILL.md` bytes (not the
+  normalized body `skills view` returns, which carries no hash) and their SHA-256 equals
+  the resolved `skills.Skill.Hash` (`ContentHash` of the raw file), and the pin's `hash`
+  equals the library record's `currentHash` (bundle hash)
 
 #### Scenario: a removed skill disappears from the next execution
 
@@ -36,7 +38,8 @@ mount and MUST NOT overlap or nest inside it.
 #### Scenario: SKILL.md is readable in bash
 
 - **WHEN** a command runs `cat /skills/<name>/SKILL.md`
-- **THEN** it prints the exact bytes `skills view` returns for that skill
+- **THEN** it prints the host raw `SKILL.md` bytes whose SHA-256 equals the resolved
+  registry `Skill.Hash` (identical to the host `SKILL.md` file bytes)
 
 #### Scenario: support files are readable
 
@@ -88,8 +91,8 @@ per-skill writable projected view MAY exist in v1.
 
 Projection MUST be isolated per tenant and per execution: the tenant is read from the
 session identity only, never from model arguments; another tenant's library is never
-walked; each execution gets its own read-only filesystem instance and no host path is
-exposed in the sandbox.
+walked; each execution gets its own read-only filesystem instance and no host path
+appears in the projected tree or its listing.
 
 #### Scenario: another tenant's skill is invisible
 
@@ -97,10 +100,12 @@ exposed in the sandbox.
 - **THEN** tenant A's library skills are absent and the listing contains only tenant B's
   resolved skills
 
-#### Scenario: no host path leaks
+#### Scenario: no host path in the projected tree
 
 - **WHEN** bash prints `/skills` entries or `$KEEL_SKILLS_DIR`
-- **THEN** only sandbox paths appear and no host path is present
+- **THEN** only sandbox paths appear in the projected tree and no host path is present
+  there (host-file reachability through host executables is governed separately by
+  #621's host-exec policy, not by this projection)
 
 ### Requirement: The projection follows the skill library lifecycle on the next exec
 
@@ -134,7 +139,8 @@ permission key stays `shell.exec`.
 
 A skill that is not in the session's visible skill set MUST NOT be projected; a skill
 declaring `disable-model-invocation: true` is projected only when explicitly pinned for
-the run (`/skill:<name>` or a trigger declaration).
+the run (`/skill:<name>` or a trigger declaration), through the additive explicit-pin
+channel defined as a slice-1b seam (`design.md` §3.4).
 
 #### Scenario: an uninstalled skill is absent
 
