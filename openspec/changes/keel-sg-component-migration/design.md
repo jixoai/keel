@@ -1981,9 +1981,12 @@ public kit components. `SG_VERSION` is the only public value change; the
 additive `onCompositionChange` prop is the only public signature addition.
 Upstream README at the tag reports **273 public components in 36 modules ·
 22 live pages · 134 Preview entries · 589 tests in 64 files**; INTEGRATION
-reports contract gate **282 self-checks** (262 → 282, 20 IME composition
-cases, rule (k)). Runtime pin nsh **0.11.0 (`02c8f4f`) unchanged** in upstream
-`nsh.json`; Keel's `web/nsh.json`, `web/kit/nsh.json`, both `nsh.lock` files,
+reports contract gate **282 self-checks** (262 → 282; +20 new IME
+composition rows, rule (k) — the archived `fix-sg-composer-ime-composition`
+change and release notes cite 20 self-test cases while INTEGRATION.md itself
+says 17; the measured self-test delta across the tags is 20). Runtime pin
+nsh **0.11.0 (`02c8f4f`) unchanged** (upstream `.github/workflows/ci.yml`
+`version: "0.11.0"`; upstream `nsh.json` carries only the sg version); Keel's `web/nsh.json`, `web/kit/nsh.json`, both `nsh.lock` files,
 CI/release `setup-nsh` and app version 0.33.0 are untouched by this bump.
 
 **What `sg-v2.4.2` adds (additive patch on `sg-v2.4.1`):** IME/CJK
@@ -1994,8 +1997,9 @@ is active and `blocked()` is true while composing **or** in the turn a
 composition ends (one-macrotask hold; timers cleaned on cleanup). `Composer`
 (`src/sg/kit/solid-ai.tsx`) and `PromptInput` (`src/sg/kit/ai.tsx`) build the
 gate, wire it to the `nsh/base` Input's `onCompositionChange`, and refuse
-`onSubmit` while `blocked()` (covers Enter, programmatic submit and Send
-press); additive `onCompositionChange?: (composing: boolean) => void` on
+`onSubmit` while `blocked()` (a keyboard Enter during an active composition is
+consumed natively by nsh and never reaches submit; the gate blocks
+programmatic submit and the Send press); additive `onCompositionChange?: (composing: boolean) => void` on
 `ComposerProps` and `PromptInputProps` (plus forwarding on
 `InputGroupInput`/`InputGroupTextarea`). `AIChatView`'s default composer
 inherits the gate through kit `Composer`. Tests: `composer-ime.test.tsx` (3)
