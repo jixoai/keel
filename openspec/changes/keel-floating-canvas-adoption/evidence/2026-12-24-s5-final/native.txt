@@ -1,0 +1,5 @@
+cd web && KEEL_AGENT_URL=http://127.0.0.1:13750 nsh test --target macos src/screens/native-floating.test.tsx
+3 tests: 3 passed, 0 failed (1m 13s)
+card geometry: 1440:204,56,1224,832 | 1280:204,56,1064,832 | 1024:204,56,808,832 | 768:200,52,560,840 | 390:8,52,374,784
+window-drag rows: 1440:native-sidebar-bar:zoom+restore | 1440:native-toolbar-bar:zoom+restore | 1280:native-sidebar-bar:zoom+restore | 1280:native-toolbar-bar:zoom+restore | 1024:native-sidebar-bar:zoom+restore | 1024:native-toolbar-bar:zoom+restore | 768:native-sidebar-bar:zoom+restore | 768:native-toolbar-bar:zoom+restore | 390:native-toolbar-bar:zoom+restore
+exit=0
