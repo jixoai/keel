@@ -1,0 +1,3 @@
+cd web && env -u KEEL_AGENT_URL nsh test --target tui
+1579 tests: 1564 passed, 0 failed, 15 skipped (36m 4s)
+exit=0

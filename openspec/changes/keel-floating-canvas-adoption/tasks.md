@@ -327,7 +327,7 @@
 
 ## 5. Slice 5 — evidence, gates and review
 
-- [ ] 5.1 Script-generated evidence bundle per slice with coverage.json,
+- [x] 5.1 Script-generated evidence bundle per slice with coverage.json,
       report.json, report.html, shots: matrix 1440/1280/1024/768/390 ×
       light/dark across workspace (list/conversation/pane), settings,
       `/kit`, preview default + `?mode=canvas`; coverage bound to the real
@@ -340,17 +340,75 @@
       as `has_press` (never swallowed as window drag), via native run or
       static capture audit; if #603 blocks the native press check, record the
       known blocker instead of claiming pass.
-- [ ] 5.2 Gate transcript in the slice report: `nsh check` (`web`, `web/kit`,
+      Evidence: `evidence/2026-12-24-s5-final/` (`capture.mjs`, `coverage.json`,
+      `report.json`, `report.html`, `shots/`, `tui.txt`, `web.txt`, `native.txt`):
+      end-to-end final-state matrix 1440/1280/1024/768/390 × light/dark across
+      workspace-sessions/workspace-chat/workspace-chat-pane (1440/1280)/
+      workspace-chat-request/settings-home/settings-models (zh+en) and
+      product-kit/kit-preview/preview-default/preview-canvas; before = baseline
+      `4b2d5efc` (sg-v2.2.0 + nsh 0.10.1 classic package) and after = final head
+      (sg-v2.4.2 + nsh 0.11.0 floating package); window-drag row: TitleBar panes
+      (sidebar+toolbar at ≥768, toolbar at 390) measured in every matrix/special
+      viewport, header-control press special at 768/1024/1280/1440 (notifications
+      panel opens, card rect unchanged) and native macOS double-press zoom/restore
+      per pane at all 5 viewports; #603 is closed-fixed (sg-v2.3.0, main
+      `6f21411c1`, base now sg-v2.4.2) and re-checked live natively; static audit
+      `windowDrag` (twoTitleBarPanesInFloating, barFrameBuildsTitleBar,
+      chromePointerInert, chromeLayerMountedWithFloating,
+      noKeelWindowDragOverride, headerControlsArePressable). Defect table records
+      P2-s5-01 (slice-1 390 card narrowing left a fixed 40 pt scroll 7 px short in
+      `board.web.test.tsx`; test-only bounded scroll fix, verified base 4b2d5efc
+      passes with nsh 0.10.1 and 0.11.0; slice 1 `5a7cf9c15` and pre-rebase head `41e55b8ae`
+      failed on macOS; CI Linux passed by font metrics; rebased onto `75ffd9a49`
+      (the PR base) with #630's board runtime and the web suites stay 59/59); no product code change.
+      `s3-evidence-template --check --base 75ffd9a49 --head <head>` PASS;
+      `UNCOVERED=0`, `sourceDirtyAtCapture=[]`.
+- [x] 5.2 Gate transcript in the slice report: `nsh check` (`web`, `web/kit`,
       `apple`), `nsh test --target tui`, `nsh test --target web` suites,
       `solid-glass-imports`, `sg-no-style-override`, `kit-disposition`,
       `gen-registry --check`, `pages-coverage --check`, `preview-boundary`,
       `web-tests-shards --check`, `lint-solid-glass`, `git diff --check`,
       `node site/scripts/check-citations.mjs` (1506 unchanged or updated with
       proof).
-- [ ] 5.3 Native check (if target available): packaged macOS build launch,
+      Evidence: `report.json` `gates` + `tui`/`web` + `report.html`: nsh
+      check web/kit/apple = 0; `nsh test --target tui` 1579 tests: 1564 passed,
+      0 failed, 15 skipped (36m 04s; includes new `native-floating.test.tsx` 3
+      skipped on TUI); `nsh test --target web` (conversation.web, workspace-s2c.web,
+      settings-nav-floating.web, board.web, settings-models.web) all 0 failed —
+      board.web 15/15 after the test-only P2-s5-01 fix (previously 1 failed on
+      macOS head); kit `nsh test` 75/75; solid-glass-imports, sg-no-style-override,
+      kit-disposition, gen-registry --check, pages-coverage --check,
+      preview-boundary (self-test + source + package = PASS), web-tests-shards
+      --check (206 files a=68/b=68/c=70) + test, lint-solid-glass web (440) + kit
+      (43), git diff --check, check-citations 1508; openspec validate --strict.
+      No product code change in slice 5 (only test-only fix + new native test +
+      shard manifest + docs + evidence).
+- [x] 5.3 Native check (if target available): packaged macOS build launch,
       floating window drag, headerMeta/headerActions presses, settings
       secondary nav, theme switch; if #603 is open, record the known blocker
       without claiming a fix; no Windows Mica claim.
+      Evidence: macOS target available and captured on this machine (nsh 0.11.0
+      `02c8f4f`, `KEEL_AGENT_URL=http://127.0.0.1:13750`):
+      `web/src/screens/native-floating.test.tsx` (registered in shard b) 3/3
+      passed (47.4s–1m16s) — real AppKit floating card 1440/1280/1024/768/390 =
+      204,56,1224,832 / 204,56,1064,832 / 204,56,808,832 / 200,52,560,840 /
+      8,52,374,784, 18 pt corners, no outer scroll; window-drag row at all 5
+      viewports: both TitleBar panes double-press zoom 1440×900→2560×1317 and
+      restore (toolbar pane at 390; sidebar pane at ≥768), non-drag content does
+      not zoom; header controls notifications and command pressed twice each
+      (4 panel opens, `panels.length === 4`), sound pressed once (menu opens),
+      model picker, share, status pane pressed once each; `mode:normal` asserted
+      after the notifications/command/sound presses in the window-drag test
+      (headerActions presses not followed by a zoom assertion), at 390 only
+      notifications-hidden asserted (#603 re-check live, closure note at
+      `6f21411c1`); settings secondary nav 6 rows
+      at x=204 w=200 moves selected + content; theme dark↔light chrome/card
+      `#0d0d0dff`↔`#e4e6ebff`, corners stay 18, header press works after switch.
+      TUI target skips all 3 (not evidence). Packaged `Keel.app` (arm64, adhoc,
+      `scripts/package-native.sh`) built and launched/terminated cleanly (no
+      leftover process or listener). Shots under `shots/native/` hash-bound in
+      `report.json` `native`; Windows native/Mica NOT captured and not claimed
+      (`DOCUMENTED_NOT_CAPTURED`).
 - [ ] 5.4 Independent A/B/C review gates (implementation team MUST NOT
       self-review): A security/red-team (no sg style override, no extra import
       door, no permission/route regression, no secret/leak in config); B
@@ -359,11 +417,19 @@
       C visual/device (390/768/1024/1280/1440 light/dark before/after,
       contrast AA, card corners/inset, no overflow, dock clearance). P0/P1
       zero, P2s in backlog with destination; defect table filled.
+      Note: review package prepared in `report.json` `review` (A/B/C scope +
+      evidence pointers + defect table skeleton with P2-s5-01); verdicts left
+      null for the independent reviewers; 5.4 + the 审查门禁 boxes stay unchecked
+      until the parent runs the reviewers after this PR.
 - [ ] 5.5 PR cites Owner 2026-12-23 as-is direction, the pinned `sg-v2.2.0`,
       baseline `4b2d5efc`, `Refs #602` (and #603 dependency note), evidence
       paths, validation output; no merge until review verdict; after merge
       archive this change (with the slice-1 spec delta applied) and close
       #602 only when all slices are delivered.
+      Note: PR body cites the Owner direction, pinned sg (current `sg-v2.4.2`,
+      baseline `sg-v2.2.0`), baseline `4b2d5efc`, `Refs #602`, the #603 note
+      (closed/fixed) and the evidence paths; 5.5 stays unchecked until the
+      parent merges after the review verdict and archives this change.
 
 ## 审查门禁（交付前必须全勾；缺一不得声称「完成」）
 

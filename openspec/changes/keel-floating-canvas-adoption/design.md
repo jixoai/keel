@@ -423,3 +423,50 @@ Behavior slices (see tasks):
    native AppKit/Windows capture is claimed in slice 4 (the packaged web build
    is the floating fallback render, `nativeGlass={false}`); native header
    press re-check stays deferred as recorded in slices 1–2.
+10. **Final state on main (slice 5, PR pending).** The end-to-end final matrix
+    is `evidence/2026-12-24-s5-final/` (before = baseline `4b2d5efc` classic
+    package, sg-v2.2.0 + nsh 0.10.1; after = final head floating package,
+    sg-v2.4.2 + nsh 0.11.0): product workspace list/conversation/pane/stored
+    request + settings home/models and `/kit` + preview default/canvas at
+    1440/1280/1024/768/390 × light/dark, `UNCOVERED=0`,
+    `sourceDirtyAtCapture=[]`, `s3-evidence-template --check` PASS. Measured
+    product card: 1440 x=204 y=56 w=1224 h=832; 1280 204/56/1064/832; 1024
+    204/56/808/832; 768 200/52/560/840; 390 8/52/374/784; kit card 244/56/
+    1184|1024|768/832 at 1440/1280/1024, 72/52/688/840 at 768, 8/52/374/784 at
+    390; 18 pt corners, clip, no outer scroll, no spills, no panels.
+    **Native (5.3, macOS target only):** `web/src/screens/native-floating.test.tsx`
+    (shard b) passes 3/3 on `nsh test --target macos` (nsh 0.11.0 +
+    `KEEL_AGENT_URL`): AppKit floating card at all 5 viewports (same numbers
+    as the web facts), both `TitleBar` panes are window-drag regions (double-
+    press zooms 1440×900→2560×1317 and restores; toolbar pane alone at 390;
+    non-drag content does not zoom), headerMeta/headerActions presses resolve
+    (notifications + command pressed twice each, 4 panel opens; sound pressed
+    once; model picker, share, status pane pressed once each; `mode:normal`
+    asserted for the notifications/command/sound presses, not for
+    headerActions; #603 closed-fixed re-checked live), settings secondary nav 6 rows at
+    x=204 w=200 moves selection/content, theme dark↔light `#0d0d0dff`↔
+    `#e4e6ebff` keeps 18 pt corners and live presses. Packaged `Keel.app`
+    (arm64, adhoc) built and launched/terminated cleanly. Windows native/Mica
+    not captured, not claimed.
+    **P2-s5-01 (test-literal, fixed in slice 5):** slice 1's floating card at
+    390 narrows page content 366→350 px, so the task card wraps taller (376 vs
+    361 px) and `board.web.test.tsx:205`'s fixed `scroll("id:board-task-scroll",
+    40)` left `copy-link` 7 px below the scroll viewport bottom (556..600 vs
+    593); base `4b2d5efc` passes with nsh 0.10.1 and 0.11.0, slice 1
+    `5a7cf9c15` and pre-rebase head `41e55b8ae` failed on macOS, CI Linux passed by font
+    metrics. Fixed test-only with a bounded scroll-until-unclipped loop (all
+    geometry + accessibility assertions kept); `board.web.test.tsx` 15/15 on
+    macOS. Earlier "pre-existing" wording was relative to `8d1056988`, which
+    already contained slice 1; corrected here.
+    **Settings group press in S5:** the S5 special presses the already-selected
+    group (`模型与 Provider`); its assertion is a content change only. Selected
+    state movement is verified in slice-2 web evidence
+    (`evidence/2026-12-24-s2-settings-nav/report.json`:
+    `["模型与 Provider"] -> ["外观与动画"]`) and in the native settings test
+    (`selected:技能与插件`).
+    **Review gates (5.4 + 审查门禁) stay unchecked** until the parent ticks them
+    after confirming the review delta; independent A/B/C review returned MERGE
+    (P0/P1 = 0) and the P2/P3 accuracy/hygiene findings are fixed in the
+    docs/evidence follow-up commit; `report.json` `review` carries the scope,
+    evidence pointers, defect table (P0 0 / P1 0 / P2 1 = P2-s5-01) and
+    `reviewDelta`.

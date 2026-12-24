@@ -196,13 +196,26 @@ test("WEB: 390 claimed 任务——折叠以下的复制链接滚动后完整可
   // not a clipped-away action. Scroll it into view and assert the browser's
   // clip rectangle reports it fully visible inside the scroll and the card; a
   // half row at the fold must not remain the only state.
+  //
+  // The floating card at 390 is 374 px wide with an 8 pt inset, so the content
+  // is 350 px (vs 366 classic) and the task card wraps taller (376 vs 361 px):
+  // a single fixed 40 pt step leaves the copy-link row 7 pt under the viewport
+  // at the head's font metrics. Scroll in bounded steps until the row reports
+  // unclipped so the check holds across font metrics, then keep the bounds
+  // assertions; a row that never becomes visible (horizontally cut off, or a
+  // scroll that does not move) still fails `clipped === false` below.
   const view = await openBoard(390);
   if (!(await browserTarget(view))) return;
   await view.press("id:board-row-812");
   await view.waitFor("id:board-task-page", { timeout: 20_000 });
   await view.waitFor("id:board-task-card", { timeout: 20_000 });
   await view.waitFor("id:board-task-copy-link", { timeout: 20_000 });
-  await view.scroll("id:board-task-scroll", 40);
+  for (let step = 0; step < 6; step++) {
+    const current = view.layout("id:board-task-copy-link");
+    const viewport = view.layout("id:board-task-scroll");
+    if (current && viewport && !current.clipped && current.y >= viewport.y && bottom(current) <= bottom(viewport)) break;
+    await view.scroll("id:board-task-scroll", 40);
+  }
   const scroll = view.layout("id:board-task-scroll");
   const card = view.layout("id:board-task-card");
   const copyLink = view.layout("id:board-task-copy-link");
