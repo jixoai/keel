@@ -80,9 +80,10 @@
 ### Requirement: 可执行策略写入需要审批且必须审计
 
 创建、更新或删除 `shell.host_exec` 策略 MUST 校验单策略语法（default、规则模式、
-name/pattern/alias/executable、根目录 containment）；使其有效策略严格宽于继承策略
-（default deny→allow、deny→guardian/allow、删除 guardian 或 deny、或删除策略退回全开）
-的写入 MUST 需要与变更绑定的 operator 审批句柄；自签句柄 MUST 被拒绝。每次拒绝或
+name/pattern/alias/executable、根目录 containment）；写入 MUST 按该 subject 的有效链
+写入前 vs 写入后（候选替换该行）逐可解析可执行名比较，任一名称的决定变宽（deny >
+guardian > allow）即构成 loosening，MUST 需要与变更绑定的 operator 审批句柄；删除策略
+仅在至少一个名称变宽时才构成 loosening（否则中性）；自签句柄 MUST 被拒绝。每次拒绝或
 获批的放松 MUST 写入审计（actor、subject、before/after revision、reason）；收紧写入
 在持 `shell.exec.policy` 时直接生效并审计。
 

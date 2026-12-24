@@ -162,10 +162,10 @@ PermissionPolicy {
   rules[]       { mode: "allow"|"deny"|"guardian",
                   name?: "node",            // exact command name (token grammar)
                   pattern?: "vite*",        // bounded glob on basename (no '/', max 64 chars)
-                  alias?: "g",              // whitelist/guardian alias name; refused on deny; guardian alias is refused (same as definition.go:948-952)
+                  alias?: "g",              // allowed on allow rules only; deny/guardian alias refused (definition.go:948-952)
                   executable?: absolute host path // optional explicit mapping, outside session default
                 }
-  revision, createdAt, updatedAt, updatedBy
+  revision, createdBy, updatedBy, updatedReason, createdAt, updatedAt
 }
 ```
 
@@ -263,8 +263,12 @@ row under the same authority rule plus loosening consent.
   Guardian decisions for bash use the dedicated kind
   `bash.host_exec.guardian` added to the `approval.IsApprovalKind` family
   (`internal/approval/approval.go:67-71`) so provenance recording works and the
-  shared answer route can dispatch by kind; the existing `sandbox.guardian`
-  (`internal/approval/approval.go:65`) stays unchanged for the sandbox path.
+  shared answer route can dispatch by kind; `approval.Mode` MUST map
+  `bash.host_exec.guardian` to `ModeConfirm` exactly like `KindGuardian`
+  (`internal/approval/approval.go:182-187`, whose check is currently
+  `kind == KindGuardian` and must accept both guardian kinds); the existing
+  `sandbox.guardian` (`internal/approval/approval.go:65`) stays unchanged for
+  the sandbox path.
 - Absolute host paths are never published to tenant surfaces; the resolved
   executable identity is logged as basename+scope, host paths only in operator
   logs (same redaction rule as the sandbox plane).
@@ -420,8 +424,9 @@ existing decision chain semantics of #159:
   `internal/botteam/coherence.go` (pinned by `coherence_test.go`), dispatch in
   `internal/harnessext/shell.go` (`shellInvoke` `:135-160` gains a `decide`
   branch backed by the guardian answer transport; schema/description updated),
-  and a tool-surface delta. The existing `sandbox decide` action stays
-  unchanged for sandbox requests.
+  and a tool-surface delta; `approval.Mode("bash.host_exec.guardian")` MUST
+  return `ModeConfirm` (`internal/approval/approval.go:182-187`). The existing
+  `sandbox decide` action stays unchanged for sandbox requests.
 - Only the owner principal in the exact parent session may answer; the HTTP
   `session.write` gate alone is not enough (existing `GuardianAnswers`
   `internal/harnessapi/decisions.go:328-355` pattern is reused).
@@ -671,9 +676,10 @@ for review, not for re-asking the Owner.
 
 1. **Guardian decision kind.** Recommended and chosen: a dedicated
    `bash.host_exec.guardian` kind added to `IsApprovalKind`
-   (`internal/approval/approval.go:67-71`) so provenance recording works and
-   the shared answer authorizer dispatches by kind+scope; the existing
-   `sandbox.guardian` stays for the sandbox path. Alternative: reuse
+   (`internal/approval/approval.go:67-71`), with `approval.Mode` mapping it to
+   `ModeConfirm` (`:182-187`), so provenance recording works and the shared
+   answer authorizer dispatches by kind+scope; the existing `sandbox.guardian`
+   stays for the sandbox path. Alternative: reuse
    `sandbox.guardian` + a scope discriminator (smaller diff, but every
    `KindGuardian` answer is currently routed to `sandboxService` at
    `internal/harnessapi/decisions.go:267`, so the discriminator must be threaded
@@ -738,9 +744,10 @@ for review, not for re-asking the Owner.
 - Security tests: file-rule non-confinement statement verified (a permitted
   interpreter can read a host path outside workspace — asserted as documented
   boundary, not a hidden claim); forbidden root executable refused; swapped
-  symlink refused at run time; alias guardian cannot be bypassed; `PATH`/loader
-  env injected via shell variables does not reach the host process; code-fenced
-  refusal text cannot forge a structural denial.
+  symlink refused at run time; guardian alias refused at policy write (same as
+  `definition_test.go:43-55`); `PATH`/loader env injected via shell variables
+  does not reach the host process; code-fenced refusal text cannot forge a
+  structural denial.
 - Evidence: per-slice script-generated bundle (`coverage.json`, `report.json`,
   `report.html`, transcripts under `evidence/<date>-<slice>/`); coverage bound
   to `git diff base..head`, `UNCOVERED=0`, `sourceDirtyAtCapture=[]`,

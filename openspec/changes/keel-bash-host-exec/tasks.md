@@ -223,7 +223,9 @@
       `GuardianAnswers` hook (`internal/harnessapi/decisions.go:263-355`; note
       `:267` currently routes every `approval.KindGuardian` to `sandboxService`)
       by kind+scope; add a dedicated `bash.host_exec.guardian` kind to
-      `approval.IsApprovalKind` (`internal/approval/approval.go:67-71`); add the
+      `approval.IsApprovalKind` (`internal/approval/approval.go:67-71`) and map
+      it to `approval.ModeConfirm` in `approval.Mode`
+      (`internal/approval/approval.go:182-187`); add the
       `bash` `decide` action end-to-end: closed action table
       (`internal/toolsurface/bash.go:33`), permission row
       `{Bash, decide, shell.exec}` in `internal/toolsurface/permissions.go`,
@@ -349,9 +351,11 @@
 
 - [ ] 5.1 `keel-bash-modules` slice 1b (injected `keel` command, tasks 2.1-2.3):
       share the single `jobqueue`/`bashbridge` session-construction seam. Land
-      order: whichever of S2 or slice 1b lands first owns the seam API
-      (`SessionOptions.ExtraCommands` + session builder) and the other rebases;
-      no second session construction path.
+      order: whichever of S2 or slice 1b lands first owns the seam API (the
+      `jobqueue.Options` session builder producing `bashbridge.SessionOptions`
+      with `Commands` carrying the injected `keel`/host wrappers as extra
+      commands — the `ExtraCommands` seam) and the other rebases; no second
+      session construction path.
 - [ ] 5.2 `keel-sandbox` / `keel-task-workspace-link`: do not alter sandbox
       definitions, mounts, `root` creation or workspace kind. The S1 evaluator
       delegation must keep the sandbox suites green. **Archive prerequisite**:
