@@ -17,6 +17,9 @@ import {
   paneRange,
   paneStep,
   paneVisible,
+  sidePaneFitWidthPx,
+  sidePaneFitsWidth,
+  sidePaneRangeWithinConversationFloor,
   stepPaneWidth,
   WORKSPACE_SHELL_HEADER_HEIGHT_PX,
   WORKSPACE_SHELL_MAIN_MIN_WIDTH_PX,
@@ -107,4 +110,42 @@ test("policy: the workspace content auto-collapse closes only the right pane bel
   expect(WORKSPACE_SHELL_SINGLE_COLUMN_MAX_PX).toBe(767);
   expect(WORKSPACE_SHELL_MAIN_MIN_WIDTH_PX).toBe(320);
   expect(WORKSPACE_SHELL_HEADER_HEIGHT_PX).toBe(52);
+});
+
+test("policy: the card-content right-pane gate keeps the 480 px reading floor (1018 at 296 list; 986 at 264 floor)", () => {
+  // #602 slice 3: the gate is the floating card's measured content width, not
+  // the window width. 296 (default list) + 480 (reading floor) + 240 (pane
+  // floor) + 2 separators = 1018 px; 264 (list floor) narrows it to 986 px.
+  expect(sidePaneFitWidthPx(296)).toBe(1018);
+  expect(sidePaneFitWidthPx(264)).toBe(986);
+  expect(sidePaneFitWidthPx(0)).toBe(1018);
+  // Measured card content widths (1440/1280/1100/1025/1024): 1224/1064/884/809/808.
+  expect(sidePaneFitsWidth(1224, 296)).toBe(true);
+  expect(sidePaneFitsWidth(1064, 296)).toBe(true);
+  expect(sidePaneFitsWidth(884, 296)).toBe(false);
+  expect(sidePaneFitsWidth(809, 296)).toBe(false);
+  expect(sidePaneFitsWidth(808, 296)).toBe(false);
+  // A wider list column raises the gate; a narrower one lowers it.
+  expect(sidePaneFitsWidth(1017, 296)).toBe(false);
+  expect(sidePaneFitsWidth(1018, 296)).toBe(true);
+  expect(sidePaneFitsWidth(986, 264)).toBe(true);
+  expect(sidePaneFitsWidth(985, 264)).toBe(false);
+  // An unmeasured page (0) is not a fit.
+  expect(sidePaneFitsWidth(0, 296)).toBe(false);
+});
+
+test("policy: the right pane clamps into the room left by the 480 px conversation floor", () => {
+  // 1280 card 1064: 1064 - 296 - 480 - 2 = 286 (stored 300 clamps for display).
+  const at1280 = sidePaneRangeWithinConversationFloor(1064, 296);
+  expect(at1280.minWidthPx).toBe(240);
+  expect(at1280.maxWidthPx).toBe(286);
+  // 1440 card 1224: 1224 - 296 - 480 - 2 = 446 -> stored 300 restores exactly.
+  const at1440 = sidePaneRangeWithinConversationFloor(1224, 296);
+  expect(at1440.maxWidthPx).toBe(446);
+  // 1100 card 884: 884 - 296 - 480 - 2 = 106 < the 240 floor: the range never
+  // turns negative and the card-content gate hides the pane there.
+  const at1100 = sidePaneRangeWithinConversationFloor(884, 296);
+  expect(at1100.minWidthPx).toBe(240);
+  expect(at1100.maxWidthPx).toBe(240);
+  expect(sidePaneFitsWidth(884, 296)).toBe(false);
 });

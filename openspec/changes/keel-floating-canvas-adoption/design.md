@@ -145,30 +145,47 @@ is false on web, so only `floatingPanels` is gated, not the card itself.
 
 Audit consequences to resolve in the behaviour slices:
 
-1. **`sidePaneFits` gate.** Keel opens the right pane only when window width
-   > 1024 (`web/App.tsx:292`). With the card, at 1024 the content page is
-   808 px (vs 832 classic); at 1025–1280 the card content is 808–1064 px. A
-   stored 300 px pane plus the 296 px session list leaves the conversation at
-   809 − 296 − 300 − 2 (separators) = 211 px at 1025, and at 1280
-   1064 − 296 − 300 − 2 = 466 px (below 480; the mount/resize policy closes
-   it at the next resize idle even when the reader just opened it). The
-   classic 1280 budget was 1088 − 296 − 300 − 2 = 490 px (just above 480).
-   So the stored 300 px pane holds the 480 px reading floor only from window
-   ≈1294 (card content − 598 ≥ 480) and `sidePaneFits() > 1024` would let the
-   toggle open a pane that cannot hold the floor across 1025–1293.
-   **Recommended policy (decide in slice 3):** keep `sidePaneFits()` as a
-   card-content-aware guard: allow the toggle only when the card page width
-   (measured by `WorkspaceColumns.onLayout`, not `windowSize().width`) can
-   hold the sidebar floor (264), the 320 px main floor, the 240 px pane floor
-   and 2 separators, and keep the 480 px conversation floor for auto-collapse
-   as the reading floor. Recompute in `workspace-columns.tsx` from the page's
-   own `shellWidthPx` (already measured at `:208`), and pass the fit decision
-   to the header toggle via the store/signal already used by `sidePaneOpen`
-   (or a derived accessor in `web/App.tsx`). Update
-   `workspace-s2c.web.test.tsx:80-108` expectations and document the new
-   numbers in the slice's evidence. Rejected: lowering the 480 floor to keep
-   the old 1280 open pane (breaks the reading floor the product specified,
-   and at 1025 would leave 211 px).
+1. **`sidePaneFits` gate (resolved in slice 3).** Keel's classic gate was
+   window width > 1024 (`web/App.tsx:292`). With the floating card the
+   measured content page is 1224/1064/884/809/808 px at 1440/1280/1100/
+   1025/1024 (not 1088–… window minus 192 rail). A stored 300 px pane plus
+   the 296 px list column left the conversation at 809 − 296 − 300 − 2 =
+   211 px at 1025 and 1064 − 296 − 300 − 2 = 466 px at 1280 (below the
+   480 px reading floor), so the window gate allowed a pane that could not
+   hold the floor.
+   **Implemented policy (slice 3, approved 2026-12-24):**
+   - **Card-content gate:** the header toggle is shown only while the
+     measured card content width (`WorkspaceColumns.shellWidthPx`, from
+     `onLayout`; NOT `windowSize().width`) is ≥ resolved list width +
+     480 px conversation floor + 240 px pane floor + 2 separators. With
+     the 296 px default list that is **1018 px** (986 px at the 264 px
+     list floor). `WorkspaceColumns` reports the decision through
+     `onSidePaneFitsChange`; `App.tsx` keeps it in `workspaceSidePaneFits`
+     and `sidePaneFits()` is `!singleColumn() && workspaceSidePaneFits()`.
+     A measured page that cannot hold the pane clears the open intent
+     through the same `onSidePaneOpenChange(false)` channel as the
+     auto-collapse without rewriting storage. Toggle visible at 1440/1280
+     (1224/1064 ≥ 1018); hidden at 1100 (884), 1025 (809) and 1024 (808),
+     so the old window gate at 1025/1100 would fail the new tests.
+   - **Display clamp to the reading floor:** the pane's width range keeps
+     the 480 px conversation floor (`sidePaneRangeWithinConversationFloor`
+     → `paneRange(..., mainMinWidthPx = 480, ...)`). At 1280 the stored
+     300 px shows as 286 px (1064 − 296 − 480 − 2) and the conversation is
+     480 px; at 1440 the stored 300 px restores exactly (626 px
+     conversation). The clamp is display-only: `keel:pane:extension-rail-width-px`
+     keeps 300, so a wider page or the next launch restores it.
+   - **Unchanged:** the 480 px auto-collapse policy on resize (300 ms
+     idle), the mount policy (`<480` conversation closes the pane),
+     drag/keyboard/Home-End/double-click reset (steps that cannot move the
+     clamped pane are no-ops and do not rewrite storage), and the 390
+     no-toggle/no-pane rule.
+   - **Rejected:** lowering the 480 floor (breaks the product's reading
+     floor and leaves 211 px at 1025); keeping the window-width gate
+     (opens a pane that cannot fit); closing at 1280 instead of clamping
+     (loses the reader's stored width at the main desktop work width and
+     leaves a 466 px conversation at the default workbench width); lowering
+     the main-column floor to 320 with a 240 pane (ignores the 480 px
+     reading floor, the exact defect this slice fixes).
 2. **`WORKSPACE_SHELL_SINGLE_COLUMN_MAX_PX = 767`** stays keyed on window
    width: `forceMobile` at ≤767 makes NativeShell mobile (`native-shell.tsx:272`);
    at 768 the shell is desktop full sidebar and the card 560 px wide (8 pt
@@ -336,11 +353,13 @@ Behavior slices (see tasks):
 
 ## 8. Residuals and open questions
 
-1. **Right-pane policy** (§3.1): recommended card-content-aware gate + 480
-   floor; exact threshold (e.g. window ≥ ≈1294 for a 300 px stored pane, or
-   clamp stored pane width into the remaining room instead of closing) is an
-   implementation choice in slice 3 with tests; Owner confirmation is not
-   needed unless the slice changes the reading floor or pane defaults.
+1. **Right-pane policy** (§3.1): resolved in slice 3 (PR #621): card-content-aware
+   gate (measured card page ≥ resolved list column + 480 px reading floor +
+   240 px pane floor + 2 separators; 1018 px with the 296 px default list,
+   986 px at the 264 px floor) plus a display-only clamp of the pane's width
+   to preserve the 480 px conversation floor (1280 → 286 px, stored 300
+   preserved; 1440 → 300 px exact). The 480 px floor and pane defaults are
+   unchanged; no Owner confirmation needed.
 2. **Column surfaces inside the card** (§3.4): route roots MUST be
    transparent (spec normative); the `color.sidebar`/`color.panel` column
    fills stay only if corners clip cleanly and contrast stays AA, else fall

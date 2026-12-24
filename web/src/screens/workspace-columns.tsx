@@ -16,7 +16,7 @@
 // kit-imports: allow-layout-primitive — S2-C deleted the WorkspaceShell kit
 // block; this content page owns the split through the kept `resizable.tsx`
 // content utility (no Solid Glass component is styled here).
-import { effect, signal, Storage, untracked, View, windowSize, type JSX } from "nsh";
+import { cleanup, effect, signal, Storage, untracked, View, windowSize, type JSX } from "nsh";
 import {
   autoCollapseDecision,
   clampPaneWidth,
@@ -36,6 +36,9 @@ import {
   paneMaxRatio,
   paneRange,
   paneWidth,
+  sidePaneFitWidthPx,
+  sidePaneFitsWidth,
+  sidePaneRangeWithinConversationFloor,
   stepPaneWidth,
   WORKSPACE_SHELL_MAIN_MIN_WIDTH_PX,
   WORKSPACE_SHELL_SINGLE_COLUMN_MAX_PX,
@@ -53,9 +56,13 @@ export interface WorkspaceColumnsProps {
   /** The right status pane's content. The panel exists while this is provided;
    * `sidePaneOpen` decides whether it is a visible column. */
   sidePane?: JSX.Element;
-  /** The reader's right-pane choice, already gated by `sidePaneFits` (>1024). */
+  /** The reader's right-pane choice (the stored/toggled intent). */
   sidePaneOpen: boolean;
-  /** Reports a policy close (the content auto-collapse) back to the owner. */
+  /** Reports the card-content fit decision (measured content width + resolved
+   * list width) to the shell's header toggle. */
+  onSidePaneFitsChange?: (fits: boolean) => void;
+  /** Reports a policy close (the content auto-collapse or a card-content fit
+   * trip) back to the owner. */
   onSidePaneOpenChange: (open: boolean) => void;
   testID?: string;
 }
@@ -68,12 +75,17 @@ export function WorkspaceColumns(props: WorkspaceColumnsProps) {
 
   const singleColumn = () => windowSize().width <= WORKSPACE_SHELL_SINGLE_COLUMN_MAX_PX;
   const splitWidthPx = () => (shellWidthPx() > 0 ? shellWidthPx() : windowSize().width);
+  // Card-content fit: the measured page must hold the resolved list column,
+  // the 480 px conversation floor, the 240 px pane floor and 2 separators. An
+  // unmeasured page is not a fit (the shell reports false until it lays out).
+  const cardFitsPx = () => !singleColumn() && sidePaneFitsWidth(shellWidthPx(), resolvedSidebarWidthPx());
+  const sidePaneShown = () => props.sidePaneOpen && cardFitsPx();
 
   // The pane's width as the pane itself resolves it (45% of the content until
   // the user drags it), so the policy reasons about the room the conversation
   // really gets.
   const paneWidthOrZero = () => {
-    if (!props.sidePaneOpen) return 0;
+    if (!sidePaneShown()) return 0;
     if (sidePaneWidthPx() > 0) return clampPaneWidth(sidePaneWidthPx(), sidePaneRangePx());
     return defaultPaneWidth("extensionRail", splitWidthPx(), sidePaneRangePx());
   };
@@ -98,12 +110,15 @@ export function WorkspaceColumns(props: WorkspaceColumnsProps) {
     Math.max(200, splitWidthPx() - WORKSPACE_SHELL_MAIN_MIN_WIDTH_PX - 2 * PANE_SEPARATOR_LAYOUT_PX);
   const sidebarVisibleMinPx = () => Math.min(paneWidth.secondaryNav.min, sidebarFitMaxPx());
   const resolvedSidebarWidthPx = () => Math.min(sidebarWidthPx(), sidebarFitMaxPx());
+  // The right pane's range keeps the 480 px conversation floor: its display
+  // width clamps into the room left after the resolved list column, the floor
+  // and both separators (e.g. 286 px at 1280: 1064 - 296 - 480 - 2). The stored
+  // preference (keel:pane:extension-rail-width-px) is never rewritten by a
+  // clamp; a wider page restores it.
   const sidePaneRangePx = () =>
-    paneRange(
-      "extensionRail",
+    sidePaneRangeWithinConversationFloor(
       splitWidthPx(),
       resolvedSidebarWidthPx(),
-      WORKSPACE_SHELL_MAIN_MIN_WIDTH_PX,
       2 * PANE_SEPARATOR_LAYOUT_PX,
     );
 
@@ -111,6 +126,9 @@ export function WorkspaceColumns(props: WorkspaceColumnsProps) {
     if (sidePaneWidthPx() > 0) return clampPaneWidth(sidePaneWidthPx(), sidePaneRangePx());
     return defaultPaneWidth("extensionRail", splitWidthPx(), sidePaneRangePx());
   };
+  // The pane is visible only while both the intent and the card-content fit
+  // hold: a narrower card keeps the reader's choice in storage but draws no
+  // pane column and no splitter.
 
   // ---- width restore (one keel:pane:* key per content column) --------------
   effect(() => {
@@ -161,10 +179,38 @@ export function WorkspaceColumns(props: WorkspaceColumnsProps) {
     commitSidebarWidth(stepPaneWidth(sidebarWidthPx(), command, sidebarRangePx()));
   const resetSidebarWidth = () =>
     commitSidebarWidth(defaultPaneWidth("secondaryNav", splitWidthPx(), sidebarRangePx()));
-  const stepSidePaneWidth = (command: ResizeHandleCommand) =>
-    commitSidePaneWidth(stepPaneWidth(resolvedSidePaneWidthPx(), command, sidePaneRangePx()));
+  const stepSidePaneWidth = (command: ResizeHandleCommand) => {
+    // At the display clamp a step that cannot move the pane is a no-op: it
+    // must not rewrite the stored preference (e.g. 300 stored, 286 displayed).
+    const range = sidePaneRangePx();
+    const next = clampPaneWidth(stepPaneWidth(resolvedSidePaneWidthPx(), command, range), range);
+    if (next === resolvedSidePaneWidthPx()) return;
+    commitSidePaneWidth(next);
+  };
   const resetSidePaneWidth = () =>
     commitSidePaneWidth(defaultPaneWidth("extensionRail", splitWidthPx(), sidePaneRangePx()));
+
+  // ---- card-content fit gate (measured page, not window width) -------------
+  // The toggle exists only while the card page can hold the resolved list
+  // column + the 480 px conversation floor + the 240 px pane floor + 2
+  // separators (1018 px with the 296 px default list; 986 px at the 264 px
+  // floor). `shellWidthPx` is the card's measured content width. A page that
+  // has not laid out yet is not a fit.
+  let lastSidePaneFits: boolean | null = null;
+  effect(() => {
+    const fits = cardFitsPx();
+    if (fits !== lastSidePaneFits) {
+      lastSidePaneFits = fits;
+      props.onSidePaneFitsChange?.(fits);
+    }
+    // A measured page that cannot hold the pane closes it through the same
+    // policy channel as the auto-collapse: the intent clears, the stored
+    // choice is not rewritten (a wider page or the next launch re-reads it).
+    // Checked independently of the fit transition so a stored "open" restored
+    // on a page that never fits still closes once the page measures.
+    if (!fits && shellWidthPx() > 0 && props.sidePaneOpen) props.onSidePaneOpenChange(false);
+  });
+  cleanup(() => props.onSidePaneFitsChange?.(false));
 
   // ---- the right-pane content auto-collapse (<480 conversation) ------------
   const runAutoCollapse = () => {
@@ -278,8 +324,8 @@ export function WorkspaceColumns(props: WorkspaceColumnsProps) {
             <If when={props.sidePane}>
               <ResizablePanel
                 testID="workspace-side-pane"
-                visible={props.sidePaneOpen}
-                size={props.sidePaneOpen ? resolvedSidePaneWidthPx() : 0}
+                visible={sidePaneShown()}
+                size={sidePaneShown() ? resolvedSidePaneWidthPx() : 0}
                 minSize={SIDE_PANE_MIN_WIDTH_PX}
                 maxSize={sidePaneRangePx().maxWidthPx}
                 maxRatio={SIDE_PANE_MAX_RATIO}
@@ -299,9 +345,9 @@ export function WorkspaceColumns(props: WorkspaceColumnsProps) {
                   borderColor: color.border,
                 }}
               >
-                <SidePaneFocusReset open={props.sidePaneOpen} index={sidePaneHandleIndex} />
+                <SidePaneFocusReset open={sidePaneShown()} index={sidePaneHandleIndex} />
                 {props.sidePane}
-                <If when={props.sidePaneOpen}>
+                <If when={sidePaneShown()}>
                   <ResizePaneGrip
                     handleIndex={sidePaneHandleIndex}
                     side="end"

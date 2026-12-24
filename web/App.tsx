@@ -99,7 +99,6 @@ import {
   type ToastTone,
   typeScale,
   touchTargetStyle,
-  PANE_BREAKPOINT_DESKTOP_PX,
   WORKSPACE_SHELL_SINGLE_COLUMN_MAX_PX,
 } from "./src/ui/kit";
 import { conversationState, runStateText } from "./src/ui/run-state";
@@ -283,13 +282,16 @@ const SIDE_PANE_STORAGE_KEY = "keel:workspace-shell:side-pane-open";
  * kit's column geometry is keyed on (1280 − 264 = 1016 → the 896/48 band). */
 const sidePaneOpen = signal(false);
 
-/** Can the shell hold the right extension rail? The named 1024 breakpoint is
- * the gate (issue #147): at ≤1024 the rail is not a column, so the header's
- * toggle is not either. From 1025 the chapter rail is the compact 60px form
- * (the wide labelled rail starts at 1280), so the four floors fit and the
- * rail's own room keeps the conversation at its 320px. The shell's
- * auto-collapse policy still closes the rail on the way down. */
-const sidePaneFits = () => !singleColumn() && windowSize().width > PANE_BREAKPOINT_DESKTOP_PX;
+/** Can the workspace's floating card hold the right status pane? The gate is
+ * the card's MEASURED content width, not the window width (issue #602 slice 3):
+ * WorkspaceColumns reports whether its page can hold the resolved session-list
+ * column + the 480 px conversation floor + the 240 px pane floor + 2 px
+ * separators (1018 px with the 296 px default list; 986 px at the 264 px
+ * floor). False until the page has laid out, so the toggle never promises a
+ * pane the card cannot hold. The content auto-collapse still closes the pane
+ * on a resize below the floor. */
+const workspaceSidePaneFits = signal(false);
+const sidePaneFits = () => !singleColumn() && workspaceSidePaneFits();
 
 /** The pane's effective state: the reader's choice, only while it fits. */
 const paneOpen = () => sidePaneOpen() && sidePaneFits();
@@ -552,7 +554,8 @@ function Workspace() {
           <SessionStatusPane />
         </If>
       }
-      sidePaneOpen={paneOpen()}
+      sidePaneOpen={sidePaneOpen()}
+      onSidePaneFitsChange={(fits) => workspaceSidePaneFits.set(fits)}
       onSidePaneOpenChange={(open) => {
         // The content policy reports its own moves too (the auto-collapse after
         // a resize): the flag follows them, the stored choice does not.
