@@ -1,5 +1,5 @@
 // C3 · Tabs — issue #528 S3 B3: Solid Glass `Tabs` / `Tab` (data API)
-// re-exported from the pinned `sg-v2.9.3`, consumed as-is.
+// re-exported from the pinned `sg-v2.9.5`, consumed as-is.
 //
 // sg's contract: `Tabs({ items: NavItem[], value, onChange(id), variant?:
 // "pill" | "underline", orientation?, scrollable?, accessibilityLabel?,

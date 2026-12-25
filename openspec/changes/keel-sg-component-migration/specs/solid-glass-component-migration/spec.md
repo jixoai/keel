@@ -8,7 +8,7 @@ keep the retained interfaces explicit (**5 retained** historically; the
 `sg-v1.10.1` bump dropped `nav-stack`; B0's `sg-v1.8.1` snapshot had 6;
 `sg-v2.1.0`/`sg-v2.1.1` added no retained item; **`sg-v2.2.0` shipped all 5
 retained counterparts, issue #135 — migrated in the separate
-`keel-sg-retained-migration` PR #611; on the current `sg-v2.9.3` pin
+`keel-sg-retained-migration` PR #611; on the current `sg-v2.9.5` pin
 disposition is consumed=46/migrating=1/retained=0/waiting=0**; plus
 published/consumable `toolbar`), and record the upstream
 contribution path without changing upstream. Planning rows written against
@@ -67,6 +67,16 @@ keyboard verification (`src/sg/kit/overlay-a11y.test.tsx` +85, 644 tests in 70
 files); both test/docs-only, no new barrel export, no breaking API; theme sha
 unchanged, nsh 0.11.0 unchanged, no migration content change; disposition
 consumed=46/migrating=1/retained=0/waiting=0.
+The `sg-v2.9.5` patch bump (2026-12-26, `design.md` §9.9.9) lands
+`sg-v2.9.4`–`sg-v2.9.5`: `sg-v2.9.4` gives `Segmented` radio semantics
+(`nsh/base` `RadioGroup`/`Radio`, `checked`, Left/Right/Space, no Home/End;
+behaviour-only, same look/API) and `sg-v2.9.5` closes recorded sg-v1.7.0 P3
+test gaps (test/contract/docs-only + SpotlightCard `-light` derived testID);
+no new barrel export, no public API prop/theme/motion/runtime change (version
+metadata 2.9.3→2.9.5); theme sha unchanged, nsh 0.11.0 unchanged; Keel adapts
+only its Segmented test assertions to the radio role/`checked` vocabulary; no
+migration content change; disposition
+consumed=46/migrating=1/retained=0/waiting=0.
 Refs #528, #485, #519.
 
 ## ADDED Requirements
@@ -76,7 +86,7 @@ Refs #528, #485, #519.
 The change MUST record the 47-component inventory as 8 already consuming sg,
 32 to migrate, 5 retained on the pinned `sg-v2.2.0`, and `toolbar`
 published/consumable. The 5 retained counterparts are available upstream on
-`sg-v2.2.0` (issue #135) and were migrated in PR #611 (current `sg-v2.9.3`
+`sg-v2.2.0` (issue #135) and were migrated in PR #611 (current `sg-v2.9.5`
 disposition: consumed=46/migrating=1/retained=0/waiting=0).
 
 #### Scenario: the 47-module split is verified

@@ -4,17 +4,25 @@ Refs: #528, #485, #519. Planning only; no product code, no sg pin change, no
 issue edit, no upstream issue/PR.
 
 > **Current status (2026-12-26; B0/B1/B2/B3/B4 landed, and the separate
-> `chore/sg-v2.9.3-bump` PR now pins `sg-v2.9.3`):** the pinned
-> `third_party/nsh-solid-glass` is **`sg-v2.9.3`** (`25e6ec98…` →
-> `4ae05404…`, 2 upstream patch tags after `sg-v2.9.1`, nsh 0.11.0 unchanged,
-> theme sha unchanged: `sg-v2.9.2` field/OTP cell contrast gate
-> (script/docs-only, version metadata 2.9.1→2.9.2) and `sg-v2.9.3` Submenu
-> keyboard verification (test/docs-only, 644 tests / 70 files, version metadata
-> 2.9.2→2.9.3); no new barrel export, no breaking API; §9.9.8). No component migrated in the bump;
+> `chore/sg-v2.9.5-bump` PR now pins `sg-v2.9.5`):** the pinned
+> `third_party/nsh-solid-glass` is **`sg-v2.9.5`** (`47d201a3…` →
+> `0fcff310…`, 2 upstream tags after `sg-v2.9.3`, nsh 0.11.0 unchanged,
+> theme sha unchanged: `sg-v2.9.4` Segmented radio semantics (behaviour-only
+> inside `Segmented`: `nsh/base` `RadioGroup`/`Radio`, no look/API change) and
+> `sg-v2.9.5` recorded sg-v1.7.0 P3 test gaps closed (test/contract/docs-only
+> + SpotlightCard inner light derived `-light` testID); no new barrel export,
+> no breaking API; §9.9.9). No component migrated in the bump; Keel adapts
+> only its Segmented test assertions to the radio role/`checked` vocabulary;
 > disposition partition unchanged (consumed=46/migrating=1/retained=0/
 > waiting=0) — the 5 retained modules were migrated in the separate
 > `keel-sg-retained-migration` PR (#611). The prior current state was the
-> separate `chore/sg-v2.9.1-bump` PR pinning **`sg-v2.9.1`** (`d5b0e4d8…` →
+> separate `chore/sg-v2.9.3-bump` PR pinning **`sg-v2.9.3`** (`25e6ec98…` →
+> `4ae05404…`, 2 upstream patch tags after `sg-v2.9.1`, `sg-v2.9.2` field/OTP
+> cell contrast gate (script/docs-only, version metadata 2.9.1→2.9.2) and
+> `sg-v2.9.3` Submenu keyboard verification (test/docs-only, 644 tests / 70
+> files, version metadata 2.9.2→2.9.3); no new barrel export, no breaking API;
+> §9.9.8). Before that, the separate `chore/sg-v2.9.1-bump` PR pinning
+> **`sg-v2.9.1`** (`d5b0e4d8…` →
 > `0f81a895…`, 7 upstream tags at once from `sg-v2.4.2`, nsh 0.11.0 unchanged,
 > theme sha unchanged, additive only: `sg-v2.4.3` preview state honesty round
 > 2; `sg-v2.5.0` `GlassShortcutInput`; `sg-v2.6.0` `ModelSelector` slots/

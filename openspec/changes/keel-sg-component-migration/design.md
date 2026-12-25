@@ -4,15 +4,26 @@
 > bump + the `sg-v2.1.0` pin bump + the `sg-v2.1.1` patch bump + the
 > `sg-v2.2.0` minor bump + the `sg-v2.3.0` minor bump + the `sg-v2.4.0` minor
 > bump + the `sg-v2.4.1` patch bump + the `sg-v2.4.2` patch bump + the
-> `sg-v2.9.1` pin bump + the `sg-v2.9.3` patch bump):** the
-> `chore/sg-v2.9.3-bump` PR pins **`sg-v2.9.3`** (`25e6ec98…` → `4ae05404…`,
+> `sg-v2.9.1` pin bump + the `sg-v2.9.3` patch bump + the `sg-v2.9.5` patch
+> bump):** the `chore/sg-v2.9.5-bump` PR pins **`sg-v2.9.5`** (`47d201a3…` →
+> `0fcff310…`, published 2026-12-25T21:09:10Z; 2 upstream tags after
+> `sg-v2.9.3`: `sg-v2.9.4` Segmented radio semantics (behaviour-only inside
+> `Segmented`: `nsh/base` `RadioGroup`/`Radio`, no look/API change) and
+> `sg-v2.9.5` recorded sg-v1.7.0 P3 test gaps closed (test/contract/docs-only
+> + SpotlightCard inner light derived `-light` testID); nsh 0.11.0 unchanged,
+> theme sha unchanged, no new barrel export, no breaking API; §9.9.9). No
+> component migrated in the bump; Keel adapts only its Segmented test
+> assertions to the radio role/`checked` vocabulary; disposition partition
+> unchanged (consumed=46/migrating=1/retained=0/waiting=0). The prior current
+> state below is the separate `chore/sg-v2.9.3-bump` PR, which pins
+> **`sg-v2.9.3`** (`25e6ec98…` → `4ae05404…`,
 > published 2026-12-25T16:56:17Z; 2 upstream patch tags after `sg-v2.9.1`:
 > `sg-v2.9.2` field/OTP cell contrast gate (script/docs-only) and `sg-v2.9.3`
 > Submenu keyboard verification (test/docs-only); nsh 0.11.0 unchanged,
 > theme sha unchanged, no new barrel export, no breaking API; §9.9.8). No
 > component migrated in the bump; disposition partition unchanged
-> (consumed=46/migrating=1/retained=0/waiting=0). The prior current state
-> below is the separate `chore/sg-v2.9.1-bump` PR, which pins **`sg-v2.9.1`**
+> (consumed=46/migrating=1/retained=0/waiting=0). Before that, the separate
+> `chore/sg-v2.9.1-bump` PR, which pins **`sg-v2.9.1`**
 > (`d5b0e4d8…` → `0f81a895…`, published 2026-12-25T08:25:18Z; 7 upstream tags
 > at once from `sg-v2.4.2`, nsh 0.11.0 unchanged, theme sha unchanged:
 > `sg-v2.4.3` preview state honesty round 2; `sg-v2.5.0` `GlassShortcutInput`;
@@ -375,8 +386,8 @@ adapter; **BW** = business layout wrapper; mapping shows Keel legacy API →
 and updates `kit-manifest`/`preview-manifest`/registry/pages coverage/tests.
 
 **Pin/dependency note (current):** the mapping rows below were written against
-`sg-v1.7.0`; **the pinned surface is `sg-v2.9.3`** (§9.9/§9.9.1/§9.9.2/§9.9.3/§9.9.4/§9.9.5/§9.9.6/§9.9.7/§9.9.8; includes
-v1.7.1/v1.7.2/v1.8.0/v1.8.1/v1.9.0/v1.10.0/v1.10.1/v1.11.0/v1.11.1/v2.0.0/v2.1.0/v2.1.1/v2.2.0/v2.3.0/v2.4.0/v2.4.1/v2.4.2/v2.4.3/v2.5.0/v2.6.0/v2.7.0/v2.8.0/v2.9.0/v2.9.1/v2.9.2/v2.9.3): `Tabs`/`CardTitle`/`CardDescription`
+`sg-v1.7.0`; **the pinned surface is `sg-v2.9.5`** (§9.9/§9.9.1/§9.9.2/§9.9.3/§9.9.4/§9.9.5/§9.9.6/§9.9.7/§9.9.8/§9.9.9; includes
+v1.7.1/v1.7.2/v1.8.0/v1.8.1/v1.9.0/v1.10.0/v1.10.1/v1.11.0/v1.11.1/v2.0.0/v2.1.0/v2.1.1/v2.2.0/v2.3.0/v2.4.0/v2.4.1/v2.4.2/v2.4.3/v2.5.0/v2.6.0/v2.7.0/v2.8.0/v2.9.0/v2.9.1/v2.9.2/v2.9.3/v2.9.4/v2.9.5): `Tabs`/`CardTitle`/`CardDescription`
 `testID`s, Badge `info`, the `NativeShell` collapseSidebar label + v1.7.2
 left-nav scroll/brand-search/sidebarBlur changes, and the v1.8.0 Batch 1
 families (`Toolbar*`/`MenuBar`/`MenuButton`/`Submenu`, `DataTable`/`Tree`,
@@ -897,7 +908,7 @@ Shared/hot files and protocol:
   `toolbar` is already published (originally in upstream PR #81), so no
   duplicate family proposal is allowed; only a priority/folding/overflow
   extension may be proposed if the released family lacks it. `nav-stack` left
-  the retained list with the `sg-v1.10.1` pin (current pin: `sg-v2.9.3`)
+  the retained list with the `sg-v1.10.1` pin (current pin: `sg-v2.9.5`)
   (`NavStack`/`NavPage`/`createNavStack` exported; `PageHeader` shipped in
   `sg-v2.2.0`, not yet adopted) — register in
   `s3-b0-retained-upstream-register.md`.
@@ -909,7 +920,7 @@ Shared/hot files and protocol:
 
 ### 9.1 Recommended upstream contribution list
 
-**Current coverage status (pinned `sg-v2.9.3`, also latest released at verification; the 2 patch tags after `sg-v2.9.1` are `sg-v2.9.2` — field/OTP contrast gate script/docs only — and `sg-v2.9.3` — Submenu keyboard verification test/docs-only; version metadata 2.9.1→2.9.3, no public API, theme, motion or runtime change):**
+**Current coverage status (pinned `sg-v2.9.5`, also latest released at verification; the 2 tags after `sg-v2.9.3` are `sg-v2.9.4` — Segmented radio semantics, behaviour-only inside `Segmented` — and `sg-v2.9.5` — recorded sg-v1.7.0 P3 test gaps closed, test/contract/docs-only + SpotlightCard `-light` derived testID; version metadata 2.9.3→2.9.5, no public API prop, theme, motion or runtime change; the 2 patch tags after `sg-v2.9.1` remain `sg-v2.9.2` — field/OTP contrast gate script/docs only — and `sg-v2.9.3` — Submenu keyboard verification test/docs-only):**
 `sg-v1.8.0` released `Toolbar`/`DataTable`/`Scrollbar`/`Drawer` (so
 `toolbar` is consumable, no duplicate); `sg-v1.10.0`/`sg-v1.10.1` added
 `NavStack`/`NavPage`/`createNavStack` (so `nav-stack` left the retained list
@@ -2286,6 +2297,117 @@ since the delta adds no export), `scripts/kit-disposition.mjs` pin wording,
 kit comment current-pin wording, OpenSpec current-pin text. **Visual risk:**
 theme identical and no product visual source changed; no new evidence dir
 (no screenshot diff claimed). Not merged; independent review follows.
+
+### 9.9.9 `sg-v2.9.5` patch bump — compatibility/visual-risk inventory (executed by `chore/sg-v2.9.5-bump`)
+
+**Pin:** `third_party/nsh-solid-glass` gitlink
+`4ae05404d77a562dd6b88c27178e3ac7173146a9` (`sg-v2.9.3`, annotated tag
+`25e6ec98ae158b4609d73f18ac8e349a04862356`) →
+**`0fcff310c90db93b8420e6db174c2292f6986ba4`** (`sg-v2.9.5`, annotated tag
+object `47d201a36183d0ac37b178142b083fb4fb42fef4` — `git cat-file -t` = `tag`,
+tagger `2026-12-26T05:08:09+08:00` = 2026-12-25T21:08:09Z; peeled commit
+`0fcff310c90db93b8420e6db174c2292f6986ba4`). One bump lands **2 upstream tags
+at once**:
+- `sg-v2.9.4` (annotated tag `952ca89e62c8b9d4adea3e35e98d581d41156e74` →
+  commit `21eb27ec9df28761bb4cf9fa03daaffcc9e83585`, commit date
+  2026-12-26T03:05:49+08:00; published 2026-12-25T19:06:47Z; GitHub release
+  `sg-v2.9.4 — Segmented radio semantics (issue #33)`): 3 assets —
+  `nsh-solid-glass-web.zip` 18514253 B sha256
+  `d5016bec832c7b4250d9639e4b500fc949ffd044e333dc3ae9946a40e96b0088`,
+  `nsh-solid-glass-macos-arm64.zip` 20203954 B sha256
+  `dd801e6048ccf05c9700fc81c1d23725a387d3fb85d882f00acf4ef19172fa6e`,
+  `SHA256SUMS.txt` 188 B sha256
+  `36a3ac57f5d93158a6871a73b824b457aaafff916254bbb36a4c2fc4a6ed2f9d`.
+- `sg-v2.9.5` (published 2026-12-25T21:09:10Z; GitHub release `sg-v2.9.5 —
+  recorded sg-v1.7.0 P3 test gaps closed (test/contract/docs-only)`): 3 assets
+  — `nsh-solid-glass-web.zip` 18514320 B sha256
+  `6687c4c0cab3aa49776ae06ccc8037a165cd2ae7d7ffc607e9b3739e7fa1dbe9`,
+  `nsh-solid-glass-macos-arm64.zip` 20203980 B sha256
+  `2681612ad35b9d7096b8a394bd8c2a8b8a91ac237f31d9c3cca72acc31bed438`,
+  `SHA256SUMS.txt` 188 B sha256
+  `a5a01feacecdf696723dc78c492cce3caf2de56ad39e40c1c9953347f823574d`.
+`gh release list` confirms `sg-v2.9.5` is the latest release (nothing newer).
+
+**Upstream delta `sg-v2.9.3..sg-v2.9.5`:** 10 commits, **36 files changed
+(+704/−91)** (verified `git diff --stat sg-v2.9.3..sg-v2.9.5`). `src/sg` diff:
+`src/sg/kit/navigation.tsx` (+77/−12, Segmented radio semantics),
+`src/sg/kit/effects.tsx` (+1/−1, SpotlightCard inner light layer gets a derived
+`testID` = `` `${testID}-light` ``, undefined without one), `src/sg/version.ts`
+(+2/−2, `SG_VERSION` `"2.9.3"` → `"2.9.5"`), and tests/fixture
+(`src/sg/kit/effects.test.tsx` +54/−5, `src/sg/kit/nav.test.tsx` +4/−1,
+`src/sg/kit/overlay-a11y.fixture.tsx` +1/−1, `src/sg/kit/overlay-a11y.test.tsx`
++21/−4, `src/sg/kit/overlays.test.tsx` +6). Also:
+`scripts/check-kit-contracts.mjs` (+192/−2: `sg-v2.9.4` rule (q) 18 probes +
+8 look needles + 16 self-test negatives, 474 → 490 self-checks; `sg-v2.9.5`
+rule (r) Combobox chevron `chevron-down`/not `arrow-down`, 3 probes + 2
+negatives, 490 → 492 self-checks), `src/preview/panel.test.tsx` (+6/−6),
+`src/preview/specimens/navigation.tsx` (+1/−1), `nsh.json` version
+`2.9.3` → `2.9.5`, README ×12, `AGENTS.md`, `INTEGRATION.md`, locales,
+upstream OpenSpec archived `2026-12-26-fix-sg-segmented-radio` and
+`2026-12-26-test-sg-p3-test-gaps`.
+
+**New barrel exports vs `sg-v2.9.3`:** **NONE.**
+`git diff --stat sg-v2.9.3..sg-v2.9.5 -- src/sg/index.ts src/sg/controls.tsx
+src/sg/views` is empty, and within `src/sg/kit` only `navigation.tsx` and
+`effects.tsx` change as source (plus `version.ts` and tests). `SegmentedProps`
+is unchanged. Catalog 277 components / 37 modules / 137 Preview entries;
+644 tests / 70 files; contract gate 492 self-checks; contrast gate 85
+self-tests; runtime nsh 0.11.0 (`02c8f4f`) unchanged.
+
+**What the delta changes (no public API prop/theme/motion/runtime change):**
+- `sg-v2.9.4` (behaviour-only inside `Segmented`): renders `nsh/base`
+  `RadioGroup` + `Radio` instead of `Tabs` — root `role="radiogroup"` named by
+  `accessibilityLabel`, each segment `role="radio"` named by its label with
+  `checked` for `value === id` and `disabled` forwarded; keyboard is the base
+  contract (Tab enters at checked else first enabled; Left/Right move+check,
+  wrapping, skipping disabled; Space checks focused; **no Home/End roving**;
+  disabled refuses presses; `onChange` only `event.checked`). Look/API
+  unchanged: same 12pt well / 30pt segment / clear-glass `selected()` pane per
+  checked segment (replaces the `Tabs` spring indicator), 13pt label, 11pt
+  count; TUI draws the base `[●]`/`[ ]` radio marker.
+- `sg-v2.9.5` (test/contract/docs-only + one derived testID):
+  `SpotlightCard` inner light layer gets derived `testID` =
+  `` `${testID}-light` `` (additive; no prop/look/motion/behaviour change; test-only
+  hooks for Dialog centering, BlurText stable layout, Spotlight trace, Combobox
+  chevron).
+
+**Keel impact:** Keel consumes sg `Segmented` as-is through
+`web/src/ui/kit/components/segmented.tsx` at 9 `<Segmented>` JSX call sites in
+8 product files under `web/src/screens/` (10 product mounts: `IdentitySegmented`
+mounts twice in `identity.tsx`; the 9th file is the `alignment.harness.tsx`
+kit harness). `web/src/open-intelligent/**` does NOT consume sg `Segmented` —
+its `SegmentedControl` (`ui/selection.tsx`) is a local `NativeToggleGroup`
+implementation and is unaffected. Because the DOM/a11y
+role changed from `tablist`/`tab`/`selected` to `radiogroup`/`radio`/`checked`,
+only the Keel tests that read
+`accessibility(...)?.selected` on a Segmented were adapted faithfully to the
+new contract (no lookup/behaviour weakened; same switch assertions):
+`web/src/screens/books/bots-teams.tui.test.tsx` — `id:run-inspector-tab-tools`
+(now asserts `role=radio` + `checked` false→true) and
+`id:team-segment-roster`/`id:team-segment-records` (now assert `role=radio` +
+`checked` true/false). No product source change, no style override, no sg
+source edit. `web/src/ui/kit/components/segmented.tsx` header comment updated
+to the radio contract. `alignment.test.tsx` presses by label and asserts
+label/geometry only (passes unchanged);
+`s3-b0-prereq.test.tsx` uses an explicit RadioGroup harness (passes).
+No Keel test pressed Home/End on a Segmented (`grep` across `web/src/**/*.test.*`
+found none). `theme`/`scripts/lint-solid-glass.mjs` diff empty; Keel theme
+sha unchanged (`e288bd5b7f0791ba383a093cfd7ca942afe77e2c92dcb47f7aaa9524a76d8378`);
+`theme-stock-equivalence` passes. Keel `web/nsh.json`, `web/kit/nsh.json`,
+both `nsh.lock` files, CI/release and app version untouched.
+
+**Version refs updated to `sg-v2.9.5`:** `NOTICE` (tag `sg-v2.9.5`, commit
+`0fcff310c90db93b8420e6db174c2292f6986ba4`), `design/PRODUCT-DESIGN.md`,
+`web/README.md`, `web/src/ui/solid-glass.smoke.test.tsx` (`SG_VERSION=2.9.5` +
+`sgVersion=2.9.5`; existing assertions kept, no new barrel assertion needed
+since the delta adds no export), `scripts/kit-disposition.mjs` pin wording,
+kit comment current-pin wording (`segmented.tsx` contract comment rewritten to
+radio semantics), OpenSpec current-pin text. **Visual risk:** theme identical
+and no product visual source changed on desktop/web; the TUI Segmented marker
+is the base `[●]`/`[ ]` (`sg-v2.9.4`) and the `Tabs` spring indicator is
+replaced by a per-segment checked pane — behaviour/look difference inside the
+upstream component, not a Keel style change; no new evidence dir (no
+screenshot diff claimed). Not merged; independent review follows.
 
 ## 10. Explicit non-goals and residuals
 

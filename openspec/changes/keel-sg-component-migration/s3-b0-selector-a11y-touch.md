@@ -3,10 +3,15 @@
 Applies to every migrated kit component and its tests/harnesses. The B0
 snapshot below was verified against the then-pinned `sg-v1.8.1` (`312ad02`)
 its `src/sg/**` and its TUI a11y tree (no paint added). The current pin is
-**`sg-v2.9.3`** (`4ae05404…`, patch stack on `sg-v2.9.1`: `sg-v2.9.2`
-field/OTP cell contrast gate (script/docs-only) and `sg-v2.9.3` Submenu
-keyboard verification (test/docs-only); no new barrel export, no public API;
-theme sha unchanged; runtime nsh 0.11.0 unchanged; prior pin `sg-v2.9.1`
+**`sg-v2.9.5`** (`0fcff310…`, 2 tags on `sg-v2.9.3`: `sg-v2.9.4` Segmented
+radio semantics — behaviour-only inside `Segmented`: root `role="radiogroup"`,
+each segment `role="radio"` with `checked`, keyboard Left/Right/Space only, no
+Home/End — and `sg-v2.9.5` recorded sg-v1.7.0 P3 test gaps closed
+(test/contract/docs-only + SpotlightCard `-light` derived testID); no new
+barrel export, no public API prop; theme sha unchanged; runtime nsh 0.11.0
+unchanged; prior pin `sg-v2.9.3` `4ae05404…`, patch stack on `sg-v2.9.1`:
+`sg-v2.9.2` field/OTP cell contrast gate (script/docs-only) and `sg-v2.9.3`
+Submenu keyboard verification (test/docs-only)); prior pin `sg-v2.9.1`
 `0f81a895…`, additive patch on `sg-v2.9.0`: `ConfirmDialog`/`AlertDialog`
 open with keyboard focus on the footer Cancel + optional `OverlayButton`
 `ref`; the bundle from `sg-v2.4.2` also adds `GlassShortcutInput`,
@@ -83,7 +88,7 @@ Keel in the bump (their selector contracts belong to the migration PR).
 6. **TUI + web parity:** a batch updates its TUI/web tests to the sg contract
    in the same PR; gallery/preview entries use sg's API.
 
-## 2. sg-v1.8.1 selector surface observed by B0 (snapshot; current pin is sg-v2.9.3)
+## 2. sg-v1.8.1 selector surface observed by B0 (snapshot; current pin is sg-v2.9.5; Segmented's row changed at sg-v2.9.4)
 
 | Component | testID on sg? | role / accessible name | state exposed | Recommended test selector |
 |---|---|---|---|---|
@@ -109,7 +114,7 @@ Keel in the bump (their selector contracts belong to the migration PR).
 | `Sheet` | `testID` | `accessibilityLabel ?? title ?? closeLabel` | open/close | `id:<testID>` |
 | `Tooltip` | `testID` wrapper | bubble `accessibilityLabel` | open/close | `id:<testID>` / `label:<label>` |
 | `ScrollArea` | `testID` | scroll view `accessibilityLabel` | – | `id:<testID>` |
-| `Segmented` | `testID` | `tablist` + tab names | `selected`/`disabled` | `id:<testID>` / `role:tab[<label>]` |
+| `Segmented` | root `testID` + per-item `testID` | sg-v2.9.4+: root `radiogroup` named by `accessibilityLabel`; each segment `radio` named by its visible label (sg-v1.8.1 snapshot: `tablist` + tab names) | sg-v2.9.4+: `checked` (`"true"`/`"false"`), `disabled` (snapshot: `selected`/`disabled`) | `id:<testID>` / `role:radio[<label>]` (was `role:tab[<label>]`) |
 | `Breadcrumb` | `testID` | `navigation` + item buttons named by label | current = location | `id:<testID>` / `role:button[<label>]` |
 | `Collapsible` | `testID` | trigger `button` named `accessibilityLabel ?? title`, `expanded` | `expanded`, `disabled` | `id:<testID>` / `role:button[<title>]` |
 | `Table` | `testID`; `TableRow` has optional `testID`; parts via wrappers | table/columnheader/cell roles (nsh/base) | `selected` on row | `id:<testID>` / `role:cell[...]` |
@@ -172,7 +177,7 @@ Exact site lists (B0 re-audit):
 |---|---|---|
 | **B1** | `Empty` is **TA** with a no-paint wrapper: wrapper carries `testID`, `accessibilityLabel` (48 sites) and role only if A11y review finds it safe; `EmptyMedia/Title/Description/Content` data props (`icon`/`title`/`description`/`action`/`children`); the 3 part testIDs move to the wrapper/child `testID` or `text:` selectors. `Skeleton` a11y (59 sites) via a no-paint wrapper or label/role selector; `testID` (12) stays. `Separator` (19 sites, no a11y/testID) → `text:`/wrapper; `Label` (6) → wrapper/`text:`; `Kbd` (3) → adapter composes sg `Kbd`s + text; `Spinner` keeps testID/a11y; `Avatar` keeps testID/a11y; `Alert` keeps testID; `Card` keeps testID + CardTitle/Description testID. | Card `size="sm"` (14 tags / 10 files) removed → accepted sg padding delta; Spinner numeric sizes → 13/17/22 buckets (14/16 delta); Avatar numeric sizes → nearest token; Progress 0–1 → ×100; no sg touch override. |
 | **B2** | `Checkbox`/`Switch` row: keep `testID` (12/10 sites) via **testID-only no-paint wrapper** (no wrapper a11y — no duplicate announcement) and migrate the 9/9 a11y sites (Checkbox 9, Switch 9; 8 custom each) to the **visible label as the accessible name**; custom a11y names dropped (sg has no `accessibilityLabel` prop; upstream parity request recorded). Label-less Switch product sites (board automation/sync) gained visible labels from existing i18n + `first` (no 46px divider stub). Selectors use `id:<testID> >> role:checkbox|switch` or `role:checkbox/switch[<visible label>]`. `RadioGroup` 3 testIDs → no-paint wrapper (existing outer View) or role selector. `Select` keeps 54 testIDs; `Combobox` keeps testID/inputTestID; `Input`/`Textarea` keep testID (+`-field`). `Field` drops `accessibilityLabel` group label. `NumberInput` has 0 product sites — gallery/harness selectors migrate to `label:`. | `ui-alignment` rules for the old shells are replaced by sg's field frames; B2 removes the select consumer-lint opt-out, leaving only the frozen `combobox.tsx` waiting exception (see `s3-b0-lint-baseline.md`). Touch: `height` (59 Input / 39 Select / 1 Combobox) and `optionStyle` (3) are accepted sg 30/36 deltas with phone verification; `Field orientation="horizontal"` (2) migrates to a row layout. Upstream #118 disabled visuals recorded as blocking residual. |
-| **B3** | `Tabs` 8 files / 133 symbols: root testID + per-item `item.testID` (v1.7.2 available now), `role:tab[<label>]`; `TabsContent` deleted → conditional panel. `Segmented` keeps testIDs/`role:tab`. `Breadcrumb` `items` + `text:`/`role:button`; `Collapsible` trigger `role:button[<title>]`/testID, 26 product trigger refs migrate. `ScrollArea` keeps testID (27) + accessibilityLabel (21); `Table` keeps testID (5) + accessibilityLabel (8), row/cell selectors per `table-geometry`. | `ScrollArea` vertical-only (no product horizontal usage); `Table` `columns`/`bare` spike vs sg Table/`DataTable`; `table-layout.ts` wrapper keeps no paint. |
+| **B3** | `Tabs` 8 files / 133 symbols: root testID + per-item `item.testID` (v1.7.2 available now), `role:tab[<label>]`; `TabsContent` deleted → conditional panel. `Segmented` keeps testIDs/`role:tab` (since `sg-v2.9.4` the runtime role is `radiogroup`/`radio` + `checked`). `Breadcrumb` `items` + `text:`/`role:button`; `Collapsible` trigger `role:button[<title>]`/testID, 26 product trigger refs migrate. `ScrollArea` keeps testID (27) + accessibilityLabel (21); `Table` keeps testID (5) + accessibilityLabel (8), row/cell selectors per `table-geometry`. | `ScrollArea` vertical-only (no product horizontal usage); `Table` `columns`/`bare` spike vs sg Table/`DataTable`; `table-layout.ts` wrapper keeps no paint. |
 | **B4** | `Dialog` 37 testIDs + root `testID` (+`-panel`/`-body`); 3 custom a11y sites migrate to title/description (command-palette titleless spike) or no-paint wrapper/residual. `DropdownMenu`/`ContextMenu`: trigger label/id + `role:menuitem[<label>]`; custom `MenuItem` children can carry item testID/a11y (4 DropdownMenu items, 9 ContextMenu items); the 5/6 root `accessibilityLabel` become accepted residual / label-on-trigger + item labels (design §3.1). `Sheet` keeps 26 testIDs; `AlertDialog` keeps `-confirm`/`-cancel` testIDs; `Command`/`Tooltip` keep testID + a11y. Toolbar overflow block: trigger keeps `id`/label; menu items by role/label. | `margin` removed; `onOpenChange.reason` accepted residual; menu-level a11y residual; no Keel modal paint; toolbar 44×44 tests stay green. |
 
 ## 5. Touch contract

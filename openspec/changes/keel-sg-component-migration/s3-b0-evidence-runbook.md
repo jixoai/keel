@@ -6,14 +6,18 @@ single recipe; nothing below is hand-written per batch.
 
 ## 1. Baseline facts (record before any capture)
 
-- **Pinned sg:** `sg-v2.9.3` (`4ae05404d77a562dd6b88c27178e3ac7173146a9`,
-  annotated tag `25e6ec98…`, published 2026-12-25T16:56:17Z; 2 upstream patch
-  tags after `sg-v2.9.1`: `sg-v2.9.2` field/OTP cell contrast gate
-  (script/docs-only) and `sg-v2.9.3` Submenu keyboard verification
-  (test/docs-only); no new barrel export, no public API, theme, motion or
-  runtime change; theme sha unchanged; nsh 0.11.0 unchanged), latest released
-  upstream at verification (see `s3-b0-retained-upstream-register.md`). Prior
-  pins: `sg-v2.9.1` (`0f81a895…`, additive patch on `sg-v2.9.0`: `ConfirmDialog`/
+- **Pinned sg:** `sg-v2.9.5` (`0fcff310c90db93b8420e6db174c2292f6986ba4`,
+  annotated tag `47d201a3…`, published 2026-12-25T21:09:10Z; 2 upstream tags
+  after `sg-v2.9.3`: `sg-v2.9.4` Segmented radio semantics (behaviour-only
+  inside `Segmented`: `nsh/base` `RadioGroup`/`Radio`, no look/API change) and
+  `sg-v2.9.5` recorded sg-v1.7.0 P3 test gaps closed (test/contract/docs-only
+  + SpotlightCard inner light derived `-light` testID); no new barrel export,
+  no public API prop, theme, motion or runtime change; theme sha unchanged;
+  nsh 0.11.0 unchanged), latest released upstream at verification (see
+  `s3-b0-retained-upstream-register.md`). Prior pins: `sg-v2.9.3`
+  (`4ae05404…`, patch stack on `sg-v2.9.1`: `sg-v2.9.2` field/OTP cell
+  contrast gate script/docs-only and `sg-v2.9.3` Submenu keyboard verification
+  test/docs-only), `sg-v2.9.1` (`0f81a895…`, additive patch on `sg-v2.9.0`: `ConfirmDialog`/
   `AlertDialog` open with keyboard focus on the footer Cancel + optional
   `OverlayButton` `ref`; the bundle also carries `sg-v2.4.3`/`v2.5.0`/`v2.6.0`/
   `v2.7.0`/`v2.8.0`/`v2.9.0` — `GlassShortcutInput`, `ModelSelector` slots/
@@ -55,10 +59,11 @@ single recipe; nothing below is hand-written per batch.
   fix; merged as #561 on main `889b6321`). The `sg-v2.1.1` patch bump, the
   `sg-v2.2.0` minor bump, the `sg-v2.3.0` minor bump, the `sg-v2.4.0`
   minor bump, the `sg-v2.4.1` patch bump, the `sg-v2.4.2` patch bump, the
-  `sg-v2.9.1` pin bump (7 tags at once, from `sg-v2.4.2`) and the `sg-v2.9.3`
-  patch bump (2 tags at once, from `sg-v2.9.1`) have no new evidence dir
-  (theme unchanged, no product visual change; no component migrated in the
-  bump).
+  `sg-v2.9.1` pin bump (7 tags at once, from `sg-v2.4.2`), the `sg-v2.9.3`
+  patch bump (2 tags at once, from `sg-v2.9.1`) and the `sg-v2.9.5` patch bump
+  (2 tags at once, from `sg-v2.9.3`) have no new evidence dir (theme unchanged,
+  no product visual change; no component migrated in the bump; only Segmented
+  test assertions follow the sg-v2.9.4 radio role/`checked` vocabulary).
 - **Shell baseline sequence (already executed):** S2-A merged `f41775ca` →
   `chore/sg-v1.8.1` bump `82616bbc` (includes v1.7.2 left-nav scroll,
   brand/search overlay header, sidebarBlur top ramp) → post-bump NativeShell

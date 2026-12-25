@@ -147,7 +147,7 @@ test("TUI: sg Dialog maxHeight 不把短正文撑满", async () => {
 });
 
 // ---- sg-v2.1.0 overlay single construction (#111/#114) ---------------------
-// Pinned sg-v2.1.0+ (unchanged in sg-v2.1.1/v2.2.0/v2.3.0/v2.4.0/v2.4.1/v2.4.2/v2.9.1/v2.9.3) memoizes DialogBody/DialogFooter/SheetBody/SheetFooter with
+// Pinned sg-v2.1.0+ (unchanged in sg-v2.1.1/v2.2.0/v2.3.0/v2.4.0/v2.4.1/v2.4.2/v2.9.1/v2.9.3/v2.9.5) memoizes DialogBody/DialogFooter/SheetBody/SheetFooter with
 // `computed()`, so each open constructs the lazy children once (not twice as on
 // the earlier pin). A reopen builds once more: 2, never 4.
 test("TUI: sg Dialog/Sheet children construct once per open (sg-v2.1.0 #111)", async () => {
