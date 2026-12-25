@@ -68,7 +68,7 @@ Slice C lane. Baseline: pinned sg `sg-v2.4.2` (`8a4b6b5`), Keel `3716ee453`.
 > the context's `setViewport` expects a `ScrollRef` (`ai.tsx:603-626`) and
 > `MessageScrollerViewport` mounts the children (`:673-690`).
 >
-> **Evidence.** `openspec/changes/keel-ai-elements-adoption/evidence/2026-12-24-c/`
+> **Evidence.** `openspec/changes/archive/2026-12-25-keel-ai-elements-adoption/evidence/2026-12-24-c/`
 > (10,000-message/stress state not captured in Slice C; Slice A README documents
 > the window 30/30/27/24/21 at 5 viewports); `design.md` §3.1; `proposal.md` §3.
 
@@ -139,7 +139,7 @@ Slice C lane. Baseline: pinned sg `sg-v2.4.2` (`8a4b6b5`), Keel `3716ee453`.
 > those tests. Keel's card already composes sg-backed kit
 > `Button`/`Input`/`Badge`/`Card`, so no `sg` paint override is involved.
 >
-> **Evidence.** `openspec/changes/keel-ai-elements-adoption/slice-c-evaluation.md`
+> **Evidence.** `openspec/changes/archive/2026-12-25-keel-ai-elements-adoption/slice-c-evaluation.md`
 > §§1.1–1.2; Slice C evidence bundle (`evidence/2026-12-24-c`) approval state
 > matrix: open, paused, typing-paused, sensitive masked/revealed, batch
 > partial, skipped, timeout, cancelled, readonly, conflict, submitting,

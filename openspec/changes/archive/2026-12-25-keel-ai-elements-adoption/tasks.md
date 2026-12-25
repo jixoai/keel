@@ -5,7 +5,7 @@
 > Unchecked tasks are not implemented and MUST NOT be claimed in a PR, status
 > report or demo. Slices are independent PRs; each carries changed-file
 > coverage and evidence under
-> `openspec/changes/keel-ai-elements-adoption/evidence/<date>-<slice>/`.
+> `openspec/changes/archive/2026-12-25-keel-ai-elements-adoption/evidence/<date>-<slice>/`.
 > **Do not duplicate #601** (timestamps/loading), #602 (floating shell),
 > #603 (header buttons), or issue #38 (superseded; closed at Slice D).
 
@@ -129,7 +129,7 @@
       `preview-boundary`, `web-tests-shards --check`, `lint-solid-glass`,
       `git diff --check`, `check-citations`.
 - [x] A.12 Evidence: script-generated bundle at
-      `openspec/changes/keel-ai-elements-adoption/evidence/<date>-a/` with
+      `openspec/changes/archive/2026-12-25-keel-ai-elements-adoption/evidence/<date>-a/` with
       matrix 1440/1280/1024/768/390 × light/dark × zh (en chrome states) over
       fixture sessions (发布审批, 并行工具检查, 发布准备周报, 1000 条消息, 空会话),
       states: empty/welcome, running/streaming, thinking, tool group folded/
@@ -200,7 +200,7 @@
       free-text, batch locking, skip, recommendation, readonly, conflict,
       timeout, cancelled, answered receipt) and list every missing prop/slot.
       No component replacement unless an upstream capability is pinned.
-      Evidence: `openspec/changes/keel-ai-elements-adoption/slice-c-evaluation.md`
+      Evidence: `openspec/changes/archive/2026-12-25-keel-ai-elements-adoption/slice-c-evaluation.md`
       §1 (states matrix + missing props/slots with file:line; chosen over
       appending to design §3, which now links here).
 - [x] C.2 Write upstream request texts (draft in evidence/report, link as
@@ -233,7 +233,7 @@
       × viewports; model picker states (default/empty/error/surface-switch
       confirm/current-tenant); context ring not mounted (absent, truthful);
       template `--check` PASS; gates as A.11.
-      Evidence: `openspec/changes/keel-ai-elements-adoption/evidence/2026-12-24-c/`
+      Evidence: `openspec/changes/archive/2026-12-25-keel-ai-elements-adoption/evidence/2026-12-24-c/`
       (single-phase audit, code `6a25f6a5b`: 22 states × 5 viewports × light/dark
       × zh/en = 440 captures + 2 TUI cursor dumps, 63 assertions 0 failed,
       UNCOVERED=0, `sourceDirtyAtCapture=[]`; `s3-evidence-template --check`
@@ -245,7 +245,7 @@
       locale × 1440/1280/1024/768/390; states list from design §5; coverage
       bound to real diff; `UNCOVERED=0`; `sourceDirtyAtCapture=[]`;
       `s3-evidence-template --check` PASS on final head; report.html/json.
-      Evidence: `openspec/changes/keel-ai-elements-adoption/evidence/2026-12-25-d-final/`
+      Evidence: `openspec/changes/archive/2026-12-25-keel-ai-elements-adoption/evidence/2026-12-25-d-final/`
       — 896 captures (product 372 = 186 before + 186 after; harness 84;
       Slice C audit 440) + 6 native shots + 2 TUI cursor dumps + 2 terminal
       cell dumps; 339 assertions 0 failed; UNCOVERED=0; 2259 changed files
@@ -307,29 +307,30 @@
       Slice A/#601; auto-scroll → already delivered in main List, scroller gap
       recorded; markdown P2 → `chat-markdown` delivered; sources → data gap;
       native → D.3) — no parallel implementation.
-      Evidence: draft at `evidence/2026-12-25-d-final/issue-38-comment.md` (alias `🤖jixoai/keel@falls1⌨️`, sg-v2.4.2 line numbers, real chat-markdown headings, mounted-row source); main agent posts it on #38 and closes #38 at Slice D merge (#638).
+      Evidence: posted on #38 (`#issuecomment-8062553039`) and #38 closed 2026-12-25; text from `evidence/2026-12-25-d-final/issue-38-comment.md` (sg-v2.4.2 line numbers, real chat-markdown headings, mounted-row source).
 - [x] D.6 PR body cites Owner 2026-12-23, `sg-v2.2.0`, baseline `4b2d5efc`,
       `Refs #604 #601 #602 #603 #38`, evidence paths, validation output; after
       merge archive this change (with Slice A's spec delta) and close #604
       only when all slices delivered.
-      Evidence (prep only — the PR-body clause is done; the post-merge
-      archive + close clause is NOT done in this lane): PR body at
-      `/tmp/604-d-pr-body.md` + PR #638 body (owner `2026-12-23`, `sg-v2.2.0`,
-      baseline `4b2d5efc`, `Refs` only, no closing keywords;
-      `closingIssuesReferences` empty verified). Post-merge archive of
-      `keel-ai-elements-adoption` (with Slice A's spec delta) and closing #604
-      are left for the main agent after reviews/merge.
+      Evidence: PR #638 body (owner `2026-12-23`, `sg-v2.2.0`, baseline
+      `4b2d5efc`, `Refs` only, no closing keywords; `closingIssuesReferences`
+      empty verified) squash-merged as main `a26fd4a5e`; #38 disposition
+      comment posted (`#issuecomment-8062553039`) and #38 closed before merge;
+      this archive PR moves the change to
+      `openspec/changes/archive/2026-12-25-keel-ai-elements-adoption/` and
+      syncs the `client-shell` delta (8 ADDED requirements) into
+      `openspec/specs/client-shell/spec.md`; #604 closes on that merge.
 
 ## 审查门禁（交付前必须全勾；缺一不得声称「完成」）
 
 - [x] **A 安全红队**（独立子代理）：无 sg 样式覆盖/第二导入门；无路由/权限/状态归属回归（消息归属、会话切换、readOnly、embed 边界）；无敏感值泄漏（审批敏感字段、附件权限）；`solid-glass-imports` + `kit-disposition` 绿。
-  - 证据：`openspec/changes/keel-ai-elements-adoption/evidence/<date>-<slice>/report.json`（A 轴段）
+  - 证据：`openspec/changes/archive/2026-12-25-keel-ai-elements-adoption/evidence/<date>-<slice>/report.json`（A 轴段）
   - 状态：独立 A 轴复核 PASS（PR #638 round 1 `77002024f`；round-2 delta `e156c9eaa` 确认修复：P0 0 · P1 0）；门禁 `solid-glass-imports` / `kit-disposition` / `sg-no-style-override` 全绿（28 gates）。
 - [x] **B 功能与链路红队**（独立子代理）：transcript/reasoning/tool/group/composer/attachments/approval/model picker 逐项「点击/输入 → 真实状态变化 → UI 反映 → 失败可读」；运行/流式/思考/工具/审批/完成/错误/空 五态齐备；1000 条消息仍受窗；队列/引导/停止/复制/重试/附件/预填不回归。
-  - 证据：`openspec/changes/keel-ai-elements-adoption/evidence/<date>-<slice>/report.html`（B 轴段）
+  - 证据：`openspec/changes/archive/2026-12-25-keel-ai-elements-adoption/evidence/<date>-<slice>/report.html`（B 轴段）
   - 状态：独立 B 轴复核 PASS（PR #638 round 1 `77002024f`；round-2 delta `e156c9eaa` MERGE）；339 断言 0 失败，TUI 1634/1615/0/19。
 - [x] **C 视觉与设备红队**（独立子代理）：1440/1280/1024/768/390 × 明暗 × zh/en 截图；sg AI 组件原样（无 paint 覆盖）、对比度、无溢出、无混语；before/after UNCOVERED=0。
-  - 证据：`openspec/changes/keel-ai-elements-adoption/evidence/<date>-<slice>/report.html`（C 轴段）+ shots/
+  - 证据：`openspec/changes/archive/2026-12-25-keel-ai-elements-adoption/evidence/<date>-<slice>/report.html`（C 轴段）+ shots/
   - 状态：C 轴 round 1 FAIL（P1-D-01 768 裁剪）→ `dd34ff33a` 布局修复 + 失败先行几何测试 + 重采 → round-2 delta MERGE（像素扫描 edgeBrightRows=0、transcriptTextMaxRight ≤ 744、native 768 margin 62 px）；UNCOVERED=0，`visionLimitation` 保留。
 - [x] **P0/P1 清零**；P2 已进 backlog 并标注去向
   - 状态：P0 0 · P1 0 after round-1 fix + delta confirm on `e156c9eaa`; P2: `P2-D-01` fixed in the recaptured bundle (block 9b content-in-card assertions); 2 P1 (P1-D-01/P1-D-02) closed in `dd34ff33a`/`e156c9eaa`; 剩余 P3 5 项记录于 review-handoff §3（非阻塞）。

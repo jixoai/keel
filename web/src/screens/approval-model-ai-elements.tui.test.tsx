@@ -1,7 +1,7 @@
 // Slice C acceptance for the approval card, the model picker and the context
 // surface (issue #604 / change keel-ai-elements-adoption). This slice adopts
 // nothing from the pinned sg AI kit: the components are evaluated in
-// `openspec/changes/keel-ai-elements-adoption/slice-c-evaluation.md` and it
+// `openspec/changes/archive/2026-12-25-keel-ai-elements-adoption/slice-c-evaluation.md` and it
 // records "keep unchanged" until an upstream capability lands. These cases pin
 // that decision so a later edit cannot quietly swap in sg `Confirmation`
 // /`AskCard`/`Questionnaire`/`ModelSelector` or fabricate a context ring.
