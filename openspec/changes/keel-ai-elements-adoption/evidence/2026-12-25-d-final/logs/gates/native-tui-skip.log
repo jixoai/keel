@@ -1,0 +1,7 @@
+✓ Built the Rust crate nsh-extra (239ms)
+✓ Built the development host for the terminal (482ms)
+○ src/screens/native-chat.test.tsx › native-only（--target macos）：chat surface 原生检查 (#604 slice D) › transcript: settled + running states inside the floating card at 1440/768/390 skipped
+○ src/screens/native-chat.test.tsx › native-only（--target macos）：chat surface 原生检查 (#604 slice D) › tool work: sg Tool rows + Trace folds open with real presses (并行工具检查) skipped
+○ src/screens/native-chat.test.tsx › native-only（--target macos）：chat surface 原生检查 (#604 slice D) › composer + attachments: send/stop/attach controls, pending chip, attachment row, approval card (发布审批) skipped
+○ src/screens/native-chat.test.tsx › native-only（--target macos）：chat surface 原生检查 (#604 slice D) › welcome + composer: sg Suggestion rows 56/44 pt and one-row 390 composer in the card skipped
+✓ 4 tests: 0 passed, 0 failed, 4 skipped (986ms)

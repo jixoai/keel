@@ -1,0 +1,1 @@
+tui-full	0	2273	sh -c cd web && env -u KEEL_AGENT_URL nsh test --target tui	commit=dd34ff33ae

@@ -1,0 +1,1 @@
+kit-disposition	0	0	sh -c node scripts/kit-disposition.mjs --self-test && node scripts/kit-disposition.mjs --web web	commit=dd34ff33ae

@@ -626,7 +626,7 @@ function RunSummaryRow(props: { status: TurnStatus; summary?: RunSummary }) {
     return reason;
   };
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, paddingVertical: space.xs }}>
+    <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space.sm, paddingVertical: space.xs }}>
       <ToneDot variant={statusVariant(props.status)} />
       <Text
         style={{ fontSize: typeScale.sm, color: color.mutedForeground, fontVariant: ["tabular-nums"] }}
@@ -941,7 +941,7 @@ function ActionLine(props: {
       testID={props.testID}
       style={{
         width: "100%",
-        height: space["2xl"],
+        minHeight: space["2xl"],
         opacity: revealed() ? 1 : 0,
         pointerEvents: revealed() ? "auto" : "none",
         transitionProperty: "opacity",
@@ -950,15 +950,33 @@ function ActionLine(props: {
     >
       <View style={{ flex: 1 }}>
         <MessageFooter align={props.align} ghost>
-          {props.children}
-          <View style={{ flex: 1 }} />
-          <If when={stamp() !== ""}>
-            <Text
-              style={{ fontSize: typeScale.xs, color: color.mutedForeground, fontVariant: ["tabular-nums"] }}
-            >
-              {stamp()}
-            </Text>
-          </If>
+          {/* The footer's row holds Copy answer + Retry + the stamp at 768 px in
+              English (281 px of content in a 249 px column): wrap onto a
+              second line instead of painting the stamp past the column (P1-D-01
+              follow-up on chat-tools-open-en-768; pre-existing, visible since
+              the actions scroll into view). Layout-only wrapper; no sg paint. */}
+          <View
+            style={{
+              flexDirection: "row",
+              flexWrap: "wrap",
+              alignItems: "center",
+              columnGap: space.sm,
+              rowGap: space.xxs,
+              width: "100%",
+              minWidth: 0,
+              justifyContent: props.align === "end" ? "flex-end" : "flex-start",
+            }}
+          >
+            {props.children}
+            <View style={{ flex: 1 }} />
+            <If when={stamp() !== ""}>
+              <Text
+                style={{ fontSize: typeScale.xs, color: color.mutedForeground, fontVariant: ["tabular-nums"] }}
+              >
+                {stamp()}
+              </Text>
+            </If>
+          </View>
         </MessageFooter>
       </View>
     </View>
@@ -1174,7 +1192,14 @@ export function TurnRow(props: {
             <MessageAvatar name="Keel" icon="sparkles" size="sm" accessibilityLabel="" />
             <MessageContent testID={`msg-assistant-content-${props.turn().turnId}`}>
               <AssistantHeader ordinal={props.turn().ordinal} />
-              <View style={{ gap: space.md }}>
+              {/* sg `MessageContent` is a flex column with `alignItems:
+                  flex-start` (ai.tsx); without a stretch width its children
+                  shrink-to-fit to max-content and the markdown TextView lays
+                  out wider than the 252 px column at 768, painting past the
+                  row's 16 px padding to the card border (P1-D-01). A
+                  layout-only stretch wrapper keeps every row inside the
+                  column; no sg paint or typing change. */}
+              <View style={{ width: "100%", minWidth: 0, gap: space.md }}>
                 {props.turn().workSegments.map((segment, index) => {
                   const isLast = () => index === props.turn().workSegments.length - 1;
                   const segmentKey = `${props.turn().turnId}:seg:${segment.segmentId}`;

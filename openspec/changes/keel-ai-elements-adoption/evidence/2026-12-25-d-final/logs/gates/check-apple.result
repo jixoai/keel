@@ -1,0 +1,1 @@
+check-apple	0	0	sh -c cd web/kit/preview/canvas/apple && nsh check	commit=dd34ff33ae

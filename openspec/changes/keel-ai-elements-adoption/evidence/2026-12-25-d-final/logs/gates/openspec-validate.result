@@ -1,0 +1,1 @@
+openspec-validate	0	26	bunx --bun @fission-ai/openspec validate --strict keel-ai-elements-adoption	commit=dd34ff33ae

@@ -1,0 +1,1 @@
+test-web-extras	0	383	sh -c cd web && env -u KEEL_AGENT_URL nsh test --target web src/screens/conversation.web.test.tsx src/screens/workspace-s2c.web.test.tsx src/screens/settings-nav-floating.web.test.tsx src/screens/board/board.web.test.tsx src/screens/settings-models.web.test.tsx	commit=dd34ff33ae

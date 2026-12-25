@@ -1,0 +1,1 @@
+sg-no-style-override	0	0	sh -c node scripts/sg-no-style-override.mjs --self-test && node scripts/sg-no-style-override.mjs --web web	commit=dd34ff33ae

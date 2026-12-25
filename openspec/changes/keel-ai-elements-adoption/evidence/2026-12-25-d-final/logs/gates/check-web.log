@@ -1,0 +1,3 @@
+✓ Built the Rust crate nsh-extra (207ms)
+→ nsh-extra 0.11.0 ships no API record: nsh.json's requirement on it is not checked against what the app uses
+✓ No type errors in .

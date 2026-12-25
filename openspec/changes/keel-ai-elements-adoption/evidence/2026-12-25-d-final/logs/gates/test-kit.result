@@ -1,0 +1,1 @@
+test-kit	0	97	sh -c cd web/kit && env -u KEEL_AGENT_URL nsh test	commit=dd34ff33ae

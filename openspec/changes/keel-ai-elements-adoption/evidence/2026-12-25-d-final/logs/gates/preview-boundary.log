@@ -1,0 +1,20 @@
+  dirty graph: 2 violation(s), both edges reported with importer:line + target
+  clean graph: 0 violations
+  manifest imports renderer: rejected
+  manifest metadata only: accepted
+  dirty package: 2 violation(s)
+  clean package: PASS
+  partial package: UNCOVERED
+  verdict table: NOT-REQUESTED→SOURCE-PASS UNCOVERED→UNCOVERED PASS→PASS package-fail→FAIL graph-fail→FAIL
+  absent package: UNCOVERED
+preview-boundary: self-test PASS (4 accept + 15 reject controls; dirty graph/manifest/package fixtures rejected, clean twins accepted, absent/partial package UNCOVERED, verdict table enforced)
+preview-boundary: product graph roots=562 modules=635
+preview-boundary graph (product -> preview): PASS
+preview-boundary manifest (metadata only): PASS
+preview-boundary package: NOT-REQUESTED — no --package directory was given: the product bundle boundary was not read in this run
+preview-boundary: SOURCE-PASS (graph=PASS manifest=PASS package=NOT-REQUESTED)
+preview-boundary: product graph roots=562 modules=635
+preview-boundary graph (product -> preview): PASS
+preview-boundary manifest (metadata only): PASS
+preview-boundary package (50 files): PASS
+preview-boundary: PASS (graph=PASS manifest=PASS package=PASS)
