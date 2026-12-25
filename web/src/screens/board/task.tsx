@@ -6,7 +6,7 @@
 // and every dangerous action asks once with its consequence spelled out. The
 // claim token lives in the data layer's memory; a reload shows one truth —
 // 「认领凭据不在本标签页」— and waits for expiry or an owner action.
-import { effect, keymap, signal, Text, View, windowSize } from "nsh";
+import { effect, keymap, signal, Text, View } from "nsh";
 import { t } from "nsh/i18n";
 import {
   AlertDialog,
@@ -71,7 +71,6 @@ import {
 } from "../../data/board";
 import type { BoardActorView, BoardMessageView, BoardTaskCopy, BoardTaskView } from "../../data/board-wire";
 import { can } from "../../data/permissions";
-import { store } from "../../data/store";
 import { StoredIcon } from "../../ui/stored-icon";
 import {
   BookAvatar,
@@ -84,9 +83,9 @@ import {
   StateNote,
   copyText,
   formatWhen,
-  isMobile,
   touchStyle,
 } from "../books/common";
+import { boardViewMobile, boardViewReadOnly, boardViewTwoPane } from "../../embed/board-runtime";
 import {
   assignTarget,
   blockKind,
@@ -108,7 +107,7 @@ const toneVariant = (
 ): "default" | "destructive" | "warning" | "success" | "info" | "outline" | "secondary" =>
   tone === "destructive" ? "destructive" : tone === "warning" ? "warning" : tone === "success" ? "success" : tone === "info" ? "info" : tone === "outline" ? "outline" : tone === "default" ? "default" : "secondary";
 
-const twoPane = (): boolean => windowSize().width >= 1180;
+const twoPane = (): boolean => boardViewTwoPane();
 
 const rowOf = (id: string): BoardQueueRow | undefined => {
   const message = boardStore.cache().messages[id];
@@ -212,6 +211,7 @@ function NeedsList(props: { taskId: string; task: BoardTaskView; onOpenTask: (id
   return (
     <View style={{ flexDirection: "column", gap: space.xs }}>
       <SectionLabel
+        mobile={boardViewMobile()}
         text={t("board.task.section.needs")}
         note={facts().length ? t("board.needs.completedOf", { done: facts().filter((fact) => fact.done).length, total: facts().length }) : t("board.needs.none")}
       />
@@ -246,8 +246,21 @@ function TaskFacts(props: { task: BoardTaskView; message: BoardMessageView }) {
     if (copy?.platform) return boardPlatformLabel(copy.platform);
     return t("board.task.source.board");
   };
-  if (isMobile()) {
-    return (
+  return (
+    <If
+      when={boardViewMobile()}
+      else={
+        <View style={{ flexDirection: "column", gap: space.xs }}>
+          <FactLine label={t("board.task.fact.creator")} value={owner()} />
+          <If when={by() !== owner()}>
+            <FactLine label={t("board.task.fact.by")} value={by()} />
+          </If>
+          <FactLine label={t("board.task.fact.assignee")} value={boardActorName(cache(), props.task.for)} />
+          <FactLine label={t("board.task.fact.source")} value={source()} />
+          <FactLine label={t("board.task.fact.channel")} value={props.message.channel} mono />
+        </View>
+      }
+    >
       <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: space.md, rowGap: space.xxs }}>
         <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
           {t("board.task.fact.creator")} <Text style={{ color: color.foreground }}>{owner()}</Text>
@@ -267,18 +280,7 @@ function TaskFacts(props: { task: BoardTaskView; message: BoardMessageView }) {
           {t("board.task.fact.channel")} <Text style={{ fontFamily: font.mono, color: color.foreground }}>{props.message.channel}</Text>
         </Text>
       </View>
-    );
-  }
-  return (
-    <View style={{ flexDirection: "column", gap: space.xs }}>
-      <FactLine label={t("board.task.fact.creator")} value={owner()} />
-      <If when={by() !== owner()}>
-        <FactLine label={t("board.task.fact.by")} value={by()} />
-      </If>
-      <FactLine label={t("board.task.fact.assignee")} value={boardActorName(cache(), props.task.for)} />
-      <FactLine label={t("board.task.fact.source")} value={source()} />
-      <FactLine label={t("board.task.fact.channel")} value={props.message.channel} mono />
-    </View>
+    </If>
   );
 }
 
@@ -322,7 +324,7 @@ function CopiesList(props: { task: BoardTaskView }) {
   return (
     <If when={copies.length > 0}>
       <View style={{ flexDirection: "column", gap: space.xs }}>
-        <SectionLabel text={t("board.task.copies")} />
+        <SectionLabel text={t("board.task.copies")} mobile={boardViewMobile()} />
         <Each of={copies} key={(copy) => `${copy.target}-${copy.status}`}>
           {(copy) => <CopyRow copy={copy()} />}
         </Each>
@@ -334,7 +336,7 @@ function CopiesList(props: { task: BoardTaskView }) {
 function TaskActions(props: { taskId: string; task: BoardTaskView; onOpenTask: (id: string) => void }) {
   const now = () => boardStore.clock();
   const stale = () => boardStore.threadStale();
-  const canWrite = () => can("board.write");
+  const canWrite = () => can("board.write") && !boardViewReadOnly();
   const claimLost = () =>
     canWrite() &&
     effectiveTaskState(props.task, now()) === "claimed" &&
@@ -395,7 +397,7 @@ function TaskActions(props: { taskId: string; task: BoardTaskView; onOpenTask: (
       label={boardMoveLabel(move)}
       accessibilityLabel={`${boardMoveLabel(move)} #${props.taskId}`}
       onPress={() => run(move)}
-      style={touchStyle()}
+      style={touchStyle(boardViewMobile())}
     />
   );
   return (
@@ -473,7 +475,7 @@ function TaskActions(props: { taskId: string; task: BoardTaskView; onOpenTask: (
 
 export function BoardTaskCard(props: { taskId: string; task: BoardTaskView; message: BoardMessageView; onOpenTask: (id: string) => void }) {
   const now = () => boardStore.clock();
-  const canWrite = () => can("board.write");
+  const canWrite = () => can("board.write") && !boardViewReadOnly();
   const state = () => effectiveTaskState(props.task, now());
   const lease = () => boardLeaseFacts(props.task, now(), {
     hasToken: boardStore.heldByThisTab(props.taskId, now()),
@@ -485,8 +487,8 @@ export function BoardTaskCard(props: { taskId: string; task: BoardTaskView; mess
     <Card
       testID="board-task-card"
       style={{
-        padding: isMobile() ? space.md : space.lg,
-        gap: isMobile() ? space.sm : space.md,
+        padding: boardViewMobile() ? space.md : space.lg,
+        gap: boardViewMobile() ? space.sm : space.md,
         flexDirection: "column",
       }}
     >
@@ -544,7 +546,7 @@ export function BoardTaskCard(props: { taskId: string; task: BoardTaskView; mess
       </If>
       <If when={(props.task.result ?? "") !== ""}>
         <View style={{ flexDirection: "column", gap: space.xs }}>
-          <SectionLabel text={t("board.task.result")} />
+          <SectionLabel text={t("board.task.result")} mobile={boardViewMobile()} />
           <Text style={{ fontSize: typeScale.sm, lineHeight: Math.round(typeScale.sm * lineHeight.normal), color: color.foreground }}>
             {props.task.result}
           </Text>
@@ -554,8 +556,10 @@ export function BoardTaskCard(props: { taskId: string; task: BoardTaskView; mess
         <StateNote testID="board-task-failure" tone="danger" icon="alert" text={t("board.task.failureReason", { reason: props.task.reason ?? "" })} />
       </If>
       <CopiesList task={props.task} />
-      <Hairline />
-      <TaskActions taskId={props.taskId} task={props.task} onOpenTask={props.onOpenTask} />
+      <If when={!boardViewReadOnly()}>
+        <Hairline />
+        <TaskActions taskId={props.taskId} task={props.task} onOpenTask={props.onOpenTask} />
+      </If>
       <PressRow
         testID="board-task-copy-link"
         accessibilityLabel={t("board.task.copyLinkA11y", { id: props.taskId })}
@@ -605,14 +609,14 @@ function Composer(props: { taskId: string; task: BoardTaskView }) {
   const sending = () => boardStore.replySending();
   const error = () => boardStore.replyError();
   const send = () => {
-    if (!canReply() || sending()) return;
+    if (boardViewReadOnly() || !canReply() || sending()) return;
     const text = replyDraft().trim();
     if (!text) return;
     void boardStore.reply(text).then((ok) => {
       if (ok) replyDraft.set("");
     });
   };
-  keymap.bind("mod+enter", () => send());
+  if (!boardViewReadOnly()) keymap.bind("mod+enter", () => send());
   return (
     <View
       testID="board-composer"
@@ -633,7 +637,7 @@ function Composer(props: { taskId: string; task: BoardTaskView }) {
           testID="board-reply-input"
           value={replyDraft()}
           placeholder={t("board.task.replyPlaceholder")}
-          rows={isMobile() ? 2 : 3}
+          rows={boardViewMobile() ? 2 : 3}
           maxLength={10000}
           disabled={sending() || boardStore.threadStale()}
           accessibilityLabel={t("board.task.replyA11y")}
@@ -650,7 +654,7 @@ function Composer(props: { taskId: string; task: BoardTaskView }) {
             disabled={sending() || !replyDraft().trim() || boardStore.threadStale()}
             accessibilityLabel={t("board.task.sendReplyA11y")}
             onPress={send}
-            style={touchStyle()}
+            style={touchStyle(boardViewMobile())}
           />
         </View>
         <If when={error() !== null}>
@@ -690,12 +694,12 @@ export function BoardTaskPage(props: { taskId: string; onBack: () => void; onOpe
           label={t("board.task.backQueue")}
           accessibilityLabel={t("board.task.backQueueA11y")}
           onPress={props.onBack}
-          style={touchStyle()}
+          style={touchStyle(boardViewMobile())}
         />
         <Text style={{ fontFamily: font.mono, fontSize: typeScale.sm, color: color.mutedForeground }}>{t("board.task.taskNumber", { id: props.taskId })}</Text>
       </View>
       <If when={loading()}>
-        <PageLoading rows={4} label={t("board.task.loading")} testID="board-task-loading" />
+        <PageLoading rows={4} label={t("board.task.loading")} testID="board-task-loading" mobile={boardViewMobile()} />
       </If>
       <If when={!loading() && phase() === "error" && !root()}>
         <PageError
@@ -706,6 +710,7 @@ export function BoardTaskPage(props: { taskId: string; onBack: () => void; onOpe
           requestLabel={t("board.common.requestIdLabel")}
           retryLabel={t("board.common.retry")}
           retryA11y={t("board.task.retryA11y")}
+          mobile={boardViewMobile()}
           onRetry={() => void boardStore.refreshThread()}
         />
       </If>
@@ -726,13 +731,13 @@ export function BoardTaskPage(props: { taskId: string; onBack: () => void; onOpe
                 label={t("board.common.retry")}
                 accessibilityLabel={t("board.task.retryA11y")}
                 onPress={() => void boardStore.refreshThread()}
-                style={touchStyle()}
+                style={touchStyle(boardViewMobile())}
               />
             </View>
           </StateNote>
         </If>
         <If
-          when={isMobile()}
+          when={boardViewMobile()}
           else={
             <If
               when={twoPane()}
@@ -741,7 +746,7 @@ export function BoardTaskPage(props: { taskId: string; onBack: () => void; onOpe
                   <View style={{ flexDirection: "column", gap: space.lg, paddingBottom: space.xl }}>
                     <BoardTaskCard taskId={props.taskId} task={row()!.task} message={root()!} onOpenTask={props.onOpenTask} />
                     <ThreadBody taskId={props.taskId} root={root()!} replies={replies()} onOpenTask={props.onOpenTask} />
-                    <If when={replyAllowed(row()!.task)}>
+                    <If when={!boardViewReadOnly() && replyAllowed(row()!.task)}>
                       <Composer taskId={props.taskId} task={row()!.task} />
                     </If>
                   </View>
@@ -753,7 +758,7 @@ export function BoardTaskPage(props: { taskId: string; onBack: () => void; onOpe
                   <ScrollArea testID="board-task-scroll" style={{ flex: 1, minHeight: 0 }}>
                     <ThreadBody taskId={props.taskId} root={root()!} replies={replies()} onOpenTask={props.onOpenTask} />
                   </ScrollArea>
-                  <If when={replyAllowed(row()!.task)}>
+                  <If when={!boardViewReadOnly() && replyAllowed(row()!.task)}>
                       <Composer taskId={props.taskId} task={row()!.task} />
                     </If>
                 </View>
@@ -771,12 +776,12 @@ export function BoardTaskPage(props: { taskId: string; onBack: () => void; onOpe
               behind a fixed overlay. */}
           <View style={{ flex: 1, minHeight: 0, flexDirection: "column", gap: space.sm }}>
             <ScrollArea testID="board-task-scroll" style={{ flex: 1, minHeight: 0 }}>
-              <View style={{ flexDirection: "column", gap: isMobile() ? space.sm : space.lg, paddingBottom: space.md }}>
+              <View style={{ flexDirection: "column", gap: boardViewMobile() ? space.sm : space.lg, paddingBottom: space.md }}>
                 <BoardTaskCard taskId={props.taskId} task={row()!.task} message={root()!} onOpenTask={props.onOpenTask} />
                 <ThreadBody taskId={props.taskId} root={root()!} replies={replies()} onOpenTask={props.onOpenTask} />
               </View>
             </ScrollArea>
-            <If when={replyAllowed(row()!.task)}>
+            <If when={!boardViewReadOnly() && replyAllowed(row()!.task)}>
                       <Composer taskId={props.taskId} task={row()!.task} />
                     </If>
           </View>
@@ -805,7 +810,7 @@ function ThreadBody(props: {
         style={{
           flexDirection: "column",
           gap: space.sm,
-          padding: isMobile() ? space.md : space.lg,
+          padding: boardViewMobile() ? space.md : space.lg,
           borderRadius: radius.lg, ...corners(),
           backgroundColor: color.muted,
           borderWidth: 1,
@@ -898,6 +903,7 @@ export function TaskDialogs(props: { taskId: string }) {
   const message = () => boardStore.cache().messages[taskId()];
   let lastKey = "";
   effect(() => {
+    if (boardViewReadOnly()) return;
     const current = dialog();
     const key = current ? `${current.kind}:${current.taskId ?? ""}` : "";
     if (key === lastKey) return;
@@ -927,8 +933,10 @@ export function TaskDialogs(props: { taskId: string }) {
     run();
   };
   const number = () => taskId();
+  const writable = () => !boardViewReadOnly();
   return (
     <View>
+      <If when={writable()}>
       <Dialog
         testID="board-dialog-complete"
         open={dialog()?.kind === "complete"}
@@ -937,7 +945,7 @@ export function TaskDialogs(props: { taskId: string }) {
         onOpenChange={(open) => !open && close()}
         footer={
           <>
-            <Button variant="ghost" size="field" label={t("common.cancel")} accessibilityLabel={t("board.task.dialog.cancelCompleteA11y")} onPress={close} style={touchStyle()} />
+            <Button variant="ghost" size="field" label={t("common.cancel")} accessibilityLabel={t("board.task.dialog.cancelCompleteA11y")} onPress={close} style={touchStyle(boardViewMobile())} />
             <Button
               testID="board-dialog-complete-submit"
               size="field"
@@ -949,7 +957,7 @@ export function TaskDialogs(props: { taskId: string }) {
                   void boardStore.complete(number(), completeResult().trim() || undefined).then((ok) => ok && close());
                 })
               }
-              style={touchStyle()}
+              style={touchStyle(boardViewMobile())}
             />
           </>
         }
@@ -976,7 +984,7 @@ export function TaskDialogs(props: { taskId: string }) {
         onOpenChange={(open) => !open && close()}
         footer={
           <>
-            <Button variant="ghost" size="field" label={t("common.cancel")} accessibilityLabel={t("board.task.dialog.cancelFailA11y")} onPress={close} style={touchStyle()} />
+            <Button variant="ghost" size="field" label={t("common.cancel")} accessibilityLabel={t("board.task.dialog.cancelFailA11y")} onPress={close} style={touchStyle(boardViewMobile())} />
             <Button
               testID="board-dialog-fail-submit"
               variant="destructive"
@@ -989,7 +997,7 @@ export function TaskDialogs(props: { taskId: string }) {
                   void boardStore.fail(number(), failReason().trim()).then((ok) => ok && close());
                 })
               }
-              style={touchStyle()}
+              style={touchStyle(boardViewMobile())}
             />
           </>
         }
@@ -1017,7 +1025,7 @@ export function TaskDialogs(props: { taskId: string }) {
         onOpenChange={(open) => !open && close()}
         footer={
           <>
-            <Button variant="ghost" size="field" label={t("common.cancel")} accessibilityLabel={t("board.task.dialog.cancelBlockA11y")} onPress={close} style={touchStyle()} />
+            <Button variant="ghost" size="field" label={t("common.cancel")} accessibilityLabel={t("board.task.dialog.cancelBlockA11y")} onPress={close} style={touchStyle(boardViewMobile())} />
             <Button
               testID="board-dialog-block-submit"
               variant="destructive"
@@ -1030,7 +1038,7 @@ export function TaskDialogs(props: { taskId: string }) {
                   void boardStore.block(number(), blockReason().trim(), blockKind()).then((ok) => ok && close());
                 })
               }
-              style={touchStyle()}
+              style={touchStyle(boardViewMobile())}
             />
           </>
         }
@@ -1066,7 +1074,7 @@ export function TaskDialogs(props: { taskId: string }) {
         onOpenChange={(open) => !open && close()}
         footer={
           <>
-            <Button variant="ghost" size="field" label={t("common.cancel")} accessibilityLabel={t("board.task.dialog.cancelUnblockA11y")} onPress={close} style={touchStyle()} />
+            <Button variant="ghost" size="field" label={t("common.cancel")} accessibilityLabel={t("board.task.dialog.cancelUnblockA11y")} onPress={close} style={touchStyle(boardViewMobile())} />
             <Button
               testID="board-dialog-unblock-submit"
               size="field"
@@ -1078,7 +1086,7 @@ export function TaskDialogs(props: { taskId: string }) {
                   void boardStore.unblock(number(), unblockNote().trim() || undefined).then((ok) => ok && close());
                 })
               }
-              style={touchStyle()}
+              style={touchStyle(boardViewMobile())}
             />
           </>
         }
@@ -1105,7 +1113,7 @@ export function TaskDialogs(props: { taskId: string }) {
         onOpenChange={(open) => !open && close()}
         footer={
           <>
-            <Button variant="ghost" size="field" label={t("common.cancel")} accessibilityLabel={t("board.task.dialog.cancelAssignA11y")} onPress={close} style={touchStyle()} />
+            <Button variant="ghost" size="field" label={t("common.cancel")} accessibilityLabel={t("board.task.dialog.cancelAssignA11y")} onPress={close} style={touchStyle(boardViewMobile())} />
             <Button
               testID="board-dialog-assign-submit"
               size="field"
@@ -1117,7 +1125,7 @@ export function TaskDialogs(props: { taskId: string }) {
                   void boardStore.assign(number(), assignTarget()).then((ok) => ok && close());
                 })
               }
-              style={touchStyle()}
+              style={touchStyle(boardViewMobile())}
             />
           </>
         }
@@ -1146,7 +1154,7 @@ export function TaskDialogs(props: { taskId: string }) {
         onOpenChange={(open) => !open && close()}
         footer={
           <>
-            <Button variant="ghost" size="field" label={t("board.task.dialog.keepTask")} accessibilityLabel={t("board.task.dialog.keepTask")} onPress={close} style={touchStyle()} />
+            <Button variant="ghost" size="field" label={t("board.task.dialog.keepTask")} accessibilityLabel={t("board.task.dialog.keepTask")} onPress={close} style={touchStyle(boardViewMobile())} />
             <Button
               testID="board-dialog-cancel-submit"
               variant="destructive"
@@ -1159,7 +1167,7 @@ export function TaskDialogs(props: { taskId: string }) {
                   void boardStore.cancel(number(), cancelReason().trim()).then((ok) => ok && close());
                 })
               }
-              style={touchStyle()}
+              style={touchStyle(boardViewMobile())}
             />
           </>
         }
@@ -1210,6 +1218,7 @@ export function TaskDialogs(props: { taskId: string }) {
           })
         }
       />
+      </If>
 
       <ShortcutHelp />
     </View>
@@ -1252,11 +1261,11 @@ function NeedsDialog(props: { taskId: string; task: BoardTaskView | undefined })
       open={dialog()?.kind === "needs"}
       title={t("board.task.dialog.needsTitle", { id: props.taskId })}
       description={t("board.task.dialog.needsDescription")}
-      maxHeight={isMobile() ? overlay.search : overlay.picker}
+      maxHeight={boardViewMobile() ? overlay.search : overlay.picker}
       onOpenChange={(open) => !open && closeDialog()}
       footer={
         <>
-          <Button variant="ghost" size="field" label={t("common.cancel")} accessibilityLabel={t("board.task.dialog.cancelNeedsA11y")} onPress={closeDialog} style={touchStyle()} />
+          <Button variant="ghost" size="field" label={t("common.cancel")} accessibilityLabel={t("board.task.dialog.cancelNeedsA11y")} onPress={closeDialog} style={touchStyle(boardViewMobile())} />
           <Button
             testID="board-dialog-needs-submit"
             size="field"
@@ -1271,7 +1280,7 @@ function NeedsDialog(props: { taskId: string; task: BoardTaskView | undefined })
               }
               void boardStore.setNeeds(props.taskId, needsPicked()).then((ok) => ok && closeDialog());
             }}
-            style={touchStyle()}
+            style={touchStyle(boardViewMobile())}
           />
         </>
       }
@@ -1306,13 +1315,21 @@ function NeedsDialog(props: { taskId: string; task: BoardTaskView | undefined })
   );
 }
 
+/** The keyboard help rows. Read rows stay; write moves (and the composer's
+ * send) are only offered when the view may write. */
 function ShortcutHelp() {
   const open = () => boardDialog()?.kind === "shortcuts";
-  const rows = [
+  const navRows: Array<[string, string]> = [
     ["j / ↓", t("board.shortcuts.nextRow")],
     ["k / ↑", t("board.shortcuts.prevRow")],
     ["Home / End", t("board.shortcuts.firstLastRow")],
     ["Enter", t("board.shortcuts.openTask")],
+    ["[ / ]", t("board.shortcuts.prevNextState")],
+    ["/", t("board.shortcuts.filterQueue")],
+    ["Esc", t("board.shortcuts.closeOrBack")],
+    ["?", t("board.shortcuts.thisHelp")],
+  ];
+  const writeRows: Array<[string, string]> = [
     ["c", t("board.move.claim")],
     ["r", t("board.move.renew")],
     ["l", t("board.move.release")],
@@ -1324,12 +1341,9 @@ function ShortcutHelp() {
     ["a", t("board.move.assign")],
     ["n", t("board.move.needs")],
     ["x", t("board.move.cancel")],
-    ["[ / ]", t("board.shortcuts.prevNextState")],
-    ["/", t("board.shortcuts.filterQueue")],
     ["Cmd/Ctrl+Enter", t("board.shortcuts.sendReply")],
-    ["Esc", t("board.shortcuts.closeOrBack")],
-    ["?", t("board.shortcuts.thisHelp")],
   ];
+  const rows = () => (boardViewReadOnly() ? navRows : [...navRows.slice(0, 4), ...writeRows, ...navRows.slice(4)]);
   return (
     <Dialog
       testID="board-dialog-shortcuts"
@@ -1337,10 +1351,10 @@ function ShortcutHelp() {
       title={t("board.shortcuts.title")}
       description={t("board.shortcuts.description")}
       onOpenChange={(open) => !open && closeDialog()}
-      footer={<Button size="field" label={t("common.close")} accessibilityLabel={t("board.shortcuts.closeA11y")} onPress={closeDialog} style={touchStyle()} />}
+      footer={<Button size="field" label={t("common.close")} accessibilityLabel={t("board.shortcuts.closeA11y")} onPress={closeDialog} style={touchStyle(boardViewMobile())} />}
     >
       <View style={{ flexDirection: "column", gap: space.xs }}>
-        <Each of={rows} key={([key]) => key}>
+        <Each of={rows()} key={([key]) => key}>
           {(row) => (
             <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, minHeight: controlHeight("default") }}>
               <Text style={{ width: column.label, fontFamily: font.mono, fontSize: typeScale.sm, color: color.foreground }}>{row()[0]}</Text>
@@ -1359,7 +1373,9 @@ export function bindTaskKeys(
   taskId: () => string | null,
   onBack: () => void,
   onOpenTask: (id: string) => void,
-): void {
+  handlers?: { escape?: () => void; shortcuts?: () => void },
+): () => void {
+  const unbind: Array<() => void> = [];
   const task = () => {
     const id = taskId();
     return id ? boardStore.cache().tasks[id] : undefined;
@@ -1376,10 +1392,14 @@ export function bindTaskKeys(
       now: boardStore.clock(),
     }).includes(move);
   };
-  for (const [key, move] of Object.entries(BOARD_KEY_MOVES)) {
-    keymap.bind(key, () => {
-      const id = taskId();
-      if (!id || !guard() || !allowed(move)) return;
+  // A read-only view binds no write move at all; the check inside the handler
+  // covers a readOnly prop that flips after mount.
+  if (!boardViewReadOnly()) {
+    for (const [key, move] of Object.entries(BOARD_KEY_MOVES)) {
+      unbind.push(keymap.bind(key, () => {
+        if (boardViewReadOnly()) return;
+        const id = taskId();
+        if (!id || !guard() || !allowed(move)) return;
       if (move === "claim") {
         void boardStore.claim(id);
         return;
@@ -1388,18 +1408,22 @@ export function bindTaskKeys(
         void boardStore.renew(id);
         return;
       }
-      if (move === "reply" || move === "release.force" || move === "takeover") return;
-      openDialog(move, id);
-    }, { when: "notEditing" });
+        if (move === "reply" || move === "release.force" || move === "takeover") return;
+        openDialog(move, id);
+      }, { when: "notEditing" }));
+    }
   }
-  keymap.bind("escape", () => {
+  unbind.push(keymap.bind("escape", handlers?.escape ?? (() => {
     if (!guard()) return;
     onBack();
-  }, { when: "notEditing" });
-  keymap.bind("shift+/", () => {
+  }), { when: "notEditing" }));
+  unbind.push(keymap.bind("shift+/", handlers?.shortcuts ?? (() => {
     if (!guard()) return;
     openDialog("shortcuts");
-  }, { when: "notEditing" });
+  }), { when: "notEditing" }));
+  return () => {
+    for (const remove of unbind) remove();
+  };
 }
 
 export function leaseStateForTest(task: BoardTaskView, now: number, hasToken: boolean) {

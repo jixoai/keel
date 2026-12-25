@@ -39,6 +39,7 @@
       "src/screens/approval-visibility.test.tsx",
       "src/screens/attachment-row.tui.test.tsx",
       "src/screens/auth-gate.test.tsx",
+      "src/screens/board/board-embed.web.test.tsx",
       "src/screens/board/board.web.test.tsx",
       "src/screens/board/runtime.test.ts",
       "src/screens/books/groups-ledger.web.test.tsx",
