@@ -845,7 +845,7 @@ Each slice is a separate PR; this planning change implements none.
   `scripts/web-tests-shards.json` (new test paths via auto rule/`--generate`);
   `docs/EMBEDDING-BOARD-VIEW.md` (new); `docs/EMBEDDING-CHAT-VIEW.md`
   (cross-reference + same-engine note + engine permissions caveat);
-  `openspec/changes/keel-embeddable-board-view/evidence/<date>-board-view/`
+  `openspec/changes/archive/2026-12-25-keel-embeddable-board-view/evidence/<date>-board-view/`
   (`capture.mjs`, `report.json`, `report.html`, `shots/`).
 - Acceptance: evidence matrix §11.3, `UNCOVERED=0`, full affected TUI suite
   green, cleanup verified.
@@ -908,7 +908,7 @@ Each slice is a separate PR; this planning change implements none.
 
 ### 11.3 Visual evidence (script-generated, before/after)
 
-- `openspec/changes/keel-embeddable-board-view/evidence/<date>-board-view/capture.mjs`:
+- `openspec/changes/archive/2026-12-25-keel-embeddable-board-view/evidence/<date>-board-view/capture.mjs`:
   builds before = `origin/main` `82616bbc` and after = implementation commit
   via `nsh package --target web` on the product app (`?fixture=1`) and the
   static board-view harness; drives headless Chrome over CDP; writes

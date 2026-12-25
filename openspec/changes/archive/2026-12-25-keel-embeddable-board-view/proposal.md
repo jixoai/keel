@@ -125,7 +125,7 @@ and add behavior under the new capability; base specs (`client-shell`,
 
 ## Impact
 
-- **This change:** only `openspec/changes/keel-embeddable-board-view/`
+- **This change:** only `openspec/changes/archive/2026-12-25-keel-embeddable-board-view/`
   (`{proposal.md,design.md,tasks.md,specs/embeddable-board-view/spec.md}`).
   No product code, no evidence, no issue edits.
 - **Future slices (not in this change):** `web/src/embed/{board-contract.ts,

@@ -254,7 +254,7 @@ independent review gives MERGE.
 
 > **Slice B3 status (PR open, not merged):** B3.1–B3.6 implemented on branch
 > `feat/550-b3-task-keymaps` (base `origin/main` `540a38210` after #633/#634/#637; carries #637's wasm-bindgen 0.2.131 CLI pin and `nsh-web-tests` ps3 cache identity).
-> Files: `web/src/screens/board/{task.tsx,queue.tsx,surface.tsx,sync.tsx,automation.tsx}`, `web/src/screens/board/board.tui.test.tsx`, `web/src/embed/{board-view.tsx,board-view.smoke.harness.tsx,board-view.smoke.tui.test.tsx}`, the new `web/src/screens/board/board-embed.web.test.tsx` (shards: 210 files a=69 b=69 c=72), `scripts/web-tests-shards.json`, `.github/workflows/ci.yml` (web-extras step `board embed clipping gate (extras)` runs `nsh test --target web src/screens/board/board-embed.web.test.tsx` — the TUI shard returns early on `browserTarget`), `openspec/changes/keel-embeddable-board-view/tasks.md`.
+> Files: `web/src/screens/board/{task.tsx,queue.tsx,surface.tsx,sync.tsx,automation.tsx}`, `web/src/screens/board/board.tui.test.tsx`, `web/src/embed/{board-view.tsx,board-view.smoke.harness.tsx,board-view.smoke.tui.test.tsx}`, the new `web/src/screens/board/board-embed.web.test.tsx` (shards: 210 files a=69 b=69 c=72), `scripts/web-tests-shards.json`, `.github/workflows/ci.yml` (web-extras step `board embed clipping gate (extras)` runs `nsh test --target web src/screens/board/board-embed.web.test.tsx` — the TUI shard returns early on `browserTarget`), `openspec/changes/archive/2026-12-25-keel-embeddable-board-view/tasks.md`.
 > Gates: `nsh check` clean; `board.tui.test.tsx` 49/49; embed matrix 28/28; `board.i18n` 5/5; `board.web.test.tsx` 15/15; embed web clipping 3/3 (`--target web`, now also a CI step); board data/transport/store/runtime/embed headless 82/82 (9+12+7+44+10); `chat-view` + `runtime` + `collaboration` + `board.i18n` 25/25; `web-tests-shards --check` 210 clean (a=69, b=69, c=72); `ui-doctrine-lint` 0 new; `solid-glass-imports` clean; citations 1508 OK; `git diff --check` clean.
 >
 > **B3.2 keyScope decision:** the focused-surface guard kept full app key parity (TUI j/k, Escape, `/`, `[`/`]`, `mod+enter` (send path), task keys at 390/1280/1440), so the alternative `keyScope` runtime flag was not needed. The guard is `boardSurfaceFocused` (root `onFocusIn`/`onFocusOut`), focus on mount and on view/taskId route enter; the queue hint row is the terminal focus entry. Keys bind/unbind with focus: queue keys (j/k/down/up/home/end/enter/[/]/1–5//) and surface keys (shift+/, escape, task move keys, task Escape) are removed when focus leaves, so a newer binding never consumes a sibling ChatView's keys. Task view binds Enter/arrows with `forFocus` while the root itself holds focus, so the sibling chat approval card's Enter only answers while focus is in the chat. Escape precedence: open dialog (its own scope owns it; the surface task keys unbind while a board dialog is open, and `BoardViewEscape` unbinds on the queue AND while `boardDialog()` is set, so on a management view the first Escape closes the dialog and stays on the view, the second navigates to the queue) → new-channel/new-task/filter sheet → task `boardViewBack()` → app management `view:queue` → queue no-op. `BoardViewEscape` binds only while the view is sync/automation and no board dialog is open.
@@ -335,7 +335,7 @@ independent review gives MERGE.
 > `scripts/web-tests-shards.json` (auto-assigned -> a; 211 files a=70 b=69
 > c=72), `docs/EMBEDDING-BOARD-VIEW.md` (new), `docs/EMBEDDING-CHAT-VIEW.md`
 > (cross-reference + same-engine/permissions caveat), and
-> `openspec/changes/keel-embeddable-board-view/evidence/2026-12-25-board-view/`
+> `openspec/changes/archive/2026-12-25-keel-embeddable-board-view/evidence/2026-12-25-board-view/`
 > (`capture.mjs`, `report.json`, `report.html`, `coverage.json`, 134 shots).
 > **No-handler workspace CTA:** the TUI `no-nav-workspace` case (permission
 > face's back press is a no-op with no handlers) and the headless no-handler
@@ -379,7 +379,7 @@ independent review gives MERGE.
   + one-view-per-kind, limits and host verification); cross-reference from
   `docs/EMBEDDING-CHAT-VIEW.md`.
 - [x] B4.4 Add script-generated evidence
-  `openspec/changes/keel-embeddable-board-view/evidence/<date>-board-view/
+  `openspec/changes/archive/2026-12-25-keel-embeddable-board-view/evidence/<date>-board-view/
   capture.mjs` producing `report.json`, `report.html`, `shots/`: before =
   `origin/main` `82616bbc`, after = implementation commit; 390×844, 1280×900,
   1440×900 × light/dark; `/board` queue/task/sync/automation app parity +

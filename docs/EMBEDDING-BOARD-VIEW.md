@@ -216,7 +216,7 @@ The change landed in slices B0–B4:
 - **B4** the TUI fixture harness (`web/src/embed/board-view.harness.tsx`) and
   its top-level evidence entry (`web/board-view-harness.tsx`), the TUI matrix
   (`board-view.tui.test.tsx`), this guide and the script-generated evidence
-  under `openspec/changes/keel-embeddable-board-view/evidence/`. The existing
+  under `openspec/changes/archive/2026-12-25-keel-embeddable-board-view/evidence/`. The existing
   B1 headless store suite (`board-view.store.test.tsx`) is exercised as-is.
 
 The first slice is queue + task read-only canvas (or opt-in task writes);
