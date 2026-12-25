@@ -60,19 +60,41 @@ batch `questions[]` + controlled `answers` with independent locks and
 reason, `conflict`, `submitting`, `status` union
 `open|answered|timeout|cancelled`, answered receipt fields, host keyboard
 cursor hooks (`activeOptionId`, `onActiveOptionChange`), and a 23-key
-`labels` map (`decision.tsx:185-232`). Real remaining gaps: **no per-option
-testID override and only derived `${prefix}-*` ids** (the `approval-*` suite
-selectors do not match in 13 of 25 distinct selectors), **no keyboard
-cursor model in the card itself** (it binds no arrow/Enter keys;
-`decision.tsx:16-22,439-443`, so Keel's terminal keymap/cursor marker must be
-wired host-side), **no host-refusal readOnly/conflict copy slots** that match
-`messages.tsx:2013-2047`, **`readOnly` hides options differently from Keel's
-"options stay visible" rule** (Keel keeps option buttons rendered, disabled —
-`approval-batch.tui.test.tsx:62-72`), and **no `onSubmit` refusal retry copy**
-for the `pausedByTyping` rollback path beyond the generic `adjusting` deferral
-(`messages.tsx:1802-1814`). Adopting as-is now would break the 6-file / 28
-declaration / 95 `expect` / 82 selector approval suite unless S1–S3 rewrite
-selectors or a thin adapter maps them.
+`labels` map (`decision.tsx:185-232`). `readOnly` + `readOnlyReason` and
+`conflict` ARE provided (`decision.tsx:292-299,1142-1156,1158-1183`) and
+options/input stay visible but disabled under `readOnly` (`decision.tsx:292-294,772,950-952,1191-1206`),
+which matches Keel's rule (test `approval-batch.tui.test.tsx:62-72`) — only
+the ID/structure delta remains (see `design.md` §2.1). Real remaining gaps:
+**one `testID` is both root and child prefix with no per-option/per-question
+testID factory** (`decision.tsx:455,770-771`) — with child prefix `approval`,
+only 8 of the 25 literal `id:approval-*` selectors match the derived IDs
+(`approval-answer-q1`, `approval-conflict`, `approval-option-${optionId}` →
+`approval-option-approve`, `approval-option-approve`, `approval-readonly`,
+`approval-sensitive-toggle`, `approval-skip`, `approval-submitting`); the
+other 17 (`approval-card` root vs child split, `approval-answered`,
+`approval-answered-note`, `approval-answered-status`, `approval-batch`,
+`approval-cancelled`, `approval-deadline-pause`, `approval-deadline-resume`,
+`approval-option-${optionId}-row`, `approval-prompt-input`,
+`approval-prompt-submit`, `approval-question-q1-option-prod`,
+`approval-question-q1-skip`, `approval-question-q2-option-eu`,
+`approval-question-q2-skip` [DecisionCard derives
+`approval-option-<qid>-<oid>`, not `approval-question-<qid>-option-<oid>`],
+`approval-sensitive-harness`, `approval-timed-out`) do not; **no keyboard cursor model in the card itself**
+(it binds no arrow/Enter keys; `decision.tsx:16-22,439-443`, so Keel's terminal
+keymap/cursor marker must be wired host-side — Keel's marker is the `›` glyph
+at `approval-option-marker-<id>`, DecisionCard's is a chevron icon at
+`<row>-cursor`); **no terminal body sentence slot** for
+`approval-timed-out`/`approval-cancelled` ("已超时，选项不再可用。" /
+"审批已取消。"); **answered receipt is a labelled block with `-receipt-*` ids,
+not Keel's shrink-to-fit chip** (`approval-answered`/`-status`/`-note`, 390/1280
+layout); **`onAdjustDeadline` returns `void` and unmount-resume ignores
+`adjusting`** (`decision.tsx:336,706-712`), so Keel's refused-write retry and
+unmount self-heal (`messages.tsx:1716-1785`, tests
+`approval-prompt.tui.test.tsx:213-277`) cannot be confirmed by the card; plus
+style/copy deltas (two pills vs one `已暂停 · 剩余 m:ss` badge; 13 pt prompt vs
+20 pt; static sensitive hint; no `maxLength`). Adopting as-is now would break
+the 6-file / 28 declaration / 95 `expect` / 82 selector approval suite unless
+S1–S3 rewrite selectors or a thin adapter maps them.
 
 ### B. `SessionModelPicker` vs `ModelSelector` slots
 
