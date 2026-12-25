@@ -443,7 +443,7 @@
       "827": "d10b36aa74a59bcf4a88185837f658afaf3646eff2bb16c3928d0e9335e945d2",
       "896": "d10b36aa74a59bcf4a88185837f658afaf3646eff2bb16c3928d0e9335e945d2",
       "917": "d10b36aa74a59bcf4a88185837f658afaf3646eff2bb16c3928d0e9335e945d2",
-      "1040": "4519cc3948a4de949898ba84bd4f0fabc90bd6a9ba3d388fcd765eb3c8999247"
+      "1048": "f8432677d1ff30c3f941d93ca6a2dc8db7e89510973ecb99df7735d6d651ef34"
     },
     "internal/harnessext/doc.go": {
       "1": "c0998f21a3755d2a413ac8259bdd8e1ab6d9a4b0859404697937b4e4445d2fb4"
@@ -1344,7 +1344,7 @@
       "internal/harnessext/decisions.go:827",
       "internal/harnessext/decisions.go:896",
       "internal/harnessext/decisions.go:917",
-      "internal/harnessext/decisions.go:1040",
+      "internal/harnessext/decisions.go:1048",
       "internal/harnessext/hooks.go:25",
       "internal/kernel/validate.go:46"
     ],
@@ -2171,7 +2171,7 @@
       "internal/harnessext/decisions.go:827",
       "internal/harnessext/decisions.go:896",
       "internal/harnessext/decisions.go:917",
-      "internal/harnessext/decisions.go:1040",
+      "internal/harnessext/decisions.go:1048",
       "internal/harnessext/hooks.go:25",
       "internal/kernel/validate.go:46"
     ],

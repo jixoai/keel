@@ -986,6 +986,18 @@ func (b *DecisionBroker) Wait(ctx context.Context, tenantID, sessionID, decision
 	}
 	ch := b.addWaiter(key)
 	defer b.removeWaiter(key, ch)
+	// Re-check after registering: a settle that saved the terminal row and
+	// notified waiters between the initial read and addWaiter found no waiter
+	// to wake. Either this read already sees the terminal row, or the settle's
+	// save has not happened yet and its notify runs after registration.
+	if row, err := b.store.Get(ctx, tenantID, sessionID, decisionID); err != nil {
+		return Decision{}, err
+	} else {
+		row = b.expireRow(ctx, row)
+		if row.Status.Terminal() {
+			return rowToDecision(row), nil
+		}
+	}
 	select {
 	case <-ctx.Done():
 		return Decision{}, ctx.Err()
