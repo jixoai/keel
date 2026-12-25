@@ -1,0 +1,6 @@
+# Design-only evaluation for jixoai/keel#604 round 2: the Solid Glass
+# surfaces landed by #643 (pin sg-v2.9.1, commit 0f81a895) — DecisionCard,
+# ModelSelector slots, MessageScroller virtualized List, AIChatCommandView,
+# GlassShortcutInput. No product code; adoption lands in later slice PRs.
+schema: spec-driven
+created: 2026-12-26
