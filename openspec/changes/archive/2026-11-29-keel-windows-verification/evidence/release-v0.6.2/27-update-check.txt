@@ -1,0 +1,4 @@
+# v0.6.2 released asset — keel update --check
+date: 2026-11-29T03:59:54+08:00
+keel 0.6.2 is up to date (latest 0.6.2)
+exit=0

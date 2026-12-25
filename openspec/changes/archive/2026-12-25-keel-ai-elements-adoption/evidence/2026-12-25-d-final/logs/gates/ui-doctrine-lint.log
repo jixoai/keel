@@ -1,0 +1,2 @@
+ui-doctrine-lint: self-test PASS — 11 rules hit their bad fixture (0 clean findings, css 2/0), a fade mask is exempt, and the ratchet negative case fails a new hit
+✅ 0 新增违例（基线 585 条，扫描 270 文件；说明豁免 10 条：滚动渐隐/材质/品牌名/DAG 边）

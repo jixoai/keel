@@ -1,0 +1,461 @@
+{
+  "change": "keel-icon-image-storage",
+  "issue": 320,
+  "head": "68fbc0427e4f351e7efd90baa6eae6a262f4ccc5",
+  "worktreeHead": "68fbc0427e4f351e7efd90baa6eae6a262f4ccc5",
+  "sourceHash": "06982884a85f30a0c68e4bbbd70543b3d9db36572ab98aa8d824ebadd56bd4cb",
+  "sourceHashCommand": "git ls-tree -r <codeHead> | shasum -a 256",
+  "sourceTree": "80797980896c55f579fd40cbdd8c50587ad3fef2",
+  "packageManifest": "package-manifest.json",
+  "packageManifestSha256": "f74c0ab572a6548f5b12432d96a9520d6b0481f9c738f53d55506c3ae6040304",
+  "packageIndexSha256": "a1a729b35df39631b459957b723d6e38c49d1ae11b00ce347cebbd1c2c81878f",
+  "packageFileCount": 199,
+  "packageBuildCommand": "cd web && nsh package --target web -o /tmp/keel-320-web",
+  "packageRetention": "temporary build; the committed package-manifest.json lists every file path+sha256",
+  "generatedAt": "2026-12-14T16:14:44.552Z",
+  "base": "http://127.0.0.1:13757",
+  "tenant": "00000000-0000-0000-0000-00000000a001",
+  "projectId": "f4c1bb85-66f2-4129-af86-c3bb713b8a96",
+  "botId": "owner",
+  "sessionId": "177cdd90-64cf-45b8-ba7c-0eb928b4a4f7",
+  "projectImageSrc": "http://127.0.0.1:13757/v1/files/725c1aa4-c0e6-449f-a4d3-38613380b704?ticket=<redacted>",
+  "checks": {
+    "projectLogoIsImageRef": true,
+    "projectLogoMimePng": true,
+    "projectReadNoRecipe": true,
+    "dbProjectNoRecipe": true,
+    "dbProjectOnlyFileId": true,
+    "botAvatarIsImage": true,
+    "dbBotNoText": true,
+    "dbBotImage": true,
+    "negativesAll400": true,
+    "noPageFailures": true,
+    "projectPreviewRendered": true,
+    "botDraftPreviewRendered": true,
+    "projectImageSrcAbsolute": true,
+    "uncovered": 0,
+    "uncoveredIds": []
+  },
+  "pass": true,
+  "failures": [],
+  "api": {
+    "projects": {
+      "projects": [
+        {
+          "projectId": "f4c1bb85-66f2-4129-af86-c3bb713b8a96",
+          "name": "发版验收",
+          "description": "图标渲染成图片存储的验收项目。",
+          "logo": {
+            "fileId": "725c1aa4-c0e6-449f-a4d3-38613380b704"
+          },
+          "archivedAt": null,
+          "createdAt": "2026-12-14T16:14:23.301Z",
+          "updatedAt": "2026-12-14T16:14:23.301Z"
+        }
+      ]
+    },
+    "project": {
+      "projectId": "f4c1bb85-66f2-4129-af86-c3bb713b8a96",
+      "name": "发版验收",
+      "description": "图标渲染成图片存储的验收项目。",
+      "logo": {
+        "fileId": "725c1aa4-c0e6-449f-a4d3-38613380b704"
+      },
+      "archivedAt": null,
+      "createdAt": "2026-12-14T16:14:23.301Z",
+      "updatedAt": "2026-12-14T16:14:23.301Z"
+    },
+    "projectLogoMeta": {
+      "chunks": 1,
+      "complete": true,
+      "fileId": "725c1aa4-c0e6-449f-a4d3-38613380b704",
+      "mime": "image/png",
+      "sha256": "796039cdf3b7ee76b57952e01a43810e81bb8ef256873fb4f3729108c3fd87ab",
+      "size": 19920,
+      "storage": 1,
+      "thumbStatus": "ready",
+      "thumbnailUrl": "/v1/files/725c1aa4-c0e6-449f-a4d3-38613380b704/thumbnail",
+      "wireLength": 26560
+    },
+    "bot": {
+      "botId": "owner",
+      "name": "Owner Bot",
+      "profileId": "32bdf482-1872-5c51-827c-a473acad142a",
+      "accountId": "ab50dcfc-c46a-5c9f-b337-8e6ba687f983",
+      "modelKind": "text",
+      "defaultModel": {
+        "providerId": "fake",
+        "modelId": "fake"
+      },
+      "avatar": {
+        "kind": "image",
+        "fileId": "8f5246c9-b363-4c2f-b602-706fe701e9e3"
+      },
+      "harness": {
+        "tools": [
+          "agent",
+          "approve",
+          "bash",
+          "creation",
+          "edit",
+          "example_audit_tail",
+          "example_status",
+          "mcp",
+          "notify",
+          "open_intelligent_render",
+          "owner",
+          "read",
+          "sandbox",
+          "skills",
+          "tasks",
+          "write"
+        ],
+        "context": {
+          "instruction": "You are the tenant owner's standing agent. Create and manage Bots, TeamBots and permission groups through the same APIs a human admin uses; the `owner` tool is your model-facing path to create_bot/create_team and list the roster. Stop and ask when a permission is missing; never bypass the permission model.",
+          "permissions": [
+            "account.credential.reset",
+            "account.manage",
+            "account.permission.grant",
+            "account.read",
+            "app.read",
+            "approval.read",
+            "approval.write",
+            "audit.read",
+            "bid.manage",
+            "bid.read",
+            "board.manage",
+            "board.read",
+            "board.write",
+            "bot.bind",
+            "bot.create",
+            "bot.invoke",
+            "bot.manage",
+            "bot.read",
+            "decision.ask",
+            "device.manage",
+            "device.read",
+            "file.read",
+            "file.write",
+            "mcp.read",
+            "mcp.use",
+            "media.invoke",
+            "media.read",
+            "model.configure",
+            "model.invoke",
+            "model.read",
+            "notification.read",
+            "notification.write",
+            "permission.manage",
+            "permission.read",
+            "plugin.invoke",
+            "plugin.lifecycle.disable",
+            "plugin.lifecycle.enable",
+            "plugin.lifecycle.install",
+            "plugin.lifecycle.uninstall",
+            "plugin.read",
+            "profile.manage",
+            "profile.read",
+            "project.manage",
+            "project.read",
+            "report.handoff",
+            "report.publish",
+            "report.read",
+            "report.signoff",
+            "role.manage",
+            "role.read",
+            "sandbox.manage",
+            "sandbox.read",
+            "sandbox.run",
+            "secret.read.metadata",
+            "secret.read.value",
+            "secret.write",
+            "session.delete",
+            "session.freeze",
+            "session.pin",
+            "session.read",
+            "session.share",
+            "session.write",
+            "shell.exec",
+            "skill.manage",
+            "skill.read",
+            "source.manage",
+            "source.read",
+            "task.read",
+            "task.write",
+            "team_bot.manage",
+            "team_bot.read",
+            "trigger.manage",
+            "trigger.read",
+            "update.manage",
+            "update.read"
+          ]
+        }
+      },
+      "archived": false,
+      "createdAt": "2026-12-14T16:14:12.530294Z",
+      "updatedAt": "2026-12-14T16:14:43.100309Z",
+      "sharedCount": 0
+    }
+  },
+  "negatives": [
+    {
+      "case": "recipe",
+      "why": "the retired composition recipe",
+      "status": 400,
+      "body": {
+        "code": "invalid_request",
+        "error": "logo (invalid_project_logo): project logo: store: invalid input: logo must be {\"fileId\":\"<uuid>\"}; the retired text/pattern/gradient recipe is not accepted",
+        "fields": [
+          {
+            "field": "logo",
+            "code": "invalid_project_logo",
+            "message": "project logo: store: invalid input: logo must be {\"fileId\":\"<uuid>\"}; the retired text/pattern/gradient recipe is not accepted"
+          }
+        ]
+      }
+    },
+    {
+      "case": "unknown",
+      "why": "a fileId with no upload row",
+      "status": 400,
+      "body": {
+        "code": "invalid_request",
+        "error": "logo.fileId (invalid_project_logo): fileId does not name a file in this tenant",
+        "fields": [
+          {
+            "field": "logo.fileId",
+            "code": "invalid_project_logo",
+            "message": "fileId does not name a file in this tenant"
+          }
+        ]
+      }
+    },
+    {
+      "case": "incomplete",
+      "why": "a metadata-only (incomplete) upload",
+      "status": 400,
+      "body": {
+        "code": "invalid_request",
+        "error": "logo.fileId (invalid_project_logo): fileId names an upload that has not completed",
+        "fields": [
+          {
+            "field": "logo.fileId",
+            "code": "invalid_project_logo",
+            "message": "fileId names an upload that has not completed"
+          }
+        ]
+      }
+    },
+    {
+      "case": "foreign",
+      "why": "a complete image row owned by another tenant_id",
+      "status": 400,
+      "body": {
+        "code": "invalid_request",
+        "error": "logo.fileId (invalid_project_logo): fileId does not name a file in this tenant",
+        "fields": [
+          {
+            "field": "logo.fileId",
+            "code": "invalid_project_logo",
+            "message": "fileId does not name a file in this tenant"
+          }
+        ]
+      }
+    },
+    {
+      "case": "non-image",
+      "why": "a completed text/plain upload",
+      "status": 400,
+      "body": {
+        "code": "invalid_request",
+        "error": "logo.fileId (invalid_project_logo): fileId must name a raster image (png/jpeg/webp/gif); SVG is not accepted as an identity image",
+        "fields": [
+          {
+            "field": "logo.fileId",
+            "code": "invalid_project_logo",
+            "message": "fileId must name a raster image (png/jpeg/webp/gif); SVG is not accepted as an identity image"
+          }
+        ]
+      }
+    },
+    {
+      "case": "svg",
+      "why": "an SVG upload; identity marks accept raster MIME only",
+      "status": 400,
+      "body": {
+        "code": "invalid_request",
+        "error": "logo.fileId (invalid_project_logo): fileId must name a raster image (png/jpeg/webp/gif); SVG is not accepted as an identity image",
+        "fields": [
+          {
+            "field": "logo.fileId",
+            "code": "invalid_project_logo",
+            "message": "fileId must name a raster image (png/jpeg/webp/gif); SVG is not accepted as an identity image"
+          }
+        ]
+      }
+    }
+  ],
+  "db": {
+    "project": {
+      "projectId": "f4c1bb85-66f2-4129-af86-c3bb713b8a96",
+      "name": "发版验收",
+      "logo": {
+        "fileId": "725c1aa4-c0e6-449f-a4d3-38613380b704"
+      }
+    },
+    "bot": {
+      "botId": "owner",
+      "name": "Owner Bot",
+      "avatar": {
+        "kind": "image",
+        "fileId": "8f5246c9-b363-4c2f-b602-706fe701e9e3"
+      }
+    }
+  },
+  "screenshots": [
+    {
+      "theme": "dark",
+      "width": "1280",
+      "surface": "project-create",
+      "file": "screens/dark-1280-project-create.png"
+    },
+    {
+      "theme": "dark",
+      "width": "1280",
+      "surface": "projects-list",
+      "file": "screens/dark-1280-projects-list.png"
+    },
+    {
+      "theme": "dark",
+      "width": "1280",
+      "surface": "sessions-chip",
+      "file": "screens/dark-1280-sessions-chip.png"
+    },
+    {
+      "theme": "dark",
+      "width": "1280",
+      "surface": "bot-avatar-input",
+      "file": "screens/dark-1280-bot-avatar-input.png"
+    },
+    {
+      "theme": "dark",
+      "width": "1280",
+      "surface": "bot-avatar-saved",
+      "file": "screens/dark-1280-bot-avatar-saved.png"
+    },
+    {
+      "theme": "dark",
+      "width": "1280",
+      "surface": "bot-list",
+      "file": "screens/dark-1280-bot-list.png"
+    },
+    {
+      "theme": "dark",
+      "width": "390",
+      "surface": "project-create",
+      "file": "screens/dark-390-project-create.png"
+    },
+    {
+      "theme": "dark",
+      "width": "390",
+      "surface": "projects-list",
+      "file": "screens/dark-390-projects-list.png"
+    },
+    {
+      "theme": "dark",
+      "width": "390",
+      "surface": "sessions-chip",
+      "file": "screens/dark-390-sessions-chip.png"
+    },
+    {
+      "theme": "dark",
+      "width": "390",
+      "surface": "bot-avatar-input",
+      "file": "screens/dark-390-bot-avatar-input.png"
+    },
+    {
+      "theme": "dark",
+      "width": "390",
+      "surface": "bot-avatar-saved",
+      "file": "screens/dark-390-bot-avatar-saved.png"
+    },
+    {
+      "theme": "dark",
+      "width": "390",
+      "surface": "bot-list",
+      "file": "screens/dark-390-bot-list.png"
+    },
+    {
+      "theme": "light",
+      "width": "1280",
+      "surface": "project-create",
+      "file": "screens/light-1280-project-create.png"
+    },
+    {
+      "theme": "light",
+      "width": "1280",
+      "surface": "projects-list",
+      "file": "screens/light-1280-projects-list.png"
+    },
+    {
+      "theme": "light",
+      "width": "1280",
+      "surface": "sessions-chip",
+      "file": "screens/light-1280-sessions-chip.png"
+    },
+    {
+      "theme": "light",
+      "width": "1280",
+      "surface": "bot-avatar-input",
+      "file": "screens/light-1280-bot-avatar-input.png"
+    },
+    {
+      "theme": "light",
+      "width": "1280",
+      "surface": "bot-avatar-saved",
+      "file": "screens/light-1280-bot-avatar-saved.png"
+    },
+    {
+      "theme": "light",
+      "width": "1280",
+      "surface": "bot-list",
+      "file": "screens/light-1280-bot-list.png"
+    },
+    {
+      "theme": "light",
+      "width": "390",
+      "surface": "project-create",
+      "file": "screens/light-390-project-create.png"
+    },
+    {
+      "theme": "light",
+      "width": "390",
+      "surface": "projects-list",
+      "file": "screens/light-390-projects-list.png"
+    },
+    {
+      "theme": "light",
+      "width": "390",
+      "surface": "sessions-chip",
+      "file": "screens/light-390-sessions-chip.png"
+    },
+    {
+      "theme": "light",
+      "width": "390",
+      "surface": "bot-avatar-input",
+      "file": "screens/light-390-bot-avatar-input.png"
+    },
+    {
+      "theme": "light",
+      "width": "390",
+      "surface": "bot-avatar-saved",
+      "file": "screens/light-390-bot-avatar-saved.png"
+    },
+    {
+      "theme": "light",
+      "width": "390",
+      "surface": "bot-list",
+      "file": "screens/light-390-bot-list.png"
+    }
+  ]
+}

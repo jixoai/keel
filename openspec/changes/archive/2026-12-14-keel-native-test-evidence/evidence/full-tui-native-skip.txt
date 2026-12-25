@@ -1,0 +1,27 @@
+$ grep -n "native-settings.test\|native-shell.test\|error 930 tests" full-tui.txt
+691:○ src/screens/native-settings.test.tsx › native-only（KEEL_AGENT_URL + --target macos） › 原生设置页：本机管理员没有退出/切换账号 skipped
+692:○ src/screens/native-shell.test.tsx › native-only（KEEL_AGENT_URL + --target macos） › 原生壳冒烟：启动契约命中，自动以本机管理员进入且无退出控件 skipped
+693:✓ src/screens/native-shell.test.tsx › Web 回退（TUI/headless 非原生宿主） › 保持登录门，不渲染设置卡 (956ms)
+983:error 930 tests: 908 passed, 20 failed, 2 skipped (32m 40s)
+
+$ grep "^✗" full-tui.txt
+✗ src/data/identity-access.test.ts › 范围上限：超过自己持有的范围禁用并给原因 (50ms)
+✗ src/data/identity-stream.test.ts › identity stream: logout clears the identity/Bot chapters and drops an in-flight flush (57ms)
+✗ src/data/shares.test.ts › share labels: viewer/editor words and the 已共享 badge only above zero (0ms)
+✗ src/open-intelligent/catalog/inventory.test.ts › catalog: every section count equals its visible entries (0ms)
+✗ src/plugins/slots.tui.test.tsx › TUI: 系统栏的插件槽渲染 chunk 贡献，侧栏与设置同时保留 (12.9s)
+✗ src/screens/books/bots-teams.tui.test.tsx › TUI: 四档——1440 页边+检查器、1024 页边、768 摘要带+检查器入口、390 时间线 (31.4s)
+✗ src/screens/books/i18n-english.tui.test.tsx › English: account capabilities render translated capability names (7.1s)
+✗ src/screens/books/i18n-english.tui.test.tsx › English: Bot work, keys, sessions and try run are translated (5.7s)
+✗ src/screens/books/i18n-english.tui.test.tsx › English: phone Bot capability rows translate scope and grant titles (5.5s)
+✗ src/screens/books/table-geometry.tui.test.tsx › TUI 1280: 员工/团队/账号/权限组/记录的表头压住数据列 (1.6s)
+✗ src/screens/books/table-geometry.tui.test.tsx › TUI 1024: 员工/团队/账号/权限组/记录的表头压住数据列 (1.7s)
+✗ src/screens/books/table-geometry.tui.test.tsx › TUI 1440: 员工/团队/账号/权限组/记录的表头压住数据列 (1.6s)
+✗ src/screens/open-intelligent.tui.test.tsx › TUI: 插件页默认显示内置组件库，打开后渲染终端目录 (4.0s)
+✗ src/screens/share.tui.test.tsx › TUI: Bot 共享——已有共享、添加权限组、撤销与已共享徽标 (2.5s)
+✗ src/screens/system-bar.test.tsx › system-bar: macOS hidden bar pads the traffic lights and draws no buttons (0ms)
+✗ src/screens/system-bar.test.tsx › system-bar: Windows hidden bar reserves the caption area on the right (0ms)
+✗ src/screens/system-bar.test.tsx › system-bar: the system title bar has no app controls and keeps the gutters (0ms)
+✗ src/screens/system-bar.test.tsx › system-bar: web and terminal hosts draw no controls even with a desktop module (0ms)
+✗ src/screens/system-bar.test.tsx › system-bar: a browser host keeps the kit gutters and no buttons (769ms)
+✗ src/screens/system-bar.test.tsx › system-bar: the full-screen branch draws the three host controls (0ms)

@@ -1,0 +1,31 @@
+Current behavior on origin/main (b737cf93), observed with the pre-change binary
+(/tmp/keel-local-admin-bin, auth=local-only, KEEL_HOME=/tmp/keel-local-admin-home,
+web/dist from the repo checkout, 2026-12-11 06:16 local time):
+
+1. GET /v1/auth/session (anonymous, loopback)
+   {"account":{"displayName":"Local Admin","id":"00000000-0000-0000-0000-00000000a002",
+     "isSuperAdmin":true,"username":"local-admin"},"authenticated":true,
+    "localAdmin":true,"mode":"local-only","mustChangePassword":false,
+    "tenantId":"a16df7bc-670a-446a-a76a-1414a87a3bc9"}
+   -> no token, no sessionId: the local admin is an implicit mapping, not a session.
+
+2. GET /v1/auth/whoami (anonymous, loopback) -> isSuperAdmin true, permissions all
+   "all" (66 keys). Browser first screen at http://127.0.0.1:13699/ rendered the
+   workspace (session list + composer), no login form.
+
+3. Applying the code path (file:line in the tree at b737cf93):
+   - cmd/keel/start.go:189           keel start forces auth=local-only
+   - cmd/keel/auth.go:81-109         local modes refuse non-loopback binds
+   - cmd/keel/auth.go:225-230        non-loopback requests -> 403 loopback_only
+   - cmd/keel/auth.go:352-353        anonymous loopback -> cfg.LocalAdmin
+   - cmd/keel/auth.go:822-848        session doc reports local admin, no session
+   - cmd/keel/auth.go:810-820        logout only revokes a SessionID (none) -> no-op
+   - cmd/keel/auth.go:1256-1284      built-in account, no auth_sessions row
+   - web/App.tsx:701-707             gate renders only when store.auth() !== "ok"
+   - web/src/data/store.ts:1035-1047 authenticated session -> finishSignIn (no gate)
+   - web/src/data/identity.ts:717    localAdmin parsed, never consumed
+
+   Consequence: an explicit logout on a local deployment is a no-op; the next
+   request (or a reload) is the local admin again. Switching to a password
+   account only sticks while its bearer exists; a lost bearer silently falls
+   back to the local admin. No local.session.* audit fact exists.

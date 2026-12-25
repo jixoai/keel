@@ -1,0 +1,930 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>#433 P1 B3 kit coverage evidence</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0 auto; max-width: 1440px; padding: 32px; font: 15px/1.6 ui-sans-serif, system-ui, -apple-system, "PingFang SC", sans-serif; background: #0e1110; color: #e8ece9; }
+  h1 { font-size: 28px; margin: 0 0 8px; } h2 { border-top: 1px solid #38413c; padding-top: 24px; margin-top: 40px; }
+  code { background: #1d2421; padding: 1px 5px; border-radius: 4px; font-size: 12px; overflow-wrap: anywhere; }
+  .meta { color: #a7b3ad; } .ok { color: #8ee0b2; font-weight: 700; } .bad { color: #ff9b9b; font-weight: 700; }
+  table { width: 100%; border-collapse: collapse; margin: 16px 0 24px; }
+  th, td { border: 1px solid #38413c; padding: 8px; text-align: left; vertical-align: top; } th { background: #1d2421; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+  figure { margin: 0; background: #161c19; border: 1px solid #38413c; border-radius: 10px; padding: 10px; }
+  figure img { width: 100%; height: auto; border-radius: 6px; border: 1px solid #38413c; background: #000; }
+  figcaption { margin-top: 8px; color: #c9d3cd; font-size: 13px; }
+  ul.checks { list-style: none; padding: 0; } ul.checks li { border-left: 4px solid #38413c; padding: 6px 10px; margin: 6px 0; background: #161c19; }
+  ul.checks li.pass { border-color: #2f9e6b; } ul.checks li.fail { border-color: #e05656; }
+</style></head><body>
+<h1>#433 P1 Batch 3 shadcn-nsh kit coverage — Listbox</h1>
+<p class="meta">change <code>feat-components-preview-p1-batch3</code> · source head <code>c7ede118d3ed4e207a1049102c8de07d42871f92</code> · dirty <code>false</code> · generated 2026-12-17T10:59:57.037Z · run <code>20261217-p1-b3</code></p>
+<p class="meta">package <code>/tmp/keel-p1-b3-preview/KitGallery</code> · index sha256 <code>1f6516cd901163ae99beceefa896408642a43636bb203207f1160dc504fe2b39</code> · package sha256 <code>79528754c68b2e1319264758961370948ff1bec89628ed946474d12e39b5a9d6</code></p>
+<p class="meta">coverage (read from <code>web/kit/preview/shadcn-nsh-coverage.md</code>): covered=49 · page-fitted=13 · missing=25 · total=87 · P1=10</p>
+<p class="ok">PASS · checks 288/288 (expected 264) · shots 48/48 · UNCOVERED=0</p>
+<h2>Coverage citations</h2>
+<table><thead><tr><th>slug</th><th>citation</th><th>export</th><th>result</th><th>line</th></tr></thead><tbody><tr><td>listbox</td><td><code>web/src/ui/kit/components/listbox.tsx:196</code></td><td>Listbox</td><td>PASS</td><td><code>export function Listbox(props: ListboxProps) {</code></td></tr>
+<tr><td>listbox</td><td><code>web/src/ui/kit/components/listbox.tsx:374</code></td><td>ListboxItem</td><td>PASS</td><td><code>export function ListboxItem(props: ListboxItemProps) {</code></td></tr>
+<tr><td>listbox</td><td><code>web/src/ui/kit/components/listbox.tsx:440</code></td><td>ListboxItemIndicator</td><td>PASS</td><td><code>export function ListboxItemIndicator(props: ListboxItemIndicatorProps) {</code></td></tr>
+<tr><td>listbox</td><td><code>web/src/ui/kit/components/listbox.tsx:458</code></td><td>ListboxGroup</td><td>PASS</td><td><code>export function ListboxGroup(props: ListboxGroupProps) {</code></td></tr>
+<tr><td>listbox</td><td><code>web/src/ui/kit/components/listbox.tsx:502</code></td><td>ListboxGroupLabel</td><td>PASS</td><td><code>export function ListboxGroupLabel(props: ListboxGroupLabelProps) {</code></td></tr>
+<tr><td>listbox</td><td><code>web/src/ui/kit/components/listbox.tsx:520</code></td><td>ListboxSeparator</td><td>PASS</td><td><code>export function ListboxSeparator(props: ListboxSeparatorProps) {</code></td></tr></tbody></table>
+<h2>Interaction checks</h2>
+<table><thead><tr><th>Interaction</th><th>Measured result</th></tr></thead><tbody><tr><td>singleSelection</td><td><code>{&quot;initial&quot;:[&quot;最近&quot;],&quot;afterClick&quot;:[&quot;未读&quot;],&quot;afterArrow&quot;:[&quot;未读&quot;],&quot;afterEnter&quot;:[&quot;归档&quot;]}</code></td></tr>
+<tr><td>automaticSelection</td><td><code>{&quot;afterArrow&quot;:[&quot;未读&quot;],&quot;afterTypeahead&quot;:[&quot;归档&quot;],&quot;typeaheadReal&quot;:true}</code></td></tr>
+<tr><td>multipleSelection</td><td><code>{&quot;initial&quot;:[&quot;最近&quot;,&quot;未读&quot;],&quot;afterArchive&quot;:[&quot;最近&quot;,&quot;未读&quot;,&quot;归档&quot;],&quot;afterRecent&quot;:[&quot;未读&quot;,&quot;归档&quot;],&quot;afterSelectAll&quot;:[&quot;最近&quot;,&quot;未读&quot;,&quot;归档&quot;],&quot;afterSelectNone&quot;:[]}</code></td></tr>
+<tr><td>disabled</td><td><code>{&quot;before&quot;:[&quot;最近&quot;],&quot;after&quot;:[&quot;最近&quot;],&quot;state&quot;:{&quot;rootDisabled&quot;:&quot;true&quot;,&quot;options&quot;:[&quot;true&quot;,&quot;true&quot;,&quot;true&quot;]}}</code></td></tr></tbody></table>
+<h2>Screenshots</h2>
+<div class="grid">
+<figure><a href="screenshots/1280x800-dark-Listbox-single-default.png"><img src="screenshots/1280x800-dark-Listbox-single-default.png" alt="1280x800-dark-Listbox-single-default" loading="lazy"></a><figcaption>Listbox · single · default · 1280x800 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/1280x800-dark-Listbox-single-disabled.png"><img src="screenshots/1280x800-dark-Listbox-single-disabled.png" alt="1280x800-dark-Listbox-single-disabled" loading="lazy"></a><figcaption>Listbox · single · disabled · 1280x800 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/1280x800-dark-Listbox-single-empty.png"><img src="screenshots/1280x800-dark-Listbox-single-empty.png" alt="1280x800-dark-Listbox-single-empty" loading="lazy"></a><figcaption>Listbox · single · empty · 1280x800 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/1280x800-dark-Listbox-multiple-default.png"><img src="screenshots/1280x800-dark-Listbox-multiple-default.png" alt="1280x800-dark-Listbox-multiple-default" loading="lazy"></a><figcaption>Listbox · multiple · default · 1280x800 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/1280x800-dark-Listbox-multiple-disabled.png"><img src="screenshots/1280x800-dark-Listbox-multiple-disabled.png" alt="1280x800-dark-Listbox-multiple-disabled" loading="lazy"></a><figcaption>Listbox · multiple · disabled · 1280x800 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/1280x800-dark-Listbox-multiple-empty.png"><img src="screenshots/1280x800-dark-Listbox-multiple-empty.png" alt="1280x800-dark-Listbox-multiple-empty" loading="lazy"></a><figcaption>Listbox · multiple · empty · 1280x800 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/1280x800-dark-Listbox-automatic-default.png"><img src="screenshots/1280x800-dark-Listbox-automatic-default.png" alt="1280x800-dark-Listbox-automatic-default" loading="lazy"></a><figcaption>Listbox · automatic · default · 1280x800 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/1280x800-dark-Listbox-automatic-disabled.png"><img src="screenshots/1280x800-dark-Listbox-automatic-disabled.png" alt="1280x800-dark-Listbox-automatic-disabled" loading="lazy"></a><figcaption>Listbox · automatic · disabled · 1280x800 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/1280x800-dark-Listbox-automatic-empty.png"><img src="screenshots/1280x800-dark-Listbox-automatic-empty.png" alt="1280x800-dark-Listbox-automatic-empty" loading="lazy"></a><figcaption>Listbox · automatic · empty · 1280x800 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/1280x800-dark-Listbox-horizontal-default.png"><img src="screenshots/1280x800-dark-Listbox-horizontal-default.png" alt="1280x800-dark-Listbox-horizontal-default" loading="lazy"></a><figcaption>Listbox · horizontal · default · 1280x800 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/1280x800-dark-Listbox-horizontal-disabled.png"><img src="screenshots/1280x800-dark-Listbox-horizontal-disabled.png" alt="1280x800-dark-Listbox-horizontal-disabled" loading="lazy"></a><figcaption>Listbox · horizontal · disabled · 1280x800 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/1280x800-dark-Listbox-horizontal-empty.png"><img src="screenshots/1280x800-dark-Listbox-horizontal-empty.png" alt="1280x800-dark-Listbox-horizontal-empty" loading="lazy"></a><figcaption>Listbox · horizontal · empty · 1280x800 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/1280x800-light-Listbox-single-default.png"><img src="screenshots/1280x800-light-Listbox-single-default.png" alt="1280x800-light-Listbox-single-default" loading="lazy"></a><figcaption>Listbox · single · default · 1280x800 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/1280x800-light-Listbox-single-disabled.png"><img src="screenshots/1280x800-light-Listbox-single-disabled.png" alt="1280x800-light-Listbox-single-disabled" loading="lazy"></a><figcaption>Listbox · single · disabled · 1280x800 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/1280x800-light-Listbox-single-empty.png"><img src="screenshots/1280x800-light-Listbox-single-empty.png" alt="1280x800-light-Listbox-single-empty" loading="lazy"></a><figcaption>Listbox · single · empty · 1280x800 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/1280x800-light-Listbox-multiple-default.png"><img src="screenshots/1280x800-light-Listbox-multiple-default.png" alt="1280x800-light-Listbox-multiple-default" loading="lazy"></a><figcaption>Listbox · multiple · default · 1280x800 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/1280x800-light-Listbox-multiple-disabled.png"><img src="screenshots/1280x800-light-Listbox-multiple-disabled.png" alt="1280x800-light-Listbox-multiple-disabled" loading="lazy"></a><figcaption>Listbox · multiple · disabled · 1280x800 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/1280x800-light-Listbox-multiple-empty.png"><img src="screenshots/1280x800-light-Listbox-multiple-empty.png" alt="1280x800-light-Listbox-multiple-empty" loading="lazy"></a><figcaption>Listbox · multiple · empty · 1280x800 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/1280x800-light-Listbox-automatic-default.png"><img src="screenshots/1280x800-light-Listbox-automatic-default.png" alt="1280x800-light-Listbox-automatic-default" loading="lazy"></a><figcaption>Listbox · automatic · default · 1280x800 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/1280x800-light-Listbox-automatic-disabled.png"><img src="screenshots/1280x800-light-Listbox-automatic-disabled.png" alt="1280x800-light-Listbox-automatic-disabled" loading="lazy"></a><figcaption>Listbox · automatic · disabled · 1280x800 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/1280x800-light-Listbox-automatic-empty.png"><img src="screenshots/1280x800-light-Listbox-automatic-empty.png" alt="1280x800-light-Listbox-automatic-empty" loading="lazy"></a><figcaption>Listbox · automatic · empty · 1280x800 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/1280x800-light-Listbox-horizontal-default.png"><img src="screenshots/1280x800-light-Listbox-horizontal-default.png" alt="1280x800-light-Listbox-horizontal-default" loading="lazy"></a><figcaption>Listbox · horizontal · default · 1280x800 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/1280x800-light-Listbox-horizontal-disabled.png"><img src="screenshots/1280x800-light-Listbox-horizontal-disabled.png" alt="1280x800-light-Listbox-horizontal-disabled" loading="lazy"></a><figcaption>Listbox · horizontal · disabled · 1280x800 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/1280x800-light-Listbox-horizontal-empty.png"><img src="screenshots/1280x800-light-Listbox-horizontal-empty.png" alt="1280x800-light-Listbox-horizontal-empty" loading="lazy"></a><figcaption>Listbox · horizontal · empty · 1280x800 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/390x844-dark-Listbox-single-default.png"><img src="screenshots/390x844-dark-Listbox-single-default.png" alt="390x844-dark-Listbox-single-default" loading="lazy"></a><figcaption>Listbox · single · default · 390x844 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/390x844-dark-Listbox-single-disabled.png"><img src="screenshots/390x844-dark-Listbox-single-disabled.png" alt="390x844-dark-Listbox-single-disabled" loading="lazy"></a><figcaption>Listbox · single · disabled · 390x844 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/390x844-dark-Listbox-single-empty.png"><img src="screenshots/390x844-dark-Listbox-single-empty.png" alt="390x844-dark-Listbox-single-empty" loading="lazy"></a><figcaption>Listbox · single · empty · 390x844 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/390x844-dark-Listbox-multiple-default.png"><img src="screenshots/390x844-dark-Listbox-multiple-default.png" alt="390x844-dark-Listbox-multiple-default" loading="lazy"></a><figcaption>Listbox · multiple · default · 390x844 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/390x844-dark-Listbox-multiple-disabled.png"><img src="screenshots/390x844-dark-Listbox-multiple-disabled.png" alt="390x844-dark-Listbox-multiple-disabled" loading="lazy"></a><figcaption>Listbox · multiple · disabled · 390x844 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/390x844-dark-Listbox-multiple-empty.png"><img src="screenshots/390x844-dark-Listbox-multiple-empty.png" alt="390x844-dark-Listbox-multiple-empty" loading="lazy"></a><figcaption>Listbox · multiple · empty · 390x844 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/390x844-dark-Listbox-automatic-default.png"><img src="screenshots/390x844-dark-Listbox-automatic-default.png" alt="390x844-dark-Listbox-automatic-default" loading="lazy"></a><figcaption>Listbox · automatic · default · 390x844 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/390x844-dark-Listbox-automatic-disabled.png"><img src="screenshots/390x844-dark-Listbox-automatic-disabled.png" alt="390x844-dark-Listbox-automatic-disabled" loading="lazy"></a><figcaption>Listbox · automatic · disabled · 390x844 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/390x844-dark-Listbox-automatic-empty.png"><img src="screenshots/390x844-dark-Listbox-automatic-empty.png" alt="390x844-dark-Listbox-automatic-empty" loading="lazy"></a><figcaption>Listbox · automatic · empty · 390x844 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/390x844-dark-Listbox-horizontal-default.png"><img src="screenshots/390x844-dark-Listbox-horizontal-default.png" alt="390x844-dark-Listbox-horizontal-default" loading="lazy"></a><figcaption>Listbox · horizontal · default · 390x844 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/390x844-dark-Listbox-horizontal-disabled.png"><img src="screenshots/390x844-dark-Listbox-horizontal-disabled.png" alt="390x844-dark-Listbox-horizontal-disabled" loading="lazy"></a><figcaption>Listbox · horizontal · disabled · 390x844 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/390x844-dark-Listbox-horizontal-empty.png"><img src="screenshots/390x844-dark-Listbox-horizontal-empty.png" alt="390x844-dark-Listbox-horizontal-empty" loading="lazy"></a><figcaption>Listbox · horizontal · empty · 390x844 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/390x844-light-Listbox-single-default.png"><img src="screenshots/390x844-light-Listbox-single-default.png" alt="390x844-light-Listbox-single-default" loading="lazy"></a><figcaption>Listbox · single · default · 390x844 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/390x844-light-Listbox-single-disabled.png"><img src="screenshots/390x844-light-Listbox-single-disabled.png" alt="390x844-light-Listbox-single-disabled" loading="lazy"></a><figcaption>Listbox · single · disabled · 390x844 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/390x844-light-Listbox-single-empty.png"><img src="screenshots/390x844-light-Listbox-single-empty.png" alt="390x844-light-Listbox-single-empty" loading="lazy"></a><figcaption>Listbox · single · empty · 390x844 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/390x844-light-Listbox-multiple-default.png"><img src="screenshots/390x844-light-Listbox-multiple-default.png" alt="390x844-light-Listbox-multiple-default" loading="lazy"></a><figcaption>Listbox · multiple · default · 390x844 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/390x844-light-Listbox-multiple-disabled.png"><img src="screenshots/390x844-light-Listbox-multiple-disabled.png" alt="390x844-light-Listbox-multiple-disabled" loading="lazy"></a><figcaption>Listbox · multiple · disabled · 390x844 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/390x844-light-Listbox-multiple-empty.png"><img src="screenshots/390x844-light-Listbox-multiple-empty.png" alt="390x844-light-Listbox-multiple-empty" loading="lazy"></a><figcaption>Listbox · multiple · empty · 390x844 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/390x844-light-Listbox-automatic-default.png"><img src="screenshots/390x844-light-Listbox-automatic-default.png" alt="390x844-light-Listbox-automatic-default" loading="lazy"></a><figcaption>Listbox · automatic · default · 390x844 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/390x844-light-Listbox-automatic-disabled.png"><img src="screenshots/390x844-light-Listbox-automatic-disabled.png" alt="390x844-light-Listbox-automatic-disabled" loading="lazy"></a><figcaption>Listbox · automatic · disabled · 390x844 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/390x844-light-Listbox-automatic-empty.png"><img src="screenshots/390x844-light-Listbox-automatic-empty.png" alt="390x844-light-Listbox-automatic-empty" loading="lazy"></a><figcaption>Listbox · automatic · empty · 390x844 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/390x844-light-Listbox-horizontal-default.png"><img src="screenshots/390x844-light-Listbox-horizontal-default.png" alt="390x844-light-Listbox-horizontal-default" loading="lazy"></a><figcaption>Listbox · horizontal · default · 390x844 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/390x844-light-Listbox-horizontal-disabled.png"><img src="screenshots/390x844-light-Listbox-horizontal-disabled.png" alt="390x844-light-Listbox-horizontal-disabled" loading="lazy"></a><figcaption>Listbox · horizontal · disabled · 390x844 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/390x844-light-Listbox-horizontal-empty.png"><img src="screenshots/390x844-light-Listbox-horizontal-empty.png" alt="390x844-light-Listbox-horizontal-empty" loading="lazy"></a><figcaption>Listbox · horizontal · empty · 390x844 · light · title rgb(36, 43, 39)</figcaption></figure>
+</div>
+<h2>All checks</h2>
+<ul class="checks"><li class="pass"><b>PASS</b> coverage: rows sum to total (49+13+25=87) <code>{&quot;covered&quot;:49,&quot;pageFitted&quot;:13,&quot;missing&quot;:25,&quot;total&quot;:87}</code></li>
+<li class="pass"><b>PASS</b> coverage: declared covered=49 matches rows 49 <code>declared=49 rows=49</code></li>
+<li class="pass"><b>PASS</b> coverage: declared pageFitted=13 matches rows 13 <code>declared=13 rows=13</code></li>
+<li class="pass"><b>PASS</b> coverage: declared missing=25 matches rows 25 <code>declared=25 rows=25</code></li>
+<li class="pass"><b>PASS</b> coverage: declared total=87 matches rows 87 <code>declared=87 rows=87</code></li>
+<li class="pass"><b>PASS</b> coverage: P1 count 10 matches its 10 listed slugs <code>slider,calendar,date-picker,time-field,system-date-time-picker,data-table,collapsing-header,diff-view,editor,image-viewer</code></li>
+<li class="pass"><b>PASS</b> coverage: P1 list no longer carries listbox <code>slider,calendar,date-picker,time-field,system-date-time-picker,data-table,collapsing-header,diff-view,editor,image-viewer</code></li>
+<li class="pass"><b>PASS</b> coverage: listbox row is covered <code>covered</code></li>
+<li class="pass"><b>PASS</b> coverage: Apple note counts 6 missing + 8 kit-covered + 7 page-fitted and listbox as covered <code>{&quot;countsMatch&quot;:true,&quot;listboxCovered&quot;:true}</code></li>
+<li class="pass"><b>PASS</b> coverage: listbox citation web/src/ui/kit/components/listbox.tsx:196 exports Listbox <code>export function Listbox(props: ListboxProps) {</code></li>
+<li class="pass"><b>PASS</b> coverage: listbox citation web/src/ui/kit/components/listbox.tsx:374 exports ListboxItem <code>export function ListboxItem(props: ListboxItemProps) {</code></li>
+<li class="pass"><b>PASS</b> coverage: listbox citation web/src/ui/kit/components/listbox.tsx:440 exports ListboxItemIndicator <code>export function ListboxItemIndicator(props: ListboxItemIndicatorProps) {</code></li>
+<li class="pass"><b>PASS</b> coverage: listbox citation web/src/ui/kit/components/listbox.tsx:458 exports ListboxGroup <code>export function ListboxGroup(props: ListboxGroupProps) {</code></li>
+<li class="pass"><b>PASS</b> coverage: listbox citation web/src/ui/kit/components/listbox.tsx:502 exports ListboxGroupLabel <code>export function ListboxGroupLabel(props: ListboxGroupLabelProps) {</code></li>
+<li class="pass"><b>PASS</b> coverage: listbox citation web/src/ui/kit/components/listbox.tsx:520 exports ListboxSeparator <code>export function ListboxSeparator(props: ListboxSeparatorProps) {</code></li>
+<li class="pass"><b>PASS</b> matrix: preview variant list matches the captured variants <code>[&quot;single&quot;,&quot;multiple&quot;,&quot;automatic&quot;,&quot;horizontal&quot;]</code></li>
+<li class="pass"><b>PASS</b> matrix: kit state list matches the captured states <code>[&quot;default&quot;,&quot;disabled&quot;,&quot;empty&quot;]</code></li>
+<li class="pass"><b>PASS</b> source: working tree clean outside the evidence directory <code>clean</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Listbox-single-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）
+Listbox
+single
+default
+dark
+Listbox · composite · ki</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Listbox-single-default: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Listbox-single-default: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Listbox-single-default: listbox role, rows, groups and 44px floor <code>{&quot;geometry&quot;:true,&quot;rows&quot;:true,&quot;disabledOk&quot;:true,&quot;selected&quot;:[&quot;最近&quot;],&quot;expectedSelected&quot;:[&quot;最近&quot;],&quot;groups&quot;:[&quot;排序&quot;,&quot;筛选&quot;],&quot;separator&quot;:{&quot;x&quot;:29,&quot;y&quot;:443,&quot;width&quot;:1222,&quot;height&quot;:1},&quot;indicators&quot;:[{&quot;value&quot;:&quot;recent&quot;,&quot;opacity&quot;:&quot;1&quot;},{&quot;value&quot;:&quot;unread&quot;,&quot;opacity&quot;:&quot;0&quot;},{&quot;value&quot;:&quot;archive&quot;,&quot;opacity&quot;:&quot;0&quot;}],&quot;rect&quot;:{&quot;x&quot;:29,&quot;y&quot;:300,&quot;width&quot;:1222,&quot;height&quot;:235}}</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Listbox-single-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Listbox-single-disabled: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）
+Listbox
+single
+disabled
+dark
+Listbox · composite · k</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Listbox-single-disabled: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Listbox-single-disabled: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Listbox-single-disabled: listbox role, rows, groups and 44px floor <code>{&quot;geometry&quot;:true,&quot;rows&quot;:true,&quot;disabledOk&quot;:true,&quot;selected&quot;:[&quot;最近&quot;],&quot;expectedSelected&quot;:[&quot;最近&quot;],&quot;groups&quot;:[&quot;排序&quot;,&quot;筛选&quot;],&quot;separator&quot;:{&quot;x&quot;:29,&quot;y&quot;:443,&quot;width&quot;:1222,&quot;height&quot;:1},&quot;indicators&quot;:[{&quot;value&quot;:&quot;recent&quot;,&quot;opacity&quot;:&quot;1&quot;},{&quot;value&quot;:&quot;unread&quot;,&quot;opacity&quot;:&quot;0&quot;},{&quot;value&quot;:&quot;archive&quot;,&quot;opacity&quot;:&quot;0&quot;}],&quot;rect&quot;:{&quot;x&quot;:29,&quot;y&quot;:300,&quot;width&quot;:1222,&quot;height&quot;:235}}</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Listbox-single-disabled: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Listbox-single-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）
+Listbox
+single
+empty
+dark
+Listbox · composite · kit
+</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Listbox-single-empty: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Listbox-single-empty: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Listbox-single-empty: listbox role, rows, groups and 44px floor <code>{&quot;geometry&quot;:true,&quot;rows&quot;:true,&quot;disabledOk&quot;:true,&quot;selected&quot;:[],&quot;expectedSelected&quot;:[],&quot;groups&quot;:[],&quot;separator&quot;:null,&quot;indicators&quot;:[null,null,null],&quot;rect&quot;:{&quot;x&quot;:29,&quot;y&quot;:300,&quot;width&quot;:1222,&quot;height&quot;:0}}</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Listbox-single-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Listbox-multiple-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）
+Listbox
+multiple
+default
+dark
+Listbox · composite · </code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Listbox-multiple-default: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Listbox-multiple-default: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Listbox-multiple-default: listbox role, rows, groups and 44px floor <code>{&quot;geometry&quot;:true,&quot;rows&quot;:true,&quot;disabledOk&quot;:true,&quot;selected&quot;:[&quot;最近&quot;,&quot;未读&quot;],&quot;expectedSelected&quot;:[&quot;最近&quot;,&quot;未读&quot;],&quot;groups&quot;:[&quot;排序&quot;,&quot;筛选&quot;],&quot;separator&quot;:{&quot;x&quot;:29,&quot;y&quot;:443,&quot;width&quot;:1222,&quot;height&quot;:1},&quot;indicators&quot;:[{&quot;value&quot;:&quot;recent&quot;,&quot;opacity&quot;:&quot;1&quot;},{&quot;value&quot;:&quot;unread&quot;,&quot;opacity&quot;:&quot;1&quot;},{&quot;value&quot;:&quot;archive&quot;,&quot;opacity&quot;:&quot;0&quot;}],&quot;rect&quot;:{&quot;x&quot;:29,&quot;y&quot;:300,&quot;width&quot;:1222,&quot;height&quot;:235}}</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Listbox-multiple-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Listbox-multiple-disabled: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）
+Listbox
+multiple
+disabled
+dark
+Listbox · composite ·</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Listbox-multiple-disabled: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Listbox-multiple-disabled: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Listbox-multiple-disabled: listbox role, rows, groups and 44px floor <code>{&quot;geometry&quot;:true,&quot;rows&quot;:true,&quot;disabledOk&quot;:true,&quot;selected&quot;:[&quot;最近&quot;,&quot;未读&quot;],&quot;expectedSelected&quot;:[&quot;最近&quot;,&quot;未读&quot;],&quot;groups&quot;:[&quot;排序&quot;,&quot;筛选&quot;],&quot;separator&quot;:{&quot;x&quot;:29,&quot;y&quot;:443,&quot;width&quot;:1222,&quot;height&quot;:1},&quot;indicators&quot;:[{&quot;value&quot;:&quot;recent&quot;,&quot;opacity&quot;:&quot;1&quot;},{&quot;value&quot;:&quot;unread&quot;,&quot;opacity&quot;:&quot;1&quot;},{&quot;value&quot;:&quot;archive&quot;,&quot;opacity&quot;:&quot;0&quot;}],&quot;rect&quot;:{&quot;x&quot;:29,&quot;y&quot;:300,&quot;width&quot;:1222,&quot;height&quot;:235}}</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Listbox-multiple-disabled: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Listbox-multiple-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）
+Listbox
+multiple
+empty
+dark
+Listbox · composite · ki</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Listbox-multiple-empty: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Listbox-multiple-empty: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Listbox-multiple-empty: listbox role, rows, groups and 44px floor <code>{&quot;geometry&quot;:true,&quot;rows&quot;:true,&quot;disabledOk&quot;:true,&quot;selected&quot;:[],&quot;expectedSelected&quot;:[],&quot;groups&quot;:[],&quot;separator&quot;:null,&quot;indicators&quot;:[null,null,null],&quot;rect&quot;:{&quot;x&quot;:29,&quot;y&quot;:300,&quot;width&quot;:1222,&quot;height&quot;:0}}</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Listbox-multiple-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Listbox-automatic-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）
+Listbox
+automatic
+default
+dark
+Listbox · composite ·</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Listbox-automatic-default: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Listbox-automatic-default: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Listbox-automatic-default: listbox role, rows, groups and 44px floor <code>{&quot;geometry&quot;:true,&quot;rows&quot;:true,&quot;disabledOk&quot;:true,&quot;selected&quot;:[&quot;最近&quot;],&quot;expectedSelected&quot;:[&quot;最近&quot;],&quot;groups&quot;:[&quot;排序&quot;,&quot;筛选&quot;],&quot;separator&quot;:{&quot;x&quot;:29,&quot;y&quot;:443,&quot;width&quot;:1222,&quot;height&quot;:1},&quot;indicators&quot;:[{&quot;value&quot;:&quot;recent&quot;,&quot;opacity&quot;:&quot;1&quot;},{&quot;value&quot;:&quot;unread&quot;,&quot;opacity&quot;:&quot;0&quot;},{&quot;value&quot;:&quot;archive&quot;,&quot;opacity&quot;:&quot;0&quot;}],&quot;rect&quot;:{&quot;x&quot;:29,&quot;y&quot;:300,&quot;width&quot;:1222,&quot;height&quot;:235}}</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Listbox-automatic-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Listbox-automatic-disabled: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）
+Listbox
+automatic
+disabled
+dark
+Listbox · composite </code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Listbox-automatic-disabled: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Listbox-automatic-disabled: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Listbox-automatic-disabled: listbox role, rows, groups and 44px floor <code>{&quot;geometry&quot;:true,&quot;rows&quot;:true,&quot;disabledOk&quot;:true,&quot;selected&quot;:[&quot;最近&quot;],&quot;expectedSelected&quot;:[&quot;最近&quot;],&quot;groups&quot;:[&quot;排序&quot;,&quot;筛选&quot;],&quot;separator&quot;:{&quot;x&quot;:29,&quot;y&quot;:443,&quot;width&quot;:1222,&quot;height&quot;:1},&quot;indicators&quot;:[{&quot;value&quot;:&quot;recent&quot;,&quot;opacity&quot;:&quot;1&quot;},{&quot;value&quot;:&quot;unread&quot;,&quot;opacity&quot;:&quot;0&quot;},{&quot;value&quot;:&quot;archive&quot;,&quot;opacity&quot;:&quot;0&quot;}],&quot;rect&quot;:{&quot;x&quot;:29,&quot;y&quot;:300,&quot;width&quot;:1222,&quot;height&quot;:235}}</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Listbox-automatic-disabled: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Listbox-automatic-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）
+Listbox
+automatic
+empty
+dark
+Listbox · composite · k</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Listbox-automatic-empty: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Listbox-automatic-empty: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Listbox-automatic-empty: listbox role, rows, groups and 44px floor <code>{&quot;geometry&quot;:true,&quot;rows&quot;:true,&quot;disabledOk&quot;:true,&quot;selected&quot;:[],&quot;expectedSelected&quot;:[],&quot;groups&quot;:[],&quot;separator&quot;:null,&quot;indicators&quot;:[null,null,null],&quot;rect&quot;:{&quot;x&quot;:29,&quot;y&quot;:300,&quot;width&quot;:1222,&quot;height&quot;:0}}</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Listbox-automatic-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Listbox-horizontal-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）
+Listbox
+horizontal
+default
+dark
+Listbox · composite </code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Listbox-horizontal-default: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Listbox-horizontal-default: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Listbox-horizontal-default: listbox role, rows, groups and 44px floor <code>{&quot;geometry&quot;:true,&quot;rows&quot;:true,&quot;disabledOk&quot;:true,&quot;selected&quot;:[&quot;最近&quot;],&quot;expectedSelected&quot;:[&quot;最近&quot;],&quot;groups&quot;:[&quot;排序&quot;,&quot;筛选&quot;],&quot;separator&quot;:{&quot;x&quot;:121,&quot;y&quot;:300,&quot;width&quot;:1,&quot;height&quot;:131},&quot;indicators&quot;:[{&quot;value&quot;:&quot;recent&quot;,&quot;opacity&quot;:&quot;1&quot;},{&quot;value&quot;:&quot;unread&quot;,&quot;opacity&quot;:&quot;0&quot;},{&quot;value&quot;:&quot;archive&quot;,&quot;opacity&quot;:&quot;0&quot;}],&quot;rect&quot;:{&quot;x&quot;:29,&quot;y&quot;:300,&quot;width&quot;:1222,&quot;height&quot;:131}}</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Listbox-horizontal-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Listbox-horizontal-disabled: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）
+Listbox
+horizontal
+disabled
+dark
+Listbox · composite</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Listbox-horizontal-disabled: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Listbox-horizontal-disabled: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Listbox-horizontal-disabled: listbox role, rows, groups and 44px floor <code>{&quot;geometry&quot;:true,&quot;rows&quot;:true,&quot;disabledOk&quot;:true,&quot;selected&quot;:[&quot;最近&quot;],&quot;expectedSelected&quot;:[&quot;最近&quot;],&quot;groups&quot;:[&quot;排序&quot;,&quot;筛选&quot;],&quot;separator&quot;:{&quot;x&quot;:121,&quot;y&quot;:300,&quot;width&quot;:1,&quot;height&quot;:131},&quot;indicators&quot;:[{&quot;value&quot;:&quot;recent&quot;,&quot;opacity&quot;:&quot;1&quot;},{&quot;value&quot;:&quot;unread&quot;,&quot;opacity&quot;:&quot;0&quot;},{&quot;value&quot;:&quot;archive&quot;,&quot;opacity&quot;:&quot;0&quot;}],&quot;rect&quot;:{&quot;x&quot;:29,&quot;y&quot;:300,&quot;width&quot;:1222,&quot;height&quot;:131}}</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Listbox-horizontal-disabled: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Listbox-horizontal-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）
+Listbox
+horizontal
+empty
+dark
+Listbox · composite · </code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Listbox-horizontal-empty: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Listbox-horizontal-empty: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Listbox-horizontal-empty: listbox role, rows, groups and 44px floor <code>{&quot;geometry&quot;:true,&quot;rows&quot;:true,&quot;disabledOk&quot;:true,&quot;selected&quot;:[],&quot;expectedSelected&quot;:[],&quot;groups&quot;:[],&quot;separator&quot;:null,&quot;indicators&quot;:[null,null,null],&quot;rect&quot;:{&quot;x&quot;:29,&quot;y&quot;:300,&quot;width&quot;:1222,&quot;height&quot;:0}}</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Listbox-horizontal-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Listbox-single-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）
+Listbox
+single
+default
+light
+Listbox · composite · k</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Listbox-single-default: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Listbox-single-default: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Listbox-single-default: listbox role, rows, groups and 44px floor <code>{&quot;geometry&quot;:true,&quot;rows&quot;:true,&quot;disabledOk&quot;:true,&quot;selected&quot;:[&quot;最近&quot;],&quot;expectedSelected&quot;:[&quot;最近&quot;],&quot;groups&quot;:[&quot;排序&quot;,&quot;筛选&quot;],&quot;separator&quot;:{&quot;x&quot;:29,&quot;y&quot;:443,&quot;width&quot;:1222,&quot;height&quot;:1},&quot;indicators&quot;:[{&quot;value&quot;:&quot;recent&quot;,&quot;opacity&quot;:&quot;1&quot;},{&quot;value&quot;:&quot;unread&quot;,&quot;opacity&quot;:&quot;0&quot;},{&quot;value&quot;:&quot;archive&quot;,&quot;opacity&quot;:&quot;0&quot;}],&quot;rect&quot;:{&quot;x&quot;:29,&quot;y&quot;:300,&quot;width&quot;:1222,&quot;height&quot;:235}}</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Listbox-single-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Listbox-single-disabled: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）
+Listbox
+single
+disabled
+light
+Listbox · composite · </code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Listbox-single-disabled: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Listbox-single-disabled: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Listbox-single-disabled: listbox role, rows, groups and 44px floor <code>{&quot;geometry&quot;:true,&quot;rows&quot;:true,&quot;disabledOk&quot;:true,&quot;selected&quot;:[&quot;最近&quot;],&quot;expectedSelected&quot;:[&quot;最近&quot;],&quot;groups&quot;:[&quot;排序&quot;,&quot;筛选&quot;],&quot;separator&quot;:{&quot;x&quot;:29,&quot;y&quot;:443,&quot;width&quot;:1222,&quot;height&quot;:1},&quot;indicators&quot;:[{&quot;value&quot;:&quot;recent&quot;,&quot;opacity&quot;:&quot;1&quot;},{&quot;value&quot;:&quot;unread&quot;,&quot;opacity&quot;:&quot;0&quot;},{&quot;value&quot;:&quot;archive&quot;,&quot;opacity&quot;:&quot;0&quot;}],&quot;rect&quot;:{&quot;x&quot;:29,&quot;y&quot;:300,&quot;width&quot;:1222,&quot;height&quot;:235}}</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Listbox-single-disabled: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Listbox-single-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）
+Listbox
+single
+empty
+light
+Listbox · composite · kit</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Listbox-single-empty: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Listbox-single-empty: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Listbox-single-empty: listbox role, rows, groups and 44px floor <code>{&quot;geometry&quot;:true,&quot;rows&quot;:true,&quot;disabledOk&quot;:true,&quot;selected&quot;:[],&quot;expectedSelected&quot;:[],&quot;groups&quot;:[],&quot;separator&quot;:null,&quot;indicators&quot;:[null,null,null],&quot;rect&quot;:{&quot;x&quot;:29,&quot;y&quot;:300,&quot;width&quot;:1222,&quot;height&quot;:0}}</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Listbox-single-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Listbox-multiple-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）
+Listbox
+multiple
+default
+light
+Listbox · composite ·</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Listbox-multiple-default: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Listbox-multiple-default: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Listbox-multiple-default: listbox role, rows, groups and 44px floor <code>{&quot;geometry&quot;:true,&quot;rows&quot;:true,&quot;disabledOk&quot;:true,&quot;selected&quot;:[&quot;最近&quot;,&quot;未读&quot;],&quot;expectedSelected&quot;:[&quot;最近&quot;,&quot;未读&quot;],&quot;groups&quot;:[&quot;排序&quot;,&quot;筛选&quot;],&quot;separator&quot;:{&quot;x&quot;:29,&quot;y&quot;:443,&quot;width&quot;:1222,&quot;height&quot;:1},&quot;indicators&quot;:[{&quot;value&quot;:&quot;recent&quot;,&quot;opacity&quot;:&quot;1&quot;},{&quot;value&quot;:&quot;unread&quot;,&quot;opacity&quot;:&quot;1&quot;},{&quot;value&quot;:&quot;archive&quot;,&quot;opacity&quot;:&quot;0&quot;}],&quot;rect&quot;:{&quot;x&quot;:29,&quot;y&quot;:300,&quot;width&quot;:1222,&quot;height&quot;:235}}</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Listbox-multiple-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Listbox-multiple-disabled: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）
+Listbox
+multiple
+disabled
+light
+Listbox · composite </code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Listbox-multiple-disabled: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Listbox-multiple-disabled: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Listbox-multiple-disabled: listbox role, rows, groups and 44px floor <code>{&quot;geometry&quot;:true,&quot;rows&quot;:true,&quot;disabledOk&quot;:true,&quot;selected&quot;:[&quot;最近&quot;,&quot;未读&quot;],&quot;expectedSelected&quot;:[&quot;最近&quot;,&quot;未读&quot;],&quot;groups&quot;:[&quot;排序&quot;,&quot;筛选&quot;],&quot;separator&quot;:{&quot;x&quot;:29,&quot;y&quot;:443,&quot;width&quot;:1222,&quot;height&quot;:1},&quot;indicators&quot;:[{&quot;value&quot;:&quot;recent&quot;,&quot;opacity&quot;:&quot;1&quot;},{&quot;value&quot;:&quot;unread&quot;,&quot;opacity&quot;:&quot;1&quot;},{&quot;value&quot;:&quot;archive&quot;,&quot;opacity&quot;:&quot;0&quot;}],&quot;rect&quot;:{&quot;x&quot;:29,&quot;y&quot;:300,&quot;width&quot;:1222,&quot;height&quot;:235}}</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Listbox-multiple-disabled: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Listbox-multiple-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）
+Listbox
+multiple
+empty
+light
+Listbox · composite · k</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Listbox-multiple-empty: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Listbox-multiple-empty: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Listbox-multiple-empty: listbox role, rows, groups and 44px floor <code>{&quot;geometry&quot;:true,&quot;rows&quot;:true,&quot;disabledOk&quot;:true,&quot;selected&quot;:[],&quot;expectedSelected&quot;:[],&quot;groups&quot;:[],&quot;separator&quot;:null,&quot;indicators&quot;:[null,null,null],&quot;rect&quot;:{&quot;x&quot;:29,&quot;y&quot;:300,&quot;width&quot;:1222,&quot;height&quot;:0}}</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Listbox-multiple-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Listbox-automatic-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）
+Listbox
+automatic
+default
+light
+Listbox · composite </code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Listbox-automatic-default: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Listbox-automatic-default: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Listbox-automatic-default: listbox role, rows, groups and 44px floor <code>{&quot;geometry&quot;:true,&quot;rows&quot;:true,&quot;disabledOk&quot;:true,&quot;selected&quot;:[&quot;最近&quot;],&quot;expectedSelected&quot;:[&quot;最近&quot;],&quot;groups&quot;:[&quot;排序&quot;,&quot;筛选&quot;],&quot;separator&quot;:{&quot;x&quot;:29,&quot;y&quot;:443,&quot;width&quot;:1222,&quot;height&quot;:1},&quot;indicators&quot;:[{&quot;value&quot;:&quot;recent&quot;,&quot;opacity&quot;:&quot;1&quot;},{&quot;value&quot;:&quot;unread&quot;,&quot;opacity&quot;:&quot;0&quot;},{&quot;value&quot;:&quot;archive&quot;,&quot;opacity&quot;:&quot;0&quot;}],&quot;rect&quot;:{&quot;x&quot;:29,&quot;y&quot;:300,&quot;width&quot;:1222,&quot;height&quot;:235}}</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Listbox-automatic-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Listbox-automatic-disabled: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）
+Listbox
+automatic
+disabled
+light
+Listbox · composite</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Listbox-automatic-disabled: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Listbox-automatic-disabled: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Listbox-automatic-disabled: listbox role, rows, groups and 44px floor <code>{&quot;geometry&quot;:true,&quot;rows&quot;:true,&quot;disabledOk&quot;:true,&quot;selected&quot;:[&quot;最近&quot;],&quot;expectedSelected&quot;:[&quot;最近&quot;],&quot;groups&quot;:[&quot;排序&quot;,&quot;筛选&quot;],&quot;separator&quot;:{&quot;x&quot;:29,&quot;y&quot;:443,&quot;width&quot;:1222,&quot;height&quot;:1},&quot;indicators&quot;:[{&quot;value&quot;:&quot;recent&quot;,&quot;opacity&quot;:&quot;1&quot;},{&quot;value&quot;:&quot;unread&quot;,&quot;opacity&quot;:&quot;0&quot;},{&quot;value&quot;:&quot;archive&quot;,&quot;opacity&quot;:&quot;0&quot;}],&quot;rect&quot;:{&quot;x&quot;:29,&quot;y&quot;:300,&quot;width&quot;:1222,&quot;height&quot;:235}}</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Listbox-automatic-disabled: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Listbox-automatic-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）
+Listbox
+automatic
+empty
+light
+Listbox · composite · </code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Listbox-automatic-empty: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Listbox-automatic-empty: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Listbox-automatic-empty: listbox role, rows, groups and 44px floor <code>{&quot;geometry&quot;:true,&quot;rows&quot;:true,&quot;disabledOk&quot;:true,&quot;selected&quot;:[],&quot;expectedSelected&quot;:[],&quot;groups&quot;:[],&quot;separator&quot;:null,&quot;indicators&quot;:[null,null,null],&quot;rect&quot;:{&quot;x&quot;:29,&quot;y&quot;:300,&quot;width&quot;:1222,&quot;height&quot;:0}}</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Listbox-automatic-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Listbox-horizontal-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）
+Listbox
+horizontal
+default
+light
+Listbox · composite</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Listbox-horizontal-default: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Listbox-horizontal-default: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Listbox-horizontal-default: listbox role, rows, groups and 44px floor <code>{&quot;geometry&quot;:true,&quot;rows&quot;:true,&quot;disabledOk&quot;:true,&quot;selected&quot;:[&quot;最近&quot;],&quot;expectedSelected&quot;:[&quot;最近&quot;],&quot;groups&quot;:[&quot;排序&quot;,&quot;筛选&quot;],&quot;separator&quot;:{&quot;x&quot;:121,&quot;y&quot;:300,&quot;width&quot;:1,&quot;height&quot;:131},&quot;indicators&quot;:[{&quot;value&quot;:&quot;recent&quot;,&quot;opacity&quot;:&quot;1&quot;},{&quot;value&quot;:&quot;unread&quot;,&quot;opacity&quot;:&quot;0&quot;},{&quot;value&quot;:&quot;archive&quot;,&quot;opacity&quot;:&quot;0&quot;}],&quot;rect&quot;:{&quot;x&quot;:29,&quot;y&quot;:300,&quot;width&quot;:1222,&quot;height&quot;:131}}</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Listbox-horizontal-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Listbox-horizontal-disabled: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）
+Listbox
+horizontal
+disabled
+light
+Listbox · composit</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Listbox-horizontal-disabled: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Listbox-horizontal-disabled: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Listbox-horizontal-disabled: listbox role, rows, groups and 44px floor <code>{&quot;geometry&quot;:true,&quot;rows&quot;:true,&quot;disabledOk&quot;:true,&quot;selected&quot;:[&quot;最近&quot;],&quot;expectedSelected&quot;:[&quot;最近&quot;],&quot;groups&quot;:[&quot;排序&quot;,&quot;筛选&quot;],&quot;separator&quot;:{&quot;x&quot;:121,&quot;y&quot;:300,&quot;width&quot;:1,&quot;height&quot;:131},&quot;indicators&quot;:[{&quot;value&quot;:&quot;recent&quot;,&quot;opacity&quot;:&quot;1&quot;},{&quot;value&quot;:&quot;unread&quot;,&quot;opacity&quot;:&quot;0&quot;},{&quot;value&quot;:&quot;archive&quot;,&quot;opacity&quot;:&quot;0&quot;}],&quot;rect&quot;:{&quot;x&quot;:29,&quot;y&quot;:300,&quot;width&quot;:1222,&quot;height&quot;:131}}</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Listbox-horizontal-disabled: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Listbox-horizontal-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）
+Listbox
+horizontal
+empty
+light
+Listbox · composite ·</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Listbox-horizontal-empty: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Listbox-horizontal-empty: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Listbox-horizontal-empty: listbox role, rows, groups and 44px floor <code>{&quot;geometry&quot;:true,&quot;rows&quot;:true,&quot;disabledOk&quot;:true,&quot;selected&quot;:[],&quot;expectedSelected&quot;:[],&quot;groups&quot;:[],&quot;separator&quot;:null,&quot;indicators&quot;:[null,null,null],&quot;rect&quot;:{&quot;x&quot;:29,&quot;y&quot;:300,&quot;width&quot;:1222,&quot;height&quot;:0}}</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Listbox-horizontal-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Listbox-single-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明
+（无运行时 renderer）
+Listbox
+single
+default
+dark
+Listbox · composite · k</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Listbox-single-default: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Listbox-single-default: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Listbox-single-default: listbox role, rows, groups and 44px floor <code>{&quot;geometry&quot;:true,&quot;rows&quot;:true,&quot;disabledOk&quot;:true,&quot;selected&quot;:[&quot;最近&quot;],&quot;expectedSelected&quot;:[&quot;最近&quot;],&quot;groups&quot;:[&quot;排序&quot;,&quot;筛选&quot;],&quot;separator&quot;:{&quot;x&quot;:29,&quot;y&quot;:494,&quot;width&quot;:332,&quot;height&quot;:1},&quot;indicators&quot;:[{&quot;value&quot;:&quot;recent&quot;,&quot;opacity&quot;:&quot;1&quot;},{&quot;value&quot;:&quot;unread&quot;,&quot;opacity&quot;:&quot;0&quot;},{&quot;value&quot;:&quot;archive&quot;,&quot;opacity&quot;:&quot;0&quot;}],&quot;rect&quot;:{&quot;x&quot;:29,&quot;y&quot;:351,&quot;width&quot;:332,&quot;height&quot;:235}}</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Listbox-single-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Listbox-single-disabled: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明
+（无运行时 renderer）
+Listbox
+single
+disabled
+dark
+Listbox · composite · </code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Listbox-single-disabled: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Listbox-single-disabled: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Listbox-single-disabled: listbox role, rows, groups and 44px floor <code>{&quot;geometry&quot;:true,&quot;rows&quot;:true,&quot;disabledOk&quot;:true,&quot;selected&quot;:[&quot;最近&quot;],&quot;expectedSelected&quot;:[&quot;最近&quot;],&quot;groups&quot;:[&quot;排序&quot;,&quot;筛选&quot;],&quot;separator&quot;:{&quot;x&quot;:29,&quot;y&quot;:494,&quot;width&quot;:332,&quot;height&quot;:1},&quot;indicators&quot;:[{&quot;value&quot;:&quot;recent&quot;,&quot;opacity&quot;:&quot;1&quot;},{&quot;value&quot;:&quot;unread&quot;,&quot;opacity&quot;:&quot;0&quot;},{&quot;value&quot;:&quot;archive&quot;,&quot;opacity&quot;:&quot;0&quot;}],&quot;rect&quot;:{&quot;x&quot;:29,&quot;y&quot;:351,&quot;width&quot;:332,&quot;height&quot;:235}}</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Listbox-single-disabled: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Listbox-single-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明
+（无运行时 renderer）
+Listbox
+single
+empty
+dark
+Listbox · composite · kit</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Listbox-single-empty: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Listbox-single-empty: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Listbox-single-empty: listbox role, rows, groups and 44px floor <code>{&quot;geometry&quot;:true,&quot;rows&quot;:true,&quot;disabledOk&quot;:true,&quot;selected&quot;:[],&quot;expectedSelected&quot;:[],&quot;groups&quot;:[],&quot;separator&quot;:null,&quot;indicators&quot;:[null,null,null],&quot;rect&quot;:{&quot;x&quot;:29,&quot;y&quot;:351,&quot;width&quot;:332,&quot;height&quot;:0}}</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Listbox-single-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Listbox-multiple-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明
+（无运行时 renderer）
+Listbox
+multiple
+default
+dark
+Listbox · composite ·</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Listbox-multiple-default: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Listbox-multiple-default: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Listbox-multiple-default: listbox role, rows, groups and 44px floor <code>{&quot;geometry&quot;:true,&quot;rows&quot;:true,&quot;disabledOk&quot;:true,&quot;selected&quot;:[&quot;最近&quot;,&quot;未读&quot;],&quot;expectedSelected&quot;:[&quot;最近&quot;,&quot;未读&quot;],&quot;groups&quot;:[&quot;排序&quot;,&quot;筛选&quot;],&quot;separator&quot;:{&quot;x&quot;:29,&quot;y&quot;:494,&quot;width&quot;:332,&quot;height&quot;:1},&quot;indicators&quot;:[{&quot;value&quot;:&quot;recent&quot;,&quot;opacity&quot;:&quot;1&quot;},{&quot;value&quot;:&quot;unread&quot;,&quot;opacity&quot;:&quot;1&quot;},{&quot;value&quot;:&quot;archive&quot;,&quot;opacity&quot;:&quot;0&quot;}],&quot;rect&quot;:{&quot;x&quot;:29,&quot;y&quot;:351,&quot;width&quot;:332,&quot;height&quot;:235}}</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Listbox-multiple-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Listbox-multiple-disabled: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明
+（无运行时 renderer）
+Listbox
+multiple
+disabled
+dark
+Listbox · composite </code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Listbox-multiple-disabled: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Listbox-multiple-disabled: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Listbox-multiple-disabled: listbox role, rows, groups and 44px floor <code>{&quot;geometry&quot;:true,&quot;rows&quot;:true,&quot;disabledOk&quot;:true,&quot;selected&quot;:[&quot;最近&quot;,&quot;未读&quot;],&quot;expectedSelected&quot;:[&quot;最近&quot;,&quot;未读&quot;],&quot;groups&quot;:[&quot;排序&quot;,&quot;筛选&quot;],&quot;separator&quot;:{&quot;x&quot;:29,&quot;y&quot;:494,&quot;width&quot;:332,&quot;height&quot;:1},&quot;indicators&quot;:[{&quot;value&quot;:&quot;recent&quot;,&quot;opacity&quot;:&quot;1&quot;},{&quot;value&quot;:&quot;unread&quot;,&quot;opacity&quot;:&quot;1&quot;},{&quot;value&quot;:&quot;archive&quot;,&quot;opacity&quot;:&quot;0&quot;}],&quot;rect&quot;:{&quot;x&quot;:29,&quot;y&quot;:351,&quot;width&quot;:332,&quot;height&quot;:235}}</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Listbox-multiple-disabled: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Listbox-multiple-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明
+（无运行时 renderer）
+Listbox
+multiple
+empty
+dark
+Listbox · composite · k</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Listbox-multiple-empty: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Listbox-multiple-empty: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Listbox-multiple-empty: listbox role, rows, groups and 44px floor <code>{&quot;geometry&quot;:true,&quot;rows&quot;:true,&quot;disabledOk&quot;:true,&quot;selected&quot;:[],&quot;expectedSelected&quot;:[],&quot;groups&quot;:[],&quot;separator&quot;:null,&quot;indicators&quot;:[null,null,null],&quot;rect&quot;:{&quot;x&quot;:29,&quot;y&quot;:351,&quot;width&quot;:332,&quot;height&quot;:0}}</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Listbox-multiple-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Listbox-automatic-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明
+（无运行时 renderer）
+Listbox
+automatic
+default
+dark
+Listbox · composite </code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Listbox-automatic-default: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Listbox-automatic-default: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Listbox-automatic-default: listbox role, rows, groups and 44px floor <code>{&quot;geometry&quot;:true,&quot;rows&quot;:true,&quot;disabledOk&quot;:true,&quot;selected&quot;:[&quot;最近&quot;],&quot;expectedSelected&quot;:[&quot;最近&quot;],&quot;groups&quot;:[&quot;排序&quot;,&quot;筛选&quot;],&quot;separator&quot;:{&quot;x&quot;:29,&quot;y&quot;:494,&quot;width&quot;:332,&quot;height&quot;:1},&quot;indicators&quot;:[{&quot;value&quot;:&quot;recent&quot;,&quot;opacity&quot;:&quot;1&quot;},{&quot;value&quot;:&quot;unread&quot;,&quot;opacity&quot;:&quot;0&quot;},{&quot;value&quot;:&quot;archive&quot;,&quot;opacity&quot;:&quot;0&quot;}],&quot;rect&quot;:{&quot;x&quot;:29,&quot;y&quot;:351,&quot;width&quot;:332,&quot;height&quot;:235}}</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Listbox-automatic-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Listbox-automatic-disabled: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明
+（无运行时 renderer）
+Listbox
+automatic
+disabled
+dark
+Listbox · composite</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Listbox-automatic-disabled: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Listbox-automatic-disabled: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Listbox-automatic-disabled: listbox role, rows, groups and 44px floor <code>{&quot;geometry&quot;:true,&quot;rows&quot;:true,&quot;disabledOk&quot;:true,&quot;selected&quot;:[&quot;最近&quot;],&quot;expectedSelected&quot;:[&quot;最近&quot;],&quot;groups&quot;:[&quot;排序&quot;,&quot;筛选&quot;],&quot;separator&quot;:{&quot;x&quot;:29,&quot;y&quot;:494,&quot;width&quot;:332,&quot;height&quot;:1},&quot;indicators&quot;:[{&quot;value&quot;:&quot;recent&quot;,&quot;opacity&quot;:&quot;1&quot;},{&quot;value&quot;:&quot;unread&quot;,&quot;opacity&quot;:&quot;0&quot;},{&quot;value&quot;:&quot;archive&quot;,&quot;opacity&quot;:&quot;0&quot;}],&quot;rect&quot;:{&quot;x&quot;:29,&quot;y&quot;:351,&quot;width&quot;:332,&quot;height&quot;:235}}</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Listbox-automatic-disabled: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Listbox-automatic-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明
+（无运行时 renderer）
+Listbox
+automatic
+empty
+dark
+Listbox · composite · </code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Listbox-automatic-empty: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Listbox-automatic-empty: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Listbox-automatic-empty: listbox role, rows, groups and 44px floor <code>{&quot;geometry&quot;:true,&quot;rows&quot;:true,&quot;disabledOk&quot;:true,&quot;selected&quot;:[],&quot;expectedSelected&quot;:[],&quot;groups&quot;:[],&quot;separator&quot;:null,&quot;indicators&quot;:[null,null,null],&quot;rect&quot;:{&quot;x&quot;:29,&quot;y&quot;:351,&quot;width&quot;:332,&quot;height&quot;:0}}</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Listbox-automatic-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Listbox-horizontal-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明
+（无运行时 renderer）
+Listbox
+horizontal
+default
+dark
+Listbox · composite</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Listbox-horizontal-default: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Listbox-horizontal-default: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Listbox-horizontal-default: listbox role, rows, groups and 44px floor <code>{&quot;geometry&quot;:true,&quot;rows&quot;:true,&quot;disabledOk&quot;:true,&quot;selected&quot;:[&quot;最近&quot;],&quot;expectedSelected&quot;:[&quot;最近&quot;],&quot;groups&quot;:[&quot;排序&quot;,&quot;筛选&quot;],&quot;separator&quot;:{&quot;x&quot;:121,&quot;y&quot;:351,&quot;width&quot;:1,&quot;height&quot;:131},&quot;indicators&quot;:[{&quot;value&quot;:&quot;recent&quot;,&quot;opacity&quot;:&quot;1&quot;},{&quot;value&quot;:&quot;unread&quot;,&quot;opacity&quot;:&quot;0&quot;},{&quot;value&quot;:&quot;archive&quot;,&quot;opacity&quot;:&quot;0&quot;}],&quot;rect&quot;:{&quot;x&quot;:29,&quot;y&quot;:351,&quot;width&quot;:332,&quot;height&quot;:131}}</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Listbox-horizontal-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Listbox-horizontal-disabled: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明
+（无运行时 renderer）
+Listbox
+horizontal
+disabled
+dark
+Listbox · composit</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Listbox-horizontal-disabled: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Listbox-horizontal-disabled: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Listbox-horizontal-disabled: listbox role, rows, groups and 44px floor <code>{&quot;geometry&quot;:true,&quot;rows&quot;:true,&quot;disabledOk&quot;:true,&quot;selected&quot;:[&quot;最近&quot;],&quot;expectedSelected&quot;:[&quot;最近&quot;],&quot;groups&quot;:[&quot;排序&quot;,&quot;筛选&quot;],&quot;separator&quot;:{&quot;x&quot;:121,&quot;y&quot;:351,&quot;width&quot;:1,&quot;height&quot;:131},&quot;indicators&quot;:[{&quot;value&quot;:&quot;recent&quot;,&quot;opacity&quot;:&quot;1&quot;},{&quot;value&quot;:&quot;unread&quot;,&quot;opacity&quot;:&quot;0&quot;},{&quot;value&quot;:&quot;archive&quot;,&quot;opacity&quot;:&quot;0&quot;}],&quot;rect&quot;:{&quot;x&quot;:29,&quot;y&quot;:351,&quot;width&quot;:332,&quot;height&quot;:131}}</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Listbox-horizontal-disabled: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Listbox-horizontal-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明
+（无运行时 renderer）
+Listbox
+horizontal
+empty
+dark
+Listbox · composite ·</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Listbox-horizontal-empty: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Listbox-horizontal-empty: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Listbox-horizontal-empty: listbox role, rows, groups and 44px floor <code>{&quot;geometry&quot;:true,&quot;rows&quot;:true,&quot;disabledOk&quot;:true,&quot;selected&quot;:[],&quot;expectedSelected&quot;:[],&quot;groups&quot;:[],&quot;separator&quot;:null,&quot;indicators&quot;:[null,null,null],&quot;rect&quot;:{&quot;x&quot;:29,&quot;y&quot;:351,&quot;width&quot;:332,&quot;height&quot;:0}}</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Listbox-horizontal-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Listbox-single-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明
+（无运行时 renderer）
+Listbox
+single
+default
+light
+Listbox · composite · </code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Listbox-single-default: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Listbox-single-default: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Listbox-single-default: listbox role, rows, groups and 44px floor <code>{&quot;geometry&quot;:true,&quot;rows&quot;:true,&quot;disabledOk&quot;:true,&quot;selected&quot;:[&quot;最近&quot;],&quot;expectedSelected&quot;:[&quot;最近&quot;],&quot;groups&quot;:[&quot;排序&quot;,&quot;筛选&quot;],&quot;separator&quot;:{&quot;x&quot;:29,&quot;y&quot;:494,&quot;width&quot;:332,&quot;height&quot;:1},&quot;indicators&quot;:[{&quot;value&quot;:&quot;recent&quot;,&quot;opacity&quot;:&quot;1&quot;},{&quot;value&quot;:&quot;unread&quot;,&quot;opacity&quot;:&quot;0&quot;},{&quot;value&quot;:&quot;archive&quot;,&quot;opacity&quot;:&quot;0&quot;}],&quot;rect&quot;:{&quot;x&quot;:29,&quot;y&quot;:351,&quot;width&quot;:332,&quot;height&quot;:235}}</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Listbox-single-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Listbox-single-disabled: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明
+（无运行时 renderer）
+Listbox
+single
+disabled
+light
+Listbox · composite ·</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Listbox-single-disabled: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Listbox-single-disabled: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Listbox-single-disabled: listbox role, rows, groups and 44px floor <code>{&quot;geometry&quot;:true,&quot;rows&quot;:true,&quot;disabledOk&quot;:true,&quot;selected&quot;:[&quot;最近&quot;],&quot;expectedSelected&quot;:[&quot;最近&quot;],&quot;groups&quot;:[&quot;排序&quot;,&quot;筛选&quot;],&quot;separator&quot;:{&quot;x&quot;:29,&quot;y&quot;:494,&quot;width&quot;:332,&quot;height&quot;:1},&quot;indicators&quot;:[{&quot;value&quot;:&quot;recent&quot;,&quot;opacity&quot;:&quot;1&quot;},{&quot;value&quot;:&quot;unread&quot;,&quot;opacity&quot;:&quot;0&quot;},{&quot;value&quot;:&quot;archive&quot;,&quot;opacity&quot;:&quot;0&quot;}],&quot;rect&quot;:{&quot;x&quot;:29,&quot;y&quot;:351,&quot;width&quot;:332,&quot;height&quot;:235}}</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Listbox-single-disabled: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Listbox-single-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明
+（无运行时 renderer）
+Listbox
+single
+empty
+light
+Listbox · composite · ki</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Listbox-single-empty: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Listbox-single-empty: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Listbox-single-empty: listbox role, rows, groups and 44px floor <code>{&quot;geometry&quot;:true,&quot;rows&quot;:true,&quot;disabledOk&quot;:true,&quot;selected&quot;:[],&quot;expectedSelected&quot;:[],&quot;groups&quot;:[],&quot;separator&quot;:null,&quot;indicators&quot;:[null,null,null],&quot;rect&quot;:{&quot;x&quot;:29,&quot;y&quot;:351,&quot;width&quot;:332,&quot;height&quot;:0}}</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Listbox-single-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Listbox-multiple-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明
+（无运行时 renderer）
+Listbox
+multiple
+default
+light
+Listbox · composite </code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Listbox-multiple-default: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Listbox-multiple-default: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Listbox-multiple-default: listbox role, rows, groups and 44px floor <code>{&quot;geometry&quot;:true,&quot;rows&quot;:true,&quot;disabledOk&quot;:true,&quot;selected&quot;:[&quot;最近&quot;,&quot;未读&quot;],&quot;expectedSelected&quot;:[&quot;最近&quot;,&quot;未读&quot;],&quot;groups&quot;:[&quot;排序&quot;,&quot;筛选&quot;],&quot;separator&quot;:{&quot;x&quot;:29,&quot;y&quot;:494,&quot;width&quot;:332,&quot;height&quot;:1},&quot;indicators&quot;:[{&quot;value&quot;:&quot;recent&quot;,&quot;opacity&quot;:&quot;1&quot;},{&quot;value&quot;:&quot;unread&quot;,&quot;opacity&quot;:&quot;1&quot;},{&quot;value&quot;:&quot;archive&quot;,&quot;opacity&quot;:&quot;0&quot;}],&quot;rect&quot;:{&quot;x&quot;:29,&quot;y&quot;:351,&quot;width&quot;:332,&quot;height&quot;:235}}</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Listbox-multiple-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Listbox-multiple-disabled: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明
+（无运行时 renderer）
+Listbox
+multiple
+disabled
+light
+Listbox · composite</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Listbox-multiple-disabled: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Listbox-multiple-disabled: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Listbox-multiple-disabled: listbox role, rows, groups and 44px floor <code>{&quot;geometry&quot;:true,&quot;rows&quot;:true,&quot;disabledOk&quot;:true,&quot;selected&quot;:[&quot;最近&quot;,&quot;未读&quot;],&quot;expectedSelected&quot;:[&quot;最近&quot;,&quot;未读&quot;],&quot;groups&quot;:[&quot;排序&quot;,&quot;筛选&quot;],&quot;separator&quot;:{&quot;x&quot;:29,&quot;y&quot;:494,&quot;width&quot;:332,&quot;height&quot;:1},&quot;indicators&quot;:[{&quot;value&quot;:&quot;recent&quot;,&quot;opacity&quot;:&quot;1&quot;},{&quot;value&quot;:&quot;unread&quot;,&quot;opacity&quot;:&quot;1&quot;},{&quot;value&quot;:&quot;archive&quot;,&quot;opacity&quot;:&quot;0&quot;}],&quot;rect&quot;:{&quot;x&quot;:29,&quot;y&quot;:351,&quot;width&quot;:332,&quot;height&quot;:235}}</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Listbox-multiple-disabled: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Listbox-multiple-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明
+（无运行时 renderer）
+Listbox
+multiple
+empty
+light
+Listbox · composite · </code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Listbox-multiple-empty: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Listbox-multiple-empty: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Listbox-multiple-empty: listbox role, rows, groups and 44px floor <code>{&quot;geometry&quot;:true,&quot;rows&quot;:true,&quot;disabledOk&quot;:true,&quot;selected&quot;:[],&quot;expectedSelected&quot;:[],&quot;groups&quot;:[],&quot;separator&quot;:null,&quot;indicators&quot;:[null,null,null],&quot;rect&quot;:{&quot;x&quot;:29,&quot;y&quot;:351,&quot;width&quot;:332,&quot;height&quot;:0}}</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Listbox-multiple-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Listbox-automatic-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明
+（无运行时 renderer）
+Listbox
+automatic
+default
+light
+Listbox · composite</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Listbox-automatic-default: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Listbox-automatic-default: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Listbox-automatic-default: listbox role, rows, groups and 44px floor <code>{&quot;geometry&quot;:true,&quot;rows&quot;:true,&quot;disabledOk&quot;:true,&quot;selected&quot;:[&quot;最近&quot;],&quot;expectedSelected&quot;:[&quot;最近&quot;],&quot;groups&quot;:[&quot;排序&quot;,&quot;筛选&quot;],&quot;separator&quot;:{&quot;x&quot;:29,&quot;y&quot;:494,&quot;width&quot;:332,&quot;height&quot;:1},&quot;indicators&quot;:[{&quot;value&quot;:&quot;recent&quot;,&quot;opacity&quot;:&quot;1&quot;},{&quot;value&quot;:&quot;unread&quot;,&quot;opacity&quot;:&quot;0&quot;},{&quot;value&quot;:&quot;archive&quot;,&quot;opacity&quot;:&quot;0&quot;}],&quot;rect&quot;:{&quot;x&quot;:29,&quot;y&quot;:351,&quot;width&quot;:332,&quot;height&quot;:235}}</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Listbox-automatic-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Listbox-automatic-disabled: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明
+（无运行时 renderer）
+Listbox
+automatic
+disabled
+light
+Listbox · composit</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Listbox-automatic-disabled: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Listbox-automatic-disabled: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Listbox-automatic-disabled: listbox role, rows, groups and 44px floor <code>{&quot;geometry&quot;:true,&quot;rows&quot;:true,&quot;disabledOk&quot;:true,&quot;selected&quot;:[&quot;最近&quot;],&quot;expectedSelected&quot;:[&quot;最近&quot;],&quot;groups&quot;:[&quot;排序&quot;,&quot;筛选&quot;],&quot;separator&quot;:{&quot;x&quot;:29,&quot;y&quot;:494,&quot;width&quot;:332,&quot;height&quot;:1},&quot;indicators&quot;:[{&quot;value&quot;:&quot;recent&quot;,&quot;opacity&quot;:&quot;1&quot;},{&quot;value&quot;:&quot;unread&quot;,&quot;opacity&quot;:&quot;0&quot;},{&quot;value&quot;:&quot;archive&quot;,&quot;opacity&quot;:&quot;0&quot;}],&quot;rect&quot;:{&quot;x&quot;:29,&quot;y&quot;:351,&quot;width&quot;:332,&quot;height&quot;:235}}</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Listbox-automatic-disabled: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Listbox-automatic-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明
+（无运行时 renderer）
+Listbox
+automatic
+empty
+light
+Listbox · composite ·</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Listbox-automatic-empty: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Listbox-automatic-empty: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Listbox-automatic-empty: listbox role, rows, groups and 44px floor <code>{&quot;geometry&quot;:true,&quot;rows&quot;:true,&quot;disabledOk&quot;:true,&quot;selected&quot;:[],&quot;expectedSelected&quot;:[],&quot;groups&quot;:[],&quot;separator&quot;:null,&quot;indicators&quot;:[null,null,null],&quot;rect&quot;:{&quot;x&quot;:29,&quot;y&quot;:351,&quot;width&quot;:332,&quot;height&quot;:0}}</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Listbox-automatic-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Listbox-horizontal-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明
+（无运行时 renderer）
+Listbox
+horizontal
+default
+light
+Listbox · composit</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Listbox-horizontal-default: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Listbox-horizontal-default: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Listbox-horizontal-default: listbox role, rows, groups and 44px floor <code>{&quot;geometry&quot;:true,&quot;rows&quot;:true,&quot;disabledOk&quot;:true,&quot;selected&quot;:[&quot;最近&quot;],&quot;expectedSelected&quot;:[&quot;最近&quot;],&quot;groups&quot;:[&quot;排序&quot;,&quot;筛选&quot;],&quot;separator&quot;:{&quot;x&quot;:121,&quot;y&quot;:351,&quot;width&quot;:1,&quot;height&quot;:131},&quot;indicators&quot;:[{&quot;value&quot;:&quot;recent&quot;,&quot;opacity&quot;:&quot;1&quot;},{&quot;value&quot;:&quot;unread&quot;,&quot;opacity&quot;:&quot;0&quot;},{&quot;value&quot;:&quot;archive&quot;,&quot;opacity&quot;:&quot;0&quot;}],&quot;rect&quot;:{&quot;x&quot;:29,&quot;y&quot;:351,&quot;width&quot;:332,&quot;height&quot;:131}}</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Listbox-horizontal-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Listbox-horizontal-disabled: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明
+（无运行时 renderer）
+Listbox
+horizontal
+disabled
+light
+Listbox · composi</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Listbox-horizontal-disabled: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Listbox-horizontal-disabled: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Listbox-horizontal-disabled: listbox role, rows, groups and 44px floor <code>{&quot;geometry&quot;:true,&quot;rows&quot;:true,&quot;disabledOk&quot;:true,&quot;selected&quot;:[&quot;最近&quot;],&quot;expectedSelected&quot;:[&quot;最近&quot;],&quot;groups&quot;:[&quot;排序&quot;,&quot;筛选&quot;],&quot;separator&quot;:{&quot;x&quot;:121,&quot;y&quot;:351,&quot;width&quot;:1,&quot;height&quot;:131},&quot;indicators&quot;:[{&quot;value&quot;:&quot;recent&quot;,&quot;opacity&quot;:&quot;1&quot;},{&quot;value&quot;:&quot;unread&quot;,&quot;opacity&quot;:&quot;0&quot;},{&quot;value&quot;:&quot;archive&quot;,&quot;opacity&quot;:&quot;0&quot;}],&quot;rect&quot;:{&quot;x&quot;:29,&quot;y&quot;:351,&quot;width&quot;:332,&quot;height&quot;:131}}</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Listbox-horizontal-disabled: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Listbox-horizontal-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明
+（无运行时 renderer）
+Listbox
+horizontal
+empty
+light
+Listbox · composite </code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Listbox-horizontal-empty: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Listbox-horizontal-empty: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Listbox-horizontal-empty: listbox role, rows, groups and 44px floor <code>{&quot;geometry&quot;:true,&quot;rows&quot;:true,&quot;disabledOk&quot;:true,&quot;selected&quot;:[],&quot;expectedSelected&quot;:[],&quot;groups&quot;:[],&quot;separator&quot;:null,&quot;indicators&quot;:[null,null,null],&quot;rect&quot;:{&quot;x&quot;:29,&quot;y&quot;:351,&quot;width&quot;:332,&quot;height&quot;:0}}</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Listbox-horizontal-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> theme: screenshot SHA differs for 1280x800-Listbox-single-default <code>dark=8921707a4366 light=ac5524ba435b</code></li>
+<li class="pass"><b>PASS</b> theme: screenshot SHA differs for 1280x800-Listbox-single-disabled <code>dark=635a0dc564d2 light=a3335dd1375e</code></li>
+<li class="pass"><b>PASS</b> theme: screenshot SHA differs for 1280x800-Listbox-single-empty <code>dark=6cea6bd27739 light=ee4b3136e283</code></li>
+<li class="pass"><b>PASS</b> theme: screenshot SHA differs for 1280x800-Listbox-multiple-default <code>dark=b668ed7bbddf light=62470843b5e8</code></li>
+<li class="pass"><b>PASS</b> theme: screenshot SHA differs for 1280x800-Listbox-multiple-disabled <code>dark=1e26b067bdcb light=66dbeb511828</code></li>
+<li class="pass"><b>PASS</b> theme: screenshot SHA differs for 1280x800-Listbox-multiple-empty <code>dark=d64996fa5750 light=53a78fce8c6c</code></li>
+<li class="pass"><b>PASS</b> theme: screenshot SHA differs for 1280x800-Listbox-automatic-default <code>dark=ed82f296fb1c light=8d701d90a290</code></li>
+<li class="pass"><b>PASS</b> theme: screenshot SHA differs for 1280x800-Listbox-automatic-disabled <code>dark=807b605265dd light=22556691583c</code></li>
+<li class="pass"><b>PASS</b> theme: screenshot SHA differs for 1280x800-Listbox-automatic-empty <code>dark=43d009b0289b light=83b2d8ba842b</code></li>
+<li class="pass"><b>PASS</b> theme: screenshot SHA differs for 1280x800-Listbox-horizontal-default <code>dark=0216d002f076 light=e3734e8bc546</code></li>
+<li class="pass"><b>PASS</b> theme: screenshot SHA differs for 1280x800-Listbox-horizontal-disabled <code>dark=c69b913899a6 light=caa0d22d5081</code></li>
+<li class="pass"><b>PASS</b> theme: screenshot SHA differs for 1280x800-Listbox-horizontal-empty <code>dark=d76d780443a4 light=27f93ddf00f1</code></li>
+<li class="pass"><b>PASS</b> theme: screenshot SHA differs for 390x844-Listbox-single-default <code>dark=5842eb66f54d light=02c4ab43c1ea</code></li>
+<li class="pass"><b>PASS</b> theme: screenshot SHA differs for 390x844-Listbox-single-disabled <code>dark=be2a06635600 light=492afc1d4fe5</code></li>
+<li class="pass"><b>PASS</b> theme: screenshot SHA differs for 390x844-Listbox-single-empty <code>dark=1f21eb00f84a light=7c7c95e16770</code></li>
+<li class="pass"><b>PASS</b> theme: screenshot SHA differs for 390x844-Listbox-multiple-default <code>dark=3abb9d981aaf light=991410826bc8</code></li>
+<li class="pass"><b>PASS</b> theme: screenshot SHA differs for 390x844-Listbox-multiple-disabled <code>dark=72ccd38edbd9 light=1fb3f35542ff</code></li>
+<li class="pass"><b>PASS</b> theme: screenshot SHA differs for 390x844-Listbox-multiple-empty <code>dark=bfea5da2882f light=9c1ba53dfde2</code></li>
+<li class="pass"><b>PASS</b> theme: screenshot SHA differs for 390x844-Listbox-automatic-default <code>dark=0bb2ed914f0d light=0d45db3681f0</code></li>
+<li class="pass"><b>PASS</b> theme: screenshot SHA differs for 390x844-Listbox-automatic-disabled <code>dark=f2da92c0f152 light=3dc8c4790ee1</code></li>
+<li class="pass"><b>PASS</b> theme: screenshot SHA differs for 390x844-Listbox-automatic-empty <code>dark=9326eb6e9ca8 light=b76fe3f4be68</code></li>
+<li class="pass"><b>PASS</b> theme: screenshot SHA differs for 390x844-Listbox-horizontal-default <code>dark=16ab7d434137 light=f5b42e1bfd54</code></li>
+<li class="pass"><b>PASS</b> theme: screenshot SHA differs for 390x844-Listbox-horizontal-disabled <code>dark=156703069b2a light=d8ecdb251389</code></li>
+<li class="pass"><b>PASS</b> theme: screenshot SHA differs for 390x844-Listbox-horizontal-empty <code>dark=390680889b88 light=8c307e9f61a9</code></li>
+<li class="pass"><b>PASS</b> interaction: single list chooses on a press and walks with the keys <code>{&quot;initial&quot;:[&quot;最近&quot;],&quot;afterClick&quot;:[&quot;未读&quot;],&quot;afterArrow&quot;:[&quot;未读&quot;],&quot;afterEnter&quot;:[&quot;归档&quot;]}</code></li>
+<li class="pass"><b>PASS</b> interaction: automatic list chooses the row the keys land on <code>{&quot;afterArrow&quot;:[&quot;未读&quot;],&quot;afterTypeahead&quot;:[&quot;归档&quot;],&quot;typeaheadReal&quot;:true}</code></li>
+<li class="pass"><b>PASS</b> interaction: typeahead jumps to the title&#39;s row <code>{&quot;afterArrow&quot;:[&quot;未读&quot;],&quot;afterTypeahead&quot;:[&quot;归档&quot;],&quot;typeaheadReal&quot;:true}</code></li>
+<li class="pass"><b>PASS</b> interaction: multiple list toggles rows and Ctrl/Cmd+A toggles all <code>{&quot;initial&quot;:[&quot;最近&quot;,&quot;未读&quot;],&quot;afterArchive&quot;:[&quot;最近&quot;,&quot;未读&quot;,&quot;归档&quot;],&quot;afterRecent&quot;:[&quot;未读&quot;,&quot;归档&quot;],&quot;afterSelectAll&quot;:[&quot;最近&quot;,&quot;未读&quot;,&quot;归档&quot;],&quot;afterSelectNone&quot;:[]}</code></li>
+<li class="pass"><b>PASS</b> interaction: a disabled list rejects the press and stays chosen on its default <code>{&quot;before&quot;:[&quot;最近&quot;],&quot;after&quot;:[&quot;最近&quot;],&quot;state&quot;:{&quot;rootDisabled&quot;:&quot;true&quot;,&quot;options&quot;:[&quot;true&quot;,&quot;true&quot;,&quot;true&quot;]}}</code></li>
+<li class="pass"><b>PASS</b> interaction: 0 console/page/HTTP errors <code></code></li></ul>
+<h2>Matrix</h2>
+<table><thead><tr><th>entry</th><th>variant</th><th>state</th><th>viewport</th><th>theme</th><th>title color</th><th>scenario</th><th>shot</th></tr></thead><tbody><tr>
+  <td>Listbox</td><td>single</td><td>default</td><td>1280x800</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-dark-Listbox-single-default.png">1280x800-dark-Listbox-single-default.png</a></td>
+</tr>
+<tr>
+  <td>Listbox</td><td>single</td><td>disabled</td><td>1280x800</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-dark-Listbox-single-disabled.png">1280x800-dark-Listbox-single-disabled.png</a></td>
+</tr>
+<tr>
+  <td>Listbox</td><td>single</td><td>empty</td><td>1280x800</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-dark-Listbox-single-empty.png">1280x800-dark-Listbox-single-empty.png</a></td>
+</tr>
+<tr>
+  <td>Listbox</td><td>multiple</td><td>default</td><td>1280x800</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-dark-Listbox-multiple-default.png">1280x800-dark-Listbox-multiple-default.png</a></td>
+</tr>
+<tr>
+  <td>Listbox</td><td>multiple</td><td>disabled</td><td>1280x800</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-dark-Listbox-multiple-disabled.png">1280x800-dark-Listbox-multiple-disabled.png</a></td>
+</tr>
+<tr>
+  <td>Listbox</td><td>multiple</td><td>empty</td><td>1280x800</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-dark-Listbox-multiple-empty.png">1280x800-dark-Listbox-multiple-empty.png</a></td>
+</tr>
+<tr>
+  <td>Listbox</td><td>automatic</td><td>default</td><td>1280x800</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-dark-Listbox-automatic-default.png">1280x800-dark-Listbox-automatic-default.png</a></td>
+</tr>
+<tr>
+  <td>Listbox</td><td>automatic</td><td>disabled</td><td>1280x800</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-dark-Listbox-automatic-disabled.png">1280x800-dark-Listbox-automatic-disabled.png</a></td>
+</tr>
+<tr>
+  <td>Listbox</td><td>automatic</td><td>empty</td><td>1280x800</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-dark-Listbox-automatic-empty.png">1280x800-dark-Listbox-automatic-empty.png</a></td>
+</tr>
+<tr>
+  <td>Listbox</td><td>horizontal</td><td>default</td><td>1280x800</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-dark-Listbox-horizontal-default.png">1280x800-dark-Listbox-horizontal-default.png</a></td>
+</tr>
+<tr>
+  <td>Listbox</td><td>horizontal</td><td>disabled</td><td>1280x800</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-dark-Listbox-horizontal-disabled.png">1280x800-dark-Listbox-horizontal-disabled.png</a></td>
+</tr>
+<tr>
+  <td>Listbox</td><td>horizontal</td><td>empty</td><td>1280x800</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-dark-Listbox-horizontal-empty.png">1280x800-dark-Listbox-horizontal-empty.png</a></td>
+</tr>
+<tr>
+  <td>Listbox</td><td>single</td><td>default</td><td>1280x800</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-light-Listbox-single-default.png">1280x800-light-Listbox-single-default.png</a></td>
+</tr>
+<tr>
+  <td>Listbox</td><td>single</td><td>disabled</td><td>1280x800</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-light-Listbox-single-disabled.png">1280x800-light-Listbox-single-disabled.png</a></td>
+</tr>
+<tr>
+  <td>Listbox</td><td>single</td><td>empty</td><td>1280x800</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-light-Listbox-single-empty.png">1280x800-light-Listbox-single-empty.png</a></td>
+</tr>
+<tr>
+  <td>Listbox</td><td>multiple</td><td>default</td><td>1280x800</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-light-Listbox-multiple-default.png">1280x800-light-Listbox-multiple-default.png</a></td>
+</tr>
+<tr>
+  <td>Listbox</td><td>multiple</td><td>disabled</td><td>1280x800</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-light-Listbox-multiple-disabled.png">1280x800-light-Listbox-multiple-disabled.png</a></td>
+</tr>
+<tr>
+  <td>Listbox</td><td>multiple</td><td>empty</td><td>1280x800</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-light-Listbox-multiple-empty.png">1280x800-light-Listbox-multiple-empty.png</a></td>
+</tr>
+<tr>
+  <td>Listbox</td><td>automatic</td><td>default</td><td>1280x800</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-light-Listbox-automatic-default.png">1280x800-light-Listbox-automatic-default.png</a></td>
+</tr>
+<tr>
+  <td>Listbox</td><td>automatic</td><td>disabled</td><td>1280x800</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-light-Listbox-automatic-disabled.png">1280x800-light-Listbox-automatic-disabled.png</a></td>
+</tr>
+<tr>
+  <td>Listbox</td><td>automatic</td><td>empty</td><td>1280x800</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-light-Listbox-automatic-empty.png">1280x800-light-Listbox-automatic-empty.png</a></td>
+</tr>
+<tr>
+  <td>Listbox</td><td>horizontal</td><td>default</td><td>1280x800</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-light-Listbox-horizontal-default.png">1280x800-light-Listbox-horizontal-default.png</a></td>
+</tr>
+<tr>
+  <td>Listbox</td><td>horizontal</td><td>disabled</td><td>1280x800</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-light-Listbox-horizontal-disabled.png">1280x800-light-Listbox-horizontal-disabled.png</a></td>
+</tr>
+<tr>
+  <td>Listbox</td><td>horizontal</td><td>empty</td><td>1280x800</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-light-Listbox-horizontal-empty.png">1280x800-light-Listbox-horizontal-empty.png</a></td>
+</tr>
+<tr>
+  <td>Listbox</td><td>single</td><td>default</td><td>390x844</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-dark-Listbox-single-default.png">390x844-dark-Listbox-single-default.png</a></td>
+</tr>
+<tr>
+  <td>Listbox</td><td>single</td><td>disabled</td><td>390x844</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-dark-Listbox-single-disabled.png">390x844-dark-Listbox-single-disabled.png</a></td>
+</tr>
+<tr>
+  <td>Listbox</td><td>single</td><td>empty</td><td>390x844</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-dark-Listbox-single-empty.png">390x844-dark-Listbox-single-empty.png</a></td>
+</tr>
+<tr>
+  <td>Listbox</td><td>multiple</td><td>default</td><td>390x844</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-dark-Listbox-multiple-default.png">390x844-dark-Listbox-multiple-default.png</a></td>
+</tr>
+<tr>
+  <td>Listbox</td><td>multiple</td><td>disabled</td><td>390x844</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-dark-Listbox-multiple-disabled.png">390x844-dark-Listbox-multiple-disabled.png</a></td>
+</tr>
+<tr>
+  <td>Listbox</td><td>multiple</td><td>empty</td><td>390x844</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-dark-Listbox-multiple-empty.png">390x844-dark-Listbox-multiple-empty.png</a></td>
+</tr>
+<tr>
+  <td>Listbox</td><td>automatic</td><td>default</td><td>390x844</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-dark-Listbox-automatic-default.png">390x844-dark-Listbox-automatic-default.png</a></td>
+</tr>
+<tr>
+  <td>Listbox</td><td>automatic</td><td>disabled</td><td>390x844</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-dark-Listbox-automatic-disabled.png">390x844-dark-Listbox-automatic-disabled.png</a></td>
+</tr>
+<tr>
+  <td>Listbox</td><td>automatic</td><td>empty</td><td>390x844</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-dark-Listbox-automatic-empty.png">390x844-dark-Listbox-automatic-empty.png</a></td>
+</tr>
+<tr>
+  <td>Listbox</td><td>horizontal</td><td>default</td><td>390x844</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-dark-Listbox-horizontal-default.png">390x844-dark-Listbox-horizontal-default.png</a></td>
+</tr>
+<tr>
+  <td>Listbox</td><td>horizontal</td><td>disabled</td><td>390x844</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-dark-Listbox-horizontal-disabled.png">390x844-dark-Listbox-horizontal-disabled.png</a></td>
+</tr>
+<tr>
+  <td>Listbox</td><td>horizontal</td><td>empty</td><td>390x844</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-dark-Listbox-horizontal-empty.png">390x844-dark-Listbox-horizontal-empty.png</a></td>
+</tr>
+<tr>
+  <td>Listbox</td><td>single</td><td>default</td><td>390x844</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-light-Listbox-single-default.png">390x844-light-Listbox-single-default.png</a></td>
+</tr>
+<tr>
+  <td>Listbox</td><td>single</td><td>disabled</td><td>390x844</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-light-Listbox-single-disabled.png">390x844-light-Listbox-single-disabled.png</a></td>
+</tr>
+<tr>
+  <td>Listbox</td><td>single</td><td>empty</td><td>390x844</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-light-Listbox-single-empty.png">390x844-light-Listbox-single-empty.png</a></td>
+</tr>
+<tr>
+  <td>Listbox</td><td>multiple</td><td>default</td><td>390x844</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-light-Listbox-multiple-default.png">390x844-light-Listbox-multiple-default.png</a></td>
+</tr>
+<tr>
+  <td>Listbox</td><td>multiple</td><td>disabled</td><td>390x844</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-light-Listbox-multiple-disabled.png">390x844-light-Listbox-multiple-disabled.png</a></td>
+</tr>
+<tr>
+  <td>Listbox</td><td>multiple</td><td>empty</td><td>390x844</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-light-Listbox-multiple-empty.png">390x844-light-Listbox-multiple-empty.png</a></td>
+</tr>
+<tr>
+  <td>Listbox</td><td>automatic</td><td>default</td><td>390x844</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-light-Listbox-automatic-default.png">390x844-light-Listbox-automatic-default.png</a></td>
+</tr>
+<tr>
+  <td>Listbox</td><td>automatic</td><td>disabled</td><td>390x844</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-light-Listbox-automatic-disabled.png">390x844-light-Listbox-automatic-disabled.png</a></td>
+</tr>
+<tr>
+  <td>Listbox</td><td>automatic</td><td>empty</td><td>390x844</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-light-Listbox-automatic-empty.png">390x844-light-Listbox-automatic-empty.png</a></td>
+</tr>
+<tr>
+  <td>Listbox</td><td>horizontal</td><td>default</td><td>390x844</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-light-Listbox-horizontal-default.png">390x844-light-Listbox-horizontal-default.png</a></td>
+</tr>
+<tr>
+  <td>Listbox</td><td>horizontal</td><td>disabled</td><td>390x844</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-light-Listbox-horizontal-disabled.png">390x844-light-Listbox-horizontal-disabled.png</a></td>
+</tr>
+<tr>
+  <td>Listbox</td><td>horizontal</td><td>empty</td><td>390x844</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-light-Listbox-horizontal-empty.png">390x844-light-Listbox-horizontal-empty.png</a></td>
+</tr></tbody></table>
+</body></html>

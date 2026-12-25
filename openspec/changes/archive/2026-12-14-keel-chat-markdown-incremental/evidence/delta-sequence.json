@@ -1,0 +1,37 @@
+[
+  {
+    "label": "scripted OpenAI-compatible upstream (canonical fixture, 120ms cadence)",
+    "partialFrames": 72,
+    "byType": {
+      "thinking.delta": 4,
+      "assistant.delta": 68
+    },
+    "emptyDeltas": 0,
+    "deltaLen": {
+      "min": 1,
+      "median": 3,
+      "max": 6
+    },
+    "partialsCarrySseId": false,
+    "assistantDeltaSamples": {
+      "first": [
+        "## ",
+        "发布检",
+        "查\n\n",
+        "第一行"
+      ],
+      "last": [
+        ")。"
+      ]
+    },
+    "committedAssistantChars": 203,
+    "firstFrame": {
+      "type": "thinking.delta",
+      "delta": "先检查发布清",
+      "at": "2026-12-09T07:32:16.042402Z"
+    },
+    "note": "Scripted capture only. The single real upstream capture is evidence/real-magpie-sequence.json (redacted); it is not summarised here.",
+    "source": "evidence-mock-frames.sse",
+    "reproduce": "MOCK_DELAY_MS=120 MOCK_CHUNK=3 node evidence/tools/mock-upstream.cjs"
+  }
+]

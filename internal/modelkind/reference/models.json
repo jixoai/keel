@@ -1,0 +1,1052 @@
+{
+  "schemaVersion": 1,
+  "models": [
+    {
+      "modelId": "deepseek-chat",
+      "family": "deepseek-chat",
+      "aliases": [
+        "deepseek-v3",
+        "deepseek-v3-2",
+        "deepseek-v3.2"
+      ],
+      "kind": "text",
+      "confidence": "reference",
+      "source": "DeepSeek public model docs (approximate family-level values)",
+      "capabilities": {
+        "input": [
+          "text"
+        ],
+        "contextWindow": 131072,
+        "maxOutputTokens": 8192,
+        "toolCall": true,
+        "structuredOutput": true
+      }
+    },
+    {
+      "modelId": "deepseek-reasoner",
+      "family": "deepseek-reasoner",
+      "aliases": [
+        "deepseek-r1"
+      ],
+      "kind": "text",
+      "confidence": "reference",
+      "source": "DeepSeek public model docs (approximate family-level values)",
+      "capabilities": {
+        "input": [
+          "text"
+        ],
+        "contextWindow": 131072,
+        "maxOutputTokens": 65536,
+        "toolCall": false,
+        "structuredOutput": false,
+        "reasoning": {
+          "levels": [
+            "low",
+            "medium",
+            "high"
+          ],
+          "default": "medium"
+        }
+      }
+    },
+    {
+      "modelId": "deepseek-v4-flash",
+      "family": "deepseek-v4-flash",
+      "aliases": [
+        "deepseek-v4.1-flash",
+        "deepseek-v4-flash-0731"
+      ],
+      "kind": "text",
+      "confidence": "reference",
+      "source": "Qwen Token Plan model sheet (approximate)",
+      "capabilities": {
+        "input": [
+          "text",
+          "image"
+        ],
+        "contextWindow": 1000000,
+        "maxOutputTokens": 128000,
+        "toolCall": true,
+        "structuredOutput": true,
+        "reasoning": {
+          "levels": [
+            "low",
+            "medium",
+            "high"
+          ],
+          "default": "medium"
+        }
+      }
+    },
+    {
+      "modelId": "deepseek-v4-pro",
+      "family": "deepseek-v4-pro",
+      "aliases": [
+        "deepseek-v4-pro-0813"
+      ],
+      "kind": "text",
+      "confidence": "reference",
+      "source": "Qwen Token Plan model sheet (approximate)",
+      "capabilities": {
+        "input": [
+          "text"
+        ],
+        "contextWindow": 1000000,
+        "maxOutputTokens": 128000,
+        "toolCall": true,
+        "structuredOutput": true,
+        "reasoning": {
+          "levels": [
+            "low",
+            "medium",
+            "high"
+          ],
+          "default": "high"
+        }
+      }
+    },
+    {
+      "modelId": "qwen3-max",
+      "family": "qwen3-max",
+      "kind": "text",
+      "confidence": "reference",
+      "source": "Qwen API platform flagship list (approximate)",
+      "capabilities": {
+        "input": [
+          "text",
+          "image"
+        ],
+        "contextWindow": 262144,
+        "maxOutputTokens": 32768,
+        "toolCall": true,
+        "structuredOutput": true
+      }
+    },
+    {
+      "modelId": "qwen3.7-max",
+      "family": "qwen3-7-max",
+      "aliases": [
+        "qwen3.7-max",
+        "qwen3-7-max"
+      ],
+      "kind": "text",
+      "confidence": "reference",
+      "source": "Qwen Token Plan model sheet (approximate)",
+      "capabilities": {
+        "input": [
+          "text"
+        ],
+        "contextWindow": 1000000,
+        "maxOutputTokens": 128000,
+        "toolCall": true,
+        "structuredOutput": true
+      }
+    },
+    {
+      "modelId": "qwen3.8-max",
+      "family": "qwen3-8-max",
+      "kind": "text",
+      "confidence": "reference",
+      "source": "Qwen Token Plan model sheet (approximate)",
+      "capabilities": {
+        "input": [
+          "text",
+          "image"
+        ],
+        "contextWindow": 1000000,
+        "maxOutputTokens": 128000,
+        "toolCall": true,
+        "structuredOutput": true,
+        "reasoning": {
+          "levels": [
+            "low",
+            "medium",
+            "high"
+          ],
+          "default": "medium"
+        }
+      }
+    },
+    {
+      "modelId": "qwen3.6-plus",
+      "family": "qwen3-6-plus",
+      "kind": "text",
+      "confidence": "reference",
+      "source": "Qwen Token Plan model sheet (approximate)",
+      "capabilities": {
+        "input": [
+          "text",
+          "image",
+          "video"
+        ],
+        "contextWindow": 1000000,
+        "maxOutputTokens": 128000,
+        "toolCall": true,
+        "structuredOutput": true
+      }
+    },
+    {
+      "modelId": "gpt-5",
+      "family": "gpt-5",
+      "aliases": [
+        "openai/gpt-5",
+        "gpt-5.1",
+        "gpt-5.2"
+      ],
+      "kind": "text",
+      "confidence": "reference",
+      "source": "OpenAI model catalog (approximate)",
+      "capabilities": {
+        "input": [
+          "text",
+          "image"
+        ],
+        "contextWindow": 400000,
+        "maxOutputTokens": 128000,
+        "toolCall": true,
+        "structuredOutput": true,
+        "reasoning": {
+          "levels": [
+            "low",
+            "medium",
+            "high"
+          ],
+          "default": "medium"
+        }
+      }
+    },
+    {
+      "modelId": "gpt-4.1",
+      "family": "gpt-4-1",
+      "aliases": [
+        "gpt-4-1"
+      ],
+      "kind": "text",
+      "confidence": "reference",
+      "source": "OpenAI model catalog (approximate)",
+      "capabilities": {
+        "input": [
+          "text",
+          "image"
+        ],
+        "contextWindow": 1047576,
+        "maxOutputTokens": 32768,
+        "toolCall": true,
+        "structuredOutput": true
+      }
+    },
+    {
+      "modelId": "gpt-4.1-mini",
+      "family": "gpt-4-1-mini",
+      "kind": "text",
+      "confidence": "reference",
+      "source": "OpenAI model catalog (approximate)",
+      "capabilities": {
+        "input": [
+          "text",
+          "image"
+        ],
+        "contextWindow": 1047576,
+        "maxOutputTokens": 32768,
+        "toolCall": true,
+        "structuredOutput": true
+      }
+    },
+    {
+      "modelId": "gpt-4.1-nano",
+      "family": "gpt-4-1-nano",
+      "kind": "text",
+      "confidence": "reference",
+      "source": "OpenAI model catalog (approximate)",
+      "capabilities": {
+        "input": [
+          "text",
+          "image"
+        ],
+        "contextWindow": 1047576,
+        "maxOutputTokens": 32768,
+        "toolCall": true,
+        "structuredOutput": true
+      }
+    },
+    {
+      "modelId": "claude-sonnet-4-5",
+      "family": "claude-sonnet-4-5",
+      "aliases": [
+        "claude-sonnet-4-5-latest",
+        "claude-sonnet-4.5",
+        "anthropic/claude-sonnet-4-5"
+      ],
+      "kind": "text",
+      "confidence": "reference",
+      "source": "Anthropic model docs (approximate)",
+      "capabilities": {
+        "input": [
+          "text",
+          "image",
+          "pdf"
+        ],
+        "contextWindow": 200000,
+        "maxOutputTokens": 64000,
+        "toolCall": true,
+        "structuredOutput": true,
+        "reasoning": {
+          "levels": [
+            "low",
+            "medium",
+            "high"
+          ],
+          "default": "medium"
+        }
+      }
+    },
+    {
+      "modelId": "claude-opus-4-5",
+      "family": "claude-opus-4-5",
+      "aliases": [
+        "claude-opus-4-5-latest"
+      ],
+      "kind": "text",
+      "confidence": "reference",
+      "source": "Anthropic model docs (approximate)",
+      "capabilities": {
+        "input": [
+          "text",
+          "image",
+          "pdf"
+        ],
+        "contextWindow": 200000,
+        "maxOutputTokens": 64000,
+        "toolCall": true,
+        "structuredOutput": true,
+        "reasoning": {
+          "levels": [
+            "low",
+            "medium",
+            "high"
+          ],
+          "default": "high"
+        }
+      }
+    },
+    {
+      "modelId": "claude-opus-5-5",
+      "family": "claude-opus-5-5",
+      "kind": "text",
+      "confidence": "reference",
+      "source": "Anthropic model docs (approximate)",
+      "capabilities": {
+        "input": [
+          "text",
+          "image",
+          "pdf"
+        ],
+        "contextWindow": 200000,
+        "maxOutputTokens": 64000,
+        "toolCall": true,
+        "structuredOutput": true,
+        "reasoning": {
+          "levels": [
+            "low",
+            "medium",
+            "high"
+          ],
+          "default": "high"
+        }
+      }
+    },
+    {
+      "modelId": "claude-haiku-4-5",
+      "family": "claude-haiku-4-5",
+      "aliases": [
+        "claude-haiku-4-5-latest"
+      ],
+      "kind": "text",
+      "confidence": "reference",
+      "source": "Anthropic model docs (approximate)",
+      "capabilities": {
+        "input": [
+          "text",
+          "image",
+          "pdf"
+        ],
+        "contextWindow": 200000,
+        "maxOutputTokens": 32000,
+        "toolCall": true,
+        "structuredOutput": true
+      }
+    },
+    {
+      "modelId": "claude-haiku-5-5",
+      "family": "claude-haiku-5-5",
+      "kind": "text",
+      "confidence": "reference",
+      "source": "Anthropic model docs (approximate)",
+      "capabilities": {
+        "input": [
+          "text",
+          "image",
+          "pdf"
+        ],
+        "contextWindow": 200000,
+        "maxOutputTokens": 32000,
+        "toolCall": true,
+        "structuredOutput": true
+      }
+    },
+    {
+      "modelId": "gemini-2.5-pro",
+      "family": "gemini-2-5-pro",
+      "aliases": [
+        "gemini-2.5-pro",
+        "google/gemini-2.5-pro"
+      ],
+      "kind": "text",
+      "confidence": "reference",
+      "source": "Google Gemini model docs (approximate)",
+      "capabilities": {
+        "input": [
+          "text",
+          "image",
+          "video",
+          "pdf"
+        ],
+        "contextWindow": 1048576,
+        "maxOutputTokens": 65536,
+        "toolCall": true,
+        "structuredOutput": true,
+        "reasoning": {
+          "levels": [
+            "low",
+            "medium",
+            "high"
+          ],
+          "default": "medium"
+        }
+      }
+    },
+    {
+      "modelId": "gemini-2.5-flash",
+      "family": "gemini-2-5-flash",
+      "aliases": [
+        "gemini-2.5-flash",
+        "google/gemini-2.5-flash"
+      ],
+      "kind": "text",
+      "confidence": "reference",
+      "source": "Google Gemini model docs (approximate)",
+      "capabilities": {
+        "input": [
+          "text",
+          "image",
+          "video",
+          "audio"
+        ],
+        "contextWindow": 1048576,
+        "maxOutputTokens": 32768,
+        "toolCall": true,
+        "structuredOutput": true
+      }
+    },
+    {
+      "modelId": "qwen-image-3.0-pro",
+      "family": "qwen-image",
+      "kind": "image",
+      "confidence": "reference",
+      "source": "Qwen Token Plan image catalog (approximate)",
+      "capabilities": {
+        "input": [
+          "text",
+          "image"
+        ],
+        "resolutions": [
+          {
+            "width": 1024,
+            "height": 1024
+          },
+          {
+            "width": 1440,
+            "height": 2560
+          },
+          {
+            "width": 2560,
+            "height": 1440
+          }
+        ],
+        "aspectRatios": [
+          "1:1",
+          "3:4",
+          "4:3",
+          "9:16",
+          "16:9"
+        ],
+        "maxImages": 4,
+        "referenceImage": true,
+        "outputFormats": [
+          "png",
+          "jpeg",
+          "webp"
+        ],
+        "seed": true
+      }
+    },
+    {
+      "modelId": "gpt-image-2",
+      "family": "gpt-image-2",
+      "aliases": [
+        "gpt-image-2.5",
+        "openai/gpt-image-2"
+      ],
+      "kind": "image",
+      "confidence": "reference",
+      "source": "OpenAI images docs and Magpie route ids (approximate)",
+      "capabilities": {
+        "input": [
+          "text",
+          "image"
+        ],
+        "resolutions": [
+          {
+            "width": 1024,
+            "height": 1024
+          },
+          {
+            "width": 1536,
+            "height": 1024
+          },
+          {
+            "width": 1024,
+            "height": 1536
+          }
+        ],
+        "aspectRatios": [
+          "1:1",
+          "3:2",
+          "2:3"
+        ],
+        "maxImages": 10,
+        "referenceImage": true,
+        "outputFormats": [
+          "png",
+          "jpeg",
+          "webp"
+        ]
+      }
+    },
+    {
+      "modelId": "gpt-image-1.5",
+      "family": "gpt-image-1-5",
+      "kind": "image",
+      "confidence": "reference",
+      "source": "OpenAI images docs (approximate)",
+      "capabilities": {
+        "input": [
+          "text",
+          "image"
+        ],
+        "resolutions": [
+          {
+            "width": 1024,
+            "height": 1024
+          },
+          {
+            "width": 1536,
+            "height": 1024
+          },
+          {
+            "width": 1024,
+            "height": 1536
+          }
+        ],
+        "aspectRatios": [
+          "1:1",
+          "3:2",
+          "2:3"
+        ],
+        "maxImages": 10,
+        "referenceImage": true,
+        "outputFormats": [
+          "png",
+          "jpeg",
+          "webp"
+        ]
+      }
+    },
+    {
+      "modelId": "gemini-nano-banana-3",
+      "family": "gemini-nano-banana-3",
+      "aliases": [
+        "nano-banana-3",
+        "google/gemini-nano-banana-3"
+      ],
+      "kind": "image",
+      "confidence": "reference",
+      "source": "OpenRouter image catalog (approximate)",
+      "capabilities": {
+        "input": [
+          "text",
+          "image"
+        ],
+        "resolutions": [
+          {
+            "width": 1024,
+            "height": 1024
+          },
+          {
+            "width": 1344,
+            "height": 768
+          }
+        ],
+        "aspectRatios": [
+          "1:1",
+          "16:9",
+          "9:16"
+        ],
+        "referenceImage": true,
+        "outputFormats": [
+          "png"
+        ],
+        "seed": true
+      }
+    },
+    {
+      "modelId": "nano-banana-pro",
+      "family": "nano-banana-pro",
+      "aliases": [
+        "fal-ai/nano-banana-pro"
+      ],
+      "kind": "image",
+      "confidence": "reference",
+      "source": "OpenRouter image catalog (approximate)",
+      "capabilities": {
+        "input": [
+          "text",
+          "image"
+        ],
+        "resolutions": [
+          {
+            "width": 1024,
+            "height": 1024
+          },
+          {
+            "width": 1344,
+            "height": 768
+          }
+        ],
+        "aspectRatios": [
+          "1:1",
+          "16:9",
+          "9:16"
+        ],
+        "referenceImage": true,
+        "outputFormats": [
+          "png"
+        ],
+        "seed": true
+      }
+    },
+    {
+      "modelId": "wan2.7-image-pro",
+      "family": "wan-image",
+      "aliases": [
+        "wan2.7-image"
+      ],
+      "kind": "image",
+      "confidence": "reference",
+      "source": "Qwen Token Plan image catalog (approximate)",
+      "capabilities": {
+        "input": [
+          "text",
+          "image"
+        ],
+        "resolutions": [
+          {
+            "width": 2048,
+            "height": 2048
+          },
+          {
+            "width": 1440,
+            "height": 2560
+          },
+          {
+            "width": 2560,
+            "height": 1440
+          }
+        ],
+        "aspectRatios": [
+          "1:1",
+          "9:16",
+          "16:9"
+        ],
+        "referenceImage": true,
+        "outputFormats": [
+          "png",
+          "jpeg"
+        ]
+      }
+    },
+    {
+      "modelId": "minimax-h3-max",
+      "family": "minimax-h3",
+      "aliases": [
+        "MiniMax-H3-Max",
+        "minimax-h3-max-turbo"
+      ],
+      "kind": "video",
+      "confidence": "reference",
+      "source": "Magpie video route ids and Qwen Token Plan video catalog (approximate)",
+      "capabilities": {
+        "input": [
+          "text",
+          "image"
+        ],
+        "resolutions": [
+          {
+            "width": 854,
+            "height": 480
+          },
+          {
+            "width": 1280,
+            "height": 720
+          },
+          {
+            "width": 1920,
+            "height": 1080
+          }
+        ],
+        "durationsSeconds": {
+          "minSeconds": 5,
+          "maxSeconds": 15
+        },
+        "fps": [
+          24,
+          30
+        ],
+        "referenceImage": true,
+        "firstFrame": true,
+        "audioTrack": true,
+        "outputFormats": [
+          "mp4"
+        ]
+      }
+    },
+    {
+      "modelId": "veo3.1",
+      "family": "veo",
+      "aliases": [
+        "veo-3",
+        "veo-3.1",
+        "google/veo-3"
+      ],
+      "kind": "video",
+      "confidence": "reference",
+      "source": "Google Veo docs and Magpie route ids (approximate)",
+      "capabilities": {
+        "input": [
+          "text",
+          "image"
+        ],
+        "resolutions": [
+          {
+            "width": 1280,
+            "height": 720
+          },
+          {
+            "width": 1920,
+            "height": 1080
+          }
+        ],
+        "durationsSeconds": {
+          "minSeconds": 4,
+          "maxSeconds": 8
+        },
+        "fps": [
+          24
+        ],
+        "referenceImage": true,
+        "firstFrame": true,
+        "lastFrame": true,
+        "audioTrack": true,
+        "outputFormats": [
+          "mp4"
+        ]
+      }
+    },
+    {
+      "modelId": "happyhorse-1.1-t2v",
+      "family": "happyhorse",
+      "aliases": [
+        "happyhorse-1.1-i2v",
+        "happyhorse-1.1-r2v"
+      ],
+      "kind": "video",
+      "confidence": "reference",
+      "source": "Qwen Token Plan video catalog (approximate)",
+      "capabilities": {
+        "input": [
+          "text",
+          "image"
+        ],
+        "resolutions": [
+          {
+            "width": 854,
+            "height": 480
+          },
+          {
+            "width": 1280,
+            "height": 720
+          },
+          {
+            "width": 1920,
+            "height": 1080
+          }
+        ],
+        "durationsSeconds": {
+          "minSeconds": 3,
+          "maxSeconds": 15
+        },
+        "fps": [
+          24,
+          30
+        ],
+        "referenceImage": true,
+        "firstFrame": true,
+        "audioTrack": true,
+        "outputFormats": [
+          "mp4"
+        ]
+      }
+    },
+    {
+      "modelId": "qwen-audio-3.0-realtime-plus",
+      "family": "qwen-audio-3.0-realtime",
+      "kind": "realtime",
+      "confidence": "reference",
+      "source": "Qwen Token Plan audio catalog (approximate)",
+      "capabilities": {
+        "input": [
+          "text",
+          "audio"
+        ],
+        "output": [
+          "text",
+          "audio"
+        ],
+        "sampleRatesHz": [
+          16000,
+          24000
+        ],
+        "channels": 1,
+        "encodings": [
+          "pcm16",
+          "opus"
+        ],
+        "vad": true,
+        "duplex": true,
+        "interruption": true,
+        "textFallback": true
+      }
+    },
+    {
+      "modelId": "qwen-audio-3.0-tts-plus",
+      "family": "qwen-audio-3.0-tts",
+      "aliases": [
+        "qwen3-tts-flash",
+        "qwen-audio-3.0-tts"
+      ],
+      "kind": "tts",
+      "confidence": "reference",
+      "source": "Qwen Token Plan audio catalog (approximate)",
+      "capabilities": {
+        "voices": [
+          "cherry",
+          "ethan",
+          "serena",
+          "chelsie"
+        ],
+        "formats": [
+          "mp3",
+          "wav",
+          "opus"
+        ],
+        "sampleRatesHz": [
+          16000,
+          24000
+        ],
+        "languages": [
+          "zh",
+          "en"
+        ],
+        "streaming": true
+      }
+    },
+    {
+      "modelId": "qwen-audio-3.0-asr-flash",
+      "family": "qwen-audio-3.0-asr",
+      "aliases": [
+        "qwen3-asr-flash",
+        "qwen-audio-3.0-asr"
+      ],
+      "kind": "asr",
+      "confidence": "reference",
+      "source": "Qwen Token Plan audio catalog (approximate)",
+      "capabilities": {
+        "formats": [
+          "wav",
+          "mp3",
+          "ogg",
+          "opus"
+        ],
+        "sampleRatesHz": [
+          16000
+        ],
+        "languages": [
+          "zh",
+          "en"
+        ],
+        "streaming": true,
+        "timestamps": true
+      }
+    },
+    {
+      "modelId": "gpt-4o-transcribe",
+      "family": "gpt-4o-transcribe",
+      "aliases": [
+        "openai/gpt-4o-transcribe"
+      ],
+      "kind": "asr",
+      "confidence": "reference",
+      "source": "OpenAI audio docs (approximate)",
+      "capabilities": {
+        "formats": [
+          "flac",
+          "mp3",
+          "mp4",
+          "mpeg",
+          "oga",
+          "ogg",
+          "wav",
+          "webm"
+        ],
+        "sampleRatesHz": [
+          16000,
+          24000
+        ],
+        "languages": [
+          "en",
+          "zh",
+          "es",
+          "fr",
+          "de",
+          "ja"
+        ],
+        "diarization": true,
+        "timestamps": true
+      }
+    },
+    {
+      "modelId": "whisper-1",
+      "family": "whisper-1",
+      "aliases": [
+        "openai/whisper-1"
+      ],
+      "kind": "asr",
+      "confidence": "reference",
+      "source": "OpenAI audio docs (approximate)",
+      "capabilities": {
+        "formats": [
+          "flac",
+          "mp3",
+          "mp4",
+          "mpeg",
+          "oga",
+          "ogg",
+          "wav",
+          "webm"
+        ],
+        "sampleRatesHz": [
+          16000
+        ],
+        "languages": [
+          "en",
+          "zh",
+          "es",
+          "fr",
+          "de",
+          "ja"
+        ],
+        "timestamps": true
+      }
+    },
+    {
+      "modelId": "text-embedding-3-large",
+      "family": "text-embedding-3-large",
+      "aliases": [
+        "openai/text-embedding-3-large"
+      ],
+      "kind": "embedding",
+      "confidence": "reference",
+      "source": "OpenAI embeddings docs (approximate)",
+      "capabilities": {
+        "input": [
+          "text"
+        ],
+        "dimensions": 3072,
+        "maxInputTokens": 8191
+      }
+    },
+    {
+      "modelId": "text-embedding-3-small",
+      "family": "text-embedding-3-small",
+      "aliases": [
+        "openai/text-embedding-3-small"
+      ],
+      "kind": "embedding",
+      "confidence": "reference",
+      "source": "OpenAI embeddings docs (approximate)",
+      "capabilities": {
+        "input": [
+          "text"
+        ],
+        "dimensions": 1536,
+        "maxInputTokens": 8191
+      }
+    },
+    {
+      "modelId": "cohere-rerank-v3",
+      "family": "rerank-v3",
+      "aliases": [
+        "cohere/rerank-v3",
+        "rerank-english-v3.0",
+        "rerank-multilingual-v3.0"
+      ],
+      "kind": "rerank",
+      "confidence": "reference",
+      "source": "Cohere rerank docs (approximate)",
+      "capabilities": {
+        "input": [
+          "text"
+        ],
+        "maxDocuments": 1000,
+        "maxQueryTokens": 4096,
+        "scores": true
+      }
+    },
+    {
+      "modelId": "deepseek-v3.2-decision",
+      "family": "deepseek-v3-decision",
+      "kind": "decision",
+      "confidence": "reference",
+      "source": "Keel System One decision surface (approximate)",
+      "capabilities": {
+        "input": [
+          "text"
+        ],
+        "maxQuestions": 32,
+        "maxOptions": 16,
+        "allowScores": true,
+        "maxOutputTokens": 4096
+      }
+    }
+  ]
+}

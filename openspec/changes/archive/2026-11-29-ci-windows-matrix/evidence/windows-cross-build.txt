@@ -1,0 +1,12 @@
+# Windows native gofmt/build/vet
+date: 2026-11-29T11:28:27+08:00
+go: go version go1.27.3 windows/amd64
+
+## gofmt -l .
+gofmt-exit=0
+
+## go build ./...
+build-exit=0
+
+## go vet ./...
+vet-exit=0

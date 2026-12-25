@@ -1,0 +1,2 @@
+$ ruby -e "require 'yaml'; YAML.load_file('.github/workflows/release.yml'); puts 'YAML OK'"
+YAML OK

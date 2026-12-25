@@ -1,0 +1,10 @@
+{
+  "w": 1280,
+  "h": 900,
+  "text": "KEEL\n1\nWork\nBoard\nBots\nTeams\nSettings\n会话\n新建\n全部\n我的\n共享给我\n新会话 · 刚刚\n还没有消息\n1000 条消息（压测）\n压测消息 500：检查长会话的滚动位置与…\n刚刚\n发布审批\n是否在 22:00–23:00 窗口发布 Keel 0.1.0…\n刚刚\n发布准备周报\n由 陈墨 共享 · 帮我总结一下这周的发…\n8 分钟前\n部署卡在确认\n等待确认\n预发包已就绪：继续推生产，还是先…\n10 分钟前\n天气面板\n用天气面板看看上海今天的天气。\n11 分钟前\n会议纪要整理\n运行中\n另外，把行动项按负责人分组。\n14 分钟前\n仅压缩记录\n运行中\n上一轮 68 条消息已压缩：只剩摘要…\n20 分钟前\n并行工具检查\n检查 api、worker、web 三个…\n24 分钟前\n重构方案续传\n继续上一轮的重构方案，先做第一步…\n33 分钟前\n生成发布说明\n失败\n调用模型生成发布说明。\n59 分钟前\n并行工具检查\n就绪\nDeepSeek V4.1 Flash · 高\n检查 api、worker、web 三个服务的健康状态。\n复制\n25 分钟前\nKeel\n#1\n思考 · 持续了几秒\n3 个工具，1 个失败\n需要留意\n探索\n3 个 · 1 个失败\nhealth.check\nservice=api · timeoutMs=2000\n2.0s\nhealth.check\nservice=worker · timeoutMs=2000\n2.5s\nhealth.check\nservice=web · timeoutMs=2000\n3.0s\napi 与 worker 正常；web 上游返回 503（已重试 2 次），建议先切到只读降级页。\n复制回答\n重试\n24 分钟前\n完成 · 5.1s · ↑2.2k ↓268\nDeepSeek V4.1 Flash\n​\n说说你想完成什么…\n本会话模型\n会话选择会随之后每条输入发送，不修改租户配置；恢复默认后输入不\n再携带会话选择。\n本会话当前\n未选择 · 使用租户默认\n租户默认\nDeepSeek V4.1 Flash · 高\n只读\n租户默认在设置页的「模型」分区修改；此处只读显示，不会改动配置。\ns2api/deepseek-v4.1-flash · 高\nS2API\nDeepSeek V4.1 Flash\n128K 上下文 · 仅文本输入 · 工具调用 · 思考档 关/低/中/高 · 对话\n输出上限 8,192 · 输入 USD 0.27 · 输出 USD 1.10 / 1M tokens\n思考档\n关\n低\n中\n高\nA6API\nDeepSeek V4.1 Flash\n128K 上下文 · 仅文本输入 · 工具调用 · 思考档 关/低/中/高 · 对话\n输出上限 8,192 · 输入 USD 0.27 · 输出 USD 1.10 / 1M tokens\n思考档\n关\n低\n中\n高\nMagpie\nGroup Free\n128K 上下文 · 仅文本输入 · 工具调用 · 思考档 关/低/中/高 · 对话\n输出上限 8,192 · 免费\n免费\n思考档\n关\n低\n中\n高\n恢复默认",
+  "bodyWidth": 1280,
+  "list": {
+    "width": 807,
+    "height": 679
+  }
+}

@@ -1,0 +1,7 @@
+$ tar --exclude=*.gz --exclude=*.br -czf out.tar.gz .   # bsdtar 3.5.3
+./
+./index.html
+./sub/
+./app.js
+./sub/deep/
+./sub/deep/x.wasm

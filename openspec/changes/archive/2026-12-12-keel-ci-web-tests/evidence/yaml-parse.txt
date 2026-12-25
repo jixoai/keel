@@ -1,0 +1,13 @@
+before jobs: chaos-nightly, citations, image, test, test-windows
+after jobs:  chaos-nightly, citations, image, test, test-windows, web-tests
+existing jobs changed: none
+web-tests matrix: {"shard"=>["a", "b"]}
+web-tests needs: nil
+web-tests timeout-minutes: 40
+web-tests steps:
+  - actions/checkout@v7.0.1
+  - native-shell/setup-nsh@v1
+  - verify the NSH pin
+  - actions/cache@v4
+  - verify the shard manifests
+  - full web/TUI suite (shard ${{ matrix.shard }})

@@ -1,0 +1,706 @@
+{
+  "change": "keel-shell-nav-material",
+  "generatedAt": "2026-12-15T21:15:57.111Z",
+  "head": "1cd432df109d2f1a66c4b5b996ca23715a244206",
+  "dirty": false,
+  "phases": {
+    "before": {
+      "head": "fdb99532c48b30b608603c5c63ce5f71ad8ba88f",
+      "dirty": false,
+      "build": "/tmp/keel-381/before3/Keel",
+      "indexSha256": "737d6d54868730e029cbce7d1e2f7e5e1f873a73008e0d7fa848fb7a2118e91c",
+      "capturedAt": "2026-12-15T21:15:08.032Z"
+    },
+    "after": {
+      "head": "1cd432df109d2f1a66c4b5b996ca23715a244206",
+      "dirty": false,
+      "build": "/tmp/keel-381-fix/after/Keel",
+      "indexSha256": "cc4026f682443036ef4574d377ed0c95c251412c4bd213b87d007a60ba176780",
+      "capturedAt": "2026-12-15T21:15:57.111Z"
+    }
+  },
+  "checks": [
+    {
+      "name": "app is settled with no login overlay dark-1280",
+      "pass": true,
+      "detail": "0 login node(s), 1 workspace shell(s)"
+    },
+    {
+      "name": "rail is the labelled 208px list dark-1280",
+      "pass": true,
+      "detail": "width 208"
+    },
+    {
+      "name": "rail does not cover the session column dark-1280",
+      "pass": true,
+      "detail": "rail right 208, sidebar x 208"
+    },
+    {
+      "name": "top bar does not cover the content dark-1280",
+      "pass": true,
+      "detail": "bar bottom 52, main y 52"
+    },
+    {
+      "name": "workspace header keeps its 52px band dark-1280",
+      "pass": true,
+      "detail": "height 52"
+    },
+    {
+      "name": "rail gradient spans the theme tokens dark-1280",
+      "pass": true,
+      "detail": "top #20261f (expected #20261f, delta 0.11), bottom #161b17 (expected #161b17, delta 0.11); span 11 vs tokens 11"
+    },
+    {
+      "name": "collapsed rail is fully hidden dark-1280",
+      "pass": true,
+      "detail": "0 rail nodes"
+    },
+    {
+      "name": "collapsed layout starts at the window edge dark-1280",
+      "pass": true,
+      "detail": "sidebar x 0, main right 1280"
+    },
+    {
+      "name": "app is settled with no login overlay dark-390",
+      "pass": true,
+      "detail": "0 login node(s), 1 workspace shell(s)"
+    },
+    {
+      "name": "phone bar holds exactly four entries + 更多 dark-390",
+      "pass": true,
+      "detail": "4 tabs, 1 more"
+    },
+    {
+      "name": "phone bar sits inside the viewport dark-390",
+      "pass": true,
+      "detail": "y 775, bottom 844"
+    },
+    {
+      "name": "更多 sheet lists the complete navigation dark-390",
+      "pass": true,
+      "detail": "4 chapter rows + 1 settings row"
+    },
+    {
+      "name": "app is settled with no login overlay light-1280",
+      "pass": true,
+      "detail": "0 login node(s), 1 workspace shell(s)"
+    },
+    {
+      "name": "rail is the labelled 208px list light-1280",
+      "pass": true,
+      "detail": "width 208"
+    },
+    {
+      "name": "rail does not cover the session column light-1280",
+      "pass": true,
+      "detail": "rail right 208, sidebar x 208"
+    },
+    {
+      "name": "top bar does not cover the content light-1280",
+      "pass": true,
+      "detail": "bar bottom 52, main y 52"
+    },
+    {
+      "name": "workspace header keeps its 52px band light-1280",
+      "pass": true,
+      "detail": "height 52"
+    },
+    {
+      "name": "rail gradient spans the theme tokens light-1280",
+      "pass": true,
+      "detail": "top #f5f9f2 (expected #f5f9f2, delta 0.11), bottom #eaf2e7 (expected #eaf2e7, delta 0.11); span 11 vs tokens 11"
+    },
+    {
+      "name": "collapsed rail is fully hidden light-1280",
+      "pass": true,
+      "detail": "0 rail nodes"
+    },
+    {
+      "name": "collapsed layout starts at the window edge light-1280",
+      "pass": true,
+      "detail": "sidebar x 0, main right 1280"
+    },
+    {
+      "name": "app is settled with no login overlay light-390",
+      "pass": true,
+      "detail": "0 login node(s), 1 workspace shell(s)"
+    },
+    {
+      "name": "phone bar holds exactly four entries + 更多 light-390",
+      "pass": true,
+      "detail": "4 tabs, 1 more"
+    },
+    {
+      "name": "phone bar sits inside the viewport light-390",
+      "pass": true,
+      "detail": "y 775, bottom 844"
+    },
+    {
+      "name": "更多 sheet lists the complete navigation light-390",
+      "pass": true,
+      "detail": "4 chapter rows + 1 settings row"
+    },
+    {
+      "name": "material does not move the topbar band dark 1280",
+      "pass": true,
+      "detail": "before y/height 0/52, after 0/52"
+    },
+    {
+      "name": "material does not move the topbar band dark 390",
+      "pass": true,
+      "detail": "before y/height 0/52, after 0/52"
+    },
+    {
+      "name": "material does not move the topbar band light 1280",
+      "pass": true,
+      "detail": "before y/height 0/52, after 0/52"
+    },
+    {
+      "name": "material does not move the topbar band light 390",
+      "pass": true,
+      "detail": "before y/height 0/52, after 0/52"
+    },
+    {
+      "name": "material does not move the header band dark 1280",
+      "pass": true,
+      "detail": "before y/height 52/52, after 52/52"
+    },
+    {
+      "name": "material does not move the header band light 1280",
+      "pass": true,
+      "detail": "before y/height 52/52, after 52/52"
+    },
+    {
+      "name": "material does not move the tabbar band dark 390",
+      "pass": true,
+      "detail": "before y/height 775/69, after 775/69"
+    },
+    {
+      "name": "material does not move the tabbar band light 390",
+      "pass": true,
+      "detail": "before y/height 775/69, after 775/69"
+    }
+  ],
+  "shots": [
+    {
+      "file": "screens/before/dark-1280-expanded.png",
+      "theme": "dark",
+      "width": 1280,
+      "name": "expanded"
+    },
+    {
+      "file": "screens/before/dark-390-bar.png",
+      "theme": "dark",
+      "width": 390,
+      "name": "bar"
+    },
+    {
+      "file": "screens/before/light-1280-expanded.png",
+      "theme": "light",
+      "width": 1280,
+      "name": "expanded"
+    },
+    {
+      "file": "screens/before/light-390-bar.png",
+      "theme": "light",
+      "width": 390,
+      "name": "bar"
+    },
+    {
+      "file": "screens/after/dark-1280-expanded.png",
+      "theme": "dark",
+      "width": 1280,
+      "name": "expanded"
+    },
+    {
+      "file": "screens/after/dark-1280-collapsed.png",
+      "theme": "dark",
+      "width": 1280,
+      "name": "collapsed"
+    },
+    {
+      "file": "screens/after/dark-390-bar.png",
+      "theme": "dark",
+      "width": 390,
+      "name": "bar"
+    },
+    {
+      "file": "screens/after/dark-390-more-sheet.png",
+      "theme": "dark",
+      "width": 390,
+      "name": "more-sheet"
+    },
+    {
+      "file": "screens/after/light-1280-expanded.png",
+      "theme": "light",
+      "width": 1280,
+      "name": "expanded"
+    },
+    {
+      "file": "screens/after/light-1280-collapsed.png",
+      "theme": "light",
+      "width": 1280,
+      "name": "collapsed"
+    },
+    {
+      "file": "screens/after/light-390-bar.png",
+      "theme": "light",
+      "width": 390,
+      "name": "bar"
+    },
+    {
+      "file": "screens/after/light-390-more-sheet.png",
+      "theme": "light",
+      "width": 390,
+      "name": "more-sheet"
+    }
+  ],
+  "contrast": [
+    {
+      "phase": "after",
+      "theme": "dark",
+      "width": 1280,
+      "surface": "rail",
+      "role": "foreground",
+      "ink": "#e7ece7",
+      "from": "#20261f",
+      "to": "#161b17",
+      "fromRatio": 12.92,
+      "toRatio": 14.59,
+      "minRatio": 12.92,
+      "material": "linear-gradient(rgb(32, 38, 31) 0%, rgb(22, 27, 23) 100%)"
+    },
+    {
+      "phase": "after",
+      "theme": "dark",
+      "width": 1280,
+      "surface": "rail",
+      "role": "muted",
+      "ink": "#c2ccc4",
+      "from": "#20261f",
+      "to": "#161b17",
+      "fromRatio": 9.37,
+      "toRatio": 10.58,
+      "minRatio": 9.37,
+      "material": "linear-gradient(rgb(32, 38, 31) 0%, rgb(22, 27, 23) 100%)"
+    },
+    {
+      "phase": "after",
+      "theme": "dark",
+      "width": 1280,
+      "surface": "topbar",
+      "role": "foreground",
+      "ink": "#e7ece7",
+      "from": "#20261f",
+      "to": "#161b17",
+      "fromRatio": 12.92,
+      "toRatio": 14.59,
+      "minRatio": 12.92,
+      "material": "linear-gradient(rgb(32, 38, 31) 0%, rgb(22, 27, 23) 100%)"
+    },
+    {
+      "phase": "after",
+      "theme": "light",
+      "width": 1280,
+      "surface": "rail",
+      "role": "foreground",
+      "ink": "#242b27",
+      "from": "#f5f9f2",
+      "to": "#eaf2e7",
+      "fromRatio": 13.6,
+      "toRatio": 12.66,
+      "minRatio": 12.66,
+      "material": "linear-gradient(rgb(245, 249, 242) 0%, rgb(234, 242, 231) 100%)"
+    },
+    {
+      "phase": "after",
+      "theme": "light",
+      "width": 1280,
+      "surface": "rail",
+      "role": "muted",
+      "ink": "#333a35",
+      "from": "#f5f9f2",
+      "to": "#eaf2e7",
+      "fromRatio": 10.97,
+      "toRatio": 10.21,
+      "minRatio": 10.21,
+      "material": "linear-gradient(rgb(245, 249, 242) 0%, rgb(234, 242, 231) 100%)"
+    },
+    {
+      "phase": "after",
+      "theme": "light",
+      "width": 1280,
+      "surface": "topbar",
+      "role": "foreground",
+      "ink": "#242b27",
+      "from": "#f5f9f2",
+      "to": "#eaf2e7",
+      "fromRatio": 13.6,
+      "toRatio": 12.66,
+      "minRatio": 12.66,
+      "material": "linear-gradient(rgb(245, 249, 242) 0%, rgb(234, 242, 231) 100%)"
+    }
+  ],
+  "railGradient": [
+    {
+      "phase": "after",
+      "theme": "dark",
+      "width": 1280,
+      "surface": "rail",
+      "topY": 17,
+      "bottomY": 1679,
+      "top": "#20261f",
+      "bottom": "#161b17",
+      "expectedTop": "#20261f",
+      "expectedBottom": "#161b17",
+      "topDelta": 0.11,
+      "bottomDelta": 0.11,
+      "span": 11,
+      "tokenSpan": 11
+    },
+    {
+      "phase": "after",
+      "theme": "light",
+      "width": 1280,
+      "surface": "rail",
+      "topY": 17,
+      "bottomY": 1679,
+      "top": "#f5f9f2",
+      "bottom": "#eaf2e7",
+      "expectedTop": "#f5f9f2",
+      "expectedBottom": "#eaf2e7",
+      "topDelta": 0.11,
+      "bottomDelta": 0.11,
+      "span": 11,
+      "tokenSpan": 11
+    }
+  ],
+  "geometry": [
+    {
+      "phase": "before",
+      "theme": "dark",
+      "viewport": 1280,
+      "surface": "topbar",
+      "x": 0,
+      "y": 0,
+      "width": 1280,
+      "height": 52
+    },
+    {
+      "phase": "before",
+      "theme": "dark",
+      "viewport": 1280,
+      "surface": "rail",
+      "x": 0,
+      "y": 52,
+      "width": 80,
+      "height": 848
+    },
+    {
+      "phase": "before",
+      "theme": "dark",
+      "viewport": 1280,
+      "surface": "sidebar",
+      "x": 80,
+      "y": 52,
+      "width": 296,
+      "height": 848
+    },
+    {
+      "phase": "before",
+      "theme": "dark",
+      "viewport": 1280,
+      "surface": "main",
+      "x": 377,
+      "y": 52,
+      "width": 903,
+      "height": 848
+    },
+    {
+      "phase": "before",
+      "theme": "dark",
+      "viewport": 1280,
+      "surface": "header",
+      "x": 377,
+      "y": 52,
+      "width": 903,
+      "height": 52
+    },
+    {
+      "phase": "before",
+      "theme": "dark",
+      "viewport": 390,
+      "surface": "topbar",
+      "x": 0,
+      "y": 0,
+      "width": 390,
+      "height": 52
+    },
+    {
+      "phase": "before",
+      "theme": "dark",
+      "viewport": 390,
+      "surface": "tabbar",
+      "x": 0,
+      "y": 775,
+      "width": 390,
+      "height": 69
+    },
+    {
+      "phase": "before",
+      "theme": "light",
+      "viewport": 1280,
+      "surface": "topbar",
+      "x": 0,
+      "y": 0,
+      "width": 1280,
+      "height": 52
+    },
+    {
+      "phase": "before",
+      "theme": "light",
+      "viewport": 1280,
+      "surface": "rail",
+      "x": 0,
+      "y": 52,
+      "width": 80,
+      "height": 848
+    },
+    {
+      "phase": "before",
+      "theme": "light",
+      "viewport": 1280,
+      "surface": "sidebar",
+      "x": 80,
+      "y": 52,
+      "width": 296,
+      "height": 848
+    },
+    {
+      "phase": "before",
+      "theme": "light",
+      "viewport": 1280,
+      "surface": "main",
+      "x": 377,
+      "y": 52,
+      "width": 903,
+      "height": 848
+    },
+    {
+      "phase": "before",
+      "theme": "light",
+      "viewport": 1280,
+      "surface": "header",
+      "x": 377,
+      "y": 52,
+      "width": 903,
+      "height": 52
+    },
+    {
+      "phase": "before",
+      "theme": "light",
+      "viewport": 390,
+      "surface": "topbar",
+      "x": 0,
+      "y": 0,
+      "width": 390,
+      "height": 52
+    },
+    {
+      "phase": "before",
+      "theme": "light",
+      "viewport": 390,
+      "surface": "tabbar",
+      "x": 0,
+      "y": 775,
+      "width": 390,
+      "height": 69
+    },
+    {
+      "phase": "after",
+      "theme": "dark",
+      "viewport": 1280,
+      "surface": "topbar",
+      "x": 0,
+      "y": 0,
+      "width": 1280,
+      "height": 52
+    },
+    {
+      "phase": "after",
+      "theme": "dark",
+      "viewport": 1280,
+      "surface": "rail",
+      "x": 0,
+      "y": 52,
+      "width": 208,
+      "height": 848
+    },
+    {
+      "phase": "after",
+      "theme": "dark",
+      "viewport": 1280,
+      "surface": "sidebar",
+      "x": 208,
+      "y": 52,
+      "width": 296,
+      "height": 848
+    },
+    {
+      "phase": "after",
+      "theme": "dark",
+      "viewport": 1280,
+      "surface": "main",
+      "x": 505,
+      "y": 52,
+      "width": 775,
+      "height": 848
+    },
+    {
+      "phase": "after",
+      "theme": "dark",
+      "viewport": 1280,
+      "surface": "header",
+      "x": 505,
+      "y": 52,
+      "width": 775,
+      "height": 52
+    },
+    {
+      "phase": "after",
+      "theme": "dark",
+      "viewport": 1280,
+      "surface": "sidebar-collapsed",
+      "x": 0,
+      "y": 52,
+      "width": 296,
+      "height": 848
+    },
+    {
+      "phase": "after",
+      "theme": "dark",
+      "viewport": 1280,
+      "surface": "main-collapsed",
+      "x": 297,
+      "y": 52,
+      "width": 983,
+      "height": 848
+    },
+    {
+      "phase": "after",
+      "theme": "dark",
+      "viewport": 390,
+      "surface": "topbar",
+      "x": 0,
+      "y": 0,
+      "width": 390,
+      "height": 52
+    },
+    {
+      "phase": "after",
+      "theme": "dark",
+      "viewport": 390,
+      "surface": "tabbar",
+      "x": 0,
+      "y": 775,
+      "width": 390,
+      "height": 69
+    },
+    {
+      "phase": "after",
+      "theme": "light",
+      "viewport": 1280,
+      "surface": "topbar",
+      "x": 0,
+      "y": 0,
+      "width": 1280,
+      "height": 52
+    },
+    {
+      "phase": "after",
+      "theme": "light",
+      "viewport": 1280,
+      "surface": "rail",
+      "x": 0,
+      "y": 52,
+      "width": 208,
+      "height": 848
+    },
+    {
+      "phase": "after",
+      "theme": "light",
+      "viewport": 1280,
+      "surface": "sidebar",
+      "x": 208,
+      "y": 52,
+      "width": 296,
+      "height": 848
+    },
+    {
+      "phase": "after",
+      "theme": "light",
+      "viewport": 1280,
+      "surface": "main",
+      "x": 505,
+      "y": 52,
+      "width": 775,
+      "height": 848
+    },
+    {
+      "phase": "after",
+      "theme": "light",
+      "viewport": 1280,
+      "surface": "header",
+      "x": 505,
+      "y": 52,
+      "width": 775,
+      "height": 52
+    },
+    {
+      "phase": "after",
+      "theme": "light",
+      "viewport": 1280,
+      "surface": "sidebar-collapsed",
+      "x": 0,
+      "y": 52,
+      "width": 296,
+      "height": 848
+    },
+    {
+      "phase": "after",
+      "theme": "light",
+      "viewport": 1280,
+      "surface": "main-collapsed",
+      "x": 297,
+      "y": 52,
+      "width": 983,
+      "height": 848
+    },
+    {
+      "phase": "after",
+      "theme": "light",
+      "viewport": 390,
+      "surface": "topbar",
+      "x": 0,
+      "y": 0,
+      "width": 390,
+      "height": 52
+    },
+    {
+      "phase": "after",
+      "theme": "light",
+      "viewport": 390,
+      "surface": "tabbar",
+      "x": 0,
+      "y": 775,
+      "width": 390,
+      "height": 69
+    }
+  ],
+  "nativeNote": "macOS 27.2.1 (AppKit dev host), captured over a bright backdrop window. Measured pixels: the primary list/rail is flat rgb(47, 49, 47) across its area; no bright band crosses the rail. The session column is a native ResizablePanel that nsh 0.9.0 draws with its own opaque surface, so it carries the material tint but cannot sample the window material; the primary list and top bar request the system material. Windows Mica and the Linux gradient are code-path-only; the Web gradient is captured in headless Chrome.",
+  "nativeShots": [
+    "screens/native/macos-27.2-liquid-glass-rail.png",
+    "screens/native/macos-27.2-liquid-glass-window.png"
+  ],
+  "baselineBundle": "737d6d54868730e029cbce7d1e2f7e5e1f873a73008e0d7fa848fb7a2118e91c"
+}

@@ -1,0 +1,25 @@
+# Gates (2026-12-11T05:40Z, contract-alignment commit on task/keel-model-taxonomy)
+
+## gofmt -l internal cmd
+(empty)
+
+## go vet ./...
+exit=0
+
+## openspec validate keel-model-taxonomy --strict
+Change 'keel-model-taxonomy' is valid
+exit=0
+
+## node site/scripts/check-citations.mjs
+citations checked: 1492
+CITATIONS OK (1492)
+
+## go test -race -p 1 -count=1 ./internal/modelkind ./internal/harnessapi ./internal/accessgate ./internal/architecture
+ok  	github.com/jixoai/keel/internal/modelkind	2.213s
+ok  	github.com/jixoai/keel/internal/harnessapi	22.326s
+ok  	github.com/jixoai/keel/internal/accessgate	1.538s
+ok  	github.com/jixoai/keel/internal/architecture	19.331s
+exit=0
+
+## go test -p 1 -count=1 ./internal/... ./cmd/...
+ok-packages: 109, exit=0

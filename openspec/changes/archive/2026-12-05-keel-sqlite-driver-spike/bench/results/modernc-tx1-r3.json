@@ -1,0 +1,44 @@
+{
+  "driver": "modernc.org/sqlite v1.63.0",
+  "mode": "tx",
+  "workers": 64,
+  "inserts_per_worker": 500,
+  "batch": 1,
+  "total_insert_attempts": 32000,
+  "duration_ms": 5163.918,
+  "throughput_inserts_per_sec": 6196.457706279226,
+  "throughput_transactions_per_sec": 6196.845009092294,
+  "successes": 31998,
+  "failures": 2,
+  "busy_errors": 2,
+  "locked_errors": 0,
+  "error_counts": {
+    "SQLITE_5/5": 2
+  },
+  "first_error": "database is locked (5) (SQLITE_BUSY)",
+  "latency": {
+    "count": 32000,
+    "mean_us": 4728.1343125,
+    "p50_us": 48,
+    "p95_us": 96,
+    "p99_us": 249,
+    "max_us": 5051069
+  },
+  "memory": {
+    "rss_before_bytes": 42565632,
+    "rss_after_bytes": 59146240,
+    "rss_peak_bytes": 59047936,
+    "go_heap_before_bytes": 2045648,
+    "go_heap_after_bytes": 3009672,
+    "go_sys_after_bytes": 22825224
+  },
+  "db_path": "/var/folders/tn/y_b12zxs2dldn8thmfnpy9c80000gp/T/keel-sqlite-bench-2187829441/bench.db",
+  "db_bytes": 11137024,
+  "wal_bytes": 4284832,
+  "driver_stats": {
+    "note": "modernc exposes no exported SQLite heap gauge; process RSS and Go heap cover it"
+  },
+  "started_at": "2026-12-04T12:17:00Z",
+  "go_version": "go1.27.4",
+  "platform": "darwin/arm64"
+}

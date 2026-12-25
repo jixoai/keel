@@ -1,0 +1,7 @@
+fake-provider: listening on http://127.0.0.1:13792
+fake-provider: "GET /v1/models HTTP/1.1" 200 -
+fake-provider: GET /v1/models -> 200 (2 models)
+fake-provider: "GET /v1/models HTTP/1.1" 200 -
+fake-provider: GET /v1/models -> 200 (2 models)
+fake-provider: "GET /v1/models HTTP/1.1" 200 -
+fake-provider: GET /v1/models -> 200 (2 models)

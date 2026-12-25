@@ -1,0 +1,1 @@
+{"code":"invalid_request","error":"avatar.fileId (invalid_avatar_value): fileId is only valid for an image avatar","fields":[{"field":"avatar.fileId","code":"invalid_avatar_value","message":"fileId is only valid for an image avatar"}]}

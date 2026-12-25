@@ -1,0 +1,8 @@
+$ KEEL_AGENT_URL=http://127.0.0.1:13750 nsh test --target macos src/screens/native-shell.test.tsx
+✓ src/screens/native-shell.test.tsx › native-only（KEEL_AGENT_URL + --target macos） › 原生壳冒烟：启动契约命中，自动以本机管理员进入且无退出控件 (4.1s)
+○ src/screens/native-shell.test.tsx › Web 回退（TUI/headless 非原生宿主） › 保持登录门，不渲染设置卡 skipped
+✓ 2 tests: 1 passed, 0 failed, 1 skipped (4.8s)
+
+$ KEEL_AGENT_URL=http://127.0.0.1:13750 nsh test --target macos src/screens/native-settings.test.tsx
+✓ src/screens/native-settings.test.tsx › native-only（KEEL_AGENT_URL + --target macos） › 原生设置页：本机管理员没有退出/切换账号 (4.4s)
+✓ 1 test: 1 passed, 0 failed (4.6s)

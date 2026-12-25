@@ -1,0 +1,44 @@
+{
+  "name": "claimed-then-restart-does-not-repush",
+  "passed": true,
+  "assertions": [
+    {
+      "label": "the producer claimed the push",
+      "ok": true,
+      "detail": "claimed=true"
+    },
+    {
+      "label": "the producer never reached the push service",
+      "ok": true,
+      "detail": "requests=0"
+    },
+    {
+      "label": "the successor never called the pusher",
+      "ok": true,
+      "detail": "requests=0"
+    },
+    {
+      "label": "the successor records push_result_unknown",
+      "ok": true,
+      "detail": "gap=push_result_unknown degraded=true"
+    },
+    {
+      "label": "the successor records a degraded status",
+      "ok": true,
+      "detail": "status=degraded"
+    },
+    {
+      "label": "the derived delivery summary reports degraded/unknown",
+      "ok": true,
+      "detail": "status=degraded gap=push_result_unknown"
+    }
+  ],
+  "extra": {
+    "delivery": {
+      "gap": "push_result_unknown",
+      "status": "degraded"
+    },
+    "notificationId": "1f46f7c4-3d43-54d4-bb7e-532697d31e05",
+    "targets": {}
+  }
+}

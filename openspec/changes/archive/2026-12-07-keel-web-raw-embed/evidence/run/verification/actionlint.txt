@@ -1,0 +1,8 @@
+$ actionlint .github/workflows/release.yml
+.github/workflows/release.yml:435:9: shellcheck reported issue in this script: SC2010:warning:3:12: Don't use ls | grep. Use a glob or a for loop with a condition to allow non-alphanumeric filenames [shellcheck]
+    |
+435 |         run: |
+    |         ^~~~
+exit=1
+
+note: the SC2010 warning is pre-existing in the checksums step; `git show HEAD:.github/workflows/release.yml` reports the same warning and ci.yml has its own pre-existing SC2034. No new actionlint finding from this change.

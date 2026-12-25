@@ -1,0 +1,101 @@
+# S3 B0.1 — as-is consumer lint baseline and advisory record
+
+Executed in the B0 worktree on `origin/main` `82616bbc` (2026-12-20), with the
+then-pinned `third_party/nsh-solid-glass` at **`sg-v1.8.1`** (`312ad02`). The
+upstream script is `third_party/nsh-solid-glass/scripts/lint-solid-glass.mjs`
+(unchanged between `sg-v1.7.0` and `sg-v1.8.1`; also unchanged through pinned
+`sg-v1.10.0`/`sg-v1.10.1`/`sg-v1.11.1`/`sg-v2.0.0`/`sg-v2.1.0`/`sg-v2.1.1`/
+`sg-v2.2.0`/`sg-v2.3.0`/`sg-v2.4.0`/`sg-v2.4.1`/`sg-v2.4.2`/`sg-v2.9.1`/`sg-v2.9.3`, verified `git diff sg-v2.1.0 sg-v2.1.1 -- scripts/lint-solid-glass.mjs`,
+`git diff sg-v2.1.1 sg-v2.2.0 -- scripts/lint-solid-glass.mjs`,
+`git diff sg-v2.2.0 sg-v2.3.0 -- scripts/lint-solid-glass.mjs`,
+`git diff sg-v2.3.0 sg-v2.4.0 -- scripts/lint-solid-glass.mjs`,
+`git diff sg-v2.4.0 sg-v2.4.1 -- scripts/lint-solid-glass.mjs` and
+`git diff sg-v2.4.1 sg-v2.4.2 -- scripts/lint-solid-glass.mjs`,
+`git diff sg-v2.4.2 sg-v2.9.1 -- scripts/lint-solid-glass.mjs` and
+`git diff sg-v2.9.1 sg-v2.9.3 -- scripts/lint-solid-glass.mjs` are all
+empty). The current pin is `sg-v2.9.3` (`4ae05404…`, patch stack on
+`sg-v2.9.1`: `sg-v2.9.2` field/OTP cell contrast gate script/docs-only and
+`sg-v2.9.3` Submenu keyboard verification test/docs-only; no new barrel
+export, no public API; theme sha unchanged; runtime nsh 0.11.0);
+the baseline numbers below remain the B0 snapshot. On the sg-v2.1.0 tree the
+counts were `clean — 81 consumer files` under `web/src/ui/kit` and `clean —
+433 consumer files` under `web`; the `sg-v2.1.1` bump worktree already
+reported `434` under `web` (the extra file is
+`web/src/screens/command-palette-states.harness.tsx`, added in B4 `889b6321`,
+not an sg change), and on the current `sg-v2.9.3` bump tree the lint script is
+identical with `clean — 78 consumer files` (kit) and `clean — 443 consumer
+files` (web).
+
+## Commands and observed results
+
+| Command | Observed | Meaning |
+|---|---|---|
+| `node third_party/nsh-solid-glass/scripts/lint-solid-glass.mjs --self-test` | PASS — 7 checks passed (`raw Select flagged`, `raw Combobox flagged`, `raw Select in multi-line import flagged`, Solid Glass Select fine, nsh/base non-select fine, opt-out honoured, commented import ignored) | the rule fires and honours the documented opt-out |
+| `node third_party/nsh-solid-glass/scripts/lint-solid-glass.mjs --root web/src/ui/kit` | exit 0 — at B0 start (base `82616bbc`): `clean — 79 consumer files`; on the B0 branch head: `clean — 83 consumer files` (the 4 added B0 files counted by the walker: 2 harnesses, 1 test helper, 1 contract data module; test files are skipped) | **not a true clean**: the 2 expected hits are suppressed by S2-A's file-level opt-out comments (see below) |
+| `node third_party/nsh-solid-glass/scripts/lint-solid-glass.mjs --root web` | exit 0 — base `82616bbc`: `clean — 425 consumer files`; B0 branch head: `clean — 429 consumer files` | **not a true clean**: same 2 kit opt-outs + the open-intelligent `menus.tsx` opt-out |
+
+`--root` takes one root, so the three invocations are separate commands.
+`--root web` includes the kit, `web/src/open-intelligent/**` and the product
+screens.
+
+## Raw hits without the S2-A opt-outs
+
+S2-A (`f41775ca`, `feat(sg): S2-A NativeShell chrome and window`) added a
+whole-file opt-out comment to the three files that import raw `nsh/base`
+`Select` / `Combobox`:
+
+- `web/src/ui/kit/components/select.tsx:1` —
+  `// solid-glass-lint-ignore standard-select — the UI Kit wrapper owns the trigger, ...`
+  → raw import at `select.tsx:32` (`Select as NativeSelect`)
+- `web/src/ui/kit/components/combobox.tsx:1` — same comment shape →
+  raw import at `combobox.tsx:33` (`Combobox as NativeCombobox`)
+- `web/src/open-intelligent/ui/menus.tsx:1` — same comment shape →
+  raw import block starts at `menus.tsx:8` with both `Select` and `Combobox`
+  (2 hits)
+
+`lintSource` skips a whole file when `/solid-glass-lint-ignore\s+standard-select/`
+matches anywhere in the text, so the script has no line-scoped opt-out and the
+three files scan clean as a unit. Removing those comment blocks (mentally) yields
+exactly **4 raw hits**: `select.tsx:32`, `combobox.tsx:33`, `menus.tsx:8` ×2.
+The planning text's `select.tsx:30` / `combobox.tsx:31` were the pre-S2-A lines;
+the two comment lines S2-A added shift the imports by 2.
+
+## B0 disposition: advisory / allowlisted until B2
+
+- **B0 (this PR):** the consumer lint is **advisory** and records the raw
+  baseline above. It is **not** a green gate in B0: the current green output
+  rests on S2-A's file-level opt-outs, not on the hits being gone.
+- **B2 (forms) exit gate:** after `select` and `combobox` migrate to pinned sg
+  exports, **remove the two kit opt-out comments** (`select.tsx`,
+  `combobox.tsx`) and make
+  `node third_party/nsh-solid-glass/scripts/lint-solid-glass.mjs --root web/src/ui/kit`
+  pass with no file-level opt-out (the first mandatory clean, kit-scoped run).
+  `--root web` then shows only the 2 recorded `open-intelligent/ui/menus.tsx`
+  hits (2 import names in one file).
+- **open-intelligent follow-up (X.4):** `web/src/open-intelligent/**` is the
+  separately vendored `open-intelligent-nsh` layer, not S3 kit scope; its 2
+  raw hits stay recorded until that follow-up decides re-vendor vs replace.
+  Never claim full `--root web` clean before then.
+- **B1/B3/B4** do not add raw Select/Combobox imports; their batches keep the
+  same baseline (kit opt-out comments remain until B2 removes them).
+
+## Gate-command note for `scripts/kit-gate.sh` / CI
+
+The consumer lint is not wired into `scripts/kit-gate.sh` or `ci.yml`; it is a
+documented per-batch command (design §7.4). B0 records this baseline and the
+B2 exit-gate requirement; wiring the kit-scoped clean into CI is a B2/owner
+follow-up (the script lives in the pinned submodule and is invoked at explicit
+batch check time). The two B0 guards (`kit-disposition`, `sg-no-style-override`)
+are wired into `kit-gate.sh` and CI (review fix); this consumer lint remains
+the separately scoped advisory baseline above.
+
+## B2 outcome (2026-12-21)
+
+- `select.tsx` opt-out removed and migrated; `combobox.tsx` opt-out remains as
+  the single WAITING exception on upstream `jixoai/nsh-solid-glass#115`. The
+  kit-root command (`--root web/src/ui/kit`) reports `clean — 83 consumer
+  files` because only `combobox.tsx` still carries a whole-file opt-out (the
+  single waiting exception); `--root web` reports `clean — 431 consumer files`
+  because its only remaining opt-out is the recorded open-intelligent
+  `menus.tsx` (2 raw hits). Neither command claims the masked hits are gone;
+  only `select.tsx` actually removed its opt-out.

@@ -1,0 +1,20 @@
+{
+  "name": "keel-site",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.10.0",
+  "scripts": {
+    "dev": "vitepress dev",
+    "build": "node scripts/build.mjs",
+    "preview": "vitepress preview --port 13751",
+    "parity": "node scripts/parity.mjs",
+    "citations": "node scripts/check-citations.mjs",
+    "citations:update": "node scripts/check-citations.mjs --update",
+    "purity": "node scripts/check-en-cjk.mjs",
+    "purity:source": "node scripts/check-en-cjk.mjs --source",
+    "test": "node --test scripts/"
+  },
+  "devDependencies": {
+    "vitepress": "^1.6.4"
+  }
+}

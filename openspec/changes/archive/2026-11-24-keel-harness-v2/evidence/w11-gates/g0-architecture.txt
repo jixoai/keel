@@ -1,0 +1,34 @@
+=== RUN   TestBotteamStaysPure
+--- PASS: TestBotteamStaysPure (0.10s)
+=== RUN   TestStoreDoesNotImportBotteam
+--- PASS: TestStoreDoesNotImportBotteam (0.08s)
+=== RUN   TestBotteamGuardedPackagesResolve
+--- PASS: TestBotteamGuardedPackagesResolve (0.03s)
+=== RUN   TestKernelDoesNotImportProductLayers
+--- PASS: TestKernelDoesNotImportProductLayers (0.04s)
+=== RUN   TestModelConfigStaysIndependent
+--- PASS: TestModelConfigStaysIndependent (0.02s)
+=== RUN   TestProductLayersCompileOnTopOfTheKernel
+--- PASS: TestProductLayersCompileOnTopOfTheKernel (0.16s)
+=== RUN   TestSkillPackagesDoNotExecuteScripts
+--- PASS: TestSkillPackagesDoNotExecuteScripts (0.03s)
+=== RUN   TestMCPHostDoesNotImportProductSSE
+--- PASS: TestMCPHostDoesNotImportProductSSE (0.12s)
+=== RUN   TestMCPClientDoesNotImportHostDispatcher
+--- PASS: TestMCPClientDoesNotImportHostDispatcher (0.09s)
+=== RUN   TestKernelDoesNotImportV2Layers
+--- PASS: TestKernelDoesNotImportV2Layers (0.49s)
+=== RUN   TestServiceLayerDoesNotImportHarness
+--- PASS: TestServiceLayerDoesNotImportHarness (0.19s)
+=== RUN   TestHarnessDoesNotImportCommands
+--- PASS: TestHarnessDoesNotImportCommands (1.47s)
+=== RUN   TestProviderLayerDoesNotImportHarness
+--- PASS: TestProviderLayerDoesNotImportHarness (0.08s)
+=== RUN   TestAssemblyPlaneStaysIndependent
+--- PASS: TestAssemblyPlaneStaysIndependent (0.07s)
+=== RUN   TestNoGoPackageImportsTheUIClient
+--- PASS: TestNoGoPackageImportsTheUIClient (0.01s)
+=== RUN   TestV2LayerPackagesResolve
+--- PASS: TestV2LayerPackagesResolve (0.05s)
+PASS
+ok  	github.com/jixoai/keel/internal/architecture	3.346s

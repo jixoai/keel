@@ -1,0 +1,258 @@
+// Slice 1 smoke: the vendored Solid Glass layer renders through its barrel and
+// its theme file is the stock one nsh loads (upstream brand, radii 14/11).
+// The import gate is `scripts/solid-glass-imports.mjs`; this test is the render
+// half of the same door.
+import { setColorScheme, token } from "nsh";
+import { expect, open, test } from "nsh/test";
+import * as solidGlass from "./solid-glass";
+
+const STOCK_BRAND = { light: "#2eb184", dark: "#54d2a4" } as const;
+
+const brandOf = (scheme: "light" | "dark") => {
+  setColorScheme(scheme);
+  return String(token("brand")).replace(/ff$/, "");
+};
+
+test("TUI: vendored Solid Glass renders through the barrel and loads the stock theme in both schemes", async () => {
+  // Scheme coverage is asserted through token(), the same read the harness does.
+  // A single default-scheme render cannot pass this: each scheme is checked.
+  expect(brandOf("light")).toBe(STOCK_BRAND.light);
+  expect(brandOf("dark")).toBe(STOCK_BRAND.dark);
+  expect(STOCK_BRAND.light).not.toBe(STOCK_BRAND.dark);
+
+  setColorScheme("dark");
+  const app = await open("./solid-glass.smoke.harness.tsx", { colorScheme: "dark" });
+  const texts = app.texts();
+  expect(texts).toContain("solid-glass smoke");
+  expect(texts).toContain("Solid Glass Btn");
+  // Stock Solid Glass dark brand; nsh normalises to 8-digit hex, so accept both.
+  const brand = texts.find((text) => text.startsWith("brand="));
+  expect([STOCK_BRAND.dark, `${STOCK_BRAND.dark}ff`].some((hex) => brand === `brand=${hex}`)).toBe(true);
+  // Solid Glass's own radii (14 card / 11 control).
+  expect(texts.find((text) => text.startsWith("radii="))).toBe("radii=14/11");
+  // `sg-v2.9.3` publishes the three layout entries, the generic kit, the
+  // Batch 1 families (date/time, color, emoji, data collections, toolbar,
+  // drawer/scrollbar) and the Batch 2 families (editors; split/dock/nav/title
+  // bar; menu): the barrel must forward them; the smoke checks one
+  // representative per family, not every upstream symbol.
+  expect(texts).toContain("appShell=function");
+  expect(texts).toContain("nativeShell=function");
+  expect(texts).toContain("unifiedShell=function");
+  expect(texts).toContain("button=function");
+  expect(texts).toContain("badge=function");
+  expect(texts).toContain("calendar=function");
+  expect(texts).toContain("colorPicker=function");
+  expect(texts).toContain("emojiPicker=function");
+  expect(texts).toContain("dataTable=function");
+  expect(texts).toContain("toolbar=function");
+  expect(texts).toContain("menuBar=function");
+  expect(texts).toContain("drawer=function");
+  expect(texts).toContain("scrollbar=function");
+  expect(texts).toContain("accordionTrigger=function");
+  expect(texts).toContain("accordionPanel=function");
+  expect(texts).toContain("sgVersion=2.9.3");
+  // sg-v2.1.0 additive surface (HUD primitives, HUD material, frameless
+  // Windows caption helpers): absent on sg-v1.11.1, so these fail there.
+  // sg-v2.1.0 GlassSwitch accessibilityLabel prop: names a bare/visible row by
+  // its explicit label; on sg-v1.11.1 the prop is ignored and only the visible
+  // label names the switch.
+  expect(app.shows("label:smoke-switch-label")).toBe(true);
+  expect(app.shows("label:visible-switch-label")).toBe(false);
+  expect(texts).toContain("waveform=function");
+  expect(texts).toContain("inlineConfirm=function");
+  expect(texts).toContain("hudSurface=function");
+  // sg-v2.1.1 additive RingMeter HUD instrument: absent on sg-v2.1.0, so
+  // these fail on the previous pin.
+  expect(texts).toContain("ringMeter=function");
+  expect(texts).toContain("ringMeterTicks=function");
+  // sg-v2.2.0 additive surface: SmallWindow layout + consumer components
+  // (issue #135) + MenuSectionHeading. Absent on sg-v2.1.1, so these fail on
+  // the previous pin.
+  expect(texts).toContain("smallWindow=function");
+  expect(texts).toContain("smallWindowTier=function");
+  expect(texts).toContain("smallWindowLabel=function");
+  expect(texts).toContain("itemGroup=function");
+  expect(texts).toContain("listbox=function");
+  expect(texts).toContain("status=function");
+  expect(texts).toContain("passwordInput=function");
+  expect(texts).toContain("pageHeader=function");
+  expect(texts).toContain("menuSectionHeading=function");
+  expect(texts).toContain("inputGroup=function");
+  // sg-v2.3.0 additive surface: GradientText (tone gradient clipped to the
+  // glyphs) and the streaming AI surfaces that adopt the shimmer tone
+  // (`TurnStatus` label, streaming `Reasoning` summary). Absent on sg-v2.2.0,
+  // so these fail on the previous pin.
+  expect(texts).toContain("gradientText=function");
+  expect(texts).toContain("Gradient smoke");
+  // The gradient ink is transparent so the clipped gradient shows; the words
+  // stay real text (screen readers and `shows` read them).
+  expect(app.spanStyle("text:Gradient smoke")?.color).toBe("#00000000");
+  expect(app.shows("text:smoke turn")).toBe(true);
+  expect(app.spanStyle("text:smoke turn")?.color).toBe("#00000000");
+  expect(app.shows("text:smoke reasoning")).toBe(true);
+  expect(app.spanStyle("text:smoke reasoning")?.color).toBe("#00000000");
+  // sg-v2.4.0 additive surface: AIChatView (the 36th public module
+  // `src/sg/views/ai-chat/`) is barrel-exported alongside its provider/hook and
+  // controller factory. Absent on sg-v2.3.2, so these fail on the previous pin.
+  expect(texts).toContain("aiChatView=function");
+  setColorScheme("dark");
+});
+
+test("TUI: the Solid Glass barrel forwards the upstream public export surface", () => {
+  // `export *` mirrors the upstream public index, so version metadata, the AI
+  // kit and the effects kit are transitively available through Keel's barrel.
+  // Assert one representative per group (not an exhaustive name list) so a
+  // dropped public re-export fails without tying the test to every upstream
+  // symbol.
+  expect(solidGlass.SG_VERSION).toBe("2.9.3");
+  expect(solidGlass.SG_RELEASE).toBe(`sg-v${solidGlass.SG_VERSION}`);
+  expect(typeof solidGlass.SG_RELEASES_URL).toBe("string");
+  expect(typeof solidGlass.Bubble).toBe("function");
+  expect(typeof solidGlass.Aurora).toBe("function");
+  // Batch 1 families the S3 batches will consume (sg-v1.8.0, pinned here as
+  // sg-v2.9.3): keep one representative per family so a dropped re-export
+  // fails without freezing every symbol.
+  expect(typeof solidGlass.Toolbar).toBe("function");
+  expect(typeof solidGlass.DataTable).toBe("function");
+  expect(typeof solidGlass.Drawer).toBe("function");
+  expect(typeof solidGlass.Scrollbar).toBe("function");
+  expect(typeof solidGlass.Calendar).toBe("function");
+  // Batch 2 families (sg-v1.10.0, included in sg-v2.9.3): editors,
+  // layout/navigation wrappers,
+  // Accordion parts and Menu.
+  expect(typeof solidGlass.Editor).toBe("function");
+  expect(typeof solidGlass.RichEditor).toBe("function");
+  expect(typeof solidGlass.TextView).toBe("function");
+  expect(typeof solidGlass.SplitView).toBe("function");
+  expect(typeof solidGlass.DockArea).toBe("function");
+  expect(typeof solidGlass.NavStack).toBe("function");
+  expect(typeof solidGlass.NavPage).toBe("function");
+  expect(typeof solidGlass.TitleBar).toBe("function");
+  expect(typeof solidGlass.createNavStack).toBe("function");
+  expect(typeof solidGlass.Menu).toBe("function");
+  expect(typeof solidGlass.AccordionHeader).toBe("function");
+  expect(typeof solidGlass.AccordionItem).toBe("function");
+  expect(typeof solidGlass.AccordionTrigger).toBe("function");
+  expect(typeof solidGlass.AccordionPanel).toBe("function");
+  // sg-v1.11.0 additive exports from page-transition (barrel), kept in sg-v2.9.3: the outgoing
+  // clone scroll anchor helper and the reduced-motion settle rule. Absent on
+  // sg-v1.10.1, so these fail on the previous pin.
+  expect(typeof solidGlass.cloneTop).toBe("function");
+  expect(typeof solidGlass.settleSelection).toBe("function");
+  expect(solidGlass.cloneTop(320)).toBe(-320);
+  expect(solidGlass.cloneTop(-40)).toBe(0);
+  expect(solidGlass.settleSelection("b", "a", "up")).toEqual({ last: "b", direction: "down", changed: true });
+  expect(solidGlass.settleSelection("a", "a", "up")).toEqual({ last: "a", direction: "up", changed: false });
+  // sg-v2.1.0 additive exports: HUD primitives (issues #104–#108, #123),
+  // HUD material/window helpers and the Windows frameless caption helpers
+  // (PR #126). Absent on sg-v1.11.1, so these fail on the previous pin.
+  expect(typeof solidGlass.Waveform).toBe("function");
+  expect(typeof solidGlass.AudioLevel).toBe("object");
+  expect(typeof solidGlass.LiveTranscript).toBe("function");
+  expect(typeof solidGlass.InlineConfirm).toBe("function");
+  expect(typeof solidGlass.isForbiddenConfirmKey).toBe("function");
+  expect(typeof solidGlass.WAVEFORM_BAR_ALPHA).toBe("number");
+  expect(typeof solidGlass.hudSurface).toBe("function");
+  expect(typeof solidGlass.hudBackdrop).toBe("function");
+  expect(typeof solidGlass.hudWindow).toBe("function");
+  expect(solidGlass.HUD_BLUR).toBe("blur(30px) saturate(168%)");
+  expect(typeof solidGlass.appWindowControls).toBe("function");
+  expect(solidGlass.WINDOW_CAPTION_BUTTON).toBe(46);
+  expect(solidGlass.WINDOW_CAPTION_WIDTH).toBe(138);
+  expect(solidGlass.appWindowControls({ os: "windows", desktop: true, idiom: "app", nativeRight: 0 }).shown).toBe(true);
+  expect(solidGlass.appWindowControls({ os: "macos", desktop: true, idiom: "app", nativeRight: 0 }).shown).toBe(false);
+  // sg-v2.1.0 ShellLabels gained the frameless Windows caption keys.
+  expect(solidGlass.DEFAULT_SHELL_LABELS.minimizeWindow).toBe("Minimize window");
+  expect(solidGlass.DEFAULT_SHELL_LABELS.maximizeWindow).toBe("Maximize window");
+  expect(solidGlass.DEFAULT_SHELL_LABELS.restoreWindow).toBe("Restore window");
+  expect(solidGlass.DEFAULT_SHELL_LABELS.closeWindow).toBe("Close window");
+  // sg-v2.1.1 additive exports: the RingMeter HUD instrument (issue #109,
+  // PR #128) and its one-source tick helper. Absent on sg-v2.1.0, so these
+  // fail on the previous pin.
+  expect(typeof solidGlass.RingMeter).toBe("function");
+  expect(typeof solidGlass.ringMeterTicks).toBe("function");
+  expect(solidGlass.RING_METER_TICKS).toBe(60);
+  expect(solidGlass.RING_METER_SIZES).toEqual([96, 196]);
+  expect(solidGlass.RING_METER_MARK_ALPHA).toBe(1);
+  const ringTicks = solidGlass.ringMeterTicks({ count: 4, progress: 0.4, still: true });
+  expect(ringTicks.length).toBe(4);
+  expect(ringTicks.map((tick) => tick.status)).toEqual(["done", "current", "pending", "pending"]);
+  expect(ringTicks[0].fill).toBe(1);
+  expect(ringTicks[1].fill > 0.59 && ringTicks[1].fill < 0.61).toBe(true);
+  expect(ringTicks[2].fill).toBe(0);
+  expect(ringTicks[3].fill).toBe(0);
+  // sg-v2.2.0 additive exports: SmallWindow layout + pure helpers (PR #133,
+  // feat-sg-small-window) and the consumer components (issue #135, PR #136:
+  // Item family, Listbox, Status, PasswordInput, PageHeader) plus
+  // MenuSectionHeading. Also added: InputGroup's `orientation: "inline"`
+  // form mode — the InputGroup symbol itself existed on sg-v2.1.1 via
+  // kit/ai, so this assertion is a presence check, not a v2.2.0-only check.
+  // The other symbols are absent on sg-v2.1.1, so those fail on the previous
+  // pin.
+  expect(typeof solidGlass.SmallWindow).toBe("function");
+  expect(typeof solidGlass.ItemGroup).toBe("function");
+  expect(typeof solidGlass.Listbox).toBe("function");
+  expect(typeof solidGlass.Status).toBe("function");
+  expect(typeof solidGlass.PasswordInput).toBe("function");
+  expect(typeof solidGlass.PageHeader).toBe("function");
+  expect(typeof solidGlass.MenuSectionHeading).toBe("function");
+  expect(typeof solidGlass.InputGroup).toBe("function");
+  expect(typeof solidGlass.smallWindowTier).toBe("function");
+  expect(typeof solidGlass.smallWindowWindow).toBe("function");
+  expect(typeof solidGlass.smallWindowLabel).toBe("function");
+  expect(solidGlass.SMALL_WINDOW_TOP_BAND).toBe(44);
+  expect(solidGlass.SMALL_WINDOW_BOTTOM_BAND).toBe(64);
+  expect(solidGlass.SMALL_WINDOW_FACE_INSET).toBe(4);
+  expect(solidGlass.smallWindowTier({ os: "macos", version: "26.0", nativeGlass: true })).toBe("mac26");
+  expect(solidGlass.smallWindowTier({ os: "macos", version: "15.0", nativeGlass: true })).toBe("macpre");
+  expect(solidGlass.smallWindowTier({ os: "windows", windowBackdrop: "window", nativeGlass: true })).toBe("windows-mica");
+  expect(solidGlass.smallWindowTier({ os: "windows", nativeGlass: true })).toBe("windows-acrylic");
+  expect(solidGlass.smallWindowTier({ os: "web" })).toBe("web");
+  expect(solidGlass.smallWindowTier({ os: "linux" })).toBe("fallback");
+  expect(solidGlass.smallWindowLabel(undefined, "closeWindow")).toBe("Close window");
+  // sg-v2.3.0 additive exports: GradientText + gradientTextStyle (theme-token
+  // gradient clipped to the glyphs, `backgroundClip: "text"`, transparent
+  // ink). Absent on sg-v2.2.0, so these fail on the previous pin. The
+  // shimmer tone matches upstream's `.status-shimmer` 35/50/65% stops.
+  expect(typeof solidGlass.GradientText).toBe("function");
+  expect(typeof solidGlass.gradientTextStyle).toBe("function");
+  const brand = solidGlass.gradientTextStyle({ tone: "brand" });
+  expect(brand.backgroundClip).toBe("text");
+  expect(brand.color).toBe("transparent");
+  expect(String(brand.backgroundImage)).toContain("linear-gradient(90deg,");
+  expect(solidGlass.gradientTextStyle({ tone: "signal" }).backgroundImage).not.toBe(brand.backgroundImage);
+  const shimmer = solidGlass.gradientTextStyle({ tone: "shimmer" });
+  expect(shimmer.backgroundClip).toBe("text");
+  expect(String(shimmer.backgroundImage)).toContain("linear-gradient(100deg,");
+  expect(String(shimmer.backgroundImage)).toContain(" 35%,");
+  expect(String(shimmer.backgroundImage)).toContain(" 50%,");
+  expect(String(shimmer.backgroundImage)).toContain(" 65%)");
+  expect(String(shimmer.backgroundImage).includes("token(")).toBe(false);
+  // sg-v2.4.0 additive exports: the AI Chat View public module
+  // (`src/sg/views/ai-chat/`, barrel-exported): AIChatView, AIChatProvider,
+  // useAIChat, createAIChat, DEFAULT_AI_CHAT_LABELS, resolveAIChatLabels.
+  // Absent on sg-v2.3.2, so these fail on the previous pin.
+  expect(typeof solidGlass.AIChatView).toBe("function");
+  expect(typeof solidGlass.AIChatProvider).toBe("function");
+  expect(typeof solidGlass.useAIChat).toBe("function");
+  expect(typeof solidGlass.createAIChat).toBe("function");
+  expect(typeof solidGlass.DEFAULT_AI_CHAT_LABELS).toBe("object");
+  expect(typeof solidGlass.resolveAIChatLabels).toBe("function");
+  expect(solidGlass.DEFAULT_AI_CHAT_LABELS.statusIdle).toBe("Ready");
+  expect(solidGlass.resolveAIChatLabels({ statusIdle: "Idle" }).statusIdle).toBe("Idle");
+  expect(solidGlass.DEFAULT_AI_CHAT_LABELS.messageCount(1)).toBe("1 message");
+  expect(solidGlass.DEFAULT_AI_CHAT_LABELS.messageCount(3)).toBe("3 messages");
+  // sg-v2.9.1 7-tag additive surface (from sg-v2.4.2): DecisionCard (new 37th
+  // public module), AIChatCommandView + aiChatCommandSlice, GlassShortcutInput
+  // (with its ShortcutInput alias) and MessageScroller's virtualized List body
+  // (props on the existing component; ModelSelector slots likewise). Absent on
+  // sg-v2.4.2, so these fail on the previous pin.
+  expect(typeof solidGlass.DecisionCard).toBe("function");
+  expect(typeof solidGlass.AIChatCommandView).toBe("function");
+  expect(typeof solidGlass.aiChatCommandSlice).toBe("function");
+  expect(typeof solidGlass.GlassShortcutInput).toBe("function");
+  expect(typeof solidGlass.ShortcutInput).toBe("function");
+  // sg-v2.9.2 (field/OTP contrast gate script/docs) and sg-v2.9.3 (Submenu
+  // keyboard verification test/docs-only) add NO new barrel export; the
+  // additive surface above is unchanged at the current pin.
+});

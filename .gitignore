@@ -1,0 +1,37 @@
+node_modules/
+vendor/
+*.sqlite*
+/data/
+*.log
+.env
+.env.local
+.env.*.local
+__pycache__/
+
+# built binaries (releases are published from tags, not the worktree)
+/keel
+/keel.exe
+/board-sync-e2e
+
+# release assets staged by .github/workflows/release.yml
+/cmd/keel/assets/web/
+/cmd/keel/assets/web.tar.gz
+/cmd/keel/assets/client.tar.gz
+/cmd/keel/assets/client.zip
+/cmd/keel/assets/icon.png
+/cmd/keel/assets/README.md
+# legacy PostgreSQL asset from the retired embedded runtime
+/cmd/keel/assets/pg.txz
+
+# release staging
+/dist/
+
+# live E2E report evidence must never carry credentials or the local DSN
+/.agents/reports/**/secrets/
+**/dsn
+
+# report/evidence trees are never versioned (they may carry local paths)
+/.agents/reports/
+
+# web-test shard hold (scripts/web-tests-shards.mjs; transient, restored in finally)
+/.shard-hold-*/

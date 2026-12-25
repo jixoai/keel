@@ -1,0 +1,405 @@
+// Package deploymentconfig loads Keel's layered deployment configuration:
+//
+//	~/.keel/config.toml        global daemon defaults + project discovery
+//	<project>/keel.toml        committed project definition
+//	<project>/keel.local.toml  uncommitted local overlay
+//
+// Precedence is global < project < local. Tables deep-merge, scalars
+// override and arrays replace wholesale. Every file is decoded strictly
+// (unknown fields, wrong types and closed-set enums fail); cross-field
+// validation runs on the merged document before any store or listener is
+// opened. Paths keep the origin of the file that declared them and resolve
+// against that file's directory; relative paths may contain ".." and point at
+// sibling directories.
+package deploymentconfig
+
+import (
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/jixoai/keel/internal/storageengine"
+)
+
+// FormatVersion is the only supported keel.toml/config.toml schema version.
+const FormatVersion = 1
+
+// File names of the project layers. The global layer is selected by the
+// caller (see DefaultGlobalPath).
+const (
+	ProjectFileName = "keel.toml"
+	LocalFileName   = "keel.local.toml"
+)
+
+// Layer names the file a value came from.
+type Layer string
+
+const (
+	LayerGlobal  Layer = "global"
+	LayerProject Layer = "project"
+	LayerLocal   Layer = "local"
+)
+
+// String implements fmt.Stringer.
+func (l Layer) String() string { return string(l) }
+
+// AuthMode is the closed set of serving authentication policies.
+type AuthMode string
+
+const (
+	AuthRequired  AuthMode = "required"
+	AuthLocalOnly AuthMode = "local-only"
+	AuthOff       AuthMode = "off"
+)
+
+// RestartPolicy is the daemon's closed set of project restart policies.
+type RestartPolicy string
+
+const (
+	RestartNever     RestartPolicy = "never"
+	RestartOnFailure RestartPolicy = "on-failure"
+	RestartAlways    RestartPolicy = "always"
+)
+
+// PluginRuntime is the closed set of plugin runtime modes.
+type PluginRuntime string
+
+const (
+	PluginInProc  PluginRuntime = "inproc"
+	PluginProcess PluginRuntime = "process"
+)
+
+// Config is the effective, validated deployment document. Path fields are
+// absolute and resolved against the file that declared them.
+type Config struct {
+	Version  int
+	Daemon   DaemonConfig
+	Projects []ProjectEntry
+	Project  ProjectConfig
+	Server   ServerConfig
+	Assembly AssemblyConfig
+	Storage  StorageConfig
+	Modules  ModulesConfig
+	MCP      MCPConfig
+	Plugins  []PluginConfig
+}
+
+// DaemonConfig is the [daemon] table.
+type DaemonConfig struct {
+	// LogDir is the directory the daemon writes per-project logs to. Empty
+	// means the daemon inherits the process stdio.
+	LogDir string
+	// Restart is the project restart policy. The default is "on-failure".
+	Restart RestartPolicy
+}
+
+// ProjectEntry is one [[projects]] entry in the global config.
+type ProjectEntry struct {
+	// Root is the absolute project directory. It may contain keel.toml.
+	Root string
+	// Isolate runs the project as a supervised child process instead of an
+	// in-process runtime.
+	Isolate bool
+}
+
+// ProjectConfig is the [project] table.
+type ProjectConfig struct {
+	// Name is an optional human name used in logs and readiness output.
+	Name string
+	// Roots is the project root array. The first entry is the project home.
+	// The array is resolved against the file that declared it.
+	Roots []string
+	// Product is the product namespace that owns this project's plugin file
+	// roots. It is a lowercase path component (for example "lens"); empty means
+	// the project exposes no product data roots.
+	Product string
+	// ProductRoot overrides the default product base directory
+	// (<project>/.keel/products/<product>). It is resolved against the file that
+	// declared it and may point outside the project directory.
+	ProductRoot string
+	// DataBackend selects the project data-root backend: local (default),
+	// layerfs or remote.
+	DataBackend string
+	// DataRoot is the preferred spelling of the product base directory. It has
+	// the same path-origin semantics as ProductRoot; when both are set they must
+	// resolve to the same directory.
+	DataRoot string
+	// DataRemoteURL is the remote project-root server (remote backend only).
+	// It must be an absolute http(s) URL.
+	DataRemoteURL string
+	// DataRemoteTokenEnv names the environment variable holding the remote
+	// bearer token. The value is resolved into Secrets and never stored in the
+	// document.
+	DataRemoteTokenEnv string
+}
+
+// Project data-root backends.
+const (
+	DataBackendLocal   = "local"
+	DataBackendLayerFS = "layerfs"
+	DataBackendRemote  = "remote"
+)
+
+// ValidDataBackend reports whether backend is one of the closed set.
+func ValidDataBackend(backend string) bool {
+	switch backend {
+	case "", DataBackendLocal, DataBackendLayerFS, DataBackendRemote:
+		return true
+	}
+	return false
+}
+
+// ServerConfig is the [server] table.
+type ServerConfig struct {
+	// Addr is the listener address. Empty means the caller's default.
+	Addr string
+	// Auth is required|local-only|off. The default is required.
+	Auth AuthMode
+	// Insecure acknowledges auth=off.
+	Insecure bool
+	// Tenant is the tenant UUID the project acts as for auth=required.
+	Tenant string
+}
+
+// AssemblyConfig is the [assembly] table.
+type AssemblyConfig struct {
+	// File is the tenant assembly document (the config.toml vocabulary).
+	File string
+}
+
+// StorageConfig is the [storage] table. Storage topology is a list of named
+// mounts plus the mount that holds the core data domain; the former single
+// backend switch is gone.
+type StorageConfig struct {
+	// CoreMount names the mount that holds the core namespace (tenant registry,
+	// catalog, sessions/events/checkpoints). It must reference a declared mount
+	// and is the one binding an operator cannot change at runtime.
+	CoreMount string
+	// Mounts is the declared mount list. Array semantics are replace-wholesale:
+	// a local overlay that declares [[storage.mounts]] replaces the whole list.
+	Mounts []storageengine.MountSpec
+}
+
+// ModulesConfig is the [modules] table. Identity, placement and board are
+// booleans directly on the table (board's behaviour lives in its sub-table);
+// superagent is a sub-table.
+type ModulesConfig struct {
+	Identity   bool
+	Placement  bool
+	Board      BoardModuleConfig
+	Superagent SuperagentModuleConfig
+}
+
+// BoardModuleConfig is the [modules.board] table. It is module behaviour only:
+// WHERE the board stores its data is the `board` storage binding (a mount), not
+// this table, so no backend/DSN/path/schema key exists here.
+//
+// Enabled defaults to true (issue #146: 任务看板默认开启): a project document
+// that never declares [modules.board] serves the board, so a new install and an
+// upgraded document need no configuration step. Only an explicit
+// `enabled = false` turns it off; the loader overlays a declared value on the
+// default, so the two directions are both honest.
+type BoardModuleConfig struct {
+	Enabled         bool
+	FileHosts       []string
+	ProviderHosts   []string
+	MaxFileBytes    int64
+	MaxFiles        int
+	MaxLinks        int
+	MaxWebhookBytes int64
+	FileTimeout     time.Duration
+	// ChannelScan bounds how often the channel-owner reconciler repairs a
+	// missing relation. Zero uses the board default (5m); negative disables the
+	// periodic scan (the startup scan still runs).
+	ChannelScan time.Duration
+}
+
+// SuperagentModuleConfig is the [modules.superagent] table.
+type SuperagentModuleConfig struct {
+	Enabled             bool
+	Source              string
+	Repo                string
+	TokenEnv            string
+	InitialCursor       string
+	OrchestratorBot     string
+	WorkerBot           string
+	AllowedActors       []string
+	Interval            time.Duration
+	Slots               int
+	HumanSlots          int
+	OrchestratorSession string
+}
+
+// MCPConfig is the [mcp] table.
+type MCPConfig struct {
+	// Config is the global mcp.json path.
+	Config string
+	// Project is the project mcp.json path.
+	Project string
+}
+
+// PluginConfig is one [[plugins]] entry. Plugins are static: adding or
+// removing one requires a kernel rebuild/restart.
+//
+// A process plugin is declared by Version, an absolute (or config-relative,
+// resolved at load) Executable and its Capabilities. Runtime may be omitted:
+// an entry with an executable is a process plugin, one without is the
+// compiled-in inproc plugin the historical config named. There is no PATH
+// lookup and no runtime code loading; the executable must be a real file and a
+// shared library is refused by the assembly.
+type PluginConfig struct {
+	ID      string
+	Runtime PluginRuntime
+	Enabled bool
+	// Version is the exact plugin version the process handshake must report.
+	Version string
+	// Executable is the process-plugin binary. A relative value is resolved
+	// against the file that declared it and frozen as an absolute path.
+	Executable string
+	// Capabilities are the service names the plugin exposes. The handshake
+	// must report exactly this set.
+	Capabilities []string
+	// Args are passed to Executable verbatim.
+	Args []string
+	// Env is appended to the child's minimal environment. It cannot override
+	// the KEEL_PLUGIN_* variables the supervisor sets.
+	Env map[string]string
+	// DataNamespace is the plugin's data namespace, passed to the child as
+	// KEEL_PLUGIN_DATA_NAMESPACE. Empty uses the plugin ID.
+	DataNamespace string
+}
+
+// Source records which layer declared a key.
+type Source struct {
+	Layer Layer
+	File  string
+	// Dir is the directory relative paths in that file resolve against.
+	Dir string
+}
+
+// Evidence maps a dotted config key to the layer that declared it. It is the
+// source-layer evidence for the effective document: a value inherited from
+// the global file, overridden by keel.toml and again by keel.local.toml is
+// reported with the local file as its source.
+type Evidence map[string]Source
+
+// Source returns the declaring layer for a dotted key.
+func (e Evidence) Source(key string) (Source, bool) {
+	src, ok := e[key]
+	return src, ok
+}
+
+// Secrets holds values resolved from environment references. The effective
+// Config never contains them.
+type Secrets struct {
+	// MountDSNs maps a postgres mount name to the DSN its dsn_env variable
+	// holds. A secret value appears only here, never in Config or in an error.
+	MountDSNs map[string]string
+	// DSN is the legacy single-backend PostgreSQL DSN. Board/superagent code
+	// that has not moved to mounts yet still reads it; new core wiring uses
+	// MountDSNs[core mount] instead.
+	DSN string
+	// SuperagentToken is the token referenced by modules.superagent.token_env.
+	SuperagentToken string
+	// DataRemoteToken is the bearer token referenced by
+	// project.data_remote_token_env. It is never written to the config document
+	// or logs.
+	DataRemoteToken string
+}
+
+// DSNFor returns the resolved DSN for a postgres mount and whether it exists.
+func (s Secrets) DSNFor(mount string) (string, bool) {
+	dsn, ok := s.MountDSNs[mount]
+	return dsn, ok && strings.TrimSpace(dsn) != ""
+}
+
+// Global is the loaded global layer plus its evidence.
+type Global struct {
+	// Path is the absolute global file path.
+	Path string
+	// Exists reports whether the file was present. A missing global file is
+	// an empty optional layer.
+	Exists bool
+	// Config is the validated global document. Paths are absolute.
+	Config Config
+	// Evidence records the declaring layer for each key.
+	Evidence Evidence
+
+	layer layerFile
+}
+
+// Project is the effective, merged project configuration.
+type Project struct {
+	// Root is the absolute project directory that was loaded.
+	Root string
+	// Home is the first project root (Config.Project.Roots[0]) or Root when
+	// the project declares no roots.
+	Home string
+	// GlobalOnly reports that the global layer was the only layer and it lives
+	// in the root directory: the document IS the deployment document
+	// ($KEEL_HOME/config.toml), not a project overlay. `keel start` writes that
+	// same file, so a consumer that keys durable state off the project home
+	// must treat this case as the local install, not as a project.
+	GlobalOnly bool
+	// Config is the effective validated document.
+	Config Config
+	// Evidence records the declaring layer for each key.
+	Evidence Evidence
+	// Secrets holds environment-resolved secret values.
+	Secrets Secrets
+}
+
+func defaultConfig() Config {
+	return Config{
+		Version: FormatVersion,
+		Daemon:  DaemonConfig{Restart: RestartOnFailure},
+		Server:  ServerConfig{Auth: AuthRequired},
+		// Identity, placement and the task board are core modules: they are
+		// assembled unless a project explicitly disables them. A project without
+		// a [modules] (or [modules.board]) table therefore keeps the historical
+		// serve graph and, since issue #146, serves the board with no
+		// configuration step. Superagent stays opt-in: it needs operator facts
+		// (a source, bots) that a default cannot invent.
+		Modules: ModulesConfig{Identity: true, Placement: true, Board: BoardModuleConfig{Enabled: true}},
+	}
+}
+
+func validAuthMode(mode AuthMode) bool {
+	switch mode {
+	case AuthRequired, AuthLocalOnly, AuthOff:
+		return true
+	}
+	return false
+}
+
+func validRestartPolicy(policy RestartPolicy) bool {
+	switch policy {
+	case RestartNever, RestartOnFailure, RestartAlways:
+		return true
+	}
+	return false
+}
+
+func validSuperagentSource(source string) bool {
+	switch source {
+	case "github", "fixture":
+		return true
+	}
+	return false
+}
+
+func validPluginRuntime(runtime PluginRuntime) bool {
+	switch runtime {
+	case PluginInProc, PluginProcess:
+		return true
+	}
+	return false
+}
+
+func quotedSet[T ~string](values ...T) string {
+	parts := make([]string, 0, len(values))
+	for _, value := range values {
+		parts = append(parts, fmt.Sprintf("%q", string(value)))
+	}
+	return strings.Join(parts, ", ")
+}

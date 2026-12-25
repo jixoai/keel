@@ -1,0 +1,22 @@
+# Tasks
+
+- [x] Extract shadcn-nsh v0.20.0 P0 components into Keel kit:
+  - [x] `web/src/ui/kit/components/toggle.tsx` — `Toggle` + `ToggleGroup`
+  - [x] `web/src/ui/kit/components/link.tsx` — `Link`
+  - [x] `web/src/ui/kit/components/nav-stack.tsx` — `NavStack` + `NavPage` + `PageHeader` + `createNavStack` re-export
+  - [x] export from `web/src/ui/kit/components/index.ts`
+- [x] Register preview coverage:
+  - [x] add `Toggle`, `ToggleGroup`, `Link`, `NavStack` entries/states/variants/tags in `web/kit/preview/preview-manifest.tsx` and `web/kit/kit-manifest.tsx`
+  - [x] classify new helpers/types in `EXCLUDED_KIT_EXPORTS` and composite child relations (`NavPage -> PageHeader`)
+  - [x] regenerate `kit-registry.generated.tsx` / `preview-registry.generated.tsx`
+- [x] Update `web/kit/preview/shadcn-nsh-coverage.md`: P0=0, covered 43 / missing 31, three rows covered with file:line.
+- [x] Add kit TUI tests/harness (`harness-p0.tsx`, `p0.test.tsx`) for Toggle, ToggleGroup (controlled + uncontrolled defaultValue), Link, NavStack interactions; 3/3 focused tests pass.
+- [x] Add `?state=` / `?variant=` initial query support to `ComponentsPreview` for deterministic evidence URLs.
+- [x] Run deterministic gates: `cd web && nsh check`; `cd web/kit && nsh check && nsh test` (48/48); Apple `nsh check`; `gen-registry --check`; `preview-boundary --self-test` + source; `git diff --check`; strict openspec validate.
+- [x] Build packaged kit preview and capture 1280×800 / 390×844 × dark/light screenshots for all supported states of Toggle/ToggleGroup/Link/NavStack + interaction checks; script-generated `evidence/20261217-p0/report.{json,html}`, 196/196 checks, 48 shots, UNCOVERED=0.
+- [x] Commit with 🤖 marker, open PR (`Refs #441`, `Refs #433`), wait for CI green; do not merge. (PR #448, merged.)
+- [x] #449: make `evidence/capture.mjs` self-verifying instead of emitting constants:
+  - coverage parsed from `web/kit/preview/shadcn-nsh-coverage.md` inventory rows (covered 43 / page-fitted 13 / missing 31 / total 87; P0 0, P1 16, P2 15), cross-checked against the summary table and priority list; every cited `web/...` evidence path must exist; the change's `toggle`/`link`/`nav-stack` rows must be `covered`.
+  - `uncovered` / `summary.uncovered` = expected shots and checks from the capture matrix vs captured report entries, screenshot files and probe results. Red path verified in a temporary copy: omitting Toggle `press` produced `missingShots=4`, `missingChecks=16`, `UNCOVERED=20`, exit 1; omitting the Link `disabled` screenshot file produced `missingShotFiles=4`, `UNCOVERED=4`, exit 1 (checks still 196/196). Drill output recorded in `evidence/README.md`.
+  - `cleanup` measured at runtime: browser closed, server closed, original port re-bound; green run reports 196/196 checks, 48 shots, UNCOVERED=0, `coverage.consistent=true`, `cleanup.ok=true`.
+- [ ] #449: commit, push `task/kit-capture-truth`, open PR (`Refs #449`, `Refs #433`), wait for CI green; do not merge.

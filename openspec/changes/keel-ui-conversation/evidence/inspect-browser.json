@@ -1,0 +1,17 @@
+{
+  "phase": "inspect",
+  "source": "working tree",
+  "base": "http://127.0.0.1:13680/?fixture=1&stress=1000",
+  "scale": 2,
+  "shots": [],
+  "checks": [],
+  "needs": [],
+  "process": {
+    "chromePid": 15299,
+    "profile": "/var/folders/nr/688p4ygj72z522g_wtr6mv780000gn/T/keel-conversation-cdp-AlR8FV",
+    "chromeExit": {
+      "code": 0,
+      "signal": null
+    }
+  }
+}

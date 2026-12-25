@@ -1,0 +1,1 @@
+{"code":"invalid_request","error":"defaultReasoning (invalid_reasoning_level): model demo/demo-llm declares reasoning levels off|low|medium|high","fields":[{"field":"defaultReasoning","code":"invalid_reasoning_level","message":"model demo/demo-llm declares reasoning levels off|low|medium|high"}]}

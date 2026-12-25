@@ -1,0 +1,2019 @@
+{
+  "schemaVersion": 1,
+  "change": "identity",
+  "changeLabel": "keel-identity-ux",
+  "generatedAt": "2026/12/04 05:53:05",
+  "base": "http://127.0.0.1:13691",
+  "browser": "158.0.8127.91",
+  "viewports": [
+    "1440×1000",
+    "390×844"
+  ],
+  "steps": [
+    {
+      "id": "bot-index",
+      "title": "Bot 索引：创建入口",
+      "description": "从员工 / Bot 索引进入新建流程；索引显示现有 7 个 Bot（含 1 个已归档）。",
+      "changes": [
+        "identity"
+      ],
+      "screens": [
+        {
+          "name": "id-01-bots-index-1440.png",
+          "label": "Bot 索引（创建前）",
+          "changes": [
+            "identity"
+          ]
+        }
+      ],
+      "checks": [],
+      "notes": []
+    },
+    {
+      "id": "bot-create-form",
+      "title": "新建 Bot：人设编辑器",
+      "description": "Bot 创建对话框用 Markdown 人设编辑器替代旧的 Profile 选择；填写名称、账号用户名、人设与默认模型。",
+      "changes": [
+        "identity"
+      ],
+      "screens": [
+        {
+          "name": "id-02-bot-create-empty-1440.png",
+          "label": "新建 Bot（空表单）",
+          "changes": [
+            "identity"
+          ]
+        },
+        {
+          "name": "id-03-bot-create-filled-1440.png",
+          "label": "新建 Bot（已填写人设与模型）",
+          "changes": [
+            "identity"
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "label": "人设编辑器已接收 Markdown 文本",
+          "ok": true,
+          "detail": "你是一名验收助手：先核对事实，再给出结论；无法核实的内容明确标注。",
+          "flow": "bot-create-1440"
+        },
+        {
+          "label": "Bot 身份页读出人设文本",
+          "ok": true,
+          "detail": "归属账号\n验收机器人9850\n账号类型\n精灵\n人设\n验收机器人9850\n身份档案\n9744976e-1111-4111-8111-9744976e9744\n创建时间\n今天 05:52\n最近修改\n今天 05:52\n人设说明\n你是一名验收助手：先核对事实，再给出结论；无法核实的内容明确标注。\n人设决定语气与做法，不授予任何能力。Bot 的能力只来自所属账号的范围与它自己的工作范围。\n改绑身份档案\n归档",
+          "flow": "bot-create-1440"
+        },
+        {
+          "label": "Bot 身份页没有“人设未读取”",
+          "ok": true,
+          "detail": null,
+          "flow": "bot-create-1440"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "bot-create-submit",
+      "title": "提交创建：自动打开新 Bot",
+      "description": "提交后对话框关闭并自动进入新 Bot；“身份”页核对人设已读取。",
+      "changes": [
+        "identity"
+      ],
+      "screens": [
+        {
+          "name": "id-04-bot-detail-after-create-1440.png",
+          "label": "创建后：自动打开新 Bot",
+          "changes": [
+            "identity"
+          ]
+        },
+        {
+          "name": "id-05-bot-identity-persona-1440.png",
+          "label": "新 Bot 身份：人设已读取",
+          "changes": [
+            "identity"
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "label": "创建后自动打开新 Bot（规格要求）",
+          "ok": true,
+          "detail": {
+            "url": "http://127.0.0.1:13691/bots/30637e0c-1111-4111-8111-30637e0c3063",
+            "botPage": 1,
+            "dialog": 0
+          },
+          "flow": "bot-create-1440"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "account-tabs",
+      "title": "新建账号：用户 / 精灵 / 服务三个 tab",
+      "description": "同一个新建账号对话框承载三种类型：用户要密码；精灵要人设与默认模型；服务只要用户名，创建时签发账号级密钥。",
+      "changes": [
+        "identity"
+      ],
+      "screens": [
+        {
+          "name": "id-06-account-create-human-1440.png",
+          "label": "新建账号：用户 tab",
+          "changes": [
+            "identity"
+          ]
+        },
+        {
+          "name": "id-07-account-create-sprite-1440.png",
+          "label": "新建账号：精灵 tab（人设 + 模型）",
+          "changes": [
+            "identity"
+          ]
+        },
+        {
+          "name": "id-08-account-create-service-1440.png",
+          "label": "新建账号：服务 tab",
+          "changes": [
+            "identity"
+          ]
+        },
+        {
+          "name": "id-09-account-human-form-1440.png",
+          "label": "用户 tab：用户名与临时密码",
+          "changes": [
+            "identity"
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "label": "服务 tab 不显示密码与人设",
+          "ok": true,
+          "detail": "新建账号\n账号是权限主体；能力来自加入的权限组。\n用户\n精灵\n服务\n用户用密码登录；精灵与服务用密钥登录。\n用户名\n *\n登录名；创建后不改。\n显示名\n列表与记录里显示的名字。\n取消\n创建账号",
+          "flow": "account-dialog-1440"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "account-human-success",
+      "title": "用户成功面：一次性临时密码",
+      "description": "提交用户账号后，成功面只显示一次生成的临时密码，并说明关闭后如何重置。",
+      "changes": [
+        "identity"
+      ],
+      "screens": [
+        {
+          "name": "id-10-account-human-success-1440.png",
+          "label": "用户创建成功：一次性临时密码",
+          "changes": [
+            "identity"
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "label": "用户成功面显示一次性临时密码",
+          "ok": true,
+          "detail": "账号已创建\n把凭据通过安全渠道交给对方。\n验收用户8971 已创建。\n临时密码（只显示这一次）\nKeel-CDWvT3uzyXEjxz\n需要更换时，由有「重置账号密码」能力的人在这个账号的安全页重置。\n关闭\n查看账号",
+          "flow": "account-dialog-1440"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "sprite-fixed-dialog",
+      "title": "Bot 章固定精灵模式：真实 Bot + 一次性 bot key",
+      "description": "从 Bot 章打开的账号对话框固定为精灵，类型 tab 隐藏；成功后展示通过 Bot 路由签发的一次性密钥。",
+      "changes": [
+        "identity"
+      ],
+      "screens": [
+        {
+          "name": "id-11-account-sprite-fixed-1440.png",
+          "label": "固定精灵模式：用户名、人设与模型",
+          "changes": [
+            "identity"
+          ]
+        },
+        {
+          "name": "id-12-account-sprite-success-1440.png",
+          "label": "精灵成功：一次性 bot key",
+          "changes": [
+            "identity"
+          ]
+        },
+        {
+          "name": "id-13-sprite-account-bots-1440.png",
+          "label": "精灵创建后：账号的 Bot 区证明真实 Bot 存在",
+          "changes": [
+            "identity"
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "label": "固定精灵模式隐藏类型 tab",
+          "ok": true,
+          "detail": "新建账号\n账号是权限主体；能力来自加入的权限组。\n从 Bot 页打开：类型固定为精灵。\n用户用密码登录；精灵与服务用密钥登录。\n用户名\n *\n登录名；创建后不改。\n显示名\n列表与记录里显示的名字。\n人设名称\n会显示为人设名称。\n人设（Markdown）\n *\n​\n人设会成为这个账号的身份档案，以 Markdown 保存。\n模型类型\n文本\n默认模型\n请选择\n取",
+          "flow": "sprite-create-1440"
+        },
+        {
+          "label": "精灵成功面展示一次性 Bot key",
+          "ok": true,
+          "detail": "keel_bot_30637e0c3063484af657111141118111484af657484a",
+          "flow": "sprite-create-1440"
+        },
+        {
+          "label": "精灵账号的 Bot 区列出刚创建的真实 Bot",
+          "ok": true,
+          "detail": "这里只列这个账号拥有的 Bot；身份、工作方式与密钥在「员工」章管理。\n验收\n验收精灵0972\ntext · deepseek-v4.1-flash",
+          "flow": "sprite-create-1440"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "group-super-admin",
+      "title": "超级管理员：成员入口因 grant 子集不足禁用",
+      "description": "内置组的授权只读；当前租户管理员的授予范围覆盖不了“全部”，所以超级管理员组不显示添加成员按钮，并给出原因。",
+      "changes": [
+        "identity"
+      ],
+      "screens": [
+        {
+          "name": "id-14-group-super-admin-members-1440.png",
+          "label": "超级管理员：成员区不可添加及原因",
+          "changes": [
+            "identity"
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "label": "超级管理员组无添加成员入口",
+          "ok": true,
+          "detail": {
+            "addCount": 0
+          },
+          "flow": "groups-1440"
+        },
+        {
+          "label": "显示了不能添加成员的原因",
+          "ok": true,
+          "detail": "04 / 03\n成员\n你缺少这个组里某些能力的授予范围，不能添加成员。\n1 位成员 · 成员的能力是它所有组的并集\n王强\n王强\nwangqiang · 用户",
+          "flow": "groups-1440"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "group-grants-readonly",
+      "title": "内置组授权只读",
+      "description": "超级管理员的权限矩阵保留只读：没有可编辑的授权控件，另存为副本仍是定制路径。",
+      "changes": [
+        "identity"
+      ],
+      "screens": [
+        {
+          "name": "id-15-group-super-admin-grants-1440.png",
+          "label": "超级管理员：授权矩阵只读",
+          "changes": [
+            "identity"
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "label": "权限矩阵显示只读",
+          "ok": true,
+          "detail": "04 / 02\n能力\n已授 58 项\n未授予\n已授\n只读\n能力\n风险\nKEY\n范围\n查看会话\n常规\nsession.read\n全部\n继续会话\n常规\nsession.write\n全部\n删除会话\n敏感\nsession.delete\n全部\n共享会",
+          "flow": "groups-1440"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "group-tenant-members",
+      "title": "租户管理员：添加 / 移除成员",
+      "description": "内置组的成员仍可调整：添加陈墨后成员数刷新，再通过确认框移除；授权区保持只读。",
+      "changes": [
+        "identity"
+      ],
+      "screens": [
+        {
+          "name": "id-16-group-tenant-admin-members-1440.png",
+          "label": "租户管理员：成员可编辑",
+          "changes": [
+            "identity"
+          ]
+        },
+        {
+          "name": "id-17-group-add-member-dialog-1440.png",
+          "label": "添加成员：候选账号",
+          "changes": [
+            "identity"
+          ]
+        },
+        {
+          "name": "id-18-group-tenant-admin-member-added-1440.png",
+          "label": "租户管理员：陈墨已加入",
+          "changes": [
+            "identity"
+          ]
+        },
+        {
+          "name": "id-19-group-remove-member-dialog-1440.png",
+          "label": "移除成员：确认框",
+          "changes": [
+            "identity"
+          ]
+        },
+        {
+          "name": "id-20-group-tenant-admin-member-removed-1440.png",
+          "label": "租户管理员：陈墨已移除",
+          "changes": [
+            "identity"
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "label": "陈墨已加入租户管理员",
+          "ok": true,
+          "detail": null,
+          "flow": "groups-1440"
+        },
+        {
+          "label": "陈墨已从租户管理员移除",
+          "ok": true,
+          "detail": null,
+          "flow": "groups-1440"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "group-preset-copy",
+      "title": "新建权限组：预设显示名称 / 描述 / 授权数并复制授权",
+      "description": "预设选择器逐项显示名称、描述与授权数；选择租户管理员后创建副本，新组带 9 项授权、0 位成员。",
+      "changes": [
+        "identity"
+      ],
+      "screens": [
+        {
+          "name": "id-21-group-create-presets-1440.png",
+          "label": "新建权限组：带描述与授权数的预设",
+          "changes": [
+            "identity"
+          ]
+        },
+        {
+          "name": "id-22-group-copy-created-1440.png",
+          "label": "预设副本：0 位成员、9 项授权",
+          "changes": [
+            "identity"
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "label": "预设显示描述",
+          "ok": true,
+          "detail": "新建权限组\n从空白或预设开始，再选能力、加成员。\n名称\n *\n从预设开始\n空白组\n从零项能力开始，逐项自己选择。\n超级管理员\n内置\n部署级全权：跨组织管理全部账号、精灵与设置。\n58 项能力\n租户管理员\n内置\n本组织的日常管理：账号、权限组、精灵、模型与设置。\n9 项能力\n审计员\n内置\n只读合规：审计记录与账号/权限目录，不做修改。\n6 项能力\n从预设创建会复制它的能力；成员需要另外添加。\n取消\n创建权限组",
+          "flow": "groups-1440"
+        },
+        {
+          "label": "预设显示授权数",
+          "ok": true,
+          "detail": "新建权限组\n从空白或预设开始，再选能力、加成员。\n名称\n *\n从预设开始\n空白组\n从零项能力开始，逐项自己选择。\n超级管理员\n内置\n部署级全权：跨组织管理全部账号、精灵与设置。\n58 项能力\n租户管理员\n内置\n本组织的日常管理：账号、权限组、精灵、模型与设置。\n9 项能力\n审计员\n内置\n只读合规：审计记录与账号/权限目录，不做修改。\n6 项能力\n从预设创建会复制它的能力；成员需要另外添加。\n取消\n创建权限组",
+          "flow": "groups-1440"
+        },
+        {
+          "label": "副本带 0 位成员与 9 项授权",
+          "ok": true,
+          "detail": "04 / 身份 · 权限组\n验收副本953\n自定义\n0 位成员\n已授 9 项\n记录 05\n另存为副本\n权限只做加法：账号的最终能力是所有组与直接授权的并集。登记后写入记录 05。\n最近修改 \n今天 05:52",
+          "flow": "groups-1440"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "language-switch",
+      "title": "设置 → 外观：语言切换",
+      "description": "语言偏好支持跟随系统 / 中文 / English，切换立即生效并以 keel:locale 持久化；随后回到身份与权限组页面。",
+      "changes": [
+        "identity"
+      ],
+      "screens": [
+        {
+          "name": "id-23-settings-appearance-zh-1440.png",
+          "label": "设置 → 外观：中文",
+          "changes": [
+            "identity"
+          ]
+        },
+        {
+          "name": "id-24-settings-appearance-en-1440.png",
+          "label": "设置 → 外观：English",
+          "changes": [
+            "identity"
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "label": "切换到 English 立即生效",
+          "ok": true,
+          "detail": "Appearance\nThe theme follows the system, or is fixed to light / dark; the choice is remembered and restored at the next launch.\nColor preference\nFollow system\nLight\nDark\nCurrent: Dark\nLanguage\nFollow ",
+          "flow": "language-1440"
+        },
+        {
+          "label": "语言偏好写入 Storage",
+          "ok": true,
+          "detail": {
+            "stored": "en"
+          },
+          "flow": "language-1440"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "language-identity",
+      "title": "English 下的身份 / 账号 / 权限组页面",
+      "description": "切换后重新打开页面，检查身份、账号与权限组页面的实际文案。",
+      "changes": [
+        "identity"
+      ],
+      "screens": [
+        {
+          "name": "id-25-identity-accounts-en-1440.png",
+          "label": "English：身份 / 账号",
+          "changes": [
+            "identity"
+          ]
+        },
+        {
+          "name": "id-26-identity-groups-en-1440.png",
+          "label": "English：身份 / 权限组",
+          "changes": [
+            "identity"
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "label": "English 账号页 UI 文案无中文",
+          "ok": true,
+          "detail": {
+            "cjk": 82,
+            "matches": [],
+            "sample": "Identity\nAccounts\nGroups 5\n李娜\n李娜\nlina · User\n王强\n王强\nwangqiang · User\nSuper admin\n陈墨\n陈墨\nchenmo · User\n赵一\n赵一鸣\nzhaoym · User\n吴桐\n吴桐\nwutong · User · Disabled\n周雨\n周雨\nzhouyu · User\n许宁\n许宁\nxu"
+          },
+          "flow": "language-1440"
+        },
+        {
+          "label": "English 权限组页 UI 文案无中文",
+          "ok": true,
+          "detail": {
+            "cjk": 47,
+            "matches": [],
+            "sample": "Identity\nAccounts\nGroups 5\nSA\nSuper admin\nBuilt-in · All capabilities · 58 · 1 people\nOA\nOrganization admin\nBuilt-in · 9 · 3 people\n客服\n客服组\n6 · 8 people\nB运\nBot 运营\n9 · 2 people\nAU\nAu"
+          },
+          "flow": "language-1440"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "language-restore",
+      "title": "切回中文",
+      "description": "设置 → 外观选择中文，确认界面恢复。",
+      "changes": [
+        "identity"
+      ],
+      "screens": [
+        {
+          "name": "id-27-settings-appearance-zh-restored-1440.png",
+          "label": "设置 → 外观：切回中文",
+          "changes": [
+            "identity"
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "label": "切回中文生效",
+          "ok": true,
+          "detail": "外观\n主题跟随系统，或固定为浅色 / 深色；选择会被记住，下次启动照此显示。\n颜色偏好\n跟随系统\n浅色\n深色\n当前生效：深色\n语言\n跟随系统\n中文\nEnglish\n跟随系统，或固定界面语言；选择会被记住。 当前：中文",
+          "flow": "language-1440"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "service-create",
+      "title": "服务账号创建：一次性 keel_svc_ 密钥",
+      "description": "服务 tab 提交后，账号与第一把账号级密钥在同一事务创建；成功面显示一次 keel_svc_… 明文与保管提示。",
+      "changes": [
+        "both"
+      ],
+      "screens": [
+        {
+          "name": "shared-service-form-1440.png",
+          "label": "服务账号：用户名",
+          "changes": [
+            "both"
+          ]
+        },
+        {
+          "name": "shared-service-success-1440.png",
+          "label": "服务账号创建成功：一次性 keel_svc_ 密钥",
+          "changes": [
+            "both"
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "label": "服务成功面显示 keel_svc_ 明文",
+          "ok": true,
+          "detail": "keel_svc_cd7a2e2f111138626854111141118111386268543862",
+          "flow": "service-keys-1440"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "narrow-account",
+      "title": "390px：账号列表与新建账号 Dialog",
+      "description": "窄屏账号列表可读；新建账号对话框三种类型在 390px 下不横向溢出。",
+      "changes": [
+        "identity",
+        "keys"
+      ],
+      "screens": [
+        {
+          "name": "id-28-accounts-list-390.png",
+          "label": "390：账号列表",
+          "changes": [
+            "identity"
+          ]
+        },
+        {
+          "name": "id-29-account-dialog-390.png",
+          "label": "390：新建账号（用户 tab）",
+          "changes": [
+            "identity"
+          ]
+        },
+        {
+          "name": "shared-service-form-390.png",
+          "label": "390：服务 tab",
+          "changes": [
+            "both"
+          ]
+        },
+        {
+          "name": "shared-service-success-390.png",
+          "label": "390：服务创建成功（一次性密钥）",
+          "changes": [
+            "both"
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "label": "390 服务成功面显示 keel_svc_ 明文",
+          "ok": true,
+          "detail": "keel_svc_b143fd86111138626854111141118111386\n268543862",
+          "flow": "narrow-account-390"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "narrow-bot",
+      "title": "390px：Bot 创建与身份页",
+      "description": "窄屏 Bot 创建对话框使用同一 Markdown 人设编辑器；创建成功后在列表与身份页可读，不横向溢出。",
+      "changes": [
+        "identity"
+      ],
+      "screens": [
+        {
+          "name": "id-30-bots-list-390.png",
+          "label": "390：Bot 列表",
+          "changes": [
+            "identity"
+          ]
+        },
+        {
+          "name": "id-31-bot-create-dialog-390.png",
+          "label": "390：新建 Bot 对话框",
+          "changes": [
+            "identity"
+          ]
+        },
+        {
+          "name": "id-32-bot-create-filled-390.png",
+          "label": "390：已填写人设与模型",
+          "changes": [
+            "identity"
+          ]
+        },
+        {
+          "name": "id-33-bot-detail-after-create-390.png",
+          "label": "390：创建后自动打开 Bot",
+          "changes": [
+            "identity"
+          ]
+        },
+        {
+          "name": "id-34-bot-identity-390.png",
+          "label": "390：Bot 身份页（人设已读取）",
+          "changes": [
+            "identity"
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "label": "390 Bot 身份页读出人设",
+          "ok": true,
+          "detail": "归属账号\n验收机器人2823\n账号类型\n精灵\n人设\n验收机器人2823\n身份档案\n9744976e-1111-4111-8111-9744976e9744\n创建时间\n今天 05:52\n最近修改\n今天 05:52\n人设说明\n你是窄屏验收助手：先核对事实，再给出结论。\n人设决定语气与做法，不授予任何能力。Bot 的能力只来自所\n属账号的范围与它自己的工作范围。\n改绑身份档案\n归档 Bot",
+          "flow": "narrow-bot-390"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "narrow-groups",
+      "title": "390px：权限组页与成员原因",
+      "description": "窄屏权限组索引与详情不横向溢出；超级管理员组的添加成员原因与只读授权在 390px 下可读。",
+      "changes": [
+        "identity"
+      ],
+      "screens": [
+        {
+          "name": "id-35-groups-list-390.png",
+          "label": "390：权限组列表",
+          "changes": [
+            "identity"
+          ]
+        },
+        {
+          "name": "id-36-group-super-admin-members-390.png",
+          "label": "390：超级管理员成员区与原因",
+          "changes": [
+            "identity"
+          ]
+        },
+        {
+          "name": "id-37-group-super-admin-grants-390.png",
+          "label": "390：只读授权矩阵（长文本可读）",
+          "changes": [
+            "identity"
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "label": "390 超级管理员组显示不可添加原因",
+          "ok": true,
+          "detail": "04 / 03\n成员\n你缺少这个组里某些能力的授予范围，不能添加成员。\n1 位成员 · 成员的能力是它所有组的并集\n王强\n王强\nwangqiang · 用户",
+          "flow": "narrow-groups-390"
+        },
+        {
+          "label": "390 授权矩阵仍只读",
+          "ok": true,
+          "detail": "04 / 02\n能力\n已授 58 项\n未授予\n已授\n只读\n查看会话\nsession.read\n常规\n全部\n继续会话\nsession.write\n常规\n全部\n删除会话\nsession.delete\n敏感\n全部\n共享会话\nsession.sha",
+          "flow": "narrow-groups-390"
+        }
+      ],
+      "notes": []
+    }
+  ],
+  "screenshots": [
+    {
+      "file": "id-01-bots-index-1440.png",
+      "label": "Bot 索引（创建前）",
+      "changes": [
+        "identity"
+      ],
+      "width": 1440,
+      "height": 1000,
+      "bytes": 108996,
+      "decoded": true,
+      "mean": 26.4,
+      "stddev": 20.3,
+      "uniqueColors": 44,
+      "nonBlank": true,
+      "overflow": {
+        "innerWidth": 1440,
+        "docScrollWidth": 1440,
+        "bodyScrollWidth": 1440,
+        "offenderCount": 0,
+        "offenders": []
+      },
+      "vision": {
+        "status": "pending",
+        "notes": ""
+      },
+      "screen": "screens/id-01-bots-index-1440.png"
+    },
+    {
+      "file": "id-02-bot-create-empty-1440.png",
+      "label": "新建 Bot（空表单）",
+      "changes": [
+        "identity"
+      ],
+      "width": 1440,
+      "height": 1000,
+      "bytes": 103718,
+      "decoded": true,
+      "mean": 21.1,
+      "stddev": 21.1,
+      "uniqueColors": 59,
+      "nonBlank": true,
+      "overflow": {
+        "innerWidth": 1440,
+        "docScrollWidth": 1440,
+        "bodyScrollWidth": 1440,
+        "offenderCount": 0,
+        "offenders": []
+      },
+      "vision": {
+        "status": "pending",
+        "notes": ""
+      },
+      "screen": "screens/id-02-bot-create-empty-1440.png"
+    },
+    {
+      "file": "id-03-bot-create-filled-1440.png",
+      "label": "新建 Bot（已填写人设与模型）",
+      "changes": [
+        "identity"
+      ],
+      "width": 1440,
+      "height": 1000,
+      "bytes": 113751,
+      "decoded": true,
+      "mean": 21.5,
+      "stddev": 23.2,
+      "uniqueColors": 62,
+      "nonBlank": true,
+      "overflow": {
+        "innerWidth": 1440,
+        "docScrollWidth": 1440,
+        "bodyScrollWidth": 1440,
+        "offenderCount": 0,
+        "offenders": []
+      },
+      "vision": {
+        "status": "pending",
+        "notes": ""
+      },
+      "screen": "screens/id-03-bot-create-filled-1440.png"
+    },
+    {
+      "file": "id-04-bot-detail-after-create-1440.png",
+      "label": "创建后：自动打开新 Bot",
+      "changes": [
+        "identity"
+      ],
+      "width": 1440,
+      "height": 1000,
+      "bytes": 153731,
+      "decoded": true,
+      "mean": 27.8,
+      "stddev": 23.2,
+      "uniqueColors": 47,
+      "nonBlank": true,
+      "overflow": {
+        "innerWidth": 1440,
+        "docScrollWidth": 1440,
+        "bodyScrollWidth": 1440,
+        "offenderCount": 0,
+        "offenders": []
+      },
+      "vision": {
+        "status": "pending",
+        "notes": ""
+      },
+      "screen": "screens/id-04-bot-detail-after-create-1440.png"
+    },
+    {
+      "file": "id-05-bot-identity-persona-1440.png",
+      "label": "新 Bot 身份：人设已读取",
+      "changes": [
+        "identity"
+      ],
+      "width": 1440,
+      "height": 1000,
+      "bytes": 84355,
+      "decoded": true,
+      "mean": 25.6,
+      "stddev": 20.1,
+      "uniqueColors": 66,
+      "nonBlank": true,
+      "overflow": {
+        "innerWidth": 1440,
+        "docScrollWidth": 1440,
+        "bodyScrollWidth": 1440,
+        "offenderCount": 0,
+        "offenders": []
+      },
+      "vision": {
+        "status": "pending",
+        "notes": ""
+      },
+      "screen": "screens/id-05-bot-identity-persona-1440.png"
+    },
+    {
+      "file": "id-06-account-create-human-1440.png",
+      "label": "新建账号：用户 tab",
+      "changes": [
+        "identity"
+      ],
+      "width": 1440,
+      "height": 1000,
+      "bytes": 103307,
+      "decoded": true,
+      "mean": 16.8,
+      "stddev": 16.8,
+      "uniqueColors": 49,
+      "nonBlank": true,
+      "overflow": {
+        "innerWidth": 1440,
+        "docScrollWidth": 1440,
+        "bodyScrollWidth": 1440,
+        "offenderCount": 0,
+        "offenders": []
+      },
+      "vision": {
+        "status": "pending",
+        "notes": ""
+      },
+      "screen": "screens/id-06-account-create-human-1440.png"
+    },
+    {
+      "file": "id-07-account-create-sprite-1440.png",
+      "label": "新建账号：精灵 tab（人设 + 模型）",
+      "changes": [
+        "identity"
+      ],
+      "width": 1440,
+      "height": 1000,
+      "bytes": 105038,
+      "decoded": true,
+      "mean": 21.1,
+      "stddev": 20.4,
+      "uniqueColors": 49,
+      "nonBlank": true,
+      "overflow": {
+        "innerWidth": 1440,
+        "docScrollWidth": 1440,
+        "bodyScrollWidth": 1440,
+        "offenderCount": 0,
+        "offenders": []
+      },
+      "vision": {
+        "status": "pending",
+        "notes": ""
+      },
+      "screen": "screens/id-07-account-create-sprite-1440.png"
+    },
+    {
+      "file": "id-08-account-create-service-1440.png",
+      "label": "新建账号：服务 tab",
+      "changes": [
+        "identity"
+      ],
+      "width": 1440,
+      "height": 1000,
+      "bytes": 97053,
+      "decoded": true,
+      "mean": 15.8,
+      "stddev": 15.7,
+      "uniqueColors": 51,
+      "nonBlank": true,
+      "overflow": {
+        "innerWidth": 1440,
+        "docScrollWidth": 1440,
+        "bodyScrollWidth": 1440,
+        "offenderCount": 0,
+        "offenders": []
+      },
+      "vision": {
+        "status": "pending",
+        "notes": ""
+      },
+      "screen": "screens/id-08-account-create-service-1440.png"
+    },
+    {
+      "file": "id-09-account-human-form-1440.png",
+      "label": "用户 tab：用户名与临时密码",
+      "changes": [
+        "identity"
+      ],
+      "width": 1440,
+      "height": 1000,
+      "bytes": 104635,
+      "decoded": true,
+      "mean": 17.3,
+      "stddev": 19.6,
+      "uniqueColors": 49,
+      "nonBlank": true,
+      "overflow": {
+        "innerWidth": 1440,
+        "docScrollWidth": 1440,
+        "bodyScrollWidth": 1440,
+        "offenderCount": 0,
+        "offenders": []
+      },
+      "vision": {
+        "status": "pending",
+        "notes": ""
+      },
+      "screen": "screens/id-09-account-human-form-1440.png"
+    },
+    {
+      "file": "id-10-account-human-success-1440.png",
+      "label": "用户创建成功：一次性临时密码",
+      "changes": [
+        "identity"
+      ],
+      "width": 1440,
+      "height": 1000,
+      "bytes": 102703,
+      "decoded": true,
+      "mean": 14.5,
+      "stddev": 15.3,
+      "uniqueColors": 44,
+      "nonBlank": true,
+      "overflow": {
+        "innerWidth": 1440,
+        "docScrollWidth": 1440,
+        "bodyScrollWidth": 1440,
+        "offenderCount": 0,
+        "offenders": []
+      },
+      "vision": {
+        "status": "pending",
+        "notes": ""
+      },
+      "screen": "screens/id-10-account-human-success-1440.png"
+    },
+    {
+      "file": "id-11-account-sprite-fixed-1440.png",
+      "label": "固定精灵模式：用户名、人设与模型",
+      "changes": [
+        "identity"
+      ],
+      "width": 1440,
+      "height": 1000,
+      "bytes": 116722,
+      "decoded": true,
+      "mean": 20.9,
+      "stddev": 22.7,
+      "uniqueColors": 57,
+      "nonBlank": true,
+      "overflow": {
+        "innerWidth": 1440,
+        "docScrollWidth": 1440,
+        "bodyScrollWidth": 1440,
+        "offenderCount": 0,
+        "offenders": []
+      },
+      "vision": {
+        "status": "pending",
+        "notes": ""
+      },
+      "screen": "screens/id-11-account-sprite-fixed-1440.png"
+    },
+    {
+      "file": "id-12-account-sprite-success-1440.png",
+      "label": "精灵成功：一次性 bot key",
+      "changes": [
+        "identity"
+      ],
+      "width": 1440,
+      "height": 1000,
+      "bytes": 103481,
+      "decoded": true,
+      "mean": 14.3,
+      "stddev": 16.3,
+      "uniqueColors": 40,
+      "nonBlank": true,
+      "overflow": {
+        "innerWidth": 1440,
+        "docScrollWidth": 1440,
+        "bodyScrollWidth": 1440,
+        "offenderCount": 0,
+        "offenders": []
+      },
+      "vision": {
+        "status": "pending",
+        "notes": ""
+      },
+      "screen": "screens/id-12-account-sprite-success-1440.png"
+    },
+    {
+      "file": "id-13-sprite-account-bots-1440.png",
+      "label": "精灵创建后：账号的 Bot 区证明真实 Bot 存在",
+      "changes": [
+        "identity"
+      ],
+      "width": 1440,
+      "height": 1000,
+      "bytes": 99776,
+      "decoded": true,
+      "mean": 27.7,
+      "stddev": 19.7,
+      "uniqueColors": 64,
+      "nonBlank": true,
+      "overflow": {
+        "innerWidth": 1440,
+        "docScrollWidth": 1440,
+        "bodyScrollWidth": 1440,
+        "offenderCount": 0,
+        "offenders": []
+      },
+      "vision": {
+        "status": "pending",
+        "notes": ""
+      },
+      "screen": "screens/id-13-sprite-account-bots-1440.png"
+    },
+    {
+      "file": "id-14-group-super-admin-members-1440.png",
+      "label": "超级管理员：成员区不可添加及原因",
+      "changes": [
+        "identity"
+      ],
+      "width": 1440,
+      "height": 1000,
+      "bytes": 116478,
+      "decoded": true,
+      "mean": 27.6,
+      "stddev": 16.9,
+      "uniqueColors": 40,
+      "nonBlank": true,
+      "overflow": {
+        "innerWidth": 1440,
+        "docScrollWidth": 1440,
+        "bodyScrollWidth": 1440,
+        "offenderCount": 0,
+        "offenders": []
+      },
+      "vision": {
+        "status": "pending",
+        "notes": ""
+      },
+      "screen": "screens/id-14-group-super-admin-members-1440.png"
+    },
+    {
+      "file": "id-15-group-super-admin-grants-1440.png",
+      "label": "超级管理员：授权矩阵只读",
+      "changes": [
+        "identity"
+      ],
+      "width": 1440,
+      "height": 1000,
+      "bytes": 112438,
+      "decoded": true,
+      "mean": 27.8,
+      "stddev": 16.5,
+      "uniqueColors": 43,
+      "nonBlank": true,
+      "overflow": {
+        "innerWidth": 1440,
+        "docScrollWidth": 1440,
+        "bodyScrollWidth": 1440,
+        "offenderCount": 0,
+        "offenders": []
+      },
+      "vision": {
+        "status": "pending",
+        "notes": ""
+      },
+      "screen": "screens/id-15-group-super-admin-grants-1440.png"
+    },
+    {
+      "file": "id-16-group-tenant-admin-members-1440.png",
+      "label": "租户管理员：成员可编辑",
+      "changes": [
+        "identity"
+      ],
+      "width": 1440,
+      "height": 1000,
+      "bytes": 94800,
+      "decoded": true,
+      "mean": 26.9,
+      "stddev": 15.1,
+      "uniqueColors": 40,
+      "nonBlank": true,
+      "overflow": {
+        "innerWidth": 1440,
+        "docScrollWidth": 1440,
+        "bodyScrollWidth": 1440,
+        "offenderCount": 0,
+        "offenders": []
+      },
+      "vision": {
+        "status": "pending",
+        "notes": ""
+      },
+      "screen": "screens/id-16-group-tenant-admin-members-1440.png"
+    },
+    {
+      "file": "id-17-group-add-member-dialog-1440.png",
+      "label": "添加成员：候选账号",
+      "changes": [
+        "identity"
+      ],
+      "width": 1440,
+      "height": 1000,
+      "bytes": 90947,
+      "decoded": true,
+      "mean": 16.4,
+      "stddev": 15.3,
+      "uniqueColors": 36,
+      "nonBlank": true,
+      "overflow": {
+        "innerWidth": 1440,
+        "docScrollWidth": 1440,
+        "bodyScrollWidth": 1440,
+        "offenderCount": 0,
+        "offenders": []
+      },
+      "vision": {
+        "status": "pending",
+        "notes": ""
+      },
+      "screen": "screens/id-17-group-add-member-dialog-1440.png"
+    },
+    {
+      "file": "id-18-group-tenant-admin-member-added-1440.png",
+      "label": "租户管理员：陈墨已加入",
+      "changes": [
+        "identity"
+      ],
+      "width": 1440,
+      "height": 1000,
+      "bytes": 94527,
+      "decoded": true,
+      "mean": 27.4,
+      "stddev": 15.5,
+      "uniqueColors": 40,
+      "nonBlank": true,
+      "overflow": {
+        "innerWidth": 1440,
+        "docScrollWidth": 1440,
+        "bodyScrollWidth": 1440,
+        "offenderCount": 0,
+        "offenders": []
+      },
+      "vision": {
+        "status": "pending",
+        "notes": ""
+      },
+      "screen": "screens/id-18-group-tenant-admin-member-added-1440.png"
+    },
+    {
+      "file": "id-19-group-remove-member-dialog-1440.png",
+      "label": "移除成员：确认框",
+      "changes": [
+        "identity"
+      ],
+      "width": 1440,
+      "height": 1000,
+      "bytes": 76316,
+      "decoded": true,
+      "mean": 12.3,
+      "stddev": 9.8,
+      "uniqueColors": 44,
+      "nonBlank": true,
+      "overflow": {
+        "innerWidth": 1440,
+        "docScrollWidth": 1440,
+        "bodyScrollWidth": 1440,
+        "offenderCount": 0,
+        "offenders": []
+      },
+      "vision": {
+        "status": "pending",
+        "notes": ""
+      },
+      "screen": "screens/id-19-group-remove-member-dialog-1440.png"
+    },
+    {
+      "file": "id-20-group-tenant-admin-member-removed-1440.png",
+      "label": "租户管理员：陈墨已移除",
+      "changes": [
+        "identity"
+      ],
+      "width": 1440,
+      "height": 1000,
+      "bytes": 94721,
+      "decoded": true,
+      "mean": 27.1,
+      "stddev": 15.4,
+      "uniqueColors": 40,
+      "nonBlank": true,
+      "overflow": {
+        "innerWidth": 1440,
+        "docScrollWidth": 1440,
+        "bodyScrollWidth": 1440,
+        "offenderCount": 0,
+        "offenders": []
+      },
+      "vision": {
+        "status": "pending",
+        "notes": ""
+      },
+      "screen": "screens/id-20-group-tenant-admin-member-removed-1440.png"
+    },
+    {
+      "file": "id-21-group-create-presets-1440.png",
+      "label": "新建权限组：带描述与授权数的预设",
+      "changes": [
+        "identity"
+      ],
+      "width": 1440,
+      "height": 1000,
+      "bytes": 104590,
+      "decoded": true,
+      "mean": 16.7,
+      "stddev": 17.9,
+      "uniqueColors": 42,
+      "nonBlank": true,
+      "overflow": {
+        "innerWidth": 1440,
+        "docScrollWidth": 1440,
+        "bodyScrollWidth": 1440,
+        "offenderCount": 0,
+        "offenders": []
+      },
+      "vision": {
+        "status": "pending",
+        "notes": ""
+      },
+      "screen": "screens/id-21-group-create-presets-1440.png"
+    },
+    {
+      "file": "id-22-group-copy-created-1440.png",
+      "label": "预设副本：0 位成员、9 项授权",
+      "changes": [
+        "identity"
+      ],
+      "width": 1440,
+      "height": 1000,
+      "bytes": 96592,
+      "decoded": true,
+      "mean": 26.7,
+      "stddev": 16.5,
+      "uniqueColors": 29,
+      "nonBlank": true,
+      "overflow": {
+        "innerWidth": 1440,
+        "docScrollWidth": 1440,
+        "bodyScrollWidth": 1440,
+        "offenderCount": 0,
+        "offenders": []
+      },
+      "vision": {
+        "status": "pending",
+        "notes": ""
+      },
+      "screen": "screens/id-22-group-copy-created-1440.png"
+    },
+    {
+      "file": "id-23-settings-appearance-zh-1440.png",
+      "label": "设置 → 外观：中文",
+      "changes": [
+        "identity"
+      ],
+      "width": 1440,
+      "height": 1000,
+      "bytes": 52417,
+      "decoded": true,
+      "mean": 44.7,
+      "stddev": 16.4,
+      "uniqueColors": 27,
+      "nonBlank": true,
+      "overflow": {
+        "innerWidth": 1440,
+        "docScrollWidth": 1440,
+        "bodyScrollWidth": 1440,
+        "offenderCount": 0,
+        "offenders": []
+      },
+      "vision": {
+        "status": "pending",
+        "notes": ""
+      },
+      "screen": "screens/id-23-settings-appearance-zh-1440.png"
+    },
+    {
+      "file": "id-24-settings-appearance-en-1440.png",
+      "label": "设置 → 外观：English",
+      "changes": [
+        "identity"
+      ],
+      "width": 1440,
+      "height": 1000,
+      "bytes": 55270,
+      "decoded": true,
+      "mean": 44.8,
+      "stddev": 17.3,
+      "uniqueColors": 29,
+      "nonBlank": true,
+      "overflow": {
+        "innerWidth": 1440,
+        "docScrollWidth": 1440,
+        "bodyScrollWidth": 1440,
+        "offenderCount": 0,
+        "offenders": []
+      },
+      "vision": {
+        "status": "pending",
+        "notes": ""
+      },
+      "screen": "screens/id-24-settings-appearance-en-1440.png"
+    },
+    {
+      "file": "id-25-identity-accounts-en-1440.png",
+      "label": "English：身份 / 账号",
+      "changes": [
+        "identity"
+      ],
+      "width": 1440,
+      "height": 1000,
+      "bytes": 127051,
+      "decoded": true,
+      "mean": 28.7,
+      "stddev": 22.8,
+      "uniqueColors": 62,
+      "nonBlank": true,
+      "overflow": {
+        "innerWidth": 1440,
+        "docScrollWidth": 1440,
+        "bodyScrollWidth": 1440,
+        "offenderCount": 0,
+        "offenders": []
+      },
+      "vision": {
+        "status": "pending",
+        "notes": ""
+      },
+      "screen": "screens/id-25-identity-accounts-en-1440.png"
+    },
+    {
+      "file": "id-26-identity-groups-en-1440.png",
+      "label": "English：身份 / 权限组",
+      "changes": [
+        "identity"
+      ],
+      "width": 1440,
+      "height": 1000,
+      "bytes": 146378,
+      "decoded": true,
+      "mean": 28.9,
+      "stddev": 21.6,
+      "uniqueColors": 38,
+      "nonBlank": true,
+      "overflow": {
+        "innerWidth": 1440,
+        "docScrollWidth": 1440,
+        "bodyScrollWidth": 1440,
+        "offenderCount": 0,
+        "offenders": []
+      },
+      "vision": {
+        "status": "pending",
+        "notes": ""
+      },
+      "screen": "screens/id-26-identity-groups-en-1440.png"
+    },
+    {
+      "file": "id-27-settings-appearance-zh-restored-1440.png",
+      "label": "设置 → 外观：切回中文",
+      "changes": [
+        "identity"
+      ],
+      "width": 1440,
+      "height": 1000,
+      "bytes": 51789,
+      "decoded": true,
+      "mean": 44.7,
+      "stddev": 16.4,
+      "uniqueColors": 28,
+      "nonBlank": true,
+      "overflow": {
+        "innerWidth": 1440,
+        "docScrollWidth": 1440,
+        "bodyScrollWidth": 1440,
+        "offenderCount": 0,
+        "offenders": []
+      },
+      "vision": {
+        "status": "pending",
+        "notes": ""
+      },
+      "screen": "screens/id-27-settings-appearance-zh-restored-1440.png"
+    },
+    {
+      "file": "shared-service-form-1440.png",
+      "label": "服务账号：用户名",
+      "changes": [
+        "both"
+      ],
+      "width": 1440,
+      "height": 1000,
+      "bytes": 99118,
+      "decoded": true,
+      "mean": 16,
+      "stddev": 17.3,
+      "uniqueColors": 54,
+      "nonBlank": true,
+      "overflow": {
+        "innerWidth": 1440,
+        "docScrollWidth": 1440,
+        "bodyScrollWidth": 1440,
+        "offenderCount": 0,
+        "offenders": []
+      },
+      "vision": {
+        "status": "pending",
+        "notes": ""
+      },
+      "screen": "screens/shared-service-form-1440.png"
+    },
+    {
+      "file": "shared-service-success-1440.png",
+      "label": "服务账号创建成功：一次性 keel_svc_ 密钥",
+      "changes": [
+        "both"
+      ],
+      "width": 1440,
+      "height": 1000,
+      "bytes": 104033,
+      "decoded": true,
+      "mean": 15,
+      "stddev": 16.5,
+      "uniqueColors": 48,
+      "nonBlank": true,
+      "overflow": {
+        "innerWidth": 1440,
+        "docScrollWidth": 1440,
+        "bodyScrollWidth": 1440,
+        "offenderCount": 0,
+        "offenders": []
+      },
+      "vision": {
+        "status": "pending",
+        "notes": ""
+      },
+      "screen": "screens/shared-service-success-1440.png"
+    },
+    {
+      "file": "id-28-accounts-list-390.png",
+      "label": "390：账号列表",
+      "changes": [
+        "identity"
+      ],
+      "width": 390,
+      "height": 844,
+      "bytes": 61138,
+      "decoded": true,
+      "mean": 33.9,
+      "stddev": 33.9,
+      "uniqueColors": 88,
+      "nonBlank": true,
+      "overflow": {
+        "innerWidth": 390,
+        "docScrollWidth": 390,
+        "bodyScrollWidth": 390,
+        "offenderCount": 0,
+        "offenders": []
+      },
+      "vision": {
+        "status": "pending",
+        "notes": ""
+      },
+      "screen": "screens/id-28-accounts-list-390.png"
+    },
+    {
+      "file": "id-29-account-dialog-390.png",
+      "label": "390：新建账号（用户 tab）",
+      "changes": [
+        "identity"
+      ],
+      "width": 390,
+      "height": 844,
+      "bytes": 50867,
+      "decoded": true,
+      "mean": 35.9,
+      "stddev": 28.4,
+      "uniqueColors": 45,
+      "nonBlank": true,
+      "overflow": {
+        "innerWidth": 390,
+        "docScrollWidth": 390,
+        "bodyScrollWidth": 390,
+        "offenderCount": 0,
+        "offenders": []
+      },
+      "vision": {
+        "status": "pending",
+        "notes": ""
+      },
+      "screen": "screens/id-29-account-dialog-390.png"
+    },
+    {
+      "file": "shared-service-form-390.png",
+      "label": "390：服务 tab",
+      "changes": [
+        "both"
+      ],
+      "width": 390,
+      "height": 844,
+      "bytes": 50057,
+      "decoded": true,
+      "mean": 33.2,
+      "stddev": 33.9,
+      "uniqueColors": 51,
+      "nonBlank": true,
+      "overflow": {
+        "innerWidth": 390,
+        "docScrollWidth": 390,
+        "bodyScrollWidth": 390,
+        "offenderCount": 0,
+        "offenders": []
+      },
+      "vision": {
+        "status": "pending",
+        "notes": ""
+      },
+      "screen": "screens/shared-service-form-390.png"
+    },
+    {
+      "file": "shared-service-success-390.png",
+      "label": "390：服务创建成功（一次性密钥）",
+      "changes": [
+        "both"
+      ],
+      "width": 390,
+      "height": 844,
+      "bytes": 58176,
+      "decoded": true,
+      "mean": 29,
+      "stddev": 32,
+      "uniqueColors": 52,
+      "nonBlank": true,
+      "overflow": {
+        "innerWidth": 390,
+        "docScrollWidth": 390,
+        "bodyScrollWidth": 390,
+        "offenderCount": 0,
+        "offenders": []
+      },
+      "vision": {
+        "status": "pending",
+        "notes": ""
+      },
+      "screen": "screens/shared-service-success-390.png"
+    },
+    {
+      "file": "id-30-bots-list-390.png",
+      "label": "390：Bot 列表",
+      "changes": [
+        "identity"
+      ],
+      "width": 390,
+      "height": 844,
+      "bytes": 73231,
+      "decoded": true,
+      "mean": 34.9,
+      "stddev": 36.4,
+      "uniqueColors": 66,
+      "nonBlank": true,
+      "overflow": {
+        "innerWidth": 390,
+        "docScrollWidth": 390,
+        "bodyScrollWidth": 390,
+        "offenderCount": 0,
+        "offenders": []
+      },
+      "vision": {
+        "status": "pending",
+        "notes": ""
+      },
+      "screen": "screens/id-30-bots-list-390.png"
+    },
+    {
+      "file": "id-31-bot-create-dialog-390.png",
+      "label": "390：新建 Bot 对话框",
+      "changes": [
+        "identity"
+      ],
+      "width": 390,
+      "height": 844,
+      "bytes": 50975,
+      "decoded": true,
+      "mean": 39.1,
+      "stddev": 26.8,
+      "uniqueColors": 40,
+      "nonBlank": true,
+      "overflow": {
+        "innerWidth": 390,
+        "docScrollWidth": 390,
+        "bodyScrollWidth": 390,
+        "offenderCount": 0,
+        "offenders": []
+      },
+      "vision": {
+        "status": "pending",
+        "notes": ""
+      },
+      "screen": "screens/id-31-bot-create-dialog-390.png"
+    },
+    {
+      "file": "id-32-bot-create-filled-390.png",
+      "label": "390：已填写人设与模型",
+      "changes": [
+        "identity"
+      ],
+      "width": 390,
+      "height": 844,
+      "bytes": 60373,
+      "decoded": true,
+      "mean": 42,
+      "stddev": 34.1,
+      "uniqueColors": 100,
+      "nonBlank": true,
+      "overflow": {
+        "innerWidth": 390,
+        "docScrollWidth": 390,
+        "bodyScrollWidth": 390,
+        "offenderCount": 0,
+        "offenders": []
+      },
+      "vision": {
+        "status": "pending",
+        "notes": ""
+      },
+      "screen": "screens/id-32-bot-create-filled-390.png"
+    },
+    {
+      "file": "id-33-bot-detail-after-create-390.png",
+      "label": "390：创建后自动打开 Bot",
+      "changes": [
+        "identity"
+      ],
+      "width": 390,
+      "height": 844,
+      "bytes": 61195,
+      "decoded": true,
+      "mean": 41.9,
+      "stddev": 50.2,
+      "uniqueColors": 58,
+      "nonBlank": true,
+      "overflow": {
+        "innerWidth": 390,
+        "docScrollWidth": 390,
+        "bodyScrollWidth": 390,
+        "offenderCount": 0,
+        "offenders": []
+      },
+      "vision": {
+        "status": "pending",
+        "notes": ""
+      },
+      "screen": "screens/id-33-bot-detail-after-create-390.png"
+    },
+    {
+      "file": "id-34-bot-identity-390.png",
+      "label": "390：Bot 身份页（人设已读取）",
+      "changes": [
+        "identity"
+      ],
+      "width": 390,
+      "height": 844,
+      "bytes": 55609,
+      "decoded": true,
+      "mean": 41.4,
+      "stddev": 50.9,
+      "uniqueColors": 97,
+      "nonBlank": true,
+      "overflow": {
+        "innerWidth": 390,
+        "docScrollWidth": 390,
+        "bodyScrollWidth": 390,
+        "offenderCount": 0,
+        "offenders": []
+      },
+      "vision": {
+        "status": "pending",
+        "notes": ""
+      },
+      "screen": "screens/id-34-bot-identity-390.png"
+    },
+    {
+      "file": "id-35-groups-list-390.png",
+      "label": "390：权限组列表",
+      "changes": [
+        "identity"
+      ],
+      "width": 390,
+      "height": 844,
+      "bytes": 44635,
+      "decoded": true,
+      "mean": 31.7,
+      "stddev": 33.7,
+      "uniqueColors": 35,
+      "nonBlank": true,
+      "overflow": {
+        "innerWidth": 390,
+        "docScrollWidth": 390,
+        "bodyScrollWidth": 390,
+        "offenderCount": 0,
+        "offenders": []
+      },
+      "vision": {
+        "status": "pending",
+        "notes": ""
+      },
+      "screen": "screens/id-35-groups-list-390.png"
+    },
+    {
+      "file": "id-36-group-super-admin-members-390.png",
+      "label": "390：超级管理员成员区与原因",
+      "changes": [
+        "identity"
+      ],
+      "width": 390,
+      "height": 844,
+      "bytes": 46277,
+      "decoded": true,
+      "mean": 31.6,
+      "stddev": 23,
+      "uniqueColors": 64,
+      "nonBlank": true,
+      "overflow": {
+        "innerWidth": 390,
+        "docScrollWidth": 390,
+        "bodyScrollWidth": 390,
+        "offenderCount": 0,
+        "offenders": []
+      },
+      "vision": {
+        "status": "pending",
+        "notes": ""
+      },
+      "screen": "screens/id-36-group-super-admin-members-390.png"
+    },
+    {
+      "file": "id-37-group-super-admin-grants-390.png",
+      "label": "390：只读授权矩阵（长文本可读）",
+      "changes": [
+        "identity"
+      ],
+      "width": 390,
+      "height": 844,
+      "bytes": 42753,
+      "decoded": true,
+      "mean": 32.1,
+      "stddev": 22,
+      "uniqueColors": 69,
+      "nonBlank": true,
+      "overflow": {
+        "innerWidth": 390,
+        "docScrollWidth": 390,
+        "bodyScrollWidth": 390,
+        "offenderCount": 0,
+        "offenders": []
+      },
+      "vision": {
+        "status": "pending",
+        "notes": ""
+      },
+      "screen": "screens/id-37-group-super-admin-grants-390.png"
+    }
+  ],
+  "checks": [
+    {
+      "label": "人设编辑器已接收 Markdown 文本",
+      "ok": true,
+      "detail": "你是一名验收助手：先核对事实，再给出结论；无法核实的内容明确标注。",
+      "flow": "bot-create-1440"
+    },
+    {
+      "label": "创建后自动打开新 Bot（规格要求）",
+      "ok": true,
+      "detail": {
+        "url": "http://127.0.0.1:13691/bots/30637e0c-1111-4111-8111-30637e0c3063",
+        "botPage": 1,
+        "dialog": 0
+      },
+      "flow": "bot-create-1440"
+    },
+    {
+      "label": "Bot 身份页读出人设文本",
+      "ok": true,
+      "detail": "归属账号\n验收机器人9850\n账号类型\n精灵\n人设\n验收机器人9850\n身份档案\n9744976e-1111-4111-8111-9744976e9744\n创建时间\n今天 05:52\n最近修改\n今天 05:52\n人设说明\n你是一名验收助手：先核对事实，再给出结论；无法核实的内容明确标注。\n人设决定语气与做法，不授予任何能力。Bot 的能力只来自所属账号的范围与它自己的工作范围。\n改绑身份档案\n归档",
+      "flow": "bot-create-1440"
+    },
+    {
+      "label": "Bot 身份页没有“人设未读取”",
+      "ok": true,
+      "detail": null,
+      "flow": "bot-create-1440"
+    },
+    {
+      "label": "服务 tab 不显示密码与人设",
+      "ok": true,
+      "detail": "新建账号\n账号是权限主体；能力来自加入的权限组。\n用户\n精灵\n服务\n用户用密码登录；精灵与服务用密钥登录。\n用户名\n *\n登录名；创建后不改。\n显示名\n列表与记录里显示的名字。\n取消\n创建账号",
+      "flow": "account-dialog-1440"
+    },
+    {
+      "label": "用户成功面显示一次性临时密码",
+      "ok": true,
+      "detail": "账号已创建\n把凭据通过安全渠道交给对方。\n验收用户8971 已创建。\n临时密码（只显示这一次）\nKeel-CDWvT3uzyXEjxz\n需要更换时，由有「重置账号密码」能力的人在这个账号的安全页重置。\n关闭\n查看账号",
+      "flow": "account-dialog-1440"
+    },
+    {
+      "label": "固定精灵模式隐藏类型 tab",
+      "ok": true,
+      "detail": "新建账号\n账号是权限主体；能力来自加入的权限组。\n从 Bot 页打开：类型固定为精灵。\n用户用密码登录；精灵与服务用密钥登录。\n用户名\n *\n登录名；创建后不改。\n显示名\n列表与记录里显示的名字。\n人设名称\n会显示为人设名称。\n人设（Markdown）\n *\n​\n人设会成为这个账号的身份档案，以 Markdown 保存。\n模型类型\n文本\n默认模型\n请选择\n取",
+      "flow": "sprite-create-1440"
+    },
+    {
+      "label": "精灵成功面展示一次性 Bot key",
+      "ok": true,
+      "detail": "keel_bot_30637e0c3063484af657111141118111484af657484a",
+      "flow": "sprite-create-1440"
+    },
+    {
+      "label": "精灵账号的 Bot 区列出刚创建的真实 Bot",
+      "ok": true,
+      "detail": "这里只列这个账号拥有的 Bot；身份、工作方式与密钥在「员工」章管理。\n验收\n验收精灵0972\ntext · deepseek-v4.1-flash",
+      "flow": "sprite-create-1440"
+    },
+    {
+      "label": "超级管理员组无添加成员入口",
+      "ok": true,
+      "detail": {
+        "addCount": 0
+      },
+      "flow": "groups-1440"
+    },
+    {
+      "label": "显示了不能添加成员的原因",
+      "ok": true,
+      "detail": "04 / 03\n成员\n你缺少这个组里某些能力的授予范围，不能添加成员。\n1 位成员 · 成员的能力是它所有组的并集\n王强\n王强\nwangqiang · 用户",
+      "flow": "groups-1440"
+    },
+    {
+      "label": "权限矩阵显示只读",
+      "ok": true,
+      "detail": "04 / 02\n能力\n已授 58 项\n未授予\n已授\n只读\n能力\n风险\nKEY\n范围\n查看会话\n常规\nsession.read\n全部\n继续会话\n常规\nsession.write\n全部\n删除会话\n敏感\nsession.delete\n全部\n共享会",
+      "flow": "groups-1440"
+    },
+    {
+      "label": "陈墨已加入租户管理员",
+      "ok": true,
+      "detail": null,
+      "flow": "groups-1440"
+    },
+    {
+      "label": "陈墨已从租户管理员移除",
+      "ok": true,
+      "detail": null,
+      "flow": "groups-1440"
+    },
+    {
+      "label": "预设显示描述",
+      "ok": true,
+      "detail": "新建权限组\n从空白或预设开始，再选能力、加成员。\n名称\n *\n从预设开始\n空白组\n从零项能力开始，逐项自己选择。\n超级管理员\n内置\n部署级全权：跨组织管理全部账号、精灵与设置。\n58 项能力\n租户管理员\n内置\n本组织的日常管理：账号、权限组、精灵、模型与设置。\n9 项能力\n审计员\n内置\n只读合规：审计记录与账号/权限目录，不做修改。\n6 项能力\n从预设创建会复制它的能力；成员需要另外添加。\n取消\n创建权限组",
+      "flow": "groups-1440"
+    },
+    {
+      "label": "预设显示授权数",
+      "ok": true,
+      "detail": "新建权限组\n从空白或预设开始，再选能力、加成员。\n名称\n *\n从预设开始\n空白组\n从零项能力开始，逐项自己选择。\n超级管理员\n内置\n部署级全权：跨组织管理全部账号、精灵与设置。\n58 项能力\n租户管理员\n内置\n本组织的日常管理：账号、权限组、精灵、模型与设置。\n9 项能力\n审计员\n内置\n只读合规：审计记录与账号/权限目录，不做修改。\n6 项能力\n从预设创建会复制它的能力；成员需要另外添加。\n取消\n创建权限组",
+      "flow": "groups-1440"
+    },
+    {
+      "label": "副本带 0 位成员与 9 项授权",
+      "ok": true,
+      "detail": "04 / 身份 · 权限组\n验收副本953\n自定义\n0 位成员\n已授 9 项\n记录 05\n另存为副本\n权限只做加法：账号的最终能力是所有组与直接授权的并集。登记后写入记录 05。\n最近修改 \n今天 05:52",
+      "flow": "groups-1440"
+    },
+    {
+      "label": "切换到 English 立即生效",
+      "ok": true,
+      "detail": "Appearance\nThe theme follows the system, or is fixed to light / dark; the choice is remembered and restored at the next launch.\nColor preference\nFollow system\nLight\nDark\nCurrent: Dark\nLanguage\nFollow ",
+      "flow": "language-1440"
+    },
+    {
+      "label": "语言偏好写入 Storage",
+      "ok": true,
+      "detail": {
+        "stored": "en"
+      },
+      "flow": "language-1440"
+    },
+    {
+      "label": "English 账号页 UI 文案无中文",
+      "ok": true,
+      "detail": {
+        "cjk": 82,
+        "matches": [],
+        "sample": "Identity\nAccounts\nGroups 5\n李娜\n李娜\nlina · User\n王强\n王强\nwangqiang · User\nSuper admin\n陈墨\n陈墨\nchenmo · User\n赵一\n赵一鸣\nzhaoym · User\n吴桐\n吴桐\nwutong · User · Disabled\n周雨\n周雨\nzhouyu · User\n许宁\n许宁\nxu"
+      },
+      "flow": "language-1440"
+    },
+    {
+      "label": "English 权限组页 UI 文案无中文",
+      "ok": true,
+      "detail": {
+        "cjk": 47,
+        "matches": [],
+        "sample": "Identity\nAccounts\nGroups 5\nSA\nSuper admin\nBuilt-in · All capabilities · 58 · 1 people\nOA\nOrganization admin\nBuilt-in · 9 · 3 people\n客服\n客服组\n6 · 8 people\nB运\nBot 运营\n9 · 2 people\nAU\nAu"
+      },
+      "flow": "language-1440"
+    },
+    {
+      "label": "切回中文生效",
+      "ok": true,
+      "detail": "外观\n主题跟随系统，或固定为浅色 / 深色；选择会被记住，下次启动照此显示。\n颜色偏好\n跟随系统\n浅色\n深色\n当前生效：深色\n语言\n跟随系统\n中文\nEnglish\n跟随系统，或固定界面语言；选择会被记住。 当前：中文",
+      "flow": "language-1440"
+    },
+    {
+      "label": "服务成功面显示 keel_svc_ 明文",
+      "ok": true,
+      "detail": "keel_svc_cd7a2e2f111138626854111141118111386268543862",
+      "flow": "service-keys-1440"
+    },
+    {
+      "label": "390 服务成功面显示 keel_svc_ 明文",
+      "ok": true,
+      "detail": "keel_svc_b143fd86111138626854111141118111386\n268543862",
+      "flow": "narrow-account-390"
+    },
+    {
+      "label": "390 Bot 身份页读出人设",
+      "ok": true,
+      "detail": "归属账号\n验收机器人2823\n账号类型\n精灵\n人设\n验收机器人2823\n身份档案\n9744976e-1111-4111-8111-9744976e9744\n创建时间\n今天 05:52\n最近修改\n今天 05:52\n人设说明\n你是窄屏验收助手：先核对事实，再给出结论。\n人设决定语气与做法，不授予任何能力。Bot 的能力只来自所\n属账号的范围与它自己的工作范围。\n改绑身份档案\n归档 Bot",
+      "flow": "narrow-bot-390"
+    },
+    {
+      "label": "390 超级管理员组显示不可添加原因",
+      "ok": true,
+      "detail": "04 / 03\n成员\n你缺少这个组里某些能力的授予范围，不能添加成员。\n1 位成员 · 成员的能力是它所有组的并集\n王强\n王强\nwangqiang · 用户",
+      "flow": "narrow-groups-390"
+    },
+    {
+      "label": "390 授权矩阵仍只读",
+      "ok": true,
+      "detail": "04 / 02\n能力\n已授 58 项\n未授予\n已授\n只读\n查看会话\nsession.read\n常规\n全部\n继续会话\nsession.write\n常规\n全部\n删除会话\nsession.delete\n敏感\n全部\n共享会话\nsession.sha",
+      "flow": "narrow-groups-390"
+    }
+  ],
+  "errors": {
+    "console": [],
+    "page": [],
+    "failedRequests": [],
+    "httpErrors": [],
+    "ignoredFailedRequests": [
+      {
+        "flow": "language-1440",
+        "method": "GET",
+        "url": "http://127.0.0.1:13691/app.8d7a24ac78.js",
+        "error": "net::ERR_ABORTED"
+      },
+      {
+        "flow": "language-1440",
+        "method": "GET",
+        "url": "http://127.0.0.1:13691/app.8d7a24ac78.js",
+        "error": "net::ERR_ABORTED"
+      },
+      {
+        "flow": "language-1440",
+        "method": "GET",
+        "url": "http://127.0.0.1:13691/app.8d7a24ac78.js",
+        "error": "net::ERR_ABORTED"
+      }
+    ]
+  },
+  "ignoredRequests": 3,
+  "findings": [],
+  "states": [],
+  "visionReview": "pending"
+}

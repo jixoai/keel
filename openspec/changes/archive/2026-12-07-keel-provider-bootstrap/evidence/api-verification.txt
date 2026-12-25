@@ -1,0 +1,4 @@
+$ GET /v1/settings/models
+{"revision":2,"source":"stored","document":{"providers":[{"id":"magpie","name":"Magpie","api":{"type":"openai-chat-completions","baseUrl":"http://127.0.0.1:13792/v1"},"access":{"type":"api-key","ref":"secret:provider_magpie"},"modelIds":["deepseek-v4.1-flash","deepseek-v4.1-pro"],"visibility":"visible"}],"selection":{"providerId":"magpie","modelId":"deepseek-v4.1-flash"}},"selection":{"providerId":"magpie","modelId":"deepseek-v4.1-flash"},"issues":[]}
+$ POST /v1/providers/magpie/test
+{"providerId":"magpie","providerType":"llm","apiType":"openai-chat-completions","endpoint":"http://127.0.0.1:13792/v1","ok":true,"status":"ready","latencyMs":23,"modelCount":2,"models":["deepseek-v4.1-flash","deepseek-v4.1-pro"]}

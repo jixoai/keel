@@ -1,0 +1,70 @@
+owner-bot-bootstrap verification
+date: 2026-11-29
+branch: feat/owner-bot-bootstrap
+
+Build / compile
+  go build ./...                                             exit 0
+  go test -run '^$' ./...                                    exit 0
+  go test -count=1 ./cmd/keel (KEEL_TEST_DSN, real PG)       exit 0
+
+Owner Bot tests (real PostgreSQL): PASS
+  TestEnsureOwnerBotProvisionsIndependentTenantAdmin
+  TestEnsureOwnerBotDefersWithoutDefaultModel
+  TestEnsureOwnerBotNeverOverwritesAnExistingOwner
+  TestFirstSuperAdminAccount
+  TestOwnerBotModelSelectionRequiresACompleteDefault
+  TestSeedOwnerBotForBootDefersWithoutRuntime
+  TestEnsureOwnerBotReconcilesSeededHarness
+    - refreshes tools and restores tenant-admin membership
+  TestEnsureOwnerBotReconcilesAPartialRole
+
+Owner tool tests (real PostgreSQL, production access bridge): PASS
+  TestOwnerToolCreatesBotAndTeam
+    - Owner Bot session calls owner.create_bot with permissions
+      ["bot.read","session.read"] and tools ["read","write"]
+    - independent kind=bot account + Role + Profile + Bot + owner relation
+    - two direct grants at the caller's effective tenant scope
+    - owner.create_team seals a one-captain TeamBot
+  TestOwnerToolRefusesUnknownPermission
+  TestOwnerToolRefusesPermissionTheCallerDoesNotHold
+    - harness narrowed to the five creation keys; requesting secret.read.value
+      is refused with permission_denied and writes no Bot
+  TestOwnerToolNormalizesModelKindAndDefaultsToolsToServedBuiltins
+  TestOwnerToolRejectsMalformedTeamBeforeAuthorizing
+  TestOwnerToolListsVisibleRoster
+  TestOwnerToolDispatchesItsClosedActions
+  TestOwnerToolUnknownActionIsTyped
+  TestOwnerToolWithoutBackendIsNotWired
+
+Owner tool permission map
+  create_bot   -> account.permission.grant
+  create_team  -> team_bot.manage
+  list_bots    -> bot.read
+  list_teams   -> team_bot.read
+
+Grant scope
+  New grants use the caller's effective scope, capped at tenant. A super-admin
+  caller (effective scope all) therefore cannot mint a cross-tenant Bot.
+  The escalation test asserts no Bot row is written on refusal.
+
+Tool registry availability
+  The owner tool reads the live assembly, not a one-time snapshot. If the
+  assembly is unavailable (nil registry), create_bot fails closed with
+  backend_error instead of accepting an unvalidated tool name.
+
+Default-model rule
+  ownerBotModelFromSelection accepts only a complete provider/model pair.
+  A deployment with no models document, an incomplete default, or only a
+  selectable catalogue entry defers the seed. The zero-config fake model is
+  deliberately NOT used: it is not a durable Bot identity and cannot run work.
+
+Local zero-config smoke (macOS, isolated KEEL_HOME, no KEEL_DSN)
+  keel start --no-open -addr 127.0.0.1:13890                  ready 200
+  GET /v1/bots                                               Owner Bot absent
+  log: "owner bot seed deferred: no complete default model"
+  This is the expected no-model state; provisioning retries after an operator
+  configures a complete default selection and restarts.
+
+OpenSpec
+  openspec validate owner-bot-bootstrap --strict             valid
+  openspec validate --specs --strict                         50/50 valid

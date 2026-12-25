@@ -1,0 +1,978 @@
+{
+  "task": "Keel #228 Phase 3a WorkNavigation Web slice",
+  "worktree": "/Users/admin/Development/GitHub/jixoai/fde2e/keel/.worktrees/keel-228-p3",
+  "baseHead": "cb56f577c2991f1f00c451e653cf29dededbfbce",
+  "frozenHead": "56e538e88503aa27ff482db4d3f840f8cc79a4b9",
+  "rebasedHead": "5770dcadd535127b87babd1507e5f7c0f36e1263",
+  "status": "afbe1248: current-head web package rebuilt from afbe1248, 64-shot visual evidence captured/validated (20 route + 18 state + 26 four-viewport), 26/26 scroll assertions pass with no product defect, coverage/report/evidence updated; PR #293 still open, not merged.",
+  "visualAuditRevision": "56e538e88503aa27ff482db4d3f840f8cc79a4b9 against origin/main 8df3cc6948696f67ef83a8d5385bf677d8323b0c",
+  "scope": [
+    "Bots/Projects/Sessions projections",
+    "shared Sessions boundary",
+    "explicit Project membership",
+    "source Session link",
+    "account Session pins and stale-order recovery"
+  ],
+  "excluded": [
+    "OpenDesign",
+    "fabricated Sandbox UI/contract",
+    "fabricated Board paths or behavior",
+    "push",
+    "PR",
+    "whole-change archive"
+  ],
+  "artifacts": {
+    "browserSteps": "e2e/steps.json",
+    "browserReport": "e2e/report.html",
+    "visualCoverage": "visual-audit/coverage.json",
+    "visualReport": "visual-audit/report.html",
+    "visualGenerator": "visual-audit/generate.mjs",
+    "pixelSanityTests": "visual-audit/pixel-sanity-test.mjs",
+    "axisCCurrentManualClockMatrix": "tui-manual-clock-axis-c/results.txt",
+    "post291ManualClockMatrix": "tui-manual-clock-post-291/results.txt",
+    "post291LegacySuites": [
+      "legacy-commands-post-291.log",
+      "legacy-open-intelligent-post-291.log",
+      "legacy-share-post-291.log"
+    ],
+    "post291GatesLog": "post-291-validation.log",
+    "affectedScreenSuites": "../tui-screen-gates-axis-c.log",
+    "wallClockFullMatrix": "tui-flake-matrix/results.txt",
+    "failureTimeDiagnostic": "tui-flake-diagnostic/filtered-1.log",
+    "manualClockIsolatedMatrix": "tui-manual-clock/results.txt",
+    "manualClockFullMatrix": "tui-manual-clock-full/results.txt",
+    "postRebaseWebPackage": "../../../.artifacts/work-ia-frozen-web/Keel",
+    "postRebaseFocusedGates": "tui-manual-clock-full/post-rebase.xml"
+  },
+  "axisCVisualEvidence": {
+    "viewport": "390x844, real IAB screenshots, local ?fixture=1; latest fixture logo is emoji+text with dots, blue/teal gradient, circle",
+    "captures": [
+      "visual-audit/axis-c/bots-390-light-latest.png",
+      "visual-audit/axis-c/projects-390-light-composite.png",
+      "visual-audit/axis-c/sessions-390-light-composite-chip-pin.png",
+      "visual-audit/axis-c/sessions-390-light-pin-menu.png",
+      "visual-audit/axis-c/project-create-390-light-latest.png",
+      "visual-audit/axis-c/sessions-390-dark.png",
+      "visual-audit/axis-c/projects-390-dark.png"
+    ],
+    "rowActions": "Session right-side menu button visible and opened; Projects right-side menu button visible; Bot right-side menu buttons are visible in the Bots screenshot. Project row and Session chip both render the composite logo.",
+    "stateCoverage": {
+      "success": "captured for Bots, Projects, Sessions",
+      "empty": "existing screenshots and prior visual audit",
+      "loading": "captured on the real WorkNavigation fixture loading skeleton: visual-audit/axis-c/states/loading-1280-dark.png (1280x900) and loading-390-light.png (390x844); fixture projection delay, not global reconnect",
+      "error": "TUI assertion covers one-shot projection failure and successful Retry recovery; real IAB fixture screenshot shows designed project-load error and Retry at 390x844 light: visual-audit/axis-c/states/error-390-light.png; global reconnect is not used as evidence",
+      "permissionDenied": "Fixture principal lacks project.read; TUI explanation assertion and real IAB screenshot at 390x844 light: visual-audit/axis-c/states/permission-denied-390-light.png"
+    },
+    "status": "HISTORICAL (56e538e/58358713 era) — all three WorkNavigation states have fixture/TUI/IAB evidence; loading is 1280x900 dark + 390x844 light; requested post-rebase gates pass; independent A/B/C review pending",
+    "historical": true
+  },
+  "observations": {
+    "browser": "10/10 fixture steps PASS; no production data writes; not a live backend proof",
+    "visual": "16 changed files, 3 pairs, 13 explicit type-1 exemptions, UNCOVERED=0, 5 decoded screenshots pass content sanity",
+    "pixelSanity": "4 blank/transparent negative cases rejected; 10 RGB/RGBA filter cases agree; truncated PNG rejected",
+    "tuiWallClock": "N=5 complete suites: 3 green, 2 red; both red at native bounds for session-row-demo-compact-only",
+    "tuiDiagnostic": "Failure-time scene layout and accessibility button exist/unclipped; native lookup can still fail; clipping and absent testID not supported",
+    "tuiManualClockIsolated": "8/8 targeted runs pass using official NSH clock; no fixed sleep/retry/assertion relaxation",
+    "tuiManualClockFull": "Previous frozen implementation: N=5 full suites, each 21/21, 0 failures/errors/skips; wall-clock history remains 3/5 pass, 2/5 native-bounds failures.",
+    "axisCCurrentManualClock": "Historical pre-fixture-state snapshot: N=5 full App.tui.test.tsx runs, each 22/22, 0 failures; logs full-1.log through full-5.log and results.txt in tui-manual-clock-axis-c/.",
+    "post291ManualClock": "N=5 complete App.tui.test.tsx suites, each 25/25 passed, 0 failed; exit 0; logs and corrected results.txt in tui-manual-clock-post-291/.",
+    "affectedScreenSuites": "Post-#291: commands 7/7, open-intelligent 6/6, share 3/3; per-suite logs in post291LegacySuites.",
+    "pre291Gates": "Prior pre-#291 gate snapshot: nsh check passes; WorkNavigation 5/5, FixtureIdentity 6/6, HTTP identity 12/12, IdentityStream 23/23, and App.tui.test.tsx 21/21 pass; strict OpenSpec, shard integrity, PNG sanity, visual coverage, web package, diff checks pass. These results are historical and not post-rebase verification.",
+    "post291KitsAndShards": "kit-size self-test + web lint PASS; kit-icon self-test + web lint PASS; web-tests-shards integrity PASS (138 files; a=46, b=47, c=45)",
+    "post291Citations": "CITATIONS OK (1500)",
+    "post291OpenSpec": "strict validation: keel-work-ia is valid",
+    "post291DiffCheck": "git diff --check PASS",
+    "processCleanup": "Python PID 74079 terminated; ps and lsof TCP13680 show no process/listener; port registry row released"
+  },
+  "review": {
+    "A": "pending",
+    "B": "pending",
+    "C": "pending"
+  },
+  "frozenHeadStatus": "historical (superseded by currentHead afbe1248d11ad24ab1fc32894184692d983c5bdb)",
+  "visualAuditRevisionStatus": "historical (56e538e vs origin/main 8df3cc69)",
+  "postRebaseWebPackageStatus": "historical package (rebased/frozen revision, not current head)",
+  "evidenceLifecycle": {
+    "currentHead": "afbe1248d11ad24ab1fc32894184692d983c5bdb",
+    "base": "origin/main 49632345922efc0bf05ae063cccdf49b5c33871b",
+    "historicalHeads": [
+      "56e538e88503aa27ff482db4d3f840f8cc79a4b9",
+      "58358713849bc5434ccdb3b26acd8b25f5f5c23e"
+    ],
+    "note": "Old visual-audit and axis-C blocks are kept for history; only currentHeadVisualEvidence is bound to the current head."
+  },
+  "currentHead": "afbe1248d11ad24ab1fc32894184692d983c5bdb",
+  "currentHeadVisualEvidence": {
+    "head": "afbe1248d11ad24ab1fc32894184692d983c5bdb",
+    "branch": "task/keel-228-p3-work-ia",
+    "base": "origin/main 49632345922efc0bf05ae063cccdf49b5c33871b",
+    "diffMode": "three-dot (git diff origin/main...HEAD); the branch merge-base is 8df3cc69, so a two-dot diff would list unrelated #295 media changes",
+    "build": {
+      "command": "scripts/package-web.sh /Users/admin/Development/GitHub/jixoai/fde2e/keel/.worktrees/keel-228-p3/.artifacts/keel-228-axis-c-afbe1248-web",
+      "startedAt": "2026-12-14 16:40:41",
+      "firstAttempt": "exit 1 after 3s: transient missing ~/.nsh/target/describe/nsh-app-nsh-extra-describe",
+      "retry": "NSH_VERBOSE=1 scripts/package-web.sh ... succeeded; nsh package reported 8.1s; package written 16:42",
+      "nsh": "0.9.0 (24aaed6)",
+      "keel": "0.19.0",
+      "path": ".artifacts/keel-228-axis-c-afbe1248-web/Keel",
+      "appBundle": "app.43ff354e57.js",
+      "appBundleSha256": "43ff354e57f619b60e8a0bec39c6d821f92499d010c27037b80530a31e1fd3ad",
+      "indexHtmlSha256": "8964015e46f755f4a87aceef26e2acb864c7f4f32f3092ebf61d5871a1cd32d2",
+      "buildInfoSha256": "3c52d54abb766dd958f8dd862b5bc1b7ee2380f1a66f34870eae61065a7514a2",
+      "aggregateFilesSha256": "f50c190a2a0c72222c5f622173901687e1351d083315c6473248e76c71560bbe",
+      "note": "fresh build; the 11:13 package under .artifacts/keel-228-axis-c-rerun-web was not reused"
+    },
+    "captureDir": "visual-audit/axis-c/current-head-afbe1248",
+    "captures": [
+      {
+        "file": "bots-1280-dark.png",
+        "route": "work-navigation:bots",
+        "viewport": "1280x900",
+        "theme": "dark",
+        "sha256": "18f57a3716a2af24798b37cb8a3457f404c4471b8df13a5ca7a4c5661b18768d",
+        "bytes": 145874
+      },
+      {
+        "file": "bots-1280-light.png",
+        "route": "work-navigation:bots",
+        "viewport": "1280x900",
+        "theme": "light",
+        "sha256": "9afbc87cb1b97d5663470d10a0e1023e552dc37e7d02b9ef799a996fa36c3189",
+        "bytes": 146308
+      },
+      {
+        "file": "bots-390-dark.png",
+        "route": "work-navigation:bots",
+        "viewport": "390x844",
+        "theme": "dark",
+        "sha256": "f5b55d18cdeeaaf83bbe02597f46959c246bf9db67cb777635b9cff9afd09215",
+        "bytes": 82152
+      },
+      {
+        "file": "bots-390-light.png",
+        "route": "work-navigation:bots",
+        "viewport": "390x844",
+        "theme": "light",
+        "sha256": "008467237a4659a5e986127bd5a3b498378a25e49a2ba6d5ccaf974dc8fbd51d",
+        "bytes": 82843
+      },
+      {
+        "file": "projects-1280-dark.png",
+        "route": "work-navigation:projects",
+        "viewport": "1280x900",
+        "theme": "dark",
+        "sha256": "9680d88e6647e103d61f76b6ff5003a39bd0b71cf39313084fd5a8e9fbb6a2a5",
+        "bytes": 101272
+      },
+      {
+        "file": "projects-1280-light.png",
+        "route": "work-navigation:projects",
+        "viewport": "1280x900",
+        "theme": "light",
+        "sha256": "92111163d59e64e555c94fefcd718067201bf7f4a8b842d5de2d32dc232f6e97",
+        "bytes": 101521
+      },
+      {
+        "file": "projects-390-dark.png",
+        "route": "work-navigation:projects",
+        "viewport": "390x844",
+        "theme": "dark",
+        "sha256": "52155056abce314b23ca9e6096bfb3eaf490a090ddbac0f93e8ed70b810ec76a",
+        "bytes": 57195
+      },
+      {
+        "file": "projects-390-light.png",
+        "route": "work-navigation:projects",
+        "viewport": "390x844",
+        "theme": "light",
+        "sha256": "b5ed6cc7838b3083d64397bc8075bca51620121de0055e4b0aa43ebfe3b93022",
+        "bytes": 58052
+      },
+      {
+        "file": "sessions-1280-dark.png",
+        "route": "work-navigation:sessions",
+        "viewport": "1280x900",
+        "theme": "dark",
+        "sha256": "6769a49e183b9e90307b1ca0a3d0dfcac901964db44c3b50dc96e8d361eb2338",
+        "bytes": 149522
+      },
+      {
+        "file": "sessions-1280-light.png",
+        "route": "work-navigation:sessions",
+        "viewport": "1280x900",
+        "theme": "light",
+        "sha256": "020009bfe0a8cf4bf70a6826bd49eccedd0b90722fb58998e2256497026379b1",
+        "bytes": 149992
+      },
+      {
+        "file": "sessions-390-dark.png",
+        "route": "work-navigation:sessions",
+        "viewport": "390x844",
+        "theme": "dark",
+        "sha256": "0255c4e91313449d12ed36edf35cd0fae77a9e576b9ee8c60466a2aa21b2f96d",
+        "bytes": 90347
+      },
+      {
+        "file": "sessions-390-light.png",
+        "route": "work-navigation:sessions",
+        "viewport": "390x844",
+        "theme": "light",
+        "sha256": "9600c533468429fce49e631b717ee154916c1396fe3b49d3e72793aa0df5e566",
+        "bytes": 90617
+      },
+      {
+        "file": "session-menu-1280-dark.png",
+        "route": "work-navigation:sessions · row context menu open",
+        "viewport": "1280x900",
+        "theme": "dark",
+        "sha256": "b4cc656d9976cde93c36f2e8c44efc6e86584101cbfe2053bd0dbbe431e31350",
+        "bytes": 143039
+      },
+      {
+        "file": "session-menu-1280-light.png",
+        "route": "work-navigation:sessions · row context menu open",
+        "viewport": "1280x900",
+        "theme": "light",
+        "sha256": "77b415d5b66535155bcff38173881a904a4af8001d6c4657cc245c88db312bc7",
+        "bytes": 143205
+      },
+      {
+        "file": "project-create-1280-dark.png",
+        "route": "work-navigation:project-create sheet",
+        "viewport": "1280x900",
+        "theme": "dark",
+        "sha256": "9a5786b85f99d6f0a539934061e1d1fbeb756638ef01e54b45700d8526094e73",
+        "bytes": 191492
+      },
+      {
+        "file": "project-create-1280-light.png",
+        "route": "work-navigation:project-create sheet",
+        "viewport": "1280x900",
+        "theme": "light",
+        "sha256": "4e84f6528facd9aaa9ed1599b66236911c5d829271d058330d0d0b4f13819d3e",
+        "bytes": 193637
+      },
+      {
+        "file": "conversation-1280-dark.png",
+        "route": "conversation",
+        "viewport": "1280x900",
+        "theme": "dark",
+        "sha256": "317a7b8c9cfc1e205da73d65798540f6d7675f7fbef4e8e6e8c5c5d647ed4eb9",
+        "bytes": 147004
+      },
+      {
+        "file": "conversation-1280-light.png",
+        "route": "conversation",
+        "viewport": "1280x900",
+        "theme": "light",
+        "sha256": "f93a0764854892a7c37f40235a2bfdd091606383c4194db76425ee70b0266e55",
+        "bytes": 145673
+      },
+      {
+        "file": "conversation-390-dark.png",
+        "route": "conversation",
+        "viewport": "390x844",
+        "theme": "dark",
+        "sha256": "b787115ad444cdb14eacafb0091fa654b3e6ed20d3cf3129d0dc45167cf97931",
+        "bytes": 50223
+      },
+      {
+        "file": "conversation-390-light.png",
+        "route": "conversation",
+        "viewport": "390x844",
+        "theme": "light",
+        "sha256": "509a5d289671f6cb9485877aa0098a7eb87ef4253d531abdc1167824e5e37621",
+        "bytes": 49466
+      }
+    ],
+    "matrix": {
+      "routes": [
+        "bots",
+        "projects",
+        "sessions"
+      ],
+      "viewports": [
+        "1280x900",
+        "390x844"
+      ],
+      "themes": [
+        "dark",
+        "light"
+      ],
+      "routeShots": 12,
+      "sessionMenuShots": 2,
+      "projectCreateShots": 2,
+      "conversationShots": 4,
+      "stateShots": 18,
+      "total": 38
+    },
+    "uncovered": [
+      "export-off row menu: fixture capabilities report session.export=true; covered by web/src/screens/work-navigation.test.tsx export-off scenario (CI web-tests a, run 49245900874).",
+      "zero-sessions empty variant: the scripted fixture always seeds sessions; captured the reachable filtered-empty variant (没有匹配的会话) at 1280/390 light.",
+      "native 390 error boot: a 390x844 boot consumes the one-shot fixture failure and a post-load refresh clears projectsError before a stable frame; error-390-*.png is the same error DOM established at 1280 then resized to 390x844 (recorded in trigger/native390Boot), and the TUI error+Retry assertion covers behavior."
+    ],
+    "uncoveredNotes": [
+      "All requested matrix cells are captured: loading/error/permission-denied at 1280/390 × dark/light; project-chip located at 1280/390 × dark/light; filtered empty at 1280/390 light.",
+      "The three items listed in uncovered are variant/provenance caveats, not missing requested screenshots.",
+      "Terminal-only transcript keyboard hint (platform.idiom === \"terminal\", web/src/screens/conversation.tsx:551-564) never renders on web; recorded as a type-1 exemption, not a screenshot.",
+      "Loading/error/permission state shots are now bound to afbe1248; the old axis-c/states images remain historical."
+    ],
+    "validation": "38/38 current-head captures (20 route + 18 state) pass exact viewport, >=10KB, PNG integrity, decoded-pixel non-blank checks, unique SHA-256, zero page errors, no horizontal overflow, scheme class matches theme; route dark/light pairs also pass luminance ordering. generate.mjs validated 39 unique images (12 pair images + 38 axis-C captures, 11 overlaps).",
+    "server": {
+      "command": "python3 -m http.server 13697 -d .artifacts/keel-228-axis-c-afbe1248-web/Keel (state-capture session; same package, no rebuild)",
+      "pid": 41879,
+      "port": 13697,
+      "lsofBefore": "Python 41879 admin 5u IPv6 0xd2911a9df8d7d4f7 0t0 TCP *:13697 (LISTEN)",
+      "recycle": "kill 41879",
+      "lsofAfter": "no listener (lsof -nP -iTCP:13697 -sTCP:LISTEN exit 1)",
+      "curlAfter": "000, curl exit 7",
+      "pgrepAfter": "no-http-server",
+      "previousSession": "route-matrix session pid 37973 was killed earlier: lsof exit 1, curl 000/exit 7, pgrep no-http-server"
+    },
+    "report": "visual-audit/report.html",
+    "coverage": "visual-audit/coverage.json",
+    "tooling": "Playwright-core 1.66.0 + system Chrome (channel chrome), headless, DPR 1",
+    "generatorNotes": "generate.mjs compares three-dot against origin/main (PR diff), prints the Axis-C capture count dynamically, and accepts the four required viewport sizes (375x812, 390x844, 768x1024, 1440x900) plus 1280x900; the current report validates 65 unique images and lists 64 Axis-C captures.",
+    "stateCaptures": [
+      {
+        "file": "axis-c/current-head-afbe1248/states/loading-1280-dark.png",
+        "route": "work-navigation:loading",
+        "viewport": "1280x900",
+        "theme": "dark",
+        "sha256": "c420c6ed3170d0c0b64318ded98bbc6873de537395649916d65baf0511f2aac1",
+        "bytes": 67030,
+        "trigger": "?fixture=1&delay=12000 (fixtureNavigationDelayMs=12000)"
+      },
+      {
+        "file": "axis-c/current-head-afbe1248/states/loading-1280-light.png",
+        "route": "work-navigation:loading",
+        "viewport": "1280x900",
+        "theme": "light",
+        "sha256": "866beb22ea7bc911d2c9b12d386c8cbd7c3b1bde71f08c35fc8fb0a532fc888b",
+        "bytes": 67749,
+        "trigger": "?fixture=1&delay=12000 (fixtureNavigationDelayMs=12000)"
+      },
+      {
+        "file": "axis-c/current-head-afbe1248/states/loading-390-dark.png",
+        "route": "work-navigation:loading",
+        "viewport": "390x844",
+        "theme": "dark",
+        "sha256": "85a5c77ded9feb6f27fcfb1736b0445c1ca61840a6f0e1a3fb7a36af84e44953",
+        "bytes": 19982,
+        "trigger": "?fixture=1&delay=12000 (fixtureNavigationDelayMs=12000)"
+      },
+      {
+        "file": "axis-c/current-head-afbe1248/states/loading-390-light.png",
+        "route": "work-navigation:loading",
+        "viewport": "390x844",
+        "theme": "light",
+        "sha256": "190cfdb156ddc4d07e496246b7d228beb8c609e1a191cc12dac557f3fcb193c4",
+        "bytes": 20302,
+        "trigger": "?fixture=1&delay=12000 (fixtureNavigationDelayMs=12000)"
+      },
+      {
+        "file": "axis-c/current-head-afbe1248/states/error-1280-dark.png",
+        "route": "work-navigation:projects · data error + Retry",
+        "viewport": "1280x900",
+        "theme": "dark",
+        "sha256": "dd6450f206d88f947b478b52901071007cf0897179f6e064001a04711353311a",
+        "bytes": 76042,
+        "trigger": "?fixture=1&fail=navigation (fixtureNavigationFailOnce=true, listProjects 503), then Projects tab",
+        "errorText": "项目加载失败\n服务暂不可用：工作导航 fixture 暂时不\n可用，请重试。\n重试"
+      },
+      {
+        "file": "axis-c/current-head-afbe1248/states/error-1280-light.png",
+        "route": "work-navigation:projects · data error + Retry",
+        "viewport": "1280x900",
+        "theme": "light",
+        "sha256": "d4e779f075b52ad6391b3a06dc5ce15d528a2df0145fc24b08d1ea699efc5608",
+        "bytes": 76407,
+        "trigger": "?fixture=1&fail=navigation (fixtureNavigationFailOnce=true, listProjects 503), then Projects tab",
+        "errorText": "项目加载失败\n服务暂不可用：工作导航 fixture 暂时不\n可用，请重试。\n重试"
+      },
+      {
+        "file": "axis-c/current-head-afbe1248/states/permission-denied-1280-dark.png",
+        "route": "work-navigation:projects · project.read denied",
+        "viewport": "1280x900",
+        "theme": "dark",
+        "sha256": "b2d6895d9f6b10f91b53952a1cfd7482dca5b64c5d4c0317c27515623590b9d8",
+        "bytes": 71839,
+        "trigger": "?fixture=1&permission=project-denied (fixtureNavigationDeniedPermissions=[project.read,project.manage]), then Projects tab",
+        "permissionText": "暂无项目读取权限\n需要 project.read 权限才能浏览项目。"
+      },
+      {
+        "file": "axis-c/current-head-afbe1248/states/permission-denied-1280-light.png",
+        "route": "work-navigation:projects · project.read denied",
+        "viewport": "1280x900",
+        "theme": "light",
+        "sha256": "007268f526cb556bb38dff67be26ee3be920710efde4c9b63ce0a6bad2123fd9",
+        "bytes": 72091,
+        "trigger": "?fixture=1&permission=project-denied (fixtureNavigationDeniedPermissions=[project.read,project.manage]), then Projects tab",
+        "permissionText": "暂无项目读取权限\n需要 project.read 权限才能浏览项目。"
+      },
+      {
+        "file": "axis-c/current-head-afbe1248/states/permission-denied-390-dark.png",
+        "route": "work-navigation:projects · project.read denied",
+        "viewport": "390x844",
+        "theme": "dark",
+        "sha256": "e897eeab32eab5e31262b8b1b13d5a3744fe39dc6e7e489b89dd422d18ff58e0",
+        "bytes": 25682,
+        "trigger": "?fixture=1&permission=project-denied (fixtureNavigationDeniedPermissions=[project.read,project.manage]), then Projects tab",
+        "permissionText": "暂无项目读取权限\n需要 project.read 权限才能浏览项目。"
+      },
+      {
+        "file": "axis-c/current-head-afbe1248/states/permission-denied-390-light.png",
+        "route": "work-navigation:projects · project.read denied",
+        "viewport": "390x844",
+        "theme": "light",
+        "sha256": "448fa2d797ccc0232cc3a736ba695e7a5c933050f14e2640b50fc6022ab867a7",
+        "bytes": 25921,
+        "trigger": "?fixture=1&permission=project-denied (fixtureNavigationDeniedPermissions=[project.read,project.manage]), then Projects tab",
+        "permissionText": "暂无项目读取权限\n需要 project.read 权限才能浏览项目。"
+      },
+      {
+        "file": "axis-c/current-head-afbe1248/chip-located/chip-located-1280-dark.png",
+        "route": "work-navigation:sessions -> projects · project chip located",
+        "viewport": "1280x900",
+        "theme": "dark",
+        "sha256": "b858eb24a365af11d52496697e6e641bb49b0e62b5948ee2432c168d3421bc29",
+        "bytes": 103236,
+        "trigger": "?fixture=1, Sessions tab, click project chip inside row 打开会话 发布审批",
+        "locatedBadge": "已定位",
+        "expandedProjects": 1
+      },
+      {
+        "file": "axis-c/current-head-afbe1248/chip-located/chip-located-1280-light.png",
+        "route": "work-navigation:sessions -> projects · project chip located",
+        "viewport": "1280x900",
+        "theme": "light",
+        "sha256": "c2690b336a5a82a9eefedbd5a1016ece25c544972950c880ff625462ec994950",
+        "bytes": 103683,
+        "trigger": "?fixture=1, Sessions tab, click project chip inside row 打开会话 发布审批",
+        "locatedBadge": "已定位",
+        "expandedProjects": 1
+      },
+      {
+        "file": "axis-c/current-head-afbe1248/chip-located/chip-located-390-dark.png",
+        "route": "work-navigation:sessions -> projects · project chip located",
+        "viewport": "390x844",
+        "theme": "dark",
+        "sha256": "8b87882d3ac840eb757c1263ba71017f8565b3679d29b918b442dc2774108bb3",
+        "bytes": 59115,
+        "trigger": "?fixture=1, Sessions tab, click project chip inside row 打开会话 发布审批",
+        "locatedBadge": "已定位",
+        "expandedProjects": 1
+      },
+      {
+        "file": "axis-c/current-head-afbe1248/chip-located/chip-located-390-light.png",
+        "route": "work-navigation:sessions -> projects · project chip located",
+        "viewport": "390x844",
+        "theme": "light",
+        "sha256": "3a0d6f1e3097f05986c1d2dfb1252398e4e38670ec7a50998af61b88b39f0bce",
+        "bytes": 59629,
+        "trigger": "?fixture=1, Sessions tab, click project chip inside row 打开会话 发布审批",
+        "locatedBadge": "已定位",
+        "expandedProjects": 1
+      },
+      {
+        "file": "axis-c/current-head-afbe1248/states/empty-sessions-1280-light.png",
+        "route": "work-navigation:sessions · filtered empty",
+        "viewport": "1280x900",
+        "theme": "light",
+        "sha256": "29d717bb8dc9f8502d1f4384315338f58c380c502019737adf76e5eb5a72b2b8",
+        "bytes": 78637,
+        "trigger": "?fixture=1, Sessions tab, type \"zzzz-no-match\" into session-search",
+        "emptyText": "没有匹配的会话\n换个关键词再试试。\n清除搜索",
+        "note": "filtered-empty variant (no matching sessions); the zero-sessions variant is not reachable in the scripted fixture"
+      },
+      {
+        "file": "axis-c/current-head-afbe1248/states/empty-sessions-390-light.png",
+        "route": "work-navigation:sessions · filtered empty",
+        "viewport": "390x844",
+        "theme": "light",
+        "sha256": "f0e600757a236fcf305c6ff03c35896502f7e90e414763bb28f7bc7624f667d2",
+        "bytes": 31345,
+        "trigger": "?fixture=1, Sessions tab, type \"zzzz-no-match\" into session-search",
+        "emptyText": "没有匹配的会话\n换个关键词再试试。\n清除搜索",
+        "note": "filtered-empty variant (no matching sessions); the zero-sessions variant is not reachable in the scripted fixture"
+      },
+      {
+        "file": "axis-c/current-head-afbe1248/states/error-390-dark.png",
+        "route": "work-navigation:projects · data error + Retry",
+        "viewport": "390x844",
+        "theme": "dark",
+        "sha256": "36380aad0a565d67822aad4ca8aa57d35b8f3da38cbca0d268199b2decb11b18",
+        "bytes": 29376,
+        "trigger": "?fixture=1&fail=navigation, Projects tab at 1280x900; after projects-error is visible the viewport is resized to 390x844 (same error DOM, no reload or navigation)",
+        "errorText": "项目加载失败\n服务暂不可用：工作导航 fixture 暂时不\n可用，请重试。\n重试",
+        "native390Boot": "not directly observable: a 390x844 boot consumes the one-shot fixture failure and a post-load refresh clears projectsError before a stable frame; 1280 native capture proves the state, this resize proves its 390 layout"
+      },
+      {
+        "file": "axis-c/current-head-afbe1248/states/error-390-light.png",
+        "route": "work-navigation:projects · data error + Retry",
+        "viewport": "390x844",
+        "theme": "light",
+        "sha256": "52789d41b418993f4b662a22386729e3ba40a8af52dcbcf7a28e2fff1c9aaecd",
+        "bytes": 29476,
+        "trigger": "?fixture=1&fail=navigation, Projects tab at 1280x900; after projects-error is visible the viewport is resized to 390x844 (same error DOM, no reload or navigation)",
+        "errorText": "项目加载失败\n服务暂不可用：工作导航 fixture 暂时不\n可用，请重试。\n重试",
+        "native390Boot": "not directly observable: a 390x844 boot consumes the one-shot fixture failure and a post-load refresh clears projectsError before a stable frame; 1280 native capture proves the state, this resize proves its 390 layout"
+      }
+    ],
+    "stateMatrix": {
+      "loading": 4,
+      "error": 4,
+      "permissionDenied": 4,
+      "projectChipLocated": 4,
+      "emptySessions": 2,
+      "viewports": [
+        "1280x900",
+        "390x844"
+      ],
+      "themes": [
+        "dark",
+        "light"
+      ]
+    }
+  },
+  "evidenceBase": "e54a11b36eaa454be41c6ef9b7b9f5b525a7bd28",
+  "fourViewportEvidence": {
+    "head": "afbe1248d11ad24ab1fc32894184692d983c5bdb",
+    "evidenceBase": "e54a11b36eaa454be41c6ef9b7b9f5b525a7bd28",
+    "captureDir": "visual-audit/axis-c/current-head-afbe1248/viewport",
+    "viewports": [
+      "375x812",
+      "390x844",
+      "768x1024",
+      "1440x900"
+    ],
+    "themes": [
+      "light",
+      "dark"
+    ],
+    "routes": [
+      "bots",
+      "projects",
+      "sessions"
+    ],
+    "captures": [
+      {
+        "file": "axis-c/current-head-afbe1248/viewport/viewport-375-light-bots.png",
+        "route": "work-navigation:bots",
+        "viewport": "375x812",
+        "theme": "light",
+        "sha256": "1b90daeca6e401a1d10311026008e94aab2019c7becd10e197c64ef02e5a01b4",
+        "bytes": 77479,
+        "assertionPass": true,
+        "documentVertical": true,
+        "documentHorizontal": true,
+        "targetWithinViewport": true,
+        "areaScrollable": true,
+        "areaScrollTopAfter": 200,
+        "docScrollTopAfter": 0
+      },
+      {
+        "file": "axis-c/current-head-afbe1248/viewport/viewport-375-light-projects.png",
+        "route": "work-navigation:projects",
+        "viewport": "375x812",
+        "theme": "light",
+        "sha256": "a02dfae6661445a14d17122144854a5bc7ee08839d7cefb3a6cfc234d70b6aab",
+        "bytes": 57174,
+        "assertionPass": true,
+        "documentVertical": true,
+        "documentHorizontal": true,
+        "targetWithinViewport": true,
+        "areaScrollable": false,
+        "areaScrollTopAfter": 0,
+        "docScrollTopAfter": 0
+      },
+      {
+        "file": "axis-c/current-head-afbe1248/viewport/viewport-375-light-sessions.png",
+        "route": "work-navigation:sessions",
+        "viewport": "375x812",
+        "theme": "light",
+        "sha256": "d534dcb708a2b7fcdbb4bbf30e06b02f868cb61c7c0a32a385cefe5c2dbb3344",
+        "bytes": 83646,
+        "assertionPass": true,
+        "documentVertical": true,
+        "documentHorizontal": true,
+        "targetWithinViewport": true,
+        "areaScrollable": true,
+        "areaScrollTopAfter": 190,
+        "docScrollTopAfter": 0
+      },
+      {
+        "file": "axis-c/current-head-afbe1248/viewport/viewport-375-dark-bots.png",
+        "route": "work-navigation:bots",
+        "viewport": "375x812",
+        "theme": "dark",
+        "sha256": "21b1dc8818e819795eda6e3a2c54cc8cd3267f5bbf03db4a24412af0e080f9cc",
+        "bytes": 76861,
+        "assertionPass": true,
+        "documentVertical": true,
+        "documentHorizontal": true,
+        "targetWithinViewport": true,
+        "areaScrollable": true,
+        "areaScrollTopAfter": 200,
+        "docScrollTopAfter": 0
+      },
+      {
+        "file": "axis-c/current-head-afbe1248/viewport/viewport-375-dark-projects.png",
+        "route": "work-navigation:projects",
+        "viewport": "375x812",
+        "theme": "dark",
+        "sha256": "df0a03924cf1f0fc0e27c85eb64edc411d850e5b43066541880a722d66fd3612",
+        "bytes": 56387,
+        "assertionPass": true,
+        "documentVertical": true,
+        "documentHorizontal": true,
+        "targetWithinViewport": true,
+        "areaScrollable": false,
+        "areaScrollTopAfter": 0,
+        "docScrollTopAfter": 0
+      },
+      {
+        "file": "axis-c/current-head-afbe1248/viewport/viewport-375-dark-sessions.png",
+        "route": "work-navigation:sessions",
+        "viewport": "375x812",
+        "theme": "dark",
+        "sha256": "7a910bc2ca3811631c536c3737d56b434f7e5da4f2e0b2ccb5c5b3eda8bbdc60",
+        "bytes": 83334,
+        "assertionPass": true,
+        "documentVertical": true,
+        "documentHorizontal": true,
+        "targetWithinViewport": true,
+        "areaScrollable": true,
+        "areaScrollTopAfter": 190,
+        "docScrollTopAfter": 0
+      },
+      {
+        "file": "axis-c/current-head-afbe1248/viewport/viewport-390-light-bots.png",
+        "route": "work-navigation:bots",
+        "viewport": "390x844",
+        "theme": "light",
+        "sha256": "008467237a4659a5e986127bd5a3b498378a25e49a2ba6d5ccaf974dc8fbd51d",
+        "bytes": 82843,
+        "assertionPass": true,
+        "documentVertical": true,
+        "documentHorizontal": true,
+        "targetWithinViewport": true,
+        "areaScrollable": true,
+        "areaScrollTopAfter": 191,
+        "docScrollTopAfter": 0
+      },
+      {
+        "file": "axis-c/current-head-afbe1248/viewport/viewport-390-light-projects.png",
+        "route": "work-navigation:projects",
+        "viewport": "390x844",
+        "theme": "light",
+        "sha256": "b5ed6cc7838b3083d64397bc8075bca51620121de0055e4b0aa43ebfe3b93022",
+        "bytes": 58052,
+        "assertionPass": true,
+        "documentVertical": true,
+        "documentHorizontal": true,
+        "targetWithinViewport": true,
+        "areaScrollable": false,
+        "areaScrollTopAfter": 0,
+        "docScrollTopAfter": 0
+      },
+      {
+        "file": "axis-c/current-head-afbe1248/viewport/viewport-390-light-sessions.png",
+        "route": "work-navigation:sessions",
+        "viewport": "390x844",
+        "theme": "light",
+        "sha256": "9600c533468429fce49e631b717ee154916c1396fe3b49d3e72793aa0df5e566",
+        "bytes": 90617,
+        "assertionPass": true,
+        "documentVertical": true,
+        "documentHorizontal": true,
+        "targetWithinViewport": true,
+        "areaScrollable": true,
+        "areaScrollTopAfter": 158,
+        "docScrollTopAfter": 0
+      },
+      {
+        "file": "axis-c/current-head-afbe1248/viewport/viewport-390-dark-bots.png",
+        "route": "work-navigation:bots",
+        "viewport": "390x844",
+        "theme": "dark",
+        "sha256": "f5b55d18cdeeaaf83bbe02597f46959c246bf9db67cb777635b9cff9afd09215",
+        "bytes": 82152,
+        "assertionPass": true,
+        "documentVertical": true,
+        "documentHorizontal": true,
+        "targetWithinViewport": true,
+        "areaScrollable": true,
+        "areaScrollTopAfter": 191,
+        "docScrollTopAfter": 0
+      },
+      {
+        "file": "axis-c/current-head-afbe1248/viewport/viewport-390-dark-projects.png",
+        "route": "work-navigation:projects",
+        "viewport": "390x844",
+        "theme": "dark",
+        "sha256": "52155056abce314b23ca9e6096bfb3eaf490a090ddbac0f93e8ed70b810ec76a",
+        "bytes": 57195,
+        "assertionPass": true,
+        "documentVertical": true,
+        "documentHorizontal": true,
+        "targetWithinViewport": true,
+        "areaScrollable": false,
+        "areaScrollTopAfter": 0,
+        "docScrollTopAfter": 0
+      },
+      {
+        "file": "axis-c/current-head-afbe1248/viewport/viewport-390-dark-sessions.png",
+        "route": "work-navigation:sessions",
+        "viewport": "390x844",
+        "theme": "dark",
+        "sha256": "0255c4e91313449d12ed36edf35cd0fae77a9e576b9ee8c60466a2aa21b2f96d",
+        "bytes": 90347,
+        "assertionPass": true,
+        "documentVertical": true,
+        "documentHorizontal": true,
+        "targetWithinViewport": true,
+        "areaScrollable": true,
+        "areaScrollTopAfter": 158,
+        "docScrollTopAfter": 0
+      },
+      {
+        "file": "axis-c/current-head-afbe1248/viewport/viewport-768-light-bots.png",
+        "route": "work-navigation:bots",
+        "viewport": "768x1024",
+        "theme": "light",
+        "sha256": "7f7676b18a1437caed45ea665ccb1d9696fe8318728b1ba486f781aff8cd95e3",
+        "bytes": 136908,
+        "assertionPass": true,
+        "documentVertical": true,
+        "documentHorizontal": true,
+        "targetWithinViewport": true,
+        "areaScrollable": false,
+        "areaScrollTopAfter": 0,
+        "docScrollTopAfter": 0
+      },
+      {
+        "file": "axis-c/current-head-afbe1248/viewport/viewport-768-light-projects.png",
+        "route": "work-navigation:projects",
+        "viewport": "768x1024",
+        "theme": "light",
+        "sha256": "7cc495d5e9e93da62accae0eff24cefbbd6f01beed0b8bfd01e75bcad87756f6",
+        "bytes": 97998,
+        "assertionPass": true,
+        "documentVertical": true,
+        "documentHorizontal": true,
+        "targetWithinViewport": true,
+        "areaScrollable": false,
+        "areaScrollTopAfter": 0,
+        "docScrollTopAfter": 0
+      },
+      {
+        "file": "axis-c/current-head-afbe1248/viewport/viewport-768-light-sessions.png",
+        "route": "work-navigation:sessions",
+        "viewport": "768x1024",
+        "theme": "light",
+        "sha256": "2b70005cc421ea6f89d5f3e0bcbd86c9b4f52ea287b2856c7c924286fad335e6",
+        "bytes": 141275,
+        "assertionPass": true,
+        "documentVertical": true,
+        "documentHorizontal": true,
+        "targetWithinViewport": true,
+        "areaScrollable": false,
+        "areaScrollTopAfter": 0,
+        "docScrollTopAfter": 0
+      },
+      {
+        "file": "axis-c/current-head-afbe1248/viewport/viewport-768-dark-bots.png",
+        "route": "work-navigation:bots",
+        "viewport": "768x1024",
+        "theme": "dark",
+        "sha256": "b7132679601063850c0621c097e5c396dfb103ba3ace7401b906b874c939c43c",
+        "bytes": 138322,
+        "assertionPass": true,
+        "documentVertical": true,
+        "documentHorizontal": true,
+        "targetWithinViewport": true,
+        "areaScrollable": false,
+        "areaScrollTopAfter": 0,
+        "docScrollTopAfter": 0
+      },
+      {
+        "file": "axis-c/current-head-afbe1248/viewport/viewport-768-dark-projects.png",
+        "route": "work-navigation:projects",
+        "viewport": "768x1024",
+        "theme": "dark",
+        "sha256": "3495d632f2da92e8597f349bbff9c7024acf71f0b240e92a5f067c4ff7b6f8e2",
+        "bytes": 97697,
+        "assertionPass": true,
+        "documentVertical": true,
+        "documentHorizontal": true,
+        "targetWithinViewport": true,
+        "areaScrollable": false,
+        "areaScrollTopAfter": 0,
+        "docScrollTopAfter": 0
+      },
+      {
+        "file": "axis-c/current-head-afbe1248/viewport/viewport-768-dark-sessions.png",
+        "route": "work-navigation:sessions",
+        "viewport": "768x1024",
+        "theme": "dark",
+        "sha256": "d269de23a463ba2592675cc84667f46121c4fe6254e9a5c24ade19f8e4bd5489",
+        "bytes": 142368,
+        "assertionPass": true,
+        "documentVertical": true,
+        "documentHorizontal": true,
+        "targetWithinViewport": true,
+        "areaScrollable": false,
+        "areaScrollTopAfter": 0,
+        "docScrollTopAfter": 0
+      },
+      {
+        "file": "axis-c/current-head-afbe1248/viewport/viewport-1440-light-bots.png",
+        "route": "work-navigation:bots",
+        "viewport": "1440x900",
+        "theme": "light",
+        "sha256": "5d70b41cb27d480816e91e575f4627439cfe1cb0ae6ee9ac53e0b96196144038",
+        "bytes": 149213,
+        "assertionPass": true,
+        "documentVertical": true,
+        "documentHorizontal": true,
+        "targetWithinViewport": true,
+        "areaScrollable": true,
+        "areaScrollTopAfter": 15,
+        "docScrollTopAfter": 0
+      },
+      {
+        "file": "axis-c/current-head-afbe1248/viewport/viewport-1440-light-projects.png",
+        "route": "work-navigation:projects",
+        "viewport": "1440x900",
+        "theme": "light",
+        "sha256": "568ca6dbdce93a7303637f3d3eeeab4c8733a74442c5cb83265664b87d232a7a",
+        "bytes": 103487,
+        "assertionPass": true,
+        "documentVertical": true,
+        "documentHorizontal": true,
+        "targetWithinViewport": true,
+        "areaScrollable": false,
+        "areaScrollTopAfter": 0,
+        "docScrollTopAfter": 0
+      },
+      {
+        "file": "axis-c/current-head-afbe1248/viewport/viewport-1440-light-sessions.png",
+        "route": "work-navigation:sessions",
+        "viewport": "1440x900",
+        "theme": "light",
+        "sha256": "7fd6e90b4b09980103154d873bfaff4f05eb8daa52c464a4abaf9884a31b7244",
+        "bytes": 152742,
+        "assertionPass": true,
+        "documentVertical": true,
+        "documentHorizontal": true,
+        "targetWithinViewport": true,
+        "areaScrollable": true,
+        "areaScrollTopAfter": 15,
+        "docScrollTopAfter": 0
+      },
+      {
+        "file": "axis-c/current-head-afbe1248/viewport/viewport-1440-dark-bots.png",
+        "route": "work-navigation:bots",
+        "viewport": "1440x900",
+        "theme": "dark",
+        "sha256": "47a16767d953e9d763dd5abfae8a60bb7b74e3c74c33fa0b67bb3385fadd3da8",
+        "bytes": 148819,
+        "assertionPass": true,
+        "documentVertical": true,
+        "documentHorizontal": true,
+        "targetWithinViewport": true,
+        "areaScrollable": true,
+        "areaScrollTopAfter": 15,
+        "docScrollTopAfter": 0
+      },
+      {
+        "file": "axis-c/current-head-afbe1248/viewport/viewport-1440-dark-projects.png",
+        "route": "work-navigation:projects",
+        "viewport": "1440x900",
+        "theme": "dark",
+        "sha256": "5a56a9bb3933f3e3500f369df29369e2109fe68c9d1aa6a795663d3a026a9ee0",
+        "bytes": 103249,
+        "assertionPass": true,
+        "documentVertical": true,
+        "documentHorizontal": true,
+        "targetWithinViewport": true,
+        "areaScrollable": false,
+        "areaScrollTopAfter": 0,
+        "docScrollTopAfter": 0
+      },
+      {
+        "file": "axis-c/current-head-afbe1248/viewport/viewport-1440-dark-sessions.png",
+        "route": "work-navigation:sessions",
+        "viewport": "1440x900",
+        "theme": "dark",
+        "sha256": "a12ebab6f379325ae2a3ad0ed5b0983c28994c2402df324e383f5a6431bb4eec",
+        "bytes": 152453,
+        "assertionPass": true,
+        "documentVertical": true,
+        "documentHorizontal": true,
+        "targetWithinViewport": true,
+        "areaScrollable": true,
+        "areaScrollTopAfter": 15,
+        "docScrollTopAfter": 0
+      },
+      {
+        "file": "axis-c/current-head-afbe1248/viewport/viewport-390-light-project-create.png",
+        "route": "work-navigation:project-create sheet",
+        "viewport": "390x844",
+        "theme": "light",
+        "sha256": "11633721e8108f9fc1cca33980898f941f8b2665716a524e314ee0d8d29d81bd",
+        "bytes": 55653,
+        "assertionPass": true,
+        "documentVertical": true,
+        "documentHorizontal": true,
+        "targetWithinViewport": true,
+        "areaScrollable": true,
+        "areaScrollTopAfter": 191,
+        "docScrollTopAfter": 0
+      },
+      {
+        "file": "axis-c/current-head-afbe1248/viewport/viewport-390-dark-project-create.png",
+        "route": "work-navigation:project-create sheet",
+        "viewport": "390x844",
+        "theme": "dark",
+        "sha256": "9cfccdb32afc49bfc6395225934b824bf38ec3b9329b4c953e0c8e771da2562c",
+        "bytes": 54563,
+        "assertionPass": true,
+        "documentVertical": true,
+        "documentHorizontal": true,
+        "targetWithinViewport": true,
+        "areaScrollable": true,
+        "areaScrollTopAfter": 191,
+        "docScrollTopAfter": 0
+      }
+    ],
+    "scrollAssertions": {
+      "file": "visual-audit/axis-c/current-head-afbe1248/scroll-assertions.json",
+      "summary": {
+        "total": 26,
+        "passed": 26,
+        "failed": 0
+      },
+      "methodology": "Playwright evaluates documentElement/body scrollHeight-vs-clientHeight and scrollWidth-vs-clientWidth, the WorkNavigation ScrollArea metrics, the route target boundingBox, and a programmatic ScrollArea scrollTop change that must not move the document.",
+      "defects": []
+    },
+    "matrix": {
+      "routeShots": 24,
+      "projectCreateShots": 2,
+      "total": 26
+    },
+    "validation": "26/26 captures pass exact viewport, >=10KB, PNG integrity, decoded-pixel non-blank checks and unique SHA; documentElement and body scrollHeight===clientHeight / scrollWidth===clientWidth at every capture; every route target boundingBox is inside the viewport; a programmatic WorkNavigation ScrollArea scrollTop change moves only the inner list and leaves documentElement.scrollTop/window.scrollY at 0. No product defect reproduced.",
+    "server": {
+      "command": "python3 -m http.server 13697 -d .artifacts/keel-228-axis-c-afbe1248-web/Keel (four-viewport session; same package, no rebuild)",
+      "pid": 50538,
+      "port": 13697,
+      "lsofBefore": "Python 50538 admin 5u IPv6 0xfe328c02996951a6 0t0 TCP *:13697 (LISTEN)",
+      "recycle": "kill 50538",
+      "lsofAfter": "no listener (lsof -nP -iTCP:13697 -sTCP:LISTEN exit 1)",
+      "curlAfter": "000, curl exit 7",
+      "pgrepAfter": "no-http-server"
+    },
+    "report": "visual-audit/report.html"
+  }
+}

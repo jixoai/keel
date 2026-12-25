@@ -1,0 +1,731 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<meta name="color-scheme" content="light"/>
+<title>Keel · Quiet Workshop Phase 1 local evidence</title>
+<style>
+  :root{--ink:#1A1C22;--dim:rgba(26,28,34,.72);--faint:rgba(26,28,34,.45);--hair:rgba(26,28,34,.14);
+    --gold:#E9B44C;--goldDeep:#B07E24;--goldSoft:rgba(233,180,76,.12);
+    --ok:#1D7A3E;--okSoft:rgba(29,122,62,.12);--fail:#B3261E;--failSoft:rgba(179,38,30,.12);
+    --bg:#FFFDF7;--card:#FFFFFF;--chrome:#17181D;
+    --ease:cubic-bezier(.22,.61,.36,1);--easeOut:cubic-bezier(.16,1,.3,1);--barH:64px}
+  *{box-sizing:border-box}
+  html.locked{overflow:hidden}
+  body{margin:0;font:15px/1.65 "Space Grotesk","PingFang SC","Hiragino Sans GB",sans-serif;color:var(--ink);background:var(--bg)}
+  main{max-width:960px;margin:0 auto;padding:44px 24px calc(var(--barH) + 56px)}
+  .overline{letter-spacing:.22em;font-size:11px;font-weight:600;color:var(--goldDeep);text-transform:uppercase;margin:0 0 10px}
+  h1{font-size:27px;line-height:1.3;margin:0 0 6px}
+  h3{margin:0;font-size:16px}
+  .meta{color:var(--dim);font-size:13px;margin:0 0 18px}
+  .meta code{background:rgba(26,28,34,.06);padding:1px 6px;border-radius:4px;font-family:"JetBrains Mono",ui-monospace,monospace}
+  .concl{border-left:3px solid var(--gold);padding:12px 16px;background:var(--goldSoft);margin:0 0 20px;border-radius:0 10px 10px 0;font-size:14.5px}
+  .publish{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;margin:0 0 14px;padding:8px 12px;border-radius:9px;font-size:13px;border:1px solid var(--hair);background:rgba(26,28,34,.025);color:var(--dim)}
+  .publish b{color:var(--ink);font-size:12px;letter-spacing:.06em}
+  .publish a{color:var(--goldDeep);word-break:break-all}
+  .publish.pending{border-color:rgba(179,38,30,.28);background:var(--failSoft)}
+  .dashboard{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+  .stat{border:1px solid var(--hair);border-radius:12px;padding:14px 16px 12px;background:var(--card);transition:border-color .3s var(--ease),transform .3s var(--ease)}
+  .stat:hover{transform:translateY(-1px);border-color:rgba(233,180,76,.55)}
+  .stat b{display:block;font-size:26px;line-height:1.15;color:var(--goldDeep);font-variant-numeric:tabular-nums}
+  .stat b i{font-style:normal;font-size:13px;color:var(--faint);font-weight:600}
+  .stat span{font-size:12px;color:var(--faint)}
+  .stat.ok b{color:var(--ok)}
+  /* 章节时间线 */
+  .timeline{position:relative;padding-left:52px;margin-top:30px}
+  .tl-line{position:absolute;left:17px;top:10px;bottom:10px;width:2px;background:var(--hair);border-radius:1px}
+  .tl-fill{position:absolute;left:17px;top:10px;width:2px;height:0;background:var(--gold);border-radius:1px}
+  .step{position:relative;border:1px solid var(--hair);border-radius:14px;padding:18px 20px;margin:0 0 24px;background:var(--card);transition:border-color .35s var(--ease),box-shadow .35s var(--ease)}
+  .step.current{border-color:rgba(233,180,76,.7);box-shadow:0 6px 24px rgba(233,180,76,.14)}
+  .node{position:absolute;left:-43px;top:20px;width:32px;height:32px;border-radius:50%;background:var(--card);border:2px solid var(--hair);display:flex;align-items:center;justify-content:center;font-size:12.5px;font-weight:700;color:var(--faint);font-variant-numeric:tabular-nums;transition:background .35s var(--ease),border-color .35s var(--ease),color .35s var(--ease),transform .35s var(--ease)}
+  .step.past .node{border-color:var(--gold);color:var(--goldDeep)}
+  .step.current .node{background:var(--gold);border-color:var(--gold);color:#17181D;transform:scale(1.08)}
+  .step header{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+  .badge{margin-left:auto;flex:none;font-size:12px;font-weight:700;padding:2px 11px;border-radius:999px;letter-spacing:.04em}
+  .badge.ok{background:var(--okSoft);color:var(--ok)}
+  .badge.fail{background:var(--failSoft);color:var(--fail)}
+  .badge.mini{font-size:10px;padding:1px 8px}
+  .achips{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 10px}
+  .achips-label{font-size:10px;font-weight:700;letter-spacing:.12em;color:var(--goldDeep)}
+  .achip{font-size:11px;font-weight:700;font-variant-numeric:tabular-nums;padding:1px 8px;border-radius:999px;background:var(--okSoft);color:var(--ok);cursor:help}
+  .achip.fail{background:var(--failSoft);color:var(--fail)}
+  .anote{margin:0 0 10px;font-size:12.5px;color:var(--dim);border-left:2px solid var(--gold);padding:2px 0 2px 10px}
+  .fields{display:grid;gap:9px;margin:0}
+  .field{display:grid;grid-template-columns:58px 1fr;gap:12px;align-items:start}
+  .field dt{font-size:11px;font-weight:700;letter-spacing:.12em;color:var(--goldDeep);background:var(--goldSoft);border-radius:5px;padding:3px 0;text-align:center;margin-top:2px}
+  .field dd{margin:0;font-size:14px}
+  details.log{margin-top:12px;border:1px solid var(--hair);border-radius:9px;background:rgba(26,28,34,.025)}
+  details.log summary{cursor:pointer;padding:7px 12px;font-size:12px;font-weight:600;color:var(--dim);list-style:none;display:flex;align-items:center;gap:8px;user-select:none}
+  details.log summary::-webkit-details-marker{display:none}
+  details.log summary::before{content:'▸';color:var(--goldDeep);transition:transform .25s var(--ease);display:inline-block}
+  details.log[open] summary::before{transform:rotate(90deg)}
+  pre.logcode{margin:0;padding:2px 12px 10px;font:12px/1.6 "JetBrains Mono",ui-monospace,monospace;color:var(--dim);overflow-x:auto;white-space:pre}
+  pre.logcode::-webkit-scrollbar{height:8px}
+  pre.logcode::-webkit-scrollbar-thumb{background:rgba(26,28,34,.18);border-radius:4px}
+  /* 截图 */
+  .shots{display:grid;gap:12px;margin-top:14px}
+  .shots.multi{grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
+  figure{margin:0;cursor:zoom-in;border:1px solid var(--hair);border-radius:11px;overflow:hidden;background:var(--card);transition:border-color .3s var(--ease),box-shadow .3s var(--ease)}
+  figure:hover{border-color:rgba(233,180,76,.6);box-shadow:0 6px 20px rgba(26,28,34,.08)}
+  figure:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+  .imgwrap{position:relative;overflow:hidden;background:#FAF8F0}
+  .imgwrap img{display:block;width:100%;max-height:380px;object-fit:contain;transition:transform .5s var(--ease)}
+  figure:hover .imgwrap img{transform:scale(1.012)}
+  .imgwrap::after{content:'⤢';position:absolute;right:8px;bottom:8px;width:24px;height:24px;border-radius:6px;background:rgba(23,24,29,.72);color:#FFFDF7;font-size:13px;display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity .25s var(--ease);pointer-events:none}
+  figure:hover .imgwrap::after{opacity:1}
+  figcaption{padding:6px 10px;font-size:12px;color:var(--faint);text-align:center;border-top:1px solid var(--hair);background:rgba(26,28,34,.02);font-variant-numeric:tabular-nums}
+  .foot{margin-top:34px;color:var(--faint);font-size:12px;text-align:center;line-height:1.8}
+  .foot code{background:rgba(26,28,34,.05);padding:1px 5px;border-radius:4px}
+  /* 播放条（视频式） */
+  .player{position:fixed;left:0;right:0;bottom:0;z-index:60;height:var(--barH);background:var(--chrome);display:flex;align-items:center;gap:12px;padding:0 16px;box-shadow:0 -6px 24px rgba(26,28,34,.28)}
+  .pp{flex:none;width:40px;height:40px;border-radius:50%;border:0;background:var(--gold);color:#17181D;font-size:13px;cursor:pointer;display:flex;align-items:center;justify-content:center;font-family:inherit;transition:transform .2s var(--ease),background .2s var(--ease)}
+  .pp:hover{transform:scale(1.07);background:#F0C268}
+  .spd{flex:none;background:transparent;border:1px solid rgba(255,253,247,.35);color:rgba(255,253,247,.9);border-radius:7px;padding:4px 9px;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit;font-variant-numeric:tabular-nums;transition:border-color .2s var(--ease)}
+  .spd:hover{border-color:var(--gold)}
+  .cur{flex:none;max-width:264px;min-width:0;display:flex;align-items:center;gap:8px;white-space:nowrap;overflow:hidden;font-size:13px;color:rgba(255,253,247,.92)}
+  .cur .cno{color:var(--gold);font-weight:700;flex:none}
+  .track{position:relative;flex:1;height:26px;cursor:pointer;touch-action:none}
+  .track::before{content:'';position:absolute;left:0;right:0;top:50%;height:4px;transform:translateY(-50%);background:rgba(255,253,247,.16);border-radius:2px}
+  .fill{position:absolute;left:0;top:50%;height:4px;transform:translateY(-50%);width:0;background:var(--gold);border-radius:2px;pointer-events:none}
+  .marker{position:absolute;top:50%;left:0;transform:translate(-50%,-50%);width:12px;height:12px;padding:0;border-radius:50%;background:#565A66;border:2px solid var(--chrome);cursor:pointer;display:none;transition:background .25s var(--ease),transform .2s var(--ease),box-shadow .25s var(--ease)}
+  .marker:hover{transform:translate(-50%,-50%) scale(1.35)}
+  .marker.past{background:var(--gold)}
+  .marker.current{background:var(--gold);box-shadow:0 0 0 3px rgba(233,180,76,.35)}
+  .marker::after{content:attr(data-tip);position:absolute;bottom:20px;left:50%;transform:translateX(-50%);background:var(--bg);color:var(--ink);border:1px solid var(--hair);padding:6px 11px;border-radius:8px;font-size:12px;font-weight:500;line-height:1.4;white-space:nowrap;max-width:58vw;overflow:hidden;text-overflow:ellipsis;opacity:0;pointer-events:none;transition:opacity .2s var(--ease)}
+  .marker:hover::after{opacity:1}
+  .count{flex:none;font-size:12px;color:rgba(255,253,247,.65);font-variant-numeric:tabular-nums;min-width:46px;text-align:right}
+  /* Lightbox 大图 */
+  #lightbox{position:fixed;inset:0;z-index:100;background:rgba(18,19,24,.97);display:none;flex-direction:column}
+  #lightbox.open{display:flex}
+  .lb-top{position:absolute;top:0;left:0;right:0;display:flex;align-items:flex-start;gap:14px;padding:14px 18px;background:linear-gradient(rgba(18,19,24,.85),rgba(18,19,24,0));color:rgba(255,253,247,.92);z-index:5}
+  .lb-meta{display:flex;flex-direction:column;gap:2px;min-width:0}
+  #lb-step{font-size:13px;font-weight:600;color:var(--gold)}
+  #lb-file{font:12px/1.4 "JetBrains Mono",ui-monospace,monospace;color:rgba(255,253,247,.6);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .lb-x{margin-left:auto;flex:none;width:34px;height:34px;border-radius:50%;border:1px solid rgba(255,253,247,.3);background:transparent;color:rgba(255,253,247,.9);font-size:17px;cursor:pointer;font-family:inherit;transition:transform .2s var(--ease),border-color .2s var(--ease)}
+  .lb-x:hover{transform:scale(1.08);border-color:var(--gold)}
+  #lb-stage{flex:1;display:flex;align-items:center;justify-content:center;min-width:0;min-height:0;padding:52px 64px 64px;overflow:hidden}
+  #lb-img{max-width:100%;max-height:100%;cursor:zoom-in;user-select:none;-webkit-user-drag:none;will-change:transform;transition:transform .18s var(--ease)}
+  #lb-img.zoomed{cursor:grab}
+  #lb-img.zoomed:active{cursor:grabbing}
+  .lb-nav{position:absolute;top:50%;transform:translateY(-50%);z-index:5;width:44px;height:44px;border-radius:50%;border:1px solid rgba(255,253,247,.28);background:rgba(18,19,24,.5);color:rgba(255,253,247,.9);font-size:22px;line-height:1;cursor:pointer;font-family:inherit;transition:background .2s var(--ease),color .2s var(--ease),border-color .2s var(--ease)}
+  .lb-nav:hover{background:rgba(233,180,76,.85);color:#17181D;border-color:transparent}
+  .lb-prev{left:16px}
+  .lb-next{right:16px}
+  .lb-bottom{position:absolute;bottom:0;left:0;right:0;display:flex;align-items:center;gap:14px;padding:14px 18px;background:linear-gradient(rgba(18,19,24,0),rgba(18,19,24,.85));color:rgba(255,253,247,.75);font-size:12px;z-index:5}
+  #lb-count{font-variant-numeric:tabular-nums;color:rgba(255,253,247,.9)}
+  .lb-hint{flex:1;text-align:center;color:rgba(255,253,247,.45)}
+  .lb-fit{background:transparent;border:1px solid rgba(255,253,247,.35);color:rgba(255,253,247,.9);border-radius:7px;padding:4px 12px;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit;transition:border-color .2s var(--ease)}
+  .lb-fit:hover{border-color:var(--gold)}
+  .lb-zoom{min-width:44px;text-align:right;font-variant-numeric:tabular-nums}
+
+  /* A6 extension: checks / findings / coverage */
+  details.checks{margin-top:12px;border:1px solid var(--hair);border-radius:9px;background:rgba(26,28,34,.025)}
+  details.checks summary{cursor:pointer;padding:7px 12px;font-size:12px;font-weight:600;color:var(--dim);list-style:none}
+  details.checks summary::-webkit-details-marker{display:none}
+  details.checks summary::before{content:'▸';color:var(--goldDeep);display:inline-block;margin-right:8px;transition:transform .25s var(--ease)}
+  details.checks[open] summary::before{transform:rotate(90deg)}
+  .checkwrap{overflow-x:auto;padding:0 10px 10px}
+  .checkwrap table{width:100%;border-collapse:collapse;font-size:12.5px}
+  .checkwrap th{text-align:left;font-size:10.5px;letter-spacing:.08em;color:var(--faint);padding:4px 6px;border-bottom:1px solid var(--hair)}
+  .checkwrap td{padding:4px 6px;border-bottom:1px solid rgba(26,28,34,.06);vertical-align:top;word-break:break-word}
+  .checkwrap tr.cok td:first-child{color:var(--ok);font-weight:700}
+  .checkwrap tr.cfail td:first-child{color:var(--fail);font-weight:700}
+  .checkwrap tr.cfail{background:var(--failSoft)}
+  .findings,.coverage{margin-top:36px}
+  .findings h2,.coverage h2{font-size:19px;margin:0 0 6px}
+  .finding{border:1px solid var(--hair);border-left:4px solid var(--faint);border-radius:10px;padding:12px 16px;margin:0 0 12px;background:var(--card)}
+  .finding.p0{border-left-color:var(--fail);background:var(--failSoft)}
+  .finding.p1{border-left-color:#C77C12;background:rgba(199,124,18,.07)}
+  .finding.p2{border-left-color:var(--gold)}
+  .finding header{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+  .finding h3{margin:0;font-size:14.5px}
+  .finding p{margin:0 0 6px;font-size:13px;color:var(--dim)}
+  .finding ul{margin:4px 0 0;padding-left:18px;font-size:12px;color:var(--faint)}
+  .sev{flex:none;font-size:10.5px;font-weight:800;letter-spacing:.06em;padding:2px 8px;border-radius:999px;background:var(--fail);color:#fff}
+  .finding.p1 .sev{background:#C77C12}
+  .finding.p2 .sev{background:var(--goldDeep)}
+  .coverage details summary{cursor:pointer;font-size:12.5px;color:var(--dim);margin:8px 0}
+  .covwrap{overflow:auto;max-height:560px;border:1px solid var(--hair);border-radius:10px}
+  .covwrap table{width:100%;border-collapse:collapse;font-size:11.5px}
+  .covwrap th{position:sticky;top:0;background:var(--card);text-align:left;padding:6px 8px;border-bottom:1px solid var(--hair);letter-spacing:.05em;color:var(--faint)}
+  .covwrap td{padding:4px 8px;border-bottom:1px solid rgba(26,28,34,.06);vertical-align:top}
+  .covwrap td.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:10.5px;word-break:break-all}
+  .cstat{font-size:10px;font-weight:700;padding:1px 7px;border-radius:999px;white-space:nowrap}
+  .cstat.covered{background:var(--okSoft);color:var(--ok)}
+  .cstat.exempt{background:rgba(26,28,34,.06);color:var(--dim)}
+  .cstat.uncovered{background:var(--failSoft);color:var(--fail)}
+  .good{color:var(--ok)} .bad{color:var(--fail)}
+
+  .visuals{margin-top:36px}
+  .visuals h2{font-size:19px;margin:0 0 6px}
+  .delta{border:1px solid var(--hair);border-radius:12px;padding:12px 14px;margin:0 0 14px;background:var(--card)}
+  .delta header{display:flex;flex-wrap:wrap;align-items:baseline;gap:10px;margin-bottom:10px}
+  .delta h3{margin:0;font-size:14.5px}
+  .delta code{font-size:10.5px;color:var(--faint);background:rgba(26,28,34,.05);padding:2px 6px;border-radius:4px;word-break:break-all}
+  .deltagrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:12px}
+  @media (max-width:720px){.deltagrid{grid-template-columns:1fr}}
+  .side{display:flex;flex-direction:column;gap:8px;min-width:0}
+  .sidetag{font-size:10px;font-weight:800;letter-spacing:.1em;color:var(--faint);text-transform:uppercase}
+  .sidetag.after{color:var(--ok)}
+  .delta figure{margin:0;cursor:zoom-in}
+  .delta .imgwrap img{max-height:260px}
+  .nobefore{border:1px dashed var(--hair);border-radius:9px;padding:18px 14px;font-size:12px;color:var(--faint);background:rgba(26,28,34,.02)}
+
+  .env{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px;font-size:11.5px;color:var(--dim)}
+  .env span{background:rgba(26,28,34,.045);border:1px solid var(--hair);border-radius:6px;padding:3px 8px;word-break:break-all}
+  .env b{font-weight:700;color:var(--goldDeep);margin-right:6px;font-size:10px;letter-spacing:.06em;text-transform:uppercase}
+
+  .gate{display:flex;flex-wrap:wrap;align-items:baseline;gap:10px;border-radius:10px;padding:10px 14px;margin:0 0 14px;font-size:13px}
+  .gate b{font-size:14px;letter-spacing:.02em}
+  .gate.fail{background:var(--failSoft);border:1px solid rgba(179,38,30,.35);color:var(--fail)}
+  .gate.pass{background:var(--okSoft);border:1px solid rgba(29,122,62,.35);color:var(--ok)}
+  .gate span{color:var(--dim);font-size:12px}
+  /* 响应式 */
+  @media (max-width:720px){
+    main{padding:32px 16px calc(var(--barH) + 48px)}
+    h1{font-size:22px}
+    .timeline{padding-left:40px}
+    .tl-line,.tl-fill{left:12px}
+    .node{left:-33px;width:28px;height:28px;font-size:11px}
+    .cur{display:none}
+    .player{gap:10px;padding:0 12px}
+    .lb-hint{display:none}
+    #lb-stage{padding:52px 12px 64px}
+  }
+  /* 打印态 */
+  @media print{
+    :root{--barH:0px}
+    .player,#lightbox{display:none!important}
+    body{background:#fff}
+    main{max-width:none;padding:0}
+    .step{break-inside:avoid;box-shadow:none}
+    .imgwrap img{max-height:300px}
+  }
+</style></head><body><main>
+<p class="overline">FDE2E · E2E Verification Report</p>
+<h1>Keel · Quiet Workshop Phase 1 local evidence</h1>
+<p class="meta">Issue #228 · first runnable client slice · 2026-12-12 · 冻结基线 <code>Keel@39f411545</code></p>
+<p class="concl">This report records the local fixture journey and final 2× comparison frames only. It is not production acceptance and does not complete issue #228. Independent A/B/C reviews, full five-state/device verification, real-service behavior, CI/Web runner, native packaging and public delivery remain pending; see the worktree-root NEEDS.md. The report generator's local P0/P1 summary is not an independent review verdict.</p>
+<p class="publish pending"><b>公网链接</b><span>未发布（Local-only evidence. Push, PR and public deployment are outside this task's authorization.）</span></p>
+<div class="gate pass"><b>A6 判定：通过</b><span>P0/P1 = 0；P2 1 登记。</span></div>
+    <div class="env"><span><b>base</b>Keel web bundle at http://127.0.0.1:13680/?fixture=1</span><span><b>database</b>local fixture; no production database</span><span><b>tenant</b>fixture identities only</span><span><b>postgres</b>否</span><span><b>serve</b>否</span><span><b>browser</b>ZCode in-app browser, 390×844; interaction screenshots are 1×. Final comparison frames use the maintainer's 2× CDP capture pipeline.</span><span><b>model</b>No production model invocation; fixture preview only</span></div>
+<div class="dashboard">
+    <div class="stat"><b>8</b><span>步骤</span></div>
+    <div class="stat ok"><b>8<i>/8</i></b><span>步骤通过</span></div>
+    <div class="stat ok"><b>29<i>/29</i></b><span>断言通过</span></div>
+    <div class="stat"><b>16</b><span>截图</span></div>
+</div>
+<div class="timeline" id="timeline">
+  <div class="tl-line" aria-hidden="true"></div><div class="tl-fill" id="tl-fill" aria-hidden="true"></div>
+  <section class="step" data-no="1" data-name="Open local fixture session index · 390×844" data-result="PASS · local fixture only" data-ok="1">
+    <div class="node" aria-hidden="true">1</div>
+    <header><h3>Open local fixture session index · 390×844</h3><span class="badge ok">PASS · local fixture only</span></header>
+
+
+    <dl class="fields">
+      <div class="field"><dt>操作</dt><dd>Open the frozen web bundle with the verified ?fixture=1 route.</dd></div>
+      <div class="field"><dt>预期</dt><dd>The single-column session index, source filters, quick-create action and labeled mobile navigation appear.</dd></div>
+    </dl>
+    <details class="checks" open><summary>断言 3/3</summary><div class="checkwrap"><table><thead><tr><th></th><th>断言</th><th>预期</th><th>实际</th></tr></thead><tbody>
+      <tr class="cok"><td>✓</td><td>Session index rendered</td><td>Session heading and rows are visible</td><td>会话 heading and the fixture session rows are present</td></tr>
+      <tr class="cok"><td>✓</td><td>Source filter rendered</td><td>All / Mine / Shared filters are available</td><td>全部 / 我的 / 共享给我 tabs are present</td></tr>
+      <tr class="cok"><td>✓</td><td>Mobile navigation is labeled</td><td>Work / Board / Bots / Teams / Settings</td><td>All five labeled destinations appear in the 390px bottom bar</td></tr>
+    </tbody></table></div></details>
+    <details class="log"><summary>关键日志</summary><pre class="logcode">Local static preview only. The fixture's seeded rows are not evidence of production data, tenant behavior or service availability.</pre></details>
+  <div class="shots">
+    <figure tabindex="0" role="button" aria-label="放大查看 step-session-index-390-light.png"><div class="imgwrap"><img src="step-session-index-390-light.png" data-file="step-session-index-390-light.png" alt="step-session-index-390-light.png" loading="lazy" draggable="false"/></div><figcaption>step-session-index-390-light.png</figcaption></figure>
+  </div>
+  </section>
+  <section class="step" data-no="2" data-name="Open the empty conversation" data-result="PASS · local fixture only" data-ok="1">
+    <div class="node" aria-hidden="true">2</div>
+    <header><h3>Open the empty conversation</h3><span class="badge ok">PASS · local fixture only</span></header>
+
+
+    <dl class="fields">
+      <div class="field"><dt>操作</dt><dd>Select the fixture's New session row.</dd></div>
+      <div class="field"><dt>预期</dt><dd>The welcome panel, safe starter suggestions and an idle composer appear; send is unavailable while the draft is empty.</dd></div>
+    </dl>
+    <details class="checks" open><summary>断言 4/4</summary><div class="checkwrap"><table><thead><tr><th></th><th>断言</th><th>预期</th><th>实际</th></tr></thead><tbody>
+      <tr class="cok"><td>✓</td><td>Welcome state</td><td>A bounded welcome heading and explanation appear</td><td>从一件事开始 and its explanation are visible</td></tr>
+      <tr class="cok"><td>✓</td><td>Suggestions are available</td><td>Three safe suggestions appear</td><td>Three labeled prefill suggestions appear</td></tr>
+      <tr class="cok"><td>✓</td><td>Composer is visible</td><td>A message composer is available in the single column</td><td>输入消息 textbox and attachment action are present</td></tr>
+      <tr class="cok"><td>✓</td><td>Empty draft cannot send</td><td>Send remains disabled</td><td>发送 is disabled before a suggestion is chosen</td></tr>
+    </tbody></table></div></details>
+    <details class="log"><summary>关键日志</summary><pre class="logcode">The session was created by the local fixture. This does not verify real-service session creation or multi-Bot ownership.</pre></details>
+  <div class="shots">
+    <figure tabindex="0" role="button" aria-label="放大查看 step-empty-welcome-390-light.png"><div class="imgwrap"><img src="step-empty-welcome-390-light.png" data-file="step-empty-welcome-390-light.png" alt="step-empty-welcome-390-light.png" loading="lazy" draggable="false"/></div><figcaption>step-empty-welcome-390-light.png</figcaption></figure>
+  </div>
+  </section>
+  <section class="step" data-no="3" data-name="Prefill a suggestion without sending" data-result="PASS · rendered state verified" data-ok="1">
+    <div class="node" aria-hidden="true">3</div>
+    <header><h3>Prefill a suggestion without sending</h3><span class="badge ok">PASS · rendered state verified</span></header>
+
+    <p class="anote">NSH RichEditor does not expose the prefilled value through ordinary input.value; the visible composer screenshot and the TUI state assertion are used instead.</p>
+    <dl class="fields">
+      <div class="field"><dt>操作</dt><dd>Choose the first welcome suggestion.</dd></div>
+      <div class="field"><dt>预期</dt><dd>The composer contains the suggested text, the welcome remains, and no message is submitted.</dd></div>
+    </dl>
+    <details class="checks" open><summary>断言 5/5</summary><div class="checkwrap"><table><thead><tr><th></th><th>断言</th><th>预期</th><th>实际</th></tr></thead><tbody>
+      <tr class="cok"><td>✓</td><td>Suggestion moved into composer</td><td>The selected starter text is visible in the composer</td><td>Screenshot shows 先问我几句，再帮我梳理今天的优先事项 in the composer</td></tr>
+      <tr class="cok"><td>✓</td><td>Welcome remains</td><td>The empty-state welcome remains until send</td><td>Welcome heading and all suggestions remain visible</td></tr>
+      <tr class="cok"><td>✓</td><td>Send is enabled only after prefill</td><td>A non-empty draft enables send</td><td>DOM snapshot shows the send button enabled</td></tr>
+      <tr class="cok"><td>✓</td><td>No message submitted</td><td>No transcript appears before explicit send</td><td>The welcome remains and no transcript message is rendered</td></tr>
+      <tr class="cok"><td>✓</td><td>Prefill is not automatic send</td><td>Only draft state changes</td><td>No send action was invoked; TUI composer-state regression also passed</td></tr>
+    </tbody></table></div></details>
+    <details class="log"><summary>关键日志</summary><pre class="logcode">The textbox-value evaluate probe is deliberately not used as a success/failure signal; rendered evidence and the focused TUI regression are the evidence.</pre></details>
+  <div class="shots">
+    <figure tabindex="0" role="button" aria-label="放大查看 step-suggestion-prefill-390-light.png"><div class="imgwrap"><img src="step-suggestion-prefill-390-light.png" data-file="step-suggestion-prefill-390-light.png" alt="step-suggestion-prefill-390-light.png" loading="lazy" draggable="false"/></div><figcaption>step-suggestion-prefill-390-light.png</figcaption></figure>
+  </div>
+  </section>
+  <section class="step" data-no="4" data-name="Switch appearance while retaining the draft" data-result="PASS · rendered state verified" data-ok="1">
+    <div class="node" aria-hidden="true">4</div>
+    <header><h3>Switch appearance while retaining the draft</h3><span class="badge ok">PASS · rendered state verified</span></header>
+
+
+    <dl class="fields">
+      <div class="field"><dt>操作</dt><dd>Toggle the system-bar appearance control from the current light scheme to dark.</dd></div>
+      <div class="field"><dt>预期</dt><dd>The theme changes in place while the unsent draft and welcome remain intact.</dd></div>
+    </dl>
+    <details class="checks" open><summary>断言 4/4</summary><div class="checkwrap"><table><thead><tr><th></th><th>断言</th><th>预期</th><th>实际</th></tr></thead><tbody>
+      <tr class="cok"><td>✓</td><td>Theme changed</td><td>Dark semantic tokens are applied</td><td>System action changed to 切换到浅色主题 and dark surfaces are visible</td></tr>
+      <tr class="cok"><td>✓</td><td>Draft retained</td><td>The exact unsent text remains visible</td><td>The same suggestion text is still visible in the composer</td></tr>
+      <tr class="cok"><td>✓</td><td>Welcome retained</td><td>No transcript is created by appearance switching</td><td>The welcome and suggestions remain visible</td></tr>
+      <tr class="cok"><td>✓</td><td>No implicit send</td><td>No message is submitted by changing appearance</td><td>Send was not pressed; no transcript is rendered</td></tr>
+    </tbody></table></div></details>
+    <details class="log"><summary>关键日志</summary><pre class="logcode">This is a local fixture interaction; the TUI suite independently asserts composer state across appearance changes.</pre></details>
+  <div class="shots">
+    <figure tabindex="0" role="button" aria-label="放大查看 step-theme-switch-390-dark.png"><div class="imgwrap"><img src="step-theme-switch-390-dark.png" data-file="step-theme-switch-390-dark.png" alt="step-theme-switch-390-dark.png" loading="lazy" draggable="false"/></div><figcaption>step-theme-switch-390-dark.png</figcaption></figure>
+  </div>
+  </section>
+  <section class="step" data-no="5" data-name="Open Settings from mobile navigation" data-result="PASS with P2 follow-up recorded" data-ok="1">
+    <div class="node" aria-hidden="true">5</div>
+    <header><h3>Open Settings from mobile navigation</h3><span class="badge ok">PASS with P2 follow-up recorded</span></header>
+
+
+    <dl class="fields">
+      <div class="field"><dt>操作</dt><dd>Use the labeled Settings destination from the 390px bottom bar.</dd></div>
+      <div class="field"><dt>预期</dt><dd>Settings opens without replacing the active workspace session; longer secondary labels remain readable.</dd></div>
+    </dl>
+    <details class="checks" open><summary>断言 3/3</summary><div class="checkwrap"><table><thead><tr><th></th><th>断言</th><th>预期</th><th>实际</th></tr></thead><tbody>
+      <tr class="cok"><td>✓</td><td>Settings route reachable</td><td>Settings content opens from the labeled bottom navigation</td><td>Model access Settings content is rendered</td></tr>
+      <tr class="cok"><td>✓</td><td>Mobile settings structure</td><td>A usable single-column Settings view appears</td><td>Settings content remains in one column and the back action is visible</td></tr>
+      <tr class="cok"><td>✓</td><td>English label clipping triaged</td><td>Any clipped long labels are recorded without claiming a fix</td><td>Several English section labels ellipsize at 390px; recorded in NEEDS.md as follow-up</td></tr>
+    </tbody></table></div></details>
+    <details class="log"><summary>关键日志</summary><pre class="logcode">Settings itself is not redesigned by this Phase 1 slice. The 390px English navigation clipping is explicitly left for the Settings follow-up rather than hidden or misreported as fixed.</pre></details>
+  <div class="shots multi">
+    <figure tabindex="0" role="button" aria-label="放大查看 step-settings-390-dark.png"><div class="imgwrap"><img src="step-settings-390-dark.png" data-file="step-settings-390-dark.png" alt="step-settings-390-dark.png" loading="lazy" draggable="false"/></div><figcaption>step-settings-390-dark.png</figcaption></figure>
+    <figure tabindex="0" role="button" aria-label="放大查看 step-settings-models-390-english.png"><div class="imgwrap"><img src="step-settings-models-390-english.png" data-file="step-settings-models-390-english.png" alt="step-settings-models-390-english.png" loading="lazy" draggable="false"/></div><figcaption>step-settings-models-390-english.png</figcaption></figure>
+  </div>
+  </section>
+  <section class="step" data-no="6" data-name="Return from Settings to the active conversation" data-result="PASS · rendered state verified" data-ok="1">
+    <div class="node" aria-hidden="true">6</div>
+    <header><h3>Return from Settings to the active conversation</h3><span class="badge ok">PASS · rendered state verified</span></header>
+
+
+    <dl class="fields">
+      <div class="field"><dt>操作</dt><dd>Use the Settings back action.</dd></div>
+      <div class="field"><dt>预期</dt><dd>The same unsent conversation and draft remain visible after returning.</dd></div>
+    </dl>
+    <details class="checks" open><summary>断言 3/3</summary><div class="checkwrap"><table><thead><tr><th></th><th>断言</th><th>预期</th><th>实际</th></tr></thead><tbody>
+      <tr class="cok"><td>✓</td><td>Conversation restored</td><td>Return lands in the previously open conversation</td><td>The New session welcome view is restored</td></tr>
+      <tr class="cok"><td>✓</td><td>Draft retained across Settings</td><td>The prefilled text remains in the composer</td><td>The same exact draft text is visible after returning</td></tr>
+      <tr class="cok"><td>✓</td><td>Still unsent</td><td>Welcome remains and transcript is absent</td><td>Welcome remains; no message bubble is rendered</td></tr>
+    </tbody></table></div></details>
+    <details class="log"><summary>关键日志</summary><pre class="logcode">The ordinary DOM snapshot does not expose the RichEditor value; the screenshot visibly shows the same text and the welcome still present.</pre></details>
+  <div class="shots">
+    <figure tabindex="0" role="button" aria-label="放大查看 step-settings-return-390-dark.png"><div class="imgwrap"><img src="step-settings-return-390-dark.png" data-file="step-settings-return-390-dark.png" alt="step-settings-return-390-dark.png" loading="lazy" draggable="false"/></div><figcaption>step-settings-return-390-dark.png</figcaption></figure>
+  </div>
+  </section>
+  <section class="step" data-no="7" data-name="Return to the session index" data-result="PASS · local fixture only" data-ok="1">
+    <div class="node" aria-hidden="true">7</div>
+    <header><h3>Return to the session index</h3><span class="badge ok">PASS · local fixture only</span></header>
+
+
+    <dl class="fields">
+      <div class="field"><dt>操作</dt><dd>Use the conversation's back-to-list control.</dd></div>
+      <div class="field"><dt>预期</dt><dd>The session index returns and the fixture conversation remains available without a sent message.</dd></div>
+    </dl>
+    <details class="checks" open><summary>断言 3/3</summary><div class="checkwrap"><table><thead><tr><th></th><th>断言</th><th>预期</th><th>实际</th></tr></thead><tbody>
+      <tr class="cok"><td>✓</td><td>Index restored</td><td>The session list is reachable from the conversation</td><td>Session heading, filters and rows are rendered</td></tr>
+      <tr class="cok"><td>✓</td><td>Session retained</td><td>The previously opened session remains in the list</td><td>New session row remains present</td></tr>
+      <tr class="cok"><td>✓</td><td>No message was sent</td><td>The unsent conversation remains empty</td><td>The row continues to show 还没有消息</td></tr>
+    </tbody></table></div></details>
+    <details class="log"><summary>关键日志</summary><pre class="logcode">The final list state is from the local seeded fixture and proves navigation only, not production persistence.</pre></details>
+  <div class="shots">
+    <figure tabindex="0" role="button" aria-label="放大查看 step-session-index-return-390-dark.png"><div class="imgwrap"><img src="step-session-index-return-390-dark.png" data-file="step-session-index-return-390-dark.png" alt="step-session-index-return-390-dark.png" loading="lazy" draggable="false"/></div><figcaption>step-session-index-return-390-dark.png</figcaption></figure>
+  </div>
+  </section>
+  <section class="step" data-no="8" data-name="Verify final 2× viewport/theme comparison captures" data-result="PASS · capture integrity; independent visual/device review pending" data-ok="1">
+    <div class="node" aria-hidden="true">8</div>
+    <header><h3>Verify final 2× viewport/theme comparison captures</h3><span class="badge ok">PASS · capture integrity; independent visual/device review pending</span></header>
+
+
+    <dl class="fields">
+      <div class="field"><dt>操作</dt><dd>Use the maintainer's final CDP pipeline captures from frozen source commit 39f41154.</dd></div>
+      <div class="field"><dt>预期</dt><dd>Eight matching welcome/chat frames cover 1280×900 and 390×844 in dark and light; original before frames remain unchanged.</dd></div>
+    </dl>
+    <details class="checks" open><summary>断言 4/4</summary><div class="checkwrap"><table><thead><tr><th></th><th>断言</th><th>预期</th><th>实际</th></tr></thead><tbody>
+      <tr class="cok"><td>✓</td><td>Eight final after frames</td><td>Four welcome and four chat frames exist</td><td>All eight final 2× files exist and decode</td></tr>
+      <tr class="cok"><td>✓</td><td>2× raster dimensions</td><td>1280 frames are 2560×1800; 390 frames are 780×1688</td><td>sips reports all eight at the expected exact dimensions</td></tr>
+      <tr class="cok"><td>✓</td><td>Capture identity</td><td>Each final frame is a distinct capture</td><td>All eight SHA-256 values differ</td></tr>
+      <tr class="cok"><td>✓</td><td>Before frames preserved</td><td>Original baseline captures remain unchanged</td><td>Before files were not modified; maintainer confirms they were kept</td></tr>
+    </tbody></table></div></details>
+    <details class="log"><summary>关键日志</summary><pre class="logcode">Maintainer confirmed final 2× capture after packaging commit 39f41154 and confirmed the 1280 dark navigation labels Work / Board / Bots / Teams / Settings. Captures were not interpreted as production or device acceptance. Previously recorded gates: nsh check PASS; TUI App 18/18, Books 33/33, English 9/9, Settings About 3/3; kit self-tests and --web lints PASS; strict OpenSpec validation PASS; web package 14.6 MB. NSH 0.9.0 web-test runner remains a documented upstream wasm compile issue, not a passing shard.</pre></details>
+  <div class="shots multi">
+    <figure tabindex="0" role="button" aria-label="放大查看 after-welcome-1280-dark.png"><div class="imgwrap"><img src="after-welcome-1280-dark.png" data-file="after-welcome-1280-dark.png" alt="after-welcome-1280-dark.png" loading="lazy" draggable="false"/></div><figcaption>after-welcome-1280-dark.png</figcaption></figure>
+    <figure tabindex="0" role="button" aria-label="放大查看 after-welcome-1280-light.png"><div class="imgwrap"><img src="after-welcome-1280-light.png" data-file="after-welcome-1280-light.png" alt="after-welcome-1280-light.png" loading="lazy" draggable="false"/></div><figcaption>after-welcome-1280-light.png</figcaption></figure>
+    <figure tabindex="0" role="button" aria-label="放大查看 after-welcome-390-dark.png"><div class="imgwrap"><img src="after-welcome-390-dark.png" data-file="after-welcome-390-dark.png" alt="after-welcome-390-dark.png" loading="lazy" draggable="false"/></div><figcaption>after-welcome-390-dark.png</figcaption></figure>
+    <figure tabindex="0" role="button" aria-label="放大查看 after-welcome-390-light.png"><div class="imgwrap"><img src="after-welcome-390-light.png" data-file="after-welcome-390-light.png" alt="after-welcome-390-light.png" loading="lazy" draggable="false"/></div><figcaption>after-welcome-390-light.png</figcaption></figure>
+    <figure tabindex="0" role="button" aria-label="放大查看 after-chat-1280-dark.png"><div class="imgwrap"><img src="after-chat-1280-dark.png" data-file="after-chat-1280-dark.png" alt="after-chat-1280-dark.png" loading="lazy" draggable="false"/></div><figcaption>after-chat-1280-dark.png</figcaption></figure>
+    <figure tabindex="0" role="button" aria-label="放大查看 after-chat-1280-light.png"><div class="imgwrap"><img src="after-chat-1280-light.png" data-file="after-chat-1280-light.png" alt="after-chat-1280-light.png" loading="lazy" draggable="false"/></div><figcaption>after-chat-1280-light.png</figcaption></figure>
+    <figure tabindex="0" role="button" aria-label="放大查看 after-chat-390-dark.png"><div class="imgwrap"><img src="after-chat-390-dark.png" data-file="after-chat-390-dark.png" alt="after-chat-390-dark.png" loading="lazy" draggable="false"/></div><figcaption>after-chat-390-dark.png</figcaption></figure>
+    <figure tabindex="0" role="button" aria-label="放大查看 after-chat-390-light.png"><div class="imgwrap"><img src="after-chat-390-light.png" data-file="after-chat-390-light.png" alt="after-chat-390-light.png" loading="lazy" draggable="false"/></div><figcaption>after-chat-390-light.png</figcaption></figure>
+  </div>
+  </section>
+</div>
+<section class="findings"><p class="overline">Findings</p><h2>问题清单</h2><p class="meta">P0 0 · P1 0 · P2 1</p>
+    <article class="finding p2"><header><span class="sev">P2</span><h3>390px English Settings secondary navigation truncates longer labels</h3></header><p>Appearance, Model access, Checkpoints, Capabilities and Shortcuts are ellipsized in the English 390px Settings view. This pre-existing Settings surface is outside the workspace-first slice; it is recorded for a follow-up and is not claimed fixed.</p><ul><li>step-settings-models-390-english.png</li><li>NEEDS.md</li></ul></article></section>
+<section class="coverage"><p class="overline">Changed files</p><h2>改动文件覆盖表</h2><p class="meta">基线 <code>f7d69ef3 · paired 2× local-fixture baselines; tests/tools/docs are explicitly exempt type 1</code> · 42 个文件 · COVERED 32 · EXEMPT 10 · <b class="good">UNCOVERED 0</b></p><details><summary>展开 42 行</summary><div class="covwrap"><table><thead><tr><th>文件</th><th>变更</th><th>状态</th><th>面</th><th>证据</th></tr></thead><tbody>
+      <tr><td class="mono">design/UI-DIRECTION.md</td><td>Design direction and roadmap</td><td><span class="cstat exempt">EXEMPT 1</span></td><td>Documentation</td><td>Design and roadmap prose only; no runtime UI surface.</td></tr>
+      <tr><td class="mono">NEEDS.md</td><td>External acceptance boundaries</td><td><span class="cstat exempt">EXEMPT 1</span></td><td>Documentation</td><td>Records unresolved service/device/CI/review needs and the observed Settings follow-up.</td></tr>
+      <tr><td class="mono">openspec/changes/keel-ui-overhaul/tasks.md</td><td>OpenSpec task state</td><td><span class="cstat exempt">EXEMPT 1</span></td><td>Specification</td><td>Checklist and roadmap metadata only.</td></tr>
+      <tr><td class="mono">scripts/keel-brand.mjs</td><td>Reproducible asset generator</td><td><span class="cstat exempt">EXEMPT 1</span></td><td>Build tool</td><td>Tool self-test and --check passed; generated visual outputs are covered below.</td></tr>
+      <tr><td class="mono">web/App.tsx</td><td>Responsive shell action target sizing</td><td><span class="cstat covered">COVERED</span></td><td>Welcome/chat shell and mobile controls</td><td>after-welcome/after-chat at 1280 and 390; mobile interaction steps 2–7.</td></tr>
+      <tr><td class="mono">web/App.tui.test.tsx</td><td>Focused application regressions</td><td><span class="cstat exempt">EXEMPT 1</span></td><td>TUI tests</td><td>App suite 18/18 passed; covers prefill, theme retention, multi-Bot path, conversation, approval and stop guidance.</td></tr>
+      <tr><td class="mono">web/assets/brand/keel-app-1024.png</td><td>App master render</td><td><span class="cstat covered">COVERED</span></td><td>Joined Keel brand silhouette</td><td>2× welcome/system-bar mark captures; generator geometry, alpha and PNG-size self-test; native package remains in NEEDS.md.</td></tr>
+      <tr><td class="mono">web/assets/brand/keel-app-16.png</td><td>16px app tile render</td><td><span class="cstat covered">COVERED</span></td><td>Joined Keel brand silhouette</td><td>2× welcome/system-bar mark captures; generator small-size PNG dimensions and geometry self-test.</td></tr>
+      <tr><td class="mono">web/assets/brand/keel-app-24.png</td><td>24px app tile render</td><td><span class="cstat covered">COVERED</span></td><td>Joined Keel brand silhouette</td><td>2× welcome/system-bar mark captures; generator small-size PNG dimensions and geometry self-test.</td></tr>
+      <tr><td class="mono">web/assets/brand/keel-app-32.png</td><td>32px app tile render</td><td><span class="cstat covered">COVERED</span></td><td>Joined Keel brand silhouette</td><td>2× welcome/system-bar mark captures; generator small-size PNG dimensions and geometry self-test.</td></tr>
+      <tr><td class="mono">web/assets/brand/keel-app-512.png</td><td>512px app render</td><td><span class="cstat covered">COVERED</span></td><td>Joined Keel brand silhouette</td><td>2× welcome/system-bar mark captures; generator PNG-size and geometry self-test; native package remains in NEEDS.md.</td></tr>
+      <tr><td class="mono">web/assets/brand/keel-app.svg</td><td>App master vector</td><td><span class="cstat covered">COVERED</span></td><td>Joined Keel brand silhouette</td><td>after-welcome mark; generator source geometry is shared with raster renders.</td></tr>
+      <tr><td class="mono">web/assets/brand/keel-dark-16.png</td><td>16px dark header render</td><td><span class="cstat covered">COVERED</span></td><td>Dark system bar and welcome</td><td>after-welcome/after-chat dark frames at 1280 and 390; generator PNG geometry check.</td></tr>
+      <tr><td class="mono">web/assets/brand/keel-dark-24.png</td><td>24px dark header render</td><td><span class="cstat covered">COVERED</span></td><td>Dark system bar and welcome</td><td>after-welcome/after-chat dark frames at 1280 and 390; generator PNG geometry check.</td></tr>
+      <tr><td class="mono">web/assets/brand/keel-dark-32.png</td><td>32px dark header render</td><td><span class="cstat covered">COVERED</span></td><td>Dark system bar and welcome</td><td>after-welcome/after-chat dark frames at 1280 and 390; generator PNG geometry check.</td></tr>
+      <tr><td class="mono">web/assets/brand/keel-dark.svg</td><td>Dark header vector</td><td><span class="cstat covered">COVERED</span></td><td>Dark system bar and welcome</td><td>after-welcome/after-chat dark frames at 1280 and 390.</td></tr>
+      <tr><td class="mono">web/assets/brand/keel-light-16.png</td><td>16px light header render</td><td><span class="cstat covered">COVERED</span></td><td>Light system bar and welcome</td><td>after-welcome/after-chat light frames at 1280 and 390; generator PNG geometry check.</td></tr>
+      <tr><td class="mono">web/assets/brand/keel-light-24.png</td><td>24px light header render</td><td><span class="cstat covered">COVERED</span></td><td>Light system bar and welcome</td><td>after-welcome/after-chat light frames at 1280 and 390; generator PNG geometry check.</td></tr>
+      <tr><td class="mono">web/assets/brand/keel-light-32.png</td><td>32px light header render</td><td><span class="cstat covered">COVERED</span></td><td>Light system bar and welcome</td><td>after-welcome/after-chat light frames at 1280 and 390; generator PNG geometry check.</td></tr>
+      <tr><td class="mono">web/assets/brand/keel-light.svg</td><td>Light header vector</td><td><span class="cstat covered">COVERED</span></td><td>Light system bar and welcome</td><td>after-welcome/after-chat light frames at 1280 and 390.</td></tr>
+      <tr><td class="mono">web/assets/brand/keel-mono.svg</td><td>Monochrome vector template</td><td><span class="cstat covered">COVERED</span></td><td>Joined Keel brand silhouette</td><td>2× welcome/system-bar mark captures; native tray rendering remains an explicit host/device need.</td></tr>
+      <tr><td class="mono">web/assets/brand/manifest.json</td><td>Generated asset inventory</td><td><span class="cstat exempt">EXEMPT 1</span></td><td>Generated metadata</td><td>Generated manifest contains sizes and SHA-256 inventory; node scripts/keel-brand.mjs --check passed.</td></tr>
+      <tr><td class="mono">web/assets/tray-star.svg</td><td>Monochrome tray source silhouette</td><td><span class="cstat covered">COVERED</span></td><td>Joined Keel brand silhouette</td><td>Shared geometric source appears in the header/welcome; generator alpha/geometry self-test; actual native tray rendering remains in NEEDS.md.</td></tr>
+      <tr><td class="mono">web/icon.png</td><td>NSH app icon source</td><td><span class="cstat covered">COVERED</span></td><td>Joined Keel brand silhouette</td><td>Shared geometry visible in 2× header/welcome frames; generated PNG integrity passed; native packaging remains in NEEDS.md.</td></tr>
+      <tr><td class="mono">web/locales/en.json</td><td>Compact English chapter labels</td><td><span class="cstat covered">COVERED</span></td><td>Desktop rail and mobile tabs</td><td>Final 1280 dark capture label check and 390 session-index screenshot show Work / Board / Bots / Teams / Settings.</td></tr>
+      <tr><td class="mono">web/locales/zh-CN.json</td><td>Compact Chinese chapter label</td><td><span class="cstat covered">COVERED</span></td><td>Mobile tabs and workspace</td><td>390 session-index, welcome, Settings and theme-switch step screenshots.</td></tr>
+      <tr><td class="mono">web/src/screens/books/books.tui.test.tsx</td><td>Books shell regression coverage</td><td><span class="cstat exempt">EXEMPT 1</span></td><td>TUI tests</td><td>Books suite 33/33 passed, including responsive shell behavior.</td></tr>
+      <tr><td class="mono">web/src/screens/books/i18n-english.tui.test.tsx</td><td>English chapter term regression</td><td><span class="cstat exempt">EXEMPT 1</span></td><td>TUI tests</td><td>English suite 9/9 passed; explicitly asserts Work / Board / Bots / Teams terminology.</td></tr>
+      <tr><td class="mono">web/src/screens/books/plugin-top-panels.tsx</td><td>Shared Keel mark and title band</td><td><span class="cstat covered">COVERED</span></td><td>Global system bar</td><td>Eight final welcome/chat before-after pairs show the mark in light/dark and 1280/390 frames.</td></tr>
+      <tr><td class="mono">web/src/screens/books/shell.tsx</td><td>Desktop rail, mobile tabs and settings entry</td><td><span class="cstat covered">COVERED</span></td><td>Session index and workspace navigation</td><td>Final 1280 and 390 frame pairs; step 1 and step 7 mobile index screenshots.</td></tr>
+      <tr><td class="mono">web/src/screens/composer.tsx</td><td>Idle/run composer hierarchy and touch targets</td><td><span class="cstat covered">COVERED</span></td><td>Welcome and active conversation composer</td><td>Final welcome/chat pairs plus step 2–4 screenshots; TUI App regression passes.</td></tr>
+      <tr><td class="mono">web/src/screens/messages.tsx</td><td>Welcome and transcript presentation</td><td><span class="cstat covered">COVERED</span></td><td>Empty welcome and successful conversation</td><td>All eight final welcome/chat pairs, both themes and target widths.</td></tr>
+      <tr><td class="mono">web/src/screens/model-picker.tsx</td><td>Session model control touch target</td><td><span class="cstat covered">COVERED</span></td><td>Conversation header model action</td><td>Final 390/1280 chat pairs show the session model control; App TUI selector regressions pass.</td></tr>
+      <tr><td class="mono">web/src/screens/session-list.tsx</td><td>Session index, source tabs and create action</td><td><span class="cstat covered">COVERED</span></td><td>Session list and workspace shell</td><td>Final 1280 chat before-after pair and step 1/7 390 fixture index screenshots.</td></tr>
+      <tr><td class="mono">web/src/screens/settings-about.tui.test.tsx</td><td>Settings shell regression coverage</td><td><span class="cstat exempt">EXEMPT 1</span></td><td>TUI tests</td><td>Settings About suite 3/3 passed.</td></tr>
+      <tr><td class="mono">web/src/screens/settings-models.web.test.tsx</td><td>Focused model settings regression</td><td><span class="cstat exempt">EXEMPT 1</span></td><td>Web test source</td><td>Test-only change; existing NSH 0.9.0 Web test runner wasm issue is recorded and no Web shard pass is claimed.</td></tr>
+      <tr><td class="mono">web/src/screens/system-bar.tsx</td><td>Global action hierarchy and sound menu</td><td><span class="cstat covered">COVERED</span></td><td>Global system bar</td><td>System bar visible across all final 2× frames; TUI Books shell suite verifies merged sound menu behavior.</td></tr>
+      <tr><td class="mono">web/src/ui/keel-brand.tsx</td><td>Reusable brand asset host fallback</td><td><span class="cstat covered">COVERED</span></td><td>System bar and welcome brand mark</td><td>Final welcome/chat pairs show the mark in both schemes and widths.</td></tr>
+      <tr><td class="mono">web/src/ui/kit/layout/composer-dock.tsx</td><td>Semantic idle composer field surface</td><td><span class="cstat covered">COVERED</span></td><td>Welcome/chat composer</td><td>Eight final welcome/chat pairs plus step 2–4 screenshots show the composer surface in dark/light.</td></tr>
+      <tr><td class="mono">web/src/ui/kit/layout/workspace-shell.tsx</td><td>Shared header and workspace layout roles</td><td><span class="cstat covered">COVERED</span></td><td>Desktop and mobile workspace shell</td><td>Eight final 2× pairs cover 1280×900 and 390×844 in both schemes.</td></tr>
+      <tr><td class="mono">web/src/ui/kit/tokens.ts</td><td>Workshop semantic layout roles</td><td><span class="cstat covered">COVERED</span></td><td>Navigation rail, header and welcome measure</td><td>Final paired 1280/390 welcome/chat captures; kit size vocabulary gate current at 88 members.</td></tr>
+      <tr><td class="mono">web/theme.json</td><td>Application-wide Quiet Workshop semantic palette</td><td><span class="cstat covered">COVERED</span></td><td>Shared shell, welcome, conversation and Settings palette</td><td>Eight before/after pairs cover both schemes at 1280 and 390; step 4 verifies runtime toggle.</td></tr>
+    </tbody></table></div></details></section>
+<section class="visuals"><p class="overline">Before / After</p><h2>视觉面前后对照</h2><p class="meta">before＝设计原型（旧 UI 明确不是基线）；after＝本次真实服务端 E2E 截图。非视觉文件在覆盖表中按三类豁免逐行登记。</p>
+    <article class="delta"><header><h3>Welcome · 1280×900 · dark</h3><code>web/theme.json · web/App.tsx · web/src/screens/books/plugin-top-panels.tsx · web/src/screens/books/shell.tsx · web/src/screens/messages.tsx · web/src/ui/keel-brand.tsx · web/src/ui/kit/tokens.ts · web/src/ui/kit/layout/workspace-shell.tsx · web/src/screens/system-bar.tsx</code></header><div class="deltagrid"><div class="side"><span class="sidetag">before</span><figure><div class="imgwrap"><img src="baseline-welcome-1280-dark.png" alt="before Welcome · 1280×900 · dark" loading="lazy"/></div><figcaption>before · Same fixture state and viewport; final after uses the post-39f41154 package.</figcaption></figure></div><div class="side"><span class="sidetag after">after</span><figure><div class="imgwrap"><img src="after-welcome-1280-dark.png" alt="after Welcome · 1280×900 · dark" loading="lazy"/></div><figcaption>after · after-welcome-1280-dark.png</figcaption></figure></div></div></article>
+    <article class="delta"><header><h3>Welcome · 1280×900 · light</h3><code>web/theme.json · web/App.tsx · web/src/screens/books/shell.tsx · web/src/screens/messages.tsx · web/src/ui/kit/layout/workspace-shell.tsx</code></header><div class="deltagrid"><div class="side"><span class="sidetag">before</span><figure><div class="imgwrap"><img src="baseline-welcome-1280-light.png" alt="before Welcome · 1280×900 · light" loading="lazy"/></div><figcaption>before · Light palette and shell comparison.</figcaption></figure></div><div class="side"><span class="sidetag after">after</span><figure><div class="imgwrap"><img src="after-welcome-1280-light.png" alt="after Welcome · 1280×900 · light" loading="lazy"/></div><figcaption>after · after-welcome-1280-light.png</figcaption></figure></div></div></article>
+    <article class="delta"><header><h3>Welcome · 390×844 · dark</h3><code>web/src/screens/books/shell.tsx · web/src/screens/messages.tsx · web/src/screens/composer.tsx · web/src/ui/kit/layout/composer-dock.tsx · web/src/ui/kit/tokens.ts</code></header><div class="deltagrid"><div class="side"><span class="sidetag">before</span><figure><div class="imgwrap"><img src="baseline-welcome-390-dark.png" alt="before Welcome · 390×844 · dark" loading="lazy"/></div><figcaption>before · Phone single-column welcome, labeled tabs and idle composer.</figcaption></figure></div><div class="side"><span class="sidetag after">after</span><figure><div class="imgwrap"><img src="after-welcome-390-dark.png" alt="after Welcome · 390×844 · dark" loading="lazy"/></div><figcaption>after · after-welcome-390-dark.png</figcaption></figure></div></div></article>
+    <article class="delta"><header><h3>Welcome · 390×844 · light</h3><code>web/theme.json · web/src/screens/books/shell.tsx · web/src/screens/messages.tsx · web/src/screens/composer.tsx</code></header><div class="deltagrid"><div class="side"><span class="sidetag">before</span><figure><div class="imgwrap"><img src="baseline-welcome-390-light.png" alt="before Welcome · 390×844 · light" loading="lazy"/></div><figcaption>before · Phone light palette and idle composer.</figcaption></figure></div><div class="side"><span class="sidetag after">after</span><figure><div class="imgwrap"><img src="after-welcome-390-light.png" alt="after Welcome · 390×844 · light" loading="lazy"/></div><figcaption>after · after-welcome-390-light.png</figcaption></figure></div></div></article>
+    <article class="delta"><header><h3>Conversation · 1280×900 · dark</h3><code>web/src/screens/session-list.tsx · web/src/screens/composer.tsx · web/src/screens/model-picker.tsx · web/src/screens/system-bar.tsx</code></header><div class="deltagrid"><div class="side"><span class="sidetag">before</span><figure><div class="imgwrap"><img src="baseline-chat-1280-dark.png" alt="before Conversation · 1280×900 · dark" loading="lazy"/></div><figcaption>before · Desktop session index, conversation header and running conversation surface.</figcaption></figure></div><div class="side"><span class="sidetag after">after</span><figure><div class="imgwrap"><img src="after-chat-1280-dark.png" alt="after Conversation · 1280×900 · dark" loading="lazy"/></div><figcaption>after · after-chat-1280-dark.png</figcaption></figure></div></div></article>
+    <article class="delta"><header><h3>Conversation · 1280×900 · light</h3><code>web/src/screens/session-list.tsx · web/src/screens/composer.tsx · web/src/screens/model-picker.tsx · web/src/screens/system-bar.tsx</code></header><div class="deltagrid"><div class="side"><span class="sidetag">before</span><figure><div class="imgwrap"><img src="baseline-chat-1280-light.png" alt="before Conversation · 1280×900 · light" loading="lazy"/></div><figcaption>before · Desktop light palette and conversation surface.</figcaption></figure></div><div class="side"><span class="sidetag after">after</span><figure><div class="imgwrap"><img src="after-chat-1280-light.png" alt="after Conversation · 1280×900 · light" loading="lazy"/></div><figcaption>after · after-chat-1280-light.png</figcaption></figure></div></div></article>
+    <article class="delta"><header><h3>Conversation · 390×844 · dark</h3><code>web/src/screens/books/shell.tsx · web/src/screens/session-list.tsx · web/src/screens/composer.tsx · web/src/screens/model-picker.tsx · web/src/screens/system-bar.tsx</code></header><div class="deltagrid"><div class="side"><span class="sidetag">before</span><figure><div class="imgwrap"><img src="baseline-chat-390-dark.png" alt="before Conversation · 390×844 · dark" loading="lazy"/></div><figcaption>before · Phone conversation and touch controls in dark scheme.</figcaption></figure></div><div class="side"><span class="sidetag after">after</span><figure><div class="imgwrap"><img src="after-chat-390-dark.png" alt="after Conversation · 390×844 · dark" loading="lazy"/></div><figcaption>after · after-chat-390-dark.png</figcaption></figure></div></div></article>
+    <article class="delta"><header><h3>Conversation · 390×844 · light</h3><code>web/src/screens/books/shell.tsx · web/src/screens/session-list.tsx · web/src/screens/composer.tsx · web/src/screens/model-picker.tsx</code></header><div class="deltagrid"><div class="side"><span class="sidetag">before</span><figure><div class="imgwrap"><img src="baseline-chat-390-light.png" alt="before Conversation · 390×844 · light" loading="lazy"/></div><figcaption>before · Phone conversation and touch controls in light scheme.</figcaption></figure></div><div class="side"><span class="sidetag after">after</span><figure><div class="imgwrap"><img src="after-chat-390-light.png" alt="after Conversation · 390×844 · light" loading="lazy"/></div><figcaption>after · after-chat-390-light.png</figcaption></figure></div></div></article>
+    <article class="delta"><header><h3>Joined Keel brand silhouette</h3><code>web/assets/brand/keel-app-1024.png · web/assets/brand/keel-app-16.png · web/assets/brand/keel-app-24.png · web/assets/brand/keel-app-32.png · web/assets/brand/keel-app-512.png · web/assets/brand/keel-app.svg · web/assets/brand/keel-dark-16.png · web/assets/brand/keel-dark-24.png · web/assets/brand/keel-dark-32.png · web/assets/brand/keel-dark.svg · web/assets/brand/keel-light-16.png · web/assets/brand/keel-light-24.png · web/assets/brand/keel-light-32.png · web/assets/brand/keel-light.svg · web/assets/brand/keel-mono.svg · web/assets/tray-star.svg · web/icon.png</code></header><div class="deltagrid"><div class="side"><span class="sidetag">before</span><figure><div class="imgwrap"><img src="baseline-welcome-1280-dark.png" alt="before Joined Keel brand silhouette" loading="lazy"/></div><figcaption>before · The shared silhouette is visible in the shell/welcome. Generator self-tests validate source geometry and raster integrity; native app/tray host rendering is explicitly not claimed.</figcaption></figure></div><div class="side"><span class="sidetag after">after</span><figure><div class="imgwrap"><img src="after-welcome-1280-dark.png" alt="after Joined Keel brand silhouette" loading="lazy"/></div><figcaption>after · after-welcome-1280-dark.png</figcaption></figure></div></div></article></section>
+<footer class="foot">本报告由 <code>scripts/e2e-report-gen.mjs</code> 生成 · 纯静态零依赖单文件（离线可开）<br/>空格 播放/暂停 · ←/→ 上一步/下一步 · 点击截图看大图（滚轮缩放 / 拖动平移 / ESC 关闭）</footer>
+</main>
+<div class="player" id="player" role="toolbar" aria-label="报告播放控制">
+  <button type="button" class="pp" id="pp" aria-label="播放" title="播放（空格）">▶</button>
+  <button type="button" class="spd" id="spd" title="自动滚动速度">1x</button>
+  <div class="cur" id="cur" aria-live="polite"></div>
+  <div class="track" id="track">
+    <div class="fill" id="fill"></div>
+      <button type="button" class="marker" data-i="0" data-tip="#1 Open local fixture session index · 390×844" aria-label="跳转到步骤 1：Open local fixture session index · 390×844" style="left:0;display:none"></button>
+      <button type="button" class="marker" data-i="1" data-tip="#2 Open the empty conversation" aria-label="跳转到步骤 2：Open the empty conversation" style="left:0;display:none"></button>
+      <button type="button" class="marker" data-i="2" data-tip="#3 Prefill a suggestion without sending" aria-label="跳转到步骤 3：Prefill a suggestion without sending" style="left:0;display:none"></button>
+      <button type="button" class="marker" data-i="3" data-tip="#4 Switch appearance while retaining the draft" aria-label="跳转到步骤 4：Switch appearance while retaining the draft" style="left:0;display:none"></button>
+      <button type="button" class="marker" data-i="4" data-tip="#5 Open Settings from mobile navigation" aria-label="跳转到步骤 5：Open Settings from mobile navigation" style="left:0;display:none"></button>
+      <button type="button" class="marker" data-i="5" data-tip="#6 Return from Settings to the active conversation" aria-label="跳转到步骤 6：Return from Settings to the active conversation" style="left:0;display:none"></button>
+      <button type="button" class="marker" data-i="6" data-tip="#7 Return to the session index" aria-label="跳转到步骤 7：Return to the session index" style="left:0;display:none"></button>
+      <button type="button" class="marker" data-i="7" data-tip="#8 Verify final 2× viewport/theme comparison captures" aria-label="跳转到步骤 8：Verify final 2× viewport/theme comparison captures" style="left:0;display:none"></button>
+  </div>
+  <div class="count" id="count">--/08</div>
+</div>
+<div id="lightbox" role="dialog" aria-modal="true" aria-label="截图大图查看">
+  <div class="lb-top">
+    <div class="lb-meta"><span id="lb-step"></span><span id="lb-file"></span></div>
+    <button type="button" class="lb-x" id="lb-x" aria-label="关闭" title="关闭（ESC）">×</button>
+  </div>
+  <button type="button" class="lb-nav lb-prev" id="lb-prev" aria-label="上一张（←）">‹</button>
+  <div id="lb-stage"><img id="lb-img" alt="" draggable="false"/></div>
+  <button type="button" class="lb-nav lb-next" id="lb-next" aria-label="下一张（→）">›</button>
+  <div class="lb-bottom">
+    <span id="lb-count"></span>
+    <span class="lb-hint">滚轮缩放 · 拖动平移 · 点击放大 · ←/→ 切换 · ESC 关闭</span>
+    <button type="button" class="lb-fit" id="lb-fit" title="适屏 / 原始尺寸（1:1）">1:1</button>
+    <span class="lb-zoom" id="lb-zoom">100%</span>
+  </div>
+</div>
+<script>
+(function(){
+'use strict';
+var doc=document;
+var steps=[].slice.call(doc.querySelectorAll('.step'));
+var markers=[].slice.call(doc.querySelectorAll('.marker'));
+var track=doc.getElementById('track');
+var fill=doc.getElementById('fill');
+var tlEl=doc.getElementById('timeline');
+var tlFill=doc.getElementById('tl-fill');
+var curEl=doc.getElementById('cur');
+var countEl=doc.getElementById('count');
+var pp=doc.getElementById('pp');
+var spdBtn=doc.getElementById('spd');
+var total=steps.length;
+var geo=[];
+var tlRect=null;
+var speed=1;
+var BASE=90; /* 1x 自动滚动速度：px/s */
+var playing=false;
+var raf=0;
+var last=0;
+var reduced=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+var smooth=reduced?'auto':'smooth';
+
+function pageY(){return window.pageYOffset||doc.documentElement.scrollTop||0;}
+function maxScroll(){return Math.max(1,doc.documentElement.scrollHeight-window.innerHeight);}
+function topOf(el){var r=el.getBoundingClientRect();return r.top+pageY();}
+function pad(n){return (n<10?'0':'')+n;}
+
+function measure(){
+  geo=steps.map(function(el,i){return{el:el,top:topOf(el),marker:markers[i]};});
+  if(tlEl){var r=tlEl.getBoundingClientRect();tlRect={top:r.top+pageY(),height:r.height};}
+  placeMarkers();
+  paint();
+}
+/* markers 按内容高度占比布点；尾带（最后一屏内多章）按最小间距 nudging 防重叠——tooltip 仍指向真实步骤 */
+function placeMarkers(){
+  var m=maxScroll();
+  var w=track.clientWidth||1;
+  var GAP=14,EDGE=8;
+  var xs=geo.map(function(g){return Math.min(1,Math.max(0,g.top/m))*w;});
+  if(xs.length)xs[0]=Math.max(xs[0],EDGE);
+  for(var i=1;i<xs.length;i++){if(xs[i]<xs[i-1]+GAP)xs[i]=xs[i-1]+GAP;}
+  if(xs.length&&xs[xs.length-1]>w-EDGE){
+    xs[xs.length-1]=w-EDGE;
+    for(var j=xs.length-2;j>=0;j--){if(xs[j]>xs[j+1]-GAP)xs[j]=xs[j+1]-GAP;}
+  }
+  geo.forEach(function(g,i){
+    g.marker.style.left=(xs[i]/w*100)+'%';
+    g.marker.style.display='block';
+  });
+}
+function currentIdx(){
+  var y=pageY(),m=maxScroll();
+  if(y>=m-4)return geo.length-1; /* 到底＝最后一章 */
+  var anchor=y+120; /* 卡片顶越入视口 120px 即成为当前章（跳转定位 76px 后即命中本卡） */
+  var idx=0;
+  for(var i=0;i<geo.length;i++){if(geo[i].top<=anchor)idx=i;else break;}
+  return idx;
+}
+function setCur(g){
+  curEl.textContent='';
+  var cno=doc.createElement('span');cno.className='cno';cno.textContent='#'+g.el.getAttribute('data-no');
+  var txt=doc.createTextNode(' '+g.el.getAttribute('data-name')+' ');
+  var b=doc.createElement('span');b.className='badge mini '+(g.el.getAttribute('data-ok')==='1'?'ok':'fail');b.textContent=g.el.getAttribute('data-result');
+  curEl.appendChild(cno);curEl.appendChild(txt);curEl.appendChild(b);
+  curEl.title=g.el.getAttribute('data-name');
+}
+function paint(){
+  var y=pageY(),m=maxScroll(),p=Math.min(1,y/m);
+  fill.style.width=(p*100)+'%';
+  if(tlRect)tlFill.style.height=(p*tlRect.height)+'px'; /* 时间线金线与播放进度同相：到底即满 */
+  var idx=currentIdx(),g=geo[idx]||null;
+  for(var i=0;i<geo.length;i++){
+    geo[i].el.classList.toggle('current',i===idx);
+    geo[i].el.classList.toggle('past',i<idx);
+    geo[i].marker.classList.toggle('current',i===idx);
+    geo[i].marker.classList.toggle('past',i<idx);
+  }
+  if(g)setCur(g);
+  countEl.textContent=pad(idx+1)+'/'+pad(total);
+}
+window.addEventListener('scroll',paint,{passive:true});
+window.addEventListener('resize',measure);
+window.addEventListener('load',measure);
+if(window.ResizeObserver){new ResizeObserver(function(){measure();}).observe(doc.body);}
+measure();
+
+/* ---------- 自动滚动播放 ---------- */
+function tick(ts){
+  if(!playing)return;
+  if(!last)last=ts;
+  var dy=BASE*speed*(ts-last)/1000;
+  last=ts;
+  var y=pageY(),m=maxScroll();
+  if(y>=m-1){stopPlay();return;}
+  window.scrollTo(0,Math.min(m,y+dy));
+  raf=window.requestAnimationFrame(tick);
+}
+function startPlay(){playing=true;last=0;pp.textContent='❚❚';pp.title='暂停（空格）';raf=window.requestAnimationFrame(tick);}
+function stopPlay(){playing=false;pp.textContent='▶';pp.title='播放（空格）';if(raf)window.cancelAnimationFrame(raf);raf=0;}
+pp.addEventListener('click',function(){if(playing)stopPlay();else startPlay();});
+spdBtn.addEventListener('click',function(){speed=speed===1?2:1;spdBtn.textContent=speed+'x';});
+['wheel','touchstart'].forEach(function(ev){
+  window.addEventListener(ev,function(e){
+    if(playing&&!(e.target&&e.target.closest&&e.target.closest('.player')))stopPlay();
+  },{passive:true});
+});
+function jump(i){
+  var g=geo[i];if(!g)return;
+  window.scrollTo({top:Math.max(0,g.top-76),behavior:smooth});
+}
+markers.forEach(function(mk,i){
+  mk.addEventListener('pointerdown',function(e){e.stopPropagation();});
+  mk.addEventListener('click',function(e){e.stopPropagation();jump(i);});
+});
+var dragging=false;
+function scrub(x){
+  var r=track.getBoundingClientRect();
+  var p=Math.min(1,Math.max(0,(x-r.left)/r.width));
+  window.scrollTo(0,p*maxScroll());
+}
+track.addEventListener('pointerdown',function(e){dragging=true;try{track.setPointerCapture(e.pointerId);}catch(err){}scrub(e.clientX);});
+track.addEventListener('pointermove',function(e){if(dragging)scrub(e.clientX);});
+['pointerup','pointercancel'].forEach(function(ev){track.addEventListener(ev,function(){dragging=false;});});
+window.addEventListener('keydown',function(e){
+  if(lbOpen()){e.preventDefault();lbKey(e);return;}
+  if(!(e.target===doc.body||e.target===doc.documentElement))return;
+  if(e.code==='Space'){e.preventDefault();if(playing)stopPlay();else startPlay();}
+  else if(e.key==='ArrowRight'){e.preventDefault();jump(Math.min(total-1,currentIdx()+1));}
+  else if(e.key==='ArrowLeft'){e.preventDefault();jump(Math.max(0,currentIdx()-1));}
+});
+
+/* ---------- Lightbox ---------- */
+var lb=doc.getElementById('lightbox');
+var lbImg=doc.getElementById('lb-img');
+var lbStage=doc.getElementById('lb-stage');
+var lbFile=doc.getElementById('lb-file');
+var lbStep=doc.getElementById('lb-step');
+var lbCount=doc.getElementById('lb-count');
+var lbZoom=doc.getElementById('lb-zoom');
+var lbFit=doc.getElementById('lb-fit');
+var lbPrev=doc.getElementById('lb-prev');
+var lbNext=doc.getElementById('lb-next');
+var imgs=[].slice.call(doc.querySelectorAll('figure img'));
+var items=imgs.map(function(img){
+  var fig=img.closest('figure');var st=fig.closest('.step');
+  return{src:img.getAttribute('src'),file:img.getAttribute('data-file')||img.getAttribute('src'),no:st.getAttribute('data-no'),name:st.getAttribute('data-name')};
+});
+var li=-1,z=1,tx=0,ty=0;
+function lbOpen(){return lb.classList.contains('open');}
+function layoutCenter(){var r=lbStage.getBoundingClientRect();return{x:r.left+r.width/2,y:r.top+r.height/2};}
+function clampPan(){
+  var w=lbImg.clientWidth||1,h=lbImg.clientHeight||1;
+  var lx=Math.max(0,(z-1)*w/2),ly=Math.max(0,(z-1)*h/2);
+  tx=Math.min(lx,Math.max(-lx,tx));ty=Math.min(ly,Math.max(-ly,ty));
+}
+function applyT(){
+  lbImg.style.transform='translate('+tx+'px,'+ty+'px) scale('+z+')';
+  lbZoom.textContent=Math.round(z*100)+'%';
+  lbFit.textContent=z===1?'1:1':'适屏';
+  lbImg.classList.toggle('zoomed',z>1);
+}
+function naturalZ(){var w=lbImg.clientWidth||1;return Math.max(1,lbImg.naturalWidth/w);}
+function setZoom(z2,cx,cy){
+  z2=Math.min(8,Math.max(1,z2));
+  if(cx!=null){
+    var L=layoutCenter(),k=z2/z;
+    var mx=cx-L.x,my=cy-L.y;
+    tx=mx*(1-k)+k*tx;ty=my*(1-k)+k*ty;
+  }
+  z=z2;clampPan();applyT();
+}
+function show(i){
+  if(!items.length)return;
+  li=(i+items.length)%items.length;
+  var it=items[li];
+  z=1;tx=0;ty=0;
+  lbImg.style.transform='translate(0px,0px) scale(1)';
+  lbImg.onload=function(){applyT();};
+  lbImg.src=it.src;
+  lbFile.textContent=it.file;
+  lbStep.textContent='#'+it.no+' '+it.name;
+  lbCount.textContent=(li+1)+' / '+items.length;
+  applyT();
+  var one=items.length<2;
+  lbPrev.style.display=one?'none':'';
+  lbNext.style.display=one?'none':'';
+}
+function openLb(i){
+  if(!items.length)return;
+  lb.classList.add('open');
+  doc.documentElement.classList.add('locked');
+  show(i);
+}
+function closeLb(){
+  lb.classList.remove('open');
+  doc.documentElement.classList.remove('locked');
+}
+imgs.forEach(function(img,i){
+  var fig=img.closest('figure');
+  fig.addEventListener('click',function(){openLb(i);});
+  fig.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();openLb(i);}});
+});
+doc.getElementById('lb-x').addEventListener('click',closeLb);
+lbPrev.addEventListener('click',function(){show(li-1);});
+lbNext.addEventListener('click',function(){show(li+1);});
+lbFit.addEventListener('click',function(){if(z===1)setZoom(naturalZ());else setZoom(1);});
+lb.addEventListener('wheel',function(e){
+  e.preventDefault();
+  setZoom(z*(e.deltaY<0?1.15:1/1.15),e.clientX,e.clientY);
+},{passive:false});
+var drag=null,moved=0;
+lbImg.addEventListener('pointerdown',function(e){
+  drag={x:e.clientX-tx,y:e.clientY-ty};moved=0;
+  try{lbImg.setPointerCapture(e.pointerId);}catch(err){}
+  e.preventDefault();
+});
+lbImg.addEventListener('pointermove',function(e){
+  if(!drag)return;
+  var dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+  moved=Math.max(moved,Math.abs(dx-tx)+Math.abs(dy-ty));
+  tx=dx;ty=dy;clampPan();applyT();
+});
+lbImg.addEventListener('pointerup',function(e){
+  if(drag&&moved<4){
+    if(z===1)setZoom(2.5,e.clientX,e.clientY);
+    else setZoom(1);
+  }
+  drag=null;
+});
+['pointerup','pointercancel'].forEach(function(ev){lbImg.addEventListener(ev,function(){drag=null;});});
+lb.addEventListener('click',function(e){if(e.target===lb)closeLb();});
+lbStage.addEventListener('click',function(e){if(e.target===lbStage)closeLb();});
+function lbKey(e){
+  if(e.key==='Escape')closeLb();
+  else if(e.key==='ArrowLeft')show(li-1);
+  else if(e.key==='ArrowRight')show(li+1);
+  else if(e.key==='+'||e.key==='=')setZoom(z*1.2);
+  else if(e.key==='-')setZoom(z/1.2);
+  else if(e.key==='0')setZoom(1);
+  else if(e.code==='Space')e.preventDefault();
+}
+/* ---------- 打印态：自动展开日志 ---------- */
+var openedLogs=[];
+window.addEventListener('beforeprint',function(){
+  openedLogs=[].slice.call(doc.querySelectorAll('details.log:not([open])'));
+  openedLogs.forEach(function(d){d.setAttribute('open','');});
+});
+window.addEventListener('afterprint',function(){
+  openedLogs.forEach(function(d){d.removeAttribute('open');});
+  openedLogs=[];
+});
+})();
+</script>
+</body></html>

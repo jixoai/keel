@@ -1,0 +1,47 @@
+{
+  "name": "410-disables-the-device",
+  "passed": true,
+  "assertions": [
+    {
+      "label": "the gone device received exactly one push",
+      "ok": true,
+      "detail": "requests=1"
+    },
+    {
+      "label": "the target is recorded gone",
+      "ok": true,
+      "detail": "gone"
+    },
+    {
+      "label": "the device row is disabled",
+      "ok": true,
+      "detail": "disabledAt=2026-12-16 09:00:03 +0000 UTC"
+    },
+    {
+      "label": "the disable reason is push_gone",
+      "ok": true,
+      "detail": "\"push_gone\""
+    }
+  ],
+  "extra": {
+    "disabledReason": "push_gone",
+    "notificationId": "ca9435c1-2ca7-57b5-b802-eab4ef2ca10d",
+    "requests": [
+      {
+        "bodyBytes": 242,
+        "endpointHost": "push.example.test",
+        "headerNames": [
+          "Authorization",
+          "Content-Encoding",
+          "Content-Type",
+          "TTL",
+          "Urgency"
+        ],
+        "origin": "https://push.example.test"
+      }
+    ],
+    "targets": {
+      "device-gone": "gone"
+    }
+  }
+}

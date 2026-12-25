@@ -1,0 +1,4 @@
+# Keep the working tree byte-identical across platforms. Windows checkouts
+# otherwise convert Go sources to CRLF (core.autocrlf), which makes `gofmt -l`
+# flag every file even when the committed content is formatted.
+* text=auto eol=lf

@@ -1,0 +1,8 @@
+✓ src/screens/commands.tui.test.tsx › TUI: 命令目录——同序、来源分组与不可用原因 (4.4s)
+✓ src/screens/commands.tui.test.tsx › TUI: 内置 /compact——选中即执行，结果行与压缩分隔线都在 (2.7s)
+✓ src/screens/commands.tui.test.tsx › TUI: 参数表单——字段级校验、执行与结构化结果 (6.2s)
+✓ src/screens/commands.tui.test.tsx › TUI: 单 text 属性——剩余文本作为 args.text，不套表单 (3.2s)
+✓ src/screens/commands.tui.test.tsx › TUI: destructive——审批卡拒绝后命令行显示已拒绝，不产生成功结果 (4.1s)
+✓ src/screens/commands.tui.test.tsx › TUI: destructive——审批允许后只执行一次并给出结果行 (3.2s)
+✓ src/screens/commands.tui.test.tsx › TUI: 命令面板——Mod+K 的“命令”分组与 Composer 同目录 (4.4s)
+✓ 7 tests: 7 passed, 0 failed (28.3s)

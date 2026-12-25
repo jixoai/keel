@@ -1,0 +1,5 @@
+captured head d2d10b8eb657e3172bca7fb39bae056e8c275f93
+branch task/keel-board-i18n
+rebased base a0df01b1
+reviewed rebase head 4bacdbf6
+note: screenshots were captured at d2d10b8e; the rebase merged #213 owner UI plus locale keys, while these flows' copy and layout are unchanged. The P2 follow-ups after 4bacdbf6 (owner remove size, shared skeleton accessibility label, this provenance note) do not touch the captured flows.

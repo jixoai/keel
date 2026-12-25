@@ -1,0 +1,29 @@
+id: keel.memory
+version: 1.0.0
+kind: sidecar
+layer: provider
+description: "Official memory plugin: HarnessAgent-style memory/recall tools over two durable, budgeted NDJSON journals (agent notes and user profile) kept in the plugin's own data directory."
+engines:
+  keel: ">=0.1.0 <1.0.0"
+provides:
+  tools:
+    - memory
+    - recall
+extensibility:
+  doc: EXTENSIBILITY.md
+  schema: extensibility.json
+permissions:
+  # The sidecar writes only its own journals under <plugins root>/.data/keel.memory
+  # (or $KEEL_MEMORY_DIR). The runtime does not mediate sidecar file access yet;
+  # the declaration states the intent (spec: 诚实边界).
+  fs:
+    - plugin-data
+entry:
+  # Node >= 20 must be on PATH; the script is plain ESM with no dependencies.
+  command:
+    - node
+    - sidecar.mjs
+  env:
+    - KEEL_MEMORY_DIR
+    - KEEL_MEMORY_MAX_CHARS
+    - KEEL_MEMORY_USER_MAX_CHARS

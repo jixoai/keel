@@ -1,0 +1,1 @@
+inject-web-version: versions agree (cmd/keel/main.go=0.33.0 web/nsh.json=0.33.0 build=42)

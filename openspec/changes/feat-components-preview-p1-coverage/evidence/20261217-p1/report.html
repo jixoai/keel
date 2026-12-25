@@ -1,0 +1,2045 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>#433 P1 kit coverage evidence</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0 auto; max-width: 1440px; padding: 32px; font: 15px/1.6 ui-sans-serif, system-ui, -apple-system, "PingFang SC", sans-serif; background: #0e1110; color: #e8ece9; }
+  h1 { font-size: 28px; margin: 0 0 8px; } h2 { border-top: 1px solid #38413c; padding-top: 24px; margin-top: 40px; }
+  code { background: #1d2421; padding: 1px 5px; border-radius: 4px; font-size: 12px; overflow-wrap: anywhere; }
+  .meta { color: #a7b3ad; } .ok { color: #8ee0b2; font-weight: 700; } .bad { color: #ff9b9b; font-weight: 700; }
+  table { width: 100%; border-collapse: collapse; margin: 16px 0 24px; }
+  th, td { border: 1px solid #38413c; padding: 8px; text-align: left; vertical-align: top; } th { background: #1d2421; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+  figure { margin: 0; background: #161c19; border: 1px solid #38413c; border-radius: 10px; padding: 10px; }
+  figure img { width: 100%; height: auto; border-radius: 6px; border: 1px solid #38413c; background: #000; }
+  figcaption { margin-top: 8px; color: #c9d3cd; font-size: 13px; }
+  ul.checks { list-style: none; padding: 0; } ul.checks li { border-left: 4px solid #38413c; padding: 6px 10px; margin: 6px 0; background: #161c19; }
+  ul.checks li.pass { border-color: #2f9e6b; } ul.checks li.fail { border-color: #e05656; }
+</style></head><body>
+<h1>#433 P1 shadcn-nsh kit coverage — NumberInput / PasswordInput / Status</h1>
+<p class="meta">change <code>feat-components-preview-p1-coverage</code> · source head <code>f6a37ec39f176de8855fa196b66733fcda0c8348</code> · dirty <code>false</code> · generated 2026-12-17T06:48:43.411Z · run <code>20261217-p1</code></p>
+<p class="meta">package <code>/tmp/keel-p1-coverage-preview/KitGallery</code> · index sha256 <code>1efa442da5ebcae9aad4ef9ae1e1d98233783f1cfb2f1036cc1684b92f27f5dd</code> · package sha256 <code>b4ae2ef99a30798ddb2445e18d5c9e9752d8a14d1dfa78c257d31e588e8960a1</code></p>
+<p class="meta">coverage (read from <code>web/kit/preview/shadcn-nsh-coverage.md</code>): covered=46 · page-fitted=13 · missing=28 · total=87 · P1=13</p>
+<p class="ok">PASS · checks 586/586 · shots 112/112 · UNCOVERED=0</p>
+<h2>Coverage citations</h2>
+<table><thead><tr><th>slug</th><th>citation</th><th>export</th><th>result</th><th>line</th></tr></thead><tbody><tr><td>number-input</td><td><code>web/src/ui/kit/components/number-input.tsx:54</code></td><td>NumberInput</td><td>PASS</td><td><code>export function NumberInput(props: {</code></td></tr>
+<tr><td>password-input</td><td><code>web/src/ui/kit/components/password-input.tsx:59</code></td><td>PasswordInput</td><td>PASS</td><td><code>export function PasswordInput(props: {</code></td></tr>
+<tr><td>password-input</td><td><code>web/src/ui/kit/components/password-input.tsx:134</code></td><td>PasswordInputToggle</td><td>PASS</td><td><code>export function PasswordInputToggle(props: {</code></td></tr>
+<tr><td>status</td><td><code>web/src/ui/kit/components/status.tsx:49</code></td><td>Status</td><td>PASS</td><td><code>export function Status(props: {</code></td></tr></tbody></table>
+<h2>Interaction checks</h2>
+<table><thead><tr><th>Interaction</th><th>Measured result</th></tr></thead><tbody><tr><td>numberPair</td><td><code>{&quot;before&quot;:&quot;3&quot;,&quot;afterUp&quot;:&quot;4&quot;,&quot;afterDown&quot;:&quot;3&quot;,&quot;buttons&quot;:2}</code></td></tr>
+<tr><td>numberSplit</td><td><code>{&quot;before&quot;:&quot;3&quot;,&quot;after&quot;:&quot;4&quot;,&quot;buttons&quot;:2}</code></td></tr>
+<tr><td>password</td><td><code>{&quot;before&quot;:{&quot;value&quot;:&quot;keel-2026&quot;,&quot;type&quot;:&quot;password&quot;},&quot;after&quot;:{&quot;value&quot;:&quot;keel-2026&quot;,&quot;type&quot;:&quot;text&quot;,&quot;hiddenLabel&quot;:true},&quot;eyeCount&quot;:1}</code></td></tr>
+<tr><td>status</td><td><code>{&quot;count&quot;:1,&quot;text&quot;:&quot;运行中&quot;}</code></td></tr></tbody></table>
+<h2>Screenshots</h2>
+<div class="grid">
+<figure><a href="screenshots/1280x800-dark-NumberInput-pair-default.png"><img src="screenshots/1280x800-dark-NumberInput-pair-default.png" alt="1280x800-dark-NumberInput-pair-default" loading="lazy"></a><figcaption>NumberInput · pair · default · 1280x800 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/1280x800-dark-NumberInput-pair-disabled.png"><img src="screenshots/1280x800-dark-NumberInput-pair-disabled.png" alt="1280x800-dark-NumberInput-pair-disabled" loading="lazy"></a><figcaption>NumberInput · pair · disabled · 1280x800 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/1280x800-dark-NumberInput-pair-error.png"><img src="screenshots/1280x800-dark-NumberInput-pair-error.png" alt="1280x800-dark-NumberInput-pair-error" loading="lazy"></a><figcaption>NumberInput · pair · error · 1280x800 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/1280x800-dark-NumberInput-pair-empty.png"><img src="screenshots/1280x800-dark-NumberInput-pair-empty.png" alt="1280x800-dark-NumberInput-pair-empty" loading="lazy"></a><figcaption>NumberInput · pair · empty · 1280x800 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/1280x800-dark-NumberInput-split-default.png"><img src="screenshots/1280x800-dark-NumberInput-split-default.png" alt="1280x800-dark-NumberInput-split-default" loading="lazy"></a><figcaption>NumberInput · split · default · 1280x800 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/1280x800-dark-NumberInput-split-disabled.png"><img src="screenshots/1280x800-dark-NumberInput-split-disabled.png" alt="1280x800-dark-NumberInput-split-disabled" loading="lazy"></a><figcaption>NumberInput · split · disabled · 1280x800 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/1280x800-dark-NumberInput-split-error.png"><img src="screenshots/1280x800-dark-NumberInput-split-error.png" alt="1280x800-dark-NumberInput-split-error" loading="lazy"></a><figcaption>NumberInput · split · error · 1280x800 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/1280x800-dark-NumberInput-split-empty.png"><img src="screenshots/1280x800-dark-NumberInput-split-empty.png" alt="1280x800-dark-NumberInput-split-empty" loading="lazy"></a><figcaption>NumberInput · split · empty · 1280x800 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/1280x800-dark-PasswordInput-masked-default.png"><img src="screenshots/1280x800-dark-PasswordInput-masked-default.png" alt="1280x800-dark-PasswordInput-masked-default" loading="lazy"></a><figcaption>PasswordInput · masked · default · 1280x800 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/1280x800-dark-PasswordInput-masked-disabled.png"><img src="screenshots/1280x800-dark-PasswordInput-masked-disabled.png" alt="1280x800-dark-PasswordInput-masked-disabled" loading="lazy"></a><figcaption>PasswordInput · masked · disabled · 1280x800 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/1280x800-dark-PasswordInput-masked-error.png"><img src="screenshots/1280x800-dark-PasswordInput-masked-error.png" alt="1280x800-dark-PasswordInput-masked-error" loading="lazy"></a><figcaption>PasswordInput · masked · error · 1280x800 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/1280x800-dark-PasswordInput-masked-empty.png"><img src="screenshots/1280x800-dark-PasswordInput-masked-empty.png" alt="1280x800-dark-PasswordInput-masked-empty" loading="lazy"></a><figcaption>PasswordInput · masked · empty · 1280x800 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/1280x800-dark-PasswordInput-visible-default.png"><img src="screenshots/1280x800-dark-PasswordInput-visible-default.png" alt="1280x800-dark-PasswordInput-visible-default" loading="lazy"></a><figcaption>PasswordInput · visible · default · 1280x800 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/1280x800-dark-PasswordInput-visible-disabled.png"><img src="screenshots/1280x800-dark-PasswordInput-visible-disabled.png" alt="1280x800-dark-PasswordInput-visible-disabled" loading="lazy"></a><figcaption>PasswordInput · visible · disabled · 1280x800 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/1280x800-dark-PasswordInput-visible-error.png"><img src="screenshots/1280x800-dark-PasswordInput-visible-error.png" alt="1280x800-dark-PasswordInput-visible-error" loading="lazy"></a><figcaption>PasswordInput · visible · error · 1280x800 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/1280x800-dark-PasswordInput-visible-empty.png"><img src="screenshots/1280x800-dark-PasswordInput-visible-empty.png" alt="1280x800-dark-PasswordInput-visible-empty" loading="lazy"></a><figcaption>PasswordInput · visible · empty · 1280x800 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/1280x800-dark-Status-neutral-default.png"><img src="screenshots/1280x800-dark-Status-neutral-default.png" alt="1280x800-dark-Status-neutral-default" loading="lazy"></a><figcaption>Status · neutral · default · 1280x800 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/1280x800-dark-Status-neutral-empty.png"><img src="screenshots/1280x800-dark-Status-neutral-empty.png" alt="1280x800-dark-Status-neutral-empty" loading="lazy"></a><figcaption>Status · neutral · empty · 1280x800 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/1280x800-dark-Status-primary-default.png"><img src="screenshots/1280x800-dark-Status-primary-default.png" alt="1280x800-dark-Status-primary-default" loading="lazy"></a><figcaption>Status · primary · default · 1280x800 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/1280x800-dark-Status-primary-empty.png"><img src="screenshots/1280x800-dark-Status-primary-empty.png" alt="1280x800-dark-Status-primary-empty" loading="lazy"></a><figcaption>Status · primary · empty · 1280x800 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/1280x800-dark-Status-success-default.png"><img src="screenshots/1280x800-dark-Status-success-default.png" alt="1280x800-dark-Status-success-default" loading="lazy"></a><figcaption>Status · success · default · 1280x800 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/1280x800-dark-Status-success-empty.png"><img src="screenshots/1280x800-dark-Status-success-empty.png" alt="1280x800-dark-Status-success-empty" loading="lazy"></a><figcaption>Status · success · empty · 1280x800 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/1280x800-dark-Status-warning-default.png"><img src="screenshots/1280x800-dark-Status-warning-default.png" alt="1280x800-dark-Status-warning-default" loading="lazy"></a><figcaption>Status · warning · default · 1280x800 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/1280x800-dark-Status-warning-empty.png"><img src="screenshots/1280x800-dark-Status-warning-empty.png" alt="1280x800-dark-Status-warning-empty" loading="lazy"></a><figcaption>Status · warning · empty · 1280x800 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/1280x800-dark-Status-destructive-default.png"><img src="screenshots/1280x800-dark-Status-destructive-default.png" alt="1280x800-dark-Status-destructive-default" loading="lazy"></a><figcaption>Status · destructive · default · 1280x800 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/1280x800-dark-Status-destructive-empty.png"><img src="screenshots/1280x800-dark-Status-destructive-empty.png" alt="1280x800-dark-Status-destructive-empty" loading="lazy"></a><figcaption>Status · destructive · empty · 1280x800 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/1280x800-dark-Status-info-default.png"><img src="screenshots/1280x800-dark-Status-info-default.png" alt="1280x800-dark-Status-info-default" loading="lazy"></a><figcaption>Status · info · default · 1280x800 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/1280x800-dark-Status-info-empty.png"><img src="screenshots/1280x800-dark-Status-info-empty.png" alt="1280x800-dark-Status-info-empty" loading="lazy"></a><figcaption>Status · info · empty · 1280x800 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/1280x800-light-NumberInput-pair-default.png"><img src="screenshots/1280x800-light-NumberInput-pair-default.png" alt="1280x800-light-NumberInput-pair-default" loading="lazy"></a><figcaption>NumberInput · pair · default · 1280x800 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/1280x800-light-NumberInput-pair-disabled.png"><img src="screenshots/1280x800-light-NumberInput-pair-disabled.png" alt="1280x800-light-NumberInput-pair-disabled" loading="lazy"></a><figcaption>NumberInput · pair · disabled · 1280x800 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/1280x800-light-NumberInput-pair-error.png"><img src="screenshots/1280x800-light-NumberInput-pair-error.png" alt="1280x800-light-NumberInput-pair-error" loading="lazy"></a><figcaption>NumberInput · pair · error · 1280x800 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/1280x800-light-NumberInput-pair-empty.png"><img src="screenshots/1280x800-light-NumberInput-pair-empty.png" alt="1280x800-light-NumberInput-pair-empty" loading="lazy"></a><figcaption>NumberInput · pair · empty · 1280x800 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/1280x800-light-NumberInput-split-default.png"><img src="screenshots/1280x800-light-NumberInput-split-default.png" alt="1280x800-light-NumberInput-split-default" loading="lazy"></a><figcaption>NumberInput · split · default · 1280x800 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/1280x800-light-NumberInput-split-disabled.png"><img src="screenshots/1280x800-light-NumberInput-split-disabled.png" alt="1280x800-light-NumberInput-split-disabled" loading="lazy"></a><figcaption>NumberInput · split · disabled · 1280x800 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/1280x800-light-NumberInput-split-error.png"><img src="screenshots/1280x800-light-NumberInput-split-error.png" alt="1280x800-light-NumberInput-split-error" loading="lazy"></a><figcaption>NumberInput · split · error · 1280x800 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/1280x800-light-NumberInput-split-empty.png"><img src="screenshots/1280x800-light-NumberInput-split-empty.png" alt="1280x800-light-NumberInput-split-empty" loading="lazy"></a><figcaption>NumberInput · split · empty · 1280x800 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/1280x800-light-PasswordInput-masked-default.png"><img src="screenshots/1280x800-light-PasswordInput-masked-default.png" alt="1280x800-light-PasswordInput-masked-default" loading="lazy"></a><figcaption>PasswordInput · masked · default · 1280x800 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/1280x800-light-PasswordInput-masked-disabled.png"><img src="screenshots/1280x800-light-PasswordInput-masked-disabled.png" alt="1280x800-light-PasswordInput-masked-disabled" loading="lazy"></a><figcaption>PasswordInput · masked · disabled · 1280x800 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/1280x800-light-PasswordInput-masked-error.png"><img src="screenshots/1280x800-light-PasswordInput-masked-error.png" alt="1280x800-light-PasswordInput-masked-error" loading="lazy"></a><figcaption>PasswordInput · masked · error · 1280x800 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/1280x800-light-PasswordInput-masked-empty.png"><img src="screenshots/1280x800-light-PasswordInput-masked-empty.png" alt="1280x800-light-PasswordInput-masked-empty" loading="lazy"></a><figcaption>PasswordInput · masked · empty · 1280x800 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/1280x800-light-PasswordInput-visible-default.png"><img src="screenshots/1280x800-light-PasswordInput-visible-default.png" alt="1280x800-light-PasswordInput-visible-default" loading="lazy"></a><figcaption>PasswordInput · visible · default · 1280x800 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/1280x800-light-PasswordInput-visible-disabled.png"><img src="screenshots/1280x800-light-PasswordInput-visible-disabled.png" alt="1280x800-light-PasswordInput-visible-disabled" loading="lazy"></a><figcaption>PasswordInput · visible · disabled · 1280x800 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/1280x800-light-PasswordInput-visible-error.png"><img src="screenshots/1280x800-light-PasswordInput-visible-error.png" alt="1280x800-light-PasswordInput-visible-error" loading="lazy"></a><figcaption>PasswordInput · visible · error · 1280x800 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/1280x800-light-PasswordInput-visible-empty.png"><img src="screenshots/1280x800-light-PasswordInput-visible-empty.png" alt="1280x800-light-PasswordInput-visible-empty" loading="lazy"></a><figcaption>PasswordInput · visible · empty · 1280x800 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/1280x800-light-Status-neutral-default.png"><img src="screenshots/1280x800-light-Status-neutral-default.png" alt="1280x800-light-Status-neutral-default" loading="lazy"></a><figcaption>Status · neutral · default · 1280x800 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/1280x800-light-Status-neutral-empty.png"><img src="screenshots/1280x800-light-Status-neutral-empty.png" alt="1280x800-light-Status-neutral-empty" loading="lazy"></a><figcaption>Status · neutral · empty · 1280x800 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/1280x800-light-Status-primary-default.png"><img src="screenshots/1280x800-light-Status-primary-default.png" alt="1280x800-light-Status-primary-default" loading="lazy"></a><figcaption>Status · primary · default · 1280x800 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/1280x800-light-Status-primary-empty.png"><img src="screenshots/1280x800-light-Status-primary-empty.png" alt="1280x800-light-Status-primary-empty" loading="lazy"></a><figcaption>Status · primary · empty · 1280x800 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/1280x800-light-Status-success-default.png"><img src="screenshots/1280x800-light-Status-success-default.png" alt="1280x800-light-Status-success-default" loading="lazy"></a><figcaption>Status · success · default · 1280x800 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/1280x800-light-Status-success-empty.png"><img src="screenshots/1280x800-light-Status-success-empty.png" alt="1280x800-light-Status-success-empty" loading="lazy"></a><figcaption>Status · success · empty · 1280x800 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/1280x800-light-Status-warning-default.png"><img src="screenshots/1280x800-light-Status-warning-default.png" alt="1280x800-light-Status-warning-default" loading="lazy"></a><figcaption>Status · warning · default · 1280x800 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/1280x800-light-Status-warning-empty.png"><img src="screenshots/1280x800-light-Status-warning-empty.png" alt="1280x800-light-Status-warning-empty" loading="lazy"></a><figcaption>Status · warning · empty · 1280x800 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/1280x800-light-Status-destructive-default.png"><img src="screenshots/1280x800-light-Status-destructive-default.png" alt="1280x800-light-Status-destructive-default" loading="lazy"></a><figcaption>Status · destructive · default · 1280x800 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/1280x800-light-Status-destructive-empty.png"><img src="screenshots/1280x800-light-Status-destructive-empty.png" alt="1280x800-light-Status-destructive-empty" loading="lazy"></a><figcaption>Status · destructive · empty · 1280x800 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/1280x800-light-Status-info-default.png"><img src="screenshots/1280x800-light-Status-info-default.png" alt="1280x800-light-Status-info-default" loading="lazy"></a><figcaption>Status · info · default · 1280x800 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/1280x800-light-Status-info-empty.png"><img src="screenshots/1280x800-light-Status-info-empty.png" alt="1280x800-light-Status-info-empty" loading="lazy"></a><figcaption>Status · info · empty · 1280x800 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/390x844-dark-NumberInput-pair-default.png"><img src="screenshots/390x844-dark-NumberInput-pair-default.png" alt="390x844-dark-NumberInput-pair-default" loading="lazy"></a><figcaption>NumberInput · pair · default · 390x844 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/390x844-dark-NumberInput-pair-disabled.png"><img src="screenshots/390x844-dark-NumberInput-pair-disabled.png" alt="390x844-dark-NumberInput-pair-disabled" loading="lazy"></a><figcaption>NumberInput · pair · disabled · 390x844 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/390x844-dark-NumberInput-pair-error.png"><img src="screenshots/390x844-dark-NumberInput-pair-error.png" alt="390x844-dark-NumberInput-pair-error" loading="lazy"></a><figcaption>NumberInput · pair · error · 390x844 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/390x844-dark-NumberInput-pair-empty.png"><img src="screenshots/390x844-dark-NumberInput-pair-empty.png" alt="390x844-dark-NumberInput-pair-empty" loading="lazy"></a><figcaption>NumberInput · pair · empty · 390x844 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/390x844-dark-NumberInput-split-default.png"><img src="screenshots/390x844-dark-NumberInput-split-default.png" alt="390x844-dark-NumberInput-split-default" loading="lazy"></a><figcaption>NumberInput · split · default · 390x844 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/390x844-dark-NumberInput-split-disabled.png"><img src="screenshots/390x844-dark-NumberInput-split-disabled.png" alt="390x844-dark-NumberInput-split-disabled" loading="lazy"></a><figcaption>NumberInput · split · disabled · 390x844 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/390x844-dark-NumberInput-split-error.png"><img src="screenshots/390x844-dark-NumberInput-split-error.png" alt="390x844-dark-NumberInput-split-error" loading="lazy"></a><figcaption>NumberInput · split · error · 390x844 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/390x844-dark-NumberInput-split-empty.png"><img src="screenshots/390x844-dark-NumberInput-split-empty.png" alt="390x844-dark-NumberInput-split-empty" loading="lazy"></a><figcaption>NumberInput · split · empty · 390x844 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/390x844-dark-PasswordInput-masked-default.png"><img src="screenshots/390x844-dark-PasswordInput-masked-default.png" alt="390x844-dark-PasswordInput-masked-default" loading="lazy"></a><figcaption>PasswordInput · masked · default · 390x844 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/390x844-dark-PasswordInput-masked-disabled.png"><img src="screenshots/390x844-dark-PasswordInput-masked-disabled.png" alt="390x844-dark-PasswordInput-masked-disabled" loading="lazy"></a><figcaption>PasswordInput · masked · disabled · 390x844 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/390x844-dark-PasswordInput-masked-error.png"><img src="screenshots/390x844-dark-PasswordInput-masked-error.png" alt="390x844-dark-PasswordInput-masked-error" loading="lazy"></a><figcaption>PasswordInput · masked · error · 390x844 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/390x844-dark-PasswordInput-masked-empty.png"><img src="screenshots/390x844-dark-PasswordInput-masked-empty.png" alt="390x844-dark-PasswordInput-masked-empty" loading="lazy"></a><figcaption>PasswordInput · masked · empty · 390x844 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/390x844-dark-PasswordInput-visible-default.png"><img src="screenshots/390x844-dark-PasswordInput-visible-default.png" alt="390x844-dark-PasswordInput-visible-default" loading="lazy"></a><figcaption>PasswordInput · visible · default · 390x844 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/390x844-dark-PasswordInput-visible-disabled.png"><img src="screenshots/390x844-dark-PasswordInput-visible-disabled.png" alt="390x844-dark-PasswordInput-visible-disabled" loading="lazy"></a><figcaption>PasswordInput · visible · disabled · 390x844 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/390x844-dark-PasswordInput-visible-error.png"><img src="screenshots/390x844-dark-PasswordInput-visible-error.png" alt="390x844-dark-PasswordInput-visible-error" loading="lazy"></a><figcaption>PasswordInput · visible · error · 390x844 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/390x844-dark-PasswordInput-visible-empty.png"><img src="screenshots/390x844-dark-PasswordInput-visible-empty.png" alt="390x844-dark-PasswordInput-visible-empty" loading="lazy"></a><figcaption>PasswordInput · visible · empty · 390x844 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/390x844-dark-Status-neutral-default.png"><img src="screenshots/390x844-dark-Status-neutral-default.png" alt="390x844-dark-Status-neutral-default" loading="lazy"></a><figcaption>Status · neutral · default · 390x844 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/390x844-dark-Status-neutral-empty.png"><img src="screenshots/390x844-dark-Status-neutral-empty.png" alt="390x844-dark-Status-neutral-empty" loading="lazy"></a><figcaption>Status · neutral · empty · 390x844 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/390x844-dark-Status-primary-default.png"><img src="screenshots/390x844-dark-Status-primary-default.png" alt="390x844-dark-Status-primary-default" loading="lazy"></a><figcaption>Status · primary · default · 390x844 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/390x844-dark-Status-primary-empty.png"><img src="screenshots/390x844-dark-Status-primary-empty.png" alt="390x844-dark-Status-primary-empty" loading="lazy"></a><figcaption>Status · primary · empty · 390x844 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/390x844-dark-Status-success-default.png"><img src="screenshots/390x844-dark-Status-success-default.png" alt="390x844-dark-Status-success-default" loading="lazy"></a><figcaption>Status · success · default · 390x844 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/390x844-dark-Status-success-empty.png"><img src="screenshots/390x844-dark-Status-success-empty.png" alt="390x844-dark-Status-success-empty" loading="lazy"></a><figcaption>Status · success · empty · 390x844 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/390x844-dark-Status-warning-default.png"><img src="screenshots/390x844-dark-Status-warning-default.png" alt="390x844-dark-Status-warning-default" loading="lazy"></a><figcaption>Status · warning · default · 390x844 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/390x844-dark-Status-warning-empty.png"><img src="screenshots/390x844-dark-Status-warning-empty.png" alt="390x844-dark-Status-warning-empty" loading="lazy"></a><figcaption>Status · warning · empty · 390x844 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/390x844-dark-Status-destructive-default.png"><img src="screenshots/390x844-dark-Status-destructive-default.png" alt="390x844-dark-Status-destructive-default" loading="lazy"></a><figcaption>Status · destructive · default · 390x844 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/390x844-dark-Status-destructive-empty.png"><img src="screenshots/390x844-dark-Status-destructive-empty.png" alt="390x844-dark-Status-destructive-empty" loading="lazy"></a><figcaption>Status · destructive · empty · 390x844 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/390x844-dark-Status-info-default.png"><img src="screenshots/390x844-dark-Status-info-default.png" alt="390x844-dark-Status-info-default" loading="lazy"></a><figcaption>Status · info · default · 390x844 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/390x844-dark-Status-info-empty.png"><img src="screenshots/390x844-dark-Status-info-empty.png" alt="390x844-dark-Status-info-empty" loading="lazy"></a><figcaption>Status · info · empty · 390x844 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/390x844-light-NumberInput-pair-default.png"><img src="screenshots/390x844-light-NumberInput-pair-default.png" alt="390x844-light-NumberInput-pair-default" loading="lazy"></a><figcaption>NumberInput · pair · default · 390x844 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/390x844-light-NumberInput-pair-disabled.png"><img src="screenshots/390x844-light-NumberInput-pair-disabled.png" alt="390x844-light-NumberInput-pair-disabled" loading="lazy"></a><figcaption>NumberInput · pair · disabled · 390x844 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/390x844-light-NumberInput-pair-error.png"><img src="screenshots/390x844-light-NumberInput-pair-error.png" alt="390x844-light-NumberInput-pair-error" loading="lazy"></a><figcaption>NumberInput · pair · error · 390x844 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/390x844-light-NumberInput-pair-empty.png"><img src="screenshots/390x844-light-NumberInput-pair-empty.png" alt="390x844-light-NumberInput-pair-empty" loading="lazy"></a><figcaption>NumberInput · pair · empty · 390x844 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/390x844-light-NumberInput-split-default.png"><img src="screenshots/390x844-light-NumberInput-split-default.png" alt="390x844-light-NumberInput-split-default" loading="lazy"></a><figcaption>NumberInput · split · default · 390x844 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/390x844-light-NumberInput-split-disabled.png"><img src="screenshots/390x844-light-NumberInput-split-disabled.png" alt="390x844-light-NumberInput-split-disabled" loading="lazy"></a><figcaption>NumberInput · split · disabled · 390x844 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/390x844-light-NumberInput-split-error.png"><img src="screenshots/390x844-light-NumberInput-split-error.png" alt="390x844-light-NumberInput-split-error" loading="lazy"></a><figcaption>NumberInput · split · error · 390x844 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/390x844-light-NumberInput-split-empty.png"><img src="screenshots/390x844-light-NumberInput-split-empty.png" alt="390x844-light-NumberInput-split-empty" loading="lazy"></a><figcaption>NumberInput · split · empty · 390x844 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/390x844-light-PasswordInput-masked-default.png"><img src="screenshots/390x844-light-PasswordInput-masked-default.png" alt="390x844-light-PasswordInput-masked-default" loading="lazy"></a><figcaption>PasswordInput · masked · default · 390x844 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/390x844-light-PasswordInput-masked-disabled.png"><img src="screenshots/390x844-light-PasswordInput-masked-disabled.png" alt="390x844-light-PasswordInput-masked-disabled" loading="lazy"></a><figcaption>PasswordInput · masked · disabled · 390x844 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/390x844-light-PasswordInput-masked-error.png"><img src="screenshots/390x844-light-PasswordInput-masked-error.png" alt="390x844-light-PasswordInput-masked-error" loading="lazy"></a><figcaption>PasswordInput · masked · error · 390x844 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/390x844-light-PasswordInput-masked-empty.png"><img src="screenshots/390x844-light-PasswordInput-masked-empty.png" alt="390x844-light-PasswordInput-masked-empty" loading="lazy"></a><figcaption>PasswordInput · masked · empty · 390x844 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/390x844-light-PasswordInput-visible-default.png"><img src="screenshots/390x844-light-PasswordInput-visible-default.png" alt="390x844-light-PasswordInput-visible-default" loading="lazy"></a><figcaption>PasswordInput · visible · default · 390x844 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/390x844-light-PasswordInput-visible-disabled.png"><img src="screenshots/390x844-light-PasswordInput-visible-disabled.png" alt="390x844-light-PasswordInput-visible-disabled" loading="lazy"></a><figcaption>PasswordInput · visible · disabled · 390x844 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/390x844-light-PasswordInput-visible-error.png"><img src="screenshots/390x844-light-PasswordInput-visible-error.png" alt="390x844-light-PasswordInput-visible-error" loading="lazy"></a><figcaption>PasswordInput · visible · error · 390x844 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/390x844-light-PasswordInput-visible-empty.png"><img src="screenshots/390x844-light-PasswordInput-visible-empty.png" alt="390x844-light-PasswordInput-visible-empty" loading="lazy"></a><figcaption>PasswordInput · visible · empty · 390x844 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/390x844-light-Status-neutral-default.png"><img src="screenshots/390x844-light-Status-neutral-default.png" alt="390x844-light-Status-neutral-default" loading="lazy"></a><figcaption>Status · neutral · default · 390x844 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/390x844-light-Status-neutral-empty.png"><img src="screenshots/390x844-light-Status-neutral-empty.png" alt="390x844-light-Status-neutral-empty" loading="lazy"></a><figcaption>Status · neutral · empty · 390x844 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/390x844-light-Status-primary-default.png"><img src="screenshots/390x844-light-Status-primary-default.png" alt="390x844-light-Status-primary-default" loading="lazy"></a><figcaption>Status · primary · default · 390x844 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/390x844-light-Status-primary-empty.png"><img src="screenshots/390x844-light-Status-primary-empty.png" alt="390x844-light-Status-primary-empty" loading="lazy"></a><figcaption>Status · primary · empty · 390x844 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/390x844-light-Status-success-default.png"><img src="screenshots/390x844-light-Status-success-default.png" alt="390x844-light-Status-success-default" loading="lazy"></a><figcaption>Status · success · default · 390x844 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/390x844-light-Status-success-empty.png"><img src="screenshots/390x844-light-Status-success-empty.png" alt="390x844-light-Status-success-empty" loading="lazy"></a><figcaption>Status · success · empty · 390x844 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/390x844-light-Status-warning-default.png"><img src="screenshots/390x844-light-Status-warning-default.png" alt="390x844-light-Status-warning-default" loading="lazy"></a><figcaption>Status · warning · default · 390x844 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/390x844-light-Status-warning-empty.png"><img src="screenshots/390x844-light-Status-warning-empty.png" alt="390x844-light-Status-warning-empty" loading="lazy"></a><figcaption>Status · warning · empty · 390x844 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/390x844-light-Status-destructive-default.png"><img src="screenshots/390x844-light-Status-destructive-default.png" alt="390x844-light-Status-destructive-default" loading="lazy"></a><figcaption>Status · destructive · default · 390x844 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/390x844-light-Status-destructive-empty.png"><img src="screenshots/390x844-light-Status-destructive-empty.png" alt="390x844-light-Status-destructive-empty" loading="lazy"></a><figcaption>Status · destructive · empty · 390x844 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/390x844-light-Status-info-default.png"><img src="screenshots/390x844-light-Status-info-default.png" alt="390x844-light-Status-info-default" loading="lazy"></a><figcaption>Status · info · default · 390x844 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/390x844-light-Status-info-empty.png"><img src="screenshots/390x844-light-Status-info-empty.png" alt="390x844-light-Status-info-empty" loading="lazy"></a><figcaption>Status · info · empty · 390x844 · light · title rgb(36, 43, 39)</figcaption></figure>
+</div>
+<h2>All checks</h2>
+<ul class="checks"><li class="pass"><b>PASS</b> coverage: rows sum to total (46+13+28=87) <code>{&quot;covered&quot;:46,&quot;pageFitted&quot;:13,&quot;missing&quot;:28,&quot;total&quot;:87}</code></li>
+<li class="pass"><b>PASS</b> coverage: declared covered=46 matches rows 46 <code>declared=46 rows=46</code></li>
+<li class="pass"><b>PASS</b> coverage: declared pageFitted=13 matches rows 13 <code>declared=13 rows=13</code></li>
+<li class="pass"><b>PASS</b> coverage: declared missing=28 matches rows 28 <code>declared=28 rows=28</code></li>
+<li class="pass"><b>PASS</b> coverage: declared total=87 matches rows 87 <code>declared=87 rows=87</code></li>
+<li class="pass"><b>PASS</b> coverage: P1 count 13 matches its 13 listed slugs <code>slider,calendar,date-picker,time-field,system-date-time-picker,toolbar,listbox,item,data-table,collapsing-header,diff-view,editor,image-viewer</code></li>
+<li class="pass"><b>PASS</b> coverage: number-input row is covered <code>covered</code></li>
+<li class="pass"><b>PASS</b> coverage: password-input row is covered <code>covered</code></li>
+<li class="pass"><b>PASS</b> coverage: status row is covered <code>covered</code></li>
+<li class="pass"><b>PASS</b> coverage: number-input citation web/src/ui/kit/components/number-input.tsx:54 exports NumberInput <code>export function NumberInput(props: {</code></li>
+<li class="pass"><b>PASS</b> coverage: password-input citation web/src/ui/kit/components/password-input.tsx:59 exports PasswordInput <code>export function PasswordInput(props: {</code></li>
+<li class="pass"><b>PASS</b> coverage: password-input citation web/src/ui/kit/components/password-input.tsx:134 exports PasswordInputToggle <code>export function PasswordInputToggle(props: {</code></li>
+<li class="pass"><b>PASS</b> coverage: status citation web/src/ui/kit/components/status.tsx:49 exports Status <code>export function Status(props: {</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-NumberInput-pair-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明（无运行时 renderer）
+NumberInput
+pair
+default
+dark
+NumberInput · primitiv</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-NumberInput-pair-default: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-NumberInput-pair-default: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-NumberInput-pair-default: number field reads 3 <code>[{&quot;value&quot;:&quot;3&quot;,&quot;type&quot;:&quot;text&quot;,&quot;placeholder&quot;:&quot;数量&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-NumberInput-pair-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-NumberInput-pair-disabled: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明（无运行时 renderer）
+NumberInput
+pair
+disabled
+dark
+NumberInput · primiti</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-NumberInput-pair-disabled: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-NumberInput-pair-disabled: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-NumberInput-pair-disabled: number field reads 3 <code>[{&quot;value&quot;:&quot;3&quot;,&quot;type&quot;:&quot;text&quot;,&quot;placeholder&quot;:&quot;数量&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-NumberInput-pair-disabled: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-NumberInput-pair-error: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明（无运行时 renderer）
+NumberInput
+pair
+error
+dark
+NumberInput · primitive </code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-NumberInput-pair-error: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-NumberInput-pair-error: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-NumberInput-pair-error: number field reads 3 <code>[{&quot;value&quot;:&quot;3&quot;,&quot;type&quot;:&quot;text&quot;,&quot;placeholder&quot;:&quot;数量&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-NumberInput-pair-error: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-NumberInput-pair-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明（无运行时 renderer）
+NumberInput
+pair
+empty
+dark
+NumberInput · primitive </code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-NumberInput-pair-empty: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-NumberInput-pair-empty: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-NumberInput-pair-empty: number field reads empty <code>[{&quot;value&quot;:&quot;&quot;,&quot;type&quot;:&quot;text&quot;,&quot;placeholder&quot;:&quot;输入数量&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-NumberInput-pair-empty: empty placeholder shows <code>[{&quot;value&quot;:&quot;&quot;,&quot;type&quot;:&quot;text&quot;,&quot;placeholder&quot;:&quot;输入数量&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-NumberInput-pair-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-NumberInput-split-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明（无运行时 renderer）
+NumberInput
+split
+default
+dark
+NumberInput · primiti</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-NumberInput-split-default: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-NumberInput-split-default: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-NumberInput-split-default: number field reads 3 <code>[{&quot;value&quot;:&quot;3&quot;,&quot;type&quot;:&quot;text&quot;,&quot;placeholder&quot;:&quot;数量&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-NumberInput-split-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-NumberInput-split-disabled: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明（无运行时 renderer）
+NumberInput
+split
+disabled
+dark
+NumberInput · primit</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-NumberInput-split-disabled: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-NumberInput-split-disabled: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-NumberInput-split-disabled: number field reads 3 <code>[{&quot;value&quot;:&quot;3&quot;,&quot;type&quot;:&quot;text&quot;,&quot;placeholder&quot;:&quot;数量&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-NumberInput-split-disabled: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-NumberInput-split-error: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明（无运行时 renderer）
+NumberInput
+split
+error
+dark
+NumberInput · primitive</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-NumberInput-split-error: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-NumberInput-split-error: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-NumberInput-split-error: number field reads 3 <code>[{&quot;value&quot;:&quot;3&quot;,&quot;type&quot;:&quot;text&quot;,&quot;placeholder&quot;:&quot;数量&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-NumberInput-split-error: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-NumberInput-split-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明（无运行时 renderer）
+NumberInput
+split
+empty
+dark
+NumberInput · primitive</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-NumberInput-split-empty: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-NumberInput-split-empty: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-NumberInput-split-empty: number field reads empty <code>[{&quot;value&quot;:&quot;&quot;,&quot;type&quot;:&quot;text&quot;,&quot;placeholder&quot;:&quot;输入数量&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-NumberInput-split-empty: empty placeholder shows <code>[{&quot;value&quot;:&quot;&quot;,&quot;type&quot;:&quot;text&quot;,&quot;placeholder&quot;:&quot;输入数量&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-NumberInput-split-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-PasswordInput-masked-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明（无运行时 renderer）
+PasswordInput
+masked
+default
+dark
+PasswordInput · pr</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-PasswordInput-masked-default: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-PasswordInput-masked-default: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-PasswordInput-masked-default: password value keel-2026 is password <code>[{&quot;value&quot;:&quot;keel-2026&quot;,&quot;type&quot;:&quot;password&quot;,&quot;placeholder&quot;:&quot;输入密码&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-PasswordInput-masked-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-PasswordInput-masked-disabled: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明（无运行时 renderer）
+PasswordInput
+masked
+disabled
+dark
+PasswordInput · p</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-PasswordInput-masked-disabled: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-PasswordInput-masked-disabled: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-PasswordInput-masked-disabled: password value keel-2026 is password <code>[{&quot;value&quot;:&quot;keel-2026&quot;,&quot;type&quot;:&quot;password&quot;,&quot;placeholder&quot;:&quot;输入密码&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-PasswordInput-masked-disabled: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-PasswordInput-masked-error: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明（无运行时 renderer）
+PasswordInput
+masked
+error
+dark
+PasswordInput · prim</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-PasswordInput-masked-error: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-PasswordInput-masked-error: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-PasswordInput-masked-error: password value keel-2026 is password <code>[{&quot;value&quot;:&quot;keel-2026&quot;,&quot;type&quot;:&quot;password&quot;,&quot;placeholder&quot;:&quot;输入密码&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-PasswordInput-masked-error: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-PasswordInput-masked-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明（无运行时 renderer）
+PasswordInput
+masked
+empty
+dark
+PasswordInput · prim</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-PasswordInput-masked-empty: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-PasswordInput-masked-empty: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-PasswordInput-masked-empty: password value empty is password <code>[{&quot;value&quot;:&quot;&quot;,&quot;type&quot;:&quot;password&quot;,&quot;placeholder&quot;:&quot;输入密码&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-PasswordInput-masked-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-PasswordInput-visible-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明（无运行时 renderer）
+PasswordInput
+visible
+default
+dark
+PasswordInput · p</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-PasswordInput-visible-default: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-PasswordInput-visible-default: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-PasswordInput-visible-default: password value keel-2026 is text <code>[{&quot;value&quot;:&quot;keel-2026&quot;,&quot;type&quot;:&quot;text&quot;,&quot;placeholder&quot;:&quot;输入密码&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-PasswordInput-visible-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-PasswordInput-visible-disabled: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明（无运行时 renderer）
+PasswordInput
+visible
+disabled
+dark
+PasswordInput · </code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-PasswordInput-visible-disabled: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-PasswordInput-visible-disabled: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-PasswordInput-visible-disabled: password value keel-2026 is text <code>[{&quot;value&quot;:&quot;keel-2026&quot;,&quot;type&quot;:&quot;text&quot;,&quot;placeholder&quot;:&quot;输入密码&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-PasswordInput-visible-disabled: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-PasswordInput-visible-error: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明（无运行时 renderer）
+PasswordInput
+visible
+error
+dark
+PasswordInput · pri</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-PasswordInput-visible-error: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-PasswordInput-visible-error: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-PasswordInput-visible-error: password value keel-2026 is text <code>[{&quot;value&quot;:&quot;keel-2026&quot;,&quot;type&quot;:&quot;text&quot;,&quot;placeholder&quot;:&quot;输入密码&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-PasswordInput-visible-error: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-PasswordInput-visible-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明（无运行时 renderer）
+PasswordInput
+visible
+empty
+dark
+PasswordInput · pri</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-PasswordInput-visible-empty: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-PasswordInput-visible-empty: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-PasswordInput-visible-empty: password value empty is text <code>[{&quot;value&quot;:&quot;&quot;,&quot;type&quot;:&quot;text&quot;,&quot;placeholder&quot;:&quot;输入密码&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-PasswordInput-visible-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Status-neutral-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明（无运行时 renderer）
+Status
+neutral
+default
+dark
+Status · primitive · kit</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Status-neutral-default: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Status-neutral-default: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Status-neutral-default: status role carries &quot;空闲&quot; <code>[{&quot;label&quot;:&quot;空闲&quot;,&quot;text&quot;:&quot;空闲&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Status-neutral-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Status-neutral-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明（无运行时 renderer）
+Status
+neutral
+empty
+dark
+Status · primitive · kit
+s</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Status-neutral-empty: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Status-neutral-empty: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Status-neutral-empty: status role carries &quot;状态&quot; <code>[{&quot;label&quot;:&quot;状态&quot;,&quot;text&quot;:&quot;&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Status-neutral-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Status-primary-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明（无运行时 renderer）
+Status
+primary
+default
+dark
+Status · primitive · kit</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Status-primary-default: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Status-primary-default: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Status-primary-default: status role carries &quot;同步中&quot; <code>[{&quot;label&quot;:&quot;同步中&quot;,&quot;text&quot;:&quot;同步中&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Status-primary-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Status-primary-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明（无运行时 renderer）
+Status
+primary
+empty
+dark
+Status · primitive · kit
+s</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Status-primary-empty: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Status-primary-empty: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Status-primary-empty: status role carries &quot;状态&quot; <code>[{&quot;label&quot;:&quot;状态&quot;,&quot;text&quot;:&quot;&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Status-primary-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Status-success-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明（无运行时 renderer）
+Status
+success
+default
+dark
+Status · primitive · kit</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Status-success-default: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Status-success-default: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Status-success-default: status role carries &quot;运行中&quot; <code>[{&quot;label&quot;:&quot;运行中&quot;,&quot;text&quot;:&quot;运行中&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Status-success-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Status-success-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明（无运行时 renderer）
+Status
+success
+empty
+dark
+Status · primitive · kit
+s</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Status-success-empty: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Status-success-empty: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Status-success-empty: status role carries &quot;状态&quot; <code>[{&quot;label&quot;:&quot;状态&quot;,&quot;text&quot;:&quot;&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Status-success-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Status-warning-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明（无运行时 renderer）
+Status
+warning
+default
+dark
+Status · primitive · kit</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Status-warning-default: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Status-warning-default: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Status-warning-default: status role carries &quot;降级&quot; <code>[{&quot;label&quot;:&quot;降级&quot;,&quot;text&quot;:&quot;降级&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Status-warning-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Status-warning-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明（无运行时 renderer）
+Status
+warning
+empty
+dark
+Status · primitive · kit
+s</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Status-warning-empty: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Status-warning-empty: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Status-warning-empty: status role carries &quot;状态&quot; <code>[{&quot;label&quot;:&quot;状态&quot;,&quot;text&quot;:&quot;&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Status-warning-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Status-destructive-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明（无运行时 renderer）
+Status
+destructive
+default
+dark
+Status · primitive ·</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Status-destructive-default: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Status-destructive-default: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Status-destructive-default: status role carries &quot;失败&quot; <code>[{&quot;label&quot;:&quot;失败&quot;,&quot;text&quot;:&quot;失败&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Status-destructive-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Status-destructive-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明（无运行时 renderer）
+Status
+destructive
+empty
+dark
+Status · primitive · k</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Status-destructive-empty: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Status-destructive-empty: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Status-destructive-empty: status role carries &quot;状态&quot; <code>[{&quot;label&quot;:&quot;状态&quot;,&quot;text&quot;:&quot;&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Status-destructive-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Status-info-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明（无运行时 renderer）
+Status
+info
+default
+dark
+Status · primitive · kit
+sc</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Status-info-default: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Status-info-default: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Status-info-default: status role carries &quot;说明&quot; <code>[{&quot;label&quot;:&quot;说明&quot;,&quot;text&quot;:&quot;说明&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Status-info-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Status-info-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明（无运行时 renderer）
+Status
+info
+empty
+dark
+Status · primitive · kit
+scen</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Status-info-empty: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Status-info-empty: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Status-info-empty: status role carries &quot;状态&quot; <code>[{&quot;label&quot;:&quot;状态&quot;,&quot;text&quot;:&quot;&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Status-info-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-NumberInput-pair-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明（无运行时 renderer）
+NumberInput
+pair
+default
+light
+NumberInput · primiti</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-NumberInput-pair-default: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-NumberInput-pair-default: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-NumberInput-pair-default: number field reads 3 <code>[{&quot;value&quot;:&quot;3&quot;,&quot;type&quot;:&quot;text&quot;,&quot;placeholder&quot;:&quot;数量&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-NumberInput-pair-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-NumberInput-pair-disabled: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明（无运行时 renderer）
+NumberInput
+pair
+disabled
+light
+NumberInput · primit</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-NumberInput-pair-disabled: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-NumberInput-pair-disabled: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-NumberInput-pair-disabled: number field reads 3 <code>[{&quot;value&quot;:&quot;3&quot;,&quot;type&quot;:&quot;text&quot;,&quot;placeholder&quot;:&quot;数量&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-NumberInput-pair-disabled: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-NumberInput-pair-error: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明（无运行时 renderer）
+NumberInput
+pair
+error
+light
+NumberInput · primitive</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-NumberInput-pair-error: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-NumberInput-pair-error: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-NumberInput-pair-error: number field reads 3 <code>[{&quot;value&quot;:&quot;3&quot;,&quot;type&quot;:&quot;text&quot;,&quot;placeholder&quot;:&quot;数量&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-NumberInput-pair-error: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-NumberInput-pair-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明（无运行时 renderer）
+NumberInput
+pair
+empty
+light
+NumberInput · primitive</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-NumberInput-pair-empty: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-NumberInput-pair-empty: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-NumberInput-pair-empty: number field reads empty <code>[{&quot;value&quot;:&quot;&quot;,&quot;type&quot;:&quot;text&quot;,&quot;placeholder&quot;:&quot;输入数量&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-NumberInput-pair-empty: empty placeholder shows <code>[{&quot;value&quot;:&quot;&quot;,&quot;type&quot;:&quot;text&quot;,&quot;placeholder&quot;:&quot;输入数量&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-NumberInput-pair-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-NumberInput-split-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明（无运行时 renderer）
+NumberInput
+split
+default
+light
+NumberInput · primit</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-NumberInput-split-default: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-NumberInput-split-default: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-NumberInput-split-default: number field reads 3 <code>[{&quot;value&quot;:&quot;3&quot;,&quot;type&quot;:&quot;text&quot;,&quot;placeholder&quot;:&quot;数量&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-NumberInput-split-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-NumberInput-split-disabled: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明（无运行时 renderer）
+NumberInput
+split
+disabled
+light
+NumberInput · primi</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-NumberInput-split-disabled: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-NumberInput-split-disabled: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-NumberInput-split-disabled: number field reads 3 <code>[{&quot;value&quot;:&quot;3&quot;,&quot;type&quot;:&quot;text&quot;,&quot;placeholder&quot;:&quot;数量&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-NumberInput-split-disabled: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-NumberInput-split-error: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明（无运行时 renderer）
+NumberInput
+split
+error
+light
+NumberInput · primitiv</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-NumberInput-split-error: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-NumberInput-split-error: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-NumberInput-split-error: number field reads 3 <code>[{&quot;value&quot;:&quot;3&quot;,&quot;type&quot;:&quot;text&quot;,&quot;placeholder&quot;:&quot;数量&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-NumberInput-split-error: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-NumberInput-split-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明（无运行时 renderer）
+NumberInput
+split
+empty
+light
+NumberInput · primitiv</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-NumberInput-split-empty: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-NumberInput-split-empty: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-NumberInput-split-empty: number field reads empty <code>[{&quot;value&quot;:&quot;&quot;,&quot;type&quot;:&quot;text&quot;,&quot;placeholder&quot;:&quot;输入数量&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-NumberInput-split-empty: empty placeholder shows <code>[{&quot;value&quot;:&quot;&quot;,&quot;type&quot;:&quot;text&quot;,&quot;placeholder&quot;:&quot;输入数量&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-NumberInput-split-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-PasswordInput-masked-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明（无运行时 renderer）
+PasswordInput
+masked
+default
+light
+PasswordInput · p</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-PasswordInput-masked-default: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-PasswordInput-masked-default: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-PasswordInput-masked-default: password value keel-2026 is password <code>[{&quot;value&quot;:&quot;keel-2026&quot;,&quot;type&quot;:&quot;password&quot;,&quot;placeholder&quot;:&quot;输入密码&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-PasswordInput-masked-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-PasswordInput-masked-disabled: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明（无运行时 renderer）
+PasswordInput
+masked
+disabled
+light
+PasswordInput · </code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-PasswordInput-masked-disabled: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-PasswordInput-masked-disabled: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-PasswordInput-masked-disabled: password value keel-2026 is password <code>[{&quot;value&quot;:&quot;keel-2026&quot;,&quot;type&quot;:&quot;password&quot;,&quot;placeholder&quot;:&quot;输入密码&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-PasswordInput-masked-disabled: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-PasswordInput-masked-error: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明（无运行时 renderer）
+PasswordInput
+masked
+error
+light
+PasswordInput · pri</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-PasswordInput-masked-error: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-PasswordInput-masked-error: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-PasswordInput-masked-error: password value keel-2026 is password <code>[{&quot;value&quot;:&quot;keel-2026&quot;,&quot;type&quot;:&quot;password&quot;,&quot;placeholder&quot;:&quot;输入密码&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-PasswordInput-masked-error: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-PasswordInput-masked-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明（无运行时 renderer）
+PasswordInput
+masked
+empty
+light
+PasswordInput · pri</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-PasswordInput-masked-empty: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-PasswordInput-masked-empty: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-PasswordInput-masked-empty: password value empty is password <code>[{&quot;value&quot;:&quot;&quot;,&quot;type&quot;:&quot;password&quot;,&quot;placeholder&quot;:&quot;输入密码&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-PasswordInput-masked-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-PasswordInput-visible-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明（无运行时 renderer）
+PasswordInput
+visible
+default
+light
+PasswordInput · </code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-PasswordInput-visible-default: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-PasswordInput-visible-default: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-PasswordInput-visible-default: password value keel-2026 is text <code>[{&quot;value&quot;:&quot;keel-2026&quot;,&quot;type&quot;:&quot;text&quot;,&quot;placeholder&quot;:&quot;输入密码&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-PasswordInput-visible-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-PasswordInput-visible-disabled: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明（无运行时 renderer）
+PasswordInput
+visible
+disabled
+light
+PasswordInput ·</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-PasswordInput-visible-disabled: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-PasswordInput-visible-disabled: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-PasswordInput-visible-disabled: password value keel-2026 is text <code>[{&quot;value&quot;:&quot;keel-2026&quot;,&quot;type&quot;:&quot;text&quot;,&quot;placeholder&quot;:&quot;输入密码&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-PasswordInput-visible-disabled: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-PasswordInput-visible-error: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明（无运行时 renderer）
+PasswordInput
+visible
+error
+light
+PasswordInput · pr</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-PasswordInput-visible-error: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-PasswordInput-visible-error: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-PasswordInput-visible-error: password value keel-2026 is text <code>[{&quot;value&quot;:&quot;keel-2026&quot;,&quot;type&quot;:&quot;text&quot;,&quot;placeholder&quot;:&quot;输入密码&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-PasswordInput-visible-error: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-PasswordInput-visible-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明（无运行时 renderer）
+PasswordInput
+visible
+empty
+light
+PasswordInput · pr</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-PasswordInput-visible-empty: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-PasswordInput-visible-empty: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-PasswordInput-visible-empty: password value empty is text <code>[{&quot;value&quot;:&quot;&quot;,&quot;type&quot;:&quot;text&quot;,&quot;placeholder&quot;:&quot;输入密码&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-PasswordInput-visible-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Status-neutral-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明（无运行时 renderer）
+Status
+neutral
+default
+light
+Status · primitive · ki</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Status-neutral-default: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Status-neutral-default: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Status-neutral-default: status role carries &quot;空闲&quot; <code>[{&quot;label&quot;:&quot;空闲&quot;,&quot;text&quot;:&quot;空闲&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Status-neutral-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Status-neutral-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明（无运行时 renderer）
+Status
+neutral
+empty
+light
+Status · primitive · kit
+</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Status-neutral-empty: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Status-neutral-empty: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Status-neutral-empty: status role carries &quot;状态&quot; <code>[{&quot;label&quot;:&quot;状态&quot;,&quot;text&quot;:&quot;&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Status-neutral-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Status-primary-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明（无运行时 renderer）
+Status
+primary
+default
+light
+Status · primitive · ki</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Status-primary-default: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Status-primary-default: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Status-primary-default: status role carries &quot;同步中&quot; <code>[{&quot;label&quot;:&quot;同步中&quot;,&quot;text&quot;:&quot;同步中&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Status-primary-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Status-primary-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明（无运行时 renderer）
+Status
+primary
+empty
+light
+Status · primitive · kit
+</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Status-primary-empty: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Status-primary-empty: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Status-primary-empty: status role carries &quot;状态&quot; <code>[{&quot;label&quot;:&quot;状态&quot;,&quot;text&quot;:&quot;&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Status-primary-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Status-success-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明（无运行时 renderer）
+Status
+success
+default
+light
+Status · primitive · ki</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Status-success-default: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Status-success-default: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Status-success-default: status role carries &quot;运行中&quot; <code>[{&quot;label&quot;:&quot;运行中&quot;,&quot;text&quot;:&quot;运行中&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Status-success-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Status-success-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明（无运行时 renderer）
+Status
+success
+empty
+light
+Status · primitive · kit
+</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Status-success-empty: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Status-success-empty: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Status-success-empty: status role carries &quot;状态&quot; <code>[{&quot;label&quot;:&quot;状态&quot;,&quot;text&quot;:&quot;&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Status-success-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Status-warning-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明（无运行时 renderer）
+Status
+warning
+default
+light
+Status · primitive · ki</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Status-warning-default: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Status-warning-default: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Status-warning-default: status role carries &quot;降级&quot; <code>[{&quot;label&quot;:&quot;降级&quot;,&quot;text&quot;:&quot;降级&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Status-warning-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Status-warning-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明（无运行时 renderer）
+Status
+warning
+empty
+light
+Status · primitive · kit
+</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Status-warning-empty: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Status-warning-empty: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Status-warning-empty: status role carries &quot;状态&quot; <code>[{&quot;label&quot;:&quot;状态&quot;,&quot;text&quot;:&quot;&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Status-warning-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Status-destructive-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明（无运行时 renderer）
+Status
+destructive
+default
+light
+Status · primitive </code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Status-destructive-default: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Status-destructive-default: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Status-destructive-default: status role carries &quot;失败&quot; <code>[{&quot;label&quot;:&quot;失败&quot;,&quot;text&quot;:&quot;失败&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Status-destructive-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Status-destructive-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明（无运行时 renderer）
+Status
+destructive
+empty
+light
+Status · primitive · </code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Status-destructive-empty: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Status-destructive-empty: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Status-destructive-empty: status role carries &quot;状态&quot; <code>[{&quot;label&quot;:&quot;状态&quot;,&quot;text&quot;:&quot;&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Status-destructive-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Status-info-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明（无运行时 renderer）
+Status
+info
+default
+light
+Status · primitive · kit
+s</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Status-info-default: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Status-info-default: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Status-info-default: status role carries &quot;说明&quot; <code>[{&quot;label&quot;:&quot;说明&quot;,&quot;text&quot;:&quot;说明&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Status-info-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Status-info-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明（无运行时 renderer）
+Status
+info
+empty
+light
+Status · primitive · kit
+sce</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Status-info-empty: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Status-info-empty: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Status-info-empty: status role carries &quot;状态&quot; <code>[{&quot;label&quot;:&quot;状态&quot;,&quot;text&quot;:&quot;&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Status-info-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-NumberInput-pair-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明
+（无运行时 renderer）
+NumberInput
+pair
+default
+dark
+NumberInput · primiti</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-NumberInput-pair-default: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-NumberInput-pair-default: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-NumberInput-pair-default: number field reads 3 <code>[{&quot;value&quot;:&quot;3&quot;,&quot;type&quot;:&quot;text&quot;,&quot;placeholder&quot;:&quot;数量&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-NumberInput-pair-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-NumberInput-pair-disabled: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明
+（无运行时 renderer）
+NumberInput
+pair
+disabled
+dark
+NumberInput · primit</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-NumberInput-pair-disabled: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-NumberInput-pair-disabled: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-NumberInput-pair-disabled: number field reads 3 <code>[{&quot;value&quot;:&quot;3&quot;,&quot;type&quot;:&quot;text&quot;,&quot;placeholder&quot;:&quot;数量&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-NumberInput-pair-disabled: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-NumberInput-pair-error: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明
+（无运行时 renderer）
+NumberInput
+pair
+error
+dark
+NumberInput · primitive</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-NumberInput-pair-error: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-NumberInput-pair-error: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-NumberInput-pair-error: number field reads 3 <code>[{&quot;value&quot;:&quot;3&quot;,&quot;type&quot;:&quot;text&quot;,&quot;placeholder&quot;:&quot;数量&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-NumberInput-pair-error: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-NumberInput-pair-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明
+（无运行时 renderer）
+NumberInput
+pair
+empty
+dark
+NumberInput · primitive</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-NumberInput-pair-empty: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-NumberInput-pair-empty: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-NumberInput-pair-empty: number field reads empty <code>[{&quot;value&quot;:&quot;&quot;,&quot;type&quot;:&quot;text&quot;,&quot;placeholder&quot;:&quot;输入数量&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-NumberInput-pair-empty: empty placeholder shows <code>[{&quot;value&quot;:&quot;&quot;,&quot;type&quot;:&quot;text&quot;,&quot;placeholder&quot;:&quot;输入数量&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-NumberInput-pair-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-NumberInput-split-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明
+（无运行时 renderer）
+NumberInput
+split
+default
+dark
+NumberInput · primit</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-NumberInput-split-default: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-NumberInput-split-default: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-NumberInput-split-default: number field reads 3 <code>[{&quot;value&quot;:&quot;3&quot;,&quot;type&quot;:&quot;text&quot;,&quot;placeholder&quot;:&quot;数量&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-NumberInput-split-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-NumberInput-split-disabled: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明
+（无运行时 renderer）
+NumberInput
+split
+disabled
+dark
+NumberInput · primi</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-NumberInput-split-disabled: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-NumberInput-split-disabled: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-NumberInput-split-disabled: number field reads 3 <code>[{&quot;value&quot;:&quot;3&quot;,&quot;type&quot;:&quot;text&quot;,&quot;placeholder&quot;:&quot;数量&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-NumberInput-split-disabled: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-NumberInput-split-error: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明
+（无运行时 renderer）
+NumberInput
+split
+error
+dark
+NumberInput · primitiv</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-NumberInput-split-error: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-NumberInput-split-error: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-NumberInput-split-error: number field reads 3 <code>[{&quot;value&quot;:&quot;3&quot;,&quot;type&quot;:&quot;text&quot;,&quot;placeholder&quot;:&quot;数量&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-NumberInput-split-error: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-NumberInput-split-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明
+（无运行时 renderer）
+NumberInput
+split
+empty
+dark
+NumberInput · primitiv</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-NumberInput-split-empty: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-NumberInput-split-empty: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-NumberInput-split-empty: number field reads empty <code>[{&quot;value&quot;:&quot;&quot;,&quot;type&quot;:&quot;text&quot;,&quot;placeholder&quot;:&quot;输入数量&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-NumberInput-split-empty: empty placeholder shows <code>[{&quot;value&quot;:&quot;&quot;,&quot;type&quot;:&quot;text&quot;,&quot;placeholder&quot;:&quot;输入数量&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-NumberInput-split-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-PasswordInput-masked-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明
+（无运行时 renderer）
+PasswordInput
+masked
+default
+dark
+PasswordInput · p</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-PasswordInput-masked-default: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-PasswordInput-masked-default: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-PasswordInput-masked-default: password value keel-2026 is password <code>[{&quot;value&quot;:&quot;keel-2026&quot;,&quot;type&quot;:&quot;password&quot;,&quot;placeholder&quot;:&quot;输入密码&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-PasswordInput-masked-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-PasswordInput-masked-disabled: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明
+（无运行时 renderer）
+PasswordInput
+masked
+disabled
+dark
+PasswordInput · </code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-PasswordInput-masked-disabled: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-PasswordInput-masked-disabled: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-PasswordInput-masked-disabled: password value keel-2026 is password <code>[{&quot;value&quot;:&quot;keel-2026&quot;,&quot;type&quot;:&quot;password&quot;,&quot;placeholder&quot;:&quot;输入密码&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-PasswordInput-masked-disabled: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-PasswordInput-masked-error: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明
+（无运行时 renderer）
+PasswordInput
+masked
+error
+dark
+PasswordInput · pri</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-PasswordInput-masked-error: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-PasswordInput-masked-error: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-PasswordInput-masked-error: password value keel-2026 is password <code>[{&quot;value&quot;:&quot;keel-2026&quot;,&quot;type&quot;:&quot;password&quot;,&quot;placeholder&quot;:&quot;输入密码&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-PasswordInput-masked-error: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-PasswordInput-masked-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明
+（无运行时 renderer）
+PasswordInput
+masked
+empty
+dark
+PasswordInput · pri</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-PasswordInput-masked-empty: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-PasswordInput-masked-empty: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-PasswordInput-masked-empty: password value empty is password <code>[{&quot;value&quot;:&quot;&quot;,&quot;type&quot;:&quot;password&quot;,&quot;placeholder&quot;:&quot;输入密码&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-PasswordInput-masked-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-PasswordInput-visible-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明
+（无运行时 renderer）
+PasswordInput
+visible
+default
+dark
+PasswordInput · </code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-PasswordInput-visible-default: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-PasswordInput-visible-default: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-PasswordInput-visible-default: password value keel-2026 is text <code>[{&quot;value&quot;:&quot;keel-2026&quot;,&quot;type&quot;:&quot;text&quot;,&quot;placeholder&quot;:&quot;输入密码&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-PasswordInput-visible-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-PasswordInput-visible-disabled: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明
+（无运行时 renderer）
+PasswordInput
+visible
+disabled
+dark
+PasswordInput ·</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-PasswordInput-visible-disabled: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-PasswordInput-visible-disabled: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-PasswordInput-visible-disabled: password value keel-2026 is text <code>[{&quot;value&quot;:&quot;keel-2026&quot;,&quot;type&quot;:&quot;text&quot;,&quot;placeholder&quot;:&quot;输入密码&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-PasswordInput-visible-disabled: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-PasswordInput-visible-error: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明
+（无运行时 renderer）
+PasswordInput
+visible
+error
+dark
+PasswordInput · pr</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-PasswordInput-visible-error: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-PasswordInput-visible-error: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-PasswordInput-visible-error: password value keel-2026 is text <code>[{&quot;value&quot;:&quot;keel-2026&quot;,&quot;type&quot;:&quot;text&quot;,&quot;placeholder&quot;:&quot;输入密码&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-PasswordInput-visible-error: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-PasswordInput-visible-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明
+（无运行时 renderer）
+PasswordInput
+visible
+empty
+dark
+PasswordInput · pr</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-PasswordInput-visible-empty: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-PasswordInput-visible-empty: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-PasswordInput-visible-empty: password value empty is text <code>[{&quot;value&quot;:&quot;&quot;,&quot;type&quot;:&quot;text&quot;,&quot;placeholder&quot;:&quot;输入密码&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-PasswordInput-visible-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Status-neutral-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明
+（无运行时 renderer）
+Status
+neutral
+default
+dark
+Status · primitive · ki</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Status-neutral-default: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Status-neutral-default: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Status-neutral-default: status role carries &quot;空闲&quot; <code>[{&quot;label&quot;:&quot;空闲&quot;,&quot;text&quot;:&quot;空闲&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Status-neutral-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Status-neutral-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明
+（无运行时 renderer）
+Status
+neutral
+empty
+dark
+Status · primitive · kit
+</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Status-neutral-empty: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Status-neutral-empty: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Status-neutral-empty: status role carries &quot;状态&quot; <code>[{&quot;label&quot;:&quot;状态&quot;,&quot;text&quot;:&quot;&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Status-neutral-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Status-primary-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明
+（无运行时 renderer）
+Status
+primary
+default
+dark
+Status · primitive · ki</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Status-primary-default: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Status-primary-default: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Status-primary-default: status role carries &quot;同步中&quot; <code>[{&quot;label&quot;:&quot;同步中&quot;,&quot;text&quot;:&quot;同步中&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Status-primary-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Status-primary-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明
+（无运行时 renderer）
+Status
+primary
+empty
+dark
+Status · primitive · kit
+</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Status-primary-empty: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Status-primary-empty: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Status-primary-empty: status role carries &quot;状态&quot; <code>[{&quot;label&quot;:&quot;状态&quot;,&quot;text&quot;:&quot;&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Status-primary-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Status-success-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明
+（无运行时 renderer）
+Status
+success
+default
+dark
+Status · primitive · ki</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Status-success-default: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Status-success-default: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Status-success-default: status role carries &quot;运行中&quot; <code>[{&quot;label&quot;:&quot;运行中&quot;,&quot;text&quot;:&quot;运行中&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Status-success-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Status-success-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明
+（无运行时 renderer）
+Status
+success
+empty
+dark
+Status · primitive · kit
+</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Status-success-empty: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Status-success-empty: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Status-success-empty: status role carries &quot;状态&quot; <code>[{&quot;label&quot;:&quot;状态&quot;,&quot;text&quot;:&quot;&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Status-success-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Status-warning-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明
+（无运行时 renderer）
+Status
+warning
+default
+dark
+Status · primitive · ki</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Status-warning-default: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Status-warning-default: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Status-warning-default: status role carries &quot;降级&quot; <code>[{&quot;label&quot;:&quot;降级&quot;,&quot;text&quot;:&quot;降级&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Status-warning-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Status-warning-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明
+（无运行时 renderer）
+Status
+warning
+empty
+dark
+Status · primitive · kit
+</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Status-warning-empty: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Status-warning-empty: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Status-warning-empty: status role carries &quot;状态&quot; <code>[{&quot;label&quot;:&quot;状态&quot;,&quot;text&quot;:&quot;&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Status-warning-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Status-destructive-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明
+（无运行时 renderer）
+Status
+destructive
+default
+dark
+Status · primitive </code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Status-destructive-default: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Status-destructive-default: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Status-destructive-default: status role carries &quot;失败&quot; <code>[{&quot;label&quot;:&quot;失败&quot;,&quot;text&quot;:&quot;失败&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Status-destructive-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Status-destructive-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明
+（无运行时 renderer）
+Status
+destructive
+empty
+dark
+Status · primitive · </code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Status-destructive-empty: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Status-destructive-empty: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Status-destructive-empty: status role carries &quot;状态&quot; <code>[{&quot;label&quot;:&quot;状态&quot;,&quot;text&quot;:&quot;&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Status-destructive-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Status-info-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明
+（无运行时 renderer）
+Status
+info
+default
+dark
+Status · primitive · kit
+s</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Status-info-default: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Status-info-default: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Status-info-default: status role carries &quot;说明&quot; <code>[{&quot;label&quot;:&quot;说明&quot;,&quot;text&quot;:&quot;说明&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Status-info-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Status-info-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明
+（无运行时 renderer）
+Status
+info
+empty
+dark
+Status · primitive · kit
+sce</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Status-info-empty: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Status-info-empty: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Status-info-empty: status role carries &quot;状态&quot; <code>[{&quot;label&quot;:&quot;状态&quot;,&quot;text&quot;:&quot;&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Status-info-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-light-NumberInput-pair-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明
+（无运行时 renderer）
+NumberInput
+pair
+default
+light
+NumberInput · primit</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-NumberInput-pair-default: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-NumberInput-pair-default: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-NumberInput-pair-default: number field reads 3 <code>[{&quot;value&quot;:&quot;3&quot;,&quot;type&quot;:&quot;text&quot;,&quot;placeholder&quot;:&quot;数量&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-NumberInput-pair-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-light-NumberInput-pair-disabled: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明
+（无运行时 renderer）
+NumberInput
+pair
+disabled
+light
+NumberInput · primi</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-NumberInput-pair-disabled: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-NumberInput-pair-disabled: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-NumberInput-pair-disabled: number field reads 3 <code>[{&quot;value&quot;:&quot;3&quot;,&quot;type&quot;:&quot;text&quot;,&quot;placeholder&quot;:&quot;数量&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-NumberInput-pair-disabled: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-light-NumberInput-pair-error: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明
+（无运行时 renderer）
+NumberInput
+pair
+error
+light
+NumberInput · primitiv</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-NumberInput-pair-error: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-NumberInput-pair-error: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-NumberInput-pair-error: number field reads 3 <code>[{&quot;value&quot;:&quot;3&quot;,&quot;type&quot;:&quot;text&quot;,&quot;placeholder&quot;:&quot;数量&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-NumberInput-pair-error: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-light-NumberInput-pair-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明
+（无运行时 renderer）
+NumberInput
+pair
+empty
+light
+NumberInput · primitiv</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-NumberInput-pair-empty: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-NumberInput-pair-empty: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-NumberInput-pair-empty: number field reads empty <code>[{&quot;value&quot;:&quot;&quot;,&quot;type&quot;:&quot;text&quot;,&quot;placeholder&quot;:&quot;输入数量&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-NumberInput-pair-empty: empty placeholder shows <code>[{&quot;value&quot;:&quot;&quot;,&quot;type&quot;:&quot;text&quot;,&quot;placeholder&quot;:&quot;输入数量&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-NumberInput-pair-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-light-NumberInput-split-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明
+（无运行时 renderer）
+NumberInput
+split
+default
+light
+NumberInput · primi</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-NumberInput-split-default: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-NumberInput-split-default: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-NumberInput-split-default: number field reads 3 <code>[{&quot;value&quot;:&quot;3&quot;,&quot;type&quot;:&quot;text&quot;,&quot;placeholder&quot;:&quot;数量&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-NumberInput-split-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-light-NumberInput-split-disabled: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明
+（无运行时 renderer）
+NumberInput
+split
+disabled
+light
+NumberInput · prim</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-NumberInput-split-disabled: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-NumberInput-split-disabled: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-NumberInput-split-disabled: number field reads 3 <code>[{&quot;value&quot;:&quot;3&quot;,&quot;type&quot;:&quot;text&quot;,&quot;placeholder&quot;:&quot;数量&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-NumberInput-split-disabled: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-light-NumberInput-split-error: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明
+（无运行时 renderer）
+NumberInput
+split
+error
+light
+NumberInput · primiti</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-NumberInput-split-error: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-NumberInput-split-error: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-NumberInput-split-error: number field reads 3 <code>[{&quot;value&quot;:&quot;3&quot;,&quot;type&quot;:&quot;text&quot;,&quot;placeholder&quot;:&quot;数量&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-NumberInput-split-error: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-light-NumberInput-split-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明
+（无运行时 renderer）
+NumberInput
+split
+empty
+light
+NumberInput · primiti</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-NumberInput-split-empty: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-NumberInput-split-empty: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-NumberInput-split-empty: number field reads empty <code>[{&quot;value&quot;:&quot;&quot;,&quot;type&quot;:&quot;text&quot;,&quot;placeholder&quot;:&quot;输入数量&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-NumberInput-split-empty: empty placeholder shows <code>[{&quot;value&quot;:&quot;&quot;,&quot;type&quot;:&quot;text&quot;,&quot;placeholder&quot;:&quot;输入数量&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-NumberInput-split-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-light-PasswordInput-masked-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明
+（无运行时 renderer）
+PasswordInput
+masked
+default
+light
+PasswordInput · </code></li>
+<li class="pass"><b>PASS</b> 390x844-light-PasswordInput-masked-default: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-PasswordInput-masked-default: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-PasswordInput-masked-default: password value keel-2026 is password <code>[{&quot;value&quot;:&quot;keel-2026&quot;,&quot;type&quot;:&quot;password&quot;,&quot;placeholder&quot;:&quot;输入密码&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-PasswordInput-masked-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-light-PasswordInput-masked-disabled: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明
+（无运行时 renderer）
+PasswordInput
+masked
+disabled
+light
+PasswordInput ·</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-PasswordInput-masked-disabled: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-PasswordInput-masked-disabled: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-PasswordInput-masked-disabled: password value keel-2026 is password <code>[{&quot;value&quot;:&quot;keel-2026&quot;,&quot;type&quot;:&quot;password&quot;,&quot;placeholder&quot;:&quot;输入密码&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-PasswordInput-masked-disabled: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-light-PasswordInput-masked-error: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明
+（无运行时 renderer）
+PasswordInput
+masked
+error
+light
+PasswordInput · pr</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-PasswordInput-masked-error: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-PasswordInput-masked-error: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-PasswordInput-masked-error: password value keel-2026 is password <code>[{&quot;value&quot;:&quot;keel-2026&quot;,&quot;type&quot;:&quot;password&quot;,&quot;placeholder&quot;:&quot;输入密码&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-PasswordInput-masked-error: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-light-PasswordInput-masked-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明
+（无运行时 renderer）
+PasswordInput
+masked
+empty
+light
+PasswordInput · pr</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-PasswordInput-masked-empty: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-PasswordInput-masked-empty: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-PasswordInput-masked-empty: password value empty is password <code>[{&quot;value&quot;:&quot;&quot;,&quot;type&quot;:&quot;password&quot;,&quot;placeholder&quot;:&quot;输入密码&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-PasswordInput-masked-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-light-PasswordInput-visible-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明
+（无运行时 renderer）
+PasswordInput
+visible
+default
+light
+PasswordInput ·</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-PasswordInput-visible-default: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-PasswordInput-visible-default: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-PasswordInput-visible-default: password value keel-2026 is text <code>[{&quot;value&quot;:&quot;keel-2026&quot;,&quot;type&quot;:&quot;text&quot;,&quot;placeholder&quot;:&quot;输入密码&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-PasswordInput-visible-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-light-PasswordInput-visible-disabled: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明
+（无运行时 renderer）
+PasswordInput
+visible
+disabled
+light
+PasswordInput </code></li>
+<li class="pass"><b>PASS</b> 390x844-light-PasswordInput-visible-disabled: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-PasswordInput-visible-disabled: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-PasswordInput-visible-disabled: password value keel-2026 is text <code>[{&quot;value&quot;:&quot;keel-2026&quot;,&quot;type&quot;:&quot;text&quot;,&quot;placeholder&quot;:&quot;输入密码&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-PasswordInput-visible-disabled: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-light-PasswordInput-visible-error: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明
+（无运行时 renderer）
+PasswordInput
+visible
+error
+light
+PasswordInput · p</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-PasswordInput-visible-error: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-PasswordInput-visible-error: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-PasswordInput-visible-error: password value keel-2026 is text <code>[{&quot;value&quot;:&quot;keel-2026&quot;,&quot;type&quot;:&quot;text&quot;,&quot;placeholder&quot;:&quot;输入密码&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-PasswordInput-visible-error: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-light-PasswordInput-visible-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明
+（无运行时 renderer）
+PasswordInput
+visible
+empty
+light
+PasswordInput · p</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-PasswordInput-visible-empty: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-PasswordInput-visible-empty: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-PasswordInput-visible-empty: password value empty is text <code>[{&quot;value&quot;:&quot;&quot;,&quot;type&quot;:&quot;text&quot;,&quot;placeholder&quot;:&quot;输入密码&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-PasswordInput-visible-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Status-neutral-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明
+（无运行时 renderer）
+Status
+neutral
+default
+light
+Status · primitive · k</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Status-neutral-default: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Status-neutral-default: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Status-neutral-default: status role carries &quot;空闲&quot; <code>[{&quot;label&quot;:&quot;空闲&quot;,&quot;text&quot;:&quot;空闲&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Status-neutral-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Status-neutral-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明
+（无运行时 renderer）
+Status
+neutral
+empty
+light
+Status · primitive · kit</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Status-neutral-empty: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Status-neutral-empty: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Status-neutral-empty: status role carries &quot;状态&quot; <code>[{&quot;label&quot;:&quot;状态&quot;,&quot;text&quot;:&quot;&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Status-neutral-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Status-primary-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明
+（无运行时 renderer）
+Status
+primary
+default
+light
+Status · primitive · k</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Status-primary-default: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Status-primary-default: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Status-primary-default: status role carries &quot;同步中&quot; <code>[{&quot;label&quot;:&quot;同步中&quot;,&quot;text&quot;:&quot;同步中&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Status-primary-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Status-primary-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明
+（无运行时 renderer）
+Status
+primary
+empty
+light
+Status · primitive · kit</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Status-primary-empty: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Status-primary-empty: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Status-primary-empty: status role carries &quot;状态&quot; <code>[{&quot;label&quot;:&quot;状态&quot;,&quot;text&quot;:&quot;&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Status-primary-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Status-success-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明
+（无运行时 renderer）
+Status
+success
+default
+light
+Status · primitive · k</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Status-success-default: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Status-success-default: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Status-success-default: status role carries &quot;运行中&quot; <code>[{&quot;label&quot;:&quot;运行中&quot;,&quot;text&quot;:&quot;运行中&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Status-success-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Status-success-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明
+（无运行时 renderer）
+Status
+success
+empty
+light
+Status · primitive · kit</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Status-success-empty: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Status-success-empty: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Status-success-empty: status role carries &quot;状态&quot; <code>[{&quot;label&quot;:&quot;状态&quot;,&quot;text&quot;:&quot;&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Status-success-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Status-warning-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明
+（无运行时 renderer）
+Status
+warning
+default
+light
+Status · primitive · k</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Status-warning-default: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Status-warning-default: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Status-warning-default: status role carries &quot;降级&quot; <code>[{&quot;label&quot;:&quot;降级&quot;,&quot;text&quot;:&quot;降级&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Status-warning-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Status-warning-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明
+（无运行时 renderer）
+Status
+warning
+empty
+light
+Status · primitive · kit</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Status-warning-empty: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Status-warning-empty: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Status-warning-empty: status role carries &quot;状态&quot; <code>[{&quot;label&quot;:&quot;状态&quot;,&quot;text&quot;:&quot;&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Status-warning-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Status-destructive-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明
+（无运行时 renderer）
+Status
+destructive
+default
+light
+Status · primitive</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Status-destructive-default: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Status-destructive-default: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Status-destructive-default: status role carries &quot;失败&quot; <code>[{&quot;label&quot;:&quot;失败&quot;,&quot;text&quot;:&quot;失败&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Status-destructive-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Status-destructive-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明
+（无运行时 renderer）
+Status
+destructive
+empty
+light
+Status · primitive ·</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Status-destructive-empty: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Status-destructive-empty: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Status-destructive-empty: status role carries &quot;状态&quot; <code>[{&quot;label&quot;:&quot;状态&quot;,&quot;text&quot;:&quot;&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Status-destructive-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Status-info-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明
+（无运行时 renderer）
+Status
+info
+default
+light
+Status · primitive · kit
+</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Status-info-default: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Status-info-default: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Status-info-default: status role carries &quot;说明&quot; <code>[{&quot;label&quot;:&quot;说明&quot;,&quot;text&quot;:&quot;说明&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Status-info-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Status-info-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 264 个公开运行时出口 · 57 个仅类型声明
+（无运行时 renderer）
+Status
+info
+empty
+light
+Status · primitive · kit
+sc</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Status-info-empty: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Status-info-empty: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Status-info-empty: status role carries &quot;状态&quot; <code>[{&quot;label&quot;:&quot;状态&quot;,&quot;text&quot;:&quot;&quot;}]</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Status-info-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> interaction: NumberInput pair stepper increments and decrements <code>{&quot;before&quot;:&quot;3&quot;,&quot;afterUp&quot;:&quot;4&quot;,&quot;afterDown&quot;:&quot;3&quot;,&quot;buttons&quot;:2}</code></li>
+<li class="pass"><b>PASS</b> interaction: NumberInput split plus increments <code>{&quot;before&quot;:&quot;3&quot;,&quot;after&quot;:&quot;4&quot;,&quot;buttons&quot;:2}</code></li>
+<li class="pass"><b>PASS</b> interaction: PasswordInput eye reveals the masked value <code>{&quot;before&quot;:{&quot;value&quot;:&quot;keel-2026&quot;,&quot;type&quot;:&quot;password&quot;},&quot;after&quot;:{&quot;value&quot;:&quot;keel-2026&quot;,&quot;type&quot;:&quot;text&quot;,&quot;hiddenLabel&quot;:true},&quot;eyeCount&quot;:1}</code></li>
+<li class="pass"><b>PASS</b> interaction: Status renders one status role with its word <code>{&quot;count&quot;:1,&quot;text&quot;:&quot;运行中&quot;}</code></li>
+<li class="pass"><b>PASS</b> interaction: 0 console/page errors <code></code></li></ul>
+<h2>Matrix</h2>
+<table><thead><tr><th>entry</th><th>variant</th><th>state</th><th>viewport</th><th>theme</th><th>title color</th><th>scenario</th><th>shot</th></tr></thead><tbody><tr>
+  <td>NumberInput</td><td>pair</td><td>default</td><td>1280x800</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-dark-NumberInput-pair-default.png">1280x800-dark-NumberInput-pair-default.png</a></td>
+</tr>
+<tr>
+  <td>NumberInput</td><td>pair</td><td>disabled</td><td>1280x800</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-dark-NumberInput-pair-disabled.png">1280x800-dark-NumberInput-pair-disabled.png</a></td>
+</tr>
+<tr>
+  <td>NumberInput</td><td>pair</td><td>error</td><td>1280x800</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-dark-NumberInput-pair-error.png">1280x800-dark-NumberInput-pair-error.png</a></td>
+</tr>
+<tr>
+  <td>NumberInput</td><td>pair</td><td>empty</td><td>1280x800</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-dark-NumberInput-pair-empty.png">1280x800-dark-NumberInput-pair-empty.png</a></td>
+</tr>
+<tr>
+  <td>NumberInput</td><td>split</td><td>default</td><td>1280x800</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-dark-NumberInput-split-default.png">1280x800-dark-NumberInput-split-default.png</a></td>
+</tr>
+<tr>
+  <td>NumberInput</td><td>split</td><td>disabled</td><td>1280x800</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-dark-NumberInput-split-disabled.png">1280x800-dark-NumberInput-split-disabled.png</a></td>
+</tr>
+<tr>
+  <td>NumberInput</td><td>split</td><td>error</td><td>1280x800</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-dark-NumberInput-split-error.png">1280x800-dark-NumberInput-split-error.png</a></td>
+</tr>
+<tr>
+  <td>NumberInput</td><td>split</td><td>empty</td><td>1280x800</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-dark-NumberInput-split-empty.png">1280x800-dark-NumberInput-split-empty.png</a></td>
+</tr>
+<tr>
+  <td>PasswordInput</td><td>masked</td><td>default</td><td>1280x800</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-dark-PasswordInput-masked-default.png">1280x800-dark-PasswordInput-masked-default.png</a></td>
+</tr>
+<tr>
+  <td>PasswordInput</td><td>masked</td><td>disabled</td><td>1280x800</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-dark-PasswordInput-masked-disabled.png">1280x800-dark-PasswordInput-masked-disabled.png</a></td>
+</tr>
+<tr>
+  <td>PasswordInput</td><td>masked</td><td>error</td><td>1280x800</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-dark-PasswordInput-masked-error.png">1280x800-dark-PasswordInput-masked-error.png</a></td>
+</tr>
+<tr>
+  <td>PasswordInput</td><td>masked</td><td>empty</td><td>1280x800</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-dark-PasswordInput-masked-empty.png">1280x800-dark-PasswordInput-masked-empty.png</a></td>
+</tr>
+<tr>
+  <td>PasswordInput</td><td>visible</td><td>default</td><td>1280x800</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-dark-PasswordInput-visible-default.png">1280x800-dark-PasswordInput-visible-default.png</a></td>
+</tr>
+<tr>
+  <td>PasswordInput</td><td>visible</td><td>disabled</td><td>1280x800</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-dark-PasswordInput-visible-disabled.png">1280x800-dark-PasswordInput-visible-disabled.png</a></td>
+</tr>
+<tr>
+  <td>PasswordInput</td><td>visible</td><td>error</td><td>1280x800</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-dark-PasswordInput-visible-error.png">1280x800-dark-PasswordInput-visible-error.png</a></td>
+</tr>
+<tr>
+  <td>PasswordInput</td><td>visible</td><td>empty</td><td>1280x800</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-dark-PasswordInput-visible-empty.png">1280x800-dark-PasswordInput-visible-empty.png</a></td>
+</tr>
+<tr>
+  <td>Status</td><td>neutral</td><td>default</td><td>1280x800</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-dark-Status-neutral-default.png">1280x800-dark-Status-neutral-default.png</a></td>
+</tr>
+<tr>
+  <td>Status</td><td>neutral</td><td>empty</td><td>1280x800</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-dark-Status-neutral-empty.png">1280x800-dark-Status-neutral-empty.png</a></td>
+</tr>
+<tr>
+  <td>Status</td><td>primary</td><td>default</td><td>1280x800</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-dark-Status-primary-default.png">1280x800-dark-Status-primary-default.png</a></td>
+</tr>
+<tr>
+  <td>Status</td><td>primary</td><td>empty</td><td>1280x800</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-dark-Status-primary-empty.png">1280x800-dark-Status-primary-empty.png</a></td>
+</tr>
+<tr>
+  <td>Status</td><td>success</td><td>default</td><td>1280x800</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-dark-Status-success-default.png">1280x800-dark-Status-success-default.png</a></td>
+</tr>
+<tr>
+  <td>Status</td><td>success</td><td>empty</td><td>1280x800</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-dark-Status-success-empty.png">1280x800-dark-Status-success-empty.png</a></td>
+</tr>
+<tr>
+  <td>Status</td><td>warning</td><td>default</td><td>1280x800</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-dark-Status-warning-default.png">1280x800-dark-Status-warning-default.png</a></td>
+</tr>
+<tr>
+  <td>Status</td><td>warning</td><td>empty</td><td>1280x800</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-dark-Status-warning-empty.png">1280x800-dark-Status-warning-empty.png</a></td>
+</tr>
+<tr>
+  <td>Status</td><td>destructive</td><td>default</td><td>1280x800</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-dark-Status-destructive-default.png">1280x800-dark-Status-destructive-default.png</a></td>
+</tr>
+<tr>
+  <td>Status</td><td>destructive</td><td>empty</td><td>1280x800</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-dark-Status-destructive-empty.png">1280x800-dark-Status-destructive-empty.png</a></td>
+</tr>
+<tr>
+  <td>Status</td><td>info</td><td>default</td><td>1280x800</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-dark-Status-info-default.png">1280x800-dark-Status-info-default.png</a></td>
+</tr>
+<tr>
+  <td>Status</td><td>info</td><td>empty</td><td>1280x800</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-dark-Status-info-empty.png">1280x800-dark-Status-info-empty.png</a></td>
+</tr>
+<tr>
+  <td>NumberInput</td><td>pair</td><td>default</td><td>1280x800</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-light-NumberInput-pair-default.png">1280x800-light-NumberInput-pair-default.png</a></td>
+</tr>
+<tr>
+  <td>NumberInput</td><td>pair</td><td>disabled</td><td>1280x800</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-light-NumberInput-pair-disabled.png">1280x800-light-NumberInput-pair-disabled.png</a></td>
+</tr>
+<tr>
+  <td>NumberInput</td><td>pair</td><td>error</td><td>1280x800</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-light-NumberInput-pair-error.png">1280x800-light-NumberInput-pair-error.png</a></td>
+</tr>
+<tr>
+  <td>NumberInput</td><td>pair</td><td>empty</td><td>1280x800</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-light-NumberInput-pair-empty.png">1280x800-light-NumberInput-pair-empty.png</a></td>
+</tr>
+<tr>
+  <td>NumberInput</td><td>split</td><td>default</td><td>1280x800</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-light-NumberInput-split-default.png">1280x800-light-NumberInput-split-default.png</a></td>
+</tr>
+<tr>
+  <td>NumberInput</td><td>split</td><td>disabled</td><td>1280x800</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-light-NumberInput-split-disabled.png">1280x800-light-NumberInput-split-disabled.png</a></td>
+</tr>
+<tr>
+  <td>NumberInput</td><td>split</td><td>error</td><td>1280x800</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-light-NumberInput-split-error.png">1280x800-light-NumberInput-split-error.png</a></td>
+</tr>
+<tr>
+  <td>NumberInput</td><td>split</td><td>empty</td><td>1280x800</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-light-NumberInput-split-empty.png">1280x800-light-NumberInput-split-empty.png</a></td>
+</tr>
+<tr>
+  <td>PasswordInput</td><td>masked</td><td>default</td><td>1280x800</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-light-PasswordInput-masked-default.png">1280x800-light-PasswordInput-masked-default.png</a></td>
+</tr>
+<tr>
+  <td>PasswordInput</td><td>masked</td><td>disabled</td><td>1280x800</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-light-PasswordInput-masked-disabled.png">1280x800-light-PasswordInput-masked-disabled.png</a></td>
+</tr>
+<tr>
+  <td>PasswordInput</td><td>masked</td><td>error</td><td>1280x800</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-light-PasswordInput-masked-error.png">1280x800-light-PasswordInput-masked-error.png</a></td>
+</tr>
+<tr>
+  <td>PasswordInput</td><td>masked</td><td>empty</td><td>1280x800</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-light-PasswordInput-masked-empty.png">1280x800-light-PasswordInput-masked-empty.png</a></td>
+</tr>
+<tr>
+  <td>PasswordInput</td><td>visible</td><td>default</td><td>1280x800</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-light-PasswordInput-visible-default.png">1280x800-light-PasswordInput-visible-default.png</a></td>
+</tr>
+<tr>
+  <td>PasswordInput</td><td>visible</td><td>disabled</td><td>1280x800</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-light-PasswordInput-visible-disabled.png">1280x800-light-PasswordInput-visible-disabled.png</a></td>
+</tr>
+<tr>
+  <td>PasswordInput</td><td>visible</td><td>error</td><td>1280x800</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-light-PasswordInput-visible-error.png">1280x800-light-PasswordInput-visible-error.png</a></td>
+</tr>
+<tr>
+  <td>PasswordInput</td><td>visible</td><td>empty</td><td>1280x800</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-light-PasswordInput-visible-empty.png">1280x800-light-PasswordInput-visible-empty.png</a></td>
+</tr>
+<tr>
+  <td>Status</td><td>neutral</td><td>default</td><td>1280x800</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-light-Status-neutral-default.png">1280x800-light-Status-neutral-default.png</a></td>
+</tr>
+<tr>
+  <td>Status</td><td>neutral</td><td>empty</td><td>1280x800</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-light-Status-neutral-empty.png">1280x800-light-Status-neutral-empty.png</a></td>
+</tr>
+<tr>
+  <td>Status</td><td>primary</td><td>default</td><td>1280x800</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-light-Status-primary-default.png">1280x800-light-Status-primary-default.png</a></td>
+</tr>
+<tr>
+  <td>Status</td><td>primary</td><td>empty</td><td>1280x800</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-light-Status-primary-empty.png">1280x800-light-Status-primary-empty.png</a></td>
+</tr>
+<tr>
+  <td>Status</td><td>success</td><td>default</td><td>1280x800</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-light-Status-success-default.png">1280x800-light-Status-success-default.png</a></td>
+</tr>
+<tr>
+  <td>Status</td><td>success</td><td>empty</td><td>1280x800</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-light-Status-success-empty.png">1280x800-light-Status-success-empty.png</a></td>
+</tr>
+<tr>
+  <td>Status</td><td>warning</td><td>default</td><td>1280x800</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-light-Status-warning-default.png">1280x800-light-Status-warning-default.png</a></td>
+</tr>
+<tr>
+  <td>Status</td><td>warning</td><td>empty</td><td>1280x800</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-light-Status-warning-empty.png">1280x800-light-Status-warning-empty.png</a></td>
+</tr>
+<tr>
+  <td>Status</td><td>destructive</td><td>default</td><td>1280x800</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-light-Status-destructive-default.png">1280x800-light-Status-destructive-default.png</a></td>
+</tr>
+<tr>
+  <td>Status</td><td>destructive</td><td>empty</td><td>1280x800</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-light-Status-destructive-empty.png">1280x800-light-Status-destructive-empty.png</a></td>
+</tr>
+<tr>
+  <td>Status</td><td>info</td><td>default</td><td>1280x800</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-light-Status-info-default.png">1280x800-light-Status-info-default.png</a></td>
+</tr>
+<tr>
+  <td>Status</td><td>info</td><td>empty</td><td>1280x800</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-light-Status-info-empty.png">1280x800-light-Status-info-empty.png</a></td>
+</tr>
+<tr>
+  <td>NumberInput</td><td>pair</td><td>default</td><td>390x844</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-dark-NumberInput-pair-default.png">390x844-dark-NumberInput-pair-default.png</a></td>
+</tr>
+<tr>
+  <td>NumberInput</td><td>pair</td><td>disabled</td><td>390x844</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-dark-NumberInput-pair-disabled.png">390x844-dark-NumberInput-pair-disabled.png</a></td>
+</tr>
+<tr>
+  <td>NumberInput</td><td>pair</td><td>error</td><td>390x844</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-dark-NumberInput-pair-error.png">390x844-dark-NumberInput-pair-error.png</a></td>
+</tr>
+<tr>
+  <td>NumberInput</td><td>pair</td><td>empty</td><td>390x844</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-dark-NumberInput-pair-empty.png">390x844-dark-NumberInput-pair-empty.png</a></td>
+</tr>
+<tr>
+  <td>NumberInput</td><td>split</td><td>default</td><td>390x844</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-dark-NumberInput-split-default.png">390x844-dark-NumberInput-split-default.png</a></td>
+</tr>
+<tr>
+  <td>NumberInput</td><td>split</td><td>disabled</td><td>390x844</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-dark-NumberInput-split-disabled.png">390x844-dark-NumberInput-split-disabled.png</a></td>
+</tr>
+<tr>
+  <td>NumberInput</td><td>split</td><td>error</td><td>390x844</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-dark-NumberInput-split-error.png">390x844-dark-NumberInput-split-error.png</a></td>
+</tr>
+<tr>
+  <td>NumberInput</td><td>split</td><td>empty</td><td>390x844</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-dark-NumberInput-split-empty.png">390x844-dark-NumberInput-split-empty.png</a></td>
+</tr>
+<tr>
+  <td>PasswordInput</td><td>masked</td><td>default</td><td>390x844</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-dark-PasswordInput-masked-default.png">390x844-dark-PasswordInput-masked-default.png</a></td>
+</tr>
+<tr>
+  <td>PasswordInput</td><td>masked</td><td>disabled</td><td>390x844</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-dark-PasswordInput-masked-disabled.png">390x844-dark-PasswordInput-masked-disabled.png</a></td>
+</tr>
+<tr>
+  <td>PasswordInput</td><td>masked</td><td>error</td><td>390x844</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-dark-PasswordInput-masked-error.png">390x844-dark-PasswordInput-masked-error.png</a></td>
+</tr>
+<tr>
+  <td>PasswordInput</td><td>masked</td><td>empty</td><td>390x844</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-dark-PasswordInput-masked-empty.png">390x844-dark-PasswordInput-masked-empty.png</a></td>
+</tr>
+<tr>
+  <td>PasswordInput</td><td>visible</td><td>default</td><td>390x844</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-dark-PasswordInput-visible-default.png">390x844-dark-PasswordInput-visible-default.png</a></td>
+</tr>
+<tr>
+  <td>PasswordInput</td><td>visible</td><td>disabled</td><td>390x844</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-dark-PasswordInput-visible-disabled.png">390x844-dark-PasswordInput-visible-disabled.png</a></td>
+</tr>
+<tr>
+  <td>PasswordInput</td><td>visible</td><td>error</td><td>390x844</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-dark-PasswordInput-visible-error.png">390x844-dark-PasswordInput-visible-error.png</a></td>
+</tr>
+<tr>
+  <td>PasswordInput</td><td>visible</td><td>empty</td><td>390x844</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-dark-PasswordInput-visible-empty.png">390x844-dark-PasswordInput-visible-empty.png</a></td>
+</tr>
+<tr>
+  <td>Status</td><td>neutral</td><td>default</td><td>390x844</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-dark-Status-neutral-default.png">390x844-dark-Status-neutral-default.png</a></td>
+</tr>
+<tr>
+  <td>Status</td><td>neutral</td><td>empty</td><td>390x844</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-dark-Status-neutral-empty.png">390x844-dark-Status-neutral-empty.png</a></td>
+</tr>
+<tr>
+  <td>Status</td><td>primary</td><td>default</td><td>390x844</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-dark-Status-primary-default.png">390x844-dark-Status-primary-default.png</a></td>
+</tr>
+<tr>
+  <td>Status</td><td>primary</td><td>empty</td><td>390x844</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-dark-Status-primary-empty.png">390x844-dark-Status-primary-empty.png</a></td>
+</tr>
+<tr>
+  <td>Status</td><td>success</td><td>default</td><td>390x844</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-dark-Status-success-default.png">390x844-dark-Status-success-default.png</a></td>
+</tr>
+<tr>
+  <td>Status</td><td>success</td><td>empty</td><td>390x844</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-dark-Status-success-empty.png">390x844-dark-Status-success-empty.png</a></td>
+</tr>
+<tr>
+  <td>Status</td><td>warning</td><td>default</td><td>390x844</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-dark-Status-warning-default.png">390x844-dark-Status-warning-default.png</a></td>
+</tr>
+<tr>
+  <td>Status</td><td>warning</td><td>empty</td><td>390x844</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-dark-Status-warning-empty.png">390x844-dark-Status-warning-empty.png</a></td>
+</tr>
+<tr>
+  <td>Status</td><td>destructive</td><td>default</td><td>390x844</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-dark-Status-destructive-default.png">390x844-dark-Status-destructive-default.png</a></td>
+</tr>
+<tr>
+  <td>Status</td><td>destructive</td><td>empty</td><td>390x844</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-dark-Status-destructive-empty.png">390x844-dark-Status-destructive-empty.png</a></td>
+</tr>
+<tr>
+  <td>Status</td><td>info</td><td>default</td><td>390x844</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-dark-Status-info-default.png">390x844-dark-Status-info-default.png</a></td>
+</tr>
+<tr>
+  <td>Status</td><td>info</td><td>empty</td><td>390x844</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-dark-Status-info-empty.png">390x844-dark-Status-info-empty.png</a></td>
+</tr>
+<tr>
+  <td>NumberInput</td><td>pair</td><td>default</td><td>390x844</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-light-NumberInput-pair-default.png">390x844-light-NumberInput-pair-default.png</a></td>
+</tr>
+<tr>
+  <td>NumberInput</td><td>pair</td><td>disabled</td><td>390x844</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-light-NumberInput-pair-disabled.png">390x844-light-NumberInput-pair-disabled.png</a></td>
+</tr>
+<tr>
+  <td>NumberInput</td><td>pair</td><td>error</td><td>390x844</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-light-NumberInput-pair-error.png">390x844-light-NumberInput-pair-error.png</a></td>
+</tr>
+<tr>
+  <td>NumberInput</td><td>pair</td><td>empty</td><td>390x844</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-light-NumberInput-pair-empty.png">390x844-light-NumberInput-pair-empty.png</a></td>
+</tr>
+<tr>
+  <td>NumberInput</td><td>split</td><td>default</td><td>390x844</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-light-NumberInput-split-default.png">390x844-light-NumberInput-split-default.png</a></td>
+</tr>
+<tr>
+  <td>NumberInput</td><td>split</td><td>disabled</td><td>390x844</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-light-NumberInput-split-disabled.png">390x844-light-NumberInput-split-disabled.png</a></td>
+</tr>
+<tr>
+  <td>NumberInput</td><td>split</td><td>error</td><td>390x844</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-light-NumberInput-split-error.png">390x844-light-NumberInput-split-error.png</a></td>
+</tr>
+<tr>
+  <td>NumberInput</td><td>split</td><td>empty</td><td>390x844</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-light-NumberInput-split-empty.png">390x844-light-NumberInput-split-empty.png</a></td>
+</tr>
+<tr>
+  <td>PasswordInput</td><td>masked</td><td>default</td><td>390x844</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-light-PasswordInput-masked-default.png">390x844-light-PasswordInput-masked-default.png</a></td>
+</tr>
+<tr>
+  <td>PasswordInput</td><td>masked</td><td>disabled</td><td>390x844</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-light-PasswordInput-masked-disabled.png">390x844-light-PasswordInput-masked-disabled.png</a></td>
+</tr>
+<tr>
+  <td>PasswordInput</td><td>masked</td><td>error</td><td>390x844</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-light-PasswordInput-masked-error.png">390x844-light-PasswordInput-masked-error.png</a></td>
+</tr>
+<tr>
+  <td>PasswordInput</td><td>masked</td><td>empty</td><td>390x844</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-light-PasswordInput-masked-empty.png">390x844-light-PasswordInput-masked-empty.png</a></td>
+</tr>
+<tr>
+  <td>PasswordInput</td><td>visible</td><td>default</td><td>390x844</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-light-PasswordInput-visible-default.png">390x844-light-PasswordInput-visible-default.png</a></td>
+</tr>
+<tr>
+  <td>PasswordInput</td><td>visible</td><td>disabled</td><td>390x844</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-light-PasswordInput-visible-disabled.png">390x844-light-PasswordInput-visible-disabled.png</a></td>
+</tr>
+<tr>
+  <td>PasswordInput</td><td>visible</td><td>error</td><td>390x844</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-light-PasswordInput-visible-error.png">390x844-light-PasswordInput-visible-error.png</a></td>
+</tr>
+<tr>
+  <td>PasswordInput</td><td>visible</td><td>empty</td><td>390x844</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-light-PasswordInput-visible-empty.png">390x844-light-PasswordInput-visible-empty.png</a></td>
+</tr>
+<tr>
+  <td>Status</td><td>neutral</td><td>default</td><td>390x844</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-light-Status-neutral-default.png">390x844-light-Status-neutral-default.png</a></td>
+</tr>
+<tr>
+  <td>Status</td><td>neutral</td><td>empty</td><td>390x844</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-light-Status-neutral-empty.png">390x844-light-Status-neutral-empty.png</a></td>
+</tr>
+<tr>
+  <td>Status</td><td>primary</td><td>default</td><td>390x844</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-light-Status-primary-default.png">390x844-light-Status-primary-default.png</a></td>
+</tr>
+<tr>
+  <td>Status</td><td>primary</td><td>empty</td><td>390x844</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-light-Status-primary-empty.png">390x844-light-Status-primary-empty.png</a></td>
+</tr>
+<tr>
+  <td>Status</td><td>success</td><td>default</td><td>390x844</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-light-Status-success-default.png">390x844-light-Status-success-default.png</a></td>
+</tr>
+<tr>
+  <td>Status</td><td>success</td><td>empty</td><td>390x844</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-light-Status-success-empty.png">390x844-light-Status-success-empty.png</a></td>
+</tr>
+<tr>
+  <td>Status</td><td>warning</td><td>default</td><td>390x844</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-light-Status-warning-default.png">390x844-light-Status-warning-default.png</a></td>
+</tr>
+<tr>
+  <td>Status</td><td>warning</td><td>empty</td><td>390x844</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-light-Status-warning-empty.png">390x844-light-Status-warning-empty.png</a></td>
+</tr>
+<tr>
+  <td>Status</td><td>destructive</td><td>default</td><td>390x844</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-light-Status-destructive-default.png">390x844-light-Status-destructive-default.png</a></td>
+</tr>
+<tr>
+  <td>Status</td><td>destructive</td><td>empty</td><td>390x844</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-light-Status-destructive-empty.png">390x844-light-Status-destructive-empty.png</a></td>
+</tr>
+<tr>
+  <td>Status</td><td>info</td><td>default</td><td>390x844</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-light-Status-info-default.png">390x844-light-Status-info-default.png</a></td>
+</tr>
+<tr>
+  <td>Status</td><td>info</td><td>empty</td><td>390x844</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-light-Status-info-empty.png">390x844-light-Status-info-empty.png</a></td>
+</tr></tbody></table>
+</body></html>

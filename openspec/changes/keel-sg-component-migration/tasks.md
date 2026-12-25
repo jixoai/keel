@@ -1,0 +1,1086 @@
+# Tasks — keel-sg-component-migration (S3 planning + batches)
+
+Refs #528, #485, #519. The planning PR was **planning only**: it records the
+S3 component migration batches, mappings, retained interfaces and upstream
+contribution plan. **B0 (PR `feat/s3-b0-prereq`, 2026-12-20) landed the shared
+prerequisites** listed under B0 below; **the separate `sg-v1.10.1` pin bump
+(PR `feat/sg-v1.10.0-bump`, 2026-12-21) pinned the released tag** and moved
+`nav-stack` out of retained (5 retained: `input-group`, `item`, `listbox`,
+`password-input`, `status`; `nav-stack` is a migration candidate, still frozen,
+not migrated); **the separate `sg-v1.11.1` pin bump (PR
+`feat/sg-v1.11.0-bump`, 2026-12-21; first targeted `sg-v1.11.0`, retargeted to
+its patch `sg-v1.11.1` before merge) pinned `sg-v1.11.1`** (v1.11.0
+additive: `PageStack` clone anchor + `cloneTop`/`settleSelection`, `Command`
+`onCancel`/`autoFocus`/`loading`/`searchPrefix`/`searchSuffix`, Preview dialog
+variant, i18n scanner hardening; v1.11.1 patch: i18n scanner edges, demo
+IconButton, docs, no public API change; `design.md` §9.8); **the separate
+`chore/sg-v2.1.0-bump` PR (2026-12-22) pins the latest released tag
+`sg-v2.1.0`** (annotated tag `0bf89120…` → commit `a5e55c8dd`, published
+2026-12-22T08:23:53Z; breaking v2.0.0 shell unification + Windows frameless
+captions, HUD primitives, overlay single-construction children, visible
+disabled states, Combobox parity; theme refreshed to stock v2.1.0; AppShell
+`fullBleed`→`fill` call sites adjusted; 5 retained unchanged; `combobox`
+WAITING→migration candidate, NOT migrated; `design.md` §9.9); **the separate
+`chore/sg-v2.1.1-bump` PR (2026-12-23) pins the latest released tag
+`sg-v2.1.1`** (annotated tag `fe25713b…` → commit `44deada9`, published
+2026-12-22T14:07:25Z; patch on v2.1.0: RingMeter HUD primitive #109/#128 +
+Windows framed Mica window demo fix #129/#130; theme sha unchanged; no
+breaking API; 5 retained unchanged; `design.md` §9.9.1); **the separate
+`chore/sg-v2.2.0-bump` PR (2026-12-23) pins the latest released tag
+`sg-v2.2.0`** (annotated tag object `8aab89aa…` → commit `731782b0`, published
+2026-12-23T00:00:31Z; additive minor on v2.1.1: `SmallWindow` layout #133 +
+consumer components issue #135/PR #136 — `Item`/`ItemGroup`/`ItemSeparator`,
+`Listbox`, `Status`, `PasswordInput`, `PageHeader`, `InputGroup` inline
+orientation, `MenuSectionHeading`; theme sha unchanged; nsh 0.10.1 unchanged;
+no breaking API; the 5 retained counterparts are now available upstream but
+stay retained/frozen until the separate migration PR; `design.md` §9.9.2).
+B1–B4 are
+tracked in their batch PRs (the B4 overlay PR #561 was rebased onto `sg-v2.1.0`
+at main `6544183a`, consumes its `Command` props, migrated the harness
+Breadcrumb to the B3 `items` API, and closed the `#111` blocker fixed upstream;
+B4 merged as #561 on main `889b6321`).
+No product component is migrated in a pin bump and no issue/upstream is edited
+in this change. Historical entries (B0/planning snapshots on `sg-v1.8.1`/
+`sg-v1.7.0`) keep their then-current wording.
+
+## 0. Planning and documentation (this change)
+
+- [x] 0.1 Fetched `origin/main` `e8ee0d1d` (v0.28.0, gitlink
+  `third_party/nsh-solid-glass` = `66ab972` `sg-v1.7.0`) in a clean worktree
+  `/private/tmp/keel-s3-plan`, branch `docs/s3-sg-component-plan`; did not touch
+  the main dirty checkout.
+- [x] 0.2 Read `openspec/changes/keel-s2-sg-shell/{proposal,design,tasks,
+  specs/solid-glass-shell/spec.md}`, `keel-ui-sg-migration`,
+  `keel-ui-sg-migration-slice2`, `keel-ui-sg-as-is` and issues #528/#485/#519;
+  inspected PR #547 (`feat/s2a-native-shell`) to avoid duplicating shell work.
+- [x] 0.3 Verified `sg-v1.7.0` public exports read-only
+  (`/private/tmp/keel-s2a/third_party/nsh-solid-glass/src/sg/**`) and the
+  47-module kit inventory: 8 consumed / 32 self-maintained with sg counterpart
+  / 6 retained + `toolbar` wait-consume on upstream PR #81. Recorded naming/API
+  facts (`sg.Field`/`GlassField` are text inputs, Keel `Field` maps to sg
+  `FormField`; sg's only InputGroup is the AI composer variant and lacks
+  `defaultValue`/`invalid`/`size` (it has `disabled`); `number-input` has 0
+  product kit call sites; sg's pre-v1.8 component names/aliases).
+- [x] 0.4 Wrote `proposal.md`, `design.md`, this `tasks.md` and
+  `specs/solid-glass-component-migration/spec.md`, including B0–B4 batch
+  coverage of all 32, the 6-retained + toolbar wait/consume interface table,
+  the upstream contribution/communication section (§9 of `design.md`), PR #81
+  wait list/intersections and the `open-intelligent` follow-up note.
+- [x] 0.5 Ran `openspec validate keel-sg-component-migration --strict` and
+  `git diff --check`.
+- [x] 0.6 Recorded upstream release update for planning: latest **`sg-v1.7.2`**
+  published (PR #82, merged; tag `sg-v1.7.2`, annotated object `77eeaa8`, commit `90f4233`; NativeShell/AppShell left-nav
+  scroll + brand/search overlay header + sidebarBlur ramp; PR #82 also
+  changed UnifiedShell layout, which S2 does not select and is outside the
+  S2 baseline), including the v1.7.1 fixes (PR #80, tag
+  `d1f1645`; #79 reactive appearance props, #78 Badge info tone/NativeShell
+  collapseSidebar label/Tabs/CardTitle/CardDescription testIDs, #76 icons).
+  The separate bump after S2-A targets **v1.7.2**, then a post-bump
+  NativeShell/AppShell visual baseline review. `sg-v1.8.0` Batch 1 is upstream
+  **PR #81** (OPEN, still re-review, head `adf750cf`, now based on v1.7.2, no tag) adding
+  `Toolbar`/`ToolbarGroup`/`ToolbarSeparator` (+ `MenuBar`/`MenuButton`/
+  `Submenu`), `DataTable`/`Tree`/`Scrollbar` and `Drawer` (Sheet composition).
+  `toolbar` moved from retained to wait/consume; no duplicate family draft; no
+  unreleased pin. Did not bump the pin or open upstream actions.
+- [x] 0.7 Committed only the planning files with title
+  `docs(sg): plan S3 component migration (#528) 🤖jixoai/keel@wedge1⌨️` and
+  trailer `🤖 wedge1`; pushed `docs/s3-sg-component-plan` and opened the PR with
+  body marker `🤖jixoai/keel@wedge1⌨️`, `Refs #528 #485 #519`, planning-only
+  note, 32/6+1 inventory, batch list, upstream wait/bump notes, acceptance and
+  review request; not merged.
+- [x] 0.8 Applied independent NO-MERGE review fixes on the same branch:
+  `toolbar` moved to wait/consume on upstream PR #81 (no duplicate Toolbar
+  family draft; DataTable/Scrollbar/Drawer intersections and earliest-tag
+  policy recorded); B4 migrates toolbar's bounded overflow-menu dependency and
+  deletes the legacy DropdownMenu exports (no compatibility/dual export) +
+  B0 intra-kit/block-level shared-screen ownership; Empty→TA/no-paint a11y
+  wrapper and Skeleton/Checkbox/Switch/Dialog/menus a11y pressure points
+  recorded with selector/testID migration or residual; B0 lint is advisory
+  (2 expected kit hits) and B2 is the first mandatory clean exit gate; the
+  inventory guard checks 47 total + evolvable dispositions instead of freezing
+  8/32/6+1; P2 counts/API/gate commands corrected. Re-ran
+  `openspec validate --strict` and `git diff --check`; pushed the new head,
+  did not merge.
+- [x] 0.9 Updated the latest-pin plan after `sg-v1.7.2` release: the separate
+  bump after S2-A now targets **v1.7.2** (commit `90f4233`, PR #82) instead of
+  v1.7.1, records NativeShell/AppShell left-nav scroll/brand-search
+  header/sidebarBlur
+  ramp as post-bump visual baseline acceptance, and notes S2-A bump/post-bump
+  sequencing. `sg-v1.8.0` PR #81 is still re-review/head `adf750cf`, now based
+  on v1.7.2/no tag; no unreleased pin. Revalidated strict/diff and pushed same
+  branch; not merged.
+- [x] 0.10 Final NO-MERGE delta fixes: B4 now **migrates toolbar's bounded
+  overflow-menu DropdownMenu dependency in the same PR** and deletes the
+  legacy `DropdownMenu`/`DropdownMenuLabel`/`DropdownMenuSeparator` exports
+  (no dual-export/compatibility exception); `preview-boundary` command fixed
+  to `--web web --kit web/kit`; Card `size="sm"` count corrected to ≥12 tags/
+  9 files (+1 open-intelligent); InputGroup disabled contradiction removed;
+  proposal lint-hit counts unified; toolbar edge list corrected (IconButton,
+  no Toggle) with missing edges added; shared-screen ownership clarified as
+  block-level owners + B0 merge coordinator; v1.7.2 tag object/commit and PR
+  #81 head `adf750cf` rebased onto `90f4233` recorded. Revalidated strict/diff;
+  pushed new head, not merged.
+- [x] 0.11 Closed the final B4 toolbar-overflow target contract: design §3.1
+  fixes heading/group-label as non-interactive `Text` inside sg `DropdownMenu`
+  using sg `text.muted()`/`text.faint()` + explicit literal
+  `fontSize`/`fontWeight` (no Keel `typeScale`/`weight`; upstream request for a
+  future `MenuSectionHeading`, replace when tagged), `margin` **removed** and
+  mapped to `offset`/`popupStyle`/trigger-wrapper, menu-level a11y as
+  trigger/item labels + accepted residual/upstream request, and
+  `onOpenChange.reason` as an **accepted residual** (the boolean maps
+  `false`→`"cancel"`, `true`→`"triggerPress"` in the toolbar block only and
+  cannot recover escape/outside/selection reasons) with one B4 adapter and
+  deletion condition. Spec scenario and B4.4 list the
+  replacements; B3.8 now says toolbar overflow is migrated by B4 and B3 does
+  not change it. Revalidated strict/diff; pushed new head, not merged.
+- [x] 0.12 Post-S2-A dependency bump consumed the planned wait status (separate
+  PR `chore/sg-v1.8.1`, not this planning change): S2-A merged as `f41775ca`,
+  then `third_party/nsh-solid-glass` moved `sg-v1.7.0` (`66ab972`) →
+  **`sg-v1.8.1`** (annotated tag `5ff83383…` → commit
+  `312ad02599cc486fdbc4d2ead32b1a26c0c2de0b`, `git ls-remote` verified no newer
+  tag). That release contains `sg-v1.7.1`, `sg-v1.7.2` and `sg-v1.8.0` Batch 1
+  (`Toolbar`/`ToolbarGroup`/`ToolbarSeparator` + `MenuBar`/`MenuButton`/
+  `Submenu`, `DataTable`/`Tree`, `Scrollbar`, `Drawer`, Calendar/DatePicker/
+  TimeField, color family, EmojiPicker, Carousel, AspectRatio; `sg-v1.8.1`
+  itself is demo-only: only `src/sg/version.ts` changes in `src/sg/**`).
+  **Status update:** v1.7.2/v1.8.0 are now published and pinned — `toolbar`
+  can be consumed (B4's bounded overflow-menu is still the first step, then a
+  separate Toolbar-family migration after this pin), `DataTable`/`Scrollbar`/
+  `Drawer` are available to B3/B4 spikes (no pre-tag wait wording left), and
+  the 6 retained items remain retained (not covered by v1.8.1). Post-bump
+  NativeShell visual evidence is under
+  `openspec/changes/keel-s2-sg-shell/evidence/2026-12-20-sg-v1.8.1/`; B0–B4
+  code is not implemented by the bump. The historical 0.6–0.11 entries keep
+  their then-current wording. **0.13 (B0 check, 2026-12-20):** upstream's
+  latest *released* tag was **`sg-v1.10.0`** (annotated tag `c22f7d11…` →
+  commit `5b017d8d108476f764db5d58203d48ac4062392c`, GitHub release published;
+  additive Editors, SplitView/DockArea/NavStack/NavPage/createNavStack/
+  TitleBar, Accordion parts, Menu, Input/Textarea host-prop fixes; nsh 0.10.1
+  and theme unchanged). `sg-v1.9.0` (`fb2e2dad…` → `f5f47d0c…`) exists as a tag;
+  B0 checked and found no separate GitHub release object for it at that time
+  (the v1.10.0 notes record v1.9.0's PRs #93–#95 merged on it). **Pin stayed
+  `sg-v1.8.1` in B0**; the separate `feat/sg-v1.10.0-bump` PR pinned
+  `sg-v1.10.0` and then retargeted to its patch **`sg-v1.10.1`** (annotated
+  tag `a2c4f8e8…` → commit `825d6e92…`, published 2026-12-20T20:32:55Z). On
+  the pinned `sg-v1.10.1` surface **5 retained** (`input-group`, `item`,
+  `listbox`, `password-input`, `status`), `toolbar` published/consumable;
+  `nav-stack` left the retained list (`NavStack`/`NavPage`/`createNavStack`
+  exported, `PageHeader` not). Register:
+  `s3-b0-retained-upstream-register.md`.
+
+## B0. Shared prerequisites (subagent `s3-b0-prereq`)
+
+- [x] B0.0 由子代理 `s3-b0-prereq` 执行（worktree `/private/tmp/keel-s3-b0`，
+  branch `feat/s3-b0-prereq`，base `origin/main` `82616bbc`）：完整阅读本 change
+  的 `proposal.md`/`design.md`/`spec.md`/`tasks.md`、S2-A 结果与相关上游源码；
+  只改 B0 文件清单内文件；使用 post-bump pin **`sg-v1.8.1`**（`312ad02`）与
+  视觉复核基线（`openspec/changes/keel-s2-sg-shell/evidence/2026-12-20-sg-v1.8.1/`）。
+  **上游更新（2026-12-20 B0 检查）：** latest *released* 为 **`sg-v1.10.0`**
+  （annotated tag `c22f7d11…` → commit `5b017d8d…`，release 已发布，additive：
+  Editors、SplitView/DockArea/NavStack/NavPage/createNavStack/TitleBar、
+  Accordion parts、Menu、Input/Textarea host-prop 修复）；`sg-v1.9.0`
+  （`fb2e2dad…` → `f5f47d0c…`）有 tag、B0 检查时无独立 release object。**B0 pin 仍为
+  `sg-v1.8.1`，不在此 PR bump**；`nav-stack` 因此在 B0 pin 仍 retained，待单独
+  bump 后移出（后续 `feat/sg-v1.10.0-bump` 已 pin `sg-v1.10.1` 并移出 retained；
+  再后续 `feat/sg-v1.11.0-bump` 已 pin `sg-v1.11.1`，retained 仍为 5）。
+  未 merge；未打开 upstream 动作。
+- [x] B0.1 As-is consumer lint baseline and scoping (NOT a green gate in B0):
+  ran `--self-test` (7 checks PASS), `--root web/src/ui/kit` (exit 0; base
+  `82616bbc`: 79 consumer files; B0 head: 83) and `--root web` (exit 0; base:
+  425 consumer files; B0 head: 429). **Measured fact:** S2-A (`f41775ca`)
+  added whole-file `// solid-glass-lint-ignore standard-select` comments to
+  `select.tsx:1`, `combobox.tsx:1` and `open-intelligent/ui/menus.tsx:1`, so the
+  script's file-level ignore masks the 4 raw hits (2 kit: raw imports now at
+  `select.tsx:32`, `combobox.tsx:33` after the 2 comment lines S2-A added;
+  pre-S2-A planning lines 30/31; 2 open-intelligent `menus.tsx:8` Select+
+  Combobox). Recorded B0 as **advisory/allowlisted** until B2; `s3-b0-lint-
+  baseline.md` records the evidence and the **B2 exit gate**: remove the 2 kit
+  opt-out comments and make `--root web/src/ui/kit` clean; `--root web` then
+  shows only the 2 open-intelligent hits until the follow-up. `--root` accepts
+  one root; separate invocations; no full-clean claim.
+- [x] B0.2 Added `scripts/sg-no-style-override.mjs` (`--self-test` + `--web web`:
+  Keel paint helpers + (for post-baseline modules) Keel token/style helpers and
+  raw paint keys/classes on sg components; layout-only wrapper style allowed;
+  the 8 S1/S2-A modules keep recorded exceptions — only `button.invalidRing`),
+  and the **evolvable disposition guard** `scripts/kit-disposition.mjs`
+  (`--self-test` + `--web web`): exactly 47 component modules, one disposition
+  (consumed/migrating/retained/waiting; `consumed` derived from the
+  `../../solid-glass` import, `retained`/`waiting` from keyed registries, no
+  frozen 8/32/6+1 count), no dual-export symbol across modules, barrel lists
+  every module once, no `export *`, no stale legacy compound export on a
+  consumed module. Ran `solid-glass-imports --self-test --web web` and
+  `kit-imports --web web` (both clean). Live partition on `82616bbc`:
+  consumed=8, migrating=32, retained=6, waiting=1 (`toolbar`). (*Historical
+  B0 snapshot; on pinned `sg-v1.10.1` the live partition is consumed=8,
+  migrating=33, retained=5, waiting=1 — `nav-stack` left `RETAINED` with the
+  pin bump; on pinned `sg-v1.11.1` the partition is unchanged (5 retained).*)
+  Both guards are
+  wired into `scripts/kit-gate.sh` and the CI `kit hygiene lint` step (review
+  fix); the style guard also scans namespace imports, recurses component
+  files, fails if a baseline consumer disappears, and treats
+  `height`/`minHeight`/`maxHeight` as geometry overrides.
+- [x] B0.3 Wrote `s3-b0-selector-a11y-touch.md` (sg-v1.8.1 testID/role/a11y
+  table, touch rule, pressure-point re-audit, per-batch strategy) and shared
+  helpers `web/src/ui/kit/test/sg-test-helpers.ts` (`sgId`/`sgLabel`/
+  `sgRole`/`sgText`/`sgWithin`/`sgA11y`/`sgName`/`sgRoles`/`sgChildByRole`/
+  `sgStateOf`/`sgStateSummary`/`sgPressFirst`) + `s3-b0-prereq.test.tsx` /
+  `harness-s3-b0-prereq.tsx` (mounted pinned sg primitives; proves with/without
+  testID roles, names, expanded/selected/checked/disabled state, Select choose,
+  menu menuitem names). **B0 re-audit on `82616bbc`** (planning snapshot in
+  parentheses): `Empty` 48 (46) a11y sites / 48 tags / 20 files; `Skeleton` 59
+  (57) a11y / 85 tags / 19 files; `Checkbox` 9 a11y, 8 custom (3); `Switch` 9
+  a11y, 8 custom (5); `Dialog` 3 (2); `DropdownMenu` 5; `ContextMenu` 6 (2);
+  `EmptyMedia/Title/Description/Content` 172 refs / 22 files (157) and 3 child
+  part testIDs. Exact site lists and per-batch strategy (no-paint wrapper /
+  selector migration / explicit Owner residual) are in the contract doc.
+  **Review fix:** Select a11y assertions resolve via `role:combobox[<name>]`
+  (Linux TUI does not expose the Select node through `accessibility(id:...)`);
+  `s3-b0-prereq.test.tsx` pins that and the disabled-row claim was removed from
+  the title rather than implied without a press.
+- [x] B0.4 Wrote the form contract matrix as data
+  `web/src/ui/kit/test/s3-b0-form-contract.ts` + `s3-b0-forms.test.tsx`
+  (contract shape checks + TUI test on the shared no-paint fixture
+  `harness-s3-b0-forms.tsx`): Field/FieldGroup/Input/Textarea/Select/Combobox/
+  Checkbox/Switch/RadioGroup/NumberInput, each with Keel legacy API, pinned
+  sg-v1.8.1 target, disposition, audited call-site count/files and a classified
+  decision (map/forward/migrate/delta/residual) for every differing prop
+  (Input height 59, Select height 39, Select searchable 7, triggerLeading/
+  renderItemLeading 2, Combobox query/prefix/invalid, Field orientation 2,
+  Checkbox/Switch row + custom a11y 8/8, NumberInput 0 product sites, etc.).
+- [x] B0.5 Wrote `s3-b0-ownership.md`: block-level owners + B0 merge coordinator,
+  per-batch call-site file lock lists from the `82616bbc` audit (B1 45 files/
+  33 shared, B2 30/29, B3 27/27, B4 32/27), intra-kit dependency table
+  (`toolbar→dropdown-menu`/`button`, `field→label`, `password-input→
+  input-group`, `listbox→item`, `table→table-layout`, `empty parts→empty`,
+  `menus→menu item parts`, `alert-dialog→button`, `nav-stack→button`,
+  `input-group→button`), and the serialized registry/aggregator protocol
+  (one registry-touching PR at a time; merge order B0→B1→B4→B2→B3; B4 may
+  precede B3; B3 waits S2-C; settings blocks wait S2-B; S2-D preview
+  coordination).
+- [x] B0.6 Wrote `s3-b0-evidence-runbook.md` (baseline facts incl. S2-A→
+  v1.8.1→post-bump review sequence; changed-file `UNCOVERED=0` definition;
+  matrices 390/768/1024/1440 × light/dark + TUI; `sourceDirtyAtCapture`;
+  A/B/C checklists; fresh-context vision; exact gate commands) and the
+  deterministic template `scripts/s3-evidence-template.mjs` (`--self-test`:
+  changed-file coverage requires visual pair or exemption; missing coverage/
+  images fail; a dirty `sourceDirtyAtCapture` exits 1; renders
+  report.json/report.html; no `/tmp` paths in reports).
+- [x] B0.7 Wrote `s3-b0-retained-upstream-register.md` (source-confirmed on
+  `sg-v1.8.1` and `sg-v1.10.0`/`sg-v1.10.1`): the **6 retained** (`input-group`, `item`,
+  `listbox`, `nav-stack`, `password-input`, `status`) confirmed absent from the
+  pinned `src/sg/index.ts` (only AI composer InputGroup), **`toolbar` published
+  in `sg-v1.8.0`/`sg-v1.8.1` and consumable** (no duplicate family draft; B4
+  only migrates overflow dependency), updated ready-to-send `#NSH-Solid-Glass`
+  briefing with current facts and the “wait for upstream version/tag; do not
+  pin unreleased commit” wording. **`sg-v1.10.0`/`sg-v1.10.1` update:** `NavStack`/`NavPage`/
+  `createNavStack` are now exported (no `PageHeader`), so `nav-stack` moves out
+  of retained on the pin bump (5 retained: `input-group`, `item`, `listbox`,
+  `password-input`, `status`); recorded conditionally ("on pinned v1.8.1" vs
+  "after sg-v1.10.0/v1.10.1 pin bump"), no claim that `nav-stack` is still missing in
+  the latest release. `sg-v1.11.1` adds no export for any of the 5 retained
+  (still 5). No upstream repo/issue/PR/session change.
+- [x] B0.8 Upstream release gate and waiting register recorded in
+  `s3-b0-retained-upstream-register.md` §1/§4: **pinned `sg-v1.8.1`** (`5ff83383…`
+  → `312ad02599cc486fdbc4d2ead32b1a26c0c2de0b` at B0); **latest released
+  `sg-v1.10.0`** (`c22f7d11…` → `5b017d8d108476f764db5d58203d48ac4062392c`,
+  release published 2026-12-20T16:26:42Z, 3 assets; later retargeted by the
+  bump PR to `sg-v1.10.1` `a2c4f8e8…` → `825d6e92…`); `sg-v1.8.0` (`857d4e4c…` → `3d9a8ee0`) with Batch 1
+  families; `sg-v1.9.0` (`fb2e2dad…` → `f5f47d0c…`) tag-only/no release object
+  at check; `sg-v1.7.2`/`v1.7.1`/`v1.7.0` historical. Intersections `toolbar`,
+  `table`, `scroll-area`, `sheet` recorded as available on the pinned surface
+  (no pre-tag wait); per-batch check commands (`git ls-remote`, `gh release
+  list`, `#NSH-Solid-Glass`) and waiting wording recorded. Do not bump the pin
+  or open upstream actions in B0.
+- [x] B0.9 Verification (all recorded in the PR body): `nsh check` web+kit;
+  new guards `--self-test` + live runs; new TUI/Node tests
+  (`s3-b0-prereq.test.tsx`, `s3-b0-forms.test.tsx`); existing kit/import/theme/
+  alignment/pages/registry/shards/preview gates green; both B0 guards wired
+  into `scripts/kit-gate.sh` + CI; `openspec validate --strict`;
+  `git diff --check`; commit/PR with marker + trailer, only B0 files, open for
+  review (not merged).
+
+## B1. Display/static components (subagent `s3-b1-display`)
+
+- [x] B1.0 由子代理 `s3-b1-display` 执行：先读本 change 计划；只改 B1 批内文件
+  （下列 10 个组件、它们的测试/harness、对应 call-site 屏幕、B1 的
+  manifest/preview/registry/pages 条目）；开始前执行 §9.5 上游等待 gate；
+  完成后 tick 本批 tasks 并 commit（标题带 `🤖jixoai/keel@wedge1⌨️` + trailer
+  `🤖 wedge1`）。
+- [x] B1.1 `alert.tsx`: thin adapter over sg `Alert`; map
+  `variant`→`tone` (`default`/`destructive`), `title ?? ""` (never promote
+  `accessibilityLabel` into the visible title; sg forwards its own label), forward
+  description/icon/action/children/a11y/testID; delete old alert surface paint
+  and `AlertTitle`/`AlertDescription` (migrate callers); update
+  `basic`/`p1-*`/screen tests and selectors.
+- [x] B1.2 `avatar.tsx`: thin adapter over sg `Avatar`; map `default`→`md`,
+  numeric size→nearest token (`sm`/`md`/`lg`/`xl`) or migrate call sites;
+  forward src/name/fallback/accessibilityLabel/children/testID; delete
+  `initialsOf` if no callers and old avatar paint; update tests
+  (`basic`, screens, gallery).
+- [x] B1.3 `card.tsx`: thin adapter over sg `Card`/`CardHeader`/`CardTitle`/
+  `CardDescription`/`CardContent`/`CardFooter`; map header leading/title/
+  description/action/children/testIDs; drop `size="sm"` and unsupported
+  hover/active/focus/focusable props via call-site migration (record accepted
+  padding/interaction delta); delete `glassCard` paint; update the B0-listed
+  Card call sites (16 product/kit files touched in this batch — 14 `web/src`
+  screens/surfaces + 2 `web/kit` generated/preview files — plus the
+  `card.tsx` adapter; `size="sm"` 14 tags / 10 files removed; an earlier
+  call-site-only count said 14).
+- [x] B1.4 `empty.tsx`: **TA, not DR** — sg `Empty` has no
+  `accessibilityLabel` and **48** product call sites pass one (B0 re-audit on
+  `82616bbc`: 48 a11y sites across 20 files, and 172 compound refs across 22
+  files; planning snapshot said 46 / 157). Keep a Keel `Empty`
+  thin adapter with a **no-paint a11y/testID wrapper** around sg `Empty`, map
+  `icon`/`title`/`description`/`action`/`children`, and migrate the 22-file
+  call sites (22 files for the 172 compound refs; 48 a11y sites across 20 files;
+  42 media/47 title/51 description/32 content; planning snapshot 157) from `EmptyMedia`/`EmptyTitle`/
+  `EmptyDescription`/`EmptyContent` to data props. `image-config-reason` is
+  preserved; `unsupported-title`/`unsupported-reason` are dropped (sg `Empty`
+  exposes no per-part testID and no consumer reads them; accepted delta).
+  Record `tone` brand/danger→sg muted delta; if a11y
+  review finds double announcement, record an explicit Owner residual instead
+  of a styled local copy. Update selectors/tests/gallery.
+- [x] B1.5 `separator.tsx`: DR sg `Separator`; migrate label/orientation;
+  drop decorative/accessibilityLabel/children (record a11y delta) and handle
+  testID gap (no-paint wrapper or selector migration); delete old hairline
+  paint.
+- [x] B1.6 `skeleton.tsx`: thin adapter for `lines` (stacked sg `Skeleton`s in
+  gap-only layout wrapper; 29 tags / 10 files) and for the **59 product
+  `accessibilityLabel` call sites** (85 tags / 19 files; B0 re-audit;
+  planning snapshot 57): sg has no label prop and hides skeletons from AT, so
+  use a no-paint wrapper carrying the label/testID or migrate selectors, or
+  record an explicit Owner residual; delete old pulse paint.
+- [x] B1.7 `spinner.tsx`: thin adapter over sg `Spinner`; map numeric size to
+  `sm`/`md`/`lg` buckets (record 14/16 delta), preserve tint/a11y/testID; delete
+  old ring paint.
+- [x] B1.8 `progress.tsx`: thin adapter scaling `value*100`; preserve
+  label/height/testID; drop `tone="danger"` (no sg counterpart; record
+  residual) and delete old track/indicator paint; verify 2 product call sites.
+- [x] B1.9 `kbd.tsx`: thin adapter over sg `Kbd` (label→single cap; multi-key
+  compose sg `Kbd`s with plain `+` or migrate to joined label); migrate/delete
+  `KbdCap`; update `settings`/`composer`/basic tests.
+- [x] B1.10 `label.tsx`: thin adapter over sg `Label` (label→text,
+  invalid→error); testID gap handled by no-paint wrapper or selector
+  migration; delete old text style; update Field dependency/tests.
+- [x] B1.11 Update B1 `web/kit/kit-manifest.tsx` entries,
+  `web/kit/preview/preview-manifest.tsx` variants/tags/composites, regenerate
+  `kit-registry.generated.tsx` and preview registries/pages coverage; update
+  B1 harnesses/tests (`basic`, `container`, `p1-*`, `alignment` as affected).
+- [x] B1.12 Upstream wait gate (`sg-v1.11.1` pinned and latest released):
+  before starting/merging, run
+  `s3-b0-retained-upstream-register.md` §4 (tags/releases + `#NSH-Solid-Glass`
+  scope) for B1's 10 components. `sg-v1.7.2`/`sg-v1.8.0`/`sg-v1.8.1`/`sg-v1.10.1`/
+  `sg-v1.11.1` are published, and `sg-v1.11.1` is pinned (Tabs/CardTitle/CardDescription
+  testIDs available; B1's 10 components are not in the v1.8.0 Batch 1 families
+  or `sg-v1.10.0`/`sg-v1.11.1`'s new families). Any component family under active upstream
+  development moves to waiting — do not migrate it against an older pin, do not
+  duplicate upstream work, do not pin an untagged commit; record “等上游版本/
+  标签后再接，不 pin 未发布 commit”.
+- [x] B1.13 Evidence + review: script-generated before/after report per
+  changed file at 390/768/1024/1440 × light/dark (+ TUI where reachable),
+  changed-file coverage `UNCOVERED=0`, `sourceDirtyAtCapture` recorded; no
+  Keel style overrides; independent A/B/C + non-vision fallback PASS (vision model unavailable,
+  fde2e #130), P0/P1 zero; run all gates in `design.md` §7; commit/PR open for review (do not
+  merge).
+
+## B2. Form components (subagent `s3-b2-forms`)
+
+- [x] B2.0 由子代理 `s3-b2-forms` 执行：先读本 change 计划与 B0 表单契约矩阵；
+  只改 B2 批内文件（下列 9 个组件、**不改** `input-group` 实现、对应 call-site
+  屏幕、B2 manifest/preview/registry/pages 条目、评估文档）；开始前执行 §9.5
+  上游等待 gate；完成后 tick 本批 tasks 并 commit（标题带
+  `🤖jixoai/keel@wedge1⌨️` + trailer `🤖 wedge1`）。
+- [x] B2.1 `field.tsx`: thin adapter `Field`→sg `FormField` (NOT `sg.Field`/
+  `GlassField`), map label/hint/error/required/disabled/children/testID;
+  `orientation="horizontal"` gap migrate/record; `FieldGroup` remains only a
+  no-paint layout wrapper or migrates callers; delete old label/error paint;
+  update 15-file call sites/tests.
+- [x] B2.2 `input.tsx`: thin adapter over sg `Input`; map size
+  `default`/`field`/`lg`→`md` and `sm`→`sm`, forward supported props/testID
+  (`icon`/`trailing` are sg additions, use them instead of treating them as
+  gaps); migrate/drop `height` (44px touch, record delta), `multiline`
+  (→Textarea), `readonly`, `autoFocus`, `submitBehavior`, `focusStyle`; never
+  pass Keel height/style override; update 22-file call sites and `form` tests.
+- [x] B2.3 `textarea.tsx`: DR sg `Textarea`; forward compatible props, delete
+  old field frame; update tests/harness.
+- [x] B2.4 `checkbox.tsx`: thin adapter over sg `Checkbox`/`GlassCheckbox`
+  (label/detail/checked/indeterminate/disabled/onChange); preserve the 9
+  `accessibilityLabel` sites by migrating to the **visible label as the
+  accessible name** (custom a11y names dropped; no wrapper a11y — testID-only
+  no-paint wrapper; upstream `accessibilityLabel` parity request noted), and
+  testIDs (12 sites / 7 files) via the wrapper/`role:checkbox[label]`; map
+  rich `children` via call-site migration; record sg row layout/34px/divider
+  delta; delete old box paint; update 7-file call sites and `form` TUI tests.
+  Upstream #118 (disabled invisible) recorded as blocking residual. Decision
+  table: `s3-b0-form-contract.ts` (Checkbox row).
+- [x] B2.5 `switch.tsx`: thin adapter over sg `Switch`/`GlassSwitch`; map
+  label/detail/checked/onChange/disabled/first; migrate the 9
+  `accessibilityLabel` sites (8 custom; B0-re-audited 9 sites / 6 files) to the
+  **visible label as the accessible name** (custom a11y names dropped; testID-only no-paint wrapper,
+  no wrapper a11y — no duplicate announcement; upstream `accessibilityLabel`
+  parity request noted); label-less product switches (board/automation
+  watcher/schedule, board/sync) gained visible labels from existing i18n and
+  pass `first` (no 46px divider stub; board/sync now one labeled Switch row);
+  drop size/children via call-site migration (2 product `size="sm"` sites);
+  record 34×20 track hit-target delta + upstream #118 disabled label residual;
+  delete old track/thumb paint; update tests. Decision table:
+  `s3-b0-form-contract.ts` (Switch row).
+- [x] B2.6 `radio-group.tsx`: thin adapter composing sg `RadioGroup` + sg
+  `Radio` per option; map value/options/onChange/disabled/orientation→axis;
+  drop optionStyle; testID wrapper; delete old nsh/base render; update 3-file
+  call sites/tests.
+- [x] B2.7 `select.tsx`: thin adapter over sg `Select`; map items/value/
+  onChange/placeholder/disabled/size/width/open/onOpenChange event→bool/
+  a11y(required)/testID/style; map invalid/error where possible; migrate/drop
+  defaultValue/defaultOpen/searchable/ghost/height/triggerLeading/
+  renderItemLeading/placement/align; delete old trigger/popup paint; map
+  invalid-only to sg's edge-only space sentinel (`error=" "`) so the edge
+  paints without any hardcoded English error text (sg Select renders no error
+  text row); update 17-file call sites and TUI/web tests.
+- [x] B2.8 `combobox.tsx`: **moved to WAITING on upstream
+  `jixoai/nsh-solid-glass#115`** (Owner decision: Option 1 upstream waiting,
+  issue opened by Owner — “Combobox: forward controlled query/filterable,
+  free-text commit and a prefix slot (generic form parity)”). The pinned
+  sg-v1.11.1 `Combobox` keeps `items → {value,title,disabled}`, owns filtering
+  (no `query`/`onQueryChange`/`filterable`), has no free-text commit and
+  hardcodes `prefix` to value chips (no prefix/suffix slot), so the Keel
+  adapter cannot express the credential-reference free-text entry or the
+  inline kind slot. `combobox.tsx` stays **frozen unchanged** (current
+  nsh/base implementation + its S2-A `solid-glass-lint-ignore standard-select`
+  opt-out), no dual export, no paint; recorded in
+  `s3-b0-retained-upstream-register.md` §2 and §4 and in `design.md` §4;
+  `scripts/kit-disposition.mjs` `WAITING` carries the issue link. Acceptance
+  after a tagged upstream release: separate pin bump, then migrate
+  `combobox.tsx` to sg `Combobox` with controlled query/free-text/prefix
+  slots (contract in register §2); wording “等上游版本/标签后再接，不 pin 未发布
+  commit”. **Update 2026-12-21 (historical):** upstream accepted #115 — additive
+  pass-throughs implemented on the `sg-v2.0.0` worktree, targeted tag
+  `sg-v2.1.0` (unreleased at that time); B2 ran on the pinned `sg-v1.11.1`
+  and kept `combobox.tsx` frozen. **Current state (2026-12-22):** `sg-v2.1.0`
+  is released and is the pinned tag on main (`6544183a`); `combobox` is a
+  migration candidate (not migrated by the bump or B4), and `combobox.tsx`
+  stays frozen until a separate B2 follow-up. Other 8 B2 components migrated
+  independently.
+- [x] B2.9 `number-input.tsx`: DR sg `NumberInput`; migrate gallery/harness to
+  sg's API (0 product kit call sites verified in B0; record superseding 2A's
+  retained status and dropped legacy props); delete old implementation; update
+  manifest/preview/tests.
+- [x] B2.10 `input-group` evaluation (no implementation change yet): compare
+  Keel form InputGroup contract with sg AI InputGroup (frame padding/gap,
+  input props: it lacks `defaultValue`/`invalid`/`size` and has `disabled`;
+  button sizes, addon alignment, focus/invalid/disabled, controlled/
+  uncontrolled); record recommendation (upstream generic form parity vs
+  Owner-approved Keel business composite), draft issue/PR title/contract/
+  acceptance/tests and session brief; keep current implementation frozen;
+  state “等上游版本/标签后再接，不 pin 未发布 commit”.
+- [x] B2.11 `password-input` dependency: confirm it stays retained/frozen
+  pending the InputGroup decision; record upstream generic candidate and no
+  local restyle/fork; update B3 retained/waiting interface note if needed.
+- [x] B2.12 Update B2 manifest/preview/registry/pages entries; update form
+  harness/tests (`form`, `p1-coverage`, affected TUI/web suites); verify
+  retained input-group tests still pass.
+- [x] B2.13 Upstream wait gate (`sg-v1.11.1` pinned and latest released at B2 time; current pin at B2 review was `sg-v2.1.0` on main `6544183a`; now `sg-v2.2.0` per X.11/X.12):
+  before starting/merging, run
+  `s3-b0-retained-upstream-register.md` §4 for B2's 9 components and the 5
+  retained items on the pinned surface (none of the 5 is covered; v1.11.1 adds
+  none; `toolbar` is published and consumable since v1.8.0; `nav-stack` left
+  the retained list with the `sg-v1.10.1` pin); any component
+  family under active upstream work moves to waiting — no migration against an
+  older pin, no duplicate upstream work, no untagged pin; record “等上游版本/
+  标签后再接，不 pin 未发布 commit”.
+- [x] B2.14 Evidence + review: script-generated before/after per changed file
+  at 390/768/1024/1440 × light/dark (+ TUI), `UNCOVERED=0`,
+  `sourceDirtyAtCapture` recorded; no style overrides; **lint exit gate
+  (adjusted per Owner decision — combobox is waiting/frozen):**
+  `node third_party/nsh-solid-glass/scripts/lint-solid-glass.mjs --root
+  web/src/ui/kit` is clean after `select` migrates (its opt-out comment is
+  removed); `combobox.tsx`'s S2-A opt-out remains masked as the single waiting
+  exception on the pinned sg surface (listed in the gate output/register), and
+  `--root web` shows only the 2 recorded open-intelligent hits (local output:
+  `clean — 83 consumer files` / `clean — 431 consumer files`); evidence
+  recaptured on the final code head with `sourceDirtyAtCapture=[]` and every
+  visual row showing its own differing pair (or truthful exemption), covering
+  login required-stage form, provider-add credential reference composition,
+  settings-general, devices/skills/storage harness states, board
+  sync/automation switch rows and board sheets, and kit-select; upstream
+  **#118** recorded as blocking residual for disabled visuals; independent
+  A/B/C + non-vision fallback PASS (vision model unavailable, fde2e #130),
+  P0/P1 zero on pinned sg apart from #118 upstream residual; all §7 gates; commit/PR open for review (no merge).
+
+## B3. Navigation/layout components (subagent `s3-b3-navigation`)
+
+- [x] B3.0 由子代理 `s3-b3-navigation` 执行：先读本 change 计划；只改 B3 批内
+  文件（下列 6 个组件、它们的测试/harness、对应 call-site 屏幕、B3 manifest/
+  preview/registry/pages 条目、保留项接口核对）；不从 `resizable*` 或旧 shell
+  取文件；开始前执行 §9.5 上游等待 gate；完成后 tick 本批 tasks 并 commit
+  （标题带 `🤖jixoai/keel@wedge1⌨️` + trailer `🤖 wedge1`）。
+- [x] B3.1 `breadcrumb.tsx`: DR sg `Breadcrumb` data API (`items`); migrate
+  compound `BreadcrumbList/Item/Link/Page/Separator/Ellipsis` call sites (2
+  files/file refs) to items; delete old compound exports/paint; update
+  tests/TUI.
+- [x] B3.2 `collapsible.tsx`: DR sg `Collapsible`; migrate `Collapsible` +
+  `CollapsibleTrigger` call sites to open/onOpenChange/title/description/icon/
+  children; delete `CollapsibleTrigger` and old header/panel paint; update the
+  26 product trigger refs / 37 total (**planning snapshot; actual B3 audit: 15 `CollapsibleTrigger` tags across 6 product files + kit harness**) and tests.
+- [x] B3.3 `scroll-area.tsx`: DR sg `ScrollArea` after call-site cleanup;
+  **use the released `Scrollbar`** (pinned `sg-v1.11.1`, `src/sg/kit/layout-parts.tsx`)
+  when evaluating the v1.7.0 vertical-only API; confirm no product horizontal
+  usage (grep/audit); migrate/drop scrollbar/fade/unsupported props; preserve
+  maxHeight/contentStyle/testID; verify height/fill-parent scroll behavior in
+  22-file call sites and web/TUI tests.
+- [x] B3.4 `segmented.tsx`: DR sg `Segmented`/data API; migrate `onSelect`→
+  `onChange`, item count/accessibility label, drop size/height/fullWidth/
+  itemAccessibilityPrefix; delete old tray/indicator paint; update 9-file
+  call sites/tests.
+- [x] B3.5 `tabs.tsx`: DR sg `Tabs`/`Tab` data API; migrate `Tabs`/`Tab`/
+  `TabsContent` (**8 product files**; 133 Tabs/Tab symbols is the planning snapshot; actual call sites migrated) to items +
+  conditional panels; delete `TabsContent` and old indicator/tab paint; update
+  TUI/web tests and gallery entries; the pinned `sg-v1.11.1` (includes v1.7.2)
+  carries the Tabs item/testID behavior; the testIDs are available now.
+- [x] B3.6 `table.tsx`: **evaluate the released `DataTable`/`Tree`** (pinned
+  `sg-v1.11.1`, `src/sg/kit/data.tsx`); spike sg Table vs Keel `columns`/`bare`/
+  table parts and the released DataTable direction. Prefer DR + call-site
+  migration to sg Table/TableHead/TableCell widths/flex, or retain only a
+  documented no-paint business layout wrapper translating `columns` tracks
+  (no `glassCard` paint, no Keel surface override). If DataTable is the future
+  family, record the DataTable direction instead of locking into Table; update
+  `table-layout.test.tsx`, `table-geometry`, `table-columns`, books/board
+  tables; record any unresolvable `bare`/template residual for Owner.
+- [x] B3.7 Retained/waiting interface verification: re-read `design.md` §4
+  against the **5 retained** (`input-group`, `item`, `listbox`,
+  `password-input`, `status`) and **`toolbar` (published/consumable since
+  `sg-v1.8.0`, pinned in `sg-v1.10.1`/`sg-v1.11.1`)**; `nav-stack` left the retained list with the
+  `sg-v1.10.1` pin (candidate, still frozen, not migrated by B3); ensure their
+  interfaces/tests are green, no
+  migration claim, no new styling/variants, no duplicate Toolbar draft; record
+  any drift in the batch PR (do not modify those implementations except a
+  note/test if B0 assigned one).
+- [x] B3.8 Update B3 manifest/preview/registry/pages entries; update
+  `p1-batch3*`, `table-layout`, affected TUI/web suites; ensure no stale
+  compound refs; `toolbar-followup` remains green — toolbar's overflow
+  dependency is migrated by B4, and B3 does not change that implementation.
+- [x] B3.9 Upstream wait gate (`sg-v1.11.1` pinned and latest released):
+  before starting/merging, run
+  `s3-b0-retained-upstream-register.md` §4 for B3's 6 components.
+  DataTable/Scrollbar intersections with `table`/`scroll-area` and
+  Tabs/CardTitle/CardDescription testIDs are **released on the pinned
+  `sg-v1.11.1`** (v1.8.0/v1.7.2; v1.11.1 adds no change to them); B3 evaluates the tagged surface. Any family
+  under active upstream work moves to waiting — no migration against an older
+  pin, no duplicate upstream work, no untagged pin; record “等上游版本/标签后
+  再接，不 pin 未发布 commit”.
+- [x] B3.10 Evidence + review: script-generated before/after per changed file
+  at 390/768/1024/1440 × light/dark (+ TUI), `UNCOVERED=0`,
+  `sourceDirtyAtCapture` recorded; no style overrides; independent A/B/C +
+  **non-vision fallback PASS (vision model disabled, fde2e #130)**, P0/P1
+  zero; all §7 gates; commit/PR open for review (no merge).
+- B3 follow-up (fixed in the post-merge P2 cleanup #575):
+  `scripts/s3-evidence-template.mjs --check --report` no longer writes the
+  reduced report.
+
+## B4. Overlay components (subagent `s3-b4-overlays`)
+
+- [x] B4.0 由子代理 `s3-b4-overlays` 执行：先读本 change 计划；只改 B4 批内文件
+  （下列 7 个组件、它们的测试/harness、对应 call-site 屏幕、B4 manifest/
+  preview/registry/pages 条目，以及 **`toolbar.tsx` 仅 overflow-menu block**
+  的 DropdownMenu 依赖迁移）；B4 **可先于 B3 merge**，但其 settings 调用点
+  受 S2-B 门控；开始前执行 §9.5/§9.6 上游等待 gate；完成后 tick 本批 tasks 并
+  commit（标题带 `🤖jixoai/keel@wedge1⌨️` + trailer `🤖 wedge1`）。
+- [x] B4.1 `dialog.tsx`: thin adapter over sg `Dialog`; map size default→md,
+  onOpenChange event→boolean, title/description/footer/maxHeight/testID; no
+  product nav/fill usage found → migrate/drop `nav/navWidth/fill/showClose` (record gaps);
+  `closeOnEscape`/`closeOnBackdropPress` have no sg prop, so the one guard
+  caller (provider-add busy flow) uses the adapter's `closeGuard` (refused
+  close re-opens the controlled sg layer; see design §3.2); **a11y:** sg uses `title`
+  as the accessible name and has no `accessibilityLabel` prop — preserve the
+  **3 custom a11y call sites** (command-palette.tsx:336, model-picker.tsx:496,
+  surfaces/mcp-app/view.tsx:786; B0 re-audit; planning snapshot 2) via
+  title/description migration, a safe no-paint wrapper, or explicit Owner
+  residual; **spike** `command-palette` (the one titleless Dialog, 1 of 37
+  Dialog tags / 15 files) vs sg Dialog header/close (accept sg native or
+  record Owner residual; no Keel modal paint); update 15-file call sites/
+  tests.
+- [x] B4.2 `alert-dialog.tsx`: thin adapter over sg `AlertDialog`/
+  `ConfirmDialog`; map `destructive`→`tone="destructive"`, size→DialogSize,
+  confirm/cancel labels/onConfirm/onCancel and `testID-*` parts; record close
+  flag gaps; delete old dialog/card paint; update 15-file call sites/tests.
+- [x] B4.3 `sheet.tsx`: thin adapter over sg `Sheet`; map side/title/
+  description/footer/width/fullscreen/testID and event→boolean; migrate/drop
+  close flags/showClose; **use the released `Drawer` (Sheet right-edge
+  composition, pinned `sg-v1.11.1`, `src/sg/kit/layout-parts.tsx`)** — keep
+  Sheet migration, evaluate `Drawer` only where it replaces a Keel use case,
+  do not duplicate it; delete old sheet/backdrop paint; update 15-file call
+  sites/tests.
+- [x] B4.4 `dropdown-menu.tsx`: thin adapter over sg `DropdownMenu` + exported
+  `MenuItem`/`MenuSeparator`; pass `MenuAction[]`/children; map
+  `DropdownMenuItem` (`danger`→`destructive`, checked/shortcut/disabled)/label
+  and preserve item `testID`/a11y. **Migrate toolbar's overflow dependency in
+  the same PR (contract: design §3.1):** edit only `toolbar.tsx`'s
+  overflow-menu block and apply these replacements:
+  - heading/group label: non-interactive `Text` inside sg `DropdownMenu`
+    children using sg `text.muted()`/`text.faint()` text roles plus explicit
+    literal `fontSize`/`fontWeight` (e.g. 11/600) in that Text; never a
+    `MenuItem`; do not use Keel `typeScale`/`weight`; same for every folded
+    section heading; no old `DropdownMenuLabel` visual API. Allowed no-paint
+    exception: owner B4, upstream request for `MenuSectionHeading`, replace
+    when that primitive ships;
+  - `margin`: **removed** (no prop/export); map per call site to sg
+    `DropdownMenu.offset`/`popupStyle` or trigger-wrapper spacing;
+    `ToolbarOverflow` keeps `offset={sideOffset ?? 6}` and does not pass the
+    old `margin`;
+  - menu-level `accessibilityLabel`: no sg prop → keep on trigger/IconButton
+    and item labels; product-level need = accepted residual/upstream request,
+    non-blocking B4; do not claim "preserve all";
+  - `onOpenChange.reason`: **accepted residual** (the boolean maps
+    `false`→`"cancel"`, `true`→`"triggerPress"` in the toolbar block only;
+    escape/outside/selection cannot be recovered); every other call site drops
+    `reason`; the mapping lives only in B4's toolbar block, deleted when callers
+    use the boolean API or toolbar consumes the published Toolbar family
+    (pinned `sg-v1.11.1`).
+  Delete the legacy `DropdownMenu`/`DropdownMenuLabel`/`DropdownMenuSeparator`
+  exports (no dual export/compatibility exception). Update 5-file call sites,
+  `toolbar-followup` and tests.
+- [x] B4.5 `context-menu.tsx`: thin adapter over sg `ContextMenu`; map
+  `menu`→children/`items`, event→boolean; sg has **no `disabled`/
+  `accessibilityLabel`**, so handle `disabled` in the adapter or migrate and
+  preserve the **6 custom a11y call sites** (B0 re-audit; 6 tags / 2 files;
+  planning snapshot 2) via no-paint wrapper/selector or explicit Owner
+  residual; `ContextMenuItem` testID/a11y forwarded (9 items with testID today);
+  delete old popup paint; update 2-file call sites/tests.
+- [x] B4.6 `command.tsx`: thin adapter/spike over sg `Command`; map items→
+  `CommandAction[]`, query/onQueryChange, `onSelect(id)`→item, placeholder/
+  a11y/footer/testID; evaluate/document gaps (`autoFocus`, `loading`,
+  `searchSuffix`, `maxHeight`, JSX `empty`, `header`, `searchable/filterable`,
+  `onCancel`, `onHighlightChange`) in `command-palette`; migrate to sg native
+  contract or record Owner residual (no style injection/local palette fork);
+  update tests/gallery. **Resolved by the pinned sg-v1.11.1 (upstream
+  nsh-solid-glass#100 closed) and consumed here:** `Command.onCancel` (Escape
+  with an empty query closes the palette), `autoFocus` (the field takes the
+  keys on open), `loading` (busy list, empty state hidden) and `searchSuffix`
+  (catalog spinner) are forwarded by the adapter and wired in
+  `command-palette`. The JSX `empty` slot remains sg's localized `emptyText`;
+  `header`/`searchable`/`filterable` stay sg-side. No local fork or style
+  injection.
+- [x] B4.7 `tooltip.tsx`: thin adapter over sg `Tooltip`; map label→content,
+  event→boolean, forward placement/align/delay/offset/disabled/a11y/testID;
+  migrate `TooltipText`; delete old bubble paint; update 5-file call sites/
+  tests.
+- [x] B4.8 Update B4 manifest/preview/registry/pages entries; update overlay
+  harness/tests (`overlay`, `p1-*`, `command-palette`, `toolbar-followup`,
+  TUI/web/affected screens); no stale compound refs; toolbar's overflow menu
+  uses the new API and no legacy DropdownMenu export remains.
+- [x] B4.9 Upstream wait gate (`sg-v2.1.0` pinned and latest released; B4
+  rebased onto main `6544183a`): before starting/merging, run
+  `s3-b0-retained-upstream-register.md` §4 for B4's 7 components; the
+  released `Drawer` (Sheet composition, `sg-v1.8.0` onward, pinned in
+  `sg-v2.1.0`)
+  is not a new Sheet/overlay contract — do not duplicate it. Upstream
+  `#111` (Dialog/Sheet children constructed twice) is fixed and shipped in
+  `sg-v2.1.0` (#114), so the B4 rebase drops the blocker and pins single
+  construction. Any family under active upstream work moves to waiting — no
+  migration against an older pin, no duplicate upstream work, no untagged pin;
+  record “等上游版本/标签后再接，不 pin 未发布 commit”.
+- [x] B4.10a Evidence: script-generated before/after per changed file at
+  390/768/1024/1440 × light/dark (+ TUI), `UNCOVERED=0`,
+  `sourceDirtyAtCapture=[]`, no style overrides; all §7 gates; commit/PR open
+  for review (no merge).
+- [x] B4.10b Independent A/B/C + fresh vision review rounds executed; B4's own
+  code P0/P1 zero (previous findings fixed and re-verified); recorded review
+  was non-vision fallback — vision model unavailable, fde2e #130.
+- [x] B4.10c Final "P0/P1 zero on the pinned sg" gate — **closed on the
+  `sg-v2.1.0` pin** (main `6544183a`; upstream `#111/#114` shipped the
+  single-construction `computed()` body/footer memos): B4 rebased onto that
+  pin, dropped the `#111` blocker wording, and re-verified the affected call
+  sites. Pinned by `overlay.test.tsx` (kit harness Dialog/Sheet mount counters
+  construct once per open: 1, then 2 on reopen, never 4) and
+  `sandbox-grants.tui.test.tsx` (`bot-sheet`: the real Bot grant Sheet's
+  `BotSandboxesPanel` reads the Bot list and device list once per open:
+  `bot=1 device=1`, `bot=2 device=2` on reopen). Also migrated the kit
+  `harness-overlay.tsx` Breadcrumb to the B3 `items` API (`label:首页` press) so
+  B4 no longer imports the deleted B3 compound parts. Evidence regenerated on
+  `6544183a`; `UNCOVERED=0`, `sourceDirtyAtCapture=[]`. B4's own P0/P1 are
+  zero and there is no remaining P1-class upstream residual on the pinned sg.
+
+## Cross-batch / follow-up (unchecked; future work)
+
+- [ ] X.1 Merge protocol verified: B0 → B1 → B4 → B2 → B3 recommended (B4 may
+  precede B3; B3 waits for S2-C) and serialized for registry-touching PRs;
+  each PR rebased and regenerated; no two registry-touching PRs merged
+  concurrently; shared screens follow B0 block-level ownership + merge
+  coordinator (no batch rewrites another's block; B4's bounded toolbar
+  overflow-menu migration is the documented exception).
+- [ ] X.2 S2 coordination: S2-A PR #547 merged (`f41775ca`) before B1/B4
+  screen work starts; all settings blocks (B1/B2/B4) wait for S2-B, B3
+  workspace/work-navigation edits wait for S2-C; preview/gallery regenerations
+  after/reconciled with S2-D; no S2/S4 shell/resizable files touched in S3
+  batches.
+- [ ] X.3 Retained/waiting and S2 upstream items: after Owner confirmation,
+  subagent may open the §9 issues/PRs or send the `#NSH-Solid-Glass` briefing
+  (current briefing in `s3-b0-retained-upstream-register.md` §3); Keel waits
+  for upstream version/tag before integrating; **never pin an untagged
+  commit**; if upstream declines, record Owner decision before changing Keel.
+  `toolbar` was published in `sg-v1.8.0` and is **pinned in `sg-v1.10.1`/`sg-v1.11.1`/`sg-v2.1.0`**
+  (consumable; no duplicate draft); the **5 retained items** (`input-group`,
+  `item`, `listbox`, `password-input`, `status`) remain retained on the pinned
+  `sg-v2.1.0` (no matching exports; v2.1.0 adds none); `nav-stack` left the retained list with the
+  `sg-v1.10.1` pin bump (`NavStack`/`NavPage`/`createNavStack` exported, no
+  `PageHeader`); DataTable/Scrollbar/Drawer are available on the pinned
+  surface. Ask upstream about the 5 remaining retained items; do not
+  assume coverage or pin an untagged commit.
+- [ ] X.4 `web/src/open-intelligent/**` follow-up: decide separately whether
+  to re-vendor `open-intelligent-nsh` against sg or replace with sg; not part
+  of S3; do not fold into the 32/6+1 inventory.
+- [ ] X.5 S4 follow-up: delete remaining unused `tokens.ts`/`styles.tsx`/
+  layout preview legacy only after S2/S3; update base specs (`ui-kit`,
+  `component-sizing`, `ui-alignment`, `ui-craft`, `localization`,
+  `web-test-baseline`) in each batch PR that changes their contracts.
+- [x] X.6 `sg-v1.8.1` dependency bump (separate PR `chore/sg-v1.8.1`, post
+  S2-A `f41775ca`; not this planning change): pinned the released commit
+  **`312ad02599cc486fdbc4d2ead32b1a26c0c2de0b`** (annotated tag `sg-v1.8.1`,
+  object `5ff83383…`, verified via `git ls-remote`; never untagged main). The
+  release includes **v1.7.2** (left-nav scroll, brand/search overlay header,
+  sidebarBlur top ramp; v1.7.1 fixes: #79 reactive Badge/Dot/Button
+  appearance, #78 Badge info tone + NativeShell collapseSidebar label +
+  Tabs/CardTitle/CardDescription testIDs, #76 icons), **v1.8.0** Batch 1
+  families (`Calendar`/`DatePicker`/`TimeField`, color picker family,
+  `EmojiPicker`, `Carousel`, `DataTable`/`Tree`/`Scrollbar`, `Toolbar`/
+  `ToolbarGroup`/`ToolbarSeparator`/`MenuBar`/`MenuButton`/`Submenu`,
+  `AspectRatio`, `Drawer`) and **v1.8.1** (demo-only; `src/sg/**` only
+  `version.ts`). NOTICE/smoke `SG_VERSION=1.8.1` + representative family
+  assertions, README/design pin text, `nativeGlass={false}` for the opaque
+  window, web/kit gates + `theme-stock-equivalence` (theme unchanged, sha256
+  `3b0eb72b…`) were run in that PR; **post-bump NativeShell visual evidence**
+  is `openspec/changes/keel-s2-sg-shell/evidence/2026-12-20-sg-v1.8.1/`.
+  S3 batches may rely on the v1.7.2/v1.8.0 testIDs and families now.
+- [x] X.7 `sg-v1.8.0` / PR #81 follow-up: PR #81 merged and **`sg-v1.8.1` is
+  pinned** (see X.6), superseding the earlier “wait until PR #81 merges” text.
+  `toolbar` is published/consumable (`Toolbar`/`ToolbarGroup`/
+  `ToolbarSeparator` + `MenuBar`/`MenuButton`/`Submenu`), and `DataTable`/
+  `Tree`/`Scrollbar`/`Drawer` are available for B3/B4 evaluation; the 6
+  retained items remain retained on the pinned surface (no matching exports in
+  v1.8.1). No duplicate local family; any further upstream family still waits
+  for a tag before pin.
+- [x] X.8 `sg-v1.10.0`/`sg-v1.10.1` dependency bump (separate PR
+  `feat/sg-v1.10.0-bump`, NOT in B0): pinned the released tag `sg-v1.10.1`
+  (annotated tag `a2c4f8e8…` → commit
+  `825d6e928934f9496af0bc0b786034c8a40939cf`, patch on `sg-v1.10.0`
+  `c22f7d11…` → `5b017d8d…`, published 2026-12-20T20:32:55Z, 3 assets) — v1.10.0
+  additive (`Editor`/`RichEditor`/`TextView`, `SplitView`/`DockArea`/`NavStack`/
+  `NavPage`/`createNavStack`/`TitleBar`, Accordion parts, `Menu`, Input/Textarea
+  host-prop fixes, `DataTable` sort opacity fix, v1.9.0 Windows 11 Mica
+  NativeShell path) + v1.10.1 contrast/platform-layout follow-ups (Link opacity,
+  selected/checked accents, focus-line edges, DataTable/Editor brand marks,
+  AppShell defaultCollapsed/onCollapsedChange, sidebarBlurMode dock/phone ramps,
+  side safe areas, demo Layout 840pt threshold); theme/nsh unchanged.
+  NOTICE/README/design/smoke `SG_VERSION=1.10.1` + Batch 2 family assertions;
+  no product component migrated; compatibility/visual-risk inventory in
+  `design.md` §9.7; the post-bump visual smoke is
+  `openspec/changes/keel-sg-component-migration/evidence/2026-12-21-sg-v1.10.1/`
+  (390/768/1024/1440 × light/dark; Windows Mica unverified; parity asserted per
+  pair). With the bump `nav-stack` left the `scripts/kit-disposition.mjs`
+  `RETAINED` registry (now `migrating`; `PageHeader` stays Keel-owned no-paint
+  wrapper or residual), leaving **5 retained** (`input-group`, `item`,
+  `listbox`, `password-input`, `status`). Not part of B1–B4.
+- [x] X.9 `sg-v1.11.0`/`sg-v1.11.1` dependency bump (separate PR
+  `feat/sg-v1.11.0-bump`): first pinned the released tag `sg-v1.11.0`
+  (annotated tag `c6fd2ed5…` → commit `a12dd900…`), then retargeted before
+  merge to its patch `sg-v1.11.1` (annotated tag `f204efcb…` → commit
+  `fa024ff69518d48e874895f877ec5c42d827245e`; GitHub release published
+  2026-12-21T05:30:39Z, 3 assets; upstream issue #100 closed/accepted) —
+  v1.11.0 additive: i18n scanner hardening (#32), `PageStack` outgoing-clone
+  scroll anchor (`PageStackProps.scrollY` fed by all three shells; exported
+  `cloneTop`/`settleSelection`, #33), `Command` props `onCancel`/`autoFocus`/
+  `loading`/`searchPrefix`/`searchSuffix` (#100), Preview `Command` dialog
+  variant, Overview/Kit/zh demo polish; v1.11.1 patch: i18n scanner edge
+  hardening (`scripts/check-i18n.mjs`), demo `IconButton` replacements,
+  docs/Kit evidence, `src/sg/**` only `version.ts`; no breaking change; theme
+  sha unchanged; nsh 0.10.1 unchanged. NOTICE/README/design/smoke `SG_VERSION=
+  1.11.1` + `cloneTop`/`settleSelection` assertions; `scripts/kit-disposition.mjs`
+  pin wording -> `sg-v1.11.1`; 5 retained unchanged; no product component
+  migrated. Compatibility/visual-risk inventory: `design.md` §9.8; visual
+  smoke: `openspec/changes/keel-sg-component-migration/evidence/2026-12-21-sg-v1.11.1/`.
+  B4 follow-up (not in this bump): PR #561's recorded `Command` residual
+  (Escape with an empty query, `autoFocus`, `loading`, `searchSuffix`) and
+  overlay single-construction blocker (#111/#114) are shipped in `sg-v2.1.0`
+  (pinned by X.10); B4 PR #561 can rebase on the new pin.
+
+- [x] X.10 `sg-v2.1.0` dependency bump (separate PR `chore/sg-v2.1.0-bump`,
+  2026-12-22): pinned the released tag `sg-v2.1.0` (annotated tag object
+  `0bf89120460c623131703974059213f8b465a3c7` → commit
+  `a5e55c8de29d9b78e6f7f03eb5c353fa698156ce`; GitHub release published
+  2026-12-22T08:23:53Z with 3 assets; upstream main same commit) from
+  `sg-v1.11.1` (`fa024ff6…`). Upstream 27 commits / 137 files, no `D` rows:
+  **breaking** v2.0.0 shell unification (shared `shell-core.tsx`;
+  `contentMode: "padded"|"fill"` replacing `fullBleed`/`scroll`;
+  `sg-shell-fullbleed`→`sg-shell-fill`; `showStatusDock`→`showStatusBar`;
+  `NativeShell.statusBar`→`statusLeft`/`statusRight`; edge-ramp clipping
+  #112; scroll gutter #113) + v2.1.0 additive (Windows frameless caption
+  buttons #126 + `appWindowControls`/`WINDOW_CAPTION_*`;
+  `ShellLabels` caption keys; HUD primitives #104–#108/#123 + `hudSurface`/
+  `hudBackdrop`/`hudWindow`/`HUD_BLUR` + theme tokens `signal*`/`hud-fill`/
+  `hud-edge`; overlay single-construction children #111/#114; visible disabled
+  states #118/#120/#124 + `GlassSwitch.accessibilityLabel`; Combobox parity
+  #119; SmallWindow design #121). Keel call-site adjustments: AppShell
+  `contentMode="fullBleed"`→`"fill"` in KitGallery/ComponentsPreview + tests/
+  `gen-registry.mjs` `sg-shell-fullbleed`→`sg-shell-fill`; `ShellLabels`
+  caption keys in `app-chrome.tsx`/locales/`KIT_SHELL_LABELS`;
+  `web/theme.solid-glass.json` refreshed to stock v2.1.0 (`theme-stock-
+  equivalence` passes). Product `NativeShell` stays `contentMode="fill"`;
+  no `statusBar`/removed props used; other shell harnesses unchanged.
+  `combobox` moved WAITING→migration candidate (#115 shipped) but NOT
+  migrated; 5 retained unchanged; disposition consumed=32/migrating=9/
+  retained=5/waiting=1. NOTICE/PRODUCT-DESIGN/README/design/smoke
+  `SG_VERSION=2.1.0` + v2.1.0-only assertions (HUD exports, caption helpers,
+  `GlassSwitch accessibilityLabel`). Compatibility inventory `design.md`
+  §9.9; visual smoke
+  `openspec/changes/keel-sg-component-migration/evidence/2026-12-22-sg-v2.1.0/`.
+  B4 #561 unblocked (upstream #111 residual now shipped) for rebase.
+- [x] X.11 `sg-v2.1.1` dependency bump (separate PR `chore/sg-v2.1.1-bump`,
+  2026-12-23, batch-bump on merged B4 #561 / main `889b6321`): pinned the
+  released patch tag `sg-v2.1.1` (annotated tag object
+  `fe25713bd8d9ec61f18f18fa7051282521f6d361` → commit
+  `44deada93e88096a3183708f6f9c1eef051b2448`; GitHub release `Solid Glass v2.1.1`
+  published 2026-12-22T14:07:25Z with 3 assets) from `sg-v2.1.0` (`a5e55c8d…`).
+  Upstream 6 commits / 56 files, no `D` rows: RingMeter direction-B HUD
+  primitive (#109/#128: `RingMeter`, `ringMeterTicks`, `RING_METER_TICKS` 60,
+  `RING_METER_SIZES` [96,196], `RING_METER_MARK_ALPHA` 1, Preview hud entry)
+  + Windows framed Mica demo window fix (#129/#130: demo App `<Window
+  transparent={false} backdrop="window">` on Windows, `windowBackdrop="window"`
+  on the three demo wrappers, `nsh.json` `capabilities.windows`/
+  `capabilities.application` + `application.quitMode: "lastWindowClosed"`).
+  Theme sha unchanged (`75ee5453…`); nsh 0.10.1 unchanged; no breaking API; no
+  new retained export; `windowBackdrop` optional prop already existed in
+  v2.1.0 and Keel does not pass it; Keel `web/nsh.json` window config
+  (hidden titleBar 44 + controls system) unchanged. Version refs ->
+  `sg-v2.1.1`: NOTICE, PRODUCT-DESIGN, README, smoke `SG_VERSION=2.1.1` +
+  v2.1.1-only RingMeter assertions, `scripts/kit-disposition.mjs` pin wording.
+  Compatibility inventory `design.md` §9.9.1. No product component migrated;
+  no new evidence dir (patch, no visual change); retained stays 5;
+  disposition partition unchanged. Not merged; independent review follows.
+- [x] X.12 `sg-v2.2.0` dependency bump (separate PR `chore/sg-v2.2.0-bump`,
+  2026-12-23, additive minor on main `5a528eef` / merged B4 #561): pinned the
+  released tag `sg-v2.2.0` (annotated tag object
+  `8aab89aa137ffd1789b74cc0176bdafb0c1d79e6`, `git cat-file -t` = tag →
+  commit `731782b05e6abdec38ca6fd8d95dec727470655e`; GitHub release `Solid
+  Glass v2.2.0` published 2026-12-23T00:00:31Z with 3 assets) from
+  `sg-v2.1.1` (`44deada9…`); upstream `main` is the same commit (0 post-tag
+  commits). Upstream 8 commits / 74 files (+5309/−285), no `D` rows:
+  `SmallWindow` layout (#133, PR `7881629`: `SmallWindow`,
+  `smallWindowTier`/`Material`/`Wash`/`Tint`/`Window`/`Band`/`Label`,
+  `SMALL_WINDOW_TOP_BAND` 44/`BOTTOM_BAND` 64/`FACE_INSET` 4,
+  `DEFAULT_SMALL_WINDOW_LABELS`, surface recipes) + consumer components
+  (issue #135 / PR #136, `kit/consumer.tsx`: `Item`/`ItemGroup`/`ItemSeparator`,
+  `Listbox`, `Status`, `PasswordInput`, `PageHeader`; `InputGroup`
+  `orientation: "stacked"|"inline"`; `MenuSectionHeading`). Theme sha
+  unchanged (`75ee5453…`, blob `ec6f7d3a…`); nsh 0.10.1 unchanged; no breaking
+  API, no removed/renamed export (only `SG_VERSION` value); no Keel-used
+  symbol missing. Version refs -> `sg-v2.2.0`: NOTICE, PRODUCT-DESIGN, README,
+  smoke `SG_VERSION=2.2.0` + v2.2.0-only export/constant/smallWindowTier
+  assertions, `scripts/kit-disposition.mjs` pin wording + retained rationale
+  (now available upstream), kit comment current-pin wording, OpenSpec
+  current-pin text; compatibility inventory `design.md` §9.9.2. The 5 retained
+  components are AVAILABLE upstream but NOT migrated here (disposition
+  partition unchanged consumed=40/migrating=2/retained=5/waiting=0); no new
+  evidence dir (theme unchanged, no product visual change). Not merged;
+  independent review follows.
+
+- [x] X.13 `sg-v2.3.0` + nsh 0.11.0 dependency bump (separate PR
+  `chore/sg-v2.3.0-bump`, 2026-12-23, on `origin/main` `fa8cca5db`): pinned the
+  released tag `sg-v2.3.0` (annotated tag object
+  `053c229876fcda17df902060a3dae86a2f458d42`, `git cat-file -t` = tag → commit
+  `eaa9a6746e241d6dd32e055e3b82da3f87d625b0`; GitHub release `Solid Glass
+  v2.3.0` published 2026-12-23T13:29:33Z with 3 assets) from `sg-v2.2.0`
+  (`731782b0…`); upstream `main` is the same commit (0 post-tag commits).
+  Upstream 17 commits / 116 files (+4577/−331), no `D` rows: runtime pin nsh
+  0.11.0 (`02c8f4f`, nsh-extra 0.11.0 checksum `sha256-be71f8d9…`),
+  `GradientText` + `gradientTextStyle` (`kit/base.tsx`; tones brand/signal/
+  foreground/shimmer), `TurnStatus`/`Reasoning` shimmer, native TitleBar
+  height snapshot (issue #141 / PR #144), Batch 3 a11y/state-matrix tests;
+  catalog 271 components / 35 modules / 133 Preview / 523 tests in 58 files.
+  Theme sha unchanged (`75ee5453…`); no breaking/renamed export (only
+  `SG_VERSION` value); Keel call sites unchanged; `web/nsh.json`,
+  `web/kit/nsh.json`, both `nsh.lock` files, CI/release `setup-nsh` v0.11.0
+  + assertions + cache keys + `NSH_VERSION`, packaging gates and `web/README`
+  / `docs/WEBUI.md` nsh current-pin text updated. Version refs -> `sg-v2.3.0`:
+  NOTICE, PRODUCT-DESIGN, README, smoke `SG_VERSION=2.3.0` + `GradientText`/
+  `gradientTextStyle`/shimmer assertions, `scripts/kit-disposition.mjs` pin
+  wording, kit comment current-pin wording, OpenSpec current-pin text;
+  compatibility inventory `design.md` §9.9.3. No component migrated; no new
+  evidence dir (theme unchanged). `native-header.test.tsx` (`--target macos`)
+  is green at this pin (1/1, 13.2 s) — #603's upstream blocker is resolved
+  (issue stays open for MainAgent record; PR cites `Refs #603`). Not merged;
+  independent review follows.
+
+- [x] X.14 `sg-v2.4.0` dependency bump (separate PR `chore/sg-v2.4.0-bump`,
+  2026-12-24, on `origin/main` `8d1056988`): pinned the released tag
+  `sg-v2.4.0` (annotated tag object
+  `772aa15de71cadc842c08b94f61c7decb0d02ea8`, `git cat-file -t` = tag → commit
+  `ea1dc514e63bfaac99f35026b5d2cea13dcdcd72`; GitHub release `Solid Glass
+  v2.4.0 — AI Chat View public module + Preview entry` published
+  2026-12-23T23:25:37Z with 3 assets) from `sg-v2.3.0` (`eaa9a674…`); upstream
+  `main` is the same commit (0 post-tag commits). Upstream 22 commits / 65
+  files (+9845/−333), no `D` rows; runtime pin nsh 0.11.0 (`02c8f4f`)
+  unchanged: 36th public module `src/sg/views/ai-chat/` barrel-exported
+  `AIChatView`/`AIChatProvider`/`useAIChat`/`createAIChat`/
+  `DEFAULT_AI_CHAT_LABELS`/`resolveAIChatLabels` + public types, Preview entry
+  `ai`/`AIChatView`, AI-elements consumer asks (`Suggestion` rows +
+  per-item `description`/`testID`, `AttachmentMedia` image `children`,
+  `MessageHeader`/`MessageFooter` `testID`), NativeShell + UnifiedShell lazy
+  bar-frame styles (#141 follow-ups), AI a11y follow-up (#33); catalog 273
+  components / 36 modules / 134 Preview / 583 tests in 62 files; contract gate
+  248 self-checks. Theme sha unchanged (`75ee5453…`); lint script unchanged;
+  no breaking/renamed export (only `SG_VERSION` value); `floatingCanvas`
+  unchanged across the delta; Keel call sites unchanged; `web/nsh.json`,
+  `web/kit/nsh.json`, both `nsh.lock` files, CI/release and app version 0.33.0
+  untouched. Version refs -> `sg-v2.4.0`: NOTICE, PRODUCT-DESIGN, README,
+  smoke `SG_VERSION=2.4.0` + `AIChatView`/provider/hook/factory/labels
+  assertions, `scripts/kit-disposition.mjs` pin wording, kit comment
+  current-pin wording, OpenSpec current-pin text; compatibility inventory
+  `design.md` §9.9.4. No component migrated; no new evidence dir (theme
+  unchanged). Held for the v0.33.0 release: merge after PR #620 is released.
+  Not merged; independent review follows.
+
+- [x] X.15 `sg-v2.4.1` dependency bump (separate PR `chore/sg-v2.4.1-bump`,
+  2026-12-24, on `origin/main` `f29168067`): pinned the released tag
+  `sg-v2.4.1` (annotated tag object
+  `c7b50fd3501798681fab14849ac1f180a8ae9bb8`, `git cat-file -t` = tag → commit
+  `aa85fcdb0c7fccd965fd637b6813daf62c6aa3d8`; GitHub release `Solid Glass
+  v2.4.1 — AI Chat View default attachment thumbnails` published
+  2026-12-24T02:28:22Z with 3 assets) from `sg-v2.4.0` (`ea1dc514…`); upstream
+  `main` is the same commit (0 post-tag commits). Upstream 4 commits / 27
+  files (+619/−87), no `D` rows; runtime pin nsh 0.11.0 (`02c8f4f`) unchanged:
+  AI Chat View default attachment thumbnails (`AIChatAttachmentCard` renders
+  `thumbnailUri` / image-mime `uri` through kit `AttachmentMedia variant="image"`
+  + nsh `Image`, cover 28pt, uploading spinner precedence, missing
+  URI/`onError` icon fallback, `renderAttachment` still overrides;
+  `attachmentThumbnailSource` module-only helper, no barrel change); Preview
+  default variant now shows a thumbnail attachment; upstream OpenSpec archived
+  `feat-sg-ai-chat-attachment-thumbnails`. Catalog 273 components / 36 modules
+  / 134 Preview / 585 tests in 62 files; contract gate 262 self-checks. Theme
+  sha unchanged (`75ee5453…`); lint script unchanged; `src/sg/index.ts`
+  unchanged; no breaking/renamed export (only `SG_VERSION` value);
+  `floatingCanvas` unchanged across the delta; Keel has no `AIChatView` call
+  site yet (upstream-only change) — no Keel product changes; `web/nsh.json`,
+  `web/kit/nsh.json`, both `nsh.lock` files, CI/release and app version 0.33.0
+  untouched. Version refs -> `sg-v2.4.1`: NOTICE, PRODUCT-DESIGN, README,
+  smoke `SG_VERSION=2.4.1` + `sgVersion=2.4.1` (existing AIChatView assertions
+  kept; no barrel assertion for the module-only helper),
+  `scripts/kit-disposition.mjs` pin wording, kit comment current-pin wording,
+  OpenSpec current-pin text; compatibility inventory `design.md` §9.9.5. No
+  component migrated; no new evidence dir (theme unchanged). Not merged;
+  independent review follows.
+
+- [x] X.16 `sg-v2.4.2` dependency bump (separate PR `chore/sg-v2.4.2-bump`,
+  2026-12-24, on `origin/main` `bccd2aff3`): pinned the released tag
+  `sg-v2.4.2` (annotated tag object
+  `51996799218d59f204d7c6aa2a4de21b91c6a5c2`, `git cat-file -t` = tag → commit
+  `8a4b6b5f656f1f7121ad5060454b34cdaa5ef54d`; GitHub release `Solid Glass
+  v2.4.2 — IME composition gating for composers` published
+  2026-12-24T08:36:12Z with 3 assets: `nsh-solid-glass-web.zip` 18377224
+  sha256 `278778b14869cdc0da965b4340e40093b0c80cb9bae6c2fe9b05dbf292f1a1d9`,
+  `nsh-solid-glass-macos-arm64.zip` 20418207 sha256
+  `51f5d511534c82a4b3a1009ef5e9284338cf81fbcada9ae5cd13d5f824cb417f`,
+  `SHA256SUMS.txt` 188 sha256
+  `d4a983270f0a9c42f16a719b25e3eaad189cb4af8603985c7d7be2d28599c770`) from
+  `sg-v2.4.1` (`aa85fcdb…`); upstream `main` is the same commit (0 post-tag
+  commits). Upstream 7 commits / 33 files (+795/−96), 1 `D` row (9 `A` +
+  22 `M` + 1 `R100` + 1 `D`); runtime pin nsh 0.11.0 (`02c8f4f`) unchanged:
+  IME/CJK composition gating for composers — internal `compositionGate()`
+  (`src/sg/kit/composition.ts`, not barrel-exported); `Composer` and
+  `PromptInput` refuse submit while composing or in the turn a composition
+  ends (one-macrotask hold); additive `onCompositionChange?: (composing:
+  boolean) => void` on `ComposerProps`/`PromptInputProps` plus forwarding on
+  `InputGroupInput`/`InputGroupTextarea`; `AIChatView` default composer
+  inherits the gate; tests `composer-ime.test.tsx` (3) + `ai-chat/ime.test.tsx`
+  (1). Catalog 273 components / 36 modules / 134 Preview / 589 tests in 64
+  files; contract gate 282 self-checks (rule (k), 20 IME cases). Theme sha
+  unchanged (`75ee5453…`); lint script unchanged; `src/sg/index.ts` unchanged;
+  no breaking/renamed export (only `SG_VERSION` value plus additive
+  `onCompositionChange`); `floatingCanvas` unchanged across the delta; Keel has
+  no `Composer`/`PromptInput`/`AIChatView` call site yet (upstream-only
+  change) — no Keel product changes; `web/nsh.json`, `web/kit/nsh.json`, both
+  `nsh.lock` files, CI/release and app version 0.33.0 untouched. Version refs
+  -> `sg-v2.4.2`: NOTICE, PRODUCT-DESIGN, README, smoke `SG_VERSION=2.4.2` +
+  `sgVersion=2.4.2` (existing AIChatView assertions kept; no barrel assertion
+  for module-only `compositionGate`), `scripts/kit-disposition.mjs` pin
+  wording, kit comment current-pin wording, OpenSpec current-pin text;
+  compatibility inventory `design.md` §9.9.6. No component migrated; no new
+  evidence dir (theme unchanged). Not merged; independent review follows.
+
+- [x] X.17 `sg-v2.9.1` 7-tag dependency bump (separate PR `chore/sg-v2.9.1-bump`,
+  2026-12-25, on `origin/main` `9c5a42593`): pinned the released tag
+  `sg-v2.9.1` (annotated tag object
+  `d5b0e4d8290a2b9f1551db2ac864ede1b5cf2e2f`, `git cat-file -t` = tag → commit
+  `0f81a895f291e80035dde23b0dcf1e4405307335`; GitHub release `Solid Glass
+  v2.9.1 — ConfirmDialog initial focus on Cancel` published
+  2026-12-25T08:25:18Z with 3 assets: `nsh-solid-glass-web.zip` 18510727
+  sha256 `333cb6715aa78421e4e7f7284294d2b215434402a989a41566e62d5bacde9d5b`,
+  `nsh-solid-glass-macos-arm64.zip` 20202532 sha256
+  `815692ffbf3b4bf8230052727d08698a1f7ae6daaf3d7583a65084dc2194cd08`,
+  `SHA256SUMS.txt` 188 sha256
+  `637cac4e21eda4c55901df765f3929b0a2a5c68339ffa1ff1e0fe12f5f67ae41`) from
+  `sg-v2.4.2` (`8a4b6b5f…`), landing 7 upstream tags at once (`sg-v2.4.3`,
+  `sg-v2.5.0`, `sg-v2.6.0`, `sg-v2.7.0`, `sg-v2.8.0`, `sg-v2.9.0`,
+  `sg-v2.9.1`). Upstream 28 commits / 72 files (+9178/−260), 35 `A` + 37 `M`;
+  runtime pin nsh 0.11.0 (`02c8f4f`) unchanged; `src/sg/version.ts`
+  `SG_VERSION = "2.9.1"`. Delta additions (all additive, no breaking/renamed
+  export): `DecisionCard` protocol — new 37th public module
+  `src/sg/kit/decision.tsx` (+ types) on `sg-v2.9.0`; `AIChatCommandView` +
+  `aiChatCommandSlice` (`sg-v2.7.0`); `MessageScroller` virtualized `List` body
+  (`sg-v2.8.0`, `MessageScrollerProps<T>` generic + `MessageScrollerScrollFacts`
+  exported); `ModelSelector` slots/`renderOption`/controlled open (`sg-v2.6.0`,
+  `ModelSelectorSlots`/`ModelSelectorOptionState`); `GlassShortcutInput`
+  (`sg-v2.5.0`, plus `ShortcutInput` alias); `ConfirmDialog`/`AlertDialog`
+  initial keyboard focus on footer Cancel + `OverlayButton` `ref` (`sg-v2.9.1`);
+  `sg-v2.4.3` preview state honesty round 2 (no public API). Catalog 277
+  components / 37 modules / 137 Preview / 643 tests in 70 files; contract gate
+  474 self-checks (282 → 474, rules (l)–(p)). Theme sha unchanged (`75ee5453…`);
+  lint script unchanged; `floatingCanvas` sources unchanged; both `nsh.lock`
+  files (`web/nsh.lock`/`web/kit/nsh.lock`), `web/nsh.json`/`web/kit/nsh.json`
+  and app version 0.33.0 untouched. No Keel
+  call site uses the new symbols (no product call-site migration — `ModelSelector`
+  only a negative assertion in `approval-model-ai-elements.tui.test.tsx`);
+  `ConfirmDialog` adapter `alert-dialog.tsx` unchanged. Upstream released
+  `sg-v2.9.2` (contrast gate script/docs + version metadata 2.9.1→2.9.2)
+  after verification — left to a follow-up
+  bump. Version refs -> `sg-v2.9.1`: NOTICE, PRODUCT-DESIGN, README, smoke
+  `SG_VERSION=2.9.1` + `sgVersion=2.9.1`, `scripts/kit-disposition.mjs` pin
+  wording, kit comment current-pin wording, OpenSpec current-pin text;
+  compatibility inventory `design.md` §9.9.7. No component migrated; no new
+  evidence dir (theme unchanged). Not merged; independent review follows.
+
+- [x] X.18 `sg-v2.9.3` patch dependency bump (separate PR
+  `chore/sg-v2.9.3-bump`, 2026-12-26, on `origin/main` `f5c366731`): pinned the
+  released tag `sg-v2.9.3` (annotated tag object
+  `25e6ec98ae158b4609d73f18ac8e349a04862356`, `git cat-file -t` = tag → commit
+  `4ae05404d77a562dd6b88c27178e3ac7173146a9`; GitHub release `sg-v2.9.3 —
+  Submenu keyboard verification` published 2026-12-25T16:56:17Z with 3 assets:
+  `nsh-solid-glass-web.zip` 18513696 sha256
+  `66575cdbdbf679ab18943e4d294f8abee8e0c96bb19360ce6f25abddcfc9f3b7`,
+  `nsh-solid-glass-macos-arm64.zip` 20203414 sha256
+  `7e1638b73e870b565f1e27c8336ed932d9fd5cf427448af924d64c548a9f317e`,
+  `SHA256SUMS.txt` 188 sha256
+  `7cd210d7f27b4101522c0b7312f24361d70a244b3752367d42f9569ebc5011c6`) from
+  `sg-v2.9.1` (`0f81a895…`), landing 2 upstream patch tags at once:
+  `sg-v2.9.2` (annotated tag `e9818f4f…` → commit `53ce9a73…`, published
+  2026-12-25T13:41:57Z — field/OTP cell contrast gate, `scripts/check-contrast.mjs`
+  `measure()` adds `field foreground`/`field muted`/`field focus edge`/`cell
+  foreground` rows, self-tests 80 → 85; gate/test/docs-only) and `sg-v2.9.3`
+  (Submenu keyboard verification test/docs-only — new live test in
+  `src/sg/kit/overlay-a11y.test.tsx` (+85, file runs 17 tests)),
+  `sg-v2.9.3` pinned. Upstream 9 commits / 24 files (+403/−75), 6 `A` + 18 `M`;
+  runtime pin nsh 0.11.0 (`02c8f4f`) unchanged; `src/sg/version.ts`
+  `SG_VERSION = "2.9.3"`; `src/sg` diff only `src/sg/kit/overlay-a11y.test.tsx`
+  (+85) and `src/sg/version.ts`; `scripts/check-contrast.mjs` +24; `nsh.json`
+  version `2.9.1` → `2.9.3`; no new barrel export (source modules other than
+  `version.ts` unchanged, 0 removed/renamed/added); catalog 277 components /
+  37 modules / 137 Preview / 644 tests in 70 files; contract gate 474
+  self-checks; contrast gate 85 self-tests. Theme sha unchanged (`75ee5453…`);
+  lint script unchanged; `floatingCanvas` sources unchanged; both `nsh.lock`
+  files (`web/nsh.lock`/`web/kit/nsh.lock`), `web/nsh.json`/`web/kit/nsh.json`
+  and app version untouched. No Keel call site references the contrast script
+  or the upstream test; no product call-site migration needed. Version refs ->
+  `sg-v2.9.3`: NOTICE, PRODUCT-DESIGN, README, smoke `SG_VERSION=2.9.3` +
+  `sgVersion=2.9.3`, `scripts/kit-disposition.mjs` pin wording, kit comment
+  current-pin wording, OpenSpec current-pin text; compatibility inventory
+  `design.md` §9.9.8. No component migrated; no new evidence dir (theme
+  unchanged). Not merged; independent review follows.

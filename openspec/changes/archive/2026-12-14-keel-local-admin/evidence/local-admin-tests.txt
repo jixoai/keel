@@ -1,0 +1,47 @@
+$ go test -race -v ./cmd/keel -run "TestLocalAdmin|TestLiteLocalAdminFirstScreenE2E" -count=1
+=== RUN   TestLocalAdminSessionE2E
+--- PASS: TestLocalAdminSessionE2E (0.63s)
+=== RUN   TestLocalAdminPasswordLoginSwitchE2E
+--- PASS: TestLocalAdminPasswordLoginSwitchE2E (2.13s)
+=== RUN   TestLocalAdminSessionRemoteRejected
+=== RUN   TestLocalAdminSessionRemoteRejected/remote_peer_with_loopback_Host_and_the_local_bearer
+=== RUN   TestLocalAdminSessionRemoteRejected/loopback_peer_with_a_forged_Host_and_the_local_bearer
+=== RUN   TestLocalAdminSessionRemoteRejected/remote_peer_with_a_forged_plugin_cookie
+=== RUN   TestLocalAdminSessionRemoteRejected/remote_peer_with_forged_identity_headers
+--- PASS: TestLocalAdminSessionRemoteRejected (0.62s)
+    --- PASS: TestLocalAdminSessionRemoteRejected/remote_peer_with_loopback_Host_and_the_local_bearer (0.00s)
+    --- PASS: TestLocalAdminSessionRemoteRejected/loopback_peer_with_a_forged_Host_and_the_local_bearer (0.00s)
+    --- PASS: TestLocalAdminSessionRemoteRejected/remote_peer_with_a_forged_plugin_cookie (0.00s)
+    --- PASS: TestLocalAdminSessionRemoteRejected/remote_peer_with_forged_identity_headers (0.00s)
+=== RUN   TestLocalAdminSessionCSRFGuard
+=== RUN   TestLocalAdminSessionCSRFGuard/missing_preflight_header
+=== RUN   TestLocalAdminSessionCSRFGuard/cross-site_origin
+=== RUN   TestLocalAdminSessionCSRFGuard/cross-site_fetch_metadata
+=== RUN   TestLocalAdminSessionCSRFGuard/same-origin_request_with_the_preflight_header
+--- PASS: TestLocalAdminSessionCSRFGuard (0.63s)
+    --- PASS: TestLocalAdminSessionCSRFGuard/missing_preflight_header (0.00s)
+    --- PASS: TestLocalAdminSessionCSRFGuard/cross-site_origin (0.00s)
+    --- PASS: TestLocalAdminSessionCSRFGuard/cross-site_fetch_metadata (0.00s)
+    --- PASS: TestLocalAdminSessionCSRFGuard/same-origin_request_with_the_preflight_header (0.00s)
+=== RUN   TestLocalAdminClaimOptOutRace
+=== RUN   TestLocalAdminClaimOptOutRace/logout_wins_the_race
+=== RUN   TestLocalAdminClaimOptOutRace/password_login_wins_the_race
+--- PASS: TestLocalAdminClaimOptOutRace (3.02s)
+    --- PASS: TestLocalAdminClaimOptOutRace/logout_wins_the_race (0.62s)
+    --- PASS: TestLocalAdminClaimOptOutRace/password_login_wins_the_race (2.40s)
+=== RUN   TestLocalAdminLogoutRevokeFailure
+--- PASS: TestLocalAdminLogoutRevokeFailure (0.65s)
+=== RUN   TestLocalAdminSupersededClaimKeepsReentry
+--- PASS: TestLocalAdminSupersededClaimKeepsReentry (0.63s)
+=== RUN   TestLocalAdminSessionRequiredMode
+--- PASS: TestLocalAdminSessionRequiredMode (0.62s)
+=== RUN   TestLocalAdminSessionBotKeyIsNotLocalAdmin
+--- PASS: TestLocalAdminSessionBotKeyIsNotLocalAdmin (0.63s)
+=== RUN   TestLiteLocalAdminFirstScreenE2E
+2026/12/11 09:21:21 INFO creation plugin started tools=5 template=webview-react-solidglass
+2026/12/11 09:21:21 INFO example plugin started plugin=keel.example tools=2 hooks=3 triggers=0
+2026/12/11 09:21:21 INFO plugin assembly generation=1 plugins=12 active=12 pending=0
+--- PASS: TestLiteLocalAdminFirstScreenE2E (2.47s)
+PASS
+ok  	github.com/jixoai/keel/cmd/keel	13.725s
+exit=0

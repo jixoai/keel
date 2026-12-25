@@ -1,0 +1,63 @@
+[
+  {
+    "at": "2026-11-20T04:09:24.511331Z",
+    "killError": null,
+    "logTail": "{\"time\":\"2026-11-20T12:09:23.49315+08:00\",\"level\":\"INFO\",\"msg\":\"mcp catalogue audit\",\"server\":\"\",\"action\":\"catalogue.refresh\",\"result\":\"ok\",\"detail\":\"generation=2 servers=[fixture] kinds=[tools prompts resources] added=0 removed=0 err=\u003cnil\u003e\"}\n{\"time\":\"2026-11-20T12:09:23.520116+08:00\",\"level\":\"INFO\",\"msg\":\"creation plugin started\",\"tools\":5,\"template\":\"webview-react-solidglass\"}\n{\"time\":\"2026-11-20T12:09:23.520199+08:00\",\"level\":\"INFO\",\"msg\":\"example plugin started\",\"plugin\":\"keel.example\",\"tools\":2,\"hooks\":3,\"triggers\":1}\n{\"time\":\"2026-11-20T12:09:23.524134+08:00\",\"level\":\"INFO\",\"msg\":\"plugin assembly\",\"generation\":1,\"plugins\":10,\"active\":10,\"pending\":0}\n{\"time\":\"2026-11-20T12:09:23.52422+08:00\",\"level\":\"INFO\",\"msg\":\"plugin manager boot\",\"root\":\"/var/folders/xq/7g230ng91vlbs_yfjgpy96vc0000gp/T/keel-mcp-apps-e2e-3681799497/plugins\",\"plugins\":11,\"enabled\":10,\"revision\":1}\n{\"time\":\"2026-11-20T12:09:23.524716+08:00\",\"level\":\"WARN\",\"msg\":\"keel serve authentication is disabled: set KEEL_SERVE_PASSWORD before exposing the port\"}\n{\"time\":\"2026-11-20T12:09:23.524968+08:00\",\"level\":\"INFO\",\"msg\":\"keel serve listening\",\"addr\":\"127.0.0.1:13686\",\"tenant\":\"00000000-0000-0000-0000-000000000000\",\"auth\":\"disabled\",\"web\":\"missing: /var/folders/xq/7g230ng91vlbs_yfjgpy96vc0000gp/T/keel-mcp-apps-e2e-3681799497/web-missing\",\"web_ready\":false,\"worker\":true,\"provider\":\"fake\",\"model\":\"fake\",\"plugins\":11,\"plugins_enabled\":10,\"plugins_root\":\"/var/folders/xq/7g230ng91vlbs_yfjgpy96vc0000gp/T/keel-mcp-apps-e2e-3681799497/plugins\",\"triggers\":1}\n{\"time\":\"2026-11-20T12:09:23.551662+08:00\",\"level\":\"INFO\",\"msg\":\"http request\",\"request_id\":\"d7b7dae5-9fc8-4701-8bba-ddae2e8b96e3\",\"method\":\"POST\",\"route\":\"POST /v1/tenants\",\"status\":201,\"bytes\":73,\"duration_ms\":4,\"tenant_id\":\"209c5f23-b2fd-480e-b4ec-2e5fcd3535d0\"}\n{\"time\":\"2026-11-20T12:09:23.554463+08:00\",\"level\":\"INFO\",\"msg\":\"http request\",\"request_id\":\"f0e209e8-80de-4ff6-8de5-5b6747a194ee\",\"method\":\"GET\",\"route\":\"GET /v1/mcp/apps\",\"status\":200,\"bytes\":1049,\"duration_ms\":0,\"tenant_id\":\"209c5f23-b2fd-480e-b4ec-2e5fcd3535d0\"}\n{\"time\":\"2026-11-20T12:09:23.55898+08:00\",\"level\":\"INFO\",\"msg\":\"http request\",\"request_id\":\"0fa9395f-5dfc-4f5e-86a0-7b6dcd99a0ae\",\"method\":\"POST\",\"route\":\"POST /v1/sessions\",\"status\":201,\"bytes\":52,\"duration_ms\":3,\"tenant_id\":\"209c5f23-b2fd-480e-b4ec-2e5fcd3535d0\"}\n{\"time\":\"2026-11-20T12:09:23.60602+08:00\",\"level\":\"INFO\",\"msg\":\"http request\",\"request_id\":\"107709d0-7b23-47df-ac91-5fd869fc3e38\",\"method\":\"POST\",\"route\":\"POST /v1/sessions/{id}/input\",\"status\":201,\"bytes\":120,\"duration_ms\":46,\"tenant_id\":\"209c5f23-b2fd-480e-b4ec-2e5fcd3535d0\",\"session_id\":\"331c66ba-dcb7-44ef-9cbe-f372f2f4836b\"}\n{\"time\":\"2026-11-20T12:09:24.509766+08:00\",\"level\":\"INFO\",\"msg\":\"http request\",\"request_id\":\"9a6a5adb-b538-4c53-846e-e3114cba7cfb\",\"method\":\"GET\",\"route\":\"GET /v1/sessions/{id}/events\",\"status\":200,\"bytes\":118,\"duration_ms\":2,\"tenant_id\":\"209c5f23-b2fd-480e-b4ec-2e5fcd3535d0\",\"session_id\":\"331c66ba-dcb7-44ef-9cbe-f372f2f4836b\"}",
+    "pid": 49810,
+    "point": "G2a",
+    "processGroup": true,
+    "proof": {
+      "appDocumentFetched": true,
+      "fakeServerPID": 49811,
+      "ledgerSeqs": [
+        1
+      ],
+      "toolExecutionStarted": false,
+      "toolResults": 0,
+      "userMessages": 1
+    },
+    "signal": "SIGKILL"
+  },
+  {
+    "at": "2026-11-20T04:09:31.250402Z",
+    "killError": null,
+    "logTail": "{\"time\":\"2026-11-20T12:09:26.004534+08:00\",\"level\":\"INFO\",\"msg\":\"http request\",\"request_id\":\"b006bb3f-1ca2-43e1-9708-b66c44104531\",\"method\":\"GET\",\"route\":\"GET /v1/sessions/{id}/events\",\"status\":200,\"bytes\":106,\"duration_ms\":2,\"tenant_id\":\"de46d385-6ac5-4f88-9636-80b09b2524b0\",\"session_id\":\"2cef3ed7-3a09-4c64-9147-d0017812283d\"}\n{\"time\":\"2026-11-20T12:09:26.038487+08:00\",\"level\":\"INFO\",\"msg\":\"run attempt settled\",\"run_id\":\"dd70f48e-c7db-4f1d-8044-a876f4badbd0\",\"tenant_id\":\"de46d385-6ac5-4f88-9636-80b09b2524b0\",\"session_id\":\"2cef3ed7-3a09-4c64-9147-d0017812283d\",\"cursor\":3,\"attempt\":1,\"duration_ms\":26,\"run_status\":\"done\",\"token\":\"[REDACTED]\",\"err\":null}\n{\"time\":\"2026-11-20T12:09:26.108547+08:00\",\"level\":\"INFO\",\"msg\":\"http request\",\"request_id\":\"705f9f7e-c66a-40d7-913e-4dbfe8d061fd\",\"method\":\"GET\",\"route\":\"GET /v1/sessions/{id}/events\",\"status\":200,\"bytes\":617,\"duration_ms\":1,\"tenant_id\":\"de46d385-6ac5-4f88-9636-80b09b2524b0\",\"session_id\":\"2cef3ed7-3a09-4c64-9147-d0017812283d\"}\n{\"time\":\"2026-11-20T12:09:29.789911+08:00\",\"level\":\"INFO\",\"msg\":\"mcp catalogue audit\",\"server\":\"fixture\",\"action\":\"subscription.listen\",\"result\":\"ok\",\"detail\":\"subscription=n:4\"}\n{\"time\":\"2026-11-20T12:09:29.790379+08:00\",\"level\":\"INFO\",\"msg\":\"http request\",\"request_id\":\"d03b223e-4631-4af2-9c65-683c2295b89d\",\"method\":\"GET\",\"route\":\"GET /v1/mcp/apps\",\"status\":200,\"bytes\":1049,\"duration_ms\":0,\"tenant_id\":\"de46d385-6ac5-4f88-9636-80b09b2524b0\"}\n{\"time\":\"2026-11-20T12:09:29.806875+08:00\",\"level\":\"INFO\",\"msg\":\"mcp catalogue refreshed\",\"server\":\"fixture\",\"tools\":3,\"added\":0,\"removed\":0}\n{\"time\":\"2026-11-20T12:09:29.812063+08:00\",\"level\":\"INFO\",\"msg\":\"mcp app audit\",\"tenant\":\"00000000-0000-0000-0000-000000000000\",\"server\":\"fixture\",\"app\":\"mcpapp_9695970d06976122\",\"resource\":\"ui://scenario/dashboard\",\"action\":\"document.fetch\",\"result\":\"ok\",\"detail\":\"hash=0d39935081916fb0013733aed1c64c933c1661ad0dc65b84f72ec58cc8626dbf bytes=264\"}\n{\"time\":\"2026-11-20T12:09:29.813855+08:00\",\"level\":\"INFO\",\"msg\":\"mcp app audit\",\"tenant\":\"00000000-0000-0000-0000-000000000000\",\"server\":\"\",\"app\":\"\",\"resource\":\"\",\"action\":\"catalogue.publish\",\"result\":\"ok\",\"detail\":\"generation=2 apps=1 declared=1\"}\n{\"time\":\"2026-11-20T12:09:29.822242+08:00\",\"level\":\"INFO\",\"msg\":\"mcp catalogue audit\",\"server\":\"\",\"action\":\"catalogue.refresh\",\"result\":\"ok\",\"detail\":\"generation=2 servers=[fixture] kinds=[tools prompts resources] added=0 removed=0 err=\u003cnil\u003e\"}\n{\"time\":\"2026-11-20T12:09:29.8957+08:00\",\"level\":\"INFO\",\"msg\":\"http request\",\"request_id\":\"224aca63-22aa-45c0-8515-0bcd9844214b\",\"method\":\"GET\",\"route\":\"GET /v1/mcp/apps\",\"status\":200,\"bytes\":1049,\"duration_ms\":0,\"tenant_id\":\"de46d385-6ac5-4f88-9636-80b09b2524b0\"}\n{\"time\":\"2026-11-20T12:09:30.202717+08:00\",\"level\":\"WARN\",\"msg\":\"mcp listen\",\"detail\":\"mcp listen: subscription closed\"}\n{\"time\":\"2026-11-20T12:09:30.203073+08:00\",\"level\":\"WARN\",\"msg\":\"mcp catalogue audit\",\"server\":\"fixture\",\"action\":\"subscription.listen\",\"result\":\"closed\",\"detail\":\"\u003cnil\u003e\"}",
+    "pid": 49838,
+    "point": "G2b",
+    "processGroup": true,
+    "proof": {
+      "fakeServerPID": 49839,
+      "generationAfterAck": 2,
+      "ledgerSeqs": [
+        1,
+        2,
+        3
+      ],
+      "listenReconnects": 1,
+      "listenStream": "n=2 sent, ack not received",
+      "stream1Closed": true
+    },
+    "signal": "SIGKILL"
+  },
+  {
+    "at": "2026-11-20T04:09:42.479645Z",
+    "killError": null,
+    "logTail": "{\"time\":\"2026-11-20T12:09:37.259343+08:00\",\"level\":\"INFO\",\"msg\":\"creation plugin started\",\"tools\":5,\"template\":\"webview-react-solidglass\"}\n{\"time\":\"2026-11-20T12:09:37.259404+08:00\",\"level\":\"INFO\",\"msg\":\"example plugin started\",\"plugin\":\"keel.example\",\"tools\":2,\"hooks\":3,\"triggers\":1}\n{\"time\":\"2026-11-20T12:09:37.262085+08:00\",\"level\":\"INFO\",\"msg\":\"plugin assembly\",\"generation\":1,\"plugins\":10,\"active\":10,\"pending\":0}\n{\"time\":\"2026-11-20T12:09:37.262118+08:00\",\"level\":\"INFO\",\"msg\":\"plugin manager boot\",\"root\":\"/var/folders/xq/7g230ng91vlbs_yfjgpy96vc0000gp/T/keel-mcp-apps-e2e-3681799497/plugins\",\"plugins\":11,\"enabled\":10,\"revision\":1}\n{\"time\":\"2026-11-20T12:09:37.262471+08:00\",\"level\":\"WARN\",\"msg\":\"keel serve authentication is disabled: set KEEL_SERVE_PASSWORD before exposing the port\"}\n{\"time\":\"2026-11-20T12:09:37.262681+08:00\",\"level\":\"INFO\",\"msg\":\"keel serve listening\",\"addr\":\"127.0.0.1:13686\",\"tenant\":\"00000000-0000-0000-0000-000000000000\",\"auth\":\"disabled\",\"web\":\"missing: /var/folders/xq/7g230ng91vlbs_yfjgpy96vc0000gp/T/keel-mcp-apps-e2e-3681799497/web-missing\",\"web_ready\":false,\"worker\":true,\"provider\":\"fake\",\"model\":\"fake\",\"plugins\":11,\"plugins_enabled\":10,\"plugins_root\":\"/var/folders/xq/7g230ng91vlbs_yfjgpy96vc0000gp/T/keel-mcp-apps-e2e-3681799497/plugins\",\"triggers\":1}\n{\"time\":\"2026-11-20T12:09:37.280024+08:00\",\"level\":\"INFO\",\"msg\":\"http request\",\"request_id\":\"5246261d-1a3f-4062-a015-e968ab3f07fc\",\"method\":\"POST\",\"route\":\"POST /v1/tenants\",\"status\":201,\"bytes\":73,\"duration_ms\":1,\"tenant_id\":\"71f73b78-2f5f-42aa-95a6-00d9ee4b7db3\"}\n{\"time\":\"2026-11-20T12:09:37.280569+08:00\",\"level\":\"INFO\",\"msg\":\"http request\",\"request_id\":\"a2fb6298-a52c-4bca-87e9-c981bbcc4e17\",\"method\":\"GET\",\"route\":\"GET /v1/mcp/apps\",\"status\":200,\"bytes\":1049,\"duration_ms\":0,\"tenant_id\":\"71f73b78-2f5f-42aa-95a6-00d9ee4b7db3\"}\n{\"time\":\"2026-11-20T12:09:37.281734+08:00\",\"level\":\"INFO\",\"msg\":\"http request\",\"request_id\":\"4eac14ce-c0b4-4fa0-9230-f6b5dbe4cc22\",\"method\":\"POST\",\"route\":\"POST /v1/sessions\",\"status\":201,\"bytes\":52,\"duration_ms\":0,\"tenant_id\":\"71f73b78-2f5f-42aa-95a6-00d9ee4b7db3\"}\n{\"time\":\"2026-11-20T12:09:42.303073+08:00\",\"level\":\"INFO\",\"msg\":\"http request\",\"request_id\":\"7afa5079-6dd0-4811-b811-c6000ef43aac\",\"method\":\"POST\",\"route\":\"POST /v1/mcp/apps/{appId}/tools/call\",\"status\":200,\"bytes\":106,\"duration_ms\":5020,\"tenant_id\":\"71f73b78-2f5f-42aa-95a6-00d9ee4b7db3\"}\n{\"time\":\"2026-11-20T12:09:42.32233+08:00\",\"level\":\"INFO\",\"msg\":\"http request\",\"request_id\":\"b3a08731-3314-42b0-b5c3-77073a610f41\",\"method\":\"POST\",\"route\":\"POST /v1/sessions/{id}/input\",\"status\":201,\"bytes\":120,\"duration_ms\":16,\"tenant_id\":\"71f73b78-2f5f-42aa-95a6-00d9ee4b7db3\",\"session_id\":\"60d2c116-fc07-47c9-ace7-3292ef20900d\"}\n{\"time\":\"2026-11-20T12:09:42.479057+08:00\",\"level\":\"INFO\",\"msg\":\"http request\",\"request_id\":\"29efdac3-86e2-4a66-be00-fb3329c8ea82\",\"method\":\"GET\",\"route\":\"GET /v1/sessions/{id}/events\",\"status\":200,\"bytes\":571,\"duration_ms\":0,\"tenant_id\":\"71f73b78-2f5f-42aa-95a6-00d9ee4b7db3\",\"session_id\":\"60d2c116-fc07-47c9-ace7-3292ef20900d\"}",
+    "pid": 49894,
+    "point": "G2c",
+    "processGroup": true,
+    "proof": {
+      "assistantToolCalls": 1,
+      "fakeServerPID": 49895,
+      "ledgerSeqs": [
+        1,
+        2,
+        3
+      ],
+      "mcpResultReceived": false,
+      "toolCallDispatched": true,
+      "toolResults": 0
+    },
+    "signal": "SIGKILL"
+  }
+]

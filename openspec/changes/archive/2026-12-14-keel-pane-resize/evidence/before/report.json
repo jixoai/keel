@@ -1,0 +1,360 @@
+{
+  "change": "keel-pane-resize",
+  "issue": 147,
+  "phase": "before",
+  "generatedAt": "2026-12-11T15:23:34.106Z",
+  "dist": "/tmp/keel-pane-resize/before/Keel",
+  "revision": "a1351f25",
+  "head": "b556e0326003602fec052fd1ac6b3b46081a5518",
+  "dirty": false,
+  "viewports": [
+    {
+      "viewport": "1280x900",
+      "shot": "before/1280x900.png",
+      "boxes": {
+        "books-shell": {
+          "x": 0,
+          "y": 48,
+          "w": 1280,
+          "h": 852
+        },
+        "books-panes": null,
+        "books-rail": {
+          "x": 0,
+          "y": 48,
+          "w": 208,
+          "h": 852
+        },
+        "workspace-shell": {
+          "x": 208,
+          "y": 48,
+          "w": 1072,
+          "h": 852
+        },
+        "workspace-sidebar": {
+          "x": 208,
+          "y": 48,
+          "w": 264,
+          "h": 852
+        },
+        "workspace-main": {
+          "x": 473,
+          "y": 48,
+          "w": 320,
+          "h": 852
+        },
+        "workspace-side-pane": {
+          "x": 794,
+          "y": 48,
+          "w": 486,
+          "h": 852
+        },
+        "conversation-panel": {
+          "x": 473,
+          "y": 96,
+          "w": 320,
+          "h": 804
+        },
+        "composer-dock": {
+          "x": 473,
+          "y": 803,
+          "w": 320,
+          "h": 97
+        },
+        "books-tabbar": null
+      },
+      "measurements": {
+        "overflow": {
+          "inner": 1280,
+          "doc": 1280
+        },
+        "bands": [
+          {
+            "label": "调整面板尺寸",
+            "x": 468,
+            "w": 9,
+            "h": 852
+          },
+          {
+            "label": "调整面板尺寸",
+            "x": 789,
+            "w": 9,
+            "h": 852
+          }
+        ],
+        "grips": []
+      },
+      "problems": []
+    },
+    {
+      "viewport": "1025x900",
+      "shot": "before/1025x900.png",
+      "boxes": {
+        "books-shell": {
+          "x": 0,
+          "y": 48,
+          "w": 1025,
+          "h": 852
+        },
+        "books-panes": null,
+        "books-rail": {
+          "x": 0,
+          "y": 48,
+          "w": 60,
+          "h": 852
+        },
+        "workspace-shell": {
+          "x": 60,
+          "y": 48,
+          "w": 965,
+          "h": 852
+        },
+        "workspace-sidebar": {
+          "x": 60,
+          "y": 48,
+          "w": 264,
+          "h": 852
+        },
+        "workspace-main": {
+          "x": 325,
+          "y": 48,
+          "w": 700,
+          "h": 852
+        },
+        "workspace-side-pane": {
+          "x": 60,
+          "y": 48,
+          "w": 0,
+          "h": 0
+        },
+        "conversation-panel": {
+          "x": 325,
+          "y": 96,
+          "w": 700,
+          "h": 804
+        },
+        "composer-dock": {
+          "x": 325,
+          "y": 803,
+          "w": 700,
+          "h": 97
+        },
+        "books-tabbar": null
+      },
+      "measurements": {
+        "overflow": {
+          "inner": 1025,
+          "doc": 1025
+        },
+        "bands": [
+          {
+            "label": "调整面板尺寸",
+            "x": 320,
+            "w": 9,
+            "h": 852
+          }
+        ],
+        "grips": []
+      },
+      "problems": []
+    },
+    {
+      "viewport": "1024x900",
+      "shot": "before/1024x900.png",
+      "boxes": {
+        "books-shell": {
+          "x": 0,
+          "y": 48,
+          "w": 1024,
+          "h": 852
+        },
+        "books-panes": null,
+        "books-rail": {
+          "x": 0,
+          "y": 48,
+          "w": 60,
+          "h": 852
+        },
+        "workspace-shell": {
+          "x": 60,
+          "y": 48,
+          "w": 964,
+          "h": 852
+        },
+        "workspace-sidebar": {
+          "x": 60,
+          "y": 48,
+          "w": 264,
+          "h": 852
+        },
+        "workspace-main": {
+          "x": 325,
+          "y": 48,
+          "w": 699,
+          "h": 852
+        },
+        "workspace-side-pane": {
+          "x": 60,
+          "y": 48,
+          "w": 0,
+          "h": 0
+        },
+        "conversation-panel": {
+          "x": 325,
+          "y": 96,
+          "w": 699,
+          "h": 804
+        },
+        "composer-dock": {
+          "x": 325,
+          "y": 803,
+          "w": 699,
+          "h": 97
+        },
+        "books-tabbar": null
+      },
+      "measurements": {
+        "overflow": {
+          "inner": 1024,
+          "doc": 1024
+        },
+        "bands": [
+          {
+            "label": "调整面板尺寸",
+            "x": 320,
+            "w": 9,
+            "h": 852
+          }
+        ],
+        "grips": []
+      },
+      "problems": []
+    },
+    {
+      "viewport": "768x1024",
+      "shot": "before/768x1024.png",
+      "boxes": {
+        "books-shell": {
+          "x": 0,
+          "y": 48,
+          "w": 768,
+          "h": 976
+        },
+        "books-panes": null,
+        "books-rail": {
+          "x": 0,
+          "y": 48,
+          "w": 60,
+          "h": 976
+        },
+        "workspace-shell": {
+          "x": 60,
+          "y": 48,
+          "w": 708,
+          "h": 976
+        },
+        "workspace-sidebar": {
+          "x": 60,
+          "y": 48,
+          "w": 264,
+          "h": 976
+        },
+        "workspace-main": {
+          "x": 325,
+          "y": 48,
+          "w": 443,
+          "h": 976
+        },
+        "workspace-side-pane": {
+          "x": 60,
+          "y": 48,
+          "w": 0,
+          "h": 0
+        },
+        "conversation-panel": {
+          "x": 325,
+          "y": 96,
+          "w": 443,
+          "h": 928
+        },
+        "composer-dock": {
+          "x": 325,
+          "y": 927,
+          "w": 443,
+          "h": 97
+        },
+        "books-tabbar": null
+      },
+      "measurements": {
+        "overflow": {
+          "inner": 768,
+          "doc": 768
+        },
+        "bands": [
+          {
+            "label": "调整面板尺寸",
+            "x": 320,
+            "w": 9,
+            "h": 976
+          }
+        ],
+        "grips": []
+      },
+      "problems": []
+    },
+    {
+      "viewport": "390x844",
+      "shot": "before/390x844.png",
+      "boxes": {
+        "books-shell": {
+          "x": 0,
+          "y": 48,
+          "w": 390,
+          "h": 796
+        },
+        "books-panes": null,
+        "books-rail": null,
+        "workspace-shell": {
+          "x": 0,
+          "y": 48,
+          "w": 390,
+          "h": 740
+        },
+        "workspace-sidebar": null,
+        "workspace-main": null,
+        "workspace-side-pane": null,
+        "conversation-panel": {
+          "x": 0,
+          "y": 96,
+          "w": 390,
+          "h": 692
+        },
+        "composer-dock": {
+          "x": 0,
+          "y": 691,
+          "w": 390,
+          "h": 97
+        },
+        "books-tabbar": {
+          "x": 0,
+          "y": 788,
+          "w": 390,
+          "h": 56
+        }
+      },
+      "measurements": {
+        "overflow": {
+          "inner": 390,
+          "doc": 390
+        },
+        "bands": [],
+        "grips": []
+      },
+      "problems": []
+    }
+  ],
+  "interactions": [],
+  "trips": [],
+  "tui": null,
+  "pass": true
+}

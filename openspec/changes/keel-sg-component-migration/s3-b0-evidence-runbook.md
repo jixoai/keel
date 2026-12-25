@@ -1,0 +1,274 @@
+# S3 B0.6 — evidence and review runbook (per batch)
+
+Every B1–B4 batch produces script-generated evidence and passes three
+independent review axes plus a fresh-context vision review. This runbook is the
+single recipe; nothing below is hand-written per batch.
+
+## 1. Baseline facts (record before any capture)
+
+- **Pinned sg:** `sg-v2.9.3` (`4ae05404d77a562dd6b88c27178e3ac7173146a9`,
+  annotated tag `25e6ec98…`, published 2026-12-25T16:56:17Z; 2 upstream patch
+  tags after `sg-v2.9.1`: `sg-v2.9.2` field/OTP cell contrast gate
+  (script/docs-only) and `sg-v2.9.3` Submenu keyboard verification
+  (test/docs-only); no new barrel export, no public API, theme, motion or
+  runtime change; theme sha unchanged; nsh 0.11.0 unchanged), latest released
+  upstream at verification (see `s3-b0-retained-upstream-register.md`). Prior
+  pins: `sg-v2.9.1` (`0f81a895…`, additive patch on `sg-v2.9.0`: `ConfirmDialog`/
+  `AlertDialog` open with keyboard focus on the footer Cancel + optional
+  `OverlayButton` `ref`; the bundle also carries `sg-v2.4.3`/`v2.5.0`/`v2.6.0`/
+  `v2.7.0`/`v2.8.0`/`v2.9.0` — `GlassShortcutInput`, `ModelSelector` slots/
+  `renderOption`/controlled open, `AIChatCommandView` + `aiChatCommandSlice`,
+  `MessageScroller` virtualized `List` body and the `DecisionCard` protocol
+  (37th public module `src/sg/kit/decision.tsx`)), `sg-v2.4.2`
+  (`8a4b6b5f…`, additive patch on `sg-v2.4.1`: IME/CJK composition gating —
+  `compositionGate()` in `Composer`/`PromptInput`, additive
+  `onCompositionChange`), `sg-v2.4.1`
+  (`aa85fcdb…`, additive patch on `sg-v2.4.0`: AI Chat View default attachment
+  thumbnails — `AIChatAttachmentCard` renders `thumbnailUri`/image `uri`
+  through kit `AttachmentMedia variant="image"` + nsh `Image` cover 28pt,
+  uploading spinner precedence, icon/onError fallback,
+  `attachmentThumbnailSource` module-only; Preview default variant thumbnail),
+  `sg-v2.4.0` (`ea1dc514…`, additive minor on `sg-v2.3.2`: AI Chat View
+  public module `src/sg/views/ai-chat/` (36th module, barrel-exported
+  `AIChatView`/`AIChatProvider`/`useAIChat`/`createAIChat`/
+  `DEFAULT_AI_CHAT_LABELS`/`resolveAIChatLabels` + public types; Preview entry
+  `ai`/`AIChatView`), AI-elements consumer asks (`Suggestion` rows,
+  `AttachmentMedia` image children, `MessageHeader`/`MessageFooter` testID),
+  NativeShell + UnifiedShell lazy bar-frame styles (#141 follow-ups), AI a11y
+  follow-up (#33)), `sg-v2.3.2` (`39cadaa9…`, patch on `sg-v2.3.1`: AI-elements
+  consumer asks + UnifiedShell lazy bar-frame), `sg-v2.3.1` (`afd4639d…`,
+  patch on `sg-v2.3.0`: AI a11y follow-up #33 + NativeShell lazy bar-frame),
+  `sg-v2.3.0` (`eaa9a674…`, additive minor on `sg-v2.2.0`: runtime pin nsh
+  0.11.0 (`02c8f4f`), `GradientText` + `gradientTextStyle`,
+  `TurnStatus`/`Reasoning` shimmer, native TitleBar height snapshot (issue
+  #141 / PR #144), Batch 3 a11y/state-matrix tests), `sg-v2.2.0`
+  (`731782b0…`, additive minor on `sg-v2.1.1`: `SmallWindow` layout #133 +
+  consumer components issue #135/PR #136 — Item family, Listbox, Status,
+  PasswordInput, PageHeader, InputGroup inline orientation,
+  MenuSectionHeading), `sg-v2.1.1` (`44deada9…`, patch on `sg-v2.1.0`: RingMeter HUD
+  primitive #109/#128 + Windows framed Mica demo fix #129/#130), `sg-v2.1.0`
+  (`a5e55c8d…`, additive on the breaking `sg-v2.0.0` shell unification),
+  `sg-v1.11.1` (`fa024ff6…`) and `sg-v1.10.1` (`825d6e92…`); the B0 baseline
+  capture was on `sg-v1.8.1` (`312ad02`); B1–B4 record the pin they were
+  captured on (B4 PR #561 was rebased onto `sg-v2.1.0` at main `6544183a`,
+  re-captured on that pin, and consumes the upstream `#111` single-construction
+  fix; merged as #561 on main `889b6321`). The `sg-v2.1.1` patch bump, the
+  `sg-v2.2.0` minor bump, the `sg-v2.3.0` minor bump, the `sg-v2.4.0`
+  minor bump, the `sg-v2.4.1` patch bump, the `sg-v2.4.2` patch bump, the
+  `sg-v2.9.1` pin bump (7 tags at once, from `sg-v2.4.2`) and the `sg-v2.9.3`
+  patch bump (2 tags at once, from `sg-v2.9.1`) have no new evidence dir
+  (theme unchanged, no product visual change; no component migrated in the
+  bump).
+- **Shell baseline sequence (already executed):** S2-A merged `f41775ca` →
+  `chore/sg-v1.8.1` bump `82616bbc` (includes v1.7.2 left-nav scroll,
+  brand/search overlay header, sidebarBlur top ramp) → post-bump NativeShell
+  visual review `openspec/changes/keel-s2-sg-shell/evidence/2026-12-20-sg-v1.8.1/`,
+  then the `sg-v1.10.1` pin bump (`feat/sg-v1.10.0-bump`) with its visual smoke
+  under `openspec/changes/keel-sg-component-migration/evidence/2026-12-21-sg-v1.10.1/`,
+  then the `sg-v1.11.1` pin bump (`feat/sg-v1.11.0-bump`) with its visual smoke
+  under `openspec/changes/keel-sg-component-migration/evidence/2026-12-21-sg-v1.11.1/`,
+  then the `sg-v2.1.0` pin bump (`chore/sg-v2.1.0-bump`) with its visual smoke
+  under `openspec/changes/keel-sg-component-migration/evidence/2026-12-22-sg-v2.1.0/`.
+  S3 evidence uses this current shell; never the pre-v1.7.2 shell.
+- **Before/after builds:** two real packaged builds (`nsh package --target web`)
+  on the same fixtures/data/state:
+  - before = the batch branch's merge-base with `origin/main` (the pinned code
+    before that batch's component changes; if multiple batches merged, the
+    merge-base that includes the prior batches);
+  - after = the batch head.
+  Record each package's file count and whole-package SHA-256.
+- **Dirty check:** `sourceDirtyAtCapture` = `git status --porcelain` tracked
+  changes at capture time (must be `[]` for a clean capture; if non-empty,
+  record the list and do not claim clean). `scripts/s3-evidence-template.mjs`
+  writes the report with the FAIL row and **exits 1** on a dirty capture; it
+  covers this in `--self-test`.
+
+## 2. Changed-file coverage definition (`UNCOVERED=0`)
+
+Following the project visual-audit rule (as used by S2-A/S2-B evidence):
+
+- The changed-file set = `git diff --name-only <base>..<code>` for the batch
+  PR, **excluding** generated evidence outputs under the batch's
+  `evidence/<date>/`.
+- Every changed file has either:
+  1. a **before/after screenshot pair** for its affected screen/state
+     (`shots/before/...` + `shots/after/...`), or
+  2. an explicit **exemption** with proof:
+     - type 1: test / harness / tool / config / documentation / comment-only
+       change;
+     - type 2: deleted or unreachable file (a removed component implementation
+       with its old screenshot if it was reachable);
+     - submodule/dependency pin (only a dedicated bump PR);
+     - generated registry/pages output regenerated beside its input (list the
+       `--check` output as proof).
+- `UNCOVERED=0` is asserted by the capture script from this list; a row with no
+  pair and no exemption is `uncovered` and fails the run.
+  `UNCOVERED` is **not** capture-row count: it is every changed file.
+
+**`headCommit` semantics:** a batch `report.json`/`coverage.json` carries
+`headCommit` = the evidence-generation commit the capture/re-render ran from
+(B3: `f8d50a3e`), beside `codeCommit` = the packaged product code commit (B3:
+`700ca604`) and `baseCommit` (B3: `9f830f78`). The batch's final PR head may be
+a later **evidence-only binding commit** that only re-labels `headCommit` and
+re-renders the same captures (`capture.mjs --render-existing`); `headCommit`
+is therefore **not** required to equal the final PR head. The evidence itself
+is unchanged when `sourceDirtyAtCapture=[]` and the shot hashes stay identical.
+Do not "correct" `headCommit` to the merge head.
+
+## 3. Capture matrix
+
+| Axis | Values |
+|---|---|
+| Viewports | **390×844, 768×1024, 1024×768, 1440×900** |
+| Themes | **light, dark** (appearance toggle; sg stock palette, no Keel theme edit) |
+| TUI | where the component is reachable: the batch's TUI test(s) in `nsh test`; record pass/fail per component state |
+| Component states | default / loading / empty / error / permission-denied / disabled / success / press where applicable (the batch's component matrix; B0 lists the required per-batch state faces in `design.md` §8) |
+| Screen journeys | the batch's real product screens from the lock list (`s3-b0-ownership.md`); existing fixtures + same data |
+| Locales | zh-CN at minimum (en where the batch changes copy); shell locales already covered by S2-A/S2-B evidence |
+
+For every changed component file, capture at least the states it changes; for
+every changed screen block, capture the screen journey at 390/768/1024/1440 ×
+light/dark. `capture.mjs` writes:
+`report.html` (script-rendered), `report.json` (codeCommit, baseCommit,
+diffBaseCommit, sourceDirtyAtCapture, builds, matrix, assertions,
+changedFiles with kind/proof/registrant/date, shots with sha256/luma/facts,
+residuals), and `shots/**`.
+
+## 4. A/B/C review axes (implementer is none of them)
+
+Each axis is a separate reviewer with fresh context; it reads the PR diff,
+evidence `report.html`/`report.json` and runs the gate commands below.
+
+- **A — security / red team:** no permission/route/tenant/auth behaviour
+  change; no new host/window/network/secret/dependency surface; event and
+  controlled semantics preserved (open/close, value/onChange, selection,
+  dismissal); a11y state preserved; temp files/processes cleaned (no orphan
+  server/browser). P0 = core task impossible or data lost/silently broken;
+  P1 = consistency break visible to users.
+- **B — functional / link red team:** real journeys for every migrated
+  component in its product screens across the required states; no dead
+  control; call-site migration preserves data/events/selection/dismissal; TUI
+  text/behaviour checks; gallery entries/registries intact; no
+  `export *`/dual export; old compound symbols gone.
+- **C — visual / device red team:** captures at 390/768/1024/1440 ×
+  light/dark; no overflow/clipping; touch targets and keyboard focus;
+  accessible names; no Keel style override on sg; contrast ≥ 4.5:1 measured on
+  sg's palette; TUI/web parity; scroll owners and overlays correct.
+
+## 5. Vision review (fresh context)
+
+An independent vision reviewer who has not seen the implementation compares
+the generated before/after images per changed component/screen and reports
+**PASS** or lists P1/P2 findings. P0/P1 must be zero before the batch may use
+"done" wording; a P2 is recorded as accepted or fixed. The vision reviewer
+does not edit code.
+
+## 6. Gate commands (exact, copyable, from `design.md` §7)
+
+Run from the repo root in the batch worktree with the submodule checked out at
+the pinned tag:
+
+```bash
+# type checks
+( cd web && nsh check )
+( cd web/kit && nsh check )
+
+# consumer lint (scoped; --root takes one root)
+node third_party/nsh-solid-glass/scripts/lint-solid-glass.mjs --self-test
+node third_party/nsh-solid-glass/scripts/lint-solid-glass.mjs --root web/src/ui/kit   # B0 advisory; B2 exit gate clean
+node third_party/nsh-solid-glass/scripts/lint-solid-glass.mjs --root web              # baseline 2 kit + 2 open-intelligent opt-outs; B2: only 2 open-intelligent
+
+# import/theme/registry/size/icon/alignment/table/preview/shards gates
+node scripts/solid-glass-imports.mjs --self-test --web web
+node scripts/kit-imports.mjs --web web
+node scripts/kit-disposition.mjs --self-test
+node scripts/kit-disposition.mjs --web web
+node scripts/sg-no-style-override.mjs --self-test
+node scripts/sg-no-style-override.mjs --web web
+node web/kit/gen-registry.mjs --check
+node scripts/pages-coverage.mjs --check
+node scripts/kit-size-vocabulary.mjs --check
+node scripts/kit-size-lint.mjs --web web
+node scripts/kit-icon-lint.mjs --web web
+node scripts/ui-alignment.mjs --web web
+node scripts/theme-stock-equivalence.test.mjs
+node scripts/table-columns.mjs --web web
+node scripts/preview-boundary.mjs --web web --kit web/kit
+node scripts/web-tests-shards.mjs --check
+git diff --check
+```
+
+`gen-registry.mjs` / `pages-coverage.mjs` need the workspace TypeScript parser:
+on a machine without `node_modules` set `NODE_PATH` to the workspace
+`typescript` install (or run where TypeScript is installed). CI's Node 26 LTS
++ OpenSpec toolchain covers it; the batch PR records the exact command output.
+
+Also run the affected kit/TUI/web suites:
+`basic`, `container`, `form`, `overlay`, `p0`, `p1-*`, `toolbar-followup`,
+`alignment`, `input-group`, `table-layout`, `table-geometry`, plus the batch's
+call-site screens (settings/books/board/surfaces). The B0 new tests:
+`cd web && nsh test src/ui/kit/components/s3-b0-prereq.test.tsx` and
+`cd web && nsh test src/ui/kit/components/s3-b0-forms.test.tsx`.
+
+## 6.1 Non-destructive template check
+
+`node scripts/s3-evidence-template.mjs --base <sha> --head <sha> --coverage
+<coverage.json> --dir <evidence-dir> --check` validates changed-file coverage
+and the dirty capture without writing a reduced report over the batch's richer
+`report.json`/`report.html`. `--check` wins over `--report <file>`: even when
+`--report` is passed, no `report.json`/`report.html` is created or overwritten
+(proved by `--self-test`). Without `--check`, the template overwrites the
+batch's report files unless `--report <file>` names a separate output.
+
+## 7. Evidence path and PR contents
+
+- Evidence directory: `openspec/changes/keel-sg-component-migration/evidence/<YYYY-MM-DD>-<batch>/`
+  (or the batch change's own evidence dir if a follow-up change is opened);
+  generated only by `capture.mjs` (copy/adapt the S2 generator for the batch's
+  screens). No `/tmp` paths in the report; no production writes.
+- The batch PR body starts with `🤖jixoai/keel@wedge1⌨️`, includes
+  `Refs #528 #485 #519`, states the as-is rule, component list/deletions/gaps,
+  evidence path, gate results, P0/P1/P2 review results, `UNCOVERED=0`,
+  `sourceDirtyAtCapture`, and opens for review without merging.
+- Commit title carries `🤖jixoai/keel@wedge1⌨️`, trailer `🤖 wedge1`.
+
+## 6. B2 outcome (2026-12-21, delivered)
+
+- **Pinned/unreleased wait:** B2 started from `origin/main` `7bcdd846` (B1 merged,
+  `sg-v1.11.1` pinned). It found the pinned `sg-v1.11.1` `Combobox` could not
+  forward controlled query/filtering, free-text commit or a prefix slot (the
+  credential-reference reader loses its free-text `env:NAME` entry and inline
+  kind slot). Owner decision: **Option 1 upstream waiting** on
+  `jixoai/nsh-solid-glass#115` (opened by Owner; later **accepted upstream** —
+  additive pass-throughs implemented on the `sg-v2.0.0` worktree, targeted
+  next tag `sg-v2.1.0` not released yet; waiting rationale “accepted upstream,
+  pending sg-v2.1.0 tag”). `combobox.tsx` stays frozen, no dual export, no
+  paint; the other 8 components migrated.
+- **B2.14 lint exit gate (adjusted):** `--root web/src/ui/kit` clean after
+  `select` migrates (select opt-out removed); `combobox.tsx` S2-A opt-out
+  remains masked as the single waiting exception; `--root web` shows only the 2
+  recorded open-intelligent `menus.tsx` hits.
+- **input-group / password-input:** evaluated only; both remain frozen. See
+  `s3-b2-input-group-password-evaluation.md`.
+- **Upstream release seen at the B2 gate:** `sg-v2.0.0` (breaking shell
+  unification; no form component change); pin kept `sg-v1.11.1` in B2.
+- **Upstream #118 (OPEN P1) blocking residual:** disabled states are visually
+  identical to default on `GlassCheckbox`/`GlassRadio`/`RadioGroup`/
+  `GlassNumberInput`, and `GlassSwitch` disabled keeps its label/detail at full
+  brightness (a label-less `GlassSwitch` also paints a stray 46px top divider).
+  Keel-side: label-less product switches gained visible labels + `first`
+  (board automation/sync), wrapper a11y is removed (testID-only wrapper;
+  visible label is the accessible name, no duplicate announcement), no paint
+  override/fork, disabled visuals are not claimed as changed. Recorded in
+  `residuals.residualOwnerItems` of the evidence report, the retained
+  register §2, design §4/§5, tasks B2.4/B2.5/B2.14, spec and the PR body.
+- **Evidence recapture (2026-12-22):** recaptured before `7bcdd846` / after
+  the latest code head with `sourceDirtyAtCapture=[]`; added real states for
+  the login required-stage form, provider-add credential reference mode
+  (env/secret/typed), settings-general, settings devices/skills/storage
+  harness states, board sync/automation switch rows and board sheets,
+  kit-select pair for `kit-manifest.tsx`; Textarea `work-navigation.tsx`
+  preserves 3 rows explicitly and the `surfaces/speech/index.tsx` 3→4 rows
+  delta is recorded in residuals; removed the blanket unchanged-pair
+  pass; every visual row has its own differing pair or truthful exemption
+  (standalone preview files, site citation lock/docs, tests/tooling).

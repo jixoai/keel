@@ -1,0 +1,76 @@
+{
+  "driver": "github.com/liustack/sqlite v0.5.0",
+  "mode": "autocommit",
+  "workers": 64,
+  "inserts_per_worker": 2000,
+  "batch": 1,
+  "total_insert_attempts": 128000,
+  "duration_ms": 5980.006,
+  "throughput_inserts_per_sec": 21404.657812804096,
+  "throughput_transactions_per_sec": 21404.657812804096,
+  "successes": 128000,
+  "failures": 0,
+  "busy_errors": 0,
+  "locked_errors": 0,
+  "latency": {
+    "count": 128000,
+    "mean_us": 2976.68078125,
+    "p50_us": 1720,
+    "p95_us": 9847,
+    "p99_us": 16251,
+    "max_us": 49321
+  },
+  "memory": {
+    "rss_before_bytes": 50364416,
+    "rss_after_bytes": 101105664,
+    "rss_peak_bytes": 101105664,
+    "go_heap_before_bytes": 2047424,
+    "go_heap_after_bytes": 2841704,
+    "go_sys_after_bytes": 22825224
+  },
+  "db_path": "/var/folders/tn/y_b12zxs2dldn8thmfnpy9c80000gp/T/keel-sqlite-bench-1761318126/bench.db",
+  "db_bytes": 45723648,
+  "wal_bytes": 4820432,
+  "driver_stats": {
+    "Memory": {
+      "InUseBytes": 285474816,
+      "HighWaterBytes": 285474816
+    },
+    "Files": [
+      {
+        "Path": "/private/var/folders/tn/y_b12zxs2dldn8thmfnpy9c80000gp/T/keel-sqlite-bench-1761318126/bench.db",
+        "Writes": {
+          "Commits": 4319,
+          "Merged": 134097,
+          "CommitTime": 2210827545,
+          "LockWaits": 134097,
+          "LockWaitTime": 205171956073,
+          "Busy": 0
+        },
+        "WAL": {
+          "Checkpoints": 295,
+          "CheckpointTime": 2376526250,
+          "SizeBytes": 4140600
+        },
+        "Errors": {
+          "Full": 0,
+          "IO": 0,
+          "Corrupt": 0,
+          "Constraint": 0,
+          "Other": 0,
+          "OtherCodes": {}
+        },
+        "Statements": {
+          "Hits": 134336,
+          "Misses": 68
+        },
+        "Queues": [],
+        "Replica": null
+      }
+    ],
+    "Consumes": []
+  },
+  "started_at": "2026-12-04T12:18:16Z",
+  "go_version": "go1.27.4",
+  "platform": "darwin/arm64"
+}

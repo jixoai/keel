@@ -1,0 +1,1 @@
+{"code":"invalid_request","error":"avatar.kind (missing_avatar_kind): avatar kind is required (text, image or mascot)","fields":[{"field":"avatar.kind","code":"missing_avatar_kind","message":"avatar kind is required (text, image or mascot)"}]}

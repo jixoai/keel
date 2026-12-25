@@ -1,0 +1,2 @@
+solid-glass-imports: self-test PASS — direct vendor imports and a drifted barrel are rejected; the barrel and its consumers pass
+solid-glass-imports: clean — only web/src/ui/solid-glass.ts imports third_party/nsh-solid-glass/src/sg/**, and it exports the public index

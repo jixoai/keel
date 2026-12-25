@@ -1,0 +1,54 @@
+Local administrator session flows after the change (binary built from this
+branch, keel start --no-open --addr 127.0.0.1:13698, KEEL_HOME=/tmp/keel-local-admin-home2,
+2026-12-11 07:27-07:29 local time). Verbatim responses, trimmed to one line each.
+Post-review note: POST /v1/auth/local-session now requires
+X-Keel-Local-Session: 1 (cross-site 403); the response shapes below are
+unchanged and the guarded path is covered by the race/CSRF tests and the
+browser run (browser-evidence.txt). The bearer token is redacted.
+
+=== 1. anonymous session doc (fresh install; no credential form)
+{"account":{"displayName":"Local Admin","id":"00000000-0000-0000-0000-00000000a002",
+ "isSuperAdmin":true,"username":"local-admin"},"authenticated":true,
+ "localAdmin":true,"localEntryAvailable":true,"mode":"local-only",
+ "mustChangePassword":false,"tenantId":"8642078d-5778-479d-b05b-8d719008df99"}
+
+=== 2. POST /v1/auth/local-session (loopback bootstrap)
+{"account":{"displayName":"Local Admin",...},"authenticated":true,
+ "expiresAt":"2027-01-09T23:28:35.599449Z","localAdmin":true,
+ "localEntryAvailable":true,"mode":"local-only","mustChangePassword":false,
+ "sessionId":"095a8cb2-c91c-432d-a132-d285833d8ae6","tenantId":"8642078d-...",
+ "token":"<redacted>"}
+token_prefix=keel_sess_v1.CVq   (session TTL: 30 days)
+
+=== 3. GET /v1/auth/whoami with the local bearer
+{"isSuperAdmin": true, "username": "local-admin", "kind": "service",
+ "app.read": "all", "board.read": "all", "permCount": 66}
+
+=== 4. POST /v1/auth/logout with the local bearer
+{"authenticated":false,"localEntryAvailable":true,"mode":"local-only"}
+
+=== 5. anonymous after logout (the switch sticks)
+GET /v1/sessions -> 401
+GET /v1/auth/session -> {"authenticated":false,"bootstrapRequired":false,
+                          "localEntryAvailable":true,"mode":"local-only"}
+GET /v1/sessions with the revoked token -> 401
+
+=== 6. process restart with the same KEEL_HOME (durable, not in-memory)
+GET /v1/sessions -> 401
+GET /v1/auth/session -> {"authenticated":false,"localEntryAvailable":true,"mode":"local-only"}
+
+=== 7. explicit re-entry
+POST /v1/auth/local-session -> {"authenticated": true, "localAdmin": true,
+ "mode": "local-only", "sessionId": "5dcb66a6-9443-4d33-aa05-5e755c38e597"}
+
+=== 8. audit facts (auth_events)
+local.session.claimed     account=00000000-0000-0000-0000-00000000a002
+local.session.opted_out   account=00000000-0000-0000-0000-00000000a002 (reason=logout)
+Both are in the "login" audit bucket; password logins still write login.succeeded
+for their own account, so the ledger distinguishes the local administrator.
+
+Verbatim sqlite query against $KEEL_HOME/data/tenants/<tenant>.db:
+event_id|kind|result|account_id|actor_account_id|detail
+4|local.session.claimed|ok|00000000-0000-0000-0000-00000000a002||{"mode":"local-only","session_id":"095a8cb2-c91c-432d-a132-d285833d8ae6","transport":"loopback"}
+6|local.session.opted_out|ok|00000000-0000-0000-0000-00000000a002||{"mode":"local-only","reason":"logout"}
+7|local.session.claimed|ok|00000000-0000-0000-0000-00000000a002||{"mode":"local-only","session_id":"5dcb66a6-9443-4d33-aa05-5e755c38e597","transport":"loopback"}

@@ -1,0 +1,4949 @@
+{
+  "schemaVersion": 1,
+  "issue": "jixoai/keel#433",
+  "change": "feat-components-preview-p1-batch2",
+  "runId": "20261217-p1-b2",
+  "generatedAt": "2026-12-17T08:51:15.156Z",
+  "sourceCommit": "718adf456682c65c507416bec173661820aec3b4",
+  "sourceDirty": false,
+  "sourceHashes": {
+    "web/src/ui/kit/components/toolbar.tsx": "ed0dbca51fe185bb8e29bee282192956d97ed26b0102cbc8bf0d21890cfa9e21",
+    "web/src/ui/kit/components/item.tsx": "7fad4c144ffe86d452d94bd2d5ce0d04733cd085ccfb4dfd4e89a757b86678ec",
+    "web/src/ui/kit/components/index.ts": "599a691ba259444212a0051be5483df7020bb18367573c24f707f6190bd08125",
+    "web/src/ui/kit/components/button.tsx": "ab73e28e61325886add326fd56dd1f0e541fc3838caab011932009c5a6f937dc",
+    "web/src/ui/kit/components/dropdown-menu.tsx": "e9ba633ec54adefbf7cf6c19b1dfc81ab774e462ac87c3a35cc7de2991b44559",
+    "web/kit/kit-manifest.tsx": "c6a2666e0383ec5c3a453b442b899bd9b153cff8f400b2f69ba7ff0b8abb0f8f",
+    "web/kit/preview/preview-manifest.tsx": "fef12452df970cea9835f5434dc7c46515cad104202eaaa289f2bd9eb7c8fa19",
+    "web/kit/preview/shadcn-nsh-coverage.md": "7cb970382c1c02fd6c26dcb660024f59d51d5065e92298bfda710ead86cd7a5f",
+    "web/kit/kit-registry.generated.tsx": "cc857c1f36cec31c8049ea04ce0e2c9581b55608c457d84c9677cd9e119c6933",
+    "web/kit/preview/preview-registry.generated.tsx": "63ea388827ebb1c695868fb907385957ce4dbf09779a190526aa89a4bf2d035d"
+  },
+  "package": {
+    "path": "/tmp/keel-p1-b2-preview/KitGallery",
+    "indexSha256": "1edc418208f022ff1f1460ef97a41e90fd464dc642f406917ff67f19f2153b72",
+    "packageSha256": "7522f6d3755e854a4b304529c4fa35410c0ead4a4a78cc0d5bed9feea273df6e"
+  },
+  "viewports": [
+    {
+      "name": "1280x800",
+      "width": 1280,
+      "height": 800
+    },
+    {
+      "name": "390x844",
+      "width": 390,
+      "height": 844
+    }
+  ],
+  "themes": [
+    "dark",
+    "light"
+  ],
+  "entries": [
+    {
+      "id": "Toolbar",
+      "variants": [
+        "horizontal",
+        "vertical",
+        "folded"
+      ],
+      "states": [
+        "default",
+        "disabled",
+        "empty"
+      ]
+    },
+    {
+      "id": "Item",
+      "variants": [
+        "default",
+        "outline",
+        "muted",
+        "sm"
+      ],
+      "states": [
+        "default",
+        "empty"
+      ]
+    },
+    {
+      "id": "ItemGroup",
+      "variants": [
+        "no-variants"
+      ],
+      "states": [
+        "default",
+        "empty"
+      ]
+    }
+  ],
+  "coverage": {
+    "source": "web/kit/preview/shadcn-nsh-coverage.md",
+    "declared": {
+      "covered": 48,
+      "pageFitted": 13,
+      "missing": 26,
+      "total": 87
+    },
+    "counted": {
+      "covered": 48,
+      "pageFitted": 13,
+      "missing": 26,
+      "total": 87
+    },
+    "p1": 11,
+    "p1Slugs": [
+      "slider",
+      "calendar",
+      "date-picker",
+      "time-field",
+      "system-date-time-picker",
+      "listbox",
+      "data-table",
+      "collapsing-header",
+      "diff-view",
+      "editor",
+      "image-viewer"
+    ],
+    "rows": {
+      "item": {
+        "slug": "item",
+        "title": "Item",
+        "status": "covered",
+        "evidence": "`Item` / `ItemGroup` / `ItemMedia` — `web/src/ui/kit/components/item.tsx:222`, `:188`, `:240`",
+        "priority": "—"
+      },
+      "toolbar": {
+        "slug": "toolbar",
+        "title": "Toolbar",
+        "status": "covered",
+        "evidence": "`Toolbar` / `ToolbarGroup` / `ToolbarOverflow` — `web/src/ui/kit/components/toolbar.tsx:299`, `:328`, `:433`",
+        "priority": "—"
+      }
+    }
+  },
+  "citations": [
+    {
+      "slug": "toolbar",
+      "relative": "web/src/ui/kit/components/toolbar.tsx",
+      "name": "Toolbar",
+      "found": true,
+      "line": 299,
+      "source": "export function Toolbar(props: ToolbarProps) {"
+    },
+    {
+      "slug": "toolbar",
+      "relative": "web/src/ui/kit/components/toolbar.tsx",
+      "name": "ToolbarGroup",
+      "found": true,
+      "line": 328,
+      "source": "export function ToolbarGroup(props: ToolbarGroupProps) {"
+    },
+    {
+      "slug": "toolbar",
+      "relative": "web/src/ui/kit/components/toolbar.tsx",
+      "name": "ToolbarOverflow",
+      "found": true,
+      "line": 433,
+      "source": "export function ToolbarOverflow(props: ToolbarOverflowProps) {"
+    },
+    {
+      "slug": "item",
+      "relative": "web/src/ui/kit/components/item.tsx",
+      "name": "Item",
+      "found": true,
+      "line": 222,
+      "source": "export function Item(props: ItemProps) {"
+    },
+    {
+      "slug": "item",
+      "relative": "web/src/ui/kit/components/item.tsx",
+      "name": "ItemGroup",
+      "found": true,
+      "line": 188,
+      "source": "export function ItemGroup(props: ItemGroupProps) {"
+    },
+    {
+      "slug": "item",
+      "relative": "web/src/ui/kit/components/item.tsx",
+      "name": "ItemMedia",
+      "found": true,
+      "line": 240,
+      "source": "export function ItemMedia(props: ItemMediaProps) {"
+    }
+  ],
+  "checks": [
+    {
+      "name": "coverage: rows sum to total (48+13+26=87)",
+      "pass": true,
+      "detail": "{\"covered\":48,\"pageFitted\":13,\"missing\":26,\"total\":87}"
+    },
+    {
+      "name": "coverage: declared covered=48 matches rows 48",
+      "pass": true,
+      "detail": "declared=48 rows=48"
+    },
+    {
+      "name": "coverage: declared pageFitted=13 matches rows 13",
+      "pass": true,
+      "detail": "declared=13 rows=13"
+    },
+    {
+      "name": "coverage: declared missing=26 matches rows 26",
+      "pass": true,
+      "detail": "declared=26 rows=26"
+    },
+    {
+      "name": "coverage: declared total=87 matches rows 87",
+      "pass": true,
+      "detail": "declared=87 rows=87"
+    },
+    {
+      "name": "coverage: P1 count 11 matches its 11 listed slugs",
+      "pass": true,
+      "detail": "slider,calendar,date-picker,time-field,system-date-time-picker,listbox,data-table,collapsing-header,diff-view,editor,image-viewer"
+    },
+    {
+      "name": "coverage: toolbar row is covered",
+      "pass": true,
+      "detail": "covered"
+    },
+    {
+      "name": "coverage: item row is covered",
+      "pass": true,
+      "detail": "covered"
+    },
+    {
+      "name": "coverage: toolbar citation web/src/ui/kit/components/toolbar.tsx:299 exports Toolbar",
+      "pass": true,
+      "detail": "export function Toolbar(props: ToolbarProps) {"
+    },
+    {
+      "name": "coverage: toolbar citation web/src/ui/kit/components/toolbar.tsx:328 exports ToolbarGroup",
+      "pass": true,
+      "detail": "export function ToolbarGroup(props: ToolbarGroupProps) {"
+    },
+    {
+      "name": "coverage: toolbar citation web/src/ui/kit/components/toolbar.tsx:433 exports ToolbarOverflow",
+      "pass": true,
+      "detail": "export function ToolbarOverflow(props: ToolbarOverflowProps) {"
+    },
+    {
+      "name": "coverage: item citation web/src/ui/kit/components/item.tsx:222 exports Item",
+      "pass": true,
+      "detail": "export function Item(props: ItemProps) {"
+    },
+    {
+      "name": "coverage: item citation web/src/ui/kit/components/item.tsx:188 exports ItemGroup",
+      "pass": true,
+      "detail": "export function ItemGroup(props: ItemGroupProps) {"
+    },
+    {
+      "name": "coverage: item citation web/src/ui/kit/components/item.tsx:240 exports ItemMedia",
+      "pass": true,
+      "detail": "export function ItemMedia(props: ItemMediaProps) {"
+    },
+    {
+      "name": "1280x800-dark-Toolbar-horizontal-default: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）\nToolbar\nhorizontal\ndefault\ndark\nToolbar · composite "
+    },
+    {
+      "name": "1280x800-dark-Toolbar-horizontal-default: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=1280 innerWidth=1280"
+    },
+    {
+      "name": "1280x800-dark-Toolbar-horizontal-default: theme color dark",
+      "pass": true,
+      "detail": "titleColor=rgb(231, 236, 231) brightness=233"
+    },
+    {
+      "name": "1280x800-dark-Toolbar-horizontal-default: toolbar role, geometry and tools",
+      "pass": true,
+      "detail": "{\"geometry\":true,\"labels\":[\"加粗\",\"斜体\",\"撤销\",\"重做\",\"更多操作\"],\"rect\":{\"x\":29,\"y\":300,\"width\":1222,\"height\":34}}"
+    },
+    {
+      "name": "1280x800-dark-Toolbar-horizontal-default: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "1280x800-dark-Toolbar-horizontal-disabled: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）\nToolbar\nhorizontal\ndisabled\ndark\nToolbar · composite"
+    },
+    {
+      "name": "1280x800-dark-Toolbar-horizontal-disabled: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=1280 innerWidth=1280"
+    },
+    {
+      "name": "1280x800-dark-Toolbar-horizontal-disabled: theme color dark",
+      "pass": true,
+      "detail": "titleColor=rgb(231, 236, 231) brightness=233"
+    },
+    {
+      "name": "1280x800-dark-Toolbar-horizontal-disabled: toolbar role, geometry and tools",
+      "pass": true,
+      "detail": "{\"geometry\":true,\"labels\":[\"加粗\",\"斜体\",\"撤销\",\"重做\",\"更多操作\"],\"rect\":{\"x\":29,\"y\":300,\"width\":1222,\"height\":34}}"
+    },
+    {
+      "name": "1280x800-dark-Toolbar-horizontal-disabled: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "1280x800-dark-Toolbar-horizontal-empty: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）\nToolbar\nhorizontal\nempty\ndark\nToolbar · composite · "
+    },
+    {
+      "name": "1280x800-dark-Toolbar-horizontal-empty: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=1280 innerWidth=1280"
+    },
+    {
+      "name": "1280x800-dark-Toolbar-horizontal-empty: theme color dark",
+      "pass": true,
+      "detail": "titleColor=rgb(231, 236, 231) brightness=233"
+    },
+    {
+      "name": "1280x800-dark-Toolbar-horizontal-empty: toolbar role, geometry and tools",
+      "pass": true,
+      "detail": "{\"geometry\":true,\"labels\":[],\"rect\":{\"x\":29,\"y\":300,\"width\":1222,\"height\":6}}"
+    },
+    {
+      "name": "1280x800-dark-Toolbar-horizontal-empty: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "1280x800-dark-Toolbar-vertical-default: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）\nToolbar\nvertical\ndefault\ndark\nToolbar · composite · "
+    },
+    {
+      "name": "1280x800-dark-Toolbar-vertical-default: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=1280 innerWidth=1280"
+    },
+    {
+      "name": "1280x800-dark-Toolbar-vertical-default: theme color dark",
+      "pass": true,
+      "detail": "titleColor=rgb(231, 236, 231) brightness=233"
+    },
+    {
+      "name": "1280x800-dark-Toolbar-vertical-default: toolbar role, geometry and tools",
+      "pass": true,
+      "detail": "{\"geometry\":true,\"labels\":[\"加粗\",\"斜体\",\"撤销\",\"重做\",\"更多操作\"],\"rect\":{\"x\":29,\"y\":300,\"width\":1222,\"height\":167}}"
+    },
+    {
+      "name": "1280x800-dark-Toolbar-vertical-default: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "1280x800-dark-Toolbar-vertical-disabled: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）\nToolbar\nvertical\ndisabled\ndark\nToolbar · composite ·"
+    },
+    {
+      "name": "1280x800-dark-Toolbar-vertical-disabled: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=1280 innerWidth=1280"
+    },
+    {
+      "name": "1280x800-dark-Toolbar-vertical-disabled: theme color dark",
+      "pass": true,
+      "detail": "titleColor=rgb(231, 236, 231) brightness=233"
+    },
+    {
+      "name": "1280x800-dark-Toolbar-vertical-disabled: toolbar role, geometry and tools",
+      "pass": true,
+      "detail": "{\"geometry\":true,\"labels\":[\"加粗\",\"斜体\",\"撤销\",\"重做\",\"更多操作\"],\"rect\":{\"x\":29,\"y\":300,\"width\":1222,\"height\":167}}"
+    },
+    {
+      "name": "1280x800-dark-Toolbar-vertical-disabled: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "1280x800-dark-Toolbar-vertical-empty: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）\nToolbar\nvertical\nempty\ndark\nToolbar · composite · ki"
+    },
+    {
+      "name": "1280x800-dark-Toolbar-vertical-empty: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=1280 innerWidth=1280"
+    },
+    {
+      "name": "1280x800-dark-Toolbar-vertical-empty: theme color dark",
+      "pass": true,
+      "detail": "titleColor=rgb(231, 236, 231) brightness=233"
+    },
+    {
+      "name": "1280x800-dark-Toolbar-vertical-empty: toolbar role, geometry and tools",
+      "pass": true,
+      "detail": "{\"geometry\":true,\"labels\":[],\"rect\":{\"x\":29,\"y\":300,\"width\":1222,\"height\":6}}"
+    },
+    {
+      "name": "1280x800-dark-Toolbar-vertical-empty: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "1280x800-dark-Toolbar-folded-default: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）\nToolbar\nfolded\ndefault\ndark\nToolbar · composite · ki"
+    },
+    {
+      "name": "1280x800-dark-Toolbar-folded-default: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=1280 innerWidth=1280"
+    },
+    {
+      "name": "1280x800-dark-Toolbar-folded-default: theme color dark",
+      "pass": true,
+      "detail": "titleColor=rgb(231, 236, 231) brightness=233"
+    },
+    {
+      "name": "1280x800-dark-Toolbar-folded-default: toolbar role, geometry and tools",
+      "pass": true,
+      "detail": "{\"geometry\":true,\"labels\":[\"加粗\",\"斜体\",\"更多操作\"],\"rect\":{\"x\":29,\"y\":300,\"width\":180,\"height\":34}}"
+    },
+    {
+      "name": "1280x800-dark-Toolbar-folded-default: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "1280x800-dark-Toolbar-folded-disabled: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）\nToolbar\nfolded\ndisabled\ndark\nToolbar · composite · k"
+    },
+    {
+      "name": "1280x800-dark-Toolbar-folded-disabled: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=1280 innerWidth=1280"
+    },
+    {
+      "name": "1280x800-dark-Toolbar-folded-disabled: theme color dark",
+      "pass": true,
+      "detail": "titleColor=rgb(231, 236, 231) brightness=233"
+    },
+    {
+      "name": "1280x800-dark-Toolbar-folded-disabled: toolbar role, geometry and tools",
+      "pass": true,
+      "detail": "{\"geometry\":true,\"labels\":[\"加粗\",\"斜体\",\"更多操作\"],\"rect\":{\"x\":29,\"y\":300,\"width\":180,\"height\":34}}"
+    },
+    {
+      "name": "1280x800-dark-Toolbar-folded-disabled: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "1280x800-dark-Toolbar-folded-empty: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）\nToolbar\nfolded\nempty\ndark\nToolbar · composite · kit\n"
+    },
+    {
+      "name": "1280x800-dark-Toolbar-folded-empty: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=1280 innerWidth=1280"
+    },
+    {
+      "name": "1280x800-dark-Toolbar-folded-empty: theme color dark",
+      "pass": true,
+      "detail": "titleColor=rgb(231, 236, 231) brightness=233"
+    },
+    {
+      "name": "1280x800-dark-Toolbar-folded-empty: toolbar role, geometry and tools",
+      "pass": true,
+      "detail": "{\"geometry\":true,\"labels\":[],\"rect\":{\"x\":29,\"y\":300,\"width\":180,\"height\":6}}"
+    },
+    {
+      "name": "1280x800-dark-Toolbar-folded-empty: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "1280x800-dark-Item-default-default: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）\nItem\ndefault\ndefault\ndark\nItem · composite · kit\nsce"
+    },
+    {
+      "name": "1280x800-dark-Item-default-default: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=1280 innerWidth=1280"
+    },
+    {
+      "name": "1280x800-dark-Item-default-default: theme color dark",
+      "pass": true,
+      "detail": "titleColor=rgb(231, 236, 231) brightness=233"
+    },
+    {
+      "name": "1280x800-dark-Item-default-default: item row geometry and content",
+      "pass": true,
+      "detail": "{\"rowText\":\"今日 2 项 K龙骨运行时本地推理已启用 · 2 个任务运行中运行中关注 更新于 09:41\",\"filledRows\":1}"
+    },
+    {
+      "name": "1280x800-dark-Item-default-default: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "1280x800-dark-Item-default-empty: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）\nItem\ndefault\nempty\ndark\nItem · composite · kit\nscena"
+    },
+    {
+      "name": "1280x800-dark-Item-default-empty: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=1280 innerWidth=1280"
+    },
+    {
+      "name": "1280x800-dark-Item-default-empty: theme color dark",
+      "pass": true,
+      "detail": "titleColor=rgb(231, 236, 231) brightness=233"
+    },
+    {
+      "name": "1280x800-dark-Item-default-empty: item row geometry and content",
+      "pass": true,
+      "detail": "{\"rowText\":\"\",\"filledRows\":0}"
+    },
+    {
+      "name": "1280x800-dark-Item-default-empty: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "1280x800-dark-Item-outline-default: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）\nItem\noutline\ndefault\ndark\nItem · composite · kit\nsce"
+    },
+    {
+      "name": "1280x800-dark-Item-outline-default: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=1280 innerWidth=1280"
+    },
+    {
+      "name": "1280x800-dark-Item-outline-default: theme color dark",
+      "pass": true,
+      "detail": "titleColor=rgb(231, 236, 231) brightness=233"
+    },
+    {
+      "name": "1280x800-dark-Item-outline-default: item row geometry and content",
+      "pass": true,
+      "detail": "{\"rowText\":\"今日 2 项 K龙骨运行时本地推理已启用 · 2 个任务运行中运行中关注 更新于 09:41\",\"filledRows\":1}"
+    },
+    {
+      "name": "1280x800-dark-Item-outline-default: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "1280x800-dark-Item-outline-empty: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）\nItem\noutline\nempty\ndark\nItem · composite · kit\nscena"
+    },
+    {
+      "name": "1280x800-dark-Item-outline-empty: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=1280 innerWidth=1280"
+    },
+    {
+      "name": "1280x800-dark-Item-outline-empty: theme color dark",
+      "pass": true,
+      "detail": "titleColor=rgb(231, 236, 231) brightness=233"
+    },
+    {
+      "name": "1280x800-dark-Item-outline-empty: item row geometry and content",
+      "pass": true,
+      "detail": "{\"rowText\":\"\",\"filledRows\":0}"
+    },
+    {
+      "name": "1280x800-dark-Item-outline-empty: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "1280x800-dark-Item-muted-default: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）\nItem\nmuted\ndefault\ndark\nItem · composite · kit\nscena"
+    },
+    {
+      "name": "1280x800-dark-Item-muted-default: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=1280 innerWidth=1280"
+    },
+    {
+      "name": "1280x800-dark-Item-muted-default: theme color dark",
+      "pass": true,
+      "detail": "titleColor=rgb(231, 236, 231) brightness=233"
+    },
+    {
+      "name": "1280x800-dark-Item-muted-default: item row geometry and content",
+      "pass": true,
+      "detail": "{\"rowText\":\"今日 2 项 K龙骨运行时本地推理已启用 · 2 个任务运行中运行中关注 更新于 09:41\",\"filledRows\":1}"
+    },
+    {
+      "name": "1280x800-dark-Item-muted-default: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "1280x800-dark-Item-muted-empty: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）\nItem\nmuted\nempty\ndark\nItem · composite · kit\nscenari"
+    },
+    {
+      "name": "1280x800-dark-Item-muted-empty: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=1280 innerWidth=1280"
+    },
+    {
+      "name": "1280x800-dark-Item-muted-empty: theme color dark",
+      "pass": true,
+      "detail": "titleColor=rgb(231, 236, 231) brightness=233"
+    },
+    {
+      "name": "1280x800-dark-Item-muted-empty: item row geometry and content",
+      "pass": true,
+      "detail": "{\"rowText\":\"\",\"filledRows\":0}"
+    },
+    {
+      "name": "1280x800-dark-Item-muted-empty: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "1280x800-dark-Item-sm-default: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）\nItem\nsm\ndefault\ndark\nItem · composite · kit\nscenario"
+    },
+    {
+      "name": "1280x800-dark-Item-sm-default: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=1280 innerWidth=1280"
+    },
+    {
+      "name": "1280x800-dark-Item-sm-default: theme color dark",
+      "pass": true,
+      "detail": "titleColor=rgb(231, 236, 231) brightness=233"
+    },
+    {
+      "name": "1280x800-dark-Item-sm-default: item row geometry and content",
+      "pass": true,
+      "detail": "{\"rowText\":\"今日 2 项 K龙骨运行时本地推理已启用 · 2 个任务运行中运行中关注 更新于 09:41\",\"filledRows\":1}"
+    },
+    {
+      "name": "1280x800-dark-Item-sm-default: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "1280x800-dark-Item-sm-empty: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）\nItem\nsm\nempty\ndark\nItem · composite · kit\nscenario=I"
+    },
+    {
+      "name": "1280x800-dark-Item-sm-empty: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=1280 innerWidth=1280"
+    },
+    {
+      "name": "1280x800-dark-Item-sm-empty: theme color dark",
+      "pass": true,
+      "detail": "titleColor=rgb(231, 236, 231) brightness=233"
+    },
+    {
+      "name": "1280x800-dark-Item-sm-empty: item row geometry and content",
+      "pass": true,
+      "detail": "{\"rowText\":\"\",\"filledRows\":0}"
+    },
+    {
+      "name": "1280x800-dark-Item-sm-empty: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "1280x800-dark-ItemGroup-no-variants-default: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）\nItemGroup\nno-variants\ndefault\ndark\nItemGroup · compo"
+    },
+    {
+      "name": "1280x800-dark-ItemGroup-no-variants-default: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=1280 innerWidth=1280"
+    },
+    {
+      "name": "1280x800-dark-ItemGroup-no-variants-default: theme color dark",
+      "pass": true,
+      "detail": "titleColor=rgb(231, 236, 231) brightness=233"
+    },
+    {
+      "name": "1280x800-dark-ItemGroup-no-variants-default: list role and row count",
+      "pass": true,
+      "detail": "{\"geometry\":true,\"rows\":3,\"separators\":1,\"heights\":[1,50,58],\"text\":\"K龙骨运行时本地推理已启用 · 2 个任务运行中运行中关注 |  | W工作区同步事件日志已追平空闲\"}"
+    },
+    {
+      "name": "1280x800-dark-ItemGroup-no-variants-default: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "1280x800-dark-ItemGroup-no-variants-empty: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）\nItemGroup\nno-variants\nempty\ndark\nItemGroup · composi"
+    },
+    {
+      "name": "1280x800-dark-ItemGroup-no-variants-empty: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=1280 innerWidth=1280"
+    },
+    {
+      "name": "1280x800-dark-ItemGroup-no-variants-empty: theme color dark",
+      "pass": true,
+      "detail": "titleColor=rgb(231, 236, 231) brightness=233"
+    },
+    {
+      "name": "1280x800-dark-ItemGroup-no-variants-empty: list role and row count",
+      "pass": true,
+      "detail": "{\"geometry\":true,\"rows\":0,\"separators\":0,\"heights\":[],\"text\":\"\"}"
+    },
+    {
+      "name": "1280x800-dark-ItemGroup-no-variants-empty: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "1280x800-light-Toolbar-horizontal-default: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）\nToolbar\nhorizontal\ndefault\nlight\nToolbar · composite"
+    },
+    {
+      "name": "1280x800-light-Toolbar-horizontal-default: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=1280 innerWidth=1280"
+    },
+    {
+      "name": "1280x800-light-Toolbar-horizontal-default: theme color light",
+      "pass": true,
+      "detail": "titleColor=rgb(36, 43, 39) brightness=39"
+    },
+    {
+      "name": "1280x800-light-Toolbar-horizontal-default: toolbar role, geometry and tools",
+      "pass": true,
+      "detail": "{\"geometry\":true,\"labels\":[\"加粗\",\"斜体\",\"撤销\",\"重做\",\"更多操作\"],\"rect\":{\"x\":29,\"y\":300,\"width\":1222,\"height\":34}}"
+    },
+    {
+      "name": "1280x800-light-Toolbar-horizontal-default: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "1280x800-light-Toolbar-horizontal-disabled: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）\nToolbar\nhorizontal\ndisabled\nlight\nToolbar · composit"
+    },
+    {
+      "name": "1280x800-light-Toolbar-horizontal-disabled: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=1280 innerWidth=1280"
+    },
+    {
+      "name": "1280x800-light-Toolbar-horizontal-disabled: theme color light",
+      "pass": true,
+      "detail": "titleColor=rgb(36, 43, 39) brightness=39"
+    },
+    {
+      "name": "1280x800-light-Toolbar-horizontal-disabled: toolbar role, geometry and tools",
+      "pass": true,
+      "detail": "{\"geometry\":true,\"labels\":[\"加粗\",\"斜体\",\"撤销\",\"重做\",\"更多操作\"],\"rect\":{\"x\":29,\"y\":300,\"width\":1222,\"height\":34}}"
+    },
+    {
+      "name": "1280x800-light-Toolbar-horizontal-disabled: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "1280x800-light-Toolbar-horizontal-empty: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）\nToolbar\nhorizontal\nempty\nlight\nToolbar · composite ·"
+    },
+    {
+      "name": "1280x800-light-Toolbar-horizontal-empty: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=1280 innerWidth=1280"
+    },
+    {
+      "name": "1280x800-light-Toolbar-horizontal-empty: theme color light",
+      "pass": true,
+      "detail": "titleColor=rgb(36, 43, 39) brightness=39"
+    },
+    {
+      "name": "1280x800-light-Toolbar-horizontal-empty: toolbar role, geometry and tools",
+      "pass": true,
+      "detail": "{\"geometry\":true,\"labels\":[],\"rect\":{\"x\":29,\"y\":300,\"width\":1222,\"height\":6}}"
+    },
+    {
+      "name": "1280x800-light-Toolbar-horizontal-empty: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "1280x800-light-Toolbar-vertical-default: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）\nToolbar\nvertical\ndefault\nlight\nToolbar · composite ·"
+    },
+    {
+      "name": "1280x800-light-Toolbar-vertical-default: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=1280 innerWidth=1280"
+    },
+    {
+      "name": "1280x800-light-Toolbar-vertical-default: theme color light",
+      "pass": true,
+      "detail": "titleColor=rgb(36, 43, 39) brightness=39"
+    },
+    {
+      "name": "1280x800-light-Toolbar-vertical-default: toolbar role, geometry and tools",
+      "pass": true,
+      "detail": "{\"geometry\":true,\"labels\":[\"加粗\",\"斜体\",\"撤销\",\"重做\",\"更多操作\"],\"rect\":{\"x\":29,\"y\":300,\"width\":1222,\"height\":167}}"
+    },
+    {
+      "name": "1280x800-light-Toolbar-vertical-default: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "1280x800-light-Toolbar-vertical-disabled: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）\nToolbar\nvertical\ndisabled\nlight\nToolbar · composite "
+    },
+    {
+      "name": "1280x800-light-Toolbar-vertical-disabled: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=1280 innerWidth=1280"
+    },
+    {
+      "name": "1280x800-light-Toolbar-vertical-disabled: theme color light",
+      "pass": true,
+      "detail": "titleColor=rgb(36, 43, 39) brightness=39"
+    },
+    {
+      "name": "1280x800-light-Toolbar-vertical-disabled: toolbar role, geometry and tools",
+      "pass": true,
+      "detail": "{\"geometry\":true,\"labels\":[\"加粗\",\"斜体\",\"撤销\",\"重做\",\"更多操作\"],\"rect\":{\"x\":29,\"y\":300,\"width\":1222,\"height\":167}}"
+    },
+    {
+      "name": "1280x800-light-Toolbar-vertical-disabled: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "1280x800-light-Toolbar-vertical-empty: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）\nToolbar\nvertical\nempty\nlight\nToolbar · composite · k"
+    },
+    {
+      "name": "1280x800-light-Toolbar-vertical-empty: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=1280 innerWidth=1280"
+    },
+    {
+      "name": "1280x800-light-Toolbar-vertical-empty: theme color light",
+      "pass": true,
+      "detail": "titleColor=rgb(36, 43, 39) brightness=39"
+    },
+    {
+      "name": "1280x800-light-Toolbar-vertical-empty: toolbar role, geometry and tools",
+      "pass": true,
+      "detail": "{\"geometry\":true,\"labels\":[],\"rect\":{\"x\":29,\"y\":300,\"width\":1222,\"height\":6}}"
+    },
+    {
+      "name": "1280x800-light-Toolbar-vertical-empty: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "1280x800-light-Toolbar-folded-default: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）\nToolbar\nfolded\ndefault\nlight\nToolbar · composite · k"
+    },
+    {
+      "name": "1280x800-light-Toolbar-folded-default: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=1280 innerWidth=1280"
+    },
+    {
+      "name": "1280x800-light-Toolbar-folded-default: theme color light",
+      "pass": true,
+      "detail": "titleColor=rgb(36, 43, 39) brightness=39"
+    },
+    {
+      "name": "1280x800-light-Toolbar-folded-default: toolbar role, geometry and tools",
+      "pass": true,
+      "detail": "{\"geometry\":true,\"labels\":[\"加粗\",\"斜体\",\"更多操作\"],\"rect\":{\"x\":29,\"y\":300,\"width\":180,\"height\":34}}"
+    },
+    {
+      "name": "1280x800-light-Toolbar-folded-default: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "1280x800-light-Toolbar-folded-disabled: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）\nToolbar\nfolded\ndisabled\nlight\nToolbar · composite · "
+    },
+    {
+      "name": "1280x800-light-Toolbar-folded-disabled: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=1280 innerWidth=1280"
+    },
+    {
+      "name": "1280x800-light-Toolbar-folded-disabled: theme color light",
+      "pass": true,
+      "detail": "titleColor=rgb(36, 43, 39) brightness=39"
+    },
+    {
+      "name": "1280x800-light-Toolbar-folded-disabled: toolbar role, geometry and tools",
+      "pass": true,
+      "detail": "{\"geometry\":true,\"labels\":[\"加粗\",\"斜体\",\"更多操作\"],\"rect\":{\"x\":29,\"y\":300,\"width\":180,\"height\":34}}"
+    },
+    {
+      "name": "1280x800-light-Toolbar-folded-disabled: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "1280x800-light-Toolbar-folded-empty: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）\nToolbar\nfolded\nempty\nlight\nToolbar · composite · kit"
+    },
+    {
+      "name": "1280x800-light-Toolbar-folded-empty: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=1280 innerWidth=1280"
+    },
+    {
+      "name": "1280x800-light-Toolbar-folded-empty: theme color light",
+      "pass": true,
+      "detail": "titleColor=rgb(36, 43, 39) brightness=39"
+    },
+    {
+      "name": "1280x800-light-Toolbar-folded-empty: toolbar role, geometry and tools",
+      "pass": true,
+      "detail": "{\"geometry\":true,\"labels\":[],\"rect\":{\"x\":29,\"y\":300,\"width\":180,\"height\":6}}"
+    },
+    {
+      "name": "1280x800-light-Toolbar-folded-empty: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "1280x800-light-Item-default-default: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）\nItem\ndefault\ndefault\nlight\nItem · composite · kit\nsc"
+    },
+    {
+      "name": "1280x800-light-Item-default-default: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=1280 innerWidth=1280"
+    },
+    {
+      "name": "1280x800-light-Item-default-default: theme color light",
+      "pass": true,
+      "detail": "titleColor=rgb(36, 43, 39) brightness=39"
+    },
+    {
+      "name": "1280x800-light-Item-default-default: item row geometry and content",
+      "pass": true,
+      "detail": "{\"rowText\":\"今日 2 项 K龙骨运行时本地推理已启用 · 2 个任务运行中运行中关注 更新于 09:41\",\"filledRows\":1}"
+    },
+    {
+      "name": "1280x800-light-Item-default-default: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "1280x800-light-Item-default-empty: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）\nItem\ndefault\nempty\nlight\nItem · composite · kit\nscen"
+    },
+    {
+      "name": "1280x800-light-Item-default-empty: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=1280 innerWidth=1280"
+    },
+    {
+      "name": "1280x800-light-Item-default-empty: theme color light",
+      "pass": true,
+      "detail": "titleColor=rgb(36, 43, 39) brightness=39"
+    },
+    {
+      "name": "1280x800-light-Item-default-empty: item row geometry and content",
+      "pass": true,
+      "detail": "{\"rowText\":\"\",\"filledRows\":0}"
+    },
+    {
+      "name": "1280x800-light-Item-default-empty: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "1280x800-light-Item-outline-default: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）\nItem\noutline\ndefault\nlight\nItem · composite · kit\nsc"
+    },
+    {
+      "name": "1280x800-light-Item-outline-default: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=1280 innerWidth=1280"
+    },
+    {
+      "name": "1280x800-light-Item-outline-default: theme color light",
+      "pass": true,
+      "detail": "titleColor=rgb(36, 43, 39) brightness=39"
+    },
+    {
+      "name": "1280x800-light-Item-outline-default: item row geometry and content",
+      "pass": true,
+      "detail": "{\"rowText\":\"今日 2 项 K龙骨运行时本地推理已启用 · 2 个任务运行中运行中关注 更新于 09:41\",\"filledRows\":1}"
+    },
+    {
+      "name": "1280x800-light-Item-outline-default: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "1280x800-light-Item-outline-empty: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）\nItem\noutline\nempty\nlight\nItem · composite · kit\nscen"
+    },
+    {
+      "name": "1280x800-light-Item-outline-empty: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=1280 innerWidth=1280"
+    },
+    {
+      "name": "1280x800-light-Item-outline-empty: theme color light",
+      "pass": true,
+      "detail": "titleColor=rgb(36, 43, 39) brightness=39"
+    },
+    {
+      "name": "1280x800-light-Item-outline-empty: item row geometry and content",
+      "pass": true,
+      "detail": "{\"rowText\":\"\",\"filledRows\":0}"
+    },
+    {
+      "name": "1280x800-light-Item-outline-empty: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "1280x800-light-Item-muted-default: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）\nItem\nmuted\ndefault\nlight\nItem · composite · kit\nscen"
+    },
+    {
+      "name": "1280x800-light-Item-muted-default: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=1280 innerWidth=1280"
+    },
+    {
+      "name": "1280x800-light-Item-muted-default: theme color light",
+      "pass": true,
+      "detail": "titleColor=rgb(36, 43, 39) brightness=39"
+    },
+    {
+      "name": "1280x800-light-Item-muted-default: item row geometry and content",
+      "pass": true,
+      "detail": "{\"rowText\":\"今日 2 项 K龙骨运行时本地推理已启用 · 2 个任务运行中运行中关注 更新于 09:41\",\"filledRows\":1}"
+    },
+    {
+      "name": "1280x800-light-Item-muted-default: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "1280x800-light-Item-muted-empty: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）\nItem\nmuted\nempty\nlight\nItem · composite · kit\nscenar"
+    },
+    {
+      "name": "1280x800-light-Item-muted-empty: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=1280 innerWidth=1280"
+    },
+    {
+      "name": "1280x800-light-Item-muted-empty: theme color light",
+      "pass": true,
+      "detail": "titleColor=rgb(36, 43, 39) brightness=39"
+    },
+    {
+      "name": "1280x800-light-Item-muted-empty: item row geometry and content",
+      "pass": true,
+      "detail": "{\"rowText\":\"\",\"filledRows\":0}"
+    },
+    {
+      "name": "1280x800-light-Item-muted-empty: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "1280x800-light-Item-sm-default: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）\nItem\nsm\ndefault\nlight\nItem · composite · kit\nscenari"
+    },
+    {
+      "name": "1280x800-light-Item-sm-default: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=1280 innerWidth=1280"
+    },
+    {
+      "name": "1280x800-light-Item-sm-default: theme color light",
+      "pass": true,
+      "detail": "titleColor=rgb(36, 43, 39) brightness=39"
+    },
+    {
+      "name": "1280x800-light-Item-sm-default: item row geometry and content",
+      "pass": true,
+      "detail": "{\"rowText\":\"今日 2 项 K龙骨运行时本地推理已启用 · 2 个任务运行中运行中关注 更新于 09:41\",\"filledRows\":1}"
+    },
+    {
+      "name": "1280x800-light-Item-sm-default: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "1280x800-light-Item-sm-empty: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）\nItem\nsm\nempty\nlight\nItem · composite · kit\nscenario="
+    },
+    {
+      "name": "1280x800-light-Item-sm-empty: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=1280 innerWidth=1280"
+    },
+    {
+      "name": "1280x800-light-Item-sm-empty: theme color light",
+      "pass": true,
+      "detail": "titleColor=rgb(36, 43, 39) brightness=39"
+    },
+    {
+      "name": "1280x800-light-Item-sm-empty: item row geometry and content",
+      "pass": true,
+      "detail": "{\"rowText\":\"\",\"filledRows\":0}"
+    },
+    {
+      "name": "1280x800-light-Item-sm-empty: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "1280x800-light-ItemGroup-no-variants-default: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）\nItemGroup\nno-variants\ndefault\nlight\nItemGroup · comp"
+    },
+    {
+      "name": "1280x800-light-ItemGroup-no-variants-default: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=1280 innerWidth=1280"
+    },
+    {
+      "name": "1280x800-light-ItemGroup-no-variants-default: theme color light",
+      "pass": true,
+      "detail": "titleColor=rgb(36, 43, 39) brightness=39"
+    },
+    {
+      "name": "1280x800-light-ItemGroup-no-variants-default: list role and row count",
+      "pass": true,
+      "detail": "{\"geometry\":true,\"rows\":3,\"separators\":1,\"heights\":[1,50,58],\"text\":\"K龙骨运行时本地推理已启用 · 2 个任务运行中运行中关注 |  | W工作区同步事件日志已追平空闲\"}"
+    },
+    {
+      "name": "1280x800-light-ItemGroup-no-variants-default: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "1280x800-light-ItemGroup-no-variants-empty: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）\nItemGroup\nno-variants\nempty\nlight\nItemGroup · compos"
+    },
+    {
+      "name": "1280x800-light-ItemGroup-no-variants-empty: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=1280 innerWidth=1280"
+    },
+    {
+      "name": "1280x800-light-ItemGroup-no-variants-empty: theme color light",
+      "pass": true,
+      "detail": "titleColor=rgb(36, 43, 39) brightness=39"
+    },
+    {
+      "name": "1280x800-light-ItemGroup-no-variants-empty: list role and row count",
+      "pass": true,
+      "detail": "{\"geometry\":true,\"rows\":0,\"separators\":0,\"heights\":[],\"text\":\"\"}"
+    },
+    {
+      "name": "1280x800-light-ItemGroup-no-variants-empty: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "390x844-dark-Toolbar-horizontal-default: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明\n（无运行时 renderer）\nToolbar\nhorizontal\ndefault\ndark\nToolbar · composite"
+    },
+    {
+      "name": "390x844-dark-Toolbar-horizontal-default: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390x844-dark-Toolbar-horizontal-default: theme color dark",
+      "pass": true,
+      "detail": "titleColor=rgb(231, 236, 231) brightness=233"
+    },
+    {
+      "name": "390x844-dark-Toolbar-horizontal-default: toolbar role, geometry and tools",
+      "pass": true,
+      "detail": "{\"geometry\":true,\"labels\":[\"加粗\",\"斜体\",\"撤销\",\"重做\",\"更多操作\"],\"rect\":{\"x\":29,\"y\":351,\"width\":332,\"height\":34}}"
+    },
+    {
+      "name": "390x844-dark-Toolbar-horizontal-default: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "390x844-dark-Toolbar-horizontal-disabled: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明\n（无运行时 renderer）\nToolbar\nhorizontal\ndisabled\ndark\nToolbar · composit"
+    },
+    {
+      "name": "390x844-dark-Toolbar-horizontal-disabled: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390x844-dark-Toolbar-horizontal-disabled: theme color dark",
+      "pass": true,
+      "detail": "titleColor=rgb(231, 236, 231) brightness=233"
+    },
+    {
+      "name": "390x844-dark-Toolbar-horizontal-disabled: toolbar role, geometry and tools",
+      "pass": true,
+      "detail": "{\"geometry\":true,\"labels\":[\"加粗\",\"斜体\",\"撤销\",\"重做\",\"更多操作\"],\"rect\":{\"x\":29,\"y\":351,\"width\":332,\"height\":34}}"
+    },
+    {
+      "name": "390x844-dark-Toolbar-horizontal-disabled: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "390x844-dark-Toolbar-horizontal-empty: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明\n（无运行时 renderer）\nToolbar\nhorizontal\nempty\ndark\nToolbar · composite ·"
+    },
+    {
+      "name": "390x844-dark-Toolbar-horizontal-empty: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390x844-dark-Toolbar-horizontal-empty: theme color dark",
+      "pass": true,
+      "detail": "titleColor=rgb(231, 236, 231) brightness=233"
+    },
+    {
+      "name": "390x844-dark-Toolbar-horizontal-empty: toolbar role, geometry and tools",
+      "pass": true,
+      "detail": "{\"geometry\":true,\"labels\":[],\"rect\":{\"x\":29,\"y\":351,\"width\":332,\"height\":6}}"
+    },
+    {
+      "name": "390x844-dark-Toolbar-horizontal-empty: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "390x844-dark-Toolbar-vertical-default: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明\n（无运行时 renderer）\nToolbar\nvertical\ndefault\ndark\nToolbar · composite ·"
+    },
+    {
+      "name": "390x844-dark-Toolbar-vertical-default: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390x844-dark-Toolbar-vertical-default: theme color dark",
+      "pass": true,
+      "detail": "titleColor=rgb(231, 236, 231) brightness=233"
+    },
+    {
+      "name": "390x844-dark-Toolbar-vertical-default: toolbar role, geometry and tools",
+      "pass": true,
+      "detail": "{\"geometry\":true,\"labels\":[\"加粗\",\"斜体\",\"撤销\",\"重做\",\"更多操作\"],\"rect\":{\"x\":29,\"y\":351,\"width\":332,\"height\":167}}"
+    },
+    {
+      "name": "390x844-dark-Toolbar-vertical-default: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "390x844-dark-Toolbar-vertical-disabled: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明\n（无运行时 renderer）\nToolbar\nvertical\ndisabled\ndark\nToolbar · composite "
+    },
+    {
+      "name": "390x844-dark-Toolbar-vertical-disabled: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390x844-dark-Toolbar-vertical-disabled: theme color dark",
+      "pass": true,
+      "detail": "titleColor=rgb(231, 236, 231) brightness=233"
+    },
+    {
+      "name": "390x844-dark-Toolbar-vertical-disabled: toolbar role, geometry and tools",
+      "pass": true,
+      "detail": "{\"geometry\":true,\"labels\":[\"加粗\",\"斜体\",\"撤销\",\"重做\",\"更多操作\"],\"rect\":{\"x\":29,\"y\":351,\"width\":332,\"height\":167}}"
+    },
+    {
+      "name": "390x844-dark-Toolbar-vertical-disabled: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "390x844-dark-Toolbar-vertical-empty: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明\n（无运行时 renderer）\nToolbar\nvertical\nempty\ndark\nToolbar · composite · k"
+    },
+    {
+      "name": "390x844-dark-Toolbar-vertical-empty: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390x844-dark-Toolbar-vertical-empty: theme color dark",
+      "pass": true,
+      "detail": "titleColor=rgb(231, 236, 231) brightness=233"
+    },
+    {
+      "name": "390x844-dark-Toolbar-vertical-empty: toolbar role, geometry and tools",
+      "pass": true,
+      "detail": "{\"geometry\":true,\"labels\":[],\"rect\":{\"x\":29,\"y\":351,\"width\":332,\"height\":6}}"
+    },
+    {
+      "name": "390x844-dark-Toolbar-vertical-empty: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "390x844-dark-Toolbar-folded-default: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明\n（无运行时 renderer）\nToolbar\nfolded\ndefault\ndark\nToolbar · composite · k"
+    },
+    {
+      "name": "390x844-dark-Toolbar-folded-default: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390x844-dark-Toolbar-folded-default: theme color dark",
+      "pass": true,
+      "detail": "titleColor=rgb(231, 236, 231) brightness=233"
+    },
+    {
+      "name": "390x844-dark-Toolbar-folded-default: toolbar role, geometry and tools",
+      "pass": true,
+      "detail": "{\"geometry\":true,\"labels\":[\"加粗\",\"斜体\",\"更多操作\"],\"rect\":{\"x\":29,\"y\":351,\"width\":180,\"height\":34}}"
+    },
+    {
+      "name": "390x844-dark-Toolbar-folded-default: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "390x844-dark-Toolbar-folded-disabled: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明\n（无运行时 renderer）\nToolbar\nfolded\ndisabled\ndark\nToolbar · composite · "
+    },
+    {
+      "name": "390x844-dark-Toolbar-folded-disabled: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390x844-dark-Toolbar-folded-disabled: theme color dark",
+      "pass": true,
+      "detail": "titleColor=rgb(231, 236, 231) brightness=233"
+    },
+    {
+      "name": "390x844-dark-Toolbar-folded-disabled: toolbar role, geometry and tools",
+      "pass": true,
+      "detail": "{\"geometry\":true,\"labels\":[\"加粗\",\"斜体\",\"更多操作\"],\"rect\":{\"x\":29,\"y\":351,\"width\":180,\"height\":34}}"
+    },
+    {
+      "name": "390x844-dark-Toolbar-folded-disabled: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "390x844-dark-Toolbar-folded-empty: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明\n（无运行时 renderer）\nToolbar\nfolded\nempty\ndark\nToolbar · composite · kit"
+    },
+    {
+      "name": "390x844-dark-Toolbar-folded-empty: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390x844-dark-Toolbar-folded-empty: theme color dark",
+      "pass": true,
+      "detail": "titleColor=rgb(231, 236, 231) brightness=233"
+    },
+    {
+      "name": "390x844-dark-Toolbar-folded-empty: toolbar role, geometry and tools",
+      "pass": true,
+      "detail": "{\"geometry\":true,\"labels\":[],\"rect\":{\"x\":29,\"y\":351,\"width\":180,\"height\":6}}"
+    },
+    {
+      "name": "390x844-dark-Toolbar-folded-empty: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "390x844-dark-Item-default-default: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明\n（无运行时 renderer）\nItem\ndefault\ndefault\ndark\nItem · composite · kit\nsc"
+    },
+    {
+      "name": "390x844-dark-Item-default-default: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390x844-dark-Item-default-default: theme color dark",
+      "pass": true,
+      "detail": "titleColor=rgb(231, 236, 231) brightness=233"
+    },
+    {
+      "name": "390x844-dark-Item-default-default: item row geometry and content",
+      "pass": true,
+      "detail": "{\"rowText\":\"今日 2 项 K龙骨运行时本地推理已启用 · 2 个任务运行中运行中关注 更新于 09:41\",\"filledRows\":1}"
+    },
+    {
+      "name": "390x844-dark-Item-default-default: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "390x844-dark-Item-default-empty: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明\n（无运行时 renderer）\nItem\ndefault\nempty\ndark\nItem · composite · kit\nscen"
+    },
+    {
+      "name": "390x844-dark-Item-default-empty: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390x844-dark-Item-default-empty: theme color dark",
+      "pass": true,
+      "detail": "titleColor=rgb(231, 236, 231) brightness=233"
+    },
+    {
+      "name": "390x844-dark-Item-default-empty: item row geometry and content",
+      "pass": true,
+      "detail": "{\"rowText\":\"\",\"filledRows\":0}"
+    },
+    {
+      "name": "390x844-dark-Item-default-empty: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "390x844-dark-Item-outline-default: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明\n（无运行时 renderer）\nItem\noutline\ndefault\ndark\nItem · composite · kit\nsc"
+    },
+    {
+      "name": "390x844-dark-Item-outline-default: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390x844-dark-Item-outline-default: theme color dark",
+      "pass": true,
+      "detail": "titleColor=rgb(231, 236, 231) brightness=233"
+    },
+    {
+      "name": "390x844-dark-Item-outline-default: item row geometry and content",
+      "pass": true,
+      "detail": "{\"rowText\":\"今日 2 项 K龙骨运行时本地推理已启用 · 2 个任务运行中运行中关注 更新于 09:41\",\"filledRows\":1}"
+    },
+    {
+      "name": "390x844-dark-Item-outline-default: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "390x844-dark-Item-outline-empty: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明\n（无运行时 renderer）\nItem\noutline\nempty\ndark\nItem · composite · kit\nscen"
+    },
+    {
+      "name": "390x844-dark-Item-outline-empty: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390x844-dark-Item-outline-empty: theme color dark",
+      "pass": true,
+      "detail": "titleColor=rgb(231, 236, 231) brightness=233"
+    },
+    {
+      "name": "390x844-dark-Item-outline-empty: item row geometry and content",
+      "pass": true,
+      "detail": "{\"rowText\":\"\",\"filledRows\":0}"
+    },
+    {
+      "name": "390x844-dark-Item-outline-empty: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "390x844-dark-Item-muted-default: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明\n（无运行时 renderer）\nItem\nmuted\ndefault\ndark\nItem · composite · kit\nscen"
+    },
+    {
+      "name": "390x844-dark-Item-muted-default: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390x844-dark-Item-muted-default: theme color dark",
+      "pass": true,
+      "detail": "titleColor=rgb(231, 236, 231) brightness=233"
+    },
+    {
+      "name": "390x844-dark-Item-muted-default: item row geometry and content",
+      "pass": true,
+      "detail": "{\"rowText\":\"今日 2 项 K龙骨运行时本地推理已启用 · 2 个任务运行中运行中关注 更新于 09:41\",\"filledRows\":1}"
+    },
+    {
+      "name": "390x844-dark-Item-muted-default: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "390x844-dark-Item-muted-empty: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明\n（无运行时 renderer）\nItem\nmuted\nempty\ndark\nItem · composite · kit\nscenar"
+    },
+    {
+      "name": "390x844-dark-Item-muted-empty: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390x844-dark-Item-muted-empty: theme color dark",
+      "pass": true,
+      "detail": "titleColor=rgb(231, 236, 231) brightness=233"
+    },
+    {
+      "name": "390x844-dark-Item-muted-empty: item row geometry and content",
+      "pass": true,
+      "detail": "{\"rowText\":\"\",\"filledRows\":0}"
+    },
+    {
+      "name": "390x844-dark-Item-muted-empty: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "390x844-dark-Item-sm-default: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明\n（无运行时 renderer）\nItem\nsm\ndefault\ndark\nItem · composite · kit\nscenari"
+    },
+    {
+      "name": "390x844-dark-Item-sm-default: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390x844-dark-Item-sm-default: theme color dark",
+      "pass": true,
+      "detail": "titleColor=rgb(231, 236, 231) brightness=233"
+    },
+    {
+      "name": "390x844-dark-Item-sm-default: item row geometry and content",
+      "pass": true,
+      "detail": "{\"rowText\":\"今日 2 项 K龙骨运行时本地推理已启用 · 2 个任务运行中运行中关注 更新于 09:41\",\"filledRows\":1}"
+    },
+    {
+      "name": "390x844-dark-Item-sm-default: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "390x844-dark-Item-sm-empty: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明\n（无运行时 renderer）\nItem\nsm\nempty\ndark\nItem · composite · kit\nscenario="
+    },
+    {
+      "name": "390x844-dark-Item-sm-empty: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390x844-dark-Item-sm-empty: theme color dark",
+      "pass": true,
+      "detail": "titleColor=rgb(231, 236, 231) brightness=233"
+    },
+    {
+      "name": "390x844-dark-Item-sm-empty: item row geometry and content",
+      "pass": true,
+      "detail": "{\"rowText\":\"\",\"filledRows\":0}"
+    },
+    {
+      "name": "390x844-dark-Item-sm-empty: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "390x844-dark-ItemGroup-no-variants-default: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明\n（无运行时 renderer）\nItemGroup\nno-variants\ndefault\ndark\nItemGroup · comp"
+    },
+    {
+      "name": "390x844-dark-ItemGroup-no-variants-default: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390x844-dark-ItemGroup-no-variants-default: theme color dark",
+      "pass": true,
+      "detail": "titleColor=rgb(231, 236, 231) brightness=233"
+    },
+    {
+      "name": "390x844-dark-ItemGroup-no-variants-default: list role and row count",
+      "pass": true,
+      "detail": "{\"geometry\":true,\"rows\":3,\"separators\":1,\"heights\":[1,50,72],\"text\":\"K龙骨运行时本地推理已启用 · 2 个任务运行中运行中关注 |  | W工作区同步事件日志已追平空闲\"}"
+    },
+    {
+      "name": "390x844-dark-ItemGroup-no-variants-default: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "390x844-dark-ItemGroup-no-variants-empty: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明\n（无运行时 renderer）\nItemGroup\nno-variants\nempty\ndark\nItemGroup · compos"
+    },
+    {
+      "name": "390x844-dark-ItemGroup-no-variants-empty: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390x844-dark-ItemGroup-no-variants-empty: theme color dark",
+      "pass": true,
+      "detail": "titleColor=rgb(231, 236, 231) brightness=233"
+    },
+    {
+      "name": "390x844-dark-ItemGroup-no-variants-empty: list role and row count",
+      "pass": true,
+      "detail": "{\"geometry\":true,\"rows\":0,\"separators\":0,\"heights\":[],\"text\":\"\"}"
+    },
+    {
+      "name": "390x844-dark-ItemGroup-no-variants-empty: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "390x844-light-Toolbar-horizontal-default: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明\n（无运行时 renderer）\nToolbar\nhorizontal\ndefault\nlight\nToolbar · composit"
+    },
+    {
+      "name": "390x844-light-Toolbar-horizontal-default: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390x844-light-Toolbar-horizontal-default: theme color light",
+      "pass": true,
+      "detail": "titleColor=rgb(36, 43, 39) brightness=39"
+    },
+    {
+      "name": "390x844-light-Toolbar-horizontal-default: toolbar role, geometry and tools",
+      "pass": true,
+      "detail": "{\"geometry\":true,\"labels\":[\"加粗\",\"斜体\",\"撤销\",\"重做\",\"更多操作\"],\"rect\":{\"x\":29,\"y\":351,\"width\":332,\"height\":34}}"
+    },
+    {
+      "name": "390x844-light-Toolbar-horizontal-default: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "390x844-light-Toolbar-horizontal-disabled: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明\n（无运行时 renderer）\nToolbar\nhorizontal\ndisabled\nlight\nToolbar · composi"
+    },
+    {
+      "name": "390x844-light-Toolbar-horizontal-disabled: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390x844-light-Toolbar-horizontal-disabled: theme color light",
+      "pass": true,
+      "detail": "titleColor=rgb(36, 43, 39) brightness=39"
+    },
+    {
+      "name": "390x844-light-Toolbar-horizontal-disabled: toolbar role, geometry and tools",
+      "pass": true,
+      "detail": "{\"geometry\":true,\"labels\":[\"加粗\",\"斜体\",\"撤销\",\"重做\",\"更多操作\"],\"rect\":{\"x\":29,\"y\":351,\"width\":332,\"height\":34}}"
+    },
+    {
+      "name": "390x844-light-Toolbar-horizontal-disabled: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "390x844-light-Toolbar-horizontal-empty: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明\n（无运行时 renderer）\nToolbar\nhorizontal\nempty\nlight\nToolbar · composite "
+    },
+    {
+      "name": "390x844-light-Toolbar-horizontal-empty: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390x844-light-Toolbar-horizontal-empty: theme color light",
+      "pass": true,
+      "detail": "titleColor=rgb(36, 43, 39) brightness=39"
+    },
+    {
+      "name": "390x844-light-Toolbar-horizontal-empty: toolbar role, geometry and tools",
+      "pass": true,
+      "detail": "{\"geometry\":true,\"labels\":[],\"rect\":{\"x\":29,\"y\":351,\"width\":332,\"height\":6}}"
+    },
+    {
+      "name": "390x844-light-Toolbar-horizontal-empty: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "390x844-light-Toolbar-vertical-default: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明\n（无运行时 renderer）\nToolbar\nvertical\ndefault\nlight\nToolbar · composite "
+    },
+    {
+      "name": "390x844-light-Toolbar-vertical-default: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390x844-light-Toolbar-vertical-default: theme color light",
+      "pass": true,
+      "detail": "titleColor=rgb(36, 43, 39) brightness=39"
+    },
+    {
+      "name": "390x844-light-Toolbar-vertical-default: toolbar role, geometry and tools",
+      "pass": true,
+      "detail": "{\"geometry\":true,\"labels\":[\"加粗\",\"斜体\",\"撤销\",\"重做\",\"更多操作\"],\"rect\":{\"x\":29,\"y\":351,\"width\":332,\"height\":167}}"
+    },
+    {
+      "name": "390x844-light-Toolbar-vertical-default: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "390x844-light-Toolbar-vertical-disabled: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明\n（无运行时 renderer）\nToolbar\nvertical\ndisabled\nlight\nToolbar · composite"
+    },
+    {
+      "name": "390x844-light-Toolbar-vertical-disabled: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390x844-light-Toolbar-vertical-disabled: theme color light",
+      "pass": true,
+      "detail": "titleColor=rgb(36, 43, 39) brightness=39"
+    },
+    {
+      "name": "390x844-light-Toolbar-vertical-disabled: toolbar role, geometry and tools",
+      "pass": true,
+      "detail": "{\"geometry\":true,\"labels\":[\"加粗\",\"斜体\",\"撤销\",\"重做\",\"更多操作\"],\"rect\":{\"x\":29,\"y\":351,\"width\":332,\"height\":167}}"
+    },
+    {
+      "name": "390x844-light-Toolbar-vertical-disabled: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "390x844-light-Toolbar-vertical-empty: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明\n（无运行时 renderer）\nToolbar\nvertical\nempty\nlight\nToolbar · composite · "
+    },
+    {
+      "name": "390x844-light-Toolbar-vertical-empty: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390x844-light-Toolbar-vertical-empty: theme color light",
+      "pass": true,
+      "detail": "titleColor=rgb(36, 43, 39) brightness=39"
+    },
+    {
+      "name": "390x844-light-Toolbar-vertical-empty: toolbar role, geometry and tools",
+      "pass": true,
+      "detail": "{\"geometry\":true,\"labels\":[],\"rect\":{\"x\":29,\"y\":351,\"width\":332,\"height\":6}}"
+    },
+    {
+      "name": "390x844-light-Toolbar-vertical-empty: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "390x844-light-Toolbar-folded-default: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明\n（无运行时 renderer）\nToolbar\nfolded\ndefault\nlight\nToolbar · composite · "
+    },
+    {
+      "name": "390x844-light-Toolbar-folded-default: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390x844-light-Toolbar-folded-default: theme color light",
+      "pass": true,
+      "detail": "titleColor=rgb(36, 43, 39) brightness=39"
+    },
+    {
+      "name": "390x844-light-Toolbar-folded-default: toolbar role, geometry and tools",
+      "pass": true,
+      "detail": "{\"geometry\":true,\"labels\":[\"加粗\",\"斜体\",\"更多操作\"],\"rect\":{\"x\":29,\"y\":351,\"width\":180,\"height\":34}}"
+    },
+    {
+      "name": "390x844-light-Toolbar-folded-default: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "390x844-light-Toolbar-folded-disabled: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明\n（无运行时 renderer）\nToolbar\nfolded\ndisabled\nlight\nToolbar · composite ·"
+    },
+    {
+      "name": "390x844-light-Toolbar-folded-disabled: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390x844-light-Toolbar-folded-disabled: theme color light",
+      "pass": true,
+      "detail": "titleColor=rgb(36, 43, 39) brightness=39"
+    },
+    {
+      "name": "390x844-light-Toolbar-folded-disabled: toolbar role, geometry and tools",
+      "pass": true,
+      "detail": "{\"geometry\":true,\"labels\":[\"加粗\",\"斜体\",\"更多操作\"],\"rect\":{\"x\":29,\"y\":351,\"width\":180,\"height\":34}}"
+    },
+    {
+      "name": "390x844-light-Toolbar-folded-disabled: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "390x844-light-Toolbar-folded-empty: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明\n（无运行时 renderer）\nToolbar\nfolded\nempty\nlight\nToolbar · composite · ki"
+    },
+    {
+      "name": "390x844-light-Toolbar-folded-empty: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390x844-light-Toolbar-folded-empty: theme color light",
+      "pass": true,
+      "detail": "titleColor=rgb(36, 43, 39) brightness=39"
+    },
+    {
+      "name": "390x844-light-Toolbar-folded-empty: toolbar role, geometry and tools",
+      "pass": true,
+      "detail": "{\"geometry\":true,\"labels\":[],\"rect\":{\"x\":29,\"y\":351,\"width\":180,\"height\":6}}"
+    },
+    {
+      "name": "390x844-light-Toolbar-folded-empty: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "390x844-light-Item-default-default: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明\n（无运行时 renderer）\nItem\ndefault\ndefault\nlight\nItem · composite · kit\ns"
+    },
+    {
+      "name": "390x844-light-Item-default-default: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390x844-light-Item-default-default: theme color light",
+      "pass": true,
+      "detail": "titleColor=rgb(36, 43, 39) brightness=39"
+    },
+    {
+      "name": "390x844-light-Item-default-default: item row geometry and content",
+      "pass": true,
+      "detail": "{\"rowText\":\"今日 2 项 K龙骨运行时本地推理已启用 · 2 个任务运行中运行中关注 更新于 09:41\",\"filledRows\":1}"
+    },
+    {
+      "name": "390x844-light-Item-default-default: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "390x844-light-Item-default-empty: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明\n（无运行时 renderer）\nItem\ndefault\nempty\nlight\nItem · composite · kit\nsce"
+    },
+    {
+      "name": "390x844-light-Item-default-empty: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390x844-light-Item-default-empty: theme color light",
+      "pass": true,
+      "detail": "titleColor=rgb(36, 43, 39) brightness=39"
+    },
+    {
+      "name": "390x844-light-Item-default-empty: item row geometry and content",
+      "pass": true,
+      "detail": "{\"rowText\":\"\",\"filledRows\":0}"
+    },
+    {
+      "name": "390x844-light-Item-default-empty: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "390x844-light-Item-outline-default: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明\n（无运行时 renderer）\nItem\noutline\ndefault\nlight\nItem · composite · kit\ns"
+    },
+    {
+      "name": "390x844-light-Item-outline-default: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390x844-light-Item-outline-default: theme color light",
+      "pass": true,
+      "detail": "titleColor=rgb(36, 43, 39) brightness=39"
+    },
+    {
+      "name": "390x844-light-Item-outline-default: item row geometry and content",
+      "pass": true,
+      "detail": "{\"rowText\":\"今日 2 项 K龙骨运行时本地推理已启用 · 2 个任务运行中运行中关注 更新于 09:41\",\"filledRows\":1}"
+    },
+    {
+      "name": "390x844-light-Item-outline-default: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "390x844-light-Item-outline-empty: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明\n（无运行时 renderer）\nItem\noutline\nempty\nlight\nItem · composite · kit\nsce"
+    },
+    {
+      "name": "390x844-light-Item-outline-empty: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390x844-light-Item-outline-empty: theme color light",
+      "pass": true,
+      "detail": "titleColor=rgb(36, 43, 39) brightness=39"
+    },
+    {
+      "name": "390x844-light-Item-outline-empty: item row geometry and content",
+      "pass": true,
+      "detail": "{\"rowText\":\"\",\"filledRows\":0}"
+    },
+    {
+      "name": "390x844-light-Item-outline-empty: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "390x844-light-Item-muted-default: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明\n（无运行时 renderer）\nItem\nmuted\ndefault\nlight\nItem · composite · kit\nsce"
+    },
+    {
+      "name": "390x844-light-Item-muted-default: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390x844-light-Item-muted-default: theme color light",
+      "pass": true,
+      "detail": "titleColor=rgb(36, 43, 39) brightness=39"
+    },
+    {
+      "name": "390x844-light-Item-muted-default: item row geometry and content",
+      "pass": true,
+      "detail": "{\"rowText\":\"今日 2 项 K龙骨运行时本地推理已启用 · 2 个任务运行中运行中关注 更新于 09:41\",\"filledRows\":1}"
+    },
+    {
+      "name": "390x844-light-Item-muted-default: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "390x844-light-Item-muted-empty: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明\n（无运行时 renderer）\nItem\nmuted\nempty\nlight\nItem · composite · kit\nscena"
+    },
+    {
+      "name": "390x844-light-Item-muted-empty: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390x844-light-Item-muted-empty: theme color light",
+      "pass": true,
+      "detail": "titleColor=rgb(36, 43, 39) brightness=39"
+    },
+    {
+      "name": "390x844-light-Item-muted-empty: item row geometry and content",
+      "pass": true,
+      "detail": "{\"rowText\":\"\",\"filledRows\":0}"
+    },
+    {
+      "name": "390x844-light-Item-muted-empty: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "390x844-light-Item-sm-default: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明\n（无运行时 renderer）\nItem\nsm\ndefault\nlight\nItem · composite · kit\nscenar"
+    },
+    {
+      "name": "390x844-light-Item-sm-default: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390x844-light-Item-sm-default: theme color light",
+      "pass": true,
+      "detail": "titleColor=rgb(36, 43, 39) brightness=39"
+    },
+    {
+      "name": "390x844-light-Item-sm-default: item row geometry and content",
+      "pass": true,
+      "detail": "{\"rowText\":\"今日 2 项 K龙骨运行时本地推理已启用 · 2 个任务运行中运行中关注 更新于 09:41\",\"filledRows\":1}"
+    },
+    {
+      "name": "390x844-light-Item-sm-default: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "390x844-light-Item-sm-empty: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明\n（无运行时 renderer）\nItem\nsm\nempty\nlight\nItem · composite · kit\nscenario"
+    },
+    {
+      "name": "390x844-light-Item-sm-empty: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390x844-light-Item-sm-empty: theme color light",
+      "pass": true,
+      "detail": "titleColor=rgb(36, 43, 39) brightness=39"
+    },
+    {
+      "name": "390x844-light-Item-sm-empty: item row geometry and content",
+      "pass": true,
+      "detail": "{\"rowText\":\"\",\"filledRows\":0}"
+    },
+    {
+      "name": "390x844-light-Item-sm-empty: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "390x844-light-ItemGroup-no-variants-default: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明\n（无运行时 renderer）\nItemGroup\nno-variants\ndefault\nlight\nItemGroup · com"
+    },
+    {
+      "name": "390x844-light-ItemGroup-no-variants-default: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390x844-light-ItemGroup-no-variants-default: theme color light",
+      "pass": true,
+      "detail": "titleColor=rgb(36, 43, 39) brightness=39"
+    },
+    {
+      "name": "390x844-light-ItemGroup-no-variants-default: list role and row count",
+      "pass": true,
+      "detail": "{\"geometry\":true,\"rows\":3,\"separators\":1,\"heights\":[1,50,72],\"text\":\"K龙骨运行时本地推理已启用 · 2 个任务运行中运行中关注 |  | W工作区同步事件日志已追平空闲\"}"
+    },
+    {
+      "name": "390x844-light-ItemGroup-no-variants-default: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "390x844-light-ItemGroup-no-variants-empty: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明\n（无运行时 renderer）\nItemGroup\nno-variants\nempty\nlight\nItemGroup · compo"
+    },
+    {
+      "name": "390x844-light-ItemGroup-no-variants-empty: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390x844-light-ItemGroup-no-variants-empty: theme color light",
+      "pass": true,
+      "detail": "titleColor=rgb(36, 43, 39) brightness=39"
+    },
+    {
+      "name": "390x844-light-ItemGroup-no-variants-empty: list role and row count",
+      "pass": true,
+      "detail": "{\"geometry\":true,\"rows\":0,\"separators\":0,\"heights\":[],\"text\":\"\"}"
+    },
+    {
+      "name": "390x844-light-ItemGroup-no-variants-empty: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "theme: screenshot SHA differs for 1280x800-Toolbar-horizontal-default",
+      "pass": true,
+      "detail": "dark=3c34ff918bc5 light=08b07e169cf4"
+    },
+    {
+      "name": "theme: screenshot SHA differs for 1280x800-Toolbar-horizontal-disabled",
+      "pass": true,
+      "detail": "dark=349514c0d062 light=39c35a6a77ea"
+    },
+    {
+      "name": "theme: screenshot SHA differs for 1280x800-Toolbar-horizontal-empty",
+      "pass": true,
+      "detail": "dark=134c97035e36 light=cf04f4eeceeb"
+    },
+    {
+      "name": "theme: screenshot SHA differs for 1280x800-Toolbar-vertical-default",
+      "pass": true,
+      "detail": "dark=5182b4251ca9 light=e1e4ff2619d3"
+    },
+    {
+      "name": "theme: screenshot SHA differs for 1280x800-Toolbar-vertical-disabled",
+      "pass": true,
+      "detail": "dark=049ec9f202c9 light=9110f600d5fd"
+    },
+    {
+      "name": "theme: screenshot SHA differs for 1280x800-Toolbar-vertical-empty",
+      "pass": true,
+      "detail": "dark=06fdcab662f7 light=8ae5152a3b23"
+    },
+    {
+      "name": "theme: screenshot SHA differs for 1280x800-Toolbar-folded-default",
+      "pass": true,
+      "detail": "dark=a073da33c903 light=1ea40e167015"
+    },
+    {
+      "name": "theme: screenshot SHA differs for 1280x800-Toolbar-folded-disabled",
+      "pass": true,
+      "detail": "dark=44128f3d01d7 light=1ab668ca331e"
+    },
+    {
+      "name": "theme: screenshot SHA differs for 1280x800-Toolbar-folded-empty",
+      "pass": true,
+      "detail": "dark=50a92701587a light=c210dd9f1098"
+    },
+    {
+      "name": "theme: screenshot SHA differs for 1280x800-Item-default-default",
+      "pass": true,
+      "detail": "dark=25251b0f2f78 light=68cc249140ce"
+    },
+    {
+      "name": "theme: screenshot SHA differs for 1280x800-Item-default-empty",
+      "pass": true,
+      "detail": "dark=a681e7c46178 light=029ab1ef325e"
+    },
+    {
+      "name": "theme: screenshot SHA differs for 1280x800-Item-outline-default",
+      "pass": true,
+      "detail": "dark=bd9f8eb0d9ed light=1fa6e0c57b0f"
+    },
+    {
+      "name": "theme: screenshot SHA differs for 1280x800-Item-outline-empty",
+      "pass": true,
+      "detail": "dark=94c62f40201f light=afaefe40baf3"
+    },
+    {
+      "name": "theme: screenshot SHA differs for 1280x800-Item-muted-default",
+      "pass": true,
+      "detail": "dark=b9a02ac4d4d9 light=d19f9e3ac1b0"
+    },
+    {
+      "name": "theme: screenshot SHA differs for 1280x800-Item-muted-empty",
+      "pass": true,
+      "detail": "dark=3685ce58451c light=3ab8536b311f"
+    },
+    {
+      "name": "theme: screenshot SHA differs for 1280x800-Item-sm-default",
+      "pass": true,
+      "detail": "dark=219658e4ee70 light=f1ee2f2fff9e"
+    },
+    {
+      "name": "theme: screenshot SHA differs for 1280x800-Item-sm-empty",
+      "pass": true,
+      "detail": "dark=f11125446afb light=f61390e753b6"
+    },
+    {
+      "name": "theme: screenshot SHA differs for 1280x800-ItemGroup-no-variants-default",
+      "pass": true,
+      "detail": "dark=53437f79175b light=8bffdbf11b22"
+    },
+    {
+      "name": "theme: screenshot SHA differs for 1280x800-ItemGroup-no-variants-empty",
+      "pass": true,
+      "detail": "dark=ce9daaf8dc83 light=a7913338234f"
+    },
+    {
+      "name": "theme: screenshot SHA differs for 390x844-Toolbar-horizontal-default",
+      "pass": true,
+      "detail": "dark=b590cdd3bd36 light=5d380ea8b4b0"
+    },
+    {
+      "name": "theme: screenshot SHA differs for 390x844-Toolbar-horizontal-disabled",
+      "pass": true,
+      "detail": "dark=5fd40bea087f light=debad23bb400"
+    },
+    {
+      "name": "theme: screenshot SHA differs for 390x844-Toolbar-horizontal-empty",
+      "pass": true,
+      "detail": "dark=fa07f523bf64 light=308c7052080b"
+    },
+    {
+      "name": "theme: screenshot SHA differs for 390x844-Toolbar-vertical-default",
+      "pass": true,
+      "detail": "dark=5f038061ffde light=c706381be892"
+    },
+    {
+      "name": "theme: screenshot SHA differs for 390x844-Toolbar-vertical-disabled",
+      "pass": true,
+      "detail": "dark=10cf168e03b7 light=95e3642eb19a"
+    },
+    {
+      "name": "theme: screenshot SHA differs for 390x844-Toolbar-vertical-empty",
+      "pass": true,
+      "detail": "dark=c653c616261a light=b5e6cc4524e4"
+    },
+    {
+      "name": "theme: screenshot SHA differs for 390x844-Toolbar-folded-default",
+      "pass": true,
+      "detail": "dark=c0f4ebef7cbf light=833a6174e02c"
+    },
+    {
+      "name": "theme: screenshot SHA differs for 390x844-Toolbar-folded-disabled",
+      "pass": true,
+      "detail": "dark=5e78ece68c3f light=23c0235ddce1"
+    },
+    {
+      "name": "theme: screenshot SHA differs for 390x844-Toolbar-folded-empty",
+      "pass": true,
+      "detail": "dark=c715970c3834 light=b5f8cce2390b"
+    },
+    {
+      "name": "theme: screenshot SHA differs for 390x844-Item-default-default",
+      "pass": true,
+      "detail": "dark=8ef8fa23a8cf light=d56398c900a8"
+    },
+    {
+      "name": "theme: screenshot SHA differs for 390x844-Item-default-empty",
+      "pass": true,
+      "detail": "dark=06caa5396a9d light=089895203894"
+    },
+    {
+      "name": "theme: screenshot SHA differs for 390x844-Item-outline-default",
+      "pass": true,
+      "detail": "dark=78af105cbe32 light=8c186d58edcf"
+    },
+    {
+      "name": "theme: screenshot SHA differs for 390x844-Item-outline-empty",
+      "pass": true,
+      "detail": "dark=a3272c8121f0 light=310b6f415871"
+    },
+    {
+      "name": "theme: screenshot SHA differs for 390x844-Item-muted-default",
+      "pass": true,
+      "detail": "dark=79cbbf6fb391 light=b45ff137002e"
+    },
+    {
+      "name": "theme: screenshot SHA differs for 390x844-Item-muted-empty",
+      "pass": true,
+      "detail": "dark=857ace0b2aed light=4f7e79ff8f04"
+    },
+    {
+      "name": "theme: screenshot SHA differs for 390x844-Item-sm-default",
+      "pass": true,
+      "detail": "dark=b622d7911fc5 light=7761031dd6d7"
+    },
+    {
+      "name": "theme: screenshot SHA differs for 390x844-Item-sm-empty",
+      "pass": true,
+      "detail": "dark=c8464b6bf4de light=b9b657e73ca4"
+    },
+    {
+      "name": "theme: screenshot SHA differs for 390x844-ItemGroup-no-variants-default",
+      "pass": true,
+      "detail": "dark=8b674000d3c2 light=ed6226fb8f2c"
+    },
+    {
+      "name": "theme: screenshot SHA differs for 390x844-ItemGroup-no-variants-empty",
+      "pass": true,
+      "detail": "dark=6735119fe52b light=caccf037af1f"
+    },
+    {
+      "name": "interaction: Toolbar folds history into the overflow menu",
+      "pass": true,
+      "detail": "{\"visible\":[\"加粗\",\"斜体\",\"更多操作\"],\"menuText\":\"更多工具历史撤销重做清空格式\",\"menuItems\":[\"撤销\",\"重做\",\"清空格式\"]}"
+    },
+    {
+      "name": "interaction: choosing a folded tool closes the overflow menu",
+      "pass": true,
+      "detail": "menus=0"
+    },
+    {
+      "name": "interaction: Toolbar toggle presses and reports its state",
+      "pass": true,
+      "detail": "{\"before\":\"false\",\"after\":\"true\"}"
+    },
+    {
+      "name": "interaction: Item action presses without leaving the row's layout",
+      "pass": true,
+      "detail": "{\"before\":\"false\",\"after\":\"true\"}"
+    },
+    {
+      "name": "interaction: ItemGroup exposes a list with rows and one separator",
+      "pass": true,
+      "detail": "{\"lists\":2,\"rows\":3,\"separators\":1,\"text\":\"Components Preview\\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）\\nItemGroup\\nno-variants\\ndefault\\ndark\\nItemGroup · composite · kit\\nscenario=ItemGroup:no-variants:default:rendered · renderer=ItemGroup · variant=no-variants · state=default · source=../src/ui/kit/index\\n K\\n龙骨运行时\\n本地推理已启用 · 2 个任务运行中\\n运行中\\n关注\\n W\\n工作区同步\\n事件日志已追平\\n空闲\\nC1 · 基础件: 11\\nC2 · 表单件: 17\\nC3 · 容器件: 11\\nC4 · 浮层与导航: 15\\nC5 · 布局原语: 4\\nL · 布局块: 5\"}"
+    },
+    {
+      "name": "interaction: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    }
+  ],
+  "shots": [
+    {
+      "key": "1280x800-dark-Toolbar-horizontal-default",
+      "entry": "Toolbar",
+      "variant": "horizontal",
+      "state": "default",
+      "viewport": "1280x800",
+      "theme": "dark",
+      "url": "http://127.0.0.1:13600/?entry=Toolbar&state=default&variant=horizontal&theme=dark",
+      "shot": "screenshots/1280x800-dark-Toolbar-horizontal-default.png",
+      "probe": {
+        "path": "/?entry=Toolbar&state=default&variant=horizontal&theme=dark",
+        "textHead": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）\nToolbar\nhorizontal\ndefault\ndark\nToolbar · composite · kit\nscenario=Toolbar:horizontal:default:rendered · renderer=Toolbar · variant=horizontal · state=default · source=../src/ui/kit/index\n加粗\n斜体\n撤销\n重做\nC1 · 基础件: 11\nC2 · 表单件: 17\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(231, 236, 231)",
+        "scrollWidth": 1280,
+        "innerWidth": 1280,
+        "scrollHeight": 800,
+        "innerHeight": 800,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false,
+        "toolbar": {
+          "count": 1,
+          "rect": {
+            "x": 29,
+            "y": 300,
+            "width": 1222,
+            "height": 34
+          },
+          "labels": [
+            "加粗",
+            "斜体",
+            "撤销",
+            "重做",
+            "更多操作"
+          ]
+        },
+        "list": null,
+        "liText": ""
+      }
+    },
+    {
+      "key": "1280x800-dark-Toolbar-horizontal-disabled",
+      "entry": "Toolbar",
+      "variant": "horizontal",
+      "state": "disabled",
+      "viewport": "1280x800",
+      "theme": "dark",
+      "url": "http://127.0.0.1:13600/?entry=Toolbar&state=disabled&variant=horizontal&theme=dark",
+      "shot": "screenshots/1280x800-dark-Toolbar-horizontal-disabled.png",
+      "probe": {
+        "path": "/?entry=Toolbar&state=disabled&variant=horizontal&theme=dark",
+        "textHead": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）\nToolbar\nhorizontal\ndisabled\ndark\nToolbar · composite · kit\nscenario=Toolbar:horizontal:disabled:rendered · renderer=Toolbar · variant=horizontal · state=disabled · source=../src/ui/kit/index\n加粗\n斜体\n撤销\n重做\nC1 · 基础件: 11\nC2 · 表单件: 17\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(231, 236, 231)",
+        "scrollWidth": 1280,
+        "innerWidth": 1280,
+        "scrollHeight": 800,
+        "innerHeight": 800,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false,
+        "toolbar": {
+          "count": 1,
+          "rect": {
+            "x": 29,
+            "y": 300,
+            "width": 1222,
+            "height": 34
+          },
+          "labels": [
+            "加粗",
+            "斜体",
+            "撤销",
+            "重做",
+            "更多操作"
+          ]
+        },
+        "list": null,
+        "liText": ""
+      }
+    },
+    {
+      "key": "1280x800-dark-Toolbar-horizontal-empty",
+      "entry": "Toolbar",
+      "variant": "horizontal",
+      "state": "empty",
+      "viewport": "1280x800",
+      "theme": "dark",
+      "url": "http://127.0.0.1:13600/?entry=Toolbar&state=empty&variant=horizontal&theme=dark",
+      "shot": "screenshots/1280x800-dark-Toolbar-horizontal-empty.png",
+      "probe": {
+        "path": "/?entry=Toolbar&state=empty&variant=horizontal&theme=dark",
+        "textHead": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）\nToolbar\nhorizontal\nempty\ndark\nToolbar · composite · kit\nscenario=Toolbar:horizontal:empty:rendered · renderer=Toolbar · variant=horizontal · state=empty · source=../src/ui/kit/index\nC1 · 基础件: 11\nC2 · 表单件: 17\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(231, 236, 231)",
+        "scrollWidth": 1280,
+        "innerWidth": 1280,
+        "scrollHeight": 800,
+        "innerHeight": 800,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false,
+        "toolbar": {
+          "count": 1,
+          "rect": {
+            "x": 29,
+            "y": 300,
+            "width": 1222,
+            "height": 6
+          },
+          "labels": []
+        },
+        "list": null,
+        "liText": ""
+      }
+    },
+    {
+      "key": "1280x800-dark-Toolbar-vertical-default",
+      "entry": "Toolbar",
+      "variant": "vertical",
+      "state": "default",
+      "viewport": "1280x800",
+      "theme": "dark",
+      "url": "http://127.0.0.1:13600/?entry=Toolbar&state=default&variant=vertical&theme=dark",
+      "shot": "screenshots/1280x800-dark-Toolbar-vertical-default.png",
+      "probe": {
+        "path": "/?entry=Toolbar&state=default&variant=vertical&theme=dark",
+        "textHead": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）\nToolbar\nvertical\ndefault\ndark\nToolbar · composite · kit\nscenario=Toolbar:vertical:default:rendered · renderer=Toolbar · variant=vertical · state=default · source=../src/ui/kit/index\n加粗\n斜体\n撤销\n重做\nC1 · 基础件: 11\nC2 · 表单件: 17\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(231, 236, 231)",
+        "scrollWidth": 1280,
+        "innerWidth": 1280,
+        "scrollHeight": 800,
+        "innerHeight": 800,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false,
+        "toolbar": {
+          "count": 1,
+          "rect": {
+            "x": 29,
+            "y": 300,
+            "width": 1222,
+            "height": 167
+          },
+          "labels": [
+            "加粗",
+            "斜体",
+            "撤销",
+            "重做",
+            "更多操作"
+          ]
+        },
+        "list": null,
+        "liText": ""
+      }
+    },
+    {
+      "key": "1280x800-dark-Toolbar-vertical-disabled",
+      "entry": "Toolbar",
+      "variant": "vertical",
+      "state": "disabled",
+      "viewport": "1280x800",
+      "theme": "dark",
+      "url": "http://127.0.0.1:13600/?entry=Toolbar&state=disabled&variant=vertical&theme=dark",
+      "shot": "screenshots/1280x800-dark-Toolbar-vertical-disabled.png",
+      "probe": {
+        "path": "/?entry=Toolbar&state=disabled&variant=vertical&theme=dark",
+        "textHead": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）\nToolbar\nvertical\ndisabled\ndark\nToolbar · composite · kit\nscenario=Toolbar:vertical:disabled:rendered · renderer=Toolbar · variant=vertical · state=disabled · source=../src/ui/kit/index\n加粗\n斜体\n撤销\n重做\nC1 · 基础件: 11\nC2 · 表单件: 17\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(231, 236, 231)",
+        "scrollWidth": 1280,
+        "innerWidth": 1280,
+        "scrollHeight": 800,
+        "innerHeight": 800,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false,
+        "toolbar": {
+          "count": 1,
+          "rect": {
+            "x": 29,
+            "y": 300,
+            "width": 1222,
+            "height": 167
+          },
+          "labels": [
+            "加粗",
+            "斜体",
+            "撤销",
+            "重做",
+            "更多操作"
+          ]
+        },
+        "list": null,
+        "liText": ""
+      }
+    },
+    {
+      "key": "1280x800-dark-Toolbar-vertical-empty",
+      "entry": "Toolbar",
+      "variant": "vertical",
+      "state": "empty",
+      "viewport": "1280x800",
+      "theme": "dark",
+      "url": "http://127.0.0.1:13600/?entry=Toolbar&state=empty&variant=vertical&theme=dark",
+      "shot": "screenshots/1280x800-dark-Toolbar-vertical-empty.png",
+      "probe": {
+        "path": "/?entry=Toolbar&state=empty&variant=vertical&theme=dark",
+        "textHead": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）\nToolbar\nvertical\nempty\ndark\nToolbar · composite · kit\nscenario=Toolbar:vertical:empty:rendered · renderer=Toolbar · variant=vertical · state=empty · source=../src/ui/kit/index\nC1 · 基础件: 11\nC2 · 表单件: 17\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(231, 236, 231)",
+        "scrollWidth": 1280,
+        "innerWidth": 1280,
+        "scrollHeight": 800,
+        "innerHeight": 800,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false,
+        "toolbar": {
+          "count": 1,
+          "rect": {
+            "x": 29,
+            "y": 300,
+            "width": 1222,
+            "height": 6
+          },
+          "labels": []
+        },
+        "list": null,
+        "liText": ""
+      }
+    },
+    {
+      "key": "1280x800-dark-Toolbar-folded-default",
+      "entry": "Toolbar",
+      "variant": "folded",
+      "state": "default",
+      "viewport": "1280x800",
+      "theme": "dark",
+      "url": "http://127.0.0.1:13600/?entry=Toolbar&state=default&variant=folded&theme=dark",
+      "shot": "screenshots/1280x800-dark-Toolbar-folded-default.png",
+      "probe": {
+        "path": "/?entry=Toolbar&state=default&variant=folded&theme=dark",
+        "textHead": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）\nToolbar\nfolded\ndefault\ndark\nToolbar · composite · kit\nscenario=Toolbar:folded:default:rendered · renderer=Toolbar · variant=folded · state=default · source=../src/ui/kit/index\n加粗\n斜体\nC1 · 基础件: 11\nC2 · 表单件: 17\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(231, 236, 231)",
+        "scrollWidth": 1280,
+        "innerWidth": 1280,
+        "scrollHeight": 800,
+        "innerHeight": 800,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false,
+        "toolbar": {
+          "count": 1,
+          "rect": {
+            "x": 29,
+            "y": 300,
+            "width": 180,
+            "height": 34
+          },
+          "labels": [
+            "加粗",
+            "斜体",
+            "更多操作"
+          ]
+        },
+        "list": null,
+        "liText": ""
+      }
+    },
+    {
+      "key": "1280x800-dark-Toolbar-folded-disabled",
+      "entry": "Toolbar",
+      "variant": "folded",
+      "state": "disabled",
+      "viewport": "1280x800",
+      "theme": "dark",
+      "url": "http://127.0.0.1:13600/?entry=Toolbar&state=disabled&variant=folded&theme=dark",
+      "shot": "screenshots/1280x800-dark-Toolbar-folded-disabled.png",
+      "probe": {
+        "path": "/?entry=Toolbar&state=disabled&variant=folded&theme=dark",
+        "textHead": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）\nToolbar\nfolded\ndisabled\ndark\nToolbar · composite · kit\nscenario=Toolbar:folded:disabled:rendered · renderer=Toolbar · variant=folded · state=disabled · source=../src/ui/kit/index\n加粗\n斜体\nC1 · 基础件: 11\nC2 · 表单件: 17\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(231, 236, 231)",
+        "scrollWidth": 1280,
+        "innerWidth": 1280,
+        "scrollHeight": 800,
+        "innerHeight": 800,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false,
+        "toolbar": {
+          "count": 1,
+          "rect": {
+            "x": 29,
+            "y": 300,
+            "width": 180,
+            "height": 34
+          },
+          "labels": [
+            "加粗",
+            "斜体",
+            "更多操作"
+          ]
+        },
+        "list": null,
+        "liText": ""
+      }
+    },
+    {
+      "key": "1280x800-dark-Toolbar-folded-empty",
+      "entry": "Toolbar",
+      "variant": "folded",
+      "state": "empty",
+      "viewport": "1280x800",
+      "theme": "dark",
+      "url": "http://127.0.0.1:13600/?entry=Toolbar&state=empty&variant=folded&theme=dark",
+      "shot": "screenshots/1280x800-dark-Toolbar-folded-empty.png",
+      "probe": {
+        "path": "/?entry=Toolbar&state=empty&variant=folded&theme=dark",
+        "textHead": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）\nToolbar\nfolded\nempty\ndark\nToolbar · composite · kit\nscenario=Toolbar:folded:empty:rendered · renderer=Toolbar · variant=folded · state=empty · source=../src/ui/kit/index\nC1 · 基础件: 11\nC2 · 表单件: 17\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(231, 236, 231)",
+        "scrollWidth": 1280,
+        "innerWidth": 1280,
+        "scrollHeight": 800,
+        "innerHeight": 800,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false,
+        "toolbar": {
+          "count": 1,
+          "rect": {
+            "x": 29,
+            "y": 300,
+            "width": 180,
+            "height": 6
+          },
+          "labels": []
+        },
+        "list": null,
+        "liText": ""
+      }
+    },
+    {
+      "key": "1280x800-dark-Item-default-default",
+      "entry": "Item",
+      "variant": "default",
+      "state": "default",
+      "viewport": "1280x800",
+      "theme": "dark",
+      "url": "http://127.0.0.1:13600/?entry=Item&state=default&variant=default&theme=dark",
+      "shot": "screenshots/1280x800-dark-Item-default-default.png",
+      "probe": {
+        "path": "/?entry=Item&state=default&variant=default&theme=dark",
+        "textHead": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）\nItem\ndefault\ndefault\ndark\nItem · composite · kit\nscenario=Item:default:default:rendered · renderer=Item · variant=default · state=default · source=../src/ui/kit/index\n 今日\n 2 项\n K\n龙骨运行时\n本地推理已启用 · 2 个任务运行中\n运行中\n关注\n 更新于 09:41\nC1 · 基础件: 11\nC2 · 表单件: 17\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(231, 236, 231)",
+        "scrollWidth": 1280,
+        "innerWidth": 1280,
+        "scrollHeight": 800,
+        "innerHeight": 800,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false,
+        "toolbar": null,
+        "list": null,
+        "liText": "今日 2 项 K龙骨运行时本地推理已启用 · 2 个任务运行中运行中关注 更新于 09:41"
+      }
+    },
+    {
+      "key": "1280x800-dark-Item-default-empty",
+      "entry": "Item",
+      "variant": "default",
+      "state": "empty",
+      "viewport": "1280x800",
+      "theme": "dark",
+      "url": "http://127.0.0.1:13600/?entry=Item&state=empty&variant=default&theme=dark",
+      "shot": "screenshots/1280x800-dark-Item-default-empty.png",
+      "probe": {
+        "path": "/?entry=Item&state=empty&variant=default&theme=dark",
+        "textHead": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）\nItem\ndefault\nempty\ndark\nItem · composite · kit\nscenario=Item:default:empty:rendered · renderer=Item · variant=default · state=empty · source=../src/ui/kit/index\nC1 · 基础件: 11\nC2 · 表单件: 17\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(231, 236, 231)",
+        "scrollWidth": 1280,
+        "innerWidth": 1280,
+        "scrollHeight": 800,
+        "innerHeight": 800,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false,
+        "toolbar": null,
+        "list": null,
+        "liText": ""
+      }
+    },
+    {
+      "key": "1280x800-dark-Item-outline-default",
+      "entry": "Item",
+      "variant": "outline",
+      "state": "default",
+      "viewport": "1280x800",
+      "theme": "dark",
+      "url": "http://127.0.0.1:13600/?entry=Item&state=default&variant=outline&theme=dark",
+      "shot": "screenshots/1280x800-dark-Item-outline-default.png",
+      "probe": {
+        "path": "/?entry=Item&state=default&variant=outline&theme=dark",
+        "textHead": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）\nItem\noutline\ndefault\ndark\nItem · composite · kit\nscenario=Item:outline:default:rendered · renderer=Item · variant=outline · state=default · source=../src/ui/kit/index\n 今日\n 2 项\n K\n龙骨运行时\n本地推理已启用 · 2 个任务运行中\n运行中\n关注\n 更新于 09:41\nC1 · 基础件: 11\nC2 · 表单件: 17\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(231, 236, 231)",
+        "scrollWidth": 1280,
+        "innerWidth": 1280,
+        "scrollHeight": 800,
+        "innerHeight": 800,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false,
+        "toolbar": null,
+        "list": null,
+        "liText": "今日 2 项 K龙骨运行时本地推理已启用 · 2 个任务运行中运行中关注 更新于 09:41"
+      }
+    },
+    {
+      "key": "1280x800-dark-Item-outline-empty",
+      "entry": "Item",
+      "variant": "outline",
+      "state": "empty",
+      "viewport": "1280x800",
+      "theme": "dark",
+      "url": "http://127.0.0.1:13600/?entry=Item&state=empty&variant=outline&theme=dark",
+      "shot": "screenshots/1280x800-dark-Item-outline-empty.png",
+      "probe": {
+        "path": "/?entry=Item&state=empty&variant=outline&theme=dark",
+        "textHead": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）\nItem\noutline\nempty\ndark\nItem · composite · kit\nscenario=Item:outline:empty:rendered · renderer=Item · variant=outline · state=empty · source=../src/ui/kit/index\nC1 · 基础件: 11\nC2 · 表单件: 17\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(231, 236, 231)",
+        "scrollWidth": 1280,
+        "innerWidth": 1280,
+        "scrollHeight": 800,
+        "innerHeight": 800,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false,
+        "toolbar": null,
+        "list": null,
+        "liText": ""
+      }
+    },
+    {
+      "key": "1280x800-dark-Item-muted-default",
+      "entry": "Item",
+      "variant": "muted",
+      "state": "default",
+      "viewport": "1280x800",
+      "theme": "dark",
+      "url": "http://127.0.0.1:13600/?entry=Item&state=default&variant=muted&theme=dark",
+      "shot": "screenshots/1280x800-dark-Item-muted-default.png",
+      "probe": {
+        "path": "/?entry=Item&state=default&variant=muted&theme=dark",
+        "textHead": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）\nItem\nmuted\ndefault\ndark\nItem · composite · kit\nscenario=Item:muted:default:rendered · renderer=Item · variant=muted · state=default · source=../src/ui/kit/index\n 今日\n 2 项\n K\n龙骨运行时\n本地推理已启用 · 2 个任务运行中\n运行中\n关注\n 更新于 09:41\nC1 · 基础件: 11\nC2 · 表单件: 17\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(231, 236, 231)",
+        "scrollWidth": 1280,
+        "innerWidth": 1280,
+        "scrollHeight": 800,
+        "innerHeight": 800,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false,
+        "toolbar": null,
+        "list": null,
+        "liText": "今日 2 项 K龙骨运行时本地推理已启用 · 2 个任务运行中运行中关注 更新于 09:41"
+      }
+    },
+    {
+      "key": "1280x800-dark-Item-muted-empty",
+      "entry": "Item",
+      "variant": "muted",
+      "state": "empty",
+      "viewport": "1280x800",
+      "theme": "dark",
+      "url": "http://127.0.0.1:13600/?entry=Item&state=empty&variant=muted&theme=dark",
+      "shot": "screenshots/1280x800-dark-Item-muted-empty.png",
+      "probe": {
+        "path": "/?entry=Item&state=empty&variant=muted&theme=dark",
+        "textHead": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）\nItem\nmuted\nempty\ndark\nItem · composite · kit\nscenario=Item:muted:empty:rendered · renderer=Item · variant=muted · state=empty · source=../src/ui/kit/index\nC1 · 基础件: 11\nC2 · 表单件: 17\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(231, 236, 231)",
+        "scrollWidth": 1280,
+        "innerWidth": 1280,
+        "scrollHeight": 800,
+        "innerHeight": 800,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false,
+        "toolbar": null,
+        "list": null,
+        "liText": ""
+      }
+    },
+    {
+      "key": "1280x800-dark-Item-sm-default",
+      "entry": "Item",
+      "variant": "sm",
+      "state": "default",
+      "viewport": "1280x800",
+      "theme": "dark",
+      "url": "http://127.0.0.1:13600/?entry=Item&state=default&variant=sm&theme=dark",
+      "shot": "screenshots/1280x800-dark-Item-sm-default.png",
+      "probe": {
+        "path": "/?entry=Item&state=default&variant=sm&theme=dark",
+        "textHead": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）\nItem\nsm\ndefault\ndark\nItem · composite · kit\nscenario=Item:sm:default:rendered · renderer=Item · variant=sm · state=default · source=../src/ui/kit/index\n 今日\n 2 项\n K\n龙骨运行时\n本地推理已启用 · 2 个任务运行中\n运行中\n关注\n 更新于 09:41\nC1 · 基础件: 11\nC2 · 表单件: 17\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(231, 236, 231)",
+        "scrollWidth": 1280,
+        "innerWidth": 1280,
+        "scrollHeight": 800,
+        "innerHeight": 800,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false,
+        "toolbar": null,
+        "list": null,
+        "liText": "今日 2 项 K龙骨运行时本地推理已启用 · 2 个任务运行中运行中关注 更新于 09:41"
+      }
+    },
+    {
+      "key": "1280x800-dark-Item-sm-empty",
+      "entry": "Item",
+      "variant": "sm",
+      "state": "empty",
+      "viewport": "1280x800",
+      "theme": "dark",
+      "url": "http://127.0.0.1:13600/?entry=Item&state=empty&variant=sm&theme=dark",
+      "shot": "screenshots/1280x800-dark-Item-sm-empty.png",
+      "probe": {
+        "path": "/?entry=Item&state=empty&variant=sm&theme=dark",
+        "textHead": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）\nItem\nsm\nempty\ndark\nItem · composite · kit\nscenario=Item:sm:empty:rendered · renderer=Item · variant=sm · state=empty · source=../src/ui/kit/index\nC1 · 基础件: 11\nC2 · 表单件: 17\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(231, 236, 231)",
+        "scrollWidth": 1280,
+        "innerWidth": 1280,
+        "scrollHeight": 800,
+        "innerHeight": 800,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false,
+        "toolbar": null,
+        "list": null,
+        "liText": ""
+      }
+    },
+    {
+      "key": "1280x800-dark-ItemGroup-no-variants-default",
+      "entry": "ItemGroup",
+      "variant": "no-variants",
+      "state": "default",
+      "viewport": "1280x800",
+      "theme": "dark",
+      "url": "http://127.0.0.1:13600/?entry=ItemGroup&state=default&variant=no-variants&theme=dark",
+      "shot": "screenshots/1280x800-dark-ItemGroup-no-variants-default.png",
+      "probe": {
+        "path": "/?entry=ItemGroup&state=default&variant=no-variants&theme=dark",
+        "textHead": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）\nItemGroup\nno-variants\ndefault\ndark\nItemGroup · composite · kit\nscenario=ItemGroup:no-variants:default:rendered · renderer=ItemGroup · variant=no-variants · state=default · source=../src/ui/kit/index\n K\n龙骨运行时\n本地推理已启用 · 2 个任务运行中\n运行中\n关注\n W\n工作区同步\n事件日志已追平\n空闲\nC1 · 基础件: 11\nC2 · 表单件: 17\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(231, 236, 231)",
+        "scrollWidth": 1280,
+        "innerWidth": 1280,
+        "scrollHeight": 800,
+        "innerHeight": 800,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false,
+        "toolbar": null,
+        "list": {
+          "count": 2,
+          "rect": {
+            "x": 29,
+            "y": 300,
+            "width": 1222,
+            "height": 133
+          },
+          "rowCount": 3,
+          "separatorCount": 1,
+          "rowHeights": [
+            1,
+            50,
+            58
+          ]
+        },
+        "liText": "K龙骨运行时本地推理已启用 · 2 个任务运行中运行中关注 |  | W工作区同步事件日志已追平空闲"
+      }
+    },
+    {
+      "key": "1280x800-dark-ItemGroup-no-variants-empty",
+      "entry": "ItemGroup",
+      "variant": "no-variants",
+      "state": "empty",
+      "viewport": "1280x800",
+      "theme": "dark",
+      "url": "http://127.0.0.1:13600/?entry=ItemGroup&state=empty&variant=no-variants&theme=dark",
+      "shot": "screenshots/1280x800-dark-ItemGroup-no-variants-empty.png",
+      "probe": {
+        "path": "/?entry=ItemGroup&state=empty&variant=no-variants&theme=dark",
+        "textHead": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）\nItemGroup\nno-variants\nempty\ndark\nItemGroup · composite · kit\nscenario=ItemGroup:no-variants:empty:rendered · renderer=ItemGroup · variant=no-variants · state=empty · source=../src/ui/kit/index\nC1 · 基础件: 11\nC2 · 表单件: 17\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(231, 236, 231)",
+        "scrollWidth": 1280,
+        "innerWidth": 1280,
+        "scrollHeight": 800,
+        "innerHeight": 800,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false,
+        "toolbar": null,
+        "list": {
+          "count": 1,
+          "rect": {
+            "x": 29,
+            "y": 300,
+            "width": 1222,
+            "height": 0
+          },
+          "rowCount": 0,
+          "separatorCount": 0,
+          "rowHeights": []
+        },
+        "liText": ""
+      }
+    },
+    {
+      "key": "1280x800-light-Toolbar-horizontal-default",
+      "entry": "Toolbar",
+      "variant": "horizontal",
+      "state": "default",
+      "viewport": "1280x800",
+      "theme": "light",
+      "url": "http://127.0.0.1:13600/?entry=Toolbar&state=default&variant=horizontal&theme=light",
+      "shot": "screenshots/1280x800-light-Toolbar-horizontal-default.png",
+      "probe": {
+        "path": "/?entry=Toolbar&state=default&variant=horizontal&theme=light",
+        "textHead": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）\nToolbar\nhorizontal\ndefault\nlight\nToolbar · composite · kit\nscenario=Toolbar:horizontal:default:rendered · renderer=Toolbar · variant=horizontal · state=default · source=../src/ui/kit/index\n加粗\n斜体\n撤销\n重做\nC1 · 基础件: 11\nC2 · 表单件: 17\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(36, 43, 39)",
+        "scrollWidth": 1280,
+        "innerWidth": 1280,
+        "scrollHeight": 800,
+        "innerHeight": 800,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false,
+        "toolbar": {
+          "count": 1,
+          "rect": {
+            "x": 29,
+            "y": 300,
+            "width": 1222,
+            "height": 34
+          },
+          "labels": [
+            "加粗",
+            "斜体",
+            "撤销",
+            "重做",
+            "更多操作"
+          ]
+        },
+        "list": null,
+        "liText": ""
+      }
+    },
+    {
+      "key": "1280x800-light-Toolbar-horizontal-disabled",
+      "entry": "Toolbar",
+      "variant": "horizontal",
+      "state": "disabled",
+      "viewport": "1280x800",
+      "theme": "light",
+      "url": "http://127.0.0.1:13600/?entry=Toolbar&state=disabled&variant=horizontal&theme=light",
+      "shot": "screenshots/1280x800-light-Toolbar-horizontal-disabled.png",
+      "probe": {
+        "path": "/?entry=Toolbar&state=disabled&variant=horizontal&theme=light",
+        "textHead": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）\nToolbar\nhorizontal\ndisabled\nlight\nToolbar · composite · kit\nscenario=Toolbar:horizontal:disabled:rendered · renderer=Toolbar · variant=horizontal · state=disabled · source=../src/ui/kit/index\n加粗\n斜体\n撤销\n重做\nC1 · 基础件: 11\nC2 · 表单件: 17\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(36, 43, 39)",
+        "scrollWidth": 1280,
+        "innerWidth": 1280,
+        "scrollHeight": 800,
+        "innerHeight": 800,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false,
+        "toolbar": {
+          "count": 1,
+          "rect": {
+            "x": 29,
+            "y": 300,
+            "width": 1222,
+            "height": 34
+          },
+          "labels": [
+            "加粗",
+            "斜体",
+            "撤销",
+            "重做",
+            "更多操作"
+          ]
+        },
+        "list": null,
+        "liText": ""
+      }
+    },
+    {
+      "key": "1280x800-light-Toolbar-horizontal-empty",
+      "entry": "Toolbar",
+      "variant": "horizontal",
+      "state": "empty",
+      "viewport": "1280x800",
+      "theme": "light",
+      "url": "http://127.0.0.1:13600/?entry=Toolbar&state=empty&variant=horizontal&theme=light",
+      "shot": "screenshots/1280x800-light-Toolbar-horizontal-empty.png",
+      "probe": {
+        "path": "/?entry=Toolbar&state=empty&variant=horizontal&theme=light",
+        "textHead": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）\nToolbar\nhorizontal\nempty\nlight\nToolbar · composite · kit\nscenario=Toolbar:horizontal:empty:rendered · renderer=Toolbar · variant=horizontal · state=empty · source=../src/ui/kit/index\nC1 · 基础件: 11\nC2 · 表单件: 17\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(36, 43, 39)",
+        "scrollWidth": 1280,
+        "innerWidth": 1280,
+        "scrollHeight": 800,
+        "innerHeight": 800,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false,
+        "toolbar": {
+          "count": 1,
+          "rect": {
+            "x": 29,
+            "y": 300,
+            "width": 1222,
+            "height": 6
+          },
+          "labels": []
+        },
+        "list": null,
+        "liText": ""
+      }
+    },
+    {
+      "key": "1280x800-light-Toolbar-vertical-default",
+      "entry": "Toolbar",
+      "variant": "vertical",
+      "state": "default",
+      "viewport": "1280x800",
+      "theme": "light",
+      "url": "http://127.0.0.1:13600/?entry=Toolbar&state=default&variant=vertical&theme=light",
+      "shot": "screenshots/1280x800-light-Toolbar-vertical-default.png",
+      "probe": {
+        "path": "/?entry=Toolbar&state=default&variant=vertical&theme=light",
+        "textHead": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）\nToolbar\nvertical\ndefault\nlight\nToolbar · composite · kit\nscenario=Toolbar:vertical:default:rendered · renderer=Toolbar · variant=vertical · state=default · source=../src/ui/kit/index\n加粗\n斜体\n撤销\n重做\nC1 · 基础件: 11\nC2 · 表单件: 17\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(36, 43, 39)",
+        "scrollWidth": 1280,
+        "innerWidth": 1280,
+        "scrollHeight": 800,
+        "innerHeight": 800,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false,
+        "toolbar": {
+          "count": 1,
+          "rect": {
+            "x": 29,
+            "y": 300,
+            "width": 1222,
+            "height": 167
+          },
+          "labels": [
+            "加粗",
+            "斜体",
+            "撤销",
+            "重做",
+            "更多操作"
+          ]
+        },
+        "list": null,
+        "liText": ""
+      }
+    },
+    {
+      "key": "1280x800-light-Toolbar-vertical-disabled",
+      "entry": "Toolbar",
+      "variant": "vertical",
+      "state": "disabled",
+      "viewport": "1280x800",
+      "theme": "light",
+      "url": "http://127.0.0.1:13600/?entry=Toolbar&state=disabled&variant=vertical&theme=light",
+      "shot": "screenshots/1280x800-light-Toolbar-vertical-disabled.png",
+      "probe": {
+        "path": "/?entry=Toolbar&state=disabled&variant=vertical&theme=light",
+        "textHead": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）\nToolbar\nvertical\ndisabled\nlight\nToolbar · composite · kit\nscenario=Toolbar:vertical:disabled:rendered · renderer=Toolbar · variant=vertical · state=disabled · source=../src/ui/kit/index\n加粗\n斜体\n撤销\n重做\nC1 · 基础件: 11\nC2 · 表单件: 17\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(36, 43, 39)",
+        "scrollWidth": 1280,
+        "innerWidth": 1280,
+        "scrollHeight": 800,
+        "innerHeight": 800,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false,
+        "toolbar": {
+          "count": 1,
+          "rect": {
+            "x": 29,
+            "y": 300,
+            "width": 1222,
+            "height": 167
+          },
+          "labels": [
+            "加粗",
+            "斜体",
+            "撤销",
+            "重做",
+            "更多操作"
+          ]
+        },
+        "list": null,
+        "liText": ""
+      }
+    },
+    {
+      "key": "1280x800-light-Toolbar-vertical-empty",
+      "entry": "Toolbar",
+      "variant": "vertical",
+      "state": "empty",
+      "viewport": "1280x800",
+      "theme": "light",
+      "url": "http://127.0.0.1:13600/?entry=Toolbar&state=empty&variant=vertical&theme=light",
+      "shot": "screenshots/1280x800-light-Toolbar-vertical-empty.png",
+      "probe": {
+        "path": "/?entry=Toolbar&state=empty&variant=vertical&theme=light",
+        "textHead": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）\nToolbar\nvertical\nempty\nlight\nToolbar · composite · kit\nscenario=Toolbar:vertical:empty:rendered · renderer=Toolbar · variant=vertical · state=empty · source=../src/ui/kit/index\nC1 · 基础件: 11\nC2 · 表单件: 17\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(36, 43, 39)",
+        "scrollWidth": 1280,
+        "innerWidth": 1280,
+        "scrollHeight": 800,
+        "innerHeight": 800,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false,
+        "toolbar": {
+          "count": 1,
+          "rect": {
+            "x": 29,
+            "y": 300,
+            "width": 1222,
+            "height": 6
+          },
+          "labels": []
+        },
+        "list": null,
+        "liText": ""
+      }
+    },
+    {
+      "key": "1280x800-light-Toolbar-folded-default",
+      "entry": "Toolbar",
+      "variant": "folded",
+      "state": "default",
+      "viewport": "1280x800",
+      "theme": "light",
+      "url": "http://127.0.0.1:13600/?entry=Toolbar&state=default&variant=folded&theme=light",
+      "shot": "screenshots/1280x800-light-Toolbar-folded-default.png",
+      "probe": {
+        "path": "/?entry=Toolbar&state=default&variant=folded&theme=light",
+        "textHead": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）\nToolbar\nfolded\ndefault\nlight\nToolbar · composite · kit\nscenario=Toolbar:folded:default:rendered · renderer=Toolbar · variant=folded · state=default · source=../src/ui/kit/index\n加粗\n斜体\nC1 · 基础件: 11\nC2 · 表单件: 17\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(36, 43, 39)",
+        "scrollWidth": 1280,
+        "innerWidth": 1280,
+        "scrollHeight": 800,
+        "innerHeight": 800,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false,
+        "toolbar": {
+          "count": 1,
+          "rect": {
+            "x": 29,
+            "y": 300,
+            "width": 180,
+            "height": 34
+          },
+          "labels": [
+            "加粗",
+            "斜体",
+            "更多操作"
+          ]
+        },
+        "list": null,
+        "liText": ""
+      }
+    },
+    {
+      "key": "1280x800-light-Toolbar-folded-disabled",
+      "entry": "Toolbar",
+      "variant": "folded",
+      "state": "disabled",
+      "viewport": "1280x800",
+      "theme": "light",
+      "url": "http://127.0.0.1:13600/?entry=Toolbar&state=disabled&variant=folded&theme=light",
+      "shot": "screenshots/1280x800-light-Toolbar-folded-disabled.png",
+      "probe": {
+        "path": "/?entry=Toolbar&state=disabled&variant=folded&theme=light",
+        "textHead": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）\nToolbar\nfolded\ndisabled\nlight\nToolbar · composite · kit\nscenario=Toolbar:folded:disabled:rendered · renderer=Toolbar · variant=folded · state=disabled · source=../src/ui/kit/index\n加粗\n斜体\nC1 · 基础件: 11\nC2 · 表单件: 17\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(36, 43, 39)",
+        "scrollWidth": 1280,
+        "innerWidth": 1280,
+        "scrollHeight": 800,
+        "innerHeight": 800,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false,
+        "toolbar": {
+          "count": 1,
+          "rect": {
+            "x": 29,
+            "y": 300,
+            "width": 180,
+            "height": 34
+          },
+          "labels": [
+            "加粗",
+            "斜体",
+            "更多操作"
+          ]
+        },
+        "list": null,
+        "liText": ""
+      }
+    },
+    {
+      "key": "1280x800-light-Toolbar-folded-empty",
+      "entry": "Toolbar",
+      "variant": "folded",
+      "state": "empty",
+      "viewport": "1280x800",
+      "theme": "light",
+      "url": "http://127.0.0.1:13600/?entry=Toolbar&state=empty&variant=folded&theme=light",
+      "shot": "screenshots/1280x800-light-Toolbar-folded-empty.png",
+      "probe": {
+        "path": "/?entry=Toolbar&state=empty&variant=folded&theme=light",
+        "textHead": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）\nToolbar\nfolded\nempty\nlight\nToolbar · composite · kit\nscenario=Toolbar:folded:empty:rendered · renderer=Toolbar · variant=folded · state=empty · source=../src/ui/kit/index\nC1 · 基础件: 11\nC2 · 表单件: 17\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(36, 43, 39)",
+        "scrollWidth": 1280,
+        "innerWidth": 1280,
+        "scrollHeight": 800,
+        "innerHeight": 800,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false,
+        "toolbar": {
+          "count": 1,
+          "rect": {
+            "x": 29,
+            "y": 300,
+            "width": 180,
+            "height": 6
+          },
+          "labels": []
+        },
+        "list": null,
+        "liText": ""
+      }
+    },
+    {
+      "key": "1280x800-light-Item-default-default",
+      "entry": "Item",
+      "variant": "default",
+      "state": "default",
+      "viewport": "1280x800",
+      "theme": "light",
+      "url": "http://127.0.0.1:13600/?entry=Item&state=default&variant=default&theme=light",
+      "shot": "screenshots/1280x800-light-Item-default-default.png",
+      "probe": {
+        "path": "/?entry=Item&state=default&variant=default&theme=light",
+        "textHead": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）\nItem\ndefault\ndefault\nlight\nItem · composite · kit\nscenario=Item:default:default:rendered · renderer=Item · variant=default · state=default · source=../src/ui/kit/index\n 今日\n 2 项\n K\n龙骨运行时\n本地推理已启用 · 2 个任务运行中\n运行中\n关注\n 更新于 09:41\nC1 · 基础件: 11\nC2 · 表单件: 17\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(36, 43, 39)",
+        "scrollWidth": 1280,
+        "innerWidth": 1280,
+        "scrollHeight": 800,
+        "innerHeight": 800,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false,
+        "toolbar": null,
+        "list": null,
+        "liText": "今日 2 项 K龙骨运行时本地推理已启用 · 2 个任务运行中运行中关注 更新于 09:41"
+      }
+    },
+    {
+      "key": "1280x800-light-Item-default-empty",
+      "entry": "Item",
+      "variant": "default",
+      "state": "empty",
+      "viewport": "1280x800",
+      "theme": "light",
+      "url": "http://127.0.0.1:13600/?entry=Item&state=empty&variant=default&theme=light",
+      "shot": "screenshots/1280x800-light-Item-default-empty.png",
+      "probe": {
+        "path": "/?entry=Item&state=empty&variant=default&theme=light",
+        "textHead": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）\nItem\ndefault\nempty\nlight\nItem · composite · kit\nscenario=Item:default:empty:rendered · renderer=Item · variant=default · state=empty · source=../src/ui/kit/index\nC1 · 基础件: 11\nC2 · 表单件: 17\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(36, 43, 39)",
+        "scrollWidth": 1280,
+        "innerWidth": 1280,
+        "scrollHeight": 800,
+        "innerHeight": 800,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false,
+        "toolbar": null,
+        "list": null,
+        "liText": ""
+      }
+    },
+    {
+      "key": "1280x800-light-Item-outline-default",
+      "entry": "Item",
+      "variant": "outline",
+      "state": "default",
+      "viewport": "1280x800",
+      "theme": "light",
+      "url": "http://127.0.0.1:13600/?entry=Item&state=default&variant=outline&theme=light",
+      "shot": "screenshots/1280x800-light-Item-outline-default.png",
+      "probe": {
+        "path": "/?entry=Item&state=default&variant=outline&theme=light",
+        "textHead": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）\nItem\noutline\ndefault\nlight\nItem · composite · kit\nscenario=Item:outline:default:rendered · renderer=Item · variant=outline · state=default · source=../src/ui/kit/index\n 今日\n 2 项\n K\n龙骨运行时\n本地推理已启用 · 2 个任务运行中\n运行中\n关注\n 更新于 09:41\nC1 · 基础件: 11\nC2 · 表单件: 17\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(36, 43, 39)",
+        "scrollWidth": 1280,
+        "innerWidth": 1280,
+        "scrollHeight": 800,
+        "innerHeight": 800,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false,
+        "toolbar": null,
+        "list": null,
+        "liText": "今日 2 项 K龙骨运行时本地推理已启用 · 2 个任务运行中运行中关注 更新于 09:41"
+      }
+    },
+    {
+      "key": "1280x800-light-Item-outline-empty",
+      "entry": "Item",
+      "variant": "outline",
+      "state": "empty",
+      "viewport": "1280x800",
+      "theme": "light",
+      "url": "http://127.0.0.1:13600/?entry=Item&state=empty&variant=outline&theme=light",
+      "shot": "screenshots/1280x800-light-Item-outline-empty.png",
+      "probe": {
+        "path": "/?entry=Item&state=empty&variant=outline&theme=light",
+        "textHead": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）\nItem\noutline\nempty\nlight\nItem · composite · kit\nscenario=Item:outline:empty:rendered · renderer=Item · variant=outline · state=empty · source=../src/ui/kit/index\nC1 · 基础件: 11\nC2 · 表单件: 17\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(36, 43, 39)",
+        "scrollWidth": 1280,
+        "innerWidth": 1280,
+        "scrollHeight": 800,
+        "innerHeight": 800,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false,
+        "toolbar": null,
+        "list": null,
+        "liText": ""
+      }
+    },
+    {
+      "key": "1280x800-light-Item-muted-default",
+      "entry": "Item",
+      "variant": "muted",
+      "state": "default",
+      "viewport": "1280x800",
+      "theme": "light",
+      "url": "http://127.0.0.1:13600/?entry=Item&state=default&variant=muted&theme=light",
+      "shot": "screenshots/1280x800-light-Item-muted-default.png",
+      "probe": {
+        "path": "/?entry=Item&state=default&variant=muted&theme=light",
+        "textHead": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）\nItem\nmuted\ndefault\nlight\nItem · composite · kit\nscenario=Item:muted:default:rendered · renderer=Item · variant=muted · state=default · source=../src/ui/kit/index\n 今日\n 2 项\n K\n龙骨运行时\n本地推理已启用 · 2 个任务运行中\n运行中\n关注\n 更新于 09:41\nC1 · 基础件: 11\nC2 · 表单件: 17\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(36, 43, 39)",
+        "scrollWidth": 1280,
+        "innerWidth": 1280,
+        "scrollHeight": 800,
+        "innerHeight": 800,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false,
+        "toolbar": null,
+        "list": null,
+        "liText": "今日 2 项 K龙骨运行时本地推理已启用 · 2 个任务运行中运行中关注 更新于 09:41"
+      }
+    },
+    {
+      "key": "1280x800-light-Item-muted-empty",
+      "entry": "Item",
+      "variant": "muted",
+      "state": "empty",
+      "viewport": "1280x800",
+      "theme": "light",
+      "url": "http://127.0.0.1:13600/?entry=Item&state=empty&variant=muted&theme=light",
+      "shot": "screenshots/1280x800-light-Item-muted-empty.png",
+      "probe": {
+        "path": "/?entry=Item&state=empty&variant=muted&theme=light",
+        "textHead": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）\nItem\nmuted\nempty\nlight\nItem · composite · kit\nscenario=Item:muted:empty:rendered · renderer=Item · variant=muted · state=empty · source=../src/ui/kit/index\nC1 · 基础件: 11\nC2 · 表单件: 17\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(36, 43, 39)",
+        "scrollWidth": 1280,
+        "innerWidth": 1280,
+        "scrollHeight": 800,
+        "innerHeight": 800,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false,
+        "toolbar": null,
+        "list": null,
+        "liText": ""
+      }
+    },
+    {
+      "key": "1280x800-light-Item-sm-default",
+      "entry": "Item",
+      "variant": "sm",
+      "state": "default",
+      "viewport": "1280x800",
+      "theme": "light",
+      "url": "http://127.0.0.1:13600/?entry=Item&state=default&variant=sm&theme=light",
+      "shot": "screenshots/1280x800-light-Item-sm-default.png",
+      "probe": {
+        "path": "/?entry=Item&state=default&variant=sm&theme=light",
+        "textHead": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）\nItem\nsm\ndefault\nlight\nItem · composite · kit\nscenario=Item:sm:default:rendered · renderer=Item · variant=sm · state=default · source=../src/ui/kit/index\n 今日\n 2 项\n K\n龙骨运行时\n本地推理已启用 · 2 个任务运行中\n运行中\n关注\n 更新于 09:41\nC1 · 基础件: 11\nC2 · 表单件: 17\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(36, 43, 39)",
+        "scrollWidth": 1280,
+        "innerWidth": 1280,
+        "scrollHeight": 800,
+        "innerHeight": 800,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false,
+        "toolbar": null,
+        "list": null,
+        "liText": "今日 2 项 K龙骨运行时本地推理已启用 · 2 个任务运行中运行中关注 更新于 09:41"
+      }
+    },
+    {
+      "key": "1280x800-light-Item-sm-empty",
+      "entry": "Item",
+      "variant": "sm",
+      "state": "empty",
+      "viewport": "1280x800",
+      "theme": "light",
+      "url": "http://127.0.0.1:13600/?entry=Item&state=empty&variant=sm&theme=light",
+      "shot": "screenshots/1280x800-light-Item-sm-empty.png",
+      "probe": {
+        "path": "/?entry=Item&state=empty&variant=sm&theme=light",
+        "textHead": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）\nItem\nsm\nempty\nlight\nItem · composite · kit\nscenario=Item:sm:empty:rendered · renderer=Item · variant=sm · state=empty · source=../src/ui/kit/index\nC1 · 基础件: 11\nC2 · 表单件: 17\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(36, 43, 39)",
+        "scrollWidth": 1280,
+        "innerWidth": 1280,
+        "scrollHeight": 800,
+        "innerHeight": 800,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false,
+        "toolbar": null,
+        "list": null,
+        "liText": ""
+      }
+    },
+    {
+      "key": "1280x800-light-ItemGroup-no-variants-default",
+      "entry": "ItemGroup",
+      "variant": "no-variants",
+      "state": "default",
+      "viewport": "1280x800",
+      "theme": "light",
+      "url": "http://127.0.0.1:13600/?entry=ItemGroup&state=default&variant=no-variants&theme=light",
+      "shot": "screenshots/1280x800-light-ItemGroup-no-variants-default.png",
+      "probe": {
+        "path": "/?entry=ItemGroup&state=default&variant=no-variants&theme=light",
+        "textHead": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）\nItemGroup\nno-variants\ndefault\nlight\nItemGroup · composite · kit\nscenario=ItemGroup:no-variants:default:rendered · renderer=ItemGroup · variant=no-variants · state=default · source=../src/ui/kit/index\n K\n龙骨运行时\n本地推理已启用 · 2 个任务运行中\n运行中\n关注\n W\n工作区同步\n事件日志已追平\n空闲\nC1 · 基础件: 11\nC2 · 表单件: 17\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(36, 43, 39)",
+        "scrollWidth": 1280,
+        "innerWidth": 1280,
+        "scrollHeight": 800,
+        "innerHeight": 800,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false,
+        "toolbar": null,
+        "list": {
+          "count": 2,
+          "rect": {
+            "x": 29,
+            "y": 300,
+            "width": 1222,
+            "height": 133
+          },
+          "rowCount": 3,
+          "separatorCount": 1,
+          "rowHeights": [
+            1,
+            50,
+            58
+          ]
+        },
+        "liText": "K龙骨运行时本地推理已启用 · 2 个任务运行中运行中关注 |  | W工作区同步事件日志已追平空闲"
+      }
+    },
+    {
+      "key": "1280x800-light-ItemGroup-no-variants-empty",
+      "entry": "ItemGroup",
+      "variant": "no-variants",
+      "state": "empty",
+      "viewport": "1280x800",
+      "theme": "light",
+      "url": "http://127.0.0.1:13600/?entry=ItemGroup&state=empty&variant=no-variants&theme=light",
+      "shot": "screenshots/1280x800-light-ItemGroup-no-variants-empty.png",
+      "probe": {
+        "path": "/?entry=ItemGroup&state=empty&variant=no-variants&theme=light",
+        "textHead": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）\nItemGroup\nno-variants\nempty\nlight\nItemGroup · composite · kit\nscenario=ItemGroup:no-variants:empty:rendered · renderer=ItemGroup · variant=no-variants · state=empty · source=../src/ui/kit/index\nC1 · 基础件: 11\nC2 · 表单件: 17\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(36, 43, 39)",
+        "scrollWidth": 1280,
+        "innerWidth": 1280,
+        "scrollHeight": 800,
+        "innerHeight": 800,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false,
+        "toolbar": null,
+        "list": {
+          "count": 1,
+          "rect": {
+            "x": 29,
+            "y": 300,
+            "width": 1222,
+            "height": 0
+          },
+          "rowCount": 0,
+          "separatorCount": 0,
+          "rowHeights": []
+        },
+        "liText": ""
+      }
+    },
+    {
+      "key": "390x844-dark-Toolbar-horizontal-default",
+      "entry": "Toolbar",
+      "variant": "horizontal",
+      "state": "default",
+      "viewport": "390x844",
+      "theme": "dark",
+      "url": "http://127.0.0.1:13600/?entry=Toolbar&state=default&variant=horizontal&theme=dark",
+      "shot": "screenshots/390x844-dark-Toolbar-horizontal-default.png",
+      "probe": {
+        "path": "/?entry=Toolbar&state=default&variant=horizontal&theme=dark",
+        "textHead": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明\n（无运行时 renderer）\nToolbar\nhorizontal\ndefault\ndark\nToolbar · composite · kit\nscenario=Toolbar:horizontal:default:rendered ·\nrenderer=Toolbar · variant=horizontal ·\nstate=default · source=../src/ui/kit/index\n加粗\n斜体\n撤销\n重做\nC1 · 基础件: 11\nC2 · 表单件: 17\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(231, 236, 231)",
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "scrollHeight": 844,
+        "innerHeight": 844,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false,
+        "toolbar": {
+          "count": 1,
+          "rect": {
+            "x": 29,
+            "y": 351,
+            "width": 332,
+            "height": 34
+          },
+          "labels": [
+            "加粗",
+            "斜体",
+            "撤销",
+            "重做",
+            "更多操作"
+          ]
+        },
+        "list": null,
+        "liText": ""
+      }
+    },
+    {
+      "key": "390x844-dark-Toolbar-horizontal-disabled",
+      "entry": "Toolbar",
+      "variant": "horizontal",
+      "state": "disabled",
+      "viewport": "390x844",
+      "theme": "dark",
+      "url": "http://127.0.0.1:13600/?entry=Toolbar&state=disabled&variant=horizontal&theme=dark",
+      "shot": "screenshots/390x844-dark-Toolbar-horizontal-disabled.png",
+      "probe": {
+        "path": "/?entry=Toolbar&state=disabled&variant=horizontal&theme=dark",
+        "textHead": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明\n（无运行时 renderer）\nToolbar\nhorizontal\ndisabled\ndark\nToolbar · composite · kit\nscenario=Toolbar:horizontal:disabled:rendered ·\nrenderer=Toolbar · variant=horizontal ·\nstate=disabled · source=../src/ui/kit/index\n加粗\n斜体\n撤销\n重做\nC1 · 基础件: 11\nC2 · 表单件: 17\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(231, 236, 231)",
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "scrollHeight": 844,
+        "innerHeight": 844,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false,
+        "toolbar": {
+          "count": 1,
+          "rect": {
+            "x": 29,
+            "y": 351,
+            "width": 332,
+            "height": 34
+          },
+          "labels": [
+            "加粗",
+            "斜体",
+            "撤销",
+            "重做",
+            "更多操作"
+          ]
+        },
+        "list": null,
+        "liText": ""
+      }
+    },
+    {
+      "key": "390x844-dark-Toolbar-horizontal-empty",
+      "entry": "Toolbar",
+      "variant": "horizontal",
+      "state": "empty",
+      "viewport": "390x844",
+      "theme": "dark",
+      "url": "http://127.0.0.1:13600/?entry=Toolbar&state=empty&variant=horizontal&theme=dark",
+      "shot": "screenshots/390x844-dark-Toolbar-horizontal-empty.png",
+      "probe": {
+        "path": "/?entry=Toolbar&state=empty&variant=horizontal&theme=dark",
+        "textHead": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明\n（无运行时 renderer）\nToolbar\nhorizontal\nempty\ndark\nToolbar · composite · kit\nscenario=Toolbar:horizontal:empty:rendered ·\nrenderer=Toolbar · variant=horizontal ·\nstate=empty · source=../src/ui/kit/index\nC1 · 基础件: 11\nC2 · 表单件: 17\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(231, 236, 231)",
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "scrollHeight": 844,
+        "innerHeight": 844,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false,
+        "toolbar": {
+          "count": 1,
+          "rect": {
+            "x": 29,
+            "y": 351,
+            "width": 332,
+            "height": 6
+          },
+          "labels": []
+        },
+        "list": null,
+        "liText": ""
+      }
+    },
+    {
+      "key": "390x844-dark-Toolbar-vertical-default",
+      "entry": "Toolbar",
+      "variant": "vertical",
+      "state": "default",
+      "viewport": "390x844",
+      "theme": "dark",
+      "url": "http://127.0.0.1:13600/?entry=Toolbar&state=default&variant=vertical&theme=dark",
+      "shot": "screenshots/390x844-dark-Toolbar-vertical-default.png",
+      "probe": {
+        "path": "/?entry=Toolbar&state=default&variant=vertical&theme=dark",
+        "textHead": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明\n（无运行时 renderer）\nToolbar\nvertical\ndefault\ndark\nToolbar · composite · kit\nscenario=Toolbar:vertical:default:rendered ·\nrenderer=Toolbar · variant=vertical · state=default ·\nsource=../src/ui/kit/index\n加粗\n斜体\n撤销\n重做\nC1 · 基础件: 11\nC2 · 表单件: 17\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(231, 236, 231)",
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "scrollHeight": 844,
+        "innerHeight": 844,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false,
+        "toolbar": {
+          "count": 1,
+          "rect": {
+            "x": 29,
+            "y": 351,
+            "width": 332,
+            "height": 167
+          },
+          "labels": [
+            "加粗",
+            "斜体",
+            "撤销",
+            "重做",
+            "更多操作"
+          ]
+        },
+        "list": null,
+        "liText": ""
+      }
+    },
+    {
+      "key": "390x844-dark-Toolbar-vertical-disabled",
+      "entry": "Toolbar",
+      "variant": "vertical",
+      "state": "disabled",
+      "viewport": "390x844",
+      "theme": "dark",
+      "url": "http://127.0.0.1:13600/?entry=Toolbar&state=disabled&variant=vertical&theme=dark",
+      "shot": "screenshots/390x844-dark-Toolbar-vertical-disabled.png",
+      "probe": {
+        "path": "/?entry=Toolbar&state=disabled&variant=vertical&theme=dark",
+        "textHead": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明\n（无运行时 renderer）\nToolbar\nvertical\ndisabled\ndark\nToolbar · composite · kit\nscenario=Toolbar:vertical:disabled:rendered ·\nrenderer=Toolbar · variant=vertical · state=disabled\n· source=../src/ui/kit/index\n加粗\n斜体\n撤销\n重做\nC1 · 基础件: 11\nC2 · 表单件: 17\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(231, 236, 231)",
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "scrollHeight": 844,
+        "innerHeight": 844,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false,
+        "toolbar": {
+          "count": 1,
+          "rect": {
+            "x": 29,
+            "y": 351,
+            "width": 332,
+            "height": 167
+          },
+          "labels": [
+            "加粗",
+            "斜体",
+            "撤销",
+            "重做",
+            "更多操作"
+          ]
+        },
+        "list": null,
+        "liText": ""
+      }
+    },
+    {
+      "key": "390x844-dark-Toolbar-vertical-empty",
+      "entry": "Toolbar",
+      "variant": "vertical",
+      "state": "empty",
+      "viewport": "390x844",
+      "theme": "dark",
+      "url": "http://127.0.0.1:13600/?entry=Toolbar&state=empty&variant=vertical&theme=dark",
+      "shot": "screenshots/390x844-dark-Toolbar-vertical-empty.png",
+      "probe": {
+        "path": "/?entry=Toolbar&state=empty&variant=vertical&theme=dark",
+        "textHead": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明\n（无运行时 renderer）\nToolbar\nvertical\nempty\ndark\nToolbar · composite · kit\nscenario=Toolbar:vertical:empty:rendered ·\nrenderer=Toolbar · variant=vertical · state=empty ·\nsource=../src/ui/kit/index\nC1 · 基础件: 11\nC2 · 表单件: 17\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(231, 236, 231)",
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "scrollHeight": 844,
+        "innerHeight": 844,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false,
+        "toolbar": {
+          "count": 1,
+          "rect": {
+            "x": 29,
+            "y": 351,
+            "width": 332,
+            "height": 6
+          },
+          "labels": []
+        },
+        "list": null,
+        "liText": ""
+      }
+    },
+    {
+      "key": "390x844-dark-Toolbar-folded-default",
+      "entry": "Toolbar",
+      "variant": "folded",
+      "state": "default",
+      "viewport": "390x844",
+      "theme": "dark",
+      "url": "http://127.0.0.1:13600/?entry=Toolbar&state=default&variant=folded&theme=dark",
+      "shot": "screenshots/390x844-dark-Toolbar-folded-default.png",
+      "probe": {
+        "path": "/?entry=Toolbar&state=default&variant=folded&theme=dark",
+        "textHead": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明\n（无运行时 renderer）\nToolbar\nfolded\ndefault\ndark\nToolbar · composite · kit\nscenario=Toolbar:folded:default:rendered ·\nrenderer=Toolbar · variant=folded · state=default ·\nsource=../src/ui/kit/index\n加粗\n斜体\nC1 · 基础件: 11\nC2 · 表单件: 17\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(231, 236, 231)",
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "scrollHeight": 844,
+        "innerHeight": 844,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false,
+        "toolbar": {
+          "count": 1,
+          "rect": {
+            "x": 29,
+            "y": 351,
+            "width": 180,
+            "height": 34
+          },
+          "labels": [
+            "加粗",
+            "斜体",
+            "更多操作"
+          ]
+        },
+        "list": null,
+        "liText": ""
+      }
+    },
+    {
+      "key": "390x844-dark-Toolbar-folded-disabled",
+      "entry": "Toolbar",
+      "variant": "folded",
+      "state": "disabled",
+      "viewport": "390x844",
+      "theme": "dark",
+      "url": "http://127.0.0.1:13600/?entry=Toolbar&state=disabled&variant=folded&theme=dark",
+      "shot": "screenshots/390x844-dark-Toolbar-folded-disabled.png",
+      "probe": {
+        "path": "/?entry=Toolbar&state=disabled&variant=folded&theme=dark",
+        "textHead": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明\n（无运行时 renderer）\nToolbar\nfolded\ndisabled\ndark\nToolbar · composite · kit\nscenario=Toolbar:folded:disabled:rendered ·\nrenderer=Toolbar · variant=folded · state=disabled ·\nsource=../src/ui/kit/index\n加粗\n斜体\nC1 · 基础件: 11\nC2 · 表单件: 17\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(231, 236, 231)",
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "scrollHeight": 844,
+        "innerHeight": 844,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false,
+        "toolbar": {
+          "count": 1,
+          "rect": {
+            "x": 29,
+            "y": 351,
+            "width": 180,
+            "height": 34
+          },
+          "labels": [
+            "加粗",
+            "斜体",
+            "更多操作"
+          ]
+        },
+        "list": null,
+        "liText": ""
+      }
+    },
+    {
+      "key": "390x844-dark-Toolbar-folded-empty",
+      "entry": "Toolbar",
+      "variant": "folded",
+      "state": "empty",
+      "viewport": "390x844",
+      "theme": "dark",
+      "url": "http://127.0.0.1:13600/?entry=Toolbar&state=empty&variant=folded&theme=dark",
+      "shot": "screenshots/390x844-dark-Toolbar-folded-empty.png",
+      "probe": {
+        "path": "/?entry=Toolbar&state=empty&variant=folded&theme=dark",
+        "textHead": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明\n（无运行时 renderer）\nToolbar\nfolded\nempty\ndark\nToolbar · composite · kit\nscenario=Toolbar:folded:empty:rendered ·\nrenderer=Toolbar · variant=folded · state=empty ·\nsource=../src/ui/kit/index\nC1 · 基础件: 11\nC2 · 表单件: 17\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(231, 236, 231)",
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "scrollHeight": 844,
+        "innerHeight": 844,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false,
+        "toolbar": {
+          "count": 1,
+          "rect": {
+            "x": 29,
+            "y": 351,
+            "width": 180,
+            "height": 6
+          },
+          "labels": []
+        },
+        "list": null,
+        "liText": ""
+      }
+    },
+    {
+      "key": "390x844-dark-Item-default-default",
+      "entry": "Item",
+      "variant": "default",
+      "state": "default",
+      "viewport": "390x844",
+      "theme": "dark",
+      "url": "http://127.0.0.1:13600/?entry=Item&state=default&variant=default&theme=dark",
+      "shot": "screenshots/390x844-dark-Item-default-default.png",
+      "probe": {
+        "path": "/?entry=Item&state=default&variant=default&theme=dark",
+        "textHead": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明\n（无运行时 renderer）\nItem\ndefault\ndefault\ndark\nItem · composite · kit\nscenario=Item:default:default:rendered ·\nrenderer=Item · variant=default · state=default ·\nsource=../src/ui/kit/index\n 今日\n 2 项\n K\n龙骨运行时\n本地推理已启用 · 2 个任务\n运行中\n运行中\n关注\n 更新于 09:41\nC1 · 基础件: 11\nC2 · 表单件: 17\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(231, 236, 231)",
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "scrollHeight": 844,
+        "innerHeight": 844,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false,
+        "toolbar": null,
+        "list": null,
+        "liText": "今日 2 项 K龙骨运行时本地推理已启用 · 2 个任务运行中运行中关注 更新于 09:41"
+      }
+    },
+    {
+      "key": "390x844-dark-Item-default-empty",
+      "entry": "Item",
+      "variant": "default",
+      "state": "empty",
+      "viewport": "390x844",
+      "theme": "dark",
+      "url": "http://127.0.0.1:13600/?entry=Item&state=empty&variant=default&theme=dark",
+      "shot": "screenshots/390x844-dark-Item-default-empty.png",
+      "probe": {
+        "path": "/?entry=Item&state=empty&variant=default&theme=dark",
+        "textHead": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明\n（无运行时 renderer）\nItem\ndefault\nempty\ndark\nItem · composite · kit\nscenario=Item:default:empty:rendered ·\nrenderer=Item · variant=default · state=empty ·\nsource=../src/ui/kit/index\nC1 · 基础件: 11\nC2 · 表单件: 17\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(231, 236, 231)",
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "scrollHeight": 844,
+        "innerHeight": 844,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false,
+        "toolbar": null,
+        "list": null,
+        "liText": ""
+      }
+    },
+    {
+      "key": "390x844-dark-Item-outline-default",
+      "entry": "Item",
+      "variant": "outline",
+      "state": "default",
+      "viewport": "390x844",
+      "theme": "dark",
+      "url": "http://127.0.0.1:13600/?entry=Item&state=default&variant=outline&theme=dark",
+      "shot": "screenshots/390x844-dark-Item-outline-default.png",
+      "probe": {
+        "path": "/?entry=Item&state=default&variant=outline&theme=dark",
+        "textHead": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明\n（无运行时 renderer）\nItem\noutline\ndefault\ndark\nItem · composite · kit\nscenario=Item:outline:default:rendered ·\nrenderer=Item · variant=outline · state=default ·\nsource=../src/ui/kit/index\n 今日\n 2 项\n K\n龙骨运行时\n本地推理已启用 · 2 个任务\n运行中\n运行中\n关注\n 更新于 09:41\nC1 · 基础件: 11\nC2 · 表单件: 17\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(231, 236, 231)",
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "scrollHeight": 844,
+        "innerHeight": 844,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false,
+        "toolbar": null,
+        "list": null,
+        "liText": "今日 2 项 K龙骨运行时本地推理已启用 · 2 个任务运行中运行中关注 更新于 09:41"
+      }
+    },
+    {
+      "key": "390x844-dark-Item-outline-empty",
+      "entry": "Item",
+      "variant": "outline",
+      "state": "empty",
+      "viewport": "390x844",
+      "theme": "dark",
+      "url": "http://127.0.0.1:13600/?entry=Item&state=empty&variant=outline&theme=dark",
+      "shot": "screenshots/390x844-dark-Item-outline-empty.png",
+      "probe": {
+        "path": "/?entry=Item&state=empty&variant=outline&theme=dark",
+        "textHead": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明\n（无运行时 renderer）\nItem\noutline\nempty\ndark\nItem · composite · kit\nscenario=Item:outline:empty:rendered ·\nrenderer=Item · variant=outline · state=empty ·\nsource=../src/ui/kit/index\nC1 · 基础件: 11\nC2 · 表单件: 17\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(231, 236, 231)",
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "scrollHeight": 844,
+        "innerHeight": 844,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false,
+        "toolbar": null,
+        "list": null,
+        "liText": ""
+      }
+    },
+    {
+      "key": "390x844-dark-Item-muted-default",
+      "entry": "Item",
+      "variant": "muted",
+      "state": "default",
+      "viewport": "390x844",
+      "theme": "dark",
+      "url": "http://127.0.0.1:13600/?entry=Item&state=default&variant=muted&theme=dark",
+      "shot": "screenshots/390x844-dark-Item-muted-default.png",
+      "probe": {
+        "path": "/?entry=Item&state=default&variant=muted&theme=dark",
+        "textHead": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明\n（无运行时 renderer）\nItem\nmuted\ndefault\ndark\nItem · composite · kit\nscenario=Item:muted:default:rendered ·\nrenderer=Item · variant=muted · state=default ·\nsource=../src/ui/kit/index\n 今日\n 2 项\n K\n龙骨运行时\n本地推理已启用 · 2 个任务\n运行中\n运行中\n关注\n 更新于 09:41\nC1 · 基础件: 11\nC2 · 表单件: 17\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(231, 236, 231)",
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "scrollHeight": 844,
+        "innerHeight": 844,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false,
+        "toolbar": null,
+        "list": null,
+        "liText": "今日 2 项 K龙骨运行时本地推理已启用 · 2 个任务运行中运行中关注 更新于 09:41"
+      }
+    },
+    {
+      "key": "390x844-dark-Item-muted-empty",
+      "entry": "Item",
+      "variant": "muted",
+      "state": "empty",
+      "viewport": "390x844",
+      "theme": "dark",
+      "url": "http://127.0.0.1:13600/?entry=Item&state=empty&variant=muted&theme=dark",
+      "shot": "screenshots/390x844-dark-Item-muted-empty.png",
+      "probe": {
+        "path": "/?entry=Item&state=empty&variant=muted&theme=dark",
+        "textHead": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明\n（无运行时 renderer）\nItem\nmuted\nempty\ndark\nItem · composite · kit\nscenario=Item:muted:empty:rendered ·\nrenderer=Item · variant=muted · state=empty ·\nsource=../src/ui/kit/index\nC1 · 基础件: 11\nC2 · 表单件: 17\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(231, 236, 231)",
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "scrollHeight": 844,
+        "innerHeight": 844,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false,
+        "toolbar": null,
+        "list": null,
+        "liText": ""
+      }
+    },
+    {
+      "key": "390x844-dark-Item-sm-default",
+      "entry": "Item",
+      "variant": "sm",
+      "state": "default",
+      "viewport": "390x844",
+      "theme": "dark",
+      "url": "http://127.0.0.1:13600/?entry=Item&state=default&variant=sm&theme=dark",
+      "shot": "screenshots/390x844-dark-Item-sm-default.png",
+      "probe": {
+        "path": "/?entry=Item&state=default&variant=sm&theme=dark",
+        "textHead": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明\n（无运行时 renderer）\nItem\nsm\ndefault\ndark\nItem · composite · kit\nscenario=Item:sm:default:rendered · renderer=Item\n· variant=sm · state=default ·\nsource=../src/ui/kit/index\n 今日\n 2 项\n K\n龙骨运行时\n本地推理已启用 · 2 个任务运\n行中\n运行中\n关注\n 更新于 09:41\nC1 · 基础件: 11\nC2 · 表单件: 17\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(231, 236, 231)",
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "scrollHeight": 844,
+        "innerHeight": 844,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false,
+        "toolbar": null,
+        "list": null,
+        "liText": "今日 2 项 K龙骨运行时本地推理已启用 · 2 个任务运行中运行中关注 更新于 09:41"
+      }
+    },
+    {
+      "key": "390x844-dark-Item-sm-empty",
+      "entry": "Item",
+      "variant": "sm",
+      "state": "empty",
+      "viewport": "390x844",
+      "theme": "dark",
+      "url": "http://127.0.0.1:13600/?entry=Item&state=empty&variant=sm&theme=dark",
+      "shot": "screenshots/390x844-dark-Item-sm-empty.png",
+      "probe": {
+        "path": "/?entry=Item&state=empty&variant=sm&theme=dark",
+        "textHead": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明\n（无运行时 renderer）\nItem\nsm\nempty\ndark\nItem · composite · kit\nscenario=Item:sm:empty:rendered · renderer=Item\n· variant=sm · state=empty ·\nsource=../src/ui/kit/index\nC1 · 基础件: 11\nC2 · 表单件: 17\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(231, 236, 231)",
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "scrollHeight": 844,
+        "innerHeight": 844,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false,
+        "toolbar": null,
+        "list": null,
+        "liText": ""
+      }
+    },
+    {
+      "key": "390x844-dark-ItemGroup-no-variants-default",
+      "entry": "ItemGroup",
+      "variant": "no-variants",
+      "state": "default",
+      "viewport": "390x844",
+      "theme": "dark",
+      "url": "http://127.0.0.1:13600/?entry=ItemGroup&state=default&variant=no-variants&theme=dark",
+      "shot": "screenshots/390x844-dark-ItemGroup-no-variants-default.png",
+      "probe": {
+        "path": "/?entry=ItemGroup&state=default&variant=no-variants&theme=dark",
+        "textHead": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明\n（无运行时 renderer）\nItemGroup\nno-variants\ndefault\ndark\nItemGroup · composite · kit\nscenario=ItemGroup:no-variants:default:rendered ·\nrenderer=ItemGroup · variant=no-variants ·\nstate=default · source=../src/ui/kit/index\n K\n龙骨运行时\n本地推理已启用 · 2 个任务\n运行中\n运行中\n关注\n W\n工作区同步\n事件日志已追平\n空闲\nC1 · 基础件: 11\nC2 · 表单件: 17\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(231, 236, 231)",
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "scrollHeight": 844,
+        "innerHeight": 844,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false,
+        "toolbar": null,
+        "list": {
+          "count": 2,
+          "rect": {
+            "x": 29,
+            "y": 351,
+            "width": 332,
+            "height": 147
+          },
+          "rowCount": 3,
+          "separatorCount": 1,
+          "rowHeights": [
+            1,
+            50,
+            72
+          ]
+        },
+        "liText": "K龙骨运行时本地推理已启用 · 2 个任务运行中运行中关注 |  | W工作区同步事件日志已追平空闲"
+      }
+    },
+    {
+      "key": "390x844-dark-ItemGroup-no-variants-empty",
+      "entry": "ItemGroup",
+      "variant": "no-variants",
+      "state": "empty",
+      "viewport": "390x844",
+      "theme": "dark",
+      "url": "http://127.0.0.1:13600/?entry=ItemGroup&state=empty&variant=no-variants&theme=dark",
+      "shot": "screenshots/390x844-dark-ItemGroup-no-variants-empty.png",
+      "probe": {
+        "path": "/?entry=ItemGroup&state=empty&variant=no-variants&theme=dark",
+        "textHead": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明\n（无运行时 renderer）\nItemGroup\nno-variants\nempty\ndark\nItemGroup · composite · kit\nscenario=ItemGroup:no-variants:empty:rendered ·\nrenderer=ItemGroup · variant=no-variants ·\nstate=empty · source=../src/ui/kit/index\nC1 · 基础件: 11\nC2 · 表单件: 17\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(231, 236, 231)",
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "scrollHeight": 844,
+        "innerHeight": 844,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false,
+        "toolbar": null,
+        "list": {
+          "count": 1,
+          "rect": {
+            "x": 29,
+            "y": 351,
+            "width": 332,
+            "height": 0
+          },
+          "rowCount": 0,
+          "separatorCount": 0,
+          "rowHeights": []
+        },
+        "liText": ""
+      }
+    },
+    {
+      "key": "390x844-light-Toolbar-horizontal-default",
+      "entry": "Toolbar",
+      "variant": "horizontal",
+      "state": "default",
+      "viewport": "390x844",
+      "theme": "light",
+      "url": "http://127.0.0.1:13600/?entry=Toolbar&state=default&variant=horizontal&theme=light",
+      "shot": "screenshots/390x844-light-Toolbar-horizontal-default.png",
+      "probe": {
+        "path": "/?entry=Toolbar&state=default&variant=horizontal&theme=light",
+        "textHead": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明\n（无运行时 renderer）\nToolbar\nhorizontal\ndefault\nlight\nToolbar · composite · kit\nscenario=Toolbar:horizontal:default:rendered ·\nrenderer=Toolbar · variant=horizontal ·\nstate=default · source=../src/ui/kit/index\n加粗\n斜体\n撤销\n重做\nC1 · 基础件: 11\nC2 · 表单件: 17\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(36, 43, 39)",
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "scrollHeight": 844,
+        "innerHeight": 844,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false,
+        "toolbar": {
+          "count": 1,
+          "rect": {
+            "x": 29,
+            "y": 351,
+            "width": 332,
+            "height": 34
+          },
+          "labels": [
+            "加粗",
+            "斜体",
+            "撤销",
+            "重做",
+            "更多操作"
+          ]
+        },
+        "list": null,
+        "liText": ""
+      }
+    },
+    {
+      "key": "390x844-light-Toolbar-horizontal-disabled",
+      "entry": "Toolbar",
+      "variant": "horizontal",
+      "state": "disabled",
+      "viewport": "390x844",
+      "theme": "light",
+      "url": "http://127.0.0.1:13600/?entry=Toolbar&state=disabled&variant=horizontal&theme=light",
+      "shot": "screenshots/390x844-light-Toolbar-horizontal-disabled.png",
+      "probe": {
+        "path": "/?entry=Toolbar&state=disabled&variant=horizontal&theme=light",
+        "textHead": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明\n（无运行时 renderer）\nToolbar\nhorizontal\ndisabled\nlight\nToolbar · composite · kit\nscenario=Toolbar:horizontal:disabled:rendered ·\nrenderer=Toolbar · variant=horizontal ·\nstate=disabled · source=../src/ui/kit/index\n加粗\n斜体\n撤销\n重做\nC1 · 基础件: 11\nC2 · 表单件: 17\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(36, 43, 39)",
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "scrollHeight": 844,
+        "innerHeight": 844,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false,
+        "toolbar": {
+          "count": 1,
+          "rect": {
+            "x": 29,
+            "y": 351,
+            "width": 332,
+            "height": 34
+          },
+          "labels": [
+            "加粗",
+            "斜体",
+            "撤销",
+            "重做",
+            "更多操作"
+          ]
+        },
+        "list": null,
+        "liText": ""
+      }
+    },
+    {
+      "key": "390x844-light-Toolbar-horizontal-empty",
+      "entry": "Toolbar",
+      "variant": "horizontal",
+      "state": "empty",
+      "viewport": "390x844",
+      "theme": "light",
+      "url": "http://127.0.0.1:13600/?entry=Toolbar&state=empty&variant=horizontal&theme=light",
+      "shot": "screenshots/390x844-light-Toolbar-horizontal-empty.png",
+      "probe": {
+        "path": "/?entry=Toolbar&state=empty&variant=horizontal&theme=light",
+        "textHead": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明\n（无运行时 renderer）\nToolbar\nhorizontal\nempty\nlight\nToolbar · composite · kit\nscenario=Toolbar:horizontal:empty:rendered ·\nrenderer=Toolbar · variant=horizontal ·\nstate=empty · source=../src/ui/kit/index\nC1 · 基础件: 11\nC2 · 表单件: 17\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(36, 43, 39)",
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "scrollHeight": 844,
+        "innerHeight": 844,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false,
+        "toolbar": {
+          "count": 1,
+          "rect": {
+            "x": 29,
+            "y": 351,
+            "width": 332,
+            "height": 6
+          },
+          "labels": []
+        },
+        "list": null,
+        "liText": ""
+      }
+    },
+    {
+      "key": "390x844-light-Toolbar-vertical-default",
+      "entry": "Toolbar",
+      "variant": "vertical",
+      "state": "default",
+      "viewport": "390x844",
+      "theme": "light",
+      "url": "http://127.0.0.1:13600/?entry=Toolbar&state=default&variant=vertical&theme=light",
+      "shot": "screenshots/390x844-light-Toolbar-vertical-default.png",
+      "probe": {
+        "path": "/?entry=Toolbar&state=default&variant=vertical&theme=light",
+        "textHead": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明\n（无运行时 renderer）\nToolbar\nvertical\ndefault\nlight\nToolbar · composite · kit\nscenario=Toolbar:vertical:default:rendered ·\nrenderer=Toolbar · variant=vertical · state=default ·\nsource=../src/ui/kit/index\n加粗\n斜体\n撤销\n重做\nC1 · 基础件: 11\nC2 · 表单件: 17\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(36, 43, 39)",
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "scrollHeight": 844,
+        "innerHeight": 844,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false,
+        "toolbar": {
+          "count": 1,
+          "rect": {
+            "x": 29,
+            "y": 351,
+            "width": 332,
+            "height": 167
+          },
+          "labels": [
+            "加粗",
+            "斜体",
+            "撤销",
+            "重做",
+            "更多操作"
+          ]
+        },
+        "list": null,
+        "liText": ""
+      }
+    },
+    {
+      "key": "390x844-light-Toolbar-vertical-disabled",
+      "entry": "Toolbar",
+      "variant": "vertical",
+      "state": "disabled",
+      "viewport": "390x844",
+      "theme": "light",
+      "url": "http://127.0.0.1:13600/?entry=Toolbar&state=disabled&variant=vertical&theme=light",
+      "shot": "screenshots/390x844-light-Toolbar-vertical-disabled.png",
+      "probe": {
+        "path": "/?entry=Toolbar&state=disabled&variant=vertical&theme=light",
+        "textHead": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明\n（无运行时 renderer）\nToolbar\nvertical\ndisabled\nlight\nToolbar · composite · kit\nscenario=Toolbar:vertical:disabled:rendered ·\nrenderer=Toolbar · variant=vertical · state=disabled\n· source=../src/ui/kit/index\n加粗\n斜体\n撤销\n重做\nC1 · 基础件: 11\nC2 · 表单件: 17\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(36, 43, 39)",
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "scrollHeight": 844,
+        "innerHeight": 844,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false,
+        "toolbar": {
+          "count": 1,
+          "rect": {
+            "x": 29,
+            "y": 351,
+            "width": 332,
+            "height": 167
+          },
+          "labels": [
+            "加粗",
+            "斜体",
+            "撤销",
+            "重做",
+            "更多操作"
+          ]
+        },
+        "list": null,
+        "liText": ""
+      }
+    },
+    {
+      "key": "390x844-light-Toolbar-vertical-empty",
+      "entry": "Toolbar",
+      "variant": "vertical",
+      "state": "empty",
+      "viewport": "390x844",
+      "theme": "light",
+      "url": "http://127.0.0.1:13600/?entry=Toolbar&state=empty&variant=vertical&theme=light",
+      "shot": "screenshots/390x844-light-Toolbar-vertical-empty.png",
+      "probe": {
+        "path": "/?entry=Toolbar&state=empty&variant=vertical&theme=light",
+        "textHead": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明\n（无运行时 renderer）\nToolbar\nvertical\nempty\nlight\nToolbar · composite · kit\nscenario=Toolbar:vertical:empty:rendered ·\nrenderer=Toolbar · variant=vertical · state=empty ·\nsource=../src/ui/kit/index\nC1 · 基础件: 11\nC2 · 表单件: 17\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(36, 43, 39)",
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "scrollHeight": 844,
+        "innerHeight": 844,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false,
+        "toolbar": {
+          "count": 1,
+          "rect": {
+            "x": 29,
+            "y": 351,
+            "width": 332,
+            "height": 6
+          },
+          "labels": []
+        },
+        "list": null,
+        "liText": ""
+      }
+    },
+    {
+      "key": "390x844-light-Toolbar-folded-default",
+      "entry": "Toolbar",
+      "variant": "folded",
+      "state": "default",
+      "viewport": "390x844",
+      "theme": "light",
+      "url": "http://127.0.0.1:13600/?entry=Toolbar&state=default&variant=folded&theme=light",
+      "shot": "screenshots/390x844-light-Toolbar-folded-default.png",
+      "probe": {
+        "path": "/?entry=Toolbar&state=default&variant=folded&theme=light",
+        "textHead": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明\n（无运行时 renderer）\nToolbar\nfolded\ndefault\nlight\nToolbar · composite · kit\nscenario=Toolbar:folded:default:rendered ·\nrenderer=Toolbar · variant=folded · state=default ·\nsource=../src/ui/kit/index\n加粗\n斜体\nC1 · 基础件: 11\nC2 · 表单件: 17\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(36, 43, 39)",
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "scrollHeight": 844,
+        "innerHeight": 844,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false,
+        "toolbar": {
+          "count": 1,
+          "rect": {
+            "x": 29,
+            "y": 351,
+            "width": 180,
+            "height": 34
+          },
+          "labels": [
+            "加粗",
+            "斜体",
+            "更多操作"
+          ]
+        },
+        "list": null,
+        "liText": ""
+      }
+    },
+    {
+      "key": "390x844-light-Toolbar-folded-disabled",
+      "entry": "Toolbar",
+      "variant": "folded",
+      "state": "disabled",
+      "viewport": "390x844",
+      "theme": "light",
+      "url": "http://127.0.0.1:13600/?entry=Toolbar&state=disabled&variant=folded&theme=light",
+      "shot": "screenshots/390x844-light-Toolbar-folded-disabled.png",
+      "probe": {
+        "path": "/?entry=Toolbar&state=disabled&variant=folded&theme=light",
+        "textHead": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明\n（无运行时 renderer）\nToolbar\nfolded\ndisabled\nlight\nToolbar · composite · kit\nscenario=Toolbar:folded:disabled:rendered ·\nrenderer=Toolbar · variant=folded · state=disabled ·\nsource=../src/ui/kit/index\n加粗\n斜体\nC1 · 基础件: 11\nC2 · 表单件: 17\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(36, 43, 39)",
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "scrollHeight": 844,
+        "innerHeight": 844,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false,
+        "toolbar": {
+          "count": 1,
+          "rect": {
+            "x": 29,
+            "y": 351,
+            "width": 180,
+            "height": 34
+          },
+          "labels": [
+            "加粗",
+            "斜体",
+            "更多操作"
+          ]
+        },
+        "list": null,
+        "liText": ""
+      }
+    },
+    {
+      "key": "390x844-light-Toolbar-folded-empty",
+      "entry": "Toolbar",
+      "variant": "folded",
+      "state": "empty",
+      "viewport": "390x844",
+      "theme": "light",
+      "url": "http://127.0.0.1:13600/?entry=Toolbar&state=empty&variant=folded&theme=light",
+      "shot": "screenshots/390x844-light-Toolbar-folded-empty.png",
+      "probe": {
+        "path": "/?entry=Toolbar&state=empty&variant=folded&theme=light",
+        "textHead": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明\n（无运行时 renderer）\nToolbar\nfolded\nempty\nlight\nToolbar · composite · kit\nscenario=Toolbar:folded:empty:rendered ·\nrenderer=Toolbar · variant=folded · state=empty ·\nsource=../src/ui/kit/index\nC1 · 基础件: 11\nC2 · 表单件: 17\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(36, 43, 39)",
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "scrollHeight": 844,
+        "innerHeight": 844,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false,
+        "toolbar": {
+          "count": 1,
+          "rect": {
+            "x": 29,
+            "y": 351,
+            "width": 180,
+            "height": 6
+          },
+          "labels": []
+        },
+        "list": null,
+        "liText": ""
+      }
+    },
+    {
+      "key": "390x844-light-Item-default-default",
+      "entry": "Item",
+      "variant": "default",
+      "state": "default",
+      "viewport": "390x844",
+      "theme": "light",
+      "url": "http://127.0.0.1:13600/?entry=Item&state=default&variant=default&theme=light",
+      "shot": "screenshots/390x844-light-Item-default-default.png",
+      "probe": {
+        "path": "/?entry=Item&state=default&variant=default&theme=light",
+        "textHead": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明\n（无运行时 renderer）\nItem\ndefault\ndefault\nlight\nItem · composite · kit\nscenario=Item:default:default:rendered ·\nrenderer=Item · variant=default · state=default ·\nsource=../src/ui/kit/index\n 今日\n 2 项\n K\n龙骨运行时\n本地推理已启用 · 2 个任务\n运行中\n运行中\n关注\n 更新于 09:41\nC1 · 基础件: 11\nC2 · 表单件: 17\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(36, 43, 39)",
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "scrollHeight": 844,
+        "innerHeight": 844,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false,
+        "toolbar": null,
+        "list": null,
+        "liText": "今日 2 项 K龙骨运行时本地推理已启用 · 2 个任务运行中运行中关注 更新于 09:41"
+      }
+    },
+    {
+      "key": "390x844-light-Item-default-empty",
+      "entry": "Item",
+      "variant": "default",
+      "state": "empty",
+      "viewport": "390x844",
+      "theme": "light",
+      "url": "http://127.0.0.1:13600/?entry=Item&state=empty&variant=default&theme=light",
+      "shot": "screenshots/390x844-light-Item-default-empty.png",
+      "probe": {
+        "path": "/?entry=Item&state=empty&variant=default&theme=light",
+        "textHead": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明\n（无运行时 renderer）\nItem\ndefault\nempty\nlight\nItem · composite · kit\nscenario=Item:default:empty:rendered ·\nrenderer=Item · variant=default · state=empty ·\nsource=../src/ui/kit/index\nC1 · 基础件: 11\nC2 · 表单件: 17\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(36, 43, 39)",
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "scrollHeight": 844,
+        "innerHeight": 844,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false,
+        "toolbar": null,
+        "list": null,
+        "liText": ""
+      }
+    },
+    {
+      "key": "390x844-light-Item-outline-default",
+      "entry": "Item",
+      "variant": "outline",
+      "state": "default",
+      "viewport": "390x844",
+      "theme": "light",
+      "url": "http://127.0.0.1:13600/?entry=Item&state=default&variant=outline&theme=light",
+      "shot": "screenshots/390x844-light-Item-outline-default.png",
+      "probe": {
+        "path": "/?entry=Item&state=default&variant=outline&theme=light",
+        "textHead": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明\n（无运行时 renderer）\nItem\noutline\ndefault\nlight\nItem · composite · kit\nscenario=Item:outline:default:rendered ·\nrenderer=Item · variant=outline · state=default ·\nsource=../src/ui/kit/index\n 今日\n 2 项\n K\n龙骨运行时\n本地推理已启用 · 2 个任务\n运行中\n运行中\n关注\n 更新于 09:41\nC1 · 基础件: 11\nC2 · 表单件: 17\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(36, 43, 39)",
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "scrollHeight": 844,
+        "innerHeight": 844,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false,
+        "toolbar": null,
+        "list": null,
+        "liText": "今日 2 项 K龙骨运行时本地推理已启用 · 2 个任务运行中运行中关注 更新于 09:41"
+      }
+    },
+    {
+      "key": "390x844-light-Item-outline-empty",
+      "entry": "Item",
+      "variant": "outline",
+      "state": "empty",
+      "viewport": "390x844",
+      "theme": "light",
+      "url": "http://127.0.0.1:13600/?entry=Item&state=empty&variant=outline&theme=light",
+      "shot": "screenshots/390x844-light-Item-outline-empty.png",
+      "probe": {
+        "path": "/?entry=Item&state=empty&variant=outline&theme=light",
+        "textHead": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明\n（无运行时 renderer）\nItem\noutline\nempty\nlight\nItem · composite · kit\nscenario=Item:outline:empty:rendered ·\nrenderer=Item · variant=outline · state=empty ·\nsource=../src/ui/kit/index\nC1 · 基础件: 11\nC2 · 表单件: 17\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(36, 43, 39)",
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "scrollHeight": 844,
+        "innerHeight": 844,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false,
+        "toolbar": null,
+        "list": null,
+        "liText": ""
+      }
+    },
+    {
+      "key": "390x844-light-Item-muted-default",
+      "entry": "Item",
+      "variant": "muted",
+      "state": "default",
+      "viewport": "390x844",
+      "theme": "light",
+      "url": "http://127.0.0.1:13600/?entry=Item&state=default&variant=muted&theme=light",
+      "shot": "screenshots/390x844-light-Item-muted-default.png",
+      "probe": {
+        "path": "/?entry=Item&state=default&variant=muted&theme=light",
+        "textHead": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明\n（无运行时 renderer）\nItem\nmuted\ndefault\nlight\nItem · composite · kit\nscenario=Item:muted:default:rendered ·\nrenderer=Item · variant=muted · state=default ·\nsource=../src/ui/kit/index\n 今日\n 2 项\n K\n龙骨运行时\n本地推理已启用 · 2 个任务\n运行中\n运行中\n关注\n 更新于 09:41\nC1 · 基础件: 11\nC2 · 表单件: 17\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(36, 43, 39)",
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "scrollHeight": 844,
+        "innerHeight": 844,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false,
+        "toolbar": null,
+        "list": null,
+        "liText": "今日 2 项 K龙骨运行时本地推理已启用 · 2 个任务运行中运行中关注 更新于 09:41"
+      }
+    },
+    {
+      "key": "390x844-light-Item-muted-empty",
+      "entry": "Item",
+      "variant": "muted",
+      "state": "empty",
+      "viewport": "390x844",
+      "theme": "light",
+      "url": "http://127.0.0.1:13600/?entry=Item&state=empty&variant=muted&theme=light",
+      "shot": "screenshots/390x844-light-Item-muted-empty.png",
+      "probe": {
+        "path": "/?entry=Item&state=empty&variant=muted&theme=light",
+        "textHead": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明\n（无运行时 renderer）\nItem\nmuted\nempty\nlight\nItem · composite · kit\nscenario=Item:muted:empty:rendered ·\nrenderer=Item · variant=muted · state=empty ·\nsource=../src/ui/kit/index\nC1 · 基础件: 11\nC2 · 表单件: 17\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(36, 43, 39)",
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "scrollHeight": 844,
+        "innerHeight": 844,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false,
+        "toolbar": null,
+        "list": null,
+        "liText": ""
+      }
+    },
+    {
+      "key": "390x844-light-Item-sm-default",
+      "entry": "Item",
+      "variant": "sm",
+      "state": "default",
+      "viewport": "390x844",
+      "theme": "light",
+      "url": "http://127.0.0.1:13600/?entry=Item&state=default&variant=sm&theme=light",
+      "shot": "screenshots/390x844-light-Item-sm-default.png",
+      "probe": {
+        "path": "/?entry=Item&state=default&variant=sm&theme=light",
+        "textHead": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明\n（无运行时 renderer）\nItem\nsm\ndefault\nlight\nItem · composite · kit\nscenario=Item:sm:default:rendered · renderer=Item\n· variant=sm · state=default ·\nsource=../src/ui/kit/index\n 今日\n 2 项\n K\n龙骨运行时\n本地推理已启用 · 2 个任务运\n行中\n运行中\n关注\n 更新于 09:41\nC1 · 基础件: 11\nC2 · 表单件: 17\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(36, 43, 39)",
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "scrollHeight": 844,
+        "innerHeight": 844,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false,
+        "toolbar": null,
+        "list": null,
+        "liText": "今日 2 项 K龙骨运行时本地推理已启用 · 2 个任务运行中运行中关注 更新于 09:41"
+      }
+    },
+    {
+      "key": "390x844-light-Item-sm-empty",
+      "entry": "Item",
+      "variant": "sm",
+      "state": "empty",
+      "viewport": "390x844",
+      "theme": "light",
+      "url": "http://127.0.0.1:13600/?entry=Item&state=empty&variant=sm&theme=light",
+      "shot": "screenshots/390x844-light-Item-sm-empty.png",
+      "probe": {
+        "path": "/?entry=Item&state=empty&variant=sm&theme=light",
+        "textHead": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明\n（无运行时 renderer）\nItem\nsm\nempty\nlight\nItem · composite · kit\nscenario=Item:sm:empty:rendered · renderer=Item\n· variant=sm · state=empty ·\nsource=../src/ui/kit/index\nC1 · 基础件: 11\nC2 · 表单件: 17\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(36, 43, 39)",
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "scrollHeight": 844,
+        "innerHeight": 844,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false,
+        "toolbar": null,
+        "list": null,
+        "liText": ""
+      }
+    },
+    {
+      "key": "390x844-light-ItemGroup-no-variants-default",
+      "entry": "ItemGroup",
+      "variant": "no-variants",
+      "state": "default",
+      "viewport": "390x844",
+      "theme": "light",
+      "url": "http://127.0.0.1:13600/?entry=ItemGroup&state=default&variant=no-variants&theme=light",
+      "shot": "screenshots/390x844-light-ItemGroup-no-variants-default.png",
+      "probe": {
+        "path": "/?entry=ItemGroup&state=default&variant=no-variants&theme=light",
+        "textHead": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明\n（无运行时 renderer）\nItemGroup\nno-variants\ndefault\nlight\nItemGroup · composite · kit\nscenario=ItemGroup:no-variants:default:rendered ·\nrenderer=ItemGroup · variant=no-variants ·\nstate=default · source=../src/ui/kit/index\n K\n龙骨运行时\n本地推理已启用 · 2 个任务\n运行中\n运行中\n关注\n W\n工作区同步\n事件日志已追平\n空闲\nC1 · 基础件: 11\nC2 · 表单件: 17\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(36, 43, 39)",
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "scrollHeight": 844,
+        "innerHeight": 844,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false,
+        "toolbar": null,
+        "list": {
+          "count": 2,
+          "rect": {
+            "x": 29,
+            "y": 351,
+            "width": 332,
+            "height": 147
+          },
+          "rowCount": 3,
+          "separatorCount": 1,
+          "rowHeights": [
+            1,
+            50,
+            72
+          ]
+        },
+        "liText": "K龙骨运行时本地推理已启用 · 2 个任务运行中运行中关注 |  | W工作区同步事件日志已追平空闲"
+      }
+    },
+    {
+      "key": "390x844-light-ItemGroup-no-variants-empty",
+      "entry": "ItemGroup",
+      "variant": "no-variants",
+      "state": "empty",
+      "viewport": "390x844",
+      "theme": "light",
+      "url": "http://127.0.0.1:13600/?entry=ItemGroup&state=empty&variant=no-variants&theme=light",
+      "shot": "screenshots/390x844-light-ItemGroup-no-variants-empty.png",
+      "probe": {
+        "path": "/?entry=ItemGroup&state=empty&variant=no-variants&theme=light",
+        "textHead": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明\n（无运行时 renderer）\nItemGroup\nno-variants\nempty\nlight\nItemGroup · composite · kit\nscenario=ItemGroup:no-variants:empty:rendered ·\nrenderer=ItemGroup · variant=no-variants ·\nstate=empty · source=../src/ui/kit/index\nC1 · 基础件: 11\nC2 · 表单件: 17\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(36, 43, 39)",
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "scrollHeight": 844,
+        "innerHeight": 844,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false,
+        "toolbar": null,
+        "list": {
+          "count": 1,
+          "rect": {
+            "x": 29,
+            "y": 351,
+            "width": 332,
+            "height": 0
+          },
+          "rowCount": 0,
+          "separatorCount": 0,
+          "rowHeights": []
+        },
+        "liText": ""
+      }
+    }
+  ],
+  "interactions": {
+    "foldedToolbar": {
+      "visible": [
+        "加粗",
+        "斜体",
+        "更多操作"
+      ],
+      "menuText": "更多工具历史撤销重做清空格式",
+      "menuItems": [
+        "撤销",
+        "重做",
+        "清空格式"
+      ],
+      "menuClosedAfterSelect": true
+    },
+    "toolbarToggle": {
+      "before": "false",
+      "after": "true"
+    },
+    "itemAction": {
+      "before": "false",
+      "after": "true"
+    },
+    "itemGroup": {
+      "lists": 2,
+      "rows": 3,
+      "separators": 1,
+      "text": "Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）\nItemGroup\nno-variants\ndefault\ndark\nItemGroup · composite · kit\nscenario=ItemGroup:no-variants:default:rendered · renderer=ItemGroup · variant=no-variants · state=default · source=../src/ui/kit/index\n K\n龙骨运行时\n本地推理已启用 · 2 个任务运行中\n运行中\n关注\n W\n工作区同步\n事件日志已追平\n空闲\nC1 · 基础件: 11\nC2 · 表单件: 17\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5"
+    }
+  },
+  "errors": [],
+  "uncovered": 0,
+  "cleanup": {
+    "serverClosed": true,
+    "port": 13600,
+    "portFreeAfter": true
+  },
+  "summary": {
+    "total": 438,
+    "passed": 438,
+    "failed": 0,
+    "combos": 19,
+    "expectedShots": 76,
+    "shots": 76,
+    "expectedChecks": 418,
+    "missingChecks": [],
+    "uncovered": 0
+  }
+}

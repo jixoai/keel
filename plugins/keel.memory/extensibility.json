@@ -1,0 +1,93 @@
+{
+  "schema": "keel.plugin-extensibility/1",
+  "plugin": "keel.memory",
+  "version": "1.0.0",
+  "summary": "HarnessAgent-style memory/recall tools over two durable, budgeted NDJSON journals (agent notes and user profile) kept in the plugin's own data directory.",
+  "slots": [],
+  "contributes": [],
+  "configuration": [
+    {
+      "key": "KEEL_MEMORY_DIR",
+      "type": "string",
+      "description": "Explicit data directory; defaults to <plugins root>/.data/keel.memory and then <cwd>/.data."
+    },
+    {
+      "key": "KEEL_MEMORY_MAX_CHARS",
+      "type": "integer",
+      "default": 2200,
+      "description": "Character budget of the memory journal (the agent's notes); clamped at 65536."
+    },
+    {
+      "key": "KEEL_MEMORY_USER_MAX_CHARS",
+      "type": "integer",
+      "default": 1375,
+      "description": "Character budget of the user journal (who the user is); clamped at 65536."
+    }
+  ],
+  "hooks": [],
+  "providers": [
+    {
+      "port": "memory.store",
+      "description": "The durable journal seam behind the memory and recall tools; a different backend can serve the same port without changing the tool names or argument shapes."
+    }
+  ],
+  "examples": [
+    {
+      "title": "Add a fact",
+      "description": "Append one durable fact to the agent's notes with tags.",
+      "snippet": "{\"target\":\"memory\",\"action\":\"add\",\"content\":\"The release train leaves on Thursday\",\"tags\":[\"release\"]}"
+    },
+    {
+      "title": "Patch one entry",
+      "description": "old_text must occur exactly once in exactly one entry; an ambiguous span is refused with no write.",
+      "snippet": "{\"target\":\"memory\",\"action\":\"patch\",\"old_text\":\"staging-east\",\"content\":\"prod-west\"}"
+    },
+    {
+      "title": "Prune and add in one call",
+      "description": "A batch is atomic and checked against the character budget on the final result.",
+      "snippet": "{\"target\":\"memory\",\"operations\":[{\"action\":\"remove\",\"old_text\":\"obsolete fact\"},{\"action\":\"add\",\"content\":\"the replacement fact\",\"tags\":[\"current\"]}]}"
+    },
+    {
+      "title": "Recall by keyword and tags",
+      "description": "Tag hits score three times a body hit; zero matches is count 0, not an error.",
+      "snippet": "{\"query\":\"release\",\"tags\":[\"release\"],\"target\":\"all\",\"limit\":5}"
+    }
+  ],
+  "limits": [
+    {
+      "name": "memory_chars",
+      "value": "2200",
+      "description": "Default character budget of the memory journal; a call that would exceed it on its final result is refused and nothing is written."
+    },
+    {
+      "name": "user_chars",
+      "value": "1375",
+      "description": "Default character budget of the user journal, checked the same way."
+    },
+    {
+      "name": "hard_store_chars",
+      "value": "65536",
+      "description": "Hard ceiling on one store's configured budget, and on one entry's content; env overrides above it are clamped."
+    },
+    {
+      "name": "max_batch_operations",
+      "value": "32",
+      "description": "At most 32 operations in one atomic memory call."
+    },
+    {
+      "name": "max_results",
+      "value": "50",
+      "description": "Recall returns at most 50 entries per call."
+    },
+    {
+      "name": "lock_timeout_ms",
+      "value": "5000",
+      "description": "A cross-process writer waits at most five seconds for the write lock; a newer lock is never broken early."
+    },
+    {
+      "name": "lock_stale_ms",
+      "value": "10000",
+      "description": "A lock directory older than ten seconds is treated as left behind by a crashed writer and reclaimed."
+    }
+  ]
+}

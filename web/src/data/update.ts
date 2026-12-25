@@ -1,0 +1,273 @@
+// The update surface's client model (Settings → About → 更新).
+//
+// The wire shape is the Go selfupdate.Status JSON. This module owns the
+// defensive parser, the module-level signals the settings page reads, and the
+// small operation state machine (check / apply-with-progress / save settings).
+// The NSH-native adapter lives in update-nsh.ts; it returns the same shape.
+import { signal } from "nsh";
+
+export type UpdateState =
+  | "idle"
+  | "checking"
+  | "available"
+  | "up-to-date"
+  | "downloading"
+  | "verifying"
+  | "staging"
+  | "installing"
+  | "staged"
+  | "restart-required"
+  | "error";
+
+export interface UpdateAsset {
+  name: string;
+  url?: string;
+  size?: number;
+}
+
+export interface UpdateProgress {
+  received: number;
+  total?: number;
+  percent: number;
+}
+
+export interface UpdateStatus {
+  state: UpdateState;
+  current: string;
+  latest: string;
+  notes: string;
+  assets: UpdateAsset[];
+  canInstall: boolean;
+  updateAvailable: boolean;
+  mirrorUrl: string;
+  manifestUrl: string;
+  progress: UpdateProgress | null;
+  staged: boolean;
+  installed: boolean;
+  restartRequired: boolean;
+  error: string;
+  checkedAt: string | null;
+}
+
+/** The four routes the Keel local product exposes. */
+export interface UpdateApi {
+  updateStatus(): Promise<UpdateStatus>;
+  checkUpdate(): Promise<UpdateStatus>;
+  applyUpdate(): Promise<UpdateStatus>;
+  saveUpdateSettings(settings: { mirrorUrl?: string; manifestUrl?: string }): Promise<UpdateStatus>;
+}
+
+const STATES: UpdateState[] = [
+  "idle",
+  "checking",
+  "available",
+  "up-to-date",
+  "downloading",
+  "verifying",
+  "staging",
+  "installing",
+  "staged",
+  "restart-required",
+  "error",
+];
+
+const asRecord = (value: unknown): Record<string, unknown> =>
+  value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+
+const text = (value: unknown): string => (typeof value === "string" ? value : "");
+const bool = (value: unknown): boolean => value === true;
+const count = (value: unknown): number =>
+  typeof value === "number" && Number.isFinite(value) && value >= 0 ? Math.floor(value) : 0;
+
+/** `unknown` → a status safe to render. Unknown states and malformed blocks
+ * degrade to idle/empty instead of throwing. */
+export function parseUpdateStatus(raw: unknown): UpdateStatus {
+  const body = asRecord(raw);
+  const state = STATES.includes(body.state as UpdateState) ? (body.state as UpdateState) : "idle";
+  const assets: UpdateAsset[] = [];
+  if (Array.isArray(body.assets)) {
+    for (const entry of body.assets) {
+      const asset = asRecord(entry);
+      const name = text(asset.name);
+      if (!name) continue;
+      const item: UpdateAsset = { name };
+      if (text(asset.url)) item.url = text(asset.url);
+      const size = count(asset.size);
+      if (size > 0) item.size = size;
+      assets.push(item);
+    }
+  }
+  const progressBody = body.progress ? asRecord(body.progress) : null;
+  const progress =
+    progressBody && (count(progressBody.received) > 0 || count(progressBody.percent) > 0)
+      ? {
+          received: count(progressBody.received),
+          ...(count(progressBody.total) > 0 ? { total: count(progressBody.total) } : {}),
+          percent: Math.min(100, count(progressBody.percent)),
+        }
+      : null;
+  return {
+    state,
+    current: text(body.current),
+    latest: text(body.latest),
+    notes: text(body.notes),
+    assets,
+    canInstall: bool(body.canInstall),
+    updateAvailable: bool(body.updateAvailable),
+    mirrorUrl: text(body.mirrorUrl),
+    manifestUrl: text(body.manifestUrl),
+    progress,
+    staged: bool(body.staged),
+    installed: bool(body.installed),
+    restartRequired: bool(body.restartRequired),
+    error: text(body.error),
+    checkedAt: text(body.checkedAt) || null,
+  };
+}
+
+export const EMPTY_UPDATE_STATUS: UpdateStatus = parseUpdateStatus({});
+
+/** Does this state mean the manager is still working? */
+export function updateIsBusyState(status: UpdateStatus | null): boolean {
+  if (!status) return false;
+  return (
+    status.state === "checking" ||
+    status.state === "downloading" ||
+    status.state === "verifying" ||
+    status.state === "staging" ||
+    status.state === "installing"
+  );
+}
+
+/** Does this state require no more polling? */
+export function updateIsSettled(status: UpdateStatus | null): boolean {
+  if (!status) return true;
+  return !updateIsBusyState(status);
+}
+
+/** The progress a client shows while downloading. A server-reported percent
+ * wins; received/total is the fallback when the total is known. */
+export function updateProgressPercent(status: UpdateStatus | null): number {
+  if (!status?.progress) return 0;
+  const progress = status.progress;
+  if (progress.total && progress.total > 0) {
+    return Math.max(0, Math.min(100, Math.round((progress.received / progress.total) * 100)));
+  }
+  return Math.max(0, Math.min(100, progress.percent));
+}
+
+/** One readable line for the version pair. */
+export function updateVersionLine(status: UpdateStatus | null, fallbackCurrent: string): string {
+  const current = status?.current || fallbackCurrent || "—";
+  if (!status?.latest) return `当前版本 ${current}`;
+  return `当前 ${current} → 最新 ${status.latest}`;
+}
+
+export const updateStatus = signal<UpdateStatus | null>(null);
+export const updateBusy = signal(false);
+export const updateError = signal<string | null>(null);
+export const updateMirrorDraft = signal("");
+export const updateManifestDraft = signal("");
+
+/** Record a status answer and its editable mirror/manifest values. */
+export function setUpdateStatus(raw: unknown): UpdateStatus {
+  const parsed = parseUpdateStatus(raw);
+  updateStatus.set(parsed);
+  updateMirrorDraft.set(parsed.mirrorUrl);
+  updateManifestDraft.set(parsed.manifestUrl);
+  updateError.set(parsed.error || null);
+  return parsed;
+}
+
+export function resetUpdateState(): void {
+  updateStatus.set(null);
+  updateBusy.set(false);
+  updateError.set(null);
+  updateMirrorDraft.set("");
+  updateManifestDraft.set("");
+}
+
+function messageOf(error: unknown): string {
+  if (error instanceof Error && error.message) return error.message;
+  return String(error);
+}
+
+async function runOperation(api: UpdateApi, call: () => Promise<UpdateStatus>): Promise<UpdateStatus> {
+  updateBusy.set(true);
+  updateError.set(null);
+  try {
+    const status = setUpdateStatus(await call());
+    if (status.state === "error" && status.error) updateError.set(status.error);
+    return status;
+  } catch (error) {
+    updateError.set(messageOf(error));
+    throw error;
+  } finally {
+    updateBusy.set(false);
+  }
+}
+
+export function loadUpdateStatus(api: UpdateApi): Promise<UpdateStatus> {
+  return runOperation(api, () => api.updateStatus());
+}
+
+export function checkForUpdates(api: UpdateApi): Promise<UpdateStatus> {
+  return runOperation(api, () => api.checkUpdate());
+}
+
+/** Save the two address fields as one settings write. Omitted fields keep the
+ * server's current value. */
+export function saveUpdateSettings(api: UpdateApi): Promise<UpdateStatus> {
+  const mirror = updateMirrorDraft().trim();
+  const manifest = updateManifestDraft().trim();
+  return runOperation(api, () =>
+    api.saveUpdateSettings({
+      ...(mirror ? { mirrorUrl: mirror } : { mirrorUrl: "" }),
+      ...(manifest ? { manifestUrl: manifest } : { manifestUrl: "" }),
+    }),
+  );
+}
+
+/** Apply, polling the bounded progress snapshot while the request is in
+ * flight. If the host exits to relaunch and the request drops after a poll saw
+ * restart-required, that final state is the answer, not an error. */
+export function applyKeelUpdate(
+  api: UpdateApi,
+  options?: { pollMs?: number; onStatus?: (status: UpdateStatus) => void },
+): Promise<UpdateStatus> {
+  const pollMs = options?.pollMs ?? 800;
+  updateBusy.set(true);
+  updateError.set(null);
+  let last: UpdateStatus | null = updateStatus();
+  let polling = true;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  const poll = async (): Promise<void> => {
+    if (!polling) return;
+    try {
+      last = setUpdateStatus(await api.updateStatus());
+      options?.onStatus?.(last);
+    } catch {
+      // The server may already be down for relaunch; the terminal status from
+      // the last successful poll wins.
+    }
+    if (polling && !updateIsSettled(last)) {
+      timer = setTimeout(() => void poll(), pollMs);
+    }
+  };
+  timer = setTimeout(() => void poll(), pollMs);
+  return (async () => {
+    try {
+      const status = setUpdateStatus(await api.applyUpdate());
+      options?.onStatus?.(status);
+      return status;
+    } catch (error) {
+      if (last?.restartRequired) return last;
+      updateError.set(messageOf(error));
+      throw error;
+    } finally {
+      polling = false;
+      if (timer) clearTimeout(timer);
+      updateBusy.set(false);
+    }
+  })();
+}

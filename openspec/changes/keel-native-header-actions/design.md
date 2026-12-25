@@ -1,0 +1,97 @@
+# Design: keel-native-header-actions
+
+## 根因链（实测）
+
+```
+NativeShell.toolbarBarStyle()
+  height: barHeight()
+    → windowBarHeight(platform.desktop, titleBar().height, insets().top)
+      → titleBar()  ← nsh/desktop 响应式 memo
+TitleBar (nsh/base, Rust component host)
+  style={toolbarBarStyle()}  ← reactive style
+    → nsh-core 0.10.1 intercept Op::SetStyle for host
+      (crates/nsh-core/src/core/components.rs:2702 `if self.is_host(id)`)
+      → inline_style() rebuilt from inst.root.attrs only (inst.bound ignored)
+    → nested Rust-component buttons lose press / click
+```
+
+对照（`nsh test --target macos`，ScratchShell 复制 `sg/native-shell.tsx`）：
+
+| 变体 | `meta-kit` press |
+|---|---|
+| `toolbarBarStyle` `height: 44`（字面量） | 触发 |
+| `toolbarBarStyle` `height: barHeight()` / `44 + titleBar().height` | **不触发**（bisect 会话实测；探针日志未入库） |
+| `toolbarBarStyle` `height: 44 + insets().top`（无 `titleBar()`） | 触发 |
+| `windowBarHeight(platform.desktop, 0, 0)`（静态参数） | 触发 |
+| `barFrame` 用普通 `View`（含 `desktop={{ windowDrag: true }}`） | 触发 |
+| `windowDrag: false` 包住 `headerMeta` | **不修复** |
+| 去掉 compact Popover / 手机 More Sheet 的 `headerMeta` 引用 | **不修复** |
+| 独立 JS shell `TitleBar` style 读 `titleBar().height` | 触发（需要 NativeShell 组合） |
+
+## 修复选项与选择（Owner as-is）
+
+1. **sg 侧（推荐）**：`barHeight()` 在 shell body 里一次性快照，`toolbarBarStyle`
+   不再响应式读 `titleBar()`；或把 `barHeight` 移出 style 函数 / 改为静态。
+   本 change 已实测该改动使 `native-header.test.tsx` 1/1 通过（`evidence/after-snapshot-workaround-native-header.txt`）。
+2. **nsh 侧**：修 Rust 组件 host 的 reactive style 更新不要丢失嵌套 Rust 组件按钮
+   的 press；`3adf71b3e`（#6877，0.11.0）同路径，但 bisect 会话里 nightly `58f2f64` 仍复现（探针日志未入库）。
+3. **Keel 侧（不做）**：任何本地覆盖（patch sg、样式 hack、`windowDrag:false`）都
+   违反 Owner as-is 规则；且实测无效。
+
+## 上游追踪
+
+- jixoai/nsh-solid-glass#141
+- longbridge/nsh#7518
+
+上游修复后：Keel 以 sg 新 tag（或 nsh 新版本）pin-bump PR，把
+`native-header.test.tsx` 转绿后关闭 #603。
+
+## 交付边界
+
+- 新增 `web/src/screens/native-header.test.tsx`（target-gated，TUI/headless skip）。
+- 新增 change 文档与 `evidence/`（before 红、snapshot workaround 绿、TUI skip、
+  六张面板截图）。
+- 不改 `third_party/nsh-solid-glass` / `web/nsh.json` / `web/nsh.lock` / 产品代码。
+
+## 上游修复与当前 pin（2026-12-23 更新；2026-12-24 current pin sg-v2.4.2；2026-12-25 current pin sg-v2.9.1；2026-12-26 current pin sg-v2.9.3）
+
+- 上游修复已随 **`sg-v2.3.0`**（annotated tag `053c2298…` → commit `eaa9a674…`，
+  2026-12-23T13:29:33Z 发布；issue #141 / PR #144：三个 shell 与 kit `TitleBar` 在
+  mount 时一次性快照原生标题栏高度 `barHeightInitial`）与运行时 **nsh 0.11.0**
+  （`02c8f4f`）交付；当前 pin 为 **`sg-v2.9.3`**（`4ae05404…`，2 个 patch tag
+  在 `sg-v2.9.1` 之后：`sg-v2.9.2` field/OTP cell contrast gate
+  （script/docs-only）与 `sg-v2.9.3` Submenu keyboard verification
+  （test/docs-only）；无新 barrel 导出、无公共 API/theme/motion/runtime 变更），
+  其前为 **`sg-v2.9.1`**（`0f81a895…`，7 个 tag 一并 bump from `sg-v2.4.2`：
+  `sg-v2.4.3` preview state honesty round 2；`sg-v2.5.0` `GlassShortcutInput`；
+  `sg-v2.6.0` `ModelSelector` slots/`renderOption`/controlled open；
+  `sg-v2.7.0` `AIChatCommandView` + `aiChatCommandSlice`；`sg-v2.8.0`
+  `MessageScroller` virtualized `List` body；`sg-v2.9.0` `DecisionCard`
+  protocol（37th module `src/sg/kit/decision.tsx`）；`sg-v2.9.1`
+  `ConfirmDialog`/`AlertDialog` initial focus on footer Cancel + optional
+  `OverlayButton` `ref`）；`sg-v2.4.2` 含 IME/CJK composition gating；
+  `sg-v2.4.1` 含 AI Chat View default attachment thumbnails；`sg-v2.4.0` 含 #141
+  后续的 NativeShell/UnifiedShell lazy bar-frame 样式修复；theme sha 不变、
+  nsh 0.11.0 不变、无 breaking API，见 `keel-sg-component-migration`
+  §9.9.4/§9.9.5/§9.9.6/§9.9.7/§9.9.8）。
+  Keel 的 `chore/sg-v2.3.0-bump`（`Refs #603`，不 Closes）把 pin
+  升到 `sg-v2.3.0` 并验证：`KEEL_AGENT_URL=http://127.0.0.1:13750 nsh test --target
+  macos src/screens/native-header.test.tsx` → `exit 0`，`1 passed, 0 failed`
+  （测试行 13.2 s，日志 15.7 s）。#603 的上游阻塞在本 pin 已解除；issue 是否关闭
+  由 MainAgent 记录。
+- 快照方案的权衡（上游已采用）：mount 后系统标题栏 area/安全区变化（macOS 全屏、
+  旋转）不再跟随 shell 自身高度；运行时 `TitleBar` 仍重排自身控件内边距。上游
+  appearance-toggle quirk 仍记为后续项。
+
+## 风险 / 未覆盖
+
+- 旧 pin（`sg-v2.2.0` + nsh 0.10.1）下该测试是**红的**（真实反映 #603）；这不是
+  回归，是上游当时未修复的事实。当前 pin（`sg-v2.9.3` + nsh 0.11.0；自
+  `sg-v2.3.0` 起转绿）下已转绿。
+  CI 不跑 `--target macos`（#199），因此不会把 main 变红。
+- 快照 workaround 的语义：全屏切入/切出时系统标题栏 area 变化不再跟随；上游
+  修复后应采用完整方案而非快照。
+- Windows：`WindowCaptionControls` 仅在 `appWindowControls().shown`（Windows
+  无框/Mica 且 `titleBar().right <= 0`）时绘制；本 bug 是 native macOS 的
+  press 分发问题，Windows 需上游修复后按同样 `native-header.test.tsx` 思路补
+  `--target windows` 用例，尚未实测（UNCOVERED）。

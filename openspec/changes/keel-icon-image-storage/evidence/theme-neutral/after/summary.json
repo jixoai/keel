@@ -1,0 +1,93 @@
+{
+  "label": "after",
+  "codeHead": "a6860f07e7391440bcb0334c1d04394c5298682f",
+  "packageCommand": "cd web && nsh package --target web -o /tmp/keel-327-after",
+  "webDir": "/tmp/keel-327-after/Keel",
+  "generatedAt": "2026-12-15T00:34:12.253Z",
+  "fixtureUrl": "http://127.0.0.1:13680/?fixture=1",
+  "recipe": {
+    "text": "🚀发",
+    "pattern": "dots",
+    "gradientStart": "#2563eb",
+    "gradientEnd": "#14b8a6",
+    "angle": 135,
+    "shape": "rounded"
+  },
+  "results": [
+    {
+      "scheme": "dark",
+      "width": 1280,
+      "name": "主题中性验证",
+      "preview": {
+        "bytes": 18854,
+        "sha256": "997a765aadc5b7b58ee4bc5855ded3e75f08887bf5ac13974b1657b3841345a8",
+        "srcKind": "blob"
+      },
+      "stored": {
+        "bytes": 18854,
+        "sha256": "997a765aadc5b7b58ee4bc5855ded3e75f08887bf5ac13974b1657b3841345a8",
+        "srcKind": "blob"
+      },
+      "sameBytes": true,
+      "errors": []
+    },
+    {
+      "scheme": "dark",
+      "width": 390,
+      "name": "主题中性验证",
+      "preview": {
+        "bytes": 18854,
+        "sha256": "997a765aadc5b7b58ee4bc5855ded3e75f08887bf5ac13974b1657b3841345a8",
+        "srcKind": "blob"
+      },
+      "stored": {
+        "bytes": 18854,
+        "sha256": "997a765aadc5b7b58ee4bc5855ded3e75f08887bf5ac13974b1657b3841345a8",
+        "srcKind": "blob"
+      },
+      "sameBytes": true,
+      "errors": []
+    },
+    {
+      "scheme": "light",
+      "width": 1280,
+      "name": "主题中性验证",
+      "preview": {
+        "bytes": 18854,
+        "sha256": "997a765aadc5b7b58ee4bc5855ded3e75f08887bf5ac13974b1657b3841345a8",
+        "srcKind": "blob"
+      },
+      "stored": {
+        "bytes": 18854,
+        "sha256": "997a765aadc5b7b58ee4bc5855ded3e75f08887bf5ac13974b1657b3841345a8",
+        "srcKind": "blob"
+      },
+      "sameBytes": true,
+      "errors": []
+    },
+    {
+      "scheme": "light",
+      "width": 390,
+      "name": "主题中性验证",
+      "preview": {
+        "bytes": 18854,
+        "sha256": "997a765aadc5b7b58ee4bc5855ded3e75f08887bf5ac13974b1657b3841345a8",
+        "srcKind": "blob"
+      },
+      "stored": {
+        "bytes": 18854,
+        "sha256": "997a765aadc5b7b58ee4bc5855ded3e75f08887bf5ac13974b1657b3841345a8",
+        "srcKind": "blob"
+      },
+      "sameBytes": true,
+      "errors": []
+    }
+  ],
+  "allPreviewStoredEqual": true,
+  "distinctPreviewHashes": [
+    "997a765aadc5b7b58ee4bc5855ded3e75f08887bf5ac13974b1657b3841345a8"
+  ],
+  "themeIndependent": true,
+  "pageErrors": [],
+  "uncovered": []
+}

@@ -1,0 +1,4 @@
+# nsh 0.6.0 (f577c51) after the upgrade and the surface-gate move:
+# 396 tests, 395 passed, 1 failed (the pre-existing settings raw-JSON case).
+$ nsh check
+(exit 0, no output)

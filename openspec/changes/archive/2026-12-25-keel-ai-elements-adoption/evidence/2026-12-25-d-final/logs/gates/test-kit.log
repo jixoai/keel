@@ -1,0 +1,235 @@
+Building the Rust crate nsh-extra…
+✓ Built the Rust crate nsh-extra (1m 29s)
+✓ Built the headless runner of nsh-extra (394ms)
+warn /private/tmp/keel-604-d/web/kit/ComponentsPreview.tsx:99:23: unknown class `ui-preview-support-unsupported`
+warn /private/tmp/keel-604-d/web/kit/preview/container-proof.tsx:8:18: unknown class `ui-preview-container`
+warn /private/tmp/keel-604-d/web/kit/preview/container-proof.tsx:12:24: unknown class `ui-preview-container-child`
+warn ComponentsPreview.tsx:99:23: unknown class `ui-preview-support-unsupported`
+warn kit/ComponentsPreview.tsx:99:23: unknown class `ui-preview-support-unsupported`
+warn preview/container-proof.tsx:8:18: unknown class `ui-preview-container`
+warn preview/container-proof.tsx:12:24: unknown class `ui-preview-container-child`
+✓ Bundled /private/tmp/keel-604-d/web/src/screens/native-target-probe.harness.tsx (446772 B in 13.0 ms)
+warn container-proof.tsx:8:18: unknown class `ui-preview-container`
+warn container-proof.tsx:12:24: unknown class `ui-preview-container-child`
+warn kit/preview/container-proof.tsx:8:18: unknown class `ui-preview-container`
+warn kit/preview/container-proof.tsx:12:24: unknown class `ui-preview-container-child`
+warn preview/container-proof.tsx:8:18: unknown class `ui-preview-container`
+warn preview/container-proof.tsx:12:24: unknown class `ui-preview-container-child`
+warn ComponentsPreview.tsx:99:23: unknown class `ui-preview-support-unsupported`
+✓ Bundled preview/canvas/shell/App.tsx (184641 B in 66.0 ms)
+warn preview/container-proof.tsx:8:18: unknown class `ui-preview-container`
+warn preview/container-proof.tsx:12:24: unknown class `ui-preview-container-child`
+warn preview/container-proof.tsx:8:18: unknown class `ui-preview-container`
+warn preview/container-proof.tsx:12:24: unknown class `ui-preview-container-child`
+warn the app calls `host.call` or `host.post` and nsh.json declares no `capabilities.host`: every call is refused (list the host's functions it calls, prefixes ending in `*`, or `true`)
+warn the app calls `host.call` or `host.post` and nsh.json declares no `capabilities.host`: every call is refused (list the host's functions it calls, prefixes ending in `*`, or `true`)
+✓ Bundled preview/overlay-control-harness.tsx (480896 B in 83.4 ms)
+✓ Bundled ComponentsPreviewHarness.tsx (707052 B in 91.0 ms)
+warn the app calls `host.call` or `host.post` and nsh.json declares no `capabilities.host`: every call is refused (list the host's functions it calls, prefixes ending in `*`, or `true`)
+✓ Bundled InputGroupPreviewHarness.tsx (473778 B in 85.4 ms)
+warn the app calls `host.call` or `host.post` and nsh.json declares no `capabilities.host`: every call is refused (list the host's functions it calls, prefixes ending in `*`, or `true`)
+warn the app calls `host.call` or `host.post` and nsh.json declares no `capabilities.host`: every call is refused (list the host's functions it calls, prefixes ending in `*`, or `true`)
+✓ Bundled KitGalleryHarness.tsx (707127 B in 83.3 ms)
+✓ Bundled ComponentsCanvasHarness.tsx (479552 B in 75.8 ms)
+✓ Bundled /private/tmp/keel-604-d/web/src/screens/native-target-probe.harness.tsx (446772 B in 9.0 ms)
+✓ Bundled /private/tmp/keel-604-d/web/src/screens/native-target-probe.harness.tsx (446772 B in 9.9 ms)
+warn preview/container-proof.tsx:8:18: unknown class `ui-preview-container`
+warn preview/container-proof.tsx:12:24: unknown class `ui-preview-container-child`
+✓ Bundled /private/tmp/keel-604-d/web/preview-app.tsx (3408977 B in 295.9 ms)
+warn the app calls `host.call` or `host.post` and nsh.json declares no `capabilities.host`: every call is refused (list the host's functions it calls, prefixes ending in `*`, or `true`)
+✓ Bundled ComponentsCanvasOverlaysHarness.tsx (479478 B in 106.2 ms)
+warn ComponentsPreview.tsx:99:23: unknown class `ui-preview-support-unsupported`
+warn preview/container-proof.tsx:8:18: unknown class `ui-preview-container`
+warn preview/container-proof.tsx:12:24: unknown class `ui-preview-container-child`
+warn the app calls `host.call` or `host.post` and nsh.json declares no `capabilities.host`: every call is refused (list the host's functions it calls, prefixes ending in `*`, or `true`)
+✓ Bundled ComponentsPreviewCanvasHarness.tsx (707129 B in 79.9 ms)
+✓ Bundled /private/tmp/keel-604-d/web/src/screens/native-target-probe.harness.tsx (446772 B in 9.2 ms)
+✓ ComponentsCanvas.test.tsx › zoomAt keeps a pointer anchor fixed for unclamped modifier-wheel steps (0ms)
+✓ ComponentsCanvas.test.tsx › zoomAt keeps the viewport center fixed for the +/− buttons (0ms)
+✓ ComponentsCanvas.test.tsx › clampCamera centers a world smaller than the viewport (0ms)
+✓ ComponentsCanvas.test.tsx › clampCamera keeps a quarter of the scaled world visible, capped at half the viewport (0ms)
+✓ ComponentsCanvas.test.tsx › fitCamera keeps the normative 32px inset on a narrow viewport instead of clamping up to 0.1 (0ms)
+✓ ComponentsCanvas.test.tsx › fitCamera still floors at 0.1 on a viewport Fit can clear (0ms)
+✓ ComponentsCanvas.test.tsx › fitCamera centers the measured world origin in the usable viewport (0ms)
+✓ ComponentsCanvas.test.tsx › focusOffset centers a 360px card in the 375px viewport (7.5px symmetric gutter, 0px center error) (0ms)
+✓ ComponentsCanvas.test.tsx › focusOffset preserves the wide-card left clamp and the 12px heading inset (0ms)
+✓ ComponentsCanvas.test.tsx › wheelScale uses reciprocal zoom steps without round-trip drift (0ms)
+✓ ComponentsCanvas.test.tsx › resolved alias reports its generated registry source (0ms)
+✓ ComponentsCanvas.test.tsx › S2-B deleted the settings shell and the settings pane container (0ms)
+✓ ComponentsCanvas.test.tsx › S2-C deleted the workspace shell, sidebar and side pane (0ms)
+✓ ComponentsCanvas.test.tsx › pinchAt keeps the trackpad centroid fixed and applies the host's fractional delta (0ms)
+✓ ComponentsCanvas.test.tsx › pinchAt clamps at the declared zoom bounds instead of overshooting (0ms)
+✓ ComponentsCanvas.test.tsx › pinchTouches anchors the start centroid's world point under the moving centroid (0ms)
+✓ ComponentsCanvas.test.tsx › pinchTouches holds the camera for a stationary two-finger touch (ratio 1, no centroid move) (0ms)
+✓ ComponentsCanvas.test.tsx › resizeCamera keeps the old center's world point at the new viewport center (0ms)
+✓ ComponentsCanvas.test.tsx › resizeCamera reports the axis the finite world edge clamped (0ms)
+✓ ComponentsCanvas.test.tsx › resizeCamera reports clamping per axis instead of coupling both axes (0ms)
+✓ ComponentsCanvas.test.tsx › cardStepIndex wraps both ways and opens the sequence when nothing is focused (0ms)
+✓ ComponentsCanvas.test.tsx › card step keys are not the pagination demo's 上一页/下一页 labels (0ms)
+warn unknown classes: ui-preview-container
+warn unknown classes: ui-preview-container-child
+✓ ComponentsCanvas.test.tsx › TUI: ContainerProof renders its real 720px 2-column renderer (117ms)
+warn unknown classes: ui-preview-container
+warn unknown classes: ui-preview-container-child
+✓ ComponentsCanvas.test.tsx › TUI: controlled demos respond through their real controls (20ms)
+✓ ComponentsCanvas.test.tsx › TUI: window overlays start closed and open via their real trigger (630ms)
+✓ ComponentsCanvas.test.tsx › canvasSchemeFromSearch selects light only from ?theme=light and otherwise stays dark (0ms)
+warn container-proof.tsx:8:18: unknown class `ui-preview-container`
+warn container-proof.tsx:12:24: unknown class `ui-preview-container-child`
+warn the app calls `host.call` or `host.post` and nsh.json declares no `capabilities.host`: every call is refused (list the host's functions it calls, prefixes ending in `*`, or `true`)
+✓ Bundled preview/overlay-control-canvas-harness.tsx (534470 B in 60.2 ms)
+✓ ComponentsPreviewShell.test.tsx › TUI: default preview is one floating fill AppShell around the review surface (175ms)
+✓ ComponentsPreviewShell.test.tsx › TUI: default preview surfaces inside the card — controls band, own Scroll, in-card dock clearance (147ms)
+warn unknown classes: ui-preview-container
+warn unknown classes: ui-preview-container-child
+warn a `NavPage` (node 3848) is rendered outside a `NavStack`: it is not shown; render it from a `NavStack`'s route, or use a `View`
+✓ ComponentsPreviewShell.test.tsx › TUI: ?mode=canvas is one floating AppShell and the rail section filters the canvas groups (234ms)
+warn unknown classes: ui-preview-container
+warn unknown classes: ui-preview-container-child
+warn a `NavPage` (node 3848) is rendered outside a `NavStack`: it is not shown; render it from a `NavStack`'s route, or use a `View`
+warn unknown classes: ui-preview-container
+warn unknown classes: ui-preview-container-child
+warn a `NavPage` (node 3848) is rendered outside a `NavStack`: it is not shown; render it from a `NavStack`'s route, or use a `View`
+warn unknown classes: ui-preview-container
+warn unknown classes: ui-preview-container-child
+warn a `NavPage` (node 3848) is rendered outside a `NavStack`: it is not shown; render it from a `NavStack`'s route, or use a `View`
+warn unknown classes: ui-preview-container
+warn unknown classes: ui-preview-container-child
+warn a `NavPage` (node 3754) is rendered outside a `NavStack`: it is not shown; render it from a `NavStack`'s route, or use a `View`
+warn unknown classes: ui-preview-container
+warn unknown classes: ui-preview-container-child
+warn a `NavPage` (node 3756) is rendered outside a `NavStack`: it is not shown; render it from a `NavStack`'s route, or use a `View`
+✓ ComponentsPreviewShell.test.tsx › TUI: canvas keeps its own tool surface clipped by the card and clears the in-card dock (503ms)
+warn unknown classes: ui-preview-container
+warn unknown classes: ui-preview-container-child
+warn a `NavPage` (node 3848) is rendered outside a `NavStack`: it is not shown; render it from a `NavStack`'s route, or use a `View`
+warn unknown classes: ui-preview-container
+warn unknown classes: ui-preview-container-child
+warn a `NavPage` (node 3848) is rendered outside a `NavStack`: it is not shown; render it from a `NavStack`'s route, or use a `View`
+warn unknown classes: ui-preview-container
+warn unknown classes: ui-preview-container-child
+warn a `NavPage` (node 3848) is rendered outside a `NavStack`: it is not shown; render it from a `NavStack`'s route, or use a `View`
+warn unknown classes: ui-preview-container
+warn unknown classes: ui-preview-container-child
+warn a `NavPage` (node 3754) is rendered outside a `NavStack`: it is not shown; render it from a `NavStack`'s route, or use a `View`
+warn unknown classes: ui-preview-container
+warn unknown classes: ui-preview-container-child
+warn a `NavPage` (node 3756) is rendered outside a `NavStack`: it is not shown; render it from a `NavStack`'s route, or use a `View`
+✓ ComponentsPreviewShell.test.tsx › WEB: preview floating card geometry at 1440/1280/1024/768/390 — default and canvas (481ms)
+✓ InputGroupPreview.test.tsx › TUI: shared EntryScenario InputGroup renders provider-owned sg parts and preserves empty state (1.1s)
+warn a `NavPage` (node 4758) is rendered outside a `NavStack`: it is not shown; render it from a `NavStack`'s route, or use a `View`
+warn a `NavPage` (node 4770) is rendered outside a `NavStack`: it is not shown; render it from a `NavStack`'s route, or use a `View`
+warn `ContextMenu` has no `trigger`: nothing is shown; the content the menu is about goes in `trigger`, its children are the menu's items
+✓ KitGallery.test.tsx › TUI: gallery renders the grid and every manifest entry is accounted for (237ms)
+warn a `NavPage` (node 4752) is rendered outside a `NavStack`: it is not shown; render it from a `NavStack`'s route, or use a `View`
+warn a `NavPage` (node 4764) is rendered outside a `NavStack`: it is not shown; render it from a `NavStack`'s route, or use a `View`
+warn `ContextMenu` has no `trigger`: nothing is shown; the content the menu is about goes in `trigger`, its children are the menu's items
+✓ KitGallery.test.tsx › TUI: inventory counts appear once (status dock only; no subtitle or summary copy) (97ms)
+warn a `NavPage` (node 4752) is rendered outside a `NavStack`: it is not shown; render it from a `NavStack`'s route, or use a `View`
+warn a `NavPage` (node 4764) is rendered outside a `NavStack`: it is not shown; render it from a `NavStack`'s route, or use a `View`
+warn `ContextMenu` has no `trigger`: nothing is shown; the content the menu is about goes in `trigger`, its children are the menu's items
+warn a `NavPage` (node 4752) is rendered outside a `NavStack`: it is not shown; render it from a `NavStack`'s route, or use a `View`
+warn a `NavPage` (node 4764) is rendered outside a `NavStack`: it is not shown; render it from a `NavStack`'s route, or use a `View`
+warn `ContextMenu` has no `trigger`: nothing is shown; the content the menu is about goes in `trigger`, its children are the menu's items
+warn a `NavPage` (node 4752) is rendered outside a `NavStack`: it is not shown; render it from a `NavStack`'s route, or use a `View`
+warn a `NavPage` (node 4764) is rendered outside a `NavStack`: it is not shown; render it from a `NavStack`'s route, or use a `View`
+warn `ContextMenu` has no `trigger`: nothing is shown; the content the menu is about goes in `trigger`, its children are the menu's items
+warn a `NavPage` (node 4752) is rendered outside a `NavStack`: it is not shown; render it from a `NavStack`'s route, or use a `View`
+warn a `NavPage` (node 4764) is rendered outside a `NavStack`: it is not shown; render it from a `NavStack`'s route, or use a `View`
+warn `ContextMenu` has no `trigger`: nothing is shown; the content the menu is about goes in `trigger`, its children are the menu's items
+warn a `NavPage` (node 4758) is rendered outside a `NavStack`: it is not shown; render it from a `NavStack`'s route, or use a `View`
+warn a `NavPage` (node 4770) is rendered outside a `NavStack`: it is not shown; render it from a `NavStack`'s route, or use a `View`
+warn `ContextMenu` has no `trigger`: nothing is shown; the content the menu is about goes in `trigger`, its children are the menu's items
+✓ KitGallery.test.tsx › TUI: floating canvas around the gallery page — chrome/card/fill, in-card dock and no floating panels (551ms)
+warn a `NavPage` (node 4752) is rendered outside a `NavStack`: it is not shown; render it from a `NavStack`'s route, or use a `View`
+warn a `NavPage` (node 4764) is rendered outside a `NavStack`: it is not shown; render it from a `NavStack`'s route, or use a `View`
+warn `ContextMenu` has no `trigger`: nothing is shown; the content the menu is about goes in `trigger`, its children are the menu's items
+warn a `NavPage` (node 10316) is rendered outside a `NavStack`: it is not shown; render it from a `NavStack`'s route, or use a `View`
+warn a `NavPage` (node 10328) is rendered outside a `NavStack`: it is not shown; render it from a `NavStack`'s route, or use a `View`
+warn `ContextMenu` has no `trigger`: nothing is shown; the content the menu is about goes in `trigger`, its children are the menu's items
+warn a `NavPage` (node 4752) is rendered outside a `NavStack`: it is not shown; render it from a `NavStack`'s route, or use a `View`
+warn a `NavPage` (node 4764) is rendered outside a `NavStack`: it is not shown; render it from a `NavStack`'s route, or use a `View`
+warn `ContextMenu` has no `trigger`: nothing is shown; the content the menu is about goes in `trigger`, its children are the menu's items
+warn a `NavPage` (node 10364) is rendered outside a `NavStack`: it is not shown; render it from a `NavStack`'s route, or use a `View`
+warn a `NavPage` (node 10376) is rendered outside a `NavStack`: it is not shown; render it from a `NavStack`'s route, or use a `View`
+warn `ContextMenu` has no `trigger`: nothing is shown; the content the menu is about goes in `trigger`, its children are the menu's items
+warn a `NavPage` (node 4752) is rendered outside a `NavStack`: it is not shown; render it from a `NavStack`'s route, or use a `View`
+warn a `NavPage` (node 4764) is rendered outside a `NavStack`: it is not shown; render it from a `NavStack`'s route, or use a `View`
+warn `ContextMenu` has no `trigger`: nothing is shown; the content the menu is about goes in `trigger`, its children are the menu's items
+warn a `NavPage` (node 10400) is rendered outside a `NavStack`: it is not shown; render it from a `NavStack`'s route, or use a `View`
+warn a `NavPage` (node 10412) is rendered outside a `NavStack`: it is not shown; render it from a `NavStack`'s route, or use a `View`
+warn `ContextMenu` has no `trigger`: nothing is shown; the content the menu is about goes in `trigger`, its children are the menu's items
+warn a `NavPage` (node 4752) is rendered outside a `NavStack`: it is not shown; render it from a `NavStack`'s route, or use a `View`
+warn a `NavPage` (node 4764) is rendered outside a `NavStack`: it is not shown; render it from a `NavStack`'s route, or use a `View`
+warn `ContextMenu` has no `trigger`: nothing is shown; the content the menu is about goes in `trigger`, its children are the menu's items
+warn a `NavPage` (node 10300) is rendered outside a `NavStack`: it is not shown; render it from a `NavStack`'s route, or use a `View`
+warn a `NavPage` (node 10312) is rendered outside a `NavStack`: it is not shown; render it from a `NavStack`'s route, or use a `View`
+warn `ContextMenu` has no `trigger`: nothing is shown; the content the menu is about goes in `trigger`, its children are the menu's items
+warn a `NavPage` (node 4758) is rendered outside a `NavStack`: it is not shown; render it from a `NavStack`'s route, or use a `View`
+warn a `NavPage` (node 4770) is rendered outside a `NavStack`: it is not shown; render it from a `NavStack`'s route, or use a `View`
+warn `ContextMenu` has no `trigger`: nothing is shown; the content the menu is about goes in `trigger`, its children are the menu's items
+warn a `NavPage` (node 10428) is rendered outside a `NavStack`: it is not shown; render it from a `NavStack`'s route, or use a `View`
+warn a `NavPage` (node 10440) is rendered outside a `NavStack`: it is not shown; render it from a `NavStack`'s route, or use a `View`
+warn `ContextMenu` has no `trigger`: nothing is shown; the content the menu is about goes in `trigger`, its children are the menu's items
+✓ KitGallery.test.tsx › TUI: gallery dock-inside-card clearance — last row is above the in-card dock at every width (4.2s)
+warn a `NavPage` (node 4752) is rendered outside a `NavStack`: it is not shown; render it from a `NavStack`'s route, or use a `View`
+warn a `NavPage` (node 4764) is rendered outside a `NavStack`: it is not shown; render it from a `NavStack`'s route, or use a `View`
+warn `ContextMenu` has no `trigger`: nothing is shown; the content the menu is about goes in `trigger`, its children are the menu's items
+✓ KitGallery.test.tsx › TUI: gallery card follows light/dark and keeps chrome + in-card dock (544ms)
+warn a `NavPage` (node 4752) is rendered outside a `NavStack`: it is not shown; render it from a `NavStack`'s route, or use a `View`
+warn a `NavPage` (node 4764) is rendered outside a `NavStack`: it is not shown; render it from a `NavStack`'s route, or use a `View`
+warn `ContextMenu` has no `trigger`: nothing is shown; the content the menu is about goes in `trigger`, its children are the menu's items
+warn a `NavPage` (node 4752) is rendered outside a `NavStack`: it is not shown; render it from a `NavStack`'s route, or use a `View`
+warn a `NavPage` (node 4764) is rendered outside a `NavStack`: it is not shown; render it from a `NavStack`'s route, or use a `View`
+warn `ContextMenu` has no `trigger`: nothing is shown; the content the menu is about goes in `trigger`, its children are the menu's items
+warn a `NavPage` (node 4752) is rendered outside a `NavStack`: it is not shown; render it from a `NavStack`'s route, or use a `View`
+warn a `NavPage` (node 4764) is rendered outside a `NavStack`: it is not shown; render it from a `NavStack`'s route, or use a `View`
+warn `ContextMenu` has no `trigger`: nothing is shown; the content the menu is about goes in `trigger`, its children are the menu's items
+warn a `NavPage` (node 4752) is rendered outside a `NavStack`: it is not shown; render it from a `NavStack`'s route, or use a `View`
+warn a `NavPage` (node 4764) is rendered outside a `NavStack`: it is not shown; render it from a `NavStack`'s route, or use a `View`
+warn `ContextMenu` has no `trigger`: nothing is shown; the content the menu is about goes in `trigger`, its children are the menu's items
+warn a `NavPage` (node 4758) is rendered outside a `NavStack`: it is not shown; render it from a `NavStack`'s route, or use a `View`
+warn a `NavPage` (node 4770) is rendered outside a `NavStack`: it is not shown; render it from a `NavStack`'s route, or use a `View`
+warn `ContextMenu` has no `trigger`: nothing is shown; the content the menu is about goes in `trigger`, its children are the menu's items
+✓ KitGallery.test.tsx › WEB: floating card geometry at 1440/1280/1024/768/390 — inset, content width, corners (709ms)
+✓ Preview/canvas/presentation-targets.test.ts › Presentation World layer-only targets are real overlay manifest entries (0ms)
+✓ Preview/canvas/shell-app.test.tsx › TUI: ?mode=shell stays the preview-only ShellPreview, never an sg or product shell (91ms)
+✓ Preview/canvas/shell-app.test.tsx › TUI: 390 shell preview stacks list rows instead of one-character columns (7ms)
+✓ Preview/overlay-control.test.ts › overlay control parses a single URL directive and defaults unspecified overlays to closed (1ms)
+✓ Preview/overlay-control.test.ts › overlay control accepts comma-separated, repeated, bare, and case-insensitive directives (0ms)
+✓ Preview/overlay-control.test.ts › overlay control updates one directive without disturbing theme or mode (0ms)
+✓ Preview/overlay-control.test.ts › overlay control map helpers are immutable and keep canonical order (0ms)
+✓ Preview/overlay-control.test.ts › overlay URL keeps readable colon/comma directives and builds relative display paths (3ms)
+✓ Preview/overlay-control.test.ts › global spacing tokens are all 4px multiples and encode nested Gestalt hierarchy (0ms)
+✓ Preview/overlay-control.test.ts › TUI: forced overlay states open the real Popover/DropdownMenu/ContextMenu/Tooltip/Toast/Select/Combobox/Command renderers (1.1s)
+warn unknown classes: ui-preview-container
+warn unknown classes: ui-preview-container-child
+warn a `NavPage` (node 3818) is rendered outside a `NavStack`: it is not shown; render it from a `NavStack`'s route, or use a `View`
+✓ Preview/overlay-control.test.ts › TUI: ComponentsCanvas toolbar exposes overlay URL control and forces real Dialog clamped to closed/open (173ms)
+✓ Preview/pages-render.test.tsx › page preview: Conversation renders the real transcript, tool rows, approval and composer (451ms)
+✓ Preview/pages-render.test.tsx › page preview: Conversation loading/empty/error/frozen select the real faces (100ms)
+✓ Preview/pages-render.test.tsx › page preview: an unsupported state shows UNSUPPORTED and mounts no screen (21ms)
+✓ Preview/pages-render.test.tsx › page preview: WorkNavigation renders its real modes and permission face (138ms)
+✓ Preview/pages-render.test.tsx › page preview: SessionList renders rows, search and the permission/error faces (87ms)
+✓ Preview/pages-render.test.tsx › page preview: real interactions — SessionList search/filter and WorkNavigation mode switch (47ms)
+✓ Preview/preview-manifest.test.ts › manifest: Card keeps the press state and its gallery-card-press coverage key (0ms)
+✓ Preview/preview-manifest.test.ts › manifest: every excluded export carries a non-empty rationale (0ms)
+✓ Preview/preview-manifest.test.ts › manifest: exclusions never collide with entry ids and the type-only set is typed (0ms)
+✓ Preview/preview-manifest.test.ts › manifest: every entry declares no-variants or real variants, never an empty list (0ms)
+✓ Preview/preview-manifest.test.ts › manifest: unsupported states carry a visible, non-empty explanation (0ms)
+✓ Preview/preview-manifest.test.ts › manifest: ContainerProof is the preview composite container-sensitive entry with 320 and 720 (0ms)
+✓ Preview/preview-manifest.test.ts › manifest: one inventory — unique ids, kit entries plus preview entries, no extra cards (0ms)
+✓ Preview/preview-manifest.test.ts › manifest: components carry semantic multi-tags (Select/Combobox are form + overlay) (0ms)
+✓ Preview/preview-manifest.test.ts › manifest: form controls, selectors and popups expose their real variant/size axes (0ms)
+✓ Preview/preview-manifest.test.ts › manifest: ListPreview is the composite page-body list with loading/empty/error/permission states (0ms)
+✓ Preview/preview-manifest.test.ts › manifest: ShellPreview registers the five-layer Shell composition with responsive and state coverage (0ms)
+✓ Preview/preview-pages.test.ts › pages: sectionOf maps real sources to the three review groups (0ms)
+✓ Preview/preview-pages.test.ts › pages: the first slice registers Conversation as a page and WorkNavigation/SessionList as composites (0ms)
+✓ Preview/preview-pages.test.ts › pages: every page/composite entry declares real variants and an honest support matrix (0ms)
+✓ Preview/preview-pages.test.ts › pages: pagePreview keeps unsupported states unmounted with a state-named reason (0ms)
+✓ Preview/preview-pages.test.ts › pages: coverage rows resolve to real entries and the summary is computed from the rows (0ms)
+✓ Preview/preview-pages.test.ts › pages: coverage rows include every real route and the auth gate (0ms)
+✓ Preview/preview-pages.test.ts › pages: previewEntry stays the kit path and page entries keep the same shape (0ms)
+✓ Preview/shell-layers.test.ts › shell layer model: desktop parallel context and hidden overlay (1ms)
+✓ Preview/shell-layers.test.ts › shell layer model: mobile focused context and blocking overlay states (0ms)
+✓ 75 tests: 75 passed, 0 failed (6.9s)

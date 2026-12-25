@@ -1,0 +1,71 @@
+test | Download action repository 'actions/checkout@v7.0.1' (SHA:3d3c42e5aac5ba805825da76410c181273ba90b1)
+test | Download action repository 'actions/setup-go@v7.1.0' (SHA:d8cbb8045d7f43706b9177cceb36c1f91a6644d5)
+test | Download action repository 'native-shell/setup-nsh@v1' (SHA:1c198b17b9d7af36855917cf8c1934652c70e54c)
+test | Download action repository 'actions/cache@v6' (SHA:55cc8345863c7cc4c66a329aec7e433d2d1c52a9)
+test |  * [new branch]        task/keel-setup-nsh                      -> origin/task/keel-setup-nsh
+test | 
+test | with:
+test |   version: v0.9.0
+test |   cache: true
+test |   token: ***
+test | env:
+test |   GOTOOLCHAIN: local
+test | ##[endgroup]
+test | ##[start-action display=Resolve NSH version;id=nsh.resolve-unix]
+test | ##[group]Run bash "/home/runner/work/_actions/native-shell/setup-nsh/v1/scripts/resolve.sh"
+test | bash "/home/runner/work/_actions/native-shell/setup-nsh/v1/scripts/resolve.sh"
+test | shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+test | env:
+test |   GOTOOLCHAIN: local
+test |   NSH_INPUT_VERSION: v0.9.0
+test |   NSH_INPUT_COMPONENTS: 
+test |   NSH_ACTION_REF: v1
+test |   NSH_GITHUB_TOKEN: ***
+test | ##[endgroup]
+test | Resolved NSH v0.9.0 (stable, linux-x86_64, cachekey=v0.9.0)
+test | ##[end-action id=nsh.resolve-unix;outcome=success;conclusion=success;duration_ms=44]
+test | ##[start-action display=Resolve NSH version;id=nsh.resolve-windows]
+test | ##[end-action id=nsh.resolve-windows;outcome=skipped;conclusion=skipped;duration_ms=0]
+test | ##[start-action display=Cache NSH distribution;id=nsh.cache]
+test | ##[group]Run actions/cache@v6
+test | with:
+test |   path: /opt/hostedtoolcache/nsh/v0.9.0/linux-x86_64
+test |   key: setup-nsh-linux-x86_64@v0.9.0@base
+test |   enableCrossOsArchive: false
+test |   fail-on-cache-miss: false
+test |   lookup-only: false
+test |   save-always: false
+test | env:
+test |   GOTOOLCHAIN: local
+test | ##[endgroup]
+test | Cache not found for input keys: setup-nsh-linux-x86_64@v0.9.0@base
+test | ##[end-action id=nsh.cache;outcome=success;conclusion=success;duration_ms=173]
+test | ##[start-action display=Install NSH;id=nsh.install-unix]
+test | ##[group]Run bash "/home/runner/work/_actions/native-shell/setup-nsh/v1/scripts/install.sh"
+test | bash "/home/runner/work/_actions/native-shell/setup-nsh/v1/scripts/install.sh"
+test | shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+test | env:
+test |   GOTOOLCHAIN: local
+test |   NSH_TAG: v0.9.0
+test |   NSH_PLATFORM: linux-x86_64
+test |   NSH_ASSET: nsh-linux-x86_64.tar.gz
+test |   NSH_INSTALL_DIR: /opt/hostedtoolcache/nsh/v0.9.0/linux-x86_64
+test |   NSH_COMPONENTS: 
+test |   NSH_LOCAL_HIT: false
+test |   NSH_CACHE_HIT: false
+test | ##[endgroup]
+test | Downloading https://github.com/longbridge/nsh/releases/download/v0.9.0/nsh-linux-x86_64.tar.gz
+test | nsh 0.9.0 (24aaed6)
+test | ##[end-action id=nsh.install-unix;outcome=success;conclusion=success;duration_ms=1850]
+test | ##[start-action display=Install NSH;id=nsh.install-windows]
+test | ##[end-action id=nsh.install-windows;outcome=skipped;conclusion=skipped;duration_ms=0]
+test | echo "setup-nsh resolved: nsh 0.9.0 (24aaed6)"
+test | setup-nsh resolved: nsh 0.9.0 (24aaed6)
+test |    Installed nsh-extra v0.9.0
+test | ✓ built the Rust crate nsh-extra (55.4s)
+test | 
+test | ##[start-action display=Cache NSH distribution;id=__2deef20b-2d69-4d73-aea5-57761f246d2f.cache]
+test | Post job cleanup.
+test | [command]/usr/bin/tar --posix -cf cache.tzst --exclude cache.tzst -P -C /home/runner/work/keel/keel --files-from manifest.txt --use-compress-program zstdmt
+test | Failed to save: Unable to reserve cache with key setup-nsh-linux-x86_64@v0.9.0@base, another job may be creating this cache.
+test | ##[end-action id=__2deef20b-2d69-4d73-aea5-57761f246d2f.cache;outcome=success;conclusion=success;duration_ms=909]

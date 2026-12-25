@@ -1,0 +1,4 @@
+=== RUN   TestVerticalW11
+--- PASS: TestVerticalW11 (3.52s)
+PASS
+ok  	github.com/jixoai/keel/internal/producte2e	4.284s

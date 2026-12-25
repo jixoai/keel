@@ -1,0 +1,492 @@
+{
+  "generatedAt": "2026-12-19T16:03:07.096Z",
+  "viewports": [
+    "1280",
+    "390"
+  ],
+  "themes": [
+    "light",
+    "dark"
+  ],
+  "screens": [
+    "Board",
+    "Records",
+    "Teams",
+    "SettingsModels"
+  ],
+  "changed": 4,
+  "identical": 16,
+  "errors": [],
+  "rows": [
+    {
+      "kind": "screen",
+      "screen": "Board",
+      "viewport": "1280",
+      "theme": "light",
+      "before": {
+        "file": "shots/before/Board-1280-light.png",
+        "sha256": "783c3de07a4a25c90b4accbf91b329eda4799189f6424d2618fea3022ade709a",
+        "bytes": 142359
+      },
+      "after": {
+        "file": "shots/after/Board-1280-light.png",
+        "sha256": "0d1a86e490fd26c36b260f0fb17b8ef5698f23a367eb8b2f64c9c606a7b730f1",
+        "bytes": 142358
+      },
+      "changed": true
+    },
+    {
+      "kind": "screen",
+      "screen": "Records",
+      "viewport": "1280",
+      "theme": "light",
+      "before": {
+        "file": "shots/before/Records-1280-light.png",
+        "sha256": "2e6d46576b7539be0447ab52762574d9767030fbe3758464217b2be60073367d",
+        "bytes": 69310
+      },
+      "after": {
+        "file": "shots/after/Records-1280-light.png",
+        "sha256": "2e6d46576b7539be0447ab52762574d9767030fbe3758464217b2be60073367d",
+        "bytes": 69310
+      },
+      "changed": false
+    },
+    {
+      "kind": "screen",
+      "screen": "Teams",
+      "viewport": "1280",
+      "theme": "light",
+      "before": {
+        "file": "shots/before/Teams-1280-light.png",
+        "sha256": "6bc893766f8de8320190e51fe46fef78c9dd7615659bc0896e1765fbccbca242",
+        "bytes": 97467
+      },
+      "after": {
+        "file": "shots/after/Teams-1280-light.png",
+        "sha256": "6bc893766f8de8320190e51fe46fef78c9dd7615659bc0896e1765fbccbca242",
+        "bytes": 97467
+      },
+      "changed": false
+    },
+    {
+      "kind": "screen",
+      "screen": "SettingsModels",
+      "viewport": "1280",
+      "theme": "light",
+      "before": {
+        "file": "shots/before/SettingsModels-1280-light.png",
+        "sha256": "b0622d90b67268cc1fddc4ed6ff46c9994edd811128585c4d1c9cb6bd7da5d5d",
+        "bytes": 154515
+      },
+      "after": {
+        "file": "shots/after/SettingsModels-1280-light.png",
+        "sha256": "b0622d90b67268cc1fddc4ed6ff46c9994edd811128585c4d1c9cb6bd7da5d5d",
+        "bytes": 154515
+      },
+      "changed": false
+    },
+    {
+      "kind": "kit",
+      "screen": "KitGallery",
+      "viewport": "1280",
+      "theme": "light",
+      "before": {
+        "file": "shots/before/KitGallery-1280-light.png",
+        "sha256": "370ab49bdf5bcb35417e16fb84e4c552d5409af54e5609905c2f8c278997d49c",
+        "bytes": 60346
+      },
+      "after": {
+        "file": "shots/after/KitGallery-1280-light.png",
+        "sha256": "370ab49bdf5bcb35417e16fb84e4c552d5409af54e5609905c2f8c278997d49c",
+        "bytes": 60346
+      },
+      "changed": false
+    },
+    {
+      "kind": "screen",
+      "screen": "Board",
+      "viewport": "1280",
+      "theme": "dark",
+      "before": {
+        "file": "shots/before/Board-1280-dark.png",
+        "sha256": "2ee31c0d1df33527ca6c8b301b90f55d352e365a77541a95c9134948930a8d96",
+        "bytes": 119477
+      },
+      "after": {
+        "file": "shots/after/Board-1280-dark.png",
+        "sha256": "308f7852554412bc204bdbd8440cd630d300035e650cbd9d8c4f54e624d2aa98",
+        "bytes": 119415
+      },
+      "changed": true
+    },
+    {
+      "kind": "screen",
+      "screen": "Records",
+      "viewport": "1280",
+      "theme": "dark",
+      "before": {
+        "file": "shots/before/Records-1280-dark.png",
+        "sha256": "86ff142059ab3eeba6403c8e41762b79981a819b4ec78089bb50d11110251d89",
+        "bytes": 58208
+      },
+      "after": {
+        "file": "shots/after/Records-1280-dark.png",
+        "sha256": "86ff142059ab3eeba6403c8e41762b79981a819b4ec78089bb50d11110251d89",
+        "bytes": 58208
+      },
+      "changed": false
+    },
+    {
+      "kind": "screen",
+      "screen": "Teams",
+      "viewport": "1280",
+      "theme": "dark",
+      "before": {
+        "file": "shots/before/Teams-1280-dark.png",
+        "sha256": "fbc9f2b6a7a85710b53b12f6ea966f4e6072d99bfaca1dc57b2ee4dfe00d86ea",
+        "bytes": 81834
+      },
+      "after": {
+        "file": "shots/after/Teams-1280-dark.png",
+        "sha256": "fbc9f2b6a7a85710b53b12f6ea966f4e6072d99bfaca1dc57b2ee4dfe00d86ea",
+        "bytes": 81834
+      },
+      "changed": false
+    },
+    {
+      "kind": "screen",
+      "screen": "SettingsModels",
+      "viewport": "1280",
+      "theme": "dark",
+      "before": {
+        "file": "shots/before/SettingsModels-1280-dark.png",
+        "sha256": "4c77620a06969418a01b50b2cf819c8868dd5ef2d704bd01ec1e06dd92f12943",
+        "bytes": 130671
+      },
+      "after": {
+        "file": "shots/after/SettingsModels-1280-dark.png",
+        "sha256": "4c77620a06969418a01b50b2cf819c8868dd5ef2d704bd01ec1e06dd92f12943",
+        "bytes": 130671
+      },
+      "changed": false
+    },
+    {
+      "kind": "kit",
+      "screen": "KitGallery",
+      "viewport": "1280",
+      "theme": "dark",
+      "before": {
+        "file": "shots/before/KitGallery-1280-dark.png",
+        "sha256": "370ab49bdf5bcb35417e16fb84e4c552d5409af54e5609905c2f8c278997d49c",
+        "bytes": 60346
+      },
+      "after": {
+        "file": "shots/after/KitGallery-1280-dark.png",
+        "sha256": "370ab49bdf5bcb35417e16fb84e4c552d5409af54e5609905c2f8c278997d49c",
+        "bytes": 60346
+      },
+      "changed": false
+    },
+    {
+      "kind": "screen",
+      "screen": "Board",
+      "viewport": "390",
+      "theme": "light",
+      "before": {
+        "file": "shots/before/Board-390-light.png",
+        "sha256": "ce38d77f457022f65a5ceb2e514c39157f57e829b66f748373e9c365c1339aca",
+        "bytes": 79503
+      },
+      "after": {
+        "file": "shots/after/Board-390-light.png",
+        "sha256": "2c4502c56f30d333b78103f5369b61764e8be7710c51bb8eb0c250c2ccc9778b",
+        "bytes": 79520
+      },
+      "changed": true
+    },
+    {
+      "kind": "screen",
+      "screen": "Records",
+      "viewport": "390",
+      "theme": "light",
+      "before": {
+        "file": "shots/before/Records-390-light.png",
+        "sha256": "989378be7296bd77204d72741da29f2f64753ac8561cafa43315295775bfab90",
+        "bytes": 52286
+      },
+      "after": {
+        "file": "shots/after/Records-390-light.png",
+        "sha256": "989378be7296bd77204d72741da29f2f64753ac8561cafa43315295775bfab90",
+        "bytes": 52286
+      },
+      "changed": false
+    },
+    {
+      "kind": "screen",
+      "screen": "Teams",
+      "viewport": "390",
+      "theme": "light",
+      "before": {
+        "file": "shots/before/Teams-390-light.png",
+        "sha256": "3ac812de75516cae65efba36aa84983ca94f1d9ed897b5664fffb1b1b2967be2",
+        "bytes": 81469
+      },
+      "after": {
+        "file": "shots/after/Teams-390-light.png",
+        "sha256": "3ac812de75516cae65efba36aa84983ca94f1d9ed897b5664fffb1b1b2967be2",
+        "bytes": 81469
+      },
+      "changed": false
+    },
+    {
+      "kind": "screen",
+      "screen": "SettingsModels",
+      "viewport": "390",
+      "theme": "light",
+      "before": {
+        "file": "shots/before/SettingsModels-390-light.png",
+        "sha256": "06d32cb83905f9d4c906b89f169dcabeb08b5dec994fed74ba6bfca21e1385f9",
+        "bytes": 82051
+      },
+      "after": {
+        "file": "shots/after/SettingsModels-390-light.png",
+        "sha256": "06d32cb83905f9d4c906b89f169dcabeb08b5dec994fed74ba6bfca21e1385f9",
+        "bytes": 82051
+      },
+      "changed": false
+    },
+    {
+      "kind": "kit",
+      "screen": "KitGallery",
+      "viewport": "390",
+      "theme": "light",
+      "before": {
+        "file": "shots/before/KitGallery-390-light.png",
+        "sha256": "ecad6bb0fb33942b894226b6dbb36caebe7bfeb2c920e9637637d80e160f8023",
+        "bytes": 54200
+      },
+      "after": {
+        "file": "shots/after/KitGallery-390-light.png",
+        "sha256": "ecad6bb0fb33942b894226b6dbb36caebe7bfeb2c920e9637637d80e160f8023",
+        "bytes": 54200
+      },
+      "changed": false
+    },
+    {
+      "kind": "screen",
+      "screen": "Board",
+      "viewport": "390",
+      "theme": "dark",
+      "before": {
+        "file": "shots/before/Board-390-dark.png",
+        "sha256": "2663923d986fb6f48fc46b5170cffadfc715375190f9be18ff90e0cf1f73fde9",
+        "bytes": 66175
+      },
+      "after": {
+        "file": "shots/after/Board-390-dark.png",
+        "sha256": "3d79e6e9eba48b8a78e03445fc832134982ccf8d5a1a2b449c8f1f9b6c6f5764",
+        "bytes": 66214
+      },
+      "changed": true
+    },
+    {
+      "kind": "screen",
+      "screen": "Records",
+      "viewport": "390",
+      "theme": "dark",
+      "before": {
+        "file": "shots/before/Records-390-dark.png",
+        "sha256": "345bf1f59bb41a08b3d26e64a86df4f833e0019809818619eba29a9e0e300c03",
+        "bytes": 44164
+      },
+      "after": {
+        "file": "shots/after/Records-390-dark.png",
+        "sha256": "345bf1f59bb41a08b3d26e64a86df4f833e0019809818619eba29a9e0e300c03",
+        "bytes": 44164
+      },
+      "changed": false
+    },
+    {
+      "kind": "screen",
+      "screen": "Teams",
+      "viewport": "390",
+      "theme": "dark",
+      "before": {
+        "file": "shots/before/Teams-390-dark.png",
+        "sha256": "9cc2d732607faec0572113d13b6a3ccf060ae22b08fd26b58992e9aa4236f4fd",
+        "bytes": 68114
+      },
+      "after": {
+        "file": "shots/after/Teams-390-dark.png",
+        "sha256": "9cc2d732607faec0572113d13b6a3ccf060ae22b08fd26b58992e9aa4236f4fd",
+        "bytes": 68114
+      },
+      "changed": false
+    },
+    {
+      "kind": "screen",
+      "screen": "SettingsModels",
+      "viewport": "390",
+      "theme": "dark",
+      "before": {
+        "file": "shots/before/SettingsModels-390-dark.png",
+        "sha256": "176a62a41dfc445cd7a78ded646c10ac6c461ed8af390b84161f0b3b11cef79c",
+        "bytes": 66814
+      },
+      "after": {
+        "file": "shots/after/SettingsModels-390-dark.png",
+        "sha256": "176a62a41dfc445cd7a78ded646c10ac6c461ed8af390b84161f0b3b11cef79c",
+        "bytes": 66814
+      },
+      "changed": false
+    },
+    {
+      "kind": "kit",
+      "screen": "KitGallery",
+      "viewport": "390",
+      "theme": "dark",
+      "before": {
+        "file": "shots/before/KitGallery-390-dark.png",
+        "sha256": "ecad6bb0fb33942b894226b6dbb36caebe7bfeb2c920e9637637d80e160f8023",
+        "bytes": 54200
+      },
+      "after": {
+        "file": "shots/after/KitGallery-390-dark.png",
+        "sha256": "ecad6bb0fb33942b894226b6dbb36caebe7bfeb2c920e9637637d80e160f8023",
+        "bytes": 54200
+      },
+      "changed": false
+    }
+  ],
+  "iconMatrix": [
+    {
+      "kind": "icons",
+      "screen": "IconMatrix",
+      "viewport": "1280",
+      "theme": "light",
+      "before": {
+        "file": "shots/before/IconMatrix-1280-light.png",
+        "sha256": "77563bb7c844162b87bea1b758857e0ce97e96ef2531e5d4d4eddfcbf7721d55",
+        "bytes": 147026
+      },
+      "beforeCounts": {
+        "text": "icons=56",
+        "button": 56,
+        "badge": 56,
+        "iconbutton": 56,
+        "canvases": 168
+      },
+      "after": {
+        "file": "shots/after/IconMatrix-1280-light.png",
+        "sha256": "d7d5c45df6122edfc1688f482776117a6a2e62cb2c7f3af9d4cfc66a5ecfc73e",
+        "bytes": 147013
+      },
+      "afterCounts": {
+        "text": "icons=56",
+        "button": 56,
+        "badge": 56,
+        "iconbutton": 56,
+        "canvases": 168
+      },
+      "changed": true,
+      "ok": true
+    },
+    {
+      "kind": "icons",
+      "screen": "IconMatrix",
+      "viewport": "1280",
+      "theme": "dark",
+      "before": {
+        "file": "shots/before/IconMatrix-1280-dark.png",
+        "sha256": "6b68345fbc7a8e9117f024d3b3fb0f8164a42400484892c003047e5d69b6c1aa",
+        "bytes": 123219
+      },
+      "beforeCounts": {
+        "text": "icons=56",
+        "button": 56,
+        "badge": 56,
+        "iconbutton": 56,
+        "canvases": 168
+      },
+      "after": {
+        "file": "shots/after/IconMatrix-1280-dark.png",
+        "sha256": "9203e5439b37b6d67bc0ff1bed8df2fdf2e5e380d14414c300d30ace056817e5",
+        "bytes": 123246
+      },
+      "afterCounts": {
+        "text": "icons=56",
+        "button": 56,
+        "badge": 56,
+        "iconbutton": 56,
+        "canvases": 168
+      },
+      "changed": true,
+      "ok": true
+    },
+    {
+      "kind": "icons",
+      "screen": "IconMatrix",
+      "viewport": "390",
+      "theme": "light",
+      "before": {
+        "file": "shots/before/IconMatrix-390-light.png",
+        "sha256": "2d61336f6ee87a7ca57d7e7cac00ea48cd0272b1f2bd2fa40e1683ab4b34f88a",
+        "bytes": 90228
+      },
+      "beforeCounts": {
+        "text": "icons=56",
+        "button": 56,
+        "badge": 56,
+        "iconbutton": 56,
+        "canvases": 168
+      },
+      "after": {
+        "file": "shots/after/IconMatrix-390-light.png",
+        "sha256": "1f47e7d0c250f4c902a72108248cd7480de2343ba6cc9d6b3236d5f00533158b",
+        "bytes": 90236
+      },
+      "afterCounts": {
+        "text": "icons=56",
+        "button": 56,
+        "badge": 56,
+        "iconbutton": 56,
+        "canvases": 168
+      },
+      "changed": true,
+      "ok": true
+    },
+    {
+      "kind": "icons",
+      "screen": "IconMatrix",
+      "viewport": "390",
+      "theme": "dark",
+      "before": {
+        "file": "shots/before/IconMatrix-390-dark.png",
+        "sha256": "92c836521a58871bf9beec66af704580a9b7c4ba3c18811949e00517ba645459",
+        "bytes": 73668
+      },
+      "beforeCounts": {
+        "text": "icons=56",
+        "button": 56,
+        "badge": 56,
+        "iconbutton": 56,
+        "canvases": 168
+      },
+      "after": {
+        "file": "shots/after/IconMatrix-390-dark.png",
+        "sha256": "f4485b972777af02440c00e3a3a4b589046fc356ca9b6eda644635c60ca145f2",
+        "bytes": 73684
+      },
+      "afterCounts": {
+        "text": "icons=56",
+        "button": 56,
+        "badge": 56,
+        "iconbutton": 56,
+        "canvases": 168
+      },
+      "changed": true,
+      "ok": true
+    }
+  ]
+}

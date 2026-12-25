@@ -1,0 +1,177 @@
+<!doctype html><meta charset="utf-8"><title>Board channel URL evidence</title>
+<style>body{font:14px/1.5 -apple-system,BlinkMacSystemFont,sans-serif;margin:24px;max-width:1100px}pre{background:#f5f5f4;padding:12px;overflow:auto;border-radius:8px}td,th{border:1px solid #ddd;padding:6px 10px;text-align:left}table{border-collapse:collapse}</style>
+<h1>Board channel URL — real browser evidence</h1>
+<p>Real <code>keel serve</code> + packaged web build + Chromium. <code>pushes</code>/<code>gos</code> are instrumented <code>history</code> calls; <code>pops</code> are popstate landings after the overlay closed.</p>
+<table><tr><th>Run</th><th>Final channel</th><th>Href</th><th>pushes</th><th>gos</th><th>pops</th></tr>
+<tr><td>header</td><td>work/production</td><td><code>http://127.0.0.1:13683/board?channel=work%2Fproduction</code></td><td><code>["undefined"]</code></td><td><code>[]</code></td><td><code>[]</code></td></tr>
+<tr><td>sheet</td><td>work/production</td><td><code>http://127.0.0.1:13683/board?channel=work%2Fproduction</code></td><td><code>["undefined","http://127.0.0.1:13683/board?channel=work%2Fproduction"]</code></td><td><code>[-1]</code></td><td><code>["http://127.0.0.1:13683/board?channel=frontdesk"]</code></td></tr>
+</table>
+<h2>After reload</h2><pre>{
+  "header": "http://127.0.0.1:13683/board?channel=work%2Fproduction",
+  "sheet": "http://127.0.0.1:13683/board?channel=work%2Fproduction"
+}</pre>
+<h2>Archived channels</h2><pre>{
+  "headerOffersArchived": false,
+  "filterOffersArchived": false,
+  "newTaskOffersArchived": false,
+  "scheduleOffersArchived": false,
+  "activeArchivedReadable": true,
+  "activeArchivedHref": "http://127.0.0.1:13683/board?channel=ops"
+}</pre>
+<h2>Header default vs previous value</h2><pre>{
+  "active": "work/production",
+  "previous": "work",
+  "field": "制作部"
+}</pre>
+<h2>Stale archived channel from the empty state</h2><pre>{
+  "active": "work",
+  "previous": "tmp3",
+  "archivedBeforeOpen": true,
+  "emptyState": "board-queue-empty-filtered",
+  "field": "工作台",
+  "submitDisabled": false,
+  "taskCreated": true,
+  "taskLandedInWork": true,
+  "taskLandedInTmp3": false,
+  "href": "http://127.0.0.1:13683/board/13?state=completed&channel=work"
+}</pre>
+<h2>Full transcript</h2><pre>{
+  "base": "http://127.0.0.1:13683",
+  "generatedAt": "2026-12-11T13:38:57.365Z",
+  "runs": {
+    "header": {
+      "afterClose": {
+        "href": "http://127.0.0.1:13683/board?channel=work%2Fproduction",
+        "search": "?channel=work%2Fproduction",
+        "channel": "work/production",
+        "probe": {
+          "pushes": [
+            "undefined"
+          ],
+          "replaces": [
+            "undefined",
+            "http://127.0.0.1:13683/board?channel=work%2Fproduction"
+          ],
+          "gos": [],
+          "pops": []
+        },
+        "body": "K\nKEEL\n章节\n01\n工作区\n02\n任务\n03\n员工\n04\n团队\n设置\n02 / 任务 · 队列\n任务队列\n实时\n等待事件\n刷新\n新建任务\n快捷键\n最早优先的队列：谁可以接、谁在干、卡在哪里。实时更新，不需要刷新页面。\n队列\n同步\n自动化\n1 个筛选\n当前频道\n制作部\n管理频道\n打开\n等待依赖\n可认领\n已认领\n待回复\n已完成\n已失败\n已取消\n全部\n制作部\n全部标签\n全部创建者\n全部指派对象\n归档\n清空\n#9\n可认领\n制作排期：周三拍摄\nwork/production\n创建者 Local Admin\n无前置\n刚刚\n最早优先 · 本页 1 条"
+      },
+      "settled": {
+        "href": "http://127.0.0.1:13683/board?channel=work%2Fproduction",
+        "search": "?channel=work%2Fproduction",
+        "channel": "work/production",
+        "probe": {
+          "pushes": [
+            "undefined"
+          ],
+          "replaces": [
+            "undefined",
+            "http://127.0.0.1:13683/board?channel=work%2Fproduction"
+          ],
+          "gos": [],
+          "pops": []
+        },
+        "body": "K\nKEEL\n章节\n01\n工作区\n02\n任务\n03\n员工\n04\n团队\n设置\n02 / 任务 · 队列\n任务队列\n实时\n等待事件\n刷新\n新建任务\n快捷键\n最早优先的队列：谁可以接、谁在干、卡在哪里。实时更新，不需要刷新页面。\n队列\n同步\n自动化\n1 个筛选\n当前频道\n制作部\n管理频道\n打开\n等待依赖\n可认领\n已认领\n待回复\n已完成\n已失败\n已取消\n全部\n制作部\n全部标签\n全部创建者\n全部指派对象\n归档\n清空\n#9\n可认领\n制作排期：周三拍摄\nwork/production\n创建者 Local Admin\n无前置\n刚刚\n最早优先 · 本页 1 条"
+      },
+      "reload": {
+        "href": "http://127.0.0.1:13683/board?channel=work%2Fproduction",
+        "search": "?channel=work%2Fproduction",
+        "channel": "work/production",
+        "probe": {
+          "pushes": [],
+          "replaces": [
+            "undefined"
+          ],
+          "gos": [],
+          "pops": []
+        },
+        "body": "K\nKEEL\n章节\n01\n工作区\n02\n任务\n03\n员工\n04\n团队\n设置\n02 / 任务 · 队列\n任务队列\n实时\n等待事件\n刷新\n新建任务\n快捷键\n最早优先的队列：谁可以接、谁在干、卡在哪里。实时更新，不需要刷新页面。\n队列\n同步\n自动化\n1 个筛选\n当前频道\n制作部\n管理频道\n打开\n等待依赖\n可认领\n已认领\n待回复\n已完成\n已失败\n已取消\n全部\n制作部\n全部标签\n全部创建者\n全部指派对象\n归档\n清空\n#9\n可认领\n制作排期：周三拍摄\nwork/production\n创建者 Local Admin\n无前置\n刚刚\n最早优先 · 本页 1 条"
+      }
+    },
+    "sheet": {
+      "afterClose": {
+        "href": "http://127.0.0.1:13683/board?channel=work%2Fproduction",
+        "search": "?channel=work%2Fproduction",
+        "channel": "work/production",
+        "probe": {
+          "pushes": [
+            "undefined",
+            "http://127.0.0.1:13683/board?channel=work%2Fproduction"
+          ],
+          "replaces": [
+            "undefined"
+          ],
+          "gos": [
+            -1
+          ],
+          "pops": [
+            "http://127.0.0.1:13683/board?channel=frontdesk"
+          ]
+        },
+        "body": "K\nKEEL\n章节\n01\n工作区\n02\n任务\n03\n员工\n04\n团队\n设置\n02 / 任务 · 队列\n任务队列\n实时\n等待事件\n刷新\n新建任务\n快捷键\n最早优先的队列：谁可以接、谁在干、卡在哪里。实时更新，不需要刷新页面。\n队列\n同步\n自动化\n1 个筛选\n当前频道\n制作部\n管理频道\n打开\n等待依赖\n可认领\n已认领\n待回复\n已完成\n已失败\n已取消\n全部\n制作部\n全部标签\n全部创建者\n全部指派对象\n归档\n清空\n#9\n可认领\n制作排期：周三拍摄\nwork/production\n创建者 Local Admin\n无前置\n刚刚\n最早优先 · 本页 1 条"
+      },
+      "settled": {
+        "href": "http://127.0.0.1:13683/board?channel=work%2Fproduction",
+        "search": "?channel=work%2Fproduction",
+        "channel": "work/production",
+        "probe": {
+          "pushes": [
+            "undefined",
+            "http://127.0.0.1:13683/board?channel=work%2Fproduction"
+          ],
+          "replaces": [
+            "undefined"
+          ],
+          "gos": [
+            -1
+          ],
+          "pops": [
+            "http://127.0.0.1:13683/board?channel=frontdesk"
+          ]
+        },
+        "body": "K\nKEEL\n章节\n01\n工作区\n02\n任务\n03\n员工\n04\n团队\n设置\n02 / 任务 · 队列\n任务队列\n实时\n等待事件\n刷新\n新建任务\n快捷键\n最早优先的队列：谁可以接、谁在干、卡在哪里。实时更新，不需要刷新页面。\n队列\n同步\n自动化\n1 个筛选\n当前频道\n制作部\n管理频道\n打开\n等待依赖\n可认领\n已认领\n待回复\n已完成\n已失败\n已取消\n全部\n制作部\n全部标签\n全部创建者\n全部指派对象\n归档\n清空\n#9\n可认领\n制作排期：周三拍摄\nwork/production\n创建者 Local Admin\n无前置\n刚刚\n最早优先 · 本页 1 条"
+      },
+      "reload": {
+        "href": "http://127.0.0.1:13683/board?channel=work%2Fproduction",
+        "search": "?channel=work%2Fproduction",
+        "channel": "work/production",
+        "probe": {
+          "pushes": [],
+          "replaces": [
+            "undefined"
+          ],
+          "gos": [],
+          "pops": []
+        },
+        "body": "K\nKEEL\n章节\n01\n工作区\n02\n任务\n03\n员工\n04\n团队\n设置\n02 / 任务 · 队列\n任务队列\n实时\n等待事件\n刷新\n新建任务\n快捷键\n最早优先的队列：谁可以接、谁在干、卡在哪里。实时更新，不需要刷新页面。\n队列\n同步\n自动化\n1 个筛选\n当前频道\n制作部\n管理频道\n打开\n等待依赖\n可认领\n已认领\n待回复\n已完成\n已失败\n已取消\n全部\n制作部\n全部标签\n全部创建者\n全部指派对象\n归档\n清空\n#9\n可认领\n制作排期：周三拍摄\nwork/production\n创建者 Local Admin\n无前置\n刚刚\n最早优先 · 本页 1 条"
+      }
+    }
+  },
+  "archived": {
+    "headerOffersArchived": false,
+    "filterOffersArchived": false,
+    "newTaskOffersArchived": false,
+    "scheduleOffersArchived": false,
+    "activeArchivedReadable": true,
+    "activeArchivedHref": "http://127.0.0.1:13683/board?channel=ops"
+  },
+  "headerDefault": {
+    "active": "work/production",
+    "previous": "work",
+    "field": "制作部"
+  },
+  "staleArchive": {
+    "active": "work",
+    "previous": "tmp3",
+    "archivedBeforeOpen": true,
+    "emptyState": "board-queue-empty-filtered",
+    "field": "工作台",
+    "submitDisabled": false,
+    "taskCreated": true,
+    "taskLandedInWork": true,
+    "taskLandedInTmp3": false,
+    "href": "http://127.0.0.1:13683/board/13?state=completed&channel=work"
+  },
+  "ok": true
+}</pre>

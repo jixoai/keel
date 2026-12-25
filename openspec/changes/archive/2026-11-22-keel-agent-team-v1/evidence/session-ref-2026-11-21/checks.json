@@ -1,0 +1,18 @@
+{
+  "tenant": "27f82212-0a91-4788-a0a2-3754794477df",
+  "teamSession": "4090dd58-0b55-4189-bc93-7c03c9494d44",
+  "agentSession": "fcb7d56d-8d18-4f83-bb85-19d9eb69c464",
+  "concurrencySession": "bcb12818-793e-421f-9570-ee2715d1e131",
+  "projection": "agent_conc_b|8",
+  "checks": {
+    "teamDeleteBlocked409": true,
+    "teamArchiveBlocked409": true,
+    "teamArchiveAfterSessionArchive": true,
+    "teamDeleteArchived": true,
+    "agentDeleteBlocked409": true,
+    "agentArchiveBlocked409": true,
+    "agentArchiveAfterSessionArchive": true,
+    "agentDeleteArchived": true,
+    "concurrentProjectionMatchesLedger": true
+  }
+}

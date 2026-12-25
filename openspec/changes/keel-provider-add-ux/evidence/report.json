@@ -1,0 +1,441 @@
+{
+  "schemaVersion": 1,
+  "change": "keel-provider-add-ux",
+  "generatedAt": "2026-12-04T10:11:58.910Z",
+  "base": "http://127.0.0.1:13695",
+  "steps": [
+    {
+      "id": "desktop-1440",
+      "title": "1440：预设添加全流程",
+      "description": "设置 › 模型接入 → 添加 Provider → 搜索 Kimi → 选区域 → 服务密钥 → 探测 → 选模型 → 成功。",
+      "screens": [
+        {
+          "name": "pa-1440-01-provider-list-before.png",
+          "label": "改动前：Provider 列表与卡片（含新的复制入口）",
+          "step": "desktop-1440"
+        },
+        {
+          "name": "pa-1440-02-add-browse.png",
+          "label": "Add Provider 首屏：可搜索的预设网格 + 自定义/导入",
+          "step": "desktop-1440"
+        },
+        {
+          "name": "pa-1440-03-add-search.png",
+          "label": "搜索：按名称/地址/模型过滤预设",
+          "step": "desktop-1440"
+        },
+        {
+          "name": "pa-1440-04-endpoint.png",
+          "label": "区域/端点：选择区域后地址跟随，协议由预设决定",
+          "step": "desktop-1440"
+        },
+        {
+          "name": "pa-1440-05-credential.png",
+          "label": "凭据：ID/名称/服务密钥或引用，密钥只写不读",
+          "step": "desktop-1440"
+        },
+        {
+          "name": "pa-1440-06-credential-saved.png",
+          "label": "保存服务密钥：输入清空，只留掩码预览",
+          "step": "desktop-1440"
+        },
+        {
+          "name": "pa-1440-07-discover.png",
+          "label": "连接测试：先保存临时草稿，说明取消会清理",
+          "step": "desktop-1440"
+        },
+        {
+          "name": "pa-1440-08-models.png",
+          "label": "模型：按服务端清单勾选，至少一个",
+          "step": "desktop-1440"
+        },
+        {
+          "name": "pa-1440-09-success.png",
+          "label": "成功：Provider、地址与模型数摘要；完成/再添加一个/查看配置",
+          "step": "desktop-1440"
+        },
+        {
+          "name": "pa-1440-10-provider-list-after.png",
+          "label": "添加后的 Provider 列表：新卡片与复制入口",
+          "step": "desktop-1440"
+        }
+      ],
+      "checks": [
+        {
+          "label": "Provider 列表加载（当前默认模型 + 卡片）",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "label": "搜索 kimi 命中 Moonshot，并隐藏其他预设",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "label": "保存服务密钥后输入框清空",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "label": "页面不出现明文密钥",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "label": "探测成功：模型清单出现",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "label": "保存成功：出现成功摘要",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "label": "Provider 列表出现新卡片",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "label": "添加后列表仍保留已有 Provider",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "label": "添加后没有明文密钥",
+          "ok": true,
+          "detail": null
+        }
+      ]
+    },
+    {
+      "id": "phone-390",
+      "title": "390：添加 Provider 的窄屏信息架构",
+      "description": "同一套步骤在 390 宽下：首屏、区域、凭据、模型、成功；卡片无横向溢出。",
+      "screens": [
+        {
+          "name": "pa-390-01-add-browse.png",
+          "label": "390：添加首屏（预设网格单列/换行，自定义/导入可达）",
+          "step": "phone-390"
+        },
+        {
+          "name": "pa-390-02-add-browse.png",
+          "label": "Add Provider 首屏：可搜索的预设网格 + 自定义/导入",
+          "step": "phone-390"
+        },
+        {
+          "name": "pa-390-03-add-search.png",
+          "label": "搜索：按名称/地址/模型过滤预设",
+          "step": "phone-390"
+        },
+        {
+          "name": "pa-390-04-endpoint.png",
+          "label": "区域/端点：选择区域后地址跟随，协议由预设决定",
+          "step": "phone-390"
+        },
+        {
+          "name": "pa-390-05-credential.png",
+          "label": "凭据：ID/名称/服务密钥或引用，密钥只写不读",
+          "step": "phone-390"
+        },
+        {
+          "name": "pa-390-06-credential-saved.png",
+          "label": "保存服务密钥：输入清空，只留掩码预览",
+          "step": "phone-390"
+        },
+        {
+          "name": "pa-390-07-discover.png",
+          "label": "连接测试：先保存临时草稿，说明取消会清理",
+          "step": "phone-390"
+        },
+        {
+          "name": "pa-390-08-models.png",
+          "label": "模型：按服务端清单勾选，至少一个",
+          "step": "phone-390"
+        },
+        {
+          "name": "pa-390-09-success.png",
+          "label": "成功：Provider、地址与模型数摘要；完成/再添加一个/查看配置",
+          "step": "phone-390"
+        },
+        {
+          "name": "pa-390-10-provider-list-after.png",
+          "label": "添加后的 Provider 列表：新卡片与复制入口",
+          "step": "phone-390"
+        }
+      ],
+      "checks": [
+        {
+          "label": "390：添加对话框没有横向溢出",
+          "ok": true,
+          "detail": {
+            "left": 12,
+            "right": 378,
+            "width": 366,
+            "viewport": 390,
+            "overflow": false
+          }
+        },
+        {
+          "label": "搜索 kimi 命中 Moonshot，并隐藏其他预设",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "label": "保存服务密钥后输入框清空",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "label": "页面不出现明文密钥",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "label": "探测成功：模型清单出现",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "label": "保存成功：出现成功摘要",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "label": "pa-390：成功页对话框没有横向溢出",
+          "ok": true,
+          "detail": {
+            "left": 12,
+            "right": 378,
+            "width": 366,
+            "viewport": 390,
+            "overflow": false
+          }
+        },
+        {
+          "label": "Provider 列表出现新卡片",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "label": "390：页面没有明文密钥",
+          "ok": true,
+          "detail": null
+        }
+      ]
+    }
+  ],
+  "screenshots": [
+    {
+      "name": "pa-1440-01-provider-list-before.png",
+      "label": "改动前：Provider 列表与卡片（含新的复制入口）",
+      "step": "desktop-1440"
+    },
+    {
+      "name": "pa-1440-02-add-browse.png",
+      "label": "Add Provider 首屏：可搜索的预设网格 + 自定义/导入",
+      "step": "desktop-1440"
+    },
+    {
+      "name": "pa-1440-03-add-search.png",
+      "label": "搜索：按名称/地址/模型过滤预设",
+      "step": "desktop-1440"
+    },
+    {
+      "name": "pa-1440-04-endpoint.png",
+      "label": "区域/端点：选择区域后地址跟随，协议由预设决定",
+      "step": "desktop-1440"
+    },
+    {
+      "name": "pa-1440-05-credential.png",
+      "label": "凭据：ID/名称/服务密钥或引用，密钥只写不读",
+      "step": "desktop-1440"
+    },
+    {
+      "name": "pa-1440-06-credential-saved.png",
+      "label": "保存服务密钥：输入清空，只留掩码预览",
+      "step": "desktop-1440"
+    },
+    {
+      "name": "pa-1440-07-discover.png",
+      "label": "连接测试：先保存临时草稿，说明取消会清理",
+      "step": "desktop-1440"
+    },
+    {
+      "name": "pa-1440-08-models.png",
+      "label": "模型：按服务端清单勾选，至少一个",
+      "step": "desktop-1440"
+    },
+    {
+      "name": "pa-1440-09-success.png",
+      "label": "成功：Provider、地址与模型数摘要；完成/再添加一个/查看配置",
+      "step": "desktop-1440"
+    },
+    {
+      "name": "pa-1440-10-provider-list-after.png",
+      "label": "添加后的 Provider 列表：新卡片与复制入口",
+      "step": "desktop-1440"
+    },
+    {
+      "name": "pa-390-01-add-browse.png",
+      "label": "390：添加首屏（预设网格单列/换行，自定义/导入可达）",
+      "step": "phone-390"
+    },
+    {
+      "name": "pa-390-02-add-browse.png",
+      "label": "Add Provider 首屏：可搜索的预设网格 + 自定义/导入",
+      "step": "phone-390"
+    },
+    {
+      "name": "pa-390-03-add-search.png",
+      "label": "搜索：按名称/地址/模型过滤预设",
+      "step": "phone-390"
+    },
+    {
+      "name": "pa-390-04-endpoint.png",
+      "label": "区域/端点：选择区域后地址跟随，协议由预设决定",
+      "step": "phone-390"
+    },
+    {
+      "name": "pa-390-05-credential.png",
+      "label": "凭据：ID/名称/服务密钥或引用，密钥只写不读",
+      "step": "phone-390"
+    },
+    {
+      "name": "pa-390-06-credential-saved.png",
+      "label": "保存服务密钥：输入清空，只留掩码预览",
+      "step": "phone-390"
+    },
+    {
+      "name": "pa-390-07-discover.png",
+      "label": "连接测试：先保存临时草稿，说明取消会清理",
+      "step": "phone-390"
+    },
+    {
+      "name": "pa-390-08-models.png",
+      "label": "模型：按服务端清单勾选，至少一个",
+      "step": "phone-390"
+    },
+    {
+      "name": "pa-390-09-success.png",
+      "label": "成功：Provider、地址与模型数摘要；完成/再添加一个/查看配置",
+      "step": "phone-390"
+    },
+    {
+      "name": "pa-390-10-provider-list-after.png",
+      "label": "添加后的 Provider 列表：新卡片与复制入口",
+      "step": "phone-390"
+    }
+  ],
+  "checks": [
+    {
+      "label": "Provider 列表加载（当前默认模型 + 卡片）",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "label": "搜索 kimi 命中 Moonshot，并隐藏其他预设",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "label": "保存服务密钥后输入框清空",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "label": "页面不出现明文密钥",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "label": "探测成功：模型清单出现",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "label": "保存成功：出现成功摘要",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "label": "Provider 列表出现新卡片",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "label": "添加后列表仍保留已有 Provider",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "label": "添加后没有明文密钥",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "label": "390：添加对话框没有横向溢出",
+      "ok": true,
+      "detail": {
+        "left": 12,
+        "right": 378,
+        "width": 366,
+        "viewport": 390,
+        "overflow": false
+      }
+    },
+    {
+      "label": "搜索 kimi 命中 Moonshot，并隐藏其他预设",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "label": "保存服务密钥后输入框清空",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "label": "页面不出现明文密钥",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "label": "探测成功：模型清单出现",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "label": "保存成功：出现成功摘要",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "label": "pa-390：成功页对话框没有横向溢出",
+      "ok": true,
+      "detail": {
+        "left": 12,
+        "right": 378,
+        "width": 366,
+        "viewport": 390,
+        "overflow": false
+      }
+    },
+    {
+      "label": "Provider 列表出现新卡片",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "label": "390：页面没有明文密钥",
+      "ok": true,
+      "detail": null
+    }
+  ],
+  "errors": [],
+  "totals": {
+    "screenshots": 20,
+    "steps": 2,
+    "failedChecks": 0,
+    "errors": 0
+  }
+}

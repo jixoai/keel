@@ -1,0 +1,1462 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>#433 P1 B2 kit coverage evidence</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0 auto; max-width: 1440px; padding: 32px; font: 15px/1.6 ui-sans-serif, system-ui, -apple-system, "PingFang SC", sans-serif; background: #0e1110; color: #e8ece9; }
+  h1 { font-size: 28px; margin: 0 0 8px; } h2 { border-top: 1px solid #38413c; padding-top: 24px; margin-top: 40px; }
+  code { background: #1d2421; padding: 1px 5px; border-radius: 4px; font-size: 12px; overflow-wrap: anywhere; }
+  .meta { color: #a7b3ad; } .ok { color: #8ee0b2; font-weight: 700; } .bad { color: #ff9b9b; font-weight: 700; }
+  table { width: 100%; border-collapse: collapse; margin: 16px 0 24px; }
+  th, td { border: 1px solid #38413c; padding: 8px; text-align: left; vertical-align: top; } th { background: #1d2421; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+  figure { margin: 0; background: #161c19; border: 1px solid #38413c; border-radius: 10px; padding: 10px; }
+  figure img { width: 100%; height: auto; border-radius: 6px; border: 1px solid #38413c; background: #000; }
+  figcaption { margin-top: 8px; color: #c9d3cd; font-size: 13px; }
+  ul.checks { list-style: none; padding: 0; } ul.checks li { border-left: 4px solid #38413c; padding: 6px 10px; margin: 6px 0; background: #161c19; }
+  ul.checks li.pass { border-color: #2f9e6b; } ul.checks li.fail { border-color: #e05656; }
+</style></head><body>
+<h1>#433 P1 Batch 2 shadcn-nsh kit coverage — Toolbar / Item</h1>
+<p class="meta">change <code>feat-components-preview-p1-batch2</code> · source head <code>718adf456682c65c507416bec173661820aec3b4</code> · dirty <code>false</code> · generated 2026-12-17T08:51:15.156Z · run <code>20261217-p1-b2</code></p>
+<p class="meta">package <code>/tmp/keel-p1-b2-preview/KitGallery</code> · index sha256 <code>1edc418208f022ff1f1460ef97a41e90fd464dc642f406917ff67f19f2153b72</code> · package sha256 <code>7522f6d3755e854a4b304529c4fa35410c0ead4a4a78cc0d5bed9feea273df6e</code></p>
+<p class="meta">coverage (read from <code>web/kit/preview/shadcn-nsh-coverage.md</code>): covered=48 · page-fitted=13 · missing=26 · total=87 · P1=11</p>
+<p class="ok">PASS · checks 438/438 (expected 418) · shots 76/76 · UNCOVERED=0</p>
+<h2>Coverage citations</h2>
+<table><thead><tr><th>slug</th><th>citation</th><th>export</th><th>result</th><th>line</th></tr></thead><tbody><tr><td>toolbar</td><td><code>web/src/ui/kit/components/toolbar.tsx:299</code></td><td>Toolbar</td><td>PASS</td><td><code>export function Toolbar(props: ToolbarProps) {</code></td></tr>
+<tr><td>toolbar</td><td><code>web/src/ui/kit/components/toolbar.tsx:328</code></td><td>ToolbarGroup</td><td>PASS</td><td><code>export function ToolbarGroup(props: ToolbarGroupProps) {</code></td></tr>
+<tr><td>toolbar</td><td><code>web/src/ui/kit/components/toolbar.tsx:433</code></td><td>ToolbarOverflow</td><td>PASS</td><td><code>export function ToolbarOverflow(props: ToolbarOverflowProps) {</code></td></tr>
+<tr><td>item</td><td><code>web/src/ui/kit/components/item.tsx:222</code></td><td>Item</td><td>PASS</td><td><code>export function Item(props: ItemProps) {</code></td></tr>
+<tr><td>item</td><td><code>web/src/ui/kit/components/item.tsx:188</code></td><td>ItemGroup</td><td>PASS</td><td><code>export function ItemGroup(props: ItemGroupProps) {</code></td></tr>
+<tr><td>item</td><td><code>web/src/ui/kit/components/item.tsx:240</code></td><td>ItemMedia</td><td>PASS</td><td><code>export function ItemMedia(props: ItemMediaProps) {</code></td></tr></tbody></table>
+<h2>Interaction checks</h2>
+<table><thead><tr><th>Interaction</th><th>Measured result</th></tr></thead><tbody><tr><td>foldedToolbar</td><td><code>{&quot;visible&quot;:[&quot;加粗&quot;,&quot;斜体&quot;,&quot;更多操作&quot;],&quot;menuText&quot;:&quot;更多工具历史撤销重做清空格式&quot;,&quot;menuItems&quot;:[&quot;撤销&quot;,&quot;重做&quot;,&quot;清空格式&quot;],&quot;menuClosedAfterSelect&quot;:true}</code></td></tr>
+<tr><td>toolbarToggle</td><td><code>{&quot;before&quot;:&quot;false&quot;,&quot;after&quot;:&quot;true&quot;}</code></td></tr>
+<tr><td>itemAction</td><td><code>{&quot;before&quot;:&quot;false&quot;,&quot;after&quot;:&quot;true&quot;}</code></td></tr>
+<tr><td>itemGroup</td><td><code>{&quot;lists&quot;:2,&quot;rows&quot;:3,&quot;separators&quot;:1,&quot;text&quot;:&quot;Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）\nItemGroup\nno-variants\ndefault\ndark\nItemGroup · composite · kit\nscenario=ItemGroup:no-variants:default:rendered · renderer=ItemGroup · variant=no-variants · state=default · source=../src/ui/kit/index\n K\n龙骨运行时\n本地推理已启用 · 2 个任务运行中\n运行中\n关注\n W\n工作区同步\n事件日志已追平\n空闲\nC1 · 基础件: 11\nC2 · 表单件: 17\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5&quot;}</code></td></tr></tbody></table>
+<h2>Screenshots</h2>
+<div class="grid">
+<figure><a href="screenshots/1280x800-dark-Toolbar-horizontal-default.png"><img src="screenshots/1280x800-dark-Toolbar-horizontal-default.png" alt="1280x800-dark-Toolbar-horizontal-default" loading="lazy"></a><figcaption>Toolbar · horizontal · default · 1280x800 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/1280x800-dark-Toolbar-horizontal-disabled.png"><img src="screenshots/1280x800-dark-Toolbar-horizontal-disabled.png" alt="1280x800-dark-Toolbar-horizontal-disabled" loading="lazy"></a><figcaption>Toolbar · horizontal · disabled · 1280x800 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/1280x800-dark-Toolbar-horizontal-empty.png"><img src="screenshots/1280x800-dark-Toolbar-horizontal-empty.png" alt="1280x800-dark-Toolbar-horizontal-empty" loading="lazy"></a><figcaption>Toolbar · horizontal · empty · 1280x800 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/1280x800-dark-Toolbar-vertical-default.png"><img src="screenshots/1280x800-dark-Toolbar-vertical-default.png" alt="1280x800-dark-Toolbar-vertical-default" loading="lazy"></a><figcaption>Toolbar · vertical · default · 1280x800 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/1280x800-dark-Toolbar-vertical-disabled.png"><img src="screenshots/1280x800-dark-Toolbar-vertical-disabled.png" alt="1280x800-dark-Toolbar-vertical-disabled" loading="lazy"></a><figcaption>Toolbar · vertical · disabled · 1280x800 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/1280x800-dark-Toolbar-vertical-empty.png"><img src="screenshots/1280x800-dark-Toolbar-vertical-empty.png" alt="1280x800-dark-Toolbar-vertical-empty" loading="lazy"></a><figcaption>Toolbar · vertical · empty · 1280x800 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/1280x800-dark-Toolbar-folded-default.png"><img src="screenshots/1280x800-dark-Toolbar-folded-default.png" alt="1280x800-dark-Toolbar-folded-default" loading="lazy"></a><figcaption>Toolbar · folded · default · 1280x800 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/1280x800-dark-Toolbar-folded-disabled.png"><img src="screenshots/1280x800-dark-Toolbar-folded-disabled.png" alt="1280x800-dark-Toolbar-folded-disabled" loading="lazy"></a><figcaption>Toolbar · folded · disabled · 1280x800 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/1280x800-dark-Toolbar-folded-empty.png"><img src="screenshots/1280x800-dark-Toolbar-folded-empty.png" alt="1280x800-dark-Toolbar-folded-empty" loading="lazy"></a><figcaption>Toolbar · folded · empty · 1280x800 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/1280x800-dark-Item-default-default.png"><img src="screenshots/1280x800-dark-Item-default-default.png" alt="1280x800-dark-Item-default-default" loading="lazy"></a><figcaption>Item · default · default · 1280x800 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/1280x800-dark-Item-default-empty.png"><img src="screenshots/1280x800-dark-Item-default-empty.png" alt="1280x800-dark-Item-default-empty" loading="lazy"></a><figcaption>Item · default · empty · 1280x800 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/1280x800-dark-Item-outline-default.png"><img src="screenshots/1280x800-dark-Item-outline-default.png" alt="1280x800-dark-Item-outline-default" loading="lazy"></a><figcaption>Item · outline · default · 1280x800 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/1280x800-dark-Item-outline-empty.png"><img src="screenshots/1280x800-dark-Item-outline-empty.png" alt="1280x800-dark-Item-outline-empty" loading="lazy"></a><figcaption>Item · outline · empty · 1280x800 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/1280x800-dark-Item-muted-default.png"><img src="screenshots/1280x800-dark-Item-muted-default.png" alt="1280x800-dark-Item-muted-default" loading="lazy"></a><figcaption>Item · muted · default · 1280x800 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/1280x800-dark-Item-muted-empty.png"><img src="screenshots/1280x800-dark-Item-muted-empty.png" alt="1280x800-dark-Item-muted-empty" loading="lazy"></a><figcaption>Item · muted · empty · 1280x800 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/1280x800-dark-Item-sm-default.png"><img src="screenshots/1280x800-dark-Item-sm-default.png" alt="1280x800-dark-Item-sm-default" loading="lazy"></a><figcaption>Item · sm · default · 1280x800 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/1280x800-dark-Item-sm-empty.png"><img src="screenshots/1280x800-dark-Item-sm-empty.png" alt="1280x800-dark-Item-sm-empty" loading="lazy"></a><figcaption>Item · sm · empty · 1280x800 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/1280x800-dark-ItemGroup-no-variants-default.png"><img src="screenshots/1280x800-dark-ItemGroup-no-variants-default.png" alt="1280x800-dark-ItemGroup-no-variants-default" loading="lazy"></a><figcaption>ItemGroup · no-variants · default · 1280x800 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/1280x800-dark-ItemGroup-no-variants-empty.png"><img src="screenshots/1280x800-dark-ItemGroup-no-variants-empty.png" alt="1280x800-dark-ItemGroup-no-variants-empty" loading="lazy"></a><figcaption>ItemGroup · no-variants · empty · 1280x800 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/1280x800-light-Toolbar-horizontal-default.png"><img src="screenshots/1280x800-light-Toolbar-horizontal-default.png" alt="1280x800-light-Toolbar-horizontal-default" loading="lazy"></a><figcaption>Toolbar · horizontal · default · 1280x800 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/1280x800-light-Toolbar-horizontal-disabled.png"><img src="screenshots/1280x800-light-Toolbar-horizontal-disabled.png" alt="1280x800-light-Toolbar-horizontal-disabled" loading="lazy"></a><figcaption>Toolbar · horizontal · disabled · 1280x800 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/1280x800-light-Toolbar-horizontal-empty.png"><img src="screenshots/1280x800-light-Toolbar-horizontal-empty.png" alt="1280x800-light-Toolbar-horizontal-empty" loading="lazy"></a><figcaption>Toolbar · horizontal · empty · 1280x800 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/1280x800-light-Toolbar-vertical-default.png"><img src="screenshots/1280x800-light-Toolbar-vertical-default.png" alt="1280x800-light-Toolbar-vertical-default" loading="lazy"></a><figcaption>Toolbar · vertical · default · 1280x800 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/1280x800-light-Toolbar-vertical-disabled.png"><img src="screenshots/1280x800-light-Toolbar-vertical-disabled.png" alt="1280x800-light-Toolbar-vertical-disabled" loading="lazy"></a><figcaption>Toolbar · vertical · disabled · 1280x800 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/1280x800-light-Toolbar-vertical-empty.png"><img src="screenshots/1280x800-light-Toolbar-vertical-empty.png" alt="1280x800-light-Toolbar-vertical-empty" loading="lazy"></a><figcaption>Toolbar · vertical · empty · 1280x800 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/1280x800-light-Toolbar-folded-default.png"><img src="screenshots/1280x800-light-Toolbar-folded-default.png" alt="1280x800-light-Toolbar-folded-default" loading="lazy"></a><figcaption>Toolbar · folded · default · 1280x800 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/1280x800-light-Toolbar-folded-disabled.png"><img src="screenshots/1280x800-light-Toolbar-folded-disabled.png" alt="1280x800-light-Toolbar-folded-disabled" loading="lazy"></a><figcaption>Toolbar · folded · disabled · 1280x800 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/1280x800-light-Toolbar-folded-empty.png"><img src="screenshots/1280x800-light-Toolbar-folded-empty.png" alt="1280x800-light-Toolbar-folded-empty" loading="lazy"></a><figcaption>Toolbar · folded · empty · 1280x800 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/1280x800-light-Item-default-default.png"><img src="screenshots/1280x800-light-Item-default-default.png" alt="1280x800-light-Item-default-default" loading="lazy"></a><figcaption>Item · default · default · 1280x800 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/1280x800-light-Item-default-empty.png"><img src="screenshots/1280x800-light-Item-default-empty.png" alt="1280x800-light-Item-default-empty" loading="lazy"></a><figcaption>Item · default · empty · 1280x800 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/1280x800-light-Item-outline-default.png"><img src="screenshots/1280x800-light-Item-outline-default.png" alt="1280x800-light-Item-outline-default" loading="lazy"></a><figcaption>Item · outline · default · 1280x800 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/1280x800-light-Item-outline-empty.png"><img src="screenshots/1280x800-light-Item-outline-empty.png" alt="1280x800-light-Item-outline-empty" loading="lazy"></a><figcaption>Item · outline · empty · 1280x800 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/1280x800-light-Item-muted-default.png"><img src="screenshots/1280x800-light-Item-muted-default.png" alt="1280x800-light-Item-muted-default" loading="lazy"></a><figcaption>Item · muted · default · 1280x800 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/1280x800-light-Item-muted-empty.png"><img src="screenshots/1280x800-light-Item-muted-empty.png" alt="1280x800-light-Item-muted-empty" loading="lazy"></a><figcaption>Item · muted · empty · 1280x800 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/1280x800-light-Item-sm-default.png"><img src="screenshots/1280x800-light-Item-sm-default.png" alt="1280x800-light-Item-sm-default" loading="lazy"></a><figcaption>Item · sm · default · 1280x800 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/1280x800-light-Item-sm-empty.png"><img src="screenshots/1280x800-light-Item-sm-empty.png" alt="1280x800-light-Item-sm-empty" loading="lazy"></a><figcaption>Item · sm · empty · 1280x800 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/1280x800-light-ItemGroup-no-variants-default.png"><img src="screenshots/1280x800-light-ItemGroup-no-variants-default.png" alt="1280x800-light-ItemGroup-no-variants-default" loading="lazy"></a><figcaption>ItemGroup · no-variants · default · 1280x800 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/1280x800-light-ItemGroup-no-variants-empty.png"><img src="screenshots/1280x800-light-ItemGroup-no-variants-empty.png" alt="1280x800-light-ItemGroup-no-variants-empty" loading="lazy"></a><figcaption>ItemGroup · no-variants · empty · 1280x800 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/390x844-dark-Toolbar-horizontal-default.png"><img src="screenshots/390x844-dark-Toolbar-horizontal-default.png" alt="390x844-dark-Toolbar-horizontal-default" loading="lazy"></a><figcaption>Toolbar · horizontal · default · 390x844 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/390x844-dark-Toolbar-horizontal-disabled.png"><img src="screenshots/390x844-dark-Toolbar-horizontal-disabled.png" alt="390x844-dark-Toolbar-horizontal-disabled" loading="lazy"></a><figcaption>Toolbar · horizontal · disabled · 390x844 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/390x844-dark-Toolbar-horizontal-empty.png"><img src="screenshots/390x844-dark-Toolbar-horizontal-empty.png" alt="390x844-dark-Toolbar-horizontal-empty" loading="lazy"></a><figcaption>Toolbar · horizontal · empty · 390x844 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/390x844-dark-Toolbar-vertical-default.png"><img src="screenshots/390x844-dark-Toolbar-vertical-default.png" alt="390x844-dark-Toolbar-vertical-default" loading="lazy"></a><figcaption>Toolbar · vertical · default · 390x844 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/390x844-dark-Toolbar-vertical-disabled.png"><img src="screenshots/390x844-dark-Toolbar-vertical-disabled.png" alt="390x844-dark-Toolbar-vertical-disabled" loading="lazy"></a><figcaption>Toolbar · vertical · disabled · 390x844 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/390x844-dark-Toolbar-vertical-empty.png"><img src="screenshots/390x844-dark-Toolbar-vertical-empty.png" alt="390x844-dark-Toolbar-vertical-empty" loading="lazy"></a><figcaption>Toolbar · vertical · empty · 390x844 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/390x844-dark-Toolbar-folded-default.png"><img src="screenshots/390x844-dark-Toolbar-folded-default.png" alt="390x844-dark-Toolbar-folded-default" loading="lazy"></a><figcaption>Toolbar · folded · default · 390x844 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/390x844-dark-Toolbar-folded-disabled.png"><img src="screenshots/390x844-dark-Toolbar-folded-disabled.png" alt="390x844-dark-Toolbar-folded-disabled" loading="lazy"></a><figcaption>Toolbar · folded · disabled · 390x844 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/390x844-dark-Toolbar-folded-empty.png"><img src="screenshots/390x844-dark-Toolbar-folded-empty.png" alt="390x844-dark-Toolbar-folded-empty" loading="lazy"></a><figcaption>Toolbar · folded · empty · 390x844 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/390x844-dark-Item-default-default.png"><img src="screenshots/390x844-dark-Item-default-default.png" alt="390x844-dark-Item-default-default" loading="lazy"></a><figcaption>Item · default · default · 390x844 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/390x844-dark-Item-default-empty.png"><img src="screenshots/390x844-dark-Item-default-empty.png" alt="390x844-dark-Item-default-empty" loading="lazy"></a><figcaption>Item · default · empty · 390x844 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/390x844-dark-Item-outline-default.png"><img src="screenshots/390x844-dark-Item-outline-default.png" alt="390x844-dark-Item-outline-default" loading="lazy"></a><figcaption>Item · outline · default · 390x844 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/390x844-dark-Item-outline-empty.png"><img src="screenshots/390x844-dark-Item-outline-empty.png" alt="390x844-dark-Item-outline-empty" loading="lazy"></a><figcaption>Item · outline · empty · 390x844 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/390x844-dark-Item-muted-default.png"><img src="screenshots/390x844-dark-Item-muted-default.png" alt="390x844-dark-Item-muted-default" loading="lazy"></a><figcaption>Item · muted · default · 390x844 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/390x844-dark-Item-muted-empty.png"><img src="screenshots/390x844-dark-Item-muted-empty.png" alt="390x844-dark-Item-muted-empty" loading="lazy"></a><figcaption>Item · muted · empty · 390x844 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/390x844-dark-Item-sm-default.png"><img src="screenshots/390x844-dark-Item-sm-default.png" alt="390x844-dark-Item-sm-default" loading="lazy"></a><figcaption>Item · sm · default · 390x844 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/390x844-dark-Item-sm-empty.png"><img src="screenshots/390x844-dark-Item-sm-empty.png" alt="390x844-dark-Item-sm-empty" loading="lazy"></a><figcaption>Item · sm · empty · 390x844 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/390x844-dark-ItemGroup-no-variants-default.png"><img src="screenshots/390x844-dark-ItemGroup-no-variants-default.png" alt="390x844-dark-ItemGroup-no-variants-default" loading="lazy"></a><figcaption>ItemGroup · no-variants · default · 390x844 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/390x844-dark-ItemGroup-no-variants-empty.png"><img src="screenshots/390x844-dark-ItemGroup-no-variants-empty.png" alt="390x844-dark-ItemGroup-no-variants-empty" loading="lazy"></a><figcaption>ItemGroup · no-variants · empty · 390x844 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/390x844-light-Toolbar-horizontal-default.png"><img src="screenshots/390x844-light-Toolbar-horizontal-default.png" alt="390x844-light-Toolbar-horizontal-default" loading="lazy"></a><figcaption>Toolbar · horizontal · default · 390x844 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/390x844-light-Toolbar-horizontal-disabled.png"><img src="screenshots/390x844-light-Toolbar-horizontal-disabled.png" alt="390x844-light-Toolbar-horizontal-disabled" loading="lazy"></a><figcaption>Toolbar · horizontal · disabled · 390x844 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/390x844-light-Toolbar-horizontal-empty.png"><img src="screenshots/390x844-light-Toolbar-horizontal-empty.png" alt="390x844-light-Toolbar-horizontal-empty" loading="lazy"></a><figcaption>Toolbar · horizontal · empty · 390x844 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/390x844-light-Toolbar-vertical-default.png"><img src="screenshots/390x844-light-Toolbar-vertical-default.png" alt="390x844-light-Toolbar-vertical-default" loading="lazy"></a><figcaption>Toolbar · vertical · default · 390x844 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/390x844-light-Toolbar-vertical-disabled.png"><img src="screenshots/390x844-light-Toolbar-vertical-disabled.png" alt="390x844-light-Toolbar-vertical-disabled" loading="lazy"></a><figcaption>Toolbar · vertical · disabled · 390x844 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/390x844-light-Toolbar-vertical-empty.png"><img src="screenshots/390x844-light-Toolbar-vertical-empty.png" alt="390x844-light-Toolbar-vertical-empty" loading="lazy"></a><figcaption>Toolbar · vertical · empty · 390x844 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/390x844-light-Toolbar-folded-default.png"><img src="screenshots/390x844-light-Toolbar-folded-default.png" alt="390x844-light-Toolbar-folded-default" loading="lazy"></a><figcaption>Toolbar · folded · default · 390x844 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/390x844-light-Toolbar-folded-disabled.png"><img src="screenshots/390x844-light-Toolbar-folded-disabled.png" alt="390x844-light-Toolbar-folded-disabled" loading="lazy"></a><figcaption>Toolbar · folded · disabled · 390x844 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/390x844-light-Toolbar-folded-empty.png"><img src="screenshots/390x844-light-Toolbar-folded-empty.png" alt="390x844-light-Toolbar-folded-empty" loading="lazy"></a><figcaption>Toolbar · folded · empty · 390x844 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/390x844-light-Item-default-default.png"><img src="screenshots/390x844-light-Item-default-default.png" alt="390x844-light-Item-default-default" loading="lazy"></a><figcaption>Item · default · default · 390x844 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/390x844-light-Item-default-empty.png"><img src="screenshots/390x844-light-Item-default-empty.png" alt="390x844-light-Item-default-empty" loading="lazy"></a><figcaption>Item · default · empty · 390x844 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/390x844-light-Item-outline-default.png"><img src="screenshots/390x844-light-Item-outline-default.png" alt="390x844-light-Item-outline-default" loading="lazy"></a><figcaption>Item · outline · default · 390x844 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/390x844-light-Item-outline-empty.png"><img src="screenshots/390x844-light-Item-outline-empty.png" alt="390x844-light-Item-outline-empty" loading="lazy"></a><figcaption>Item · outline · empty · 390x844 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/390x844-light-Item-muted-default.png"><img src="screenshots/390x844-light-Item-muted-default.png" alt="390x844-light-Item-muted-default" loading="lazy"></a><figcaption>Item · muted · default · 390x844 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/390x844-light-Item-muted-empty.png"><img src="screenshots/390x844-light-Item-muted-empty.png" alt="390x844-light-Item-muted-empty" loading="lazy"></a><figcaption>Item · muted · empty · 390x844 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/390x844-light-Item-sm-default.png"><img src="screenshots/390x844-light-Item-sm-default.png" alt="390x844-light-Item-sm-default" loading="lazy"></a><figcaption>Item · sm · default · 390x844 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/390x844-light-Item-sm-empty.png"><img src="screenshots/390x844-light-Item-sm-empty.png" alt="390x844-light-Item-sm-empty" loading="lazy"></a><figcaption>Item · sm · empty · 390x844 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/390x844-light-ItemGroup-no-variants-default.png"><img src="screenshots/390x844-light-ItemGroup-no-variants-default.png" alt="390x844-light-ItemGroup-no-variants-default" loading="lazy"></a><figcaption>ItemGroup · no-variants · default · 390x844 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/390x844-light-ItemGroup-no-variants-empty.png"><img src="screenshots/390x844-light-ItemGroup-no-variants-empty.png" alt="390x844-light-ItemGroup-no-variants-empty" loading="lazy"></a><figcaption>ItemGroup · no-variants · empty · 390x844 · light · title rgb(36, 43, 39)</figcaption></figure>
+</div>
+<h2>All checks</h2>
+<ul class="checks"><li class="pass"><b>PASS</b> coverage: rows sum to total (48+13+26=87) <code>{&quot;covered&quot;:48,&quot;pageFitted&quot;:13,&quot;missing&quot;:26,&quot;total&quot;:87}</code></li>
+<li class="pass"><b>PASS</b> coverage: declared covered=48 matches rows 48 <code>declared=48 rows=48</code></li>
+<li class="pass"><b>PASS</b> coverage: declared pageFitted=13 matches rows 13 <code>declared=13 rows=13</code></li>
+<li class="pass"><b>PASS</b> coverage: declared missing=26 matches rows 26 <code>declared=26 rows=26</code></li>
+<li class="pass"><b>PASS</b> coverage: declared total=87 matches rows 87 <code>declared=87 rows=87</code></li>
+<li class="pass"><b>PASS</b> coverage: P1 count 11 matches its 11 listed slugs <code>slider,calendar,date-picker,time-field,system-date-time-picker,listbox,data-table,collapsing-header,diff-view,editor,image-viewer</code></li>
+<li class="pass"><b>PASS</b> coverage: toolbar row is covered <code>covered</code></li>
+<li class="pass"><b>PASS</b> coverage: item row is covered <code>covered</code></li>
+<li class="pass"><b>PASS</b> coverage: toolbar citation web/src/ui/kit/components/toolbar.tsx:299 exports Toolbar <code>export function Toolbar(props: ToolbarProps) {</code></li>
+<li class="pass"><b>PASS</b> coverage: toolbar citation web/src/ui/kit/components/toolbar.tsx:328 exports ToolbarGroup <code>export function ToolbarGroup(props: ToolbarGroupProps) {</code></li>
+<li class="pass"><b>PASS</b> coverage: toolbar citation web/src/ui/kit/components/toolbar.tsx:433 exports ToolbarOverflow <code>export function ToolbarOverflow(props: ToolbarOverflowProps) {</code></li>
+<li class="pass"><b>PASS</b> coverage: item citation web/src/ui/kit/components/item.tsx:222 exports Item <code>export function Item(props: ItemProps) {</code></li>
+<li class="pass"><b>PASS</b> coverage: item citation web/src/ui/kit/components/item.tsx:188 exports ItemGroup <code>export function ItemGroup(props: ItemGroupProps) {</code></li>
+<li class="pass"><b>PASS</b> coverage: item citation web/src/ui/kit/components/item.tsx:240 exports ItemMedia <code>export function ItemMedia(props: ItemMediaProps) {</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Toolbar-horizontal-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）
+Toolbar
+horizontal
+default
+dark
+Toolbar · composite </code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Toolbar-horizontal-default: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Toolbar-horizontal-default: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Toolbar-horizontal-default: toolbar role, geometry and tools <code>{&quot;geometry&quot;:true,&quot;labels&quot;:[&quot;加粗&quot;,&quot;斜体&quot;,&quot;撤销&quot;,&quot;重做&quot;,&quot;更多操作&quot;],&quot;rect&quot;:{&quot;x&quot;:29,&quot;y&quot;:300,&quot;width&quot;:1222,&quot;height&quot;:34}}</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Toolbar-horizontal-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Toolbar-horizontal-disabled: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）
+Toolbar
+horizontal
+disabled
+dark
+Toolbar · composite</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Toolbar-horizontal-disabled: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Toolbar-horizontal-disabled: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Toolbar-horizontal-disabled: toolbar role, geometry and tools <code>{&quot;geometry&quot;:true,&quot;labels&quot;:[&quot;加粗&quot;,&quot;斜体&quot;,&quot;撤销&quot;,&quot;重做&quot;,&quot;更多操作&quot;],&quot;rect&quot;:{&quot;x&quot;:29,&quot;y&quot;:300,&quot;width&quot;:1222,&quot;height&quot;:34}}</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Toolbar-horizontal-disabled: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Toolbar-horizontal-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）
+Toolbar
+horizontal
+empty
+dark
+Toolbar · composite · </code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Toolbar-horizontal-empty: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Toolbar-horizontal-empty: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Toolbar-horizontal-empty: toolbar role, geometry and tools <code>{&quot;geometry&quot;:true,&quot;labels&quot;:[],&quot;rect&quot;:{&quot;x&quot;:29,&quot;y&quot;:300,&quot;width&quot;:1222,&quot;height&quot;:6}}</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Toolbar-horizontal-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Toolbar-vertical-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）
+Toolbar
+vertical
+default
+dark
+Toolbar · composite · </code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Toolbar-vertical-default: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Toolbar-vertical-default: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Toolbar-vertical-default: toolbar role, geometry and tools <code>{&quot;geometry&quot;:true,&quot;labels&quot;:[&quot;加粗&quot;,&quot;斜体&quot;,&quot;撤销&quot;,&quot;重做&quot;,&quot;更多操作&quot;],&quot;rect&quot;:{&quot;x&quot;:29,&quot;y&quot;:300,&quot;width&quot;:1222,&quot;height&quot;:167}}</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Toolbar-vertical-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Toolbar-vertical-disabled: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）
+Toolbar
+vertical
+disabled
+dark
+Toolbar · composite ·</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Toolbar-vertical-disabled: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Toolbar-vertical-disabled: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Toolbar-vertical-disabled: toolbar role, geometry and tools <code>{&quot;geometry&quot;:true,&quot;labels&quot;:[&quot;加粗&quot;,&quot;斜体&quot;,&quot;撤销&quot;,&quot;重做&quot;,&quot;更多操作&quot;],&quot;rect&quot;:{&quot;x&quot;:29,&quot;y&quot;:300,&quot;width&quot;:1222,&quot;height&quot;:167}}</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Toolbar-vertical-disabled: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Toolbar-vertical-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）
+Toolbar
+vertical
+empty
+dark
+Toolbar · composite · ki</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Toolbar-vertical-empty: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Toolbar-vertical-empty: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Toolbar-vertical-empty: toolbar role, geometry and tools <code>{&quot;geometry&quot;:true,&quot;labels&quot;:[],&quot;rect&quot;:{&quot;x&quot;:29,&quot;y&quot;:300,&quot;width&quot;:1222,&quot;height&quot;:6}}</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Toolbar-vertical-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Toolbar-folded-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）
+Toolbar
+folded
+default
+dark
+Toolbar · composite · ki</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Toolbar-folded-default: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Toolbar-folded-default: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Toolbar-folded-default: toolbar role, geometry and tools <code>{&quot;geometry&quot;:true,&quot;labels&quot;:[&quot;加粗&quot;,&quot;斜体&quot;,&quot;更多操作&quot;],&quot;rect&quot;:{&quot;x&quot;:29,&quot;y&quot;:300,&quot;width&quot;:180,&quot;height&quot;:34}}</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Toolbar-folded-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Toolbar-folded-disabled: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）
+Toolbar
+folded
+disabled
+dark
+Toolbar · composite · k</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Toolbar-folded-disabled: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Toolbar-folded-disabled: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Toolbar-folded-disabled: toolbar role, geometry and tools <code>{&quot;geometry&quot;:true,&quot;labels&quot;:[&quot;加粗&quot;,&quot;斜体&quot;,&quot;更多操作&quot;],&quot;rect&quot;:{&quot;x&quot;:29,&quot;y&quot;:300,&quot;width&quot;:180,&quot;height&quot;:34}}</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Toolbar-folded-disabled: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Toolbar-folded-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）
+Toolbar
+folded
+empty
+dark
+Toolbar · composite · kit
+</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Toolbar-folded-empty: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Toolbar-folded-empty: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Toolbar-folded-empty: toolbar role, geometry and tools <code>{&quot;geometry&quot;:true,&quot;labels&quot;:[],&quot;rect&quot;:{&quot;x&quot;:29,&quot;y&quot;:300,&quot;width&quot;:180,&quot;height&quot;:6}}</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Toolbar-folded-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Item-default-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）
+Item
+default
+default
+dark
+Item · composite · kit
+sce</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Item-default-default: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Item-default-default: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Item-default-default: item row geometry and content <code>{&quot;rowText&quot;:&quot;今日 2 项 K龙骨运行时本地推理已启用 · 2 个任务运行中运行中关注 更新于 09:41&quot;,&quot;filledRows&quot;:1}</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Item-default-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Item-default-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）
+Item
+default
+empty
+dark
+Item · composite · kit
+scena</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Item-default-empty: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Item-default-empty: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Item-default-empty: item row geometry and content <code>{&quot;rowText&quot;:&quot;&quot;,&quot;filledRows&quot;:0}</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Item-default-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Item-outline-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）
+Item
+outline
+default
+dark
+Item · composite · kit
+sce</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Item-outline-default: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Item-outline-default: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Item-outline-default: item row geometry and content <code>{&quot;rowText&quot;:&quot;今日 2 项 K龙骨运行时本地推理已启用 · 2 个任务运行中运行中关注 更新于 09:41&quot;,&quot;filledRows&quot;:1}</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Item-outline-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Item-outline-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）
+Item
+outline
+empty
+dark
+Item · composite · kit
+scena</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Item-outline-empty: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Item-outline-empty: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Item-outline-empty: item row geometry and content <code>{&quot;rowText&quot;:&quot;&quot;,&quot;filledRows&quot;:0}</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Item-outline-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Item-muted-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）
+Item
+muted
+default
+dark
+Item · composite · kit
+scena</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Item-muted-default: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Item-muted-default: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Item-muted-default: item row geometry and content <code>{&quot;rowText&quot;:&quot;今日 2 项 K龙骨运行时本地推理已启用 · 2 个任务运行中运行中关注 更新于 09:41&quot;,&quot;filledRows&quot;:1}</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Item-muted-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Item-muted-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）
+Item
+muted
+empty
+dark
+Item · composite · kit
+scenari</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Item-muted-empty: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Item-muted-empty: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Item-muted-empty: item row geometry and content <code>{&quot;rowText&quot;:&quot;&quot;,&quot;filledRows&quot;:0}</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Item-muted-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Item-sm-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）
+Item
+sm
+default
+dark
+Item · composite · kit
+scenario</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Item-sm-default: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Item-sm-default: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Item-sm-default: item row geometry and content <code>{&quot;rowText&quot;:&quot;今日 2 项 K龙骨运行时本地推理已启用 · 2 个任务运行中运行中关注 更新于 09:41&quot;,&quot;filledRows&quot;:1}</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Item-sm-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Item-sm-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）
+Item
+sm
+empty
+dark
+Item · composite · kit
+scenario=I</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Item-sm-empty: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Item-sm-empty: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Item-sm-empty: item row geometry and content <code>{&quot;rowText&quot;:&quot;&quot;,&quot;filledRows&quot;:0}</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Item-sm-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-ItemGroup-no-variants-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）
+ItemGroup
+no-variants
+default
+dark
+ItemGroup · compo</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-ItemGroup-no-variants-default: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-ItemGroup-no-variants-default: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-ItemGroup-no-variants-default: list role and row count <code>{&quot;geometry&quot;:true,&quot;rows&quot;:3,&quot;separators&quot;:1,&quot;heights&quot;:[1,50,58],&quot;text&quot;:&quot;K龙骨运行时本地推理已启用 · 2 个任务运行中运行中关注 |  | W工作区同步事件日志已追平空闲&quot;}</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-ItemGroup-no-variants-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-ItemGroup-no-variants-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）
+ItemGroup
+no-variants
+empty
+dark
+ItemGroup · composi</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-ItemGroup-no-variants-empty: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-ItemGroup-no-variants-empty: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-ItemGroup-no-variants-empty: list role and row count <code>{&quot;geometry&quot;:true,&quot;rows&quot;:0,&quot;separators&quot;:0,&quot;heights&quot;:[],&quot;text&quot;:&quot;&quot;}</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-ItemGroup-no-variants-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Toolbar-horizontal-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）
+Toolbar
+horizontal
+default
+light
+Toolbar · composite</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Toolbar-horizontal-default: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Toolbar-horizontal-default: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Toolbar-horizontal-default: toolbar role, geometry and tools <code>{&quot;geometry&quot;:true,&quot;labels&quot;:[&quot;加粗&quot;,&quot;斜体&quot;,&quot;撤销&quot;,&quot;重做&quot;,&quot;更多操作&quot;],&quot;rect&quot;:{&quot;x&quot;:29,&quot;y&quot;:300,&quot;width&quot;:1222,&quot;height&quot;:34}}</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Toolbar-horizontal-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Toolbar-horizontal-disabled: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）
+Toolbar
+horizontal
+disabled
+light
+Toolbar · composit</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Toolbar-horizontal-disabled: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Toolbar-horizontal-disabled: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Toolbar-horizontal-disabled: toolbar role, geometry and tools <code>{&quot;geometry&quot;:true,&quot;labels&quot;:[&quot;加粗&quot;,&quot;斜体&quot;,&quot;撤销&quot;,&quot;重做&quot;,&quot;更多操作&quot;],&quot;rect&quot;:{&quot;x&quot;:29,&quot;y&quot;:300,&quot;width&quot;:1222,&quot;height&quot;:34}}</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Toolbar-horizontal-disabled: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Toolbar-horizontal-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）
+Toolbar
+horizontal
+empty
+light
+Toolbar · composite ·</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Toolbar-horizontal-empty: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Toolbar-horizontal-empty: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Toolbar-horizontal-empty: toolbar role, geometry and tools <code>{&quot;geometry&quot;:true,&quot;labels&quot;:[],&quot;rect&quot;:{&quot;x&quot;:29,&quot;y&quot;:300,&quot;width&quot;:1222,&quot;height&quot;:6}}</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Toolbar-horizontal-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Toolbar-vertical-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）
+Toolbar
+vertical
+default
+light
+Toolbar · composite ·</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Toolbar-vertical-default: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Toolbar-vertical-default: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Toolbar-vertical-default: toolbar role, geometry and tools <code>{&quot;geometry&quot;:true,&quot;labels&quot;:[&quot;加粗&quot;,&quot;斜体&quot;,&quot;撤销&quot;,&quot;重做&quot;,&quot;更多操作&quot;],&quot;rect&quot;:{&quot;x&quot;:29,&quot;y&quot;:300,&quot;width&quot;:1222,&quot;height&quot;:167}}</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Toolbar-vertical-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Toolbar-vertical-disabled: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）
+Toolbar
+vertical
+disabled
+light
+Toolbar · composite </code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Toolbar-vertical-disabled: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Toolbar-vertical-disabled: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Toolbar-vertical-disabled: toolbar role, geometry and tools <code>{&quot;geometry&quot;:true,&quot;labels&quot;:[&quot;加粗&quot;,&quot;斜体&quot;,&quot;撤销&quot;,&quot;重做&quot;,&quot;更多操作&quot;],&quot;rect&quot;:{&quot;x&quot;:29,&quot;y&quot;:300,&quot;width&quot;:1222,&quot;height&quot;:167}}</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Toolbar-vertical-disabled: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Toolbar-vertical-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）
+Toolbar
+vertical
+empty
+light
+Toolbar · composite · k</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Toolbar-vertical-empty: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Toolbar-vertical-empty: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Toolbar-vertical-empty: toolbar role, geometry and tools <code>{&quot;geometry&quot;:true,&quot;labels&quot;:[],&quot;rect&quot;:{&quot;x&quot;:29,&quot;y&quot;:300,&quot;width&quot;:1222,&quot;height&quot;:6}}</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Toolbar-vertical-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Toolbar-folded-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）
+Toolbar
+folded
+default
+light
+Toolbar · composite · k</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Toolbar-folded-default: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Toolbar-folded-default: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Toolbar-folded-default: toolbar role, geometry and tools <code>{&quot;geometry&quot;:true,&quot;labels&quot;:[&quot;加粗&quot;,&quot;斜体&quot;,&quot;更多操作&quot;],&quot;rect&quot;:{&quot;x&quot;:29,&quot;y&quot;:300,&quot;width&quot;:180,&quot;height&quot;:34}}</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Toolbar-folded-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Toolbar-folded-disabled: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）
+Toolbar
+folded
+disabled
+light
+Toolbar · composite · </code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Toolbar-folded-disabled: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Toolbar-folded-disabled: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Toolbar-folded-disabled: toolbar role, geometry and tools <code>{&quot;geometry&quot;:true,&quot;labels&quot;:[&quot;加粗&quot;,&quot;斜体&quot;,&quot;更多操作&quot;],&quot;rect&quot;:{&quot;x&quot;:29,&quot;y&quot;:300,&quot;width&quot;:180,&quot;height&quot;:34}}</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Toolbar-folded-disabled: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Toolbar-folded-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）
+Toolbar
+folded
+empty
+light
+Toolbar · composite · kit</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Toolbar-folded-empty: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Toolbar-folded-empty: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Toolbar-folded-empty: toolbar role, geometry and tools <code>{&quot;geometry&quot;:true,&quot;labels&quot;:[],&quot;rect&quot;:{&quot;x&quot;:29,&quot;y&quot;:300,&quot;width&quot;:180,&quot;height&quot;:6}}</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Toolbar-folded-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Item-default-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）
+Item
+default
+default
+light
+Item · composite · kit
+sc</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Item-default-default: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Item-default-default: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Item-default-default: item row geometry and content <code>{&quot;rowText&quot;:&quot;今日 2 项 K龙骨运行时本地推理已启用 · 2 个任务运行中运行中关注 更新于 09:41&quot;,&quot;filledRows&quot;:1}</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Item-default-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Item-default-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）
+Item
+default
+empty
+light
+Item · composite · kit
+scen</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Item-default-empty: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Item-default-empty: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Item-default-empty: item row geometry and content <code>{&quot;rowText&quot;:&quot;&quot;,&quot;filledRows&quot;:0}</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Item-default-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Item-outline-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）
+Item
+outline
+default
+light
+Item · composite · kit
+sc</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Item-outline-default: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Item-outline-default: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Item-outline-default: item row geometry and content <code>{&quot;rowText&quot;:&quot;今日 2 项 K龙骨运行时本地推理已启用 · 2 个任务运行中运行中关注 更新于 09:41&quot;,&quot;filledRows&quot;:1}</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Item-outline-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Item-outline-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）
+Item
+outline
+empty
+light
+Item · composite · kit
+scen</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Item-outline-empty: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Item-outline-empty: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Item-outline-empty: item row geometry and content <code>{&quot;rowText&quot;:&quot;&quot;,&quot;filledRows&quot;:0}</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Item-outline-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Item-muted-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）
+Item
+muted
+default
+light
+Item · composite · kit
+scen</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Item-muted-default: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Item-muted-default: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Item-muted-default: item row geometry and content <code>{&quot;rowText&quot;:&quot;今日 2 项 K龙骨运行时本地推理已启用 · 2 个任务运行中运行中关注 更新于 09:41&quot;,&quot;filledRows&quot;:1}</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Item-muted-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Item-muted-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）
+Item
+muted
+empty
+light
+Item · composite · kit
+scenar</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Item-muted-empty: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Item-muted-empty: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Item-muted-empty: item row geometry and content <code>{&quot;rowText&quot;:&quot;&quot;,&quot;filledRows&quot;:0}</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Item-muted-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Item-sm-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）
+Item
+sm
+default
+light
+Item · composite · kit
+scenari</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Item-sm-default: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Item-sm-default: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Item-sm-default: item row geometry and content <code>{&quot;rowText&quot;:&quot;今日 2 项 K龙骨运行时本地推理已启用 · 2 个任务运行中运行中关注 更新于 09:41&quot;,&quot;filledRows&quot;:1}</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Item-sm-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Item-sm-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）
+Item
+sm
+empty
+light
+Item · composite · kit
+scenario=</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Item-sm-empty: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Item-sm-empty: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Item-sm-empty: item row geometry and content <code>{&quot;rowText&quot;:&quot;&quot;,&quot;filledRows&quot;:0}</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Item-sm-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-ItemGroup-no-variants-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）
+ItemGroup
+no-variants
+default
+light
+ItemGroup · comp</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-ItemGroup-no-variants-default: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-ItemGroup-no-variants-default: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-ItemGroup-no-variants-default: list role and row count <code>{&quot;geometry&quot;:true,&quot;rows&quot;:3,&quot;separators&quot;:1,&quot;heights&quot;:[1,50,58],&quot;text&quot;:&quot;K龙骨运行时本地推理已启用 · 2 个任务运行中运行中关注 |  | W工作区同步事件日志已追平空闲&quot;}</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-ItemGroup-no-variants-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-ItemGroup-no-variants-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）
+ItemGroup
+no-variants
+empty
+light
+ItemGroup · compos</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-ItemGroup-no-variants-empty: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-ItemGroup-no-variants-empty: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-ItemGroup-no-variants-empty: list role and row count <code>{&quot;geometry&quot;:true,&quot;rows&quot;:0,&quot;separators&quot;:0,&quot;heights&quot;:[],&quot;text&quot;:&quot;&quot;}</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-ItemGroup-no-variants-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Toolbar-horizontal-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明
+（无运行时 renderer）
+Toolbar
+horizontal
+default
+dark
+Toolbar · composite</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Toolbar-horizontal-default: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Toolbar-horizontal-default: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Toolbar-horizontal-default: toolbar role, geometry and tools <code>{&quot;geometry&quot;:true,&quot;labels&quot;:[&quot;加粗&quot;,&quot;斜体&quot;,&quot;撤销&quot;,&quot;重做&quot;,&quot;更多操作&quot;],&quot;rect&quot;:{&quot;x&quot;:29,&quot;y&quot;:351,&quot;width&quot;:332,&quot;height&quot;:34}}</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Toolbar-horizontal-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Toolbar-horizontal-disabled: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明
+（无运行时 renderer）
+Toolbar
+horizontal
+disabled
+dark
+Toolbar · composit</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Toolbar-horizontal-disabled: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Toolbar-horizontal-disabled: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Toolbar-horizontal-disabled: toolbar role, geometry and tools <code>{&quot;geometry&quot;:true,&quot;labels&quot;:[&quot;加粗&quot;,&quot;斜体&quot;,&quot;撤销&quot;,&quot;重做&quot;,&quot;更多操作&quot;],&quot;rect&quot;:{&quot;x&quot;:29,&quot;y&quot;:351,&quot;width&quot;:332,&quot;height&quot;:34}}</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Toolbar-horizontal-disabled: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Toolbar-horizontal-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明
+（无运行时 renderer）
+Toolbar
+horizontal
+empty
+dark
+Toolbar · composite ·</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Toolbar-horizontal-empty: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Toolbar-horizontal-empty: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Toolbar-horizontal-empty: toolbar role, geometry and tools <code>{&quot;geometry&quot;:true,&quot;labels&quot;:[],&quot;rect&quot;:{&quot;x&quot;:29,&quot;y&quot;:351,&quot;width&quot;:332,&quot;height&quot;:6}}</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Toolbar-horizontal-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Toolbar-vertical-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明
+（无运行时 renderer）
+Toolbar
+vertical
+default
+dark
+Toolbar · composite ·</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Toolbar-vertical-default: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Toolbar-vertical-default: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Toolbar-vertical-default: toolbar role, geometry and tools <code>{&quot;geometry&quot;:true,&quot;labels&quot;:[&quot;加粗&quot;,&quot;斜体&quot;,&quot;撤销&quot;,&quot;重做&quot;,&quot;更多操作&quot;],&quot;rect&quot;:{&quot;x&quot;:29,&quot;y&quot;:351,&quot;width&quot;:332,&quot;height&quot;:167}}</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Toolbar-vertical-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Toolbar-vertical-disabled: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明
+（无运行时 renderer）
+Toolbar
+vertical
+disabled
+dark
+Toolbar · composite </code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Toolbar-vertical-disabled: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Toolbar-vertical-disabled: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Toolbar-vertical-disabled: toolbar role, geometry and tools <code>{&quot;geometry&quot;:true,&quot;labels&quot;:[&quot;加粗&quot;,&quot;斜体&quot;,&quot;撤销&quot;,&quot;重做&quot;,&quot;更多操作&quot;],&quot;rect&quot;:{&quot;x&quot;:29,&quot;y&quot;:351,&quot;width&quot;:332,&quot;height&quot;:167}}</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Toolbar-vertical-disabled: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Toolbar-vertical-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明
+（无运行时 renderer）
+Toolbar
+vertical
+empty
+dark
+Toolbar · composite · k</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Toolbar-vertical-empty: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Toolbar-vertical-empty: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Toolbar-vertical-empty: toolbar role, geometry and tools <code>{&quot;geometry&quot;:true,&quot;labels&quot;:[],&quot;rect&quot;:{&quot;x&quot;:29,&quot;y&quot;:351,&quot;width&quot;:332,&quot;height&quot;:6}}</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Toolbar-vertical-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Toolbar-folded-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明
+（无运行时 renderer）
+Toolbar
+folded
+default
+dark
+Toolbar · composite · k</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Toolbar-folded-default: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Toolbar-folded-default: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Toolbar-folded-default: toolbar role, geometry and tools <code>{&quot;geometry&quot;:true,&quot;labels&quot;:[&quot;加粗&quot;,&quot;斜体&quot;,&quot;更多操作&quot;],&quot;rect&quot;:{&quot;x&quot;:29,&quot;y&quot;:351,&quot;width&quot;:180,&quot;height&quot;:34}}</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Toolbar-folded-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Toolbar-folded-disabled: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明
+（无运行时 renderer）
+Toolbar
+folded
+disabled
+dark
+Toolbar · composite · </code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Toolbar-folded-disabled: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Toolbar-folded-disabled: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Toolbar-folded-disabled: toolbar role, geometry and tools <code>{&quot;geometry&quot;:true,&quot;labels&quot;:[&quot;加粗&quot;,&quot;斜体&quot;,&quot;更多操作&quot;],&quot;rect&quot;:{&quot;x&quot;:29,&quot;y&quot;:351,&quot;width&quot;:180,&quot;height&quot;:34}}</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Toolbar-folded-disabled: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Toolbar-folded-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明
+（无运行时 renderer）
+Toolbar
+folded
+empty
+dark
+Toolbar · composite · kit</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Toolbar-folded-empty: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Toolbar-folded-empty: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Toolbar-folded-empty: toolbar role, geometry and tools <code>{&quot;geometry&quot;:true,&quot;labels&quot;:[],&quot;rect&quot;:{&quot;x&quot;:29,&quot;y&quot;:351,&quot;width&quot;:180,&quot;height&quot;:6}}</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Toolbar-folded-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Item-default-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明
+（无运行时 renderer）
+Item
+default
+default
+dark
+Item · composite · kit
+sc</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Item-default-default: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Item-default-default: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Item-default-default: item row geometry and content <code>{&quot;rowText&quot;:&quot;今日 2 项 K龙骨运行时本地推理已启用 · 2 个任务运行中运行中关注 更新于 09:41&quot;,&quot;filledRows&quot;:1}</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Item-default-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Item-default-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明
+（无运行时 renderer）
+Item
+default
+empty
+dark
+Item · composite · kit
+scen</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Item-default-empty: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Item-default-empty: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Item-default-empty: item row geometry and content <code>{&quot;rowText&quot;:&quot;&quot;,&quot;filledRows&quot;:0}</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Item-default-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Item-outline-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明
+（无运行时 renderer）
+Item
+outline
+default
+dark
+Item · composite · kit
+sc</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Item-outline-default: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Item-outline-default: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Item-outline-default: item row geometry and content <code>{&quot;rowText&quot;:&quot;今日 2 项 K龙骨运行时本地推理已启用 · 2 个任务运行中运行中关注 更新于 09:41&quot;,&quot;filledRows&quot;:1}</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Item-outline-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Item-outline-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明
+（无运行时 renderer）
+Item
+outline
+empty
+dark
+Item · composite · kit
+scen</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Item-outline-empty: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Item-outline-empty: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Item-outline-empty: item row geometry and content <code>{&quot;rowText&quot;:&quot;&quot;,&quot;filledRows&quot;:0}</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Item-outline-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Item-muted-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明
+（无运行时 renderer）
+Item
+muted
+default
+dark
+Item · composite · kit
+scen</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Item-muted-default: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Item-muted-default: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Item-muted-default: item row geometry and content <code>{&quot;rowText&quot;:&quot;今日 2 项 K龙骨运行时本地推理已启用 · 2 个任务运行中运行中关注 更新于 09:41&quot;,&quot;filledRows&quot;:1}</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Item-muted-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Item-muted-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明
+（无运行时 renderer）
+Item
+muted
+empty
+dark
+Item · composite · kit
+scenar</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Item-muted-empty: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Item-muted-empty: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Item-muted-empty: item row geometry and content <code>{&quot;rowText&quot;:&quot;&quot;,&quot;filledRows&quot;:0}</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Item-muted-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Item-sm-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明
+（无运行时 renderer）
+Item
+sm
+default
+dark
+Item · composite · kit
+scenari</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Item-sm-default: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Item-sm-default: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Item-sm-default: item row geometry and content <code>{&quot;rowText&quot;:&quot;今日 2 项 K龙骨运行时本地推理已启用 · 2 个任务运行中运行中关注 更新于 09:41&quot;,&quot;filledRows&quot;:1}</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Item-sm-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Item-sm-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明
+（无运行时 renderer）
+Item
+sm
+empty
+dark
+Item · composite · kit
+scenario=</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Item-sm-empty: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Item-sm-empty: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Item-sm-empty: item row geometry and content <code>{&quot;rowText&quot;:&quot;&quot;,&quot;filledRows&quot;:0}</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Item-sm-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-ItemGroup-no-variants-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明
+（无运行时 renderer）
+ItemGroup
+no-variants
+default
+dark
+ItemGroup · comp</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-ItemGroup-no-variants-default: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-ItemGroup-no-variants-default: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-ItemGroup-no-variants-default: list role and row count <code>{&quot;geometry&quot;:true,&quot;rows&quot;:3,&quot;separators&quot;:1,&quot;heights&quot;:[1,50,72],&quot;text&quot;:&quot;K龙骨运行时本地推理已启用 · 2 个任务运行中运行中关注 |  | W工作区同步事件日志已追平空闲&quot;}</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-ItemGroup-no-variants-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-ItemGroup-no-variants-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明
+（无运行时 renderer）
+ItemGroup
+no-variants
+empty
+dark
+ItemGroup · compos</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-ItemGroup-no-variants-empty: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-ItemGroup-no-variants-empty: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-ItemGroup-no-variants-empty: list role and row count <code>{&quot;geometry&quot;:true,&quot;rows&quot;:0,&quot;separators&quot;:0,&quot;heights&quot;:[],&quot;text&quot;:&quot;&quot;}</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-ItemGroup-no-variants-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Toolbar-horizontal-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明
+（无运行时 renderer）
+Toolbar
+horizontal
+default
+light
+Toolbar · composit</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Toolbar-horizontal-default: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Toolbar-horizontal-default: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Toolbar-horizontal-default: toolbar role, geometry and tools <code>{&quot;geometry&quot;:true,&quot;labels&quot;:[&quot;加粗&quot;,&quot;斜体&quot;,&quot;撤销&quot;,&quot;重做&quot;,&quot;更多操作&quot;],&quot;rect&quot;:{&quot;x&quot;:29,&quot;y&quot;:351,&quot;width&quot;:332,&quot;height&quot;:34}}</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Toolbar-horizontal-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Toolbar-horizontal-disabled: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明
+（无运行时 renderer）
+Toolbar
+horizontal
+disabled
+light
+Toolbar · composi</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Toolbar-horizontal-disabled: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Toolbar-horizontal-disabled: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Toolbar-horizontal-disabled: toolbar role, geometry and tools <code>{&quot;geometry&quot;:true,&quot;labels&quot;:[&quot;加粗&quot;,&quot;斜体&quot;,&quot;撤销&quot;,&quot;重做&quot;,&quot;更多操作&quot;],&quot;rect&quot;:{&quot;x&quot;:29,&quot;y&quot;:351,&quot;width&quot;:332,&quot;height&quot;:34}}</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Toolbar-horizontal-disabled: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Toolbar-horizontal-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明
+（无运行时 renderer）
+Toolbar
+horizontal
+empty
+light
+Toolbar · composite </code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Toolbar-horizontal-empty: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Toolbar-horizontal-empty: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Toolbar-horizontal-empty: toolbar role, geometry and tools <code>{&quot;geometry&quot;:true,&quot;labels&quot;:[],&quot;rect&quot;:{&quot;x&quot;:29,&quot;y&quot;:351,&quot;width&quot;:332,&quot;height&quot;:6}}</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Toolbar-horizontal-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Toolbar-vertical-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明
+（无运行时 renderer）
+Toolbar
+vertical
+default
+light
+Toolbar · composite </code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Toolbar-vertical-default: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Toolbar-vertical-default: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Toolbar-vertical-default: toolbar role, geometry and tools <code>{&quot;geometry&quot;:true,&quot;labels&quot;:[&quot;加粗&quot;,&quot;斜体&quot;,&quot;撤销&quot;,&quot;重做&quot;,&quot;更多操作&quot;],&quot;rect&quot;:{&quot;x&quot;:29,&quot;y&quot;:351,&quot;width&quot;:332,&quot;height&quot;:167}}</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Toolbar-vertical-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Toolbar-vertical-disabled: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明
+（无运行时 renderer）
+Toolbar
+vertical
+disabled
+light
+Toolbar · composite</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Toolbar-vertical-disabled: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Toolbar-vertical-disabled: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Toolbar-vertical-disabled: toolbar role, geometry and tools <code>{&quot;geometry&quot;:true,&quot;labels&quot;:[&quot;加粗&quot;,&quot;斜体&quot;,&quot;撤销&quot;,&quot;重做&quot;,&quot;更多操作&quot;],&quot;rect&quot;:{&quot;x&quot;:29,&quot;y&quot;:351,&quot;width&quot;:332,&quot;height&quot;:167}}</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Toolbar-vertical-disabled: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Toolbar-vertical-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明
+（无运行时 renderer）
+Toolbar
+vertical
+empty
+light
+Toolbar · composite · </code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Toolbar-vertical-empty: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Toolbar-vertical-empty: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Toolbar-vertical-empty: toolbar role, geometry and tools <code>{&quot;geometry&quot;:true,&quot;labels&quot;:[],&quot;rect&quot;:{&quot;x&quot;:29,&quot;y&quot;:351,&quot;width&quot;:332,&quot;height&quot;:6}}</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Toolbar-vertical-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Toolbar-folded-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明
+（无运行时 renderer）
+Toolbar
+folded
+default
+light
+Toolbar · composite · </code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Toolbar-folded-default: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Toolbar-folded-default: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Toolbar-folded-default: toolbar role, geometry and tools <code>{&quot;geometry&quot;:true,&quot;labels&quot;:[&quot;加粗&quot;,&quot;斜体&quot;,&quot;更多操作&quot;],&quot;rect&quot;:{&quot;x&quot;:29,&quot;y&quot;:351,&quot;width&quot;:180,&quot;height&quot;:34}}</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Toolbar-folded-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Toolbar-folded-disabled: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明
+（无运行时 renderer）
+Toolbar
+folded
+disabled
+light
+Toolbar · composite ·</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Toolbar-folded-disabled: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Toolbar-folded-disabled: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Toolbar-folded-disabled: toolbar role, geometry and tools <code>{&quot;geometry&quot;:true,&quot;labels&quot;:[&quot;加粗&quot;,&quot;斜体&quot;,&quot;更多操作&quot;],&quot;rect&quot;:{&quot;x&quot;:29,&quot;y&quot;:351,&quot;width&quot;:180,&quot;height&quot;:34}}</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Toolbar-folded-disabled: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Toolbar-folded-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明
+（无运行时 renderer）
+Toolbar
+folded
+empty
+light
+Toolbar · composite · ki</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Toolbar-folded-empty: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Toolbar-folded-empty: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Toolbar-folded-empty: toolbar role, geometry and tools <code>{&quot;geometry&quot;:true,&quot;labels&quot;:[],&quot;rect&quot;:{&quot;x&quot;:29,&quot;y&quot;:351,&quot;width&quot;:180,&quot;height&quot;:6}}</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Toolbar-folded-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Item-default-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明
+（无运行时 renderer）
+Item
+default
+default
+light
+Item · composite · kit
+s</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Item-default-default: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Item-default-default: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Item-default-default: item row geometry and content <code>{&quot;rowText&quot;:&quot;今日 2 项 K龙骨运行时本地推理已启用 · 2 个任务运行中运行中关注 更新于 09:41&quot;,&quot;filledRows&quot;:1}</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Item-default-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Item-default-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明
+（无运行时 renderer）
+Item
+default
+empty
+light
+Item · composite · kit
+sce</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Item-default-empty: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Item-default-empty: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Item-default-empty: item row geometry and content <code>{&quot;rowText&quot;:&quot;&quot;,&quot;filledRows&quot;:0}</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Item-default-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Item-outline-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明
+（无运行时 renderer）
+Item
+outline
+default
+light
+Item · composite · kit
+s</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Item-outline-default: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Item-outline-default: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Item-outline-default: item row geometry and content <code>{&quot;rowText&quot;:&quot;今日 2 项 K龙骨运行时本地推理已启用 · 2 个任务运行中运行中关注 更新于 09:41&quot;,&quot;filledRows&quot;:1}</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Item-outline-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Item-outline-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明
+（无运行时 renderer）
+Item
+outline
+empty
+light
+Item · composite · kit
+sce</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Item-outline-empty: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Item-outline-empty: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Item-outline-empty: item row geometry and content <code>{&quot;rowText&quot;:&quot;&quot;,&quot;filledRows&quot;:0}</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Item-outline-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Item-muted-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明
+（无运行时 renderer）
+Item
+muted
+default
+light
+Item · composite · kit
+sce</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Item-muted-default: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Item-muted-default: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Item-muted-default: item row geometry and content <code>{&quot;rowText&quot;:&quot;今日 2 项 K龙骨运行时本地推理已启用 · 2 个任务运行中运行中关注 更新于 09:41&quot;,&quot;filledRows&quot;:1}</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Item-muted-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Item-muted-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明
+（无运行时 renderer）
+Item
+muted
+empty
+light
+Item · composite · kit
+scena</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Item-muted-empty: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Item-muted-empty: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Item-muted-empty: item row geometry and content <code>{&quot;rowText&quot;:&quot;&quot;,&quot;filledRows&quot;:0}</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Item-muted-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Item-sm-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明
+（无运行时 renderer）
+Item
+sm
+default
+light
+Item · composite · kit
+scenar</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Item-sm-default: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Item-sm-default: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Item-sm-default: item row geometry and content <code>{&quot;rowText&quot;:&quot;今日 2 项 K龙骨运行时本地推理已启用 · 2 个任务运行中运行中关注 更新于 09:41&quot;,&quot;filledRows&quot;:1}</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Item-sm-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Item-sm-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明
+（无运行时 renderer）
+Item
+sm
+empty
+light
+Item · composite · kit
+scenario</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Item-sm-empty: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Item-sm-empty: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Item-sm-empty: item row geometry and content <code>{&quot;rowText&quot;:&quot;&quot;,&quot;filledRows&quot;:0}</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Item-sm-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-light-ItemGroup-no-variants-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明
+（无运行时 renderer）
+ItemGroup
+no-variants
+default
+light
+ItemGroup · com</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-ItemGroup-no-variants-default: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-ItemGroup-no-variants-default: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-ItemGroup-no-variants-default: list role and row count <code>{&quot;geometry&quot;:true,&quot;rows&quot;:3,&quot;separators&quot;:1,&quot;heights&quot;:[1,50,72],&quot;text&quot;:&quot;K龙骨运行时本地推理已启用 · 2 个任务运行中运行中关注 |  | W工作区同步事件日志已追平空闲&quot;}</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-ItemGroup-no-variants-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-light-ItemGroup-no-variants-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明
+（无运行时 renderer）
+ItemGroup
+no-variants
+empty
+light
+ItemGroup · compo</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-ItemGroup-no-variants-empty: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-ItemGroup-no-variants-empty: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-ItemGroup-no-variants-empty: list role and row count <code>{&quot;geometry&quot;:true,&quot;rows&quot;:0,&quot;separators&quot;:0,&quot;heights&quot;:[],&quot;text&quot;:&quot;&quot;}</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-ItemGroup-no-variants-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> theme: screenshot SHA differs for 1280x800-Toolbar-horizontal-default <code>dark=3c34ff918bc5 light=08b07e169cf4</code></li>
+<li class="pass"><b>PASS</b> theme: screenshot SHA differs for 1280x800-Toolbar-horizontal-disabled <code>dark=349514c0d062 light=39c35a6a77ea</code></li>
+<li class="pass"><b>PASS</b> theme: screenshot SHA differs for 1280x800-Toolbar-horizontal-empty <code>dark=134c97035e36 light=cf04f4eeceeb</code></li>
+<li class="pass"><b>PASS</b> theme: screenshot SHA differs for 1280x800-Toolbar-vertical-default <code>dark=5182b4251ca9 light=e1e4ff2619d3</code></li>
+<li class="pass"><b>PASS</b> theme: screenshot SHA differs for 1280x800-Toolbar-vertical-disabled <code>dark=049ec9f202c9 light=9110f600d5fd</code></li>
+<li class="pass"><b>PASS</b> theme: screenshot SHA differs for 1280x800-Toolbar-vertical-empty <code>dark=06fdcab662f7 light=8ae5152a3b23</code></li>
+<li class="pass"><b>PASS</b> theme: screenshot SHA differs for 1280x800-Toolbar-folded-default <code>dark=a073da33c903 light=1ea40e167015</code></li>
+<li class="pass"><b>PASS</b> theme: screenshot SHA differs for 1280x800-Toolbar-folded-disabled <code>dark=44128f3d01d7 light=1ab668ca331e</code></li>
+<li class="pass"><b>PASS</b> theme: screenshot SHA differs for 1280x800-Toolbar-folded-empty <code>dark=50a92701587a light=c210dd9f1098</code></li>
+<li class="pass"><b>PASS</b> theme: screenshot SHA differs for 1280x800-Item-default-default <code>dark=25251b0f2f78 light=68cc249140ce</code></li>
+<li class="pass"><b>PASS</b> theme: screenshot SHA differs for 1280x800-Item-default-empty <code>dark=a681e7c46178 light=029ab1ef325e</code></li>
+<li class="pass"><b>PASS</b> theme: screenshot SHA differs for 1280x800-Item-outline-default <code>dark=bd9f8eb0d9ed light=1fa6e0c57b0f</code></li>
+<li class="pass"><b>PASS</b> theme: screenshot SHA differs for 1280x800-Item-outline-empty <code>dark=94c62f40201f light=afaefe40baf3</code></li>
+<li class="pass"><b>PASS</b> theme: screenshot SHA differs for 1280x800-Item-muted-default <code>dark=b9a02ac4d4d9 light=d19f9e3ac1b0</code></li>
+<li class="pass"><b>PASS</b> theme: screenshot SHA differs for 1280x800-Item-muted-empty <code>dark=3685ce58451c light=3ab8536b311f</code></li>
+<li class="pass"><b>PASS</b> theme: screenshot SHA differs for 1280x800-Item-sm-default <code>dark=219658e4ee70 light=f1ee2f2fff9e</code></li>
+<li class="pass"><b>PASS</b> theme: screenshot SHA differs for 1280x800-Item-sm-empty <code>dark=f11125446afb light=f61390e753b6</code></li>
+<li class="pass"><b>PASS</b> theme: screenshot SHA differs for 1280x800-ItemGroup-no-variants-default <code>dark=53437f79175b light=8bffdbf11b22</code></li>
+<li class="pass"><b>PASS</b> theme: screenshot SHA differs for 1280x800-ItemGroup-no-variants-empty <code>dark=ce9daaf8dc83 light=a7913338234f</code></li>
+<li class="pass"><b>PASS</b> theme: screenshot SHA differs for 390x844-Toolbar-horizontal-default <code>dark=b590cdd3bd36 light=5d380ea8b4b0</code></li>
+<li class="pass"><b>PASS</b> theme: screenshot SHA differs for 390x844-Toolbar-horizontal-disabled <code>dark=5fd40bea087f light=debad23bb400</code></li>
+<li class="pass"><b>PASS</b> theme: screenshot SHA differs for 390x844-Toolbar-horizontal-empty <code>dark=fa07f523bf64 light=308c7052080b</code></li>
+<li class="pass"><b>PASS</b> theme: screenshot SHA differs for 390x844-Toolbar-vertical-default <code>dark=5f038061ffde light=c706381be892</code></li>
+<li class="pass"><b>PASS</b> theme: screenshot SHA differs for 390x844-Toolbar-vertical-disabled <code>dark=10cf168e03b7 light=95e3642eb19a</code></li>
+<li class="pass"><b>PASS</b> theme: screenshot SHA differs for 390x844-Toolbar-vertical-empty <code>dark=c653c616261a light=b5e6cc4524e4</code></li>
+<li class="pass"><b>PASS</b> theme: screenshot SHA differs for 390x844-Toolbar-folded-default <code>dark=c0f4ebef7cbf light=833a6174e02c</code></li>
+<li class="pass"><b>PASS</b> theme: screenshot SHA differs for 390x844-Toolbar-folded-disabled <code>dark=5e78ece68c3f light=23c0235ddce1</code></li>
+<li class="pass"><b>PASS</b> theme: screenshot SHA differs for 390x844-Toolbar-folded-empty <code>dark=c715970c3834 light=b5f8cce2390b</code></li>
+<li class="pass"><b>PASS</b> theme: screenshot SHA differs for 390x844-Item-default-default <code>dark=8ef8fa23a8cf light=d56398c900a8</code></li>
+<li class="pass"><b>PASS</b> theme: screenshot SHA differs for 390x844-Item-default-empty <code>dark=06caa5396a9d light=089895203894</code></li>
+<li class="pass"><b>PASS</b> theme: screenshot SHA differs for 390x844-Item-outline-default <code>dark=78af105cbe32 light=8c186d58edcf</code></li>
+<li class="pass"><b>PASS</b> theme: screenshot SHA differs for 390x844-Item-outline-empty <code>dark=a3272c8121f0 light=310b6f415871</code></li>
+<li class="pass"><b>PASS</b> theme: screenshot SHA differs for 390x844-Item-muted-default <code>dark=79cbbf6fb391 light=b45ff137002e</code></li>
+<li class="pass"><b>PASS</b> theme: screenshot SHA differs for 390x844-Item-muted-empty <code>dark=857ace0b2aed light=4f7e79ff8f04</code></li>
+<li class="pass"><b>PASS</b> theme: screenshot SHA differs for 390x844-Item-sm-default <code>dark=b622d7911fc5 light=7761031dd6d7</code></li>
+<li class="pass"><b>PASS</b> theme: screenshot SHA differs for 390x844-Item-sm-empty <code>dark=c8464b6bf4de light=b9b657e73ca4</code></li>
+<li class="pass"><b>PASS</b> theme: screenshot SHA differs for 390x844-ItemGroup-no-variants-default <code>dark=8b674000d3c2 light=ed6226fb8f2c</code></li>
+<li class="pass"><b>PASS</b> theme: screenshot SHA differs for 390x844-ItemGroup-no-variants-empty <code>dark=6735119fe52b light=caccf037af1f</code></li>
+<li class="pass"><b>PASS</b> interaction: Toolbar folds history into the overflow menu <code>{&quot;visible&quot;:[&quot;加粗&quot;,&quot;斜体&quot;,&quot;更多操作&quot;],&quot;menuText&quot;:&quot;更多工具历史撤销重做清空格式&quot;,&quot;menuItems&quot;:[&quot;撤销&quot;,&quot;重做&quot;,&quot;清空格式&quot;]}</code></li>
+<li class="pass"><b>PASS</b> interaction: choosing a folded tool closes the overflow menu <code>menus=0</code></li>
+<li class="pass"><b>PASS</b> interaction: Toolbar toggle presses and reports its state <code>{&quot;before&quot;:&quot;false&quot;,&quot;after&quot;:&quot;true&quot;}</code></li>
+<li class="pass"><b>PASS</b> interaction: Item action presses without leaving the row&#39;s layout <code>{&quot;before&quot;:&quot;false&quot;,&quot;after&quot;:&quot;true&quot;}</code></li>
+<li class="pass"><b>PASS</b> interaction: ItemGroup exposes a list with rows and one separator <code>{&quot;lists&quot;:2,&quot;rows&quot;:3,&quot;separators&quot;:1,&quot;text&quot;:&quot;Components Preview\n真实组件审查 · 280 个公开运行时出口 · 77 个仅类型声明（无运行时 renderer）\nItemGroup\nno-variants\ndefault\ndark\nItemGroup · composite · kit\nscenario=ItemGroup:no-variants:default:rendered · renderer=ItemGroup · variant=no-variants · state=default · source=../src/ui/kit/index\n K\n龙骨运行时\n本地推理已启用 · 2 个任务运行中\n运行中\n关注\n W\n工作区同步\n事件日志已追平\n空闲\nC1 · 基础件: 11\nC2 · 表单件: 17\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5&quot;}</code></li>
+<li class="pass"><b>PASS</b> interaction: 0 console/page/HTTP errors <code></code></li></ul>
+<h2>Matrix</h2>
+<table><thead><tr><th>entry</th><th>variant</th><th>state</th><th>viewport</th><th>theme</th><th>title color</th><th>scenario</th><th>shot</th></tr></thead><tbody><tr>
+  <td>Toolbar</td><td>horizontal</td><td>default</td><td>1280x800</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-dark-Toolbar-horizontal-default.png">1280x800-dark-Toolbar-horizontal-default.png</a></td>
+</tr>
+<tr>
+  <td>Toolbar</td><td>horizontal</td><td>disabled</td><td>1280x800</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-dark-Toolbar-horizontal-disabled.png">1280x800-dark-Toolbar-horizontal-disabled.png</a></td>
+</tr>
+<tr>
+  <td>Toolbar</td><td>horizontal</td><td>empty</td><td>1280x800</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-dark-Toolbar-horizontal-empty.png">1280x800-dark-Toolbar-horizontal-empty.png</a></td>
+</tr>
+<tr>
+  <td>Toolbar</td><td>vertical</td><td>default</td><td>1280x800</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-dark-Toolbar-vertical-default.png">1280x800-dark-Toolbar-vertical-default.png</a></td>
+</tr>
+<tr>
+  <td>Toolbar</td><td>vertical</td><td>disabled</td><td>1280x800</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-dark-Toolbar-vertical-disabled.png">1280x800-dark-Toolbar-vertical-disabled.png</a></td>
+</tr>
+<tr>
+  <td>Toolbar</td><td>vertical</td><td>empty</td><td>1280x800</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-dark-Toolbar-vertical-empty.png">1280x800-dark-Toolbar-vertical-empty.png</a></td>
+</tr>
+<tr>
+  <td>Toolbar</td><td>folded</td><td>default</td><td>1280x800</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-dark-Toolbar-folded-default.png">1280x800-dark-Toolbar-folded-default.png</a></td>
+</tr>
+<tr>
+  <td>Toolbar</td><td>folded</td><td>disabled</td><td>1280x800</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-dark-Toolbar-folded-disabled.png">1280x800-dark-Toolbar-folded-disabled.png</a></td>
+</tr>
+<tr>
+  <td>Toolbar</td><td>folded</td><td>empty</td><td>1280x800</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-dark-Toolbar-folded-empty.png">1280x800-dark-Toolbar-folded-empty.png</a></td>
+</tr>
+<tr>
+  <td>Item</td><td>default</td><td>default</td><td>1280x800</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-dark-Item-default-default.png">1280x800-dark-Item-default-default.png</a></td>
+</tr>
+<tr>
+  <td>Item</td><td>default</td><td>empty</td><td>1280x800</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-dark-Item-default-empty.png">1280x800-dark-Item-default-empty.png</a></td>
+</tr>
+<tr>
+  <td>Item</td><td>outline</td><td>default</td><td>1280x800</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-dark-Item-outline-default.png">1280x800-dark-Item-outline-default.png</a></td>
+</tr>
+<tr>
+  <td>Item</td><td>outline</td><td>empty</td><td>1280x800</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-dark-Item-outline-empty.png">1280x800-dark-Item-outline-empty.png</a></td>
+</tr>
+<tr>
+  <td>Item</td><td>muted</td><td>default</td><td>1280x800</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-dark-Item-muted-default.png">1280x800-dark-Item-muted-default.png</a></td>
+</tr>
+<tr>
+  <td>Item</td><td>muted</td><td>empty</td><td>1280x800</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-dark-Item-muted-empty.png">1280x800-dark-Item-muted-empty.png</a></td>
+</tr>
+<tr>
+  <td>Item</td><td>sm</td><td>default</td><td>1280x800</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-dark-Item-sm-default.png">1280x800-dark-Item-sm-default.png</a></td>
+</tr>
+<tr>
+  <td>Item</td><td>sm</td><td>empty</td><td>1280x800</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-dark-Item-sm-empty.png">1280x800-dark-Item-sm-empty.png</a></td>
+</tr>
+<tr>
+  <td>ItemGroup</td><td>no-variants</td><td>default</td><td>1280x800</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-dark-ItemGroup-no-variants-default.png">1280x800-dark-ItemGroup-no-variants-default.png</a></td>
+</tr>
+<tr>
+  <td>ItemGroup</td><td>no-variants</td><td>empty</td><td>1280x800</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-dark-ItemGroup-no-variants-empty.png">1280x800-dark-ItemGroup-no-variants-empty.png</a></td>
+</tr>
+<tr>
+  <td>Toolbar</td><td>horizontal</td><td>default</td><td>1280x800</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-light-Toolbar-horizontal-default.png">1280x800-light-Toolbar-horizontal-default.png</a></td>
+</tr>
+<tr>
+  <td>Toolbar</td><td>horizontal</td><td>disabled</td><td>1280x800</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-light-Toolbar-horizontal-disabled.png">1280x800-light-Toolbar-horizontal-disabled.png</a></td>
+</tr>
+<tr>
+  <td>Toolbar</td><td>horizontal</td><td>empty</td><td>1280x800</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-light-Toolbar-horizontal-empty.png">1280x800-light-Toolbar-horizontal-empty.png</a></td>
+</tr>
+<tr>
+  <td>Toolbar</td><td>vertical</td><td>default</td><td>1280x800</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-light-Toolbar-vertical-default.png">1280x800-light-Toolbar-vertical-default.png</a></td>
+</tr>
+<tr>
+  <td>Toolbar</td><td>vertical</td><td>disabled</td><td>1280x800</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-light-Toolbar-vertical-disabled.png">1280x800-light-Toolbar-vertical-disabled.png</a></td>
+</tr>
+<tr>
+  <td>Toolbar</td><td>vertical</td><td>empty</td><td>1280x800</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-light-Toolbar-vertical-empty.png">1280x800-light-Toolbar-vertical-empty.png</a></td>
+</tr>
+<tr>
+  <td>Toolbar</td><td>folded</td><td>default</td><td>1280x800</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-light-Toolbar-folded-default.png">1280x800-light-Toolbar-folded-default.png</a></td>
+</tr>
+<tr>
+  <td>Toolbar</td><td>folded</td><td>disabled</td><td>1280x800</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-light-Toolbar-folded-disabled.png">1280x800-light-Toolbar-folded-disabled.png</a></td>
+</tr>
+<tr>
+  <td>Toolbar</td><td>folded</td><td>empty</td><td>1280x800</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-light-Toolbar-folded-empty.png">1280x800-light-Toolbar-folded-empty.png</a></td>
+</tr>
+<tr>
+  <td>Item</td><td>default</td><td>default</td><td>1280x800</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-light-Item-default-default.png">1280x800-light-Item-default-default.png</a></td>
+</tr>
+<tr>
+  <td>Item</td><td>default</td><td>empty</td><td>1280x800</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-light-Item-default-empty.png">1280x800-light-Item-default-empty.png</a></td>
+</tr>
+<tr>
+  <td>Item</td><td>outline</td><td>default</td><td>1280x800</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-light-Item-outline-default.png">1280x800-light-Item-outline-default.png</a></td>
+</tr>
+<tr>
+  <td>Item</td><td>outline</td><td>empty</td><td>1280x800</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-light-Item-outline-empty.png">1280x800-light-Item-outline-empty.png</a></td>
+</tr>
+<tr>
+  <td>Item</td><td>muted</td><td>default</td><td>1280x800</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-light-Item-muted-default.png">1280x800-light-Item-muted-default.png</a></td>
+</tr>
+<tr>
+  <td>Item</td><td>muted</td><td>empty</td><td>1280x800</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-light-Item-muted-empty.png">1280x800-light-Item-muted-empty.png</a></td>
+</tr>
+<tr>
+  <td>Item</td><td>sm</td><td>default</td><td>1280x800</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-light-Item-sm-default.png">1280x800-light-Item-sm-default.png</a></td>
+</tr>
+<tr>
+  <td>Item</td><td>sm</td><td>empty</td><td>1280x800</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-light-Item-sm-empty.png">1280x800-light-Item-sm-empty.png</a></td>
+</tr>
+<tr>
+  <td>ItemGroup</td><td>no-variants</td><td>default</td><td>1280x800</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-light-ItemGroup-no-variants-default.png">1280x800-light-ItemGroup-no-variants-default.png</a></td>
+</tr>
+<tr>
+  <td>ItemGroup</td><td>no-variants</td><td>empty</td><td>1280x800</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-light-ItemGroup-no-variants-empty.png">1280x800-light-ItemGroup-no-variants-empty.png</a></td>
+</tr>
+<tr>
+  <td>Toolbar</td><td>horizontal</td><td>default</td><td>390x844</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-dark-Toolbar-horizontal-default.png">390x844-dark-Toolbar-horizontal-default.png</a></td>
+</tr>
+<tr>
+  <td>Toolbar</td><td>horizontal</td><td>disabled</td><td>390x844</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-dark-Toolbar-horizontal-disabled.png">390x844-dark-Toolbar-horizontal-disabled.png</a></td>
+</tr>
+<tr>
+  <td>Toolbar</td><td>horizontal</td><td>empty</td><td>390x844</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-dark-Toolbar-horizontal-empty.png">390x844-dark-Toolbar-horizontal-empty.png</a></td>
+</tr>
+<tr>
+  <td>Toolbar</td><td>vertical</td><td>default</td><td>390x844</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-dark-Toolbar-vertical-default.png">390x844-dark-Toolbar-vertical-default.png</a></td>
+</tr>
+<tr>
+  <td>Toolbar</td><td>vertical</td><td>disabled</td><td>390x844</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-dark-Toolbar-vertical-disabled.png">390x844-dark-Toolbar-vertical-disabled.png</a></td>
+</tr>
+<tr>
+  <td>Toolbar</td><td>vertical</td><td>empty</td><td>390x844</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-dark-Toolbar-vertical-empty.png">390x844-dark-Toolbar-vertical-empty.png</a></td>
+</tr>
+<tr>
+  <td>Toolbar</td><td>folded</td><td>default</td><td>390x844</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-dark-Toolbar-folded-default.png">390x844-dark-Toolbar-folded-default.png</a></td>
+</tr>
+<tr>
+  <td>Toolbar</td><td>folded</td><td>disabled</td><td>390x844</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-dark-Toolbar-folded-disabled.png">390x844-dark-Toolbar-folded-disabled.png</a></td>
+</tr>
+<tr>
+  <td>Toolbar</td><td>folded</td><td>empty</td><td>390x844</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-dark-Toolbar-folded-empty.png">390x844-dark-Toolbar-folded-empty.png</a></td>
+</tr>
+<tr>
+  <td>Item</td><td>default</td><td>default</td><td>390x844</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-dark-Item-default-default.png">390x844-dark-Item-default-default.png</a></td>
+</tr>
+<tr>
+  <td>Item</td><td>default</td><td>empty</td><td>390x844</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-dark-Item-default-empty.png">390x844-dark-Item-default-empty.png</a></td>
+</tr>
+<tr>
+  <td>Item</td><td>outline</td><td>default</td><td>390x844</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-dark-Item-outline-default.png">390x844-dark-Item-outline-default.png</a></td>
+</tr>
+<tr>
+  <td>Item</td><td>outline</td><td>empty</td><td>390x844</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-dark-Item-outline-empty.png">390x844-dark-Item-outline-empty.png</a></td>
+</tr>
+<tr>
+  <td>Item</td><td>muted</td><td>default</td><td>390x844</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-dark-Item-muted-default.png">390x844-dark-Item-muted-default.png</a></td>
+</tr>
+<tr>
+  <td>Item</td><td>muted</td><td>empty</td><td>390x844</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-dark-Item-muted-empty.png">390x844-dark-Item-muted-empty.png</a></td>
+</tr>
+<tr>
+  <td>Item</td><td>sm</td><td>default</td><td>390x844</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-dark-Item-sm-default.png">390x844-dark-Item-sm-default.png</a></td>
+</tr>
+<tr>
+  <td>Item</td><td>sm</td><td>empty</td><td>390x844</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-dark-Item-sm-empty.png">390x844-dark-Item-sm-empty.png</a></td>
+</tr>
+<tr>
+  <td>ItemGroup</td><td>no-variants</td><td>default</td><td>390x844</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-dark-ItemGroup-no-variants-default.png">390x844-dark-ItemGroup-no-variants-default.png</a></td>
+</tr>
+<tr>
+  <td>ItemGroup</td><td>no-variants</td><td>empty</td><td>390x844</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-dark-ItemGroup-no-variants-empty.png">390x844-dark-ItemGroup-no-variants-empty.png</a></td>
+</tr>
+<tr>
+  <td>Toolbar</td><td>horizontal</td><td>default</td><td>390x844</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-light-Toolbar-horizontal-default.png">390x844-light-Toolbar-horizontal-default.png</a></td>
+</tr>
+<tr>
+  <td>Toolbar</td><td>horizontal</td><td>disabled</td><td>390x844</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-light-Toolbar-horizontal-disabled.png">390x844-light-Toolbar-horizontal-disabled.png</a></td>
+</tr>
+<tr>
+  <td>Toolbar</td><td>horizontal</td><td>empty</td><td>390x844</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-light-Toolbar-horizontal-empty.png">390x844-light-Toolbar-horizontal-empty.png</a></td>
+</tr>
+<tr>
+  <td>Toolbar</td><td>vertical</td><td>default</td><td>390x844</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-light-Toolbar-vertical-default.png">390x844-light-Toolbar-vertical-default.png</a></td>
+</tr>
+<tr>
+  <td>Toolbar</td><td>vertical</td><td>disabled</td><td>390x844</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-light-Toolbar-vertical-disabled.png">390x844-light-Toolbar-vertical-disabled.png</a></td>
+</tr>
+<tr>
+  <td>Toolbar</td><td>vertical</td><td>empty</td><td>390x844</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-light-Toolbar-vertical-empty.png">390x844-light-Toolbar-vertical-empty.png</a></td>
+</tr>
+<tr>
+  <td>Toolbar</td><td>folded</td><td>default</td><td>390x844</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-light-Toolbar-folded-default.png">390x844-light-Toolbar-folded-default.png</a></td>
+</tr>
+<tr>
+  <td>Toolbar</td><td>folded</td><td>disabled</td><td>390x844</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-light-Toolbar-folded-disabled.png">390x844-light-Toolbar-folded-disabled.png</a></td>
+</tr>
+<tr>
+  <td>Toolbar</td><td>folded</td><td>empty</td><td>390x844</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-light-Toolbar-folded-empty.png">390x844-light-Toolbar-folded-empty.png</a></td>
+</tr>
+<tr>
+  <td>Item</td><td>default</td><td>default</td><td>390x844</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-light-Item-default-default.png">390x844-light-Item-default-default.png</a></td>
+</tr>
+<tr>
+  <td>Item</td><td>default</td><td>empty</td><td>390x844</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-light-Item-default-empty.png">390x844-light-Item-default-empty.png</a></td>
+</tr>
+<tr>
+  <td>Item</td><td>outline</td><td>default</td><td>390x844</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-light-Item-outline-default.png">390x844-light-Item-outline-default.png</a></td>
+</tr>
+<tr>
+  <td>Item</td><td>outline</td><td>empty</td><td>390x844</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-light-Item-outline-empty.png">390x844-light-Item-outline-empty.png</a></td>
+</tr>
+<tr>
+  <td>Item</td><td>muted</td><td>default</td><td>390x844</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-light-Item-muted-default.png">390x844-light-Item-muted-default.png</a></td>
+</tr>
+<tr>
+  <td>Item</td><td>muted</td><td>empty</td><td>390x844</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-light-Item-muted-empty.png">390x844-light-Item-muted-empty.png</a></td>
+</tr>
+<tr>
+  <td>Item</td><td>sm</td><td>default</td><td>390x844</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-light-Item-sm-default.png">390x844-light-Item-sm-default.png</a></td>
+</tr>
+<tr>
+  <td>Item</td><td>sm</td><td>empty</td><td>390x844</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-light-Item-sm-empty.png">390x844-light-Item-sm-empty.png</a></td>
+</tr>
+<tr>
+  <td>ItemGroup</td><td>no-variants</td><td>default</td><td>390x844</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-light-ItemGroup-no-variants-default.png">390x844-light-ItemGroup-no-variants-default.png</a></td>
+</tr>
+<tr>
+  <td>ItemGroup</td><td>no-variants</td><td>empty</td><td>390x844</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-light-ItemGroup-no-variants-empty.png">390x844-light-ItemGroup-no-variants-empty.png</a></td>
+</tr></tbody></table>
+</body></html>

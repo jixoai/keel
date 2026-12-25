@@ -1,0 +1,18 @@
+# Installed app before v0.6.1 release acceptance
+date: 2026-11-29T02:49:05+08:00
+
+## %LOCALAPPDATA%\Keel\keel.exe version
+keel 0.6.0
+  commit:   01862dab39337fde91fcdd591074a97e4218a717 (dirty)
+  go:       go1.27.3 windows/amd64
+  harness-api: v1 (keel-agent/0.1.0)
+
+## registry / shortcut
+"C:\Users\gaube\AppData\Local\Keel\keel.exe" start "%1"
+
+
+FullName : C:\Users\gaube\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Keel.lnk
+Length   : 1037
+
+
+

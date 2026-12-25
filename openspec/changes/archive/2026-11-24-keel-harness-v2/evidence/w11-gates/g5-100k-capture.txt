@@ -1,0 +1,5 @@
+=== RUN   TestCaptureOneHundredThousandFilesIsOneEvent
+--- PASS: TestCaptureOneHundredThousandFilesIsOneEvent (23.06s)
+PASS
+ok  	github.com/jixoai/keel/internal/fileplugin	23.469s
+EXIT=0

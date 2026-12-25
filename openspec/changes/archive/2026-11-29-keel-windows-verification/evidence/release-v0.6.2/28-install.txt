@@ -1,0 +1,21 @@
+# v0.6.2 released asset â€” keel install --no-open --force
+date: 2026-11-29T04:00:26+08:00
+keel.exe : keel: runtime extracted to C:\Users\gaube\.keel\runtime\0.6.2
+ËùÔÚÎ»ÖÃ ÐÐ:1 ×Ö·û: 1
++ & 'E:\dev\github\keel-win-acceptance\ÖÐÎÄ Â·¾¶ ²âÊÔ\keel 0.6.2 ·¢²¼\keel.exe' ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (keel: runtime e...l\runtime\0.6.2:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+installed: C:\Users\gaube\AppData\Local\Keel
+exit=0
+## installed target
+C:\Users\gaube\AppData\Local\Keel\keel.exe
+keel 0.6.2
+  commit:   009b38f8eb6d55afe2ab806bddd2686540e8f931 (dirty)
+  go:       go1.27.3 windows/amd64
+  harness-api: v1 (keel-agent/0.1.0)
+## scheme
+"C:\Users\gaube\AppData\Local\Keel\keel.exe" start "%1"
+## shortcut
+C:\Users\gaube\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Keel.lnk => True

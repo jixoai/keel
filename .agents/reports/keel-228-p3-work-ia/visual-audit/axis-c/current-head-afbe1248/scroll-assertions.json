@@ -1,0 +1,1599 @@
+{
+  "head": "afbe1248d11ad24ab1fc32894184692d983c5bdb",
+  "evidenceBase": "e54a11b36eaa454be41c6ef9b7b9f5b525a7bd28",
+  "capturedAt": "2026-12-14T09:09:18.484Z",
+  "methodology": "Playwright evaluates documentElement/body scrollHeight-vs-clientHeight and scrollWidth-vs-clientWidth, the WorkNavigation ScrollArea metrics, the route target boundingBox, and a programmatic ScrollArea scrollTop change that must not move the document.",
+  "summary": {
+    "total": 26,
+    "passed": 26,
+    "failed": 0
+  },
+  "assertions": [
+    {
+      "file": "axis-c/current-head-afbe1248/viewport/viewport-375-light-bots.png",
+      "route": "work-navigation:bots",
+      "viewport": "375x812",
+      "theme": "light",
+      "targetSelector": "[data-testid^=\"work-bot-\"]",
+      "measurement": {
+        "innerWidth": 375,
+        "innerHeight": 812,
+        "doc": {
+          "scrollHeight": 812,
+          "clientHeight": 812,
+          "scrollWidth": 375,
+          "clientWidth": 375,
+          "scrollTop": 0
+        },
+        "body": {
+          "scrollHeight": 812,
+          "clientHeight": 812,
+          "scrollWidth": 375,
+          "clientWidth": 375
+        },
+        "scrollArea": {
+          "scrollTop": 0,
+          "scrollHeight": 762,
+          "clientHeight": 539,
+          "scrollWidth": 375,
+          "clientWidth": 375
+        },
+        "target": {
+          "x": 8,
+          "y": 212,
+          "width": 359,
+          "height": 442,
+          "right": 367,
+          "bottom": 654
+        },
+        "windowScrollY": 0
+      },
+      "programmaticScroll": {
+        "before": {
+          "areaScrollTop": 0,
+          "docScrollTop": 0,
+          "windowScrollY": 0
+        },
+        "after": {
+          "areaScrollTop": 200,
+          "docScrollTop": 0,
+          "windowScrollY": 0
+        },
+        "areaScrollable": true
+      },
+      "assertion": {
+        "documentVertical": true,
+        "documentHorizontal": true,
+        "bodyVertical": true,
+        "bodyHorizontal": true,
+        "targetWithinViewport": true,
+        "pass": true
+      }
+    },
+    {
+      "file": "axis-c/current-head-afbe1248/viewport/viewport-375-light-projects.png",
+      "route": "work-navigation:projects",
+      "viewport": "375x812",
+      "theme": "light",
+      "targetSelector": "[data-testid^=\"work-project-\"]",
+      "measurement": {
+        "innerWidth": 375,
+        "innerHeight": 812,
+        "doc": {
+          "scrollHeight": 812,
+          "clientHeight": 812,
+          "scrollWidth": 375,
+          "clientWidth": 375,
+          "scrollTop": 0
+        },
+        "body": {
+          "scrollHeight": 812,
+          "clientHeight": 812,
+          "scrollWidth": 375,
+          "clientWidth": 375
+        },
+        "scrollArea": {
+          "scrollTop": 0,
+          "scrollHeight": 539,
+          "clientHeight": 539,
+          "scrollWidth": 375,
+          "clientWidth": 375
+        },
+        "target": {
+          "x": 8,
+          "y": 212,
+          "width": 359,
+          "height": 398,
+          "right": 367,
+          "bottom": 610
+        },
+        "windowScrollY": 0
+      },
+      "programmaticScroll": {
+        "before": {
+          "areaScrollTop": 0,
+          "docScrollTop": 0,
+          "windowScrollY": 0
+        },
+        "after": {
+          "areaScrollTop": 0,
+          "docScrollTop": 0,
+          "windowScrollY": 0
+        },
+        "areaScrollable": false
+      },
+      "assertion": {
+        "documentVertical": true,
+        "documentHorizontal": true,
+        "bodyVertical": true,
+        "bodyHorizontal": true,
+        "targetWithinViewport": true,
+        "pass": true
+      }
+    },
+    {
+      "file": "axis-c/current-head-afbe1248/viewport/viewport-375-light-sessions.png",
+      "route": "work-navigation:sessions",
+      "viewport": "375x812",
+      "theme": "light",
+      "targetSelector": "[data-testid^=\"session-row-\"]:not([data-testid*=\"-rail-\"]):not([data-testid*=\"-menu-\"])",
+      "measurement": {
+        "innerWidth": 375,
+        "innerHeight": 812,
+        "doc": {
+          "scrollHeight": 812,
+          "clientHeight": 812,
+          "scrollWidth": 375,
+          "clientWidth": 375,
+          "scrollTop": 0
+        },
+        "body": {
+          "scrollHeight": 812,
+          "clientHeight": 812,
+          "scrollWidth": 375,
+          "clientWidth": 375
+        },
+        "scrollArea": {
+          "scrollTop": 0,
+          "scrollHeight": 729,
+          "clientHeight": 539,
+          "scrollWidth": 375,
+          "clientWidth": 375
+        },
+        "target": {
+          "x": 8,
+          "y": 231,
+          "width": 359,
+          "height": 80,
+          "right": 367,
+          "bottom": 311
+        },
+        "windowScrollY": 0
+      },
+      "programmaticScroll": {
+        "before": {
+          "areaScrollTop": 0,
+          "docScrollTop": 0,
+          "windowScrollY": 0
+        },
+        "after": {
+          "areaScrollTop": 190,
+          "docScrollTop": 0,
+          "windowScrollY": 0
+        },
+        "areaScrollable": true
+      },
+      "assertion": {
+        "documentVertical": true,
+        "documentHorizontal": true,
+        "bodyVertical": true,
+        "bodyHorizontal": true,
+        "targetWithinViewport": true,
+        "pass": true
+      }
+    },
+    {
+      "file": "axis-c/current-head-afbe1248/viewport/viewport-375-dark-bots.png",
+      "route": "work-navigation:bots",
+      "viewport": "375x812",
+      "theme": "dark",
+      "targetSelector": "[data-testid^=\"work-bot-\"]",
+      "measurement": {
+        "innerWidth": 375,
+        "innerHeight": 812,
+        "doc": {
+          "scrollHeight": 812,
+          "clientHeight": 812,
+          "scrollWidth": 375,
+          "clientWidth": 375,
+          "scrollTop": 0
+        },
+        "body": {
+          "scrollHeight": 812,
+          "clientHeight": 812,
+          "scrollWidth": 375,
+          "clientWidth": 375
+        },
+        "scrollArea": {
+          "scrollTop": 0,
+          "scrollHeight": 762,
+          "clientHeight": 539,
+          "scrollWidth": 375,
+          "clientWidth": 375
+        },
+        "target": {
+          "x": 8,
+          "y": 212,
+          "width": 359,
+          "height": 442,
+          "right": 367,
+          "bottom": 654
+        },
+        "windowScrollY": 0
+      },
+      "programmaticScroll": {
+        "before": {
+          "areaScrollTop": 0,
+          "docScrollTop": 0,
+          "windowScrollY": 0
+        },
+        "after": {
+          "areaScrollTop": 200,
+          "docScrollTop": 0,
+          "windowScrollY": 0
+        },
+        "areaScrollable": true
+      },
+      "assertion": {
+        "documentVertical": true,
+        "documentHorizontal": true,
+        "bodyVertical": true,
+        "bodyHorizontal": true,
+        "targetWithinViewport": true,
+        "pass": true
+      }
+    },
+    {
+      "file": "axis-c/current-head-afbe1248/viewport/viewport-375-dark-projects.png",
+      "route": "work-navigation:projects",
+      "viewport": "375x812",
+      "theme": "dark",
+      "targetSelector": "[data-testid^=\"work-project-\"]",
+      "measurement": {
+        "innerWidth": 375,
+        "innerHeight": 812,
+        "doc": {
+          "scrollHeight": 812,
+          "clientHeight": 812,
+          "scrollWidth": 375,
+          "clientWidth": 375,
+          "scrollTop": 0
+        },
+        "body": {
+          "scrollHeight": 812,
+          "clientHeight": 812,
+          "scrollWidth": 375,
+          "clientWidth": 375
+        },
+        "scrollArea": {
+          "scrollTop": 0,
+          "scrollHeight": 539,
+          "clientHeight": 539,
+          "scrollWidth": 375,
+          "clientWidth": 375
+        },
+        "target": {
+          "x": 8,
+          "y": 212,
+          "width": 359,
+          "height": 398,
+          "right": 367,
+          "bottom": 610
+        },
+        "windowScrollY": 0
+      },
+      "programmaticScroll": {
+        "before": {
+          "areaScrollTop": 0,
+          "docScrollTop": 0,
+          "windowScrollY": 0
+        },
+        "after": {
+          "areaScrollTop": 0,
+          "docScrollTop": 0,
+          "windowScrollY": 0
+        },
+        "areaScrollable": false
+      },
+      "assertion": {
+        "documentVertical": true,
+        "documentHorizontal": true,
+        "bodyVertical": true,
+        "bodyHorizontal": true,
+        "targetWithinViewport": true,
+        "pass": true
+      }
+    },
+    {
+      "file": "axis-c/current-head-afbe1248/viewport/viewport-375-dark-sessions.png",
+      "route": "work-navigation:sessions",
+      "viewport": "375x812",
+      "theme": "dark",
+      "targetSelector": "[data-testid^=\"session-row-\"]:not([data-testid*=\"-rail-\"]):not([data-testid*=\"-menu-\"])",
+      "measurement": {
+        "innerWidth": 375,
+        "innerHeight": 812,
+        "doc": {
+          "scrollHeight": 812,
+          "clientHeight": 812,
+          "scrollWidth": 375,
+          "clientWidth": 375,
+          "scrollTop": 0
+        },
+        "body": {
+          "scrollHeight": 812,
+          "clientHeight": 812,
+          "scrollWidth": 375,
+          "clientWidth": 375
+        },
+        "scrollArea": {
+          "scrollTop": 0,
+          "scrollHeight": 729,
+          "clientHeight": 539,
+          "scrollWidth": 375,
+          "clientWidth": 375
+        },
+        "target": {
+          "x": 8,
+          "y": 231,
+          "width": 359,
+          "height": 80,
+          "right": 367,
+          "bottom": 311
+        },
+        "windowScrollY": 0
+      },
+      "programmaticScroll": {
+        "before": {
+          "areaScrollTop": 0,
+          "docScrollTop": 0,
+          "windowScrollY": 0
+        },
+        "after": {
+          "areaScrollTop": 190,
+          "docScrollTop": 0,
+          "windowScrollY": 0
+        },
+        "areaScrollable": true
+      },
+      "assertion": {
+        "documentVertical": true,
+        "documentHorizontal": true,
+        "bodyVertical": true,
+        "bodyHorizontal": true,
+        "targetWithinViewport": true,
+        "pass": true
+      }
+    },
+    {
+      "file": "axis-c/current-head-afbe1248/viewport/viewport-390-light-bots.png",
+      "route": "work-navigation:bots",
+      "viewport": "390x844",
+      "theme": "light",
+      "targetSelector": "[data-testid^=\"work-bot-\"]",
+      "measurement": {
+        "innerWidth": 390,
+        "innerHeight": 844,
+        "doc": {
+          "scrollHeight": 844,
+          "clientHeight": 844,
+          "scrollWidth": 390,
+          "clientWidth": 390,
+          "scrollTop": 0
+        },
+        "body": {
+          "scrollHeight": 844,
+          "clientHeight": 844,
+          "scrollWidth": 390,
+          "clientWidth": 390
+        },
+        "scrollArea": {
+          "scrollTop": 0,
+          "scrollHeight": 762,
+          "clientHeight": 571,
+          "scrollWidth": 390,
+          "clientWidth": 390
+        },
+        "target": {
+          "x": 8,
+          "y": 212,
+          "width": 374,
+          "height": 442,
+          "right": 382,
+          "bottom": 654
+        },
+        "windowScrollY": 0
+      },
+      "programmaticScroll": {
+        "before": {
+          "areaScrollTop": 0,
+          "docScrollTop": 0,
+          "windowScrollY": 0
+        },
+        "after": {
+          "areaScrollTop": 191,
+          "docScrollTop": 0,
+          "windowScrollY": 0
+        },
+        "areaScrollable": true
+      },
+      "assertion": {
+        "documentVertical": true,
+        "documentHorizontal": true,
+        "bodyVertical": true,
+        "bodyHorizontal": true,
+        "targetWithinViewport": true,
+        "pass": true
+      }
+    },
+    {
+      "file": "axis-c/current-head-afbe1248/viewport/viewport-390-light-projects.png",
+      "route": "work-navigation:projects",
+      "viewport": "390x844",
+      "theme": "light",
+      "targetSelector": "[data-testid^=\"work-project-\"]",
+      "measurement": {
+        "innerWidth": 390,
+        "innerHeight": 844,
+        "doc": {
+          "scrollHeight": 844,
+          "clientHeight": 844,
+          "scrollWidth": 390,
+          "clientWidth": 390,
+          "scrollTop": 0
+        },
+        "body": {
+          "scrollHeight": 844,
+          "clientHeight": 844,
+          "scrollWidth": 390,
+          "clientWidth": 390
+        },
+        "scrollArea": {
+          "scrollTop": 0,
+          "scrollHeight": 571,
+          "clientHeight": 571,
+          "scrollWidth": 390,
+          "clientWidth": 390
+        },
+        "target": {
+          "x": 8,
+          "y": 212,
+          "width": 374,
+          "height": 398,
+          "right": 382,
+          "bottom": 610
+        },
+        "windowScrollY": 0
+      },
+      "programmaticScroll": {
+        "before": {
+          "areaScrollTop": 0,
+          "docScrollTop": 0,
+          "windowScrollY": 0
+        },
+        "after": {
+          "areaScrollTop": 0,
+          "docScrollTop": 0,
+          "windowScrollY": 0
+        },
+        "areaScrollable": false
+      },
+      "assertion": {
+        "documentVertical": true,
+        "documentHorizontal": true,
+        "bodyVertical": true,
+        "bodyHorizontal": true,
+        "targetWithinViewport": true,
+        "pass": true
+      }
+    },
+    {
+      "file": "axis-c/current-head-afbe1248/viewport/viewport-390-light-sessions.png",
+      "route": "work-navigation:sessions",
+      "viewport": "390x844",
+      "theme": "light",
+      "targetSelector": "[data-testid^=\"session-row-\"]:not([data-testid*=\"-rail-\"]):not([data-testid*=\"-menu-\"])",
+      "measurement": {
+        "innerWidth": 390,
+        "innerHeight": 844,
+        "doc": {
+          "scrollHeight": 844,
+          "clientHeight": 844,
+          "scrollWidth": 390,
+          "clientWidth": 390,
+          "scrollTop": 0
+        },
+        "body": {
+          "scrollHeight": 844,
+          "clientHeight": 844,
+          "scrollWidth": 390,
+          "clientWidth": 390
+        },
+        "scrollArea": {
+          "scrollTop": 0,
+          "scrollHeight": 729,
+          "clientHeight": 571,
+          "scrollWidth": 390,
+          "clientWidth": 390
+        },
+        "target": {
+          "x": 8,
+          "y": 231,
+          "width": 374,
+          "height": 80,
+          "right": 382,
+          "bottom": 311
+        },
+        "windowScrollY": 0
+      },
+      "programmaticScroll": {
+        "before": {
+          "areaScrollTop": 0,
+          "docScrollTop": 0,
+          "windowScrollY": 0
+        },
+        "after": {
+          "areaScrollTop": 158,
+          "docScrollTop": 0,
+          "windowScrollY": 0
+        },
+        "areaScrollable": true
+      },
+      "assertion": {
+        "documentVertical": true,
+        "documentHorizontal": true,
+        "bodyVertical": true,
+        "bodyHorizontal": true,
+        "targetWithinViewport": true,
+        "pass": true
+      }
+    },
+    {
+      "file": "axis-c/current-head-afbe1248/viewport/viewport-390-dark-bots.png",
+      "route": "work-navigation:bots",
+      "viewport": "390x844",
+      "theme": "dark",
+      "targetSelector": "[data-testid^=\"work-bot-\"]",
+      "measurement": {
+        "innerWidth": 390,
+        "innerHeight": 844,
+        "doc": {
+          "scrollHeight": 844,
+          "clientHeight": 844,
+          "scrollWidth": 390,
+          "clientWidth": 390,
+          "scrollTop": 0
+        },
+        "body": {
+          "scrollHeight": 844,
+          "clientHeight": 844,
+          "scrollWidth": 390,
+          "clientWidth": 390
+        },
+        "scrollArea": {
+          "scrollTop": 0,
+          "scrollHeight": 762,
+          "clientHeight": 571,
+          "scrollWidth": 390,
+          "clientWidth": 390
+        },
+        "target": {
+          "x": 8,
+          "y": 212,
+          "width": 374,
+          "height": 442,
+          "right": 382,
+          "bottom": 654
+        },
+        "windowScrollY": 0
+      },
+      "programmaticScroll": {
+        "before": {
+          "areaScrollTop": 0,
+          "docScrollTop": 0,
+          "windowScrollY": 0
+        },
+        "after": {
+          "areaScrollTop": 191,
+          "docScrollTop": 0,
+          "windowScrollY": 0
+        },
+        "areaScrollable": true
+      },
+      "assertion": {
+        "documentVertical": true,
+        "documentHorizontal": true,
+        "bodyVertical": true,
+        "bodyHorizontal": true,
+        "targetWithinViewport": true,
+        "pass": true
+      }
+    },
+    {
+      "file": "axis-c/current-head-afbe1248/viewport/viewport-390-dark-projects.png",
+      "route": "work-navigation:projects",
+      "viewport": "390x844",
+      "theme": "dark",
+      "targetSelector": "[data-testid^=\"work-project-\"]",
+      "measurement": {
+        "innerWidth": 390,
+        "innerHeight": 844,
+        "doc": {
+          "scrollHeight": 844,
+          "clientHeight": 844,
+          "scrollWidth": 390,
+          "clientWidth": 390,
+          "scrollTop": 0
+        },
+        "body": {
+          "scrollHeight": 844,
+          "clientHeight": 844,
+          "scrollWidth": 390,
+          "clientWidth": 390
+        },
+        "scrollArea": {
+          "scrollTop": 0,
+          "scrollHeight": 571,
+          "clientHeight": 571,
+          "scrollWidth": 390,
+          "clientWidth": 390
+        },
+        "target": {
+          "x": 8,
+          "y": 212,
+          "width": 374,
+          "height": 398,
+          "right": 382,
+          "bottom": 610
+        },
+        "windowScrollY": 0
+      },
+      "programmaticScroll": {
+        "before": {
+          "areaScrollTop": 0,
+          "docScrollTop": 0,
+          "windowScrollY": 0
+        },
+        "after": {
+          "areaScrollTop": 0,
+          "docScrollTop": 0,
+          "windowScrollY": 0
+        },
+        "areaScrollable": false
+      },
+      "assertion": {
+        "documentVertical": true,
+        "documentHorizontal": true,
+        "bodyVertical": true,
+        "bodyHorizontal": true,
+        "targetWithinViewport": true,
+        "pass": true
+      }
+    },
+    {
+      "file": "axis-c/current-head-afbe1248/viewport/viewport-390-dark-sessions.png",
+      "route": "work-navigation:sessions",
+      "viewport": "390x844",
+      "theme": "dark",
+      "targetSelector": "[data-testid^=\"session-row-\"]:not([data-testid*=\"-rail-\"]):not([data-testid*=\"-menu-\"])",
+      "measurement": {
+        "innerWidth": 390,
+        "innerHeight": 844,
+        "doc": {
+          "scrollHeight": 844,
+          "clientHeight": 844,
+          "scrollWidth": 390,
+          "clientWidth": 390,
+          "scrollTop": 0
+        },
+        "body": {
+          "scrollHeight": 844,
+          "clientHeight": 844,
+          "scrollWidth": 390,
+          "clientWidth": 390
+        },
+        "scrollArea": {
+          "scrollTop": 0,
+          "scrollHeight": 729,
+          "clientHeight": 571,
+          "scrollWidth": 390,
+          "clientWidth": 390
+        },
+        "target": {
+          "x": 8,
+          "y": 231,
+          "width": 374,
+          "height": 80,
+          "right": 382,
+          "bottom": 311
+        },
+        "windowScrollY": 0
+      },
+      "programmaticScroll": {
+        "before": {
+          "areaScrollTop": 0,
+          "docScrollTop": 0,
+          "windowScrollY": 0
+        },
+        "after": {
+          "areaScrollTop": 158,
+          "docScrollTop": 0,
+          "windowScrollY": 0
+        },
+        "areaScrollable": true
+      },
+      "assertion": {
+        "documentVertical": true,
+        "documentHorizontal": true,
+        "bodyVertical": true,
+        "bodyHorizontal": true,
+        "targetWithinViewport": true,
+        "pass": true
+      }
+    },
+    {
+      "file": "axis-c/current-head-afbe1248/viewport/viewport-768-light-bots.png",
+      "route": "work-navigation:bots",
+      "viewport": "768x1024",
+      "theme": "light",
+      "targetSelector": "[data-testid^=\"work-bot-\"]",
+      "measurement": {
+        "innerWidth": 768,
+        "innerHeight": 1024,
+        "doc": {
+          "scrollHeight": 1024,
+          "clientHeight": 1024,
+          "scrollWidth": 768,
+          "clientWidth": 768,
+          "scrollTop": 0
+        },
+        "body": {
+          "scrollHeight": 1024,
+          "clientHeight": 1024,
+          "scrollWidth": 768,
+          "clientWidth": 768
+        },
+        "scrollArea": {
+          "scrollTop": 0,
+          "scrollHeight": 838,
+          "clientHeight": 838,
+          "scrollWidth": 295,
+          "clientWidth": 295
+        },
+        "target": {
+          "x": 88,
+          "y": 194,
+          "width": 279,
+          "height": 431,
+          "right": 367,
+          "bottom": 625
+        },
+        "windowScrollY": 0
+      },
+      "programmaticScroll": {
+        "before": {
+          "areaScrollTop": 0,
+          "docScrollTop": 0,
+          "windowScrollY": 0
+        },
+        "after": {
+          "areaScrollTop": 0,
+          "docScrollTop": 0,
+          "windowScrollY": 0
+        },
+        "areaScrollable": false
+      },
+      "assertion": {
+        "documentVertical": true,
+        "documentHorizontal": true,
+        "bodyVertical": true,
+        "bodyHorizontal": true,
+        "targetWithinViewport": true,
+        "pass": true
+      }
+    },
+    {
+      "file": "axis-c/current-head-afbe1248/viewport/viewport-768-light-projects.png",
+      "route": "work-navigation:projects",
+      "viewport": "768x1024",
+      "theme": "light",
+      "targetSelector": "[data-testid^=\"work-project-\"]",
+      "measurement": {
+        "innerWidth": 768,
+        "innerHeight": 1024,
+        "doc": {
+          "scrollHeight": 1024,
+          "clientHeight": 1024,
+          "scrollWidth": 768,
+          "clientWidth": 768,
+          "scrollTop": 0
+        },
+        "body": {
+          "scrollHeight": 1024,
+          "clientHeight": 1024,
+          "scrollWidth": 768,
+          "clientWidth": 768
+        },
+        "scrollArea": {
+          "scrollTop": 0,
+          "scrollHeight": 838,
+          "clientHeight": 838,
+          "scrollWidth": 295,
+          "clientWidth": 295
+        },
+        "target": {
+          "x": 88,
+          "y": 194,
+          "width": 279,
+          "height": 398,
+          "right": 367,
+          "bottom": 592
+        },
+        "windowScrollY": 0
+      },
+      "programmaticScroll": {
+        "before": {
+          "areaScrollTop": 0,
+          "docScrollTop": 0,
+          "windowScrollY": 0
+        },
+        "after": {
+          "areaScrollTop": 0,
+          "docScrollTop": 0,
+          "windowScrollY": 0
+        },
+        "areaScrollable": false
+      },
+      "assertion": {
+        "documentVertical": true,
+        "documentHorizontal": true,
+        "bodyVertical": true,
+        "bodyHorizontal": true,
+        "targetWithinViewport": true,
+        "pass": true
+      }
+    },
+    {
+      "file": "axis-c/current-head-afbe1248/viewport/viewport-768-light-sessions.png",
+      "route": "work-navigation:sessions",
+      "viewport": "768x1024",
+      "theme": "light",
+      "targetSelector": "[data-testid^=\"session-row-\"]:not([data-testid*=\"-rail-\"]):not([data-testid*=\"-menu-\"])",
+      "measurement": {
+        "innerWidth": 768,
+        "innerHeight": 1024,
+        "doc": {
+          "scrollHeight": 1024,
+          "clientHeight": 1024,
+          "scrollWidth": 768,
+          "clientWidth": 768,
+          "scrollTop": 0
+        },
+        "body": {
+          "scrollHeight": 1024,
+          "clientHeight": 1024,
+          "scrollWidth": 768,
+          "clientWidth": 768
+        },
+        "scrollArea": {
+          "scrollTop": 0,
+          "scrollHeight": 838,
+          "clientHeight": 838,
+          "scrollWidth": 295,
+          "clientWidth": 295
+        },
+        "target": {
+          "x": 88,
+          "y": 213,
+          "width": 279,
+          "height": 80,
+          "right": 367,
+          "bottom": 293
+        },
+        "windowScrollY": 0
+      },
+      "programmaticScroll": {
+        "before": {
+          "areaScrollTop": 0,
+          "docScrollTop": 0,
+          "windowScrollY": 0
+        },
+        "after": {
+          "areaScrollTop": 0,
+          "docScrollTop": 0,
+          "windowScrollY": 0
+        },
+        "areaScrollable": false
+      },
+      "assertion": {
+        "documentVertical": true,
+        "documentHorizontal": true,
+        "bodyVertical": true,
+        "bodyHorizontal": true,
+        "targetWithinViewport": true,
+        "pass": true
+      }
+    },
+    {
+      "file": "axis-c/current-head-afbe1248/viewport/viewport-768-dark-bots.png",
+      "route": "work-navigation:bots",
+      "viewport": "768x1024",
+      "theme": "dark",
+      "targetSelector": "[data-testid^=\"work-bot-\"]",
+      "measurement": {
+        "innerWidth": 768,
+        "innerHeight": 1024,
+        "doc": {
+          "scrollHeight": 1024,
+          "clientHeight": 1024,
+          "scrollWidth": 768,
+          "clientWidth": 768,
+          "scrollTop": 0
+        },
+        "body": {
+          "scrollHeight": 1024,
+          "clientHeight": 1024,
+          "scrollWidth": 768,
+          "clientWidth": 768
+        },
+        "scrollArea": {
+          "scrollTop": 0,
+          "scrollHeight": 838,
+          "clientHeight": 838,
+          "scrollWidth": 295,
+          "clientWidth": 295
+        },
+        "target": {
+          "x": 88,
+          "y": 194,
+          "width": 279,
+          "height": 431,
+          "right": 367,
+          "bottom": 625
+        },
+        "windowScrollY": 0
+      },
+      "programmaticScroll": {
+        "before": {
+          "areaScrollTop": 0,
+          "docScrollTop": 0,
+          "windowScrollY": 0
+        },
+        "after": {
+          "areaScrollTop": 0,
+          "docScrollTop": 0,
+          "windowScrollY": 0
+        },
+        "areaScrollable": false
+      },
+      "assertion": {
+        "documentVertical": true,
+        "documentHorizontal": true,
+        "bodyVertical": true,
+        "bodyHorizontal": true,
+        "targetWithinViewport": true,
+        "pass": true
+      }
+    },
+    {
+      "file": "axis-c/current-head-afbe1248/viewport/viewport-768-dark-projects.png",
+      "route": "work-navigation:projects",
+      "viewport": "768x1024",
+      "theme": "dark",
+      "targetSelector": "[data-testid^=\"work-project-\"]",
+      "measurement": {
+        "innerWidth": 768,
+        "innerHeight": 1024,
+        "doc": {
+          "scrollHeight": 1024,
+          "clientHeight": 1024,
+          "scrollWidth": 768,
+          "clientWidth": 768,
+          "scrollTop": 0
+        },
+        "body": {
+          "scrollHeight": 1024,
+          "clientHeight": 1024,
+          "scrollWidth": 768,
+          "clientWidth": 768
+        },
+        "scrollArea": {
+          "scrollTop": 0,
+          "scrollHeight": 838,
+          "clientHeight": 838,
+          "scrollWidth": 295,
+          "clientWidth": 295
+        },
+        "target": {
+          "x": 88,
+          "y": 194,
+          "width": 279,
+          "height": 398,
+          "right": 367,
+          "bottom": 592
+        },
+        "windowScrollY": 0
+      },
+      "programmaticScroll": {
+        "before": {
+          "areaScrollTop": 0,
+          "docScrollTop": 0,
+          "windowScrollY": 0
+        },
+        "after": {
+          "areaScrollTop": 0,
+          "docScrollTop": 0,
+          "windowScrollY": 0
+        },
+        "areaScrollable": false
+      },
+      "assertion": {
+        "documentVertical": true,
+        "documentHorizontal": true,
+        "bodyVertical": true,
+        "bodyHorizontal": true,
+        "targetWithinViewport": true,
+        "pass": true
+      }
+    },
+    {
+      "file": "axis-c/current-head-afbe1248/viewport/viewport-768-dark-sessions.png",
+      "route": "work-navigation:sessions",
+      "viewport": "768x1024",
+      "theme": "dark",
+      "targetSelector": "[data-testid^=\"session-row-\"]:not([data-testid*=\"-rail-\"]):not([data-testid*=\"-menu-\"])",
+      "measurement": {
+        "innerWidth": 768,
+        "innerHeight": 1024,
+        "doc": {
+          "scrollHeight": 1024,
+          "clientHeight": 1024,
+          "scrollWidth": 768,
+          "clientWidth": 768,
+          "scrollTop": 0
+        },
+        "body": {
+          "scrollHeight": 1024,
+          "clientHeight": 1024,
+          "scrollWidth": 768,
+          "clientWidth": 768
+        },
+        "scrollArea": {
+          "scrollTop": 0,
+          "scrollHeight": 838,
+          "clientHeight": 838,
+          "scrollWidth": 295,
+          "clientWidth": 295
+        },
+        "target": {
+          "x": 88,
+          "y": 213,
+          "width": 279,
+          "height": 80,
+          "right": 367,
+          "bottom": 293
+        },
+        "windowScrollY": 0
+      },
+      "programmaticScroll": {
+        "before": {
+          "areaScrollTop": 0,
+          "docScrollTop": 0,
+          "windowScrollY": 0
+        },
+        "after": {
+          "areaScrollTop": 0,
+          "docScrollTop": 0,
+          "windowScrollY": 0
+        },
+        "areaScrollable": false
+      },
+      "assertion": {
+        "documentVertical": true,
+        "documentHorizontal": true,
+        "bodyVertical": true,
+        "bodyHorizontal": true,
+        "targetWithinViewport": true,
+        "pass": true
+      }
+    },
+    {
+      "file": "axis-c/current-head-afbe1248/viewport/viewport-1440-light-bots.png",
+      "route": "work-navigation:bots",
+      "viewport": "1440x900",
+      "theme": "light",
+      "targetSelector": "[data-testid^=\"work-bot-\"]",
+      "measurement": {
+        "innerWidth": 1440,
+        "innerHeight": 900,
+        "doc": {
+          "scrollHeight": 900,
+          "clientHeight": 900,
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "scrollTop": 0
+        },
+        "body": {
+          "scrollHeight": 900,
+          "clientHeight": 900,
+          "scrollWidth": 1440,
+          "clientWidth": 1440
+        },
+        "scrollArea": {
+          "scrollTop": 0,
+          "scrollHeight": 729,
+          "clientHeight": 714,
+          "scrollWidth": 295,
+          "clientWidth": 295
+        },
+        "target": {
+          "x": 88,
+          "y": 194,
+          "width": 279,
+          "height": 431,
+          "right": 367,
+          "bottom": 625
+        },
+        "windowScrollY": 0
+      },
+      "programmaticScroll": {
+        "before": {
+          "areaScrollTop": 0,
+          "docScrollTop": 0,
+          "windowScrollY": 0
+        },
+        "after": {
+          "areaScrollTop": 15,
+          "docScrollTop": 0,
+          "windowScrollY": 0
+        },
+        "areaScrollable": true
+      },
+      "assertion": {
+        "documentVertical": true,
+        "documentHorizontal": true,
+        "bodyVertical": true,
+        "bodyHorizontal": true,
+        "targetWithinViewport": true,
+        "pass": true
+      }
+    },
+    {
+      "file": "axis-c/current-head-afbe1248/viewport/viewport-1440-light-projects.png",
+      "route": "work-navigation:projects",
+      "viewport": "1440x900",
+      "theme": "light",
+      "targetSelector": "[data-testid^=\"work-project-\"]",
+      "measurement": {
+        "innerWidth": 1440,
+        "innerHeight": 900,
+        "doc": {
+          "scrollHeight": 900,
+          "clientHeight": 900,
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "scrollTop": 0
+        },
+        "body": {
+          "scrollHeight": 900,
+          "clientHeight": 900,
+          "scrollWidth": 1440,
+          "clientWidth": 1440
+        },
+        "scrollArea": {
+          "scrollTop": 0,
+          "scrollHeight": 714,
+          "clientHeight": 714,
+          "scrollWidth": 295,
+          "clientWidth": 295
+        },
+        "target": {
+          "x": 88,
+          "y": 194,
+          "width": 279,
+          "height": 398,
+          "right": 367,
+          "bottom": 592
+        },
+        "windowScrollY": 0
+      },
+      "programmaticScroll": {
+        "before": {
+          "areaScrollTop": 0,
+          "docScrollTop": 0,
+          "windowScrollY": 0
+        },
+        "after": {
+          "areaScrollTop": 0,
+          "docScrollTop": 0,
+          "windowScrollY": 0
+        },
+        "areaScrollable": false
+      },
+      "assertion": {
+        "documentVertical": true,
+        "documentHorizontal": true,
+        "bodyVertical": true,
+        "bodyHorizontal": true,
+        "targetWithinViewport": true,
+        "pass": true
+      }
+    },
+    {
+      "file": "axis-c/current-head-afbe1248/viewport/viewport-1440-light-sessions.png",
+      "route": "work-navigation:sessions",
+      "viewport": "1440x900",
+      "theme": "light",
+      "targetSelector": "[data-testid^=\"session-row-\"]:not([data-testid*=\"-rail-\"]):not([data-testid*=\"-menu-\"])",
+      "measurement": {
+        "innerWidth": 1440,
+        "innerHeight": 900,
+        "doc": {
+          "scrollHeight": 900,
+          "clientHeight": 900,
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "scrollTop": 0
+        },
+        "body": {
+          "scrollHeight": 900,
+          "clientHeight": 900,
+          "scrollWidth": 1440,
+          "clientWidth": 1440
+        },
+        "scrollArea": {
+          "scrollTop": 0,
+          "scrollHeight": 729,
+          "clientHeight": 714,
+          "scrollWidth": 295,
+          "clientWidth": 295
+        },
+        "target": {
+          "x": 88,
+          "y": 213,
+          "width": 279,
+          "height": 80,
+          "right": 367,
+          "bottom": 293
+        },
+        "windowScrollY": 0
+      },
+      "programmaticScroll": {
+        "before": {
+          "areaScrollTop": 0,
+          "docScrollTop": 0,
+          "windowScrollY": 0
+        },
+        "after": {
+          "areaScrollTop": 15,
+          "docScrollTop": 0,
+          "windowScrollY": 0
+        },
+        "areaScrollable": true
+      },
+      "assertion": {
+        "documentVertical": true,
+        "documentHorizontal": true,
+        "bodyVertical": true,
+        "bodyHorizontal": true,
+        "targetWithinViewport": true,
+        "pass": true
+      }
+    },
+    {
+      "file": "axis-c/current-head-afbe1248/viewport/viewport-1440-dark-bots.png",
+      "route": "work-navigation:bots",
+      "viewport": "1440x900",
+      "theme": "dark",
+      "targetSelector": "[data-testid^=\"work-bot-\"]",
+      "measurement": {
+        "innerWidth": 1440,
+        "innerHeight": 900,
+        "doc": {
+          "scrollHeight": 900,
+          "clientHeight": 900,
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "scrollTop": 0
+        },
+        "body": {
+          "scrollHeight": 900,
+          "clientHeight": 900,
+          "scrollWidth": 1440,
+          "clientWidth": 1440
+        },
+        "scrollArea": {
+          "scrollTop": 0,
+          "scrollHeight": 729,
+          "clientHeight": 714,
+          "scrollWidth": 295,
+          "clientWidth": 295
+        },
+        "target": {
+          "x": 88,
+          "y": 194,
+          "width": 279,
+          "height": 431,
+          "right": 367,
+          "bottom": 625
+        },
+        "windowScrollY": 0
+      },
+      "programmaticScroll": {
+        "before": {
+          "areaScrollTop": 0,
+          "docScrollTop": 0,
+          "windowScrollY": 0
+        },
+        "after": {
+          "areaScrollTop": 15,
+          "docScrollTop": 0,
+          "windowScrollY": 0
+        },
+        "areaScrollable": true
+      },
+      "assertion": {
+        "documentVertical": true,
+        "documentHorizontal": true,
+        "bodyVertical": true,
+        "bodyHorizontal": true,
+        "targetWithinViewport": true,
+        "pass": true
+      }
+    },
+    {
+      "file": "axis-c/current-head-afbe1248/viewport/viewport-1440-dark-projects.png",
+      "route": "work-navigation:projects",
+      "viewport": "1440x900",
+      "theme": "dark",
+      "targetSelector": "[data-testid^=\"work-project-\"]",
+      "measurement": {
+        "innerWidth": 1440,
+        "innerHeight": 900,
+        "doc": {
+          "scrollHeight": 900,
+          "clientHeight": 900,
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "scrollTop": 0
+        },
+        "body": {
+          "scrollHeight": 900,
+          "clientHeight": 900,
+          "scrollWidth": 1440,
+          "clientWidth": 1440
+        },
+        "scrollArea": {
+          "scrollTop": 0,
+          "scrollHeight": 714,
+          "clientHeight": 714,
+          "scrollWidth": 295,
+          "clientWidth": 295
+        },
+        "target": {
+          "x": 88,
+          "y": 194,
+          "width": 279,
+          "height": 398,
+          "right": 367,
+          "bottom": 592
+        },
+        "windowScrollY": 0
+      },
+      "programmaticScroll": {
+        "before": {
+          "areaScrollTop": 0,
+          "docScrollTop": 0,
+          "windowScrollY": 0
+        },
+        "after": {
+          "areaScrollTop": 0,
+          "docScrollTop": 0,
+          "windowScrollY": 0
+        },
+        "areaScrollable": false
+      },
+      "assertion": {
+        "documentVertical": true,
+        "documentHorizontal": true,
+        "bodyVertical": true,
+        "bodyHorizontal": true,
+        "targetWithinViewport": true,
+        "pass": true
+      }
+    },
+    {
+      "file": "axis-c/current-head-afbe1248/viewport/viewport-1440-dark-sessions.png",
+      "route": "work-navigation:sessions",
+      "viewport": "1440x900",
+      "theme": "dark",
+      "targetSelector": "[data-testid^=\"session-row-\"]:not([data-testid*=\"-rail-\"]):not([data-testid*=\"-menu-\"])",
+      "measurement": {
+        "innerWidth": 1440,
+        "innerHeight": 900,
+        "doc": {
+          "scrollHeight": 900,
+          "clientHeight": 900,
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "scrollTop": 0
+        },
+        "body": {
+          "scrollHeight": 900,
+          "clientHeight": 900,
+          "scrollWidth": 1440,
+          "clientWidth": 1440
+        },
+        "scrollArea": {
+          "scrollTop": 0,
+          "scrollHeight": 729,
+          "clientHeight": 714,
+          "scrollWidth": 295,
+          "clientWidth": 295
+        },
+        "target": {
+          "x": 88,
+          "y": 213,
+          "width": 279,
+          "height": 80,
+          "right": 367,
+          "bottom": 293
+        },
+        "windowScrollY": 0
+      },
+      "programmaticScroll": {
+        "before": {
+          "areaScrollTop": 0,
+          "docScrollTop": 0,
+          "windowScrollY": 0
+        },
+        "after": {
+          "areaScrollTop": 15,
+          "docScrollTop": 0,
+          "windowScrollY": 0
+        },
+        "areaScrollable": true
+      },
+      "assertion": {
+        "documentVertical": true,
+        "documentHorizontal": true,
+        "bodyVertical": true,
+        "bodyHorizontal": true,
+        "targetWithinViewport": true,
+        "pass": true
+      }
+    },
+    {
+      "file": "axis-c/current-head-afbe1248/viewport/viewport-390-light-project-create.png",
+      "route": "work-navigation:project-create sheet",
+      "viewport": "390x844",
+      "theme": "light",
+      "targetSelector": "[data-testid=\"project-create-sheet-panel\"]",
+      "measurement": {
+        "innerWidth": 390,
+        "innerHeight": 844,
+        "doc": {
+          "scrollHeight": 844,
+          "clientHeight": 844,
+          "scrollWidth": 390,
+          "clientWidth": 390,
+          "scrollTop": 0
+        },
+        "body": {
+          "scrollHeight": 844,
+          "clientHeight": 844,
+          "scrollWidth": 390,
+          "clientWidth": 390
+        },
+        "scrollArea": {
+          "scrollTop": 0,
+          "scrollHeight": 762,
+          "clientHeight": 571,
+          "scrollWidth": 390,
+          "clientWidth": 390
+        },
+        "target": {
+          "x": 48,
+          "y": 17,
+          "width": 325,
+          "height": 810,
+          "right": 373,
+          "bottom": 827
+        },
+        "windowScrollY": 0
+      },
+      "programmaticScroll": {
+        "before": {
+          "areaScrollTop": 0,
+          "docScrollTop": 0,
+          "windowScrollY": 0
+        },
+        "after": {
+          "areaScrollTop": 191,
+          "docScrollTop": 0,
+          "windowScrollY": 0
+        },
+        "areaScrollable": true
+      },
+      "assertion": {
+        "documentVertical": true,
+        "documentHorizontal": true,
+        "bodyVertical": true,
+        "bodyHorizontal": true,
+        "targetWithinViewport": true,
+        "pass": true
+      }
+    },
+    {
+      "file": "axis-c/current-head-afbe1248/viewport/viewport-390-dark-project-create.png",
+      "route": "work-navigation:project-create sheet",
+      "viewport": "390x844",
+      "theme": "dark",
+      "targetSelector": "[data-testid=\"project-create-sheet-panel\"]",
+      "measurement": {
+        "innerWidth": 390,
+        "innerHeight": 844,
+        "doc": {
+          "scrollHeight": 844,
+          "clientHeight": 844,
+          "scrollWidth": 390,
+          "clientWidth": 390,
+          "scrollTop": 0
+        },
+        "body": {
+          "scrollHeight": 844,
+          "clientHeight": 844,
+          "scrollWidth": 390,
+          "clientWidth": 390
+        },
+        "scrollArea": {
+          "scrollTop": 0,
+          "scrollHeight": 762,
+          "clientHeight": 571,
+          "scrollWidth": 390,
+          "clientWidth": 390
+        },
+        "target": {
+          "x": 48,
+          "y": 17,
+          "width": 325,
+          "height": 810,
+          "right": 373,
+          "bottom": 827
+        },
+        "windowScrollY": 0
+      },
+      "programmaticScroll": {
+        "before": {
+          "areaScrollTop": 0,
+          "docScrollTop": 0,
+          "windowScrollY": 0
+        },
+        "after": {
+          "areaScrollTop": 191,
+          "docScrollTop": 0,
+          "windowScrollY": 0
+        },
+        "areaScrollable": true
+      },
+      "assertion": {
+        "documentVertical": true,
+        "documentHorizontal": true,
+        "bodyVertical": true,
+        "bodyHorizontal": true,
+        "targetWithinViewport": true,
+        "pass": true
+      }
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+ok  	github.com/jixoai/keel/internal/mcp	5.383s
+ok  	github.com/jixoai/keel/internal/mcphost	1.886s
+ok  	github.com/jixoai/keel/internal/agentext	16.704s
+ok  	github.com/jixoai/keel/internal/servicehost	7.724s
+EXIT:0

@@ -1,0 +1,59 @@
+keel-board-sync-v2 verification (P2 closeout)
+date: 2026-11-28
+board repo: github.com/jixoai/keel-board
+  v0.1.1 commit 70b503f (unchanged)
+  v0.1.2 commit 006a43b (read-only sync/automation health; unchanged, not retagged)
+  v0.1.3 commit 80bff1b (storage boundary; unchanged, not retagged)
+  v0.1.4 commit 3d6115b (assembly capability gate + discovered boundary proof; pushed)
+  delivery branch: feat/storage-dialect-v0.1.3 (pushed)
+keel worktree: .worktrees/keel-board-unified
+  branch: task/keel-board-unified
+  dependency: github.com/jixoai/keel-board v0.1.4
+  tested keel commit: d8d74497 (P2 fix commit; this evidence note is the follow-up commit)
+
+BOARD
+  go build ./...                                      exit 0
+  go vet ./...                                        exit 0
+  KEEL_BOARD_TEST_DSN=... go test -count=1 ./...      exit 0 (all packages ok)
+  KEEL_BOARD_TEST_DSN=... go test -race -count=1 ./... exit 0 (all packages ok)
+  KEEL_BOARD_TEST_DSN=... go test ./conformance ./pgadapter/...
+                                                      ok (TestStorageMemory, TestStoragePostgres,
+                                                      two-handle cross-process lease, TestStorageBoundary)
+  go list -deps (dynamic module packages) | grep pgx  no output outside pgadapter/cmd/scripts
+  gofmt -l .                                          no output
+
+KEEL
+  go build ./...                                      exit 0
+  KEEL_TEST_DSN=... go test -count=1 -p 1 ./internal/boardintegration ./cmd/keel
+                                                      ok both
+  nsh check (web)                                     exit 0
+  nsh test src/data/board.test.ts                     24 tests, 24 passed
+  nsh test src/data/board-sse.test.ts                 3 tests, 3 passed
+  nsh test --target tui src/screens/board/board.tui.test.tsx
+                                                      13 tests, 13 passed
+  web capture (nsh test --target web board-phase2-capture.test.tsx)
+                                                      6 tests, 6 passed; 55 screenshots;
+                                                      evidence/ui-gates-20261128T131744Z
+
+P2 CLOSEOUT
+  see evidence/p2-closeout.md for the six review items and depth.dead
+
+NOT RUN (deferred to main integration)
+  full TUI suite (538 cases)
+  full E2E HTML report
+  independent adversarial review A/B/C
+  openspec archive / v0.6.0 release
+
+FINAL INTEGRATION (2026-11-29, task/keel-unified-integration)
+  independent review: PASS, P0/P1=0; P2 closeout in p2-closeout.md
+  KEEL_TEST_DSN=... scripts/board-phase2-gates.sh                  GATE PASS
+    full TUI                                                        540/540, exit 0, exclusive
+    UI evidence                                                     56 screenshots, matrix 26/26
+    file coverage                                                   588/588 covered, UNCOVERED=0
+    go test -p 1 ./... (real PostgreSQL)                            exit 0, 4m58s
+    openspec validate keel-board-sync-v2 --strict                   exit 0
+  evidence/phase-2-gates.md
+  evidence/phase-2-gates-20261128T155423Z/
+  evidence/ui-gates-20261128T155429Z/
+  remote CI: https://github.com/jixoai/keel/actions/runs/46161849322 (success)
+  conformance: https://github.com/jixoai/keel/actions/runs/46161858886 (success)

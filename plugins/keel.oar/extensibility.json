@@ -1,0 +1,71 @@
+{
+  "schema": "keel.plugin-extensibility/1",
+  "plugin": "keel.oar",
+  "version": "1.0.0",
+  "summary": "External-runtime adapter for Codex (first), with a durable out-of-band record stream and a stable renderer projection. The adapter is an agent backend; the UI slot renders the projection and the host task graph consumes the records.",
+  "slots": [],
+  "contributes": [],
+  "configuration": [
+    {
+      "key": "KEEL_OAR_RUNTIME",
+      "type": "string",
+      "required": true,
+      "description": "External runtime adapter: codex for the live Codex CLI, fake for the deterministic simulated journal."
+    },
+    {
+      "key": "KEEL_OAR_JOURNAL_DIR",
+      "type": "string",
+      "required": false,
+      "description": "Durable OAR journal directory; defaults to the host-provided plugin data directory."
+    },
+    {
+      "key": "KEEL_OAR_WORKDIR",
+      "type": "string",
+      "required": false,
+      "description": "Default working directory passed to the external runtime."
+    },
+    {
+      "key": "KEEL_OAR_CODEX_PATH",
+      "type": "string",
+      "required": false,
+      "description": "Codex executable path; defaults to codex on PATH. A missing executable is a typed runtime_unavailable preflight failure."
+    },
+    {
+      "key": "KEEL_OAR_MODEL",
+      "type": "string",
+      "required": false,
+      "description": "Optional model override passed to the Codex runtime; empty uses the runtime default."
+    }
+  ],
+  "hooks": [],
+  "providers": [],
+  "examples": [
+    {
+      "title": "Run one Codex turn",
+      "description": "Start the OAR sidecar with the codex runtime and send a task; records carry sessionId/taskId attribution out of band.",
+      "snippet": "{\"runtime\":\"codex\",\"prompt\":\"Reply with exactly OAR-OK\"}"
+    },
+    {
+      "title": "Replay a deterministic journal",
+      "description": "Use the fake runtime to exercise call/result folding and the renderer projection without a live model.",
+      "snippet": "oar-view -journal <dir> -projection"
+    }
+  ],
+  "limits": [
+    {
+      "name": "record_sequence",
+      "value": "monotonic",
+      "description": "Every record carries a monotonic seq and an agentPath; the journal never reorders a published record."
+    },
+    {
+      "name": "process_group_cleanup",
+      "value": "5s",
+      "description": "Sidecar and external runtime process groups are terminated and reaped after exit, crash or cancellation."
+    },
+    {
+      "name": "live_model_preflight",
+      "value": "typed",
+      "description": "A simulated or unavailable runtime is refused before a live model turn; it is never silently treated as a real model."
+    }
+  ]
+}

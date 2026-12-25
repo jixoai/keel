@@ -1,0 +1,5 @@
+started agent agent_ref_solo (Ref Agent)
+  sessionId: fcb7d56d-8d18-4f83-bb85-19d9eb69c464
+  runId:     c23306af-729d-417d-9c90-43f9b75a4141
+  requestId: keel-start-5cde372a-a3b2-4a57-85e3-4ce47d7a4287
+  status:    committed

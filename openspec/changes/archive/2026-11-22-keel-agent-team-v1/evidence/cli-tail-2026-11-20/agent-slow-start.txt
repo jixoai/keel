@@ -1,0 +1,5 @@
+started agent agent_cli_probe (CLI Probe)
+  sessionId: e4ca38e8-c237-4768-8a14-bf136d33c138
+  runId:     1481c093-172f-485e-89b1-eecdbd26f890
+  requestId: keel-start-5c2c1874-fd88-48c4-93e9-aafcd22f4ecf
+  status:    committed

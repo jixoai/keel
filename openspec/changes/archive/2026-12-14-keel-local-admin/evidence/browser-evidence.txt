@@ -1,0 +1,19 @@
+Browser evidence for keel-local-admin (2026-12-11, local time).
+Build: scripts/package-web.sh -> web/dist/web/keel/Keel, exit=0, 14.6 MB
+(wasm-bindgen 0.2.129; package step 13.5s). This is a fresh build of this
+branch, not the pre-change dist.
+Server: /tmp/keel-local-admin-bin start --no-open --addr 127.0.0.1:13698,
+KEEL_HOME=/tmp/keel-local-admin-evidence-home, auth=local-only, web_ready=true.
+Driver: playwright-core 1.58.2 + Google Chrome (headless, 1440x900 @2x).
+Screenshots: first-screen-local-mode.png, settings-local-admin-switch.png,
+login-gate-after-local-logout.png, login-gate-after-reload.png.
+The reload assertion counts POST /v1/auth/local-session requests: 0 added.
+
+first screen: loginGateVisible=false localSessionPosts=1
+settings account card: 当前账号 本机模式：当前以本机管理员身份使用 Keel，不需要密码。退出或切换账号后刷新不会自动恢复本机管理员，可在登录门显式继续。 本机管理员 本机超级管理员 本机部署 @local-admin 实时 本机会话（无需密码） · 租户 本部署 退出 / 切换账号
+settings local-mode badge: 本机部署
+gate after logout: loginGateVisible=true localButtonVisible=true localSessionPosts=1
+gate after logout text: 进入 Keel（本机模式） 这台机器是本机模式：以本机管理员进入不需要密码；也可以输入账 号密码切换账号。 已安全退出登录。 本机管理员（无需密码） 以本机管理员继续 用户名 密码 密码区分大小写；账号不存在和密码错误不会分别提示。 进入
+after reload: loginGateVisible=true localButtonVisible=true localSessionPostsAdded=0
+explicit re-entry: loginGateVisible=false localSessionPosts=2
+page errors: none

@@ -1,0 +1,690 @@
+[
+  {
+    "locale": "en",
+    "width": 1440,
+    "screen": "queue",
+    "boxes": {
+      "board-new-task": {
+        "x": 1118,
+        "y": 82,
+        "width": 98,
+        "height": 34
+      },
+      "board-shortcuts": {
+        "x": 1222,
+        "y": 85,
+        "width": 99,
+        "height": 28
+      },
+      "board-view-queue": {
+        "x": 329,
+        "y": 147,
+        "width": 80,
+        "height": 38
+      },
+      "board-view-sync": {
+        "x": 413,
+        "y": 147,
+        "width": 67,
+        "height": 38
+      },
+      "board-state-tab-open": {
+        "x": 329,
+        "y": 241,
+        "width": 52,
+        "height": 38
+      },
+      "board-state-tab-all": {
+        "x": 948,
+        "y": 241,
+        "width": 33,
+        "height": 38
+      },
+      "board-filter-channel": {
+        "x": 329,
+        "y": 292,
+        "width": 234,
+        "height": 34
+      },
+      "board-filter-archive": {
+        "x": 1235,
+        "y": 292,
+        "width": 86,
+        "height": 34
+      }
+    }
+  },
+  {
+    "locale": "en",
+    "width": 1440,
+    "screen": "new-task",
+    "boxes": {
+      "board-new-task": {
+        "x": 1118,
+        "y": 82,
+        "width": 98,
+        "height": 34
+      },
+      "board-shortcuts": {
+        "x": 1222,
+        "y": 85,
+        "width": 99,
+        "height": 28
+      },
+      "board-view-queue": {
+        "x": 329,
+        "y": 147,
+        "width": 80,
+        "height": 38
+      },
+      "board-view-sync": {
+        "x": 413,
+        "y": 147,
+        "width": 67,
+        "height": 38
+      },
+      "board-state-tab-open": {
+        "x": 329,
+        "y": 241,
+        "width": 52,
+        "height": 38
+      },
+      "board-state-tab-all": {
+        "x": 948,
+        "y": 241,
+        "width": 33,
+        "height": 38
+      },
+      "board-filter-channel": {
+        "x": 329,
+        "y": 292,
+        "width": 234,
+        "height": 34
+      },
+      "board-filter-archive": {
+        "x": 1235,
+        "y": 292,
+        "width": 86,
+        "height": 34
+      },
+      "board-new-task-channel": {
+        "x": 1077,
+        "y": 100,
+        "width": 346,
+        "height": 34
+      },
+      "board-new-task-label-key": {
+        "x": 1077,
+        "y": 273,
+        "width": 170,
+        "height": 34
+      },
+      "board-new-task-submit": {
+        "x": 1329,
+        "y": 849,
+        "width": 94,
+        "height": 34
+      }
+    }
+  },
+  {
+    "locale": "en",
+    "width": 1440,
+    "screen": "sync",
+    "boxes": {
+      "board-shortcuts": {
+        "x": 1222,
+        "y": 85,
+        "width": 99,
+        "height": 28
+      },
+      "board-view-queue": {
+        "x": 329,
+        "y": 147,
+        "width": 78,
+        "height": 38
+      },
+      "board-view-sync": {
+        "x": 411,
+        "y": 147,
+        "width": 69,
+        "height": 38
+      }
+    }
+  },
+  {
+    "locale": "en",
+    "width": 1440,
+    "screen": "automation",
+    "boxes": {
+      "board-shortcuts": {
+        "x": 1222,
+        "y": 85,
+        "width": 99,
+        "height": 28
+      },
+      "board-view-queue": {
+        "x": 329,
+        "y": 147,
+        "width": 78,
+        "height": 38
+      },
+      "board-view-sync": {
+        "x": 411,
+        "y": 147,
+        "width": 67,
+        "height": 38
+      }
+    }
+  },
+  {
+    "locale": "en",
+    "width": 390,
+    "screen": "queue",
+    "boxes": {
+      "board-new-task": {
+        "x": 244,
+        "y": 81,
+        "width": 98,
+        "height": 44
+      },
+      "board-shortcuts": {
+        "x": 348,
+        "y": 81,
+        "width": 30,
+        "height": 44
+      },
+      "board-view-queue": {
+        "x": 12,
+        "y": 173,
+        "width": 80,
+        "height": 44
+      },
+      "board-view-sync": {
+        "x": 96,
+        "y": 173,
+        "width": 67,
+        "height": 44
+      },
+      "board-state-tab-open": {
+        "x": 12,
+        "y": 305,
+        "width": 52,
+        "height": 44
+      },
+      "board-state-tab-all": {
+        "x": 12,
+        "y": 397,
+        "width": 33,
+        "height": 44
+      },
+      "board-filter-open": {
+        "x": 12,
+        "y": 448,
+        "width": 77,
+        "height": 44
+      }
+    }
+  },
+  {
+    "locale": "en",
+    "width": 390,
+    "screen": "new-task",
+    "boxes": {
+      "board-new-task": {
+        "x": 244,
+        "y": 81,
+        "width": 98,
+        "height": 44
+      },
+      "board-shortcuts": {
+        "x": 348,
+        "y": 81,
+        "width": 30,
+        "height": 44
+      },
+      "board-view-queue": {
+        "x": 12,
+        "y": 173,
+        "width": 80,
+        "height": 44
+      },
+      "board-view-sync": {
+        "x": 96,
+        "y": 173,
+        "width": 67,
+        "height": 44
+      },
+      "board-state-tab-open": {
+        "x": 12,
+        "y": 305,
+        "width": 52,
+        "height": 44
+      },
+      "board-state-tab-all": {
+        "x": 12,
+        "y": 397,
+        "width": 33,
+        "height": 44
+      },
+      "board-filter-open": {
+        "x": 12,
+        "y": 448,
+        "width": 77,
+        "height": 44
+      },
+      "board-new-task-channel": {
+        "x": 17,
+        "y": 800,
+        "width": 356,
+        "height": 44
+      },
+      "board-new-task-label-key": {
+        "x": 17,
+        "y": 983,
+        "width": 175,
+        "height": 44
+      },
+      "board-new-task-submit": {
+        "x": 279,
+        "y": 839,
+        "width": 94,
+        "height": 44
+      }
+    }
+  },
+  {
+    "locale": "en",
+    "width": 390,
+    "screen": "sync",
+    "boxes": {
+      "board-shortcuts": {
+        "x": 348,
+        "y": 81,
+        "width": 30,
+        "height": 44
+      },
+      "board-view-queue": {
+        "x": 12,
+        "y": 191,
+        "width": 78,
+        "height": 44
+      },
+      "board-view-sync": {
+        "x": 94,
+        "y": 191,
+        "width": 69,
+        "height": 44
+      }
+    }
+  },
+  {
+    "locale": "en",
+    "width": 390,
+    "screen": "automation",
+    "boxes": {
+      "board-shortcuts": {
+        "x": 348,
+        "y": 111,
+        "width": 30,
+        "height": 44
+      },
+      "board-view-queue": {
+        "x": 12,
+        "y": 203,
+        "width": 78,
+        "height": 44
+      },
+      "board-view-sync": {
+        "x": 94,
+        "y": 203,
+        "width": 67,
+        "height": 44
+      }
+    }
+  },
+  {
+    "locale": "zh-CN",
+    "width": 1440,
+    "screen": "queue",
+    "boxes": {
+      "board-new-task": {
+        "x": 1147,
+        "y": 82,
+        "width": 92,
+        "height": 34
+      },
+      "board-shortcuts": {
+        "x": 1245,
+        "y": 85,
+        "width": 76,
+        "height": 28
+      },
+      "board-view-queue": {
+        "x": 329,
+        "y": 147,
+        "width": 64,
+        "height": 38
+      },
+      "board-view-sync": {
+        "x": 397,
+        "y": 147,
+        "width": 62,
+        "height": 38
+      },
+      "board-state-tab-open": {
+        "x": 329,
+        "y": 241,
+        "width": 44,
+        "height": 38
+      },
+      "board-state-tab-all": {
+        "x": 857,
+        "y": 241,
+        "width": 44,
+        "height": 38
+      },
+      "board-filter-channel": {
+        "x": 329,
+        "y": 292,
+        "width": 240,
+        "height": 34
+      },
+      "board-filter-archive": {
+        "x": 1257,
+        "y": 292,
+        "width": 64,
+        "height": 34
+      }
+    }
+  },
+  {
+    "locale": "zh-CN",
+    "width": 1440,
+    "screen": "new-task",
+    "boxes": {
+      "board-new-task": {
+        "x": 1147,
+        "y": 82,
+        "width": 92,
+        "height": 34
+      },
+      "board-shortcuts": {
+        "x": 1245,
+        "y": 85,
+        "width": 76,
+        "height": 28
+      },
+      "board-view-queue": {
+        "x": 329,
+        "y": 147,
+        "width": 64,
+        "height": 38
+      },
+      "board-view-sync": {
+        "x": 397,
+        "y": 147,
+        "width": 62,
+        "height": 38
+      },
+      "board-state-tab-open": {
+        "x": 329,
+        "y": 241,
+        "width": 44,
+        "height": 38
+      },
+      "board-state-tab-all": {
+        "x": 857,
+        "y": 241,
+        "width": 44,
+        "height": 38
+      },
+      "board-filter-channel": {
+        "x": 329,
+        "y": 292,
+        "width": 240,
+        "height": 34
+      },
+      "board-filter-archive": {
+        "x": 1257,
+        "y": 292,
+        "width": 64,
+        "height": 34
+      },
+      "board-new-task-channel": {
+        "x": 1077,
+        "y": 85,
+        "width": 346,
+        "height": 34
+      },
+      "board-new-task-label-key": {
+        "x": 1077,
+        "y": 258,
+        "width": 170,
+        "height": 34
+      },
+      "board-new-task-submit": {
+        "x": 1349,
+        "y": 849,
+        "width": 74,
+        "height": 34
+      }
+    }
+  },
+  {
+    "locale": "zh-CN",
+    "width": 1440,
+    "screen": "sync",
+    "boxes": {
+      "board-shortcuts": {
+        "x": 1245,
+        "y": 85,
+        "width": 76,
+        "height": 28
+      },
+      "board-view-queue": {
+        "x": 329,
+        "y": 147,
+        "width": 62,
+        "height": 38
+      },
+      "board-view-sync": {
+        "x": 395,
+        "y": 147,
+        "width": 64,
+        "height": 38
+      }
+    }
+  },
+  {
+    "locale": "zh-CN",
+    "width": 1440,
+    "screen": "automation",
+    "boxes": {
+      "board-shortcuts": {
+        "x": 1245,
+        "y": 85,
+        "width": 76,
+        "height": 28
+      },
+      "board-view-queue": {
+        "x": 329,
+        "y": 147,
+        "width": 62,
+        "height": 38
+      },
+      "board-view-sync": {
+        "x": 395,
+        "y": 147,
+        "width": 62,
+        "height": 38
+      }
+    }
+  },
+  {
+    "locale": "zh-CN",
+    "width": 390,
+    "screen": "queue",
+    "boxes": {
+      "board-new-task": {
+        "x": 250,
+        "y": 81,
+        "width": 92,
+        "height": 44
+      },
+      "board-shortcuts": {
+        "x": 348,
+        "y": 81,
+        "width": 30,
+        "height": 44
+      },
+      "board-view-queue": {
+        "x": 12,
+        "y": 173,
+        "width": 64,
+        "height": 44
+      },
+      "board-view-sync": {
+        "x": 80,
+        "y": 173,
+        "width": 62,
+        "height": 44
+      },
+      "board-state-tab-open": {
+        "x": 12,
+        "y": 305,
+        "width": 44,
+        "height": 44
+      },
+      "board-state-tab-all": {
+        "x": 210,
+        "y": 351,
+        "width": 44,
+        "height": 44
+      },
+      "board-filter-open": {
+        "x": 12,
+        "y": 402,
+        "width": 64,
+        "height": 44
+      }
+    }
+  },
+  {
+    "locale": "zh-CN",
+    "width": 390,
+    "screen": "new-task",
+    "boxes": {
+      "board-new-task": {
+        "x": 250,
+        "y": 81,
+        "width": 92,
+        "height": 44
+      },
+      "board-shortcuts": {
+        "x": 348,
+        "y": 81,
+        "width": 30,
+        "height": 44
+      },
+      "board-view-queue": {
+        "x": 12,
+        "y": 173,
+        "width": 64,
+        "height": 44
+      },
+      "board-view-sync": {
+        "x": 80,
+        "y": 173,
+        "width": 62,
+        "height": 44
+      },
+      "board-state-tab-open": {
+        "x": 12,
+        "y": 305,
+        "width": 44,
+        "height": 44
+      },
+      "board-state-tab-all": {
+        "x": 210,
+        "y": 351,
+        "width": 44,
+        "height": 44
+      },
+      "board-filter-open": {
+        "x": 12,
+        "y": 402,
+        "width": 64,
+        "height": 44
+      },
+      "board-new-task-channel": {
+        "x": 17,
+        "y": 785,
+        "width": 356,
+        "height": 44
+      },
+      "board-new-task-label-key": {
+        "x": 17,
+        "y": 968,
+        "width": 175,
+        "height": 44
+      },
+      "board-new-task-submit": {
+        "x": 299,
+        "y": 839,
+        "width": 74,
+        "height": 44
+      }
+    }
+  },
+  {
+    "locale": "zh-CN",
+    "width": 390,
+    "screen": "sync",
+    "boxes": {
+      "board-shortcuts": {
+        "x": 348,
+        "y": 81,
+        "width": 30,
+        "height": 44
+      },
+      "board-view-queue": {
+        "x": 12,
+        "y": 173,
+        "width": 62,
+        "height": 44
+      },
+      "board-view-sync": {
+        "x": 78,
+        "y": 173,
+        "width": 64,
+        "height": 44
+      }
+    }
+  },
+  {
+    "locale": "zh-CN",
+    "width": 390,
+    "screen": "automation",
+    "boxes": {
+      "board-shortcuts": {
+        "x": 348,
+        "y": 81,
+        "width": 30,
+        "height": 44
+      },
+      "board-view-queue": {
+        "x": 12,
+        "y": 173,
+        "width": 62,
+        "height": 44
+      },
+      "board-view-sync": {
+        "x": 78,
+        "y": 173,
+        "width": 62,
+        "height": 44
+      }
+    }
+  }
+]

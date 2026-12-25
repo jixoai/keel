@@ -1,0 +1,161 @@
+{
+  "schemaVersion": 2,
+  "providers": [
+    {
+      "id": "a6api",
+      "name": "A6API",
+      "access": {"type": "api-key", "env": "A6API_KEY"},
+      "wire": {
+        "text": {"type": "openai-chat-completions", "baseUrl": "https://api.a6api.com/v1"},
+        "image": {"type": "openai-images", "baseUrl": "https://api.a6api.com/v1"},
+        "video": {"type": "openai-videos", "baseUrl": "https://api.a6api.com/v1", "job": "async"},
+        "tts": {"type": "openai-audio-speech", "baseUrl": "https://api.a6api.com/v1"},
+        "asr": {"type": "openai-audio-transcriptions", "baseUrl": "https://api.a6api.com/v1"}
+      },
+      "capabilities": {"nativeWebSearch": true}
+    },
+    {
+      "id": "realtime-gw",
+      "name": "Realtime gateway",
+      "access": {"type": "api-key", "ref": "secret:REALTIME_KEY"},
+      "wire": {
+        "realtime": {"type": "openai-realtime", "baseUrl": "wss://realtime.example.test/v1"}
+      }
+    },
+    {
+      "id": "system-one",
+      "name": "System One",
+      "access": {"type": "none"},
+      "wire": {
+        "decision": {"type": "openai-chat-completions", "baseUrl": "https://decision.example.test/v1"}
+      },
+      "capabilities": {"decision": {"adapter": "typesafe", "protocolVersion": "1"}}
+    },
+    {
+      "id": "vectors",
+      "name": "Vectors",
+      "access": {"type": "api-key", "env": "VECTORS_KEY"},
+      "wire": {
+        "embedding": {"type": "openai-embeddings", "baseUrl": "https://vectors.example.test/v1"},
+        "rerank": {"type": "cohere-rerank", "baseUrl": "https://vectors.example.test/v1"}
+      }
+    }
+  ],
+  "models": [
+    {
+      "id": "deepseek-v4.1-flash",
+      "providerId": "a6api",
+      "kind": "text",
+      "capabilities": {
+        "input": ["text", "image"],
+        "contextWindow": 1000000,
+        "maxOutputTokens": 128000,
+        "toolCall": true,
+        "structuredOutput": true,
+        "reasoning": {"levels": ["low", "medium", "high"], "default": "medium"}
+      }
+    },
+    {
+      "id": "gpt-image-2",
+      "providerId": "a6api",
+      "kind": "image",
+      "capabilities": {
+        "input": ["text", "image"],
+        "resolutions": [{"width": 1024, "height": 1024}, {"width": 1536, "height": 1024}],
+        "aspectRatios": ["1:1", "3:2"],
+        "maxImages": 4,
+        "referenceImage": true,
+        "outputFormats": ["png", "jpeg"],
+        "seed": true
+      }
+    },
+    {
+      "id": "MiniMax-H3-Max",
+      "providerId": "a6api",
+      "kind": "video",
+      "capabilities": {
+        "input": ["text", "image"],
+        "resolutions": [{"width": 1280, "height": 720}, {"width": 1920, "height": 1080}],
+        "durationsSeconds": {"minSeconds": 5, "maxSeconds": 10},
+        "fps": [24, 30],
+        "referenceImage": true,
+        "firstFrame": true,
+        "audioTrack": true,
+        "outputFormats": ["mp4"]
+      }
+    },
+    {
+      "id": "live-voice",
+      "providerId": "realtime-gw",
+      "kind": "realtime",
+      "capabilities": {
+        "input": ["text", "audio"],
+        "output": ["text", "audio"],
+        "sampleRatesHz": [16000, 24000],
+        "channels": 1,
+        "encodings": ["pcm16", "opus"],
+        "vad": true,
+        "duplex": true,
+        "interruption": true,
+        "textFallback": true
+      }
+    },
+    {
+      "id": "system-one-decisions",
+      "providerId": "system-one",
+      "kind": "decision",
+      "capabilities": {
+        "input": ["text", "image"],
+        "maxQuestions": 32,
+        "maxOptions": 16,
+        "allowScores": true,
+        "maxOutputTokens": 4096
+      }
+    },
+    {
+      "id": "voices",
+      "providerId": "a6api",
+      "kind": "tts",
+      "capabilities": {
+        "voices": ["alloy", "verse"],
+        "formats": ["mp3", "opus"],
+        "sampleRatesHz": [24000],
+        "languages": ["zh", "en"],
+        "streaming": true
+      }
+    },
+    {
+      "id": "ears",
+      "providerId": "a6api",
+      "kind": "asr",
+      "capabilities": {
+        "formats": ["wav", "mp3"],
+        "sampleRatesHz": [16000],
+        "languages": ["zh", "en"],
+        "streaming": true,
+        "timestamps": true
+      }
+    },
+    {
+      "id": "text-embedding-3-large",
+      "providerId": "vectors",
+      "kind": "embedding",
+      "capabilities": {
+        "input": ["text"],
+        "dimensions": 3072,
+        "maxInputTokens": 8191
+      }
+    },
+    {
+      "id": "rerank-v3",
+      "providerId": "vectors",
+      "kind": "rerank",
+      "capabilities": {
+        "input": ["text"],
+        "maxDocuments": 1000,
+        "maxQueryTokens": 4096,
+        "scores": true
+      }
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+# v0.6.2 released asset — keel db stop/start (embedded runtime, ASCII KEEL_HOME)
+date: 2026-11-29T04:02:03+08:00
+## db stop
+stopped (data kept in E:\dev\github\keel-win-acceptance\release-v0.6.2\home-ascii\dev-pg)
+exit=0
+## db start
+elapsed_seconds=0.5
+exit=0
+## listener 13741
+
+LocalAddress LocalPort  State OwningProcess
+------------ ---------  ----- -------------
+127.0.0.1        13741 Listen         64956
+
+
+
+## db stop again
+stopped (data kept in E:\dev\github\keel-win-acceptance\release-v0.6.2\home-ascii\dev-pg)
+exit=0

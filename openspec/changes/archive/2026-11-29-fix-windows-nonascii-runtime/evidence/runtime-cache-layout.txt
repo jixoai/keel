@@ -1,0 +1,35 @@
+## ASCII runtime cache
+
+Mode   Length Name     
+----   ------ ----     
+d-----        pg       
+d-----        web      
+-a---- 15     .ready   
+-a---- 62675  icon.png 
+-a---- 18167  README.md
+
+
+
+## marker
+0.6.2 31892468
+## pg_ctl present
+True
+## web present
+True
+## runtime under Chinese KEEL_HOME
+False
+## data dir under Chinese KEEL_HOME
+
+Mode   Name        
+----   ----        
+d----- base        
+d----- global      
+d----- pg_commit_ts
+d----- pg_dynshmem 
+d----- pg_logical  
+d----- pg_multixact
+d----- pg_notify   
+d----- pg_replslot 
+
+
+

@@ -1,0 +1,24 @@
+$ gofmt -l cmd internal
+$ go vet ./...
+vet ok
+$ go test -race -p 1 ./cmd/keel ./internal/auth ./internal/harnessapi ./internal/accessgate -count=1
+ok  	github.com/jixoai/keel/cmd/keel	109.227s
+ok  	github.com/jixoai/keel/internal/auth	13.712s
+ok  	github.com/jixoai/keel/internal/harnessapi	24.969s
+ok  	github.com/jixoai/keel/internal/accessgate	1.553s
+exit=0
+
+$ openspec validate keel-local-admin --strict
+Change 'keel-local-admin' is valid
+exit=0
+$ node site/scripts/check-citations.mjs
+citations checked: 1500
+CITATIONS OK (1500)
+exit=0
+
+$ KEEL_TEST_DSN=postgres://kzf@127.0.0.1:5432/keel_test_review?sslmode=disable go test -race -p 1 ./cmd/keel -run TestAuthLocalOnlyE2E -count=1 -v
+=== RUN   TestAuthLocalOnlyE2E
+--- PASS: TestAuthLocalOnlyE2E (0.14s)
+PASS
+ok  	github.com/jixoai/keel/cmd/keel	1.775s
+exit=0

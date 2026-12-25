@@ -1,0 +1,82 @@
+{
+  "driver": "github.com/liustack/sqlite v0.5.0",
+  "mode": "tx",
+  "workers": 64,
+  "inserts_per_worker": 100,
+  "batch": 1,
+  "total_insert_attempts": 6400,
+  "duration_ms": 7.201,
+  "throughput_inserts_per_sec": 8054.2042390665565,
+  "throughput_transactions_per_sec": 888739.778103896,
+  "successes": 58,
+  "failures": 6342,
+  "busy_errors": 6342,
+  "locked_errors": 0,
+  "error_counts": {
+    "SQLITE_5/5": 6342
+  },
+  "first_error": "sqlite: database is locked (5)",
+  "latency": {
+    "count": 6400,
+    "mean_us": 26.31171875,
+    "p50_us": 0,
+    "p95_us": 77,
+    "p99_us": 637,
+    "max_us": 3579
+  },
+  "memory": {
+    "rss_before_bytes": 15433728,
+    "rss_after_bytes": 26492928,
+    "rss_peak_bytes": 15433728,
+    "go_heap_before_bytes": 461728,
+    "go_heap_after_bytes": 1380344,
+    "go_sys_after_bytes": 18106632
+  },
+  "db_path": "/var/folders/tn/y_b12zxs2dldn8thmfnpy9c80000gp/T/keel-sqlite-bench-3350889078/bench.db",
+  "db_bytes": 28672,
+  "wal_bytes": 992952,
+  "driver_stats": {
+    "Memory": {
+      "InUseBytes": 146636800,
+      "HighWaterBytes": 146636800
+    },
+    "Files": [
+      {
+        "Path": "/private/var/folders/tn/y_b12zxs2dldn8thmfnpy9c80000gp/T/keel-sqlite-bench-3350889078/bench.db",
+        "Writes": {
+          "Commits": 75,
+          "Merged": 0,
+          "CommitTime": 5719956,
+          "LockWaits": 0,
+          "LockWaitTime": 0,
+          "Busy": 6966
+        },
+        "WAL": {
+          "Checkpoints": 0,
+          "CheckpointTime": 0,
+          "SizeBytes": 992920
+        },
+        "Errors": {
+          "Full": 0,
+          "IO": 0,
+          "Corrupt": 0,
+          "Constraint": 0,
+          "Other": 6966,
+          "OtherCodes": {
+            "BUSY": 6966
+          }
+        },
+        "Statements": {
+          "Hits": 53,
+          "Misses": 25
+        },
+        "Queues": [],
+        "Replica": null
+      }
+    ],
+    "Consumes": []
+  },
+  "started_at": "2026-12-04T12:18:43Z",
+  "go_version": "go1.27.4",
+  "platform": "darwin/arm64"
+}

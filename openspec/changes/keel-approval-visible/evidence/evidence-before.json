@@ -1,0 +1,226 @@
+{
+  "label": "before",
+  "dist": "/Users/kzf/Development/GitHub/jixoai/fde2e/.worktrees/keel-approval-before/web/dist/web/keel/Keel",
+  "base": "http://127.0.0.1:13697",
+  "decisionDelayMs": 1500,
+  "transcriptKinds": [
+    "user.message",
+    "assistant.message"
+  ],
+  "journal": {
+    "reads": 1,
+    "served": 0
+  },
+  "requests": [
+    {
+      "at": "2026-12-09T07:33:06.766Z",
+      "method": "GET",
+      "path": "/v1/auth/session",
+      "query": ""
+    },
+    {
+      "at": "2026-12-09T07:33:06.823Z",
+      "method": "GET",
+      "path": "/v1/plugins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-09T07:33:06.826Z",
+      "method": "GET",
+      "path": "/v1/capabilities",
+      "query": ""
+    },
+    {
+      "at": "2026-12-09T07:33:07.036Z",
+      "method": "GET",
+      "path": "/v1/auth/whoami",
+      "query": ""
+    },
+    {
+      "at": "2026-12-09T07:33:07.048Z",
+      "method": "GET",
+      "path": "/v1/identity/events",
+      "query": ""
+    },
+    {
+      "at": "2026-12-09T07:33:07.053Z",
+      "method": "GET",
+      "path": "/v1/bots",
+      "query": "?limit=100&includeArchived=1"
+    },
+    {
+      "at": "2026-12-09T07:33:07.054Z",
+      "method": "GET",
+      "path": "/v1/team-bots",
+      "query": "?limit=100&includeArchived=1"
+    },
+    {
+      "at": "2026-12-09T07:33:07.055Z",
+      "method": "GET",
+      "path": "/v1/sessions",
+      "query": "?limit=60"
+    },
+    {
+      "at": "2026-12-09T07:33:07.071Z",
+      "method": "GET",
+      "path": "/v1/sessions/11111111-1111-4111-8111-111111111111/events",
+      "query": "?after=0&limit=8"
+    },
+    {
+      "at": "2026-12-09T07:33:07.340Z",
+      "method": "GET",
+      "path": "/v1/settings/models",
+      "query": ""
+    },
+    {
+      "at": "2026-12-09T07:33:07.347Z",
+      "method": "GET",
+      "path": "/v1/sessions/11111111-1111-4111-8111-111111111111/events",
+      "query": "?after=0&limit=2000"
+    },
+    {
+      "at": "2026-12-09T07:33:07.447Z",
+      "method": "GET",
+      "path": "/v1/sessions/11111111-1111-4111-8111-111111111111/events/stream",
+      "query": "?after=2&partials=1"
+    },
+    {
+      "at": "2026-12-09T07:33:07.449Z",
+      "method": "GET",
+      "path": "/v1/sessions/11111111-1111-4111-8111-111111111111/decisions",
+      "query": ""
+    },
+    {
+      "at": "2026-12-09T07:33:08.032Z",
+      "method": "GET",
+      "path": "/v1/sessions",
+      "query": "?limit=60"
+    },
+    {
+      "at": "2026-12-09T07:33:08.036Z",
+      "method": "GET",
+      "path": "/v1/sessions/11111111-1111-4111-8111-111111111111/events",
+      "query": "?after=0&limit=8"
+    },
+    {
+      "at": "2026-12-09T07:33:16.883Z",
+      "method": "GET",
+      "path": "/v1/auth/session",
+      "query": ""
+    },
+    {
+      "at": "2026-12-09T07:33:17.258Z",
+      "method": "GET",
+      "path": "/v1/plugins",
+      "query": ""
+    },
+    {
+      "at": "2026-12-09T07:33:17.263Z",
+      "method": "GET",
+      "path": "/v1/capabilities",
+      "query": ""
+    },
+    {
+      "at": "2026-12-09T07:33:17.298Z",
+      "method": "GET",
+      "path": "/v1/auth/whoami",
+      "query": ""
+    },
+    {
+      "at": "2026-12-09T07:33:17.367Z",
+      "method": "GET",
+      "path": "/v1/identity/events",
+      "query": ""
+    },
+    {
+      "at": "2026-12-09T07:33:17.368Z",
+      "method": "GET",
+      "path": "/v1/bots",
+      "query": "?limit=100&includeArchived=1"
+    },
+    {
+      "at": "2026-12-09T07:33:17.376Z",
+      "method": "GET",
+      "path": "/v1/team-bots",
+      "query": "?limit=100&includeArchived=1"
+    },
+    {
+      "at": "2026-12-09T07:33:17.380Z",
+      "method": "GET",
+      "path": "/v1/sessions",
+      "query": "?limit=60"
+    },
+    {
+      "at": "2026-12-09T07:33:17.404Z",
+      "method": "GET",
+      "path": "/v1/sessions/11111111-1111-4111-8111-111111111111/events",
+      "query": "?after=0&limit=8"
+    },
+    {
+      "at": "2026-12-09T07:33:18.079Z",
+      "method": "GET",
+      "path": "/v1/settings/models",
+      "query": ""
+    },
+    {
+      "at": "2026-12-09T07:33:18.142Z",
+      "method": "GET",
+      "path": "/v1/sessions/11111111-1111-4111-8111-111111111111/events",
+      "query": "?after=0&limit=2000"
+    },
+    {
+      "at": "2026-12-09T07:33:18.253Z",
+      "method": "GET",
+      "path": "/v1/sessions/11111111-1111-4111-8111-111111111111/events/stream",
+      "query": "?after=2&partials=1"
+    },
+    {
+      "at": "2026-12-09T07:33:18.256Z",
+      "method": "GET",
+      "path": "/v1/sessions/11111111-1111-4111-8111-111111111111/decisions",
+      "query": ""
+    },
+    {
+      "at": "2026-12-09T07:33:18.831Z",
+      "method": "GET",
+      "path": "/v1/sessions",
+      "query": "?limit=60"
+    },
+    {
+      "at": "2026-12-09T07:33:18.836Z",
+      "method": "GET",
+      "path": "/v1/sessions/11111111-1111-4111-8111-111111111111/events",
+      "query": "?after=0&limit=8"
+    }
+  ],
+  "checks": [
+    {
+      "label": "before",
+      "viewport": "1280x900",
+      "cardVisible": false,
+      "journalReads": 1,
+      "screenshot": "/Users/kzf/Dev/GitHub/jixoai/fde2e/.worktrees/keel-approval-fix/openspec/changes/keel-approval-visible/evidence/screens/before-desktop-1280.png",
+      "pageErrors": []
+    },
+    {
+      "label": "before",
+      "viewport": "390x844",
+      "cardVisible": false,
+      "journalReads": 1,
+      "screenshot": "/Users/kzf/Dev/GitHub/jixoai/fde2e/.worktrees/keel-approval-fix/openspec/changes/keel-approval-visible/evidence/screens/before-mobile-390.png",
+      "pageErrors": []
+    }
+  ],
+  "steps": [
+    {
+      "label": "before",
+      "viewport": "1280x900",
+      "state": "K\nKEEL\n章节\n01\n工作区\n02\n任务\n03\n员工\n04\n团队\n设置\n会话\nAI 员工会话\n全部\n我的\n共享给我\n发布审批\n发布包已构建并签名。这一步…\n刚刚\n发布审批\n运行中\n选择模型\n把发布包推到生产环境，并附上截图。\n复制\n刚刚\nKeel\n#1\n工作中 29 秒\n1 个工具\napprove\naction=confirm · prompt=发布 Keel 0.12.0 到生产环境？ · timeoutMs=300000\n发布包已构建并签名。这一步不可逆，需要你确认。\n复制回答\n​\n输入消息，当前任务后发送…\n队列\n引导\n当前任务结束后按顺序发送\n停止"
+    },
+    {
+      "label": "before",
+      "viewport": "390x844",
+      "state": "K\n发布审批\n模型未设置\n把发布包推到生产环境，并附上截图。\n复制\n刚刚\nKeel\n#1\n工作中 40 秒\n1 个工具\napprove\naction=confirm · prompt=发布 Keel 0.1…\n发布包已构建并签名。这一步不可逆，需要你确认。\n复制回答\n​\n输入消息，当前任务后发送…\n队列\n引导\n停止\n工作区\n任务\n员工\n团队"
+    }
+  ]
+}

@@ -1,0 +1,1122 @@
+name: CI
+
+on:
+  # PR branches run once via `pull_request`; a bare `push` also ran every PR
+  # branch commit, so one revision queued the full suite twice (#212). Pushes to
+  # main still run; tag builds stay release.yml-only (`v*` tags).
+  #
+  # Issue #434: the nightly 10-minute SIGKILL chaos soak moved to
+  # `.github/workflows/chaos.yml`. A `schedule` trigger here used to execute
+  # every job in this file (only the chaos job had an `if:`), so the 04:00 run
+  # paid the full pull-request pipeline and held the main concurrency group.
+  # This workflow is now push-main / pull_request / manual dispatch only.
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Issue #212: pushes stacked runs instead of replacing them. Measured
+# 2026-12-13: three commits pushed to one branch within 5 minutes made three
+# full runs (nine jobs; `race` took 15.7-27.5 min across the last 25 runs),
+# eight runs overlapped at the peak, and `gates`/`race` waited ~13-14 min for a
+# runner. One group per revision ref bounds that stack to one running run plus
+# at most one pending run, because a newer queued run replaces the pending one.
+#
+# `github.workflow` is in the group because group names are repository-wide
+# ("concurrency group names must be unique across workflows"): without it a
+# second workflow on the same ref would share this group and could cancel this
+# run.
+#
+# `cancel-in-progress` is false except for `pull_request`, per trigger:
+#   pull_request -> true   the newer commit's run supersedes the older entirely
+#   push (main)  -> false  the run gates main and must never be cancelled
+#   dispatch     -> false  a manual run is a deliberate re-verification
+#
+# The nightly schedule no longer shares this group: `chaos.yml` owns the 04:00
+# trigger and its own concurrency group (#434). A main push therefore cannot
+# queue behind a nightly, and a pending nightly cannot displace a main push.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # Issue #212: the single `test` job used to run the 20 static gates and then
+  # `go test -race` in one job. In run 48974028108 the job took 25m41s and the
+  # race step alone 21m24s, so a Node lint failure waited ~21 minutes behind the
+  # race detector while a race build failure queued behind 20 lint steps. The
+  # gate work and the race/store suites now run as two independent jobs; both
+  # stay fail-closed (no continue-on-error, no filtering). Since #434 the
+  # `keel:ci` image build and the site citation gates ride in `gates`, so
+  # neither lane can be skipped.
+  gates:
+    # Static/behavior gates that need no -race and no build of the product:
+    # Node/NSH lints, gofmt, vet, the cross-platform hotrestart build, the
+    # size/CI-resolution fixtures, plugin catalog, site citations, the
+    # `keel:ci` image. The PostgreSQL container here
+    # exists only for the pgtest store suite at the end (a fresh container per
+    # job, so the race job's migrations cannot collide with it).
+    #
+    # Issue #596: `services.postgres` runs before any step, so a registry pull
+    # limit (`Data limit exceeded` from public.ecr.aws) failed the job at
+    # "Initialize containers" with no retry or cache hook. The job now starts
+    # postgres from an explicit step below: restore a cached `docker save` tar,
+    # or pull with bounded retries across ECR / mirror.gcr.io / Docker Hub and
+    # wait for `pg_isready`. The container keeps the same port, database,
+    # password and user the service used.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      # Issue #596: postgres used to be a `services:` container, which starts
+      # before any step. A registry pull limit ("Data limit exceeded" from
+      # public.ecr.aws) then failed the job at "Initialize containers" before
+      # any workflow code ran, with no retry or cache hook. The image tar is
+      # now restored from the actions cache when present (zero registry
+      # traffic); otherwise it is pulled with bounded retries across the ECR
+      # mirror, Google's Docker Hub mirror and Docker Hub, then started with
+      # the same port, database, password and user the service used.
+      # The key is deliberately fixed (not digest-resolved): a warm cache is
+      # zero registry traffic, and bumping `v1` is the one-line way to refresh
+      # the image if postgres:18 changes upstream. `runner.temp` is per-job,
+      # so parallel matrix jobs cannot see each other's tar.
+      - uses: actions/cache/restore@v4
+        id: pg-cache
+        with:
+          path: ${{ runner.temp }}/postgres-18.tar
+          key: postgres-image-18-${{ runner.os }}-${{ runner.arch }}-v1
+      - name: start postgres
+        id: postgres
+        run: |
+          set -euo pipefail
+          tar="$RUNNER_TEMP/postgres-18.tar"
+          image=""
+          need_save=0
+          if [ -f "$tar" ]; then
+            echo "loading cached postgres image from $tar"
+            if loaded=$(docker load -i "$tar" 2>&1); then
+              echo "$loaded"
+              image=$(printf '%s\n' "$loaded" | sed -n 's/^Loaded image: //p' | head -n1 || true)
+              if [ -z "$image" ]; then
+                image=$(printf '%s\n' "$loaded" | sed -n 's/^Loaded image ID: //p' | head -n1 || true)
+              fi
+            else
+              echo "cached image tar failed to load: $loaded"
+            fi
+          fi
+          if [ -z "$image" ]; then
+            # Bounded retry budget: at most ~6 minutes of pull attempts, so a
+            # hanging registry cannot eat the job timeout before failing loudly.
+            deadline=$((SECONDS + 360))
+            for candidate in \
+              public.ecr.aws/docker/library/postgres:18 \
+              mirror.gcr.io/library/postgres:18 \
+              docker.io/library/postgres:18; do
+              for attempt in 1 2 3; do
+                if [ "$SECONDS" -ge "$deadline" ]; then
+                  echo "pull budget exhausted"
+                  break 2
+                fi
+                echo "pulling $candidate (attempt $attempt/3)"
+                if timeout 90 docker pull "$candidate"; then
+                  image="$candidate"
+                  need_save=1
+                  break 2
+                fi
+                sleep "$((attempt * 5))"
+              done
+            done
+          fi
+          if [ -z "$image" ]; then
+            echo "::error::postgres image pull failed from every registry after retries"
+            exit 1
+          fi
+          if [ "$need_save" = 1 ]; then
+            docker save -o "$tar" "$image"
+            echo "pulled=true" >> "$GITHUB_OUTPUT"
+          fi
+          docker run -d --name postgres \
+            -e POSTGRES_PASSWORD=runtime \
+            -e POSTGRES_DB=runtime \
+            -p 5432:5432 "$image"
+          for _ in $(seq 1 60); do
+            if docker exec postgres pg_isready -h 127.0.0.1 -p 5432 -U postgres -d runtime >/dev/null 2>&1; then
+              echo "postgres is ready on 127.0.0.1:5432 ($image)"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "::error::postgres did not become ready within 60s"
+          docker logs postgres || true
+          exit 1
+      # Only main writes the cache, and only on a miss; a PR run's cache is
+      # scoped to its ephemeral ref (same rule as the NSH cache below). Race
+      # restores this key read-only, so only gates saves it.
+      - name: save the postgres image cache (main, miss, after pull)
+        if: github.ref == 'refs/heads/main' && steps.pg-cache.outputs.cache-hit != 'true' && steps.postgres.outputs.pulled == 'true' && steps.postgres.outcome == 'success'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/postgres-18.tar
+          key: ${{ steps.pg-cache.outputs.cache-primary-key }}
+      # Full history: the binary size gate builds the base commit's tree, and a
+      # depth-1 checkout does not contain that commit (scripts/binary-size.sh).
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          # `third_party/nsh-solid-glass` is the pinned Solid Glass submodule;
+          # `nsh check` below compiles its `src/sg/**` through the barrel.
+          submodules: true
+          # third_party/nsh-solid-glass is public, so github.token can read it.
+          # If NSH_SOLID_GLASS_TOKEN is set it is used first; otherwise the
+          # checkout falls back to github.token. The token expression is unchanged.
+          token: ${{ secrets.NSH_SOLID_GLASS_TOKEN || github.token }}
+      - uses: actions/setup-go@v7.1.0
+        with:
+          go-version: "1.27.3"
+          cache: true
+      # Issue #434: the site citation gates need Node 26, the version the site
+      # itself builds with. They live in this job now (see the fold note at the
+      # end of the steps), so the whole gates job uses that Node major.
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: "26"
+      # The field-control geometry gate is Node-only (no NSH install): the
+      # self-test fixture must fail every rule, then the screens and app root
+      # must be clean. It keeps one height source and one shell per composite.
+      - name: ui-alignment lint
+        run: |
+          node scripts/ui-alignment.mjs --self-test
+          node scripts/ui-alignment.mjs --web web
+      # Issue #609: the design-doctrine gate (fde2e ui-doctrine.md, Owner
+      # 2026-12-23) adapted to Keel's NSH + Solid Glass inline-style UI.
+      # Node-only like the lint above; the self-test proves all 11 rules (incl.
+      # a ratchet negative case) on fixtures, then the product surface scans
+      # against `scripts/ui-doctrine-baseline.json` — existing hits pass, any
+      # NEW hit fails. It rides in `gates` because it needs no NSH/browser and
+      # must block every PR before the screens are built.
+      - name: ui-doctrine lint
+        run: |
+          node scripts/ui-doctrine-lint.mjs --self-test
+          node scripts/ui-doctrine-lint.mjs --web web
+      # A version drift must fail the PR, not the tag. release.yml rejects a
+      # `cmd/keel/main.go` / `web/nsh.json` mismatch while packaging the web
+      # client, but by then the tag is pushed and the only exits are deleting
+      # it or skipping the version. This runs the injector's own read/compare
+      # functions (no NSH, no site, two file reads) and also requires the
+      # manifest's `build` to be a positive integer. It is unconditional on
+      # purpose: a merge of two individually clean PRs can still drift, and a
+      # paths-filtered gate would skip exactly that case. It runs before the
+      # injector's contract test so a drifted tree fails on the named gate
+      # (with both files and both values), not on a generic assertion inside
+      # the test suite.
+      - name: keel version drift gate
+        run: node scripts/inject-web-version.mjs --check
+
+      # The embedded models-json snapshot is pinned to one commit/sha256. This
+      # verifies the committed artifact/manifest digest offline; a stale or
+      # hand-edited snapshot fails before Go builds or releases read it.
+      - name: models-json snapshot drift gate
+        run: |
+          node scripts/sync-model-catalog.mjs --check
+          node scripts/sync-model-catalog.test.mjs
+
+      # The property vocabulary is derived from NSH's typings, so this job
+      # installs NSH and generates them (`nsh check`) before the strict
+      # `--require-typings` check: without typings the check would be vacuous
+      # and is made to fail closed on a PR. The official setup action pins the
+      # exact version (no version resolution), verifies the download and puts
+      # `nsh` on PATH; the assertion below fails closed if the resolved version
+      # drifts, and its full version string is logged (issue #181).
+      - uses: native-shell/setup-nsh@v1
+        id: nsh
+        with:
+          version: v0.11.0
+      - name: generate NSH typings
+        run: |
+          set -euo pipefail
+          echo "setup-nsh resolved: ${{ steps.nsh.outputs.nsh-version }}"
+          test "${{ steps.nsh.outputs.version }}" = "0.11.0"
+          cd web && nsh check
+      # The page sizing and icon gates (issues #142/#143): a screen writes no
+      # one-off size and draws no icon from a character. Both are Node-only;
+      # their self-tests must fail their fixture before the screens scan clean.
+      - name: kit hygiene lint
+        run: |
+          node scripts/kit-size-vocabulary.mjs --check --require-typings
+          node scripts/kit-size-lint.mjs --self-test
+          node scripts/kit-size-lint.mjs --web web
+          node scripts/kit-icon-lint.mjs --self-test
+          node scripts/kit-icon-lint.mjs --web web
+          node scripts/kit-imports.mjs --self-test
+          node scripts/kit-imports.mjs --web web
+          # Issue #573: pin the allow-layout-primitive marker (reverting it
+          # must fail the gate) in the workspace content split.
+          node scripts/kit-imports.test.mjs
+          # Issue #488: only web/src/ui/solid-glass.ts may reach the pinned
+          # nsh-solid-glass submodule. The self-test first proves both a direct
+          # import and a drifted barrel fail.
+          node scripts/solid-glass-imports.mjs --self-test
+          node scripts/solid-glass-imports.mjs --web web
+          # S3 B0: 47-module disposition/dual-export guard and no-style-override
+          # guard. The self-tests must fail their fixtures first; the real tree
+          # then scans clean (Node-only, no browser/nsh needed).
+          node scripts/kit-disposition.mjs --self-test
+          node scripts/kit-disposition.mjs --web web
+          node scripts/sg-no-style-override.mjs --self-test
+          node scripts/sg-no-style-override.mjs --web web
+      # The packaging step's version injection is Node-only: a fixture tree
+      # covers version drift, idempotency, the external fact file and the
+      # index gz/br rewrite without an NSH install. The real web build stays
+      # in release.yml; this makes sure the injector is not first run at tag.
+      - name: inject-web-version test
+        run: node scripts/inject-web-version.test.mjs
+      # The consumer theme must stay the pinned submodule's cssVars plus only
+      # the four technical tokens; any Keel color override fails here. The
+      # gates job checks out the submodule above, so the stock file is present.
+      - name: theme stock equivalence test
+        run: node scripts/theme-stock-equivalence.test.mjs
+      # The table-column gate is Node-only too: a row back on flex, a cell width
+      # beside `columns`, a missing/short template, or a status track too narrow
+      # for its badges must fail before the screen files are read.
+      - name: table columns gate
+        run: |
+          node scripts/table-columns.mjs --self-test
+          node scripts/table-columns.mjs --web web
+      - name: gofmt
+        run: |
+          unformatted=$(gofmt -l .)
+          if [ -n "$unformatted" ]; then
+            echo "gofmt required for:"
+            echo "$unformatted"
+            exit 1
+          fi
+      - name: go vet
+        run: go vet ./...
+      # internal/hotrestart has build-tagged descriptor-passing code. Keep the
+      # linux/amd64 and windows/amd64 package and test builds explicit so a
+      # per-architecture constant cannot regress behind the host build.
+      - name: hotrestart platform gate
+        run: |
+          GOOS=linux GOARCH=amd64 go build ./internal/hotrestart/...
+          GOOS=linux GOARCH=amd64 go vet ./internal/hotrestart/...
+          GOOS=linux GOARCH=amd64 go test -c -o /dev/null ./internal/hotrestart/...
+          GOOS=windows GOARCH=amd64 go build ./internal/hotrestart/...
+          GOOS=windows GOARCH=amd64 go vet ./internal/hotrestart/...
+          GOOS=windows GOARCH=amd64 go test -c -o /dev/null ./internal/hotrestart/...
+      # SQLite is the always-compiled standard storage, so the untagged
+      # `go test -race ./...` in the race job already covers the store, kernel,
+      # placement, board, superagent, plugin-namespace and cmd/keel SQLite
+      # suites. This job runs the whole pgtest store binary: it holds the
+      # PostgreSQL tests that cannot live in the default in-package binary (the
+      # readiness schema probe needs CREATE SCHEMA rights, and the run/queue
+      # regression shares its migrated helper). The tag moves that PG-only path;
+      # it never skips SQLite. It ran only ~1m (12:50:05→12:51:08 in run
+      # 48974028108), so it rides the fast lane instead of the race job.
+      - name: go test -tags pgtest (PostgreSQL store suite)
+        env:
+          KEEL_TEST_DSN: postgres://postgres:runtime@127.0.0.1:5432/runtime?sslmode=disable
+        run: go test -tags pgtest ./internal/store
+      - name: go build
+        run: go build ./...
+      # The VmRSS gate is shell/Python, not covered by `go test`: run its
+      # parser/sum/threshold fixtures (synthetic /proc and ps tables, no
+      # processes, no network). A broken gate must not reach a delivery.
+      - name: VmRSS sampler fixtures
+        run: bash scripts/acceptance-rss.sh --self-test
+      # Owner constraint (2026-11-23): the Go binary must not balloon. The gate
+      # builds both shipping commands (cmd/keel, cmd/runtime) at the base revision
+      # and the change (stripped, CGO off) and fails when a target grows past the
+      # budget; a PDF/image/video parser or any other new dependency must be
+      # measured here before it can land.
+      - name: binary size gate resolution fixtures
+        # Issue #173: a force-push orphans the push event's `before` commit.
+        # The fixture pins the script's fallback/error paths without building.
+        run: bash scripts/binary-size.resolve.test.sh
+      - name: binary size gate
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          base="$BASE"
+          case "$base" in
+            ""|0000000000000000000000000000000000000000) base="HEAD~1" ;;
+          esac
+          # Phase 1 imports keel-board v0.1.1 plus the tenant sync/secrets
+          # wiring: together they add ~3.0 MiB to cmd/keel, a deliberate core
+          # capability rather than dependency drift.
+          #
+          # The storage-mounts refactor compiles SQLite (modernc.org/sqlite,
+          # pure Go) unconditionally into BOTH commands instead of behind a
+          # build tag. Measured against a8731a3e at 8 MiB:
+          #   keel    linux/amd64 +5912 KiB  linux/arm64 +5440 KiB
+          #   runtime linux/amd64 +4284 KiB  linux/arm64 +4096 KiB
+          # (CI measured +5916/+5440 and +4280/+4096; the small difference is
+          # the host toolchain/ld versions, not a second dependency). Raising
+          # the increment to 8 MiB keeps 2280-4096 KiB of headroom per target
+          # while staying a real gate: any other new parser or engine still
+          # lands here before it ships. The release.yml MAX_KEEL_MB=64 absolute
+          # artifact ceiling remains the outer bound (the stripped linux/amd64
+          # binary measured 46.5 MB here; the packaged archive is larger than
+          # the binary, and release.yml is where that is checked). Do not
+          # special-case SQLite out of this measurement: an exclusion would let
+          # the next dependency hide in the same slot.
+          ./scripts/binary-size.sh --base "$base" --fallback-base origin/main --budget-kb 8192
+      # The catalog is the only machine-readable coverage truth; COVERAGE.md
+      # §A/§B/§C are mapped onto it and §H is generated. A stale catalog or an
+      # ungenerated §H fails here (docs/PLUGIN-CATALOG.md).
+      - name: plugin catalog
+        run: node scripts/plugin-catalog.mjs --check
+      # Issue #434: the site citation gates and the `keel:ci` image build used to
+      # be two separate jobs. Both are small (0.2–0.4m and 1.0–1.7m), and two
+      # overlapping 11-job runs already saturate the 20-job hosted cap; folding
+      # them here kept the PR graph at 9 jobs after #434 added `web-extras`.
+      # With #445's `kit` job the current graph is 10 jobs. They
+      # stay fail-closed: a stale path:line citation, an EN purity leak (a CJK
+      # character in an English page), a broken site-gate unit test or a Docker
+      # build failure fails this job. There is no `continue-on-error` and no
+      # job-level `if:` that could skip them. The rendered form of the purity
+      # gate still runs inside `site/scripts/build.mjs` at deploy time.
+      - name: site gate unit tests
+        run: node --test site/scripts/
+      - name: site citations (path:line lock)
+        run: node site/scripts/check-citations.mjs
+      - name: site EN purity (no CJK in the English source tree)
+        run: node site/scripts/check-en-cjk.mjs --source
+      - name: docker build
+        # No docker/setup-buildx-action: the Dockerfile is a standard
+        # multi-stage build, and the action pulls moby/buildkit from Docker Hub;
+        # the first #434 final run hit a registry 429 there. The default builder
+        # is enough for this smoke image.
+        run: docker build -t keel:ci .
+
+  race:
+    # Issue #212: the race detector is the long pole (21m24s of the old
+    # `test` job in run 48974028108). It now has its own job and budget so the
+    # static gates answer in minutes instead of waiting behind it, and so a
+    # race failure is attributable to one check name. Fail-closed: no filtering,
+    # no retry, `-timeout 30m` keeps a hung run from passing.
+    #
+    # Issue #376 (Owner plan P2): the lane is now three package groups, each its
+    # own job with its own PostgreSQL service. Measured run 49585655706: the
+    # single `go test -race` step took 30m52s while the per-package durations
+    # summed to 25.9 minutes — i.e. most of the wall time was real test work, not
+    # compile overhead, and the job was the run's critical path (~36m end to
+    # end). `-p 1` cannot be relaxed (integration packages share one database
+    # and migration suites must not interleave), so package-level parallelism
+    # across jobs is the only lever that keeps `-race` on every package.
+    #
+    # The split is proven, not asserted: `scripts/race-shards.json` is
+    # balanced from the measured per-package durations (greedy longest-processing-
+    # time, 1s margin), and `scripts/race-shards.mjs --check` fails the run if
+    # the three groups are not disjoint and exhaustive against `go list ./...`
+    # — so a package added to the repo without a group assignment is a red
+    # run, never a silently skipped package.
+    #
+    # Each matrix job gets its own postgres container (the step below starts a
+    # fresh one per job, not shared across a matrix), so the same `runtime`
+    # database is a fresh one in each group: no group can see another group's
+    # migrations, while the migrations within a group still run serially
+    # because `-p 1` is unchanged. No `--filter`, no retry, no
+    # `continue-on-error`; `fail-fast: false` keeps the other groups' verdicts
+    # when one fails.
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [a, b, c]
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      # Issue #596: same explicit postgres startup as `gates` above (a cached
+      # `docker save` tar, or a pull with bounded retries across registries),
+      # so a public.ecr.aws "Data limit exceeded" pull can no longer fail the
+      # job at "Initialize containers" before any step runs. The fixed cache
+      # key is shared with `gates`; this job only restores it (read-only).
+      - uses: actions/cache/restore@v4
+        id: pg-cache
+        with:
+          path: ${{ runner.temp }}/postgres-18.tar
+          key: postgres-image-18-${{ runner.os }}-${{ runner.arch }}-v1
+      - name: start postgres
+        run: |
+          set -euo pipefail
+          tar="$RUNNER_TEMP/postgres-18.tar"
+          image=""
+          if [ -f "$tar" ]; then
+            echo "loading cached postgres image from $tar"
+            if loaded=$(docker load -i "$tar" 2>&1); then
+              echo "$loaded"
+              image=$(printf '%s\n' "$loaded" | sed -n 's/^Loaded image: //p' | head -n1 || true)
+              if [ -z "$image" ]; then
+                image=$(printf '%s\n' "$loaded" | sed -n 's/^Loaded image ID: //p' | head -n1 || true)
+              fi
+            else
+              echo "cached image tar failed to load: $loaded"
+            fi
+          fi
+          if [ -z "$image" ]; then
+            # Same bounded pull budget as `gates` (~6 minutes max).
+            deadline=$((SECONDS + 360))
+            for candidate in \
+              public.ecr.aws/docker/library/postgres:18 \
+              mirror.gcr.io/library/postgres:18 \
+              docker.io/library/postgres:18; do
+              for attempt in 1 2 3; do
+                if [ "$SECONDS" -ge "$deadline" ]; then
+                  echo "pull budget exhausted"
+                  break 2
+                fi
+                echo "pulling $candidate (attempt $attempt/3)"
+                if timeout 90 docker pull "$candidate"; then
+                  image="$candidate"
+                  break 2
+                fi
+                sleep "$((attempt * 5))"
+              done
+            done
+          fi
+          if [ -z "$image" ]; then
+            echo "::error::postgres image pull failed from every registry after retries"
+            exit 1
+          fi
+          docker run -d --name postgres \
+            -e POSTGRES_PASSWORD=runtime \
+            -e POSTGRES_DB=runtime \
+            -p 5432:5432 "$image"
+          for _ in $(seq 1 60); do
+            if docker exec postgres pg_isready -h 127.0.0.1 -p 5432 -U postgres -d runtime >/dev/null 2>&1; then
+              echo "postgres is ready on 127.0.0.1:5432 ($image)"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "::error::postgres did not become ready within 60s"
+          docker logs postgres || true
+          exit 1
+      # No history: only the gates job builds the base commit's tree for the
+      # binary-size gate; the race suites read the checkout only.
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-go@v7.1.0
+        with:
+          go-version: "1.27.3"
+          cache: true
+      - name: verify the race package groups
+        # The fixtures pin the fail-closed cases and the auto-placement rule
+        # (issue #400); `--check` proves the effective split (declared + auto)
+        # is disjoint and its union equals `go list ./...`; `--diff` prints both
+        # lists and the diff, so the job log carries a proof a reviewer reads
+        # instead of trusting an assertion. It runs in every group, so a
+        # manifest defect cannot hide in one shard's copy. A package another
+        # branch added is placed and printed with its sha256, not rejected.
+        run: |
+          set -euo pipefail
+          node scripts/shard-autogroup.test.mjs
+          node scripts/race-shards.test.mjs
+          node scripts/race-shards.mjs --check
+          node scripts/race-shards.mjs --diff
+      - name: go test -race (group ${{ matrix.group }})
+        env:
+          KEEL_TEST_DSN: postgres://postgres:runtime@127.0.0.1:5432/runtime?sslmode=disable
+        # Every integration package opens this group's own PostgreSQL service.
+        # Several suites exercise schema migrations and legacy-table refusal, so
+        # package binaries must not open it concurrently; `-p 1` is the
+        # supported integration mode (tests within a package still run normally).
+        # -timeout 30m: SQLite is compiled unconditionally now, so the store
+        # package runs its full SQLite suite (roughly 200 tests, several of them
+        # multi-tenant writers) under the race detector. That exceeds Go's 10m
+        # per-package default, which used to cover only the tagged subset.
+        run: node scripts/race-shards.mjs run ${{ matrix.group }}
+
+  web-tests:
+    # Issue #199: the web/TUI suite is the behavior coverage for `web/`, but it
+    # used to run only on developer machines, so a PR could be all green while a
+    # board/chat behavior regressed. This gate runs the same FULL suite as the
+    # release baseline (`nsh test --target tui`, 986 tests at the #217 head) on
+    # every pull request and main push.
+    #
+    # Three deterministic shards (issue #212 widened it from two): the suite
+    # work is only half of a shard's wall time. Run 48976643418 measured
+    # 23m52.8s wall for shard a (9m28s of per-file test execution) and 22m39.7s
+    # for shard b: ~14 minutes of each is the same NSH Rust/host build every job
+    # pays before the first test. A third shard cuts the parallelizable test
+    # work from ~10m to ~6.3m at unchanged build cost, so the expected wall is
+    # ~21m (14m build + 6.3m tests + handoff), not a linear halving: the fixed
+    # build is the floor and a fourth shard buys only ~2.4m. The split is fixed
+    # and measured: `scripts/web-tests-shards.json` is balanced from the
+    # per-file runtimes of run 48976643418 (greedy longest-processing-time, 1s
+    # per-file margin), and `--check` proves the union equals every tracked
+    # test file.
+    # `nsh test` takes one PATH and a directory PATH must be an app root, so each
+    # shard moves the other shards' files out of `web/` and then runs the same
+    # no-path `nsh test --target tui` invocation as the single-job gate.
+    #
+    # Issue #309 made the browser geometry gate part of shard a; issue #434
+    # (from the #424/#426 decision record) moved it out. Shard a no longer
+    # installs the wasm toolchain or pays a second full target build after its
+    # suite: `web-extras` below runs the board browser gate and the headless
+    # mount gate in parallel with all three suite shards. Shard a keeps the
+    # TUI suite only, including `board.web.test.tsx` in TUI mode.
+    #
+    # Fail-closed on purpose, in every shard: no allowed-failure/quarantine
+    # list, no retry to hide a flake, no `continue-on-error`. Native-only cases
+    # need a real AppKit host, so they report as `○ ... skipped` and stay
+    # visible in the totals — they are not deleted and not counted as passes.
+    #
+    # `fail-fast: false` keeps the other shards' results when one goes red, so
+    # the failing file is attributable.
+    #
+    # No `needs`: `gates`/`race`/`test-windows`/`web-extras` and this matrix
+    # start in parallel; the image build and site citations ride in `gates`.
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [a, b, c]
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          # `nsh test` bundles the app, so it needs the pinned Solid Glass
+          # submodule behind `web/src/ui/solid-glass.ts` (issue #488).
+          submodules: true
+          # third_party/nsh-solid-glass is public, so github.token can read it.
+          # If NSH_SOLID_GLASS_TOKEN is set it is used first; otherwise the
+          # checkout falls back to github.token. The token expression is unchanged.
+          token: ${{ secrets.NSH_SOLID_GLASS_TOKEN || github.token }}
+      # Same pin as every other NSH install site (issue #181/#183). A wrong
+      # runtime is a failed PR, not a silently different toolchain.
+      - uses: native-shell/setup-nsh@v1
+        id: nsh
+        with:
+          version: v0.11.0
+      - name: verify the NSH pin
+        run: |
+          set -euo pipefail
+          echo "setup-nsh resolved: ${{ steps.nsh.outputs.nsh-version }}"
+          test "${{ steps.nsh.outputs.version }}" = "0.11.0"
+      # A cold suite pays ~14 minutes building NSH's Rust app module and the TUI
+      # host. The generated workspace is `~/.nsh/builds/<fingerprint>` and its
+      # Cargo target is `~/.nsh/target`; nsh installs the nshm in `~/.nsh/nshms`.
+      # `~/.cargo/targets` was the path assumed by the #376 cache step, but nsh
+      # 0.10 never writes it (the observed run logged `produced=false` after a
+      # successful suite). Issue #434 corrects the path set to the directories
+      # the build actually produces; a fresh measurement is recorded in the PR,
+      # not claimed from the old 132 MB entries.
+      #
+      # Issue #376 (Owner plan P0-1/P0-2): the primary key carries NO shard
+      # suffix. The three shards run the same NSH Rust/host build for the same
+      # `web/nsh.lock` and `web/nsh.json`, so one cache identity is correct;
+      # the old `-<shard>` suffix stored three ~132 MB copies of the same bytes
+      # (396 MB) and each one counted against the repository's 10 GB cache
+      # quota. Restore is read-only, so the shards and `web-extras` are safe
+      # parallel readers.
+      #
+      # PRs restore and never save: a pull-request run's cache is scoped to an
+      # ephemeral ref and is unreachable afterwards, so a PR save costs quota
+      # (and the upload time) for nothing. Only `main` writes the cache, and
+      # only shard `a` does it, so the parallel jobs cannot race to save the
+      # same key. A miss on main simply means the next main push saves; a PR
+      # still restores that entry because the default branch's cache is visible
+      # to other branches.
+      #
+      # `web/nsh.json` is in the key because its `dependencies`/`features`
+      # change what the `nsh-extra` crate builds; `web/nsh.lock` pins the
+      # resolved version. The key also names the NSH version (0.11.0). A
+      # manifest change therefore lands on a fresh key instead of reusing
+      # objects built for a different feature set.
+      #
+      # `ps2` was the explicit path-set version: #434 changed the payload from
+      # the never-written `~/.cargo/targets` to the real `~/.nsh/target`;
+      # actions/cache already derives its own path-set version, and this
+      # segment records the same invalidation in the key so the pre-#434 0.9
+      # shard entries can never be restored by a 0.10 runner again.
+      #
+      # `ps3` also invalidates entries whose `~/.nsh/target` / `~/.nsh/builds`
+      # Cargo.lock froze a wasm-bindgen older than the current CLI pin. The
+      # `nsh-extra 0.11.0` dependency `wasm-bindgen = "0.2.129"` is a caret, so
+      # a fresh resolve picks the newest release (0.2.131); a cached target dir
+      # keeps the old lock and then `nsh test --target web` fails the
+      # runtime-vs-CLI version check. A warm cache key must therefore track
+      # both NSH and the wasm-bindgen-cli pin. Bump this segment whenever the
+      # `wasm_bindgen_version` pin changes (PR #637 web-extras failure).
+      - uses: actions/cache/restore@v4
+        id: nsh-cache
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.nsh/target
+            ~/.nsh/nshms
+            ~/.nsh/builds
+          key: nsh-web-tests-${{ runner.os }}-0.11.0-ps3-${{ hashFiles('web/nsh.lock', 'web/nsh.json') }}
+          restore-keys: |
+            nsh-web-tests-${{ runner.os }}-0.11.0-ps3-
+      # Issue #212: a self-hosted runner keeps its cache between jobs, so the
+      # archive restore/save above is pure overhead there and the job is told to
+      # reuse the persistent dirs in place. A hosted runner has a fresh home per
+      # job, so the actions/cache step above is its only source. The condition is
+      # `runner.environment`, not a variable, so the two never disagree.
+      - name: reuse the self-hosted cache in place
+        if: runner.environment == 'self-hosted'
+        run: |
+          set -euo pipefail
+          echo "self-hosted: ~/.nsh/{target,nshms,builds} are reused in place"
+          du -sh ~/.nsh/target ~/.nsh/nshms ~/.nsh/builds 2>/dev/null || true
+      - name: verify the shard manifests
+        # No NSH needed: the fixtures prove the checker rejects a duplicated,
+        # stale or non-test path and places an undeclared one by the #400 hash
+        # rule; --check compares the effective split (declared + auto) with
+        # `git ls-files`. Both shard jobs run this, so the gate cannot lose a
+        # test file in either shard's copy of the tree.
+        run: |
+          set -euo pipefail
+          node scripts/shard-autogroup.test.mjs
+          node scripts/web-tests-shards.test.mjs
+          node scripts/web-tests-shards.mjs --check
+      - name: full web/TUI suite (shard ${{ matrix.shard }})
+        # No path, no --filter, no retry, no allowed failures: the runner holds
+        # the other shard's files outside web/ (and verifies the remaining tree
+        # equals this shard's manifest), then runs the same suite invocation as
+        # the single-job gate.
+        run: node scripts/web-tests-shards.mjs run ${{ matrix.shard }}
+      # Issue #376 P0-2, corrected after review: the save runs AFTER the suite,
+      # never before it. Two failure modes made the earlier placement wrong:
+      # a partial restore (the `restore-keys` prefix) would have uploaded
+      # PRE-BUILD bytes under the new primary key and poisoned that identity
+      # for every later run, and on a total miss the paths did not exist yet,
+      # so `cache/save` would fail the job.
+      #
+      # The step below therefore requires (a) main, (b) shard a, (c) the
+      # primary key missed, and (d) the build actually produced the directories.
+      # (d) is an explicit check rather than `continue-on-error`: a save that
+      # silently does nothing hides a broken cache, while a named skip explains
+      # itself. `cache-primary-key` is the key restore requested, not the key it
+      # hit, so a prefix-restored run still writes the intended identity.
+      #
+      # Issue #434: the check runs on every shard-a run, not only main, so a PR
+      # log proves the paths exist before a main run is asked to save them. The
+      # save condition below still restricts the upload to main + miss.
+      - name: check the NSH build produced cacheable output
+        if: matrix.shard == 'a'
+        id: nsh-built
+        run: |
+          set -euo pipefail
+          echo "NSH home top level:"
+          du -sh "$HOME"/.nsh/* 2>/dev/null || true
+          if [ -d web/target ]; then du -sh web/target; else echo "no web/target"; fi
+          for dir in "$HOME/.nsh/target" "$HOME/.nsh/builds" "$HOME/.nsh/nshms"; do
+            if [ -d "$dir" ]; then
+              du -sh "$dir" 2>/dev/null || true
+            else
+              echo "missing: $dir"
+            fi
+          done
+          if [ -d "$HOME/.nsh/target" ] && [ -d "$HOME/.nsh/builds" ]; then
+            echo "produced=true" | tee -a "$GITHUB_OUTPUT"
+          else
+            echo "produced=false" | tee -a "$GITHUB_OUTPUT"
+            echo "no ~/.nsh/target or ~/.nsh/builds after the suite: nothing to save"
+          fi
+          # Cargo may not create the git cache when every dependency is from
+          # crates.io. Create both archive roots so a save with all paths
+          # present does not skip on an absent ~/.cargo/git.
+          mkdir -p "$HOME/.cargo/registry" "$HOME/.cargo/git"
+      - name: save the NSH build cache (main, shard a, miss, after the build)
+        if: matrix.shard == 'a' && github.ref == 'refs/heads/main' && steps.nsh-cache.outputs.cache-hit != 'true' && steps.nsh-built.outputs.produced == 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.nsh/target
+            ~/.nsh/nshms
+            ~/.nsh/builds
+          key: ${{ steps.nsh-cache.outputs.cache-primary-key }}
+
+  web-extras:
+    # Issue #434 (from #424/#426): two one-file target gates used to run after
+    # the full TUI suite inside shard a.
+    #
+    #   · `board.web.test.tsx` with `--target web` is the real browser
+    #     clip/geometry gate for the queue and task pages (issue #309);
+    #   · `conversation.mounts.test.tsx` headless is the only form of the
+    #     `workCounts()` mount budget (issue #303).
+    #
+    # Issue #466 adds a third: `toolbar-followup.test.tsx` headless. The TUI
+    # suite runs the same file, but its terminal branch keeps only the
+    # behavior contract (folding is off on a character grid), so the
+    # narrow-bar containment and 44px point-geometry assertions that guard
+    # the toolbar fixes never execute in the shards. One headless run here
+    # makes the regression gate real in CI, as the mount-count step does for
+    # #303.
+    #
+    # All three are real coverage and stay fail-closed, but each pays a
+    # separate target build, so serializing them after the suite made shard a
+    # the run's critical path (5.4–11.8m of extra wall). They now run here in
+    # the first wave, in parallel with the three suite shards. The TUI suite
+    # still runs `board.web.test.tsx` in its own shard; this job is the only
+    # browser-target run of that file, so the browser gate is not duplicated.
+    #
+    # The job uses the same NSH cache identity as the shards (read-only). On a
+    # warm cache it restores the shard build and only compiles the web/headless
+    # variants; on a cold cache it pays the same build it paid before, but in
+    # parallel. No `continue-on-error`, no retry, no filtering.
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          # The browser and headless cases bundle the app, which imports the
+          # pinned Solid Glass submodule through its barrel (issue #488).
+          submodules: true
+          # third_party/nsh-solid-glass is public, so github.token can read it.
+          # If NSH_SOLID_GLASS_TOKEN is set it is used first; otherwise the
+          # checkout falls back to github.token. The token expression is unchanged.
+          token: ${{ secrets.NSH_SOLID_GLASS_TOKEN || github.token }}
+      - uses: native-shell/setup-nsh@v1
+        id: nsh
+        with:
+          version: v0.11.0
+      - name: verify the NSH pin
+        run: |
+          set -euo pipefail
+          echo "setup-nsh resolved: ${{ steps.nsh.outputs.nsh-version }}"
+          test "${{ steps.nsh.outputs.version }}" = "0.11.0"
+      - uses: actions/cache/restore@v4
+        id: nsh-cache
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.nsh/target
+            ~/.nsh/nshms
+            ~/.nsh/builds
+          key: nsh-web-tests-${{ runner.os }}-0.11.0-ps3-${{ hashFiles('web/nsh.lock', 'web/nsh.json') }}
+          restore-keys: |
+            nsh-web-tests-${{ runner.os }}-0.11.0-ps3-
+      - name: web test toolchain (extras)
+        # `nsh test --target web` builds the wasm test harness, so it needs the
+        # wasm32 target and the wasm-bindgen CLI matching nsh's runtime. The CLI
+        # is installed into ~/.keel-tools/bin (not the runner's ~/.cargo/bin),
+        # path-gated and version-pinned to 0.2.131, and asserted after the
+        # install so a stale binary fails closed. The NSH cache identity above
+        # carries the same pin (`-ps3-`); bump it with the pin or a warm target
+        # dir restores a stale wasm-bindgen resolution (PR #637). Moved here
+        # from shard a by #434; the TUI shards no longer install this toolchain.
+        # It is not in the main-save NSH cache path: shard a (the only writer)
+        # does not produce it, so extras installs it on every run, in parallel
+        # with the suite shards.
+        run: |
+          set -euo pipefail
+          if ! command -v cargo >/dev/null 2>&1; then
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+            echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          fi
+          export PATH="$HOME/.keel-tools/bin:$HOME/.cargo/bin:$PATH"
+          if ! rustup target list --installed 2>/dev/null | grep -qx 'wasm32-unknown-unknown'; then
+            rustup target add wasm32-unknown-unknown
+          fi
+          if ! rustup component list --installed 2>/dev/null | grep -q '^llvm-tools'; then
+            rustup component add llvm-tools
+          fi
+          wasm_bindgen_version="0.2.131"
+          if ! command -v wasm-bindgen >/dev/null 2>&1 || [ "$(wasm-bindgen --version 2>/dev/null | awk '{print $2}')" != "$wasm_bindgen_version" ]; then
+            cargo install --root "$HOME/.keel-tools" wasm-bindgen-cli --version "$wasm_bindgen_version" --locked
+          fi
+          test "$(wasm-bindgen --version | awk '{print $2}')" = "$wasm_bindgen_version"
+          echo "$HOME/.keel-tools/bin" >> "$GITHUB_PATH"
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          rustbin="$(rustc --print sysroot)/lib/rustlib/$(rustc -vV | sed -n 's/^host: //p')/bin"
+          if [ -d "$rustbin" ]; then echo "$rustbin" >> "$GITHUB_PATH"; fi
+      - name: board browser geometry gate (extras)
+        # Issue #309: the real browser clip/geometry gate for both board work
+        # surfaces (queue and task pages at 1280×900 / 390×844). TUI-target
+        # cases stay the layout smoke; `clipped` here is the browser's overflow
+        # clip. nsh 0.10.0 ships the nsh-testing wasm32 fix (upstream
+        # #5348/#5115), so a cold cargo cache builds the web test host without
+        # the 0.9.0 patch.
+        run: cd web && nsh test --target web src/screens/board/board.web.test.tsx
+      - name: board embed clipping gate (extras)
+        # keel-embeddable-board-view B3: board-embed.web.test.tsx holds the
+        # browser-only embed-pane clipping cases (600px pane in a 1440 window:
+        # task single-column + queue rows; 390 viewport). The TUI shards return
+        # early on `browserTarget` -> ERR_NSH_TEST_UNSUPPORTED, so this step
+        # gives the file real teeth.
+        run: cd web && nsh test --target web src/screens/board/board-embed.web.test.tsx
+      - name: teams mission tooltip gate (extras)
+        # Slice 5: the two-line mission keeps the full sentence available on
+        # hover. Browser-only (a terminal has no pointer).
+        run: cd web && nsh test --target web src/screens/books/teams.web.test.tsx
+      - name: conversation browser failure-banner gate (extras)
+        # Regression guard for the Slice 2 failure-card hierarchy: the deleted
+        # transcript sentence must stay deleted and the failure card must stay
+        # below the clip box. This file used to run only in the TUI shard, where
+        # every browser-target case returns early — a stale `text:` lookup for
+        # the removed sentence therefore stayed green there and crashed only on
+        # `--target web` (PR #471 review). The 390 long-session case is a known
+        # baseline bleed (#471 comment; base `fbb9dc1a` fails the same way) and
+        # is excluded from this gate until its own fix lands.
+        run: cd web && nsh test --target web src/screens/conversation.web.test.tsx --filter "失败横幅"
+      - name: conversation browser header gate (extras)
+        # Same file, the 1280 header/clip cases: long history, the approval
+        # attachment row, and the status-pane + busy composer geometry. They do
+        # not touch the known 390 baseline bleed.
+        run: cd web && nsh test --target web src/screens/conversation.web.test.tsx --filter "1280"
+      - name: workspace-s2c browser geometry gate (extras)
+        # #573: workspace-s2c.web.test.tsx holds the browser-only S2-C fill
+        # page, 768 fill-fit, right-pane restore/auto-collapse and desktop
+        # permission-face cases. The TUI shards return early on
+        # ERR_NSH_TEST_UNSUPPORTED; this step gives the file real teeth.
+        run: cd web && nsh test --target web src/screens/workspace-s2c.web.test.tsx
+      - name: settings secondary nav floating-card gate (extras)
+        # #602 slice 2: settings-nav-floating.web.test.tsx holds the
+        # browser-only settings secondary-nav-in-card geometry (secondary column
+        # + content inside the floating card, one inner scroll, SettingsFrame
+        # fit, 767/390 phone band hides the column and keeps the group home,
+        # row press changes content and selected state, light/dark WCAG AA).
+        # The TUI shards return early on ERR_NSH_TEST_UNSUPPORTED; this step
+        # gives the file real teeth.
+        run: cd web && nsh test --target web src/screens/settings-nav-floating.web.test.tsx
+      - name: headless mount-count gate (extras)
+        # Issue #303: `workCounts()` is headless-only in nsh 0.10.0, so the
+        # mount-item budget cannot be asserted by the `--target tui` shards (the
+        # test self-skips the count there and still opens the session). Run that
+        # one file headless once: the count gate is CI-enforced rather than
+        # developer-only, and it is not repeated per shard.
+        run: cd web && nsh test src/screens/conversation.mounts.test.tsx
+      - name: headless toolbar containment/touch gate (extras)
+        # Issue #466: the toolbar-follow-up test's `--target tui` branch keeps
+        # the terminal behavior contract (every tool present, folding off) and
+        # skips the point geometry; the 44×44 and narrow-bar containment
+        # assertions would otherwise run only on a developer's headless host.
+        # Run this one file headless once so the regression gate is real in CI.
+        run: cd web && nsh test src/ui/kit/components/toolbar-followup.test.tsx
+      - name: headless B2 form adapter geometry gate (extras)
+        # #569: b2-forms pins the Switch `first` row divider (40 vs 41) and
+        # Textarea `rows` height (rows*20+16; omitted = sg 4-row default) on a
+        # pixel-reporting target; the TUI shards self-skip that case.
+        run: cd web && nsh test src/ui/kit/components/b2-forms.test.tsx
+      - name: headless LedgerSheet ScrollArea geometry gate (extras)
+        # PR #579 review P1: the books ledger diff ScrollArea root is a row
+        # (viewport + 12 pt `-bar` gutter). The TUI shards have no layout tree
+        # and skip this case; run it headless once so the row geometry,
+        # containment and the negative control against a caller flexDirection
+        # override are real in CI.
+        run: cd web && nsh test src/screens/books/groups-ledger.web.test.tsx
+
+  kit:
+    # Issue #445: `web/tsconfig.json` excludes `kit/**` (it must never pull the
+    # kit-only dependencies into the product type check), so after #436 `gates`
+    # no longer type-checks the kit and the `web-tests` shards only run
+    # `kit/KitGallery.test.tsx` — not the kit's own `nsh check`, its suite, or
+    # the Apple player check. PR #438 shipped that coverage only through the
+    # local `scripts/kit-gate.sh`, whose full run also pays the 1500s `tui-web`
+    # suite and a browser phase — neither belongs in CI. This job carries the
+    # CI-stable half of that gate, independently and fail-closed:
+    #
+    #   · `web/kit` type check and the kit test suite (gallery, preview
+    #     manifest contract, canvas, InputGroup, shell layers);
+    #   · the standalone Apple preview player's own `nsh check` (its
+    #     shadcn-nsh dependency is pinned by apple/nsh.lock);
+    #   · a real `nsh package --target web` product package, then
+    #     `scripts/preview-boundary.mjs --package` over the built bundle, so
+    #     "no preview renderer in the product artifact" is proven against the
+    #     artifact, not just the source graph.
+    #
+    # It is a separate job rather than a `web-extras` step: web-extras already
+    # owns the board browser and headless mount gates, and appending a product
+    # package build would lengthen its critical path. This job starts in the
+    # first wave, in parallel with the shards. No `continue-on-error`, no
+    # filtering and no job-level `if:`; a kit, Apple or package failure is a
+    # red PR.
+    #
+    # `tui-web` is deliberately absent: its 1500s bound is the local gate's
+    # environment limit, not a CI gate. The TUI suite is already sharded in
+    # `web-tests`, and `board.web.test.tsx` + the headless mount case run in
+    # `web-extras`.
+    #
+    # 30, not 20: a new `web/nsh.lock` identity (0.11.0) means the first PR
+    # builds the nsh-extra web runtime cold; with no main cache to restore, the
+    # cold kit job reached ~19m across suite + package (package alone 5m41s in
+    # run 50477213080), so 30m leaves headroom. `web-extras`/`web-tests` are
+    # 40m, not 30.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          # The kit gallery and the product package are bundled with NSH; both
+          # need the pinned Solid Glass submodule (issue #488).
+          submodules: true
+          # third_party/nsh-solid-glass is public, so github.token can read it.
+          # If NSH_SOLID_GLASS_TOKEN is set it is used first; otherwise the
+          # checkout falls back to github.token. The token expression is unchanged.
+          token: ${{ secrets.NSH_SOLID_GLASS_TOKEN || github.token }}
+      # Same pin as every other NSH install site (issue #181/#183).
+      - uses: native-shell/setup-nsh@v1
+        id: nsh
+        with:
+          version: v0.11.0
+      - name: verify the NSH pin
+        run: |
+          set -euo pipefail
+          echo "setup-nsh resolved: ${{ steps.nsh.outputs.nsh-version }}"
+          test "${{ steps.nsh.outputs.version }}" = "0.11.0"
+      # Read-only restore of the same identity the shards and web-extras use.
+      # The product package's web runtime artifacts live in `~/.nsh/target`
+      # (nsh forces its own cargo target dir), so a warm entry skips most of
+      # the Rust build. This job never saves: `web-tests` shard a is the single
+      # writer of this key (see the cache comment there). The `-ps3-` key
+      # tracks the wasm-bindgen-cli pin too: bump both together.
+      - uses: actions/cache/restore@v4
+        id: nsh-cache
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.nsh/target
+            ~/.nsh/nshms
+            ~/.nsh/builds
+          key: nsh-web-tests-${{ runner.os }}-0.11.0-ps3-${{ hashFiles('web/nsh.lock', 'web/nsh.json') }}
+          restore-keys: |
+            nsh-web-tests-${{ runner.os }}-0.11.0-ps3-
+      # Issue #445: the product package needs the same wasm toolchain `web-extras`
+      # installs (nsh 0.10 builds nsh-extra's web runtime from Rust/wasm), but
+      # paying a `cargo install wasm-bindgen-cli` in a fourth job is waste.
+      # release.yml already proved this exact cache identity: the CLI is a
+      # 0.2.131-pinned binary under ~/.cargo/bin, restored from main. PRs
+      # restore and never save (the repository's cache rule); the save step
+      # below is main + miss only. The version assertion still fails closed on
+      # a stale binary.
+      - uses: actions/cache/restore@v4
+        id: wasm-cache
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cargo/bin/wasm-bindgen
+          key: wasm-bindgen-0.2.131-v1
+      - name: wasm toolchain (nsh-extra web runtime)
+        # Mirrors web-extras' install (rustup fallback, wasm32 target,
+        # llvm-tools for the Rust crate's archiver) and release.yml's
+        # wasm-bindgen pin. The `-ps3-` NSH cache identity tracks this pin too
+        # (bump both together). The final `test` is the fail-closed version check:
+        # a restored or freshly installed CLI of another version fails here.
+        run: |
+          set -euo pipefail
+          if ! command -v cargo >/dev/null 2>&1; then
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+          fi
+          export PATH="$HOME/.cargo/bin:$PATH"
+          if ! rustup target list --installed 2>/dev/null | grep -qx 'wasm32-unknown-unknown'; then
+            rustup target add wasm32-unknown-unknown
+          fi
+          if ! rustup component list --installed 2>/dev/null | grep -q '^llvm-tools'; then
+            rustup component add llvm-tools
+          fi
+          wasm_bindgen_version="0.2.131"
+          if ! command -v wasm-bindgen >/dev/null 2>&1 || [ "$(wasm-bindgen --version 2>/dev/null | awk '{print $2}')" != "$wasm_bindgen_version" ]; then
+            cargo install wasm-bindgen-cli --version "$wasm_bindgen_version" --locked
+          fi
+          test "$(wasm-bindgen --version | awk '{print $2}')" = "$wasm_bindgen_version"
+          # The Rust toolchain's llvm-ar and cargo stay on PATH for `nsh
+          # package` (package-web.sh makes the same PATH adjustment).
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          rustbin="$(rustc --print sysroot)/lib/rustlib/$(rustc -vV | sed -n 's/^host: //p')/bin"
+          if [ -d "$rustbin" ]; then echo "$rustbin" >> "$GITHUB_PATH"; fi
+      # Main repopulates the shared identity only after a miss and a successful
+      # install; a PR run never uploads a cache scoped to its ephemeral ref.
+      - name: save the wasm-bindgen cache (main, miss, after the install)
+        if: github.ref == 'refs/heads/main' && steps.wasm-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cargo/bin/wasm-bindgen
+          key: wasm-bindgen-0.2.131-v1
+      - name: kit type check
+        # `nsh check` generates the kit's typings and type-checks the app; it is
+        # the same invocation kit-gate.sh runs for the kit.
+        run: cd web/kit && nsh check
+      - name: kit test suite
+        # The kit's own suite: gallery grid, preview manifest contract, canvas,
+        # InputGroup, shell layers. No path, no --filter, no retry.
+        run: cd web/kit && nsh test
+      - name: Apple preview type check (check-apple)
+        # The standalone Apple player is excluded from the kit's tsconfig and
+        # checked with its own nsh.json + nsh.lock (shadcn-nsh v0.20.0 pinned in
+        # apple/nsh.lock). `nsh check` resolves the pinned dependency and fails
+        # closed on a type error.
+        run: cd web/kit/preview/canvas/apple && nsh check
+      - name: preview-boundary controls (self-test)
+        # The negative controls: the dirty graph/manifest/package fixtures must
+        # be rejected and their clean twins accepted. Without this, a gate that
+        # stopped rejecting would look green in the package step below.
+        run: node scripts/preview-boundary.mjs --self-test
+      - name: build the product web package (preview-boundary subject)
+        # The subject is the real product artifact: the same build the local
+        # kit-gate points the boundary at. Building into the gate's documented
+        # path keeps this job identical to the local invocation.
+        run: cd web && nsh package --target web -o dist-preview-regression
+      - name: preview-boundary package gate
+        # graph + manifest + package in one verdict. Exit 3 (UNCOVERED) is a
+        # non-zero failure: a package that was not read is never a pass. The
+        # package root `Keel/` must carry its `app.<hash>.js` or the script
+        # reports UNCOVERED and this step fails.
+        run: node scripts/preview-boundary.mjs --web web --kit web/kit --package web/dist-preview-regression/Keel
+
+  test-windows:
+    # Compile/unit gate on a native Windows runner. GitHub's Windows runners do
+    # not support the Linux PostgreSQL service container, so KEEL_TEST_DSN
+    # integration tests skip here; the Linux `test` job remains authoritative
+    # for -race, PostgreSQL integration, the size gate and the catalog.
+    # Unix-only fault-injection harnesses (chaos/e2e/r1diff/mcpappload) and
+    # signal/sidecar tests carry !windows build tags. A green job here is not
+    # published-asset Windows verification; that is the real-machine gate.
+    #
+    # Issue #212: runner selection is a repository variable, never a fixed
+    # label. `WIN_POOL` is a JSON array (documented default
+    # ["self-hosted","Windows","X64"]); when it is unset the expression falls
+    # back to the GitHub-hosted `windows-latest`, so a pool that was never
+    # configured cannot leave this job queued forever (a self-hosted job's
+    # `timeout-minutes` does not start until a runner picks it up, and the
+    # platform only cancels it after 24 hours).
+    runs-on: ${{ fromJSON(vars.WIN_POOL || '["windows-latest"]') }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          # A self-hosted runner keeps its working tree between jobs; a hosted
+          # runner starts clean anyway.
+          clean: ${{ runner.environment != 'self-hosted' }}
+      - uses: actions/setup-go@v7.1.0
+        with:
+          go-version: "1.27.3"
+          # Hosted runners have a fresh home per job, so the actions cache is
+          # their only state. A self-hosted runner keeps Go's own per-user
+          # GOCACHE/GOMODCACHE across jobs already; disabling the archive there
+          # reuses that state in place instead of downloading and uploading it
+          # every run. The pinned toolchain above is what keys the hosted cache,
+          # together with go.sum via setup-go.
+          cache: ${{ runner.environment != 'self-hosted' }}
+      - name: gofmt
+        # `shell: bash` resolved to the WSL stub on some self-hosted Windows
+        # runners. `pwsh` is on every Windows runner image (and on a self-hosted
+        # pool it is the default shell for `run:`), and the check still fails on
+        # a single unformatted file.
+        shell: pwsh
+        run: |
+          $unformatted = & gofmt -l .
+          if ($LASTEXITCODE -ne 0) { Write-Error "gofmt failed"; exit 1 }
+          if ($unformatted) {
+            Write-Error "gofmt required for:`n$($unformatted -join "`n")"
+            exit 1
+          }
+      - name: go vet
+        run: go vet ./...
+      - name: go test
+        # No PostgreSQL service; DSN-dependent suites skip. -p 1 keeps packages
+        # that share files or loopback ports from racing each other.
+        run: go test -p 1 ./...
+      - name: go build
+        run: go build ./...

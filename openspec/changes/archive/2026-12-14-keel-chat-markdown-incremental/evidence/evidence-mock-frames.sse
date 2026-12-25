@@ -1,0 +1,230 @@
+id: 1
+event: user.message
+data: {"delivery":"queue","requestId":"req-md-2","text":"请输出一份发布检查清单（markdown）"}
+
+event: partial
+data: {"type":"thinking.delta","delta":"先检查发布清","at":"2026-12-09T07:32:16.042402Z"}
+
+event: partial
+data: {"type":"thinking.delta","delta":"单，再确认构","at":"2026-12-09T07:32:16.089937Z"}
+
+event: partial
+data: {"type":"thinking.delta","delta":"建与签名状态","at":"2026-12-09T07:32:16.137213Z"}
+
+event: partial
+data: {"type":"thinking.delta","delta":"。","at":"2026-12-09T07:32:16.184171Z"}
+
+event: partial
+data: {"type":"assistant.delta","delta":"## ","at":"2026-12-09T07:32:16.230966Z"}
+
+event: partial
+data: {"type":"assistant.delta","delta":"发布检","at":"2026-12-09T07:32:16.278327Z"}
+
+event: partial
+data: {"type":"assistant.delta","delta":"查\n\n","at":"2026-12-09T07:32:16.325582Z"}
+
+event: partial
+data: {"type":"assistant.delta","delta":"第一行","at":"2026-12-09T07:32:16.372981Z"}
+
+event: partial
+data: {"type":"assistant.delta","delta":"说明。","at":"2026-12-09T07:32:16.419713Z"}
+
+event: partial
+data: {"type":"assistant.delta","delta":"\nse","at":"2026-12-09T07:32:16.464745Z"}
+
+event: partial
+data: {"type":"assistant.delta","delta":"con","at":"2026-12-09T07:32:16.511362Z"}
+
+event: partial
+data: {"type":"assistant.delta","delta":"d l","at":"2026-12-09T07:32:16.557553Z"}
+
+event: partial
+data: {"type":"assistant.delta","delta":"ine","at":"2026-12-09T07:32:16.60502Z"}
+
+event: partial
+data: {"type":"assistant.delta","delta":"\n\n|","at":"2026-12-09T07:32:16.650697Z"}
+
+event: partial
+data: {"type":"assistant.delta","delta":" 项目","at":"2026-12-09T07:32:16.696981Z"}
+
+event: partial
+data: {"type":"assistant.delta","delta":" | ","at":"2026-12-09T07:32:16.745549Z"}
+
+event: partial
+data: {"type":"assistant.delta","delta":"状态 ","at":"2026-12-09T07:32:16.791236Z"}
+
+event: partial
+data: {"type":"assistant.delta","delta":"|\n|","at":"2026-12-09T07:32:16.837177Z"}
+
+event: partial
+data: {"type":"assistant.delta","delta":"---","at":"2026-12-09T07:32:16.884504Z"}
+
+event: partial
+data: {"type":"assistant.delta","delta":"|--","at":"2026-12-09T07:32:16.93188Z"}
+
+event: partial
+data: {"type":"assistant.delta","delta":"-|\n","at":"2026-12-09T07:32:16.979158Z"}
+
+event: partial
+data: {"type":"assistant.delta","delta":"| 构","at":"2026-12-09T07:32:17.026603Z"}
+
+event: partial
+data: {"type":"assistant.delta","delta":"建 |","at":"2026-12-09T07:32:17.073001Z"}
+
+event: partial
+data: {"type":"assistant.delta","delta":" 通过","at":"2026-12-09T07:32:17.120448Z"}
+
+event: partial
+data: {"type":"assistant.delta","delta":" |\n","at":"2026-12-09T07:32:17.167151Z"}
+
+event: partial
+data: {"type":"assistant.delta","delta":"| 签","at":"2026-12-09T07:32:17.213413Z"}
+
+event: partial
+data: {"type":"assistant.delta","delta":"名 |","at":"2026-12-09T07:32:17.261432Z"}
+
+event: partial
+data: {"type":"assistant.delta","delta":" 待定","at":"2026-12-09T07:32:17.308778Z"}
+
+event: partial
+data: {"type":"assistant.delta","delta":" |\n","at":"2026-12-09T07:32:17.355001Z"}
+
+event: partial
+data: {"type":"assistant.delta","delta":"\n``","at":"2026-12-09T07:32:17.402326Z"}
+
+event: partial
+data: {"type":"assistant.delta","delta":"`ts","at":"2026-12-09T07:32:17.448942Z"}
+
+event: partial
+data: {"type":"assistant.delta","delta":"\nco","at":"2026-12-09T07:32:17.497678Z"}
+
+event: partial
+data: {"type":"assistant.delta","delta":"nst","at":"2026-12-09T07:32:17.547509Z"}
+
+event: partial
+data: {"type":"assistant.delta","delta":" re","at":"2026-12-09T07:32:17.594164Z"}
+
+event: partial
+data: {"type":"assistant.delta","delta":"ady","at":"2026-12-09T07:32:17.639679Z"}
+
+event: partial
+data: {"type":"assistant.delta","delta":" = ","at":"2026-12-09T07:32:17.686015Z"}
+
+event: partial
+data: {"type":"assistant.delta","delta":"tru","at":"2026-12-09T07:32:17.732347Z"}
+
+event: partial
+data: {"type":"assistant.delta","delta":"e;\n","at":"2026-12-09T07:32:17.779757Z"}
+
+event: partial
+data: {"type":"assistant.delta","delta":"con","at":"2026-12-09T07:32:17.825529Z"}
+
+event: partial
+data: {"type":"assistant.delta","delta":"sol","at":"2026-12-09T07:32:17.871069Z"}
+
+event: partial
+data: {"type":"assistant.delta","delta":"e.l","at":"2026-12-09T07:32:17.918442Z"}
+
+event: partial
+data: {"type":"assistant.delta","delta":"og(","at":"2026-12-09T07:32:17.965152Z"}
+
+event: partial
+data: {"type":"assistant.delta","delta":"rea","at":"2026-12-09T07:32:18.01328Z"}
+
+event: partial
+data: {"type":"assistant.delta","delta":"dy)","at":"2026-12-09T07:32:18.060984Z"}
+
+event: partial
+data: {"type":"assistant.delta","delta":";\n`","at":"2026-12-09T07:32:18.106647Z"}
+
+event: partial
+data: {"type":"assistant.delta","delta":"``\n","at":"2026-12-09T07:32:18.152994Z"}
+
+event: partial
+data: {"type":"assistant.delta","delta":"\n- ","at":"2026-12-09T07:32:18.198957Z"}
+
+event: partial
+data: {"type":"assistant.delta","delta":"中文与","at":"2026-12-09T07:32:18.246456Z"}
+
+event: partial
+data: {"type":"assistant.delta","delta":" En","at":"2026-12-09T07:32:18.293916Z"}
+
+event: partial
+data: {"type":"assistant.delta","delta":"gli","at":"2026-12-09T07:32:18.341304Z"}
+
+event: partial
+data: {"type":"assistant.delta","delta":"sh ","at":"2026-12-09T07:32:18.388731Z"}
+
+event: partial
+data: {"type":"assistant.delta","delta":"混排\n","at":"2026-12-09T07:32:18.434994Z"}
+
+event: partial
+data: {"type":"assistant.delta","delta":"  -","at":"2026-12-09T07:32:18.482384Z"}
+
+event: partial
+data: {"type":"assistant.delta","delta":" 嵌套","at":"2026-12-09T07:32:18.529712Z"}
+
+event: partial
+data: {"type":"assistant.delta","delta":"列表\n","at":"2026-12-09T07:32:18.576359Z"}
+
+event: partial
+data: {"type":"assistant.delta","delta":"  -","at":"2026-12-09T07:32:18.622601Z"}
+
+event: partial
+data: {"type":"assistant.delta","delta":" 第二","at":"2026-12-09T07:32:18.66823Z"}
+
+event: partial
+data: {"type":"assistant.delta","delta":"项\n\n","at":"2026-12-09T07:32:18.715947Z"}
+
+event: partial
+data: {"type":"assistant.delta","delta":"\u003e 引","at":"2026-12-09T07:32:18.76157Z"}
+
+event: partial
+data: {"type":"assistant.delta","delta":"用一行","at":"2026-12-09T07:32:18.809171Z"}
+
+event: partial
+data: {"type":"assistant.delta","delta":"\n\n见","at":"2026-12-09T07:32:18.856475Z"}
+
+event: partial
+data: {"type":"assistant.delta","delta":" [文","at":"2026-12-09T07:32:18.902735Z"}
+
+event: partial
+data: {"type":"assistant.delta","delta":"档](","at":"2026-12-09T07:32:18.948275Z"}
+
+event: partial
+data: {"type":"assistant.delta","delta":"htt","at":"2026-12-09T07:32:18.995371Z"}
+
+event: partial
+data: {"type":"assistant.delta","delta":"ps:","at":"2026-12-09T07:32:19.04281Z"}
+
+event: partial
+data: {"type":"assistant.delta","delta":"//e","at":"2026-12-09T07:32:19.089169Z"}
+
+event: partial
+data: {"type":"assistant.delta","delta":"xam","at":"2026-12-09T07:32:19.136641Z"}
+
+event: partial
+data: {"type":"assistant.delta","delta":"ple","at":"2026-12-09T07:32:19.183121Z"}
+
+event: partial
+data: {"type":"assistant.delta","delta":".co","at":"2026-12-09T07:32:19.231968Z"}
+
+event: partial
+data: {"type":"assistant.delta","delta":"m/d","at":"2026-12-09T07:32:19.279602Z"}
+
+event: partial
+data: {"type":"assistant.delta","delta":"ocs","at":"2026-12-09T07:32:19.323751Z"}
+
+event: partial
+data: {"type":"assistant.delta","delta":")。","at":"2026-12-09T07:32:19.370276Z"}
+
+id: 2
+event: assistant.message
+data: {"api":"openai","content":[{"type":"thinking","thinking":"先检查发布清单，再确认构建与签名状态。"},{"type":"text","text":"## 发布检查\n\n第一行说明。\nsecond line\n\n| 项目 | 状态 |\n|---|---|\n| 构建 | 通过 |\n| 签名 | 待定 |\n\n```ts\nconst ready = true;\nconsole.log(ready);\n```\n\n- 中文与 English 混排\n  - 嵌套列表\n  - 第二项\n\n\u003e 引用一行\n\n见 [文档](https://example.com/docs)。"}],"inputSeqs":[1],"provider":"openai","responseId":"chatcmpl-keel-evidence","responseModel":"md-fixture","role":"assistant","stopReason":"end_turn","timestamp":0,"usage":{"inputTokens":12,"outputTokens":64}}
+
+id: 3
+event: run.finished
+data: {"status":"done","turns":1,"tokens":{"input":12,"output":64,"total":76},"context":{"messages":3,"tokens":12},"stopReason":"end_turn","durationMs":3396,"provider":"openai","model":"md-fixture","configHashBefore":"sha256:a43ee8b912ad67993792c3cf619ae632cda551051e5d329b73dd0e0cbc8da859","configHashAfter":"sha256:a43ee8b912ad67993792c3cf619ae632cda551051e5d329b73dd0e0cbc8da859","anchorEventSeq":1,"toolManifestHash":"sha256:660b1e1bc3263a36ddb5d3600863ed0b8690521a16d64a6350050a3dd44e1ef3","agentId":"owner","promptHash":"sha256:b0051a86734e8a93323954959fccea2652e4b1668ed453440cecc6773c6a2939","captureMode":"per-tool-call","captureSource":"stored-document@1"}
+
+: heartbeat
+

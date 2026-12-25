@@ -1,0 +1,43 @@
+# Before — origin/main @ 562bb869
+
+Command:
+    cd web && nsh test --target tui
+
+Result (macOS arm64, nsh 0.9.0, 2026-12-12):
+    960 tests: 937 passed, 21 failed, 2 skipped (21m 10s)
+
+The issue's 23 (PR #121 experiment) and 26 (current report) are host-locale dependent;
+this machine's TUI host resolves t() to zh-CN, which hides the share/English cases that
+an English host would also fail. The 21 below are the failures this host reproduces.
+
+Failures (21):
+1.  src/data/identity-access.test.ts › 范围上限：超过自己持有的范围禁用并给原因
+2.  src/data/identity-stream.test.ts › identity stream: logout clears the identity/Bot chapters and drops an in-flight flush
+3.  src/data/shares.test.ts › share labels: viewer/editor words and the 已共享 badge only above zero
+4.  src/open-intelligent/catalog/inventory.test.ts › catalog: every section count equals its visible entries
+5.  src/plugins/slots.tui.test.tsx › TUI: 系统栏的插件槽渲染 chunk 贡献，侧栏与设置同时保留
+6.  src/screens/books/i18n-english.tui.test.tsx › English: account capabilities render translated capability names
+7.  src/screens/books/i18n-english.tui.test.tsx › English: Bot work, keys, sessions and try run are translated
+8.  src/screens/books/i18n-english.tui.test.tsx › English: phone Bot capability rows translate scope and grant titles
+9.  src/screens/books/table-geometry.tui.test.tsx › TUI 1280: 员工/团队/账号/权限组/记录的表头压住数据列
+10. src/screens/books/table-geometry.tui.test.tsx › TUI 1024: 员工/团队/账号/权限组/记录的表头压住数据列
+11. src/screens/books/table-geometry.tui.test.tsx › TUI 1440: 员工/团队/账号/权限组/记录的表头压住数据列
+12. src/screens/open-intelligent.tui.test.tsx › TUI: 插件页默认显示内置组件库，打开后渲染终端目录
+13. src/screens/system-bar.test.tsx › system-bar: macOS hidden bar pads the traffic lights and draws no buttons
+14. src/screens/system-bar.test.tsx › system-bar: Windows hidden bar reserves the caption area on the right
+15. src/screens/system-bar.test.tsx › system-bar: the system title bar has no app controls and keeps the gutters
+16. src/screens/system-bar.test.tsx › system-bar: web and terminal hosts draw no controls even with a desktop module
+17. src/screens/system-bar.test.tsx › system-bar: a browser host keeps the kit gutters and no buttons
+18. src/screens/system-bar.test.tsx › system-bar: the full-screen branch draws the three host controls
+19. src/ui/kit/layout/resizable-pane.test.tsx › container: the rail is a column above 1024 only; 768 keeps the secondary navigation, 767 collapses it
+20. src/ui/kit/layout/resizable-pane.test.tsx › container: a drag commits the width and persists it
+21. src/ui/kit/layout/resizable-pane.test.tsx › container: a stored width is restored before the first drag, and clamped
+
+Categories:
+- locale source split: 1, 3 (an English host would also fail share.tui's 已共享 badge)
+- stale truth: 4, 12
+- TUI geometry / host facts: 9, 10, 11, 19, 20, 21
+- English chrome filter gap: 6, 7, 8
+- plugin top-band squeezed at 390: 5
+- headless-only module tests under --target: 13–18
+- fixture missing the logout answer: 2

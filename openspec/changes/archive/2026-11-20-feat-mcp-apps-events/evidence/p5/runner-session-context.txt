@@ -1,0 +1,7 @@
+=== RUN   TestSessionContextReachesPromptWithoutLedgerGain
+--- PASS: TestSessionContextReachesPromptWithoutLedgerGain (0.11s)
+=== RUN   TestPrependSessionContextCopiesTheMessage
+--- PASS: TestPrependSessionContextCopiesTheMessage (0.00s)
+PASS
+ok  	github.com/jixoai/keel/internal/agent	0.366s
+EXIT:0

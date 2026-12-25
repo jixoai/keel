@@ -1,0 +1,18 @@
+Post-#291 validation summary
+Base: cb56f577c2991f1f00c451e653cf29dededbfbce
+Worktree HEAD: 5770dcadd535127b87babd1507e5f7c0f36e1263 (not frozen)
+
+Manual-clock full App TUI matrix: 5/5 runs exit 0; each 25 tests passed, 0 failed. Logs in tui-manual-clock-post-291/full-1.log through full-5.log; results.txt corrected with exact counts.
+Legacy TUI suites: commands 7/7, open-intelligent 6/6, share 3/3; logs legacy-commands-post-291.log, legacy-open-intelligent-post-291.log, legacy-share-post-291.log.
+Kit gates: kit-size-lint self-test PASS; web size lint PASS. kit-icon-lint self-test PASS; web icon lint PASS.
+Web test shards: PASS; 138 files, shard counts 46/47/45, exact union, no duplicates.
+Citations: CITATIONS OK (1500).
+OpenSpec: strict validation PASS; keel-work-ia is valid.
+NSH check ./App.tsx: exit 0 (no output).
+Screenshot pixel sanity: PASS; 4 blank/transparent negatives, 10 RGB/RGBA filter decodes, truncated PNG rejection.
+Evidence-index JSON parse: PASS.
+git diff --check: PASS.
+
+Actual IAB fixture captures: loading-1280-dark.png (1280x900), loading-390-light.png (390x844), error-390-light.png (390x844, designed navigation error + Retry), permission-denied-390-light.png (390x844, missing project.read explanation). No global reconnect screenshot used as evidence.
+Preview process PID 74079 terminated; ps and lsof confirm port 13680 is released; registry row returned to released.
+Independent A/B/C review is still pending. No freeze, push, PR, or whole-change archive.

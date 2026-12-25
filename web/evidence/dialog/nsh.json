@@ -1,0 +1,10 @@
+{
+  "name": "DialogEvidence",
+  "id": "com.fde2e.keel.dialogevidence",
+  "version": "0.0.0",
+  "build": 1,
+  "appearance": "system",
+  "theme": "../../theme.solid-glass.json",
+  "entry": "App.tsx",
+  "capabilities": {}
+}

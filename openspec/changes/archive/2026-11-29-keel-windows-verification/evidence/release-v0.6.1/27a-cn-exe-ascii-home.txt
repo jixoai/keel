@@ -1,0 +1,65 @@
+﻿# Chinese exe path, ASCII KEEL_HOME 鈥?no-argument start on a fresh isolated KEEL_HOME
+date: 2026-11-29T03:10:57.9642217+08:00
+exe: E:\dev\github\keel-win-acceptance\中文 路径 测试\keel 0.6.1 发布\keel.exe
+KEEL_HOME: E:\dev\github\keel-win-acceptance\home-cn-exe-ascii
+KEEL_PG_DIR: 
+KEEL_SERVE_WEB_DIR: 
+
+started pid=76716
+PASS: health 200 after 5.1s
+PASS: ready 200 after 0.1s
+GET /v1/health: HTTP 200, 122 bytes, content-type=application/json; charset=utf-8
+GET /v1/ready: HTTP 200, 31 bytes, content-type=application/json; charset=utf-8
+GET /v1/capabilities: HTTP 200, 3161 bytes, content-type=application/json; charset=utf-8
+GET /: HTTP 200, 3084 bytes, content-type=text/html; charset=utf-8
+GET /v1/auth/session: HTTP 200, 368 bytes, content-type=application/json; charset=utf-8
+GET /icons/32.939f2df4dd.png: HTTP 200, 1676 bytes, content-type=image/png
+GET /icons/180.2edc3700b5.png: HTTP 200, 26224 bytes, content-type=image/png
+GET /nsh-bindgen.6e053710e8.js: HTTP 200, 7597 bytes, content-type=text/javascript; charset=utf-8
+GET /nsh.f7bcf3ed35.js: HTTP 200, 216407 bytes, content-type=text/javascript; charset=utf-8
+
+## Listeners
+
+LocalAddress LocalPort       State OwningProcess
+------------ ---------       ----- -------------
+127.0.0.1        13750 Established         76716
+127.0.0.1        13750 Established         76716
+127.0.0.1        13750 Established         76716
+127.0.0.1        13750 Established         76716
+127.0.0.1        13750 Established         76716
+127.0.0.1        13750      Listen         76716
+127.0.0.1        13741 Established         81380
+127.0.0.1        13741 Established         81380
+127.0.0.1        13741 Established         81380
+127.0.0.1        13741 Established         81380
+127.0.0.1        13741 Established         81380
+127.0.0.1        13741 Established         81380
+127.0.0.1        13741 Established         81380
+127.0.0.1        13741 Established         81380
+127.0.0.1        13741 Established         81380
+127.0.0.1        13741 Established         81380
+127.0.0.1        13741      Listen         81380
+
+
+
+## KEEL_HOME
+
+Mode   LastWriteTime      Length Name          
+----   -------------      ------ ----          
+d----- 2026/11/29 3:11:03        dev-pg        
+d----- 2026/11/29 3:11:01        runtime       
+-a---- 2026/11/29 3:11:03 0      dev-pg.log    
+-a---- 2026/11/29 3:11:03 0      dev-pg.log.ctl
+-a---- 2026/11/29 3:11:03 60     dev-pg.meta   
+-a---- 2026/11/29 3:11:01 33     dev-pg.pass   
+-a---- 2026/11/29 3:11:01 37     tenant        
+
+
+
+## stderr
+keel: runtime extracted to E:\dev\github\keel-win-acceptance\home-cn-exe-ascii\runtime\0.6.1
+initializing a PostgreSQL cluster in E:\dev\github\keel-win-acceptance\home-cn-exe-ascii\dev-pg (superuser keel, loopback only)
+keel serve: no KEEL_DSN, using the local development database at E:\dev\github\keel-win-acceptance\home-cn-exe-ascii\dev-pg
+2026/11/29 03:11:04 INFO creation plugin started tools=5 template=webview-react-solidglass
+2026/11/29 03:11:04 INFO example plugin started plugin=keel.example tools=2 hooks=3 triggers=0
+2026/11/29 03:11:04 INFO plugin assembly generation=1 plugins=11 active=11 pending=0

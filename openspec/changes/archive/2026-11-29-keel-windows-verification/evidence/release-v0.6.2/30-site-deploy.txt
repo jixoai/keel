@@ -1,0 +1,11 @@
+# v0.6.2 site deployment
+date: 2026-11-29T04:07:25+08:00
+
+workflow: 46184614103 (Site) — build/deploy success
+
+## live downloads page
+      1 v0.6.0
+      1 v0.6.1
+     12 v0.6.2
+## live home
+Download v0.6.2

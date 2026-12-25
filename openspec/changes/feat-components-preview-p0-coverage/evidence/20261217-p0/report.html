@@ -1,0 +1,850 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>#441 P0 kit coverage evidence</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0 auto; max-width: 1440px; padding: 32px; font: 15px/1.6 ui-sans-serif, system-ui, -apple-system, "PingFang SC", sans-serif; background: #0e1110; color: #e8ece9; }
+  h1 { font-size: 28px; margin: 0 0 8px; } h2 { border-top: 1px solid #38413c; padding-top: 24px; margin-top: 40px; }
+  code { background: #1d2421; padding: 1px 5px; border-radius: 4px; font-size: 12px; overflow-wrap: anywhere; }
+  .meta { color: #a7b3ad; } .ok { color: #8ee0b2; font-weight: 700; } .bad { color: #ff9b9b; font-weight: 700; }
+  table { width: 100%; border-collapse: collapse; margin: 16px 0 24px; }
+  th, td { border: 1px solid #38413c; padding: 8px; text-align: left; vertical-align: top; } th { background: #1d2421; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+  figure { margin: 0; background: #161c19; border: 1px solid #38413c; border-radius: 10px; padding: 10px; }
+  figure img { width: 100%; height: auto; border-radius: 6px; border: 1px solid #38413c; background: #000; }
+  figcaption { margin-top: 8px; color: #c9d3cd; font-size: 13px; }
+  ul.checks { list-style: none; padding: 0; } ul.checks li { border-left: 4px solid #38413c; padding: 6px 10px; margin: 6px 0; background: #161c19; }
+  ul.checks li.pass { border-color: #2f9e6b; } ul.checks li.fail { border-color: #e05656; }
+</style></head><body>
+<h1>#441 P0 shadcn-nsh kit coverage — Toggle / Link / NavStack</h1>
+<p class="meta">change <code>feat-components-preview-p0-coverage</code> · head <code>10cccf5e8ed29619b3a5d2bc60dc3572e3e37579</code> · generated 2026-12-17T06:12:15.685Z · run <code>20261217-p0</code></p>
+<p class="meta">package <code>/tmp/keel449-preview/KitGallery</code> · index sha256 <code>33c7786afd13c7d675a2590a9bbebdc99a90187071d07dcd5edc678c1bc541e5</code> · package sha256 <code>32ed26af9816512b3356ea75338b47d3ede009cdd716d227198f751dafc8ac76</code></p>
+<p class="meta">coverage: P0=0 · P1=16 · P2=15 · covered=43 · page-fitted=13 · missing=31 · total=87 · source <code>web/kit/preview/shadcn-nsh-coverage.md</code> · <b class="ok">consistent</b></p>
+<p class="meta">cleanup: browserClosed=true · serverClosed=true · portFreeAfter=true · port=59639</p>
+<p class="ok">PASS · checks 196/196 · shots 48 · UNCOVERED=0</p>
+
+
+<h2>Interaction checks</h2>
+<table><thead><tr><th>Interaction</th><th>Measured result</th></tr></thead><tbody><tr><td>toggle</td><td><code>{&quot;before&quot;:{&quot;text&quot;:&quot;加粗&quot;,&quot;pressed&quot;:&quot;false&quot;},&quot;after&quot;:{&quot;text&quot;:&quot;加粗&quot;,&quot;pressed&quot;:&quot;true&quot;}}</code></td></tr>
+<tr><td>link</td><td><code>{&quot;count&quot;:1,&quot;urlBefore&quot;:&quot;http://127.0.0.1:59639/?entry=Link&amp;state=default&amp;variant=default&amp;theme=dark&quot;,&quot;urlAfter&quot;:&quot;http://127.0.0.1:59639/?entry=Link&amp;state=default&amp;variant=default&amp;theme=dark&quot;}</code></td></tr>
+<tr><td>nav</td><td><code>{&quot;backCount&quot;:1,&quot;beforeDetail&quot;:true,&quot;afterRoot&quot;:true,&quot;afterDetailGone&quot;:true,&quot;afterBackCount&quot;:0}</code></td></tr></tbody></table>
+<h2>Screenshots</h2>
+<div class="grid">
+<figure><a href="screenshots/1280x800-dark-Toggle-default.png"><img src="screenshots/1280x800-dark-Toggle-default.png" alt="1280x800-dark-Toggle-default" loading="lazy"></a><figcaption>Toggle · default · default · 1280x800 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/1280x800-dark-Toggle-press.png"><img src="screenshots/1280x800-dark-Toggle-press.png" alt="1280x800-dark-Toggle-press" loading="lazy"></a><figcaption>Toggle · default · press · 1280x800 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/1280x800-dark-Toggle-disabled.png"><img src="screenshots/1280x800-dark-Toggle-disabled.png" alt="1280x800-dark-Toggle-disabled" loading="lazy"></a><figcaption>Toggle · default · disabled · 1280x800 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/1280x800-dark-Toggle-empty.png"><img src="screenshots/1280x800-dark-Toggle-empty.png" alt="1280x800-dark-Toggle-empty" loading="lazy"></a><figcaption>Toggle · default · empty · 1280x800 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/1280x800-dark-ToggleGroup-default.png"><img src="screenshots/1280x800-dark-ToggleGroup-default.png" alt="1280x800-dark-ToggleGroup-default" loading="lazy"></a><figcaption>ToggleGroup · horizontal · default · 1280x800 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/1280x800-dark-ToggleGroup-disabled.png"><img src="screenshots/1280x800-dark-ToggleGroup-disabled.png" alt="1280x800-dark-ToggleGroup-disabled" loading="lazy"></a><figcaption>ToggleGroup · horizontal · disabled · 1280x800 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/1280x800-dark-ToggleGroup-empty.png"><img src="screenshots/1280x800-dark-ToggleGroup-empty.png" alt="1280x800-dark-ToggleGroup-empty" loading="lazy"></a><figcaption>ToggleGroup · horizontal · empty · 1280x800 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/1280x800-dark-Link-default.png"><img src="screenshots/1280x800-dark-Link-default.png" alt="1280x800-dark-Link-default" loading="lazy"></a><figcaption>Link · default · default · 1280x800 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/1280x800-dark-Link-disabled.png"><img src="screenshots/1280x800-dark-Link-disabled.png" alt="1280x800-dark-Link-disabled" loading="lazy"></a><figcaption>Link · default · disabled · 1280x800 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/1280x800-dark-Link-empty.png"><img src="screenshots/1280x800-dark-Link-empty.png" alt="1280x800-dark-Link-empty" loading="lazy"></a><figcaption>Link · default · empty · 1280x800 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/1280x800-dark-NavStack-default.png"><img src="screenshots/1280x800-dark-NavStack-default.png" alt="1280x800-dark-NavStack-default" loading="lazy"></a><figcaption>NavStack · stacked · default · 1280x800 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/1280x800-dark-NavStack-empty.png"><img src="screenshots/1280x800-dark-NavStack-empty.png" alt="1280x800-dark-NavStack-empty" loading="lazy"></a><figcaption>NavStack · stacked · empty · 1280x800 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/1280x800-light-Toggle-default.png"><img src="screenshots/1280x800-light-Toggle-default.png" alt="1280x800-light-Toggle-default" loading="lazy"></a><figcaption>Toggle · default · default · 1280x800 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/1280x800-light-Toggle-press.png"><img src="screenshots/1280x800-light-Toggle-press.png" alt="1280x800-light-Toggle-press" loading="lazy"></a><figcaption>Toggle · default · press · 1280x800 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/1280x800-light-Toggle-disabled.png"><img src="screenshots/1280x800-light-Toggle-disabled.png" alt="1280x800-light-Toggle-disabled" loading="lazy"></a><figcaption>Toggle · default · disabled · 1280x800 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/1280x800-light-Toggle-empty.png"><img src="screenshots/1280x800-light-Toggle-empty.png" alt="1280x800-light-Toggle-empty" loading="lazy"></a><figcaption>Toggle · default · empty · 1280x800 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/1280x800-light-ToggleGroup-default.png"><img src="screenshots/1280x800-light-ToggleGroup-default.png" alt="1280x800-light-ToggleGroup-default" loading="lazy"></a><figcaption>ToggleGroup · horizontal · default · 1280x800 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/1280x800-light-ToggleGroup-disabled.png"><img src="screenshots/1280x800-light-ToggleGroup-disabled.png" alt="1280x800-light-ToggleGroup-disabled" loading="lazy"></a><figcaption>ToggleGroup · horizontal · disabled · 1280x800 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/1280x800-light-ToggleGroup-empty.png"><img src="screenshots/1280x800-light-ToggleGroup-empty.png" alt="1280x800-light-ToggleGroup-empty" loading="lazy"></a><figcaption>ToggleGroup · horizontal · empty · 1280x800 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/1280x800-light-Link-default.png"><img src="screenshots/1280x800-light-Link-default.png" alt="1280x800-light-Link-default" loading="lazy"></a><figcaption>Link · default · default · 1280x800 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/1280x800-light-Link-disabled.png"><img src="screenshots/1280x800-light-Link-disabled.png" alt="1280x800-light-Link-disabled" loading="lazy"></a><figcaption>Link · default · disabled · 1280x800 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/1280x800-light-Link-empty.png"><img src="screenshots/1280x800-light-Link-empty.png" alt="1280x800-light-Link-empty" loading="lazy"></a><figcaption>Link · default · empty · 1280x800 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/1280x800-light-NavStack-default.png"><img src="screenshots/1280x800-light-NavStack-default.png" alt="1280x800-light-NavStack-default" loading="lazy"></a><figcaption>NavStack · stacked · default · 1280x800 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/1280x800-light-NavStack-empty.png"><img src="screenshots/1280x800-light-NavStack-empty.png" alt="1280x800-light-NavStack-empty" loading="lazy"></a><figcaption>NavStack · stacked · empty · 1280x800 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/390x844-dark-Toggle-default.png"><img src="screenshots/390x844-dark-Toggle-default.png" alt="390x844-dark-Toggle-default" loading="lazy"></a><figcaption>Toggle · default · default · 390x844 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/390x844-dark-Toggle-press.png"><img src="screenshots/390x844-dark-Toggle-press.png" alt="390x844-dark-Toggle-press" loading="lazy"></a><figcaption>Toggle · default · press · 390x844 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/390x844-dark-Toggle-disabled.png"><img src="screenshots/390x844-dark-Toggle-disabled.png" alt="390x844-dark-Toggle-disabled" loading="lazy"></a><figcaption>Toggle · default · disabled · 390x844 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/390x844-dark-Toggle-empty.png"><img src="screenshots/390x844-dark-Toggle-empty.png" alt="390x844-dark-Toggle-empty" loading="lazy"></a><figcaption>Toggle · default · empty · 390x844 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/390x844-dark-ToggleGroup-default.png"><img src="screenshots/390x844-dark-ToggleGroup-default.png" alt="390x844-dark-ToggleGroup-default" loading="lazy"></a><figcaption>ToggleGroup · horizontal · default · 390x844 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/390x844-dark-ToggleGroup-disabled.png"><img src="screenshots/390x844-dark-ToggleGroup-disabled.png" alt="390x844-dark-ToggleGroup-disabled" loading="lazy"></a><figcaption>ToggleGroup · horizontal · disabled · 390x844 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/390x844-dark-ToggleGroup-empty.png"><img src="screenshots/390x844-dark-ToggleGroup-empty.png" alt="390x844-dark-ToggleGroup-empty" loading="lazy"></a><figcaption>ToggleGroup · horizontal · empty · 390x844 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/390x844-dark-Link-default.png"><img src="screenshots/390x844-dark-Link-default.png" alt="390x844-dark-Link-default" loading="lazy"></a><figcaption>Link · default · default · 390x844 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/390x844-dark-Link-disabled.png"><img src="screenshots/390x844-dark-Link-disabled.png" alt="390x844-dark-Link-disabled" loading="lazy"></a><figcaption>Link · default · disabled · 390x844 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/390x844-dark-Link-empty.png"><img src="screenshots/390x844-dark-Link-empty.png" alt="390x844-dark-Link-empty" loading="lazy"></a><figcaption>Link · default · empty · 390x844 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/390x844-dark-NavStack-default.png"><img src="screenshots/390x844-dark-NavStack-default.png" alt="390x844-dark-NavStack-default" loading="lazy"></a><figcaption>NavStack · stacked · default · 390x844 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/390x844-dark-NavStack-empty.png"><img src="screenshots/390x844-dark-NavStack-empty.png" alt="390x844-dark-NavStack-empty" loading="lazy"></a><figcaption>NavStack · stacked · empty · 390x844 · dark · title rgb(231, 236, 231)</figcaption></figure>
+<figure><a href="screenshots/390x844-light-Toggle-default.png"><img src="screenshots/390x844-light-Toggle-default.png" alt="390x844-light-Toggle-default" loading="lazy"></a><figcaption>Toggle · default · default · 390x844 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/390x844-light-Toggle-press.png"><img src="screenshots/390x844-light-Toggle-press.png" alt="390x844-light-Toggle-press" loading="lazy"></a><figcaption>Toggle · default · press · 390x844 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/390x844-light-Toggle-disabled.png"><img src="screenshots/390x844-light-Toggle-disabled.png" alt="390x844-light-Toggle-disabled" loading="lazy"></a><figcaption>Toggle · default · disabled · 390x844 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/390x844-light-Toggle-empty.png"><img src="screenshots/390x844-light-Toggle-empty.png" alt="390x844-light-Toggle-empty" loading="lazy"></a><figcaption>Toggle · default · empty · 390x844 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/390x844-light-ToggleGroup-default.png"><img src="screenshots/390x844-light-ToggleGroup-default.png" alt="390x844-light-ToggleGroup-default" loading="lazy"></a><figcaption>ToggleGroup · horizontal · default · 390x844 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/390x844-light-ToggleGroup-disabled.png"><img src="screenshots/390x844-light-ToggleGroup-disabled.png" alt="390x844-light-ToggleGroup-disabled" loading="lazy"></a><figcaption>ToggleGroup · horizontal · disabled · 390x844 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/390x844-light-ToggleGroup-empty.png"><img src="screenshots/390x844-light-ToggleGroup-empty.png" alt="390x844-light-ToggleGroup-empty" loading="lazy"></a><figcaption>ToggleGroup · horizontal · empty · 390x844 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/390x844-light-Link-default.png"><img src="screenshots/390x844-light-Link-default.png" alt="390x844-light-Link-default" loading="lazy"></a><figcaption>Link · default · default · 390x844 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/390x844-light-Link-disabled.png"><img src="screenshots/390x844-light-Link-disabled.png" alt="390x844-light-Link-disabled" loading="lazy"></a><figcaption>Link · default · disabled · 390x844 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/390x844-light-Link-empty.png"><img src="screenshots/390x844-light-Link-empty.png" alt="390x844-light-Link-empty" loading="lazy"></a><figcaption>Link · default · empty · 390x844 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/390x844-light-NavStack-default.png"><img src="screenshots/390x844-light-NavStack-default.png" alt="390x844-light-NavStack-default" loading="lazy"></a><figcaption>NavStack · stacked · default · 390x844 · light · title rgb(36, 43, 39)</figcaption></figure>
+<figure><a href="screenshots/390x844-light-NavStack-empty.png"><img src="screenshots/390x844-light-NavStack-empty.png" alt="390x844-light-NavStack-empty" loading="lazy"></a><figcaption>NavStack · stacked · empty · 390x844 · light · title rgb(36, 43, 39)</figcaption></figure>
+</div>
+<h2>All checks</h2>
+<ul class="checks"><li class="pass"><b>PASS</b> 1280x800-dark-Toggle-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明（无运行时 renderer）
+Toggle
+default
+default
+dark
+Toggle · primitive · kit</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Toggle-default: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Toggle-default: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Toggle-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Toggle-press: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明（无运行时 renderer）
+Toggle
+default
+press
+dark
+Toggle · primitive · kit
+s</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Toggle-press: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Toggle-press: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Toggle-press: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Toggle-disabled: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明（无运行时 renderer）
+Toggle
+default
+disabled
+dark
+Toggle · primitive · ki</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Toggle-disabled: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Toggle-disabled: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Toggle-disabled: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Toggle-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明（无运行时 renderer）
+Toggle
+default
+empty
+dark
+Toggle · primitive · kit
+s</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Toggle-empty: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Toggle-empty: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Toggle-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-ToggleGroup-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明（无运行时 renderer）
+ToggleGroup
+horizontal
+default
+dark
+ToggleGroup · co</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-ToggleGroup-default: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-ToggleGroup-default: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-ToggleGroup-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-ToggleGroup-disabled: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明（无运行时 renderer）
+ToggleGroup
+horizontal
+disabled
+dark
+ToggleGroup · c</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-ToggleGroup-disabled: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-ToggleGroup-disabled: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-ToggleGroup-disabled: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-ToggleGroup-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明（无运行时 renderer）
+ToggleGroup
+horizontal
+empty
+dark
+ToggleGroup · comp</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-ToggleGroup-empty: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-ToggleGroup-empty: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-ToggleGroup-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Link-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明（无运行时 renderer）
+Link
+default
+default
+dark
+Link · primitive · kit
+sce</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Link-default: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Link-default: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Link-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Link-disabled: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明（无运行时 renderer）
+Link
+default
+disabled
+dark
+Link · primitive · kit
+sc</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Link-disabled: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Link-disabled: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Link-disabled: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Link-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明（无运行时 renderer）
+Link
+default
+empty
+dark
+Link · primitive · kit
+scena</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Link-empty: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Link-empty: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-Link-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-NavStack-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明（无运行时 renderer）
+NavStack
+stacked
+default
+dark
+NavStack · composite ·</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-NavStack-default: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-NavStack-default: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-NavStack-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-NavStack-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明（无运行时 renderer）
+NavStack
+stacked
+empty
+dark
+NavStack · composite · k</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-NavStack-empty: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-NavStack-empty: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 1280x800-dark-NavStack-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Toggle-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明（无运行时 renderer）
+Toggle
+default
+default
+light
+Toggle · primitive · ki</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Toggle-default: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Toggle-default: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Toggle-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Toggle-press: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明（无运行时 renderer）
+Toggle
+default
+press
+light
+Toggle · primitive · kit
+</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Toggle-press: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Toggle-press: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Toggle-press: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Toggle-disabled: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明（无运行时 renderer）
+Toggle
+default
+disabled
+light
+Toggle · primitive · k</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Toggle-disabled: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Toggle-disabled: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Toggle-disabled: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Toggle-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明（无运行时 renderer）
+Toggle
+default
+empty
+light
+Toggle · primitive · kit
+</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Toggle-empty: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Toggle-empty: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Toggle-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-ToggleGroup-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明（无运行时 renderer）
+ToggleGroup
+horizontal
+default
+light
+ToggleGroup · c</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-ToggleGroup-default: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-ToggleGroup-default: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-ToggleGroup-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-ToggleGroup-disabled: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明（无运行时 renderer）
+ToggleGroup
+horizontal
+disabled
+light
+ToggleGroup · </code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-ToggleGroup-disabled: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-ToggleGroup-disabled: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-ToggleGroup-disabled: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-ToggleGroup-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明（无运行时 renderer）
+ToggleGroup
+horizontal
+empty
+light
+ToggleGroup · com</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-ToggleGroup-empty: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-ToggleGroup-empty: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-ToggleGroup-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Link-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明（无运行时 renderer）
+Link
+default
+default
+light
+Link · primitive · kit
+sc</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Link-default: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Link-default: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Link-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Link-disabled: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明（无运行时 renderer）
+Link
+default
+disabled
+light
+Link · primitive · kit
+s</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Link-disabled: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Link-disabled: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Link-disabled: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Link-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明（无运行时 renderer）
+Link
+default
+empty
+light
+Link · primitive · kit
+scen</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Link-empty: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Link-empty: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-Link-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-NavStack-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明（无运行时 renderer）
+NavStack
+stacked
+default
+light
+NavStack · composite </code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-NavStack-default: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-NavStack-default: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-NavStack-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-NavStack-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明（无运行时 renderer）
+NavStack
+stacked
+empty
+light
+NavStack · composite · </code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-NavStack-empty: no horizontal overflow <code>scrollWidth=1280 innerWidth=1280</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-NavStack-empty: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 1280x800-light-NavStack-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Toggle-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明
+（无运行时 renderer）
+Toggle
+default
+default
+dark
+Toggle · primitive · ki</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Toggle-default: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Toggle-default: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Toggle-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Toggle-press: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明
+（无运行时 renderer）
+Toggle
+default
+press
+dark
+Toggle · primitive · kit
+</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Toggle-press: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Toggle-press: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Toggle-press: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Toggle-disabled: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明
+（无运行时 renderer）
+Toggle
+default
+disabled
+dark
+Toggle · primitive · k</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Toggle-disabled: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Toggle-disabled: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Toggle-disabled: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Toggle-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明
+（无运行时 renderer）
+Toggle
+default
+empty
+dark
+Toggle · primitive · kit
+</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Toggle-empty: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Toggle-empty: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Toggle-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-ToggleGroup-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明
+（无运行时 renderer）
+ToggleGroup
+horizontal
+default
+dark
+ToggleGroup · c</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-ToggleGroup-default: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-ToggleGroup-default: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-ToggleGroup-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-ToggleGroup-disabled: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明
+（无运行时 renderer）
+ToggleGroup
+horizontal
+disabled
+dark
+ToggleGroup · </code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-ToggleGroup-disabled: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-ToggleGroup-disabled: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-ToggleGroup-disabled: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-ToggleGroup-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明
+（无运行时 renderer）
+ToggleGroup
+horizontal
+empty
+dark
+ToggleGroup · com</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-ToggleGroup-empty: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-ToggleGroup-empty: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-ToggleGroup-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Link-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明
+（无运行时 renderer）
+Link
+default
+default
+dark
+Link · primitive · kit
+sc</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Link-default: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Link-default: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Link-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Link-disabled: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明
+（无运行时 renderer）
+Link
+default
+disabled
+dark
+Link · primitive · kit
+s</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Link-disabled: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Link-disabled: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Link-disabled: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Link-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明
+（无运行时 renderer）
+Link
+default
+empty
+dark
+Link · primitive · kit
+scen</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Link-empty: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Link-empty: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-Link-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-NavStack-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明
+（无运行时 renderer）
+NavStack
+stacked
+default
+dark
+NavStack · composite </code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-NavStack-default: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-NavStack-default: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-NavStack-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-NavStack-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明
+（无运行时 renderer）
+NavStack
+stacked
+empty
+dark
+NavStack · composite · </code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-NavStack-empty: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-NavStack-empty: theme color dark <code>titleColor=rgb(231, 236, 231) brightness=233</code></li>
+<li class="pass"><b>PASS</b> 390x844-dark-NavStack-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Toggle-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明
+（无运行时 renderer）
+Toggle
+default
+default
+light
+Toggle · primitive · k</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Toggle-default: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Toggle-default: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Toggle-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Toggle-press: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明
+（无运行时 renderer）
+Toggle
+default
+press
+light
+Toggle · primitive · kit</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Toggle-press: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Toggle-press: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Toggle-press: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Toggle-disabled: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明
+（无运行时 renderer）
+Toggle
+default
+disabled
+light
+Toggle · primitive · </code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Toggle-disabled: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Toggle-disabled: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Toggle-disabled: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Toggle-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明
+（无运行时 renderer）
+Toggle
+default
+empty
+light
+Toggle · primitive · kit</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Toggle-empty: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Toggle-empty: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Toggle-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-light-ToggleGroup-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明
+（无运行时 renderer）
+ToggleGroup
+horizontal
+default
+light
+ToggleGroup · </code></li>
+<li class="pass"><b>PASS</b> 390x844-light-ToggleGroup-default: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-ToggleGroup-default: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-ToggleGroup-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-light-ToggleGroup-disabled: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明
+（无运行时 renderer）
+ToggleGroup
+horizontal
+disabled
+light
+ToggleGroup ·</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-ToggleGroup-disabled: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-ToggleGroup-disabled: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-ToggleGroup-disabled: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-light-ToggleGroup-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明
+（无运行时 renderer）
+ToggleGroup
+horizontal
+empty
+light
+ToggleGroup · co</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-ToggleGroup-empty: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-ToggleGroup-empty: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-ToggleGroup-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Link-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明
+（无运行时 renderer）
+Link
+default
+default
+light
+Link · primitive · kit
+s</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Link-default: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Link-default: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Link-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Link-disabled: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明
+（无运行时 renderer）
+Link
+default
+disabled
+light
+Link · primitive · kit
+</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Link-disabled: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Link-disabled: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Link-disabled: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Link-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明
+（无运行时 renderer）
+Link
+default
+empty
+light
+Link · primitive · kit
+sce</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Link-empty: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Link-empty: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-Link-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-light-NavStack-default: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明
+（无运行时 renderer）
+NavStack
+stacked
+default
+light
+NavStack · composite</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-NavStack-default: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-NavStack-default: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-NavStack-default: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> 390x844-light-NavStack-empty: renders ComponentsPreview scenario <code>Components Preview
+真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明
+（无运行时 renderer）
+NavStack
+stacked
+empty
+light
+NavStack · composite ·</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-NavStack-empty: no horizontal overflow <code>scrollWidth=390 innerWidth=390</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-NavStack-empty: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
+<li class="pass"><b>PASS</b> 390x844-light-NavStack-empty: 0 console/page/HTTP errors <code></code></li>
+<li class="pass"><b>PASS</b> interaction: Toggle press flips aria-pressed <code>{&quot;before&quot;:{&quot;text&quot;:&quot;加粗&quot;,&quot;pressed&quot;:&quot;false&quot;},&quot;after&quot;:{&quot;text&quot;:&quot;加粗&quot;,&quot;pressed&quot;:&quot;true&quot;}}</code></li>
+<li class="pass"><b>PASS</b> interaction: Link app-open stays in preview <code>{&quot;count&quot;:1,&quot;urlBefore&quot;:&quot;http://127.0.0.1:59639/?entry=Link&amp;state=default&amp;variant=default&amp;theme=dark&quot;,&quot;urlAfter&quot;:&quot;http://127.0.0.1:59639/?entry=Link&amp;state=default&amp;variant=default&amp;theme=dark&quot;}</code></li>
+<li class="pass"><b>PASS</b> interaction: NavStack back pops to root and hides back button <code>{&quot;backCount&quot;:1,&quot;beforeDetail&quot;:true,&quot;afterRoot&quot;:true,&quot;afterDetailGone&quot;:true,&quot;afterBackCount&quot;:0}</code></li>
+<li class="pass"><b>PASS</b> interaction: 0 console/page errors <code></code></li></ul>
+<h2>Matrix</h2>
+<table><thead><tr><th>entry</th><th>variant</th><th>state</th><th>viewport</th><th>theme</th><th>title color</th><th>scenario</th><th>shot</th></tr></thead><tbody><tr>
+  <td>Toggle</td><td>default</td><td>default</td><td>1280x800</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-dark-Toggle-default.png">1280x800-dark-Toggle-default.png</a></td>
+</tr>
+<tr>
+  <td>Toggle</td><td>default</td><td>press</td><td>1280x800</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-dark-Toggle-press.png">1280x800-dark-Toggle-press.png</a></td>
+</tr>
+<tr>
+  <td>Toggle</td><td>default</td><td>disabled</td><td>1280x800</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-dark-Toggle-disabled.png">1280x800-dark-Toggle-disabled.png</a></td>
+</tr>
+<tr>
+  <td>Toggle</td><td>default</td><td>empty</td><td>1280x800</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-dark-Toggle-empty.png">1280x800-dark-Toggle-empty.png</a></td>
+</tr>
+<tr>
+  <td>ToggleGroup</td><td>horizontal</td><td>default</td><td>1280x800</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-dark-ToggleGroup-default.png">1280x800-dark-ToggleGroup-default.png</a></td>
+</tr>
+<tr>
+  <td>ToggleGroup</td><td>horizontal</td><td>disabled</td><td>1280x800</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-dark-ToggleGroup-disabled.png">1280x800-dark-ToggleGroup-disabled.png</a></td>
+</tr>
+<tr>
+  <td>ToggleGroup</td><td>horizontal</td><td>empty</td><td>1280x800</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-dark-ToggleGroup-empty.png">1280x800-dark-ToggleGroup-empty.png</a></td>
+</tr>
+<tr>
+  <td>Link</td><td>default</td><td>default</td><td>1280x800</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-dark-Link-default.png">1280x800-dark-Link-default.png</a></td>
+</tr>
+<tr>
+  <td>Link</td><td>default</td><td>disabled</td><td>1280x800</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-dark-Link-disabled.png">1280x800-dark-Link-disabled.png</a></td>
+</tr>
+<tr>
+  <td>Link</td><td>default</td><td>empty</td><td>1280x800</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-dark-Link-empty.png">1280x800-dark-Link-empty.png</a></td>
+</tr>
+<tr>
+  <td>NavStack</td><td>stacked</td><td>default</td><td>1280x800</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-dark-NavStack-default.png">1280x800-dark-NavStack-default.png</a></td>
+</tr>
+<tr>
+  <td>NavStack</td><td>stacked</td><td>empty</td><td>1280x800</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-dark-NavStack-empty.png">1280x800-dark-NavStack-empty.png</a></td>
+</tr>
+<tr>
+  <td>Toggle</td><td>default</td><td>default</td><td>1280x800</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-light-Toggle-default.png">1280x800-light-Toggle-default.png</a></td>
+</tr>
+<tr>
+  <td>Toggle</td><td>default</td><td>press</td><td>1280x800</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-light-Toggle-press.png">1280x800-light-Toggle-press.png</a></td>
+</tr>
+<tr>
+  <td>Toggle</td><td>default</td><td>disabled</td><td>1280x800</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-light-Toggle-disabled.png">1280x800-light-Toggle-disabled.png</a></td>
+</tr>
+<tr>
+  <td>Toggle</td><td>default</td><td>empty</td><td>1280x800</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-light-Toggle-empty.png">1280x800-light-Toggle-empty.png</a></td>
+</tr>
+<tr>
+  <td>ToggleGroup</td><td>horizontal</td><td>default</td><td>1280x800</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-light-ToggleGroup-default.png">1280x800-light-ToggleGroup-default.png</a></td>
+</tr>
+<tr>
+  <td>ToggleGroup</td><td>horizontal</td><td>disabled</td><td>1280x800</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-light-ToggleGroup-disabled.png">1280x800-light-ToggleGroup-disabled.png</a></td>
+</tr>
+<tr>
+  <td>ToggleGroup</td><td>horizontal</td><td>empty</td><td>1280x800</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-light-ToggleGroup-empty.png">1280x800-light-ToggleGroup-empty.png</a></td>
+</tr>
+<tr>
+  <td>Link</td><td>default</td><td>default</td><td>1280x800</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-light-Link-default.png">1280x800-light-Link-default.png</a></td>
+</tr>
+<tr>
+  <td>Link</td><td>default</td><td>disabled</td><td>1280x800</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-light-Link-disabled.png">1280x800-light-Link-disabled.png</a></td>
+</tr>
+<tr>
+  <td>Link</td><td>default</td><td>empty</td><td>1280x800</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-light-Link-empty.png">1280x800-light-Link-empty.png</a></td>
+</tr>
+<tr>
+  <td>NavStack</td><td>stacked</td><td>default</td><td>1280x800</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-light-NavStack-default.png">1280x800-light-NavStack-default.png</a></td>
+</tr>
+<tr>
+  <td>NavStack</td><td>stacked</td><td>empty</td><td>1280x800</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/1280x800-light-NavStack-empty.png">1280x800-light-NavStack-empty.png</a></td>
+</tr>
+<tr>
+  <td>Toggle</td><td>default</td><td>default</td><td>390x844</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-dark-Toggle-default.png">390x844-dark-Toggle-default.png</a></td>
+</tr>
+<tr>
+  <td>Toggle</td><td>default</td><td>press</td><td>390x844</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-dark-Toggle-press.png">390x844-dark-Toggle-press.png</a></td>
+</tr>
+<tr>
+  <td>Toggle</td><td>default</td><td>disabled</td><td>390x844</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-dark-Toggle-disabled.png">390x844-dark-Toggle-disabled.png</a></td>
+</tr>
+<tr>
+  <td>Toggle</td><td>default</td><td>empty</td><td>390x844</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-dark-Toggle-empty.png">390x844-dark-Toggle-empty.png</a></td>
+</tr>
+<tr>
+  <td>ToggleGroup</td><td>horizontal</td><td>default</td><td>390x844</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-dark-ToggleGroup-default.png">390x844-dark-ToggleGroup-default.png</a></td>
+</tr>
+<tr>
+  <td>ToggleGroup</td><td>horizontal</td><td>disabled</td><td>390x844</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-dark-ToggleGroup-disabled.png">390x844-dark-ToggleGroup-disabled.png</a></td>
+</tr>
+<tr>
+  <td>ToggleGroup</td><td>horizontal</td><td>empty</td><td>390x844</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-dark-ToggleGroup-empty.png">390x844-dark-ToggleGroup-empty.png</a></td>
+</tr>
+<tr>
+  <td>Link</td><td>default</td><td>default</td><td>390x844</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-dark-Link-default.png">390x844-dark-Link-default.png</a></td>
+</tr>
+<tr>
+  <td>Link</td><td>default</td><td>disabled</td><td>390x844</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-dark-Link-disabled.png">390x844-dark-Link-disabled.png</a></td>
+</tr>
+<tr>
+  <td>Link</td><td>default</td><td>empty</td><td>390x844</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-dark-Link-empty.png">390x844-dark-Link-empty.png</a></td>
+</tr>
+<tr>
+  <td>NavStack</td><td>stacked</td><td>default</td><td>390x844</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-dark-NavStack-default.png">390x844-dark-NavStack-default.png</a></td>
+</tr>
+<tr>
+  <td>NavStack</td><td>stacked</td><td>empty</td><td>390x844</td><td>dark</td>
+  <td><code>rgb(231, 236, 231)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-dark-NavStack-empty.png">390x844-dark-NavStack-empty.png</a></td>
+</tr>
+<tr>
+  <td>Toggle</td><td>default</td><td>default</td><td>390x844</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-light-Toggle-default.png">390x844-light-Toggle-default.png</a></td>
+</tr>
+<tr>
+  <td>Toggle</td><td>default</td><td>press</td><td>390x844</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-light-Toggle-press.png">390x844-light-Toggle-press.png</a></td>
+</tr>
+<tr>
+  <td>Toggle</td><td>default</td><td>disabled</td><td>390x844</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-light-Toggle-disabled.png">390x844-light-Toggle-disabled.png</a></td>
+</tr>
+<tr>
+  <td>Toggle</td><td>default</td><td>empty</td><td>390x844</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-light-Toggle-empty.png">390x844-light-Toggle-empty.png</a></td>
+</tr>
+<tr>
+  <td>ToggleGroup</td><td>horizontal</td><td>default</td><td>390x844</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-light-ToggleGroup-default.png">390x844-light-ToggleGroup-default.png</a></td>
+</tr>
+<tr>
+  <td>ToggleGroup</td><td>horizontal</td><td>disabled</td><td>390x844</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-light-ToggleGroup-disabled.png">390x844-light-ToggleGroup-disabled.png</a></td>
+</tr>
+<tr>
+  <td>ToggleGroup</td><td>horizontal</td><td>empty</td><td>390x844</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-light-ToggleGroup-empty.png">390x844-light-ToggleGroup-empty.png</a></td>
+</tr>
+<tr>
+  <td>Link</td><td>default</td><td>default</td><td>390x844</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-light-Link-default.png">390x844-light-Link-default.png</a></td>
+</tr>
+<tr>
+  <td>Link</td><td>default</td><td>disabled</td><td>390x844</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-light-Link-disabled.png">390x844-light-Link-disabled.png</a></td>
+</tr>
+<tr>
+  <td>Link</td><td>default</td><td>empty</td><td>390x844</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-light-Link-empty.png">390x844-light-Link-empty.png</a></td>
+</tr>
+<tr>
+  <td>NavStack</td><td>stacked</td><td>default</td><td>390x844</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-light-NavStack-default.png">390x844-light-NavStack-default.png</a></td>
+</tr>
+<tr>
+  <td>NavStack</td><td>stacked</td><td>empty</td><td>390x844</td><td>light</td>
+  <td><code>rgb(36, 43, 39)</code></td><td>rendered</td>
+  <td><a href="screenshots/390x844-light-NavStack-empty.png">390x844-light-NavStack-empty.png</a></td>
+</tr></tbody></table>
+</body></html>

@@ -1,0 +1,22 @@
+# Process/port recycle evidence (#118)
+
+All servers started for the evidence were stopped; the lsof below shows no
+listener on any port this task used (13760-13801). Port 13750 was already
+occupied by an unrelated pre-existing process (keel-full, PID 60281) and was
+never started or touched by this task.
+
+== 13750 ==
+COMMAND     PID USER   FD   TYPE             DEVICE SIZE/OFF NODE NAME
+keel-full 60281  kzf    6u  IPv4 0xfd1d400ddbe27973      0t0  TCP 127.0.0.1:13750 (LISTEN)
+== 13760 ==
+== 13761 ==
+== 13770 ==
+== 13771 ==
+== 13780 ==
+== 13781 ==
+== 13790 ==
+== 13791 ==
+== 13792 ==
+== 13793 ==
+== 13800 ==
+== 13801 ==

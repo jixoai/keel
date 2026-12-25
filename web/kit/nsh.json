@@ -1,0 +1,17 @@
+{
+  "name": "KitGallery",
+  "id": "com.fde2e.keel.kitgallery",
+  "version": "0.1.0",
+  "build": 1,
+  "appearance": "system",
+  "theme": "../theme.solid-glass.json",
+  "capabilities": {},
+  "dependencies": {
+    "nsh-extra": {
+      "version": "^0.11.0",
+      "features": [
+        "speech"
+      ]
+    }
+  }
+}

@@ -1,0 +1,6 @@
+===== KEEL_AGENT_URL=http://127.0.0.1:13750 nsh test --target macos src/screens/native-shell.test.tsx =====
+✓ src/screens/native-shell.test.tsx › 原生壳冒烟：检测来自启动契约，自动进入本机管理员且无退出控件 (9.5s)
+✓ 1 test: 1 passed, 0 failed (9.7s)
+===== KEEL_AGENT_URL=http://127.0.0.1:13750 nsh test --target macos src/screens/native-settings.test.tsx =====
+✓ src/screens/native-settings.test.tsx › 原生设置页：本机管理员没有退出/切换账号 (11.6s)
+✓ 1 test: 1 passed, 0 failed (12.4s)

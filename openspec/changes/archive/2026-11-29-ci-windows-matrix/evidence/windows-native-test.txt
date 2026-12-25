@@ -1,0 +1,108 @@
+# Windows native full test suite
+date: 2026-11-29T11:31:34+08:00
+go: go version go1.27.3 windows/amd64
+command: go test -count=1 -p 1 ./... (no KEEL_TEST_DSN; PostgreSQL suites skipped)
+
+ok  	github.com/jixoai/keel/cmd/keel	7.715s
+?   	github.com/jixoai/keel/cmd/keel-dsh-ref	[no test files]
+?   	github.com/jixoai/keel/cmd/loadtest	[no test files]
+ok  	github.com/jixoai/keel/cmd/runtime	0.080s
+ok  	github.com/jixoai/keel/internal/access	0.029s
+ok  	github.com/jixoai/keel/internal/accessgate	0.032s
+ok  	github.com/jixoai/keel/internal/accesswire	0.031s
+ok  	github.com/jixoai/keel/internal/agent	0.192s
+ok  	github.com/jixoai/keel/internal/agentcore	0.024s
+ok  	github.com/jixoai/keel/internal/agentloop	0.480s
+ok  	github.com/jixoai/keel/internal/agentloop/agentlooptest	0.039s
+?   	github.com/jixoai/keel/internal/agentloop/testloop	[no test files]
+ok  	github.com/jixoai/keel/internal/agenttool	0.032s
+ok  	github.com/jixoai/keel/internal/approval	0.027s
+ok  	github.com/jixoai/keel/internal/architecture	9.903s
+ok  	github.com/jixoai/keel/internal/assembly	0.035s
+ok  	github.com/jixoai/keel/internal/attachment	0.029s
+ok  	github.com/jixoai/keel/internal/auth	0.210s
+?   	github.com/jixoai/keel/internal/bashbridge	[no test files]
+ok  	github.com/jixoai/keel/internal/blob	0.032s
+ok  	github.com/jixoai/keel/internal/boardintegration	0.075s
+ok  	github.com/jixoai/keel/internal/boardplugin	0.045s
+ok  	github.com/jixoai/keel/internal/botteam	0.028s
+ok  	github.com/jixoai/keel/internal/capturepolicy	0.027s
+ok  	github.com/jixoai/keel/internal/collab	0.030s
+ok  	github.com/jixoai/keel/internal/compaction	0.037s
+?   	github.com/jixoai/keel/internal/config	[no test files]
+ok  	github.com/jixoai/keel/internal/configfile	0.111s
+ok  	github.com/jixoai/keel/internal/demo	0.036s
+ok  	github.com/jixoai/keel/internal/dshref	0.041s
+ok  	github.com/jixoai/keel/internal/durable	0.354s
+ok  	github.com/jixoai/keel/internal/externalgw	4.926s
+ok  	github.com/jixoai/keel/internal/fileplugin	87.742s
+ok  	github.com/jixoai/keel/internal/gateway	0.870s
+ok  	github.com/jixoai/keel/internal/handoff	0.167s
+ok  	github.com/jixoai/keel/internal/harnessapi	2.519s
+ok  	github.com/jixoai/keel/internal/harnessext	3.599s
+ok  	github.com/jixoai/keel/internal/hooks	0.458s
+ok  	github.com/jixoai/keel/internal/host	0.089s
+ok  	github.com/jixoai/keel/internal/httpapi	1.386s
+ok  	github.com/jixoai/keel/internal/jobqueue	0.032s
+ok  	github.com/jixoai/keel/internal/kernel	1.175s
+ok  	github.com/jixoai/keel/internal/layerfs	1.621s
+ok  	github.com/jixoai/keel/internal/layerfs/gbashfs	0.083s
+ok  	github.com/jixoai/keel/internal/loadout	0.046s
+ok  	github.com/jixoai/keel/internal/logsafe	0.051s
+ok  	github.com/jixoai/keel/internal/loop	0.493s
+ok  	github.com/jixoai/keel/internal/mcp	0.611s
+ok  	github.com/jixoai/keel/internal/mcp/oauth	0.298s
+ok  	github.com/jixoai/keel/internal/mcphost	0.201s
+ok  	github.com/jixoai/keel/internal/mediaadapter	0.244s
+ok  	github.com/jixoai/keel/internal/mediagw	0.073s
+ok  	github.com/jixoai/keel/internal/mediawiring	0.087s
+ok  	github.com/jixoai/keel/internal/metrics	0.024s
+ok  	github.com/jixoai/keel/internal/modelcfg	0.135s
+ok  	github.com/jixoai/keel/internal/modelprovider	0.034s
+ok  	github.com/jixoai/keel/internal/notify	0.035s
+ok  	github.com/jixoai/keel/internal/oar	0.049s
+?   	github.com/jixoai/keel/internal/oar/cmd/keel-oar	[no test files]
+?   	github.com/jixoai/keel/internal/oar/cmd/oar-demo	[no test files]
+?   	github.com/jixoai/keel/internal/oar/cmd/oar-view	[no test files]
+ok  	github.com/jixoai/keel/internal/oar/sidecar	0.038s
+ok  	github.com/jixoai/keel/internal/placement	0.054s
+ok  	github.com/jixoai/keel/internal/placement/wiring	0.060s
+ok  	github.com/jixoai/keel/internal/pluginpkg	0.108s
+?   	github.com/jixoai/keel/internal/pluginpkg/builtin	[no test files]
+ok  	github.com/jixoai/keel/internal/pluginruntime	0.048s
+ok  	github.com/jixoai/keel/internal/pluginstore	0.027s
+?   	github.com/jixoai/keel/internal/pluginstore/conformance	[no test files]
+ok  	github.com/jixoai/keel/internal/pluginstore/pg	0.031s
+ok  	github.com/jixoai/keel/internal/promptcache	0.025s
+ok  	github.com/jixoai/keel/internal/provider	0.066s
+ok  	github.com/jixoai/keel/internal/quota	1.545s
+ok  	github.com/jixoai/keel/internal/r1diff	0.045s
+ok  	github.com/jixoai/keel/internal/realtime	1.233s
+?   	github.com/jixoai/keel/internal/routemux	[no test files]
+ok  	github.com/jixoai/keel/internal/servicegraph	0.047s
+ok  	github.com/jixoai/keel/internal/servicehost	4.109s
+?   	github.com/jixoai/keel/internal/sessionbinding	[no test files]
+?   	github.com/jixoai/keel/internal/sessionfork	[no test files]
+ok  	github.com/jixoai/keel/internal/sessionpolicy	0.033s
+ok  	github.com/jixoai/keel/internal/sessiontitle	0.024s
+ok  	github.com/jixoai/keel/internal/skilllib	0.390s
+ok  	github.com/jixoai/keel/internal/skills	0.126s
+ok  	github.com/jixoai/keel/internal/spill	0.023s
+ok  	github.com/jixoai/keel/internal/spillblob	0.030s
+ok  	github.com/jixoai/keel/internal/store	0.033s
+ok  	github.com/jixoai/keel/internal/stream	0.120s
+ok  	github.com/jixoai/keel/internal/superagent	0.095s
+ok  	github.com/jixoai/keel/internal/superagentplugin	0.047s
+ok  	github.com/jixoai/keel/internal/superagentstore	0.029s
+ok  	github.com/jixoai/keel/internal/supervisor	0.053s
+ok  	github.com/jixoai/keel/internal/tasklog	0.033s
+ok  	github.com/jixoai/keel/internal/telemetry	0.345s
+?   	github.com/jixoai/keel/internal/testkit	[no test files]
+ok  	github.com/jixoai/keel/internal/toolauth	0.040s
+ok  	github.com/jixoai/keel/internal/toolsurface	0.082s
+ok  	github.com/jixoai/keel/internal/usage	0.034s
+ok  	github.com/jixoai/keel/plugins/templates	0.046s
+?   	github.com/jixoai/keel/plugins/tools/verifypkg	[no test files]
+?   	github.com/jixoai/keel/scripts/archive/retired-superagent/acceptance	[no test files]
+?   	github.com/jixoai/keel/scripts/keel-attachment-e2e/seed-tenant	[no test files]
+exit=0

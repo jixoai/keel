@@ -1,0 +1,6 @@
+sessionId=4a9351df-9239-49cc-a30e-b031e1f37765
+POST /v1/sessions -> 201 {"sessionId":"4a9351df-9239-49cc-a30e-b031e1f37765"}
+POST /v1/sessions/{id}/input -> 201 {"created":true,"requestId":"dc375e00-3382-4f05-a6e0-a4e7fcae8f33","seq":1,"status":"committed","submissionId":"460b98c6-8355-477b-9c8d-ad4c8ffb3c29"}
+GET /v1/sessions -> 200 (455 bytes)
+GET /v1/sessions/{id}/events -> 200 (3959 bytes)
+event_count=8

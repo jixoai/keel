@@ -1,0 +1,1 @@
+lint-solid-glass-kit	0	0	node third_party/nsh-solid-glass/scripts/lint-solid-glass.mjs --root web/kit	commit=dd34ff33ae

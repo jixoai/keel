@@ -1,0 +1,1 @@
+{"code":"invalid_request","error":"avatar.fileId (invalid_avatar_value): fileId does not name a file in this tenant","fields":[{"field":"avatar.fileId","code":"invalid_avatar_value","message":"fileId does not name a file in this tenant"}]}

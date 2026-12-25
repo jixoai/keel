@@ -1,0 +1,69 @@
+Keel
+Copyright 2026 JIXO AI
+
+This product includes software developed by smallnest (https://github.com/smallnest/pigo),
+licensed under the MIT License. The original license text is in third_party/pigo-LICENSE,
+and each copied file retains its upstream copyright header.
+
+This product includes github.com/ewhauser/gbash v0.0.41 (https://github.com/ewhauser/gbash),
+licensed under the Apache License 2.0 — Copyright 2026 Eric Hauser. The license text is in
+third_party/gbash-LICENSE. gbash's in-tree shell fork of mvdan.cc/sh is licensed under the
+BSD 3-Clause License — Copyright (c) 2016, Daniel Martí; the license text is in
+third_party/gbash-shell-UPSTREAM_LICENSE.
+
+Keel does not vendor or modify gbash; it is a normal Go module dependency (see
+docs/GBASH-CONTRACT.md §2).
+
+This product includes github.com/jixoai/keel-board v0.2.1 (tag v0.2.1), licensed under the
+Apache License 2.0. keel-board is an independent implementation: its concepts and
+observable contract reference vercel/board @ 26428ed4e0661ff362c59abdf1215997c59891b0
+(Apache-2.0), without copying its source, tests or documentation. The upstream
+attribution is recorded in keel-board's NOTICE and LICENSE. Keel imports it as a
+normal Go module dependency (pinned in go.mod); it is not vendored or modified.
+
+This product includes a streaming-safe adaptation of the chat Markdown
+normalization in huacnlee/noop (`app/markdown.ts` at commit b0b46c7),
+Copyright 2026 Jason Lee, licensed under the MIT License. The license text is
+in third_party/noop-LICENSE; the adapted file
+(web/src/screens/chat-markdown.ts) carries the upstream attribution.
+
+This product includes github.com/liustack/sqlite v0.8.0
+(https://github.com/liustack/sqlite), a pure-Go SQLite driver, licensed under the MIT
+License — Copyright (c) 2026 The liustack/sqlite Authors. The license text is in
+third_party/liustack-sqlite-LICENSE. The embedded SQLite engine is public domain; the
+notice is in third_party/sqlite-PUBLIC-DOMAIN. github.com/liustack/sqlite is a normal Go
+module dependency, linked into every keel build: SQLite is the always-compiled standard
+storage, with no build-tagged variant.
+
+The board module's SQLite adapter uses github.com/liustack/sqlite (MIT) and SQLite
+(public domain). Board SQLite is compiled unconditionally into every keel binary;
+there is no build tag that excludes it. keel-board's NOTICE records the upstream
+attribution.
+
+This product includes brand SVG drawings from @lobehub/icons-static-svg v1.107.0
+(https://github.com/lobehub/lobe-icons), licensed under the MIT License — Copyright
+(c) 2023 LobeHub. The license text is in third_party/lobe-icons-LICENSE. The drawings
+are stored under web/assets/provider-logos/ after normalization (inline style removed,
+1em box mapped to 24, mono ink set to the theme foreground); the marks remain the
+trademarks of their owners and are used only to identify the provider being configured.
+
+This product includes the Solid Glass theme tokens from the git submodule
+third_party/nsh-solid-glass (https://github.com/jixoai/nsh-solid-glass), pinned
+at tag sg-v2.9.3 (commit 4ae05404d77a562dd6b88c27178e3ac7173146a9). The upstream
+repository is licensed under the MIT License — Copyright (c) 2026 jixoai; the
+license text is third_party/nsh-solid-glass/LICENSE
+(https://github.com/jixoai/nsh-solid-glass/blob/main/LICENSE). The pinned tag's
+NOTICE (third_party/nsh-solid-glass/NOTICE) records the theme and agent/AI
+component provenance below.
+theme/solid-glass.json is transcribed from deeplethe/solid-glass
+(https://github.com/deeplethe/solid-glass), licensed under the MIT License —
+Copyright (c) 2026 DeepLethe; the commit, blob SHA and license metadata are
+recorded in the upstream theme/solid-glass.lock.json
+(third_party/nsh-solid-glass/theme/solid-glass.lock.json). The public layer's
+agent/AI components (src/sg/kit/ai.tsx, src/sg/kit/solid-ai.tsx) are original
+nsh TSX reimplementations of deeplethe/solid-glass (MIT) components; no React,
+Tailwind or upstream source is copied, and the parity matrix is
+third_party/nsh-solid-glass/research/solid-glass-ai-parity.md. The brand icon is
+inlined as a data URI in third_party/nsh-solid-glass/src/sg/assets/icon.ts,
+generated from the upstream assets/icon.svg. No upstream source is copied into
+this NOTICE.

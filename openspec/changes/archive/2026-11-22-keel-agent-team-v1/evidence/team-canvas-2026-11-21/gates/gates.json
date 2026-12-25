@@ -1,0 +1,71 @@
+{
+  "change": "keel-agent-team-v1",
+  "lane": "C2+C3",
+  "date": "2026-11-21",
+  "head": "a7611a6",
+  "base": "21d3b26",
+  "commands": [
+    {
+      "cmd": "cd web && nsh check",
+      "exit": 0,
+      "log": "gates/check.txt"
+    },
+    {
+      "cmd": "cd web && nsh test --target tui",
+      "exit": 0,
+      "result": "220 passed, 0 failed",
+      "log": "gates/tui-full.txt"
+    },
+    {
+      "cmd": "cd web && nsh test --target tui src/screens/settings-teams.test.tsx",
+      "exit": 0,
+      "result": "27 passed, 0 failed",
+      "log": "gates/settings-teams.txt"
+    },
+    {
+      "cmd": "cd web && nsh build",
+      "exit": 0,
+      "log": "gates/build.txt"
+    },
+    {
+      "cmd": "cd web && nsh package --target web",
+      "exit": 0,
+      "log": "gates/package-web.txt"
+    }
+  ],
+  "browser": {
+    "cmd": "nsh run --target web --port 13680; node openspec/changes/keel-agent-team-v1/evidence/team-canvas-2026-11-21/browser-check.mjs",
+    "viewport": [
+      "390x844",
+      "390x844·no-captain",
+      "1280x900"
+    ],
+    "pass": true,
+    "manifestCommands": "9/9 rendered, 0 extras",
+    "screenshots": "screenshots/（9 张）",
+    "checks": "checks.json"
+  },
+  "processes": {
+    "port": 13680,
+    "release": "port-release.txt",
+    "freeAtCheck": true
+  },
+  "headNote": "C3 最终树 a7611a6：保存中用例改为 host 事件闸门（无 350ms 计时窗口）；全量 TUI 220、团队 27、check/build/package 均 exit 0。浏览器截图与 checks.json 仍是 C2 的视觉证据（C3 无视觉改动）。",
+  "c3": {
+    "fixes": [
+      "PUT 按 agentId/inline id 合并 editing.members，续写 label/description/inline（改名/混合保存不静默清空）",
+      "空 agentId + inline 席位保持 inline 定义，并以 inline.id 作为 wire agentId（不再落成 {agentId:\"\"}）",
+      "TeamCliPanel 403 使用 SectionPermission 专用面"
+    ],
+    "regressions": [
+      "改名+移出再加回+加成员保存后，CLI label/description 与 inline 席位仍在",
+      "Team CLI 面板 403 是权限面，不冒充加载错误"
+    ]
+  },
+  "flakeFix": {
+    "case": "settings-teams.test.tsx › 团队——保存中：字段与按钮锁定",
+    "mechanism": "harness holds the POST until app.host.send(\"harness.release-save\")",
+    "focusedRuns": "3/3 passed",
+    "fullRuns": "220/220 passed"
+  }
+}

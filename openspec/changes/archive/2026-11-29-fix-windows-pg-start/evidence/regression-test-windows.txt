@@ -1,0 +1,22 @@
+# Windows regression tests — after P2 hardening
+date: 2026-11-29T02:34:28+08:00
+binary: /e/dev/github/keel-win-acceptance/artifacts/keel-cmd-test.exe
+
+=== RUN   TestParsePGMajor
+--- PASS: TestParsePGMajor (0.00s)
+=== RUN   TestDevDBDSN
+--- PASS: TestDevDBDSN (0.00s)
+=== RUN   TestDevDBMetaRoundTrip
+--- PASS: TestDevDBMetaRoundTrip (0.00s)
+=== RUN   TestStartPGDaemonDoesNotWaitForInheritedStdio
+--- PASS: TestStartPGDaemonDoesNotWaitForInheritedStdio (6.39s)
+=== RUN   TestStartPGDaemonErrorNamesLogs
+--- PASS: TestStartPGDaemonErrorNamesLogs (0.04s)
+=== RUN   TestResetRefusesForeignDirectory
+--- PASS: TestResetRefusesForeignDirectory (0.00s)
+=== RUN   TestResetRequiresYes
+--- PASS: TestResetRequiresYes (0.00s)
+=== RUN   TestDBHelpAndUnknownCommand
+--- PASS: TestDBHelpAndUnknownCommand (0.00s)
+PASS
+exit=0

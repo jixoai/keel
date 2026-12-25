@@ -1,0 +1,247 @@
+// The catalog's inventory: every upstream entry the library addresses, grouped
+// by the section that demonstrates it. This is display data, not routing: the
+// section components are the source of the rendered cards, and this list is
+// what search and the section counts read.
+import type { IconName } from "../ui/icons";
+
+export type CatalogSectionId =
+  | "foundations"
+  | "forms"
+  | "selection"
+  | "overlays"
+  | "menus"
+  | "dates"
+  | "navigation"
+  | "data"
+  | "media"
+  | "layout"
+  | "files";
+
+export interface CatalogSection {
+  id: CatalogSectionId;
+  label: string;
+  description: string;
+  icon: IconName;
+}
+
+export interface CatalogEntry {
+  /** The name the component is exported under (and the IUI name where one
+   * exists). */
+  name: string;
+  section: CatalogSectionId;
+  status: "ported";
+  /** A one-line qualification (a part, a delegated behavior, a blocker). */
+  note?: string;
+}
+
+export const UPSTREAM = {
+  repository: "https://github.com/jixoai/open-intelligent-nsh",
+  commit: "0ab5d27",
+  license: "MIT",
+  addressed: 55,
+  ported: 55,
+  blocked: 0,
+} as const;
+
+export const CATALOG_SECTIONS: CatalogSection[] = [
+  {
+    id: "foundations",
+    label: "Foundations",
+    description: "Actions, status, surfaces and the loading/empty vocabulary.",
+    icon: "sparkles",
+  },
+  {
+    id: "forms",
+    label: "Form controls",
+    description: "Native typing, focus and validation in the glass field shell.",
+    icon: "sliders",
+  },
+  {
+    id: "selection",
+    label: "Selection",
+    description: "Select, combobox, autocomplete, listbox and segmented choice.",
+    icon: "check-circle",
+  },
+  {
+    id: "overlays",
+    label: "Overlays",
+    description: "Dialog, alert dialog, drawer, popover, tooltip and hover card.",
+    icon: "layers",
+  },
+  {
+    id: "menus",
+    label: "Menus & search",
+    description: "Menus, menubar, command palette and caret-triggered suggestions.",
+    icon: "menu",
+  },
+  {
+    id: "dates",
+    label: "Dates & time",
+    description: "Calendar, picker and typed date/time fields.",
+    icon: "calendar",
+  },
+  {
+    id: "navigation",
+    label: "Navigation",
+    description: "Tabs, accordion, collapsible, pagination, nav menu and tree.",
+    icon: "panel-left",
+  },
+  {
+    id: "data",
+    label: "Data display",
+    description: "Virtualized table, charts, stats, timeline and waterfall.",
+    icon: "bar-chart",
+  },
+  {
+    id: "media",
+    label: "Media",
+    description: "Carousel, color picker, resizable panels, scroll and image.",
+    icon: "image",
+  },
+  {
+    id: "layout",
+    label: "Layout & states",
+    description: "The layout primitives and the five-state vocabulary.",
+    icon: "grid",
+  },
+  {
+    id: "files",
+    label: "Files & preferences",
+    description: "Picker, drop and paste intake, a real pixel crop, and persisted preferences.",
+    icon: "folder",
+  },
+];
+
+const entries = (
+  section: CatalogSectionId,
+  names: string[],
+  note?: string,
+): CatalogEntry[] => names.map((name) => ({ name, section, status: "ported", note }));
+
+/** Every entry, in section order. A component appears once; a compound card
+ * lists each part it demonstrates. */
+export const CATALOG_ENTRIES: CatalogEntry[] = [
+  ...entries("foundations", [
+    "Button",
+    "IconButton",
+    "ButtonGroup",
+    "Badge",
+    "Avatar",
+    "Spinner",
+    "Skeleton",
+    "Empty",
+    "Card",
+    "CardHeader",
+    "CardContent",
+    "CardFooter",
+    "Tooltip",
+    "Popover",
+    "Toast",
+    "ToastStack",
+    "Progress",
+    "Meter",
+    "Kbd",
+    "Separator",
+  ]),
+  ...entries("forms", [
+    "Input",
+    "InputGroup",
+    "InputClear",
+    "Label",
+    "Field",
+    "FieldLabel",
+    "FieldDescription",
+    "FieldError",
+    "FieldSet",
+    "FieldGroup",
+    "Textarea",
+    "Checkbox",
+    "CheckboxGroup",
+    "Switch",
+    "Radio",
+    "RadioGroup",
+    "Slider",
+    "Rating",
+    "NumberInput",
+    "OTPInput",
+    "PasswordInput",
+    "TokenInput",
+  ]),
+  ...entries("selection", [
+    "Select",
+    "Combobox",
+    "Autocomplete",
+    "Listbox",
+    "SegmentedControl",
+    "Toggle",
+    "ToggleGroup",
+    "Toolbar",
+    "ToolbarButton",
+    "ToolbarGroup",
+    "ToolbarSeparator",
+  ]),
+  ...entries("overlays", ["Dialog", "AlertDialog", "Drawer", "HoverCard"]),
+  ...entries("menus", ["Menu", "Menubar", "Command", "TriggerMenu"]),
+  ...entries("dates", ["Calendar", "DatePicker", "DateInput", "TimeInput"]),
+  ...entries("navigation", [
+    "Tabs",
+    "Accordion",
+    "Collapsible",
+    "Pagination",
+    "NavigationMenu",
+    "Tree",
+    "Breadcrumb",
+  ]),
+  ...entries("data", [
+    "DataTable",
+    "Chart",
+    "Stat",
+    "NumberValue",
+    "Timeline",
+    "Waterfall",
+    "CodeBlock",
+  ]),
+  ...entries("media", ["Carousel", "ColorPicker", "Resizable", "ScrollArea", "MediaImage"]),
+  ...entries("layout", [
+    "Box",
+    "Row",
+    "Grid",
+    "GridItem",
+    "Spacer",
+    "Divider",
+    "Link",
+    "List",
+    "ListItem",
+    "Surface",
+    "Inset",
+    "Title",
+    "BodyText",
+    "Icon",
+  ]),
+  ...entries("files", ["FileInput", "ImageCropper", "Preferences"]),
+];
+
+export const PORTED_ENTRIES: CatalogEntry[] = CATALOG_ENTRIES.filter(
+  (entry) => entry.status === "ported",
+);
+
+export const sectionLabel = (id: CatalogSectionId): string =>
+  CATALOG_SECTIONS.find((section) => section.id === id)?.label ?? id;
+
+export const sectionEntries = (id: CatalogSectionId): CatalogEntry[] =>
+  CATALOG_ENTRIES.filter((entry) => entry.section === id);
+
+export const sectionCount = (id: CatalogSectionId): number => sectionEntries(id).length;
+
+/** The search: case-insensitive over the export name and its section, so
+ * "dialog" and "overlays" both find the overlays. */
+export const searchEntries = (query: string): CatalogEntry[] => {
+  const needle = query.trim().toLowerCase();
+  if (!needle) return [];
+  return CATALOG_ENTRIES.filter(
+    (entry) =>
+      entry.name.toLowerCase().includes(needle) ||
+      sectionLabel(entry.section).toLowerCase().includes(needle) ||
+      (entry.note ?? "").toLowerCase().includes(needle),
+  );
+};

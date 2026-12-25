@@ -1,0 +1,14 @@
+{
+  "board": {
+    "enabled": true,
+    "version": "keel-board@0.2.1",
+    "syncConfigured": true,
+    "can": {
+      "read": true,
+      "write": false,
+      "manage": false
+    },
+    "syncEnabled": null,
+    "syncStatus": "not_authorized"
+  }
+}

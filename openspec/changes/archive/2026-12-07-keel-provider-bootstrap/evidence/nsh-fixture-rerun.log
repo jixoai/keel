@@ -1,0 +1,3 @@
+✓ src/data/fixture-settings.test.ts › fixture models: 无默认选择的新部署接受 provider-only 草稿 (32ms)
+✓ src/data/fixture-settings.test.ts › fixture models: 已有默认选择时不能静默清空 (19ms)
+✓ 2 tests: 2 passed, 0 failed (319ms)

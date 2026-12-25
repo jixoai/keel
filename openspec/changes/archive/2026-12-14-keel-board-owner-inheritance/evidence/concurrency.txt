@@ -1,0 +1,27 @@
+== PostgreSQL boardintegration relation/identity races ==
+=== RUN   TestChannelAdminConcurrentOwnerRemoval
+    channel_owner_inheritance_pg_test.go:531: concurrent removals: 50 iterations, each exactly one 200 + one 400 last_owner, one owner remained
+--- PASS: TestChannelAdminConcurrentOwnerRemoval (0.44s)
+=== RUN   TestChannelAdminDisableDuringGuardedRemoval
+    channel_owner_inheritance_pg_test.go:614: guarded removal rejected after concurrent disable; bob relation remained
+--- PASS: TestChannelAdminDisableDuringGuardedRemoval (0.18s)
+=== RUN   TestChannelAdminMembershipRemovalDuringGuardedRemoval
+    channel_owner_inheritance_pg_test.go:683: guarded removal rejected after concurrent membership removal; alice relation remained
+--- PASS: TestChannelAdminMembershipRemovalDuringGuardedRemoval (0.17s)
+PASS
+ok  	github.com/jixoai/keel/internal/boardintegration	1.071s
+
+== SQLite store guarded delete active-state reads ==
+=== RUN   TestSQLiteGuardedRelationDeleteReadsActiveState
+--- PASS: TestSQLiteGuardedRelationDeleteReadsActiveState (0.13s)
+=== RUN   TestSQLiteGuardedRelationDeleteReadsGroupAndTeamState
+--- PASS: TestSQLiteGuardedRelationDeleteReadsGroupAndTeamState (0.11s)
+PASS
+ok  	github.com/jixoai/keel/internal/store	0.502s
+
+== SQLite lite server concurrent removals ==
+=== RUN   TestLiteBoardActionsHTTP
+    serve_lite_board_actions_e2e_test.go:335: SQLite concurrent removals: 20 iterations, each exactly one 200 + one 400 last_owner, one owner remained
+--- PASS: TestLiteBoardActionsHTTP (5.32s)
+PASS
+ok  	github.com/jixoai/keel/cmd/keel	5.826s

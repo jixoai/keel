@@ -1,0 +1,32 @@
+{"time":"2026-12-09T16:06:11.234219+08:00","level":"WARN","msg":"KEEL_SECRET_KEY is unset: using an ephemeral key (session tokens expire on restart)"}
+{"time":"2026-12-09T16:06:11.250052+08:00","level":"INFO","msg":"storage identity adopted from the core database","anchor":"/tmp/keel-rt/evidence-after-data/a/.keel/storage-identity.json","mount":"local"}
+{"time":"2026-12-09T16:06:11.250121+08:00","level":"INFO","msg":"core storage ready","mount":"local","engine":"sqlite","backend":"sqlite","revision":1}
+{"time":"2026-12-09T16:06:11.250157+08:00","level":"INFO","msg":"core storage opened from a mount","mount":"local","engine":"sqlite","bound_scopes":3}
+{"time":"2026-12-09T16:06:11.742314+08:00","level":"INFO","msg":"local authentication mode","mode":"local-only/off","account":"00000000-0000-0000-0000-00000000a002","tenant":"00000000-0000-0000-0000-00000000a001"}
+{"time":"2026-12-09T16:06:11.751915+08:00","level":"WARN","msg":"KEEL_CAS_DIR is not set; layerfs uses an ephemeral temp root","root":"/var/folders/tn/y_b12zxs2dldn8thmfnpy9c80000gp/T/keel-layerfs"}
+{"time":"2026-12-09T16:06:11.755939+08:00","level":"INFO","msg":"placement admission gate","strategy":"pack","group_max_concurrent_runs":0,"group_memory_limit_bytes":0,"queue_sweep_interval":"5s","tenant_run_quota":"tenant-document"}
+{"time":"2026-12-09T16:06:11.757273+08:00","level":"INFO","msg":"tenant secret storage disabled","reason":"no durable deployment key"}
+{"time":"2026-12-09T16:06:11.75758+08:00","level":"INFO","msg":"config.toml disabled: no path resolved"}
+{"time":"2026-12-09T16:06:11.768954+08:00","level":"INFO","msg":"host assembled","skills":0,"visible":0,"tools":12,"extra_tools":1}
+{"time":"2026-12-09T16:06:11.848535+08:00","level":"INFO","msg":"loadout applied","loadout":"default","revision":1,"generation":1,"services":7,"active":7,"failed":0,"retiring_generations":0}
+{"time":"2026-12-09T16:06:11.8536+08:00","level":"INFO","msg":"service loadout active","loadout":"default","revision":1,"generation":1,"summary":"agent=fake;skills=1;mcp=0;hooks=0;compaction=false;telemetry=none;tools=0;sandbox=false;external-backends=0;external-tools=0;external-unmetered=none;quota-runs=0;quota-events=0;worker=false;runs=64","services":7,"retiring":0}
+{"time":"2026-12-09T16:06:11.855333+08:00","level":"WARN","msg":"web build not found; keel serve answers 404 for non-API paths","web_dir":"/tmp/keel-rt/evidence-after-data/web","hint":"build the NSH web target into web/dist"}
+{"time":"2026-12-09T16:06:11.857347+08:00","level":"INFO","msg":"event notify listener not used; SQLite uses the in-process commit bus"}
+{"time":"2026-12-09T16:06:11.904669+08:00","level":"INFO","msg":"board plugin active","domain":"board"}
+{"time":"2026-12-09T16:06:11.909275+08:00","level":"WARN","msg":"service plugin is not active","plugin":"keel.superagent","state":"stopped","reason":"disabled"}
+{"time":"2026-12-09T16:06:11.917258+08:00","level":"INFO","msg":"plugin-context callback listening","url":"http://127.0.0.1:49399/v1/plugin-context/verify"}
+{"time":"2026-12-09T16:06:11.917354+08:00","level":"INFO","msg":"plugin network bridge enabled","public_base":false}
+2026/12/09 16:06:11 INFO creation plugin started tools=5 template=webview-react-solidglass
+2026/12/09 16:06:11 INFO example plugin started plugin=keel.example tools=2 hooks=3 triggers=0
+2026/12/09 16:06:11 INFO plugin assembly generation=1 plugins=12 active=12 pending=0
+{"time":"2026-12-09T16:06:11.965556+08:00","level":"INFO","msg":"plugin manager boot","root":"/tmp/keel-rt/evidence-after-data/home-a/plugins","plugins":14,"enabled":12,"revision":1}
+{"time":"2026-12-09T16:06:11.968775+08:00","level":"WARN","msg":"owner bot seed: using the zero-config placeholder model","tenant":"00000000-0000-0000-0000-00000000a001"}
+{"time":"2026-12-09T16:06:11.977785+08:00","level":"INFO","msg":"owner bot provisioned","bot":"owner","account":"ab50dcfc-c46a-5c9f-b337-8e6ba687f983","profile":"32bdf482-1872-5c51-827c-a473acad142a","group":"af73c0af-2815-594c-8862-2ba41d93e200","tools":14,"permissions":66}
+{"time":"2026-12-09T16:06:11.978059+08:00","level":"INFO","msg":"supervisor startup scan","scanned":0,"queued":0,"recovered":0,"parked":0,"escalated":0,"backoff":0,"live":0,"errors":0}
+{"time":"2026-12-09T16:06:11.978294+08:00","level":"INFO","msg":"route permission matrix verified","rules":219,"routes":219}
+{"time":"2026-12-09T16:06:11.9785+08:00","level":"INFO","msg":"keel serve listening","addr":"127.0.0.1:13770","tenant":"00000000-0000-0000-0000-00000000a001","auth":"off","web":"missing: /tmp/keel-rt/evidence-after-data/web","web_ready":false,"worker":false,"provider":"fake","model":"fake","plugins":14,"plugins_enabled":12,"plugins_root":"/tmp/keel-rt/evidence-after-data/home-a/plugins","triggers":0,"project_roots":0,"board":true,"superagent":false}
+{"time":"2026-12-09T16:06:12.051066+08:00","level":"INFO","msg":"http request","request_id":"99c9f10c-012e-4e3d-af1f-382c04931919","method":"PUT","route":"PUT /v1/tenants/{id}/config","status":200,"bytes":64,"duration_ms":1,"tenant_id":"00000000-0000-0000-0000-00000000a001"}
+{"time":"2026-12-09T16:06:26.367127+08:00","level":"INFO","msg":"http request","request_id":"8f5bb952-9d5b-4222-89e2-26d78ff9c454","method":"GET","route":"GET /v1/identity/events","status":200,"bytes":172,"duration_ms":7989,"tenant_id":"00000000-0000-0000-0000-00000000a001"}
+{"time":"2026-12-09T16:06:26.492186+08:00","level":"INFO","msg":"keel serve stopping","budget_ms":58000}
+{"time":"2026-12-09T16:06:30.744349+08:00","level":"INFO","msg":"keel serve stopped"}
+{"time":"2026-12-09T16:06:30.799824+08:00","level":"INFO","msg":"store closed"}

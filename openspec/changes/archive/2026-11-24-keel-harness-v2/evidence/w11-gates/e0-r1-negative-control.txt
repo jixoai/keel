@@ -1,0 +1,31 @@
+# R1 negative controls — rerun 2026-11-23 on base a549e87
+# macOS arm64 / Go 1.27.4 / PostgreSQL 18.7 / no Docker
+# Ports 13770/13773 (13771/13772 were taken by unrelated local python servers)
+#
+# Control 1 — identical dumps on both sides.
+# Every allow rule must go stale, so the run must FAIL. This proves the
+# allowlist cannot silently swallow the whole comparison.
+$ go run ./cmd/r1diff -old-dump r1/old.json -new-dump r1/old.json \
+    -pin cmd/r1diff/baseline.json -allow cmd/r1diff/allow-v2.json
+R1 pin: ref e7361f8, scenario r1-basic-v2, allowlist cmd/r1diff/allow-v2.json (77 rules)
+R1 differential: 152 leaf paths compared, 0 difference(s), 0 allowed, 0 unexpected
+  allow rules: 0/77 matched
+  STALE RULE ... (all 77 rules)
+verdict: FAIL (stale allow rules: registered differences did not happen)
+exit status 1
+
+# Control 2 — one injected unexpected difference.
+# Mutate the baseline dump's runStatus.body.status "done" -> "failed" (a path
+# that is not allow-listed), then diff the mutated dump against the real one.
+# The run must FAIL and name the path, proving the gate reports real drift and
+# not only stale rules.
+$ node -e 'const fs=require("fs"); const d=JSON.parse(fs.readFileSync("r1/old.json","utf8"));
+  d.runStatus.body.status="failed"; fs.writeFileSync("r1/mutated.json", JSON.stringify(d));'
+$ go run ./cmd/r1diff -old-dump r1/mutated.json -new-dump r1/old.json \
+    -pin cmd/r1diff/baseline.json -allow cmd/r1diff/allow-v2.json
+R1 pin: ref e7361f8, scenario r1-basic-v2, allowlist cmd/r1diff/allow-v2.json (77 rules)
+R1 differential: 152 leaf paths compared, 1 difference(s), 0 allowed, 1 unexpected
+  UNEXPECTED /runStatus/body/status
+  STALE RULE ... (the rules whose delta the mutation removed)
+verdict: FAIL (unexpected differences and stale allow rules)
+exit status 1

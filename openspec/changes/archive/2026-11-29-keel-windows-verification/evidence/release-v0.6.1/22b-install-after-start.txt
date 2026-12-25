@@ -1,0 +1,55 @@
+# v0.6.1 release asset — auto-install and embedded runtime
+date: 2026-11-29T03:04:55+08:00
+
+## installed target
+keel 0.6.1
+  commit:   132425514021369c843215cfb39387d0a552303b (dirty)
+  go:       go1.27.3 windows/amd64
+  harness-api: v1 (keel-agent/0.1.0)
+
+## registry / shortcut
+"C:\Users\gaube\AppData\Local\Keel\keel.exe" start "%1"
+
+
+FullName : C:\Users\gaube\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Keel.lnk
+Length   : 1037
+
+
+
+
+## extracted runtime
+drwxr-xr-x 1 gaube 197609        0 Nov 29 03:04 /e/dev/github/keel-win-acceptance/home-release-normal/runtime/0.6.1
+-rwxr-xr-x 1 gaube 197609 10325624 Nov 29 03:04 /e/dev/github/keel-win-acceptance/home-release-normal/runtime/0.6.1/pg/bin/postgres.exe
+drwxr-xr-x 1 gaube 197609        0 Nov 29 03:04 /e/dev/github/keel-win-acceptance/home-release-normal/runtime/0.6.1/web
+
+## start log (probes)
+﻿# v0.6.1 release asset 鈥?no-argument start on a fresh isolated KEEL_HOME
+date: 2026-11-29T03:04:34.6641229+08:00
+exe: E:\dev\github\keel-win-acceptance\release-v0.6.1\run\keel-0.6.1-windows-amd64\keel.exe
+KEEL_HOME: E:\dev\github\keel-win-acceptance\home-release-normal
+KEEL_PG_DIR: 
+KEEL_SERVE_WEB_DIR: 
+
+started pid=75740
+PASS: health 200 after 5.1s
+PASS: ready 200 after 0.1s
+GET /v1/health: HTTP 200, 125 bytes, content-type=application/json; charset=utf-8
+GET /v1/ready: HTTP 200, 31 bytes, content-type=application/json; charset=utf-8
+GET /v1/capabilities: HTTP 200, 3161 bytes, content-type=application/json; charset=utf-8
+GET /: HTTP 200, 3084 bytes, content-type=text/html; charset=utf-8
+GET /v1/auth/session: HTTP 200, 368 bytes, content-type=application/json; charset=utf-8
+GET /icons/32.939f2df4dd.png: HTTP 200, 1676 bytes, content-type=image/png
+GET /icons/180.2edc3700b5.png: HTTP 200, 26224 bytes, content-type=image/png
+GET /nsh-bindgen.6e053710e8.js: HTTP 200, 7597 bytes, content-type=text/javascript; charset=utf-8
+GET /nsh.f7bcf3ed35.js: HTTP 200, 216407 bytes, content-type=text/javascript; charset=utf-8
+
+## Listeners
+
+LocalAddress LocalPort       State OwningProcess
+------------ ---------       ----- -------------
+127.0.0.1        13750 Established         75740
+127.0.0.1        13750 Established         75740
+127.0.0.1        13750      Listen         75740
+127.0.0.1        13741 Established         79732
+127.0.0.1        13741 Established         79732
+127.0.0.1        13741 Established         79732

@@ -1,0 +1,13 @@
+=== RUN   TestEntityRealtimeCrossProcessSSE
+2026/12/09 16:31:15 INFO creation plugin started tools=5 template=webview-react-solidglass
+2026/12/09 16:31:15 INFO example plugin started plugin=keel.example tools=2 hooks=3 triggers=0
+2026/12/09 16:31:15 INFO plugin assembly generation=1 plugins=12 active=12 pending=0
+=== RUN   TestEntityRealtimeCrossProcessSSE/identity_team_write_wakes_all
+    entity_realtime_e2e_test.go:336: no `all` identity frame within 2s after the child's TeamBot write
+=== RUN   TestEntityRealtimeCrossProcessSSE/board_task_write_wakes_the_feed
+--- FAIL: TestEntityRealtimeCrossProcessSSE (5.67s)
+    --- FAIL: TestEntityRealtimeCrossProcessSSE/identity_team_write_wakes_all (2.65s)
+    --- PASS: TestEntityRealtimeCrossProcessSSE/board_task_write_wakes_the_feed (0.69s)
+FAIL
+FAIL	github.com/jixoai/keel/cmd/keel	6.691s
+FAIL

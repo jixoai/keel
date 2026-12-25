@@ -1,0 +1,2527 @@
+{
+  "label": "before",
+  "root": "base worktree (pre-fix) web/dist/web/keel/Keel",
+  "chrome": "system default",
+  "generatedAt": "2026-12-08T22:53:45.332Z",
+  "ok": false,
+  "summary": {
+    "checks": 35,
+    "failed": 11
+  },
+  "checks": [
+    {
+      "id": "bots@1024: header/body share x and width",
+      "ok": false,
+      "detail": {
+        "tableWidth": 916,
+        "headerCount": 6,
+        "bodyCount": 6,
+        "maxDx": 157,
+        "maxDw": 157,
+        "columns": [
+          {
+            "index": 0,
+            "head": "Bot",
+            "cell": "管管家da2c36be-1111-411",
+            "headX": 84,
+            "headW": 310,
+            "cellX": 84,
+            "cellW": 153,
+            "dx": 0,
+            "dw": 157
+          },
+          {
+            "index": 1,
+            "head": "所属账号",
+            "cell": "管家",
+            "headX": 394,
+            "headW": 150,
+            "cellX": 237,
+            "cellW": 152,
+            "dx": 157,
+            "dw": 2
+          },
+          {
+            "index": 2,
+            "head": "模型类型",
+            "cell": "文本",
+            "headX": 544,
+            "headW": 86,
+            "cellX": 389,
+            "cellW": 153,
+            "dx": 155,
+            "dw": 67
+          },
+          {
+            "index": 3,
+            "head": "默认模型",
+            "cell": "DeepSeek V4.1 Flashs",
+            "headX": 630,
+            "headW": 170,
+            "cellX": 542,
+            "cellW": 153,
+            "dx": 88,
+            "dw": 17
+          },
+          {
+            "index": 4,
+            "head": "状态",
+            "cell": "可用",
+            "headX": 800,
+            "headW": 90,
+            "cellX": 695,
+            "cellW": 152,
+            "dx": 105,
+            "dw": 62
+          },
+          {
+            "index": 5,
+            "head": "最近活动",
+            "cell": "—",
+            "headX": 890,
+            "headW": 110,
+            "cellX": 847,
+            "cellW": 153,
+            "dx": 43,
+            "dw": 43
+          }
+        ]
+      }
+    },
+    {
+      "id": "bots@1024: bot-row-da2c36be-1111-4111-8111-da2c36beda2c status track and badges",
+      "ok": true,
+      "detail": {
+        "row": "bot-row-da2c36be-1111-4111-8111-da2c36beda2c",
+        "width": 152,
+        "right": 847,
+        "nextX": 847,
+        "badgeRight": 745,
+        "badges": [
+          "可用",
+          "可用"
+        ]
+      }
+    },
+    {
+      "id": "bots@1024: bot-row-ee6e29c9-1111-4111-8111-ee6e29c9ee6e status track and badges",
+      "ok": true,
+      "detail": {
+        "row": "bot-row-ee6e29c9-1111-4111-8111-ee6e29c9ee6e",
+        "width": 152,
+        "right": 847,
+        "nextX": 847,
+        "badgeRight": 809,
+        "badges": [
+          "可用",
+          "可用",
+          "已共享 1",
+          "已共享 1"
+        ]
+      }
+    },
+    {
+      "id": "bots@1024: bot-row-184367c8-1111-4111-8111-184367c81843 status track and badges",
+      "ok": true,
+      "detail": {
+        "row": "bot-row-184367c8-1111-4111-8111-184367c81843",
+        "width": 152,
+        "right": 847,
+        "nextX": 847,
+        "badgeRight": 745,
+        "badges": [
+          "可用",
+          "可用"
+        ]
+      }
+    },
+    {
+      "id": "bots@1024: bot-row-f4920e3e-1111-4111-8111-f4920e3ef492 status track and badges",
+      "ok": true,
+      "detail": {
+        "row": "bot-row-f4920e3e-1111-4111-8111-f4920e3ef492",
+        "width": 152,
+        "right": 847,
+        "nextX": 847,
+        "badgeRight": 745,
+        "badges": [
+          "可用",
+          "可用"
+        ]
+      }
+    },
+    {
+      "id": "bots@1024: bot-row-691a7bf8-1111-4111-8111-691a7bf8691a status track and badges",
+      "ok": true,
+      "detail": {
+        "row": "bot-row-691a7bf8-1111-4111-8111-691a7bf8691a",
+        "width": 152,
+        "right": 847,
+        "nextX": 847,
+        "badgeRight": 745,
+        "badges": [
+          "可用",
+          "可用"
+        ]
+      }
+    },
+    {
+      "id": "bots@1024: bot-row-e769e876-1111-4111-8111-e769e876e769 status track and badges",
+      "ok": true,
+      "detail": {
+        "row": "bot-row-e769e876-1111-4111-8111-e769e876e769",
+        "width": 152,
+        "right": 847,
+        "nextX": 847,
+        "badgeRight": 745,
+        "badges": [
+          "可用",
+          "可用"
+        ]
+      }
+    },
+    {
+      "id": "bots@1024: bot-row-2a1ff9d4-1111-4111-8111-2a1ff9d42a1f status track and badges",
+      "ok": true,
+      "detail": {
+        "row": "bot-row-2a1ff9d4-1111-4111-8111-2a1ff9d42a1f",
+        "width": 152,
+        "right": 847,
+        "nextX": 847,
+        "badgeRight": 770,
+        "badges": [
+          "已归档",
+          "已归档"
+        ]
+      }
+    },
+    {
+      "id": "bots@1280: header/body share x and width",
+      "ok": false,
+      "detail": {
+        "tableWidth": 992,
+        "headerCount": 6,
+        "bodyCount": 6,
+        "maxDx": 221,
+        "maxDw": 221,
+        "columns": [
+          {
+            "index": 0,
+            "head": "Bot",
+            "cell": "管管家da2c36be-1111-411",
+            "headX": 248,
+            "headW": 386,
+            "cellX": 248,
+            "cellW": 165,
+            "dx": 0,
+            "dw": 221
+          },
+          {
+            "index": 1,
+            "head": "所属账号",
+            "cell": "管家",
+            "headX": 634,
+            "headW": 150,
+            "cellX": 413,
+            "cellW": 166,
+            "dx": 221,
+            "dw": 16
+          },
+          {
+            "index": 2,
+            "head": "模型类型",
+            "cell": "文本",
+            "headX": 784,
+            "headW": 86,
+            "cellX": 579,
+            "cellW": 165,
+            "dx": 205,
+            "dw": 79
+          },
+          {
+            "index": 3,
+            "head": "默认模型",
+            "cell": "DeepSeek V4.1 Flashs",
+            "headX": 870,
+            "headW": 170,
+            "cellX": 744,
+            "cellW": 165,
+            "dx": 126,
+            "dw": 5
+          },
+          {
+            "index": 4,
+            "head": "状态",
+            "cell": "可用",
+            "headX": 1040,
+            "headW": 90,
+            "cellX": 909,
+            "cellW": 166,
+            "dx": 131,
+            "dw": 76
+          },
+          {
+            "index": 5,
+            "head": "最近活动",
+            "cell": "—",
+            "headX": 1130,
+            "headW": 110,
+            "cellX": 1075,
+            "cellW": 165,
+            "dx": 55,
+            "dw": 55
+          }
+        ]
+      }
+    },
+    {
+      "id": "bots@1280: bot-row-da2c36be-1111-4111-8111-da2c36beda2c status track and badges",
+      "ok": true,
+      "detail": {
+        "row": "bot-row-da2c36be-1111-4111-8111-da2c36beda2c",
+        "width": 166,
+        "right": 1075,
+        "nextX": 1075,
+        "badgeRight": 959,
+        "badges": [
+          "可用",
+          "可用"
+        ]
+      }
+    },
+    {
+      "id": "bots@1280: bot-row-ee6e29c9-1111-4111-8111-ee6e29c9ee6e status track and badges",
+      "ok": true,
+      "detail": {
+        "row": "bot-row-ee6e29c9-1111-4111-8111-ee6e29c9ee6e",
+        "width": 166,
+        "right": 1075,
+        "nextX": 1075,
+        "badgeRight": 1023,
+        "badges": [
+          "可用",
+          "可用",
+          "已共享 1",
+          "已共享 1"
+        ]
+      }
+    },
+    {
+      "id": "bots@1280: bot-row-184367c8-1111-4111-8111-184367c81843 status track and badges",
+      "ok": true,
+      "detail": {
+        "row": "bot-row-184367c8-1111-4111-8111-184367c81843",
+        "width": 166,
+        "right": 1075,
+        "nextX": 1075,
+        "badgeRight": 959,
+        "badges": [
+          "可用",
+          "可用"
+        ]
+      }
+    },
+    {
+      "id": "bots@1280: bot-row-f4920e3e-1111-4111-8111-f4920e3ef492 status track and badges",
+      "ok": true,
+      "detail": {
+        "row": "bot-row-f4920e3e-1111-4111-8111-f4920e3ef492",
+        "width": 166,
+        "right": 1075,
+        "nextX": 1075,
+        "badgeRight": 959,
+        "badges": [
+          "可用",
+          "可用"
+        ]
+      }
+    },
+    {
+      "id": "bots@1280: bot-row-691a7bf8-1111-4111-8111-691a7bf8691a status track and badges",
+      "ok": true,
+      "detail": {
+        "row": "bot-row-691a7bf8-1111-4111-8111-691a7bf8691a",
+        "width": 166,
+        "right": 1075,
+        "nextX": 1075,
+        "badgeRight": 959,
+        "badges": [
+          "可用",
+          "可用"
+        ]
+      }
+    },
+    {
+      "id": "bots@1280: bot-row-e769e876-1111-4111-8111-e769e876e769 status track and badges",
+      "ok": true,
+      "detail": {
+        "row": "bot-row-e769e876-1111-4111-8111-e769e876e769",
+        "width": 166,
+        "right": 1075,
+        "nextX": 1075,
+        "badgeRight": 959,
+        "badges": [
+          "可用",
+          "可用"
+        ]
+      }
+    },
+    {
+      "id": "bots@1280: bot-row-2a1ff9d4-1111-4111-8111-2a1ff9d42a1f status track and badges",
+      "ok": true,
+      "detail": {
+        "row": "bot-row-2a1ff9d4-1111-4111-8111-2a1ff9d42a1f",
+        "width": 166,
+        "right": 1075,
+        "nextX": 1075,
+        "badgeRight": 984,
+        "badges": [
+          "已归档",
+          "已归档"
+        ]
+      }
+    },
+    {
+      "id": "bots@1440: header/body share x and width",
+      "ok": false,
+      "detail": {
+        "tableWidth": 992,
+        "headerCount": 6,
+        "bodyCount": 6,
+        "maxDx": 221,
+        "maxDw": 221,
+        "columns": [
+          {
+            "index": 0,
+            "head": "Bot",
+            "cell": "管管家da2c36be-1111-411",
+            "headX": 328,
+            "headW": 386,
+            "cellX": 328,
+            "cellW": 165,
+            "dx": 0,
+            "dw": 221
+          },
+          {
+            "index": 1,
+            "head": "所属账号",
+            "cell": "管家",
+            "headX": 714,
+            "headW": 150,
+            "cellX": 493,
+            "cellW": 166,
+            "dx": 221,
+            "dw": 16
+          },
+          {
+            "index": 2,
+            "head": "模型类型",
+            "cell": "文本",
+            "headX": 864,
+            "headW": 86,
+            "cellX": 659,
+            "cellW": 165,
+            "dx": 205,
+            "dw": 79
+          },
+          {
+            "index": 3,
+            "head": "默认模型",
+            "cell": "DeepSeek V4.1 Flashs",
+            "headX": 950,
+            "headW": 170,
+            "cellX": 824,
+            "cellW": 165,
+            "dx": 126,
+            "dw": 5
+          },
+          {
+            "index": 4,
+            "head": "状态",
+            "cell": "可用",
+            "headX": 1120,
+            "headW": 90,
+            "cellX": 989,
+            "cellW": 166,
+            "dx": 131,
+            "dw": 76
+          },
+          {
+            "index": 5,
+            "head": "最近活动",
+            "cell": "—",
+            "headX": 1210,
+            "headW": 110,
+            "cellX": 1155,
+            "cellW": 165,
+            "dx": 55,
+            "dw": 55
+          }
+        ]
+      }
+    },
+    {
+      "id": "bots@1440: bot-row-da2c36be-1111-4111-8111-da2c36beda2c status track and badges",
+      "ok": true,
+      "detail": {
+        "row": "bot-row-da2c36be-1111-4111-8111-da2c36beda2c",
+        "width": 166,
+        "right": 1155,
+        "nextX": 1155,
+        "badgeRight": 1039,
+        "badges": [
+          "可用",
+          "可用"
+        ]
+      }
+    },
+    {
+      "id": "bots@1440: bot-row-ee6e29c9-1111-4111-8111-ee6e29c9ee6e status track and badges",
+      "ok": true,
+      "detail": {
+        "row": "bot-row-ee6e29c9-1111-4111-8111-ee6e29c9ee6e",
+        "width": 166,
+        "right": 1155,
+        "nextX": 1155,
+        "badgeRight": 1103,
+        "badges": [
+          "可用",
+          "可用",
+          "已共享 1",
+          "已共享 1"
+        ]
+      }
+    },
+    {
+      "id": "bots@1440: bot-row-184367c8-1111-4111-8111-184367c81843 status track and badges",
+      "ok": true,
+      "detail": {
+        "row": "bot-row-184367c8-1111-4111-8111-184367c81843",
+        "width": 166,
+        "right": 1155,
+        "nextX": 1155,
+        "badgeRight": 1039,
+        "badges": [
+          "可用",
+          "可用"
+        ]
+      }
+    },
+    {
+      "id": "bots@1440: bot-row-f4920e3e-1111-4111-8111-f4920e3ef492 status track and badges",
+      "ok": true,
+      "detail": {
+        "row": "bot-row-f4920e3e-1111-4111-8111-f4920e3ef492",
+        "width": 166,
+        "right": 1155,
+        "nextX": 1155,
+        "badgeRight": 1039,
+        "badges": [
+          "可用",
+          "可用"
+        ]
+      }
+    },
+    {
+      "id": "bots@1440: bot-row-691a7bf8-1111-4111-8111-691a7bf8691a status track and badges",
+      "ok": true,
+      "detail": {
+        "row": "bot-row-691a7bf8-1111-4111-8111-691a7bf8691a",
+        "width": 166,
+        "right": 1155,
+        "nextX": 1155,
+        "badgeRight": 1039,
+        "badges": [
+          "可用",
+          "可用"
+        ]
+      }
+    },
+    {
+      "id": "bots@1440: bot-row-e769e876-1111-4111-8111-e769e876e769 status track and badges",
+      "ok": true,
+      "detail": {
+        "row": "bot-row-e769e876-1111-4111-8111-e769e876e769",
+        "width": 166,
+        "right": 1155,
+        "nextX": 1155,
+        "badgeRight": 1039,
+        "badges": [
+          "可用",
+          "可用"
+        ]
+      }
+    },
+    {
+      "id": "bots@1440: bot-row-2a1ff9d4-1111-4111-8111-2a1ff9d42a1f status track and badges",
+      "ok": true,
+      "detail": {
+        "row": "bot-row-2a1ff9d4-1111-4111-8111-2a1ff9d42a1f",
+        "width": 166,
+        "right": 1155,
+        "nextX": 1155,
+        "badgeRight": 1064,
+        "badges": [
+          "已归档",
+          "已归档"
+        ]
+      }
+    },
+    {
+      "id": "teams@1024: header/body share x and width",
+      "ok": false,
+      "detail": {
+        "tableWidth": 916,
+        "headerCount": 6,
+        "bodyCount": 6,
+        "maxDx": 152,
+        "maxDw": 97,
+        "columns": [
+          {
+            "index": 0,
+            "head": "团队",
+            "cell": "客客服团队bfb7f85f-1111-4",
+            "headX": 84,
+            "headW": 250,
+            "cellX": 84,
+            "cellW": 153,
+            "dx": 0,
+            "dw": 97
+          },
+          {
+            "index": 1,
+            "head": "队长",
+            "cell": "客服一号",
+            "headX": 334,
+            "headW": 140,
+            "cellX": 237,
+            "cellW": 152,
+            "dx": 97,
+            "dw": 12
+          },
+          {
+            "index": 2,
+            "head": "使命",
+            "cell": "在 4 小时内解决客户…",
+            "headX": 474,
+            "headW": 220,
+            "cellX": 389,
+            "cellW": 153,
+            "dx": 85,
+            "dw": 67
+          },
+          {
+            "index": 3,
+            "head": "成员",
+            "cell": "5",
+            "headX": 694,
+            "headW": 86,
+            "cellX": 542,
+            "cellW": 153,
+            "dx": 152,
+            "dw": 67
+          },
+          {
+            "index": 4,
+            "head": "状态",
+            "cell": "待启动",
+            "headX": 780,
+            "headW": 110,
+            "cellX": 695,
+            "cellW": 152,
+            "dx": 85,
+            "dw": 42
+          },
+          {
+            "index": 5,
+            "head": "最近运行",
+            "cell": "—",
+            "headX": 890,
+            "headW": 110,
+            "cellX": 847,
+            "cellW": 153,
+            "dx": 43,
+            "dw": 43
+          }
+        ]
+      }
+    },
+    {
+      "id": "teams@1280: header/body share x and width",
+      "ok": false,
+      "detail": {
+        "tableWidth": 992,
+        "headerCount": 6,
+        "bodyCount": 6,
+        "maxDx": 190,
+        "maxDw": 161,
+        "columns": [
+          {
+            "index": 0,
+            "head": "团队",
+            "cell": "客客服团队bfb7f85f-1111-4",
+            "headX": 248,
+            "headW": 326,
+            "cellX": 248,
+            "cellW": 165,
+            "dx": 0,
+            "dw": 161
+          },
+          {
+            "index": 1,
+            "head": "队长",
+            "cell": "客服一号",
+            "headX": 574,
+            "headW": 140,
+            "cellX": 413,
+            "cellW": 166,
+            "dx": 161,
+            "dw": 26
+          },
+          {
+            "index": 2,
+            "head": "使命",
+            "cell": "在 4 小时内解决客户问…",
+            "headX": 714,
+            "headW": 220,
+            "cellX": 579,
+            "cellW": 165,
+            "dx": 135,
+            "dw": 55
+          },
+          {
+            "index": 3,
+            "head": "成员",
+            "cell": "5",
+            "headX": 934,
+            "headW": 86,
+            "cellX": 744,
+            "cellW": 165,
+            "dx": 190,
+            "dw": 79
+          },
+          {
+            "index": 4,
+            "head": "状态",
+            "cell": "待启动",
+            "headX": 1020,
+            "headW": 110,
+            "cellX": 909,
+            "cellW": 166,
+            "dx": 111,
+            "dw": 56
+          },
+          {
+            "index": 5,
+            "head": "最近运行",
+            "cell": "—",
+            "headX": 1130,
+            "headW": 110,
+            "cellX": 1075,
+            "cellW": 165,
+            "dx": 55,
+            "dw": 55
+          }
+        ]
+      }
+    },
+    {
+      "id": "teams@1440: header/body share x and width",
+      "ok": false,
+      "detail": {
+        "tableWidth": 992,
+        "headerCount": 6,
+        "bodyCount": 6,
+        "maxDx": 190,
+        "maxDw": 161,
+        "columns": [
+          {
+            "index": 0,
+            "head": "团队",
+            "cell": "客客服团队bfb7f85f-1111-4",
+            "headX": 328,
+            "headW": 326,
+            "cellX": 328,
+            "cellW": 165,
+            "dx": 0,
+            "dw": 161
+          },
+          {
+            "index": 1,
+            "head": "队长",
+            "cell": "客服一号",
+            "headX": 654,
+            "headW": 140,
+            "cellX": 493,
+            "cellW": 166,
+            "dx": 161,
+            "dw": 26
+          },
+          {
+            "index": 2,
+            "head": "使命",
+            "cell": "在 4 小时内解决客户问…",
+            "headX": 794,
+            "headW": 220,
+            "cellX": 659,
+            "cellW": 165,
+            "dx": 135,
+            "dw": 55
+          },
+          {
+            "index": 3,
+            "head": "成员",
+            "cell": "5",
+            "headX": 1014,
+            "headW": 86,
+            "cellX": 824,
+            "cellW": 165,
+            "dx": 190,
+            "dw": 79
+          },
+          {
+            "index": 4,
+            "head": "状态",
+            "cell": "待启动",
+            "headX": 1100,
+            "headW": 110,
+            "cellX": 989,
+            "cellW": 166,
+            "dx": 111,
+            "dw": 56
+          },
+          {
+            "index": 5,
+            "head": "最近运行",
+            "cell": "—",
+            "headX": 1210,
+            "headW": 110,
+            "cellX": 1155,
+            "cellW": 165,
+            "dx": 55,
+            "dw": 55
+          }
+        ]
+      }
+    },
+    {
+      "id": "accounts@1024: header/body share x and width",
+      "ok": false,
+      "detail": {
+        "tableWidth": 916,
+        "headerCount": 5,
+        "bodyCount": 5,
+        "maxDx": 136,
+        "maxDw": 120,
+        "columns": [
+          {
+            "index": 0,
+            "head": "账号",
+            "cell": "李娜李娜lina",
+            "headX": 84,
+            "headW": 303,
+            "cellX": 84,
+            "cellW": 183,
+            "dx": 0,
+            "dw": 120
+          },
+          {
+            "index": 1,
+            "head": "类型",
+            "cell": "用户",
+            "headX": 387,
+            "headW": 80,
+            "cellX": 267,
+            "cellW": 183,
+            "dx": 120,
+            "dw": 103
+          },
+          {
+            "index": 2,
+            "head": "权限组",
+            "cell": "租户管理员（内置组） · 客…",
+            "headX": 467,
+            "headW": 303,
+            "cellX": 450,
+            "cellW": 184,
+            "dx": 17,
+            "dw": 119
+          },
+          {
+            "index": 3,
+            "head": "状态",
+            "cell": "启用",
+            "headX": 770,
+            "headW": 110,
+            "cellX": 634,
+            "cellW": 183,
+            "dx": 136,
+            "dw": 73
+          },
+          {
+            "index": 4,
+            "head": "最近活动",
+            "cell": "今天 14:12",
+            "headX": 880,
+            "headW": 120,
+            "cellX": 817,
+            "cellW": 183,
+            "dx": 63,
+            "dw": 63
+          }
+        ]
+      }
+    },
+    {
+      "id": "accounts@1280: header/body share x and width",
+      "ok": false,
+      "detail": {
+        "tableWidth": 992,
+        "headerCount": 5,
+        "bodyCount": 5,
+        "maxDx": 167,
+        "maxDw": 143,
+        "columns": [
+          {
+            "index": 0,
+            "head": "账号",
+            "cell": "李娜李娜lina",
+            "headX": 248,
+            "headW": 341,
+            "cellX": 248,
+            "cellW": 198,
+            "dx": 0,
+            "dw": 143
+          },
+          {
+            "index": 1,
+            "head": "类型",
+            "cell": "用户",
+            "headX": 589,
+            "headW": 80,
+            "cellX": 446,
+            "cellW": 199,
+            "dx": 143,
+            "dw": 119
+          },
+          {
+            "index": 2,
+            "head": "权限组",
+            "cell": "租户管理员（内置组） · 客服…",
+            "headX": 669,
+            "headW": 341,
+            "cellX": 645,
+            "cellW": 198,
+            "dx": 24,
+            "dw": 143
+          },
+          {
+            "index": 3,
+            "head": "状态",
+            "cell": "启用",
+            "headX": 1010,
+            "headW": 110,
+            "cellX": 843,
+            "cellW": 199,
+            "dx": 167,
+            "dw": 89
+          },
+          {
+            "index": 4,
+            "head": "最近活动",
+            "cell": "今天 14:12",
+            "headX": 1120,
+            "headW": 120,
+            "cellX": 1042,
+            "cellW": 198,
+            "dx": 78,
+            "dw": 78
+          }
+        ]
+      }
+    },
+    {
+      "id": "groups@1024: header/body share x and width",
+      "ok": true,
+      "detail": {
+        "tableWidth": 916,
+        "headerCount": 5,
+        "bodyCount": 5,
+        "maxDx": 0,
+        "maxDw": 0,
+        "columns": [
+          {
+            "index": 0,
+            "head": "权限组",
+            "cell": "超级超级管理员",
+            "headX": 84,
+            "headW": 516,
+            "cellX": 84,
+            "cellW": 516,
+            "dx": 0,
+            "dw": 0
+          },
+          {
+            "index": 1,
+            "head": "类型",
+            "cell": "内置组",
+            "headX": 600,
+            "headW": 90,
+            "cellX": 600,
+            "cellW": 90,
+            "dx": 0,
+            "dw": 0
+          },
+          {
+            "index": 2,
+            "head": "成员",
+            "cell": "1 人",
+            "headX": 690,
+            "headW": 90,
+            "cellX": 690,
+            "cellW": 90,
+            "dx": 0,
+            "dw": 0
+          },
+          {
+            "index": 3,
+            "head": "能力",
+            "cell": "66 项",
+            "headX": 780,
+            "headW": 90,
+            "cellX": 780,
+            "cellW": 90,
+            "dx": 0,
+            "dw": 0
+          },
+          {
+            "index": 4,
+            "head": "最近修改",
+            "cell": "11月18日",
+            "headX": 870,
+            "headW": 130,
+            "cellX": 870,
+            "cellW": 130,
+            "dx": 0,
+            "dw": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "groups@1280: header/body share x and width",
+      "ok": true,
+      "detail": {
+        "tableWidth": 992,
+        "headerCount": 5,
+        "bodyCount": 5,
+        "maxDx": 0,
+        "maxDw": 0,
+        "columns": [
+          {
+            "index": 0,
+            "head": "权限组",
+            "cell": "超级超级管理员",
+            "headX": 248,
+            "headW": 592,
+            "cellX": 248,
+            "cellW": 592,
+            "dx": 0,
+            "dw": 0
+          },
+          {
+            "index": 1,
+            "head": "类型",
+            "cell": "内置组",
+            "headX": 840,
+            "headW": 90,
+            "cellX": 840,
+            "cellW": 90,
+            "dx": 0,
+            "dw": 0
+          },
+          {
+            "index": 2,
+            "head": "成员",
+            "cell": "1 人",
+            "headX": 930,
+            "headW": 90,
+            "cellX": 930,
+            "cellW": 90,
+            "dx": 0,
+            "dw": 0
+          },
+          {
+            "index": 3,
+            "head": "能力",
+            "cell": "66 项",
+            "headX": 1020,
+            "headW": 90,
+            "cellX": 1020,
+            "cellW": 90,
+            "dx": 0,
+            "dw": 0
+          },
+          {
+            "index": 4,
+            "head": "最近修改",
+            "cell": "11月18日",
+            "headX": 1110,
+            "headW": 130,
+            "cellX": 1110,
+            "cellW": 130,
+            "dx": 0,
+            "dw": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "records@1024: header/body share x and width",
+      "ok": false,
+      "detail": {
+        "tableWidth": 916,
+        "headerCount": 5,
+        "bodyCount": 5,
+        "maxDx": 150,
+        "maxDw": 223,
+        "columns": [
+          {
+            "index": 0,
+            "head": "时间",
+            "cell": "今天 14:35",
+            "headX": 84,
+            "headW": 110,
+            "cellX": 84,
+            "cellW": 183,
+            "dx": 0,
+            "dw": 73
+          },
+          {
+            "index": 1,
+            "head": "事件",
+            "cell": "调用 Bot 被拒：缺「调用 B…",
+            "headX": 194,
+            "headW": 406,
+            "cellX": 267,
+            "cellW": 183,
+            "dx": 73,
+            "dw": 223
+          },
+          {
+            "index": 2,
+            "head": "操作者",
+            "cell": "客服一号（Bot）",
+            "headX": 600,
+            "headW": 120,
+            "cellX": 450,
+            "cellW": 184,
+            "dx": 150,
+            "dw": 64
+          },
+          {
+            "index": 3,
+            "head": "对象",
+            "cell": "售后升级",
+            "headX": 720,
+            "headW": 150,
+            "cellX": 634,
+            "cellW": 183,
+            "dx": 86,
+            "dw": 33
+          },
+          {
+            "index": 4,
+            "head": "结果",
+            "cell": "拒绝",
+            "headX": 870,
+            "headW": 130,
+            "cellX": 817,
+            "cellW": 183,
+            "dx": 53,
+            "dw": 53
+          }
+        ]
+      }
+    },
+    {
+      "id": "records@1280: header/body share x and width",
+      "ok": false,
+      "detail": {
+        "tableWidth": 650,
+        "headerCount": 5,
+        "bodyCount": 5,
+        "maxDx": 20,
+        "maxDw": 20,
+        "columns": [
+          {
+            "index": 0,
+            "head": "时间",
+            "cell": "今天 14:35",
+            "headX": 248,
+            "headW": 110,
+            "cellX": 248,
+            "cellW": 130,
+            "dx": 0,
+            "dw": 20
+          },
+          {
+            "index": 1,
+            "head": "事件",
+            "cell": "调用 Bot 被拒：…",
+            "headX": 358,
+            "headW": 140,
+            "cellX": 378,
+            "cellW": 130,
+            "dx": 20,
+            "dw": 10
+          },
+          {
+            "index": 2,
+            "head": "操作者",
+            "cell": "客服一号（Bot）",
+            "headX": 498,
+            "headW": 120,
+            "cellX": 508,
+            "cellW": 130,
+            "dx": 10,
+            "dw": 10
+          },
+          {
+            "index": 3,
+            "head": "对象",
+            "cell": "售后升级",
+            "headX": 618,
+            "headW": 150,
+            "cellX": 638,
+            "cellW": 130,
+            "dx": 20,
+            "dw": 20
+          },
+          {
+            "index": 4,
+            "head": "结果",
+            "cell": "拒绝",
+            "headX": 768,
+            "headW": 130,
+            "cellX": 768,
+            "cellW": 130,
+            "dx": 0,
+            "dw": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "records@1440: header/body share x and width",
+      "ok": false,
+      "detail": {
+        "tableWidth": 650,
+        "headerCount": 5,
+        "bodyCount": 5,
+        "maxDx": 20,
+        "maxDw": 20,
+        "columns": [
+          {
+            "index": 0,
+            "head": "时间",
+            "cell": "今天 14:35",
+            "headX": 328,
+            "headW": 110,
+            "cellX": 328,
+            "cellW": 130,
+            "dx": 0,
+            "dw": 20
+          },
+          {
+            "index": 1,
+            "head": "事件",
+            "cell": "调用 Bot 被拒：…",
+            "headX": 438,
+            "headW": 140,
+            "cellX": 458,
+            "cellW": 130,
+            "dx": 20,
+            "dw": 10
+          },
+          {
+            "index": 2,
+            "head": "操作者",
+            "cell": "客服一号（Bot）",
+            "headX": 578,
+            "headW": 120,
+            "cellX": 588,
+            "cellW": 130,
+            "dx": 10,
+            "dw": 10
+          },
+          {
+            "index": 3,
+            "head": "对象",
+            "cell": "售后升级",
+            "headX": 698,
+            "headW": 150,
+            "cellX": 718,
+            "cellW": 130,
+            "dx": 20,
+            "dw": 20
+          },
+          {
+            "index": 4,
+            "head": "结果",
+            "cell": "拒绝",
+            "headX": 848,
+            "headW": 130,
+            "cellX": 848,
+            "cellW": 130,
+            "dx": 0,
+            "dw": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "bots@390: cards, no table, no horizontal overflow",
+      "ok": true,
+      "detail": {
+        "tablePresent": false,
+        "cards": 7,
+        "scrollWidth": 390,
+        "innerWidth": 390
+      }
+    }
+  ],
+  "scenarios": [
+    {
+      "table": "bots",
+      "width": 1024,
+      "geometry": {
+        "tableWidth": 916,
+        "headerCount": 6,
+        "bodyCount": 6,
+        "maxDx": 157,
+        "maxDw": 157,
+        "columns": [
+          {
+            "index": 0,
+            "head": "Bot",
+            "cell": "管管家da2c36be-1111-411",
+            "headX": 84,
+            "headW": 310,
+            "cellX": 84,
+            "cellW": 153,
+            "dx": 0,
+            "dw": 157
+          },
+          {
+            "index": 1,
+            "head": "所属账号",
+            "cell": "管家",
+            "headX": 394,
+            "headW": 150,
+            "cellX": 237,
+            "cellW": 152,
+            "dx": 157,
+            "dw": 2
+          },
+          {
+            "index": 2,
+            "head": "模型类型",
+            "cell": "文本",
+            "headX": 544,
+            "headW": 86,
+            "cellX": 389,
+            "cellW": 153,
+            "dx": 155,
+            "dw": 67
+          },
+          {
+            "index": 3,
+            "head": "默认模型",
+            "cell": "DeepSeek V4.1 Flashs",
+            "headX": 630,
+            "headW": 170,
+            "cellX": 542,
+            "cellW": 153,
+            "dx": 88,
+            "dw": 17
+          },
+          {
+            "index": 4,
+            "head": "状态",
+            "cell": "可用",
+            "headX": 800,
+            "headW": 90,
+            "cellX": 695,
+            "cellW": 152,
+            "dx": 105,
+            "dw": 62
+          },
+          {
+            "index": 5,
+            "head": "最近活动",
+            "cell": "—",
+            "headX": 890,
+            "headW": 110,
+            "cellX": 847,
+            "cellW": 153,
+            "dx": 43,
+            "dw": 43
+          }
+        ]
+      }
+    },
+    {
+      "table": "bots-status",
+      "width": 1024,
+      "statuses": [
+        {
+          "row": "bot-row-da2c36be-1111-4111-8111-da2c36beda2c",
+          "width": 152,
+          "right": 847,
+          "nextX": 847,
+          "badgeRight": 745,
+          "badges": [
+            "可用",
+            "可用"
+          ]
+        },
+        {
+          "row": "bot-row-ee6e29c9-1111-4111-8111-ee6e29c9ee6e",
+          "width": 152,
+          "right": 847,
+          "nextX": 847,
+          "badgeRight": 809,
+          "badges": [
+            "可用",
+            "可用",
+            "已共享 1",
+            "已共享 1"
+          ]
+        },
+        {
+          "row": "bot-row-184367c8-1111-4111-8111-184367c81843",
+          "width": 152,
+          "right": 847,
+          "nextX": 847,
+          "badgeRight": 745,
+          "badges": [
+            "可用",
+            "可用"
+          ]
+        },
+        {
+          "row": "bot-row-f4920e3e-1111-4111-8111-f4920e3ef492",
+          "width": 152,
+          "right": 847,
+          "nextX": 847,
+          "badgeRight": 745,
+          "badges": [
+            "可用",
+            "可用"
+          ]
+        },
+        {
+          "row": "bot-row-691a7bf8-1111-4111-8111-691a7bf8691a",
+          "width": 152,
+          "right": 847,
+          "nextX": 847,
+          "badgeRight": 745,
+          "badges": [
+            "可用",
+            "可用"
+          ]
+        },
+        {
+          "row": "bot-row-e769e876-1111-4111-8111-e769e876e769",
+          "width": 152,
+          "right": 847,
+          "nextX": 847,
+          "badgeRight": 745,
+          "badges": [
+            "可用",
+            "可用"
+          ]
+        },
+        {
+          "row": "bot-row-2a1ff9d4-1111-4111-8111-2a1ff9d42a1f",
+          "width": 152,
+          "right": 847,
+          "nextX": 847,
+          "badgeRight": 770,
+          "badges": [
+            "已归档",
+            "已归档"
+          ]
+        }
+      ]
+    },
+    {
+      "table": "bots",
+      "width": 1280,
+      "geometry": {
+        "tableWidth": 992,
+        "headerCount": 6,
+        "bodyCount": 6,
+        "maxDx": 221,
+        "maxDw": 221,
+        "columns": [
+          {
+            "index": 0,
+            "head": "Bot",
+            "cell": "管管家da2c36be-1111-411",
+            "headX": 248,
+            "headW": 386,
+            "cellX": 248,
+            "cellW": 165,
+            "dx": 0,
+            "dw": 221
+          },
+          {
+            "index": 1,
+            "head": "所属账号",
+            "cell": "管家",
+            "headX": 634,
+            "headW": 150,
+            "cellX": 413,
+            "cellW": 166,
+            "dx": 221,
+            "dw": 16
+          },
+          {
+            "index": 2,
+            "head": "模型类型",
+            "cell": "文本",
+            "headX": 784,
+            "headW": 86,
+            "cellX": 579,
+            "cellW": 165,
+            "dx": 205,
+            "dw": 79
+          },
+          {
+            "index": 3,
+            "head": "默认模型",
+            "cell": "DeepSeek V4.1 Flashs",
+            "headX": 870,
+            "headW": 170,
+            "cellX": 744,
+            "cellW": 165,
+            "dx": 126,
+            "dw": 5
+          },
+          {
+            "index": 4,
+            "head": "状态",
+            "cell": "可用",
+            "headX": 1040,
+            "headW": 90,
+            "cellX": 909,
+            "cellW": 166,
+            "dx": 131,
+            "dw": 76
+          },
+          {
+            "index": 5,
+            "head": "最近活动",
+            "cell": "—",
+            "headX": 1130,
+            "headW": 110,
+            "cellX": 1075,
+            "cellW": 165,
+            "dx": 55,
+            "dw": 55
+          }
+        ]
+      }
+    },
+    {
+      "table": "bots-status",
+      "width": 1280,
+      "statuses": [
+        {
+          "row": "bot-row-da2c36be-1111-4111-8111-da2c36beda2c",
+          "width": 166,
+          "right": 1075,
+          "nextX": 1075,
+          "badgeRight": 959,
+          "badges": [
+            "可用",
+            "可用"
+          ]
+        },
+        {
+          "row": "bot-row-ee6e29c9-1111-4111-8111-ee6e29c9ee6e",
+          "width": 166,
+          "right": 1075,
+          "nextX": 1075,
+          "badgeRight": 1023,
+          "badges": [
+            "可用",
+            "可用",
+            "已共享 1",
+            "已共享 1"
+          ]
+        },
+        {
+          "row": "bot-row-184367c8-1111-4111-8111-184367c81843",
+          "width": 166,
+          "right": 1075,
+          "nextX": 1075,
+          "badgeRight": 959,
+          "badges": [
+            "可用",
+            "可用"
+          ]
+        },
+        {
+          "row": "bot-row-f4920e3e-1111-4111-8111-f4920e3ef492",
+          "width": 166,
+          "right": 1075,
+          "nextX": 1075,
+          "badgeRight": 959,
+          "badges": [
+            "可用",
+            "可用"
+          ]
+        },
+        {
+          "row": "bot-row-691a7bf8-1111-4111-8111-691a7bf8691a",
+          "width": 166,
+          "right": 1075,
+          "nextX": 1075,
+          "badgeRight": 959,
+          "badges": [
+            "可用",
+            "可用"
+          ]
+        },
+        {
+          "row": "bot-row-e769e876-1111-4111-8111-e769e876e769",
+          "width": 166,
+          "right": 1075,
+          "nextX": 1075,
+          "badgeRight": 959,
+          "badges": [
+            "可用",
+            "可用"
+          ]
+        },
+        {
+          "row": "bot-row-2a1ff9d4-1111-4111-8111-2a1ff9d42a1f",
+          "width": 166,
+          "right": 1075,
+          "nextX": 1075,
+          "badgeRight": 984,
+          "badges": [
+            "已归档",
+            "已归档"
+          ]
+        }
+      ]
+    },
+    {
+      "table": "bots",
+      "width": 1440,
+      "geometry": {
+        "tableWidth": 992,
+        "headerCount": 6,
+        "bodyCount": 6,
+        "maxDx": 221,
+        "maxDw": 221,
+        "columns": [
+          {
+            "index": 0,
+            "head": "Bot",
+            "cell": "管管家da2c36be-1111-411",
+            "headX": 328,
+            "headW": 386,
+            "cellX": 328,
+            "cellW": 165,
+            "dx": 0,
+            "dw": 221
+          },
+          {
+            "index": 1,
+            "head": "所属账号",
+            "cell": "管家",
+            "headX": 714,
+            "headW": 150,
+            "cellX": 493,
+            "cellW": 166,
+            "dx": 221,
+            "dw": 16
+          },
+          {
+            "index": 2,
+            "head": "模型类型",
+            "cell": "文本",
+            "headX": 864,
+            "headW": 86,
+            "cellX": 659,
+            "cellW": 165,
+            "dx": 205,
+            "dw": 79
+          },
+          {
+            "index": 3,
+            "head": "默认模型",
+            "cell": "DeepSeek V4.1 Flashs",
+            "headX": 950,
+            "headW": 170,
+            "cellX": 824,
+            "cellW": 165,
+            "dx": 126,
+            "dw": 5
+          },
+          {
+            "index": 4,
+            "head": "状态",
+            "cell": "可用",
+            "headX": 1120,
+            "headW": 90,
+            "cellX": 989,
+            "cellW": 166,
+            "dx": 131,
+            "dw": 76
+          },
+          {
+            "index": 5,
+            "head": "最近活动",
+            "cell": "—",
+            "headX": 1210,
+            "headW": 110,
+            "cellX": 1155,
+            "cellW": 165,
+            "dx": 55,
+            "dw": 55
+          }
+        ]
+      }
+    },
+    {
+      "table": "bots-status",
+      "width": 1440,
+      "statuses": [
+        {
+          "row": "bot-row-da2c36be-1111-4111-8111-da2c36beda2c",
+          "width": 166,
+          "right": 1155,
+          "nextX": 1155,
+          "badgeRight": 1039,
+          "badges": [
+            "可用",
+            "可用"
+          ]
+        },
+        {
+          "row": "bot-row-ee6e29c9-1111-4111-8111-ee6e29c9ee6e",
+          "width": 166,
+          "right": 1155,
+          "nextX": 1155,
+          "badgeRight": 1103,
+          "badges": [
+            "可用",
+            "可用",
+            "已共享 1",
+            "已共享 1"
+          ]
+        },
+        {
+          "row": "bot-row-184367c8-1111-4111-8111-184367c81843",
+          "width": 166,
+          "right": 1155,
+          "nextX": 1155,
+          "badgeRight": 1039,
+          "badges": [
+            "可用",
+            "可用"
+          ]
+        },
+        {
+          "row": "bot-row-f4920e3e-1111-4111-8111-f4920e3ef492",
+          "width": 166,
+          "right": 1155,
+          "nextX": 1155,
+          "badgeRight": 1039,
+          "badges": [
+            "可用",
+            "可用"
+          ]
+        },
+        {
+          "row": "bot-row-691a7bf8-1111-4111-8111-691a7bf8691a",
+          "width": 166,
+          "right": 1155,
+          "nextX": 1155,
+          "badgeRight": 1039,
+          "badges": [
+            "可用",
+            "可用"
+          ]
+        },
+        {
+          "row": "bot-row-e769e876-1111-4111-8111-e769e876e769",
+          "width": 166,
+          "right": 1155,
+          "nextX": 1155,
+          "badgeRight": 1039,
+          "badges": [
+            "可用",
+            "可用"
+          ]
+        },
+        {
+          "row": "bot-row-2a1ff9d4-1111-4111-8111-2a1ff9d42a1f",
+          "width": 166,
+          "right": 1155,
+          "nextX": 1155,
+          "badgeRight": 1064,
+          "badges": [
+            "已归档",
+            "已归档"
+          ]
+        }
+      ]
+    },
+    {
+      "table": "teams",
+      "width": 1024,
+      "geometry": {
+        "tableWidth": 916,
+        "headerCount": 6,
+        "bodyCount": 6,
+        "maxDx": 152,
+        "maxDw": 97,
+        "columns": [
+          {
+            "index": 0,
+            "head": "团队",
+            "cell": "客客服团队bfb7f85f-1111-4",
+            "headX": 84,
+            "headW": 250,
+            "cellX": 84,
+            "cellW": 153,
+            "dx": 0,
+            "dw": 97
+          },
+          {
+            "index": 1,
+            "head": "队长",
+            "cell": "客服一号",
+            "headX": 334,
+            "headW": 140,
+            "cellX": 237,
+            "cellW": 152,
+            "dx": 97,
+            "dw": 12
+          },
+          {
+            "index": 2,
+            "head": "使命",
+            "cell": "在 4 小时内解决客户…",
+            "headX": 474,
+            "headW": 220,
+            "cellX": 389,
+            "cellW": 153,
+            "dx": 85,
+            "dw": 67
+          },
+          {
+            "index": 3,
+            "head": "成员",
+            "cell": "5",
+            "headX": 694,
+            "headW": 86,
+            "cellX": 542,
+            "cellW": 153,
+            "dx": 152,
+            "dw": 67
+          },
+          {
+            "index": 4,
+            "head": "状态",
+            "cell": "待启动",
+            "headX": 780,
+            "headW": 110,
+            "cellX": 695,
+            "cellW": 152,
+            "dx": 85,
+            "dw": 42
+          },
+          {
+            "index": 5,
+            "head": "最近运行",
+            "cell": "—",
+            "headX": 890,
+            "headW": 110,
+            "cellX": 847,
+            "cellW": 153,
+            "dx": 43,
+            "dw": 43
+          }
+        ]
+      }
+    },
+    {
+      "table": "teams",
+      "width": 1280,
+      "geometry": {
+        "tableWidth": 992,
+        "headerCount": 6,
+        "bodyCount": 6,
+        "maxDx": 190,
+        "maxDw": 161,
+        "columns": [
+          {
+            "index": 0,
+            "head": "团队",
+            "cell": "客客服团队bfb7f85f-1111-4",
+            "headX": 248,
+            "headW": 326,
+            "cellX": 248,
+            "cellW": 165,
+            "dx": 0,
+            "dw": 161
+          },
+          {
+            "index": 1,
+            "head": "队长",
+            "cell": "客服一号",
+            "headX": 574,
+            "headW": 140,
+            "cellX": 413,
+            "cellW": 166,
+            "dx": 161,
+            "dw": 26
+          },
+          {
+            "index": 2,
+            "head": "使命",
+            "cell": "在 4 小时内解决客户问…",
+            "headX": 714,
+            "headW": 220,
+            "cellX": 579,
+            "cellW": 165,
+            "dx": 135,
+            "dw": 55
+          },
+          {
+            "index": 3,
+            "head": "成员",
+            "cell": "5",
+            "headX": 934,
+            "headW": 86,
+            "cellX": 744,
+            "cellW": 165,
+            "dx": 190,
+            "dw": 79
+          },
+          {
+            "index": 4,
+            "head": "状态",
+            "cell": "待启动",
+            "headX": 1020,
+            "headW": 110,
+            "cellX": 909,
+            "cellW": 166,
+            "dx": 111,
+            "dw": 56
+          },
+          {
+            "index": 5,
+            "head": "最近运行",
+            "cell": "—",
+            "headX": 1130,
+            "headW": 110,
+            "cellX": 1075,
+            "cellW": 165,
+            "dx": 55,
+            "dw": 55
+          }
+        ]
+      }
+    },
+    {
+      "table": "teams",
+      "width": 1440,
+      "geometry": {
+        "tableWidth": 992,
+        "headerCount": 6,
+        "bodyCount": 6,
+        "maxDx": 190,
+        "maxDw": 161,
+        "columns": [
+          {
+            "index": 0,
+            "head": "团队",
+            "cell": "客客服团队bfb7f85f-1111-4",
+            "headX": 328,
+            "headW": 326,
+            "cellX": 328,
+            "cellW": 165,
+            "dx": 0,
+            "dw": 161
+          },
+          {
+            "index": 1,
+            "head": "队长",
+            "cell": "客服一号",
+            "headX": 654,
+            "headW": 140,
+            "cellX": 493,
+            "cellW": 166,
+            "dx": 161,
+            "dw": 26
+          },
+          {
+            "index": 2,
+            "head": "使命",
+            "cell": "在 4 小时内解决客户问…",
+            "headX": 794,
+            "headW": 220,
+            "cellX": 659,
+            "cellW": 165,
+            "dx": 135,
+            "dw": 55
+          },
+          {
+            "index": 3,
+            "head": "成员",
+            "cell": "5",
+            "headX": 1014,
+            "headW": 86,
+            "cellX": 824,
+            "cellW": 165,
+            "dx": 190,
+            "dw": 79
+          },
+          {
+            "index": 4,
+            "head": "状态",
+            "cell": "待启动",
+            "headX": 1100,
+            "headW": 110,
+            "cellX": 989,
+            "cellW": 166,
+            "dx": 111,
+            "dw": 56
+          },
+          {
+            "index": 5,
+            "head": "最近运行",
+            "cell": "—",
+            "headX": 1210,
+            "headW": 110,
+            "cellX": 1155,
+            "cellW": 165,
+            "dx": 55,
+            "dw": 55
+          }
+        ]
+      }
+    },
+    {
+      "table": "accounts",
+      "width": 1024,
+      "geometry": {
+        "tableWidth": 916,
+        "headerCount": 5,
+        "bodyCount": 5,
+        "maxDx": 136,
+        "maxDw": 120,
+        "columns": [
+          {
+            "index": 0,
+            "head": "账号",
+            "cell": "李娜李娜lina",
+            "headX": 84,
+            "headW": 303,
+            "cellX": 84,
+            "cellW": 183,
+            "dx": 0,
+            "dw": 120
+          },
+          {
+            "index": 1,
+            "head": "类型",
+            "cell": "用户",
+            "headX": 387,
+            "headW": 80,
+            "cellX": 267,
+            "cellW": 183,
+            "dx": 120,
+            "dw": 103
+          },
+          {
+            "index": 2,
+            "head": "权限组",
+            "cell": "租户管理员（内置组） · 客…",
+            "headX": 467,
+            "headW": 303,
+            "cellX": 450,
+            "cellW": 184,
+            "dx": 17,
+            "dw": 119
+          },
+          {
+            "index": 3,
+            "head": "状态",
+            "cell": "启用",
+            "headX": 770,
+            "headW": 110,
+            "cellX": 634,
+            "cellW": 183,
+            "dx": 136,
+            "dw": 73
+          },
+          {
+            "index": 4,
+            "head": "最近活动",
+            "cell": "今天 14:12",
+            "headX": 880,
+            "headW": 120,
+            "cellX": 817,
+            "cellW": 183,
+            "dx": 63,
+            "dw": 63
+          }
+        ]
+      }
+    },
+    {
+      "table": "accounts",
+      "width": 1280,
+      "geometry": {
+        "tableWidth": 992,
+        "headerCount": 5,
+        "bodyCount": 5,
+        "maxDx": 167,
+        "maxDw": 143,
+        "columns": [
+          {
+            "index": 0,
+            "head": "账号",
+            "cell": "李娜李娜lina",
+            "headX": 248,
+            "headW": 341,
+            "cellX": 248,
+            "cellW": 198,
+            "dx": 0,
+            "dw": 143
+          },
+          {
+            "index": 1,
+            "head": "类型",
+            "cell": "用户",
+            "headX": 589,
+            "headW": 80,
+            "cellX": 446,
+            "cellW": 199,
+            "dx": 143,
+            "dw": 119
+          },
+          {
+            "index": 2,
+            "head": "权限组",
+            "cell": "租户管理员（内置组） · 客服…",
+            "headX": 669,
+            "headW": 341,
+            "cellX": 645,
+            "cellW": 198,
+            "dx": 24,
+            "dw": 143
+          },
+          {
+            "index": 3,
+            "head": "状态",
+            "cell": "启用",
+            "headX": 1010,
+            "headW": 110,
+            "cellX": 843,
+            "cellW": 199,
+            "dx": 167,
+            "dw": 89
+          },
+          {
+            "index": 4,
+            "head": "最近活动",
+            "cell": "今天 14:12",
+            "headX": 1120,
+            "headW": 120,
+            "cellX": 1042,
+            "cellW": 198,
+            "dx": 78,
+            "dw": 78
+          }
+        ]
+      }
+    },
+    {
+      "table": "groups",
+      "width": 1024,
+      "geometry": {
+        "tableWidth": 916,
+        "headerCount": 5,
+        "bodyCount": 5,
+        "maxDx": 0,
+        "maxDw": 0,
+        "columns": [
+          {
+            "index": 0,
+            "head": "权限组",
+            "cell": "超级超级管理员",
+            "headX": 84,
+            "headW": 516,
+            "cellX": 84,
+            "cellW": 516,
+            "dx": 0,
+            "dw": 0
+          },
+          {
+            "index": 1,
+            "head": "类型",
+            "cell": "内置组",
+            "headX": 600,
+            "headW": 90,
+            "cellX": 600,
+            "cellW": 90,
+            "dx": 0,
+            "dw": 0
+          },
+          {
+            "index": 2,
+            "head": "成员",
+            "cell": "1 人",
+            "headX": 690,
+            "headW": 90,
+            "cellX": 690,
+            "cellW": 90,
+            "dx": 0,
+            "dw": 0
+          },
+          {
+            "index": 3,
+            "head": "能力",
+            "cell": "66 项",
+            "headX": 780,
+            "headW": 90,
+            "cellX": 780,
+            "cellW": 90,
+            "dx": 0,
+            "dw": 0
+          },
+          {
+            "index": 4,
+            "head": "最近修改",
+            "cell": "11月18日",
+            "headX": 870,
+            "headW": 130,
+            "cellX": 870,
+            "cellW": 130,
+            "dx": 0,
+            "dw": 0
+          }
+        ]
+      }
+    },
+    {
+      "table": "groups",
+      "width": 1280,
+      "geometry": {
+        "tableWidth": 992,
+        "headerCount": 5,
+        "bodyCount": 5,
+        "maxDx": 0,
+        "maxDw": 0,
+        "columns": [
+          {
+            "index": 0,
+            "head": "权限组",
+            "cell": "超级超级管理员",
+            "headX": 248,
+            "headW": 592,
+            "cellX": 248,
+            "cellW": 592,
+            "dx": 0,
+            "dw": 0
+          },
+          {
+            "index": 1,
+            "head": "类型",
+            "cell": "内置组",
+            "headX": 840,
+            "headW": 90,
+            "cellX": 840,
+            "cellW": 90,
+            "dx": 0,
+            "dw": 0
+          },
+          {
+            "index": 2,
+            "head": "成员",
+            "cell": "1 人",
+            "headX": 930,
+            "headW": 90,
+            "cellX": 930,
+            "cellW": 90,
+            "dx": 0,
+            "dw": 0
+          },
+          {
+            "index": 3,
+            "head": "能力",
+            "cell": "66 项",
+            "headX": 1020,
+            "headW": 90,
+            "cellX": 1020,
+            "cellW": 90,
+            "dx": 0,
+            "dw": 0
+          },
+          {
+            "index": 4,
+            "head": "最近修改",
+            "cell": "11月18日",
+            "headX": 1110,
+            "headW": 130,
+            "cellX": 1110,
+            "cellW": 130,
+            "dx": 0,
+            "dw": 0
+          }
+        ]
+      }
+    },
+    {
+      "table": "records",
+      "width": 1024,
+      "geometry": {
+        "tableWidth": 916,
+        "headerCount": 5,
+        "bodyCount": 5,
+        "maxDx": 150,
+        "maxDw": 223,
+        "columns": [
+          {
+            "index": 0,
+            "head": "时间",
+            "cell": "今天 14:35",
+            "headX": 84,
+            "headW": 110,
+            "cellX": 84,
+            "cellW": 183,
+            "dx": 0,
+            "dw": 73
+          },
+          {
+            "index": 1,
+            "head": "事件",
+            "cell": "调用 Bot 被拒：缺「调用 B…",
+            "headX": 194,
+            "headW": 406,
+            "cellX": 267,
+            "cellW": 183,
+            "dx": 73,
+            "dw": 223
+          },
+          {
+            "index": 2,
+            "head": "操作者",
+            "cell": "客服一号（Bot）",
+            "headX": 600,
+            "headW": 120,
+            "cellX": 450,
+            "cellW": 184,
+            "dx": 150,
+            "dw": 64
+          },
+          {
+            "index": 3,
+            "head": "对象",
+            "cell": "售后升级",
+            "headX": 720,
+            "headW": 150,
+            "cellX": 634,
+            "cellW": 183,
+            "dx": 86,
+            "dw": 33
+          },
+          {
+            "index": 4,
+            "head": "结果",
+            "cell": "拒绝",
+            "headX": 870,
+            "headW": 130,
+            "cellX": 817,
+            "cellW": 183,
+            "dx": 53,
+            "dw": 53
+          }
+        ]
+      }
+    },
+    {
+      "table": "records",
+      "width": 1280,
+      "geometry": {
+        "tableWidth": 650,
+        "headerCount": 5,
+        "bodyCount": 5,
+        "maxDx": 20,
+        "maxDw": 20,
+        "columns": [
+          {
+            "index": 0,
+            "head": "时间",
+            "cell": "今天 14:35",
+            "headX": 248,
+            "headW": 110,
+            "cellX": 248,
+            "cellW": 130,
+            "dx": 0,
+            "dw": 20
+          },
+          {
+            "index": 1,
+            "head": "事件",
+            "cell": "调用 Bot 被拒：…",
+            "headX": 358,
+            "headW": 140,
+            "cellX": 378,
+            "cellW": 130,
+            "dx": 20,
+            "dw": 10
+          },
+          {
+            "index": 2,
+            "head": "操作者",
+            "cell": "客服一号（Bot）",
+            "headX": 498,
+            "headW": 120,
+            "cellX": 508,
+            "cellW": 130,
+            "dx": 10,
+            "dw": 10
+          },
+          {
+            "index": 3,
+            "head": "对象",
+            "cell": "售后升级",
+            "headX": 618,
+            "headW": 150,
+            "cellX": 638,
+            "cellW": 130,
+            "dx": 20,
+            "dw": 20
+          },
+          {
+            "index": 4,
+            "head": "结果",
+            "cell": "拒绝",
+            "headX": 768,
+            "headW": 130,
+            "cellX": 768,
+            "cellW": 130,
+            "dx": 0,
+            "dw": 0
+          }
+        ]
+      }
+    },
+    {
+      "table": "records",
+      "width": 1440,
+      "geometry": {
+        "tableWidth": 650,
+        "headerCount": 5,
+        "bodyCount": 5,
+        "maxDx": 20,
+        "maxDw": 20,
+        "columns": [
+          {
+            "index": 0,
+            "head": "时间",
+            "cell": "今天 14:35",
+            "headX": 328,
+            "headW": 110,
+            "cellX": 328,
+            "cellW": 130,
+            "dx": 0,
+            "dw": 20
+          },
+          {
+            "index": 1,
+            "head": "事件",
+            "cell": "调用 Bot 被拒：…",
+            "headX": 438,
+            "headW": 140,
+            "cellX": 458,
+            "cellW": 130,
+            "dx": 20,
+            "dw": 10
+          },
+          {
+            "index": 2,
+            "head": "操作者",
+            "cell": "客服一号（Bot）",
+            "headX": 578,
+            "headW": 120,
+            "cellX": 588,
+            "cellW": 130,
+            "dx": 10,
+            "dw": 10
+          },
+          {
+            "index": 3,
+            "head": "对象",
+            "cell": "售后升级",
+            "headX": 698,
+            "headW": 150,
+            "cellX": 718,
+            "cellW": 130,
+            "dx": 20,
+            "dw": 20
+          },
+          {
+            "index": 4,
+            "head": "结果",
+            "cell": "拒绝",
+            "headX": 848,
+            "headW": 130,
+            "cellX": 848,
+            "cellW": 130,
+            "dx": 0,
+            "dw": 0
+          }
+        ]
+      }
+    },
+    {
+      "table": "bots",
+      "width": 390,
+      "cardFace": {
+        "tablePresent": false,
+        "cards": 7,
+        "scrollWidth": 390,
+        "innerWidth": 390
+      }
+    }
+  ],
+  "screenshots": [
+    "openspec/changes/keel-table-column-template/evidence/screens/before-bots-1024.png",
+    "openspec/changes/keel-table-column-template/evidence/screens/before-bots-1280.png",
+    "openspec/changes/keel-table-column-template/evidence/screens/before-bots-1440.png",
+    "openspec/changes/keel-table-column-template/evidence/screens/before-teams-1024.png",
+    "openspec/changes/keel-table-column-template/evidence/screens/before-teams-1280.png",
+    "openspec/changes/keel-table-column-template/evidence/screens/before-teams-1440.png",
+    "openspec/changes/keel-table-column-template/evidence/screens/before-accounts-1024.png",
+    "openspec/changes/keel-table-column-template/evidence/screens/before-accounts-1280.png",
+    "openspec/changes/keel-table-column-template/evidence/screens/before-groups-1024.png",
+    "openspec/changes/keel-table-column-template/evidence/screens/before-groups-1280.png",
+    "openspec/changes/keel-table-column-template/evidence/screens/before-records-1024.png",
+    "openspec/changes/keel-table-column-template/evidence/screens/before-records-1280.png",
+    "openspec/changes/keel-table-column-template/evidence/screens/before-records-1440.png",
+    "openspec/changes/keel-table-column-template/evidence/screens/before-bots-390.png"
+  ]
+}

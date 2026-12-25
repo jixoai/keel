@@ -1,0 +1,1 @@
+check-web	0	0	sh -c cd web && nsh check	commit=dd34ff33ae

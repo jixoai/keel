@@ -1,0 +1,6 @@
+$ openspec validate release-distribution --type spec --strict
+Specification 'release-distribution' is valid
+ℹ [INFO] requirements[3]: Requirement text is very long (>500 characters). Consider breaking it down.
+
+$ openspec validate runtime-packaging --type spec --strict
+Specification 'runtime-packaging' is valid

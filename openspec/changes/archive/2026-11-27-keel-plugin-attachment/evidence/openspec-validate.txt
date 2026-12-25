@@ -1,0 +1,2 @@
+Change 'keel-plugin-attachment' is valid
+exit=0

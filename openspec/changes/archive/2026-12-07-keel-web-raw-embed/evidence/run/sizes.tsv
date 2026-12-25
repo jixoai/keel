@@ -1,0 +1,5 @@
+variant	bytes	sha256
+keel-darwin-full-e2e	62659410	c4f2610349ac8bc07500d33d7bc28d2926fdcc10e4f18bd26e328ee5887e4ea9
+keel-darwin-raw-e2e	51910098	999fb7afcd5f2179c4d1bd176b063a4dcaaba9bcfd1dd55eb4ecc7c5e2a026b6
+keel-0.11.0-windows-amd64-baseline.zip	56742559	ebf9703e077bc30ce4c5fb79a23090c87a88f2afcf9c177c0b80f9fd750cef35
+keel-0.11.0-windows-amd64-raw-only.zip	46074293	a2f10d0ea9cf83b02aadb30d7267d8c4ad34896cc6f0e84a54ac594c8674b9e6

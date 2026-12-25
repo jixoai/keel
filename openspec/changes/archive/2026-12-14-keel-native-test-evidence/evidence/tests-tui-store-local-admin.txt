@@ -1,0 +1,17 @@
+$ nsh test --target tui src/data/store.local-admin.test.ts
+✓ src/data/store.local-admin.test.ts › 本机模式：启动即进入主界面并取得管理员会话，无凭证表单 (1ms)
+✓ src/data/store.local-admin.test.ts › 本机模式：退出后停在登录门，刷新不会静默恢复本机管理员 (3ms)
+✓ src/data/store.local-admin.test.ts › 本机模式：退出失败不谎报成功，下次探测先重试 opt-out (0ms)
+✓ src/data/store.local-admin.test.ts › 本机模式：退出响应丢失但服务端已 opt-out，刷新停在登录门 (1ms)
+✓ src/data/store.local-admin.test.ts › 本机模式：没有传输客户端时退出不谎报成功 (0ms)
+✓ src/data/store.local-admin.test.ts › 本机模式：显式「以本机管理员继续」恢复管理员身份 (0ms)
+✓ src/data/store.local-admin.test.ts › 本机模式：切到密码账号后刷新仍是该账号，不回弹本机管理员 (0ms)
+✓ src/data/store.local-admin.test.ts › 原生壳：无会话启动自动以本机管理员进入，不停在登录门 (0ms)
+✓ src/data/store.local-admin.test.ts › 原生壳：残留的密码账号会话被本机管理员身份覆盖 (0ms)
+warn [keel] native local administrator session unavailable: internal_error
+✓ src/data/store.local-admin.test.ts › 原生壳：旧的退出待确认标记被忽略，不调用 logout 且仍自动进入 (0ms)
+✓ src/data/store.local-admin.test.ts › 原生壳：claim 500 落到 native 重试面，不回退密码登录 (34ms)
+warn [keel] native local administrator session unavailable: network connection lost
+✓ src/data/store.local-admin.test.ts › 原生壳：claim 网络错误同样落到重试面，身份不发明 (0ms)
+✓ src/data/store.local-admin.test.ts › Web（非原生）：无会话启动停在登录门，不自动 claim (0ms)
+✓ 13 tests: 13 passed, 0 failed (681ms)

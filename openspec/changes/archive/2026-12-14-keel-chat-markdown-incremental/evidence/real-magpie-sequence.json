@@ -1,0 +1,69 @@
+{
+  "source": "real Magpie group/free upstream through keel serve /v1/sessions/{id}/events/stream?partials=1",
+  "credentialHandling": "KEEL_AITEST_* read from the account env file into the server process only; no key value in this trace",
+  "shape": "one user.message; two upstream-error attempts committed no text (no partials), then one successful attempt streamed the answer",
+  "oneUserMessage": {
+    "userSeq": 1,
+    "committedFrames": [
+      {
+        "kind": "assistant.message",
+        "seq": 2,
+        "stopReason": "error",
+        "textChars": 0
+      },
+      {
+        "kind": "run.finished",
+        "seq": 3,
+        "stopReason": "error",
+        "textChars": 0
+      },
+      {
+        "kind": "assistant.message",
+        "seq": 4,
+        "stopReason": "error",
+        "textChars": 0
+      },
+      {
+        "kind": "run.finished",
+        "seq": 5,
+        "stopReason": "error",
+        "textChars": 0
+      },
+      {
+        "kind": "assistant.message",
+        "seq": 6,
+        "stopReason": "end_turn",
+        "textChars": 1183
+      },
+      {
+        "kind": "run.finished",
+        "seq": 7,
+        "stopReason": "end_turn",
+        "textChars": 0
+      }
+    ],
+    "partialFrames": 118,
+    "types": {
+      "thinking.delta": 22,
+      "assistant.delta": 96
+    },
+    "assistantDeltaChars": 96,
+    "deltaLen": {
+      "min": 1,
+      "max": 33
+    },
+    "reconstructedChars": 983,
+    "emptyDeltas": 0,
+    "assistantCharsCommitted": 1183,
+    "streamedVsCommitted": {
+      "note": "The delta stream is advisory and, in this run, diverged from the committed answer after a common 137-character prefix (the same opening, different continuation), reconstructing 983 characters against the committed 1183. The committed assistant.message is authoritative; the streaming preview is a best-effort tail until the commit.",
+      "commonPrefixChars": 137,
+      "streamedChars": 983,
+      "committedChars": 1183,
+      "streamedHeadMatchesCommitted": true,
+      "streamedTailMatchesCommitted": true
+    }
+  },
+  "partialsCarrySseId": false,
+  "replaceSeen": false
+}

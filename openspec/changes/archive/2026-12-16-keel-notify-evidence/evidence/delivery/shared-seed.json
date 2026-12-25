@@ -1,0 +1,17 @@
+{
+  "name": "shared-seed",
+  "passed": true,
+  "assertions": [
+    {
+      "label": "both devices are active in the serve's database",
+      "ok": true,
+      "detail": "rows=2"
+    }
+  ],
+  "extra": {
+    "devices": [
+      "device-online",
+      "device-offline"
+    ]
+  }
+}

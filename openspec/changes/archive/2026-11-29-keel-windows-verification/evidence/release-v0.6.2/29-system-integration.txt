@@ -1,0 +1,94 @@
+﻿# Windows system integration 鈥?v0.6.2 release asset
+date: 2026-11-29T04:00:52.7970900+08:00
+exe: C:\Users\gaube\AppData\Local\Keel\keel.exe
+
+## Authenticode signature
+
+
+Status        : NotSigned
+StatusMessage : 未对文件 C:\Users\gaube\AppData\Local\Keel\keel.exe 进行数字签名。无法在当前系统上运行该脚本。有关运行脚本和设置执行策略的详细信息，请参阅 https:/go.m
+                icrosoft.com/fwlink/?LinkID=135170 中的 about_Execution_Policies
+
+
+
+
+## Mark-of-the-Web / alternate streams
+
+Stream   Length
+------   ------
+:$DATA 95488000
+
+
+
+## Defender state
+
+
+AntivirusEnabled              : True
+RealTimeProtectionEnabled     : False
+AntivirusSignatureLastUpdated : 2026/11/28 15:32:40
+
+
+
+
+
+## Loopback listeners
+
+LocalAddress LocalPort       State OwningProcess
+------------ ---------       ----- -------------
+127.0.0.1        13750 Established         93476
+127.0.0.1        13750 Established         93476
+127.0.0.1        13750 Established         93476
+127.0.0.1        13750 Established         93476
+127.0.0.1        13750 Established         93476
+127.0.0.1        13750 Established         93476
+127.0.0.1        13750 Established         93476
+127.0.0.1        13750      Listen         93476
+127.0.0.1        13741 Established         18716
+127.0.0.1        13741 Established         18716
+127.0.0.1        13741 Established         18716
+127.0.0.1        13741 Established         18716
+127.0.0.1        13741 Established         18716
+127.0.0.1        13741 Established         18716
+127.0.0.1        13741 Established         18716
+127.0.0.1        13741 Established         18716
+127.0.0.1        13741 Established         18716
+127.0.0.1        13741 Established         18716
+127.0.0.1        13741 Established         18716
+127.0.0.1        13741      Listen         18716
+
+
+
+## Firewall rules referencing keel
+
+## HKCU scheme + Start Menu shortcut
+"C:\Users\gaube\AppData\Local\Keel\keel.exe" start "%1"
+C:\Users\gaube\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Keel.lnk => True
+## Installed target version
+keel 0.6.2
+  commit:   009b38f8eb6d55afe2ab806bddd2686540e8f931 (dirty)
+  go:       go1.27.3 windows/amd64
+  harness-api: v1 (keel-agent/0.1.0)
+
+## keel process / console window
+
+   Id Path                                       MainWindowTitle                           
+   -- ----                                       ---------------                           
+93476 C:\Users\gaube\AppData\Local\Keel\keel.exe C:\Users\gaube\AppData\Local\Keel\keel.exe
+
+
+
+## Close-main-window behavior
+CloseMainWindow pid=93476 title=C:\Users\gaube\AppData\Local\Keel\keel.exe
+CloseMainWindow returned True
+process still alive after CloseMainWindow; forcing Stop-Process
+
+LocalAddress LocalPort    State
+------------ ---------    -----
+127.0.0.1        13750 TimeWait
+127.0.0.1        13750 TimeWait
+127.0.0.1        13750 TimeWait
+127.0.0.1        13750 TimeWait
+127.0.0.1        13750 TimeWait
+
+
+

@@ -1,0 +1,25 @@
+{
+  "driver": "modernc.org/sqlite v1.63.0",
+  "keel_style_update_group": {
+    "String": "group-A",
+    "Valid": true
+  },
+  "keel_style_update_memory": 4096,
+  "keel_style_update_rows": 1,
+  "select_$2_$1_args_one_two": [
+    "two",
+    "one"
+  ],
+  "select_$2_$1_expected_sqlite": [
+    "two",
+    "one"
+  ],
+  "select_?2_?1_args_one_two": [
+    "two",
+    "one"
+  ],
+  "select_?2_?1_expected_sqlite": [
+    "two",
+    "one"
+  ]
+}

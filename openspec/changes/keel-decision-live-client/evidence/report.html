@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>keel-decision-live-client · evidence</title>
+<style>
+  body { font: 14px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; margin: 32px auto; max-width: 1180px; color: #17181c; background: #fafafa; padding: 0 20px; }
+  h1 { font-size: 24px; margin-bottom: 4px; }
+  .meta { color: #5f6470; margin-bottom: 24px; }
+  .banner { padding: 12px 16px; border-radius: 8px; background: #effaf3; border: 1px solid #b7ebc6; margin-bottom: 20px; }
+  table { border-collapse: collapse; width: 100%; margin-bottom: 28px; background: #fff; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #eceef2; vertical-align: top; }
+  th { background: #f5f6f8; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: #5f6470; }
+  figure { margin: 0 0 24px; background: #fff; border: 1px solid #eceef2; border-radius: 10px; overflow: hidden; }
+  figure img { display: block; width: 100%; height: auto; }
+  figcaption { padding: 10px 14px; color: #3f4450; border-top: 1px solid #eceef2; }
+  code { font-size: 12px; color: #5f6470; word-break: break-all; }
+  h2 { margin-top: 30px; font-size: 18px; }
+</style>
+</head>
+<body>
+<h1>keel-decision-live-client · 产品态证据</h1>
+<div class="meta">head <code>f39749eb9cf8e0e6acf2a49ddea003cd373b4192</code> · build <code>/Users/admin/Development/GitHub/jixoai/fde2e/keel/.worktrees/keel-299-decision-live/web/dist/web/keel/Keel</code> · generated 2026-12-14T13:39:36.690Z</div>
+<div class="banner">Coverage: <strong>20/20</strong> (UNCOVERED=0) · scenarios 5 · widths 1280/390 · themes dark/light. Screenshots come from the packaged product build driven through the real client; the API is a stub serving the real wire shapes.</div>
+<h2>Checks</h2>
+<table>
+<thead><tr><th>Scenario</th><th>Theme</th><th>Viewport</th><th>Result</th><th>Visible badge</th><th>Facts</th></tr></thead>
+<tbody>
+<tr>
+  <td>typing</td>
+  <td>dark</td>
+  <td>1280×900</td>
+  <td>PASS</td>
+  <td>已暂停 · 剩余 1:59</td>
+  <td><code>{&quot;pauseCalls&quot;:1,&quot;deadline&quot;:&quot;2026-12-14T13:41:07.257Z&quot;,&quot;pausedAt&quot;:&quot;2026-12-14T13:39:08.242Z&quot;}</code></td>
+</tr>
+<tr>
+  <td>paused</td>
+  <td>dark</td>
+  <td>1280×900</td>
+  <td>PASS</td>
+  <td>已暂停 · 剩余 1:59</td>
+  <td><code>{&quot;pauseCalls&quot;:1,&quot;deadline&quot;:&quot;2026-12-14T13:41:09.084Z&quot;,&quot;paused&quot;:true}</code></td>
+</tr>
+<tr>
+  <td>resumed</td>
+  <td>dark</td>
+  <td>1280×900</td>
+  <td>PASS</td>
+  <td>剩余 2:00</td>
+  <td><code>{&quot;pauseCalls&quot;:1,&quot;resumeCalls&quot;:1,&quot;pausedDeadline&quot;:&quot;2026-12-14T13:41:10.026Z&quot;,&quot;deadline&quot;:&quot;2026-12-14T13:41:10.075Z&quot;}</code></td>
+</tr>
+<tr>
+  <td>timed_out</td>
+  <td>dark</td>
+  <td>1280×900</td>
+  <td>PASS</td>
+  <td>已超时</td>
+  <td><code>{&quot;status&quot;:&quot;timed_out&quot;}</code></td>
+</tr>
+<tr>
+  <td>reconnect</td>
+  <td>dark</td>
+  <td>1280×900</td>
+  <td>PASS</td>
+  <td>剩余 9:58</td>
+  <td><code>{&quot;before&quot;:&quot;剩余 2:00&quot;,&quot;after&quot;:&quot;剩余 9:58&quot;,&quot;streamConnections&quot;:2,&quot;epoch&quot;:&quot;epoch-6&quot;,&quot;deadline&quot;:&quot;2026-12-14T13:49:12.629Z&quot;}</code></td>
+</tr>
+<tr>
+  <td>typing</td>
+  <td>dark</td>
+  <td>390×844</td>
+  <td>PASS</td>
+  <td>已暂停 · 剩余 1:59</td>
+  <td><code>{&quot;pauseCalls&quot;:1,&quot;deadline&quot;:&quot;2026-12-14T13:41:15.092Z&quot;,&quot;pausedAt&quot;:&quot;2026-12-14T13:39:15.615Z&quot;}</code></td>
+</tr>
+<tr>
+  <td>paused</td>
+  <td>dark</td>
+  <td>390×844</td>
+  <td>PASS</td>
+  <td>已暂停 · 剩余 2:00</td>
+  <td><code>{&quot;pauseCalls&quot;:1,&quot;deadline&quot;:&quot;2026-12-14T13:41:16.420Z&quot;,&quot;paused&quot;:true}</code></td>
+</tr>
+<tr>
+  <td>resumed</td>
+  <td>dark</td>
+  <td>390×844</td>
+  <td>PASS</td>
+  <td>剩余 2:00</td>
+  <td><code>{&quot;pauseCalls&quot;:1,&quot;resumeCalls&quot;:1,&quot;pausedDeadline&quot;:&quot;2026-12-14T13:41:17.279Z&quot;,&quot;deadline&quot;:&quot;2026-12-14T13:41:17.327Z&quot;}</code></td>
+</tr>
+<tr>
+  <td>timed_out</td>
+  <td>dark</td>
+  <td>390×844</td>
+  <td>PASS</td>
+  <td>已超时</td>
+  <td><code>{&quot;status&quot;:&quot;timed_out&quot;}</code></td>
+</tr>
+<tr>
+  <td>reconnect</td>
+  <td>dark</td>
+  <td>390×844</td>
+  <td>PASS</td>
+  <td>剩余 9:58</td>
+  <td><code>{&quot;before&quot;:&quot;剩余 2:00&quot;,&quot;after&quot;:&quot;剩余 9:58&quot;,&quot;streamConnections&quot;:2,&quot;epoch&quot;:&quot;epoch-12&quot;,&quot;deadline&quot;:&quot;2026-12-14T13:49:19.648Z&quot;}</code></td>
+</tr>
+<tr>
+  <td>typing</td>
+  <td>light</td>
+  <td>1280×900</td>
+  <td>PASS</td>
+  <td>已暂停 · 剩余 1:59</td>
+  <td><code>{&quot;pauseCalls&quot;:1,&quot;deadline&quot;:&quot;2026-12-14T13:41:22.013Z&quot;,&quot;pausedAt&quot;:&quot;2026-12-14T13:39:22.655Z&quot;}</code></td>
+</tr>
+<tr>
+  <td>paused</td>
+  <td>light</td>
+  <td>1280×900</td>
+  <td>PASS</td>
+  <td>已暂停 · 剩余 1:59</td>
+  <td><code>{&quot;pauseCalls&quot;:1,&quot;deadline&quot;:&quot;2026-12-14T13:41:23.536Z&quot;,&quot;paused&quot;:true}</code></td>
+</tr>
+<tr>
+  <td>resumed</td>
+  <td>light</td>
+  <td>1280×900</td>
+  <td>PASS</td>
+  <td>剩余 2:00</td>
+  <td><code>{&quot;pauseCalls&quot;:1,&quot;resumeCalls&quot;:1,&quot;pausedDeadline&quot;:&quot;2026-12-14T13:41:24.477Z&quot;,&quot;deadline&quot;:&quot;2026-12-14T13:41:24.525Z&quot;}</code></td>
+</tr>
+<tr>
+  <td>timed_out</td>
+  <td>light</td>
+  <td>1280×900</td>
+  <td>PASS</td>
+  <td>已超时</td>
+  <td><code>{&quot;status&quot;:&quot;timed_out&quot;}</code></td>
+</tr>
+<tr>
+  <td>reconnect</td>
+  <td>light</td>
+  <td>1280×900</td>
+  <td>PASS</td>
+  <td>剩余 9:58</td>
+  <td><code>{&quot;before&quot;:&quot;剩余 2:00&quot;,&quot;after&quot;:&quot;剩余 9:58&quot;,&quot;streamConnections&quot;:2,&quot;epoch&quot;:&quot;epoch-18&quot;,&quot;deadline&quot;:&quot;2026-12-14T13:49:26.885Z&quot;}</code></td>
+</tr>
+<tr>
+  <td>typing</td>
+  <td>light</td>
+  <td>390×844</td>
+  <td>PASS</td>
+  <td>已暂停 · 剩余 1:59</td>
+  <td><code>{&quot;pauseCalls&quot;:1,&quot;deadline&quot;:&quot;2026-12-14T13:41:29.300Z&quot;,&quot;pausedAt&quot;:&quot;2026-12-14T13:39:29.875Z&quot;}</code></td>
+</tr>
+<tr>
+  <td>paused</td>
+  <td>light</td>
+  <td>390×844</td>
+  <td>PASS</td>
+  <td>已暂停 · 剩余 1:59</td>
+  <td><code>{&quot;pauseCalls&quot;:1,&quot;deadline&quot;:&quot;2026-12-14T13:41:30.665Z&quot;,&quot;paused&quot;:true}</code></td>
+</tr>
+<tr>
+  <td>resumed</td>
+  <td>light</td>
+  <td>390×844</td>
+  <td>PASS</td>
+  <td>剩余 2:00</td>
+  <td><code>{&quot;pauseCalls&quot;:1,&quot;resumeCalls&quot;:1,&quot;pausedDeadline&quot;:&quot;2026-12-14T13:41:31.627Z&quot;,&quot;deadline&quot;:&quot;2026-12-14T13:41:31.676Z&quot;}</code></td>
+</tr>
+<tr>
+  <td>timed_out</td>
+  <td>light</td>
+  <td>390×844</td>
+  <td>PASS</td>
+  <td>已超时</td>
+  <td><code>{&quot;status&quot;:&quot;timed_out&quot;}</code></td>
+</tr>
+<tr>
+  <td>reconnect</td>
+  <td>light</td>
+  <td>390×844</td>
+  <td>PASS</td>
+  <td>剩余 9:58</td>
+  <td><code>{&quot;before&quot;:&quot;剩余 2:00&quot;,&quot;after&quot;:&quot;剩余 9:58&quot;,&quot;streamConnections&quot;:2,&quot;epoch&quot;:&quot;epoch-24&quot;,&quot;deadline&quot;:&quot;2026-12-14T13:49:34.039Z&quot;}</code></td>
+</tr>
+</tbody>
+</table>
+<h2>Screenshots</h2>
+<figure>
+  <img src="screens/dark-1280-typing.png" alt="typing dark 1280" loading="lazy" />
+  <figcaption><strong>输入中：首个编辑暂停倒计时</strong><br />dark · 1280×900 · PASS · <code>已暂停 · 剩余 1:59</code></figcaption>
+</figure>
+<figure>
+  <img src="screens/dark-1280-paused.png" alt="paused dark 1280" loading="lazy" />
+  <figcaption><strong>显式暂停：按钮映射服务端 pause，审批仍可作答</strong><br />dark · 1280×900 · PASS · <code>已暂停 · 剩余 1:59</code></figcaption>
+</figure>
+<figure>
+  <img src="screens/dark-1280-resumed.png" alt="resumed dark 1280" loading="lazy" />
+  <figcaption><strong>继续：按剩余时间重新排定 deadline 并按秒走表</strong><br />dark · 1280×900 · PASS · <code>剩余 2:00</code></figcaption>
+</figure>
+<figure>
+  <img src="screens/dark-1280-timed_out.png" alt="timed_out dark 1280" loading="lazy" />
+  <figcaption><strong>超时：服务端帧到达，选项不再可用</strong><br />dark · 1280×900 · PASS · <code>已超时</code></figcaption>
+</figure>
+<figure>
+  <img src="screens/dark-1280-reconnect.png" alt="reconnect dark 1280" loading="lazy" />
+  <figcaption><strong>重连快照：新 epoch 的替换状态生效</strong><br />dark · 1280×900 · PASS · <code>剩余 9:58</code></figcaption>
+</figure>
+<figure>
+  <img src="screens/dark-390-typing.png" alt="typing dark 390" loading="lazy" />
+  <figcaption><strong>输入中：首个编辑暂停倒计时</strong><br />dark · 390×844 · PASS · <code>已暂停 · 剩余 1:59</code></figcaption>
+</figure>
+<figure>
+  <img src="screens/dark-390-paused.png" alt="paused dark 390" loading="lazy" />
+  <figcaption><strong>显式暂停：按钮映射服务端 pause，审批仍可作答</strong><br />dark · 390×844 · PASS · <code>已暂停 · 剩余 2:00</code></figcaption>
+</figure>
+<figure>
+  <img src="screens/dark-390-resumed.png" alt="resumed dark 390" loading="lazy" />
+  <figcaption><strong>继续：按剩余时间重新排定 deadline 并按秒走表</strong><br />dark · 390×844 · PASS · <code>剩余 2:00</code></figcaption>
+</figure>
+<figure>
+  <img src="screens/dark-390-timed_out.png" alt="timed_out dark 390" loading="lazy" />
+  <figcaption><strong>超时：服务端帧到达，选项不再可用</strong><br />dark · 390×844 · PASS · <code>已超时</code></figcaption>
+</figure>
+<figure>
+  <img src="screens/dark-390-reconnect.png" alt="reconnect dark 390" loading="lazy" />
+  <figcaption><strong>重连快照：新 epoch 的替换状态生效</strong><br />dark · 390×844 · PASS · <code>剩余 9:58</code></figcaption>
+</figure>
+<figure>
+  <img src="screens/light-1280-typing.png" alt="typing light 1280" loading="lazy" />
+  <figcaption><strong>输入中：首个编辑暂停倒计时</strong><br />light · 1280×900 · PASS · <code>已暂停 · 剩余 1:59</code></figcaption>
+</figure>
+<figure>
+  <img src="screens/light-1280-paused.png" alt="paused light 1280" loading="lazy" />
+  <figcaption><strong>显式暂停：按钮映射服务端 pause，审批仍可作答</strong><br />light · 1280×900 · PASS · <code>已暂停 · 剩余 1:59</code></figcaption>
+</figure>
+<figure>
+  <img src="screens/light-1280-resumed.png" alt="resumed light 1280" loading="lazy" />
+  <figcaption><strong>继续：按剩余时间重新排定 deadline 并按秒走表</strong><br />light · 1280×900 · PASS · <code>剩余 2:00</code></figcaption>
+</figure>
+<figure>
+  <img src="screens/light-1280-timed_out.png" alt="timed_out light 1280" loading="lazy" />
+  <figcaption><strong>超时：服务端帧到达，选项不再可用</strong><br />light · 1280×900 · PASS · <code>已超时</code></figcaption>
+</figure>
+<figure>
+  <img src="screens/light-1280-reconnect.png" alt="reconnect light 1280" loading="lazy" />
+  <figcaption><strong>重连快照：新 epoch 的替换状态生效</strong><br />light · 1280×900 · PASS · <code>剩余 9:58</code></figcaption>
+</figure>
+<figure>
+  <img src="screens/light-390-typing.png" alt="typing light 390" loading="lazy" />
+  <figcaption><strong>输入中：首个编辑暂停倒计时</strong><br />light · 390×844 · PASS · <code>已暂停 · 剩余 1:59</code></figcaption>
+</figure>
+<figure>
+  <img src="screens/light-390-paused.png" alt="paused light 390" loading="lazy" />
+  <figcaption><strong>显式暂停：按钮映射服务端 pause，审批仍可作答</strong><br />light · 390×844 · PASS · <code>已暂停 · 剩余 1:59</code></figcaption>
+</figure>
+<figure>
+  <img src="screens/light-390-resumed.png" alt="resumed light 390" loading="lazy" />
+  <figcaption><strong>继续：按剩余时间重新排定 deadline 并按秒走表</strong><br />light · 390×844 · PASS · <code>剩余 2:00</code></figcaption>
+</figure>
+<figure>
+  <img src="screens/light-390-timed_out.png" alt="timed_out light 390" loading="lazy" />
+  <figcaption><strong>超时：服务端帧到达，选项不再可用</strong><br />light · 390×844 · PASS · <code>已超时</code></figcaption>
+</figure>
+<figure>
+  <img src="screens/light-390-reconnect.png" alt="reconnect light 390" loading="lazy" />
+  <figcaption><strong>重连快照：新 epoch 的替换状态生效</strong><br />light · 390×844 · PASS · <code>剩余 9:58</code></figcaption>
+</figure>
+</body>
+</html>

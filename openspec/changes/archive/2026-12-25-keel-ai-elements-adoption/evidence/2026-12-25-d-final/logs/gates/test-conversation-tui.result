@@ -1,0 +1,1 @@
+test-conversation-tui	0	65	sh -c cd web && env -u KEEL_AGENT_URL nsh test --target tui src/screens/conversation.tui.test.tsx	commit=dd34ff33ae

@@ -1,0 +1,66 @@
+{
+  "name": "Keel",
+  "id": "com.fde2e.keel",
+  "version": "0.34.1",
+  "build": 44,
+  "appearance": "dark",
+  "theme": "theme.solid-glass.json",
+  "window": {
+    "titleBar": {
+      "style": "hidden",
+      "height": 44,
+      "controls": "system"
+    }
+  },
+  "capabilities": {
+    "application": true,
+    "network": {
+      "hosts": [
+        "*"
+      ]
+    },
+    "webview": {
+      "hosts": [
+        "*"
+      ]
+    },
+    "openUrl": {
+      "schemes": [
+        "https",
+        "http",
+        "mailto"
+      ]
+    },
+    "host": [
+      "keel.*"
+    ],
+    "process": {
+      "env": [
+        "KEEL_AGENT_URL",
+        "KEEL_DESKTOP_EXIT_TOKEN"
+      ]
+    },
+    "audio": true,
+    "clipboard": true,
+    "picker": true,
+    "speech": true,
+    "notifications": true
+  },
+  "web": {
+    "base": "/",
+    "host": "./host.js"
+  },
+  "icon": "icon.png",
+  "singleInstance": true,
+  "schemes": [
+    "keel"
+  ],
+  "dependencies": {
+    "nsh-extra": {
+      "version": "^0.11.0",
+      "features": [
+        "speech"
+      ]
+    }
+  }
+}

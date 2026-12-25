@@ -1,0 +1,694 @@
+{
+  "generatedAt": "2026-12-15T11:45:06.328Z",
+  "sourceHead": "039df878cafa11d4b7b1231cf074dde496b676f7",
+  "treeDirty": false,
+  "packageSha": "e7c9e0fb54028bbd0124165dae776c382464c1d3d7b3451033e8e066fa260b1b",
+  "build": "web (nsh package --target web)",
+  "widths": [
+    1280,
+    390
+  ],
+  "themes": [
+    "dark",
+    "light"
+  ],
+  "checks": [
+    {
+      "name": "home groups dark 1280",
+      "ok": true,
+      "detail": "expected 6, got 6"
+    },
+    {
+      "name": "capability is not first-level dark 1280",
+      "ok": true,
+      "detail": "found settings-group-capabilities"
+    },
+    {
+      "name": "three columns dark",
+      "ok": true,
+      "detail": "section rail missing"
+    },
+    {
+      "name": "provider logo fallback dark 1280",
+      "ok": true,
+      "detail": "state text: Vendor mark (fallback)"
+    },
+    {
+      "name": "empty models dark 1280",
+      "ok": true,
+      "detail": "providers-empty visible"
+    },
+    {
+      "name": "capabilities page dark 1280",
+      "ok": true,
+      "detail": "visible"
+    },
+    {
+      "name": "permission face dark 1280",
+      "ok": true,
+      "detail": "models body mounted"
+    },
+    {
+      "name": "home groups dark 390",
+      "ok": true,
+      "detail": "expected 6, got 6"
+    },
+    {
+      "name": "capability is not first-level dark 390",
+      "ok": true,
+      "detail": "found settings-group-capabilities"
+    },
+    {
+      "name": "390 one column dark",
+      "ok": true,
+      "detail": "content width 390"
+    },
+    {
+      "name": "390 no group rail dark",
+      "ok": true,
+      "detail": "settings-groups mounted"
+    },
+    {
+      "name": "provider logo fallback dark 390",
+      "ok": true,
+      "detail": "state text: Vendor mark (fallback)"
+    },
+    {
+      "name": "empty models dark 390",
+      "ok": true,
+      "detail": "providers-empty visible"
+    },
+    {
+      "name": "capabilities page dark 390",
+      "ok": true,
+      "detail": "visible"
+    },
+    {
+      "name": "permission face dark 390",
+      "ok": true,
+      "detail": "models body mounted"
+    },
+    {
+      "name": "home groups light 1280",
+      "ok": true,
+      "detail": "expected 6, got 6"
+    },
+    {
+      "name": "capability is not first-level light 1280",
+      "ok": true,
+      "detail": "found settings-group-capabilities"
+    },
+    {
+      "name": "three columns light",
+      "ok": true,
+      "detail": "section rail missing"
+    },
+    {
+      "name": "provider logo fallback light 1280",
+      "ok": true,
+      "detail": "state text: Vendor mark (fallback)"
+    },
+    {
+      "name": "empty models light 1280",
+      "ok": true,
+      "detail": "providers-empty visible"
+    },
+    {
+      "name": "capabilities page light 1280",
+      "ok": true,
+      "detail": "visible"
+    },
+    {
+      "name": "permission face light 1280",
+      "ok": true,
+      "detail": "models body mounted"
+    },
+    {
+      "name": "home groups light 390",
+      "ok": true,
+      "detail": "expected 6, got 6"
+    },
+    {
+      "name": "capability is not first-level light 390",
+      "ok": true,
+      "detail": "found settings-group-capabilities"
+    },
+    {
+      "name": "390 one column light",
+      "ok": true,
+      "detail": "content width 390"
+    },
+    {
+      "name": "390 no group rail light",
+      "ok": true,
+      "detail": "settings-groups mounted"
+    },
+    {
+      "name": "provider logo fallback light 390",
+      "ok": true,
+      "detail": "state text: Vendor mark (fallback)"
+    },
+    {
+      "name": "empty models light 390",
+      "ok": true,
+      "detail": "providers-empty visible"
+    },
+    {
+      "name": "capabilities page light 390",
+      "ok": true,
+      "detail": "visible"
+    },
+    {
+      "name": "permission face light 390",
+      "ok": true,
+      "detail": "models body mounted"
+    },
+    {
+      "name": "split rendered",
+      "ok": true,
+      "detail": "208/296"
+    },
+    {
+      "name": "handler cursor",
+      "ok": true,
+      "detail": "ew-resize/ew-resize"
+    },
+    {
+      "name": "handler hover contrast",
+      "ok": true,
+      "detail": "rgba(231, 236, 231, 0.16)"
+    },
+    {
+      "name": "drag commits the width",
+      "ok": true,
+      "detail": "208 -> 232"
+    },
+    {
+      "name": "width restores after reload",
+      "ok": true,
+      "detail": "232 -> 232"
+    }
+  ],
+  "shots": [
+    {
+      "name": "home",
+      "file": "dark-1280-home.png",
+      "theme": "dark",
+      "width": 1280
+    },
+    {
+      "name": "models",
+      "file": "dark-1280-models.png",
+      "theme": "dark",
+      "width": 1280
+    },
+    {
+      "name": "provider-logo",
+      "file": "dark-1280-provider-logo.png",
+      "theme": "dark",
+      "width": 1280
+    },
+    {
+      "name": "empty-models",
+      "file": "dark-1280-empty-models.png",
+      "theme": "dark",
+      "width": 1280
+    },
+    {
+      "name": "capabilities",
+      "file": "dark-1280-capabilities.png",
+      "theme": "dark",
+      "width": 1280
+    },
+    {
+      "name": "permission",
+      "file": "dark-1280-permission.png",
+      "theme": "dark",
+      "width": 1280
+    },
+    {
+      "name": "home",
+      "file": "dark-390-home.png",
+      "theme": "dark",
+      "width": 390
+    },
+    {
+      "name": "models",
+      "file": "dark-390-models.png",
+      "theme": "dark",
+      "width": 390
+    },
+    {
+      "name": "provider-logo",
+      "file": "dark-390-provider-logo.png",
+      "theme": "dark",
+      "width": 390
+    },
+    {
+      "name": "empty-models",
+      "file": "dark-390-empty-models.png",
+      "theme": "dark",
+      "width": 390
+    },
+    {
+      "name": "capabilities",
+      "file": "dark-390-capabilities.png",
+      "theme": "dark",
+      "width": 390
+    },
+    {
+      "name": "permission",
+      "file": "dark-390-permission.png",
+      "theme": "dark",
+      "width": 390
+    },
+    {
+      "name": "home",
+      "file": "light-1280-home.png",
+      "theme": "light",
+      "width": 1280
+    },
+    {
+      "name": "models",
+      "file": "light-1280-models.png",
+      "theme": "light",
+      "width": 1280
+    },
+    {
+      "name": "provider-logo",
+      "file": "light-1280-provider-logo.png",
+      "theme": "light",
+      "width": 1280
+    },
+    {
+      "name": "empty-models",
+      "file": "light-1280-empty-models.png",
+      "theme": "light",
+      "width": 1280
+    },
+    {
+      "name": "capabilities",
+      "file": "light-1280-capabilities.png",
+      "theme": "light",
+      "width": 1280
+    },
+    {
+      "name": "permission",
+      "file": "light-1280-permission.png",
+      "theme": "light",
+      "width": 1280
+    },
+    {
+      "name": "home",
+      "file": "light-390-home.png",
+      "theme": "light",
+      "width": 390
+    },
+    {
+      "name": "models",
+      "file": "light-390-models.png",
+      "theme": "light",
+      "width": 390
+    },
+    {
+      "name": "provider-logo",
+      "file": "light-390-provider-logo.png",
+      "theme": "light",
+      "width": 390
+    },
+    {
+      "name": "empty-models",
+      "file": "light-390-empty-models.png",
+      "theme": "light",
+      "width": 390
+    },
+    {
+      "name": "capabilities",
+      "file": "light-390-capabilities.png",
+      "theme": "light",
+      "width": 390
+    },
+    {
+      "name": "permission",
+      "file": "light-390-permission.png",
+      "theme": "light",
+      "width": 390
+    },
+    {
+      "name": "handle-hover",
+      "file": "dark-1280-handle-hover.png",
+      "theme": "dark",
+      "width": 1280
+    },
+    {
+      "name": "resized",
+      "file": "dark-1280-resized.png",
+      "theme": "dark",
+      "width": 1280
+    }
+  ],
+  "coverage": [
+    {
+      "surface": "settings home / secondary nav",
+      "entries": [
+        {
+          "state": "loading",
+          "evidence": "N/A",
+          "ok": true
+        },
+        {
+          "state": "empty",
+          "evidence": "N/A",
+          "ok": true
+        },
+        {
+          "state": "error",
+          "evidence": "N/A",
+          "ok": true
+        },
+        {
+          "state": "permission",
+          "evidence": "N/A",
+          "ok": true
+        },
+        {
+          "state": "success",
+          "evidence": "screenshot home (1280/390 × dark/light)",
+          "ok": true
+        }
+      ],
+      "ok": true
+    },
+    {
+      "surface": "模型接入",
+      "entries": [
+        {
+          "state": "loading",
+          "evidence": "test:settings-models.test.tsx",
+          "ok": true
+        },
+        {
+          "state": "empty",
+          "evidence": "screenshot empty-models (1280/390 × dark/light)",
+          "ok": true
+        },
+        {
+          "state": "error",
+          "evidence": "test:settings-models.test.tsx",
+          "ok": true
+        },
+        {
+          "state": "permission",
+          "evidence": "screenshot permission (1280/390 × dark/light)",
+          "ok": true
+        },
+        {
+          "state": "success",
+          "evidence": "screenshot models (1280/390 × dark/light)",
+          "ok": true
+        }
+      ],
+      "ok": true
+    },
+    {
+      "surface": "技能（已安装 / 可添加）",
+      "entries": [
+        {
+          "state": "loading",
+          "evidence": "test:settings-skills.test.tsx",
+          "ok": true
+        },
+        {
+          "state": "empty",
+          "evidence": "test:settings-skills.test.tsx",
+          "ok": true
+        },
+        {
+          "state": "error",
+          "evidence": "test:settings-skills.test.tsx",
+          "ok": true
+        },
+        {
+          "state": "permission",
+          "evidence": "test:settings-skills.test.tsx",
+          "ok": true
+        },
+        {
+          "state": "success",
+          "evidence": "test:settings-skills.test.tsx",
+          "ok": true
+        }
+      ],
+      "ok": true
+    },
+    {
+      "surface": "插件",
+      "entries": [
+        {
+          "state": "loading",
+          "evidence": "test:App.tui.test.tsx",
+          "ok": true
+        },
+        {
+          "state": "empty",
+          "evidence": "test:App.tui.test.tsx",
+          "ok": true
+        },
+        {
+          "state": "error",
+          "evidence": "test:open-intelligent.tui.test.tsx",
+          "ok": true
+        },
+        {
+          "state": "permission",
+          "evidence": "screenshot permission (1280/390 × dark/light)",
+          "ok": true
+        },
+        {
+          "state": "success",
+          "evidence": "test:App.tui.test.tsx",
+          "ok": true
+        }
+      ],
+      "ok": true
+    },
+    {
+      "surface": "密钥",
+      "entries": [
+        {
+          "state": "loading",
+          "evidence": "test:settings-secrets.test.tsx",
+          "ok": true
+        },
+        {
+          "state": "empty",
+          "evidence": "test:settings-secrets.test.tsx",
+          "ok": true
+        },
+        {
+          "state": "error",
+          "evidence": "test:settings-secrets.test.tsx",
+          "ok": true
+        },
+        {
+          "state": "permission",
+          "evidence": "test:settings-secrets.test.tsx",
+          "ok": true
+        },
+        {
+          "state": "success",
+          "evidence": "test:settings-secrets.test.tsx",
+          "ok": true
+        }
+      ],
+      "ok": true
+    },
+    {
+      "surface": "存储",
+      "entries": [
+        {
+          "state": "loading",
+          "evidence": "test:settings-storage.test.tsx",
+          "ok": true
+        },
+        {
+          "state": "empty",
+          "evidence": "test:settings-storage.test.tsx",
+          "ok": true
+        },
+        {
+          "state": "error",
+          "evidence": "test:settings-storage.test.tsx",
+          "ok": true
+        },
+        {
+          "state": "permission",
+          "evidence": "test:settings-storage.test.tsx",
+          "ok": true
+        },
+        {
+          "state": "success",
+          "evidence": "test:settings-storage.test.tsx",
+          "ok": true
+        }
+      ],
+      "ok": true
+    },
+    {
+      "surface": "检查点",
+      "entries": [
+        {
+          "state": "loading",
+          "evidence": "test:settings-checkpoints-states.test.tsx",
+          "ok": true
+        },
+        {
+          "state": "empty",
+          "evidence": "test:settings-checkpoints-states.test.tsx",
+          "ok": true
+        },
+        {
+          "state": "error",
+          "evidence": "test:settings-checkpoints-states.test.tsx",
+          "ok": true
+        },
+        {
+          "state": "permission",
+          "evidence": "test:settings-checkpoints-states.test.tsx",
+          "ok": true
+        },
+        {
+          "state": "success",
+          "evidence": "test:App.tui.test.tsx",
+          "ok": true
+        }
+      ],
+      "ok": true
+    },
+    {
+      "surface": "设备",
+      "entries": [
+        {
+          "state": "loading",
+          "evidence": "test:settings-devices.tui.test.tsx",
+          "ok": true
+        },
+        {
+          "state": "empty",
+          "evidence": "test:settings-devices.tui.test.tsx",
+          "ok": true
+        },
+        {
+          "state": "error",
+          "evidence": "test:settings-devices.tui.test.tsx",
+          "ok": true
+        },
+        {
+          "state": "permission",
+          "evidence": "test:settings-devices.tui.test.tsx",
+          "ok": true
+        },
+        {
+          "state": "success",
+          "evidence": "test:settings-devices.tui.test.tsx",
+          "ok": true
+        }
+      ],
+      "ok": true
+    },
+    {
+      "surface": "能力（部署诊断）",
+      "entries": [
+        {
+          "state": "loading",
+          "evidence": "test:settings-capabilities.test.tsx",
+          "ok": true
+        },
+        {
+          "state": "empty",
+          "evidence": "screenshot capabilities (1280/390 × dark/light)",
+          "ok": true
+        },
+        {
+          "state": "error",
+          "evidence": "test:settings-capabilities.test.tsx",
+          "ok": true
+        },
+        {
+          "state": "permission",
+          "evidence": "screenshot permission (1280/390 × dark/light)",
+          "ok": true
+        },
+        {
+          "state": "success",
+          "evidence": "screenshot capabilities (1280/390 × dark/light)",
+          "ok": true
+        }
+      ],
+      "ok": true
+    },
+    {
+      "surface": "当前账号",
+      "entries": [
+        {
+          "state": "loading",
+          "evidence": "test:settings-account.test.tsx",
+          "ok": true
+        },
+        {
+          "state": "empty",
+          "evidence": "N/A",
+          "ok": true
+        },
+        {
+          "state": "error",
+          "evidence": "test:settings-account.test.tsx",
+          "ok": true
+        },
+        {
+          "state": "permission",
+          "evidence": "N/A",
+          "ok": true
+        },
+        {
+          "state": "success",
+          "evidence": "test:settings-account.test.tsx",
+          "ok": true
+        }
+      ],
+      "ok": true
+    },
+    {
+      "surface": "团队与权限",
+      "entries": [
+        {
+          "state": "loading",
+          "evidence": "test:settings-team.test.tsx",
+          "ok": true
+        },
+        {
+          "state": "empty",
+          "evidence": "test:settings-team.test.tsx",
+          "ok": true
+        },
+        {
+          "state": "error",
+          "evidence": "test:settings-team.test.tsx",
+          "ok": true
+        },
+        {
+          "state": "permission",
+          "evidence": "test:settings-team.test.tsx",
+          "ok": true
+        },
+        {
+          "state": "success",
+          "evidence": "test:books/books.tui.test.tsx",
+          "ok": true
+        }
+      ],
+      "ok": true
+    }
+  ],
+  "uncovered": []
+}

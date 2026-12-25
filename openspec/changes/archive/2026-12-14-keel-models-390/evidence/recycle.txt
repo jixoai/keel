@@ -1,0 +1,15 @@
+keel-models-390 · 本地证据服务器与浏览器回收
+2026-12-09T15:50:34+0800
+
+evidence port: 13696 (E2E_PORT=13696)
+
+$ lsof -nP -iTCP:13696 -sTCP:LISTEN
+(no listener)
+
+$ pgrep -fl models-390-evidence
+(no process)
+
+$ pgrep -fl nsh-test-browser
+(no headless test browser)
+
+注：同一台机器上另有其它 worktree 的 nsh 测试在跑（keel-approval-fix），不属于本 change，未触碰。

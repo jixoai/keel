@@ -1,0 +1,66 @@
+$ pnpm --dir site build
+$ node scripts/build.mjs
+== vitepress build ==
+
+  vitepress v1.6.4
+
+- building client + server bundles...
+[32m✓[0m building client + server bundles...
+- rendering pages...
+[32m✓[0m rendering pages...
+build complete in 8.95s.
+
+== bilingual parity ==
+EN pages: 38
+ZH pages: 38
+  /core/agentapi  ⟷  /zh/core/agentapi
+  /core/architecture  ⟷  /zh/core/architecture
+  /core/assembly  ⟷  /zh/core/assembly
+  /core/events  ⟷  /zh/core/events
+  /core/extend/embed-runtime  ⟷  /zh/core/extend/embed-runtime
+  /core/extend/external-backend  ⟷  /zh/core/extend/external-backend
+  /core/extend/index  ⟷  /zh/core/extend/index
+  /core/extend/provider-adapter  ⟷  /zh/core/extend/provider-adapter
+  /core/extend/service-descriptor  ⟷  /zh/core/extend/service-descriptor
+  /core/extend/testing  ⟷  /zh/core/extend/testing
+  /core/files  ⟷  /zh/core/files
+  /core/index  ⟷  /zh/core/index
+  /core/placement  ⟷  /zh/core/placement
+  /core/session-query  ⟷  /zh/core/session-query
+  /core/storage  ⟷  /zh/core/storage
+  /core/tenancy  ⟷  /zh/core/tenancy
+  /downloads  ⟷  /zh/downloads
+  /glossary  ⟷  /zh/glossary
+  /harness/anatomy-of-a-turn  ⟷  /zh/harness/anatomy-of-a-turn
+  /harness/approvals-and-questions  ⟷  /zh/harness/approvals-and-questions
+  /harness/architecture  ⟷  /zh/harness/architecture
+  /harness/browser-port  ⟷  /zh/harness/browser-port
+  /harness/creation-mode  ⟷  /zh/harness/creation-mode
+  /harness/index  ⟷  /zh/harness/index
+  /harness/mcp-apps  ⟷  /zh/harness/mcp-apps
+  /harness/operations  ⟷  /zh/harness/operations
+  /harness/plugins/index  ⟷  /zh/harness/plugins/index
+  /harness/plugins/kinds  ⟷  /zh/harness/plugins/kinds
+  /harness/plugins/lifecycle  ⟷  /zh/harness/plugins/lifecycle
+  /harness/plugins/manifest  ⟷  /zh/harness/plugins/manifest
+  /harness/plugins/permissions  ⟷  /zh/harness/plugins/permissions
+  /harness/plugins/slots  ⟷  /zh/harness/plugins/slots
+  /harness/plugins/testing  ⟷  /zh/harness/plugins/testing
+  /harness/plugins/ui  ⟷  /zh/harness/plugins/ui
+  /harness/recovery-and-compaction  ⟷  /zh/harness/recovery-and-compaction
+  /harness/release  ⟷  /zh/harness/release
+  /harness/streaming-and-partial  ⟷  /zh/harness/streaming-and-partial
+  /index  ⟷  /zh/index
+
+== link gate (pages + fragments) ==
+internal links checked: 3466
+
+== citation gate ==
+citations checked: 1487
+STALE internal/servicehost/host.go:691 — target line changed since the lock ("// Its issues (a decision binding that fails Preflight, a media provider"); move the source fact or refresh the citation
+STALE web/README.md:243 — target line changed since the lock ("`qa/tui-render.mjs` 渲染的 6 个终端状态（列表/审批/已作答/对话/引导等待/已停止）。"); move the source fact or refresh the citation
+citation check failed: stale path:line anchors in site pages
+[ELIFECYCLE] Command failed with exit code 1.
+exit=1
+
+note: the link gate passes (3466 internal links, parity pairs shown above) and the build fails only on the two stale citations that already fail on HEAD (verified in a detached HEAD worktree). This change adds no links and no citations.
