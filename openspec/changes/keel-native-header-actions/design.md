@@ -53,18 +53,23 @@ TitleBar (nsh/base, Rust component host)
   六张面板截图）。
 - 不改 `third_party/nsh-solid-glass` / `web/nsh.json` / `web/nsh.lock` / 产品代码。
 
-## 上游修复与当前 pin（2026-12-23 更新；2026-12-24 current pin sg-v2.4.2）
+## 上游修复与当前 pin（2026-12-23 更新；2026-12-24 current pin sg-v2.4.2；2026-12-25 current pin sg-v2.9.1）
 
 - 上游修复已随 **`sg-v2.3.0`**（annotated tag `053c2298…` → commit `eaa9a674…`，
   2026-12-23T13:29:33Z 发布；issue #141 / PR #144：三个 shell 与 kit `TitleBar` 在
   mount 时一次性快照原生标题栏高度 `barHeightInitial`）与运行时 **nsh 0.11.0**
-  （`02c8f4f`）交付；当前 pin 为 **`sg-v2.4.2`**（`8a4b6b5f…`，additive patch on
-  `sg-v2.4.1`: IME/CJK composition gating for composers — `Composer`/
-  `PromptInput` refuse submit while composing or in the turn a composition
-  ends, additive `onCompositionChange`；`sg-v2.4.1` 含 AI Chat View default
-  attachment thumbnails；`sg-v2.4.0` 含 #141 后续的 NativeShell/UnifiedShell
-  lazy bar-frame 样式修复；nsh 0.11.0 不变，见 `keel-sg-component-migration`
-  §9.9.4/§9.9.5/§9.9.6）。
+  （`02c8f4f`）交付；当前 pin 为 **`sg-v2.9.1`**（`0f81a895…`，7 个 tag 一并
+  bump from `sg-v2.4.2`：`sg-v2.4.3` preview state honesty round 2；
+  `sg-v2.5.0` `GlassShortcutInput`；`sg-v2.6.0` `ModelSelector` slots/
+  `renderOption`/controlled open；`sg-v2.7.0` `AIChatCommandView` +
+  `aiChatCommandSlice`；`sg-v2.8.0` `MessageScroller` virtualized `List` body；
+  `sg-v2.9.0` `DecisionCard` protocol（37th module `src/sg/kit/decision.tsx`）；
+  `sg-v2.9.1` `ConfirmDialog`/`AlertDialog` initial focus on footer Cancel +
+  optional `OverlayButton` `ref`；`sg-v2.4.2` 含 IME/CJK composition gating；
+  `sg-v2.4.1` 含 AI Chat View default attachment thumbnails；`sg-v2.4.0` 含 #141
+  后续的 NativeShell/UnifiedShell lazy bar-frame 样式修复；theme sha 不变、
+  nsh 0.11.0 不变、无 breaking API，见 `keel-sg-component-migration`
+  §9.9.4/§9.9.5/§9.9.6/§9.9.7）。
   Keel 的 `chore/sg-v2.3.0-bump`（`Refs #603`，不 Closes）把 pin
   升到 `sg-v2.3.0` 并验证：`KEEL_AGENT_URL=http://127.0.0.1:13750 nsh test --target
   macos src/screens/native-header.test.tsx` → `exit 0`，`1 passed, 0 failed`
@@ -77,7 +82,7 @@ TitleBar (nsh/base, Rust component host)
 ## 风险 / 未覆盖
 
 - 旧 pin（`sg-v2.2.0` + nsh 0.10.1）下该测试是**红的**（真实反映 #603）；这不是
-  回归，是上游当时未修复的事实。当前 pin（`sg-v2.4.2` + nsh 0.11.0；自
+  回归，是上游当时未修复的事实。当前 pin（`sg-v2.9.1` + nsh 0.11.0；自
   `sg-v2.3.0` 起转绿）下已转绿。
   CI 不跑 `--target macos`（#199），因此不会把 main 变红。
 - 快照 workaround 的语义：全屏切入/切出时系统标题栏 area 变化不再跟随；上游

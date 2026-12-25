@@ -5,22 +5,25 @@ then-pinned `third_party/nsh-solid-glass` at **`sg-v1.8.1`** (`312ad02`). The
 upstream script is `third_party/nsh-solid-glass/scripts/lint-solid-glass.mjs`
 (unchanged between `sg-v1.7.0` and `sg-v1.8.1`; also unchanged through pinned
 `sg-v1.10.0`/`sg-v1.10.1`/`sg-v1.11.1`/`sg-v2.0.0`/`sg-v2.1.0`/`sg-v2.1.1`/
-`sg-v2.2.0`/`sg-v2.3.0`/`sg-v2.4.0`/`sg-v2.4.1`/`sg-v2.4.2`, verified `git diff sg-v2.1.0 sg-v2.1.1 -- scripts/lint-solid-glass.mjs`,
+`sg-v2.2.0`/`sg-v2.3.0`/`sg-v2.4.0`/`sg-v2.4.1`/`sg-v2.4.2`/`sg-v2.9.1`, verified `git diff sg-v2.1.0 sg-v2.1.1 -- scripts/lint-solid-glass.mjs`,
 `git diff sg-v2.1.1 sg-v2.2.0 -- scripts/lint-solid-glass.mjs`,
 `git diff sg-v2.2.0 sg-v2.3.0 -- scripts/lint-solid-glass.mjs`,
 `git diff sg-v2.3.0 sg-v2.4.0 -- scripts/lint-solid-glass.mjs`,
 `git diff sg-v2.4.0 sg-v2.4.1 -- scripts/lint-solid-glass.mjs` and
-`git diff sg-v2.4.1 sg-v2.4.2 -- scripts/lint-solid-glass.mjs` are all
-empty). The current pin is `sg-v2.4.2` (`8a4b6b5f…`, additive patch on
-`sg-v2.4.1`: IME/CJK composition gating — `compositionGate()` in
-`Composer`/`PromptInput`, additive `onCompositionChange`; theme sha unchanged;
+`git diff sg-v2.4.1 sg-v2.4.2 -- scripts/lint-solid-glass.mjs` and
+`git diff sg-v2.4.2 sg-v2.9.1 -- scripts/lint-solid-glass.mjs` are all
+empty). The current pin is `sg-v2.9.1` (`0f81a895…`, additive patch on
+`sg-v2.9.0`: `ConfirmDialog`/`AlertDialog` initial focus on footer Cancel +
+optional `OverlayButton` `ref`; the 7-tag bundle from `sg-v2.4.2` also adds
+`GlassShortcutInput`, `ModelSelector` slots, `AIChatCommandView`,
+`MessageScroller` virtual `List` body and `DecisionCard`; theme sha unchanged;
 runtime nsh 0.11.0);
 the baseline numbers below remain the B0 snapshot. On the sg-v2.1.0 tree the
 counts were `clean — 81 consumer files` under `web/src/ui/kit` and `clean —
 433 consumer files` under `web`; the `sg-v2.1.1` bump worktree already
 reported `434` under `web` (the extra file is
 `web/src/screens/command-palette-states.harness.tsx`, added in B4 `889b6321`,
-not an sg change), and on the current `sg-v2.4.2` bump tree the lint script is
+not an sg change), and on the current `sg-v2.9.1` bump tree the lint script is
 identical with `clean — 78 consumer files` (kit) and `clean — 440 consumer
 files` (web).
 

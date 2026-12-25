@@ -3,20 +3,30 @@
 Refs: #528, #485, #519. Planning only; no product code, no sg pin change, no
 issue edit, no upstream issue/PR.
 
-> **Current status (2026-12-24; B0/B1/B2/B3/B4 landed, and the separate
-> `chore/sg-v2.4.2-bump` PR now pins `sg-v2.4.2`):** the pinned
-> `third_party/nsh-solid-glass` is **`sg-v2.4.2`** (`51996799…` →
-> `8a4b6b5f…`, additive patch on `sg-v2.4.1`, nsh 0.11.0 unchanged: IME/CJK
-> composition gating for composers — internal `compositionGate()`
-> (`src/sg/kit/composition.ts`, not barrel-exported); `Composer`/`PromptInput`
-> refuse submit while composing or in the turn a composition ends; additive
-> `onCompositionChange?: (composing: boolean) => void` on `Composer`,
-> `PromptInput`, `InputGroupInput`/`InputGroupTextarea`; `AIChatView` default
-> composer inherits the gate; theme sha unchanged; no breaking API; §9.9.6).
-> No component migrated in the bump; disposition partition unchanged
+> **Current status (2026-12-25; B0/B1/B2/B3/B4 landed, and the separate
+> `chore/sg-v2.9.1-bump` PR now pins `sg-v2.9.1`):** the pinned
+> `third_party/nsh-solid-glass` is **`sg-v2.9.1`** (`d5b0e4d8…` →
+> `0f81a895…`, 7 upstream tags at once from `sg-v2.4.2`, nsh 0.11.0 unchanged,
+> theme sha unchanged, additive only: `sg-v2.4.3` preview state honesty round
+> 2; `sg-v2.5.0` `GlassShortcutInput`; `sg-v2.6.0` `ModelSelector` slots/
+> `renderOption`/controlled open; `sg-v2.7.0` `AIChatCommandView` +
+> `aiChatCommandSlice`; `sg-v2.8.0` `MessageScroller` virtualized `List` body;
+> `sg-v2.9.0` `DecisionCard` protocol (37th public module
+> `src/sg/kit/decision.tsx`); `sg-v2.9.1` `ConfirmDialog`/`AlertDialog` initial
+> focus on footer Cancel + optional `OverlayButton` `ref`; no breaking API;
+> §9.9.7). No component migrated in the bump; disposition partition unchanged
 > (consumed=46/migrating=1/retained=0/waiting=0) — the 5 retained modules
 > were migrated in the separate `keel-sg-retained-migration` PR (#611). The
-> prior current state was the separate `chore/sg-v2.4.1-bump` PR pinning
+> prior current state was the separate `chore/sg-v2.4.2-bump` PR pinning
+> **`sg-v2.4.2`** (`51996799…` → `8a4b6b5f…`, additive patch on `sg-v2.4.1`,
+> nsh 0.11.0 unchanged: IME/CJK composition gating for composers — internal
+> `compositionGate()` (`src/sg/kit/composition.ts`, not barrel-exported);
+> `Composer`/`PromptInput` refuse submit while composing or in the turn a
+> composition ends; additive `onCompositionChange?: (composing: boolean) =>
+> void` on `Composer`, `PromptInput`, `InputGroupInput`/`InputGroupTextarea`;
+> `AIChatView` default composer inherits the gate; theme sha unchanged; no
+> breaking API; §9.9.6). Before that, the separate `chore/sg-v2.4.1-bump` PR
+> pinning
 > **`sg-v2.4.1`** (`c7b50fd3…` → `aa85fcdb0…`, additive patch on `sg-v2.4.0`,
 > nsh 0.11.0 unchanged: AI Chat View default attachment thumbnails —
 > `attachmentThumbnailSource` (module-only) + `AIChatAttachmentCard` rendering

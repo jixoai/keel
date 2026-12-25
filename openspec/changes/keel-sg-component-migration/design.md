@@ -1,20 +1,30 @@
 # Design — keel-sg-component-migration (S3 planning)
 
-> **Current state (2026-12-24, kept current by B0 + the `sg-v1.11.1` pin
+> **Current state (2026-12-25, kept current by B0 + the `sg-v1.11.1` pin
 > bump + the `sg-v2.1.0` pin bump + the `sg-v2.1.1` patch bump + the
 > `sg-v2.2.0` minor bump + the `sg-v2.3.0` minor bump + the `sg-v2.4.0` minor
-> bump + the `sg-v2.4.1` patch bump + the `sg-v2.4.2` patch bump):** the
-> `chore/sg-v2.4.2-bump` PR pins **`sg-v2.4.2`** (`51996799…` →
+> bump + the `sg-v2.4.1` patch bump + the `sg-v2.4.2` patch bump + the
+> `sg-v2.9.1` pin bump):** the `chore/sg-v2.9.1-bump` PR pins **`sg-v2.9.1`**
+> (`d5b0e4d8…` → `0f81a895…`, published 2026-12-25T08:25:18Z; 7 upstream tags
+> at once from `sg-v2.4.2`, nsh 0.11.0 unchanged, theme sha unchanged:
+> `sg-v2.4.3` preview state honesty round 2; `sg-v2.5.0` `GlassShortcutInput`;
+> `sg-v2.6.0` `ModelSelector` slots/`renderOption`/controlled open;
+> `sg-v2.7.0` `AIChatCommandView` + `aiChatCommandSlice`; `sg-v2.8.0`
+> `MessageScroller` virtualized `List` body; `sg-v2.9.0` `DecisionCard`
+> protocol (37th public module `src/sg/kit/decision.tsx`); `sg-v2.9.1`
+> `ConfirmDialog`/`AlertDialog` open with keyboard focus on the footer Cancel +
+> optional `OverlayButton` `ref`; §9.9.7). No component migrated in the bump;
+> disposition partition unchanged (consumed=46/migrating=1/retained=0/
+> waiting=0). The prior current state below is the separate
+> `chore/sg-v2.4.2-bump` PR, which pins **`sg-v2.4.2`** (`51996799…` →
 > `8a4b6b5f…`, published 2026-12-24T08:36:12Z; additive patch on v2.4.1, nsh
 > 0.11.0 unchanged: IME/CJK composition gating — internal `compositionGate()`
 > (`src/sg/kit/composition.ts`, not barrel-exported); `Composer`/`PromptInput`
 > refuse submit while composing or in the turn a composition ends; additive
 > `onCompositionChange?: (composing: boolean) => void` on `Composer`,
 > `PromptInput`, `InputGroupInput`/`InputGroupTextarea`; `AIChatView` default
-> composer inherits the gate; theme sha unchanged; §9.9.6). No component
-> migrated in the bump; disposition partition unchanged (consumed=46/migrating=1/
-> retained=0/waiting=0). The prior current state below is the separate
-> `chore/sg-v2.4.1-bump` PR, which pins **`sg-v2.4.1`** (`c7b50fd3…` →
+> composer inherits the gate; theme sha unchanged; §9.9.6). Before that, the
+> separate `chore/sg-v2.4.1-bump` PR pins **`sg-v2.4.1`** (`c7b50fd3…` →
 > `aa85fcdb0…`, published 2026-12-24T02:28:22Z; additive patch on v2.4.0, nsh
 > 0.11.0 unchanged: AI Chat View default attachment thumbnails —
 > `attachmentThumbnailSource` (module-only) + `AIChatAttachmentCard` rendering
@@ -357,8 +367,8 @@ adapter; **BW** = business layout wrapper; mapping shows Keel legacy API →
 and updates `kit-manifest`/`preview-manifest`/registry/pages coverage/tests.
 
 **Pin/dependency note (current):** the mapping rows below were written against
-`sg-v1.7.0`; **the pinned surface is `sg-v2.4.2`** (§9.9/§9.9.1/§9.9.2/§9.9.3/§9.9.4/§9.9.5/§9.9.6; includes
-v1.7.1/v1.7.2/v1.8.0/v1.8.1/v1.9.0/v1.10.0/v1.10.1/v1.11.0/v1.11.1/v2.0.0/v2.1.0/v2.1.1/v2.2.0/v2.3.0/v2.4.0/v2.4.1/v2.4.2): `Tabs`/`CardTitle`/`CardDescription`
+`sg-v1.7.0`; **the pinned surface is `sg-v2.9.1`** (§9.9/§9.9.1/§9.9.2/§9.9.3/§9.9.4/§9.9.5/§9.9.6/§9.9.7; includes
+v1.7.1/v1.7.2/v1.8.0/v1.8.1/v1.9.0/v1.10.0/v1.10.1/v1.11.0/v1.11.1/v2.0.0/v2.1.0/v2.1.1/v2.2.0/v2.3.0/v2.4.0/v2.4.1/v2.4.2/v2.4.3/v2.5.0/v2.6.0/v2.7.0/v2.8.0/v2.9.0/v2.9.1): `Tabs`/`CardTitle`/`CardDescription`
 `testID`s, Badge `info`, the `NativeShell` collapseSidebar label + v1.7.2
 left-nav scroll/brand-search/sidebarBlur changes, and the v1.8.0 Batch 1
 families (`Toolbar*`/`MenuBar`/`MenuButton`/`Submenu`, `DataTable`/`Tree`,
@@ -879,7 +889,7 @@ Shared/hot files and protocol:
   `toolbar` is already published (originally in upstream PR #81), so no
   duplicate family proposal is allowed; only a priority/folding/overflow
   extension may be proposed if the released family lacks it. `nav-stack` left
-  the retained list with the `sg-v1.10.1` pin (current pin: `sg-v2.4.2`)
+  the retained list with the `sg-v1.10.1` pin (current pin: `sg-v2.9.1`)
   (`NavStack`/`NavPage`/`createNavStack` exported; `PageHeader` shipped in
   `sg-v2.2.0`, not yet adopted) — register in
   `s3-b0-retained-upstream-register.md`.
@@ -891,7 +901,7 @@ Shared/hot files and protocol:
 
 ### 9.1 Recommended upstream contribution list
 
-**Current coverage status (pinned `sg-v2.4.2`, also latest released):**
+**Current coverage status (pinned `sg-v2.9.1`, also latest released at verification; upstream released `sg-v2.9.2` — contrast gate only — after this pin was chosen):**
 `sg-v1.8.0` released `Toolbar`/`DataTable`/`Scrollbar`/`Drawer` (so
 `toolbar` is consumable, no duplicate); `sg-v1.10.0`/`sg-v1.10.1` added
 `NavStack`/`NavPage`/`createNavStack` (so `nav-stack` left the retained list
@@ -2039,6 +2049,150 @@ no barrel assertion for module-only `compositionGate`),
 OpenSpec current-pin text. **Visual risk:** theme identical and no product
 visual source changed; no new evidence dir (no screenshot diff claimed). Not
 merged; independent review follows.
+
+### 9.9.7 `sg-v2.9.1` 7-tag pin bump — compatibility/visual-risk inventory (executed by `chore/sg-v2.9.1-bump`)
+
+**Pin:** `third_party/nsh-solid-glass` gitlink
+`8a4b6b5f656f1f7121ad5060454b34cdaa5ef54d` (`sg-v2.4.2`, annotated tag
+`51996799218d59f204d7c6aa2a4de21b91c6a5c2`) →
+**`0f81a895f291e80035dde23b0dcf1e4405307335`** (`sg-v2.9.1`, annotated tag
+object `d5b0e4d8290a2b9f1551db2ac864ede1b5cf2e2f` — `git cat-file -t` = `tag`,
+tagger 2026-12-25T16:24:02+08:00 = 2026-12-25T08:24:02Z; peeled commit
+`0f81a895`, 2026-12-25). One bump lands **7 upstream tags at once**:
+`sg-v2.4.3`, `sg-v2.5.0`, `sg-v2.6.0`, `sg-v2.7.0`, `sg-v2.8.0`, `sg-v2.9.0`,
+`sg-v2.9.1`. GitHub release `sg-v2.9.1` (`Solid Glass v2.9.1 — ConfirmDialog
+initial focus on Cancel`) published 2026-12-25T08:25:18Z with 3 assets
+(`nsh-solid-glass-web.zip` 18510727 B sha256 `333cb671…`,
+`nsh-solid-glass-macos-arm64.zip` 20202532 B sha256 `815692ff…`,
+`SHA256SUMS.txt` 188 B sha256 `637cac4e…`). `gh release list` confirms
+`sg-v2.9.1` was the latest release at verification time. Note: upstream
+released **`sg-v2.9.2`** (commit `53ce9a73…`, annotated tag `e9818f4f…`,
+published 2026-12-25T13:41:57Z — field/OTP contrast gate, `scripts/check-contrast.mjs`
+only, no public API/theme/version change; upstream `main` = `53ce9a73…`, 5
+commits ahead) AFTER this bump lane was briefed; this PR pins the briefed
+released tag `sg-v2.9.1` (`sg-v2.9.1` ≠ untagged commit) and leaves
+`sg-v2.9.2` to a follow-up bump.
+
+**Upstream delta `sg-v2.4.2..sg-v2.9.1`:** 28 commits, 72 files changed
+(+9178/−260), **35 `A` + 37 `M`** (no `D`, no `R`). Upstream README at the tag
+reports **277 public components in 37 modules · 22 live pages · 137 Preview
+entries · 643 tests in 70 files**; INTEGRATION reports contract gate **474
+self-checks** and `src/sg/version.ts` `SG_VERSION = "2.9.1"`. Runtime pin nsh
+**0.11.0 (`02c8f4f`) unchanged** (upstream `.github/workflows/ci.yml`
+`version: "0.11.0"`); upstream `nsh.json` carries only the sg version `2.9.1`.
+Keel's `web/nsh.json`, `web/kit/nsh.json`, both `nsh.lock` files, CI/release
+`setup-nsh` and app version 0.33.0 are untouched by this bump.
+
+**Per-tag summary (release bodies):**
+- `sg-v2.4.3` (2026-12-24T13:00:04Z; tag `cce50c81…` → `b0940356…`): additive
+  patch — preview/test honesty round 2; **no public `src/sg/**` API change**;
+  591 tests / 64 files; 134 Preview / 273 components / 36 modules; 282
+  self-checks.
+- `sg-v2.5.0` (2026-12-24T14:28:53Z; tag `2b4c26ab…` → `f8604d4f…`): additive
+  minor — `GlassShortcutInput` wrapper (and `ShortcutInput` alias in
+  `kit/base.tsx`) over `nsh/base` `ShortcutInput`; 600 tests / 65 files; 135
+  Preview / 275 components / 36 modules; 297 self-checks.
+- `sg-v2.6.0` (2026-12-24T16:44:54Z; tag `b7a7210b…` → `c6f41bc6…`): additive
+  minor — `ModelSelector` slots (`header`/`empty`/`note`/`footer`),
+  `renderOption`, controlled open (`open`/`onOpenChange`); 607 tests / 66
+  files; 135 Preview / 275 components / 36 modules; 316 self-checks.
+- `sg-v2.7.0` (2026-12-24T19:06:46Z; tag `a41542be…` → `675c69fe…`): additive
+  minor — `AIChatCommandView` (second view on the AIChat controller) +
+  `aiChatCommandSlice` (`COMMAND_RESULT_LIMIT` module-level); 616 tests / 68
+  files; 136 Preview / 276 components / 36 modules; 377 self-checks.
+- `sg-v2.8.0` (2026-12-24T21:16:36Z; tag `d4ebe620…` → `2eb17025…`): additive
+  minor — `MessageScroller` virtualized `List` body (additive props
+  `items`/`renderItem`/`keyExtractor`/`estimatedItemSize`/`contentStyle`/
+  `header`/`footer`/`empty`/`onViewableItemsChange`/`onLoadMore*`); 622 tests /
+  69 files; 136 Preview / 276 components / 36 modules; 424 self-checks.
+- `sg-v2.9.0` (2026-12-25T05:58:16Z; tag `8bfa7733…` → `f34f2612…`): additive
+  minor — `DecisionCard` protocol, **new 37th public module
+  `src/sg/kit/decision.tsx`** (exported from the barrel); 643 tests / 70 files;
+  137 Preview / 277 components / 37 modules; 459 self-checks.
+- `sg-v2.9.1` (2026-12-25T08:25:18Z; tag `d5b0e4d8…` → `0f81a895…`): additive
+  patch — `ConfirmDialog`/`AlertDialog` open with keyboard focus on the footer
+  Cancel (instead of header Close) + `OverlayButton` forwards optional `ref`;
+  no new prop, no breaking change; 643 tests / 70 files; 137 Preview / 277
+  components / 37 modules; 474 self-checks.
+
+**New barrel exports vs `sg-v2.4.2`** (`git diff sg-v2.4.2..sg-v2.9.1 -- src/sg/index.ts`,
+plus `export *` of `kit/ai.tsx`, `kit/base.tsx`):
+- `DecisionCard` + types `DecisionAnswer`, `DecisionAnswerRecord`,
+  `DecisionCardLabels`, `DecisionCardProps`, `DecisionCardStatus`,
+  `DecisionOption`, `DecisionQuestion`, `DecisionReceipt` (`./kit/decision`).
+- `GlassShortcutInput` (explicit list from `./controls`); `ShortcutInput` via
+  `export * from "./kit/base"` (alias). `GlassShortcutInput` was the only new
+  `controls.tsx` export.
+- `AIChatCommandView`, `aiChatCommandSlice` + types `AIChatCommandRenderers`,
+  `AIChatCommandViewProps`, `AIChatCommandViewSlots` (through the
+  `./views/ai-chat/index` barrel).
+- `MessageScrollerScrollFacts` (new exported interface from `kit/ai.tsx`);
+  `MessageScrollerProps<T = unknown>` becomes generic (was non-generic) and
+  gains the virtualized-List additive props; `ModelSelectorSlots` and
+  `ModelSelectorOptionState` are new exported interfaces from `kit/ai.tsx`.
+- Mode-local: `COMMAND_RESULT_LIMIT` (`command-view.tsx`) is exported from the
+  module but not re-exported by `src/sg/views/ai-chat/index.ts`.
+- **No removed or renamed export** in `src/sg` (swept exported identifiers at
+  both tags: 838 → 858 identifiers, zero removals); the only changed older
+  declaration is `SG_VERSION` `"2.4.2"` → `"2.9.1"`. `floatingCanvas` source
+  (`src/sg/layout.tsx`, `native-shell.tsx`, `unified-shell.tsx`,
+  `shell-core.tsx`) is unchanged across the delta.
+
+**What the delta adds (additive, no breaking change):**
+- `DecisionCard` protocol (`src/sg/kit/decision.tsx`, 37th module): server-owned
+  approval/question card — host-owned `status`/`deadline`/`paused`/`answers`/
+  `submitting`/`conflict`/`readOnly`/`receipt`; single and batch (per-question
+  locks) modes; 56 pt option rows; free text + sensitive mask/reveal; 100 ms
+  deadline clock; typing-pause self-heal; default-deny (`role="group"`, no
+  keymap, no auto-focus).
+- `AIChatCommandView` (`src/sg/views/ai-chat/command-view.tsx`): bounded
+  command/result view over the same AIChat controller (`aiChatCommandSlice`
+  latest exchange ≤ `COMMAND_RESULT_LIMIT` 4; IME gated; slots/renderers minus
+  `renderModelPicker`).
+- `MessageScroller` `items`/`renderItem` virtualized nsh `List` body; raw
+  viewport composition unchanged when `items` is absent.
+- `ModelSelector` additive `slots`, `renderOption`, controlled `open`.
+- `GlassShortcutInput` / `ShortcutInput` wrapper over `nsh/base` `ShortcutInput`.
+- `ConfirmDialog`/`AlertDialog` initial keyboard focus on footer Cancel;
+  `OverlayButton` optional `ref`.
+- Tests added: 643 in 70 files (from 589/64); contract gate 474 self-checks
+  (from 282; rules (l)/(m)/(n)/(o)/(p)); theme sha unchanged; motion/i18n
+  additive.
+
+**Keel impact:** **no product call-site migration in this bump.** Swept Keel
+sources: no Keel call site uses `DecisionCard`, `GlassShortcutInput`,
+`AIChatCommandView`/`aiChatCommandSlice`, `MessageScroller`, or `OverlayButton`
+(0 references outside `third_party/`); `ModelSelector` appears only in a
+negative assertion in `web/src/screens/approval-model-ai-elements.tui.test.tsx`
+(stating the sg `ModelSelector` is NOT substituted for the Keel picker — the
+new `slots`/controlled-`open` seam is a follow-up candidate, not adopted);
+`ConfirmDialog` is consumed through `web/src/ui/kit/components/alert-dialog.tsx`
+(unchanged adapter; the new initial focus is additive upstream behaviour and
+does not change its API). **Keel symbols imported through
+`web/src/ui/solid-glass` all resolve against the `sg-v2.9.1` barrel.** The
+disposition partition is unchanged (consumed=46, migrating=1, retained=0,
+waiting=0). Next: evaluate `DecisionCard`, `ModelSelector` slots,
+`AIChatCommandView`, `MessageScroller` virtual List and `GlassShortcutInput`
+adoption in follow-up change(s) — not this PR.
+
+**Theme / runtime:** `git diff sg-v2.4.2..sg-v2.9.1 -- theme
+scripts/lint-solid-glass.mjs` is empty; `theme/solid-glass.json` sha256
+`75ee5453…` at both tags; `web/theme.solid-glass.json` unchanged (sha256
+`e288bd5b…`); `theme-stock-equivalence` passes. Upstream `nsh.json` version
+only `2.4.2` → `2.9.1`; runtime pin nsh 0.11.0 unchanged. Upstream OpenSpec
+archived `fix-sg-preview-state-honesty-round2`, `feat-sg-shortcut-input`,
+`feat-sg-model-selector-slots`, `feat-sg-ai-chat-command-view`,
+`feat-sg-message-scroller-list`, `feat-sg-decision-card`,
+`fix-sg-confirm-dialog-initial-focus`; `feat-sg-ai-chat-view` stays open
+(stage-1; phase 3 delivered).
+
+**Version refs updated to `sg-v2.9.1`:** `NOTICE`, `design/PRODUCT-DESIGN.md`,
+`web/README.md`, `web/src/ui/solid-glass.smoke.test.tsx` (`SG_VERSION=2.9.1` +
+`sgVersion=2.9.1`; existing assertions kept; no new barrel assertion added for
+the 7-tag additive surface), `scripts/kit-disposition.mjs` pin wording, kit
+comment current-pin wording, OpenSpec current-pin text. **Visual risk:** theme
+identical and no product visual source changed; no new evidence dir (no
+screenshot diff claimed). Not merged; independent review follows.
 
 ## 10. Explicit non-goals and residuals
 
