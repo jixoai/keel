@@ -1,6 +1,6 @@
 {
   "batch": "keel-ai-elements-adoption-slice-d-final",
-  "codeCommit": "798d543dae9b8f4165591d1a3ce47cf6ebc31da2",
+  "codeCommit": "dd34ff33aeaa5c8ae70047d23fc1f5c99e9b216f",
   "baseCommit": "6c65066028165cbf49ce801c108701151effa663",
   "diffBaseCommit": "6c65066028165cbf49ce801c108701151effa663",
   "sourceDirtyAtCapture": [],
@@ -15,15 +15,14 @@
       "nsh": "0.11.0 (02c8f4f)"
     },
     "after": {
-      "commit": "798d543dae9b8f4165591d1a3ce47cf6ebc31da2",
+      "commit": "dd34ff33aeaa5c8ae70047d23fc1f5c99e9b216f",
       "package": {
-        "sha256": "e8eb5e1d667433584db05e555b1354f41aea9ebbf0c8d4e1203d7e3e1a3c7413",
+        "sha256": "91e4e1751c9ac727a752c6c297e0916c777225b589f770963e8dcdb88d03e278",
         "files": 89
       },
       "sg": "sg-v2.4.2 8a4b6b5f65",
       "nsh": "0.11.0 (02c8f4f)",
-      "capturedAtCommit": "5349c3983a169a0aa362f7ca1915350c4d21829c",
-      "note": "Package hash recorded from the packaged web build at the pre-rebase code commit 5349c3983a169a0aa362f7ca1915350c4d21829c (the branch was rebased onto origin/main 1da22c15e; #637/#636 only add CI/script/board files outside the #604 A–C product surface, so the #604 A–C product tree is byte-identical and the captures stay valid). Evidence re-bound via --recompute to 798d543dae9b8f4165591d1a3ce47cf6ebc31da2."
+      "packagedAt": "dd34ff33aeaa5c8ae70047d23fc1f5c99e9b216f"
     }
   },
   "matrix": {
@@ -240,35 +239,35 @@
     {
       "file": ".github/workflows/ci.yml",
       "type": "type 1",
-      "proof": "CI workflow / release tooling from interleaved main merges (#637 wasm-bindgen-cli pin 0.2.130->0.2.131 + nsh-web-tests ps3 cache key; #636 CI additions); no product UI; full CI green is the gate.",
+      "proof": "CI workflow / release tooling from interleaved main merges (#637 ci.yml: wasm-bindgen-cli pin 0.2.130->0.2.131 + nsh-web-tests ps3 cache key; release.yml 6 lines; #636 ci.yml); no product UI; CI runs the workflow at the PR head.",
       "registrant": "falls1",
       "date": "2026-12-25"
     },
     {
       "file": ".github/workflows/release.yml",
       "type": "type 1",
-      "proof": "CI workflow / release tooling from interleaved main merges (#637 wasm-bindgen-cli pin 0.2.130->0.2.131 + nsh-web-tests ps3 cache key; #636 CI additions); no product UI; full CI green is the gate.",
+      "proof": "CI workflow / release tooling from interleaved main merges (#637 ci.yml: wasm-bindgen-cli pin 0.2.130->0.2.131 + nsh-web-tests ps3 cache key; release.yml 6 lines; #636 ci.yml); no product UI; CI runs the workflow at the PR head.",
       "registrant": "falls1",
       "date": "2026-12-25"
     },
     {
       "file": "NOTICE",
       "type": "type 1",
-      "proof": "Documentation/notice file from interleaved main merges or release notes; no runtime surface.",
+      "proof": "Documentation/notice file from interleaved main merges (#528/#545 release docs; NOTICE additions); no runtime surface.",
       "registrant": "falls1",
       "date": "2026-12-25"
     },
     {
       "file": "design/PRODUCT-DESIGN.md",
       "type": "type 1",
-      "proof": "Documentation/notice file from interleaved main merges or release notes; no runtime surface.",
+      "proof": "Documentation/notice file from interleaved main merges (#528/#545 release docs; NOTICE additions); no runtime surface.",
       "registrant": "falls1",
       "date": "2026-12-25"
     },
     {
       "file": "docs/WEBUI.md",
       "type": "type 1",
-      "proof": "Documentation / evidence tooling from interleaved main merges (#637 docs/WEBUI.md pin text, web/scripts/motion-batch1-evidence.mjs); no runtime product surface.",
+      "proof": "Documentation / evidence tooling from interleaved main merges (#637 docs/WEBUI.md pin text, web/scripts/motion-batch1-evidence.mjs); no runtime product surface; openspec validate + site check-citations gates.",
       "registrant": "falls1",
       "date": "2026-12-25"
     },
@@ -15500,119 +15499,119 @@
     {
       "file": "openspec/changes/keel-embeddable-board-view/tasks.md",
       "type": "type 1",
-      "proof": "OpenSpec spec/change document updated by interleaved main merges (#602 archive specs, #528/#545 docs); docs only; openspec validate PASS.",
+      "proof": "OpenSpec spec/change document updated by interleaved main merges (#602 archive specs, #528/#545 docs, keel-sg-component-migration docs) or this change's own docs; docs only; `openspec validate --strict keel-ai-elements-adoption` PASS + check-citations 1508.",
       "registrant": "falls1",
       "date": "2026-12-25"
     },
     {
       "file": "openspec/changes/keel-native-header-actions/design.md",
       "type": "type 1",
-      "proof": "OpenSpec spec/change document updated by interleaved main merges (#602 archive specs, #528/#545 docs); docs only; openspec validate PASS.",
+      "proof": "OpenSpec spec/change document updated by interleaved main merges (#602 archive specs, #528/#545 docs, keel-sg-component-migration docs) or this change's own docs; docs only; `openspec validate --strict keel-ai-elements-adoption` PASS + check-citations 1508.",
       "registrant": "falls1",
       "date": "2026-12-25"
     },
     {
       "file": "openspec/changes/keel-sg-component-migration/design.md",
       "type": "type 1",
-      "proof": "OpenSpec spec/change document updated by interleaved main merges (#602 archive specs, #528/#545 docs); docs only; openspec validate PASS.",
+      "proof": "OpenSpec spec/change document updated by interleaved main merges (#602 archive specs, #528/#545 docs, keel-sg-component-migration docs) or this change's own docs; docs only; `openspec validate --strict keel-ai-elements-adoption` PASS + check-citations 1508.",
       "registrant": "falls1",
       "date": "2026-12-25"
     },
     {
       "file": "openspec/changes/keel-sg-component-migration/proposal.md",
       "type": "type 1",
-      "proof": "OpenSpec spec/change document updated by interleaved main merges (#602 archive specs, #528/#545 docs); docs only; openspec validate PASS.",
+      "proof": "OpenSpec spec/change document updated by interleaved main merges (#602 archive specs, #528/#545 docs, keel-sg-component-migration docs) or this change's own docs; docs only; `openspec validate --strict keel-ai-elements-adoption` PASS + check-citations 1508.",
       "registrant": "falls1",
       "date": "2026-12-25"
     },
     {
       "file": "openspec/changes/keel-sg-component-migration/s3-b0-evidence-runbook.md",
       "type": "type 1",
-      "proof": "OpenSpec spec/change document updated by interleaved main merges (#602 archive specs, #528/#545 docs); docs only; openspec validate PASS.",
+      "proof": "OpenSpec spec/change document updated by interleaved main merges (#602 archive specs, #528/#545 docs, keel-sg-component-migration docs) or this change's own docs; docs only; `openspec validate --strict keel-ai-elements-adoption` PASS + check-citations 1508.",
       "registrant": "falls1",
       "date": "2026-12-25"
     },
     {
       "file": "openspec/changes/keel-sg-component-migration/s3-b0-lint-baseline.md",
       "type": "type 1",
-      "proof": "OpenSpec spec/change document updated by interleaved main merges (#602 archive specs, #528/#545 docs); docs only; openspec validate PASS.",
+      "proof": "OpenSpec spec/change document updated by interleaved main merges (#602 archive specs, #528/#545 docs, keel-sg-component-migration docs) or this change's own docs; docs only; `openspec validate --strict keel-ai-elements-adoption` PASS + check-citations 1508.",
       "registrant": "falls1",
       "date": "2026-12-25"
     },
     {
       "file": "openspec/changes/keel-sg-component-migration/s3-b0-ownership.md",
       "type": "type 1",
-      "proof": "OpenSpec spec/change document updated by interleaved main merges (#602 archive specs, #528/#545 docs); docs only; openspec validate PASS.",
+      "proof": "OpenSpec spec/change document updated by interleaved main merges (#602 archive specs, #528/#545 docs, keel-sg-component-migration docs) or this change's own docs; docs only; `openspec validate --strict keel-ai-elements-adoption` PASS + check-citations 1508.",
       "registrant": "falls1",
       "date": "2026-12-25"
     },
     {
       "file": "openspec/changes/keel-sg-component-migration/s3-b0-retained-upstream-register.md",
       "type": "type 1",
-      "proof": "OpenSpec spec/change document updated by interleaved main merges (#602 archive specs, #528/#545 docs); docs only; openspec validate PASS.",
+      "proof": "OpenSpec spec/change document updated by interleaved main merges (#602 archive specs, #528/#545 docs, keel-sg-component-migration docs) or this change's own docs; docs only; `openspec validate --strict keel-ai-elements-adoption` PASS + check-citations 1508.",
       "registrant": "falls1",
       "date": "2026-12-25"
     },
     {
       "file": "openspec/changes/keel-sg-component-migration/s3-b0-selector-a11y-touch.md",
       "type": "type 1",
-      "proof": "OpenSpec spec/change document updated by interleaved main merges (#602 archive specs, #528/#545 docs); docs only; openspec validate PASS.",
+      "proof": "OpenSpec spec/change document updated by interleaved main merges (#602 archive specs, #528/#545 docs, keel-sg-component-migration docs) or this change's own docs; docs only; `openspec validate --strict keel-ai-elements-adoption` PASS + check-citations 1508.",
       "registrant": "falls1",
       "date": "2026-12-25"
     },
     {
       "file": "openspec/changes/keel-sg-component-migration/s3-b2-input-group-password-evaluation.md",
       "type": "type 1",
-      "proof": "OpenSpec spec/change document updated by interleaved main merges (#602 archive specs, #528/#545 docs); docs only; openspec validate PASS.",
+      "proof": "OpenSpec spec/change document updated by interleaved main merges (#602 archive specs, #528/#545 docs, keel-sg-component-migration docs) or this change's own docs; docs only; `openspec validate --strict keel-ai-elements-adoption` PASS + check-citations 1508.",
       "registrant": "falls1",
       "date": "2026-12-25"
     },
     {
       "file": "openspec/changes/keel-sg-component-migration/specs/solid-glass-component-migration/spec.md",
       "type": "type 1",
-      "proof": "OpenSpec spec/change document updated by interleaved main merges (#602 archive specs, #528/#545 docs); docs only; openspec validate PASS.",
+      "proof": "OpenSpec spec/change document updated by interleaved main merges (#602 archive specs, #528/#545 docs, keel-sg-component-migration docs) or this change's own docs; docs only; `openspec validate --strict keel-ai-elements-adoption` PASS + check-citations 1508.",
       "registrant": "falls1",
       "date": "2026-12-25"
     },
     {
       "file": "openspec/changes/keel-sg-component-migration/tasks.md",
       "type": "type 1",
-      "proof": "OpenSpec spec/change document updated by interleaved main merges (#602 archive specs, #528/#545 docs); docs only; openspec validate PASS.",
+      "proof": "OpenSpec spec/change document updated by interleaved main merges (#602 archive specs, #528/#545 docs, keel-sg-component-migration docs) or this change's own docs; docs only; `openspec validate --strict keel-ai-elements-adoption` PASS + check-citations 1508.",
       "registrant": "falls1",
       "date": "2026-12-25"
     },
     {
       "file": "openspec/specs/app-shell/spec.md",
       "type": "type 1",
-      "proof": "OpenSpec spec/change document updated by interleaved main merges (#602 archive specs, #528/#545 docs); docs only; openspec validate PASS.",
+      "proof": "OpenSpec spec/change document updated by interleaved main merges (#602 archive specs, #528/#545 docs, keel-sg-component-migration docs) or this change's own docs; docs only; `openspec validate --strict keel-ai-elements-adoption` PASS + check-citations 1508.",
       "registrant": "falls1",
       "date": "2026-12-25"
     },
     {
       "file": "openspec/specs/client-shell/spec.md",
       "type": "type 1",
-      "proof": "OpenSpec spec/change document updated by interleaved main merges (#602 archive specs, #528/#545 docs); docs only; openspec validate PASS.",
+      "proof": "OpenSpec spec/change document updated by interleaved main merges (#602 archive specs, #528/#545 docs, keel-sg-component-migration docs) or this change's own docs; docs only; `openspec validate --strict keel-ai-elements-adoption` PASS + check-citations 1508.",
       "registrant": "falls1",
       "date": "2026-12-25"
     },
     {
       "file": "scripts/board-phase2-gates.sh",
       "type": "type 1",
-      "proof": "Developer tooling / baseline / manifest (interleaved main merges #629/#633 or slice B); gates pass; renders no product UI.",
+      "proof": "Developer tooling / baseline / manifest (interleaved main merges #629/#633/#637 or slice B): scripts/board-phase2-gates.sh & scripts/package-web.sh (0.2.131 pin text, #637), scripts/kit-disposition.mjs (#629); gates `node scripts/kit-disposition.mjs --web web` + preview-boundary/lint pass; renders no product UI.",
       "registrant": "falls1",
       "date": "2026-12-25"
     },
     {
       "file": "scripts/kit-disposition.mjs",
       "type": "type 1",
-      "proof": "Developer tooling / baseline / manifest (interleaved main merges #629/#633 or slice B); gates pass; renders no product UI.",
+      "proof": "Developer tooling / baseline / manifest (interleaved main merges #629/#633/#637 or slice B): scripts/board-phase2-gates.sh & scripts/package-web.sh (0.2.131 pin text, #637), scripts/kit-disposition.mjs (#629); gates `node scripts/kit-disposition.mjs --web web` + preview-boundary/lint pass; renders no product UI.",
       "registrant": "falls1",
       "date": "2026-12-25"
     },
     {
       "file": "scripts/package-web.sh",
       "type": "type 1",
-      "proof": "Developer tooling / baseline / manifest (interleaved main merges #629/#633 or slice B); gates pass; renders no product UI.",
+      "proof": "Developer tooling / baseline / manifest (interleaved main merges #629/#633/#637 or slice B): scripts/board-phase2-gates.sh & scripts/package-web.sh (0.2.131 pin text, #637), scripts/kit-disposition.mjs (#629); gates `node scripts/kit-disposition.mjs --web web` + preview-boundary/lint pass; renders no product UI.",
       "registrant": "falls1",
       "date": "2026-12-25"
     },
@@ -15640,21 +15639,21 @@
     {
       "file": "web/App.tui.test.tsx",
       "type": "type 1",
-      "proof": "Slice B test/harness only: pinned by the TUI/web suites (full TUI suite 1603 tests: 1584 passed, 0 failed, 19 skipped; web-extras 60/60; kit 75/75); no product pixel surface.",
+      "proof": "Slice B test/harness only: pinned by the TUI/web suites (D.2 gate transcript at the fixed head: full TUI suite, web-extras, kit); no product pixel surface.",
       "registrant": "falls1",
       "date": "2026-12-25"
     },
     {
       "file": "web/README.md",
       "type": "type 1",
-      "proof": "Documentation/notice file from interleaved main merges or release notes; no runtime surface.",
+      "proof": "Documentation update from #637 (wasm-bindgen-cli 0.2.131 pin text) + #628 floatingCanvas notes; no runtime surface.",
       "registrant": "falls1",
       "date": "2026-12-25"
     },
     {
       "file": "web/kit/ComponentsPreview.tsx",
       "type": "type 3",
-      "proof": "Interleaved main merges from other changes (#629 sg-v2.4.2 pin comment/harness bumps; #628 floatingCanvas on KitGallery/ComponentsPreview); not #604 product surface; covered by the kit suite (75/75, D.2) and the #628/#629 evidence; every 'after' product capture renders the pinned kit.",
+      "proof": "Interleaved main merges from other changes (#629 sg-v2.4.2 pin comment/harness bumps; #628 floatingCanvas on KitGallery/ComponentsPreview); not #604 product surface; covered by the kit suite 75/75 (`nsh test` in web/kit, D.2 gate test-kit), the kit tests listed here, and #628/#629 evidence; every 'after' product capture renders the pinned kit.",
       "registrant": "falls1",
       "date": "2026-12-25"
     },
@@ -15675,14 +15674,14 @@
     {
       "file": "web/kit/KitGallery.tsx",
       "type": "type 3",
-      "proof": "Interleaved main merges from other changes (#629 sg-v2.4.2 pin comment/harness bumps; #628 floatingCanvas on KitGallery/ComponentsPreview); not #604 product surface; covered by the kit suite (75/75, D.2) and the #628/#629 evidence; every 'after' product capture renders the pinned kit.",
+      "proof": "Interleaved main merges from other changes (#629 sg-v2.4.2 pin comment/harness bumps; #628 floatingCanvas on KitGallery/ComponentsPreview); not #604 product surface; covered by the kit suite 75/75 (`nsh test` in web/kit, D.2 gate test-kit), the kit tests listed here, and #628/#629 evidence; every 'after' product capture renders the pinned kit.",
       "registrant": "falls1",
       "date": "2026-12-25"
     },
     {
       "file": "web/scripts/motion-batch1-evidence.mjs",
       "type": "type 1",
-      "proof": "Documentation / evidence tooling from interleaved main merges (#637 docs/WEBUI.md pin text, web/scripts/motion-batch1-evidence.mjs); no runtime product surface.",
+      "proof": "Documentation / evidence tooling from interleaved main merges (#637 docs/WEBUI.md pin text, web/scripts/motion-batch1-evidence.mjs); no runtime product surface; openspec validate + site check-citations gates.",
       "registrant": "falls1",
       "date": "2026-12-25"
     },
@@ -15696,7 +15695,7 @@
     {
       "file": "web/src/data/board.ts",
       "type": "type 3",
-      "proof": "Interleaved main merge from #550 board work (#630 B2 + #636 B3, between baseline and the rebased base 1da22c15e); not a #604 surface; covered by #550's own tests/evidence (board suites, embed board-view smoke TUIs) and main CI.",
+      "proof": "Interleaved main merge from #550 board work (#630 B2 + #636 B3, between baseline and the rebased base 1da22c15e); not a #604 surface; covered by #550's own tests (board.web.test.tsx via test-web-extras gate, board.embed.web/smoke, board.tui.test.tsx) and main CI.",
       "registrant": "falls1",
       "date": "2026-12-25"
     },
@@ -15724,42 +15723,42 @@
     {
       "file": "web/src/embed/board-view.tsx",
       "type": "type 3",
-      "proof": "Interleaved main merge from #550 board work (#630 B2 + #636 B3, between baseline and the rebased base 1da22c15e); not a #604 surface; covered by #550's own tests/evidence (board suites, embed board-view smoke TUIs) and main CI.",
+      "proof": "Interleaved main merge from #550 board work (#630 B2 + #636 B3, between baseline and the rebased base 1da22c15e); not a #604 surface; covered by #550's own tests (board.web.test.tsx via test-web-extras gate, board.embed.web/smoke, board.tui.test.tsx) and main CI.",
       "registrant": "falls1",
       "date": "2026-12-25"
     },
     {
       "file": "web/src/screens/approval-conversation.harness.tsx",
       "type": "type 1",
-      "proof": "Slice C test/harness only: pinned by the TUI/web suites (full TUI suite 1603 tests: 1584 passed, 0 failed, 19 skipped; web-extras 60/60; kit 75/75); no product pixel surface.",
+      "proof": "Slice C test/harness only: pinned by the TUI/web suites (D.2 gate transcript at the fixed head: full TUI suite, web-extras, kit); no product pixel surface.",
       "registrant": "falls1",
       "date": "2026-12-25"
     },
     {
       "file": "web/src/screens/approval-model-ai-elements.tui.test.tsx",
       "type": "type 1",
-      "proof": "Slice C test/harness only: pinned by the TUI/web suites (full TUI suite 1603 tests: 1584 passed, 0 failed, 19 skipped; web-extras 60/60; kit 75/75); no product pixel surface.",
+      "proof": "Slice C test/harness only: pinned by the TUI/web suites (D.2 gate transcript at the fixed head: full TUI suite, web-extras, kit); no product pixel surface.",
       "registrant": "falls1",
       "date": "2026-12-25"
     },
     {
       "file": "web/src/screens/attachment-row.harness.tsx",
       "type": "type 1",
-      "proof": "Slice B test/harness only: pinned by the TUI/web suites (full TUI suite 1603 tests: 1584 passed, 0 failed, 19 skipped; web-extras 60/60; kit 75/75); no product pixel surface.",
+      "proof": "Slice B test/harness only: pinned by the TUI/web suites (D.2 gate transcript at the fixed head: full TUI suite, web-extras, kit); no product pixel surface.",
       "registrant": "falls1",
       "date": "2026-12-25"
     },
     {
       "file": "web/src/screens/attachment-row.tui.test.tsx",
       "type": "type 1",
-      "proof": "Slice B test/harness only: pinned by the TUI/web suites (full TUI suite 1603 tests: 1584 passed, 0 failed, 19 skipped; web-extras 60/60; kit 75/75); no product pixel surface.",
+      "proof": "Slice B test/harness only: pinned by the TUI/web suites (D.2 gate transcript at the fixed head: full TUI suite, web-extras, kit); no product pixel surface.",
       "registrant": "falls1",
       "date": "2026-12-25"
     },
     {
       "file": "web/src/screens/board/automation.tsx",
       "type": "type 3",
-      "proof": "Interleaved main merge from #550 board work (#630 B2 + #636 B3, between baseline and the rebased base 1da22c15e); not a #604 surface; covered by #550's own tests/evidence (board suites, embed board-view smoke TUIs) and main CI.",
+      "proof": "Interleaved main merge from #550 board work (#630 B2 + #636 B3, between baseline and the rebased base 1da22c15e); not a #604 surface; covered by #550's own tests (board.web.test.tsx via test-web-extras gate, board.embed.web/smoke, board.tui.test.tsx) and main CI.",
       "registrant": "falls1",
       "date": "2026-12-25"
     },
@@ -15787,7 +15786,7 @@
     {
       "file": "web/src/screens/board/queue.tsx",
       "type": "type 3",
-      "proof": "Interleaved main merge from #550 board work (#630 B2 + #636 B3, between baseline and the rebased base 1da22c15e); not a #604 surface; covered by #550's own tests/evidence (board suites, embed board-view smoke TUIs) and main CI.",
+      "proof": "Interleaved main merge from #550 board work (#630 B2 + #636 B3, between baseline and the rebased base 1da22c15e); not a #604 surface; covered by #550's own tests (board.web.test.tsx via test-web-extras gate, board.embed.web/smoke, board.tui.test.tsx) and main CI.",
       "registrant": "falls1",
       "date": "2026-12-25"
     },
@@ -15801,91 +15800,91 @@
     {
       "file": "web/src/screens/board/state.ts",
       "type": "type 3",
-      "proof": "Interleaved main merge from #550 board work (#630 B2 + #636 B3, between baseline and the rebased base 1da22c15e); not a #604 surface; covered by #550's own tests/evidence (board suites, embed board-view smoke TUIs) and main CI.",
+      "proof": "Interleaved main merge from #550 board work (#630 B2 + #636 B3, between baseline and the rebased base 1da22c15e); not a #604 surface; covered by #550's own tests (board.web.test.tsx via test-web-extras gate, board.embed.web/smoke, board.tui.test.tsx) and main CI.",
       "registrant": "falls1",
       "date": "2026-12-25"
     },
     {
       "file": "web/src/screens/board/surface.tsx",
       "type": "type 3",
-      "proof": "Interleaved main merge from #550 board work (#630 B2 + #636 B3, between baseline and the rebased base 1da22c15e); not a #604 surface; covered by #550's own tests/evidence (board suites, embed board-view smoke TUIs) and main CI.",
+      "proof": "Interleaved main merge from #550 board work (#630 B2 + #636 B3, between baseline and the rebased base 1da22c15e); not a #604 surface; covered by #550's own tests (board.web.test.tsx via test-web-extras gate, board.embed.web/smoke, board.tui.test.tsx) and main CI.",
       "registrant": "falls1",
       "date": "2026-12-25"
     },
     {
       "file": "web/src/screens/board/sync.tsx",
       "type": "type 3",
-      "proof": "Interleaved main merge from #550 board work (#630 B2 + #636 B3, between baseline and the rebased base 1da22c15e); not a #604 surface; covered by #550's own tests/evidence (board suites, embed board-view smoke TUIs) and main CI.",
+      "proof": "Interleaved main merge from #550 board work (#630 B2 + #636 B3, between baseline and the rebased base 1da22c15e); not a #604 surface; covered by #550's own tests (board.web.test.tsx via test-web-extras gate, board.embed.web/smoke, board.tui.test.tsx) and main CI.",
       "registrant": "falls1",
       "date": "2026-12-25"
     },
     {
       "file": "web/src/screens/board/task.tsx",
       "type": "type 3",
-      "proof": "Interleaved main merge from #550 board work (#630 B2 + #636 B3, between baseline and the rebased base 1da22c15e); not a #604 surface; covered by #550's own tests/evidence (board suites, embed board-view smoke TUIs) and main CI.",
+      "proof": "Interleaved main merge from #550 board work (#630 B2 + #636 B3, between baseline and the rebased base 1da22c15e); not a #604 surface; covered by #550's own tests (board.web.test.tsx via test-web-extras gate, board.embed.web/smoke, board.tui.test.tsx) and main CI.",
       "registrant": "falls1",
       "date": "2026-12-25"
     },
     {
       "file": "web/src/screens/composer-ai-elements.tui.test.tsx",
       "type": "type 1",
-      "proof": "Slice B test/harness only: pinned by the TUI/web suites (full TUI suite 1603 tests: 1584 passed, 0 failed, 19 skipped; web-extras 60/60; kit 75/75); no product pixel surface.",
+      "proof": "Slice B test/harness only: pinned by the TUI/web suites (D.2 gate transcript at the fixed head: full TUI suite, web-extras, kit); no product pixel surface.",
       "registrant": "falls1",
       "date": "2026-12-25"
     },
     {
       "file": "web/src/screens/composer-attachments.harness.tsx",
       "type": "type 1",
-      "proof": "Slice B test/harness only: pinned by the TUI/web suites (full TUI suite 1603 tests: 1584 passed, 0 failed, 19 skipped; web-extras 60/60; kit 75/75); no product pixel surface.",
+      "proof": "Slice B test/harness only: pinned by the TUI/web suites (D.2 gate transcript at the fixed head: full TUI suite, web-extras, kit); no product pixel surface.",
       "registrant": "falls1",
       "date": "2026-12-25"
     },
     {
       "file": "web/src/screens/composer-attachments.tui.test.tsx",
       "type": "type 1",
-      "proof": "Slice B test/harness only: pinned by the TUI/web suites (full TUI suite 1603 tests: 1584 passed, 0 failed, 19 skipped; web-extras 60/60; kit 75/75); no product pixel surface.",
+      "proof": "Slice B test/harness only: pinned by the TUI/web suites (D.2 gate transcript at the fixed head: full TUI suite, web-extras, kit); no product pixel surface.",
       "registrant": "falls1",
       "date": "2026-12-25"
     },
     {
       "file": "web/src/screens/composer-queue-preview.tui.test.tsx",
       "type": "type 1",
-      "proof": "Slice B test/harness only: pinned by the TUI/web suites (full TUI suite 1603 tests: 1584 passed, 0 failed, 19 skipped; web-extras 60/60; kit 75/75); no product pixel surface.",
+      "proof": "Slice B test/harness only: pinned by the TUI/web suites (D.2 gate transcript at the fixed head: full TUI suite, web-extras, kit); no product pixel surface.",
       "registrant": "falls1",
       "date": "2026-12-25"
     },
     {
       "file": "web/src/screens/conversation-i18n.tui.test.tsx",
       "type": "type 1",
-      "proof": "Slice A test/harness only: pinned by the TUI/web suites (full TUI suite 1603 tests: 1584 passed, 0 failed, 19 skipped; web-extras 60/60; kit 75/75); no product pixel surface.",
+      "proof": "Slice A test/harness only: pinned by the TUI/web suites (D.2 gate transcript at the fixed head: full TUI suite, web-extras, kit); no product pixel surface.",
       "registrant": "falls1",
       "date": "2026-12-25"
     },
     {
       "file": "web/src/screens/conversation-welcome.harness.tsx",
       "type": "type 1",
-      "proof": "Slice B test/harness only: pinned by the TUI/web suites (full TUI suite 1603 tests: 1584 passed, 0 failed, 19 skipped; web-extras 60/60; kit 75/75); no product pixel surface.",
+      "proof": "Slice B test/harness only: pinned by the TUI/web suites (D.2 gate transcript at the fixed head: full TUI suite, web-extras, kit); no product pixel surface.",
       "registrant": "falls1",
       "date": "2026-12-25"
     },
     {
       "file": "web/src/screens/conversation-welcome.layout.test.tsx",
       "type": "type 1",
-      "proof": "Slice B test/harness only: pinned by the TUI/web suites (full TUI suite 1603 tests: 1584 passed, 0 failed, 19 skipped; web-extras 60/60; kit 75/75); no product pixel surface.",
+      "proof": "Slice B test/harness only: pinned by the TUI/web suites (D.2 gate transcript at the fixed head: full TUI suite, web-extras, kit); no product pixel surface.",
       "registrant": "falls1",
       "date": "2026-12-25"
     },
     {
       "file": "web/src/screens/conversation.web.test.tsx",
       "type": "type 1",
-      "proof": "Slice B test/harness only: pinned by the TUI/web suites (full TUI suite 1603 tests: 1584 passed, 0 failed, 19 skipped; web-extras 60/60; kit 75/75); no product pixel surface.",
+      "proof": "Slice B test/harness only: pinned by the TUI/web suites (D.2 gate transcript at the fixed head: full TUI suite, web-extras, kit); no product pixel surface.",
       "registrant": "falls1",
       "date": "2026-12-25"
     },
     {
       "file": "web/src/screens/message-markdown.test.tsx",
       "type": "type 1",
-      "proof": "Slice A test/harness only: pinned by the TUI/web suites (full TUI suite 1603 tests: 1584 passed, 0 failed, 19 skipped; web-extras 60/60; kit 75/75); no product pixel surface.",
+      "proof": "Slice A test/harness only: pinned by the TUI/web suites (D.2 gate transcript at the fixed head: full TUI suite, web-extras, kit); no product pixel surface.",
       "registrant": "falls1",
       "date": "2026-12-25"
     },
@@ -15906,7 +15905,7 @@
     {
       "file": "web/src/screens/transcript-ai-elements.tui.test.tsx",
       "type": "type 1",
-      "proof": "Slice A test/harness only: pinned by the TUI/web suites (full TUI suite 1603 tests: 1584 passed, 0 failed, 19 skipped; web-extras 60/60; kit 75/75); no product pixel surface.",
+      "proof": "Slice A test/harness only: pinned by the TUI/web suites (D.2 gate transcript at the fixed head: full TUI suite, web-extras, kit); no product pixel surface.",
       "registrant": "falls1",
       "date": "2026-12-25"
     },
@@ -15920,35 +15919,35 @@
     {
       "file": "web/src/ui/kit/components/breadcrumb.tsx",
       "type": "type 3",
-      "proof": "Interleaved main merges from other changes (#629 sg-v2.4.2 pin comment/harness bumps; #628 floatingCanvas on KitGallery/ComponentsPreview); not #604 product surface; covered by the kit suite (75/75, D.2) and the #628/#629 evidence; every 'after' product capture renders the pinned kit.",
+      "proof": "Interleaved main merges from other changes (#629 sg-v2.4.2 pin comment/harness bumps; #628 floatingCanvas on KitGallery/ComponentsPreview); not #604 product surface; covered by the kit suite 75/75 (`nsh test` in web/kit, D.2 gate test-kit), the kit tests listed here, and #628/#629 evidence; every 'after' product capture renders the pinned kit.",
       "registrant": "falls1",
       "date": "2026-12-25"
     },
     {
       "file": "web/src/ui/kit/components/collapsible.tsx",
       "type": "type 3",
-      "proof": "Interleaved main merges from other changes (#629 sg-v2.4.2 pin comment/harness bumps; #628 floatingCanvas on KitGallery/ComponentsPreview); not #604 product surface; covered by the kit suite (75/75, D.2) and the #628/#629 evidence; every 'after' product capture renders the pinned kit.",
+      "proof": "Interleaved main merges from other changes (#629 sg-v2.4.2 pin comment/harness bumps; #628 floatingCanvas on KitGallery/ComponentsPreview); not #604 product surface; covered by the kit suite 75/75 (`nsh test` in web/kit, D.2 gate test-kit), the kit tests listed here, and #628/#629 evidence; every 'after' product capture renders the pinned kit.",
       "registrant": "falls1",
       "date": "2026-12-25"
     },
     {
       "file": "web/src/ui/kit/components/command.tsx",
       "type": "type 3",
-      "proof": "Interleaved main merges from other changes (#629 sg-v2.4.2 pin comment/harness bumps; #628 floatingCanvas on KitGallery/ComponentsPreview); not #604 product surface; covered by the kit suite (75/75, D.2) and the #628/#629 evidence; every 'after' product capture renders the pinned kit.",
+      "proof": "Interleaved main merges from other changes (#629 sg-v2.4.2 pin comment/harness bumps; #628 floatingCanvas on KitGallery/ComponentsPreview); not #604 product surface; covered by the kit suite 75/75 (`nsh test` in web/kit, D.2 gate test-kit), the kit tests listed here, and #628/#629 evidence; every 'after' product capture renders the pinned kit.",
       "registrant": "falls1",
       "date": "2026-12-25"
     },
     {
       "file": "web/src/ui/kit/components/harness-overlay.tsx",
       "type": "type 3",
-      "proof": "Interleaved main merges from other changes (#629 sg-v2.4.2 pin comment/harness bumps; #628 floatingCanvas on KitGallery/ComponentsPreview); not #604 product surface; covered by the kit suite (75/75, D.2) and the #628/#629 evidence; every 'after' product capture renders the pinned kit.",
+      "proof": "Interleaved main merges from other changes (#629 sg-v2.4.2 pin comment/harness bumps; #628 floatingCanvas on KitGallery/ComponentsPreview); not #604 product surface; covered by the kit suite 75/75 (`nsh test` in web/kit, D.2 gate test-kit), the kit tests listed here, and #628/#629 evidence; every 'after' product capture renders the pinned kit.",
       "registrant": "falls1",
       "date": "2026-12-25"
     },
     {
       "file": "web/src/ui/kit/components/harness-s3-b0-prereq.tsx",
       "type": "type 3",
-      "proof": "Interleaved main merges from other changes (#629 sg-v2.4.2 pin comment/harness bumps; #628 floatingCanvas on KitGallery/ComponentsPreview); not #604 product surface; covered by the kit suite (75/75, D.2) and the #628/#629 evidence; every 'after' product capture renders the pinned kit.",
+      "proof": "Interleaved main merges from other changes (#629 sg-v2.4.2 pin comment/harness bumps; #628 floatingCanvas on KitGallery/ComponentsPreview); not #604 product surface; covered by the kit suite 75/75 (`nsh test` in web/kit, D.2 gate test-kit), the kit tests listed here, and #628/#629 evidence; every 'after' product capture renders the pinned kit.",
       "registrant": "falls1",
       "date": "2026-12-25"
     },
@@ -15969,35 +15968,35 @@
     {
       "file": "web/src/ui/kit/components/scroll-area.tsx",
       "type": "type 3",
-      "proof": "Interleaved main merges from other changes (#629 sg-v2.4.2 pin comment/harness bumps; #628 floatingCanvas on KitGallery/ComponentsPreview); not #604 product surface; covered by the kit suite (75/75, D.2) and the #628/#629 evidence; every 'after' product capture renders the pinned kit.",
+      "proof": "Interleaved main merges from other changes (#629 sg-v2.4.2 pin comment/harness bumps; #628 floatingCanvas on KitGallery/ComponentsPreview); not #604 product surface; covered by the kit suite 75/75 (`nsh test` in web/kit, D.2 gate test-kit), the kit tests listed here, and #628/#629 evidence; every 'after' product capture renders the pinned kit.",
       "registrant": "falls1",
       "date": "2026-12-25"
     },
     {
       "file": "web/src/ui/kit/components/segmented.tsx",
       "type": "type 3",
-      "proof": "Interleaved main merges from other changes (#629 sg-v2.4.2 pin comment/harness bumps; #628 floatingCanvas on KitGallery/ComponentsPreview); not #604 product surface; covered by the kit suite (75/75, D.2) and the #628/#629 evidence; every 'after' product capture renders the pinned kit.",
+      "proof": "Interleaved main merges from other changes (#629 sg-v2.4.2 pin comment/harness bumps; #628 floatingCanvas on KitGallery/ComponentsPreview); not #604 product surface; covered by the kit suite 75/75 (`nsh test` in web/kit, D.2 gate test-kit), the kit tests listed here, and #628/#629 evidence; every 'after' product capture renders the pinned kit.",
       "registrant": "falls1",
       "date": "2026-12-25"
     },
     {
       "file": "web/src/ui/kit/components/select.tsx",
       "type": "type 3",
-      "proof": "Interleaved main merges from other changes (#629 sg-v2.4.2 pin comment/harness bumps; #628 floatingCanvas on KitGallery/ComponentsPreview); not #604 product surface; covered by the kit suite (75/75, D.2) and the #628/#629 evidence; every 'after' product capture renders the pinned kit.",
+      "proof": "Interleaved main merges from other changes (#629 sg-v2.4.2 pin comment/harness bumps; #628 floatingCanvas on KitGallery/ComponentsPreview); not #604 product surface; covered by the kit suite 75/75 (`nsh test` in web/kit, D.2 gate test-kit), the kit tests listed here, and #628/#629 evidence; every 'after' product capture renders the pinned kit.",
       "registrant": "falls1",
       "date": "2026-12-25"
     },
     {
       "file": "web/src/ui/kit/components/tabs.tsx",
       "type": "type 3",
-      "proof": "Interleaved main merges from other changes (#629 sg-v2.4.2 pin comment/harness bumps; #628 floatingCanvas on KitGallery/ComponentsPreview); not #604 product surface; covered by the kit suite (75/75, D.2) and the #628/#629 evidence; every 'after' product capture renders the pinned kit.",
+      "proof": "Interleaved main merges from other changes (#629 sg-v2.4.2 pin comment/harness bumps; #628 floatingCanvas on KitGallery/ComponentsPreview); not #604 product surface; covered by the kit suite 75/75 (`nsh test` in web/kit, D.2 gate test-kit), the kit tests listed here, and #628/#629 evidence; every 'after' product capture renders the pinned kit.",
       "registrant": "falls1",
       "date": "2026-12-25"
     },
     {
       "file": "web/src/ui/kit/test/s3-b0-form-contract.ts",
       "type": "type 3",
-      "proof": "Interleaved main merges from other changes (#629 sg-v2.4.2 pin comment/harness bumps; #628 floatingCanvas on KitGallery/ComponentsPreview); not #604 product surface; covered by the kit suite (75/75, D.2) and the #628/#629 evidence; every 'after' product capture renders the pinned kit.",
+      "proof": "Interleaved main merges from other changes (#629 sg-v2.4.2 pin comment/harness bumps; #628 floatingCanvas on KitGallery/ComponentsPreview); not #604 product surface; covered by the kit suite 75/75 (`nsh test` in web/kit, D.2 gate test-kit), the kit tests listed here, and #628/#629 evidence; every 'after' product capture renders the pinned kit.",
       "registrant": "falls1",
       "date": "2026-12-25"
     },
@@ -16038,12 +16037,12 @@
     {
       "name": "harness capture run (before): nsh test --target web passed",
       "pass": true,
-      "detail": "{\"passed\":true,\"summary\":\"✓ 42 tests: 42 passed, 0 failed (42.7s)\",\"tests\":42,\"passedCount\":42,\"failed\":0,\"harnessPatched\":true,\"packageRole\":\"pre-Slice-A 6c65066028\"}"
+      "detail": "{\"passed\":true,\"summary\":\"✓ 42 tests: 42 passed, 0 failed (42.2s)\",\"tests\":42,\"passedCount\":42,\"failed\":0,\"harnessPatched\":true,\"packageRole\":\"pre-Slice-A 6c65066028\"}"
     },
     {
       "name": "harness capture run (after): nsh test --target web passed",
       "pass": true,
-      "detail": "{\"passed\":true,\"summary\":\"✓ 42 tests: 42 passed, 0 failed (1m 15s)\",\"tests\":42,\"passedCount\":42,\"failed\":0,\"harnessPatched\":false,\"packageRole\":\"final code 798d543dae (harness run captured at 5349c3983a)\"}"
+      "detail": "{\"passed\":true,\"summary\":\"✓ 42 tests: 42 passed, 0 failed (1m 14s)\",\"tests\":42,\"passedCount\":42,\"failed\":0,\"harnessPatched\":false,\"packageRole\":\"final code dd34ff33ae\"}"
     },
     {
       "name": "audit capture run: nsh test --target web passed with 0 failed",
@@ -16208,7 +16207,7 @@
     {
       "name": "before/after pixel pair differs (chat-tools-folded 1280 dark zh)",
       "pass": true,
-      "detail": "97af346476 vs a291f4469b"
+      "detail": "97af346476 vs 16118f3b3c"
     },
     {
       "name": "after: tool group trigger is sg Trace testID + role=button",
@@ -16238,7 +16237,7 @@
     {
       "name": "before/after tool-open pixel pair differs",
       "pass": true,
-      "detail": "a36645f543 vs 2bd130818a"
+      "detail": "a36645f543 vs 2f599acc0e"
     },
     {
       "name": "reasoning open: press flips sg Reasoning expanded false->true and reveals the body",
@@ -16258,7 +16257,7 @@
     {
       "name": "reasoning open: before/after pixel pair differs",
       "pass": true,
-      "detail": "625c1c635c vs 54863adec6"
+      "detail": "625c1c635c vs 287d5dd217"
     },
     {
       "name": "group open + family folded: group expanded=true, family expanded=false, no tool rows",
@@ -16268,22 +16267,22 @@
     {
       "name": "group open + family folded: before/after pixel pair differs",
       "pass": true,
-      "detail": "a5c570cc30 vs 5eb3035ec9"
+      "detail": "a5c570cc30 vs 275f07e35a"
     },
     {
       "name": "chat-weekly: before/after pixel pair differs",
       "pass": true,
-      "detail": "ef8ee95ca3 vs 47d9fa4c3d"
+      "detail": "ef8ee95ca3 vs 91d49894d2"
     },
     {
       "name": "chat-approval: before/after pixel pair differs",
       "pass": true,
-      "detail": "2e5364b219 vs 16c50fed7a"
+      "detail": "2e5364b219 vs cd8f0ad2c8"
     },
     {
       "name": "chat-failed: before/after pixel pair differs",
       "pass": true,
-      "detail": "5222da364b vs cb0d688b57"
+      "detail": "5222da364b vs c489c54391"
     },
     {
       "name": "chat-weekly: sg Reasoning + run summary + action line timestamp",
@@ -16333,7 +16332,7 @@
     {
       "name": "streaming: before/after pixel pair differs",
       "pass": true,
-      "detail": "3747fa76f0 vs 6ac2ec21c4"
+      "detail": "3747fa76f0 vs da0a4b8c7b"
     },
     {
       "name": "settled after streaming: indicator gone, answer + run summary + footer shown",
@@ -16348,12 +16347,12 @@
     {
       "name": "tool running/done: before/after pixel pair differs",
       "pass": true,
-      "detail": "19505a24ef vs 1a963e47fa"
+      "detail": "19505a24ef vs 3c9802216b"
     },
     {
       "name": "chat-mcp-child: before/after pixel pair differs",
       "pass": true,
-      "detail": "688c03a5eb vs 35075747cd"
+      "detail": "20fd326c0c vs b0c039c269"
     },
     {
       "name": "MCP child: tool open reveals the MCP app slot with text fallback",
@@ -16363,7 +16362,7 @@
     {
       "name": "chat-plugin-child: before/after pixel pair differs",
       "pass": true,
-      "detail": "ff4d17bfe2 vs 43783fb7b8"
+      "detail": "ff4d17bfe2 vs 8b63002d50"
     },
     {
       "name": "plugin child: plugin-rendered tool visible without a second press (group defaultOpen)",
@@ -16388,12 +16387,12 @@
     {
       "name": "composer-queue: before/after pixel pair differs (1280 dark zh)",
       "pass": true,
-      "detail": "2467cdec44 vs 11b71d1435"
+      "detail": "1fb6456e64 vs 797e41c330"
     },
     {
       "name": "attachment-ready: before/after pixel pair differs (1280 dark zh)",
       "pass": true,
-      "detail": "c5fa42f328 vs 8653576eff"
+      "detail": "c5fa42f328 vs a8fca2e919"
     },
     {
       "name": "composer-chips: before/after pixel pair differs (1280 dark zh)",
@@ -16423,7 +16422,7 @@
     {
       "name": "welcome-prefill: before/after pixel pair differs",
       "pass": true,
-      "detail": "6d3dea08fe vs bbfbf85056"
+      "detail": "ee24b07871 vs bbfbf85056"
     },
     {
       "name": "after welcome: sg ComposerFooter + ComposerFooterEnd present; before has neither",
@@ -16488,7 +16487,7 @@
     {
       "name": "attachment-ready: before/after pixel pair differs",
       "pass": true,
-      "detail": "c5fa42f328 vs 8653576eff"
+      "detail": "c5fa42f328 vs a8fca2e919"
     },
     {
       "name": "after zh vs en welcome 1280 dark: chrome differs (lang + pixels)",
@@ -16603,7 +16602,7 @@
     {
       "name": "after chat-tools-open zh vs en 1280 dark: pixel pair differs",
       "pass": true,
-      "detail": "2bd130818a vs 7029e8cbaa"
+      "detail": "2f599acc0e vs b08641a242"
     },
     {
       "name": "after zh vs en chat-tools-open 768 dark: tool chrome differs (Done/Failed/Arguments/Result vs 完成/失败/参数/结果)",
@@ -16613,7 +16612,7 @@
     {
       "name": "after chat-tools-open zh vs en 768 dark: pixel pair differs",
       "pass": true,
-      "detail": "0212628bca vs 1d4a5c8f18"
+      "detail": "4732e64d66 vs 12ab537f30"
     },
     {
       "name": "after zh vs en chat-tools-open 1280 light: tool chrome differs (Done/Failed/Arguments/Result vs 完成/失败/参数/结果)",
@@ -16623,7 +16622,7 @@
     {
       "name": "after chat-tools-open zh vs en 1280 light: pixel pair differs",
       "pass": true,
-      "detail": "7fefb2b6b3 vs 753513b5ce"
+      "detail": "78cad5e042 vs 471b3f78d3"
     },
     {
       "name": "after zh vs en chat-tools-open 768 light: tool chrome differs (Done/Failed/Arguments/Result vs 完成/失败/参数/结果)",
@@ -16633,7 +16632,7 @@
     {
       "name": "after chat-tools-open zh vs en 768 light: pixel pair differs",
       "pass": true,
-      "detail": "afbc224459 vs 0b7712d382"
+      "detail": "fb6f639553 vs 3965bdf3ae"
     },
     {
       "name": "after product matrix: light != dark in luminance and pixels for every screen/viewport",
@@ -16694,6 +16693,226 @@
       "name": "stress 390: no horizontal overflow",
       "pass": true,
       "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "after product matrix 1440: assistant content stays inside its column and text leaves stay inside the card inset edge (16 px)",
+      "pass": true,
+      "detail": "22 captures clean"
+    },
+    {
+      "name": "after product matrix 1280: assistant content stays inside its column and text leaves stay inside the card inset edge (16 px)",
+      "pass": true,
+      "detail": "50 captures clean"
+    },
+    {
+      "name": "after product matrix 1024: assistant content stays inside its column and text leaves stay inside the card inset edge (16 px)",
+      "pass": true,
+      "detail": "22 captures clean"
+    },
+    {
+      "name": "after product matrix 768: assistant content stays inside its column and text leaves stay inside the card inset edge (16 px)",
+      "pass": true,
+      "detail": "50 captures clean"
+    },
+    {
+      "name": "after product matrix 390: assistant content stays inside its column and text leaves stay inside the card inset edge (16 px)",
+      "pass": true,
+      "detail": "22 captures clean"
+    },
+    {
+      "name": "before product matrix 1440: assistant content stays inside its column and text leaves stay inside the card inset edge (16 px)",
+      "pass": true,
+      "detail": "22 captures clean"
+    },
+    {
+      "name": "before product matrix 1280: assistant content stays inside its column and text leaves stay inside the card inset edge (16 px)",
+      "pass": true,
+      "detail": "50 captures clean"
+    },
+    {
+      "name": "before product matrix 1024: assistant content stays inside its column and text leaves stay inside the card inset edge (16 px)",
+      "pass": true,
+      "detail": "22 captures clean"
+    },
+    {
+      "name": "before product matrix 768: assistant content stays inside its column and text leaves stay inside the card inset edge (16 px)",
+      "pass": true,
+      "detail": "50 captures clean"
+    },
+    {
+      "name": "before product matrix 390: assistant content stays inside its column and text leaves stay inside the card inset edge (16 px)",
+      "pass": true,
+      "detail": "22 captures clean"
+    },
+    {
+      "name": "after product matrix en 1280: assistant content and action row stay inside the column / card inset edge",
+      "pass": true,
+      "detail": "8 captures clean"
+    },
+    {
+      "name": "after product matrix en 768: assistant content and action row stay inside the column / card inset edge",
+      "pass": true,
+      "detail": "8 captures clean"
+    },
+    {
+      "name": "768 en light chat-tools-open-en: after action row wraps and on-screen text stays inside the inset edge (after max=738 ≤ 744; before on-screen max=744/744)",
+      "pass": true,
+      "detail": "before=744/744 after=738/744"
+    },
+    {
+      "name": "768 en light chat-tools-open-en: before/after pixel pair differs",
+      "pass": true,
+      "detail": "3744319f9b vs 3965bdf3ae"
+    },
+    {
+      "name": "768 en dark chat-tools-open-en: after action row wraps and on-screen text stays inside the inset edge (after max=738 ≤ 744; before on-screen max=744/744)",
+      "pass": true,
+      "detail": "before=744/744 after=738/744"
+    },
+    {
+      "name": "768 en dark chat-tools-open-en: before/after pixel pair differs",
+      "pass": true,
+      "detail": "263f3d209f vs 12ab537f30"
+    },
+    {
+      "name": "768 light chat-weekly: after transcript text stays inside the card inset edge and wraps (before max=744, after max=743, limit=744)",
+      "pass": true,
+      "detail": "before=744/744 after=743/744"
+    },
+    {
+      "name": "768 light chat-weekly: before/after pixel pair differs",
+      "pass": true,
+      "detail": "240fbf4147 vs 09eaa53ac6"
+    },
+    {
+      "name": "768 dark chat-weekly: after transcript text stays inside the card inset edge and wraps (before max=744, after max=743, limit=744)",
+      "pass": true,
+      "detail": "before=744/744 after=743/744"
+    },
+    {
+      "name": "768 dark chat-weekly: before/after pixel pair differs",
+      "pass": true,
+      "detail": "3b092096ea vs 02e8604bce"
+    },
+    {
+      "name": "768 light chat-reasoning-open: after transcript text stays inside the card inset edge and wraps (before max=744, after max=743, limit=744)",
+      "pass": true,
+      "detail": "before=744/744 after=743/744"
+    },
+    {
+      "name": "768 light chat-reasoning-open: before/after pixel pair differs",
+      "pass": true,
+      "detail": "ff494fa04b vs 71338e1ca4"
+    },
+    {
+      "name": "768 dark chat-reasoning-open: after transcript text stays inside the card inset edge and wraps (before max=744, after max=743, limit=744)",
+      "pass": true,
+      "detail": "before=744/744 after=743/744"
+    },
+    {
+      "name": "768 dark chat-reasoning-open: before/after pixel pair differs",
+      "pass": true,
+      "detail": "43bc430804 vs c2bb27565a"
+    },
+    {
+      "name": "768 light chat-streaming: after transcript text stays inside the card inset edge and wraps (before max=744, after max=744, limit=744)",
+      "pass": true,
+      "detail": "before=744/744 after=744/744"
+    },
+    {
+      "name": "768 light chat-streaming: before/after pixel pair differs",
+      "pass": true,
+      "detail": "13a35143b2 vs 05c3fffc45"
+    },
+    {
+      "name": "768 dark chat-streaming: after transcript text stays inside the card inset edge and wraps (before max=744, after max=744, limit=744)",
+      "pass": true,
+      "detail": "before=744/744 after=744/744"
+    },
+    {
+      "name": "768 dark chat-streaming: before/after pixel pair differs",
+      "pass": true,
+      "detail": "bca8f996b1 vs 01221580b0"
+    },
+    {
+      "name": "768 light chat-stress-top: after transcript text stays inside the card inset edge and wraps (before max=743, after max=743, limit=744)",
+      "pass": true,
+      "detail": "before=743/744 after=743/744"
+    },
+    {
+      "name": "768 light chat-stress-top: before/after pixel pair differs",
+      "pass": true,
+      "detail": "c35407343c vs b0119e3fdf"
+    },
+    {
+      "name": "768 dark chat-stress-top: after transcript text stays inside the card inset edge and wraps (before max=743, after max=743, limit=744)",
+      "pass": true,
+      "detail": "before=743/744 after=743/744"
+    },
+    {
+      "name": "768 dark chat-stress-top: before/after pixel pair differs",
+      "pass": true,
+      "detail": "ce13c616e4 vs 65533942c6"
+    },
+    {
+      "name": "768 light chat-stress-bottom: after transcript text stays inside the card inset edge and wraps (before max=744, after max=744, limit=744)",
+      "pass": true,
+      "detail": "before=744/744 after=744/744"
+    },
+    {
+      "name": "768 light chat-stress-bottom: before/after pixel pair differs",
+      "pass": true,
+      "detail": "34527a303c vs 46ef471969"
+    },
+    {
+      "name": "768 dark chat-stress-bottom: after transcript text stays inside the card inset edge and wraps (before max=744, after max=744, limit=744)",
+      "pass": true,
+      "detail": "before=744/744 after=744/744"
+    },
+    {
+      "name": "768 dark chat-stress-bottom: before/after pixel pair differs",
+      "pass": true,
+      "detail": "9103c00497 vs 96523449d7"
+    },
+    {
+      "name": "768 light chat-tools-folded: after transcript text stays inside the card inset edge and wraps (before max=743, after max=743, limit=744)",
+      "pass": true,
+      "detail": "before=743/744 after=743/744"
+    },
+    {
+      "name": "768 light chat-tools-folded: before/after pixel pair differs",
+      "pass": true,
+      "detail": "8eaf636d31 vs d3d8aabc88"
+    },
+    {
+      "name": "768 dark chat-tools-folded: after transcript text stays inside the card inset edge and wraps (before max=743, after max=743, limit=744)",
+      "pass": true,
+      "detail": "before=743/744 after=743/744"
+    },
+    {
+      "name": "768 dark chat-tools-folded: before/after pixel pair differs",
+      "pass": true,
+      "detail": "6bf2667b37 vs 1a14d4c277"
+    },
+    {
+      "name": "768 light chat-sent-settled: after transcript text stays inside the card inset edge and wraps (before max=744, after max=744, limit=744)",
+      "pass": true,
+      "detail": "before=744/744 after=744/744"
+    },
+    {
+      "name": "768 light chat-sent-settled: before/after pixel pair differs",
+      "pass": true,
+      "detail": "3fbed39659 vs 1cf5df646a"
+    },
+    {
+      "name": "768 dark chat-sent-settled: after transcript text stays inside the card inset edge and wraps (before max=744, after max=744, limit=744)",
+      "pass": true,
+      "detail": "before=744/744 after=744/744"
+    },
+    {
+      "name": "768 dark chat-sent-settled: before/after pixel pair differs",
+      "pass": true,
+      "detail": "231fb896e3 vs b4dcaab9f4"
     },
     {
       "name": "390 chat-tools-folded: no horizontal overflow",
@@ -16848,12 +17067,12 @@
     {
       "name": "harness (before) md-running-before: captured non-empty",
       "pass": true,
-      "detail": "12798 bytes"
+      "detail": "12783 bytes"
     },
     {
       "name": "harness (before) md-running-streaming: captured non-empty",
       "pass": true,
-      "detail": "44154 bytes"
+      "detail": "44149 bytes"
     },
     {
       "name": "harness (before) md-running-tools: captured non-empty",
@@ -16888,7 +17107,7 @@
     {
       "name": "harness (after) attachment-loading: captured non-empty",
       "pass": true,
-      "detail": "21744 bytes"
+      "detail": "21721 bytes"
     },
     {
       "name": "harness (after) attachment-forbidden: captured non-empty",
@@ -16918,12 +17137,12 @@
     {
       "name": "harness (after) embed-readonly: captured non-empty",
       "pass": true,
-      "detail": "58913 bytes"
+      "detail": "58938 bytes"
     },
     {
       "name": "harness (after) embed-frozen: captured non-empty",
       "pass": true,
-      "detail": "62039 bytes"
+      "detail": "62056 bytes"
     },
     {
       "name": "harness (after) embed-welcome: captured non-empty",
@@ -16948,32 +17167,32 @@
     {
       "name": "harness (after) md-turn: captured non-empty",
       "pass": true,
-      "detail": "39632 bytes"
+      "detail": "39725 bytes"
     },
     {
       "name": "harness (after) md-running-before: captured non-empty",
       "pass": true,
-      "detail": "14455 bytes"
+      "detail": "14454 bytes"
     },
     {
       "name": "harness (after) md-running-streaming: captured non-empty",
       "pass": true,
-      "detail": "43733 bytes"
+      "detail": "43782 bytes"
     },
     {
       "name": "harness (after) md-running-tools: captured non-empty",
       "pass": true,
-      "detail": "22183 bytes"
+      "detail": "22149 bytes"
     },
     {
       "name": "harness (after) md-running-waiting: captured non-empty",
       "pass": true,
-      "detail": "18483 bytes"
+      "detail": "18469 bytes"
     },
     {
       "name": "harness (after) md-running-completed: captured non-empty",
       "pass": true,
-      "detail": "43819 bytes"
+      "detail": "43859 bytes"
     },
     {
       "name": "harness (after) md-running-interrupted: captured non-empty",
@@ -16983,7 +17202,7 @@
     {
       "name": "harness (after) md-running-failed: captured non-empty",
       "pass": true,
-      "detail": "19701 bytes"
+      "detail": "19704 bytes"
     },
     {
       "name": "harness attachment-ready: before/after pixel pair differs (dark)",
@@ -17003,12 +17222,12 @@
     {
       "name": "harness embed-readonly: before/after pixel pair differs (dark)",
       "pass": true,
-      "detail": "35a60cf717 vs 9e4b395d0f"
+      "detail": "35a60cf717 vs 300a02d4b1"
     },
     {
       "name": "harness embed-frozen: before/after pixel pair differs (dark)",
       "pass": true,
-      "detail": "fec32c9abf vs 88a1377be2"
+      "detail": "fec32c9abf vs 485858cbe9"
     },
     {
       "name": "harness embed-welcome: before/after pixel pair differs (dark)",
@@ -17018,7 +17237,7 @@
     {
       "name": "harness freeze-history: before/after pixel pair differs (dark)",
       "pass": true,
-      "detail": "002094c351 vs 6bd332e554"
+      "detail": "002094c351 vs 73846820e1"
     },
     {
       "name": "harness md-reasoning: before/after pixel pair differs (dark)",
@@ -17028,7 +17247,7 @@
     {
       "name": "harness md-running-streaming: before/after pixel pair differs (dark)",
       "pass": true,
-      "detail": "b352fa1eda vs 18d84baa9a"
+      "detail": "dc7b8fec55 vs 1f4f1b41c1"
     },
     {
       "name": "harness md-response: before/after pixels identical (chat-markdown body kept by Slice A)",
@@ -17318,7 +17537,7 @@
     {
       "name": "native macOS: cd web && KEEL_AGENT_URL=http://127.0.0.1:13750 nsh test --target macos src/screens/native-chat.test.tsx -> 4/4 passed, 0 failed",
       "pass": true,
-      "detail": "✓ 4 tests: 4 passed, 0 failed (35.9s)"
+      "detail": "✓ 4 tests: 4 passed, 0 failed (32.7s)"
     },
     {
       "name": "native macOS: 6 chat-surface screenshots captured under shots/native and hash-bound",
@@ -17343,12 +17562,12 @@
     {
       "name": "gate check-kit: pass (exit 0)",
       "pass": true,
-      "detail": "✓ Built the Rust crate nsh-extra (123ms) | ✓ No type errors in ."
+      "detail": "✓ Built the Rust crate nsh-extra (122ms) | ✓ No type errors in ."
     },
     {
       "name": "gate check-web: pass (exit 0)",
       "pass": true,
-      "detail": "✓ Built the Rust crate nsh-extra (610ms) | ✓ No type errors in ."
+      "detail": "✓ Built the Rust crate nsh-extra (207ms) | ✓ No type errors in ."
     },
     {
       "name": "gate gen-registry: pass (exit 0)",
@@ -17388,12 +17607,12 @@
     {
       "name": "gate native-macos: pass (exit 0)",
       "pass": true,
-      "detail": "✓ Src/screens/native-chat.test.tsx › native-only（--target macos）：chat surface 原生检查 (#604 slice D) › composer + attachments: send/stop/attach controls, pending chip, attachment row, | ✓ 4 tests: 4 passed, 0 failed (35.9s)"
+      "detail": "✓ Src/screens/native-chat.test.tsx › native-only（--target macos）：chat surface 原生检查 (#604 slice D) › composer + attachments: send/stop/attach controls, pending chip, attachment row, | ✓ 4 tests: 4 passed, 0 failed (28.8s)"
     },
     {
       "name": "gate native-tui-skip: pass (exit 0)",
       "pass": true,
-      "detail": "✓ Built the Rust crate nsh-extra (150ms) | ✓ Built the development host for the terminal (350ms) | ✓ 4 tests: 0 passed, 0 failed, 4 skipped (814ms) | ✓ 4 tests: 0 passed, 0 failed, 4 skipped (814ms)"
+      "detail": "✓ Built the Rust crate nsh-extra (239ms) | ✓ Built the development host for the terminal (482ms) | ✓ 4 tests: 0 passed, 0 failed, 4 skipped (986ms) | ✓ 4 tests: 0 passed, 0 failed, 4 skipped (986ms)"
     },
     {
       "name": "gate openspec-validate: pass (exit 0)",
@@ -17413,7 +17632,7 @@
     {
       "name": "gate preview-boundary: pass (exit 0)",
       "pass": true,
-      "detail": "preview-boundary manifest (metadata only): PASS | preview-boundary package: NOT-REQUESTED — no --package directory was given: the product bundle boundary was not read in this run |"
+      "detail": "preview-boundary manifest (metadata only): PASS | preview-boundary package (50 files): PASS | preview-boundary: PASS (graph=PASS manifest=PASS package=PASS)"
     },
     {
       "name": "gate sg-no-style-override: pass (exit 0)",
@@ -17426,24 +17645,34 @@
       "detail": "solid-glass-imports: self-test PASS — direct vendor imports and a drifted barrel are rejected; the barrel and its consumers pass | solid-glass-imports: clean — only web/src/ui/soli"
     },
     {
+      "name": "gate test-conversation-tui: pass (exit 0)",
+      "pass": true,
+      "detail": "✓ Src/screens/conversation.tui.test.tsx › TUI: 插件清单 403 只说明权限且不显示无效重试 (2.5s) | ✓ Src/screens/conversation.tui.test.tsx › TUI: 推荐徽标在推荐选项的实心面上保持可读对比度 (3.5s) | ✓ 19 tests: 19 passed,  | ✓ 19 tests: 19 passed, 0 failed (1m 4s)"
+    },
+    {
       "name": "gate test-kit: pass (exit 0)",
       "pass": true,
-      "detail": "✓ Preview/shell-layers.test.ts › shell layer model: desktop parallel context and hidden overlay (1ms) | ✓ Preview/shell-layers.test.ts › shell layer model: mobile focused context a | ✓ 75 tests: 75 passed, 0 failed (6.8s)"
+      "detail": "✓ Preview/shell-layers.test.ts › shell layer model: desktop parallel context and hidden overlay (1ms) | ✓ Preview/shell-layers.test.ts › shell layer model: mobile focused context a | ✓ 75 tests: 75 passed, 0 failed (6.9s)"
     },
     {
       "name": "gate test-web-extras: pass (exit 0)",
       "pass": true,
-      "detail": "✓ Src/screens/workspace-s2c.web.test.tsx › WEB: 390 workspace is one content column — list/chat switch with no split (2.7s) | ✓ Src/screens/workspace-s2c.web.test.tsx › WEB: 1280 w | ✓ 60 tests: 60 passed, 0 failed (5m 54s)"
+      "detail": "✓ Src/screens/workspace-s2c.web.test.tsx › WEB: 390 workspace is one content column — list/chat switch with no split (2.7s) | ✓ Src/screens/workspace-s2c.web.test.tsx › WEB: 1280 w | ✓ 62 tests: 62 passed, 0 failed (6m 22s)"
     },
     {
       "name": "gate test-web-headless: pass (exit 0)",
       "pass": true,
-      "detail": "✓ Src/ui/kit/components/toolbar-followup.test.tsx › TUI 390: overflow trigger and toolbar tools hold the 44×44 touch floor (114ms) | ✓ Src/ui/kit/components/toolbar-followup.test.t | ✓ 8 tests: 8 passed, 0 failed (2.0s)"
+      "detail": "✓ Src/ui/kit/components/toolbar-followup.test.tsx › TUI 390: overflow trigger and toolbar tools hold the 44×44 touch floor (119ms) | ✓ Src/ui/kit/components/toolbar-followup.test.t | ✓ 8 tests: 8 passed, 0 failed (2.6s)"
     },
     {
       "name": "gate theme-stock: pass (exit 0)",
       "pass": true,
-      "detail": "ℹ todo 0 | ℹ duration_ms 1.696542"
+      "detail": "ℹ todo 0 | ℹ duration_ms 1.821083"
+    },
+    {
+      "name": "gate tui-full: pass (exit 0)",
+      "pass": true,
+      "detail": "✓ Src/ui/turn-error.test.ts › turnErrorCopy: 未知错误原文就是摘要，不重复到详情 (0ms) | ✓ Src/ui/turn-error.test.ts › turnErrorCopy: 空错误有人话兜底 (0ms) | ✓ 1634 tests: 1615 passed, 0 failed, 19 skipped | ✓ 1634 tests: 1615 passed, 0 failed, 19 skipped (37m 51s)"
     },
     {
       "name": "gate ui-alignment: pass (exit 0)",
@@ -17463,7 +17692,7 @@
     {
       "name": "gate tui full suite: 0 failed",
       "pass": true,
-      "detail": "{\"command\":\"cd web && env -u KEEL_AGENT_URL nsh test --target tui\",\"summary\":\"✓ 1603 tests: 1584 passed, 0 failed, 19 skipped (36m 22s)\",\"tests\":1603,\"passed\":1584,\"failed\":0,\"skipped\":19,\"elapsedSeconds\":2183}"
+      "detail": "{\"command\":\"cd web && env -u KEEL_AGENT_URL nsh test --target tui\",\"commit\":\"dd34ff33ae\",\"summary\":\"✓ 1634 tests: 1615 passed, 0 failed, 19 skipped (37m 51s)\",\"tests\":1634,\"passed\":1615,\"failed\":0,\"skipped\":19,\"elapsedSeconds\":2273}"
     },
     {
       "name": "report.html renders every capture: one <img> per capture + native shot",
@@ -17477,14 +17706,16 @@
     }
   ],
   "residuals": {
-    "binding": "Evidence binding: before build = pre-Slice-A main 6c65066028 (sg-v2.4.2 pin at capture was sg-v2.4.1 aa85fcd, nsh 0.11.0); after build = final code commit 798d543dae (sg-v2.4.2 8a4b6b5f65, nsh 0.11.0). Coverage diff = 6c65066028..798d543dae (cumulative A–C diff): the cumulative base is the pre-Slice-A commit because A/B/C were already merged into main; the diff therefore also carries files from main merges interleaved between the slices (#629 sg-v2.4.2 bump, #633 #602 archive move, #631 itself = Slice B, #550 board B2, #628 kit floatingCanvas). Every file in the diff has a visual (A/B product) or typed exempt row; UNCOVERED=0.",
+    "binding": "Evidence binding: before build = pre-Slice-A main 6c65066028 (sg-v2.4.2 pin at capture was sg-v2.4.1 aa85fcd, nsh 0.11.0); after build = final code commit dd34ff33ae (sg-v2.4.2 8a4b6b5f65, nsh 0.11.0). Coverage diff = 6c65066028..dd34ff33ae (cumulative A–C diff): the cumulative base is the pre-Slice-A commit because A/B/C were already merged into main; the diff therefore also carries files from main merges interleaved between the slices (#629 sg-v2.4.2 bump, #633 #602 archive move, #631 itself = Slice B, #550 board B2, #628 kit floatingCanvas). Every file in the diff has a visual (A/B product) or typed exempt row; UNCOVERED=0.",
     "visionLimitation": "The capture environment's vision model receives only a text description of a screenshot (no pixels), so no visual PASS is claimed; the bundle's screenshots are available for human/vision review, and every assertion here is DOM/text/geometry/luminance based.",
     "sliceC_singlePhase": "Slice C's approval/model-picker/context states were audited on the AFTER tree only (single-phase): Slice C adopted no sg AI component and A/B did not touch ApprovalCard/BatchQuestionRow/SessionModelPicker/SessionStatusPane, so the product structure is unchanged between pre-A and the head — honest single-phase audit, matching Slice C's precedent.",
     "offlineUnreachable": "conversation-offline (the conversation shell's OfflineBanner) is unreachable in the static packaged build: the banner only renders when store.mode()==='offline' inside an authenticated open conversation. The non-fixture boot (no ?fixture=1) lands on the login gate with its auth-offline face (login-offline state: auth-offline + 无法连接 Keel 服务); that face is captured for both builds rather than faking the conversation banner (matching Slice A's declared unreachable).",
     "harnessSourceParity": "The before worktree (detached checkout at pre-Slice-A 6c6506602) predates Slice B's two cosmetic harness edits (attachment-row.harness.tsx page backdrop + restoreAppearance(); conversation-welcome.harness.tsx restoreAppearance()). For the before harness screenshot run only, those same two lines are written into the detached tree and restored afterwards; the after phase runs the committed harness files unchanged. Recorded in harnessRun.before.harnessPatched=true / harnessRun.after.harnessPatched=false.",
     "nativeScope": "macOS native target captured on this machine (nsh 0.11.0, KEEL_AGENT_URL=http://127.0.0.1:13750): web/src/screens/native-chat.test.tsx 4/4 passed; TUI/headless register the suite as skipped (4 skipped, not evidence). Windows native/Mica not captured (DOCUMENTED_NOT_CAPTURED).",
     "acceptedDeltas": "Inherited from Slice A/B/C: failed tool result loses the red error tone (sg Tool/CodeBlock has no error-tone prop; status word/icon + N failed count remain); WorkActivityRail rail dropped to layout-only; Tool input/output order per sg; sg places testID on the disclosure trigger line; sg Tag remove control 28pt chip/16pt (below 44 mobile floor, as-is); sg ComposerFooter narrow wraps disabled via single-row contract; QueuePanel removed. No new product code in Slice D (evidence/native test/tasks only).",
-    "interleavedMainMerges": "Files in the cumulative diff outside #604 (board #550 B2+B3 / #636, kit/KitGallery #628, sg-v2.4.2 pin comment bumps #629, 602 archive #633, #528 docs, #637 CI pin) are typed exempt (type 3 board/kit; type 1 CI/docs/tooling) with their own-evidence pointers; they are not #604 product surfaces and were not re-captured beyond the 'after' build rendering the pinned kit in every product screen.",
-    "rebase": "Branch base moved b0aca4186 -> origin/main 1da22c15e before the independent reviews (#637 wasm-bindgen-cli 0.2.130->0.2.131 + nsh-web-tests ps3 cache key, #636 #550 B3 board). feat/604-d-final was rebased onto 1da22c15e; the code commit replayed 5349c398 -> 798d543dae. Captures/shots are from the packaged web builds at 5349c398 whose #604 A-C product tree is byte-identical to 798d543dae (git diff 5349c398..798d543dae touches only #636 board/embed + #637 CI/scripts/docs + the shard manifest); the report is re-bound via --recompute to codeCommit 798d543dae with the recorded 5349c398 package hash (builds.after.capturedAtCommit = 5349c398, see builds.after.note). The 10 files added to the cumulative 6c6506602.. diff by the new base are typed exemptions (type 3 board/embed; type 1 CI/docs/tooling); UNCOVERED stays 0 and every capture/assertion count is unchanged (896 captures / 293 assertions / 0 failed). Gates re-run at the rebased head override these logs: check-web, check-kit, check-apple, test-kit (75/75), test-web-headless (8/8), solid-glass-imports, kit-disposition, sg-no-style-override, gen-registry, pages-coverage, preview-boundary (SOURCE-PASS: graph+manifest; package boundary passed at 5349c398 and is not re-read in this run), test-web-extras (60/60, 355s), web-tests-shards (211 files a=69 b=70 c=72), lint-solid-glass web/kit (441/43), git diff --check, check-citations (1508), openspec validate --strict, ui-alignment, ui-doctrine-lint, kit-imports, theme-stock, inject-web-version, parity; TUI full suite (1603 tests: 1584 passed, 0 failed, 19 skipped, 36m22s) / native macOS (4/4) logs remain from 5349c398, where the #604 and library surface is identical (the replayed commit changes no #604 or library file; the 10 new base files are #636 board/embed + #637 CI/scripts/docs, and test-web-extras at this head covers board.web.test.tsx 60/60); the rebase's own CI at this head is the final gate."
+    "interleavedMainMerges": "Files in the cumulative diff outside #604 (board #550 B2+B3 / #636, kit/KitGallery #628, sg-v2.4.2 pin comment bumps #629, 602 archive #633, #528 docs, #637 CI pin) are typed exempt (type 3 board/kit; type 1 CI/docs/tooling) with concrete pointers (suite/gate/evidence) on each row; they are not #604 product surfaces and were not re-captured beyond the 'after' build rendering the pinned kit in every product screen.",
+    "fixtureDataMixedLanguage": "P3-D-08: en audit shots (approval-open etc.) show Chinese decision labels (批准发布 / 暂缓 / 先通知团队) while the card chrome is English. Those labels come from the fixture decision data (web/src/data/fixture.ts:3445 options[].label), not from locale strings: the approval protocol carries server-supplied option labels, so a browser-language reader sees the record's own labels. The audit asserts English chrome and treats the fixture label words as data, not mixed-language chrome.",
+    "harnessFactsAreExpectations": "P3-D-09: harness capture facts record {bytes, expectedText, harness, state} where expectedText is the generator's expectation list (the strings the generated test asserts via app.texts()), not a dump of the observed DOM text. The observed text is enforced by the harness test run itself (nsh test --target web, 42/42 per phase); the screenshots are the visual record. Stated honestly so reviewers do not read expectedText as observed text.",
+    "rebase": "Branch base moved b0aca4186 -> origin/main 1da22c15e before the independent reviews (#637 wasm-bindgen-cli 0.2.130->0.2.131 + nsh-web-tests ps3 cache key, #636 #550 B3 board). feat/604-d-final was rebased onto 1da22c15e; the native-test commit replayed 5349c398 -> 798d543d. After independent review finding P1-D-01 (768 px transcript clipping), commit dd34ff33a fixed the assistant row (layout-only stretch wrapper in messages.tsx + RunSummaryRow wrap) and the action line (MessageFooter wrap so Copy answer + Retry + stamp wrap at 768 en instead of clipping the timestamp past the column; pre-existing, visible once the actions scroll into view), with failing-first 768/1440 and 768-en geometry tests. The evidence bundle was recaptured from the packaged web build of dd34ff33a (sg-v2.4.2 8a4b6b5f, nsh 0.11.0) against the unchanged before build 6c6506602; codeCommit and builds.after now bind to dd34ff33a and builds.after.packagedAt is dd34ff33a (captured from the fixed packaged build; hash in builds.after.package). 2259 changed files in the cumulative 6c6506602..dd34ff33a diff (messages.tsx and conversation.web.test.tsx gained the fix/test; no new files)."
   }
 }

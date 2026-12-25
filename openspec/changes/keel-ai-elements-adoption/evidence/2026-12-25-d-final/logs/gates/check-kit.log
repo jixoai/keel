@@ -1,0 +1,6 @@
+warn ComponentsPreview.tsx:99:23: unknown class `ui-preview-support-unsupported`
+warn preview/container-proof.tsx:8:18: unknown class `ui-preview-container`
+warn preview/container-proof.tsx:12:24: unknown class `ui-preview-container-child`
+✓ Built the Rust crate nsh-extra (122ms)
+→ nsh-extra 0.11.0 ships no API record: nsh.json's requirement on it is not checked against what the app uses
+✓ No type errors in .

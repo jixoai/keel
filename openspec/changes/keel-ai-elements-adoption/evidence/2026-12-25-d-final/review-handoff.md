@@ -31,18 +31,17 @@ Path: `openspec/changes/keel-ai-elements-adoption/evidence/2026-12-25-d-final/`
 - **before build** = pre-Slice-A main `6c6506602` (packaged web, sg-v2.4.1 `aa85fcd`, nsh 0.11.0).
   Built in a detached worktree (pre-Slice-A checkout) with the pinned submodule
   `third_party/nsh-solid-glass` at `aa85fcdb…`; package hash in `report.json.builds.before.package`.
-- **after build** = code commit `798d543dae9b8f4165591d1a3ce47cf6ebc31da2` (packaged web, sg-v2.4.2 `8a4b6b5f`, nsh 0.11.0; captures were taken from the packaged build of the pre-rebase replay `5349c398`, whose #604 A–C product tree is byte-identical — `git diff 5349c398..798d543d` touches only #636 board/embed, #637 CI/scripts/docs and the shard manifest — and the report was re-bound to `798d543d` via `--recompute`; `builds.after.capturedAtCommit = 5349c398`). The branch was rebased onto `origin/main` `1da22c15e` after the first evidence capture (carrying #637's wasm-bindgen 0.2.131 pin + ps3 cache key and #636 #550 B3 board).
-  Built from this branch's worktree; package hash in `report.json.builds.after.package`.
+- **after build** = code commit `dd34ff33aeaa5c8ae70047d23fc1f5c99e9b216f` (packaged web, sg-v2.4.2 `8a4b6b5f`, nsh 0.11.0). This is the rebased Slice D branch (`1da22c15e` base) with the independent-review **P1-D-01 fix** (768 px transcript clipping: layout-only stretch wrapper in `web/src/screens/messages.tsx` + `RunSummaryRow` wrap + failing-first geometry test in `web/src/screens/conversation.web.test.tsx`). Captures were taken from the packaged build of `dd34ff33a`; package hash in `report.json.builds.after.package` (`builds.after.capturedAtCommit = dd34ff33a`).
 - **coverage diff base** = `6c6506602` (pre-Slice-A main), head = the code commit above.
   Why: A/B/C are already merged into main, so the only cumulative base that is an
   ancestor of the final head and precedes all three slices is pre-Slice-A main.
-  `git diff 6c6506602..798d543d` therefore also carries files from main merges
+  `git diff 6c6506602..dd34ff33a` therefore also carries files from main merges
   interleaved between slices (#629 sg-v2.4.2 pin bump, #633 #602 archive move,
   #631 = Slice B itself, #550 board B2 + #636 B3, #628 kit floatingCanvas, #637
   CI pin/docs). Those are typed exemptions (type 1 CI/docs/tooling, type 2
   docs/archive, type 3 interleaved-other-change with their own evidence
   pointers); the 28 A/B/C files are each mapped: 6 visual rows + type-1
-  exemptions with slice attribution. `UNCOVERED=0` (2259 changed files now).
+  exemptions with slice attribution. `UNCOVERED=0` (2259 changed files, including the fix commit's `messages.tsx` + `conversation.web.test.tsx` edits).
 - **Slice C states are single-phase (after tree only)**: Slice C adopted no sg
   component and A/B didn't touch `ApprovalCard`/`BatchQuestionRow`/
   `SessionModelPicker`/`SessionStatusPane`, so product structure is unchanged
@@ -78,13 +77,13 @@ Look at:
   harness `embed-readonly` (`conversation-readonly` + no composer), `embed-frozen`
   (`session-frozen-banner` + no composer), `freeze-history` (frozen banner + queue).
   `conversation.web.test.tsx` readonly/queue/geometry cases pass
-  (`report.json.gates.test-web-extras` 60/60).
+  (`report.json.gates.test-web-extras` (the gate row's tests line)).
 - **Sensitive values**: Slice C `approval-sensitive-masked` assertion
   `secretInTexts=false`, `valueMatchesSecret=true` (audit rows in `report.json`
   assertions `audit approval-sensitive-masked`), and Slice C sanitizes `SECRET` to
   `[REDACTED]` in captured facts.
 - **Native screenshot honesty**: `report.json.native`; macOS run log
-  `logs/native-macos.log` (4/4, nsh 0.11.0, 35.9s) — check `passedCases`.
+  `logs/native-macos.log` (4/4, nsh 0.11.0, see report.json.native for the run's summary) — check `passedCases`.
 - **Dirty tree**: `report.json.sourceDirtyAtCapture` must be `[]`.
 
 ### B 轴 — 功能与链路红队 (functional / linkage)
@@ -123,8 +122,8 @@ and §"Captures":
 - **Native D.3**: `report.json.native.passedCases` (4) and shots.
 - **Harness states**: `report.json.assertions` names `harness (${phase}) <id>` — light/dark
   pairs + all 21 states captured per phase.
-- **Gates**: `report.json.gates` (all pass) + `report.json.tui` (1603 tests: 1584
-  passed, 0 failed, 19 skipped, 36m22s).
+- **Gates**: `report.json.gates` (all pass, `commit=` per row) + `report.json.tui`
+  (the full TUI suite's summary/elapsed, recorded in `logs/tui.log` + `logs/tui.done`).
 - **Defect table (to be filled by reviewers)**: see §4.
 
 ### C 轴 — 视觉与设备红队 (visual / device)
@@ -199,3 +198,19 @@ Rules (per tasks.md D.4 / 审查门禁):
 - No product code/sg pin/theme/`nsh.json` change in Slice D: only
   `web/src/screens/native-chat.test.tsx` + `scripts/web-tests-shards.json` + the
   evidence bundle + `tasks.md`.
+
+
+## 5. Independent review round 1 (PR #638 at `77002024f`) — NO-MERGE-until-fixed → fixed in `dd34ff33a`
+
+Verdict: A PASS, B PASS, C FAIL; P0 0, P1 2, P2 1, P3 9. Fixes in this round:
+
+- **P1-D-01 (blocking, C) 768 px transcript clipping** — fixed in `web/src/screens/messages.tsx`: sg `MessageContent` is `alignItems: flex-start`, so its children shrink-to-fit to max-content (assistant column 249 px, child View 293 px, painted to 788 of card 760 at 768). Added a layout-only stretch wrapper `<View style={{ width: "100%", minWidth: 0 }}>` inside `MessageContent` and `flexWrap: "wrap"` on `RunSummaryRow` (its model badge had no wrap room inside the 249 px column). The `ActionLine` footer (`MessageFooter`) likewise wraps with a layout-only row (`flexWrap: "wrap"`, `minHeight: space["2xl"]` in place of fixed height) because Copy answer + Retry + the stamp is 281 px inside a 249 px column at 768 en (pre-existing clip, visible once the actions scroll into view: the stamp painted to 777 of 744 in the before build too). No sg paint/typing/color change. Failing-first tests: `conversation.web.test.tsx` "WEB: 768/1440 助手正文留在卡片内边距内——不越过卡片右缘（P1-D-01）" (pre-fix: `msg-assistant-content-t_1` children at right=788, limit 744 — fails; post-fix passes at 768 and 1440) and "WEB: 768 en 动作行换行留在卡片内边距内——时间戳不越出列右缘（P1-D-01）" (fails on the first fix commit at 768 en, passes with the wrap; 768/1024/1440 zh+en verified). Re-captured after build from the fixed commit; 768 shots now wrap inside the card (text max 743 ≤ 744). Native `native-chat-settled-768.png` re-captured (4/4 passed at `dd34ff33a`).
+- **P1-D-02 (blocking, evidence integrity) raw logs not tracked + `--recompute` failed from shipped tree** — fixed: all `logs/*.log` + `logs/gates/*.log` are force-added (`git add -f`, global `*.log` ignore untouched; noted in README). `logs/gates/gates.sh` now writes `commit=<sha>` per row; the full TUI suite is a sibling `logs/gates/tui-full.sh` recording `logs/tui.log` + `logs/tui.done`. Verified with a clean checkout outside the worktree: `node capture.mjs --out <copy> --recompute <copy>/report.json --code-commit dd34ff33a --base-commit 6c6506602` → 0 failed, identical counts (see README "Reproduce").
+- **P2-D-01 overflow assertions could not see clipped content** — fixed: FACT now records `cardRect`, `msgAssistantContentRects`, `assistantContentOverflow`, `transcriptTextMaxRight`, `listScrollOverflow`; assertion block 9b checks every product screen × viewport (1440/1280/1024/768/390, both themes, before/after) that on-screen content descendants stay inside the assistant column (`assistantContentOverflow == []`) and the furthest on-screen transcript text stays inside the card's 16 px inset edge (`transcriptTextMaxRight <= card right − 16`); plus 14 explicit 768 before/after wrap checks (`chat-weekly`, `chat-reasoning-open`, `chat-streaming`, `chat-stress-top/bottom`, `chat-tools-folded`, `chat-sent-settled`). Geometry is scoped to rows intersecting the viewport: the virtualized list mounts off-screen overscan rows (a recycled row can hold a stale width at y≈78730 vs viewport 56..728, flagged in 1–3 of 5 repeated 1024 stress-top captures) which cannot paint; `listScrollOverflow` is recorded for review but not asserted for the same reason. The new assertion caught a real remaining 768 en clip of the ActionLine timestamp (see P1-D-01).
+- **P3-D-01** openspec gate command normalized (no `/Users/` path in report.json/html/README/tasks; `bunx --bun @fission-ai/openspec validate --strict keel-ai-elements-adoption` recorded and re-run at head).
+- **P3-D-02/03/04** `issue-38-comment.md`: sg line numbers corrected to landing pin sg-v2.4.2 (`Tool` ai.tsx:1957, `MessageScrollerViewport` 638-690, `Sources` 2246, `InlineCitation` 2303); requirement name replaced with the real heading "A short fence run at a frame's end keeps a block" (+ "Every streamed prefix preserves the parsed code"); mounted-row counts 30/30/27/24/21 now cited from evidence stress facts (`mountedTranscriptRows`, report.json), with `conversation.mounts.test.tsx` as the bound pin.
+- **P3-D-05** every `gates/*.result` and `tui-full.result` row now carries `commit=dd34ff33a`; all gates re-run at `dd34ff33a` (no mixed 5349c398/798d543d rows).
+- **P3-D-06** generic exemption proofs replaced with concrete pointers (`.github/workflows` -> #637 pin/ps3 lines; `third_party/nsh-solid-glass` -> #629; board files -> #550 B2/B3 tests; kit files -> kit 75/75; scripts/docs/NOTICE -> named gates/files).
+- **P3-D-07** D.6 note reworded: PR-body part done; archive/close left for main agent.
+- **P3-D-08** residual `fixtureDataMixedLanguage`: en audit decision labels come from fixture decision data (fixture.ts:3445), not locale chrome.
+- **P3-D-09** residual `harnessFactsAreExpectations`: harness facts' `expectedText` is the generator's expectation list, not observed DOM text; the harness run enforces observed text.

@@ -1,0 +1,2 @@
+ui-alignment: self-test PASS — 8 rules fire on the bad fixture (14 violation(s)), the documented/positive fixture exits 0, and a reasonless exemption fails
+ui-alignment: clean — field controls derive one height, composites draw one shell, and form fields use size="field"

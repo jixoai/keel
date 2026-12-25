@@ -1,0 +1,2 @@
+kit-disposition: self-test PASS — 47-module fixture accepted; module-count, dual-export, barrel, export-star, stale-compound and consumed-disposition controls behave
+kit-disposition: clean — 47 component modules; every module has a disposition (consumed=46 migrating=1 retained=0 waiting=0); no dual export, stale compound export or barrel drift

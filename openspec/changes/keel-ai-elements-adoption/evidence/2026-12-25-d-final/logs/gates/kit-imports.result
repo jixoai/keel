@@ -1,1 +1,1 @@
-kit-imports	0	0	sh -c node scripts/kit-imports.mjs --self-test && node scripts/kit-imports.mjs --web web && node scripts/kit-imports.test.mjs
+kit-imports	0	0	sh -c node scripts/kit-imports.mjs --self-test && node scripts/kit-imports.mjs --web web && node scripts/kit-imports.test.mjs	commit=dd34ff33ae

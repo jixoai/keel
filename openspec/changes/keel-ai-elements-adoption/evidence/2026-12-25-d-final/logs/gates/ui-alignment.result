@@ -1,1 +1,1 @@
-ui-alignment	0	0	sh -c node scripts/ui-alignment.mjs --self-test && node scripts/ui-alignment.mjs --web web
+ui-alignment	0	0	sh -c node scripts/ui-alignment.mjs --self-test && node scripts/ui-alignment.mjs --web web	commit=dd34ff33ae

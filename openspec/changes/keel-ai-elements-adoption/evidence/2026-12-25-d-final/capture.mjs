@@ -8,7 +8,7 @@ const findArg = (name) => {
 };
 const EVIDENCE_REL = "openspec/changes/keel-ai-elements-adoption/evidence/2026-12-25-d-final/";
 const outDir = path.resolve(REPO, findArg("out") ?? EVIDENCE_REL);
-const beforeDir = path.resolve(findArg("before") ?? "/private/tmp/keel-604-d-builds/before-a/Keel");
+const beforeDir = path.resolve(findArg("before") ?? "/private/tmp/keel-604-d-builds/before/Keel");
 const afterDir = path.resolve(findArg("after") ?? "/private/tmp/keel-604-d-builds/after/Keel");
 const beforeWeb = path.resolve(findArg("before-web") ?? "/private/tmp/keel-604-d-before-a/web");
 const afterWeb = path.resolve(findArg("after-web") ?? path.join(REPO, "web"));
@@ -545,6 +545,70 @@ const FACTS = `(() => {
     hasInlineError: !!list && document.querySelectorAll('[data-testid="turn-error-banner"]').length === 0 && (txt(list).includes("模型服务限流") || txt(list).includes("Rate limited")),
     hasAuthOffline: !!q('[data-testid="auth-offline"]'),
     hasLoginGate: !!q('[data-testid="login-gate"]'),
+    // P1-D-01 / P2-D-01: assistant content geometry inside the card. The
+    // content column msg-assistant-content-* is the padded transcript
+    // column; a descendant extending past it (or a text leaf past the card's
+    // 16 px inset edge) is clipped content the old scrollWidth check could
+    // not see. msgAssistantContentRects records each column box, and
+    // assistantTextMaxRight records the furthest text leaf right edge.
+    cardRect: rect(q('[data-testid="native-canvas"]')),
+    msgAssistantContentRects: qa('[data-testid^="msg-assistant-content-"]').filter(visible).map((e) => rect(e)),
+    // P1-D-01 / P2-D-01 geometry, ON-SCREEN only: the List mounts rows above
+    // and below the viewport as overscan (a recycled row can keep a stale
+    // width until it re-lays out; its rect is far off-screen at y ~ 78730).
+    // Only content columns intersecting the conversation viewport can paint,
+    // so the clipping check (which scrollWidth could not see) measures those.
+    assistantContentOverflow: (() => {
+      const bad = [];
+      const vpRect = (list || q('[data-testid="conversation-viewport"]'))?.getBoundingClientRect();
+      for (const content of qa('[data-testid^="msg-assistant-content-"]')) {
+        if (!visible(content)) continue;
+        const cr = content.getBoundingClientRect();
+        const onScreen = !vpRect || (cr.bottom > vpRect.top && cr.top < vpRect.bottom);
+        if (!onScreen) continue;
+        const walk = (el) => {
+          if (el === content) { for (const child of el.children) walk(child); return; }
+          const r = el.getBoundingClientRect();
+          if (r.width > 0 && r.height > 0 && r.x + r.width > cr.right + 1) {
+            bad.push({ content: content.getAttribute("data-testid"), type: el.tagName.toLowerCase(), testID: el.getAttribute("data-testid"), right: Math.round(r.x + r.width), limit: Math.round(cr.right) });
+          }
+          for (const child of el.children) walk(child);
+        };
+        walk(content);
+      }
+      return bad.slice(0, 6);
+    })(),
+    transcriptTextMaxRight: (() => {
+      // The furthest ON-SCREEN text run in the transcript list (pre-A had no
+      // msg-assistant-content testID, so the list is the common root: before
+      // max x=742 at 768, the clipped after drew glyphs to 757 past the card
+      // border's 16 px inset edge at 744). Off-screen overscan ranges are
+      // ignored (only rects intersecting the viewport count).
+      const root = list || q('[data-testid="conversation-viewport"]');
+      if (!root) return null;
+      const vpRect = root.getBoundingClientRect();
+      let max = 0;
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      let node;
+      while ((node = walker.nextNode())) {
+        if (!(node.textContent || "").trim()) continue;
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        for (const rect of range.getClientRects()) {
+          if (rect.width <= 0 || rect.height <= 0) continue;
+          if (rect.bottom <= vpRect.top || rect.top >= vpRect.bottom) continue;
+          max = Math.max(max, rect.right);
+        }
+      }
+      return Math.round(max);
+    })(),
+    listScrollOverflow: (() => {
+      // Recorded for review, not asserted on stress: an off-screen overscan
+      // row can transiently widen the scroll content (scrollWidth > clientWidth)
+      // without any on-screen content clipping.
+      const el = list || q('[data-testid="conversation-viewport"]');
+      return el ? { scrollWidth: el.scrollWidth, clientWidth: el.clientWidth, overflow: el.scrollWidth > el.clientWidth + 1 } : null;
+    })(),
   };
 })()`;
 
@@ -2659,7 +2723,7 @@ function collectGates() {
   for (const rf of resultFiles) {
     const name = rf.replace(/\.result$/, "");
     const raw = readFileSync(path.join(gatesDir, rf), "utf8").trim().split("\t");
-    const logPath = path.join(gatesDir, `${name}.log`);
+    const logPath = name === "tui-full" ? path.join(gatesDir, "..", "tui.log") : path.join(gatesDir, `${name}.log`);
     const log = existsSync(logPath) ? readFileSync(logPath, "utf8") : "";
     const clean = log.replace(/\x1b\[[0-9;]*m/g, "");
     const summaryLines = clean
@@ -2673,9 +2737,13 @@ function collectGates() {
     // verbatim; report.json/html should not carry the capture worktree path).
     const norm = (value) => String(value ?? "")
       .split("/private/tmp/keel-604-d-builds/after/Keel").join("<after-build>/Keel")
-      .split("/private/tmp/keel-604-d/").join("<worktree>/");
+      .split("/private/tmp/keel-604-d/").join("<worktree>/")
+      .replace(/bun (?:\S*\/)?\.bun\/install\/cache\/@fission-ai\/openspec@[^\s]+\/bin\/openspec\.js/g, "bunx --bun @fission-ai/openspec")
+      .replace(/bun \/Users\/[^\s]+\/bin\/openspec\.js/g, "bunx --bun @fission-ai/openspec");
+    const commitField = (raw[4] ?? "").startsWith("commit=") ? raw[4].slice("commit=".length) : null;
     gates.push({
       id: name,
+      commit: commitField,
       command: norm(raw[3] ?? name),
       pass: Number(raw[1]) === 0,
       exit: Number(raw[1]),
@@ -2695,8 +2763,10 @@ function collectGates() {
       const m = /elapsed=(\d+)s/.exec(readFileSync(tuiDonePath, "utf8"));
       if (m) elapsed = Number(m[1]);
     }
+    const commitMatch = existsSync(tuiDonePath) ? /commit=(\S+)/.exec(readFileSync(tuiDonePath, "utf8")) : null;
     tui = {
       command: "cd web && env -u KEEL_AGENT_URL nsh test --target tui",
+      commit: commitMatch ? commitMatch[1] : null,
       summary: summaryMatch ? summaryMatch[0].trim() : "missing summary",
       tests: summaryMatch ? Number(summaryMatch[1]) : 0,
       passed: summaryMatch ? Number(summaryMatch[2]) : 0,
@@ -2801,7 +2871,7 @@ function coverageFor(file) {
     if (file === "web/src/surfaces/mcp-app/index.tsx") return p("Slice A: keeps the MCP app slot structure; only Unsupported's catalogue title/link reads became reactive getters because sg Trace/Tool mount their body lazily — pinned by App.tui.test.tsx 'MCP app 结果' and the chat-mcp-child evidence state; no pixels of MCP slot styling changed.");
     if (file === "scripts/web-tests-shards.json") return p("Test shard manifest: declares the new transcript-ai-elements/composer-ai-elements/composer-attachments/approval-model-ai-elements/native-chat tests plus main's board-embed entry; `node scripts/web-tests-shards.mjs --check` at the rebased head (211 files, a=69 b=70 c=72) PASS.");
     if (file === "scripts/ui-doctrine-baseline.json") return p("Slice B: baseline ratchet tightened 587->585 entries (removed the dead QueuePanel locale rows); `node scripts/ui-doctrine-lint.mjs --web web` reports 0 new violations; no runtime surface.");
-    if (/\.(test|spec)\.tsx?$|\.harness\.tsx?$/.test(file)) return p(`Slice ${slice} test/harness only: pinned by the TUI/web suites (full TUI suite 1603 tests: 1584 passed, 0 failed, 19 skipped; web-extras 60/60; kit 75/75); no product pixel surface.`);
+    if (/\.(test|spec)\.tsx?$|\.harness\.tsx?$/.test(file)) return p(`Slice ${slice} test/harness only: pinned by the TUI/web suites (D.2 gate transcript at the fixed head: full TUI suite, web-extras, kit); no product pixel surface.`);
     if (file === "web/App.tui.test.tsx") return p("Slice B test-only selector update: welcome-suggestion presses address the sg Suggestion rows by id:conversation-welcome-suggestion-N; TUI suite 0 failed.");
     return p(`Slice ${slice} file (cumulative #604 diff); covered by the slice's own evidence bundle (evidence/2026-12-24-${slice === "A" ? "a" : slice === "B" ? "b" : "c"}/) and the D.2 gate transcript.`);
   }
@@ -2818,25 +2888,28 @@ function coverageFor(file) {
     return p("Pre-existing native floating test (#602 slice 5, repointed to the archived evidence path by #633); TUI/headless self-skips, not run in CI; no product pixel surface in this slice's diff.");
   }
   if (/\.(test|spec)\.tsx?$|\.harness\.tsx?$/.test(file)) return p("Test/harness only; pinned by the focused TUI/web suites (D.2 gate transcript).");
-  if (file.startsWith("openspec/")) return row("exempt", { exemptionType: "type 1", proof: "OpenSpec spec/change document updated by interleaved main merges (#602 archive specs, #528/#545 docs); docs only; openspec validate PASS.", registrant: REGISTRANT, date: CAPTURE_DATE });
-  if (file.startsWith("scripts/")) return row("exempt", { exemptionType: "type 1", proof: "Developer tooling / baseline / manifest (interleaved main merges #629/#633 or slice B); gates pass; renders no product UI.", registrant: REGISTRANT, date: CAPTURE_DATE });
+  if (file.startsWith("openspec/")) return row("exempt", { exemptionType: "type 1", proof: "OpenSpec spec/change document updated by interleaved main merges (#602 archive specs, #528/#545 docs, keel-sg-component-migration docs) or this change's own docs; docs only; `openspec validate --strict keel-ai-elements-adoption` PASS + check-citations 1508.", registrant: REGISTRANT, date: CAPTURE_DATE });
+  if (file.startsWith("scripts/")) return row("exempt", { exemptionType: "type 1", proof: "Developer tooling / baseline / manifest (interleaved main merges #629/#633/#637 or slice B): scripts/board-phase2-gates.sh & scripts/package-web.sh (0.2.131 pin text, #637), scripts/kit-disposition.mjs (#629); gates `node scripts/kit-disposition.mjs --web web` + preview-boundary/lint pass; renders no product UI.", registrant: REGISTRANT, date: CAPTURE_DATE });
   if (file === "third_party/nsh-solid-glass") {
     return p("Submodule pin bump sg-v2.4.1 -> sg-v2.4.2 by #629 (chore deps, merged on main after Slice A); no in-repo file content; the pinned sg AI Elements are exercised by every 'after' capture in this matrix.");
   }
   if (file.startsWith("web/src/ui/kit/") || file.startsWith("web/kit/")) {
-    return row("exempt", { exemptionType: "type 3", proof: "Interleaved main merges from other changes (#629 sg-v2.4.2 pin comment/harness bumps; #628 floatingCanvas on KitGallery/ComponentsPreview); not #604 product surface; covered by the kit suite (75/75, D.2) and the #628/#629 evidence; every 'after' product capture renders the pinned kit.", registrant: REGISTRANT, date: CAPTURE_DATE });
+    return row("exempt", { exemptionType: "type 3", proof: "Interleaved main merges from other changes (#629 sg-v2.4.2 pin comment/harness bumps; #628 floatingCanvas on KitGallery/ComponentsPreview); not #604 product surface; covered by the kit suite 75/75 (`nsh test` in web/kit, D.2 gate test-kit), the kit tests listed here, and #628/#629 evidence; every 'after' product capture renders the pinned kit.", registrant: REGISTRANT, date: CAPTURE_DATE });
   }
   if (file.startsWith("web/src/screens/board/") || file.startsWith("web/src/data/board") || file.startsWith("web/src/embed/board-view")) {
-    return row("exempt", { exemptionType: "type 3", proof: "Interleaved main merge from #550 board work (#630 B2 + #636 B3, between baseline and the rebased base 1da22c15e); not a #604 surface; covered by #550's own tests/evidence (board suites, embed board-view smoke TUIs) and main CI.", registrant: REGISTRANT, date: CAPTURE_DATE });
+    return row("exempt", { exemptionType: "type 3", proof: "Interleaved main merge from #550 board work (#630 B2 + #636 B3, between baseline and the rebased base 1da22c15e); not a #604 surface; covered by #550's own tests (board.web.test.tsx via test-web-extras gate, board.embed.web/smoke, board.tui.test.tsx) and main CI.", registrant: REGISTRANT, date: CAPTURE_DATE });
   }
   if (file.startsWith(".github/")) {
-    return row("exempt", { exemptionType: "type 1", proof: "CI workflow / release tooling from interleaved main merges (#637 wasm-bindgen-cli pin 0.2.130->0.2.131 + nsh-web-tests ps3 cache key; #636 CI additions); no product UI; full CI green is the gate.", registrant: REGISTRANT, date: CAPTURE_DATE });
+    return row("exempt", { exemptionType: "type 1", proof: "CI workflow / release tooling from interleaved main merges (#637 ci.yml: wasm-bindgen-cli pin 0.2.130->0.2.131 + nsh-web-tests ps3 cache key; release.yml 6 lines; #636 ci.yml); no product UI; CI runs the workflow at the PR head.", registrant: REGISTRANT, date: CAPTURE_DATE });
   }
   if (file.startsWith("docs/") || file.startsWith("web/scripts/")) {
-    return row("exempt", { exemptionType: "type 1", proof: "Documentation / evidence tooling from interleaved main merges (#637 docs/WEBUI.md pin text, web/scripts/motion-batch1-evidence.mjs); no runtime product surface.", registrant: REGISTRANT, date: CAPTURE_DATE });
+    return row("exempt", { exemptionType: "type 1", proof: "Documentation / evidence tooling from interleaved main merges (#637 docs/WEBUI.md pin text, web/scripts/motion-batch1-evidence.mjs); no runtime product surface; openspec validate + site check-citations gates.", registrant: REGISTRANT, date: CAPTURE_DATE });
   }
-  if (file === "NOTICE" || file === "design/PRODUCT-DESIGN.md" || file === "web/README.md") {
-    return row("exempt", { exemptionType: "type 1", proof: "Documentation/notice file from interleaved main merges or release notes; no runtime surface.", registrant: REGISTRANT, date: CAPTURE_DATE });
+  if (file === "NOTICE" || file === "design/PRODUCT-DESIGN.md") {
+    return row("exempt", { exemptionType: "type 1", proof: "Documentation/notice file from interleaved main merges (#528/#545 release docs; NOTICE additions); no runtime surface.", registrant: REGISTRANT, date: CAPTURE_DATE });
+  }
+  if (file === "web/README.md") {
+    return row("exempt", { exemptionType: "type 1", proof: "Documentation update from #637 (wasm-bindgen-cli 0.2.131 pin text) + #628 floatingCanvas notes; no runtime surface.", registrant: REGISTRANT, date: CAPTURE_DATE });
   }
   return { kind: "uncovered" };
 }
@@ -2858,7 +2931,7 @@ function renderHtml(report) {
   const shotRows = [...groups]
     .map(([key, list]) => `<tr><td><code>${escapeHtml(key)}</code></td>${list.map((c) => `<td><figure><img src="${escapeHtml(c.file)}" loading="lazy"><figcaption>${c.viewport} · ${c.theme} · ${c.locale} · ${c.sha256.slice(0, 10)} · luma ${c.averageLuminance}</figcaption></figure></td>`).join("")}</td></tr>`)
     .join("\n");
-  const gateRows = report.gates.map((g) => `<tr class="${g.pass ? "pass" : "fail"}"><td>${g.pass ? "PASS" : "FAIL"}</td><td><code>${escapeHtml(g.command)}</code></td><td>${escapeHtml(g.summary)}</td></tr>`).join("\n");
+  const gateRows = report.gates.map((g) => `<tr class="${g.pass ? "pass" : "fail"}"><td>${g.pass ? "PASS" : "FAIL"}</td><td><code>${escapeHtml(g.commit ?? "")}</code></td><td><code>${escapeHtml(g.command)}</code></td><td>${escapeHtml(g.summary)}</td></tr>`).join("\n");
   const nativeRows = report.native.shots.map((s) => `<tr><td><code>${escapeHtml(s.file)}</code></td><td>${s.width}×${s.height}</td><td>${escapeHtml(s.sha256.slice(0, 16))}</td><td><figure><img src="${escapeHtml(s.file)}" loading="lazy"></figure></td></tr>`).join("\n");
   const tuiBlock = report.tuiCursor
     ? `<h2>TUI terminal cursor (approval-option-marker, cell dumps)</h2>
@@ -2894,7 +2967,7 @@ function renderHtml(report) {
 <p class="muted">sourceDirtyAtCapture: ${report.sourceDirtyAtCapture.length === 0 ? "[]" : escapeHtml(JSON.stringify(report.sourceDirtyAtCapture))}. Package hashes: before <code>${report.builds.before.package.sha256.slice(0, 16)}</code> / after <code>${report.builds.after.package.sha256.slice(0, 16)}</code>.</p>
 <h2>Gate transcript (D.2 at code commit ${escapeHtml(String(report.codeCommit).slice(0, 10))})</h2>
 <p class="muted">TUI full suite: ${escapeHtml(report.tui?.summary ?? "missing")} (${report.tui?.elapsedSeconds ?? "?"}s). Harness runs: before ${escapeHtml(report.harnessRun.before?.summary ?? "missing")} / after ${escapeHtml(report.harnessRun.after?.summary ?? "missing")}. Direct audit run: ${escapeHtml(report.auditRun.runSummary?.summary ?? "missing")}.</p>
-<table><thead><tr><th>result</th><th>command</th><th>summary</th></tr></thead><tbody>${gateRows}</tbody></table>
+<table><thead><tr><th>result</th><th>commit</th><th>command</th><th>summary</th></tr></thead><tbody>${gateRows}</tbody></table>
 <h2>Native macOS (D.3)</h2>
 <p class="muted"><code>${escapeHtml(report.native.command)}</code> — ${escapeHtml(report.native.summary)}; shots under shots/native/ (${report.native.shots.length}); TUI target: ${escapeHtml(report.native.tvSkip)}; Windows: ${escapeHtml(report.native.windows)}.</p>
 <table><thead><tr><th>shot</th><th>size</th><th>sha256</th><th>image</th></tr></thead><tbody>${nativeRows}</tbody></table>
@@ -3197,6 +3270,89 @@ function buildAssertions({ dirty, changedFiles, harnessRun, auditRun, native, ga
     if (!cap) continue;
     note(`stress ${vp}: mounted transcript rows bounded (<= 64)`, cap.facts.hasStressText && cap.facts.mountedTranscriptRows > 0 && cap.facts.mountedTranscriptRows <= 64, `rows=${cap.facts.mountedTranscriptRows}`);
     note(`stress ${vp}: no horizontal overflow`, !cap.facts.overflowsX, `scrollWidth=${cap.facts.docScrollWidth} innerWidth=${cap.facts.viewport?.width}`);
+  }
+  // 9b. P1-D-01 / P2-D-01: content-in-card geometry for the product matrix at
+  // every viewport. scrollWidth == innerWidth never sees a card-clipped child,
+  // so assert the measured boxes instead: every assistant content column's
+  // descendants stay inside the column, the furthest assistant text leaf stays
+  // inside the card's 16 px inset edge (card right - 16), and the transcript
+  // list itself does not scroll horizontally.
+  {
+    for (const phase of ["after", "before"]) {
+      const screens = SCREENS.filter((screen) => screen.mode !== "en" && screen.id !== "login-offline");
+      for (const vp of ["1440", "1280", "1024", "768", "390"]) {
+        const bad = [];
+        let checked = 0;
+        for (const screen of screens) {
+          if (screen.mode === "extra" && vp !== "1280" && vp !== "768") continue;
+          for (const theme of THEMES) {
+            const cap = pickProduct(phase, screen.id, vp, theme, "zh");
+            if (!cap) continue;
+            const f = cap.facts;
+            if (!f.cardRect) continue;
+            checked += 1;
+            const cardRight = f.cardRect.x + f.cardRect.width;
+            const insetLimit = cardRight - 16;
+            if ((f.assistantContentOverflow ?? []).length > 0) bad.push(`${screen.id}/${theme}: content overflow ${JSON.stringify(f.assistantContentOverflow.slice(0, 2))}`);
+            if (f.transcriptTextMaxRight !== null && f.transcriptTextMaxRight !== undefined && f.transcriptTextMaxRight > insetLimit + 1) bad.push(`${screen.id}/${theme}: text right=${f.transcriptTextMaxRight} > ${insetLimit}`);
+          }
+        }
+        note(`${phase} product matrix ${vp}: assistant content stays inside its column and text leaves stay inside the card inset edge (16 px)`, checked > 0 && bad.length === 0, bad.length ? `${bad.length} overflow(s): ${bad.slice(0, 6).join(" | ")}` : `${checked} captures clean`);
+      }
+    }
+    // en chrome screens at their captured viewports (1280, 768): the 768 en
+    // action line (Copy answer + Retry + stamp) clipped the timestamp in the
+    // before build too (777 of 744) — a pre-existing clip made visible once
+    // the actions scroll into view; the after build must stay inside the card
+    // inset edge (fixed with the ActionLine wrap in the same P1-D-01 commit).
+    for (const vp of ["1280", "768"]) {
+      const bad = [];
+      let checked = 0;
+      for (const screen of SCREENS.filter((s) => s.mode === "en")) {
+        for (const theme of THEMES) {
+          const cap = pickProduct("after", screen.id, vp, theme, "en");
+          if (!cap) continue;
+          const f = cap.facts;
+          if (!f.cardRect) continue;
+          checked += 1;
+          const insetLimit = f.cardRect.x + f.cardRect.width - 16;
+          if ((f.assistantContentOverflow ?? []).length > 0) bad.push(`${screen.id}/${theme}: content overflow ${JSON.stringify(f.assistantContentOverflow.slice(0, 2))}`);
+          if (f.transcriptTextMaxRight !== null && f.transcriptTextMaxRight !== undefined && f.transcriptTextMaxRight > insetLimit + 1) bad.push(`${screen.id}/${theme}: text right=${f.transcriptTextMaxRight} > ${insetLimit}`);
+        }
+      }
+      note(`after product matrix en ${vp}: assistant content and action row stay inside the column / card inset edge`, checked > 0 && bad.length === 0, bad.length ? `${bad.length} overflow(s): ${bad.slice(0, 6).join(" | ")}` : `${checked} captures clean`);
+    }
+    for (const theme of THEMES) {
+      const b = pickProduct("before", "chat-tools-open-en", "768", theme, "en");
+      const a = pickProduct("after", "chat-tools-open-en", "768", theme, "en");
+      if (!b || !a) continue;
+      const bLimit = b.facts.cardRect ? b.facts.cardRect.x + b.facts.cardRect.width - 16 : 0;
+      const aLimit = a.facts.cardRect ? a.facts.cardRect.x + a.facts.cardRect.width - 16 : 0;
+      // Before the wrap, the action line laid its stamp past the column
+      // (layout-tree leaf right=777 of 744, clipped) — measured off-screen below
+      // the fold at 768 en, so the on-screen facts here only assert the after
+      // side; the pre-fix layout-tree probe is recorded in review-handoff §5.
+      note(`768 en ${theme} chat-tools-open-en: after action row wraps and on-screen text stays inside the inset edge (after max=${a.facts.transcriptTextMaxRight} ≤ ${aLimit}; before on-screen max=${b.facts.transcriptTextMaxRight}/${bLimit})`, a.facts.transcriptTextMaxRight <= aLimit + 1, `before=${b.facts.transcriptTextMaxRight}/${bLimit} after=${a.facts.transcriptTextMaxRight}/${aLimit}`);
+      note(`768 en ${theme} chat-tools-open-en: before/after pixel pair differs`, b.sha256 !== a.sha256, `${b.sha256.slice(0, 10)} vs ${a.sha256.slice(0, 10)}`);
+    }
+    for (const id of ["chat-weekly", "chat-reasoning-open", "chat-streaming", "chat-stress-top", "stress-bottom", "chat-tools-folded", "chat-sent-settled"]) {
+      const screenId = id === "stress-bottom" ? "chat-stress-bottom" : id;
+      for (const theme of THEMES) {
+        const b = pickProduct("before", screenId, "768", theme, "zh");
+        const a = pickProduct("after", screenId, "768", theme, "zh");
+        if (!b || !a) continue;
+        const bMax = b.facts.transcriptTextMaxRight ?? 0;
+        const aMax = a.facts.transcriptTextMaxRight ?? 0;
+        const aCard = a.facts.cardRect;
+        const aLimit = aCard ? aCard.x + aCard.width - 16 : 0;
+        const bCard = b.facts.cardRect;
+        const bLimit = bCard ? bCard.x + bCard.width - 16 : 0;
+        if (a.facts.transcriptTextMaxRight !== null && a.facts.cardRect) {
+          note(`768 ${theme} ${screenId}: after transcript text stays inside the card inset edge and wraps (before max=${bMax}, after max=${aMax}, limit=${aLimit})`, aMax <= aLimit + 1 && (bMax <= bLimit + 1 || bMax === 0), `before=${bMax}/${bLimit} after=${aMax}/${aLimit}`);
+          note(`768 ${theme} ${screenId}: before/after pixel pair differs`, b.sha256 !== a.sha256, `${b.sha256.slice(0, 10)} vs ${a.sha256.slice(0, 10)}`);
+        }
+      }
+    }
   }
   for (const screen of SCREENS) {
     if (screen.mode === "en") continue;
@@ -3605,8 +3761,11 @@ async function main() {
     harnessSourceParity: "The before worktree (detached checkout at pre-Slice-A 6c6506602) predates Slice B's two cosmetic harness edits (attachment-row.harness.tsx page backdrop + restoreAppearance(); conversation-welcome.harness.tsx restoreAppearance()). For the before harness screenshot run only, those same two lines are written into the detached tree and restored afterwards; the after phase runs the committed harness files unchanged. Recorded in harnessRun.before.harnessPatched=true / harnessRun.after.harnessPatched=false.",
     nativeScope: "macOS native target captured on this machine (nsh 0.11.0, KEEL_AGENT_URL=http://127.0.0.1:13750): web/src/screens/native-chat.test.tsx 4/4 passed; TUI/headless register the suite as skipped (4 skipped, not evidence). Windows native/Mica not captured (DOCUMENTED_NOT_CAPTURED).",
     acceptedDeltas: "Inherited from Slice A/B/C: failed tool result loses the red error tone (sg Tool/CodeBlock has no error-tone prop; status word/icon + N failed count remain); WorkActivityRail rail dropped to layout-only; Tool input/output order per sg; sg places testID on the disclosure trigger line; sg Tag remove control 28pt chip/16pt (below 44 mobile floor, as-is); sg ComposerFooter narrow wraps disabled via single-row contract; QueuePanel removed. No new product code in Slice D (evidence/native test/tasks only).",
-    interleavedMainMerges: "Files in the cumulative diff outside #604 (board #550 B2+B3 / #636, kit/KitGallery #628, sg-v2.4.2 pin comment bumps #629, 602 archive #633, #528 docs, #637 CI pin) are typed exempt (type 3 board/kit; type 1 CI/docs/tooling) with their own-evidence pointers; they are not #604 product surfaces and were not re-captured beyond the 'after' build rendering the pinned kit in every product screen.",
-    rebase: `Branch base moved b0aca4186 -> origin/main 1da22c15e before the independent reviews (#637 wasm-bindgen-cli 0.2.130->0.2.131 + nsh-web-tests ps3 cache key, #636 #550 B3 board). feat/604-d-final was rebased onto 1da22c15e; the code commit replayed 5349c398 -> ${codeCommitFull.slice(0, 10)}. Captures/shots are from the packaged web builds at 5349c398 whose #604 A-C product tree is byte-identical to ${codeCommitFull.slice(0, 10)} (git diff 5349c398..${codeCommitFull.slice(0, 10)} touches only #636 board/embed + #637 CI/scripts/docs + the shard manifest); the report is re-bound via --recompute to codeCommit ${codeCommitFull.slice(0, 10)} with the recorded 5349c398 package hash (builds.after.capturedAtCommit = 5349c398, see builds.after.note). The 10 files added to the cumulative 6c6506602.. diff by the new base are typed exemptions (type 3 board/embed; type 1 CI/docs/tooling); UNCOVERED stays 0 and every capture/assertion count is unchanged (896 captures / 293 assertions / 0 failed). Gates re-run at the rebased head override these logs: check-web, check-kit, check-apple, test-kit (75/75), test-web-headless (8/8), solid-glass-imports, kit-disposition, sg-no-style-override, gen-registry, pages-coverage, preview-boundary (SOURCE-PASS: graph+manifest; package boundary passed at 5349c398 and is not re-read in this run), test-web-extras (60/60, 355s), web-tests-shards (211 files a=69 b=70 c=72), lint-solid-glass web/kit (441/43), git diff --check, check-citations (1508), openspec validate --strict, ui-alignment, ui-doctrine-lint, kit-imports, theme-stock, inject-web-version, parity; TUI full suite (1603 tests: 1584 passed, 0 failed, 19 skipped, 36m22s) / native macOS (4/4) logs remain from 5349c398, where the #604 and library surface is identical (the replayed commit changes no #604 or library file; the 10 new base files are #636 board/embed + #637 CI/scripts/docs, and test-web-extras at this head covers board.web.test.tsx 60/60); the rebase's own CI at this head is the final gate.`,  };
+    interleavedMainMerges: "Files in the cumulative diff outside #604 (board #550 B2+B3 / #636, kit/KitGallery #628, sg-v2.4.2 pin comment bumps #629, 602 archive #633, #528 docs, #637 CI pin) are typed exempt (type 3 board/kit; type 1 CI/docs/tooling) with concrete pointers (suite/gate/evidence) on each row; they are not #604 product surfaces and were not re-captured beyond the 'after' build rendering the pinned kit in every product screen.",
+    fixtureDataMixedLanguage: "P3-D-08: en audit shots (approval-open etc.) show Chinese decision labels (批准发布 / 暂缓 / 先通知团队) while the card chrome is English. Those labels come from the fixture decision data (web/src/data/fixture.ts:3445 options[].label), not from locale strings: the approval protocol carries server-supplied option labels, so a browser-language reader sees the record's own labels. The audit asserts English chrome and treats the fixture label words as data, not mixed-language chrome.",
+    harnessFactsAreExpectations: "P3-D-09: harness capture facts record {bytes, expectedText, harness, state} where expectedText is the generator's expectation list (the strings the generated test asserts via app.texts()), not a dump of the observed DOM text. The observed text is enforced by the harness test run itself (nsh test --target web, 42/42 per phase); the screenshots are the visual record. Stated honestly so reviewers do not read expectedText as observed text.",
+    rebase: `Branch base moved b0aca4186 -> origin/main 1da22c15e before the independent reviews (#637 wasm-bindgen-cli 0.2.130->0.2.131 + nsh-web-tests ps3 cache key, #636 #550 B3 board). feat/604-d-final was rebased onto 1da22c15e; the native-test commit replayed 5349c398 -> 798d543d. After independent review finding P1-D-01 (768 px transcript clipping), commit dd34ff33a fixed the assistant row (layout-only stretch wrapper in messages.tsx + RunSummaryRow wrap) and the action line (MessageFooter wrap so Copy answer + Retry + stamp wrap at 768 en instead of clipping the timestamp past the column; pre-existing, visible once the actions scroll into view), with failing-first 768/1440 and 768-en geometry tests. The evidence bundle was recaptured from the packaged web build of dd34ff33a (sg-v2.4.2 8a4b6b5f, nsh 0.11.0) against the unchanged before build 6c6506602; codeCommit and builds.after now bind to dd34ff33a and builds.after.packagedAt is dd34ff33a (captured from the fixed packaged build; hash in builds.after.package). 2259 changed files in the cumulative 6c6506602..dd34ff33a diff (messages.tsx and conversation.web.test.tsx gained the fix/test; no new files).`,
+  };
 
   const recordedBuildPackage = (dir, prior) => {
     if (existsSync(dir)) return packageHash(dir);
@@ -3617,13 +3776,28 @@ async function main() {
     before: { commit: baseCommit, package: recordedBuildPackage(beforeDir, seedReport?.builds?.before), sg: "sg-v2.4.1 aa85fcd", nsh: "0.11.0 (02c8f4f)" },
     after: { commit: codeCommitFull, package: recordedBuildPackage(afterDir, seedReport?.builds?.after), sg: SG_PIN + " " + SG_COMMIT.slice(0, 10), nsh: "0.11.0 (02c8f4f)" },
   };
-  if (seedReport?.codeCommit && seedReport.codeCommit !== codeCommitFull) {
-    builds.after.capturedAtCommit = seedReport.codeCommit;
-    builds.after.note = "Package hash recorded from the packaged web build at the pre-rebase code commit " + seedReport.codeCommit + " (the branch was rebased onto origin/main 1da22c15e; #637/#636 only add CI/script/board files outside the #604 A–C product surface, so the #604 A–C product tree is byte-identical and the captures stay valid). Evidence re-bound via --recompute to " + codeCommitFull + ".";
-  } else if (seedReport?.builds?.after?.capturedAtCommit) {
-    // Re-bound report rebuilt again: keep the captured-at provenance.
-    builds.after.capturedAtCommit = seedReport.builds.after.capturedAtCommit;
-    builds.after.note = seedReport.builds.after.note;
+  // A packaged build whose content hash differs from the one recorded in the
+  // seed report is a FRESH build for codeCommitFull (e.g. a re-capture after a
+  // product fix); only an unchanged package (a rebind/recompute) keeps the
+  // prior captured-at provenance.
+  const freshAfterPackage = !!seedReport?.builds?.after?.package && builds.after.package.sha256 !== seedReport.builds.after.package.sha256;
+  const packagedAt = freshAfterPackage
+    ? null
+    : seedReport?.builds?.after?.capturedAtCommit || seedReport?.builds?.after?.packagedAt || (seedReport?.codeCommit && seedReport.codeCommit !== codeCommitFull ? seedReport.codeCommit : null);
+  if (packagedAt && packagedAt !== codeCommitFull) {
+    // Re-bound/rebuilt report whose packaged build predates the bound code
+    // commit (e.g. --recompute on a committed bundle): keep the captured-at
+    // provenance so the package hash and the commit binding are both explicit.
+    builds.after.capturedAtCommit = packagedAt;
+    builds.after.note = seedReport?.builds?.after?.note
+      ? seedReport.builds.after.note
+      : "Package hash recorded from the packaged web build at " + packagedAt + "; report re-bound via --recompute to " + codeCommitFull + ".";
+  } else if (existsSync(afterDir) && !onlyPhase) {
+    // A fresh product capture at this commit: the after build was packaged at codeCommitFull.
+    builds.after.packagedAt = codeCommitFull;
+  } else if (packagedAt === codeCommitFull) {
+    // --recompute from a committed bundle whose recorded package was built at this commit.
+    builds.after.packagedAt = codeCommitFull;
   }
   const matrix = {
     viewports: VIEWPORTS.map((v) => `${v.width}x${v.height}`),

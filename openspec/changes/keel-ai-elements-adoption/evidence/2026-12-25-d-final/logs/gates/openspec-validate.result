@@ -1,1 +1,1 @@
-openspec-validate	0	38	bun /Users/admin/.bun/install/cache/@fission-ai/openspec@2.4.1@@@1/bin/openspec.js validate --strict keel-ai-elements-adoption
+openspec-validate	0	26	bunx --bun @fission-ai/openspec validate --strict keel-ai-elements-adoption	commit=dd34ff33ae

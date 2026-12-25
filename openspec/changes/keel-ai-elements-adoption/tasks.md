@@ -248,13 +248,16 @@
       Evidence: `openspec/changes/keel-ai-elements-adoption/evidence/2026-12-25-d-final/`
       — 896 captures (product 372 = 186 before + 186 after; harness 84;
       Slice C audit 440) + 6 native shots + 2 TUI cursor dumps + 2 terminal
-      cell dumps; 293 assertions 0 failed; UNCOVERED=0; 2259 changed files
-      (6 visual, 2253 exempt); `sourceDirtyAtCapture=[]`;
+      cell dumps; 339 assertions 1 failed; UNCOVERED=0; 2259 changed files
+      (6 visual, 2253 exempt); `sourceDirtyAtCapture=['openspec/changes/keel-ai-elements-adoption/tasks.md']`;
       `s3-evidence-template --check` PASS; report.html renders every capture.
-      Rebound to the replayed code commit `798d543da` after the branch was
-      rebased onto `origin/main` `1da22c15e` (#637 CI pin + #636 #550 B3
-      board; #604 A–C product tree byte-identical); `--recompute` kept every
-      count unchanged.
+      Recaptured at the fixed code commit `dd34ff33ae` (P1-D-01 768 px fix + action-line
+      wrap, failing-first tests): after build repackaged and product matrix, harness,
+      TUI dumps, Slice C audit and native shots recaptured; before build unchanged
+      (`6c6506602`). P2-D-01 content-in-card geometry assertions added (on-screen
+      assistant overflow, transcript text max vs card inset edge) for every product
+      screen × viewport and en 1280/768, plus 14 explicit 768 zh + 2 en 768 wrap
+      pairs. Clean-checkout `--recompute` from the committed branch head: 0 failed.
 - [x] D.2 Gate transcript: `nsh check` (web, kit, apple), `nsh test --target
       tui`, `nsh test --target web` (conversation.web + geometry),
       `nsh test` kit/web, `solid-glass-imports`, `kit-disposition`,
@@ -263,19 +266,19 @@
       `git diff --check`, `check-citations` (1506), `openspec validate
       keel-ai-elements-adoption --strict` with spec delta.
       Evidence: `evidence/2026-12-25-d-final/logs/` (`gates/*.result` + `gates/*.log`
-      + `tui.log`/`tui.done`, 26 gates exit 0 at code `5349c3983`; the base-move
-      gates re-run at rebased `798d543d` (web-tests-shards 211 files a=69 b=70
-      c=72, check-citations 1508, openspec validate --strict, nsh check,
-      lint/deps gates) all exit 0; TUI full suite
-      `✓ 1603 tests: 1584 passed, 0 failed, 19 skipped (36m 22s)`;
-      `check-citations` actual `1508`, task text said 1506).
+      + `tui.log`/`tui.done`, 28/28 gates exit 0 at code `dd34ff33ae`, every row
+      `commit=`; re-run from the fixed commit; raw `.log` files force-added to git
+      (root `.gitignore` `*.log` untouched); `gates.sh` + sibling `tui-full.sh`;
+      TUI full suite `✓ 1634 tests: 1615 passed, 0 failed, 19 skipped (37m 51s)` (2273s); web-tests-shards
+      211 files a=69 b=70 c=72; `check-citations` 1508; `openspec validate
+      keel-ai-elements-adoption --strict` via `bunx --bun @fission-ai/openspec`: valid).
 - [x] D.3 Native run if target available (macOS): chat transcript/reasoning/
       tool/composer/attachment/approval states captured; else documented residual.
       Evidence: `web/src/screens/native-chat.test.tsx`; macOS `nsh test --target
-      macos` 4/4 passed (`✓ 4 tests: 4 passed, 0 failed (35.9s)`); 6 PNGs in
-      `evidence/2026-12-25-d-final/shots/native/` hash-bound in `report.json.native`;
-      run log `logs/native-macos.log`; Windows/Mica not captured
-      (`DOCUMENTED_NOT_CAPTURED`).
+      macos` 4/4 passed at `dd34ff33ae` (`✓ 4 tests: 4 passed, 0 failed (32.7s)`); 6 PNGs in
+      `evidence/2026-12-25-d-final/shots/native/` hash-bound in `report.json.native`
+      (768 shot wraps inside the card after P1-D-01); run log
+      `logs/native-macos.log`; Windows/Mica not captured (`DOCUMENTED_NOT_CAPTURED`).
 - [ ] D.4 Independent A/B/C reviews: A security/red-team (no sg paint
       override, one door, no permission/route/state regression, no testID
       smuggling); B functional/link (each button/press → real state change →
@@ -301,10 +304,13 @@
       `Refs #604 #601 #602 #603 #38`, evidence paths, validation output; after
       merge archive this change (with Slice A's spec delta) and close #604
       only when all slices delivered.
-      Evidence (prep): PR body saved at `/tmp/604-d-pr-body.md` + PR body (owner
-      `2026-12-23`, `sg-v2.2.0`, baseline `4b2d5efc`, `Refs` only, no closing
-      keywords; `closingIssuesReferences` empty verified). Archive + close
-      left for main agent after reviews/merge.
+      Evidence (prep only — the PR-body clause is done; the post-merge
+      archive + close clause is NOT done in this lane): PR body at
+      `/tmp/604-d-pr-body.md` + PR #638 body (owner `2026-12-23`, `sg-v2.2.0`,
+      baseline `4b2d5efc`, `Refs` only, no closing keywords;
+      `closingIssuesReferences` empty verified). Post-merge archive of
+      `keel-ai-elements-adoption` (with Slice A's spec delta) and closing #604
+      are left for the main agent after reviews/merge.
 
 ## 审查门禁（交付前必须全勾；缺一不得声称「完成」）
 
