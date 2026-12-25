@@ -103,7 +103,7 @@ the run continues (or settles) — the answer is a fact again
 ```
 
 Cancelling a session cancels its open decisions in one pass — `CancelSession`
-(`internal/harnessext/decisions.go:1048`) — so a stopped run never leaves
+(`internal/harnessext/decisions.go:1076`) — so a stopped run never leaves
 questions that nobody can answer.
 
 The broker is also the only place where the answer journal lives: rows carry

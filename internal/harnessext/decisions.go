@@ -988,8 +988,8 @@ func (b *DecisionBroker) Wait(ctx context.Context, tenantID, sessionID, decision
 	defer b.removeWaiter(key, ch)
 	// Re-check after registering: a settle that saved the terminal row and
 	// notified waiters between the initial read and addWaiter found no waiter
-	// to wake. Either this read already sees the terminal row, or the settle's
-	// save has not happened yet and its notify runs after registration.
+	// to wake. If this read still sees open, the settle's save has not happened
+	// yet and its notify runs after registration; extra Gets are accepted.
 	if row, err := b.store.Get(ctx, tenantID, sessionID, decisionID); err != nil {
 		return Decision{}, err
 	} else {

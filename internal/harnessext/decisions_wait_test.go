@@ -1,8 +1,9 @@
 package harnessext
 
-// Regression for issue #635: DecisionBroker.Wait registered its waiter only
-// after reading the row, so a settle that saved and notified between the read
-// and the registration woke nobody and Wait blocked until its context ended.
+// Regression for issue #635: DecisionBroker.Wait must register its waiter and
+// only then re-check the row. Registering after the check leaves a window where
+// a settle saves and notifies while no waiter exists, and Wait blocks until its
+// context ends.
 
 import (
 	"context"
@@ -14,31 +15,35 @@ import (
 )
 
 // waitReadKey marks the store reads made by the waiter's context. The wrapper
-// serves the pre-settle snapshot for the first staleReads of those reads and
-// blocks the first one until the test releases it, so the settle (which reads
-// and writes the real row on a plain context) wins while the waiter is still
-// inside its read sequence.
+// serves the pre-settle snapshot for the waiter's first staleReads reads, and
+// blocks the waiter on read gateRead until the test releases it. The gate sits
+// on the read that follows addWaiter on the fixed code (the post-registration
+// re-check) and precedes addWaiter on the recheck-before-register variant, so
+// the settle runs while the waiter is paused there.
 type waitReadKey struct{}
 
 type staleReadDecisionStore struct {
 	*MemoryDecisionStore
-	mu         sync.Mutex
-	armed      bool
-	snapshot   DecisionRow
-	staleReads int
-	reads      int
-	started    chan struct{}
-	release    chan struct{}
+	mu          sync.Mutex
+	armed       bool
+	snapshot    DecisionRow
+	staleReads  int
+	gateRead    int
+	reads       int
+	gateStarted chan struct{}
+	gateOnce    sync.Once
+	gateRelease chan struct{}
 }
 
-func (s *staleReadDecisionStore) arm(snapshot DecisionRow, staleReads int) {
+func (s *staleReadDecisionStore) arm(snapshot DecisionRow, staleReads, gateRead int) {
 	s.mu.Lock()
 	s.armed = true
 	s.snapshot = snapshot
 	s.staleReads = staleReads
+	s.gateRead = gateRead
 	s.reads = 0
-	s.started = make(chan struct{})
-	s.release = make(chan struct{})
+	s.gateStarted = make(chan struct{})
+	s.gateRelease = make(chan struct{})
 	s.mu.Unlock()
 }
 
@@ -53,11 +58,12 @@ func (s *staleReadDecisionStore) Get(ctx context.Context, tenantID, sessionID, d
 	}
 	read := s.reads
 	s.reads++
-	snapshot, started, release := s.snapshot, s.started, s.release
+	snapshot, gateRead, started, release := s.snapshot, s.gateRead, s.gateStarted, s.gateRelease
 	stale := read < s.staleReads
+	gate := read == gateRead
 	s.mu.Unlock()
-	if read == 0 {
-		close(started)
+	if gate {
+		s.gateOnce.Do(func() { close(started) })
 		select {
 		case <-release:
 		case <-ctx.Done():
@@ -65,7 +71,7 @@ func (s *staleReadDecisionStore) Get(ctx context.Context, tenantID, sessionID, d
 		}
 	}
 	if stale {
-		return snapshot, nil
+		return copyDecisionRow(snapshot), nil
 	}
 	return s.MemoryDecisionStore.Get(ctx, tenantID, sessionID, decisionID)
 }
@@ -120,7 +126,15 @@ func TestDecisionBrokerWaitLostWakeup(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			store.arm(openRow, 2)
+			// Read sequence on the fixed code:
+			//   0 initial Get, 1 initial expireRow's expireIfDue Get,
+			//   (addWaiter)
+			//   2 re-check Get (gate), 3 re-check expireRow's expireIfDue Get,
+			//   (select on ch -> wakes)
+			//   4 post-wake Get, 5 post-wake expireRow Get.
+			// All four pre-select reads return the stale open snapshot; the
+			// post-wake reads return the real terminal row.
+			store.arm(openRow, 4, 2)
 
 			waitCtx, cancel := context.WithTimeout(context.WithValue(ctx, waitReadKey{}, true), 500*time.Millisecond)
 			defer cancel()
@@ -135,15 +149,22 @@ func TestDecisionBrokerWaitLostWakeup(t *testing.T) {
 			}()
 
 			select {
-			case <-store.started:
-			case <-time.After(2 * time.Second):
-				t.Fatal("Wait never reached its first store read")
+			case <-store.gateStarted:
+			case <-time.After(time.Second):
+				cancel()
+				select {
+				case <-waited:
+				case <-time.After(time.Second):
+				}
+				t.Fatal("Wait never issued the post-registration re-check read")
 			}
-			// The settle runs while Wait is paused in its first read, before the
-			// waiter could complete its read-and-register sequence on the old code.
+			// The settle runs while Wait is paused at the re-check read: on the
+			// fixed code the waiter is already registered and the notify lands in
+			// its channel; on the re-check-before-register variant the notify has
+			// no waiter yet.
 			want := tc.settle(t, broker, tenant, session, decisionID)
 			store.mu.Lock()
-			release := store.release
+			release := store.gateRelease
 			store.mu.Unlock()
 			close(release)
 
