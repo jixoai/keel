@@ -261,7 +261,7 @@ matrix + A/B/C review + native run (if possible) + #38 disposition comment +
   switch); light vs dark differs; zh vs en chrome differs (no mixed
   language); 1000-message window count still bounded; no horizontal overflow
   at 390; header/viewport/dock geometry unchanged (conversation.web tests).
-- Tooling: `openspec/changes/keel-ai-elements-adoption/evidence/<date>-<slice>/`
+- Tooling: `openspec/changes/archive/2026-12-25-keel-ai-elements-adoption/evidence/<date>-<slice>/`
   (`capture.mjs`, `coverage.json`, `report.json`, `report.html`, `shots/`),
   binding `base`/`codeCommit`, dirty empty, UNCOVERED=0, template `--check`.
 - Gates per slice: `nsh check` (`web`, `web/kit`, apple), `nsh test --target
