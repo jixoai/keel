@@ -83,7 +83,7 @@ run 继续（或结算）——答案重新成为事实
 ```
 
 取消会话会一次取消其全部未决 decision——`CancelSession`
-（`internal/harnessext/decisions.go:1040`）——被停止的 run 绝不会留下无人可答的问题。
+（`internal/harnessext/decisions.go:1076`）——被停止的 run 绝不会留下无人可答的问题。
 
 broker 也是答案日志的唯一居所：行自带有序事件（`DecisionEvent`
 `internal/harnessext/decisions.go:242`），运维因此无需触碰账本就能重建「何时问、何时答」。
