@@ -1,10 +1,18 @@
 # Design — keel-sg-component-migration (S3 planning)
 
-> **Current state (2026-12-25, kept current by B0 + the `sg-v1.11.1` pin
+> **Current state (2026-12-26, kept current by B0 + the `sg-v1.11.1` pin
 > bump + the `sg-v2.1.0` pin bump + the `sg-v2.1.1` patch bump + the
 > `sg-v2.2.0` minor bump + the `sg-v2.3.0` minor bump + the `sg-v2.4.0` minor
 > bump + the `sg-v2.4.1` patch bump + the `sg-v2.4.2` patch bump + the
-> `sg-v2.9.1` pin bump):** the `chore/sg-v2.9.1-bump` PR pins **`sg-v2.9.1`**
+> `sg-v2.9.1` pin bump + the `sg-v2.9.3` patch bump):** the
+> `chore/sg-v2.9.3-bump` PR pins **`sg-v2.9.3`** (`25e6ec98…` → `4ae05404…`,
+> published 2026-12-25T16:56:17Z; 2 upstream patch tags after `sg-v2.9.1`:
+> `sg-v2.9.2` field/OTP cell contrast gate (script/docs-only) and `sg-v2.9.3`
+> Submenu keyboard verification (test/docs-only); nsh 0.11.0 unchanged,
+> theme sha unchanged, no new barrel export, no breaking API; §9.9.8). No
+> component migrated in the bump; disposition partition unchanged
+> (consumed=46/migrating=1/retained=0/waiting=0). The prior current state
+> below is the separate `chore/sg-v2.9.1-bump` PR, which pins **`sg-v2.9.1`**
 > (`d5b0e4d8…` → `0f81a895…`, published 2026-12-25T08:25:18Z; 7 upstream tags
 > at once from `sg-v2.4.2`, nsh 0.11.0 unchanged, theme sha unchanged:
 > `sg-v2.4.3` preview state honesty round 2; `sg-v2.5.0` `GlassShortcutInput`;
@@ -15,7 +23,7 @@
 > `ConfirmDialog`/`AlertDialog` open with keyboard focus on the footer Cancel +
 > optional `OverlayButton` `ref`; §9.9.7). No component migrated in the bump;
 > disposition partition unchanged (consumed=46/migrating=1/retained=0/
-> waiting=0). The prior current state below is the separate
+> waiting=0). Before that, the separate
 > `chore/sg-v2.4.2-bump` PR, which pins **`sg-v2.4.2`** (`51996799…` →
 > `8a4b6b5f…`, published 2026-12-24T08:36:12Z; additive patch on v2.4.1, nsh
 > 0.11.0 unchanged: IME/CJK composition gating — internal `compositionGate()`
@@ -367,8 +375,8 @@ adapter; **BW** = business layout wrapper; mapping shows Keel legacy API →
 and updates `kit-manifest`/`preview-manifest`/registry/pages coverage/tests.
 
 **Pin/dependency note (current):** the mapping rows below were written against
-`sg-v1.7.0`; **the pinned surface is `sg-v2.9.1`** (§9.9/§9.9.1/§9.9.2/§9.9.3/§9.9.4/§9.9.5/§9.9.6/§9.9.7; includes
-v1.7.1/v1.7.2/v1.8.0/v1.8.1/v1.9.0/v1.10.0/v1.10.1/v1.11.0/v1.11.1/v2.0.0/v2.1.0/v2.1.1/v2.2.0/v2.3.0/v2.4.0/v2.4.1/v2.4.2/v2.4.3/v2.5.0/v2.6.0/v2.7.0/v2.8.0/v2.9.0/v2.9.1): `Tabs`/`CardTitle`/`CardDescription`
+`sg-v1.7.0`; **the pinned surface is `sg-v2.9.3`** (§9.9/§9.9.1/§9.9.2/§9.9.3/§9.9.4/§9.9.5/§9.9.6/§9.9.7/§9.9.8; includes
+v1.7.1/v1.7.2/v1.8.0/v1.8.1/v1.9.0/v1.10.0/v1.10.1/v1.11.0/v1.11.1/v2.0.0/v2.1.0/v2.1.1/v2.2.0/v2.3.0/v2.4.0/v2.4.1/v2.4.2/v2.4.3/v2.5.0/v2.6.0/v2.7.0/v2.8.0/v2.9.0/v2.9.1/v2.9.2/v2.9.3): `Tabs`/`CardTitle`/`CardDescription`
 `testID`s, Badge `info`, the `NativeShell` collapseSidebar label + v1.7.2
 left-nav scroll/brand-search/sidebarBlur changes, and the v1.8.0 Batch 1
 families (`Toolbar*`/`MenuBar`/`MenuButton`/`Submenu`, `DataTable`/`Tree`,
@@ -889,7 +897,7 @@ Shared/hot files and protocol:
   `toolbar` is already published (originally in upstream PR #81), so no
   duplicate family proposal is allowed; only a priority/folding/overflow
   extension may be proposed if the released family lacks it. `nav-stack` left
-  the retained list with the `sg-v1.10.1` pin (current pin: `sg-v2.9.1`)
+  the retained list with the `sg-v1.10.1` pin (current pin: `sg-v2.9.3`)
   (`NavStack`/`NavPage`/`createNavStack` exported; `PageHeader` shipped in
   `sg-v2.2.0`, not yet adopted) — register in
   `s3-b0-retained-upstream-register.md`.
@@ -901,7 +909,7 @@ Shared/hot files and protocol:
 
 ### 9.1 Recommended upstream contribution list
 
-**Current coverage status (pinned `sg-v2.9.1`, also latest released at verification; upstream released `sg-v2.9.2` — contrast gate script/docs only, version metadata 2.9.1→2.9.2, no public API or theme change — after this pin was chosen):**
+**Current coverage status (pinned `sg-v2.9.3`, also latest released at verification; the 2 patch tags after `sg-v2.9.1` are `sg-v2.9.2` — field/OTP contrast gate script/docs only — and `sg-v2.9.3` — Submenu keyboard verification test/docs-only; version metadata 2.9.1→2.9.3, no public API, theme, motion or runtime change):**
 `sg-v1.8.0` released `Toolbar`/`DataTable`/`Scrollbar`/`Drawer` (so
 `toolbar` is consumable, no duplicate); `sg-v1.10.0`/`sg-v1.10.1` added
 `NavStack`/`NavPage`/`createNavStack` (so `nav-stack` left the retained list
@@ -2196,6 +2204,88 @@ the 7-tag additive surface), `scripts/kit-disposition.mjs` pin wording, kit
 comment current-pin wording, OpenSpec current-pin text. **Visual risk:** theme
 identical and no product visual source changed; no new evidence dir (no
 screenshot diff claimed). Not merged; independent review follows.
+
+### 9.9.8 `sg-v2.9.3` patch bump — compatibility/visual-risk inventory (executed by `chore/sg-v2.9.3-bump`)
+
+**Pin:** `third_party/nsh-solid-glass` gitlink
+`0f81a895f291e80035dde23b0dcf1e4405307335` (`sg-v2.9.1`, annotated tag
+`d5b0e4d8290a2b9f1551db2ac864ede1b5cf2e2f`) →
+**`4ae05404d77a562dd6b88c27178e3ac7173146a9`** (`sg-v2.9.3`, annotated tag
+object `25e6ec98ae158b4609d73f18ac8e349a04862356` — `git cat-file -t` = `tag`,
+tagger 2026-12-26T00:55:16+08:00 = 2026-12-25T16:55:16Z; peeled commit
+`4ae05404`, 2026-12-25). One bump lands **2 upstream patch tags at once**:
+`sg-v2.9.2` (`53ce9a73c754b7d7df82e67e4c2da45abc762a1a`, annotated tag
+`e9818f4f7fab161439090754b22b766d2a65f92d`, published 2026-12-25T13:41:57Z)
+and `sg-v2.9.3` (published 2026-12-25T16:56:17Z). GitHub release `sg-v2.9.3`
+(`sg-v2.9.3 — Submenu keyboard verification`) has 3 assets:
+`nsh-solid-glass-web.zip` 18513696 B sha256
+`66575cdbdbf679ab18943e4d294f8abee8e0c96bb19360ce6f25abddcfc9f3b7`,
+`nsh-solid-glass-macos-arm64.zip` 20203414 B sha256
+`7e1638b73e870b565f1e27c8336ed932d9fd5cf427448af924d64c548a9f317e`,
+`SHA256SUMS.txt` 188 B sha256
+`7cd210d7f27b4101522c0b7312f24361d70a244b3752367d42f9569ebc5011c6`.
+`gh release list` confirms `sg-v2.9.3` is the latest release and
+`git ls-remote` confirms upstream `HEAD` = `4ae05404…` (`sg-v2.9.3`).
+
+**Upstream delta `sg-v2.9.1..sg-v2.9.3`:** 9 commits, **24 files changed
+(+403/−75)** = 6 `A` + 18 `M` (no `D`, no `R`). `src/sg` diff is only
+`src/sg/kit/overlay-a11y.test.tsx` (+85, one new live Submenu keyboard test;
+the file now runs 17 tests) and `src/sg/version.ts` (4 lines, `SG_VERSION`
+`"2.9.1"` → `"2.9.3"`, release-tag comment). `scripts/check-contrast.mjs`
++24 lines (`measure()` adds `field foreground` 4.5:1, `field muted` 4.5:1,
+`field focus edge` 3:1 over the composited `field` pane and `cell foreground`
+4.5:1 over the composited `card`; `FIXTURE_THEME` gains `field`; 5 new
+self-test cases, 80 → 85). `nsh.json` version only `2.9.1` → `2.9.3`.
+Docs: `AGENTS.md`, `INTEGRATION.md`, README ×12 (pin lines, tests count
+**644 in 70 files**), upstream OpenSpec archived
+`fix-sg-field-contrast-gate` and `test-sg-submenu-keyboard`. Catalog unchanged:
+**277 components / 37 modules / 137 Preview entries**; contract gate 474
+self-checks; contrast gate 85 self-tests; nsh 0.11.0 (`02c8f4f`) unchanged.
+
+**New barrel exports vs `sg-v2.9.1`:** **NONE.**
+`git diff --stat sg-v2.9.1..sg-v2.9.3 -- src/sg` shows only
+`src/sg/kit/overlay-a11y.test.tsx` (+85) and `src/sg/version.ts` (4 lines);
+no `src/sg/index.ts`, `src/sg/controls.tsx`, `src/sg/views/` or non-test
+`src/sg/kit/*.tsx` change, so no removed/renamed/added public export. Only
+changed declaration: `SG_VERSION` (`"2.9.1"` → `"2.9.3"`).
+
+**What the delta adds (no API change):**
+- `sg-v2.9.2` (field/OTP contrast gate, script/docs-only): `measure()` rows
+  over the composited `field` pane and OTP `card` cell; measured at
+  `sg-v2.9.1` — light field foreground 17.80/18.50/18.26, muted 6.26/6.51/
+  6.42, focus edge 3.36/3.39/3.38, cell 17.18/17.86/17.63; dark 16.37/13.59/
+  14.51, 6.89/5.72/6.11, 3.80/3.58/3.67, 16.09/14.50/15.02. No public API,
+  theme, motion or runtime change; version metadata `2.9.1` → `2.9.2`.
+- `sg-v2.9.3` (Submenu keyboard verification, test/docs-only): new live test
+  in `src/sg/kit/overlay-a11y.test.tsx` pinning the `sg-v2.3.0`-recorded
+  limitation "Submenu arrow roving does not reach headless default-list rows"
+  as no longer reproducing on nsh 0.11.0 — arrows reach the Share trigger,
+  Right/Space opens, Enter picks a child, Left closes the level, Escape closes
+  the menu, Down wraps. `src/sg` source change is only
+  `src/sg/kit/overlay-a11y.test.tsx` (new Submenu keyboard test) plus
+  `src/sg/version.ts` `SG_VERSION` 2.9.2→2.9.3; no public API/theme/motion/
+  runtime change; `nsh.json` version metadata 2.9.3.
+
+**Keel impact:** **no product call-site migration in this bump** and none
+needed: the delta adds no public export and changes only `SG_VERSION`; no
+Keel call site references the contrast script or the upstream test. Keel
+symbols imported through `web/src/ui/solid-glass` all still resolve. Theme
+sha unchanged (`theme/solid-glass.json` sha256
+`75ee545364d1244a83edba8b1973d0f5b40f7765537a6aa619f4d82f7c475c92` at both
+`sg-v2.9.1` and `sg-v2.9.3`); `git diff sg-v2.9.1..sg-v2.9.3 -- theme
+scripts/lint-solid-glass.mjs` is empty; `theme-stock-equivalence` passes.
+Upstream `nsh.json` version only `2.9.1` → `2.9.3`; runtime pin nsh 0.11.0
+unchanged. Keel's `web/nsh.json`, `web/kit/nsh.json`, both `nsh.lock` files,
+CI/release and app version are untouched by this bump.
+
+**Version refs updated to `sg-v2.9.3`:** `NOTICE` (tag `sg-v2.9.3`, commit
+`4ae05404d77a562dd6b88c27178e3ac7173146a9`), `design/PRODUCT-DESIGN.md`,
+`web/README.md`, `web/src/ui/solid-glass.smoke.test.tsx` (`SG_VERSION=2.9.3` +
+`sgVersion=2.9.3`; existing assertions kept, no new barrel assertion needed
+since the delta adds no export), `scripts/kit-disposition.mjs` pin wording,
+kit comment current-pin wording, OpenSpec current-pin text. **Visual risk:**
+theme identical and no product visual source changed; no new evidence dir
+(no screenshot diff claimed). Not merged; independent review follows.
 
 ## 10. Explicit non-goals and residuals
 

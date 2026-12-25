@@ -1047,3 +1047,40 @@ in this change. Historical entries (B0/planning snapshots on `sg-v1.8.1`/
   wording, kit comment current-pin wording, OpenSpec current-pin text;
   compatibility inventory `design.md` §9.9.7. No component migrated; no new
   evidence dir (theme unchanged). Not merged; independent review follows.
+
+- [x] X.18 `sg-v2.9.3` patch dependency bump (separate PR
+  `chore/sg-v2.9.3-bump`, 2026-12-26, on `origin/main` `f5c366731`): pinned the
+  released tag `sg-v2.9.3` (annotated tag object
+  `25e6ec98ae158b4609d73f18ac8e349a04862356`, `git cat-file -t` = tag → commit
+  `4ae05404d77a562dd6b88c27178e3ac7173146a9`; GitHub release `sg-v2.9.3 —
+  Submenu keyboard verification` published 2026-12-25T16:56:17Z with 3 assets:
+  `nsh-solid-glass-web.zip` 18513696 sha256
+  `66575cdbdbf679ab18943e4d294f8abee8e0c96bb19360ce6f25abddcfc9f3b7`,
+  `nsh-solid-glass-macos-arm64.zip` 20203414 sha256
+  `7e1638b73e870b565f1e27c8336ed932d9fd5cf427448af924d64c548a9f317e`,
+  `SHA256SUMS.txt` 188 sha256
+  `7cd210d7f27b4101522c0b7312f24361d70a244b3752367d42f9569ebc5011c6`) from
+  `sg-v2.9.1` (`0f81a895…`), landing 2 upstream patch tags at once:
+  `sg-v2.9.2` (annotated tag `e9818f4f…` → commit `53ce9a73…`, published
+  2026-12-25T13:41:57Z — field/OTP cell contrast gate, `scripts/check-contrast.mjs`
+  `measure()` adds `field foreground`/`field muted`/`field focus edge`/`cell
+  foreground` rows, self-tests 80 → 85; gate/test/docs-only) and `sg-v2.9.3`
+  (Submenu keyboard verification test/docs-only — new live test in
+  `src/sg/kit/overlay-a11y.test.tsx` (+85, file runs 17 tests)),
+  `sg-v2.9.3` pinned. Upstream 9 commits / 24 files (+403/−75), 6 `A` + 18 `M`;
+  runtime pin nsh 0.11.0 (`02c8f4f`) unchanged; `src/sg/version.ts`
+  `SG_VERSION = "2.9.3"`; `src/sg` diff only `src/sg/kit/overlay-a11y.test.tsx`
+  (+85) and `src/sg/version.ts`; `scripts/check-contrast.mjs` +24; `nsh.json`
+  version `2.9.1` → `2.9.3`; no new barrel export (source modules other than
+  `version.ts` unchanged, 0 removed/renamed/added); catalog 277 components /
+  37 modules / 137 Preview / 644 tests in 70 files; contract gate 474
+  self-checks; contrast gate 85 self-tests. Theme sha unchanged (`75ee5453…`);
+  lint script unchanged; `floatingCanvas` sources unchanged; both `nsh.lock`
+  files (`web/nsh.lock`/`web/kit/nsh.lock`), `web/nsh.json`/`web/kit/nsh.json`
+  and app version untouched. No Keel call site references the contrast script
+  or the upstream test; no product call-site migration needed. Version refs ->
+  `sg-v2.9.3`: NOTICE, PRODUCT-DESIGN, README, smoke `SG_VERSION=2.9.3` +
+  `sgVersion=2.9.3`, `scripts/kit-disposition.mjs` pin wording, kit comment
+  current-pin wording, OpenSpec current-pin text; compatibility inventory
+  `design.md` §9.9.8. No component migrated; no new evidence dir (theme
+  unchanged). Not merged; independent review follows.
