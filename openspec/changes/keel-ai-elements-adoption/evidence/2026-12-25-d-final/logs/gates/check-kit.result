@@ -1,0 +1,1 @@
+check-kit	0	0	sh -c cd web/kit && nsh check

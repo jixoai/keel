@@ -1,0 +1,1 @@
+preview-boundary	0	1	sh -c node scripts/preview-boundary.mjs --self-test && node scripts/preview-boundary.mjs --web web --kit web/kit

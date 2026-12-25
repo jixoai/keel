@@ -1,0 +1,1 @@
+ui-doctrine-lint	0	1	sh -c node scripts/ui-doctrine-lint.mjs --self-test && node scripts/ui-doctrine-lint.mjs --web web

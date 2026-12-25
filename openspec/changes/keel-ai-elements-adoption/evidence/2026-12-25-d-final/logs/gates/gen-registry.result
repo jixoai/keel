@@ -1,0 +1,1 @@
+gen-registry	0	0	node web/kit/gen-registry.mjs --check

@@ -1,0 +1,1 @@
+solid-glass-imports	0	1	sh -c node scripts/solid-glass-imports.mjs --self-test && node scripts/solid-glass-imports.mjs --web web

@@ -1,0 +1,1 @@
+native-tui-skip	0	2	sh -c cd web && env -u KEEL_AGENT_URL nsh test --target tui src/screens/native-chat.test.tsx

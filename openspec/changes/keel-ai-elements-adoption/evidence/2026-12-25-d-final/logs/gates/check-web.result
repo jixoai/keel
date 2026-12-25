@@ -1,0 +1,1 @@
+check-web	0	1	sh -c cd web && nsh check

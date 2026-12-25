@@ -1,0 +1,1 @@
+native-macos	0	36	sh -c cd web && KEEL_AGENT_URL=http://127.0.0.1:13750 nsh test --target macos src/screens/native-chat.test.tsx
