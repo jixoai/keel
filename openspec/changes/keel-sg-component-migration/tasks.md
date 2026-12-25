@@ -1034,12 +1034,14 @@ in this change. Historical entries (B0/planning snapshots on `sg-v1.8.1`/
   `sg-v2.4.3` preview state honesty round 2 (no public API). Catalog 277
   components / 37 modules / 137 Preview / 643 tests in 70 files; contract gate
   474 self-checks (282 → 474, rules (l)–(p)). Theme sha unchanged (`75ee5453…`);
-  lint script unchanged; `floatingCanvas` sources unchanged; `nsh/nsh.lock`/
-  `web/nsh.json`/`web/kit/nsh.json` and app version 0.33.0 untouched. No Keel
+  lint script unchanged; `floatingCanvas` sources unchanged; both `nsh.lock`
+  files (`web/nsh.lock`/`web/kit/nsh.lock`), `web/nsh.json`/`web/kit/nsh.json`
+  and app version 0.33.0 untouched. No Keel
   call site uses the new symbols (no product call-site migration — `ModelSelector`
   only a negative assertion in `approval-model-ai-elements.tui.test.tsx`);
   `ConfirmDialog` adapter `alert-dialog.tsx` unchanged. Upstream released
-  `sg-v2.9.2` (contrast gate only) after verification — left to a follow-up
+  `sg-v2.9.2` (contrast gate script/docs + version metadata 2.9.1→2.9.2)
+  after verification — left to a follow-up
   bump. Version refs -> `sg-v2.9.1`: NOTICE, PRODUCT-DESIGN, README, smoke
   `SG_VERSION=2.9.1` + `sgVersion=2.9.1`, `scripts/kit-disposition.mjs` pin
   wording, kit comment current-pin wording, OpenSpec current-pin text;

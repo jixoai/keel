@@ -242,4 +242,14 @@ test("TUI: the Solid Glass barrel forwards the upstream public export surface", 
   expect(solidGlass.resolveAIChatLabels({ statusIdle: "Idle" }).statusIdle).toBe("Idle");
   expect(solidGlass.DEFAULT_AI_CHAT_LABELS.messageCount(1)).toBe("1 message");
   expect(solidGlass.DEFAULT_AI_CHAT_LABELS.messageCount(3)).toBe("3 messages");
+  // sg-v2.9.1 7-tag additive surface (from sg-v2.4.2): DecisionCard (new 37th
+  // public module), AIChatCommandView + aiChatCommandSlice, GlassShortcutInput
+  // (with its ShortcutInput alias) and MessageScroller's virtualized List body
+  // (props on the existing component; ModelSelector slots likewise). Absent on
+  // sg-v2.4.2, so these fail on the previous pin.
+  expect(typeof solidGlass.DecisionCard).toBe("function");
+  expect(typeof solidGlass.AIChatCommandView).toBe("function");
+  expect(typeof solidGlass.aiChatCommandSlice).toBe("function");
+  expect(typeof solidGlass.GlassShortcutInput).toBe("function");
+  expect(typeof solidGlass.ShortcutInput).toBe("function");
 });

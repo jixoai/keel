@@ -24,7 +24,7 @@ counts were `clean — 81 consumer files` under `web/src/ui/kit` and `clean —
 reported `434` under `web` (the extra file is
 `web/src/screens/command-palette-states.harness.tsx`, added in B4 `889b6321`,
 not an sg change), and on the current `sg-v2.9.1` bump tree the lint script is
-identical with `clean — 78 consumer files` (kit) and `clean — 440 consumer
+identical with `clean — 78 consumer files` (kit) and `clean — 443 consumer
 files` (web).
 
 ## Commands and observed results

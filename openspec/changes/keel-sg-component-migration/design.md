@@ -901,7 +901,7 @@ Shared/hot files and protocol:
 
 ### 9.1 Recommended upstream contribution list
 
-**Current coverage status (pinned `sg-v2.9.1`, also latest released at verification; upstream released `sg-v2.9.2` — contrast gate only — after this pin was chosen):**
+**Current coverage status (pinned `sg-v2.9.1`, also latest released at verification; upstream released `sg-v2.9.2` — contrast gate script/docs only, version metadata 2.9.1→2.9.2, no public API or theme change — after this pin was chosen):**
 `sg-v1.8.0` released `Toolbar`/`DataTable`/`Scrollbar`/`Drawer` (so
 `toolbar` is consumable, no duplicate); `sg-v1.10.0`/`sg-v1.10.1` added
 `NavStack`/`NavPage`/`createNavStack` (so `nav-stack` left the retained list
@@ -2067,9 +2067,10 @@ initial focus on Cancel`) published 2026-12-25T08:25:18Z with 3 assets
 `SHA256SUMS.txt` 188 B sha256 `637cac4e…`). `gh release list` confirms
 `sg-v2.9.1` was the latest release at verification time. Note: upstream
 released **`sg-v2.9.2`** (commit `53ce9a73…`, annotated tag `e9818f4f…`,
-published 2026-12-25T13:41:57Z — field/OTP contrast gate, `scripts/check-contrast.mjs`
-only, no public API/theme/version change; upstream `main` = `53ce9a73…`, 5
-commits ahead) AFTER this bump lane was briefed; this PR pins the briefed
+published 2026-12-25T13:41:57Z — field/OTP contrast gate script/docs only, no
+public API or theme change; version metadata `2.9.1` → `2.9.2`
+(`src/sg/version.ts` `SG_VERSION`, `nsh.json`); upstream `main` = `53ce9a73…`,
+5 commits ahead) AFTER this bump lane was briefed; this PR pins the briefed
 released tag `sg-v2.9.1` (`sg-v2.9.1` ≠ untagged commit) and leaves
 `sg-v2.9.2` to a follow-up bump.
 
@@ -2132,11 +2133,13 @@ plus `export *` of `kit/ai.tsx`, `kit/base.tsx`):
   `ModelSelectorOptionState` are new exported interfaces from `kit/ai.tsx`.
 - Mode-local: `COMMAND_RESULT_LIMIT` (`command-view.tsx`) is exported from the
   module but not re-exported by `src/sg/views/ai-chat/index.ts`.
-- **No removed or renamed export** in `src/sg` (swept exported identifiers at
-  both tags: 838 → 858 identifiers, zero removals); the only changed older
-  declaration is `SG_VERSION` `"2.4.2"` → `"2.9.1"`. `floatingCanvas` source
-  (`src/sg/layout.tsx`, `native-shell.tsx`, `unified-shell.tsx`,
-  `shell-core.tsx`) is unchanged across the delta.
+- **No removed or renamed export** in `src/sg` (identifier sweep over
+  `src/sg/**` at `sg-v2.4.2` vs `sg-v2.9.1`: 20 new exported names, 0 removed).
+  The changed older declarations are `SG_VERSION` (`"2.4.2"` → `"2.9.1"`),
+  `MessageScrollerProps` (now generic `MessageScrollerProps<T = unknown>`,
+  source-compatible) and `ModelSelectorProps` (additive optional props only).
+  `floatingCanvas` source (`src/sg/layout.tsx`, `native-shell.tsx`,
+  `unified-shell.tsx`, `shell-core.tsx`) is unchanged across the delta.
 
 **What the delta adds (additive, no breaking change):**
 - `DecisionCard` protocol (`src/sg/kit/decision.tsx`, 37th module): server-owned
