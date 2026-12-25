@@ -30,6 +30,7 @@
       "src/data/work-contract.test.ts",
       "src/data/work-navigation.test.ts",
       "src/embed/board-runtime.test.ts",
+      "src/embed/board-view.tui.test.tsx",
       "src/embed/chat-view.tui.test.tsx",
       "src/embed/runtime.test.ts",
       "src/plugins/mime.test.ts",

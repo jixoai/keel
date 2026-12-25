@@ -143,6 +143,22 @@ called, and either returning `true` means the host handled the answer.
 `slots.collaboration` accept host-owned elements. Slots never change the chat
 data; they replace a face (greeting, rail) or add a host band.
 
+## Same-engine board view
+
+The queue/task board is a sibling embeddable component,
+`KeelHarnessBoardView` (change `keel-embeddable-board-view`); its import,
+props, transport/whoami bootstrap, navigation events, read-only/write rules
+and limits are in [EMBEDDING-BOARD-VIEW.md](EMBEDDING-BOARD-VIEW.md).
+
+One ChatView plus one BoardView in the same NSH engine is supported: the two
+runtime seams (`chatViewRuntime` and `boardViewRuntime`) and the two transports
+(`store.installChatTransport` vs `store.installBoardTransport`) stay
+independent, and neither view clears the other on cleanup. They share the
+engine's Keel store, board UI state and **permissions**: the board transport's
+whoami answer is the engine's effective permission set, so two different
+origins must represent the same account. One view of each kind per engine; two
+ChatViews or two BoardViews in one engine are unsupported.
+
 ## Scope and limits
 
 - **One ChatView per NSH engine.** An embedded NSH view is its own engine; the
