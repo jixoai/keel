@@ -2243,11 +2243,11 @@ Docs: `AGENTS.md`, `INTEGRATION.md`, README ×12 (pin lines, tests count
 self-checks; contrast gate 85 self-tests; nsh 0.11.0 (`02c8f4f`) unchanged.
 
 **New barrel exports vs `sg-v2.9.1`:** **NONE.**
-`git diff sg-v2.9.1..sg-v2.9.3 -- src/sg/index.ts src/sg/kit/*.tsx
-src/sg/controls.tsx src/sg/views/` shows only
-`src/sg/kit/overlay-a11y.test.tsx` and `src/sg/version.ts`; no source module
-other than `version.ts` changed, so no removed/renamed/added public export.
-Only changed declaration: `SG_VERSION` (`"2.9.1"` → `"2.9.3"`).
+`git diff --stat sg-v2.9.1..sg-v2.9.3 -- src/sg` shows only
+`src/sg/kit/overlay-a11y.test.tsx` (+85) and `src/sg/version.ts` (4 lines);
+no `src/sg/index.ts`, `src/sg/controls.tsx`, `src/sg/views/` or non-test
+`src/sg/kit/*.tsx` change, so no removed/renamed/added public export. Only
+changed declaration: `SG_VERSION` (`"2.9.1"` → `"2.9.3"`).
 
 **What the delta adds (no API change):**
 - `sg-v2.9.2` (field/OTP contrast gate, script/docs-only): `measure()` rows
@@ -2261,8 +2261,10 @@ Only changed declaration: `SG_VERSION` (`"2.9.1"` → `"2.9.3"`).
   limitation "Submenu arrow roving does not reach headless default-list rows"
   as no longer reproducing on nsh 0.11.0 — arrows reach the Share trigger,
   Right/Space opens, Enter picks a child, Left closes the level, Escape closes
-  the menu, Down wraps. No `src/sg` source change other than the test; no
-  theme/motion/runtime/version change.
+  the menu, Down wraps. `src/sg` source change is only
+  `src/sg/kit/overlay-a11y.test.tsx` (new Submenu keyboard test) plus
+  `src/sg/version.ts` `SG_VERSION` 2.9.2→2.9.3; no public API/theme/motion/
+  runtime change; `nsh.json` version metadata 2.9.3.
 
 **Keel impact:** **no product call-site migration in this bump** and none
 needed: the delta adds no public export and changes only `SG_VERSION`; no

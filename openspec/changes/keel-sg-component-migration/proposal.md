@@ -9,8 +9,8 @@ issue edit, no upstream issue/PR.
 > `4ae05404…`, 2 upstream patch tags after `sg-v2.9.1`, nsh 0.11.0 unchanged,
 > theme sha unchanged: `sg-v2.9.2` field/OTP cell contrast gate
 > (script/docs-only, version metadata 2.9.1→2.9.2) and `sg-v2.9.3` Submenu
-> keyboard verification (test/docs-only, 644 tests / 70 files); no new barrel
-> export, no breaking API; §9.9.8). No component migrated in the bump;
+> keyboard verification (test/docs-only, 644 tests / 70 files, version metadata
+> 2.9.2→2.9.3); no new barrel export, no breaking API; §9.9.8). No component migrated in the bump;
 > disposition partition unchanged (consumed=46/migrating=1/retained=0/
 > waiting=0) — the 5 retained modules were migrated in the separate
 > `keel-sg-retained-migration` PR (#611). The prior current state was the
