@@ -595,6 +595,143 @@ test("WEB: 768 忙碌输入区单行工具栏——模式标签不换行，壳�
   expect(bottom(send!)).toBeLessThanOrEqual(bottom(composer!) + 1);
 }, 120_000);
 
+test("WEB: 768/1440 助手正文留在卡片内边距内——不越过卡片右缘（P1-D-01）", async () => {
+  type Node = {
+    type: string;
+    testID?: string | null;
+    frame: { x: number; y: number; width: number; height: number };
+    hidden: boolean;
+    clipped: boolean;
+    children: Node[];
+  };
+  for (const width of [768, 1440]) {
+    const view = await open("../../App.tsx", {
+      locale: "zh-CN",
+      localeSettings: { languages: ["zh-CN"] },
+      width,
+      height: 900,
+      host: { params: { fixture: true } },
+    });
+    if (!(await browserTarget(view))) return;
+    try {
+      await view.waitFor("label:打开会话 发布准备周报", { timeout: 5000 });
+    } catch {
+      if (!view.shows("id:session-list") && view.shows("id:work-mode-sessions")) {
+        await view.press("id:work-mode-sessions");
+        await view.waitFor("id:session-list", { timeout: 30_000 });
+      }
+      await view.waitFor("label:打开会话 发布准备周报", { timeout: 30_000 });
+    }
+    // The row's trailing menu button sits at its middle; press near the left
+    // edge (the title) so the row opens, not the menu.
+    await view.press("label:打开会话 发布准备周报", { position: { x: 20, y: 16 } });
+    await view.waitFor("id:conversation-list", { timeout: 30_000 });
+    await view.wait(1000);
+    const card = view.layout("id:native-canvas");
+    expect(card).toBeDefined();
+    const cardRight = Math.round(card!.x + card!.width);
+    // Transcript rows carry the same 16 px horizontal padding as the composer
+    // dock (`space.xl`): no descendant of an assistant content column may
+    // paint past the column's own right edge, and no visible text leaf in the
+    // transcript may cross the card's inset edge (card right − 16). At 768 the
+    // pre-fix layout painted to the card border (788 of 760 at 768); pre-Slice-A
+    // wrapped at 742.
+    const contentRightLimit = cardRight - 16;
+    const tree = view.layoutTree() as unknown as Node[];
+    const collect = (nodes: Node[]): Node[] => {
+      const out: Node[] = [];
+      for (const node of nodes) {
+        out.push(node);
+        out.push(...collect(node.children ?? []));
+      }
+      return out;
+    };
+    const all = collect(tree);
+    const contents = all.filter((node) => (node.testID ?? "").startsWith("msg-assistant-content-"));
+    expect(contents.length).toBeGreaterThan(0);
+    const overflowing: Array<{ content: string; type: string; testID: string | null; right: number; limit: number }> = [];
+    for (const content of contents) {
+      for (const node of collect(content.children ?? [])) {
+        if (node.frame.width <= 0 || node.frame.height <= 0) continue;
+        const right = Math.round(node.frame.x + node.frame.width);
+        const limit = Math.round(content.frame.x + content.frame.width);
+        if (right > limit + 1) overflowing.push({ content: content.testID ?? "", type: node.type, testID: node.testID ?? null, right, limit });
+      }
+    }
+    expect({ width, overflowing }).toEqual({ width, overflowing: [] });
+    let maxLeafRight = 0;
+    for (const node of all) {
+      if (node.type !== "text" || node.hidden) continue;
+      if (node.frame.width <= 0 || node.frame.height <= 0) continue;
+      maxLeafRight = Math.max(maxLeafRight, Math.round(node.frame.x + node.frame.width));
+    }
+    expect({ width, maxLeafRight }).toEqual({ width, maxLeafRight });
+    expect({ width, underInset: maxLeafRight <= contentRightLimit + 1 }).toEqual({ width, underInset: true });
+  }
+}, 180_000);
+
+test("WEB: 768 en 动作行换行留在卡片内边距内——时间戳不越出列右缘（P1-D-01）", async () => {
+  type Node = {
+    type: string;
+    testID?: string | null;
+    frame: { x: number; y: number; width: number; height: number };
+    hidden: boolean;
+    clipped: boolean;
+    children: Node[];
+  };
+  const view = await open("../../App.tsx", {
+    locale: "en-US",
+    localeSettings: { languages: ["en-US"] },
+    width: 768,
+    height: 900,
+    host: { params: { fixture: true } },
+  });
+  if (!(await browserTarget(view))) return;
+  if (!view.shows("id:session-list") && view.shows("id:work-mode-sessions")) {
+    await view.press("id:work-mode-sessions");
+    await view.waitFor("id:session-list", { timeout: 30_000 });
+  }
+  await view.waitFor("label:Open session 并行工具检查", { timeout: 30_000 });
+  await view.press("label:Open session 并行工具检查", { position: { x: 20, y: 16 } });
+  await view.waitFor("id:conversation-list", { timeout: 30_000 });
+  await view.wait(1000);
+  const card = view.layout("id:native-canvas");
+  expect(card).toBeDefined();
+  const contentRightLimit = Math.round(card!.x + card!.width) - 16;
+  const tree = view.layoutTree() as unknown as Node[];
+  const collect = (nodes: Node[]): Node[] => {
+    const out: Node[] = [];
+    for (const node of nodes) {
+      out.push(node);
+      out.push(...collect(node.children ?? []));
+    }
+    return out;
+  };
+  const all = collect(tree);
+  const contents = all.filter((node) => (node.testID ?? "").startsWith("msg-assistant-content-"));
+  expect(contents.length).toBeGreaterThan(0);
+  // The action line's Copy answer + Retry + "24 min ago" is 281 px inside a
+  // 249 px column at 768 en: the row wraps (a second line) rather than
+  // painting the stamp past the column's right edge (777 of 744 before).
+  const overflowing: Array<{ content: string; type: string; testID: string | null; right: number; limit: number }> = [];
+  for (const content of contents) {
+    for (const node of collect(content.children ?? [])) {
+      if (node.frame.width <= 0 || node.frame.height <= 0) continue;
+      const right = Math.round(node.frame.x + node.frame.width);
+      const limit = Math.round(content.frame.x + content.frame.width);
+      if (right > limit + 1) overflowing.push({ content: content.testID ?? "", type: node.type, testID: node.testID ?? null, right, limit });
+    }
+  }
+  expect(overflowing).toEqual([]);
+  let maxLeafRight = 0;
+  for (const node of all) {
+    if (node.type !== "text" || node.hidden) continue;
+    if (node.frame.width <= 0 || node.frame.height <= 0) continue;
+    maxLeafRight = Math.max(maxLeafRight, Math.round(node.frame.x + node.frame.width));
+  }
+  expect(maxLeafRight).toBeLessThanOrEqual(contentRightLimit + 1);
+}, 120_000);
+
 test("WEB: 390 欢迎/输入区共用 20px gutter，项目 chip 满足 44px 触控", async () => {
   const view = await open("../../App.tsx", {
     locale: "zh-CN",
