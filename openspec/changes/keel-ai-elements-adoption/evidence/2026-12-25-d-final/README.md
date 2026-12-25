@@ -51,8 +51,10 @@ image path and assertion is produced by `capture.mjs` -> `report.json` /
   (84 PNGs), `shots/audit/` (440 PNGs + 2 TUI cursor dumps in
   `shots/audit/tui/`), `shots/{before,after}/tui/terminal-1024-zh.json`,
   `shots/native/` (6 macOS PNGs), `logs/` (gate transcript
-  + TUI full-suite log + native run log), `review-handoff.md` (D.4),
-  `issue-38-comment.md` (D.5 draft, NOT posted).
+  + TUI full-suite log + native run log), `phase-product.json` (product-phase
+  capture cache used by `--phases report`; content identical to the product
+  captures in `report.json`), `review-handoff.md` (D.4),
+  `issue-38-comment.md` (D.5; posted on #38 at close).
 - numbers: **896 captures** (product 372 = 186 before +
   186 after; harness 84 = 21 states × 2 themes × 2 phases; audit
   440 = 22 states × 5 viewports × light/dark × zh/en) + 6

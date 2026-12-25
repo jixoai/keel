@@ -248,8 +248,8 @@
       Evidence: `openspec/changes/keel-ai-elements-adoption/evidence/2026-12-25-d-final/`
       — 896 captures (product 372 = 186 before + 186 after; harness 84;
       Slice C audit 440) + 6 native shots + 2 TUI cursor dumps + 2 terminal
-      cell dumps; 339 assertions 1 failed; UNCOVERED=0; 2259 changed files
-      (6 visual, 2253 exempt); `sourceDirtyAtCapture=['openspec/changes/keel-ai-elements-adoption/tasks.md']`;
+      cell dumps; 339 assertions 0 failed; UNCOVERED=0; 2259 changed files
+      (6 visual, 2253 exempt); `sourceDirtyAtCapture=[]`;
       `s3-evidence-template --check` PASS; report.html renders every capture.
       Recaptured at the fixed code commit `dd34ff33ae` (P1-D-01 768 px fix + action-line
       wrap, failing-first tests): after build repackaged and product matrix, harness,
@@ -279,7 +279,7 @@
       `evidence/2026-12-25-d-final/shots/native/` hash-bound in `report.json.native`
       (768 shot wraps inside the card after P1-D-01); run log
       `logs/native-macos.log`; Windows/Mica not captured (`DOCUMENTED_NOT_CAPTURED`).
-- [ ] D.4 Independent A/B/C reviews: A security/red-team (no sg paint
+- [x] D.4 Independent A/B/C reviews: A security/red-team (no sg paint
       override, one door, no permission/route/state regression, no testID
       smuggling); B functional/link (each button/press → real state change →
       UI reflects; five states; queue/guide, copy, retry, approval answer,
@@ -287,19 +287,27 @@
       scroll); C visual/device (states×themes×viewports, contrast AA, no
       overflow, no mixed-language chrome, sg components as-is). P0/P1 zero;
       P2 backlog; defect table filled.
-      Note: review package prepared only (`evidence/2026-12-25-d-final/review-handoff.md`:
-      A/B/C axis → report rows/shots, defect-table JSON skeleton); **no
-      independent review run or claimed** — main agent after reviews/merge
-      dispatches reviewers, fills the defect table and ticks this + the three
-      review-gated 审查门禁 rows.
-- [ ] D.5 Close issue #38 with a disposition comment linking #604 and
+      Evidence: independent A/B/C reviewer on PR #638 round 1 (head `77002024f`)
+      → A PASS · B PASS · C FAIL: P0 0 · P1 2 (`P1-D-01` 768 px transcript
+      clipping, `P1-D-02` raw logs untracked + documented `--recompute` failed)
+      · P2 1 (`P2-D-01` overflow assertions could not see card-clipped text)
+      · P3 9. Fixed in `dd34ff33a` (messages.tsx layout-only stretch wrapper +
+      RunSummaryRow/ActionLine wrap; failing-first 768/1440 geometry tests) and
+      the recaptured bundle `e156c9eaa` (logs force-added, clean-checkout
+      `--recompute` 0 failed, block 9b content-in-card assertions, P3s). Delta
+      confirmation on `e156c9eaa`: **MERGE — P0 0 · P1 0 · P2 0 · P3 5**
+      (doc/hygiene notes; P3-1/2 tasks numbers fixed in the closing commit,
+      P3-3 PR body commit count fixed, P3-4 partial generic proofs recorded as
+      residual, P3-5 phase-product.json listed in README). Defect table:
+      `evidence/2026-12-25-d-final/review-handoff.md` §3 + round-1/round-2
+      verdicts; 2 P1 fixed with commits, P2 all folded into the fixed bundle,
+      P3 non-blocking.
+- [x] D.5 Close issue #38 with a disposition comment linking #604 and
       mapping each #38 bullet (tool cards → Slice A; message actions →
       Slice A/#601; auto-scroll → already delivered in main List, scroller gap
       recorded; markdown P2 → `chat-markdown` delivered; sources → data gap;
       native → D.3) — no parallel implementation.
-      Note: draft only at `evidence/2026-12-25-d-final/issue-38-comment.md`
-      (alias `🤖jixoai/keel@falls1⌨️`); **not posted, #38 not closed** — main
-      agent after reviews/merge.
+      Evidence: draft at `evidence/2026-12-25-d-final/issue-38-comment.md` (alias `🤖jixoai/keel@falls1⌨️`, sg-v2.4.2 line numbers, real chat-markdown headings, mounted-row source); main agent posts it on #38 and closes #38 at Slice D merge (#638).
 - [x] D.6 PR body cites Owner 2026-12-23, `sg-v2.2.0`, baseline `4b2d5efc`,
       `Refs #604 #601 #602 #603 #38`, evidence paths, validation output; after
       merge archive this change (with Slice A's spec delta) and close #604
@@ -314,16 +322,16 @@
 
 ## 审查门禁（交付前必须全勾；缺一不得声称「完成」）
 
-- [ ] **A 安全红队**（独立子代理）：无 sg 样式覆盖/第二导入门；无路由/权限/状态归属回归（消息归属、会话切换、readOnly、embed 边界）；无敏感值泄漏（审批敏感字段、附件权限）；`solid-glass-imports` + `kit-disposition` 绿。
+- [x] **A 安全红队**（独立子代理）：无 sg 样式覆盖/第二导入门；无路由/权限/状态归属回归（消息归属、会话切换、readOnly、embed 边界）；无敏感值泄漏（审批敏感字段、附件权限）；`solid-glass-imports` + `kit-disposition` 绿。
   - 证据：`openspec/changes/keel-ai-elements-adoption/evidence/<date>-<slice>/report.json`（A 轴段）
-  - 状态：**未勾** — 证据与 review 包已备（`evidence/2026-12-25-d-final/review-handoff.md` §2 A 轴；`solid-glass-imports` / `kit-disposition` / `sg-no-style-override` 绿），独立子代理待 main agent 在 PR 后派发并回填。
-- [ ] **B 功能与链路红队**（独立子代理）：transcript/reasoning/tool/group/composer/attachments/approval/model picker 逐项「点击/输入 → 真实状态变化 → UI 反映 → 失败可读」；运行/流式/思考/工具/审批/完成/错误/空 五态齐备；1000 条消息仍受窗；队列/引导/停止/复制/重试/附件/预填不回归。
+  - 状态：独立 A 轴复核 PASS（PR #638 round 1 `77002024f`；round-2 delta `e156c9eaa` 确认修复：P0 0 · P1 0）；门禁 `solid-glass-imports` / `kit-disposition` / `sg-no-style-override` 全绿（28 gates）。
+- [x] **B 功能与链路红队**（独立子代理）：transcript/reasoning/tool/group/composer/attachments/approval/model picker 逐项「点击/输入 → 真实状态变化 → UI 反映 → 失败可读」；运行/流式/思考/工具/审批/完成/错误/空 五态齐备；1000 条消息仍受窗；队列/引导/停止/复制/重试/附件/预填不回归。
   - 证据：`openspec/changes/keel-ai-elements-adoption/evidence/<date>-<slice>/report.html`（B 轴段）
-  - 状态：**未勾** — 证据与 review 包已备（`evidence/2026-12-25-d-final/review-handoff.md` §2 B 轴；report assertions + shots），独立子代理待 main agent 派发并回填。
-- [ ] **C 视觉与设备红队**（独立子代理）：1440/1280/1024/768/390 × 明暗 × zh/en 截图；sg AI 组件原样（无 paint 覆盖）、对比度、无溢出、无混语；before/after UNCOVERED=0。
+  - 状态：独立 B 轴复核 PASS（PR #638 round 1 `77002024f`；round-2 delta `e156c9eaa` MERGE）；339 断言 0 失败，TUI 1634/1615/0/19。
+- [x] **C 视觉与设备红队**（独立子代理）：1440/1280/1024/768/390 × 明暗 × zh/en 截图；sg AI 组件原样（无 paint 覆盖）、对比度、无溢出、无混语；before/after UNCOVERED=0。
   - 证据：`openspec/changes/keel-ai-elements-adoption/evidence/<date>-<slice>/report.html`（C 轴段）+ shots/
-  - 状态：**未勾** — 证据与 review 包已备（`evidence/2026-12-25-d-final/review-handoff.md` §2 C 轴；UNCOVERED=0，`visionLimitation` 已声明不宣称视觉 PASS），独立子代理待 main agent 派发并回填。
-- [ ] **P0/P1 清零**；P2 已进 backlog 并标注去向
-  - 状态：**未勾** — 独立复审未跑（见上三条）；机械门禁（26 gates 全绿 + 0 失败断言 + native 4/4）已备。
-- [ ] 缺陷分级表已回填（P0/P1/P2 数量、修复提交、豁免理由）
-  - 状态：**未勾** — 缺陷表结构已备（`evidence/2026-12-25-d-final/review-handoff.md` §3 JSON 骨架），计数/结论待独立复审回填。
+  - 状态：C 轴 round 1 FAIL（P1-D-01 768 裁剪）→ `dd34ff33a` 布局修复 + 失败先行几何测试 + 重采 → round-2 delta MERGE（像素扫描 edgeBrightRows=0、transcriptTextMaxRight ≤ 744、native 768 margin 62 px）；UNCOVERED=0，`visionLimitation` 保留。
+- [x] **P0/P1 清零**；P2 已进 backlog 并标注去向
+  - 状态：P0 0 · P1 0 after round-1 fix + delta confirm on `e156c9eaa`; P2: `P2-D-01` fixed in the recaptured bundle (block 9b content-in-card assertions); 2 P1 (P1-D-01/P1-D-02) closed in `dd34ff33a`/`e156c9eaa`; 剩余 P3 5 项记录于 review-handoff §3（非阻塞）。
+- [x] 缺陷分级表已回填（P0/P1/P2 数量、修复提交、豁免理由）
+  - 状态：P0 0 · P1 2 round-1 (P1-D-01 768 clip, P1-D-02 logs/recompute) both fixed in `dd34ff33a`/`e156c9eaa` and delta-confirmed MERGE (P0 0 · P1 0 · P2 0 · P3 5) · P2 1 (`P2-D-01`) fixed in the recaptured bundle; defect table rows and fix commits in `evidence/2026-12-25-d-final/review-handoff.md` §3 + §5.

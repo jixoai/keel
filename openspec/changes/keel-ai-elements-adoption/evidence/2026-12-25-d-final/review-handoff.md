@@ -214,3 +214,8 @@ Verdict: A PASS, B PASS, C FAIL; P0 0, P1 2, P2 1, P3 9. Fixes in this round:
 - **P3-D-07** D.6 note reworded: PR-body part done; archive/close left for main agent.
 - **P3-D-08** residual `fixtureDataMixedLanguage`: en audit decision labels come from fixture decision data (fixture.ts:3445), not locale chrome.
 - **P3-D-09** residual `harnessFactsAreExpectations`: harness facts' `expectedText` is the generator's expectation list, not observed DOM text; the harness run enforces observed text.
+
+## Round-2 delta confirmation (head `e156c9eaa`)
+
+- Verdict: MERGE — P0 0 · P1 0 · P2 0 · P3 5; round-1 P1-D-01, P1-D-02 and P2-D-01 confirmed fixed.
+- Remaining P3 (non-blocking): (1) tasks.md D.1 `1 failed`/dirty leftovers — fixed in the closing commit; (2) tasks.md `26 gates` — fixed to 28; (3) PR body commit count — fixed to 4; (4) 13 board/kit test-only exemptions keep the generic proof sentence (board/kit suites are covered by the D.2 gate transcript: test-web-extras 62/62, test-kit 75/75, conversation.tui 19/19, headless 8/8); (5) `phase-product.json` documented in README outputs.
