@@ -1,7 +1,7 @@
 // TUI harness · S3 B0 prerequisites — the pinned Solid Glass primitives
 // themselves, so `s3-b0-prereq.test.tsx` proves the selector/a11y/touch
 // contract (B0.3) against what the pinned Solid Glass layer actually exposes
-// (audited on sg-v1.8.1; current pin sg-v2.9.1):
+// (audited on sg-v1.8.1; current pin sg-v2.9.3):
 //
 //   - parts WITH a testID: Input/Textarea/Select/Combobox, Empty wrapper,
 //     Skeleton, Tabs/DropdownMenu(trigger)/Dialog-like overlays;

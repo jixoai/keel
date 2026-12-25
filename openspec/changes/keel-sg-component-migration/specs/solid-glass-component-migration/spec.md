@@ -8,7 +8,7 @@ keep the retained interfaces explicit (**5 retained** historically; the
 `sg-v1.10.1` bump dropped `nav-stack`; B0's `sg-v1.8.1` snapshot had 6;
 `sg-v2.1.0`/`sg-v2.1.1` added no retained item; **`sg-v2.2.0` shipped all 5
 retained counterparts, issue #135 — migrated in the separate
-`keel-sg-retained-migration` PR #611; on the current `sg-v2.9.1` pin
+`keel-sg-retained-migration` PR #611; on the current `sg-v2.9.3` pin
 disposition is consumed=46/migrating=1/retained=0/waiting=0**; plus
 published/consumable `toolbar`), and record the upstream
 contribution path without changing upstream. Planning rows written against
@@ -60,6 +60,13 @@ controlled open, `GlassShortcutInput`, `ConfirmDialog`/`AlertDialog` initial
 focus on footer Cancel (`sg-v2.4.3` is preview-only); additive only, no
 breaking/renamed export; theme sha unchanged, nsh 0.11.0 unchanged, no
 migration content change; disposition consumed=46/migrating=1/retained=0/waiting=0.
+The `sg-v2.9.3` patch bump (2026-12-26, `design.md` §9.9.8) lands
+`sg-v2.9.2`–`sg-v2.9.3`: `sg-v2.9.2` field/OTP cell contrast gate
+(`scripts/check-contrast.mjs` self-tests 80 → 85) and `sg-v2.9.3` Submenu
+keyboard verification (`src/sg/kit/overlay-a11y.test.tsx` +85, 644 tests in 70
+files); both test/docs-only, no new barrel export, no breaking API; theme sha
+unchanged, nsh 0.11.0 unchanged, no migration content change; disposition
+consumed=46/migrating=1/retained=0/waiting=0.
 Refs #528, #485, #519.
 
 ## ADDED Requirements
@@ -69,7 +76,7 @@ Refs #528, #485, #519.
 The change MUST record the 47-component inventory as 8 already consuming sg,
 32 to migrate, 5 retained on the pinned `sg-v2.2.0`, and `toolbar`
 published/consumable. The 5 retained counterparts are available upstream on
-`sg-v2.2.0` (issue #135) and were migrated in PR #611 (current `sg-v2.9.1`
+`sg-v2.2.0` (issue #135) and were migrated in PR #611 (current `sg-v2.9.3`
 disposition: consumed=46/migrating=1/retained=0/waiting=0).
 
 #### Scenario: the 47-module split is verified

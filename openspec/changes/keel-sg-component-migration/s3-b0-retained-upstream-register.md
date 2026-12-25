@@ -9,7 +9,11 @@ submodule source; re-checked on **2026-12-21** for `sg-v1.11.1`, again on
   **2026-12-25** for `sg-v2.4.3`, `sg-v2.5.0`, `sg-v2.6.0`, `sg-v2.7.0`,
   `sg-v2.8.0`, `sg-v2.9.0` and `sg-v2.9.1` (also noting `sg-v2.9.2` released
   upstream during the bump — contrast gate script/docs + version metadata
-  2.9.1→2.9.2, no public API or theme change, not pinned here).
+  2.9.1→2.9.2, no public API or theme change), and again on **2026-12-26**
+  for `sg-v2.9.2` and `sg-v2.9.3` (field/OTP cell contrast gate + Submenu
+  keyboard verification, both test/docs-only, no public API or theme change,
+  644 tests / 70 files, nsh 0.11.0 unchanged; `sg-v2.9.3` is the latest
+  release and upstream `HEAD`).
 The B0 register was written on `sg-v1.8.1`; the separate `sg-v1.10.1` pin
 bump (PR `feat/sg-v1.10.0-bump`) moved the pin, the separate `sg-v1.11.1`
 pin bump (PR `feat/sg-v1.11.0-bump`) pinned `sg-v1.11.1`, the separate
@@ -35,17 +39,23 @@ pinned `sg-v2.4.2` (IME/CJK composition gating for composers — internal
 `Composer`/`PromptInput` refuse submit while composing or in the turn a
 composition ends; additive `onCompositionChange?: (composing: boolean) =>
 void` on both plus `InputGroupInput`/`InputGroupTextarea`; `AIChatView`
-default composer inherits the gate), and the separate **`sg-v2.9.1` 7-tag pin
-bump (`chore/sg-v2.9.1-bump`) now pins `sg-v2.9.1`** — 7 upstream tags at
+default composer inherits the gate), the separate **`sg-v2.9.1` 7-tag pin
+bump (`chore/sg-v2.9.1-bump`)** pinned `sg-v2.9.1` — 7 upstream tags at
 once from `sg-v2.4.2` (`v2.4.3` preview state honesty round 2; `v2.5.0`
 `GlassShortcutInput`; `v2.6.0` `ModelSelector` slots/`renderOption`/controlled
 open; `v2.7.0` `AIChatCommandView` + `aiChatCommandSlice`; `v2.8.0`
 `MessageScroller` virtualized `List` body; `v2.9.0` `DecisionCard` protocol,
 37th public module `src/sg/kit/decision.tsx`; `v2.9.1` `ConfirmDialog`/
 `AlertDialog` initial focus on footer Cancel + optional `OverlayButton`
-`ref`); theme sha unchanged; nsh 0.11.0 unchanged; no retained/migration
-change — and updated the current-state facts below. No migrations, no
-upstream actions. Historical B0-check facts remain marked as historical.
+`ref`) — theme sha unchanged; nsh 0.11.0 unchanged; no retained/migration
+change — and the separate **`sg-v2.9.3` patch bump
+(`chore/sg-v2.9.3-bump`) now pins `sg-v2.9.3`** — 2 upstream patch tags
+after `sg-v2.9.1` (`sg-v2.9.2` field/OTP cell contrast gate script/docs-only;
+`sg-v2.9.3` Submenu keyboard verification test/docs-only; no new barrel
+export, no public API/theme/motion/runtime change); theme sha unchanged;
+nsh 0.11.0 unchanged; no retained/migration change — and updated the
+current-state facts below. No migrations, no upstream actions. Historical
+B0-check facts remain marked as historical.
 
 **B2 upstream wait gate check (2026-12-21, before B2 commit; Owner decision
 Option 1 upstream waiting on `jixoai/nsh-solid-glass#115`):**
@@ -77,8 +87,8 @@ list`/`gh release view` and the issue view.
 
 | Fact | Value | Verified how |
 |---|---|---|
-| **Pinned in this repo** (`third_party/nsh-solid-glass`) | **`sg-v2.9.1`** — annotated tag `d5b0e4d8290a2b9f1551db2ac864ede1b5cf2e2f` → commit `0f81a895f291e80035dde23b0dcf1e4405307335` (pinned by PR `chore/sg-v2.9.1-bump`, 2026-12-25; 7 upstream tags at once from `sg-v2.4.2`; prior pin `sg-v2.4.2` — annotated tag `51996799218d59f204d7c6aa2a4de21b91c6a5c2` → commit `8a4b6b5f656f1f7121ad5060454b34cdaa5ef54d`, PR `chore/sg-v2.4.2-bump`; before that `sg-v2.4.1` — annotated tag `c7b50fd3501798681fab14849ac1f180a8ae9bb8` → commit `aa85fcdb0c7fccd965fd637b6813daf62c6aa3d8`, PR `chore/sg-v2.4.1-bump`; before that `sg-v2.4.0` — annotated tag `772aa15de71cadc842c08b94f61c7decb0d02ea8` → commit `ea1dc514e63bfaac99f35026b5d2cea13dcdcd72`, PR `chore/sg-v2.4.0-bump`; before that `sg-v2.3.0` — annotated tag `053c229876fcda17df902060a3dae86a2f458d42` → commit `eaa9a6746e241d6dd32e055e3b82da3f87d625b0`, PR `chore/sg-v2.3.0-bump`; before that `sg-v2.2.0` — annotated tag `8aab89aa137ffd1789b74cc0176bdafb0c1d79e6` → commit `731782b05e6abdec38ca6fd8d95dec727470655e`, PR `chore/sg-v2.2.0-bump`; before that `sg-v2.1.1` — annotated tag `fe25713bd8d9ec61f18f18fa7051282521f6d361` → `44deada93e88096a3183708f6f9c1eef051b2448`, PR `chore/sg-v2.1.1-bump`; before that `sg-v2.1.0` — annotated tag `0bf89120460c623131703974059213f8b465a3c7` → `a5e55c8de29d9b78e6f7f03eb5c353fa698156ce`, PR `chore/sg-v2.1.0-bump`; `sg-v1.11.1` — annotated tag `f204efcb…` → `fa024ff6…`, PR `feat/sg-v1.11.0-bump`; `sg-v1.10.1` was `feat/sg-v1.10.0-bump`; B0 had pinned `sg-v1.8.1`, `5ff83383…` → `312ad02…`) | `git submodule status`, `git ls-remote --tags`, `gh release view sg-v2.9.1` |
-| **Latest released upstream** | **`sg-v2.9.1`** (published `2026-12-25T08:25:18Z`, 3 assets; latest release at verification time; additive patch on `sg-v2.9.0`: `ConfirmDialog`/`AlertDialog` open with keyboard focus on the footer Cancel + optional `OverlayButton` `ref`; the 7-tag bundle from `sg-v2.4.2` adds `GlassShortcutInput`, `ModelSelector` slots/`renderOption`/controlled open, `AIChatCommandView`/`aiChatCommandSlice`, `MessageScroller` virtualized `List` body and the `DecisionCard` protocol (37th module `src/sg/kit/decision.tsx`); 643 tests / 70 files, contract gate 474 self-checks; theme sha unchanged; nsh 0.11.0 unchanged; pinned here by `chore/sg-v2.9.1-bump`) — note upstream released **`sg-v2.9.2`** (published `2026-12-25T13:41:57Z`, field/OTP contrast gate script/docs only, no public API or theme change, version metadata 2.9.1→2.9.2 — `src/sg/version.ts` `SG_VERSION` and `nsh.json`) after this pin was chosen; not pinned here — prior latest `sg-v2.4.2` (published `2026-12-24T08:36:12Z`, 3 assets; additive patch on `sg-v2.4.1`: IME/CJK composition gating for composers — internal `compositionGate()` (`src/sg/kit/composition.ts`, not barrel-exported), `Composer`/`PromptInput` refuse submit while composing or in the turn a composition ends, additive `onCompositionChange` on both plus `InputGroupInput`/`InputGroupTextarea`, `AIChatView` default composer inherits the gate; 589 tests / 64 files, contract gate 282 self-checks; theme sha unchanged; nsh 0.11.0 unchanged; pinned here by `chore/sg-v2.4.2-bump`) — prior latest `sg-v2.4.1` (published `2026-12-24T02:28:22Z`, 3 assets; additive patch on `sg-v2.4.0`: AI Chat View default attachment thumbnails — `AIChatAttachmentCard` renders `thumbnailUri`/image `uri` via kit `AttachmentMedia variant="image"` + nsh `Image` cover 28pt, uploading spinner precedence, icon/onError fallback, `attachmentThumbnailSource` module-only; Preview default variant thumbnail; 585 tests / 62 files, contract gate 262 self-checks; theme sha unchanged; nsh 0.11.0 unchanged; pinned here by `chore/sg-v2.4.1-bump`) — prior latest `sg-v2.4.0` (published `2026-12-23T23:25:37Z`, 3 assets; additive minor on `sg-v2.3.2`: AI Chat View public module `src/sg/views/ai-chat/` (36th module: `AIChatView`/`AIChatProvider`/`useAIChat`/`createAIChat`/`DEFAULT_AI_CHAT_LABELS`/`resolveAIChatLabels` + public types, Preview entry `ai`/`AIChatView`), AI-elements consumer asks (`Suggestion` rows, `AttachmentMedia` image children, `MessageHeader`/`MessageFooter` testID), NativeShell + UnifiedShell lazy bar-frame styles (#141 follow-ups), AI a11y follow-up (#33); theme sha unchanged; nsh 0.11.0 unchanged; pinned here by `chore/sg-v2.4.0-bump`) — prior latest `sg-v2.3.2` (published `2026-12-23T18:18:55Z`, 3 assets; patch on `sg-v2.3.1`: AI-elements consumer asks + UnifiedShell lazy bar-frame; not pinned here) and `sg-v2.3.1` (published `2026-12-23T17:13:03Z`, 3 assets; patch on `sg-v2.3.0`: AI a11y follow-up #33 + NativeShell lazy bar-frame; not pinned here) and `sg-v2.3.0` (published `2026-12-23T13:29:33Z`, 3 assets; additive minor on `sg-v2.2.0`: nsh 0.11.0 runtime pin + `GradientText`/`gradientTextStyle`, `TurnStatus`/`Reasoning` shimmer, native TitleBar height snapshot #141/PR #144, Batch 3 a11y/state-matrix tests; theme sha unchanged; pinned here by `chore/sg-v2.3.0-bump`) — prior latest `sg-v2.2.0` (published `2026-12-23T00:00:31Z`, 3 assets; additive minor on `sg-v2.1.1`: `SmallWindow` layout #133 + consumer components issue #135/PR #136 — `Item`/`ItemGroup`/`ItemSeparator`, `Listbox`, `Status`, `PasswordInput`, `PageHeader`, `InputGroup` inline orientation, `MenuSectionHeading`; theme sha unchanged; nsh 0.10.1 unchanged; pinned here by `chore/sg-v2.2.0-bump`) — prior latest `sg-v2.1.1` (published `2026-12-22T14:07:25Z`, 3 assets; patch on `sg-v2.1.0`: RingMeter HUD primitive #109/#128, Windows framed Mica window demo fix #129/#130; pinned by `chore/sg-v2.1.1-bump`) and `sg-v2.1.0` (published `2026-12-22T08:23:53Z`, 3 assets; additive on breaking `sg-v2.0.0`: Windows frameless captions #126, HUD primitives #104–#108/#123, overlay single-construction children #111/#114, visible disabled states #118/#120/#124, Combobox parity #119, SmallWindow design #121; pinned by `chore/sg-v2.1.0-bump`), before it `sg-v2.0.0` (published `2026-12-21T11:06:21Z`, **breaking** shell unification #116 + scroll gutter #113 + edge ramps #112, no B2 form component change at that tag) and `sg-v1.11.1` (`2026-12-21T05:30:39Z`, patch on v1.11.0) | `gh release list -R jixoai/nsh-solid-glass`, `gh release view sg-v2.9.1`, `gh release view sg-v2.9.2`, `gh release view sg-v2.1.1` |
+| **Pinned in this repo** (`third_party/nsh-solid-glass`) | **`sg-v2.9.3`** — annotated tag `25e6ec98ae158b4609d73f18ac8e349a04862356` → commit `4ae05404d77a562dd6b88c27178e3ac7173146a9` (pinned by PR `chore/sg-v2.9.3-bump`, 2026-12-26; 2 upstream patch tags at once from `sg-v2.9.1`: `sg-v2.9.2` + `sg-v2.9.3`; prior pin `sg-v2.9.1` — annotated tag `d5b0e4d8290a2b9f1551db2ac864ede1b5cf2e2f` → commit `0f81a895f291e80035dde23b0dcf1e4405307335`, PR `chore/sg-v2.9.1-bump`, 7 upstream tags at once from `sg-v2.4.2`; before that `sg-v2.4.2` — annotated tag `51996799218d59f204d7c6aa2a4de21b91c6a5c2` → commit `8a4b6b5f656f1f7121ad5060454b34cdaa5ef54d`, PR `chore/sg-v2.4.2-bump`; before that `sg-v2.4.1` — annotated tag `c7b50fd3501798681fab14849ac1f180a8ae9bb8` → commit `aa85fcdb0c7fccd965fd637b6813daf62c6aa3d8`, PR `chore/sg-v2.4.1-bump`; before that `sg-v2.4.0` — annotated tag `772aa15de71cadc842c08b94f61c7decb0d02ea8` → commit `ea1dc514e63bfaac99f35026b5d2cea13dcdcd72`, PR `chore/sg-v2.4.0-bump`; before that `sg-v2.3.0` — annotated tag `053c229876fcda17df902060a3dae86a2f458d42` → commit `eaa9a6746e241d6dd32e055e3b82da3f87d625b0`, PR `chore/sg-v2.3.0-bump`; before that `sg-v2.2.0` — annotated tag `8aab89aa137ffd1789b74cc0176bdafb0c1d79e6` → commit `731782b05e6abdec38ca6fd8d95dec727470655e`, PR `chore/sg-v2.2.0-bump`; before that `sg-v2.1.1` — annotated tag `fe25713bd8d9ec61f18f18fa7051282521f6d361` → `44deada93e88096a3183708f6f9c1eef051b2448`, PR `chore/sg-v2.1.1-bump`; before that `sg-v2.1.0` — annotated tag `0bf89120460c623131703974059213f8b465a3c7` → `a5e55c8de29d9b78e6f7f03eb5c353fa698156ce`, PR `chore/sg-v2.1.0-bump`; `sg-v1.11.1` — annotated tag `f204efcb…` → `fa024ff6…`, PR `feat/sg-v1.11.0-bump`; `sg-v1.10.1` was `feat/sg-v1.10.0-bump`; B0 had pinned `sg-v1.8.1`, `5ff83383…` → `312ad02…`) | `git submodule status`, `git ls-remote --tags`, `gh release view sg-v2.9.3` |
+| **Latest released upstream** | **`sg-v2.9.3`** (published `2026-12-25T16:56:17Z`, 3 assets; latest release at verification time, also upstream `HEAD` `4ae05404…`; test/docs-only patch on `sg-v2.9.2`: Submenu keyboard verification — new live test in `src/sg/kit/overlay-a11y.test.tsx` (+85, file runs 17 tests; the `sg-v2.3.0`-recorded limitation "Submenu arrow roving does not reach headless default-list rows" no longer reproduces on nsh 0.11.0); 644 tests / 70 files; no public API, `src/sg` source (other than the test), theme, motion, runtime or version change; pinned here by `chore/sg-v2.9.3-bump`) — prior latest **`sg-v2.9.2`** (published `2026-12-25T13:41:57Z`, 3 assets; field/OTP cell contrast gate — `scripts/check-contrast.mjs` `measure()` adds `field foreground`/`field muted`/`field focus edge`/`cell foreground` rows, `FIXTURE_THEME` gains `field`, self-tests 80 → 85; gate/test/docs-only, no public API/theme/motion/runtime/version change, version metadata 2.9.1→2.9.2 — `src/sg/version.ts` `SG_VERSION` and `nsh.json`; tests 643/70 unchanged; pinned at `sg-v2.9.3`) — prior latest **`sg-v2.9.1`** (published `2026-12-25T08:25:18Z`, 3 assets; additive patch on `sg-v2.9.0`: `ConfirmDialog`/`AlertDialog` open with keyboard focus on the footer Cancel + optional `OverlayButton` `ref`; the 7-tag bundle from `sg-v2.4.2` adds `GlassShortcutInput`, `ModelSelector` slots/`renderOption`/controlled open, `AIChatCommandView`/`aiChatCommandSlice`, `MessageScroller` virtualized `List` body and the `DecisionCard` protocol (37th module `src/sg/kit/decision.tsx`); 643 tests / 70 files, contract gate 474 self-checks; theme sha unchanged; nsh 0.11.0 unchanged; pinned here by `chore/sg-v2.9.1-bump`) — prior latest `sg-v2.4.2` (published `2026-12-24T08:36:12Z`, 3 assets; additive patch on `sg-v2.4.1`: IME/CJK composition gating for composers — internal `compositionGate()` (`src/sg/kit/composition.ts`, not barrel-exported), `Composer`/`PromptInput` refuse submit while composing or in the turn a composition ends, additive `onCompositionChange` on both plus `InputGroupInput`/`InputGroupTextarea`, `AIChatView` default composer inherits the gate; 589 tests / 64 files, contract gate 282 self-checks; theme sha unchanged; nsh 0.11.0 unchanged; pinned here by `chore/sg-v2.4.2-bump`) — prior latest `sg-v2.4.1` (published `2026-12-24T02:28:22Z`, 3 assets; additive patch on `sg-v2.4.0`: AI Chat View default attachment thumbnails — `AIChatAttachmentCard` renders `thumbnailUri`/image `uri` via kit `AttachmentMedia variant="image"` + nsh `Image` cover 28pt, uploading spinner precedence, icon/onError fallback, `attachmentThumbnailSource` module-only; Preview default variant thumbnail; 585 tests / 62 files, contract gate 262 self-checks; theme sha unchanged; nsh 0.11.0 unchanged; pinned here by `chore/sg-v2.4.1-bump`) — prior latest `sg-v2.4.0` (published `2026-12-23T23:25:37Z`, 3 assets; additive minor on `sg-v2.3.2`: AI Chat View public module `src/sg/views/ai-chat/` (36th module: `AIChatView`/`AIChatProvider`/`useAIChat`/`createAIChat`/`DEFAULT_AI_CHAT_LABELS`/`resolveAIChatLabels` + public types, Preview entry `ai`/`AIChatView`), AI-elements consumer asks (`Suggestion` rows, `AttachmentMedia` image children, `MessageHeader`/`MessageFooter` testID), NativeShell + UnifiedShell lazy bar-frame styles (#141 follow-ups), AI a11y follow-up (#33); theme sha unchanged; nsh 0.11.0 unchanged; pinned here by `chore/sg-v2.4.0-bump`) — prior latest `sg-v2.3.2` (published `2026-12-23T18:18:55Z`, 3 assets; patch on `sg-v2.3.1`: AI-elements consumer asks + UnifiedShell lazy bar-frame; not pinned here) and `sg-v2.3.1` (published `2026-12-23T17:13:03Z`, 3 assets; patch on `sg-v2.3.0`: AI a11y follow-up #33 + NativeShell lazy bar-frame; not pinned here) and `sg-v2.3.0` (published `2026-12-23T13:29:33Z`, 3 assets; additive minor on `sg-v2.2.0`: nsh 0.11.0 runtime pin + `GradientText`/`gradientTextStyle`, `TurnStatus`/`Reasoning` shimmer, native TitleBar height snapshot #141/PR #144, Batch 3 a11y/state-matrix tests; theme sha unchanged; pinned here by `chore/sg-v2.3.0-bump`) — prior latest `sg-v2.2.0` (published `2026-12-23T00:00:31Z`, 3 assets; additive minor on `sg-v2.1.1`: `SmallWindow` layout #133 + consumer components issue #135/PR #136 — `Item`/`ItemGroup`/`ItemSeparator`, `Listbox`, `Status`, `PasswordInput`, `PageHeader`, `InputGroup` inline orientation, `MenuSectionHeading`; theme sha unchanged; nsh 0.10.1 unchanged; pinned here by `chore/sg-v2.2.0-bump`) — prior latest `sg-v2.1.1` (published `2026-12-22T14:07:25Z`, 3 assets; patch on `sg-v2.1.0`: RingMeter HUD primitive #109/#128, Windows framed Mica window demo fix #129/#130; pinned by `chore/sg-v2.1.1-bump`) and `sg-v2.1.0` (published `2026-12-22T08:23:53Z`, 3 assets; additive on breaking `sg-v2.0.0`: Windows frameless captions #126, HUD primitives #104–#108/#123, overlay single-construction children #111/#114, visible disabled states #118/#120/#124, Combobox parity #119, SmallWindow design #121; pinned by `chore/sg-v2.1.0-bump`), before it `sg-v2.0.0` (published `2026-12-21T11:06:21Z`, **breaking** shell unification #116 + scroll gutter #113 + edge ramps #112, no B2 form component change at that tag) and `sg-v1.11.1` (`2026-12-21T05:30:39Z`, patch on v1.11.0) | `gh release list -R jixoai/nsh-solid-glass`, `gh release view sg-v2.9.3`, `gh release view sg-v2.9.2`, `gh release view sg-v2.9.1`, `gh release view sg-v2.1.1` |
 | Between them | `sg-v2.1.1` — annotated tag `fe25713b…` → commit `44deada9…` (patch on `sg-v2.1.0`: RingMeter HUD primitive #109/#128, Windows framed Mica demo fix #129/#130; published 2026-12-22T14:07:25Z; 3 assets); `sg-v2.1.0` — annotated tag `0bf89120…` → commit `a5e55c8d…` (additive on breaking `sg-v2.0.0`: Windows frameless captions #126, HUD primitives #104–#108/#123, overlay single-construction children #111/#114, visible disabled states #118/#120/#124, Combobox parity #119, SmallWindow design #121; published 2026-12-22T08:23:53Z); `sg-v1.11.0` — annotated tag `c6fd2ed5…` → commit `a12dd900…` (additive: `PageStack` clone anchor, `Command` props, Preview dialog variant, i18n scanner hardening; published 2026-12-21T02:49:03Z, prior pin); `sg-v1.10.1` — annotated tag `a2c4f8e8…` → commit `825d6e92…` (contrast + platform/layout follow-ups, published 2026-12-20T20:32:55Z); `sg-v1.10.0` — annotated tag `c22f7d11…` → commit `5b017d8d…` (Batch 2 editors/layout/nav + review follow-ups, published 2026-12-20T16:26:42Z); `sg-v1.9.0` — annotated tag `fb2e2dad…` → commit `f5f47d0c…` (Windows 11 Mica window-backdrop for NativeShell; tag-only, no GitHub release object at B0; v1.10.0/v1.10.1 notes record v1.9.0 PRs #93–#95). `sg-v1.10.1` is a patch on v1.10.0; `sg-v1.11.1` is a patch on v1.11.0; `sg-v2.0.0` (`377e407b…` → `20c26768…`, published 2026-12-21T11:06:21Z, breaking shell unification #116 + #112/#113) has `sg-v2.1.0` as its additive successor | `git ls-remote --tags`, `gh release view sg-v1.10.0`, `gh release view sg-v2.1.0` |
 | Prior releases | `sg-v1.8.0` `857d4e4c…` → `3d9a8ee0`; `sg-v1.7.2` `77eeaa85…` → `90f42330`; `sg-v1.7.1` `8c968d9e…` → `d1f16455`; `sg-v1.7.0` `54a343db…` → `66ab9724` | `git ls-remote --tags` |
 
@@ -88,13 +98,44 @@ version; a separate dependency-bump PR moved the pin (first to `sg-v1.10.0`,
 then retargeted to the patch release **`sg-v1.10.1`** `825d6e92…`); a later
 separate bump pinned **`sg-v1.11.0`** `a12dd900…` and was retargeted to its
 patch **`sg-v1.11.1`** `fa024ff6…` (2026-12-21). **Now:** the pin
-is `sg-v2.9.1`, which was the latest released version at verification time
-(`sg-v2.9.2` — field/OTP contrast gate script/docs + version metadata
-2.9.1→2.9.2, no public API or theme change — was released upstream later,
-not pinned here);
+is `sg-v2.9.3`, the latest released version at verification time;
 `sg-v1.8.1`/`sg-v1.10.0`/`sg-v1.10.1`/`sg-v1.11.0`/`sg-v1.11.1`/`sg-v2.0.0`/
-`sg-v2.1.0`/`sg-v2.1.1`/`sg-v2.4.0`/`sg-v2.4.1`/`sg-v2.4.2` are historical.
-Any batch PR records the pin it captured on.
+`sg-v2.1.0`/`sg-v2.1.1`/`sg-v2.4.0`/`sg-v2.4.1`/`sg-v2.4.2`/`sg-v2.9.1`/
+`sg-v2.9.2` are historical. Any batch PR records the pin it captured on.
+
+### What `sg-v2.9.3` is (patch stack on `sg-v2.9.1`: field/OTP cell contrast gate + Submenu keyboard verification; release notes + source diff vs `sg-v2.9.1`)
+
+- **Pin facts:** annotated tag object `25e6ec98ae158b4609d73f18ac8e349a04862356`
+  (`git cat-file -t` = `tag`) → commit
+  `4ae05404d77a562dd6b88c27178e3ac7173146a9`; tagger 2026-12-26T00:55:16+08:00;
+  GitHub release `sg-v2.9.3 — Submenu keyboard verification` published
+  `2026-12-25T16:56:17Z` with 3 assets (`nsh-solid-glass-web.zip` 18513696
+  sha256 `66575cdb…`, `nsh-solid-glass-macos-arm64.zip` 20203414 sha256
+  `7e1638b7…`, `SHA256SUMS.txt` 188 sha256 `7cd210d7…`). Upstream delta
+  `sg-v2.9.1..sg-v2.9.3`: 9 commits, 24 files (+403/−75), 6 `A` + 18 `M`;
+  catalog 277 components / 37 modules / 137 Preview entries; **644 tests in 70
+  files**; contract gate 474 self-checks; contrast gate 85 self-tests.
+  Upstream `src/sg/version.ts` `SG_VERSION = "2.9.3"`.
+- **Per-tag additions (no public API change):**
+  - `sg-v2.9.2` (annotated tag `e9818f4f…` → commit `53ce9a73…`, published
+    2026-12-25T13:41:57Z): field/OTP cell contrast gate — `scripts/check-contrast.mjs`
+    `measure()` adds `field foreground` (4.5:1), `field muted` (4.5:1), `field
+    focus edge` (3:1) over the composited `field` pane and `cell foreground`
+    (4.5:1) over the composited `card` (OTP cell); `FIXTURE_THEME` gains `field`;
+    self-test 80 → 85; gate/test/docs-only; version metadata 2.9.1 → 2.9.2.
+  - `sg-v2.9.3` (tag `25e6ec98…` → `4ae05404…`, published 2026-12-25T16:56:17Z):
+    Submenu keyboard verification test/docs-only — new live test in
+    `src/sg/kit/overlay-a11y.test.tsx` (+85; file runs 17 tests) pins that the
+    `sg-v2.3.0`-recorded limitation "Submenu arrow roving does not reach
+    headless default-list rows" no longer reproduces on nsh 0.11.0; README ×12
+    pin lines/tests count 644 in 70 files; no `src/sg` source change other than
+    the test; no theme/motion/runtime/version change.
+- **No retained-item coverage claim changed in the bump:** `sg-v2.9.3` ships
+  no retained/migration counterpart change and **no new barrel export**.
+  Theme sha unchanged (`75ee5453…`); nsh 0.11.0 (`02c8f4f`) unchanged;
+  `git diff sg-v2.9.1..sg-v2.9.3 -- theme scripts/lint-solid-glass.mjs` empty.
+  Keel has no call site referencing the contrast script or the upstream test —
+  no product migration in the bump.
 
 ### What `sg-v2.9.1` is (7-tag bundle from `sg-v2.4.2`: preview state honesty round 2, ShortcutInput wrapper, ModelSelector slots, AIChatCommandView, MessageScroller virtual List, DecisionCard protocol, ConfirmDialog initial focus; release notes + source diff vs `sg-v2.4.2`)
 
@@ -492,7 +533,7 @@ records the register and the check; B1–B4 run the gate before starting/merging
   `nav-stack` was retained/frozen (`scripts/kit-disposition.mjs` kept it in
   `RETAINED`). No batch migrated any retained item.
 - **After the pin bump to `sg-v1.10.1` (historical; v1.10.0 already carried
-  these exports; current pin at that time was `sg-v1.11.1`, now `sg-v2.9.1`):** the pinned surface gained
+  these exports; current pin at that time was `sg-v1.11.1`, now `sg-v2.9.3`):** the pinned surface gained
   `NavStack`/`NavPage`/`createNavStack`, so **`nav-stack` left the retained
   list** (`scripts/kit-disposition.mjs` removed its `RETAINED` entry; it
   is now `migrating`, a migration candidate — NOT migrated by this bump or by
@@ -545,11 +586,11 @@ records the register and the check; B1–B4 run the gate before starting/merging
 ## 3. Ready-to-send `#NSH-Solid-Glass` briefing (updated facts)
 
 > Snapshot as of `sg-v2.2.0` (when this briefing was drafted); the current pin
-> is `sg-v2.9.1`.
+> is `sg-v2.9.3`.
 >
 > 我们是 Keel（jixoai/keel），S1 已完成 Button/IconButton/Badge 原样消费，S2
 > 已确认 NativeShell/AppShell 路线（S2-A 已合并；当时 pin `sg-v2.2.0`，当前
-> pin `sg-v2.9.1`）。
+> pin `sg-v2.9.3`）。
 > 现在准备 S3 组件迁移（B0 前置已落地），想确认剩余通用组件的去向：
 >
 > 1) 通用组件：`InputGroup`（单行表单 frame，区别于现有 AI InputGroup，

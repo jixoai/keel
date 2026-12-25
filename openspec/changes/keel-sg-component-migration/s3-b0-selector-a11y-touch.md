@@ -3,13 +3,17 @@
 Applies to every migrated kit component and its tests/harnesses. The B0
 snapshot below was verified against the then-pinned `sg-v1.8.1` (`312ad02`)
 its `src/sg/**` and its TUI a11y tree (no paint added). The current pin is
-**`sg-v2.9.1`** (`0f81a895…`, additive patch on `sg-v2.9.0`: `ConfirmDialog`/
-`AlertDialog` open with keyboard focus on the footer Cancel + optional
-`OverlayButton` `ref`; the bundle from `sg-v2.4.2` also adds
-`GlassShortcutInput`, `ModelSelector` slots/`renderOption`/controlled open,
+**`sg-v2.9.3`** (`4ae05404…`, patch stack on `sg-v2.9.1`: `sg-v2.9.2`
+field/OTP cell contrast gate (script/docs-only) and `sg-v2.9.3` Submenu
+keyboard verification (test/docs-only); no new barrel export, no public API;
+theme sha unchanged; runtime nsh 0.11.0 unchanged; prior pin `sg-v2.9.1`
+`0f81a895…`, additive patch on `sg-v2.9.0`: `ConfirmDialog`/`AlertDialog`
+open with keyboard focus on the footer Cancel + optional `OverlayButton`
+`ref`; the bundle from `sg-v2.4.2` also adds `GlassShortcutInput`,
+`ModelSelector` slots/`renderOption`/controlled open,
 `AIChatCommandView`/`aiChatCommandSlice`, `MessageScroller` virtual `List`
-body and the `DecisionCard` protocol (37th module); theme sha unchanged;
-runtime nsh 0.11.0 unchanged; prior pin `sg-v2.4.2` `8a4b6b5f…`, additive
+body and the `DecisionCard` protocol (37th module); prior pin `sg-v2.4.2`
+`8a4b6b5f…`, additive
 patch on `sg-v2.4.1`: IME/CJK composition gating — internal
 `compositionGate()`, `Composer`/`PromptInput` refuse submit while composing or
 in the turn a composition ends; additive `onCompositionChange`; prior pin
@@ -79,7 +83,7 @@ Keel in the bump (their selector contracts belong to the migration PR).
 6. **TUI + web parity:** a batch updates its TUI/web tests to the sg contract
    in the same PR; gallery/preview entries use sg's API.
 
-## 2. sg-v1.8.1 selector surface observed by B0 (snapshot; current pin is sg-v2.9.1)
+## 2. sg-v1.8.1 selector surface observed by B0 (snapshot; current pin is sg-v2.9.3)
 
 | Component | testID on sg? | role / accessible name | state exposed | Recommended test selector |
 |---|---|---|---|---|

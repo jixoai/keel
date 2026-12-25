@@ -6,17 +6,20 @@ single recipe; nothing below is hand-written per batch.
 
 ## 1. Baseline facts (record before any capture)
 
-- **Pinned sg:** `sg-v2.9.1` (`0f81a895f291e80035dde23b0dcf1e4405307335`,
-  annotated tag `d5b0e4d8…`, published 2026-12-25T08:25:18Z; additive patch on
-  `sg-v2.9.0`: `ConfirmDialog`/`AlertDialog` open with keyboard focus on the
-  footer Cancel + optional `OverlayButton` `ref`; the bundle also carries
-  `sg-v2.4.3`/`v2.5.0`/`v2.6.0`/`v2.7.0`/`v2.8.0`/`v2.9.0` — `GlassShortcutInput`,
-  `ModelSelector` slots/`renderOption`/controlled open, `AIChatCommandView` +
-  `aiChatCommandSlice`, `MessageScroller` virtualized `List` body and the
-  `DecisionCard` protocol (37th public module `src/sg/kit/decision.tsx`); theme
-  sha unchanged; nsh 0.11.0 unchanged; no breaking API), latest released
+- **Pinned sg:** `sg-v2.9.3` (`4ae05404d77a562dd6b88c27178e3ac7173146a9`,
+  annotated tag `25e6ec98…`, published 2026-12-25T16:56:17Z; 2 upstream patch
+  tags after `sg-v2.9.1`: `sg-v2.9.2` field/OTP cell contrast gate
+  (script/docs-only) and `sg-v2.9.3` Submenu keyboard verification
+  (test/docs-only); no new barrel export, no public API, theme, motion or
+  runtime change; theme sha unchanged; nsh 0.11.0 unchanged), latest released
   upstream at verification (see `s3-b0-retained-upstream-register.md`). Prior
-  pins: `sg-v2.4.2`
+  pins: `sg-v2.9.1` (`0f81a895…`, additive patch on `sg-v2.9.0`: `ConfirmDialog`/
+  `AlertDialog` open with keyboard focus on the footer Cancel + optional
+  `OverlayButton` `ref`; the bundle also carries `sg-v2.4.3`/`v2.5.0`/`v2.6.0`/
+  `v2.7.0`/`v2.8.0`/`v2.9.0` — `GlassShortcutInput`, `ModelSelector` slots/
+  `renderOption`/controlled open, `AIChatCommandView` + `aiChatCommandSlice`,
+  `MessageScroller` virtualized `List` body and the `DecisionCard` protocol
+  (37th public module `src/sg/kit/decision.tsx`)), `sg-v2.4.2`
   (`8a4b6b5f…`, additive patch on `sg-v2.4.1`: IME/CJK composition gating —
   `compositionGate()` in `Composer`/`PromptInput`, additive
   `onCompositionChange`), `sg-v2.4.1`
@@ -51,9 +54,10 @@ single recipe; nothing below is hand-written per batch.
   re-captured on that pin, and consumes the upstream `#111` single-construction
   fix; merged as #561 on main `889b6321`). The `sg-v2.1.1` patch bump, the
   `sg-v2.2.0` minor bump, the `sg-v2.3.0` minor bump, the `sg-v2.4.0`
-  minor bump, the `sg-v2.4.1` patch bump, the `sg-v2.4.2` patch bump and the
-  `sg-v2.9.1` pin bump (7 tags at once, from `sg-v2.4.2`) have no new evidence
-  dir (theme unchanged, no product visual change; no component migrated in the
+  minor bump, the `sg-v2.4.1` patch bump, the `sg-v2.4.2` patch bump, the
+  `sg-v2.9.1` pin bump (7 tags at once, from `sg-v2.4.2`) and the `sg-v2.9.3`
+  patch bump (2 tags at once, from `sg-v2.9.1`) have no new evidence dir
+  (theme unchanged, no product visual change; no component migrated in the
   bump).
 - **Shell baseline sequence (already executed):** S2-A merged `f41775ca` →
   `chore/sg-v1.8.1` bump `82616bbc` (includes v1.7.2 left-nav scroll,
