@@ -2373,9 +2373,16 @@ self-tests; runtime nsh 0.11.0 (`02c8f4f`) unchanged.
 
 **Keel impact:** Keel consumes sg `Segmented` as-is through
 `web/src/ui/kit/components/segmented.tsx` at 9 `<Segmented>` JSX call sites in
-8 product files under `web/src/screens/` (10 product mounts: `IdentitySegmented`
-mounts twice in `identity.tsx`; the 9th file is the `alignment.harness.tsx`
-kit harness). `web/src/open-intelligent/**` does NOT consume sg `Segmented` —
+8 product files under `web/src/screens/`, **12 production mounts**: 3 sites
+mount twice — `IdentitySegmented` (`common.tsx:408`) in `identity.tsx:68,177`
+(2), `InspectorTabs` (`run.tsx:1142`) in `run.tsx:1128,1660` (2) and
+`CredentialField` (`settings-credential.tsx:209`) in `settings.tsx:2865,4572`
+(2) — and the other 6 sites mount once (`records.tsx:522`,
+`run.tsx:444`, `task-panel.tsx:126`, `teams.tsx:719`,
+`settings-devices.tsx:772`, `settings-skills.tsx:510`). One further
+non-product file, `web/src/ui/kit/components/alignment.harness.tsx`, mounts a
+kit-harness `Segmented` (10th file overall, outside `web/src/screens/`).
+`web/src/open-intelligent/**` does NOT consume sg `Segmented` —
 its `SegmentedControl` (`ui/selection.tsx`) is a local `NativeToggleGroup`
 implementation and is unaffected. Because the DOM/a11y
 role changed from `tablist`/`tab`/`selected` to `radiogroup`/`radio`/`checked`,
