@@ -1,6 +1,6 @@
 {
   "codeCommit": "e03b29f89c288dbe4cac8ecb28e1af36a372be1c",
-  "coverageHead": "46b18bc6cd11f12ff718e33a8b348723428048ef",
+  "coverageHead": "05cf9e3f6f1672c7765819dbba94591af9b25a4b",
   "baseCommit": "1da22c15e3b17a55548fc054c8186ef2840b9361",
   "diffBaseCommit": "1da22c15e3b17a55548fc054c8186ef2840b9361",
   "visualBaselineCommit": "82616bbc9bc4e607da41de1a20d0f841a834509b",
@@ -84,6 +84,13 @@
       "date": "2026-12-25"
     },
     {
+      "file": "openspec/changes/keel-embeddable-board-view/design.md",
+      "type": "type 1",
+      "proof": "Planning design doc §4.1 correction (permissions caveat: ChatView consults the engine's effective permission set at session.freeze, decision skip/batch use the capability gate); `openspec validate keel-embeddable-board-view --strict` PASS; no runtime surface.",
+      "registrant": "lamp1",
+      "date": "2026-12-25"
+    },
+    {
       "file": "openspec/changes/keel-embeddable-board-view/tasks.md",
       "type": "type 1",
       "proof": "OpenSpec task checklist/slice status for Slice B4; `openspec validate keel-embeddable-board-view --strict` PASS; no runtime surface.",
@@ -114,7 +121,7 @@
     {
       "file": "web/src/embed/board-view.tui.test.tsx",
       "type": "type 1",
-      "proof": "New TUI test matrix: 23 cases over the harness (queue, loading-gate, task, task-missing, channel, initial-query, readonly, writable, empty/slots, error, board-401, server-403, missing-board-read, whoami-error, no-transport, loading, no-nav, nav, visibility, theme, density, layout, chat-board); `cd web && nsh test --target tui src/embed/board-view.tui.test.tsx` 23 passed 0 failed.",
+      "proof": "New TUI test matrix: 23 cases over the harness (queue, loading-gate, task, task-missing, channel, initial-query, readonly, writable, empty/slots incl. filtered/archived/no-channel branches, error, board-401, server-403, missing-board-read, whoami-error, no-transport, loading, no-nav incl. no-handler workspace CTA, nav, visibility, theme, density, layout, chat-board); `cd web && nsh test --target tui src/embed/board-view.tui.test.tsx` 23 passed 0 failed.",
       "registrant": "lamp1",
       "date": "2026-12-25"
     }
@@ -913,7 +920,7 @@
     {
       "name": "changed files covered (UNCOVERED=0)",
       "pass": true,
-      "detail": "0 uncovered (7 changed files in 1da22c15e3..46b18bc6cd)"
+      "detail": "0 uncovered (8 changed files in 1da22c15e3..05cf9e3f6f)"
     },
     {
       "name": "sourceDirtyAtCapture is empty",
@@ -924,9 +931,10 @@
   "residuals": {
     "visionLimitation": "The capture environment's vision model receives only a text description of a screenshot (no pixels), so no visual PASS is claimed; the bundle's screenshots are available for human/vision review, and every assertion here is DOM/text/geometry/luminance based.",
     "beforeBuildHasNoEmbed": "The before build is the change's visual baseline origin/main 82616bbc (before slices B0–B4): it has no KeelHarnessBoardView component, so embed captures are after-harness-only; the before/after app parity pairs /board queue/task/sync/automation exercise the same BoardSurface the embed renders (before != after asserted for every surface at 1280 dark).",
-    "coverageBinding": "PR diff base 1da22c15e3b17a55548fc054c8186ef2840b9361 vs visual baseline 82616bbc9bc4e607da41de1a20d0f841a834509b: coverage binds to the PR's real diff (1da22c15e3..46b18bc6cd); the before build is the change baseline recorded separately as visualBaselineCommit.",
+    "coverageBinding": "PR diff base 1da22c15e3b17a55548fc054c8186ef2840b9361 vs visual baseline 82616bbc9bc4e607da41de1a20d0f841a834509b: coverage binds to the PR's real diff (1da22c15e3..05cf9e3f6f); the before build is the change baseline recorded separately as visualBaselineCommit.",
     "nativeHostsNotClaimed": "Native host packaging/window/auth verification is Void's responsibility; Keel proves the TUI fixture harness + packed web builds only. Windows is not verified.",
-    "notCapturedStates": "TUI-only states (theme prop, density, layout forced compact/wide, initialQuery, visibility header/filters, slots, no-nav/nav handlers, save-in-flight) are covered by web/src/embed/board-view.tui.test.tsx rather than screenshots."
+    "notCapturedStates": "TUI-only states (theme prop, density, layout forced compact/wide, initialQuery, visibility header/filters, slots, no-nav/nav handlers, save-in-flight) are covered by web/src/embed/board-view.tui.test.tsx rather than screenshots.",
+    "harnessLangMetadata": "Harness captures record facts.lang = \"en\": the harness entry does not mount the App root's <Head lang>/syncDocumentLang, so the page's <html lang> stays at the default while the rendered copy is zh-CN (locale emulation + pinned zh-CN translations, asserted via the visible text). Fixture-only metadata, not a product page; the app captures record zh-CN."
   },
   "tui": {
     "log": "/private/tmp/keel-b4-tui.log",
