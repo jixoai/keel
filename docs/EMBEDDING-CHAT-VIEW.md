@@ -19,8 +19,9 @@ import type { ChatViewNavigationIntent } from "../../keel/web/src/embed/contract
 
 The exact relative path depends on where Keel source sits in the host tree. The
 host compiles TSX with NSH and links the same `nsh` runtime version the Keel
-client pins (`web/nsh.json`); the component draws only native NSH views and the
-project kit.
+client pins (`nsh 0.11.0`, pinned by `.github/workflows/ci.yml` `version:
+v0.11.0`; the `nsh-extra` 0.11.0 module is pinned in `web/nsh.lock`); the
+component draws only native NSH views and the project kit.
 
 ## Minimal embed
 

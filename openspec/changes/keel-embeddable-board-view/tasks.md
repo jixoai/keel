@@ -337,6 +337,11 @@ independent review gives MERGE.
 > (cross-reference + same-engine/permissions caveat), and
 > `openspec/changes/keel-embeddable-board-view/evidence/2026-12-25-board-view/`
 > (`capture.mjs`, `report.json`, `report.html`, `coverage.json`, 134 shots).
+> **No-handler workspace CTA:** the TUI `no-nav-workspace` case (permission
+> face's back press is a no-op with no handlers) and the headless no-handler
+> navigation coverage in `web/src/embed/board-runtime.test.ts` (`openTask`,
+> `back`, `navigate`, `workspace` all no-ops) both cover design §11.1's
+> `no-nav` workspace CTA row.
 > **B4.2 store test:** `web/src/embed/board-view.store.test.tsx` already exists
 > from B1 (9 cases: open/query/channel/task/unmount, initialQuery applied once,
 > channel pin, face mapping, reset UI on unmount, whoami fail-closed, pinned
@@ -344,9 +349,10 @@ independent review gives MERGE.
 > `board-view.store.test.ts` name was not duplicated as a second file.
 > **Evidence:** before = visual baseline `origin/main` `82616bbc`, after =
 > code commit (product build + harness entry build); 390×844/1280×900/1440×900
-> × light/dark; 24 app parity cells + 86 embed cells = 134 captures, 160
-> assertions, 0 failed, UNCOVERED=0, `sourceDirtyAtCapture=[]`; cleanup
-> verified (browser closed, ports 13790–13792 released);
+> × light/dark; 24 app parity pairs (48 cells: 24 before + 24 after) + 86
+> embed cells = 134 captures, 160 assertions, 0 failed, UNCOVERED=0,
+> `sourceDirtyAtCapture=[]`; cleanup verified (browser closed, ports
+> 13790–13792 released);
 > `node scripts/s3-evidence-template.mjs --check --base 1da22c15e --head HEAD
 > --coverage coverage.json --dir <evidence>` PASS.
 > **Gates:** `nsh check` clean; `board-view.tui.test.tsx` 23/23; embed smoke

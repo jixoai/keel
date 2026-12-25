@@ -32,9 +32,13 @@ const valueOf = (line: string, key: string): string => {
   const match = new RegExp(`(?:^|[ ])${key}=([^ ]*)`).exec(line);
   return match ? match[1]! : "";
 };
-const callsOf = (app: { texts: () => string[] }) => Number(valueOf(callsLine(app), "calls") ?? "-1");
-const writesOf = (app: { texts: () => string[] }) => Number(valueOf(callsLine(app), "writes") ?? "-1");
-const messagesOf = (app: { texts: () => string[] }) => Number(valueOf(callsLine(app), "messages") ?? "-1");
+const numOf = (app: { texts: () => string[] }, key: string): number => {
+  const raw = valueOf(callsLine(app), key);
+  return raw === "" ? -1 : Number(raw);
+};
+const callsOf = (app: { texts: () => string[] }) => numOf(app, "calls");
+const writesOf = (app: { texts: () => string[] }) => numOf(app, "writes");
+const messagesOf = (app: { texts: () => string[] }) => numOf(app, "messages");
 const eventsOf = (app: { texts: () => string[] }) =>
   app.texts().filter((text) => /^(task:|nav:|back|workspace|view:|queue$|query:|seeded)/.test(text));
 
@@ -215,11 +219,20 @@ test("TUI: empty/slots——默认空态，slots.empty 只替换默认零行分�
   expect(slots.shows("id:board-slot-header")).toBe(true);
   expect(slots.shows("id:board-slot-footer")).toBe(true);
 
-  // The filtered branch keeps its own face even when slots.empty is supplied.
+  // The filtered/archived/no-channel branches keep their own faces even when
+  // slots.empty is supplied.
   const filtered = await harness("slots-filtered");
   await filtered.waitFor("id:board-queue-empty-filtered", { timeout: 20_000 });
   expect(filtered.shows("id:host-slot-empty")).toBe(false);
   expect(filtered.shows("id:board-queue-empty")).toBe(false);
+
+  const archived = await harness("slots-archived");
+  await archived.waitFor("id:board-queue-empty-archived", { timeout: 20_000 });
+  expect(archived.shows("id:host-slot-empty")).toBe(false);
+
+  const noChannels = await harness("slots-no-channels");
+  await noChannels.waitFor("id:board-queue-empty-channels", { timeout: 20_000 });
+  expect(noChannels.shows("id:host-slot-empty")).toBe(false);
 });
 
 test("TUI: error——队列 500 显示请求号与重试", async () => {
@@ -297,7 +310,6 @@ test("TUI: loading——队列读取未落地时显示骨架", async () => {
 test("TUI: no-nav——无处理器：行点击/返回/工作台都是 no-op，路由与事件日志不变", async () => {
   const app = await harness("no-nav");
   await app.waitFor("id:board-row-809", { timeout: 20_000 });
-  const before = app.texts().join("\n");
   const routeBefore = valueOf(callsLine(app), "route");
   await app.press("id:board-row-809");
   await new Promise((resolve) => setTimeout(resolve, 150));
@@ -315,6 +327,16 @@ test("TUI: no-nav——无处理器：行点击/返回/工作台都是 no-op，�
   expect(eventsOf(task)).toEqual([]);
   expect(task.shows("id:board-task-page")).toBe(true);
   expect(valueOf(callsLine(task), "route")).toBe("workspace");
+
+  // The permission face's workspace back is a no-op too when no handler is
+  // supplied (the face still renders; the press emits nothing and stays put).
+  const perm = await harness("no-nav-workspace");
+  await perm.waitFor("id:board-permission", { timeout: 20_000 });
+  await perm.press("id:page-permission-back");
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  expect(eventsOf(perm)).toEqual([]);
+  expect(perm.shows("id:board-permission")).toBe(true);
+  expect(valueOf(callsLine(perm), "route")).toBe("workspace");
 });
 
 test("TUI: nav——处理器记录 task/back/workspace/query，路由不变；别名与 onNavigate 都跑", async () => {

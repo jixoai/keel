@@ -29,7 +29,8 @@
 //   missing-board-read-none whoami lacks board.read and task.read → NotFoundPage
 //   loading-gate           whoami settles late → board-view-loading first, then content
 //   loading                board reads never settle → board-queue-skeleton
-//   no-nav / no-nav-task   no handlers: row press, back, workspace are no-ops
+//   no-nav / no-nav-task   no handlers: row press, back are no-ops
+//   no-nav-workspace       no handlers: the permission face's workspace back is a no-op
 //   nav / nav-task         handlers log task:<id>, back, workspace, query:<search>
 //   nav-workspace          the permission face's back emits workspace
 //   visibility-header      visibility.header:false → no header/tabs, rows remain
@@ -37,6 +38,8 @@
 //   visibility-all-on      every visibility key true: embed still hides management faces
 //   slots / slots-filtered slots.header/footer/empty bands (empty replaces only the
 //                          default zero-row face, not the filtered branch)
+//   slots-archived         slots.empty does not replace the archived empty branch
+//   slots-no-channels      slots.empty does not replace the no-channel branch
 //   theme-dark             theme="dark" sets the NSH scheme
 //   theme-omitted          omitted leaves the host scheme untouched
 //   density-compact        density="compact" narrows the chrome spacing
@@ -123,7 +126,9 @@ const fetchImpl = async (input: string, init?: RequestInit): Promise<Response> =
   const rel = new URL(url).pathname;
   if (rel === "/v1/auth/whoami") {
     if (scenario() === "loading-gate") {
-      await new Promise<void>((resolve) => setTimeout(resolve, 180));
+      // Long enough that the first observation reliably sees the bootstrap
+      // loading face even on a loaded machine; the test then waits for content.
+      await new Promise<void>((resolve) => setTimeout(resolve, 600));
       return json(200, whoami());
     }
     if (whoamiFailuresLeft > 0) {
@@ -143,6 +148,7 @@ const fetchImpl = async (input: string, init?: RequestInit): Promise<Response> =
   }
   if (rel === "/v1/board/channels") {
     if (isServer403()) return json(403, { error: "missing_relation", reason: "missing_relation", requiredKey: "board.read" });
+    if (scenario() === "slots-no-channels") return json(200, { channels: [], cursor: "" });
     return json(200, {
       channels: [{ path: "work", lastIndex: 1, messages: 1, threads: 1 }, { path: "tasks/777", lastIndex: 1, messages: 1, threads: 1 }],
       cursor: "1",
@@ -154,7 +160,7 @@ const fetchImpl = async (input: string, init?: RequestInit): Promise<Response> =
     if (scenario() === "error") return json(500, { error: "pull failed" }, { "x-request-id": "req-embed-1" });
     if (isServer403()) return json(403, { error: "missing_relation", reason: "missing_relation", requiredKey: "board.read" });
     if (scenario() === "loading") return await new Promise<Response>(() => {});
-    if (scenario() === "empty" || scenario() === "slots" || scenario() === "slots-filtered") return json(200, { tasks: [], cursor: "" });
+    if (scenario() === "empty" || scenario() === "slots" || scenario() === "slots-filtered" || scenario() === "slots-archived" || scenario() === "slots-no-channels") return json(200, { tasks: [], cursor: "" });
     if (scenario() === "channel") {
       return json(200, {
         tasks: [{ message: taskMessage("809", ["claim", "reply"], "tasks/777"), replies: 0 }],
@@ -303,7 +309,7 @@ const visibilityFor = (name: string) => {
 };
 
 function slotsFor(name: string) {
-  if (name === "slots" || name === "slots-filtered") {
+  if (name === "slots" || name === "slots-filtered" || name === "slots-archived" || name === "slots-no-channels") {
     return {
       header: <Text testID="host-slot-header">宿主页头</Text>,
       footer: <Text testID="host-slot-footer">宿主页脚</Text>,
@@ -320,7 +326,9 @@ const initialQueryFor = (name: string) =>
       ? { channel: "work" }
       : name === "slots-filtered"
         ? { state: "completed" as const }
-        : undefined;
+        : name === "slots-archived"
+          ? { archived: true }
+          : undefined;
 
 const readOnlyFor = (name: string) => (name === "writable" ? false : undefined);
 const densityFor = (name: string) => (name === "density-compact" ? ("compact" as const) : undefined);

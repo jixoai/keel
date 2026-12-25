@@ -30,8 +30,9 @@ import type {
 
 The exact relative path depends on where Keel source sits in the host tree. The
 host compiles TSX with NSH and links the same `nsh` runtime version the Keel
-client pins (`web/nsh.json`); the component draws only native NSH views and the
-project kit.
+client pins (`nsh 0.11.0`, pinned by `.github/workflows/ci.yml` `version:
+v0.11.0`; the `nsh-extra` 0.11.0 module is pinned in `web/nsh.lock`); the
+component draws only native NSH views and the project kit.
 
 ## Minimal embed
 
@@ -117,9 +118,12 @@ The data source is the Keel Harness API through the dedicated transport:
 - **Engine permissions caveat.** `web/src/data/permissions.ts` is a module
   singleton: in one engine with Chat + Board, the board's whoami answer is the
   engine's effective permission set. ChatView's `installChatTransport` never
-  loads permissions, and ChatView reads `can()` only for decision affordances.
-  On whoami success/failure the same account's permissions apply to both views;
-  a host passing two different origins must ensure they represent the same
+  reads whoami; ChatView consults the engine's effective permission set where
+  it gates affordances (for example `session.freeze` in
+  `web/src/screens/session-freeze.tsx`), while the decision skip/batch gates
+  use the deployment capability gate (`web/src/data/capabilities.ts`). On
+  whoami success/failure the same account's permissions apply to both views; a
+  host passing two different origins must ensure they represent the same
   account.
 
 The host owns authentication. Keel does not issue a login flow inside the
@@ -187,9 +191,12 @@ emits `back` (not a management-view queue switch).
   single-column layout; `layout="wide"` forces the two-pane desktop layout.
   A 600px pane inside a 1440px window renders the compact single-column task
   page with no clipping.
-- `density="compact"` narrows the board chrome spacing (header padding,
-  tab/row/filter gaps, empty-state padding); labels, rows and content are
-  identical.
+- `density="compact"` narrows the board chrome spacing only, at these
+  `boardViewDensity()` sites: `surface.tsx:1343` (slot-header paddingTop),
+  `surface.tsx:1356` (content paddingTop), `surface.tsx:1359` (content gap),
+  `queue.tsx:187` (state-chips paddingTop), `queue.tsx:217` (filter-button
+  wrapper paddingTop) and `queue.tsx:1165` (keyboard-hint paddingTop). Labels,
+  rows and content are identical.
 - `theme` calls NSH `setColorScheme` only when provided; omitted, the host's
   scheme stands (including host-side switches).
 
@@ -206,10 +213,11 @@ The change landed in slices B0–B4:
   notifications (`boardViewQueryChange`).
 - **B3** task read-only gates, keymaps/escape precedence, visibility, slots,
   layout/theme/density, and the final props surface.
-- **B4** the TUI fixture harness (`web/src/embed/board-view.harness.tsx`), the
-  TUI matrix (`board-view.tui.test.tsx`), the headless store tests
-  (`board-view.store.test.tsx`), this guide and the script-generated evidence
-  under `openspec/changes/keel-embeddable-board-view/evidence/`.
+- **B4** the TUI fixture harness (`web/src/embed/board-view.harness.tsx`) and
+  its top-level evidence entry (`web/board-view-harness.tsx`), the TUI matrix
+  (`board-view.tui.test.tsx`), this guide and the script-generated evidence
+  under `openspec/changes/keel-embeddable-board-view/evidence/`. The existing
+  B1 headless store suite (`board-view.store.test.tsx`) is exercised as-is.
 
 The first slice is queue + task read-only canvas (or opt-in task writes);
 management faces, write intents, task-workspace binding and multiple BoardViews
