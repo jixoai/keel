@@ -1,0 +1,967 @@
+{
+  "codeCommit": "e03b29f89c288dbe4cac8ecb28e1af36a372be1c",
+  "coverageHead": "46b18bc6cd11f12ff718e33a8b348723428048ef",
+  "baseCommit": "1da22c15e3b17a55548fc054c8186ef2840b9361",
+  "diffBaseCommit": "1da22c15e3b17a55548fc054c8186ef2840b9361",
+  "visualBaselineCommit": "82616bbc9bc4e607da41de1a20d0f841a834509b",
+  "sourceDirtyAtCapture": [],
+  "builds": {
+    "before": {
+      "commit": "82616bbc9bc4e607da41de1a20d0f841a834509b",
+      "package": {
+        "sha256": "7e00b1031a767744185bda3b27af277feab0cf8307c0014c33d8876c06d0437c",
+        "files": 83
+      },
+      "nsh": "0.10.1"
+    },
+    "after": {
+      "commit": "e03b29f89c288dbe4cac8ecb28e1af36a372be1c",
+      "package": {
+        "sha256": "8b50860ba048072beb1ee30149f20e7ad508bceb30160be231f63c600694e72e",
+        "files": 87
+      },
+      "nsh": "0.11.0"
+    },
+    "harness": {
+      "commit": "e03b29f89c288dbe4cac8ecb28e1af36a372be1c",
+      "package": {
+        "sha256": "348feb4401fc7daa045508168f379c76ebc36575c0db9dac04bc7b0cba2339aa",
+        "files": 78
+      },
+      "entry": "web/board-view-harness.tsx",
+      "nsh": "0.11.0"
+    }
+  },
+  "matrix": {
+    "viewports": [
+      "1440x900",
+      "1280x900",
+      "390x844"
+    ],
+    "themes": [
+      "light",
+      "dark"
+    ],
+    "locale": "zh-CN",
+    "app": [
+      "app-queue",
+      "app-task",
+      "app-sync",
+      "app-automation"
+    ],
+    "embed": [
+      "embed-queue",
+      "embed-task",
+      "embed-task-missing",
+      "embed-channel",
+      "embed-readonly",
+      "embed-writable",
+      "embed-empty",
+      "embed-error",
+      "embed-board-401",
+      "embed-permission-server-403",
+      "embed-missing-board-read",
+      "embed-whoami-error",
+      "embed-no-transport",
+      "embed-chat-board",
+      "embed-layout-narrow"
+    ]
+  },
+  "visual": [],
+  "exemptions": [
+    {
+      "file": "docs/EMBEDDING-BOARD-VIEW.md",
+      "type": "type 1",
+      "proof": "Documentation (host integration guide: import, props, transport/whoami, board-local 401, permission caveat, navigation events, read-only/writes, slices, same-engine Chat+Board, limits); `node site/scripts/check-citations.mjs` 1508 OK; no product UI or runtime surface.",
+      "registrant": "lamp1",
+      "date": "2026-12-25"
+    },
+    {
+      "file": "docs/EMBEDDING-CHAT-VIEW.md",
+      "type": "type 1",
+      "proof": "Documentation cross-reference: new 'Same-engine board view' section links EMBEDDING-BOARD-VIEW.md and records the shared-engine permissions caveat; `node site/scripts/check-citations.mjs` 1508 OK; no product UI or runtime surface.",
+      "registrant": "lamp1",
+      "date": "2026-12-25"
+    },
+    {
+      "file": "openspec/changes/keel-embeddable-board-view/tasks.md",
+      "type": "type 1",
+      "proof": "OpenSpec task checklist/slice status for Slice B4; `openspec validate keel-embeddable-board-view --strict` PASS; no runtime surface.",
+      "registrant": "lamp1",
+      "date": "2026-12-25"
+    },
+    {
+      "file": "scripts/web-tests-shards.json",
+      "type": "type 1",
+      "proof": "Test shard manifest: `node scripts/web-tests-shards.mjs --generate` auto-assigned src/embed/board-view.tui.test.tsx to shard a (211 files a=70 b=69 c=72); `--check` PASS.",
+      "registrant": "lamp1",
+      "date": "2026-12-25"
+    },
+    {
+      "file": "web/board-view-harness.tsx",
+      "type": "type 1",
+      "proof": "Evidence entry root beside web/nsh.json (imports src/embed/board-view.harness; same pattern as web/BoardStates.tsx) so `nsh package --target web board-view-harness.tsx` reads the real app manifest; renders the harness only for this bundle's shots/harness/; no product surface.",
+      "registrant": "lamp1",
+      "date": "2026-12-25"
+    },
+    {
+      "file": "web/src/embed/board-view.harness.tsx",
+      "type": "type 1",
+      "proof": "TUI/web fixture harness (design §11.1 scenario matrix; injected fetch/baseUrl; event log; static `?scenario=`/`?appearance=` mode). Exercised by web/src/embed/board-view.tui.test.tsx (23/23 TUI PASS) and captured across the harness matrix in this bundle's shots/harness/; renders no product surface.",
+      "registrant": "lamp1",
+      "date": "2026-12-25"
+    },
+    {
+      "file": "web/src/embed/board-view.tui.test.tsx",
+      "type": "type 1",
+      "proof": "New TUI test matrix: 23 cases over the harness (queue, loading-gate, task, task-missing, channel, initial-query, readonly, writable, empty/slots, error, board-401, server-403, missing-board-read, whoami-error, no-transport, loading, no-nav, nav, visibility, theme, density, layout, chat-board); `cd web && nsh test --target tui src/embed/board-view.tui.test.tsx` 23 passed 0 failed.",
+      "registrant": "lamp1",
+      "date": "2026-12-25"
+    }
+  ],
+  "assertions": [
+    {
+      "name": "source tree clean at capture",
+      "pass": true,
+      "detail": "no tracked changes"
+    },
+    {
+      "name": "cleanup: browser closed and every server port released",
+      "pass": true,
+      "detail": "{\"browserClosed\":true,\"browserExited\":true,\"serversClosed\":[{\"port\":13790,\"released\":true},{\"port\":13791,\"released\":true},{\"port\":13792,\"released\":true}],\"allReleased\":true,\"ports\":[13790,13791,13792]}"
+    },
+    {
+      "name": "before build present",
+      "pass": true,
+      "detail": "/private/tmp/keel-550-b4-builds/before/Keel"
+    },
+    {
+      "name": "before package hash recorded",
+      "pass": true,
+      "detail": "83 files 7e00b1031a76"
+    },
+    {
+      "name": "after build present",
+      "pass": true,
+      "detail": "/private/tmp/keel-550-b4-builds/after/Keel"
+    },
+    {
+      "name": "after package hash recorded",
+      "pass": true,
+      "detail": "87 files 8b50860ba048"
+    },
+    {
+      "name": "harness build present",
+      "pass": true,
+      "detail": "/private/tmp/keel-550-b4-builds/after-harness/Keel"
+    },
+    {
+      "name": "harness package hash recorded",
+      "pass": true,
+      "detail": "78 files 348feb4401fc"
+    },
+    {
+      "name": "matrix: app parity before 24 cells captured",
+      "pass": true,
+      "detail": "24/24"
+    },
+    {
+      "name": "matrix: app parity after 24 cells captured",
+      "pass": true,
+      "detail": "24/24"
+    },
+    {
+      "name": "matrix: embed harness 86 cells captured",
+      "pass": true,
+      "detail": "86/86"
+    },
+    {
+      "name": "before app-queue: expected board root rendered",
+      "pass": true,
+      "detail": "{\"page\":true,\"queue\":true,\"task\":false,\"sync\":false,\"automation\":false}"
+    },
+    {
+      "name": "before app-task: expected board root rendered",
+      "pass": true,
+      "detail": "{\"page\":true,\"queue\":false,\"task\":true,\"sync\":false,\"automation\":false}"
+    },
+    {
+      "name": "before app-sync: expected board root rendered",
+      "pass": true,
+      "detail": "{\"page\":true,\"queue\":false,\"task\":false,\"sync\":true,\"automation\":false}"
+    },
+    {
+      "name": "before app-automation: expected board root rendered",
+      "pass": true,
+      "detail": "{\"page\":true,\"queue\":false,\"task\":false,\"sync\":false,\"automation\":true}"
+    },
+    {
+      "name": "after app-queue: expected board root rendered",
+      "pass": true,
+      "detail": "{\"page\":true,\"queue\":true,\"task\":false,\"sync\":false,\"automation\":false}"
+    },
+    {
+      "name": "after app-task: expected board root rendered",
+      "pass": true,
+      "detail": "{\"page\":true,\"queue\":false,\"task\":true,\"sync\":false,\"automation\":false}"
+    },
+    {
+      "name": "after app-sync: expected board root rendered",
+      "pass": true,
+      "detail": "{\"page\":true,\"queue\":false,\"task\":false,\"sync\":true,\"automation\":false}"
+    },
+    {
+      "name": "after app-automation: expected board root rendered",
+      "pass": true,
+      "detail": "{\"page\":true,\"queue\":false,\"task\":false,\"sync\":false,\"automation\":true}"
+    },
+    {
+      "name": "harness embed-queue 1440 light: expected face/facts",
+      "pass": true,
+      "detail": "{\"phase\":\"ready\",\"calls\":6,\"writes\":0,\"messages\":0,\"query\":\"\",\"auth\":\"ok\",\"chat\":\"\",\"paths\":\"/v1/auth/whoami,/v1/board/actors,/v1/board/channels,/v1/board/events,/v1/board/me,/v1/board/tasks\",\"quote\":\"scheme=light\\nphase=ready calls=6 writes=0 messages=0 auth=ok route=workspace boardView=queue object= search= query= thread= boardFocused=true manage=0 read=1 re\"}"
+    },
+    {
+      "name": "harness embed-queue 1440 dark: expected face/facts",
+      "pass": true,
+      "detail": "{\"phase\":\"ready\",\"calls\":6,\"writes\":0,\"messages\":0,\"query\":\"\",\"auth\":\"ok\",\"chat\":\"\",\"paths\":\"/v1/auth/whoami,/v1/board/actors,/v1/board/channels,/v1/board/events,/v1/board/me,/v1/board/tasks\",\"quote\":\"scheme=dark\\nphase=ready calls=6 writes=0 messages=0 auth=ok route=workspace boardView=queue object= search= query= thread= boardFocused=true manage=0 read=1 rer\"}"
+    },
+    {
+      "name": "harness embed-queue 1280 light: expected face/facts",
+      "pass": true,
+      "detail": "{\"phase\":\"ready\",\"calls\":6,\"writes\":0,\"messages\":0,\"query\":\"\",\"auth\":\"ok\",\"chat\":\"\",\"paths\":\"/v1/auth/whoami,/v1/board/actors,/v1/board/channels,/v1/board/events,/v1/board/me,/v1/board/tasks\",\"quote\":\"scheme=light\\nphase=ready calls=6 writes=0 messages=0 auth=ok route=workspace boardView=queue object= search= query= thread= boardFocused=true manage=0 read=1 re\"}"
+    },
+    {
+      "name": "harness embed-queue 1280 dark: expected face/facts",
+      "pass": true,
+      "detail": "{\"phase\":\"ready\",\"calls\":6,\"writes\":0,\"messages\":0,\"query\":\"\",\"auth\":\"ok\",\"chat\":\"\",\"paths\":\"/v1/auth/whoami,/v1/board/actors,/v1/board/channels,/v1/board/events,/v1/board/me,/v1/board/tasks\",\"quote\":\"scheme=dark\\nphase=ready calls=6 writes=0 messages=0 auth=ok route=workspace boardView=queue object= search= query= thread= boardFocused=true manage=0 read=1 rer\"}"
+    },
+    {
+      "name": "harness embed-queue 390 light: expected face/facts",
+      "pass": true,
+      "detail": "{\"phase\":\"ready\",\"calls\":6,\"writes\":0,\"messages\":0,\"query\":\"\",\"auth\":\"ok\",\"chat\":\"\",\"paths\":\"/v1/auth/whoami,/v1/board/actors,/v1/board/channels,/v1/board/events,/v1/board/me,/v1/board/tasks\",\"quote\":\"scheme=light\\nphase=ready calls=6 writes=0 messages=0 auth=ok route=workspace\\nboardView=queue object= search= query= thread= boardFocused=true\\nmanage=0 read=1 re\"}"
+    },
+    {
+      "name": "harness embed-queue 390 dark: expected face/facts",
+      "pass": true,
+      "detail": "{\"phase\":\"ready\",\"calls\":6,\"writes\":0,\"messages\":0,\"query\":\"\",\"auth\":\"ok\",\"chat\":\"\",\"paths\":\"/v1/auth/whoami,/v1/board/actors,/v1/board/channels,/v1/board/events,/v1/board/me,/v1/board/tasks\",\"quote\":\"scheme=dark\\nphase=ready calls=6 writes=0 messages=0 auth=ok route=workspace\\nboardView=queue object= search= query= thread= boardFocused=true\\nmanage=0 read=1 rer\"}"
+    },
+    {
+      "name": "harness embed-task 1440 light: expected face/facts",
+      "pass": true,
+      "detail": "{\"phase\":\"ready\",\"calls\":8,\"writes\":0,\"messages\":1,\"query\":\"\",\"auth\":\"ok\",\"chat\":\"\",\"paths\":\"/v1/auth/whoami,/v1/board/actors,/v1/board/channels,/v1/board/events,/v1/board/me,/v1/board/messages/:id,/v1/board/tasks\",\"quote\":\"scheme=light\\nphase=ready calls=8 writes=0 messages=1 auth=ok route=workspace boardView=queue object= search= query= thread=809 boardFocused=true manage=0 read=1\"}"
+    },
+    {
+      "name": "harness embed-task 1440 dark: expected face/facts",
+      "pass": true,
+      "detail": "{\"phase\":\"ready\",\"calls\":8,\"writes\":0,\"messages\":1,\"query\":\"\",\"auth\":\"ok\",\"chat\":\"\",\"paths\":\"/v1/auth/whoami,/v1/board/actors,/v1/board/channels,/v1/board/events,/v1/board/me,/v1/board/messages/:id,/v1/board/tasks\",\"quote\":\"scheme=dark\\nphase=ready calls=8 writes=0 messages=1 auth=ok route=workspace boardView=queue object= search= query= thread=809 boardFocused=true manage=0 read=1 \"}"
+    },
+    {
+      "name": "harness embed-task 1280 light: expected face/facts",
+      "pass": true,
+      "detail": "{\"phase\":\"ready\",\"calls\":8,\"writes\":0,\"messages\":1,\"query\":\"\",\"auth\":\"ok\",\"chat\":\"\",\"paths\":\"/v1/auth/whoami,/v1/board/actors,/v1/board/channels,/v1/board/events,/v1/board/me,/v1/board/messages/:id,/v1/board/tasks\",\"quote\":\"scheme=light\\nphase=ready calls=8 writes=0 messages=1 auth=ok route=workspace boardView=queue object= search= query= thread=809 boardFocused=true manage=0 read=1\"}"
+    },
+    {
+      "name": "harness embed-task 1280 dark: expected face/facts",
+      "pass": true,
+      "detail": "{\"phase\":\"ready\",\"calls\":8,\"writes\":0,\"messages\":1,\"query\":\"\",\"auth\":\"ok\",\"chat\":\"\",\"paths\":\"/v1/auth/whoami,/v1/board/actors,/v1/board/channels,/v1/board/events,/v1/board/me,/v1/board/messages/:id,/v1/board/tasks\",\"quote\":\"scheme=dark\\nphase=ready calls=8 writes=0 messages=1 auth=ok route=workspace boardView=queue object= search= query= thread=809 boardFocused=true manage=0 read=1 \"}"
+    },
+    {
+      "name": "harness embed-task 390 light: expected face/facts",
+      "pass": true,
+      "detail": "{\"phase\":\"ready\",\"calls\":8,\"writes\":0,\"messages\":1,\"query\":\"\",\"auth\":\"ok\",\"chat\":\"\",\"paths\":\"/v1/auth/whoami,/v1/board/actors,/v1/board/channels,/v1/board/events,/v1/board/me,/v1/board/messages/:id,/v1/board/tasks\",\"quote\":\"scheme=light\\nphase=ready calls=8 writes=0 messages=1 auth=ok route=workspace\\nboardView=queue object= search= query= thread=809\\nboardFocused=true manage=0 read=1\"}"
+    },
+    {
+      "name": "harness embed-task 390 dark: expected face/facts",
+      "pass": true,
+      "detail": "{\"phase\":\"ready\",\"calls\":8,\"writes\":0,\"messages\":1,\"query\":\"\",\"auth\":\"ok\",\"chat\":\"\",\"paths\":\"/v1/auth/whoami,/v1/board/actors,/v1/board/channels,/v1/board/events,/v1/board/me,/v1/board/messages/:id,/v1/board/tasks\",\"quote\":\"scheme=dark\\nphase=ready calls=8 writes=0 messages=1 auth=ok route=workspace\\nboardView=queue object= search= query= thread=809\\nboardFocused=true manage=0 read=1 \"}"
+    },
+    {
+      "name": "harness embed-task-missing 1440 light: expected face/facts",
+      "pass": true,
+      "detail": "{\"phase\":\"ready\",\"calls\":1,\"writes\":0,\"messages\":0,\"query\":\"\",\"auth\":\"ok\",\"chat\":\"\",\"paths\":\"/v1/auth/whoami\",\"quote\":\"scheme=light\\nphase=ready calls=1 writes=0 messages=0 auth=ok route=workspace boardView=queue object= search= query= thread= boardFocused=false manage=0 read=1 r\"}"
+    },
+    {
+      "name": "harness embed-task-missing 1440 dark: expected face/facts",
+      "pass": true,
+      "detail": "{\"phase\":\"ready\",\"calls\":1,\"writes\":0,\"messages\":0,\"query\":\"\",\"auth\":\"ok\",\"chat\":\"\",\"paths\":\"/v1/auth/whoami\",\"quote\":\"scheme=dark\\nphase=ready calls=1 writes=0 messages=0 auth=ok route=workspace boardView=queue object= search= query= thread= boardFocused=false manage=0 read=1 re\"}"
+    },
+    {
+      "name": "harness embed-task-missing 1280 light: expected face/facts",
+      "pass": true,
+      "detail": "{\"phase\":\"ready\",\"calls\":1,\"writes\":0,\"messages\":0,\"query\":\"\",\"auth\":\"ok\",\"chat\":\"\",\"paths\":\"/v1/auth/whoami\",\"quote\":\"scheme=light\\nphase=ready calls=1 writes=0 messages=0 auth=ok route=workspace boardView=queue object= search= query= thread= boardFocused=false manage=0 read=1 r\"}"
+    },
+    {
+      "name": "harness embed-task-missing 1280 dark: expected face/facts",
+      "pass": true,
+      "detail": "{\"phase\":\"ready\",\"calls\":1,\"writes\":0,\"messages\":0,\"query\":\"\",\"auth\":\"ok\",\"chat\":\"\",\"paths\":\"/v1/auth/whoami\",\"quote\":\"scheme=dark\\nphase=ready calls=1 writes=0 messages=0 auth=ok route=workspace boardView=queue object= search= query= thread= boardFocused=false manage=0 read=1 re\"}"
+    },
+    {
+      "name": "harness embed-task-missing 390 light: expected face/facts",
+      "pass": true,
+      "detail": "{\"phase\":\"ready\",\"calls\":1,\"writes\":0,\"messages\":0,\"query\":\"\",\"auth\":\"ok\",\"chat\":\"\",\"paths\":\"/v1/auth/whoami\",\"quote\":\"scheme=light\\nphase=ready calls=1 writes=0 messages=0 auth=ok route=workspace\\nboardView=queue object= search= query= thread= boardFocused=false\\nmanage=0 read=1 r\"}"
+    },
+    {
+      "name": "harness embed-task-missing 390 dark: expected face/facts",
+      "pass": true,
+      "detail": "{\"phase\":\"ready\",\"calls\":1,\"writes\":0,\"messages\":0,\"query\":\"\",\"auth\":\"ok\",\"chat\":\"\",\"paths\":\"/v1/auth/whoami\",\"quote\":\"scheme=dark\\nphase=ready calls=1 writes=0 messages=0 auth=ok route=workspace\\nboardView=queue object= search= query= thread= boardFocused=false\\nmanage=0 read=1 re\"}"
+    },
+    {
+      "name": "harness embed-channel 1440 light: expected face/facts",
+      "pass": true,
+      "detail": "{\"phase\":\"ready\",\"calls\":8,\"writes\":0,\"messages\":0,\"query\":\"channel=tasks%2F777\",\"auth\":\"ok\",\"chat\":\"\",\"paths\":\"/v1/auth/whoami,/v1/board/actors,/v1/board/channels,/v1/board/events,/v1/board/me,/v1/board/tasks\",\"quote\":\"scheme=light\\nquery:channel=tasks%2F777\\nphase=ready calls=8 writes=0 messages=0 auth=ok route=workspace boardView=queue object= search= query=channel=tasks%2F777\"}"
+    },
+    {
+      "name": "harness embed-channel 1440 dark: expected face/facts",
+      "pass": true,
+      "detail": "{\"phase\":\"ready\",\"calls\":8,\"writes\":0,\"messages\":0,\"query\":\"channel=tasks%2F777\",\"auth\":\"ok\",\"chat\":\"\",\"paths\":\"/v1/auth/whoami,/v1/board/actors,/v1/board/channels,/v1/board/events,/v1/board/me,/v1/board/tasks\",\"quote\":\"scheme=dark\\nquery:channel=tasks%2F777\\nphase=ready calls=8 writes=0 messages=0 auth=ok route=workspace boardView=queue object= search= query=channel=tasks%2F777 \"}"
+    },
+    {
+      "name": "harness embed-channel 1280 light: expected face/facts",
+      "pass": true,
+      "detail": "{\"phase\":\"ready\",\"calls\":8,\"writes\":0,\"messages\":0,\"query\":\"channel=tasks%2F777\",\"auth\":\"ok\",\"chat\":\"\",\"paths\":\"/v1/auth/whoami,/v1/board/actors,/v1/board/channels,/v1/board/events,/v1/board/me,/v1/board/tasks\",\"quote\":\"scheme=light\\nquery:channel=tasks%2F777\\nphase=ready calls=8 writes=0 messages=0 auth=ok route=workspace boardView=queue object= search= query=channel=tasks%2F777\"}"
+    },
+    {
+      "name": "harness embed-channel 1280 dark: expected face/facts",
+      "pass": true,
+      "detail": "{\"phase\":\"ready\",\"calls\":8,\"writes\":0,\"messages\":0,\"query\":\"channel=tasks%2F777\",\"auth\":\"ok\",\"chat\":\"\",\"paths\":\"/v1/auth/whoami,/v1/board/actors,/v1/board/channels,/v1/board/events,/v1/board/me,/v1/board/tasks\",\"quote\":\"scheme=dark\\nquery:channel=tasks%2F777\\nphase=ready calls=8 writes=0 messages=0 auth=ok route=workspace boardView=queue object= search= query=channel=tasks%2F777 \"}"
+    },
+    {
+      "name": "harness embed-channel 390 light: expected face/facts",
+      "pass": true,
+      "detail": "{\"phase\":\"ready\",\"calls\":8,\"writes\":0,\"messages\":0,\"query\":\"channel=tasks%2F777\",\"auth\":\"ok\",\"chat\":\"\",\"paths\":\"/v1/auth/whoami,/v1/board/actors,/v1/board/channels,/v1/board/events,/v1/board/me,/v1/board/tasks\",\"quote\":\"scheme=light\\nquery:channel=tasks%2F777\\nphase=ready calls=8 writes=0 messages=0 auth=ok route=workspace\\nboardView=queue object= search= query=channel=tasks%2F777\"}"
+    },
+    {
+      "name": "harness embed-channel 390 dark: expected face/facts",
+      "pass": true,
+      "detail": "{\"phase\":\"ready\",\"calls\":8,\"writes\":0,\"messages\":0,\"query\":\"channel=tasks%2F777\",\"auth\":\"ok\",\"chat\":\"\",\"paths\":\"/v1/auth/whoami,/v1/board/actors,/v1/board/channels,/v1/board/events,/v1/board/me,/v1/board/tasks\",\"quote\":\"scheme=dark\\nquery:channel=tasks%2F777\\nphase=ready calls=8 writes=0 messages=0 auth=ok route=workspace\\nboardView=queue object= search= query=channel=tasks%2F777\\n\"}"
+    },
+    {
+      "name": "harness embed-readonly 1440 light: expected face/facts",
+      "pass": true,
+      "detail": "{\"phase\":\"ready\",\"calls\":8,\"writes\":0,\"messages\":1,\"query\":\"\",\"auth\":\"ok\",\"chat\":\"\",\"paths\":\"/v1/auth/whoami,/v1/board/actors,/v1/board/channels,/v1/board/events,/v1/board/me,/v1/board/messages/:id,/v1/board/tasks\",\"quote\":\"scheme=light\\nphase=ready calls=8 writes=0 messages=1 auth=ok route=workspace boardView=queue object= search= query= thread=809 boardFocused=true manage=0 read=1\"}"
+    },
+    {
+      "name": "harness embed-readonly 1440 dark: expected face/facts",
+      "pass": true,
+      "detail": "{\"phase\":\"ready\",\"calls\":8,\"writes\":0,\"messages\":1,\"query\":\"\",\"auth\":\"ok\",\"chat\":\"\",\"paths\":\"/v1/auth/whoami,/v1/board/actors,/v1/board/channels,/v1/board/events,/v1/board/me,/v1/board/messages/:id,/v1/board/tasks\",\"quote\":\"scheme=dark\\nphase=ready calls=8 writes=0 messages=1 auth=ok route=workspace boardView=queue object= search= query= thread=809 boardFocused=true manage=0 read=1 \"}"
+    },
+    {
+      "name": "harness embed-readonly 1280 light: expected face/facts",
+      "pass": true,
+      "detail": "{\"phase\":\"ready\",\"calls\":8,\"writes\":0,\"messages\":1,\"query\":\"\",\"auth\":\"ok\",\"chat\":\"\",\"paths\":\"/v1/auth/whoami,/v1/board/actors,/v1/board/channels,/v1/board/events,/v1/board/me,/v1/board/messages/:id,/v1/board/tasks\",\"quote\":\"scheme=light\\nphase=ready calls=8 writes=0 messages=1 auth=ok route=workspace boardView=queue object= search= query= thread=809 boardFocused=true manage=0 read=1\"}"
+    },
+    {
+      "name": "harness embed-readonly 1280 dark: expected face/facts",
+      "pass": true,
+      "detail": "{\"phase\":\"ready\",\"calls\":8,\"writes\":0,\"messages\":1,\"query\":\"\",\"auth\":\"ok\",\"chat\":\"\",\"paths\":\"/v1/auth/whoami,/v1/board/actors,/v1/board/channels,/v1/board/events,/v1/board/me,/v1/board/messages/:id,/v1/board/tasks\",\"quote\":\"scheme=dark\\nphase=ready calls=8 writes=0 messages=1 auth=ok route=workspace boardView=queue object= search= query= thread=809 boardFocused=true manage=0 read=1 \"}"
+    },
+    {
+      "name": "harness embed-readonly 390 light: expected face/facts",
+      "pass": true,
+      "detail": "{\"phase\":\"ready\",\"calls\":8,\"writes\":0,\"messages\":1,\"query\":\"\",\"auth\":\"ok\",\"chat\":\"\",\"paths\":\"/v1/auth/whoami,/v1/board/actors,/v1/board/channels,/v1/board/events,/v1/board/me,/v1/board/messages/:id,/v1/board/tasks\",\"quote\":\"scheme=light\\nphase=ready calls=8 writes=0 messages=1 auth=ok route=workspace\\nboardView=queue object= search= query= thread=809\\nboardFocused=true manage=0 read=1\"}"
+    },
+    {
+      "name": "harness embed-readonly 390 dark: expected face/facts",
+      "pass": true,
+      "detail": "{\"phase\":\"ready\",\"calls\":8,\"writes\":0,\"messages\":1,\"query\":\"\",\"auth\":\"ok\",\"chat\":\"\",\"paths\":\"/v1/auth/whoami,/v1/board/actors,/v1/board/channels,/v1/board/events,/v1/board/me,/v1/board/messages/:id,/v1/board/tasks\",\"quote\":\"scheme=dark\\nphase=ready calls=8 writes=0 messages=1 auth=ok route=workspace\\nboardView=queue object= search= query= thread=809\\nboardFocused=true manage=0 read=1 \"}"
+    },
+    {
+      "name": "harness embed-writable 1440 light: expected face/facts",
+      "pass": true,
+      "detail": "{\"phase\":\"ready\",\"calls\":8,\"writes\":0,\"messages\":1,\"query\":\"\",\"auth\":\"ok\",\"chat\":\"\",\"paths\":\"/v1/auth/whoami,/v1/board/actors,/v1/board/channels,/v1/board/events,/v1/board/me,/v1/board/messages/:id,/v1/board/tasks\",\"quote\":\"scheme=light\\nphase=ready calls=8 writes=0 messages=1 auth=ok route=workspace boardView=queue object= search= query= thread=809 boardFocused=true manage=0 read=1\"}"
+    },
+    {
+      "name": "harness embed-writable 1440 dark: expected face/facts",
+      "pass": true,
+      "detail": "{\"phase\":\"ready\",\"calls\":8,\"writes\":0,\"messages\":1,\"query\":\"\",\"auth\":\"ok\",\"chat\":\"\",\"paths\":\"/v1/auth/whoami,/v1/board/actors,/v1/board/channels,/v1/board/events,/v1/board/me,/v1/board/messages/:id,/v1/board/tasks\",\"quote\":\"scheme=dark\\nphase=ready calls=8 writes=0 messages=1 auth=ok route=workspace boardView=queue object= search= query= thread=809 boardFocused=true manage=0 read=1 \"}"
+    },
+    {
+      "name": "harness embed-writable 1280 light: expected face/facts",
+      "pass": true,
+      "detail": "{\"phase\":\"ready\",\"calls\":8,\"writes\":0,\"messages\":1,\"query\":\"\",\"auth\":\"ok\",\"chat\":\"\",\"paths\":\"/v1/auth/whoami,/v1/board/actors,/v1/board/channels,/v1/board/events,/v1/board/me,/v1/board/messages/:id,/v1/board/tasks\",\"quote\":\"scheme=light\\nphase=ready calls=8 writes=0 messages=1 auth=ok route=workspace boardView=queue object= search= query= thread=809 boardFocused=true manage=0 read=1\"}"
+    },
+    {
+      "name": "harness embed-writable 1280 dark: expected face/facts",
+      "pass": true,
+      "detail": "{\"phase\":\"ready\",\"calls\":8,\"writes\":0,\"messages\":1,\"query\":\"\",\"auth\":\"ok\",\"chat\":\"\",\"paths\":\"/v1/auth/whoami,/v1/board/actors,/v1/board/channels,/v1/board/events,/v1/board/me,/v1/board/messages/:id,/v1/board/tasks\",\"quote\":\"scheme=dark\\nphase=ready calls=8 writes=0 messages=1 auth=ok route=workspace boardView=queue object= search= query= thread=809 boardFocused=true manage=0 read=1 \"}"
+    },
+    {
+      "name": "harness embed-writable 390 light: expected face/facts",
+      "pass": true,
+      "detail": "{\"phase\":\"ready\",\"calls\":8,\"writes\":0,\"messages\":1,\"query\":\"\",\"auth\":\"ok\",\"chat\":\"\",\"paths\":\"/v1/auth/whoami,/v1/board/actors,/v1/board/channels,/v1/board/events,/v1/board/me,/v1/board/messages/:id,/v1/board/tasks\",\"quote\":\"scheme=light\\nphase=ready calls=8 writes=0 messages=1 auth=ok route=workspace\\nboardView=queue object= search= query= thread=809\\nboardFocused=true manage=0 read=1\"}"
+    },
+    {
+      "name": "harness embed-writable 390 dark: expected face/facts",
+      "pass": true,
+      "detail": "{\"phase\":\"ready\",\"calls\":8,\"writes\":0,\"messages\":1,\"query\":\"\",\"auth\":\"ok\",\"chat\":\"\",\"paths\":\"/v1/auth/whoami,/v1/board/actors,/v1/board/channels,/v1/board/events,/v1/board/me,/v1/board/messages/:id,/v1/board/tasks\",\"quote\":\"scheme=dark\\nphase=ready calls=8 writes=0 messages=1 auth=ok route=workspace\\nboardView=queue object= search= query= thread=809\\nboardFocused=true manage=0 read=1 \"}"
+    },
+    {
+      "name": "harness embed-empty 1440 light: expected face/facts",
+      "pass": true,
+      "detail": "{\"phase\":\"ready\",\"calls\":6,\"writes\":0,\"messages\":0,\"query\":\"\",\"auth\":\"ok\",\"chat\":\"\",\"paths\":\"/v1/auth/whoami,/v1/board/actors,/v1/board/channels,/v1/board/events,/v1/board/me,/v1/board/tasks\",\"quote\":\"scheme=light\\nphase=ready calls=6 writes=0 messages=0 auth=ok route=workspace boardView=queue object= search= query= thread= boardFocused=true manage=0 read=1 re\"}"
+    },
+    {
+      "name": "harness embed-empty 1440 dark: expected face/facts",
+      "pass": true,
+      "detail": "{\"phase\":\"ready\",\"calls\":6,\"writes\":0,\"messages\":0,\"query\":\"\",\"auth\":\"ok\",\"chat\":\"\",\"paths\":\"/v1/auth/whoami,/v1/board/actors,/v1/board/channels,/v1/board/events,/v1/board/me,/v1/board/tasks\",\"quote\":\"scheme=dark\\nphase=ready calls=6 writes=0 messages=0 auth=ok route=workspace boardView=queue object= search= query= thread= boardFocused=true manage=0 read=1 rer\"}"
+    },
+    {
+      "name": "harness embed-empty 1280 light: expected face/facts",
+      "pass": true,
+      "detail": "{\"phase\":\"ready\",\"calls\":6,\"writes\":0,\"messages\":0,\"query\":\"\",\"auth\":\"ok\",\"chat\":\"\",\"paths\":\"/v1/auth/whoami,/v1/board/actors,/v1/board/channels,/v1/board/events,/v1/board/me,/v1/board/tasks\",\"quote\":\"scheme=light\\nphase=ready calls=6 writes=0 messages=0 auth=ok route=workspace boardView=queue object= search= query= thread= boardFocused=true manage=0 read=1 re\"}"
+    },
+    {
+      "name": "harness embed-empty 1280 dark: expected face/facts",
+      "pass": true,
+      "detail": "{\"phase\":\"ready\",\"calls\":6,\"writes\":0,\"messages\":0,\"query\":\"\",\"auth\":\"ok\",\"chat\":\"\",\"paths\":\"/v1/auth/whoami,/v1/board/actors,/v1/board/channels,/v1/board/events,/v1/board/me,/v1/board/tasks\",\"quote\":\"scheme=dark\\nphase=ready calls=6 writes=0 messages=0 auth=ok route=workspace boardView=queue object= search= query= thread= boardFocused=true manage=0 read=1 rer\"}"
+    },
+    {
+      "name": "harness embed-empty 390 light: expected face/facts",
+      "pass": true,
+      "detail": "{\"phase\":\"ready\",\"calls\":6,\"writes\":0,\"messages\":0,\"query\":\"\",\"auth\":\"ok\",\"chat\":\"\",\"paths\":\"/v1/auth/whoami,/v1/board/actors,/v1/board/channels,/v1/board/events,/v1/board/me,/v1/board/tasks\",\"quote\":\"scheme=light\\nphase=ready calls=6 writes=0 messages=0 auth=ok route=workspace\\nboardView=queue object= search= query= thread= boardFocused=true\\nmanage=0 read=1 re\"}"
+    },
+    {
+      "name": "harness embed-empty 390 dark: expected face/facts",
+      "pass": true,
+      "detail": "{\"phase\":\"ready\",\"calls\":6,\"writes\":0,\"messages\":0,\"query\":\"\",\"auth\":\"ok\",\"chat\":\"\",\"paths\":\"/v1/auth/whoami,/v1/board/actors,/v1/board/channels,/v1/board/events,/v1/board/me,/v1/board/tasks\",\"quote\":\"scheme=dark\\nphase=ready calls=6 writes=0 messages=0 auth=ok route=workspace\\nboardView=queue object= search= query= thread= boardFocused=true\\nmanage=0 read=1 rer\"}"
+    },
+    {
+      "name": "harness embed-error 1440 light: expected face/facts",
+      "pass": true,
+      "detail": "{\"phase\":\"ready\",\"calls\":6,\"writes\":0,\"messages\":0,\"query\":\"\",\"auth\":\"ok\",\"chat\":\"\",\"paths\":\"/v1/auth/whoami,/v1/board/actors,/v1/board/channels,/v1/board/events,/v1/board/me,/v1/board/tasks\",\"quote\":\"scheme=light\\nphase=ready calls=6 writes=0 messages=0 auth=ok route=workspace boardView=queue object= search= query= thread= boardFocused=true manage=0 read=1 re\"}"
+    },
+    {
+      "name": "harness embed-error 1440 dark: expected face/facts",
+      "pass": true,
+      "detail": "{\"phase\":\"ready\",\"calls\":6,\"writes\":0,\"messages\":0,\"query\":\"\",\"auth\":\"ok\",\"chat\":\"\",\"paths\":\"/v1/auth/whoami,/v1/board/actors,/v1/board/channels,/v1/board/events,/v1/board/me,/v1/board/tasks\",\"quote\":\"scheme=dark\\nphase=ready calls=6 writes=0 messages=0 auth=ok route=workspace boardView=queue object= search= query= thread= boardFocused=true manage=0 read=1 rer\"}"
+    },
+    {
+      "name": "harness embed-error 1280 light: expected face/facts",
+      "pass": true,
+      "detail": "{\"phase\":\"ready\",\"calls\":6,\"writes\":0,\"messages\":0,\"query\":\"\",\"auth\":\"ok\",\"chat\":\"\",\"paths\":\"/v1/auth/whoami,/v1/board/actors,/v1/board/channels,/v1/board/events,/v1/board/me,/v1/board/tasks\",\"quote\":\"scheme=light\\nphase=ready calls=6 writes=0 messages=0 auth=ok route=workspace boardView=queue object= search= query= thread= boardFocused=true manage=0 read=1 re\"}"
+    },
+    {
+      "name": "harness embed-error 1280 dark: expected face/facts",
+      "pass": true,
+      "detail": "{\"phase\":\"ready\",\"calls\":6,\"writes\":0,\"messages\":0,\"query\":\"\",\"auth\":\"ok\",\"chat\":\"\",\"paths\":\"/v1/auth/whoami,/v1/board/actors,/v1/board/channels,/v1/board/events,/v1/board/me,/v1/board/tasks\",\"quote\":\"scheme=dark\\nphase=ready calls=6 writes=0 messages=0 auth=ok route=workspace boardView=queue object= search= query= thread= boardFocused=true manage=0 read=1 rer\"}"
+    },
+    {
+      "name": "harness embed-error 390 light: expected face/facts",
+      "pass": true,
+      "detail": "{\"phase\":\"ready\",\"calls\":6,\"writes\":0,\"messages\":0,\"query\":\"\",\"auth\":\"ok\",\"chat\":\"\",\"paths\":\"/v1/auth/whoami,/v1/board/actors,/v1/board/channels,/v1/board/events,/v1/board/me,/v1/board/tasks\",\"quote\":\"scheme=light\\nphase=ready calls=6 writes=0 messages=0 auth=ok route=workspace\\nboardView=queue object= search= query= thread= boardFocused=true\\nmanage=0 read=1 re\"}"
+    },
+    {
+      "name": "harness embed-error 390 dark: expected face/facts",
+      "pass": true,
+      "detail": "{\"phase\":\"ready\",\"calls\":6,\"writes\":0,\"messages\":0,\"query\":\"\",\"auth\":\"ok\",\"chat\":\"\",\"paths\":\"/v1/auth/whoami,/v1/board/actors,/v1/board/channels,/v1/board/events,/v1/board/me,/v1/board/tasks\",\"quote\":\"scheme=dark\\nphase=ready calls=6 writes=0 messages=0 auth=ok route=workspace\\nboardView=queue object= search= query= thread= boardFocused=true\\nmanage=0 read=1 rer\"}"
+    },
+    {
+      "name": "harness embed-board-401 1440 light: expected face/facts",
+      "pass": true,
+      "detail": "{\"phase\":\"ready\",\"calls\":6,\"writes\":0,\"messages\":0,\"query\":\"\",\"auth\":\"ok\",\"chat\":\"chat=10 board=6 foreignBoard=0 foreignChat=0 chatBoard=0 boardSession=0 boardWhoami=1 chatWhoami=0 chatlog=\",\"paths\":\"/v1/auth/whoami,/v1/board/actors,/v1/board/channels,/v1/board/events,/v1/board/me,/v1/board/tasks\",\"quote\":\"scheme=light\\nphase=ready calls=6 writes=0 messages=0 auth=ok route=workspace boardView=queue object= search= query= thread= boardFocused=true manage=0 read=1 re\"}"
+    },
+    {
+      "name": "harness embed-board-401 1440 dark: expected face/facts",
+      "pass": true,
+      "detail": "{\"phase\":\"ready\",\"calls\":6,\"writes\":0,\"messages\":0,\"query\":\"\",\"auth\":\"ok\",\"chat\":\"chat=12 board=6 foreignBoard=0 foreignChat=0 chatBoard=0 boardSession=0 boardWhoami=1 chatWhoami=0 chatlog=\",\"paths\":\"/v1/auth/whoami,/v1/board/actors,/v1/board/channels,/v1/board/events,/v1/board/me,/v1/board/tasks\",\"quote\":\"scheme=dark\\nphase=ready calls=6 writes=0 messages=0 auth=ok route=workspace boardView=queue object= search= query= thread= boardFocused=true manage=0 read=1 rer\"}"
+    },
+    {
+      "name": "harness embed-board-401 1280 light: expected face/facts",
+      "pass": true,
+      "detail": "{\"phase\":\"ready\",\"calls\":6,\"writes\":0,\"messages\":0,\"query\":\"\",\"auth\":\"ok\",\"chat\":\"chat=12 board=6 foreignBoard=0 foreignChat=0 chatBoard=0 boardSession=0 boardWhoami=1 chatWhoami=0 chatlog=\",\"paths\":\"/v1/auth/whoami,/v1/board/actors,/v1/board/channels,/v1/board/events,/v1/board/me,/v1/board/tasks\",\"quote\":\"scheme=light\\nphase=ready calls=6 writes=0 messages=0 auth=ok route=workspace boardView=queue object= search= query= thread= boardFocused=true manage=0 read=1 re\"}"
+    },
+    {
+      "name": "harness embed-board-401 1280 dark: expected face/facts",
+      "pass": true,
+      "detail": "{\"phase\":\"ready\",\"calls\":6,\"writes\":0,\"messages\":0,\"query\":\"\",\"auth\":\"ok\",\"chat\":\"chat=12 board=6 foreignBoard=0 foreignChat=0 chatBoard=0 boardSession=0 boardWhoami=1 chatWhoami=0 chatlog=\",\"paths\":\"/v1/auth/whoami,/v1/board/actors,/v1/board/channels,/v1/board/events,/v1/board/me,/v1/board/tasks\",\"quote\":\"scheme=dark\\nphase=ready calls=6 writes=0 messages=0 auth=ok route=workspace boardView=queue object= search= query= thread= boardFocused=true manage=0 read=1 rer\"}"
+    },
+    {
+      "name": "harness embed-board-401 390 light: expected face/facts",
+      "pass": true,
+      "detail": "{\"phase\":\"ready\",\"calls\":6,\"writes\":0,\"messages\":0,\"query\":\"\",\"auth\":\"ok\",\"chat\":\"chat=12 board=6 foreignBoard=0 foreignChat=0 chatBoard=0 boardSession=0 boardWhoami=1 chatWhoami=0 chatlog=\",\"paths\":\"/v1/auth/whoami,/v1/board/actors,/v1/board/channels,/v1/board/events,/v1/board/me,/v1/board/tasks\",\"quote\":\"scheme=light\\nphase=ready calls=6 writes=0 messages=0 auth=ok route=workspace\\nboardView=queue object= search= query= thread= boardFocused=true\\nmanage=0 read=1 re\"}"
+    },
+    {
+      "name": "harness embed-board-401 390 dark: expected face/facts",
+      "pass": true,
+      "detail": "{\"phase\":\"ready\",\"calls\":6,\"writes\":0,\"messages\":0,\"query\":\"\",\"auth\":\"ok\",\"chat\":\"chat=12 board=6 foreignBoard=0 foreignChat=0 chatBoard=0 boardSession=0 boardWhoami=1 chatWhoami=0 chatlog=\",\"paths\":\"/v1/auth/whoami,/v1/board/actors,/v1/board/channels,/v1/board/events,/v1/board/me,/v1/board/tasks\",\"quote\":\"scheme=dark\\nphase=ready calls=6 writes=0 messages=0 auth=ok route=workspace\\nboardView=queue object= search= query= thread= boardFocused=true\\nmanage=0 read=1 rer\"}"
+    },
+    {
+      "name": "harness embed-permission-server-403 1440 light: expected face/facts",
+      "pass": true,
+      "detail": "{\"phase\":\"ready\",\"calls\":5,\"writes\":0,\"messages\":0,\"query\":\"\",\"auth\":\"ok\",\"chat\":\"\",\"paths\":\"/v1/auth/whoami,/v1/board/actors,/v1/board/channels,/v1/board/events,/v1/board/me\",\"quote\":\"scheme=light\\nphase=ready calls=5 writes=0 messages=0 auth=ok route=workspace boardView=queue object= search= query= thread= boardFocused=true manage=0 read=1 re\"}"
+    },
+    {
+      "name": "harness embed-permission-server-403 1440 dark: expected face/facts",
+      "pass": true,
+      "detail": "{\"phase\":\"ready\",\"calls\":5,\"writes\":0,\"messages\":0,\"query\":\"\",\"auth\":\"ok\",\"chat\":\"\",\"paths\":\"/v1/auth/whoami,/v1/board/actors,/v1/board/channels,/v1/board/events,/v1/board/me\",\"quote\":\"scheme=dark\\nphase=ready calls=5 writes=0 messages=0 auth=ok route=workspace boardView=queue object= search= query= thread= boardFocused=true manage=0 read=1 rer\"}"
+    },
+    {
+      "name": "harness embed-permission-server-403 1280 light: expected face/facts",
+      "pass": true,
+      "detail": "{\"phase\":\"ready\",\"calls\":5,\"writes\":0,\"messages\":0,\"query\":\"\",\"auth\":\"ok\",\"chat\":\"\",\"paths\":\"/v1/auth/whoami,/v1/board/actors,/v1/board/channels,/v1/board/events,/v1/board/me\",\"quote\":\"scheme=light\\nphase=ready calls=5 writes=0 messages=0 auth=ok route=workspace boardView=queue object= search= query= thread= boardFocused=true manage=0 read=1 re\"}"
+    },
+    {
+      "name": "harness embed-permission-server-403 1280 dark: expected face/facts",
+      "pass": true,
+      "detail": "{\"phase\":\"ready\",\"calls\":5,\"writes\":0,\"messages\":0,\"query\":\"\",\"auth\":\"ok\",\"chat\":\"\",\"paths\":\"/v1/auth/whoami,/v1/board/actors,/v1/board/channels,/v1/board/events,/v1/board/me\",\"quote\":\"scheme=dark\\nphase=ready calls=5 writes=0 messages=0 auth=ok route=workspace boardView=queue object= search= query= thread= boardFocused=true manage=0 read=1 rer\"}"
+    },
+    {
+      "name": "harness embed-permission-server-403 390 light: expected face/facts",
+      "pass": true,
+      "detail": "{\"phase\":\"ready\",\"calls\":5,\"writes\":0,\"messages\":0,\"query\":\"\",\"auth\":\"ok\",\"chat\":\"\",\"paths\":\"/v1/auth/whoami,/v1/board/actors,/v1/board/channels,/v1/board/events,/v1/board/me\",\"quote\":\"scheme=light\\nphase=ready calls=5 writes=0 messages=0 auth=ok route=workspace\\nboardView=queue object= search= query= thread= boardFocused=true\\nmanage=0 read=1 re\"}"
+    },
+    {
+      "name": "harness embed-permission-server-403 390 dark: expected face/facts",
+      "pass": true,
+      "detail": "{\"phase\":\"ready\",\"calls\":5,\"writes\":0,\"messages\":0,\"query\":\"\",\"auth\":\"ok\",\"chat\":\"\",\"paths\":\"/v1/auth/whoami,/v1/board/actors,/v1/board/channels,/v1/board/events,/v1/board/me\",\"quote\":\"scheme=dark\\nphase=ready calls=5 writes=0 messages=0 auth=ok route=workspace\\nboardView=queue object= search= query= thread= boardFocused=true\\nmanage=0 read=1 rer\"}"
+    },
+    {
+      "name": "harness embed-missing-board-read 1440 light: expected face/facts",
+      "pass": true,
+      "detail": "{\"phase\":\"ready\",\"calls\":6,\"writes\":0,\"messages\":0,\"query\":\"\",\"auth\":\"ok\",\"chat\":\"\",\"paths\":\"/v1/auth/whoami,/v1/board/actors,/v1/board/channels,/v1/board/events,/v1/board/me,/v1/board/tasks\",\"quote\":\"scheme=light\\nphase=ready calls=6 writes=0 messages=0 auth=ok route=workspace boardView=queue object= search= query= thread= boardFocused=true manage=0 read=0 re\"}"
+    },
+    {
+      "name": "harness embed-missing-board-read 1440 dark: expected face/facts",
+      "pass": true,
+      "detail": "{\"phase\":\"ready\",\"calls\":6,\"writes\":0,\"messages\":0,\"query\":\"\",\"auth\":\"ok\",\"chat\":\"\",\"paths\":\"/v1/auth/whoami,/v1/board/actors,/v1/board/channels,/v1/board/events,/v1/board/me,/v1/board/tasks\",\"quote\":\"scheme=dark\\nphase=ready calls=6 writes=0 messages=0 auth=ok route=workspace boardView=queue object= search= query= thread= boardFocused=true manage=0 read=0 rer\"}"
+    },
+    {
+      "name": "harness embed-missing-board-read 1280 light: expected face/facts",
+      "pass": true,
+      "detail": "{\"phase\":\"ready\",\"calls\":6,\"writes\":0,\"messages\":0,\"query\":\"\",\"auth\":\"ok\",\"chat\":\"\",\"paths\":\"/v1/auth/whoami,/v1/board/actors,/v1/board/channels,/v1/board/events,/v1/board/me,/v1/board/tasks\",\"quote\":\"scheme=light\\nphase=ready calls=6 writes=0 messages=0 auth=ok route=workspace boardView=queue object= search= query= thread= boardFocused=true manage=0 read=0 re\"}"
+    },
+    {
+      "name": "harness embed-missing-board-read 1280 dark: expected face/facts",
+      "pass": true,
+      "detail": "{\"phase\":\"ready\",\"calls\":6,\"writes\":0,\"messages\":0,\"query\":\"\",\"auth\":\"ok\",\"chat\":\"\",\"paths\":\"/v1/auth/whoami,/v1/board/actors,/v1/board/channels,/v1/board/events,/v1/board/me,/v1/board/tasks\",\"quote\":\"scheme=dark\\nphase=ready calls=6 writes=0 messages=0 auth=ok route=workspace boardView=queue object= search= query= thread= boardFocused=true manage=0 read=0 rer\"}"
+    },
+    {
+      "name": "harness embed-missing-board-read 390 light: expected face/facts",
+      "pass": true,
+      "detail": "{\"phase\":\"ready\",\"calls\":6,\"writes\":0,\"messages\":0,\"query\":\"\",\"auth\":\"ok\",\"chat\":\"\",\"paths\":\"/v1/auth/whoami,/v1/board/actors,/v1/board/channels,/v1/board/events,/v1/board/me,/v1/board/tasks\",\"quote\":\"scheme=light\\nphase=ready calls=6 writes=0 messages=0 auth=ok route=workspace\\nboardView=queue object= search= query= thread= boardFocused=true\\nmanage=0 read=0 re\"}"
+    },
+    {
+      "name": "harness embed-missing-board-read 390 dark: expected face/facts",
+      "pass": true,
+      "detail": "{\"phase\":\"ready\",\"calls\":6,\"writes\":0,\"messages\":0,\"query\":\"\",\"auth\":\"ok\",\"chat\":\"\",\"paths\":\"/v1/auth/whoami,/v1/board/actors,/v1/board/channels,/v1/board/events,/v1/board/me,/v1/board/tasks\",\"quote\":\"scheme=dark\\nphase=ready calls=6 writes=0 messages=0 auth=ok route=workspace\\nboardView=queue object= search= query= thread= boardFocused=true\\nmanage=0 read=0 rer\"}"
+    },
+    {
+      "name": "harness embed-whoami-error 1440 light: expected face/facts",
+      "pass": true,
+      "detail": "{\"phase\":\"error\",\"calls\":1,\"writes\":0,\"messages\":0,\"query\":\"\",\"auth\":\"ok\",\"chat\":\"\",\"paths\":\"/v1/auth/whoami\",\"quote\":\"scheme=light\\nphase=error calls=1 writes=0 messages=0 auth=ok route=workspace boardView=queue object= search= query= thread= boardFocused=false manage=0 read=0 r\"}"
+    },
+    {
+      "name": "harness embed-whoami-error 1440 dark: expected face/facts",
+      "pass": true,
+      "detail": "{\"phase\":\"error\",\"calls\":1,\"writes\":0,\"messages\":0,\"query\":\"\",\"auth\":\"ok\",\"chat\":\"\",\"paths\":\"/v1/auth/whoami\",\"quote\":\"scheme=dark\\nphase=error calls=1 writes=0 messages=0 auth=ok route=workspace boardView=queue object= search= query= thread= boardFocused=false manage=0 read=0 re\"}"
+    },
+    {
+      "name": "harness embed-whoami-error 1280 light: expected face/facts",
+      "pass": true,
+      "detail": "{\"phase\":\"error\",\"calls\":1,\"writes\":0,\"messages\":0,\"query\":\"\",\"auth\":\"ok\",\"chat\":\"\",\"paths\":\"/v1/auth/whoami\",\"quote\":\"scheme=light\\nphase=error calls=1 writes=0 messages=0 auth=ok route=workspace boardView=queue object= search= query= thread= boardFocused=false manage=0 read=0 r\"}"
+    },
+    {
+      "name": "harness embed-whoami-error 1280 dark: expected face/facts",
+      "pass": true,
+      "detail": "{\"phase\":\"error\",\"calls\":1,\"writes\":0,\"messages\":0,\"query\":\"\",\"auth\":\"ok\",\"chat\":\"\",\"paths\":\"/v1/auth/whoami\",\"quote\":\"scheme=dark\\nphase=error calls=1 writes=0 messages=0 auth=ok route=workspace boardView=queue object= search= query= thread= boardFocused=false manage=0 read=0 re\"}"
+    },
+    {
+      "name": "harness embed-whoami-error 390 light: expected face/facts",
+      "pass": true,
+      "detail": "{\"phase\":\"error\",\"calls\":1,\"writes\":0,\"messages\":0,\"query\":\"\",\"auth\":\"ok\",\"chat\":\"\",\"paths\":\"/v1/auth/whoami\",\"quote\":\"scheme=light\\nphase=error calls=1 writes=0 messages=0 auth=ok route=workspace\\nboardView=queue object= search= query= thread= boardFocused=false\\nmanage=0 read=0 r\"}"
+    },
+    {
+      "name": "harness embed-whoami-error 390 dark: expected face/facts",
+      "pass": true,
+      "detail": "{\"phase\":\"error\",\"calls\":1,\"writes\":0,\"messages\":0,\"query\":\"\",\"auth\":\"ok\",\"chat\":\"\",\"paths\":\"/v1/auth/whoami\",\"quote\":\"scheme=dark\\nphase=error calls=1 writes=0 messages=0 auth=ok route=workspace\\nboardView=queue object= search= query= thread= boardFocused=false\\nmanage=0 read=0 re\"}"
+    },
+    {
+      "name": "harness embed-no-transport 1440 light: expected face/facts",
+      "pass": true,
+      "detail": "{\"phase\":\"idle\",\"calls\":0,\"writes\":0,\"messages\":0,\"query\":\"\",\"auth\":\"ok\",\"chat\":\"\",\"paths\":\"\",\"quote\":\"scheme=light\\nphase=idle calls=0 writes=0 messages=0 auth=ok route=workspace boardView=queue object= search= query= thread= boardFocused=false manage=0 read=0 re\"}"
+    },
+    {
+      "name": "harness embed-no-transport 1440 dark: expected face/facts",
+      "pass": true,
+      "detail": "{\"phase\":\"idle\",\"calls\":0,\"writes\":0,\"messages\":0,\"query\":\"\",\"auth\":\"ok\",\"chat\":\"\",\"paths\":\"\",\"quote\":\"scheme=dark\\nphase=idle calls=0 writes=0 messages=0 auth=ok route=workspace boardView=queue object= search= query= thread= boardFocused=false manage=0 read=0 rer\"}"
+    },
+    {
+      "name": "harness embed-no-transport 1280 light: expected face/facts",
+      "pass": true,
+      "detail": "{\"phase\":\"idle\",\"calls\":0,\"writes\":0,\"messages\":0,\"query\":\"\",\"auth\":\"ok\",\"chat\":\"\",\"paths\":\"\",\"quote\":\"scheme=light\\nphase=idle calls=0 writes=0 messages=0 auth=ok route=workspace boardView=queue object= search= query= thread= boardFocused=false manage=0 read=0 re\"}"
+    },
+    {
+      "name": "harness embed-no-transport 1280 dark: expected face/facts",
+      "pass": true,
+      "detail": "{\"phase\":\"idle\",\"calls\":0,\"writes\":0,\"messages\":0,\"query\":\"\",\"auth\":\"ok\",\"chat\":\"\",\"paths\":\"\",\"quote\":\"scheme=dark\\nphase=idle calls=0 writes=0 messages=0 auth=ok route=workspace boardView=queue object= search= query= thread= boardFocused=false manage=0 read=0 rer\"}"
+    },
+    {
+      "name": "harness embed-no-transport 390 light: expected face/facts",
+      "pass": true,
+      "detail": "{\"phase\":\"idle\",\"calls\":0,\"writes\":0,\"messages\":0,\"query\":\"\",\"auth\":\"ok\",\"chat\":\"\",\"paths\":\"\",\"quote\":\"scheme=light\\nphase=idle calls=0 writes=0 messages=0 auth=ok route=workspace\\nboardView=queue object= search= query= thread= boardFocused=false\\nmanage=0 read=0 re\"}"
+    },
+    {
+      "name": "harness embed-no-transport 390 dark: expected face/facts",
+      "pass": true,
+      "detail": "{\"phase\":\"idle\",\"calls\":0,\"writes\":0,\"messages\":0,\"query\":\"\",\"auth\":\"ok\",\"chat\":\"\",\"paths\":\"\",\"quote\":\"scheme=dark\\nphase=idle calls=0 writes=0 messages=0 auth=ok route=workspace\\nboardView=queue object= search= query= thread= boardFocused=false\\nmanage=0 read=0 rer\"}"
+    },
+    {
+      "name": "harness embed-chat-board 1440 light: expected face/facts",
+      "pass": true,
+      "detail": "{\"phase\":\"ready\",\"calls\":6,\"writes\":0,\"messages\":0,\"query\":\"\",\"auth\":\"ok\",\"chat\":\"chat=12 board=6 foreignBoard=0 foreignChat=0 chatBoard=0 boardSession=0 boardWhoami=1 chatWhoami=0 chatlog=\",\"paths\":\"/v1/auth/whoami,/v1/board/actors,/v1/board/channels,/v1/board/events,/v1/board/me,/v1/board/tasks\",\"quote\":\"scheme=light\\nphase=ready calls=6 writes=0 messages=0 auth=ok route=workspace boardView=queue object= search= query= thread= boardFocused=true manage=0 read=1 re\"}"
+    },
+    {
+      "name": "harness embed-chat-board 1440 dark: expected face/facts",
+      "pass": true,
+      "detail": "{\"phase\":\"ready\",\"calls\":6,\"writes\":0,\"messages\":0,\"query\":\"\",\"auth\":\"ok\",\"chat\":\"chat=12 board=6 foreignBoard=0 foreignChat=0 chatBoard=0 boardSession=0 boardWhoami=1 chatWhoami=0 chatlog=\",\"paths\":\"/v1/auth/whoami,/v1/board/actors,/v1/board/channels,/v1/board/events,/v1/board/me,/v1/board/tasks\",\"quote\":\"scheme=dark\\nphase=ready calls=6 writes=0 messages=0 auth=ok route=workspace boardView=queue object= search= query= thread= boardFocused=true manage=0 read=1 rer\"}"
+    },
+    {
+      "name": "harness embed-chat-board 1280 light: expected face/facts",
+      "pass": true,
+      "detail": "{\"phase\":\"ready\",\"calls\":6,\"writes\":0,\"messages\":0,\"query\":\"\",\"auth\":\"ok\",\"chat\":\"chat=12 board=6 foreignBoard=0 foreignChat=0 chatBoard=0 boardSession=0 boardWhoami=1 chatWhoami=0 chatlog=\",\"paths\":\"/v1/auth/whoami,/v1/board/actors,/v1/board/channels,/v1/board/events,/v1/board/me,/v1/board/tasks\",\"quote\":\"scheme=light\\nphase=ready calls=6 writes=0 messages=0 auth=ok route=workspace boardView=queue object= search= query= thread= boardFocused=true manage=0 read=1 re\"}"
+    },
+    {
+      "name": "harness embed-chat-board 1280 dark: expected face/facts",
+      "pass": true,
+      "detail": "{\"phase\":\"ready\",\"calls\":6,\"writes\":0,\"messages\":0,\"query\":\"\",\"auth\":\"ok\",\"chat\":\"chat=12 board=6 foreignBoard=0 foreignChat=0 chatBoard=0 boardSession=0 boardWhoami=1 chatWhoami=0 chatlog=\",\"paths\":\"/v1/auth/whoami,/v1/board/actors,/v1/board/channels,/v1/board/events,/v1/board/me,/v1/board/tasks\",\"quote\":\"scheme=dark\\nphase=ready calls=6 writes=0 messages=0 auth=ok route=workspace boardView=queue object= search= query= thread= boardFocused=true manage=0 read=1 rer\"}"
+    },
+    {
+      "name": "harness embed-chat-board 390 light: expected face/facts",
+      "pass": true,
+      "detail": "{\"phase\":\"ready\",\"calls\":6,\"writes\":0,\"messages\":0,\"query\":\"\",\"auth\":\"ok\",\"chat\":\"chat=12 board=6 foreignBoard=0 foreignChat=0 chatBoard=0 boardSession=0 boardWhoami=1 chatWhoami=0 chatlog=\",\"paths\":\"/v1/auth/whoami,/v1/board/actors,/v1/board/channels,/v1/board/events,/v1/board/me,/v1/board/tasks\",\"quote\":\"scheme=light\\nphase=ready calls=6 writes=0 messages=0 auth=ok route=workspace\\nboardView=queue object= search= query= thread= boardFocused=true\\nmanage=0 read=1 re\"}"
+    },
+    {
+      "name": "harness embed-chat-board 390 dark: expected face/facts",
+      "pass": true,
+      "detail": "{\"phase\":\"ready\",\"calls\":6,\"writes\":0,\"messages\":0,\"query\":\"\",\"auth\":\"ok\",\"chat\":\"chat=10 board=6 foreignBoard=0 foreignChat=0 chatBoard=0 boardSession=0 boardWhoami=1 chatWhoami=0 chatlog=\",\"paths\":\"/v1/auth/whoami,/v1/board/actors,/v1/board/channels,/v1/board/events,/v1/board/me,/v1/board/tasks\",\"quote\":\"scheme=dark\\nphase=ready calls=6 writes=0 messages=0 auth=ok route=workspace\\nboardView=queue object= search= query= thread= boardFocused=true\\nmanage=0 read=1 rer\"}"
+    },
+    {
+      "name": "harness embed-layout-narrow 1440 light: expected face/facts",
+      "pass": true,
+      "detail": "{\"phase\":\"ready\",\"calls\":8,\"writes\":0,\"messages\":1,\"query\":\"\",\"auth\":\"ok\",\"chat\":\"\",\"paths\":\"/v1/auth/whoami,/v1/board/actors,/v1/board/channels,/v1/board/events,/v1/board/me,/v1/board/messages/:id,/v1/board/tasks\",\"quote\":\"scheme=light\\nphase=ready calls=8 writes=0 messages=1 auth=ok route=workspace boardView=queue object= search= query= thread=809 boardFocused=true manage=0 read=1\"}"
+    },
+    {
+      "name": "harness embed-layout-narrow 1440 dark: expected face/facts",
+      "pass": true,
+      "detail": "{\"phase\":\"ready\",\"calls\":8,\"writes\":0,\"messages\":1,\"query\":\"\",\"auth\":\"ok\",\"chat\":\"\",\"paths\":\"/v1/auth/whoami,/v1/board/actors,/v1/board/channels,/v1/board/events,/v1/board/me,/v1/board/messages/:id,/v1/board/tasks\",\"quote\":\"scheme=dark\\nphase=ready calls=8 writes=0 messages=1 auth=ok route=workspace boardView=queue object= search= query= thread=809 boardFocused=true manage=0 read=1 \"}"
+    },
+    {
+      "name": "layout-narrow light: pane <= 600 and single-column compact task page, no clipping",
+      "pass": true,
+      "detail": "{\"pane\":{\"x\":0,\"y\":52,\"width\":600,\"height\":848,\"right\":600,\"bottom\":900,\"clipped\":false},\"page\":{\"x\":12,\"y\":228,\"width\":576,\"height\":640,\"right\":588,\"bottom\":868,\"clipped\":false},\"cardScroll\":false,\"overflow\":false}"
+    },
+    {
+      "name": "layout-narrow dark: pane <= 600 and single-column compact task page, no clipping",
+      "pass": true,
+      "detail": "{\"pane\":{\"x\":0,\"y\":52,\"width\":600,\"height\":848,\"right\":600,\"bottom\":900,\"clipped\":false},\"page\":{\"x\":12,\"y\":228,\"width\":576,\"height\":640,\"right\":588,\"bottom\":868,\"clipped\":false},\"cardScroll\":false,\"overflow\":false}"
+    },
+    {
+      "name": "390 before/app-queue light: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390 before/app-queue dark: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390 before/app-task light: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390 before/app-task dark: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390 before/app-sync light: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390 before/app-sync dark: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390 before/app-automation light: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390 before/app-automation dark: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390 after/app-queue light: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390 after/app-queue dark: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390 after/app-task light: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390 after/app-task dark: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390 after/app-sync light: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390 after/app-sync dark: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390 after/app-automation light: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390 after/app-automation dark: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390 harness/embed-queue light: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390 harness/embed-queue dark: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390 harness/embed-task light: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390 harness/embed-task dark: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390 harness/embed-task-missing light: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390 harness/embed-task-missing dark: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390 harness/embed-channel light: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390 harness/embed-channel dark: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390 harness/embed-readonly light: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390 harness/embed-readonly dark: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390 harness/embed-writable light: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390 harness/embed-writable dark: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390 harness/embed-empty light: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390 harness/embed-empty dark: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390 harness/embed-error light: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390 harness/embed-error dark: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390 harness/embed-board-401 light: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390 harness/embed-board-401 dark: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390 harness/embed-permission-server-403 light: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390 harness/embed-permission-server-403 dark: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390 harness/embed-missing-board-read light: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390 harness/embed-missing-board-read dark: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390 harness/embed-whoami-error light: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390 harness/embed-whoami-error dark: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390 harness/embed-no-transport light: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390 harness/embed-no-transport dark: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390 harness/embed-chat-board light: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390 harness/embed-chat-board dark: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "matrix: light != dark in luminance and pixels for every screen/viewport",
+      "pass": true,
+      "detail": "67/67 pairs"
+    },
+    {
+      "name": "app-queue: before/after pixel pair differs (1280 dark)",
+      "pass": true,
+      "detail": "before=08b21f1efe after=a5f7b83c4b"
+    },
+    {
+      "name": "app-task: before/after pixel pair differs (1280 dark)",
+      "pass": true,
+      "detail": "before=7e19c798f1 after=2c062c1f5f"
+    },
+    {
+      "name": "app-sync: before/after pixel pair differs (1280 dark)",
+      "pass": true,
+      "detail": "before=da2f61bd03 after=55c1ca77ff"
+    },
+    {
+      "name": "app-automation: before/after pixel pair differs (1280 dark)",
+      "pass": true,
+      "detail": "before=c0c88c83b1 after=61b06fdfe7"
+    },
+    {
+      "name": "focused TUI suites: 0 failed",
+      "pass": true,
+      "detail": "131 tests: 131 passed, 0 failed (4m 10s)"
+    },
+    {
+      "name": "web-target suites: 0 failed",
+      "pass": true,
+      "detail": "18 tests: 18 passed, 0 failed (1m 27s)"
+    },
+    {
+      "name": "changed files covered (UNCOVERED=0)",
+      "pass": true,
+      "detail": "0 uncovered (7 changed files in 1da22c15e3..46b18bc6cd)"
+    },
+    {
+      "name": "sourceDirtyAtCapture is empty",
+      "pass": true,
+      "detail": "[]"
+    }
+  ],
+  "residuals": {
+    "visionLimitation": "The capture environment's vision model receives only a text description of a screenshot (no pixels), so no visual PASS is claimed; the bundle's screenshots are available for human/vision review, and every assertion here is DOM/text/geometry/luminance based.",
+    "beforeBuildHasNoEmbed": "The before build is the change's visual baseline origin/main 82616bbc (before slices B0–B4): it has no KeelHarnessBoardView component, so embed captures are after-harness-only; the before/after app parity pairs /board queue/task/sync/automation exercise the same BoardSurface the embed renders (before != after asserted for every surface at 1280 dark).",
+    "coverageBinding": "PR diff base 1da22c15e3b17a55548fc054c8186ef2840b9361 vs visual baseline 82616bbc9bc4e607da41de1a20d0f841a834509b: coverage binds to the PR's real diff (1da22c15e3..46b18bc6cd); the before build is the change baseline recorded separately as visualBaselineCommit.",
+    "nativeHostsNotClaimed": "Native host packaging/window/auth verification is Void's responsibility; Keel proves the TUI fixture harness + packed web builds only. Windows is not verified.",
+    "notCapturedStates": "TUI-only states (theme prop, density, layout forced compact/wide, initialQuery, visibility header/filters, slots, no-nav/nav handlers, save-in-flight) are covered by web/src/embed/board-view.tui.test.tsx rather than screenshots."
+  },
+  "tui": {
+    "log": "/private/tmp/keel-b4-tui.log",
+    "summary": "131 tests: 131 passed, 0 failed (4m 10s)",
+    "passed": true
+  },
+  "web": {
+    "log": "/private/tmp/keel-b4-web.log",
+    "summaries": [
+      "18 tests: 18 passed, 0 failed (1m 27s)"
+    ],
+    "passed": true
+  },
+  "cleanup": {
+    "browserClosed": true,
+    "browserExited": true,
+    "serversClosed": [
+      {
+        "port": 13790,
+        "released": true
+      },
+      {
+        "port": 13791,
+        "released": true
+      },
+      {
+        "port": 13792,
+        "released": true
+      }
+    ],
+    "allReleased": true,
+    "ports": [
+      13790,
+      13791,
+      13792
+    ]
+  }
+}
