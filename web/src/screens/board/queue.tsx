@@ -808,7 +808,7 @@ function QueueEmpty(props: {
     return (
       <PageEmpty
         mobile={boardViewMobile()}
-          testID="board-queue-empty-channels"
+        testID="board-queue-empty-channels"
         icon="lock"
         title={t("board.queue.noAccessTitle")}
         description={t("board.queue.noAccessDescription")}
@@ -824,7 +824,7 @@ function QueueEmpty(props: {
     return (
       <PageEmpty
         mobile={boardViewMobile()}
-          testID="board-queue-empty-archived"
+        testID="board-queue-empty-archived"
         icon="layers"
         title={t("board.queue.archivedTitle")}
         description={
@@ -845,7 +845,7 @@ function QueueEmpty(props: {
     return (
       <PageEmpty
         mobile={boardViewMobile()}
-          testID="board-queue-empty-project"
+        testID="board-queue-empty-project"
         icon="inbox"
         title={t("board.project.emptyTitle")}
         description={t("board.project.emptyBody")}
@@ -1011,11 +1011,12 @@ export const finishFilterSheetClose = (): void => {
  * binding; unmounting it restores the page's own keys. */
 export function BoardViewEscape() {
   // The management view's own Escape scope: bound only while a management
-  // view is shown. On the queue it would be a newer binding that consumes
-  // Escape even when the guard is false — and swallow an open dialog's own
-  // close. Leaving the management view removes it (design §7).
+  // view is shown and no board dialog is open. On the queue or with a dialog
+  // open it would be a newer binding that consumes Escape even when the guard
+  // is false — and swallow an open dialog's own close. Leaving the management
+  // view or opening/closing a dialog removes/re-arms it (design §7).
   effect(() => {
-    if (boardViewView() === "queue") return;
+    if (boardViewView() === "queue" || boardDialog()) return;
     const unbind = keymap.bind(
       "escape",
       () => {

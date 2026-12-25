@@ -49,9 +49,12 @@ test("TUI: board-view 队列——注入传输渲染只读队列，无写入口�
 test("TUI: board-view 可见性全开——embed 仍不渲染新建/频道管理/同步/自动化", async () => {
   const app = await harness("visibility-all-on");
   await app.waitFor("id:board-row-809", { timeout: 20_000 });
-  // Even when every visibility key is true, the embed runtime never renders
-  // management faces (design §2/§7).
+  // board.manage is granted in this scenario (manage=1), so the visibility
+  // gates — not a missing permission key — are what keeps management faces
+  // out (design §2/§7).
+  expect(callsLine(app)).toContain("manage=1");
   expect(app.shows("id:board-new-task")).toBe(false);
+  expect(app.shows("id:board-channel-manage")).toBe(false);
   expect(app.shows("id:board-view-sync")).toBe(false);
   expect(app.shows("id:board-view-automation")).toBe(false);
   expect(app.texts().join("\n")).not.toContain("新建任务");
@@ -163,6 +166,15 @@ test("TUI: board-view 只读状态翻转——已种入的写入对话框不渲�
   await app.press("id:harness-seed-dialog");
   await new Promise((resolve) => setTimeout(resolve, 120));
   expect(app.shows("id:board-dialog-complete")).toBe(false);
+  // Flipping the prop back to writable restores the write surface: the
+  // transition resets UI state (no dialog carried over), the composer
+  // returns, and a fresh seed renders the write dialog again (the guard is
+  // the readOnly prop, not a one-way latch).
+  await app.press("id:harness-make-writable");
+  await app.waitFor("id:board-composer", { timeout: 20_000 });
+  expect(app.shows("id:board-dialog-complete")).toBe(false);
+  await app.press("id:harness-seed-dialog");
+  await app.waitFor("id:board-dialog-complete", { timeout: 20_000 });
   expect(writesOf(app)).toBe(0);
 });
 
@@ -287,6 +299,9 @@ test("TUI: board-view 主题——theme='dark' 设置方案，省略时保持宿
   await omitted.waitFor("id:board-row-809", { timeout: 20_000 });
   await omitted.waitFor("text:scheme=light", { timeout: 20_000 });
   expect(omitted.texts().join("\n")).toContain("scheme=light");
+  // The omitted host keeps its own scheme live: a host-side switch lands.
+  await omitted.press("id:harness-host-scheme-dark");
+  await omitted.waitFor("text:scheme=dark", { timeout: 20_000 });
 });
 
 test("TUI: board-view 密度——compact 收窄 chrome 间距，行与文案不变", async () => {
@@ -305,8 +320,10 @@ test("TUI: board-view 密度——compact 收窄 chrome 间距，行与文案不
   expect(contentA).toBeDefined();
   expect(contentB).toBeDefined();
   // Compact pulls the rows up while the row itself keeps its height (density
-  // changes spacing only).
-  expect(rowB!.y).toBeLessThanOrEqual(rowA!.y);
+  // changes spacing only): content paddingTop 12→4 and gap 8→4 shift the first
+  // row up by the difference, not by a rounding error.
+  expect(rowB!.y).toBeLessThan(rowA!.y);
+  expect(rowA!.y - rowB!.y).toBeGreaterThanOrEqual(8);
   expect(Math.abs(rowB!.height - rowA!.height)).toBeLessThanOrEqual(1);
 });
 
@@ -384,6 +401,11 @@ test("TUI: board-view chat+board 同引擎——各自传输隔离、槽位互�
   await app.press("id:board-row-809");
   await app.waitFor("text:board:open:809", { timeout: 20_000 });
   expect(app.texts().join("\n")).not.toContain("chat:nav:task");
+  // While the board surface owns focus, j really moves its cursor (809 → 812);
+  // the assertion below would be vacuous if j never worked on the board.
+  expect(app.texts().join("\n")).toContain("› #809");
+  await app.keyboard.press("j");
+  await app.waitFor("text:/› #812/", { timeout: 20_000 });
   // Focus the chat view: a board key (j) and Escape in the chat must not move
   // the board cursor or call the board's back.
   // The terminal's keyboard hint puts focus on the chat transcript.
@@ -394,6 +416,10 @@ test("TUI: board-view chat+board 同引擎——各自传输隔离、槽位互�
   await app.keyboard.press("escape");
   await new Promise((resolve) => setTimeout(resolve, 200));
   expect(eventsOf(app).length).toBe(eventsBefore);
+  // Focus stayed in the chat: the board cursor is still on 812 (an unguarded
+  // queue binding would wrap it back to 809).
+  expect(app.texts().join("\n")).toContain("› #812");
+  expect(app.texts().join("\n")).not.toContain("› #809");
   expect(app.shows("id:board-dialog-shortcuts")).toBe(false);
 }, 180_000);
 

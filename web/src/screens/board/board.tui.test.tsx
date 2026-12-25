@@ -1297,3 +1297,28 @@ test("TUI: app 管理视图 Escape——同步/自动化返回队列，对话框
   await view.waitFor("id:board-dialog-shortcuts", { state: "gone", timeout: 20_000 });
   expect(view.shows("id:board-queue")).toBe(true);
 }, 180_000);
+
+test("TUI: app 管理视图对话框——首 Escape 关对话框并留在视图，次 Escape 回队列", async () => {
+  for (const [viewId, bodyId] of [
+    ["board-view-sync", "board-sync"],
+    ["board-view-automation", "board-automation"],
+  ] as const) {
+    const view = await openBoardAt(1280, 900);
+    await view.waitFor("id:board-queue", { timeout: 20_000 });
+    await view.press(`id:${viewId}`);
+    await view.waitFor(`id:${bodyId}`, { timeout: 20_000 });
+    // The shortcuts dialog owns Escape while open; the management view's
+    // BoardViewEscape binding must not consume the first press with its guard
+    // false, or the dialog never closes (regression: the binding was only
+    // skipped on the queue).
+    await view.press("id:board-shortcuts");
+    await view.waitFor("id:board-dialog-shortcuts", { timeout: 20_000 });
+    await view.keyboard.press("escape");
+    await view.waitFor("id:board-dialog-shortcuts", { state: "gone", timeout: 20_000 });
+    expect(view.shows(`id:${bodyId}`)).toBe(true);
+    expect(view.shows("id:board-queue")).toBe(false);
+    await view.wait(300);
+    await view.keyboard.press("escape");
+    await view.waitFor("id:board-queue", { timeout: 20_000 });
+  }
+}, 240_000);

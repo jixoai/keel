@@ -835,6 +835,13 @@ jobs:
         # #5348/#5115), so a cold cargo cache builds the web test host without
         # the 0.9.0 patch.
         run: cd web && nsh test --target web src/screens/board/board.web.test.tsx
+      - name: board embed clipping gate (extras)
+        # keel-embeddable-board-view B3: board-embed.web.test.tsx holds the
+        # browser-only embed-pane clipping cases (600px pane in a 1440 window:
+        # task single-column + queue rows; 390 viewport). The TUI shards return
+        # early on `browserTarget` -> ERR_NSH_TEST_UNSUPPORTED, so this step
+        # gives the file real teeth.
+        run: cd web && nsh test --target web src/screens/board/board-embed.web.test.tsx
       - name: teams mission tooltip gate (extras)
         # Slice 5: the two-line mission keeps the full sentence available on
         # hover. Browser-only (a terminal has no pointer).

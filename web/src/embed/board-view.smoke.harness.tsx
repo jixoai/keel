@@ -36,11 +36,12 @@
 //   layout-narrow      a 600px pane inside a 1440 window → measured compact
 //   query-change       onQueryChange fires with the changed filter
 //   chat-board         one engine mounts KeelHarnessChatView + KeelHarnessBoardView
-import { colorScheme, effect, host, mount, setColorScheme, signal, Text, View } from "nsh";
+import { colorScheme, host, mount, setColorScheme, signal, Text, View } from "nsh";
 import { KeelHarnessBoardView } from "./board-view";
 import { KeelHarnessChatView } from "./chat-view";
 import { Button, color, space, typeScale } from "../ui/kit";
 import { store } from "../data/store";
+import { can } from "../data/permissions";
 import { openDialog } from "../screens/board/state";
 import { boardSurfaceFocused } from "../screens/board/queue";
 
@@ -91,6 +92,9 @@ const fetchImpl = async (input: string, init?: RequestInit): Promise<Response> =
     if (scenario() === "whoami-error") return json(503, { error: "whoami failed" });
     if (scenario() === "missing-read") return json(200, whoami({ "task.read": "team" }));
     if (scenario() === "missing-read-none") return json(200, whoami({}));
+    // visibility-all-on grants board.manage so the visibility gates are what
+    // keeps management faces out, not merely a missing permission key.
+    if (scenario() === "visibility-all-on") return json(200, whoami({ "board.read": "tenant", "board.write": "tenant", "board.manage": "tenant" }));
     return json(200, whoami());
   }
   if (rel === "/v1/board/me") {
@@ -260,7 +264,6 @@ const readOnlyFor = (name: string) => (name === "writable" || name === "readonly
 
 // The readOnly transition case flips its own prop after the first render.
 const guardReadOnly = signal(false);
-const guardFor = (name: string) => (name === "readonly-guard" ? guardReadOnly() : readOnlyFor(name));
 
 const densityFor = (name: string) => (name === "density-compact" ? ("compact" as const) : undefined);
 
@@ -327,14 +330,14 @@ function Harness() {
           )}
         </Each>
         <Text testID="harness-calls" style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
-          {`calls=${callCount()} writes=${writeCount()} chatCalls=${chatCallCount()} phase=${store.boardTransportPhase()} auth=${store.auth()} boardFocused=${boardSurfaceFocused()}`}
+          {`calls=${callCount()} writes=${writeCount()} chatCalls=${chatCallCount()} phase=${store.boardTransportPhase()} auth=${store.auth()} boardFocused=${boardSurfaceFocused()} manage=${can("board.manage") ? 1 : 0} read=${can("board.read") ? 1 : 0}`}
         </Text>
         {chatBoard(name) ? (
           <Text testID="harness-chat-calls" style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
             {`chat=${chatCallCount()} board=${callCount()} foreignBoard=${calls.filter((call) => !call.url.startsWith(BASE)).length} foreignChat=${chatCalls.filter((call) => !call.startsWith("GET " + CHAT_BASE) && !call.startsWith("POST " + CHAT_BASE)).length} chatBoard=${chatCalls.filter((call) => call.includes("/v1/board/")).length} boardSession=${calls.filter((call) => call.url.includes("/v1/sessions")).length} boardWhoami=${calls.filter((call) => call.url.includes("/v1/auth/whoami")).length} chatWhoami=${chatCalls.filter((call) => call.includes("/v1/auth/whoami")).length} chatlog=${events().filter((line) => line.startsWith("chat:")).join(",")}`}
           </Text>
         ) : null}
-        {name === "theme-dark" ? (
+        {name === "theme-omitted" ? (
           <Button
             testID="harness-host-scheme-dark"
             label="宿主切换深色"

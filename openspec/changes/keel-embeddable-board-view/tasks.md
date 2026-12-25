@@ -252,12 +252,12 @@ independent review gives MERGE.
 
 ## B3. Task, keymaps, dialogs, read-only/visibility/layout/theme/density/slots
 
-> **Slice B3 status (PR opened, not merged):** B3.1–B3.6 implemented on branch
-> `feat/550-b3-task-keymaps` (base `origin/main` `b0aca4186` after #633/#634).
-> Files: `web/src/screens/board/{task.tsx,queue.tsx,surface.tsx,sync.tsx,automation.tsx}`, `web/src/screens/board/board.tui.test.tsx`, `web/src/embed/{board-view.tsx,board-view.smoke.harness.tsx,board-view.smoke.tui.test.tsx}`, the new `web/src/screens/board/board-embed.web.test.tsx` (shards: 210 files a=69 b=69 c=72), `scripts/web-tests-shards.json`, `openspec/changes/keel-embeddable-board-view/tasks.md`.
-> Gates: `nsh check` clean; `board.tui.test.tsx` 48/48; embed matrix 28/28; `board.i18n` 5/5; `board.web.test.tsx` 15/15; embed web clipping 3/3 (`--target web`); board data/transport/store/runtime/embed headless 110/110; `chat-view` + `runtime` + `collaboration` + `board.i18n` 25/25; `web-tests-shards --check` 210 clean (a=69, b=69, c=72); `ui-doctrine-lint` 0 new; `solid-glass-imports` clean; citations 1508 OK; `git diff --check` clean.
+> **Slice B3 status (PR open, not merged):** B3.1–B3.6 implemented on branch
+> `feat/550-b3-task-keymaps` (base `origin/main` `540a38210` after #633/#634/#637; carries #637's wasm-bindgen 0.2.131 CLI pin and `nsh-web-tests` ps3 cache identity).
+> Files: `web/src/screens/board/{task.tsx,queue.tsx,surface.tsx,sync.tsx,automation.tsx}`, `web/src/screens/board/board.tui.test.tsx`, `web/src/embed/{board-view.tsx,board-view.smoke.harness.tsx,board-view.smoke.tui.test.tsx}`, the new `web/src/screens/board/board-embed.web.test.tsx` (shards: 210 files a=69 b=69 c=72), `scripts/web-tests-shards.json`, `.github/workflows/ci.yml` (web-extras step `board embed clipping gate (extras)` runs `nsh test --target web src/screens/board/board-embed.web.test.tsx` — the TUI shard returns early on `browserTarget`), `openspec/changes/keel-embeddable-board-view/tasks.md`.
+> Gates: `nsh check` clean; `board.tui.test.tsx` 49/49; embed matrix 28/28; `board.i18n` 5/5; `board.web.test.tsx` 15/15; embed web clipping 3/3 (`--target web`, now also a CI step); board data/transport/store/runtime/embed headless 82/82 (9+12+7+44+10); `chat-view` + `runtime` + `collaboration` + `board.i18n` 25/25; `web-tests-shards --check` 210 clean (a=69, b=69, c=72); `ui-doctrine-lint` 0 new; `solid-glass-imports` clean; citations 1508 OK; `git diff --check` clean.
 >
-> **B3.2 keyScope decision:** the focused-surface guard kept full app key parity (TUI j/k, Escape, `/`, `[`/`]`, `mod+enter` (send path), task keys at 390/1280/1440), so the alternative `keyScope` runtime flag was not needed. The guard is `boardSurfaceFocused` (root `onFocusIn`/`onFocusOut`), focus on mount and on view/taskId route enter; the queue hint row is the terminal focus entry. Keys bind/unbind with focus: queue keys (j/k/down/up/home/end/enter/[/]/1–5//) and surface keys (shift+/, escape, task move keys, task Escape) are removed when focus leaves, so a newer binding never consumes a sibling ChatView's keys. Task view binds Enter/arrows with `forFocus` while the root itself holds focus, so the sibling chat approval card's Enter only answers while focus is in the chat. Escape precedence: open dialog (its own scope owns it; the surface task keys unbind while a board dialog is open) → new-channel/new-task/filter sheet → task `boardViewBack()` → app management `view:queue` → queue no-op. `BoardViewEscape` binds only while the view is sync/automation.
+> **B3.2 keyScope decision:** the focused-surface guard kept full app key parity (TUI j/k, Escape, `/`, `[`/`]`, `mod+enter` (send path), task keys at 390/1280/1440), so the alternative `keyScope` runtime flag was not needed. The guard is `boardSurfaceFocused` (root `onFocusIn`/`onFocusOut`), focus on mount and on view/taskId route enter; the queue hint row is the terminal focus entry. Keys bind/unbind with focus: queue keys (j/k/down/up/home/end/enter/[/]/1–5//) and surface keys (shift+/, escape, task move keys, task Escape) are removed when focus leaves, so a newer binding never consumes a sibling ChatView's keys. Task view binds Enter/arrows with `forFocus` while the root itself holds focus, so the sibling chat approval card's Enter only answers while focus is in the chat. Escape precedence: open dialog (its own scope owns it; the surface task keys unbind while a board dialog is open, and `BoardViewEscape` unbinds on the queue AND while `boardDialog()` is set, so on a management view the first Escape closes the dialog and stays on the view, the second navigates to the queue) → new-channel/new-task/filter sheet → task `boardViewBack()` → app management `view:queue` → queue no-op. `BoardViewEscape` binds only while the view is sync/automation and no board dialog is open.
 >
 > **B3.2 mod+enter evidence:** the composer binds `mod+enter` in `task.tsx` (unchanged from base `3424c2c81`); the TUI host's synthetic keyboard does not deliver `mod+enter` into a focused textarea (same result on base: draft stays, no reply posted). App parity test covers the same reply path through the composer's send action and records this in the test comment; real-host `mod+enter` remains a native-host check (B4/docs).
 >
@@ -274,10 +274,10 @@ independent review gives MERGE.
 > | `PageError` | yes (prop) | `surface.tsx`, `task.tsx`, `sync.tsx`, `automation.tsx` |
 > | `PageLoading` | yes (prop) | `task.tsx`, `embed/board-view.tsx` |
 > | `PagePermission` | yes (prop) + `onBack` | `permission.tsx` (`BoardPermission`) |
-> | `PageUnavailable` | no (board callsite: `NotFoundPage`/`DisabledPage`/`GonePage` pass `touchStyle(boardViewMobile())` on their buttons; the helper itself has no `mobile` param — residual row) |
+> | `PageUnavailable` | no (no `mobile` param; board callsites: `NotFoundPage`/`DisabledPage` in `surface.tsx` pass `touchStyle(boardViewMobile())` on their buttons; `GonePage` lives in the untouched app-only `page.tsx` and still calls `touchStyle()` — outside the embed surface, residual row) |
 > | `PaperBody` | not imported by any board file (app-only, unchanged) |
 >
-> **Residual:** `PageUnavailable` (used by `NotFoundPage`/`DisabledPage` in `surface.tsx` and `GonePage` in `page.tsx`) has no `mobile?` prop; its board buttons pass `touchStyle(boardViewMobile())` explicitly. A narrow embed pane on the not-found/disabled face therefore keeps pointer sizing for the internal button padding; the button's own `touchStyle` matches the runtime.
+> **Residual:** `PageUnavailable` (used by `NotFoundPage`/`DisabledPage` in `surface.tsx`) has no `mobile?` prop; its board buttons pass `touchStyle(boardViewMobile())` explicitly. A narrow embed pane on the not-found/disabled face therefore keeps pointer sizing for the internal button padding; the button's own `touchStyle` matches the runtime. `GonePage` is the retired `/superagent` app-only page in `page.tsx` (untouched by this slice) and still calls `touchStyle()`; the embed surface never renders it.
 
 
 - [x] B3.1 `web/src/screens/board/task.tsx`: remove unused `store` import
@@ -289,7 +289,9 @@ independent review gives MERGE.
 - [x] B3.2 Move page keymaps (`page.tsx:1242-1272`) into `BoardSurface`:
   `shift+/`, `escape` precedence (dialog untouched → sheet closes → task
   `boardViewBack()` → app management `boardViewNavigate({kind:"view",view:
-  "queue"})` → queue no-op), and `bindTaskKeys` with runtime callbacks;
+  "queue"})` — with an open board dialog on a management view the dialog's
+  own Escape closes first and the view stays — → queue no-op), and
+  `bindTaskKeys` with runtime callbacks;
   `BoardViewEscape` rendered only when runtime visibility enables
   sync/automation (app); queue key bindings behind a focused-surface guard
   (focusable root, focus on mount/route enter, hint row focus entry); verify
