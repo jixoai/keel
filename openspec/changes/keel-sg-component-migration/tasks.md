@@ -1005,3 +1005,45 @@ in this change. Historical entries (B0/planning snapshots on `sg-v1.8.1`/
   wording, kit comment current-pin wording, OpenSpec current-pin text;
   compatibility inventory `design.md` §9.9.6. No component migrated; no new
   evidence dir (theme unchanged). Not merged; independent review follows.
+
+- [x] X.17 `sg-v2.9.1` 7-tag dependency bump (separate PR `chore/sg-v2.9.1-bump`,
+  2026-12-25, on `origin/main` `9c5a42593`): pinned the released tag
+  `sg-v2.9.1` (annotated tag object
+  `d5b0e4d8290a2b9f1551db2ac864ede1b5cf2e2f`, `git cat-file -t` = tag → commit
+  `0f81a895f291e80035dde23b0dcf1e4405307335`; GitHub release `Solid Glass
+  v2.9.1 — ConfirmDialog initial focus on Cancel` published
+  2026-12-25T08:25:18Z with 3 assets: `nsh-solid-glass-web.zip` 18510727
+  sha256 `333cb6715aa78421e4e7f7284294d2b215434402a989a41566e62d5bacde9d5b`,
+  `nsh-solid-glass-macos-arm64.zip` 20202532 sha256
+  `815692ffbf3b4bf8230052727d08698a1f7ae6daaf3d7583a65084dc2194cd08`,
+  `SHA256SUMS.txt` 188 sha256
+  `637cac4e21eda4c55901df765f3929b0a2a5c68339ffa1ff1e0fe12f5f67ae41`) from
+  `sg-v2.4.2` (`8a4b6b5f…`), landing 7 upstream tags at once (`sg-v2.4.3`,
+  `sg-v2.5.0`, `sg-v2.6.0`, `sg-v2.7.0`, `sg-v2.8.0`, `sg-v2.9.0`,
+  `sg-v2.9.1`). Upstream 28 commits / 72 files (+9178/−260), 35 `A` + 37 `M`;
+  runtime pin nsh 0.11.0 (`02c8f4f`) unchanged; `src/sg/version.ts`
+  `SG_VERSION = "2.9.1"`. Delta additions (all additive, no breaking/renamed
+  export): `DecisionCard` protocol — new 37th public module
+  `src/sg/kit/decision.tsx` (+ types) on `sg-v2.9.0`; `AIChatCommandView` +
+  `aiChatCommandSlice` (`sg-v2.7.0`); `MessageScroller` virtualized `List` body
+  (`sg-v2.8.0`, `MessageScrollerProps<T>` generic + `MessageScrollerScrollFacts`
+  exported); `ModelSelector` slots/`renderOption`/controlled open (`sg-v2.6.0`,
+  `ModelSelectorSlots`/`ModelSelectorOptionState`); `GlassShortcutInput`
+  (`sg-v2.5.0`, plus `ShortcutInput` alias); `ConfirmDialog`/`AlertDialog`
+  initial keyboard focus on footer Cancel + `OverlayButton` `ref` (`sg-v2.9.1`);
+  `sg-v2.4.3` preview state honesty round 2 (no public API). Catalog 277
+  components / 37 modules / 137 Preview / 643 tests in 70 files; contract gate
+  474 self-checks (282 → 474, rules (l)–(p)). Theme sha unchanged (`75ee5453…`);
+  lint script unchanged; `floatingCanvas` sources unchanged; both `nsh.lock`
+  files (`web/nsh.lock`/`web/kit/nsh.lock`), `web/nsh.json`/`web/kit/nsh.json`
+  and app version 0.33.0 untouched. No Keel
+  call site uses the new symbols (no product call-site migration — `ModelSelector`
+  only a negative assertion in `approval-model-ai-elements.tui.test.tsx`);
+  `ConfirmDialog` adapter `alert-dialog.tsx` unchanged. Upstream released
+  `sg-v2.9.2` (contrast gate script/docs + version metadata 2.9.1→2.9.2)
+  after verification — left to a follow-up
+  bump. Version refs -> `sg-v2.9.1`: NOTICE, PRODUCT-DESIGN, README, smoke
+  `SG_VERSION=2.9.1` + `sgVersion=2.9.1`, `scripts/kit-disposition.mjs` pin
+  wording, kit comment current-pin wording, OpenSpec current-pin text;
+  compatibility inventory `design.md` §9.9.7. No component migrated; no new
+  evidence dir (theme unchanged). Not merged; independent review follows.

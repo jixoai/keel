@@ -24,7 +24,7 @@
 //      must be gone; a `migrating` module may still carry them.
 //
 // The retained/waiting registry is deliberately small and honest about the
-// pinned sg surface. On pinned sg-v2.2.0/sg-v2.3.0/sg-v2.4.0/sg-v2.4.1/sg-v2.4.2 the 5 retained modules now HAVE an
+// pinned sg surface. On pinned sg-v2.2.0/sg-v2.3.0/sg-v2.4.0/sg-v2.4.1/sg-v2.4.2/sg-v2.9.1 the 5 retained modules now HAVE an
 // upstream counterpart (issue #135, `src/sg/kit/consumer.tsx`: Item/ItemGroup/
 // ItemSeparator, Listbox, Status, PasswordInput, PageHeader; InputGroup gains
 // `orientation: "inline"` form mode in kit/ai.tsx). **The separate
@@ -83,7 +83,7 @@ export const RETAINED = new Map([
  *
  * `combobox` waited here through B2 on upstream jixoai/nsh-solid-glass#115
  * (controlled query/filterable, free-text commit, prefix/suffix slots). That
- * additive parity shipped in pinned `sg-v2.1.0` (carried in sg-v2.1.1/sg-v2.2.0/sg-v2.3.0/sg-v2.4.0/sg-v2.4.1/sg-v2.4.2), so `combobox` left this
+ * additive parity shipped in pinned `sg-v2.1.0` (carried in sg-v2.1.1/sg-v2.2.0/sg-v2.3.0/sg-v2.4.0/sg-v2.4.1/sg-v2.4.2/sg-v2.9.1), so `combobox` left this
  * registry like `nav-stack` left RETAINED on its bump: it is now `migrating`
  * (a migration candidate) but NOT migrated here — `combobox.tsx` stays frozen
  * unchanged with its S2-A lint opt-out until a separate follow-up PR migrates
