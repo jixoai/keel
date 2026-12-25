@@ -324,20 +324,61 @@ independent review gives MERGE.
 
 ## B4. Harness, evidence, documentation
 
-- [ ] B4.1 Add `web/src/embed/board-view.harness.tsx` (scenarios per design
+> **Slice B4 status (PR open, not merged):** B4.1–B4.5 implemented on branch
+> `feat/550-b4-harness-evidence` (base `origin/main` `1da22c15e`, after B3 #636).
+> Files: `web/src/embed/board-view.harness.tsx` (new §11.1 harness; scenarios
+> incl. `loading-gate`, `slots-filtered`, `no-nav-task`, `nav-task`,
+> `nav-workspace`; `?appearance=` static theme), the top-level evidence entry
+> `web/board-view-harness.tsx` (beside `web/nsh.json`, same pattern as
+> `web/BoardStates.tsx`, so the static package reads the app manifest),
+> `web/src/embed/board-view.tui.test.tsx` (23 TUI cases),
+> `scripts/web-tests-shards.json` (auto-assigned -> a; 211 files a=70 b=69
+> c=72), `docs/EMBEDDING-BOARD-VIEW.md` (new), `docs/EMBEDDING-CHAT-VIEW.md`
+> (cross-reference + same-engine/permissions caveat), and
+> `openspec/changes/keel-embeddable-board-view/evidence/2026-12-25-board-view/`
+> (`capture.mjs`, `report.json`, `report.html`, `coverage.json`, 134 shots).
+> **No-handler workspace CTA:** the TUI `no-nav-workspace` case (permission
+> face's back press is a no-op with no handlers) and the headless no-handler
+> navigation coverage in `web/src/embed/board-runtime.test.ts` (`openTask`,
+> `back`, `navigate`, `workspace` all no-ops) both cover design §11.1's
+> `no-nav` workspace CTA row.
+> **B4.2 store test:** `web/src/embed/board-view.store.test.tsx` already exists
+> from B1 (9 cases: open/query/channel/task/unmount, initialQuery applied once,
+> channel pin, face mapping, reset UI on unmount, whoami fail-closed, pinned
+> channel clear-all, out-of-band query notification); tasks.md's
+> `board-view.store.test.ts` name was not duplicated as a second file.
+> **Evidence:** before = visual baseline `origin/main` `82616bbc`, after =
+> code commit (product build + harness entry build); 390×844/1280×900/1440×900
+> × light/dark; 24 app parity pairs (48 cells: 24 before + 24 after) + 86
+> embed cells = 134 captures, 160 assertions, 0 failed, UNCOVERED=0,
+> `sourceDirtyAtCapture=[]`; cleanup verified (browser closed, ports
+> 13790–13792 released);
+> `node scripts/s3-evidence-template.mjs --check --base 1da22c15e --head HEAD
+> --coverage coverage.json --dir <evidence>` PASS.
+> **Gates:** `nsh check` clean; `board-view.tui.test.tsx` 23/23; embed smoke
+> 28/28; headless `board-view.store.test.tsx` 9/9 + `board-runtime.test.ts` +
+> `board-transport.test.ts` 31/31; focused TUI set (embed + board.tui +
+> store/runtime/transport) 131/131; web target (`board.web.test.tsx` +
+> `board-embed.web.test.tsx`) 18/18; `web-tests-shards --check` clean (211);
+> `ui-doctrine-lint` 0 new (baseline 585); citations 1508 OK;
+> `git diff --check` clean; `openspec validate keel-embeddable-board-view
+> --strict` valid.
+
+- [x] B4.1 Add `web/src/embed/board-view.harness.tsx` (scenarios per design
   §11.1; launch params + `?scenario=` static mode; injected fetch/baseUrl
   answers whoami + `/v1/board/*`; event log text rows; chat+board dual mode;
   390/1280/1440 and 600px-pane-in-1440-window).
-- [ ] B4.2 Add `web/src/embed/board-view.tui.test.tsx` and
+- [x] B4.2 Add `web/src/embed/board-view.tui.test.tsx` and
   `web/src/embed/board-view.store.test.ts`; update
   `scripts/web-tests-shards.json` for the new test files (auto-placement rule
-  or `--generate`).
-- [ ] B4.3 Add `docs/EMBEDDING-BOARD-VIEW.md` (import, props, transport/auth
-  incl. whoami bootstrap, board-local 401 and shared-engine permission
-  caveat, navigation events, read-only/writes, slices, same-engine Chat+Board
+  or `--generate`). (`board-view.store.test.tsx` from B1 covers the store
+  effects; no duplicate `.ts` file added — see slice status.)
+- [x] B4.3 Add `docs/EMBEDDING-BOARD-VIEW.md` (import, props, transport/auth
+  incl. whoami bootstrap, board-local 401 and shared-engine permission caveat,
+  navigation events, read-only/writes, slices, same-engine Chat+Board
   + one-view-per-kind, limits and host verification); cross-reference from
   `docs/EMBEDDING-CHAT-VIEW.md`.
-- [ ] B4.4 Add script-generated evidence
+- [x] B4.4 Add script-generated evidence
   `openspec/changes/keel-embeddable-board-view/evidence/<date>-board-view/
   capture.mjs` producing `report.json`, `report.html`, `shots/`: before =
   `origin/main` `82616bbc`, after = implementation commit; 390×844, 1280×900,
@@ -348,7 +389,7 @@ independent review gives MERGE.
   before/after per changed file or one of the three tracked exemption types
   (`web/scripts/work-ia-evidence.mjs:448-473`); `UNCOVERED=0`; cleanup
   verified.
-- [ ] B4.5 Final gates: `cd web && nsh check`; full affected TUI suite;
+- [x] B4.5 Final gates: `cd web && nsh check`; full affected TUI suite;
   `nsh test --target web src/screens/board/board.web.test.tsx` (+ embed web
   suite); `node scripts/web-tests-shards.mjs --check`;
   `node web/kit/gen-registry.mjs --check` if kit manifests touched;

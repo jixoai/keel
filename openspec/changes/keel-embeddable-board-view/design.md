@@ -437,11 +437,14 @@ shared surface needs (review P1-4):
   carry no Authorization header unless the host `fetch` adds one.
 - Engine-scoped permissions caveat: `permissions.ts` is a module singleton, so
   in one engine with Chat+Board the board's whoami answer is the engine's
-  effective set (ChatView's `installChatTransport` never loads it; ChatView
-  reads `can()` only for decision affordances (`conversation.tsx:215-216`)).
-  On whoami success/failure the same account's permissions apply to both
-  views; a host passing two different origins must ensure they represent the
-  same account. Document in `docs/EMBEDDING-BOARD-VIEW.md`.
+  effective set. ChatView's `installChatTransport` never reads whoami; ChatView
+  consults the engine's effective permission set where it gates affordances
+  (e.g. `session.freeze` in `screens/session-freeze.tsx`), while the decision
+  skip/batch gates use the deployment capability gate in
+  `data/capabilities.ts`. On whoami success/failure the same account's
+  permissions apply to both views; a host passing two different origins must
+  ensure they represent the same account. Document in
+  `docs/EMBEDDING-BOARD-VIEW.md`.
 
 ### 4.2 Bootstrap gate and permission faces in `KeelHarnessBoardView`
 

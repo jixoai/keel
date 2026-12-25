@@ -19,8 +19,9 @@ import type { ChatViewNavigationIntent } from "../../keel/web/src/embed/contract
 
 The exact relative path depends on where Keel source sits in the host tree. The
 host compiles TSX with NSH and links the same `nsh` runtime version the Keel
-client pins (`web/nsh.json`); the component draws only native NSH views and the
-project kit.
+client pins (`nsh 0.11.0`, pinned by `.github/workflows/ci.yml` `version:
+v0.11.0`; the `nsh-extra` 0.11.0 module is pinned in `web/nsh.lock`); the
+component draws only native NSH views and the project kit.
 
 ## Minimal embed
 
@@ -142,6 +143,22 @@ called, and either returning `true` means the host handled the answer.
 `slots.header`, `slots.footer`, `slots.empty`, `slots.composerBanner` and
 `slots.collaboration` accept host-owned elements. Slots never change the chat
 data; they replace a face (greeting, rail) or add a host band.
+
+## Same-engine board view
+
+The queue/task board is a sibling embeddable component,
+`KeelHarnessBoardView` (change `keel-embeddable-board-view`); its import,
+props, transport/whoami bootstrap, navigation events, read-only/write rules
+and limits are in [EMBEDDING-BOARD-VIEW.md](EMBEDDING-BOARD-VIEW.md).
+
+One ChatView plus one BoardView in the same NSH engine is supported: the two
+runtime seams (`chatViewRuntime` and `boardViewRuntime`) and the two transports
+(`store.installChatTransport` vs `store.installBoardTransport`) stay
+independent, and neither view clears the other on cleanup. They share the
+engine's Keel store, board UI state and **permissions**: the board transport's
+whoami answer is the engine's effective permission set, so two different
+origins must represent the same account. One view of each kind per engine; two
+ChatViews or two BoardViews in one engine are unsupported.
 
 ## Scope and limits
 
