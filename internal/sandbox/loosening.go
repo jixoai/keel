@@ -93,12 +93,11 @@ func DescribeLoosening(current, candidate Definition) []string {
 }
 
 func commandRuleMode(def Definition, name string) RuleMode {
-	for _, rule := range def.Commands.Rules {
-		if rule.Name == name {
-			return rule.Mode
-		}
+	mode, _ := def.execPolicy().RuleModeFor(name)
+	if mode == "" {
+		return ""
 	}
-	return ""
+	return RuleMode(mode)
 }
 
 func commandExecutable(def Definition, name string) string {

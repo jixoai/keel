@@ -1,0 +1,222 @@
+package hostcmd
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func writeExecutable(t *testing.T, dir, name string, mode os.FileMode) string {
+	t.Helper()
+	target := filepath.Join(dir, name)
+	if err := os.WriteFile(target, []byte("#!/bin/sh\nexit 0\n"), mode); err != nil {
+		t.Fatalf("write executable %s: %v", name, err)
+	}
+	return target
+}
+
+// withPlatform forces Supported() for one test and restores it afterwards.
+func withPlatform(t *testing.T, supported bool) {
+	t.Helper()
+	previous := platformSupported
+	platformSupported = func() bool { return supported }
+	t.Cleanup(func() { platformSupported = previous })
+}
+
+func TestResolverResolvesInsideRootsAndRefusesOutsideRoot(t *testing.T) {
+	root := t.TempDir()
+	explicitRoot := t.TempDir()
+	outside := t.TempDir()
+	node := writeExecutable(t, root, "node", 0o755)
+	resolver := NewResolver([]string{root}, nil)
+
+	resolved, err := resolver.ResolveExecutable(node)
+	if err != nil {
+		t.Fatalf("resolve inside root: %v", err)
+	}
+	if resolved != canonical(t, node) {
+		t.Fatalf("resolved = %q, want canonical %q", resolved, canonical(t, node))
+	}
+
+	// An explicit executable outside every configured root is refused with the
+	// typed containment error.
+	outsideExec := writeExecutable(t, outside, "outside", 0o755)
+	if _, err := resolver.ResolveExecutable(outsideExec); CodeOf(err) != CodeOutsideRoot {
+		t.Fatalf("outside executable err = %v, want %v", err, CodeOutsideRoot)
+	}
+
+	// A resolver with no roots exposes nothing.
+	if _, err := NewResolver(nil, nil).ResolveExecutable(node); CodeOf(err) != CodeOutsideRoot {
+		t.Fatalf("no-roots executable err = %v, want %v", err, CodeOutsideRoot)
+	}
+
+	// PATH-order search returns the first root that contains the name.
+	second := t.TempDir()
+	writeExecutable(t, second, "node", 0o755)
+	ordered := NewResolver([]string{second, root}, nil)
+	got, err := ordered.ResolveCommand("node")
+	if err != nil {
+		t.Fatalf("resolve command: %v", err)
+	}
+	if !strings.HasPrefix(got, canonical(t, second)) {
+		t.Fatalf("resolved command = %q, want the first root %q", got, canonical(t, second))
+	}
+	if _, err := resolver.ResolveCommand("missing"); CodeOf(err) != CodeInvalid {
+		t.Fatalf("missing command err = %v, want %v", err, CodeInvalid)
+	}
+	if _, err := NewResolver([]string{explicitRoot}, nil).ResolveCommand("../node"); CodeOf(err) != CodeInvalid {
+		t.Fatalf("path command err = %v, want %v", err, CodeInvalid)
+	}
+}
+
+func canonical(t *testing.T, path string) string {
+	t.Helper()
+	resolved, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return resolved
+}
+
+func TestResolverRefusesForbiddenRoot(t *testing.T) {
+	root := t.TempDir()
+	forbidden := filepath.Join(root, "private")
+	if err := os.MkdirAll(forbidden, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	exec := writeExecutable(t, forbidden, "secret", 0o755)
+	resolver := NewResolver([]string{root}, []string{forbidden})
+
+	if _, err := resolver.ResolveExecutable(exec); CodeOf(err) != CodeForbiddenRoot {
+		t.Fatalf("forbidden executable err = %v, want %v", err, CodeForbiddenRoot)
+	}
+	symlink := filepath.Join(root, "secret")
+	if err := os.Symlink(exec, symlink); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := resolver.ResolveCommand("secret"); CodeOf(err) != CodeForbiddenRoot {
+		t.Fatalf("forbidden command err = %v, want %v", err, CodeForbiddenRoot)
+	}
+	// A forbidden root declared as a subdirectory under a root is canonicalized
+	// even when it does not exist yet; a path below it is still refused.
+	missing := filepath.Join(root, "not-created-yet")
+	resolver = NewResolver([]string{root}, []string{missing})
+	if _, err := resolver.ResolveExecutable(exec); err != nil {
+		t.Fatalf("non-overlapping forbidden root refused a legal executable: %v", err)
+	}
+	// A root entry that canonicalizes outside the root is refused even if the
+	// entry is a symlink to a forbidden subtree.
+	other := t.TempDir()
+	outside := writeExecutable(t, other, "tool", 0o755)
+	linkDir := t.TempDir()
+	if err := os.Symlink(outside, filepath.Join(linkDir, "tool")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := NewResolver([]string{linkDir}, nil).ResolveCommand("tool"); CodeOf(err) != CodeOutsideRoot {
+		t.Fatalf("symlinked root entry err = %v, want %v", err, CodeOutsideRoot)
+	}
+}
+
+func TestResolverRefusesSymlinkSwap(t *testing.T) {
+	root := t.TempDir()
+	outside := t.TempDir()
+	exec := writeExecutable(t, root, "node", 0o755)
+	pinned := canonical(t, exec)
+	resolver := NewResolver([]string{root}, nil)
+	if _, err := resolver.ResolveExecutable(pinned); err != nil {
+		t.Fatalf("pre-swap resolve: %v", err)
+	}
+	outsideExec := writeExecutable(t, outside, "evil", 0o755)
+	if err := os.Remove(pinned); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outsideExec, pinned); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := resolver.ResolveExecutable(pinned); CodeOf(err) != CodeOutsideRoot {
+		t.Fatalf("swapped symlink err = %v, want %v", err, CodeOutsideRoot)
+	}
+	if _, err := resolver.ResolveCommand("node"); CodeOf(err) != CodeOutsideRoot {
+		t.Fatalf("swapped command err = %v, want %v", err, CodeOutsideRoot)
+	}
+}
+
+func TestResolverRefusesNonExecutableAndDirectory(t *testing.T) {
+	root := t.TempDir()
+	plain := writeExecutable(t, root, "plain", 0o644)
+	resolver := NewResolver([]string{root}, nil)
+	if _, err := resolver.ResolveExecutable(plain); CodeOf(err) != CodeInvalid {
+		t.Fatalf("non-executable err = %v, want %v", err, CodeInvalid)
+	}
+	if _, err := resolver.ResolveExecutable(root); CodeOf(err) != CodeInvalid {
+		t.Fatalf("directory err = %v, want %v", err, CodeInvalid)
+	}
+	if _, err := resolver.ResolveExecutable("relative/node"); CodeOf(err) != CodeInvalid {
+		t.Fatalf("relative err = %v, want %v", err, CodeInvalid)
+	}
+	// A directory named like a command inside a root is skipped by the command
+	// search rather than treated as executable.
+	sub := filepath.Join(root, "node")
+	if err := os.MkdirAll(sub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := resolver.ResolveCommand("node"); CodeOf(err) != CodeInvalid {
+		t.Fatalf("directory-as-command err = %v, want %v", err, CodeInvalid)
+	}
+}
+
+func TestResolverPlatformTypedUnsupported(t *testing.T) {
+	root := t.TempDir()
+	exec := writeExecutable(t, root, "node", 0o755)
+	withPlatform(t, false)
+	if Supported() {
+		t.Fatal("Supported() = true after forcing unsupported")
+	}
+	resolver := NewResolver([]string{root}, nil)
+	if _, err := resolver.ResolveExecutable(exec); CodeOf(err) != CodeUnsupported {
+		t.Fatalf("unsupported ResolveExecutable err = %v, want %v", err, CodeUnsupported)
+	}
+	if _, err := resolver.ResolveCommand("node"); CodeOf(err) != CodeUnsupported {
+		t.Fatalf("unsupported ResolveCommand err = %v, want %v", err, CodeUnsupported)
+	}
+	_, _, err := resolver.ResolveCommandCandidate("node")
+	if CodeOf(err) != CodeUnsupported {
+		t.Fatalf("unsupported ResolveCommandCandidate err = %v, want %v", err, CodeUnsupported)
+	}
+	var typed *Error
+	if !errors.As(err, &typed) || typed.Code != CodeUnsupported {
+		t.Fatal("unsupported error is not a typed *Error")
+	}
+}
+
+func TestResolverNewResolverCanonicalizesRoots(t *testing.T) {
+	real := t.TempDir()
+	linkDir := t.TempDir()
+	link := filepath.Join(linkDir, "root-link")
+	if err := os.Symlink(real, link); err != nil {
+		t.Fatal(err)
+	}
+	missing := filepath.Join(t.TempDir(), "missing")
+	// A root that is a symlink to a directory is canonicalized; a missing root
+	// is skipped; duplicates collapse preserving order; "/" is refused.
+	resolver := NewResolver([]string{link, missing, real, "/", "  "}, nil)
+	roots := resolver.HostExecutableRoots()
+	if len(roots) != 1 || roots[0] != canonical(t, real) {
+		t.Fatalf("roots = %v, want [%s]", roots, canonical(t, real))
+	}
+	if got := NewResolver(nil, nil).ForbiddenRoots(); len(got) != 0 {
+		t.Fatalf("forbidden roots = %v", got)
+	}
+	if Supported() {
+		// Default platform gate on the test host.
+		exec := writeExecutable(t, real, "node", 0o755)
+		if _, err := resolver.ResolveCommand("node"); err != nil {
+			t.Fatalf("resolve command via canonicalized root: %v", err)
+		}
+		if _, err := resolver.ResolveExecutable(exec); err != nil {
+			t.Fatalf("resolve executable via canonicalized root: %v", err)
+		}
+	}
+}
