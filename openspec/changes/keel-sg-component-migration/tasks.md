@@ -1296,3 +1296,54 @@ in this change. Historical entries (B0/planning snapshots on `sg-v1.8.1`/
   current-pin wording, OpenSpec current-pin text; compatibility inventory
   `design.md` §9.9.12. No component migrated; no new evidence dir (theme
   unchanged). Not merged; independent review follows.
+
+- [x] X.23 `sg-v2.9.9` test/docs-only patch dependency bump (separate PR
+  `chore/sg-v2.9.9-bump`, 2026-12-26, on `origin/main` `d26c4eb03`): pinned the
+  released tag `sg-v2.9.9` (annotated tag object
+  `5fd1eec967db5c4d21448ffd732f4467255fd3ed`, `git cat-file -t` = tag; tagger
+  `Gaubee <GaubeeBangeel@Gmail.com> 1798296185 +0800` = 2026-12-26T14:43:05Z;
+  tag message `sg-v2.9.9 — NativeShell Windows-strip and phone-bottom-bar
+  intent tests (test/docs-only)` → commit
+  `b12d4e023e272465c45be8b6498aafb63ab1094b`; GitHub release `sg-v2.9.9 —
+  NativeShell Windows-strip and phone-bottom-bar intent tests
+  (test/docs-only)` published 2026-12-26T15:19:26Z with 3 assets:
+  `nsh-solid-glass-macos-arm64.zip` 20229788 sha256
+  `4472245dab5e324813205dc4cacbe88caaab8621db6de2c4ccadce0b763c0f36`,
+  `nsh-solid-glass-web.zip` 19934097 sha256
+  `a60ab332c8e84d71502632123c156a64a8b630c35f58b725b8cb20fe726eeb0e`,
+  `SHA256SUMS.txt` 188 sha256
+  `4db2d8b7a27165cf39422affd30d0fa8d4fbf8add59339b1b67cbc9c5286d381`) from
+  `sg-v2.9.8` (`05583e6f…`), landing 1 upstream tag. Upstream delta 4 commits
+  (`a6c1af0` docs/openspec `2026-12-26-test-sg-intent-paths`; `63a92ea` test
+  intent paths; `b466561` test appearance toggle first Tab stop; `b12d4e0`
+  release pins) / 21 files +247/−79. **Test/docs-only patch — no production
+  code, no public API, no new barrel export** (`src/sg/index.ts` diff empty):
+  `src/sg/version.ts` `SG_VERSION` `"2.9.8"` → `"2.9.9"` (only
+  runtime-visible export change); `nsh.json` version lockstep 2.9.8→2.9.9;
+  `scripts/lint-solid-glass.mjs` diff empty; `theme/` diff empty. Tests:
+  `src/sg/intent.test.tsx` +109/−4 adds 3 live headless `onItemIntent` tests
+  in addition to the existing rail/sidebar rows tests (file 6/6): NativeShell
+  Windows nav strip hover + Tab focus + press (first Tab stop is the
+  appearance toggle, measured by a Space label flip); phone bottom bar
+  hover + Tab focus + press with `forceMobile` on a desktop engine; phone
+  idiom press-only navigation (no hover/focus delivered on a touch idiom);
+  mutation-checked; `src/sg/intent.fixture.tsx` +15/−2 gains an
+  `NSH_SG_INTENT_MOBILE=1` switch that passes `forceMobile`. Docs: README ×12
+  (counts 685 → 688), `AGENTS.md`, `INTEGRATION.md`; upstream OpenSpec
+  archived `2026-12-26-test-sg-intent-paths`; counts 688 tests / 75 files ·
+  138 Preview entries / 278 components / 38 modules · contract gate 539
+  self-checks unchanged · contrast gate 85 unchanged; nsh runtime 0.11.0
+  unchanged. **This release does NOT contain the #167 Sheet/drawer fix**
+  (upstream is working on it; a fix release will follow). Keel has no
+  `onItemIntent` production call site (`git grep -n 'onItemIntent={' --
+  web/src` → 0 hits; only the smoke-test note names it); no product call-site
+  migration, no style override, no product source change; no breaking change,
+  no public API prop removal. Theme sha unchanged (`e288bd5b…` at Keel); both
+  `nsh.lock` files, `web/nsh.json`/`web/kit/nsh.json`, app version and
+  `docs/releases/*` untouched. Version refs -> `sg-v2.9.9`: NOTICE,
+  PRODUCT-DESIGN, README, smoke `SG_VERSION=2.9.9` + `sgVersion=2.9.9` +
+  test/docs-only note (no new barrel export, so no new barrel assertion),
+  `scripts/kit-disposition.mjs` pin wording, kit comment current-pin wording,
+  OpenSpec current-pin text; compatibility inventory `design.md` §9.9.13. No
+  component migrated; no new evidence dir (theme unchanged). Not merged;
+  independent review follows.
