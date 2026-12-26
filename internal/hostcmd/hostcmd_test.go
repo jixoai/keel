@@ -25,7 +25,19 @@ func withPlatform(t *testing.T, supported bool) {
 	t.Cleanup(func() { platformSupported = previous })
 }
 
+// requireSupported skips a test whose subject is POSIX executable/containment
+// behavior on a platform where host commands are unsupported (Windows/js share
+// the typed-unsupported contract). TestResolverPlatformTypedUnsupported proves
+// the typed refusal itself on every platform by forcing the gate false.
+func requireSupported(t *testing.T) {
+	t.Helper()
+	if !Supported() {
+		t.Skip("host commands are unsupported on this platform")
+	}
+}
+
 func TestResolverResolvesInsideRootsAndRefusesOutsideRoot(t *testing.T) {
+	requireSupported(t)
 	root := t.TempDir()
 	explicitRoot := t.TempDir()
 	outside := t.TempDir()
@@ -81,6 +93,7 @@ func canonical(t *testing.T, path string) string {
 }
 
 func TestResolverRefusesForbiddenRoot(t *testing.T) {
+	requireSupported(t)
 	root := t.TempDir()
 	forbidden := filepath.Join(root, "private")
 	if err := os.MkdirAll(forbidden, 0o755); err != nil {
@@ -120,6 +133,7 @@ func TestResolverRefusesForbiddenRoot(t *testing.T) {
 }
 
 func TestResolverRefusesSymlinkSwap(t *testing.T) {
+	requireSupported(t)
 	root := t.TempDir()
 	outside := t.TempDir()
 	exec := writeExecutable(t, root, "node", 0o755)
@@ -144,6 +158,7 @@ func TestResolverRefusesSymlinkSwap(t *testing.T) {
 }
 
 func TestResolverRefusesNonExecutableAndDirectory(t *testing.T) {
+	requireSupported(t)
 	root := t.TempDir()
 	plain := writeExecutable(t, root, "plain", 0o644)
 	resolver := NewResolver([]string{root}, nil)

@@ -275,16 +275,28 @@ func TestSandboxDelegationEquivalenceValidation(t *testing.T) {
 		t.Fatal(err)
 	}
 	def := base(CommandRule{Mode: ModeAllow, Name: "outside", Executable: outsideExec})
-	if _, err := hostCatalog.Validate(def); CodeOf(err) != CodeHostCommandDenied {
-		t.Fatalf("outside executable = %v, want %v", err, CodeHostCommandDenied)
+	// On a platform where host commands are unsupported (Windows/js) the old
+	// Catalog.ResolveExecutable returned CodeUnsupported before any containment
+	// check; the delegated resolver keeps that contract. On supported platforms
+	// the containment refusal is the typed host-command code.
+	if _, err := hostCatalog.Validate(def); hostCatalog.HostCommandsSupported() {
+		if CodeOf(err) != CodeHostCommandDenied {
+			t.Fatalf("outside executable = %v, want %v", err, CodeHostCommandDenied)
+		}
+	} else if CodeOf(err) != CodeUnsupported {
+		t.Fatalf("outside executable on unsupported platform = %v, want %v", err, CodeUnsupported)
 	}
-	// A non-executable mapping is invalid.
+	// A non-executable mapping is invalid (or unsupported platform typed).
 	plain := filepath.Join(execRoot, "plain")
 	if err := os.WriteFile(plain, []byte("not exec"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	nonExec := base(CommandRule{Mode: ModeAllow, Name: "plain", Executable: plain})
-	if _, err := hostCatalog.Validate(nonExec); CodeOf(err) != CodeInvalid {
-		t.Fatalf("non-executable = %v, want %v", err, CodeInvalid)
+	if _, err := hostCatalog.Validate(nonExec); hostCatalog.HostCommandsSupported() {
+		if CodeOf(err) != CodeInvalid {
+			t.Fatalf("non-executable = %v, want %v", err, CodeInvalid)
+		}
+	} else if CodeOf(err) != CodeUnsupported {
+		t.Fatalf("non-executable on unsupported platform = %v, want %v", err, CodeUnsupported)
 	}
 }
