@@ -1273,8 +1273,8 @@ in this change. Historical entries (B0/planning snapshots on `sg-v1.8.1`/
   per appearance); browser-host packaging guard; new
   `scripts/check-lazy-loading.mjs` (+961), `.github/workflows/ci.yml` +6.
   Contract gate: `scripts/check-kit-contracts.mjs` +49/−5 → rule (t)
-  lazy-loading (45 negatives + 2 positives; 6 probes + 6 self-test cases) on
-  top of rule (s)'s 59 probes + 41 cases → 539 self-checks (512 → 533 → 539);
+  lazy-loading (6 probes + 6 self-test cases; the case total becomes 45
+  negatives + 2 positives) on top of rule (s)'s 59 probes + 41 cases → 539 self-checks (512 → 533 → 539);
   new upstream lazy gate 49 self-tests, `web-boot --self-test` 38.
   `scripts/lint-solid-glass.mjs` diff empty; `theme/` diff empty; README ×12,
   `AGENTS.md`, `INTEGRATION.md`; upstream OpenSpec archived

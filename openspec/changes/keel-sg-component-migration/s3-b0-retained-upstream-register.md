@@ -204,8 +204,9 @@ records the pin it captured on.
   (`scripts/web-boot.mjs` +520, `scripts/publish-pages.sh` +8, `sg-boot.css`
   from theme tokens, dark-only per appearance); browser-host packaging guard;
   new `scripts/check-lazy-loading.mjs` (+961), `.github/workflows/ci.yml` +6;
-  `scripts/check-kit-contracts.mjs` +49/−5 (rule (t) lazy-loading 45 negatives
-  + 2 positives; 6 probes + 6 self-test cases → 539 self-checks);
+  `scripts/check-kit-contracts.mjs` +49/−5 (rule (t) lazy-loading 6 probes + 6
+  self-test cases; the case total becomes 45 negatives + 2 positives →
+  539 self-checks);
   `scripts/lint-solid-glass.mjs` diff **empty**; `theme/` diff **empty**;
   README ×12, `AGENTS.md`, `INTEGRATION.md`; upstream OpenSpec archived
   `2026-12-26-feat-sg-lazy-page-loading`; counts **685 tests / 75 files · 138
