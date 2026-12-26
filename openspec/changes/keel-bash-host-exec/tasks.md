@@ -129,6 +129,9 @@
       `openspec validate keel-bash-host-exec --strict`; `git diff --check`.
       Policy loosening consent seams: where a looser write requires approval,
       tests pin the refusal and the approved path.
+      S1 scope note: the loosening consent seam is pinned as the typed refusal
+      (`403 policy_not_approved`, no un-approved loosening); the operator-bound
+      consent handle and approved path are deferred to S3 task 3.1 (design §5.2).
       S1 evidence: `internal/execpolicy/*_test.go`,
       `internal/hostcmd/*_test.go`, `internal/sandbox/equivalence_test.go`,
       `internal/access/policy_test.go`,

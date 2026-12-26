@@ -197,8 +197,9 @@ func NormalizeAndValidate(policy Policy, opts ValidateOptions) (Policy, error) {
 	for index, rule := range policy.Rules {
 		if !ValidMode(rule.Mode) {
 			return Policy{}, &ValidationError{
-				Code: InvalidMode, Index: index,
+				Code: InvalidMode, Index: index, Subject: string(rule.Mode),
 				Detail: fmt.Sprintf("mode %q is not allow, deny or guardian", rule.Mode),
+				Cause:  errInvalidMode,
 			}
 		}
 		name := strings.TrimSpace(rule.Name)

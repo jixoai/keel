@@ -161,11 +161,25 @@ func (p Policy) ResolveIdentity(name string) string {
 	return base
 }
 
-// Decide evaluates one command name under this policy: alias resolution first,
-// then deny > guardian > allow across matching exact-name and pattern rules
-// (exact wins over pattern only for naming the matched rule), then Default.
-func (p Policy) Decide(name string) Decision {
-	identity := p.ResolveIdentity(name)
+// aliasRuleOf returns the allow rule declaring alias (index and rule).
+func (p Policy) aliasRuleOf(alias string) (Rule, int, bool) {
+	if alias == "" {
+		return Rule{}, -1, false
+	}
+	for index, rule := range p.Rules {
+		if rule.Mode == ModeAllow && rule.Alias == alias && rule.Name != "" {
+			return rule, index, true
+		}
+	}
+	return Rule{}, -1, false
+}
+
+// decideCandidate matches one concrete candidate name against this policy's
+// rules. When implicitRule is non-nil (the alias declaration itself), that
+// allow rule participates as an exact allow for the alias name so the policy's
+// default cannot deny an alias it declares; explicit deny/guardian rules on
+// the raw name still win by precedence (deny > guardian > allow).
+func (p Policy) decideCandidate(candidate string, implicitRule *Rule, implicitIndex int) Decision {
 	var (
 		bestRule  Rule
 		bestIndex = -1
@@ -173,9 +187,16 @@ func (p Policy) Decide(name string) Decision {
 		bestExact bool
 		matched   bool
 	)
+	if implicitRule != nil {
+		bestRule = *implicitRule
+		bestIndex = implicitIndex
+		bestRank = Strictness(implicitRule.Mode)
+		bestExact = true
+		matched = true
+	}
 	for index, rule := range p.Rules {
-		exact := rule.Name != "" && rule.Name == identity
-		glob := !exact && rule.Pattern != "" && MatchPattern(rule.Pattern, identity)
+		exact := rule.Name != "" && rule.Name == candidate
+		glob := !exact && rule.Pattern != "" && MatchPattern(rule.Pattern, candidate)
 		if !exact && !glob {
 			continue
 		}
@@ -192,11 +213,61 @@ func (p Policy) Decide(name string) Decision {
 	}
 	if matched {
 		return Decision{
-			Mode: bestRule.Mode, Identity: identity, RuleIndex: bestIndex,
+			Mode: bestRule.Mode, Identity: candidate, RuleIndex: bestIndex,
 			Rule: bestRule, Matched: true, Pattern: !bestExact,
 		}
 	}
-	return Decision{Mode: p.Default, Identity: identity, RuleIndex: -1}
+	return Decision{Mode: p.Default, Identity: candidate, RuleIndex: -1}
+}
+
+// stricterDecision picks the more restrictive of two decisions (deny >
+// guardian > allow). On equal strictness the preferred (second) decision wins
+// only when it reflects an explicit rule match; otherwise the first stays.
+func stricterDecision(first, second Decision) Decision {
+	firstRank, secondRank := Strictness(first.Mode), Strictness(second.Mode)
+	if secondRank > firstRank || (secondRank == firstRank && second.Matched && !first.Matched) {
+		return second
+	}
+	return first
+}
+
+// decideResolved evaluates one command name against this policy, taking the
+// strictest result over the raw command name and the resolved alias target
+// identity. An alias declaration cannot bypass a deny/guardian rule written
+// against the name the caller typed (for example a deny pattern "n*" when the
+// alias is "node"): both candidates are evaluated and the strictest wins.
+func (p Policy) decideResolved(raw, resolvedIdentity string) Decision {
+	if aliasRule, aliasIndex, ok := p.aliasRuleOf(raw); ok {
+		target := aliasRule.Name
+		rawDecision := p.decideCandidate(raw, &aliasRule, aliasIndex)
+		targetDecision := p.decideCandidate(target, nil, -1)
+		best := stricterDecision(rawDecision, targetDecision)
+		best.Identity = target
+		if resolvedIdentity != "" && resolvedIdentity != target && resolvedIdentity != raw {
+			other := p.decideCandidate(resolvedIdentity, nil, -1)
+			if Strictness(other.Mode) > Strictness(best.Mode) {
+				best = other
+				best.Identity = resolvedIdentity
+			}
+		}
+		return best
+	}
+	rawDecision := p.decideCandidate(raw, nil, -1)
+	if resolvedIdentity != "" && resolvedIdentity != raw {
+		targetDecision := p.decideCandidate(resolvedIdentity, nil, -1)
+		best := stricterDecision(rawDecision, targetDecision)
+		best.Identity = resolvedIdentity
+		return best
+	}
+	return rawDecision
+}
+
+// Decide evaluates one command name under this policy: alias resolution and
+// raw-name restriction together, then deny > guardian > allow across matching
+// exact-name and pattern rules (exact wins over pattern only for naming the
+// matched rule), then Default.
+func (p Policy) Decide(name string) Decision {
+	return p.decideResolved(commandBasename(name), "")
 }
 
 // Evaluation is the combined decision over a scope chain. PolicyIndex names
@@ -215,13 +286,16 @@ type Evaluation struct {
 // Evaluate resolves a command name over a chain of policies ordered from the
 // most specific scope to the least specific (session → bot → account →
 // tenant). Alias resolution uses the nearest scope that declares an allow-rule
-// alias; each policy decides by its matching rule mode or its default; the
-// strictest decision across the chain wins (deny > guardian > allow), ties
-// stay with the more specific scope. An empty chain is the deployment default
-// all-open (allow). A policy with no rule matching and default allow never
-// loosens a stricter decision from another scope.
+// alias; each policy decides over both the raw command name and the resolved
+// target identity (so a stricter-scope deny/guardian on either the typed name
+// or the target can never be bypassed by an alias), and the strictest decision
+// across the chain wins (deny > guardian > allow), ties stay with the more
+// specific scope. An empty chain is the deployment default all-open (allow).
+// A policy with no rule matching and default allow never loosens a stricter
+// decision from another scope.
 func Evaluate(policies []Policy, commandName string) Evaluation {
-	identity := commandBasename(commandName)
+	raw := commandBasename(commandName)
+	identity := raw
 	for _, policy := range policies {
 		if target, ok := policy.AliasTarget(identity); ok {
 			identity = target
@@ -240,12 +314,7 @@ func Evaluate(policies []Policy, commandName string) Evaluation {
 		bestRank = -1
 	)
 	for index, policy := range policies {
-		decision := policy.Decide(identity)
-		// Decide re-resolves the alias within one policy; the chain already
-		// resolved it, and the target has no alias of its own in the same policy
-		// unless a rule points to a name that is itself an alias, which
-		// validation does not allow as a cycle-free target guarantee; keep the
-		// chain identity as the reported one.
+		decision := policy.decideResolved(raw, identity)
 		decision.Identity = identity
 		rank := Strictness(decision.Mode)
 		if !haveBest || rank > bestRank {

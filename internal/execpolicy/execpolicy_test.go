@@ -506,3 +506,92 @@ func TestStrictnessAndDefaults(t *testing.T) {
 		t.Fatal("ValidToken grammar mismatch")
 	}
 }
+
+// TestAliasCannotBypassStricterScope pins the reviewer's two alias reprinders:
+// an alias declared in a looser scope cannot route around a deny/guardian rule
+// in a stricter scope (either on the typed name or the target), and an alias
+// inside one policy cannot shadow a deny/guardian pattern on its own name.
+func TestAliasCannotBypassStricterScope(t *testing.T) {
+	t.Parallel()
+	// Repro 1: Evaluate([session deny git, account allow node alias git], "git").
+	sessionDenyGit := Policy{Default: ModeAllow, Rules: []Rule{{Mode: ModeDeny, Name: "git"}}}
+	accountAlias := Policy{Default: ModeDeny, Rules: []Rule{{Mode: ModeAllow, Name: "node", Alias: "git"}}}
+	got := Evaluate([]Policy{sessionDenyGit, accountAlias}, "git")
+	if got.Mode != ModeDeny || got.PolicyIndex != 0 {
+		t.Fatalf("alias to allow in looser scope bypassed stricter deny: %+v", got)
+	}
+	// A stricter-scope deny on the alias TARGET also holds when the caller typed
+	// the alias name declared in a looser scope.
+	sessionDenyNode := Policy{Default: ModeAllow, Rules: []Rule{{Mode: ModeDeny, Name: "node"}}}
+	got = Evaluate([]Policy{sessionDenyNode, accountAlias}, "git")
+	if got.Mode != ModeDeny || got.PolicyIndex != 0 {
+		t.Fatalf("alias target deny bypassed: %+v", got)
+	}
+	// A stricter-scope guardian on the alias target holds as well.
+	accountGuardian := Policy{Default: ModeAllow, Rules: []Rule{{Mode: ModeGuardian, Name: "node"}}}
+	got = Evaluate([]Policy{accountGuardian, Policy{Default: ModeAllow, Rules: []Rule{{Mode: ModeAllow, Name: "node", Alias: "git"}}}}, "git")
+	if got.Mode != ModeGuardian {
+		t.Fatalf("guardian on alias target bypassed: %+v", got)
+	}
+
+	// Repro 2: within one policy {allow git alias node, deny pattern "n*"},
+	// invoking "node" must not shadow the deny pattern on the typed name.
+	shadow := Policy{Default: ModeAllow, Rules: []Rule{
+		{Mode: ModeAllow, Name: "git", Alias: "node"},
+		{Mode: ModeDeny, Pattern: "n*"},
+	}}
+	decision := shadow.Decide("node")
+	if decision.Mode != ModeDeny {
+		t.Fatalf("alias shadowed deny pattern on typed name: %+v", decision)
+	}
+	if decision.Identity != "git" {
+		t.Fatalf("identity = %q, want git (the resolved target)", decision.Identity)
+	}
+	// A deny on the alias target still wins when invoking the alias.
+	targetDeny := Policy{Default: ModeAllow, Rules: []Rule{
+		{Mode: ModeAllow, Name: "node", Alias: "n"},
+		{Mode: ModeDeny, Name: "node"},
+	}}
+	if got := targetDeny.Decide("n"); got.Mode != ModeDeny {
+		t.Fatalf("target deny bypassed by alias invocation: %+v", got)
+	}
+	// An explicit allow alias in a whitelist still admits the alias name and the
+	// target when no stricter rule exists.
+	whitelist := Policy{Default: ModeDeny, Rules: []Rule{{Mode: ModeAllow, Name: "node", Alias: "n"}}}
+	if got := Evaluate([]Policy{whitelist}, "n"); got.Mode != ModeAllow || got.Identity != "node" {
+		t.Fatalf("plain whitelist alias = %+v, want allow identity=node", got)
+	}
+}
+
+// TestEvaluateAliasNotDoubleResolvedAcrossScopes pins the reviewer's second
+// finding: a chain alias from a looser scope (tenant allow node alias n) must
+// not be re-resolved as a different scope's alias (session allow git alias
+// node), so invoking "n" is denied by the session exactly like "node".
+func TestEvaluateAliasNotDoubleResolvedAcrossScopes(t *testing.T) {
+	t.Parallel()
+	tenant := Policy{Default: ModeDeny, Rules: []Rule{{Mode: ModeAllow, Name: "node", Alias: "n"}}}
+	session := Policy{Default: ModeDeny, Rules: []Rule{{Mode: ModeAllow, Name: "git", Alias: "node"}}}
+	// The session has no allow for node (node is its alias name for git, and the
+	// chain resolved "n" to "node"); the command must be denied by the session.
+	for _, command := range []string{"n", "node"} {
+		got := Evaluate([]Policy{session, tenant}, command)
+		if got.Mode != ModeDeny {
+			t.Fatalf("command %q = %+v, want deny (no scope allows the resolved identity)", command, got)
+		}
+	}
+	// Typing "n" resolves once to node (tenant alias) and is denied by the
+	// session: "node" is not re-aliased into the session's git target.
+	got := Evaluate([]Policy{session, tenant}, "n")
+	if got.Identity != "node" || got.PolicyIndex != 0 {
+		t.Fatalf("command n decided by %d identity %q, want deny by session identity node", got.PolicyIndex, got.Identity)
+	}
+	// Without the tenant alias, the session's own alias still admits node/git.
+	got = Evaluate([]Policy{session}, "node")
+	if got.Mode != ModeAllow || got.Identity != "git" {
+		t.Fatalf("session alias node->git = %+v, want allow identity git", got)
+	}
+	// And the tenant target node itself is admitted when no session policy exists.
+	if got := Evaluate([]Policy{tenant}, "n"); got.Mode != ModeAllow || got.Identity != "node" {
+		t.Fatalf("tenant alias n->node = %+v, want allow identity node", got)
+	}
+}

@@ -258,20 +258,95 @@ func TestPermissionPolicyDeletingAllOpenPolicyIsNeutral(t *testing.T) {
 	}
 }
 
+// TestPermissionPolicyUppercaseSubjectUUIDRefusedLikeLowercase pins the review
+// P0: an uppercase UUID in subject.ID must be canonicalized before validation
+// and loosening comparison, so a loosening write is refused identically with
+// either case (not accepted because the uppercase row failed to match the
+// stored lowercase row).
+func TestPermissionPolicyUppercaseSubjectUUIDRefusedLikeLowercase(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "node"), []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	env := newPolicyEnv(t, []string{root})
+	tenantLower := env.tenant.String()
+	tenantUpper := strings.ToUpper(tenantLower)
+
+	// Seed a tenant policy denying "node" (tightening write, 201).
+	status, body := env.do(http.MethodPut, "/v1/permission-policies", map[string]any{
+		"subject": map[string]any{"kind": "tenant", "id": tenantLower},
+		"kind":    "shell.host_exec", "default": "allow",
+		"rules": []map[string]any{{"mode": "deny", "name": "node"}}, "reason": "initial",
+	})
+	if status != http.StatusCreated {
+		t.Fatalf("seed = %d %v", status, body)
+	}
+	// Uppercase UUID attempting to loosen: must be refused exactly like the
+	// lowercase form (403 policy_not_approved), and the stored row stays rev 1.
+	for _, id := range []string{tenantLower, tenantUpper, strings.ToUpper(tenantLower[:8]) + tenantLower[8:]} {
+		status, body := env.do(http.MethodPut, "/v1/permission-policies", map[string]any{
+			"subject": map[string]any{"kind": "tenant", "id": id},
+			"kind":    "shell.host_exec", "default": "allow",
+			"rules": []map[string]any{}, "reason": "loosen",
+		})
+		if status != http.StatusForbidden || body["code"] != "policy_not_approved" {
+			t.Fatalf("subject id %q loosening = %d %v, want 403 policy_not_approved", id, status, body)
+		}
+	}
+	// The stored row is untouched.
+	policies, err := env.st.ListPermissionPolicies(context.Background(), env.tenant, store.PermissionPolicyFilter{}, 0)
+	if err != nil || len(policies) != 1 || policies[0].Revision != 1 {
+		t.Fatalf("stored policies = %+v err=%v", policies, err)
+	}
+}
+
+func TestPermissionPolicyTypedNilStoreIsUnwired(t *testing.T) {
+	// A typed-nil *store.Store in the interface must fail closed (503), never
+	// panic and never look like an empty policy list.
+	var nilStore *store.Store
+	api := New(Config{Identity: nil, Access: &fakeAccess{}, PermissionPolicies: nilStore, Logger: testLogger()})
+	server := httptest.NewServer(api)
+	defer server.Close()
+	for _, probe := range []struct{ method, path string }{
+		{http.MethodGet, "/v1/permission-policies"},
+		{http.MethodGet, "/v1/permission-policies/" + uuid.NewString()},
+		{http.MethodPut, "/v1/permission-policies"},
+		{http.MethodDelete, "/v1/permission-policies/" + uuid.NewString()},
+	} {
+		req, _ := http.NewRequest(probe.method, server.URL+probe.path, strings.NewReader(`{}`))
+		req.Header.Set("X-Tenant-ID", uuid.NewString())
+		res, err := server.Client().Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		if res.StatusCode != http.StatusServiceUnavailable {
+			t.Fatalf("%s %s typed-nil store = %d, want 503", probe.method, probe.path, res.StatusCode)
+		}
+	}
+}
+
 func TestPermissionPolicyUnwiredAndForbiddenByKey(t *testing.T) {
-	// Unwired seam: 503, never an empty list.
+	// Unwired seam: 503, never an empty list and never a panic (GET/PUT/DELETE).
 	api := New(Config{Logger: testLogger()})
 	server := httptest.NewServer(api)
 	defer server.Close()
-	req, _ := http.NewRequest(http.MethodGet, server.URL+"/v1/permission-policies", nil)
-	req.Header.Set("X-Tenant-ID", uuid.NewString())
-	res, err := server.Client().Do(req)
-	if err != nil {
-		t.Fatal(err)
-	}
-	res.Body.Close()
-	if res.StatusCode != http.StatusServiceUnavailable {
-		t.Fatalf("unwired list = %d, want 503", res.StatusCode)
+	for _, probe := range []struct{ method, path string }{
+		{http.MethodGet, "/v1/permission-policies"},
+		{http.MethodGet, "/v1/permission-policies/" + uuid.NewString()},
+		{http.MethodPut, "/v1/permission-policies"},
+		{http.MethodDelete, "/v1/permission-policies/" + uuid.NewString()},
+	} {
+		req, _ := http.NewRequest(probe.method, server.URL+probe.path, strings.NewReader(`{}`))
+		req.Header.Set("X-Tenant-ID", uuid.NewString())
+		res, err := server.Client().Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		if res.StatusCode != http.StatusServiceUnavailable {
+			t.Fatalf("unwired %s %s = %d, want 503", probe.method, probe.path, res.StatusCode)
+		}
 	}
 
 	// A caller without shell.exec.policy is refused by the gate.

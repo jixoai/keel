@@ -135,14 +135,77 @@ func NewResolver(hostExecutableRoots, forbiddenRoots []string) Resolver {
 		}
 		abs, err := filepath.Abs(root)
 		if err != nil {
+			// An unresolvable forbidden root must fail closed, not disappear: keep
+			// the raw value so CheckAllowed can refuse it rather than open it.
+			forbidden = append(forbidden, filepath.Clean(root))
 			continue
 		}
-		if resolved, err := filepath.EvalSymlinks(abs); err == nil {
+		if resolved, err := canonicalPath(abs); err == nil {
 			abs = resolved
+		} else {
+			// Missing path components are canonicalized through their existing
+			// prefix (macOS /tmp -> /private/tmp). Keep the raw abs as a second
+			// pattern when the path does not exist yet.
+			abs = canonicalizeMissing(abs)
 		}
 		forbidden = append(forbidden, filepath.Clean(abs))
 	}
 	return Resolver{roots: roots, forbidden: forbidden}
+}
+
+// canonicalPath resolves symlinks on an existing path.
+func canonicalPath(path string) (string, error) {
+	resolved, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		return "", err
+	}
+	return filepath.Clean(resolved), nil
+}
+
+// canonicalizeMissing resolves the longest existing prefix of path through
+// EvalSymlinks and appends the remaining components, so a not-yet-created
+// forbidden root (the lazily created CAS dir) canonicalizes the same way as it
+// will once it exists (for example /tmp/cas becomes /private/tmp/cas on macOS).
+// A path that is itself missing keeps its cleaned absolute form when no prefix
+// can be resolved.
+func canonicalizeMissing(path string) string {
+	path = filepath.Clean(path)
+	var tail []string
+	current := path
+	for {
+		resolved, err := filepath.EvalSymlinks(current)
+		if err == nil {
+			resolved = filepath.Clean(resolved)
+			for index := len(tail) - 1; index >= 0; index-- {
+				resolved = filepath.Join(resolved, tail[index])
+			}
+			return resolved
+		}
+		parent := filepath.Dir(current)
+		if parent == current {
+			return path
+		}
+		tail = append(tail, filepath.Base(current))
+		current = parent
+	}
+}
+
+// currentForbiddenPaths re-resolves the forbidden roots at decision time: a
+// directory that existed at build time can be renamed and replaced by a symlink
+// afterwards (the same class of swap the executable root check defends against).
+// The stored canonical path and the live re-resolution are both checked, and a
+// forbidden root that cannot be resolved fails closed.
+func (r Resolver) currentForbiddenPaths() []string {
+	paths := make([]string, 0, len(r.forbidden)*2)
+	for _, forbidden := range r.forbidden {
+		paths = append(paths, forbidden)
+		if live, err := canonicalPath(forbidden); err == nil && live != forbidden {
+			paths = append(paths, live)
+		} else if err != nil {
+			paths = append(paths, canonicalizeMissing(forbidden))
+		}
+	}
+	return paths
 }
 
 // HostExecutableRoots returns a copy of the canonical roots in PATH order.
@@ -199,7 +262,14 @@ func CheckCandidate(candidate string) (string, error) {
 // executable root. No roots configured refuses every host executable.
 func (r Resolver) CheckAllowed(resolved string) error {
 	resolved = filepath.Clean(resolved)
-	for _, forbidden := range r.forbidden {
+	// Compare against the stored AND the live forbidden roots: a forbidden
+	// directory renamed and symlinked after NewResolver must still refuse paths
+	// resolved through the new link, and the canonical candidate is re-derived
+	// when it exists so both sides are compared in today's canonical space.
+	if live, err := canonicalPath(resolved); err == nil {
+		resolved = live
+	}
+	for _, forbidden := range r.currentForbiddenPaths() {
 		if pathWithin(resolved, forbidden) {
 			return errorf(CodeForbiddenRoot, "executable %q overlaps a forbidden root (%q)", resolved, forbidden)
 		}

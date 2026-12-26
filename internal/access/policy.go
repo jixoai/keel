@@ -43,24 +43,40 @@ type PolicySubject struct {
 	ID   string `json:"id"`
 }
 
-// Equal reports whether two subjects name the same identity.
+// CanonicalPolicySubject returns subject with trimmed fields and, for
+// non-bot kinds, the canonical lowercase UUID string. Equality, loosening
+// replacement and store writes all use this form, so an uppercase UUID from a
+// request cannot address a different row than the stored lowercase one.
+func CanonicalPolicySubject(subject PolicySubject) PolicySubject {
+	out := PolicySubject{Kind: strings.TrimSpace(subject.Kind), ID: strings.TrimSpace(subject.ID)}
+	if out.Kind != execpolicy.SubjectBot && out.ID != "" {
+		if parsed, err := uuid.Parse(out.ID); err == nil && parsed != uuid.Nil {
+			out.ID = parsed.String()
+		}
+	}
+	return out
+}
+
+// Equal reports whether two subjects name the same identity (canonicalized, so
+// an uppercase UUID equals its lowercase form).
 func (s PolicySubject) Equal(other PolicySubject) bool {
-	return s.Kind == other.Kind && s.ID == other.ID
+	a, b := CanonicalPolicySubject(s), CanonicalPolicySubject(other)
+	return a.Kind == b.Kind && a.ID == b.ID
 }
 
 // ValidatePolicySubject checks one subject: a known kind and a non-empty id
 // (a uuid for tenant/account/session, a non-empty handle for bot).
 func ValidatePolicySubject(subject PolicySubject) error {
+	subject = CanonicalPolicySubject(subject)
 	if !execpolicy.ValidSubjectKind(subject.Kind) {
 		return fmt.Errorf("access: policy subject kind %q is not tenant, account, bot or session", subject.Kind)
 	}
-	id := strings.TrimSpace(subject.ID)
-	if id == "" {
+	if subject.ID == "" {
 		return fmt.Errorf("access: policy subject %s needs an id", subject.Kind)
 	}
 	if subject.Kind != execpolicy.SubjectBot {
-		if parsed, err := uuid.Parse(id); err != nil || parsed == uuid.Nil {
-			return fmt.Errorf("access: policy subject %s id %q is not a uuid", subject.Kind, id)
+		if parsed, err := uuid.Parse(subject.ID); err != nil || parsed == uuid.Nil {
+			return fmt.Errorf("access: policy subject %s id %q is not a uuid", subject.Kind, subject.ID)
 		}
 	}
 	return nil
@@ -125,8 +141,7 @@ func ValidatePermissionPolicy(policy PermissionPolicy, opts PolicyValidationOpti
 	if !ValidPolicyKind(out.Kind) {
 		return PermissionPolicy{}, fmt.Errorf("access: policy kind %q is not %s", out.Kind, PolicyKindShellHostExec)
 	}
-	out.Subject.Kind = strings.TrimSpace(out.Subject.Kind)
-	out.Subject.ID = strings.TrimSpace(out.Subject.ID)
+	out.Subject = CanonicalPolicySubject(out.Subject)
 	if err := ValidatePolicySubject(out.Subject); err != nil {
 		return PermissionPolicy{}, err
 	}
@@ -268,11 +283,13 @@ func policyForSubject(policies []PermissionPolicy, subject PolicySubject) (Permi
 
 // replaceSubjectPolicy returns policies with subject's row replaced by
 // candidate (or removed when candidate is nil), preserving chain order.
+// Subject comparison canonicalizes UUID ids, so an uppercase request id
+// replaces the same row the store holds lowercase.
 func replaceSubjectPolicy(policies []PermissionPolicy, subject PolicySubject, candidate *PermissionPolicy) []PermissionPolicy {
 	out := make([]PermissionPolicy, 0, len(policies)+1)
 	replaced := false
 	for _, policy := range policies {
-		if policy.Subject.Equal(subject) {
+		if CanonicalPolicySubject(policy.Subject).Equal(subject) {
 			if candidate != nil {
 				out = append(out, candidate.Clone())
 			}
@@ -316,19 +333,24 @@ func DescribeLoosening(ctx context.Context, source PolicySource, chain PolicyCha
 			names[name] = true
 		}
 	}
-	for _, policy := range before.Policies {
-		for _, rule := range policy.Rules {
-			if rule.Name != "" {
-				names[rule.Name] = true
+	addRules := func(policies []PermissionPolicy) {
+		for _, policy := range policies {
+			for _, rule := range policy.Rules {
+				if rule.Name != "" {
+					names[rule.Name] = true
+				}
+				// An alias is a command name callers can type: adding one can grant a
+				// previously default-denied or pattern-denied name a path to its
+				// target, so every alias participates in the comparison.
+				if rule.Alias != "" {
+					names[rule.Alias] = true
+				}
 			}
 		}
 	}
+	addRules(before.Policies)
 	if candidate != nil {
-		for _, rule := range candidate.Rules {
-			if rule.Name != "" {
-				names[rule.Name] = true
-			}
-		}
+		addRules([]PermissionPolicy{*candidate})
 	}
 	var reasons []string
 	for name := range names {
@@ -339,20 +361,116 @@ func DescribeLoosening(ctx context.Context, source PolicySource, chain PolicyCha
 				name, modeLabel(beforeDecision), modeLabel(afterDecision)))
 		}
 	}
-	if len(names) == 0 {
-		// No resolvable names: still compare the chain's strictest default so a
-		// tenant default deny→allow write is never silent.
-		beforeDefault, afterDefault := chainDefaultMode(before.Policies), chainDefaultMode(afterPolicies)
-		if execpolicy.Strictness(afterDefault) < execpolicy.Strictness(beforeDefault) {
-			reasons = append(reasons, fmt.Sprintf("policy default moves from %s to %s",
-				modeLabel(beforeDefault), modeLabel(afterDefault)))
+	// A new alias is an added command name callers can type (mirrors the sandbox
+	// loosening detector's "new alias" rule). Report every alias the write adds
+	// or retargets, even when a stricter-scope pattern also denies it, so an
+	// alias never becomes reachable without consent.
+	beforeAliases := map[string]string{}
+	for _, policy := range before.Policies {
+		for _, rule := range policy.Rules {
+			if rule.Alias != "" {
+				beforeAliases[rule.Alias] = rule.Name
+			}
 		}
+	}
+	if candidate != nil {
+		for _, rule := range candidate.Rules {
+			if rule.Alias == "" {
+				continue
+			}
+			previous, existed := beforeAliases[rule.Alias]
+			if !existed || previous != rule.Name {
+				reasons = append(reasons, fmt.Sprintf("alias %s is added for %s", rule.Alias, rule.Name))
+			}
+		}
+	}
+	// Pattern rules cover names no rule mentions, so a broadened pattern can
+	// widen the view even when the resolvable-name set is empty or incomplete
+	// (for example a handler without configured host roots). Compare the chain's
+	// pattern rule sets conservatively: a new or changed allow/guardian pattern,
+	// or a removed deny/guardian pattern, is reported (mirrors the sandbox
+	// loosening detector's fail-closed stance).
+	reasons = append(reasons, patternLooseningReasons(before.Policies, afterPolicies)...)
+	// The chain's strictest default widening is always reported, independent of
+	// the resolvable name set (mirrors internal/sandbox/loosening.go).
+	beforeDefault, afterDefault := chainDefaultMode(before.Policies), chainDefaultMode(afterPolicies)
+	if execpolicy.Strictness(afterDefault) < execpolicy.Strictness(beforeDefault) {
+		reasons = append(reasons, fmt.Sprintf("policy default moves from %s to %s",
+			modeLabel(beforeDefault), modeLabel(afterDefault)))
 	}
 	if len(reasons) == 0 {
 		return nil, nil
 	}
 	sort.Strings(reasons)
 	return reasons, nil
+}
+
+// patternLooseningReasons compares the pattern-rule sets of the before and
+// after chains per subject scope. It reports added or changed allow/guardian
+// patterns and removed or changed deny/guardian patterns; an unchanged pattern
+// is neutral. A pattern-rule change is conservative (may report an equivalent
+// reorganisation) but never misses growth.
+func patternLooseningReasons(before, after []PermissionPolicy) []string {
+	type scopeKey struct{ kind, id string }
+	patternsOf := func(policies []PermissionPolicy) map[scopeKey]map[execpolicy.RuleMode]map[string]bool {
+		out := make(map[scopeKey]map[execpolicy.RuleMode]map[string]bool, len(policies))
+		for _, policy := range policies {
+			key := CanonicalPolicySubject(policy.Subject)
+			byMode := out[scopeKey{key.Kind, key.ID}]
+			if byMode == nil {
+				byMode = map[execpolicy.RuleMode]map[string]bool{}
+				out[scopeKey{key.Kind, key.ID}] = byMode
+			}
+			for _, rule := range policy.Rules {
+				if rule.Pattern == "" {
+					continue
+				}
+				set := byMode[rule.Mode]
+				if set == nil {
+					set = map[string]bool{}
+					byMode[rule.Mode] = set
+				}
+				set[rule.Pattern] = true
+			}
+		}
+		return out
+	}
+	beforePatterns := patternsOf(before)
+	afterPatterns := patternsOf(after)
+	var reasons []string
+	labelScope := func(key scopeKey) string { return key.kind + ":" + key.id }
+	// Added/changed patterns grant reach: a new allow pattern or a new guardian
+	// pattern (guardian can approve a previously denied command).
+	for key, byMode := range afterPatterns {
+		beforeModes := beforePatterns[key]
+		for _, mode := range []execpolicy.RuleMode{execpolicy.ModeAllow, execpolicy.ModeGuardian} {
+			for pattern := range byMode[mode] {
+				if beforeModes[mode][pattern] {
+					continue
+				}
+				reasons = append(reasons, fmt.Sprintf("pattern rule %q (%s) is added or changed for %s",
+					pattern, mode, labelScope(key)))
+			}
+		}
+	}
+	// Removed/changed restrictions loosen: a deny pattern that is gone from its
+	// scope, or a guardian pattern that is gone (widening to allow/default).
+	for key, byMode := range beforePatterns {
+		afterModes := afterPatterns[key]
+		for pattern := range byMode[execpolicy.ModeDeny] {
+			if !afterModes[execpolicy.ModeDeny][pattern] {
+				reasons = append(reasons, fmt.Sprintf("deny pattern %q is removed or changed for %s",
+					pattern, labelScope(key)))
+			}
+		}
+		for pattern := range byMode[execpolicy.ModeGuardian] {
+			if !afterModes[execpolicy.ModeGuardian][pattern] {
+				reasons = append(reasons, fmt.Sprintf("guardian pattern %q is removed or changed for %s",
+					pattern, labelScope(key)))
+			}
+		}
+	}
+	return reasons
 }
 
 // chainDefaultMode is the strictest default across the chain; the deployment

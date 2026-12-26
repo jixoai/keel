@@ -138,7 +138,7 @@ func (s *Server) permissionPolicyRoutes() {
 // permissionPolicyReady checks the store seam; a deployment without the policy
 // store answers 503, never an empty list that looks like "no policies exist".
 func (s *Server) permissionPolicyReady(w http.ResponseWriter) (PermissionPolicyStore, bool) {
-	if s.cfg.PermissionPolicies == nil || s.cfg.Access == nil {
+	if s.cfg.PermissionPolicies == nil || s.cfg.Access == nil || nilInterface(s.cfg.PermissionPolicies) {
 		writeErr(w, http.StatusServiceUnavailable, errors.New("the permission policy surface is not wired in this deployment"))
 		return nil, false
 	}
@@ -226,12 +226,11 @@ type permissionPolicyPutRequest struct {
 // S3 task 3.1; this slice never accepts an un-approved loosening), writes the
 // row with revision increment and audit, and returns the stored row.
 func (s *Server) putPermissionPolicy(w http.ResponseWriter, r *http.Request) {
-	principal, tenantID, ok := s.requireKey(w, r, access.KeyShellExecPolicy)
+	storeSeam, ok := s.permissionPolicyReady(w)
 	if !ok {
 		return
 	}
-	_ = principal
-	storeSeam, ok := s.permissionPolicyReady(w)
+	principal, tenantID, ok := s.requireKey(w, r, access.KeyShellExecPolicy)
 	if !ok {
 		return
 	}
@@ -252,7 +251,7 @@ func (s *Server) putPermissionPolicy(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 	candidate := access.PermissionPolicy{
-		ID: uuid.New(), TenantID: tenantID, Kind: kind, Subject: body.Subject,
+		ID: uuid.New(), TenantID: tenantID, Kind: kind, Subject: access.CanonicalPolicySubject(body.Subject),
 		Default: body.Default, Rules: rules, UpdatedReason: body.UpdatedReason,
 		CreatedBy: principal.AccountID, UpdatedBy: principal.AccountID,
 	}

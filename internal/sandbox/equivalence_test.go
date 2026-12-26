@@ -235,6 +235,7 @@ func TestSandboxDelegationEquivalenceValidation(t *testing.T) {
 		{"unknown registry command", base(CommandRule{Mode: ModeAllow, Name: "definitely-not-a-command"}), CodeInvalid, "is not a gbash registry command"},
 		{"alias repeats name", base(CommandRule{Mode: ModeAllow, Name: "cat", Alias: "cat"}), CodeInvalid, "repeats the command name"},
 		{"alias shadows registry", base(CommandRule{Mode: ModeAllow, Name: "cat", Alias: "ls"}), CodeInvalid, "shadows a registry command"},
+		{"invalid rule mode", base(CommandRule{Mode: RuleMode("maybe"), Name: "cat"}), CodeInvalid, `mode "maybe" is not allow, deny or guardian`},
 	}
 	for _, tc := range invalid {
 		_, err := catalog.Validate(tc.def)
@@ -266,7 +267,9 @@ func TestSandboxDelegationEquivalenceValidation(t *testing.T) {
 	}
 
 	// A host executable outside the configured roots is refused with the typed
-	// sandbox host-command code through the shared resolver.
+	// sandbox host-command code through the shared resolver on platforms that
+	// support host commands; on Windows/js the typed unsupported code is the
+	// historical behavior (Catalog.ResolveExecutable returns it first).
 	execRoot := t.TempDir()
 	outside := t.TempDir()
 	outsideExec := writeMappedExecutable(t, outside, "outside", "exit 0\n")

@@ -2929,7 +2929,7 @@ func newProductLayer(ctx context.Context, st *store.Store, hub *httpapi.Hub, ker
 		// policy rows live in the tenant table on both backends. The executable
 		// containment roots are the same deployment catalog the sandbox plane
 		// uses (host executable roots + forbidden roots).
-		PermissionPolicies:    identitySurface,
+		PermissionPolicies:    permissionPolicyStore(identitySurface),
 		PolicyExecutableRoots: sandboxService.HostExecutableRoots(),
 		PolicyForbiddenRoots:  sandboxService.ForbiddenRoots(),
 		IdentityWatch:         identityWatch,
@@ -3260,6 +3260,17 @@ func newProductLayer(ctx context.Context, st *store.Store, hub *httpapi.Hub, ker
 // ownership (bot → account, initiator, optional team mission) before committing
 // the turn, so a new session is private from its first row. The turn itself goes
 // through the same TurnStarter triggers and sub-agents use.
+// permissionPolicyStore avoids assigning a typed-nil *store.Store to the
+// store interface: a nil pointer in a non-nil interface would pass the
+// harnessapi readiness check and panic on the first method call. A disabled
+// identity module leaves the seam nil so the route answers 503.
+func permissionPolicyStore(st *store.Store) harnessapi.PermissionPolicyStore {
+	if st == nil {
+		return nil
+	}
+	return st
+}
+
 func newBotSessionStarter(st *store.Store, starter *harnessext.TurnStarter) func(context.Context, harnessapi.BotSessionRequest) (harnessapi.BotSessionResult, error) {
 	return func(ctx context.Context, request harnessapi.BotSessionRequest) (harnessapi.BotSessionResult, error) {
 		if st == nil || starter == nil {

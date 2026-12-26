@@ -480,3 +480,167 @@ func TestDescribeLooseningRejectsNilSourceAndInvalidKind(t *testing.T) {
 		t.Fatalf("tenant-less policy err = %v, want ErrInvalidGrant", err)
 	}
 }
+
+// TestDescribeLooseningAliasAndDefaultWidening pins the reviewer's four cases:
+// alias additions can grant a path to an allowed target (must be a loosening),
+// and default deny→allow is reported even when resolvable names exist.
+func TestDescribeLooseningAliasAndDefaultWidening(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	tenant := uuid.New()
+	chain := PolicyChain{TenantID: tenant}
+	tenantSubject := PolicySubject{Kind: execpolicy.SubjectTenant, ID: tenant.String()}
+	resolvable := []string{"node", "git", "x1"}
+
+	cases := []struct {
+		name      string
+		current   PermissionPolicy
+		candidate PermissionPolicy
+		want      string
+	}{
+		{
+			name: "alias addition after deny pattern x*",
+			current: testPolicy(tenant, tenantSubject, execpolicy.ModeAllow,
+				execpolicy.Rule{Mode: execpolicy.ModeDeny, Pattern: "x*"}),
+			candidate: testPolicy(tenant, tenantSubject, execpolicy.ModeAllow,
+				execpolicy.Rule{Mode: execpolicy.ModeDeny, Pattern: "x*"},
+				execpolicy.Rule{Mode: execpolicy.ModeAllow, Name: "node", Alias: "x1"}),
+			want: "alias x1 is added for node",
+		},
+		{
+			name: "alias addition from default deny allow node",
+			current: testPolicy(tenant, tenantSubject, execpolicy.ModeDeny,
+				execpolicy.Rule{Mode: execpolicy.ModeAllow, Name: "node"}),
+			candidate: testPolicy(tenant, tenantSubject, execpolicy.ModeDeny,
+				execpolicy.Rule{Mode: execpolicy.ModeAllow, Name: "node", Alias: "git"}),
+			want: "command git moves from deny to allow",
+		},
+		{
+			name: "default deny to allow with resolvable names present",
+			current: testPolicy(tenant, tenantSubject, execpolicy.ModeDeny,
+				execpolicy.Rule{Mode: execpolicy.ModeAllow, Name: "node"},
+				execpolicy.Rule{Mode: execpolicy.ModeAllow, Name: "git"}),
+			candidate: testPolicy(tenant, tenantSubject, execpolicy.ModeAllow),
+			want:      "policy default moves from deny to allow",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			source := newFakePolicySource(tc.current)
+			reasons, err := DescribeLoosening(ctx, source, chain, PolicyKindShellHostExec,
+				tenantSubject, &tc.candidate, resolvable)
+			if err != nil {
+				t.Fatal(err)
+			}
+			found := false
+			for _, reason := range reasons {
+				if strings.Contains(reason, tc.want) {
+					found = true
+				}
+			}
+			if !found {
+				t.Fatalf("reasons = %v, want %q", reasons, tc.want)
+			}
+		})
+	}
+}
+
+func TestValidatePermissionPolicyCanonicalizesSubjectUUID(t *testing.T) {
+	t.Parallel()
+	tenant := uuid.New()
+	botSubject := PolicySubject{Kind: execpolicy.SubjectBot, ID: "bot-1"}
+	lower := testPolicy(tenant, PolicySubject{Kind: execpolicy.SubjectAccount, ID: uuid.NewString()}, execpolicy.ModeAllow)
+	upper := testPolicy(tenant, PolicySubject{Kind: execpolicy.SubjectAccount, ID: strings.ToUpper(lower.Subject.ID)}, execpolicy.ModeAllow)
+
+	lowerNorm, err := ValidatePermissionPolicy(lower, PolicyValidationOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	upperNorm, err := ValidatePermissionPolicy(upper, PolicyValidationOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if upperNorm.Subject.ID != strings.ToLower(upper.Subject.ID) {
+		t.Fatalf("uppercase subject id not canonicalized: %q", upperNorm.Subject.ID)
+	}
+	if lowerNorm.Subject.ID != upperNorm.Subject.ID {
+		t.Fatalf("lower %q != upper %q", lowerNorm.Subject.ID, upperNorm.Subject.ID)
+	}
+	if !lower.Subject.Equal(upper.Subject) {
+		t.Fatal("PolicySubject.Equal must treat UUID case as equal")
+	}
+	_ = botSubject
+}
+
+// TestDescribeLooseningPatternRuleWidening pins the second reviewer's finding:
+// a broadened pattern (allow node* -> allow *) is reported even when the
+// resolvable-name list is empty, and a new deny pattern in a clean write is
+// tightening (not a loosening).
+func TestDescribeLooseningPatternRuleWidening(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	tenant := uuid.New()
+	chain := PolicyChain{TenantID: tenant}
+	subject := PolicySubject{Kind: execpolicy.SubjectTenant, ID: tenant.String()}
+	cases := []struct {
+		name      string
+		current   PermissionPolicy
+		candidate PermissionPolicy
+		want      string
+	}{
+		{
+			name: "allow pattern broadened with empty resolvable names",
+			current: testPolicy(tenant, subject, execpolicy.ModeDeny,
+				execpolicy.Rule{Mode: execpolicy.ModeAllow, Pattern: "node*"}),
+			candidate: testPolicy(tenant, subject, execpolicy.ModeDeny,
+				execpolicy.Rule{Mode: execpolicy.ModeAllow, Pattern: "*"}),
+			want: `pattern rule "*" (allow) is added or changed for tenant:` + tenant.String(),
+		},
+		{
+			name: "deny pattern removed",
+			current: testPolicy(tenant, subject, execpolicy.ModeAllow,
+				execpolicy.Rule{Mode: execpolicy.ModeDeny, Pattern: "vite*"}),
+			candidate: testPolicy(tenant, subject, execpolicy.ModeAllow),
+			want:      `deny pattern "vite*" is removed or changed for tenant:` + tenant.String(),
+		},
+		{
+			name: "default deny to allow with empty resolvable names",
+			current: testPolicy(tenant, subject, execpolicy.ModeDeny,
+				execpolicy.Rule{Mode: execpolicy.ModeAllow, Name: "node"}),
+			candidate: testPolicy(tenant, subject, execpolicy.ModeAllow),
+			want:      "policy default moves from deny to allow",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			source := newFakePolicySource(tc.current)
+			reasons, err := DescribeLoosening(ctx, source, chain, PolicyKindShellHostExec, subject, &tc.candidate, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(reasons) == 0 {
+				t.Fatalf("loosening not reported, want %q", tc.want)
+			}
+			found := false
+			for _, reason := range reasons {
+				if strings.Contains(reason, tc.want) {
+					found = true
+				}
+			}
+			if !found {
+				t.Fatalf("reasons = %v, want %q", reasons, tc.want)
+			}
+		})
+	}
+	// Adding a deny pattern (tightening) is not a loosening.
+	current := testPolicy(tenant, subject, execpolicy.ModeAllow)
+	candidate := testPolicy(tenant, subject, execpolicy.ModeAllow,
+		execpolicy.Rule{Mode: execpolicy.ModeDeny, Pattern: "vite*"})
+	reasons, err := DescribeLoosening(ctx, newFakePolicySource(current), chain, PolicyKindShellHostExec, subject, &candidate, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(reasons) != 0 {
+		t.Fatalf("adding a deny pattern reported as loosening: %v", reasons)
+	}
+}

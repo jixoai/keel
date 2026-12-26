@@ -596,3 +596,16 @@ func TestOwnerTenantPermissionsIncludesShellExecPolicy(t *testing.T) {
 		t.Fatalf("ownerTenantPermissions missing %q", access.KeyShellExec)
 	}
 }
+
+// TestPermissionPolicyStoreRejectsTypedNil pins the review P2: a disabled
+// identity module must leave the PermissionPolicies seam nil (interface nil),
+// not a typed-nil *store.Store that would pass readiness and panic on use.
+func TestPermissionPolicyStoreRejectsTypedNil(t *testing.T) {
+	if seam := permissionPolicyStore(nil); seam != nil {
+		t.Fatalf("permissionPolicyStore(nil) returned a non-nil interface %#v", seam)
+	}
+	st := &store.Store{}
+	if seam := permissionPolicyStore(st); seam == nil {
+		t.Fatal("permissionPolicyStore(non-nil) returned nil")
+	}
+}

@@ -235,3 +235,85 @@ func TestResolverNewResolverCanonicalizesRoots(t *testing.T) {
 		}
 	}
 }
+
+// TestResolverForbiddenRootMissingCanonicalizesSymlinkPrefix pins the lazy CAS
+// forbidden root case: the forbidden directory does not exist at build time
+// (a missing /tmp/... path on macOS canonicalizes to /private/tmp/... once it
+// is created), so a later executable created inside it must still be refused.
+func TestResolverForbiddenRootMissingCanonicalizesSymlinkPrefix(t *testing.T) {
+	requireSupported(t)
+	root := t.TempDir()
+	outside := t.TempDir()
+	// A symlinked parent directory: the forbidden root is created after the
+	// resolver is built, under the real parent, while the configured root names
+	// the link path.
+	realParent := t.TempDir()
+	linkParent := filepath.Join(t.TempDir(), "link")
+	if err := os.Symlink(realParent, linkParent); err != nil {
+		t.Fatal(err)
+	}
+	forbidden := filepath.Join(linkParent, "cas")
+	resolver := NewResolver([]string{root}, []string{forbidden})
+	// Create the forbidden directory afterwards (lazy CAS dir) through the real
+	// path and place an executable inside; the root link resolves to it.
+	if err := os.MkdirAll(filepath.Join(realParent, "cas"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	exec := writeExecutable(t, filepath.Join(realParent, "cas"), "tool", 0o755)
+	if _, err := resolver.ResolveExecutable(exec); CodeOf(err) != CodeForbiddenRoot {
+		t.Fatalf("lazily created forbidden root exec err = %v, want %v", err, CodeForbiddenRoot)
+	}
+	// The same executable referenced through the symlinked path is refused too.
+	viaLink := filepath.Join(linkParent, "cas", "tool")
+	if _, err := resolver.ResolveExecutable(viaLink); CodeOf(err) != CodeForbiddenRoot {
+		t.Fatalf("forbidden exec through link err = %v, want %v", err, CodeForbiddenRoot)
+	}
+	// A ResolveCommand search whose root entry is the forbidden executable.
+	rootWithLink := t.TempDir()
+	if err := os.Symlink(filepath.Join(realParent, "cas", "tool"), filepath.Join(rootWithLink, "tool")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := NewResolver([]string{rootWithLink}, []string{forbidden}).ResolveCommand("tool"); CodeOf(err) != CodeForbiddenRoot {
+		t.Fatalf("command through forbidden link err = %v, want %v", err, CodeForbiddenRoot)
+	}
+	_ = outside
+	_ = exec
+}
+
+// TestResolverForbiddenRootRenamedAndSymlinkedAfterBuild pins the swap: a
+// forbidden root exists at build time, is renamed away and replaced by a
+// symlink to another directory inside the host root afterwards; an executable
+// inside the new target resolves inside the host root and would be accepted
+// unless the forbidden root is re-canonicalized at decision time.
+func TestResolverForbiddenRootRenamedAndSymlinkedAfterBuild(t *testing.T) {
+	requireSupported(t)
+	root := t.TempDir()
+	forbidden := filepath.Join(root, "private-real")
+	if err := os.MkdirAll(forbidden, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	resolver := NewResolver([]string{root}, []string{forbidden})
+	// Rename the forbidden directory to a sibling inside the host root and
+	// replace its old name with a symlink pointing at the new location.
+	renamed := filepath.Join(root, "private-renamed")
+	if err := os.Rename(forbidden, renamed); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(renamed, forbidden); err != nil {
+		t.Fatal(err)
+	}
+	// The executable sits inside the renamed forbidden tree and is reachable
+	// through the host root via the symlink: canonical form is inside root, so
+	// only the live forbidden re-resolution refuses it.
+	secret := writeExecutable(t, renamed, "secret", 0o755)
+	if _, err := resolver.ResolveExecutable(secret); CodeOf(err) != CodeForbiddenRoot {
+		t.Fatalf("renamed forbidden root exec err = %v, want %v", err, CodeForbiddenRoot)
+	}
+	viaSwap := filepath.Join(forbidden, "secret")
+	if _, err := resolver.ResolveExecutable(viaSwap); CodeOf(err) != CodeForbiddenRoot {
+		t.Fatalf("symlinked forbidden root exec err = %v, want %v", err, CodeForbiddenRoot)
+	}
+	if _, err := resolver.ResolveCommand("secret"); err == nil {
+		t.Fatal("ResolveCommand accepted an executable inside the renamed/symlinked forbidden root")
+	}
+}
