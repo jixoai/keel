@@ -1556,3 +1556,31 @@ func TestResolutionRefusalDoesNotBreakListing(t *testing.T) {
 		}
 	}
 }
+
+// TestCommandNonResolutionArgsUnderWhitelistAndDenyAll covers the B delta-2
+// probes for the same false-refusal shape: a whitelist allowing only node (so
+// /usr/bin/git is a denied argument) and a deny-all pattern (so /tmp/node is a
+// denied argument) must not refuse `command echo ...`.
+func TestCommandNonResolutionArgsUnderWhitelistAndDenyAll(t *testing.T) {
+	ctx := context.Background()
+	whitelist := newHostExecEnv(t, nil)
+	whitelist.source.put(whitelist.tenant, access.PermissionPolicy{
+		Subject: access.PolicySubject{Kind: execpolicy.SubjectTenant, ID: whitelist.tenant.String()},
+		Default: execpolicy.ModeDeny,
+		Rules:   []execpolicy.Rule{{Mode: execpolicy.ModeAllow, Name: "node"}},
+	})
+	_, out, errOut, denials := whitelist.runScript(ctx, "command echo /usr/bin/git; echo rc=$?", nil)
+	if !strings.Contains(out, "/usr/bin/git") || !strings.Contains(out, "rc=0") || len(denials) != 0 {
+		t.Fatalf("whitelist command echo = stdout%q stderr=%q denials=%d", out, errOut, len(denials))
+	}
+	denyAll := newHostExecEnv(t, nil)
+	denyAll.source.put(denyAll.tenant, access.PermissionPolicy{
+		Subject: access.PolicySubject{Kind: execpolicy.SubjectTenant, ID: denyAll.tenant.String()},
+		Default: execpolicy.ModeAllow,
+		Rules:   []execpolicy.Rule{{Mode: execpolicy.ModeDeny, Pattern: "*"}},
+	})
+	_, out, errOut, denials = denyAll.runScript(ctx, "command echo /tmp/node; echo rc=$?", nil)
+	if !strings.Contains(out, "/tmp/node") || !strings.Contains(out, "rc=0") || len(denials) != 0 {
+		t.Fatalf("deny-all command echo = stdout%q stderr=%q denials=%d", out, errOut, len(denials))
+	}
+}
