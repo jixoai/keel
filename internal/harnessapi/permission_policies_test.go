@@ -371,3 +371,68 @@ func TestPermissionPolicyUnwiredAndForbiddenByKey(t *testing.T) {
 		t.Fatalf("denial does not name shell.exec.policy: %s", rec.Body.String())
 	}
 }
+
+// TestPermissionPolicyTighteningPatternAndAliasWritesAccepted pins the delta
+// re-review P1 regressions at the HTTP layer: a spec whitelist-with-alias
+// creation, a guardian pattern under default allow, and a broader deny pattern
+// are all accepted (not 403). Each case runs in a fresh tenant so the tenant
+// ancestor policy cannot mask the subject-scope comparison.
+func TestPermissionPolicyTighteningPatternAndAliasWritesAccepted(t *testing.T) {
+	t.Run("whitelist with alias creation from all-open", func(t *testing.T) {
+		env := newPolicyEnv(t, nil)
+		status, body := env.do(http.MethodPut, "/v1/permission-policies", map[string]any{
+			"subject": map[string]any{"kind": "tenant", "id": env.tenant.String()},
+			"kind":    "shell.host_exec", "default": "deny",
+			"rules": []map[string]any{
+				{"mode": "allow", "name": "node", "alias": "n"},
+				{"mode": "allow", "name": "git"},
+			},
+		})
+		if status != http.StatusCreated {
+			t.Fatalf("whitelist with alias creation = %d %v, want 201", status, body)
+		}
+	})
+	t.Run("guardian pattern under default allow is tightening", func(t *testing.T) {
+		env := newPolicyEnv(t, nil)
+		botSubject := map[string]any{"kind": "bot", "id": "bot-guardian-pattern"}
+		status, body := env.do(http.MethodPut, "/v1/permission-policies", map[string]any{
+			"subject": botSubject, "kind": "shell.host_exec", "default": "allow",
+		})
+		if status != http.StatusCreated {
+			t.Fatalf("bot all-open create = %d %v", status, body)
+		}
+		status, body = env.do(http.MethodPut, "/v1/permission-policies", map[string]any{
+			"subject": botSubject, "kind": "shell.host_exec", "default": "allow",
+			"rules": []map[string]any{{"mode": "guardian", "pattern": "rm*"}},
+		})
+		if status != http.StatusOK {
+			t.Fatalf("guardian pattern under default allow = %d %v, want 200", status, body)
+		}
+	})
+	t.Run("broader deny pattern tightens and narrowing denies", func(t *testing.T) {
+		env := newPolicyEnv(t, nil)
+		bot2 := map[string]any{"kind": "bot", "id": "bot-deny-pattern"}
+		status, body := env.do(http.MethodPut, "/v1/permission-policies", map[string]any{
+			"subject": bot2, "kind": "shell.host_exec", "default": "allow",
+			"rules": []map[string]any{{"mode": "deny", "pattern": "vite*"}},
+		})
+		if status != http.StatusCreated {
+			t.Fatalf("initial deny pattern = %d %v", status, body)
+		}
+		status, body = env.do(http.MethodPut, "/v1/permission-policies", map[string]any{
+			"subject": bot2, "kind": "shell.host_exec", "default": "allow",
+			"rules": []map[string]any{{"mode": "deny", "pattern": "v*"}},
+		})
+		if status != http.StatusOK {
+			t.Fatalf("broader deny pattern = %d %v, want 200", status, body)
+		}
+		// Its inverse (narrowing the deny) is a loosening and still refused.
+		status, body = env.do(http.MethodPut, "/v1/permission-policies", map[string]any{
+			"subject": bot2, "kind": "shell.host_exec", "default": "allow",
+			"rules": []map[string]any{{"mode": "deny", "pattern": "vite*"}},
+		})
+		if status != http.StatusForbidden || body["code"] != "policy_not_approved" {
+			t.Fatalf("narrowed deny pattern = %d %v, want 403 policy_not_approved", status, body)
+		}
+	})
+}

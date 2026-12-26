@@ -595,3 +595,33 @@ func TestEvaluateAliasNotDoubleResolvedAcrossScopes(t *testing.T) {
 		t.Fatalf("tenant alias n->node = %+v, want allow identity node", got)
 	}
 }
+
+// TestSampleMatches pins the bounded concrete sample helper used by loosening
+// detection: every sample matches its pattern, names are bounded, and an
+// invalid pattern yields nil.
+func TestSampleMatches(t *testing.T) {
+	t.Parallel()
+	for _, pattern := range []string{"*", "vite*", "node*", "no?e", "v[ae]te", "v[a-c]te", "v[!x]te", "a*b*c"} {
+		samples := SampleMatches(pattern)
+		if len(samples) == 0 {
+			t.Fatalf("SampleMatches(%q) is empty", pattern)
+		}
+		for _, sample := range samples {
+			if !MatchPattern(pattern, sample) {
+				t.Errorf("sample %q does not match %q", sample, pattern)
+			}
+			if len(sample) == 0 || len(sample) > MaxNameBytes {
+				t.Errorf("sample length out of bounds: %q", sample)
+			}
+		}
+		if again := SampleMatches(pattern); len(again) != len(samples) || again[0] != samples[0] {
+			t.Errorf("SampleMatches(%q) is not deterministic", pattern)
+		}
+	}
+	if samples := SampleMatches("bad/pattern"); len(samples) != 0 {
+		t.Fatalf("invalid pattern sampled %v", samples)
+	}
+	if got := SampleMatches("vite*"); len(got) < 1 || got[0] != "vite" {
+		t.Fatalf("SampleMatches(vite*) = %v, want vite first", got)
+	}
+}

@@ -499,15 +499,6 @@ func TestDescribeLooseningAliasAndDefaultWidening(t *testing.T) {
 		want      string
 	}{
 		{
-			name: "alias addition after deny pattern x*",
-			current: testPolicy(tenant, tenantSubject, execpolicy.ModeAllow,
-				execpolicy.Rule{Mode: execpolicy.ModeDeny, Pattern: "x*"}),
-			candidate: testPolicy(tenant, tenantSubject, execpolicy.ModeAllow,
-				execpolicy.Rule{Mode: execpolicy.ModeDeny, Pattern: "x*"},
-				execpolicy.Rule{Mode: execpolicy.ModeAllow, Name: "node", Alias: "x1"}),
-			want: "alias x1 is added for node",
-		},
-		{
 			name: "alias addition from default deny allow node",
 			current: testPolicy(tenant, tenantSubject, execpolicy.ModeDeny,
 				execpolicy.Rule{Mode: execpolicy.ModeAllow, Name: "node"}),
@@ -572,10 +563,10 @@ func TestValidatePermissionPolicyCanonicalizesSubjectUUID(t *testing.T) {
 	_ = botSubject
 }
 
-// TestDescribeLooseningPatternRuleWidening pins the second reviewer's finding:
-// a broadened pattern (allow node* -> allow *) is reported even when the
-// resolvable-name list is empty, and a new deny pattern in a clean write is
-// tightening (not a loosening).
+// TestDescribeLooseningPatternRuleWidening pins the second reviewer's
+// semantic direction: pattern and alias changes are judged by the before/after
+// decision on matched names, never by rule presence alone. Tightening and
+// neutral writes are accepted; widening ones are refused.
 func TestDescribeLooseningPatternRuleWidening(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -584,39 +575,114 @@ func TestDescribeLooseningPatternRuleWidening(t *testing.T) {
 	subject := PolicySubject{Kind: execpolicy.SubjectTenant, ID: tenant.String()}
 	cases := []struct {
 		name      string
-		current   PermissionPolicy
+		current   *PermissionPolicy
 		candidate PermissionPolicy
-		want      string
+		want      string // empty means accepted (no loosening)
 	}{
 		{
 			name: "allow pattern broadened with empty resolvable names",
-			current: testPolicy(tenant, subject, execpolicy.ModeDeny,
-				execpolicy.Rule{Mode: execpolicy.ModeAllow, Pattern: "node*"}),
+			current: func() *PermissionPolicy {
+				p := testPolicy(tenant, subject, execpolicy.ModeDeny,
+					execpolicy.Rule{Mode: execpolicy.ModeAllow, Pattern: "node*"})
+				return &p
+			}(),
 			candidate: testPolicy(tenant, subject, execpolicy.ModeDeny,
 				execpolicy.Rule{Mode: execpolicy.ModeAllow, Pattern: "*"}),
-			want: `pattern rule "*" (allow) is added or changed for tenant:` + tenant.String(),
+			want: "command a moves from deny to allow",
 		},
 		{
 			name: "deny pattern removed",
-			current: testPolicy(tenant, subject, execpolicy.ModeAllow,
-				execpolicy.Rule{Mode: execpolicy.ModeDeny, Pattern: "vite*"}),
+			current: func() *PermissionPolicy {
+				p := testPolicy(tenant, subject, execpolicy.ModeAllow,
+					execpolicy.Rule{Mode: execpolicy.ModeDeny, Pattern: "vite*"})
+				return &p
+			}(),
 			candidate: testPolicy(tenant, subject, execpolicy.ModeAllow),
-			want:      `deny pattern "vite*" is removed or changed for tenant:` + tenant.String(),
+			want:      "command vite moves from deny to allow",
 		},
 		{
 			name: "default deny to allow with empty resolvable names",
-			current: testPolicy(tenant, subject, execpolicy.ModeDeny,
-				execpolicy.Rule{Mode: execpolicy.ModeAllow, Name: "node"}),
+			current: func() *PermissionPolicy {
+				p := testPolicy(tenant, subject, execpolicy.ModeDeny,
+					execpolicy.Rule{Mode: execpolicy.ModeAllow, Name: "node"})
+				return &p
+			}(),
 			candidate: testPolicy(tenant, subject, execpolicy.ModeAllow),
 			want:      "policy default moves from deny to allow",
+		},
+		{
+			name: "allow pattern node* admits a previously denied name",
+			current: func() *PermissionPolicy {
+				p := testPolicy(tenant, subject, execpolicy.ModeDeny,
+					execpolicy.Rule{Mode: execpolicy.ModeAllow, Name: "node"})
+				return &p
+			}(),
+			candidate: testPolicy(tenant, subject, execpolicy.ModeDeny,
+				execpolicy.Rule{Mode: execpolicy.ModeAllow, Name: "node"},
+				execpolicy.Rule{Mode: execpolicy.ModeAllow, Pattern: "node*"}),
+			want: "command nodea moves from deny to allow",
+		},
+		{
+			name:      "new deny pattern is tightening",
+			current:   nil,
+			candidate: testPolicy(tenant, subject, execpolicy.ModeAllow, execpolicy.Rule{Mode: execpolicy.ModeDeny, Pattern: "vite*"}),
+		},
+		{
+			name: "new guardian pattern under default allow is tightening",
+			current: func() *PermissionPolicy {
+				p := testPolicy(tenant, subject, execpolicy.ModeAllow)
+				return &p
+			}(),
+			candidate: testPolicy(tenant, subject, execpolicy.ModeAllow, execpolicy.Rule{Mode: execpolicy.ModeGuardian, Pattern: "rm*"}),
+		},
+		{
+			name: "deny pattern broadened is tightening",
+			current: func() *PermissionPolicy {
+				p := testPolicy(tenant, subject, execpolicy.ModeAllow, execpolicy.Rule{Mode: execpolicy.ModeDeny, Pattern: "vite*"})
+				return &p
+			}(),
+			candidate: testPolicy(tenant, subject, execpolicy.ModeAllow, execpolicy.Rule{Mode: execpolicy.ModeDeny, Pattern: "v*"}),
+		},
+		{
+			name:      "whitelist with pattern creation from all-open",
+			current:   nil,
+			candidate: testPolicy(tenant, subject, execpolicy.ModeDeny, execpolicy.Rule{Mode: execpolicy.ModeAllow, Pattern: "node*"}),
+		},
+		{
+			name: "neutral non-matching allow pattern under default allow",
+			current: func() *PermissionPolicy {
+				p := testPolicy(tenant, subject, execpolicy.ModeAllow)
+				return &p
+			}(),
+			candidate: testPolicy(tenant, subject, execpolicy.ModeAllow, execpolicy.Rule{Mode: execpolicy.ModeAllow, Pattern: "absolutely*nomatch"}),
+		},
+		{
+			name: "deny to guardian pattern is loosening",
+			current: func() *PermissionPolicy {
+				p := testPolicy(tenant, subject, execpolicy.ModeAllow, execpolicy.Rule{Mode: execpolicy.ModeDeny, Pattern: "rm*"})
+				return &p
+			}(),
+			candidate: testPolicy(tenant, subject, execpolicy.ModeAllow, execpolicy.Rule{Mode: execpolicy.ModeGuardian, Pattern: "rm*"}),
+			want:      "command rm moves from deny to guardian",
 		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			source := newFakePolicySource(tc.current)
+			var source *fakePolicySource
+			if tc.current != nil {
+				source = newFakePolicySource(*tc.current)
+			} else {
+				source = newFakePolicySource()
+			}
 			reasons, err := DescribeLoosening(ctx, source, chain, PolicyKindShellHostExec, subject, &tc.candidate, nil)
 			if err != nil {
 				t.Fatal(err)
+			}
+			if tc.want == "" {
+				if len(reasons) != 0 {
+					t.Fatalf("unexpected loosening: %v", reasons)
+				}
+				return
 			}
 			if len(reasons) == 0 {
 				t.Fatalf("loosening not reported, want %q", tc.want)
@@ -632,15 +698,95 @@ func TestDescribeLooseningPatternRuleWidening(t *testing.T) {
 			}
 		})
 	}
-	// Adding a deny pattern (tightening) is not a loosening.
-	current := testPolicy(tenant, subject, execpolicy.ModeAllow)
-	candidate := testPolicy(tenant, subject, execpolicy.ModeAllow,
-		execpolicy.Rule{Mode: execpolicy.ModeDeny, Pattern: "vite*"})
-	reasons, err := DescribeLoosening(ctx, newFakePolicySource(current), chain, PolicyKindShellHostExec, subject, &candidate, nil)
-	if err != nil {
-		t.Fatal(err)
+}
+
+// TestDescribeLooseningAliasSemantics pins the alias direction: a whitelist
+// with an alias created from all-open is accepted, alias addition under default
+// allow is neutral, retargeting between two allowed names is neutral, and an
+// alias that admits a previously denied name is a loosening.
+func TestDescribeLooseningAliasSemantics(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	tenant := uuid.New()
+	chain := PolicyChain{TenantID: tenant}
+	subject := PolicySubject{Kind: execpolicy.SubjectTenant, ID: tenant.String()}
+	cases := []struct {
+		name      string
+		current   *PermissionPolicy
+		candidate PermissionPolicy
+		want      string
+	}{
+		{
+			name:    "whitelist with alias creation from all-open",
+			current: nil,
+			candidate: testPolicy(tenant, subject, execpolicy.ModeDeny,
+				execpolicy.Rule{Mode: execpolicy.ModeAllow, Name: "node", Alias: "n"},
+				execpolicy.Rule{Mode: execpolicy.ModeAllow, Name: "git"}),
+		},
+		{
+			name: "alias addition under default allow is neutral",
+			current: func() *PermissionPolicy {
+				p := testPolicy(tenant, subject, execpolicy.ModeAllow)
+				return &p
+			}(),
+			candidate: testPolicy(tenant, subject, execpolicy.ModeAllow,
+				execpolicy.Rule{Mode: execpolicy.ModeAllow, Name: "node", Alias: "n"}),
+		},
+		{
+			name: "alias retarget between two allowed names is neutral",
+			current: func() *PermissionPolicy {
+				p := testPolicy(tenant, subject, execpolicy.ModeAllow,
+					execpolicy.Rule{Mode: execpolicy.ModeAllow, Name: "node", Alias: "n"})
+				return &p
+			}(),
+			candidate: testPolicy(tenant, subject, execpolicy.ModeAllow,
+				execpolicy.Rule{Mode: execpolicy.ModeAllow, Name: "node"},
+				execpolicy.Rule{Mode: execpolicy.ModeAllow, Name: "git", Alias: "n"}),
+		},
+		{
+			name: "alias admitting a previously denied name is a loosening",
+			current: func() *PermissionPolicy {
+				p := testPolicy(tenant, subject, execpolicy.ModeDeny,
+					execpolicy.Rule{Mode: execpolicy.ModeAllow, Name: "node"})
+				return &p
+			}(),
+			candidate: testPolicy(tenant, subject, execpolicy.ModeDeny,
+				execpolicy.Rule{Mode: execpolicy.ModeAllow, Name: "node", Alias: "git"}),
+			want: "command git moves from deny to allow",
+		},
 	}
-	if len(reasons) != 0 {
-		t.Fatalf("adding a deny pattern reported as loosening: %v", reasons)
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var source *fakePolicySource
+			if tc.current != nil {
+				source = newFakePolicySource(*tc.current)
+			} else {
+				source = newFakePolicySource()
+			}
+			reasons, err := DescribeLoosening(ctx, source, chain, PolicyKindShellHostExec, subject, &tc.candidate, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if tc.want == "" {
+				if len(reasons) != 0 {
+					t.Fatalf("unexpected loosening: %v", reasons)
+				}
+				return
+			}
+			found := false
+			for _, reason := range reasons {
+				if strings.Contains(reason, tc.want) {
+					found = true
+				}
+			}
+			if !found {
+				t.Fatalf("reasons = %v, want %q", reasons, tc.want)
+			}
+		})
 	}
 }
+
+// TestDescribeLooseningPatternRuleWidening pins the second reviewer's finding:
+// a broadened pattern (allow node* -> allow *) is reported even when the
+// resolvable-name list is empty, and a new deny pattern in a clean write is
+// tightening (not a loosening).

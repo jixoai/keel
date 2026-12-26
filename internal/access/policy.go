@@ -311,10 +311,12 @@ func replaceSubjectPolicy(policies []PermissionPolicy, subject PolicySubject, ca
 //
 // A command name is a loosening when its effective mode across the chain
 // becomes less restrictive (allow < guardian < deny). An unchanged name is not
-// a loosening. The comparison is over the provided resolvable names; when the
-// default mode itself widens from deny to allow and no name covers it (an empty
-// list), the default change is reported so a deployment default write can never
-// slip through unseen.
+// a loosening. The compared names are the provided resolvable names plus every
+// rule Name, alias and a bounded concrete sample of every pattern in the before
+// and after chains, so pattern-rule changes are judged semantically (direction
+// follows from the before/after decision, never from rule presence alone). The
+// chain's strictest default widening (deny -> allow) is reported
+// unconditionally so a deployment default write can never slip through unseen.
 func DescribeLoosening(ctx context.Context, source PolicySource, chain PolicyChain, kind string,
 	replaceSubject PolicySubject, candidate *PermissionPolicy, resolvableNames []string) ([]string, error) {
 	before, err := LoadEffectivePolicies(ctx, source, chain, kind)
@@ -345,13 +347,14 @@ func DescribeLoosening(ctx context.Context, source PolicySource, chain PolicyCha
 				if rule.Alias != "" {
 					names[rule.Alias] = true
 				}
+				for _, sample := range execpolicy.SampleMatches(rule.Pattern) {
+					names[sample] = true
+				}
 			}
 		}
 	}
 	addRules(before.Policies)
-	if candidate != nil {
-		addRules([]PermissionPolicy{*candidate})
-	}
+	addRules(afterPolicies)
 	var reasons []string
 	for name := range names {
 		beforeDecision := before.Evaluate(name).Mode
@@ -361,36 +364,14 @@ func DescribeLoosening(ctx context.Context, source PolicySource, chain PolicyCha
 				name, modeLabel(beforeDecision), modeLabel(afterDecision)))
 		}
 	}
-	// A new alias is an added command name callers can type (mirrors the sandbox
-	// loosening detector's "new alias" rule). Report every alias the write adds
-	// or retargets, even when a stricter-scope pattern also denies it, so an
-	// alias never becomes reachable without consent.
-	beforeAliases := map[string]string{}
-	for _, policy := range before.Policies {
-		for _, rule := range policy.Rules {
-			if rule.Alias != "" {
-				beforeAliases[rule.Alias] = rule.Name
-			}
-		}
-	}
-	if candidate != nil {
-		for _, rule := range candidate.Rules {
-			if rule.Alias == "" {
-				continue
-			}
-			previous, existed := beforeAliases[rule.Alias]
-			if !existed || previous != rule.Name {
-				reasons = append(reasons, fmt.Sprintf("alias %s is added for %s", rule.Alias, rule.Name))
-			}
-		}
-	}
 	// Pattern rules cover names no rule mentions, so a broadened pattern can
 	// widen the view even when the resolvable-name set is empty or incomplete
-	// (for example a handler without configured host roots). Compare the chain's
-	// pattern rule sets conservatively: a new or changed allow/guardian pattern,
-	// or a removed deny/guardian pattern, is reported (mirrors the sandbox
-	// loosening detector's fail-closed stance).
-	reasons = append(reasons, patternLooseningReasons(before.Policies, afterPolicies)...)
+	// (for example a handler without configured host roots). Sample every
+	// pattern in the before and after chains into concrete names and let the
+	// same semantic before/after decision comparison decide: the direction is
+	// then automatic (a broader deny pattern tightens, a guardian pattern under
+	// default allow tightens, a broadened allow pattern that admits a previously
+	// denied name loosens).
 	// The chain's strictest default widening is always reported, independent of
 	// the resolvable name set (mirrors internal/sandbox/loosening.go).
 	beforeDefault, afterDefault := chainDefaultMode(before.Policies), chainDefaultMode(afterPolicies)
@@ -403,74 +384,6 @@ func DescribeLoosening(ctx context.Context, source PolicySource, chain PolicyCha
 	}
 	sort.Strings(reasons)
 	return reasons, nil
-}
-
-// patternLooseningReasons compares the pattern-rule sets of the before and
-// after chains per subject scope. It reports added or changed allow/guardian
-// patterns and removed or changed deny/guardian patterns; an unchanged pattern
-// is neutral. A pattern-rule change is conservative (may report an equivalent
-// reorganisation) but never misses growth.
-func patternLooseningReasons(before, after []PermissionPolicy) []string {
-	type scopeKey struct{ kind, id string }
-	patternsOf := func(policies []PermissionPolicy) map[scopeKey]map[execpolicy.RuleMode]map[string]bool {
-		out := make(map[scopeKey]map[execpolicy.RuleMode]map[string]bool, len(policies))
-		for _, policy := range policies {
-			key := CanonicalPolicySubject(policy.Subject)
-			byMode := out[scopeKey{key.Kind, key.ID}]
-			if byMode == nil {
-				byMode = map[execpolicy.RuleMode]map[string]bool{}
-				out[scopeKey{key.Kind, key.ID}] = byMode
-			}
-			for _, rule := range policy.Rules {
-				if rule.Pattern == "" {
-					continue
-				}
-				set := byMode[rule.Mode]
-				if set == nil {
-					set = map[string]bool{}
-					byMode[rule.Mode] = set
-				}
-				set[rule.Pattern] = true
-			}
-		}
-		return out
-	}
-	beforePatterns := patternsOf(before)
-	afterPatterns := patternsOf(after)
-	var reasons []string
-	labelScope := func(key scopeKey) string { return key.kind + ":" + key.id }
-	// Added/changed patterns grant reach: a new allow pattern or a new guardian
-	// pattern (guardian can approve a previously denied command).
-	for key, byMode := range afterPatterns {
-		beforeModes := beforePatterns[key]
-		for _, mode := range []execpolicy.RuleMode{execpolicy.ModeAllow, execpolicy.ModeGuardian} {
-			for pattern := range byMode[mode] {
-				if beforeModes[mode][pattern] {
-					continue
-				}
-				reasons = append(reasons, fmt.Sprintf("pattern rule %q (%s) is added or changed for %s",
-					pattern, mode, labelScope(key)))
-			}
-		}
-	}
-	// Removed/changed restrictions loosen: a deny pattern that is gone from its
-	// scope, or a guardian pattern that is gone (widening to allow/default).
-	for key, byMode := range beforePatterns {
-		afterModes := afterPatterns[key]
-		for pattern := range byMode[execpolicy.ModeDeny] {
-			if !afterModes[execpolicy.ModeDeny][pattern] {
-				reasons = append(reasons, fmt.Sprintf("deny pattern %q is removed or changed for %s",
-					pattern, labelScope(key)))
-			}
-		}
-		for pattern := range byMode[execpolicy.ModeGuardian] {
-			if !afterModes[execpolicy.ModeGuardian][pattern] {
-				reasons = append(reasons, fmt.Sprintf("guardian pattern %q is removed or changed for %s",
-					pattern, labelScope(key)))
-			}
-		}
-	}
-	return reasons
 }
 
 // chainDefaultMode is the strictest default across the chain; the deployment
