@@ -3032,6 +3032,14 @@ count); upstream `check-kit-contracts.mjs --self-test` 586 checks;
 src/sg/kit/sheet-native.test.tsx` → 11 tests; `openspec validate` both
 changes; `git diff --check` clean.
 
+**Test adaptation (TUI host):** under the TUI host the native Dialog-layer
+Sheet pane takes its content height (the macOS/web full-height panel stays as
+measured in #657 evidence), so in `board.tui.test.tsx` a late-arriving Project
+row inside the Filters sheet moves the Done footer between the layout read and
+the press; `closeFilters` now waits for Done's layout to settle and retries the
+press once if the first raced the relayout. No product code change; the close
+path (`finishFilterSheetClose`) is unchanged and unit-tested.
+
 **Version refs updated to `sg-v2.9.10`:** `NOTICE` (tag `sg-v2.9.10`, commit
 `f489391570e60dddf3bf775f000f484b3807b7fb`), `design/PRODUCT-DESIGN.md`,
 `web/README.md`, `web/src/ui/solid-glass.smoke.test.tsx` (`SG_VERSION=2.9.10`
