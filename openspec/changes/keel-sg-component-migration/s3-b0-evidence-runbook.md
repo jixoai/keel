@@ -6,27 +6,25 @@ single recipe; nothing below is hand-written per batch.
 
 ## 1. Baseline facts (record before any capture)
 
-- **Pinned sg:** `sg-v2.9.10` (`f489391570e60dddf3bf775f000f484b3807b7fb`,
-  annotated tag `5964a959…`, published 2026-12-26T19:37:00Z; 1 upstream tag
-  after `sg-v2.9.9`: `sg-v2.9.10` BubbleReactions in-flow pill row + Sheet on
-  the native Dialog layer (two Owner-reported fixes, #167/#657), release patch
-  — no breaking change, `SheetProps` unchanged; new named export
-  `sheetWindowInset` in `src/sg/window.ts` (+29, re-exported through the
-  existing `export * from "./window"` in `src/sg/index.ts`; barrel module
-  already exported, one new named export), `SG_VERSION` `"2.9.9"` →
-  `"2.9.10"`; Sheet renders on `nsh/base` Dialog (`BaseDialog`) with a desktop
-  title-bar band inset for every top-edge panel (fullscreen/top/left/right;
-  bottom none); BubbleReactions is an in-flow flat glass pill row (no absolute
-  overlay) and `BubbleContent` alignment defaults from `Bubble`
-  (`BubbleAlignContext`); delta 8 commits / 39 files +1519/−181; new tests
-  `src/sg/kit/sheet-native.test.tsx` (11) + fixture, `window.test.ts` +1;
+- **Pinned sg:** `sg-v2.9.11` (`62da121302ab63661b7cd01aef955b597e539438`,
+  annotated tag `8a8f6d24…`, published 2026-12-26T23:21:42Z; 1 upstream tag
+  after `sg-v2.9.10`: `sg-v2.9.11` — nsh 0.11.1 runtime pin bump
+  (docs/CI/chips-only), patch — no production code, no public API, no
+  theme/motion change, no test-count change; the sg tree's runtime pin moves to
+  nsh 0.11.1 (`9b9260c`) across CI, README×12, AGENTS, INTEGRATION, runtime
+  chips, locales, research notes and `src/sg/**` comments only; `SG_VERSION`
+  `"2.9.10"` → `"2.9.11"` is the only runtime-visible export change;
+  `src/sg/index.ts` diff empty; no new export; delta 5 commits / 51 files
+  +295/−133; archived upstream OpenSpec `2026-12-27-nsh-0111-runtime-pin`;
   catalog 138 Preview entries / 278 components / 38 modules; 701 tests / 76
-  files; contract gate 586 self-checks (rule (t) Sheet 42 probes + 28
-  self-test negatives → 567; rule (u) BubbleReactions → 586); ai-parity 114;
+  files unchanged; contract gate 586 unchanged; ai-parity 114 unchanged;
   contrast gate 85 unchanged; theme/ and `scripts/lint-solid-glass.mjs` diffs
-  empty; Keel has no call-site change), latest
-  released upstream at verification (see
-  `s3-b0-retained-upstream-register.md`). Prior pins: `sg-v2.9.9`
+  empty; Keel has no call-site change and Keel's own nsh pin is untouched),
+  latest released upstream at verification (see
+  `s3-b0-retained-upstream-register.md`). Prior pins: `sg-v2.9.10`
+  (`f4893915…`, 1 upstream tag after `sg-v2.9.9`: BubbleReactions in-flow pill
+  row + Sheet on the native Dialog layer — fix patch, new `sheetWindowInset`
+  export; 701 tests / 76 files; contract gate 586; ai-parity 114), `sg-v2.9.9`
   (`b12d4e02…`, 1 upstream tag after `sg-v2.9.8`: NativeShell Windows-strip
   and phone-bottom-bar intent tests — test/docs-only patch; 688 tests / 75
   files; contract gate 539; did not contain the #167 Sheet/drawer fix — landed
@@ -108,11 +106,13 @@ single recipe; nothing below is hand-written per batch.
   minor bump (1 tag, lazy page/specimen loading, preload-on-intent and Solid
   Glass boot spinner, from `sg-v2.9.7`), the `sg-v2.9.9` test/docs-only
   patch bump (1 tag, NativeShell Windows-strip and phone-bottom-bar intent
-  tests, from `sg-v2.9.8`) and the `sg-v2.9.10` fix patch bump (1 tag,
+  tests, from `sg-v2.9.8`), the `sg-v2.9.10` fix patch bump (1 tag,
   BubbleReactions in-flow pill row + Sheet on the native Dialog layer with
   `sheetWindowInset`, from `sg-v2.9.9`; #657 evidence lives under
   `openspec/changes/keel-ui-conversation/evidence/issue-657/`, not a migration
-  batch) have no new migration evidence dir (theme unchanged,
+  batch) and the `sg-v2.9.11` docs/CI/chips-only patch bump (1 tag, nsh 0.11.1
+  runtime pin in the sg tree, from `sg-v2.9.10`) have no new migration
+  evidence dir (theme unchanged,
   no product visual change; no component migrated in the bump; only Segmented
   test assertions follow the sg-v2.9.4 radio role/`checked` vocabulary).
 - **Shell baseline sequence (already executed):** S2-A merged `f41775ca` →

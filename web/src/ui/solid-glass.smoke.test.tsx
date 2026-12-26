@@ -30,7 +30,7 @@ test("TUI: vendored Solid Glass renders through the barrel and loads the stock t
   expect([STOCK_BRAND.dark, `${STOCK_BRAND.dark}ff`].some((hex) => brand === `brand=${hex}`)).toBe(true);
   // Solid Glass's own radii (14 card / 11 control).
   expect(texts.find((text) => text.startsWith("radii="))).toBe("radii=14/11");
-  // `sg-v2.9.10` publishes the three layout entries, the generic kit, the
+  // `sg-v2.9.11` publishes the three layout entries, the generic kit, the
   // Batch 1 families (date/time, color, emoji, data collections, toolbar,
   // drawer/scrollbar) and the Batch 2 families (editors; split/dock/nav/title
   // bar; menu): the barrel must forward them; the smoke checks one
@@ -50,7 +50,7 @@ test("TUI: vendored Solid Glass renders through the barrel and loads the stock t
   expect(texts).toContain("scrollbar=function");
   expect(texts).toContain("accordionTrigger=function");
   expect(texts).toContain("accordionPanel=function");
-  expect(texts).toContain("sgVersion=2.9.10");
+  expect(texts).toContain("sgVersion=2.9.11");
   // sg-v2.1.0 additive surface (HUD primitives, HUD material, frameless
   // Windows caption helpers): absent on sg-v1.11.1, so these fail there.
   // sg-v2.1.0 GlassSwitch accessibilityLabel prop: names a bare/visible row by
@@ -104,20 +104,20 @@ test("TUI: the Solid Glass barrel forwards the upstream public export surface", 
   // Assert one representative per group (not an exhaustive name list) so a
   // dropped public re-export fails without tying the test to every upstream
   // symbol.
-  expect(solidGlass.SG_VERSION).toBe("2.9.10");
+  expect(solidGlass.SG_VERSION).toBe("2.9.11");
   expect(solidGlass.SG_RELEASE).toBe(`sg-v${solidGlass.SG_VERSION}`);
   expect(typeof solidGlass.SG_RELEASES_URL).toBe("string");
   expect(typeof solidGlass.Bubble).toBe("function");
   expect(typeof solidGlass.Aurora).toBe("function");
   // Batch 1 families the S3 batches will consume (sg-v1.8.0, pinned here as
-  // sg-v2.9.10): keep one representative per family so a dropped re-export
+  // sg-v2.9.11): keep one representative per family so a dropped re-export
   // fails without freezing every symbol.
   expect(typeof solidGlass.Toolbar).toBe("function");
   expect(typeof solidGlass.DataTable).toBe("function");
   expect(typeof solidGlass.Drawer).toBe("function");
   expect(typeof solidGlass.Scrollbar).toBe("function");
   expect(typeof solidGlass.Calendar).toBe("function");
-  // Batch 2 families (sg-v1.10.0, included in sg-v2.9.10): editors,
+  // Batch 2 families (sg-v1.10.0, included in sg-v2.9.11): editors,
   // layout/navigation wrappers,
   // Accordion parts and Menu.
   expect(typeof solidGlass.Editor).toBe("function");
@@ -134,7 +134,7 @@ test("TUI: the Solid Glass barrel forwards the upstream public export surface", 
   expect(typeof solidGlass.AccordionItem).toBe("function");
   expect(typeof solidGlass.AccordionTrigger).toBe("function");
   expect(typeof solidGlass.AccordionPanel).toBe("function");
-  // sg-v1.11.0 additive exports from page-transition (barrel), kept in sg-v2.9.10: the outgoing
+  // sg-v1.11.0 additive exports from page-transition (barrel), kept in sg-v2.9.11: the outgoing
   // clone scroll anchor helper and the reduced-motion settle rule. Absent on
   // sg-v1.10.1, so these fail on the previous pin.
   expect(typeof solidGlass.cloneTop).toBe("function");
@@ -313,8 +313,19 @@ test("TUI: the Solid Glass barrel forwards the upstream public export surface", 
   // `scripts/lint-solid-glass.mjs` diffs empty. Keel has no call-site change
   // (`<Sheet>` API unchanged; no `sheetWindowInset` call site in web/src;
   // `BubbleReactions` not used by Keel; `BubbleContent` call site in
-  // `screens/messages.tsx` passes explicit `align="end"` so unchanged). The
-  // additive surface above is unchanged at the current pin.
+  // `screens/messages.tsx` passes explicit `align="end"` so unchanged).
+  // sg-v2.9.11 is a docs/CI/chips-only patch on top of sg-v2.9.10: the sg
+  // tree's runtime pin moves to nsh 0.11.1 (9b9260c) — CI, README x12, AGENTS,
+  // INTEGRATION, runtime chips, locales, research notes and `src/sg/**`
+  // comments only. No production code, no public API (no new export, no prop
+  // change; `sheetWindowInset` still exported), no theme/motion change, no
+  // test-count change; `SG_VERSION` "2.9.10" -> "2.9.11" is the only
+  // runtime-visible export change. Upstream delta 5 commits / 51 files
+  // +295/−133; counts 701 tests / 76 files unchanged · contract gate 586
+  // unchanged · ai-parity 114 unchanged · contrast gate 85 unchanged. Keel's
+  // own nsh pin is untouched (web/nsh.lock nsh-extra ^0.11.0, CI setup-nsh
+  // v0.10.0, local nsh 0.11.0 — the requirement is on sg's own dev tree).
+  // The additive surface above is unchanged at the current pin.
   // New named export on the barrel: `sheetWindowInset` (window.ts, re-exported
   // by `export * from "./window"` in index.ts). Absent on sg-v2.9.9, so this
   // fails on the previous pin. Behaviour: 0 for non-top-edge (bottom) panels,

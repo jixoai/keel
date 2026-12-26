@@ -3,31 +3,36 @@
 Refs: #528, #485, #519. Planning only; no product code, no sg pin change, no
 issue edit, no upstream issue/PR.
 
-> **Current status (2026-12-26; B0/B1/B2/B3/B4 landed, and the separate
-> `chore/sg-v2.9.10-bump` PR now pins `sg-v2.9.10`):** the pinned
-> `third_party/nsh-solid-glass` is **`sg-v2.9.10`** (`5964a959…` →
-> `f4893915…`, 1 upstream tag after `sg-v2.9.9`, nsh 0.11.0 unchanged, theme
-> sha unchanged: `sg-v2.9.10` BubbleReactions in-flow pill row + Sheet on the
-> native Dialog layer (two Owner-reported fixes, #167/#657), release patch —
-> no breaking change, `SheetProps` unchanged; new named export
-> `sheetWindowInset` in `src/sg/window.ts` (+29, re-exported through the
-> existing `export * from "./window"` in `src/sg/index.ts`; barrel module
-> already exported, one new named export), `SG_VERSION` `"2.9.9"` →
-> `"2.9.10"`; Sheet renders on `nsh/base` Dialog (`BaseDialog`) with a desktop
-> title-bar band inset (`max(44, titleBar().height)` + safe top) for top-edge
-> panels (fullscreen/top/left/right; bottom none); BubbleReactions is an
-> in-flow flat glass pill row (no absolute overlay) and `BubbleContent`
-> alignment defaults from `Bubble` (`BubbleAlignContext`); delta 8 commits /
-> 39 files +1519/−181; new tests `src/sg/kit/sheet-native.test.tsx` (11) +
-> fixture, `window.test.ts` +1; catalog 138 Preview entries / 278 components /
-> 38 modules; 701 tests / 76 files; contract gate 586 self-checks (rule (t)
-> Sheet 42 probes + 28 self-test negatives → 567; rule (u) BubbleReactions →
-> 586); ai-parity 114; contrast gate 85 unchanged; theme/ and
-> `scripts/lint-solid-glass.mjs` diffs empty; Keel has no call-site change;
-> §9.9.14). No component migrated in the bump and no product call-site change;
-> disposition partition unchanged (consumed=46/migrating=1/retained=0/waiting=0)
-> — the 5 retained modules were migrated in the separate
-> `keel-sg-retained-migration` PR (#611). The prior current state was the
+> **Current status (2026-12-27; B0/B1/B2/B3/B4 landed, and the separate
+> `chore/sg-v2.9.11-bump` PR now pins `sg-v2.9.11`):** the pinned
+> `third_party/nsh-solid-glass` is **`sg-v2.9.11`** (`8a8f6d24…` →
+> `62da1213…`, 1 upstream tag after `sg-v2.9.10`, theme sha unchanged:
+> `sg-v2.9.11` — nsh 0.11.1 runtime pin bump (docs/CI/chips-only), patch — no
+> production code, no public API, no theme/motion change, no test-count change;
+> the sg tree's runtime pin moves to nsh 0.11.1 (`9b9260c`) across CI, README×12,
+> AGENTS, INTEGRATION, runtime chips, locales, research notes and `src/sg/**`
+> comments only; `SG_VERSION` `"2.9.10"` → `"2.9.11"` is the only
+> runtime-visible export change; `src/sg/index.ts` diff empty; no new export;
+> delta 5 commits / 51 files +295/−133; archived upstream OpenSpec
+> `2026-12-27-nsh-0111-runtime-pin`; catalog 138 Preview entries / 278 components
+> / 38 modules; 701 tests / 76 files unchanged; contract gate 586 self-checks
+> unchanged; ai-parity 114 unchanged; contrast gate 85 unchanged; theme/ and
+> `scripts/lint-solid-glass.mjs` diffs empty; Keel has no call-site change and
+> Keel's own nsh pin is untouched (`web/nsh.lock` nsh-extra ^0.11.0, CI
+> setup-nsh v0.10.0); §9.9.15). No component migrated in the bump and no product
+> call-site change; disposition partition unchanged
+> (consumed=46/migrating=1/retained=0/waiting=0) — the 5 retained modules were
+> migrated in the separate `keel-sg-retained-migration` PR (#611). The prior
+> current state was the separate `chore/sg-v2.9.10-bump` PR pinning
+> **`sg-v2.9.10`** (`5964a959…` → `f4893915…`, 1 upstream tag after `sg-v2.9.9`,
+> nsh 0.11.0 unchanged, theme sha unchanged: `sg-v2.9.10` BubbleReactions
+> in-flow pill row + Sheet on the native Dialog layer (two Owner-reported fixes,
+> #167/#657), release patch — no breaking change, `SheetProps` unchanged; new
+> named export `sheetWindowInset` in `src/sg/window.ts` (+29, re-exported
+> through the existing `export * from "./window"` in `src/sg/index.ts`; barrel
+> module already exported, one new named export), `SG_VERSION` `"2.9.9"` →
+> `"2.9.10"`; delta 8 commits / 39 files +1519/−181; 701 tests / 76 files;
+> contract gate 586; ai-parity 114; §9.9.14). The prior current state was the
 > separate `chore/sg-v2.9.9-bump` PR pinning **`sg-v2.9.9`** (`5fd1eec9…` →
 > `b12d4e02…`, 1 upstream tag after `sg-v2.9.8`, nsh 0.11.0 unchanged, theme
 > sha unchanged: `sg-v2.9.9` NativeShell Windows-strip and phone-bottom-bar
