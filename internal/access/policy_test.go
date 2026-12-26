@@ -1,0 +1,482 @@
+package access
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"testing"
+
+	"github.com/google/uuid"
+
+	"github.com/jixoai/keel/internal/execpolicy"
+)
+
+type fakePolicySource struct {
+	policies map[string]PermissionPolicy
+	reads    int
+}
+
+func policyKey(subject PolicySubject, kind string) string {
+	return kind + "\x00" + subject.Kind + "\x00" + subject.ID
+}
+
+func newFakePolicySource(policies ...PermissionPolicy) *fakePolicySource {
+	source := &fakePolicySource{policies: map[string]PermissionPolicy{}}
+	for _, policy := range policies {
+		source.policies[policyKey(policy.Subject, policy.Kind)] = policy
+	}
+	return source
+}
+
+func (f *fakePolicySource) GetPermissionPolicy(_ context.Context, _ uuid.UUID, kind string, subject PolicySubject) (PermissionPolicy, bool, error) {
+	f.reads++
+	policy, ok := f.policies[policyKey(subject, kind)]
+	return policy, ok, nil
+}
+
+func testPolicy(tenant uuid.UUID, subject PolicySubject, defaultMode execpolicy.RuleMode, rules ...execpolicy.Rule) PermissionPolicy {
+	return PermissionPolicy{
+		ID: uuid.New(), TenantID: tenant, Kind: PolicyKindShellHostExec,
+		Subject: subject, Default: defaultMode, Rules: rules,
+	}
+}
+
+func TestValidatePermissionPolicyAcceptsShapes(t *testing.T) {
+	t.Parallel()
+	tenant := uuid.New()
+	valid := []PermissionPolicy{
+		testPolicy(tenant, PolicySubject{Kind: execpolicy.SubjectTenant, ID: tenant.String()}, execpolicy.ModeAllow),
+		testPolicy(tenant, PolicySubject{Kind: execpolicy.SubjectTenant, ID: tenant.String()}, execpolicy.ModeAllow,
+			execpolicy.Rule{Mode: execpolicy.ModeDeny, Name: "vite"},
+			execpolicy.Rule{Mode: execpolicy.ModeDeny, Pattern: "vite*"}),
+		testPolicy(tenant, PolicySubject{Kind: execpolicy.SubjectBot, ID: "bot-1"}, execpolicy.ModeDeny,
+			execpolicy.Rule{Mode: execpolicy.ModeAllow, Name: "node", Alias: "n"}),
+		testPolicy(tenant, PolicySubject{Kind: execpolicy.SubjectAccount, ID: uuid.NewString()}, execpolicy.ModeAllow,
+			execpolicy.Rule{Mode: execpolicy.ModeGuardian, Name: "node"}),
+		testPolicy(tenant, PolicySubject{Kind: execpolicy.SubjectSession, ID: uuid.NewString()}, execpolicy.ModeDeny,
+			execpolicy.Rule{Mode: execpolicy.ModeAllow, Name: "node"}),
+	}
+	for index, policy := range valid {
+		if _, err := ValidatePermissionPolicy(policy, PolicyValidationOptions{}); err != nil {
+			t.Fatalf("valid policy %d refused: %v", index, err)
+		}
+	}
+}
+
+func TestValidatePermissionPolicyRefusals(t *testing.T) {
+	t.Parallel()
+	tenant := uuid.New()
+	tenantSubject := PolicySubject{Kind: execpolicy.SubjectTenant, ID: tenant.String()}
+	botSubject := PolicySubject{Kind: execpolicy.SubjectBot, ID: "bot-1"}
+	cases := []struct {
+		name   string
+		policy PermissionPolicy
+		opts   PolicyValidationOptions
+		substr string
+	}{
+		{
+			"unknown kind",
+			testPolicy(tenant, tenantSubject, execpolicy.ModeAllow), PolicyValidationOptions{},
+			"policy kind",
+		},
+		{
+			"unknown subject kind",
+			testPolicy(tenant, PolicySubject{Kind: "global", ID: "x"}, execpolicy.ModeAllow), PolicyValidationOptions{},
+			"subject kind",
+		},
+		{
+			"missing subject id",
+			testPolicy(tenant, PolicySubject{Kind: execpolicy.SubjectBot}, execpolicy.ModeAllow), PolicyValidationOptions{},
+			"needs an id",
+		},
+		{
+			"non-uuid account subject",
+			testPolicy(tenant, PolicySubject{Kind: execpolicy.SubjectAccount, ID: "not-a-uuid"}, execpolicy.ModeAllow), PolicyValidationOptions{},
+			"not a uuid",
+		},
+		{
+			"missing tenant",
+			testPolicy(uuid.Nil, tenantSubject, execpolicy.ModeAllow), PolicyValidationOptions{},
+			"needs a tenant",
+		},
+		{
+			"alias on deny refused",
+			testPolicy(tenant, botSubject, execpolicy.ModeAllow, execpolicy.Rule{Mode: execpolicy.ModeDeny, Name: "node", Alias: "n"}),
+			PolicyValidationOptions{}, "cannot alias",
+		},
+		{
+			"alias on guardian refused",
+			testPolicy(tenant, botSubject, execpolicy.ModeAllow, execpolicy.Rule{Mode: execpolicy.ModeGuardian, Name: "node", Alias: "n"}),
+			PolicyValidationOptions{}, "cannot alias",
+		},
+		{
+			"tenant-scope guardian refused",
+			testPolicy(tenant, tenantSubject, execpolicy.ModeAllow, execpolicy.Rule{Mode: execpolicy.ModeGuardian, Name: "node"}),
+			PolicyValidationOptions{}, "tenant-scope policy cannot declare a guardian rule",
+		},
+		{
+			"default-deny without a non-deny rule refused",
+			testPolicy(tenant, botSubject, execpolicy.ModeDeny, execpolicy.Rule{Mode: execpolicy.ModeDeny, Name: "node"}),
+			PolicyValidationOptions{}, "default-deny policy needs at least one allow or guardian rule",
+		},
+		{
+			"pattern with separator refused",
+			testPolicy(tenant, botSubject, execpolicy.ModeAllow, execpolicy.Rule{Mode: execpolicy.ModeDeny, Pattern: "bin/node"}),
+			PolicyValidationOptions{}, "path separator",
+		},
+		{
+			"executable without checker refused",
+			testPolicy(tenant, botSubject, execpolicy.ModeDeny, execpolicy.Rule{Mode: execpolicy.ModeAllow, Name: "node", Executable: "/host/node"}),
+			PolicyValidationOptions{}, "no executable containment checker",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			policy := tc.policy
+			policy.Kind = strings.TrimSpace(policy.Kind)
+			if tc.name == "unknown kind" {
+				policy.Kind = "shell.other"
+			}
+			_, err := ValidatePermissionPolicy(policy, tc.opts)
+			if err == nil {
+				t.Fatal("policy accepted, want refusal")
+			}
+			if !strings.Contains(err.Error(), tc.substr) {
+				t.Fatalf("err = %v, want substring %q", err, tc.substr)
+			}
+		})
+	}
+}
+
+func TestValidatePermissionPolicyNormalizesExecutable(t *testing.T) {
+	t.Parallel()
+	tenant := uuid.New()
+	policy := testPolicy(tenant, PolicySubject{Kind: execpolicy.SubjectBot, ID: "bot-1"}, execpolicy.ModeDeny,
+		execpolicy.Rule{Mode: execpolicy.ModeAllow, Name: "  node ", Executable: " /host/node "})
+	opts := PolicyValidationOptions{CheckExecutable: func(_ int, path string) (string, error) {
+		return "/canonical" + path, nil
+	}}
+	normalized, err := ValidatePermissionPolicy(policy, opts)
+	if err != nil {
+		t.Fatalf("validate: %v", err)
+	}
+	if normalized.Rules[0].Name != "node" || normalized.Rules[0].Executable != "/canonical/host/node" {
+		t.Fatalf("normalized rules = %+v", normalized.Rules)
+	}
+	if policy.Rules[0].Name != "  node " {
+		t.Fatal("caller's rules were mutated")
+	}
+}
+
+func TestLoadEffectivePoliciesOrderAndAbsence(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	tenant, account, session := uuid.New(), uuid.New(), uuid.New()
+	chain := PolicyChain{TenantID: tenant, AccountID: account, BotID: "bot-1", SessionID: session}
+	got := chain.Subjects()
+	wantKinds := []string{execpolicy.SubjectSession, execpolicy.SubjectBot, execpolicy.SubjectAccount, execpolicy.SubjectTenant}
+	if len(got) != len(wantKinds) {
+		t.Fatalf("subjects = %v", got)
+	}
+	for index, kind := range wantKinds {
+		if got[index].Kind != kind {
+			t.Fatalf("subject %d = %q, want %q", index, got[index].Kind, kind)
+		}
+	}
+
+	// No rows: empty chain, evaluation is the deployment all-open default, and
+	// no reads error.
+	empty := newFakePolicySource()
+	effective, err := LoadEffectivePolicies(ctx, empty, chain, PolicyKindShellHostExec)
+	if err != nil {
+		t.Fatalf("empty chain: %v", err)
+	}
+	if len(effective.Policies) != 0 {
+		t.Fatalf("empty chain policies = %v", effective.Policies)
+	}
+	if evaluation := effective.Evaluate("node"); evaluation.Mode != execpolicy.ModeAllow || evaluation.PolicyIndex != -1 {
+		t.Fatalf("empty chain evaluation = %+v, want all-open default", evaluation)
+	}
+
+	// Scopes are read in session→bot→account→tenant order and only present rows
+	// are kept in that order.
+	tenantPolicy := testPolicy(tenant, PolicySubject{Kind: execpolicy.SubjectTenant, ID: tenant.String()}, execpolicy.ModeAllow,
+		execpolicy.Rule{Mode: execpolicy.ModeDeny, Name: "vite"})
+	sessionPolicy := testPolicy(tenant, PolicySubject{Kind: execpolicy.SubjectSession, ID: session.String()}, execpolicy.ModeAllow,
+		execpolicy.Rule{Mode: execpolicy.ModeAllow, Name: "node"})
+	source := newFakePolicySource(tenantPolicy, sessionPolicy)
+	effective, err = LoadEffectivePolicies(ctx, source, chain, PolicyKindShellHostExec)
+	if err != nil {
+		t.Fatalf("load: %v", err)
+	}
+	if len(effective.Policies) != 2 {
+		t.Fatalf("policies = %d, want 2", len(effective.Policies))
+	}
+	if effective.Policies[0].Subject.Kind != execpolicy.SubjectSession || effective.Policies[1].Subject.Kind != execpolicy.SubjectTenant {
+		t.Fatalf("order = %s,%s", effective.Policies[0].Subject.Kind, effective.Policies[1].Subject.Kind)
+	}
+	// Session whitelist allows node; tenant deny refuses vite.
+	if evaluation := effective.Evaluate("node"); evaluation.Mode != execpolicy.ModeAllow || evaluation.PolicyIndex != 0 {
+		t.Fatalf("node = %+v", evaluation)
+	}
+	if evaluation := effective.Evaluate("vite"); evaluation.Mode != execpolicy.ModeDeny || evaluation.PolicyIndex != 1 {
+		t.Fatalf("vite = %+v", evaluation)
+	}
+	if scope, ok := effective.DecidingScope(effective.Evaluate("vite")); !ok || scope.Kind != execpolicy.SubjectTenant {
+		t.Fatalf("deciding scope = %+v ok=%v", scope, ok)
+	}
+	if _, ok := effective.DecidingScope(effective.Evaluate("git")); ok {
+		t.Fatal("default fallback reported a deciding scope")
+	}
+}
+
+func TestLoadEffectivePoliciesStrictestWinsAcrossScopes(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	tenant, account, session := uuid.New(), uuid.New(), uuid.New()
+	chain := PolicyChain{TenantID: tenant, AccountID: account, BotID: "bot-1", SessionID: session}
+
+	// Bot allows node, account has a guardian on node, session has an open
+	// policy: guardian is stricter than allow so the guardian wins.
+	source := newFakePolicySource(
+		testPolicy(tenant, PolicySubject{Kind: execpolicy.SubjectBot, ID: "bot-1"}, execpolicy.ModeAllow,
+			execpolicy.Rule{Mode: execpolicy.ModeAllow, Name: "node"}),
+		testPolicy(tenant, PolicySubject{Kind: execpolicy.SubjectAccount, ID: account.String()}, execpolicy.ModeAllow,
+			execpolicy.Rule{Mode: execpolicy.ModeGuardian, Name: "node"}),
+		testPolicy(tenant, PolicySubject{Kind: execpolicy.SubjectSession, ID: session.String()}, execpolicy.ModeAllow),
+	)
+	effective, err := LoadEffectivePolicies(ctx, source, chain, PolicyKindShellHostExec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	evaluation := effective.Evaluate("node")
+	if evaluation.Mode != execpolicy.ModeGuardian || evaluation.PolicyIndex != 2 {
+		t.Fatalf("guardian vs allow = %+v", evaluation)
+	}
+	// Adding a deny at the session scope wins over the guardian.
+	source.policies[policyKey(PolicySubject{Kind: execpolicy.SubjectSession, ID: session.String()}, PolicyKindShellHostExec)] =
+		testPolicy(tenant, PolicySubject{Kind: execpolicy.SubjectSession, ID: session.String()}, execpolicy.ModeAllow,
+			execpolicy.Rule{Mode: execpolicy.ModeDeny, Name: "node"})
+	effective, err = LoadEffectivePolicies(ctx, source, chain, PolicyKindShellHostExec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if evaluation := effective.Evaluate("node"); evaluation.Mode != execpolicy.ModeDeny || evaluation.PolicyIndex != 0 {
+		t.Fatalf("deny vs guardian = %+v", evaluation)
+	}
+}
+
+func TestLoadEffectivePoliciesInheritanceAndLiveUpdate(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	tenant := uuid.New()
+	chain := PolicyChain{TenantID: tenant}
+	tenantSubject := PolicySubject{Kind: execpolicy.SubjectTenant, ID: tenant.String()}
+	source := newFakePolicySource(testPolicy(tenant, tenantSubject, execpolicy.ModeAllow,
+		execpolicy.Rule{Mode: execpolicy.ModeDeny, Name: "vite"}))
+	effective, err := LoadEffectivePolicies(ctx, source, chain, PolicyKindShellHostExec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if evaluation := effective.Evaluate("vite"); evaluation.Mode != execpolicy.ModeDeny {
+		t.Fatalf("inherited tenant deny = %+v", evaluation)
+	}
+	// Removing the tenant rule applies to the next read, with no stored child
+	// copy: the live row is the only state.
+	source.policies[policyKey(tenantSubject, PolicyKindShellHostExec)] =
+		testPolicy(tenant, tenantSubject, execpolicy.ModeAllow)
+	effective, err = LoadEffectivePolicies(ctx, source, chain, PolicyKindShellHostExec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if evaluation := effective.Evaluate("vite"); evaluation.Mode != execpolicy.ModeAllow {
+		t.Fatalf("after removal = %+v", evaluation)
+	}
+}
+
+func TestDescribeLooseningDetectsAndIgnoresNeutralWrites(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	tenant := uuid.New()
+	chain := PolicyChain{TenantID: tenant}
+	tenantSubject := PolicySubject{Kind: execpolicy.SubjectTenant, ID: tenant.String()}
+	resolvable := []string{"node", "git", "vite"}
+	denyDefault := testPolicy(tenant, tenantSubject, execpolicy.ModeDeny,
+		execpolicy.Rule{Mode: execpolicy.ModeAllow, Name: "node"},
+		execpolicy.Rule{Mode: execpolicy.ModeAllow, Name: "git"})
+	allOpen := testPolicy(tenant, tenantSubject, execpolicy.ModeAllow)
+
+	cases := []struct {
+		name      string
+		current   PermissionPolicy
+		candidate *PermissionPolicy
+		loosening bool
+		substr    string
+	}{
+		{
+			"default deny to allow widens every name",
+			denyDefault,
+			&allOpen,
+			true, "command vite moves from deny to allow",
+		},
+		{
+			"adding a deny is tightening",
+			allOpen,
+			func() *PermissionPolicy {
+				p := allOpen.Clone()
+				p.Rules = []execpolicy.Rule{{Mode: execpolicy.ModeDeny, Name: "vite"}}
+				return &p
+			}(),
+			false, "",
+		},
+		{
+			"same policy is neutral",
+			denyDefault,
+			func() *PermissionPolicy { p := denyDefault.Clone(); return &p }(),
+			false, "",
+		},
+		{
+			"removing a deny on a name is a loosening",
+			func() PermissionPolicy {
+				p := allOpen.Clone()
+				p.Rules = []execpolicy.Rule{{Mode: execpolicy.ModeDeny, Name: "vite"}}
+				return p
+			}(),
+			&allOpen,
+			true, "command vite moves from deny to allow",
+		},
+		{
+			"deny to guardian is a loosening",
+			func() PermissionPolicy {
+				p := allOpen.Clone()
+				p.Rules = []execpolicy.Rule{{Mode: execpolicy.ModeDeny, Name: "vite"}}
+				return p
+			}(),
+			func() *PermissionPolicy {
+				p := allOpen.Clone()
+				p.Rules = []execpolicy.Rule{{Mode: execpolicy.ModeGuardian, Name: "vite"}}
+				return &p
+			}(),
+			true, "command vite moves from deny to guardian",
+		},
+		{
+			"guardian to allow is a loosening",
+			func() PermissionPolicy {
+				p := allOpen.Clone()
+				p.Rules = []execpolicy.Rule{{Mode: execpolicy.ModeGuardian, Name: "node"}}
+				return p
+			}(),
+			&allOpen,
+			true, "command node moves from guardian to allow",
+		},
+		{
+			"deletion from all-open is neutral",
+			allOpen,
+			nil,
+			false, "",
+		},
+		{
+			"deletion of a deny row is a loosening",
+			func() PermissionPolicy {
+				p := allOpen.Clone()
+				p.Rules = []execpolicy.Rule{{Mode: execpolicy.ModeDeny, Name: "vite"}}
+				return p
+			}(),
+			nil,
+			true, "command vite moves from deny to allow",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			source := newFakePolicySource(tc.current)
+			reasons, err := DescribeLoosening(ctx, source, chain, PolicyKindShellHostExec, tenantSubject, tc.candidate, resolvable)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if tc.loosening {
+				if len(reasons) == 0 {
+					t.Fatal("loosening not detected")
+				}
+				found := false
+				for _, reason := range reasons {
+					if strings.Contains(reason, tc.substr) {
+						found = true
+					}
+				}
+				if !found {
+					t.Fatalf("reasons = %v, want substring %q", reasons, tc.substr)
+				}
+			} else if len(reasons) != 0 {
+				t.Fatalf("unexpected loosening: %v", reasons)
+			}
+		})
+	}
+}
+
+func TestDescribeLooseningScopedSubjectComparesEffectiveChain(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	tenant, session := uuid.New(), uuid.New()
+	chain := PolicyChain{TenantID: tenant, SessionID: session}
+	tenantSubject := PolicySubject{Kind: execpolicy.SubjectTenant, ID: tenant.String()}
+	sessionSubject := PolicySubject{Kind: execpolicy.SubjectSession, ID: session.String()}
+	// The tenant denies vite but allows node; the session row currently allows
+	// node only (default deny). Removing the session row widens node to the
+	// tenant default allow and vite to allow.
+	tenantPolicy := testPolicy(tenant, tenantSubject, execpolicy.ModeAllow,
+		execpolicy.Rule{Mode: execpolicy.ModeDeny, Name: "vite"})
+	sessionPolicy := testPolicy(tenant, sessionSubject, execpolicy.ModeDeny,
+		execpolicy.Rule{Mode: execpolicy.ModeAllow, Name: "node"})
+	source := newFakePolicySource(tenantPolicy, sessionPolicy)
+	reasons, err := DescribeLoosening(ctx, source, chain, PolicyKindShellHostExec, sessionSubject, nil, []string{"node", "git", "vite"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(reasons) == 0 {
+		t.Fatal("removing the narrowing session row was not detected as a loosening")
+	}
+	found := false
+	for _, reason := range reasons {
+		if strings.Contains(reason, "command git moves from deny to allow") {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("reasons = %v, want git deny->allow", reasons)
+	}
+	// vite stays denied by the tenant rule, so it must not be reported.
+	for _, reason := range reasons {
+		if strings.Contains(reason, "command vite") {
+			t.Fatalf("vite is still denied by the tenant rule: %v", reasons)
+		}
+	}
+}
+
+func TestDescribeLooseningRejectsNilSourceAndInvalidKind(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	chain := PolicyChain{TenantID: uuid.New()}
+	if _, err := LoadEffectivePolicies(ctx, nil, chain, PolicyKindShellHostExec); err == nil {
+		t.Fatal("nil source accepted")
+	}
+	source := newFakePolicySource()
+	if _, err := LoadEffectivePolicies(ctx, source, PolicyChain{}, PolicyKindShellHostExec); err == nil {
+		t.Fatal("chain without tenant accepted")
+	}
+	if _, err := LoadEffectivePolicies(ctx, source, chain, "other.kind"); err == nil {
+		t.Fatal("unknown policy kind accepted")
+	}
+	if _, err := ValidatePermissionPolicy(PermissionPolicy{}, PolicyValidationOptions{}); err == nil {
+		t.Fatal("empty policy accepted")
+	}
+	// A tenant-less policy wraps ErrInvalidGrant so the identity vocabulary can
+	// map it without parsing prose.
+	_, err := ValidatePermissionPolicy(PermissionPolicy{
+		Kind:    PolicyKindShellHostExec,
+		Subject: PolicySubject{Kind: execpolicy.SubjectTenant, ID: uuid.NewString()},
+		Default: execpolicy.ModeAllow,
+	}, PolicyValidationOptions{})
+	if !errors.Is(err, ErrInvalidGrant) {
+		t.Fatalf("tenant-less policy err = %v, want ErrInvalidGrant", err)
+	}
+}

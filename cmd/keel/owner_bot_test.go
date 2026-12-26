@@ -66,7 +66,8 @@ func TestEnsureOwnerBotProvisionsIndependentTenantAdmin(t *testing.T) {
 	}
 	if !containsString(harness.Context.Permissions, access.KeyBotCreate) ||
 		!containsString(harness.Context.Permissions, access.KeyTeamBotManage) ||
-		!containsString(harness.Context.Permissions, access.KeyPermissionManage) {
+		!containsString(harness.Context.Permissions, access.KeyPermissionManage) ||
+		!containsString(harness.Context.Permissions, access.KeyShellExecPolicy) {
 		t.Fatalf("permissions missing bot/team/permission management: %v", harness.Context.Permissions)
 	}
 
@@ -581,4 +582,17 @@ func containsAccount(members []store.PermissionGroupMemberRecord, want uuid.UUID
 		}
 	}
 	return false
+}
+
+// TestOwnerTenantPermissionsIncludesShellExecPolicy pins that the OwnerBot seed
+// picks up shell.exec.policy automatically (it enumerates every tenant-scope
+// registry key; keel-bash-host-exec #621). Pure test, no database needed.
+func TestOwnerTenantPermissionsIncludesShellExecPolicy(t *testing.T) {
+	permissions := ownerTenantPermissions()
+	if !containsString(permissions, access.KeyShellExecPolicy) {
+		t.Fatalf("ownerTenantPermissions missing %q", access.KeyShellExecPolicy)
+	}
+	if !containsString(permissions, access.KeyShellExec) {
+		t.Fatalf("ownerTenantPermissions missing %q", access.KeyShellExec)
+	}
 }

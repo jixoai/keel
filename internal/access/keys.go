@@ -127,12 +127,18 @@ const (
 	// Model tool actions. These are the runtime tool surface's own keys: the
 	// session is the resource, so a key alone never reaches another account's
 	// sandbox, task cards or approval queue. A4.2b1.
-	KeyShellExec     = "shell.exec"
-	KeyTaskRead      = "task.read"
-	KeyTaskWrite     = "task.write"
-	KeyApprovalRead  = "approval.read"
-	KeyApprovalWrite = "approval.write"
-	KeyDecisionAsk   = "decision.ask"
+	KeyShellExec = "shell.exec"
+	// KeyShellExecPolicy authorizes reading and writing executable policy
+	// documents (change keel-bash-host-exec, #621). It is separate from
+	// shell.exec: shell.exec gates whether bash may run at all, while this key
+	// governs host-executable policy documents and never authorizes a shell run.
+	// It is tenant-level (no resource relation), high risk.
+	KeyShellExecPolicy = "shell.exec.policy"
+	KeyTaskRead        = "task.read"
+	KeyTaskWrite       = "task.write"
+	KeyApprovalRead    = "approval.read"
+	KeyApprovalWrite   = "approval.write"
+	KeyDecisionAsk     = "decision.ask"
 	// KeyVisionGround is the visual grounding tool (change
 	// keel-cu-ownerbot-team, task 4.2a). It reads one screen frame and spends a
 	// configured vision provider credential, so it is a resource-scoped tool
@@ -406,6 +412,11 @@ var keyCatalog = []KeySpec{
 	// or approval queue the tool touches; the relation is what keeps one
 	// account's key from reaching another account's session data.
 	key(KeyShellExec, "Execute shell commands", RiskHigh, RelationEditor, resourceScopes...),
+	// Host executable policy documents (change keel-bash-host-exec, #621): read
+	// and write the typed shell.host_exec permission policy; distinct from
+	// shell.exec so a policy admin does not gain shell execution and a shell
+	// runner does not gain policy edits.
+	key(KeyShellExecPolicy, "Manage host execution policies", RiskHigh, RelationNone, tenantScopes...),
 	key(KeyTaskRead, "Read task cards", RiskNormal, RelationViewer, resourceScopes...),
 	key(KeyTaskWrite, "Write task cards", RiskNormal, RelationEditor, resourceScopes...),
 	key(KeyApprovalRead, "Ask a human for input", RiskNormal, RelationViewer, resourceScopes...),
