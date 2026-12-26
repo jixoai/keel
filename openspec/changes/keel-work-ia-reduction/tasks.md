@@ -4,7 +4,9 @@
 > (2026-12-19). `[x]` means shipped in this branch with its gate and evidence;
 > `[ ]` marks the one review gate and the archive step that are not claimed here.
 > Owner amendments: no 已归档 surface; expanded group footer = 详情 · 新会话 ·
-> 加载更多 (+5); a row click only expands/collapses.
+> 加载更多 (+5); a row click only expands/collapses. Owner 2026-12-26 (issue
+> #371): the first level is stable (opening a Bot never moves it) and is grouped
+> teams → Bots; slice 1a's ordering and data shape were revised below.
 
 ## 0. Freeze (this change)
 
@@ -27,22 +29,47 @@
 
 ## 1. Roster data and Work's Bots tab (slice 1a)
 
-- [x] 1.1 `work-navigation.ts`: add `rosterGroups(bots, sessions)` returning
-      every visible employee with its session rows; drop `botActivityAt` from the
-      ordering path (keep the helper only if another surface reads it — it does
-      not today). Zero-session employees MUST be included.
-- [x] 1.2 Ordering: selected employee first, then by `max(latest session
-      updated_at, bot.createdAt)` desc; archived employees are excluded from
-      the roster entirely (no count, no switch — Owner 2026-12-19).
-- [x] 1.3 `work-navigation.tsx` Bots tab: render roster rows (BotMark, name,
-      title, `N 条会话` or 「还没有会话」), an expandable second level reading the
-      same filtered `SessionSummary[]`; delete `bots-kind-filter` and
-      `bots-status-filter`; no `在任 | 已归档` switch.
-- [x] 1.4 Load `botAccess.ensureBots()` from the tab itself (not only from the
-      shell effect) so a deep link to `/` with a cold bot index does not render
-      an empty roster while the read is in flight.
-- [x] 1.5 Five states + the permission face for `bot.read`; `session.read`
-      gates only the second level.
+- [x] 1.1 `work-navigation.ts`: `rosterSections(bots, sessions, teams, opts)`
+      returns the unteamed/flat section plus team sections; every visible
+      employee with its session rows, zero-session employees included; the
+      activity helper (`botActivityAt`) and activity ordering are gone.
+      Evidence: `web/src/data/work-navigation.test.ts` roster tests;
+      `web/src/data/work-navigation.ts`.
+- [x] 1.2 Ordering (Owner 2026-12-26, supersedes the old rule): unteamed
+      section first, then teams by name (`localeCompare`, `teamBotId` tie),
+      Bots by name inside a section, Sessions `updated_at` desc. Selection,
+      expansion and every activity timestamp MUST NOT affect the first level.
+      Evidence: `web/src/data/work-navigation.test.ts` "opening a Bot or a
+      Session reply never reorders the first level"; TUI
+      `web/src/screens/work-navigation.test.tsx` "roster is unteamed → team →
+      Bots…".
+- [x] 1.2a Team level (Owner 2026-12-26): first level = unteamed section +
+      teams; second = that team's roster Bots; third = that Bot's Sessions.
+      Data from `botAccess.teams()` (`TeamBotView.roster[].botId`).
+      Evidence: data tests; `/` fixture (`?fixture=1`) at 1280/390.
+- [x] 1.2b Multi-team rule + archived teams + permission fallback: a Bot in
+      several teams is listed once under the first team by name; archived teams
+      do not group (their only Bots count as unteamed); missing or failed
+      `team_bot.read` renders one flat list with the reason and no invented
+      team names. Evidence: data tests "several teams", "without
+      team_bot.read", "archived team".
+- [x] 1.3 `work-navigation.tsx` Bots tab: render section headers
+      (`work-team-<teamId>`, `work-roster-unassigned`, `work-roster-flat`) +
+      roster rows (BotMark, name, title, `N 条会话` or 「还没有会话」) + the
+      expandable session group reading the same filtered `SessionSummary[]`;
+      keep the row ContextMenu; no `bots-kind-filter` / `bots-status-filter`
+      and no `在任 | 已归档` switch. Evidence: TUI roster test; screenshots
+      `openspec/changes/keel-work-ia-reduction/evidence/slice-1a/`.
+- [x] 1.4 Load `botAccess.ensureBots()` **and** `botAccess.ensureTeams()` from
+      the tab itself (not only from the shell effect) so a deep link to `/`
+      with a cold index does not render an empty/mislabeled roster while the
+      read is in flight. Evidence: `work-navigation.tsx` mount effect; roster
+      TUI scenario.
+- [x] 1.5 Five states + permission faces: `bot.read` gates the roster,
+      `session.read` gates only the sessions level, missing `team_bot.read` /
+      team read failure degrades to the flat list with its reason. Evidence:
+      `web/src/screens/books/bots-teams.tui.test.tsx` 员工五态; roster TUI
+      scenario; `evidence/slice-1a/manifest.md`.
 
 ## 2. Draft conversation (slice 1b)
 

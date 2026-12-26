@@ -6,7 +6,7 @@ import { store } from "./store";
 import type { IdentityApi } from "./identity-api";
 import { can } from "./permissions";
 import type { CreateProjectInput, PinSnapshot, ProjectDetail, ProjectLogoDraft, WorkApi, WorkProject } from "./work-contract";
-import type { BotView } from "./identity";
+import type { BotView, TeamBotView } from "./identity";
 
 
 export type WorkMode = "bots" | "projects" | "sessions";
@@ -40,43 +40,73 @@ export function visibleSharedSessions(rows: SessionSummary[]): SessionSummary[] 
   return rows.filter((row) => row.sharedWithMe === true);
 }
 
-export function botActivityAt(rows: SessionSummary[]): Map<string, string> {
-  const activity = new Map<string, string>();
-  for (const row of rows) {
-    if (row.sharedWithMe === true || !row.bot?.id) continue;
-    const at = row.lastUserMessageAt ?? "";
-    if (at.localeCompare(activity.get(row.bot.id) ?? "") > 0) activity.set(row.bot.id, at);
-  }
-  return activity;
-}
-
-/** One employee row in Work's first level: the Bot (the identity fact) plus
- * the Sessions that belong to it.
+/** One employee row inside a first-level section: the Bot (the identity fact)
+ * plus the Sessions that belong to it.
  *
  * The roster comes from the Bot index, never from `SessionSummary[].bot`: a
- * zero-session employee is still an employee. Ordering uses the later of the
- * employee's newest Session `updated_at` and the Bot's `created_at`; the
- * reader's selected employee is pinned first so the group under the cursor
- * cannot jump when another Bot answers.
+ * zero-session employee is still an employee.
  */
 export interface RosterGroup {
   bot: BotView;
   sessions: SessionSummary[];
-  /** max(newest Session updated_at, Bot createdAt) */
-  activityAt: string;
+}
+
+/** One first-level section of Work's roster: the unteamed employees, one team
+ * and its roster, or the flat fallback when `team_bot.read` is unavailable.
+ *
+ * Ordering is deterministic and view-independent (Owner 2026-12-26): the
+ * unteamed/flat section comes first, then teams by name; inside a section Bots
+ * are by name. Selection and expansion are view state, so opening a Bot or a
+ * Session MUST NOT reorder anything; Sessions keep `updated_at` desc.
+ */
+export interface RosterSection {
+  kind: "unassigned" | "team" | "flat";
+  /** Stable section id: `unassigned` / `flat` / the TeamBot id. */
+  id: string;
+  team: TeamBotView | null;
+  groups: RosterGroup[];
+}
+
+export interface RosterOptions {
+  query?: string;
+  /** False (missing `team_bot.read`, a failed team read or no team transport)
+   * renders one flat section. A team name is never invented. */
+  teamsReadable?: boolean;
+  titleOf?: (bot: BotView) => string;
 }
 
 const sessionTime = (row: SessionSummary): string => row.updatedAt ?? row.lastMessageAt ?? "";
+/** Locale-aware but deterministic for a fixed locale: the roster's two name
+ * sorts (team, then Bot) use the same rule everywhere. Id tie-breaks keep a
+ * duplicate name from depending on input order. */
+const byName = (a: { name: string; id: string }, b: { name: string; id: string }): number =>
+  a.name.localeCompare(b.name, "zh-CN") || a.id.localeCompare(b.id);
+const teamKey = (team: TeamBotView): string => team.teamBotId;
 
-export function rosterGroups(
+/** Group the Bot index into unteamed → teams → Bots → Sessions.
+ *
+ * A Bot may sit in several teams. The deterministic rule is **the first team
+ * by name** (id tie-break): one employee appears once, under one team, whatever
+ * order the server returned. Archived teams do not group; a Bot whose only
+ * teams are archived counts as unteamed. Archived employees never enter the
+ * roster (Owner 2026-12-19).
+ */
+export function rosterSections(
   bots: BotView[],
   sessions: SessionSummary[],
-  selectedBotId: string | null = null,
-  query = "",
-  titleOf: (bot: BotView) => string = () => "",
-): RosterGroup[] {
-  const needle = query.trim().toLowerCase();
-  const groups: RosterGroup[] = [];
+  teams: TeamBotView[] = [],
+  options: RosterOptions = {},
+): RosterSection[] {
+  const needle = (options.query ?? "").trim().toLowerCase();
+  const teamsReadable = options.teamsReadable !== false;
+  const activeTeams = teamsReadable ? teams.filter((team) => team.archived !== true) : [];
+  const teamOf = new Map<string, TeamBotView>();
+  for (const team of [...activeTeams].sort((a, b) => byName({ name: a.name, id: teamKey(a) }, { name: b.name, id: teamKey(b) }))) {
+    for (const seat of team.roster) {
+      if (!teamOf.has(seat.botId)) teamOf.set(seat.botId, team);
+    }
+  }
+  const grouped = new Map<string, RosterGroup[]>();
   for (const bot of bots) {
     // Owner decision (2026-12-19): archived employees do not enter the roster
     // at all — no toggle, no count, no row.
@@ -85,24 +115,37 @@ export function rosterGroups(
       .filter((row) => row.bot?.id === bot.botId && row.sharedWithMe !== true)
       .sort((a, b) => sessionTime(b).localeCompare(sessionTime(a)));
     if (needle) {
-      const haystack = `${bot.name} ${rows[0]?.bot?.title ?? ""} ${titleOf(bot)} ${bot.profileId ?? ""}`.toLowerCase();
+      const haystack = `${bot.name} ${rows[0]?.bot?.title ?? ""} ${options.titleOf?.(bot) ?? ""} ${bot.profileId ?? ""}`.toLowerCase();
       if (!haystack.includes(needle)) continue;
     }
-    const activityAt = [rows[0] ? sessionTime(rows[0]) : "", bot.createdAt ?? ""]
-      .sort((a, b) => b.localeCompare(a))[0] ?? "";
-    groups.push({ bot, sessions: rows, activityAt });
+    const team = teamsReadable ? teamOf.get(bot.botId) : undefined;
+    const key = teamsReadable ? (team ? teamKey(team) : "unassigned") : "flat";
+    const bucket = grouped.get(key) ?? [];
+    bucket.push({ bot, sessions: rows });
+    grouped.set(key, bucket);
   }
-  return groups.sort((a, b) => {
-    if (selectedBotId) {
-      if (a.bot.botId === selectedBotId) return -1;
-      if (b.bot.botId === selectedBotId) return 1;
-    }
-    const byActivity = b.activityAt.localeCompare(a.activityAt);
-    if (byActivity !== 0) return byActivity;
-    const byCreated = (b.bot.createdAt ?? "").localeCompare(a.bot.createdAt ?? "");
-    if (byCreated !== 0) return byCreated;
-    return a.bot.botId.localeCompare(b.bot.botId);
-  });
+  const sortGroups = (groups: RosterGroup[]): RosterGroup[] =>
+    groups.sort((a, b) => byName({ name: a.bot.name, id: a.bot.botId }, { name: b.bot.name, id: b.bot.botId }));
+  const sections: RosterSection[] = [];
+  // The unteamed/flat section is always first: an employee without a team is
+  // still a first-level row, never nested under an invented team.
+  for (const key of ["flat", "unassigned"] as const) {
+    const groups = grouped.get(key);
+    if (groups) sections.push({ kind: key, id: key, team: null, groups: sortGroups(groups) });
+  }
+  sections.push(
+    ...activeTeams
+      .map((team) => ({ team, groups: grouped.get(teamKey(team)) ?? [] }))
+      .filter((entry) => entry.groups.length > 0)
+      .sort((a, b) => byName({ name: a.team.name, id: teamKey(a.team) }, { name: b.team.name, id: teamKey(b.team) }))
+      .map((entry): RosterSection => ({
+        kind: "team",
+        id: teamKey(entry.team),
+        team: entry.team,
+        groups: sortGroups(entry.groups),
+      })),
+  );
+  return sections;
 }
 
 export function projectLatestSession(rows: SessionSummary[]): Map<string, SessionSummary> {

@@ -3,8 +3,8 @@ import type { SessionSummary } from "./contract";
 import { KeelApiError } from "./http";
 import { resetPermissions, setEffectivePermissions } from "./permissions";
 import { store } from "./store";
-import { workNavigation, botActivityAt, projectLatestSession, rosterGroups, sessionsNewestFirst, visibleSharedSessions, visibleWorkSessions } from "./work-navigation";
-import type { BotView } from "./identity";
+import { workNavigation, projectLatestSession, rosterSections, sessionsNewestFirst, visibleSharedSessions, visibleWorkSessions } from "./work-navigation";
+import type { BotView, TeamBotView } from "./identity";
 import type { PinSnapshot, ProjectDetail, WorkApi, WorkProject } from "./work-contract";
 
 const project: WorkProject = {
@@ -61,7 +61,6 @@ test("work navigation: three views share one session set and keep shared rows in
   expect(sessionsNewestFirst(rows).map((row) => row.sessionId)).toEqual(["shared", "mine"]);
   expect(visibleWorkSessions(rows).map((row) => row.sessionId)).toEqual(["mine"]);
   expect(visibleSharedSessions(rows).map((row) => row.sessionId)).toEqual(["shared"]);
-  expect(botActivityAt(rows).get("bot-a")).toBe("2026-12-01T00:00:00Z");
 });
 
 test("work navigation: project preview chooses newest created session, not recently updated session", () => {
@@ -204,43 +203,91 @@ test("work navigation: a same-account scope refresh keeps the draft; only a sess
   expect(workNavigation.projectName()).toBe("");
 });
 
-test("work roster: every active employee, including zero sessions; archived excluded", () => {
-  const bots: BotView[] = [
-    { ...botView("bot-a"), createdAt: "2026-12-01T00:00:00Z" },
-    { ...botView("bot-zero"), createdAt: "2026-12-02T00:00:00Z" },
-    { ...botView("bot-archived"), archived: true, createdAt: "2026-12-03T00:00:00Z" },
-  ];
-  const groups = rosterGroups(bots, [
-    { sessionId: "s-a", updatedAt: "2026-12-01T10:00:00Z", bot: { id: "bot-a", name: "A", title: "" } },
-  ]);
-  expect(groups.map((group) => group.bot.botId)).toEqual(["bot-zero", "bot-a"]);
-  expect(groups.find((group) => group.bot.botId === "bot-a")?.sessions.map((row) => row.sessionId)).toEqual(["s-a"]);
-  expect(groups.find((group) => group.bot.botId === "bot-zero")?.sessions).toEqual([]);
+const teamView = (teamBotId: string, name: string, botIds: string[], archived = false): TeamBotView => ({
+  teamBotId,
+  name,
+  mission: "",
+  roster: botIds.map((botId) => ({ botId, role: "member" })),
+  revision: 1,
+  hash: `hash-${teamBotId}`,
+  archived,
 });
 
-test("work roster: ordering is max(latest session, createdAt) and ignores last_user_message_at", () => {
+test("work roster: unteamed section first, then teams by name; Bots by name; archived employee and team excluded", () => {
   const bots: BotView[] = [
-    { ...botView("bot-old-session"), createdAt: "2026-11-01T00:00:00Z" },
-    { ...botView("bot-new-created"), createdAt: "2026-12-05T00:00:00Z" },
+    botView("bot-b"),
+    botView("bot-a"),
+    botView("bot-owner"),
+    botView("bot-zeta"),
+    { ...botView("bot-archived"), archived: true },
   ];
-  const groups = rosterGroups(bots, [
-    // The bot answered recently but the owner's last message is old: the row
-    // must not move on the reply.
-    { sessionId: "s-old", updatedAt: "2026-12-04T00:00:00Z", lastUserMessageAt: "2026-12-01T00:00:00Z", bot: { id: "bot-old-session", name: "A", title: "" } },
-  ]);
-  expect(groups.map((group) => group.bot.botId)).toEqual(["bot-new-created", "bot-old-session"]);
+  const teams: TeamBotView[] = [
+    teamView("team-beta", "Beta", ["bot-b"]),
+    teamView("team-alpha", "Alpha", ["bot-a"]),
+    // The only team of bot-zeta is archived: it counts as unteamed.
+    teamView("team-archived", "Archived", ["bot-zeta"], true),
+  ];
+  const sections = rosterSections(bots, [], teams);
+  expect(sections.map((section) => section.id)).toEqual(["unassigned", "team-alpha", "team-beta"]);
+  expect(sections[0].kind).toBe("unassigned");
+  expect(sections[0].groups.map((group) => group.bot.botId)).toEqual(["bot-owner", "bot-zeta"]);
+  expect(sections[1].groups.map((group) => group.bot.botId)).toEqual(["bot-a"]);
+  expect(sections[2].groups.map((group) => group.bot.botId)).toEqual(["bot-b"]);
+  expect(sections.flatMap((section) => section.groups.map((group) => group.bot.botId))).not.toContain("bot-archived");
 });
 
-test("work roster: the selected employee is pinned first", () => {
-  const bots: BotView[] = [
-    { ...botView("bot-a"), createdAt: "2026-12-05T00:00:00Z" },
-    { ...botView("bot-b"), createdAt: "2026-12-01T00:00:00Z" },
+test("work roster: opening a Bot or a Session reply never reorders the first level (stable order)", () => {
+  const bots: BotView[] = [botView("bot-a"), botView("bot-b")];
+  const teams: TeamBotView[] = [teamView("team-one", "Alpha", ["bot-a", "bot-b"])];
+  const before = rosterSections(bots, [
+    { sessionId: "s-b", updatedAt: "2026-12-01T00:00:00Z", bot: { id: "bot-b", name: "bot-b", title: "" } },
+  ], teams);
+  // The reader opens bot-b and it answers: its activity time moves, and the
+  // selected/expanded id is deliberately NOT an input any more.
+  const after = rosterSections(bots, [
+    { sessionId: "s-b", updatedAt: "2026-12-31T00:00:00Z", bot: { id: "bot-b", name: "bot-b", title: "" } },
+    { sessionId: "s-a", updatedAt: "2026-12-30T00:00:00Z", bot: { id: "bot-a", name: "bot-a", title: "" } },
+  ], teams);
+  expect(after[0].groups.map((group) => group.bot.botId)).toEqual(before[0].groups.map((group) => group.bot.botId));
+  expect(after[0].groups.map((group) => group.bot.botId)).toEqual(["bot-a", "bot-b"]);
+  // Only the Session list inside the group follows updated_at.
+  expect(after[0].groups.find((group) => group.bot.botId === "bot-b")?.sessions.map((row) => row.sessionId)).toEqual(["s-b"]);
+});
+
+test("work roster: a Bot in several teams is listed once, under the first team by name", () => {
+  const bots: BotView[] = [botView("bot-a"), botView("bot-shared")];
+  const teams: TeamBotView[] = [
+    teamView("team-beta", "Beta", ["bot-shared"]),
+    teamView("team-alpha", "Alpha", ["bot-a", "bot-shared"]),
   ];
-  expect(rosterGroups(bots, [], null).map((group) => group.bot.botId)).toEqual(["bot-a", "bot-b"]);
-  expect(rosterGroups(bots, [], "bot-b").map((group) => group.bot.botId)).toEqual(["bot-b", "bot-a"]);
+  const sections = rosterSections(bots, [], teams);
+  // The shared Bot appears once, under Alpha (the first name); Beta has no
+  // remaining member, so it renders no empty section.
+  expect(sections.map((section) => section.id)).toEqual(["team-alpha"]);
+  expect(sections[0].groups.map((group) => group.bot.botId)).toEqual(["bot-a", "bot-shared"]);
+});
+
+test("work roster: without team_bot.read the roster is one flat list and invents no team names", () => {
+  const bots: BotView[] = [botView("bot-b"), botView("bot-a")];
+  const teams: TeamBotView[] = [teamView("team-alpha", "Alpha", ["bot-a", "bot-b"])];
+  const sections = rosterSections(bots, [], teams, { teamsReadable: false });
+  expect(sections.map((section) => section.kind)).toEqual(["flat"]);
+  expect(sections[0].team).toBe(null);
+  expect(sections[0].groups.map((group) => group.bot.botId)).toEqual(["bot-a", "bot-b"]);
+});
+
+test("work roster: zero-session employees are listed and Sessions stay newest first", () => {
+  const bots: BotView[] = [botView("bot-a"), botView("bot-zero")];
+  const sections = rosterSections(bots, [
+    { sessionId: "s-old", updatedAt: "2026-12-01T00:00:00Z", bot: { id: "bot-a", name: "bot-a", title: "" } },
+    { sessionId: "s-new", updatedAt: "2026-12-09T00:00:00Z", bot: { id: "bot-a", name: "bot-a", title: "" } },
+  ]);
+  expect(sections[0].groups.map((group) => group.bot.botId)).toEqual(["bot-a", "bot-zero"]);
+  expect(sections[0].groups[0].sessions.map((row) => row.sessionId)).toEqual(["s-new", "s-old"]);
+  expect(sections[0].groups[1].sessions).toEqual([]);
 });
 
 test("work roster: search matches the employee name, not the session title", () => {
   const bots: BotView[] = [botView("bot-a"), botView("bot-b")];
-  expect(rosterGroups(bots, [], null, "bot-b").map((group) => group.bot.botId)).toEqual(["bot-b"]);
+  expect(rosterSections(bots, [], [], { query: "bot-b" }).flatMap((section) => section.groups).map((group) => group.bot.botId)).toEqual(["bot-b"]);
 });

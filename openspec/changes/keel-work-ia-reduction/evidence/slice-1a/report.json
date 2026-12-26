@@ -1,0 +1,791 @@
+{
+  "capturedAt": "2026-12-26T14:50:36.349Z",
+  "checks": [
+    {
+      "id": "size:before-1280x900.png",
+      "label": "before-1280x900.png is 1280×900",
+      "ok": true,
+      "detail": {
+        "width": 1280,
+        "height": 900
+      }
+    },
+    {
+      "id": "rows:before:1280x900",
+      "label": "before 1280x900 lists every visible employee",
+      "ok": true,
+      "detail": [
+        {
+          "id": "ee6e29c9-1111-4111-8111-ee6e29c9ee6e",
+          "name": "客服一号",
+          "y": 200
+        },
+        {
+          "id": "184367c8-1111-4111-8111-184367c81843",
+          "name": "订单查询",
+          "y": 268
+        },
+        {
+          "id": "e769e876-1111-4111-8111-e769e876e769",
+          "name": "售后升级",
+          "y": 336
+        },
+        {
+          "id": "691a7bf8-1111-4111-8111-691a7bf8691a",
+          "name": "知识库",
+          "y": 404
+        },
+        {
+          "id": "f4920e3e-1111-4111-8111-f4920e3ef492",
+          "name": "退款专员",
+          "y": 472
+        },
+        {
+          "id": "da2c36be-1111-4111-8111-da2c36beda2c",
+          "name": "管家",
+          "y": 540
+        }
+      ]
+    },
+    {
+      "id": "flat:1280x900",
+      "label": "before renders no team section",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "size:before-1280x900-clicked.png",
+      "label": "before-1280x900-clicked.png is 1280×900",
+      "ok": true,
+      "detail": {
+        "width": 1280,
+        "height": 900
+      }
+    },
+    {
+      "id": "stay:1280x900",
+      "label": "before 1280x900 keeps the row count",
+      "ok": true,
+      "detail": {
+        "initial": 6,
+        "clicked": 6
+      }
+    },
+    {
+      "id": "defect:1280x900",
+      "label": "before: opening a Bot moves it first (the reported defect)",
+      "ok": true,
+      "detail": {
+        "opened": "管家",
+        "first": "管家"
+      }
+    },
+    {
+      "id": "no-page-errors:before:1280x900",
+      "label": "the fixture page raised no runtime error",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "id": "size:before-390x844.png",
+      "label": "before-390x844.png is 390×844",
+      "ok": true,
+      "detail": {
+        "width": 390,
+        "height": 844
+      }
+    },
+    {
+      "id": "rows:before:390x844",
+      "label": "before 390x844 lists every visible employee",
+      "ok": true,
+      "detail": [
+        {
+          "id": "184367c8-1111-4111-8111-184367c81843",
+          "name": "订单查询",
+          "y": 196
+        },
+        {
+          "id": "ee6e29c9-1111-4111-8111-ee6e29c9ee6e",
+          "name": "客服一号",
+          "y": 264
+        },
+        {
+          "id": "e769e876-1111-4111-8111-e769e876e769",
+          "name": "售后升级",
+          "y": 332
+        },
+        {
+          "id": "691a7bf8-1111-4111-8111-691a7bf8691a",
+          "name": "知识库",
+          "y": 400
+        },
+        {
+          "id": "f4920e3e-1111-4111-8111-f4920e3ef492",
+          "name": "退款专员",
+          "y": 468
+        },
+        {
+          "id": "da2c36be-1111-4111-8111-da2c36beda2c",
+          "name": "管家",
+          "y": 536
+        }
+      ]
+    },
+    {
+      "id": "flat:390x844",
+      "label": "before renders no team section",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "size:before-390x844-clicked.png",
+      "label": "before-390x844-clicked.png is 390×844",
+      "ok": true,
+      "detail": {
+        "width": 390,
+        "height": 844
+      }
+    },
+    {
+      "id": "stay:390x844",
+      "label": "before 390x844 keeps the row count",
+      "ok": true,
+      "detail": {
+        "initial": 6,
+        "clicked": 6
+      }
+    },
+    {
+      "id": "defect:390x844",
+      "label": "before: opening a Bot moves it first (the reported defect)",
+      "ok": true,
+      "detail": {
+        "opened": "管家",
+        "first": "管家"
+      }
+    },
+    {
+      "id": "no-page-errors:before:390x844",
+      "label": "the fixture page raised no runtime error",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "id": "size:after-1280x900.png",
+      "label": "after-1280x900.png is 1280×900",
+      "ok": true,
+      "detail": {
+        "width": 1280,
+        "height": 900
+      }
+    },
+    {
+      "id": "rows:after:1280x900",
+      "label": "after 1280x900 lists every visible employee",
+      "ok": true,
+      "detail": [
+        {
+          "id": "da2c36be-1111-4111-8111-da2c36beda2c",
+          "name": "管家",
+          "y": 226
+        },
+        {
+          "id": "184367c8-1111-4111-8111-184367c81843",
+          "name": "订单查询",
+          "y": 341
+        },
+        {
+          "id": "ee6e29c9-1111-4111-8111-ee6e29c9ee6e",
+          "name": "客服一号",
+          "y": 409
+        },
+        {
+          "id": "e769e876-1111-4111-8111-e769e876e769",
+          "name": "售后升级",
+          "y": 477
+        },
+        {
+          "id": "f4920e3e-1111-4111-8111-f4920e3ef492",
+          "name": "退款专员",
+          "y": 545
+        },
+        {
+          "id": "691a7bf8-1111-4111-8111-691a7bf8691a",
+          "name": "知识库",
+          "y": 613
+        }
+      ]
+    },
+    {
+      "id": "team:1280x900",
+      "label": "after renders a team section",
+      "ok": true,
+      "detail": {
+        "teams": 1
+      }
+    },
+    {
+      "id": "unteamed:1280x900",
+      "label": "after renders the unteamed section for 管家",
+      "ok": true,
+      "detail": [
+        {
+          "id": "da2c36be-1111-4111-8111-da2c36beda2c",
+          "name": "管家",
+          "y": 226
+        },
+        {
+          "id": "184367c8-1111-4111-8111-184367c81843",
+          "name": "订单查询",
+          "y": 341
+        },
+        {
+          "id": "ee6e29c9-1111-4111-8111-ee6e29c9ee6e",
+          "name": "客服一号",
+          "y": 409
+        },
+        {
+          "id": "e769e876-1111-4111-8111-e769e876e769",
+          "name": "售后升级",
+          "y": 477
+        },
+        {
+          "id": "f4920e3e-1111-4111-8111-f4920e3ef492",
+          "name": "退款专员",
+          "y": 545
+        },
+        {
+          "id": "691a7bf8-1111-4111-8111-691a7bf8691a",
+          "name": "知识库",
+          "y": 613
+        }
+      ]
+    },
+    {
+      "id": "team-members:1280x900",
+      "label": "客服一号 is listed under its team",
+      "ok": true,
+      "detail": {
+        "supportsInTeam": 1
+      }
+    },
+    {
+      "id": "size:after-1280x900-clicked.png",
+      "label": "after-1280x900-clicked.png is 1280×900",
+      "ok": true,
+      "detail": {
+        "width": 1280,
+        "height": 900
+      }
+    },
+    {
+      "id": "stay:1280x900",
+      "label": "after 1280x900 keeps the row count",
+      "ok": true,
+      "detail": {
+        "initial": 6,
+        "clicked": 6
+      }
+    },
+    {
+      "id": "stable:1280x900",
+      "label": "after: opening a Bot does not reorder the first level",
+      "ok": true,
+      "detail": {
+        "initial": [
+          "管家",
+          "订单查询",
+          "客服一号",
+          "售后升级",
+          "退款专员",
+          "知识库"
+        ],
+        "clicked": [
+          "管家",
+          "订单查询",
+          "客服一号",
+          "售后升级",
+          "退款专员",
+          "知识库"
+        ]
+      }
+    },
+    {
+      "id": "no-page-errors:after:1280x900",
+      "label": "the fixture page raised no runtime error",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "id": "size:after-390x844.png",
+      "label": "after-390x844.png is 390×844",
+      "ok": true,
+      "detail": {
+        "width": 390,
+        "height": 844
+      }
+    },
+    {
+      "id": "rows:after:390x844",
+      "label": "after 390x844 lists every visible employee",
+      "ok": true,
+      "detail": [
+        {
+          "id": "da2c36be-1111-4111-8111-da2c36beda2c",
+          "name": "管家",
+          "y": 222
+        },
+        {
+          "id": "184367c8-1111-4111-8111-184367c81843",
+          "name": "订单查询",
+          "y": 337
+        },
+        {
+          "id": "ee6e29c9-1111-4111-8111-ee6e29c9ee6e",
+          "name": "客服一号",
+          "y": 405
+        },
+        {
+          "id": "e769e876-1111-4111-8111-e769e876e769",
+          "name": "售后升级",
+          "y": 473
+        },
+        {
+          "id": "f4920e3e-1111-4111-8111-f4920e3ef492",
+          "name": "退款专员",
+          "y": 541
+        },
+        {
+          "id": "691a7bf8-1111-4111-8111-691a7bf8691a",
+          "name": "知识库",
+          "y": 609
+        }
+      ]
+    },
+    {
+      "id": "team:390x844",
+      "label": "after renders a team section",
+      "ok": true,
+      "detail": {
+        "teams": 1
+      }
+    },
+    {
+      "id": "unteamed:390x844",
+      "label": "after renders the unteamed section for 管家",
+      "ok": true,
+      "detail": [
+        {
+          "id": "da2c36be-1111-4111-8111-da2c36beda2c",
+          "name": "管家",
+          "y": 222
+        },
+        {
+          "id": "184367c8-1111-4111-8111-184367c81843",
+          "name": "订单查询",
+          "y": 337
+        },
+        {
+          "id": "ee6e29c9-1111-4111-8111-ee6e29c9ee6e",
+          "name": "客服一号",
+          "y": 405
+        },
+        {
+          "id": "e769e876-1111-4111-8111-e769e876e769",
+          "name": "售后升级",
+          "y": 473
+        },
+        {
+          "id": "f4920e3e-1111-4111-8111-f4920e3ef492",
+          "name": "退款专员",
+          "y": 541
+        },
+        {
+          "id": "691a7bf8-1111-4111-8111-691a7bf8691a",
+          "name": "知识库",
+          "y": 609
+        }
+      ]
+    },
+    {
+      "id": "team-members:390x844",
+      "label": "客服一号 is listed under its team",
+      "ok": true,
+      "detail": {
+        "supportsInTeam": 1
+      }
+    },
+    {
+      "id": "size:after-390x844-clicked.png",
+      "label": "after-390x844-clicked.png is 390×844",
+      "ok": true,
+      "detail": {
+        "width": 390,
+        "height": 844
+      }
+    },
+    {
+      "id": "stay:390x844",
+      "label": "after 390x844 keeps the row count",
+      "ok": true,
+      "detail": {
+        "initial": 6,
+        "clicked": 6
+      }
+    },
+    {
+      "id": "stable:390x844",
+      "label": "after: opening a Bot does not reorder the first level",
+      "ok": true,
+      "detail": {
+        "initial": [
+          "管家",
+          "订单查询",
+          "客服一号",
+          "售后升级",
+          "退款专员",
+          "知识库"
+        ],
+        "clicked": [
+          "管家",
+          "订单查询",
+          "客服一号",
+          "售后升级",
+          "退款专员",
+          "知识库"
+        ]
+      }
+    },
+    {
+      "id": "no-page-errors:after:390x844",
+      "label": "the fixture page raised no runtime error",
+      "ok": true,
+      "detail": []
+    }
+  ],
+  "shots": [
+    {
+      "name": "before-1280x900.png",
+      "label": "before 1280x900: Work > Bots, initial order",
+      "width": 1280,
+      "height": 900
+    },
+    {
+      "name": "before-1280x900-clicked.png",
+      "label": "before 1280x900: after opening 管家",
+      "width": 1280,
+      "height": 900
+    },
+    {
+      "name": "before-390x844.png",
+      "label": "before 390x844: Work > Bots, initial order",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "name": "before-390x844-clicked.png",
+      "label": "before 390x844: after opening 管家",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "name": "after-1280x900.png",
+      "label": "after 1280x900: Work > Bots, initial order",
+      "width": 1280,
+      "height": 900
+    },
+    {
+      "name": "after-1280x900-clicked.png",
+      "label": "after 1280x900: after opening 知识库",
+      "width": 1280,
+      "height": 900
+    },
+    {
+      "name": "after-390x844.png",
+      "label": "after 390x844: Work > Bots, initial order",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "name": "after-390x844-clicked.png",
+      "label": "after 390x844: after opening 知识库",
+      "width": 390,
+      "height": 844
+    }
+  ],
+  "viewport": {
+    "before": {
+      "1280x900": {
+        "initial": [
+          {
+            "id": "ee6e29c9-1111-4111-8111-ee6e29c9ee6e",
+            "name": "客服一号",
+            "y": 200
+          },
+          {
+            "id": "184367c8-1111-4111-8111-184367c81843",
+            "name": "订单查询",
+            "y": 268
+          },
+          {
+            "id": "e769e876-1111-4111-8111-e769e876e769",
+            "name": "售后升级",
+            "y": 336
+          },
+          {
+            "id": "691a7bf8-1111-4111-8111-691a7bf8691a",
+            "name": "知识库",
+            "y": 404
+          },
+          {
+            "id": "f4920e3e-1111-4111-8111-f4920e3ef492",
+            "name": "退款专员",
+            "y": 472
+          },
+          {
+            "id": "da2c36be-1111-4111-8111-da2c36beda2c",
+            "name": "管家",
+            "y": 540
+          }
+        ],
+        "clicked": [
+          {
+            "id": "da2c36be-1111-4111-8111-da2c36beda2c",
+            "name": "管家",
+            "y": 200
+          },
+          {
+            "id": "ee6e29c9-1111-4111-8111-ee6e29c9ee6e",
+            "name": "客服一号",
+            "y": 392
+          },
+          {
+            "id": "184367c8-1111-4111-8111-184367c81843",
+            "name": "订单查询",
+            "y": 460
+          },
+          {
+            "id": "e769e876-1111-4111-8111-e769e876e769",
+            "name": "售后升级",
+            "y": 528
+          },
+          {
+            "id": "691a7bf8-1111-4111-8111-691a7bf8691a",
+            "name": "知识库",
+            "y": 596
+          },
+          {
+            "id": "f4920e3e-1111-4111-8111-f4920e3ef492",
+            "name": "退款专员",
+            "y": 664
+          }
+        ],
+        "opened": "da2c36be-1111-4111-8111-da2c36beda2c"
+      },
+      "390x844": {
+        "initial": [
+          {
+            "id": "184367c8-1111-4111-8111-184367c81843",
+            "name": "订单查询",
+            "y": 196
+          },
+          {
+            "id": "ee6e29c9-1111-4111-8111-ee6e29c9ee6e",
+            "name": "客服一号",
+            "y": 264
+          },
+          {
+            "id": "e769e876-1111-4111-8111-e769e876e769",
+            "name": "售后升级",
+            "y": 332
+          },
+          {
+            "id": "691a7bf8-1111-4111-8111-691a7bf8691a",
+            "name": "知识库",
+            "y": 400
+          },
+          {
+            "id": "f4920e3e-1111-4111-8111-f4920e3ef492",
+            "name": "退款专员",
+            "y": 468
+          },
+          {
+            "id": "da2c36be-1111-4111-8111-da2c36beda2c",
+            "name": "管家",
+            "y": 536
+          }
+        ],
+        "clicked": [
+          {
+            "id": "da2c36be-1111-4111-8111-da2c36beda2c",
+            "name": "管家",
+            "y": 196
+          },
+          {
+            "id": "184367c8-1111-4111-8111-184367c81843",
+            "name": "订单查询",
+            "y": 391
+          },
+          {
+            "id": "ee6e29c9-1111-4111-8111-ee6e29c9ee6e",
+            "name": "客服一号",
+            "y": 459
+          },
+          {
+            "id": "e769e876-1111-4111-8111-e769e876e769",
+            "name": "售后升级",
+            "y": 527
+          },
+          {
+            "id": "691a7bf8-1111-4111-8111-691a7bf8691a",
+            "name": "知识库",
+            "y": 595
+          },
+          {
+            "id": "f4920e3e-1111-4111-8111-f4920e3ef492",
+            "name": "退款专员",
+            "y": 663
+          }
+        ],
+        "opened": "da2c36be-1111-4111-8111-da2c36beda2c"
+      }
+    },
+    "after": {
+      "1280x900": {
+        "initial": [
+          {
+            "id": "da2c36be-1111-4111-8111-da2c36beda2c",
+            "name": "管家",
+            "y": 226
+          },
+          {
+            "id": "184367c8-1111-4111-8111-184367c81843",
+            "name": "订单查询",
+            "y": 341
+          },
+          {
+            "id": "ee6e29c9-1111-4111-8111-ee6e29c9ee6e",
+            "name": "客服一号",
+            "y": 409
+          },
+          {
+            "id": "e769e876-1111-4111-8111-e769e876e769",
+            "name": "售后升级",
+            "y": 477
+          },
+          {
+            "id": "f4920e3e-1111-4111-8111-f4920e3ef492",
+            "name": "退款专员",
+            "y": 545
+          },
+          {
+            "id": "691a7bf8-1111-4111-8111-691a7bf8691a",
+            "name": "知识库",
+            "y": 613
+          }
+        ],
+        "clicked": [
+          {
+            "id": "da2c36be-1111-4111-8111-da2c36beda2c",
+            "name": "管家",
+            "y": 226
+          },
+          {
+            "id": "184367c8-1111-4111-8111-184367c81843",
+            "name": "订单查询",
+            "y": 341
+          },
+          {
+            "id": "ee6e29c9-1111-4111-8111-ee6e29c9ee6e",
+            "name": "客服一号",
+            "y": 409
+          },
+          {
+            "id": "e769e876-1111-4111-8111-e769e876e769",
+            "name": "售后升级",
+            "y": 477
+          },
+          {
+            "id": "f4920e3e-1111-4111-8111-f4920e3ef492",
+            "name": "退款专员",
+            "y": 545
+          },
+          {
+            "id": "691a7bf8-1111-4111-8111-691a7bf8691a",
+            "name": "知识库",
+            "y": 613
+          }
+        ],
+        "opened": "691a7bf8-1111-4111-8111-691a7bf8691a"
+      },
+      "390x844": {
+        "initial": [
+          {
+            "id": "da2c36be-1111-4111-8111-da2c36beda2c",
+            "name": "管家",
+            "y": 222
+          },
+          {
+            "id": "184367c8-1111-4111-8111-184367c81843",
+            "name": "订单查询",
+            "y": 337
+          },
+          {
+            "id": "ee6e29c9-1111-4111-8111-ee6e29c9ee6e",
+            "name": "客服一号",
+            "y": 405
+          },
+          {
+            "id": "e769e876-1111-4111-8111-e769e876e769",
+            "name": "售后升级",
+            "y": 473
+          },
+          {
+            "id": "f4920e3e-1111-4111-8111-f4920e3ef492",
+            "name": "退款专员",
+            "y": 541
+          },
+          {
+            "id": "691a7bf8-1111-4111-8111-691a7bf8691a",
+            "name": "知识库",
+            "y": 609
+          }
+        ],
+        "clicked": [
+          {
+            "id": "da2c36be-1111-4111-8111-da2c36beda2c",
+            "name": "管家",
+            "y": 222
+          },
+          {
+            "id": "184367c8-1111-4111-8111-184367c81843",
+            "name": "订单查询",
+            "y": 337
+          },
+          {
+            "id": "ee6e29c9-1111-4111-8111-ee6e29c9ee6e",
+            "name": "客服一号",
+            "y": 405
+          },
+          {
+            "id": "e769e876-1111-4111-8111-e769e876e769",
+            "name": "售后升级",
+            "y": 473
+          },
+          {
+            "id": "f4920e3e-1111-4111-8111-f4920e3ef492",
+            "name": "退款专员",
+            "y": 541
+          },
+          {
+            "id": "691a7bf8-1111-4111-8111-691a7bf8691a",
+            "name": "知识库",
+            "y": 609
+          }
+        ],
+        "opened": "691a7bf8-1111-4111-8111-691a7bf8691a"
+      }
+    }
+  }
+}
