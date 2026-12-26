@@ -1130,3 +1130,45 @@ in this change. Historical entries (B0/planning snapshots on `sg-v1.8.1`/
   OpenSpec current-pin text; compatibility inventory `design.md` §9.9.9. No
   component migrated; no new evidence dir (theme unchanged). Not merged;
   independent review follows.
+
+- [x] X.20 `sg-v2.9.6` patch dependency bump (separate PR
+  `chore/sg-v2.9.6-bump`, 2026-12-26, on `origin/main` `e1c4fca0f`): pinned the
+  released tag `sg-v2.9.6` (annotated tag object
+  `d5a15211bf53770213d3db1657e0e077fccca416`, `git cat-file -t` = tag; tagger
+  `Gaubee <GaubeeBangeel@Gmail.com> 1798242281 +0800` = 2026-12-26T07:44:41+08:00
+  / 2026-12-25T23:44:41Z; tag message `sg-v2.9.6 — consumer lint edges
+  (lint/docs-only)` → commit
+  `b5a73e6fc50ffe1eb0e98e1304d676f85c01cf45`; GitHub release `sg-v2.9.6 —
+  consumer lint edges` published 2026-12-25T23:45:29Z with 3 assets:
+  `nsh-solid-glass-macos-arm64.zip` 20203923 sha256
+  `f5fbbd73ce502b56ae97e3eaa1c2d359582413a1ae7205cea92bf6aabf8adf72`,
+  `nsh-solid-glass-web.zip` 18514304 sha256
+  `6e9f253a09db07438a971578adb177c8d54ef70b80b08b6002a314ef238eb257`,
+  `SHA256SUMS.txt` 188 sha256
+  `0eca7370e8062cac3de5b3602aa5c0d66fbdf1d07758a12b97b53693f9b99eab`) from
+  `sg-v2.9.5` (`0fcff310…`), landing 1 upstream tag. Upstream delta 4 commits
+  (`feff6ea` docs openspec change `2026-12-26-fix-sg-consumer-lint-edges`;
+  `e68fd00` + `31c490f` lint-script hardening; `b5a73e6` version pins/counts/
+  migration notes) / 20 files (+393/−67); `src/sg` diff only
+  `src/sg/version.ts` (`SG_VERSION` `"2.9.5"` → `"2.9.6"`, +2/−2);
+  `scripts/lint-solid-glass.mjs` +200/−14 (`standard-select` hardening:
+  type-only imports/re-exports skipped; namespace imports/uses flagged;
+  named/aliased/multiline + wildcard re-exports flagged; ignore comment still
+  opts out the file; manual-review boundary documented; self-tests 7 → 28
+  checks); `nsh.json` version `2.9.5` → `2.9.6`; docs `AGENTS.md`,
+  `INTEGRATION.md`, README ×12, upstream OpenSpec archived
+  `2026-12-26-fix-sg-consumer-lint-edges`; theme diff empty; tests stay 644 in
+  70 files; nsh runtime 0.11.0 unchanged; contract gate 492 self-checks;
+  contrast gate 85; no new barrel export (`src/sg/index.ts`/`controls.tsx`/
+  `views` untouched); no public API prop/theme/motion/runtime change. Theme
+  sha unchanged (`e288bd5b…` at Keel); `floatingCanvas` sources unchanged; both
+  `nsh.lock` files, `web/nsh.json`/`web/kit/nsh.json`, app version and
+  `docs/releases/*` untouched. No product call-site migration; hardened lint
+  re-run clean on the Keel tree (`--self-test` 28 checks; `--root
+  web/src/ui/kit` 78 files; `--root web` 443 files); `bots-teams.tui.test.tsx`
+  needs no change (v2.9.4 radio semantics already adapted in #649). Version
+  refs -> `sg-v2.9.6`: NOTICE, PRODUCT-DESIGN, README, smoke `SG_VERSION=2.9.6`
+  + `sgVersion=2.9.6`, `scripts/kit-disposition.mjs` pin wording, kit comment
+  current-pin wording, OpenSpec current-pin text; compatibility inventory
+  `design.md` §9.9.10. No component migrated; no new evidence dir (theme
+  unchanged). Not merged; independent review follows.

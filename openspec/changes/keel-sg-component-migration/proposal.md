@@ -4,19 +4,26 @@ Refs: #528, #485, #519. Planning only; no product code, no sg pin change, no
 issue edit, no upstream issue/PR.
 
 > **Current status (2026-12-26; B0/B1/B2/B3/B4 landed, and the separate
-> `chore/sg-v2.9.5-bump` PR now pins `sg-v2.9.5`):** the pinned
-> `third_party/nsh-solid-glass` is **`sg-v2.9.5`** (`47d201a3…` →
-> `0fcff310…`, 2 upstream tags after `sg-v2.9.3`, nsh 0.11.0 unchanged,
-> theme sha unchanged: `sg-v2.9.4` Segmented radio semantics (behaviour-only
-> inside `Segmented`: `nsh/base` `RadioGroup`/`Radio`, no look/API change) and
+> `chore/sg-v2.9.6-bump` PR now pins `sg-v2.9.6`):** the pinned
+> `third_party/nsh-solid-glass` is **`sg-v2.9.6`** (`d5a15211…` →
+> `b5a73e6f…`, 1 upstream tag after `sg-v2.9.5`, nsh 0.11.0 unchanged, theme
+> sha unchanged: `sg-v2.9.6` consumer lint edges (lint/docs-only —
+> `scripts/lint-solid-glass.mjs` `standard-select` hardening: type-only
+> imports/re-exports skipped, namespace imports/uses and raw/named/aliased/
+> multiline/wildcard re-exports flagged, ignore comment still opts out, self-
+> tests 7 → 28, plus docs); version metadata 2.9.5→2.9.6, only
+> `src/sg/version.ts` moves, no new barrel export, no breaking API; §9.9.10).
+> No component migrated in the bump and no product call-site change;
+> disposition partition unchanged (consumed=46/migrating=1/retained=0/
+> waiting=0). The prior current state was the separate `chore/sg-v2.9.5-bump`
+> PR pinning **`sg-v2.9.5`** (`47d201a3…` → `0fcff310…`, 2 upstream tags after
+> `sg-v2.9.3`: `sg-v2.9.4` Segmented radio semantics (behaviour-only inside
+> `Segmented`: `nsh/base` `RadioGroup`/`Radio`, no look/API change) and
 > `sg-v2.9.5` recorded sg-v1.7.0 P3 test gaps closed (test/contract/docs-only
 > + SpotlightCard inner light derived `-light` testID); no new barrel export,
-> no breaking API; §9.9.9). No component migrated in the bump; Keel adapts
-> only its Segmented test assertions to the radio role/`checked` vocabulary;
-> disposition partition unchanged (consumed=46/migrating=1/retained=0/
-> waiting=0) — the 5 retained modules were migrated in the separate
-> `keel-sg-retained-migration` PR (#611). The prior current state was the
-> separate `chore/sg-v2.9.3-bump` PR pinning **`sg-v2.9.3`** (`25e6ec98…` →
+> no breaking API; §9.9.9), where Keel adapted only its Segmented test
+> assertions to the radio role/`checked` vocabulary. Before that, the separate
+> `chore/sg-v2.9.3-bump` PR pinning **`sg-v2.9.3`** (`25e6ec98…` →
 > `4ae05404…`, 2 upstream patch tags after `sg-v2.9.1`, `sg-v2.9.2` field/OTP
 > cell contrast gate (script/docs-only, version metadata 2.9.1→2.9.2) and
 > `sg-v2.9.3` Submenu keyboard verification (test/docs-only, 644 tests / 70

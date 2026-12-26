@@ -5,17 +5,27 @@
 > `sg-v2.2.0` minor bump + the `sg-v2.3.0` minor bump + the `sg-v2.4.0` minor
 > bump + the `sg-v2.4.1` patch bump + the `sg-v2.4.2` patch bump + the
 > `sg-v2.9.1` pin bump + the `sg-v2.9.3` patch bump + the `sg-v2.9.5` patch
-> bump):** the `chore/sg-v2.9.5-bump` PR pins **`sg-v2.9.5`** (`47d201a3…` →
-> `0fcff310…`, published 2026-12-25T21:09:10Z; 2 upstream tags after
-> `sg-v2.9.3`: `sg-v2.9.4` Segmented radio semantics (behaviour-only inside
-> `Segmented`: `nsh/base` `RadioGroup`/`Radio`, no look/API change) and
-> `sg-v2.9.5` recorded sg-v1.7.0 P3 test gaps closed (test/contract/docs-only
-> + SpotlightCard inner light derived `-light` testID); nsh 0.11.0 unchanged,
-> theme sha unchanged, no new barrel export, no breaking API; §9.9.9). No
-> component migrated in the bump; Keel adapts only its Segmented test
-> assertions to the radio role/`checked` vocabulary; disposition partition
-> unchanged (consumed=46/migrating=1/retained=0/waiting=0). The prior current
-> state below is the separate `chore/sg-v2.9.3-bump` PR, which pins
+> bump + the `sg-v2.9.6` patch bump):** the `chore/sg-v2.9.6-bump` PR pins
+> **`sg-v2.9.6`** (`d5a15211…` → `b5a73e6f…`, published 2026-12-25T23:45:29Z;
+> 1 upstream tag after `sg-v2.9.5`: `sg-v2.9.6` consumer lint edges,
+> lint/docs-only — `scripts/lint-solid-glass.mjs` `standard-select` hardening
+> (type-only imports/re-exports skipped; namespace imports/uses, named/aliased/
+> multiline and wildcard re-exports flagged; ignore comment still opts out the
+> file; self-tests 7 → 28) plus docs; no new barrel export, no `src/sg` source
+> change beyond `src/sg/version.ts` (`SG_VERSION` `"2.9.5"` → `"2.9.6"`);
+> nsh 0.11.0 unchanged, theme sha unchanged, no breaking API; §9.9.10). No
+> component migrated in the bump and no product call-site change; disposition
+> partition unchanged (consumed=46/migrating=1/retained=0/waiting=0). The
+> prior current state below is the separate `chore/sg-v2.9.5-bump` PR, which
+> pins **`sg-v2.9.5`** (`47d201a3…` → `0fcff310…`, published
+> 2026-12-25T21:09:10Z; 2 upstream tags after `sg-v2.9.3`: `sg-v2.9.4`
+> Segmented radio semantics (behaviour-only inside `Segmented`: `nsh/base`
+> `RadioGroup`/`Radio`, no look/API change) and `sg-v2.9.5` recorded sg-v1.7.0
+> P3 test gaps closed (test/contract/docs-only + SpotlightCard inner light
+> derived `-light` testID); nsh 0.11.0 unchanged, theme sha unchanged, no new
+> barrel export, no breaking API; §9.9.9). No component migrated in that bump;
+> Keel adapted only its Segmented test assertions to the radio role/`checked`
+> vocabulary. Before that, the separate `chore/sg-v2.9.3-bump` PR, which pins
 > **`sg-v2.9.3`** (`25e6ec98…` → `4ae05404…`,
 > published 2026-12-25T16:56:17Z; 2 upstream patch tags after `sg-v2.9.1`:
 > `sg-v2.9.2` field/OTP cell contrast gate (script/docs-only) and `sg-v2.9.3`
@@ -386,8 +396,8 @@ adapter; **BW** = business layout wrapper; mapping shows Keel legacy API →
 and updates `kit-manifest`/`preview-manifest`/registry/pages coverage/tests.
 
 **Pin/dependency note (current):** the mapping rows below were written against
-`sg-v1.7.0`; **the pinned surface is `sg-v2.9.5`** (§9.9/§9.9.1/§9.9.2/§9.9.3/§9.9.4/§9.9.5/§9.9.6/§9.9.7/§9.9.8/§9.9.9; includes
-v1.7.1/v1.7.2/v1.8.0/v1.8.1/v1.9.0/v1.10.0/v1.10.1/v1.11.0/v1.11.1/v2.0.0/v2.1.0/v2.1.1/v2.2.0/v2.3.0/v2.4.0/v2.4.1/v2.4.2/v2.4.3/v2.5.0/v2.6.0/v2.7.0/v2.8.0/v2.9.0/v2.9.1/v2.9.2/v2.9.3/v2.9.4/v2.9.5): `Tabs`/`CardTitle`/`CardDescription`
+`sg-v1.7.0`; **the pinned surface is `sg-v2.9.6`** (§9.9/§9.9.1/§9.9.2/§9.9.3/§9.9.4/§9.9.5/§9.9.6/§9.9.7/§9.9.8/§9.9.9/§9.9.10; includes
+v1.7.1/v1.7.2/v1.8.0/v1.8.1/v1.9.0/v1.10.0/v1.10.1/v1.11.0/v1.11.1/v2.0.0/v2.1.0/v2.1.1/v2.2.0/v2.3.0/v2.4.0/v2.4.1/v2.4.2/v2.4.3/v2.5.0/v2.6.0/v2.7.0/v2.8.0/v2.9.0/v2.9.1/v2.9.2/v2.9.3/v2.9.4/v2.9.5/v2.9.6): `Tabs`/`CardTitle`/`CardDescription`
 `testID`s, Badge `info`, the `NativeShell` collapseSidebar label + v1.7.2
 left-nav scroll/brand-search/sidebarBlur changes, and the v1.8.0 Batch 1
 families (`Toolbar*`/`MenuBar`/`MenuButton`/`Submenu`, `DataTable`/`Tree`,
@@ -908,7 +918,7 @@ Shared/hot files and protocol:
   `toolbar` is already published (originally in upstream PR #81), so no
   duplicate family proposal is allowed; only a priority/folding/overflow
   extension may be proposed if the released family lacks it. `nav-stack` left
-  the retained list with the `sg-v1.10.1` pin (current pin: `sg-v2.9.5`)
+  the retained list with the `sg-v1.10.1` pin (current pin: `sg-v2.9.6`)
   (`NavStack`/`NavPage`/`createNavStack` exported; `PageHeader` shipped in
   `sg-v2.2.0`, not yet adopted) — register in
   `s3-b0-retained-upstream-register.md`.
@@ -920,7 +930,7 @@ Shared/hot files and protocol:
 
 ### 9.1 Recommended upstream contribution list
 
-**Current coverage status (pinned `sg-v2.9.5`, also latest released at verification; the 2 tags after `sg-v2.9.3` are `sg-v2.9.4` — Segmented radio semantics, behaviour-only inside `Segmented` — and `sg-v2.9.5` — recorded sg-v1.7.0 P3 test gaps closed, test/contract/docs-only + SpotlightCard `-light` derived testID; version metadata 2.9.3→2.9.5, no public API prop, theme, motion or runtime change; the 2 patch tags after `sg-v2.9.1` remain `sg-v2.9.2` — field/OTP contrast gate script/docs only — and `sg-v2.9.3` — Submenu keyboard verification test/docs-only):**
+**Current coverage status (pinned `sg-v2.9.6`, also latest released at verification; the tag after `sg-v2.9.5` is `sg-v2.9.6` — consumer lint edges, lint/docs-only: `scripts/lint-solid-glass.mjs` `standard-select` hardening + docs; version metadata 2.9.5→2.9.6, no new barrel export, no `src/sg` source change beyond `src/sg/version.ts`, no public API prop, theme, motion or runtime change; before that `sg-v2.9.4` — Segmented radio semantics, behaviour-only inside `Segmented` — and `sg-v2.9.5` — recorded sg-v1.7.0 P3 test gaps closed, test/contract/docs-only + SpotlightCard `-light` derived testID; version metadata 2.9.3→2.9.5; before that the 2 patch tags after `sg-v2.9.1`: `sg-v2.9.2` — field/OTP contrast gate script/docs only — and `sg-v2.9.3` — Submenu keyboard verification test/docs-only):**
 `sg-v1.8.0` released `Toolbar`/`DataTable`/`Scrollbar`/`Drawer` (so
 `toolbar` is consumable, no duplicate); `sg-v1.10.0`/`sg-v1.10.1` added
 `NavStack`/`NavPage`/`createNavStack` (so `nav-stack` left the retained list
@@ -2415,6 +2425,79 @@ is the base `[●]`/`[ ]` (`sg-v2.9.4`) and the `Tabs` spring indicator is
 replaced by a per-segment checked pane — behaviour/look difference inside the
 upstream component, not a Keel style change; no new evidence dir (no
 screenshot diff claimed). Not merged; independent review follows.
+
+### 9.9.10 `sg-v2.9.6` patch bump — compatibility/visual-risk inventory (executed by `chore/sg-v2.9.6-bump`)
+
+**Pin:** `third_party/nsh-solid-glass` gitlink
+`0fcff310c90db93b8420e6db174c2292f6986ba4` (`sg-v2.9.5`, annotated tag
+`47d201a36183d0ac37b178142b083fb4fb42fef4`) →
+**`b5a73e6fc50ffe1eb0e98e1304d676f85c01cf45`** (`sg-v2.9.6`, annotated tag
+object `d5a15211bf53770213d3db1657e0e077fccca416` — `git cat-file -t` = `tag`,
+tagger `Gaubee <GaubeeBangeel@Gmail.com> 1798242281 +0800`
+(= 2026-12-26T07:44:41+08:00 / 2026-12-25T23:44:41Z); tag message
+`sg-v2.9.6 — consumer lint edges (lint/docs-only)`; peeled commit
+`b5a73e6fc50ffe1eb0e98e1304d676f85c01cf45`). One tag lands:
+
+- `sg-v2.9.6` (published 2026-12-25T23:45:29Z; GitHub release `sg-v2.9.6 —
+  consumer lint edges`): 3 assets — `nsh-solid-glass-macos-arm64.zip` 20203923 B
+  sha256 `f5fbbd73ce502b56ae97e3eaa1c2d359582413a1ae7205cea92bf6aabf8adf72`,
+  `nsh-solid-glass-web.zip` 18514304 B sha256
+  `6e9f253a09db07438a971578adb177c8d54ef70b80b08b6002a314ef238eb257`,
+  `SHA256SUMS.txt` 188 B sha256
+  `0eca7370e8062cac3de5b3602aa5c0d66fbdf1d07758a12b97b53693f9b99eab`.
+  `gh release list --repo jixoai/nsh-solid-glass --limit 3` confirms `sg-v2.9.6`
+  is the latest release (nothing newer).
+
+**Upstream delta `sg-v2.9.5..sg-v2.9.6`:** 4 commits (`feff6ea` docs openspec
+change `2026-12-26-fix-sg-consumer-lint-edges`; `e68fd00` + `31c490f`
+lint-script hardening; `b5a73e6` version pins/counts/migration notes),
+**20 files changed (+393/−67)** (verified `git diff --numstat`). `src/sg` diff:
+ONLY `src/sg/version.ts` (+2/−2, `SG_VERSION` `"2.9.5"` → `"2.9.6"`); no
+barrel export change (`git diff --stat sg-v2.9.5..sg-v2.9.6 -- src/sg/index.ts
+src/sg/controls.tsx src/sg/views` empty). `scripts/lint-solid-glass.mjs`
+(+200/−14): consumer lint `standard-select` hardened — type-only imports and
+re-exports skipped (`import type { Select } from "nsh/base"`,
+`import { type Select, Button }`, `export type { Select }`,
+`export { type Select }`); namespace imports/uses flagged (`import * as NS
+from "nsh/base"` + `NS.Select`/`NS.Combobox`, optional chaining, `$`-leading
+namespaces, comments stripped, string/template literals blanked, reported at
+the usage line); named/aliased/multiline re-exports and wildcard `export *`/
+`export * as` from `nsh/base` flagged; ignore comment still opts out the file;
+remaining manual-review boundary documented (namespace alias `const S = Base;
+S.Select`, destructuring, `export { Base }`/`export default Base`, computed
+`Base["Select"]`, `Base!.Select`, `require`/dynamic `import()`); self-tests
+7 → 28 checks. `nsh.json` version `2.9.5` → `2.9.6`. Docs: `AGENTS.md`,
+`INTEGRATION.md`, README ×12, upstream OpenSpec archived
+`2026-12-26-fix-sg-consumer-lint-edges`. Theme diff empty; tests stay 644 in
+70 files; nsh runtime 0.11.0 unchanged; contract gate 492 self-checks;
+contrast gate 85.
+
+**New barrel exports vs `sg-v2.9.5`: NONE.** `src/sg` source change is only
+`src/sg/version.ts` (`SG_VERSION` `"2.9.5"` → `"2.9.6"`); no public API prop,
+theme, motion or runtime change.
+
+**Keel impact / call-site facts:** no product call site changes. The hardened
+consumer lint run on the Keel tree at this pin (`scripts/lint-solid-glass.mjs
+--self-test` → **28 checks passed**; `--root web/src/ui/kit` → `clean — 78
+consumer files`; `--root web` → `clean — 443 consumer files`) reports no new
+`standard-select` violations; the existing whole-file ignore comments in
+`web/src/ui/kit/components/combobox.tsx`, `web/src/ui/kit/components/select.tsx`
+and `web/src/open-intelligent/ui/menus.tsx` still opt those files out. No
+`.selected`/lint issue: `web/src/screens/books/bots-teams.tui.test.tsx` needs
+no change (v2.9.4 radio semantics already adapted in #649). Keel theme sha
+unchanged (`e288bd5b7f0791ba383a093cfd7ca942afe77e2c92dcb47f7aaa9524a76d8378`).
+Keel `web/nsh.json`, `web/kit/nsh.json`, both `nsh.lock` files, CI/release and
+app version untouched. `docs/releases/*` untouched.
+
+**Version refs updated to `sg-v2.9.6`:** `NOTICE` (tag `sg-v2.9.6`, commit
+`b5a73e6fc50ffe1eb0e98e1304d676f85c01cf45`), `design/PRODUCT-DESIGN.md`,
+`web/README.md`, `web/src/ui/solid-glass.smoke.test.tsx` (`SG_VERSION=2.9.6` +
+`sgVersion=2.9.6`; existing assertions kept, no new barrel assertion needed
+since the delta adds no export), `scripts/kit-disposition.mjs` pin wording,
+kit comment current-pin wording, OpenSpec current-pin text. **Visual risk:**
+theme identical and no product visual source changed; lint/docs-only upstream
+delta; no new evidence dir (no screenshot diff claimed). Not merged;
+independent review follows.
 
 ## 10. Explicit non-goals and residuals
 

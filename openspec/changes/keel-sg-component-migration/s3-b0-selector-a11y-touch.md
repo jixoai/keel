@@ -3,13 +3,20 @@
 Applies to every migrated kit component and its tests/harnesses. The B0
 snapshot below was verified against the then-pinned `sg-v1.8.1` (`312ad02`)
 its `src/sg/**` and its TUI a11y tree (no paint added). The current pin is
-**`sg-v2.9.5`** (`0fcff310…`, 2 tags on `sg-v2.9.3`: `sg-v2.9.4` Segmented
-radio semantics — behaviour-only inside `Segmented`: root `role="radiogroup"`,
-each segment `role="radio"` with `checked`, keyboard Left/Right/Space only, no
-Home/End — and `sg-v2.9.5` recorded sg-v1.7.0 P3 test gaps closed
-(test/contract/docs-only + SpotlightCard `-light` derived testID); no new
-barrel export, no public API prop; theme sha unchanged; runtime nsh 0.11.0
-unchanged; prior pin `sg-v2.9.3` `4ae05404…`, patch stack on `sg-v2.9.1`:
+**`sg-v2.9.6`** (`b5a73e6f…`, annotated tag `d5a15211…`, 1 tag on `sg-v2.9.5`:
+`sg-v2.9.6` consumer lint edges — lint/docs-only: consumer lint
+`standard-select` hardened (type-only imports/re-exports skipped; namespace
+imports/uses and raw/named/aliased/multiline/wildcard re-exports flagged;
+ignore comment still opts out; self-tests 7 → 28) + docs; only
+`src/sg/version.ts` moves, no new barrel export, no public API prop; theme sha
+unchanged; runtime nsh 0.11.0 unchanged); prior pin `sg-v2.9.5` (`0fcff310…`,
+2 tags on `sg-v2.9.3`: `sg-v2.9.4` Segmented radio semantics — behaviour-only
+inside `Segmented`: root `role="radiogroup"`, each segment `role="radio"`
+with `checked`, keyboard Left/Right/Space only, no Home/End — and
+`sg-v2.9.5` recorded sg-v1.7.0 P3 test gaps closed (test/contract/docs-only +
+SpotlightCard `-light` derived testID); no new barrel export, no public API
+prop; theme sha unchanged; runtime nsh 0.11.0 unchanged); prior pin
+`sg-v2.9.3` `4ae05404…`, patch stack on `sg-v2.9.1`:
 `sg-v2.9.2` field/OTP cell contrast gate (script/docs-only) and `sg-v2.9.3`
 Submenu keyboard verification (test/docs-only)); prior pin `sg-v2.9.1`
 `0f81a895…`, additive patch on `sg-v2.9.0`: `ConfirmDialog`/`AlertDialog`
@@ -88,7 +95,7 @@ Keel in the bump (their selector contracts belong to the migration PR).
 6. **TUI + web parity:** a batch updates its TUI/web tests to the sg contract
    in the same PR; gallery/preview entries use sg's API.
 
-## 2. sg-v1.8.1 selector surface observed by B0 (snapshot; current pin is sg-v2.9.5; Segmented's row changed at sg-v2.9.4)
+## 2. sg-v1.8.1 selector surface observed by B0 (snapshot; current pin is sg-v2.9.6; Segmented's row changed at sg-v2.9.4)
 
 | Component | testID on sg? | role / accessible name | state exposed | Recommended test selector |
 |---|---|---|---|---|
