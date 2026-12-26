@@ -1227,3 +1227,70 @@ in this change. Historical entries (B0/planning snapshots on `sg-v1.8.1`/
   wording, kit comment current-pin wording, OpenSpec current-pin text;
   compatibility inventory `design.md` §9.9.11. No component migrated; no new
   evidence dir (theme unchanged). Not merged; independent review follows.
+
+- [x] X.22 `sg-v2.9.8` additive minor dependency bump (separate PR
+  `chore/sg-v2.9.8-bump`, 2026-12-26, on `origin/main` `17a818b73`): pinned the
+  released tag `sg-v2.9.8` (annotated tag object
+  `aef0aa87bce65882852e398ad85516243da0a82f`, `git cat-file -t` = tag; tagger
+  `Gaubee <GaubeeBangeel@Gmail.com> 1798288450 +0800` = 2026-12-26T12:34:10Z;
+  tag message `sg-v2.9.8 — lazy page/specimen loading, preload-on-intent and
+  Solid Glass boot spinner` → commit
+  `05583e6fe746e7c8d4e05b1b526366a4adfcae6b`; GitHub release `sg-v2.9.8 —
+  lazy page/specimen loading, preload-on-intent and Solid Glass boot spinner`
+  published 2026-12-26T12:36:20Z with 3 assets:
+  `nsh-solid-glass-macos-arm64.zip` 20229784 sha256
+  `5fb79677d8c8189898157c8f88608d4b0d758d75cd8affb61fba678f42e9614d`,
+  `nsh-solid-glass-web.zip` 19934108 sha256
+  `492d892f2a2a0fadbe16c7ece428783fd29dd3e4c23e83a73fdb53cdd0a14b08`,
+  `SHA256SUMS.txt` 188 sha256
+  `855c896edb95fc9084bb9b1c9f2ea4fca137097bf12e15f0862d60635abc00e9`) from
+  `sg-v2.9.7` (`94b693a3…`), landing 1 upstream tag. Upstream delta 5 commits
+  (`8e7d994` docs openspec `2026-12-26-feat-sg-lazy-page-loading`; `11af3b1`
+  feat lazy pages/specimens, preload-on-intent, Solid Glass boot spinner,
+  shell `onItemIntent`; `43d516e` follow-up; `75fcc01` P3 follow-ups;
+  `05583e6` release) / 52 files +3275/−279. Public surface additive, no new
+  barrel export (`src/sg/index.ts` diff empty): `src/sg/version.ts`
+  `SG_VERSION` `"2.9.7"` → `"2.9.8"` (only runtime-visible export change);
+  new optional props `onItemIntent?: (id: string) => void` on `AppShell`
+  (`layout.tsx` +7), `NativeShell` (+11), `UnifiedShell` (+6) — rail/sidebar
+  rows, NativeShell Windows strip and phone tabs fired on
+  `onMouseEnter`/`onFocusIn`; `Btn` (`ui.tsx` +10) forwards optional
+  `onMouseEnter`/`onFocusIn` and adds `testID`; `PreviewPanel`
+  (`preview/panel.tsx` +20/−1) `onEntryIntent?: (entryId: string) => void`
+  (rail row hover/focus, narrow component picker open, selection change).
+  Demo/preview: `src/pages/registry.tsx` (+283; old `registry.ts` −135) over
+  `src/lazy.tsx` (+276: `createLazyResource`, `lazyView`, `lazyComponent`,
+  `LazyLoading`); all 22 pages via literal `() => import(...)`; 17 preview
+  specimen groups lazy in `src/preview/registry.tsx` (+158/−40),
+  `specimens/shared` static; loading pane/error face + Retry; preload on
+  intent / `nav.go` / idle warm-up; `ComponentsPreviewPanel.tsx` (+2/−2);
+  `src/shell/{AppShell,NativeShellDemo,UnifiedShellDemo}.tsx` small passes;
+  locales `common.{en,zh-CN}.yml` +3 each, `preview.{en,zh-CN}.yml` +1 each.
+  Web package: main wasm 12.23 MB → 4.76 MB (12,230,872 → 4,764,337 B); app
+  JS 1.70 MB → 0.75 MB / 60 chunks (1,740,943 → 747,205 B); published site
+  boots with Solid Glass spinner (`scripts/web-boot.mjs` +520,
+  `scripts/publish-pages.sh` +8, `sg-boot.css` from theme tokens, dark-only
+  per appearance); browser-host packaging guard; new
+  `scripts/check-lazy-loading.mjs` (+961), `.github/workflows/ci.yml` +6.
+  Contract gate: `scripts/check-kit-contracts.mjs` +49/−5 → rule (t)
+  lazy-loading (45 negatives + 2 positives; 6 probes + 6 self-test cases) on
+  top of rule (s)'s 59 probes + 41 cases → 539 self-checks (512 → 533 → 539);
+  new upstream lazy gate 49 self-tests, `web-boot --self-test` 38.
+  `scripts/lint-solid-glass.mjs` diff empty; `theme/` diff empty; README ×12,
+  `AGENTS.md`, `INTEGRATION.md`; upstream OpenSpec archived
+  `2026-12-26-feat-sg-lazy-page-loading`; counts 685 tests / 75 files · 138
+  Preview entries / 278 components / 38 modules · contract gate 539
+  self-checks · contrast gate 85 self-tests; nsh runtime 0.11.0 unchanged;
+  additive minor, no breaking change, no public API prop removal. Keel has no
+  `PreviewPanel` call site and passes `onItemIntent`/`onEntryIntent` nowhere
+  (`git grep` 0 hits in `web/src`); no product call-site migration, no style
+  override, no product source change; Keel's own screens are not lazy-loaded
+  by this bump. Theme sha unchanged (`e288bd5b…` at Keel); both `nsh.lock`
+  files, `web/nsh.json`/`web/kit/nsh.json`, app version and `docs/releases/*`
+  untouched. Version refs -> `sg-v2.9.8`: NOTICE, PRODUCT-DESIGN, README,
+  smoke `SG_VERSION=2.9.8` + `sgVersion=2.9.8` + additive-minor note (no new
+  barrel export, so no new barrel assertion; optional props noted, not
+  asserted), `scripts/kit-disposition.mjs` pin wording, kit comment
+  current-pin wording, OpenSpec current-pin text; compatibility inventory
+  `design.md` §9.9.12. No component migrated; no new evidence dir (theme
+  unchanged). Not merged; independent review follows.

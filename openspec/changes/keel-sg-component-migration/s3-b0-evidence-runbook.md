@@ -6,16 +6,25 @@ single recipe; nothing below is hand-written per batch.
 
 ## 1. Baseline facts (record before any capture)
 
-- **Pinned sg:** `sg-v2.9.7` (`94b693a398e14bac0a4629041308f394147c25f4`,
-  annotated tag `ffff65da…`, published 2026-12-26T09:47:06Z; 1 upstream tag
-  after `sg-v2.9.6`: `sg-v2.9.7` public PreviewPanel over host-owned private
-  catalog — additive minor: new 38th public module `src/sg/preview/` exporting
-  `PreviewPanel` + catalog helpers/types (15 new value exports, 11 new type
-  exports), demo adaptation, contract gate rule (s) 533 self-checks; catalog
-  138 Preview entries / 278 components / 38 modules; 669 tests / 72 files; no
+- **Pinned sg:** `sg-v2.9.8` (`05583e6fe746e7c8d4e05b1b526366a4adfcae6b`,
+  annotated tag `aef0aa87…`, published 2026-12-26T12:36:20Z; 1 upstream tag
+  after `sg-v2.9.7`: `sg-v2.9.8` lazy page/specimen loading, preload-on-intent
+  and Solid Glass boot spinner — additive minor: new optional props
+  `onItemIntent` on `AppShell`/`NativeShell`/`UnifiedShell`, `onEntryIntent`
+  on `PreviewPanel`, `onMouseEnter`/`onFocusIn`/`testID` on `Btn`; demo lazy
+  page/specimen loading + web bundle split; Solid Glass web boot spinner;
+  contract gate rule (t) 539 self-checks; catalog 138 Preview entries / 278
+  components / 38 modules; 685 tests / 75 files; no new barrel export, no
   breaking change, theme sha unchanged, lint script unchanged, nsh 0.11.0
   unchanged), latest released upstream at verification (see
-  `s3-b0-retained-upstream-register.md`). Prior pins: `sg-v2.9.6`
+  `s3-b0-retained-upstream-register.md`). Prior pins: `sg-v2.9.7`
+  (`94b693a3…`, 1 upstream tag after `sg-v2.9.6`: public `PreviewPanel` over
+  host-owned private catalog — additive minor: new 38th public module
+  `src/sg/preview/` exporting `PreviewPanel` + catalog helpers/types (15 new
+  value exports, 11 new type exports), demo adaptation, contract gate rule (s)
+  533 self-checks; catalog 138 Preview entries / 278 components / 38 modules;
+  669 tests / 72 files; no breaking change, theme sha unchanged, lint script
+  unchanged, nsh 0.11.0 unchanged), `sg-v2.9.6`
   (`b5a73e6f…`, 1 upstream tag after `sg-v2.9.5`: consumer lint edges —
   lint/docs-only, `scripts/lint-solid-glass.mjs` `standard-select` hardening,
   self-tests 7 → 28, plus docs; only `src/sg/version.ts` moves, no new barrel
@@ -71,8 +80,10 @@ single recipe; nothing below is hand-written per batch.
   `sg-v2.9.1` pin bump (7 tags at once, from `sg-v2.4.2`), the `sg-v2.9.3`
   patch bump (2 tags at once, from `sg-v2.9.1`), the `sg-v2.9.5` patch bump
   (2 tags at once, from `sg-v2.9.3`), the `sg-v2.9.6` patch bump (1 tag,
-  lint/docs-only, from `sg-v2.9.5`) and the `sg-v2.9.7` additive minor bump
-  (1 tag, public `PreviewPanel`, from `sg-v2.9.6`) have no new evidence dir (theme unchanged,
+  lint/docs-only, from `sg-v2.9.5`), the `sg-v2.9.7` additive minor bump
+  (1 tag, public `PreviewPanel`, from `sg-v2.9.6`) and the `sg-v2.9.8`
+  additive minor bump (1 tag, lazy page/specimen loading, preload-on-intent
+  and Solid Glass boot spinner, from `sg-v2.9.7`) have no new evidence dir (theme unchanged,
   no product visual change; no component migrated in the bump; only Segmented
   test assertions follow the sg-v2.9.4 radio role/`checked` vocabulary).
 - **Shell baseline sequence (already executed):** S2-A merged `f41775ca` →

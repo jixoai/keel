@@ -3,7 +3,16 @@
 Applies to every migrated kit component and its tests/harnesses. The B0
 snapshot below was verified against the then-pinned `sg-v1.8.1` (`312ad02`)
 its `src/sg/**` and its TUI a11y tree (no paint added). The current pin is
-**`sg-v2.9.7`** (`94b693a3…`, annotated tag `ffff65da…`, 1 tag on `sg-v2.9.6`:
+**`sg-v2.9.8`** (`05583e6f…`, annotated tag `aef0aa87…`, 1 tag on `sg-v2.9.7`:
+lazy page/specimen loading, preload-on-intent and Solid Glass boot spinner —
+additive minor: new optional props `onItemIntent` on `AppShell`/`NativeShell`/
+`UnifiedShell`, `onEntryIntent` on `PreviewPanel`, `onMouseEnter`/`onFocusIn`/
+`testID` on `Btn`; demo lazy page/specimen loading + web bundle split; Solid
+Glass web boot spinner; contract gate rule (t) 539 self-checks; catalog 138
+Preview entries / 278 components / 38 modules; 685 tests / 75 files; no new
+barrel export, no breaking change, no public API prop removal, theme sha
+unchanged, lint script unchanged, runtime nsh 0.11.0 unchanged); prior pin
+`sg-v2.9.7` (`94b693a3…`, annotated tag `ffff65da…`, 1 tag on `sg-v2.9.6`:
 public `PreviewPanel` over a host-owned plain-string catalog — additive minor:
 new 38th public module `src/sg/preview/` exporting `PreviewPanel` + catalog
 helpers/types (15 new value exports, 11 new type exports), demo adaptation,
@@ -103,7 +112,7 @@ Keel in the bump (their selector contracts belong to the migration PR).
 6. **TUI + web parity:** a batch updates its TUI/web tests to the sg contract
    in the same PR; gallery/preview entries use sg's API.
 
-## 2. sg-v1.8.1 selector surface observed by B0 (snapshot; current pin is sg-v2.9.7; Segmented's row changed at sg-v2.9.4)
+## 2. sg-v1.8.1 selector surface observed by B0 (snapshot; current pin is sg-v2.9.8; Segmented's row changed at sg-v2.9.4)
 
 | Component | testID on sg? | role / accessible name | state exposed | Recommended test selector |
 |---|---|---|---|---|

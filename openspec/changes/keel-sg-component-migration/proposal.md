@@ -4,19 +4,30 @@ Refs: #528, #485, #519. Planning only; no product code, no sg pin change, no
 issue edit, no upstream issue/PR.
 
 > **Current status (2026-12-26; B0/B1/B2/B3/B4 landed, and the separate
-> `chore/sg-v2.9.7-bump` PR now pins `sg-v2.9.7`):** the pinned
-> `third_party/nsh-solid-glass` is **`sg-v2.9.7`** (`ffff65da…` →
+> `chore/sg-v2.9.8-bump` PR now pins `sg-v2.9.8`):** the pinned
+> `third_party/nsh-solid-glass` is **`sg-v2.9.8`** (`aef0aa87…` →
+> `05583e6f…`, 1 upstream tag after `sg-v2.9.7`, nsh 0.11.0 unchanged, theme
+> sha unchanged: `sg-v2.9.8` lazy page/specimen loading, preload-on-intent and
+> Solid Glass boot spinner (additive minor — new optional props `onItemIntent`
+> on `AppShell`/`NativeShell`/`UnifiedShell`, `onEntryIntent` on
+> `PreviewPanel`, `onMouseEnter`/`onFocusIn`/`testID` on `Btn`; demo lazy
+> page/specimen loading + web bundle split; Solid Glass web boot spinner;
+> contract gate rule (t) 539 self-checks; catalog 138 Preview entries / 278
+> components / 38 modules; 685 tests / 75 files; version metadata 2.9.7→2.9.8;
+> no new barrel export; no breaking API; §9.9.12). No
+> component migrated in the bump and no product call-site change; disposition
+> partition unchanged (consumed=46/migrating=1/retained=0/waiting=0) — the 5
+> retained modules were migrated in the separate
+> `keel-sg-retained-migration` PR (#611). The prior current state was the
+> separate `chore/sg-v2.9.7-bump` PR pinning **`sg-v2.9.7`** (`ffff65da…` →
 > `94b693a3…`, 1 upstream tag after `sg-v2.9.6`, nsh 0.11.0 unchanged, theme
 > sha unchanged: `sg-v2.9.7` public PreviewPanel over host-owned private
 > catalog (additive minor — new 38th public module `src/sg/preview/` exporting
 > `PreviewPanel` plus catalog helpers/types: 15 new value exports, 11 new
 > type exports, demo adaptation, contract gate rule (s) 533 self-checks;
 > catalog 138 Preview entries / 278 components / 38 modules; 669 tests / 72
-> files; version metadata 2.9.6→2.9.7; no breaking API; §9.9.11). No
-> component migrated in the bump and no product call-site change; disposition
-> partition unchanged (consumed=46/migrating=1/retained=0/waiting=0) — the 5
-> retained modules were migrated in the separate
-> `keel-sg-retained-migration` PR (#611). The prior current state was the
+> files; version metadata 2.9.6→2.9.7; no breaking API; §9.9.11). The prior
+> current state was the
 > separate `chore/sg-v2.9.6-bump` PR pinning **`sg-v2.9.6`** (`d5a15211…` →
 > `b5a73e6f…`, 1 upstream tag after `sg-v2.9.5`, nsh 0.11.0 unchanged, theme
 > sha unchanged: `sg-v2.9.6` consumer lint edges (lint/docs-only —
