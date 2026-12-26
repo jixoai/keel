@@ -67,6 +67,11 @@ const (
 	// Session freeze metadata (change keel-session-freeze).
 	AuthEventSessionFrozen   = "session.frozen"
 	AuthEventSessionUnfrozen = "session.unfrozen"
+	// AuthEventPermissionPolicyWrite is one executable permission policy write
+	// (change keel-bash-host-exec, #621): detail carries action, subject,
+	// before/after revision and reason. The durable policy row is the truth; the
+	// audit row records who changed it and what moved.
+	AuthEventPermissionPolicyWrite = "permission_policy.write"
 )
 
 // Auth result values.

@@ -1787,6 +1787,40 @@ CREATE UNIQUE INDEX IF NOT EXISTS permission_grants_unique
 CREATE INDEX IF NOT EXISTS permission_grants_by_subject
     ON permission_grants (tenant_id, subject_type, subject_id);
 
+-- Executable permission policies (change keel-bash-host-exec, #621). One typed
+-- document per (tenant, subject_kind, subject_id, kind): the rule language and
+-- evaluator live in internal/execpolicy; this table stores the document plus
+-- its revision and audit fields. A policy is not a grant: its deny rules only
+-- narrow the executable view. Absence of a row at every scope means the
+-- deployment default (all-open). Tenant-scoped and registered in
+-- rlsTenantTables like permission_grants.
+CREATE TABLE IF NOT EXISTS permission_policies (
+    tenant_id      uuid NOT NULL,
+    policy_id      uuid NOT NULL,
+    subject_kind   text NOT NULL,
+    subject_id     text NOT NULL,
+    kind           text NOT NULL,
+    policy         jsonb NOT NULL DEFAULT '{}'::jsonb,
+    revision       bigint NOT NULL DEFAULT 1,
+    created_by     uuid NOT NULL,
+    updated_by     uuid NOT NULL,
+    updated_reason text NOT NULL DEFAULT '',
+    created_at     timestamptz NOT NULL DEFAULT now(),
+    updated_at     timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (tenant_id, policy_id),
+    CONSTRAINT permission_policies_subject_kind_check
+        CHECK (subject_kind IN ('tenant', 'account', 'bot', 'session')),
+    CONSTRAINT permission_policies_kind_check
+        CHECK (kind IN ('shell.host_exec')),
+    CONSTRAINT permission_policies_revision_check
+        CHECK (revision >= 1)
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS permission_policies_subject_unique
+    ON permission_policies (tenant_id, subject_kind, subject_id, kind);
+CREATE INDEX IF NOT EXISTS permission_policies_by_subject
+    ON permission_policies (tenant_id, subject_kind, subject_id);
+
 -- ReBAC-lite. Relation vocabulary is closed (owner/team_member/viewer/editor)
 -- and is checked here; resource_type stays open so new resource kinds need no
 -- migration. The primary key covers the five-tuple under the tenant.

@@ -89,7 +89,7 @@ var controlSpec = schemaSpec{
 var tenantSpec = schemaSpec{
 	name:          "tenant",
 	applicationID: 0x4B454C54, // "KELT"
-	version:       31,
+	version:       32,
 	tenantGuard:   true,
 	migrations: []migration{
 		{version: 1, statements: tenantSchemaV1},
@@ -123,6 +123,7 @@ var tenantSpec = schemaSpec{
 		{version: 29, statements: tenantSchemaV29},
 		{version: 30, statements: tenantSchemaV30},
 		{version: 31, statements: tenantSchemaV31},
+		{version: 32, statements: tenantSchemaV32},
 	},
 	requiredTables: []string{
 		"schema_migrations",
@@ -177,6 +178,7 @@ var tenantSpec = schemaSpec{
 		"permission_group_members",
 		"permission_group_grants",
 		"permission_grants",
+		"permission_policies",
 		"resource_relations",
 		"auth_sessions",
 		"auth_events",
