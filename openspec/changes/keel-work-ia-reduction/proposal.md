@@ -25,6 +25,14 @@ Owner amendments applied on top of the original IA:
 - **`/bots` is Work's roster, `/bots/<id>` is Work's employee detail**; the
   employee chapter, its index/table/cards, `ObjectSpine` and the second
   sprite-account door are deleted.
+- **Owner 2026-12-26: the roster is teams → Bots and its order is stable.** The
+  first level is the unteamed section + teams; a team lists its roster Bots; a
+  Bot's Sessions stay the third level. Ordering is unteamed first, then teams by
+  name, then Bots by name (Sessions keep `updated_at` desc). Selection,
+  expansion and every activity timestamp are not ordering inputs: opening a Bot
+  never moves it. Multi-team Bots appear once, under the first team by name;
+  archived teams do not group; missing `team_bot.read` falls back to one flat
+  list with the reason and no invented team names.
 
 Evidence: `evidence/report.html` (script-generated), before/after screenshots
 at 1440 / 1280 / 768 / 390 (1280/390 also light+dark and zh-CN/en), five states
@@ -72,15 +80,18 @@ replaces.
   index the employee chapter reads today), not the set of `bot.id` values found
   in `SessionSummary[]`. Source of truth stays 「员工」 as a data fact; the Work
   tab is a consumer of it, never a second roster.
-- The second level is **that employee's Sessions**, expanded under the selected
-  row, ordered by `updated_at` desc. It is the same `SessionSummary` projection
-  the Sessions tab lists, filtered by `bot.id`; no second copy of rows and no
-  second query shape.
-- Ordering: the selected employee first (its group is open), then employees by
-  the later of (a) that employee's most recent Session `updated_at`, (b) the
-  employee's `createdAt`. An employee with zero sessions sorts by its own
-  creation and never vanishes. Archived employees do not enter the roster at
-  all (Owner 2026-12-19): no switch and no count.
+- The first level is **the unteamed section + teams**, each team listing its
+  roster Bots from `botAccess.teams()`; a Bot with no team appears directly at
+  level 1. The level below a Bot is **that employee's Sessions**, ordered by
+  `updated_at` desc. It is the same `SessionSummary` projection the Sessions
+  tab lists, filtered by `bot.id`; no second copy of rows and no second query
+  shape.
+- Ordering (Owner 2026-12-26): the unteamed section first, then teams by name,
+  then Bots by name inside a section; Sessions keep `updated_at` desc. No
+  selected-first pin and no activity key: opening a Bot or a Session, or a Bot
+  reply, MUST NOT reorder the first level. An employee with zero sessions stays
+  in its section and never vanishes. Archived employees do not enter the roster
+  at all (Owner 2026-12-19): no switch and no count.
 - Roster controls: search (name / title), the 「按最近活动」 sort label and one
   create action gated by `bot.create` + the three document keys
   (`canCreateBotIdentity`). There is no 在任 | 已归档 switch. The model-kind
@@ -279,7 +290,7 @@ already requires.
 | Risk | Answer |
 |---|---|
 | A Bot with zero sessions looks broken | its group is open-on-select and says 「还没有会话 · 发送第一条消息才创建」; the row is the entry, not a dead end |
-| Roster ordering churn | sort by own activity/creation, never by "last message"; the selected row is pinned at the top of the list |
+| Roster ordering churn | deterministic static order (unteamed → teams by name → Bots by name); selection/expansion and activity are not keys, so the row under the cursor cannot jump |
 | Two entries to the same detail (menu + draft link) | accepted and named: the menu is the list's affordance, the draft link is the object's own affordance; no header chip, no third entry |
 | Employee detail owns state the old spine owned | the facts strip + bottom save band absorb it; the design board shows both |
 | Deleting the 新建 button breaks muscle memory | expanding the row and pressing 「新会话」 is the one create path; 390 keeps a 44px action in the expanded group |

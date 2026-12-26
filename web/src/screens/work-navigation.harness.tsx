@@ -10,6 +10,9 @@
 //   source-gone             — the source session disappears while the New
 //                             Project sheet is open (submit must not carry its
 //                             id).
+//   roster-stable           — a team→Bot roster (one unteamed employee) whose
+//                             first level must not move when a row is opened or
+//                             a Session updates (Owner 2026-12-26).
 // The diagnostic Text lines are the harness's only test surface beyond the
 // product UI: tests read the state the app owns, not a second copy in the test
 // process.
@@ -26,9 +29,11 @@ import { setIconUploaderForTest } from "../data/blob-image";
 import { setIconRendererForTest } from "../data/icon-save";
 import { setIconSaveAvailableForTest } from "../data/icon-image";
 import type { IdentityApi } from "../data/identity-api";
+import { botAccess } from "../data/bots";
 import { setEffectivePermissions } from "../data/permissions";
 import { sessionQueryAccess } from "../data/session-query";
 import { store } from "../data/store";
+import type { BotView, TeamBotView } from "../data/identity";
 import { workNavigation } from "../data/work-navigation";
 import type { CreateProjectInput, PinSnapshot, ProjectDetail, WorkApi, WorkProject } from "../data/work-contract";
 import { WorkNavigation } from "./work-navigation";
@@ -36,6 +41,9 @@ import { WorkNavigation } from "./work-navigation";
 const scenario = () => String(host.params.scenario ?? "export-off");
 const exportOn = scenario() === "export-on";
 const apiScenario = scenario() === "source-gone" || scenario() === "account-switch";
+/** The team→Bot roster scenario: one unteamed employee (OwnerBot) and a team
+ * with two members; the first level's order is the assertion. */
+const rosterScenario = scenario() === "roster-stable";
 /** Scenario: the first project/pin read succeeds, then a host event makes the
  * next refresh fail (the stale-data/error-face case). */
 const refreshScenario = scenario() === "refresh-failure";
@@ -167,6 +175,36 @@ const setRefreshOutcome = (projectsFail: boolean, pinsStillFail: boolean) => {
   pinsReads = 0;
 };
 
+// The team→Bot roster scenario's fixture: an unteamed employee (the OwnerBot
+// shape), a team with two Bots, and one Session per team Bot. Names are ASCII
+// so the assertion does not depend on a collation order.
+const rosterBot = (botId: string, name: string): BotView => ({
+  botId,
+  name,
+  profileId: `profile-${botId}`,
+  modelKind: "text",
+  defaultModel: { providerId: "s2api", modelId: "deepseek-v4.1-flash" },
+  harness: { tools: [], context: { instruction: "", permissions: [] } },
+  archived: false,
+});
+const ROSTER_OWNER = rosterBot("bot-owner", "OwnerBot");
+const ROSTER_ALICE = rosterBot("bot-alice", "Alice");
+const ROSTER_BOB = rosterBot("bot-bob", "Bob");
+const ROSTER_TEAM: TeamBotView = {
+  teamBotId: "team-alpha",
+  name: "Alpha",
+  mission: "一线支持",
+  roster: [{ botId: ROSTER_ALICE.botId, role: "captain" }, { botId: ROSTER_BOB.botId, role: "member" }],
+  revision: 1,
+  hash: "harness-alpha-v1",
+  archived: false,
+};
+const rosterApi = {
+  async listAccounts() { return { items: [], limit: 100, hasMore: false }; },
+  async listBots() { return { items: [ROSTER_BOB, ROSTER_OWNER, ROSTER_ALICE], limit: 100, hasMore: false }; },
+  async listTeamBots() { return { items: [ROSTER_TEAM], limit: 100, hasMore: false }; },
+} as unknown as IdentityApi;
+
 const fetchStub: FetchLike = async (input) => {
   const path = String(input).split("?")[0];
   if (path === "/v1/sessions") return json(200, { sessions: [] });
@@ -184,7 +222,9 @@ store.identity.set({
   permissions: {},
 });
 setEffectivePermissions(
-  { "session.read": "own", "session.delete": "own", "project.read": "own", "project.manage": "own", "session.pin": "own" },
+  rosterScenario
+    ? { "session.read": "own", "bot.read": "own", "team_bot.read": "own", "session.pin": "own", "project.read": "own" }
+    : { "session.read": "own", "session.delete": "own", "project.read": "own", "project.manage": "own", "session.pin": "own" },
   false,
 );
 store.mergeSessionsForTest([
@@ -229,6 +269,16 @@ if (apiScenario) {
   store.useHTTPForTest(new KeelHttp("", fetchStub));
 }
 
+if (rosterScenario) {
+  botAccess.resetForTest();
+  store.setIdentityTransport(rosterApi);
+  store.auth.set("ok");
+  store.mergeSessionsForTest([
+    { sessionId: "s-roster-alice", title: "Alice 的会话", updatedAt: "2026-12-14T08:00:00Z", lastMessageAt: "2026-12-14T08:00:00Z", bot: { id: ROSTER_ALICE.botId, name: ROSTER_ALICE.name, title: "一线支持" } },
+    { sessionId: "s-roster-bob", title: "Bob 的会话", updatedAt: "2026-12-14T07:00:00Z", lastMessageAt: "2026-12-14T07:00:00Z", bot: { id: ROSTER_BOB.botId, name: ROSTER_BOB.name, title: "一线支持" } },
+  ]);
+}
+
 if (boardScenario) {
   // `project-board-permission` holds project.read but not board.read; the other
   // scenarios hold both. The section must show the missing key, never an empty
@@ -262,7 +312,9 @@ if (refreshScenario) {
 // Projects mode but the Project is expanded by the test after the async
 // projection arrives (a module-level toggle would be cleared by ensureLoaded's
 // first scope change).
-if (boardScenario || refreshScenario) {
+if (rosterScenario) {
+  workNavigation.selectMode("bots");
+} else if (boardScenario || refreshScenario) {
   workNavigation.selectMode("projects");
 } else {
   workNavigation.selectMode("sessions");
@@ -305,6 +357,13 @@ host.on("work-harness:fail-refresh", () => {
 });
 host.on("work-harness:pin-retry-succeeds", () => {
   setRefreshOutcome(true, false);
+});
+/** The Owner's defect: a Bot reply (or opening its Session) refreshes that
+ * Bot's activity. The first level must keep its order regardless. */
+host.on("work-harness:bump-roster-session", () => {
+  store.mergeSessionsForTest([
+    { sessionId: "s-roster-bob", title: "Bob 的新会话", updatedAt: new Date().toISOString(), lastMessageAt: new Date().toISOString(), bot: { id: ROSTER_BOB.botId, name: ROSTER_BOB.name, title: "一线支持" } },
+  ]);
 });
 
 mount(() => (

@@ -10,7 +10,7 @@
 // assertions pass on the wrong copy of the state.
 import { expect, open, test } from "nsh/test";
 
-type Scenario = "export-off" | "export-on" | "account-switch" | "source-gone" | "refresh-failure" | "project-board-permission" | "project-board-empty" | "project-board-error";
+type Scenario = "export-off" | "export-on" | "account-switch" | "source-gone" | "refresh-failure" | "project-board-permission" | "project-board-empty" | "project-board-error" | "roster-stable";
 
 const openHarness = (scenario: Scenario) =>
   open("./work-navigation.harness.tsx", {
@@ -248,4 +248,27 @@ test("work navigation: Project Board section shows a read error with retry", asy
   await app.press("id:work-project-toggle-project-board-harness");
   await app.waitFor("id:project-board-error-project-board-harness", { timeout: 30_000 });
   expect(app.shows("id:project-board-retry-project-board-harness")).toBe(true);
+}, 120_000);
+
+test("work navigation: roster is unteamed → team → Bots and keeps its order when a Bot is opened or a Session updates", async () => {
+  const app = await openHarness("roster-stable");
+  await app.waitFor("id:work-roster-unassigned", { timeout: 30_000 });
+  await app.waitFor("id:work-team-team-alpha", { timeout: 30_000 });
+  const y = (id: string) => app.layout(`id:${id}`)?.y ?? -1;
+  // The unteamed OwnerBot comes first, then the team; inside the team Bots are
+  // by name (Alice before Bob).
+  expect(y("work-roster-unassigned")).toBeLessThan(y("work-team-team-alpha"));
+  expect(y("work-bot-bot-owner")).toBeLessThan(y("work-bot-bot-alice"));
+  expect(y("work-bot-bot-alice")).toBeLessThan(y("work-bot-bot-bob"));
+
+  // Opening Bob used to pin it first (selection was an ordering input).
+  await app.press("id:work-roster-row-bot-bob");
+  await app.waitFor("id:work-bot-group-bot-bob");
+  expect(y("work-bot-bot-alice")).toBeLessThan(y("work-bot-bot-bob"));
+
+  // A Bot reply moves the Session's updated_at; the first level must not move.
+  await app.host.send("work-harness:bump-roster-session");
+  await app.waitFor("id:roster-session-s-roster-bob", { timeout: 10_000 });
+  expect(y("work-bot-bot-alice")).toBeLessThan(y("work-bot-bot-bob"));
+  expect(app.shows("id:work-bot-group-bot-bob")).toBe(true);
 }, 120_000);
