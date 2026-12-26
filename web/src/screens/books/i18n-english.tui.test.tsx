@@ -101,6 +101,14 @@ const FIXTURE_DATA = [
   "运行中",
   "失败",
   "订单专家",
+  // Work's roster now lists the fixture's teams (name + mission). Both are
+  // server data and stay verbatim in either locale, like a Bot's name.
+  "客服团队",
+  "内容运营",
+  "财务对账",
+  "在 4 小时内解决客户问题。先查订单与物流；无法解决时升级给人工，并附上订单号、已尝试的步骤和客户原话。",
+  "每周产出一篇客户故事，事实必须来自订单与客服记录。",
+  "每月核对发票与账目；发现差异时列出订单号与金额，交给人工确认。",
 ];
 /** The TUI host abbreviates each global header action to one short label;
  * they are shell chrome, not a delivered surface. The exclusion is scoped to
