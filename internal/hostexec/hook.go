@@ -389,6 +389,15 @@ type sessionHook struct {
 	now       func() time.Time
 
 	mu sync.Mutex
+	// resolutionTargets are the subject names of the current resolution builtin
+	// invocation (`command -v`/`-V`, `type`). Only those PATH stub stats may be
+	// refused, so an ordinary `ls /usr/bin` is not broken by a denied stub in
+	// the listing.
+	resolutionTargets map[string]bool
+	// resolutionAudited records which targets of the current invocation already
+	// produced their one session.host_exec_denied event (the second PATH dir of
+	// the same query is not audited twice).
+	resolutionAudited map[string]bool
 	// allowed is the build-time command view, used to keep resolution builtins
 	// (`command -v`, `type`) truthful for a name the policy denies. The live
 	// evaluation below also catches a deny that appeared after the build.
@@ -653,11 +662,13 @@ func permitArgs(argv []string) []string {
 // effective policy to names the view kept (virtual, injected, guardian-guarded
 // host, alias).
 func (h *sessionHook) AllowCommand(ctx context.Context, name string, argv []string) error {
+	h.setResolutionTargets(nil)
 	// `which` is a virtual registry command, not a shell builtin: hook its
 	// arguments here so a denied host name (or a denied virtual command) is not
-	// reported as resolvable.
+	// reported as resolvable. The AllowCommand refusal is a per-command failure
+	// status (the script continues).
 	if name == "which" {
-		if err := h.refuseDeniedResolutionTargets(ctx, argv); err != nil {
+		if err := h.refuseDeniedResolutionTargets(argv); err != nil {
 			return err
 		}
 	}
@@ -670,75 +681,91 @@ func (h *sessionHook) AllowCommand(ctx context.Context, name string, argv []stri
 // intercepted here. The session bash is not the sandbox closed-builtin set: a
 // builtin the policy does not deny proceeds.
 func (h *sessionHook) AllowBuiltin(ctx context.Context, name string, argv []string) error {
-	// `command -v` / `command -V` / `type` resolve names through the same PATH
-	// stubs the full registry keeps installed, including a host name the view
-	// denied. Keep the resolution truthful: a denied name must not print a path.
-	// This is a read-only check; it never asks the guardian.
-	if name == "command" || name == "type" {
-		if err := h.refuseDeniedResolutionTargets(ctx, argv); err != nil {
-			return err
+	// Resolution forms (`command -v`/`-V`, `type`) stay truthful through
+	// AllowPath: a stat of only those targets' PATH stubs is refused there,
+	// which yields a normal script-level failure status (the builtin returns
+	// nonzero and the script continues) rather than a fatal AllowBuiltin abort.
+	// A non-resolution `command CMD ARG...` has no targets: its later words are
+	// plain arguments. `which` is handled in AllowCommand.
+	var targets []string
+	switch name {
+	case "command":
+		if args, ok := commandResolutionTargets(stripFirstWord(name, argv)); ok {
+			targets = args
 		}
+	case "type":
+		targets = nonOptionTargets(stripFirstWord(name, argv))
 	}
+	h.setResolutionTargets(targets)
 	_, err := h.evaluate(ctx, name, "builtin", name, argv)
 	return err
 }
 
-// refuseDeniedResolutionTargets refuses a resolution builtin when any target
-// name is a host subject the view removed (or the live chain now denies). A
-// virtual registry command or an allowed host name still resolves.
-func (h *sessionHook) refuseDeniedResolutionTargets(ctx context.Context, argv []string) error {
-	targets := resolutionTargets(argv)
-	if len(targets) == 0 {
-		return nil
-	}
-	effective, err := h.refresh.current(ctx)
-	if err != nil {
-		return denialError(ReasonPolicyUnavailable)
-	}
+// setResolutionTargets stores the normalized subject names of the current
+// resolution query and resets the per-query audit marker.
+func (h *sessionHook) setResolutionTargets(targets []string) {
+	normalized := make(map[string]bool, len(targets))
 	for _, target := range targets {
-		name := strings.TrimSpace(target)
-		if name == "" {
-			continue
-		}
-		// A path target resolves through its basename: `command -v /usr/bin/vite`
-		// must not report a denied host name just because the typed token had a
-		// slash. A virtual target (for example a denied `ls`) is checked by its
-		// exact-name rule; it is never reported as a host path when denied.
-		if strings.ContainsAny(name, "/\\") {
-			name = path.Base(strings.ReplaceAll(name, "\\", "/"))
-		}
-		if name == "" || name == "." || name == "/" {
-			continue
-		}
-		if h.view.IsHostSubject(name) {
-			if !h.allowed[name] {
-				return denialError(ReasonCommandNotInView)
-			}
-			if h.view.evaluateFor(effective, name).Mode == execpolicy.ModeDeny {
-				return denialError(ReasonPolicyDenied)
-			}
-			continue
-		}
-		if h.view.evaluateFor(effective, name).Mode == execpolicy.ModeDeny {
-			return denialError(ReasonPolicyDenied)
+		if name := resolutionSubjectName(target); name != "" {
+			normalized[name] = true
 		}
 	}
-	return nil
+	h.mu.Lock()
+	h.resolutionTargets = normalized
+	h.resolutionAudited = make(map[string]bool, len(normalized))
+	h.mu.Unlock()
 }
 
-// resolutionTargets returns the command names a resolution builtin was asked to
-// resolve (`command -v a b`, `type -a a`). Options are skipped; a leading `--`
-// ends option parsing.
-func resolutionTargets(argv []string) []string {
-	out := make([]string, 0, len(argv))
-	optionsDone := false
-	for _, arg := range argv {
-		if !optionsDone && arg == "--" {
-			optionsDone = true
-			continue
+func stripFirstWord(name string, argv []string) []string {
+	if len(argv) > 0 && argv[0] == name {
+		return argv[1:]
+	}
+	return argv
+}
+
+// commandResolutionTargets reports the targets of `command CMD ARG...` only
+// when the command is the resolution form (`-v` or `-V` option present). It
+// returns nil, false for the ordinary form (whose words are a command and its
+// arguments).
+func commandResolutionTargets(args []string) ([]string, bool) {
+	resolution := false
+	index := 0
+	for ; index < len(args); index++ {
+		arg := args[index]
+		if arg == "--" {
+			index++
+			break
 		}
-		if !optionsDone && len(arg) > 1 && arg[0] == '-' {
-			continue
+		if len(arg) < 2 || arg[0] != '-' {
+			break
+		}
+		for _, flag := range arg[1:] {
+			if flag == 'v' || flag == 'V' {
+				resolution = true
+			}
+		}
+	}
+	if !resolution {
+		return nil, false
+	}
+	return args[index:], true
+}
+
+// nonOptionTargets returns the non-option arguments of a resolution command
+// (`type`, `which`); `--` ends option parsing and later tokens are targets even
+// if they start with '-'.
+func nonOptionTargets(args []string) []string {
+	out := make([]string, 0, len(args))
+	optionsDone := false
+	for _, arg := range args {
+		if !optionsDone {
+			if arg == "--" {
+				optionsDone = true
+				continue
+			}
+			if len(arg) > 1 && arg[0] == '-' {
+				continue
+			}
 		}
 		if strings.TrimSpace(arg) != "" {
 			out = append(out, arg)
@@ -747,10 +774,119 @@ func resolutionTargets(argv []string) []string {
 	return out
 }
 
-// AllowPath implements bashbridge.Policy: host-exec does not add file rules;
-// the session workspace stays the layerfs view (design §4.4/§4.7).
-func (h *sessionHook) AllowPath(_ context.Context, _ bashbridge.PathAction, _ string) error {
+// resolutionSubjectName returns the command subject a resolution target names:
+// trimmed, and for a path token its basename (a stub path names the command).
+func resolutionSubjectName(raw string) string {
+	name := strings.TrimSpace(raw)
+	if strings.ContainsAny(name, "/\\") {
+		name = path.Base(strings.ReplaceAll(name, "\\", "/"))
+	}
+	if name == "" || name == "." || name == "/" {
+		return ""
+	}
+	return name
+}
+
+// resolutionDenial evaluates whether a resolution subject is denied by the
+// session's command view. Resolution truthfulness (`command -v`, `type`,
+// `which`) is fixed at session build from the same effective chain the view
+// was computed from (design §3.3/§4.2); a live deny still applies at command
+// execution through the command gate. A scope-default deny is reported as
+// default_deny; an explicit deny rule is policy_denied.
+func (h *sessionHook) resolutionDenial(effective access.EffectivePolicyChain, name string) (execpolicy.Evaluation, string, bool) {
+	evaluation := h.view.evaluateFor(effective, name)
+	if evaluation.Mode != execpolicy.ModeDeny {
+		return evaluation, "", false
+	}
+	reason := ReasonPolicyDenied
+	if evaluation.DecidingDefault {
+		reason = ReasonDefaultDeny
+	}
+	return evaluation, reason, true
+}
+
+// emitResolutionDenialFirst audits the first denied resolution target (each
+// resolution query produces one session.host_exec_denied event).
+func (h *sessionHook) emitResolutionDenialFirst(targets []string) (execpolicy.Evaluation, string, bool) {
+	effective := h.view.Effective
+	for _, target := range targets {
+		name := resolutionSubjectName(target)
+		if name == "" {
+			continue
+		}
+		evaluation, reason, denied := h.resolutionDenial(effective, name)
+		if !denied {
+			continue
+		}
+		scopeKind, scopeID := ScopeOf(effective, evaluation)
+		h.emitDenied(h.principal, Event{Subject: name, Resolved: attributionIdentity(evaluation, name), Kind: "command",
+			ScopeKind: scopeKind, ScopeID: scopeID, Rule: RuleLabel(evaluation), Mode: string(evaluation.Mode),
+			Reason: reason})
+		return evaluation, reason, true
+	}
+	return execpolicy.Evaluation{}, "", false
+}
+
+// refuseDeniedResolutionTargets refuses `which` when any target name is a
+// denied subject (host or virtual/injected). The refusal is audited once and
+// returned on the AllowCommand path, which gives the script a failed status
+// without aborting it.
+func (h *sessionHook) refuseDeniedResolutionTargets(argv []string) error {
+	targets := nonOptionTargets(stripFirstWord("which", argv))
+	if len(targets) == 0 {
+		return nil
+	}
+	if _, reason, denied := h.emitResolutionDenialFirst(targets); denied {
+		return denialError(reason)
+	}
 	return nil
+}
+
+// AllowPath implements bashbridge.Policy: host-exec adds no file rules (the
+// session workspace stays the layerfs view, design §4.4/§4.7), except for the
+// gbash command PATH stubs. `command -v`, `type` and `which` resolve names by
+// stat'ing the stub files under /bin and /usr/bin, which exist for every
+// registered command including a denied one. A stat of a denied subject's stub
+// is refused here, so resolution stays truthful with a script-level status
+// (not a fatal AllowBuiltin abort) and is audited.
+func (h *sessionHook) AllowPath(_ context.Context, action bashbridge.PathAction, target string) error {
+	if action != bashbridge.PathStat && action != bashbridge.PathLstat {
+		return nil
+	}
+	clean := path.Clean(strings.ReplaceAll(target, "\\", "/"))
+	dir := path.Dir(clean)
+	if dir != "/bin" && dir != "/usr/bin" {
+		return nil
+	}
+	name := path.Base(clean)
+	if name == "" || name == "." || name == "/" {
+		return nil
+	}
+	// Only a stat of a PATH stub that is the target of the current resolution
+	// builtin is refused, keeping resolution truthful without affecting an
+	// ordinary listing or file test.
+	effective := h.view.Effective
+	evaluation, reason, denied := h.resolutionDenial(effective, name)
+	if !denied {
+		return nil
+	}
+	h.mu.Lock()
+	pending := h.resolutionTargets[name]
+	shouldAudit := pending && !h.resolutionAudited[name]
+	if shouldAudit {
+		h.resolutionAudited[name] = true
+	}
+	h.mu.Unlock()
+	if pending && shouldAudit {
+		scopeKind, scopeID := ScopeOf(effective, evaluation)
+		h.emitDenied(h.principal, Event{Subject: name, Resolved: attributionIdentity(evaluation, name), Kind: "command",
+			ScopeKind: scopeKind, ScopeID: scopeID, Rule: RuleLabel(evaluation), Mode: string(evaluation.Mode),
+			Reason: reason})
+	}
+	if !pending {
+		return nil
+	}
+	return denialError(reason)
 }
 
 // recordTrace is the structural denial channel (bashbridge.OnTrace). It records

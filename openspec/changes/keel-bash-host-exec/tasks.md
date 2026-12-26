@@ -303,11 +303,12 @@
       `TestGuardianTimeoutDeniesAndLateAnswerIsStale`,
       `TestGuardianUnavailableWhenSessionLessOrUnbound`,
       `TestGuardianAccountAndSessionAuthority`, `TestGuardianAuthorityResolutionStore`,
-      `TestGuardianKindIsApprovalProvenance`, `TestHostExecGuardianAnswerGateDispatch`),
+      `TestGuardianKindIsApprovalProvenance`, `TestHostExecGuardianAnswerGateKindDispatch`),
       `internal/harnessapi/guardian_decisions_test.go` (`TestBashHostExecGuardianAnswerDispatchesByKind`),
       `internal/harnessext/shell_test.go` (decide action tests),
       `internal/toolsurface` + `internal/botteam` catalog parity tests,
-      `cmd/keel/hostexec_test.go` (`TestHostExecGuardianDecideActionEndToEnd`).
+      `cmd/keel/hostexec_test.go` (`TestHostExecGuardianDecideActionEndToEnd`,
+      `TestHostExecGuardianAnswerGateDispatch`).
       Note: the task text names `internal/sandboxguardian` tests; the host-exec
       transport lives in its own package (`internal/hostexecguardian`) mirroring the
       sandbox one.
@@ -371,6 +372,9 @@
       `TestResolutionCoversWhichSlashAndDeniedVirtual`,
       `TestWindowsExtensionlessNameAnswersTypedUnsupported`,
       `TestRecordTraceAuditsEachStructuralDenial`,
+      `TestCommandNonResolutionArgumentsAreNotTargets`,
+      `TestResolutionRefusalIsScriptStatusAndAudited`,
+      `TestResolutionRefusalDoesNotBreakListing`,
       `TestValidateRefusals/executable-only_allow_rule_is_refused`,
       `TestValidateRefusals/executable-only_guardian_rule_is_refused`,
       `TestValidatePermissionPolicyRefusesExecutableOnly`.
@@ -444,6 +448,9 @@
       `TestResolutionCoversWhichSlashAndDeniedVirtual`,
       `TestWindowsExtensionlessNameAnswersTypedUnsupported`,
       `TestRecordTraceAuditsEachStructuralDenial`,
+      `TestCommandNonResolutionArgumentsAreNotTargets`,
+      `TestResolutionRefusalIsScriptStatusAndAudited`,
+      `TestResolutionRefusalDoesNotBreakListing`,
       `TestValidateRefusals/executable-only_allow_rule_is_refused`,
       `TestValidateRefusals/executable-only_guardian_rule_is_refused`,
       `TestValidatePermissionPolicyRefusesExecutableOnly`.

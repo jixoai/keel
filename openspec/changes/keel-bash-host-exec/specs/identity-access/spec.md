@@ -3,7 +3,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: 权限只做加法
-有效权限 MUST 是账号直接 grant 与所有权限组 grant 的并集；同一 key 的 scope MUST 取最大（`own < team < tenant < all`）。系统 MUST NOT 支持显式 deny grant 或权限组嵌套。授予者 MUST 只能授出自己持有的 `(key, scope)`；超级管理员除外。scope 不替代资源可见性：单资源判定与列表可见性 MUST 同时满足 key 与关系元组，MUST NOT 在 handler 用 scope 跳过关系。范围限定：本条只约束 permission-key grant；可执行策略（`PermissionPolicy`）不是 grant、不授予/扣减 key，其 `deny` 只在可执行文件视图拒绝命令；数据模型、链求值与优先级见 `shell-host-exec` spec 与 design §3.3，MUST 与 sandbox `CommandPolicy` 共用求值器。
+有效权限 MUST 是账号直接 grant 与所有权限组 grant 的并集；同一 key 的 scope MUST 取最大（`own < team < tenant < all`）。系统 MUST NOT 支持显式 deny grant 或权限组嵌套。授予者 MUST 只能授出自己持有的 `(key, scope)`；超级管理员除外。scope 不替代资源可见性：单资源判定与列表可见性 MUST 同时满足 key 与关系元组；列表/聚合端点 MUST 使用引擎提供的可见性过滤器，MUST NOT 在 handler 用 scope 跳过关系。范围限定：本条只约束 permission-key grant；可执行策略（`PermissionPolicy`）不是 grant，不授予/扣减 key，其 `deny` 只在可执行视图拒绝命令（见 `shell-host-exec` spec 与 design §3.3，与 sandbox `CommandPolicy` 共用求值器）。
 #### Scenario: 多组取并集（tenant 级 key）
 - **GIVEN** 账号 A 属于组 G1（`account.read` + tenant）与 G2（`account.read` + all）
 - **WHEN** A 读取账号目录

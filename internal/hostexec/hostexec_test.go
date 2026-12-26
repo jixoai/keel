@@ -1344,9 +1344,11 @@ func TestResolutionCoversWhichSlashAndDeniedVirtual(t *testing.T) {
 	for _, script := range []string{
 		"which vite; echo wv=$?",
 		"which -a vite; echo wa=$?",
+		"command -v -- vite; echo cv=$?",
 		"command -v /usr/bin/vite; echo cv=$?",
 		"type /usr/bin/vite; echo tv=$?",
 	} {
+		env.resetEvents()
 		_, out, errOut, _ := env.runScript(ctx, script, nil)
 		if strings.Contains(out, "/vite") {
 			t.Fatalf("%q resolved a denied host path: stdout=%q stderr=%q", script, out, errOut)
@@ -1355,6 +1357,9 @@ func TestResolutionCoversWhichSlashAndDeniedVirtual(t *testing.T) {
 			if (strings.HasPrefix(line, "wv=") || strings.HasPrefix(line, "wa=") || strings.HasPrefix(line, "cv=") || strings.HasPrefix(line, "tv=")) && strings.HasSuffix(line, "=0") {
 				t.Fatalf("%q reported a denied host name as resolvable: %q", script, line)
 			}
+		}
+		if audits := env.eventsNamed(EventHostExecDenied); len(audits) != 1 {
+			t.Fatalf("%q audits = %d, want exactly 1: %+v", script, len(audits), audits)
 		}
 	}
 	// A denied virtual command must not resolve to its PATH stub.
@@ -1368,20 +1373,27 @@ func TestResolutionCoversWhichSlashAndDeniedVirtual(t *testing.T) {
 		"command -v ls; echo cl=$?",
 		"type ls; echo tl=$?",
 		"which ls; echo wl=$?",
+	} {
+		_, out, errOut, _ := virtualEnv.runScript(ctx, script, nil)
+		if strings.Contains(out, "/usr/bin/ls") || strings.Contains(out, "/bin/ls") {
+			t.Fatalf("%q reported a denied virtual command as a host path: stdout=%q stderr=%q", script, out, errOut)
+		}
+		for _, line := range strings.Split(out, "\n") {
+			if (strings.HasPrefix(line, "cl=") || strings.HasPrefix(line, "tl=") || strings.HasPrefix(line, "wl=")) && strings.HasSuffix(line, "=0") {
+				t.Fatalf("%q reported a denied virtual command as resolvable: %q", script, line)
+			}
+		}
+	}
+	// jobs is a shell builtin name (not a PATH stub): resolution reports the
+	// shell kind `jobs`, never a host path, and execution is still denied.
+	for _, script := range []string{
 		"command -v jobs; echo cj=$?",
 		"type jobs; echo tj=$?",
 		"which jobs; echo wj=$?",
 	} {
 		_, out, errOut, _ := virtualEnv.runScript(ctx, script, nil)
-		if strings.Contains(out, "/usr/bin/ls") || strings.Contains(out, "/bin/ls") ||
-			strings.Contains(out, "/usr/bin/jobs") || strings.Contains(out, "/bin/jobs") {
-			t.Fatalf("%q reported a denied virtual command as a host path: stdout=%q stderr=%q", script, out, errOut)
-		}
-		for _, line := range strings.Split(out, "\n") {
-			if (strings.HasPrefix(line, "cl=") || strings.HasPrefix(line, "tl=") || strings.HasPrefix(line, "wl=") ||
-				strings.HasPrefix(line, "cj=") || strings.HasPrefix(line, "tj=") || strings.HasPrefix(line, "wj=")) && strings.HasSuffix(line, "=0") {
-				t.Fatalf("%q reported a denied virtual command as resolvable: %q", script, line)
-			}
+		if strings.Contains(out, "/usr/bin/jobs") || strings.Contains(out, "/bin/jobs") {
+			t.Fatalf("%q reported a denied builtin as a host path: stdout=%q stderr=%q", script, out, errOut)
 		}
 	}
 }
@@ -1437,5 +1449,110 @@ func TestWindowsExtensionlessNameAnswersTypedUnsupported(t *testing.T) {
 	}
 	if !found {
 		t.Fatalf("typed unsupported produced no audited denial: %+v", events)
+	}
+}
+
+// TestCommandNonResolutionArgumentsAreNotTargets pins C-P2-1: `command CMD
+// ARG...` is not a resolution form. An argument whose basename is a denied host
+// name must not refuse the command. Only `command -v`/`-V`, `type` and `which`
+// treat argv as resolution targets.
+func TestCommandNonResolutionArgumentsAreNotTargets(t *testing.T) {
+	env := newHostExecEnv(t, nil)
+	env.source.put(env.tenant, access.PermissionPolicy{
+		Subject: access.PolicySubject{Kind: execpolicy.SubjectTenant, ID: env.tenant.String()},
+		Default: execpolicy.ModeAllow,
+		Rules:   []execpolicy.Rule{{Mode: execpolicy.ModeDeny, Name: "vite"}, {Mode: execpolicy.ModeDeny, Name: "ls"}},
+	})
+	ctx := context.Background()
+	for _, tc := range []struct {
+		script, want string
+	}{
+		{"command node /tmp/vite; echo rc=$?", "node-version-1"},
+		{"command echo /tmp/vite; echo rc=$?", "/tmp/vite"},
+		{"command echo vite; echo rc=$?", "vite"},
+		{"command -p echo ls; echo rc=$?", "ls"},
+		{"command echo ls; echo rc=$?", "ls"},
+	} {
+		_, out, errOut, denials := env.runScript(ctx, tc.script, nil)
+		if !strings.Contains(out, tc.want) || !strings.Contains(out, "rc=0") {
+			t.Fatalf("%q = stdout%q stderr=%q denials=%d, want %q and rc=0", tc.script, out, errOut, len(denials), tc.want)
+		}
+		if len(denials) != 0 {
+			t.Fatalf("%q produced %d structural denials", tc.script, len(denials))
+		}
+	}
+	// Resolution forms still refuse.
+	_, stdout, stderr, _ := env.runScript(ctx, "command -v vite; echo after=$?", nil)
+	if strings.Contains(stdout, "/vite") || !strings.Contains(stdout, "after=1") {
+		t.Fatalf("command -v vite = stdout%q stderr=%q, want no path and after=1", stdout, stderr)
+	}
+	_, stdout, stderr, _ = env.runScript(ctx, "type vite; echo after=$?", nil)
+	if strings.Contains(stdout, "/vite") || !strings.Contains(stdout, "after=1") {
+		t.Fatalf("type vite = stdout%q stderr=%q, want no path and after=1", stdout, stderr)
+	}
+	_, stdout, stderr, _ = env.runScript(ctx, "which vite; echo after=$?", nil)
+	if strings.Contains(stdout, "/vite") || !strings.Contains(stdout, "after=126") {
+		t.Fatalf("which vite = stdout%q stderr=%q, want no path and after=126", stdout, stderr)
+	}
+}
+
+// TestResolutionRefusalIsScriptStatusAndAudited pins C-P2-2 and the delta-2
+// continuation requirement: a refused resolution query returns a non-zero
+// script status (the script continues; an `if` takes the else branch) and
+// emits session.host_exec_denied.
+func TestResolutionRefusalIsScriptStatusAndAudited(t *testing.T) {
+	env := newHostExecEnv(t, nil)
+	env.source.put(env.tenant, access.PermissionPolicy{
+		Subject: access.PolicySubject{Kind: execpolicy.SubjectTenant, ID: env.tenant.String()},
+		Default: execpolicy.ModeAllow,
+		Rules:   []execpolicy.Rule{{Mode: execpolicy.ModeDeny, Name: "vite"}},
+	})
+	ctx := context.Background()
+	for _, tc := range []struct {
+		script, wantOut string
+	}{
+		{"command -v vite; echo after=$?", "after=1"},
+		{"type vite; echo after=$?", "after=1"},
+		{"which vite; echo after=$?", "after=126"},
+		{"if command -v vite >/dev/null 2>&1; then echo yes; else echo no; fi; echo after=$?", "no\nafter=0"},
+		{"if which vite >/dev/null 2>&1; then echo yes; else echo no; fi; echo after=$?", "no\nafter=0"},
+	} {
+		env.resetEvents()
+		result, out, errOut, _ := env.runScript(ctx, tc.script, nil)
+		if result.ExitCode != 0 || !strings.Contains(out, tc.wantOut) {
+			t.Fatalf("%q = exit %d stdout=%q stderr=%q, want script to continue with %q", tc.script, result.ExitCode, out, errOut, tc.wantOut)
+		}
+		denied := env.eventsNamed(EventHostExecDenied)
+		if len(denied) != 1 {
+			t.Fatalf("%q emitted %d session.host_exec_denied audits, want exactly 1 (stderr=%q)", tc.script, len(denied), errOut)
+		}
+		found := false
+		for _, event := range denied {
+			if event.Subject == "vite" && (event.Reason == ReasonPolicyDenied || event.Reason == ReasonCommandNotInView) {
+				found = true
+			}
+		}
+		if !found {
+			t.Fatalf("%q audit = %+v, want a vite denial event", tc.script, denied)
+		}
+	}
+}
+
+// TestResolutionRefusalDoesNotBreakListing pins the scoping of the resolution
+// refusal: only a resolution query's PATH stub stat is refused; an ordinary
+// `ls /usr/bin` is not broken by a denied stub in the directory.
+func TestResolutionRefusalDoesNotBreakListing(t *testing.T) {
+	env := newHostExecEnv(t, nil)
+	env.source.put(env.tenant, access.PermissionPolicy{
+		Subject: access.PolicySubject{Kind: execpolicy.SubjectTenant, ID: env.tenant.String()},
+		Default: execpolicy.ModeAllow,
+		Rules:   []execpolicy.Rule{{Mode: execpolicy.ModeDeny, Name: "vite"}},
+	})
+	ctx := context.Background()
+	for _, script := range []string{"ls /usr/bin >/dev/null; echo lsbin=$?", "ls /bin >/dev/null; echo lsbin=$?"} {
+		_, out, errOut, _ := env.runScript(ctx, script, nil)
+		if !strings.Contains(out, "lsbin=0") {
+			t.Fatalf("%q = stdout%q stderr=%q, want ls listing to work", script, out, errOut)
+		}
 	}
 }
