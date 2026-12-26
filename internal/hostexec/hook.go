@@ -225,8 +225,16 @@ func (b *Builder) runHostCommand(ctx context.Context, hook *sessionHook, name st
 			Rule: RuleLabel(evaluation), Mode: string(execpolicy.ModeDeny), Reason: ReasonPolicyDenied})
 		return bashbridge.ExitLine(126, name+": "+DenialMarker+ReasonPolicyDenied)
 	}
-	// The bridge already asked the guardian when the mode is guardian; the
-	// wrapper proceeds. A missing runner case above answered typed unsupported.
+	// The bridge gate asks the guardian before the wrapper runs and leaves a
+	// one-shot permit. Reaching this wrapper with a guardian mode and no permit
+	// means the policy changed allow->guardian between the gate and this read:
+	// fail closed instead of running without a decision.
+	if evaluation.Mode == execpolicy.ModeGuardian && !hook.consumeGuardianPermit(name, inv.Args) {
+		hook.emitDenied(principal, Event{Subject: name, Resolved: attributionIdentity(evaluation, name), Kind: "command",
+			ScopeKind: scopeKind, ScopeID: scopeID, Rule: RuleLabel(evaluation), Mode: string(execpolicy.ModeGuardian),
+			Reason: ReasonGuardianDenied})
+		return bashbridge.ExitLine(126, name+": "+DenialMarker+ReasonGuardianDenied)
+	}
 	attribution := hostcmd.AuditContext{
 		TenantID:  principal.TenantID.String(),
 		SessionID: principal.SessionID.String(),
@@ -246,6 +254,7 @@ func (b *Builder) runHostCommand(ctx context.Context, hook *sessionHook, name st
 	result, err := b.opts.Runner.Run(ctx, hostcmd.ExecRequest{
 		Command:          name,
 		ResolvedIdentity: attribution.Resolved,
+		Executable:       ruleExecutable(evaluation),
 		Args:             inv.Args,
 		SandboxCwd:       inv.Cwd,
 		Env:              inv.Env,
@@ -265,7 +274,7 @@ func (b *Builder) runHostCommand(ctx context.Context, hook *sessionHook, name st
 		hook.emitDenied(principal, Event{Subject: name, Resolved: attribution.Resolved, Kind: "command",
 			ScopeKind: scopeKind, ScopeID: scopeID, Rule: attribution.Rule, Mode: attribution.Mode,
 			Reason: string(code)})
-		return bashbridge.ExitLine(126, fmt.Sprintf("%s: %s: %s", name, DenialMarker, code))
+		return bashbridge.ExitLine(126, fmt.Sprintf("%s: %s%s", name, DenialMarker, code))
 	}
 	if result.LaunchError != "" {
 		return bashbridge.ExitLine(126, fmt.Sprintf("%s: %s", name, result.LaunchError))
@@ -342,6 +351,10 @@ func (w invocationWorkspace) WriteStream(ctx context.Context, name string, perm 
 
 // newSessionHook builds the per-session hook.
 func newSessionHook(b *Builder, view View) *sessionHook {
+	allowed := make(map[string]bool, len(view.AllowedCommands))
+	for _, name := range view.AllowedCommands {
+		allowed[name] = true
+	}
 	return &sessionHook{
 		builder:   b,
 		principal: view.Principal,
@@ -350,6 +363,7 @@ func newSessionHook(b *Builder, view View) *sessionHook {
 		view:      view,
 		onTrace:   b.opts.Audit,
 		now:       b.opts.Now,
+		allowed:   allowed,
 	}
 }
 
@@ -365,6 +379,15 @@ type sessionHook struct {
 
 	mu      sync.Mutex
 	audited map[string]bool
+	// allowed is the build-time command view, used to keep resolution builtins
+	// (`command -v`, `type`) truthful for a name the policy denies. The live
+	// evaluation below also catches a deny that appeared after the build.
+	allowed map[string]bool
+	// permits holds a one-shot guardian approval consumed by the host wrapper:
+	// the bridge gate asks the guardian, the wrapper re-evaluates and must not
+	// ask again, but a policy that changed allow->guardian between the two reads
+	// has no permit and fails closed.
+	permits map[string][]time.Time
 }
 
 // decision is the resolved answer for one intercepted name.
@@ -440,6 +463,13 @@ func (h *sessionHook) evaluate(ctx context.Context, name, kind, rawName string, 
 			answer.reason = reason
 			return answer, denialError(reason)
 		}
+		if kind == "command" && h.view.IsHostSubject(answer.resolved) {
+			// Key by the resolved target: a registered alias runs the target's
+			// wrapper, whose name is the target, not the typed alias. Only a host
+			// subject has a wrapper to consume the permit; a virtual/injected
+			// guardian name would otherwise accumulate an unused entry.
+			h.recordGuardianPermit(answer.resolved, permitArgs(argv), request.Deadline)
+		}
 		h.emit(Event{
 			Event:     EventGuardian,
 			TenantID:  request.TenantID.String(),
@@ -467,6 +497,23 @@ func (h *sessionHook) evaluate(ctx context.Context, name, kind, rawName string, 
 		answer.reason = ReasonPolicyDenied
 		return answer, denialError(ReasonPolicyDenied)
 	}
+}
+
+// attributionIdentity returns the audit identity of an evaluation (the name
+// when the evaluation carries none).
+func attributionIdentity(evaluation execpolicy.Evaluation, name string) string {
+	if evaluation.Identity != "" {
+		return evaluation.Identity
+	}
+	return name
+}
+
+// ruleExecutable returns the matched rule's explicit executable mapping.
+func ruleExecutable(evaluation execpolicy.Evaluation) string {
+	if !evaluation.Matched {
+		return ""
+	}
+	return evaluation.Rule.Executable
 }
 
 // guardianDeclaringScope returns the policy subject that declared the guardian
@@ -528,6 +575,59 @@ func denialError(reason string) error {
 	return errors.New(DenialMarker + reason)
 }
 
+// recordGuardianPermit remembers one bridge-gate guardian approval for the host
+// wrapper that follows the gate in the same invocation.
+func (h *sessionHook) recordGuardianPermit(name string, argv []string, deadline time.Time) {
+	key := guardianPermitKey(name, argv)
+	h.mu.Lock()
+	if h.permits == nil {
+		h.permits = make(map[string][]time.Time)
+	}
+	h.permits[key] = append(h.permits[key], deadline)
+	h.mu.Unlock()
+}
+
+// consumeGuardianPermit removes and reports one unexpired approval for the
+// invocation. The wrapper uses it to distinguish "the bridge gate already asked
+// the guardian" from "the policy became guardian after the gate" (no permit =>
+// fail closed).
+func (h *sessionHook) consumeGuardianPermit(name string, argv []string) bool {
+	key := guardianPermitKey(name, argv)
+	now := h.now()
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	permits := h.permits[key]
+	for index, deadline := range permits {
+		if now.Before(deadline) {
+			permits = append(permits[:index], permits[index+1:]...)
+			if len(permits) == 0 {
+				delete(h.permits, key)
+			} else {
+				h.permits[key] = permits
+			}
+			return true
+		}
+	}
+	if len(permits) > 0 {
+		delete(h.permits, key)
+	}
+	return false
+}
+
+func guardianPermitKey(name string, argv []string) string {
+	return name + "\x00" + strings.Join(argv, "\x00")
+}
+
+// permitArgs drops the command word from the bridge policy argv: the gate sees
+// argv[0] (the typed name, possibly an alias), while the registered command
+// receives only the arguments after it.
+func permitArgs(argv []string) []string {
+	if len(argv) == 0 {
+		return nil
+	}
+	return argv[1:]
+}
+
 // AllowCommand implements bashbridge.Policy. The bridge's view gate runs first
 // (a name outside the view is refused by the bridge); this hook applies the
 // effective policy to names the view kept (virtual, injected, guardian-guarded
@@ -542,8 +642,68 @@ func (h *sessionHook) AllowCommand(ctx context.Context, name string, argv []stri
 // intercepted here. The session bash is not the sandbox closed-builtin set: a
 // builtin the policy does not deny proceeds.
 func (h *sessionHook) AllowBuiltin(ctx context.Context, name string, argv []string) error {
+	// `command -v` / `command -V` / `type` resolve names through the same PATH
+	// stubs the full registry keeps installed, including a host name the view
+	// denied. Keep the resolution truthful: a denied name must not print a path.
+	// This is a read-only check; it never asks the guardian.
+	if name == "command" || name == "type" {
+		if err := h.refuseDeniedResolutionTargets(ctx, argv); err != nil {
+			return err
+		}
+	}
 	_, err := h.evaluate(ctx, name, "builtin", name, argv)
 	return err
+}
+
+// refuseDeniedResolutionTargets refuses a resolution builtin when any target
+// name is a host subject the view removed (or the live chain now denies). A
+// virtual registry command or an allowed host name still resolves.
+func (h *sessionHook) refuseDeniedResolutionTargets(ctx context.Context, argv []string) error {
+	targets := resolutionTargets(argv)
+	if len(targets) == 0 {
+		return nil
+	}
+	effective, err := h.refresh.current(ctx)
+	if err != nil {
+		return denialError(ReasonPolicyUnavailable)
+	}
+	for _, target := range targets {
+		name := strings.TrimSpace(target)
+		if name == "" || strings.ContainsAny(name, "/\\") {
+			continue
+		}
+		if !h.view.IsHostSubject(name) {
+			continue
+		}
+		if !h.allowed[name] {
+			return denialError(ReasonCommandNotInView)
+		}
+		if h.view.evaluateFor(effective, name).Mode == execpolicy.ModeDeny {
+			return denialError(ReasonPolicyDenied)
+		}
+	}
+	return nil
+}
+
+// resolutionTargets returns the command names a resolution builtin was asked to
+// resolve (`command -v a b`, `type -a a`). Options are skipped; a leading `--`
+// ends option parsing.
+func resolutionTargets(argv []string) []string {
+	out := make([]string, 0, len(argv))
+	optionsDone := false
+	for _, arg := range argv {
+		if !optionsDone && arg == "--" {
+			optionsDone = true
+			continue
+		}
+		if !optionsDone && len(arg) > 1 && arg[0] == '-' {
+			continue
+		}
+		if strings.TrimSpace(arg) != "" {
+			out = append(out, arg)
+		}
+	}
+	return out
 }
 
 // AllowPath implements bashbridge.Policy: host-exec does not add file rules;
@@ -601,9 +761,14 @@ func (h *sessionHook) recordTrace(denial bashbridge.PolicyDenial) {
 			event.ScopeID = scopeID
 			event.Rule = RuleLabel(evaluation)
 			event.Mode = string(evaluation.Mode)
-			if event.ScopeKind == "deployment" {
-				event.ScopeKind = "view"
+			if evaluation.DecidingDefault {
+				// A scope's default deny removed the name from the view: the audit
+				// names that scope (tenant/bot/account/session), not "deployment".
+				// Only the no-policy deployment default is reported as the view.
 				event.Reason = ReasonDefaultDeny
+				if event.ScopeKind == "deployment" {
+					event.ScopeKind = "view"
+				}
 			}
 		}
 	}

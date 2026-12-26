@@ -408,16 +408,12 @@ func TestGuardianHTTPAnswerAfterTimeoutIsStale(t *testing.T) {
 	}
 }
 
-// kindAwareGate is a test GuardianAnswerGateByKind: it claims decision ids in
-// hostExecIDs via BashHostExecGuardian and dispatches kind-aware authorization.
+// kindAwareGate is a test GuardianAnswerGateByKind: it dispatches kind-aware
+// authorization for the host-exec guardian kind.
 type kindAwareGate struct {
 	hostExecIDs map[uuid.UUID]bool
 	sandboxGate guardianAnswerGateFunc
 	hostExec    guardianAnswerGateFunc
-}
-
-func (g kindAwareGate) BashHostExecGuardian(decisionID uuid.UUID) bool {
-	return g.hostExecIDs[decisionID]
 }
 
 func (g kindAwareGate) AuthorizeGuardianAnswer(ctx context.Context, tenantID, sessionID, decisionID uuid.UUID, caller sandbox.Caller) (time.Time, error) {
@@ -531,5 +527,61 @@ func TestBashHostExecGuardianAnswerDispatchesByKind(t *testing.T) {
 		tenant, map[string]any{"optionId": "allow"}, nil)
 	if code != http.StatusForbidden {
 		t.Fatalf("legacy gate host-exec answer = %d, want 403 (fail closed)", code)
+	}
+}
+
+// TestGuardianDeadlineControlRequiresGuardianAuthority pins review A-P3-3: the
+// countdown pause/extend route was gated only by session.write. A team/machine
+// principal sharing the session could freeze a fail-closed guardian prompt
+// indefinitely. The route now also runs the same authority gate as answering.
+func TestGuardianDeadlineControlRequiresGuardianAuthority(t *testing.T) {
+	broker := harnessext.NewDecisionBroker(harnessext.DecisionBrokerOptions{
+		Store:  harnessext.NewMemoryDecisionStore(),
+		Logger: testLogger(),
+	})
+	t.Cleanup(broker.Close)
+	st := openGuardTestStore(t)
+	tenant, session := uuid.New(), uuid.New()
+	owner, other := uuid.New(), uuid.New()
+	ensureGuardSession(t, st, tenant, session)
+	opened, _, err := broker.Open(context.Background(), harnessext.OpenDecisionRequest{
+		TenantID: tenant, SessionID: session, RequestID: "hostexec-deadline-authz",
+		Kind: approval.KindHostExecGuardian, Prompt: "Allow this session bash host command guardian request?",
+		Options: []harnessext.DecisionOption{{ID: "allow", Label: "Allow"}, {ID: "deny", Label: "Deny"}},
+	})
+	if err != nil {
+		t.Fatalf("open host-exec guardian decision: %v", err)
+	}
+	gate := kindAwareGate{
+		sandboxGate: guardianAnswerGateFunc(func(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, sandbox.Caller) (time.Time, error) {
+			return time.Time{}, nil
+		}),
+		hostExec: guardianAnswerGateFunc(func(_ context.Context, _, _, _ uuid.UUID, caller sandbox.Caller) (time.Time, error) {
+			if caller.AccountID != owner {
+				return time.Time{}, errors.New("not the guardian authority")
+			}
+			return time.Time{}, nil
+		}),
+	}
+	accessFake := &fakeAccess{principal: access.Principal{TenantID: tenant, AccountID: other}}
+	server := httptest.NewServer(New(Config{
+		Decisions: broker, SessionStore: st, Access: accessFake,
+		GuardianAnswers: gate, Logger: testLogger(),
+	}))
+	t.Cleanup(server.Close)
+	deadlineURL := server.URL + "/v1/sessions/" + session.String() + "/decisions/" + opened.DecisionID + "/deadline"
+
+	if code := doJSON(t, server.Client(), http.MethodPost, deadlineURL, tenant, map[string]any{"mode": "pause"}, nil); code != http.StatusForbidden {
+		t.Fatalf("non-authority guardian deadline control = %d, want 403", code)
+	}
+	if got, found := broker.Get(context.Background(), tenant, session, uuid.MustParse(opened.DecisionID)); !found || got.Paused {
+		t.Fatalf("non-authority control changed the decision: %+v found=%v", got, found)
+	}
+	accessFake.principal.AccountID = owner
+	if code := doJSON(t, server.Client(), http.MethodPost, deadlineURL, tenant, map[string]any{"mode": "pause"}, nil); code != http.StatusOK {
+		t.Fatalf("authority guardian deadline control = %d, want 200", code)
+	}
+	if got, found := broker.Get(context.Background(), tenant, session, uuid.MustParse(opened.DecisionID)); !found || !got.Paused {
+		t.Fatalf("authority control did not pause the decision: %+v found=%v", got, found)
 	}
 }

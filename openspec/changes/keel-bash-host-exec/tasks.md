@@ -238,8 +238,10 @@
       `SessionOptions.Commands` wrappers; `bashbridge` never imports the
       runner); **no new `KEEL_BASH_HOST_*` env var**; the session principal's
       policy chain is loaded live at session build and at each command start;
-      all-open is the default when no policy row exists. Windows/js typed
-      unsupported.
+      the command view is fixed at build, so a live change can narrow the next
+      command but a widening that adds a new host name applies at the next
+      session build; all-open is the default when no policy row exists.
+      Windows/js typed unsupported.
       Evidence: `cmd/keel/hostexec.go` (builder seam holder, policy source adapter,
       ownership principals, audit sink, composite answer gate) + `cmd/keel/serve.go`
       diff; `cmd/keel/hostexec_test.go`
@@ -310,7 +312,9 @@
       sandbox one.
 - [x] 2.8 Audit: `session.host_command` and `session.host_exec_denied`
       structured events (command, resolved identity, matched scope+rule, mode,
-      exit/duration/timed_out/canceled/denial reason); tenant-facing fields
+      exit/duration/canceled/denial reason; timed_out is reserved/false at the
+      command level because a foreground timeout becomes a background job
+      whose row carries the timeout); tenant-facing fields
       never include absolute host paths or ENV values; operator logs follow the
       sandbox convention. Tests: forbidden path never appears in tenant audit.
       Evidence: `internal/hostexec/hostexec_test.go`

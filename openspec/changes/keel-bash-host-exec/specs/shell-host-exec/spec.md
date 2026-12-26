@@ -17,10 +17,11 @@ runs host `node`, `git` and every other executable under those roots with no
 policy row. Virtual gbash and keel-injected commands (`jobs`, `ps`, `nohup`,
 `keel`) MUST keep precedence over a host executable of the same name.
 
-#### Scenario: default install runs host node and git
-- **GIVEN** a default installation and a deployment host executable root containing `node` and `git`
+#### Scenario: default-open policy runs node and git when present
+- **GIVEN** a deployment with no policy row and a host executable root that actually contains `node` and `git`
 - **WHEN** a session with `shell.exec` runs `node --version` and `git --version` through `bash`
 - **THEN** the host executables run and their stdout, stderr and exit code are returned
+- **AND** keel neither installs nor guarantees the presence of `node` or `git`; a root without them simply has no such host name
 
 #### Scenario: virtual and injected commands win over host names
 - **GIVEN** a host executable root that also contains `ls`, `jobs` or `keel`
@@ -73,6 +74,12 @@ session build and command start; no copies on child subjects.
 - **GIVEN** an all-open Bot policy and a session policy `{default:"deny", rules:[{mode:"allow", name:"node"}]}`
 - **WHEN** the session runs `git`
 - **THEN** `git` is refused and `node` runs
+
+#### Scenario: live suppression versus a widening name set
+- **GIVEN** a session built while `vite` was permitted and a policy row that later denies `vite`
+- **WHEN** the session runs `vite`
+- **THEN** the live deny applies to the next command
+- **AND** a later policy change that instead allows a host name the build-time view never contained takes effect on the next session build, because the session command view is fixed at build time
 
 ### Requirement: shell.exec gates execution and the policy narrows the view
 
@@ -158,7 +165,7 @@ bounded deadline. The declaring subject (`bot`, `account` or `session`) is the
 authority (a tenant guardian rule is refused). Missing answer, transport or
 session MUST deny (`guardian_timeout`/`guardian_unavailable`); late answers
 MUST be stale; every decision MUST be audited; only the declaring authority in
-the exact parent session may answer.
+the exact parent session may answer, pause or extend the countdown.
 
 #### Scenario: guardian timeout denies
 - **GIVEN** a guardian rule on `node` and no answer before the deadline
@@ -179,7 +186,9 @@ the exact parent session may answer.
 A host command refused by the executable policy MUST produce the shell's
 structural `policy.denied` trace (or this package's typed denial), never a
 stderr-text inference. A run MUST audit `session.host_command` (command,
-resolved identity, matched scope and rule, exit, duration, timed_out, canceled)
+resolved identity, matched scope and rule, exit, duration, canceled; `timed_out`
+is reserved and false at the command level because a foreground timeout moves
+the command to a background job whose job/run row carries the timeout fact)
 and `session.host_exec_denied` (subject, kind, rule, mode, reason). Tenant-facing
 audit projections MUST NOT include an absolute host path or ENV value.
 

@@ -309,9 +309,17 @@ func deniedByView(effective access.EffectivePolicyChain, name string) bool {
 	return effective.Evaluate(name).Mode == execpolicy.ModeDeny
 }
 
-// ScopeOf returns the deciding scope of an evaluation (deployment when the
-// default decided).
+// ScopeOf returns the deciding scope of an evaluation. A policy whose default
+// decided (a tenant/bot/account/session whitelist default-deny, for example) is
+// still the deciding authority: the audit names that scope, not "deployment".
+// "deployment" is reserved for the no-policy all-open default (PolicyIndex -1).
 func ScopeOf(effective access.EffectivePolicyChain, evaluation execpolicy.Evaluation) (string, string) {
+	if evaluation.PolicyIndex >= 0 && evaluation.PolicyIndex < len(effective.Policies) {
+		subject := effective.Policies[evaluation.PolicyIndex].Subject
+		if subject.Kind != "" {
+			return subject.Kind, subject.ID
+		}
+	}
 	if subject, ok := effective.DecidingScope(evaluation); ok {
 		return subject.Kind, subject.ID
 	}

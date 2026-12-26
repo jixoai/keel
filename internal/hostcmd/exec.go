@@ -29,6 +29,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -180,7 +181,11 @@ type ExecRequest struct {
 	Audit AuditContext
 }
 
-// ExecResult is the terminal fact of one host process run.
+// ExecResult is the terminal fact of one host process run. TimedOut is
+// reserved for a per-command timeout, which this runner never knows: a
+// foreground tool timeout does not kill the command (it moves to a background
+// job, whose job/run row carries the timeout fact), so TimedOut stays false on
+// session.host_command events.
 type ExecResult struct {
 	ExitCode  int
 	Duration  time.Duration
@@ -223,6 +228,9 @@ func (r *Runner) Run(ctx context.Context, req ExecRequest) (ExecResult, error) {
 	if err != nil {
 		return ExecResult{}, err
 	}
+	if err := validateWorkspaceArgs(req.Args); err != nil {
+		return ExecResult{}, err
+	}
 
 	started := time.Now()
 	var materialized *MaterializedWorkspace
@@ -231,13 +239,11 @@ func (r *Runner) Run(ctx context.Context, req ExecRequest) (ExecResult, error) {
 		if err != nil {
 			return ExecResult{}, err
 		}
-		defer func() {
-			_ = materialized.Cleanup()
-		}()
 	}
 	cwd := req.SandboxCwd
 	scratchDir := ""
 	workspaceDir := ""
+	nullScratch := ""
 	if materialized != nil {
 		workspaceDir = materialized.WorkspaceDir()
 		scratchDir = materialized.ScratchDir()
@@ -248,7 +254,7 @@ func (r *Runner) Run(ctx context.Context, req ExecRequest) (ExecResult, error) {
 		if scratchErr != nil {
 			return ExecResult{}, errorf(CodeWorkspaceMaterializeFailed, "host scratch root: %v", scratchErr)
 		}
-		defer func() { _ = os.RemoveAll(scratch) }()
+		nullScratch = scratch
 		workspaceDir = scratch
 		scratchDir = scratch
 		cwd = scratch
@@ -273,6 +279,18 @@ func (r *Runner) Run(ctx context.Context, req ExecRequest) (ExecResult, error) {
 	if materialized != nil {
 		reconcileErr = materialized.Reconcile(reconcileCtx, req.Workspace)
 	}
+	// Temp-root cleanup fails closed (design §4.4): a cleanup failure is a
+	// typed workspace_materialize_failed, never silently discarded. The cleanup
+	// runs after reconciliation on every path because there is no early return
+	// between MaterializeWorkspace and here.
+	var cleanupErr error
+	if materialized != nil {
+		cleanupErr = materialized.Cleanup()
+	} else if nullScratch != "" {
+		if removeErr := removeTempRoot(nullScratch); removeErr != nil {
+			cleanupErr = errorf(CodeWorkspaceMaterializeFailed, "remove host scratch root: %v", removeErr)
+		}
+	}
 	result := ExecResult{
 		ExitCode:    exitCode,
 		Duration:    duration,
@@ -283,14 +301,20 @@ func (r *Runner) Run(ctx context.Context, req ExecRequest) (ExecResult, error) {
 	// Tenant audit error vocabulary is codes only: no absolute host path and no
 	// OS error text (which embeds paths) may reach a tenant-facing projection.
 	auditErr := ""
-	if reconcileErr != nil {
+	switch {
+	case reconcileErr != nil:
 		auditErr = string(CodeWorkspaceMaterializeFailed)
-	} else if launchErr != "" {
+	case cleanupErr != nil:
+		auditErr = string(CodeWorkspaceMaterializeFailed)
+	case launchErr != "":
 		auditErr = string(CodeLaunchFailed)
 	}
 	r.emitAudit(req.Audit, executable, result, auditErr)
 	if reconcileErr != nil {
 		return result, reconcileErr
+	}
+	if cleanupErr != nil {
+		return result, cleanupErr
 	}
 	return result, nil
 }
@@ -327,6 +351,18 @@ func (r *Runner) runProcess(ctx context.Context, executable string, args []strin
 	var exitErr *exec.ExitError
 	if errors.As(runErr, &exitErr) {
 		if status := exitErr.ExitCode(); status >= 0 {
+			return status, false, ""
+		}
+		return 128, false, ""
+	}
+	if errors.Is(runErr, exec.ErrWaitDelay) && cmd.ProcessState != nil {
+		// The command itself exited; a descendant (for example a daemonizing
+		// background child) kept the stdout/stderr pipes open past WaitDelay.
+		// That is a completed process with its real exit status, not a launch
+		// failure. The descendant is not killed here: it is only in the same
+		// process group until the leader exits; cancellation kills the group
+		// while the leader is alive.
+		if status := cmd.ProcessState.ExitCode(); status >= 0 {
 			return status, false, ""
 		}
 		return 128, false, ""
@@ -427,6 +463,36 @@ func (l *limitedWriter) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
+// validateWorkspaceArgs refuses an argv token that starts at the workspace
+// prefix but escapes it after path cleaning (`/workspace/../../etc/hosts`),
+// before any workspace materialization or process start. A token that merely
+// names `/workspace/...` inside the prefix is accepted; any other absolute path
+// is left to the OS boundary stated in design §6.
+func validateWorkspaceArgs(args []string) error {
+	for _, arg := range args {
+		if err := validateWorkspaceToken(arg, DefaultMaterializedPrefix); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func validateWorkspaceToken(token, sandboxPrefix string) error {
+	if token == sandboxPrefix {
+		return nil
+	}
+	if !strings.HasPrefix(token, sandboxPrefix+"/") {
+		return nil
+	}
+	cleaned := path.Clean(token)
+	if cleaned == sandboxPrefix || strings.HasPrefix(cleaned, sandboxPrefix+"/") {
+		return nil
+	}
+	// The typed error stays path-free: the tenant-facing denial vocabulary is
+	// codes only.
+	return errorf(CodeInvalid, "a workspace argument escapes the session workspace")
+}
+
 // translateWorkspaceArgs maps argv tokens that name the sandbox workspace
 // (`/workspace` or `/workspace/...`) onto the materialized host root. This is
 // the whole argv translation (design §4.4): relative paths already resolve
@@ -449,7 +515,8 @@ func translateWorkspaceToken(token, sandboxPrefix, hostRoot string) string {
 		return hostRoot
 	}
 	if strings.HasPrefix(token, sandboxPrefix+"/") {
-		rest := strings.TrimPrefix(token, sandboxPrefix+"/")
+		cleaned := path.Clean(token)
+		rest := strings.TrimPrefix(cleaned, sandboxPrefix+"/")
 		// filepath.FromSlash keeps the translation identical on every platform.
 		return filepath.Join(hostRoot, filepath.FromSlash(rest))
 	}
@@ -502,13 +569,15 @@ func (r Resolver) CommandNames() []string {
 			}
 			if !Supported() {
 				// Unsupported platform: executed wrappers answer typed unsupported.
-				// Enumerating the roots lets a session reach that typed answer
-				// instead of command-not-found; no process can start here.
+				// Enumerating regular files lets a session reach that typed answer
+				// instead of command-not-found; no process can start here. Windows
+				// file modes carry no 0o111 bit, so the executable-bit check of the
+				// supported path cannot be reused (it would enumerate nothing).
 				if entry.IsDir() {
 					continue
 				}
 				info, infoErr := entry.Info()
-				if infoErr != nil || !info.Mode().IsRegular() || info.Mode()&0o111 == 0 {
+				if infoErr != nil || !info.Mode().IsRegular() {
 					continue
 				}
 				seen[name] = true

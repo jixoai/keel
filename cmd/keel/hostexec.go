@@ -247,16 +247,6 @@ func (g hostExecGuardianAnswerGate) AuthorizeGuardianAnswer(ctx context.Context,
 	return g.sandbox.AuthorizeGuardianAnswer(ctx, tenantID, sessionID, decisionID, caller)
 }
 
-// BashHostExecGuardian reports whether decisionID is a pending host-exec
-// guardian decision (so the route dispatches it to the host-exec gate instead
-// of the sandbox owner rule).
-func (g hostExecGuardianAnswerGate) BashHostExecGuardian(decisionID uuid.UUID) bool {
-	if g.hostExec == nil {
-		return false
-	}
-	return g.hostExec.PendingDecisionKind(decisionID)
-}
-
 func (g hostExecGuardianAnswerGate) AuthorizeGuardianAnswerKind(ctx context.Context, kind string, tenantID, sessionID, decisionID uuid.UUID, caller sandbox.Caller) (time.Time, error) {
 	if kind == approval.KindHostExecGuardian {
 		if g.hostExec == nil {

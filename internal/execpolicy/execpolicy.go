@@ -255,7 +255,15 @@ func (p Policy) decideResolved(raw, resolvedIdentity string) Decision {
 	rawDecision := p.decideCandidate(raw, nil, -1)
 	if resolvedIdentity != "" && resolvedIdentity != raw {
 		targetDecision := p.decideCandidate(resolvedIdentity, nil, -1)
-		best := stricterDecision(rawDecision, targetDecision)
+		best := targetDecision
+		if rawDecision.Matched {
+			// An explicit rule for the typed alias name (a deny pattern "n*", for
+			// example) still restricts the alias. A policy that simply does not
+			// name the alias lets the resolved target decide, so a tenant
+			// whitelist default-deny does not reject an alias a more specific
+			// scope declared for a target the whitelist allows.
+			best = stricterDecision(rawDecision, targetDecision)
+		}
 		best.Identity = resolvedIdentity
 		return best
 	}

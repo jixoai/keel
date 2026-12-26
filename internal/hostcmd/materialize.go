@@ -59,7 +59,14 @@ type MaterializedWorkspace struct {
 	original     map[string]materializedFile
 	originalDirs map[string]bool
 	cleaned      bool
+	// removeRoot is the temp-root remover seam (tests inject a failure to prove
+	// cleanup errors propagate); nil uses os.RemoveAll.
+	removeRoot func(string) error
 }
+
+// removeTempRoot is the package-level indirection tests swap to inject a
+// cleanup failure. Production always uses os.RemoveAll.
+var removeTempRoot = os.RemoveAll
 
 type materializedFile struct {
 	hash string
@@ -99,6 +106,7 @@ func MaterializeWorkspace(ctx context.Context, fsys WorkspaceFS, prefix, scratch
 		prefix:       prefix,
 		original:     make(map[string]materializedFile),
 		originalDirs: make(map[string]bool),
+		removeRoot:   removeTempRoot,
 	}
 	for _, dir := range []string{"workspace", "scratch"} {
 		if mkErr := os.MkdirAll(filepath.Join(root, dir), 0o700); mkErr != nil {
@@ -342,26 +350,17 @@ func (m *MaterializedWorkspace) Reconcile(ctx context.Context, fsys WorkspaceFS)
 		return err
 	}
 
-	// Created/modified directly under the prefix: reconcile files first so a
-	// directory can then be created for an empty new dir.
-	for _, rel := range sortedKeys(present) {
-		after := present[rel]
-		before, existed := m.original[rel]
-		if existed && before.hash == after.hash && before.mode == after.mode {
-			continue
-		}
-		hostFile := filepath.Join(workspaceDir, filepath.FromSlash(rel))
-		reader, err := os.Open(hostFile)
-		if err != nil {
-			return errorf(CodeWorkspaceMaterializeFailed, "open changed workspace file %q: %v", rel, err)
-		}
-		writeErr := fsys.WriteStream(ctx, m.prefix+"/"+rel, after.mode, reader)
-		_ = reader.Close()
-		if writeErr != nil {
-			return errorf(CodeWorkspaceMaterializeFailed, "write back workspace file %q: %v", rel, writeErr)
-		}
-	}
-	// Deleted files (deepest first so files are removed before their parents).
+	// Reconcile order is significant for the production layerfs workspace: a
+	// new file's parent directory path must already exist when the file is
+	// streamed in (gbashfs OpenFile requires the parent directory node; it does
+	// not create parents), and a directory path that became a file must be
+	// removed before the file is written at the same path. So:
+	//   1. deleted files (deepest first),
+	//   2. removed directories (deepest first; this also clears a dir path that
+	//      is now a file, and a file path that is now a directory was cleared
+	//      by step 1),
+	//   3. new directories (shallowest first, so parents exist),
+	//   4. created/modified files (sorted; parents exist by now).
 	deleted := make([]string, 0)
 	for rel := range m.original {
 		if _, ok := present[rel]; !ok {
@@ -380,26 +379,6 @@ func (m *MaterializedWorkspace) Reconcile(ctx context.Context, fsys WorkspaceFS)
 			return errorf(CodeWorkspaceMaterializeFailed, "remove deleted workspace file %q: %v", rel, err)
 		}
 	}
-	// New directories (shallowest first), including empty ones.
-	newDirs := make([]string, 0)
-	for rel := range presentDirs {
-		if !m.originalDirs[rel] {
-			newDirs = append(newDirs, rel)
-		}
-	}
-	sort.Slice(newDirs, func(i, j int) bool {
-		di, dj := strings.Count(newDirs[i], "/"), strings.Count(newDirs[j], "/")
-		if di != dj {
-			return di < dj
-		}
-		return newDirs[i] < newDirs[j]
-	})
-	for _, rel := range newDirs {
-		if err := fsys.MkdirAll(ctx, m.prefix+"/"+rel, 0o755); err != nil {
-			return errorf(CodeWorkspaceMaterializeFailed, "create workspace dir %q: %v", rel, err)
-		}
-	}
-	// Removed directories (deepest first).
 	removedDirs := make([]string, 0)
 	for rel := range m.originalDirs {
 		if !presentDirs[rel] {
@@ -418,6 +397,45 @@ func (m *MaterializedWorkspace) Reconcile(ctx context.Context, fsys WorkspaceFS)
 			return errorf(CodeWorkspaceMaterializeFailed, "remove workspace dir %q: %v", rel, err)
 		}
 	}
+	newDirs := make([]string, 0)
+	for rel := range presentDirs {
+		if !m.originalDirs[rel] {
+			newDirs = append(newDirs, rel)
+		}
+	}
+	sort.Slice(newDirs, func(i, j int) bool {
+		di, dj := strings.Count(newDirs[i], "/"), strings.Count(newDirs[j], "/")
+		if di != dj {
+			return di < dj
+		}
+		return newDirs[i] < newDirs[j]
+	})
+	for _, rel := range newDirs {
+		if err := fsys.MkdirAll(ctx, m.prefix+"/"+rel, 0o755); err != nil {
+			return errorf(CodeWorkspaceMaterializeFailed, "create workspace dir %q: %v", rel, err)
+		}
+	}
+	changedFiles := make([]string, 0, len(present))
+	for _, rel := range sortedKeys(present) {
+		after := present[rel]
+		if before, existed := m.original[rel]; existed && before.hash == after.hash && before.mode == after.mode {
+			continue
+		}
+		changedFiles = append(changedFiles, rel)
+	}
+	for _, rel := range changedFiles {
+		after := present[rel]
+		hostFile := filepath.Join(workspaceDir, filepath.FromSlash(rel))
+		reader, err := os.Open(hostFile)
+		if err != nil {
+			return errorf(CodeWorkspaceMaterializeFailed, "open changed workspace file %q: %v", rel, err)
+		}
+		writeErr := fsys.WriteStream(ctx, m.prefix+"/"+rel, after.mode, reader)
+		_ = reader.Close()
+		if writeErr != nil {
+			return errorf(CodeWorkspaceMaterializeFailed, "write back workspace file %q: %v", rel, writeErr)
+		}
+	}
 	return nil
 }
 
@@ -433,7 +451,11 @@ func (m *MaterializedWorkspace) Cleanup() error {
 	if m.root == "" {
 		return nil
 	}
-	if err := os.RemoveAll(m.root); err != nil {
+	remove := m.removeRoot
+	if remove == nil {
+		remove = removeTempRoot
+	}
+	if err := remove(m.root); err != nil {
 		return errorf(CodeWorkspaceMaterializeFailed, "remove host temp root: %v", err)
 	}
 	return nil

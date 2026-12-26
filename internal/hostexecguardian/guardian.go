@@ -537,22 +537,6 @@ func (t *Transport) AuthorizeAnswer(_ context.Context, tenantID, sessionID, deci
 	return time.Time{}, hostexec.ErrGuardianRequestNotFound
 }
 
-// PendingDecisionKind reports whether decisionID is a pending host-exec guardian
-// decision. The composite HTTP answer gate uses it to dispatch by kind.
-func (t *Transport) PendingDecisionKind(decisionID uuid.UUID) bool {
-	if t == nil {
-		return false
-	}
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	for _, entry := range t.pending {
-		if entry.decisionID == decisionID {
-			return true
-		}
-	}
-	return false
-}
-
 func (t *Transport) deps() (*harnessext.DecisionBroker, SessionResolver) {
 	t.mu.Lock()
 	defer t.mu.Unlock()

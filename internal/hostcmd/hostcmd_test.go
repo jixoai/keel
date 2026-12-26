@@ -317,3 +317,32 @@ func TestResolverForbiddenRootRenamedAndSymlinkedAfterBuild(t *testing.T) {
 		t.Fatal("ResolveCommand accepted an executable inside the renamed/symlinked forbidden root")
 	}
 }
+
+// TestCommandNamesUnsupportedPlatformEnumeratesRegularFiles pins the Windows/js
+// candidate scan (review B-P2): file modes there carry no 0o111 bit, so the
+// unsupported path must enumerate regular files without the executable-bit
+// check. A typed name then reaches the wrapper's typed unsupported answer.
+func TestCommandNamesUnsupportedPlatformEnumeratesRegularFiles(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "tool.exe"), []byte("not-a-real-binary"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	resolver := NewResolver([]string{root}, nil)
+	withPlatform(t, false)
+	names := resolver.CommandNames()
+	found := false
+	for _, name := range names {
+		if name == "tool.exe" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("unsupported CommandNames = %v, want the regular file without 0o111", names)
+	}
+	withPlatform(t, true)
+	for _, name := range resolver.CommandNames() {
+		if name == "tool.exe" {
+			t.Fatal("supported CommandNames accepted a non-executable file")
+		}
+	}
+}

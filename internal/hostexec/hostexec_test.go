@@ -13,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -321,33 +322,28 @@ func TestPrecedenceHostCannotShadowInjectedCommands(t *testing.T) {
 	if err != nil {
 		t.Fatalf("session options: %v", err)
 	}
-	hasKeelWrapper := false
+	// The ExtraCommands keel is in options.Commands (the slice-1b command); the
+	// host wrapper for keel must not be added beside it. Assert by name, not by
+	// a derived count (a count computed from the same slice is tautological).
+	seen := make(map[string]int, len(options.Commands))
 	for _, command := range options.Commands {
-		if command.Name == "keel" {
-			hasKeelWrapper = true
+		seen[command.Name]++
+	}
+	if seen["keel"] != 1 {
+		t.Fatalf("keel command registered %d times (host wrapper shadowed/injected duplicate)", seen["keel"])
+	}
+	for name, count := range seen {
+		if count != 1 {
+			t.Fatalf("command %q registered %d times", name, count)
 		}
 	}
-	// The ExtraCommands keel is in options.Commands (the slice-1b command); the
-	// host wrapper for keel must not be added beside it. Count wrappers: only the
-	// permitted host names other than virtual/injected.
-	if hasKeelWrapper && len(options.Commands) != 1+countPermittedHostWrappers(options) {
-		// Sanity: host wrappers exclude reserved names including keel via
-		// extraInjected. Check keel appears exactly once.
-		keelCount := 0
-		for _, command := range options.Commands {
-			if command.Name == "keel" {
-				keelCount++
+	if options.AllowedCommands != nil {
+		for _, name := range options.AllowedCommands {
+			if name == "keel" && seen["keel"] == 0 {
+				t.Fatal("keel is in the command view but not registered")
 			}
 		}
-		if keelCount != 1 {
-			t.Fatalf("keel command registered %d times (host wrapper shadowed/injected duplicate)", keelCount)
-		}
 	}
-}
-
-func countPermittedHostWrappers(options bashbridge.SessionOptions) int {
-	// Every wrapper is a host executable name; ExtraCommands are appended first.
-	return len(options.Commands) - 1
 }
 
 func TestBlacklistDeniesNameAndPatternStructurally(t *testing.T) {
@@ -361,15 +357,15 @@ func TestBlacklistDeniesNameAndPatternStructurally(t *testing.T) {
 		},
 	})
 	ctx := context.Background()
-	_, stdout, stderr, _ := env.runScript(ctx, "vite; echo vite=$?; node --version", nil)
-	if strings.Contains(stdout, "vite-ok") {
-		t.Fatalf("denied vite ran: %q", stdout)
+	_, stdout, stderr, _ := env.runScript(ctx, "vite; echo vite=$?; vite-build; echo build=$?; node --version", nil)
+	if strings.Contains(stdout, "vite-ok") || strings.Contains(stdout, "vite-build-ok") {
+		t.Fatalf("denied vite/vite-build ran: %q", stdout)
 	}
 	if !strings.Contains(stdout, "node-version-1") {
 		t.Fatalf("allowed node did not run: %q", stdout)
 	}
-	if !strings.Contains(stdout, "vite=126") {
-		t.Fatalf("blacklisted vite did not fail structurally (126): stdout=%q stderr=%q", stdout, stderr)
+	if !strings.Contains(stdout, "vite=126") || !strings.Contains(stdout, "build=126") {
+		t.Fatalf("blacklisted vite/vite-build did not fail structurally (126): stdout=%q stderr=%q", stdout, stderr)
 	}
 	denied := env.eventsNamed(EventHostExecDenied)
 	found := false
@@ -497,7 +493,7 @@ func TestAliasToGuardianAndGuardianOnBuiltin(t *testing.T) {
 		t.Fatalf("alias-to-guardian request = %+v, want g -> git with bot scope", last)
 	}
 	if !strings.Contains(stdout, "git version 2.0") {
-		t.Fatalf("guardian-allowed alias did not run git: %q", stdout)
+		t.Fatalf("guardian-allowed alias did not run git: stdout=%q stderr=%q", stdout, stderr)
 	}
 }
 
@@ -702,6 +698,9 @@ func TestUnsupportedPlatformAnswersTypedUnsupported(t *testing.T) {
 	if strings.Contains(stdout.String(), "node-version-1") {
 		t.Fatalf("unsupported platform ran a host executable: %q stdout=%q", stdout.String(), stderr.String())
 	}
+	if !strings.Contains(stderr.String(), "unsupported") {
+		t.Fatalf("a typed host name did not answer typed unsupported at session level: stderr=%q", stderr.String())
+	}
 	// The virtual shell stays available: a virtual command runs.
 	_, stdout2, stderr2, _ := env.runScript(ctx, "ls", nil)
 	if strings.Contains(stdout2, "HOST-LS") || strings.Contains(stderr2, "command not found") {
@@ -739,6 +738,9 @@ func TestSymlinkSwapInHostRootRefusedBeforeStart(t *testing.T) {
 	}
 	if !strings.Contains(stderr.String(), "outside_root") {
 		t.Fatalf("swapped symlink diagnostic = %q, want typed containment refusal", stderr.String())
+	}
+	if strings.Contains(stderr.String(), ": :") {
+		t.Fatalf("refusal diagnostic has a double-colon separator: %q", stderr.String())
 	}
 	denied := env.eventsNamed(EventHostExecDenied)
 	found := false
@@ -901,5 +903,318 @@ func TestSourceBuiltinAndRelativePathAreCoveredByTheHook(t *testing.T) {
 	_, stdout, _, _ = env.runScript(ctx, "./node --version; echo relative=$?", nil)
 	if strings.Contains(stdout, "node-version-1") {
 		t.Fatalf("./node ran a host binary through the virtual FS: %q", stdout)
+	}
+}
+
+// TestCommandVIsTruthfulForDeniedNames extends the resolution contract: a host
+// name the effective policy denies must not resolve through `command -v`/`type`
+// even though the full gbash registry keeps a PATH stub for every command.
+func TestCommandVIsTruthfulForDeniedNames(t *testing.T) {
+	env := newHostExecEnv(t, nil)
+	env.source.put(env.tenant, access.PermissionPolicy{
+		Subject: access.PolicySubject{Kind: execpolicy.SubjectTenant, ID: env.tenant.String()},
+		Default: execpolicy.ModeAllow,
+		Rules:   []execpolicy.Rule{{Mode: execpolicy.ModeDeny, Name: "vite"}, {Mode: execpolicy.ModeDeny, Pattern: "vite*"}},
+	})
+	ctx := context.Background()
+	_, stdout, stderr, _ := env.runScript(ctx, "command -v node; echo node=$?; command -v ls; echo ls=$?", nil)
+	if !strings.Contains(stdout, "node=0") || !strings.Contains(stdout, "ls=0") {
+		t.Fatalf("allowed names are not resolvable: %q", stdout)
+	}
+	for _, script := range []string{"command -v vite; echo vite=$?", "command -V vite; echo V=$?", "type vite; echo type=$?"} {
+		_, out, errOut, _ := env.runScript(ctx, script, nil)
+		if strings.Contains(out, "/vite") || strings.Contains(out, "vite is") {
+			t.Fatalf("denied host name resolved via %q: stdout=%q stderr=%q", script, out, errOut)
+		}
+		for _, line := range strings.Split(out, "\n") {
+			if (strings.HasPrefix(line, "vite=") || strings.HasPrefix(line, "V=") || strings.HasPrefix(line, "type=")) && strings.HasSuffix(line, "=0") {
+				t.Fatalf("denied host name resolved successfully via %q: %q", script, line)
+			}
+		}
+	}
+	_ = stderr
+}
+
+func TestMatchedRuleExecutableIsLaunched(t *testing.T) {
+	env := newHostExecEnv(t, nil)
+	custom := writeHostScript(t, env.root, "custom-node", "printf 'custom-node\\n'\n")
+	env.rebuild()
+	env.source.put(env.tenant, access.PermissionPolicy{
+		Subject: access.PolicySubject{Kind: execpolicy.SubjectTenant, ID: env.tenant.String()},
+		Default: execpolicy.ModeAllow,
+		Rules:   []execpolicy.Rule{{Mode: execpolicy.ModeAllow, Name: "node", Executable: custom}},
+	})
+	ctx := context.Background()
+	_, stdout, stderr, _ := env.runScript(ctx, "node --version", nil)
+	if !strings.Contains(stdout, "custom-node") {
+		t.Fatalf("rule executable was ignored: stdout=%q stderr=%q", stdout, stderr)
+	}
+	if strings.Contains(stdout, "node-version-1") {
+		t.Fatalf("the PATH-resolved node ran instead of the rule executable: %q", stdout)
+	}
+}
+
+func TestAllowToGuardianRaceFailsClosed(t *testing.T) {
+	env := newHostExecEnv(t, nil)
+	flip := &flipPolicySource{base: env.source}
+	env.source.put(env.tenant, access.PermissionPolicy{
+		Subject: access.PolicySubject{Kind: execpolicy.SubjectTenant, ID: env.tenant.String()},
+		Default: execpolicy.ModeAllow,
+	})
+	env.builder = NewBuilder(SessionBuilderOptions{
+		Source:     flip,
+		Principals: staticPrincipals{principal: SessionPrincipal{TenantID: env.tenant, SessionID: env.session, BotID: env.bot, AccountID: env.account}, found: true},
+		Resolver:   env.resolver,
+		Runner:     env.runner,
+		Guardian:   env.guardian,
+		Audit:      func(ev Event) { *env.events = append(*env.events, ev) },
+	})
+	env.guardian.answer = func(request GuardianRequest) (GuardianDecision, error) {
+		return GuardianDecision{Allowed: true, RequestID: request.ID}, nil
+	}
+	ctx := context.Background()
+	_, stdout, stderr, _ := env.runScript(ctx, "node --version", nil)
+	if strings.Contains(stdout, "node-version-1") {
+		t.Fatalf("allow->guardian race ran the host command without a decision: %q", stdout)
+	}
+	if !strings.Contains(stderr, ReasonGuardianDenied) {
+		t.Fatalf("race refusal = %q, want guardian_denied (fail closed)", stderr)
+	}
+	if env.guardian.count() != 0 {
+		t.Fatalf("the wrapper asked the guardian again: requests=%+v", env.guardian.requests)
+	}
+}
+
+// flipPolicySource returns allow for the first two tenant policy reads (session
+// build and bridge gate), then a guardian rule (the wrapper re-read).
+type flipPolicySource struct {
+	base  *fakeSource
+	mu    sync.Mutex
+	reads int
+}
+
+func (f *flipPolicySource) GetPermissionPolicy(ctx context.Context, tenantID uuid.UUID, kind string, subject access.PolicySubject) (access.PermissionPolicy, bool, error) {
+	policy, found, err := f.base.GetPermissionPolicy(ctx, tenantID, kind, subject)
+	if err != nil || !found || subject.Kind != execpolicy.SubjectTenant {
+		return policy, found, err
+	}
+	f.mu.Lock()
+	f.reads++
+	reads := f.reads
+	f.mu.Unlock()
+	if reads >= 3 {
+		return access.PermissionPolicy{
+			TenantID: tenantID, Kind: access.PolicyKindShellHostExec, Subject: subject,
+			Default: execpolicy.ModeAllow,
+			Rules:   []execpolicy.Rule{{Mode: execpolicy.ModeGuardian, Name: "node"}},
+		}, true, nil
+	}
+	return policy, true, nil
+}
+
+func TestDeniedDefaultIsAttributedToItsScope(t *testing.T) {
+	env := newHostExecEnv(t, nil)
+	env.source.put(env.tenant, access.PermissionPolicy{
+		Subject: access.PolicySubject{Kind: execpolicy.SubjectTenant, ID: env.tenant.String()},
+		Default: execpolicy.ModeDeny,
+		Rules:   []execpolicy.Rule{{Mode: execpolicy.ModeAllow, Name: "node"}},
+	})
+	ctx := context.Background()
+	_, _, _, _ = env.runScript(ctx, "git; node --version", nil)
+	found := false
+	for _, event := range env.eventsNamed(EventHostExecDenied) {
+		if event.Subject == "git" {
+			found = true
+			if event.ScopeKind != execpolicy.SubjectTenant || event.ScopeID != env.tenant.String() {
+				t.Fatalf("default-deny audit scope = %s/%s, want tenant/%s", event.ScopeKind, event.ScopeID, env.tenant)
+			}
+			if event.Reason != ReasonDefaultDeny {
+				t.Fatalf("default-deny audit reason = %q, want %q", event.Reason, ReasonDefaultDeny)
+			}
+		}
+	}
+	if !found {
+		t.Fatalf("denied default produced no audit: %+v", *env.events)
+	}
+}
+
+func TestCrossScopeAliasWorksUnderTenantWhitelist(t *testing.T) {
+	env := newHostExecEnv(t, nil)
+	env.source.put(env.tenant, access.PermissionPolicy{
+		Subject: access.PolicySubject{Kind: execpolicy.SubjectTenant, ID: env.tenant.String()},
+		Default: execpolicy.ModeDeny,
+		Rules:   []execpolicy.Rule{{Mode: execpolicy.ModeAllow, Name: "node"}},
+	})
+	env.source.put(env.tenant, access.PermissionPolicy{
+		Subject: access.PolicySubject{Kind: execpolicy.SubjectBot, ID: env.bot},
+		Default: execpolicy.ModeAllow,
+		Rules:   []execpolicy.Rule{{Mode: execpolicy.ModeAllow, Name: "node", Alias: "n"}},
+	})
+	ctx := context.Background()
+	_, stdout, stderr, _ := env.runScript(ctx, "n --version; command -v n; echo status=$?", nil)
+	if !strings.Contains(stdout, "node-version-1") {
+		t.Fatalf("cross-scope alias did not run its allowed target: stdout=%q stderr=%q", stdout, stderr)
+	}
+	if !strings.Contains(stdout, "status=0") {
+		t.Fatalf("cross-scope alias resolution failed: %q", stdout)
+	}
+}
+
+func TestGuardianTimeoutClamp(t *testing.T) {
+	cases := []struct {
+		in, want time.Duration
+	}{
+		{0, DefaultGuardianTimeout},
+		{10 * time.Millisecond, 50 * time.Millisecond},
+		{50 * time.Millisecond, 50 * time.Millisecond},
+		{30 * time.Second, 30 * time.Second},
+		{2 * time.Minute, MaxGuardianTimeout},
+	}
+	for _, tc := range cases {
+		builder := NewBuilder(SessionBuilderOptions{GuardianTimeout: tc.in})
+		if builder.opts.GuardianTimeout != tc.want {
+			t.Fatalf("GuardianTimeout(%v) = %v, want %v", tc.in, builder.opts.GuardianTimeout, tc.want)
+		}
+	}
+}
+
+func TestRecordTraceDedupesStructuralDenials(t *testing.T) {
+	env := newHostExecEnv(t, nil)
+	env.source.put(env.tenant, access.PermissionPolicy{
+		Subject: access.PolicySubject{Kind: execpolicy.SubjectTenant, ID: env.tenant.String()},
+		Default: execpolicy.ModeAllow,
+		Rules:   []execpolicy.Rule{{Mode: execpolicy.ModeDeny, Name: "vite"}},
+	})
+	options := env.sessionOptions()
+	hook, ok := options.Policy.(*sessionHook)
+	if !ok {
+		t.Fatalf("session policy = %T", options.Policy)
+	}
+	before := len(env.eventsNamed(EventHostExecDenied))
+	denial := bashbridge.PolicyDenial{Command: "vite", Reason: bashbridge.ReasonCommandNotInView}
+	hook.recordTrace(denial)
+	hook.recordTrace(denial)
+	if got := len(env.eventsNamed(EventHostExecDenied)) - before; got != 1 {
+		t.Fatalf("duplicate structural denial audited %d times, want 1", got)
+	}
+}
+
+func TestResidualBoundaryAllowsKeelIdentityHostRead(t *testing.T) {
+	env := newHostExecEnv(t, nil)
+	outside := filepath.Join(t.TempDir(), "outside.txt")
+	if err := os.WriteFile(outside, []byte("host-readable\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	writeHostScript(t, env.root, "reader", `while IFS= read -r line; do printf '%s\n' "$line"; done < "$1"
+`)
+	env.rebuild()
+	ctx := context.Background()
+	_, stdout, stderr, _ := env.runScript(ctx, "reader "+outside, nil)
+	if !strings.Contains(stdout, "host-readable") {
+		t.Fatalf("residual boundary did not permit the keel-identity read: stdout=%q stderr=%q", stdout, stderr)
+	}
+}
+
+// TestRealNodeAndGitAcceptance runs the actual deployment binaries rather than
+// test scripts (review C-P2): node --version and git --version through the
+// session bash over a resolver built from the canonical directories of the
+// binaries found on PATH. It skips only when the deployment has no such
+// binaries; it does not install them.
+func TestRealNodeAndGitAcceptance(t *testing.T) {
+	requireSupported(t)
+	canonicalDir := func(name string) (string, bool) {
+		found, err := exec.LookPath(name)
+		if err != nil {
+			return "", false
+		}
+		resolved, err := filepath.EvalSymlinks(found)
+		if err != nil {
+			return "", false
+		}
+		return filepath.Dir(resolved), true
+	}
+	nodeDir, hasNode := canonicalDir("node")
+	gitDir, hasGit := canonicalDir("git")
+	if !hasNode || !hasGit {
+		t.Skipf("real node/git not installed (node=%v git=%v)", hasNode, hasGit)
+	}
+	roots := []string{nodeDir}
+	if gitDir != nodeDir {
+		roots = append(roots, gitDir)
+	}
+	resolver := hostcmd.NewResolver(roots, nil)
+	runner := hostcmd.NewRunner(hostcmd.RunnerOptions{Resolver: resolver, ScratchRoot: t.TempDir()})
+	builder := NewBuilder(SessionBuilderOptions{Resolver: resolver, Runner: runner})
+	tenant, sessionID := uuid.New(), uuid.New()
+	options, err := builder.SessionOptions(context.Background(), tenant, sessionID)
+	if err != nil {
+		t.Fatalf("session options: %v", err)
+	}
+	bridge := bashbridge.New(bashbridge.Config{Commands: bashbridge.NewJobCommands(nil)})
+	session, err := bridge.NewSessionWithOptions(context.Background(), options)
+	if err != nil {
+		t.Fatalf("new session: %v", err)
+	}
+	defer session.Close()
+	var stdout, stderr bytes.Buffer
+	result, err := session.Run(context.Background(), bashbridge.RunSpec{Command: "node --version; git --version", Stdout: &stdout, Stderr: &stderr})
+	if err != nil {
+		t.Fatalf("real binary run: %v stderr=%q", err, stderr.String())
+	}
+	if result.ExitCode != 0 {
+		t.Fatalf("real binary exit = %d stdout=%q stderr=%q", result.ExitCode, stdout.String(), stderr.String())
+	}
+	if !strings.Contains(stdout.String(), "v") || !strings.Contains(stdout.String(), "git version") {
+		t.Fatalf("real binaries did not run: stdout=%q stderr=%q", stdout.String(), stderr.String())
+	}
+}
+
+// TestPolicyWideningTakesEffectAtNextSessionBuild pins the documented live
+// semantics (review B-P2/P3): a live deny applies to the next command, while a
+// loosening that adds a host name the build-time view never contained takes
+// effect at the next session build.
+func TestPolicyWideningTakesEffectAtNextSessionBuild(t *testing.T) {
+	env := newHostExecEnv(t, nil)
+	env.source.put(env.tenant, access.PermissionPolicy{
+		Subject: access.PolicySubject{Kind: execpolicy.SubjectTenant, ID: env.tenant.String()},
+		Default: execpolicy.ModeAllow,
+		Rules:   []execpolicy.Rule{{Mode: execpolicy.ModeDeny, Name: "vite"}},
+	})
+	ctx := context.Background()
+	options := env.sessionOptions()
+	session, err := env.bridge.NewSessionWithOptions(ctx, options)
+	if err != nil {
+		t.Fatalf("session: %v", err)
+	}
+	var stdout, stderr bytes.Buffer
+	if _, err := session.Run(ctx, bashbridge.RunSpec{Command: "vite", Stdout: &stdout, Stderr: &stderr}); err != nil {
+		t.Fatalf("denied run: %v", err)
+	}
+	if strings.Contains(stdout.String(), "vite-ok") {
+		session.Close()
+		t.Fatalf("denied vite ran at build time: %q", stdout.String())
+	}
+	// Widen the policy (remove the deny) while the session is live.
+	env.source.put(env.tenant, access.PermissionPolicy{
+		Subject: access.PolicySubject{Kind: execpolicy.SubjectTenant, ID: env.tenant.String()},
+		Default: execpolicy.ModeAllow,
+	})
+	stdout.Reset()
+	stderr.Reset()
+	if _, err := session.Run(ctx, bashbridge.RunSpec{Command: "vite", Stdout: &stdout, Stderr: &stderr}); err != nil {
+		session.Close()
+		t.Fatalf("live widened run: %v", err)
+	}
+	if strings.Contains(stdout.String(), "vite-ok") {
+		session.Close()
+		t.Fatalf("a name absent from the build-time view was added live: %q", stdout.String())
+	}
+	if err := session.Close(); err != nil {
+		t.Fatalf("close: %v", err)
+	}
+	// A new session build sees the widened view.
+	_, freshOut, freshErr, _ := env.runScript(ctx, "vite", nil)
+	if !strings.Contains(freshOut, "vite-ok") {
+		t.Fatalf("widened policy did not apply at the next session build: stdout=%q stderr=%q", freshOut, freshErr)
 	}
 }

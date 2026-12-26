@@ -301,8 +301,17 @@ printf 'arg2=%s\n' "$2"
 		t.Fatalf("run: %v", err)
 	}
 	out := stdout.String()
-	if !strings.Contains(out, "arg1=") || strings.Contains(out, "arg1=/workspace/dir/x.txt") || !strings.Contains(out, "arg1="+filepath.Join("keel-hostcmd", "")) && !strings.Contains(out, "arg1=/") {
+	arg1 := ""
+	for _, line := range strings.Split(out, "\n") {
+		if strings.HasPrefix(line, "arg1=") {
+			arg1 = strings.TrimPrefix(line, "arg1=")
+		}
+	}
+	if arg1 == "" || arg1 == "/workspace/dir/x.txt" {
 		t.Fatalf("argv translation output = %q", out)
+	}
+	if !filepath.IsAbs(arg1) || filepath.Base(arg1) != "x.txt" {
+		t.Fatalf("translated argv = %q, want an absolute host path to x.txt", arg1)
 	}
 	if !strings.Contains(out, "arg2=relative.txt") {
 		t.Fatalf("relative token was rewritten: %q", out)
@@ -354,11 +363,15 @@ func TestMaterializeCleanupOnEveryPath(t *testing.T) {
 	writeScript(t, root, "noop", "exit 0\n")
 	writeScript(t, root, "fail", "exit 3\n")
 	writeScript(t, root, "sleepy", "sleep 30\n")
+	bad := filepath.Join(root, "badinterp")
+	if err := os.WriteFile(bad, []byte("#!/nonexistent/interp\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
 	scratch := t.TempDir()
 	runner, _, _ := testRunnerRoots(t, []string{root, "/bin", "/usr/bin"}, func(opts *RunnerOptions) { opts.ScratchRoot = scratch; opts.Audit = nil; opts.OperatorAudit = nil })
 	ws := newMemoryWorkspace()
 	// Success, nonzero exit and error path all remove their temp root.
-	for _, name := range []string{"noop", "fail", "missing"} {
+	for _, name := range []string{"noop", "fail", "badinterp", "missing"} {
 		_, _ = runner.Run(context.Background(), ExecRequest{Command: name, Workspace: ws, SandboxCwd: "/workspace"})
 		entries, err := os.ReadDir(scratch)
 		if err != nil {
@@ -503,5 +516,107 @@ func TestMaterializeCleanupErrorIsTyped(t *testing.T) {
 	}
 	if CodeOf(errorf(CodeWorkspaceMaterializeFailed, "x")) != CodeWorkspaceMaterializeFailed {
 		t.Fatal("typed workspace error lost its code")
+	}
+}
+
+// strictWorkspace refuses to create a file whose parent directory does not
+// exist, matching the production gbashfs/layerfs workspace (OpenFile requires
+// the parent directory node). memoryWorkspace.put auto-creates parents, which
+// masked the reconcile ordering bug: a new nested file was written before its
+// new parent directory.
+type strictWorkspace struct{ *memoryWorkspace }
+
+func (w strictWorkspace) WriteFile(ctx context.Context, name string, data []byte, perm iofs.FileMode) error {
+	if err := w.requireParent(name); err != nil {
+		return err
+	}
+	return w.memoryWorkspace.WriteFile(ctx, name, data, perm)
+}
+
+func (w strictWorkspace) WriteStream(ctx context.Context, name string, perm iofs.FileMode, r io.Reader) error {
+	if err := w.requireParent(name); err != nil {
+		return err
+	}
+	return w.memoryWorkspace.WriteStream(ctx, name, perm, r)
+}
+
+func (w strictWorkspace) requireParent(name string) error {
+	parent := path.Dir(path.Clean(name))
+	w.memoryWorkspace.mu.Lock()
+	defer w.memoryWorkspace.mu.Unlock()
+	if !w.memoryWorkspace.dirs[parent] {
+		return &os.PathError{Op: "create", Path: name, Err: iofs.ErrNotExist}
+	}
+	return nil
+}
+
+func TestMaterializeReconcileCreatesNestedParentsBeforeFiles(t *testing.T) {
+	requireSupported(t)
+	root := t.TempDir()
+	writeScript(t, root, "nested", `mkdir -p alpha/beta/gamma
+printf 'deep\n' > alpha/beta/gamma/file.txt
+`)
+	ws := &strictWorkspace{newMemoryWorkspace()}
+	runner, _, _ := testRunnerRoots(t, []string{root, "/bin", "/usr/bin"}, func(opts *RunnerOptions) { opts.Audit = nil; opts.OperatorAudit = nil })
+	if _, err := runner.Run(context.Background(), ExecRequest{Command: "nested", Workspace: ws, SandboxCwd: "/workspace"}); err != nil {
+		t.Fatalf("nested reconcile: %v", err)
+	}
+	files := ws.snapshot()
+	if files["/workspace/alpha/beta/gamma/file.txt"] != "deep\n" {
+		t.Fatalf("nested file = %q", files["/workspace/alpha/beta/gamma/file.txt"])
+	}
+	if !ws.dirs["/workspace/alpha/beta/gamma"] {
+		t.Fatal("nested directories were not reconciled")
+	}
+}
+
+func TestMaterializeReconcileDirFileSwap(t *testing.T) {
+	requireSupported(t)
+	root := t.TempDir()
+	writeScript(t, root, "swap", `rm -rf convert
+printf 'now-a-file\n' > convert
+rm -f single
+mkdir single
+printf 'now-a-child\n' > single/child.txt
+`)
+	ws := &strictWorkspace{newMemoryWorkspace()}
+	ws.put("/workspace/convert/old.txt", []byte("old\n"), 0o644)
+	ws.put("/workspace/single", []byte("old-file\n"), 0o644)
+	runner, _, _ := testRunnerRoots(t, []string{root, "/bin", "/usr/bin"}, func(opts *RunnerOptions) { opts.Audit = nil; opts.OperatorAudit = nil })
+	if _, err := runner.Run(context.Background(), ExecRequest{Command: "swap", Workspace: ws, SandboxCwd: "/workspace"}); err != nil {
+		t.Fatalf("dir/file swap reconcile: %v", err)
+	}
+	files := ws.snapshot()
+	if files["/workspace/convert"] != "now-a-file\n" {
+		t.Fatalf("dir->file = %q (files=%v)", files["/workspace/convert"], files)
+	}
+	if _, ok := files["/workspace/convert/old.txt"]; ok {
+		t.Fatal("old child survived a dir->file replacement")
+	}
+	if files["/workspace/single/child.txt"] != "now-a-child\n" {
+		t.Fatalf("file->dir child = %q (files=%v)", files["/workspace/single/child.txt"], files)
+	}
+}
+
+func TestRunnerRejectsWorkspaceArgEscapeBeforeStart(t *testing.T) {
+	requireSupported(t)
+	root := t.TempDir()
+	writeScript(t, root, "pwdarg", `printf 'arg=%s\n' "$1"
+`)
+	ws := newMemoryWorkspace()
+	ws.put("/workspace/a.txt", []byte("a"), 0o644)
+	runner, events, _ := testRunnerRoots(t, []string{root, "/bin", "/usr/bin"}, nil)
+	for _, arg := range []string{"/workspace/../escape", "/workspace/a/../../etc/passwd"} {
+		var stdout bytes.Buffer
+		_, err := runner.Run(context.Background(), ExecRequest{Command: "pwdarg", Args: []string{arg}, Workspace: ws, SandboxCwd: "/workspace", Stdout: &stdout})
+		if CodeOf(err) != CodeInvalid {
+			t.Fatalf("escape arg %q err = %v, want %v", arg, err, CodeInvalid)
+		}
+		if stdout.Len() != 0 {
+			t.Fatalf("escape arg %q started a process: %q", arg, stdout.String())
+		}
+	}
+	if len(*events) != 0 {
+		t.Fatalf("pre-start arg refusal emitted a host command audit: %+v", *events)
 	}
 }

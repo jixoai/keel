@@ -30,15 +30,11 @@ type GuardianAnswerGate interface {
 // keeps the sandbox owner rule; a bash host-exec guardian checks the declaring
 // policy subject's authority and exact parent session. A gate that implements
 // only GuardianAnswerGate refuses a non-sandbox guardian kind (fail closed).
-// The bashHostExec predicate tells the route which pending decisions are the
-// host-exec plane (their authority is not the sandbox owner rule).
 type GuardianAnswerGateByKind interface {
 	GuardianAnswerGate
-	// BashHostExecGuardian reports whether decisionID is a pending host-exec
-	// guardian request (so the route does not treat it as a sandbox guardian).
-	BashHostExecGuardian(decisionID uuid.UUID) bool
 	// AuthorizeGuardianAnswerKind enforces the authority rule for kind+scope and
-	// returns the strict caller deadline.
+	// returns the strict caller deadline. The pending decision's Kind is the
+	// dispatch input; no separate predicate can drift from it.
 	AuthorizeGuardianAnswerKind(ctx context.Context, kind string, tenantID, sessionID, decisionID uuid.UUID, caller sandbox.Caller) (time.Time, error)
 }
 
@@ -457,10 +453,20 @@ func (s *Server) adjustDecisionDeadline(w http.ResponseWriter, r *http.Request) 
 	// A plugin decision is a lifecycle approval: pausing/extending its
 	// fail-closed timeout is as sensitive as answering it. A machine key must
 	// not hold the countdown open, and the caller needs the lifecycle key.
+	//
+	// A guardian decision is server-owned. session.write alone is not enough:
+	// the sandbox owner (or the host-exec declaring authority) must authorize
+	// the countdown change with the same gate the answer route uses, otherwise
+	// a team/machine principal sharing the session could freeze a fail-closed
+	// prompt indefinitely.
 	actor, actorKind := "", ""
 	if found {
 		var allowed bool
-		actor, actorKind, allowed = s.authorizePluginDecisionAnswer(w, r, tenantID, pending)
+		if approval.IsGuardianKind(pending.Kind) {
+			actor, actorKind, _, allowed = s.authorizeGuardianDecisionAnswer(w, r, tenantID, sessionID, decisionID, pending.Kind)
+		} else {
+			actor, actorKind, allowed = s.authorizePluginDecisionAnswer(w, r, tenantID, pending)
+		}
 		if !allowed {
 			return
 		}

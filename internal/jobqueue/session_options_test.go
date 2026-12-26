@@ -511,3 +511,146 @@ while :; do :; done
 	}
 	t.Fatalf("host process %d survived explicit kill", hostPID)
 }
+
+// TestSessionOptionsSeamUsesExplicitSessionWithoutContextIdentity covers the
+// explicit-session seam contract (change keel-bash-host-exec, #621; review
+// B-P1): a caller that passes a non-nil session id but no ambient context
+// identity still builds through the seam with that session, instead of a zero
+// session. The ambient identity is only a fallback for a nil session id.
+func TestSessionOptionsSeamUsesExplicitSessionWithoutContextIdentity(t *testing.T) {
+	st := newSQLiteJobStore(t)
+	tenant := uuid.New()
+	ctx := context.Background()
+	if created, err := st.CreateTenantReport(ctx, tenant, "seam-explicit"); err != nil || !created {
+		t.Fatalf("create tenant: created=%v err=%v", created, err)
+	}
+	session := uuid.New()
+	var calls []uuid.UUID
+	manager, err := New(Options{
+		Store:         st,
+		TenantID:      tenant,
+		SweepInterval: time.Hour,
+		SessionOptions: func(_ context.Context, _, sessionID uuid.UUID) (bashbridge.SessionOptions, error) {
+			calls = append(calls, sessionID)
+			return bashbridge.SessionOptions{}, nil
+		},
+	})
+	if err != nil {
+		t.Fatalf("new manager: %v", err)
+	}
+	if err := manager.Start(ctx); err != nil {
+		t.Fatalf("start: %v", err)
+	}
+	t.Cleanup(manager.Close)
+
+	// No WithSessionIdentity on the context: the explicit argument is the only
+	// session source.
+	if _, err := manager.Run(ctx, tenant, session, RunRequest{Command: "echo explicit-ok"}); err != nil {
+		t.Fatalf("sync run: %v", err)
+	}
+	jobResult, err := manager.Run(ctx, tenant, session, RunRequest{Command: "echo explicit-job", Timeout: 5 * time.Second})
+	if err != nil {
+		t.Fatalf("background run: %v", err)
+	}
+	if jobResult.JobID == nil {
+		t.Fatalf("background result has no job id: %+v", jobResult)
+	}
+	waitTerminal(t, manager, tenant, *jobResult.JobID, 10*time.Second)
+	if len(calls) != 2 {
+		t.Fatalf("seam calls = %d, want 2: %v", len(calls), calls)
+	}
+	for i, got := range calls {
+		if got != session {
+			t.Fatalf("seam call %d session = %s, want explicit %s", i, got, session)
+		}
+	}
+}
+
+// TestCancelSessionKillsBackgroundHostJobPromptly covers review A-P3-6 at the
+// manager seam the archive hook now calls: CancelSession cancels a background
+// host job's process group and returns promptly instead of waiting for the
+// command to end.
+func TestCancelSessionKillsBackgroundHostJobPromptly(t *testing.T) {
+	if !hostcmd.Supported() {
+		t.Skip("host commands are unsupported on this platform")
+	}
+	st := newSQLiteJobStore(t)
+	tenant := uuid.New()
+	ctx := context.Background()
+	if created, err := st.CreateTenantReport(ctx, tenant, "seam-cancel-session"); err != nil || !created {
+		t.Fatalf("create tenant: created=%v err=%v", created, err)
+	}
+	session := uuid.New()
+	root := t.TempDir()
+	pidFile := filepath.Join(t.TempDir(), "host.pid")
+	writeHostTestScript(t, root, "longhost", `echo $$ > "`+pidFile+`"
+while :; do :; done
+`)
+	resolver := hostcmd.NewResolver([]string{root}, nil)
+	runner := hostcmd.NewRunner(hostcmd.RunnerOptions{Resolver: resolver, ScratchRoot: t.TempDir()})
+	builder := hostexec.NewBuilder(hostexec.SessionBuilderOptions{
+		Source:     &seamPolicySource{},
+		Principals: seamPrincipals{principal: hostexec.SessionPrincipal{TenantID: tenant}},
+		Resolver:   resolver,
+		Runner:     runner,
+	})
+	manager, err := New(Options{
+		Store:          st,
+		Bridge:         bashbridge.New(bashbridge.Config{Commands: bashbridge.NewJobCommands(nil)}),
+		TenantID:       tenant,
+		SweepInterval:  time.Hour,
+		SessionOptions: builder.SessionOptions,
+	})
+	if err != nil {
+		t.Fatalf("new manager: %v", err)
+	}
+	if err := manager.Start(ctx); err != nil {
+		t.Fatalf("start: %v", err)
+	}
+	t.Cleanup(manager.Close)
+	syncCtx := bashbridge.WithSessionIdentity(ctx, bashbridge.SessionIdentity{TenantID: tenant, SessionID: session, CallID: "call-cancel-session"})
+	result, err := manager.Run(syncCtx, tenant, session, RunRequest{Command: "longhost", Timeout: 100 * time.Millisecond})
+	if err != nil || result.JobID == nil {
+		t.Fatalf("run: %v %#v", err, result)
+	}
+	var hostPID int
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) && hostPID == 0 {
+		if data, err := os.ReadFile(pidFile); err == nil {
+			var parsed int
+			if _, scanErr := fmtSscan(strings.TrimSpace(string(data)), &parsed); scanErr == nil {
+				hostPID = parsed
+			}
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if hostPID == 0 {
+		t.Fatal("host process did not write its pid")
+	}
+	started := time.Now()
+	canceled, err := manager.CancelSession(ctx, tenant, session)
+	if err != nil {
+		t.Fatalf("cancel session: %v", err)
+	}
+	if canceled != 1 {
+		t.Fatalf("CancelSession canceled %d jobs, want 1", canceled)
+	}
+	if elapsed := time.Since(started); elapsed > 5*time.Second {
+		t.Fatalf("CancelSession took %s; the host process was not killed promptly", elapsed)
+	}
+	view, err := manager.Status(ctx, tenant, *result.JobID)
+	if err != nil {
+		t.Fatalf("status: %v", err)
+	}
+	if view.Status != store.BashJobCanceled || view.Reason != ReasonSessionDeleted {
+		t.Fatalf("job after CancelSession = %+v", view)
+	}
+	aliveDeadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(aliveDeadline) {
+		if !hostProcAlive(hostPID) {
+			return
+		}
+		time.Sleep(25 * time.Millisecond)
+	}
+	t.Fatalf("host process %d survived CancelSession", hostPID)
+}

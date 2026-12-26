@@ -353,6 +353,27 @@ func TestEvaluateAliasAcrossChain(t *testing.T) {
 	if got.Mode != ModeAllow || got.Identity != "node" || got.PolicyIndex != 0 {
 		t.Fatalf("allow alias name = %+v", got)
 	}
+	// A specific scope's alias for a target the looser tenant whitelist allows
+	// must resolve: the whitelist default-deny does not name the alias, so the
+	// target decision governs (review B-P3 cross-scope alias).
+	sessionAlias := Policy{Default: ModeAllow, Rules: []Rule{{Mode: ModeAllow, Name: "node", Alias: "n"}}}
+	tenantWhitelist := Policy{Default: ModeDeny, Rules: []Rule{{Mode: ModeAllow, Name: "node"}}}
+	got = Evaluate([]Policy{sessionAlias, tenantWhitelist}, "n")
+	if got.Mode != ModeAllow || got.Identity != "node" || got.PolicyIndex != 0 {
+		t.Fatalf("cross-scope alias = %+v, want allow node from the specific scope", got)
+	}
+	// An explicit deny of the alias name (or a deny pattern matching it) still
+	// wins over the target allow.
+	explicitAliasDeny := Policy{Default: ModeAllow, Rules: []Rule{{Mode: ModeDeny, Name: "n"}}}
+	got = Evaluate([]Policy{explicitAliasDeny, tenantWhitelist}, "n")
+	if got.Mode != ModeDeny || got.PolicyIndex != 0 {
+		t.Fatalf("explicit alias deny = %+v, want deny", got)
+	}
+	denyPattern := Policy{Default: ModeAllow, Rules: []Rule{{Mode: ModeDeny, Pattern: "n*"}}}
+	got = Evaluate([]Policy{denyPattern, sessionAlias, tenantWhitelist}, "n")
+	if got.Mode != ModeDeny || got.PolicyIndex != 0 {
+		t.Fatalf("alias deny pattern = %+v, want deny", got)
+	}
 }
 
 func TestEvaluateDecidingDefault(t *testing.T) {

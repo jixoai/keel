@@ -450,7 +450,7 @@ func (m *Manager) Sweep(ctx context.Context) (int, error) {
 // the job id and the head/tail produced so far.
 func (m *Manager) Run(ctx context.Context, tenantID, sessionID uuid.UUID, req RunRequest) (RunResult, error) {
 	if req.Timeout <= 0 {
-		return m.runSync(ctx, tenantID, req)
+		return m.runSync(ctx, tenantID, sessionID, req)
 	}
 	job, err := m.startJob(ctx, tenantID, sessionID, req)
 	if err != nil {
@@ -478,7 +478,7 @@ func (m *Manager) Run(ctx context.Context, tenantID, sessionID uuid.UUID, req Ru
 	}
 }
 
-func (m *Manager) runSync(ctx context.Context, tenantID uuid.UUID, req RunRequest) (RunResult, error) {
+func (m *Manager) runSync(ctx context.Context, tenantID, sessionID uuid.UUID, req RunRequest) (RunResult, error) {
 	if req.Command == "" {
 		return RunResult{}, errors.New("jobqueue: command is empty")
 	}
@@ -487,12 +487,16 @@ func (m *Manager) runSync(ctx context.Context, tenantID uuid.UUID, req RunReques
 	uploadCtx, cancel := context.WithTimeout(flushCtx, 30*time.Minute)
 	defer cancel()
 	started := m.now()
-	// The sync path carries the session identity on its context (the bash
-	// backend stamps tenant/session), so the seam sees the same (tenant, session)
-	// pair a background job does.
-	syncSessionID := uuid.Nil
-	if identity, ok := bashbridge.SessionIdentityFromContext(ctx); ok {
-		syncSessionID = identity.SessionID
+	// The sync path builds its session for the explicit sessionID argument; the
+	// ambient context identity is only a fallback when the caller did not pass
+	// one (the bash backend stamps tenant/session on its context too). runJob
+	// uses job.sessionID the same way, so the seam sees one (tenant, session)
+	// pair for both paths.
+	syncSessionID := sessionID
+	if syncSessionID == uuid.Nil {
+		if identity, ok := bashbridge.SessionIdentityFromContext(ctx); ok {
+			syncSessionID = identity.SessionID
+		}
 	}
 	session, err := m.newSession(flushCtx, tenantID, syncSessionID)
 	if err != nil {

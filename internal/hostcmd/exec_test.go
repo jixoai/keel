@@ -133,7 +133,8 @@ printf 'dyld=%s\n' "$DYLD_INSERT_LIBRARIES"
 printf 'bash_env=%s\n' "$BASH_ENV"
 printf 'custom=%s\n' "$KEEP_ME"
 `)
-	runner, _, _ := testRunner(t, root, nil)
+	scratch := t.TempDir()
+	runner, _, _ := testRunner(t, root, func(opts *RunnerOptions) { opts.ScratchRoot = scratch })
 	t.Setenv("KEEL_HOST_SECRET", "top-secret-from-parent")
 	var stdout bytes.Buffer
 	result, err := runner.Run(context.Background(), ExecRequest{
@@ -178,8 +179,17 @@ printf 'custom=%s\n' "$KEEP_ME"
 	if strings.Contains(out, "home="+os.Getenv("HOME")+"\n") {
 		t.Fatalf("child inherited the parent HOME: %q", out)
 	}
-	if strings.Contains(out, "tmpdir="+os.TempDir()+"\n") && !strings.Contains(out, "tmpdir="+t.TempDir()) {
-		t.Fatalf("TMPDIR is not the scratch dir: %q", out)
+	tmpdir := ""
+	for _, line := range strings.Split(out, "\n") {
+		if strings.HasPrefix(line, "tmpdir=") {
+			tmpdir = strings.TrimPrefix(line, "tmpdir=")
+		}
+	}
+	if !strings.HasPrefix(tmpdir, scratch+string(filepath.Separator)) {
+		t.Fatalf("TMPDIR = %q, want a per-run dir under the scratch root %q", tmpdir, scratch)
+	}
+	if tmpdir == scratch {
+		t.Fatalf("TMPDIR = the scratch root itself, want a per-run temp dir")
 	}
 }
 
@@ -261,6 +271,32 @@ exit 0
 	}
 	if result.ExitCode != 130 || !result.Canceled {
 		t.Fatalf("deadline ctx result = %+v, want 130 canceled", result)
+	}
+}
+
+// TestRunnerWaitDelayIsCompletedNotLaunchFailure pins the daemonizing-child
+// case (review C-P1): the command exits 0 while a descendant keeps the
+// stdout/stderr pipes open past WaitDelay. exec.ErrWaitDelay is a completed
+// process with a real exit status, not exit 126 launch_failed.
+func TestRunnerWaitDelayIsCompletedNotLaunchFailure(t *testing.T) {
+	requireSupported(t)
+	root := t.TempDir()
+	writeScript(t, root, "daemonize", `(sleep 3) & exit 0
+`)
+	runner, events, _ := testRunner(t, root, nil)
+	var stdout, stderr bytes.Buffer
+	result, err := runner.Run(context.Background(), ExecRequest{Command: "daemonize", Stdout: &stdout, Stderr: &stderr})
+	if err != nil {
+		t.Fatalf("run: %v", err)
+	}
+	if result.ExitCode != 0 || result.LaunchError != "" {
+		t.Fatalf("daemonizing command = %+v, want exit 0 and no launch error", result)
+	}
+	if len(*events) != 1 {
+		t.Fatalf("audit events = %d, want 1", len(*events))
+	}
+	if (*events)[0].Error == string(CodeLaunchFailed) {
+		t.Fatalf("ErrWaitDelay was audited as launch_failed: %+v", (*events)[0])
 	}
 }
 
@@ -381,6 +417,35 @@ func TestRunnerConcurrentRunsAreIsolated(t *testing.T) {
 		if out != want {
 			t.Fatalf("run %d output = %q, want %q", index, out, want)
 		}
+	}
+}
+
+// TestRunnerCleanupErrorIsTyped proves a temp-root removal failure is never
+// swallowed (review C-P2): it is a typed workspace_materialize_failed returned
+// to the shell wrapper and audited as that code, for a materialized workspace
+// and for the null-workspace scratch root.
+func TestRunnerCleanupErrorIsTyped(t *testing.T) {
+	requireSupported(t)
+	previous := removeTempRoot
+	removeTempRoot = func(string) error { return errors.New("injected remove failure") }
+	t.Cleanup(func() { removeTempRoot = previous })
+	root := t.TempDir()
+	writeScript(t, root, "noop", "exit 0\n")
+	runner, events, _ := testRunner(t, root, nil)
+	ws := newMemoryWorkspace()
+	ws.put("/workspace/a.txt", []byte("a"), 0o644)
+	if _, err := runner.Run(context.Background(), ExecRequest{Command: "noop", Workspace: ws, SandboxCwd: "/workspace"}); CodeOf(err) != CodeWorkspaceMaterializeFailed {
+		t.Fatalf("materialized cleanup err = %v, want %v", err, CodeWorkspaceMaterializeFailed)
+	}
+	if len(*events) != 1 || (*events)[0].Error != string(CodeWorkspaceMaterializeFailed) {
+		t.Fatalf("cleanup audit = %+v, want workspace_materialize_failed", *events)
+	}
+	*events = (*events)[:0]
+	if _, err := runner.Run(context.Background(), ExecRequest{Command: "noop"}); CodeOf(err) != CodeWorkspaceMaterializeFailed {
+		t.Fatalf("null-workspace cleanup err = %v, want %v", err, CodeWorkspaceMaterializeFailed)
+	}
+	if len(*events) != 1 || (*events)[0].Error != string(CodeWorkspaceMaterializeFailed) {
+		t.Fatalf("null-workspace cleanup audit = %+v, want workspace_materialize_failed", *events)
 	}
 }
 

@@ -498,12 +498,6 @@ func TestHostExecGuardianDecideActionEndToEnd(t *testing.T) {
 func TestHostExecGuardianAnswerGateDispatch(t *testing.T) {
 	f := newHostExecAssembly(t, "")
 	gate := hostExecGuardianAnswerGate{sandbox: f.sandbox, hostExec: f.guardian}
-	// A decision that is not a pending host-exec guardian is not claimed by the
-	// host-exec plane (dispatch: sandbox path).
-	if gate.BashHostExecGuardian(uuid.New()) {
-		t.Fatal("an unknown decision id was claimed as a host-exec guardian")
-	}
-	// A pending host-exec guardian decision is reported.
 	ctx := context.Background()
 	request := hostexec.GuardianRequest{
 		ID: "req-gate-dispatch", TenantID: f.tenant, CallerSessionID: f.session,
@@ -534,9 +528,6 @@ func TestHostExecGuardianAnswerGateDispatch(t *testing.T) {
 		t.Fatal("host-exec guardian decision did not open")
 	}
 	decisionID, _ := uuid.Parse(decision.DecisionID)
-	if !gate.BashHostExecGuardian(decisionID) {
-		t.Fatal("pending host-exec guardian decision was not claimed")
-	}
 	// A non-authority caller is refused by the kind-aware gate; the authority
 	// principal passes and gets the deadline.
 	if _, err := gate.AuthorizeGuardianAnswerKind(ctx, approval.KindHostExecGuardian, f.tenant, f.session, decisionID,
