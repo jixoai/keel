@@ -126,7 +126,7 @@ HTTP 200，由 `outcome`/`error.code` 承载语义。错误词表是封闭的
 
 audience 在启动时从**唯一**一个在 `entry.env` 中同时声明 `KEEL_BROWSER_PORT_URL` 与 `KEEL_BROWSER_PORT_SECRET`、且恰好声明一个 `trusted_context` 工具的 sidecar 清单派生（`cmd/keel/browser_port.go:36`）。没有匹配清单时路由不武装（路径留在普通 session/bot-key 边界并 fail closed）；两个匹配清单或 trusted-tool 声明有歧义则启动失败。
 
-宿主在 `manager.Boot` **之前**生成 loopback wire URL 与 secret，因此声明方 sidecar 的第一个进程拿到的就是 handler 校验的同一个值（`cmd/keel/serve.go:3541`）。只声明一个名字的清单会在激活时失败，诊断里带出缺失的名字；两个名字都不声明的清单两个值都拿不到。boot 后 host-env consumer 会冻结到唯一 audience 插件，之后安装的插件无法取得 secret，除非重启并重新派生路由。
+宿主在 `manager.Boot` **之前**生成 loopback wire URL 与 secret，因此声明方 sidecar 的第一个进程拿到的就是 handler 校验的同一个值（`cmd/keel/serve.go:3548`）。只声明一个名字的清单会在激活时失败，诊断里带出缺失的名字；两个名字都不声明的清单两个值都拿不到。boot 后 host-env consumer 会冻结到唯一 audience 插件，之后安装的插件无法取得 secret，除非重启并重新派生路由。
 
 `accountRef` 与 `profileRef` 是不透明的：调用方插件从可信主体与自己的领域存储派生它们。Keel 从不解析，只绑定与比较。跨 tenant/account 出示的 ref 返回 `policy_denied`；外来租约返回 `policy_denied`/`lease_lost`。
 
@@ -193,7 +193,7 @@ audience 在启动时从**唯一**一个在 `entry.env` 中同时声明 `KEEL_BR
 
 只有 `unknown_outcome` 及其后续对账会被 journal 记录。`journalId`（`bpj_…`）由宿主分配；adapter 与模型永远不分配。行里存身份（tenant/Bot/account/session/tool-call）、引用、命令、outcome、timeout phase、attempted、租约、五个证据 SHA-256 摘要，以及 created/purge/reconciled 时间戳。它**不**存页面正文、表单值、blob ref、cookie 或凭据——根本没有这些列。
 
-表是 `browser_port_journal`，PostgreSQL 与 SQLite 语义一致（`internal/store/schema.sql:2075`）。数据库 CHECK 重复 unknown-only 规则。宿主写入 `purge_at = created_at + retention`；保留期默认 30 天，限定 7–90 天（`internal/browserport/journal.go:39`）。purge 按 tenant 与时间范围执行。对账更新同一行，绝不插入第二条命令行。
+表是 `browser_port_journal`，PostgreSQL 与 SQLite 语义一致（`internal/store/schema.sql:2109`）。数据库 CHECK 重复 unknown-only 规则。宿主写入 `purge_at = created_at + retention`；保留期默认 30 天，限定 7–90 天（`internal/browserport/journal.go:39`）。purge 按 tenant 与时间范围执行。对账更新同一行，绝不插入第二条命令行。
 
 读是宿主面，不是模型工具（`internal/browserport/journal.go:5`）：可信调用方只有在其校验过的 tenant/Bot/account/session/tool-call 绑定与存储行完全匹配时才能读；operator 按 tenant + `journalId` 或 tenant 时间范围读。caller 路由是 `GET /v1/browser-port/v1/journal/{journalId}`，走同一 loopback edge-bypass 面（同一每进程 secret + `X-Keel-Invocation` 头携带的宿主签名 `keel.invocation` 信封，`internal/browserport/journal_http.go:30`）。该 GET 以只读方式校验信封（签名、过期、audience、权限与绑定；不消耗 nonce），因为同一工具调用的命令 POST 已消耗 nonce；命令路由保持一次性。行响应是完整的 `JournalEntry`：标识符、不透明 `accountRef`/`profileRef`（绝不含 blob ref）、五个证据 SHA-256 摘要与时间戳——不含页面正文、表单值、cookie 或凭据。operator 路由是 `GET /v1/admin/browser-port/journal/{journalId}`，走宿主 admin 面（operator 凭证 `KEEL_ADMIN_KEY`，tenant 取自 `X-Tenant-ID` 或 `?tenantId=`）。
 
