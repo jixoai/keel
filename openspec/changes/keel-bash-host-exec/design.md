@@ -218,11 +218,16 @@ This mirrors the existing host-protection inheritance pattern
 (`internal/sandbox/protection.go:protectionsFromDefinitions`): derived at
 runtime from the live declarations, not copied into child rows, so a change
 applies to descendants on the next command without a stale copy. Narrowing is
-fully live: a deny/guardian rule that appears after session build applies to
-the next command. The session command view (which host names are registered as
-wrappers, and `command -v` truth) is fixed at build time, so a loosening that
-adds a name the build-time view never contained takes effect on the next
-session build; rules for names already in the view still update live.
+live for execution: a deny/guardian rule that appears after session build
+refuses the next command. Resolution truth (`command -v`, `type`, `which`) and
+the session command view (which host names are registered as wrappers) are
+fixed at build time from the build-time chain: a newly denied host name still
+resolves as present until the next session build, and a loosening that adds a
+name the build-time view never contained likewise takes effect at the next
+session build. Rules for names already in the view still update for execution
+live. A denied virtual/builtin name (`ls`, `jobs`) keeps shell-name truth in
+`command -v`/`type` (`ls` resolves nonzero as a command, `jobs` as a builtin),
+while execution and `which` refuse it.
 
 For `create_bot`, `cmd/keel/owner_tool.go:342-375` creates a fresh independent
 Bot account, Profile and Bot; there is no account-level creator chain to

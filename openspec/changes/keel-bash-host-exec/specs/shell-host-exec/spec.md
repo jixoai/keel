@@ -179,6 +179,12 @@ A guardian rule MUST intercept before any host process starts and open a durable
 
 ### Requirement: Refusals are structural and every decision is audited
 A host command refused by the executable policy MUST produce the shell's structural `policy.denied` trace (or this package's typed denial), never a stderr-text inference. A run MUST audit `session.host_command` (command, resolved identity, matched scope and rule, exit, duration, canceled; `timed_out` is reserved/false at command level) and `session.host_exec_denied` (subject, kind, rule, mode, reason). Tenant-facing projections MUST NOT include an absolute host path or ENV value.
+#### Scenario: resolution truth is fixed at session build
+- **GIVEN** a session built while `vite` was permitted, and a live policy row that later denies `vite`
+- **WHEN** the session runs `command -v vite` or `type vite` and then `vite`
+- **THEN** execution of `vite` is refused on the next command by the live deny, while resolution (`command -v`, `type`) reflects the build-time view until the next session build
+- **AND** once the deny exists at build time, `command -v vite` returns nonzero and prints no path, with no effect on later `[[ -e /usr/bin/vite ]]` or directory listings in the same session
+
 #### Scenario: refusal text cannot forge a denial
 - **GIVEN** a policy denying `git` and a permitted command printing `git: command not found`
 - **WHEN** both execute in one script

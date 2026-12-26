@@ -34,6 +34,7 @@ import (
 	"io"
 	iofs "io/fs"
 	"path"
+	"runtime"
 	"sort"
 	"strings"
 	"sync"
@@ -389,18 +390,11 @@ type sessionHook struct {
 	now       func() time.Time
 
 	mu sync.Mutex
-	// resolutionTargets are the subject names of the current resolution builtin
-	// invocation (`command -v`/`-V`, `type`). Only those PATH stub stats may be
-	// refused, so an ordinary `ls /usr/bin` is not broken by a denied stub in
-	// the listing.
-	resolutionTargets map[string]bool
-	// resolutionAudited records which targets of the current invocation already
-	// produced their one session.host_exec_denied event (the second PATH dir of
-	// the same query is not audited twice).
-	resolutionAudited map[string]bool
-	// allowed is the build-time command view, used to keep resolution builtins
-	// (`command -v`, `type`) truthful for a name the policy denies. The live
-	// evaluation below also catches a deny that appeared after the build.
+	// allowed is the build-time command view. Resolution truthfulness
+	// (`command -v`, `type`, `which`) is fixed at session build from this view
+	// and its effective chain (design §3.3); a live policy change narrows
+	// execution on the next command, and a newly denied host name is reflected
+	// in resolution at the next session build.
 	allowed map[string]bool
 	// permits holds a one-shot guardian approval consumed by the host wrapper:
 	// the bridge gate asks the guardian, the wrapper re-evaluates and must not
@@ -662,7 +656,6 @@ func permitArgs(argv []string) []string {
 // effective policy to names the view kept (virtual, injected, guardian-guarded
 // host, alias).
 func (h *sessionHook) AllowCommand(ctx context.Context, name string, argv []string) error {
-	h.setResolutionTargets(nil)
 	// `which` is a virtual registry command, not a shell builtin: hook its
 	// arguments here so a denied host name (or a denied virtual command) is not
 	// reported as resolvable. The AllowCommand refusal is a per-command failure
@@ -681,12 +674,15 @@ func (h *sessionHook) AllowCommand(ctx context.Context, name string, argv []stri
 // intercepted here. The session bash is not the sandbox closed-builtin set: a
 // builtin the policy does not deny proceeds.
 func (h *sessionHook) AllowBuiltin(ctx context.Context, name string, argv []string) error {
-	// Resolution forms (`command -v`/`-V`, `type`) stay truthful through
-	// AllowPath: a stat of only those targets' PATH stubs is refused there,
-	// which yields a normal script-level failure status (the builtin returns
-	// nonzero and the script continues) rather than a fatal AllowBuiltin abort.
-	// A non-resolution `command CMD ARG...` has no targets: its later words are
-	// plain arguments. `which` is handled in AllowCommand.
+	// Resolution forms (`command -v`/`-V`, `type`) stay truthful through the
+	// PATH stub stat refusal in AllowPath, which yields a normal script-level
+	// failure status (the builtin returns nonzero and the script continues)
+	// rather than a fatal AllowBuiltin abort. This hook audits the query once
+	// here, synchronously, with no shared per-invocation state: the audit is
+	// per invocation and cannot cross-talk between concurrent pipeline
+	// components. A non-resolution `command CMD ARG...` has no resolution
+	// targets: its later words are plain arguments. `which` is handled in
+	// AllowCommand.
 	var targets []string
 	switch name {
 	case "command":
@@ -696,24 +692,11 @@ func (h *sessionHook) AllowBuiltin(ctx context.Context, name string, argv []stri
 	case "type":
 		targets = nonOptionTargets(stripFirstWord(name, argv))
 	}
-	h.setResolutionTargets(targets)
+	if len(targets) > 0 {
+		h.emitResolutionDenialFirst(targets)
+	}
 	_, err := h.evaluate(ctx, name, "builtin", name, argv)
 	return err
-}
-
-// setResolutionTargets stores the normalized subject names of the current
-// resolution query and resets the per-query audit marker.
-func (h *sessionHook) setResolutionTargets(targets []string) {
-	normalized := make(map[string]bool, len(targets))
-	for _, target := range targets {
-		if name := resolutionSubjectName(target); name != "" {
-			normalized[name] = true
-		}
-	}
-	h.mu.Lock()
-	h.resolutionTargets = normalized
-	h.resolutionAudited = make(map[string]bool, len(normalized))
-	h.mu.Unlock()
 }
 
 func stripFirstWord(name string, argv []string) []string {
@@ -844,13 +827,20 @@ func (h *sessionHook) refuseDeniedResolutionTargets(argv []string) error {
 
 // AllowPath implements bashbridge.Policy: host-exec adds no file rules (the
 // session workspace stays the layerfs view, design §4.4/§4.7), except for the
-// gbash command PATH stubs. `command -v`, `type` and `which` resolve names by
+// gbash command PATH stubs. `command -v`/`-V` and `type` resolve a name by
 // stat'ing the stub files under /bin and /usr/bin, which exist for every
-// registered command including a denied one. A stat of a denied subject's stub
-// is refused here, so resolution stays truthful with a script-level status
-// (not a fatal AllowBuiltin abort) and is audited.
+// registered command including one the policy denies. A stat of a denied
+// subject's PATH stub is refused here so resolution stays truthful with a
+// script-level failure status (not a fatal AllowBuiltin abort).
+//
+// The scope is the resolution builtin's own call stack, not shared hook state:
+// the check is deterministic and per-invocation, so concurrent pipeline or
+// background components cannot clear or borrow another invocation's resolution
+// scope, and a later `[[ -e /usr/bin/vite ]]` under the same session is
+// unaffected (its stat has no resolution builtin on the stack). The audit event
+// is emitted once by the resolution builtin/command hook.
 func (h *sessionHook) AllowPath(_ context.Context, action bashbridge.PathAction, target string) error {
-	if action != bashbridge.PathStat && action != bashbridge.PathLstat {
+	if action != bashbridge.PathStat {
 		return nil
 	}
 	clean := path.Clean(strings.ReplaceAll(target, "\\", "/"))
@@ -862,31 +852,33 @@ func (h *sessionHook) AllowPath(_ context.Context, action bashbridge.PathAction,
 	if name == "" || name == "." || name == "/" {
 		return nil
 	}
-	// Only a stat of a PATH stub that is the target of the current resolution
-	// builtin is refused, keeping resolution truthful without affecting an
-	// ordinary listing or file test.
-	effective := h.view.Effective
-	evaluation, reason, denied := h.resolutionDenial(effective, name)
-	if !denied {
-		return nil
-	}
-	h.mu.Lock()
-	pending := h.resolutionTargets[name]
-	shouldAudit := pending && !h.resolutionAudited[name]
-	if shouldAudit {
-		h.resolutionAudited[name] = true
-	}
-	h.mu.Unlock()
-	if pending && shouldAudit {
-		scopeKind, scopeID := ScopeOf(effective, evaluation)
-		h.emitDenied(h.principal, Event{Subject: name, Resolved: attributionIdentity(evaluation, name), Kind: "command",
-			ScopeKind: scopeKind, ScopeID: scopeID, Rule: RuleLabel(evaluation), Mode: string(evaluation.Mode),
-			Reason: reason})
-	}
-	if !pending {
+	_, reason, denied := h.resolutionDenial(h.view.Effective, name)
+	if !denied || !inResolutionBuiltin() {
 		return nil
 	}
 	return denialError(reason)
+}
+
+// inResolutionBuiltin reports whether the current goroutine's call stack is
+// inside gbash's command/type resolution builtin (the only callers that must
+// not resolve a denied PATH stub). runtime.Callers stays per-goroutine, so
+// this is safe under concurrent pipelines and background jobs.
+func inResolutionBuiltin() bool {
+	pcs := make([]uintptr, 32)
+	n := runtime.Callers(2, pcs)
+	frames := runtime.CallersFrames(pcs[:n])
+	for {
+		frame, more := frames.Next()
+		switch {
+		case strings.HasSuffix(frame.Function, ".commandBuiltin"),
+			strings.HasSuffix(frame.Function, ".typeBuiltin"),
+			strings.HasSuffix(frame.Function, ".typeMatches"):
+			return true
+		}
+		if !more {
+			return false
+		}
+	}
 }
 
 // recordTrace is the structural denial channel (bashbridge.OnTrace). It records

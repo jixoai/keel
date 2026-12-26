@@ -1384,16 +1384,32 @@ func TestResolutionCoversWhichSlashAndDeniedVirtual(t *testing.T) {
 			}
 		}
 	}
-	// jobs is a shell builtin name (not a PATH stub): resolution reports the
-	// shell kind `jobs`, never a host path, and execution is still denied.
+	// jobs is a shell builtin name (not a PATH stub). The chosen rule (recorded
+	// in the spec/design): builtin-name truth is intentional — `command -v jobs`
+	// / `type jobs` report the shell builtin with status 0 while `which jobs`
+	// and executing `jobs` are refused (126). Each query still audits exactly
+	// one session.host_exec_denied and never prints a host path.
 	for _, script := range []string{
 		"command -v jobs; echo cj=$?",
 		"type jobs; echo tj=$?",
 		"which jobs; echo wj=$?",
 	} {
+		virtualEnv.resetEvents()
 		_, out, errOut, _ := virtualEnv.runScript(ctx, script, nil)
 		if strings.Contains(out, "/usr/bin/jobs") || strings.Contains(out, "/bin/jobs") {
 			t.Fatalf("%q reported a denied builtin as a host path: stdout=%q stderr=%q", script, out, errOut)
+		}
+		if audits := virtualEnv.eventsNamed(EventHostExecDenied); len(audits) != 1 {
+			t.Fatalf("%q audits = %d, want exactly 1 (stdout=%q stderr=%q)", script, len(audits), out, errOut)
+		}
+		if strings.HasPrefix(script, "which jobs") && !strings.Contains(out, "wj=126") {
+			t.Fatalf("which jobs = %q, want 126 (which resolves PATH, not shell builtins)", out)
+		}
+		if strings.HasPrefix(script, "command -v jobs") && !strings.Contains(out, "cj=0") {
+			t.Fatalf("command -v jobs = %q, want builtin-name truth cj=0", out)
+		}
+		if strings.HasPrefix(script, "type jobs") && !strings.Contains(out, "tj=0") {
+			t.Fatalf("type jobs = %q, want builtin-name truth tj=0", out)
 		}
 	}
 }
@@ -1582,5 +1598,133 @@ func TestCommandNonResolutionArgsUnderWhitelistAndDenyAll(t *testing.T) {
 	_, out, errOut, denials = denyAll.runScript(ctx, "command echo /tmp/node; echo rc=$?", nil)
 	if !strings.Contains(out, "/tmp/node") || !strings.Contains(out, "rc=0") || len(denials) != 0 {
 		t.Fatalf("deny-all command echo = stdout%q stderr=%q denials=%d", out, errOut, len(denials))
+	}
+}
+
+// TestResolutionTruthIsFixedAtSessionBuild pins the documented boundary: a live
+// deny refuses execution on the next command, while resolution truth for a
+// newly denied host name is fixed at session build until the next build. A
+// deny present at build time keeps resolution truthful and does not affect
+// later tests or listings in the same session.
+func TestResolutionTruthIsFixedAtSessionBuild(t *testing.T) {
+	env := newHostExecEnv(t, nil)
+	ctx := context.Background()
+	options := env.sessionOptions()
+	session, err := env.bridge.NewSessionWithOptions(ctx, options)
+	if err != nil {
+		t.Fatalf("session: %v", err)
+	}
+	defer session.Close()
+	env.source.put(env.tenant, access.PermissionPolicy{
+		Subject: access.PolicySubject{Kind: execpolicy.SubjectTenant, ID: env.tenant.String()},
+		Default: execpolicy.ModeAllow,
+		Rules:   []execpolicy.Rule{{Mode: execpolicy.ModeDeny, Name: "vite"}},
+	})
+	var out, errOut bytes.Buffer
+	if _, err := session.Run(ctx, bashbridge.RunSpec{Command: "command -v vite; echo cv=$?; vite; echo run=$?", Stdout: &out, Stderr: &errOut}); err != nil {
+		t.Fatalf("live deny run: %v", err)
+	}
+	// Resolution reflects the build-time view (vite was allowed at build).
+	if !strings.Contains(out.String(), "/usr/bin/vite") || !strings.Contains(out.String(), "cv=0") {
+		t.Fatalf("live-narrowed resolution = stdout%q stderr=%q, want build-time path", out.String(), errOut.String())
+	}
+	// Execution of the same name is refused by the live chain.
+	if !strings.Contains(out.String(), "run=126") || strings.Contains(out.String(), "vite-ok") {
+		t.Fatalf("live-narrowed execution = stdout%q stderr=%q, want 126", out.String(), errOut.String())
+	}
+	// A fresh build sees the deny in resolution too.
+	fresh := newHostExecEnv(t, nil)
+	fresh.source.put(fresh.tenant, access.PermissionPolicy{
+		Subject: access.PolicySubject{Kind: execpolicy.SubjectTenant, ID: fresh.tenant.String()},
+		Default: execpolicy.ModeAllow,
+		Rules:   []execpolicy.Rule{{Mode: execpolicy.ModeDeny, Name: "vite"}},
+	})
+	fresh.resetEvents()
+	_, freshOut, freshErr, _ := fresh.runScript(ctx, "command -v vite; echo cv=$?; [[ -e /usr/bin/vite ]]; echo e=$?", nil)
+	if strings.Contains(freshOut, "/vite") || !strings.Contains(freshOut, "cv=1") || !strings.Contains(freshOut, "e=0") {
+		t.Fatalf("fresh-build resolution = stdout%q stderr=%q, want cv=1, no path, e=0", freshOut, freshErr)
+	}
+	if audits := fresh.eventsNamed(EventHostExecDenied); len(audits) != 1 {
+		t.Fatalf("fresh-build resolution audits = %d, want 1", len(audits))
+	}
+}
+
+// TestSequentialResolutionDoesNotLeakIntoTestBuiltin pins C delta-3: after a
+// refused `command -v vite` / `type vite`, a later `[[ -e /usr/bin/vite ]]`
+// returns 0 with no denial, because the refusal is scoped to the resolution
+// builtin's own call stack instead of shared hook state.
+func TestSequentialResolutionDoesNotLeakIntoTestBuiltin(t *testing.T) {
+	env := newHostExecEnv(t, nil)
+	env.source.put(env.tenant, access.PermissionPolicy{
+		Subject: access.PolicySubject{Kind: execpolicy.SubjectTenant, ID: env.tenant.String()},
+		Default: execpolicy.ModeAllow,
+		Rules:   []execpolicy.Rule{{Mode: execpolicy.ModeDeny, Name: "vite"}},
+	})
+	ctx := context.Background()
+	for _, script := range []string{
+		"command -v vite; [[ -e /usr/bin/vite ]]; echo e=$?",
+		"command -v vite; [[ -f /usr/bin/vite ]]; echo f=$?",
+		"type vite; [[ -e /usr/bin/vite ]]; echo e=$?",
+		"command -v vite; for x in /usr/bin/vite; do [[ -e $x ]]; echo loop=$?; done",
+	} {
+		env.resetEvents()
+		_, out, errOut, _ := env.runScript(ctx, script, nil)
+		last := ""
+		for _, line := range strings.Split(out, "\n") {
+			if strings.HasPrefix(line, "e=") || strings.HasPrefix(line, "f=") || strings.HasPrefix(line, "loop=") {
+				last = line
+			}
+		}
+		if !strings.HasSuffix(last, "=0") {
+			t.Fatalf("%q = stdout%q stderr=%q, want the test builtin to return 0", script, out, errOut)
+		}
+		if audits := env.eventsNamed(EventHostExecDenied); len(audits) != 1 {
+			t.Fatalf("%q audits = %d, want exactly one (the resolution query only): %+v", script, len(audits), audits)
+		}
+	}
+}
+
+// TestConcurrentResolutionDoesNotCrossTalk pins B delta-3 P1: concurrent
+// pipeline/background components must not clear or borrow another invocation's
+// resolution scope. `command -v vite | cat` never prints the denied path and
+// audits once; a concurrent allowed `ls /usr/bin` (and `ls -l`) is never
+// refused by the denied query. The refusal is stack-scoped per goroutine.
+func TestConcurrentResolutionDoesNotCrossTalk(t *testing.T) {
+	env := newHostExecEnv(t, nil)
+	env.source.put(env.tenant, access.PermissionPolicy{
+		Subject: access.PolicySubject{Kind: execpolicy.SubjectTenant, ID: env.tenant.String()},
+		Default: execpolicy.ModeAllow,
+		Rules:   []execpolicy.Rule{{Mode: execpolicy.ModeDeny, Name: "vite"}},
+	})
+	ctx := context.Background()
+	for i := 0; i < 40; i++ {
+		env.resetEvents()
+		_, out, errOut, _ := env.runScript(ctx, "command -v vite | cat; echo after=$?", nil)
+		if strings.Contains(out, "/vite") {
+			t.Fatalf("iter %d: pipeline printed a denied path: stdout=%q stderr=%q", i, out, errOut)
+		}
+		if audits := env.eventsNamed(EventHostExecDenied); len(audits) != 1 {
+			t.Fatalf("iter %d: audits = %d, want 1 (stdout=%q stderr=%q)", i, len(audits), out, errOut)
+		}
+	}
+	for _, script := range []string{
+		"command -v vite | ls /usr/bin >/dev/null 2>&1; echo ls=$?",
+		"command -v vite & ls /usr/bin >/dev/null 2>&1; wait; echo ls=$?",
+		"command -v vite & ls -l /usr/bin >/dev/null 2>&1; wait; echo ls=$?",
+		"command -v vite & type node >/dev/null 2>&1; wait; echo done",
+	} {
+		for i := 0; i < 40; i++ {
+			env.resetEvents()
+			_, out, errOut, _ := env.runScript(ctx, script, nil)
+			if strings.Contains(out, "/vite") {
+				t.Fatalf("iter %d %q printed a denied path: stdout=%q stderr=%q", i, script, out, errOut)
+			}
+			if strings.Contains(out, "ls=126") || strings.Contains(out, "ls=1") {
+				t.Fatalf("iter %d %q refused the concurrent allowed listing: stdout=%q stderr=%q", i, script, out, errOut)
+			}
+			if audits := env.eventsNamed(EventHostExecDenied); len(audits) != 1 {
+				t.Fatalf("iter %d %q audits = %d, want 1: %+v", i, script, len(audits), env.eventsNamed(EventHostExecDenied))
+			}
+		}
 	}
 }
