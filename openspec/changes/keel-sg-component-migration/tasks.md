@@ -1084,3 +1084,49 @@ in this change. Historical entries (B0/planning snapshots on `sg-v1.8.1`/
   current-pin wording, OpenSpec current-pin text; compatibility inventory
   `design.md` §9.9.8. No component migrated; no new evidence dir (theme
   unchanged). Not merged; independent review follows.
+
+- [x] X.19 `sg-v2.9.5` patch dependency bump (separate PR
+  `chore/sg-v2.9.5-bump`, 2026-12-26, on `origin/main` `964654419`): pinned the
+  released tag `sg-v2.9.5` (annotated tag object
+  `47d201a36183d0ac37b178142b083fb4fb42fef4`, `git cat-file -t` = tag → commit
+  `0fcff310c90db93b8420e6db174c2292f6986ba4`; GitHub release `sg-v2.9.5 —
+  recorded sg-v1.7.0 P3 test gaps closed (test/contract/docs-only)` published
+  2026-12-25T21:09:10Z with 3 assets: `nsh-solid-glass-web.zip` 18514320 sha256
+  `6687c4c0cab3aa49776ae06ccc8037a165cd2ae7d7ffc607e9b3739e7fa1dbe9`,
+  `nsh-solid-glass-macos-arm64.zip` 20203980 sha256
+  `2681612ad35b9d7096b8a394bd8c2a8b8a91ac237f31d9c3cca72acc31bed438`,
+  `SHA256SUMS.txt` 188 sha256
+  `a5a01feacecdf696723dc78c492cce3caf2de56ad39e40c1c9953347f823574d`) from
+  `sg-v2.9.3` (`4ae05404…`), landing 2 upstream tags at once:
+  `sg-v2.9.4` (annotated tag `952ca89e…` → commit `21eb27ec…`, published
+  2026-12-25T19:06:47Z — Segmented radio semantics: `nsh/base` `RadioGroup`/
+  `Radio` instead of `Tabs`, root `role="radiogroup"` named by
+  `accessibilityLabel`, each segment `role="radio"` named by its label with
+  `checked` for `value === id` and `disabled` forwarded; keyboard Tab/Left/
+  Right/Space only, no Home/End; same look/API, per-segment checked pane
+  replaces the Tabs spring indicator; contract gate rule (q) 474 → 490
+  self-checks) and `sg-v2.9.5` (test/contract/docs-only — Dialog centering,
+  BlurText stable layout, Spotlight trace, Combobox chevron rule (r) 490 → 492
+  self-checks; SpotlightCard inner light derived `-light` testID),
+  `sg-v2.9.5` pinned. Upstream 10 commits / 36 files (+704/−91); runtime pin
+  nsh 0.11.0 (`02c8f4f`) unchanged; `src/sg/version.ts`
+  `SG_VERSION = "2.9.5"`; `src/sg` diff only `src/sg/kit/navigation.tsx`
+  (Segmented), `src/sg/kit/effects.tsx` (derived `-light` testID),
+  `src/sg/version.ts` and tests/fixtures; `scripts/check-kit-contracts.mjs`
+  +192/−2; `nsh.json` version `2.9.3` → `2.9.5`; no new barrel export
+  (`src/sg/index.ts`/`controls.tsx`/`views` untouched; `SegmentedProps`
+  unchanged); catalog 277 components / 37 modules / 137 Preview / 644 tests in
+  70 files; contract gate 492 self-checks; contrast gate 85 self-tests. Theme
+  sha unchanged (`e288bd5b…` at Keel); lint script unchanged; both `nsh.lock`
+  files (`web/nsh.lock`/`web/kit/nsh.lock`), `web/nsh.json`/`web/kit/nsh.json`
+  and app version untouched. No product call-site migration; Keel adapts only
+  its Segmented test assertions to the radio role/`checked` vocabulary
+  (`web/src/screens/books/bots-teams.tui.test.tsx`: `run-inspector-tab-tools`
+  and `team-segment-roster`/`team-segment-records`); no Keel test pressed
+  Home/End on a Segmented; `segmented.tsx` contract comment updated to the
+  radio contract. Version refs -> `sg-v2.9.5`: NOTICE, PRODUCT-DESIGN,
+  README, smoke `SG_VERSION=2.9.5` + `sgVersion=2.9.5`,
+  `scripts/kit-disposition.mjs` pin wording, kit comment current-pin wording,
+  OpenSpec current-pin text; compatibility inventory `design.md` §9.9.9. No
+  component migrated; no new evidence dir (theme unchanged). Not merged;
+  independent review follows.

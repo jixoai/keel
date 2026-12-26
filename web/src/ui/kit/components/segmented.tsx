@@ -1,10 +1,20 @@
 // C2 · Segmented — issue #528 S3 B3: Solid Glass `Segmented` (data API)
-// re-exported from the pinned `sg-v2.9.3`, consumed as-is.
+// re-exported from the pinned `sg-v2.9.5`, consumed as-is.
 //
 // sg's contract: `Segmented({ items: NavItem[], value, onChange(id),
-// accessibilityLabel?, testID?, style? })` — the same spring-driven tab list
-// in its well (12pt track, 3pt inset, 9pt pane). Each `NavItem` is
-// `{ id, label, icon?, count?: number, disabled?, testID? }`.
+// accessibilityLabel?, testID?, style? })` — a single-choice set in its
+// 12pt glass well (3pt inset, 9pt pane). Since `sg-v2.9.4` the parts are
+// `nsh/base` `RadioGroup`/`Radio` (segmented radio semantics, upstream #33):
+// the root is `role="radiogroup"` named by `accessibilityLabel`, each segment
+// is `role="radio"` named by its visible label with `checked` for
+// `value === id` and `disabled` forwarded. Keyboard is the base contract:
+// Tab enters at the checked segment (else the first enabled), Left/Right move
+// and check (wrapping, skipping disabled), Space checks the focused segment;
+// no Home/End roving. Each `NavItem` is
+// `{ id, label, icon?, count?: number, disabled?, testID? }`. Look is
+// unchanged: one 30pt segment, clear-glass `selected()` pane per checked
+// segment (the base Radio draws no travelling spring indicator), 13pt label,
+// 11pt count, 12pt well.
 //
 // Legacy API → sg Segmented deltas (all call sites migrated): `onSelect` →
 // `onChange`; `count` string → numeric `count`; the tray/option
