@@ -238,6 +238,12 @@ export class ConversationProjection {
    * stack from the server's list, so a reconnect/reload cannot leave a phantom
    * card or lose an edited one.
    *
+   * The server's `pendingInputs[]` means *unconsumed*, so the input of the
+   * currently running turn is still in that list. A card attached to any turn
+   * is already a conversation bubble and must never be resurrected into the
+   * 待发送 stack (issue #656): skip every requestId whose input a turn owns
+   * (`visibleInputs`) or that is already consumed.
+   *
    * The input's seq is the server's ledger position; the projection's own
    * event watermark is untouched (a projection row is not an event).
    */
@@ -251,14 +257,35 @@ export class ConversationProjection {
     for (const item of inputs) {
       const requestId = item.requestId;
       if (!requestId) continue;
-      const view: InputView = {
-        seq: item.seq > 0 ? item.seq : undefined,
-        requestId,
-        text: item.text,
-        delivery: item.delivery === "guide" ? "guide" : "queue",
-        consumed: false,
-        createdAt: item.createdAt ?? 0,
-      };
+      // A ledger-known input that a turn already owns (the running turn, or a
+      // completed one) is transcript, not a pending card. `inputByRequest`
+      // carries the consumed fact even after the turn ages out of the window.
+      if (this.inputAttachedToTurn(requestId)) continue;
+      const known = this.inputByRequest.get(requestId);
+      if (known?.consumed) continue;
+      const delivery = item.delivery === "guide" ? "guide" : "queue";
+      const seq = item.seq > 0 ? item.seq : undefined;
+      // Reuse the ledger's own InputView when one exists (a live user.message
+      // already created it), so `inputsBySeq` and the pending card stay the
+      // same object and a later consume marks the view the bubble renders.
+      const view: InputView = known
+        ? Object.assign(known, {
+            seq: seq ?? known.seq,
+            text: item.text,
+            delivery,
+            consumed: false,
+            createdAt: item.createdAt ?? known.createdAt,
+          })
+        : {
+            seq,
+            requestId,
+            text: item.text,
+            delivery,
+            consumed: false,
+            createdAt: item.createdAt ?? 0,
+          };
+      if (seq !== undefined) this.inputsBySeq.set(seq, view);
+      this.inputByRequest.set(requestId, view);
       this.pending.set(requestId, {
         view,
         requestedDelivery: view.delivery,
@@ -276,6 +303,16 @@ export class ConversationProjection {
       this.pendingOrder.push(requestId);
       this.rememberRequest(requestId);
     }
+  }
+
+  /** True when a turn already owns this input (its conversation bubble). */
+  private inputAttachedToTurn(requestId: string): boolean {
+    for (const turn of this.turns) {
+      for (const input of turn.visibleInputs) {
+        if (input.requestId === requestId) return true;
+      }
+    }
+    return false;
   }
 
   /** Applies one card fact the host already committed, without moving the event
