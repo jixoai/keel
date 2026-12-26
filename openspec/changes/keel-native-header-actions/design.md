@@ -53,18 +53,24 @@ TitleBar (nsh/base, Rust component host)
   六张面板截图）。
 - 不改 `third_party/nsh-solid-glass` / `web/nsh.json` / `web/nsh.lock` / 产品代码。
 
-## 上游修复与当前 pin（2026-12-23 更新；2026-12-24 current pin sg-v2.4.2；2026-12-25 current pin sg-v2.9.1；2026-12-26 current pin sg-v2.9.3；2026-12-26 later current pin sg-v2.9.5）
+## 上游修复与当前 pin（2026-12-23 更新；2026-12-24 current pin sg-v2.4.2；2026-12-25 current pin sg-v2.9.1；2026-12-26 current pin sg-v2.9.3；2026-12-26 later current pin sg-v2.9.5；2026-12-26 latest current pin sg-v2.9.6）
 
 - 上游修复已随 **`sg-v2.3.0`**（annotated tag `053c2298…` → commit `eaa9a674…`，
   2026-12-23T13:29:33Z 发布；issue #141 / PR #144：三个 shell 与 kit `TitleBar` 在
   mount 时一次性快照原生标题栏高度 `barHeightInitial`）与运行时 **nsh 0.11.0**
-  （`02c8f4f`）交付；当前 pin 为 **`sg-v2.9.5`**（`0fcff310…`，2 个 tag
-  在 `sg-v2.9.3` 之后：`sg-v2.9.4` Segmented radio semantics
-  （behaviour-only inside `Segmented`：`nsh/base` `RadioGroup`/`Radio`，
-  `checked`，Left/Right/Space，无 Home/End；look/API 不变）与 `sg-v2.9.5`
-  recorded sg-v1.7.0 P3 test gaps closed（test/contract/docs-only +
-  SpotlightCard 内层光 derived `-light` testID）；无新 barrel 导出、无公共
-  API prop/theme/motion/runtime 变更），其前为 **`sg-v2.9.3`**（`4ae05404…`，
+  （`02c8f4f`）交付；当前 pin 为 **`sg-v2.9.6`**（`b5a73e6f…`，1 个 tag
+  在 `sg-v2.9.5` 之后：`sg-v2.9.6` consumer lint edges（lint/docs-only —
+  `scripts/lint-solid-glass.mjs` `standard-select` 加固：跳过 type-only
+  import/re-export，标记 namespace import/use 与 raw/named/aliased/multiline/
+  wildcard re-export，ignore 注释仍整文件豁免，self-test 7 → 28 项 + 文档）；
+  version metadata 2.9.5→2.9.6，仅 `src/sg/version.ts` 变动，无新 barrel
+  导出、无公共 API prop/theme/motion/runtime 变更），其前为 **`sg-v2.9.5`**
+  （`0fcff310…`，2 个 tag 在 `sg-v2.9.3` 之后：`sg-v2.9.4` Segmented radio
+  semantics（behaviour-only inside `Segmented`：`nsh/base` `RadioGroup`/
+  `Radio`，`checked`，Left/Right/Space，无 Home/End；look/API 不变）与
+  `sg-v2.9.5` recorded sg-v1.7.0 P3 test gaps closed（test/contract/docs-only
+  + SpotlightCard 内层光 derived `-light` testID）；无新 barrel 导出、无公共
+  API prop/theme/motion/runtime 变更），再前为 **`sg-v2.9.3`**（`4ae05404…`，
   2 个 patch tag 在 `sg-v2.9.1` 之后：`sg-v2.9.2` field/OTP cell contrast
   gate（script/docs-only）与 `sg-v2.9.3` Submenu keyboard verification
   （test/docs-only）），再前为 **`sg-v2.9.1`**（`0f81a895…`，7 个 tag 一并 bump from `sg-v2.4.2`：
@@ -78,7 +84,7 @@ TitleBar (nsh/base, Rust component host)
   `sg-v2.4.1` 含 AI Chat View default attachment thumbnails；`sg-v2.4.0` 含 #141
   后续的 NativeShell/UnifiedShell lazy bar-frame 样式修复；theme sha 不变、
   nsh 0.11.0 不变、无 breaking API，见 `keel-sg-component-migration`
-  §9.9.4/§9.9.5/§9.9.6/§9.9.7/§9.9.8/§9.9.9）。
+  §9.9.4/§9.9.5/§9.9.6/§9.9.7/§9.9.8/§9.9.9/§9.9.10）。
   Keel 的 `chore/sg-v2.3.0-bump`（`Refs #603`，不 Closes）把 pin
   升到 `sg-v2.3.0` 并验证：`KEEL_AGENT_URL=http://127.0.0.1:13750 nsh test --target
   macos src/screens/native-header.test.tsx` → `exit 0`，`1 passed, 0 failed`
@@ -91,7 +97,7 @@ TitleBar (nsh/base, Rust component host)
 ## 风险 / 未覆盖
 
 - 旧 pin（`sg-v2.2.0` + nsh 0.10.1）下该测试是**红的**（真实反映 #603）；这不是
-  回归，是上游当时未修复的事实。当前 pin（`sg-v2.9.5` + nsh 0.11.0；自
+  回归，是上游当时未修复的事实。当前 pin（`sg-v2.9.6` + nsh 0.11.0；自
   `sg-v2.3.0` 起转绿）下已转绿。
   CI 不跑 `--target macos`（#199），因此不会把 main 变红。
 - 快照 workaround 的语义：全屏切入/切出时系统标题栏 area 变化不再跟随；上游
