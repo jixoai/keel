@@ -281,9 +281,13 @@ exit 0
 func TestRunnerWaitDelayIsCompletedNotLaunchFailure(t *testing.T) {
 	requireSupported(t)
 	root := t.TempDir()
-	writeScript(t, root, "daemonize", `(sleep 3) & exit 0
+	// /bin/sleep is an absolute path because the host process PATH is only the
+	// resolver roots: a bare `sleep` would not resolve and the child would exit
+	// immediately, closing the pipes before WaitDelay (a vacuous regression test).
+	writeScript(t, root, "daemonize", `/bin/sleep 3 &
+exit 0
 `)
-	runner, events, _ := testRunner(t, root, nil)
+	runner, events, _ := testRunnerRoots(t, []string{root, "/bin"}, nil)
 	var stdout, stderr bytes.Buffer
 	result, err := runner.Run(context.Background(), ExecRequest{Command: "daemonize", Stdout: &stdout, Stderr: &stderr})
 	if err != nil {
@@ -291,6 +295,9 @@ func TestRunnerWaitDelayIsCompletedNotLaunchFailure(t *testing.T) {
 	}
 	if result.ExitCode != 0 || result.LaunchError != "" {
 		t.Fatalf("daemonizing command = %+v, want exit 0 and no launch error", result)
+	}
+	if stderr.Len() != 0 {
+		t.Fatalf("daemonizing command stderr = %q, want empty (the background child must exist)", stderr.String())
 	}
 	if len(*events) != 1 {
 		t.Fatalf("audit events = %d, want 1", len(*events))

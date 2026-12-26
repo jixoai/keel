@@ -17,6 +17,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -541,9 +542,16 @@ func (w strictWorkspace) WriteStream(ctx context.Context, name string, perm iofs
 }
 
 func (w strictWorkspace) requireParent(name string) error {
-	parent := path.Dir(path.Clean(name))
+	clean := path.Clean(name)
+	parent := path.Dir(clean)
 	w.memoryWorkspace.mu.Lock()
 	defer w.memoryWorkspace.mu.Unlock()
+	// layerfs/gbashfs OpenFile returns EISDIR when the target path is still a
+	// directory node (a dir that became a file must be removed first). The
+	// memory double otherwise overwrites it and hides the ordering bug.
+	if w.memoryWorkspace.dirs[clean] {
+		return &os.PathError{Op: "open", Path: name, Err: syscall.EISDIR}
+	}
 	if !w.memoryWorkspace.dirs[parent] {
 		return &os.PathError{Op: "create", Path: name, Err: iofs.ErrNotExist}
 	}

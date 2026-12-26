@@ -158,15 +158,7 @@ symlinks inside it are refused.
 - **THEN** the host process environment does not contain them
 
 ### Requirement: Guardian for host executables is fail-closed and auditable
-
-A `guardian` rule MUST intercept before the host process starts and open a
-durable decision on the owning parent session with Allow/Deny, a reason and a
-bounded deadline. The declaring subject (`bot`, `account` or `session`) is the
-authority (a tenant guardian rule is refused). Missing answer, transport or
-session MUST deny (`guardian_timeout`/`guardian_unavailable`); late answers
-MUST be stale; every decision MUST be audited; only the declaring authority in
-the exact parent session may answer, pause or extend the countdown.
-
+A guardian rule MUST intercept before any host process starts and open a durable decision on the owning parent session with Allow/Deny, reason and bounded deadline. The declaring subject (`bot`, `account` or `session`) is the authority; a tenant guardian rule is refused. Missing answer, transport or session MUST deny (`guardian_timeout`/`guardian_unavailable`); late answers MUST be stale. Every decision MUST be audited; only the declaring authority may answer, pause or extend the countdown.
 #### Scenario: guardian timeout denies
 - **GIVEN** a guardian rule on `node` and no answer before the deadline
 - **WHEN** the session runs `node`
@@ -182,16 +174,7 @@ the exact parent session may answer, pause or extend the countdown.
 - **THEN** the answer is refused and the pending request keeps waiting or expires
 
 ### Requirement: Refusals are structural and every decision is audited
-
-A host command refused by the executable policy MUST produce the shell's
-structural `policy.denied` trace (or this package's typed denial), never a
-stderr-text inference. A run MUST audit `session.host_command` (command,
-resolved identity, matched scope and rule, exit, duration, canceled; `timed_out`
-is reserved and false at the command level because a foreground timeout moves
-the command to a background job whose job/run row carries the timeout fact)
-and `session.host_exec_denied` (subject, kind, rule, mode, reason). Tenant-facing
-audit projections MUST NOT include an absolute host path or ENV value.
-
+A host command refused by the executable policy MUST produce the shell's structural `policy.denied` trace (or this package's typed denial), never a stderr-text inference. A run MUST audit `session.host_command` (command, resolved identity, matched scope and rule, exit, duration, canceled; `timed_out` is reserved/false at command level) and `session.host_exec_denied` (subject, kind, rule, mode, reason). Tenant-facing projections MUST NOT include an absolute host path or ENV value.
 #### Scenario: refusal text cannot forge a denial
 - **GIVEN** a policy denying `git` and a permitted command printing `git: command not found`
 - **WHEN** both execute in one script

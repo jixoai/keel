@@ -43,7 +43,8 @@
 - [x] 0.4 Spec deltas written as ADDED + MODIFIED requirements with scenarios
       under `specs/shell-host-exec/spec.md`, `specs/identity-access/spec.md`,
       `specs/tool-surface/spec.md`, `specs/sandbox/spec.md`; validate with
-      `openspec validate keel-bash-host-exec --strict` (exit 0, see PR report).
+      `openspec validate keel-bash-host-exec --strict` -> `Change 'keel-bash-host-exec' is valid`, exit 0 (only INFO: sandbox
+      archive prerequisite; see PR report).
       Archive only after all slices are delivered.
 - [x] 0.5 Planning docs committed on branch
       `docs/621-bash-host-exec-design` and PR opened docs-only with `Refs #621`;
@@ -347,9 +348,9 @@
       before merge (default-open is a behavior change).
       Evidence: gate transcript in the S2 PR body (`## S2 evidence`): gofmt empty,
       `go vet ./...` clean, `go test -race -p 1` touched packages all `ok`,
-      `go test ./internal/architecture/...` ok, `openspec validate
-      keel-bash-host-exec --strict` single-change exit 0 (INFO/WARNING only; not a
-      `--changes --strict` claim), `git diff --check` clean,
+      `go test ./internal/architecture/...` ok, `bunx @fission-ai/openspec@2.4.2 validate --strict keel-bash-host-exec` ->
+      `Change 'keel-bash-host-exec' is valid`, exit 0 (only INFO: sandbox archive
+      prerequisite; no warnings; not a `--changes --strict` claim), `git diff --check` clean,
       `node site/scripts/check-citations.mjs` `CITATIONS OK (1508)` after
       repointing the docs files shifted by `cmd/keel/serve.go`, `GOOS=windows go
       vet` touched packages exit 0; release-note draft in the PR body (no
@@ -412,9 +413,9 @@
       keel-bash-host-exec --strict`, `git diff --check`, `check-citations`.
       Evidence: gate transcript in the S2 PR body (`## S2 evidence`): gofmt empty,
       `go vet ./...` clean, `go test -race -p 1` touched packages all `ok`,
-      `go test ./internal/architecture/...` ok, `openspec validate
-      keel-bash-host-exec --strict` single-change exit 0 (INFO/WARNING only; not a
-      `--changes --strict` claim), `git diff --check` clean,
+      `go test ./internal/architecture/...` ok, `bunx @fission-ai/openspec@2.4.2 validate --strict keel-bash-host-exec` ->
+      `Change 'keel-bash-host-exec' is valid`, exit 0 (only INFO: sandbox archive
+      prerequisite; no warnings; not a `--changes --strict` claim), `git diff --check` clean,
       `node site/scripts/check-citations.mjs` `CITATIONS OK (1508)` after
       repointing the docs files shifted by `cmd/keel/serve.go`, `GOOS=windows go
       vet` touched packages exit 0; release-note draft in the PR body (no

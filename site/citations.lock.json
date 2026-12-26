@@ -38,7 +38,7 @@
       "1793": "2b898b3cfc6be1c0915070bbdaf450747bb8dd0b81ba7b96a08dde80a6bda4ad",
       "1887": "5dc4aa1c3d344b3b183b8242df117e445d04a9a845bed4695f8a3c79e0172843",
       "1891": "592e4db993999ab675f14839947851966cbf56b7dcf92ecda18e90e08abb7a9d",
-      "3591": "656e1c80526bcac6312b6aa138c030c9cedcbcccd113ae0c3ee884b12b67952c",
+      "3616": "c816d21f7c3a0edac2471b4414cd025a450011d4a8e47fe705bdb6cdeb124cbc",
       "3766": "6ee98ac67d325375b16f8b9d44acc4ec145cceb3d1315d18d42cb2d5d75d0efc",
       "3798": "7ea46111849b3d886ba2386ee724401d97996fb40fd14c5b462673414748f1bf",
       "3989": "459ad5c2f9db959ce3a6c35ae507e406fc564573ea8033cde227997d7e8a06a6",
@@ -1376,7 +1376,7 @@
     "docs/harness/browser-port.md": [
       "cmd/keel/browser_port.go:36",
       "cmd/keel/browser_port.go:207",
-      "cmd/keel/serve.go:3591",
+      "cmd/keel/serve.go:3616",
       "internal/browserport/audit.go:7",
       "internal/browserport/browserporttest/conformance.go:49",
       "internal/browserport/contract.go:169",
@@ -2202,7 +2202,7 @@
     "docs/zh/harness/browser-port.md": [
       "cmd/keel/browser_port.go:36",
       "cmd/keel/browser_port.go:207",
-      "cmd/keel/serve.go:3591",
+      "cmd/keel/serve.go:3616",
       "internal/browserport/audit.go:7",
       "internal/browserport/browserporttest/conformance.go:49",
       "internal/browserport/contract.go:169",

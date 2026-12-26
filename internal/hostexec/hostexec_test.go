@@ -1114,11 +1114,11 @@ func TestResidualBoundaryAllowsKeelIdentityHostRead(t *testing.T) {
 	}
 }
 
-// TestRealNodeAndGitAcceptance runs the actual deployment binaries rather than
-// test scripts (review C-P2): node --version and git --version through the
-// session bash over a resolver built from the canonical directories of the
-// binaries found on PATH. It skips only when the deployment has no such
-// binaries; it does not install them.
+// TestRealNodeAndGitAcceptance runs the actual deployment binaries rather
+// than test scripts (review C-P2): each binary is an independent subtest, so a
+// PATH `node` that is a differently named shim (vite-plus `node` -> `vp`) skips
+// only node and still exercises a real git. It skips honestly when no
+// canonically named binary exists under a host root; it does not install them.
 func TestRealNodeAndGitAcceptance(t *testing.T) {
 	requireSupported(t)
 	canonicalDir := func(name string) (string, bool) {
@@ -1131,54 +1131,59 @@ func TestRealNodeAndGitAcceptance(t *testing.T) {
 			return "", false
 		}
 		// The containment root is the canonical binary's directory, so the
-		// canonical basename must still be the requested name. A PATH shim whose
-		// symlink resolves to a differently named binary (vite-plus `node` -> `vp`)
-		// is not that executable and cannot be contained by its own directory.
+		// canonical basename must still be the requested name.
 		if filepath.Base(resolved) != name {
 			return "", false
 		}
 		return filepath.Dir(resolved), true
 	}
-	nodeDir, hasNode := canonicalDir("node")
-	gitDir, hasGit := canonicalDir("git")
-	if !hasNode || !hasGit {
-		t.Skipf("no canonically named real node/git under a host root (node=%v git=%v)", hasNode, hasGit)
-	}
-	roots := []string{nodeDir}
-	if gitDir != nodeDir {
-		roots = append(roots, gitDir)
-	}
-	resolver := hostcmd.NewResolver(roots, nil)
-	runner := hostcmd.NewRunner(hostcmd.RunnerOptions{Resolver: resolver, ScratchRoot: t.TempDir()})
-	builder := NewBuilder(SessionBuilderOptions{Resolver: resolver, Runner: runner})
-	tenant, sessionID := uuid.New(), uuid.New()
-	options, err := builder.SessionOptions(context.Background(), tenant, sessionID)
-	if err != nil {
-		t.Fatalf("session options: %v", err)
-	}
-	bridge := bashbridge.New(bashbridge.Config{Commands: bashbridge.NewJobCommands(nil)})
-	session, err := bridge.NewSessionWithOptions(context.Background(), options)
-	if err != nil {
-		t.Fatalf("new session: %v", err)
-	}
-	defer session.Close()
-	var stdout, stderr bytes.Buffer
-	result, err := session.Run(context.Background(), bashbridge.RunSpec{Command: "node --version; git --version", Stdout: &stdout, Stderr: &stderr})
-	if err != nil {
-		t.Fatalf("real binary run: %v stderr=%q", err, stderr.String())
-	}
-	if result.ExitCode != 0 {
-		t.Fatalf("real binary exit = %d stdout=%q stderr=%q", result.ExitCode, stdout.String(), stderr.String())
-	}
-	hasNodeVersion := false
-	for _, line := range strings.Split(stdout.String(), "\n") {
-		if len(line) > 1 && line[0] == 'v' && line[1] >= '0' && line[1] <= '9' {
-			hasNodeVersion = true
+	runReal := func(t *testing.T, name, command string, check func(string) bool) {
+		t.Helper()
+		dir, ok := canonicalDir(name)
+		if !ok {
+			t.Skipf("no canonically named real %s under a host root", name)
+		}
+		resolver := hostcmd.NewResolver([]string{dir}, nil)
+		runner := hostcmd.NewRunner(hostcmd.RunnerOptions{Resolver: resolver, ScratchRoot: t.TempDir()})
+		builder := NewBuilder(SessionBuilderOptions{Resolver: resolver, Runner: runner})
+		tenant, sessionID := uuid.New(), uuid.New()
+		options, err := builder.SessionOptions(context.Background(), tenant, sessionID)
+		if err != nil {
+			t.Fatalf("session options: %v", err)
+		}
+		bridge := bashbridge.New(bashbridge.Config{Commands: bashbridge.NewJobCommands(nil)})
+		session, err := bridge.NewSessionWithOptions(context.Background(), options)
+		if err != nil {
+			t.Fatalf("new session: %v", err)
+		}
+		defer session.Close()
+		var stdout, stderr bytes.Buffer
+		result, err := session.Run(context.Background(), bashbridge.RunSpec{Command: command, Stdout: &stdout, Stderr: &stderr})
+		if err != nil {
+			t.Fatalf("real binary run: %v stderr=%q", err, stderr.String())
+		}
+		if result.ExitCode != 0 {
+			t.Fatalf("real binary exit = %d stdout=%q stderr=%q", result.ExitCode, stdout.String(), stderr.String())
+		}
+		if !check(stdout.String()) {
+			t.Fatalf("real %s did not run: stdout=%q stderr=%q", name, stdout.String(), stderr.String())
 		}
 	}
-	if !hasNodeVersion || !strings.Contains(stdout.String(), "git version") {
-		t.Fatalf("real binaries did not run: stdout=%q stderr=%q", stdout.String(), stderr.String())
-	}
+	t.Run("node", func(t *testing.T) {
+		runReal(t, "node", "node --version", func(out string) bool {
+			for _, line := range strings.Split(out, "\n") {
+				if len(line) > 1 && line[0] == 'v' && line[1] >= '0' && line[1] <= '9' {
+					return true
+				}
+			}
+			return false
+		})
+	})
+	t.Run("git", func(t *testing.T) {
+		runReal(t, "git", "git --version", func(out string) bool {
+			return strings.Contains(out, "git version")
+		})
+	})
 }
 
 // TestPolicyWideningTakesEffectAtNextSessionBuild pins the documented live
