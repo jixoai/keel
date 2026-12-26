@@ -284,11 +284,12 @@ const ruleDenialMarker = "sandbox rule: "
 // applies a guardian rule, so a guardian rule covers the command, not just one
 // of its names.
 func (p *execPolicy) AllowCommand(ctx context.Context, name string, _ []string) error {
-	identity := name
-	if target, ok := p.def.commandAliases()[name]; ok {
-		identity = target
-	}
-	if p.def.guardianCommands()[identity] {
+	// Alias resolution and the guardian view come from the shared evaluator:
+	// an alias resolves to its target identity before the guardian rule applies,
+	// so a guardian rule covers the command, not just one of its names.
+	policy := p.def.execPolicy()
+	identity := policy.ResolveIdentity(name)
+	if policy.GuardianCommands()[identity] {
 		allowed, reason := p.askGuardian(ctx, "command", name, identity, identity, "")
 		if !allowed {
 			return errors.New(ruleDenialMarker + reason)

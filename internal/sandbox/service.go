@@ -92,6 +92,25 @@ type RunResult struct {
 	Denials    []Denial  `json:"denials,omitempty"`
 }
 
+// HostExecutableRoots returns the deployment host executable roots the service's
+// catalog resolved (PATH order). The shared policy surface uses the same roots
+// for executable containment and loosening baselines, so sandbox and session
+// host-exec never drift to two root lists.
+func (s *Service) HostExecutableRoots() []string {
+	if s == nil {
+		return nil
+	}
+	return append([]string(nil), s.catalog.HostExecutableRoots...)
+}
+
+// ForbiddenRoots returns the deployment forbidden roots the catalog resolved.
+func (s *Service) ForbiddenRoots() []string {
+	if s == nil {
+		return nil
+	}
+	return append([]string(nil), s.catalog.ForbiddenRoots...)
+}
+
 // List returns the tenant's definitions as summaries.
 func (s *Service) List(ctx context.Context, tenantID uuid.UUID) ([]Summary, error) {
 	defs, err := s.defs.List(ctx, tenantID)

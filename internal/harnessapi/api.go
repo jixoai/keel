@@ -186,6 +186,18 @@ type Config struct {
 	// slice C, issue #195 Q1). Nil answers 501 there: a deployment without
 	// device storage must not pretend it can hold a device.
 	Devices DeviceStore
+	// PermissionPolicies is the store seam behind /v1/permission-policies
+	// (change keel-bash-host-exec, #621; Slice S1). Nil answers 503 there: a
+	// deployment without the policy table must not pretend it has none or allow
+	// everything.
+	PermissionPolicies PermissionPolicyStore
+	// PolicyExecutableRoots are the deployment's host executable roots used to
+	// validate policy `executable` selectors and to enumerate the resolvable
+	// names the loosening comparison covers. Nil refuses executable selectors.
+	PolicyExecutableRoots []string
+	// PolicyForbiddenRoots are the deployment's forbidden roots for executable
+	// containment (the same list the sandbox catalog uses).
+	PolicyForbiddenRoots []string
 	// DeviceProber is the reachability seam `keel device add` runs by default.
 	// Nil uses device.DefaultProber (a real SSH handshake); a test substitutes a
 	// recording fake to prove the default path probes. It is never nil in
@@ -707,6 +719,9 @@ func (s *Server) routes() {
 	// Identity surface (change keel-bot-identity-access, A4.1): accounts,
 	// permission groups, bots, team bots and bot keys.
 	s.identityRoutes()
+	// Executable permission policies (change keel-bash-host-exec, #621; Slice
+	// S1): the read/write policy document surface behind shell.exec.policy.
+	s.permissionPolicyRoutes()
 	// Audit read surface (A4.4c): the 记录 page's GET /v1/audit/events.
 	s.auditRoutes()
 }

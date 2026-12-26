@@ -3,16 +3,17 @@ package sandbox
 import (
 	"errors"
 	"fmt"
-	"os"
 	"path"
 	"path/filepath"
 	"regexp"
-	"runtime"
 	"sort"
 	"strings"
 	"time"
 
 	"github.com/google/uuid"
+
+	"github.com/jixoai/keel/internal/execpolicy"
+	"github.com/jixoai/keel/internal/hostcmd"
 )
 
 // Kind is the sandbox kind. A host sandbox maps at least one host directory; a
@@ -286,6 +287,11 @@ type Catalog struct {
 	// CommandNames is the gbash registry vocabulary a virtual command rule may
 	// name.
 	CommandNames []string
+	// resolver is the shared host executable resolver (internal/hostcmd) built
+	// from HostExecutableRoots and ForbiddenRoots. It holds the one containment
+	// implementation both the sandbox plane and the session host-exec policy
+	// use.
+	resolver hostcmd.Resolver
 }
 
 // NewCatalog canonicalizes the roots and the command vocabulary. A configured
@@ -348,32 +354,8 @@ func NewCatalogWithHost(hostRoots, forbiddenRoots, hostExecutableRoots, hostComm
 		}
 		forbidden = append(forbidden, filepath.Clean(abs))
 	}
-	execRoots := make([]string, 0, len(hostExecutableRoots))
-	seenExec := make(map[string]bool, len(hostExecutableRoots))
-	for _, root := range hostExecutableRoots {
-		root = strings.TrimSpace(root)
-		if root == "" {
-			continue
-		}
-		abs, err := filepath.Abs(root)
-		if err != nil {
-			continue
-		}
-		resolved, err := filepath.EvalSymlinks(abs)
-		if err != nil {
-			continue
-		}
-		resolved = filepath.Clean(resolved)
-		info, err := os.Stat(resolved)
-		if err != nil || !info.IsDir() || isFilesystemRoot(resolved) {
-			continue
-		}
-		if seenExec[resolved] {
-			continue
-		}
-		seenExec[resolved] = true
-		execRoots = append(execRoots, resolved)
-	}
+	resolver := hostcmd.NewResolver(hostExecutableRoots, forbidden)
+	execRoots := resolver.HostExecutableRoots()
 	names := make([]string, 0, len(commandNames))
 	seen := make(map[string]bool, len(commandNames))
 	for _, name := range commandNames {
@@ -389,6 +371,7 @@ func NewCatalogWithHost(hostRoots, forbiddenRoots, hostExecutableRoots, hostComm
 		ForbiddenRoots:      forbidden,
 		HostExecutableRoots: execRoots,
 		CommandNames:        names,
+		resolver:            resolver,
 	}
 	if catalog.HostCommandsSupported() && len(execRoots) > 0 {
 		paths := make(map[string]string)
@@ -397,18 +380,14 @@ func NewCatalogWithHost(hostRoots, forbiddenRoots, hostExecutableRoots, hostComm
 			if name == "" || !namePattern.MatchString(name) {
 				continue
 			}
-			for _, dir := range execRoots {
-				candidate := filepath.Join(dir, name)
-				resolved, err := resolveExecutableCandidate(candidate)
-				if err != nil {
-					continue
-				}
-				if err := catalog.checkExecutableAllowed(resolved); err != nil {
-					continue
-				}
-				paths[name] = resolved
-				break
+			resolved, found, err := resolver.ResolveCommandCandidate(name)
+			if err != nil || !found {
+				// A containment refusal (a root entry that is a symlink escaping
+				// the deployment roots) is skipped for the catalog template, like
+				// a missing name: the template only names binaries it resolved.
+				continue
 			}
+			paths[name] = resolved
 		}
 		catalog.HostCommandPaths = paths
 	}
@@ -423,7 +402,7 @@ func (c Catalog) HostCommandsSupported() bool {
 }
 
 func hostCommandsSupported() bool {
-	return runtime.GOOS != "windows" && runtime.GOOS != "js"
+	return hostcmd.Supported()
 }
 
 func (c Catalog) hasCommand(name string) bool {
@@ -651,73 +630,47 @@ func (c Catalog) checkRootAllowed(resolved string) error {
 	return errorf(CodeHostRootDenied, "hostPath %q is outside every configured host root", resolved)
 }
 
-// resolveExecutableCandidate canonicalizes one executable candidate and checks
-// that it is a regular executable file. Containment is checked separately so
-// catalog scanning can reuse the same file checks.
-func resolveExecutableCandidate(candidate string) (string, error) {
-	candidate = strings.TrimSpace(candidate)
-	if candidate == "" {
-		return "", invalidf("a host command needs an executable path")
+// checkExecutableAllowed enforces the deployment containment for a canonical
+// executable path through the shared resolver: outside every forbidden root
+// and inside a configured host executable root. The typed code stays the
+// sandbox vocabulary (CodeHostCommandDenied) so callers see no change.
+func (c Catalog) checkExecutableAllowed(resolved string) error {
+	if err := c.resolver.CheckAllowed(filepath.Clean(resolved)); err != nil {
+		return errorf(CodeHostCommandDenied, "%s", stripHostcmdCode(err))
 	}
-	if !filepath.IsAbs(candidate) {
-		return "", invalidf("executable %q is not absolute", candidate)
-	}
-	resolved, err := filepath.EvalSymlinks(filepath.Clean(candidate))
-	if err != nil {
-		return "", invalidf("executable %q is not resolvable: %v", candidate, err)
-	}
-	resolved = filepath.Clean(resolved)
-	info, err := os.Stat(resolved)
-	if err != nil {
-		return "", invalidf("executable %q: %v", candidate, err)
-	}
-	if !info.Mode().IsRegular() {
-		return "", invalidf("executable %q is not a regular file", candidate)
-	}
-	if info.Mode()&0o111 == 0 {
-		return "", invalidf("executable %q is not executable", candidate)
-	}
-	return resolved, nil
+	return nil
 }
 
-// checkExecutableAllowed enforces the deployment containment for a canonical
-// executable path: outside every forbidden root and inside a configured host
-// executable root. No roots configured refuses every host command mapping.
-func (c Catalog) checkExecutableAllowed(resolved string) error {
-	resolved = filepath.Clean(resolved)
-	for _, forbidden := range c.ForbiddenRoots {
-		if pathWithin(resolved, forbidden) {
-			return errorf(CodeHostCommandDenied, "executable %q overlaps a forbidden root (%q)", resolved, forbidden)
-		}
+// stripHostcmdCode removes the hostcmd typed prefix ("outer_root: ") so the
+// sandbox error message keeps its historical prose.
+func stripHostcmdCode(err error) string {
+	message := err.Error()
+	if index := strings.Index(message, ": "); index >= 0 {
+		return message[index+2:]
 	}
-	if len(c.HostExecutableRoots) == 0 {
-		return errorf(CodeHostCommandDenied, "this deployment exposes no host command roots; a host executable cannot be mapped")
-	}
-	for _, root := range c.HostExecutableRoots {
-		if pathWithin(resolved, root) {
-			return nil
-		}
-	}
-	return errorf(CodeHostCommandDenied, "executable %q is outside every configured host command root", resolved)
+	return message
 }
 
 // ResolveExecutable canonicalizes a mapped host executable and applies the
 // same containment checks as a device root: absolute, resolvable, regular,
 // executable, outside forbidden roots, inside a configured host executable
 // root. Every run calls it again for every mapped command before the session
-// is built, so a binary swapped for a symlink after create is refused.
+// is built, so a binary swapped for a symlink after create is refused. The
+// shared resolver (internal/hostcmd) owns the checks; this method preserves
+// the sandbox typed error codes.
 func (c Catalog) ResolveExecutable(candidate string) (string, error) {
-	if !c.HostCommandsSupported() {
-		return "", errorf(CodeUnsupported, "host commands are unsupported on this platform")
+	resolved, err := c.resolver.ResolveExecutable(candidate)
+	if err == nil {
+		return resolved, nil
 	}
-	resolved, err := resolveExecutableCandidate(candidate)
-	if err != nil {
-		return "", err
+	switch hostcmd.CodeOf(err) {
+	case hostcmd.CodeUnsupported:
+		return "", errorf(CodeUnsupported, "%s", stripHostcmdCode(err))
+	case hostcmd.CodeForbiddenRoot, hostcmd.CodeOutsideRoot:
+		return "", errorf(CodeHostCommandDenied, "%s", stripHostcmdCode(err))
+	default:
+		return "", invalidf("%s", stripHostcmdCode(err))
 	}
-	if err := c.checkExecutableAllowed(resolved); err != nil {
-		return "", err
-	}
-	return resolved, nil
 }
 
 // ResolveDeviceRoot canonicalizes a device directory and re-applies the
@@ -871,101 +824,165 @@ func (d Definition) hasMountFor(target string) bool {
 }
 
 func (c Catalog) validateCommands(def *Definition) error {
+	// The rule language lives in internal/execpolicy; the sandbox supplies its
+	// own domain constraints (registry vocabulary, narrower name grammar, host
+	// executable containment through the shared resolver) and keeps its
+	// sandbox-only acknowledgement gate for blacklist mode.
 	if def.Commands.Default != ModeAllow && def.Commands.Default != ModeDeny {
 		return invalidf("commands.default must be allow or deny")
 	}
 	if len(def.Commands.Rules) > MaxCommandRules {
 		return invalidf("a sandbox allows at most %d command rules", MaxCommandRules)
 	}
-	if def.Commands.Default == ModeDeny {
-		usable := false
-		for _, rule := range def.Commands.Rules {
-			if rule.Mode != ModeDeny {
-				usable = true
-				break
-			}
-		}
-		if !usable {
-			return invalidf("a sandbox with commands.default=deny needs at least one allow or guardian command rule")
-		}
-	} else if !def.Commands.DefaultAllowAcknowledged {
+	if def.Commands.Default == ModeAllow && !def.Commands.DefaultAllowAcknowledged {
 		// Blacklist mode exposes the whole registry minus the deny rules, and the
 		// registry includes shells (bash, sh), archivers and schedulers (tar, dd),
 		// permission tools (chmod) and signals (kill). That is a deliberate
 		// loosening, so it needs an explicit acknowledgement rather than a default.
 		return invalidf("commands.default=allow exposes the whole registry (bash, tar, dd, chmod, kill, ...); set defaultAllowAcknowledged to accept it, or use allow rules with commands.default=deny")
 	}
-	seenNames := make(map[string]bool, len(def.Commands.Rules))
-	seenAliases := make(map[string]bool, len(def.Commands.Rules))
-	allNames := make(map[string]bool, len(def.Commands.Rules))
-	for _, rule := range def.Commands.Rules {
-		allNames[strings.TrimSpace(rule.Name)] = true
+	policy, err := execpolicy.NormalizeAndValidate(def.execPolicy(), execpolicy.ValidateOptions{
+		AllowPatterns:   false,
+		RequireName:     true,
+		AllowExecutable: true,
+		ReservedNames:   c.CommandNames,
+		CheckExecutable: func(_ int, executable string) (string, error) {
+			return c.ResolveExecutable(executable)
+		},
+		CheckName: func(index int, name, executable string) error {
+			if executable != "" {
+				if def.Kind == KindVirtual {
+					return fmt.Errorf("command rule %d: a virtual sandbox cannot map a host executable", index)
+				}
+				if !namePattern.MatchString(name) {
+					return fmt.Errorf("command rule %d: host command name %q is not a valid command name", index, name)
+				}
+				return nil
+			}
+			if !c.hasCommand(name) {
+				return fmt.Errorf("command rule %d: %q is not a gbash registry command", index, name)
+			}
+			return nil
+		},
+		CheckAlias: func(index int, alias string) error {
+			if !namePattern.MatchString(alias) {
+				return fmt.Errorf("alias %q is not a valid command name", alias)
+			}
+			return nil
+		},
+	})
+	if err != nil {
+		return sandboxCommandValidationError(err, def)
 	}
+	// Store the normalized rules (trimmed fields, canonical host executables).
 	for index := range def.Commands.Rules {
 		rule := &def.Commands.Rules[index]
-		switch rule.Mode {
-		case ModeAllow, ModeDeny, ModeGuardian:
-		default:
-			return invalidf("command rule %d: mode %q is not allow, deny or guardian", index, rule.Mode)
-		}
-		rule.Name = strings.TrimSpace(rule.Name)
-		if rule.Name == "" {
-			return invalidf("command rule %d: name is empty", index)
-		}
-		rule.Executable = strings.TrimSpace(rule.Executable)
-		if rule.Executable != "" {
-			if def.Kind == KindVirtual {
-				return invalidf("command rule %d: a virtual sandbox cannot map a host executable", index)
-			}
-			if rule.Mode == ModeDeny {
-				return invalidf("command rule %d: a deny rule does not map a host executable", index)
-			}
-			if !namePattern.MatchString(rule.Name) {
-				return invalidf("command rule %d: host command name %q is not a valid command name", index, rule.Name)
-			}
-			resolved, err := c.ResolveExecutable(rule.Executable)
-			if err != nil {
-				if typed, ok := err.(*Error); ok {
-					return &Error{Code: typed.Code, Message: fmt.Sprintf("command rule %d: %s", index, typed.Message)}
-				}
-				return err
-			}
-			rule.Executable = resolved
-		} else if !c.hasCommand(rule.Name) {
-			return invalidf("command rule %d: %q is not a gbash registry command", index, rule.Name)
-		}
-		if seenNames[rule.Name] {
-			return invalidf("command rule %d: duplicate rule for %q", index, rule.Name)
-		}
-		seenNames[rule.Name] = true
-		rule.Alias = strings.TrimSpace(rule.Alias)
-		if rule.Alias == "" {
-			continue
-		}
-		if rule.Mode == ModeDeny {
-			return invalidf("command rule %d: a deny rule cannot alias %q", index, rule.Name)
-		}
-		if rule.Mode == ModeGuardian {
-			// A guardian rule must be the only name for its command: an alias is a
-			// second registry name, and interception keyed on one name while the
-			// other executes is exactly the bypass this rule exists to prevent.
-			return invalidf("command rule %d: a guardian rule cannot alias %q; guardian rules cover the command identity", index, rule.Name)
-		}
-		if !namePattern.MatchString(rule.Alias) {
-			return invalidf("command rule %d: alias %q is not a valid command name", index, rule.Alias)
-		}
-		if rule.Alias == rule.Name {
-			return invalidf("command rule %d: alias %q repeats the command name", index, rule.Alias)
-		}
-		if c.hasCommand(rule.Alias) {
-			return invalidf("command rule %d: alias %q shadows a registry command", index, rule.Alias)
-		}
-		if seenAliases[rule.Alias] || allNames[rule.Alias] || seenNames[rule.Alias] {
-			return invalidf("command rule %d: alias %q is already used", index, rule.Alias)
-		}
-		seenAliases[rule.Alias] = true
+		normalized := policy.Rules[index]
+		rule.Name = normalized.Name
+		rule.Alias = normalized.Alias
+		rule.Executable = normalized.Executable
 	}
 	return nil
+}
+
+// typedMessage returns a *Error's Message without the code prefix.
+func typedMessage(err error) string {
+	var typed *Error
+	if errors.As(err, &typed) {
+		return typed.Message
+	}
+	return err.Error()
+}
+
+// sandboxCommandValidationError maps the shared validator's structured refusal
+// onto the sandbox error vocabulary. The message keeps the historical sandbox
+// wording so existing callers and tests see the same text and codes.
+func sandboxCommandValidationError(err error, def *Definition) error {
+	var validation *execpolicy.ValidationError
+	if !errors.As(err, &validation) {
+		return invalidf("%s", err.Error())
+	}
+	if validation.Index < 0 {
+		detail := validation.Detail
+		if validation.Code == execpolicy.DefaultDenyNeedsRule {
+			detail = "a sandbox with commands.default=deny needs at least one allow or guardian command rule"
+		}
+		return invalidf("%s", detail)
+	}
+	index := validation.Index
+	switch validation.Code {
+	case execpolicy.InvalidMode:
+		return invalidf("command rule %d: mode %q is not allow, deny or guardian", index, validation.Subject)
+	case execpolicy.MissingSelector, execpolicy.InvalidPattern:
+		return invalidf("command rule %d: name is empty", index)
+	case execpolicy.DuplicateName:
+		return invalidf("command rule %d: duplicate rule for %q", index, validation.Subject)
+	case execpolicy.DenyExecutable:
+		return invalidf("command rule %d: a deny rule does not map a host executable", index)
+	case execpolicy.InvalidAliasMode:
+		switch {
+		case errors.Is(validation.Cause, execpolicy.ErrAliasOnDenyRule):
+			return invalidf("command rule %d: a deny rule cannot alias %q", index, ruleNameAt(def, index))
+		case errors.Is(validation.Cause, execpolicy.ErrAliasOnGuardian):
+			return invalidf("command rule %d: a guardian rule cannot alias %q; guardian rules cover the command identity", index, ruleNameAt(def, index))
+		default:
+			return invalidf("command rule %d: %s", index, validation.Detail)
+		}
+	case execpolicy.InvalidAlias:
+		return invalidf("command rule %d: alias %q is not a valid command name", index, validation.Subject)
+	case execpolicy.AliasRepeatsName:
+		return invalidf("command rule %d: alias %q repeats the command name", index, validation.Subject)
+	case execpolicy.AliasConflict:
+		switch {
+		case errors.Is(validation.Cause, execpolicy.ErrAliasShadows):
+			return invalidf("command rule %d: alias %q shadows a registry command", index, validation.Subject)
+		default:
+			return invalidf("command rule %d: alias %q is already used", index, validation.Subject)
+		}
+	case execpolicy.ExecutableRefused:
+		if validation.Cause == nil {
+			return invalidf("command rule %d: %s", index, validation.Detail)
+		}
+		code := CodeOf(validation.Cause)
+		if code == "" {
+			return invalidf("command rule %d: %s", index, validation.Detail)
+		}
+		return &Error{Code: code, Message: fmt.Sprintf("command rule %d: %s", index, typedMessage(validation.Cause))}
+	case execpolicy.InvalidName:
+		if validation.Cause != nil && !errors.Is(validation.Cause, execpolicy.ErrInvalidName) {
+			// The CheckName callback formats the complete sandbox message.
+			return invalidf("%s", validation.Cause.Error())
+		}
+		return invalidf("command rule %d: %s", index, validation.Detail)
+	default:
+		return invalidf("command rule %d: %s", index, validation.Detail)
+	}
+}
+
+func ruleNameAt(def *Definition, index int) string {
+	if index >= 0 && index < len(def.Commands.Rules) {
+		return def.Commands.Rules[index].Name
+	}
+	return ""
+}
+
+// execPolicy converts the sandbox command rules into the shared rule language.
+// The conversion is total: every CommandRule field maps one-to-one to a
+// execpolicy.Rule, so the sandbox keeps no second rule engine.
+func (d Definition) execPolicy() execpolicy.Policy {
+	out := execpolicy.Policy{Default: execpolicy.RuleMode(d.Commands.Default)}
+	if d.Commands.Rules != nil {
+		out.Rules = make([]execpolicy.Rule, 0, len(d.Commands.Rules))
+	}
+	for _, rule := range d.Commands.Rules {
+		out.Rules = append(out.Rules, execpolicy.Rule{
+			Mode:       execpolicy.RuleMode(rule.Mode),
+			Name:       rule.Name,
+			Alias:      rule.Alias,
+			Executable: rule.Executable,
+		})
+	}
+	return out
 }
 
 // cloneEnv copies a definition's ENV so the stored definition never aliases the
@@ -1056,53 +1073,25 @@ func builtinRuleName(name string) string { return name }
 // commandView is the session's exact command set: the registry names the view
 // keeps, plus the builtins the sandbox allows. It is computed from the rules,
 // not from a per-command callback, so the shell's own `command -v` is truthful.
+// The computation is the shared execpolicy view over the sandbox's registry
+// vocabulary; the sandbox keeps no second rule engine.
 func (d Definition) commandView(catalog []string) []string {
-	denied := make(map[string]bool, len(d.Commands.Rules))
-	named := make(map[string]bool, len(d.Commands.Rules))
-	for _, rule := range d.Commands.Rules {
-		if rule.Mode == ModeDeny {
-			denied[rule.Name] = true
-			continue
-		}
-		named[rule.Name] = true
-	}
-	view := make([]string, 0, len(named)+len(d.Commands.Rules))
-	seen := make(map[string]bool, len(named)+len(d.Commands.Rules))
-	add := func(name string) {
-		if name == "" || denied[name] || seen[name] {
-			return
-		}
-		seen[name] = true
-		view = append(view, name)
-	}
+	view := d.execPolicy().CommandView(catalog)
+	// Builtins that gbash rewrites to registry commands (echo, read, set,
+	// export, ...) are dispatched through the command path, so the command
+	// view is what gates them; under a whitelist they enter it only when a
+	// rule names them (builtinView applies the same rule to the pure builtins).
 	if d.Commands.Default == ModeDeny {
-		for name := range named {
-			add(name)
+		sets := d.execPolicy().ExactNameSets()
+		present := make(map[string]bool, len(view))
+		for _, name := range view {
+			present[name] = true
 		}
-		// Builtins that gbash rewrites to registry commands (echo, read, set,
-		// export, ...) are dispatched through the command path, so the command
-		// view is what gates them; they enter it only when a rule names them
-		// (builtinView below applies the same rule to the pure builtins). A
-		// whitelist means what it says: an unnamed builtin does not exist.
 		for name := range sandboxBuiltins {
-			if denied[name] || !catalogHas(catalog, name) {
-				continue
+			if sets.Named[name] && !sets.Denied[name] && !present[name] && catalogHas(catalog, name) {
+				present[name] = true
+				view = append(view, name)
 			}
-			if named[name] {
-				add(name)
-			}
-		}
-		return view
-	}
-	for _, name := range catalog {
-		add(name)
-	}
-	// Blacklist mode keeps the whole virtual registry minus denials. Explicitly
-	// mapped host commands are added at their declared names; a host mapping must
-	// be declared, it is never implied by the blacklist default.
-	for _, rule := range d.Commands.Rules {
-		if rule.Executable != "" && rule.Mode != ModeDeny {
-			add(rule.Name)
 		}
 	}
 	return view
@@ -1121,70 +1110,42 @@ func catalogHas(catalog []string, name string) bool {
 // any explicit deny rule. In blacklist mode a deny rule must still remove a
 // builtin, so the set is always expressed here rather than left implicit.
 func (d Definition) builtinView() map[string]bool {
-	denied := make(map[string]bool, len(d.Commands.Rules))
-	named := make(map[string]bool, len(d.Commands.Rules))
-	for _, rule := range d.Commands.Rules {
-		if rule.Mode == ModeDeny {
-			denied[rule.Name] = true
-			continue
-		}
-		named[rule.Name] = true
-	}
+	policy := d.execPolicy()
+	sets := policy.ExactNameSets()
 	out := make(map[string]bool, len(sandboxBuiltins))
 	for name := range sandboxBuiltins {
-		if denied[name] {
+		if sets.Denied[name] {
 			continue
 		}
-		switch d.Commands.Default {
-		case ModeDeny:
+		if policy.Default == execpolicy.ModeDeny {
 			// Whitelist: a builtin must be named, except the pure no-ops that
 			// `&&`/`||`/`if` and a script's own control flow depend on. They have no
 			// argument surface and no reach of their own.
-			if named[name] || name == ":" || name == "true" || name == "false" {
+			if sets.Named[name] || name == ":" || name == "true" || name == "false" {
 				out[name] = true
 			}
-		default:
-			out[name] = true
+			continue
 		}
+		out[name] = true
 	}
 	return out
 }
 
 // commandAliases are the (alias -> target) pairs the bridge registers.
 func (d Definition) commandAliases() map[string]string {
-	out := make(map[string]string, len(d.Commands.Rules))
-	for _, rule := range d.Commands.Rules {
-		if rule.Alias == "" || rule.Mode == ModeDeny {
-			continue
-		}
-		out[rule.Alias] = rule.Name
-	}
-	return out
+	return d.execPolicy().Aliases()
 }
 
 // hostExecutables are the (command name -> canonical executable path) pairs the
 // run injects into the session registry. An alias forwards to its target, so
 // only target names are injected.
 func (d Definition) hostExecutables() map[string]string {
-	out := make(map[string]string, len(d.Commands.Rules))
-	for _, rule := range d.Commands.Rules {
-		if rule.Mode == ModeDeny || rule.Executable == "" {
-			continue
-		}
-		out[rule.Name] = rule.Executable
-	}
-	return out
+	return d.execPolicy().HostExecutables()
 }
 
 // guardianCommands is the set of command names that must be intercepted.
 func (d Definition) guardianCommands() map[string]bool {
-	out := make(map[string]bool, len(d.Commands.Rules))
-	for _, rule := range d.Commands.Rules {
-		if rule.Mode == ModeGuardian {
-			out[rule.Name] = true
-		}
-	}
-	return out
+	return d.execPolicy().GuardianCommands()
 }
 
 // guardianPaths are the file path prefixes that must be intercepted.

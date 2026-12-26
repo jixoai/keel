@@ -2924,9 +2924,16 @@ func newProductLayer(ctx context.Context, st *store.Store, hub *httpapi.Hub, ker
 		// transport target and the default-on reachability probe. Device rows
 		// live in the tenant database, so the same store serves both backends;
 		// the prober is left nil so the server uses device.DefaultProber.
-		Devices:         st,
-		IdentityWatch:   identityWatch,
-		StartBotSession: newBotSessionStarter(st, starter),
+		Devices: st,
+		// Executable permission policies (change keel-bash-host-exec, #621; S1):
+		// policy rows live in the tenant table on both backends. The executable
+		// containment roots are the same deployment catalog the sandbox plane
+		// uses (host executable roots + forbidden roots).
+		PermissionPolicies:    permissionPolicyStore(identitySurface),
+		PolicyExecutableRoots: sandboxService.HostExecutableRoots(),
+		PolicyForbiddenRoots:  sandboxService.ForbiddenRoots(),
+		IdentityWatch:         identityWatch,
+		StartBotSession:       newBotSessionStarter(st, starter),
 		// A Bot's Harness tool list is a whitelist of tools the deployment
 		// actually serves. The lookup is resolved per request, so a plugin
 		// install/uninstall moves what a new save may name without a restart.
@@ -3253,6 +3260,17 @@ func newProductLayer(ctx context.Context, st *store.Store, hub *httpapi.Hub, ker
 // ownership (bot → account, initiator, optional team mission) before committing
 // the turn, so a new session is private from its first row. The turn itself goes
 // through the same TurnStarter triggers and sub-agents use.
+// permissionPolicyStore avoids assigning a typed-nil *store.Store to the
+// store interface: a nil pointer in a non-nil interface would pass the
+// harnessapi readiness check and panic on the first method call. A disabled
+// identity module leaves the seam nil so the route answers 503.
+func permissionPolicyStore(st *store.Store) harnessapi.PermissionPolicyStore {
+	if st == nil {
+		return nil
+	}
+	return st
+}
+
 func newBotSessionStarter(st *store.Store, starter *harnessext.TurnStarter) func(context.Context, harnessapi.BotSessionRequest) (harnessapi.BotSessionResult, error) {
 	return func(ctx context.Context, request harnessapi.BotSessionRequest) (harnessapi.BotSessionResult, error) {
 		if st == nil || starter == nil {

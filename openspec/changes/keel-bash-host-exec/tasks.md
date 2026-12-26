@@ -53,7 +53,7 @@
 
 ### A. Shared evaluator
 
-- [ ] 1.1 Add pure package `internal/execpolicy`: `RuleMode`
+- [x] 1.1 Add pure package `internal/execpolicy`: `RuleMode`
       (`allow|deny|guardian`), `Rule{Mode, Name, Pattern, Alias, Executable}`,
       `Policy{Default, Rules}`, validation (name token/pattern bounds; alias
       allowed only on `allow`, refused on deny and guardian, matching
@@ -63,7 +63,7 @@
       deterministic `Evaluate(policies, commandName)` over a scope chain. Stdlib only; no gbash/store/sandbox imports.
       Evidence: `internal/execpolicy/*_test.go` table tests for every mode,
       precedence, alias, pattern, chain.
-- [ ] 1.2 Make `internal/sandbox` delegate its command rule language to
+- [x] 1.2 Make `internal/sandbox` delegate its command rule language to
       `internal/execpolicy`: `definition.go` `commandView`/`builtinView`/
       `commandAliases`/`hostExecutables`/`guardianCommands`, `validateCommands`,
       and `runner.go` `execPolicy.AllowCommand`/`AllowBuiltin`/`AllowPath`
@@ -72,7 +72,7 @@
       equivalence test that runs the same rule fixtures through both the old and
       new paths.
       Evidence: `go test -race -p 1 ./internal/sandbox/...`, equivalence test.
-- [ ] 1.3 Hoist host executable resolution/containment (`ResolveExecutable`,
+- [x] 1.3 Hoist host executable resolution/containment (`ResolveExecutable`,
       forbidden roots, `HostCommandsSupported`) into a shared seam
       (`internal/hostcmd` or a small `internal/execpolicy`-adjacent catalog) so
       sandbox and session share one resolver; `internal/sandbox.Catalog` keeps
@@ -82,7 +82,7 @@
 
 ### B. Permission data structure and store
 
-- [ ] 1.4 `internal/access`: add `KeyShellExecPolicy = "shell.exec.policy"`
+- [x] 1.4 `internal/access`: add `KeyShellExecPolicy = "shell.exec.policy"`
       (RiskHigh, `RelationNone`, tenant scopes) to `keyCatalog`; update
       `internal/access/keys_test.go` catalog-size pin,
       `web/src/data/permission-catalog.ts`, and the TUI catalogue assertion
@@ -90,7 +90,7 @@
       `allKeysAt`; `bot-operator` does not. Verify `OwnerBot` seed picks it up
       (`cmd/keel/owner_bot.go:66-77`).
       Evidence: `TestRegistrySelfCheck`, catalog pin tests, `go test ./internal/access`.
-- [ ] 1.5 `internal/access/policy.go`: `PolicySubject{Kind, ID}`,
+- [x] 1.5 `internal/access/policy.go`: `PolicySubject{Kind, ID}`,
       `PermissionPolicy{Kind, Subject, Default, Rules, Revision, CreatedBy,
       UpdatedBy, UpdatedReason}`, validation (`execpolicy.Validate`; guardian
       alias refused per `sandbox/definition.go:948-952`; tenant-scope guardian
@@ -102,7 +102,7 @@
       strictest-wins, default fallback, alias refusal, tenant guardian refusal,
       and loosening detection.
       Evidence: `internal/access/policy_test.go`.
-- [ ] 1.6 Store `permission_policies`: PG `schema.sql` table AND add
+- [x] 1.6 Store `permission_policies`: PG `schema.sql` table AND add
       `permission_policies` to `rlsTenantTables` in `internal/store/rls.go:66-125`
       (the permission tables sit at `:121-124`; PG RLS applies the
       `permission_grants` row policy to it); SQLite tenant migration v32
@@ -114,7 +114,7 @@
       guard).
       Evidence: `internal/store/permission_policies*.go`,
       `internal/store/sqliteadapter/schema_v32_test.go`, PG parity test.
-- [ ] 1.7 Policy read/write HTTP route rows and endpoint catalog entries:
+- [x] 1.7 Policy read/write HTTP route rows and endpoint catalog entries:
       `GET /v1/permission-policies`, `GET /v1/permission-policies/{id}`,
       `PUT /v1/permission-policies`, `DELETE /v1/permission-policies/{id}` —
       all `ModeKey` + `shell.exec.policy`; matrix + endpoint catalog coverage;
@@ -122,13 +122,25 @@
       error vocabulary. (Route/service implementation can land here or in S3;
       if deferred to S3, the matrix rows and tests land with S3.)
       Evidence: `internal/accessgate/matrix.go`, route matrix test.
-- [ ] 1.8 Gate: `gofmt -l .` empty, `go vet ./...`, `go test -race -p 1` on
+- [x] 1.8 Gate: `gofmt -l .` empty, `go vet ./...`, `go test -race -p 1` on
       `internal/execpolicy`, `internal/access`, `internal/sandbox`,
       `internal/store`, `internal/accessgate`; architecture boundary tests
       (`internal/architecture/...`) green (bashbridge still no `os/exec`);
       `openspec validate keel-bash-host-exec --strict`; `git diff --check`.
       Policy loosening consent seams: where a looser write requires approval,
       tests pin the refusal and the approved path.
+      S1 scope note: the loosening consent seam is pinned as the typed refusal
+      (`403 policy_not_approved`, no un-approved loosening); the operator-bound
+      consent handle and approved path are deferred to S3 task 3.1 (design §5.2).
+      S1 evidence: `internal/execpolicy/*_test.go`,
+      `internal/hostcmd/*_test.go`, `internal/sandbox/equivalence_test.go`,
+      `internal/access/policy_test.go`,
+      `internal/access/shell_exec_policy_key_test.go`,
+      `internal/store/permission_policies_test.go` (SQLite),
+      `internal/store/permission_policies_pg_test.go` (PG; verified against a
+      disposable PostgreSQL 18), `internal/store/sqliteadapter/schema_v32_test.go`,
+      `internal/harnessapi/permission_policies_test.go`; gates run on
+      `feat/621-host-exec-s1` PR (S1).
 
 ## 2. Slice S2 — default-open session bash, enforcement, guardian, audit
 

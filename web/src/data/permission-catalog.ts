@@ -121,6 +121,9 @@ export const CAPABILITIES: CapabilitySpec[] = [
   spec("notification.write", "确认通知与管理推送设备", "high", TENANT_SCOPES),
   // Model tool actions (the session is the resource).
   spec("shell.exec", "执行命令", "high"),
+  // Host executable policy documents (change keel-bash-host-exec, #621): read
+  // and write the typed shell.host_exec policy; tenant-level and high risk.
+  spec("shell.exec.policy", "管理宿主命令策略", "high", TENANT_SCOPES),
   spec("task.read", "查看任务", "normal"),
   spec("task.write", "写任务", "normal"),
   // Sandbox (change keel-sandbox): a tenant-scoped external device view. Read

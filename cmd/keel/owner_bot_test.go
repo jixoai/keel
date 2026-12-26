@@ -66,7 +66,8 @@ func TestEnsureOwnerBotProvisionsIndependentTenantAdmin(t *testing.T) {
 	}
 	if !containsString(harness.Context.Permissions, access.KeyBotCreate) ||
 		!containsString(harness.Context.Permissions, access.KeyTeamBotManage) ||
-		!containsString(harness.Context.Permissions, access.KeyPermissionManage) {
+		!containsString(harness.Context.Permissions, access.KeyPermissionManage) ||
+		!containsString(harness.Context.Permissions, access.KeyShellExecPolicy) {
 		t.Fatalf("permissions missing bot/team/permission management: %v", harness.Context.Permissions)
 	}
 
@@ -581,4 +582,30 @@ func containsAccount(members []store.PermissionGroupMemberRecord, want uuid.UUID
 		}
 	}
 	return false
+}
+
+// TestOwnerTenantPermissionsIncludesShellExecPolicy pins that the OwnerBot seed
+// picks up shell.exec.policy automatically (it enumerates every tenant-scope
+// registry key; keel-bash-host-exec #621). Pure test, no database needed.
+func TestOwnerTenantPermissionsIncludesShellExecPolicy(t *testing.T) {
+	permissions := ownerTenantPermissions()
+	if !containsString(permissions, access.KeyShellExecPolicy) {
+		t.Fatalf("ownerTenantPermissions missing %q", access.KeyShellExecPolicy)
+	}
+	if !containsString(permissions, access.KeyShellExec) {
+		t.Fatalf("ownerTenantPermissions missing %q", access.KeyShellExec)
+	}
+}
+
+// TestPermissionPolicyStoreRejectsTypedNil pins the review P2: a disabled
+// identity module must leave the PermissionPolicies seam nil (interface nil),
+// not a typed-nil *store.Store that would pass readiness and panic on use.
+func TestPermissionPolicyStoreRejectsTypedNil(t *testing.T) {
+	if seam := permissionPolicyStore(nil); seam != nil {
+		t.Fatalf("permissionPolicyStore(nil) returned a non-nil interface %#v", seam)
+	}
+	st := &store.Store{}
+	if seam := permissionPolicyStore(st); seam == nil {
+		t.Fatal("permissionPolicyStore(non-nil) returned nil")
+	}
 }

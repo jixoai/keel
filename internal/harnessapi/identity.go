@@ -19,6 +19,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"reflect"
 	"strings"
 	"time"
 
@@ -101,6 +102,21 @@ func (s *Server) identityReady(w http.ResponseWriter) bool {
 	return true
 }
 
+// nilInterface reports whether v is nil or holds a nil pointer (a typed-nil
+// seam: assigning a nil *store.Store to the interface leaves v != nil while
+// every method call panics). Fails closed as an unwired seam.
+func nilInterface(v any) bool {
+	if v == nil {
+		return true
+	}
+	rv := reflect.ValueOf(v)
+	switch rv.Kind() {
+	case reflect.Ptr, reflect.Interface, reflect.Map, reflect.Slice, reflect.Func, reflect.Chan:
+		return rv.IsNil()
+	}
+	return false
+}
+
 // requireKey authorizes a tenant-level action (accounts, groups, bot create).
 // The resource carries the tenant so scope "all" is still required to cross a
 // tenant boundary. A relation-scoped key is delegated to requireHeldKey: a
@@ -120,6 +136,10 @@ func (s *Server) requireKey(w http.ResponseWriter, r *http.Request, key string) 
 		// exactly the relation bypass A4.2a closes: force the explicit call.
 		writeErr(w, http.StatusInternalServerError,
 			fmt.Errorf("internal error: requireKey called with resource-scoped key %q; use requireResource or requireHeldKey", key))
+		return access.Principal{}, uuid.Nil, false
+	}
+	if s.cfg.Access == nil || nilInterface(s.cfg.Access) {
+		writeErr(w, http.StatusServiceUnavailable, errors.New("the authorization surface is not wired in this deployment"))
 		return access.Principal{}, uuid.Nil, false
 	}
 	tenantID, ok := tenantFrom(w, r)
@@ -148,6 +168,10 @@ func (s *Server) requireKey(w http.ResponseWriter, r *http.Request, key string) 
 // read, so a missing row and a forbidden row answer identically to a caller
 // without authority.
 func (s *Server) requireResource(w http.ResponseWriter, r *http.Request, key, resourceType, resourceID string) (access.Principal, uuid.UUID, bool) {
+	if s.cfg.Access == nil || nilInterface(s.cfg.Access) {
+		writeErr(w, http.StatusServiceUnavailable, errors.New("the authorization surface is not wired in this deployment"))
+		return access.Principal{}, uuid.Nil, false
+	}
 	tenantID, ok := tenantFrom(w, r)
 	if !ok {
 		return access.Principal{}, uuid.Nil, false
@@ -233,6 +257,10 @@ func (s *Server) visibleSessionIDs(w http.ResponseWriter, r *http.Request, tenan
 // what future single-resource decisions use. A deployment super admin holds
 // every key and passes.
 func (s *Server) requireHeldKey(w http.ResponseWriter, r *http.Request, key string) (access.Principal, uuid.UUID, bool) {
+	if s.cfg.Access == nil || nilInterface(s.cfg.Access) {
+		writeErr(w, http.StatusServiceUnavailable, errors.New("the authorization surface is not wired in this deployment"))
+		return access.Principal{}, uuid.Nil, false
+	}
 	tenantID, ok := tenantFrom(w, r)
 	if !ok {
 		return access.Principal{}, uuid.Nil, false
@@ -467,6 +495,13 @@ var identityEndpointCatalog = []access.Endpoint{
 	{Kind: access.EndpointHTTP, Name: "DELETE /v1/session-pins/{sessionId}", RequiredKey: access.KeySessionPin},
 	{Kind: access.EndpointHTTP, Name: "PUT /v1/session-pins/order", RequiredKey: access.KeySessionPin},
 	{Kind: access.EndpointHTTP, Name: "PUT /v1/pins/order", RequiredKey: access.KeySessionPin},
+
+	// Executable permission policies (change keel-bash-host-exec, #621; S1).
+	// Read and write both require the tenant-level shell.exec.policy key.
+	{Kind: access.EndpointHTTP, Name: "GET /v1/permission-policies", RequiredKey: access.KeyShellExecPolicy},
+	{Kind: access.EndpointHTTP, Name: "GET /v1/permission-policies/{id}", RequiredKey: access.KeyShellExecPolicy},
+	{Kind: access.EndpointHTTP, Name: "PUT /v1/permission-policies", RequiredKey: access.KeyShellExecPolicy},
+	{Kind: access.EndpointHTTP, Name: "DELETE /v1/permission-policies/{id}", RequiredKey: access.KeyShellExecPolicy},
 }
 
 // IdentityEndpoints returns a copy of the declarative key map: the coverage

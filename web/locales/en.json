@@ -820,6 +820,7 @@
   "identity.capability.notification_read": "View notifications",
   "identity.capability.notification_write": "Acknowledge notifications and manage push devices",
   "identity.capability.shell_exec": "Run commands",
+  "identity.capability.shell_exec_policy": "Manage host execution policies",
   "identity.capability.task_read": "View tasks",
   "identity.capability.task_write": "Write tasks",
   "identity.capability.board_read": "View task board",
