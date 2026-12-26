@@ -230,10 +230,17 @@ live. A denied virtual/builtin name (`ls`, `jobs`) keeps shell-name truth in
 while execution and `which` refuse it. Resolution truthfulness is enforced on
 the PATH stub stat inside the resolution builtin's own call frames; each denied
 target audits once per query (a multi-target query audits each denied target
-once). `hash <denied-name>` is an accepted limitation: it resolves the denied
-host name as present without printing a path (`hash` is not a resolution-form
-builtin in the stub check), while executing that name and `command -v` remain
-refused.
+once). `hash <denied-name>` is an accepted limitation: it records the denied host
+name as present and a bare `hash` lists the sandbox stub path
+(`/usr/bin/<name>` or another execution-PATH stub directory) — the sandbox path
+only, never a host path — while executing that name and `command -v` remain
+refused (`hash` is not a resolution-form builtin in the stub check).
+Resolution truthfulness covers every execution-PATH directory (`env.PATH`
+entries, default `/usr/bin:/bin`): gbash installs a command stub for every
+registered command there, so a denied name is refused in all of them; a
+non-stub path such as `/tmp/<name>` is not a resolution lookup. Audit: one
+event per denied target token per query (a repeated execution-PATH directory
+does not add an audit; two tokens with the same basename audit separately).
 
 For `create_bot`, `cmd/keel/owner_tool.go:342-375` creates a fresh independent
 Bot account, Profile and Bot; there is no account-level creator chain to

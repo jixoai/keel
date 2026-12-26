@@ -183,13 +183,13 @@ A host command refused by the executable policy MUST produce the shell's structu
 - **GIVEN** a policy denying the virtual `ls` and the injected builtin `jobs`
 - **WHEN** the session runs `command -v ls`, `command -v jobs`, `type jobs`, `which jobs` and `jobs`
 - **THEN** `command -v ls` and `type ls` return nonzero with no host path, `command -v jobs` / `type jobs` report the shell builtin with status 0, and `which jobs` plus executing `jobs` return 126
-- **AND** each resolution query emits one `session.host_exec_denied` per denied target (a multi-target query audits each denied target once)
+- **AND** each resolution query emits one `session.host_exec_denied` per denied target token (a repeated execution-PATH directory does not add an audit; two tokens with the same basename audit separately)
 
 #### Scenario: resolution truth is fixed at session build
 - **GIVEN** a session built while `vite` was permitted, and a live policy row that later denies `vite`
 - **WHEN** the session runs `command -v vite` or `type vite` and then `vite`
 - **THEN** execution of `vite` is refused on the next command by the live deny, while resolution (`command -v`, `type`) reflects the build-time view until the next session build
-- **AND** once the deny exists at build time, `command -v vite` returns nonzero and prints no path, with no effect on later `[[ -e /usr/bin/vite ]]` or directory listings in the same session
+- **AND** once the deny exists at build time, `command -v vite` returns nonzero and prints no path in every execution-PATH directory (including a caller-supplied `env.PATH`), with no effect on later `[[ -e /usr/bin/vite ]]`, non-stub paths or directory listings in the same session
 
 #### Scenario: refusal text cannot forge a denial
 - **GIVEN** a policy denying `git` and a permitted command printing `git: command not found`

@@ -113,6 +113,7 @@ func requireSupported(t *testing.T) {
 }
 
 type testEnv struct {
+	eventsMu sync.Mutex
 	t        *testing.T
 	root     string
 	resolver hostcmd.Resolver
@@ -147,6 +148,7 @@ func newHostExecEnv(t *testing.T, mutate func(*SessionBuilderOptions)) *testEnv 
 	botID := "bot-alpha"
 	account := uuid.New()
 	events := make([]Event, 0, 8)
+	var env *testEnv
 	guardian := &recordingGuardian{}
 	runner := hostcmd.NewRunner(hostcmd.RunnerOptions{
 		Resolver:    resolver,
@@ -154,7 +156,10 @@ func newHostExecEnv(t *testing.T, mutate func(*SessionBuilderOptions)) *testEnv 
 		Audit: func(ev hostcmd.AuditEvent) {
 			// The runner emits the tenant-safe session.host_command event; the
 			// builder hook emits denials/guardian events. Feed into the same sink.
-			events = append(events, Event{
+			if env == nil {
+				return
+			}
+			env.appendEvent(Event{
 				Event: ev.Event, TenantID: ev.TenantID, SessionID: ev.SessionID,
 				JobID: ev.JobID, CallID: ev.CallID, Subject: ev.Command, Resolved: ev.Resolved,
 				Kind: "command", ScopeKind: ev.ScopeKind, ScopeID: ev.ScopeID,
@@ -170,18 +175,31 @@ func newHostExecEnv(t *testing.T, mutate func(*SessionBuilderOptions)) *testEnv 
 		Resolver:   resolver,
 		Runner:     runner,
 		Guardian:   guardian,
-		Audit:      func(ev Event) { events = append(events, ev) },
+		Audit: func(ev Event) {
+			if env != nil {
+				env.appendEvent(ev)
+			}
+		},
 	}
 	if mutate != nil {
 		mutate(&opts)
 	}
 	builder := NewBuilder(opts)
 	bridge := bashbridge.New(bashbridge.Config{Commands: bashbridge.NewJobCommands(nil)})
-	return &testEnv{
+	env = &testEnv{
 		t: t, root: root, resolver: resolver, runner: runner, source: source,
 		tenant: tenant, session: session, bot: botID, account: account,
 		events: &events, guardian: guardian, builder: builder, bridge: bridge,
 	}
+	return env
+}
+
+// appendEvent records one audit event from any goroutine (pipeline components
+// run concurrently).
+func (e *testEnv) appendEvent(ev Event) {
+	e.eventsMu.Lock()
+	*e.events = append(*e.events, ev)
+	e.eventsMu.Unlock()
 }
 
 func writeHostScript(t *testing.T, dir, name, body string) string {
@@ -203,7 +221,7 @@ func (e *testEnv) rebuild() {
 		Resolver:   e.resolver,
 		Runner:     e.runner,
 		Guardian:   e.guardian,
-		Audit:      func(ev Event) { *e.events = append(*e.events, ev) },
+		Audit:      func(ev Event) { e.appendEvent(ev) },
 	})
 }
 
@@ -219,13 +237,16 @@ func (e *testEnv) sessionOptions() bashbridge.SessionOptions {
 func (e *testEnv) runScript(ctx context.Context, script string, mutate func(*bashbridge.SessionOptions)) (bashbridge.Result, string, string, []PolicyDenial) {
 	e.t.Helper()
 	options := e.sessionOptions()
+	var denialsMu sync.Mutex
 	var denials []PolicyDenial
 	if mutate != nil {
 		mutate(&options)
 	}
 	previous := options.OnTrace
 	options.OnTrace = func(d bashbridge.PolicyDenial) {
+		denialsMu.Lock()
 		denials = append(denials, PolicyDenial{Command: d.Command, Reason: d.Reason, Subject: d.Subject})
+		denialsMu.Unlock()
 		if previous != nil {
 			previous(d)
 		}
@@ -235,12 +256,30 @@ func (e *testEnv) runScript(ctx context.Context, script string, mutate func(*bas
 		e.t.Fatalf("new session: %v", err)
 	}
 	defer session.Close()
-	var stdout, stderr bytes.Buffer
+	var stdout, stderr syncBuffer
 	result, err := session.Run(ctx, bashbridge.RunSpec{Command: script, Stdout: &stdout, Stderr: &stderr})
 	if err != nil {
 		e.t.Fatalf("run %q: %v", script, err)
 	}
 	return result, stdout.String(), stderr.String(), denials
+}
+
+// syncBuffer is a goroutine-safe bytes.Buffer for concurrent pipeline output.
+type syncBuffer struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (b *syncBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.Write(p)
+}
+
+func (b *syncBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.String()
 }
 
 // PolicyDenial is a compact trace copy for assertions.
@@ -252,7 +291,7 @@ type PolicyDenial struct {
 
 func (e *testEnv) eventsNamed(name string) []Event {
 	out := make([]Event, 0)
-	for _, ev := range *e.events {
+	for _, ev := range e.eventsSnapshot() {
 		if ev.Event == name {
 			out = append(out, ev)
 		}
@@ -260,7 +299,18 @@ func (e *testEnv) eventsNamed(name string) []Event {
 	return out
 }
 
-func (e *testEnv) resetEvents() { *e.events = (*e.events)[:0] }
+// eventsSnapshot returns a copy of all recorded events.
+func (e *testEnv) eventsSnapshot() []Event {
+	e.eventsMu.Lock()
+	defer e.eventsMu.Unlock()
+	return append([]Event(nil), (*e.events)...)
+}
+
+func (e *testEnv) resetEvents() {
+	e.eventsMu.Lock()
+	*e.events = (*e.events)[:0]
+	e.eventsMu.Unlock()
+}
 
 func TestDefaultOpenRunsHostNodeAndGitAndKeepsVirtualLs(t *testing.T) {
 	env := newHostExecEnv(t, nil)
@@ -540,7 +590,7 @@ func TestGuardianTimeoutAndUnavailableFailClosed(t *testing.T) {
 		}
 	}
 	if !foundUnavailable {
-		t.Fatalf("guardian unavailable denial audit missing: %+v", *env2.events)
+		t.Fatalf("guardian unavailable denial audit missing: %+v", env2.eventsSnapshot())
 	}
 }
 
@@ -772,7 +822,7 @@ func TestAuditNeverCarriesAbsoluteHostPath(t *testing.T) {
 	})
 	ctx := context.Background()
 	env.runScript(ctx, "node --version; vite; printf 'x\\n'", nil)
-	for _, event := range *env.events {
+	for _, event := range env.eventsSnapshot() {
 		for _, field := range []string{event.Subject, event.Resolved, event.Rule, event.Reason, event.Error, event.ScopeID, event.DecidedBy, event.Detail} {
 			if strings.Contains(field, env.root) {
 				t.Fatalf("tenant audit event carries the absolute host path: %+v", event)
@@ -787,7 +837,7 @@ func TestAuditNeverCarriesAbsoluteHostPath(t *testing.T) {
 		}
 	}
 	if !found {
-		t.Fatalf("denial audit fields missing: %+v", *env.events)
+		t.Fatalf("denial audit fields missing: %+v", env.eventsSnapshot())
 	}
 }
 
@@ -975,7 +1025,7 @@ func TestAllowToGuardianRaceFailsClosed(t *testing.T) {
 		Resolver:   env.resolver,
 		Runner:     env.runner,
 		Guardian:   env.guardian,
-		Audit:      func(ev Event) { *env.events = append(*env.events, ev) },
+		Audit:      func(ev Event) { env.appendEvent(ev) },
 	})
 	env.guardian.answer = func(request GuardianRequest) (GuardianDecision, error) {
 		return GuardianDecision{Allowed: true, RequestID: request.ID}, nil
@@ -1042,7 +1092,7 @@ func TestDeniedDefaultIsAttributedToItsScope(t *testing.T) {
 		}
 	}
 	if !found {
-		t.Fatalf("denied default produced no audit: %+v", *env.events)
+		t.Fatalf("denied default produced no audit: %+v", env.eventsSnapshot())
 	}
 }
 
@@ -1293,7 +1343,7 @@ func TestGuardianPermitCannotReplayAfterWrapperAllow(t *testing.T) {
 		Resolver:   env.resolver,
 		Runner:     env.runner,
 		Guardian:   env.guardian,
-		Audit:      func(ev Event) { *env.events = append(*env.events, ev) },
+		Audit:      func(ev Event) { env.appendEvent(ev) },
 	})
 	env.guardian.answer = func(request GuardianRequest) (GuardianDecision, error) {
 		return GuardianDecision{Allowed: true, RequestID: request.ID}, nil
@@ -1941,9 +1991,11 @@ func TestMultiTargetResolutionAuditsPerDeniedTarget(t *testing.T) {
 	}
 }
 
-// TestHashAcceptedLimitation pins the documented choice for C4-P3-1: `hash` is
-// not a resolution-form stub check; a denied host name is recorded as present
-// without printing a path, while execution and command -v remain refused.
+// TestHashAcceptedLimitation pins the documented choice for C4-P3-1/A-P3-1:
+// `hash` is not a resolution-form stub check. `hash vite` records the name
+// (h=0) and a bare `hash` lists the sandbox stub path (/usr/bin/vite) — the
+// design states this explicitly — while execution and command -v remain
+// refused; nothing is refused by hash so it emits no denial audit.
 func TestHashAcceptedLimitation(t *testing.T) {
 	env := newHostExecEnv(t, nil)
 	env.source.put(env.tenant, access.PermissionPolicy{
@@ -1953,14 +2005,134 @@ func TestHashAcceptedLimitation(t *testing.T) {
 	})
 	ctx := context.Background()
 	env.resetEvents()
-	_, out, errOut, _ := env.runScript(ctx, "hash vite; echo h=$?; hash nope; echo n=$?", nil)
-	if strings.Contains(out, "/vite") {
-		t.Fatalf("hash printed a path for a denied name: stdout=%q stderr=%q", out, errOut)
-	}
+	_, out, errOut, _ := env.runScript(ctx, "hash vite; echo h=$?; hash; echo l=$?; hash nope; echo n=$?", nil)
 	if !strings.Contains(out, "h=0") || !strings.Contains(out, "n=1") {
-		t.Fatalf("hash = stdout%q stderr=%q, want h=0 (accepted limitation) and n=1", out, errOut)
+		t.Fatalf("hash = stdout%q stderr=%q, want h=0 and n=1", out, errOut)
+	}
+	if !strings.Contains(out, "/usr/bin/vite") {
+		t.Fatalf("bare hash listing = %q, want the sandbox stub path (documented limitation)", out)
 	}
 	if audits := env.eventsNamed(EventHostExecDenied); len(audits) != 0 {
 		t.Fatalf("hash produced %d denial audits, want 0 (nothing refused)", len(audits))
+	}
+	// Execution and command -v still refuse the denied name.
+	env.resetEvents()
+	_, out, errOut, _ = env.runScript(ctx, "command -v vite; echo cv=$?; vite; echo run=$?", nil)
+	if !strings.Contains(out, "cv=1") || !strings.Contains(out, "run=126") || strings.Contains(out, "/vite\n") {
+		t.Fatalf("hash limitation did not preserve refusal: stdout=%q stderr=%q", out, errOut)
+	}
+	if audits := env.eventsNamed(EventHostExecDenied); len(audits) != 2 {
+		t.Fatalf("refusals after hash audits = %d, want 2 (command -v + execution): %+v", len(audits), audits)
+	}
+}
+
+// runScriptWithEnv runs script on an open session with a per-run Env.
+func (e *testEnv) runScriptWithEnv(ctx context.Context, session *bashbridge.Session, script string, runEnv map[string]string) (bashbridge.Result, string, string, []PolicyDenial) {
+	e.t.Helper()
+	var stdout, stderr bytes.Buffer
+	result, err := session.Run(ctx, bashbridge.RunSpec{Command: script, Env: runEnv, Stdout: &stdout, Stderr: &stderr})
+	if err != nil {
+		e.t.Fatalf("run %q: %v", script, err)
+	}
+	return result, stdout.String(), stderr.String(), nil
+}
+
+// TestResolutionCustomEnvPATH pins A delta-5 P2-1: gbash installs command stubs
+// for every registered command into each execution-PATH directory. A custom
+// env.PATH prefix (and a custom-only PATH) must keep resolution truthful for a
+// denied host name and a denied virtual command with one audit per query.
+func TestResolutionCustomEnvPATH(t *testing.T) {
+	env := newHostExecEnv(t, nil)
+	env.source.put(env.tenant, access.PermissionPolicy{
+		Subject: access.PolicySubject{Kind: execpolicy.SubjectTenant, ID: env.tenant.String()},
+		Default: execpolicy.ModeAllow,
+		Rules:   []execpolicy.Rule{{Mode: execpolicy.ModeDeny, Name: "vite"}, {Mode: execpolicy.ModeDeny, Name: "ls"}},
+	})
+	ctx := context.Background()
+	options := env.sessionOptions()
+	session, err := env.bridge.NewSessionWithOptions(ctx, options)
+	if err != nil {
+		t.Fatalf("session: %v", err)
+	}
+	defer session.Close()
+	for _, pathValue := range []string{"/tmp/xyz:/usr/bin:/bin", "/tmp/xyz"} {
+		for _, script := range []string{
+			"command -v vite; echo rc=$?",
+			"type vite; echo rc=$?",
+			"command -v ls; echo rc=$?",
+			"type ls; echo rc=$?",
+		} {
+			env.resetEvents()
+			_, out, errOut, _ := env.runScriptWithEnv(ctx, session, script, map[string]string{"PATH": pathValue})
+			if strings.Contains(out, "/vite") || strings.Contains(out, "/ls") {
+				t.Fatalf("PATH=%s %q printed a denied path: stdout=%q stderr=%q", pathValue, script, out, errOut)
+			}
+			if !strings.Contains(out, "rc=1") {
+				t.Fatalf("PATH=%s %q = stdout%q stderr=%q, want rc=1", pathValue, script, out, errOut)
+			}
+			if audits := env.eventsNamed(EventHostExecDenied); len(audits) != 1 {
+				t.Fatalf("PATH=%s %q audits = %d, want 1", pathValue, script, len(audits))
+			}
+		}
+		// A non-stub path and an ordinary file test are unaffected.
+		for _, script := range []string{
+			"command -v /tmp/vite; echo rc=$?",
+			"command test -e /usr/bin/vite; echo rc=$?",
+		} {
+			env.resetEvents()
+			_, out, errOut, _ := env.runScriptWithEnv(ctx, session, script, map[string]string{"PATH": pathValue})
+			if !strings.Contains(out, "rc=1") && !strings.Contains(out, "rc=0") {
+				t.Fatalf("PATH=%s %q = stdout%q stderr=%q", pathValue, script, out, errOut)
+			}
+			if strings.Contains(errOut, "denied") {
+				t.Fatalf("PATH=%s %q produced a denial: stderr=%q", pathValue, script, errOut)
+			}
+			if audits := env.eventsNamed(EventHostExecDenied); len(audits) != 0 {
+				t.Fatalf("PATH=%s %q audits = %d, want 0", pathValue, script, len(audits))
+			}
+		}
+	}
+}
+
+// TestResolutionAuditPerTargetToken pins the per-target audit rule: repeated
+// PATH directories never double-audit one target; two target tokens with the
+// same basename audit separately; a second query in the same session audits
+// again (gate reset), and concurrent queries keep separate per-goroutine
+// budgets.
+func TestResolutionAuditPerTargetToken(t *testing.T) {
+	env := newHostExecEnv(t, nil)
+	env.source.put(env.tenant, access.PermissionPolicy{
+		Subject: access.PolicySubject{Kind: execpolicy.SubjectTenant, ID: env.tenant.String()},
+		Default: execpolicy.ModeAllow,
+		Rules:   []execpolicy.Rule{{Mode: execpolicy.ModeDeny, Name: "vite"}, {Mode: execpolicy.ModeDeny, Name: "git"}},
+	})
+	ctx := context.Background()
+	for _, tc := range []struct {
+		script string
+		audits int
+	}{
+		{"PATH=/usr/bin:/bin:/usr/bin command -v vite; echo rc=$?", 1},
+		{"command -v /usr/bin/vite /bin/vite; echo rc=$?", 2},
+		{"command -v vite vite; echo rc=$?", 2},
+		{"command -v vite; command -v vite; echo rc=$?", 2},
+		{"command -v vite; command -v git; echo rc=$?", 2},
+	} {
+		env.resetEvents()
+		env.runScript(ctx, tc.script, nil)
+		if audits := env.eventsNamed(EventHostExecDenied); len(audits) != tc.audits {
+			t.Fatalf("%q audits = %d, want %d: %+v", tc.script, len(audits), tc.audits, audits)
+		}
+	}
+	// Concurrent two-target queries on separate pipeline goroutines keep
+	// separate budgets: `command -v vite | command -v git` audits exactly 2.
+	for i := 0; i < 40; i++ {
+		env.resetEvents()
+		_, out, errOut, _ := env.runScript(ctx, "command -v vite | command -v git; echo rc=$?", nil)
+		if strings.Contains(out, "/vite") || strings.Contains(out, "/git") {
+			t.Fatalf("iter %d: pipeline printed a denied path: stdout=%q stderr=%q", i, out, errOut)
+		}
+		if audits := env.eventsNamed(EventHostExecDenied); len(audits) != 2 {
+			t.Fatalf("iter %d: concurrent two-target audits = %d, want 2: %+v", i, len(audits), env.eventsNamed(EventHostExecDenied))
+		}
 	}
 }

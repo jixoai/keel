@@ -125,6 +125,11 @@ type Session struct {
 	session *gbash.Session
 	mount   Mount
 	workDir string
+	// baseEnv is the bridge + session base environment merged into every
+	// execution. The execution PATH it carries defines the directories gbash
+	// installs command stubs into; the policy hook reads the effective env from
+	// the execution context.
+	baseEnv map[string]string
 	// ctx is the provisioning context. Close uses it (detached from its
 	// cancellation) as the default settlement context, so a killed run still
 	// settles the writes it produced.
@@ -202,6 +207,11 @@ func (s *Session) Run(ctx context.Context, spec RunSpec) (Result, error) {
 	// Recorded before Exec: a canceled or failed execution may still have
 	// written files, so Close must settle them.
 	s.executed = true
+	// The effective execution environment is exposed to the policy hook through
+	// the context so resolution truthfulness knows which directories gbash
+	// installs command PATH stubs into (the execution PATH, including any
+	// caller-supplied env.PATH).
+	ctx = WithExecutionEnv(ctx, mergeEnv(s.baseEnv, spec.Env))
 	res, err := s.session.Exec(ctx, &gbash.ExecutionRequest{
 		Name:         "keel-bash",
 		Script:       spec.Command,
@@ -260,6 +270,25 @@ func (s *Session) CloseContext(ctx context.Context) error {
 		s.closeErr = errors.Join(finishErr, cleanupErr)
 	})
 	return s.closeErr
+}
+
+// executionEnvKey is the context key carrying the effective execution env.
+type executionEnvKey struct{}
+
+// WithExecutionEnv attaches the effective execution environment to ctx.
+func WithExecutionEnv(ctx context.Context, env map[string]string) context.Context {
+	return context.WithValue(ctx, executionEnvKey{}, env)
+}
+
+// ExecutionEnvFromContext reads the effective execution environment, if one is
+// attached (sessions run through Session.Run attach it; a caller that invokes
+// the policy hook directly falls back to the default sandbox PATH).
+func ExecutionEnvFromContext(ctx context.Context) (map[string]string, bool) {
+	env, ok := ctx.Value(executionEnvKey{}).(map[string]string)
+	if !ok || len(env) == 0 {
+		return nil, false
+	}
+	return env, true
 }
 
 func copyEnv(src map[string]string) map[string]string {

@@ -279,6 +279,7 @@ func (b *Bridge) NewSessionWithOptions(ctx context.Context, opts SessionOptions)
 		session: session,
 		mount:   mount,
 		workDir: workDir,
+		baseEnv: mergeEnv(b.baseEnv, opts.BaseEnv),
 		ctx:     ctx,
 	}, nil
 }
