@@ -521,6 +521,56 @@ func TestPermissionPolicyPatternWideningRefusedHTTP(t *testing.T) {
 			t.Fatalf("class tail widen = %d %v, want 403 policy_not_approved", status, body)
 		}
 	})
+	t.Run("star class widen to star with empty roots", func(t *testing.T) {
+		for _, before := range []string{"*[a-z]", "*[a-z]*", "*[ab]"} {
+			t.Run(before, func(t *testing.T) {
+				env := newPolicyEnv(t, nil)
+				subj := map[string]any{"kind": "tenant", "id": env.tenant.String()}
+				status, body := env.do(http.MethodPut, "/v1/permission-policies", map[string]any{
+					"subject": subj, "kind": "shell.host_exec", "default": "deny",
+					"rules": []map[string]any{{"mode": "allow", "pattern": before}},
+				})
+				if status != http.StatusCreated {
+					t.Fatalf("seed = %d %v", status, body)
+				}
+				status, body = env.do(http.MethodPut, "/v1/permission-policies", map[string]any{
+					"subject": subj, "kind": "shell.host_exec", "default": "deny",
+					"rules": []map[string]any{{"mode": "allow", "pattern": "*"}},
+				})
+				if status != http.StatusForbidden || body["code"] != "policy_not_approved" {
+					t.Fatalf("%s -> * = %d %v, want 403 policy_not_approved", before, status, body)
+				}
+			})
+		}
+	})
+	t.Run("star class widen to star with resolvable roots", func(t *testing.T) {
+		root := t.TempDir()
+		for _, name := range []string{"0", "g++", "node", "git"} {
+			if err := os.WriteFile(filepath.Join(root, name), []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+		}
+		for _, before := range []string{"*[a-z]", "*[a-z]*", "*[ab]"} {
+			t.Run(before, func(t *testing.T) {
+				env := newPolicyEnv(t, []string{root})
+				subj := map[string]any{"kind": "tenant", "id": env.tenant.String()}
+				status, body := env.do(http.MethodPut, "/v1/permission-policies", map[string]any{
+					"subject": subj, "kind": "shell.host_exec", "default": "deny",
+					"rules": []map[string]any{{"mode": "allow", "pattern": before}},
+				})
+				if status != http.StatusCreated {
+					t.Fatalf("seed = %d %v", status, body)
+				}
+				status, body = env.do(http.MethodPut, "/v1/permission-policies", map[string]any{
+					"subject": subj, "kind": "shell.host_exec", "default": "deny",
+					"rules": []map[string]any{{"mode": "allow", "pattern": "*"}},
+				})
+				if status != http.StatusForbidden || body["code"] != "policy_not_approved" {
+					t.Fatalf("%s -> * with roots = %d %v, want 403 policy_not_approved", before, status, body)
+				}
+			})
+		}
+	})
 	t.Run("round-2 acceptances remain accepted", func(t *testing.T) {
 		env := newPolicyEnv(t, nil)
 		// Whitelist with pattern from all-open.

@@ -656,6 +656,12 @@ func TestPatternDifferenceWitnesses(t *testing.T) {
 		{"*", "node*", true},
 		{"node*", "*", false},
 		{"absolutely*nomatch", "*", false},
+		{"*", "*[a-z]", true},
+		{"*[a-z]", "*", false},
+		{"*", "*[a-z]*", true},
+		{"*", "*[ab]", true},
+		{"*", "*b", true},
+		{"*[0-9]", "*", false},
 		{"bad/pattern", "*", false},
 	}
 	for _, tc := range cases {

@@ -410,9 +410,6 @@ func patternAlphabet(tokensA, tokensB []globToken) []byte {
 		}
 		seen[key] = true
 		out = append(out, byte(c))
-		if len(out) >= 64 {
-			break
-		}
 	}
 	return out
 }
@@ -423,7 +420,10 @@ func patternAlphabet(tokensA, tokensB []globToken) []byte {
 // consumes one printable character, and the shortest accepted witness is
 // returned (plus a few alternatives). An empty result means language(want) is a
 // subset of language(notWant) as far as the bounded search can prove; callers
-// combine it with sampling. Invalid patterns yield nil.
+// combine it with sampling. The search is bounded (depth maxDepth <= 72,
+// maxStates = 6000), so an empty result is not a proof of language inclusion in
+// the worst case, only the absence of a witness within those bounds. Invalid
+// patterns yield nil.
 func PatternDifference(want, notWant string) []string {
 	wantTokens := compileGlob(want)
 	if wantTokens == nil {
@@ -458,17 +458,19 @@ func PatternDifference(want, notWant string) []string {
 		maxDepth = 72
 	}
 	const maxStates = 6000
-	for len(queue) > 0 && len(seen) < maxStates {
+	acceptsDifference := func(state diffState) bool {
+		return globAccepts(wantTokens, state.want) && (notTokens == nil || !globAccepts(notTokens, state.not))
+	}
+	record := func(path string) bool {
+		if path == "" || len(path) > MaxNameBytes || containsString(results, path) {
+			return len(results) >= 4
+		}
+		results = append(results, path)
+		return len(results) >= 4
+	}
+	for len(queue) > 0 && len(seen) < maxStates && len(results) < 4 {
 		current := queue[0]
 		queue = queue[1:]
-		if globAccepts(wantTokens, current.want) && (notTokens == nil || !globAccepts(notTokens, current.not)) {
-			if current.path != "" && len(current.path) <= MaxNameBytes && !containsString(results, current.path) {
-				results = append(results, current.path)
-				if len(results) >= 4 {
-					break
-				}
-			}
-		}
 		if len(current.path) >= maxDepth {
 			continue
 		}
@@ -482,6 +484,13 @@ func PatternDifference(want, notWant string) []string {
 			}
 			if next.want.empty() {
 				continue
+			}
+			// Test acceptance before deduplicating by state pair: a
+			// self-looping star pair (e.g. "*" vs "*[a-z]") can accept a
+			// non-empty witness while returning to the already-seen start
+			// pair, so pruning first would drop every witness.
+			if acceptsDifference(next) && record(next.path) {
+				break
 			}
 			key := witnessKey(next)
 			if seen[key] {
