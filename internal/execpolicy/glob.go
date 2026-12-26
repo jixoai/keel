@@ -217,17 +217,16 @@ func MatchPattern(pattern, name string) bool {
 	return globMatch(compileGlob(pattern), commandBasename(name))
 }
 
-// SampleMatches returns a small deterministic set of concrete command names
-// matching a validated glob pattern, used by loosening detection to compare
-// pattern rules semantically (before/after decisions) without enumerating a
-// whole executable set. An invalid pattern yields nil. Every returned name is
-// non-empty and at most MaxNameBytes bytes; duplicates are removed.
+// SampleMatches returns a bounded deterministic set of concrete command names
+// matching a validated glob pattern, used by loosening detection alongside
+// PatternDifference. Every printable member of a character class participates
+// (bounded per class), '*' and '?' vary over minimal/alternate characters, and
+// the cartesian product is bounded to 64 names. An invalid pattern yields nil.
 func SampleMatches(pattern string) []string {
 	tokens := compileGlob(pattern)
 	if tokens == nil {
 		return nil
 	}
-	// Collect per-token alternatives: minimal (first) and a bounded variation.
 	type choice struct {
 		options []string
 	}
@@ -235,20 +234,14 @@ func SampleMatches(pattern string) []string {
 	for _, tok := range tokens {
 		switch tok.kind {
 		case '*':
-			choices = append(choices, choice{options: []string{"", "a"}})
+			choices = append(choices, choice{options: []string{"", "a", "b"}})
 		case '?':
-			choices = append(choices, choice{options: []string{"a", "z"}})
+			choices = append(choices, choice{options: []string{"a", "b"}})
 		case '[':
-			members := make([]string, 0, 2)
-			for ch := 0; ch < 256; ch++ {
-				if !tok.set[byte(ch)] {
-					continue
-				}
-				if ch >= 0x20 && ch < 0x7f && byte(ch) != '/' {
+			members := make([]string, 0, 32)
+			for ch := 0x21; ch < 0x7f && len(members) < 32; ch++ {
+				if tok.set[byte(ch)] && byte(ch) != '/' {
 					members = append(members, string(byte(ch)))
-					if len(members) == 2 {
-						break
-					}
 				}
 			}
 			if len(members) == 0 {
@@ -260,42 +253,259 @@ func SampleMatches(pattern string) []string {
 			choices = append(choices, choice{options: []string{string(tok.lit)}})
 		}
 	}
-	build := func(pick func(index int) int) string {
-		var b strings.Builder
-		for index, item := range choices {
-			option := 0
-			if pick != nil {
-				option = pick(index)
-			}
-			if option >= len(item.options) {
-				option = 0
-			}
-			b.WriteString(item.options[option])
-		}
-		return b.String()
-	}
 	seen := map[string]bool{}
-	out := make([]string, 0, 8)
+	out := make([]string, 0, 16)
 	add := func(name string) {
-		if name == "" || len(name) > MaxNameBytes || seen[name] || len(out) >= 16 {
+		if name == "" || len(name) > MaxNameBytes || seen[name] || len(out) >= 64 {
 			return
 		}
 		seen[name] = true
 		out = append(out, name)
 	}
-	add(build(nil))
-	// Vary one wildcard/class position at a time so both minimal and widened
-	// forms of a pattern (node* -> node, nodea; v* -> v, va) are sampled.
-	for index := range choices {
-		if len(choices[index].options) < 2 {
+	// Bounded explicit generation: one pass over the cartesian product with a
+	// per-choice option cap. Choices with literal text contribute one option.
+	var expand func(index int, prefix string, budget *int)
+	expand = func(index int, prefix string, budget *int) {
+		if len(out) >= 64 || *budget <= 0 {
+			return
+		}
+		if index == len(choices) {
+			*budget--
+			add(prefix)
+			return
+		}
+		for _, option := range choices[index].options {
+			if len(prefix)+len(option) > MaxNameBytes {
+				continue
+			}
+			expand(index+1, prefix+option, budget)
+		}
+	}
+	// Bound the expansion so a pattern with many wildcards does not explode:
+	// the budget is generous for typical rule shapes and deterministic.
+	budget := 256
+	expand(0, "", &budget)
+	return out
+}
+
+// globBitset is a set of NFA token positions (a pattern is at most 64 bytes, so
+// at most 65 positions including the accept state).
+type globBitset struct {
+	w [2]uint64
+}
+
+func (b *globBitset) set(index int) {
+	if index < 64 {
+		b.w[0] |= 1 << uint(index)
+		return
+	}
+	b.w[1] |= 1 << uint(index-64)
+}
+
+func (b globBitset) has(index int) bool {
+	if index < 64 {
+		return b.w[0]&(1<<uint(index)) != 0
+	}
+	return b.w[1]&(1<<uint(index-64)) != 0
+}
+
+func (b globBitset) empty() bool { return b.w[0] == 0 && b.w[1] == 0 }
+
+func (b globBitset) or(other globBitset) globBitset {
+	return globBitset{w: [2]uint64{b.w[0] | other.w[0], b.w[1] | other.w[1]}}
+}
+
+// globClosure adds the skip transition of every star token: a state at a '*'
+// token can also continue to the following token without consuming a char.
+func globClosure(tokens []globToken, state globBitset) globBitset {
+	for index := 0; index < len(tokens); index++ {
+		if state.has(index) && tokens[index].kind == '*' {
+			state.set(index + 1)
+		}
+	}
+	return state
+}
+
+func globStart(tokens []globToken) globBitset {
+	var state globBitset
+	state.set(0)
+	return globClosure(tokens, state)
+}
+
+func globStep(tokens []globToken, state globBitset, c byte) globBitset {
+	var next globBitset
+	for index := 0; index <= len(tokens); index++ {
+		if !state.has(index) {
 			continue
 		}
-		add(build(func(i int) int {
-			if i == index {
-				return 1
+		if index == len(tokens) {
+			continue
+		}
+		tok := tokens[index]
+		switch tok.kind {
+		case '*':
+			if c != '/' {
+				next.set(index)
 			}
-			return 0
-		}))
+		case '?':
+			if c != '/' {
+				next.set(index + 1)
+			}
+		case '[':
+			if tok.set[c] {
+				next.set(index + 1)
+			}
+		default:
+			if tok.lit == c {
+				next.set(index + 1)
+			}
+		}
+	}
+	return globClosure(tokens, next)
+}
+
+func globAccepts(tokens []globToken, state globBitset) bool {
+	return state.has(len(tokens))
+}
+
+// patternAlphabet builds an exact representative alphabet for two compiled
+// patterns: every printable non-separator byte is grouped by its behavior
+// across all tokens (class membership and literal equality), and one byte per
+// group is kept. Two classes that differ on some byte therefore always yield a
+// distinguishing character, while the alphabet stays small.
+func patternAlphabet(tokensA, tokensB []globToken) []byte {
+	all := make([]globToken, 0, len(tokensA)+len(tokensB))
+	all = append(all, tokensA...)
+	all = append(all, tokensB...)
+	seen := make(map[string]bool, 64)
+	out := make([]byte, 0, 64)
+	for c := 0x21; c < 0x7f; c++ {
+		if byte(c) == '/' {
+			continue
+		}
+		sig := make([]byte, 0, len(all))
+		for _, tok := range all {
+			switch tok.kind {
+			case '[':
+				if tok.set[byte(c)] {
+					sig = append(sig, 1)
+				} else {
+					sig = append(sig, 0)
+				}
+			case 'c':
+				if tok.lit == byte(c) {
+					sig = append(sig, 1)
+				} else {
+					sig = append(sig, 0)
+				}
+			default:
+				// '*' and '?' accept every non-separator byte: same behavior for
+				// all printable candidates, so they add no distinction.
+				sig = append(sig, 1)
+			}
+		}
+		key := string(sig)
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
+		out = append(out, byte(c))
+		if len(out) >= 64 {
+			break
+		}
 	}
 	return out
+}
+
+// PatternDifference returns a bounded deterministic set of command names that
+// match want but do NOT match notWant (a language-difference witness). It is a
+// product search over the two determinized glob automata: each transition
+// consumes one printable character, and the shortest accepted witness is
+// returned (plus a few alternatives). An empty result means language(want) is a
+// subset of language(notWant) as far as the bounded search can prove; callers
+// combine it with sampling. Invalid patterns yield nil.
+func PatternDifference(want, notWant string) []string {
+	wantTokens := compileGlob(want)
+	if wantTokens == nil {
+		return nil
+	}
+	var (
+		notTokens []globToken
+		notValid  = ValidatePattern(notWant) == ""
+		startWant = globStart(wantTokens)
+		startNot  globBitset
+		alphabet  []byte
+	)
+	notTokens = compileGlob(notWant)
+	if notValid && notTokens != nil {
+		startNot = globStart(notTokens)
+		alphabet = patternAlphabet(wantTokens, notTokens)
+	} else {
+		alphabet = patternAlphabet(wantTokens, nil)
+	}
+	witnessKey := func(s diffState) [4]uint64 {
+		return [4]uint64{s.want.w[0], s.want.w[1], s.not.w[0], s.not.w[1]}
+	}
+	start := diffState{want: startWant, not: startNot}
+	seen := map[[4]uint64]bool{witnessKey(start): true}
+	queue := []diffState{start}
+	results := make([]string, 0, 4)
+	maxDepth := len(wantTokens) + len(notTokens) + 4
+	if maxDepth < 8 {
+		maxDepth = 8
+	}
+	if maxDepth > 72 {
+		maxDepth = 72
+	}
+	const maxStates = 6000
+	for len(queue) > 0 && len(seen) < maxStates {
+		current := queue[0]
+		queue = queue[1:]
+		if globAccepts(wantTokens, current.want) && (notTokens == nil || !globAccepts(notTokens, current.not)) {
+			if current.path != "" && len(current.path) <= MaxNameBytes && !containsString(results, current.path) {
+				results = append(results, current.path)
+				if len(results) >= 4 {
+					break
+				}
+			}
+		}
+		if len(current.path) >= maxDepth {
+			continue
+		}
+		for _, c := range alphabet {
+			next := diffState{
+				want: globStep(wantTokens, current.want, c),
+				path: current.path + string(c),
+			}
+			if notTokens != nil {
+				next.not = globStep(notTokens, current.not, c)
+			}
+			if next.want.empty() {
+				continue
+			}
+			key := witnessKey(next)
+			if seen[key] {
+				continue
+			}
+			seen[key] = true
+			queue = append(queue, next)
+		}
+	}
+	return results
+}
+
+// diffState is one product-automaton search node: the want-language state, the
+// notWant-language state and the concrete path consumed so far.
+type diffState struct {
+	want, not globBitset
+	path      string
+}
+
+func containsString(values []string, target string) bool {
+	for _, value := range values {
+		if value == target {
+			return true
+		}
+	}
+	return false
 }

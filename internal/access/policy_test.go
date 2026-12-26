@@ -665,6 +665,79 @@ func TestDescribeLooseningPatternRuleWidening(t *testing.T) {
 			candidate: testPolicy(tenant, subject, execpolicy.ModeAllow, execpolicy.Rule{Mode: execpolicy.ModeGuardian, Pattern: "rm*"}),
 			want:      "command rm moves from deny to guardian",
 		},
+		{
+			name: "char class allow widened [a-c]->[a-z]",
+			current: func() *PermissionPolicy {
+				p := testPolicy(tenant, subject, execpolicy.ModeDeny, execpolicy.Rule{Mode: execpolicy.ModeAllow, Pattern: "[a-c]"})
+				return &p
+			}(),
+			candidate: testPolicy(tenant, subject, execpolicy.ModeDeny, execpolicy.Rule{Mode: execpolicy.ModeAllow, Pattern: "[a-z]"}),
+			want:      "command d moves from deny to allow",
+		},
+		{
+			name: "class pair allow widened [a-b][a-b]->[a-c][a-c]",
+			current: func() *PermissionPolicy {
+				p := testPolicy(tenant, subject, execpolicy.ModeDeny, execpolicy.Rule{Mode: execpolicy.ModeAllow, Pattern: "[a-b][a-b]"})
+				return &p
+			}(),
+			candidate: testPolicy(tenant, subject, execpolicy.ModeDeny, execpolicy.Rule{Mode: execpolicy.ModeAllow, Pattern: "[a-c][a-c]"}),
+			want:      "command ac moves from deny to allow",
+		},
+		{
+			name: "star after literal star allow widened a*->*",
+			current: func() *PermissionPolicy {
+				p := testPolicy(tenant, subject, execpolicy.ModeDeny, execpolicy.Rule{Mode: execpolicy.ModeAllow, Pattern: "a*"})
+				return &p
+			}(),
+			candidate: testPolicy(tenant, subject, execpolicy.ModeDeny, execpolicy.Rule{Mode: execpolicy.ModeAllow, Pattern: "*"}),
+			want:      "command b moves from deny to allow",
+		},
+		{
+			name: "class tail allow widened foo[a-c]->foo[a-z]",
+			current: func() *PermissionPolicy {
+				p := testPolicy(tenant, subject, execpolicy.ModeDeny, execpolicy.Rule{Mode: execpolicy.ModeAllow, Pattern: "foo[a-c]"})
+				return &p
+			}(),
+			candidate: testPolicy(tenant, subject, execpolicy.ModeDeny, execpolicy.Rule{Mode: execpolicy.ModeAllow, Pattern: "foo[a-z]"}),
+			want:      "command food moves from deny to allow",
+		},
+		{
+			name: "deny class narrowed x[a-c]->x[a-b]",
+			current: func() *PermissionPolicy {
+				p := testPolicy(tenant, subject, execpolicy.ModeAllow, execpolicy.Rule{Mode: execpolicy.ModeDeny, Pattern: "x[a-c]"})
+				return &p
+			}(),
+			candidate: testPolicy(tenant, subject, execpolicy.ModeAllow, execpolicy.Rule{Mode: execpolicy.ModeDeny, Pattern: "x[a-b]"}),
+			want:      "command xc moves from deny to allow",
+		},
+		{
+			name: "negated deny class narrowed v[!a]te->v[!a-z]te",
+			current: func() *PermissionPolicy {
+				p := testPolicy(tenant, subject, execpolicy.ModeAllow, execpolicy.Rule{Mode: execpolicy.ModeDeny, Pattern: "v[!a]te"})
+				return &p
+			}(),
+			candidate: testPolicy(tenant, subject, execpolicy.ModeAllow, execpolicy.Rule{Mode: execpolicy.ModeDeny, Pattern: "v[!a-z]te"}),
+			want:      "command vbte moves from deny to allow",
+		},
+		{
+			// A negated-class widen of a deny pattern is tightening (denies more
+			// names) and MUST be accepted under shell.exec.policy.
+			name: "negated deny class widened v[!a-z]te->v[!a]te is tightening",
+			current: func() *PermissionPolicy {
+				p := testPolicy(tenant, subject, execpolicy.ModeAllow, execpolicy.Rule{Mode: execpolicy.ModeDeny, Pattern: "v[!a-z]te"})
+				return &p
+			}(),
+			candidate: testPolicy(tenant, subject, execpolicy.ModeAllow, execpolicy.Rule{Mode: execpolicy.ModeDeny, Pattern: "v[!a]te"}),
+		},
+		{
+			name: "question widen a?->?",
+			current: func() *PermissionPolicy {
+				p := testPolicy(tenant, subject, execpolicy.ModeDeny, execpolicy.Rule{Mode: execpolicy.ModeAllow, Pattern: "a?"})
+				return &p
+			}(),
+			candidate: testPolicy(tenant, subject, execpolicy.ModeDeny, execpolicy.Rule{Mode: execpolicy.ModeAllow, Pattern: "?"}),
+			want:      "command a moves from deny to allow",
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

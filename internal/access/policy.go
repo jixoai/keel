@@ -355,7 +355,98 @@ func DescribeLoosening(ctx context.Context, source PolicySource, chain PolicyCha
 	}
 	addRules(before.Policies)
 	addRules(afterPolicies)
+	// Pattern language witnesses: samples can miss a difference in a character
+	// class, a negated class or a star placement (for example [a-c] -> [a-z] or
+	// a* -> *). For every before/after pattern pair, add concrete names matched
+	// by one pattern and not the other in both directions, so the before/after
+	// decision comparison below sees every real widening or deny narrowing.
+	addPatternWitnesses := func() {
+		collect := func(policies []PermissionPolicy) []string {
+			seen := map[string]bool{}
+			out := make([]string, 0, len(policies))
+			for _, policy := range policies {
+				for _, rule := range policy.Rules {
+					if rule.Pattern == "" || seen[rule.Pattern] {
+						continue
+					}
+					seen[rule.Pattern] = true
+					out = append(out, rule.Pattern)
+				}
+			}
+			return out
+		}
+		beforePatterns := collect(before.Policies)
+		afterPatterns := collect(afterPolicies)
+		added := 0
+		addWitness := func(pattern, other string) {
+			if len(names) > 1024 {
+				return
+			}
+			for _, witness := range execpolicy.PatternDifference(pattern, other) {
+				if _, exists := names[witness]; exists || added > 1024 {
+					continue
+				}
+				names[witness] = true
+				added++
+			}
+		}
+		for _, beforePattern := range beforePatterns {
+			for _, afterPattern := range afterPatterns {
+				if beforePattern == afterPattern {
+					continue
+				}
+				addWitness(afterPattern, beforePattern)
+				addWitness(beforePattern, afterPattern)
+			}
+		}
+	}
+	addPatternWitnesses()
+	// Alias declarations: a new or retargeted alias whose alias name was not
+	// allowed before the write is conservatively reported (the sandbox detector
+	// treats a new alias as new reach; a later change to the deny/guardian rules
+	// would otherwise turn it into an allowed path with no loosening signal).
+	// An alias whose name was already allowed (whitelist-with-alias from all-open,
+	// alias addition under default allow, retarget between allowed names) is
+	// neutral. Scoped by canonical subject.
+	aliasKey := func(subject PolicySubject) string {
+		canonical := CanonicalPolicySubject(subject)
+		return canonical.Kind + "\x00" + canonical.ID
+	}
+	beforeAliases := map[string]map[string]string{}
+	for _, policy := range before.Policies {
+		scope := aliasKey(policy.Subject)
+		if beforeAliases[scope] == nil {
+			beforeAliases[scope] = map[string]string{}
+		}
+		for _, rule := range policy.Rules {
+			if rule.Alias == "" || rule.Mode != execpolicy.ModeAllow {
+				continue
+			}
+			beforeAliases[scope][rule.Alias] = rule.Name
+		}
+	}
 	var reasons []string
+	reportedAlias := map[string]bool{}
+	if candidate != nil {
+		scope := aliasKey(candidate.Subject)
+		for _, rule := range candidate.Rules {
+			if rule.Alias == "" || rule.Mode != execpolicy.ModeAllow {
+				continue
+			}
+			previous, existed := beforeAliases[scope][rule.Alias]
+			if existed && previous == rule.Name {
+				continue
+			}
+			if before.Evaluate(rule.Alias).Mode == execpolicy.ModeAllow {
+				continue
+			}
+			if reportedAlias[rule.Alias] {
+				continue
+			}
+			reportedAlias[rule.Alias] = true
+			reasons = append(reasons, fmt.Sprintf("alias %s is added for %s", rule.Alias, rule.Name))
+		}
+	}
 	for name := range names {
 		beforeDecision := before.Evaluate(name).Mode
 		afterDecision := after.Evaluate(name).Mode

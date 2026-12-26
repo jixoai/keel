@@ -625,3 +625,57 @@ func TestSampleMatches(t *testing.T) {
 		t.Fatalf("SampleMatches(vite*) = %v, want vite first", got)
 	}
 }
+
+// TestPatternDifferenceWitnesses pins the product-automota language-difference
+// helper: each result matches want and not notWant; subset relationships yield
+// no witness; invalid patterns yield nil.
+func TestPatternDifferenceWitnesses(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		want, notWant string
+		witness       bool
+	}{
+		{"[a-z]", "[a-c]", true},
+		{"[a-c]", "[a-z]", false},
+		{"[a-c][a-c]", "[a-b][a-b]", true},
+		{"[a-b][a-b]", "[a-c][a-c]", false},
+		{"*", "a*", true},
+		{"a*", "*", false},
+		{"foo[a-z]", "foo[a-c]", true},
+		{"foo[a-c]", "foo[a-z]", false},
+		{"x[a-b]", "x[a-c]", false},
+		{"x[a-c]", "x[a-b]", true},
+		{"v[!a]te", "v[!a-z]te", true},
+		{"v[!a-z]te", "v[!a]te", false},
+		{"?", "a?", true},
+		{"a?", "?", true},
+		{"[b-c]", "[a-b]", true},
+		{"[a-b]", "[b-c]", true},
+		{"n*", "n*e", true},
+		{"n*e", "n*", false},
+		{"*", "node*", true},
+		{"node*", "*", false},
+		{"absolutely*nomatch", "*", false},
+		{"bad/pattern", "*", false},
+	}
+	for _, tc := range cases {
+		got := PatternDifference(tc.want, tc.notWant)
+		if tc.witness && len(got) == 0 {
+			t.Errorf("PatternDifference(%q, %q) = empty, want a witness", tc.want, tc.notWant)
+		}
+		if !tc.witness && len(got) != 0 {
+			t.Errorf("PatternDifference(%q, %q) = %v, want none (subset)", tc.want, tc.notWant, got)
+		}
+		for _, name := range got {
+			if !MatchPattern(tc.want, name) {
+				t.Errorf("witness %q does not match %q", name, tc.want)
+			}
+			if tc.notWant != "" && ValidatePattern(tc.notWant) == "" && MatchPattern(tc.notWant, name) {
+				t.Errorf("witness %q unexpectedly matches %q", name, tc.notWant)
+			}
+			if name == "" || len(name) > MaxNameBytes {
+				t.Errorf("witness %q out of bounds", name)
+			}
+		}
+	}
+}
