@@ -26,7 +26,7 @@
 
 ### Requirement: The roster's first level is teams, then Bots
 
-名单一级 MUST 先按团队分组（数据来自 `botAccess.teams()` 的 `TeamBotView.roster[].botId` 归属），其下是该团队的 Bot，再展开是该 Bot 的 Session。没有团队的 Bot（如 OwnerBot）MUST 直接出现在一级的「未加入团队」段，MUST NOT 被放进任何虚构团队。同一 Bot 属于多个团队时 MUST 只出现一次，归属规则 MUST 确定并记录：按团队名称的**主机无关排序**（UTF-16 码元序，见排序条）后的第一个团队（同名以 `teamBotId` 稳定）。一个**在任**团队若在归属后没有剩余 Bot（其成员都已归入排在前面的团队，或都被过滤掉）MUST NOT 渲染空段；其「已归档」状态必须如实生效。已归档团队 MUST NOT 参与分组；某 Bot 的唯一团队已归档时 MUST 计为无团队。缺少 `team_bot.read`、团队索引读取失败、传输不提供团队索引，或团队索引在等待窗口内未返回时 MUST 退化为一个不分团队的平铺名单，并 MUST 如实说明原因；MUST NOT 臆造团队名。团队索引分页（默认 100）截断时 MUST 如实说明还有未加载团队（未加载团队的员工暂列「未加入团队」），并 MUST 提供加载下一页的动作；MUST NOT 在没有提示的情况下把未加载团队的员工当作无团队。
+名单一级 MUST 先按团队分组（数据来自 `botAccess.teams()` 的 `TeamBotView.roster[].botId` 归属），其下是该团队的 Bot，再展开是该 Bot 的 Session。没有团队的 Bot（如 OwnerBot）MUST 直接出现在一级的「未加入团队」段，MUST NOT 被放进任何虚构团队。同一 Bot 属于多个团队时 MUST 只出现一次，归属规则 MUST 确定并记录：按团队名称的**主机无关排序**（UTF-16 码元序，见排序条）后的第一个团队（同名以 `teamBotId` 稳定）。一个在任团队若归属后没有剩余 Bot MUST NOT 渲染空段。已归档团队 MUST NOT 参与分组；某 Bot 的唯一团队已归档时 MUST 计为无团队。
 
 #### Scenario: team section lists its roster Bots
 
@@ -69,6 +69,22 @@
 - **WHEN** 团队索引返回 `hasMore=true`（默认一页 100 个团队）
 - **THEN** 名单说明还有更多团队未加载，并提供「加载更多团队」
 - **AND** 按下后加载下一页，未加载团队的员工随新团队归位
+
+### Requirement: Team-index degradation is honest
+
+缺少 `team_bot.read`、团队索引读取失败、传输不提供团队索引，或团队索引在等待窗口（约 4 秒）内未返回时，名单 MUST 退化为一个不分团队的平铺名单，并 MUST 如实说明原因；MUST NOT 臆造团队名。团队索引分页（默认 100）截断时 MUST 如实说明还有未加载团队（未加载团队的员工暂列「未加入团队」），并 MUST 提供加载下一页的动作；MUST NOT 在没有提示的情况下把未加载团队的员工当作无团队。
+
+#### Scenario: flat fallback names the missing capability
+
+- **WHEN** 账号没有 `team_bot.read`
+- **THEN** 名单显示一个平铺段并写明 `team_bot.read` 缺失
+- **AND** 不渲染任何团队段或「未加入团队」段，也不显示猜测的团队名
+
+#### Scenario: flat fallback names a failed team read
+
+- **WHEN** 团队索引读取失败
+- **THEN** 名单显示一个平铺段并写明团队索引读取失败
+- **AND** 员工行仍可展开查看会话
 
 ### Requirement: Roster ordering is stable
 
