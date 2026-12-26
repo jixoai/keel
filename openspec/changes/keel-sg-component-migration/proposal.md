@@ -4,8 +4,27 @@ Refs: #528, #485, #519. Planning only; no product code, no sg pin change, no
 issue edit, no upstream issue/PR.
 
 > **Current status (2026-12-26; B0/B1/B2/B3/B4 landed, and the separate
-> `chore/sg-v2.9.8-bump` PR now pins `sg-v2.9.8`):** the pinned
-> `third_party/nsh-solid-glass` is **`sg-v2.9.8`** (`aef0aa87…` →
+> `chore/sg-v2.9.9-bump` PR now pins `sg-v2.9.9`):** the pinned
+> `third_party/nsh-solid-glass` is **`sg-v2.9.9`** (`5fd1eec9…` →
+> `b12d4e02…`, 1 upstream tag after `sg-v2.9.8`, nsh 0.11.0 unchanged, theme
+> sha unchanged: `sg-v2.9.9` NativeShell Windows-strip and phone-bottom-bar
+> intent tests (test/docs-only patch — no production code, no public API, no
+> new barrel export, no theme/motion/runtime change; `SG_VERSION` `"2.9.8"` →
+> `"2.9.9"` is the only runtime-visible export change; 3 new live headless
+> `onItemIntent` tests in `src/sg/intent.test.tsx` (+109/−4; fixture +15/−2
+> with an `NSH_SG_INTENT_MOBILE=1` `forceMobile` switch): NativeShell Windows
+> nav strip hover + Tab focus + press (first Tab stop is the appearance
+> toggle), phone bottom bar hover + Tab focus + press with the phone layout
+> forced via `forceMobile` on a desktop engine, and phone-idiom press-only
+> navigation; mutation-checked; catalog 138 Preview entries / 278 components /
+> 38 modules; 688 tests / 75 files; contract gate 539 self-checks unchanged;
+> contrast gate 85 unchanged; this release does NOT contain the #167
+> Sheet/drawer fix — a later upstream fix release will follow; §9.9.13). No
+> component migrated in the bump and no product call-site change; disposition
+> partition unchanged (consumed=46/migrating=1/retained=0/waiting=0) — the 5
+> retained modules were migrated in the separate
+> `keel-sg-retained-migration` PR (#611). The prior current state was the
+> separate `chore/sg-v2.9.8-bump` PR pinning **`sg-v2.9.8`** (`aef0aa87…` →
 > `05583e6f…`, 1 upstream tag after `sg-v2.9.7`, nsh 0.11.0 unchanged, theme
 > sha unchanged: `sg-v2.9.8` lazy page/specimen loading, preload-on-intent and
 > Solid Glass boot spinner (additive minor — new optional props `onItemIntent`
@@ -16,12 +35,8 @@ issue edit, no upstream issue/PR.
 > (45 negatives + 2 positives; 533 → 539 self-checks); catalog 138 Preview
 > entries / 278 components / 38 modules; 685 tests / 75 files; version
 > metadata 2.9.7→2.9.8;
-> no new barrel export; no breaking API; §9.9.12). No
-> component migrated in the bump and no product call-site change; disposition
-> partition unchanged (consumed=46/migrating=1/retained=0/waiting=0) — the 5
-> retained modules were migrated in the separate
-> `keel-sg-retained-migration` PR (#611). The prior current state was the
-> separate `chore/sg-v2.9.7-bump` PR pinning **`sg-v2.9.7`** (`ffff65da…` →
+> no new barrel export; no breaking API; §9.9.12). The prior current state was
+> the separate `chore/sg-v2.9.7-bump` PR pinning **`sg-v2.9.7`** (`ffff65da…` →
 > `94b693a3…`, 1 upstream tag after `sg-v2.9.6`, nsh 0.11.0 unchanged, theme
 > sha unchanged: `sg-v2.9.7` public PreviewPanel over host-owned private
 > catalog (additive minor — new 38th public module `src/sg/preview/` exporting

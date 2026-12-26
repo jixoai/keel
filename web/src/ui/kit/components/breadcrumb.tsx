@@ -1,5 +1,5 @@
 // C4 · Breadcrumb — issue #528 S3 B3: Solid Glass `Breadcrumb` (data API)
-// re-exported from the pinned `sg-v2.9.8`, consumed as-is.
+// re-exported from the pinned `sg-v2.9.9`, consumed as-is.
 //
 // sg's contract: `Breadcrumb({ items: { label, icon?, onPress? }[],
 // separatorIcon?, accessibilityLabel?, testID?, style? })`. The last item is

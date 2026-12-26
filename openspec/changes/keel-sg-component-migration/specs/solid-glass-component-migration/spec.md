@@ -8,7 +8,7 @@ keep the retained interfaces explicit (**5 retained** historically; the
 `sg-v1.10.1` bump dropped `nav-stack`; B0's `sg-v1.8.1` snapshot had 6;
 `sg-v2.1.0`/`sg-v2.1.1` added no retained item; **`sg-v2.2.0` shipped all 5
 retained counterparts, issue #135 — migrated in the separate
-`keel-sg-retained-migration` PR #611; on the current `sg-v2.9.8` pin
+`keel-sg-retained-migration` PR #611; on the current `sg-v2.9.9` pin
 disposition is consumed=46/migrating=1/retained=0/waiting=0**; plus
 published/consumable `toolbar`), and record the upstream
 contribution path without changing upstream. Planning rows written against
@@ -107,6 +107,22 @@ Preview entries / 278 components / 38 modules; 685 tests / 75 files; no new
 barrel export; additive only, no breaking change, no public API prop removal;
 theme sha unchanged, lint script unchanged, nsh 0.11.0 unchanged; no migration
 content change; disposition consumed=46/migrating=1/retained=0/waiting=0.
+The `sg-v2.9.9` test/docs-only patch bump (2026-12-26, `design.md` §9.9.13)
+lands `sg-v2.9.9`: NativeShell Windows-strip and phone-bottom-bar intent tests
+— no production code, no public API, no new barrel export (`src/sg/index.ts`
+diff empty), no theme/motion/runtime change; `SG_VERSION` `"2.9.8"` → `"2.9.9"`
+is the only runtime-visible export change; 3 new live headless `onItemIntent`
+tests in `src/sg/intent.test.tsx` (+109/−4; fixture +15/−2 with an
+`NSH_SG_INTENT_MOBILE=1` `forceMobile` switch): NativeShell Windows nav strip
+hover + Tab focus + press (first Tab stop is the appearance toggle), phone
+bottom bar hover + Tab focus + press with the phone layout forced via
+`forceMobile` on a desktop engine, and phone-idiom press-only navigation;
+mutation-checked; catalog 138 Preview entries / 278 components / 38 modules;
+688 tests / 75 files; contract gate 539 self-checks unchanged; contrast gate 85
+unchanged; does NOT contain the #167 Sheet/drawer fix — a later upstream fix
+release will follow; theme sha unchanged, lint script unchanged, nsh 0.11.0
+unchanged; no migration content change; disposition
+consumed=46/migrating=1/retained=0/waiting=0.
 Refs #528, #485, #519.
 
 ## ADDED Requirements
@@ -116,7 +132,7 @@ Refs #528, #485, #519.
 The change MUST record the 47-component inventory as 8 already consuming sg,
 32 to migrate, 5 retained on the pinned `sg-v2.2.0`, and `toolbar`
 published/consumable. The 5 retained counterparts are available upstream on
-`sg-v2.2.0` (issue #135) and were migrated in PR #611 (current `sg-v2.9.8`
+`sg-v2.2.0` (issue #135) and were migrated in PR #611 (current `sg-v2.9.9`
 disposition: consumed=46/migrating=1/retained=0/waiting=0).
 
 #### Scenario: the 47-module split is verified

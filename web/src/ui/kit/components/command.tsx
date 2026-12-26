@@ -13,7 +13,7 @@
 // - `onSelect` keeps the Keel `(id: string)` shape; the adapter derives it from
 //   sg's `onSelect(action)`.
 // - `onCancel` (Escape with an empty query), `autoFocus`, `loading` and
-//   `searchSuffix` are sg-v1.11.1+ props (pinned sg-v2.9.8) and are forwarded (the palette closes
+//   `searchSuffix` are sg-v1.11.1+ props (pinned sg-v2.9.9) and are forwarded (the palette closes
 //   on Escape, opens focused, shows the busy list and the catalog spinner).
 //
 // Deleted (no sg prop; recorded gaps)

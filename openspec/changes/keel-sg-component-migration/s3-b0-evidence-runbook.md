@@ -6,19 +6,34 @@ single recipe; nothing below is hand-written per batch.
 
 ## 1. Baseline facts (record before any capture)
 
-- **Pinned sg:** `sg-v2.9.8` (`05583e6fe746e7c8d4e05b1b526366a4adfcae6b`,
-  annotated tag `aef0aa87…`, published 2026-12-26T12:36:20Z; 1 upstream tag
-  after `sg-v2.9.7`: `sg-v2.9.8` lazy page/specimen loading, preload-on-intent
-  and Solid Glass boot spinner — additive minor: new optional props
-  `onItemIntent` on `AppShell`/`NativeShell`/`UnifiedShell`, `onEntryIntent`
-  on `PreviewPanel`, `onMouseEnter`/`onFocusIn`/`testID` on `Btn`; demo lazy
-  page/specimen loading + web bundle split; Solid Glass web boot spinner;
-  contract gate rule (s) adds 6 probes + 6 self-test cases for `onEntryIntent`
-  (45 negatives + 2 positives; 533 → 539 self-checks); catalog 138 Preview
-  entries / 278 components / 38 modules; 685 tests / 75 files; no new barrel
-  export, no breaking change, theme sha unchanged, lint script unchanged, nsh
-  0.11.0 unchanged), latest released upstream at verification (see
-  `s3-b0-retained-upstream-register.md`). Prior pins: `sg-v2.9.7`
+- **Pinned sg:** `sg-v2.9.9` (`b12d4e023e272465c45be8b6498aafb63ab1094b`,
+  annotated tag `5fd1eec9…`, published 2026-12-26T15:19:26Z; 1 upstream tag
+  after `sg-v2.9.8`: `sg-v2.9.9` NativeShell Windows-strip and phone-bottom-bar
+  intent tests — test/docs-only patch: no production code, no public API, no
+  new barrel export, no theme/motion/runtime change; `SG_VERSION` `"2.9.8"` →
+  `"2.9.9"` is the only runtime-visible export change; 3 new live headless
+  `onItemIntent` tests in `src/sg/intent.test.tsx` (+109/−4; fixture +15/−2
+  with an `NSH_SG_INTENT_MOBILE=1` `forceMobile` switch): NativeShell Windows
+  nav strip hover + Tab focus + press (first Tab stop is the appearance
+  toggle), phone bottom bar hover + Tab focus + press with the phone layout
+  forced via `forceMobile` on a desktop engine, and phone-idiom press-only
+  navigation; mutation-checked; catalog 138 Preview entries / 278 components /
+  38 modules; 688 tests / 75 files; contract gate 539 self-checks unchanged;
+  contrast gate 85 unchanged; no breaking change, theme sha unchanged, lint
+  script unchanged, nsh 0.11.0 unchanged; does NOT contain the #167
+  Sheet/drawer fix — a later upstream fix release will follow), latest
+  released upstream at verification (see
+  `s3-b0-retained-upstream-register.md`). Prior pins: `sg-v2.9.8`
+  (`05583e6f…`, 1 upstream tag after `sg-v2.9.7`: lazy page/specimen loading,
+  preload-on-intent and Solid Glass boot spinner — additive minor: new
+  optional props `onItemIntent` on `AppShell`/`NativeShell`/`UnifiedShell`,
+  `onEntryIntent` on `PreviewPanel`, `onMouseEnter`/`onFocusIn`/`testID` on
+  `Btn`; demo lazy page/specimen loading + web bundle split; Solid Glass web
+  boot spinner; contract gate rule (s) adds 6 probes + 6 self-test cases for
+  `onEntryIntent` (45 negatives + 2 positives; 533 → 539 self-checks); catalog
+  138 Preview entries / 278 components / 38 modules; 685 tests / 75 files; no
+  new barrel export, no breaking change, theme sha unchanged, lint script
+  unchanged, nsh 0.11.0 unchanged), `sg-v2.9.7`
   (`94b693a3…`, 1 upstream tag after `sg-v2.9.6`: public `PreviewPanel` over
   host-owned private catalog — additive minor: new 38th public module
   `src/sg/preview/` exporting `PreviewPanel` + catalog helpers/types (15 new
@@ -82,9 +97,11 @@ single recipe; nothing below is hand-written per batch.
   patch bump (2 tags at once, from `sg-v2.9.1`), the `sg-v2.9.5` patch bump
   (2 tags at once, from `sg-v2.9.3`), the `sg-v2.9.6` patch bump (1 tag,
   lint/docs-only, from `sg-v2.9.5`), the `sg-v2.9.7` additive minor bump
-  (1 tag, public `PreviewPanel`, from `sg-v2.9.6`) and the `sg-v2.9.8`
-  additive minor bump (1 tag, lazy page/specimen loading, preload-on-intent
-  and Solid Glass boot spinner, from `sg-v2.9.7`) have no new evidence dir (theme unchanged,
+  (1 tag, public `PreviewPanel`, from `sg-v2.9.6`), the `sg-v2.9.8` additive
+  minor bump (1 tag, lazy page/specimen loading, preload-on-intent and Solid
+  Glass boot spinner, from `sg-v2.9.7`) and the `sg-v2.9.9` test/docs-only
+  patch bump (1 tag, NativeShell Windows-strip and phone-bottom-bar intent
+  tests, from `sg-v2.9.8`) have no new evidence dir (theme unchanged,
   no product visual change; no component migrated in the bump; only Segmented
   test assertions follow the sg-v2.9.4 radio role/`checked` vocabulary).
 - **Shell baseline sequence (already executed):** S2-A merged `f41775ca` →
