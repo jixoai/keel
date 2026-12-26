@@ -6,8 +6,28 @@
 > bump + the `sg-v2.4.1` patch bump + the `sg-v2.4.2` patch bump + the
 > `sg-v2.9.1` pin bump + the `sg-v2.9.3` patch bump + the `sg-v2.9.5` patch
 > bump + the `sg-v2.9.6` patch bump + the `sg-v2.9.7` additive minor bump +
-> the `sg-v2.9.8` additive minor bump):**
-> the `chore/sg-v2.9.8-bump` PR pins **`sg-v2.9.8`** (`aef0aa87…` →
+> the `sg-v2.9.8` additive minor bump + the `sg-v2.9.9` test/docs-only patch
+> bump):**
+> the `chore/sg-v2.9.9-bump` PR pins **`sg-v2.9.9`** (`5fd1eec9…` →
+> `b12d4e02…`, published 2026-12-26T15:19:26Z; 1 upstream tag after
+> `sg-v2.9.8`: `sg-v2.9.9` NativeShell Windows-strip and phone-bottom-bar
+> intent tests, test/docs-only patch — no production code, no public API, no
+> new barrel export (`src/sg/index.ts` diff empty), no theme/motion/runtime
+> change; `SG_VERSION` `"2.9.8"` → `"2.9.9"` is the only runtime-visible
+> export change; 3 new live headless `onItemIntent` tests in
+> `src/sg/intent.test.tsx` (+109/−4; fixture +15/−2 with an
+> `NSH_SG_INTENT_MOBILE=1` `forceMobile` switch): NativeShell Windows nav
+> strip hover + Tab focus + press (first Tab stop is the appearance toggle),
+> phone bottom bar hover + Tab focus + press with the phone layout forced via
+> `forceMobile` on a desktop engine, and phone-idiom press-only navigation;
+> mutation-checked; counts 688 tests / 75 files, contract gate 539 self-checks
+> unchanged, contrast gate 85 unchanged, nsh 0.11.0 unchanged, theme sha
+> unchanged, lint script unchanged; does NOT contain the #167 Sheet/drawer fix
+> — a later upstream fix release will follow; §9.9.13). No component migrated
+> in the bump and no product call-site change; disposition partition unchanged
+> (consumed=46/migrating=1/retained=0/waiting=0). The prior current state
+> below is the separate `chore/sg-v2.9.8-bump` PR, which pins **`sg-v2.9.8`**
+> (`aef0aa87…` →
 > `05583e6f…`, published 2026-12-26T12:36:20Z; 1 upstream tag after
 > `sg-v2.9.7`: `sg-v2.9.8` lazy page/specimen loading, preload-on-intent and
 > Solid Glass boot spinner, additive minor — new optional props (`onItemIntent`
@@ -19,7 +39,7 @@
 > self-checks); no new barrel
 > export (`src/sg/index.ts` diff empty), no breaking change, nsh 0.11.0
 > unchanged, theme sha unchanged, lint script unchanged; §9.9.12). No
-> component migrated in the bump and no product
+> component migrated in that bump and no product
 > call-site change; disposition partition unchanged
 > (consumed=46/migrating=1/retained=0/waiting=0). The prior current state
 > below is the separate `chore/sg-v2.9.7-bump` PR, which pins **`sg-v2.9.7`**
@@ -424,8 +444,8 @@ adapter; **BW** = business layout wrapper; mapping shows Keel legacy API →
 and updates `kit-manifest`/`preview-manifest`/registry/pages coverage/tests.
 
 **Pin/dependency note (current):** the mapping rows below were written against
-`sg-v1.7.0`; **the pinned surface is `sg-v2.9.8`** (§9.9/§9.9.1/§9.9.2/§9.9.3/§9.9.4/§9.9.5/§9.9.6/§9.9.7/§9.9.8/§9.9.9/§9.9.10/§9.9.11/§9.9.12; includes
-v1.7.1/v1.7.2/v1.8.0/v1.8.1/v1.9.0/v1.10.0/v1.10.1/v1.11.0/v1.11.1/v2.0.0/v2.1.0/v2.1.1/v2.2.0/v2.3.0/v2.4.0/v2.4.1/v2.4.2/v2.4.3/v2.5.0/v2.6.0/v2.7.0/v2.8.0/v2.9.0/v2.9.1/v2.9.2/v2.9.3/v2.9.4/v2.9.5/v2.9.6/v2.9.7/v2.9.8): `Tabs`/`CardTitle`/`CardDescription`
+`sg-v1.7.0`; **the pinned surface is `sg-v2.9.9`** (§9.9/§9.9.1/§9.9.2/§9.9.3/§9.9.4/§9.9.5/§9.9.6/§9.9.7/§9.9.8/§9.9.9/§9.9.10/§9.9.11/§9.9.12/§9.9.13; includes
+v1.7.1/v1.7.2/v1.8.0/v1.8.1/v1.9.0/v1.10.0/v1.10.1/v1.11.0/v1.11.1/v2.0.0/v2.1.0/v2.1.1/v2.2.0/v2.3.0/v2.4.0/v2.4.1/v2.4.2/v2.4.3/v2.5.0/v2.6.0/v2.7.0/v2.8.0/v2.9.0/v2.9.1/v2.9.2/v2.9.3/v2.9.4/v2.9.5/v2.9.6/v2.9.7/v2.9.8/v2.9.9): `Tabs`/`CardTitle`/`CardDescription`
 `testID`s, Badge `info`, the `NativeShell` collapseSidebar label + v1.7.2
 left-nav scroll/brand-search/sidebarBlur changes, and the v1.8.0 Batch 1
 families (`Toolbar*`/`MenuBar`/`MenuButton`/`Submenu`, `DataTable`/`Tree`,
@@ -946,7 +966,7 @@ Shared/hot files and protocol:
   `toolbar` is already published (originally in upstream PR #81), so no
   duplicate family proposal is allowed; only a priority/folding/overflow
   extension may be proposed if the released family lacks it. `nav-stack` left
-  the retained list with the `sg-v1.10.1` pin (current pin: `sg-v2.9.8`)
+  the retained list with the `sg-v1.10.1` pin (current pin: `sg-v2.9.9`)
   (`NavStack`/`NavPage`/`createNavStack` exported; `PageHeader` shipped in
   `sg-v2.2.0`, not yet adopted) — register in
   `s3-b0-retained-upstream-register.md`.
@@ -958,7 +978,7 @@ Shared/hot files and protocol:
 
 ### 9.1 Recommended upstream contribution list
 
-**Current coverage status (pinned `sg-v2.9.8`, also latest released at verification; the tag after `sg-v2.9.7` is `sg-v2.9.8` — lazy page/specimen loading, preload-on-intent and Solid Glass boot spinner, additive minor: new optional props (`onItemIntent` on `AppShell`/`NativeShell`/`UnifiedShell`, `onEntryIntent` on `PreviewPanel`, `onMouseEnter`/`onFocusIn`/`testID` on `Btn`), demo lazy page/specimen loading + web bundle split (main wasm 12.23 MB → 4.76 MB, app JS 1.70 MB → 0.75 MB / 60 chunks), Solid Glass web boot spinner, contract gate rule (s) adds 6 probes + 6 self-test cases for `onEntryIntent` (45 negatives + 2 positives; 533 → 539 self-checks); catalog 138 Preview entries / 278 components / 38 modules; 685 tests / 75 files; version metadata 2.9.7→2.9.8; no new barrel export, no breaking change, theme sha unchanged, lint script unchanged, nsh runtime unchanged; before that `sg-v2.9.7` — public PreviewPanel over host-owned private catalog, additive minor: new 38th public module `src/sg/preview/` exporting `PreviewPanel` + catalog helpers/types (15 new value exports, 11 new type exports), demo adaptation, contract gate rule (s) 59 probes + 41 self-test cases → 533 self-checks; catalog 138 Preview entries / 278 components / 38 modules; 669 tests / 72 files; version metadata 2.9.6→2.9.7; no breaking change, no public API prop change, theme sha unchanged, lint script unchanged, motion/runtime unchanged; before that `sg-v2.9.6` — consumer lint edges, lint/docs-only: `scripts/lint-solid-glass.mjs` `standard-select` hardening + docs; version metadata 2.9.5→2.9.6, no new barrel export, no `src/sg` source change beyond `src/sg/version.ts`; before that `sg-v2.9.4` — Segmented radio semantics, behaviour-only inside `Segmented` — and `sg-v2.9.5` — recorded sg-v1.7.0 P3 test gaps closed, test/contract/docs-only + SpotlightCard `-light` derived testID; version metadata 2.9.3→2.9.5; before that the 2 patch tags after `sg-v2.9.1`: `sg-v2.9.2` — field/OTP contrast gate script/docs only — and `sg-v2.9.3` — Submenu keyboard verification test/docs-only):**
+**Current coverage status (pinned `sg-v2.9.9`, also latest released at verification; the tag after `sg-v2.9.8` is `sg-v2.9.9` — NativeShell Windows-strip and phone-bottom-bar intent tests, test/docs-only patch: no production code, no public API, no new barrel export, no theme/motion/runtime change; `SG_VERSION` `"2.9.8"` → `"2.9.9"` is the only runtime-visible export change; 3 new live headless `onItemIntent` tests in `src/sg/intent.test.tsx` (+109/−4; fixture +15/−2 with an `NSH_SG_INTENT_MOBILE=1` `forceMobile` switch): NativeShell Windows nav strip hover + Tab focus + press (first Tab stop is the appearance toggle), phone bottom bar hover + Tab focus + press with the phone layout forced via `forceMobile` on a desktop engine, and phone-idiom press-only navigation; mutation-checked; catalog 138 Preview entries / 278 components / 38 modules; 688 tests / 75 files; contract gate 539 self-checks unchanged; contrast gate 85 unchanged; does NOT contain the #167 Sheet/drawer fix — a later upstream fix release will follow; before that `sg-v2.9.8` — lazy page/specimen loading, preload-on-intent and Solid Glass boot spinner, additive minor: new optional props (`onItemIntent` on `AppShell`/`NativeShell`/`UnifiedShell`, `onEntryIntent` on `PreviewPanel`, `onMouseEnter`/`onFocusIn`/`testID` on `Btn`), demo lazy page/specimen loading + web bundle split (main wasm 12.23 MB → 4.76 MB, app JS 1.70 MB → 0.75 MB / 60 chunks), Solid Glass web boot spinner, contract gate rule (s) adds 6 probes + 6 self-test cases for `onEntryIntent` (45 negatives + 2 positives; 533 → 539 self-checks); 685 tests / 75 files; version metadata 2.9.7→2.9.8; no new barrel export, no breaking change, theme sha unchanged, lint script unchanged, nsh runtime unchanged; before that `sg-v2.9.7` — public PreviewPanel over host-owned private catalog, additive minor: new 38th public module `src/sg/preview/` exporting `PreviewPanel` + catalog helpers/types (15 new value exports, 11 new type exports), demo adaptation, contract gate rule (s) 59 probes + 41 self-test cases → 533 self-checks; catalog 138 Preview entries / 278 components / 38 modules; 669 tests / 72 files; version metadata 2.9.6→2.9.7; no breaking change, no public API prop change, theme sha unchanged, lint script unchanged, motion/runtime unchanged; before that `sg-v2.9.6` — consumer lint edges, lint/docs-only: `scripts/lint-solid-glass.mjs` `standard-select` hardening + docs; version metadata 2.9.5→2.9.6, no new barrel export, no `src/sg` source change beyond `src/sg/version.ts`; before that `sg-v2.9.4` — Segmented radio semantics, behaviour-only inside `Segmented` — and `sg-v2.9.5` — recorded sg-v1.7.0 P3 test gaps closed, test/contract/docs-only + SpotlightCard `-light` derived testID; version metadata 2.9.3→2.9.5; before that the 2 patch tags after `sg-v2.9.1`: `sg-v2.9.2` — field/OTP contrast gate script/docs only — and `sg-v2.9.3` — Submenu keyboard verification test/docs-only):**
 `sg-v1.8.0` released `Toolbar`/`DataTable`/`Scrollbar`/`Drawer` (so
 `toolbar` is consumable, no duplicate); `sg-v1.10.0`/`sg-v1.10.1` added
 `NavStack`/`NavPage`/`createNavStack` (so `nav-stack` left the retained list
@@ -2743,6 +2763,104 @@ wording, kit comment current-pin wording, OpenSpec current-pin text.
 **Visual risk:** theme identical and no product visual source changed
 upstream (demo-only lazy loading); no new evidence dir (no screenshot diff
 claimed). Not merged; independent review follows.
+
+### 9.9.13 `sg-v2.9.9` test/docs-only patch bump — compatibility/visual-risk inventory (executed by `chore/sg-v2.9.9-bump`)
+
+**Pin:** `third_party/nsh-solid-glass` gitlink
+`05583e6fe746e7c8d4e05b1b526366a4adfcae6b` (`sg-v2.9.8`, annotated tag
+`aef0aa87bce65882852e398ad85516243da0a82f`) →
+**`b12d4e023e272465c45be8b6498aafb63ab1094b`** (`sg-v2.9.9`, annotated tag
+object `5fd1eec967db5c4d21448ffd732f4467255fd3ed` — `git cat-file -t` = `tag`,
+tagger `Gaubee <GaubeeBangeel@Gmail.com> 1798296185 +0800`
+(= 2026-12-26T14:43:05Z); tag message `sg-v2.9.9 — NativeShell Windows-strip
+and phone-bottom-bar intent tests (test/docs-only)`; peeled commit
+`b12d4e023e272465c45be8b6498aafb63ab1094b`). One tag lands:
+
+- `sg-v2.9.9` (published 2026-12-26T15:19:26Z; GitHub release `sg-v2.9.9 —
+  NativeShell Windows-strip and phone-bottom-bar intent tests
+  (test/docs-only)`): 3 assets — `nsh-solid-glass-macos-arm64.zip` 20229788 B
+  sha256 `4472245dab5e324813205dc4cacbe88caaab8621db6de2c4ccadce0b763c0f36`,
+  `nsh-solid-glass-web.zip` 19934097 B sha256
+  `a60ab332c8e84d71502632123c156a64a8b630c35f58b725b8cb20fe726eeb0e`,
+  `SHA256SUMS.txt` 188 B sha256
+  `4db2d8b7a27165cf39422affd30d0fa8d4fbf8add59339b1b67cbc9c5286d381`
+  (content lists the two zip digests).
+  `gh release list --repo jixoai/nsh-solid-glass --limit 3` confirms `sg-v2.9.9`
+  is the latest release (nothing newer).
+
+**Upstream delta `sg-v2.9.8..sg-v2.9.9`:** 4 commits (`a6c1af0` docs/openspec
+`2026-12-26-test-sg-intent-paths`; `63a92ea` test intent paths; `b466561` test
+appearance toggle first Tab stop; `b12d4e0` release pins), **21 files
++247/−79** (verified `git diff --numstat`).
+
+- **Test/docs-only patch — no production code, no public API:**
+  `src/sg/index.ts` diff **empty** (no new barrel export); `src/sg/version.ts`
+  `SG_VERSION` `"2.9.8"` → `"2.9.9"` (only runtime-visible export change);
+  `nsh.json` version lockstep 2.9.8→2.9.9; `scripts/lint-solid-glass.mjs` diff
+  **empty**; `theme/` diff **empty**. No theme/motion/runtime change; no
+  breaking change; no public API prop removal.
+- **Tests:** `src/sg/intent.test.tsx` +109/−4 adds 3 live headless
+  `onItemIntent` tests in addition to the existing rail/sidebar rows tests
+  (6/6 in the file):
+  - NativeShell **Windows nav strip** (`platform: "windows"`, 1280×900):
+    hover over `id:native-nav-strip` items fires `onItemIntent`; Tab focus
+    into the strip fires it too (first Tab stop is the appearance toggle,
+    measured by a Space label flip, no intent); pressing still navigates.
+  - NativeShell **phone bottom bar** (420×850, `forceMobile` on a desktop
+    engine): `id:native-mobile-nav` rows fire on hover and Tab focus;
+    pressing navigates.
+  - **Phone idiom** (420×850, default iOS): pressing a bottom tab navigates
+    and reports no intent (hover/focus are not delivered on a touch idiom).
+  - Mutation-checked (removing the strip/phone-tab `onMouseEnter`/`onFocusIn`
+    wiring or `onPress` fails the matching test);
+    `src/sg/intent.fixture.tsx` +15/−2 gains an `NSH_SG_INTENT_MOBILE=1`
+    switch that passes `forceMobile`.
+- **Docs:** README ×12 (counts 685 → 688 in 75 files), `AGENTS.md`
+  `feat-sg-lazy-page-loading` limits narrowed, `INTEGRATION.md` test note;
+  upstream OpenSpec archived `2026-12-26-test-sg-intent-paths`.
+- **Counts:** **688 tests / 75 files** (was 685/75) · 138 Preview entries / 278
+  components / 38 modules · contract gate **539** self-checks unchanged ·
+  contrast gate **85** self-tests unchanged · nsh runtime 0.11.0 (`02c8f4f`)
+  unchanged.
+- **Important:** this release does **NOT** contain the #167 Sheet/drawer fix
+  (upstream is working on it; a fix release will follow). The bump is
+  test/docs-only.
+
+**Keel impact / call-site facts:** no production code changed upstream; Keel
+has **no `onItemIntent` call site** in production (`git grep -n
+'onItemIntent={' -- web/src` → 0 hits; only the smoke-test note names it); no
+product call-site migration, no style override, no product source change; Keel
+consumes `src/sg/**` only via the barrel `web/src/ui/solid-glass.ts`
+`export *`. Because `src/sg/index.ts` diff is empty there is no new barrel
+export — `solid-glass.smoke.test.tsx` updates `SG_VERSION`/`sgVersion` to
+`2.9.9` and records the test/docs-only facts (3 new live intent tests;
+counts 688/75; no production change; no #167 fix) as a note. No test
+adaptation needed. Keel theme sha unchanged
+(`e288bd5b7f0791ba383a093cfd7ca942afe77e2c92dcb47f7aaa9524a76d8378`).
+Keel `web/nsh.json`, `web/kit/nsh.json`, both `nsh.lock` files, CI/release and
+app version untouched. `docs/releases/*` untouched.
+
+**Gates run:** `cd web && nsh check` exit 0 (`✓ No type errors`); `cd
+web/kit && nsh check` exit 0 (`✓ No type errors`; pre-existing `unknown class`
+warnings only); `nsh test --target tui src/ui/solid-glass.smoke.test.tsx` →
+2 tests passed; `nsh test --target tui src/ui/kit/components/overlay.test.tsx
+src/ui/kit/components/s3-b0-prereq.test.tsx` → 12 tests passed;
+`theme-stock-equivalence` pass; `kit-disposition`/`solid-glass-imports`/
+`sg-no-style-override`/`kit-imports`/`ui-doctrine-lint` self-tests + clean
+runs; `web-tests-shards --check`; `site/scripts/check-citations.mjs` +
+`parity.mjs`; `lint-solid-glass` self-test 28 checks + `--root web/src/ui/kit`
+78 clean + `--root web` 443 clean; upstream `check-kit-contracts.mjs
+--self-test` 539 checks; `openspec validate` both changes; `git diff --check`
+clean.
+
+**Version refs updated to `sg-v2.9.9`:** `NOTICE` (tag `sg-v2.9.9`, commit
+`b12d4e023e272465c45be8b6498aafb63ab1094b`), `design/PRODUCT-DESIGN.md`,
+`web/README.md`, `web/src/ui/solid-glass.smoke.test.tsx` (`SG_VERSION=2.9.9` +
+`sgVersion=2.9.9` + test/docs-only note), `scripts/kit-disposition.mjs` pin
+wording, kit comment current-pin wording, OpenSpec current-pin text.
+**Visual risk:** none — theme identical and no product visual source changed
+upstream (test/docs-only); no new evidence dir (no screenshot diff claimed).
+Not merged; independent review follows.
 
 ## 10. Explicit non-goals and residuals
 
