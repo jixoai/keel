@@ -46,12 +46,17 @@ function installStub(pending: PendingInputCard[], frozen: string[] = []): Stub {
   let closeStream: (() => void) | null = null;
   const state: Stub = {
     events: [
-      { seq: 1, kind: "user.message", payload: { text: "first", requestId: "a", delivery: "queue" } },
+      // The running turn: its opener (`starter`) is consumed by the assistant
+      // message, so it is transcript, not a card. `a` and `b` are committed
+      // while the run is active and are therefore still queued (unconsumed).
+      { seq: 1, kind: "user.message", payload: { text: "turn opener", requestId: "starter", delivery: "queue" } },
       {
         seq: 2,
         kind: "assistant.message",
         payload: { content: [{ type: "text", text: "working" }], stopReason: "tool_use", inputSeqs: [1] },
       },
+      { seq: 3, kind: "user.message", payload: { text: "first", requestId: "a", delivery: "queue" } },
+      { seq: 4, kind: "user.message", payload: { text: "second", requestId: "b", delivery: "queue" } },
     ],
     pending,
     frozen,
@@ -177,7 +182,7 @@ test("a frozen card refuses send with a sentence from the projection", async () 
     stub.frozen = [];
     stub.pending = stub.pending.map((item) => ({ ...item, editing: false }));
     stub.push({
-      seq: 3,
+      seq: 5,
       kind: "input.edit",
       payload: { requestId: "b", editing: false },
     });
@@ -197,10 +202,11 @@ test("a frozen card refuses a send at the store boundary (the TUI path)", async 
     await open();
     // send() is the one path every host uses; a frozen projection refuses it
     // and the banner names the reason. Nothing is committed (no event appended).
+    const committed = stub.events.filter((event) => event.kind === "user.message").length;
     const ok = await store.send("another", "queue");
     expect(ok).toBe(false);
     expect(store.turnError()?.text).toContain("second");
-    expect(stub.events.filter((event) => event.kind === "user.message")).toHaveLength(1);
+    expect(stub.events.filter((event) => event.kind === "user.message")).toHaveLength(committed);
     store.dismissTurnError();
   } finally {
     stub.close();
@@ -243,7 +249,7 @@ test("a live input.edit freezes later cards without a re-read", async () => {
   try {
     await open();
     // The server commits the marker; the stream carries it as a card fact.
-    stub.push({ seq: 3, kind: "input.edit", payload: { requestId: "b", editing: true } });
+    stub.push({ seq: 5, kind: "input.edit", payload: { requestId: "b", editing: true } });
     await waitFor(() => (store.conversation()?.queue ?? []).some((item) => item.requestId === "b" && item.frozen === true));
     expect(store.conversation()?.queue.map((item) => [item.requestId, item.frozen])).toEqual([
       ["a", undefined],
