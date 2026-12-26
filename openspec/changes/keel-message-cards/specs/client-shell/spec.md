@@ -4,9 +4,15 @@
 
 ### Requirement: Pending messages are editable cards with server-truth state
 
-The input area MUST present every unconsumed user message as a card in one stack and each card MUST
-be editable in place. All clients MUST read the server projection `pendingInputs[]` and MUST NOT
-invent card state locally.
+The input area MUST present every unconsumed user message **not yet admitted into a turn** as a card
+in one stack and each card MUST be editable in place. All clients MUST read the server projection
+`pendingInputs[]` and MUST NOT invent card state locally.
+
+#### Scenario: the input of the running turn is not a card
+- **WHEN** a user message has opened or joined a turn
+- **THEN** it appears only as the conversation bubble, and the card stack excludes it on every client
+  (the server's `pendingInputs[]` is "unconsumed", so it still lists the running turn's input until the
+  assistant's `inputSeqs` consumes it)
 
 #### Scenario: queued message reopens for editing
 - **WHEN** a reader opens a queued (unconsumed) card in place

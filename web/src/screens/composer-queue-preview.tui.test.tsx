@@ -66,3 +66,26 @@ test("TUI: the running-session queue preview presents the pending cards", async 
   await app.waitUntil(() => app.accessibility("id:composer-mode-queue")?.selected === true, { timeout: 5000 });
   expect(app.accessibility("id:composer-mode-guide")?.selected).toBe(false);
 });
+
+test("TUI: the running turn's input is not presented as a 待发送 card (#656)", async () => {
+  // The view is the real projection's: the server's `pendingInputs[]` lists the
+  // running (unconsumed) input `你好` and the queued `later`. Only `later` is a
+  // card; if hydratePending regresses, both texts render here.
+  const app = await open("./composer-queue-truth.harness.tsx", {
+    locale: "zh-CN",
+    localeSettings: { languages: ["zh-CN"] },
+    width: 1200,
+    host: { params: { fixture: true } },
+  });
+  await app.waitFor("id:composer-queue");
+  await app.waitFor("id:composer-queue-item-1");
+  expect(app.texts()).toContain("later");
+  expect(app.texts()).not.toContain("你好");
+  expect(app.shows("text:你好")).toBe(false);
+  // One card only: the queued input. The running input is not a second row.
+  expect(app.shows("id:composer-queue-item-2")).toBe(false);
+  const item = app.layout("id:composer-queue-item-1");
+  expect(item).toBeDefined();
+  expect(item!.hidden).toBe(false);
+  expect(item!.clipped).toBe(false);
+});

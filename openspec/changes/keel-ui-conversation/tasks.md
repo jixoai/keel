@@ -64,6 +64,28 @@ Recorded boundary NEEDS: the unchanged fixture has no cancellation transition; e
 - Focused checks: `cd web && nsh check` — exit 0; `nsh test src/screens/session-index-layout.test.tsx` — 2 passed; `nsh test src/screens/conversation-welcome.layout.test.tsx` — 1 passed; `nsh test --target tui src/screens/composer-queue-preview.tui.test.tsx` — 1 passed; `nsh test src/screens/system-bar.test.tsx` — 8 passed. These did not rerun approval verification suites.
 - `pnpm exec openspec validate keel-ui-conversation --strict` — `Change 'keel-ui-conversation' is valid`. The earlier after screenshots/report are stale relative to this follow-up; coordinator must recapture the visual set and regenerate the report. A/B/C reviews remain outstanding.
 
+### Owner regression 2026-12-26 (issue #656)
+
+- [x] User bubble content fit (`web/src/screens/messages.tsx`, `UserInputRow`): the sg `Bubble`'s
+      `fit-content` + percentage `maxWidth` was measured as the text's min-content, so a two-character
+      CJK message (`你好`) rendered one character per line (39×64 px). The 80% cap now sits on a
+      definite parent column and the bubble itself caps at 100% of it; short text stays on one line
+      (54×40 px, 30 px text) and long text still wraps at the same 80% cap. Verified at 390×844,
+      768×900, 1280×900 and 1440×900 in the web dev host; the macOS/native target was not run in this
+      lane (shared view code, same nsh layout rule).
+- [x] Run-line `ToneDot` removed (`web/src/screens/messages.tsx`, `RunSummaryRow`): the empty kit
+      `Badge` dot had no design provenance, duplicated the status word and carried no accessible
+      label; the status word and model badge already carry the line. No test or snapshot referenced it.
+- Evidence: `evidence/issue-656/manifest.json` with before/after PNGs —
+      `before-bubble-*` / `after-bubble-*` (390×844, 768×900, 1280×900, 1440×900),
+      `before-queue-*` / `after-queue-*` (1280×900, 390×844), and
+      `before-rundot-1280x900.png` / `after-rundot-1280x900.png`. The evidence
+      scene used temporary fixture edits (reverted before the commit; the change contains no fixture
+      edits).
+- Gates recorded for this regression in the delivery PR: `cd web && nsh check`; the full
+      `packages/chat-surface` suite; focused TUI `composer-queue-preview.tui.test.tsx`; the repo
+      shard/doctrine/import/self-test gates; strict OpenSpec validation.
+
 ## Review gates
 
 - [ ] **A — Security review** (independent reviewer): confirm no capability, identity, tenant, data exposure or external-link regression; record a verdict and evidence path under `.agents/reports/keel/keel-ui-conversation/gates/`.

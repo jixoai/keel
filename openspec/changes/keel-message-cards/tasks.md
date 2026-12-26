@@ -23,6 +23,12 @@
       creates a message; stop moves out of the card area (ownership, not styling).
 - [x] 2.3 Tests: frozen cards refuse send; editing another card does not drop text; withdraw propagates to
       TUI and web from one projection; no duplicate card on reopen.
+- [x] 2.4 Hydrate/reconcile (#656): the server's `pendingInputs[]` is *unconsumed*, so the input of the
+      running turn is still listed; `hydratePending` must exclude every requestId a turn already owns
+      (or one already consumed) while still hydrating genuinely queued inputs in order with the frozen
+      derivation intact. Tests: `packages/chat-surface/test/hydrate-pending.test.ts` (six cases) and the
+      `composer-queue-preview.tui.test.tsx` view-level case; before/after evidence in
+      `openspec/changes/keel-ui-conversation/evidence/issue-656/`.
 
 ## 3. UI expression (vision-owned, blocked on 1+2)
 
