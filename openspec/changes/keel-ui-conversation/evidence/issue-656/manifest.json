@@ -1,0 +1,175 @@
+{
+  "issue": "jixoai/keel#656",
+  "captured": "2026-12-26",
+  "base": "d26c4eb03fd53765ec181d2b06a19504ce5b04a9",
+  "method": "nsh run --target web (dev host) + headless Chrome 2x screenshots; bubbles measured from the rendered DOM (getBoundingClientRect) because nsh's web target lays out absolutely positioned nodes. No Keel onLayout instrumentation was committed.",
+  "fixture": {
+    "note": "Evidence-only temporary edits to web/src/data/fixture.ts (demo-guide: user message text 你好 + a second long guide bubble + a queued input while running), reverted before the commit; the committed change contains no fixture edits.",
+    "scene": "会议纪要整理 (demo-guide): running turn with 你好 in the transcript, a long CJK user bubble, and one queued input."
+  },
+  "bubble": {
+    "before": {
+      "1280x900": {
+        "bubble": {
+          "w": 39,
+          "h": 64
+        },
+        "lines": [
+          "你",
+          "好"
+        ],
+        "longBubble": {
+          "w": 504,
+          "h": 64
+        }
+      },
+      "768x900": {
+        "bubble": {
+          "w": 39,
+          "h": 64
+        },
+        "lines": [
+          "你",
+          "好"
+        ],
+        "longBubble": {
+          "w": 219,
+          "h": 112
+        }
+      },
+      "390x844": {
+        "bubble": {
+          "w": 39,
+          "h": 64
+        },
+        "lines": [
+          "你",
+          "好"
+        ],
+        "longBubble": {
+          "w": 264,
+          "h": 88
+        }
+      },
+      "1440x900": {
+        "bubble": {
+          "w": 39,
+          "h": 64
+        },
+        "lines": [
+          "你",
+          "好"
+        ],
+        "longBubble": {
+          "w": 504,
+          "h": 64
+        }
+      }
+    },
+    "after": {
+      "1280x900": {
+        "bubble": {
+          "w": 54,
+          "h": 40
+        },
+        "textSpan": {
+          "w": 30,
+          "h": 24
+        },
+        "lines": [
+          "你好"
+        ],
+        "longBubble": {
+          "w": 579,
+          "h": 64
+        }
+      },
+      "768x900": {
+        "bubble": {
+          "w": 54,
+          "h": 40
+        },
+        "textSpan": {
+          "w": 30,
+          "h": 24
+        },
+        "lines": [
+          "你好"
+        ],
+        "longBubble": {
+          "w": 219,
+          "h": 112
+        }
+      },
+      "390x844": {
+        "bubble": {
+          "w": 54,
+          "h": 40
+        },
+        "textSpan": {
+          "w": 30,
+          "h": 24
+        },
+        "lines": [
+          "你好"
+        ],
+        "longBubble": {
+          "w": 264,
+          "h": 88
+        }
+      },
+      "1440x900": {
+        "bubble": {
+          "w": 54,
+          "h": 40
+        },
+        "textSpan": {
+          "w": 30,
+          "h": 24
+        },
+        "lines": [
+          "你好"
+        ],
+        "longBubble": {
+          "w": 549,
+          "h": 64
+        }
+      }
+    },
+    "shots": [
+      "before-bubble-1280x900.png",
+      "after-bubble-1280x900.png",
+      "before-bubble-768x900.png",
+      "after-bubble-768x900.png",
+      "before-bubble-390x844.png",
+      "after-bubble-390x844.png",
+      "before-bubble-1440x900.png",
+      "after-bubble-1440x900.png"
+    ]
+  },
+  "queue": {
+    "before": {
+      "1280x900": "2 items: 01 你好, 02 排队中的第二条",
+      "390x844": "2 items: 01 你好, 02 排队中的第二条"
+    },
+    "after": {
+      "1280x900": "1 item: 01 排队中的第二条",
+      "390x844": "1 item: 01 排队中的第二条"
+    },
+    "shots": [
+      "before-queue-1280x900.png",
+      "after-queue-1280x900.png",
+      "before-queue-390x844.png",
+      "after-queue-390x844.png"
+    ]
+  },
+  "runLine": {
+    "before": "green ad-hoc dot before Completed · 3.2s · ↑980 ↓210",
+    "after": "no dot; the status word and model badge carry the line",
+    "shots": [
+      "before-rundot-1280x900.png",
+      "after-rundot-1280x900.png"
+    ]
+  },
+  "native": "The macOS/native target was not run in this lane; the web dev host reproduces the Owner's scene and is the attached evidence. The same nsh layout rule (percent maxWidth + fit-content) drives native, so the fix is target-agnostic in the shared messages.tsx view."
+}

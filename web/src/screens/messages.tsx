@@ -146,28 +146,6 @@ const statusLabel = (status: TurnStatus): string =>
         ? t("runState.stopped")
         : t("runState.failed");
 
-/** A run state's tint family, as the kit's one status token. */
-const statusVariant = (status: TurnStatus): BadgeVariant =>
-  status === "completed"
-    ? "success"
-    : status === "running" || status === "settling"
-      ? "info"
-      : status === "failed"
-        ? "destructive"
-        : "secondary";
-
-/** The state's tint as a dot: the kit's Badge carries one tint per variant and
- * an empty badge renders exactly that face (`label` absent). Keeps the run line
- * readable at a glance without a second dot language. */
-function ToneDot(props: { variant: BadgeVariant }) {
-  return (
-    <Badge
-      variant={props.variant}
-      style={{ width: space.md, height: space.md, paddingHorizontal: space.none }}
-    />
-  );
-}
-
 /** The guide states as the kit's own tokens: a landed guide is done, a queued
  * one waits, an inert one is quiet. */
 const guideVariant = (state: "consumed" | "pending" | "inert"): BadgeVariant =>
@@ -210,43 +188,52 @@ function UserInputRow(props: {
               ))}
             </View>
           </If>
-          <BubbleGroup>
-            <Bubble align="end">
-              <BubbleContent variant="secondary" align="end" testID={`bubble-user-${props.input.requestId}`}>
-                <If
-                  when={platform.idiom === "terminal"}
-                  else={
-                    <TextView
-                      markdown={props.input.text}
-                      selectable
-                      styles={{
-                        root: {
-                          fontSize: typeScale.base,
-                          lineHeight: Math.round(typeScale.base * lineHeight.normal),
-                          color: color.foreground,
-                        },
-                        paragraph: {
-                          fontSize: typeScale.base,
-                          lineHeight: Math.round(typeScale.base * lineHeight.normal),
-                        },
-                      }}
-                    />
-                  }
-                >
-                  <Text
-                    style={{
-                      userSelect: "text",
-                      fontSize: typeScale.base,
-                      lineHeight: Math.round(typeScale.base * lineHeight.normal),
-                      color: color.foreground,
-                    }}
+          {/* #656: the kit's `fit-content` bubble makes a definite width out of
+              its parent. With the percentage cap on the bubble itself, the nsh
+              layout measured the text's min-content (a CJK line breaks between
+              any two characters), so `你好` collapsed to one character per
+              line. The cap now lives on a definite 80% column instead: the
+              bubble sizes to its whole line, and long text still wraps at the
+              same 80% cap. */}
+          <View style={{ width: "80%", alignItems: "flex-end" }}>
+            <BubbleGroup style={{ width: "100%" }}>
+              <Bubble align="end" style={{ maxWidth: "100%" }}>
+                <BubbleContent variant="secondary" align="end" testID={`bubble-user-${props.input.requestId}`}>
+                  <If
+                    when={platform.idiom === "terminal"}
+                    else={
+                      <TextView
+                        markdown={props.input.text}
+                        selectable
+                        styles={{
+                          root: {
+                            fontSize: typeScale.base,
+                            lineHeight: Math.round(typeScale.base * lineHeight.normal),
+                            color: color.foreground,
+                          },
+                          paragraph: {
+                            fontSize: typeScale.base,
+                            lineHeight: Math.round(typeScale.base * lineHeight.normal),
+                          },
+                        }}
+                      />
+                    }
                   >
-                    {props.input.text}
-                  </Text>
-                </If>
-              </BubbleContent>
-            </Bubble>
-          </BubbleGroup>
+                    <Text
+                      style={{
+                        userSelect: "text",
+                        fontSize: typeScale.base,
+                        lineHeight: Math.round(typeScale.base * lineHeight.normal),
+                        color: color.foreground,
+                      }}
+                    >
+                      {props.input.text}
+                    </Text>
+                  </If>
+                </BubbleContent>
+              </Bubble>
+            </BubbleGroup>
+          </View>
           <If when={hasBadges()}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
               <If when={props.input.delivery === "guide"}>
@@ -627,7 +614,6 @@ function RunSummaryRow(props: { status: TurnStatus; summary?: RunSummary }) {
   };
   return (
     <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space.sm, paddingVertical: space.xs }}>
-      <ToneDot variant={statusVariant(props.status)} />
       <Text
         style={{ fontSize: typeScale.sm, color: color.mutedForeground, fontVariant: ["tabular-nums"] }}
       >
