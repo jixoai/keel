@@ -348,11 +348,23 @@
       Evidence: gate transcript in the S2 PR body (`## S2 evidence`): gofmt empty,
       `go vet ./...` clean, `go test -race -p 1` touched packages all `ok`,
       `go test ./internal/architecture/...` ok, `openspec validate
-      keel-bash-host-exec --strict` valid (exit 0, info only), `git diff --check`
-      clean, `node site/scripts/check-citations.mjs` `CITATIONS OK (1508)` after
-      repointing 22 docs files (`cmd/keel/serve.go` shifts only), `GOOS=windows go
+      keel-bash-host-exec --strict` single-change exit 0 (INFO/WARNING only; not a
+      `--changes --strict` claim), `git diff --check` clean,
+      `node site/scripts/check-citations.mjs` `CITATIONS OK (1508)` after
+      repointing the docs files shifted by `cmd/keel/serve.go`, `GOOS=windows go
       vet` touched packages exit 0; release-note draft in the PR body (no
       `docs/releases/v*.md` written in S2).
+      Review-fix evidence (A/B/C round): `TestRunnerWaitDelayIsCompletedNotLaunchFailure`,
+      `TestRunnerCleanupErrorIsTyped`, `TestRunnerRejectsWorkspaceArgEscapeBeforeStart`,
+      `TestMaterializeReconcileCreatesNestedParentsBeforeFiles`,
+      `TestMaterializeReconcileDirFileSwap`, `TestCommandVIsTruthfulForDeniedNames`,
+      `TestMatchedRuleExecutableIsLaunched`, `TestAllowToGuardianRaceFailsClosed`,
+      `TestDeniedDefaultIsAttributedToItsScope`, `TestCrossScopeAliasWorksUnderTenantWhitelist`,
+      `TestPolicyWideningTakesEffectAtNextSessionBuild`,
+      `TestHostExecWriteIsVisibleAndCapturedOverLayerfs`,
+      `TestRealNodeAndGitAcceptance`, `TestGuardianDeadlineControlRequiresGuardianAuthority`,
+      `TestCancelSessionHostJobsCallsManagerAndFailsClosed`,
+      `TestCancelSessionKillsBackgroundHostJobPromptly`.
 
 ## 3. Slice S3 — policy configuration surface (HTTP/CLI/OwnerBot)
 
@@ -401,11 +413,23 @@
       Evidence: gate transcript in the S2 PR body (`## S2 evidence`): gofmt empty,
       `go vet ./...` clean, `go test -race -p 1` touched packages all `ok`,
       `go test ./internal/architecture/...` ok, `openspec validate
-      keel-bash-host-exec --strict` valid (exit 0, info only), `git diff --check`
-      clean, `node site/scripts/check-citations.mjs` `CITATIONS OK (1508)` after
-      repointing 22 docs files (`cmd/keel/serve.go` shifts only), `GOOS=windows go
+      keel-bash-host-exec --strict` single-change exit 0 (INFO/WARNING only; not a
+      `--changes --strict` claim), `git diff --check` clean,
+      `node site/scripts/check-citations.mjs` `CITATIONS OK (1508)` after
+      repointing the docs files shifted by `cmd/keel/serve.go`, `GOOS=windows go
       vet` touched packages exit 0; release-note draft in the PR body (no
       `docs/releases/v*.md` written in S2).
+      Review-fix evidence (A/B/C round): `TestRunnerWaitDelayIsCompletedNotLaunchFailure`,
+      `TestRunnerCleanupErrorIsTyped`, `TestRunnerRejectsWorkspaceArgEscapeBeforeStart`,
+      `TestMaterializeReconcileCreatesNestedParentsBeforeFiles`,
+      `TestMaterializeReconcileDirFileSwap`, `TestCommandVIsTruthfulForDeniedNames`,
+      `TestMatchedRuleExecutableIsLaunched`, `TestAllowToGuardianRaceFailsClosed`,
+      `TestDeniedDefaultIsAttributedToItsScope`, `TestCrossScopeAliasWorksUnderTenantWhitelist`,
+      `TestPolicyWideningTakesEffectAtNextSessionBuild`,
+      `TestHostExecWriteIsVisibleAndCapturedOverLayerfs`,
+      `TestRealNodeAndGitAcceptance`, `TestGuardianDeadlineControlRequiresGuardianAuthority`,
+      `TestCancelSessionHostJobsCallsManagerAndFailsClosed`,
+      `TestCancelSessionKillsBackgroundHostJobPromptly`.
 
 ## 4. Slice S4 — settings UI, docs, evidence and review
 
