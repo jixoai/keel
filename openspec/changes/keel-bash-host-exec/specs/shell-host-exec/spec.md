@@ -179,6 +179,12 @@ A guardian rule MUST intercept before any host process starts and open a durable
 
 ### Requirement: Refusals are structural and every decision is audited
 A host command refused by the executable policy MUST produce the shell's structural `policy.denied` trace (or this package's typed denial), never a stderr-text inference. A run MUST audit `session.host_command` (command, resolved identity, matched scope and rule, exit, duration, canceled; `timed_out` is reserved/false at command level) and `session.host_exec_denied` (subject, kind, rule, mode, reason). Tenant-facing projections MUST NOT include an absolute host path or ENV value.
+#### Scenario: denied builtin or injected names keep shell-name truth
+- **GIVEN** a policy denying the virtual `ls` and the injected builtin `jobs`
+- **WHEN** the session runs `command -v ls`, `command -v jobs`, `type jobs`, `which jobs` and `jobs`
+- **THEN** `command -v ls` and `type ls` return nonzero with no host path, `command -v jobs` / `type jobs` report the shell builtin with status 0, and `which jobs` plus executing `jobs` return 126
+- **AND** each resolution query emits one `session.host_exec_denied` per denied target (a multi-target query audits each denied target once)
+
 #### Scenario: resolution truth is fixed at session build
 - **GIVEN** a session built while `vite` was permitted, and a live policy row that later denies `vite`
 - **WHEN** the session runs `command -v vite` or `type vite` and then `vite`

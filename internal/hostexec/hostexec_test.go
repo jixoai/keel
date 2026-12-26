@@ -1632,20 +1632,34 @@ func TestResolutionTruthIsFixedAtSessionBuild(t *testing.T) {
 	if !strings.Contains(out.String(), "run=126") || strings.Contains(out.String(), "vite-ok") {
 		t.Fatalf("live-narrowed execution = stdout%q stderr=%q, want 126", out.String(), errOut.String())
 	}
-	// A fresh build sees the deny in resolution too.
+	// A fresh build sees the deny in resolution too, for command -v, type and which.
 	fresh := newHostExecEnv(t, nil)
 	fresh.source.put(fresh.tenant, access.PermissionPolicy{
 		Subject: access.PolicySubject{Kind: execpolicy.SubjectTenant, ID: fresh.tenant.String()},
 		Default: execpolicy.ModeAllow,
 		Rules:   []execpolicy.Rule{{Mode: execpolicy.ModeDeny, Name: "vite"}},
 	})
-	fresh.resetEvents()
-	_, freshOut, freshErr, _ := fresh.runScript(ctx, "command -v vite; echo cv=$?; [[ -e /usr/bin/vite ]]; echo e=$?", nil)
-	if strings.Contains(freshOut, "/vite") || !strings.Contains(freshOut, "cv=1") || !strings.Contains(freshOut, "e=0") {
-		t.Fatalf("fresh-build resolution = stdout%q stderr=%q, want cv=1, no path, e=0", freshOut, freshErr)
-	}
-	if audits := fresh.eventsNamed(EventHostExecDenied); len(audits) != 1 {
-		t.Fatalf("fresh-build resolution audits = %d, want 1", len(audits))
+	for _, tc := range []struct {
+		script, want string
+		audits       int
+	}{
+		{"command -v vite; echo cv=$?; [[ -e /usr/bin/vite ]]; echo e=$?", "cv=1", 1},
+		{"type vite; echo tv=$?; [[ -e /usr/bin/vite ]]; echo e=$?", "tv=1", 1},
+		{"which vite; echo wv=$?", "wv=126", 1},
+	} {
+		fresh.resetEvents()
+		_, freshOut, freshErr, _ := fresh.runScript(ctx, tc.script, nil)
+		if strings.Contains(freshOut, "/vite") || !strings.Contains(freshOut, tc.want) {
+			t.Fatalf("%q = stdout%q stderr=%q, want %q and no path", tc.script, freshOut, freshErr, tc.want)
+		}
+		if strings.HasPrefix(tc.script, "command") || strings.HasPrefix(tc.script, "type") {
+			if !strings.Contains(freshOut, "e=0") {
+				t.Fatalf("%q = %q, want e=0 after the query", tc.script, freshOut)
+			}
+		}
+		if audits := fresh.eventsNamed(EventHostExecDenied); len(audits) != tc.audits {
+			t.Fatalf("%q audits = %d, want %d", tc.script, len(audits), tc.audits)
+		}
 	}
 }
 
@@ -1742,6 +1756,8 @@ func TestPlainCommandWrapperIsNotResolution(t *testing.T) {
 		Rules: []execpolicy.Rule{
 			{Mode: execpolicy.ModeDeny, Name: "vite"},
 			{Mode: execpolicy.ModeDeny, Name: "git"},
+			{Mode: execpolicy.ModeDeny, Name: "ls"},
+			{Mode: execpolicy.ModeDeny, Name: "bash"},
 		},
 	})
 	ctx := context.Background()
@@ -1749,16 +1765,26 @@ func TestPlainCommandWrapperIsNotResolution(t *testing.T) {
 		"command vite; echo after=$?",
 		"command -p vite; echo after=$?",
 		"command -- vite; echo after=$?",
+		"command vite --version; echo after=$?",
 		"builtin command vite; echo after=$?",
+		"command /usr/bin/vite; echo after=$?",
+		"command eval 'vite'; echo after=$?",
 		"command git; echo after=$?",
+		"command ls; echo after=$?",
+		"$(command vite); echo after=$?",
 	} {
 		env.resetEvents()
 		_, out, errOut, _ := env.runScript(ctx, script, nil)
-		if !strings.Contains(out, "after=126") || strings.Contains(errOut, "stat \"/usr/bin/vite\"") {
-			t.Fatalf("%q = stdout%q stderr=%q, want 126 with the view refusal, not a stat denial", script, out, errOut)
+		if !strings.Contains(out, "after=126") {
+			t.Fatalf("%q = stdout%q stderr=%q, want after=126", script, out, errOut)
 		}
-		if !strings.Contains(errOut, "the command is not in this sandbox's command view") {
-			t.Fatalf("%q stderr = %q, want the view refusal message", script, errOut)
+		// Host stub names are refused at the view gate; virtual/injected names by
+		// the hook policy gate. Either way there is no stat denial.
+		if strings.Contains(errOut, "stat \"/usr/bin/") || strings.Contains(errOut, "stat \"/bin/") {
+			t.Fatalf("%q = stdout%q stderr=%q, want no stat denial on the plain command wrapper", script, out, errOut)
+		}
+		if !strings.Contains(errOut, "denied:") {
+			t.Fatalf("%q stderr = %q, want a refusal message", script, errOut)
 		}
 		if audits := env.eventsNamed(EventHostExecDenied); len(audits) != 1 {
 			t.Fatalf("%q audits = %d, want exactly 1: %+v", script, len(audits), audits)
@@ -1768,6 +1794,11 @@ func TestPlainCommandWrapperIsNotResolution(t *testing.T) {
 		"command test -e /usr/bin/vite; echo rc=$?",
 		"command test -f /usr/bin/vite; echo rc=$?",
 		"command test -d /usr/bin; echo rc=$?",
+		"command -p test -e /usr/bin/vite; echo rc=$?",
+		"command eval 'test -e /usr/bin/vite'; echo rc=$?",
+		"command realpath /usr/bin/vite >/dev/null; echo rc=$?",
+		"command eval '[[ -e /usr/bin/vite ]]'; echo rc=$?",
+		"printf '[[ -e /usr/bin/vite ]]\\n' > /workspace/s.sh; command source /workspace/s.sh; echo rc=$?",
 	} {
 		env.resetEvents()
 		_, out, errOut, _ := env.runScript(ctx, script, nil)
@@ -1777,6 +1808,35 @@ func TestPlainCommandWrapperIsNotResolution(t *testing.T) {
 		if audits := env.eventsNamed(EventHostExecDenied); len(audits) != 0 {
 			t.Fatalf("%q audits = %d, want 0", script, len(audits))
 		}
+	}
+	// `command [ -f ]` and `command ls -L` (only vite denied so ls is allowed).
+	allowEnv := newHostExecEnv(t, nil)
+	allowEnv.source.put(allowEnv.tenant, access.PermissionPolicy{
+		Subject: access.PolicySubject{Kind: execpolicy.SubjectTenant, ID: allowEnv.tenant.String()},
+		Default: execpolicy.ModeAllow,
+		Rules:   []execpolicy.Rule{{Mode: execpolicy.ModeDeny, Name: "vite"}},
+	})
+	for _, script := range []string{
+		"command [ -f /usr/bin/vite ]; echo rc=$?",
+		"command ls -L /usr/bin >/dev/null; echo rc=$?",
+		"command test -e /usr/bin/vite; echo rc=$?",
+	} {
+		allowEnv.resetEvents()
+		_, out, errOut, _ := allowEnv.runScript(ctx, script, nil)
+		if !strings.Contains(out, "rc=0") || errOut != "" {
+			t.Fatalf("%q = stdout%q stderr=%q, want rc=0 and no denial", script, out, errOut)
+		}
+		if audits := allowEnv.eventsNamed(EventHostExecDenied); len(audits) != 0 {
+			t.Fatalf("%q audits = %d, want 0", script, len(audits))
+		}
+	}
+	// Repeated plain command wrappers each audit once.
+	env.resetEvents()
+	if _, out, _, _ := env.runScript(ctx, "command vite; command vite; echo after=$?", nil); !strings.Contains(out, "after=126") {
+		t.Fatalf("repeated command vite = %q, want after=126", out)
+	}
+	if audits := env.eventsNamed(EventHostExecDenied); len(audits) != 2 {
+		t.Fatalf("two plain command vite audits = %d, want 2", len(audits))
 	}
 	// Resolution forms in nested contexts still refuse with one audit each.
 	for _, script := range []string{
@@ -1797,5 +1857,110 @@ func TestPlainCommandWrapperIsNotResolution(t *testing.T) {
 		if audits := env.eventsNamed(EventHostExecDenied); len(audits) != 1 {
 			t.Fatalf("%q audits = %d, want exactly 1 (stdout=%q stderr=%q)", script, len(audits), out, errOut)
 		}
+	}
+}
+
+// TestResolutionAuditOnlyOnRefusal pins C delta-4 P3-1: the audit is emitted
+// where the stub stat is actually refused, not from argv parsing. Nothing is
+// refused → no audit.
+func TestResolutionAuditOnlyOnRefusal(t *testing.T) {
+	env := newHostExecEnv(t, nil)
+	env.source.put(env.tenant, access.PermissionPolicy{
+		Subject: access.PolicySubject{Kind: execpolicy.SubjectTenant, ID: env.tenant.String()},
+		Default: execpolicy.ModeAllow,
+		Rules:   []execpolicy.Rule{{Mode: execpolicy.ModeDeny, Name: "vite"}},
+	})
+	ctx := context.Background()
+	for _, script := range []string{
+		"command -xv vite; echo rc=$?",
+		"command -v ./vite; echo rc=$?",
+		"command -v /tmp/vite; echo rc=$?",
+		"command -v /workspace/vite; echo rc=$?",
+		"type ./vite; echo rc=$?",
+		"command() { echo fn-command; }; command -v vite; echo rc=$?",
+		"type() { echo fn-type; }; type vite; echo rc=$?",
+	} {
+		env.resetEvents()
+		_, out, errOut, _ := env.runScript(ctx, script, nil)
+		if audits := env.eventsNamed(EventHostExecDenied); len(audits) != 0 {
+			t.Fatalf("%q audited %d denials although nothing was refused (stdout=%q stderr=%q): %+v", script, len(audits), out, errOut, audits)
+		}
+	}
+	// A real refusal still audits once per denied target.
+	for _, tc := range []struct {
+		script string
+		audits int
+	}{
+		{"command -v vite; echo rc=$?", 1},
+		{"type vite; echo rc=$?", 1},
+		{"command -v /usr/bin/vite; echo rc=$?", 1},
+		{"command -v vite vite; echo rc=$?", 2},
+	} {
+		env.resetEvents()
+		env.runScript(ctx, tc.script, nil)
+		if audits := env.eventsNamed(EventHostExecDenied); len(audits) != tc.audits {
+			t.Fatalf("%q audits = %d, want %d", tc.script, len(audits), tc.audits)
+		}
+	}
+}
+
+// TestMultiTargetResolutionAuditsPerDeniedTarget pins the chosen rule for
+// multi-target queries: each denied target is one decision and gets one audit.
+func TestMultiTargetResolutionAuditsPerDeniedTarget(t *testing.T) {
+	env := newHostExecEnv(t, nil)
+	env.source.put(env.tenant, access.PermissionPolicy{
+		Subject: access.PolicySubject{Kind: execpolicy.SubjectTenant, ID: env.tenant.String()},
+		Default: execpolicy.ModeAllow,
+		Rules: []execpolicy.Rule{
+			{Mode: execpolicy.ModeDeny, Name: "vite"},
+			{Mode: execpolicy.ModeDeny, Name: "git"},
+		},
+	})
+	ctx := context.Background()
+	for _, script := range []string{
+		"command -v vite git; echo rc=$?",
+		"type vite git; echo rc=$?",
+		"which vite git; echo rc=$?",
+	} {
+		env.resetEvents()
+		_, out, errOut, _ := env.runScript(ctx, script, nil)
+		if strings.Contains(out, "/vite") || strings.Contains(out, "/git") {
+			t.Fatalf("%q printed a denied path: stdout=%q stderr=%q", script, out, errOut)
+		}
+		denied := env.eventsNamed(EventHostExecDenied)
+		if len(denied) != 2 {
+			t.Fatalf("%q audits = %d, want one per denied target (2): %+v", script, len(denied), denied)
+		}
+		subjects := map[string]bool{}
+		for _, event := range denied {
+			subjects[event.Subject] = true
+		}
+		if !subjects["vite"] || !subjects["git"] {
+			t.Fatalf("%q audit subjects = %v, want vite and git", script, subjects)
+		}
+	}
+}
+
+// TestHashAcceptedLimitation pins the documented choice for C4-P3-1: `hash` is
+// not a resolution-form stub check; a denied host name is recorded as present
+// without printing a path, while execution and command -v remain refused.
+func TestHashAcceptedLimitation(t *testing.T) {
+	env := newHostExecEnv(t, nil)
+	env.source.put(env.tenant, access.PermissionPolicy{
+		Subject: access.PolicySubject{Kind: execpolicy.SubjectTenant, ID: env.tenant.String()},
+		Default: execpolicy.ModeAllow,
+		Rules:   []execpolicy.Rule{{Mode: execpolicy.ModeDeny, Name: "vite"}},
+	})
+	ctx := context.Background()
+	env.resetEvents()
+	_, out, errOut, _ := env.runScript(ctx, "hash vite; echo h=$?; hash nope; echo n=$?", nil)
+	if strings.Contains(out, "/vite") {
+		t.Fatalf("hash printed a path for a denied name: stdout=%q stderr=%q", out, errOut)
+	}
+	if !strings.Contains(out, "h=0") || !strings.Contains(out, "n=1") {
+		t.Fatalf("hash = stdout%q stderr=%q, want h=0 (accepted limitation) and n=1", out, errOut)
+	}
+	if audits := env.eventsNamed(EventHostExecDenied); len(audits) != 0 {
+		t.Fatalf("hash produced %d denial audits, want 0 (nothing refused)", len(audits))
 	}
 }

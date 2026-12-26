@@ -227,7 +227,13 @@ name the build-time view never contained likewise takes effect at the next
 session build. Rules for names already in the view still update for execution
 live. A denied virtual/builtin name (`ls`, `jobs`) keeps shell-name truth in
 `command -v`/`type` (`ls` resolves nonzero as a command, `jobs` as a builtin),
-while execution and `which` refuse it.
+while execution and `which` refuse it. Resolution truthfulness is enforced on
+the PATH stub stat inside the resolution builtin's own call frames; each denied
+target audits once per query (a multi-target query audits each denied target
+once). `hash <denied-name>` is an accepted limitation: it resolves the denied
+host name as present without printing a path (`hash` is not a resolution-form
+builtin in the stub check), while executing that name and `command -v` remain
+refused.
 
 For `create_bot`, `cmd/keel/owner_tool.go:342-375` creates a fresh independent
 Bot account, Profile and Bot; there is no account-level creator chain to
