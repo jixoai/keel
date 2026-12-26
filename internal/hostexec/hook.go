@@ -33,6 +33,7 @@ import (
 	"fmt"
 	"io"
 	iofs "io/fs"
+	"path"
 	"sort"
 	"strings"
 	"sync"
@@ -200,9 +201,6 @@ func (b *Builder) hostCommands(hook *sessionHook, view View) []bashbridge.Comman
 // re-reads the live chain once more and refuses a deny that appeared after the
 // gate, then launches the process through internal/hostcmd.
 func (b *Builder) runHostCommand(ctx context.Context, hook *sessionHook, name string, inv bashbridge.Invocation) error {
-	if b.opts.Runner == nil || !b.supported() {
-		return bashbridge.ExitLine(126, name+": host commands are unsupported on this platform")
-	}
 	principal := hook.principal
 	if identity, ok := bashbridge.SessionIdentityFromContext(ctx); ok {
 		if principal.JobID == "" {
@@ -212,6 +210,13 @@ func (b *Builder) runHostCommand(ctx context.Context, hook *sessionHook, name st
 			principal.CallID = identity.CallID
 		}
 	}
+	if b.opts.Runner == nil || !b.supported() {
+		// The platform refusal is a typed, audited denial: the same code the
+		// hostcmd resolver uses, not a bare text line with no fact behind it.
+		hook.emitDenied(principal, Event{Subject: name, Resolved: name, Kind: "command",
+			ScopeKind: "deployment", Mode: string(execpolicy.ModeDeny), Reason: string(hostcmd.CodeUnsupported)})
+		return bashbridge.ExitLine(126, name+": "+DenialMarker+string(hostcmd.CodeUnsupported))
+	}
 	effective, err := hook.refresh.current(ctx)
 	if err != nil {
 		hook.emitDenied(principal, Event{Subject: name, Resolved: name, Kind: "command", ScopeKind: "deployment",
@@ -220,6 +225,12 @@ func (b *Builder) runHostCommand(ctx context.Context, hook *sessionHook, name st
 	}
 	evaluation := hook.view.evaluateFor(effective, name)
 	scopeKind, scopeID := ScopeOf(effective, evaluation)
+	// A permit left by the bridge gate is valid only for a wrapper that still
+	// sees guardian. Any other live decision clears it, so a later invocation
+	// cannot replay a stale approval (A-P3-4).
+	if evaluation.Mode != execpolicy.ModeGuardian {
+		hook.clearGuardianPermits(name, inv.Args)
+	}
 	if evaluation.Mode == execpolicy.ModeDeny {
 		hook.emitDenied(principal, Event{Subject: name, Resolved: name, Kind: "command", ScopeKind: scopeKind, ScopeID: scopeID,
 			Rule: RuleLabel(evaluation), Mode: string(execpolicy.ModeDeny), Reason: ReasonPolicyDenied})
@@ -377,8 +388,7 @@ type sessionHook struct {
 	onTrace   func(Event)
 	now       func() time.Time
 
-	mu      sync.Mutex
-	audited map[string]bool
+	mu sync.Mutex
 	// allowed is the build-time command view, used to keep resolution builtins
 	// (`command -v`, `type`) truthful for a name the policy denies. The live
 	// evaluation below also catches a deny that appeared after the build.
@@ -614,6 +624,16 @@ func (h *sessionHook) consumeGuardianPermit(name string, argv []string) bool {
 	return false
 }
 
+// clearGuardianPermits drops any unused approval for this invocation. A wrapper
+// that runs under allow (or deny) never needs the gate's guardian permit, and a
+// later policy flip must not consume it.
+func (h *sessionHook) clearGuardianPermits(name string, argv []string) {
+	key := guardianPermitKey(name, argv)
+	h.mu.Lock()
+	delete(h.permits, key)
+	h.mu.Unlock()
+}
+
 func guardianPermitKey(name string, argv []string) string {
 	return name + "\x00" + strings.Join(argv, "\x00")
 }
@@ -633,6 +653,14 @@ func permitArgs(argv []string) []string {
 // effective policy to names the view kept (virtual, injected, guardian-guarded
 // host, alias).
 func (h *sessionHook) AllowCommand(ctx context.Context, name string, argv []string) error {
+	// `which` is a virtual registry command, not a shell builtin: hook its
+	// arguments here so a denied host name (or a denied virtual command) is not
+	// reported as resolvable.
+	if name == "which" {
+		if err := h.refuseDeniedResolutionTargets(ctx, argv); err != nil {
+			return err
+		}
+	}
 	_, err := h.evaluate(ctx, name, "command", name, argv)
 	return err
 }
@@ -669,14 +697,27 @@ func (h *sessionHook) refuseDeniedResolutionTargets(ctx context.Context, argv []
 	}
 	for _, target := range targets {
 		name := strings.TrimSpace(target)
-		if name == "" || strings.ContainsAny(name, "/\\") {
+		if name == "" {
 			continue
 		}
-		if !h.view.IsHostSubject(name) {
+		// A path target resolves through its basename: `command -v /usr/bin/vite`
+		// must not report a denied host name just because the typed token had a
+		// slash. A virtual target (for example a denied `ls`) is checked by its
+		// exact-name rule; it is never reported as a host path when denied.
+		if strings.ContainsAny(name, "/\\") {
+			name = path.Base(strings.ReplaceAll(name, "\\", "/"))
+		}
+		if name == "" || name == "." || name == "/" {
 			continue
 		}
-		if !h.allowed[name] {
-			return denialError(ReasonCommandNotInView)
+		if h.view.IsHostSubject(name) {
+			if !h.allowed[name] {
+				return denialError(ReasonCommandNotInView)
+			}
+			if h.view.evaluateFor(effective, name).Mode == execpolicy.ModeDeny {
+				return denialError(ReasonPolicyDenied)
+			}
+			continue
 		}
 		if h.view.evaluateFor(effective, name).Mode == execpolicy.ModeDeny {
 			return denialError(ReasonPolicyDenied)
@@ -728,17 +769,8 @@ func (h *sessionHook) recordTrace(denial bashbridge.PolicyDenial) {
 	if name == "" {
 		name = strings.TrimPrefix(strings.Trim(strings.TrimSpace(denial.Subject), `"`), "command ")
 	}
-	key := "view\x00" + name
-	h.mu.Lock()
-	if h.audited == nil {
-		h.audited = make(map[string]bool)
-	}
-	if h.audited[key] {
-		h.mu.Unlock()
-		return
-	}
-	h.audited[key] = true
-	h.mu.Unlock()
+	// Every decision is audited: two identical view refusals are two decisions
+	// and produce two events (no name-keyed dedupe).
 	// Enrich the view refusal with the live policy that decided the name: the view
 	// is built from the policy chain, so a denied name has a matching scope/rule.
 	event := Event{

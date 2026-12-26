@@ -2485,6 +2485,24 @@ func cancelSessionHostJobs(ctx context.Context, jobs sessionJobCanceler, tenantI
 	return nil
 }
 
+// sessionArchiveFunc is the product DELETE /v1/sessions/{id} teardown.
+type sessionArchiveFunc func(ctx context.Context, tenantID, sessionID uuid.UUID) (bool, error)
+
+// newProductArchiveSession composes the session-scoped bash-job cancel with the
+// existing run-cancel/archive sequence. The constructor is the production
+// wiring point so the ordering is testable without a full product layer.
+func newProductArchiveSession(jobs sessionJobCanceler, archive sessionArchiveFunc) sessionArchiveFunc {
+	return func(ctx context.Context, tenantID, sessionID uuid.UUID) (bool, error) {
+		// Session-scoped bash jobs are independent of the run cancel in archive:
+		// cancel their process groups before the transient state is released, so
+		// a background host command cannot outlive the archived session.
+		if err := cancelSessionHostJobs(ctx, jobs, tenantID, sessionID); err != nil {
+			return false, err
+		}
+		return archive(ctx, tenantID, sessionID)
+	}
+}
+
 func newProductLayer(ctx context.Context, st *store.Store, hub *httpapi.Hub, kern *kernel.Kernel, admission kernel.Committer, admissionGate *placement.Gate, rt *servicehost.Runtime, hooks *harnessext.HookBus, runControl *harnessext.RunControl, partials *harnessext.PartialHub, taskLog *tasklog.Service, artifacts *layerfs.Store, opts serveOptions, secretBox *store.SecretBox, secretReason string, accessBridge *accesswire.Bridge, sandboxService *sandbox.Service, sandboxHostDevices, sandboxHostCommands bool, mcpApps *mcphost.Registry, mcpAppsSandboxOrigin string, theme json.RawMessage, edge *quota.Edge, maxUpload int64, fetchLimits func() harnessapi.URLFetchLimits, mcpMetrics *mcphost.Metrics, mrtr *mcphost.MRTR, compactSession harnessapi.CompactSessionFunc, checkpointPolicies harnessapi.SessionCheckpointPolicyService, boardSurface *boardintegration.Surface, log *slog.Logger) (*productLayer, error) {
 	sessions := storeSessions{Store: st}
 	decisions := harnessext.NewDecisionBroker(harnessext.DecisionBrokerOptions{
@@ -3001,15 +3019,9 @@ func newProductLayer(ctx context.Context, st *store.Store, hub *httpapi.Hub, ker
 		// producer cannot outlive it; a frame that still lands afterwards is
 		// dropped by the released tombstone, and the hub keeps no entry per
 		// archived session.
-		ArchiveSession: func(ctx context.Context, tenantID, sessionID uuid.UUID) (bool, error) {
-			// Session-scoped bash jobs are independent of the run cancel above:
-			// cancel their process groups before the transient state is released,
-			// so a background host command cannot outlive the archived session.
-			if err := cancelSessionHostJobs(ctx, opts.Bash, tenantID, sessionID); err != nil {
-				return false, err
-			}
+		ArchiveSession: newProductArchiveSession(opts.Bash, func(ctx context.Context, tenantID, sessionID uuid.UUID) (bool, error) {
 			return harnessext.ArchiveSessionState(ctx, log, cancelFn, st.ArchiveSession, partials, tenantID, sessionID)
-		},
+		}),
 		Cancel: cancelFn,
 		// Durable stop routes: the store owns the epoch/target transaction; the
 		// RunControl is the exact local-attempt cancel/wait seam.

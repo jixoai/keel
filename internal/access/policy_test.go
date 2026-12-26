@@ -148,6 +148,24 @@ func TestValidatePermissionPolicyRefusals(t *testing.T) {
 	}
 }
 
+func TestValidatePermissionPolicyRefusesExecutableOnly(t *testing.T) {
+	t.Parallel()
+	tenant := uuid.New()
+	for _, mode := range []execpolicy.RuleMode{execpolicy.ModeAllow, execpolicy.ModeGuardian} {
+		policy := testPolicy(tenant, PolicySubject{Kind: execpolicy.SubjectBot, ID: "bot-1"}, execpolicy.ModeAllow,
+			execpolicy.Rule{Mode: mode, Executable: "/host/node"})
+		_, err := ValidatePermissionPolicy(policy, PolicyValidationOptions{
+			CheckExecutable: func(_ int, path string) (string, error) { return path, nil },
+		})
+		if err == nil {
+			t.Fatalf("mode %s executable-only rule was accepted", mode)
+		}
+		if !errors.Is(err, execpolicy.ErrExecutableNeedsName) {
+			t.Fatalf("mode %s err = %v, want ErrExecutableNeedsName", mode, err)
+		}
+	}
+}
+
 func TestValidatePermissionPolicyNormalizesExecutable(t *testing.T) {
 	t.Parallel()
 	tenant := uuid.New()
@@ -225,8 +243,8 @@ func TestLoadEffectivePoliciesOrderAndAbsence(t *testing.T) {
 	if scope, ok := effective.DecidingScope(effective.Evaluate("vite")); !ok || scope.Kind != execpolicy.SubjectTenant {
 		t.Fatalf("deciding scope = %+v ok=%v", scope, ok)
 	}
-	if _, ok := effective.DecidingScope(effective.Evaluate("git")); ok {
-		t.Fatal("default fallback reported a deciding scope")
+	if scope, ok := effective.DecidingScope(effective.Evaluate("git")); !ok || scope.Kind != execpolicy.SubjectSession {
+		t.Fatalf("scope-default deciding scope = %+v ok=%v, want session", scope, ok)
 	}
 }
 

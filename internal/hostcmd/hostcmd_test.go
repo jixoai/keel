@@ -339,10 +339,30 @@ func TestCommandNamesUnsupportedPlatformEnumeratesRegularFiles(t *testing.T) {
 	if !found {
 		t.Fatalf("unsupported CommandNames = %v, want the regular file without 0o111", names)
 	}
+	// Windows roots hold tool.exe; a session types tool. The stem must be in
+	// the view so it reaches the typed unsupported wrapper.
+	if !containsCommandName(names, "tool") {
+		t.Fatalf("unsupported CommandNames = %v, want the extensionless stem tool", names)
+	}
+	if got := unsupportedExecutableStem("NODE.EXE"); got != "NODE" {
+		t.Fatalf("unsupportedExecutableStem(NODE.EXE) = %q, want NODE", got)
+	}
+	if got := unsupportedExecutableStem("node"); got != "" {
+		t.Fatalf("unsupportedExecutableStem(node) = %q, want empty", got)
+	}
 	withPlatform(t, true)
 	for _, name := range resolver.CommandNames() {
 		if name == "tool.exe" {
 			t.Fatal("supported CommandNames accepted a non-executable file")
 		}
 	}
+}
+
+func containsCommandName(names []string, target string) bool {
+	for _, name := range names {
+		if name == target {
+			return true
+		}
+	}
+	return false
 }

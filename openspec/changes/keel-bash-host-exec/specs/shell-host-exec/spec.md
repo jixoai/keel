@@ -48,6 +48,10 @@ tenant-subject guardian rule MUST be refused.
 - **WHEN** a session runs `n -v`, `git --version` and `node -v`
 - **THEN** `git` and `node` (directly or via `n`) run, and any other host executable is refused
 
+#### Scenario: executable mapping without a name is refused
+- **WHEN** a policy supplies `{mode:"allow", executable:"/host/bin/node"}`
+- **THEN** the write is refused as invalid because an executable maps a named rule, not a standalone selector
+
 #### Scenario: alias is refused on deny and guardian rules
 - **WHEN** a policy supplies `{mode:"deny", name:"node", alias:"n"}` or `{mode:"guardian", name:"node", alias:"n"}`
 - **THEN** the policy write is refused as invalid and nothing is stored
@@ -68,7 +72,7 @@ session build and command start; no copies on child subjects.
 #### Scenario: inherited tightening applies without a stored copy
 - **GIVEN** a tenant policy denying `vite` and a Bot and session with no policy rows
 - **WHEN** the Bot's session runs `vite`
-- **THEN** the call is refused by the tenant rule, and removing the tenant rule allows the next call
+- **THEN** the call is refused by the tenant rule, and after removing the rule a new session build allows the next call (the existing session's command view was narrowed at build)
 
 #### Scenario: session policy narrows its bot chain
 - **GIVEN** an all-open Bot policy and a session policy `{default:"deny", rules:[{mode:"allow", name:"node"}]}`

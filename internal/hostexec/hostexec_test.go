@@ -701,6 +701,15 @@ func TestUnsupportedPlatformAnswersTypedUnsupported(t *testing.T) {
 	if !strings.Contains(stderr.String(), "unsupported") {
 		t.Fatalf("a typed host name did not answer typed unsupported at session level: stderr=%q", stderr.String())
 	}
+	foundUnsupported := false
+	for _, event := range env.eventsNamed(EventHostExecDenied) {
+		if event.Subject == "node" && event.Reason == string(hostcmd.CodeUnsupported) && event.Mode == string(execpolicy.ModeDeny) {
+			foundUnsupported = true
+		}
+	}
+	if !foundUnsupported {
+		t.Fatalf("typed unsupported produced no audited denial: %+v", env.eventsNamed(EventHostExecDenied))
+	}
 	// The virtual shell stays available: a virtual command runs.
 	_, stdout2, stderr2, _ := env.runScript(ctx, "ls", nil)
 	if strings.Contains(stdout2, "HOST-LS") || strings.Contains(stderr2, "command not found") {
@@ -1077,7 +1086,7 @@ func TestGuardianTimeoutClamp(t *testing.T) {
 	}
 }
 
-func TestRecordTraceDedupesStructuralDenials(t *testing.T) {
+func TestRecordTraceAuditsEachStructuralDenial(t *testing.T) {
 	env := newHostExecEnv(t, nil)
 	env.source.put(env.tenant, access.PermissionPolicy{
 		Subject: access.PolicySubject{Kind: execpolicy.SubjectTenant, ID: env.tenant.String()},
@@ -1093,8 +1102,8 @@ func TestRecordTraceDedupesStructuralDenials(t *testing.T) {
 	denial := bashbridge.PolicyDenial{Command: "vite", Reason: bashbridge.ReasonCommandNotInView}
 	hook.recordTrace(denial)
 	hook.recordTrace(denial)
-	if got := len(env.eventsNamed(EventHostExecDenied)) - before; got != 1 {
-		t.Fatalf("duplicate structural denial audited %d times, want 1", got)
+	if got := len(env.eventsNamed(EventHostExecDenied)) - before; got != 2 {
+		t.Fatalf("two structural denials audited %d times, want 2", got)
 	}
 }
 
@@ -1233,5 +1242,200 @@ func TestPolicyWideningTakesEffectAtNextSessionBuild(t *testing.T) {
 	_, freshOut, freshErr, _ := env.runScript(ctx, "vite", nil)
 	if !strings.Contains(freshOut, "vite-ok") {
 		t.Fatalf("widened policy did not apply at the next session build: stdout=%q stderr=%q", freshOut, freshErr)
+	}
+}
+
+// scriptedPolicySource returns a different tenant policy per read (the session
+// build, then each gate/wrapper evaluation).
+type scriptedPolicySource struct {
+	base     *fakeSource
+	policies []access.PermissionPolicy
+	mu       sync.Mutex
+	reads    int
+}
+
+func (s *scriptedPolicySource) GetPermissionPolicy(ctx context.Context, tenantID uuid.UUID, kind string, subject access.PolicySubject) (access.PermissionPolicy, bool, error) {
+	policy, found, err := s.base.GetPermissionPolicy(ctx, tenantID, kind, subject)
+	if err != nil || !found || subject.Kind != execpolicy.SubjectTenant {
+		return policy, found, err
+	}
+	s.mu.Lock()
+	index := s.reads
+	s.reads++
+	s.mu.Unlock()
+	if index >= len(s.policies) {
+		index = len(s.policies) - 1
+	}
+	return s.policies[index], true, nil
+}
+
+// TestGuardianPermitCannotReplayAfterWrapperAllow pins A-P3-4: a gate guardian
+// approval whose wrapper read allow is not kept for a later invocation. Run 1
+// gate=guardian/wrapper=allow runs; run 2 gate=allow/wrapper=guardian must fail
+// closed with only the one guardian request.
+func TestGuardianPermitCannotReplayAfterWrapperAllow(t *testing.T) {
+	env := newHostExecEnv(t, nil)
+	tenantPolicy := access.PermissionPolicy{
+		TenantID: env.tenant, Kind: access.PolicyKindShellHostExec,
+		Subject: access.PolicySubject{Kind: execpolicy.SubjectTenant, ID: env.tenant.String()},
+		Default: execpolicy.ModeAllow,
+	}
+	guardianPolicy := tenantPolicy
+	guardianPolicy.Rules = []execpolicy.Rule{{Mode: execpolicy.ModeGuardian, Name: "node"}}
+	env.source.put(env.tenant, tenantPolicy)
+	scripted := &scriptedPolicySource{
+		base:     env.source,
+		policies: []access.PermissionPolicy{tenantPolicy, guardianPolicy, tenantPolicy, tenantPolicy, guardianPolicy},
+	}
+	env.builder = NewBuilder(SessionBuilderOptions{
+		Source:     scripted,
+		Principals: staticPrincipals{principal: SessionPrincipal{TenantID: env.tenant, SessionID: env.session, BotID: env.bot, AccountID: env.account}, found: true},
+		Resolver:   env.resolver,
+		Runner:     env.runner,
+		Guardian:   env.guardian,
+		Audit:      func(ev Event) { *env.events = append(*env.events, ev) },
+	})
+	env.guardian.answer = func(request GuardianRequest) (GuardianDecision, error) {
+		return GuardianDecision{Allowed: true, RequestID: request.ID}, nil
+	}
+	ctx := context.Background()
+	options := env.sessionOptions()
+	session, err := env.bridge.NewSessionWithOptions(ctx, options)
+	if err != nil {
+		t.Fatalf("session: %v", err)
+	}
+	defer session.Close()
+	var first, firstErr bytes.Buffer
+	if _, err := session.Run(ctx, bashbridge.RunSpec{Command: "node --version", Stdout: &first, Stderr: &firstErr}); err != nil {
+		t.Fatalf("first run: %v", err)
+	}
+	if !strings.Contains(first.String(), "node-version-1") {
+		t.Fatalf("first run did not execute after the guardian allow: stdout=%q stderr=%q", first.String(), firstErr.String())
+	}
+	if env.guardian.count() != 1 {
+		t.Fatalf("guardian requests after first run = %d, want 1", env.guardian.count())
+	}
+	var second, secondErr bytes.Buffer
+	if _, err := session.Run(ctx, bashbridge.RunSpec{Command: "node --version", Stdout: &second, Stderr: &secondErr}); err != nil {
+		t.Fatalf("second run: %v", err)
+	}
+	if strings.Contains(second.String(), "node-version-1") {
+		t.Fatalf("stale guardian permit allowed a second execution: stdout=%q stderr=%q", second.String(), secondErr.String())
+	}
+	if !strings.Contains(secondErr.String(), ReasonGuardianDenied) {
+		t.Fatalf("second run refusal = %q, want guardian_denied", secondErr.String())
+	}
+	if env.guardian.count() != 1 {
+		t.Fatalf("guardian requests after second run = %d, want still 1 (no stale replay)", env.guardian.count())
+	}
+}
+
+// TestResolutionCoversWhichSlashAndDeniedVirtual pins A-P2-3: `which` is a
+// virtual command whose arguments must be gated, a slash path is checked by its
+// basename, and a denied virtual command is not reported as a host path.
+func TestResolutionCoversWhichSlashAndDeniedVirtual(t *testing.T) {
+	env := newHostExecEnv(t, nil)
+	env.source.put(env.tenant, access.PermissionPolicy{
+		Subject: access.PolicySubject{Kind: execpolicy.SubjectTenant, ID: env.tenant.String()},
+		Default: execpolicy.ModeAllow,
+		Rules:   []execpolicy.Rule{{Mode: execpolicy.ModeDeny, Name: "vite"}},
+	})
+	ctx := context.Background()
+	for _, script := range []string{
+		"which vite; echo wv=$?",
+		"which -a vite; echo wa=$?",
+		"command -v /usr/bin/vite; echo cv=$?",
+		"type /usr/bin/vite; echo tv=$?",
+	} {
+		_, out, errOut, _ := env.runScript(ctx, script, nil)
+		if strings.Contains(out, "/vite") {
+			t.Fatalf("%q resolved a denied host path: stdout=%q stderr=%q", script, out, errOut)
+		}
+		for _, line := range strings.Split(out, "\n") {
+			if (strings.HasPrefix(line, "wv=") || strings.HasPrefix(line, "wa=") || strings.HasPrefix(line, "cv=") || strings.HasPrefix(line, "tv=")) && strings.HasSuffix(line, "=0") {
+				t.Fatalf("%q reported a denied host name as resolvable: %q", script, line)
+			}
+		}
+	}
+	// A denied virtual command must not resolve to its PATH stub.
+	virtualEnv := newHostExecEnv(t, nil)
+	virtualEnv.source.put(virtualEnv.tenant, access.PermissionPolicy{
+		Subject: access.PolicySubject{Kind: execpolicy.SubjectTenant, ID: virtualEnv.tenant.String()},
+		Default: execpolicy.ModeAllow,
+		Rules:   []execpolicy.Rule{{Mode: execpolicy.ModeDeny, Name: "ls"}, {Mode: execpolicy.ModeDeny, Name: "jobs"}},
+	})
+	for _, script := range []string{
+		"command -v ls; echo cl=$?",
+		"type ls; echo tl=$?",
+		"which ls; echo wl=$?",
+		"command -v jobs; echo cj=$?",
+		"type jobs; echo tj=$?",
+		"which jobs; echo wj=$?",
+	} {
+		_, out, errOut, _ := virtualEnv.runScript(ctx, script, nil)
+		if strings.Contains(out, "/usr/bin/ls") || strings.Contains(out, "/bin/ls") ||
+			strings.Contains(out, "/usr/bin/jobs") || strings.Contains(out, "/bin/jobs") {
+			t.Fatalf("%q reported a denied virtual command as a host path: stdout=%q stderr=%q", script, out, errOut)
+		}
+		for _, line := range strings.Split(out, "\n") {
+			if (strings.HasPrefix(line, "cl=") || strings.HasPrefix(line, "tl=") || strings.HasPrefix(line, "wl=") ||
+				strings.HasPrefix(line, "cj=") || strings.HasPrefix(line, "tj=") || strings.HasPrefix(line, "wj=")) && strings.HasSuffix(line, "=0") {
+				t.Fatalf("%q reported a denied virtual command as resolvable: %q", script, line)
+			}
+		}
+	}
+}
+
+// TestWindowsExtensionlessNameAnswersTypedUnsupported runs on the actual
+// unsupported platform (GOOS=windows/js) rather than a forced seam: a root
+// containing node.exe must make the typed name `node` reach the wrapper's
+// typed unsupported denial. It skips where host execution is supported.
+func TestWindowsExtensionlessNameAnswersTypedUnsupported(t *testing.T) {
+	if hostcmd.Supported() {
+		t.Skip("host execution is supported on this platform; Windows/js contract only")
+	}
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "node.exe"), []byte("not-a-real-binary"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	resolver := hostcmd.NewResolver([]string{root}, nil)
+	var events []Event
+	runner := hostcmd.NewRunner(hostcmd.RunnerOptions{
+		Resolver: resolver, ScratchRoot: t.TempDir(),
+		Audit: func(ev hostcmd.AuditEvent) {
+			events = append(events, Event{Event: ev.Event, Subject: ev.Command, Reason: ev.Error})
+		},
+	})
+	builder := NewBuilder(SessionBuilderOptions{
+		Resolver: resolver, Runner: runner,
+		Supported: func() bool { return false },
+		Audit:     func(ev Event) { events = append(events, ev) },
+	})
+	tenant, sessionID := uuid.New(), uuid.New()
+	options, err := builder.SessionOptions(context.Background(), tenant, sessionID)
+	if err != nil {
+		t.Fatalf("session options: %v", err)
+	}
+	bridge := bashbridge.New(bashbridge.Config{Commands: bashbridge.NewJobCommands(nil)})
+	session, err := bridge.NewSessionWithOptions(context.Background(), options)
+	if err != nil {
+		t.Fatalf("new session: %v", err)
+	}
+	defer session.Close()
+	var stdout, stderr bytes.Buffer
+	if _, err := session.Run(context.Background(), bashbridge.RunSpec{Command: "node --version", Stdout: &stdout, Stderr: &stderr}); err != nil {
+		t.Fatalf("run: %v", err)
+	}
+	if !strings.Contains(stderr.String(), "unsupported") {
+		t.Fatalf("extensionless node did not answer typed unsupported: stdout=%q stderr=%q", stdout.String(), stderr.String())
+	}
+	found := false
+	for _, event := range events {
+		if event.Event == EventHostExecDenied && event.Subject == "node" && event.Reason == string(hostcmd.CodeUnsupported) {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("typed unsupported produced no audited denial: %+v", events)
 	}
 }

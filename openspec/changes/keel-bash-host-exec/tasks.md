@@ -303,7 +303,7 @@
       `TestGuardianTimeoutDeniesAndLateAnswerIsStale`,
       `TestGuardianUnavailableWhenSessionLessOrUnbound`,
       `TestGuardianAccountAndSessionAuthority`, `TestGuardianAuthorityResolutionStore`,
-      `TestGuardianKindIsApprovalProvenance`, `TestHostExecGuardianAnswerGateKindDispatch`),
+      `TestGuardianKindIsApprovalProvenance`, `TestHostExecGuardianAnswerGateDispatch`),
       `internal/harnessapi/guardian_decisions_test.go` (`TestBashHostExecGuardianAnswerDispatchesByKind`),
       `internal/harnessext/shell_test.go` (decide action tests),
       `internal/toolsurface` + `internal/botteam` catalog parity tests,
@@ -365,7 +365,15 @@
       `TestHostExecWriteIsVisibleAndCapturedOverLayerfs`,
       `TestRealNodeAndGitAcceptance`, `TestGuardianDeadlineControlRequiresGuardianAuthority`,
       `TestCancelSessionHostJobsCallsManagerAndFailsClosed`,
-      `TestCancelSessionKillsBackgroundHostJobPromptly`.
+      `TestCancelSessionKillsBackgroundHostJobPromptly`,
+      `TestProductArchiveSessionCancelsBeforeArchive`,
+      `TestGuardianPermitCannotReplayAfterWrapperAllow`,
+      `TestResolutionCoversWhichSlashAndDeniedVirtual`,
+      `TestWindowsExtensionlessNameAnswersTypedUnsupported`,
+      `TestRecordTraceAuditsEachStructuralDenial`,
+      `TestValidateRefusals/executable-only_allow_rule_is_refused`,
+      `TestValidateRefusals/executable-only_guardian_rule_is_refused`,
+      `TestValidatePermissionPolicyRefusesExecutableOnly`.
 
 ## 3. Slice S3 — policy configuration surface (HTTP/CLI/OwnerBot)
 
@@ -430,7 +438,15 @@
       `TestHostExecWriteIsVisibleAndCapturedOverLayerfs`,
       `TestRealNodeAndGitAcceptance`, `TestGuardianDeadlineControlRequiresGuardianAuthority`,
       `TestCancelSessionHostJobsCallsManagerAndFailsClosed`,
-      `TestCancelSessionKillsBackgroundHostJobPromptly`.
+      `TestCancelSessionKillsBackgroundHostJobPromptly`,
+      `TestProductArchiveSessionCancelsBeforeArchive`,
+      `TestGuardianPermitCannotReplayAfterWrapperAllow`,
+      `TestResolutionCoversWhichSlashAndDeniedVirtual`,
+      `TestWindowsExtensionlessNameAnswersTypedUnsupported`,
+      `TestRecordTraceAuditsEachStructuralDenial`,
+      `TestValidateRefusals/executable-only_allow_rule_is_refused`,
+      `TestValidateRefusals/executable-only_guardian_rule_is_refused`,
+      `TestValidatePermissionPolicyRefusesExecutableOnly`.
 
 ## 4. Slice S4 — settings UI, docs, evidence and review
 

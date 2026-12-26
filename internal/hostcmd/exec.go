@@ -549,6 +549,19 @@ func (r *Runner) emitAudit(attribution AuditContext, executable string, result E
 	}
 }
 
+// unsupportedExecutableStem maps a Windows executable file name to the
+// extensionless command name a session types (PATHEXT stems). Other platforms
+// have no such mapping.
+func unsupportedExecutableStem(name string) string {
+	ext := filepath.Ext(name)
+	switch strings.ToUpper(ext) {
+	case ".EXE", ".COM", ".BAT", ".CMD":
+		return strings.TrimSuffix(name, ext)
+	default:
+		return ""
+	}
+}
+
 // CommandNames scans the deployment host executable roots and returns every
 // resolvable executable basename (sorted, deduplicated). An entry that fails
 // candidate checks or containment is skipped: it is not part of the host view.
@@ -580,8 +593,17 @@ func (r Resolver) CommandNames() []string {
 				if infoErr != nil || !info.Mode().IsRegular() {
 					continue
 				}
-				seen[name] = true
-				names = append(names, name)
+				if !seen[name] {
+					seen[name] = true
+					names = append(names, name)
+				}
+				// Windows roots hold `node.exe`; a session types `node`. Register
+				// the extensionless stem too so it reaches the typed unsupported
+				// wrapper instead of command-not-found.
+				if stem := unsupportedExecutableStem(name); stem != "" && !seen[stem] {
+					seen[stem] = true
+					names = append(names, stem)
+				}
 				continue
 			}
 			resolved, found, err := r.ResolveCommandCandidate(name)

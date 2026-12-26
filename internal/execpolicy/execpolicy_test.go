@@ -178,6 +178,19 @@ func TestValidateRefusals(t *testing.T) {
 			opts:   ValidateOptions{AllowExecutable: true, RequireToken: true, CheckExecutable: func(int, string) (string, error) { return "", nil }},
 			code:   DenyExecutable,
 		},
+		{
+			name:   "executable-only allow rule is refused",
+			policy: Policy{Default: ModeDeny, Rules: []Rule{{Mode: ModeAllow, Executable: "/bin/node"}}},
+			opts:   ValidateOptions{AllowExecutable: true, RequireToken: true, CheckExecutable: func(int, string) (string, error) { return "", nil }},
+			code:   ExecutableNeedsName,
+			substr: "exact command name",
+		},
+		{
+			name:   "executable-only guardian rule is refused",
+			policy: Policy{Default: ModeAllow, Rules: []Rule{{Mode: ModeGuardian, Executable: "/bin/node"}}},
+			opts:   ValidateOptions{AllowExecutable: true, RequireToken: true, CheckExecutable: func(int, string) (string, error) { return "", nil }},
+			code:   ExecutableNeedsName,
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

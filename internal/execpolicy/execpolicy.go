@@ -39,9 +39,10 @@ func ValidSubjectKind(kind string) bool {
 	return false
 }
 
-// Rule is one command rule. A rule selects commands by exact Name, bounded
-// shell-glob Pattern over the basename, or an explicit host Executable path
-// (which may be combined with a Name). Alias is allowed on allow rules only:
+// Rule is one command rule. A rule selects commands by exact Name or bounded
+// shell-glob Pattern over the basename; Executable maps the named rule to an
+// explicit host path (an executable-only rule is refused at validation).
+// Alias is allowed on allow rules only:
 // a deny or guardian alias would create a second name the interception could
 // miss.
 type Rule struct {

@@ -24,7 +24,7 @@ func TestHostExecWriteIsVisibleAndCapturedOverLayerfs(t *testing.T) {
 	h := newSeamHarness(t)
 	root := t.TempDir()
 	script := filepath.Join(root, "writer")
-	if err := os.WriteFile(script, []byte("#!/bin/sh\nprintf 'from-host\\n' > out.txt\n"), 0o755); err != nil {
+	if err := os.WriteFile(script, []byte("#!/bin/sh\n/bin/mkdir -p deep/a/b\nprintf 'from-host\\n' > out.txt\nprintf 'nested\\n' > deep/a/b/nested.txt\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	resolver := hostcmd.NewResolver([]string{root}, nil)
@@ -67,6 +67,13 @@ func TestHostExecWriteIsVisibleAndCapturedOverLayerfs(t *testing.T) {
 	if read.Content != "from-host\n" {
 		t.Fatalf("host-written content = %q", read.Content)
 	}
+	nested, err := h.service.Read(h.fileCtx("call-host-read-nested"), mustArgs(t, map[string]any{"path": "deep/a/b/nested.txt"}))
+	if err != nil {
+		t.Fatalf("read nested host-written workspace file: %v", err)
+	}
+	if nested.Content != "nested\n" {
+		t.Fatalf("nested host-written content = %q", nested.Content)
+	}
 	captures := h.captures(t, kernel.KindFSCapture)
 	if len(captures) != 1 {
 		t.Fatalf("fs.capture events = %d, want exactly 1", len(captures))
@@ -77,7 +84,7 @@ func TestHostExecWriteIsVisibleAndCapturedOverLayerfs(t *testing.T) {
 	if err := json.Unmarshal(captures[0].Payload, &payload); err != nil {
 		t.Fatal(err)
 	}
-	if payload.Count != 1 {
-		t.Fatalf("capture count = %d, want the one host-written file", payload.Count)
+	if payload.Count != 2 {
+		t.Fatalf("capture count = %d, want the two host-written files", payload.Count)
 	}
 }

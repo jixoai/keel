@@ -163,7 +163,7 @@ PermissionPolicy {
                   name?: "node",            // exact command name (token grammar)
                   pattern?: "vite*",        // bounded glob on basename (no '/', max 64 chars)
                   alias?: "g",              // allowed on allow rules only; deny/guardian alias refused (definition.go:948-952)
-                  executable?: absolute host path // optional explicit mapping, outside session default
+                  executable?: absolute host path // mapping for a named rule (name required)
                 }
   revision, createdBy, updatedBy, updatedReason, createdAt, updatedAt
 }
@@ -184,8 +184,10 @@ Rules constraints:
 
 - `default` must be `allow` or `deny`.
 - `mode` must be `allow`, `deny` or `guardian`.
-- at least one of `name`, `pattern`, `executable` is present; `name`/`pattern`
-  are validated by `^[a-z][a-z0-9._-]{0,63}$`/bounded glob; `alias` is allowed
+- at least one of `name` or `pattern` is present; `name`/`pattern`
+  are validated by `^[a-z][a-z0-9._-]{0,63}$`/bounded glob; `executable` is a
+  mapping and requires an exact `name` (an executable-only rule is refused, so
+  it can never silently fall through to the policy default); `alias` is allowed
   only on `allow` (never on `deny` or `guardian`, matching
   `internal/sandbox/definition.go:948-952` and the pinned test
   `internal/sandbox/definition_test.go:43-55`; a guardian alias would be a
