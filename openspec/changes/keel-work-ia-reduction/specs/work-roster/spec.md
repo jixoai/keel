@@ -60,7 +60,7 @@
 
 ### Requirement: Roster ordering is stable
 
-一级排序 MUST 是确定性静态顺序，MUST NOT 依赖选中、展开或任何活跃度时间戳（Owner 2026-12-26；本规则取代旧「选中员工固定在首位 + 按 `max(最近会话 updated_at, bot.createdAt)` 倒序」的规则）：无团队段在最前，其后团队按名称（`localeCompare`，同名校 `teamBotId`）；同一段内 Bot 按名称（`localeCompare`，同名以 Bot ID 稳定）；二级会话仍按 `updated_at` 倒序。点击/展开 Bot、打开会话、Bot 回复都 MUST NOT 改变一级顺序。`last_user_message_at` MUST NOT 作为一级排序键。选中与展开是视图状态，MUST NOT 写入服务端。
+一级排序 MUST 是确定性静态顺序，MUST NOT 依赖选中、展开或任何活跃度时间戳（Owner 2026-12-26；本规则取代旧「选中员工固定在首位 + 按 `max(最近会话 updated_at, bot.createdAt)` 倒序」的规则）：无团队段在最前，其后团队按名称（`localeCompare`，同名以 `teamBotId`）；同一段内 Bot 按名称（`localeCompare`，同名以 Bot ID 稳定）；二级会话仍按 `updated_at` 倒序。点击/展开 Bot、打开会话、Bot 回复都 MUST NOT 改变一级顺序。`last_user_message_at` MUST NOT 作为一级排序键。选中与展开是视图状态，MUST NOT 写入服务端。
 
 #### Scenario: opening a Bot does not move it
 
