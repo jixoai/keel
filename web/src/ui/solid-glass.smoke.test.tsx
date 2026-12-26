@@ -30,7 +30,7 @@ test("TUI: vendored Solid Glass renders through the barrel and loads the stock t
   expect([STOCK_BRAND.dark, `${STOCK_BRAND.dark}ff`].some((hex) => brand === `brand=${hex}`)).toBe(true);
   // Solid Glass's own radii (14 card / 11 control).
   expect(texts.find((text) => text.startsWith("radii="))).toBe("radii=14/11");
-  // `sg-v2.9.9` publishes the three layout entries, the generic kit, the
+  // `sg-v2.9.10` publishes the three layout entries, the generic kit, the
   // Batch 1 families (date/time, color, emoji, data collections, toolbar,
   // drawer/scrollbar) and the Batch 2 families (editors; split/dock/nav/title
   // bar; menu): the barrel must forward them; the smoke checks one
@@ -50,7 +50,7 @@ test("TUI: vendored Solid Glass renders through the barrel and loads the stock t
   expect(texts).toContain("scrollbar=function");
   expect(texts).toContain("accordionTrigger=function");
   expect(texts).toContain("accordionPanel=function");
-  expect(texts).toContain("sgVersion=2.9.9");
+  expect(texts).toContain("sgVersion=2.9.10");
   // sg-v2.1.0 additive surface (HUD primitives, HUD material, frameless
   // Windows caption helpers): absent on sg-v1.11.1, so these fail there.
   // sg-v2.1.0 GlassSwitch accessibilityLabel prop: names a bare/visible row by
@@ -104,20 +104,20 @@ test("TUI: the Solid Glass barrel forwards the upstream public export surface", 
   // Assert one representative per group (not an exhaustive name list) so a
   // dropped public re-export fails without tying the test to every upstream
   // symbol.
-  expect(solidGlass.SG_VERSION).toBe("2.9.9");
+  expect(solidGlass.SG_VERSION).toBe("2.9.10");
   expect(solidGlass.SG_RELEASE).toBe(`sg-v${solidGlass.SG_VERSION}`);
   expect(typeof solidGlass.SG_RELEASES_URL).toBe("string");
   expect(typeof solidGlass.Bubble).toBe("function");
   expect(typeof solidGlass.Aurora).toBe("function");
   // Batch 1 families the S3 batches will consume (sg-v1.8.0, pinned here as
-  // sg-v2.9.9): keep one representative per family so a dropped re-export
+  // sg-v2.9.10): keep one representative per family so a dropped re-export
   // fails without freezing every symbol.
   expect(typeof solidGlass.Toolbar).toBe("function");
   expect(typeof solidGlass.DataTable).toBe("function");
   expect(typeof solidGlass.Drawer).toBe("function");
   expect(typeof solidGlass.Scrollbar).toBe("function");
   expect(typeof solidGlass.Calendar).toBe("function");
-  // Batch 2 families (sg-v1.10.0, included in sg-v2.9.9): editors,
+  // Batch 2 families (sg-v1.10.0, included in sg-v2.9.10): editors,
   // layout/navigation wrappers,
   // Accordion parts and Menu.
   expect(typeof solidGlass.Editor).toBe("function");
@@ -134,7 +134,7 @@ test("TUI: the Solid Glass barrel forwards the upstream public export surface", 
   expect(typeof solidGlass.AccordionItem).toBe("function");
   expect(typeof solidGlass.AccordionTrigger).toBe("function");
   expect(typeof solidGlass.AccordionPanel).toBe("function");
-  // sg-v1.11.0 additive exports from page-transition (barrel), kept in sg-v2.9.9: the outgoing
+  // sg-v1.11.0 additive exports from page-transition (barrel), kept in sg-v2.9.10: the outgoing
   // clone scroll anchor helper and the reduced-motion settle rule. Absent on
   // sg-v1.10.1, so these fail on the previous pin.
   expect(typeof solidGlass.cloneTop).toBe("function");
@@ -293,8 +293,40 @@ test("TUI: the Solid Glass barrel forwards the upstream public export surface", 
   // change `2026-12-26-test-sg-intent-paths`; upstream counts 688 tests / 75
   // files · contract gate 539 self-checks unchanged · contrast gate 85
   // unchanged. This release does NOT contain the #167 Sheet/drawer fix (a
-  // later upstream fix release will follow). The additive surface above is
-  // unchanged at the current pin.
+  // later upstream fix release will follow). sg-v2.9.10 is the fix patch that
+  // lands the two Owner-reported fixes: Sheet now renders on the `nsh/base`
+  // Dialog layer (the native modal layer) instead of an in-tree popup Sheet,
+  // clearing the desktop title-bar band on every top-edge panel (fullscreen,
+  // top, left, right) via the new `sheetWindowInset` export — `SheetProps` is
+  // unchanged (Drawer inherits); BubbleReactions becomes an in-flow flat glass
+  // pill row (no absolute overlay; BubbleContent alignment defaults from
+  // Bubble via BubbleAlignContext). Public surface: `src/sg/window.ts` +29
+  // adds the new named export `sheetWindowInset`, re-exported through the
+  // existing `export * from "./window"` in `src/sg/index.ts` (`index.ts` diff
+  // empty; barrel module already exported; one new named export); `SG_VERSION`
+  // "2.9.9" -> "2.9.10". Upstream delta 8 commits / 39 files +1519/−181;
+  // new tests `src/sg/kit/sheet-native.test.tsx` (11) + `sheet-native.fixture.tsx`,
+  // `window.test.ts` +1; contract gate 586 self-checks (rule (t) Sheet 42
+  // probes + 28 self-test negatives → 567; rule (u) BubbleReactions → 586),
+  // ai-parity 114; counts 701 tests / 76 files · 138 Preview entries / 278
+  // components / 38 modules · nsh runtime 0.11.0 unchanged; theme/ and
+  // `scripts/lint-solid-glass.mjs` diffs empty. Keel has no call-site change
+  // (`<Sheet>` API unchanged; no `sheetWindowInset` call site in web/src;
+  // `BubbleReactions` not used by Keel; `BubbleContent` call site in
+  // `screens/messages.tsx` passes explicit `align="end"` so unchanged). The
+  // additive surface above is unchanged at the current pin.
+  // New named export on the barrel: `sheetWindowInset` (window.ts, re-exported
+  // by `export * from "./window"` in index.ts). Absent on sg-v2.9.9, so this
+  // fails on the previous pin. Behaviour: 0 for non-top-edge (bottom) panels,
+  // the desktop band (windowBarHeight(true, titleBarHeight, 0), min 44) + safe
+  // top for top-edge panels on desktops, 0 band + safe top off the desktops.
+  expect(typeof solidGlass.sheetWindowInset).toBe("function");
+  expect(solidGlass.sheetWindowInset({ desktop: true, titleBarHeight: 44, safeTop: 0, topEdge: true })).toEqual({ top: 44 });
+  expect(solidGlass.sheetWindowInset({ desktop: true, titleBarHeight: 52, safeTop: 0, topEdge: true })).toEqual({ top: 52 });
+  expect(solidGlass.sheetWindowInset({ desktop: true, titleBarHeight: 0, safeTop: 0, topEdge: true })).toEqual({ top: 44 });
+  expect(solidGlass.sheetWindowInset({ desktop: true, titleBarHeight: 44, safeTop: 0, topEdge: false })).toEqual({ top: 0 });
+  expect(solidGlass.sheetWindowInset({ desktop: false, titleBarHeight: 0, safeTop: 47, topEdge: true })).toEqual({ top: 47 });
+  expect(solidGlass.sheetWindowInset({ desktop: false, titleBarHeight: 0, safeTop: 0, topEdge: true })).toEqual({ top: 0 });
   expect(typeof solidGlass.PreviewPanel).toBe("function");
   expect(typeof solidGlass.DEFAULT_PREVIEW_PANEL_LABELS).toBe("object");
   expect(Array.isArray(solidGlass.PREVIEW_STATES)).toBe(true);

@@ -3,21 +3,29 @@
 Applies to every migrated kit component and its tests/harnesses. The B0
 snapshot below was verified against the then-pinned `sg-v1.8.1` (`312ad02`)
 its `src/sg/**` and its TUI a11y tree (no paint added). The current pin is
-**`sg-v2.9.9`** (`b12d4e02…`, annotated tag `5fd1eec9…`, 1 tag on `sg-v2.9.8`:
-NativeShell Windows-strip and phone-bottom-bar intent tests — test/docs-only
-patch: no production code, no public API, no new barrel export, no
-theme/motion/runtime change; `SG_VERSION` `"2.9.8"` → `"2.9.9"` is the only
-runtime-visible export change; 3 new live headless `onItemIntent` tests in
-`src/sg/intent.test.tsx` (+109/−4; fixture +15/−2 with an
-`NSH_SG_INTENT_MOBILE=1` `forceMobile` switch): NativeShell Windows nav strip
-hover + Tab focus + press (first Tab stop is the appearance toggle), phone
-bottom bar hover + Tab focus + press with the phone layout forced via
-`forceMobile` on a desktop engine, and phone-idiom press-only navigation;
-mutation-checked; catalog 138
-Preview entries / 278 components / 38 modules; 688 tests / 75 files; contract
-gate 539 self-checks unchanged; contrast gate 85 unchanged; no breaking
+**`sg-v2.9.10`** (`f4893915…`, annotated tag `5964a959…`, 1 tag on `sg-v2.9.9`:
+BubbleReactions in-flow pill row + Sheet on the native Dialog layer — fix
+patch for #167/#657: no breaking change, `SheetProps` unchanged; new named
+export `sheetWindowInset` in `src/sg/window.ts` (+29, re-exported through the
+existing `export * from "./window"` in `src/sg/index.ts`; barrel module
+already exported, one new named export), `SG_VERSION` `"2.9.9"` →
+`"2.9.10"`; Sheet renders on `nsh/base` Dialog (`BaseDialog`) with a desktop
+title-bar band inset for every top-edge panel (fullscreen/top/left/right;
+bottom none); BubbleReactions is an in-flow flat glass pill row (no absolute
+overlay) and `BubbleContent` alignment defaults from `Bubble`
+(`BubbleAlignContext`); delta 8 commits / 39 files +1519/−181; new tests
+`src/sg/kit/sheet-native.test.tsx` (11) + fixture, `window.test.ts` +1;
+catalog 138 Preview entries / 278 components / 38 modules; 701 tests / 76
+files; contract gate 586 self-checks (rule (t) Sheet 42 probes + 28
+self-test negatives → 567; rule (u) BubbleReactions → 586); ai-parity 114;
+contrast gate 85 unchanged; theme/ and `scripts/lint-solid-glass.mjs` diffs
+empty; no breaking
 change, no public API prop removal, theme sha unchanged, lint script
-unchanged, runtime nsh 0.11.0 unchanged; does NOT contain the #167 Sheet/drawer
+unchanged, runtime nsh 0.11.0 unchanged; prior pin `sg-v2.9.9`
+(`b12d4e02…`, 1 tag on `sg-v2.9.8`: NativeShell Windows-strip and
+phone-bottom-bar intent tests — test/docs-only patch; 688 tests / 75 files;
+contract gate 539; did not contain the #167 Sheet/drawer fix — landed in
+`sg-v2.9.10`)
 fix — a later upstream fix release will follow); prior pin
 `sg-v2.9.8` (`05583e6f…`, annotated tag `aef0aa87…`, 1 tag on `sg-v2.9.7`:
 lazy page/specimen loading, preload-on-intent and Solid Glass boot spinner —
@@ -130,7 +138,7 @@ Keel in the bump (their selector contracts belong to the migration PR).
 6. **TUI + web parity:** a batch updates its TUI/web tests to the sg contract
    in the same PR; gallery/preview entries use sg's API.
 
-## 2. sg-v1.8.1 selector surface observed by B0 (snapshot; current pin is sg-v2.9.9; Segmented's row changed at sg-v2.9.4)
+## 2. sg-v1.8.1 selector surface observed by B0 (snapshot; current pin is sg-v2.9.10; Segmented's row changed at sg-v2.9.4)
 
 | Component | testID on sg? | role / accessible name | state exposed | Recommended test selector |
 |---|---|---|---|---|

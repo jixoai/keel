@@ -4,8 +4,31 @@ Refs: #528, #485, #519. Planning only; no product code, no sg pin change, no
 issue edit, no upstream issue/PR.
 
 > **Current status (2026-12-26; B0/B1/B2/B3/B4 landed, and the separate
-> `chore/sg-v2.9.9-bump` PR now pins `sg-v2.9.9`):** the pinned
-> `third_party/nsh-solid-glass` is **`sg-v2.9.9`** (`5fd1eec9…` →
+> `chore/sg-v2.9.10-bump` PR now pins `sg-v2.9.10`):** the pinned
+> `third_party/nsh-solid-glass` is **`sg-v2.9.10`** (`5964a959…` →
+> `f4893915…`, 1 upstream tag after `sg-v2.9.9`, nsh 0.11.0 unchanged, theme
+> sha unchanged: `sg-v2.9.10` BubbleReactions in-flow pill row + Sheet on the
+> native Dialog layer (two Owner-reported fixes, #167/#657), release patch —
+> no breaking change, `SheetProps` unchanged; new named export
+> `sheetWindowInset` in `src/sg/window.ts` (+29, re-exported through the
+> existing `export * from "./window"` in `src/sg/index.ts`; barrel module
+> already exported, one new named export), `SG_VERSION` `"2.9.9"` →
+> `"2.9.10"`; Sheet renders on `nsh/base` Dialog (`BaseDialog`) with a desktop
+> title-bar band inset (`max(44, titleBar().height)` + safe top) for top-edge
+> panels (fullscreen/top/left/right; bottom none); BubbleReactions is an
+> in-flow flat glass pill row (no absolute overlay) and `BubbleContent`
+> alignment defaults from `Bubble` (`BubbleAlignContext`); delta 8 commits /
+> 39 files +1519/−181; new tests `src/sg/kit/sheet-native.test.tsx` (11) +
+> fixture, `window.test.ts` +1; catalog 138 Preview entries / 278 components /
+> 38 modules; 701 tests / 76 files; contract gate 586 self-checks (rule (t)
+> Sheet 42 probes + 28 self-test negatives → 567; rule (u) BubbleReactions →
+> 586); ai-parity 114; contrast gate 85 unchanged; theme/ and
+> `scripts/lint-solid-glass.mjs` diffs empty; Keel has no call-site change;
+> §9.9.14). No component migrated in the bump and no product call-site change;
+> disposition partition unchanged (consumed=46/migrating=1/retained=0/waiting=0)
+> — the 5 retained modules were migrated in the separate
+> `keel-sg-retained-migration` PR (#611). The prior current state was the
+> separate `chore/sg-v2.9.9-bump` PR pinning **`sg-v2.9.9`** (`5fd1eec9…` →
 > `b12d4e02…`, 1 upstream tag after `sg-v2.9.8`, nsh 0.11.0 unchanged, theme
 > sha unchanged: `sg-v2.9.9` NativeShell Windows-strip and phone-bottom-bar
 > intent tests (test/docs-only patch — no production code, no public API, no
@@ -18,12 +41,8 @@ issue edit, no upstream issue/PR.
 > forced via `forceMobile` on a desktop engine, and phone-idiom press-only
 > navigation; mutation-checked; catalog 138 Preview entries / 278 components /
 > 38 modules; 688 tests / 75 files; contract gate 539 self-checks unchanged;
-> contrast gate 85 unchanged; this release does NOT contain the #167
-> Sheet/drawer fix — a later upstream fix release will follow; §9.9.13). No
-> component migrated in the bump and no product call-site change; disposition
-> partition unchanged (consumed=46/migrating=1/retained=0/waiting=0) — the 5
-> retained modules were migrated in the separate
-> `keel-sg-retained-migration` PR (#611). The prior current state was the
+> contrast gate 85 unchanged; did NOT contain the #167 Sheet/drawer fix —
+> landed in sg-v2.9.10; §9.9.13). The prior current state was the
 > separate `chore/sg-v2.9.8-bump` PR pinning **`sg-v2.9.8`** (`aef0aa87…` →
 > `05583e6f…`, 1 upstream tag after `sg-v2.9.7`, nsh 0.11.0 unchanged, theme
 > sha unchanged: `sg-v2.9.8` lazy page/specimen loading, preload-on-intent and
