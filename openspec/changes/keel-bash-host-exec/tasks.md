@@ -157,8 +157,11 @@
       `AllowedCommands`, `CommandAliases` and `Policy` together so neither
       change introduces a second construction path.
       Evidence: `internal/jobqueue/session_options_test.go`
-      (`TestSessionOptionsSeamBuildsBothPaths`, `TestSessionOptionsSeamDenyAppliesToBothPaths`,
-      `TestSessionOptionsSeamErrorFailsClosed`, `TestHostCommandTimeoutMovesToBackgroundAndExplicitKillStopsIt`),
+      (`TestSessionOptionsSeamCallsBothPaths` (platform-independent: seam invoked
+      for sync + job paths with session/job identity), `TestSessionOptionsSeamBuildsBothPaths`,
+      `TestSessionOptionsSeamDenyAppliesToBothPaths` (POSIX-gated host execution
+      assertions), `TestSessionOptionsSeamErrorFailsClosed`,
+      `TestHostCommandTimeoutMovesToBackgroundAndExplicitKillStopsIt`),
       `internal/bashbridge/sandbox_test.go` (`TestInjectedCommandStreamsWorkspaceFS`);
       seam owned by S2 (`jobqueue.Options.SessionOptions` → `bashbridge.SessionOptions`).
       `keel-bash-modules` slice 1b (not landed in tree) rebases onto it: its `keel`
@@ -204,7 +207,8 @@
       `TestRunnerCancelKillsProcessGroupAndLeavesNoChild`,
       `TestRunnerTimeoutDoesNotKillWhenCallerKeepsContextAlive`,
       `TestRunnerBoundedOutputTruncatesAndNeverKills`,
-      `TestRunnerLaunchFailureAndUnsupported`, `TestRunnerConcurrentRunsAreIsolated`),
+      `TestRunnerUnsupportedPlatformIsTyped`, `TestRunnerLaunchFailureIsTypedAndPathFree`
+      (POSIX-gated launch failure), `TestRunnerConcurrentRunsAreIsolated`),
       `internal/hostcmd/proc_unix.go` / `proc_other.go`; orphan proof: `os` pid file +
       `syscall.Kill(pid, 0)` gone in the cancel test, `pgrep` clean after the suite.
 - [x] 2.4 Workspace materialization: copy the session's `gbashfs.Workspace`
@@ -245,7 +249,7 @@
       `TestHostExecGuardianAnswerGateDispatch`,
       `TestHostExecBackgroundNohupUsesSamePolicy`);
       unsupported platform: `internal/hostcmd/exec_test.go`
-      (`TestRunnerLaunchFailureAndUnsupported` forced gate) and
+      (`TestRunnerUnsupportedPlatformIsTyped` forced gate) and
       `internal/hostexec/hostexec_test.go` (`TestUnsupportedPlatformAnswersTypedUnsupported`);
       no `KEEL_BASH_HOST_*` env var exists (grep).
 - [x] 2.6 Enforcement: evaluate the effective policy in the session policy
@@ -314,7 +318,7 @@
       `TestDefaultOpenRunsHostNodeAndGitAndKeepsVirtualLs` audit assertions),
       `internal/hostcmd/exec_test.go` (`TestRunnerRunsCommandCapturesExitAndAudit`,
       `TestRunnerCancelKillsProcessGroupAndLeavesNoChild` audit assertions,
-      `TestRunnerLaunchFailureAndUnsupported` path-free error code),
+      `TestRunnerLaunchFailureIsTypedAndPathFree` path-free error code),
       `cmd/keel/hostexec_test.go` (`TestHostExecDefaultInstallAcceptance`: tenant
       `session audit` lines never contain the absolute host root; operator
       `session hostcmd operator` line carries `host_path`).

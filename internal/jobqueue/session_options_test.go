@@ -91,7 +91,90 @@ func seamBuilder(t *testing.T, tenantID uuid.UUID, source hostexec.PolicySource,
 	return builder, resolver
 }
 
+// TestSessionOptionsSeamCallsBothPaths is platform-independent (no host
+// executable involved): the seam is invoked for both the synchronous run and a
+// background job, the sync call carries the ambient session identity and the
+// background call carries the job-attributed identity. The zero-option
+// SessionOptions returned here is the plain virtual shell, exactly what a
+// Windows/js deployment gets (host commands answer typed unsupported there).
+func TestSessionOptionsSeamCallsBothPaths(t *testing.T) {
+	st := newSQLiteJobStore(t)
+	tenant := uuid.New()
+	ctx := context.Background()
+	if created, err := st.CreateTenantReport(ctx, tenant, "seam-calls"); err != nil || !created {
+		t.Fatalf("create tenant: created=%v err=%v", created, err)
+	}
+	session := uuid.New()
+	var calls []string
+	var muLock = make(chan struct{}, 1)
+	recordCall := func(ctx context.Context, _ uuid.UUID, sessionID uuid.UUID) (bashbridge.SessionOptions, error) {
+		muLock <- struct{}{}
+		defer func() { <-muLock }()
+		identity, found := bashbridge.SessionIdentityFromContext(ctx)
+		label := "no-identity"
+		if found {
+			label = identity.SessionID.String()
+			if identity.JobID != "" {
+				label += " job=" + identity.JobID
+			}
+		}
+		calls = append(calls, sessionID.String()+" "+label)
+		return bashbridge.SessionOptions{}, nil
+	}
+	manager, err := New(Options{
+		Store:          st,
+		TenantID:       tenant,
+		SweepInterval:  time.Hour,
+		SessionOptions: recordCall,
+	})
+	if err != nil {
+		t.Fatalf("new manager: %v", err)
+	}
+	if err := manager.Start(ctx); err != nil {
+		t.Fatalf("start: %v", err)
+	}
+	t.Cleanup(manager.Close)
+
+	syncCtx := bashbridge.WithSessionIdentity(ctx, bashbridge.SessionIdentity{TenantID: tenant, SessionID: session, CallID: "call-calls"})
+	syncResult, err := manager.Run(syncCtx, tenant, session, RunRequest{Command: "echo sync-ok"})
+	if err != nil {
+		t.Fatalf("sync run: %v", err)
+	}
+	if syncResult.Status != store.BashJobExited || syncResult.ExitCode == nil || *syncResult.ExitCode != 0 {
+		t.Fatalf("sync result = %+v", syncResult)
+	}
+	if !strings.Contains(syncResult.Stdout.Head, "sync-ok") {
+		t.Fatalf("virtual shell sync output = %q", syncResult.Stdout.Head)
+	}
+	jobResult, err := manager.Run(syncCtx, tenant, session, RunRequest{Command: "echo job-ok", Timeout: 5 * time.Second})
+	if err != nil {
+		t.Fatalf("background run: %v", err)
+	}
+	if jobResult.JobID == nil {
+		t.Fatalf("background result has no job id: %+v", jobResult)
+	}
+	view := waitTerminal(t, manager, tenant, *jobResult.JobID, 10*time.Second)
+	if view.Status != store.BashJobExited {
+		t.Fatalf("job status = %s reason=%s", view.Status, view.Reason)
+	}
+	if !strings.Contains(view.Stdout.Head, "job-ok") {
+		t.Fatalf("virtual shell job output = %q", view.Stdout.Head)
+	}
+	if len(calls) != 2 {
+		t.Fatalf("SessionOptions seam calls = %d, want 2 (sync + job): %v", len(calls), calls)
+	}
+	if !strings.Contains(calls[0], session.String()) || strings.Contains(calls[0], "job=") {
+		t.Fatalf("sync seam call = %q, want tenant session without job id", calls[0])
+	}
+	if !strings.Contains(calls[1], "job="+jobResult.JobID.String()) {
+		t.Fatalf("background seam call = %q, want job identity", calls[1])
+	}
+}
+
 func TestSessionOptionsSeamBuildsBothPaths(t *testing.T) {
+	if !hostcmd.Supported() {
+		t.Skip("host commands are unsupported on this platform (POSIX host scripts cannot execute here)")
+	}
 	st := newSQLiteJobStore(t)
 	tenant := uuid.New()
 	ctx := context.Background()
@@ -191,6 +274,9 @@ func TestSessionOptionsSeamBuildsBothPaths(t *testing.T) {
 }
 
 func TestSessionOptionsSeamDenyAppliesToBothPaths(t *testing.T) {
+	if !hostcmd.Supported() {
+		t.Skip("host commands are unsupported on this platform (POSIX host scripts cannot execute here)")
+	}
 	st := newSQLiteJobStore(t)
 	tenant := uuid.New()
 	ctx := context.Background()

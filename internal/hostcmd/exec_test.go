@@ -299,14 +299,25 @@ echo done > "`+marker+`"
 	}
 }
 
-func TestRunnerLaunchFailureAndUnsupported(t *testing.T) {
+// TestRunnerUnsupportedPlatformIsTyped pins the forced-unsupported refusal on
+// every platform (the platform gate is swapped in-process, so this runs on
+// Windows/js too: no host process and no POSIX executable bits are involved).
+func TestRunnerUnsupportedPlatformIsTyped(t *testing.T) {
 	root := t.TempDir()
-	runner, events, _ := testRunner(t, root, nil)
-	// Forced unsupported platform: every entry point answers typed unsupported.
+	runner, _, _ := testRunner(t, root, nil)
 	withPlatform(t, false)
 	if _, err := runner.Run(context.Background(), ExecRequest{Command: "anything"}); CodeOf(err) != CodeUnsupported {
 		t.Fatalf("unsupported Run err = %v, want %v", err, CodeUnsupported)
 	}
+}
+
+// TestRunnerLaunchFailureIsTypedAndPathFree is POSIX-gated: it needs a real
+// executable host file (Windows file modes carry no 0o111 bit, so a host
+// script can never resolve there and the launch-failure path is unreachable).
+func TestRunnerLaunchFailureIsTypedAndPathFree(t *testing.T) {
+	requireSupported(t)
+	root := t.TempDir()
+	runner, events, _ := testRunner(t, root, nil)
 	withPlatform(t, true)
 	// A script whose interpreter is missing cannot launch: launch error maps to
 	// exit 126 and an audit error, never a panic.
