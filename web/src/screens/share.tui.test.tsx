@@ -106,7 +106,7 @@ test("TUI: 团队共享——只影响可见性的文案与已有权限组共享
   const view = await app();
   await openPrimaryNav(view, "teams");
   await view.waitFor("id:teams-head");
-  await view.press("label:打开团队 客服团队");
+  await view.press("label:打开团队 客服一队");
   await view.waitFor("id:team-page");
   await view.press("label:更多团队操作");
   await view.press("text:共享团队");

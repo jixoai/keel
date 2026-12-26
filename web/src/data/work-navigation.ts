@@ -76,20 +76,30 @@ export interface RosterOptions {
 }
 
 const sessionTime = (row: SessionSummary): string => row.updatedAt ?? row.lastMessageAt ?? "";
-/** Locale-aware but deterministic for a fixed locale: the roster's two name
- * sorts (team, then Bot) use the same rule everywhere. Id tie-breaks keep a
- * duplicate name from depending on input order. */
+/** The roster's two name sorts (team, then Bot) use the host-independent
+ * code-unit comparator below, so web and TUI render the same order for every
+ * name (CJK included). Id tie-breaks keep a duplicate name from depending on
+ * input order. */
 const byName = (a: { name: string; id: string }, b: { name: string; id: string }): number =>
-  a.name.localeCompare(b.name, "zh-CN") || a.id.localeCompare(b.id);
+  cmpText(a.name, b.name) || cmpText(a.id, b.id);
 const teamKey = (team: TeamBotView): string => team.teamBotId;
+
+/** Host-independent text order: UTF-16 code-unit comparison.
+ *
+ * `localeCompare(..., "zh-CN")` differs between hosts: web/ICU and the NSH
+ * engine do not agree on CJK (e.g. 客服团队 vs 内容运营), which made the first
+ * level order differ between web and TUI. Code-unit order is the same
+ * everywhere and is the roster's documented comparator. */
+export const cmpText = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
 /** Group the Bot index into unteamed → teams → Bots → Sessions.
  *
  * A Bot may sit in several teams. The deterministic rule is **the first team
- * by name** (id tie-break): one employee appears once, under one team, whatever
- * order the server returned. Archived teams do not group; a Bot whose only
- * teams are archived counts as unteamed. Archived employees never enter the
- * roster (Owner 2026-12-19).
+ * by name (UTF-16 code-unit order, id tie-break)**: one employee appears once,
+ * under one team, whatever order the server returned. An active team whose
+ * remaining roster is empty renders no section. Archived teams do not group; a
+ * Bot whose only teams are archived counts as unteamed. Archived employees
+ * never enter the roster (Owner 2026-12-19).
  */
 export function rosterSections(
   bots: BotView[],
@@ -113,7 +123,7 @@ export function rosterSections(
     if (bot.archived) continue;
     const rows = sessions
       .filter((row) => row.bot?.id === bot.botId && row.sharedWithMe !== true)
-      .sort((a, b) => sessionTime(b).localeCompare(sessionTime(a)));
+      .sort((a, b) => cmpText(sessionTime(b), sessionTime(a)));
     if (needle) {
       const haystack = `${bot.name} ${rows[0]?.bot?.title ?? ""} ${options.titleOf?.(bot) ?? ""} ${bot.profileId ?? ""}`.toLowerCase();
       if (!haystack.includes(needle)) continue;

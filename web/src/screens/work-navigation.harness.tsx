@@ -41,9 +41,14 @@ import { WorkNavigation } from "./work-navigation";
 const scenario = () => String(host.params.scenario ?? "export-off");
 const exportOn = scenario() === "export-on";
 const apiScenario = scenario() === "source-gone" || scenario() === "account-switch";
-/** The team→Bot roster scenario: one unteamed employee (OwnerBot) and a team
- * with two members; the first level's order is the assertion. */
-const rosterScenario = scenario() === "roster-stable";
+/** The team→Bot roster scenarios: the success path (roster-stable), the
+ * degraded team index (no team_bot.read, read failure, pending), and team
+ * paging (roster-teams-paging). */
+const rosterScenario = scenario().startsWith("roster-");
+const ROSTER_NO_TEAM_READ = scenario() === "roster-no-team-read";
+const ROSTER_TEAM_ERROR = scenario() === "roster-team-error";
+const ROSTER_TEAMS_PENDING = scenario() === "roster-teams-pending";
+const ROSTER_TEAMS_PAGING = scenario() === "roster-teams-paging";
 /** Scenario: the first project/pin read succeeds, then a host event makes the
  * next refresh fail (the stale-data/error-face case). */
 const refreshScenario = scenario() === "refresh-failure";
@@ -175,9 +180,10 @@ const setRefreshOutcome = (projectsFail: boolean, pinsStillFail: boolean) => {
   pinsReads = 0;
 };
 
-// The team→Bot roster scenario's fixture: an unteamed employee (the OwnerBot
+// The team→Bot roster scenarios' fixture: an unteamed employee (the OwnerBot
 // shape), a team with two Bots, and one Session per team Bot. Names are ASCII
-// so the assertion does not depend on a collation order.
+// so the assertion does not depend on a collation order (the CJK code-unit
+// cases live in data/work-navigation.test.ts).
 const rosterBot = (botId: string, name: string): BotView => ({
   botId,
   name,
@@ -199,10 +205,28 @@ const ROSTER_TEAM: TeamBotView = {
   hash: "harness-alpha-v1",
   archived: false,
 };
+// The paging scenario: a first page of 100 teams holding only Alpha, then a
+// second page that lands Beta (bot-bob moves out of 「未加入团队」). The team
+// count proves the second page was requested, not a client-side re-computation.
+// The paging scenario's first page holds only Alpha with Alice; Bob stays
+// unteamed until the second page brings Beta with Bob in its roster.
+const ROSTER_ALPHA_FIRST_PAGE: TeamBotView = { ...ROSTER_TEAM, roster: [{ botId: ROSTER_ALICE.botId, role: "captain" }], hash: "harness-alpha-page1-v1" };
+const ROSTER_BETA_TEAM: TeamBotView = { ...ROSTER_TEAM, teamBotId: "team-beta", name: "Beta", roster: [{ botId: ROSTER_BOB.botId, role: "member" }], hash: "harness-beta-v1" };
+let rosterTeamReads = 0;
 const rosterApi = {
   async listAccounts() { return { items: [], limit: 100, hasMore: false }; },
   async listBots() { return { items: [ROSTER_BOB, ROSTER_OWNER, ROSTER_ALICE], limit: 100, hasMore: false }; },
-  async listTeamBots() { return { items: [ROSTER_TEAM], limit: 100, hasMore: false }; },
+  async listTeamBots(limit?: number) {
+    rosterTeamReads += 1;
+    if (ROSTER_TEAM_ERROR) throw new KeelApiError(500, "团队索引读取失败", [], undefined, undefined, {}, "req-team-500");
+    if (ROSTER_TEAMS_PENDING) return new Promise(() => {});
+    if (ROSTER_TEAMS_PAGING) {
+      return (limit ?? 100) > 100
+        ? { items: [ROSTER_ALPHA_FIRST_PAGE, ROSTER_BETA_TEAM], limit: limit ?? 100, hasMore: false }
+        : { items: [ROSTER_ALPHA_FIRST_PAGE], limit: 100, hasMore: true };
+    }
+    return { items: [ROSTER_TEAM], limit: limit ?? 100, hasMore: false };
+  },
 } as unknown as IdentityApi;
 
 const fetchStub: FetchLike = async (input) => {
@@ -221,9 +245,17 @@ store.identity.set({
   isSuperAdmin: false,
   permissions: {},
 });
+const rosterPermissions = (): Record<string, "own" | "team" | "tenant" | "all"> => ({
+  "session.read": "own",
+  "bot.read": "own",
+  "session.pin": "own",
+  "project.read": "own",
+  ...(ROSTER_NO_TEAM_READ ? {} : { "team_bot.read": "own" as const }),
+});
+
 setEffectivePermissions(
   rosterScenario
-    ? { "session.read": "own", "bot.read": "own", "team_bot.read": "own", "session.pin": "own", "project.read": "own" }
+    ? rosterPermissions()
     : { "session.read": "own", "session.delete": "own", "project.read": "own", "project.manage": "own", "session.pin": "own" },
   false,
 );

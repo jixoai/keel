@@ -92,7 +92,7 @@ replaces.
   reply, MUST NOT reorder the first level. An employee with zero sessions stays
   in its section and never vanishes. Archived employees do not enter the roster
   at all (Owner 2026-12-19): no switch and no count.
-- Roster controls: search (name / title), the 「按最近活动」 sort label and one
+- Roster controls: search (name / title), the 「按名称」 sort label and one
   create action gated by `bot.create` + the three document keys
   (`canCreateBotIdentity`). There is no 在任 | 已归档 switch. The model-kind
   and status **filters** are deleted: two selects for a 296px panel were the

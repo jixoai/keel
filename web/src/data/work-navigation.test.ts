@@ -287,6 +287,49 @@ test("work roster: zero-session employees are listed and Sessions stay newest fi
   expect(sections[0].groups[1].sessions).toEqual([]);
 });
 
+test("work roster: CJK team names use the host-independent code-unit order (input order reversed)", () => {
+  // 内容运营 (U+5185) < 客服一队 (U+5BA2) in UTF-16 code units; ICU's zh-CN
+  // collation gives a different answer, and the NSH engine differs from web.
+  // The roster must order the same way on every host, whatever the server
+  // returned.
+  const bots: BotView[] = [botView("bot-support"), botView("bot-knowledge")];
+  const forward: TeamBotView[] = [
+    teamView("team-content", "内容运营", ["bot-knowledge"]),
+    teamView("team-support", "客服一队", ["bot-support"]),
+  ];
+  const reversed: TeamBotView[] = [...forward].reverse();
+  const expected = ["team-content", "team-support"];
+  expect(rosterSections(bots, [], forward).map((section) => section.id)).toEqual(expected);
+  expect(rosterSections(bots, [], reversed).map((section) => section.id)).toEqual(expected);
+  // The rule does not depend on `Intl`/Collator availability: the documented
+  // comparator is plain code-unit order.
+  expect("内容运营" < "客服一队").toBe(true);
+});
+
+test("work roster: a CJK multi-team Bot is listed once under the first team in code-unit order", () => {
+  const bots: BotView[] = [botView("bot-shared"), botView("bot-other")];
+  const teams: TeamBotView[] = [
+    teamView("team-support", "客服一队", ["bot-shared", "bot-other"]),
+    teamView("team-content", "内容运营", ["bot-shared"]),
+  ];
+  const sections = rosterSections(bots, [], teams);
+  // 内容运营 sorts before 客服一队, so bot-shared belongs to 内容运营 only.
+  expect(sections.map((section) => section.id)).toEqual(["team-content", "team-support"]);
+  expect(sections[0].groups.map((group) => group.bot.botId)).toEqual(["bot-shared"]);
+  expect(sections[1].groups.map((group) => group.bot.botId)).toEqual(["bot-other"]);
+});
+
+test("work roster: an active team whose Bots all moved to the first team renders no empty section", () => {
+  const bots: BotView[] = [botView("bot-shared")];
+  const teams: TeamBotView[] = [
+    teamView("team-alpha", "Alpha", ["bot-shared"]),
+    teamView("team-beta", "Beta", ["bot-shared"]),
+  ];
+  const sections = rosterSections(bots, [], teams);
+  expect(sections.map((section) => section.id)).toEqual(["team-alpha"]);
+  expect(sections.every((section) => section.groups.length > 0)).toBe(true);
+});
+
 test("work roster: search matches the employee name, not the session title", () => {
   const bots: BotView[] = [botView("bot-a"), botView("bot-b")];
   expect(rosterSections(bots, [], [], { query: "bot-b" }).flatMap((section) => section.groups).map((group) => group.bot.botId)).toEqual(["bot-b"]);

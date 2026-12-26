@@ -103,7 +103,7 @@ const FIXTURE_DATA = [
   "订单专家",
   // Work's roster now lists the fixture's teams (name + mission). Both are
   // server data and stay verbatim in either locale, like a Bot's name.
-  "客服团队",
+  "客服一队",
   "内容运营",
   "财务对账",
   "在 4 小时内解决客户问题。先查订单与物流；无法解决时升级给人工，并附上订单号、已尝试的步骤和客户原话。",

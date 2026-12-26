@@ -207,6 +207,10 @@ async function run() {
   else check("the board publishes its dataset", true, JSON.stringify(dataset));
 
   /* ---- A. roster: every employee, counts derived from the data --------- */
+  const rosterText = (needle) => page.evaluate((text) => {
+    const panel = document.querySelector('[data-scene="roster"] [data-view="roster"]');
+    return (panel?.textContent || "").includes(text);
+  }, needle);
   const roster = await page.evaluate(() => {
     const panel = document.querySelector('[data-scene="roster"] [data-view="roster"]');
     const rows = [...panel.querySelectorAll(".rosterrow")].map((row) => ({
@@ -223,14 +227,21 @@ async function run() {
     const headerArchived = [...panel.querySelectorAll('[data-count="archived"]')].map((el) => ({
       raw: el.textContent.trim(), value: leadingInt(el),
     }));
+    const sections = [...panel.querySelectorAll(".teamsec")].map((section) => ({
+      id: section.getAttribute("data-team") || "",
+      name: section.querySelector(".tname")?.textContent || "",
+      rows: [...section.querySelectorAll(".rosterrow .rname")].map((el) => el.textContent || ""),
+    }));
     const second = panel.querySelector(".group .srow");
     return {
       rows,
+      sections,
       secondTitle: second?.querySelector(".stitle")?.textContent || "",
       groupCount: panel.querySelectorAll(".group").length,
       zeroSessions: rows.filter((row) => row.meta.includes("还没有会话")).length,
       headerActive,
       headerArchived,
+      text: panel.textContent || "",
     };
   });
   if (dataset) {
@@ -238,9 +249,26 @@ async function run() {
     check("every header count equals the rendered row count",
       roster.headerActive.length > 0 && roster.headerActive.every((entry) => entry.value === roster.rows.length),
       `header=${roster.headerActive.map((entry) => entry.raw).join(" / ")} rows=${roster.rows.length}`);
-    check("every archived count equals the dataset's archived size",
-      roster.headerArchived.length > 0 && roster.headerArchived.every((entry) => entry.value === dataset.archived),
-      `header=${roster.headerArchived.map((entry) => entry.raw).join(" / ")} dataset=${dataset.archived}`);
+    // Owner 2026-12-19: archived employees never enter the roster; the board
+    // must not render an 已归档 switch/count at all (the dataset still counts
+    // them so a regression would show up here).
+    check("the roster has no archived surface (no 已归档 switch or count)",
+      !roster.text.includes("已归档") && roster.headerArchived.length === 0,
+      `archivedText=${roster.text.includes("已归档")} counts=${roster.headerArchived.length}`);
+    // Owner 2026-12-26: first level = unteamed section + teams, each listing
+    // its roster Bots; the unteamed section is first, teams follow by name.
+    check("the roster renders the unteamed section first",
+      roster.sections.length >= 3 && roster.sections[0].id === "unassigned" && roster.sections[0].name === "未加入团队",
+      JSON.stringify(roster.sections.map((s) => `${s.id}:${s.name}`)));
+    check("team sections follow in code-unit name order",
+      JSON.stringify(roster.sections.slice(1).map((s) => s.name)) === JSON.stringify(["内容运营", "客服一队"]),
+      JSON.stringify(roster.sections.slice(1).map((s) => s.name)));
+    check("the unteamed section lists the unteamed employees",
+      JSON.stringify(roster.sections[0]?.rows ?? []) === JSON.stringify([...(dataset.unteamed ?? [])].sort()),
+      JSON.stringify(roster.sections[0]?.rows ?? []));
+    check("every Bot appears in exactly one section",
+      roster.sections.every((s) => s.rows.every((name) => roster.sections.filter((other) => other.rows.includes(name)).length === 1)),
+      JSON.stringify(roster.sections.map((s) => `${s.name}:${s.rows.join(",")}`)));
   }
   // The conversation pane must fill the frame: a wrapper that shrink-wraps
   // leaves the composer floating mid-pane, which is a visible layout bug an
@@ -254,6 +282,8 @@ async function run() {
   });
   check("the conversation pane fills the frame (composer sits on its bottom edge)",
     Math.abs(paneFill.delta) <= 1, `delta=${paneFill.delta}px`);
+  check("the roster has no 「按最近活动」 sort label (stable order is 按名称)",
+    !(await rosterText("按最近活动")) && (await rosterText("按名称")), "sort label");
   check("roster includes employees with zero sessions", roster.zeroSessions >= 1, `zero=${roster.zeroSessions}`);
   check("roster row with zero sessions says so", roster.rows.some((row) => row.meta === "还没有会话"),
     JSON.stringify(roster.rows.map((r) => r.meta)));
@@ -332,7 +362,10 @@ async function run() {
   eq("390 list shows no expanded group", mBefore.expanded, 0);
   eq("390 draft screen starts hidden", mBefore.draftHidden, true);
 
-  await page.locator('[data-live="mobile"] .mrow-body').first().click({ force: true });
+  // Press 客服一号's row body: with teams first, the first row is the unteamed
+  // 数据分析师; the pressed row is named here so the pairing assertion stays
+  // about the row, not about list position.
+  await page.locator('[data-live="mobile"] [data-bot="b-kehu"] .mrow-body').first().click({ force: true });
   await sleep(80);
   const mAfter = await page.evaluate(() => {
     const frame = document.querySelector('[data-live="mobile"]');

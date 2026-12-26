@@ -19,14 +19,14 @@ const app = (width = 1440) =>
 const harness = (width: number, scenario: string) =>
   open("./task-panel.harness.tsx", { ...locale, width, host: { params: { scenario } } });
 
-/** Open the fixture's 客服团队 run (the design board's sample) and wait for the
+/** Open the fixture's 客服一队 run (the design board's sample) and wait for the
  * run page's own views. */
 async function openFixtureRun(width: number) {
   const view = await app(width);
   // ≥1024: the chapter rail; ≤767: the same destination is a bottom tab.
   await openPrimaryNav(view, "teams");
   await view.waitFor("id:teams-head");
-  await view.press("label:打开团队 客服团队");
+  await view.press("label:打开团队 客服一队");
   await view.waitFor("id:team-roster");
   await view.press("id:team-start");
   await view.waitFor("id:team-start-dialog");

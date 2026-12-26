@@ -340,7 +340,7 @@ test("TUI: 团队索引——队长、使命、状态与待处理", async () => 
   const view = await app(1440);
   await openPrimaryNav(view, "teams");
   await view.waitFor("id:teams-head");
-  expect(view.texts()).toContain("客服团队");
+  expect(view.texts()).toContain("客服一队");
   expect(view.texts()).toContain("内容运营");
   expect(view.texts()).toContain("财务对账");
   expect(view.texts()).toContain("有成员需处理");
@@ -353,7 +353,7 @@ test("TUI: 团队页——使命、名单、启动前检查与启动", async () 
   const view = await app(1440);
   await openPrimaryNav(view, "teams");
   await view.waitFor("id:teams-head");
-  await view.press("label:打开团队 客服团队");
+  await view.press("label:打开团队 客服一队");
   await view.waitFor("id:team-roster");
   const screen = view.texts().join("\n");
   expect(screen).toContain("团队本身不拥有权限");
@@ -364,7 +364,7 @@ test("TUI: 团队页——使命、名单、启动前检查与启动", async () 
   await view.waitFor("id:team-start-dialog");
   await view.press("id:team-start-dialog-confirm");
   await waitRun(view);
-  expect(view.texts()).toContain("客服团队");
+  expect(view.texts()).toContain("客服一队");
   expect(view.texts()).toContain("售后升级");
   expect(view.texts().join("\n")).toContain("缺「调用 Bot」能力");
 });
@@ -373,7 +373,7 @@ test("TUI: 团队页——添加成员走账本确认", async () => {
   const view = await app(1440);
   await openPrimaryNav(view, "teams");
   await view.waitFor("id:teams-head");
-  await view.press("label:打开团队 客服团队");
+  await view.press("label:打开团队 客服一队");
   await view.waitFor("id:team-roster");
   await view.press("id:team-add-member");
   await view.waitFor("id:team-member-search");
@@ -391,7 +391,7 @@ test("TUI: 团队页——更换队长必须高危确认", async () => {
   const view = await app(1440);
   await openPrimaryNav(view, "teams");
   await view.waitFor("id:teams-head");
-  await view.press("label:打开团队 客服团队");
+  await view.press("label:打开团队 客服一队");
   await view.waitFor("id:team-roster");
   await view.press("id:team-change-captain");
   await view.waitFor("id:team-captain-dialog");
@@ -455,7 +455,7 @@ test("TUI: 团队页——使命保存走账本确认", async () => {
   const view = await app(1440);
   await openPrimaryNav(view, "teams");
   await view.waitFor("id:teams-head");
-  await view.press("label:打开团队 客服团队");
+  await view.press("label:打开团队 客服一队");
   await view.waitFor("id:team-roster");
   await view.press("id:team-section-mission");
   await view.waitFor("id:team-mission");
@@ -472,7 +472,7 @@ test("TUI: 运行页——泳道、失败横条、默认失败检查器与图切
   const view = await app(1440);
   await openPrimaryNav(view, "teams");
   await view.waitFor("id:teams-head");
-  await view.press("label:打开团队 客服团队");
+  await view.press("label:打开团队 客服一队");
   await view.waitFor("id:team-roster");
   await view.press("id:team-start");
   await view.waitFor("id:team-start-dialog");
@@ -515,7 +515,7 @@ test("TUI: 运行页——390 的手机底栏用卡片页面面，不透明且�
   const view = await app(390);
   await view.press(mobileItem("teams"));
   await view.waitFor("id:teams-head");
-  await view.press("label:打开团队 客服团队");
+  await view.press("label:打开团队 客服一队");
   await view.waitFor("id:team-roster");
   // 390 shows the team mobile bar; its opaque fill is the floating card face
   // (pageSurface: background under the card tint), never a transparent bar
@@ -531,7 +531,7 @@ test("TUI: 团队页——启动后出现最近运行入口", async () => {
   const view = await app(1440);
   await openPrimaryNav(view, "teams");
   await view.waitFor("id:teams-head");
-  await view.press("label:打开团队 客服团队");
+  await view.press("label:打开团队 客服一队");
   await view.waitFor("id:team-roster");
   await view.press("id:team-start");
   await view.waitFor("id:team-start-dialog");
@@ -548,7 +548,7 @@ test("TUI: 运行页——停止二次确认与停止后的状态", async () => 
   const view = await app(1440);
   await openPrimaryNav(view, "teams");
   await view.waitFor("id:teams-head");
-  await view.press("label:打开团队 客服团队");
+  await view.press("label:打开团队 客服一队");
   await view.waitFor("id:team-roster");
   await view.press("id:team-start");
   await view.waitFor("id:team-start-dialog");
@@ -659,7 +659,7 @@ test("TUI: 运行页四档——768 检查器入口、390 时间线与检查器 
   const pad = await app(768);
   await openPrimaryNav(pad, "teams");
   await pad.waitFor("id:teams-head");
-  await pad.press("label:打开团队 客服团队");
+  await pad.press("label:打开团队 客服一队");
   await pad.waitFor("id:team-roster");
   // Narrow TeamSummary mounts the sg Segmented section switch with item testIDs;
   // sg-v2.9.4 exposes each segment as role radio with checked state — pressing
@@ -684,7 +684,7 @@ test("TUI: 运行页四档——768 检查器入口、390 时间线与检查器 
   const phone = await app(390);
   await phone.press(mobileItem("teams"));
   await phone.waitFor("id:teams-head");
-  await phone.press("label:打开团队 客服团队");
+  await phone.press("label:打开团队 客服一队");
   await phone.waitFor("id:team-roster");
   await phone.press("id:team-start");
   await phone.waitFor("id:team-start-dialog");
@@ -767,7 +767,7 @@ test("TUI: 运行五态——错与权限不足（结构可见）", async () => 
   const denied = await harness(1440, { scenario: "run-permission", chapter: "run" });
   await denied.waitFor("id:run-lanes");
   expect(denied.texts().join("\n")).toContain("只显示已经读到的部分");
-  expect(denied.texts()).toContain("客服团队");
+  expect(denied.texts()).toContain("客服一队");
 });
 
 test("TUI: 员工 / 团队详情五态——错误带请求编号与重试", async () => {
@@ -778,7 +778,7 @@ test("TUI: 员工 / 团队详情五态——错误带请求编号与重试", asy
 
   const team = await harness(1440, { scenario: "team-detail-error", chapter: "teams" });
   await team.waitFor("id:teams-head");
-  await team.press("label:打开团队 客服团队");
+  await team.press("label:打开团队 客服一队");
   await team.waitFor("id:team-error");
   expect(team.texts()).toContain("没能读到这个团队");
   expect(team.texts()).toContain("请求编号 k-test-1");
@@ -828,7 +828,7 @@ test("TUI: Teams English — index, table and detail are coherent English", asyn
   expect(index).toContain("Mission");
   expect(index).toContain("Status");
   expect(index).not.toContain("给团队一句使命");
-  await view.press("label:Open team 客服团队");
+  await view.press("label:Open team 客服一队");
   await view.waitFor("id:team-page", { timeout: 20_000 });
   await view.waitFor("id:team-roster", { timeout: 20_000 });
   const detail = view.texts().join("\n");

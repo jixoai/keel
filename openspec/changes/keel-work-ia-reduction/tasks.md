@@ -33,26 +33,36 @@
       returns the unteamed/flat section plus team sections; every visible
       employee with its session rows, zero-session employees included; the
       activity helper (`botActivityAt`) and activity ordering are gone.
-      Evidence: `web/src/data/work-navigation.test.ts` roster tests;
+      Name comparison is host-independent (`cmpText`: UTF-16 code-unit order;
+      `localeCompare` removed). Evidence: `web/src/data/work-navigation.test.ts`
+      roster tests incl. the CJK code-unit cases;
       `web/src/data/work-navigation.ts`.
 - [x] 1.2 Ordering (Owner 2026-12-26, supersedes the old rule): unteamed
-      section first, then teams by name (`localeCompare`, `teamBotId` tie),
-      Bots by name inside a section, Sessions `updated_at` desc. Selection,
-      expansion and every activity timestamp MUST NOT affect the first level.
-      Evidence: `web/src/data/work-navigation.test.ts` "opening a Bot or a
-      Session reply never reorders the first level"; TUI
+      section first, then teams by host-independent name (UTF-16 code units,
+      `teamBotId` tie), Bots by name inside a section, Sessions `updated_at`
+      desc. Selection, expansion and every activity timestamp MUST NOT affect
+      the first level. Evidence: `web/src/data/work-navigation.test.ts`
+      "opening a Bot or a Session reply never reorders the first level" + the
+      CJK input-order-reversed test; TUI
       `web/src/screens/work-navigation.test.tsx` "roster is unteamed → team →
       Bots…".
 - [x] 1.2a Team level (Owner 2026-12-26): first level = unteamed section +
       teams; second = that team's roster Bots; third = that Bot's Sessions.
-      Data from `botAccess.teams()` (`TeamBotView.roster[].botId`).
-      Evidence: data tests; `/` fixture (`?fixture=1`) at 1280/390.
-- [x] 1.2b Multi-team rule + archived teams + permission fallback: a Bot in
-      several teams is listed once under the first team by name; archived teams
-      do not group (their only Bots count as unteamed); missing or failed
-      `team_bot.read` renders one flat list with the reason and no invented
-      team names. Evidence: data tests "several teams", "without
-      team_bot.read", "archived team".
+      Data from `botAccess.teams()` (`TeamBotView.roster[].botId`). An active
+      team with no remaining Bots renders no empty section.
+      Evidence: data tests + CJK multi-team test; TUI roster test; `/` fixture
+      (`?fixture=1`) evidence at 1280/390 (`evidence/slice-1a/`).
+- [x] 1.2b Multi-team rule + archived teams + team degradation: a Bot in
+      several teams is listed once under the first team by host-independent
+      name; archived teams do not group (their only Bots count as unteamed);
+      missing `team_bot.read`, a failed team read, or a team read still pending
+      after a ~4 s grace window renders one flat list with the reason and no
+      invented team names. A truncated team index (`hasMore`) says so and
+      offers 加载更多团队. Evidence: data tests "several teams"/"without
+      team_bot.read"/"archived team"; TUI
+      `web/src/screens/work-navigation.test.tsx` scenarios
+      `roster-no-team-read`, `roster-team-error`, `roster-teams-pending`,
+      `roster-teams-paging`.
 - [x] 1.3 `work-navigation.tsx` Bots tab: render section headers
       (`work-team-<teamId>`, `work-roster-unassigned`, `work-roster-flat`) +
       roster rows (BotMark, name, title, `N 条会话` or 「还没有会话」) + the
@@ -66,10 +76,11 @@
       read is in flight. Evidence: `work-navigation.tsx` mount effect; roster
       TUI scenario.
 - [x] 1.5 Five states + permission faces: `bot.read` gates the roster,
-      `session.read` gates only the sessions level, missing `team_bot.read` /
-      team read failure degrades to the flat list with its reason. Evidence:
-      `web/src/screens/books/bots-teams.tui.test.tsx` 员工五态; roster TUI
-      scenario; `evidence/slice-1a/manifest.md`.
+      `session.read` gates only the sessions level, missing `team_bot.read`,
+      team read failure / pending degrades to the flat list with its reason.
+      Evidence: `web/src/screens/books/bots-teams.tui.test.tsx` 员工五态 (roster
+      loading/empty/error/bot.read); the four degradation TUI tests in
+      `web/src/screens/work-navigation.test.tsx`; `evidence/slice-1a/`.
 
 ## 2. Draft conversation (slice 1b)
 

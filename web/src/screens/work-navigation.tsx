@@ -120,6 +120,11 @@ const relativeTime = (value?: string): string => {
 // The roster's view state: one expanded employee (the group below its row),
 // and how many of that employee's Sessions the group shows. First 5, then +5.
 const ROSTER_PAGE = 5;
+/** A team-index read that has not settled within this window degrades the
+ * roster to the flat list with its reason instead of keeping skeletons up
+ * forever; a late answer still regroups the next render. */
+const TEAMS_PENDING_GRACE_MS = 4000;
+const teamsSlow = signal(false);
 const rosterExpanded = signal<string | null>(null);
 const rosterLimits = signal<Record<string, number>>({});
 const rosterLimitOf = (botId: string): number => rosterLimits()[botId] ?? ROSTER_PAGE;
@@ -1357,11 +1362,12 @@ export function WorkNavigation(props: { onSelect: (id: string) => void; activeId
   // The roster reads the Bot index only: a session read that is pending (or
   // refused with session.read) must not turn the employee rows into skeletons.
   // The team index is part of the first level when `team_bot.read` holds, so a
-  // pending team read is not yet a roster: rendering every Bot as unteamed
-  // would mislabel the level.
+  // pending team read waits a bounded grace window (below) instead of
+  // rendering every Bot as unteamed and mislabeling the level.
   const teamsReadable = () => can("team_bot.read");
-  const teamsUsable = () => teamsReadable() && botAccess.teamsError() === null;
-  const teamsPending = () => teamsUsable() && botAccess.teamsLoading() && botAccess.teams().length === 0;
+  const teamsFailed = () => botAccess.teamsError() !== null;
+  const teamsPending = () => teamsReadable() && !teamsFailed() && !teamsSlow() && botAccess.teamsLoading() && botAccess.teams().length === 0;
+  const teamsUsable = () => teamsReadable() && !teamsFailed() && !teamsSlow();
   const rosterLoading = () => (botAccess.botsLoading() && botAccess.bots().length === 0)
     || (teamsPending() && botAccess.bots().length > 0);
   const activeBots = () => botAccess.bots().filter((bot) => !bot.archived);
@@ -1376,6 +1382,17 @@ export function WorkNavigation(props: { onSelect: (id: string) => void; activeId
     },
   );
   const roster = () => rosterSectionsOf().flatMap((section) => section.groups);
+  // A team index that never answers must not hold the roster in skeletons
+  // forever: after a short grace window the roster falls back to the flat list
+  // with the reason (the team read can still settle later and regroup).
+  effect(() => {
+    if (!(teamsReadable() && !teamsFailed() && botAccess.teamsLoading() && botAccess.teams().length === 0)) {
+      teamsSlow.set(false);
+      return;
+    }
+    const timer = setTimeout(() => teamsSlow.set(true), TEAMS_PENDING_GRACE_MS);
+    cleanup(() => clearTimeout(timer));
+  });
   const modeCount = (mode: WorkMode): number => {
     if (mode === "bots") return activeBots().length;
     if (mode === "projects") return workNavigation.projects().length;
@@ -1576,11 +1593,32 @@ export function WorkNavigation(props: { onSelect: (id: string) => void; activeId
                 ) : null}
                 {!botModePermission() && !botModeError() && roster().length > 0 && !teamsUsable() ? (
                   <Text
-                    testID={teamsReadable() ? "work-roster-teams-error" : "work-roster-teams-permission"}
+                    testID={!teamsReadable() ? "work-roster-teams-permission" : teamsFailed() ? "work-roster-teams-error" : "work-roster-teams-slow"}
                     style={{ paddingHorizontal: space.xs, fontSize: typeScale.xs, color: color.shellMaterialMuted }}
                   >
-                    {teamsReadable() ? t("work.roster.teamsError") : t("work.roster.teamsPermission")}
+                    {!teamsReadable() ? t("work.roster.teamsPermission") : teamsFailed() ? t("work.roster.teamsError") : t("work.roster.teamsSlow")}
                   </Text>
+                ) : null}
+                {/* The team index pages at 100 by default: a truncated list must
+                    say so (a Bot of an unloaded team would silently look
+                    unteamed) and offer the next page instead of inventing one. */}
+                {!botModePermission() && !botModeError() && roster().length > 0 && teamsUsable() && botAccess.teamsHasMore() ? (
+                  <View testID="work-roster-teams-more" style={{ flexDirection: "row", alignItems: "center", gap: space.sm, paddingHorizontal: space.xs }}>
+                    <Text style={{ flex: 1, minWidth: 0, fontSize: typeScale.xs, color: color.shellMaterialMuted }}>
+                      {t("work.roster.teamsMoreHint")}
+                    </Text>
+                    <Button
+                      testID="work-roster-load-more-teams"
+                      variant="ghost"
+                      size="sm"
+                      icon="refresh"
+                      label={t("work.roster.teamsMore")}
+                      loading={botAccess.teamsLoading()}
+                      disabled={botAccess.teamsLoading()}
+                      onPress={() => void botAccess.loadMoreTeams()}
+                      style={touchStyle()}
+                    />
+                  </View>
                 ) : null}
                 {!botModePermission() ? <Each of={rosterSectionsOf()} key={(section) => section.id}>
                   {(sectionRef) => {
