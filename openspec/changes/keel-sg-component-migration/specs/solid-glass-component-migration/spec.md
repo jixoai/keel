@@ -8,7 +8,7 @@ keep the retained interfaces explicit (**5 retained** historically; the
 `sg-v1.10.1` bump dropped `nav-stack`; B0's `sg-v1.8.1` snapshot had 6;
 `sg-v2.1.0`/`sg-v2.1.1` added no retained item; **`sg-v2.2.0` shipped all 5
 retained counterparts, issue #135 — migrated in the separate
-`keel-sg-retained-migration` PR #611; on the current `sg-v2.9.7` pin
+`keel-sg-retained-migration` PR #611; on the current `sg-v2.9.8` pin
 disposition is consumed=46/migrating=1/retained=0/waiting=0**; plus
 published/consumable `toolbar`), and record the upstream
 contribution path without changing upstream. Planning rows written against
@@ -95,6 +95,18 @@ entries / 278 components / 38 modules; 669 tests / 72 files; additive only,
 no breaking change, no public API prop removal; theme sha unchanged, lint
 script unchanged, nsh 0.11.0 unchanged; no migration content change;
 disposition consumed=46/migrating=1/retained=0/waiting=0.
+The `sg-v2.9.8` additive minor bump (2026-12-26, `design.md` §9.9.12) lands
+`sg-v2.9.8`: lazy page/specimen loading, preload-on-intent and Solid Glass
+boot spinner — new optional props `onItemIntent` on `AppShell`/`NativeShell`/
+`UnifiedShell`, `onEntryIntent` on `PreviewPanel`, `onMouseEnter`/`onFocusIn`/
+`testID` on `Btn`; demo lazy page/specimen loading + web bundle split; Solid
+Glass web boot spinner; contract gate rule (s) adds 6 probes + 6 self-test
+cases for `onEntryIntent` (45 negatives + 2 positives; 533 → 539 self-checks);
+catalog 138
+Preview entries / 278 components / 38 modules; 685 tests / 75 files; no new
+barrel export; additive only, no breaking change, no public API prop removal;
+theme sha unchanged, lint script unchanged, nsh 0.11.0 unchanged; no migration
+content change; disposition consumed=46/migrating=1/retained=0/waiting=0.
 Refs #528, #485, #519.
 
 ## ADDED Requirements
@@ -104,7 +116,7 @@ Refs #528, #485, #519.
 The change MUST record the 47-component inventory as 8 already consuming sg,
 32 to migrate, 5 retained on the pinned `sg-v2.2.0`, and `toolbar`
 published/consumable. The 5 retained counterparts are available upstream on
-`sg-v2.2.0` (issue #135) and were migrated in PR #611 (current `sg-v2.9.7`
+`sg-v2.2.0` (issue #135) and were migrated in PR #611 (current `sg-v2.9.8`
 disposition: consumed=46/migrating=1/retained=0/waiting=0).
 
 #### Scenario: the 47-module split is verified

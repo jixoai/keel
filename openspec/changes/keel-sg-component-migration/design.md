@@ -5,8 +5,25 @@
 > `sg-v2.2.0` minor bump + the `sg-v2.3.0` minor bump + the `sg-v2.4.0` minor
 > bump + the `sg-v2.4.1` patch bump + the `sg-v2.4.2` patch bump + the
 > `sg-v2.9.1` pin bump + the `sg-v2.9.3` patch bump + the `sg-v2.9.5` patch
-> bump + the `sg-v2.9.6` patch bump + the `sg-v2.9.7` additive minor bump):**
-> the `chore/sg-v2.9.7-bump` PR pins **`sg-v2.9.7`** (`ffff65da…` →
+> bump + the `sg-v2.9.6` patch bump + the `sg-v2.9.7` additive minor bump +
+> the `sg-v2.9.8` additive minor bump):**
+> the `chore/sg-v2.9.8-bump` PR pins **`sg-v2.9.8`** (`aef0aa87…` →
+> `05583e6f…`, published 2026-12-26T12:36:20Z; 1 upstream tag after
+> `sg-v2.9.7`: `sg-v2.9.8` lazy page/specimen loading, preload-on-intent and
+> Solid Glass boot spinner, additive minor — new optional props (`onItemIntent`
+> on `AppShell`/`NativeShell`/`UnifiedShell`, `onEntryIntent` on `PreviewPanel`,
+> `onMouseEnter`/`onFocusIn`/`testID` on `Btn`), demo lazy page/specimen
+> loading + web bundle split (main wasm 12.23 MB → 4.76 MB, app JS 1.70 MB →
+> 0.75 MB / 60 chunks), contract gate rule (s) adds 6 probes + 6 self-test
+> cases for `onEntryIntent` (45 negatives + 2 positives; 533 → 539
+> self-checks); no new barrel
+> export (`src/sg/index.ts` diff empty), no breaking change, nsh 0.11.0
+> unchanged, theme sha unchanged, lint script unchanged; §9.9.12). No
+> component migrated in the bump and no product
+> call-site change; disposition partition unchanged
+> (consumed=46/migrating=1/retained=0/waiting=0). The prior current state
+> below is the separate `chore/sg-v2.9.7-bump` PR, which pins **`sg-v2.9.7`**
+> (`ffff65da…` →
 > `94b693a3…`, published 2026-12-26T09:47:06Z; 1 upstream tag after
 > `sg-v2.9.6`: `sg-v2.9.7` public PreviewPanel over host-owned private catalog,
 > additive minor — new 38th public module `src/sg/preview/` exporting
@@ -407,8 +424,8 @@ adapter; **BW** = business layout wrapper; mapping shows Keel legacy API →
 and updates `kit-manifest`/`preview-manifest`/registry/pages coverage/tests.
 
 **Pin/dependency note (current):** the mapping rows below were written against
-`sg-v1.7.0`; **the pinned surface is `sg-v2.9.7`** (§9.9/§9.9.1/§9.9.2/§9.9.3/§9.9.4/§9.9.5/§9.9.6/§9.9.7/§9.9.8/§9.9.9/§9.9.10/§9.9.11; includes
-v1.7.1/v1.7.2/v1.8.0/v1.8.1/v1.9.0/v1.10.0/v1.10.1/v1.11.0/v1.11.1/v2.0.0/v2.1.0/v2.1.1/v2.2.0/v2.3.0/v2.4.0/v2.4.1/v2.4.2/v2.4.3/v2.5.0/v2.6.0/v2.7.0/v2.8.0/v2.9.0/v2.9.1/v2.9.2/v2.9.3/v2.9.4/v2.9.5/v2.9.6/v2.9.7): `Tabs`/`CardTitle`/`CardDescription`
+`sg-v1.7.0`; **the pinned surface is `sg-v2.9.8`** (§9.9/§9.9.1/§9.9.2/§9.9.3/§9.9.4/§9.9.5/§9.9.6/§9.9.7/§9.9.8/§9.9.9/§9.9.10/§9.9.11/§9.9.12; includes
+v1.7.1/v1.7.2/v1.8.0/v1.8.1/v1.9.0/v1.10.0/v1.10.1/v1.11.0/v1.11.1/v2.0.0/v2.1.0/v2.1.1/v2.2.0/v2.3.0/v2.4.0/v2.4.1/v2.4.2/v2.4.3/v2.5.0/v2.6.0/v2.7.0/v2.8.0/v2.9.0/v2.9.1/v2.9.2/v2.9.3/v2.9.4/v2.9.5/v2.9.6/v2.9.7/v2.9.8): `Tabs`/`CardTitle`/`CardDescription`
 `testID`s, Badge `info`, the `NativeShell` collapseSidebar label + v1.7.2
 left-nav scroll/brand-search/sidebarBlur changes, and the v1.8.0 Batch 1
 families (`Toolbar*`/`MenuBar`/`MenuButton`/`Submenu`, `DataTable`/`Tree`,
@@ -929,7 +946,7 @@ Shared/hot files and protocol:
   `toolbar` is already published (originally in upstream PR #81), so no
   duplicate family proposal is allowed; only a priority/folding/overflow
   extension may be proposed if the released family lacks it. `nav-stack` left
-  the retained list with the `sg-v1.10.1` pin (current pin: `sg-v2.9.7`)
+  the retained list with the `sg-v1.10.1` pin (current pin: `sg-v2.9.8`)
   (`NavStack`/`NavPage`/`createNavStack` exported; `PageHeader` shipped in
   `sg-v2.2.0`, not yet adopted) — register in
   `s3-b0-retained-upstream-register.md`.
@@ -941,7 +958,7 @@ Shared/hot files and protocol:
 
 ### 9.1 Recommended upstream contribution list
 
-**Current coverage status (pinned `sg-v2.9.7`, also latest released at verification; the tag after `sg-v2.9.6` is `sg-v2.9.7` — public PreviewPanel over host-owned private catalog, additive minor: new 38th public module `src/sg/preview/` exporting `PreviewPanel` + catalog helpers/types (15 new value exports, 11 new type exports), demo adaptation, contract gate rule (s) 59 probes + 41 self-test cases → 533 self-checks; catalog 138 Preview entries / 278 components / 38 modules; 669 tests / 72 files; version metadata 2.9.6→2.9.7; no breaking change, no public API prop change, theme sha unchanged, lint script unchanged, motion/runtime unchanged; before that `sg-v2.9.6` — consumer lint edges, lint/docs-only: `scripts/lint-solid-glass.mjs` `standard-select` hardening + docs; version metadata 2.9.5→2.9.6, no new barrel export, no `src/sg` source change beyond `src/sg/version.ts`; before that `sg-v2.9.4` — Segmented radio semantics, behaviour-only inside `Segmented` — and `sg-v2.9.5` — recorded sg-v1.7.0 P3 test gaps closed, test/contract/docs-only + SpotlightCard `-light` derived testID; version metadata 2.9.3→2.9.5; before that the 2 patch tags after `sg-v2.9.1`: `sg-v2.9.2` — field/OTP contrast gate script/docs only — and `sg-v2.9.3` — Submenu keyboard verification test/docs-only):**
+**Current coverage status (pinned `sg-v2.9.8`, also latest released at verification; the tag after `sg-v2.9.7` is `sg-v2.9.8` — lazy page/specimen loading, preload-on-intent and Solid Glass boot spinner, additive minor: new optional props (`onItemIntent` on `AppShell`/`NativeShell`/`UnifiedShell`, `onEntryIntent` on `PreviewPanel`, `onMouseEnter`/`onFocusIn`/`testID` on `Btn`), demo lazy page/specimen loading + web bundle split (main wasm 12.23 MB → 4.76 MB, app JS 1.70 MB → 0.75 MB / 60 chunks), Solid Glass web boot spinner, contract gate rule (s) adds 6 probes + 6 self-test cases for `onEntryIntent` (45 negatives + 2 positives; 533 → 539 self-checks); catalog 138 Preview entries / 278 components / 38 modules; 685 tests / 75 files; version metadata 2.9.7→2.9.8; no new barrel export, no breaking change, theme sha unchanged, lint script unchanged, nsh runtime unchanged; before that `sg-v2.9.7` — public PreviewPanel over host-owned private catalog, additive minor: new 38th public module `src/sg/preview/` exporting `PreviewPanel` + catalog helpers/types (15 new value exports, 11 new type exports), demo adaptation, contract gate rule (s) 59 probes + 41 self-test cases → 533 self-checks; catalog 138 Preview entries / 278 components / 38 modules; 669 tests / 72 files; version metadata 2.9.6→2.9.7; no breaking change, no public API prop change, theme sha unchanged, lint script unchanged, motion/runtime unchanged; before that `sg-v2.9.6` — consumer lint edges, lint/docs-only: `scripts/lint-solid-glass.mjs` `standard-select` hardening + docs; version metadata 2.9.5→2.9.6, no new barrel export, no `src/sg` source change beyond `src/sg/version.ts`; before that `sg-v2.9.4` — Segmented radio semantics, behaviour-only inside `Segmented` — and `sg-v2.9.5` — recorded sg-v1.7.0 P3 test gaps closed, test/contract/docs-only + SpotlightCard `-light` derived testID; version metadata 2.9.3→2.9.5; before that the 2 patch tags after `sg-v2.9.1`: `sg-v2.9.2` — field/OTP contrast gate script/docs only — and `sg-v2.9.3` — Submenu keyboard verification test/docs-only):**
 `sg-v1.8.0` released `Toolbar`/`DataTable`/`Scrollbar`/`Drawer` (so
 `toolbar` is consumable, no duplicate); `sg-v1.10.0`/`sg-v1.10.1` added
 `NavStack`/`NavPage`/`createNavStack` (so `nav-stack` left the retained list
@@ -2611,6 +2628,120 @@ runs; `web-tests-shards --check`; `site/scripts/check-citations.mjs` +
 `scripts/kit-disposition.mjs` pin wording, kit comment current-pin wording,
 OpenSpec current-pin text. **Visual risk:** theme identical and no product
 visual source changed upstream; no new evidence dir (no screenshot diff
+claimed). Not merged; independent review follows.
+
+### 9.9.12 `sg-v2.9.8` additive minor bump — compatibility/visual-risk inventory (executed by `chore/sg-v2.9.8-bump`)
+
+**Pin:** `third_party/nsh-solid-glass` gitlink
+`94b693a398e14bac0a4629041308f394147c25f4` (`sg-v2.9.7`, annotated tag
+`ffff65da87fa9f3fcb23d70a9b96ab6ea5969754`) →
+**`05583e6fe746e7c8d4e05b1b526366a4adfcae6b`** (`sg-v2.9.8`, annotated tag
+object `aef0aa87bce65882852e398ad85516243da0a82f` — `git cat-file -t` = `tag`,
+tagger `Gaubee <GaubeeBangeel@Gmail.com> 1798288450 +0800`
+(= 2026-12-26T12:34:10Z); tag message `sg-v2.9.8 — lazy page/specimen loading,
+preload-on-intent and Solid Glass boot spinner`; peeled commit
+`05583e6fe746e7c8d4e05b1b526366a4adfcae6b`). One tag lands:
+
+- `sg-v2.9.8` (published 2026-12-26T12:36:20Z; GitHub release `sg-v2.9.8 —
+  lazy page/specimen loading, preload-on-intent and Solid Glass boot spinner`):
+  3 assets — `nsh-solid-glass-macos-arm64.zip` 20229784 B sha256
+  `5fb79677d8c8189898157c8f88608d4b0d758d75cd8affb61fba678f42e9614d`,
+  `nsh-solid-glass-web.zip` 19934108 B sha256
+  `492d892f2a2a0fadbe16c7ece428783fd29dd3e4c23e83a73fdb53cdd0a14b08`,
+  `SHA256SUMS.txt` 188 B sha256
+  `855c896edb95fc9084bb9b1c9f2ea4fca137097bf12e15f0862d60635abc00e9`.
+  `gh release list --repo jixoai/nsh-solid-glass --limit 3` confirms `sg-v2.9.8`
+  is the latest release (nothing newer).
+
+**Upstream delta `sg-v2.9.7..sg-v2.9.8`:** 5 commits (`8e7d994` docs openspec
+`2026-12-26-feat-sg-lazy-page-loading`; `11af3b1` feat lazy pages/specimens,
+preload-on-intent, Solid Glass boot spinner, shell `onItemIntent`; `43d516e`
+follow-up — dark boot screen + recompressed `.br`/`.gz`, token-scanner lazy
+gate, error face + Retry, identity tests, `PreviewPanel.onEntryIntent`,
+warm-up tests; `75fcc01` P3 follow-ups — scanner type-binding/regex-after-paren
+edges, synchronous loader throw path, render-time identity readout, truthful
+lazy docs/counts; `05583e6` release), **52 files +3275/−279** (verified
+`git diff --numstat`).
+
+- **Public surface (additive, optional; no new barrel export):**
+  `src/sg/index.ts` diff **empty**; `src/sg/version.ts` `SG_VERSION`
+  `"2.9.7"` → `"2.9.8"` (only runtime-visible export change).
+  New optional props (look/behaviour unchanged when omitted):
+  `onItemIntent?: (id: string) => void` on `AppShell` (`layout.tsx` +7),
+  `NativeShell` (`native-shell.tsx` +11), `UnifiedShell` (`unified-shell.tsx`
+  +6) — rail/sidebar rows, NativeShell Windows strip and phone tabs fired on
+  `onMouseEnter`/`onFocusIn`; `Btn` (`ui.tsx` +10) forwards optional
+  `onMouseEnter`/`onFocusIn` and adds `testID`; `PreviewPanel`
+  (`preview/panel.tsx` +20/−1) `onEntryIntent?: (entryId: string) => void`
+  (rail row hover/focus, narrow component picker open, selection change).
+- **Demo/preview (upstream demo pages only):** `src/pages/registry.tsx`
+  (+283; old `registry.ts` −135) over `src/lazy.tsx` (+276:
+  `createLazyResource`, `lazyView`, `lazyComponent`, `LazyLoading`); all 22
+  page modules via literal `() => import(...)` loaders; 17 preview specimen
+  groups lazy in `src/preview/registry.tsx` (+158/−40), `specimens/shared`
+  static; loading pane/error face + Retry; preload on intent / `nav.go` / idle
+  warm-up; `src/preview/ComponentsPreviewPanel.tsx` (+2/−2);
+  `src/shell/{AppShell,NativeShellDemo,UnifiedShellDemo}.tsx` small passes;
+  locales `common.{en,zh-CN}.yml` +3 each, `preview.{en,zh-CN}.yml` +1 each.
+- **Web package:** main wasm 12.23 MB → 4.76 MB (12,230,872 → 4,764,337 B);
+  app JS 1.70 MB → 0.75 MB / 60 chunks (1,740,943 → 747,205 B); published site
+  boots with Solid Glass spinner (`scripts/web-boot.mjs` +520,
+  `scripts/publish-pages.sh` +8, `sg-boot.css` from theme tokens, dark-only
+  per appearance); browser-host packaging guard. New
+  `scripts/check-lazy-loading.mjs` (+961), `.github/workflows/ci.yml` +6.
+- **Contract gate:** `scripts/check-kit-contracts.mjs` +49/−5 appends 6
+  `onEntryIntent` probes + 6 self-test cases to existing rule (s) (the case
+  total becomes 45 negatives + 2 positives; 533 → 539 self-checks). The
+  separate upstream lazy-loading gate is `scripts/check-lazy-loading.mjs`
+  (49 self-tests, outside the 539); `web-boot --self-test` 38.
+- **Counts:** **685 tests / 75 files · 138 Preview entries / 278 components /
+  38 modules · contract gate 539 self-checks · contrast gate 85 self-tests ·
+  nsh runtime 0.11.0 (`02c8f4f`) unchanged**; `scripts/lint-solid-glass.mjs`
+  diff **empty**; `theme/` diff **empty**; upstream OpenSpec archived
+  `2026-12-26-feat-sg-lazy-page-loading`.
+- **No breaking change:** no export removed/renamed, no public API prop
+  removal, no look/behaviour change for existing components, no theme/lint/nsh
+  runtime change. Additive only.
+
+**Keel impact / call-site facts:** Keel has **no `PreviewPanel` call site**
+and **no call site passing `onItemIntent`/`onEntryIntent`**
+(`git grep -n 'onItemIntent={' -- web/src` → 0 hits; the only mentions are
+this smoke-test note; the
+`onMouseEnter`/`onFocusIn` occurrences in `web/src` are nsh/Keel `View`/`Press`
+primitives, not sg components). No product call-site migration, no style
+override, no product source change; Keel's own screens are not lazy-loaded by
+this bump (upstream demo/preview lazy loading applies to upstream demo pages;
+Keel consumes `src/sg/**` only via the barrel `web/src/ui/solid-glass.ts`
+`export *`). Because `src/sg/index.ts` diff is empty there is no new barrel
+export — `solid-glass.smoke.test.tsx` updates `SG_VERSION`/`sgVersion` to
+`2.9.8` and records the additive-props/lazy-demo facts as a note (optional
+props are type-level, not runtime-inspectable on the component functions; no
+vacuous assertion added). No test adaptation needed (no existing behaviour
+changed). Keel theme sha unchanged
+(`e288bd5b7f0791ba383a093cfd7ca942afe77e2c92dcb47f7aaa9524a76d8378`).
+Keel `web/nsh.json`, `web/kit/nsh.json`, both `nsh.lock` files, CI/release and
+app version untouched. `docs/releases/*` untouched.
+
+**Gates run:** `cd web && nsh check` exit 0 (`✓ No type errors`); `cd
+web/kit && nsh check` exit 0 (`✓ No type errors`; pre-existing `unknown class`
+warnings only); `nsh test --target tui src/ui/solid-glass.smoke.test.tsx` →
+2 tests passed; `nsh test --target tui src/ui/kit/components/overlay.test.tsx
+src/ui/kit/components/s3-b0-prereq.test.tsx` → 12 tests passed;
+`theme-stock-equivalence` pass; `kit-disposition`/`solid-glass-imports`/
+`sg-no-style-override`/`kit-imports`/`ui-doctrine-lint` self-tests + clean
+runs; `web-tests-shards --check`; `site/scripts/check-citations.mjs` +
+`parity.mjs`; `lint-solid-glass` self-test 28 checks + `--root web/src/ui/kit`
+78 clean + `--root web` 443 clean; upstream `check-kit-contracts.mjs
+--self-test` 539 checks; `openspec validate` both changes; `git diff --check`
+clean.
+
+**Version refs updated to `sg-v2.9.8`:** `NOTICE` (tag `sg-v2.9.8`, commit
+`05583e6fe746e7c8d4e05b1b526366a4adfcae6b`), `design/PRODUCT-DESIGN.md`,
+`web/README.md`, `web/src/ui/solid-glass.smoke.test.tsx` (`SG_VERSION=2.9.8` +
+`sgVersion=2.9.8` + additive-minor note), `scripts/kit-disposition.mjs` pin
+wording, kit comment current-pin wording, OpenSpec current-pin text.
+**Visual risk:** theme identical and no product visual source changed
+upstream (demo-only lazy loading); no new evidence dir (no screenshot diff
 claimed). Not merged; independent review follows.
 
 ## 10. Explicit non-goals and residuals

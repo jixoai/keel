@@ -1,5 +1,5 @@
 // C2 · Segmented — issue #528 S3 B3: Solid Glass `Segmented` (data API)
-// re-exported from the pinned `sg-v2.9.7`, consumed as-is.
+// re-exported from the pinned `sg-v2.9.8`, consumed as-is.
 //
 // sg's contract: `Segmented({ items: NavItem[], value, onChange(id),
 // accessibilityLabel?, testID?, style? })` — a single-choice set in its
