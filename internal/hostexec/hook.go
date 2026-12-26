@@ -860,9 +860,12 @@ func (h *sessionHook) AllowPath(_ context.Context, action bashbridge.PathAction,
 }
 
 // inResolutionBuiltin reports whether the current goroutine's call stack is
-// inside gbash's command/type resolution builtin (the only callers that must
-// not resolve a denied PATH stub). runtime.Callers stays per-goroutine, so
-// this is safe under concurrent pipelines and background jobs.
+// inside gbash's resolution-only branch for `command -v`/`-V` or `type` (the
+// only callers that must not resolve a denied PATH stub). gbash's
+// commandBuiltin also serves plain `command CMD ARG...`; that execution wrapper
+// is intentionally not matched, so a target argument is never treated as a
+// resolution query. runtime.Callers stays per-goroutine, so this is safe under
+// concurrent pipelines and background jobs.
 func inResolutionBuiltin() bool {
 	pcs := make([]uintptr, 32)
 	n := runtime.Callers(2, pcs)
@@ -870,8 +873,12 @@ func inResolutionBuiltin() bool {
 	for {
 		frame, more := frames.Next()
 		switch {
-		case strings.HasSuffix(frame.Function, ".commandBuiltin"),
-			strings.HasSuffix(frame.Function, ".typeBuiltin"),
+		// Only the resolution-only frames scope the refusal: gbash's
+		// commandBuiltin also serves the plain `command CMD ARG...` execution
+		// wrapper, which must not turn a denied target argument into a stat
+		// refusal. typeMatches is the resolution branch shared by `command -v/-V`
+		// and `type`; typeBuiltin is the type resolver itself.
+		case strings.HasSuffix(frame.Function, ".typeBuiltin"),
 			strings.HasSuffix(frame.Function, ".typeMatches"):
 			return true
 		}

@@ -1728,3 +1728,74 @@ func TestConcurrentResolutionDoesNotCrossTalk(t *testing.T) {
 		}
 	}
 }
+
+// TestPlainCommandWrapperIsNotResolution pins delta-4: the stack check must
+// match only resolution-only frames (typeMatches/typeBuiltin), never the plain
+// `command CMD ARG...` execution wrapper. `command vite` (and -p/--/builtin
+// variants) must give the view refusal with exactly one audit, and
+// `command test -e /usr/bin/vite` must return 0 with no denial.
+func TestPlainCommandWrapperIsNotResolution(t *testing.T) {
+	env := newHostExecEnv(t, nil)
+	env.source.put(env.tenant, access.PermissionPolicy{
+		Subject: access.PolicySubject{Kind: execpolicy.SubjectTenant, ID: env.tenant.String()},
+		Default: execpolicy.ModeAllow,
+		Rules: []execpolicy.Rule{
+			{Mode: execpolicy.ModeDeny, Name: "vite"},
+			{Mode: execpolicy.ModeDeny, Name: "git"},
+		},
+	})
+	ctx := context.Background()
+	for _, script := range []string{
+		"command vite; echo after=$?",
+		"command -p vite; echo after=$?",
+		"command -- vite; echo after=$?",
+		"builtin command vite; echo after=$?",
+		"command git; echo after=$?",
+	} {
+		env.resetEvents()
+		_, out, errOut, _ := env.runScript(ctx, script, nil)
+		if !strings.Contains(out, "after=126") || strings.Contains(errOut, "stat \"/usr/bin/vite\"") {
+			t.Fatalf("%q = stdout%q stderr=%q, want 126 with the view refusal, not a stat denial", script, out, errOut)
+		}
+		if !strings.Contains(errOut, "the command is not in this sandbox's command view") {
+			t.Fatalf("%q stderr = %q, want the view refusal message", script, errOut)
+		}
+		if audits := env.eventsNamed(EventHostExecDenied); len(audits) != 1 {
+			t.Fatalf("%q audits = %d, want exactly 1: %+v", script, len(audits), audits)
+		}
+	}
+	for _, script := range []string{
+		"command test -e /usr/bin/vite; echo rc=$?",
+		"command test -f /usr/bin/vite; echo rc=$?",
+		"command test -d /usr/bin; echo rc=$?",
+	} {
+		env.resetEvents()
+		_, out, errOut, _ := env.runScript(ctx, script, nil)
+		if !strings.Contains(out, "rc=0") || errOut != "" {
+			t.Fatalf("%q = stdout%q stderr=%q, want rc=0 and no denial", script, out, errOut)
+		}
+		if audits := env.eventsNamed(EventHostExecDenied); len(audits) != 0 {
+			t.Fatalf("%q audits = %d, want 0", script, len(audits))
+		}
+	}
+	// Resolution forms in nested contexts still refuse with one audit each.
+	for _, script := range []string{
+		"command -v vite; echo rc=$?",
+		"builtin command -v vite; echo rc=$?",
+		"(command -v vite); echo rc=$?",
+		"x=$(command -v vite); echo rc=$? x=$x",
+		"! command -v vite; echo rc=$?",
+		"time command -v vite; echo rc=$?",
+		"eval 'command -v vite'; echo rc=$?",
+		"f() { command -v vite; }; f; echo rc=$?",
+	} {
+		env.resetEvents()
+		_, out, errOut, _ := env.runScript(ctx, script, nil)
+		if strings.Contains(out, "/vite") || strings.Contains(errOut, "not in this sandbox's command view") {
+			t.Fatalf("%q resolved a denied path or used the view refusal: stdout=%q stderr=%q", script, out, errOut)
+		}
+		if audits := env.eventsNamed(EventHostExecDenied); len(audits) != 1 {
+			t.Fatalf("%q audits = %d, want exactly 1 (stdout=%q stderr=%q)", script, len(audits), out, errOut)
+		}
+	}
+}
