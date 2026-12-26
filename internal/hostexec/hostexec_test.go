@@ -917,7 +917,7 @@ func TestCommandVIsTruthfulForDeniedNames(t *testing.T) {
 		Rules:   []execpolicy.Rule{{Mode: execpolicy.ModeDeny, Name: "vite"}, {Mode: execpolicy.ModeDeny, Pattern: "vite*"}},
 	})
 	ctx := context.Background()
-	_, stdout, stderr, _ := env.runScript(ctx, "command -v node; echo node=$?; command -v ls; echo ls=$?", nil)
+	_, stdout, _, _ := env.runScript(ctx, "command -v node; echo node=$?; command -v ls; echo ls=$?", nil)
 	if !strings.Contains(stdout, "node=0") || !strings.Contains(stdout, "ls=0") {
 		t.Fatalf("allowed names are not resolvable: %q", stdout)
 	}
@@ -932,7 +932,6 @@ func TestCommandVIsTruthfulForDeniedNames(t *testing.T) {
 			}
 		}
 	}
-	_ = stderr
 }
 
 func TestMatchedRuleExecutableIsLaunched(t *testing.T) {
@@ -1131,12 +1130,19 @@ func TestRealNodeAndGitAcceptance(t *testing.T) {
 		if err != nil {
 			return "", false
 		}
+		// The containment root is the canonical binary's directory, so the
+		// canonical basename must still be the requested name. A PATH shim whose
+		// symlink resolves to a differently named binary (vite-plus `node` -> `vp`)
+		// is not that executable and cannot be contained by its own directory.
+		if filepath.Base(resolved) != name {
+			return "", false
+		}
 		return filepath.Dir(resolved), true
 	}
 	nodeDir, hasNode := canonicalDir("node")
 	gitDir, hasGit := canonicalDir("git")
 	if !hasNode || !hasGit {
-		t.Skipf("real node/git not installed (node=%v git=%v)", hasNode, hasGit)
+		t.Skipf("no canonically named real node/git under a host root (node=%v git=%v)", hasNode, hasGit)
 	}
 	roots := []string{nodeDir}
 	if gitDir != nodeDir {
@@ -1164,7 +1170,13 @@ func TestRealNodeAndGitAcceptance(t *testing.T) {
 	if result.ExitCode != 0 {
 		t.Fatalf("real binary exit = %d stdout=%q stderr=%q", result.ExitCode, stdout.String(), stderr.String())
 	}
-	if !strings.Contains(stdout.String(), "v") || !strings.Contains(stdout.String(), "git version") {
+	hasNodeVersion := false
+	for _, line := range strings.Split(stdout.String(), "\n") {
+		if len(line) > 1 && line[0] == 'v' && line[1] >= '0' && line[1] <= '9' {
+			hasNodeVersion = true
+		}
+	}
+	if !hasNodeVersion || !strings.Contains(stdout.String(), "git version") {
 		t.Fatalf("real binaries did not run: stdout=%q stderr=%q", stdout.String(), stderr.String())
 	}
 }
