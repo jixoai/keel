@@ -2559,7 +2559,7 @@ panel (`ComponentsPreviewPanel.tsx` +59/−527, `helpers.ts` 106/63,
 `manifest.ts` +19, `registry.tsx` +2, `specimens/preview.tsx` +182, tests);
 `locales/preview-catalog.{en,zh-CN}.yml` +66 each, `preview.{en,zh-CN}.yml`
 +1; `scripts/check-kit-contracts.mjs` +912/−4 (new rule (s) public preview
-boundary 55 probes + 41 self-test cases → **533 self-checks**);
+boundary 59 probes + 41 self-test cases → **533 self-checks**);
 `scripts/check-kit-coverage.mjs` +4; `scripts/check-contrast.mjs` 85
 self-tests unchanged (brand-ink target moved to `src/sg/preview/panel.tsx`);
 `scripts/lint-solid-glass.mjs` diff **empty**; `theme/` diff **empty**;

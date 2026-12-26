@@ -78,7 +78,7 @@ test/contract/docs-only + SpotlightCard inner light derived `-light` testID;
 no new barrel export, no public API prop/theme/motion/runtime change; theme
 sha unchanged; nsh 0.11.0 unchanged; Keel adapted only its Segmented test
 assertions) — and the separate **`sg-v2.9.6` patch bump
-(`chore/sg-v2.9.6-bump`) now pins `sg-v2.9.6`** — 1 upstream tag after
+(`chore/sg-v2.9.6-bump`) pinned `sg-v2.9.6`** — 1 upstream tag after
 `sg-v2.9.5` (`sg-v2.9.6` consumer lint edges: lint/docs-only, consumer lint
 `scripts/lint-solid-glass.mjs` `standard-select` hardened — type-only
 imports/re-exports skipped; namespace imports/uses and raw/named/aliased/
@@ -176,7 +176,7 @@ records the pin it captured on.
   2.9.6→2.9.7; demo `src/preview/*` adapts to the public panel; locales
   `preview-catalog.{en,zh-CN}.yml` +66 each and `preview.{en,zh-CN}.yml` +1;
   `scripts/check-kit-contracts.mjs` +912/−4 (new rule (s) public preview
-  boundary 55 probes + 41 self-test cases → 533 self-checks);
+  boundary 59 probes + 41 self-test cases → 533 self-checks);
   `scripts/check-contrast.mjs` 85 self-tests unchanged; `scripts/check-kit-coverage.mjs`
   +4; `scripts/lint-solid-glass.mjs` diff empty; theme diff empty; README ×12,
   `AGENTS.md`, `INTEGRATION.md`; upstream OpenSpec archived

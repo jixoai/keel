@@ -1208,7 +1208,7 @@ in this change. Historical entries (B0/planning snapshots on `sg-v1.8.1`/
   2.9.6→2.9.7; demo `src/preview/*` adapted to the public panel; locales
   `preview-catalog.{en,zh-CN}.yml` +66 each, `preview.{en,zh-CN}.yml` +1;
   `scripts/check-kit-contracts.mjs` +912/−4 (rule (s) public preview boundary
-  55 probes + 41 self-test cases → 533 self-checks); `scripts/check-kit-coverage.mjs`
+  59 probes + 41 self-test cases → 533 self-checks); `scripts/check-kit-coverage.mjs`
   +4; `scripts/check-contrast.mjs` 85 self-tests unchanged (brand-ink target
   moved to `src/sg/preview/panel.tsx`); `scripts/lint-solid-glass.mjs` diff
   empty; `theme/` diff empty; README ×12, `AGENTS.md`, `INTEGRATION.md`;
