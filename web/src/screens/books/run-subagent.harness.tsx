@@ -56,7 +56,7 @@ const ACCOUNT: AccountView = {
 
 const TEAM: TeamBotView = {
   teamBotId: TEAM_ID,
-  name: "客服团队",
+  name: "客服一队",
   mission: "在 4 小时内解决客户问题，无法解决时升级人工。",
   roster: [{ botId: "bot-captain", role: "captain" }],
   revision: 1,

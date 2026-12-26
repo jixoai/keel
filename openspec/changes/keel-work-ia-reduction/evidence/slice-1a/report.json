@@ -1,0 +1,936 @@
+{
+  "change": "keel-work-ia-reduction",
+  "issue": "#371",
+  "capturedAt": "2026-12-26T18:53:00.692Z",
+  "baseCommit": "d26c4eb0",
+  "mainHead": "47b0ba4b",
+  "codeCommit": "0548ef0b",
+  "sourceDirtyAtCapture": false,
+  "dirtyPaths": [],
+  "checks": [
+    {
+      "id": "gate-gone:before:1280x900",
+      "label": "before 1280x900 captured with the auth gate gone",
+      "ok": true,
+      "detail": {
+        "gatePresent": 0,
+        "loginText": false
+      }
+    },
+    {
+      "id": "size:before-1280x900.png",
+      "label": "before-1280x900.png is 1280×900",
+      "ok": true,
+      "detail": {
+        "width": 1280,
+        "height": 900
+      }
+    },
+    {
+      "id": "frame:before-1280x900.png",
+      "label": "before-1280x900.png is a real Work frame (not a dark login card)",
+      "ok": true,
+      "detail": {
+        "meanLuminance": 28.76,
+        "brightShare": 0.92,
+        "floor": 20
+      }
+    },
+    {
+      "id": "rows:before:1280x900",
+      "label": "before 1280x900 lists every visible employee (6)",
+      "ok": true,
+      "detail": [
+        "184367c8-1111-4111-8111-184367c81843",
+        "ee6e29c9-1111-4111-8111-ee6e29c9ee6e",
+        "e769e876-1111-4111-8111-e769e876e769",
+        "691a7bf8-1111-4111-8111-691a7bf8691a",
+        "f4920e3e-1111-4111-8111-f4920e3ef492",
+        "da2c36be-1111-4111-8111-da2c36beda2c"
+      ]
+    },
+    {
+      "id": "flat:1280x900",
+      "label": "before: the flat roster has no team section and no unteamed section",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "id": "size:before-1280x900-clicked.png",
+      "label": "before-1280x900-clicked.png is 1280×900",
+      "ok": true,
+      "detail": {
+        "width": 1280,
+        "height": 900
+      }
+    },
+    {
+      "id": "frame:before-1280x900-clicked.png",
+      "label": "before-1280x900-clicked.png is a real Work frame (not a dark login card)",
+      "ok": true,
+      "detail": {
+        "meanLuminance": 30.18,
+        "brightShare": 0.97,
+        "floor": 20
+      }
+    },
+    {
+      "id": "no-gate-clicked:before:1280x900",
+      "label": "before 1280x900 clicked frame has no auth gate",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "stay:1280x900",
+      "label": "before 1280x900 keeps the row count",
+      "ok": true,
+      "detail": {
+        "initial": 6,
+        "clicked": 6
+      }
+    },
+    {
+      "id": "defect:1280x900",
+      "label": "before: opening a Bot moves it first (the reported defect)",
+      "ok": true,
+      "detail": {
+        "opened": "管家",
+        "first": "管家"
+      }
+    },
+    {
+      "id": "no-page-errors:before:1280x900",
+      "label": "the fixture page raised no runtime error",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "id": "size:before-390x844.png",
+      "label": "before-390x844.png is 390×844",
+      "ok": true,
+      "detail": {
+        "width": 390,
+        "height": 844
+      }
+    },
+    {
+      "id": "frame:before-390x844.png",
+      "label": "before-390x844.png is a real Work frame (not a dark login card)",
+      "ok": true,
+      "detail": {
+        "meanLuminance": 33.53,
+        "brightShare": 1.08,
+        "floor": 20
+      }
+    },
+    {
+      "id": "rows:before:390x844",
+      "label": "before 390x844 lists every visible employee (6)",
+      "ok": true,
+      "detail": [
+        "184367c8-1111-4111-8111-184367c81843",
+        "ee6e29c9-1111-4111-8111-ee6e29c9ee6e",
+        "e769e876-1111-4111-8111-e769e876e769",
+        "691a7bf8-1111-4111-8111-691a7bf8691a",
+        "f4920e3e-1111-4111-8111-f4920e3ef492",
+        "da2c36be-1111-4111-8111-da2c36beda2c"
+      ]
+    },
+    {
+      "id": "flat:390x844",
+      "label": "before: the flat roster has no team section and no unteamed section",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "id": "size:before-390x844-clicked.png",
+      "label": "before-390x844-clicked.png is 390×844",
+      "ok": true,
+      "detail": {
+        "width": 390,
+        "height": 844
+      }
+    },
+    {
+      "id": "frame:before-390x844-clicked.png",
+      "label": "before-390x844-clicked.png is a real Work frame (not a dark login card)",
+      "ok": true,
+      "detail": {
+        "meanLuminance": 38.99,
+        "brightShare": 1.28,
+        "floor": 20
+      }
+    },
+    {
+      "id": "no-gate-clicked:before:390x844",
+      "label": "before 390x844 clicked frame has no auth gate",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "stay:390x844",
+      "label": "before 390x844 keeps the row count",
+      "ok": true,
+      "detail": {
+        "initial": 6,
+        "clicked": 6
+      }
+    },
+    {
+      "id": "defect:390x844",
+      "label": "before: opening a Bot moves it first (the reported defect)",
+      "ok": true,
+      "detail": {
+        "opened": "管家",
+        "first": "管家"
+      }
+    },
+    {
+      "id": "no-page-errors:before:390x844",
+      "label": "the fixture page raised no runtime error",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "id": "gate-gone:after:1280x900",
+      "label": "after 1280x900 captured with the auth gate gone",
+      "ok": true,
+      "detail": {
+        "gatePresent": 0,
+        "loginText": false
+      }
+    },
+    {
+      "id": "size:after-1280x900.png",
+      "label": "after-1280x900.png is 1280×900",
+      "ok": true,
+      "detail": {
+        "width": 1280,
+        "height": 900
+      }
+    },
+    {
+      "id": "frame:after-1280x900.png",
+      "label": "after-1280x900.png is a real Work frame (not a dark login card)",
+      "ok": true,
+      "detail": {
+        "meanLuminance": 29.27,
+        "brightShare": 0.96,
+        "floor": 20
+      }
+    },
+    {
+      "id": "rows:after:1280x900",
+      "label": "after 1280x900 lists every visible employee (6)",
+      "ok": true,
+      "detail": [
+        "da2c36be-1111-4111-8111-da2c36beda2c",
+        "691a7bf8-1111-4111-8111-691a7bf8691a",
+        "e769e876-1111-4111-8111-e769e876e769",
+        "ee6e29c9-1111-4111-8111-ee6e29c9ee6e",
+        "184367c8-1111-4111-8111-184367c81843",
+        "f4920e3e-1111-4111-8111-f4920e3ef492"
+      ]
+    },
+    {
+      "id": "sections:1280x900",
+      "label": "after: unteamed section first, then teams by code-unit name",
+      "ok": true,
+      "detail": [
+        {
+          "id": "work-roster-unassigned",
+          "y": 200
+        },
+        {
+          "id": "work-team-66fcad09-1111-4111-8111-66fcad0966fc",
+          "y": 298
+        },
+        {
+          "id": "work-team-bfb7f85f-1111-4111-8111-bfb7f85fbfb7",
+          "y": 413
+        }
+      ]
+    },
+    {
+      "id": "order:1280x900",
+      "label": "after: row order is unteamed → 内容运营(知识库) → 客服一队(售后升级/客服一号/订单查询/退款专员)",
+      "ok": true,
+      "detail": [
+        "管家",
+        "知识库",
+        "售后升级",
+        "客服一号",
+        "订单查询",
+        "退款专员"
+      ]
+    },
+    {
+      "id": "unteamed:1280x900",
+      "label": "after: 管家 is in the unteamed section",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "team-members:1280x900",
+      "label": "after: 客服一号 is listed under 客服一队",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "no-team-content-support:1280x900",
+      "label": "after: 知识库 is under 内容运营 (first team by code-unit order), not duplicated in 客服一队",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "size:after-1280x900-clicked.png",
+      "label": "after-1280x900-clicked.png is 1280×900",
+      "ok": true,
+      "detail": {
+        "width": 1280,
+        "height": 900
+      }
+    },
+    {
+      "id": "frame:after-1280x900-clicked.png",
+      "label": "after-1280x900-clicked.png is a real Work frame (not a dark login card)",
+      "ok": true,
+      "detail": {
+        "meanLuminance": 30.42,
+        "brightShare": 1.01,
+        "floor": 20
+      }
+    },
+    {
+      "id": "no-gate-clicked:after:1280x900",
+      "label": "after 1280x900 clicked frame has no auth gate",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "stay:1280x900",
+      "label": "after 1280x900 keeps the row count",
+      "ok": true,
+      "detail": {
+        "initial": 6,
+        "clicked": 6
+      }
+    },
+    {
+      "id": "stable:1280x900",
+      "label": "after: opening a Bot does not reorder the first level",
+      "ok": true,
+      "detail": {
+        "initial": [
+          "管家",
+          "知识库",
+          "售后升级",
+          "客服一号",
+          "订单查询",
+          "退款专员"
+        ],
+        "clicked": [
+          "管家",
+          "知识库",
+          "售后升级",
+          "客服一号",
+          "订单查询",
+          "退款专员"
+        ]
+      }
+    },
+    {
+      "id": "no-page-errors:after:1280x900",
+      "label": "the fixture page raised no runtime error",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "id": "size:after-390x844.png",
+      "label": "after-390x844.png is 390×844",
+      "ok": true,
+      "detail": {
+        "width": 390,
+        "height": 844
+      }
+    },
+    {
+      "id": "frame:after-390x844.png",
+      "label": "after-390x844.png is a real Work frame (not a dark login card)",
+      "ok": true,
+      "detail": {
+        "meanLuminance": 35.29,
+        "brightShare": 1.23,
+        "floor": 20
+      }
+    },
+    {
+      "id": "rows:after:390x844",
+      "label": "after 390x844 lists every visible employee (6)",
+      "ok": true,
+      "detail": [
+        "da2c36be-1111-4111-8111-da2c36beda2c",
+        "691a7bf8-1111-4111-8111-691a7bf8691a",
+        "e769e876-1111-4111-8111-e769e876e769",
+        "ee6e29c9-1111-4111-8111-ee6e29c9ee6e",
+        "184367c8-1111-4111-8111-184367c81843",
+        "f4920e3e-1111-4111-8111-f4920e3ef492"
+      ]
+    },
+    {
+      "id": "sections:390x844",
+      "label": "after: unteamed section first, then teams by code-unit name",
+      "ok": true,
+      "detail": [
+        {
+          "id": "work-roster-unassigned",
+          "y": 196
+        },
+        {
+          "id": "work-team-66fcad09-1111-4111-8111-66fcad0966fc",
+          "y": 294
+        },
+        {
+          "id": "work-team-bfb7f85f-1111-4111-8111-bfb7f85fbfb7",
+          "y": 409
+        }
+      ]
+    },
+    {
+      "id": "order:390x844",
+      "label": "after: row order is unteamed → 内容运营(知识库) → 客服一队(售后升级/客服一号/订单查询/退款专员)",
+      "ok": true,
+      "detail": [
+        "管家",
+        "知识库",
+        "售后升级",
+        "客服一号",
+        "订单查询",
+        "退款专员"
+      ]
+    },
+    {
+      "id": "unteamed:390x844",
+      "label": "after: 管家 is in the unteamed section",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "team-members:390x844",
+      "label": "after: 客服一号 is listed under 客服一队",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "no-team-content-support:390x844",
+      "label": "after: 知识库 is under 内容运营 (first team by code-unit order), not duplicated in 客服一队",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "size:after-390x844-clicked.png",
+      "label": "after-390x844-clicked.png is 390×844",
+      "ok": true,
+      "detail": {
+        "width": 390,
+        "height": 844
+      }
+    },
+    {
+      "id": "frame:after-390x844-clicked.png",
+      "label": "after-390x844-clicked.png is a real Work frame (not a dark login card)",
+      "ok": true,
+      "detail": {
+        "meanLuminance": 38.04,
+        "brightShare": 1.31,
+        "floor": 20
+      }
+    },
+    {
+      "id": "no-gate-clicked:after:390x844",
+      "label": "after 390x844 clicked frame has no auth gate",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "stay:390x844",
+      "label": "after 390x844 keeps the row count",
+      "ok": true,
+      "detail": {
+        "initial": 6,
+        "clicked": 6
+      }
+    },
+    {
+      "id": "stable:390x844",
+      "label": "after: opening a Bot does not reorder the first level",
+      "ok": true,
+      "detail": {
+        "initial": [
+          "管家",
+          "知识库",
+          "售后升级",
+          "客服一号",
+          "订单查询",
+          "退款专员"
+        ],
+        "clicked": [
+          "管家",
+          "知识库",
+          "售后升级",
+          "客服一号",
+          "订单查询",
+          "退款专员"
+        ]
+      }
+    },
+    {
+      "id": "no-page-errors:after:390x844",
+      "label": "the fixture page raised no runtime error",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "id": "clean-source-at-capture",
+      "label": "the source tree was clean at capture (outside this change's evidence directory)",
+      "ok": true,
+      "detail": {
+        "dirtyPaths": []
+      }
+    }
+  ],
+  "shots": [
+    {
+      "name": "before-1280x900.png",
+      "label": "before 1280x900: Work > Bots, initial order",
+      "width": 1280,
+      "height": 900,
+      "bytes": 95787,
+      "sha256": "6bf2141481cb41dfb4611ce077faf5a2cb8a8c2e40e361121323ff9cddeca4ac",
+      "meanLuminance": 28.76,
+      "brightShare": 0.92,
+      "expected": {
+        "width": 1280,
+        "height": 900
+      }
+    },
+    {
+      "name": "before-1280x900-clicked.png",
+      "label": "before 1280x900: after opening 管家",
+      "width": 1280,
+      "height": 900,
+      "bytes": 107358,
+      "sha256": "d0459bbd9d7304f98e720605461beeec735554b2593f32ba9c6e01ad6d4a4c48",
+      "meanLuminance": 30.18,
+      "brightShare": 0.97,
+      "expected": {
+        "width": 1280,
+        "height": 900
+      }
+    },
+    {
+      "name": "before-390x844.png",
+      "label": "before 390x844: Work > Bots, initial order",
+      "width": 390,
+      "height": 844,
+      "bytes": 42809,
+      "sha256": "02bbd66d77dfbfd4f5f44841c29e11ccd1a4cfe47cb9dce21262a7ecd3520954",
+      "meanLuminance": 33.53,
+      "brightShare": 1.08,
+      "expected": {
+        "width": 390,
+        "height": 844
+      }
+    },
+    {
+      "name": "before-390x844-clicked.png",
+      "label": "before 390x844: after opening 管家",
+      "width": 390,
+      "height": 844,
+      "bytes": 52787,
+      "sha256": "37c7e4536557b490bdddda0d069ab2f92f8a01dea6cafdf22d85b1eb68a2f56a",
+      "meanLuminance": 38.99,
+      "brightShare": 1.28,
+      "expected": {
+        "width": 390,
+        "height": 844
+      }
+    },
+    {
+      "name": "after-1280x900.png",
+      "label": "after 1280x900: Work > Bots, initial order",
+      "width": 1280,
+      "height": 900,
+      "bytes": 109505,
+      "sha256": "2ba962ae427a3d8d3e248aced7273f05f305cbf949113040808de42fe7675dbb",
+      "meanLuminance": 29.27,
+      "brightShare": 0.96,
+      "expected": {
+        "width": 1280,
+        "height": 900
+      }
+    },
+    {
+      "name": "after-1280x900-clicked.png",
+      "label": "after 1280x900: after opening 退款专员",
+      "width": 1280,
+      "height": 900,
+      "bytes": 121742,
+      "sha256": "5ae52d0ecf68fafcf675531764e11993185ac8cfecf5a05bd15359df8ba729ee",
+      "meanLuminance": 30.42,
+      "brightShare": 1.01,
+      "expected": {
+        "width": 1280,
+        "height": 900
+      }
+    },
+    {
+      "name": "after-390x844.png",
+      "label": "after 390x844: Work > Bots, initial order",
+      "width": 390,
+      "height": 844,
+      "bytes": 56025,
+      "sha256": "a5eb230e45e56ca5e760ed27b2cddc60f5afc412b1e6bda00792bca8b3265138",
+      "meanLuminance": 35.29,
+      "brightShare": 1.23,
+      "expected": {
+        "width": 390,
+        "height": 844
+      }
+    },
+    {
+      "name": "after-390x844-clicked.png",
+      "label": "after 390x844: after opening 退款专员",
+      "width": 390,
+      "height": 844,
+      "bytes": 61937,
+      "sha256": "082c9f28c7d27888e87019ebb8522b36678c570488ac24478d91d34258852ddc",
+      "meanLuminance": 38.04,
+      "brightShare": 1.31,
+      "expected": {
+        "width": 390,
+        "height": 844
+      }
+    }
+  ],
+  "viewport": {
+    "before": {
+      "1280x900": {
+        "initial": [
+          {
+            "id": "184367c8-1111-4111-8111-184367c81843",
+            "name": "订单查询",
+            "y": 200
+          },
+          {
+            "id": "ee6e29c9-1111-4111-8111-ee6e29c9ee6e",
+            "name": "客服一号",
+            "y": 268
+          },
+          {
+            "id": "e769e876-1111-4111-8111-e769e876e769",
+            "name": "售后升级",
+            "y": 336
+          },
+          {
+            "id": "691a7bf8-1111-4111-8111-691a7bf8691a",
+            "name": "知识库",
+            "y": 404
+          },
+          {
+            "id": "f4920e3e-1111-4111-8111-f4920e3ef492",
+            "name": "退款专员",
+            "y": 472
+          },
+          {
+            "id": "da2c36be-1111-4111-8111-da2c36beda2c",
+            "name": "管家",
+            "y": 540
+          }
+        ],
+        "sections": [],
+        "clicked": [
+          {
+            "id": "da2c36be-1111-4111-8111-da2c36beda2c",
+            "name": "管家",
+            "y": 200
+          },
+          {
+            "id": "184367c8-1111-4111-8111-184367c81843",
+            "name": "订单查询",
+            "y": 392
+          },
+          {
+            "id": "ee6e29c9-1111-4111-8111-ee6e29c9ee6e",
+            "name": "客服一号",
+            "y": 460
+          },
+          {
+            "id": "e769e876-1111-4111-8111-e769e876e769",
+            "name": "售后升级",
+            "y": 528
+          },
+          {
+            "id": "691a7bf8-1111-4111-8111-691a7bf8691a",
+            "name": "知识库",
+            "y": 596
+          },
+          {
+            "id": "f4920e3e-1111-4111-8111-f4920e3ef492",
+            "name": "退款专员",
+            "y": 664
+          }
+        ],
+        "opened": "da2c36be-1111-4111-8111-da2c36beda2c",
+        "frame": {
+          "gatePresent": 0,
+          "loginText": false
+        }
+      },
+      "390x844": {
+        "initial": [
+          {
+            "id": "184367c8-1111-4111-8111-184367c81843",
+            "name": "订单查询",
+            "y": 196
+          },
+          {
+            "id": "ee6e29c9-1111-4111-8111-ee6e29c9ee6e",
+            "name": "客服一号",
+            "y": 264
+          },
+          {
+            "id": "e769e876-1111-4111-8111-e769e876e769",
+            "name": "售后升级",
+            "y": 332
+          },
+          {
+            "id": "691a7bf8-1111-4111-8111-691a7bf8691a",
+            "name": "知识库",
+            "y": 400
+          },
+          {
+            "id": "f4920e3e-1111-4111-8111-f4920e3ef492",
+            "name": "退款专员",
+            "y": 468
+          },
+          {
+            "id": "da2c36be-1111-4111-8111-da2c36beda2c",
+            "name": "管家",
+            "y": 536
+          }
+        ],
+        "sections": [],
+        "clicked": [
+          {
+            "id": "da2c36be-1111-4111-8111-da2c36beda2c",
+            "name": "管家",
+            "y": 196
+          },
+          {
+            "id": "184367c8-1111-4111-8111-184367c81843",
+            "name": "订单查询",
+            "y": 391
+          },
+          {
+            "id": "ee6e29c9-1111-4111-8111-ee6e29c9ee6e",
+            "name": "客服一号",
+            "y": 459
+          },
+          {
+            "id": "e769e876-1111-4111-8111-e769e876e769",
+            "name": "售后升级",
+            "y": 527
+          },
+          {
+            "id": "691a7bf8-1111-4111-8111-691a7bf8691a",
+            "name": "知识库",
+            "y": 595
+          },
+          {
+            "id": "f4920e3e-1111-4111-8111-f4920e3ef492",
+            "name": "退款专员",
+            "y": 663
+          }
+        ],
+        "opened": "da2c36be-1111-4111-8111-da2c36beda2c",
+        "frame": {
+          "gatePresent": 0,
+          "loginText": false
+        }
+      }
+    },
+    "after": {
+      "1280x900": {
+        "initial": [
+          {
+            "id": "da2c36be-1111-4111-8111-da2c36beda2c",
+            "name": "管家",
+            "y": 226
+          },
+          {
+            "id": "691a7bf8-1111-4111-8111-691a7bf8691a",
+            "name": "知识库",
+            "y": 341
+          },
+          {
+            "id": "e769e876-1111-4111-8111-e769e876e769",
+            "name": "售后升级",
+            "y": 456
+          },
+          {
+            "id": "ee6e29c9-1111-4111-8111-ee6e29c9ee6e",
+            "name": "客服一号",
+            "y": 524
+          },
+          {
+            "id": "184367c8-1111-4111-8111-184367c81843",
+            "name": "订单查询",
+            "y": 592
+          },
+          {
+            "id": "f4920e3e-1111-4111-8111-f4920e3ef492",
+            "name": "退款专员",
+            "y": 660
+          }
+        ],
+        "sections": [
+          {
+            "id": "work-roster-unassigned",
+            "y": 200
+          },
+          {
+            "id": "work-team-66fcad09-1111-4111-8111-66fcad0966fc",
+            "y": 298
+          },
+          {
+            "id": "work-team-bfb7f85f-1111-4111-8111-bfb7f85fbfb7",
+            "y": 413
+          }
+        ],
+        "clicked": [
+          {
+            "id": "da2c36be-1111-4111-8111-da2c36beda2c",
+            "name": "管家",
+            "y": 226
+          },
+          {
+            "id": "691a7bf8-1111-4111-8111-691a7bf8691a",
+            "name": "知识库",
+            "y": 341
+          },
+          {
+            "id": "e769e876-1111-4111-8111-e769e876e769",
+            "name": "售后升级",
+            "y": 456
+          },
+          {
+            "id": "ee6e29c9-1111-4111-8111-ee6e29c9ee6e",
+            "name": "客服一号",
+            "y": 524
+          },
+          {
+            "id": "184367c8-1111-4111-8111-184367c81843",
+            "name": "订单查询",
+            "y": 592
+          },
+          {
+            "id": "f4920e3e-1111-4111-8111-f4920e3ef492",
+            "name": "退款专员",
+            "y": 660
+          }
+        ],
+        "opened": "f4920e3e-1111-4111-8111-f4920e3ef492",
+        "frame": {
+          "gatePresent": 0,
+          "loginText": false
+        }
+      },
+      "390x844": {
+        "initial": [
+          {
+            "id": "da2c36be-1111-4111-8111-da2c36beda2c",
+            "name": "管家",
+            "y": 222
+          },
+          {
+            "id": "691a7bf8-1111-4111-8111-691a7bf8691a",
+            "name": "知识库",
+            "y": 337
+          },
+          {
+            "id": "e769e876-1111-4111-8111-e769e876e769",
+            "name": "售后升级",
+            "y": 452
+          },
+          {
+            "id": "ee6e29c9-1111-4111-8111-ee6e29c9ee6e",
+            "name": "客服一号",
+            "y": 520
+          },
+          {
+            "id": "184367c8-1111-4111-8111-184367c81843",
+            "name": "订单查询",
+            "y": 588
+          },
+          {
+            "id": "f4920e3e-1111-4111-8111-f4920e3ef492",
+            "name": "退款专员",
+            "y": 656
+          }
+        ],
+        "sections": [
+          {
+            "id": "work-roster-unassigned",
+            "y": 196
+          },
+          {
+            "id": "work-team-66fcad09-1111-4111-8111-66fcad0966fc",
+            "y": 294
+          },
+          {
+            "id": "work-team-bfb7f85f-1111-4111-8111-bfb7f85fbfb7",
+            "y": 409
+          }
+        ],
+        "clicked": [
+          {
+            "id": "da2c36be-1111-4111-8111-da2c36beda2c",
+            "name": "管家",
+            "y": 222
+          },
+          {
+            "id": "691a7bf8-1111-4111-8111-691a7bf8691a",
+            "name": "知识库",
+            "y": 337
+          },
+          {
+            "id": "e769e876-1111-4111-8111-e769e876e769",
+            "name": "售后升级",
+            "y": 452
+          },
+          {
+            "id": "ee6e29c9-1111-4111-8111-ee6e29c9ee6e",
+            "name": "客服一号",
+            "y": 520
+          },
+          {
+            "id": "184367c8-1111-4111-8111-184367c81843",
+            "name": "订单查询",
+            "y": 588
+          },
+          {
+            "id": "f4920e3e-1111-4111-8111-f4920e3ef492",
+            "name": "退款专员",
+            "y": 656
+          }
+        ],
+        "opened": "f4920e3e-1111-4111-8111-f4920e3ef492",
+        "frame": {
+          "gatePresent": 0,
+          "loginText": false
+        }
+      }
+    }
+  }
+}

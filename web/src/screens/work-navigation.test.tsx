@@ -10,7 +10,7 @@
 // assertions pass on the wrong copy of the state.
 import { expect, open, test } from "nsh/test";
 
-type Scenario = "export-off" | "export-on" | "account-switch" | "source-gone" | "refresh-failure" | "project-board-permission" | "project-board-empty" | "project-board-error";
+type Scenario = "export-off" | "export-on" | "account-switch" | "source-gone" | "refresh-failure" | "project-board-permission" | "project-board-empty" | "project-board-error" | "roster-stable" | "roster-no-team-read" | "roster-team-error" | "roster-teams-pending" | "roster-teams-paging";
 
 const openHarness = (scenario: Scenario) =>
   open("./work-navigation.harness.tsx", {
@@ -248,4 +248,109 @@ test("work navigation: Project Board section shows a read error with retry", asy
   await app.press("id:work-project-toggle-project-board-harness");
   await app.waitFor("id:project-board-error-project-board-harness", { timeout: 30_000 });
   expect(app.shows("id:project-board-retry-project-board-harness")).toBe(true);
+}, 120_000);
+
+test("work navigation: roster is unteamed → team → Bots and keeps its order when a Bot is opened or a Session updates", async () => {
+  const app = await openHarness("roster-stable");
+  await app.waitFor("id:work-roster-unassigned", { timeout: 30_000 });
+  await app.waitFor("id:work-team-team-alpha", { timeout: 30_000 });
+  const y = (id: string) => app.layout(`id:${id}`)?.y ?? -1;
+  // The unteamed OwnerBot comes first, then the team; inside the team Bots are
+  // by name (Alice before Bob).
+  expect(y("work-roster-unassigned")).toBeLessThan(y("work-team-team-alpha"));
+  expect(y("work-bot-bot-owner")).toBeLessThan(y("work-bot-bot-alice"));
+  expect(y("work-bot-bot-alice")).toBeLessThan(y("work-bot-bot-bob"));
+
+  // Opening Bob used to pin it first (selection was an ordering input).
+  await app.press("id:work-roster-row-bot-bob");
+  await app.waitFor("id:work-bot-group-bot-bob");
+  expect(y("work-bot-bot-alice")).toBeLessThan(y("work-bot-bot-bob"));
+
+  // A Bot reply moves the Session's updated_at; the first level must not move.
+  await app.host.send("work-harness:bump-roster-session");
+  await app.waitFor("id:roster-session-s-roster-bob", { timeout: 10_000 });
+  expect(y("work-bot-bot-alice")).toBeLessThan(y("work-bot-bot-bob"));
+  expect(app.shows("id:work-bot-group-bot-bob")).toBe(true);
+}, 120_000);
+test("work navigation: without team_bot.read the roster is one flat list that says why and invents no team", async () => {
+  const app = await openHarness("roster-no-team-read");
+  await app.waitFor("id:work-roster-flat", { timeout: 30_000 });
+  await app.waitFor("id:work-roster-teams-permission", { timeout: 30_000 });
+  expect(app.texts().join("\n")).toContain("缺少 team_bot.read");
+  // No team section and no unteamed section: the flat list replaces the team level.
+  expect(app.shows("id:work-team-team-alpha")).toBe(false);
+  expect(app.shows("id:work-roster-unassigned")).toBe(false);
+  expect(app.texts().join("\n")).not.toContain("Alpha");
+  const y = (id: string) => app.layout(`id:${id}`)?.y ?? -1;
+  // Flat list: Bots by name, OwnerBot/Alice before Bob; opening a row still does not move it.
+  expect(app.shows("id:work-bot-bot-owner")).toBe(true);
+  expect(app.shows("id:work-bot-bot-alice")).toBe(true);
+  expect(app.shows("id:work-bot-bot-bob")).toBe(true);
+  await app.press("id:work-roster-row-bot-bob");
+  await app.waitFor("id:work-bot-group-bot-bob");
+  expect(y("work-bot-bot-alice")).toBeLessThan(y("work-bot-bot-bob"));
+}, 120_000);
+
+test("work navigation: a team index read failure falls back to the flat list and says why", async () => {
+  const app = await openHarness("roster-team-error");
+  await app.waitFor("id:work-roster-flat", { timeout: 30_000 });
+  await app.waitFor("id:work-roster-teams-error", { timeout: 30_000 });
+  const text = app.texts().join("\n");
+  expect(text).toContain("团队索引读取失败：按平铺名单显示");
+  expect(app.shows("id:work-team-team-alpha")).toBe(false);
+  expect(app.shows("id:work-roster-unassigned")).toBe(false);
+  // The team name is never invented and the employee rows stay usable.
+  expect(text).not.toContain("Alpha");
+  await app.press("id:work-roster-row-bot-bob");
+  await app.waitFor("id:work-bot-group-bot-bob");
+}, 120_000);
+
+test("work navigation: a pending team read waits briefly, then degrades to the flat list with the reason", async () => {
+  const app = await openHarness("roster-teams-pending");
+  // The grace window holds the roster in its loading face while the team read is in flight.
+  await app.waitFor("id:work-navigation-loading", { timeout: 30_000 });
+  expect(app.shows("id:work-roster-flat")).toBe(false);
+  await app.waitFor("id:work-roster-flat", { timeout: 15_000 });
+  expect(app.shows("id:work-roster-teams-slow")).toBe(true);
+  expect(app.texts().join("\n")).toContain("团队索引读取超时");
+  expect(app.shows("id:work-team-team-alpha")).toBe(false);
+  expect(app.shows("id:work-bot-bot-owner")).toBe(true);
+}, 120_000);
+
+test("work navigation: a truncated team index says so and loads the next page", async () => {
+  const app = await openHarness("roster-teams-paging");
+  await app.waitFor("id:work-team-team-alpha", { timeout: 30_000 });
+  await app.waitFor("id:work-roster-teams-more", { timeout: 30_000 });
+  expect(app.texts().join("\n")).toContain("还有更多团队未加载");
+  // Bob is not in a loaded team yet: he is listed unteamed for now.
+  await app.press("id:work-roster-load-more-teams");
+  await app.waitFor("id:work-team-team-beta", { timeout: 30_000 });
+  await app.waitFor("id:work-roster-teams-more", { state: "gone" });
+  // The next page moved Bob out of the unteamed section into Beta.
+  const y = (id: string) => app.layout(`id:${id}`)?.y ?? -1;
+  expect(y("work-bot-bot-bob")).toBeGreaterThan(y("work-team-team-beta"));
+}, 120_000);
+
+test("work navigation: fixture roster renders teams by code-unit name and puts the multi-team Bot under the first", async () => {
+  // The fixture's active teams: 内容运营 (U+5185) < 客服一队 (U+5BA2) in code
+  // units; 知识库 belongs to both and must appear once, under 内容运营. The
+  // TUI host previously fell back to code-point order for `localeCompare`;
+  // this asserts the host-independent comparator renders the same as web.
+  const view = await open("../../App.tsx", {
+    width: 1280,
+    height: 900,
+    locale: "zh-CN",
+    localeSettings: { languages: ["zh-CN"] },
+    host: { params: { fixture: true } },
+  });
+  await view.waitFor("id:work-mode-bots", { timeout: 30_000 });
+  await view.waitFor("id:work-roster-unassigned", { timeout: 30_000 });
+  await view.waitFor("id:work-team-66fcad09-1111-4111-8111-66fcad0966fc", { timeout: 30_000 });
+  await view.waitFor("id:work-team-bfb7f85f-1111-4111-8111-bfb7f85fbfb7", { timeout: 30_000 });
+  const y = (id: string) => view.layout(`id:${id}`)?.y ?? -1;
+  expect(y("work-roster-unassigned")).toBeLessThan(y("work-team-66fcad09-1111-4111-8111-66fcad0966fc"));
+  expect(y("work-team-66fcad09-1111-4111-8111-66fcad0966fc")).toBeLessThan(y("work-team-bfb7f85f-1111-4111-8111-bfb7f85fbfb7"));
+  const knowledgeId = "work-bot-691a7bf8-1111-4111-8111-691a7bf8691a";
+  expect(view.count(`id:work-team-66fcad09-1111-4111-8111-66fcad0966fc >> id:${knowledgeId}`)).toBe(1);
+  expect(view.count(`id:work-team-bfb7f85f-1111-4111-8111-bfb7f85fbfb7 >> id:${knowledgeId}`)).toBe(0);
 }, 120_000);

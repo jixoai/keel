@@ -10,7 +10,7 @@
 // task tree with a sub-agent and a fork member, and two attached references, so
 // every screenshot shows the panel reading data — not a mock.
 //
-//   package → serve → 客服团队 → 启动 → 运行页 → 任务面板（图 / 事件流 / 资源）
+//   package → serve → 客服一队 → 启动 → 运行页 → 任务面板（图 / 事件流 / 资源）
 //
 // It writes one PNG per step plus report.json (assertions, overflow
 // measurements and console errors). No credential is read or written: the
@@ -107,7 +107,7 @@ note('workspace shell', 'assert', await page.locator('text=工作区').first().i
 // 团队 is a chapter of the books shell (the left rail at this width).
 await page.locator(id('books-chapter-teams')).first().click();
 await page.waitForTimeout(700);
-await page.locator(label('打开团队 客服团队')).first().click();
+await page.locator(label('打开团队 客服一队')).first().click();
 await page.waitForTimeout(900);
 note('team page', 'assert', await page.locator(id('team-roster')).first().isVisible(), { text: 'team-roster' });
 

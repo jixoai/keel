@@ -77,11 +77,11 @@ for (const width of [1280, 1024, 1440]) {
   test(`TUI ${width}: 团队/账号/权限组/记录的表头压住数据列`, async () => {
     const app = await openApp(width);
 
-    // 团队 — the row the audit measured (客服团队).
+    // 团队 — the row the audit measured (客服一队).
     await openPrimaryNav(app, "teams");
     await app.waitFor("id:teams-table");
     const teamRow = "id:team-row-bfb7f85f-1111-4111-8111-bfb7f85fbfb7";
-    assertAligned(app, `${width} teams name`, "id:teams-table-head >> role:columnheader[团队]", `${teamRow} >> role:cell[客服团队]`);
+    assertAligned(app, `${width} teams name`, "id:teams-table-head >> role:columnheader[团队]", `${teamRow} >> role:cell[客服一队]`);
     assertAligned(app, `${width} teams captain`, "id:teams-table-head >> role:columnheader[队长]", `${teamRow} >> role:cell[客服一号]`);
     assertAligned(app, `${width} teams mission`, "id:teams-table-head >> role:columnheader[使命]", `${teamRow} >> role:cell[在 4 小时内解决客户问题。先查订单与物流；无法解决时升级给人工，并附上订单号、已尝试的步骤和客户原话。]`);
     assertAligned(app, `${width} teams members`, "id:teams-table-head >> role:columnheader[成员]", `${teamRow} >> role:cell[5]`);

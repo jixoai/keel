@@ -5,7 +5,7 @@
 
 ### Requirement: Work's Bots tab is the employee roster
 
-「工作」的 Bots 模式 MUST 以**全部在任员工**为一级列表，而不是「在会话投影里出现过的 Bot」。一级行 MUST 来自员工索引（`botAccess.bots()`），MUST 包含零会话员工；MUST NOT 由 `SessionSummary[].bot` 推导名单。二级 MUST 是该员工的 Session 列表，按 `updated_at` 倒序，与 Sessions 模式共用同一份投影，MUST NOT 另建会话副本或第二次查询。归档员工 MUST NOT 进入名单（Owner 2026-12-19）：MUST NOT 有「已归档」切换、计数或占位行。
+「工作」的 Bots 模式 MUST 以**全部在任员工**为名册数据源：一级先分团队（无团队段在最前，见下条），团队段内的员工 MUST 来自员工索引（`botAccess.bots()`），MUST 包含零会话员工；MUST NOT 由 `SessionSummary[].bot` 推导名单。展开某员工后 MUST 是它的 Session 列表，按 `updated_at` 倒序，与 Sessions 模式共用同一份投影，MUST NOT 另建会话副本或第二次查询。归档员工 MUST NOT 进入名单（Owner 2026-12-19）：MUST NOT 有「已归档」切换、计数或占位行。
 
 #### Scenario: employee without a session is listed
 
@@ -24,9 +24,77 @@
 - **WHEN** 读者在同一员工的二级列表与 Sessions 模式里看到同一条 Session
 - **THEN** 两处的标题、最后内容、时间一致
 
+### Requirement: The roster's first level is teams, then Bots
+
+名单一级 MUST 先按团队分组（数据来自 `botAccess.teams()` 的 `TeamBotView.roster[].botId` 归属），其下是该团队的 Bot，再展开是该 Bot 的 Session。没有团队的 Bot（如 OwnerBot）MUST 直接出现在一级的「未加入团队」段，MUST NOT 被放进任何虚构团队。同一 Bot 属于多个团队时 MUST 只出现一次，归属规则 MUST 确定并记录：按团队名称的**主机无关排序**（UTF-16 码元序，见排序条）后的第一个团队（同名以 `teamBotId` 稳定）。一个在任团队若归属后没有剩余 Bot MUST NOT 渲染空段。已归档团队 MUST NOT 参与分组；某 Bot 的唯一团队已归档时 MUST 计为无团队。
+
+#### Scenario: team section lists its roster Bots
+
+- **WHEN** 一个团队的 roster 有两位在任 Bot
+- **THEN** 该团队段下列出这两位 Bot
+- **AND** 每位 Bot 的会话仍在其自身的二级组内
+
+#### Scenario: unteamed Bot is a first-level section
+
+- **WHEN** 名单包含一位不属于任何在任团队的 Bot（如 OwnerBot）
+- **THEN** 它在「未加入团队」段直接出现于一级
+- **AND** 不被放入任何团队段
+
+#### Scenario: multi-team Bot appears once
+
+- **WHEN** 一位 Bot 同时属于 Alpha、Beta 两个团队
+- **THEN** 它只出现一次，位于按名称排序的第一个团队（Alpha）段下
+- **AND** 不会重复出现在 Beta 段
+
+#### Scenario: archived team does not group
+
+- **WHEN** 一位 Bot 的唯一团队已归档
+- **THEN** 该团队段不出现，该 Bot 在「未加入团队」段
+- **AND** 没有空的团队段占位
+
+#### Scenario: missing team permission falls back to a flat roster
+
+- **WHEN** 账号没有 `team_bot.read`，或团队索引读取失败
+- **THEN** 名单按一个平铺段显示全部在任 Bot，并说明未按团队分组的原因
+- **AND** 不显示任何猜测的团队名称
+
+#### Scenario: team read pending degrades after a bounded wait
+
+- **WHEN** 团队索引读取在等待窗口（约 4 秒）内没有返回
+- **THEN** 名单从骨架降级为平铺名单并写明原因（团队索引读取超时）
+- **AND** 团队读取之后返回时名单重新按团队分组
+
+#### Scenario: truncated team index says so and loads more
+
+- **WHEN** 团队索引返回 `hasMore=true`（默认一页 100 个团队）
+- **THEN** 名单说明还有更多团队未加载，并提供「加载更多团队」
+- **AND** 按下后加载下一页，未加载团队的员工随新团队归位
+
+### Requirement: Team-index degradation is honest
+
+缺少 `team_bot.read`、团队索引读取失败、传输不提供团队索引，或团队索引在等待窗口（约 4 秒）内未返回时，名单 MUST 退化为一个不分团队的平铺名单，并 MUST 如实说明原因；MUST NOT 臆造团队名。团队索引分页（默认 100）截断时 MUST 如实说明还有未加载团队（未加载团队的员工暂列「未加入团队」），并 MUST 提供加载下一页的动作；MUST NOT 在没有提示的情况下把未加载团队的员工当作无团队。
+
+#### Scenario: flat fallback names the missing capability
+
+- **WHEN** 账号没有 `team_bot.read`
+- **THEN** 名单显示一个平铺段并写明 `team_bot.read` 缺失
+- **AND** 不渲染任何团队段或「未加入团队」段，也不显示猜测的团队名
+
+#### Scenario: flat fallback names a failed team read
+
+- **WHEN** 团队索引读取失败
+- **THEN** 名单显示一个平铺段并写明团队索引读取失败
+- **AND** 员工行仍可展开查看会话
+
 ### Requirement: Roster ordering is stable
 
-一级排序 MUST 由「选中员工固定在首位」+「其余按该员工最近一条 Session 的 `updated_at` 与员工 `createdAt` 的较晚者倒序」组成。MUST NOT 再以 `last_user_message_at` 作为一级排序键；`last_user_message_at` MUST NOT 因 Bot 回复而改变一级顺序。选中与展开是视图状态，MUST NOT 写入服务端。
+一级排序 MUST 是确定性静态顺序，MUST NOT 依赖选中、展开或任何活跃度时间戳（Owner 2026-12-26；本规则取代旧「选中员工固定在首位 + 按 `max(最近会话 updated_at, bot.createdAt)` 倒序」的规则）：无团队段在最前，其后团队按名称；同一段内 Bot 按名称；二级会话仍按 `updated_at` 倒序。名称比较 MUST 是**主机无关排序**：UTF-16 码元序（`a < b ? -1 : a > b ? 1 : 0`），同名以 ID（`teamBotId` / Bot ID）稳定；MUST NOT 使用 `localeCompare`（ICU 与 NSH 引擎对中日韩名字给不同结果，会让 web 与 TUI 的一级顺序不一致）。点击/展开 Bot、打开会话、Bot 回复都 MUST NOT 改变一级顺序。`last_user_message_at` MUST NOT 作为一级排序键。选中与展开是视图状态，MUST NOT 写入服务端。
+
+#### Scenario: opening a Bot does not move it
+
+- **WHEN** 读者点开列表中间或末尾的一位 Bot
+- **THEN** 它的一级位置不变
+- **AND** 只展开/收起它的会话组
 
 #### Scenario: bot reply does not reorder the roster
 
@@ -36,8 +104,14 @@
 
 #### Scenario: zero-session employee keeps its position
 
-- **WHEN** 一位零会话员工与一位有会话员工并列
-- **THEN** 零会话员工按 `createdAt` 参与排序，不沉底、不消失
+- **WHEN** 一位零会话员工与有会话员工同段并列
+- **THEN** 零会话员工按名称参与排序，不沉底、不消失
+
+#### Scenario: CJK names sort the same on every host
+
+- **WHEN** 团队名是中文（如 内容运营 与 客服一队），且服务端返回的先后顺序相反
+- **THEN** 两个主机（web 与 TUI）都按 UTF-16 码元序给出同一顺序（内容运营在前）
+- **AND** 同时属于两队的 Bot 归入码元序在前的团队，且无论输入顺序如何结果一致
 
 ### Requirement: A Bot click expands its sessions; 新会话 opens a draft
 

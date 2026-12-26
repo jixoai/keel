@@ -797,7 +797,7 @@ export class FixtureIdentity implements IdentityApi {
 
   /** In-memory relation tuples for the share dialogs. The keys are
    * `<kind>:<resourceId>`, the values the viewer/editor tuples. Two seeds keep
-   * the success faces real: 客服一号 is shared with 陈墨, 客服团队 with 客服组. */
+   * the success faces real: 客服一号 is shared with 陈墨, 客服一队 with 客服组. */
   private readonly shareTuples = new Map<string, ShareView[]>([
     [
       `bot:${id("bot-support")}`,
@@ -812,7 +812,7 @@ export class FixtureIdentity implements IdentityApi {
   private readonly teams: TeamBotView[] = [
     {
       teamBotId: id("team-support"),
-      name: "客服团队",
+      name: "客服一队",
       mission:
         "在 4 小时内解决客户问题。先查订单与物流；无法解决时升级给人工，并附上订单号、已尝试的步骤和客户原话。",
       roster: [
@@ -1043,7 +1043,7 @@ export class FixtureIdentity implements IdentityApi {
     event("ev-11", daysAgoIso(2), "super-admin", "跨租户读取", "王强", "记录", "acme 审计", "ok", undefined, true, {
       actorId: id("wangqiang"),
     }),
-    event("ev-12", daysAgoIso(3), "team", "启动团队", "李娜", "团队", "客服团队", "ok", undefined, false, {
+    event("ev-12", daysAgoIso(3), "team", "启动团队", "李娜", "团队", "客服一队", "ok", undefined, false, {
       actorId: id("lina"),
       objectId: id("team-support"),
       teamId: id("team-support"),

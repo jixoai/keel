@@ -36,7 +36,7 @@ test("TUI: 子代理树五态——加载 / 空 / 错误 / 无权限 / 成功（
   const denied = await harness(1440, "run-permission");
   await denied.waitFor("id:run-lanes");
   expect(denied.texts().join("\n")).toContain("只显示已经读到的部分");
-  expect(denied.texts()).toContain("客服团队");
+  expect(denied.texts()).toContain("客服一队");
 
   const success = await harness(1440, "run-success");
   await success.waitFor("id:run-lanes");

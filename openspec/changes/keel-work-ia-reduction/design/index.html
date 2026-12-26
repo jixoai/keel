@@ -148,6 +148,15 @@ body{margin:0;background:var(--doc-bg);color:var(--doc-fg);font:15px/1.6 var(--f
 .search{height:32px;display:flex;align-items:center;gap:7px;padding:0 9px;border-radius:8px;
   background:var(--field);border:1px solid var(--field-edge);color:var(--dim);font-size:12px}
 .wp-scroll{flex:1;min-height:0;overflow:hidden;padding:0 8px 10px}
+.teamsec{margin-bottom:8px}
+.teamhead{display:flex;align-items:center;gap:8px;padding:6px 8px 4px}
+.teamhead .tname{font-size:12px;font-weight:650;color:var(--muted);white-space:nowrap}
+.teamhead .tmission{flex:1;min-width:0;font-size:11px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.teamhead .tcount{font:10px/1 var(--mono);color:var(--dim);padding:2px 6px;border-radius:999px;background:var(--card);box-shadow:inset 0 0 0 1px var(--border-soft);white-space:nowrap}
+.mteamsec{margin-bottom:8px}
+.mteamhead{display:flex;align-items:center;gap:8px;padding:8px 8px 4px}
+.mteamhead .mtname{font-size:12px;font-weight:650;color:var(--muted)}
+.mteamhead .mtcount{font:10px/1 var(--mono);color:var(--dim);margin-left:auto}
 .swrow{flex:none;display:flex;align-items:center;gap:2px;padding:0 12px 8px}
 .sw{display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 9px;border-radius:7px;font-size:11.5px;color:var(--muted)}
 .sw.on{background:var(--card);color:var(--fg);font-weight:600;box-shadow:inset 0 0 0 1px var(--border)}
@@ -624,7 +633,7 @@ table.doc-table{border-collapse:collapse;width:100%;font-size:12.5px;margin:4px 
             <tr><td>「新建精灵账号」</td><td>身份 · 账号 → 新建账号（类型 精灵）本来就能建，第二扇门关掉</td></tr>
             <tr><td>头部「新建」会话按钮</td><td>点员工行就是新建入口；少一条第三种路径</td></tr>
             <tr><td>即时建会话（session-create）</td><td>草稿发送时才创建；空「新会话」行不再出现</td></tr>
-            <tr><td>模型种类 / 状态两个筛选</td><td>296px 面板里的管理表残留；名单只留搜索 + 在任/已归档</td></tr>
+            <tr><td>模型种类 / 状态两个筛选</td><td>296px 面板里的管理表残留；名单只留搜索 + 按名称</td></tr>
             <tr><td>以 <span class="mono">last_user_message_at</span> 排一级</td><td>名单不因“谁最近说话”重排</td></tr>
             <tr><td>「会话将在下一版本上线」占位</td><td>会话 tab 变成真列表</td></tr>
           </tbody>
@@ -752,19 +761,27 @@ table.doc-table{border-collapse:collapse;width:100%;font-size:12.5px;margin:4px 
   // arrays — a header that says 7 over 5 rows is the kind of claim the evidence
   // run exists to catch. `archived` employees are real rows here so 已归档 N is
   // also derived; they are not rendered in the active list.
+  // Teams for the 2026-12-26 amendment: first level = 「未加入团队」 + teams,
+  // each listing its roster Bots; a Bot's sessions stay the level below it.
+  // `team` is the Bot's first team in UTF-16 code-unit order (one Bot appears
+  // once). 数据分析师 has no team: it is the OwnerBot-shaped row.
+  var TEAMS = [
+    { id: "t-support", name: "客服一队", mission: "在 4 小时内解决客户问题。", bots: ["b-kehu"] },
+    { id: "t-growth", name: "内容运营", mission: "每周产出一篇客户故事。", bots: ["b-ops", "b-edit"] }
+  ];
   var ROSTER = [
-    { id: "b-kehu", name: "客服一号", title: "售后与工单 · 客服团队", initial: "客", hue: 1, sessions: [
+    { id: "b-kehu", name: "客服一号", title: "售后与工单 · 客服一队", team: "t-support", initial: "客", hue: 1, sessions: [
       { title: "上周的退款申请", prev: "已核对订单 K-88231，退款走原路退回。", time: "2 小时", state: "run" },
       { title: "物流延迟说明", prev: "顺丰 SF7712003 停在杭州中转，明天到。", time: "昨天", state: "" }
     ]},
-    { id: "b-data", name: "数据分析师", title: "经营分析与报表", initial: "数", hue: 2, sessions: [] },
-    { id: "b-ops", name: "运营助理", title: "活动排期与内容", initial: "运", hue: 3, sessions: [
+    { id: "b-data", name: "数据分析师", title: "经营分析与报表", team: "", initial: "数", hue: 2, sessions: [] },
+    { id: "b-ops", name: "运营助理", title: "活动排期与内容", team: "t-growth", initial: "运", hue: 3, sessions: [
       { title: "双十二活动排期", prev: "活动页 12 月 9 日上线，预热文案已附。", time: "3 天", state: "wait" }
     ]},
-    { id: "b-trans", name: "翻译员", title: "中英日 · 合同与说明", initial: "译", hue: 4, sessions: [
+    { id: "b-trans", name: "翻译员", title: "中英日 · 合同与说明", team: "", initial: "译", hue: 4, sessions: [
       { title: "合作方合同（英）", prev: "第 7 条的责任上限需要法务确认。", time: "上周", state: "" }
     ]},
-    { id: "b-edit", name: "内容编辑", title: "品牌口径与校对", initial: "编", hue: 5, sessions: [] }
+    { id: "b-edit", name: "内容编辑", title: "品牌口径与校对", team: "t-growth", initial: "编", hue: 5, sessions: [] }
   ];
   var ARCHIVED = [
     { id: "b-old1", name: "旧版客服", title: "已归档 · 售后", initial: "旧", hue: 3 },
@@ -782,6 +799,29 @@ table.doc-table{border-collapse:collapse;width:100%;font-size:12.5px;margin:4px 
     return ROSTER[0];
   }
 
+  // Host-independent name order (UTF-16 code units), the same comparator the
+  // product uses, so the board's order matches web and TUI.
+  function cmpText(a, b) { return a < b ? -1 : a > b ? 1 : 0; }
+  function teamSection(id, botList, selected, expanded) {
+    var team = TEAMS.filter(function (t) { return t.id === id; })[0];
+    var label = team ? team.name : "未加入团队";
+    return '<div class="teamsec" data-team="' + (team ? team.id : "unassigned") + '">' +
+      '<div class="teamhead"><span class="tname">' + label + '</span>' +
+      '<span class="tmission">' + (team ? team.mission : "没有团队的员工直接列在这里") + '</span>' +
+      '<span class="tcount">' + botList.length + ' 位员工</span></div>' +
+      botList.map(function (bot) { return botRowsHtml(bot, selected, expanded); }).join("") + '</div>';
+  }
+  function botRowsHtml(bot, selected, expanded) {
+    var row = rosterRow(bot, bot.id === selected);
+    if (bot.id !== selected || !expanded) return row;
+    var second = bot.sessions.length
+      ? '<div class="group"><div class="grouphead"><span>' + bot.name + ' 的会话</span><span class="line"></span></div>' +
+        bot.sessions.map(function (s, i) { return sessionRow(s, i === 0); }).join("") +
+        '<button class="ghostrow">' + icon("plus", 13) + '新建会话（草稿，发送时才创建）</button></div>'
+      : '<div class="group"><div class="grouphead"><span>' + bot.name + ' 的会话</span><span class="line"></span></div>' +
+        '<div class="emptygroup"><b>还没有会话</b>点这一行开始一个草稿——第一条消息发出时才会创建会话。</div></div>';
+    return row + second;
+  }
   function rosterRow(bot, selected) {
     var count = bot.sessions.length;
     return '<button class="rosterrow' + (selected ? " sel" : "") + '" data-bot="' + bot.id + '">' +
@@ -801,23 +841,33 @@ table.doc-table{border-collapse:collapse;width:100%;font-size:12.5px;margin:4px 
       '<span class="stime">' + s.time + '</span></button>';
   }
 
+  // The first level is teams → Bots (Owner 2026-12-26): the unteamed section
+  // first, then every active team by code-unit name; each team lists its
+  // roster Bots, already in name order. One Bot appears once (its `team`).
+  function rosterGroups() {
+    var unteamed = ROSTER.filter(function (bot) { return !bot.team; }).sort(function (a, b) { return cmpText(a.name, b.name); });
+    var sections = [];
+    if (unteamed.length) sections.push({ id: "unassigned", name: "", bots: unteamed });
+    TEAMS.slice().sort(function (a, b) { return cmpText(a.name, b.name); }).forEach(function (team) {
+      var bots = ROSTER.filter(function (bot) { return bot.team === team.id; }).sort(function (a, b) { return cmpText(a.name, b.name); });
+      if (bots.length) sections.push({ id: team.id, name: team.name, bots: bots });
+    });
+    return sections;
+  }
+  function rosterRowsHtml(opts) {
+    var o = opts || {};
+    var selected = o.selected || "b-kehu";
+    var expanded = o.expanded !== false;
+    return rosterGroups().map(function (section) {
+      return teamSection(section.id, section.bots, selected, expanded);
+    }).join("");
+  }
   function workPanel(opts) {
     var o = opts || {};
     var selected = o.selected || "b-kehu";
     var expanded = o.expanded !== false;
     var n = counts();
-    var rows = ROSTER.map(function (bot) {
-      var row = rosterRow(bot, bot.id === selected);
-      if (bot.id !== selected || !expanded) return row;
-      var sel = bot;
-      var second = sel.sessions.length
-        ? '<div class="group"><div class="grouphead"><span>' + sel.name + ' 的会话</span><span class="line"></span></div>' +
-          sel.sessions.map(function (s, i) { return sessionRow(s, i === 0); }).join("") +
-          '<button class="ghostrow">' + icon("plus", 13) + '新建会话（草稿，发送时才创建）</button></div>'
-        : '<div class="group"><div class="grouphead"><span>' + sel.name + ' 的会话</span><span class="line"></span></div>' +
-          '<div class="emptygroup"><b>还没有会话</b>点这一行开始一个草稿——第一条消息发出时才会创建会话。</div></div>';
-      return row + second;
-    }).join("");
+    var rows = rosterRowsHtml({ selected: selected, expanded: expanded });
     return '<section class="workpanel" aria-label="工作" data-panel data-selected="' + selected + '">' +
       '<div class="wp-head"><span class="wp-title">工作</span><span class="wp-count" data-count="active">' +
         n.active + '</span>' +
@@ -827,12 +877,9 @@ table.doc-table{border-collapse:collapse;width:100%;font-size:12.5px;margin:4px 
         '<span class="mode">Projects <span class="ct">3</span></span>' +
         '<span class="mode">Sessions <span class="ct" data-count="sessions">' + n.sessions + '</span></span></div>' +
       '<div class="searchrow"><span class="search">' + icon("search", 13) + (o.search || "搜索员工") + '</span></div>' +
-      '<div class="swrow"><span class="sw on">在任 <b data-count="active">' + n.active + '</b></span>' +
-        '<span class="sw">已归档 <b data-count="archived">' + n.archived + '</b></span>' +
-        '<span class="swsp"></span><span class="swhint">按最近活动</span></div>' +
+      '<div class="swrow"><span class="swsp"></span><span class="swhint">按名称</span></div>' +
       '<div class="wp-scroll">' + (o.body || rows) + '</div>' +
-      '<div class="wp-foot"><span data-count="active">' + n.active + ' 位在任</span>' +
-        '<span data-count="archived">' + n.archived + ' 已归档</span>' +
+      '<div class="wp-foot"><span data-count="active">' + n.active + ' 位员工</span>' +
         '<span class="spacer"></span><span>置顶 2</span></div>' +
     '</section>';
   }
@@ -1126,14 +1173,20 @@ table.doc-table{border-collapse:collapse;width:100%;font-size:12.5px;margin:4px 
     // draft screen, pressing the 44px chevron opens that employee's sessions
     // screen. Expansion belongs to the sessions screen, not to the list — a
     // list that expands into a second list is the duplicate this change deletes.
-    return ROSTER.map(function (bot) {
-      var count = bot.sessions.length;
-      return '<div class="mrow-shell" data-bot="' + bot.id + '" data-bot-name="' + bot.name +
-        '" data-bot-title="' + bot.title + '" data-bot-hue="' + bot.hue + '" data-bot-initial="' + bot.initial + '">' +
-        '<button class="mrow-body">' + mark(bot.initial, bot.hue, 32) +
-        '<span class="rtext"><span class="rname">' + bot.name + '</span>' +
-        '<span class="rmeta">' + bot.title + (count ? " · " + count + " 条会话" : " · 还没有会话") + '</span></span></button>' +
-        '<button class="mchev" aria-label="' + bot.name + ' 的会话">' + icon("right", 14) + '</button></div>';
+    // The first level stays teams → Bots (unteamed first, then teams by name).
+    return rosterGroups().map(function (section) {
+      return '<div class="mteamsec" data-team="' + section.id + '">' +
+        '<div class="mteamhead"><span class="mtname">' + (section.name || "未加入团队") + '</span>' +
+        '<span class="mtcount">' + section.bots.length + ' 位员工</span></div>' +
+        section.bots.map(function (bot) {
+          var count = bot.sessions.length;
+          return '<div class="mrow-shell" data-bot="' + bot.id + '" data-bot-name="' + bot.name +
+            '" data-bot-title="' + bot.title + '" data-bot-hue="' + bot.hue + '" data-bot-initial="' + bot.initial + '">' +
+            '<button class="mrow-body">' + mark(bot.initial, bot.hue, 32) +
+            '<span class="rtext"><span class="rname">' + bot.name + '</span>' +
+            '<span class="rmeta">' + bot.title + (count ? " · " + count + " 条会话" : " · 还没有会话") + '</span></span></button>' +
+            '<button class="mchev" aria-label="' + bot.name + ' 的会话">' + icon("right", 14) + '</button></div>';
+        }).join("") + '</div>';
     }).join("");
   }
 
@@ -1384,12 +1437,16 @@ table.doc-table{border-collapse:collapse;width:100%;font-size:12.5px;margin:4px 
       '<span class="acts"><span class="tbtn outline">' + icon("refresh", 12) + '重试</span></span></div>');
 
     push("二级 · 空", "零会话员工不是死胡同：组内写明创建时机。",
-      '<div style="padding:6px 8px 10px">' + rosterRow(ROSTER[1], true) +
+      '<div style="padding:6px 8px 10px">' +
+      '<div class="teamhead" style="padding:4px 6px 6px"><span class="tname">未加入团队</span><span class="tcount">1 位员工</span></div>' +
+      rosterRow(ROSTER[1], true) +
       '<div class="group"><div class="grouphead"><span>数据分析师 的会话</span><span class="line"></span></div>' +
       '<div class="emptygroup"><b>还没有会话</b>点这一行开始草稿——第一条消息发出时才会创建会话。</div></div></div>');
 
     push("二级 · 缺 session.read", "组内一行说明；名单本身照常。",
-      '<div style="padding:6px 8px 10px">' + rosterRow(ROSTER[0], true) +
+      '<div style="padding:6px 8px 10px">' +
+      '<div class="teamhead" style="padding:4px 6px 6px"><span class="tname">客服一队</span><span class="tcount">4 位员工</span></div>' +
+      rosterRow(ROSTER[0], true) +
       '<div class="group"><div class="grouphead"><span>客服一号 的会话</span><span class="line"></span></div>' +
       '<div class="note lock" style="margin:2px 4px">' + icon("lock", 12) +
       '<span>需要 <span class="mono-inline">session.read</span> 才能列出会话。</span></div></div></div>');
@@ -1410,10 +1467,10 @@ table.doc-table{border-collapse:collapse;width:100%;font-size:12.5px;margin:4px 
       '<div class="cfoot"><span class="tbtn outline">' + icon("refresh", 11) + '重试</span>' +
       '<span class="spacer"></span><span class="sendbtn" style="width:26px;height:26px">' + icon("send", 12) + '</span></div></div></div>');
 
-    push("员工 · 已归档", "详情可读，写入禁用并写原因；不进入草稿。",
+    push("员工 · 已归档", "详情可读，写入禁用并写原因；不进入草稿。名单没有已归档面。",
       '<div class="minipane"><span class="kick">archived</span>' +
       '<div class="note warn">' + icon("lock", 12) +
-      '<span>这位员工已归档：名单里在「已归档 3」下，详情只读，不能开始新会话。</span></div>' +
+      '<span>这位员工已归档：名单不列出它（没有已归档切换/计数），详情只读，不能开始新会话。</span></div>' +
       '<div class="emptygroup" style="margin:0"><b>只读</b>历史会话仍可打开与阅读。</div></div>');
 
     push("员工 · 不在名单", "删除或跨租户 id：只给一句真话，不画空表单。",
@@ -1429,7 +1486,9 @@ table.doc-table{border-collapse:collapse;width:100%;font-size:12.5px;margin:4px 
       '<span class="tbtn outline">应用服务端</span><span class="tbtn">保留我的修改</span></div></div>');
 
     push("成功", "名单 + 二级 + 主面板同屏；这是默认态，不是特殊情况。",
-      '<div style="padding:6px 8px 10px">' + rosterRow(ROSTER[0], true) +
+      '<div style="padding:6px 8px 10px">' +
+      '<div class="teamhead" style="padding:4px 6px 6px"><span class="tname">客服一队</span><span class="tcount">4 位员工</span></div>' +
+      rosterRow(ROSTER[0], true) +
       '<div class="group"><div class="grouphead"><span>客服一号 的会话</span><span class="line"></span></div>' +
       sessionRow(ROSTER[0].sessions[0], true) + sessionRow(ROSTER[0].sessions[1], false) + '</div></div>');
 
@@ -1587,6 +1646,8 @@ table.doc-table{border-collapse:collapse;width:100%;font-size:12.5px;margin:4px 
   window.__boardDataset = { active: ROSTER.length, archived: ARCHIVED.length,
     sessions: (function () { var n = 0; ROSTER.forEach(function (b) { n += b.sessions.length; }); return n; })(),
     bots: ROSTER.length,
+    teams: TEAMS.map(function (t) { return t.name; }),
+    unteamed: ROSTER.filter(function (b) { return !b.team; }).map(function (b) { return b.name; }),
     members: ROSTER.map(function (b) { return b.name; }) };
 
   function captionNote(text) {

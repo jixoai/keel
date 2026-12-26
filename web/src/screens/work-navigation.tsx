@@ -16,12 +16,13 @@ import { store } from "../data/store";
 import { formatTime, plainPreview } from "../data/wire";
 import {
   projectLatestSession,
-  rosterGroups,
+  rosterSections,
   sessionsNewestFirst,
   visibleSharedSessions,
   visibleWorkSessions,
   workNavigation,
   type RosterGroup,
+  type RosterSection,
   type WorkMode,
 } from "../data/work-navigation";
 import { workDraft } from "../data/work-draft";
@@ -119,6 +120,11 @@ const relativeTime = (value?: string): string => {
 // The roster's view state: one expanded employee (the group below its row),
 // and how many of that employee's Sessions the group shows. First 5, then +5.
 const ROSTER_PAGE = 5;
+/** A team-index read that has not settled within this window degrades the
+ * roster to the flat list with its reason instead of keeping skeletons up
+ * forever; a late answer still regroups the next render. */
+const TEAMS_PENDING_GRACE_MS = 4000;
+const teamsSlow = signal(false);
 const rosterExpanded = signal<string | null>(null);
 const rosterLimits = signal<Record<string, number>>({});
 const rosterLimitOf = (botId: string): number => rosterLimits()[botId] ?? ROSTER_PAGE;
@@ -1308,8 +1314,12 @@ export function WorkNavigation(props: { onSelect: (id: string) => void; activeId
   });
   effect(() => {
     void workNavigation.ensureLoaded();
-    const auth = store.auth();
-    if (auth === "ok" && can("bot.read") && botAccess.bots().length === 0) void botAccess.loadBots();
+    // The tab owns its own reads: a deep link to `/` with a cold index must not
+    // render an empty roster while the read is in flight, and the team level
+    // needs its index beside the employee index (slice 1a, Owner 2026-12-26).
+    if (store.auth() !== "ok") return;
+    if (can("bot.read")) void botAccess.ensureBots();
+    if (can("team_bot.read")) void botAccess.ensureTeams();
   });
   effect(() => {
     const text = searchText().trim();
@@ -1351,15 +1361,38 @@ export function WorkNavigation(props: { onSelect: (id: string) => void; activeId
   const isLoading = () => workNavigation.loading() || store.sessionsLoading();
   // The roster reads the Bot index only: a session read that is pending (or
   // refused with session.read) must not turn the employee rows into skeletons.
-  const rosterLoading = () => botAccess.botsLoading() && botAccess.bots().length === 0;
+  // The team index is part of the first level when `team_bot.read` holds, so a
+  // pending team read waits a bounded grace window (below) instead of
+  // rendering every Bot as unteamed and mislabeling the level.
+  const teamsReadable = () => can("team_bot.read");
+  const teamsFailed = () => botAccess.teamsError() !== null;
+  const teamsPending = () => teamsReadable() && !teamsFailed() && !teamsSlow() && botAccess.teamsLoading() && botAccess.teams().length === 0;
+  const teamsUsable = () => teamsReadable() && !teamsFailed() && !teamsSlow();
+  const rosterLoading = () => (botAccess.botsLoading() && botAccess.bots().length === 0)
+    || (teamsPending() && botAccess.bots().length > 0);
   const activeBots = () => botAccess.bots().filter((bot) => !bot.archived);
-  const roster = () => rosterGroups(
+  const rosterSectionsOf = (): RosterSection[] => teamsPending() ? [] : rosterSections(
     botAccess.bots(),
     normalRows(),
-    rosterExpanded() ?? store.routeObjectId(),
-    searchText(),
-    (bot) => botAccess.roleOf(botAccess.profileOf(bot))?.name ?? "",
+    botAccess.teams(),
+    {
+      query: searchText(),
+      teamsReadable: teamsUsable(),
+      titleOf: (bot) => botAccess.roleOf(botAccess.profileOf(bot))?.name ?? "",
+    },
   );
+  const roster = () => rosterSectionsOf().flatMap((section) => section.groups);
+  // A team index that never answers must not hold the roster in skeletons
+  // forever: after a short grace window the roster falls back to the flat list
+  // with the reason (the team read can still settle later and regroup).
+  effect(() => {
+    if (!(teamsReadable() && !teamsFailed() && botAccess.teamsLoading() && botAccess.teams().length === 0)) {
+      teamsSlow.set(false);
+      return;
+    }
+    const timer = setTimeout(() => teamsSlow.set(true), TEAMS_PENDING_GRACE_MS);
+    cleanup(() => clearTimeout(timer));
+  });
   const modeCount = (mode: WorkMode): number => {
     if (mode === "bots") return activeBots().length;
     if (mode === "projects") return workNavigation.projects().length;
@@ -1455,7 +1488,7 @@ export function WorkNavigation(props: { onSelect: (id: string) => void; activeId
         <View style={{ flex: 1, minWidth: 0 }} />
         {workNavigation.mode() === "bots" && !botModeLoading() && !botModeError() && !botModePermission() ? (
           <Text testID="work-roster-sort" style={{ flexShrink: 0, fontSize: typeScale.xs, color: color.shellMaterialMuted, numberOfLines: 1 }}>
-            {t("work.roster.sortRecent")}
+            {t("work.roster.sortStable")}
           </Text>
         ) : null}
         {canCreateBotIdentity() && can("bot.read") && roster().length > 0 ? <Button testID="work-new-bot" variant="ghost" size="sm" icon="plus" label={t("work.roster.newEmployee")} accessibilityLabel={t("work.roster.newEmployee")} style={touchTargetStyle(isMobile())} onPress={() => openBotCreateDialog()} /> : null}
@@ -1558,18 +1591,77 @@ export function WorkNavigation(props: { onSelect: (id: string) => void; activeId
                     <Button testID="work-roster-error-banner-retry" variant="ghost" size="sm" icon="refresh" label={t("work.column.loadErrorRetry")} onPress={() => void botAccess.loadBots()} />
                   </View>
                 ) : null}
-                {!botModePermission() ? <Each of={roster()} key={(group) => group.bot.botId}>
-                  {(group) => (
-                    <RosterEntry
-                      group={group()}
-                      expanded={rosterExpanded() === group().bot.botId}
-                      activeId={props.activeId}
-                      onToggle={() => toggleRoster(group().bot.botId)}
-                      onSelect={(sessionId) => props.onSelect(sessionId)}
-                      onOpenDetail={() => { workDraft.close(); store.openBot(group().bot.botId); }}
-                      onNewSession={() => openDraft(group().bot.botId, group().bot.archived)}
+                {!botModePermission() && !botModeError() && roster().length > 0 && !teamsUsable() ? (
+                  <Text
+                    testID={!teamsReadable() ? "work-roster-teams-permission" : teamsFailed() ? "work-roster-teams-error" : "work-roster-teams-slow"}
+                    style={{ paddingHorizontal: space.xs, fontSize: typeScale.xs, color: color.shellMaterialMuted }}
+                  >
+                    {!teamsReadable() ? t("work.roster.teamsPermission") : teamsFailed() ? t("work.roster.teamsError") : t("work.roster.teamsSlow")}
+                  </Text>
+                ) : null}
+                {/* The team index pages at 100 by default: a truncated list must
+                    say so (a Bot of an unloaded team would silently look
+                    unteamed) and offer the next page instead of inventing one. */}
+                {!botModePermission() && !botModeError() && roster().length > 0 && teamsUsable() && botAccess.teamsHasMore() ? (
+                  <View testID="work-roster-teams-more" style={{ flexDirection: "row", alignItems: "center", gap: space.sm, paddingHorizontal: space.xs }}>
+                    <Text style={{ flex: 1, minWidth: 0, fontSize: typeScale.xs, color: color.shellMaterialMuted }}>
+                      {t("work.roster.teamsMoreHint")}
+                    </Text>
+                    <Button
+                      testID="work-roster-load-more-teams"
+                      variant="ghost"
+                      size="sm"
+                      icon="refresh"
+                      label={t("work.roster.teamsMore")}
+                      loading={botAccess.teamsLoading()}
+                      disabled={botAccess.teamsLoading()}
+                      onPress={() => void botAccess.loadMoreTeams()}
+                      style={touchStyle()}
                     />
-                  )}
+                  </View>
+                ) : null}
+                {!botModePermission() ? <Each of={rosterSectionsOf()} key={(section) => section.id}>
+                  {(sectionRef) => {
+                    const section = () => sectionRef();
+                    const team = () => section().team;
+                    const heading = () => section().kind === "team"
+                      ? team()?.name ?? ""
+                      : section().kind === "unassigned"
+                        ? t("work.roster.unassigned")
+                        : t("work.roster.flat");
+                    return (
+                      <View
+                        testID={section().kind === "team" ? `work-team-${section().id}` : section().kind === "unassigned" ? "work-roster-unassigned" : "work-roster-flat"}
+                        accessibilityLabel={t("work.roster.teamSectionA11y", { name: heading() })}
+                        style={{ flexDirection: "column", gap: space.xxs, paddingBottom: space.xs }}
+                      >
+                        <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, paddingHorizontal: space.xs, paddingTop: space.sm }}>
+                          <Text style={{ flex: 1, minWidth: 0, fontSize: typeScale.sm, fontWeight: weight.semibold, color: color.shellMaterialMuted, numberOfLines: 1, textOverflow: "ellipsis" }}>
+                            {heading()}
+                          </Text>
+                          <Badge variant="secondary" label={tCount("work.roster.teamCount", "work.roster.teamCountOne", section().groups.length)} />
+                        </View>
+                        <If when={section().kind === "team" && (team()?.mission ?? "") !== ""}>
+                          <Text style={{ paddingHorizontal: space.xs, fontSize: typeScale.xs, color: color.shellMaterialMuted, numberOfLines: 1, textOverflow: "ellipsis" }}>
+                            {team()?.mission ?? ""}
+                          </Text>
+                        </If>
+                        <Each of={section().groups} key={(group) => group.bot.botId}>
+                          {(group) => (
+                            <RosterEntry
+                              group={group()}
+                              expanded={rosterExpanded() === group().bot.botId}
+                              activeId={props.activeId}
+                              onToggle={() => toggleRoster(group().bot.botId)}
+                              onSelect={(sessionId) => props.onSelect(sessionId)}
+                              onOpenDetail={() => { workDraft.close(); store.openBot(group().bot.botId); }}
+                              onNewSession={() => openDraft(group().bot.botId, group().bot.archived)}
+                            />
+                          )}
+                        </Each>
+                      </View>
+                    );
+                  }}
                 </Each> : null}
               </View>
             ) : null}
