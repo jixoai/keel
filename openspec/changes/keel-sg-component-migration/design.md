@@ -5,18 +5,29 @@
 > `sg-v2.2.0` minor bump + the `sg-v2.3.0` minor bump + the `sg-v2.4.0` minor
 > bump + the `sg-v2.4.1` patch bump + the `sg-v2.4.2` patch bump + the
 > `sg-v2.9.1` pin bump + the `sg-v2.9.3` patch bump + the `sg-v2.9.5` patch
-> bump + the `sg-v2.9.6` patch bump):** the `chore/sg-v2.9.6-bump` PR pins
-> **`sg-v2.9.6`** (`d5a15211…` → `b5a73e6f…`, published 2026-12-25T23:45:29Z;
-> 1 upstream tag after `sg-v2.9.5`: `sg-v2.9.6` consumer lint edges,
-> lint/docs-only — `scripts/lint-solid-glass.mjs` `standard-select` hardening
-> (type-only imports/re-exports skipped; namespace imports/uses, named/aliased/
-> multiline and wildcard re-exports flagged; ignore comment still opts out the
-> file; self-tests 7 → 28) plus docs; no new barrel export, no `src/sg` source
+> bump + the `sg-v2.9.6` patch bump + the `sg-v2.9.7` additive minor bump):**
+> the `chore/sg-v2.9.7-bump` PR pins **`sg-v2.9.7`** (`ffff65da…` →
+> `94b693a3…`, published 2026-12-26T09:47:06Z; 1 upstream tag after
+> `sg-v2.9.6`: `sg-v2.9.7` public PreviewPanel over host-owned private catalog,
+> additive minor — new 38th public module `src/sg/preview/` exporting
+> `PreviewPanel` + catalog helpers/types (15 new value exports, 11 new type
+> exports), demo adaptation, contract gate rule (s) 533 self-checks; no
+> breaking change, nsh 0.11.0 unchanged, theme sha unchanged, lint script
+> unchanged; §9.9.11). No component migrated in the bump and no product
+> call-site change; disposition partition unchanged
+> (consumed=46/migrating=1/retained=0/waiting=0). The prior current state
+> below is the separate `chore/sg-v2.9.6-bump` PR, which pins **`sg-v2.9.6`**
+> (`d5a15211…` → `b5a73e6f…`, published 2026-12-25T23:45:29Z; 1 upstream tag
+> after `sg-v2.9.5`: `sg-v2.9.6` consumer lint edges, lint/docs-only —
+> `scripts/lint-solid-glass.mjs` `standard-select` hardening (type-only
+> imports/re-exports skipped; namespace imports/uses, named/aliased/multiline
+> and wildcard re-exports flagged; ignore comment still opts out the file;
+> self-tests 7 → 28) plus docs; no new barrel export, no `src/sg` source
 > change beyond `src/sg/version.ts` (`SG_VERSION` `"2.9.5"` → `"2.9.6"`);
 > nsh 0.11.0 unchanged, theme sha unchanged, no breaking API; §9.9.10). No
-> component migrated in the bump and no product call-site change; disposition
-> partition unchanged (consumed=46/migrating=1/retained=0/waiting=0). The
-> prior current state below is the separate `chore/sg-v2.9.5-bump` PR, which
+> component migrated in that bump and no product call-site change; disposition
+> partition unchanged (consumed=46/migrating=1/retained=0/waiting=0). Before
+> that, the separate `chore/sg-v2.9.5-bump` PR, which
 > pins **`sg-v2.9.5`** (`47d201a3…` → `0fcff310…`, published
 > 2026-12-25T21:09:10Z; 2 upstream tags after `sg-v2.9.3`: `sg-v2.9.4`
 > Segmented radio semantics (behaviour-only inside `Segmented`: `nsh/base`
@@ -396,8 +407,8 @@ adapter; **BW** = business layout wrapper; mapping shows Keel legacy API →
 and updates `kit-manifest`/`preview-manifest`/registry/pages coverage/tests.
 
 **Pin/dependency note (current):** the mapping rows below were written against
-`sg-v1.7.0`; **the pinned surface is `sg-v2.9.6`** (§9.9/§9.9.1/§9.9.2/§9.9.3/§9.9.4/§9.9.5/§9.9.6/§9.9.7/§9.9.8/§9.9.9/§9.9.10; includes
-v1.7.1/v1.7.2/v1.8.0/v1.8.1/v1.9.0/v1.10.0/v1.10.1/v1.11.0/v1.11.1/v2.0.0/v2.1.0/v2.1.1/v2.2.0/v2.3.0/v2.4.0/v2.4.1/v2.4.2/v2.4.3/v2.5.0/v2.6.0/v2.7.0/v2.8.0/v2.9.0/v2.9.1/v2.9.2/v2.9.3/v2.9.4/v2.9.5/v2.9.6): `Tabs`/`CardTitle`/`CardDescription`
+`sg-v1.7.0`; **the pinned surface is `sg-v2.9.7`** (§9.9/§9.9.1/§9.9.2/§9.9.3/§9.9.4/§9.9.5/§9.9.6/§9.9.7/§9.9.8/§9.9.9/§9.9.10/§9.9.11; includes
+v1.7.1/v1.7.2/v1.8.0/v1.8.1/v1.9.0/v1.10.0/v1.10.1/v1.11.0/v1.11.1/v2.0.0/v2.1.0/v2.1.1/v2.2.0/v2.3.0/v2.4.0/v2.4.1/v2.4.2/v2.4.3/v2.5.0/v2.6.0/v2.7.0/v2.8.0/v2.9.0/v2.9.1/v2.9.2/v2.9.3/v2.9.4/v2.9.5/v2.9.6/v2.9.7): `Tabs`/`CardTitle`/`CardDescription`
 `testID`s, Badge `info`, the `NativeShell` collapseSidebar label + v1.7.2
 left-nav scroll/brand-search/sidebarBlur changes, and the v1.8.0 Batch 1
 families (`Toolbar*`/`MenuBar`/`MenuButton`/`Submenu`, `DataTable`/`Tree`,
@@ -918,7 +929,7 @@ Shared/hot files and protocol:
   `toolbar` is already published (originally in upstream PR #81), so no
   duplicate family proposal is allowed; only a priority/folding/overflow
   extension may be proposed if the released family lacks it. `nav-stack` left
-  the retained list with the `sg-v1.10.1` pin (current pin: `sg-v2.9.6`)
+  the retained list with the `sg-v1.10.1` pin (current pin: `sg-v2.9.7`)
   (`NavStack`/`NavPage`/`createNavStack` exported; `PageHeader` shipped in
   `sg-v2.2.0`, not yet adopted) — register in
   `s3-b0-retained-upstream-register.md`.
@@ -930,7 +941,7 @@ Shared/hot files and protocol:
 
 ### 9.1 Recommended upstream contribution list
 
-**Current coverage status (pinned `sg-v2.9.6`, also latest released at verification; the tag after `sg-v2.9.5` is `sg-v2.9.6` — consumer lint edges, lint/docs-only: `scripts/lint-solid-glass.mjs` `standard-select` hardening + docs; version metadata 2.9.5→2.9.6, no new barrel export, no `src/sg` source change beyond `src/sg/version.ts`, no public API prop, theme, motion or runtime change; before that `sg-v2.9.4` — Segmented radio semantics, behaviour-only inside `Segmented` — and `sg-v2.9.5` — recorded sg-v1.7.0 P3 test gaps closed, test/contract/docs-only + SpotlightCard `-light` derived testID; version metadata 2.9.3→2.9.5; before that the 2 patch tags after `sg-v2.9.1`: `sg-v2.9.2` — field/OTP contrast gate script/docs only — and `sg-v2.9.3` — Submenu keyboard verification test/docs-only):**
+**Current coverage status (pinned `sg-v2.9.7`, also latest released at verification; the tag after `sg-v2.9.6` is `sg-v2.9.7` — public PreviewPanel over host-owned private catalog, additive minor: new 38th public module `src/sg/preview/` exporting `PreviewPanel` + catalog helpers/types (15 new value exports, 11 new type exports), demo adaptation, contract gate rule (s) 59 probes + 41 self-test cases → 533 self-checks; catalog 138 Preview entries / 278 components / 38 modules; 669 tests / 72 files; version metadata 2.9.6→2.9.7; no breaking change, no public API prop change, theme sha unchanged, lint script unchanged, motion/runtime unchanged; before that `sg-v2.9.6` — consumer lint edges, lint/docs-only: `scripts/lint-solid-glass.mjs` `standard-select` hardening + docs; version metadata 2.9.5→2.9.6, no new barrel export, no `src/sg` source change beyond `src/sg/version.ts`; before that `sg-v2.9.4` — Segmented radio semantics, behaviour-only inside `Segmented` — and `sg-v2.9.5` — recorded sg-v1.7.0 P3 test gaps closed, test/contract/docs-only + SpotlightCard `-light` derived testID; version metadata 2.9.3→2.9.5; before that the 2 patch tags after `sg-v2.9.1`: `sg-v2.9.2` — field/OTP contrast gate script/docs only — and `sg-v2.9.3` — Submenu keyboard verification test/docs-only):**
 `sg-v1.8.0` released `Toolbar`/`DataTable`/`Scrollbar`/`Drawer` (so
 `toolbar` is consumable, no duplicate); `sg-v1.10.0`/`sg-v1.10.1` added
 `NavStack`/`NavPage`/`createNavStack` (so `nav-stack` left the retained list
@@ -2500,6 +2511,107 @@ kit comment current-pin wording, OpenSpec current-pin text. **Visual risk:**
 theme identical and no product visual source changed; lint/docs-only upstream
 delta; no new evidence dir (no screenshot diff claimed). Not merged;
 independent review follows.
+
+### 9.9.11 `sg-v2.9.7` additive minor bump — compatibility/visual-risk inventory (executed by `chore/sg-v2.9.7-bump`)
+
+**Pin:** `third_party/nsh-solid-glass` gitlink
+`b5a73e6fc50ffe1eb0e98e1304d676f85c01cf45` (`sg-v2.9.6`, annotated tag
+`d5a15211bf53770213d3db1657e0e077fccca416`) →
+**`94b693a398e14bac0a4629041308f394147c25f4`** (`sg-v2.9.7`, annotated tag
+object `ffff65da87fa9f3fcb23d70a9b96ab6ea5969754` — `git cat-file -t` = `tag`,
+tagger `Gaubee <GaubeeBangeel@Gmail.com> 1798278201 +0800`
+(= 2026-12-26T09:43:21Z); tag message `sg-v2.9.7 — public PreviewPanel over
+host-owned private catalog`; peeled commit
+`94b693a398e14bac0a4629041308f394147c25f4`). One tag lands:
+
+- `sg-v2.9.7` (published 2026-12-26T09:47:06Z; GitHub release `sg-v2.9.7 —
+  public PreviewPanel over host-owned private catalog`): 3 assets —
+  `nsh-solid-glass-macos-arm64.zip` 20212072 B sha256
+  `5ed149dc3a9d43ba36d868e11f17d3fe5260a6df1957594d967c317296b51a2b`,
+  `nsh-solid-glass-web.zip` 18817177 B sha256
+  `cc73afe5a54a026d56f00cdb0ad26bdc0f14a3b8a7452e039b61f000ef6c81a0`,
+  `SHA256SUMS.txt` 188 B sha256
+  `3fb2f953d75db3f3290785cbdad0ba4fd99baa3f58022e5073e19e31561ef381`.
+  `gh release list --repo jixoai/nsh-solid-glass --limit 3` confirms `sg-v2.9.7`
+  is the latest release (nothing newer).
+
+**Upstream delta `sg-v2.9.6..sg-v2.9.7`:** 5 commits (`02bc8cc` docs openspec
+`2026-12-26-feat-sg-preview-panel-public`; `35fecf7` feat public PreviewPanel;
+`fcbe6fb` review fixes; `9058a70` follow-up; `94b693a` release),
+**47 files changed 15 A + 32 M (+4039/−727)** (verified `git diff --numstat`).
+New 38th public module **`src/sg/preview/`**: `catalog.ts` (331), `panel.tsx`
+(704), `index.ts` (35), tests `catalog.test.ts` (232) + `panel.test.tsx`
+(260), 6 fixture files (`preview`, `preview-default`, `preview-deep-link`,
+`preview-deep-link-fallback`, `preview-deep-link-late`,
+`preview-renderer-swap`). `src/sg/index.ts` +36 lines (explicit exports):
+15 values `DEFAULT_PREVIEW_PANEL_LABELS`, `PREVIEW_OTHER_CATEGORY`,
+`PREVIEW_STATES`, `PreviewPanel`, `previewExplanationFor`,
+`previewFilterEntries`, `previewGroupEntries`, `previewIsStateSupported`,
+`previewParseSelection`, `previewResolveEntry`, `previewResolveState`,
+`previewResolveVariant`, `previewStateOptions`, `previewSupportFor`,
+`resolvePreviewPanelLabels`; 11 types `PreviewCatalogCategory`,
+`PreviewCatalogEntry`, `PreviewCatalogGroup`, `PreviewCatalogVariant`,
+`PreviewPanelLabels`, `PreviewPanelProps`, `PreviewRenderer`,
+`PreviewRendererProps`, `PreviewSelection`, `PreviewStateId`,
+`PreviewStateOption`. `src/sg/version.ts` `SG_VERSION` "2.9.6"→"2.9.7";
+`nsh.json` version 2.9.6→2.9.7. Demo `src/preview/*` adapts to the public
+panel (`ComponentsPreviewPanel.tsx` +59/−527, `helpers.ts` 106/63,
+`manifest.ts` +19, `registry.tsx` +2, `specimens/preview.tsx` +182, tests);
+`locales/preview-catalog.{en,zh-CN}.yml` +66 each, `preview.{en,zh-CN}.yml`
++1; `scripts/check-kit-contracts.mjs` +912/−4 (new rule (s) public preview
+boundary 59 probes + 41 self-test cases → **533 self-checks**);
+`scripts/check-kit-coverage.mjs` +4; `scripts/check-contrast.mjs` 85
+self-tests unchanged (brand-ink target moved to `src/sg/preview/panel.tsx`);
+`scripts/lint-solid-glass.mjs` diff **empty**; `theme/` diff **empty**;
+README ×12, `AGENTS.md`, `INTEGRATION.md`; upstream OpenSpec archived
+`2026-12-26-feat-sg-preview-panel-public`. Counts **669 tests / 72 files ·
+138 Preview entries / 278 components / 38 modules · contract gate 533
+self-checks · contrast gate 85 self-tests · nsh runtime 0.11.0 (`02c8f4f`)
+unchanged · theme sha unchanged**.
+
+**New barrel exports vs `sg-v2.9.6`:** the 15 values + 11 types above
+(explicit, from the new 38th module `src/sg/preview/`). Additive minor; no
+breaking change, no removed/renamed export, no public API prop change for
+existing components, no theme/lint/nsh runtime change. `PreviewPanel` props:
+`entries`, `renderers`, `categories?`, `labels?`, `testID?` (default
+`"preview"`), `style?`; host-owned plain-string catalog; no `nsh/i18n` import,
+no literal hex, no demo imports inside `src/sg/preview/`. Limit: unstable
+renderer function identity remounts the specimen bay (module-level WeakMap
+assigns host renderer functions a stable identity).
+
+**Keel impact / call-site facts:** Keel has **no `PreviewPanel` call site**
+(no product call-site migration; no product source change). `web/src/ui/solid-glass.ts`
+uses `export * from "../../../third_party/nsh-solid-glass/src/sg/index"`, so
+the new exports are reachable through the Keel barrel; `solid-glass.smoke.test.tsx`
+adds representative additive-surface assertions (`PreviewPanel` function,
+`DEFAULT_PREVIEW_PANEL_LABELS` object, `PREVIEW_STATES` array + value list,
+`resolvePreviewPanelLabels`/`previewGroupEntries` functions). No style
+override, no product call site, no test adaptation needed (no existing
+behaviour changed). Keel theme sha unchanged
+(`e288bd5b7f0791ba383a093cfd7ca942afe77e2c92dcb47f7aaa9524a76d8378`).
+Keel `web/nsh.json`, `web/kit/nsh.json`, both `nsh.lock` files, CI/release and
+app version untouched. `docs/releases/*` untouched.
+
+**Gates run:** `cd web && nsh check` exit 0 (`✓ No type errors`); `cd
+web/kit && nsh check` exit 0 (`✓ No type errors`; pre-existing `unknown class`
+warnings only); `nsh test --target tui src/ui/solid-glass.smoke.test.tsx` →
+2 tests passed; `nsh test --target tui src/ui/kit/components/overlay.test.tsx
+src/ui/kit/components/s3-b0-prereq.test.tsx` → 12 tests passed;
+`theme-stock-equivalence` pass; `kit-disposition`/`solid-glass-imports`/
+`sg-no-style-override`/`kit-imports`/`ui-doctrine-lint` self-tests + clean
+runs; `web-tests-shards --check`; `site/scripts/check-citations.mjs` +
+`parity.mjs`; `lint-solid-glass` self-test 28 checks + `--root web/src/ui/kit`
+78 clean + `--root web` 443 clean; `openspec validate` both changes;
+`git diff --check` clean.
+
+**Version refs updated to `sg-v2.9.7`:** `NOTICE` (tag `sg-v2.9.7`, commit
+`94b693a398e14bac0a4629041308f394147c25f4`), `design/PRODUCT-DESIGN.md`,
+`web/README.md`, `web/src/ui/solid-glass.smoke.test.tsx` (`SG_VERSION=2.9.7` +
+`sgVersion=2.9.7` + new `PreviewPanel` additive assertions),
+`scripts/kit-disposition.mjs` pin wording, kit comment current-pin wording,
+OpenSpec current-pin text. **Visual risk:** theme identical and no product
+visual source changed upstream; no new evidence dir (no screenshot diff
+claimed). Not merged; independent review follows.
 
 ## 10. Explicit non-goals and residuals
 

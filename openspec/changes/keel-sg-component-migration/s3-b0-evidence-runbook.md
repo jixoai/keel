@@ -6,14 +6,20 @@ single recipe; nothing below is hand-written per batch.
 
 ## 1. Baseline facts (record before any capture)
 
-- **Pinned sg:** `sg-v2.9.6` (`b5a73e6fc50ffe1eb0e98e1304d676f85c01cf45`,
-  annotated tag `d5a15211…`, published 2026-12-25T23:45:29Z; 1 upstream tag
-  after `sg-v2.9.5`: `sg-v2.9.6` consumer lint edges — lint/docs-only:
-  `scripts/lint-solid-glass.mjs` `standard-select` hardening, self-tests
-  7 → 28, plus docs; only `src/sg/version.ts` moves, no new barrel export, no
-  public API prop, theme, motion or runtime change; theme sha unchanged; nsh
-  0.11.0 unchanged), latest released upstream at verification (see
-  `s3-b0-retained-upstream-register.md`). Prior pins: `sg-v2.9.5`
+- **Pinned sg:** `sg-v2.9.7` (`94b693a398e14bac0a4629041308f394147c25f4`,
+  annotated tag `ffff65da…`, published 2026-12-26T09:47:06Z; 1 upstream tag
+  after `sg-v2.9.6`: `sg-v2.9.7` public PreviewPanel over host-owned private
+  catalog — additive minor: new 38th public module `src/sg/preview/` exporting
+  `PreviewPanel` + catalog helpers/types (15 new value exports, 11 new type
+  exports), demo adaptation, contract gate rule (s) 533 self-checks; catalog
+  138 Preview entries / 278 components / 38 modules; 669 tests / 72 files; no
+  breaking change, theme sha unchanged, lint script unchanged, nsh 0.11.0
+  unchanged), latest released upstream at verification (see
+  `s3-b0-retained-upstream-register.md`). Prior pins: `sg-v2.9.6`
+  (`b5a73e6f…`, 1 upstream tag after `sg-v2.9.5`: consumer lint edges —
+  lint/docs-only, `scripts/lint-solid-glass.mjs` `standard-select` hardening,
+  self-tests 7 → 28, plus docs; only `src/sg/version.ts` moves, no new barrel
+  export, no public API prop/theme/motion/runtime change), `sg-v2.9.5`
   (`0fcff310…`, 2 upstream tags after `sg-v2.9.3`: `sg-v2.9.4` Segmented
   radio semantics behaviour-only inside `Segmented` and `sg-v2.9.5` recorded
   sg-v1.7.0 P3 test gaps closed test/contract/docs-only + SpotlightCard
@@ -64,8 +70,9 @@ single recipe; nothing below is hand-written per batch.
   minor bump, the `sg-v2.4.1` patch bump, the `sg-v2.4.2` patch bump, the
   `sg-v2.9.1` pin bump (7 tags at once, from `sg-v2.4.2`), the `sg-v2.9.3`
   patch bump (2 tags at once, from `sg-v2.9.1`), the `sg-v2.9.5` patch bump
-  (2 tags at once, from `sg-v2.9.3`) and the `sg-v2.9.6` patch bump (1 tag,
-  lint/docs-only, from `sg-v2.9.5`) have no new evidence dir (theme unchanged,
+  (2 tags at once, from `sg-v2.9.3`), the `sg-v2.9.6` patch bump (1 tag,
+  lint/docs-only, from `sg-v2.9.5`) and the `sg-v2.9.7` additive minor bump
+  (1 tag, public `PreviewPanel`, from `sg-v2.9.6`) have no new evidence dir (theme unchanged,
   no product visual change; no component migrated in the bump; only Segmented
   test assertions follow the sg-v2.9.4 radio role/`checked` vocabulary).
 - **Shell baseline sequence (already executed):** S2-A merged `f41775ca` →
