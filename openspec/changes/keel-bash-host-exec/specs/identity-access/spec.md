@@ -3,26 +3,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: 权限只做加法
-
-有效权限 MUST 是账号直接 grant 与所有权限组 grant 的并集；同一 key 的多个 scope MUST 取
-最大 scope（`own < team < tenant < all`）。系统 MUST NOT 支持显式 deny grant，MUST NOT 支持
-权限组嵌套。授予者 MUST 只能授出自己持有的 `(key, scope)`；超级管理员除外。
-**scope 是授权/委托的广度，不是资源可见性的替代品**：任何资源级 key 的单资源判定 MUST
-同时满足 key 与关系元组；scope 为 `tenant`/`all` 也不能替代 relation。列表/聚合端点 MUST
-使用引擎提供的可见性过滤器，MUST NOT 在 handler 里用 scope 跳过关系。
-**范围限定**：本条约束对象是 permission-key grant（授权只增不减）；可执行策略
-（`PermissionPolicy`，类型化资源视图规则）不属于 grant，不授予任何 key，其 `deny`
-规则仅在可执行文件视图内拒绝命令，MUST NOT 被实现为负向 grant 或从 grant 表扣减权限。
-`PermissionPolicy` MUST 是一等权限数据结构：按 subject（`tenant|account|bot|session`）
-存储；对一条命令，链 `session → bot → account → tenant` 中每个有策略的 scope 按匹配规则模式
-（deny > guardian > allow）或 `default` 决定，跨 scope 取最严（deny > guardian > allow），
-仅当无任何 scope 有策略时用部署默认全开（`default: allow`，无规则）；运行时从实时声明求值
-（不拷贝到子 subject）；其模式与优先级
-（deny > guardian > allow > default、别名先解析到目标）MUST 与 sandbox 的
-`CommandPolicy` 共用同一求值器，MUST NOT 存在第二套规则引擎（sandbox 定义的
-`DefaultAllowAcknowledged` 仅约束虚拟注册表命令视图，会话宿主策略因 Owner 默认开放裁决
-不设该确认项；两者都拒绝无任何非 deny 规则的 `default:"deny"` 策略）。
-
+有效权限 MUST 是账号直接 grant 与所有权限组 grant 的并集；同一 key 的 scope MUST 取最大（`own < team < tenant < all`）。系统 MUST NOT 支持显式 deny grant 或权限组嵌套。授予者 MUST 只能授出自己持有的 `(key, scope)`；超级管理员除外。scope 不替代资源可见性：单资源判定与列表可见性 MUST 同时满足 key 与关系元组，MUST NOT 在 handler 用 scope 跳过关系。范围限定：本条只约束 permission-key grant；可执行策略（`PermissionPolicy`）不是 grant、不授予/扣减 key，其 `deny` 只在可执行文件视图拒绝命令；数据模型、链求值与优先级见 `shell-host-exec` spec 与 design §3.3，MUST 与 sandbox `CommandPolicy` 共用求值器。
 #### Scenario: 多组取并集（tenant 级 key）
 - **GIVEN** 账号 A 属于组 G1（`account.read` + tenant）与 G2（`account.read` + all）
 - **WHEN** A 读取账号目录

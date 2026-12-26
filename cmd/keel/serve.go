@@ -46,6 +46,7 @@ import (
 	"github.com/jixoai/keel/internal/harnessapi"
 	"github.com/jixoai/keel/internal/harnessext"
 	"github.com/jixoai/keel/internal/host"
+	"github.com/jixoai/keel/internal/hostexecguardian"
 	"github.com/jixoai/keel/internal/httpapi"
 	"github.com/jixoai/keel/internal/jobqueue"
 	"github.com/jixoai/keel/internal/kernel"
@@ -303,6 +304,11 @@ type serveOptions struct {
 	// built before the service graph so restart recovery runs before the first
 	// run can start.
 	Bash *jobqueue.Manager
+	// hostExecGuardian is the session bash host-exec guardian transport (change
+	// keel-bash-host-exec, #621). Built in runServe before Boot and bound to the
+	// product decision broker in newProductLayer; the shell plugin's `decide`
+	// action and the HTTP answer gate use it.
+	hostExecGuardian *hostexecguardian.Transport
 	// FileService is the keel.file plugin's backend. It is built before the
 	// service graph so the constant read/write/edit tools have a backend at
 	// assembly time; nil keeps them present and answering not_wired.
@@ -884,9 +890,14 @@ func runServe(parent context.Context, opts serveOptions) error {
 		}
 		return bashManager
 	}})
+	// The session host-exec builder (change keel-bash-host-exec, #621; task 2.1)
+	// is assembled after the sandbox catalog (below), but the job manager needs
+	// the seam now: the holder resolves the builder lazily at session build.
+	hostExecHolder := &hostExecStack{}
 	bashManager, err = jobqueue.New(jobqueue.Options{
-		Store:  st,
-		Bridge: bashbridge.New(bashbridge.Config{Workspace: bashBridgeWorkspace(opts, bashWorkspace), Commands: jobCommands}),
+		Store:          st,
+		SessionOptions: hostExecHolder.sessionOptions,
+		Bridge:         bashbridge.New(bashbridge.Config{Workspace: bashBridgeWorkspace(opts, bashWorkspace), Commands: jobCommands}),
 		Uploader: &blob.Uploader{
 			Store:       st,
 			CASDir:      opts.CASDir,
@@ -1321,6 +1332,22 @@ func runServe(parent context.Context, opts serveOptions) error {
 	if err != nil {
 		return fmt.Errorf("sandbox service: %w", err)
 	}
+	// Session bash host-exec (change keel-bash-host-exec, #621; S2 tasks 2.5/2.7):
+	// the guardian transport for host-exec rules posts on the declaring policy
+	// subject's parent session; it is bound to the decision broker after Boot like
+	// sandboxGuardian. The session builder reuses the sandbox catalog's host
+	// executable roots and forbidden roots (one deployment allowlist) and no new
+	// env var is introduced.
+	hostExecGuardian := hostexecguardian.New(hostexecguardian.Options{
+		Sessions: hostexecguardian.StoreSessions{Store: st},
+		Logger:   log,
+	})
+	opts.hostExecGuardian = hostExecGuardian
+	hostExecBuilder, err := newHostExecStack(st, sandboxService, hostExecGuardian, log)
+	if err != nil {
+		return fmt.Errorf("session host-exec builder: %w", err)
+	}
+	hostExecHolder.set(hostExecBuilder)
 
 	// The recovery/guardrail policy is read per attempt by the runner and per
 	// scan by the supervisor. One reader keeps both halves on the same document;
@@ -1778,6 +1805,10 @@ func runServe(parent context.Context, opts serveOptions) error {
 	// guardian rule opens a real pending decision on the owning parent Bot's
 	// session instead of denying for lack of a transport.
 	sandboxGuardian.Bind(product.decisions, product.approvals, log)
+	// The session bash host-exec guardian uses the same decision broker and
+	// provenance: a guardian rule opens a pending decision on the declaring
+	// authority's parent session.
+	hostExecGuardian.Bind(product.decisions, product.approvals, log)
 	closers = append(closers, func(ctx context.Context) { product.close(ctx) })
 	// External media jobs (jixoai/keel#487): a durable, tenant-scoped job
 	// journal whose worker runs the current generation's video_generate tool.
@@ -2435,6 +2466,43 @@ func newSessionCancelFunc(st *store.Store, subagents *harnessext.SubagentRunner,
 	}
 }
 
+// sessionJobCanceler is the session-scoped bash job teardown seam
+// (jobqueue.Manager.CancelSession).
+type sessionJobCanceler interface {
+	CancelSession(ctx context.Context, tenantID, sessionID uuid.UUID) (int, error)
+}
+
+// cancelSessionHostJobs cancels every live bash job of the session and
+// converges orphan rows. Archive must not report success while a host process
+// from the session is still running; an error fails the archive (fail closed).
+func cancelSessionHostJobs(ctx context.Context, jobs sessionJobCanceler, tenantID, sessionID uuid.UUID) error {
+	if jobs == nil {
+		return nil
+	}
+	if _, err := jobs.CancelSession(ctx, tenantID, sessionID); err != nil {
+		return fmt.Errorf("cancel session bash jobs: %w", err)
+	}
+	return nil
+}
+
+// sessionArchiveFunc is the product DELETE /v1/sessions/{id} teardown.
+type sessionArchiveFunc func(ctx context.Context, tenantID, sessionID uuid.UUID) (bool, error)
+
+// newProductArchiveSession composes the session-scoped bash-job cancel with the
+// existing run-cancel/archive sequence. The constructor is the production
+// wiring point so the ordering is testable without a full product layer.
+func newProductArchiveSession(jobs sessionJobCanceler, archive sessionArchiveFunc) sessionArchiveFunc {
+	return func(ctx context.Context, tenantID, sessionID uuid.UUID) (bool, error) {
+		// Session-scoped bash jobs are independent of the run cancel in archive:
+		// cancel their process groups before the transient state is released, so
+		// a background host command cannot outlive the archived session.
+		if err := cancelSessionHostJobs(ctx, jobs, tenantID, sessionID); err != nil {
+			return false, err
+		}
+		return archive(ctx, tenantID, sessionID)
+	}
+}
+
 func newProductLayer(ctx context.Context, st *store.Store, hub *httpapi.Hub, kern *kernel.Kernel, admission kernel.Committer, admissionGate *placement.Gate, rt *servicehost.Runtime, hooks *harnessext.HookBus, runControl *harnessext.RunControl, partials *harnessext.PartialHub, taskLog *tasklog.Service, artifacts *layerfs.Store, opts serveOptions, secretBox *store.SecretBox, secretReason string, accessBridge *accesswire.Bridge, sandboxService *sandbox.Service, sandboxHostDevices, sandboxHostCommands bool, mcpApps *mcphost.Registry, mcpAppsSandboxOrigin string, theme json.RawMessage, edge *quota.Edge, maxUpload int64, fetchLimits func() harnessapi.URLFetchLimits, mcpMetrics *mcphost.Metrics, mrtr *mcphost.MRTR, compactSession harnessapi.CompactSessionFunc, checkpointPolicies harnessapi.SessionCheckpointPolicyService, boardSurface *boardintegration.Surface, log *slog.Logger) (*productLayer, error) {
 	sessions := storeSessions{Store: st}
 	decisions := harnessext.NewDecisionBroker(harnessext.DecisionBrokerOptions{
@@ -2917,9 +2985,10 @@ func newProductLayer(ctx context.Context, st *store.Store, hub *httpapi.Hub, ker
 		SandboxHostDevices:  sandboxHostDevices,
 		SandboxHostCommands: sandboxHostCommands,
 		// GuardianAnswers re-checks an HTTP answer to a guardian decision against
-		// the sandbox owner and the exact parent session; the decision route's
-		// session.write gate alone is not enough.
-		GuardianAnswers: sandboxService,
+		// the declaring authority and exact parent session; the decision route's
+		// session.write gate alone is not enough. The composite gate dispatches by
+		// the pending decision's kind (sandbox guardian vs bash host-exec guardian).
+		GuardianAnswers: hostExecGuardianAnswerGate{sandbox: sandboxService, hostExec: opts.hostExecGuardian},
 		// Devices (change keel-work-ia slice C; issue #195 Q1): the SSH
 		// transport target and the default-on reachability probe. Device rows
 		// live in the tenant database, so the same store serves both backends;
@@ -2950,9 +3019,9 @@ func newProductLayer(ctx context.Context, st *store.Store, hub *httpapi.Hub, ker
 		// producer cannot outlive it; a frame that still lands afterwards is
 		// dropped by the released tombstone, and the hub keeps no entry per
 		// archived session.
-		ArchiveSession: func(ctx context.Context, tenantID, sessionID uuid.UUID) (bool, error) {
+		ArchiveSession: newProductArchiveSession(opts.Bash, func(ctx context.Context, tenantID, sessionID uuid.UUID) (bool, error) {
 			return harnessext.ArchiveSessionState(ctx, log, cancelFn, st.ArchiveSession, partials, tenantID, sessionID)
-		},
+		}),
 		Cancel: cancelFn,
 		// Durable stop routes: the store owns the epoch/target transaction; the
 		// RunControl is the exact local-attempt cancel/wait seam.
@@ -3663,6 +3732,12 @@ func newPluginSurface(ctx context.Context, rt *servicehost.Runtime, persistence 
 				Checkpoint: func(ctx context.Context) (map[string]any, error) {
 					return checkpointDocument(ctx, opts.Workspace)
 				},
+				// bash {action:"decide"} answers a pending host-exec guardian request
+				// in the caller's session or parent session (change keel-bash-host-exec,
+				// #621; task 2.7). A deployment without the transport answers typed
+				// not_wired.
+				GuardianAnswers: opts.hostExecGuardian,
+				Caller:          hostExecShellCaller(accessBridge),
 			})
 		},
 		harnessext.ApprovalPluginID: func() *harnessext.Plugin {

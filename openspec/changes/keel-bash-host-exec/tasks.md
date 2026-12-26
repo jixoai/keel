@@ -43,7 +43,8 @@
 - [x] 0.4 Spec deltas written as ADDED + MODIFIED requirements with scenarios
       under `specs/shell-host-exec/spec.md`, `specs/identity-access/spec.md`,
       `specs/tool-surface/spec.md`, `specs/sandbox/spec.md`; validate with
-      `openspec validate keel-bash-host-exec --strict` (exit 0, see PR report).
+      `openspec validate keel-bash-host-exec --strict` -> `Change 'keel-bash-host-exec' is valid`, exit 0 (only INFO: sandbox
+      archive prerequisite; see PR report).
       Archive only after all slices are delivered.
 - [x] 0.5 Planning docs committed on branch
       `docs/621-bash-host-exec-design` and PR opened docs-only with `Refs #621`;
@@ -146,7 +147,7 @@
 
 ### A. Session construction seam (shared with keel-bash-modules 1b)
 
-- [ ] 2.1 Add one per-session build seam to `internal/jobqueue` +
+- [x] 2.1 Add one per-session build seam to `internal/jobqueue` +
       `internal/bashbridge`: `jobqueue.Options` gains a session builder (e.g.
       `SessionOptions func(ctx, tenant, session) bashbridge.SessionOptions`)
       used by both `runSync` (`manager.go:464`) and `runJob` (`:645`), replacing
@@ -156,11 +157,18 @@
       1b plus the host wrappers built by the assembly layer),
       `AllowedCommands`, `CommandAliases` and `Policy` together so neither
       change introduces a second construction path.
-      Evidence: `internal/jobqueue/manager_test.go` seam tests,
-      `internal/bashbridge/sandbox_test.go`; coordinate with
-      `keel-bash-modules` tasks 2.1-2.3; if slice 1b already landed the seam,
-      rebase onto it and do not duplicate.
-- [ ] 2.2 `internal/bashbridge`: keep `internal/bashbridge` free of `os/exec`
+      Evidence: `internal/jobqueue/session_options_test.go`
+      (`TestSessionOptionsSeamCallsBothPaths` (platform-independent: seam invoked
+      for sync + job paths with session/job identity), `TestSessionOptionsSeamBuildsBothPaths`,
+      `TestSessionOptionsSeamDenyAppliesToBothPaths` (POSIX-gated host execution
+      assertions), `TestSessionOptionsSeamErrorFailsClosed`,
+      `TestHostCommandTimeoutMovesToBackgroundAndExplicitKillStopsIt`),
+      `internal/bashbridge/sandbox_test.go` (`TestInjectedCommandStreamsWorkspaceFS`);
+      seam owned by S2 (`jobqueue.Options.SessionOptions` → `bashbridge.SessionOptions`).
+      `keel-bash-modules` slice 1b (not landed in tree) rebases onto it: its `keel`
+      command rides in `SessionOptions.Commands` / `ExtraCommands` and its name is
+      reserved in the view; no second construction path.
+- [x] 2.2 `internal/bashbridge`: keep `internal/bashbridge` free of `os/exec`
       AND free of any transitive import of `internal/hostcmd` (the architecture
       test at `bashbridge_boundary_test.go:17-30` checks the dependency graph);
       extend `SessionOptions` with the host-exec policy hook and structural
@@ -173,11 +181,16 @@
       (`command -v`), precedence, structural denial trace, no stderr-text
       inference; architecture test proves no `os/exec` (including via
       `internal/hostcmd`) in `internal/bashbridge` deps.
-      Evidence: `internal/bashbridge/*_test.go`, architecture test green.
+      Evidence: `internal/bashbridge/sandbox_test.go` +
+      `internal/hostexec/hostexec_test.go` (boundary, precedence, structural denial,
+      forged text); `internal/architecture/bashbridge_boundary_test.go` grown to
+      forbid `internal/hostcmd` in the bashbridge `go list -deps` graph; bashbridge
+      `SandboxFS` streaming seam (`OpenRead`/`WriteStream`) keeps the assembly layer
+      free of bashbridge internals.
 
 ### B. Host command execution package
 
-- [ ] 2.3 Add `internal/hostcmd` (new `os/exec` owner): resolve command name
+- [x] 2.3 Add `internal/hostcmd` (new `os/exec` owner): resolve command name
       against deployment host executable roots in PATH order, canonicalize +
       forbidden-root/containment check at every start (reuse S1 resolver);
       constructed env (`PATH` roots, scratch `HOME`/`TMPDIR`, loader/shell
@@ -190,9 +203,16 @@
       audit hook. Tests: containment, symlink swap, env sanitization,
       cancel-time process-group kill proving no surviving child, timeout keeps
       the process alive and returns a job id, platform typed unsupported.
-      Evidence: `internal/hostcmd/*_test.go` (unix + non-unix), process
-      cleanup proof.
-- [ ] 2.4 Workspace materialization: copy the session's `gbashfs.Workspace`
+      Evidence: `internal/hostcmd/exec_test.go` (`TestRunnerRunsCommandCapturesExitAndAudit`,
+      `TestRunnerRechecksContainmentAtStart`, `TestRunnerEnvironmentIsConstructed`,
+      `TestRunnerCancelKillsProcessGroupAndLeavesNoChild`,
+      `TestRunnerTimeoutDoesNotKillWhenCallerKeepsContextAlive`,
+      `TestRunnerBoundedOutputTruncatesAndNeverKills`,
+      `TestRunnerUnsupportedPlatformIsTyped`, `TestRunnerLaunchFailureIsTypedAndPathFree`
+      (POSIX-gated launch failure), `TestRunnerConcurrentRunsAreIsolated`),
+      `internal/hostcmd/proc_unix.go` / `proc_other.go`; orphan proof: `os` pid file +
+      `syscall.Kill(pid, 0)` gone in the cancel test, `pgrep` clean after the suite.
+- [x] 2.4 Workspace materialization: copy the session's `gbashfs.Workspace`
       (`Snapshot`, `internal/layerfs/gbashfs/workspace.go:585`) into a
       short-lived host temp root for the host process, refuse symlinks inside
       it, reconcile changed/created/deleted paths back into layerfs
@@ -202,19 +222,40 @@
       Tests: visible file read/write, diff-back into the next gbash command and
       the session capture, large/binary file, cleanup on failure, concurrent
       job isolation.
-      Evidence: `internal/hostcmd/materialize_test.go`.
-- [ ] 2.5 Default-open wiring in `cmd/keel/serve.go`: build the session
+      Evidence: `internal/hostcmd/materialize_test.go`
+      (`TestMaterializeVisibleReadWriteAndReconcile`, `TestMaterializeArgvTranslationAndCwd`,
+      `TestMaterializeLargeAndBinaryFiles`, `TestMaterializeCleanupOnEveryPath`,
+      `TestMaterializeRefusesSymlinkInWorkspace` (typed `workspace_materialize_failed`),
+      `TestMaterializeRefusesSymlinkCreatedByHostProcess`, `TestMaterializeConcurrentRunsAreIsolated`,
+      `TestMaterializeReconcileSkipsUnchangedFiles`, `TestMaterializeNullWorkspaceStillCleansUp`);
+      end-to-end next-command visibility: `internal/hostexec/hostexec_test.go`
+      `TestHostCommandSeesWorkspaceAndWriteIsVisibleToNextCommand`. Materialization
+      seam is `bashbridge.Invocation.FS` (`SandboxFS` streaming read/write), so
+      `internal/bashbridge` never imports `internal/hostcmd`.
+- [x] 2.5 Default-open wiring in `cmd/keel/serve.go`: build the session
       builder from the existing sandbox catalog (`HostExecutableRoots`,
       `ForbiddenRoots`; `serve.go:1294-1300`) and the policy source, and
       construct the host-exec runner in the assembly layer (injected as
       `SessionOptions.Commands` wrappers; `bashbridge` never imports the
       runner); **no new `KEEL_BASH_HOST_*` env var**; the session principal's
       policy chain is loaded live at session build and at each command start;
-      all-open is the default when no policy row exists. Windows/js typed
-      unsupported.
-      Evidence: `cmd/keel/serve.go` diff, `cmd/keel` tests, default-install
-      acceptance transcript (`node --version`, `git --version`, virtual `ls`).
-- [ ] 2.6 Enforcement: evaluate the effective policy in the session policy
+      the command view is fixed at build, so a live change can narrow the next
+      command but a widening that adds a new host name applies at the next
+      session build; all-open is the default when no policy row exists.
+      Windows/js typed unsupported.
+      Evidence: `cmd/keel/hostexec.go` (builder seam holder, policy source adapter,
+      ownership principals, audit sink, composite answer gate) + `cmd/keel/serve.go`
+      diff; `cmd/keel/hostexec_test.go`
+      (`TestHostExecDefaultInstallAcceptance`,
+      `TestHostExecStorePolicyEnforcedPerSessionOwnership`,
+      `TestHostExecGuardianDecideActionEndToEnd`,
+      `TestHostExecGuardianAnswerGateDispatch`,
+      `TestHostExecBackgroundNohupUsesSamePolicy`);
+      unsupported platform: `internal/hostcmd/exec_test.go`
+      (`TestRunnerUnsupportedPlatformIsTyped` forced gate) and
+      `internal/hostexec/hostexec_test.go` (`TestUnsupportedPlatformAnswersTypedUnsupported`);
+      no `KEEL_BASH_HOST_*` env var exists (grep).
+- [x] 2.6 Enforcement: evaluate the effective policy in the session policy
       hook before any host wrapper starts: blacklist (deny name/pattern),
       whitelist (default deny + allow/alias), guardian (deny > guardian > allow
       > default); refusal is a structural `policy.denied` trace / typed
@@ -223,8 +264,19 @@
       the session is built. Tests per mode + bypass attempts (alias to guardian,
       pattern vs name, `command`/`builtin` wrappers, `source`, explicit path
       `/usr/bin/node`, `./node`, symlink into roots).
-      Evidence: `internal/bashbridge` + `cmd/keel` security tests.
-- [ ] 2.7 Guardian wiring for session host commands: reuse the
+      Evidence: `internal/hostexec/hostexec_test.go`
+      (`TestDefaultOpenRunsHostNodeAndGitAndKeepsVirtualLs`,
+      `TestBlacklistDeniesNameAndPatternStructurally`,
+      `TestWhitelistWithAliasAllowsOnlyNamed`, `TestAliasToGuardianAndGuardianOnBuiltin`,
+      `TestGuardianTimeoutAndUnavailableFailClosed`,
+      `TestSessionPolicyNarrowsChainAndLiveUpdate`,
+      `TestSessionPolicyGuardianRequiresConcreteScopeAndRejectsForgedText`,
+      `TestPolicySourceErrorFailsClosed`, `TestBypassAttemptsAreCoveredByTheSameHook`,
+      `TestSourceBuiltinAndRelativePathAreCoveredByTheHook`,
+      `TestSymlinkSwapInHostRootRefusedBeforeStart`,
+      `TestBuildViewIncludesOnlyResolvablePermittedHostNames`); `cmd/keel/hostexec_test.go`;
+      `shell.exec` tool-authorizer gate remains in `internal/toolauth` (unchanged tests).
+- [x] 2.7 Guardian wiring for session host commands: reuse the
       `sandboxguardian` transport pattern (parent-chain resolver, decision
       broker, Allow/Deny, deadline default 5000 ms bounded 50..60000,
       deny-on-timeout/unavailable, stale answer); authority derives from the
@@ -246,29 +298,82 @@
       `internal/harnessext/shell.go:135-160` (`shellInvoke` + schema). Tests:
       timeout, unavailable (session-less), allow, deny, stale, unauthorized
       decider, bot/account/session authority, audit fields.
-      Evidence: `internal/sandboxguardian`/`internal/harnessext`/`cmd/keel` tests,
-      decision transcripts.
-- [ ] 2.8 Audit: `session.host_command` and `session.host_exec_denied`
+      Evidence: `internal/hostexecguardian/guardian_test.go`
+      (`TestGuardianAllowRunsTheHostProcessAndAudits`, `TestGuardianDenyAndFreeTextPreventExecution`,
+      `TestGuardianTimeoutDeniesAndLateAnswerIsStale`,
+      `TestGuardianUnavailableWhenSessionLessOrUnbound`,
+      `TestGuardianAccountAndSessionAuthority`, `TestGuardianAuthorityResolutionStore`,
+      `TestGuardianKindIsApprovalProvenance`, `TestHostExecGuardianAnswerGateDispatch`),
+      `internal/harnessapi/guardian_decisions_test.go` (`TestBashHostExecGuardianAnswerDispatchesByKind`),
+      `internal/harnessext/shell_test.go` (decide action tests),
+      `internal/toolsurface` + `internal/botteam` catalog parity tests,
+      `cmd/keel/hostexec_test.go` (`TestHostExecGuardianDecideActionEndToEnd`).
+      Note: the task text names `internal/sandboxguardian` tests; the host-exec
+      transport lives in its own package (`internal/hostexecguardian`) mirroring the
+      sandbox one.
+- [x] 2.8 Audit: `session.host_command` and `session.host_exec_denied`
       structured events (command, resolved identity, matched scope+rule, mode,
-      exit/duration/timed_out/canceled/denial reason); tenant-facing fields
+      exit/duration/canceled/denial reason; timed_out is reserved/false at the
+      command level because a foreground timeout becomes a background job
+      whose row carries the timeout); tenant-facing fields
       never include absolute host paths or ENV values; operator logs follow the
       sandbox convention. Tests: forbidden path never appears in tenant audit.
-      Evidence: audit golden tests.
-- [ ] 2.9 Background jobs: timeout-to-background and `nohup` jobs build the
+      Evidence: `internal/hostexec/hostexec_test.go`
+      (`TestAuditNeverCarriesAbsoluteHostPath`,
+      `TestDefaultOpenRunsHostNodeAndGitAndKeepsVirtualLs` audit assertions),
+      `internal/hostcmd/exec_test.go` (`TestRunnerRunsCommandCapturesExitAndAudit`,
+      `TestRunnerCancelKillsProcessGroupAndLeavesNoChild` audit assertions,
+      `TestRunnerLaunchFailureIsTypedAndPathFree` path-free error code),
+      `cmd/keel/hostexec_test.go` (`TestHostExecDefaultInstallAcceptance`: tenant
+      `session audit` lines never contain the absolute host root; operator
+      `session hostcmd operator` line carries `host_path`).
+- [x] 2.9 Background jobs: timeout-to-background and `nohup` jobs build the
       same session/policy/hook; a denied command cannot run as a job; job
       output/settlement semantics unchanged; audit attributes job id. Tests:
       foreground vs background policy equivalence, `nohup` denied path, a
       timed-out foreground host command keeps running as a job and is killed
       only by explicit kill/cancel, no orphan processes.
-      Evidence: `internal/jobqueue` tests, orphan cleanup proof.
-- [ ] 2.10 Gates: `gofmt -l .` empty, `go vet ./...`, `go test -race -p 1`
+      Evidence: `internal/jobqueue/session_options_test.go`
+      (`TestHostCommandTimeoutMovesToBackgroundAndExplicitKillStopsIt`,
+      `TestSessionOptionsSeamDenyAppliesToBothPaths`), `cmd/keel/hostexec_test.go`
+      (`TestHostExecBackgroundNohupUsesSamePolicy`); orphan proof: hosted sleep/loop
+      pid file + `syscall.Kill(pid, 0)` gone after explicit `Kill`, `pgrep` clean
+      after the suite.
+- [x] 2.10 Gates: `gofmt -l .` empty, `go vet ./...`, `go test -race -p 1`
       touched packages (`internal/hostcmd`, `internal/bashbridge`,
       `internal/jobqueue`, `internal/sandbox`, `internal/harnessext`,
       `internal/toolsurface`, `cmd/keel`), architecture boundary tests,
       `openspec validate keel-bash-host-exec --strict`, `git diff --check`,
       `node site/scripts/check-citations.mjs`; release-note text authored
       before merge (default-open is a behavior change).
-      Evidence: gate transcript.
+      Evidence: gate transcript in the S2 PR body (`## S2 evidence`): gofmt empty,
+      `go vet ./...` clean, `go test -race -p 1` touched packages all `ok`,
+      `go test ./internal/architecture/...` ok, `bunx @fission-ai/openspec@2.4.2 validate --strict keel-bash-host-exec` ->
+      `Change 'keel-bash-host-exec' is valid`, exit 0 (only INFO: sandbox archive
+      prerequisite; no warnings; not a `--changes --strict` claim), `git diff --check` clean,
+      `node site/scripts/check-citations.mjs` `CITATIONS OK (1508)` after
+      repointing the docs files shifted by `cmd/keel/serve.go`, `GOOS=windows go
+      vet` touched packages exit 0; release-note draft in the PR body (no
+      `docs/releases/v*.md` written in S2).
+      Review-fix evidence (A/B/C round): `TestRunnerWaitDelayIsCompletedNotLaunchFailure`,
+      `TestRunnerCleanupErrorIsTyped`, `TestRunnerRejectsWorkspaceArgEscapeBeforeStart`,
+      `TestMaterializeReconcileCreatesNestedParentsBeforeFiles`,
+      `TestMaterializeReconcileDirFileSwap`, `TestCommandVIsTruthfulForDeniedNames`,
+      `TestMatchedRuleExecutableIsLaunched`, `TestAllowToGuardianRaceFailsClosed`,
+      `TestDeniedDefaultIsAttributedToItsScope`, `TestCrossScopeAliasWorksUnderTenantWhitelist`,
+      `TestPolicyWideningTakesEffectAtNextSessionBuild`,
+      `TestHostExecWriteIsVisibleAndCapturedOverLayerfs`,
+      `TestRealNodeAndGitAcceptance`, `TestGuardianDeadlineControlRequiresGuardianAuthority`,
+      `TestCancelSessionHostJobsCallsManagerAndFailsClosed`,
+      `TestCancelSessionKillsBackgroundHostJobPromptly`,
+      `TestProductArchiveSessionCancelsBeforeArchive`,
+      `TestGuardianPermitCannotReplayAfterWrapperAllow`,
+      `TestResolutionCoversWhichSlashAndDeniedVirtual`,
+      `TestWindowsExtensionlessNameAnswersTypedUnsupported`,
+      `TestRecordTraceAuditsEachStructuralDenial`,
+      `TestValidateRefusals/executable-only_allow_rule_is_refused`,
+      `TestValidateRefusals/executable-only_guardian_rule_is_refused`,
+      `TestValidatePermissionPolicyRefusesExecutableOnly`.
 
 ## 3. Slice S3 — policy configuration surface (HTTP/CLI/OwnerBot)
 
@@ -314,7 +419,34 @@
 - [ ] 3.6 Gates: `gofmt -l .`, `go vet ./...`, `go test -race -p 1` touched
       packages, `internal/architecture/...`, `openspec validate
       keel-bash-host-exec --strict`, `git diff --check`, `check-citations`.
-      Evidence: gate transcript.
+      Evidence: gate transcript in the S2 PR body (`## S2 evidence`): gofmt empty,
+      `go vet ./...` clean, `go test -race -p 1` touched packages all `ok`,
+      `go test ./internal/architecture/...` ok, `bunx @fission-ai/openspec@2.4.2 validate --strict keel-bash-host-exec` ->
+      `Change 'keel-bash-host-exec' is valid`, exit 0 (only INFO: sandbox archive
+      prerequisite; no warnings; not a `--changes --strict` claim), `git diff --check` clean,
+      `node site/scripts/check-citations.mjs` `CITATIONS OK (1508)` after
+      repointing the docs files shifted by `cmd/keel/serve.go`, `GOOS=windows go
+      vet` touched packages exit 0; release-note draft in the PR body (no
+      `docs/releases/v*.md` written in S2).
+      Review-fix evidence (A/B/C round): `TestRunnerWaitDelayIsCompletedNotLaunchFailure`,
+      `TestRunnerCleanupErrorIsTyped`, `TestRunnerRejectsWorkspaceArgEscapeBeforeStart`,
+      `TestMaterializeReconcileCreatesNestedParentsBeforeFiles`,
+      `TestMaterializeReconcileDirFileSwap`, `TestCommandVIsTruthfulForDeniedNames`,
+      `TestMatchedRuleExecutableIsLaunched`, `TestAllowToGuardianRaceFailsClosed`,
+      `TestDeniedDefaultIsAttributedToItsScope`, `TestCrossScopeAliasWorksUnderTenantWhitelist`,
+      `TestPolicyWideningTakesEffectAtNextSessionBuild`,
+      `TestHostExecWriteIsVisibleAndCapturedOverLayerfs`,
+      `TestRealNodeAndGitAcceptance`, `TestGuardianDeadlineControlRequiresGuardianAuthority`,
+      `TestCancelSessionHostJobsCallsManagerAndFailsClosed`,
+      `TestCancelSessionKillsBackgroundHostJobPromptly`,
+      `TestProductArchiveSessionCancelsBeforeArchive`,
+      `TestGuardianPermitCannotReplayAfterWrapperAllow`,
+      `TestResolutionCoversWhichSlashAndDeniedVirtual`,
+      `TestWindowsExtensionlessNameAnswersTypedUnsupported`,
+      `TestRecordTraceAuditsEachStructuralDenial`,
+      `TestValidateRefusals/executable-only_allow_rule_is_refused`,
+      `TestValidateRefusals/executable-only_guardian_rule_is_refused`,
+      `TestValidatePermissionPolicyRefusesExecutableOnly`.
 
 ## 4. Slice S4 — settings UI, docs, evidence and review
 

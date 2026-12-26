@@ -17,10 +17,11 @@ runs host `node`, `git` and every other executable under those roots with no
 policy row. Virtual gbash and keel-injected commands (`jobs`, `ps`, `nohup`,
 `keel`) MUST keep precedence over a host executable of the same name.
 
-#### Scenario: default install runs host node and git
-- **GIVEN** a default installation and a deployment host executable root containing `node` and `git`
+#### Scenario: default-open policy runs node and git when present
+- **GIVEN** a deployment with no policy row and a host executable root that actually contains `node` and `git`
 - **WHEN** a session with `shell.exec` runs `node --version` and `git --version` through `bash`
 - **THEN** the host executables run and their stdout, stderr and exit code are returned
+- **AND** keel neither installs nor guarantees the presence of `node` or `git`; a root without them simply has no such host name
 
 #### Scenario: virtual and injected commands win over host names
 - **GIVEN** a host executable root that also contains `ls`, `jobs` or `keel`
@@ -47,6 +48,10 @@ tenant-subject guardian rule MUST be refused.
 - **WHEN** a session runs `n -v`, `git --version` and `node -v`
 - **THEN** `git` and `node` (directly or via `n`) run, and any other host executable is refused
 
+#### Scenario: executable mapping without a name is refused
+- **WHEN** a policy supplies `{mode:"allow", executable:"/host/bin/node"}`
+- **THEN** the write is refused as invalid because an executable maps a named rule, not a standalone selector
+
 #### Scenario: alias is refused on deny and guardian rules
 - **WHEN** a policy supplies `{mode:"deny", name:"node", alias:"n"}` or `{mode:"guardian", name:"node", alias:"n"}`
 - **THEN** the policy write is refused as invalid and nothing is stored
@@ -67,12 +72,18 @@ session build and command start; no copies on child subjects.
 #### Scenario: inherited tightening applies without a stored copy
 - **GIVEN** a tenant policy denying `vite` and a Bot and session with no policy rows
 - **WHEN** the Bot's session runs `vite`
-- **THEN** the call is refused by the tenant rule, and removing the tenant rule allows the next call
+- **THEN** the call is refused by the tenant rule, and after removing the rule a new session build allows the next call (the existing session's command view was narrowed at build)
 
 #### Scenario: session policy narrows its bot chain
 - **GIVEN** an all-open Bot policy and a session policy `{default:"deny", rules:[{mode:"allow", name:"node"}]}`
 - **WHEN** the session runs `git`
 - **THEN** `git` is refused and `node` runs
+
+#### Scenario: live suppression versus a widening name set
+- **GIVEN** a session built while `vite` was permitted and a policy row that later denies `vite`
+- **WHEN** the session runs `vite`
+- **THEN** the live deny applies to the next command
+- **AND** a later policy change that instead allows a host name the build-time view never contained takes effect on the next session build, because the session command view is fixed at build time
 
 ### Requirement: shell.exec gates execution and the policy narrows the view
 
@@ -151,15 +162,7 @@ symlinks inside it are refused.
 - **THEN** the host process environment does not contain them
 
 ### Requirement: Guardian for host executables is fail-closed and auditable
-
-A `guardian` rule MUST intercept before the host process starts and open a
-durable decision on the owning parent session with Allow/Deny, a reason and a
-bounded deadline. The declaring subject (`bot`, `account` or `session`) is the
-authority (a tenant guardian rule is refused). Missing answer, transport or
-session MUST deny (`guardian_timeout`/`guardian_unavailable`); late answers
-MUST be stale; every decision MUST be audited; only the declaring authority in
-the exact parent session may answer.
-
+A guardian rule MUST intercept before any host process starts and open a durable decision on the owning parent session with Allow/Deny, reason and bounded deadline. The declaring subject (`bot`, `account` or `session`) is the authority; a tenant guardian rule is refused. Missing answer, transport or session MUST deny (`guardian_timeout`/`guardian_unavailable`); late answers MUST be stale. Every decision MUST be audited; only the declaring authority may answer, pause or extend the countdown.
 #### Scenario: guardian timeout denies
 - **GIVEN** a guardian rule on `node` and no answer before the deadline
 - **WHEN** the session runs `node`
@@ -175,14 +178,7 @@ the exact parent session may answer.
 - **THEN** the answer is refused and the pending request keeps waiting or expires
 
 ### Requirement: Refusals are structural and every decision is audited
-
-A host command refused by the executable policy MUST produce the shell's
-structural `policy.denied` trace (or this package's typed denial), never a
-stderr-text inference. A run MUST audit `session.host_command` (command,
-resolved identity, matched scope and rule, exit, duration, timed_out, canceled)
-and `session.host_exec_denied` (subject, kind, rule, mode, reason). Tenant-facing
-audit projections MUST NOT include an absolute host path or ENV value.
-
+A host command refused by the executable policy MUST produce the shell's structural `policy.denied` trace (or this package's typed denial), never a stderr-text inference. A run MUST audit `session.host_command` (command, resolved identity, matched scope and rule, exit, duration, canceled; `timed_out` is reserved/false at command level) and `session.host_exec_denied` (subject, kind, rule, mode, reason). Tenant-facing projections MUST NOT include an absolute host path or ENV value.
 #### Scenario: refusal text cannot forge a denial
 - **GIVEN** a policy denying `git` and a permitted command printing `git: command not found`
 - **WHEN** both execute in one script

@@ -163,7 +163,7 @@ PermissionPolicy {
                   name?: "node",            // exact command name (token grammar)
                   pattern?: "vite*",        // bounded glob on basename (no '/', max 64 chars)
                   alias?: "g",              // allowed on allow rules only; deny/guardian alias refused (definition.go:948-952)
-                  executable?: absolute host path // optional explicit mapping, outside session default
+                  executable?: absolute host path // mapping for a named rule (name required)
                 }
   revision, createdBy, updatedBy, updatedReason, createdAt, updatedAt
 }
@@ -184,8 +184,10 @@ Rules constraints:
 
 - `default` must be `allow` or `deny`.
 - `mode` must be `allow`, `deny` or `guardian`.
-- at least one of `name`, `pattern`, `executable` is present; `name`/`pattern`
-  are validated by `^[a-z][a-z0-9._-]{0,63}$`/bounded glob; `alias` is allowed
+- at least one of `name` or `pattern` is present; `name`/`pattern`
+  are validated by `^[a-z][a-z0-9._-]{0,63}$`/bounded glob; `executable` is a
+  mapping and requires an exact `name` (an executable-only rule is refused, so
+  it can never silently fall through to the policy default); `alias` is allowed
   only on `allow` (never on `deny` or `guardian`, matching
   `internal/sandbox/definition.go:948-952` and the pinned test
   `internal/sandbox/definition_test.go:43-55`; a guardian alias would be a
@@ -214,9 +216,13 @@ those scope decisions (deny > guardian > allow). The deployment default is
 Owner's "默认开放".
 This mirrors the existing host-protection inheritance pattern
 (`internal/sandbox/protection.go:protectionsFromDefinitions`): derived at
-runtime from the live declarations, not copied into child rows, so tightening
-or loosening a parent applies to descendants on the very next run and there is
-no stale copy.
+runtime from the live declarations, not copied into child rows, so a change
+applies to descendants on the next command without a stale copy. Narrowing is
+fully live: a deny/guardian rule that appears after session build applies to
+the next command. The session command view (which host names are registered as
+wrappers, and `command -v` truth) is fixed at build time, so a loosening that
+adds a name the build-time view never contained takes effect on the next
+session build; rules for names already in the view still update live.
 
 For `create_bot`, `cmd/keel/owner_tool.go:342-375` creates a fresh independent
 Bot account, Profile and Bot; there is no account-level creator chain to
@@ -257,7 +263,9 @@ row under the same authority rule plus loosening consent.
   audit row per create/update/delete (`permission_policy.write`, actor,
   subject, before/after revision, reason).
 - Runtime audit: `session.host_command` (command name, resolved executable
-  identity, scope+rule that matched, exit, duration, timed_out, canceled) and
+  identity, scope+rule that matched, exit, duration, canceled; `timed_out` is
+  reserved and false at the command level — a foreground timeout moves the
+  command to a background job, whose job/run row carries the timeout fact) and
   `session.host_exec_denied` (subject, rule, reason, mode) next to the existing
   `sandbox.host_command` / `sandbox.denied` (`internal/sandbox/service.go:460-476`).
   Guardian decisions for bash use the dedicated kind
@@ -613,8 +621,10 @@ Each slice is an independent PR with its own evidence directory under
   - direct `server` wiring in `serve.go` (catalog roots reused; no new env
     vars); acceptance tests per the Owner ruling.
   - **This slice changes default behavior**: once merged, a session bash runs
-    host `node`/`git` by default. Before merge it must have A-security review
-    sign-off and release-note text.
+    host executables from the deployment roots by default, including `node` and
+    `git` when those binaries are present. Keel does not install or guarantee
+    them. Before merge it must have A-security review sign-off and release-note
+    text.
 - **S3 — configuration surface**:
   - HTTP policy routes (`GET/PUT/DELETE`, consent for loosening, audit);
     accessgate matrix rows + endpoint catalog; `modulecli`/CLI

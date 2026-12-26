@@ -20,6 +20,7 @@ func TestRequiredKeyCoversDeclaredTools(t *testing.T) {
 		{"bash", "run", KeyShellExec},
 		{"bash", "jobs", KeyShellExec},
 		{"bash", "checkpoint", KeyFileWrite},
+		{"bash", "decide", KeyShellExec},
 		{"skills", "ls", KeySkillRead},
 		{"skills", "manage", KeySkillManage},
 		{"tasks", "list", KeyTaskRead},
