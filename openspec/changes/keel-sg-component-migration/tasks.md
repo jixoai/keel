@@ -1272,10 +1272,11 @@ in this change. Historical entries (B0/planning snapshots on `sg-v1.8.1`/
   `scripts/publish-pages.sh` +8, `sg-boot.css` from theme tokens, dark-only
   per appearance); browser-host packaging guard; new
   `scripts/check-lazy-loading.mjs` (+961), `.github/workflows/ci.yml` +6.
-  Contract gate: `scripts/check-kit-contracts.mjs` +49/−5 → rule (t)
-  lazy-loading (6 probes + 6 self-test cases; the case total becomes 45
-  negatives + 2 positives) on top of rule (s)'s 59 probes + 41 cases → 539 self-checks (512 → 533 → 539);
-  new upstream lazy gate 49 self-tests, `web-boot --self-test` 38.
+  Contract gate: `scripts/check-kit-contracts.mjs` +49/−5 appends 6
+  `onEntryIntent` probes + 6 self-test cases to existing rule (s) (the case
+  total becomes 45 negatives + 2 positives; 533 → 539 self-checks); the
+  separate upstream lazy-loading gate `scripts/check-lazy-loading.mjs` adds
+  49 self-tests outside the 539; `web-boot --self-test` 38.
   `scripts/lint-solid-glass.mjs` diff empty; `theme/` diff empty; README ×12,
   `AGENTS.md`, `INTEGRATION.md`; upstream OpenSpec archived
   `2026-12-26-feat-sg-lazy-page-loading`; counts 685 tests / 75 files · 138
@@ -1283,7 +1284,8 @@ in this change. Historical entries (B0/planning snapshots on `sg-v1.8.1`/
   self-checks · contrast gate 85 self-tests; nsh runtime 0.11.0 unchanged;
   additive minor, no breaking change, no public API prop removal. Keel has no
   `PreviewPanel` call site and passes `onItemIntent`/`onEntryIntent` nowhere
-  (`git grep` 0 hits in `web/src`); no product call-site migration, no style
+  (`git grep -n 'onItemIntent={' -- web/src` → 0 hits; only the smoke-test note
+  names them); no product call-site migration, no style
   override, no product source change; Keel's own screens are not lazy-loaded
   by this bump. Theme sha unchanged (`e288bd5b…` at Keel); both `nsh.lock`
   files, `web/nsh.json`/`web/kit/nsh.json`, app version and `docs/releases/*`

@@ -64,8 +64,10 @@ TitleBar (nsh/base, Rust component host)
   于 `AppShell`/`NativeShell`/`UnifiedShell`、`onEntryIntent` 于
   `PreviewPanel`、`onMouseEnter`/`onFocusIn`/`testID` 于 `Btn`；demo 懒加载
   page/specimen + web bundle 拆分；Solid Glass web boot spinner；contract gate
-  rule (t) 539 self-checks；catalog 138 Preview entries / 278 components / 38
-  modules；685 tests / 75 files；version metadata 2.9.7→2.9.8，无新 barrel
+  rule (s) adds 6 probes + 6 self-test cases for `onEntryIntent` (45
+  negatives + 2 positives; 533 → 539 self-checks)；catalog 138 Preview
+  entries / 278 components / 38 modules；685 tests / 75 files；version
+  metadata 2.9.7→2.9.8，无新 barrel
   导出，无 breaking API，theme/lint/nsh 不变），其前为
   **`sg-v2.9.7`**（`94b693a3…`，1 个 tag 在 `sg-v2.9.6` 之后：`sg-v2.9.7`
   public PreviewPanel over host-owned private

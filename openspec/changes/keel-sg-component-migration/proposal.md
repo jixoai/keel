@@ -12,8 +12,10 @@ issue edit, no upstream issue/PR.
 > on `AppShell`/`NativeShell`/`UnifiedShell`, `onEntryIntent` on
 > `PreviewPanel`, `onMouseEnter`/`onFocusIn`/`testID` on `Btn`; demo lazy
 > page/specimen loading + web bundle split; Solid Glass web boot spinner;
-> contract gate rule (t) 539 self-checks; catalog 138 Preview entries / 278
-> components / 38 modules; 685 tests / 75 files; version metadata 2.9.7→2.9.8;
+> contract gate rule (s) adds 6 probes + 6 self-test cases for `onEntryIntent`
+> (45 negatives + 2 positives; 533 → 539 self-checks); catalog 138 Preview
+> entries / 278 components / 38 modules; 685 tests / 75 files; version
+> metadata 2.9.7→2.9.8;
 > no new barrel export; no breaking API; §9.9.12). No
 > component migrated in the bump and no product call-site change; disposition
 > partition unchanged (consumed=46/migrating=1/retained=0/waiting=0) — the 5

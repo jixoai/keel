@@ -13,10 +13,11 @@ single recipe; nothing below is hand-written per batch.
   `onItemIntent` on `AppShell`/`NativeShell`/`UnifiedShell`, `onEntryIntent`
   on `PreviewPanel`, `onMouseEnter`/`onFocusIn`/`testID` on `Btn`; demo lazy
   page/specimen loading + web bundle split; Solid Glass web boot spinner;
-  contract gate rule (t) 539 self-checks; catalog 138 Preview entries / 278
-  components / 38 modules; 685 tests / 75 files; no new barrel export, no
-  breaking change, theme sha unchanged, lint script unchanged, nsh 0.11.0
-  unchanged), latest released upstream at verification (see
+  contract gate rule (s) adds 6 probes + 6 self-test cases for `onEntryIntent`
+  (45 negatives + 2 positives; 533 → 539 self-checks); catalog 138 Preview
+  entries / 278 components / 38 modules; 685 tests / 75 files; no new barrel
+  export, no breaking change, theme sha unchanged, lint script unchanged, nsh
+  0.11.0 unchanged), latest released upstream at verification (see
   `s3-b0-retained-upstream-register.md`). Prior pins: `sg-v2.9.7`
   (`94b693a3…`, 1 upstream tag after `sg-v2.9.6`: public `PreviewPanel` over
   host-owned private catalog — additive minor: new 38th public module

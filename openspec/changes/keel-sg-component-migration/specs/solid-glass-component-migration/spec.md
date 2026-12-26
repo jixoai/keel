@@ -100,7 +100,9 @@ The `sg-v2.9.8` additive minor bump (2026-12-26, `design.md` §9.9.12) lands
 boot spinner — new optional props `onItemIntent` on `AppShell`/`NativeShell`/
 `UnifiedShell`, `onEntryIntent` on `PreviewPanel`, `onMouseEnter`/`onFocusIn`/
 `testID` on `Btn`; demo lazy page/specimen loading + web bundle split; Solid
-Glass web boot spinner; contract gate rule (t) 539 self-checks; catalog 138
+Glass web boot spinner; contract gate rule (s) adds 6 probes + 6 self-test
+cases for `onEntryIntent` (45 negatives + 2 positives; 533 → 539 self-checks);
+catalog 138
 Preview entries / 278 components / 38 modules; 685 tests / 75 files; no new
 barrel export; additive only, no breaking change, no public API prop removal;
 theme sha unchanged, lint script unchanged, nsh 0.11.0 unchanged; no migration

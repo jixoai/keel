@@ -8,7 +8,9 @@ lazy page/specimen loading, preload-on-intent and Solid Glass boot spinner —
 additive minor: new optional props `onItemIntent` on `AppShell`/`NativeShell`/
 `UnifiedShell`, `onEntryIntent` on `PreviewPanel`, `onMouseEnter`/`onFocusIn`/
 `testID` on `Btn`; demo lazy page/specimen loading + web bundle split; Solid
-Glass web boot spinner; contract gate rule (t) 539 self-checks; catalog 138
+Glass web boot spinner; contract gate rule (s) adds 6 probes + 6 self-test
+cases for `onEntryIntent` (45 negatives + 2 positives; 533 → 539 self-checks);
+catalog 138
 Preview entries / 278 components / 38 modules; 685 tests / 75 files; no new
 barrel export, no breaking change, no public API prop removal, theme sha
 unchanged, lint script unchanged, runtime nsh 0.11.0 unchanged); prior pin
