@@ -8,7 +8,7 @@ keep the retained interfaces explicit (**5 retained** historically; the
 `sg-v1.10.1` bump dropped `nav-stack`; B0's `sg-v1.8.1` snapshot had 6;
 `sg-v2.1.0`/`sg-v2.1.1` added no retained item; **`sg-v2.2.0` shipped all 5
 retained counterparts, issue #135 — migrated in the separate
-`keel-sg-retained-migration` PR #611; on the current `sg-v2.9.6` pin
+`keel-sg-retained-migration` PR #611; on the current `sg-v2.9.7` pin
 disposition is consumed=46/migrating=1/retained=0/waiting=0**; plus
 published/consumable `toolbar`), and record the upstream
 contribution path without changing upstream. Planning rows written against
@@ -86,6 +86,15 @@ ignore comment still opts out; self-tests 7 → 28) plus docs; only
 no public API prop/theme/motion/runtime change; theme sha unchanged, nsh
 0.11.0 unchanged; hardened lint clean on the Keel tree; no migration content
 change; disposition consumed=46/migrating=1/retained=0/waiting=0.
+The `sg-v2.9.7` additive minor bump (2026-12-26, `design.md` §9.9.11) lands
+`sg-v2.9.7`: public `PreviewPanel` over a host-owned plain-string catalog —
+new 38th public module `src/sg/preview/` exporting `PreviewPanel`, the catalog
+types and pure helpers (15 new value exports, 11 new type exports); demo
+adaptation; contract gate rule (s) 533 self-checks; catalog 138 Preview
+entries / 278 components / 38 modules; 669 tests / 72 files; additive only,
+no breaking change, no public API prop removal; theme sha unchanged, lint
+script unchanged, nsh 0.11.0 unchanged; no migration content change;
+disposition consumed=46/migrating=1/retained=0/waiting=0.
 Refs #528, #485, #519.
 
 ## ADDED Requirements
@@ -95,7 +104,7 @@ Refs #528, #485, #519.
 The change MUST record the 47-component inventory as 8 already consuming sg,
 32 to migrate, 5 retained on the pinned `sg-v2.2.0`, and `toolbar`
 published/consumable. The 5 retained counterparts are available upstream on
-`sg-v2.2.0` (issue #135) and were migrated in PR #611 (current `sg-v2.9.6`
+`sg-v2.2.0` (issue #135) and were migrated in PR #611 (current `sg-v2.9.7`
 disposition: consumed=46/migrating=1/retained=0/waiting=0).
 
 #### Scenario: the 47-module split is verified

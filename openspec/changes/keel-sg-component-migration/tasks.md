@@ -1172,3 +1172,58 @@ in this change. Historical entries (B0/planning snapshots on `sg-v1.8.1`/
   current-pin wording, OpenSpec current-pin text; compatibility inventory
   `design.md` §9.9.10. No component migrated; no new evidence dir (theme
   unchanged). Not merged; independent review follows.
+
+- [x] X.21 `sg-v2.9.7` additive minor dependency bump (separate PR
+  `chore/sg-v2.9.7-bump`, 2026-12-26, on `origin/main` `3aed3119a`): pinned the
+  released tag `sg-v2.9.7` (annotated tag object
+  `ffff65da87fa9f3fcb23d70a9b96ab6ea5969754`, `git cat-file -t` = tag; tagger
+  `Gaubee <GaubeeBangeel@Gmail.com> 1798278201 +0800` = 2026-12-26T09:43:21Z;
+  tag message `sg-v2.9.7 — public PreviewPanel over host-owned private
+  catalog` → commit `94b693a398e14bac0a4629041308f394147c25f4`; GitHub
+  release `sg-v2.9.7 — public PreviewPanel over host-owned private catalog`
+  published 2026-12-26T09:47:06Z with 3 assets:
+  `nsh-solid-glass-macos-arm64.zip` 20212072 sha256
+  `5ed149dc3a9d43ba36d868e11f17d3fe5260a6df1957594d967c317296b51a2b`,
+  `nsh-solid-glass-web.zip` 18817177 sha256
+  `cc73afe5a54a026d56f00cdb0ad26bdc0f14a3b8a7452e039b61f000ef6c81a0`,
+  `SHA256SUMS.txt` 188 sha256
+  `3fb2f953d75db3f3290785cbdad0ba4fd99baa3f58022e5073e19e31561ef381`) from
+  `sg-v2.9.6` (`b5a73e6f…`), landing 1 upstream tag. Upstream delta 5 commits
+  (`02bc8cc` docs openspec `2026-12-26-feat-sg-preview-panel-public`;
+  `35fecf7` feat public PreviewPanel; `fcbe6fb` review fixes; `9058a70`
+  follow-up; `94b693a` release) / 47 files 15 A + 32 M (+4039/−727); new 38th
+  public module `src/sg/preview/` (`catalog.ts` 331, `panel.tsx` 704,
+  `index.ts` 35, tests `catalog.test.ts` 232 + `panel.test.tsx` 260, 6
+  fixtures); `src/sg/index.ts` +36 (explicit exports: 15 values
+  `DEFAULT_PREVIEW_PANEL_LABELS`, `PREVIEW_OTHER_CATEGORY`, `PREVIEW_STATES`,
+  `PreviewPanel`, `previewExplanationFor`, `previewFilterEntries`,
+  `previewGroupEntries`, `previewIsStateSupported`, `previewParseSelection`,
+  `previewResolveEntry`, `previewResolveState`, `previewResolveVariant`,
+  `previewStateOptions`, `previewSupportFor`, `resolvePreviewPanelLabels`;
+  11 types `PreviewCatalogCategory`, `PreviewCatalogEntry`,
+  `PreviewCatalogGroup`, `PreviewCatalogVariant`, `PreviewPanelLabels`,
+  `PreviewPanelProps`, `PreviewRenderer`, `PreviewRendererProps`,
+  `PreviewSelection`, `PreviewStateId`, `PreviewStateOption`);
+  `src/sg/version.ts` `SG_VERSION` `"2.9.6"` → `"2.9.7"`; `nsh.json` version
+  2.9.6→2.9.7; demo `src/preview/*` adapted to the public panel; locales
+  `preview-catalog.{en,zh-CN}.yml` +66 each, `preview.{en,zh-CN}.yml` +1;
+  `scripts/check-kit-contracts.mjs` +912/−4 (rule (s) public preview boundary
+  55 probes + 41 self-test cases → 533 self-checks); `scripts/check-kit-coverage.mjs`
+  +4; `scripts/check-contrast.mjs` 85 self-tests unchanged (brand-ink target
+  moved to `src/sg/preview/panel.tsx`); `scripts/lint-solid-glass.mjs` diff
+  empty; `theme/` diff empty; README ×12, `AGENTS.md`, `INTEGRATION.md`;
+  upstream OpenSpec archived `2026-12-26-feat-sg-preview-panel-public`;
+  counts 669 tests / 72 files · 138 Preview entries / 278 components / 38
+  modules · contract gate 533 self-checks · contrast gate 85 self-tests; nsh
+  runtime 0.11.0 unchanged; additive minor, no breaking change, no public API
+  prop removal. Keel has no `PreviewPanel` call site (`export *` barrel
+  mirrors upstream so the new exports are reachable; smoke assertions added
+  for `PreviewPanel`/`DEFAULT_PREVIEW_PANEL_LABELS`/`PREVIEW_STATES`/
+  `resolvePreviewPanelLabels`/`previewGroupEntries`). Theme sha unchanged
+  (`e288bd5b…` at Keel); both `nsh.lock` files, `web/nsh.json`/`web/kit/nsh.json`,
+  app version and `docs/releases/*` untouched. No product call-site migration.
+  Version refs -> `sg-v2.9.7`: NOTICE, PRODUCT-DESIGN, README, smoke
+  `SG_VERSION=2.9.7` + `sgVersion=2.9.7`, `scripts/kit-disposition.mjs` pin
+  wording, kit comment current-pin wording, OpenSpec current-pin text;
+  compatibility inventory `design.md` §9.9.11. No component migrated; no new
+  evidence dir (theme unchanged). Not merged; independent review follows.

@@ -14,10 +14,13 @@ upstream script is `third_party/nsh-solid-glass/scripts/lint-solid-glass.mjs`
 `git diff sg-v2.4.2 sg-v2.9.1 -- scripts/lint-solid-glass.mjs` and
 `git diff sg-v2.9.1 sg-v2.9.3 -- scripts/lint-solid-glass.mjs` and
 `git diff sg-v2.9.3 sg-v2.9.5 -- scripts/lint-solid-glass.mjs` are all
-empty). The script was **not** identical at `sg-v2.9.6`: the current pin is
-`sg-v2.9.6` (`b5a73e6f…`, annotated tag `d5a15211…`, 1 tag on `sg-v2.9.5`),
-which hardens the consumer lint `standard-select` rule
-(`scripts/lint-solid-glass.mjs` +200/−14: type-only imports/re-exports
+empty). The current pin `sg-v2.9.7` (`94b693a3…`, annotated tag `ffff65da…`,
+1 tag on `sg-v2.9.6`: public `PreviewPanel` over a host-owned plain-string
+catalog — additive minor) keeps the same lint script (verified `git diff
+sg-v2.9.6 sg-v2.9.7 -- scripts/lint-solid-glass.mjs` empty); the script was
+**not** identical at `sg-v2.9.6`: `sg-v2.9.6` (`b5a73e6f…`, annotated tag
+`d5a15211…`, 1 tag on `sg-v2.9.5`) hardens the consumer lint `standard-select`
+rule (`scripts/lint-solid-glass.mjs` +200/−14: type-only imports/re-exports
 skipped; namespace imports/uses flagged; named/aliased/multiline and wildcard
 re-exports flagged; ignore comment still opts out the file; manual-review
 boundary documented; self-tests 7 → 28 checks; no new barrel export, no
@@ -32,7 +35,7 @@ counts were `clean — 81 consumer files` under `web/src/ui/kit` and `clean —
 433 consumer files` under `web`; the `sg-v2.1.1` bump worktree already
 reported `434` under `web` (the extra file is
 `web/src/screens/command-palette-states.harness.tsx`, added in B4 `889b6321`,
-not an sg change), and on the current `sg-v2.9.6` bump tree the hardened
+not an sg change), and on the current `sg-v2.9.7` bump tree the hardened
 script reports `clean — 78 consumer files` (kit) and `clean — 443 consumer
 files` (web), with `--self-test` at **28 checks passed**.
 
