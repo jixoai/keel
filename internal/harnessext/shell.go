@@ -21,6 +21,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jixoai/keel/internal/agentcore"
+	"github.com/jixoai/keel/internal/hostexec"
 	"github.com/jixoai/keel/internal/jobqueue"
 	"github.com/jixoai/keel/internal/store"
 )
@@ -33,6 +34,7 @@ const (
 	shellRunTool        = "keel.shell.run"
 	shellJobsTool       = "keel.shell.jobs"
 	shellCheckpointTool = "keel.shell.checkpoint"
+	shellDecideTool     = "keel.shell.decide"
 )
 
 // Wire error codes. These mirror toolsurface's typed codes; harnessext cannot
@@ -44,7 +46,22 @@ const (
 	shellCodeNotFound         = "not_found"
 	shellCodePluginDisabled   = "plugin_disabled"
 	shellCodeBackendFailed    = "backend_error"
+	shellCodePermissionDenied = "permission_denied"
+	shellCodeConflict         = "conflict"
+	shellCodeNotWired         = "not_wired"
 )
+
+// ShellGuardianAnswers is the host-exec guardian answer seam behind bash
+// {action:"decide"} (change keel-bash-host-exec, #621; task 2.7). The
+// production implementation is the host-exec guardian transport; a nil seam
+// answers typed not_wired.
+type ShellGuardianAnswers interface {
+	Answer(ctx context.Context, caller hostexec.Caller, requestID, decision, reason string) (hostexec.GuardianDecision, error)
+}
+
+// ShellCaller resolves the caller identity (tenant, account, bot, session) of a
+// session for the decide action. Nil makes decide typed not_wired.
+type ShellCaller func(ctx context.Context, tenantID, sessionID uuid.UUID) (hostexec.Caller, error)
 
 // ShellOptions configures the shell plugin.
 type ShellOptions struct {
@@ -60,6 +77,12 @@ type ShellOptions struct {
 	// Nil keeps the action on the surface and answers a typed backend error:
 	// a manual-mode deployment must fail visibly, not silently drop capture.
 	Checkpoint func(ctx context.Context) (map[string]any, error)
+	// GuardianAnswers is the host-exec guardian answer seam behind
+	// bash {action:"decide"}. Nil answers typed not_wired.
+	GuardianAnswers ShellGuardianAnswers
+	// Caller resolves the caller identity for the decide action. Nil answers typed
+	// not_wired.
+	Caller ShellCaller
 }
 
 // NewShellPlugin builds keel.shell. It contributes no model-facing tools: its
@@ -98,6 +121,14 @@ func NewShellPlugin(opts ShellOptions) *Plugin {
 					return shellInvoke(ctx, opts, "checkpoint", args)
 				},
 			},
+			{
+				Name:     shellDecideTool,
+				Schema:   shellDecideSchema(),
+				Internal: true,
+				Execute: func(ctx context.Context, _ string, args json.RawMessage, _ agentcore.ToolUpdateFunc) (agentcore.AgentToolResult, error) {
+					return shellInvoke(ctx, opts, "decide", args)
+				},
+			},
 		},
 	}
 }
@@ -126,6 +157,8 @@ func (b ShellBackend) Invoke(ctx context.Context, action string, args json.RawMe
 		tool = shellJobsTool
 	case "checkpoint":
 		tool = shellCheckpointTool
+	case "decide":
+		tool = shellDecideTool
 	default:
 		return agentcore.AgentToolResult{}, fmt.Errorf("harnessext: unknown bash action %q", action)
 	}
@@ -137,6 +170,11 @@ func shellInvoke(ctx context.Context, opts ShellOptions, action string, raw json
 	// dispatched before the shell service check.
 	if action == "checkpoint" {
 		return shellCheckpoint(ctx, opts, raw)
+	}
+	// Decide answers a pending host-exec guardian request; it needs the guardian
+	// answer seam, not a job manager.
+	if action == "decide" {
+		return shellDecide(ctx, opts, raw)
 	}
 	var manager *jobqueue.Manager
 	if opts.Service != nil {
@@ -153,7 +191,7 @@ func shellInvoke(ctx context.Context, opts ShellOptions, action string, raw json
 		return shellJobs(ctx, manager, tenant, raw)
 	default:
 		return shellError(shellCodeUnknownAction, "unknown bash action "+action, map[string]any{
-			"availableActions": []string{"run", "jobs", "checkpoint"},
+			"availableActions": []string{"run", "jobs", "checkpoint", "decide"},
 		}), nil
 	}
 }
@@ -573,4 +611,75 @@ func shellJobsSchema() json.RawMessage {
 
 func shellCheckpointSchema() json.RawMessage {
 	return json.RawMessage(`{"type":"object","properties":{"action":{"type":"string"},"taskId":{"type":"string"}},"additionalProperties":true}`)
+}
+
+// shellDecide answers a pending host-exec guardian request in the caller's own
+// or parent session (change keel-bash-host-exec, #621; task 2.7).
+type shellDecideInput struct {
+	RequestID string `json:"requestId"`
+	Decision  string `json:"decision"`
+	Reason    string `json:"reason"`
+}
+
+func shellDecide(ctx context.Context, opts ShellOptions, raw json.RawMessage) (agentcore.AgentToolResult, error) {
+	if opts.GuardianAnswers == nil || opts.Caller == nil {
+		return shellError(shellCodeNotWired,
+			"host-exec guardian answers are not wired in this deployment",
+			map[string]any{"reason": "guardian_unavailable"}), nil
+	}
+	var input shellDecideInput
+	if len(raw) > 0 {
+		if err := json.Unmarshal(raw, &input); err != nil {
+			return shellError(shellCodeInvalidArguments, "bash decide arguments are not valid JSON: "+err.Error(), nil), nil
+		}
+	}
+	requestID := strings.TrimSpace(input.RequestID)
+	if requestID == "" {
+		return shellError(shellCodeInvalidArguments, "bash decide needs the guardian requestId", nil), nil
+	}
+	decision := strings.ToLower(strings.TrimSpace(input.Decision))
+	if decision != hostexec.AllowOption && decision != hostexec.DenyOption {
+		return shellError(shellCodeInvalidArguments, `bash decide needs decision "allow" or "deny"`, nil), nil
+	}
+	tenant, session := shellScope(ctx, opts.TenantID)
+	if tenant == uuid.Nil || session == uuid.Nil {
+		return shellError(shellCodeInvalidArguments, "bash decide needs the run's tenant and session scope", nil), nil
+	}
+	caller, err := opts.Caller(ctx, tenant, session)
+	if err != nil {
+		return shellError(shellCodePermissionDenied, "the session has no usable Bot/account identity", nil), nil
+	}
+	answer, err := opts.GuardianAnswers.Answer(ctx, caller, requestID, decision, input.Reason)
+	if err != nil {
+		return shellDecideError(err, map[string]any{"requestId": requestID}), nil
+	}
+	document := map[string]any{
+		"requestId": requestID,
+		"decision":  decision,
+		"decidedBy": answer.DecidedBy,
+	}
+	return shellJSONResult(document, "guardian request "+requestID+" answered: "+decision), nil
+}
+
+// shellDecideError maps the host-exec guardian transport's refusals onto the
+// model tool vocabulary (mirrors the sandbox decide action's mapping).
+func shellDecideError(err error, extra map[string]any) agentcore.AgentToolResult {
+	switch {
+	case errors.Is(err, hostexec.ErrGuardianRequestNotFound):
+		return shellError(shellCodeNotFound, err.Error(), extra)
+	case errors.Is(err, hostexec.ErrGuardianNotAuthorized), errors.Is(err, hostexec.ErrGuardianNotParent):
+		return shellError(shellCodePermissionDenied, err.Error(), extra)
+	case errors.Is(err, hostexec.ErrGuardianStale):
+		return shellError(shellCodeConflict, err.Error(), extra)
+	case errors.Is(err, hostexec.ErrGuardianInvalidDecision):
+		return shellError(shellCodeInvalidArguments, err.Error(), extra)
+	case errors.Is(err, hostexec.ErrGuardianNotBound):
+		return shellError(shellCodeNotWired, err.Error(), extra)
+	default:
+		return shellError(shellCodeBackendFailed, err.Error(), extra)
+	}
+}
+
+func shellDecideSchema() json.RawMessage {
+	return json.RawMessage(`{"type":"object","properties":{"action":{"type":"string"},"requestId":{"type":"string"},"decision":{"type":"string","enum":["allow","deny"]},"reason":{"type":"string"}},"required":["requestId","decision"],"additionalProperties":true}`)
 }

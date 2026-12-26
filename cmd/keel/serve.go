@@ -46,6 +46,7 @@ import (
 	"github.com/jixoai/keel/internal/harnessapi"
 	"github.com/jixoai/keel/internal/harnessext"
 	"github.com/jixoai/keel/internal/host"
+	"github.com/jixoai/keel/internal/hostexecguardian"
 	"github.com/jixoai/keel/internal/httpapi"
 	"github.com/jixoai/keel/internal/jobqueue"
 	"github.com/jixoai/keel/internal/kernel"
@@ -303,6 +304,11 @@ type serveOptions struct {
 	// built before the service graph so restart recovery runs before the first
 	// run can start.
 	Bash *jobqueue.Manager
+	// hostExecGuardian is the session bash host-exec guardian transport (change
+	// keel-bash-host-exec, #621). Built in runServe before Boot and bound to the
+	// product decision broker in newProductLayer; the shell plugin's `decide`
+	// action and the HTTP answer gate use it.
+	hostExecGuardian *hostexecguardian.Transport
 	// FileService is the keel.file plugin's backend. It is built before the
 	// service graph so the constant read/write/edit tools have a backend at
 	// assembly time; nil keeps them present and answering not_wired.
@@ -884,9 +890,14 @@ func runServe(parent context.Context, opts serveOptions) error {
 		}
 		return bashManager
 	}})
+	// The session host-exec builder (change keel-bash-host-exec, #621; task 2.1)
+	// is assembled after the sandbox catalog (below), but the job manager needs
+	// the seam now: the holder resolves the builder lazily at session build.
+	hostExecHolder := &hostExecStack{}
 	bashManager, err = jobqueue.New(jobqueue.Options{
-		Store:  st,
-		Bridge: bashbridge.New(bashbridge.Config{Workspace: bashBridgeWorkspace(opts, bashWorkspace), Commands: jobCommands}),
+		Store:          st,
+		SessionOptions: hostExecHolder.sessionOptions,
+		Bridge:         bashbridge.New(bashbridge.Config{Workspace: bashBridgeWorkspace(opts, bashWorkspace), Commands: jobCommands}),
 		Uploader: &blob.Uploader{
 			Store:       st,
 			CASDir:      opts.CASDir,
@@ -1321,6 +1332,22 @@ func runServe(parent context.Context, opts serveOptions) error {
 	if err != nil {
 		return fmt.Errorf("sandbox service: %w", err)
 	}
+	// Session bash host-exec (change keel-bash-host-exec, #621; S2 tasks 2.5/2.7):
+	// the guardian transport for host-exec rules posts on the declaring policy
+	// subject's parent session; it is bound to the decision broker after Boot like
+	// sandboxGuardian. The session builder reuses the sandbox catalog's host
+	// executable roots and forbidden roots (one deployment allowlist) and no new
+	// env var is introduced.
+	hostExecGuardian := hostexecguardian.New(hostexecguardian.Options{
+		Sessions: hostexecguardian.StoreSessions{Store: st},
+		Logger:   log,
+	})
+	opts.hostExecGuardian = hostExecGuardian
+	hostExecBuilder, err := newHostExecStack(st, sandboxService, hostExecGuardian, log)
+	if err != nil {
+		return fmt.Errorf("session host-exec builder: %w", err)
+	}
+	hostExecHolder.set(hostExecBuilder)
 
 	// The recovery/guardrail policy is read per attempt by the runner and per
 	// scan by the supervisor. One reader keeps both halves on the same document;
@@ -1778,6 +1805,10 @@ func runServe(parent context.Context, opts serveOptions) error {
 	// guardian rule opens a real pending decision on the owning parent Bot's
 	// session instead of denying for lack of a transport.
 	sandboxGuardian.Bind(product.decisions, product.approvals, log)
+	// The session bash host-exec guardian uses the same decision broker and
+	// provenance: a guardian rule opens a pending decision on the declaring
+	// authority's parent session.
+	hostExecGuardian.Bind(product.decisions, product.approvals, log)
 	closers = append(closers, func(ctx context.Context) { product.close(ctx) })
 	// External media jobs (jixoai/keel#487): a durable, tenant-scoped job
 	// journal whose worker runs the current generation's video_generate tool.
@@ -2917,9 +2948,10 @@ func newProductLayer(ctx context.Context, st *store.Store, hub *httpapi.Hub, ker
 		SandboxHostDevices:  sandboxHostDevices,
 		SandboxHostCommands: sandboxHostCommands,
 		// GuardianAnswers re-checks an HTTP answer to a guardian decision against
-		// the sandbox owner and the exact parent session; the decision route's
-		// session.write gate alone is not enough.
-		GuardianAnswers: sandboxService,
+		// the declaring authority and exact parent session; the decision route's
+		// session.write gate alone is not enough. The composite gate dispatches by
+		// the pending decision's kind (sandbox guardian vs bash host-exec guardian).
+		GuardianAnswers: hostExecGuardianAnswerGate{sandbox: sandboxService, hostExec: opts.hostExecGuardian},
 		// Devices (change keel-work-ia slice C; issue #195 Q1): the SSH
 		// transport target and the default-on reachability probe. Device rows
 		// live in the tenant database, so the same store serves both backends;
@@ -3663,6 +3695,12 @@ func newPluginSurface(ctx context.Context, rt *servicehost.Runtime, persistence 
 				Checkpoint: func(ctx context.Context) (map[string]any, error) {
 					return checkpointDocument(ctx, opts.Workspace)
 				},
+				// bash {action:"decide"} answers a pending host-exec guardian request
+				// in the caller's session or parent session (change keel-bash-host-exec,
+				// #621; task 2.7). A deployment without the transport answers typed
+				// not_wired.
+				GuardianAnswers: opts.hostExecGuardian,
+				Caller:          hostExecShellCaller(accessBridge),
 			})
 		},
 		harnessext.ApprovalPluginID: func() *harnessext.Plugin {

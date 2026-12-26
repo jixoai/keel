@@ -45,6 +45,7 @@ var toolPermissionCatalog = []ToolPermission{
 	{Tool: "bash", Action: "run", Key: KeyShellExec},
 	{Tool: "bash", Action: "jobs", Key: KeyShellExec},
 	{Tool: "bash", Action: "checkpoint", Key: KeyFileWrite},
+	{Tool: "bash", Action: "decide", Key: KeyShellExec},
 
 	{Tool: "read", Key: KeyFileRead},
 	{Tool: "write", Key: KeyFileWrite},

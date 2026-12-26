@@ -325,3 +325,9 @@ func Evaluate(policies []Policy, commandName string) Evaluation {
 	}
 	return best
 }
+
+// NormalizeNameForMatch returns the command basename normalized the same way
+// the evaluator matches rules (trimmed, backslashes folded, directory prefix
+// dropped). Exported for callers that evaluate non-host subjects (builtins,
+// virtual commands) against exact-name rules.
+func NormalizeNameForMatch(name string) string { return commandBasename(name) }

@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -335,5 +337,42 @@ func TestUnsupportedPlatformIsTyped(t *testing.T) {
 	}
 	if _, err := HostMount("/host", t.TempDir(), 0); !errors.Is(err, ErrHostUnsupported) {
 		t.Fatalf("HostMount on an unsupported platform = %v, want ErrHostUnsupported", err)
+	}
+}
+
+// TestInjectedCommandStreamsWorkspaceFS pins the streaming SandboxFS seam
+// (change keel-bash-host-exec, #621; task 2.2/2.4): an injected command can
+// stream a workspace file without buffering the whole payload (OpenRead /
+// WriteStream), so the assembly-layer host-exec wrapper materializes the
+// session workspace through the bridge's policy-checked filesystem.
+func TestInjectedCommandStreamsWorkspaceFS(t *testing.T) {
+	payload := strings.Repeat("stream-data-", 1024)
+	bridge := New(Config{Workspace: memoryWorkspace{}})
+	// An injected command writes a large payload via WriteStream, then reads it
+	// back via OpenRead and reports the length.
+	_, stdout, stderr := runSandboxSession(t, bridge, SessionOptions{
+		AllowedCommands: []string{"streamer"},
+		Commands: []Command{{
+			Name: "streamer",
+			Run: func(ctx context.Context, inv Invocation) error {
+				if err := inv.FS.WriteStream(ctx, "/workspace/big.txt", 0o644, strings.NewReader(payload)); err != nil {
+					return err
+				}
+				reader, err := inv.FS.OpenRead(ctx, "/workspace/big.txt")
+				if err != nil {
+					return err
+				}
+				defer reader.Close()
+				data, err := io.ReadAll(reader)
+				if err != nil {
+					return err
+				}
+				fmt.Fprintf(inv.Stdout, "len=%d", len(data))
+				return nil
+			},
+		}},
+	}, "streamer")
+	if !strings.Contains(stdout, fmt.Sprintf("len=%d", len(payload))) {
+		t.Fatalf("streaming seam output = %q stderr=%q", stdout, stderr)
 	}
 }

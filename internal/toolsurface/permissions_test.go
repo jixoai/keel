@@ -38,6 +38,7 @@ func TestRequiredKeyMapping(t *testing.T) {
 	}{
 		{Bash, ActionRun, access.KeyShellExec},
 		{Bash, ActionJobs, access.KeyShellExec},
+		{Bash, ActionDecide, access.KeyShellExec},
 		{Read, "", access.KeyFileRead},
 		{Write, "", access.KeyFileWrite},
 		{Edit, "", access.KeyFileWrite},

@@ -26,23 +26,23 @@
       "17": "ba5ec51d07a4ac0e951608704431d59a02b21a4e951acc10505a8dc407c501ee"
     },
     "cmd/keel/serve.go": {
-      "69": "cea059632467f58984b94d1d61a87442b4046d90b97a05f614330d5b0148b250",
-      "80": "74bce439d783680f91b274b0862d452c3d1856edc9491b29553abedfcd945c06",
-      "917": "4e58f9c2b3d16110b6fd20d2f44f5f307f9d26a13f8b1b96fea5be63b290d9aa",
-      "951": "b6f8a103af982bcf24a0e53737cc799b4b32f6f272c7e6dcda206118eb542085",
-      "970": "ac2ea592507f43dbf4168d03e8582981d907b3c1d3da5ab8d2ccd6fd0b95bc9a",
-      "994": "0c514777fa5e7514143695c3a6bfc0743c72b11405b7b1899232bf179a1638c3",
-      "1063": "3cfc45ded172fda864d5302fa92dc855e226620fd349452d7b3cb1e79279cf35",
-      "1095": "9b1826a70ae201b0a367ebd683dcc2a50a43cfa3110266720b5b5914242eea08",
-      "1355": "b3655c3421cca055ae2508e38f6eeaca4f4ac89be81499d19ef22bd411c77a70",
-      "1766": "2b898b3cfc6be1c0915070bbdaf450747bb8dd0b81ba7b96a08dde80a6bda4ad",
-      "1856": "5dc4aa1c3d344b3b183b8242df117e445d04a9a845bed4695f8a3c79e0172843",
-      "1860": "592e4db993999ab675f14839947851966cbf56b7dcf92ecda18e90e08abb7a9d",
-      "3559": "c816d21f7c3a0edac2471b4414cd025a450011d4a8e47fe705bdb6cdeb124cbc",
-      "3703": "6ee98ac67d325375b16f8b9d44acc4ec145cceb3d1315d18d42cb2d5d75d0efc",
-      "3735": "7ea46111849b3d886ba2386ee724401d97996fb40fd14c5b462673414748f1bf",
-      "3926": "459ad5c2f9db959ce3a6c35ae507e406fc564573ea8033cde227997d7e8a06a6",
-      "4093": "aedfc1a0d07ecf7c5d31482b24626837eab789e320130ced2f92543c7cc2e92f"
+      "70": "cea059632467f58984b94d1d61a87442b4046d90b97a05f614330d5b0148b250",
+      "81": "74bce439d783680f91b274b0862d452c3d1856edc9491b29553abedfcd945c06",
+      "928": "4e58f9c2b3d16110b6fd20d2f44f5f307f9d26a13f8b1b96fea5be63b290d9aa",
+      "962": "b6f8a103af982bcf24a0e53737cc799b4b32f6f272c7e6dcda206118eb542085",
+      "981": "ac2ea592507f43dbf4168d03e8582981d907b3c1d3da5ab8d2ccd6fd0b95bc9a",
+      "1005": "0c514777fa5e7514143695c3a6bfc0743c72b11405b7b1899232bf179a1638c3",
+      "1074": "3cfc45ded172fda864d5302fa92dc855e226620fd349452d7b3cb1e79279cf35",
+      "1106": "9b1826a70ae201b0a367ebd683dcc2a50a43cfa3110266720b5b5914242eea08",
+      "1382": "b3655c3421cca055ae2508e38f6eeaca4f4ac89be81499d19ef22bd411c77a70",
+      "1793": "2b898b3cfc6be1c0915070bbdaf450747bb8dd0b81ba7b96a08dde80a6bda4ad",
+      "1887": "5dc4aa1c3d344b3b183b8242df117e445d04a9a845bed4695f8a3c79e0172843",
+      "1891": "592e4db993999ab675f14839947851966cbf56b7dcf92ecda18e90e08abb7a9d",
+      "3591": "c816d21f7c3a0edac2471b4414cd025a450011d4a8e47fe705bdb6cdeb124cbc",
+      "3741": "6ee98ac67d325375b16f8b9d44acc4ec145cceb3d1315d18d42cb2d5d75d0efc",
+      "3773": "7ea46111849b3d886ba2386ee724401d97996fb40fd14c5b462673414748f1bf",
+      "3964": "459ad5c2f9db959ce3a6c35ae507e406fc564573ea8033cde227997d7e8a06a6",
+      "4131": "aedfc1a0d07ecf7c5d31482b24626837eab789e320130ced2f92543c7cc2e92f"
     },
     "cmd/keel/static.go": {
       "13": "3c0099b81e42c515c254b657f878f49ce5494d41ed1fddc4a791787911acbf6a",
@@ -1066,10 +1066,10 @@
     ],
     "docs/core/files.md": [
       "cmd/keel/edge_quota.go:58",
-      "cmd/keel/serve.go:1856",
-      "cmd/keel/serve.go:1856",
-      "cmd/keel/serve.go:1860",
-      "cmd/keel/serve.go:4093",
+      "cmd/keel/serve.go:1887",
+      "cmd/keel/serve.go:1887",
+      "cmd/keel/serve.go:1891",
+      "cmd/keel/serve.go:4131",
       "docs/BLOB-LIFECYCLE.md:34",
       "docs/BLOB-LIFECYCLE.md:34",
       "docs/BLOB-LIFECYCLE.md:95",
@@ -1121,8 +1121,8 @@
       "internal/architecture/boundary_test.go:14"
     ],
     "docs/core/placement.md": [
-      "cmd/keel/serve.go:917",
-      "cmd/keel/serve.go:970",
+      "cmd/keel/serve.go:928",
+      "cmd/keel/serve.go:981",
       "internal/httpapi/server.go:565",
       "internal/httpapi/server.go:981",
       "internal/httpapi/server.go:1022",
@@ -1231,7 +1231,7 @@
       "internal/store/schema.sql:1504"
     ],
     "docs/core/tenancy.md": [
-      "cmd/keel/serve.go:951",
+      "cmd/keel/serve.go:962",
       "docs/HARNESS.md:69",
       "docs/HOST.md:184",
       "docs/HOST.md:189",
@@ -1349,14 +1349,14 @@
       "internal/kernel/validate.go:46"
     ],
     "docs/harness/architecture.md": [
-      "cmd/keel/serve.go:80",
-      "cmd/keel/serve.go:994",
-      "cmd/keel/serve.go:1095",
-      "cmd/keel/serve.go:1355",
-      "cmd/keel/serve.go:1766",
-      "cmd/keel/serve.go:3703",
-      "cmd/keel/serve.go:3735",
-      "cmd/keel/serve.go:3926",
+      "cmd/keel/serve.go:81",
+      "cmd/keel/serve.go:1005",
+      "cmd/keel/serve.go:1106",
+      "cmd/keel/serve.go:1382",
+      "cmd/keel/serve.go:1793",
+      "cmd/keel/serve.go:3741",
+      "cmd/keel/serve.go:3773",
+      "cmd/keel/serve.go:3964",
       "internal/agent/runner.go:934",
       "internal/agent/worker.go:262",
       "internal/harnessext/decisions.go:406",
@@ -1376,7 +1376,7 @@
     "docs/harness/browser-port.md": [
       "cmd/keel/browser_port.go:36",
       "cmd/keel/browser_port.go:207",
-      "cmd/keel/serve.go:3559",
+      "cmd/keel/serve.go:3591",
       "internal/browserport/audit.go:7",
       "internal/browserport/browserporttest/conformance.go:49",
       "internal/browserport/contract.go:169",
@@ -1399,7 +1399,7 @@
       "internal/store/schema.sql:2109"
     ],
     "docs/harness/creation-mode.md": [
-      "cmd/keel/serve.go:3703",
+      "cmd/keel/serve.go:3741",
       "internal/harnessext/creation.go:28",
       "internal/harnessext/creation.go:88",
       "internal/harnessext/creation.go:91",
@@ -1411,7 +1411,7 @@
     ],
     "docs/harness/index.md": [
       "cmd/keel/plugins_ui.go:17",
-      "cmd/keel/serve.go:80",
+      "cmd/keel/serve.go:81",
       "cmd/keel/static.go:16",
       "internal/agent/runner.go:313",
       "internal/agent/worker.go:70",
@@ -1444,7 +1444,7 @@
     ],
     "docs/harness/operations.md": [
       "cmd/keel/main.go:185",
-      "cmd/keel/serve.go:69",
+      "cmd/keel/serve.go:70",
       "cmd/keel/static.go:13",
       "cmd/keel/static.go:16",
       "cmd/keel/tui.go:25",
@@ -1457,10 +1457,10 @@
     "docs/harness/plugins/index.md": [
       "cmd/keel/main.go:519",
       "cmd/keel/plugins_ui.go:17",
-      "cmd/keel/serve.go:3703",
-      "cmd/keel/serve.go:3703",
-      "cmd/keel/serve.go:3735",
-      "cmd/keel/serve.go:3926",
+      "cmd/keel/serve.go:3741",
+      "cmd/keel/serve.go:3741",
+      "cmd/keel/serve.go:3773",
+      "cmd/keel/serve.go:3964",
       "internal/harnessapi/plugin_approval.go:433",
       "internal/harnessapi/plugin_bridge.go:75",
       "internal/harnessapi/plugins.go:56",
@@ -1494,8 +1494,8 @@
     ],
     "docs/harness/plugins/kinds.md": [
       "cmd/keel/plugins_ui.go:17",
-      "cmd/keel/serve.go:3703",
-      "cmd/keel/serve.go:3735",
+      "cmd/keel/serve.go:3741",
+      "cmd/keel/serve.go:3773",
       "internal/gateway/process.go:106",
       "internal/gateway/process_unix.go:58",
       "internal/gateway/stdio.go:225",
@@ -1554,7 +1554,7 @@
       "internal/pluginpkg/package.go:74"
     ],
     "docs/harness/plugins/permissions.md": [
-      "cmd/keel/serve.go:1063",
+      "cmd/keel/serve.go:1074",
       "internal/gateway/process.go:106",
       "internal/harnessapi/plugin_approval.go:433",
       "internal/harnessapi/plugins.go:56",
@@ -1891,10 +1891,10 @@
     ],
     "docs/zh/core/files.md": [
       "cmd/keel/edge_quota.go:58",
-      "cmd/keel/serve.go:1856",
-      "cmd/keel/serve.go:1856",
-      "cmd/keel/serve.go:1860",
-      "cmd/keel/serve.go:4093",
+      "cmd/keel/serve.go:1887",
+      "cmd/keel/serve.go:1887",
+      "cmd/keel/serve.go:1891",
+      "cmd/keel/serve.go:4131",
       "docs/BLOB-LIFECYCLE.md:34",
       "docs/BLOB-LIFECYCLE.md:34",
       "docs/BLOB-LIFECYCLE.md:95",
@@ -1946,8 +1946,8 @@
       "internal/architecture/boundary_test.go:14"
     ],
     "docs/zh/core/placement.md": [
-      "cmd/keel/serve.go:917",
-      "cmd/keel/serve.go:970",
+      "cmd/keel/serve.go:928",
+      "cmd/keel/serve.go:981",
       "internal/httpapi/server.go:565",
       "internal/httpapi/server.go:981",
       "internal/httpapi/server.go:1022",
@@ -2058,7 +2058,7 @@
       "internal/store/schema.sql:1504"
     ],
     "docs/zh/core/tenancy.md": [
-      "cmd/keel/serve.go:951",
+      "cmd/keel/serve.go:962",
       "docs/HARNESS.md:69",
       "docs/HOST.md:184",
       "docs/HOST.md:189",
@@ -2176,14 +2176,14 @@
       "internal/kernel/validate.go:46"
     ],
     "docs/zh/harness/architecture.md": [
-      "cmd/keel/serve.go:80",
-      "cmd/keel/serve.go:994",
-      "cmd/keel/serve.go:1095",
-      "cmd/keel/serve.go:1355",
-      "cmd/keel/serve.go:1766",
-      "cmd/keel/serve.go:3703",
-      "cmd/keel/serve.go:3735",
-      "cmd/keel/serve.go:3926",
+      "cmd/keel/serve.go:81",
+      "cmd/keel/serve.go:1005",
+      "cmd/keel/serve.go:1106",
+      "cmd/keel/serve.go:1382",
+      "cmd/keel/serve.go:1793",
+      "cmd/keel/serve.go:3741",
+      "cmd/keel/serve.go:3773",
+      "cmd/keel/serve.go:3964",
       "internal/agent/runner.go:934",
       "internal/agent/worker.go:262",
       "internal/harnessext/decisions.go:406",
@@ -2202,7 +2202,7 @@
     "docs/zh/harness/browser-port.md": [
       "cmd/keel/browser_port.go:36",
       "cmd/keel/browser_port.go:207",
-      "cmd/keel/serve.go:3559",
+      "cmd/keel/serve.go:3591",
       "internal/browserport/audit.go:7",
       "internal/browserport/browserporttest/conformance.go:49",
       "internal/browserport/contract.go:169",
@@ -2225,7 +2225,7 @@
       "internal/store/schema.sql:2109"
     ],
     "docs/zh/harness/creation-mode.md": [
-      "cmd/keel/serve.go:3703",
+      "cmd/keel/serve.go:3741",
       "internal/harnessext/creation.go:28",
       "internal/harnessext/creation.go:88",
       "internal/harnessext/creation.go:91",
@@ -2237,7 +2237,7 @@
     ],
     "docs/zh/harness/index.md": [
       "cmd/keel/plugins_ui.go:17",
-      "cmd/keel/serve.go:80",
+      "cmd/keel/serve.go:81",
       "cmd/keel/static.go:16",
       "internal/agent/runner.go:313",
       "internal/agent/worker.go:70",
@@ -2270,7 +2270,7 @@
     ],
     "docs/zh/harness/operations.md": [
       "cmd/keel/main.go:185",
-      "cmd/keel/serve.go:69",
+      "cmd/keel/serve.go:70",
       "cmd/keel/static.go:13",
       "cmd/keel/static.go:16",
       "cmd/keel/tui.go:25",
@@ -2283,10 +2283,10 @@
     "docs/zh/harness/plugins/index.md": [
       "cmd/keel/main.go:519",
       "cmd/keel/plugins_ui.go:17",
-      "cmd/keel/serve.go:3703",
-      "cmd/keel/serve.go:3703",
-      "cmd/keel/serve.go:3735",
-      "cmd/keel/serve.go:3926",
+      "cmd/keel/serve.go:3741",
+      "cmd/keel/serve.go:3741",
+      "cmd/keel/serve.go:3773",
+      "cmd/keel/serve.go:3964",
       "internal/harnessapi/plugin_approval.go:433",
       "internal/harnessapi/plugin_bridge.go:75",
       "internal/harnessapi/plugins.go:56",
@@ -2321,8 +2321,8 @@
     ],
     "docs/zh/harness/plugins/kinds.md": [
       "cmd/keel/plugins_ui.go:17",
-      "cmd/keel/serve.go:3703",
-      "cmd/keel/serve.go:3735",
+      "cmd/keel/serve.go:3741",
+      "cmd/keel/serve.go:3773",
       "internal/gateway/process.go:106",
       "internal/gateway/process_unix.go:58",
       "internal/gateway/stdio.go:225",
@@ -2383,7 +2383,7 @@
       "internal/pluginpkg/package.go:74"
     ],
     "docs/zh/harness/plugins/permissions.md": [
-      "cmd/keel/serve.go:1063",
+      "cmd/keel/serve.go:1074",
       "internal/gateway/process.go:106",
       "internal/harnessapi/plugin_approval.go:433",
       "internal/harnessapi/plugins.go:56",

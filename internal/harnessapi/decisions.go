@@ -24,6 +24,24 @@ type GuardianAnswerGate interface {
 	AuthorizeGuardianAnswer(ctx context.Context, tenantID, sessionID, decisionID uuid.UUID, caller sandbox.Caller) (time.Time, error)
 }
 
+// GuardianAnswerGateByKind is the optional kind-aware extension of
+// GuardianAnswerGate (change keel-bash-host-exec, #621; task 2.7). The answer
+// route dispatches by the pending decision's kind+scope: a sandbox guardian
+// keeps the sandbox owner rule; a bash host-exec guardian checks the declaring
+// policy subject's authority and exact parent session. A gate that implements
+// only GuardianAnswerGate refuses a non-sandbox guardian kind (fail closed).
+// The bashHostExec predicate tells the route which pending decisions are the
+// host-exec plane (their authority is not the sandbox owner rule).
+type GuardianAnswerGateByKind interface {
+	GuardianAnswerGate
+	// BashHostExecGuardian reports whether decisionID is a pending host-exec
+	// guardian request (so the route does not treat it as a sandbox guardian).
+	BashHostExecGuardian(decisionID uuid.UUID) bool
+	// AuthorizeGuardianAnswerKind enforces the authority rule for kind+scope and
+	// returns the strict caller deadline.
+	AuthorizeGuardianAnswerKind(ctx context.Context, kind string, tenantID, sessionID, decisionID uuid.UUID, caller sandbox.Caller) (time.Time, error)
+}
+
 // Approval decisions: open (agent side or, for integration tests, over HTTP),
 // list, read, answer. The decision id is the idempotency key of an answer; the
 // opener's requestId is the idempotency key of the question itself.
@@ -120,8 +138,8 @@ func (s *Server) openDecision(w http.ResponseWriter, r *http.Request) {
 	// it when a run hits a guardian rule. A client-minted guardian question would
 	// have no pending request behind it (so decision_ask could never answer it)
 	// and would be a forged approval row in the session's audit.
-	if body.Kind == approval.KindGuardian {
-		writeErr(w, http.StatusBadRequest, errors.New("decision kind \"sandbox.guardian\" is reserved for the sandbox guardian transport"))
+	if approval.IsGuardianKind(body.Kind) {
+		writeErr(w, http.StatusBadRequest, errors.New("guardian decision kinds are reserved for the guardian transports"))
 		return
 	}
 	if len(body.Questions) > 0 && !s.decisionFeatureEnabled(FeatureDecisionBatchClarify) {
@@ -264,9 +282,9 @@ func (s *Server) answerDecision(w http.ResponseWriter, r *http.Request) {
 	actor, actorKind := "", ""
 	var guardianDeadline time.Time
 	if pending, found := s.cfg.Decisions.Get(r.Context(), tenantID, sessionID, decisionID); found {
-		if pending.Kind == approval.KindGuardian {
+		if approval.IsGuardianKind(pending.Kind) {
 			var allowed bool
-			actor, actorKind, guardianDeadline, allowed = s.authorizeGuardianDecisionAnswer(w, r, tenantID, sessionID, decisionID)
+			actor, actorKind, guardianDeadline, allowed = s.authorizeGuardianDecisionAnswer(w, r, tenantID, sessionID, decisionID, pending.Kind)
 			if !allowed {
 				return
 			}
@@ -306,7 +324,7 @@ func (s *Server) answerDecision(w http.ResponseWriter, r *http.Request) {
 		// A guardian answer has an authenticated owner principal; use it when the
 		// client supplied no advisory actor, so the provenance row never says
 		// "unknown" for an answer the server could attribute.
-		if provenanceActor == "" && decision.Kind == approval.KindGuardian {
+		if provenanceActor == "" && approval.IsGuardianKind(decision.Kind) {
 			provenanceActor = actor
 		}
 		record, err := s.recordApprovalAnswer(r, decision, provenanceActor, recordedText)
@@ -326,10 +344,19 @@ func (s *Server) answerDecision(w http.ResponseWriter, r *http.Request) {
 // recorded on the decision answer so the sandbox.guardian audit row names the
 // decider even when the answer arrived over HTTP; the returned deadline is
 // passed to the broker so a post-deadline answer is refused atomically.
-func (s *Server) authorizeGuardianDecisionAnswer(w http.ResponseWriter, r *http.Request, tenantID, sessionID, decisionID uuid.UUID) (string, string, time.Time, bool) {
+func (s *Server) authorizeGuardianDecisionAnswer(w http.ResponseWriter, r *http.Request, tenantID, sessionID, decisionID uuid.UUID, kind string) (string, string, time.Time, bool) {
 	if s.cfg.GuardianAnswers == nil {
 		writeErr(w, http.StatusServiceUnavailable, errors.New("guardian answers are not wired"))
 		return "", "", time.Time{}, false
+	}
+	// A host-exec guardian decision is checked by the host-exec gate (declaring
+	// policy subject authority + exact parent session); the sandbox owner rule
+	// does not apply to it. A gate without the kind-aware extension refuses.
+	if kind != approval.KindGuardian {
+		if _, kindAware := s.cfg.GuardianAnswers.(GuardianAnswerGateByKind); !kindAware {
+			writeErr(w, http.StatusForbidden, errors.New("this deployment's guardian answer gate cannot authorize the request kind"))
+			return "", "", time.Time{}, false
+		}
 	}
 	if s.cfg.Access == nil {
 		writeErr(w, http.StatusServiceUnavailable, errors.New("the identity surface is not wired in this deployment"))
@@ -346,7 +373,16 @@ func (s *Server) authorizeGuardianDecisionAnswer(w http.ResponseWriter, r *http.
 		BotID:     principal.BotID,
 		SessionID: sessionID,
 	}
-	deadline, err := s.cfg.GuardianAnswers.AuthorizeGuardianAnswer(r.Context(), tenantID, sessionID, decisionID, caller)
+	var deadline time.Time
+	if gate, ok := s.cfg.GuardianAnswers.(GuardianAnswerGateByKind); ok {
+		deadline, err = gate.AuthorizeGuardianAnswerKind(r.Context(), kind, tenantID, sessionID, decisionID, caller)
+	} else if kind == approval.KindGuardian {
+		deadline, err = s.cfg.GuardianAnswers.AuthorizeGuardianAnswer(r.Context(), tenantID, sessionID, decisionID, caller)
+	} else {
+		// A kind-aware guardian kind with a legacy gate is refused (fail closed).
+		writeErr(w, http.StatusForbidden, errors.New("this deployment's guardian answer gate cannot authorize the request kind"))
+		return "", "", time.Time{}, false
+	}
 	if err != nil {
 		writeErr(w, http.StatusForbidden, err)
 		return "", "", time.Time{}, false

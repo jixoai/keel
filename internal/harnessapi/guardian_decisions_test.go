@@ -407,3 +407,129 @@ func TestGuardianHTTPAnswerAfterTimeoutIsStale(t *testing.T) {
 		t.Fatalf("late HTTP answer changed the decision: %+v found=%v", current, found)
 	}
 }
+
+// kindAwareGate is a test GuardianAnswerGateByKind: it claims decision ids in
+// hostExecIDs via BashHostExecGuardian and dispatches kind-aware authorization.
+type kindAwareGate struct {
+	hostExecIDs map[uuid.UUID]bool
+	sandboxGate guardianAnswerGateFunc
+	hostExec    guardianAnswerGateFunc
+}
+
+func (g kindAwareGate) BashHostExecGuardian(decisionID uuid.UUID) bool {
+	return g.hostExecIDs[decisionID]
+}
+
+func (g kindAwareGate) AuthorizeGuardianAnswer(ctx context.Context, tenantID, sessionID, decisionID uuid.UUID, caller sandbox.Caller) (time.Time, error) {
+	return g.sandboxGate(ctx, tenantID, sessionID, decisionID, caller)
+}
+
+func (g kindAwareGate) AuthorizeGuardianAnswerKind(ctx context.Context, kind string, tenantID, sessionID, decisionID uuid.UUID, caller sandbox.Caller) (time.Time, error) {
+	if kind == approval.KindHostExecGuardian {
+		return g.hostExec(ctx, tenantID, sessionID, decisionID, caller)
+	}
+	return g.sandboxGate(ctx, tenantID, sessionID, decisionID, caller)
+}
+
+// TestBashHostExecGuardianAnswerDispatchesByKind pins the answer route's
+// kind+scope dispatch: a pending bash.host_exec.guardian decision goes to the
+// host-exec authority gate (not the sandbox owner rule), a legacy non-kind-aware
+// gate refuses it (403, fail closed), and the client cannot mint one through the
+// generic open route.
+func TestBashHostExecGuardianAnswerDispatchesByKind(t *testing.T) {
+	broker := harnessext.NewDecisionBroker(harnessext.DecisionBrokerOptions{
+		Store:  harnessext.NewMemoryDecisionStore(),
+		Logger: testLogger(),
+	})
+	t.Cleanup(broker.Close)
+	service := approval.NewService(approval.Options{Logger: testLogger()})
+	st := openGuardTestStore(t)
+	tenant, session := uuid.New(), uuid.New()
+	ensureGuardSession(t, st, tenant, session)
+	accessFake := &fakeAccess{principal: access.Principal{TenantID: tenant, AccountID: uuid.New()}}
+	opened, _, err := broker.Open(context.Background(), harnessext.OpenDecisionRequest{
+		TenantID: tenant, SessionID: session, RequestID: "hostexec-guardian-http-1",
+		Kind: approval.KindHostExecGuardian, Prompt: "Allow this session bash host command guardian request?",
+		Options: []harnessext.DecisionOption{
+			{ID: "allow", Label: "Allow"}, {ID: "deny", Label: "Deny"},
+		},
+		AllowFreeText: true,
+	})
+	if err != nil {
+		t.Fatalf("open host-exec guardian decision: %v", err)
+	}
+	if opened.Kind != approval.KindHostExecGuardian || approval.Mode(opened.Kind) != approval.ModeConfirm {
+		t.Fatalf("opened kind/mode = %q/%q", opened.Kind, approval.Mode(opened.Kind))
+	}
+	decisionID, err := uuid.Parse(opened.DecisionID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The generic open route refuses the reserved host-exec guardian kind.
+	openServer := httptest.NewServer(New(Config{
+		Decisions: broker, Approvals: service, SessionStore: st, Access: accessFake, Logger: testLogger(),
+	}))
+	t.Cleanup(openServer.Close)
+	code := doJSON(t, openServer.Client(), http.MethodPost,
+		openServer.URL+"/v1/sessions/"+session.String()+"/decisions", tenant, map[string]any{
+			"kind": approval.KindHostExecGuardian, "prompt": "client-minted host-exec guardian",
+			"options": []map[string]string{{"id": "allow", "label": "Allow"}, {"id": "deny", "label": "Deny"}},
+		}, nil)
+	if code != http.StatusBadRequest {
+		t.Fatalf("client-minted host-exec guardian decision = %d, want 400", code)
+	}
+
+	// The kind-aware gate routes the answer to the host-exec authorizer only.
+	hostExecCalls := 0
+	sandboxCalls := 0
+	gate := kindAwareGate{
+		hostExecIDs: map[uuid.UUID]bool{decisionID: true},
+		sandboxGate: guardianAnswerGateFunc(func(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, sandbox.Caller) (time.Time, error) {
+			sandboxCalls++
+			return time.Time{}, nil
+		}),
+		hostExec: guardianAnswerGateFunc(func(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, sandbox.Caller) (time.Time, error) {
+			hostExecCalls++
+			return time.Time{}, nil
+		}),
+	}
+	server := httptest.NewServer(New(Config{
+		Decisions: broker, Approvals: service, SessionStore: st, Access: accessFake,
+		GuardianAnswers: gate, Logger: testLogger(),
+	}))
+	t.Cleanup(server.Close)
+	code = doJSON(t, server.Client(), http.MethodPost,
+		server.URL+"/v1/sessions/"+session.String()+"/decisions/"+decisionID.String(),
+		tenant, map[string]any{"optionId": "allow", "text": "ok"}, nil)
+	if code != http.StatusOK {
+		t.Fatalf("host-exec guardian answer = %d, want 200", code)
+	}
+	if hostExecCalls != 1 || sandboxCalls != 0 {
+		t.Fatalf("dispatch calls: host-exec=%d sandbox=%d, want 1/0", hostExecCalls, sandboxCalls)
+	}
+	// A non-kind-aware gate refuses a host-exec guardian answer (fail closed).
+	opened2, _, err := broker.Open(context.Background(), harnessext.OpenDecisionRequest{
+		TenantID: tenant, SessionID: session, RequestID: "hostexec-guardian-http-2",
+		Kind: approval.KindHostExecGuardian, Prompt: "Allow this session bash host command guardian request?",
+		Options:       []harnessext.DecisionOption{{ID: "allow", Label: "Allow"}, {ID: "deny", Label: "Deny"}},
+		AllowFreeText: true,
+	})
+	if err != nil {
+		t.Fatalf("open second: %v", err)
+	}
+	decisionID2, _ := uuid.Parse(opened2.DecisionID)
+	legacyServer := httptest.NewServer(New(Config{
+		Decisions: broker, Approvals: service, SessionStore: st, Access: accessFake,
+		GuardianAnswers: guardianAnswerGateFunc(func(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, sandbox.Caller) (time.Time, error) {
+			return time.Time{}, nil
+		}),
+		Logger: testLogger(),
+	}))
+	t.Cleanup(legacyServer.Close)
+	code = doJSON(t, legacyServer.Client(), http.MethodPost,
+		legacyServer.URL+"/v1/sessions/"+session.String()+"/decisions/"+decisionID2.String(),
+		tenant, map[string]any{"optionId": "allow"}, nil)
+	if code != http.StatusForbidden {
+		t.Fatalf("legacy gate host-exec answer = %d, want 403 (fail closed)", code)
+	}
+}

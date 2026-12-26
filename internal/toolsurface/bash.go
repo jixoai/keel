@@ -25,12 +25,14 @@ var bashTool = &actionTool{
 	name: Bash,
 	description: "Run commands and manage background jobs. Actions: run {command, cwd, timeoutMs, env}; " +
 		"jobs {operation: list|status|adopt|kill, jobId}; checkpoint {} (persist the session workspace's " +
-		"changes now; required when the tenant's capture mode is manual, and accepted in checkpoint mode). " +
+		"changes now; required when the tenant's capture mode is manual, and accepted in checkpoint mode); " +
+		"decide {requestId, decision: allow|deny, reason?} (answer a pending host-exec guardian request in " +
+		"this session or its parent session). " +
 		"A run whose timeoutMs expires keeps running as a background job; `adopt` restores a job's facts " +
 		"and settles its terminal state after a restart. " +
 		"env accepts only session variables (PATH, HOME, locale, TZ, TERM); use script-local assignments for other values.",
-	schema:     schema(`, "command":{"type":"string"}, "cwd":{"type":"string"}, "timeoutMs":{"type":"integer","minimum":0}, "env":{"type":"object"}, "operation":{"type":"string"}, "jobId":{"type":"string"}`),
-	actions:    []string{ActionRun, ActionJobs, ActionCheckpoint},
+	schema:     schema(`, "command":{"type":"string"}, "cwd":{"type":"string"}, "timeoutMs":{"type":"integer","minimum":0}, "env":{"type":"object"}, "operation":{"type":"string"}, "jobId":{"type":"string"}, "requestId":{"type":"string"}, "decision":{"type":"string","enum":["allow","deny"]}, "reason":{"type":"string"}`),
+	actions:    []string{ActionRun, ActionJobs, ActionCheckpoint, ActionDecide},
 	sequential: true,
 }
 
