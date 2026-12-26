@@ -2924,9 +2924,16 @@ func newProductLayer(ctx context.Context, st *store.Store, hub *httpapi.Hub, ker
 		// transport target and the default-on reachability probe. Device rows
 		// live in the tenant database, so the same store serves both backends;
 		// the prober is left nil so the server uses device.DefaultProber.
-		Devices:         st,
-		IdentityWatch:   identityWatch,
-		StartBotSession: newBotSessionStarter(st, starter),
+		Devices: st,
+		// Executable permission policies (change keel-bash-host-exec, #621; S1):
+		// policy rows live in the tenant table on both backends. The executable
+		// containment roots are the same deployment catalog the sandbox plane
+		// uses (host executable roots + forbidden roots).
+		PermissionPolicies:    identitySurface,
+		PolicyExecutableRoots: sandboxService.HostExecutableRoots(),
+		PolicyForbiddenRoots:  sandboxService.ForbiddenRoots(),
+		IdentityWatch:         identityWatch,
+		StartBotSession:       newBotSessionStarter(st, starter),
 		// A Bot's Harness tool list is a whitelist of tools the deployment
 		// actually serves. The lookup is resolved per request, so a plugin
 		// install/uninstall moves what a new save may name without a restart.

@@ -481,6 +481,14 @@ var rules = []Rule{
 	route(http.MethodPost, "/v1/permission-groups/{id}/grants", ModeKey, access.KeyPermissionManage),
 	route(http.MethodDelete, "/v1/permission-groups/{id}/grants/{key}", ModeKey, access.KeyPermissionManage),
 
+	// --- executable permission policies (change keel-bash-host-exec, #621) --
+	// Policy documents are tenant-level readable and writable under the single
+	// shell.exec.policy key (distinct from shell.exec, which gates shell run).
+	route(http.MethodGet, "/v1/permission-policies", ModeKey, access.KeyShellExecPolicy),
+	route(http.MethodGet, "/v1/permission-policies/{id}", ModeKey, access.KeyShellExecPolicy),
+	route(http.MethodPut, "/v1/permission-policies", ModeKey, access.KeyShellExecPolicy),
+	route(http.MethodDelete, "/v1/permission-policies/{id}", ModeKey, access.KeyShellExecPolicy),
+
 	// --- identity: bots -----------------------------------------------------
 	route(http.MethodGet, "/v1/bots", ModeHeldKey, access.KeyBotRead),
 	route(http.MethodPost, "/v1/bots", ModeKey, access.KeyBotCreate),
