@@ -1347,3 +1347,58 @@ in this change. Historical entries (B0/planning snapshots on `sg-v1.8.1`/
   OpenSpec current-pin text; compatibility inventory `design.md` §9.9.13. No
   component migrated; no new evidence dir (theme unchanged). Not merged;
   independent review follows.
+
+- [x] X.24 `sg-v2.9.10` fix patch dependency bump (separate PR
+  `chore/sg-v2.9.10-bump`, 2026-12-26, on `origin/main` `9af76a266`): pinned
+  the released tag `sg-v2.9.10` (annotated tag object
+  `5964a9591eaf34c2267a876ee2744d19612ea3e3`, `git cat-file -t` = tag; tagger
+  `Gaubee <GaubeeBangeel@Gmail.com> 1798313785 +0800` = 2026-12-26T19:36:25Z;
+  tag message `sg-v2.9.10 — BubbleReactions in-flow pill row + Sheet on the
+  native Dialog layer (two Owner-reported fixes)` -> commit
+  `f489391570e60dddf3bf775f000f484b3807b7fb`; GitHub release `sg-v2.9.10 —
+  BubbleReactions in-flow pill row + Sheet on the native Dialog layer`
+  published 2026-12-26T19:37:00Z with 3 assets:
+  `nsh-solid-glass-macos-arm64.zip` 20230578 sha256
+  `ef7098df720a6e938125b9f1dcf7953e0219c8c7f6d77e67658a01574a9bacda`,
+  `nsh-solid-glass-web.zip` 19935686 sha256
+  `208d47783b94e109131110532d002c4751fbe967038d6a97808dcfd28653ac99`,
+  `SHA256SUMS.txt` 188 sha256
+  `318894af22b282a6841a81f97ee2351e894353a7650ae0f6e5206ff6b91c8940`) from
+  `sg-v2.9.9` (`b12d4e02…`), landing 1 upstream tag. Upstream delta 8 commits
+  (`8e3f11a` docs openspec `fix-sg-sheet-native-dialog`; `8fafb44` Sheet on the
+  native Dialog layer; `05421d7` Sheet side panels clear the title-bar band;
+  `d658bc4` docs openspec `fix-sg-bubble-reactions`; `4bf631b` BubbleReactions
+  in-flow pill row; `23b59b1` review follow-ups; `229b1f8` reconcile rule (u)
+  counts; `f489391` release pins) / 39 files +1519/−181. **Fix patch for two
+  Owner-reported fixes (#167/#657):** `src/sg/version.ts` `SG_VERSION`
+  `"2.9.9"` → `"2.9.10"`; `src/sg/window.ts` +29 adds the new named export
+  `sheetWindowInset` (re-exported through the existing `export * from
+  "./window"` in `src/sg/index.ts`; `index.ts` diff empty — barrel module
+  already exported, one new named export); `src/sg/kit/overlays.tsx` Sheet
+  renders on `nsh/base` Dialog (`BaseDialog`) with a desktop title-bar band
+  inset (`max(44, titleBar().height)` + safe top) for every top-edge panel
+  (fullscreen/top/left/right; bottom none), `SheetProps` unchanged (Drawer
+  inherits); `src/sg/kit/ai.tsx` BubbleReactions becomes an in-flow flat glass
+  pill row (no absolute overlay), BubbleContent alignment defaults from
+  Bubble (`BubbleAlignContext`); new tests `src/sg/kit/sheet-native.test.tsx`
+  (11) + fixture, `window.test.ts` +1; contract gate 586 self-checks (rule (t)
+  Sheet 42 probes + 28 self-test negatives → 567; rule (u) BubbleReactions →
+  586); ai-parity 114; counts 701 tests / 76 files · 138 Preview entries / 278
+  components / 38 modules; contrast gate 85 unchanged; nsh runtime 0.11.0
+  unchanged; theme/ and `scripts/lint-solid-glass.mjs` diffs empty. Keel has
+  no call-site change (`<Sheet>` API unchanged, no `sheetWindowInset` call
+  site, `BubbleReactions` unused; `BubbleContent` in `screens/messages.tsx`
+  passes explicit `align="end"`); no product call-site migration, no style
+  override, no product source change; no breaking change. #657 evidence:
+  upstream headless `sheet-native.test.tsx` (Windows/macOS 44 pt band) +
+  `openspec/changes/keel-ui-conversation/evidence/issue-657/` (macOS native
+  attempt + web dev host shots labelled no-band-on-web; real Windows native
+  acceptance pending Owner). Theme sha unchanged (`e288bd5b…` at Keel); both
+  `nsh.lock` files, `web/nsh.json`/`web/kit/nsh.json`, app version and
+  `docs/releases/*` untouched. Version refs -> `sg-v2.9.10`: NOTICE,
+  PRODUCT-DESIGN, README, smoke `SG_VERSION=2.9.10` + `sgVersion=2.9.10` +
+  fix-patch note + `sheetWindowInset` barrel assertion, `scripts/
+  kit-disposition.mjs` pin wording, kit comment current-pin wording, OpenSpec
+  current-pin text; compatibility inventory `design.md` §9.9.14. No component
+  migrated; no new migration evidence dir. Not merged; independent review
+  follows.

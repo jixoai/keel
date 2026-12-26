@@ -1059,8 +1059,8 @@ export function BoardQueue(props: {
   const guard = () => boardSurfaceFocused() && !boardDialog() && !newTaskOpen() && !filterSheetOpen();
   const filterSheetFocus = signal<ViewRef | null>(null);
   // Track the chosen query while the sheet is open, and the address it had
-  // when the sheet opened. Escape can arrive as the native sheet's own close
-  // without an `onOpenChange`, after the overlay's history pop already reverted
+  // when the sheet opened. Escape can arrive as the native Dialog layer's own
+  // close without an `onOpenChange`, after the overlay's history pop already reverted
   // the address; the tracked values are what the close restores.
   let filtersWereOpen = false;
   effect(() => {
@@ -1079,9 +1079,10 @@ export function BoardQueue(props: {
   // Leaving the queue drops any restore timers still in flight.
   cleanup(clearFilterRestoreTimers);
   // Escape while Filters is open lives at the queue level, not inside the
-  // sheet's children: sg's native Sheet re-creates its content on each opening,
-  // so an effect inside it runs more than once and leaks its binding.
-  // `filterSheetOpen` drives the bind/unbind. The native sheet's Escape, the
+  // sheet's children: the sg Sheet (on the native Dialog layer since
+  // sg-v2.9.10) re-creates its content on each opening, so an effect inside
+  // it runs more than once and leaks its binding.
+  // `filterSheetOpen` drives the bind/unbind. The native dialog's Escape, the
   // backdrop and the focused region below stay the close paths; both this
   // binding and `onOpenChange(false)` go through the same idempotent close so
   // the chosen query is restored whichever path fires first.
@@ -1225,7 +1226,7 @@ export function BoardQueue(props: {
       >
         <ScrollArea testID="board-filter-sheet-body" maxHeight={overlayHeight.full}>
           {/* This focused region also hears Escape (bubbled from the Selects
-              and inputs it contains) on hosts where the native sheet traps
+              and inputs it contains) on hosts where the native dialog traps
               the key before the queue-level binding above. */}
           <View
             testID="board-filter-sheet-focus"

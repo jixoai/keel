@@ -1,0 +1,323 @@
+{
+  "issue": "jixoai/keel#657 (upstream jixoai/nsh-solid-glass#167)",
+  "captured": "2026-12-27",
+  "base": "9af76a266f785b833ad68d31e8a422e48a68f03e (publishes sg-v2.9.9, gitlink b12d4e023e272465c45be8b6498aafb63ab1094b)",
+  "head": "bump branch chore/sg-v2.9.10-bump working tree (publishes sg-v2.9.10, gitlink f489391570e60dddf3bf775f000f484b3807b7fb)",
+  "surface": "Bot Sandbox grants Sheet (screens/sandbox-grants.tsx SandboxGrantSheets -> BotSandboxesPanel, harness scenario bot-sheet), right side sheet at wide widths, fullscreen sheet at compact width",
+  "methods": {
+    "macos_native": {
+      "command": "cd web && env -u KEEL_AGENT_URL nsh test --target macos src/screens/<temporary capture test>.test.tsx (opened ./sandbox-grants.harness.tsx width/height platform macos locale zh-CN host.params.scenario=bot-sheet; app.press open-bot-sheet; app.layout(...) for rectangles; app.screenshot(...))",
+      "note": "Temporary capture test was deleted before commit; the same test ran in a detached base worktree (9af76a266 with sg-v2.9.9 submodule checked out from the local clone) for the before shots. Real AppKit window on this macOS host (platform macos idiom desktop), not a browser and not headless.",
+      "packaged_build": "nsh package --target macos --arch arm64 --sign - at both pins succeeded (exit 0, Keel.app built); the packaged Keel.app was NOT launched: it requires KEEL_AGENT_URL (native shell has no fixture launch param), so the native capture used the AppKit dev host (nsh test --target macos), same AppKit rendering/window layer.",
+      "conclusion": "macOS native shows the 44 pt title-bar band: before, the right panel's close control is at y=20 and the body content at y=175 (wide) / y=156 (compact); after, close is at y=64 and content at y=219 (wide) / y=200 (compact) — +44 pt exactly. The title-bar band fix is visible on native macOS.",
+      "logs": [
+        "native-capture-before.txt",
+        "native-capture-after.txt"
+      ]
+    },
+    "web_dev_host": {
+      "command": "cd web && env -u KEEL_AGENT_URL nsh test --target web src/screens/<temporary capture test>.test.tsx (same harness/selectors at 1280x900, 768x900, 390x844)",
+      "note": "On web platform.desktop is true but platform.os === 'web', so desktopChrome is false and sheetWindowInset returns 0 band. The before and after web screenshots are byte-identical (same sha256) at all three widths; close y=20 and content y=175/156 in both. These shots show NO REGRESSION on web and explicitly NOT the band fix (web has no native title bar)."
+    },
+    "upstream_headless": {
+      "command": "cd third_party/nsh-solid-glass && nsh test src/sg/kit/sheet-native.test.tsx",
+      "result": "11 tests: 11 passed, 0 failed (239ms)",
+      "log": "upstream-sheet-native-test.txt",
+      "note": "Reproducible headless proof of the 44 pt band for Windows and macOS (platform mocked via modules nsh/desktop titleBar height 44): fullscreen Sheet on Windows title y=64, close y>=44, content y>=44; macOS title/close >=44; taller native title bar; right sheet on Windows close >=44 (138x44 caption zone); left sheet on macOS; top panel on Windows; bottom panel keeps bottom edge and no top band; web fullscreen keeps 20 pt padding with no 44 pt band; iOS/Android safe top; uncontrolled defaultOpen; native Dialog layer with no CSS popup motion. These are upstream headless tests, not Owner-facing screenshots."
+    }
+  },
+  "native": {
+    "after": {
+      "wide-1280x900": {
+        "sheet": [
+          0,
+          0,
+          1280,
+          900
+        ],
+        "panel": [
+          920,
+          0,
+          360,
+          900
+        ],
+        "body": [
+          920,
+          0,
+          360,
+          900
+        ],
+        "close": [
+          1232,
+          64,
+          28,
+          28
+        ],
+        "content": [
+          940,
+          219,
+          320,
+          189
+        ]
+      },
+      "compact-390x844": {
+        "sheet": [
+          0,
+          0,
+          390,
+          844
+        ],
+        "panel": [
+          0,
+          0,
+          390,
+          844
+        ],
+        "body": [
+          0,
+          0,
+          390,
+          844
+        ],
+        "close": [
+          342,
+          64,
+          28,
+          28
+        ],
+        "content": [
+          20,
+          200,
+          350,
+          189
+        ]
+      }
+    },
+    "before": {
+      "wide-1280x900": {
+        "sheet": null,
+        "panel": null,
+        "body": [
+          920,
+          0,
+          360,
+          900
+        ],
+        "close": [
+          1232,
+          20,
+          28,
+          28
+        ],
+        "content": [
+          940,
+          175,
+          320,
+          189
+        ]
+      },
+      "compact-390x844": {
+        "sheet": null,
+        "panel": null,
+        "body": [
+          0,
+          0,
+          390,
+          844
+        ],
+        "close": [
+          342,
+          20,
+          28,
+          28
+        ],
+        "content": [
+          20,
+          156,
+          350,
+          189
+        ]
+      }
+    }
+  },
+  "web": {
+    "after": {
+      "1280x900": {
+        "sheet": [
+          0,
+          0,
+          1280,
+          900
+        ],
+        "panel": [
+          920,
+          0,
+          360,
+          900
+        ],
+        "close": [
+          1232,
+          20,
+          28,
+          28
+        ],
+        "content": [
+          940,
+          175,
+          320,
+          188
+        ]
+      },
+      "768x900": {
+        "sheet": [
+          0,
+          0,
+          768,
+          900
+        ],
+        "panel": [
+          408,
+          0,
+          360,
+          900
+        ],
+        "close": [
+          720,
+          20,
+          28,
+          28
+        ],
+        "content": [
+          428,
+          175,
+          320,
+          188
+        ]
+      },
+      "390x844": {
+        "sheet": [
+          0,
+          0,
+          390,
+          844
+        ],
+        "panel": [
+          0,
+          0,
+          390,
+          844
+        ],
+        "close": [
+          342,
+          20,
+          28,
+          28
+        ],
+        "content": [
+          20,
+          156,
+          350,
+          188
+        ]
+      }
+    },
+    "before": {
+      "1280x900": {
+        "sheet": null,
+        "panel": null,
+        "close": [
+          1232,
+          20,
+          28,
+          28
+        ],
+        "content": [
+          940,
+          175,
+          320,
+          188
+        ]
+      },
+      "768x900": {
+        "sheet": null,
+        "panel": null,
+        "close": [
+          720,
+          20,
+          28,
+          28
+        ],
+        "content": [
+          428,
+          175,
+          320,
+          188
+        ]
+      },
+      "390x844": {
+        "sheet": null,
+        "panel": null,
+        "close": [
+          342,
+          20,
+          28,
+          28
+        ],
+        "content": [
+          20,
+          156,
+          350,
+          188
+        ]
+      }
+    }
+  },
+  "shots": {
+    "after-native-compact-390x844.png": {
+      "sha256": "330ca11e064aa188ee5ed5417643fac99deb51a3c40451dea4a1799a3c037f6d",
+      "bytes": 112290
+    },
+    "after-native-wide-1280x900.png": {
+      "sha256": "ea691a237b65cbb686fdd664576036265955a7de0e9b5f1d48c4b28869f3b809",
+      "bytes": 207285
+    },
+    "after-web-1280x900.png": {
+      "sha256": "e56e4e3e2af73a521f4b3f7016fc7b6494a01308cc631dd90015e0febcbbc805",
+      "bytes": 40878
+    },
+    "after-web-390x844.png": {
+      "sha256": "ef8f1a2bfef2b2f126106bfa226614f20c15e1cd0c22f443a98447080f07dc55",
+      "bytes": 32210
+    },
+    "after-web-768x900.png": {
+      "sha256": "ac5f77aa9ab8f0b22cbce6504905645729b8054a6955f11a90a1feaac12cacb2",
+      "bytes": 38679
+    },
+    "before-native-compact-390x844.png": {
+      "sha256": "93cfd8368342ad5a82ec9a07ab86474faa5514b0e3fd99003cd8ebdeefcf2a8d",
+      "bytes": 111468
+    },
+    "before-native-wide-1280x900.png": {
+      "sha256": "a832dcfd7cb962d0ff125ad84472b48a4a66672daed7a6297dc82d1699a4c5f8",
+      "bytes": 207865
+    },
+    "before-web-1280x900.png": {
+      "sha256": "e56e4e3e2af73a521f4b3f7016fc7b6494a01308cc631dd90015e0febcbbc805",
+      "bytes": 40878
+    },
+    "before-web-390x844.png": {
+      "sha256": "ef8f1a2bfef2b2f126106bfa226614f20c15e1cd0c22f443a98447080f07dc55",
+      "bytes": 32210
+    },
+    "before-web-768x900.png": {
+      "sha256": "ac5f77aa9ab8f0b22cbce6504905645729b8054a6955f11a90a1feaac12cacb2",
+      "bytes": 38679
+    }
+  },
+  "residuals": [
+    "Real Windows native acceptance for #657 is NOT done in this lane: no Windows host is available on this macOS machine. The Owner-facing Windows after-shot (native window with 44 pt caption band) must come from a Windows build; the reproducible proof here is the upstream headless sheet-native.test.tsx Windows case plus the macOS native before/after showing the identical 44 pt band mechanism.",
+    "macOS native evidence is a dev-host AppKit run via nsh test --target macos with the sandbox-grants harness (fixture transport), not a launch of the packaged Keel.app (the packaged app has no fixture launch path).",
+    "Web shots are no-band-on-web no-regression evidence (byte-identical before/after), not the band fix.",
+    "BubbleReactions in-flow (#168, sg-v2.9.10) has no Keel call site; no Keel screenshot is claimed for it."
+  ]
+}
