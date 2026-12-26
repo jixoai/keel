@@ -15,7 +15,9 @@ issue edit, no upstream issue/PR.
 > `src/sg/version.ts` moves, no new barrel export, no breaking API; §9.9.10).
 > No component migrated in the bump and no product call-site change;
 > disposition partition unchanged (consumed=46/migrating=1/retained=0/
-> waiting=0). The prior current state was the separate `chore/sg-v2.9.5-bump`
+> waiting=0) — the 5 retained modules were migrated in the separate
+> `keel-sg-retained-migration` PR (#611). The prior current state was the
+> separate `chore/sg-v2.9.5-bump`
 > PR pinning **`sg-v2.9.5`** (`47d201a3…` → `0fcff310…`, 2 upstream tags after
 > `sg-v2.9.3`: `sg-v2.9.4` Segmented radio semantics (behaviour-only inside
 > `Segmented`: `nsh/base` `RadioGroup`/`Radio`, no look/API change) and

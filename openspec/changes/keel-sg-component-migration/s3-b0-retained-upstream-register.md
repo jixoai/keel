@@ -125,8 +125,8 @@ patch **`sg-v1.11.1`** `fa024ff6…` (2026-12-21). **Now:** the pin
 is `sg-v2.9.6`, the latest released version at verification time;
 `sg-v1.8.1`/`sg-v1.10.0`/`sg-v1.10.1`/`sg-v1.11.0`/`sg-v1.11.1`/`sg-v2.0.0`/
 `sg-v2.1.0`/`sg-v2.1.1`/`sg-v2.4.0`/`sg-v2.4.1`/`sg-v2.4.2`/`sg-v2.9.1`/
-`sg-v2.9.2`/`sg-v2.9.3`/`sg-v2.9.5` are historical. Any batch PR records the pin
-it captured on.
+`sg-v2.9.2`/`sg-v2.9.3`/`sg-v2.9.4`/`sg-v2.9.5` are historical. Any batch PR
+records the pin it captured on.
 
 ### What `sg-v2.9.6` is (1 tag on `sg-v2.9.5`: consumer lint edges — lint/docs-only; release notes + source diff vs `sg-v2.9.5`)
 
@@ -154,9 +154,10 @@ it captured on.
   no public API prop, theme, motion or runtime change. Hardened consumer lint
   re-run clean on the Keel tree (`--self-test` 28 checks; `--root
   web/src/ui/kit` 78 consumer files; `--root web` 443 consumer files); the
-  existing whole-file ignore comments (`kit/components/select.tsx`,
-  `kit/components/combobox.tsx`, `open-intelligent/ui/menus.tsx`) still opt
-  those files out; `bots-teams.tui.test.tsx` needs no change.
+  existing whole-file ignore comments (`kit/components/combobox.tsx`,
+  `open-intelligent/ui/menus.tsx`) still opt those files out (`select.tsx`
+  removed its opt-out when it migrated); `bots-teams.tui.test.tsx` needs no
+  change.
 
 ### What `sg-v2.9.5` is (2 tags on `sg-v2.9.3`: Segmented radio semantics + recorded sg-v1.7.0 P3 test gaps closed; release notes + source diff vs `sg-v2.9.3`)
 

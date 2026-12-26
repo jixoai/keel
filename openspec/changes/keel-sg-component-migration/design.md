@@ -2481,8 +2481,10 @@ consumer lint run on the Keel tree at this pin (`scripts/lint-solid-glass.mjs
 --self-test` → **28 checks passed**; `--root web/src/ui/kit` → `clean — 78
 consumer files`; `--root web` → `clean — 443 consumer files`) reports no new
 `standard-select` violations; the existing whole-file ignore comments in
-`web/src/ui/kit/components/combobox.tsx`, `web/src/ui/kit/components/select.tsx`
-and `web/src/open-intelligent/ui/menus.tsx` still opt those files out. No
+`web/src/ui/kit/components/combobox.tsx` and
+`web/src/open-intelligent/ui/menus.tsx` still opt those files out (select.tsx
+removed its opt-out when it migrated; `git grep -l solid-glass-lint-ignore --
+web` lists only those two). No
 `.selected`/lint issue: `web/src/screens/books/bots-teams.tui.test.tsx` needs
 no change (v2.9.4 radio semantics already adapted in #649). Keel theme sha
 unchanged (`e288bd5b7f0791ba383a093cfd7ca942afe77e2c92dcb47f7aaa9524a76d8378`).
