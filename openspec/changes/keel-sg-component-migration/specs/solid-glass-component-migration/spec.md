@@ -146,7 +146,7 @@ Refs #528, #485, #519.
 The change MUST record the 47-component inventory as 8 already consuming sg,
 32 to migrate, 5 retained on the pinned `sg-v2.2.0`, and `toolbar`
 published/consumable. The 5 retained counterparts are available upstream on
-`sg-v2.2.0` (issue #135) and were migrated in PR #611 (current `sg-v2.9.9`
+`sg-v2.2.0` (issue #135) and were migrated in PR #611 (current `sg-v2.9.10`
 disposition: consumed=46/migrating=1/retained=0/waiting=0).
 
 #### Scenario: the 47-module split is verified

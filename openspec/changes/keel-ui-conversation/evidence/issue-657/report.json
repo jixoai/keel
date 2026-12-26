@@ -9,7 +9,11 @@
       "command": "cd web && env -u KEEL_AGENT_URL nsh test --target macos src/screens/<temporary capture test>.test.tsx (opened ./sandbox-grants.harness.tsx width/height platform macos locale zh-CN host.params.scenario=bot-sheet; app.press open-bot-sheet; app.layout(...) for rectangles; app.screenshot(...))",
       "note": "Temporary capture test was deleted before commit; the same test ran in a detached base worktree (9af76a266 with sg-v2.9.9 submodule checked out from the local clone) for the before shots. Real AppKit window on this macOS host (platform macos idiom desktop), not a browser and not headless.",
       "packaged_build": "nsh package --target macos --arch arm64 --sign - at both pins succeeded (exit 0, Keel.app built); the packaged Keel.app was NOT launched: it requires KEEL_AGENT_URL (native shell has no fixture launch param), so the native capture used the AppKit dev host (nsh test --target macos), same AppKit rendering/window layer.",
-      "conclusion": "macOS native shows the 44 pt title-bar band: before, the right panel's close control is at y=20 and the body content at y=175 (wide) / y=156 (compact); after, close is at y=64 and content at y=219 (wide) / y=200 (compact) — +44 pt exactly. The title-bar band fix is visible on native macOS."
+      "conclusion": "macOS native shows the 44 pt title-bar band: before, the right panel's close control is at y=20 and the body content at y=175 (wide) / y=156 (compact); after, close is at y=64 and content at y=219 (wide) / y=200 (compact) — +44 pt exactly. The title-bar band fix is visible on native macOS.",
+      "logs": [
+        "native-capture-before.txt",
+        "native-capture-after.txt"
+      ]
     },
     "web_dev_host": {
       "command": "cd web && env -u KEEL_AGENT_URL nsh test --target web src/screens/<temporary capture test>.test.tsx (same harness/selectors at 1280x900, 768x900, 390x844)",

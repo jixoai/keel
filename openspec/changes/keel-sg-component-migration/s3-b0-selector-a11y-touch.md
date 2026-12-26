@@ -25,9 +25,8 @@ unchanged, runtime nsh 0.11.0 unchanged; prior pin `sg-v2.9.9`
 (`b12d4e02…`, 1 tag on `sg-v2.9.8`: NativeShell Windows-strip and
 phone-bottom-bar intent tests — test/docs-only patch; 688 tests / 75 files;
 contract gate 539; did not contain the #167 Sheet/drawer fix — landed in
-`sg-v2.9.10`)
-fix — a later upstream fix release will follow); prior pin
-`sg-v2.9.8` (`05583e6f…`, annotated tag `aef0aa87…`, 1 tag on `sg-v2.9.7`:
+`sg-v2.9.10`); prior pin `sg-v2.9.8` (`05583e6f…`, annotated tag `aef0aa87…`,
+1 tag on `sg-v2.9.7`:
 lazy page/specimen loading, preload-on-intent and Solid Glass boot spinner —
 additive minor: new optional props `onItemIntent` on `AppShell`/`NativeShell`/
 `UnifiedShell`, `onEntryIntent` on `PreviewPanel`, `onMouseEnter`/`onFocusIn`/

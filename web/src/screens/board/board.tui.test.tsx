@@ -56,24 +56,25 @@ async function openFilters(view: Awaited<ReturnType<typeof openBoard>>) {
 
 async function closeFilters(view: Awaited<ReturnType<typeof openBoard>>) {
   // sg-v2.9.10's Sheet renders on the native Dialog layer; under the TUI host
-  // its pane takes its content's height (macOS/web keep the full 360x900
+  // its pane takes its content's height (macOS/web keep the full-height
   // panel), so a late Project row inside the sheet grows the body and moves
-  // the Done footer down between the layout read and the press. Wait until
-  // Done's position holds still for two reads before pressing, then retry the
-  // press once if the first one raced the relayout and the sheet stayed open
-  // (issue #657 pin bump; the same close path in the product is unchanged).
+  // the Done footer down. Press only once Done's rect has held still for two
+  // reads; if the press still raced a relayout (the rect moved after the
+  // press and the sheet stayed open), press once more at the settled rect —
+  // never blindly, so a genuinely dead Done control still fails the test.
   await view.waitFor("id:board-filter-done", { timeout: 20_000 });
-  let previous = "";
+  let settled = "";
   for (let i = 0; i < 40; i += 1) {
     const at = JSON.stringify(view.layout("id:board-filter-done"));
-    if (at === previous) break;
-    previous = at;
+    if (at !== "" && at === settled) break;
+    settled = at;
     await new Promise((resolve) => setTimeout(resolve, 50));
   }
   await view.press("id:board-filter-done");
   await new Promise((resolve) => setTimeout(resolve, 100));
-  if (view.shows("id:board-filter-sheet-body") && view.layout("id:board-filter-done")) {
-    await view.press("id:board-filter-done");
+  if (view.shows("id:board-filter-sheet-body")) {
+    const moved = JSON.stringify(view.layout("id:board-filter-done"));
+    if (moved !== "" && moved !== settled) await view.press("id:board-filter-done");
   }
   await view.waitFor("id:board-filter-sheet-body", { state: "gone", timeout: 20_000 });
 }

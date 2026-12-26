@@ -11,7 +11,7 @@ the pinned sg surface; **no implementation change** is made to `input-group` or
 `password-input`, both stay frozen, and no upstream issue/PR/session message is
 opened by this batch (Owner action).
 
-## 1. Contracts compared (audited on pinned `sg-v1.11.1`; `sg-v2.0.0`/`sg-v2.1.0`/`sg-v2.1.1`/`sg-v2.2.0`/`sg-v2.3.0`/`sg-v2.4.0`/`sg-v2.4.1`/`sg-v2.4.2`/`sg-v2.4.3`/`sg-v2.5.0`/`sg-v2.6.0`/`sg-v2.7.0`/`sg-v2.8.0`/`sg-v2.9.0`/`sg-v2.9.1`/`sg-v2.9.2`/`sg-v2.9.3`/`sg-v2.9.4`/`sg-v2.9.5`/`sg-v2.9.6`/`sg-v2.9.7`/`sg-v2.9.8`/`sg-v2.9.9` unchanged for form components; `sg-v2.2.0` adds `InputGroup` inline orientation and `PasswordInput`, evaluated in the separate migration PR)
+## 1. Contracts compared (audited on pinned `sg-v1.11.1`; `sg-v2.0.0`/`sg-v2.1.0`/`sg-v2.1.1`/`sg-v2.2.0`/`sg-v2.3.0`/`sg-v2.4.0`/`sg-v2.4.1`/`sg-v2.4.2`/`sg-v2.4.3`/`sg-v2.5.0`/`sg-v2.6.0`/`sg-v2.7.0`/`sg-v2.8.0`/`sg-v2.9.0`/`sg-v2.9.1`/`sg-v2.9.2`/`sg-v2.9.3`/`sg-v2.9.4`/`sg-v2.9.5`/`sg-v2.9.6`/`sg-v2.9.7`/`sg-v2.9.8`/`sg-v2.9.9`/`sg-v2.9.10` unchanged for form components; `sg-v2.2.0` adds `InputGroup` inline orientation and `PasswordInput`, evaluated in the separate migration PR)
 
 | Surface | Keel form `InputGroup` (`web/src/ui/kit/components/input-group.tsx`) | sg `InputGroup` (`third_party/nsh-solid-glass/src/sg/kit/ai.tsx`) |
 |---|---|---|
