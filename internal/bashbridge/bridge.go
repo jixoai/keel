@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/ewhauser/gbash"
+	gbfs "github.com/ewhauser/gbash/fs"
 	"github.com/ewhauser/gbash/policy"
 )
 
@@ -126,9 +127,7 @@ type Session struct {
 	mount   Mount
 	workDir string
 	// baseEnv is the bridge + session base environment merged into every
-	// execution. The execution PATH it carries defines the directories gbash
-	// installs command stubs into; the policy hook reads the effective env from
-	// the execution context.
+	// execution (request env overrides it).
 	baseEnv map[string]string
 	// ctx is the provisioning context. Close uses it (detached from its
 	// cancellation) as the default settlement context, so a killed run still
@@ -207,11 +206,15 @@ func (s *Session) Run(ctx context.Context, spec RunSpec) (Result, error) {
 	// Recorded before Exec: a canceled or failed execution may still have
 	// written files, so Close must settle them.
 	s.executed = true
-	// The effective execution environment is exposed to the policy hook through
-	// the context so resolution truthfulness knows which directories gbash
-	// installs command PATH stubs into (the execution PATH, including any
-	// caller-supplied env.PATH).
-	ctx = WithExecutionEnv(ctx, mergeEnv(s.baseEnv, spec.Env))
+	// Resolution truthfulness checks the actual gbash command stub file, not a
+	// static PATH directory list: gbash installs stubs at session init for its
+	// base PATH and re-lays them out for every Exec (including nested subexec
+	// and relative/root PATH spellings). The probe reads the live session
+	// filesystem, so every layout gbash performs is visible to the policy hook.
+	stubFS := s.session.FileSystem()
+	ctx = withCommandStubProbe(ctx, func(probeCtx context.Context, target string) bool {
+		return isVirtualCommandStubFile(probeCtx, stubFS, target)
+	})
 	res, err := s.session.Exec(ctx, &gbash.ExecutionRequest{
 		Name:         "keel-bash",
 		Script:       spec.Command,
@@ -272,23 +275,55 @@ func (s *Session) CloseContext(ctx context.Context) error {
 	return s.closeErr
 }
 
-// executionEnvKey is the context key carrying the effective execution env.
-type executionEnvKey struct{}
+// commandStubProbeKey is the context key carrying the session's command-stub
+// probe. The probe reads the live sandbox filesystem (via gbash's session
+// filesystem) and reports whether a target path is a gbash virtual command
+// stub (the signature gbash itself uses to recognize a command stub).
+type commandStubProbeKey struct{}
 
-// WithExecutionEnv attaches the effective execution environment to ctx.
-func WithExecutionEnv(ctx context.Context, env map[string]string) context.Context {
-	return context.WithValue(ctx, executionEnvKey{}, env)
+func withCommandStubProbe(ctx context.Context, probe func(context.Context, string) bool) context.Context {
+	return context.WithValue(ctx, commandStubProbeKey{}, probe)
 }
 
-// ExecutionEnvFromContext reads the effective execution environment, if one is
-// attached (sessions run through Session.Run attach it; a caller that invokes
-// the policy hook directly falls back to the default sandbox PATH).
-func ExecutionEnvFromContext(ctx context.Context) (map[string]string, bool) {
-	env, ok := ctx.Value(executionEnvKey{}).(map[string]string)
-	if !ok || len(env) == 0 {
-		return nil, false
+// IsVirtualCommandStub reports whether target is a gbash virtual command stub
+// in the session attached to ctx. It is false when no session probe is present.
+func IsVirtualCommandStub(ctx context.Context, target string) bool {
+	probe, ok := ctx.Value(commandStubProbeKey{}).(func(context.Context, string) bool)
+	if !ok || probe == nil {
+		return false
 	}
-	return env, true
+	return probe(ctx, target)
+}
+
+// The gbash virtual command stub signature (mirrors gbash's own resolution).
+// gbash writes "# gbash virtual command stub: <name>\n" into each stub file.
+const (
+	virtualCommandStubPrefix   = "# gbash virtual command stub: "
+	maxVirtualCommandStubBytes = 256
+)
+
+// isVirtualCommandStubFile reads a bounded prefix of target from the live
+// session filesystem and reports whether it is a gbash command stub for that
+// basename. Any read error or non-stub content is false.
+func isVirtualCommandStubFile(ctx context.Context, fsys gbfs.FileSystem, target string) bool {
+	if fsys == nil {
+		return false
+	}
+	file, err := fsys.Open(ctx, target)
+	if err != nil {
+		return false
+	}
+	defer func() { _ = file.Close() }()
+	data, err := io.ReadAll(io.LimitReader(file, maxVirtualCommandStubBytes+1))
+	if err != nil || len(data) > maxVirtualCommandStubBytes {
+		return false
+	}
+	name, ok := strings.CutPrefix(strings.TrimSpace(string(data)), virtualCommandStubPrefix)
+	if !ok {
+		return false
+	}
+	name = strings.TrimSpace(name)
+	return name != "" && !strings.ContainsAny(name, "/ \t\r\n") && name == path.Base(target)
 }
 
 func copyEnv(src map[string]string) map[string]string {

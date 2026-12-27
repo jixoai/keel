@@ -385,6 +385,7 @@
       `TestHashAcceptedLimitation`,
       `TestResolutionCustomEnvPATH`,
       `TestResolutionAuditPerTargetToken`,
+      `TestHostExecResolutionRootAndNestedPATH`,
       `TestValidateRefusals/executable-only_allow_rule_is_refused`,
       `TestValidateRefusals/executable-only_guardian_rule_is_refused`,
       `TestValidatePermissionPolicyRefusesExecutableOnly`.
@@ -471,6 +472,7 @@
       `TestHashAcceptedLimitation`,
       `TestResolutionCustomEnvPATH`,
       `TestResolutionAuditPerTargetToken`,
+      `TestHostExecResolutionRootAndNestedPATH`,
       `TestValidateRefusals/executable-only_allow_rule_is_refused`,
       `TestValidateRefusals/executable-only_guardian_rule_is_refused`,
       `TestValidatePermissionPolicyRefusesExecutableOnly`.

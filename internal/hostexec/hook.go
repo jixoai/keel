@@ -87,11 +87,6 @@ type SessionBuilderOptions struct {
 	GuardianTimeout time.Duration
 	// Supported is the platform gate seam (tests). Nil uses hostcmd.Supported().
 	Supported func() bool
-	// PathPrefixes are extra sandbox directories gbash installs command PATH
-	// stubs into. The execution env PATH (including a caller-supplied env.PATH)
-	// is always used; this option adds static prefixes for callers that invoke
-	// the hook without an execution env attached.
-	PathPrefixes []string
 }
 
 // DefaultGuardianTimeout matches the sandbox guardian default (design §4.5:
@@ -374,22 +369,28 @@ func newSessionHook(b *Builder, view View) *sessionHook {
 		allowed[name] = true
 	}
 	return &sessionHook{
-		builder:      b,
-		principal:    view.Principal,
-		source:       b.opts.Source,
-		refresh:      newSnapshotter(b.opts.Source, view.Principal),
-		view:         view,
-		onTrace:      b.opts.Audit,
-		now:          b.opts.Now,
-		allowed:      allowed,
-		stubPrefixes: append([]string(nil), b.opts.PathPrefixes...),
+		builder:   b,
+		principal: view.Principal,
+		source:    b.opts.Source,
+		refresh:   newSnapshotter(b.opts.Source, view.Principal),
+		view:      view,
+		onTrace:   b.opts.Audit,
+		now:       b.opts.Now,
+		allowed:   allowed,
 	}
 }
 
 // resolutionQueryState is one resolution builtin's per-goroutine audit budget:
-// how many target tokens name each subject and how many audits were emitted so
-// far. One token looked up in several PATH directories is one audit; two tokens
-// with the same basename are two audits.
+// one credit per stub-relevant target token, counted by subject basename. A
+// bare token is always stub-relevant (gbash installs a stub for every registered
+// command name); a slash-path token is stub-relevant only when its target is a
+// gbash virtual command stub, so a non-stub path token such as `/tmp/<name>`
+// adds no credit. Every refused stub stat spends one credit: a token searched
+// through several PATH directories (or a repeated directory) can trigger
+// several refused stats, but the query emits at most one audit per token across
+// them, and each token triggers at least one refused stub stat, so the query's
+// total audits equal its stub-relevant token count. Two tokens with the same
+// basename are two credits and audit separately.
 type resolutionQueryState struct {
 	remaining map[string]int
 	emitted   map[string]int
@@ -414,9 +415,6 @@ type sessionHook struct {
 	// run), overwritten at the goroutine's next query and dropped with the
 	// hook.
 	resolutionQueries map[uint64]*resolutionQueryState
-	// stubPrefixes are extra sandbox directories gbash installs command PATH
-	// stubs into (the execution PATH directories are always included).
-	stubPrefixes []string
 	// allowed is the build-time command view. Resolution truthfulness
 	// (`command -v`, `type`, `which`) is fixed at session build from this view
 	// and its effective chain (design §3.3); a live policy change narrows
@@ -710,7 +708,7 @@ func (h *sessionHook) AllowBuiltin(ctx context.Context, name string, argv []stri
 	// gate only resets the per-goroutine stub-audit dedupe for the invocation;
 	// a non-resolution `command CMD ARG...` has no resolution targets.
 	if name == "command" || name == "type" {
-		h.beginResolutionQuery(name, argv)
+		h.beginResolutionQuery(ctx, name, argv)
 	}
 	_, err := h.evaluate(ctx, name, "builtin", name, argv)
 	return err
@@ -721,7 +719,7 @@ func (h *sessionHook) AllowBuiltin(ctx context.Context, name string, argv []stri
 // for accounting only; the audit and refusal are emitted in AllowPath where
 // the stub stat is actually denied (never for an invalid option, a shadowing
 // function or a non-stub path).
-func (h *sessionHook) beginResolutionQuery(name string, argv []string) {
+func (h *sessionHook) beginResolutionQuery(ctx context.Context, name string, argv []string) {
 	var targets []string
 	args := stripFirstWord(name, argv)
 	switch name {
@@ -737,9 +735,19 @@ func (h *sessionHook) beginResolutionQuery(name string, argv []string) {
 		emitted:   make(map[string]int, len(targets)),
 	}
 	for _, target := range targets {
-		if subject := resolutionSubjectName(target); subject != "" {
-			state.remaining[subject]++
+		subject := resolutionSubjectName(target)
+		if subject == "" {
+			continue
 		}
+		if clean, ok := slashResolutionTarget(target); ok {
+			// A slash-path token is one concrete file, not a PATH search: only
+			// a gbash command stub can produce a refused stub stat. A non-stub
+			// path token (e.g. /tmp/vite) contributes no audit credit.
+			if !bashbridge.IsVirtualCommandStub(ctx, clean) {
+				continue
+			}
+		}
+		state.remaining[subject]++
 	}
 	id := currentGoroutineID()
 	h.mu.Lock()
@@ -748,6 +756,22 @@ func (h *sessionHook) beginResolutionQuery(name string, argv []string) {
 	}
 	h.resolutionQueries[id] = state
 	h.mu.Unlock()
+}
+
+// slashResolutionTarget reports whether a resolution target contains a path
+// separator and returns its cleaned sandbox absolute path. gbash normalizes a
+// relative slash path against the shell working directory, so a path token
+// resolves to one concrete stub file rather than a PATH search.
+func slashResolutionTarget(raw string) (string, bool) {
+	target := strings.TrimSpace(raw)
+	if target == "" || !strings.ContainsAny(target, "/\\") {
+		return "", false
+	}
+	normalized := strings.ReplaceAll(target, "\\", "/")
+	if !strings.HasPrefix(normalized, "/") {
+		normalized = "/" + normalized
+	}
+	return path.Clean(normalized), true
 }
 
 // commandResolutionTargets reports the targets of `command CMD ARG...` only
@@ -776,40 +800,6 @@ func commandResolutionTargets(args []string) ([]string, bool) {
 		return nil, false
 	}
 	return args[index:], true
-}
-
-// stubPrefixesForEnv returns the sandbox PATH directories gbash installs
-// stubs into for one execution: every PATH entry (the default /usr/bin:/bin
-// when PATH is absent) plus the configured static prefixes.
-func stubPrefixesForEnv(base []string, env map[string]string) map[string]bool {
-	dirs := make(map[string]bool, len(base)+4)
-	for _, dir := range base {
-		if cleaned := cleanStubDir(dir); cleaned != "" {
-			dirs[cleaned] = true
-		}
-	}
-	pathValue, ok := env["PATH"]
-	if !ok || strings.TrimSpace(pathValue) == "" {
-		pathValue = "/usr/bin:/bin"
-	}
-	for _, entry := range strings.Split(pathValue, ":") {
-		if cleaned := cleanStubDir(entry); cleaned != "" {
-			dirs[cleaned] = true
-		}
-	}
-	return dirs
-}
-
-func cleanStubDir(dir string) string {
-	dir = strings.TrimSpace(strings.ReplaceAll(dir, "\\", "/"))
-	if dir == "" {
-		return ""
-	}
-	cleaned := path.Clean(dir)
-	if !strings.HasPrefix(cleaned, "/") || cleaned == "/" || cleaned == "." {
-		return ""
-	}
-	return cleaned
 }
 
 // currentGoroutineID returns the runtime goroutine id (for per-goroutine
@@ -933,16 +923,20 @@ func (h *sessionHook) refuseDeniedResolutionTargets(argv []string) error {
 
 // AllowPath implements bashbridge.Policy: host-exec adds no file rules (the
 // session workspace stays the layerfs view, design §4.4/§4.7), except for the
-// gbash command PATH stubs. `command -v`/`-V` and `type` resolve a name by
-// stat'ing the stub files gbash installs for every registered command into
-// each execution-PATH directory (default /usr/bin and /bin; a caller-supplied
-// env.PATH adds its directories). A stat of a denied subject's PATH stub is
-// refused here so resolution stays truthful with a script-level failure status
-// (not a fatal AllowBuiltin abort), and the audit event is emitted here because
-// here is where the refusal is actually decided (never for an invalid option, a
-// shadowing builtin function or a non-stub path). Shadowing only the target
-// (`vite(){}`) still resolves the command name and audits the refused stub
-// stat once; the shell reports the function.
+// gbash virtual command stubs. `command -v`/`-V` and `type` resolve a name by
+// stat'ing the stub files gbash installs for its commands. gbash lays those
+// stubs out for its session-init base PATH and again for every Exec (including
+// nested `bash -c`/`env CMD` subexec and relative or root PATH spellings), so
+// the hook does not enumerate directories: it asks the live session filesystem
+// whether the stat target is a gbash virtual command stub (bashbridge's
+// IsVirtualCommandStub probe reads the stub signature gbash itself recognizes).
+// A stat of a denied subject's stub is refused here so resolution stays
+// truthful with a script-level failure status (not a fatal AllowBuiltin abort),
+// and the audit event is emitted here because here is where the refusal is
+// actually decided (never for an invalid option, a shadowing builtin function
+// or a non-stub path; a workspace file named like a denied command stays
+// visible). Shadowing only the target (`vite(){}`) still resolves the command
+// name and audits the refused stub stat once; the shell reports the function.
 //
 // The scope is the resolution builtin's own call stack plus a per-goroutine
 // audit budget for its target tokens, not shared hook state: concurrent
@@ -956,17 +950,15 @@ func (h *sessionHook) AllowPath(ctx context.Context, action bashbridge.PathActio
 	if action != bashbridge.PathStat {
 		return nil
 	}
-	clean := path.Clean(strings.ReplaceAll(target, "\\", "/"))
-	dir := path.Dir(clean)
-	env, _ := bashbridge.ExecutionEnvFromContext(ctx)
-	if !stubPrefixesForEnv(h.stubPrefixes, env)[dir] {
-		return nil
-	}
 	if !inResolutionBuiltin() {
 		return nil
 	}
+	clean := path.Clean(strings.ReplaceAll(target, "\\", "/"))
 	name := path.Base(clean)
 	if name == "" || name == "." || name == "/" {
+		return nil
+	}
+	if !bashbridge.IsVirtualCommandStub(ctx, clean) {
 		return nil
 	}
 	_, reason, denied := h.resolutionDenial(h.view.Effective, name)
@@ -984,10 +976,12 @@ func (h *sessionHook) AllowPath(ctx context.Context, action bashbridge.PathActio
 }
 
 // shouldAuditResolution reports whether this refused stub stat emits an audit:
-// one per denied target token of the current query. A target looked up through
-// several PATH directories (or a repeated directory) is one token and audits
-// once; a second target token with the same basename audits once more. State is
-// per goroutine, replaced at each command/type builtin gate.
+// one per denied, stub-relevant target token of the current query. A token
+// searched through several PATH directories (or a repeated directory) spends one
+// credit across its refused stub stats; a second token with the same basename
+// audits separately; a non-stub path token never spends a credit and never
+// reaches this function because its stat is not a stub. State is per goroutine,
+// replaced at each command/type builtin gate.
 func (h *sessionHook) shouldAuditResolution(name string) bool {
 	id := currentGoroutineID()
 	h.mu.Lock()
@@ -996,7 +990,7 @@ func (h *sessionHook) shouldAuditResolution(name string) bool {
 	if !ok {
 		return true
 	}
-	if state.emitted[name] >= state.remaining[name] {
+	if state.remaining[name] <= 0 || state.emitted[name] >= state.remaining[name] {
 		return false
 	}
 	state.emitted[name]++

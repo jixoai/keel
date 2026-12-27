@@ -2037,10 +2037,14 @@ func (e *testEnv) runScriptWithEnv(ctx context.Context, session *bashbridge.Sess
 	return result, stdout.String(), stderr.String(), nil
 }
 
-// TestResolutionCustomEnvPATH pins A delta-5 P2-1: gbash installs command stubs
-// for every registered command into each execution-PATH directory. A custom
-// env.PATH prefix (and a custom-only PATH) must keep resolution truthful for a
-// denied host name and a denied virtual command with one audit per query.
+// TestResolutionCustomEnvPATH pins delta-5/6 resolution truthfulness for
+// every gbash command-stub layout: session-init default dirs (/usr/bin:/bin),
+// per-run env.PATH dirs (absolute, relative and root-normalized spellings),
+// in-script PATH assignments, nested `bash -c`/`env CMD` subexec layouts and
+// cross-run stub accumulation within one session. Truthfulness is decided by
+// the actual gbash virtual command stub file, so every layout is covered
+// without a static directory list; a workspace file named like a denied
+// command stays visible and a non-stub path is not refused.
 func TestResolutionCustomEnvPATH(t *testing.T) {
 	env := newHostExecEnv(t, nil)
 	env.source.put(env.tenant, access.PermissionPolicy{
@@ -2055,42 +2059,117 @@ func TestResolutionCustomEnvPATH(t *testing.T) {
 		t.Fatalf("session: %v", err)
 	}
 	defer session.Close()
-	for _, pathValue := range []string{"/tmp/xyz:/usr/bin:/bin", "/tmp/xyz"} {
-		for _, script := range []string{
-			"command -v vite; echo rc=$?",
-			"type vite; echo rc=$?",
-			"command -v ls; echo rc=$?",
-			"type ls; echo rc=$?",
-		} {
+	for _, tc := range []struct {
+		path    string
+		scripts []string
+		audits  int
+	}{
+		// Absolute/root-normalized PATH spellings search the gbash stub dirs
+		// (session-init /usr/bin:/bin, the run's PATH, or /) for bare names, and
+		// explicit slash paths resolve directly.
+		{"/tmp/xyz:/usr/bin:/bin", []string{
+			"command -v vite; echo rc=$?", "type vite; echo rc=$?", "command -v ls; echo rc=$?",
+			"type ls; echo rc=$?", "command -v /usr/bin/vite; echo rc=$?", "type /usr/bin/vite; echo rc=$?",
+			"command -p -v vite; echo rc=$?", "command -pV vite; echo rc=$?", "type -P /usr/bin/vite; echo rc=$?",
+		}, 1},
+		{"/tmp/xyz", []string{
+			"command -v vite; echo rc=$?", "type vite; echo rc=$?", "command -v ls; echo rc=$?",
+			"type ls; echo rc=$?", "command -v /usr/bin/vite; echo rc=$?", "type /usr/bin/vite; echo rc=$?",
+			"command -p -v vite; echo rc=$?", "command -pV vite; echo rc=$?", "type -P /usr/bin/vite; echo rc=$?",
+		}, 1},
+		{"/usr/bin", []string{
+			"command -v vite; echo rc=$?", "type vite; echo rc=$?", "command -v /bin/vite; echo rc=$?",
+			"command -pv vite; echo rc=$?", "command -p -v vite; echo rc=$?",
+		}, 1},
+		{"/", []string{"command -v vite; echo rc=$?", "type vite; echo rc=$?"}, 1},
+		{"///", []string{"command -v vite; echo rc=$?", "type vite; echo rc=$?"}, 1},
+		{"/./", []string{"command -v vite; echo rc=$?", "type vite; echo rc=$?"}, 1},
+		{"/a/..", []string{"command -v vite; echo rc=$?", "type vite; echo rc=$?"}, 1},
+		{"..", []string{"command -v vite; echo rc=$?", "type vite; echo rc=$?"}, 1},
+		// A relative or empty PATH entry is searched relative to the shell cwd
+		// by gbash's resolver (not the stub dir gbash creates), so bare names
+		// print nothing and refuse nothing; explicit slash paths and -p still
+		// reach the stub dirs and are refused with one audit.
+		{".", []string{"command -v vite; echo rc=$?", "type vite; echo rc=$?", "type /usr/bin/vite; echo rc=$?", "command -p -v vite; echo rc=$?"}, -1},
+		{"tmp", []string{"command -v vite; echo rc=$?", "type vite; echo rc=$?", "type /usr/bin/vite; echo rc=$?", "command -p -v vite; echo rc=$?"}, -1},
+		{":", []string{"command -v vite; echo rc=$?", "type vite; echo rc=$?", "type /usr/bin/vite; echo rc=$?", "command -p -v vite; echo rc=$?"}, -1},
+	} {
+		for _, script := range tc.scripts {
 			env.resetEvents()
-			_, out, errOut, _ := env.runScriptWithEnv(ctx, session, script, map[string]string{"PATH": pathValue})
-			if strings.Contains(out, "/vite") || strings.Contains(out, "/ls") {
-				t.Fatalf("PATH=%s %q printed a denied path: stdout=%q stderr=%q", pathValue, script, out, errOut)
+			_, out, errOut, _ := env.runScriptWithEnv(ctx, session, script, map[string]string{"PATH": tc.path})
+			if strings.Contains(out, "vite") || strings.Contains(out, "ls") || !strings.Contains(out, "rc=1") {
+				t.Fatalf("PATH=%s %q = stdout%q stderr=%q, want rc=1 with no path printed", tc.path, script, out, errOut)
 			}
-			if !strings.Contains(out, "rc=1") {
-				t.Fatalf("PATH=%s %q = stdout%q stderr=%q, want rc=1", pathValue, script, out, errOut)
+			audits := env.eventsNamed(EventHostExecDenied)
+			want := tc.audits
+			if want < 0 {
+				want = 0
+				if strings.Contains(script, "/") || strings.Contains(script, "-p") {
+					want = 1
+				}
 			}
-			if audits := env.eventsNamed(EventHostExecDenied); len(audits) != 1 {
-				t.Fatalf("PATH=%s %q audits = %d, want 1", pathValue, script, len(audits))
+			if len(audits) != want {
+				t.Fatalf("PATH=%s %q audits = %d, want %d", tc.path, script, len(audits), want)
 			}
 		}
 		// A non-stub path and an ordinary file test are unaffected.
-		for _, script := range []string{
-			"command -v /tmp/vite; echo rc=$?",
-			"command test -e /usr/bin/vite; echo rc=$?",
-		} {
-			env.resetEvents()
-			_, out, errOut, _ := env.runScriptWithEnv(ctx, session, script, map[string]string{"PATH": pathValue})
-			if !strings.Contains(out, "rc=1") && !strings.Contains(out, "rc=0") {
-				t.Fatalf("PATH=%s %q = stdout%q stderr=%q", pathValue, script, out, errOut)
-			}
-			if strings.Contains(errOut, "denied") {
-				t.Fatalf("PATH=%s %q produced a denial: stderr=%q", pathValue, script, errOut)
-			}
-			if audits := env.eventsNamed(EventHostExecDenied); len(audits) != 0 {
-				t.Fatalf("PATH=%s %q audits = %d, want 0", pathValue, script, len(audits))
-			}
+		env.resetEvents()
+		_, out, errOut, _ := env.runScriptWithEnv(ctx, session, "command test -e /usr/bin/vite; echo rc=$?", map[string]string{"PATH": tc.path})
+		if !strings.Contains(out, "rc=0") || strings.Contains(errOut, "denied") {
+			t.Fatalf("PATH=%s file test = stdout%q stderr=%q", tc.path, out, errOut)
 		}
+		if audits := env.eventsNamed(EventHostExecDenied); len(audits) != 0 {
+			t.Fatalf("PATH=%s file test audits = %d, want 0", tc.path, len(audits))
+		}
+	}
+	// In-script PATH assignments and nested subexec (bash -c / env CMD) install
+	// stubs outside the outer execution env; resolution stays truthful and each
+	// query audits once.
+	for _, script := range []string{
+		"PATH=/usr/bin:/bin command -v vite; echo rc=$?",
+		"PATH=/tmp/xyz:/usr/bin:/bin command -v ls; echo rc=$?",
+		"env PATH=/tmp/xyz:/usr/bin:/bin bash -c 'command -v vite; echo rc=$?'",
+		"PATH=/tmp/xyz:/usr/bin:/bin bash -c 'command -v vite; echo rc=$?'",
+		"env PATH=/tmp/xyz:/usr/bin:/bin bash -c 'command -v ls; echo rc=$?'",
+		"env PATH=/usr/bin:/bin:/tmp/xyz2 bash -c 'command -v vite; echo rc=$?'",
+		"env PATH=/tmp/xyz:/usr/bin:/bin true; command -v /tmp/xyz/vite; echo rc=$?",
+		"cd /; PATH=tmp/xyz command -v vite; echo rc=$?",
+		"cd /; PATH=. command -v vite; echo rc=$?",
+	} {
+		env.resetEvents()
+		_, out, errOut, _ := env.runScriptWithEnv(ctx, session, script, map[string]string{"PATH": "/tmp/xyz:/usr/bin:/bin"})
+		if strings.Contains(out, "/vite") || strings.Contains(out, "/ls") || !strings.Contains(out, "rc=1") {
+			t.Fatalf("%q = stdout%q stderr=%q, want rc=1 and no denied path", script, out, errOut)
+		}
+		if audits := env.eventsNamed(EventHostExecDenied); len(audits) != 1 {
+			t.Fatalf("%q audits = %d, want 1 (%+v)", script, len(audits), env.eventsNamed(EventHostExecDenied))
+		}
+	}
+	// Cross-run accumulation: stubs installed by an earlier run's env.PATH stay
+	// in the session filesystem; a later run under the default PATH still
+	// refuses them.
+	env.resetEvents()
+	_, out, errOut, _ := env.runScriptWithEnv(ctx, session, "command -v /tmp/xyz/vite; echo rc=$?", map[string]string{"PATH": "/tmp/xyz"})
+	if strings.Contains(out, "/vite") || !strings.Contains(out, "rc=1") {
+		t.Fatalf("run 1 explicit = stdout%q stderr=%q", out, errOut)
+	}
+	env.resetEvents()
+	_, out, errOut, _ = env.runScriptWithEnv(ctx, session, "PATH=/tmp/xyz command -v vite; echo rc=$?", map[string]string{"PATH": "/usr/bin:/bin"})
+	if strings.Contains(out, "/vite") || !strings.Contains(out, "rc=1") {
+		t.Fatalf("run 2 reuse = stdout%q stderr=%q", out, errOut)
+	}
+	if audits := env.eventsNamed(EventHostExecDenied); len(audits) != 1 {
+		t.Fatalf("run 2 reuse audits = %d, want 1", len(audits))
+	}
+	// A real workspace executable named vite is not a gbash stub: resolution
+	// reports it and nothing is refused.
+	env.resetEvents()
+	_, out, errOut, _ = env.runScriptWithEnv(ctx, session, "printf '#!/bin/sh\n' > /workspace/vite; chmod +x /workspace/vite; PATH=/workspace command -v vite; echo rc=$?", nil)
+	if !strings.Contains(out, "/workspace/vite") || !strings.Contains(out, "rc=0") || errOut != "" {
+		t.Fatalf("workspace vite = stdout%q stderr=%q, want the real path and rc=0", out, errOut)
+	}
+	if audits := env.eventsNamed(EventHostExecDenied); len(audits) != 0 {
+		t.Fatalf("workspace vite audits = %d, want 0", len(audits))
 	}
 }
 
@@ -2114,6 +2193,10 @@ func TestResolutionAuditPerTargetToken(t *testing.T) {
 		{"PATH=/usr/bin:/bin:/usr/bin command -v vite; echo rc=$?", 1},
 		{"command -v /usr/bin/vite /bin/vite; echo rc=$?", 2},
 		{"command -v vite vite; echo rc=$?", 2},
+		{"command -v vite vite vite; echo rc=$?", 3},
+		{"command -v vite /tmp/vite; echo rc=$?", 1},
+		{"command -v /tmp/vite vite; echo rc=$?", 1},
+		{"command -v ./vite vite; echo rc=$?", 1},
 		{"command -v vite; command -v vite; echo rc=$?", 2},
 		{"command -v vite; command -v git; echo rc=$?", 2},
 	} {

@@ -602,3 +602,43 @@ func TestHostExecBackgroundNohupUsesSamePolicy(t *testing.T) {
 		t.Fatalf("nohup denial audit missing job attribution: %s", logs)
 	}
 }
+
+// TestHostExecResolutionRootAndNestedPATH is the end-to-end delta-6 assembly
+// check: a tenant-scope deny keeps resolution truthful for gbash's session-init
+// stub dirs (/usr/bin:/bin), root-normalized env.PATH spellings (PATH=/), and
+// nested subexec env.PATH layouts (`env PATH=... bash -c`), with typed denial
+// audits and no denied path printed.
+func TestHostExecResolutionRootAndNestedPATH(t *testing.T) {
+	f := newHostExecAssembly(t, "")
+	ctx := context.Background()
+	if _, _, err := f.store.UpsertPermissionPolicy(ctx, store.PermissionPolicyRecord{
+		TenantID: f.tenant, SubjectKind: "tenant", SubjectID: f.tenant.String(), Kind: store.PermissionPolicyKindShellHostExec,
+		Policy:    execpolicy.Policy{Default: execpolicy.ModeAllow, Rules: []execpolicy.Rule{{Mode: execpolicy.ModeDeny, Name: "vite"}}},
+		CreatedBy: f.account, UpdatedBy: f.account,
+	}); err != nil {
+		t.Fatalf("upsert policy: %v", err)
+	}
+	for _, tc := range []struct {
+		name, envPath, script string
+	}{
+		{"root PATH", "/", "command -v vite; echo rc=$?"},
+		{"default dirs under custom PATH", "/tmp/xyz", "command -v /usr/bin/vite; echo rc=$?"},
+		{"default dirs command -p", "/tmp/xyz", "command -p -v vite; echo rc=$?"},
+		{"nested env PATH bash -c", "/usr/bin:/bin", "env PATH=/tmp/xyz:/usr/bin:/bin bash -c 'command -v vite; echo rc=$?'"},
+	} {
+		f.logs.lines = nil
+		result, err := f.manager.Run(f.sessionCtx("call-res-"+strings.ReplaceAll(tc.name, " ", "-")), f.tenant, f.session, jobqueue.RunRequest{
+			Command: tc.script, Env: map[string]string{"PATH": tc.envPath},
+		})
+		if err != nil {
+			t.Fatalf("%s: run: %v", tc.name, err)
+		}
+		stdout := result.Stdout.Head + result.Stdout.Tail
+		if strings.Contains(stdout, "/vite") || !strings.Contains(stdout, "rc=1") {
+			t.Fatalf("%s = stdout%q stderr=%q, want rc=1 and no denied path", tc.name, stdout, result.Stderr.Head)
+		}
+		if !strings.Contains(f.logs.String(), "event=session.host_exec_denied") {
+			t.Fatalf("%s emitted no session.host_exec_denied audit: %s", tc.name, f.logs.String())
+		}
+	}
+}

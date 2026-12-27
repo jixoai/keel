@@ -228,19 +228,27 @@ session build. Rules for names already in the view still update for execution
 live. A denied virtual/builtin name (`ls`, `jobs`) keeps shell-name truth in
 `command -v`/`type` (`ls` resolves nonzero as a command, `jobs` as a builtin),
 while execution and `which` refuse it. Resolution truthfulness is enforced on
-the PATH stub stat inside the resolution builtin's own call frames; each denied
-target audits once per query (a multi-target query audits each denied target
-once). `hash <denied-name>` is an accepted limitation: it records the denied host
-name as present and a bare `hash` lists the sandbox stub path
-(`/usr/bin/<name>` or another execution-PATH stub directory) — the sandbox path
+the command stub stat inside the resolution builtin's own call frames, by
+recognizing the gbash virtual command stub file itself (its stub signature read
+from the live session filesystem) rather than matching a static list of PATH
+directories: gbash installs command stubs at session init for its base PATH
+(`/usr/bin:/bin` by default, always present), again for each `Exec`'s PATH
+(including nested `bash -c`/`env CMD` subexec and relative, root-normalized or
+accumulated spellings), so every layout gbash performs is covered. A real
+workspace file named like a denied command is not a stub and stays visible; a
+non-stub path such as `/tmp/<name>` is not refused. Each denied target audits
+once per query (a multi-target query audits each denied target once; a bare
+token looked up through repeated PATH directories is one audit, two tokens with
+the same basename audit separately, and a slash-path token is one concrete stub
+path). `hash <denied-name>` is an accepted limitation: it records the denied
+host name as present and a bare `hash` lists the sandbox stub path
+(`/usr/bin/<name>` or another stub directory gbash laid out) — the sandbox path
 only, never a host path — while executing that name and `command -v` remain
-refused (`hash` is not a resolution-form builtin in the stub check).
-Resolution truthfulness covers every execution-PATH directory (`env.PATH`
-entries, default `/usr/bin:/bin`): gbash installs a command stub for every
-registered command there, so a denied name is refused in all of them; a
-non-stub path such as `/tmp/<name>` is not a resolution lookup. Audit: one
-event per denied target token per query (a repeated execution-PATH directory
-does not add an audit; two tokens with the same basename audit separately).
+refused (`hash` is not a resolution-form builtin in the stub check). PATH
+entries are interpreted in the sandbox's POSIX namespace (`:`-separated,
+normalized against `/`), which matches gbash's shell lookup on POSIX; on the
+unsupported Windows platform host execution is typed-unsupported and the path
+check follows gbash's own lookup.
 
 For `create_bot`, `cmd/keel/owner_tool.go:342-375` creates a fresh independent
 Bot account, Profile and Bot; there is no account-level creator chain to
