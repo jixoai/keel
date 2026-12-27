@@ -1508,3 +1508,63 @@ in this change. Historical entries (B0/planning snapshots on `sg-v1.8.1`/
   OpenSpec current-pin text; compatibility inventory `design.md` §9.9.16. No
   component migrated; no new evidence dir. Not merged; independent review
   follows.
+
+- [x] X.27 `sg-v2.9.13` SearchField accessible-name fallback dependency bump
+  (separate PR `chore/sg-v2.9.13-bump`, 2026-12-28, on merged main
+  `8f4425d49`): pinned the released tag `sg-v2.9.13` (annotated tag object
+  `e5c99ee10a55d8d2b36410371c2941534cbc27fd`, `git cat-file -t` = tag; tagger
+  `Gaubee <GaubeeBangeel@Gmail.com> 1798413511 +0800` = 2026-12-27T23:18:31Z;
+  tag message `Solid Glass sg-v2.9.13: SearchField accessible-name fallback
+  for empty label/placeholder (PR #174)` -> commit
+  `9de0132ca0fc5221f29ffa6a5adb12e825d94c00`; GitHub release `sg-v2.9.13 —
+  SearchField accessible-name fallback for empty label/placeholder` published
+  2026-12-27T23:20:00Z with 3 assets: `nsh-solid-glass-macos-arm64.zip`
+  20737952 sha256
+  `3d4b84e9d715a428b4b5bbed2db42032cf44de071587f437cefaf0423a056cfd`,
+  `nsh-solid-glass-web.zip` 20092514 sha256
+  `895fcdf853aa47dff4ab6f321bd5f3570b1b1414416463581de578eae7a62d88`,
+  `SHA256SUMS.txt` 188 sha256
+  `3c1fe94cad3e3637fba4241c9d922b9a4003a25d50d0a821a2cd335cc2d79d11`) from
+  `sg-v2.9.12` (`b3fcc6c1…`), landing 1 upstream tag. Upstream delta 5 commits
+  (`9de0132` release pins; `26c5135` review P3 wording — `fieldLabel()` trim
+  wording, archive task ticks; `483d812` archive
+  `fix-sg-search-label-fallback` after PR #174; `ef7b72c` `SearchField`
+  accessible-name fallback; `ed17cb3` fix current-release `SG_VERSION`
+  sentences in `AGENTS.md` to `sg-v2.9.12`) / 23 files +138/−56.
+  **SearchField accessible-name fallback patch (only production change:
+  `src/sg/kit/consumer.tsx` +6/−2 adds `fieldLabel()` = `props.accessibilityLabel?.trim()
+  || props.placeholder?.trim() || "Search"` and passes
+  `accessibilityLabel={fieldLabel()}`; empty or whitespace-only label or
+  placeholder now counts as absent and falls through to `"Search"`, non-empty
+  values trimmed at their ends; no new prop, no public API/theme/motion/runtime
+  change):** `src/sg/version.ts` `SG_VERSION` `"2.9.12"` → `"2.9.13"`;
+  `src/sg/index.ts` diff empty (no new export); delta 5 commits / 23 files
+  +138/−56; archived upstream OpenSpec
+  `2026-12-28-fix-sg-search-label-fallback`; contract gate rule (v) probe
+  tightened to require `fieldLabel()` + the trim chain (`const fieldLabel =
+  () => ...` and `accessibilityLabel={fieldLabel()}`) and self-test negative
+  extended with an `??` chain (rule (v) stays 12 probes + 12 self-test cases
+  → **640** self-checks); new SearchField fixture cases
+  `search-empty-placeholder` (`placeholder=""`) / `search-blank-placeholder`
+  (`placeholder="   "`) in `src/sg/kit/search-field.fixture.tsx` +2/0 and live
+  assertions in `src/sg/kit/search-field.test.tsx` +5/0 (suite stays 715 tests
+  / 77 files · 139 Preview entries / 279 components / 38 modules · state
+  matrix 60/98/158 · ai-parity 114 unchanged · contrast gate 85 unchanged ·
+  theme/ and `scripts/lint-solid-glass.mjs` diffs empty; sg's dev tree still
+  requires nsh 0.11.1+). Keel has no new call site, no product call-site
+  migration, no style override, no product source change — `SearchField` is
+  exported but unused in Keel product code (`grep -rn "SearchField" web/src`
+  → only `solid-glass.smoke.test.tsx` comments/`typeof` assertion; product
+  hits 0), so the accessible-name fallback changes nothing at existing Keel
+  call sites; the `sg-v2.9.12` ramp rework at existing shell call sites
+  remains as recorded in §9.9.16. **Keel's own nsh pin is untouched**
+  (`web/nsh.json`/`web/kit/nsh.json` require `nsh-extra ^0.11.0`; both
+  `nsh.lock` files resolve `0.11.0`; CI/release setup-nsh `v0.11.0`). Theme
+  sha unchanged (`e288bd5b…` at Keel); both `nsh.lock` files,
+  `web/nsh.json`/`web/kit/nsh.json`, app version and `docs/releases/*`
+  untouched. Version refs -> `sg-v2.9.13`: NOTICE, PRODUCT-DESIGN, README,
+  smoke `SG_VERSION=2.9.13` + `sgVersion=2.9.13` + fallback note + kept
+  `SearchField`/`sheetWindowInset`/ramp assertions, `scripts/kit-disposition.mjs`
+  pin wording, kit comment current-pin wording, OpenSpec current-pin text;
+  compatibility inventory `design.md` §9.9.17. No component migrated; no new
+  evidence dir. Not merged; independent review follows.

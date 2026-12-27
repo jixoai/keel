@@ -14,11 +14,15 @@ upstream script is `third_party/nsh-solid-glass/scripts/lint-solid-glass.mjs`
 `git diff sg-v2.4.2 sg-v2.9.1 -- scripts/lint-solid-glass.mjs` and
 `git diff sg-v2.9.1 sg-v2.9.3 -- scripts/lint-solid-glass.mjs` and
 `git diff sg-v2.9.3 sg-v2.9.5 -- scripts/lint-solid-glass.mjs` are all
-empty). The current pin `sg-v2.9.12` (`b3fcc6c1…`, annotated tag `093b77a6…`,
-1 tag on `sg-v2.9.11`: SearchField + progressive-blur ramps — band masks,
-scroll-driven reveal, opaque bases, patch) keeps the same lint script
-(verified `git diff sg-v2.9.11 sg-v2.9.12 -- scripts/lint-solid-glass.mjs`
-empty); the script was also identical at `sg-v2.9.11` (`62da1213…`, annotated
+empty). The current pin `sg-v2.9.13` (`9de0132c…`, annotated tag `e5c99ee1…`,
+1 tag on `sg-v2.9.12`: SearchField accessible-name fallback for empty
+label/placeholder (PR #174) — `fieldLabel()` trim chain, patch) keeps the same
+lint script (verified `git diff sg-v2.9.12 sg-v2.9.13 --
+scripts/lint-solid-glass.mjs` empty); the script was also identical at
+`sg-v2.9.12` (`b3fcc6c1…`, annotated tag `093b77a6…`, 1 tag on `sg-v2.9.11`:
+SearchField + progressive-blur ramps — band masks, scroll-driven reveal,
+opaque bases, patch; verified `git diff sg-v2.9.11 sg-v2.9.12 --
+scripts/lint-solid-glass.mjs` empty) and at `sg-v2.9.11` (`62da1213…`, annotated
 tag `8a8f6d24…`, 1 tag on `sg-v2.9.10`: nsh 0.11.1 runtime pin bump in the sg
 tree — docs/CI/chips-only patch; verified `git diff sg-v2.9.10 sg-v2.9.11 --
 scripts/lint-solid-glass.mjs` empty) and at `sg-v2.9.10` (`f4893915…`, annotated
@@ -41,7 +45,7 @@ re-exports flagged; ignore comment still opts out the file; manual-review
 boundary documented; self-tests 7 → 28 checks; no new barrel export, no
 `src/sg` source change beyond `src/sg/version.ts`; docs-only otherwise; no
 public API prop; theme sha unchanged; runtime nsh 0.11.0). Prior pins:
-`sg-v2.9.11` (`62da1213…`, 1 tag on `sg-v2.9.10`), `sg-v2.9.10` (`f4893915…`, 1 tag on `sg-v2.9.9`), `sg-v2.9.9` (`b12d4e02…`, 1 tag on `sg-v2.9.8`), `sg-v2.9.8` (`05583e6f…`, 1 tag on `sg-v2.9.7`: lazy page/specimen loading,
+`sg-v2.9.12` (`b3fcc6c1…`, 1 tag on `sg-v2.9.11`), `sg-v2.9.11` (`62da1213…`, 1 tag on `sg-v2.9.10`), `sg-v2.9.10` (`f4893915…`, 1 tag on `sg-v2.9.9`), `sg-v2.9.9` (`b12d4e02…`, 1 tag on `sg-v2.9.8`), `sg-v2.9.8` (`05583e6f…`, 1 tag on `sg-v2.9.7`: lazy page/specimen loading,
 preload-on-intent and Solid Glass boot spinner — additive minor),
 `sg-v2.9.7` (`94b693a3…`, 1 tag on `sg-v2.9.6`: public `PreviewPanel`),
 `sg-v2.9.5` (`0fcff310…`, 2 tags on `sg-v2.9.3`: `sg-v2.9.4` Segmented radio
@@ -53,7 +57,7 @@ counts were `clean — 81 consumer files` under `web/src/ui/kit` and `clean —
 433 consumer files` under `web`; the `sg-v2.1.1` bump worktree already
 reported `434` under `web` (the extra file is
 `web/src/screens/command-palette-states.harness.tsx`, added in B4 `889b6321`,
-not an sg change), and on the current `sg-v2.9.12` bump tree the hardened
+not an sg change), and on the current `sg-v2.9.13` bump tree the hardened
 script reports `clean — 78 consumer files` (kit) and `clean — 444 consumer
 files` (web; 443 predates a consumer file added on main), with `--self-test`
 at **28 checks passed**.

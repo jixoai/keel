@@ -4,39 +4,63 @@ Refs: #528, #485, #519. Planning only; no product code, no sg pin change, no
 issue edit, no upstream issue/PR.
 
 > **Current status (2026-12-28; B0/B1/B2/B3/B4 landed, and the separate
-> `chore/sg-v2.9.12-bump` PR now pins `sg-v2.9.12`):** the pinned
-> `third_party/nsh-solid-glass` is **`sg-v2.9.12`** (`093b77a6…` →
-> `b3fcc6c1…`, 1 upstream tag after `sg-v2.9.11`, theme sha unchanged:
-> `sg-v2.9.12` — SearchField + progressive-blur ramps (band masks,
-> scroll-driven reveal, opaque bases), patch — new public consumer `SearchField`
-> (`src/sg/kit/consumer.tsx`; barrel `SearchField` + `SearchFieldProps` +
-> `SearchFieldLabels`: glass search field on kit `Input` with leading search
-> mark, `role="search"`/`textbox`, clear `IconButton` + Escape clear with focus
-> restore, `Spinner` + busy while loading, `onSubmit`, sm/md) and the
-> progressive-blur rework — `buildRows` MagicUI four-stop band masks, optional
-> `ProgressiveBlur` `reveal`/`dir` scroll-driven translate reveal (opacity
-> stays 1), new pure exports `rampMounted`/`rampProgress`/`rampBaseStyle`
-> (opaque underlay only on token-fill + in-app blur paths; skipped on
-> floating/Mica/native/blur-less fallback), host adaptation in
-> `shell-core.tsx`/`layout.tsx`/`native-shell.tsx`/`unified-shell.tsx`/
-> `preview/panel.tsx` — fixes the Owner-reported dark-mode ramp white haze;
-> `SG_VERSION` `"2.9.11"` → `"2.9.12"`; delta 11 commits / 68 files
-> +2197/−284; archived upstream OpenSpec `feat-sg-search-field` +
-> `fix-sg-progressive-blur-ramps`; catalog 139 Preview entries / 279 components
-> / 38 modules; 715 tests / 77 files; state matrix 60/98/158; contract gate 640
-> self-checks (rule (v) SearchField 598; rule (w) ramps 640); ai-parity 114
-> unchanged; contrast gate 85 unchanged; theme/ and
-> `scripts/lint-solid-glass.mjs` diffs empty; Keel has no new call site and no
-> product source change (existing `NativeShell`/`AppShell`/`UnifiedShell`/
-> `ProgressiveBlur` call sites receive the reworked ramp from pinned shell
-> source) and Keel's own nsh pin is untouched (`nsh-extra ^0.11.0` in
-> `web/nsh.json`/`web/kit/nsh.json`, both `nsh.lock` files resolve `0.11.0`,
-> CI/release setup-nsh `v0.11.0`); §9.9.16). No component
+> `chore/sg-v2.9.13-bump` PR now pins `sg-v2.9.13`):** the pinned
+> `third_party/nsh-solid-glass` is **`sg-v2.9.13`** (`e5c99ee1…` →
+> `9de0132c…`, 1 upstream tag after `sg-v2.9.12`, theme sha unchanged:
+> `sg-v2.9.13` — SearchField accessible-name fallback for empty
+> label/placeholder (PR #174), patch — `src/sg/kit/consumer.tsx` (+6/−2)
+> computes `SearchField`'s accessible name with a new `fieldLabel()` helper
+> (`props.accessibilityLabel?.trim() || props.placeholder?.trim() ||
+> "Search"`), so an empty-string or whitespace-only `accessibilityLabel` /
+> `placeholder` counts as absent and falls through to `"Search"` instead of
+> producing an empty accessible name; no new prop, no public API/theme/motion/
+> runtime change; `SG_VERSION` `"2.9.12"` → `"2.9.13"`; `src/sg/index.ts`
+> diff empty (no new export); delta 5 commits / 23 files +138/−56; archived
+> upstream OpenSpec `2026-12-28-fix-sg-search-label-fallback`; contract gate
+> rule (v) probe tightened to require `fieldLabel()` + the trim chain and
+> self-test negative extended with an `??` chain (640 self-checks); new
+> SearchField fixture cases `search-empty-placeholder` / `search-blank-placeholder`
+> and live assertions in `src/sg/kit/search-field.test.tsx` (+5/0; suite stays
+> 715 tests / 77 files); catalog 139 Preview entries / 279 components / 38
+> modules; state matrix 60/98/158; ai-parity 114 unchanged; contrast gate 85
+> unchanged; theme/ and `scripts/lint-solid-glass.mjs` diffs empty; Keel has no
+> new call site and no product source change (`SearchField` is exported but
+> unused in Keel product code, so the accessible-name fallback changes nothing
+> at existing call sites) and Keel's own nsh pin is untouched (`nsh-extra
+> ^0.11.0` in `web/nsh.json`/`web/kit/nsh.json`, both `nsh.lock` files resolve
+> `0.11.0`, CI/release setup-nsh `v0.11.0`); §9.9.17). No component
 > migrated in the bump and no product
 > call-site change; disposition partition unchanged
 > (consumed=46/migrating=1/retained=0/waiting=0) — the 5 retained modules were
 > migrated in the separate `keel-sg-retained-migration` PR (#611). The prior
-> current state was the separate `chore/sg-v2.9.11-bump` PR pinning
+> current state was the separate `chore/sg-v2.9.12-bump` PR pinning
+> **`sg-v2.9.12`** (`093b77a6…` → `b3fcc6c1…`, 1 upstream tag after
+> `sg-v2.9.11`, theme sha unchanged: `sg-v2.9.12` — SearchField +
+> progressive-blur ramps (band masks, scroll-driven reveal, opaque bases),
+> patch — new public consumer `SearchField` (`src/sg/kit/consumer.tsx`; barrel
+> `SearchField` + `SearchFieldProps` + `SearchFieldLabels`: glass search field
+> on kit `Input` with leading search mark, `role="search"`/`textbox`, clear
+> `IconButton` + Escape clear with focus restore, `Spinner` + busy while
+> loading, `onSubmit`, sm/md) and the progressive-blur rework — `buildRows`
+> MagicUI four-stop band masks, optional `ProgressiveBlur` `reveal`/`dir`
+> scroll-driven translate reveal (opacity stays 1), new pure exports
+> `rampMounted`/`rampProgress`/`rampBaseStyle` (opaque underlay only on
+> token-fill + in-app blur paths; skipped on floating/Mica/native/blur-less
+> fallback), host adaptation in `shell-core.tsx`/`layout.tsx`/
+> `native-shell.tsx`/`unified-shell.tsx`/`preview/panel.tsx` — fixes the
+> Owner-reported dark-mode ramp white haze; `SG_VERSION` `"2.9.11"` →
+> `"2.9.12"`; delta 11 commits / 68 files +2197/−284; archived upstream
+> OpenSpec `feat-sg-search-field` + `fix-sg-progressive-blur-ramps`; catalog
+> 139 Preview entries / 279 components / 38 modules; 715 tests / 77 files;
+> state matrix 60/98/158; contract gate 640 self-checks (rule (v) SearchField
+> 598; rule (w) ramps 640); ai-parity 114 unchanged; contrast gate 85
+> unchanged; theme/ and `scripts/lint-solid-glass.mjs` diffs empty; Keel has
+> no new call site and no product source change (existing `NativeShell`/
+> `AppShell`/`UnifiedShell`/`ProgressiveBlur` call sites receive the reworked
+> ramp from pinned shell source) and Keel's own nsh pin is untouched
+> (`nsh-extra ^0.11.0` in `web/nsh.json`/`web/kit/nsh.json`, both `nsh.lock`
+> files resolve `0.11.0`, CI/release setup-nsh `v0.11.0`); §9.9.16). The
+> prior current state was the separate `chore/sg-v2.9.11-bump` PR pinning
 > **`sg-v2.9.11`** (`8a8f6d24…` → `62da1213…`, 1 upstream tag after
 > `sg-v2.9.10`, theme sha unchanged: `sg-v2.9.11` — nsh 0.11.1 runtime pin
 > bump (docs/CI/chips-only), patch — no production code, no public API, no

@@ -53,12 +53,30 @@ TitleBar (nsh/base, Rust component host)
   六张面板截图）。
 - 不改 `third_party/nsh-solid-glass` / `web/nsh.json` / `web/nsh.lock` / 产品代码。
 
-## 上游修复与当前 pin（2026-12-23 更新；2026-12-24 current pin sg-v2.4.2；2026-12-25 current pin sg-v2.9.1；2026-12-26 current pin sg-v2.9.3；2026-12-26 later current pin sg-v2.9.5；2026-12-26 later current pin sg-v2.9.6；2026-12-26 later current pin sg-v2.9.7；2026-12-26 later current pin sg-v2.9.8；2026-12-26 later current pin sg-v2.9.9；2026-12-26 latest current pin sg-v2.9.10；2026-12-26 later current pin sg-v2.9.11；2026-12-27 current pin sg-v2.9.12）
+## 上游修复与当前 pin（2026-12-23 更新；2026-12-24 current pin sg-v2.4.2；2026-12-25 current pin sg-v2.9.1；2026-12-26 current pin sg-v2.9.3；2026-12-26 later current pin sg-v2.9.5；2026-12-26 later current pin sg-v2.9.6；2026-12-26 later current pin sg-v2.9.7；2026-12-26 later current pin sg-v2.9.8；2026-12-26 later current pin sg-v2.9.9；2026-12-26 latest current pin sg-v2.9.10；2026-12-26 later current pin sg-v2.9.11；2026-12-27 current pin sg-v2.9.12；2026-12-28 current pin sg-v2.9.13）
 
 - 上游修复已随 **`sg-v2.3.0`**（annotated tag `053c2298…` → commit `eaa9a674…`，
   2026-12-23T13:29:33Z 发布；issue #141 / PR #144：三个 shell 与 kit `TitleBar` 在
   mount 时一次性快照原生标题栏高度 `barHeightInitial`）与运行时 **nsh 0.11.0**
-  （`02c8f4f`）交付；当前 pin 为 **`sg-v2.9.12`**（`b3fcc6c1…`，1 个 tag 在
+  （`02c8f4f`）交付；当前 pin 为 **`sg-v2.9.13`**（`9de0132c…`，1 个 tag 在
+  `sg-v2.9.12` 之后：`sg-v2.9.13` — SearchField accessible-name fallback for
+  empty label/placeholder（PR #174），patch — `src/sg/kit/consumer.tsx`
+  （+6/−2）用新的 `fieldLabel()` helper（`props.accessibilityLabel?.trim() ||
+  props.placeholder?.trim() || "Search"`）计算 `SearchField` 的 accessible
+  name：空串或纯空白的 `accessibilityLabel`/`placeholder` 视为缺失并回退到
+  `"Search"`，不再产生空 accessible name；无新 prop、无公共 API/theme/motion/
+  runtime 变化；`SG_VERSION` `"2.9.12"` → `"2.9.13"`；`src/sg/index.ts` diff
+  为空（无新导出）；delta 5 commits / 23 files +138/−56；上游归档 OpenSpec
+  `2026-12-28-fix-sg-search-label-fallback`；contract gate rule (v) probe
+  收紧为要求 `fieldLabel()` + trim 链并加 `??` 链负例（640 self-checks）；新增
+  SearchField fixture `search-empty-placeholder` / `search-blank-placeholder`
+  与 `src/sg/kit/search-field.test.tsx` +5/0（套件仍 715 tests / 77 files ·
+  139 Preview entries / 279 components / 38 modules · state matrix
+  60/98/158 · ai-parity 114 · contrast gate 85 · theme/ 与
+  `scripts/lint-solid-glass.mjs` diff 为空；sg 树仍要求 nsh 0.11.1+，Keel
+  自身 nsh pin 不变；`SearchField` 在 Keel 产品代码中无调用点，故
+  Keel 无 product 源码/测试变化），其前为
+  **`sg-v2.9.12`**（`b3fcc6c1…`，1 个 tag 在
   `sg-v2.9.11` 之后：`sg-v2.9.12` — SearchField + progressive-blur ramps
   （band masks / scroll-driven reveal / opaque bases），patch — 新增公共
   consumer 组件 `SearchField`（`src/sg/kit/consumer.tsx`，barrel 导出
@@ -168,7 +186,7 @@ TitleBar (nsh/base, Rust component host)
 ## 风险 / 未覆盖
 
 - 旧 pin（`sg-v2.2.0` + nsh 0.10.1）下该测试是**红的**（真实反映 #603）；这不是
-  回归，是上游当时未修复的事实。当前 pin（`sg-v2.9.12` + Keel runtime nsh 0.11.0；自
+  回归，是上游当时未修复的事实。当前 pin（`sg-v2.9.13` + Keel runtime nsh 0.11.0；自
   `sg-v2.3.0` 起转绿）下已转绿。
   CI 不跑 `--target macos`（#199），因此不会把 main 变红。
 - 快照 workaround 的语义：全屏切入/切出时系统标题栏 area 变化不再跟随；上游

@@ -6,29 +6,38 @@ single recipe; nothing below is hand-written per batch.
 
 ## 1. Baseline facts (record before any capture)
 
-- **Pinned sg:** `sg-v2.9.12` (`b3fcc6c1316fd9df9d16ee8d0e1b8d80561cda01`,
-  annotated tag `093b77a6…`, published 2026-12-27T19:36:04Z; 1 upstream tag
-  after `sg-v2.9.11`: `sg-v2.9.12` — SearchField + progressive-blur ramps
-  (band masks, scroll-driven reveal, opaque bases), patch — new public consumer
-  `SearchField` (`src/sg/kit/consumer.tsx`; barrel `SearchField` +
-  `SearchFieldProps` + `SearchFieldLabels`; glass search field on kit `Input`
-  with clear/Escape/submit/loading) and the progressive-blur rework (`buildRows`
-  MagicUI four-stop band masks; `ProgressiveBlur` optional `reveal`/`dir`
-  scroll-driven translate reveal with root opacity 1; new pure exports
-  `rampMounted`/`rampProgress`/`rampBaseStyle`; host adaptation in
-  `shell-core.tsx`/`layout.tsx`/`native-shell.tsx`/`unified-shell.tsx`/
-  `preview/panel.tsx`; opaque underlay only on token-fill + in-app blur paths;
-  fixes the Owner-reported dark-mode ramp white haze); `SG_VERSION`
-  `"2.9.11"` → `"2.9.12"`; delta 11 commits / 68 files +2197/−284; archived
-  upstream OpenSpec `feat-sg-search-field` + `fix-sg-progressive-blur-ramps`;
-  catalog 139 Preview entries / 279 components / 38 modules; 715 tests / 77
-  files; state matrix 60/98/158; contract gate 640 (rule (v) SearchField 598;
-  rule (w) ramps 640); ai-parity 114 unchanged; contrast gate 85 unchanged;
-  theme/ and `scripts/lint-solid-glass.mjs` diffs empty; Keel has no new
-  call site and Keel's own nsh pin is untouched; existing shell ramp call
-  sites receive the reworked ramp from pinned source),
+- **Pinned sg:** `sg-v2.9.13` (`9de0132ca0fc5221f29ffa6a5adb12e825d94c00`,
+  annotated tag `e5c99ee1…`, published 2026-12-27T23:20:00Z; 1 upstream tag
+  after `sg-v2.9.12`: `sg-v2.9.13` — SearchField accessible-name fallback for
+  empty label/placeholder (PR #174), patch — `src/sg/kit/consumer.tsx` (+6/−2)
+  computes `SearchField`'s accessible name with a new `fieldLabel()` helper
+  (`props.accessibilityLabel?.trim() || props.placeholder?.trim() ||
+  "Search"`), so an empty-string or whitespace-only `accessibilityLabel` /
+  `placeholder` counts as absent and falls through to `"Search"` instead of
+  producing an empty accessible name; no new prop, no public API/theme/motion/
+  runtime change; `SG_VERSION` `"2.9.12"` → `"2.9.13"`; `src/sg/index.ts` diff
+  empty (no new export); delta 5 commits / 23 files +138/−56; archived
+  upstream OpenSpec `2026-12-28-fix-sg-search-label-fallback`; contract gate
+  rule (v) probe tightened to require `fieldLabel()` + the trim chain and
+  self-test negative extended with an `??` chain (rule (v) stays 12 probes +
+  12 self-test cases → 640 self-checks); new SearchField fixture cases
+  `search-empty-placeholder` / `search-blank-placeholder` and live assertions
+  in `src/sg/kit/search-field.test.tsx` (+5/0; suite stays 715 tests / 77
+  files · 139 Preview entries / 279 components / 38 modules · state matrix
+  60/98/158 · ai-parity 114 unchanged · contrast gate 85 unchanged · theme/
+  and `scripts/lint-solid-glass.mjs` diffs empty; sg's dev tree still requires
+  nsh 0.11.1+ (Keel's own nsh pin untouched)); Keel has no new call site —
+  `SearchField` is exported but unused in Keel product code, so the
+  accessible-name fallback changes nothing at existing call sites),
   latest released upstream at verification (see
-  `s3-b0-retained-upstream-register.md`). Prior pins: `sg-v2.9.11`
+  `s3-b0-retained-upstream-register.md`). Prior pins: `sg-v2.9.12`
+  (`b3fcc6c1…`, annotated tag `093b77a6…`, 1 upstream tag after `sg-v2.9.11`:
+  SearchField + progressive-blur ramps (band masks, scroll-driven reveal,
+  opaque bases) patch — new public consumer `SearchField` + progressive-blur
+  rework, 715 tests / 77 files, 139 Preview entries / 279 components / 38
+  modules, state matrix 60/98/158, contract gate 640 (rule (v) SearchField
+  598; rule (w) ramps 640); real visual change at existing shell call sites),
+  `sg-v2.9.11`
   (`62da1213…`, annotated tag `8a8f6d24…`, 1 upstream tag after `sg-v2.9.10`:
   nsh 0.11.1 runtime pin bump — docs/CI/chips-only patch; 701 tests / 76 files;
   contract gate 586; ai-parity 114), `sg-v2.9.10`
@@ -132,6 +141,11 @@ single recipe; nothing below is hand-written per batch.
   reveal / underlay render through `NativeShell`/`AppShell`/`UnifiedShell`;
   theme unchanged, no component migrated); visual acceptance on native
   macOS/Windows and Keel screenshots is recorded as a follow-up in §9.9.16.
+  The `sg-v2.9.13` SearchField accessible-name fallback patch bump (1 tag,
+  `fieldLabel()` fallback on an empty/whitespace label or placeholder, from
+  `sg-v2.9.12`) has no new migration evidence dir and **no Keel product visual
+  change** (`SearchField` is unused in Keel product code; theme unchanged, no
+  component migrated); the §9.9.16 ramp-rework follow-up is unchanged.
 - **Shell baseline sequence (already executed):** S2-A merged `f41775ca` →
   `chore/sg-v1.8.1` bump `82616bbc` (includes v1.7.2 left-nav scroll,
   brand/search overlay header, sidebarBlur top ramp) → post-bump NativeShell

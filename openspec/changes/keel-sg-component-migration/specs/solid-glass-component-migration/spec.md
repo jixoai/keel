@@ -8,7 +8,7 @@ keep the retained interfaces explicit (**5 retained** historically; the
 `sg-v1.10.1` bump dropped `nav-stack`; B0's `sg-v1.8.1` snapshot had 6;
 `sg-v2.1.0`/`sg-v2.1.1` added no retained item; **`sg-v2.2.0` shipped all 5
 retained counterparts, issue #135 — migrated in the separate
-`keel-sg-retained-migration` PR #611; on the current `sg-v2.9.12` pin
+`keel-sg-retained-migration` PR #611; on the current `sg-v2.9.13` pin
 disposition is consumed=46/migrating=1/retained=0/waiting=0**; plus
 published/consumable `toolbar`), and record the upstream
 contribution path without changing upstream. Planning rows written against
@@ -151,6 +151,30 @@ unchanged; ai-parity 114 unchanged; contrast gate 85 unchanged; theme/ and
 `scripts/lint-solid-glass.mjs` diffs empty; Keel has no call-site change and
 Keel's own nsh pin is untouched; theme sha unchanged, lint script unchanged;
 no migration content change; disposition consumed=46/migrating=1/retained=0/waiting=0.
+The `sg-v2.9.13` SearchField accessible-name fallback patch bump
+(2026-12-28, `design.md` §9.9.17) lands `sg-v2.9.13`: SearchField
+accessible-name fallback for empty label/placeholder (PR #174) — patch:
+`src/sg/kit/consumer.tsx` (+6/−2) computes `SearchField`'s accessible name
+with a new `fieldLabel()` helper (`props.accessibilityLabel?.trim() ||
+props.placeholder?.trim() || "Search"`), so an empty-string or whitespace-only
+`accessibilityLabel`/`placeholder` counts as absent and falls through to
+`"Search"` instead of producing an empty accessible name; no new prop, no
+public API/theme/motion/runtime change; `SG_VERSION` `"2.9.12"` →
+`"2.9.13"`; `src/sg/index.ts` diff empty (no new export); delta 5 commits /
+23 files +138/−56; archived upstream OpenSpec
+`2026-12-28-fix-sg-search-label-fallback`; contract gate rule (v) probe
+tightened to require `fieldLabel()` + the trim chain and self-test negative
+extended with an `??` chain (rule (v) stays 12 probes + 12 self-test cases →
+640 self-checks); new SearchField fixture cases `search-empty-placeholder` /
+`search-blank-placeholder` and live assertions in
+`src/sg/kit/search-field.test.tsx` (+5/0; suite stays 715 tests / 77 files);
+catalog 139 Preview entries / 279 components / 38 modules; state matrix
+60/98/158; ai-parity 114 unchanged; contrast gate 85 unchanged; theme/ and
+`scripts/lint-solid-glass.mjs` diffs empty; Keel has no new call site and no
+product source change — `SearchField` is exported but unused in Keel product
+code, so the accessible-name fallback changes nothing at existing call sites;
+Keel's own nsh pin untouched; theme sha unchanged, lint script unchanged; no
+migration content change; disposition consumed=46/migrating=1/retained=0/waiting=0.
 The `sg-v2.9.12` SearchField + progressive-blur ramps patch bump (2026-12-28,
 `design.md` §9.9.16) lands `sg-v2.9.12`: SearchField + progressive-blur ramps
 (band masks, scroll-driven reveal, opaque bases) — patch: new public consumer
@@ -186,7 +210,7 @@ Refs #528, #485, #519.
 The change MUST record the 47-component inventory as 8 already consuming sg,
 32 to migrate, 5 retained on the pinned `sg-v2.2.0`, and `toolbar`
 published/consumable. The 5 retained counterparts are available upstream on
-`sg-v2.2.0` (issue #135) and were migrated in PR #611 (current `sg-v2.9.12`
+`sg-v2.2.0` (issue #135) and were migrated in PR #611 (current `sg-v2.9.13`
 disposition: consumed=46/migrating=1/retained=0/waiting=0).
 
 #### Scenario: the 47-module split is verified
