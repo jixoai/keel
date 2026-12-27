@@ -30,7 +30,7 @@ test("TUI: vendored Solid Glass renders through the barrel and loads the stock t
   expect([STOCK_BRAND.dark, `${STOCK_BRAND.dark}ff`].some((hex) => brand === `brand=${hex}`)).toBe(true);
   // Solid Glass's own radii (14 card / 11 control).
   expect(texts.find((text) => text.startsWith("radii="))).toBe("radii=14/11");
-  // `sg-v2.9.11` publishes the three layout entries, the generic kit, the
+  // `sg-v2.9.12` publishes the three layout entries, the generic kit, the
   // Batch 1 families (date/time, color, emoji, data collections, toolbar,
   // drawer/scrollbar) and the Batch 2 families (editors; split/dock/nav/title
   // bar; menu): the barrel must forward them; the smoke checks one
@@ -50,7 +50,7 @@ test("TUI: vendored Solid Glass renders through the barrel and loads the stock t
   expect(texts).toContain("scrollbar=function");
   expect(texts).toContain("accordionTrigger=function");
   expect(texts).toContain("accordionPanel=function");
-  expect(texts).toContain("sgVersion=2.9.11");
+  expect(texts).toContain("sgVersion=2.9.12");
   // sg-v2.1.0 additive surface (HUD primitives, HUD material, frameless
   // Windows caption helpers): absent on sg-v1.11.1, so these fail there.
   // sg-v2.1.0 GlassSwitch accessibilityLabel prop: names a bare/visible row by
@@ -104,20 +104,20 @@ test("TUI: the Solid Glass barrel forwards the upstream public export surface", 
   // Assert one representative per group (not an exhaustive name list) so a
   // dropped public re-export fails without tying the test to every upstream
   // symbol.
-  expect(solidGlass.SG_VERSION).toBe("2.9.11");
+  expect(solidGlass.SG_VERSION).toBe("2.9.12");
   expect(solidGlass.SG_RELEASE).toBe(`sg-v${solidGlass.SG_VERSION}`);
   expect(typeof solidGlass.SG_RELEASES_URL).toBe("string");
   expect(typeof solidGlass.Bubble).toBe("function");
   expect(typeof solidGlass.Aurora).toBe("function");
   // Batch 1 families the S3 batches will consume (sg-v1.8.0, pinned here as
-  // sg-v2.9.11): keep one representative per family so a dropped re-export
+  // sg-v2.9.12): keep one representative per family so a dropped re-export
   // fails without freezing every symbol.
   expect(typeof solidGlass.Toolbar).toBe("function");
   expect(typeof solidGlass.DataTable).toBe("function");
   expect(typeof solidGlass.Drawer).toBe("function");
   expect(typeof solidGlass.Scrollbar).toBe("function");
   expect(typeof solidGlass.Calendar).toBe("function");
-  // Batch 2 families (sg-v1.10.0, included in sg-v2.9.11): editors,
+  // Batch 2 families (sg-v1.10.0, included in sg-v2.9.12): editors,
   // layout/navigation wrappers,
   // Accordion parts and Menu.
   expect(typeof solidGlass.Editor).toBe("function");
@@ -134,7 +134,7 @@ test("TUI: the Solid Glass barrel forwards the upstream public export surface", 
   expect(typeof solidGlass.AccordionItem).toBe("function");
   expect(typeof solidGlass.AccordionTrigger).toBe("function");
   expect(typeof solidGlass.AccordionPanel).toBe("function");
-  // sg-v1.11.0 additive exports from page-transition (barrel), kept in sg-v2.9.11: the outgoing
+  // sg-v1.11.0 additive exports from page-transition (barrel), kept in sg-v2.9.12: the outgoing
   // clone scroll anchor helper and the reduced-motion settle rule. Absent on
   // sg-v1.10.1, so these fail on the previous pin.
   expect(typeof solidGlass.cloneTop).toBe("function");
@@ -326,8 +326,56 @@ test("TUI: the Solid Glass barrel forwards the upstream public export surface", 
   // own nsh pin is untouched (web/nsh.json + web/kit/nsh.json require
   // nsh-extra ^0.11.0; both nsh.lock files resolve 0.11.0; CI/release
   // setup-nsh v0.11.0; local nsh 0.11.0 (02c8f4f) — the requirement is on
-  // sg's own dev tree). The additive surface above is unchanged at the
-  // current pin.
+  // sg's own dev tree). sg-v2.9.12 is a patch on top of sg-v2.9.11 with two
+  // additive/fix changes: (a) `SearchField` — a glass search field on the kit
+  // `Input` with a leading search mark, `role="search"` (opt-out `textbox`),
+  // conditional clear `IconButton` (Escape clears a focused non-empty query
+  // and restores focus), `Spinner` + `accessibilityState.busy` while
+  // `loading`, `onSubmit`, controlled/uncontrolled, sm/md — exported from
+  // `src/sg/kit/consumer.tsx` as `SearchField` plus the `SearchFieldProps` /
+  // `SearchFieldLabels` types through the barrel; (b) the progressive-blur
+  // ramp rework — MagicUI four-stop band masks (`buildRows`, last layer
+  // `transparent (N-1)/N%, black 100%`), scroll-driven translate reveal on
+  // `ProgressiveBlur` via new optional `reveal?: () => number` / `dir?`
+  // (root opacity stays 1 so nested masked backdrops keep sampling), new pure
+  // exports `rampMounted` / `rampProgress` / `rampBaseStyle` (opaque band
+  // underlay on token-fill + in-app blur hosts only; skipped on floating /
+  // Mica / native material / blur-less fallback) and host adaptation in
+  // `shell-core.tsx` (`SidebarBlurBase`), `layout.tsx`, `native-shell.tsx`,
+  // `unified-shell.tsx`, `preview/panel.tsx` — fixes the Owner-reported
+  // dark-mode ramp white haze. `SG_VERSION` "2.9.11" -> "2.9.12"; upstream
+  // delta 11 commits / 68 files +2197/−284; counts 715 tests / 77 files ·
+  // 139 Preview entries / 279 components / 38 modules · state matrix
+  // 60/98/158 · contract gate 640 (rule (v) SearchField 598; rule (w) ramps
+  // 640) · ai-parity 114 · theme/ and `scripts/lint-solid-glass.mjs` diffs
+  // empty; sg's dev tree still requires nsh 0.11.1+ (Keel's own nsh pin
+  // untouched). Keel has no product call-site change for the new exports
+  // (`SearchField` unused in web/src; no direct `ramp*` call site) — the
+  // existing `NativeShell`/`AppShell`/`UnifiedShell`/`ProgressiveBlur`
+  // consumers receive the reworked ramp masks/reveal/underlay from the
+  // pinned shell source itself. The additive surface above is unchanged at
+  // the current pin except the new `SearchField` and ramp helpers asserted
+  // below.
+  // sg-v2.9.12 additive exports on the barrel: `SearchField` (consumer.tsx)
+  // and the progressive-blur reveal/base helpers (progressive-blur.tsx,
+  // re-exported by `export * from "./progressive-blur"` in index.ts). Absent
+  // on sg-v2.9.11, so these fail on the previous pin.
+  expect(typeof solidGlass.SearchField).toBe("function");
+  expect(typeof solidGlass.rampMounted).toBe("function");
+  expect(typeof solidGlass.rampProgress).toBe("function");
+  expect(typeof solidGlass.rampBaseStyle).toBe("function");
+  // Non-vacuous pure checks: the reveal predicate, progress and base recipe.
+  expect(solidGlass.rampMounted({ mode: "auto", offsetY: 0, contentHeight: 1000, viewportHeight: 500 })).toBe(true);
+  expect(solidGlass.rampMounted({ mode: "auto", offsetY: 0, contentHeight: 500, viewportHeight: 500 })).toBe(false);
+  expect(solidGlass.rampProgress({ mode: "auto", offsetY: 0, contentHeight: 1000, viewportHeight: 500, height: 18, dir: "top" })).toBe(0);
+  expect(solidGlass.rampProgress({ mode: "auto", offsetY: 9, contentHeight: 1000, viewportHeight: 500, height: 18, dir: "top" })).toBe(0.5);
+  expect(solidGlass.rampProgress({ mode: "auto", offsetY: 0, contentHeight: 1000, viewportHeight: 500, height: 18, dir: "bottom" })).toBe(1);
+  const rampBase = solidGlass.rampBaseStyle(["#2a2a2a"]);
+  expect(rampBase.backgroundImage).toBe("linear-gradient(#2a2a2a, #2a2a2a)");
+  expect(typeof rampBase.backgroundColor).toBe("string");
+  const bandRows = solidGlass.buildRows({ count: 3, maxBlur: 18, dir: "bottom", mode: "blur" });
+  expect(bandRows.length).toBe(3);
+  expect((bandRows[2].style as { maskImage?: string }).maskImage).toBe("linear-gradient(to bottom, transparent 66.67%, black 100%)");
   // New named export on the barrel: `sheetWindowInset` (window.ts, re-exported
   // by `export * from "./window"` in index.ts). Absent on sg-v2.9.9, so this
   // fails on the previous pin. Behaviour: 0 for non-top-edge (bottom) panels,

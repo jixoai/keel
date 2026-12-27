@@ -8,7 +8,7 @@ keep the retained interfaces explicit (**5 retained** historically; the
 `sg-v1.10.1` bump dropped `nav-stack`; B0's `sg-v1.8.1` snapshot had 6;
 `sg-v2.1.0`/`sg-v2.1.1` added no retained item; **`sg-v2.2.0` shipped all 5
 retained counterparts, issue #135 — migrated in the separate
-`keel-sg-retained-migration` PR #611; on the current `sg-v2.9.11` pin
+`keel-sg-retained-migration` PR #611; on the current `sg-v2.9.12` pin
 disposition is consumed=46/migrating=1/retained=0/waiting=0**; plus
 published/consumable `toolbar`), and record the upstream
 contribution path without changing upstream. Planning rows written against
@@ -151,6 +151,32 @@ unchanged; ai-parity 114 unchanged; contrast gate 85 unchanged; theme/ and
 `scripts/lint-solid-glass.mjs` diffs empty; Keel has no call-site change and
 Keel's own nsh pin is untouched; theme sha unchanged, lint script unchanged;
 no migration content change; disposition consumed=46/migrating=1/retained=0/waiting=0.
+The `sg-v2.9.12` SearchField + progressive-blur ramps patch bump (2026-12-28,
+`design.md` §9.9.16) lands `sg-v2.9.12`: SearchField + progressive-blur ramps
+(band masks, scroll-driven reveal, opaque bases) — patch: new public consumer
+`SearchField` (`src/sg/kit/consumer.tsx`; barrel `SearchField` +
+`SearchFieldProps` + `SearchFieldLabels`: glass search field on kit `Input`
+with leading search mark, `role="search"`/`textbox`, clear `IconButton` +
+Escape clear with focus restore, `Spinner` + busy while loading, `onSubmit`,
+sm/md) and the progressive-blur rework — `buildRows` MagicUI four-stop band
+masks (last layer `transparent (N-1)/N%, black 100%`), `ProgressiveBlur`
+optional `reveal`/`dir` scroll-driven translate reveal (root opacity stays 1),
+new pure exports `rampMounted`/`rampProgress`/`rampBaseStyle` (opaque underlay
+only on token-fill + in-app blur paths; skipped on floating/Mica/native/
+blur-less fallback), host adaptation in `shell-core.tsx`/`layout.tsx`/
+`native-shell.tsx`/`unified-shell.tsx`/`preview/panel.tsx` — fixing the
+Owner-reported dark-mode ramp white haze; `SG_VERSION` `"2.9.11"` →
+`"2.9.12"`; delta 11 commits / 68 files +2197/−284; archived upstream OpenSpec
+`feat-sg-search-field` + `fix-sg-progressive-blur-ramps`; catalog 139 Preview
+entries / 279 components / 38 modules; 715 tests / 77 files; state matrix
+60/98/158; contract gate 640 self-checks (rule (v) SearchField 598; rule (w)
+ramps 640); ai-parity 114 unchanged; contrast gate 85 unchanged; theme/ and
+`scripts/lint-solid-glass.mjs` diffs empty; Keel has no new call site and no
+product source change — existing `NativeShell`/`AppShell`/`UnifiedShell`/
+`ProgressiveBlur` call sites receive the reworked ramp from pinned shell
+source; Keel's own nsh pin untouched; theme sha unchanged, lint script
+unchanged; no migration content change; disposition
+consumed=46/migrating=1/retained=0/waiting=0.
 Refs #528, #485, #519.
 
 ## ADDED Requirements
@@ -160,7 +186,7 @@ Refs #528, #485, #519.
 The change MUST record the 47-component inventory as 8 already consuming sg,
 32 to migrate, 5 retained on the pinned `sg-v2.2.0`, and `toolbar`
 published/consumable. The 5 retained counterparts are available upstream on
-`sg-v2.2.0` (issue #135) and were migrated in PR #611 (current `sg-v2.9.11`
+`sg-v2.2.0` (issue #135) and were migrated in PR #611 (current `sg-v2.9.12`
 disposition: consumed=46/migrating=1/retained=0/waiting=0).
 
 #### Scenario: the 47-module split is verified

@@ -1,6 +1,6 @@
 # Design — keel-sg-component-migration (S3 planning)
 
-> **Current state (2026-12-26, kept current by B0 + the `sg-v1.11.1` pin
+> **Current state (2026-12-27, kept current by B0 + the `sg-v1.11.1` pin
 > bump + the `sg-v2.1.0` pin bump + the `sg-v2.1.1` patch bump + the
 > `sg-v2.2.0` minor bump + the `sg-v2.3.0` minor bump + the `sg-v2.4.0` minor
 > bump + the `sg-v2.4.1` patch bump + the `sg-v2.4.2` patch bump + the
@@ -8,8 +8,46 @@
 > bump + the `sg-v2.9.6` patch bump + the `sg-v2.9.7` additive minor bump +
 > the `sg-v2.9.8` additive minor bump + the `sg-v2.9.9` test/docs-only patch
 > bump + the `sg-v2.9.10` fix patch bump + the `sg-v2.9.11` docs/CI/chips-only
-> patch bump):**
-> the `chore/sg-v2.9.11-bump` PR pins **`sg-v2.9.11`** (`8a8f6d24…` →
+> patch bump + the `sg-v2.9.12` SearchField + progressive-blur ramps patch
+> bump):**
+> the `chore/sg-v2.9.12-bump` PR pins **`sg-v2.9.12`** (`093b77a6…` →
+> `b3fcc6c1…`, published 2026-12-27T19:36:04Z; 1 upstream tag after
+> `sg-v2.9.11`: `sg-v2.9.12` — SearchField + progressive-blur ramps (band
+> masks, scroll-driven reveal, opaque bases), patch — two upstream changes:
+> (a) new public consumer component `SearchField` (`src/sg/kit/consumer.tsx`,
+> barrel `SearchField` + `SearchFieldProps` + `SearchFieldLabels`: glass
+> search field on the kit `Input` with leading search mark, `role="search"`
+> (opt-out `textbox`), conditional clear `IconButton` (Escape clears a focused
+> non-empty query and restores focus), `Spinner` + `accessibilityState.busy`
+> while `loading`, `onSubmit`, controlled/uncontrolled, sm/md); (b) the
+> progressive-blur ramp rework — MagicUI four-stop band masks in `buildRows`
+> (last layer `transparent (N-1)/N%, black 100%`), scroll-driven translate
+> reveal on `ProgressiveBlur` via new optional `reveal?: () => number` /
+> `dir?` (root opacity stays 1 so nested masked backdrops keep sampling), new
+> pure exports `rampMounted` / `rampProgress` / `rampBaseStyle` (opaque band
+> underlay on token-fill + in-app blur hosts only; skipped on floating / Mica
+> / native material / blur-less fallback), and host adaptation in
+> `shell-core.tsx` (`SidebarBlurBase`, `SidebarBlurRamps`, `useSidebarBlur`
+> `mounted`/`progress`), `layout.tsx`, `native-shell.tsx`,
+> `unified-shell.tsx`, `preview/panel.tsx` — fixes the Owner-reported
+> dark-mode ramp white haze; `SG_VERSION` `"2.9.11"` → `"2.9.12"`;
+> `src/sg/index.ts` diff adds SearchField + its two type exports; delta 11
+> commits / 68 files +2197/−284; archived upstream OpenSpec
+> `feat-sg-search-field` + `fix-sg-progressive-blur-ramps`; counts 715 tests /
+> 77 files · 139 Preview entries / 279 components / 38 modules · state matrix
+> 60/98/158 · contract gate 640 (rule (v) SearchField 598; rule (w) ramps
+> 640) · ai-parity 114 unchanged · contrast gate 85 unchanged · theme/ and
+> `scripts/lint-solid-glass.mjs` diffs empty; sg's dev tree still requires nsh
+> 0.11.1+ (Keel's own nsh pin untouched: `nsh-extra ^0.11.0` in
+> `web/nsh.json`/`web/kit/nsh.json`, both `nsh.lock` files resolve `0.11.0`,
+> CI/release setup-nsh `v0.11.0`; the local nsh now reports 0.11.1); Keel has
+> no new export call site and no product source change — existing
+> `NativeShell`/`AppShell`/`UnifiedShell`/`ProgressiveBlur` call sites receive
+> the reworked ramp masks/reveal/underlay from pinned shell source; §9.9.16). No
+> component migrated in the bump and no product call-site change; disposition
+> partition unchanged (consumed=46/migrating=1/retained=0/waiting=0). The prior
+> current state below is the separate `chore/sg-v2.9.11-bump` PR, which pins
+> **`sg-v2.9.11`** (`8a8f6d24…` →
 > `62da1213…`, published 2026-12-26T23:21:42Z; 1 upstream tag after
 > `sg-v2.9.10`: `sg-v2.9.11` — nsh 0.11.1 runtime pin bump
 > (docs/CI/chips-only), patch — no production code, no public API, no
@@ -490,8 +528,8 @@ adapter; **BW** = business layout wrapper; mapping shows Keel legacy API →
 and updates `kit-manifest`/`preview-manifest`/registry/pages coverage/tests.
 
 **Pin/dependency note (current):** the mapping rows below were written against
-`sg-v1.7.0`; **the pinned surface is `sg-v2.9.11`** (§9.9/§9.9.1/§9.9.2/§9.9.3/§9.9.4/§9.9.5/§9.9.6/§9.9.7/§9.9.8/§9.9.9/§9.9.10/§9.9.11/§9.9.12/§9.9.13/§9.9.14/§9.9.15; includes
-v1.7.1/v1.7.2/v1.8.0/v1.8.1/v1.9.0/v1.10.0/v1.10.1/v1.11.0/v1.11.1/v2.0.0/v2.1.0/v2.1.1/v2.2.0/v2.3.0/v2.4.0/v2.4.1/v2.4.2/v2.4.3/v2.5.0/v2.6.0/v2.7.0/v2.8.0/v2.9.0/v2.9.1/v2.9.2/v2.9.3/v2.9.4/v2.9.5/v2.9.6/v2.9.7/v2.9.8/v2.9.9/v2.9.10/v2.9.11): `Tabs`/`CardTitle`/`CardDescription`
+`sg-v1.7.0`; **the pinned surface is `sg-v2.9.12`** (§9.9/§9.9.1/§9.9.2/§9.9.3/§9.9.4/§9.9.5/§9.9.6/§9.9.7/§9.9.8/§9.9.9/§9.9.10/§9.9.11/§9.9.12/§9.9.13/§9.9.14/§9.9.15/§9.9.16; includes
+v1.7.1/v1.7.2/v1.8.0/v1.8.1/v1.9.0/v1.10.0/v1.10.1/v1.11.0/v1.11.1/v2.0.0/v2.1.0/v2.1.1/v2.2.0/v2.3.0/v2.4.0/v2.4.1/v2.4.2/v2.4.3/v2.5.0/v2.6.0/v2.7.0/v2.8.0/v2.9.0/v2.9.1/v2.9.2/v2.9.3/v2.9.4/v2.9.5/v2.9.6/v2.9.7/v2.9.8/v2.9.9/v2.9.10/v2.9.11/v2.9.12): `Tabs`/`CardTitle`/`CardDescription`
 `testID`s, Badge `info`, the `NativeShell` collapseSidebar label + v1.7.2
 left-nav scroll/brand-search/sidebarBlur changes, and the v1.8.0 Batch 1
 families (`Toolbar*`/`MenuBar`/`MenuButton`/`Submenu`, `DataTable`/`Tree`,
@@ -1012,7 +1050,7 @@ Shared/hot files and protocol:
   `toolbar` is already published (originally in upstream PR #81), so no
   duplicate family proposal is allowed; only a priority/folding/overflow
   extension may be proposed if the released family lacks it. `nav-stack` left
-  the retained list with the `sg-v1.10.1` pin (current pin: `sg-v2.9.11`)
+  the retained list with the `sg-v1.10.1` pin (current pin: `sg-v2.9.12`)
   (`NavStack`/`NavPage`/`createNavStack` exported; `PageHeader` shipped in
   `sg-v2.2.0`, not yet adopted) — register in
   `s3-b0-retained-upstream-register.md`.
@@ -1024,7 +1062,7 @@ Shared/hot files and protocol:
 
 ### 9.1 Recommended upstream contribution list
 
-**Current coverage status (pinned `sg-v2.9.11`, also latest released at verification; the tag after `sg-v2.9.10` is `sg-v2.9.11` — nsh 0.11.1 runtime pin bump (docs/CI/chips-only), patch: no production code, no public API, no theme/motion change, no test-count change; the sg tree's runtime pin moves to nsh 0.11.1 (`9b9260c`) across `.github/workflows/ci.yml`, `scripts/check-nsh-release.mjs`, README×12, AGENTS, INTEGRATION, runtime chips, current-runtime locales, research notes and `src/sg/**` comments only; `SG_VERSION` `"2.9.10"` → `"2.9.11"` is the only runtime-visible export change; `src/sg/index.ts` diff empty; no new export (`src/sg/window.ts` diff is a comment-only nsh 0.11.0 → 0.11.1 line); release delta 5 commits / 51 files +295/−133; archived upstream OpenSpec `2026-12-27-nsh-0111-runtime-pin`; catalog 138 Preview entries / 278 components / 38 modules; 701 tests / 76 files unchanged; contract gate 586 unchanged; ai-parity 114 unchanged; contrast gate 85 unchanged; theme/ and `scripts/lint-solid-glass.mjs` diffs empty; Keel has no call-site change and Keel's own nsh pin is untouched; before that `sg-v2.9.10` — BubbleReactions in-flow pill row + Sheet on the native Dialog layer (two Owner-reported fixes, #167/#657), patch: new named export `sheetWindowInset` in `src/sg/window.ts` (+29, re-exported through the existing `export * from "./window"` in `src/sg/index.ts`; barrel module already exported, one new named export); `SG_VERSION` `"2.9.9"` → `"2.9.10"`; Sheet renders on `nsh/base` Dialog (`BaseDialog`) with a desktop title-bar band inset for every top-edge panel (fullscreen/top/left/right; bottom none) and `SheetProps` unchanged (Drawer inherits); BubbleReactions is an in-flow flat glass pill row (no absolute overlay; 13pt labels, min 28px, px 8/py 4, active selected pane inside 2pt inset, pills wrap) and `BubbleContent` alignment defaults from `Bubble` (`BubbleAlignContext`); release delta 8 commits / 39 files +1519/−181; new tests `src/sg/kit/sheet-native.test.tsx` (11) + `sheet-native.fixture.tsx`, `window.test.ts` +1; catalog 138 Preview entries / 278 components / 38 modules; 701 tests / 76 files; contract gate 586 self-checks (rule (t) Sheet 42 probes + 28 self-test negatives → 567; rule (u) BubbleReactions → 586); ai-parity 114; contrast gate 85 unchanged; theme/ and `scripts/lint-solid-glass.mjs` diffs empty; no breaking change, no public API prop removal; Keel has no call-site change; before that `sg-v2.9.9` — NativeShell Windows-strip and phone-bottom-bar intent tests, test/docs-only patch: no production code, no public API, no new barrel export, no theme/motion/runtime change; `SG_VERSION` `"2.9.8"` → `"2.9.9"` is the only runtime-visible export change; 3 new live headless `onItemIntent` tests in `src/sg/intent.test.tsx` (+109/−4; fixture +15/−2 with an `NSH_SG_INTENT_MOBILE=1` `forceMobile` switch): NativeShell Windows nav strip hover + Tab focus + press (first Tab stop is the appearance toggle), phone bottom bar hover + Tab focus + press with the phone layout forced via `forceMobile` on a desktop engine, and phone-idiom press-only navigation; mutation-checked; catalog 138 Preview entries / 278 components / 38 modules; 688 tests / 75 files; contract gate 539 self-checks unchanged; contrast gate 85 unchanged; does NOT contain the #167 Sheet/drawer fix — a later upstream fix release will follow; before that `sg-v2.9.8` — lazy page/specimen loading, preload-on-intent and Solid Glass boot spinner, additive minor: new optional props (`onItemIntent` on `AppShell`/`NativeShell`/`UnifiedShell`, `onEntryIntent` on `PreviewPanel`, `onMouseEnter`/`onFocusIn`/`testID` on `Btn`), demo lazy page/specimen loading + web bundle split (main wasm 12.23 MB → 4.76 MB, app JS 1.70 MB → 0.75 MB / 60 chunks), Solid Glass web boot spinner, contract gate rule (s) adds 6 probes + 6 self-test cases for `onEntryIntent` (45 negatives + 2 positives; 533 → 539 self-checks); 685 tests / 75 files; version metadata 2.9.7→2.9.8; no new barrel export, no breaking change, theme sha unchanged, lint script unchanged, nsh runtime unchanged; before that `sg-v2.9.7` — public PreviewPanel over host-owned private catalog, additive minor: new 38th public module `src/sg/preview/` exporting `PreviewPanel` + catalog helpers/types (15 new value exports, 11 new type exports), demo adaptation, contract gate rule (s) 59 probes + 41 self-test cases → 533 self-checks; catalog 138 Preview entries / 278 components / 38 modules; 669 tests / 72 files; version metadata 2.9.6→2.9.7; no breaking change, no public API prop change, theme sha unchanged, lint script unchanged, motion/runtime unchanged; before that `sg-v2.9.6` — consumer lint edges, lint/docs-only: `scripts/lint-solid-glass.mjs` `standard-select` hardening + docs; version metadata 2.9.5→2.9.6, no new barrel export, no `src/sg` source change beyond `src/sg/version.ts`; before that `sg-v2.9.4` — Segmented radio semantics, behaviour-only inside `Segmented` — and `sg-v2.9.5` — recorded sg-v1.7.0 P3 test gaps closed, test/contract/docs-only + SpotlightCard `-light` derived testID; version metadata 2.9.3→2.9.5; before that the 2 patch tags after `sg-v2.9.1`: `sg-v2.9.2` — field/OTP contrast gate script/docs only — and `sg-v2.9.3` — Submenu keyboard verification test/docs-only):**
+**Current coverage status (pinned `sg-v2.9.12`, also latest released at verification; the tag after `sg-v2.9.11` is `sg-v2.9.12` — SearchField + progressive-blur ramps (band masks, scroll-driven reveal, opaque bases), patch: new public consumer `SearchField` (`src/sg/kit/consumer.tsx`, barrel `SearchField` + `SearchFieldProps` + `SearchFieldLabels`, glass search field with clear/Escape/submit/loading on kit `Input`, `role="search"`/`textbox`, `accessibilityState.busy`); progressive-blur rework — `buildRows` MagicUI four-stop band masks (last layer `transparent (N-1)/N%, black 100%`), `ProgressiveBlur` gains optional `reveal?: () => number` + `dir?` (translate reveal driven by scroll, root opacity 1), new pure exports `rampMounted` / `rampProgress` / `rampBaseStyle` (opaque band underlay on token-fill + in-app blur hosts only; skipped on floating/Mica/native/blur-less fallback), host adaptation in `shell-core.tsx` (`SidebarBlurBase`/`SidebarBlurRamps`/`useSidebarBlur` mounted+progress), `layout.tsx`, `native-shell.tsx`, `unified-shell.tsx`, `preview/panel.tsx`; `SG_VERSION` `"2.9.11"` → `"2.9.12"`; release delta 11 commits / 68 files +2197/−284; archived upstream OpenSpec `feat-sg-search-field` + `fix-sg-progressive-blur-ramps`; catalog 139 Preview entries / 279 components / 38 modules; 715 tests / 77 files; state matrix 60/98/158; contract gate 640 (rule (v) SearchField 598; rule (w) ramps 640); ai-parity 114; contrast gate 85 unchanged; theme/ and `scripts/lint-solid-glass.mjs` diffs empty; sg dev tree still requires nsh 0.11.1+ (Keel's own nsh pin untouched); Keel has no new call-site; existing `NativeShell`/`AppShell`/`UnifiedShell`/`ProgressiveBlur` call sites receive the reworked ramp from pinned source; before that `sg-v2.9.11` — nsh 0.11.1 runtime pin bump (docs/CI/chips-only), patch: no production code, no public API, no theme/motion change, no test-count change; the sg tree's runtime pin moves to nsh 0.11.1 (`9b9260c`) across `.github/workflows/ci.yml`, `scripts/check-nsh-release.mjs`, README×12, AGENTS, INTEGRATION, runtime chips, current-runtime locales, research notes and `src/sg/**` comments only; `SG_VERSION` `"2.9.10"` → `"2.9.11"` is the only runtime-visible export change; `src/sg/index.ts` diff empty; no new export (`src/sg/window.ts` diff is a comment-only nsh 0.11.0 → 0.11.1 line); release delta 5 commits / 51 files +295/−133; archived upstream OpenSpec `2026-12-27-nsh-0111-runtime-pin`; catalog 138 Preview entries / 278 components / 38 modules; 701 tests / 76 files unchanged; contract gate 586 unchanged; ai-parity 114 unchanged; contrast gate 85 unchanged; theme/ and `scripts/lint-solid-glass.mjs` diffs empty; Keel has no call-site change and Keel's own nsh pin is untouched; before that `sg-v2.9.10` — BubbleReactions in-flow pill row + Sheet on the native Dialog layer (two Owner-reported fixes, #167/#657), patch: new named export `sheetWindowInset` in `src/sg/window.ts` (+29, re-exported through the existing `export * from "./window"` in `src/sg/index.ts`; barrel module already exported, one new named export); `SG_VERSION` `"2.9.9"` → `"2.9.10"`; Sheet renders on `nsh/base` Dialog (`BaseDialog`) with a desktop title-bar band inset for every top-edge panel (fullscreen/top/left/right; bottom none) and `SheetProps` unchanged (Drawer inherits); BubbleReactions is an in-flow flat glass pill row (no absolute overlay; 13pt labels, min 28px, px 8/py 4, active selected pane inside 2pt inset, pills wrap) and `BubbleContent` alignment defaults from `Bubble` (`BubbleAlignContext`); release delta 8 commits / 39 files +1519/−181; new tests `src/sg/kit/sheet-native.test.tsx` (11) + `sheet-native.fixture.tsx`, `window.test.ts` +1; catalog 138 Preview entries / 278 components / 38 modules; 701 tests / 76 files; contract gate 586 self-checks (rule (t) Sheet 42 probes + 28 self-test negatives → 567; rule (u) BubbleReactions → 586); ai-parity 114; contrast gate 85 unchanged; theme/ and `scripts/lint-solid-glass.mjs` diffs empty; no breaking change, no public API prop removal; Keel has no call-site change; before that `sg-v2.9.9` — NativeShell Windows-strip and phone-bottom-bar intent tests, test/docs-only patch: no production code, no public API, no new barrel export, no theme/motion/runtime change; `SG_VERSION` `"2.9.8"` → `"2.9.9"` is the only runtime-visible export change; 3 new live headless `onItemIntent` tests in `src/sg/intent.test.tsx` (+109/−4; fixture +15/−2 with an `NSH_SG_INTENT_MOBILE=1` `forceMobile` switch): NativeShell Windows nav strip hover + Tab focus + press (first Tab stop is the appearance toggle), phone bottom bar hover + Tab focus + press with the phone layout forced via `forceMobile` on a desktop engine, and phone-idiom press-only navigation; mutation-checked; catalog 138 Preview entries / 278 components / 38 modules; 688 tests / 75 files; contract gate 539 self-checks unchanged; contrast gate 85 unchanged; does NOT contain the #167 Sheet/drawer fix — a later upstream fix release will follow; before that `sg-v2.9.8` — lazy page/specimen loading, preload-on-intent and Solid Glass boot spinner, additive minor: new optional props (`onItemIntent` on `AppShell`/`NativeShell`/`UnifiedShell`, `onEntryIntent` on `PreviewPanel`, `onMouseEnter`/`onFocusIn`/`testID` on `Btn`), demo lazy page/specimen loading + web bundle split (main wasm 12.23 MB → 4.76 MB, app JS 1.70 MB → 0.75 MB / 60 chunks), Solid Glass web boot spinner, contract gate rule (s) adds 6 probes + 6 self-test cases for `onEntryIntent` (45 negatives + 2 positives; 533 → 539 self-checks); 685 tests / 75 files; version metadata 2.9.7→2.9.8; no new barrel export, no breaking change, theme sha unchanged, lint script unchanged, nsh runtime unchanged; before that `sg-v2.9.7` — public PreviewPanel over host-owned private catalog, additive minor: new 38th public module `src/sg/preview/` exporting `PreviewPanel` + catalog helpers/types (15 new value exports, 11 new type exports), demo adaptation, contract gate rule (s) 59 probes + 41 self-test cases → 533 self-checks; catalog 138 Preview entries / 278 components / 38 modules; 669 tests / 72 files; version metadata 2.9.6→2.9.7; no breaking change, no public API prop change, theme sha unchanged, lint script unchanged, motion/runtime unchanged; before that `sg-v2.9.6` — consumer lint edges, lint/docs-only: `scripts/lint-solid-glass.mjs` `standard-select` hardening + docs; version metadata 2.9.5→2.9.6, no new barrel export, no `src/sg` source change beyond `src/sg/version.ts`; before that `sg-v2.9.4` — Segmented radio semantics, behaviour-only inside `Segmented` — and `sg-v2.9.5` — recorded sg-v1.7.0 P3 test gaps closed, test/contract/docs-only + SpotlightCard `-light` derived testID; version metadata 2.9.3→2.9.5; before that the 2 patch tags after `sg-v2.9.1`: `sg-v2.9.2` — field/OTP contrast gate script/docs only — and `sg-v2.9.3` — Submenu keyboard verification test/docs-only):**
 `sg-v1.8.0` released `Toolbar`/`DataTable`/`Scrollbar`/`Drawer` (so
 `toolbar` is consumable, no duplicate); `sg-v1.10.0`/`sg-v1.10.1` added
 `NavStack`/`NavPage`/`createNavStack` (so `nav-stack` left the retained list
@@ -3172,6 +3210,161 @@ current-pin wording, OpenSpec current-pin text.
 **Visual risk:** none — theme identical, no product visual source changed
 upstream (docs/CI/chips-only); no new evidence dir (no screenshot diff
 claimed). Not merged; independent review follows.
+
+### 9.9.16 `sg-v2.9.12` SearchField + progressive-blur ramps patch bump — compatibility/visual-risk inventory (executed by `chore/sg-v2.9.12-bump`)
+
+**Pin:** `third_party/nsh-solid-glass` gitlink
+`62da121302ab63661b7cd01aef955b597e539438` (`sg-v2.9.11`, annotated tag
+`8a8f6d24f1a772343cca24c53024f4b4e5fd3397`) →
+**`b3fcc6c1316fd9df9d16ee8d0e1b8d80561cda01`** (`sg-v2.9.12`, annotated tag
+object `093b77a60d978481c89e8a13c4a542011422f40c` — `git cat-file -t` = `tag`
+→ commit `b3fcc6c1316fd9df9d16ee8d0e1b8d80561cda01`; tagger
+`Gaubee <GaubeeBangeel@Gmail.com> 1798399709 +0800` (= 2026-12-27T19:28:29Z);
+tag message `Solid Glass sg-v2.9.12: SearchField + progressive-blur ramps`).
+One tag lands:
+
+- `sg-v2.9.12` (published 2026-12-27T19:36:04Z; GitHub release `sg-v2.9.12 —
+  SearchField + progressive-blur ramps (band masks, scroll-driven reveal,
+  opaque bases)`): 3 assets — `nsh-solid-glass-macos-arm64.zip` 20737887 B
+  sha256 `4f5e0e97d473739efb8ab6183be76c4d2037ec74588f049885c3846509b0d6a6`,
+  `nsh-solid-glass-web.zip` 20092471 B sha256
+  `2247b5644aed1523943828fa42903338a1bf052f505e02f7056180722e2be6f8`,
+  `SHA256SUMS.txt` 188 B sha256
+  `3367af050b874b41a4f21faac80636e61dac37ad2e1fef676e5e297351365717`.
+  `gh release list --repo jixoai/nsh-solid-glass --limit 3` confirms
+  `sg-v2.9.12` is the latest release (nothing newer).
+
+**Upstream delta `sg-v2.9.11..sg-v2.9.12`:** 11 commits (`b3fcc6c` release
+pins; `6da5842` archive ramps; `a3a33d6` ramps review follow-ups; `19f9511`
+ramps docs; `b108fa5` progressive blur band masks / scroll reveal / opaque
+base; `aa25b24` + `024cf6e` archive search field; `bb2fa55` SearchField;
+`e3913f4` archive screenshots; `704591f` refresh README screenshots;
+`3abc330` screenshots openspec), **68 files +2197/−284** (verified
+`git diff --numstat`).
+
+- **New public consumer `SearchField` (additive):** `src/sg/kit/consumer.tsx`
+  +160/−1 adds `SearchField` and its `SearchFieldLabels` / `SearchFieldProps`
+  types; `src/sg/index.ts` adds `SearchField` to the existing consumer
+  re-export line and `SearchFieldLabels`/`SearchFieldProps` to its type
+  re-export; it is the kit `Input` with a leading search mark, `role="search"`
+  (opt-out `textbox`), `accessibilityLabel ?? placeholder ?? "Search"`,
+  controlled `value` / uncontrolled `defaultValue`, conditional clear
+  `IconButton` (`x`, "Clear search") while clearable+enabled+non-empty with
+  focus restore, Escape clears a focused non-empty query via a `forFocus` +
+  `overFocused` `keymap` binding (nothing bound when empty/disabled/not
+  clearable) and re-focuses after blur from one owned `setTimeout(0)`,
+  `Spinner` ("Searching") + `accessibilityState.busy` while `loading`,
+  `onSubmit` (`submitBehavior="submit"`, `returnKeyType="search"`), sm/md,
+  `disabled`/`autoFocus`/`onFocus`/`onBlur`/`labels`/`testID`/`style`.
+- **Progressive-blur ramp rework (`fix-sg-progressive-blur-ramps`, behaviour at
+  existing shell call sites):** `src/sg/progressive-blur.tsx` +184/−27:
+  `buildRows` now emits the MagicUI four-stop plateau mask per layer k of N
+  (weakest first, strongest on the edge; last layer clipped to
+  `transparent (N-1)/N%, black 100%`) instead of hard monotone steps — the
+  blurred band is smoother. New pure exports `rampMounted` (overflow/always
+  mount; fits/off/unmeasured unmount, 1 pt slack), `rampProgress` (0..1 reveal
+  progress: top/left `offsetY / height`, bottom/right
+  `(contentHeight − offsetY − viewportHeight) / height`, clamped, rounded to
+  0.001, `always`→1, off/fit/empty→0) and `rampBaseStyle` (`backgroundColor:
+  token("background")` + flat `linear-gradient(token, token)` per host
+  surface token), re-exported through the existing `export * from
+  "./progressive-blur"` in `src/sg/index.ts` (`index.test.ts` +9).
+  `ProgressiveBlur` gains optional `reveal?: () => number` + `dir?: PBDirection`:
+  the stack slides via `translate` + `motion(MOTION.base, MOTION.ease,
+  "transform, opacity")` (root opacity stays 1 so nested masked backdrops keep
+  sampling), and `reveal` progress is exposed as `accessibilityValue.text`
+  for headless reads. Hosts adapt: `shell-core.tsx` adds `SidebarBlurBase`
+  (opaque underlay rendered before the nav Scroll) and `useSidebarBlur`
+  `mounted()`/`progress()`, `SidebarBlurRamps` stays mounted while overflow and
+  passes `reveal`/`dir`; `layout.tsx`, `native-shell.tsx`, `unified-shell.tsx`
+  pass a `base` callback only on the in-app token-fill + `backdropFilter` path
+  (skipped on floating canvas, Mica, native material and
+  `!backdropBlurAvailable()`); `preview/panel.tsx` switches its rail to
+  `rampMounted`/`rampProgress` + `rampBaseStyle` base layers. Tests updated
+  (`progressive-blur.test.ts`, `sidebar-blur.test.tsx`, `shell-parity.test.tsx`,
+  `preview/panel.test.tsx`, `index.test.ts`, + `src/sg/kit/search-field.test.tsx`
+  + fixture).
+- **Tests/contracts:** 715 tests / 77 files (from 701 / 76), 139 Preview
+  entries / 279 components / 38 modules (from 138 / 278 / 38), state matrix
+  60/98/158; contract gate **640** self-checks (rule (v) SearchField 586 → 598;
+  rule (w) ramps 598 → 640); ai-parity **114** unchanged; contrast gate 85
+  unchanged; `theme/` and `scripts/lint-solid-glass.mjs` diffs **empty**.
+  Upstream archived OpenSpec `2026-12-28-feat-sg-search-field` and
+  `2026-12-28-fix-sg-progressive-blur-ramps`; README/screenshot refresh is
+  docs-only.
+
+**Behaviour at Keel's existing call sites (honest assessment):** Keel consumes
+`NativeShell` (product `web/App.tsx` with `floatingCanvas`,
+`nativeGlass={false}`, `mobileNav`, `contentMode="fill"`; embeds/harnesses) and
+`AppShell` (KitGallery `web/kit` + smoke harness) plus `UnifiedShell` only
+through the barrel; no product file names `ProgressiveBlur` or the new
+`SearchField`/`ramp*` helpers (`web/src/**` has zero product hits). Because the
+pinned shell source now renders the reworked ramps, **existing shell screens
+receive**: (1) smoother MagicUI band-mask ramps instead of the old hard-step
+masks (web/Windows/Linux; native macOS sidebar material unchanged), (2)
+scroll-driven translate reveal for sidebar/rail ramps (ramps stay mounted while
+the nav overflows, slide in/out with scroll, opacity stays 1), (3) an opaque
+`rampBaseStyle` underlay behind nav rows **only** on the in-app token-fill +
+blur path — on Keel's product `NativeShell` with `floatingCanvas` +
+`nativeGlass={false}` the sidebar base is skipped on the floating canvas (the
+chrome owns the surface) and only the drawer path may take it; the
+`web/App.tsx` product chrome is not visually repainted by Keel, it inherits
+upstream's intended dark-mode white-haze fix. No `SearchField` is wired into
+any Keel surface (product call-site migration is out of scope for a pin bump;
+`web/src/screens/command-palette` and session-list search keep their existing
+fields). No Keel test asserts blur/ramp geometry (`grep "sidebar-blur|blur-base|
+rail-blur|ProgressiveBlur" web/src --include='*.test.*'` → 0 test hits (only the smoke test's comments/assertions on the pure ramp helpers; no test asserts shell blur/ramp layout geometry); the `native-sidebar` TUI
+tests assert bg `null`/shell visibility only), so no Keel test adaptation is
+expected; if the TUI suite surfaces any ramp-related breakage it is recorded
+here rather than weakening assertions. The progressive-blur ramp rework is a
+real visual change for existing `NativeShell`/`AppShell`/`UnifiedShell` call
+sites that cannot be screenshot-verified in this bump (no new evidence dir;
+theme sha unchanged; upstream ran headless + Chromium pixel probes and its own
+shell-parity/sidebar-blur tests; a native macOS re-capture of upstream
+screenshots remains an upstream follow-up). Residual: native macOS/Windows
+ramp-look acceptance and Keel visual evidence are not claimed here.
+
+**Keel impact / call-site facts:** no product source change, no style override,
+no new evidence dir. `grep -rn "SearchField\|rampMounted\|rampProgress\|
+rampBaseStyle" web/src` → smoke test/harness assertions only (the new
+`SearchField` presence/pure checks in `web/src/ui/solid-glass.smoke.test.tsx`);
+0 product hits. **sg's dev tree still requires nsh 0.11.1+ (its CI/README);
+Keel pins its own nsh toolchain** (`web/nsh.json`/`web/kit/nsh.json` require
+`nsh-extra ^0.11.0`; both `nsh.lock` files resolve `0.11.0`; CI/release
+setup-nsh `v0.11.0`), untouched by this PR (do NOT bump Keel's nsh pin here).
+Keel theme sha unchanged
+(`e288bd5b7f0791ba383a093cfd7ca942afe77e2c92dcb47f7aaa9524a76d8378`).
+`web/nsh.json`, `web/kit/nsh.json`, both `nsh.lock` files, CI/release and app
+version untouched. `docs/releases/*` untouched. Note: the local `nsh --version`
+on this machine resolved to `nsh 0.11.1 (9b9260c)` during this bump (an
+environment fact, not a Keel pin change; the committed `web/nsh.lock` stays
+`0.11.0`).
+
+**Gates run (this bump):** `cd web && nsh check` exit 0 (`✓ No type errors`);
+`cd web/kit && nsh check` exit 0 (`✓ No type errors`; pre-existing
+`unknown class` warnings + `nsh-extra 0.11.0 ships no API record` note only);
+`nsh test --target tui src/ui/solid-glass.smoke.test.tsx` → 2 tests passed;
+`nsh test --target tui src/ui/kit/components/overlay.test.tsx
+src/ui/kit/components/s3-b0-prereq.test.tsx` → 12 tests passed;
+`theme-stock-equivalence` pass; `kit-disposition`/`solid-glass-imports`/
+`sg-no-style-override`/`kit-imports`/`ui-doctrine-lint` self-tests + clean
+runs; `web-tests-shards --check`; `site/scripts/check-citations.mjs` +
+`parity.mjs`; `lint-solid-glass` self-test 28 checks + `--root web/src/ui/kit`
+78 clean + `--root web` 444 clean; upstream `check-kit-contracts.mjs
+--self-test` 640 checks; `check-ai-parity.mjs --self-test` 114 checks + plain
+run; `openspec validate` both changes; `git diff --check` clean.
+
+**Version refs updated to `sg-v2.9.12`:** `NOTICE` (tag `sg-v2.9.12`, commit
+`b3fcc6c1316fd9df9d16ee8d0e1b8d80561cda01`), `design/PRODUCT-DESIGN.md`,
+`web/README.md`, `web/src/ui/solid-glass.smoke.test.tsx` (`SG_VERSION=2.9.12`
++ `sgVersion=2.9.12` + SearchField/ramp note + `SearchField`/`rampMounted`/
+`rampProgress`/`rampBaseStyle`/band-mask assertions; `sheetWindowInset` barrel
+assertion kept), `scripts/kit-disposition.mjs` pin wording, kit comment
+current-pin wording, OpenSpec current-pin text.
+**Visual risk:** existing shell ramps change by design (MagicUI band masks,
+scroll-driven reveal, opaque base on token-fill+blur paths); dark-mode ramp
+white haze is the upstream-reported fix; theme token file identical. Not
+merged; independent review follows.
 
 ## 10. Explicit non-goals and residuals
 

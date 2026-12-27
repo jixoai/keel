@@ -3,29 +3,55 @@
 Refs: #528, #485, #519. Planning only; no product code, no sg pin change, no
 issue edit, no upstream issue/PR.
 
-> **Current status (2026-12-27; B0/B1/B2/B3/B4 landed, and the separate
-> `chore/sg-v2.9.11-bump` PR now pins `sg-v2.9.11`):** the pinned
-> `third_party/nsh-solid-glass` is **`sg-v2.9.11`** (`8a8f6d24…` →
-> `62da1213…`, 1 upstream tag after `sg-v2.9.10`, theme sha unchanged:
-> `sg-v2.9.11` — nsh 0.11.1 runtime pin bump (docs/CI/chips-only), patch — no
-> production code, no public API, no theme/motion change, no test-count change;
-> the sg tree's runtime pin moves to nsh 0.11.1 (`9b9260c`) across CI, README×12,
-> AGENTS, INTEGRATION, runtime chips, locales, research notes and `src/sg/**`
-> comments only; `SG_VERSION` `"2.9.10"` → `"2.9.11"` is the only
-> runtime-visible export change; `src/sg/index.ts` diff empty; no new export;
-> delta 5 commits / 51 files +295/−133; archived upstream OpenSpec
-> `2026-12-27-nsh-0111-runtime-pin`; catalog 138 Preview entries / 278 components
-> / 38 modules; 701 tests / 76 files unchanged; contract gate 586 self-checks
-> unchanged; ai-parity 114 unchanged; contrast gate 85 unchanged; theme/ and
-> `scripts/lint-solid-glass.mjs` diffs empty; Keel has no call-site change and
-> Keel's own nsh pin is untouched (`nsh-extra ^0.11.0` in `web/nsh.json`/
-> `web/kit/nsh.json`, both `nsh.lock` files resolve `0.11.0`, CI/release
-> setup-nsh `v0.11.0`, local `nsh 0.11.0 (02c8f4f)`); §9.9.15). No component
+> **Current status (2026-12-28; B0/B1/B2/B3/B4 landed, and the separate
+> `chore/sg-v2.9.12-bump` PR now pins `sg-v2.9.12`):** the pinned
+> `third_party/nsh-solid-glass` is **`sg-v2.9.12`** (`093b77a6…` →
+> `b3fcc6c1…`, 1 upstream tag after `sg-v2.9.11`, theme sha unchanged:
+> `sg-v2.9.12` — SearchField + progressive-blur ramps (band masks,
+> scroll-driven reveal, opaque bases), patch — new public consumer `SearchField`
+> (`src/sg/kit/consumer.tsx`; barrel `SearchField` + `SearchFieldProps` +
+> `SearchFieldLabels`: glass search field on kit `Input` with leading search
+> mark, `role="search"`/`textbox`, clear `IconButton` + Escape clear with focus
+> restore, `Spinner` + busy while loading, `onSubmit`, sm/md) and the
+> progressive-blur rework — `buildRows` MagicUI four-stop band masks, optional
+> `ProgressiveBlur` `reveal`/`dir` scroll-driven translate reveal (opacity
+> stays 1), new pure exports `rampMounted`/`rampProgress`/`rampBaseStyle`
+> (opaque underlay only on token-fill + in-app blur paths; skipped on
+> floating/Mica/native/blur-less fallback), host adaptation in
+> `shell-core.tsx`/`layout.tsx`/`native-shell.tsx`/`unified-shell.tsx`/
+> `preview/panel.tsx` — fixes the Owner-reported dark-mode ramp white haze;
+> `SG_VERSION` `"2.9.11"` → `"2.9.12"`; delta 11 commits / 68 files
+> +2197/−284; archived upstream OpenSpec `feat-sg-search-field` +
+> `fix-sg-progressive-blur-ramps`; catalog 139 Preview entries / 279 components
+> / 38 modules; 715 tests / 77 files; state matrix 60/98/158; contract gate 640
+> self-checks (rule (v) SearchField 598; rule (w) ramps 640); ai-parity 114
+> unchanged; contrast gate 85 unchanged; theme/ and
+> `scripts/lint-solid-glass.mjs` diffs empty; Keel has no new call site and no
+> product source change (existing `NativeShell`/`AppShell`/`UnifiedShell`/
+> `ProgressiveBlur` call sites receive the reworked ramp from pinned shell
+> source) and Keel's own nsh pin is untouched (`nsh-extra ^0.11.0` in
+> `web/nsh.json`/`web/kit/nsh.json`, both `nsh.lock` files resolve `0.11.0`,
+> CI/release setup-nsh `v0.11.0`); §9.9.16). No component
 > migrated in the bump and no product
 > call-site change; disposition partition unchanged
 > (consumed=46/migrating=1/retained=0/waiting=0) — the 5 retained modules were
 > migrated in the separate `keel-sg-retained-migration` PR (#611). The prior
-> current state was the separate `chore/sg-v2.9.10-bump` PR pinning
+> current state was the separate `chore/sg-v2.9.11-bump` PR pinning
+> **`sg-v2.9.11`** (`8a8f6d24…` → `62da1213…`, 1 upstream tag after
+> `sg-v2.9.10`, theme sha unchanged: `sg-v2.9.11` — nsh 0.11.1 runtime pin
+> bump (docs/CI/chips-only), patch — no production code, no public API, no
+> theme/motion change, no test-count change; the sg tree's runtime pin moves to
+> nsh 0.11.1 (`9b9260c`) across CI, README×12, AGENTS, INTEGRATION, runtime
+> chips, locales, research notes and `src/sg/**` comments only; `SG_VERSION`
+> `"2.9.10"` → `"2.9.11"` is the only runtime-visible export change;
+> `src/sg/index.ts` diff empty; no new export; delta 5 commits / 51 files
+> +295/−133; archived upstream OpenSpec `2026-12-27-nsh-0111-runtime-pin`;
+> catalog 138 Preview entries / 278 components / 38 modules; 701 tests / 76
+> files unchanged; contract gate 586 self-checks unchanged; ai-parity 114
+> unchanged; contrast gate 85 unchanged; theme/ and
+> `scripts/lint-solid-glass.mjs` diffs empty; Keel has no new call site and
+> Keel's own nsh pin is untouched; §9.9.15). The prior current
+> state was the separate `chore/sg-v2.9.10-bump` PR pinning
 > **`sg-v2.9.10`** (`5964a959…` → `f4893915…`, 1 upstream tag after `sg-v2.9.9`,
 > nsh 0.11.0 unchanged, theme sha unchanged: `sg-v2.9.10` BubbleReactions
 > in-flow pill row + Sheet on the native Dialog layer (two Owner-reported fixes,

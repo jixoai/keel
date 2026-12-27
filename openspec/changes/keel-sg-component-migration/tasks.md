@@ -1448,3 +1448,63 @@ in this change. Historical entries (B0/planning snapshots on `sg-v1.8.1`/
   OpenSpec current-pin text; compatibility inventory `design.md` §9.9.15. No
   component migrated; no new evidence dir. Not merged; independent review
   follows.
+
+- [x] X.26 `sg-v2.9.12` SearchField + progressive-blur ramps dependency bump
+  (separate PR `chore/sg-v2.9.12-bump`, 2026-12-28, on merged main
+  `109070ef1`): pinned the released tag `sg-v2.9.12` (annotated tag object
+  `093b77a60d978481c89e8a13c4a542011422f40c`, `git cat-file -t` = tag; tagger
+  `Gaubee <GaubeeBangeel@Gmail.com> 1798399709 +0800` = 2026-12-27T19:28:29Z;
+  tag message `Solid Glass sg-v2.9.12: SearchField + progressive-blur ramps`
+  -> commit `b3fcc6c1316fd9df9d16ee8d0e1b8d80561cda01`; GitHub release
+  `sg-v2.9.12 — SearchField + progressive-blur ramps (band masks,
+  scroll-driven reveal, opaque bases)` published 2026-12-27T19:36:04Z with 3
+  assets: `nsh-solid-glass-macos-arm64.zip` 20737887 sha256
+  `4f5e0e97d473739efb8ab6183be76c4d2037ec74588f049885c3846509b0d6a6`,
+  `nsh-solid-glass-web.zip` 20092471 sha256
+  `2247b5644aed1523943828fa42903338a1bf052f505e02f7056180722e2be6f8`,
+  `SHA256SUMS.txt` 188 sha256
+  `3367af050b874b41a4f21faac80636e61dac37ad2e1fef676e5e297351365717`) from
+  `sg-v2.9.11` (`62da1213…`), landing 1 upstream tag. Upstream delta 11 commits
+  (`b3fcc6c` release pins; `6da5842` archive ramps; `a3a33d6` ramps review
+  follow-ups; `19f9511` ramps docs; `b108fa5` progressive blur band masks /
+  scroll reveal / opaque base; `aa25b24` + `024cf6e` archive search field;
+  `bb2fa55` SearchField; `e3913f4` archive screenshots; `704591f` refresh
+  README screenshots; `3abc330` screenshots openspec) / 68 files +2197/−284.
+  **SearchField + progressive-blur ramps patch (additive new consumer
+  `SearchField` + `SearchFieldLabels`/`SearchFieldProps` types from
+  `src/sg/kit/consumer.tsx` via the barrel; progressive-blur rework —
+  `buildRows` MagicUI four-stop band masks with last layer `transparent
+  (N-1)/N%, black 100%`, `ProgressiveBlur` optional `reveal?: () => number` +
+  `dir?` translate reveal with root opacity 1, new pure exports `rampMounted`/
+  `rampProgress`/`rampBaseStyle` via existing `export * from
+  "./progressive-blur"`, host adaptation in `shell-core.tsx` (`SidebarBlurBase`,
+  `SidebarBlurRamps`, `useSidebarBlur` `mounted`/`progress`), `layout.tsx`,
+  `native-shell.tsx`, `unified-shell.tsx`, `preview/panel.tsx` — opaque band
+  underlay only on token-fill + in-app blur paths, skipped on floating/Mica/
+  native/blur-less fallback; fixes the Owner-reported dark-mode ramp white
+  haze):** `src/sg/version.ts` `SG_VERSION` `"2.9.11"` → `"2.9.12"`;
+  `src/sg/index.ts` adds `SearchField` + its two type exports; counts 715
+  tests / 77 files (701/76) · 139 Preview entries / 279 components / 38
+  modules (138/278/38) · state matrix 60/98/158 · contract gate **640**
+  (rule (v) SearchField 586 → 598; rule (w) ramps 598 → 640) · ai-parity 114
+  unchanged · contrast gate 85 unchanged · theme/ and
+  `scripts/lint-solid-glass.mjs` diffs empty. Keel has no new call site, no
+  product call-site migration, no style override, no product source change;
+  existing `NativeShell`/`AppShell`/`UnifiedShell`/`ProgressiveBlur` call sites
+  receive the reworked ramp from pinned shell source (smoother band masks,
+  scroll-driven reveal, opaque base on token-fill+blur paths — honest
+  behaviour-asset note in §9.9.16); no `SearchField`/`ramp*` product hit in
+  `web/src`. **sg's dev tree still requires nsh 0.11.1+ (CI/README); Keel's own
+  nsh pin is untouched** (`web/nsh.json`/`web/kit/nsh.json` require
+  `nsh-extra ^0.11.0`; both `nsh.lock` files resolve `0.11.0`; CI/release
+  setup-nsh `v0.11.0`; the local machine `nsh --version` resolved to 0.11.1
+  during this bump). Theme sha unchanged (`e288bd5b…` at Keel); both `nsh.lock`
+  files, `web/nsh.json`/`web/kit/nsh.json`, app version and `docs/releases/*`
+  untouched. Version refs -> `sg-v2.9.12`: NOTICE, PRODUCT-DESIGN, README,
+  smoke `SG_VERSION=2.9.12` + `sgVersion=2.9.12` + SearchField/ramp note +
+  non-vacuous `SearchField`/`rampMounted`/`rampProgress`/`rampBaseStyle`/band
+  mask assertions (keeps `sheetWindowInset` barrel assertion),
+  `scripts/kit-disposition.mjs` pin wording, kit comment current-pin wording,
+  OpenSpec current-pin text; compatibility inventory `design.md` §9.9.16. No
+  component migrated; no new evidence dir. Not merged; independent review
+  follows.
