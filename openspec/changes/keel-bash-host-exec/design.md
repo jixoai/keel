@@ -234,9 +234,12 @@ from the live session filesystem) rather than matching a static list of PATH
 directories: gbash installs command stubs at session init for its base PATH
 (`/usr/bin:/bin` by default, always present), again for each `Exec`'s PATH
 (including nested `bash -c`/`env CMD` subexec and relative, root-normalized or
-accumulated spellings), so every layout gbash performs is covered. The probe
-stats first and reads only regular files (it never opens a FIFO, device or
-directory), so a FIFO path never blocks resolution. A real non-stub-content
+accumulated spellings), so every layout gbash performs is covered. The probe runs
+under a short bounded timeout: it stats first and opens only executable regular
+files, re-validates the opened handle's mode, and cuts off the read on timeout,
+so even a concurrent rename that swaps the path to a FIFO or device between
+stat and open/read cannot block resolution (on timeout it reports false/not a
+stub and gbash's own resolution proceeds). A real non-stub-content
 workspace file named like a denied command (for example a script with a
 shebang) stays visible; a file whose first line is the gbash stub signature for
 its basename and which is executable is a virtual command stub to gbash itself

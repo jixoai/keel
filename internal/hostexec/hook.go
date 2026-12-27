@@ -760,7 +760,9 @@ func (h *sessionHook) beginResolutionQuery(ctx context.Context, name string, arg
 				// pending and credit it in AllowPath when a refused stub path
 				// matches its relative suffix.
 				if cwd, known := bashbridge.CurrentDirFromContext(ctx); known {
-					resolved := path.Clean(path.Join(cwd, normalized))
+					// Join the raw (separator-normalized, not pre-cleaned) target
+					// with the shell cwd so ".." segments resolve against it.
+					resolved := path.Join(cwd, normalizeResolutionPath(target))
 					if bashbridge.IsVirtualCommandStub(ctx, resolved) {
 						state.remaining[subject]++
 					}
@@ -797,15 +799,26 @@ func (h *sessionHook) beginResolutionQuery(ctx context.Context, name string, arg
 // Relative targets return absolute=false and are kept pending for lazy audit
 // credit matching in AllowPath.
 func slashResolutionTarget(raw string) (normalized string, absolute bool, ok bool) {
-	target := strings.TrimSpace(raw)
-	if target == "" || !strings.ContainsAny(target, "/\\") {
+	target := normalizeResolutionPath(raw)
+	if target == "" || !strings.Contains(target, "/") {
 		return "", false, false
 	}
-	normalized = strings.ReplaceAll(target, "\\", "/")
-	if strings.HasPrefix(normalized, "/") {
-		return path.Clean(normalized), true, true
+	if strings.HasPrefix(target, "/") {
+		return path.Clean(target), true, true
 	}
-	return path.Clean(normalized), false, true
+	return path.Clean(target), false, true
+}
+
+// normalizeResolutionPath trims a resolution target and, on Windows, maps the
+// backslash separator to "/". On POSIX a backslash is an ordinary filename
+// character, so it is preserved (a literal file named `a\\b` is not the path
+// `a/b`).
+func normalizeResolutionPath(raw string) string {
+	target := strings.TrimSpace(raw)
+	if runtime.GOOS == "windows" {
+		target = strings.ReplaceAll(target, "\\", "/")
+	}
+	return target
 }
 
 // relativeResolutionSegments returns the path suffix of a lexically normalized
@@ -833,7 +846,7 @@ func resolutionPathSuffixMatches(target string, segments []string) bool {
 	if len(segments) == 0 {
 		return false
 	}
-	target = path.Clean(strings.ReplaceAll(target, "\\", "/"))
+	target = path.Clean(normalizeResolutionPath(target))
 	parts := strings.Split(strings.TrimPrefix(target, "/"), "/")
 	if len(parts) < len(segments) {
 		return false
@@ -922,9 +935,9 @@ func nonOptionTargets(args []string) []string {
 // resolutionSubjectName returns the command subject a resolution target names:
 // trimmed, and for a path token its basename (a stub path names the command).
 func resolutionSubjectName(raw string) string {
-	name := strings.TrimSpace(raw)
-	if strings.ContainsAny(name, "/\\") {
-		name = path.Base(strings.ReplaceAll(name, "\\", "/"))
+	name := normalizeResolutionPath(raw)
+	if strings.Contains(name, "/") {
+		name = path.Base(name)
 	}
 	if name == "" || name == "." || name == "/" {
 		return ""
@@ -1029,7 +1042,7 @@ func (h *sessionHook) AllowPath(ctx context.Context, action bashbridge.PathActio
 	if !inResolutionBuiltin() {
 		return nil
 	}
-	clean := path.Clean(strings.ReplaceAll(target, "\\", "/"))
+	clean := path.Clean(normalizeResolutionPath(target))
 	name := path.Base(clean)
 	if name == "" || name == "." || name == "/" {
 		return nil

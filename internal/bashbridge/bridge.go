@@ -380,29 +380,51 @@ const (
 	maxVirtualCommandStubBytes = 256
 )
 
+// stubProbeTimeout bounds one resolution-stub probe (Stat + Open + bounded
+// read + handle validation). A regular file read finishes in microseconds; the
+// bound keeps a concurrent rename that swaps the path to a FIFO or device from
+// blocking the shell's resolution builtin indefinitely (gbash's FIFO handles
+// wake their reads when the context passed to Open is done).
+const stubProbeTimeout = 200 * time.Millisecond
+
 // isVirtualCommandStubFile reads a bounded prefix of target from the live
 // session filesystem and reports whether it is a gbash command stub for that
 // basename. Only executable regular files count: gbash's own command lookup
 // requires the executable bit on platforms with executable semantics
-// (isExecutableCommandFile), and a FIFO, device or directory must never be
-// opened for reading (opening a FIFO blocks until a writer). Any stat/read
-// error or non-stub content is false.
+// (isExecutableCommandFile). The probe stats before opening so a FIFO, device
+// or directory is normally never opened, re-validates the opened handle's mode
+// after Open (a rename between Stat and Open can swap in a non-regular file),
+// and runs the whole probe under a short timeout so even a swap that slips
+// between the open and read cannot block resolution; on timeout, error or
+// non-stub content it reports false (not a stub).
 func isVirtualCommandStubFile(ctx context.Context, fsys gbfs.FileSystem, target string) bool {
 	if fsys == nil {
 		return false
 	}
-	info, err := fsys.Stat(ctx, target)
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	probeCtx, cancel := context.WithTimeout(ctx, stubProbeTimeout)
+	defer cancel()
+	info, err := fsys.Stat(probeCtx, target)
 	if err != nil || info == nil || !info.Mode().IsRegular() {
 		return false
 	}
 	if requiresExecutableBit() && info.Mode()&0o111 == 0 {
 		return false
 	}
-	file, err := fsys.Open(ctx, target)
+	file, err := fsys.Open(probeCtx, target)
 	if err != nil {
 		return false
 	}
 	defer func() { _ = file.Close() }()
+	// Re-validate the opened handle before reading: another writer can replace
+	// the path between Stat and Open; a named pipe/dir/device handle must not
+	// be read. Some FS handle Stats re-stat the path, so this is a best-effort
+	// second check; the timeout below is the backstop.
+	if opened, statErr := file.Stat(); statErr != nil || opened == nil || !opened.Mode().IsRegular() {
+		return false
+	}
 	data, err := io.ReadAll(io.LimitReader(file, maxVirtualCommandStubBytes+1))
 	if err != nil || len(data) > maxVirtualCommandStubBytes {
 		return false
@@ -415,10 +437,10 @@ func isVirtualCommandStubFile(ctx context.Context, fsys gbfs.FileSystem, target 
 	return name != "" && !strings.ContainsAny(name, "/ \t\r\n") && name == path.Base(target)
 }
 
-// requiresExecutableBit matches gbash's platform rule: on Windows and js an
-// absent execute bit does not hide a command file; POSIX platforms require it.
+// requiresExecutableBit matches gbash's PlatformDefaults: only OSWindows
+// disables the executable-bit requirement on a command file.
 func requiresExecutableBit() bool {
-	return runtime.GOOS != "windows" && runtime.GOOS != "js"
+	return runtime.GOOS != "windows"
 }
 
 func copyEnv(src map[string]string) map[string]string {

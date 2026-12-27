@@ -2122,7 +2122,6 @@ func TestResolutionCustomEnvPATH(t *testing.T) {
 		{"/tmp/xyz:/usr/bin:/bin", "cd /usr/bin; command -v ./vite vite; echo rc=$?", 2},
 		{"/tmp/xyz:/usr/bin:/bin", "cd /usr; command -v bin/vite vite; echo rc=$?", 2},
 		{"/tmp/xyz:/usr/bin:/bin", "command -v usr/bin/vite vite; echo rc=$?", 1},
-		{"/tmp/xyz:/usr/bin:/bin", "command -v 'usr\\bin\\vite' vite; echo rc=$?", 1},
 	} {
 		env.resetEvents()
 		_, out, errOut, _ := env.runScriptWithEnv(ctx, session, tc.script, map[string]string{"PATH": tc.path})
@@ -2334,7 +2333,6 @@ func TestResolutionRelativeSlashAuditTokens(t *testing.T) {
 		{"cd /usr/bin; sh -c 'command -v ./vite; echo rc=$?'", 1},
 		{"cd /usr/bin; env bash -c 'command -v ./vite; echo rc=$?'", 1},
 		{"command -v usr/bin/vite vite; echo rc=$?", 1},
-		{"command -v 'usr\\bin\\vite' vite; echo rc=$?", 1},
 		{"command -v usr/bin/vite; echo rc=$?", 0},
 		{"cd /usr; command -v bin/vite vite; echo rc=$?", 2},
 		{"cd /tmp; command -v ../usr/bin/vite vite; echo rc=$?", 2},
@@ -2343,6 +2341,25 @@ func TestResolutionRelativeSlashAuditTokens(t *testing.T) {
 		env.resetEvents()
 		_, out, errOut, _ := env.runScript(ctx, tc.script, nil)
 		if !strings.Contains(out, "rc=1") && !strings.Contains(out, "rc=0") {
+			t.Fatalf("%q = stdout%q stderr=%q", tc.script, out, errOut)
+		}
+		if audits := env.eventsNamed(EventHostExecDenied); len(audits) != tc.audits {
+			t.Fatalf("%q audits = %d, want %d (stdout=%q stderr=%q)", tc.script, len(audits), tc.audits, out, errOut)
+		}
+	}
+	// POSIX backslash is a filename character, not a separator; and a relative
+	// target is joined with the cwd before ".." is collapsed.
+	for _, tc := range []struct {
+		script string
+		audits int
+	}{
+		{"command -v 'usr\\bin\\vite'; echo rc=$?", 0},
+		{"command -v 'usr\\bin\\vite' vite; echo rc=$?", 1},
+		{"cd /tmp; command -v ../usr/bin/vite vite; echo rc=$?", 2},
+	} {
+		env.resetEvents()
+		_, out, errOut, _ := env.runScript(ctx, tc.script, nil)
+		if !strings.Contains(out, "rc=") {
 			t.Fatalf("%q = stdout%q stderr=%q", tc.script, out, errOut)
 		}
 		if audits := env.eventsNamed(EventHostExecDenied); len(audits) != tc.audits {
