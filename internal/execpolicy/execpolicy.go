@@ -39,9 +39,10 @@ func ValidSubjectKind(kind string) bool {
 	return false
 }
 
-// Rule is one command rule. A rule selects commands by exact Name, bounded
-// shell-glob Pattern over the basename, or an explicit host Executable path
-// (which may be combined with a Name). Alias is allowed on allow rules only:
+// Rule is one command rule. A rule selects commands by exact Name or bounded
+// shell-glob Pattern over the basename; Executable maps the named rule to an
+// explicit host path (an executable-only rule is refused at validation).
+// Alias is allowed on allow rules only:
 // a deny or guardian alias would create a second name the interception could
 // miss.
 type Rule struct {
@@ -255,7 +256,15 @@ func (p Policy) decideResolved(raw, resolvedIdentity string) Decision {
 	rawDecision := p.decideCandidate(raw, nil, -1)
 	if resolvedIdentity != "" && resolvedIdentity != raw {
 		targetDecision := p.decideCandidate(resolvedIdentity, nil, -1)
-		best := stricterDecision(rawDecision, targetDecision)
+		best := targetDecision
+		if rawDecision.Matched {
+			// An explicit rule for the typed alias name (a deny pattern "n*", for
+			// example) still restricts the alias. A policy that simply does not
+			// name the alias lets the resolved target decide, so a tenant
+			// whitelist default-deny does not reject an alias a more specific
+			// scope declared for a target the whitelist allows.
+			best = stricterDecision(rawDecision, targetDecision)
+		}
 		best.Identity = resolvedIdentity
 		return best
 	}
@@ -325,3 +334,9 @@ func Evaluate(policies []Policy, commandName string) Evaluation {
 	}
 	return best
 }
+
+// NormalizeNameForMatch returns the command basename normalized the same way
+// the evaluator matches rules (trimmed, backslashes folded, directory prefix
+// dropped). Exported for callers that evaluate non-host subjects (builtins,
+// virtual commands) against exact-name rules.
+func NormalizeNameForMatch(name string) string { return commandBasename(name) }

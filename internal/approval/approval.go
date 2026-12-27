@@ -64,10 +64,23 @@ const (
 // provenance for it, exactly like a confirm (see IsApprovalKind/Mode).
 const KindGuardian = "sandbox.guardian"
 
+// KindHostExecGuardian is the session bash host-exec guardian question (change
+// keel-bash-host-exec, #621; Slice S2). It has the same confirm answer shape as
+// the sandbox guardian but a dedicated kind so provenance recording works and
+// the shared answer route dispatches authority by kind+scope.
+const KindHostExecGuardian = "bash.host_exec.guardian"
+
 // IsApprovalKind reports whether a decision kind carries approval provenance:
-// the approve plugin's own questions and the sandbox guardian question.
+// the approve plugin's own questions and both guardian questions.
 func IsApprovalKind(kind string) bool {
-	return kind == KindGuardian || strings.HasPrefix(kind, KindPrefix)
+	return IsGuardianKind(kind) || strings.HasPrefix(kind, KindPrefix)
+}
+
+// IsGuardianKind reports whether kind is one of the guardian questions that
+// route their answers through the owner/authority gate instead of the generic
+// decision answer path.
+func IsGuardianKind(kind string) bool {
+	return kind == KindGuardian || kind == KindHostExecGuardian
 }
 
 // Lifecycle statuses of one provenance row.
@@ -180,7 +193,7 @@ func NewService(opts Options) *Service {
 // Mode derives the approve mode from a decision kind. The guardian kind uses
 // the confirm answer shape, so its provenance mode is confirm.
 func Mode(kind string) string {
-	if kind == KindGuardian {
+	if kind == KindGuardian || kind == KindHostExecGuardian {
 		return ModeConfirm
 	}
 	return strings.TrimPrefix(kind, KindPrefix)

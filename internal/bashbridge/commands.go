@@ -36,6 +36,12 @@ type Invocation struct {
 // SandboxFS is the policy-checked file view an injected command may use. It is
 // intentionally small: the operations a keel command needs, expressed in
 // stdlib types. Paths are sandbox paths (/workspace/...), not host paths.
+//
+// OpenRead and WriteStream are the streaming seams the session host-exec
+// wrappers use for workspace materialization (change keel-bash-host-exec, #621;
+// task 2.4). They keep the adapter free of the host runner: the wrapper passes
+// this interface to the materializer in the assembly layer and this package
+// never imports it.
 type SandboxFS interface {
 	ReadFile(ctx context.Context, name string) ([]byte, error)
 	WriteFile(ctx context.Context, name string, data []byte, perm fs.FileMode) error
@@ -43,6 +49,12 @@ type SandboxFS interface {
 	ReadDir(ctx context.Context, name string) ([]fs.DirEntry, error)
 	MkdirAll(ctx context.Context, name string, perm fs.FileMode) error
 	Remove(ctx context.Context, name string) error
+	// OpenRead opens name for streaming reads (policy-checked, no whole-file
+	// buffer).
+	OpenRead(ctx context.Context, name string) (io.ReadCloser, error)
+	// WriteStream writes r to name (create/truncate, policy-checked) without
+	// buffering the whole payload in memory.
+	WriteStream(ctx context.Context, name string, perm fs.FileMode, r io.Reader) error
 }
 
 // registerCommands installs the injected commands on a fresh default registry.
@@ -125,4 +137,42 @@ func (c commandFS) Remove(ctx context.Context, name string) error {
 		return fs.ErrInvalid
 	}
 	return c.fs.Remove(ctx, name, false)
+}
+
+func (c commandFS) OpenRead(ctx context.Context, name string) (io.ReadCloser, error) {
+	if c.fs == nil {
+		return nil, fs.ErrInvalid
+	}
+	file, err := c.fs.Open(ctx, name)
+	if err != nil {
+		return nil, err
+	}
+	return readCloser{file: file}, nil
+}
+
+// readCloser adapts gbash's fs.File to io.ReadCloser (the File interface
+// already has Read and Close).
+type readCloser struct {
+	file interface {
+		Read([]byte) (int, error)
+		Close() error
+	}
+}
+
+func (r readCloser) Read(p []byte) (int, error) { return r.file.Read(p) }
+func (r readCloser) Close() error               { return r.file.Close() }
+
+func (c commandFS) WriteStream(ctx context.Context, name string, perm fs.FileMode, r io.Reader) error {
+	if c.fs == nil {
+		return fs.ErrInvalid
+	}
+	file, err := c.fs.OpenFile(ctx, name, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, perm)
+	if err != nil {
+		return err
+	}
+	if _, err := io.Copy(file, r); err != nil {
+		file.Close()
+		return err
+	}
+	return file.Close()
 }

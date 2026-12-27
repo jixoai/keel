@@ -163,7 +163,7 @@ PermissionPolicy {
                   name?: "node",            // exact command name (token grammar)
                   pattern?: "vite*",        // bounded glob on basename (no '/', max 64 chars)
                   alias?: "g",              // allowed on allow rules only; deny/guardian alias refused (definition.go:948-952)
-                  executable?: absolute host path // optional explicit mapping, outside session default
+                  executable?: absolute host path // mapping for a named rule (name required)
                 }
   revision, createdBy, updatedBy, updatedReason, createdAt, updatedAt
 }
@@ -184,8 +184,10 @@ Rules constraints:
 
 - `default` must be `allow` or `deny`.
 - `mode` must be `allow`, `deny` or `guardian`.
-- at least one of `name`, `pattern`, `executable` is present; `name`/`pattern`
-  are validated by `^[a-z][a-z0-9._-]{0,63}$`/bounded glob; `alias` is allowed
+- at least one of `name` or `pattern` is present; `name`/`pattern`
+  are validated by `^[a-z][a-z0-9._-]{0,63}$`/bounded glob; `executable` is a
+  mapping and requires an exact `name` (an executable-only rule is refused, so
+  it can never silently fall through to the policy default); `alias` is allowed
   only on `allow` (never on `deny` or `guardian`, matching
   `internal/sandbox/definition.go:948-952` and the pinned test
   `internal/sandbox/definition_test.go:43-55`; a guardian alias would be a
@@ -214,9 +216,57 @@ those scope decisions (deny > guardian > allow). The deployment default is
 Owner's "默认开放".
 This mirrors the existing host-protection inheritance pattern
 (`internal/sandbox/protection.go:protectionsFromDefinitions`): derived at
-runtime from the live declarations, not copied into child rows, so tightening
-or loosening a parent applies to descendants on the very next run and there is
-no stale copy.
+runtime from the live declarations, not copied into child rows, so a change
+applies to descendants on the next command without a stale copy. Narrowing is
+live for execution: a deny/guardian rule that appears after session build
+refuses the next command. Resolution truth (`command -v`, `type`, `which`) and
+the session command view (which host names are registered as wrappers) are
+fixed at build time from the build-time chain: a newly denied host name still
+resolves as present until the next session build, and a loosening that adds a
+name the build-time view never contained likewise takes effect at the next
+session build. Rules for names already in the view still update for execution
+live. A denied virtual/builtin name (`ls`, `jobs`) keeps shell-name truth in
+`command -v`/`type` (`ls` resolves nonzero as a command, `jobs` as a builtin),
+while execution and `which` refuse it. Resolution truthfulness is enforced on
+the command stub stat inside the resolution builtin's own call frames, by
+recognizing the gbash virtual command stub file itself (its stub signature read
+from the live session filesystem) rather than matching a static list of PATH
+directories: gbash installs command stubs at session init for its base PATH
+(`/usr/bin:/bin` by default, always present), again for each `Exec`'s PATH
+(including nested `bash -c`/`env CMD` subexec and relative, root-normalized or
+accumulated spellings), so every layout gbash performs is covered. The probe runs
+under a short bounded timeout: it stats first and opens only executable regular
+files, re-validates the opened handle's mode, and cuts off the read on timeout,
+so even a concurrent rename that swaps the path to a FIFO or device between
+stat and open/read cannot block resolution (on timeout it reports false/not a
+stub and gbash's own resolution proceeds). A real non-stub-content
+workspace file named like a denied command (for example a script with a
+shebang) stays visible; a file whose first line is the gbash stub signature for
+its basename and which is executable is a virtual command stub to gbash itself
+and is refused and audited like any registry stub (gbash's own lookup requires
+the executable bit and the first-line signature, and the probe matches that);
+a non-executable forged file, a shebang script, a signature on a later line or
+a mismatched basename stays visible; a non-stub path such as `/tmp/<name>` is
+not refused. Accepted limitation: a model can overwrite a stub with a script
+(`printf '#!/bin/sh\necho fake\n' > /usr/bin/vite; chmod +x /usr/bin/vite`);
+`command -v vite` then reports `/usr/bin/vite` with status 0 and no audit
+(overwritten stubs no longer match the content signature) and gbash runs the
+model's own script through its shell interpreter — not a host-exec bypass (the
+host execution gate separately refuses a host binary). Each denied target audits
+once per query (a multi-target query audits each denied target once; a bare
+token looked up through repeated PATH directories is one audit, two tokens with
+the same basename audit separately, an absolute slash-path token is one
+concrete stub path, and a relative slash-path token is credited in AllowPath
+when the refused stub path matches its relative suffix, so a cwd-relative token
+audits once). `hash <denied-name>` is an accepted limitation: it records the denied
+host name as present and a bare `hash` lists the sandbox stub path
+(`/usr/bin/<name>` or another stub directory gbash laid out) — the sandbox path
+only, never a host path — while executing that name and `command -v` remain
+refused (`hash` is not a resolution-form builtin in the stub check). PATH
+entries are interpreted in the sandbox's POSIX namespace (`:`-separated,
+normalized against `/`), which matches gbash's shell lookup on POSIX; on the
+unsupported Windows platform host execution is typed-unsupported and the path
+check follows gbash's own lookup.
 
 For `create_bot`, `cmd/keel/owner_tool.go:342-375` creates a fresh independent
 Bot account, Profile and Bot; there is no account-level creator chain to
@@ -257,7 +307,9 @@ row under the same authority rule plus loosening consent.
   audit row per create/update/delete (`permission_policy.write`, actor,
   subject, before/after revision, reason).
 - Runtime audit: `session.host_command` (command name, resolved executable
-  identity, scope+rule that matched, exit, duration, timed_out, canceled) and
+  identity, scope+rule that matched, exit, duration, canceled; `timed_out` is
+  reserved and false at the command level — a foreground timeout moves the
+  command to a background job, whose job/run row carries the timeout fact) and
   `session.host_exec_denied` (subject, rule, reason, mode) next to the existing
   `sandbox.host_command` / `sandbox.denied` (`internal/sandbox/service.go:460-476`).
   Guardian decisions for bash use the dedicated kind
@@ -613,8 +665,10 @@ Each slice is an independent PR with its own evidence directory under
   - direct `server` wiring in `serve.go` (catalog roots reused; no new env
     vars); acceptance tests per the Owner ruling.
   - **This slice changes default behavior**: once merged, a session bash runs
-    host `node`/`git` by default. Before merge it must have A-security review
-    sign-off and release-note text.
+    host executables from the deployment roots by default, including `node` and
+    `git` when those binaries are present. Keel does not install or guarantee
+    them. Before merge it must have A-security review sign-off and release-note
+    text.
 - **S3 — configuration surface**:
   - HTTP policy routes (`GET/PUT/DELETE`, consent for loosening, audit);
     accessgate matrix rows + endpoint catalog; `modulecli`/CLI

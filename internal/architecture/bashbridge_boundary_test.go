@@ -25,5 +25,10 @@ func TestBashbridgeAdapterDoesNotImportHostExec(t *testing.T) {
 		if dependency == "os/exec" {
 			t.Errorf("the gbash adapter imports os/exec; host command execution belongs to the explicit sandbox bridge")
 		}
+		// The session host-exec runner (internal/hostcmd) is an os/exec owner;
+		// even a transitive dependency on it would pull os/exec into the adapter.
+		if dependency == "github.com/jixoai/keel/internal/hostcmd" {
+			t.Errorf("the gbash adapter imports internal/hostcmd; host command execution belongs to the assembly-layer wrapper")
+		}
 	}
 }

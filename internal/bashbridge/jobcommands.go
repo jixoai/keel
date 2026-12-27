@@ -53,6 +53,11 @@ const (
 	jobCommandExitError = 1
 )
 
+// JobCommandNames returns the injected job view names (jobs, ps, nohup). The
+// session builder excludes these from host-exec wrappers: keel-injected
+// commands keep precedence over a host executable of the same name.
+func JobCommandNames() []string { return []string{"jobs", "ps", "nohup"} }
+
 // NewJobCommands returns the three keel job view commands. They are injected
 // through Config.Commands; a nil backend still registers the names (so a
 // deployment without a JobManager answers a diagnostic instead of 127).

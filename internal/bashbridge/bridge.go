@@ -6,11 +6,14 @@ import (
 	"fmt"
 	"io"
 	"path"
+	"runtime"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/ewhauser/gbash"
+	gbfs "github.com/ewhauser/gbash/fs"
 	"github.com/ewhauser/gbash/policy"
 )
 
@@ -125,6 +128,9 @@ type Session struct {
 	session *gbash.Session
 	mount   Mount
 	workDir string
+	// baseEnv is the bridge + session base environment merged into every
+	// execution (request env overrides it).
+	baseEnv map[string]string
 	// ctx is the provisioning context. Close uses it (detached from its
 	// cancellation) as the default settlement context, so a killed run still
 	// settles the writes it produced.
@@ -133,6 +139,11 @@ type Session struct {
 	// mount may hold the run's changes (a session that never ran has nothing to
 	// settle).
 	executed bool
+	// cwdTracker records the shell working directory observed from gbash's
+	// call.expanded trace event for each goroutine. The policy hook needs the
+	// shell cwd to resolve relative slash resolution targets before gbash stats
+	// them (the hook's context has no public cwd accessor).
+	cwdTracker *commandCwdTracker
 
 	closeOnce sync.Once
 	closeErr  error
@@ -202,6 +213,16 @@ func (s *Session) Run(ctx context.Context, spec RunSpec) (Result, error) {
 	// Recorded before Exec: a canceled or failed execution may still have
 	// written files, so Close must settle them.
 	s.executed = true
+	// Resolution truthfulness checks the actual gbash command stub file, not a
+	// static PATH directory list: gbash installs stubs at session init for its
+	// base PATH and re-lays them out for every Exec (including nested subexec
+	// and relative/root PATH spellings). The probe reads the live session
+	// filesystem, so every layout gbash performs is visible to the policy hook.
+	stubFS := s.session.FileSystem()
+	ctx = withCommandStubProbe(ctx, func(probeCtx context.Context, target string) bool {
+		return isVirtualCommandStubFile(probeCtx, stubFS, target)
+	})
+	ctx = withCommandCwdTracker(ctx, s.cwdTracker)
 	res, err := s.session.Exec(ctx, &gbash.ExecutionRequest{
 		Name:         "keel-bash",
 		Script:       spec.Command,
@@ -260,6 +281,166 @@ func (s *Session) CloseContext(ctx context.Context) error {
 		s.closeErr = errors.Join(finishErr, cleanupErr)
 	})
 	return s.closeErr
+}
+
+// commandStubProbeKey is the context key carrying the session's command-stub
+// probe. The probe reads the live sandbox filesystem (via gbash's session
+// filesystem) and reports whether a target path is a gbash virtual command
+// stub (the signature gbash itself uses to recognize a command stub).
+type commandStubProbeKey struct{}
+
+func withCommandStubProbe(ctx context.Context, probe func(context.Context, string) bool) context.Context {
+	return context.WithValue(ctx, commandStubProbeKey{}, probe)
+}
+
+// IsVirtualCommandStub reports whether target is a gbash virtual command stub
+// in the session attached to ctx. It is false when no session probe is present.
+func IsVirtualCommandStub(ctx context.Context, target string) bool {
+	probe, ok := ctx.Value(commandStubProbeKey{}).(func(context.Context, string) bool)
+	if !ok || probe == nil {
+		return false
+	}
+	return probe(ctx, target)
+}
+
+// commandCwdTracker records the shell working directory per goroutine from
+// gbash's call.expanded trace events (synchronous, before the builtin policy
+// gate for that command). It lets the policy hook resolve relative slash
+// resolution targets against the real shell cwd without a public gbash cwd
+// accessor. Entries are bounded by goroutines that executed a command in this
+// session and replaced at each command event; the tracker is dropped with the
+// session.
+type commandCwdTracker struct {
+	mu          sync.Mutex
+	byGoroutine map[uint64]string
+}
+
+func newCommandCwdTracker() *commandCwdTracker {
+	return &commandCwdTracker{byGoroutine: make(map[uint64]string)}
+}
+
+func (t *commandCwdTracker) record(dir string) {
+	if t == nil || strings.TrimSpace(dir) == "" {
+		return
+	}
+	t.mu.Lock()
+	if t.byGoroutine == nil {
+		t.byGoroutine = make(map[uint64]string)
+	}
+	t.byGoroutine[runtimeGoroutineID()] = dir
+	t.mu.Unlock()
+}
+
+func (t *commandCwdTracker) current() (string, bool) {
+	if t == nil {
+		return "", false
+	}
+	t.mu.Lock()
+	dir, ok := t.byGoroutine[runtimeGoroutineID()]
+	t.mu.Unlock()
+	return dir, ok && dir != ""
+}
+
+func runtimeGoroutineID() uint64 {
+	var buf [64]byte
+	n := runtime.Stack(buf[:], false)
+	text := strings.TrimPrefix(string(buf[:n]), "goroutine ")
+	if index := strings.IndexByte(text, ' '); index > 0 {
+		if id, err := strconv.ParseUint(text[:index], 10, 64); err == nil {
+			return id
+		}
+	}
+	return 0
+}
+
+// commandCwdKey is the context key carrying the session cwd tracker.
+type commandCwdKey struct{}
+
+func withCommandCwdTracker(ctx context.Context, tracker *commandCwdTracker) context.Context {
+	if tracker == nil {
+		return ctx
+	}
+	return context.WithValue(ctx, commandCwdKey{}, tracker)
+}
+
+// CurrentDirFromContext returns the shell working directory of the command
+// being dispatched on the current goroutine, when the session tracks it.
+func CurrentDirFromContext(ctx context.Context) (string, bool) {
+	tracker, _ := ctx.Value(commandCwdKey{}).(*commandCwdTracker)
+	if tracker == nil {
+		return "", false
+	}
+	return tracker.current()
+}
+
+// The gbash virtual command stub signature (mirrors gbash's own resolution).
+// gbash writes "# gbash virtual command stub: <name>\n" into each stub file.
+const (
+	virtualCommandStubPrefix   = "# gbash virtual command stub: "
+	maxVirtualCommandStubBytes = 256
+)
+
+// stubProbeTimeout bounds one resolution-stub probe (Stat + Open + bounded
+// read + handle validation). A regular file read finishes in microseconds; the
+// bound keeps a concurrent rename that swaps the path to a FIFO or device from
+// blocking the shell's resolution builtin indefinitely (gbash's FIFO handles
+// wake their reads when the context passed to Open is done).
+const stubProbeTimeout = 200 * time.Millisecond
+
+// isVirtualCommandStubFile reads a bounded prefix of target from the live
+// session filesystem and reports whether it is a gbash command stub for that
+// basename. Only executable regular files count: gbash's own command lookup
+// requires the executable bit on platforms with executable semantics
+// (isExecutableCommandFile). The probe stats before opening so a FIFO, device
+// or directory is normally never opened, re-validates the opened handle's mode
+// after Open (a rename between Stat and Open can swap in a non-regular file),
+// and runs the whole probe under a short timeout so even a swap that slips
+// between the open and read cannot block resolution; on timeout, error or
+// non-stub content it reports false (not a stub).
+func isVirtualCommandStubFile(ctx context.Context, fsys gbfs.FileSystem, target string) bool {
+	if fsys == nil {
+		return false
+	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	probeCtx, cancel := context.WithTimeout(ctx, stubProbeTimeout)
+	defer cancel()
+	info, err := fsys.Stat(probeCtx, target)
+	if err != nil || info == nil || !info.Mode().IsRegular() {
+		return false
+	}
+	if requiresExecutableBit() && info.Mode()&0o111 == 0 {
+		return false
+	}
+	file, err := fsys.Open(probeCtx, target)
+	if err != nil {
+		return false
+	}
+	defer func() { _ = file.Close() }()
+	// Re-validate the opened handle before reading: another writer can replace
+	// the path between Stat and Open; a named pipe/dir/device handle must not
+	// be read. Some FS handle Stats re-stat the path, so this is a best-effort
+	// second check; the timeout below is the backstop.
+	if opened, statErr := file.Stat(); statErr != nil || opened == nil || !opened.Mode().IsRegular() {
+		return false
+	}
+	data, err := io.ReadAll(io.LimitReader(file, maxVirtualCommandStubBytes+1))
+	if err != nil || len(data) > maxVirtualCommandStubBytes {
+		return false
+	}
+	name, ok := strings.CutPrefix(strings.TrimSpace(string(data)), virtualCommandStubPrefix)
+	if !ok {
+		return false
+	}
+	name = strings.TrimSpace(name)
+	return name != "" && !strings.ContainsAny(name, "/ \t\r\n") && name == path.Base(target)
+}
+
+// requiresExecutableBit matches gbash's PlatformDefaults: only OSWindows
+// disables the executable-bit requirement on a command file.
+func requiresExecutableBit() bool {
+	return runtime.GOOS != "windows"
 }
 
 func copyEnv(src map[string]string) map[string]string {

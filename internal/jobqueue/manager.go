@@ -91,6 +91,16 @@ type Options struct {
 	Logger           *slog.Logger
 	// Now is the clock seam for tests.
 	Now func() time.Time
+	// SessionOptions is the one per-session construction seam (change
+	// keel-bash-host-exec, #621; Slice S2 task 2.1), shared with
+	// keel-bash-modules slice 1b. It returns the bashbridge.SessionOptions
+	// (injected Commands — jobs + host wrappers + the slice 1b `keel` command —
+	// the command view AllowedCommands, CommandAliases and the session Policy
+	// hook) for one session; both runSync and runJob build their session through
+	// it instead of calling bridge.NewSession directly. A nil builder reproduces
+	// today's behavior exactly (NewSessionWithOptions with zero options). An
+	// error fails closed: the session is not built and the run reports it.
+	SessionOptions func(ctx context.Context, tenantID, sessionID uuid.UUID) (bashbridge.SessionOptions, error)
 }
 
 // Output is one stream's bounded fact.
@@ -191,6 +201,8 @@ type Manager struct {
 	store  *store.Store
 	bridge *bashbridge.Bridge
 	upload *blob.Uploader
+	// sessionOptions is the per-session construction seam (nil = bridge default).
+	sessionOptions func(ctx context.Context, tenantID, sessionID uuid.UUID) (bashbridge.SessionOptions, error)
 	// uploadOverride replaces upload for tests that need a blocking Put to
 	// prove the output sink's cancel branch bounds Close.
 	uploadOverride outputUploader
@@ -280,19 +292,20 @@ func New(opts Options) (*Manager, error) {
 		logger = slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelWarn}))
 	}
 	return &Manager{
-		store:       opts.Store,
-		bridge:      bridge,
-		upload:      uploader,
-		tenant:      opts.TenantID,
-		now:         now,
-		logger:      logger,
-		maxGlobal:   maxGlobal,
-		maxPerGroup: maxPerGroup,
-		maxOutput:   maxOutput,
-		sweep:       interval,
-		progress:    progress,
-		live:        make(map[uuid.UUID]*liveJob),
-		stop:        make(chan struct{}),
+		store:          opts.Store,
+		bridge:         bridge,
+		upload:         uploader,
+		sessionOptions: opts.SessionOptions,
+		tenant:         opts.TenantID,
+		now:            now,
+		logger:         logger,
+		maxGlobal:      maxGlobal,
+		maxPerGroup:    maxPerGroup,
+		maxOutput:      maxOutput,
+		sweep:          interval,
+		progress:       progress,
+		live:           make(map[uuid.UUID]*liveJob),
+		stop:           make(chan struct{}),
 	}, nil
 }
 
@@ -307,6 +320,19 @@ func (m *Manager) sinkUploader() outputUploader {
 		return nil
 	}
 	return m.upload
+}
+
+// newSession builds one session through the configured seam. The nil seam
+// reproduces the bridge default (NewSessionWithOptions with zero options).
+func (m *Manager) newSession(ctx context.Context, tenantID, sessionID uuid.UUID) (*bashbridge.Session, error) {
+	if m.sessionOptions == nil {
+		return m.bridge.NewSessionWithOptions(ctx, bashbridge.SessionOptions{})
+	}
+	options, err := m.sessionOptions(ctx, tenantID, sessionID)
+	if err != nil {
+		return nil, fmt.Errorf("jobqueue: session options: %w", err)
+	}
+	return m.bridge.NewSessionWithOptions(ctx, options)
 }
 
 // flushStopContext is the manager-owned cancellation source of every job's
@@ -424,7 +450,7 @@ func (m *Manager) Sweep(ctx context.Context) (int, error) {
 // the job id and the head/tail produced so far.
 func (m *Manager) Run(ctx context.Context, tenantID, sessionID uuid.UUID, req RunRequest) (RunResult, error) {
 	if req.Timeout <= 0 {
-		return m.runSync(ctx, tenantID, req)
+		return m.runSync(ctx, tenantID, sessionID, req)
 	}
 	job, err := m.startJob(ctx, tenantID, sessionID, req)
 	if err != nil {
@@ -452,7 +478,7 @@ func (m *Manager) Run(ctx context.Context, tenantID, sessionID uuid.UUID, req Ru
 	}
 }
 
-func (m *Manager) runSync(ctx context.Context, tenantID uuid.UUID, req RunRequest) (RunResult, error) {
+func (m *Manager) runSync(ctx context.Context, tenantID, sessionID uuid.UUID, req RunRequest) (RunResult, error) {
 	if req.Command == "" {
 		return RunResult{}, errors.New("jobqueue: command is empty")
 	}
@@ -461,7 +487,18 @@ func (m *Manager) runSync(ctx context.Context, tenantID uuid.UUID, req RunReques
 	uploadCtx, cancel := context.WithTimeout(flushCtx, 30*time.Minute)
 	defer cancel()
 	started := m.now()
-	session, err := m.bridge.NewSession(flushCtx)
+	// The sync path builds its session for the explicit sessionID argument; the
+	// ambient context identity is only a fallback when the caller did not pass
+	// one (the bash backend stamps tenant/session on its context too). runJob
+	// uses job.sessionID the same way, so the seam sees one (tenant, session)
+	// pair for both paths.
+	syncSessionID := sessionID
+	if syncSessionID == uuid.Nil {
+		if identity, ok := bashbridge.SessionIdentityFromContext(ctx); ok {
+			syncSessionID = identity.SessionID
+		}
+	}
+	session, err := m.newSession(flushCtx, tenantID, syncSessionID)
 	if err != nil {
 		return RunResult{}, err
 	}
@@ -642,7 +679,7 @@ func (m *Manager) runJob(ctx context.Context, job *liveJob, req RunRequest) {
 		ctx = bashbridge.WithSessionIdentity(ctx, identity)
 		flushCtx = bashbridge.WithSessionIdentity(flushCtx, identity)
 	}
-	session, err := m.bridge.NewSession(flushCtx)
+	session, err := m.newSession(flushCtx, job.tenantID, job.sessionID)
 	var result bashbridge.Result
 	var runErr error
 	if err != nil {

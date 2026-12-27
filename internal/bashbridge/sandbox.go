@@ -241,13 +241,18 @@ func (b *Bridge) NewSessionWithOptions(ctx context.Context, opts SessionOptions)
 		// No ExecutionRequest.Timeout is ever set: upstream's timeout kills the
 		// command, keel's timeout keeps it running (GBASH-CONTRACT §6.1).
 	}
-	if opts.OnTrace != nil {
+	cwdTracker := newCommandCwdTracker()
+	if opts.OnTrace != nil || opts.Policy != nil {
 		options = append(options, gbash.WithTracing(gbash.TraceConfig{
 			// Policy events carry the policy's own subject/reason (never argv),
-			// so redaction loses nothing the caller needs.
+			// so redaction loses nothing the caller needs; call.expanded's
+			// Command.Dir is not redacted and feeds the cwd tracker.
 			Mode: gbash.TraceRedacted,
 			OnEvent: func(_ context.Context, event trace.Event) {
-				if event.Kind != trace.EventPolicyDenied || event.Policy == nil {
+				if event.Kind == trace.EventCallExpanded && event.Command != nil {
+					cwdTracker.record(event.Command.Dir)
+				}
+				if event.Kind != trace.EventPolicyDenied || event.Policy == nil || opts.OnTrace == nil {
 					return
 				}
 				opts.OnTrace(PolicyDenial{
@@ -274,12 +279,14 @@ func (b *Bridge) NewSessionWithOptions(ctx context.Context, opts SessionOptions)
 		return nil, fmt.Errorf("bashbridge: new session: %w", err)
 	}
 	return &Session{
-		bridge:  b,
-		runtime: runtime,
-		session: session,
-		mount:   mount,
-		workDir: workDir,
-		ctx:     ctx,
+		bridge:     b,
+		runtime:    runtime,
+		session:    session,
+		mount:      mount,
+		workDir:    workDir,
+		baseEnv:    mergeEnv(b.baseEnv, opts.BaseEnv),
+		ctx:        ctx,
+		cwdTracker: cwdTracker,
 	}, nil
 }
 

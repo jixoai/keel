@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jixoai/keel/internal/agentcore"
+	"github.com/jixoai/keel/internal/hostexec"
 	"github.com/jixoai/keel/internal/jobqueue"
 )
 
@@ -17,8 +18,8 @@ func TestShellPluginContributesOnlyInternalTools(t *testing.T) {
 	if plugin.ID != ShellPluginID {
 		t.Fatalf("id = %q", plugin.ID)
 	}
-	if len(plugin.Tools) != 3 {
-		t.Fatalf("tools = %d, want 3 (run, jobs, checkpoint)", len(plugin.Tools))
+	if len(plugin.Tools) != 4 {
+		t.Fatalf("tools = %d, want 4 (run, jobs, checkpoint, decide)", len(plugin.Tools))
 	}
 	for _, tool := range plugin.Tools {
 		if !tool.Internal {
@@ -200,5 +201,126 @@ func TestShellErrorShape(t *testing.T) {
 	}
 	if text := agentcore.ContentToText(result.Content); !strings.Contains(text, `"code":"invalid_arguments"`) {
 		t.Fatalf("text = %q", text)
+	}
+}
+
+// fakeGuardianAnswers records decide answers and returns a configurable result.
+type fakeGuardianAnswers struct {
+	caller   hostexec.Caller
+	request  string
+	decision string
+	reason   string
+	calls    int
+	result   hostexec.GuardianDecision
+	err      error
+}
+
+func (f *fakeGuardianAnswers) Answer(_ context.Context, caller hostexec.Caller, requestID, decision, reason string) (hostexec.GuardianDecision, error) {
+	f.caller, f.request, f.decision, f.reason = caller, requestID, decision, reason
+	f.calls++
+	return f.result, f.err
+}
+
+func decideCaller(tenant, session uuid.UUID) ShellCaller {
+	return func(context.Context, uuid.UUID, uuid.UUID) (hostexec.Caller, error) {
+		return hostexec.Caller{TenantID: tenant, AccountID: uuid.New(), BotID: "bot-parent", SessionID: session}, nil
+	}
+}
+
+func TestShellDecideRoutesToGuardianAnswers(t *testing.T) {
+	tenant, session := uuid.New(), uuid.New()
+	answers := &fakeGuardianAnswers{result: hostexec.GuardianDecision{Allowed: true, DecidedBy: "bot-parent", RequestID: "req-1"}}
+	opts := ShellOptions{GuardianAnswers: answers, Caller: decideCaller(tenant, session)}
+	ctx := WithRunScope(context.Background(), RunScope{TenantID: tenant, SessionID: session})
+	result, err := shellInvoke(ctx, opts, "decide", []byte(`{"requestId":"req-1","decision":"allow","reason":"ok"}`))
+	if err != nil {
+		t.Fatalf("decide: %v", err)
+	}
+	if answers.calls != 1 || answers.request != "req-1" || answers.decision != "allow" || answers.reason != "ok" {
+		t.Fatalf("answers call = %+v", answers)
+	}
+	if answers.caller.SessionID != session || answers.caller.TenantID != tenant || answers.caller.BotID != "bot-parent" {
+		t.Fatalf("decide caller = %+v", answers.caller)
+	}
+	if result.IsError != nil && *result.IsError {
+		t.Fatalf("decide result error: %#v", result.StructuredContent)
+	}
+	document := result.StructuredContent.(map[string]any)
+	if document["requestId"] != "req-1" || document["decision"] != "allow" || document["decidedBy"] != "bot-parent" {
+		t.Fatalf("decide document = %#v", document)
+	}
+}
+
+func TestShellDecideWithoutSeamIsTypedNotWired(t *testing.T) {
+	result, err := shellInvoke(context.Background(), ShellOptions{}, "decide", []byte(`{"requestId":"r","decision":"allow"}`))
+	if err != nil {
+		t.Fatalf("decide: %v", err)
+	}
+	problem := result.StructuredContent.(map[string]any)["error"].(map[string]any)
+	if problem["code"] != shellCodeNotWired {
+		t.Fatalf("unwired decide code = %v, want %s", problem["code"], shellCodeNotWired)
+	}
+}
+
+func TestShellDecideValidatesArgumentsAndMapsErrors(t *testing.T) {
+	tenant, session := uuid.New(), uuid.New()
+	ctx := WithRunScope(context.Background(), RunScope{TenantID: tenant, SessionID: session})
+	for _, raw := range []string{`not-json`, `{}`, `{"requestId":"r","decision":"maybe"}`} {
+		result, err := shellInvoke(ctx, ShellOptions{GuardianAnswers: &fakeGuardianAnswers{}, Caller: decideCaller(tenant, session)}, "decide", []byte(raw))
+		if err != nil {
+			t.Fatalf("decide %q: %v", raw, err)
+		}
+		problem := result.StructuredContent.(map[string]any)["error"].(map[string]any)
+		if problem["code"] != shellCodeInvalidArguments {
+			t.Fatalf("decide %q code = %v, want %s", raw, problem["code"], shellCodeInvalidArguments)
+		}
+	}
+	cases := []struct {
+		err  error
+		code string
+	}{
+		{hostexec.ErrGuardianRequestNotFound, shellCodeNotFound},
+		{hostexec.ErrGuardianNotAuthorized, shellCodePermissionDenied},
+		{hostexec.ErrGuardianNotParent, shellCodePermissionDenied},
+		{hostexec.ErrGuardianStale, shellCodeConflict},
+		{hostexec.ErrGuardianNotBound, shellCodeNotWired},
+		{errors.New("boom"), shellCodeBackendFailed},
+	}
+	for _, tc := range cases {
+		answers := &fakeGuardianAnswers{err: tc.err}
+		result, _ := shellInvoke(ctx, ShellOptions{GuardianAnswers: answers, Caller: decideCaller(tenant, session)},
+			"decide", []byte(`{"requestId":"r","decision":"deny"}`))
+		problem := result.StructuredContent.(map[string]any)["error"].(map[string]any)
+		if problem["code"] != tc.code {
+			t.Fatalf("decide error %v code = %v, want %s", tc.err, problem["code"], tc.code)
+		}
+	}
+	// The closed action list (including decide) is pinned by the tool-surface
+	// tests; here the decide validation vocabulary is pinned above.
+}
+
+// decidePluginToolInvocation drives the plugin's internal decide tool directly
+// and proves the internal tool is registered and Internal.
+func TestShellPluginDecideToolIsInternal(t *testing.T) {
+	plugin := NewShellPlugin(ShellOptions{})
+	var found *ToolSpec
+	for i := range plugin.Tools {
+		if plugin.Tools[i].Name == shellDecideTool {
+			found = &plugin.Tools[i]
+		}
+	}
+	if found == nil {
+		t.Fatalf("keel.shell does not expose %s", shellDecideTool)
+	}
+	if !found.Internal {
+		t.Fatalf("%s is model-facing; the bash aggregate tool reaches it via action", shellDecideTool)
+	}
+	result, err := found.Execute(context.Background(), "call-decide", []byte(`{"requestId":"r","decision":"allow"}`), nil)
+	if err != nil {
+		t.Fatalf("decide tool: %v", err)
+	}
+	problem := result.StructuredContent.(map[string]any)["error"].(map[string]any)
+	if problem["code"] != shellCodeNotWired {
+		t.Fatalf("unwired decide code = %v", problem["code"])
 	}
 }

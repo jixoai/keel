@@ -28,6 +28,7 @@ const (
 	DuplicatePattern     ValidationCode = "duplicate_pattern"
 	DenyExecutable       ValidationCode = "deny_executable"
 	ExecutableRefused    ValidationCode = "executable_refused"
+	ExecutableNeedsName  ValidationCode = "executable_needs_name"
 	TenantGuardian       ValidationCode = "tenant_guardian"
 	AliasTargetIsAlias   ValidationCode = "alias_target_is_alias"
 )
@@ -36,37 +37,39 @@ const (
 // structural failure (duplicate name, alias shape) to its own message without
 // re-implementing the rule checks.
 var (
-	errInvalidName      = errors.New("invalid command name")
-	errDuplicateName    = errors.New("duplicate rule name")
-	errInvalidAlias     = errors.New("invalid alias")
-	errAliasConflict    = errors.New("alias conflict")
-	errAliasOnDeny      = errors.New("deny rule cannot alias")
-	errAliasOnGuardian  = errors.New("guardian rule cannot alias")
-	errAliasRepeats     = errors.New("alias repeats the command name")
-	errAliasUsed        = errors.New("alias is already used")
-	errAliasShadows     = errors.New("alias shadows a reserved name")
-	errAliasTargetAlias = errors.New("alias targets another alias")
-	errInvalidMode      = errors.New("invalid rule mode")
-	errMissingName      = errors.New("rule name is empty")
-	errDenyExecutable   = errors.New("deny rule maps an executable")
+	errInvalidName         = errors.New("invalid command name")
+	errDuplicateName       = errors.New("duplicate rule name")
+	errInvalidAlias        = errors.New("invalid alias")
+	errAliasConflict       = errors.New("alias conflict")
+	errAliasOnDeny         = errors.New("deny rule cannot alias")
+	errAliasOnGuardian     = errors.New("guardian rule cannot alias")
+	errAliasRepeats        = errors.New("alias repeats the command name")
+	errAliasUsed           = errors.New("alias is already used")
+	errAliasShadows        = errors.New("alias shadows a reserved name")
+	errAliasTargetAlias    = errors.New("alias targets another alias")
+	errInvalidMode         = errors.New("invalid rule mode")
+	errMissingName         = errors.New("rule name is empty")
+	errDenyExecutable      = errors.New("deny rule maps an executable")
+	errExecutableNeedsName = errors.New("executable mapping needs a command name")
 )
 
 // Cause helpers for callers that map a rule-language refusal onto their own
 // error vocabulary. These match the Cause of a *ValidationError.
 var (
-	ErrInvalidName        = errInvalidName
-	ErrDuplicateName      = errDuplicateName
-	ErrInvalidAlias       = errInvalidAlias
-	ErrAliasConflict      = errAliasConflict
-	ErrAliasOnDenyRule    = errAliasOnDeny
-	ErrAliasOnGuardian    = errAliasOnGuardian
-	ErrAliasRepeatsName   = errAliasRepeats
-	ErrAliasAlreadyUsed   = errAliasUsed
-	ErrAliasShadows       = errAliasShadows
-	ErrAliasTargetsAlias  = errAliasTargetAlias
-	ErrInvalidRuleMode    = errInvalidMode
-	ErrMissingRuleName    = errMissingName
-	ErrDenyRuleExecutable = errDenyExecutable
+	ErrInvalidName         = errInvalidName
+	ErrDuplicateName       = errDuplicateName
+	ErrInvalidAlias        = errInvalidAlias
+	ErrAliasConflict       = errAliasConflict
+	ErrAliasOnDenyRule     = errAliasOnDeny
+	ErrAliasOnGuardian     = errAliasOnGuardian
+	ErrAliasRepeatsName    = errAliasRepeats
+	ErrAliasAlreadyUsed    = errAliasUsed
+	ErrAliasShadows        = errAliasShadows
+	ErrAliasTargetsAlias   = errAliasTargetAlias
+	ErrInvalidRuleMode     = errInvalidMode
+	ErrMissingRuleName     = errMissingName
+	ErrDenyRuleExecutable  = errDenyExecutable
+	ErrExecutableNeedsName = errExecutableNeedsName
 )
 
 // ValidationError is the structured refusal of one rule (or the policy header
@@ -217,6 +220,16 @@ func NormalizeAndValidate(policy Policy, opts ValidateOptions) (Policy, error) {
 				Code: MissingSelector, Index: index,
 				Detail: "a rule needs a name",
 				Cause:  errMissingName,
+			}
+		}
+		if executable != "" && name == "" {
+			// Executable is a mapping for a named rule, not a selector on its own.
+			// An executable-only rule would otherwise never match and silently fall
+			// through to the policy default (including a guardian rule).
+			return Policy{}, &ValidationError{
+				Code: ExecutableNeedsName, Index: index, Subject: executable,
+				Detail: "an executable mapping needs an exact command name",
+				Cause:  errExecutableNeedsName,
 			}
 		}
 		if opts.AllowPatterns {

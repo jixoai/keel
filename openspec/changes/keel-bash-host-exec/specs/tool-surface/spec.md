@@ -16,20 +16,7 @@
 - **THEN** 请求被回答并记录 decider；没有匹配的待决请求时返回 `not_found`，不产生任何授权
 
 ### Requirement: bash 是主桥
-
-Agent MUST 能通过 `bash` 完成系统操作；bash MUST 由 gbash 提供（可注入自定义命令、自定义
-文件系统、跨平台）。gbash 的版本、协议帧、进程模型与许可证 MUST 冻结在
-`docs/GBASH-CONTRACT.md`（pin `v0.0.41`；进程内 goroutine、无真实进程、`$$`=1）。
-`timeout` MUST 是工具参数，MUST NOT 依赖 bash 的 `timeout` 命令，MUST NOT 使用上游
-`ExecutionRequest.Timeout`（其语义是取消+杀，与 keel 冲突）。超时 MUST NOT kill 命令，
-而是转入后台作业并返回超时信息与作业 id。
-**宿主可执行文件**：`bash` 的会话宿主命令视图 MUST 由有效可执行策略（`shell.host_exec`，
-见 `shell-host-exec` spec）控制，默认开放；策略支持全开 / 自定义黑名单 / 自定义白名单
-（含别名）/ guardian 鉴权；宿主进程 MUST 由独立 host-command 包执行（`internal/bashbridge`
-保持无 `os/exec`），以 keel 进程身份运行，进程组可终止、输出有界、环境构造而非继承；
-策略拒绝 MUST 是结构化 `policy.denied` trace 或类型化拒绝，MUST NOT 由 stderr 文本推断。
-`bash` 的 `shell.exec` 权限键 MUST 仍是执行的前置门，策略 MUST NOT 授予或撤销该键。
-
+Agent MUST 能通过 `bash` 完成系统操作；bash MUST 由 gbash 提供（可注入命令、自定义文件系统、跨平台）。gbash 的版本、协议帧、进程模型与许可证 MUST 冻结在 `docs/GBASH-CONTRACT.md`（pin `v0.0.41`；进程内 goroutine、无真实进程、`$$`=1）。`timeout` MUST 是工具参数，MUST NOT 依赖 bash 的 `timeout` 命令或上游 `ExecutionRequest.Timeout`；超时 MUST NOT kill，而是转入后台作业并返回作业 id。宿主命令视图 MUST 由 `shell.host_exec` 策略控制，默认开放，支持全开/黑名单/白名单+别名/guardian；宿主进程 MUST 由独立 host-command 包执行（`bashbridge` 无 `os/exec`），进程组可终止、输出有界、环境构造；拒绝 MUST 是结构化 trace 或类型化拒绝。`shell.exec` 仍是执行前置门，策略 MUST NOT 授予或撤销该键。
 #### Scenario: 超时转后台
 - **GIVEN** 一条命令以 `timeout=30s` 启动
 - **WHEN** 30 秒后仍未结束

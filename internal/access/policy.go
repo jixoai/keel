@@ -259,11 +259,11 @@ func (e EffectivePolicyChain) Evaluate(commandName string) execpolicy.Evaluation
 }
 
 // DecidingScope returns the PolicySubject whose policy produced the decision,
-// or false when the deployment default decided.
+// including when that policy's default (not a rule) decided. It returns false
+// only for the no-policy deployment default (PolicyIndex -1). The evaluation's
+// DecidingDefault remains available when the caller must distinguish a rule
+// match from a scope default.
 func (e EffectivePolicyChain) DecidingScope(evaluation execpolicy.Evaluation) (PolicySubject, bool) {
-	if evaluation.DecidingDefault {
-		return PolicySubject{}, false
-	}
 	if evaluation.PolicyIndex >= 0 && evaluation.PolicyIndex < len(e.Policies) {
 		return e.Policies[evaluation.PolicyIndex].Subject, true
 	}

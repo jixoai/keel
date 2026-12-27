@@ -88,6 +88,9 @@ var toolPermissionCatalog = []ToolPermission{
 	// An explicit checkpoint persists the session workspace into layerfs: a file
 	// write, not another command execution.
 	{Tool: Bash, Action: ActionCheckpoint, Key: access.KeyFileWrite},
+	// An explicit guardian answer is a session write authorized by shell.exec
+	// (the same key bash run/jobs use; change keel-bash-host-exec, #621).
+	{Tool: Bash, Action: ActionDecide, Key: access.KeyShellExec},
 
 	{Tool: Read, Key: access.KeyFileRead},
 	{Tool: Write, Key: access.KeyFileWrite},

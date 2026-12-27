@@ -179,7 +179,7 @@ func TestBashSchemaAndClosedActionSet(t *testing.T) {
 		names = append(names, name)
 	}
 	sort.Strings(names)
-	want := []string{"action", "command", "cwd", "env", "jobId", "operation", "timeoutMs"}
+	want := []string{"action", "command", "cwd", "decision", "env", "jobId", "operation", "reason", "requestId", "timeoutMs"}
 	if !reflect.DeepEqual(names, want) {
 		t.Fatalf("bash schema properties = %v, want the closed set %v", names, want)
 	}
@@ -188,8 +188,8 @@ func TestBashSchemaAndClosedActionSet(t *testing.T) {
 	}
 	problem := errorDocument(t, runAction(t, tool, `{"action":"unknown"}`))
 	available, ok := problem["availableActions"].([]string)
-	if !ok || !reflect.DeepEqual(available, []string{"run", "jobs", "checkpoint"}) {
-		t.Fatalf("bash actions = %#v, want [run jobs checkpoint]", problem["availableActions"])
+	if !ok || !reflect.DeepEqual(available, []string{"run", "jobs", "checkpoint", "decide"}) {
+		t.Fatalf("bash actions = %#v, want [run jobs checkpoint decide]", problem["availableActions"])
 	}
 }
 
@@ -199,6 +199,7 @@ func TestBashActionsNeedBackend(t *testing.T) {
 		`{"action":"run","command":"ls"}`,
 		`{"action":"jobs","operation":"list"}`,
 		`{"action":"checkpoint"}`,
+		`{"action":"decide","requestId":"req-1","decision":"allow"}`,
 	} {
 		problem := errorDocument(t, runAction(t, registry[toolsurface.Bash], args))
 		if problem["code"] != toolsurface.CodeNotWired {
@@ -210,8 +211,8 @@ func TestBashActionsNeedBackend(t *testing.T) {
 		t.Fatalf("unknown bash action code = %v, want unknown_action", problem["code"])
 	}
 	available, ok := problem["availableActions"].([]string)
-	if !ok || !reflect.DeepEqual(available, []string{"run", "jobs", "checkpoint"}) {
-		t.Fatalf("bash available actions = %#v, want the closed run/jobs/checkpoint set", problem["availableActions"])
+	if !ok || !reflect.DeepEqual(available, []string{"run", "jobs", "checkpoint", "decide"}) {
+		t.Fatalf("bash available actions = %#v, want the closed run/jobs/checkpoint/decide set", problem["availableActions"])
 	}
 }
 
