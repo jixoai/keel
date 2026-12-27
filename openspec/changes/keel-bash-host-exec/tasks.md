@@ -386,6 +386,8 @@
       `TestResolutionCustomEnvPATH`,
       `TestResolutionAuditPerTargetToken`,
       `TestHostExecResolutionRootAndNestedPATH`,
+      `TestResolutionStubSignatureIsAuthoritative`,
+      `TestResolutionRelativeSlashAuditTokens`,
       `TestValidateRefusals/executable-only_allow_rule_is_refused`,
       `TestValidateRefusals/executable-only_guardian_rule_is_refused`,
       `TestValidatePermissionPolicyRefusesExecutableOnly`.
@@ -473,6 +475,8 @@
       `TestResolutionCustomEnvPATH`,
       `TestResolutionAuditPerTargetToken`,
       `TestHostExecResolutionRootAndNestedPATH`,
+      `TestResolutionStubSignatureIsAuthoritative`,
+      `TestResolutionRelativeSlashAuditTokens`,
       `TestValidateRefusals/executable-only_allow_rule_is_refused`,
       `TestValidateRefusals/executable-only_guardian_rule_is_refused`,
       `TestValidatePermissionPolicyRefusesExecutableOnly`.

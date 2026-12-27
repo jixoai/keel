@@ -183,13 +183,14 @@ A host command refused by the executable policy MUST produce the shell's structu
 - **GIVEN** a policy denying the virtual `ls` and the injected builtin `jobs`
 - **WHEN** the session runs `command -v ls`, `command -v jobs`, `type jobs`, `which jobs` and `jobs`
 - **THEN** `command -v ls` and `type ls` return nonzero with no host path, `command -v jobs` / `type jobs` report the shell builtin with status 0, and `which jobs` plus executing `jobs` return 126
-- **AND** each resolution query emits one `session.host_exec_denied` per denied target token (a bare target looked up through repeated PATH directories, including duplicates of one directory, is one audit; two tokens with the same basename audit separately; a slash-path target is one concrete stub path)
+- **AND** each resolution query emits one `session.host_exec_denied` per denied target token (a bare target looked up through repeated PATH directories, including duplicates of one directory, is one audit; two tokens with the same basename audit separately; an absolute slash-path target is one concrete stub path and a cwd-relative slash-path target is matched when its refused stub path is resolved, so each token audits once)
 
 #### Scenario: resolution truth is fixed at session build
 - **GIVEN** a session built while `vite` was permitted, and a live policy row that later denies `vite`
 - **WHEN** the session runs `command -v vite` or `type vite` and then `vite`
 - **THEN** execution of `vite` is refused on the next command by the live deny, while resolution (`command -v`, `type`) reflects the build-time view until the next session build
-- **AND** once the deny exists at build time, `command -v vite` returns nonzero and prints no path wherever gbash installs its virtual command stubs (its session-init base PATH dirs, per-run `env.PATH` including root/relative spellings, in-script PATH assignments, nested subexec PATH, and stubs accumulated from earlier runs of the same session), with no effect on later `[[ -e /usr/bin/vite ]]`, non-stub paths, real workspace files or directory listings in the same session
+- **AND** once the deny exists at build time, `command -v vite` returns nonzero and prints no path wherever gbash installs its virtual command stubs (its session-init base PATH dirs, per-run `env.PATH` including root/relative spellings, in-script PATH assignments, nested subexec PATH, and stubs accumulated from earlier runs of the same session), with no effect on later `[[ -e /usr/bin/vite ]]`, non-stub paths, real workspace files (for example a script with a shebang) or directory listings in the same session
+- **AND** a workspace or temporary file whose first line is the gbash stub signature for its basename is a virtual command stub to gbash itself and is refused and audited like any registry stub
 
 #### Scenario: refusal text cannot forge a denial
 - **GIVEN** a policy denying `git` and a permitted command printing `git: command not found`

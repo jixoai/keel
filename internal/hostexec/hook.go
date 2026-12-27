@@ -380,20 +380,30 @@ func newSessionHook(b *Builder, view View) *sessionHook {
 	}
 }
 
-// resolutionQueryState is one resolution builtin's per-goroutine audit budget:
-// one credit per stub-relevant target token, counted by subject basename. A
-// bare token is always stub-relevant (gbash installs a stub for every registered
-// command name); a slash-path token is stub-relevant only when its target is a
-// gbash virtual command stub, so a non-stub path token such as `/tmp/<name>`
-// adds no credit. Every refused stub stat spends one credit: a token searched
-// through several PATH directories (or a repeated directory) can trigger
-// several refused stats, but the query emits at most one audit per token across
-// them, and each token triggers at least one refused stub stat, so the query's
-// total audits equal its stub-relevant token count. Two tokens with the same
-// basename are two credits and audit separately.
+// resolutionQueryState is one resolution builtin's per-goroutine audit budget.
+// Bare target tokens (and absolute slash-path tokens that name a gbash stub)
+// carry one static credit each, keyed by subject basename. Relative slash-path
+// tokens cannot be resolved to one path before the shell's cwd is known (the
+// cwd is a shell variable, not a filesystem fact), so they stay as pending
+// tokens and are credited lazily in AllowPath when a refused stub path matches
+// their relative suffix; a basename that already has static credits is covered
+// by those credits, so a relative token naming the same subject does not add
+// an audit. Non-stub path tokens never match a refused stub and spend no
+// credit. Each refused stub stat spends one credit; a token searched through
+// several PATH directories (or a repeated directory) can trigger several
+// refused stats, but still audits at most once per token.
 type resolutionQueryState struct {
 	remaining map[string]int
 	emitted   map[string]int
+	relative  []relativeResolutionToken
+}
+
+// relativeResolutionToken is one relative slash-path target of a resolution
+// query, kept for lazy credit when its suffix matches a refused stub path.
+type relativeResolutionToken struct {
+	base     string
+	segments []string
+	emitted  bool
 }
 
 // sessionHook implements bashbridge.Policy for one session.
@@ -734,20 +744,38 @@ func (h *sessionHook) beginResolutionQuery(ctx context.Context, name string, arg
 		remaining: make(map[string]int, len(targets)),
 		emitted:   make(map[string]int, len(targets)),
 	}
+	var relative []relativeResolutionToken
 	for _, target := range targets {
 		subject := resolutionSubjectName(target)
 		if subject == "" {
 			continue
 		}
-		if clean, ok := slashResolutionTarget(target); ok {
-			// A slash-path token is one concrete file, not a PATH search: only
-			// a gbash command stub can produce a refused stub stat. A non-stub
-			// path token (e.g. /tmp/vite) contributes no audit credit.
-			if !bashbridge.IsVirtualCommandStub(ctx, clean) {
+		if normalized, absolute, ok := slashResolutionTarget(target); ok {
+			if !absolute {
+				// A relative slash token's real path depends on the shell cwd,
+				// which is not a filesystem fact here; keep it pending and credit
+				// it in AllowPath when a refused stub path matches its suffix.
+				if segments := relativeResolutionSegments(normalized); len(segments) > 0 {
+					relative = append(relative, relativeResolutionToken{base: subject, segments: segments})
+				}
 				continue
 			}
+			// An absolute slash token is one concrete file, not a PATH search:
+			// only a gbash command stub can produce a refused stub stat.
+			if bashbridge.IsVirtualCommandStub(ctx, normalized) {
+				state.remaining[subject]++
+			}
+			continue
 		}
 		state.remaining[subject]++
+	}
+	for _, token := range relative {
+		// A basename already carrying static credits (another bare token or an
+		// absolute stub token) is covered by those credits.
+		if state.remaining[token.base] > 0 {
+			continue
+		}
+		state.relative = append(state.relative, token)
 	}
 	id := currentGoroutineID()
 	h.mu.Lock()
@@ -759,19 +787,60 @@ func (h *sessionHook) beginResolutionQuery(ctx context.Context, name string, arg
 }
 
 // slashResolutionTarget reports whether a resolution target contains a path
-// separator and returns its cleaned sandbox absolute path. gbash normalizes a
-// relative slash path against the shell working directory, so a path token
-// resolves to one concrete stub file rather than a PATH search.
-func slashResolutionTarget(raw string) (string, bool) {
+// separator and returns its normalized path and whether it is absolute. A
+// relative slash target is normalized lexically but not anchored at "/": gbash
+// resolves it against the shell working directory.
+// Relative targets return absolute=false and are kept pending for lazy audit
+// credit matching in AllowPath.
+func slashResolutionTarget(raw string) (normalized string, absolute bool, ok bool) {
 	target := strings.TrimSpace(raw)
 	if target == "" || !strings.ContainsAny(target, "/\\") {
-		return "", false
+		return "", false, false
 	}
-	normalized := strings.ReplaceAll(target, "\\", "/")
-	if !strings.HasPrefix(normalized, "/") {
-		normalized = "/" + normalized
+	normalized = strings.ReplaceAll(target, "\\", "/")
+	if strings.HasPrefix(normalized, "/") {
+		return path.Clean(normalized), true, true
 	}
-	return path.Clean(normalized), true
+	return path.Clean(normalized), false, true
+}
+
+// relativeResolutionSegments returns the path suffix of a lexically normalized
+// relative slash target. Leading "." and ".." segments are dropped because the
+// shell cwd depth is unknown here; the remaining suffix is matched against the
+// absolute path gbash actually stats.
+func relativeResolutionSegments(cleaned string) []string {
+	parts := strings.Split(cleaned, "/")
+	index := 0
+	for index < len(parts) && (parts[index] == "" || parts[index] == "." || parts[index] == "..") {
+		index++
+	}
+	segments := make([]string, 0, len(parts)-index)
+	for _, part := range parts[index:] {
+		if part != "" && part != "." {
+			segments = append(segments, part)
+		}
+	}
+	return segments
+}
+
+// resolutionPathSuffixMatches reports whether the absolute refused stub path
+// ends with a relative target's path segments.
+func resolutionPathSuffixMatches(target string, segments []string) bool {
+	if len(segments) == 0 {
+		return false
+	}
+	target = path.Clean(strings.ReplaceAll(target, "\\", "/"))
+	parts := strings.Split(strings.TrimPrefix(target, "/"), "/")
+	if len(parts) < len(segments) {
+		return false
+	}
+	tail := parts[len(parts)-len(segments):]
+	for index := range segments {
+		if tail[index] != segments[index] {
+			return false
+		}
+	}
+	return true
 }
 
 // commandResolutionTargets reports the targets of `command CMD ARG...` only
@@ -934,8 +1003,11 @@ func (h *sessionHook) refuseDeniedResolutionTargets(argv []string) error {
 // truthful with a script-level failure status (not a fatal AllowBuiltin abort),
 // and the audit event is emitted here because here is where the refusal is
 // actually decided (never for an invalid option, a shadowing builtin function
-// or a non-stub path; a workspace file named like a denied command stays
-// visible). Shadowing only the target (`vite(){}`) still resolves the command
+// or a non-stub path). A real workspace file named like a denied command (for
+// example a script with a shebang) stays visible; a file whose first line is
+// the gbash stub signature for its basename is a virtual command stub to gbash
+// itself and is refused and audited like any registry stub. Shadowing only the
+// target (`vite(){}`) still resolves the command
 // name and audits the refused stub stat once; the shell reports the function.
 //
 // The scope is the resolution builtin's own call stack plus a per-goroutine
@@ -965,7 +1037,7 @@ func (h *sessionHook) AllowPath(ctx context.Context, action bashbridge.PathActio
 	if !denied {
 		return nil
 	}
-	if h.shouldAuditResolution(name) {
+	if h.shouldAuditResolution(clean, name) {
 		evaluation := h.view.evaluateFor(h.view.Effective, name)
 		scopeKind, scopeID := ScopeOf(h.view.Effective, evaluation)
 		h.emitDenied(h.principal, Event{Subject: name, Resolved: attributionIdentity(evaluation, name), Kind: "command",
@@ -976,13 +1048,13 @@ func (h *sessionHook) AllowPath(ctx context.Context, action bashbridge.PathActio
 }
 
 // shouldAuditResolution reports whether this refused stub stat emits an audit:
-// one per denied, stub-relevant target token of the current query. A token
-// searched through several PATH directories (or a repeated directory) spends one
-// credit across its refused stub stats; a second token with the same basename
-// audits separately; a non-stub path token never spends a credit and never
-// reaches this function because its stat is not a stub. State is per goroutine,
-// replaced at each command/type builtin gate.
-func (h *sessionHook) shouldAuditResolution(name string) bool {
+// one per denied, stub-relevant target token of the current query. A static
+// credit (bare token or absolute stub token) is spent across the token's
+// refused stub stats; a relative slash token is credited when the refused stub
+// path matches its relative suffix; a non-stub path token never spends a
+// credit and never reaches this function because its stat is not a stub. State
+// is per goroutine, replaced at each command/type builtin gate.
+func (h *sessionHook) shouldAuditResolution(clean, name string) bool {
 	id := currentGoroutineID()
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -990,11 +1062,25 @@ func (h *sessionHook) shouldAuditResolution(name string) bool {
 	if !ok {
 		return true
 	}
-	if state.remaining[name] <= 0 || state.emitted[name] >= state.remaining[name] {
-		return false
+	if state.remaining[name] > 0 {
+		if state.emitted[name] >= state.remaining[name] {
+			return false
+		}
+		state.emitted[name]++
+		return true
 	}
-	state.emitted[name]++
-	return true
+	for index := range state.relative {
+		token := &state.relative[index]
+		if token.emitted || token.base != name {
+			continue
+		}
+		if !resolutionPathSuffixMatches(clean, token.segments) {
+			continue
+		}
+		token.emitted = true
+		return true
+	}
+	return false
 }
 
 // inResolutionBuiltin reports whether the current goroutine's call stack is
