@@ -2060,66 +2060,81 @@ func TestResolutionCustomEnvPATH(t *testing.T) {
 	}
 	defer session.Close()
 	for _, tc := range []struct {
-		path    string
-		scripts []string
-		audits  int
+		path   string
+		script string
+		audits int
 	}{
 		// Absolute/root-normalized PATH spellings search the gbash stub dirs
 		// (session-init /usr/bin:/bin, the run's PATH, or /) for bare names, and
 		// explicit slash paths resolve directly.
-		{"/tmp/xyz:/usr/bin:/bin", []string{
-			"command -v vite; echo rc=$?", "type vite; echo rc=$?", "command -v ls; echo rc=$?",
-			"type ls; echo rc=$?", "command -v /usr/bin/vite; echo rc=$?", "type /usr/bin/vite; echo rc=$?",
-			"command -p -v vite; echo rc=$?", "command -pV vite; echo rc=$?", "type -P /usr/bin/vite; echo rc=$?",
-		}, 1},
-		{"/tmp/xyz", []string{
-			"command -v vite; echo rc=$?", "type vite; echo rc=$?", "command -v ls; echo rc=$?",
-			"type ls; echo rc=$?", "command -v /usr/bin/vite; echo rc=$?", "type /usr/bin/vite; echo rc=$?",
-			"command -p -v vite; echo rc=$?", "command -pV vite; echo rc=$?", "type -P /usr/bin/vite; echo rc=$?",
-		}, 1},
-		{"/usr/bin", []string{
-			"command -v vite; echo rc=$?", "type vite; echo rc=$?", "command -v /bin/vite; echo rc=$?",
-			"command -pv vite; echo rc=$?", "command -p -v vite; echo rc=$?",
-		}, 1},
-		{"/", []string{"command -v vite; echo rc=$?", "type vite; echo rc=$?"}, 1},
-		{"///", []string{"command -v vite; echo rc=$?", "type vite; echo rc=$?"}, 1},
-		{"/./", []string{"command -v vite; echo rc=$?", "type vite; echo rc=$?"}, 1},
-		{"/a/..", []string{"command -v vite; echo rc=$?", "type vite; echo rc=$?"}, 1},
-		{"..", []string{"command -v vite; echo rc=$?", "type vite; echo rc=$?"}, 1},
+		{"/tmp/xyz:/usr/bin:/bin", "command -v vite; echo rc=$?", 1},
+		{"/tmp/xyz:/usr/bin:/bin", "type vite; echo rc=$?", 1},
+		{"/tmp/xyz:/usr/bin:/bin", "command -v ls; echo rc=$?", 1},
+		{"/tmp/xyz:/usr/bin:/bin", "type ls; echo rc=$?", 1},
+		{"/tmp/xyz:/usr/bin:/bin", "command -v /usr/bin/vite; echo rc=$?", 1},
+		{"/tmp/xyz:/usr/bin:/bin", "type /usr/bin/vite; echo rc=$?", 1},
+		{"/tmp/xyz:/usr/bin:/bin", "command -p -v vite; echo rc=$?", 1},
+		{"/tmp/xyz:/usr/bin:/bin", "command -pV vite; echo rc=$?", 1},
+		{"/tmp/xyz:/usr/bin:/bin", "type -P /usr/bin/vite; echo rc=$?", 1},
+		{"/tmp/xyz", "command -v vite; echo rc=$?", 1},
+		{"/tmp/xyz", "type vite; echo rc=$?", 1},
+		{"/tmp/xyz", "command -v ls; echo rc=$?", 1},
+		{"/tmp/xyz", "type ls; echo rc=$?", 1},
+		{"/tmp/xyz", "command -v /usr/bin/vite; echo rc=$?", 1},
+		{"/tmp/xyz", "type /usr/bin/vite; echo rc=$?", 1},
+		{"/tmp/xyz", "command -p -v vite; echo rc=$?", 1},
+		{"/tmp/xyz", "command -pV vite; echo rc=$?", 1},
+		{"/tmp/xyz", "type -P /usr/bin/vite; echo rc=$?", 1},
+		{"/usr/bin", "command -v vite; echo rc=$?", 1},
+		{"/usr/bin", "type vite; echo rc=$?", 1},
+		{"/usr/bin", "command -v /bin/vite; echo rc=$?", 1},
+		{"/usr/bin", "command -pv vite; echo rc=$?", 1},
+		{"/usr/bin", "command -p -v vite; echo rc=$?", 1},
+		{"/", "command -v vite; echo rc=$?", 1},
+		{"/", "type vite; echo rc=$?", 1},
+		{"///", "command -v vite; echo rc=$?", 1},
+		{"///", "type vite; echo rc=$?", 1},
+		{"/./", "command -v vite; echo rc=$?", 1},
+		{"/./", "type vite; echo rc=$?", 1},
+		{"/a/..", "command -v vite; echo rc=$?", 1},
+		{"/a/..", "type vite; echo rc=$?", 1},
+		{"..", "command -v vite; echo rc=$?", 1},
+		{"..", "type vite; echo rc=$?", 1},
 		// A relative or empty PATH entry is searched relative to the shell cwd
-		// by gbash's resolver (not the stub dir gbash creates), so bare names
-		// print nothing and refuse nothing; explicit slash paths and -p still
-		// reach the stub dirs and are refused with one audit.
-		{".", []string{"command -v vite; echo rc=$?", "type vite; echo rc=$?", "type /usr/bin/vite; echo rc=$?", "command -p -v vite; echo rc=$?"}, -1},
-		{"tmp", []string{"command -v vite; echo rc=$?", "type vite; echo rc=$?", "type /usr/bin/vite; echo rc=$?", "command -p -v vite; echo rc=$?"}, -1},
-		{":", []string{"command -v vite; echo rc=$?", "type vite; echo rc=$?", "type /usr/bin/vite; echo rc=$?", "command -p -v vite; echo rc=$?"}, -1},
+		// by gbash's resolver (not the stub dir gbash creates at /), so bare
+		// names print nothing and refuse nothing; explicit slash paths and -p
+		// still reach the stub dirs and are refused with one audit.
+		{".", "command -v vite; echo rc=$?", 0},
+		{".", "type vite; echo rc=$?", 0},
+		{".", "type /usr/bin/vite; echo rc=$?", 1},
+		{".", "command -p -v vite; echo rc=$?", 1},
+		{"tmp", "command -v vite; echo rc=$?", 0},
+		{"tmp", "type vite; echo rc=$?", 0},
+		{"tmp", "type /usr/bin/vite; echo rc=$?", 1},
+		{"tmp", "command -p -v vite; echo rc=$?", 1},
+		{":", "command -v vite; echo rc=$?", 0},
+		{":", "type vite; echo rc=$?", 0},
+		{":", "type /usr/bin/vite; echo rc=$?", 1},
+		{":", "command -p -v vite; echo rc=$?", 1},
 	} {
-		for _, script := range tc.scripts {
-			env.resetEvents()
-			_, out, errOut, _ := env.runScriptWithEnv(ctx, session, script, map[string]string{"PATH": tc.path})
-			if strings.Contains(out, "vite") || strings.Contains(out, "ls") || !strings.Contains(out, "rc=1") {
-				t.Fatalf("PATH=%s %q = stdout%q stderr=%q, want rc=1 with no path printed", tc.path, script, out, errOut)
-			}
-			audits := env.eventsNamed(EventHostExecDenied)
-			want := tc.audits
-			if want < 0 {
-				want = 0
-				if strings.Contains(script, "/") || strings.Contains(script, "-p") {
-					want = 1
-				}
-			}
-			if len(audits) != want {
-				t.Fatalf("PATH=%s %q audits = %d, want %d", tc.path, script, len(audits), want)
-			}
+		env.resetEvents()
+		_, out, errOut, _ := env.runScriptWithEnv(ctx, session, tc.script, map[string]string{"PATH": tc.path})
+		if strings.Contains(out, "vite") || strings.Contains(out, "ls") || !strings.Contains(out, "rc=1") {
+			t.Fatalf("PATH=%s %q = stdout%q stderr=%q, want rc=1 with no path printed", tc.path, tc.script, out, errOut)
 		}
+		if audits := env.eventsNamed(EventHostExecDenied); len(audits) != tc.audits {
+			t.Fatalf("PATH=%s %q audits = %d, want %d", tc.path, tc.script, len(audits), tc.audits)
+		}
+	}
+	for _, pathValue := range []string{"/tmp/xyz:/usr/bin:/bin", "/tmp/xyz", "/usr/bin", "/", "///", "/./", "/a/..", "..", ".", "tmp", ":"} {
 		// A non-stub path and an ordinary file test are unaffected.
 		env.resetEvents()
-		_, out, errOut, _ := env.runScriptWithEnv(ctx, session, "command test -e /usr/bin/vite; echo rc=$?", map[string]string{"PATH": tc.path})
+		_, out, errOut, _ := env.runScriptWithEnv(ctx, session, "command test -e /usr/bin/vite; echo rc=$?", map[string]string{"PATH": pathValue})
 		if !strings.Contains(out, "rc=0") || strings.Contains(errOut, "denied") {
-			t.Fatalf("PATH=%s file test = stdout%q stderr=%q", tc.path, out, errOut)
+			t.Fatalf("PATH=%s file test = stdout%q stderr=%q", pathValue, out, errOut)
 		}
 		if audits := env.eventsNamed(EventHostExecDenied); len(audits) != 0 {
-			t.Fatalf("PATH=%s file test audits = %d, want 0", tc.path, len(audits))
+			t.Fatalf("PATH=%s file test audits = %d, want 0", pathValue, len(audits))
 		}
 	}
 	// In-script PATH assignments and nested subexec (bash -c / env CMD) install
