@@ -1436,8 +1436,10 @@ in this change. Historical entries (B0/planning snapshots on `sg-v1.8.1`/
   product call site; `BubbleReactions` unused); no product call-site
   migration, no style override, no product source change; no breaking change.
   **sg's own dev tree now requires nsh 0.11.1+ (CI/README); Keel's consumption
-  does not change — Keel's own nsh pin is untouched** (`web/nsh.lock` nsh-extra
-  ^0.11.0, CI setup-nsh v0.10.0, local nsh 0.11.0). Theme sha unchanged
+  does not change — Keel's own nsh pin is untouched** (`web/nsh.json`/
+  `web/kit/nsh.json` require `nsh-extra ^0.11.0`; both `nsh.lock` files resolve
+  `0.11.0`; CI/release setup-nsh `v0.11.0`; local `nsh 0.11.0 (02c8f4f)`).
+  Theme sha unchanged
   (`e288bd5b…` at Keel); both `nsh.lock` files, `web/nsh.json`/`web/kit/nsh.json`,
   app version and `docs/releases/*` untouched. Version refs -> `sg-v2.9.11`:
   NOTICE, PRODUCT-DESIGN, README, smoke `SG_VERSION=2.9.11` + `sgVersion=2.9.11`

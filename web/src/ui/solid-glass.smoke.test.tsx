@@ -323,9 +323,11 @@ test("TUI: the Solid Glass barrel forwards the upstream public export surface", 
   // runtime-visible export change. Upstream delta 5 commits / 51 files
   // +295/−133; counts 701 tests / 76 files unchanged · contract gate 586
   // unchanged · ai-parity 114 unchanged · contrast gate 85 unchanged. Keel's
-  // own nsh pin is untouched (web/nsh.lock nsh-extra ^0.11.0, CI setup-nsh
-  // v0.10.0, local nsh 0.11.0 — the requirement is on sg's own dev tree).
-  // The additive surface above is unchanged at the current pin.
+  // own nsh pin is untouched (web/nsh.json + web/kit/nsh.json require
+  // nsh-extra ^0.11.0; both nsh.lock files resolve 0.11.0; CI/release
+  // setup-nsh v0.11.0; local nsh 0.11.0 (02c8f4f) — the requirement is on
+  // sg's own dev tree). The additive surface above is unchanged at the
+  // current pin.
   // New named export on the barrel: `sheetWindowInset` (window.ts, re-exported
   // by `export * from "./window"` in index.ts). Absent on sg-v2.9.9, so this
   // fails on the previous pin. Behaviour: 0 for non-top-edge (bottom) panels,

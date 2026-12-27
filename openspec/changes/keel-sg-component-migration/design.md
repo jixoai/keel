@@ -24,7 +24,9 @@
 > modules · contract gate 586 unchanged · ai-parity 114 unchanged · contrast
 > gate 85 unchanged · theme sha unchanged · `scripts/lint-solid-glass.mjs`
 > unchanged; Keel has no call-site change and Keel's own nsh pin is untouched
-> (`web/nsh.lock` nsh-extra ^0.11.0, CI setup-nsh v0.10.0); §9.9.15). No
+> (`nsh-extra ^0.11.0` in `web/nsh.json`/`web/kit/nsh.json`, both `nsh.lock`
+> files resolve `0.11.0`, CI/release setup-nsh `v0.11.0`, local `nsh 0.11.0
+> (02c8f4f)`); §9.9.15). No
 > component migrated in the bump and no product call-site change; disposition
 > partition unchanged (consumed=46/migrating=1/retained=0/waiting=0). The prior
 > current state below is the separate `chore/sg-v2.9.10-bump` PR, which pins
@@ -3138,8 +3140,9 @@ version pins, counts and migration notes), **51 files +295/−133** (verified
 barrel comment / smoke harness (`SG_VERSION` import); 0 product call sites, 0
 `sheetWindowInset` product hits, 0 `BubbleReactions` product hits. **sg's own
 dev tree now requires nsh 0.11.1+ (its CI/README); Keel's consumption does not
-change** — Keel pins its own nsh toolchain (`web/nsh.lock` nsh-extra ^0.11.0,
-CI setup-nsh v0.10.0, local `nsh 0.11.0 (02c8f4f)`), untouched by this PR (do
+change** — Keel pins its own nsh toolchain (`web/nsh.json`/`web/kit/nsh.json`
+require `nsh-extra ^0.11.0`; both `nsh.lock` files resolve `0.11.0`; CI/release
+setup-nsh `v0.11.0`; local `nsh 0.11.0 (02c8f4f)`), untouched by this PR (do
 NOT bump Keel's nsh pin here). No product source change, no style override.
 Keel theme sha unchanged
 (`e288bd5b7f0791ba383a093cfd7ca942afe77e2c92dcb47f7aaa9524a76d8378`).

@@ -301,7 +301,9 @@ records the pin it captured on.
   `scripts/lint-solid-glass.mjs` diffs **empty**.
 - **Keel impact:** no call-site change; no product source change; no style
   override; `sheetWindowInset` still exported; Keel's own nsh pin untouched
-  (`web/nsh.lock` nsh-extra ^0.11.0, CI setup-nsh v0.10.0, local nsh 0.11.0).
+  (`web/nsh.json`/`web/kit/nsh.json` require `nsh-extra ^0.11.0`; both
+  `nsh.lock` files resolve `0.11.0`; CI/release setup-nsh `v0.11.0`; local
+  `nsh 0.11.0 (02c8f4f)`).
   sg's own dev tree now requires nsh 0.11.1+ (its CI/README) — a dev-tree
   requirement only. theme sha unchanged.
 

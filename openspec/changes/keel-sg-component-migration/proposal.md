@@ -18,8 +18,10 @@ issue edit, no upstream issue/PR.
 > / 38 modules; 701 tests / 76 files unchanged; contract gate 586 self-checks
 > unchanged; ai-parity 114 unchanged; contrast gate 85 unchanged; theme/ and
 > `scripts/lint-solid-glass.mjs` diffs empty; Keel has no call-site change and
-> Keel's own nsh pin is untouched (`web/nsh.lock` nsh-extra ^0.11.0, CI
-> setup-nsh v0.10.0); §9.9.15). No component migrated in the bump and no product
+> Keel's own nsh pin is untouched (`nsh-extra ^0.11.0` in `web/nsh.json`/
+> `web/kit/nsh.json`, both `nsh.lock` files resolve `0.11.0`, CI/release
+> setup-nsh `v0.11.0`, local `nsh 0.11.0 (02c8f4f)`); §9.9.15). No component
+> migrated in the bump and no product
 > call-site change; disposition partition unchanged
 > (consumed=46/migrating=1/retained=0/waiting=0) — the 5 retained modules were
 > migrated in the separate `keel-sg-retained-migration` PR (#611). The prior
@@ -235,9 +237,10 @@ S1 and S2 have moved the boundary:
   `sg-v1.11.1` the 5 retained items remained retained (checked
   `src/sg/index.ts`: no matching exports; `nav-stack` moved out with
   `NavStack`/`NavPage`/`createNavStack`; v1.11.1 added none of the 5); on the
-  current `sg-v2.2.0` pin all 5 counterparts ship (issue #135, `kit/consumer.tsx`
-  + InputGroup inline orientation) — available upstream, still retained/frozen
-  until the separate migration PR.
+  `sg-v2.2.0` pin all 5 counterparts shipped (issue #135, `kit/consumer.tsx`
+  + InputGroup inline orientation) — available upstream, retained/frozen until
+  the separate migration PR #611 (now migrated; disposition
+  consumed=46/migrating=1/retained=0/waiting=0).
 - S2 planning (`keel-s2-sg-shell`, PR #544) selected `NativeShell`/`AppShell`
   and split implementation into S2-A/B/C/D. S2-A merged as `f41775ca` (PR
   #547); S2-B/C/D are not yet merged; this change does not duplicate shell
