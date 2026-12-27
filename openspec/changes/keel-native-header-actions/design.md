@@ -53,12 +53,36 @@ TitleBar (nsh/base, Rust component host)
   六张面板截图）。
 - 不改 `third_party/nsh-solid-glass` / `web/nsh.json` / `web/nsh.lock` / 产品代码。
 
-## 上游修复与当前 pin（2026-12-23 更新；2026-12-24 current pin sg-v2.4.2；2026-12-25 current pin sg-v2.9.1；2026-12-26 current pin sg-v2.9.3；2026-12-26 later current pin sg-v2.9.5；2026-12-26 later current pin sg-v2.9.6；2026-12-26 later current pin sg-v2.9.7；2026-12-26 later current pin sg-v2.9.8；2026-12-26 later current pin sg-v2.9.9；2026-12-26 latest current pin sg-v2.9.10；2026-12-26 later current pin sg-v2.9.11）
+## 上游修复与当前 pin（2026-12-23 更新；2026-12-24 current pin sg-v2.4.2；2026-12-25 current pin sg-v2.9.1；2026-12-26 current pin sg-v2.9.3；2026-12-26 later current pin sg-v2.9.5；2026-12-26 later current pin sg-v2.9.6；2026-12-26 later current pin sg-v2.9.7；2026-12-26 later current pin sg-v2.9.8；2026-12-26 later current pin sg-v2.9.9；2026-12-26 latest current pin sg-v2.9.10；2026-12-26 later current pin sg-v2.9.11；2026-12-27 current pin sg-v2.9.12）
 
 - 上游修复已随 **`sg-v2.3.0`**（annotated tag `053c2298…` → commit `eaa9a674…`，
   2026-12-23T13:29:33Z 发布；issue #141 / PR #144：三个 shell 与 kit `TitleBar` 在
   mount 时一次性快照原生标题栏高度 `barHeightInitial`）与运行时 **nsh 0.11.0**
-  （`02c8f4f`）交付；当前 pin 为 **`sg-v2.9.11`**（`62da1213…`，1 个 tag 在
+  （`02c8f4f`）交付；当前 pin 为 **`sg-v2.9.12`**（`b3fcc6c1…`，1 个 tag 在
+  `sg-v2.9.11` 之后：`sg-v2.9.12` — SearchField + progressive-blur ramps
+  （band masks / scroll-driven reveal / opaque bases），patch — 新增公共
+  consumer 组件 `SearchField`（`src/sg/kit/consumer.tsx`，barrel 导出
+  `SearchField` + `SearchFieldProps` + `SearchFieldLabels`：kit `Input` +
+  前置 search mark、`role="search"`（可 opt-out 为 `textbox`）、非空时 clear
+  `IconButton`（Escape 清空并恢复焦点）、`loading` 时 `Spinner` +
+  `accessibilityState.busy`、`onSubmit`、受控/非受控、sm/md）与新增纯函数导出
+  `rampMounted` / `rampProgress` / `rampBaseStyle`（progressive-blur.tsx 经
+  既有 `export * from "./progressive-blur"` 再导出）；progressive-blur 重做：
+  `buildRows` 改为 MagicUI 四停 band mask（末层 `transparent (N-1)/N%, black
+  100%`），`ProgressiveBlur` 新增可选 `reveal?: () => number` + `dir?`（translate
+  滑入滑出由滚动进度驱动，root opacity 保持 1），宿主 `shell-core.tsx`
+  （`SidebarBlurBase`）、`layout.tsx`、`native-shell.tsx`、`unified-shell.tsx`、
+  `preview/panel.tsx` 适配新 ramp API 并在 in-app token-fill + blur 路径加
+  不透明 ramp base（floating/Mica/native/无 blur fallback 跳过），修复 Owner
+  报告的 dark-mode ramp white haze；`SG_VERSION` `"2.9.11"` → `"2.9.12"`；
+  delta 11 commits / 68 files +2197/−284；计数 715 tests / 77 files · 139
+  Preview entries / 279 components / 38 modules · state matrix 60/98/158 ·
+  contract gate 640（rule (v) SearchField 598；rule (w) ramps 640）· ai-parity
+  114 · theme/ 与 `scripts/lint-solid-glass.mjs` diff 为空；sg 树仍要求 nsh
+  0.11.1+，Keel 自身 nsh pin 不变；Keel 无新调用点/product 源码变化，既有
+  `NativeShell`/`AppShell`/`UnifiedShell`/`ProgressiveBlur` 调用点由 pinned shell
+  源码自带 ramp 重做），其前为
+  **`sg-v2.9.11`**（`62da1213…`，1 个 tag 在
   `sg-v2.9.10` 之后：`sg-v2.9.11` — nsh 0.11.1 runtime pin bump
   （docs/CI/chips-only），patch — 无生产代码、无公共 API、无 theme/motion
   变更、无测试计数变化；sg 树自身的 runtime pin 移到 nsh 0.11.1（`9b9260c`），
@@ -144,7 +168,7 @@ TitleBar (nsh/base, Rust component host)
 ## 风险 / 未覆盖
 
 - 旧 pin（`sg-v2.2.0` + nsh 0.10.1）下该测试是**红的**（真实反映 #603）；这不是
-  回归，是上游当时未修复的事实。当前 pin（`sg-v2.9.11` + Keel runtime nsh 0.11.0；自
+  回归，是上游当时未修复的事实。当前 pin（`sg-v2.9.12` + Keel runtime nsh 0.11.0；自
   `sg-v2.3.0` 起转绿）下已转绿。
   CI 不跑 `--target macos`（#199），因此不会把 main 变红。
 - 快照 workaround 的语义：全屏切入/切出时系统标题栏 area 变化不再跟随；上游

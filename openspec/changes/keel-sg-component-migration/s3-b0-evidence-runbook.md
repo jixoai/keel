@@ -6,22 +6,32 @@ single recipe; nothing below is hand-written per batch.
 
 ## 1. Baseline facts (record before any capture)
 
-- **Pinned sg:** `sg-v2.9.11` (`62da121302ab63661b7cd01aef955b597e539438`,
-  annotated tag `8a8f6d24…`, published 2026-12-26T23:21:42Z; 1 upstream tag
-  after `sg-v2.9.10`: `sg-v2.9.11` — nsh 0.11.1 runtime pin bump
-  (docs/CI/chips-only), patch — no production code, no public API, no
-  theme/motion change, no test-count change; the sg tree's runtime pin moves to
-  nsh 0.11.1 (`9b9260c`) across CI, README×12, AGENTS, INTEGRATION, runtime
-  chips, locales, research notes and `src/sg/**` comments only; `SG_VERSION`
-  `"2.9.10"` → `"2.9.11"` is the only runtime-visible export change;
-  `src/sg/index.ts` diff empty; no new export; delta 5 commits / 51 files
-  +295/−133; archived upstream OpenSpec `2026-12-27-nsh-0111-runtime-pin`;
-  catalog 138 Preview entries / 278 components / 38 modules; 701 tests / 76
-  files unchanged; contract gate 586 unchanged; ai-parity 114 unchanged;
-  contrast gate 85 unchanged; theme/ and `scripts/lint-solid-glass.mjs` diffs
-  empty; Keel has no call-site change and Keel's own nsh pin is untouched),
+- **Pinned sg:** `sg-v2.9.12` (`b3fcc6c1316fd9df9d16ee8d0e1b8d80561cda01`,
+  annotated tag `093b77a6…`, published 2026-12-27T19:36:04Z; 1 upstream tag
+  after `sg-v2.9.11`: `sg-v2.9.12` — SearchField + progressive-blur ramps
+  (band masks, scroll-driven reveal, opaque bases), patch — new public consumer
+  `SearchField` (`src/sg/kit/consumer.tsx`; barrel `SearchField` +
+  `SearchFieldProps` + `SearchFieldLabels`; glass search field on kit `Input`
+  with clear/Escape/submit/loading) and the progressive-blur rework (`buildRows`
+  MagicUI four-stop band masks; `ProgressiveBlur` optional `reveal`/`dir`
+  scroll-driven translate reveal with root opacity 1; new pure exports
+  `rampMounted`/`rampProgress`/`rampBaseStyle`; host adaptation in
+  `shell-core.tsx`/`layout.tsx`/`native-shell.tsx`/`unified-shell.tsx`/
+  `preview/panel.tsx`; opaque underlay only on token-fill + in-app blur paths;
+  fixes the Owner-reported dark-mode ramp white haze); `SG_VERSION`
+  `"2.9.11"` → `"2.9.12"`; delta 11 commits / 68 files +2197/−284; archived
+  upstream OpenSpec `feat-sg-search-field` + `fix-sg-progressive-blur-ramps`;
+  catalog 139 Preview entries / 279 components / 38 modules; 715 tests / 77
+  files; state matrix 60/98/158; contract gate 640 (rule (v) SearchField 598;
+  rule (w) ramps 640); ai-parity 114 unchanged; contrast gate 85 unchanged;
+  theme/ and `scripts/lint-solid-glass.mjs` diffs empty; Keel has no new
+  call site and Keel's own nsh pin is untouched; existing shell ramp call
+  sites receive the reworked ramp from pinned source),
   latest released upstream at verification (see
-  `s3-b0-retained-upstream-register.md`). Prior pins: `sg-v2.9.10`
+  `s3-b0-retained-upstream-register.md`). Prior pins: `sg-v2.9.11`
+  (`62da1213…`, annotated tag `8a8f6d24…`, 1 upstream tag after `sg-v2.9.10`:
+  nsh 0.11.1 runtime pin bump — docs/CI/chips-only patch; 701 tests / 76 files;
+  contract gate 586; ai-parity 114), `sg-v2.9.10`
   (`f4893915…`, 1 upstream tag after `sg-v2.9.9`: BubbleReactions in-flow pill
   row + Sheet on the native Dialog layer — fix patch, new `sheetWindowInset`
   export; 701 tests / 76 files; contract gate 586; ai-parity 114), `sg-v2.9.9`
@@ -110,9 +120,11 @@ single recipe; nothing below is hand-written per batch.
   BubbleReactions in-flow pill row + Sheet on the native Dialog layer with
   `sheetWindowInset`, from `sg-v2.9.9`; #657 evidence lives under
   `openspec/changes/keel-ui-conversation/evidence/issue-657/`, not a migration
-  batch) and the `sg-v2.9.11` docs/CI/chips-only patch bump (1 tag, nsh 0.11.1
-  runtime pin in the sg tree, from `sg-v2.9.10`) have no new migration
-  evidence dir (theme unchanged,
+  batch), the `sg-v2.9.11` docs/CI/chips-only patch bump (1 tag, nsh 0.11.1
+  runtime pin in the sg tree, from `sg-v2.9.10`) and the `sg-v2.9.12`
+  SearchField + progressive-blur ramps patch bump (1 tag, new `SearchField` +
+  band-mask / reveal / opaque-base ramp rework, from `sg-v2.9.11`) have no new
+  migration evidence dir (theme unchanged,
   no product visual change; no component migrated in the bump; only Segmented
   test assertions follow the sg-v2.9.4 radio role/`checked` vocabulary).
 - **Shell baseline sequence (already executed):** S2-A merged `f41775ca` →
