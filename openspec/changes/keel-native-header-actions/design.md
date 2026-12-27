@@ -53,27 +53,34 @@ TitleBar (nsh/base, Rust component host)
   六张面板截图）。
 - 不改 `third_party/nsh-solid-glass` / `web/nsh.json` / `web/nsh.lock` / 产品代码。
 
-## 上游修复与当前 pin（2026-12-23 更新；2026-12-24 current pin sg-v2.4.2；2026-12-25 current pin sg-v2.9.1；2026-12-26 current pin sg-v2.9.3；2026-12-26 later current pin sg-v2.9.5；2026-12-26 later current pin sg-v2.9.6；2026-12-26 later current pin sg-v2.9.7；2026-12-26 later current pin sg-v2.9.8；2026-12-26 later current pin sg-v2.9.9；2026-12-26 latest current pin sg-v2.9.10）
+## 上游修复与当前 pin（2026-12-23 更新；2026-12-24 current pin sg-v2.4.2；2026-12-25 current pin sg-v2.9.1；2026-12-26 current pin sg-v2.9.3；2026-12-26 later current pin sg-v2.9.5；2026-12-26 later current pin sg-v2.9.6；2026-12-26 later current pin sg-v2.9.7；2026-12-26 later current pin sg-v2.9.8；2026-12-26 later current pin sg-v2.9.9；2026-12-26 latest current pin sg-v2.9.10；2026-12-26 later current pin sg-v2.9.11）
 
 - 上游修复已随 **`sg-v2.3.0`**（annotated tag `053c2298…` → commit `eaa9a674…`，
   2026-12-23T13:29:33Z 发布；issue #141 / PR #144：三个 shell 与 kit `TitleBar` 在
   mount 时一次性快照原生标题栏高度 `barHeightInitial`）与运行时 **nsh 0.11.0**
-  （`02c8f4f`）交付；当前 pin 为 **`sg-v2.9.10`**（`f4893915…`，1 个 tag
-  在 `sg-v2.9.9` 之后：`sg-v2.9.10` BubbleReactions in-flow pill row + Sheet on
-  the native Dialog layer（两项 Owner 报告修复，#167/#657，release patch — 无
-  breaking change、`SheetProps` 不变；新命名导出 `sheetWindowInset` 于
-  `src/sg/window.ts` +29，经 `src/sg/index.ts` 既有 `export * from "./window"`
-  再导出；`SG_VERSION` `"2.9.9"` → `"2.9.10"`；Sheet 渲染在 `nsh/base`
-  `Dialog`（原生层）并对顶边面板（fullscreen/top/left/right）加桌面标题栏
-  band inset `max(44, titleBar().height)` + safe top，bottom 面板无；
-  BubbleReactions 改为 in-flow flat glass pill row（无绝对定位覆盖），
-  `BubbleContent` 对齐默认继承 `Bubble`（`BubbleAlignContext`）；delta 8
-  commits / 39 files +1519/−181；新测试 `src/sg/kit/sheet-native.test.tsx`
-  (11) + fixture，`window.test.ts` +1；计数 701 tests / 76 files，contract
-  gate 586 self-checks（rule (t) Sheet 42 probes + 28 self-test negatives →
-  567；rule (u) BubbleReactions → 586），ai-parity 114，contrast gate 85 不变，
-  nsh 0.11.0 不变，theme sha 不变，lint script 不变），其前为
-  **`sg-v2.9.9`**（`b12d4e02…`，1 个 tag 在 `sg-v2.9.8` 之后：`sg-v2.9.9`
+  （`02c8f4f`）交付；当前 pin 为 **`sg-v2.9.11`**（`62da1213…`，1 个 tag 在
+  `sg-v2.9.10` 之后：`sg-v2.9.11` — nsh 0.11.1 runtime pin bump
+  （docs/CI/chips-only），patch — 无生产代码、无公共 API、无 theme/motion
+  变更、无测试计数变化；sg 树自身的 runtime pin 移到 nsh 0.11.1（`9b9260c`），
+  只动 CI、README×12、AGENTS、INTEGRATION、runtime chips、locales、research
+  笔记与 `src/sg/**` 注释；`SG_VERSION` `"2.9.10"` → `"2.9.11"` 为唯一
+  runtime 可见导出变化；`src/sg/index.ts` diff 为空；无新导出；delta 5
+  commits / 51 files +295/−133；归档上游 OpenSpec
+  `2026-12-27-nsh-0111-runtime-pin`；计数 701 tests / 76 files 不变，contract
+  gate 586 不变，ai-parity 114 不变，contrast gate 85 不变，theme/lint diff
+  为空；Keel 无调用点变化，Keel 自身 nsh pin 不变），其前为
+  **`sg-v2.9.10`**（`f4893915…`，1 个 tag 在 `sg-v2.9.9` 之后：`sg-v2.9.10`
+  BubbleReactions in-flow pill row + Sheet on the native Dialog layer（两项
+  Owner 报告修复，#167/#657，release patch — 无 breaking change、`SheetProps`
+  不变；新命名导出 `sheetWindowInset` 于 `src/sg/window.ts` +29，经
+  `src/sg/index.ts` 既有 `export * from "./window"` 再导出；`SG_VERSION`
+  `"2.9.9"` → `"2.9.10"`；Sheet 渲染在 `nsh/base` `Dialog`（原生层）并对顶边
+  面板（fullscreen/top/left/right）加桌面标题栏 band inset `max(44,
+  titleBar().height)` + safe top，bottom 面板无；BubbleReactions 改为 in-flow
+  flat glass pill row（无绝对定位覆盖），`BubbleContent` 对齐默认继承
+  `Bubble`（`BubbleAlignContext`）；delta 8 commits / 39 files +1519/−181；
+  计数 701 tests / 76 files，contract gate 586，ai-parity 114，contrast gate
+  85 不变），其前为 **`sg-v2.9.9`**（`b12d4e02…`，1 个 tag 在 `sg-v2.9.8` 之后：`sg-v2.9.9`
   NativeShell Windows-strip and phone-bottom-bar intent tests（test/docs-only
   patch — 无生产代码、无公共 API、无新 barrel 导出、无 theme/motion/runtime
   变更；`SG_VERSION` `"2.9.8"` → `"2.9.9"` 为唯一 runtime 可见导出变化；
@@ -137,7 +144,7 @@ TitleBar (nsh/base, Rust component host)
 ## 风险 / 未覆盖
 
 - 旧 pin（`sg-v2.2.0` + nsh 0.10.1）下该测试是**红的**（真实反映 #603）；这不是
-  回归，是上游当时未修复的事实。当前 pin（`sg-v2.9.10` + nsh 0.11.0；自
+  回归，是上游当时未修复的事实。当前 pin（`sg-v2.9.11` + Keel runtime nsh 0.11.0；自
   `sg-v2.3.0` 起转绿）下已转绿。
   CI 不跑 `--target macos`（#199），因此不会把 main 变红。
 - 快照 workaround 的语义：全屏切入/切出时系统标题栏 area 变化不再跟随；上游

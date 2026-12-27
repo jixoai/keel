@@ -1402,3 +1402,49 @@ in this change. Historical entries (B0/planning snapshots on `sg-v1.8.1`/
   current-pin text; compatibility inventory `design.md` §9.9.14. No component
   migrated; no new migration evidence dir. Not merged; independent review
   follows.
+
+- [x] X.25 `sg-v2.9.11` docs/CI/chips-only dependency bump (separate PR
+  `chore/sg-v2.9.11-bump`, 2026-12-27, on `origin/main` `b68eb1f5b`): pinned
+  the released tag `sg-v2.9.11` (annotated tag object
+  `8a8f6d24f1a772343cca24c53024f4b4e5fd3397`, `git cat-file -t` = tag; tagger
+  `Gaubee <GaubeeBangeel@Gmail.com> 1798327191 +0800` = 2026-12-26T23:19:51Z;
+  tag message `sg-v2.9.11 — nsh 0.11.1 runtime pin bump (docs/CI/chips-only)`
+  -> commit `62da121302ab63661b7cd01aef955b597e539438`; GitHub release
+  `sg-v2.9.11 — nsh 0.11.1 runtime pin bump (docs/CI/chips-only)` published
+  2026-12-26T23:21:42Z with 3 assets: `nsh-solid-glass-macos-arm64.zip`
+  22837961 sha256 `9e07ffccd93340e19e66c982581de38866a0f584bc2d9c0ebe09e5cf5370d637`,
+  `nsh-solid-glass-web.zip` 20108693 sha256
+  `9db2b03b7bb7b89ec66a11375be3a9048842381d5a29ab9cede992299c266369`,
+  `SHA256SUMS.txt` 188 sha256
+  `b495ccfdcbc8a5cd9bd9c527f167e19dd9e6ed7a20c8fc8ae03c01c87d975750`) from
+  `sg-v2.9.10` (`f4893915…`), landing 1 upstream tag. Upstream delta 5 commits
+  (`6e90e2d` docs openspec nsh 0.11.1 runtime pin; `6a2c4fa` move the runtime
+  pin to nsh 0.11.1 (`9b9260c`); `9b22087` PR #170 review; `ef8b1bb` archive
+  nsh-0111-runtime-pin; `62da121` release pins) / 51 files +295/−133.
+  **Docs/CI/chips-only patch (no production code, no public API, no
+  theme/motion, no test-count change):** the sg tree's runtime pin moves to
+  nsh 0.11.1 (`9b9260c`) across `.github/workflows/ci.yml`, README×12, AGENTS,
+  INTEGRATION, runtime chips, current-runtime locales, research notes and
+  `src/sg/**` comments only; `src/sg/version.ts` `SG_VERSION` `"2.9.10"` →
+  `"2.9.11"` is the only runtime-visible export change; `src/sg/index.ts` diff
+  empty; no new export (`src/sg/window.ts` diff is a comment-only nsh 0.11.0 →
+  0.11.1 line); archived upstream OpenSpec `2026-12-27-nsh-0111-runtime-pin`;
+  counts 701 tests / 76 files unchanged · 138 Preview entries / 278 components
+  / 38 modules · contract gate 586 unchanged · ai-parity 114 unchanged ·
+  contrast gate 85 unchanged; theme/ and `scripts/lint-solid-glass.mjs` diffs
+  empty. Keel has no call-site change (`sheetWindowInset` still exported, no
+  product call site; `BubbleReactions` unused); no product call-site
+  migration, no style override, no product source change; no breaking change.
+  **sg's own dev tree now requires nsh 0.11.1+ (CI/README); Keel's consumption
+  does not change — Keel's own nsh pin is untouched** (`web/nsh.json`/
+  `web/kit/nsh.json` require `nsh-extra ^0.11.0`; both `nsh.lock` files resolve
+  `0.11.0`; CI/release setup-nsh `v0.11.0`; local `nsh 0.11.0 (02c8f4f)`).
+  Theme sha unchanged
+  (`e288bd5b…` at Keel); both `nsh.lock` files, `web/nsh.json`/`web/kit/nsh.json`,
+  app version and `docs/releases/*` untouched. Version refs -> `sg-v2.9.11`:
+  NOTICE, PRODUCT-DESIGN, README, smoke `SG_VERSION=2.9.11` + `sgVersion=2.9.11`
+  + docs/CI/chips-only note (keeps `sheetWindowInset` barrel assertion),
+  `scripts/kit-disposition.mjs` pin wording, kit comment current-pin wording,
+  OpenSpec current-pin text; compatibility inventory `design.md` §9.9.15. No
+  component migrated; no new evidence dir. Not merged; independent review
+  follows.

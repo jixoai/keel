@@ -7,8 +7,30 @@
 > `sg-v2.9.1` pin bump + the `sg-v2.9.3` patch bump + the `sg-v2.9.5` patch
 > bump + the `sg-v2.9.6` patch bump + the `sg-v2.9.7` additive minor bump +
 > the `sg-v2.9.8` additive minor bump + the `sg-v2.9.9` test/docs-only patch
-> bump + the `sg-v2.9.10` fix patch bump):**
-> the `chore/sg-v2.9.10-bump` PR pins **`sg-v2.9.10`** (`5964a959…` →
+> bump + the `sg-v2.9.10` fix patch bump + the `sg-v2.9.11` docs/CI/chips-only
+> patch bump):**
+> the `chore/sg-v2.9.11-bump` PR pins **`sg-v2.9.11`** (`8a8f6d24…` →
+> `62da1213…`, published 2026-12-26T23:21:42Z; 1 upstream tag after
+> `sg-v2.9.10`: `sg-v2.9.11` — nsh 0.11.1 runtime pin bump
+> (docs/CI/chips-only), patch — no production code, no public API, no
+> theme/motion change, no test-count change; the sg tree's runtime pin moves to
+> nsh 0.11.1 (`9b9260c`) across CI, README×12, AGENTS, INTEGRATION, runtime
+> chips, locales, research notes and `src/sg/**` comments only; `SG_VERSION`
+> `"2.9.10"` → `"2.9.11"` is the only runtime-visible export change;
+> `src/sg/index.ts` diff empty; no new export (`src/sg/window.ts` diff is a
+> comment-only nsh 0.11.0 → 0.11.1 line); delta 5 commits / 51 files
+> +295/−133; archived upstream OpenSpec `2026-12-27-nsh-0111-runtime-pin`;
+> counts 701 tests / 76 files · 138 Preview entries / 278 components / 38
+> modules · contract gate 586 unchanged · ai-parity 114 unchanged · contrast
+> gate 85 unchanged · theme sha unchanged · `scripts/lint-solid-glass.mjs`
+> unchanged; Keel has no call-site change and Keel's own nsh pin is untouched
+> (`nsh-extra ^0.11.0` in `web/nsh.json`/`web/kit/nsh.json`, both `nsh.lock`
+> files resolve `0.11.0`, CI/release setup-nsh `v0.11.0`, local `nsh 0.11.0
+> (02c8f4f)`); §9.9.15). No
+> component migrated in the bump and no product call-site change; disposition
+> partition unchanged (consumed=46/migrating=1/retained=0/waiting=0). The prior
+> current state below is the separate `chore/sg-v2.9.10-bump` PR, which pins
+> **`sg-v2.9.10`** (`5964a959…` →
 > `f4893915…`, published 2026-12-26T19:37:00Z; 1 upstream tag after
 > `sg-v2.9.9`: `sg-v2.9.10` — BubbleReactions in-flow pill row + Sheet on the
 > native Dialog layer (two Owner-reported fixes, #167/#657), release patch —
@@ -468,8 +490,8 @@ adapter; **BW** = business layout wrapper; mapping shows Keel legacy API →
 and updates `kit-manifest`/`preview-manifest`/registry/pages coverage/tests.
 
 **Pin/dependency note (current):** the mapping rows below were written against
-`sg-v1.7.0`; **the pinned surface is `sg-v2.9.10`** (§9.9/§9.9.1/§9.9.2/§9.9.3/§9.9.4/§9.9.5/§9.9.6/§9.9.7/§9.9.8/§9.9.9/§9.9.10/§9.9.11/§9.9.12/§9.9.13/§9.9.14; includes
-v1.7.1/v1.7.2/v1.8.0/v1.8.1/v1.9.0/v1.10.0/v1.10.1/v1.11.0/v1.11.1/v2.0.0/v2.1.0/v2.1.1/v2.2.0/v2.3.0/v2.4.0/v2.4.1/v2.4.2/v2.4.3/v2.5.0/v2.6.0/v2.7.0/v2.8.0/v2.9.0/v2.9.1/v2.9.2/v2.9.3/v2.9.4/v2.9.5/v2.9.6/v2.9.7/v2.9.8/v2.9.9/v2.9.10): `Tabs`/`CardTitle`/`CardDescription`
+`sg-v1.7.0`; **the pinned surface is `sg-v2.9.11`** (§9.9/§9.9.1/§9.9.2/§9.9.3/§9.9.4/§9.9.5/§9.9.6/§9.9.7/§9.9.8/§9.9.9/§9.9.10/§9.9.11/§9.9.12/§9.9.13/§9.9.14/§9.9.15; includes
+v1.7.1/v1.7.2/v1.8.0/v1.8.1/v1.9.0/v1.10.0/v1.10.1/v1.11.0/v1.11.1/v2.0.0/v2.1.0/v2.1.1/v2.2.0/v2.3.0/v2.4.0/v2.4.1/v2.4.2/v2.4.3/v2.5.0/v2.6.0/v2.7.0/v2.8.0/v2.9.0/v2.9.1/v2.9.2/v2.9.3/v2.9.4/v2.9.5/v2.9.6/v2.9.7/v2.9.8/v2.9.9/v2.9.10/v2.9.11): `Tabs`/`CardTitle`/`CardDescription`
 `testID`s, Badge `info`, the `NativeShell` collapseSidebar label + v1.7.2
 left-nav scroll/brand-search/sidebarBlur changes, and the v1.8.0 Batch 1
 families (`Toolbar*`/`MenuBar`/`MenuButton`/`Submenu`, `DataTable`/`Tree`,
@@ -990,7 +1012,7 @@ Shared/hot files and protocol:
   `toolbar` is already published (originally in upstream PR #81), so no
   duplicate family proposal is allowed; only a priority/folding/overflow
   extension may be proposed if the released family lacks it. `nav-stack` left
-  the retained list with the `sg-v1.10.1` pin (current pin: `sg-v2.9.10`)
+  the retained list with the `sg-v1.10.1` pin (current pin: `sg-v2.9.11`)
   (`NavStack`/`NavPage`/`createNavStack` exported; `PageHeader` shipped in
   `sg-v2.2.0`, not yet adopted) — register in
   `s3-b0-retained-upstream-register.md`.
@@ -1002,7 +1024,7 @@ Shared/hot files and protocol:
 
 ### 9.1 Recommended upstream contribution list
 
-**Current coverage status (pinned `sg-v2.9.10`, also latest released at verification; the tag after `sg-v2.9.9` is `sg-v2.9.10` — BubbleReactions in-flow pill row + Sheet on the native Dialog layer (two Owner-reported fixes, #167/#657), patch: new named export `sheetWindowInset` in `src/sg/window.ts` (+29, re-exported through the existing `export * from "./window"` in `src/sg/index.ts`; barrel module already exported, one new named export); `SG_VERSION` `"2.9.9"` → `"2.9.10"`; Sheet renders on `nsh/base` Dialog (`BaseDialog`) with a desktop title-bar band inset for every top-edge panel (fullscreen/top/left/right; bottom none) and `SheetProps` unchanged (Drawer inherits); BubbleReactions is an in-flow flat glass pill row (no absolute overlay; 13pt labels, min 28px, px 8/py 4, active selected pane inside 2pt inset, pills wrap) and `BubbleContent` alignment defaults from `Bubble` (`BubbleAlignContext`); release delta 8 commits / 39 files +1519/−181; new tests `src/sg/kit/sheet-native.test.tsx` (11) + `sheet-native.fixture.tsx`, `window.test.ts` +1; catalog 138 Preview entries / 278 components / 38 modules; 701 tests / 76 files; contract gate 586 self-checks (rule (t) Sheet 42 probes + 28 self-test negatives → 567; rule (u) BubbleReactions → 586); ai-parity 114; contrast gate 85 unchanged; theme/ and `scripts/lint-solid-glass.mjs` diffs empty; no breaking change, no public API prop removal; Keel has no call-site change; before that `sg-v2.9.9` — NativeShell Windows-strip and phone-bottom-bar intent tests, test/docs-only patch: no production code, no public API, no new barrel export, no theme/motion/runtime change; `SG_VERSION` `"2.9.8"` → `"2.9.9"` is the only runtime-visible export change; 3 new live headless `onItemIntent` tests in `src/sg/intent.test.tsx` (+109/−4; fixture +15/−2 with an `NSH_SG_INTENT_MOBILE=1` `forceMobile` switch): NativeShell Windows nav strip hover + Tab focus + press (first Tab stop is the appearance toggle), phone bottom bar hover + Tab focus + press with the phone layout forced via `forceMobile` on a desktop engine, and phone-idiom press-only navigation; mutation-checked; catalog 138 Preview entries / 278 components / 38 modules; 688 tests / 75 files; contract gate 539 self-checks unchanged; contrast gate 85 unchanged; does NOT contain the #167 Sheet/drawer fix — a later upstream fix release will follow; before that `sg-v2.9.8` — lazy page/specimen loading, preload-on-intent and Solid Glass boot spinner, additive minor: new optional props (`onItemIntent` on `AppShell`/`NativeShell`/`UnifiedShell`, `onEntryIntent` on `PreviewPanel`, `onMouseEnter`/`onFocusIn`/`testID` on `Btn`), demo lazy page/specimen loading + web bundle split (main wasm 12.23 MB → 4.76 MB, app JS 1.70 MB → 0.75 MB / 60 chunks), Solid Glass web boot spinner, contract gate rule (s) adds 6 probes + 6 self-test cases for `onEntryIntent` (45 negatives + 2 positives; 533 → 539 self-checks); 685 tests / 75 files; version metadata 2.9.7→2.9.8; no new barrel export, no breaking change, theme sha unchanged, lint script unchanged, nsh runtime unchanged; before that `sg-v2.9.7` — public PreviewPanel over host-owned private catalog, additive minor: new 38th public module `src/sg/preview/` exporting `PreviewPanel` + catalog helpers/types (15 new value exports, 11 new type exports), demo adaptation, contract gate rule (s) 59 probes + 41 self-test cases → 533 self-checks; catalog 138 Preview entries / 278 components / 38 modules; 669 tests / 72 files; version metadata 2.9.6→2.9.7; no breaking change, no public API prop change, theme sha unchanged, lint script unchanged, motion/runtime unchanged; before that `sg-v2.9.6` — consumer lint edges, lint/docs-only: `scripts/lint-solid-glass.mjs` `standard-select` hardening + docs; version metadata 2.9.5→2.9.6, no new barrel export, no `src/sg` source change beyond `src/sg/version.ts`; before that `sg-v2.9.4` — Segmented radio semantics, behaviour-only inside `Segmented` — and `sg-v2.9.5` — recorded sg-v1.7.0 P3 test gaps closed, test/contract/docs-only + SpotlightCard `-light` derived testID; version metadata 2.9.3→2.9.5; before that the 2 patch tags after `sg-v2.9.1`: `sg-v2.9.2` — field/OTP contrast gate script/docs only — and `sg-v2.9.3` — Submenu keyboard verification test/docs-only):**
+**Current coverage status (pinned `sg-v2.9.11`, also latest released at verification; the tag after `sg-v2.9.10` is `sg-v2.9.11` — nsh 0.11.1 runtime pin bump (docs/CI/chips-only), patch: no production code, no public API, no theme/motion change, no test-count change; the sg tree's runtime pin moves to nsh 0.11.1 (`9b9260c`) across `.github/workflows/ci.yml`, `scripts/check-nsh-release.mjs`, README×12, AGENTS, INTEGRATION, runtime chips, current-runtime locales, research notes and `src/sg/**` comments only; `SG_VERSION` `"2.9.10"` → `"2.9.11"` is the only runtime-visible export change; `src/sg/index.ts` diff empty; no new export (`src/sg/window.ts` diff is a comment-only nsh 0.11.0 → 0.11.1 line); release delta 5 commits / 51 files +295/−133; archived upstream OpenSpec `2026-12-27-nsh-0111-runtime-pin`; catalog 138 Preview entries / 278 components / 38 modules; 701 tests / 76 files unchanged; contract gate 586 unchanged; ai-parity 114 unchanged; contrast gate 85 unchanged; theme/ and `scripts/lint-solid-glass.mjs` diffs empty; Keel has no call-site change and Keel's own nsh pin is untouched; before that `sg-v2.9.10` — BubbleReactions in-flow pill row + Sheet on the native Dialog layer (two Owner-reported fixes, #167/#657), patch: new named export `sheetWindowInset` in `src/sg/window.ts` (+29, re-exported through the existing `export * from "./window"` in `src/sg/index.ts`; barrel module already exported, one new named export); `SG_VERSION` `"2.9.9"` → `"2.9.10"`; Sheet renders on `nsh/base` Dialog (`BaseDialog`) with a desktop title-bar band inset for every top-edge panel (fullscreen/top/left/right; bottom none) and `SheetProps` unchanged (Drawer inherits); BubbleReactions is an in-flow flat glass pill row (no absolute overlay; 13pt labels, min 28px, px 8/py 4, active selected pane inside 2pt inset, pills wrap) and `BubbleContent` alignment defaults from `Bubble` (`BubbleAlignContext`); release delta 8 commits / 39 files +1519/−181; new tests `src/sg/kit/sheet-native.test.tsx` (11) + `sheet-native.fixture.tsx`, `window.test.ts` +1; catalog 138 Preview entries / 278 components / 38 modules; 701 tests / 76 files; contract gate 586 self-checks (rule (t) Sheet 42 probes + 28 self-test negatives → 567; rule (u) BubbleReactions → 586); ai-parity 114; contrast gate 85 unchanged; theme/ and `scripts/lint-solid-glass.mjs` diffs empty; no breaking change, no public API prop removal; Keel has no call-site change; before that `sg-v2.9.9` — NativeShell Windows-strip and phone-bottom-bar intent tests, test/docs-only patch: no production code, no public API, no new barrel export, no theme/motion/runtime change; `SG_VERSION` `"2.9.8"` → `"2.9.9"` is the only runtime-visible export change; 3 new live headless `onItemIntent` tests in `src/sg/intent.test.tsx` (+109/−4; fixture +15/−2 with an `NSH_SG_INTENT_MOBILE=1` `forceMobile` switch): NativeShell Windows nav strip hover + Tab focus + press (first Tab stop is the appearance toggle), phone bottom bar hover + Tab focus + press with the phone layout forced via `forceMobile` on a desktop engine, and phone-idiom press-only navigation; mutation-checked; catalog 138 Preview entries / 278 components / 38 modules; 688 tests / 75 files; contract gate 539 self-checks unchanged; contrast gate 85 unchanged; does NOT contain the #167 Sheet/drawer fix — a later upstream fix release will follow; before that `sg-v2.9.8` — lazy page/specimen loading, preload-on-intent and Solid Glass boot spinner, additive minor: new optional props (`onItemIntent` on `AppShell`/`NativeShell`/`UnifiedShell`, `onEntryIntent` on `PreviewPanel`, `onMouseEnter`/`onFocusIn`/`testID` on `Btn`), demo lazy page/specimen loading + web bundle split (main wasm 12.23 MB → 4.76 MB, app JS 1.70 MB → 0.75 MB / 60 chunks), Solid Glass web boot spinner, contract gate rule (s) adds 6 probes + 6 self-test cases for `onEntryIntent` (45 negatives + 2 positives; 533 → 539 self-checks); 685 tests / 75 files; version metadata 2.9.7→2.9.8; no new barrel export, no breaking change, theme sha unchanged, lint script unchanged, nsh runtime unchanged; before that `sg-v2.9.7` — public PreviewPanel over host-owned private catalog, additive minor: new 38th public module `src/sg/preview/` exporting `PreviewPanel` + catalog helpers/types (15 new value exports, 11 new type exports), demo adaptation, contract gate rule (s) 59 probes + 41 self-test cases → 533 self-checks; catalog 138 Preview entries / 278 components / 38 modules; 669 tests / 72 files; version metadata 2.9.6→2.9.7; no breaking change, no public API prop change, theme sha unchanged, lint script unchanged, motion/runtime unchanged; before that `sg-v2.9.6` — consumer lint edges, lint/docs-only: `scripts/lint-solid-glass.mjs` `standard-select` hardening + docs; version metadata 2.9.5→2.9.6, no new barrel export, no `src/sg` source change beyond `src/sg/version.ts`; before that `sg-v2.9.4` — Segmented radio semantics, behaviour-only inside `Segmented` — and `sg-v2.9.5` — recorded sg-v1.7.0 P3 test gaps closed, test/contract/docs-only + SpotlightCard `-light` derived testID; version metadata 2.9.3→2.9.5; before that the 2 patch tags after `sg-v2.9.1`: `sg-v2.9.2` — field/OTP contrast gate script/docs only — and `sg-v2.9.3` — Submenu keyboard verification test/docs-only):**
 `sg-v1.8.0` released `Toolbar`/`DataTable`/`Scrollbar`/`Drawer` (so
 `toolbar` is consumable, no duplicate); `sg-v1.10.0`/`sg-v1.10.1` added
 `NavStack`/`NavPage`/`createNavStack` (so `nav-stack` left the retained list
@@ -3051,6 +3073,105 @@ web — no-band-on-web); the native desktop band fix and the BubbleReactions
 in-flow layout are real visual changes intended by #167/#657, verified
 headless upstream and via web shots (no-regression) with native macOS/Windows
 acceptance noted as residual. Not merged; independent review follows.
+
+### 9.9.15 `sg-v2.9.11` docs/CI/chips-only patch bump — compatibility/visual-risk inventory (executed by `chore/sg-v2.9.11-bump`)
+
+**Pin:** `third_party/nsh-solid-glass` gitlink
+`f489391570e60dddf3bf775f000f484b3807b7fb` (`sg-v2.9.10`, annotated tag
+`5964a9591eaf34c2267a876ee2744d19612ea3e3`) →
+**`62da121302ab63661b7cd01aef955b597e539438`** (`sg-v2.9.11`, annotated tag
+object `8a8f6d24f1a772343cca24c53024f4b4e5fd3397` — `git cat-file -t` = `tag`
+→ commit `62da121302ab63661b7cd01aef955b597e539438`; tagger
+`Gaubee <GaubeeBangeel@Gmail.com> 1798327191 +0800` (= 2026-12-26T23:19:51Z);
+tag message `sg-v2.9.11 — nsh 0.11.1 runtime pin bump (docs/CI/chips-only)`).
+One tag lands:
+
+- `sg-v2.9.11` (published 2026-12-26T23:21:42Z; GitHub release `sg-v2.9.11 —
+  nsh 0.11.1 runtime pin bump (docs/CI/chips-only)`): 3 assets —
+  `nsh-solid-glass-macos-arm64.zip` 22837961 B sha256
+  `9e07ffccd93340e19e66c982581de38866a0f584bc2d9c0ebe09e5cf5370d637`,
+  `nsh-solid-glass-web.zip` 20108693 B sha256
+  `9db2b03b7bb7b89ec66a11375be3a9048842381d5a29ab9cede992299c266369`,
+  `SHA256SUMS.txt` 188 B sha256
+  `b495ccfdcbc8a5cd9bd9c527f167e19dd9e6ed7a20c8fc8ae03c01c87d975750`.
+  `gh release list --repo jixoai/nsh-solid-glass --limit 3` confirms
+  `sg-v2.9.11` is the latest release (nothing newer).
+
+**Upstream delta `sg-v2.9.10..sg-v2.9.11`:** 5 commits (`6e90e2d` docs(openspec)
+nsh 0.11.1 runtime pin — re-test and move the pin; `6a2c4fa` chore(sg) move the
+runtime pin to nsh 0.11.1 (`9b9260c`); `9b22087` docs(sg) PR #170 review — keep
+0.11.0 API attribution, hash argument, wording; `ef8b1bb` docs(openspec)
+archive nsh-0111-runtime-pin after PR #170; `62da121` chore(release) sg-v2.9.11
+version pins, counts and migration notes), **51 files +295/−133** (verified
+`git diff --numstat`).
+
+- **Docs/CI/chips-only patch (no production code, no public API, no theme/motion,
+  no test-count change):** the sg tree's runtime pin moves from nsh 0.11.0
+  (`02c8f4f`) to **nsh 0.11.1** (`9b9260c`): `.github/workflows/ci.yml`
+  `version: "0.11.1"`; `scripts/check-nsh-release.mjs` default pinned
+  `0.11.1`/`9b9260c` plus optional `[pinnedHash]` argument; README×12 (header
+  line, Runtime & release row, "Requires the NSH CLI (`nsh` 0.11.1+)"); AGENTS;
+  INTEGRATION; runtime chips in `src/shell/AppShell.tsx`,
+  `src/shell/NativeShellDemo.tsx`, `src/shell/UnifiedShellDemo.tsx` and
+  `src/preview/specimens/shell.tsx`; `src/pages/platform-facts.ts` comment;
+  current-runtime `locales/**` labels; `scripts/check-i18n.mjs` allowlist +
+  `App.test.tsx` expectation; research notes (`research/platform-matrix-0.10.md`,
+  `liquid-glass.md`, `reactbits.md`, `solid-glass-ai-parity.md`); `nsh.json`
+  version lockstep 2.9.10→2.9.11; archived upstream OpenSpec
+  `2026-12-27-nsh-0111-runtime-pin/{proposal,specs/runtime-pin/spec,tasks}.md`.
+  Per the upstream proposal: nsh 0.11.1 is a fix/performance release that adds
+  no API and removes none ("upgrading is a version bump"), the generated 0.11.1
+  stubs declare the same 86 `nsh/base` component exports as 0.11.0 (only doc
+  comments differ), verified on the 0.11.1 CLI (`nsh check`, 701/701 tests in
+  76 files, `nsh build`, `nsh package --target web` 60 chunks).
+- **Public surface:** `src/sg/version.ts` `SG_VERSION` `"2.9.10"` → `"2.9.11"`
+  (+2/−2) is the only runtime-visible export change; `src/sg/index.ts` diff
+  **empty**; **no new export**; all other `src/sg/**` changes are comments
+  (nsh 0.11.0 → 0.11.1 wording in `container.ts`, `kit/liquid.tsx`,
+  `page-transition.tsx`, `small-window.tsx`, `window.ts`); `sheetWindowInset`
+  export and every other public symbol still present.
+- **Tests/docs:** no test-count change — **701 tests / 76 files** unchanged ·
+  138 Preview entries / 278 components / 38 modules · contract gate **586**
+  unchanged · ai-parity **114** unchanged · contrast gate 85 unchanged;
+  `theme/` diff **empty**; `scripts/lint-solid-glass.mjs` diff **empty**.
+
+**Keel impact / call-site facts:** no Keel call-site change. `grep -rn
+"sheetWindowInset|BubbleReactions|SG_VERSION" web/src` → only the smoke test /
+barrel comment / smoke harness (`SG_VERSION` import); 0 product call sites, 0
+`sheetWindowInset` product hits, 0 `BubbleReactions` product hits. **sg's own
+dev tree now requires nsh 0.11.1+ (its CI/README); Keel's consumption does not
+change** — Keel pins its own nsh toolchain (`web/nsh.json`/`web/kit/nsh.json`
+require `nsh-extra ^0.11.0`; both `nsh.lock` files resolve `0.11.0`; CI/release
+setup-nsh `v0.11.0`; local `nsh 0.11.0 (02c8f4f)`), untouched by this PR (do
+NOT bump Keel's nsh pin here). No product source change, no style override.
+Keel theme sha unchanged
+(`e288bd5b7f0791ba383a093cfd7ca942afe77e2c92dcb47f7aaa9524a76d8378`).
+`web/nsh.json`, `web/kit/nsh.json`, both `nsh.lock` files, CI/release and app
+version untouched. `docs/releases/*` untouched.
+
+**Gates run:** `cd web && nsh check` exit 0 (`✓ No type errors`);
+`cd web/kit && nsh check` exit 0 (`✓ No type errors`; pre-existing
+`unknown class` warnings + `nsh-extra 0.11.0 ships no API record` note only);
+`nsh test --target tui src/ui/solid-glass.smoke.test.tsx` → 2 tests passed;
+`nsh test --target tui src/ui/kit/components/overlay.test.tsx
+src/ui/kit/components/s3-b0-prereq.test.tsx` → 12 tests passed;
+`theme-stock-equivalence` pass; `kit-disposition`/`solid-glass-imports`/
+`sg-no-style-override`/`kit-imports`/`ui-doctrine-lint` self-tests + clean
+runs; `web-tests-shards --check`; `site/scripts/check-citations.mjs` +
+`parity.mjs`; `lint-solid-glass` self-test 28 checks + `--root web/src/ui/kit`
+78 clean + `--root web` 444 clean; upstream `check-kit-contracts.mjs
+--self-test` 586 checks; `check-ai-parity.mjs --self-test` 114 checks + plain
+run; `openspec validate` both changes; `git diff --check` clean.
+
+**Version refs updated to `sg-v2.9.11`:** `NOTICE` (tag `sg-v2.9.11`, commit
+`62da121302ab63661b7cd01aef955b597e539438`), `design/PRODUCT-DESIGN.md`,
+`web/README.md`, `web/src/ui/solid-glass.smoke.test.tsx` (`SG_VERSION=2.9.11`
++ `sgVersion=2.9.11` + docs/CI/chips-only note; `sheetWindowInset` barrel
+assertion kept), `scripts/kit-disposition.mjs` pin wording, kit comment
+current-pin wording, OpenSpec current-pin text.
+**Visual risk:** none — theme identical, no product visual source changed
+upstream (docs/CI/chips-only); no new evidence dir (no screenshot diff
+claimed). Not merged; independent review follows.
 
 ## 10. Explicit non-goals and residuals
 

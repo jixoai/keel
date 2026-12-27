@@ -8,7 +8,7 @@ keep the retained interfaces explicit (**5 retained** historically; the
 `sg-v1.10.1` bump dropped `nav-stack`; B0's `sg-v1.8.1` snapshot had 6;
 `sg-v2.1.0`/`sg-v2.1.1` added no retained item; **`sg-v2.2.0` shipped all 5
 retained counterparts, issue #135 — migrated in the separate
-`keel-sg-retained-migration` PR #611; on the current `sg-v2.9.10` pin
+`keel-sg-retained-migration` PR #611; on the current `sg-v2.9.11` pin
 disposition is consumed=46/migrating=1/retained=0/waiting=0**; plus
 published/consumable `toolbar`), and record the upstream
 contribution path without changing upstream. Planning rows written against
@@ -137,6 +137,20 @@ tests; catalog 138 Preview entries / 278 components / 38 modules; 688 tests /
 did NOT contain the #167 Sheet/drawer fix — landed in `sg-v2.9.10`; theme sha
 unchanged, lint script unchanged, nsh 0.11.0 unchanged; no migration content
 change; disposition consumed=46/migrating=1/retained=0/waiting=0.
+The `sg-v2.9.11` docs/CI/chips-only patch bump (2026-12-27, `design.md`
+§9.9.15) lands `sg-v2.9.11`: nsh 0.11.1 runtime pin bump (docs/CI/chips-only) —
+patch: no production code, no public API, no theme/motion change, no
+test-count change; the sg tree's runtime pin moves to nsh 0.11.1 (`9b9260c`)
+across CI, README×12, AGENTS, INTEGRATION, runtime chips, locales, research
+notes and `src/sg/**` comments only; `SG_VERSION` `"2.9.10"` → `"2.9.11"` is
+the only runtime-visible export change; `src/sg/index.ts` diff empty; no new
+export; delta 5 commits / 51 files +295/−133; archived upstream OpenSpec
+`2026-12-27-nsh-0111-runtime-pin`; catalog 138 Preview entries / 278 components
+/ 38 modules; 701 tests / 76 files unchanged; contract gate 586 self-checks
+unchanged; ai-parity 114 unchanged; contrast gate 85 unchanged; theme/ and
+`scripts/lint-solid-glass.mjs` diffs empty; Keel has no call-site change and
+Keel's own nsh pin is untouched; theme sha unchanged, lint script unchanged;
+no migration content change; disposition consumed=46/migrating=1/retained=0/waiting=0.
 Refs #528, #485, #519.
 
 ## ADDED Requirements
@@ -146,7 +160,7 @@ Refs #528, #485, #519.
 The change MUST record the 47-component inventory as 8 already consuming sg,
 32 to migrate, 5 retained on the pinned `sg-v2.2.0`, and `toolbar`
 published/consumable. The 5 retained counterparts are available upstream on
-`sg-v2.2.0` (issue #135) and were migrated in PR #611 (current `sg-v2.9.10`
+`sg-v2.2.0` (issue #135) and were migrated in PR #611 (current `sg-v2.9.11`
 disposition: consumed=46/migrating=1/retained=0/waiting=0).
 
 #### Scenario: the 47-module split is verified

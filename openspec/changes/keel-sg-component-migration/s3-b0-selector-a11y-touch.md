@@ -3,25 +3,24 @@
 Applies to every migrated kit component and its tests/harnesses. The B0
 snapshot below was verified against the then-pinned `sg-v1.8.1` (`312ad02`)
 its `src/sg/**` and its TUI a11y tree (no paint added). The current pin is
-**`sg-v2.9.10`** (`f4893915…`, annotated tag `5964a959…`, 1 tag on `sg-v2.9.9`:
-BubbleReactions in-flow pill row + Sheet on the native Dialog layer — fix
-patch for #167/#657: no breaking change, `SheetProps` unchanged; new named
-export `sheetWindowInset` in `src/sg/window.ts` (+29, re-exported through the
-existing `export * from "./window"` in `src/sg/index.ts`; barrel module
-already exported, one new named export), `SG_VERSION` `"2.9.9"` →
-`"2.9.10"`; Sheet renders on `nsh/base` Dialog (`BaseDialog`) with a desktop
-title-bar band inset for every top-edge panel (fullscreen/top/left/right;
-bottom none); BubbleReactions is an in-flow flat glass pill row (no absolute
-overlay) and `BubbleContent` alignment defaults from `Bubble`
-(`BubbleAlignContext`); delta 8 commits / 39 files +1519/−181; new tests
-`src/sg/kit/sheet-native.test.tsx` (11) + fixture, `window.test.ts` +1;
-catalog 138 Preview entries / 278 components / 38 modules; 701 tests / 76
-files; contract gate 586 self-checks (rule (t) Sheet 42 probes + 28
-self-test negatives → 567; rule (u) BubbleReactions → 586); ai-parity 114;
-contrast gate 85 unchanged; theme/ and `scripts/lint-solid-glass.mjs` diffs
-empty; no breaking
-change, no public API prop removal, theme sha unchanged, lint script
-unchanged, runtime nsh 0.11.0 unchanged; prior pin `sg-v2.9.9`
+**`sg-v2.9.11`** (`62da1213…`, annotated tag `8a8f6d24…`, 1 tag on
+`sg-v2.9.10`: nsh 0.11.1 runtime pin bump (docs/CI/chips-only) — patch: no
+production code, no public API, no theme/motion change, no test-count change;
+the sg tree's runtime pin moves to nsh 0.11.1 (`9b9260c`) across CI, README×12,
+AGENTS, INTEGRATION, runtime chips, locales, research notes and `src/sg/**`
+comments only; `SG_VERSION` `"2.9.10"` → `"2.9.11"` is the only
+runtime-visible export change; `src/sg/index.ts` diff empty; no new export;
+delta 5 commits / 51 files +295/−133; archived upstream OpenSpec
+`2026-12-27-nsh-0111-runtime-pin`; catalog 138 Preview entries / 278 components
+/ 38 modules; 701 tests / 76 files unchanged; contract gate 586 unchanged;
+ai-parity 114 unchanged; contrast gate 85 unchanged; theme/ and
+`scripts/lint-solid-glass.mjs` diffs empty; no breaking change, no public API
+prop removal, theme sha unchanged, lint script unchanged; Keel has no
+call-site change and Keel's own nsh pin is untouched; prior pin `sg-v2.9.10`
+(`f4893915…`, annotated tag `5964a959…`, 1 tag on `sg-v2.9.9`: BubbleReactions
+in-flow pill row + Sheet on the native Dialog layer — fix patch for
+#167/#657, new `sheetWindowInset` export; 701 tests / 76 files; contract gate
+586; ai-parity 114); prior pin `sg-v2.9.9`
 (`b12d4e02…`, 1 tag on `sg-v2.9.8`: NativeShell Windows-strip and
 phone-bottom-bar intent tests — test/docs-only patch; 688 tests / 75 files;
 contract gate 539; did not contain the #167 Sheet/drawer fix — landed in
@@ -137,7 +136,7 @@ Keel in the bump (their selector contracts belong to the migration PR).
 6. **TUI + web parity:** a batch updates its TUI/web tests to the sg contract
    in the same PR; gallery/preview entries use sg's API.
 
-## 2. sg-v1.8.1 selector surface observed by B0 (snapshot; current pin is sg-v2.9.10; Segmented's row changed at sg-v2.9.4)
+## 2. sg-v1.8.1 selector surface observed by B0 (snapshot; current pin is sg-v2.9.11; Segmented's row changed at sg-v2.9.4)
 
 | Component | testID on sg? | role / accessible name | state exposed | Recommended test selector |
 |---|---|---|---|---|
