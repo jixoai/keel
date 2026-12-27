@@ -2116,6 +2116,13 @@ func TestResolutionCustomEnvPATH(t *testing.T) {
 		{":", "type vite; echo rc=$?", 0},
 		{":", "type /usr/bin/vite; echo rc=$?", 1},
 		{":", "command -p -v vite; echo rc=$?", 1},
+		// cwd-relative resolution shapes: the shell cwd decides where the
+		// relative slash target resolves.
+		{"/tmp/xyz:/usr/bin:/bin", "cd /usr/bin; command -v ./vite; echo rc=$?", 1},
+		{"/tmp/xyz:/usr/bin:/bin", "cd /usr/bin; command -v ./vite vite; echo rc=$?", 2},
+		{"/tmp/xyz:/usr/bin:/bin", "cd /usr; command -v bin/vite vite; echo rc=$?", 2},
+		{"/tmp/xyz:/usr/bin:/bin", "command -v usr/bin/vite vite; echo rc=$?", 1},
+		{"/tmp/xyz:/usr/bin:/bin", "command -v 'usr\\bin\\vite' vite; echo rc=$?", 1},
 	} {
 		env.resetEvents()
 		_, out, errOut, _ := env.runScriptWithEnv(ctx, session, tc.script, map[string]string{"PATH": tc.path})
@@ -2188,11 +2195,13 @@ func TestResolutionCustomEnvPATH(t *testing.T) {
 	}
 }
 
-// TestResolutionStubSignatureIsAuthoritative pins C delta-7 P2-1: gbash
-// treats a file whose first line is the stub signature for its basename as a
-// virtual command stub (resolveVirtualCommandStub), so a workspace or /tmp
-// file forging that first line is refused and audited like any stub; a real
-// script (shebang first, or the signature on a later line) stays visible.
+// TestResolutionStubSignatureIsAuthoritative pins C delta-7 P2-1 / B delta-7
+// P2-2: gbash recognizes a virtual command stub only when the file is
+// executable and its first line is the stub signature for its basename
+// (isExecutableCommandFile + resolveVirtualCommandStub). An executable forged
+// signature file is refused and audited like any registry stub; a non-executable
+// forged file, a shebang script, a signature on a later line or a mismatched
+// basename stays visible.
 func TestResolutionStubSignatureIsAuthoritative(t *testing.T) {
 	env := newHostExecEnv(t, nil)
 	env.source.put(env.tenant, access.PermissionPolicy{
@@ -2205,8 +2214,9 @@ func TestResolutionStubSignatureIsAuthoritative(t *testing.T) {
 		name, script, wantOut string
 		audits                int
 	}{
-		{"workspace forged stub", "mkdir -p /workspace/bin; printf '# gbash virtual command stub: vite\\n' > /workspace/bin/vite; chmod +x /workspace/bin/vite; command -v /workspace/bin/vite; echo rc=$?", "rc=1", 1},
-		{"tmp forged stub", "mkdir -p /tmp/bin; printf '# gbash virtual command stub: vite\\n' > /tmp/bin/vite; chmod +x /tmp/bin/vite; command -v /tmp/bin/vite; echo rc=$?", "rc=1", 1},
+		{"workspace executable forged stub", "mkdir -p /workspace/bin; printf '# gbash virtual command stub: vite\\n' > /workspace/bin/vite; chmod +x /workspace/bin/vite; command -v /workspace/bin/vite; echo rc=$?", "rc=1", 1},
+		{"tmp executable forged stub", "mkdir -p /tmp/bin; printf '# gbash virtual command stub: vite\\n' > /tmp/bin/vite; chmod +x /tmp/bin/vite; command -v /tmp/bin/vite; echo rc=$?", "rc=1", 1},
+		{"workspace nonexec forged stub", "mkdir -p /workspace/bin; printf '# gbash virtual command stub: vite\\n' > /workspace/bin/vite; command -v /workspace/bin/vite; echo rc=$?; [[ -f /workspace/bin/vite ]]; echo f=$?", "rc=1\nf=0", 0},
 		{"workspace shebang script", "mkdir -p /workspace/bin; printf '#!/bin/sh\\necho hi\\n' > /workspace/bin/vite; chmod +x /workspace/bin/vite; command -v /workspace/bin/vite; echo rc=$?", "/workspace/bin/vite\nrc=0", 0},
 		{"workspace signature not first line", "mkdir -p /workspace/bin; printf '#!/bin/sh\\n# gbash virtual command stub: vite\\n' > /workspace/bin/vite; chmod +x /workspace/bin/vite; command -v /workspace/bin/vite; echo rc=$?", "/workspace/bin/vite\nrc=0", 0},
 		{"workspace forged stub bad basename", "mkdir -p /workspace/bin; printf '# gbash virtual command stub: git\\n' > /workspace/bin/vite; chmod +x /workspace/bin/vite; command -v /workspace/bin/vite; echo rc=$?", "/workspace/bin/vite\nrc=0", 0},
@@ -2266,11 +2276,26 @@ func TestResolutionProbeSkipsNonRegularFiles(t *testing.T) {
 			t.Fatalf("%q audits = %d, want %d (%+v)", script, len(audits), wantAudits, env.eventsNamed(EventHostExecDenied))
 		}
 	}
+	// A FIFO placed in a PATH directory is still never opened by the probe: the
+	// query returns promptly; gbash itself may list the non-regular executable
+	// entry, and the probe emits no denial audit for it.
+	env.resetEvents()
+	start := time.Now()
+	_, out, errOut, _ := env.runScript(ctx, "mkfifo /workspace/vite; chmod 0755 /workspace/vite; PATH=/workspace command -v vite; echo rc=$?", nil)
+	if time.Since(start) > 3*time.Second {
+		t.Fatalf("FIFO in PATH took %v; resolution probe must not open a FIFO", time.Since(start))
+	}
+	if !strings.Contains(out, "rc=") {
+		t.Fatalf("FIFO in PATH = stdout%q stderr=%q", out, errOut)
+	}
+	if audits := env.eventsNamed(EventHostExecDenied); len(audits) != 0 {
+		t.Fatalf("FIFO in PATH audits = %d, want 0 (not a stub)", len(audits))
+	}
 	// Accepted limitation: overwriting a stub with a shebang script makes gbash
 	// run the model's script via its shell interpreter; command -v resolves
 	// the script path and no host binary starts.
 	env.resetEvents()
-	_, out, errOut, _ := env.runScript(ctx, "printf '#!/bin/sh\\necho fake\\n' > /usr/bin/vite; chmod +x /usr/bin/vite; command -v vite; echo rc=$?; vite", nil)
+	_, out, errOut, _ = env.runScript(ctx, "printf '#!/bin/sh\\necho fake\\n' > /usr/bin/vite; chmod +x /usr/bin/vite; command -v vite; echo rc=$?; vite", nil)
 	if !strings.Contains(out, "/usr/bin/vite\nrc=0\nfake") || errOut != "" {
 		t.Fatalf("overwritten stub = stdout%q stderr=%q, want script resolution + interpreter run", out, errOut)
 	}
@@ -2279,16 +2304,16 @@ func TestResolutionProbeSkipsNonRegularFiles(t *testing.T) {
 	}
 }
 
-// TestResolutionRelativeSlashAuditTokens pins C delta-7 P3-1: a cwd-relative
-// slash target is credited against the refused stub path gbash actually
-// resolved (not anchored at "/"), so under-audit and over-audit shapes emit
-// exactly one audit per stub-relevant token.
+// TestResolutionRelativeSlashAuditTokens pins C delta-7 P3-1 / B delta-7 P2-1
+// / A delta-7 P2: relative slash targets are credited against the cwd-resolved
+// refused stub path gbash actually stats, so under-audit and over-audit shapes
+// emit exactly one audit per stub-relevant target token.
 func TestResolutionRelativeSlashAuditTokens(t *testing.T) {
 	env := newHostExecEnv(t, nil)
 	env.source.put(env.tenant, access.PermissionPolicy{
 		Subject: access.PolicySubject{Kind: execpolicy.SubjectTenant, ID: env.tenant.String()},
 		Default: execpolicy.ModeAllow,
-		Rules:   []execpolicy.Rule{{Mode: execpolicy.ModeDeny, Name: "vite"}, {Mode: execpolicy.ModeDeny, Name: "ls"}},
+		Rules:   []execpolicy.Rule{{Mode: execpolicy.ModeDeny, Name: "vite"}, {Mode: execpolicy.ModeDeny, Name: "git"}, {Mode: execpolicy.ModeDeny, Name: "ls"}},
 	})
 	ctx := context.Background()
 	for _, tc := range []struct {
@@ -2298,14 +2323,22 @@ func TestResolutionRelativeSlashAuditTokens(t *testing.T) {
 		{"cd /usr/bin; command -v ./vite; echo rc=$?", 1},
 		{"cd /usr/bin; command -v ./ls; echo rc=$?", 1},
 		{"cd /usr/bin; type ./vite; echo rc=$?", 1},
-		{"cd /usr/bin; command -v ./vite vite; echo rc=$?", 1},
-		{"cd /usr/bin; command -v /usr/bin/vite; echo rc=$?", 1},
+		{"cd /usr/bin; command -v .//vite; echo rc=$?", 1},
+		{"cd /bin; command -v ./vite; echo rc=$?", 1},
+		{"cd /usr/bin; command -v ./vite ./git; echo rc=$?", 2},
+		{"cd /usr/bin; command -v ./vite /usr/bin/vite; echo rc=$?", 2},
+		{"cd /usr/bin; command -v ./vite vite; echo rc=$?", 2},
 		{"cd /usr/bin; command -v ./vite ./vite; echo rc=$?", 2},
-		{"cd /usr/bin; command -v ./vite ./ls; echo rc=$?", 2},
+		{"cd /usr/bin; command -v ./vite vite vite; echo rc=$?", 3},
+		{"cd /usr/bin; bash -c 'command -v ./vite; echo rc=$?'", 1},
+		{"cd /usr/bin; sh -c 'command -v ./vite; echo rc=$?'", 1},
+		{"cd /usr/bin; env bash -c 'command -v ./vite; echo rc=$?'", 1},
 		{"command -v usr/bin/vite vite; echo rc=$?", 1},
+		{"command -v 'usr\\bin\\vite' vite; echo rc=$?", 1},
 		{"command -v usr/bin/vite; echo rc=$?", 0},
-		{"cd /; command -v ./vite vite; echo rc=$?", 1},
-		{"cd /tmp; command -v ./vite vite; echo rc=$?", 1},
+		{"cd /usr; command -v bin/vite vite; echo rc=$?", 2},
+		{"cd /tmp; command -v ../usr/bin/vite vite; echo rc=$?", 2},
+		{"cd /; command -v usr/bin/vite vite; echo rc=$?", 2},
 	} {
 		env.resetEvents()
 		_, out, errOut, _ := env.runScript(ctx, tc.script, nil)
@@ -2316,20 +2349,39 @@ func TestResolutionRelativeSlashAuditTokens(t *testing.T) {
 			t.Fatalf("%q audits = %d, want %d (stdout=%q stderr=%q)", tc.script, len(audits), tc.audits, out, errOut)
 		}
 	}
-	// Cross-run: a /vite stub created by an earlier run is refused by a later
-	// cwd-relative query combined with a bare token, still one audit.
+	// WorkDir sets the shell cwd without a script cd.
 	options := env.sessionOptions()
-	session, err := env.bridge.NewSessionWithOptions(ctx, options)
+	sess, err := env.bridge.NewSessionWithOptions(ctx, options)
 	if err != nil {
 		t.Fatalf("session: %v", err)
 	}
-	defer session.Close()
+	defer sess.Close()
 	env.resetEvents()
-	if _, out, errOut, _ := env.runScriptWithEnv(ctx, session, "command -v vite; echo rc=$?", map[string]string{"PATH": "/"}); !strings.Contains(out, "rc=1") {
+	var workOut, workErr strings.Builder
+	if _, err := sess.Run(ctx, bashbridge.RunSpec{Command: "command -v ./vite; echo rc=$?", WorkDir: "/usr/bin", Stdout: &workOut, Stderr: &workErr}); err != nil {
+		t.Fatalf("workdir run: %v", err)
+	}
+	if !strings.Contains(workOut.String(), "rc=1") || workErr.String() == "" {
+		t.Fatalf("WorkDir run = stdout%q stderr=%q, want rc=1 refusal", workOut.String(), workErr.String())
+	}
+	if audits := env.eventsNamed(EventHostExecDenied); len(audits) != 1 {
+		t.Fatalf("WorkDir run audits = %d, want 1", len(audits))
+	}
+	// Cross-run: a /vite stub created by an earlier run is refused by a later
+	// cwd-relative query under /tmp; ./vite is /tmp/vite (not a stub) and the
+	// bare token is the one stub token -> one audit.
+	env.resetEvents()
+	sess2, err := env.bridge.NewSessionWithOptions(ctx, options)
+	if err != nil {
+		t.Fatalf("session2: %v", err)
+	}
+	defer sess2.Close()
+	env.resetEvents()
+	if _, out, errOut, _ := env.runScriptWithEnv(ctx, sess2, "command -v vite; echo rc=$?", map[string]string{"PATH": "/"}); !strings.Contains(out, "rc=1") {
 		t.Fatalf("run1 = stdout%q stderr=%q", out, errOut)
 	}
 	env.resetEvents()
-	_, out, errOut, _ := env.runScriptWithEnv(ctx, session, "cd /; command -v ./vite vite; echo rc=$?", nil)
+	_, out, errOut, _ := env.runScriptWithEnv(ctx, sess2, "cd /tmp; command -v ./vite vite; echo rc=$?", nil)
 	if !strings.Contains(out, "rc=1") || strings.Contains(out, "/vite") {
 		t.Fatalf("cross-run = stdout%q stderr=%q, want rc=1 and no path", out, errOut)
 	}

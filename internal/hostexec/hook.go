@@ -381,17 +381,17 @@ func newSessionHook(b *Builder, view View) *sessionHook {
 }
 
 // resolutionQueryState is one resolution builtin's per-goroutine audit budget.
-// Bare target tokens (and absolute slash-path tokens that name a gbash stub)
-// carry one static credit each, keyed by subject basename. Relative slash-path
-// tokens cannot be resolved to one path before the shell's cwd is known (the
-// cwd is a shell variable, not a filesystem fact), so they stay as pending
-// tokens and are credited lazily in AllowPath when a refused stub path matches
-// their relative suffix; a basename that already has static credits is covered
-// by those credits, so a relative token naming the same subject does not add
-// an audit. Non-stub path tokens never match a refused stub and spend no
-// credit. Each refused stub stat spends one credit; a token searched through
-// several PATH directories (or a repeated directory) can trigger several
-// refused stats, but still audits at most once per token.
+// Bare target tokens (and slash-path tokens that name a gbash stub) carry one
+// static credit each, keyed by subject basename. A relative slash-path token
+// resolves against the shell cwd tracked by bashbridge from gbash's
+// call.expanded trace; when the cwd is available it is resolved eagerly and
+// contributes a static credit only when the resolved path is a stub. When the
+// cwd is unavailable (a direct hook invocation), the relative token stays
+// pending and is credited lazily in AllowPath when a refused stub path matches
+// its relative suffix. Non-stub path tokens never match a refused stub and
+// spend no credit. Each refused stub stat spends at most one credit; a token
+// searched through several PATH directories (or a repeated directory) can
+// trigger several refused stats, but still audits at most once per token.
 type resolutionQueryState struct {
 	remaining map[string]int
 	emitted   map[string]int
@@ -399,7 +399,9 @@ type resolutionQueryState struct {
 }
 
 // relativeResolutionToken is one relative slash-path target of a resolution
-// query, kept for lazy credit when its suffix matches a refused stub path.
+// query, kept for lazy credit when its suffix matches a refused stub path. A
+// relative slash token and a bare token with the same basename are two target
+// tokens and audit separately when both name stubs.
 type relativeResolutionToken struct {
 	base     string
 	segments []string
@@ -752,9 +754,18 @@ func (h *sessionHook) beginResolutionQuery(ctx context.Context, name string, arg
 		}
 		if normalized, absolute, ok := slashResolutionTarget(target); ok {
 			if !absolute {
-				// A relative slash token's real path depends on the shell cwd,
-				// which is not a filesystem fact here; keep it pending and credit
-				// it in AllowPath when a refused stub path matches its suffix.
+				// A relative slash token resolves against the shell working
+				// directory. When the session tracks it (call.expanded trace),
+				// resolve now and credit only a real stub; otherwise keep it
+				// pending and credit it in AllowPath when a refused stub path
+				// matches its relative suffix.
+				if cwd, known := bashbridge.CurrentDirFromContext(ctx); known {
+					resolved := path.Clean(path.Join(cwd, normalized))
+					if bashbridge.IsVirtualCommandStub(ctx, resolved) {
+						state.remaining[subject]++
+					}
+					continue
+				}
 				if segments := relativeResolutionSegments(normalized); len(segments) > 0 {
 					relative = append(relative, relativeResolutionToken{base: subject, segments: segments})
 				}
@@ -769,14 +780,7 @@ func (h *sessionHook) beginResolutionQuery(ctx context.Context, name string, arg
 		}
 		state.remaining[subject]++
 	}
-	for _, token := range relative {
-		// A basename already carrying static credits (another bare token or an
-		// absolute stub token) is covered by those credits.
-		if state.remaining[token.base] > 0 {
-			continue
-		}
-		state.relative = append(state.relative, token)
-	}
+	state.relative = append(state.relative, relative...)
 	id := currentGoroutineID()
 	h.mu.Lock()
 	if h.resolutionQueries == nil {
@@ -1062,10 +1066,7 @@ func (h *sessionHook) shouldAuditResolution(clean, name string) bool {
 	if !ok {
 		return true
 	}
-	if state.remaining[name] > 0 {
-		if state.emitted[name] >= state.remaining[name] {
-			return false
-		}
+	if state.remaining[name] > 0 && state.emitted[name] < state.remaining[name] {
 		state.emitted[name]++
 		return true
 	}

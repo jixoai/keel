@@ -239,13 +239,17 @@ stats first and reads only regular files (it never opens a FIFO, device or
 directory), so a FIFO path never blocks resolution. A real non-stub-content
 workspace file named like a denied command (for example a script with a
 shebang) stays visible; a file whose first line is the gbash stub signature for
-its basename is a virtual command stub to gbash itself and is refused and
-audited like any registry stub; a non-stub path such as `/tmp/<name>` is not
-refused. Accepted limitation: a model can overwrite a stub with a script
+its basename and which is executable is a virtual command stub to gbash itself
+and is refused and audited like any registry stub (gbash's own lookup requires
+the executable bit and the first-line signature, and the probe matches that);
+a non-executable forged file, a shebang script, a signature on a later line or
+a mismatched basename stays visible; a non-stub path such as `/tmp/<name>` is
+not refused. Accepted limitation: a model can overwrite a stub with a script
 (`printf '#!/bin/sh\necho fake\n' > /usr/bin/vite; chmod +x /usr/bin/vite`);
-`command -v vite` then resolves the script path and gbash runs the model's own
-script through its shell interpreter — not a host-exec bypass (the host
-execution gate separately refuses a host binary). Each denied target audits
+`command -v vite` then reports `/usr/bin/vite` with status 0 and no audit
+(overwritten stubs no longer match the content signature) and gbash runs the
+model's own script through its shell interpreter — not a host-exec bypass (the
+host execution gate separately refuses a host binary). Each denied target audits
 once per query (a multi-target query audits each denied target once; a bare
 token looked up through repeated PATH directories is one audit, two tokens with
 the same basename audit separately, an absolute slash-path token is one
