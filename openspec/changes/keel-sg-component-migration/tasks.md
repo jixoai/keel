@@ -1463,7 +1463,7 @@ in this change. Historical entries (B0/planning snapshots on `sg-v1.8.1`/
   `nsh-solid-glass-web.zip` 20092471 sha256
   `2247b5644aed1523943828fa42903338a1bf052f505e02f7056180722e2be6f8`,
   `SHA256SUMS.txt` 188 sha256
-  `3367af05b874b41a4f21faac80636e61dac37ad2e1fef676e5e297351365717`) from
+  `3367af050b874b41a4f21faac80636e61dac37ad2e1fef676e5e297351365717`) from
   `sg-v2.9.11` (`62da1213…`), landing 1 upstream tag. Upstream delta 11 commits
   (`b3fcc6c` release pins; `6da5842` archive ramps; `a3a33d6` ramps review
   follow-ups; `19f9511` ramps docs; `b108fa5` progressive blur band masks /

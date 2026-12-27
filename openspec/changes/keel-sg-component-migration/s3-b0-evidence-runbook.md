@@ -120,13 +120,18 @@ single recipe; nothing below is hand-written per batch.
   BubbleReactions in-flow pill row + Sheet on the native Dialog layer with
   `sheetWindowInset`, from `sg-v2.9.9`; #657 evidence lives under
   `openspec/changes/keel-ui-conversation/evidence/issue-657/`, not a migration
-  batch), the `sg-v2.9.11` docs/CI/chips-only patch bump (1 tag, nsh 0.11.1
-  runtime pin in the sg tree, from `sg-v2.9.10`) and the `sg-v2.9.12`
-  SearchField + progressive-blur ramps patch bump (1 tag, new `SearchField` +
-  band-mask / reveal / opaque-base ramp rework, from `sg-v2.9.11`) have no new
+  batch) and the `sg-v2.9.11` docs/CI/chips-only patch bump (1 tag, nsh 0.11.1
+  runtime pin in the sg tree, from `sg-v2.9.10`) have no new
   migration evidence dir (theme unchanged,
   no product visual change; no component migrated in the bump; only Segmented
-  test assertions follow the sg-v2.9.4 radio role/`checked` vocabulary).
+  test assertions follow the sg-v2.9.4 radio role/`checked` vocabulary). The
+  `sg-v2.9.12` SearchField + progressive-blur ramps patch bump (1 tag, new
+  `SearchField` + band-mask / reveal / opaque-base ramp rework, from
+  `sg-v2.9.11`) also has no new migration evidence dir, **but it is a real
+  visual change at existing shell call sites** (the reworked ramp masks /
+  reveal / underlay render through `NativeShell`/`AppShell`/`UnifiedShell`;
+  theme unchanged, no component migrated); visual acceptance on native
+  macOS/Windows and Keel screenshots is recorded as a follow-up in §9.9.16.
 - **Shell baseline sequence (already executed):** S2-A merged `f41775ca` →
   `chore/sg-v1.8.1` bump `82616bbc` (includes v1.7.2 left-nav scroll,
   brand/search overlay header, sidebarBlur top ramp) → post-bump NativeShell

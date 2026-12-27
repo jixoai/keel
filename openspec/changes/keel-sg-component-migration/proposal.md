@@ -12,7 +12,7 @@ issue edit, no upstream issue/PR.
 > (`src/sg/kit/consumer.tsx`; barrel `SearchField` + `SearchFieldProps` +
 > `SearchFieldLabels`: glass search field on kit `Input` with leading search
 > mark, `role="search"`/`textbox`, clear `IconButton` + Escape clear with focus
-> restore, `Spinner` + bus while loading, `onSubmit`, sm/md) and the
+> restore, `Spinner` + busy while loading, `onSubmit`, sm/md) and the
 > progressive-blur rework — `buildRows` MagicUI four-stop band masks, optional
 > `ProgressiveBlur` `reveal`/`dir` scroll-driven translate reveal (opacity
 > stays 1), new pure exports `rampMounted`/`rampProgress`/`rampBaseStyle`

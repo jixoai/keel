@@ -318,7 +318,7 @@ records the pin it captured on.
   `nsh-solid-glass-web.zip` 20092471 sha256
   `2247b5644aed1523943828fa42903338a1bf052f505e02f7056180722e2be6f8`,
   `SHA256SUMS.txt` 188 sha256
-  `3367af05b874b41a4f21faac80636e61dac37ad2e1fef676e5e297351365717`).
+  `3367af050b874b41a4f21faac80636e61dac37ad2e1fef676e5e297351365717`).
   Upstream delta `sg-v2.9.11..sg-v2.9.12`: 11 commits (`b3fcc6c` release pins;
   `6da5842` archive ramps; `a3a33d6` ramps review follow-ups; `19f9511` ramps
   docs; `b108fa5` progressive blur band masks / scroll reveal / opaque base;
@@ -326,7 +326,7 @@ records the pin it captured on.
   `e3913f4` archive screenshots; `704591f` refresh README screenshots;
   `3abc330` screenshots openspec), **68 files +2197/−284**.
 - **SearchField (new public consumer, additive):** `src/sg/kit/consumer.tsx`
-  +161 adds `SearchField` + `SearchFieldLabels` / `SearchFieldProps`;
+  +160/−1 adds `SearchField` + `SearchFieldLabels` / `SearchFieldProps`;
   `src/sg/index.ts` adds `SearchField` to the consumer re-export and its two
   types to the type re-export; it is the kit `Input` with a leading search
   mark, `role="search"` (opt-out `textbox`), `accessibilityLabel ?? placeholder
@@ -338,7 +338,7 @@ records the pin it captured on.
   + `accessibilityState.busy` while `loading`, `onSubmit`
   (`submitBehavior="submit"`, `returnKeyType="search"`), sm/md,
   `disabled`/`autoFocus`/`onFocus`/`onBlur`/`labels`/`testID`/`style`.
-- **Progressive-blur ramp rework:** `src/sg/progressive-blur.tsx` +211: `buildRows`
+- **Progressive-blur ramp rework:** `src/sg/progressive-blur.tsx` +184/−27: `buildRows`
   emits MagicUI four-stop plateau band masks (last layer clipped to
   `transparent (N-1)/N%, black 100%`); new pure exports `rampMounted` (1 pt
   slack; `always` with content), `rampProgress` (clamped 0.001-rounded 0..1
