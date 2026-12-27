@@ -2222,6 +2222,63 @@ func TestResolutionStubSignatureIsAuthoritative(t *testing.T) {
 	}
 }
 
+// TestResolutionProbeSkipsNonRegularFiles pins A delta-7 P1: the stub-signature
+// probe stats first and never opens a FIFO, device or directory for reading,
+// so `mkfifo /tmp/fifo; command -v /tmp/fifo` returns promptly with rc=1 and
+// no audit (previously it hung on Open until context cancellation). A stub
+// overwritten with a script is an accepted limitation: gbash runs the model's
+// script via its shell interpreter (not a host-exec bypass); the execution gate
+// separately refuses a host binary.
+func TestResolutionProbeSkipsNonRegularFiles(t *testing.T) {
+	env := newHostExecEnv(t, nil)
+	env.source.put(env.tenant, access.PermissionPolicy{
+		Subject: access.PolicySubject{Kind: execpolicy.SubjectTenant, ID: env.tenant.String()},
+		Default: execpolicy.ModeAllow,
+		Rules:   []execpolicy.Rule{{Mode: execpolicy.ModeDeny, Name: "vite"}, {Mode: execpolicy.ModeDeny, Name: "node"}},
+	})
+	ctx := context.Background()
+	for _, script := range []string{
+		"mkfifo /tmp/fifo; command -v /tmp/fifo; echo rc=$?",
+		"mkfifo /tmp/fifo; type /tmp/fifo; echo rc=$?",
+		"mkfifo /tmp/node; PATH=/tmp:/usr/bin:/bin command -v node; echo rc=$?",
+		"rm /usr/bin/vite; mkfifo /usr/bin/vite; command -v vite; echo rc=$?",
+		"mkfifo /workspace/fifo; command -v /workspace/fifo; echo rc=$?",
+	} {
+		env.resetEvents()
+		start := time.Now()
+		_, out, errOut, _ := env.runScript(ctx, script, nil)
+		if time.Since(start) > 3*time.Second {
+			t.Fatalf("%q took %v; resolution probe must not open a FIFO", script, time.Since(start))
+		}
+		if !strings.Contains(out, "rc=1") {
+			t.Fatalf("%q = stdout%q stderr=%q, want rc=1 promptly", script, out, errOut)
+		}
+		// The FIFO itself is not a stub: no audit for it. For the `node` case
+		// the search still reaches /usr/bin/node and /bin/node stubs (one
+		// denied token -> one audit); the `rm /usr/bin/vite` case reaches
+		// /bin/vite (one audit); the /tmp/fifo and /workspace/fifo cases have
+		// no stub search (0 audits).
+		wantAudits := 0
+		if strings.Contains(script, "node") || strings.Contains(script, "rm /usr/bin/vite") {
+			wantAudits = 1
+		}
+		if audits := env.eventsNamed(EventHostExecDenied); len(audits) != wantAudits {
+			t.Fatalf("%q audits = %d, want %d (%+v)", script, len(audits), wantAudits, env.eventsNamed(EventHostExecDenied))
+		}
+	}
+	// Accepted limitation: overwriting a stub with a shebang script makes gbash
+	// run the model's script via its shell interpreter; command -v resolves
+	// the script path and no host binary starts.
+	env.resetEvents()
+	_, out, errOut, _ := env.runScript(ctx, "printf '#!/bin/sh\\necho fake\\n' > /usr/bin/vite; chmod +x /usr/bin/vite; command -v vite; echo rc=$?; vite", nil)
+	if !strings.Contains(out, "/usr/bin/vite\nrc=0\nfake") || errOut != "" {
+		t.Fatalf("overwritten stub = stdout%q stderr=%q, want script resolution + interpreter run", out, errOut)
+	}
+	if audits := env.eventsNamed(EventHostExecDenied); len(audits) != 0 {
+		t.Fatalf("overwritten stub audits = %d, want 0", len(audits))
+	}
+}
+
 // TestResolutionRelativeSlashAuditTokens pins C delta-7 P3-1: a cwd-relative
 // slash target is credited against the refused stub path gbash actually
 // resolved (not anchored at "/"), so under-audit and over-audit shapes emit

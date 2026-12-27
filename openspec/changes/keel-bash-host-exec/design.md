@@ -234,17 +234,24 @@ from the live session filesystem) rather than matching a static list of PATH
 directories: gbash installs command stubs at session init for its base PATH
 (`/usr/bin:/bin` by default, always present), again for each `Exec`'s PATH
 (including nested `bash -c`/`env CMD` subexec and relative, root-normalized or
-accumulated spellings), so every layout gbash performs is covered. A real
+accumulated spellings), so every layout gbash performs is covered. The probe
+stats first and reads only regular files (it never opens a FIFO, device or
+directory), so a FIFO path never blocks resolution. A real non-stub-content
 workspace file named like a denied command (for example a script with a
 shebang) stays visible; a file whose first line is the gbash stub signature for
 its basename is a virtual command stub to gbash itself and is refused and
 audited like any registry stub; a non-stub path such as `/tmp/<name>` is not
-refused. Each denied target audits once per query (a multi-target query audits
-each denied target once; a bare token looked up through repeated PATH
-directories is one audit, two tokens with the same basename audit separately,
-an absolute slash-path token is one concrete stub path, and a relative
-slash-path token is credited in AllowPath when the refused stub path matches
-its relative suffix, so a cwd-relative token audits once). `hash <denied-name>` is an accepted limitation: it records the denied
+refused. Accepted limitation: a model can overwrite a stub with a script
+(`printf '#!/bin/sh\necho fake\n' > /usr/bin/vite; chmod +x /usr/bin/vite`);
+`command -v vite` then resolves the script path and gbash runs the model's own
+script through its shell interpreter — not a host-exec bypass (the host
+execution gate separately refuses a host binary). Each denied target audits
+once per query (a multi-target query audits each denied target once; a bare
+token looked up through repeated PATH directories is one audit, two tokens with
+the same basename audit separately, an absolute slash-path token is one
+concrete stub path, and a relative slash-path token is credited in AllowPath
+when the refused stub path matches its relative suffix, so a cwd-relative token
+audits once). `hash <denied-name>` is an accepted limitation: it records the denied
 host name as present and a bare `hash` lists the sandbox stub path
 (`/usr/bin/<name>` or another stub directory gbash laid out) — the sandbox path
 only, never a host path — while executing that name and `command -v` remain

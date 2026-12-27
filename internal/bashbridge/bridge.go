@@ -304,9 +304,15 @@ const (
 
 // isVirtualCommandStubFile reads a bounded prefix of target from the live
 // session filesystem and reports whether it is a gbash command stub for that
-// basename. Any read error or non-stub content is false.
+// basename. Only regular files are opened and read: a FIFO, device or directory
+// must never be opened for reading (opening a FIFO blocks until a writer). Any
+// stat/read error or non-stub content is false.
 func isVirtualCommandStubFile(ctx context.Context, fsys gbfs.FileSystem, target string) bool {
 	if fsys == nil {
+		return false
+	}
+	info, err := fsys.Stat(ctx, target)
+	if err != nil || info == nil || !info.Mode().IsRegular() {
 		return false
 	}
 	file, err := fsys.Open(ctx, target)
