@@ -8,7 +8,10 @@ page, download it, `chmod +x`, then run `./keel install` or `./keel start`. The
 site should offer versionless installers modeled on vite.plus:
 
 - macOS / Linux: `curl -fsSL https://keel.jixoai.com/install.sh | sh`
-- Windows PowerShell: `irm https://keel.jixoai.com/install.ps1 | iex`
+- Windows PowerShell: `irm https://raw.githubusercontent.com/jixoai/keel/main/site/docs/public/install.ps1 | iex`
+  (canonical download URL `https://keel.jixoai.com/install.ps1`; GitHub Pages serves it as
+  `application/octet-stream`, which Windows PowerShell 5.1 returns as
+  `byte[]` — the raw.githubusercontent.com copy is `text/plain; charset=utf-8`)
 
 GitHub Pages is a static host: it cannot choose a script from `User-Agent` at
 `/` the way vite.plus serves `/` and `/ps1`. The site therefore publishes the
@@ -18,7 +21,10 @@ download pages say so.
 ## What Changes
 
 - Add `site/docs/public/install.sh` (POSIX `sh`: macOS bash 3.2 and Linux dash)
-  and `site/docs/public/install.ps1` (Windows PowerShell 5.1+ and 7).
+  and `site/docs/public/install.ps1` (Windows PowerShell 5.1 and 7; the
+  executable body is scoped in `& { ... }` so `iex` leaks nothing to the
+  caller, and v-less manifest tags are normalized to `v`-prefixed download
+  URLs).
   VitePress copies `site/docs/public/**` to the output root, so the Pages
   deployment serves them at `https://keel.jixoai.com/install.sh` and
   `https://keel.jixoai.com/install.ps1`.

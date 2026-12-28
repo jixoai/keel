@@ -23,8 +23,8 @@ The current release is on [GitHub Releases](https://github.com/jixoai/keel/relea
 # macOS / Linux
 curl -fsSL https://keel.jixoai.com/install.sh | sh
 
-# Windows PowerShell
-irm https://keel.jixoai.com/install.ps1 | iex
+# Windows PowerShell 5.1 and 7 (served as text/plain by raw.githubusercontent.com)
+irm https://raw.githubusercontent.com/jixoai/keel/main/site/docs/public/install.ps1 | iex
 ```
 
 The scripts are **versionless** and resolve the latest GitHub release at run
@@ -44,18 +44,44 @@ installer is idempotent; a checksum, discovery, download, archive or version
 failure leaves an existing install untouched. `KEEL_INSTALL_DRY_RUN=1` runs
 every check and prints the planned install without modifying anything.
 
-The scripts live at the explicit root paths `/install.sh` and `/install.ps1`.
-GitHub Pages is a static host and cannot dispatch `/` or `/ps1` by
-`User-Agent` (the vite.plus pattern), so use those URLs verbatim. Windows
-`amd64` is the only published Windows asset; a Windows `arm64`/`x86` host is
-refused with a clear message.
+The shell script lives at the explicit root path `/install.sh`. The canonical
+PowerShell download URL is `https://keel.jixoai.com/install.ps1`; GitHub Pages
+is a static host and cannot dispatch `/` or `/ps1` by `User-Agent` (the
+vite.plus pattern), so use those explicit paths rather than a bare domain.
+GitHub Pages serves `.ps1` as `application/octet-stream`. PowerShell 7 decodes
+either URL. On Windows PowerShell 5.1, `irm` returned a string for that content
+type on the GitHub-hosted windows-latest runner (recorded by the CI test), and
+some 5.1 builds have been reported to return `byte[]` there (piping that to
+`iex` fails); the documented 5.1 one-liner therefore reads the same file from
+`raw.githubusercontent.com`, which serves `text/plain; charset=utf-8`
+unambiguously on 5.1. To use the site URL on Windows PowerShell 5.1, decode
+explicitly:
+
+```powershell
+$s = irm https://keel.jixoai.com/install.ps1
+if ($s -is [byte[]]) { $s = [System.Text.Encoding]::UTF8.GetString($s) }
+$s | iex
+```
+
+On Windows PowerShell 5.1 patched with the December 2025 security update
+(KB5074596 / CVE-2025-54100), `Invoke-WebRequest` (also aliased to `curl` in
+5.1) shows a "Script Execution Risk" confirmation prompt unless
+`-UseBasicParsing` is passed. That prompt is specific to `Invoke-WebRequest`;
+the documented one-liner uses `irm` (`Invoke-RestMethod`). If you prefer
+`iwr`, pass the switch and the text/plain source:
+`iex (iwr -UseBasicParsing https://raw.githubusercontent.com/jixoai/keel/main/site/docs/public/install.ps1).Content`.
+
+Windows `amd64` is the only published Windows asset; a Windows `arm64`/`x86`
+host is refused with a clear message.
 
 Mirrors follow the `keel update` rules: set `KEEL_DOWNLOAD_MIRROR` (alias
-`KEEL_GH_PROXY`) to a prefix or `{url}` template that rewrites GitHub hosts,
-or point `KEEL_INSTALL_BASE` at a self-hosted repository base using the
-`.../releases/latest` and `.../releases/download/<tag>/<asset>` layout.
-`KEEL_INSTALL_MANIFEST` (or `KEEL_UPDATE_MANIFEST`) selects an explicit release
-page or `latest.json` manifest. HTTPS is required except for loopback
+`KEEL_GH_PROXY`; `KEEL_UPDATE_MIRROR` and `KEEL_INSTALL_MIRROR` are accepted
+too, precedence `KEEL_INSTALL_MIRROR` → `KEEL_UPDATE_MIRROR` →
+`KEEL_DOWNLOAD_MIRROR` → `KEEL_GH_PROXY`) to a prefix or `{url}` template that
+rewrites GitHub hosts, or point `KEEL_INSTALL_BASE` at a self-hosted repository
+base using the `.../releases/latest` and `.../releases/download/<tag>/<asset>`
+layout. `KEEL_INSTALL_MANIFEST` (or `KEEL_UPDATE_MANIFEST`) selects an explicit
+release page or `latest.json` manifest. HTTPS is required except for loopback
 (`localhost`, `127.0.0.1`, `::1`).
 
 Uninstall: macOS `keel uninstall` removes the app and keeps data (`--purge`

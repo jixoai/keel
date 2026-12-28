@@ -17,19 +17,31 @@ dispatch `/` or `/ps1` by `User-Agent`; the explicit paths are the contract.
 - **AND** the archive is selected as `keel-<version>-<os>-<arch>.tar.gz`
 
 #### Scenario: Windows one-line command
-- **WHEN** a reader runs `irm https://keel.jixoai.com/install.ps1 | iex`
+- **WHEN** a Windows PowerShell reader runs
+  `irm https://raw.githubusercontent.com/jixoai/keel/main/site/docs/public/install.ps1 | iex`
 - **THEN** the script accepts Windows `amd64`, resolves the latest release tag,
   downloads and verifies `keel-<version>-windows-amd64.zip`, and installs
   `%LOCALAPPDATA%\Keel\keel.exe`
 - **AND** a Windows `arm64` or `x86` host is refused with a clear message
   because the release publishes no such Windows asset
 
+#### Scenario: GitHub Pages octet-stream on Windows PowerShell 5.1
+- **WHEN** the documented one-liner reads a URL served as
+  `application/octet-stream` on Windows PowerShell 5.1
+- **THEN** the docs use the `raw.githubusercontent.com` `text/plain; charset=utf-8`
+  copy for the 5.1 one-liner and document the `[byte[]]` decode for the
+  canonical `https://keel.jixoai.com/install.ps1` URL
+- **AND** a windows-latest CI test records the observed 5.1 `irm` type
+  (string observed on the runner; the byte[] branch must not execute through
+  `| iex`) and pins the matching behavior against the local mock server
+
 #### Scenario: Static host explicit paths
 - **WHEN** the site build completes
-- **THEN** `dist/install.sh` and `dist/install.ps1` exist at the output root
-- **AND** the English and Chinese download pages show the exact
-  `https://keel.jixoai.com/install.sh` and
-  `https://keel.jixoai.com/install.ps1` commands
+- **THEN** `dist/install.sh` (executable) and `dist/install.ps1` exist at the
+  output root, and a non-executable `install.sh` fails the build
+- **AND** the English and Chinese download pages show
+  `https://keel.jixoai.com/install.sh`, the canonical
+  `https://keel.jixoai.com/install.ps1`, and the raw.githubusercontent.com 5.1 one-liner
 
 ### Requirement: Installers are versionless and resolve the latest release without the GitHub API
 
@@ -46,6 +58,11 @@ redirect, or an inline page's canonical `link`/`og:url` tag.
   valid `tag`
 - **THEN** the manifest's tag is authoritative and the archive comes from the
   configured release base
+
+#### Scenario: v-less manifest tag
+- **WHEN** the manifest carries a valid v-less tag such as `1.2.3`
+- **THEN** the download URL uses the v-prefixed tag (`/releases/download/v1.2.3/`)
+  and the reported release is `v1.2.3`
 
 #### Scenario: Inline page discovery
 - **WHEN** a proxy answers `/releases/latest` with 200 HTML containing a
@@ -165,7 +182,8 @@ and a platform-appropriate uninstall hint.
 #### Scenario: Linux happy path output
 - **WHEN** the Linux installer succeeds
 - **THEN** output names `~/.local/bin/keel`, a PATH hint when that directory is
-  not on PATH, `keel start`, `keel update`, and `keel uninstall`
+  not on PATH, `keel start`, `keel update`, and the removal hint
+  `rm ~/.local/bin/keel` (data stays in `$KEEL_HOME`)
 
 ### Requirement: Installers honor mirrors and self-hosted overrides
 
@@ -202,12 +220,26 @@ planned install path, and leave every install location unmodified.
 - **THEN** the output names the planned install path and the existing install
   is unchanged
 
+### Requirement: PowerShell installer does not leak into the caller session
+
+`install.ps1` MUST run its executable body in an isolated scope so that invoking
+it through `iex` leaves no functions, variables, `$ErrorActionPreference`
+change, strict mode or `LASTEXITCODE` behind in the caller's session, on both
+success and failure paths.
+
+#### Scenario: Scope isolation on success and failure
+- **WHEN** `install.ps1` is invoked at global scope via `Invoke-Expression`
+  for a success (dry-run) and a failure path
+- **THEN** the caller's function set, variable set, error-action preference,
+  strict-mode state and `LASTEXITCODE` presence are unchanged
+
 ### Requirement: Installer logic is testable without network and gated in CI
 
 Tests MUST use only a local HTTP mock release server, tiny fake archives and
 `SHA256SUMS.txt`, overridden `HOME`/`TMPDIR`/`PATH`/`KEEL_*`, and MUST NOT hit
 the external network or require sudo. CI MUST run them in `node --test
-site/scripts/` with `pwsh` available for the PowerShell cases.
+site/scripts/` with `pwsh` available for the PowerShell cases and MUST run the
+Windows PowerShell 5.1 test on a Windows runner.
 
 #### Scenario: Installer test gate
 - **WHEN** `node --test site/scripts/` runs in CI
@@ -218,3 +250,10 @@ site/scripts/` with `pwsh` available for the PowerShell cases.
 - **WHEN** `install.ps1` is checked
 - **THEN** it parses under PowerShell 5.1-compatible syntax and contains no
   non-ASCII bytes
+
+#### Scenario: Windows PowerShell 5.1 runner test
+- **WHEN** the windows-latest job runs the install-script test with
+  `powershell.exe`
+- **THEN** the test asserts the 5.1 `irm` type for text/plain vs
+  application/octet-stream and that the documented text/plain one-liner reaches
+  the installer's dry-run verdict while the octet-stream source does not

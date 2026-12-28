@@ -30,7 +30,7 @@
   Linux: atomic stage+verify+rename to `~/.local/bin/keel`, refuse
   symlink/non-regular target. Print PATH/start/update/uninstall hints.
   `KEEL_INSTALL_DRY_RUN=1` plan-only mode.
-- [x] 2.5 `site/docs/public/install.ps1`: Windows PowerShell 5.1+/7 ASCII
+- [x] 2.5 `site/docs/public/install.ps1`: Windows PowerShell 5.1 and 7 ASCII
   script; `amd64` only with clear arm64/x86 refusal; TLS 1.2; manual redirect
   validation; same discovery/checksum/size rules; zip entry allowlist and
   single-entry extraction; atomic `%LOCALAPPDATA%\Keel\keel.exe` replacement
@@ -75,3 +75,27 @@
   site tests; full site build.
 - [x] 5.2 Push branch `feat/install-scripts` for independent three-axis review;
   PR, merge and archive are outside this implementation lane.
+
+## 6. Review #675 fixes
+
+- [x] 6.1 Windows 5.1 one-liner lands on the `raw.githubusercontent.com`
+  `text/plain; charset=utf-8` source while `https://keel.jixoai.com/install.ps1`
+  stays the canonical URL; docs (EN/ZH downloads, index, release, README,
+  RELEASE) show the raw one-liner and the `[byte[]]` decode; `install.ps1`
+  header claims only what is proven.
+- [x] 6.2 windows-latest CI step (`test-windows`) runs the Windows PowerShell
+  5.1 test against the local mock server for text/plain and octet-stream
+  (`process.platform === 'win32'` gate).
+- [x] 6.3 `install.ps1` wraps its executable body in `& { ... }` (restoring
+  `LASTEXITCODE` presence) and drops `$script:` globals; scope-isolation test
+  asserts zero function/variable/EAP/strict leaks on success and failure.
+- [x] 6.4 Both installers normalize a v-less manifest tag to the v-prefixed
+  download URL; sh and ps1 mock manifest tests added.
+- [x] 6.5 Root-script build gate extracted to `site/scripts/check-root-scripts.mjs`
+  and requires `install.sh` to be executable; unit test covers missing and
+  non-executable cases.
+- [x] 6.6 Spec wording matches the Linux removal hint (`rm ~/.local/bin/keel`),
+  mirror aliases documented, premature-archive type check covered by a
+  non-`keel` symlink member test.
+- [x] 6.7 Re-ran `sh -n`, `node --test site/scripts/`, full site build,
+  citation check, `openspec validate --strict`, `git diff --check`.

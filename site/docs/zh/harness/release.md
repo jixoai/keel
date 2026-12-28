@@ -158,10 +158,14 @@ curl -fsSL "$MIRROR/keel-$VER-linux-amd64.tar.gz" -o "keel-$VER-linux-amd64.tar.
 shasum -a 256 -c sums.mirror --ignore-missing
 ```
 
-站点的一行安装脚本（`https://keel.jixoai.com/install.sh` 与 `/install.ps1`）不带版本号，
-同样遵循 `KEEL_DOWNLOAD_MIRROR` / `KEEL_GH_PROXY` 的前缀或 `{url}` 模板，并支持
+站点的一行安装脚本（`https://keel.jixoai.com/install.sh` 与规范地址 `/install.ps1`）不带版本号，
+同样遵循 `KEEL_INSTALL_MIRROR` / `KEEL_UPDATE_MIRROR` / `KEEL_DOWNLOAD_MIRROR` /
+`KEEL_GH_PROXY` 的前缀或 `{url}` 模板，并支持
 `KEEL_INSTALL_BASE`（使用 GitHub releases 布局的自建仓库基址）与
-`KEEL_INSTALL_MANIFEST`；见[下载](/zh/downloads#一行命令安装)。
+`KEEL_INSTALL_MANIFEST`；见[下载](/zh/downloads#一行命令安装)。GitHub Pages 以
+`application/octet-stream` 提供 `.ps1`，所以文档里的 Windows PowerShell 5.1 一行命令
+使用 `raw.githubusercontent.com` 上的同一文件（`text/plain; charset=utf-8`），避免
+5.1 的内容类型歧义（windows-latest CI 记录实际 5.1 `irm` 行为）。
 
 二进制还会读取镜像设置，用于 `keel update`。优先级从高到低：
 

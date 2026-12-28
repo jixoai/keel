@@ -20,6 +20,7 @@ import { createServer } from 'node:http'
 import { dirname, join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
+import { checkRootInstallScripts } from './check-root-scripts.mjs'
 import { gzipSync } from 'node:zlib'
 
 const siteRoot = fileURLToPath(new URL('..', import.meta.url))
@@ -179,7 +180,7 @@ function makeZip(members) {
 
 function startMockRelease({ tags = {}, latestMode = 'redirect', latestTag = null } = {}) {
   const requests = []
-  const state = { tags, latestMode, latestTag, sumsOverride: null, archiveOverride: null }
+  const state = { tags, latestMode, latestTag, sumsOverride: null, archiveOverride: null, extraFiles: {} }
   const server = createServer((req, res) => {
     try {
       handleMockRequest(req, res, state, requests)
@@ -201,6 +202,16 @@ function startMockRelease({ tags = {}, latestMode = 'redirect', latestTag = null
   })
 }
 
+function releaseForTag(state, tag) {
+  // A release manifest may use a v-less tag ("1.2.3") while the GitHub
+  // download path is v-prefixed (/releases/download/v1.2.3/). Resolve either.
+  const candidates = [tag, 'v' + tag, String(tag).replace(/^v/, '')]
+  for (const candidate of candidates) {
+    if (state.tags[candidate]) return state.tags[candidate]
+  }
+  return null
+}
+
 function handleMockRequest(req, res, state, requests) {
     const path = decodeURIComponent(new URL(req.url, 'http://127.0.0.1').pathname)
     requests.push(path)
@@ -208,10 +219,17 @@ function handleMockRequest(req, res, state, requests) {
       res.writeHead(404, { 'Content-Type': 'text/plain' })
       res.end('not found')
     }
+    const extra = (state.extraFiles ?? {})[path]
+    if (extra) {
+      res.writeHead(200, { 'Content-Type': extra.contentType ?? 'text/plain; charset=utf-8' })
+      res.end(extra.body)
+      return
+    }
     const repo = '/jixoai/keel/releases/'
     if (state.latestMode === 'manifest' && path === repo + 'latest.json') {
       const tag = state.latestTag
-      const assets = Object.entries(state.tags[tag]?.assets ?? {}).map(([name]) => ({ name }))
+      const release = releaseForTag(state, tag)
+      const assets = Object.entries(release?.assets ?? {}).map(([name]) => ({ name }))
       res.writeHead(200, { 'Content-Type': 'application/json' })
       res.end(JSON.stringify({ tag, assets }))
       return
@@ -267,7 +285,7 @@ function handleMockRequest(req, res, state, requests) {
     const assetMatch = path.match(/^\/jixoai\/keel\/releases\/download\/([^/]+)\/(.+)$/)
     if (assetMatch) {
       const [, tag, name] = assetMatch
-      const release = state.tags[tag]
+      const release = releaseForTag(state, tag)
       if (!release) return notFound()
       if (name === 'SHA256SUMS.txt') {
         const sums = state.sumsOverride ?? release.sums
@@ -382,6 +400,37 @@ function baseEnv({ home, tmp, mock, extra = {} }) {
 // Static checks
 // ---------------------------------------------------------------------------
 
+test('root install script gate requires both files and an executable install.sh', () => {
+  const root = mkdtempSync(join(tmpdir(), 'keel-root-scripts-'))
+  try {
+    const dist = join(root, 'dist')
+    mkdirSync(dist, { recursive: true })
+    writeFileSync(join(dist, 'install.sh'), '#!/bin/sh\n')
+    writeFileSync(join(dist, 'install.ps1'), 'Write-Output hi\n')
+    chmodSync(join(dist, 'install.sh'), 0o755)
+    chmodSync(join(dist, 'install.ps1'), 0o644)
+    let result = checkRootInstallScripts({ distRoot: dist, log: () => {} })
+    assert.equal(result.ok, true, JSON.stringify(result.problems))
+
+    // Missing script fails with a named problem.
+    rmSync(join(dist, 'install.ps1'))
+    result = checkRootInstallScripts({ distRoot: dist, log: () => {} })
+    assert.equal(result.ok, false)
+    assert.match(result.problems.join('\n'), /install\.ps1: missing from dist\//)
+
+    if (process.platform !== 'win32') {
+      // A non-executable install.sh fails the gate (POSIX mode bits).
+      writeFileSync(join(dist, 'install.ps1'), 'Write-Output hi\n')
+      chmodSync(join(dist, 'install.sh'), 0o644)
+      result = checkRootInstallScripts({ distRoot: dist, log: () => {} })
+      assert.equal(result.ok, false)
+      assert.match(result.problems.join('\n'), /install\.sh: not executable/)
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
 test('install.sh parses under sh and dash without bash-isms', () => {
   for (const shell of ['/bin/sh', '/bin/dash']) {
     if (!existsSync(shell)) continue
@@ -409,6 +458,8 @@ test('install.ps1 is ASCII-only and parses under PowerShell when available', () 
   assert.match(source, /SHA256SUMS\.txt/)
   assert.match(source, /install --no-open --force/)
   assert.doesNotMatch(source, /\bexit\b\s+\$?[0-9]/i, 'the script must throw rather than exit so irm | iex keeps the session')
+  assert.match(source, /^& \{$/m, 'install.ps1 must scope its executable body in & { ... } so iex leaks nothing')
+  assert.doesNotMatch(source, /\$script:/, 'install.ps1 must not create session-scoped $script: globals')
 
   const probe = spawnSync('pwsh', ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', '$PSVersionTable.PSVersion.ToString()'], {
     encoding: 'utf8'
@@ -968,6 +1019,50 @@ test('install.sh rejects an archive whose keel member is not a regular file (sym
   }
 })
 
+test('install.sh normalizes a v-less manifest tag to the v-prefixed download path', async () => {
+  const release = makeRelease('1.2.3')
+  const mock = await startMockRelease({ tags: { [release.tag]: release }, latestMode: 'manifest', latestTag: '1.2.3' })
+  try {
+    await withTempHome(async ({ home, tmp }) => {
+      const result = await runSh(installSh, baseEnv({ home, tmp, mock, extra: { KEEL_INSTALL_DRY_RUN: '1' } }))
+      assert.equal(result.status, 0, `v-less manifest dry-run failed:\n${result.stdout}\n${result.stderr}`)
+      assert.match(result.stderr, /resolved latest release: v1\.2\.3/)
+      assert.ok(
+        mock.requests.includes('/jixoai/keel/releases/download/v1.2.3/SHA256SUMS.txt'),
+        `download did not use the v-prefixed tag; requests=${JSON.stringify(mock.requests)}`
+      )
+      assert.ok(mock.requests.includes('/jixoai/keel/releases/download/v1.2.3/' + release.assetName))
+    })
+  } finally {
+    await mock.close()
+  }
+})
+
+test('install.sh rejects a non-keel archive member that is not a regular file before extraction', async () => {
+  const version = '1.2.3'
+  const assetName = `keel-${version}-linux-amd64.tar.gz`
+  const binary = fakeKeel(version)
+  const archive = makeTarGz([
+    { name: 'keel', data: binary },
+    { name: 'README.md', data: Buffer.alloc(0), typeflag: '2', linkname: '/etc/passwd' }
+  ])
+  const release = { tag: `v${version}`, assetName, archive, sums: `${sha256Hex(archive)}  ${assetName}\n`, assets: { [assetName]: archive } }
+  const mock = await startMockRelease({ tags: { [release.tag]: release }, latestMode: 'redirect', latestTag: release.tag })
+  try {
+    await withTempHome(async ({ home, tmp }) => {
+      const binDir = join(home, '.local', 'bin')
+      mkdirSync(binDir, { recursive: true })
+      writeFileSync(join(binDir, 'keel'), 'PREVIOUS-INSTALL\n')
+      const result = await runSh(installSh, baseEnv({ home, tmp, mock }))
+      assert.notEqual(result.status, 0)
+      assert.match(result.stderr, /archive member is not a regular file/)
+      assert.equal(readFileSync(join(binDir, 'keel'), 'utf8'), 'PREVIOUS-INSTALL\n')
+    })
+  } finally {
+    await mock.close()
+  }
+})
+
 // ---------------------------------------------------------------------------
 // PowerShell tests (skipped locally when pwsh is not installed; required in CI)
 // ---------------------------------------------------------------------------
@@ -1080,5 +1175,420 @@ test('install.ps1 dry-run and failure paths against the mock server (requires pw
     })
   } finally {
     await mock.close()
+  }
+})
+
+test('install.ps1 normalizes a v-less manifest tag and does not leak into the caller session', async () => {
+  if (!pwshAvailable()) {
+    if (process.env.CI) assert.fail('pwsh is required in CI -- install it on the runner')
+    return
+  }
+  const version = '6.7.9'
+  const binary = fakeKeel(version)
+  const assetName = `keel-${version}-windows-amd64.zip`
+  const archive = makeZip([
+    { name: 'keel.exe', data: binary },
+    { name: 'README.md', data: Buffer.from('readme\n') }
+  ])
+  const release = {
+    tag: `v${version}`,
+    assetName,
+    archive,
+    sums: `${sha256Hex(archive)}  ${assetName}\n`,
+    assets: { [assetName]: archive }
+  }
+  const mock = await startMockRelease({ tags: { [release.tag]: release }, latestMode: 'manifest', latestTag: version })
+  try {
+    await withTempHome(async ({ home, tmp }) => {
+      const env = {
+        HOME: home,
+        TMPDIR: tmp,
+        LOCALAPPDATA: join(home, 'AppData', 'Local'),
+        KEEL_INSTALL_OS: 'windows',
+        KEEL_INSTALL_ARCH: 'amd64',
+        KEEL_INSTALL_BASE: mock.url + '/jixoai/keel',
+        KEEL_INSTALL_MANIFEST: '',
+        KEEL_UPDATE_MANIFEST: '',
+        KEEL_DOWNLOAD_MIRROR: '',
+        KEEL_GH_PROXY: '',
+        KEEL_UPDATE_MIRROR: '',
+        KEEL_INSTALL_MIRROR: '',
+        KEEL_INSTALL_DRY_RUN: '1'
+      }
+      const dryRun = await runPs1(`. '${installPs1.replace(/'/g, "''")}'`, env)
+      assert.equal(dryRun.status, 0, `v-less manifest PS dry-run failed:\n${dryRun.stdout}\n${dryRun.stderr}`)
+      assert.match(dryRun.stdout + dryRun.stderr, /resolved latest release: v6\.7\.9/)
+      assert.ok(
+        mock.requests.includes('/jixoai/keel/releases/download/v6.7.9/SHA256SUMS.txt'),
+        `PS download did not use the v-prefixed tag; requests=${JSON.stringify(mock.requests)}`
+      )
+
+      // Scope isolation: run the script at global scope via Invoke-Expression
+      // (the `irm | iex` shape) in a fresh pwsh process and assert zero leaks
+      // after both failure and success.
+      const wrapper = `
+$null = @(foreach ($x in (Get-ChildItem Function:)) { $x.Name })
+$null = @(foreach ($x in (Get-ChildItem Variable:)) { $x.Name })
+$__lkBeforeF = @(foreach ($x in (Get-ChildItem Function:)) { $x.Name })
+$__lkBeforeV = @(foreach ($x in (Get-ChildItem Variable:)) { $x.Name })
+$__lkBeforeEap = [string]$ErrorActionPreference
+$__lkBeforeStrict = (& { try { $null = $__lk_strict_before__; 'Off' } catch { 'On' } })
+$__lkBeforeExit = $null -ne (Get-Variable -Name LASTEXITCODE -Scope Global -ErrorAction SilentlyContinue)
+$__lkSource = [IO.File]::ReadAllText($env:KEEL_LEAK_SRC)
+$__lkOk = $true; $__lkErr = ''
+try { Invoke-Expression $__lkSource } catch { $__lkOk = $false; $__lkErr = $_.Exception.Message }
+$__lkAfterF = @(foreach ($x in (Get-ChildItem Function:)) { $x.Name })
+$__lkAfterV = @(foreach ($x in (Get-ChildItem Variable:)) { $x.Name })
+$__lkNewF = @(foreach ($n in $__lkAfterF) { if ($__lkBeforeF -notcontains $n) { $n } })
+$__lkNewV = @(foreach ($n in $__lkAfterV) { if (($__lkBeforeV -notcontains $n) -and ($n -notlike '__lk*') -and ($n -ne '_') -and ($n -ne 'PSItem')) { $n } })
+$__lkAfterEap = [string]$ErrorActionPreference
+$__lkAfterStrict = 'Off'
+try { $null = $__lk_strict_after__ } catch { $__lkAfterStrict = 'On' }
+$__lkAfterExit = $null -ne (Get-Variable -Name LASTEXITCODE -Scope Global -ErrorAction SilentlyContinue)
+[pscustomobject]@{
+  ok = $__lkOk
+  error = $__lkErr
+  newFunctions = $__lkNewF
+  newVariables = $__lkNewV
+  eapBefore = $__lkBeforeEap
+  eapAfter = $__lkAfterEap
+  strictBefore = $__lkBeforeStrict
+  strictAfter = $__lkAfterStrict
+  lastExitBefore = $__lkBeforeExit
+  lastExitAfter = $__lkAfterExit
+} | ConvertTo-Json -Compress
+`
+      // -Command runs the wrapper in the global scope, the same scope an
+      // interactive `irm | iex` caller sees.
+      const runScope = (scopeEnv) =>
+        runProcess('pwsh', ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', wrapper], {
+          cwd: dirname(installPs1),
+          env: { ...process.env, ...env, KEEL_LEAK_SRC: installPs1, ...scopeEnv },
+          timeout: 60000
+        })
+      const parseLeak = (out) => {
+        const lines = out.stdout.split(/\r?\n/).filter((line) => line.trim().startsWith('{'))
+        assert.ok(lines.length >= 1, `no leak JSON in output:\n${out.stdout}\n${out.stderr}`)
+        return JSON.parse(lines[lines.length - 1])
+      }
+
+      // Failure path (bad arch) must leak nothing. The wrapper catches the
+      // thrown error (as the interactive `iex` caller would see it), so the
+      // verdict is in the JSON payload rather than the process exit code.
+      const failRun = await runScope({ KEEL_INSTALL_ARCH: 'riscv64' })
+      const failLeak = parseLeak(failRun)
+      assert.equal(failLeak.ok, false)
+      assert.match(failLeak.error, /unsupported CPU architecture/)
+      assert.deepEqual(failLeak.newFunctions, [])
+      assert.deepEqual(failLeak.newVariables, [])
+      assert.equal(failLeak.eapBefore, 'Continue')
+      assert.equal(failLeak.eapAfter, 'Continue')
+      assert.equal(failLeak.strictBefore, 'Off')
+      assert.equal(failLeak.strictAfter, 'Off')
+      assert.equal(failLeak.lastExitBefore, false)
+      assert.equal(failLeak.lastExitAfter, false)
+
+      // Success path (dry run) must leak nothing either.
+      const okRun = await runScope({ KEEL_INSTALL_ARCH: 'amd64' })
+      assert.equal(okRun.status, 0, `success path failed:\n${okRun.stdout}\n${okRun.stderr}`)
+      const okLeak = parseLeak(okRun)
+      assert.equal(okLeak.ok, true)
+      assert.deepEqual(okLeak.newFunctions, [])
+      assert.deepEqual(okLeak.newVariables, [])
+      assert.equal(okLeak.eapAfter, 'Continue')
+      assert.equal(okLeak.strictAfter, 'Off')
+      assert.equal(okLeak.lastExitAfter, false)
+    })
+  } finally {
+    await mock.close()
+  }
+})
+
+test('install.ps1 windows placement and rerun on POSIX pwsh (File.Move + File.Replace)', async () => {
+  if (process.platform === 'win32') {
+    // On Windows the shell-shebang fake keel.exe is not executable; the 5.1
+    // test below covers placement with a Go-built fake exe.
+    return
+  }
+  if (!pwshAvailable()) {
+    if (process.env.CI) assert.fail('pwsh is required in CI -- install it on the runner')
+    return
+  }
+  const version = '6.7.11'
+  const binary = fakeKeel(version)
+  const assetName = `keel-${version}-windows-amd64.zip`
+  const archive = makeZip([
+    { name: 'keel.exe', data: binary },
+    { name: 'README.md', data: Buffer.from('readme\n') }
+  ])
+  const release = {
+    tag: `v${version}`,
+    assetName,
+    archive,
+    sums: `${sha256Hex(archive)}  ${assetName}\n`,
+    assets: { [assetName]: archive }
+  }
+  const mock = await startMockRelease({ tags: { [release.tag]: release }, latestMode: 'manifest', latestTag: version })
+  try {
+    await withTempHome(async ({ home, tmp }) => {
+      const local = join(home, 'AppData', 'Local')
+      mkdirSync(local, { recursive: true })
+      const env = {
+        HOME: home,
+        TMPDIR: tmp,
+        LOCALAPPDATA: local,
+        KEEL_INSTALL_OS: 'windows',
+        KEEL_INSTALL_ARCH: 'amd64',
+        KEEL_INSTALL_BASE: mock.url + '/jixoai/keel',
+        KEEL_INSTALL_MANIFEST: '',
+        KEEL_UPDATE_MANIFEST: '',
+        KEEL_DOWNLOAD_MIRROR: '',
+        KEEL_GH_PROXY: '',
+        KEEL_UPDATE_MIRROR: '',
+        KEEL_INSTALL_MIRROR: '',
+        KEEL_INSTALL_DRY_RUN: ''
+      }
+      const run = () => runPs1(`. '${installPs1.replace(/'/g, "''")}'`, env)
+      const target = join(local, 'Keel', 'keel.exe')
+
+      const first = await run()
+      assert.equal(first.status, 0, `first placement failed:\n${first.stdout}\n${first.stderr}`)
+      assert.ok(existsSync(target), 'keel.exe was not placed')
+      assert.equal(readFileSync(target).toString('utf8'), binary.toString('utf8'))
+      assert.match(first.stdout, /installed: .*Keel/)
+      assert.match(first.stdout, /fake keel install install --no-open --force/)
+      assert.match(first.stdout, /next steps:/)
+      assert.match(first.stdout, /update/)
+
+      // Rerun replaces the existing file (File.Replace on Windows; a plain
+      // overwrite on POSIX pwsh) and stays idempotent.
+      const second = await run()
+      assert.equal(second.status, 0, `rerun placement failed:\n${second.stdout}\n${second.stderr}`)
+      assert.equal(readFileSync(target).toString('utf8'), binary.toString('utf8'))
+      const leftovers = readdirSync(join(local, 'Keel')).filter((name) => name.startsWith('.keel-install.'))
+      assert.deepEqual(leftovers, [])
+    })
+  } finally {
+    await mock.close()
+  }
+})
+
+// ---------------------------------------------------------------------------
+// Windows PowerShell 5.1 (windows-latest CI only)
+//
+// The documented 5.1 one-liner reads install.ps1 from raw.githubusercontent.com
+// (text/plain; charset=utf-8), because GitHub Pages serves .ps1 as
+// application/octet-stream and Windows PowerShell 5.1 irm behavior for that
+// content type varies by build (some return byte[], which `| iex` cannot run;
+// the windows-latest runner returned a string and executed it — recorded as a
+// diagnostic). This test pins the observed branch on the real PowerShell 5.1
+// shipped with the windows-latest runner. It is skipped on non-Windows hosts
+// (CI runs it in the test-windows job); pwsh 7 has no 5.1 behavior to pin.
+// ---------------------------------------------------------------------------
+
+function powershell51Version() {
+  const probe = spawnSync(
+    'powershell.exe',
+    ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', '$PSVersionTable.PSVersion.Major'],
+    { encoding: 'utf8', timeout: 30000 }
+  )
+  return { ok: probe.status === 0, major: (probe.stdout ?? '').trim() }
+}
+
+function runWindowsPowerShell(command, env) {
+  return runProcess(
+    'powershell.exe',
+    ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', command],
+    { cwd: tmpdir(), env: { ...process.env, ...env }, timeout: 180000 }
+  )
+}
+
+test('Windows PowerShell 5.1: irm | iex works from text/plain and pins octet-stream behavior', async (t) => {
+  if (process.platform !== 'win32') {
+    t.skip('requires windows-latest (Windows PowerShell 5.1 via powershell.exe)')
+    return
+  }
+  const version = powershell51Version()
+  assert.equal(version.ok, true, 'powershell.exe (Windows PowerShell 5.1) must be available on the Windows runner')
+  assert.equal(version.major, '5', `expected Windows PowerShell 5.1 (major 5), got ${version.major}`)
+
+  // A fake keel.exe built with Go so the whole documented 5.1 `irm | iex`
+  // path can reach the version probe. The test-windows job sets up Go.
+  const versionTag = '6.7.10'
+  const buildDir = mkdtempSync(join(tmpdir(), 'keel-fake-exe-'))
+  const exePath = join(buildDir, 'keel.exe')
+  writeFileSync(
+    join(buildDir, 'main.go'),
+    `package main
+
+import (
+	"fmt"
+	"os"
+	"strings"
+)
+
+func main() {
+	if len(os.Args) > 1 && os.Args[1] == "version" {
+		fmt.Println("keel ${versionTag}")
+		return
+	}
+	if marker := os.Getenv("KEEL_FAKE_MARKER"); marker != "" {
+		_ = os.WriteFile(marker, []byte(strings.Join(os.Args[1:], " ")), 0o644)
+	}
+	fmt.Println("fake keel")
+}
+`
+  )
+  const goBuild = spawnSync('go', ['build', '-o', exePath, 'main.go'], {
+    cwd: buildDir,
+    encoding: 'utf8',
+    timeout: 180000
+  })
+  assert.equal(goBuild.status, 0, `go build fake keel.exe failed: ${goBuild.stdout}\n${goBuild.stderr}`)
+  const fakeExe = readFileSync(exePath)
+
+  const assetName = `keel-${versionTag}-windows-amd64.zip`
+  const archive = makeZip([
+    { name: 'keel.exe', data: fakeExe },
+    { name: 'README.md', data: Buffer.from('readme\n') }
+  ])
+  const release = {
+    tag: `v${versionTag}`,
+    assetName,
+    archive,
+    sums: `${sha256Hex(archive)}  ${assetName}\n`,
+    assets: { [assetName]: archive }
+  }
+  const mock = await startMockRelease({ tags: { [release.tag]: release }, latestMode: 'manifest', latestTag: release.tag })
+  try {
+    const scriptText = readFileSync(installPs1, 'utf8')
+    mock.state.extraFiles = {
+      '/probe-plain.ps1': { body: "Write-Output 'PROBE-PLAIN-OK'", contentType: 'text/plain; charset=utf-8' },
+      '/probe-octet.ps1': { body: "Write-Output 'PROBE-OCTET-OK'", contentType: 'application/octet-stream' },
+      '/install-plain.ps1': { body: scriptText, contentType: 'text/plain; charset=utf-8' },
+      '/install-octet.ps1': { body: scriptText, contentType: 'application/octet-stream' }
+    }
+
+    // 1. Pinned 5.1 behavior: text/plain -> string and `irm | iex` runs it;
+    //    octet-stream -> byte[] and `irm | iex` does not execute the script.
+    const plainType = await runWindowsPowerShell(
+      `$r = irm '${mock.url}/probe-plain.ps1'; if ($r -is [string]) { 'TYPE=string' } elseif ($r -is [byte[]]) { 'TYPE=byte[]' } else { 'TYPE=other' }`,
+      {}
+    )
+    assert.match(plainType.stdout, /TYPE=string/, `text/plain irm type: ${plainType.stdout}\n${plainType.stderr}`)
+    const plainProbe = await runWindowsPowerShell(`irm '${mock.url}/probe-plain.ps1' | iex`, {})
+    assert.equal(plainProbe.status, 0, `text/plain irm | iex failed: ${plainProbe.stdout}\n${plainProbe.stderr}`)
+    assert.match(plainProbe.stdout, /PROBE-PLAIN-OK/)
+
+    // Octet-stream is the transport GitHub Pages uses for .ps1. Windows
+    // PowerShell 5.1 builds have been reported to return byte[] for
+    // non-text content via irm (piping that to iex fails), while the
+    // GitHub-hosted windows-latest runner's 5.1 has returned a string. Record
+    // which observed branch this runner takes and pin the matching behavior:
+    // bytes must NOT execute through iex, a string must decode as the script.
+    const octetType = await runWindowsPowerShell(
+      `$r = irm '${mock.url}/probe-octet.ps1'; if ($r -is [byte[]]) { 'TYPE=byte[]' } elseif ($r -is [string]) { 'TYPE=string' } else { 'TYPE=other' }`,
+      {}
+    )
+    const octetIsBytes = /TYPE=byte\[\]/.test(octetType.stdout)
+    const octetIsString = /TYPE=string/.test(octetType.stdout)
+    assert.ok(
+      octetIsBytes || octetIsString,
+      `unexpected octet-stream irm type on 5.1: ${octetType.stdout}\n${octetType.stderr}`
+    )
+    const octetProbe = await runWindowsPowerShell(`irm '${mock.url}/probe-octet.ps1' | iex`, {})
+    const octetExecuted = /PROBE-OCTET-OK/.test(octetProbe.stdout + octetProbe.stderr)
+    t.diagnostic(
+      `Windows PowerShell 5.1 (windows-latest): irm application/octet-stream -> ${
+        octetIsBytes ? 'System.Byte[]' : 'System.String'
+      }; irm | iex executed=${octetExecuted}`
+    )
+    if (octetIsBytes) {
+      assert.equal(
+        octetExecuted,
+        false,
+        'octet-stream byte[] irm | iex unexpectedly executed the script on 5.1; the docs/raw URL note must be revisited'
+      )
+    } else {
+      assert.equal(
+        octetExecuted,
+        true,
+        'octet-stream string irm | iex did not execute the probe on 5.1; the raw text/plain one-liner remains the documented 5.1 path'
+      )
+    }
+
+    // 1b. The documented [byte[]] decode wrapper works for the canonical
+    //     GitHub Pages octet-stream URL on 5.1.
+    const decodeProbe = await runWindowsPowerShell(
+      `$s = irm '${mock.url}/probe-octet.ps1'; if ($s -is [byte[]]) { $s = [System.Text.Encoding]::UTF8.GetString($s) }; $s | iex`,
+      {}
+    )
+    assert.equal(decodeProbe.status, 0, `byte[] decode wrapper failed: ${decodeProbe.stdout}\n${decodeProbe.stderr}`)
+    assert.match(decodeProbe.stdout, /PROBE-OCTET-OK/)
+
+    // 2. The documented 5.1 one-liner (text/plain source) runs the real
+    //    install.ps1 end to end to the dry-run verdict against the mock.
+    await withTempHome(async ({ home, tmp }) => {
+      const env = {
+        TMP: tmp,
+        TEMP: tmp,
+        LOCALAPPDATA: join(home, 'AppData', 'Local'),
+        KEEL_INSTALL_OS: 'windows',
+        KEEL_INSTALL_ARCH: 'amd64',
+        KEEL_INSTALL_BASE: mock.url + '/jixoai/keel',
+        KEEL_INSTALL_MANIFEST: '',
+        KEEL_UPDATE_MANIFEST: '',
+        KEEL_DOWNLOAD_MIRROR: '',
+        KEEL_GH_PROXY: '',
+        KEEL_UPDATE_MIRROR: '',
+        KEEL_INSTALL_MIRROR: '',
+        KEEL_INSTALL_DRY_RUN: '1'
+      }
+      const textRun = await runWindowsPowerShell(`irm '${mock.url}/install-plain.ps1' | iex`, env)
+      assert.equal(
+        textRun.status,
+        0,
+        `5.1 text/plain install.ps1 failed:\n${textRun.stdout}\n${textRun.stderr}`
+      )
+      assert.match(textRun.stdout, new RegExp(`dry-run: verified keel ${versionTag.replace(/\./g, '\\.')}`))
+      assert.match(textRun.stdout, /resolved latest release: v6\.7\.10/)
+
+      // The same script from the octet-stream (GitHub Pages) source: a byte[]
+      // result must not execute on 5.1; the string branch runs to the dry-run
+      // verdict (recorded as evidence above).
+      const octetRun = await runWindowsPowerShell(`irm '${mock.url}/install-octet.ps1' | iex`, env)
+      if (octetIsBytes) {
+        assert.doesNotMatch(
+          octetRun.stdout + octetRun.stderr,
+          /dry-run: verified keel/,
+          'octet-stream byte[] install.ps1 executed on 5.1; the docs/raw URL note must be revisited'
+        )
+      } else {
+        assert.match(
+          octetRun.stdout,
+          new RegExp(`dry-run: verified keel ${versionTag.replace(/\./g, '\\.')}`),
+          `octet-stream string install.ps1 did not reach the dry-run verdict on 5.1:\n${octetRun.stdout}\n${octetRun.stderr}`
+        )
+      }
+
+      // 3. Real placement on 5.1: no dry-run, the Go fake keel.exe is placed at
+      //    %LOCALAPPDATA%\Keel\keel.exe, `keel.exe install --no-open --force`
+      //    runs, and a rerun replaces it idempotently.
+      const marker = join(home, 'install-args.txt')
+      const installEnv = { ...env, KEEL_INSTALL_DRY_RUN: '', KEEL_FAKE_MARKER: marker }
+      const placed = await runWindowsPowerShell(`irm '${mock.url}/install-plain.ps1' | iex`, installEnv)
+      assert.equal(placed.status, 0, `5.1 placement failed:\n${placed.stdout}\n${placed.stderr}`)
+      const installed = join(home, 'AppData', 'Local', 'Keel', 'keel.exe')
+      assert.ok(existsSync(installed), '5.1 placement did not create %LOCALAPPDATA%\\Keel\\keel.exe')
+      assert.equal(readFileSync(installed).toString('base64'), fakeExe.toString('base64'))
+      assert.equal(readFileSync(marker, 'utf8').trim(), 'install --no-open --force')
+      assert.match(placed.stdout, /installed: .*Keel/)
+      const rerun = await runWindowsPowerShell(`irm '${mock.url}/install-plain.ps1' | iex`, installEnv)
+      assert.equal(rerun.status, 0, `5.1 rerun failed:\n${rerun.stdout}\n${rerun.stderr}`)
+      assert.equal(readFileSync(installed).toString('base64'), fakeExe.toString('base64'))
+    })
+  } finally {
+    await mock.close()
+    rmSync(buildDir, { recursive: true, force: true })
   }
 })

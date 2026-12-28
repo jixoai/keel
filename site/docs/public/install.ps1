@@ -1,7 +1,23 @@
 <#
-Keel one-line installer for Windows PowerShell 5.1+ and PowerShell 7.
+Keel one-line installer for Windows PowerShell 5.1 and PowerShell 7.
 
-  irm https://keel.jixoai.com/install.ps1 | iex
+  irm https://raw.githubusercontent.com/jixoai/keel/main/site/docs/public/install.ps1 | iex
+
+That raw.githubusercontent.com URL is served as text/plain; charset=utf-8, so
+Invoke-RestMethod returns a string on both Windows PowerShell 5.1 and
+PowerShell 7. The canonical site URL (https://keel.jixoai.com/install.ps1) is
+served by GitHub Pages as application/octet-stream. PowerShell 7 decodes that
+to a string; Windows PowerShell 5.1 behavior varies by build (windows-latest
+CI observes a string, other 5.1 builds have returned byte[], which piping to
+iex cannot execute). On 5.1 use the raw URL above, or decode explicitly:
+
+  $s = irm https://keel.jixoai.com/install.ps1
+  if ($s -is [byte[]]) { $s = [System.Text.Encoding]::UTF8.GetString($s) }
+  $s | iex
+
+The whole executable body runs inside `& { ... }`, so invoking this script via
+`iex` does not leak functions, variables, strict mode or the error preference
+into the caller's interactive session.
 
 The script is versionless: it resolves the latest vX.Y.Z release, downloads
 the matching keel archive and SHA256SUMS.txt through the same optional mirror,
@@ -31,8 +47,16 @@ Environment (all optional):
       Test/CI overrides for platform detection (windows; amd64/arm64/x86).
 #>
 
+& {
+$KeelHadExitCode = $null -ne (Get-Variable -Name LASTEXITCODE -Scope Global -ErrorAction SilentlyContinue)
+$KeelPrevExitCode = 0
+if ($KeelHadExitCode) { $KeelPrevExitCode = [int]$global:LASTEXITCODE }
+try {
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version 2.0
+# Windows PowerShell 5.1's progress rendering slows large downloads; it is
+# scoped to this block and restored by the caller scope when the block ends.
+$ProgressPreference = 'SilentlyContinue'
 
 try {
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
@@ -40,12 +64,12 @@ try {
     # Older hosts may already default to a TLS config that includes TLS 1.2.
 }
 
-$script:KeelDefaultManifest = 'https://github.com/jixoai/keel/releases/latest'
-$script:KeelMaxManifestBytes = 8388608
-$script:KeelMaxSumsBytes = 1048576
-$script:KeelMaxArchiveBytes = 536870912
-$script:KeelMaxRedirects = 5
-$script:KeelUserAgent = 'keel-install/1'
+$KeelDefaultManifest = 'https://github.com/jixoai/keel/releases/latest'
+$KeelMaxManifestBytes = 8388608
+$KeelMaxSumsBytes = 1048576
+$KeelMaxArchiveBytes = 536870912
+$KeelMaxRedirects = 5
+$KeelUserAgent = 'keel-install/1'
 
 function Write-KeelInfo([string]$Message) {
     Write-Host "keel-install: $Message"
@@ -236,7 +260,7 @@ function Invoke-KeelHttp {
         $request.AllowAutoRedirect = $false
         $request.Timeout = $TimeoutMs
         $request.ReadWriteTimeout = $TimeoutMs
-        $request.UserAgent = $script:KeelUserAgent
+        $request.UserAgent = $KeelUserAgent
         $response = $null
         $absorbNoRedirect = $false
         try {
@@ -258,7 +282,7 @@ function Invoke-KeelHttp {
                 if ($NoRedirects -or $absorbNoRedirect) {
                     return [pscustomobject]@{ Status = $status; FinalUrl = $target; Bytes = $null }
                 }
-                if ($hops -ge $script:KeelMaxRedirects) {
+                if ($hops -ge $KeelMaxRedirects) {
                     Throw-KeelError "too many redirects for $(Redact-KeelUrl $target)"
                 }
                 $location = $response.Headers['Location']
@@ -445,13 +469,13 @@ function Find-KeelReleaseTag([string]$ManifestUrl) {
     $wantRepo = Get-KeelRepoFromUrl $ManifestUrl
     $candidate = Get-KeelLatestJsonCandidate $ManifestUrl
     if (-not [string]::IsNullOrEmpty($candidate)) {
-        $probe = Invoke-KeelHttp -Url $candidate -MaxBytes $script:KeelMaxManifestBytes -TimeoutMs 15000 -NoRedirects -AllowAbsent
+        $probe = Invoke-KeelHttp -Url $candidate -MaxBytes $KeelMaxManifestBytes -TimeoutMs 15000 -NoRedirects -AllowAbsent
         if ($null -ne $probe -and $probe.Status -eq 200) {
             $manifestTag = Get-KeelManifestTag $probe.Bytes $probe.FinalUrl
             if (-not [string]::IsNullOrEmpty($manifestTag)) { return $manifestTag }
         }
     }
-    $page = Invoke-KeelHttp -Url $ManifestUrl -MaxBytes $script:KeelMaxManifestBytes -TimeoutMs 120000
+    $page = Invoke-KeelHttp -Url $ManifestUrl -MaxBytes $KeelMaxManifestBytes -TimeoutMs 120000
     if ($page.Status -ne 200) {
         Throw-KeelError "release page $(Redact-KeelUrl $page.FinalUrl) answered HTTP $($page.Status)"
     }
@@ -482,9 +506,12 @@ function Find-KeelReleaseTag([string]$ManifestUrl) {
 }
 
 function Get-KeelDownloadBase([string]$ManifestUrl, [string]$Tag) {
+    # GitHub tag names are v-prefixed: a v-less manifest tag ("1.2.3") still
+    # downloads from /releases/download/v1.2.3/.
+    $urlTag = 'v' + $Tag.TrimStart('v', 'V')
     $baseOverride = (Get-KeelEnv 'KEEL_INSTALL_BASE').TrimEnd('/')
     if (-not [string]::IsNullOrEmpty($baseOverride)) {
-        return $baseOverride + '/releases/download/' + $Tag
+        return $baseOverride + '/releases/download/' + $urlTag
     }
     $uri = ConvertTo-KeelUri $ManifestUrl
     if ($null -ne $uri) {
@@ -492,7 +519,7 @@ function Get-KeelDownloadBase([string]$ManifestUrl, [string]$Tag) {
         $marker = $path.IndexOf('/releases/')
         if ($marker -ge 0) {
             $prefix = $uri.Scheme + '://' + $uri.Authority + $path.Substring(0, $marker).TrimEnd('/')
-            return $prefix + '/releases/download/' + $Tag
+            return $prefix + '/releases/download/' + $urlTag
         }
     }
     Throw-KeelError "cannot derive a download base from $(Redact-KeelUrl $ManifestUrl); set KEEL_INSTALL_BASE or use a /releases/ manifest URL"
@@ -651,7 +678,9 @@ function Install-KeelWindows([string]$ExtractedBinary) {
             Throw-KeelError 'staged copy checksum mismatch'
         }
         if (Test-Path -LiteralPath $target) {
-            [System.IO.File]::Replace($stage, $target, $null)
+            # [NullString]::Value binds the optional backup path to null; a
+            # plain $null binds as an empty string and Replace throws.
+            [System.IO.File]::Replace($stage, $target, [NullString]::Value)
         } else {
             [System.IO.File]::Move($stage, $target)
         }
@@ -660,7 +689,7 @@ function Install-KeelWindows([string]$ExtractedBinary) {
             Remove-Item -LiteralPath $stage -Force -ErrorAction SilentlyContinue
         }
     }
-    Write-KeelInfo "installed: $target (keel $($script:KeelVersion))"
+    Write-KeelInfo "installed: $target (keel $($KeelVersion))"
     if (-not (Test-KeelPathHasDir $dir)) {
         Write-KeelInfo "note: $dir is not on PATH"
         Write-KeelInfo '      add it to your user PATH, or run the full path below'
@@ -687,9 +716,9 @@ function Install-KeelWindows([string]$ExtractedBinary) {
 
 function Invoke-KeelInstaller {
     $platform = Get-KeelPlatform
-    $script:KeelOs = $platform.Os
-    $script:KeelArch = $platform.Arch
-    Write-KeelInfo ("detected " + $script:KeelOs + '/' + $script:KeelArch)
+    $KeelOs = $platform.Os
+    $KeelArch = $platform.Arch
+    Write-KeelInfo ("detected " + $KeelOs + '/' + $KeelArch)
 
     $manifest = ''
     $envManifest = (Get-KeelEnv 'KEEL_INSTALL_MANIFEST').Trim()
@@ -705,21 +734,22 @@ function Invoke-KeelInstaller {
         Assert-KeelUrl $baseUrl
         $manifest = $baseUrl + '/releases/latest'
     } else {
-        $manifest = $script:KeelDefaultManifest
+        $manifest = $KeelDefaultManifest
     }
     Assert-KeelUrl $manifest
 
-    $tag = Find-KeelReleaseTag $manifest
-    $script:KeelVersion = $tag.TrimStart('v', 'V')
+    $rawTag = Find-KeelReleaseTag $manifest
+    $tag = 'v' + $rawTag.TrimStart('v', 'V')
+    $KeelVersion = $tag.TrimStart('v', 'V')
     Write-KeelWarn "resolved latest release: $tag"
 
-    $asset = "keel-$($script:KeelVersion)-$($script:KeelOs)-$($script:KeelArch).zip"
+    $asset = "keel-$($KeelVersion)-$($KeelOs)-$($KeelArch).zip"
     $downloadBase = Get-KeelDownloadBase $manifest $tag
     $sumsUrl = $downloadBase + '/SHA256SUMS.txt'
     $archiveUrl = $downloadBase + '/' + $asset
 
     Write-KeelInfo "downloading $asset and SHA256SUMS.txt"
-    $sums = Invoke-KeelHttp -Url $sumsUrl -MaxBytes $script:KeelMaxSumsBytes -TimeoutMs 120000
+    $sums = Invoke-KeelHttp -Url $sumsUrl -MaxBytes $KeelMaxSumsBytes -TimeoutMs 120000
     if ($sums.Status -ne 200) {
         Throw-KeelError "fetch $(Redact-KeelUrl $sums.FinalUrl): HTTP $($sums.Status)"
     }
@@ -732,7 +762,7 @@ function Invoke-KeelInstaller {
     [void][System.IO.Directory]::CreateDirectory($tmpDir)
     try {
         $archivePath = Join-Path $tmpDir $asset
-        $archive = Invoke-KeelHttp -Url $archiveUrl -MaxBytes $script:KeelMaxArchiveBytes -TimeoutMs 1800000 -OutFile $archivePath
+        $archive = Invoke-KeelHttp -Url $archiveUrl -MaxBytes $KeelMaxArchiveBytes -TimeoutMs 1800000 -OutFile $archivePath
         if ($archive.Status -ne 200) {
             Throw-KeelError "fetch $(Redact-KeelUrl $archive.FinalUrl): HTTP $($archive.Status)"
         }
@@ -741,7 +771,7 @@ function Invoke-KeelInstaller {
             Throw-KeelError "SHA-256 mismatch for $asset`: expected $expected, got $actual"
         }
         $extractDir = Join-Path $tmpDir 'extract'
-        $binary = Expand-KeelBinaryFromZip $archivePath $extractDir $script:KeelMaxArchiveBytes
+        $binary = Expand-KeelBinaryFromZip $archivePath $extractDir $KeelMaxArchiveBytes
         if (-not (Test-KeelHostIsWindows)) {
             & chmod +x $binary
         }
@@ -768,15 +798,15 @@ function Invoke-KeelInstaller {
             Throw-KeelError 'downloaded binary printed unexpected version output'
         }
         $got = $fields[1].TrimStart('v', 'V')
-        if ($got -ne $script:KeelVersion) {
-            Throw-KeelError "downloaded binary reports $got, release is $($script:KeelVersion)"
+        if ($got -ne $KeelVersion) {
+            Throw-KeelError "downloaded binary reports $got, release is $($KeelVersion)"
         }
         $dryRun = ((Get-KeelEnv 'KEEL_INSTALL_DRY_RUN') -eq '1')
         if ($dryRun) {
             $local = (Get-KeelEnv 'LOCALAPPDATA').Trim()
             if ([string]::IsNullOrEmpty($local)) { $local = '%LOCALAPPDATA%' }
             $planned = Join-Path (Join-Path $local 'Keel') 'keel.exe'
-            Write-KeelInfo "dry-run: verified keel $($script:KeelVersion); would install $planned and run keel.exe install --no-open --force"
+            Write-KeelInfo "dry-run: verified keel $($KeelVersion); would install $planned and run keel.exe install --no-open --force"
             return
         }
         Install-KeelWindows $binary
@@ -788,3 +818,8 @@ function Invoke-KeelInstaller {
 }
 
 Invoke-KeelInstaller
+} finally {
+    if ($KeelHadExitCode) { $global:LASTEXITCODE = $KeelPrevExitCode }
+    else { Remove-Variable -Name LASTEXITCODE -Scope Global -ErrorAction SilentlyContinue }
+}
+}

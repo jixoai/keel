@@ -12,36 +12,21 @@
 //   5. citation gate        — every `path:line` anchor must resolve
 //   6. EN page purity       — the rendered English pages carry no CJK either
 //                             (the authoritative form: it sees what readers see)
+//   7. root install scripts — install.sh (executable) and install.ps1 are at
+//                             the output root, where the docs fetch them
 // An error in any step fails the build; GitHub Pages then keeps the previous
 // revision (the deploy job never runs).
 import { spawn } from 'node:child_process'
-import { existsSync, statSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
 import { checkParity } from './parity.mjs'
 import { checkCitations } from './check-citations.mjs'
 import { checkLinks } from './check-links.mjs'
 import { checkEnglishPages, checkEnglishSources } from './check-en-cjk.mjs'
+import { checkRootInstallScripts } from './check-root-scripts.mjs'
 
 const siteRoot = fileURLToPath(new URL('..', import.meta.url))
 const vitepressBin = join(siteRoot, 'node_modules', 'vitepress', 'bin', 'vitepress.js')
-
-// The root-level one-line installers are public assets copied from docs/public.
-// A missing or mis-copied script would leave the documented curl/irm URLs
-// pointing at nothing, so the build fails instead of deploying.
-const ROOT_INSTALL_SCRIPTS = ['install.sh', 'install.ps1']
-function checkRootInstallScripts() {
-  const distRoot = join(siteRoot, 'dist')
-  const missing = ROOT_INSTALL_SCRIPTS.filter((name) => {
-    const file = join(distRoot, name)
-    return !existsSync(file) || !statSync(file).isFile()
-  })
-  if (missing.length) {
-    console.error(`ROOT INSTALL SCRIPTS MISSING from dist/: ${missing.join(', ')}`)
-    return false
-  }
-  return true
-}
 
 function runVitepress() {
   return new Promise((resolve) => {
@@ -116,8 +101,9 @@ if (!enPages.ok) {
 }
 
 console.log('\n== root install scripts (install.sh + install.ps1 at the output root) ==')
-if (!checkRootInstallScripts()) {
-  console.error('root install scripts failed: dist/install.sh and dist/install.ps1 must be published')
+const rootScripts = checkRootInstallScripts({ distRoot: join(siteRoot, 'dist'), log: (line) => console.log(line) })
+if (!rootScripts.ok) {
+  console.error('root install scripts failed: dist/install.sh (executable) and dist/install.ps1 must be published')
   process.exit(1)
 }
 

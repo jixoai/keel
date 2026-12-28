@@ -81,10 +81,16 @@ PostgreSQL is optional and external: a deployment that needs it declares a
 The site publishes versionless installers at explicit root paths
 (`https://keel.jixoai.com/install.sh` for macOS/Linux and
 `https://keel.jixoai.com/install.ps1` for Windows PowerShell) from
-`site/docs/public/`. They resolve the latest release without the GitHub API,
-honor the same mirror settings (`KEEL_DOWNLOAD_MIRROR` / `KEEL_GH_PROXY`
-prefix or `{url}` template, plus `KEEL_INSTALL_BASE` and
-`KEEL_INSTALL_MANIFEST`), verify `SHA256SUMS.txt` before extraction, and write
+`site/docs/public/`. GitHub Pages serves `.ps1` as `application/octet-stream`;
+Windows PowerShell 5.1 `irm` behavior for that content type is pinned by the
+windows-latest CI test (the runner observed a string; some 5.1 builds return
+`byte[]`, for which `| iex` fails), so the documented 5.1 one-liner reads the
+same file from
+`https://raw.githubusercontent.com/jixoai/keel/main/site/docs/public/install.ps1` (`text/plain; charset=utf-8`); PowerShell 7 accepts either URL.
+They resolve the latest release without the GitHub API,
+honor the same mirror settings (`KEEL_INSTALL_MIRROR` / `KEEL_UPDATE_MIRROR` /
+`KEEL_DOWNLOAD_MIRROR` / `KEEL_GH_PROXY` prefix or `{url}` template, plus
+`KEEL_INSTALL_BASE` and `KEEL_INSTALL_MANIFEST`), verify `SHA256SUMS.txt` before extraction, and write
 only user-level locations (`~/Applications/Keel.app` + `~/.local/bin/keel` on
 macOS, `~/.local/bin/keel` on Linux, `%LOCALAPPDATA%\Keel\keel.exe` on
 Windows). GitHub Pages cannot dispatch `/` or `/ps1` by `User-Agent`, so the

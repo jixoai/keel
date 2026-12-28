@@ -21,8 +21,8 @@ Docker。PostgreSQL 是可选的**外部** `[[storage.mounts]] engine = "postgre
 # macOS / Linux
 curl -fsSL https://keel.jixoai.com/install.sh | sh
 
-# Windows PowerShell
-irm https://keel.jixoai.com/install.ps1 | iex
+# Windows PowerShell 5.1 与 7（raw.githubusercontent.com 以 text/plain 提供）
+irm https://raw.githubusercontent.com/jixoai/keel/main/site/docs/public/install.ps1 | iex
 ```
 
 脚本**不带版本号**，运行时解析最新 GitHub Release（不走 GitHub API）。它识别
@@ -40,12 +40,34 @@ OS 与 CPU 架构，通过与 `keel update` 相同的可选镜像下载对应 `k
 归档成员或版本检查任一步失败，旧安装都保持原样。`KEEL_INSTALL_DRY_RUN=1` 会跑完所有
 检查并打印计划安装位置，但不改任何文件。
 
-脚本位于显式根路径 `/install.sh` 与 `/install.ps1`。GitHub Pages 是静态托管，
-不能像 vite.plus 那样按 `User-Agent` 分发 `/` 或 `/ps1`，请原样使用这两个 URL。
+shell 脚本位于显式根路径 `/install.sh`；PowerShell 脚本的规范下载地址是
+`https://keel.jixoai.com/install.ps1`。GitHub Pages 是静态托管，不能像 vite.plus
+那样按 `User-Agent` 分发 `/` 或 `/ps1`，请使用这些显式路径而不是裸域名。GitHub Pages 以
+`application/octet-stream` 提供 `.ps1`。PowerShell 7 对两种地址都能解码；在
+GitHub 托管的 windows-latest runner 上，Windows PowerShell 5.1 的 `irm` 对该内容类型
+返回字符串（CI 测试记录了这一事实），但部分 5.1 构建可能返回 `byte[]`（直接 `| iex`
+会失败）；因此 5.1 的文档一行命令从 `raw.githubusercontent.com` 读取同一文件
+（`text/plain; charset=utf-8`），在 5.1 上无歧义。若要在 Windows PowerShell 5.1 上使用
+站点地址，需显式解码：
+
+```powershell
+$s = irm https://keel.jixoai.com/install.ps1
+if ($s -is [byte[]]) { $s = [System.Text.Encoding]::UTF8.GetString($s) }
+$s | iex
+```
+
+Windows PowerShell 5.1 安装 2025 年 12 月安全更新（KB5074596 / CVE-2025-54100）后，
+`Invoke-WebRequest`（在 5.1 中也是 `curl` 别名）在未传 `-UseBasicParsing` 时会弹出
+“Script Execution Risk” 确认提示（该提示针对 `Invoke-WebRequest`）。文档一行命令使用的是
+`irm`（`Invoke-RestMethod`）；若更想用 `iwr`，请加开关并使用 text/plain 源：
+`iex (iwr -UseBasicParsing https://raw.githubusercontent.com/jixoai/keel/main/site/docs/public/install.ps1).Content`。
+
 Windows 只发布 `amd64` 资产；Windows `arm64`/`x86` 会收到明确拒绝信息。
 
-镜像规则与 `keel update` 相同：`KEEL_DOWNLOAD_MIRROR`（别名 `KEEL_GH_PROXY`）是改写
-GitHub host 的前缀或 `{url}` 模板；`KEEL_INSTALL_BASE` 指向使用
+镜像规则与 `keel update` 相同：`KEEL_DOWNLOAD_MIRROR`（别名 `KEEL_GH_PROXY`；也接受
+`KEEL_UPDATE_MIRROR` 与 `KEEL_INSTALL_MIRROR`，优先级 `KEEL_INSTALL_MIRROR` →
+`KEEL_UPDATE_MIRROR` → `KEEL_DOWNLOAD_MIRROR` → `KEEL_GH_PROXY`）是改写 GitHub host
+的前缀或 `{url}` 模板；`KEEL_INSTALL_BASE` 指向使用
 `.../releases/latest` 与 `.../releases/download/<tag>/<asset>` 布局的自建仓库基址；
 `KEEL_INSTALL_MANIFEST`（或 `KEEL_UPDATE_MANIFEST`）指定显式发布页或 `latest.json`
 清单。除回环地址（`localhost`、`127.0.0.1`、`::1`）外必须 HTTPS。

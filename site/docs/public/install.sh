@@ -738,6 +738,10 @@ EOF
 
 download_base_for_tag() {
   _dbt_tag=$1
+  case "$_dbt_tag" in
+    v*) ;;
+    *) _dbt_tag="v$_dbt_tag" ;;
+  esac
   if [ -n "${KEEL_INSTALL_BASE:-}" ]; then
     _dbt_base=${KEEL_INSTALL_BASE%/}
     if [ -n "$_dbt_base" ]; then
@@ -883,7 +887,7 @@ detect_platform() {
     darwin) OS=darwin ;;
     linux) OS=linux ;;
     mingw*|msys*|cygwin*)
-      die "Windows detected: use PowerShell instead: irm https://keel.jixoai.com/install.ps1 | iex"
+      die "Windows detected: use PowerShell instead: irm https://raw.githubusercontent.com/jixoai/keel/main/site/docs/public/install.ps1 | iex"
       ;;
     *)
       die "unsupported operating system: ${_dp_raw_os:-<empty>} (supported: macOS, Linux)"
@@ -999,6 +1003,10 @@ main() {
   mkdir -p "$WORK_DIR"
 
   discover_tag "$MANIFEST"
+  case "$TAG" in
+    v*) ;;
+    *) TAG="v$TAG" ;;
+  esac
   VERSION=${TAG#v}
   warn "resolved latest release: $TAG"
 

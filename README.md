@@ -27,8 +27,8 @@ Keel 解决一个具体问题：当你要同时跑很多持续会话（每个都
 # 一行命令安装（macOS / Linux）：解析最新 Release、下载、校验 SHA-256、安装
 curl -fsSL https://keel.jixoai.com/install.sh | sh
 
-# Windows PowerShell：
-irm https://keel.jixoai.com/install.ps1 | iex
+# Windows PowerShell 5.1/7（GitHub Pages 的 .ps1 是 octet-stream，5.1 需用 raw text/plain 源）：
+irm https://raw.githubusercontent.com/jixoai/keel/main/site/docs/public/install.ps1 | iex
 
 # 或从 Releases 手动下载对应平台的归档：
 chmod +x keel
@@ -108,7 +108,8 @@ KEEL_DOWNLOAD_MIRROR='https://mirror.example/fetch?url={url}' ./keel update
 
 只有 GitHub host 会被改写；校验和与归档都走镜像，请用 HTTPS 和你控制的镜像。
 官网一行安装脚本（`/install.sh`、`/install.ps1`）同样遵循 `KEEL_DOWNLOAD_MIRROR`
-（别名 `KEEL_GH_PROXY`）、`KEEL_INSTALL_BASE` 与 `KEEL_INSTALL_MANIFEST`。
+（别名 `KEEL_GH_PROXY`；也接受 `KEEL_UPDATE_MIRROR`/`KEEL_INSTALL_MIRROR`）、
+`KEEL_INSTALL_BASE` 与 `KEEL_INSTALL_MANIFEST`。
 
 ### 多项目守护进程与监听器交接（`keel daemon`）
 
