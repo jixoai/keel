@@ -834,8 +834,8 @@
       "20": "f12da1d62bf78c4318185b3e7f1b1ca9d5a8908cb4e23db8a71ca1947e7c7c52"
     },
     "openspec/specs/harness-core/spec.md": {
-      "24": "3314a41057715642b1ca694c0132a7daa7452021796a29918a924fa8778ba172",
-      "26": "c72378795762e20dd2304edb81c264de27bad80a6937afbd45a6b00cc4388483"
+      "26": "3314a41057715642b1ca694c0132a7daa7452021796a29918a924fa8778ba172",
+      "28": "c72378795762e20dd2304edb81c264de27bad80a6937afbd45a6b00cc4388483"
     },
     "openspec/specs/provider-files/spec.md": {
       "5": "996662c0d14029a127d2a14d81ec8f5b3c33f844df7e66ef6f7888d30cd0d196"
@@ -1169,8 +1169,8 @@
       "internal/quota/limits.go:227",
       "internal/store/schema.sql:1499",
       "internal/store/schema.sql:1540",
-      "openspec/specs/harness-core/spec.md:24",
-      "openspec/specs/harness-core/spec.md:26"
+      "openspec/specs/harness-core/spec.md:26",
+      "openspec/specs/harness-core/spec.md:28"
     ],
     "docs/core/session-query.md": [
       "internal/fileplugin/read.go:13",
@@ -2001,8 +2001,8 @@
       "internal/quota/limits.go:227",
       "internal/store/schema.sql:1499",
       "internal/store/schema.sql:1540",
-      "openspec/specs/harness-core/spec.md:24",
-      "openspec/specs/harness-core/spec.md:26"
+      "openspec/specs/harness-core/spec.md:26",
+      "openspec/specs/harness-core/spec.md:28"
     ],
     "docs/zh/core/session-query.md": [
       "internal/fileplugin/read.go:13",

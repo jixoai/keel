@@ -6,14 +6,14 @@ description: 会话的 run 在哪里执行——组、带 epoch 的租约、可�
 # 放置与组
 
 [装配](/zh/core/assembly)决定一个进程由什么构成，放置决定会话的 run 在哪里执行。模型冻结在 harness
-规格里（`openspec/specs/harness-core/spec.md:24`），实现在 `internal/placement`，包契约写在
+规格里（`openspec/specs/harness-core/spec.md:26`），实现在 `internal/placement`，包契约写在
 `internal/placement/types.go:1` 的文件头。
 
 ## 1. 组与租约
 
 **组**既是放置单元也是协作单元：它拥有自己的并发槽位（`max_concurrent_runs`）、内存预算、插件装配集
 与健康状态；本 change 内一个 worker 进程承载一个组（`internal/placement/types.go:5`、
-`openspec/specs/harness-core/spec.md:26`）。组状态是 `active` / `draining` / `retired`，draining 的组
+`openspec/specs/harness-core/spec.md:28`）。组状态是 `active` / `draining` / `retired`，draining 的组
 不再接受新放置（`internal/placement/types.go:64`）。
 
 会话的归属是**租约而不是静态绑定**：`(epoch, lease_until)`。活租约不能被接管，过期租约可以——这正是
