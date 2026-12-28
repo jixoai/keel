@@ -57,7 +57,13 @@ loop 本体由 [pigo](https://github.com/smallnest/pigo)（MIT）搬运最小必
 以下命令在本站所述修订上实际跑过；回复形状也是实际返回。
 
 ```bash
-# 1. 从 /downloads 下载对应平台的归档，然后：
+# 一行命令安装（macOS / Linux）：下载、校验 SHA-256、安装
+curl -fsSL https://keel.jixoai.com/install.sh | sh
+
+# Windows PowerShell 5.1/7（text/plain 源）：
+# irm https://raw.githubusercontent.com/jixoai/keel/main/site/docs/public/install.ps1 | iex
+
+# 或手动：从 /downloads 下载对应平台的归档，然后：
 chmod +x keel
 
 # 2. macOS：生成 ~/Applications/Keel.app（本机 ad-hoc 签名）

@@ -390,8 +390,14 @@ jobs:
       # build failure fails this job. There is no `continue-on-error` and no
       # job-level `if:` that could skip them. The rendered form of the purity
       # gate still runs inside `site/scripts/build.mjs` at deploy time.
-      - name: site gate unit tests
-        run: node --test site/scripts/
+      # The site gate tests include the install-script suite: `install.sh` is
+      # executed against a local mock release server (no external network) and
+      # `install.ps1` is parsed/executed with pwsh, which the hosted ubuntu
+      # runner preinstalls (the suite fails in CI if pwsh is missing).
+      - name: site gate unit tests (incl. install.sh / install.ps1 mock tests)
+        run: |
+          sh -n site/docs/public/install.sh
+          node --test site/scripts/
       - name: site citations (path:line lock)
         run: node site/scripts/check-citations.mjs
       - name: site EN purity (no CJK in the English source tree)
@@ -1134,3 +1140,16 @@ jobs:
         run: go test -p 1 ./...
       - name: go build
         run: go build ./...
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: "26"
+      - name: install scripts on Windows PowerShell 5.1 (irm | iex)
+        # Pins the documented 5.1 one-liner behavior against a local mock
+        # release server: raw.githubusercontent.com-style text/plain is
+        # executable via `irm | iex`, while GitHub Pages' octet-stream is
+        # byte[] on 5.1 and does not execute. Runs only on this Windows pool
+        # (the test self-skips off win32); pwsh 7 cannot exhibit the 5.1
+        # byte[] behavior. No external network.
+        shell: pwsh
+        run: |
+          node --test --test-name-pattern=Windows.PowerShell.5.1 site/scripts/install-scripts.test.mjs

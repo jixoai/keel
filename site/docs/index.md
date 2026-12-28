@@ -62,7 +62,13 @@ The commands below were run against the repository at the revision this site doc
 response shapes shown are the actual ones.
 
 ```bash
-# 1. download the archive for your platform from /downloads, then:
+# one-line install (macOS / Linux): download, verify SHA-256, install
+curl -fsSL https://keel.jixoai.com/install.sh | sh
+
+# Windows PowerShell 5.1/7 (text/plain source):
+# irm https://raw.githubusercontent.com/jixoai/keel/main/site/docs/public/install.ps1 | iex
+
+# or manually: download the archive for your platform from /downloads, then:
 chmod +x keel
 
 # 2. macOS: generate ~/Applications/Keel.app (ad-hoc signed locally)

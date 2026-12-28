@@ -12,6 +12,8 @@
 //   5. citation gate        — every `path:line` anchor must resolve
 //   6. EN page purity       — the rendered English pages carry no CJK either
 //                             (the authoritative form: it sees what readers see)
+//   7. root install scripts — install.sh (executable) and install.ps1 are at
+//                             the output root, where the docs fetch them
 // An error in any step fails the build; GitHub Pages then keeps the previous
 // revision (the deploy job never runs).
 import { spawn } from 'node:child_process'
@@ -21,6 +23,7 @@ import { checkParity } from './parity.mjs'
 import { checkCitations } from './check-citations.mjs'
 import { checkLinks } from './check-links.mjs'
 import { checkEnglishPages, checkEnglishSources } from './check-en-cjk.mjs'
+import { checkRootInstallScripts } from './check-root-scripts.mjs'
 
 const siteRoot = fileURLToPath(new URL('..', import.meta.url))
 const vitepressBin = join(siteRoot, 'node_modules', 'vitepress', 'bin', 'vitepress.js')
@@ -94,6 +97,13 @@ const enPages = checkEnglishPages({ log: (line) => console.log(line) })
 if (!enPages.ok) {
   if (enPages.error) console.error(enPages.error)
   console.error('EN page purity failed: a Chinese character leaked into an English page')
+  process.exit(1)
+}
+
+console.log('\n== root install scripts (install.sh + install.ps1 at the output root) ==')
+const rootScripts = checkRootInstallScripts({ distRoot: join(siteRoot, 'dist'), log: (line) => console.log(line) })
+if (!rootScripts.ok) {
+  console.error('root install scripts failed: dist/install.sh (executable) and dist/install.ps1 must be published')
   process.exit(1)
 }
 
