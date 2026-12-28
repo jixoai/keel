@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -69,7 +70,10 @@ tenants = "./data/tenants"
 	if err != nil {
 		t.Fatal(err)
 	}
-	if info.Mode().Perm() != 0o600 {
+	// Windows does not carry POSIX permission bits (os.Stat reports synthesized
+	// modes), so the 0600 mode contract is asserted on POSIX hosts only; the
+	// token content, refusal and reset assertions stay active everywhere.
+	if runtime.GOOS != "windows" && info.Mode().Perm() != 0o600 {
 		t.Fatalf("token file mode = %v, want 0600", info.Mode().Perm())
 	}
 

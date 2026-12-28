@@ -327,7 +327,7 @@ core_mount = "local"
 [[storage.mounts]]
 name = "local"
 engine = "sqlite"
-path = "` + corePath + `"
+path = ` + tomlPath(corePath) + `
 
 [[storage.mounts]]
 name = "team-pg"
@@ -535,7 +535,7 @@ core_mount = "local"
 [[storage.mounts]]
 name = "local"
 engine = "sqlite"
-path = "` + corePath + `"
+path = ` + tomlPath(corePath) + `
 
 [[storage.mounts]]
 name = "archive"
@@ -602,7 +602,7 @@ schema = "keel_it_core_rejected"
 [[storage.mounts]]
 name = "board-local"
 engine = "sqlite"
-path = "` + filepath.Join(dir, "board.db") + `"
+path = ` + tomlPath(filepath.Join(dir, "board.db")) + `
 
 [modules.board]
 enabled = true

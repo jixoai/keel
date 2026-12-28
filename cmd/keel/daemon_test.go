@@ -321,8 +321,8 @@ core_mount = "local"
 [[storage.mounts]]
 name = "local"
 engine = "sqlite"
-path = "`+filepath.Join(dir, "data", "keel.db")+`"
-tenants = "`+filepath.Join(dir, "data", "tenants")+`"
+path = `+tomlPath(filepath.Join(dir, "data", "keel.db"))+`
+tenants = `+tomlPath(filepath.Join(dir, "data", "tenants"))+`
 
 [[storage.mounts]]
 name = "team-pg"
@@ -418,8 +418,8 @@ core_mount = "local"
 [[storage.mounts]]
 name = "local"
 engine = "sqlite"
-path = "`+filepath.Join(dir, "data", "keel.db")+`"
-tenants = "`+filepath.Join(dir, "data", "tenants")+`"
+path = `+tomlPath(filepath.Join(dir, "data", "keel.db"))+`
+tenants = `+tomlPath(filepath.Join(dir, "data", "tenants"))+`
 
 [[storage.mounts]]
 name = "core-pg"
@@ -822,8 +822,8 @@ core_mount = "local"
 [[storage.mounts]]
 name = "local"
 engine = "sqlite"
-path = "`+filepath.Join(dir, "data", "keel.db")+`"
-tenants = "`+filepath.Join(dir, "data", "tenants")+`"
+path = `+tomlPath(filepath.Join(dir, "data", "keel.db"))+`
+tenants = `+tomlPath(filepath.Join(dir, "data", "tenants"))+`
 
 [assembly]
 file = "./bad-assembly.toml"
@@ -919,8 +919,8 @@ core_mount = "local"
 [[storage.mounts]]
 name = "local"
 engine = "sqlite"
-path = "`+filepath.Join(dir, "data", "keel.db")+`"
-tenants = "`+filepath.Join(dir, "data", "tenants")+`"
+path = `+tomlPath(filepath.Join(dir, "data", "keel.db"))+`
+tenants = `+tomlPath(filepath.Join(dir, "data", "tenants"))+`
 `, tenant))
 	globalPath := filepath.Join(dir, "config.toml")
 	writeFile(t, globalPath, "version = 1\n[daemon]\nrestart = \"on-failure\"\n[[projects]]\nroot = "+tomlQuote(root)+"\nisolate = true\n")
@@ -1115,8 +1115,8 @@ core_mount = "local"
 [[storage.mounts]]
 name = "local"
 engine = "sqlite"
-path = "`+filepath.Join(dir, "data", "keel.db")+`"
-tenants = "`+filepath.Join(dir, "data", "tenants")+`"
+path = `+tomlPath(filepath.Join(dir, "data", "keel.db"))+`
+tenants = `+tomlPath(filepath.Join(dir, "data", "tenants"))+`
 
 [[storage.mounts]]
 name = "core-pg"
