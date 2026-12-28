@@ -30,7 +30,8 @@ no `continue-on-error`, no filtering).
 
 #### Scenario: baseline-only tree stays green
 - **WHEN** the product tree contains only the checked-in 2911 baseline hits and
-  the reasoned allowlist/inline exemptions
+  the reasoned allowlist/inline exemptions (528 allowlist matches: 521 catalogue
+  + 7 brand; 5 structural console-log exemptions; 47 dynamic `t()` skipped)
 - **THEN** all three commands exit 0 and the step prints keys, scanned files,
   violations, warnings and exemption counts
 

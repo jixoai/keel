@@ -153,6 +153,10 @@ const RULES = [
 ];
 const BASELINED_RULES = new Set(RULES.filter((rule) => rule.baselined).map((rule) => rule.id));
 const RULE_IDS = new Set(RULES.map((rule) => rule.id));
+/** Only hardcoded-zh / hardcoded-en findings are exemptable through inline
+ * markers or the allowlist (plus the non-failing catalog-identical warning).
+ * Catalog parity, unknown keys and marker errors are never masked. */
+const EXEMPTABLE_RULES = new Set([...BASELINED_RULES, "catalog-identical"]);
 
 /** Text-bearing JSX props and object fields. Anything listed here is rendered
  * (or handed to something that renders/hashes it); a literal there is copy. */
@@ -1004,12 +1008,28 @@ function naturalEnglish(text) {
   const words = v.split(/\s+/).filter(Boolean);
   const hasLower = words.some((word) => /[a-z]/.test(word));
   if (!hasLower) return null;
+  // A word is copy-like when its core (optionally parenthesized, with an
+  // internal contraction apostrophe such as Don't / Can't) is a simple token.
+  // A parenthesized token must carry a letter: `(optional)` / `(SSO)` are copy,
+  // while a bare numeric parenthesized count (`(3 of 5)`) is a placeholder
+  // count and keeps the allowlisted demo data unchanged.
+  const wordCore = (word) => word.replace(/^[("'‘“]+/, "").replace(/[)"'’”.,;:!?]+$/, "");
+  const parenthesized = (word) => /^[("'‘“]/.test(word) || /[)"'’”.,;:!?]+$/.test(word);
+  const wordLike = (word) => {
+    const core = wordCore(word);
+    if (!(core !== "" && /^[A-Za-z0-9_.-]+(?:['’][A-Za-z]+)*$/.test(core))) return false;
+    if (parenthesized(word) && !/[A-Za-z]/.test(core)) return false;
+    return true;
+  };
   if (words.length >= 2) {
-    // "1 of 3" / "2 items" etc. are still copy; identifiers with dots are not.
-    if (words.every((word) => /^[A-Za-z0-9_.-]+$/.test(word)) && words.some((word) => /[A-Za-z]/.test(word))) {
+    // "1 of 3" / "2 items" / "Save changes (optional)" / "Don't click here"
+    // are still copy; identifiers with dots are not.
+    if (words.every(wordLike) && words.some((word) => /[A-Za-z]/.test(wordCore(word)))) {
       return "multi-word";
     }
   }
+  // A standalone contraction ("Don't") is copy too.
+  if (/^[A-Za-z]+['’][A-Za-z]+[.!?]?$/.test(v)) return "contraction";
   if (/[.!?]$/.test(v)) return "sentence punctuation";
   if (/[,;:]/.test(v) && words.length >= 2) return "sentence punctuation";
   if (/^[A-Z][a-z]{2,}$/.test(v)) return "capitalized word";
@@ -1858,9 +1878,13 @@ function applyInlineExemptions(findings, dynamicCalls, markers, rel) {
   }
   const kept = [];
   for (const finding of findings) {
-    const marker = markers.find(
-      (m) => m.kind === "ignore" && m.reason && (m.line === finding.line || m.line === finding.line - 1),
-    );
+    // Only hardcoded-zh / hardcoded-en are exemptable; catalog parity, unknown
+    // keys, marker errors and other structural findings are never masked.
+    const marker = BASELINED_RULES.has(finding.rule)
+      ? markers.find(
+          (m) => m.kind === "ignore" && m.reason && (m.line === finding.line || m.line === finding.line - 1),
+        )
+      : null;
     if (marker) {
       exemptions.push({
         file: rel,
@@ -1919,7 +1943,7 @@ function loadAllowlist(file) {
     if (typeof entry.reason !== "string" || !entry.reason.trim()) problemsFor.push("missing reason");
     if (typeof entry.file !== "string" || !entry.file.trim()) problemsFor.push("missing file");
     if (typeof entry.rule !== "string" || !entry.rule.trim()) problemsFor.push("missing rule");
-    else if (entry.rule !== "*" && !RULE_IDS.has(entry.rule)) problemsFor.push(`unknown rule "${entry.rule}"`);
+    else if (entry.rule !== "*" && !EXEMPTABLE_RULES.has(entry.rule)) problemsFor.push(`rule "${entry.rule}" is not exemptable`);
     if (entry.match !== undefined) {
       if (typeof entry.match !== "string") problemsFor.push("match must be a regex string");
       else {
@@ -1999,7 +2023,6 @@ function scanTree(webDir, allowlistPath) {
     const markers = collectMarkers(raw.split("\n"));
     if (markers.length) {
       const before = rawFindings.length - result.findings.length;
-      const keptBefore = rawFindings.slice(0, before);
       const applied = applyInlineExemptions(
         rawFindings.slice(before).filter((f) => f.file === rel),
         result.dynamicCalls,
@@ -2007,7 +2030,7 @@ function scanTree(webDir, allowlistPath) {
         rel,
       );
       rawFindings.length = before;
-      rawFindings.push(...keptBefore, ...applied.findings, ...applied.structural);
+      rawFindings.push(...applied.findings, ...applied.structural);
       rawExemptions.push(...applied.exemptions);
       // Replace the dynamic calls of this file with the unmarked ones.
       for (let k = dynamicCalls.length - 1; k >= 0; k--) {
@@ -2038,7 +2061,9 @@ function scanTree(webDir, allowlistPath) {
       findings.push(finding);
       continue;
     }
-    const entry = allow.entries.find((candidate) => entryMatches(candidate, finding));
+    const entry = BASELINED_RULES.has(finding.rule)
+      ? allow.entries.find((candidate) => entryMatches(candidate, finding))
+      : null;
     if (entry) {
       exemptions.push({
         file: finding.file,
@@ -2145,7 +2170,9 @@ function scanVirtual(files, enRaw, zhRaw, allowEntries = []) {
   const findings = [];
   const exemptions = [...rawExemptions];
   for (const finding of rawFindings) {
-    const entry = entries.find((candidate) => entryMatches(candidate, finding));
+    const entry = BASELINED_RULES.has(finding.rule)
+      ? entries.find((candidate) => entryMatches(candidate, finding))
+      : null;
     if (entry) {
       exemptions.push({
         file: finding.file,
@@ -2418,7 +2445,9 @@ function parseArgs(argv) {
   const args = {
     web: DEFAULT_WEB,
     baseline: DEFAULT_BASELINE,
+    baselineExplicit: false,
     allowlist: DEFAULT_ALLOWLIST,
+    allowlistExplicit: false,
     selfTest: false,
     updateBaseline: false,
     json: false,
@@ -2435,10 +2464,12 @@ function parseArgs(argv) {
       const next = argv[++i];
       if (!next) throw new Error("--baseline needs a file");
       args.baseline = path.resolve(next);
+      args.baselineExplicit = true;
     } else if (arg === "--allowlist") {
       const next = argv[++i];
       if (!next) throw new Error("--allowlist needs a file");
       args.allowlist = path.resolve(next);
+      args.allowlistExplicit = true;
     } else if (arg === "--max-violations") {
       const next = argv[++i];
       const parsed = Number(next);
@@ -2450,6 +2481,13 @@ function parseArgs(argv) {
     else if (arg === "--help" || arg === "-h") args.help = true;
     else throw new Error(`unknown argument: ${arg}`);
   }
+  // The baseline and allowlist belong to the tree being scanned: a --web
+  // pointing at another checkout must never read or rewrite this script's
+  // default baseline. With no --web (DEFAULT_WEB) the derived path is the
+  // repo's own scripts/ directory.
+  const webRoot = path.dirname(args.web);
+  if (!args.baselineExplicit) args.baseline = path.join(webRoot, "scripts", "i18n-baseline.json");
+  if (!args.allowlistExplicit) args.allowlist = path.join(webRoot, "scripts", "i18n-allowlist.json");
   return args;
 }
 

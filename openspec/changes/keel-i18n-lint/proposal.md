@@ -15,9 +15,14 @@ hoc, so a new screen or helper can ship en-only or zh-only copy and stay green.
 
 A baseline scan of the current tree confirms the Owner's observation: 2911
 hardcoded literals remain in product source — 2895 Chinese and 16 English —
-across 262 scanned files, concentrated in `screens/settings.tsx` (522),
-`books/run.tsx` (181), `data/bots.ts` (174), `surfaces/image/index.tsx` (123),
-`data/permission-catalog.ts` (111) and `data/store.ts` (110).
+across 105 files (262 scanned), concentrated in `screens/settings.tsx` (516:
+511 zh + 5 en), `books/run.tsx` (179), `data/bots.ts` (170),
+`surfaces/image/index.tsx` (123), `data/permission-catalog.ts` (111),
+`data/store.ts` (110), `screens/settings-checkpoints.tsx` (107),
+`screens/settings-skills.tsx` (103), `surfaces/speech/index.tsx` (92) and
+`screens/settings-storage.tsx` (79). Pre-allowlist the raw scanner sees 3439
+hits (2964 zh + 475 en); 521 catalogue demo-route matches + 7 brand names are
+allowlisted with reasons.
 
 ## What Changes
 
@@ -37,12 +42,18 @@ across 262 scanned files, concentrated in `screens/settings.tsx` (522),
   are never baselined.
 - Add `scripts/i18n-allowlist.json`: per-entry `{file, rule, match, reason}`.
   Current entries: the built-in Open Intelligent component catalogue demo
-  route (`web/src/open-intelligent/catalog/**`, 521 matches) as documented
-  upstream demo copy, and product/brand names identical in both languages
-  (Slack, Linear, Chat SDK, Keel, Open Intelligent, Stat; 7 matches).
-- Add `scripts/i18n-lint.test.mjs`: 29 CLI-level cases (spawn the real script on
+  route (`web/src/open-intelligent/catalog/**`) with two explicit rules —
+  `hardcoded-zh` (69) and `hardcoded-en` (452) — as documented upstream demo
+  copy, and product/brand names identical in both languages (Slack, Linear,
+  Chat SDK, Keel, Open Intelligent, Stat; 7 matches). Only `hardcoded-zh` /
+  `hardcoded-en` findings (and the non-failing `catalog-identical` warning) are
+  exemptable: catalog parity, unknown keys and marker errors are never masked
+  by inline markers or the allowlist.
+- Add `scripts/i18n-lint.test.mjs`: 34 CLI-level cases (spawn the real script on
   temp fixture trees) proving every rule fails its bad fixture and passes its
-  clean twin.
+  clean twin, plus P1/P2/P3 regressions (marker-after-findings no duplication,
+  parity/unknown-key not exemptable, contractions/parenthesized English,
+  `--web`-derived baseline path).
 - Wire `.github/workflows/ci.yml` `gates` job `i18n lint` step: `--self-test`,
   `i18n-lint.test.mjs`, then `--web web`. Node-only, no NSH or browser.
 - Append the "多语言门禁" section to `web/README.md` (after the cited line 298,

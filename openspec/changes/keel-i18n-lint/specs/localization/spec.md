@@ -84,6 +84,11 @@ and non-text fields MUST NOT be reported; snippet copy is a counted exemption.
   or `<Empty title={on ? "Loading items" : "Nothing to show"} />`
 - **THEN** the gate prints `file:line:col [hardcoded-en]` and exits 1
 
+#### Scenario: contractions and parenthesized copy fail
+- **WHEN** a screen renders `Don't click here`, `Can't save`,
+  `Save changes (optional)` or `Sign in (SSO)` — in JSX text or a text prop
+- **THEN** each is reported as `hardcoded-en` and the gate exits 1
+
 #### Scenario: structural English passes
 - **WHEN** a file contains `testID="save-changes-panel"`, inline styles,
   `"https://example.com/save-changes"`, `"application/json"`, `"slack"`, or
@@ -97,12 +102,26 @@ and non-text fields MUST NOT be reported; snippet copy is a counted exemption.
 
 ### Requirement: Localization exemptions are explicit and counted
 
-Findings MUST be exemptable only through an inline `// i18n-lint-ignore <reason>`
-marker on the finding line or the line above, or a `scripts/i18n-allowlist.json`
-entry `{file, rule, match?, key?, reason}`. A marker or entry without a reason
-MUST fail (`exemption-without-reason` / `allowlist-entry-without-reason`), and
-a malformed or unknown-rule entry MUST fail (`allowlist-entry-invalid`). Text
-and `--json` output MUST count and print every exemption.
+Only `hardcoded-zh` / `hardcoded-en` findings (and the non-failing
+`catalog-identical` warning) MUST be exemptable, via inline
+`// i18n-lint-ignore <reason>` or `scripts/i18n-allowlist.json` entry
+`{file, rule, match?, key?, reason}`. Catalog parity, unknown keys and marker
+errors MUST NEVER be exemptable. A marker/entry without a reason MUST fail; a
+malformed, unknown or non-exemptable rule entry MUST fail
+(`allowlist-entry-invalid`). Every exemption MUST be counted and printed.
+
+#### Scenario: parity and unknown keys cannot be masked
+- **WHEN** an inline marker or allowlist entry targets a `catalog-missing-in-zh`
+  finding, the allowlist uses a `*` rule, or a catalog file calls
+  `t("nope.nope")`
+- **THEN** the parity/unknown-key finding still fails the gate (exit 1) and the
+  blanket allowlist entry is reported as `allowlist-entry-invalid`
+
+#### Scenario: an inline marker after earlier findings does not duplicate them
+- **WHEN** a file carrying a valid inline marker sorts after other files with
+  findings
+- **THEN** the earlier findings are reported once (no `-2` ordinals) and the
+  total equals the unmarked count minus the exempted finding
 
 #### Scenario: a reasonless exemption fails
 - **WHEN** a source line carries `// i18n-lint-ignore` with no reason
@@ -139,6 +158,11 @@ baseline, print `+`/`-` entries and keep `maxViolations` in sync.
 #### Scenario: raising the bound is refused
 - **WHEN** `--max-violations 3000` is passed against `maxViolations: 2911`
 - **THEN** the gate exits 2 with `refusing to raise the ratchet`
+
+#### Scenario: a foreign --web uses its own baseline
+- **WHEN** `--web <other>/web --update-baseline` runs without `--baseline`
+- **THEN** the baseline is written to `<other>/scripts/i18n-baseline.json`, not
+  the script's default baseline
 
 #### Scenario: a hand-edited bound fails closed
 - **WHEN** `maxViolations` in the baseline disagrees with `entries.length`

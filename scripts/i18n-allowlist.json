@@ -1,10 +1,15 @@
 {
-  "$comment": "i18n-lint allowlist (issue #671 / change keel-i18n-lint). Every entry MUST carry a reason; each match is counted and printed as an exemption.",
+  "$comment": "i18n-lint allowlist (issue #671 / change keel-i18n-lint). Every entry MUST carry a reason; each match is counted and printed as an exemption. Only hardcoded-zh and hardcoded-en findings (and the catalog-identical warning) are exemptable: catalog parity, unknown keys and marker errors are never masked.",
   "entries": [
     {
       "file": "web/src/open-intelligent/catalog/**",
-      "rule": "*",
-      "reason": "Built-in Open Intelligent component catalogue demo route: upstream demo copy and sample data are intentionally English/Chinese verbatim by section, not localized product chrome (recorded residual in change keel-i18n-lint design.md §D2)"
+      "rule": "hardcoded-zh",
+      "reason": "Built-in Open Intelligent component catalogue demo route: upstream demo copy and sample data are intentionally Chinese verbatim by section, not localized product chrome (recorded residual in change keel-i18n-lint design.md §D2)"
+    },
+    {
+      "file": "web/src/open-intelligent/catalog/**",
+      "rule": "hardcoded-en",
+      "reason": "Built-in Open Intelligent component catalogue demo route: upstream demo copy and sample data are intentionally English verbatim by section, not localized product chrome (recorded residual in change keel-i18n-lint design.md §D2); the parenthesized 'Select all (3 of 5)' label stays unallowlisted so the contraction/parenthesis detection is visible as a candidate fix"
     },
     {
       "file": "web/src/data/board.ts",

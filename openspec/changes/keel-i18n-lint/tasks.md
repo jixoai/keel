@@ -32,13 +32,19 @@
 - [x] 2.3 `scripts/i18n-baseline.json`: generated from the current tree
       (`--update-baseline`): 2911 entries (2895 `hardcoded-zh`, 16
       `hardcoded-en`), `maxViolations: 2911`, 262 scanned files.
-- [x] 2.4 `scripts/i18n-lint.test.mjs`: 29 non-vacuous CLI tests on temp
+- [x] 2.4 `scripts/i18n-lint.test.mjs`: 34 non-vacuous CLI tests on temp
       fixture trees — every rule fails its bad fixture and passes its clean
       twin; catalog key removal fails both directions; ratchet new-finding
       negative; `--max-violations` cannot be raised (exit 2); hand-edited
       `maxViolations` mismatch exits 2; parity findings never baselined;
       inline ignore without reason fails; allowlist without reason fails;
-      product-surface exclusions; JSON determinism.
+      product-surface exclusions; JSON determinism; PR #674 review regressions:
+      inline marker in a later-sorted file does not duplicate earlier findings
+      (total = unmarked − 1, no `-2`), inline/allowlist cannot mask parity or
+      unknown-key findings, wildcard rule rejected as `allowlist-entry-invalid`,
+      contractions/parenthesized copy (`Don't click here`, `Sign in (SSO)`) fail,
+      `--web <dir> --update-baseline` writes `<dir>/../scripts/i18n-baseline.json`
+      and leaves this repo's baseline untouched.
 
 ## 3. CI wiring
 
@@ -57,7 +63,19 @@
 - [x] 5.1 `node scripts/i18n-lint.mjs --self-test` → PASS.
 - [x] 5.2 `node scripts/i18n-lint.test.mjs` → 29 passed, 0 failed.
 - [x] 5.3 `node scripts/i18n-lint.mjs --web web` → exit 0, 2911 baseline, 0
-      fresh, 528 allowlist, 47 dynamic skipped, 15 warnings.
+      fresh, 528 allowlist (521 catalogue split into 69 zh + 452 en, 7 brand),
+      47 dynamic skipped, 15 warnings.
+- [x] 5.3a PR #674 review fixes (same branch, new commit): P1 marker-path
+      duplicate findings removed; P2 exemptions scoped to `hardcoded-zh`/
+      `hardcoded-en` (catalogue allowlist split into two explicit rules; `*`
+      rejected), `naturalEnglish` handles contractions/parenthesized copy; P3
+      `--web`-relative default baseline/allowlist; docs numbers recomputed
+      (`settings.tsx` 516 = 511 zh + 5 en, `books/run.tsx` 179, `bots.ts` 170,
+      `settings-checkpoints.tsx` 107, `settings-skills.tsx` 103,
+      `surfaces/speech/index.tsx` 92, `settings-storage.tsx` 79; pre-allowlist
+      3439 = 2964 zh + 475 en; structural 5 = console logs only; 47 dynamic
+      includes `tCount` at `ui/locale.ts:106`). Baseline byte-identical on
+      `--update-baseline` rerun (`sha256 f9ddccdb…`).
 - [x] 5.4 Adversarial probes on the real tree: `web/src/screens/__i18n_probe__.tsx`
       with `<Text>这是一个硬编码的中文字符串</Text>` and
       `<Button label="Hardcoded English sentence." />` → exit 1 with both

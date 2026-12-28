@@ -388,22 +388,30 @@ node scripts/i18n-lint.mjs --web web --json # 机器可读输出（计数、fres
 
 **豁免**（每条都计数并在输出里打印）：
 
+- **只有 `hardcoded-zh` / `hardcoded-en`（以及不失败的 `catalog-identical` warning）可豁免**：
+  catalog 一致（缺 key / 重复 / 空值 / 占位符）、`unknown-key`、`key-field-unknown` 与 marker
+  错误**永不可豁免、永不入 baseline**，行内 marker 和 allowlist 都遮不住。
 - 行内：违规行或上一行写 `// i18n-lint-ignore <原因>`；无原因的 marker 本身是违规
   （`exemption-without-reason`）。
 - `scripts/i18n-allowlist.json`：`{ file, rule, match?, key?, reason }`；`file` 可为文件路径或
   目录 glob（`web/src/…/**`），`match` 是对命中文案的正则。缺 `reason` 的条目不生效且报
-  `allowlist-entry-without-reason`；未知 `rule` 报 `allowlist-entry-invalid`。当前 allowlist：
-  `open-intelligent/catalog/**`（组件目录演示路由，上游演示文案，见 change
-  `keel-i18n-lint` design.md §D2）、产品名/品牌名（Slack/Linear/Chat SDK/Keel/Open
-  Intelligent/Stat）。
+  `allowlist-entry-without-reason`；未知 `rule` 或 `rule` 不在可豁免集合内报
+  `allowlist-entry-invalid`。当前 allowlist：`open-intelligent/catalog/**` 拆成两条显式规则
+  `hardcoded-zh`（69）与 `hardcoded-en`（452）（组件目录演示路由，上游演示文案，见 change
+  `keel-i18n-lint` design.md §D2，不用通配符，因此该目录里的 unknown-key 等仍会失败）、
+  产品名/品牌名（Slack/Linear/Chat SDK/Keel/Open Intelligent/Stat；7 条），合计 528 条匹配。
 
 **存量 ratchet**：`scripts/i18n-baseline.json` 只记录 `hardcoded-zh` / `hardcoded-en` 的存量
-（当前 2911 条：2895 中文 + 16 英文）。条目是 `[fingerprint, detail]`，fingerprint 不含行号
+（当前 2911 条：2895 中文 + 16 英文；pre-allowlist 原始扫描 3439 = 2964 中文 + 475 英文）。条目是 `[fingerprint, detail]`，fingerprint 不含行号
 （`rule|file|sha1(归一化文案)[0..12]`，同文件同文案按出现顺序加 `-2`、`-3` 后缀）。存量通过、
 任何新 fingerprint 失败；修掉存量后跑 `node scripts/i18n-lint.mjs --web web --update-baseline`
 收紧并打印 `+/-`。`maxViolations` 必须等于 `entries.length`；`--max-violations N` 只能
 收紧（更小）不能放宽，高于 `maxViolations` 直接 exit 2；手改 `maxViolations` 与条目数不符也
-exit 2。catalog 不一致与未知 key **永不入 baseline**，永远失败。
+exit 2。catalog 不一致、未知 key 与 marker 错误 **永不入 baseline、永不可豁免**，永远失败。
+
+`--web <dir>` 而不带 `--baseline` / `--allowlist` 时，两者默认取该被扫目录旁的
+`<dir>/../scripts/i18n-baseline.json` 与 `i18n-allowlist.json`（默认 `--web web` 即本仓
+`scripts/`）：扫另一个 checkout 不会读/改写本仓的 baseline。
 
 扫描面：`web/src/**` 与 `web/App.tsx`，排除测试/harness/fixture/evidence/preview 宿主、
 `web/src/ui/kit/test/**`、`*-test-helpers.ts` 与 vendored `web/src/open-intelligent/ui/**`；

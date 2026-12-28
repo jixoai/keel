@@ -4,7 +4,7 @@
 // not by calling internals. Temporary fixture trees are built under os.tmpdir
 // with the `web/` layout the gate expects; the real repo tree is only read.
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
@@ -698,6 +698,196 @@ test("--json output parses and carries counts/fresh/exemptions", () => {
   assert.ok(parsed.warnings > 0);
   // Deterministic across runs (no timestamps or line noise).
   assert.equal(a.stdout, b.stdout);
+});
+
+// ---------------------------------------------------------------------------
+// 10. Regression: inline marker after earlier findings must not duplicate them (P1).
+
+test("inline marker in a later-sorted file does not duplicate earlier findings", () => {
+  const fixture = makeFixture({
+    files: {
+      "web/src/screens/a-first.tsx": `export const A = () => (
+  <View>
+    <Text>Save changes now.</Text>
+    <Text>Delete this item.</Text>
+    <Text>保存更改</Text>
+  </View>
+);
+`,
+      "web/src/screens/z-marker.tsx": `export const Z = () => (
+  <View>
+    {/* i18n-lint-ignore brand word stays verbatim */}
+    <Text>Acme</Text>
+  </View>
+);
+`,
+    },
+    baseline: { maxViolations: 0, entries: [] },
+    allowlist: [],
+  });
+  try {
+    // Unmarked count: 2 en + 1 zh in a-first, 1 en "Acme" in z-marker = 4.
+    const control = makeFixture({
+      files: {
+        "web/src/screens/a-first.tsx": `export const A = () => (
+  <View>
+    <Text>Save changes now.</Text>
+    <Text>Delete this item.</Text>
+    <Text>保存更改</Text>
+  </View>
+);
+`,
+        "web/src/screens/z-marker.tsx": `export const Z = () => (
+  <View>
+    <Text>Acme</Text>
+  </View>
+);
+`,
+      },
+      baseline: { maxViolations: 0, entries: [] },
+      allowlist: [],
+    });
+    try {
+      const base = JSON.parse(run(["--web", control.web, "--json", ...control.args]).stdout);
+      const json = JSON.parse(run(["--web", fixture.web, "--json", ...fixture.args]).stdout);
+      // The marker exempts 1 finding (Acme) and duplicates nothing: total drops by exactly 1.
+      assert.equal(json.exemptions.inline, 1);
+      assert.equal(json.total, base.total - 1, `expected ${base.total - 1} (no duplicates), got ${json.total}`);
+      assert.equal(json.fresh, base.total - 1);
+      const details = json.freshFindings.map((f) => `${f.rule}|${f.detail}`);
+      const counts = new Map();
+      for (const detail of details) counts.set(detail, (counts.get(detail) ?? 0) + 1);
+      for (const [detail, count] of counts) {
+        assert.equal(count, 1, `finding duplicated: ${detail} × ${count}`);
+      }
+      assert.ok(!details.some((d) => d.includes("Save changes now") && d.endsWith("-2")), "ordinal -2 leaked");
+      // Catalog parity findings are not duplicated either.
+      const parity = JSON.parse(run(["--web", fixture.web, "--json", ...fixture.args], root).stdout);
+      assert.equal(parity.structural, 0);
+    } finally {
+      cleanup(control);
+    }
+  } finally {
+    cleanup(fixture);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// 11. Regression: non-baselineable findings are never masked (P2).
+
+test("inline marker cannot exempt a catalog parity or unknown-key finding", () => {
+  const fixture = makeFixture({
+    en: { ...EN, "only.en": "Only here" },
+    zh: ZH,
+    files: {
+      "web/src/screens/a.tsx": `import { t } from "nsh/i18n";
+// i18n-lint-ignore trying to hide the unknown key
+export const A = () => t("common.missing");
+// i18n-lint-ignore trying to hide the parity finding on this line
+export const B = "Save";
+`,
+    },
+    baseline: { maxViolations: 0, entries: [] },
+    allowlist: [],
+  });
+  try {
+    const result = run(["--web", fixture.web, ...fixture.args]);
+    assert.equal(result.status, 1, result.stdout + result.stderr);
+    assert.match(result.stdout, /catalog-missing-in-zh/);
+    assert.match(result.stdout, /\[unknown-key\].*common\.missing/);
+  } finally {
+    cleanup(fixture);
+  }
+});
+
+test("allowlist cannot exempt catalog parity or unknown-key findings", () => {
+  const fixture = makeFixture({
+    en: { ...EN, "only.en": "Only here" },
+    zh: ZH,
+    files: {
+      "web/src/open-intelligent/catalog/nope.ts": `import { t } from "nsh/i18n";
+export const N = () => t("nope.nope");
+`,
+    },
+    baseline: { maxViolations: 0, entries: [] },
+    allowlist: [
+      { file: "web/src/open-intelligent/catalog/**", rule: "*", reason: "wildcard must not mask structural rules" },
+      { file: "web/locales/en.json", rule: "catalog-missing-in-zh", reason: "parity must stay red" },
+    ],
+  });
+  try {
+    const result = run(["--web", fixture.web, ...fixture.args]);
+    // The wildcard entry is invalid now (only hardcoded-zh/hardcoded-en/catalog-identical are exemptable).
+    assert.equal(result.status, 1, result.stdout + result.stderr);
+    assert.match(result.stdout, /catalog-missing-in-zh/);
+    assert.match(result.stdout, /\[unknown-key\].*nope\.nope/);
+    assert.match(result.stdout, /allowlist-entry-invalid/);
+  } finally {
+    cleanup(fixture);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// 12. naturalEnglish: contractions and parenthesized copy (P2).
+
+test("contraction and parenthesized English copy fails (JSX text and text prop)", () => {
+  const fixture = makeFixture({
+    files: {
+      "web/src/screens/a.tsx": `export function A() {
+  return (
+    <View>
+      <Text>Don't click here</Text>
+      <Text>Can't save</Text>
+      <Text>Save changes (optional)</Text>
+      <Button label="Sign in (SSO)" />
+      <Button label="Don't ask again" />
+    </View>
+  );
+}
+`,
+    },
+    baseline: { maxViolations: 0, entries: [] },
+    allowlist: [],
+  });
+  try {
+    const result = run(["--web", fixture.web, ...fixture.args]);
+    assert.equal(result.status, 1, result.stdout + result.stderr);
+    for (const text of ["Don't click here", "Can't save", "Save changes (optional)", "Sign in (SSO)", "Don't ask again"]) {
+      assert.ok(result.stdout.includes(text), `missing hardcoded-en finding for ${JSON.stringify(text)}\n${result.stdout}`);
+    }
+  } finally {
+    cleanup(fixture);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// 13. P3: --update-baseline without --baseline uses the baseline next to the
+// scanned web dir, never the script's own default.
+
+test("--update-baseline with --web writes the baseline beside that web dir", () => {
+  const fixture = makeFixture({
+    files: { "web/src/screens/a.tsx": 'export const A = () => <Text>Save changes now.</Text>;\n' },
+    baseline: { maxViolations: 0, entries: [] },
+    allowlist: [],
+  });
+  try {
+    const derived = join(fixture.dir, "scripts", "i18n-baseline.json");
+    assert.equal(existsSync(derived), false);
+    // Only --web (no --baseline): the update must land at <dir>/scripts/i18n-baseline.json.
+    const result = run(["--web", fixture.web, "--update-baseline", "--allowlist", fixture.allowlistPath]);
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+    assert.ok(existsSync(derived), "baseline was not written beside the scanned web dir");
+    const written = JSON.parse(readFileSync(derived, "utf8"));
+    assert.equal(written.entries.length, 1);
+    // The repo's own baseline (the script default) must stay untouched.
+    const repoBaseline = JSON.parse(readFileSync(join(root, "scripts", "i18n-baseline.json"), "utf8"));
+    assert.equal(repoBaseline.entries.length, 2911);
+    // Running the gate with --web alone now reads that derived baseline and passes.
+    const clean = run(["--web", fixture.web, "--allowlist", fixture.allowlistPath]);
+    assert.equal(clean.status, 0, clean.stdout + clean.stderr);
+  } finally {
+    cleanup(fixture);
+  }
 });
 
 let failed = 0;
