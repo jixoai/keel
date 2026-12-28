@@ -61,6 +61,11 @@ type PermissionPolicyRecord struct {
 	UpdatedReason string
 	CreatedAt     time.Time
 	UpdatedAt     time.Time
+	// ConsentDecisionID and ApprovedBy are not stored columns: they carry the
+	// operator approval attribution of an approved loosening write into the
+	// permission_policy.write audit row (change keel-bash-host-exec, #621; S3).
+	ConsentDecisionID uuid.UUID
+	ApprovedBy        string
 }
 
 // PermissionPolicyFilter narrows ListPermissionPolicies. A zero field is "any".
@@ -284,6 +289,12 @@ func (s *Store) insertPermissionPolicyAudit(ctx context.Context, db projectDB, r
 	if actor != uuid.Nil {
 		detail["actor_account_id"] = actor.String()
 	}
+	if record.ConsentDecisionID != uuid.Nil {
+		detail["consent_decision_id"] = record.ConsentDecisionID.String()
+	}
+	if approvedBy := strings.TrimSpace(record.ApprovedBy); approvedBy != "" {
+		detail["approved_by"] = approvedBy
+	}
 	raw, err := json.Marshal(detail)
 	if err != nil {
 		return fmt.Errorf("encode permission policy audit: %w", err)
@@ -402,6 +413,8 @@ func (s *Store) UpsertPermissionPolicy(ctx context.Context, record PermissionPol
 			if err != nil {
 				return err
 			}
+			updated.ConsentDecisionID = record.ConsentDecisionID
+			updated.ApprovedBy = record.ApprovedBy
 			if err := s.insertPermissionPolicyAudit(ctx, db, updated, actor, "update", existing.Revision, record.UpdatedReason); err != nil {
 				return err
 			}
@@ -428,6 +441,8 @@ func (s *Store) UpsertPermissionPolicy(ctx context.Context, record PermissionPol
 		if err != nil {
 			return err
 		}
+		inserted.ConsentDecisionID = record.ConsentDecisionID
+		inserted.ApprovedBy = record.ApprovedBy
 		if err := s.insertPermissionPolicyAudit(ctx, db, inserted, actor, "create", 0, record.UpdatedReason); err != nil {
 			return err
 		}
@@ -506,10 +521,19 @@ func (s *Store) UpdatePermissionPolicy(ctx context.Context, tenantID, policyID u
 // (before/after revision, actor, reason). A missing or foreign-tenant id is
 // ErrPermissionPolicyNotFound.
 func (s *Store) DeletePermissionPolicy(ctx context.Context, tenantID, policyID uuid.UUID, actor uuid.UUID, reason string) error {
+	return s.DeletePermissionPolicyApproved(ctx, tenantID, policyID, actor, reason, uuid.Nil, "")
+}
+
+// DeletePermissionPolicyApproved is DeletePermissionPolicy with the operator
+// consent attribution of an approved loosening delete (change
+// keel-bash-host-exec, #621; S3). consentDecisionID and approvedBy are recorded
+// in the permission_policy.write audit row; zero values keep the plain delete.
+func (s *Store) DeletePermissionPolicyApproved(ctx context.Context, tenantID, policyID uuid.UUID, actor uuid.UUID, reason string, consentDecisionID uuid.UUID, approvedBy string) error {
 	if tenantID == uuid.Nil || policyID == uuid.Nil {
 		return invalidIdentity("delete permission policy", "tenant and policy ids are required")
 	}
 	reason = strings.TrimSpace(reason)
+	approvedBy = strings.TrimSpace(approvedBy)
 	return s.projectWrite(ctx, tenantID, func(db projectDB) error {
 		existing, err := s.lookupPermissionPolicyByID(ctx, db, tenantID, policyID)
 		if err != nil {
@@ -531,6 +555,8 @@ func (s *Store) DeletePermissionPolicy(ctx context.Context, tenantID, policyID u
 		removed := existing
 		removed.Revision = 0
 		removed.UpdatedReason = reason
+		removed.ConsentDecisionID = consentDecisionID
+		removed.ApprovedBy = approvedBy
 		return s.insertPermissionPolicyAudit(ctx, db, removed, actor, "delete", existing.Revision, reason)
 	})
 }

@@ -538,3 +538,106 @@ func EffectiveChainForSubject(subject PolicySubject, ancestors PolicyChain) Poli
 	}
 	return chain
 }
+
+// DescribeEscalation lists command names where a requested child policy
+// candidate would be strictly less restrictive than the caller's effective
+// policy chain (change keel-bash-host-exec, #621; S3 task 3.3). The comparison
+// is per executable name over the caller's chain (caller's session/bot/account/
+// tenant policies) versus the candidate policy document alone: a child policy
+// MUST be narrower-or-equal, so a caller whose effective policy denies node
+// cannot request a child policy allowing node. It returns deterministic sorted
+// reasons; empty means the candidate is narrower-or-equal.
+func DescribeEscalation(ctx context.Context, source PolicySource, callerChain PolicyChain, kind string,
+	candidate PermissionPolicy, resolvableNames []string) ([]string, error) {
+	if source == nil {
+		return nil, errors.New("access: policy source is nil")
+	}
+	if !ValidPolicyKind(kind) {
+		return nil, fmt.Errorf("access: unknown policy kind %q", kind)
+	}
+	caller, err := LoadEffectivePolicies(ctx, source, callerChain, kind)
+	if err != nil {
+		return nil, err
+	}
+	candidateChain := EffectivePolicyChain{Chain: callerChain, Kind: kind, Policies: []PermissionPolicy{candidate}}
+	names := make(map[string]bool, len(resolvableNames))
+	for _, raw := range resolvableNames {
+		if name := strings.TrimSpace(raw); name != "" {
+			names[name] = true
+		}
+	}
+	addRules := func(policies []PermissionPolicy) {
+		for _, policy := range policies {
+			for _, rule := range policy.Rules {
+				if rule.Name != "" {
+					names[rule.Name] = true
+				}
+				if rule.Alias != "" {
+					names[rule.Alias] = true
+				}
+				for _, sample := range execpolicy.SampleMatches(rule.Pattern) {
+					names[sample] = true
+				}
+			}
+		}
+	}
+	addRules(caller.Policies)
+	addRules([]PermissionPolicy{candidate})
+	collectPatterns := func(policies []PermissionPolicy) []string {
+		seen := map[string]bool{}
+		out := make([]string, 0, len(policies))
+		for _, policy := range policies {
+			for _, rule := range policy.Rules {
+				if rule.Pattern == "" || seen[rule.Pattern] {
+					continue
+				}
+				seen[rule.Pattern] = true
+				out = append(out, rule.Pattern)
+			}
+		}
+		return out
+	}
+	callerPatterns := collectPatterns(caller.Policies)
+	candidatePatterns := collectPatterns([]PermissionPolicy{candidate})
+	added := 0
+	addWitness := func(pattern, other string) {
+		if len(names) > 1024 {
+			return
+		}
+		for _, witness := range execpolicy.PatternDifference(pattern, other) {
+			if _, exists := names[witness]; exists || added > 1024 {
+				continue
+			}
+			names[witness] = true
+			added++
+		}
+	}
+	for _, callerPattern := range callerPatterns {
+		for _, candidatePattern := range candidatePatterns {
+			if callerPattern == candidatePattern {
+				continue
+			}
+			addWitness(candidatePattern, callerPattern)
+			addWitness(callerPattern, candidatePattern)
+		}
+	}
+	var reasons []string
+	for name := range names {
+		callerMode := caller.Evaluate(name).Mode
+		candidateMode := candidateChain.Evaluate(name).Mode
+		if execpolicy.Strictness(candidateMode) < execpolicy.Strictness(callerMode) {
+			reasons = append(reasons, fmt.Sprintf("command %s would move from %s to %s (wider than the caller's policy)",
+				name, modeLabel(callerMode), modeLabel(candidateMode)))
+		}
+	}
+	callerDefault := chainDefaultMode(caller.Policies)
+	if execpolicy.Strictness(candidate.Default) < execpolicy.Strictness(callerDefault) {
+		reasons = append(reasons, fmt.Sprintf("policy default %s is wider than the caller's effective default %s",
+			modeLabel(candidate.Default), modeLabel(callerDefault)))
+	}
+	if len(reasons) == 0 {
+		return nil, nil
+	}
+	sort.Strings(reasons)
+	return reasons, nil
+}

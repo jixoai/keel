@@ -502,6 +502,8 @@ var identityEndpointCatalog = []access.Endpoint{
 	{Kind: access.EndpointHTTP, Name: "GET /v1/permission-policies/{id}", RequiredKey: access.KeyShellExecPolicy},
 	{Kind: access.EndpointHTTP, Name: "PUT /v1/permission-policies", RequiredKey: access.KeyShellExecPolicy},
 	{Kind: access.EndpointHTTP, Name: "DELETE /v1/permission-policies/{id}", RequiredKey: access.KeyShellExecPolicy},
+	{Kind: access.EndpointHTTP, Name: "GET /v1/policy-approvals/{decisionId}", RequiredKey: access.KeyShellExecPolicy},
+	{Kind: access.EndpointHTTP, Name: "POST /v1/policy-approvals/{decisionId}", RequiredKey: access.KeyShellExecPolicy},
 }
 
 // IdentityEndpoints returns a copy of the declarative key map: the coverage

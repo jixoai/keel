@@ -725,6 +725,9 @@ func (s *Server) routes() {
 	// Executable permission policies (change keel-bash-host-exec, #621; Slice
 	// S1): the read/write policy document surface behind shell.exec.policy.
 	s.permissionPolicyRoutes()
+	// Policy loosening approvals (S3): durable operator consent questions live
+	// in the tenant-derived approval session, outside any chat session route.
+	s.policyApprovalRoutes()
 	// Audit read surface (A4.4c): the 记录 page's GET /v1/audit/events.
 	s.auditRoutes()
 }

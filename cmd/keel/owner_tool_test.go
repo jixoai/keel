@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -16,10 +17,14 @@ import (
 	"github.com/jixoai/keel/internal/access"
 	"github.com/jixoai/keel/internal/accesswire"
 	"github.com/jixoai/keel/internal/agentcore"
+	"github.com/jixoai/keel/internal/auth"
 	"github.com/jixoai/keel/internal/botteam"
 	"github.com/jixoai/keel/internal/demo"
 	"github.com/jixoai/keel/internal/deskcu"
+	"github.com/jixoai/keel/internal/execpolicy"
+	"github.com/jixoai/keel/internal/harnessext"
 	"github.com/jixoai/keel/internal/modelcfg"
+	"github.com/jixoai/keel/internal/policyconsent"
 	"github.com/jixoai/keel/internal/store"
 	"github.com/jixoai/keel/internal/toolsurface"
 )
@@ -1749,4 +1754,226 @@ func TestOwnerToolCaptainPolicyOnRosterUpdate(t *testing.T) {
 	if len(roster) != 1 || roster[0].BotID != captainID {
 		t.Fatalf("refused roster update changed the roster: %+v", roster)
 	}
+}
+
+// TestOwnerToolHostExecPolicyCreateAndUpdate covers the optional hostExec
+// policy object on create_bot/update_bot (change keel-bash-host-exec, #621; S3
+// task 3.3): omitted = no bot-scope row; a requested blacklist/whitelist is
+// validated and audited; a policy wider than the caller's own effective policy
+// is refused; update tightens directly and loosens only with operator consent.
+func TestOwnerToolHostExecPolicyCreateAndUpdate(t *testing.T) {
+	backend, ctx, tenant, _ := ownerToolTestBackendSQLite(t)
+	root := t.TempDir()
+	for _, name := range []string{"node", "git", "vite"} {
+		if err := os.WriteFile(filepath.Join(root, name), []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	broker := harnessext.NewDecisionBroker(harnessext.DecisionBrokerOptions{Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
+	t.Cleanup(broker.Close)
+	backend.setHostExecPolicy([]string{root}, nil, broker)
+
+	// 1. Omitted hostExec writes no bot-scope row: the new Bot inherits the
+	// tenant default (all-open).
+	plainID := createBotForTest(t, backend, ctx, `{"name":"Plain","tools":["read"],"permissions":["file.read"]}`)
+	if _, found, err := backend.store.GetPermissionPolicy(ctx, tenant, store.PermissionPolicyKindShellHostExec, "bot", plainID); err != nil || found {
+		t.Fatalf("omitted hostExec wrote a row: found=%v err=%v", found, err)
+	}
+
+	// 2. Create with a blacklist writes the bot-scope row, audited, returned.
+	result, err := backend.Invoke(ctx, toolsurface.ActionCreateBot, json.RawMessage(
+		`{"name":"Blocked","tools":["read"],"permissions":["file.read"],"hostExec":{"default":"allow","rules":[{"mode":"deny","name":"vite"}]}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.IsError != nil && *result.IsError {
+		t.Fatalf("create_bot with hostExec refused: %+v", result.StructuredContent)
+	}
+	document, _ := result.StructuredContent.(map[string]any)
+	view, _ := document["bot"].(map[string]any)
+	botID, _ := view["botId"].(string)
+	hostState, _ := view["hostExec"].(map[string]any)
+	if botID == "" || hostState == nil || hostState["default"] != "allow" || hostState["revision"] != int64(1) {
+		t.Fatalf("created bot hostExec = %v", view)
+	}
+	record, found, err := backend.store.GetPermissionPolicy(ctx, tenant, store.PermissionPolicyKindShellHostExec, "bot", botID)
+	if err != nil || !found || record.Revision != 1 || record.Policy.Default != execpolicy.ModeAllow ||
+		len(record.Policy.Rules) != 1 || record.Policy.Rules[0].Mode != execpolicy.ModeDeny || record.Policy.Rules[0].Name != "vite" {
+		t.Fatalf("stored bot policy = %+v found=%v err=%v", record, found, err)
+	}
+	// Audit row names the actor, bot id and revision.
+	events, err := backend.store.ListAuthEvents(context.Background(), tenant, store.AuthEventFilter{Kind: store.AuthEventPermissionPolicyWrite}, 0)
+	if err != nil || len(events) == 0 {
+		t.Fatalf("audit events = %d err=%v", len(events), err)
+	}
+	audited := false
+	for _, event := range events {
+		if event.Detail["subject_kind"] == "bot" && event.Detail["subject_id"] == botID &&
+			(event.Detail["after_revision"] == int64(1) || event.Detail["after_revision"] == float64(1)) && event.Detail["actor_account_id"] != nil {
+			audited = true
+		}
+	}
+	if !audited {
+		t.Fatalf("hostExec create audit missing: %+v", events)
+	}
+
+	// 3. Create with a whitelist (default deny + allow node with alias).
+	whitelistResult, err := backend.Invoke(ctx, toolsurface.ActionCreateBot, json.RawMessage(
+		`{"name":"Whitelisted","tools":["read"],"permissions":["file.read"],"hostExec":{"default":"deny","rules":[{"mode":"allow","name":"node","alias":"n"}]}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if whitelistResult.IsError != nil && *whitelistResult.IsError {
+		t.Fatalf("whitelist create refused: %+v", whitelistResult.StructuredContent)
+	}
+	wlDoc, _ := whitelistResult.StructuredContent.(map[string]any)
+	wlBot, _ := wlDoc["bot"].(map[string]any)
+	wlID, _ := wlBot["botId"].(string)
+	if record, found, err := backend.store.GetPermissionPolicy(ctx, tenant, store.PermissionPolicyKindShellHostExec, "bot", wlID); err != nil || !found || record.Policy.Default != execpolicy.ModeDeny || len(record.Policy.Rules) != 1 || record.Policy.Rules[0].Alias != "n" {
+		t.Fatalf("whitelist stored = %+v found=%v err=%v", record, found, err)
+	}
+
+	// 5. Update tightening applies directly (caller can narrow below its own
+	// denied-node chain: a deny rule is never wider than the caller).
+	tightened, err := backend.Invoke(ctx, toolsurface.ActionUpdateBot, json.RawMessage(
+		`{"botId":"`+botID+`","hostExec":{"default":"allow","rules":[{"mode":"deny","name":"vite"},{"mode":"deny","name":"node"}]}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tightened.IsError != nil && *tightened.IsError {
+		t.Fatalf("tightening update refused: %+v", tightened.StructuredContent)
+	}
+	if record, found, err := backend.store.GetPermissionPolicy(ctx, tenant, store.PermissionPolicyKindShellHostExec, "bot", botID); err != nil || !found || record.Revision != 2 || len(record.Policy.Rules) != 2 {
+		t.Fatalf("tightened row = %+v found=%v err=%v", record, found, err)
+	}
+
+	// 6. Update loosening: removing the denies widens the bot chain and is
+	// refused without a consent handle (typed policy_not_approved).
+	loosened, err := backend.Invoke(ctx, toolsurface.ActionUpdateBot, json.RawMessage(
+		`{"botId":"`+botID+`","hostExec":{"default":"allow","rules":[]}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if loosened.IsError == nil || !*loosened.IsError {
+		t.Fatalf("loosening update accepted without consent: %+v", loosened.StructuredContent)
+	}
+	loosenProblem := loosened.StructuredContent.(map[string]any)["error"].(map[string]any)
+	if loosenProblem["code"] != "policy_not_approved" || loosenProblem["consentRequired"] != true {
+		t.Fatalf("loosening refusal = %+v", loosenProblem)
+	}
+	// A self-minted consent handle is refused too.
+	minted, err := backend.Invoke(ctx, toolsurface.ActionUpdateBot, json.RawMessage(
+		`{"botId":"`+botID+`","hostExec":{"default":"allow","rules":[],"consent":"`+uuid.NewString()+`"}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if minted.IsError == nil || !*minted.IsError {
+		t.Fatalf("self-minted consent accepted: %+v", minted.StructuredContent)
+	}
+
+	// 7. A human operator answers a real approval decision bound to this exact
+	// update; the replay with the same requestId + consent applies it.
+	record, _, _ = backend.store.GetPermissionPolicy(ctx, tenant, store.PermissionPolicyKindShellHostExec, "bot", botID)
+	reasons, err := access.DescribeLoosening(ctx, &ownerPolicySource{store: backend.store},
+		access.PolicyChain{TenantID: tenant, BotID: botID}, store.PermissionPolicyKindShellHostExec,
+		access.PolicySubject{Kind: "bot", ID: botID}, &access.PermissionPolicy{
+			ID: record.ID, TenantID: tenant, Kind: store.PermissionPolicyKindShellHostExec,
+			Subject: access.PolicySubject{Kind: "bot", ID: botID}, Default: execpolicy.ModeAllow, Rules: nil,
+		}, []string{"node", "git", "vite"})
+	if err != nil || len(reasons) == 0 {
+		t.Fatalf("expected loosening reasons, got %v err=%v", reasons, err)
+	}
+	// The owner tool's consent request uses the calling session's principal
+	// chain; open and answer it via policyconsent with the same caller binding.
+	ownerBot, err := backend.store.GetBot(ctx, tenant, ownerBotID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ownerProfile, err := backend.store.GetProfile(ctx, tenant, ownerBot.ProfileID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ownerAccount, err := backend.store.GetAccount(ctx, tenant, ownerProfile.AccountID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = ownerAccount
+	candidate := access.PermissionPolicy{
+		ID: record.ID, TenantID: tenant, Kind: store.PermissionPolicyKindShellHostExec,
+		Subject: access.PolicySubject{Kind: "bot", ID: botID}, Default: execpolicy.ModeAllow,
+	}
+	// The caller binding is the owner Bot principal (AccountID + BotID).
+	scope, ok := agentcore.ToolRunScopeFromContext(ctx)
+	if !ok {
+		t.Fatal("owner tool test context has no run scope")
+	}
+	ownerPrincipal, err := backend.bridge.SessionPrincipal(ctx, tenant, uuid.MustParse(scope.SessionID))
+	if err != nil {
+		t.Fatal(err)
+	}
+	consentReq := policyconsent.Request{
+		TenantID: tenant, Action: policyconsent.ActionBotUpdate,
+		CallerAccountID: ownerPrincipal.AccountID, CallerBotID: ownerPrincipal.BotID,
+		Kind: store.PermissionPolicyKindShellHostExec, Subject: access.PolicySubject{Kind: "bot", ID: botID},
+		Candidate: &candidate, PolicyID: record.ID, BeforeRevision: record.Revision,
+		RequestID: "owner-req-1", Reasons: reasons,
+	}
+	decision, err := policyconsent.Open(ctx, broker, consentReq)
+	if err != nil {
+		t.Fatalf("open consent: %v", err)
+	}
+	if _, _, err := broker.Answer(ctx, harnessext.AnswerDecisionRequest{
+		TenantID: tenant, SessionID: policyconsent.Session(tenant),
+		DecisionID: uuid.MustParse(decision.DecisionID), OptionID: policyconsent.AllowOption,
+		Actor: ownerPrincipal.AccountID.String(), ActorKind: auth.PrincipalHuman,
+	}); err != nil {
+		t.Fatalf("answer consent: %v", err)
+	}
+	approved, err := backend.Invoke(ctx, toolsurface.ActionUpdateBot, json.RawMessage(
+		`{"botId":"`+botID+`","hostExec":{"default":"allow","rules":[],"requestId":"owner-req-1","consent":"`+decision.DecisionID+`"}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if approved.IsError != nil && *approved.IsError {
+		t.Fatalf("approved loosening refused: %+v", approved.StructuredContent)
+	}
+	if record, found, err := backend.store.GetPermissionPolicy(ctx, tenant, store.PermissionPolicyKindShellHostExec, "bot", botID); err != nil || !found || record.Revision != 3 || len(record.Policy.Rules) != 0 {
+		t.Fatalf("approved row = %+v found=%v err=%v", record, found, err)
+	}
+
+	// 8. Escalation refused: caller's tenant scope denies node, so a child
+	// policy allowing node is rejected; no live Bot remains.
+	if _, _, err := backend.store.UpsertPermissionPolicy(ctx, store.PermissionPolicyRecord{
+		TenantID: tenant, SubjectKind: "tenant", SubjectID: tenant.String(),
+		Kind:      store.PermissionPolicyKindShellHostExec,
+		Policy:    execpolicy.Policy{Default: execpolicy.ModeAllow, Rules: []execpolicy.Rule{{Mode: execpolicy.ModeDeny, Name: "node"}}},
+		CreatedBy: backendAdminID(t, backend, tenant), UpdatedBy: backendAdminID(t, backend, tenant),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	escalated, err := backend.Invoke(ctx, toolsurface.ActionCreateBot, json.RawMessage(
+		`{"name":"Escalated","botId":"bot-escalated","tools":["read"],"permissions":["file.read"],"hostExec":{"default":"allow","rules":[{"mode":"allow","name":"node"}]}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if escalated.IsError == nil || !*escalated.IsError {
+		t.Fatalf("escalating hostExec policy accepted: %+v", escalated.StructuredContent)
+	}
+	problem := escalated.StructuredContent.(map[string]any)["error"].(map[string]any)
+	if problem["code"] != toolsurface.CodePermissionDenied {
+		t.Fatalf("escalation code = %v, want permission_denied", problem["code"])
+	}
+	if escalatedBot, err := backend.store.GetBot(ctx, tenant, "bot-escalated"); err == nil && !escalatedBot.Archived {
+		t.Fatalf("refused escalated create left a live bot: %+v", escalatedBot)
+	}
+
+}
+
+func backendAdminID(t *testing.T, backend *ownerToolBackend, tenant uuid.UUID) uuid.UUID {
+	t.Helper()
+	accounts, err := backend.store.ListAccounts(context.Background(), tenant, 10)
+	if err != nil || len(accounts) == 0 {
+		t.Fatalf("list accounts: %v", err)
+	}
+	return accounts[0].ID
 }

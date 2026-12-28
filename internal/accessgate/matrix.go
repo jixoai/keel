@@ -488,6 +488,11 @@ var rules = []Rule{
 	route(http.MethodGet, "/v1/permission-policies/{id}", ModeKey, access.KeyShellExecPolicy),
 	route(http.MethodPut, "/v1/permission-policies", ModeKey, access.KeyShellExecPolicy),
 	route(http.MethodDelete, "/v1/permission-policies/{id}", ModeKey, access.KeyShellExecPolicy),
+	// Policy loosening approval questions (change keel-bash-host-exec, #621;
+	// S3): tenant-derived approval session, answered only by a human holding
+	// shell.exec.policy (the handler enforces the human rule).
+	route(http.MethodGet, "/v1/policy-approvals/{decisionId}", ModeKey, access.KeyShellExecPolicy),
+	route(http.MethodPost, "/v1/policy-approvals/{decisionId}", ModeKey, access.KeyShellExecPolicy),
 
 	// --- identity: bots -----------------------------------------------------
 	route(http.MethodGet, "/v1/bots", ModeHeldKey, access.KeyBotRead),

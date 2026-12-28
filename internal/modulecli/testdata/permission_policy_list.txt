@@ -1,0 +1,3 @@
+ID                                    SUBJECT                                      KIND             DEFAULT  RULES  REVISION
+0b6f6f3e-0b1f-4c2f-9d43-6a1b1e9a0001  tenant:0b6f6f3e-0b1f-4c2f-9d43-6a1b1e9a0000  shell.host_exec  allow    2      1
+0b6f6f3e-0b1f-4c2f-9d43-6a1b1e9a0002  bot:bot-1                                    shell.host_exec  deny     1      3

@@ -1869,6 +1869,11 @@ func runServe(parent context.Context, opts serveOptions) error {
 	// provenance: a guardian rule opens a pending decision on the declaring
 	// authority's parent session.
 	hostExecGuardian.Bind(product.decisions, product.approvals, log)
+	// The OwnerBot hostExec policy option (change keel-bash-host-exec, #621; S3
+	// task 3.3) uses the same deployment executable roots and decision broker:
+	// executable selectors are validated against the sandbox catalog roots and a
+	// loosening update needs an operator-answered approval.
+	ownerToolBackend.setHostExecPolicy(sandboxService.HostExecutableRoots(), sandboxService.ForbiddenRoots(), product.decisions)
 	closers = append(closers, func(ctx context.Context) { product.close(ctx) })
 	// External media jobs (jixoai/keel#487): a durable, tenant-scoped job
 	// journal whose worker runs the current generation's video_generate tool.

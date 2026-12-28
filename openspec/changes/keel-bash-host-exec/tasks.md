@@ -396,21 +396,32 @@
 
 ## 3. Slice S3 — policy configuration surface (HTTP/CLI/OwnerBot)
 
-- [ ] 3.1 HTTP handlers for `GET/PUT/DELETE /v1/permission-policies` over the
+- [x] 3.1 HTTP handlers for `GET/PUT/DELETE /v1/permission-policies` over the
       store/service: validation, subject scoping, revision increment, audit,
       consent handle on loosening (reuse the `sandbox.Approver`/consent
       pattern; self-minted token refused; refusal audited). Tests: CRUD,
       loosening refusal/approval, unknown key, invalid document, tenant
       isolation.
-      Evidence: `internal/harnessapi/*_test.go`.
-- [ ] 3.2 CLI: `keel permission policy list|show|set|delete` (operator host,
+      Evidence: `internal/harnessapi/permission_policies_test.go`,
+      `internal/harnessapi/permission_policy_consent_test.go`
+      (`TestPermissionPolicyLooseningConsentApprovalFlow`,
+      `TestPermissionPolicyLooseningDenialAndMachineAnswer`,
+      `TestPolicyDecisionNamespaceIsReservedOnGenericRoutes`).
+- [x] 3.2 CLI: `keel permission policy list|show|set|delete` (operator host,
       HTTP client, `--json`/human tables, exit contract) and the
       `internal/modulecli` table row(s) for the agent-side `keel` command when
       the dispatcher serves it; per-subcommand `shell.exec.policy` check.
       Tests: CLI golden output, forbidden without key, loosening exit 3 with
       consent required.
-      Evidence: `cmd/keel/*_test.go`, `internal/modulecli/*_test.go`.
-- [ ] 3.3 OwnerBot tool: `create_bot`/`update_bot` accept an optional
+      Evidence: `cmd/keel/permission_cli_test.go`
+      (`TestPermissionPolicyCLICRUDAndLooseningConsent`,
+      `TestPermissionPolicyCLIForbiddenWithoutKey`), `internal/modulecli/permission_policy_test.go`
+      (`TestPermissionPolicyListFlagsAndGolden`,
+      `TestPermissionPolicyShowAndDelete`,
+      `TestPermissionPolicySetLooseningExit3AndConsentReplay`,
+      `TestPermissionPolicyForbiddenAndUsage`,
+      `TestPermissionPolicyAuthorizeHookPerSubcommand`) + `testdata/permission_policy_list.{json,txt}`.
+- [x] 3.3 OwnerBot tool: `create_bot`/`update_bot` accept an optional
       `hostExec` policy object (`internal/toolsurface/owner.go` schema/description,
       `cmd/keel/owner_tool.go`). Real semantics: `create_bot` creates an
       independent Bot account (`owner_tool.go:342-375`), so an omitted policy
@@ -423,67 +434,46 @@
       returned. Tests: create omitted -> tenant default; create with
       blacklist/whitelist; escalation refused; update tightens directly /
       loosens only with consent.
-      Evidence: `cmd/keel/owner_tool_test.go`.
-- [ ] 3.4 Session-owned policy action/route: manual set of session scope
+      Evidence: `cmd/keel/owner_tool_test.go`
+      (`TestOwnerToolHostExecPolicyCreateAndUpdate`).
+- [x] 3.4 Session-owned policy action/route: manual set of session scope
       through the HTTP/CLI policy surface (subject `session`), inheritance live
       re-evaluation, and the parent-session guardian answer route binding for
       session-scope policies through the shared authorizer (§2.7). Tests:
       session override narrows; removing it re-inherits; child cannot loosen
       itself; a non-owner with `session.write` cannot answer.
-      Evidence: handler/tool tests.
-- [ ] 3.5 Web display catalog: `shell.exec.policy` entry in
+      Evidence: `internal/harnessapi/permission_policy_session_test.go`
+      (`TestPermissionPolicySessionSubjectNarrowsAndLooseningConsent`,
+      `TestPermissionPolicySessionSubjectChainResolvesAncestors`,
+      `TestPermissionPolicySessionChildCannotLoosenItself`,
+      `TestPermissionPolicySessionTenantIsolation`,
+      `TestPermissionPolicySessionSurfaceValidationAndForbiddenKey`),
+      `cmd/keel/hostexec_session_test.go`
+      (`TestHostExecSessionScopeGuardianAnswerRouteAuthority`,
+      `TestHostExecSessionOverrideViaHTTPPolicySurfaceLiveReinherit`),
+      `cmd/keel/permission_cli_test.go`
+      (`TestPermissionPolicyCLISessionSubjectSetDeleteAndReinherit`).
+- [x] 3.5 Web display catalog: `shell.exec.policy` entry in
       `web/src/data/permission-catalog.ts` (zh-CN label + risk + `TENANT_SCOPES`),
       parity test.
-      Evidence: catalog parity test.
-- [ ] 3.6 Gates: `gofmt -l .`, `go vet ./...`, `go test -race -p 1` touched
+      Evidence: catalog parity test `internal/access/permission_catalog_parity_test.go`
+      (`TestPermissionCatalogWebParity`).
+- [x] 3.6 Gates: `gofmt -l .`, `go vet ./...`, `go test -race -p 1` touched
       packages, `internal/architecture/...`, `openspec validate
       keel-bash-host-exec --strict`, `git diff --check`, `check-citations`.
-      Evidence: gate transcript in the S2 PR body (`## S2 evidence`): gofmt empty,
-      `go vet ./...` clean, `go test -race -p 1` touched packages all `ok`,
-      `go test ./internal/architecture/...` ok, `bunx @fission-ai/openspec@2.4.2 validate --strict keel-bash-host-exec` ->
-      `Change 'keel-bash-host-exec' is valid`, exit 0 (only INFO: sandbox archive
-      prerequisite; no warnings; not a `--changes --strict` claim), `git diff --check` clean,
-      `node site/scripts/check-citations.mjs` `CITATIONS OK (1508)` after
-      repointing the docs files shifted by `cmd/keel/serve.go`, `GOOS=windows go
-      vet` touched packages exit 0; release-note draft in the PR body (no
-      `docs/releases/v*.md` written in S2).
-      Review-fix evidence (A/B/C round): `TestRunnerWaitDelayIsCompletedNotLaunchFailure`,
-      `TestRunnerCleanupErrorIsTyped`, `TestRunnerRejectsWorkspaceArgEscapeBeforeStart`,
-      `TestMaterializeReconcileCreatesNestedParentsBeforeFiles`,
-      `TestMaterializeReconcileDirFileSwap`, `TestCommandVIsTruthfulForDeniedNames`,
-      `TestMatchedRuleExecutableIsLaunched`, `TestAllowToGuardianRaceFailsClosed`,
-      `TestDeniedDefaultIsAttributedToItsScope`, `TestCrossScopeAliasWorksUnderTenantWhitelist`,
-      `TestPolicyWideningTakesEffectAtNextSessionBuild`,
-      `TestHostExecWriteIsVisibleAndCapturedOverLayerfs`,
-      `TestRealNodeAndGitAcceptance`, `TestGuardianDeadlineControlRequiresGuardianAuthority`,
-      `TestCancelSessionHostJobsCallsManagerAndFailsClosed`,
-      `TestCancelSessionKillsBackgroundHostJobPromptly`,
-      `TestProductArchiveSessionCancelsBeforeArchive`,
-      `TestGuardianPermitCannotReplayAfterWrapperAllow`,
-      `TestResolutionCoversWhichSlashAndDeniedVirtual`,
-      `TestWindowsExtensionlessNameAnswersTypedUnsupported`,
-      `TestRecordTraceAuditsEachStructuralDenial`,
-      `TestCommandNonResolutionArgumentsAreNotTargets`,
-      `TestCommandNonResolutionArgsUnderWhitelistAndDenyAll`,
-      `TestResolutionRefusalIsScriptStatusAndAudited`,
-      `TestResolutionRefusalDoesNotBreakListing`,
-      `TestResolutionTruthIsFixedAtSessionBuild`,
-      `TestSequentialResolutionDoesNotLeakIntoTestBuiltin`,
-      `TestConcurrentResolutionDoesNotCrossTalk`,
-      `TestPlainCommandWrapperIsNotResolution`,
-      `TestResolutionAuditOnlyOnRefusal`,
-      `TestMultiTargetResolutionAuditsPerDeniedTarget`,
-      `TestHashAcceptedLimitation`,
-      `TestResolutionCustomEnvPATH`,
-      `TestResolutionAuditPerTargetToken`,
-      `TestHostExecResolutionRootAndNestedPATH`,
-      `TestResolutionStubSignatureIsAuthoritative`,
-      `TestResolutionRelativeSlashAuditTokens`,
-      `TestResolutionProbeSkipsNonRegularFiles`,
-      `TestVirtualCommandStubProbeSwapIsBounded`,
-      `TestValidateRefusals/executable-only_allow_rule_is_refused`,
-      `TestValidateRefusals/executable-only_guardian_rule_is_refused`,
-      `TestValidatePermissionPolicyRefusesExecutableOnly`.
+      Evidence: S3 gate transcript: `gofmt -l .` empty; `git diff --check` clean;
+      `go vet ./...` clean; `go test -race -p 1` touched packages
+      (`internal/harnessapi`, `internal/access`, `internal/accessgate`,
+      `internal/modulecli`, `internal/store`, `internal/toolsurface`,
+      `internal/harnessext`; `internal/policyconsent` no test files) all `ok`;
+      `go test ./internal/architecture/...` `ok`; `TMPDIR=/private/tmp go test
+      ./cmd/keel` `ok 44.718s`; `bunx @fission-ai/openspec@2.4.2 validate
+      --strict keel-bash-host-exec` -> `Change 'keel-bash-host-exec' is valid`,
+      exit 0 (only INFO: sandbox archive prerequisite; no warnings); `node
+      site/scripts/check-citations.mjs` -> `CITATIONS OK (1508)` after
+      repointing shifted docs in `site/docs/**` and updating
+      `site/citations.lock.json`; `GOOS=windows go vet` + `go test -c` touched
+      packages exit 0.
 
 ## 4. Slice S4 — settings UI, docs, evidence and review
 

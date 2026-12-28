@@ -25,8 +25,8 @@ open ──▶ (waiting) ──┬─▶ answered      (option and/or free text;
   `skipped: true` with empty `optionId`/`text`). Approval-class decisions
   (kind `approval`, `approval.*`, `sandbox.guardian`) and server-owned action
   gates refuse skip with `ErrDecisionSkipNotAllowed` (HTTP 400); they use the
-  deny option (`internal/harnessext/decisions.go:896`,
-  `internal/harnessext/decisions.go:917`).
+  deny option (`internal/harnessext/decisions.go:897`,
+  `internal/harnessext/decisions.go:918`).
 - A decision may carry `questions[]` (`questionId`, `prompt`, `options`,
   `allowFreeText`, `skipAllowed`). Each question of a multi-question decision
   locks independently; the decision stays `open` with `remaining` unanswered
@@ -34,11 +34,11 @@ open ──▶ (waiting) ──┬─▶ answered      (option and/or free text;
   answer settles it to `answered` (`DecisionQuestion`,
   `internal/harnessext/decisions.go:87`).
 - Timeouts are bounded per decision: `timeoutMs` on open, default 5 minutes,
-  capped at 24 hours (`internal/harnessext/decisions.go:406`,
-  `internal/harnessext/decisions.go:406`).
+  capped at 24 hours (`internal/harnessext/decisions.go:407`,
+  `internal/harnessext/decisions.go:407`).
 - Per session there is a bound on in-process bookkeeping (512 decisions); the
   durable rows themselves are unbounded but a session opening thousands of
-  decisions is a bug (`internal/harnessext/decisions.go:412`).
+  decisions is a bug (`internal/harnessext/decisions.go:413`).
 - The primitive is **single-writer per session**: waiters, timeout timers and
   per-question locks live in this process, and the durable row exists for
   crash-restart recovery of the same process. A multi-replica deployment routes
@@ -57,11 +57,11 @@ Two keys, both durable, both at different levels:
 
 | Key | Scope | Meaning |
 | --- | --- | --- |
-| `requestId` (opener's key) | the question | opening twice with the same key returns the same decision (`DecisionIDFor`, `internal/harnessext/decisions.go:622`) |
+| `requestId` (opener's key) | the question | opening twice with the same key returns the same decision (`DecisionIDFor`, `internal/harnessext/decisions.go:623`) |
 | `decisionId` (deterministic UUID) | the answer | an answer is idempotent: the same answer replays as a no-op; a *different* answer is a conflict, never an overwrite |
 
 Answer semantics, exactly as implemented
-(`internal/harnessext/decisions.go:827`):
+(`internal/harnessext/decisions.go:828`):
 
 - same answer (including the same skip) replayed → returns the row with
   `duplicate: true` and no new journal/hook/stream fact;
@@ -103,11 +103,11 @@ the run continues (or settles) — the answer is a fact again
 ```
 
 Cancelling a session cancels its open decisions in one pass — `CancelSession`
-(`internal/harnessext/decisions.go:1076`) — so a stopped run never leaves
+(`internal/harnessext/decisions.go:1077`) — so a stopped run never leaves
 questions that nobody can answer.
 
 The broker is also the only place where the answer journal lives: rows carry
-their own ordered events (`DecisionEvent`, `internal/harnessext/decisions.go:242`),
+their own ordered events (`DecisionEvent`, `internal/harnessext/decisions.go:243`),
 which is how an operator can reconstruct "asked at T1, answered at T2" without
 touching the ledger.
 

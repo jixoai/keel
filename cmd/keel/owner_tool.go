@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"os"
+	"path/filepath"
 	"sort"
 	"strings"
 	"sync"
@@ -18,7 +20,11 @@ import (
 	"github.com/jixoai/keel/internal/botteam"
 	"github.com/jixoai/keel/internal/captain"
 	"github.com/jixoai/keel/internal/deskcu"
+	"github.com/jixoai/keel/internal/execpolicy"
+	"github.com/jixoai/keel/internal/harnessext"
+	"github.com/jixoai/keel/internal/hostcmd"
 	"github.com/jixoai/keel/internal/modelcfg"
+	"github.com/jixoai/keel/internal/policyconsent"
 	"github.com/jixoai/keel/internal/store"
 	"github.com/jixoai/keel/internal/toolsurface"
 )
@@ -53,6 +59,15 @@ type ownerToolBackend struct {
 	// effectiveGrants overrides the live grant read for list/preflight tests
 	// that need an unreadable authority source.
 	effectiveGrants func(context.Context, access.Principal) (access.Grants, error)
+
+	// HostExec policy support (change keel-bash-host-exec, #621; S3 task 3.3).
+	// policyRoots/policyForbidden are the deployment host executable roots used
+	// to validate executable selectors and enumerate resolvable names; nil
+	// refuses executable selectors (fail closed). policyDecisions is the shared
+	// durable decision broker for loosening consent; nil refuses every loosening.
+	policyRoots     []string
+	policyForbidden []string
+	policyDecisions *harnessext.DecisionBroker
 }
 
 var _ toolsurface.OwnerBackend = (*ownerToolBackend)(nil)
@@ -97,6 +112,227 @@ func (b *ownerToolBackend) setModelViews(source func() []modelcfg.ModelView) {
 	b.mu.Lock()
 	b.modelViews = source
 	b.mu.Unlock()
+}
+
+// setHostExecPolicy installs the deployment host executable roots and the
+// durable decision broker for the OwnerBot hostExec policy option (change
+// keel-bash-host-exec, #621; S3 task 3.3). Called from serve.go after the
+// sandbox catalog and the product decision broker exist.
+func (b *ownerToolBackend) setHostExecPolicy(roots, forbidden []string, decisions *harnessext.DecisionBroker) {
+	if b == nil {
+		return
+	}
+	b.mu.Lock()
+	b.policyRoots = append([]string(nil), roots...)
+	b.policyForbidden = append([]string(nil), forbidden...)
+	b.policyDecisions = decisions
+	b.mu.Unlock()
+}
+
+// ownerHostExecPolicy is the requested hostExec policy document plus the
+// operator-answered consent handle for a loosening update (change
+// keel-bash-host-exec, #621; S3 task 3.3). The model tool never mints a token:
+// an unknown or unanswered consent handle is refused by policyconsent.Verify.
+type ownerHostExecPolicyInput struct {
+	Default   string            `json:"default"`
+	Rules     []execpolicy.Rule `json:"rules,omitempty"`
+	Consent   string            `json:"consent,omitempty"`
+	RequestID string            `json:"requestId,omitempty"`
+}
+
+// ownerHostExecOutcome is the applied bot-scope policy row (nil when hostExec
+// was omitted) plus the audit/consent facts returned to the model.
+type ownerHostExecOutcome struct {
+	Policy    *store.PermissionPolicyRecord
+	Created   bool
+	ConsentID uuid.UUID
+	Approved  string
+	Reasons   []string
+}
+
+// applyHostExecPolicy validates and writes the optional bot-scope shell.host_exec
+// row of a create_bot/update_bot call. Omitted input means "no row change": a
+// new Bot inherits the tenant default all-open, an updated Bot keeps its row.
+// A requested policy must be narrower-or-equal per executable name than the
+// caller's own effective chain (escalation refused); an update that widens the
+// Bot's current row additionally needs an operator-answered consent handle
+// bound to this exact change (policyconsent). The write is audited by the store
+// (actor, bot id, previous/new revision) and carried into the tool result.
+func (b *ownerToolBackend) applyHostExecPolicy(ctx context.Context, tenantID uuid.UUID, sessionID uuid.UUID,
+	principal access.Principal, botID string, input *ownerHostExecPolicyInput, update bool) (*ownerHostExecOutcome, *agentcore.AgentToolResult) {
+	if input == nil {
+		return nil, nil
+	}
+	b.mu.RLock()
+	roots := append([]string(nil), b.policyRoots...)
+	forbidden := append([]string(nil), b.policyForbidden...)
+	decisions := b.policyDecisions
+	b.mu.RUnlock()
+	candidate := access.PermissionPolicy{
+		ID: uuid.New(), TenantID: tenantID, Kind: store.PermissionPolicyKindShellHostExec,
+		Subject:   access.PolicySubject{Kind: execpolicy.SubjectBot, ID: botID},
+		Default:   execpolicy.RuleMode(strings.TrimSpace(input.Default)),
+		Rules:     append([]execpolicy.Rule(nil), input.Rules...),
+		CreatedBy: principal.AccountID, UpdatedBy: principal.AccountID,
+		UpdatedReason: "owner tool hostExec policy",
+	}
+	var checker func(index int, path string) (string, error)
+	var names []string
+	if roots != nil {
+		resolver := hostcmd.NewResolver(roots, forbidden)
+		checker = func(_ int, path string) (string, error) { return resolver.ResolveExecutable(path) }
+		seen := map[string]bool{}
+		for _, root := range resolver.HostExecutableRoots() {
+			entries, readErr := os.ReadDir(root)
+			if readErr != nil {
+				continue
+			}
+			for _, entry := range entries {
+				if entry.IsDir() || seen[entry.Name()] {
+					continue
+				}
+				if _, resolveErr := resolver.ResolveExecutable(filepath.Join(root, entry.Name())); resolveErr != nil {
+					continue
+				}
+				seen[entry.Name()] = true
+				names = append(names, entry.Name())
+			}
+		}
+	}
+	normalized, err := access.ValidatePermissionPolicy(candidate, access.PolicyValidationOptions{CheckExecutable: checker})
+	if err != nil {
+		result := ownerRefusalResult(toolsurface.CodeInvalidArguments, "invalid hostExec policy: "+err.Error(),
+			map[string]any{"field": "hostExec", "botId": botID})
+		return nil, &result
+	}
+	source := &ownerPolicySource{store: b.store}
+	// 1. Escalation: the requested bot-scope policy must be narrower-or-equal
+	// per executable name than the caller's own effective policy chain.
+	callerChain := access.PolicyChain{
+		TenantID: tenantID, AccountID: principal.AccountID, BotID: principal.BotID, SessionID: sessionID,
+	}
+	escalation, err := access.DescribeEscalation(ctx, source, callerChain,
+		store.PermissionPolicyKindShellHostExec, normalized, names)
+	if err != nil {
+		result := ownerRefusalResult(toolsurface.CodeBackendFailed, "read caller host policy: "+err.Error(), map[string]any{"botId": botID})
+		return nil, &result
+	}
+	if len(escalation) > 0 {
+		result := ownerRefusalResult(toolsurface.CodePermissionDenied,
+			"the requested hostExec policy is wider than the caller's own effective policy: "+strings.Join(escalation, "; "),
+			map[string]any{"permission": access.KeyShellExecPolicy, "botId": botID, "reasons": escalation})
+		return nil, &result
+	}
+	// 2. Current bot-scope row (for the loosening comparison and the consent
+	// binding). Created bots have none; updated bots may have one.
+	var existing *store.PermissionPolicyRecord
+	if record, found, lookupErr := b.store.GetPermissionPolicy(ctx, tenantID, store.PermissionPolicyKindShellHostExec,
+		execpolicy.SubjectBot, botID); lookupErr != nil {
+		result := ownerRefusalResult(toolsurface.CodeBackendFailed, "read bot host policy: "+lookupErr.Error(), map[string]any{"botId": botID})
+		return nil, &result
+	} else if found {
+		recordCopy := record
+		existing = &recordCopy
+	}
+	botChain := access.PolicyChain{TenantID: tenantID, BotID: botID}
+	if existing != nil {
+		if owner, ownerErr := b.store.GetBot(ctx, tenantID, botID); ownerErr == nil {
+			if profile, profileErr := b.store.GetProfile(ctx, tenantID, owner.ProfileID); profileErr == nil {
+				botChain.AccountID = profile.AccountID
+			}
+		}
+	}
+	loosening, err := access.DescribeLoosening(ctx, source, botChain,
+		store.PermissionPolicyKindShellHostExec, normalized.Subject, &normalized, names)
+	if err != nil {
+		result := ownerRefusalResult(toolsurface.CodeBackendFailed, "compare hostExec policy: "+err.Error(), map[string]any{"botId": botID})
+		return nil, &result
+	}
+	var consentID uuid.UUID
+	approvedBy := ""
+	if len(loosening) > 0 && update {
+		// Update loosening requires an operator-answered consent handle bound to
+		// the exact change and caller; a missing or self-minted handle refuses.
+		var beforeRevision int64
+		var policyID uuid.UUID
+		if existing != nil {
+			beforeRevision = existing.Revision
+			policyID = existing.ID
+		}
+		request := policyconsent.Request{
+			TenantID: tenantID, Action: policyconsent.ActionBotUpdate,
+			CallerAccountID: principal.AccountID, CallerBotID: principal.BotID,
+			Kind: store.PermissionPolicyKindShellHostExec, Subject: normalized.Subject,
+			Candidate: &normalized, PolicyID: policyID, BeforeRevision: beforeRevision,
+			RequestID: input.RequestID, Reasons: loosening,
+		}
+		if decisions == nil || strings.TrimSpace(input.Consent) == "" {
+			result := ownerRefusalResult(toolsurface.CodePermissionDenied,
+				"the requested hostExec policy loosens the bot's effective executable view and requires operator approval: "+strings.Join(loosening, "; "),
+				map[string]any{"code": "policy_not_approved", "botId": botID, "consentRequired": true,
+					"reasons": loosening, "permission": access.KeyShellExecPolicy})
+			return nil, &result
+		}
+		verified, verifyErr := policyconsent.Verify(ctx, decisions, request, input.Consent)
+		if verifyErr != nil {
+			result := ownerRefusalResult(toolsurface.CodePermissionDenied,
+				"the hostExec policy loosening consent was refused: "+verifyErr.Error(),
+				map[string]any{"code": "policy_not_approved", "botId": botID, "consentRequired": true,
+					"reasons": loosening, "permission": access.KeyShellExecPolicy})
+			return nil, &result
+		}
+		consentID = verified.DecisionID
+		approvedBy = verified.AnsweredBy
+	}
+	if len(loosening) > 0 && !update {
+		// A create whose bot-scope row loosens the target bot chain (for example
+		// a caller with a broad account policy writing a wider row for a fresh
+		// Bot than the tenant default) still requires operator consent; the
+		// escalation comparison already refused widening beyond the caller.
+		result := ownerRefusalResult(toolsurface.CodePermissionDenied,
+			"the requested hostExec policy loosens the effective executable view and requires operator approval: "+strings.Join(loosening, "; "),
+			map[string]any{"code": "policy_not_approved", "botId": botID, "consentRequired": true,
+				"reasons": loosening, "permission": access.KeyShellExecPolicy})
+		return nil, &result
+	}
+	recordID := uuid.New()
+	if existing != nil {
+		recordID = existing.ID
+	}
+	stored, created, err := b.store.UpsertPermissionPolicy(ctx, store.PermissionPolicyRecord{
+		ID: recordID, TenantID: tenantID, Kind: normalized.Kind,
+		SubjectKind: normalized.Subject.Kind, SubjectID: normalized.Subject.ID,
+		Policy:    execpolicy.Policy{Default: normalized.Default, Rules: normalized.Rules},
+		CreatedBy: normalized.CreatedBy, UpdatedBy: normalized.UpdatedBy,
+		UpdatedReason:     normalized.UpdatedReason,
+		ConsentDecisionID: consentID, ApprovedBy: approvedBy,
+	})
+	if err != nil {
+		result, _ := ownerStoreResultExtra("write bot hostExec policy", err, map[string]any{"botId": botID})
+		return nil, &result
+	}
+	outcome := &ownerHostExecOutcome{Policy: &stored, Created: created, ConsentID: consentID, Approved: approvedBy, Reasons: loosening}
+	return outcome, nil
+}
+
+// ownerPolicySource adapts *store.Store to access.PolicySource.
+type ownerPolicySource struct{ store *store.Store }
+
+func (s *ownerPolicySource) GetPermissionPolicy(ctx context.Context, tenantID uuid.UUID, kind string, subject access.PolicySubject) (access.PermissionPolicy, bool, error) {
+	if s == nil || s.store == nil {
+		return access.PermissionPolicy{}, false, nil
+	}
+	record, found, err := s.store.GetPermissionPolicy(ctx, tenantID, kind, subject.Kind, subject.ID)
+	if err != nil || !found {
+		return access.PermissionPolicy{}, found, err
+	}
+	return access.PermissionPolicy{
+		ID: record.ID, TenantID: record.TenantID, Kind: record.Kind,
+		Subject: access.PolicySubject{Kind: record.SubjectKind, ID: record.SubjectID},
+		Default: record.Policy.Default, Rules: append([]execpolicy.Rule(nil), record.Policy.Rules...),
+		Revision: record.Revision, CreatedBy: record.CreatedBy, UpdatedBy: record.UpdatedBy,
+		UpdatedReason: record.UpdatedReason, CreatedAt: record.CreatedAt, UpdatedAt: record.UpdatedAt,
+	}, true, nil
 }
 
 func (b *ownerToolBackend) captainModelViews() *captain.Catalog {
@@ -225,14 +461,15 @@ func (b *ownerToolBackend) authorizeTenantWithContext(ctx context.Context, princ
 }
 
 type ownerCreateBotInput struct {
-	Name        string    `json:"name"`
-	Instruction string    `json:"instruction"`
-	BotID       string    `json:"botId"`
-	ModelKind   string    `json:"modelKind"`
-	ProviderID  string    `json:"providerId"`
-	ModelID     string    `json:"modelId"`
-	Permissions *[]string `json:"permissions"`
-	Tools       *[]string `json:"tools"`
+	Name        string                    `json:"name"`
+	Instruction string                    `json:"instruction"`
+	BotID       string                    `json:"botId"`
+	ModelKind   string                    `json:"modelKind"`
+	ProviderID  string                    `json:"providerId"`
+	ModelID     string                    `json:"modelId"`
+	Permissions *[]string                 `json:"permissions"`
+	Tools       *[]string                 `json:"tools"`
+	HostExec    *ownerHostExecPolicyInput `json:"hostExec"`
 }
 
 func (b *ownerToolBackend) createBot(ctx context.Context, tenantID uuid.UUID, principal access.Principal, raw json.RawMessage) (agentcore.AgentToolResult, error) {
@@ -376,6 +613,16 @@ func (b *ownerToolBackend) createBot(ctx context.Context, tenantID uuid.UUID, pr
 	if err != nil {
 		return ownerStoreResult("create bot", err)
 	}
+	// Optional bot-scope hostExec policy (change keel-bash-host-exec, #621; S3
+	// task 3.3). A refusal archives the new Bot so the chain leaves no identity
+	// behind without the requested policy.
+	hostExec, hostExecRefusal := b.applyHostExecPolicy(ctx, tenantID, sessionIDFromContext(ctx), principal, created.ID, input.HostExec, false)
+	if hostExecRefusal != nil {
+		if archiveErr := b.store.ArchiveBot(ctx, tenantID, created.ID); archiveErr != nil {
+			b.log.Warn("owner tool: archive bot after refused hostExec policy", "bot", created.ID, "err", archiveErr)
+		}
+		return *hostExecRefusal, nil
+	}
 	// The creating account becomes an owner of the new Bot in addition to the
 	// Bot's own independent account. Without this tuple the Owner Bot would be
 	// unable to invoke or manage the Bot it just created: a tenant-scope grant
@@ -440,16 +687,21 @@ func (b *ownerToolBackend) createBot(ctx context.Context, tenantID uuid.UUID, pr
 	} else {
 		stateValues["effectivePermissions"] = effective
 	}
+	botView := map[string]any{
+		"botId": created.ID, "name": created.Name,
+		"profileId": created.ProfileID.String(), "accountId": account.ID.String(),
+		"roleId": role.ID.String(), "modelKind": string(normalized.ModelKind),
+		"defaultModel": model,
+		"permissions":  permissions,
+		"tools":        tools,
+	}
+	if hostExec != nil {
+		stateValues["hostExec"] = hostExecState(hostExec)
+		botView["hostExec"] = hostExecState(hostExec)
+	}
 
 	return ownerJSONResult(map[string]any{
-		"bot": map[string]any{
-			"botId": created.ID, "name": created.Name,
-			"profileId": created.ProfileID.String(), "accountId": account.ID.String(),
-			"roleId": role.ID.String(), "modelKind": string(normalized.ModelKind),
-			"defaultModel": model,
-			"permissions":  permissions,
-			"tools":        tools,
-		},
+		"bot": botView,
 	}, ownerSuccessFeedback(
 		fmt.Sprintf("Created bot %q. It is ready to invoke; update_bot changes it in place and archive_bot retires it.", created.ID),
 		[]string{"bot.created"}, stateValues))
@@ -1342,14 +1594,15 @@ func findOwnerModelView(views []modelcfg.ModelView, reference botteam.ModelRef) 
 // ownerUpdateBotInput is the repair request. Every field but botId is optional;
 // an omitted field keeps the stored value.
 type ownerUpdateBotInput struct {
-	BotID       string    `json:"botId"`
-	Name        string    `json:"name"`
-	Instruction string    `json:"instruction"`
-	ModelKind   string    `json:"modelKind"`
-	ProviderID  string    `json:"providerId"`
-	ModelID     string    `json:"modelId"`
-	Permissions *[]string `json:"permissions"`
-	Tools       *[]string `json:"tools"`
+	BotID       string                    `json:"botId"`
+	Name        string                    `json:"name"`
+	Instruction string                    `json:"instruction"`
+	ModelKind   string                    `json:"modelKind"`
+	ProviderID  string                    `json:"providerId"`
+	ModelID     string                    `json:"modelId"`
+	Permissions *[]string                 `json:"permissions"`
+	Tools       *[]string                 `json:"tools"`
+	HostExec    *ownerHostExecPolicyInput `json:"hostExec"`
 }
 
 // updateBot (T2) repairs an existing Bot in place. Changing the permission set
@@ -1523,6 +1776,13 @@ func (b *ownerToolBackend) updateBot(ctx context.Context, tenantID uuid.UUID, pr
 			return ownerStoreResultExtra("update bot", err, map[string]any{"botId": botID})
 		}
 	}
+	// Optional bot-scope hostExec policy (change keel-bash-host-exec, #621; S3
+	// task 3.3): update tightens directly, loosens only with an operator-answered
+	// consent handle, and always re-checks the caller's effective policy.
+	hostExec, hostExecRefusal := b.applyHostExecPolicy(ctx, tenantID, sessionIDFromContext(ctx), principal, updated.ID, input.HostExec, true)
+	if hostExecRefusal != nil {
+		return *hostExecRefusal, nil
+	}
 	if principal.IsSuperAdmin {
 		if err := b.bridge.AuditSuperAdmin(ctx, principal, "bot.update", map[string]any{
 			"bot_id": updated.ID, "source": "owner_tool",
@@ -1565,6 +1825,9 @@ func (b *ownerToolBackend) updateBot(ctx context.Context, tenantID uuid.UUID, pr
 		"tools": normalized.Harness.Tools, "permissions": normalized.Harness.Context.Permissions,
 		"archived": updated.Archived, "permissionsAvailable": effectiveErr == nil,
 	}
+	if hostExec != nil {
+		stateValues["hostExec"] = hostExecState(hostExec)
+	}
 	if effectiveErr != nil {
 		b.log.Warn("owner tool: updated bot effective permissions unavailable", "bot", updated.ID, "err", effectiveErr)
 		stateValues["effectivePermissions"] = nil
@@ -1573,13 +1836,19 @@ func (b *ownerToolBackend) updateBot(ctx context.Context, tenantID uuid.UUID, pr
 	}
 
 	return ownerJSONResult(map[string]any{
-		"bot": map[string]any{
-			"botId": updated.ID, "name": updated.Name, "profileId": updated.ProfileID.String(),
-			"modelKind": updated.ModelKind, "defaultModel": model,
-			"permissions": normalized.Harness.Context.Permissions,
-			"tools":       normalized.Harness.Tools,
-			"archived":    updated.Archived,
-		},
+		"bot": func() map[string]any {
+			view := map[string]any{
+				"botId": updated.ID, "name": updated.Name, "profileId": updated.ProfileID.String(),
+				"modelKind": updated.ModelKind, "defaultModel": model,
+				"permissions": normalized.Harness.Context.Permissions,
+				"tools":       normalized.Harness.Tools,
+				"archived":    updated.Archived,
+			}
+			if hostExec != nil {
+				view["hostExec"] = hostExecState(hostExec)
+			}
+			return view
+		}(),
 	}, ownerSuccessFeedback(
 		fmt.Sprintf("Updated bot %q (%s).", updated.ID, changedText),
 		changed, stateValues))
@@ -1835,4 +2104,42 @@ func ownerRoleNameFor(name, botID string) string {
 		return candidate
 	}
 	return botID + " Role"
+}
+
+// sessionIDFromContext extracts the run scope session id for hostExec policy
+// consent binding; zero when the tool is called outside a scoped run.
+func sessionIDFromContext(ctx context.Context) uuid.UUID {
+	scope, ok := agentcore.ToolRunScopeFromContext(ctx)
+	if !ok {
+		return uuid.Nil
+	}
+	sessionID, err := uuid.Parse(strings.TrimSpace(scope.SessionID))
+	if err != nil {
+		return uuid.Nil
+	}
+	return sessionID
+}
+
+func hostExecState(outcome *ownerHostExecOutcome) map[string]any {
+	if outcome == nil || outcome.Policy == nil {
+		return nil
+	}
+	rules := outcome.Policy.Policy.Rules
+	if rules == nil {
+		rules = []execpolicy.Rule{}
+	}
+	state := map[string]any{
+		"policyId": outcome.Policy.ID.String(),
+		"kind":     outcome.Policy.Kind,
+		"subject":  map[string]any{"kind": outcome.Policy.SubjectKind, "id": outcome.Policy.SubjectID},
+		"default":  string(outcome.Policy.Policy.Default),
+		"rules":    rules,
+		"revision": outcome.Policy.Revision,
+		"created":  outcome.Created,
+	}
+	if outcome.ConsentID != uuid.Nil {
+		state["consentDecisionId"] = outcome.ConsentID.String()
+		state["approvedBy"] = outcome.Approved
+	}
+	return state
 }

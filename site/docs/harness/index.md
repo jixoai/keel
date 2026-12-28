@@ -85,7 +85,7 @@ keel serve (one process)
 │   ├─ plugin runtime   declarative plugins, generation, reverse unload   internal/harnessext/plugin.go:216
 │   ├─ plugin manager   manifest packages, lifecycle, permissions, audit  internal/harnessext/plugin_manager_ops.go:504
 │   ├─ hook bus         closed event set, async, bounded queue            internal/harnessext/hooks.go:318
-│   ├─ decisions        approval/clarify primitive with durable rows      internal/harnessext/decisions.go:692
+│   ├─ decisions        approval/clarify primitive with durable rows      internal/harnessext/decisions.go:693
 │   ├─ triggers         interval/cron/webhook + idempotency + audit       internal/harnessext/triggers.go:364
 │   ├─ sub-agents       child sessions with budgets and structured result internal/harnessext/subagent.go:205
 │   ├─ run control      cancel registration for the executing attempt     internal/harnessext/turns.go:339
