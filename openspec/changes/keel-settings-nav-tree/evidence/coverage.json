@@ -1,24 +1,42 @@
 {
   "visual": [
     {
+      "file": "web/App.tsx",
+      "before": "../../../../design/672-settings-nav-tree/shots/before/home-1280-dark.png",
+      "after": [
+        "../../../../design/672-settings-nav-tree/shots/after/home-1280-dark.png",
+        "../../../../design/672-settings-nav-tree/shots/after/home-768-light.png"
+      ],
+      "screens": [
+        "settings home docked 1280/1440 (tree column)",
+        "settings home <1280 inline tree",
+        "settings secondaryNav removed (product surface shows tree)"
+      ],
+      "proof": "Settings secondaryNav wiring removed; the visible settings navigation is the tree, captured before (flat group column) and after (two-level tree) at 1280 dark and 768 light."
+    },
+    {
       "file": "web/locales/en.json",
       "before": "../../../../design/672-settings-nav-tree/shots/before/home-1280-dark.png",
       "after": [
-        "../../../../design/672-settings-nav-tree/shots/after/home-1280-dark.png"
+        "../../../../design/672-settings-nav-tree/shots/after/home-1280-dark.png",
+        "../../../../design/672-settings-nav-tree/shots/after/home-390-light.png"
       ],
       "screens": [
-        "settings.nav.tree / settings.nav.open keys"
-      ]
+        "settings.nav.tree / settings.nav.open keys (settings tree aria-label / drawer button)"
+      ],
+      "proof": "Added settings.nav.tree and settings.nav.open in en.json; rendered in settings tree aria-label and drawer trigger; covered by before/after home screenshots (after tree present; before had no tree)."
     },
     {
       "file": "web/locales/zh-CN.json",
       "before": "../../../../design/672-settings-nav-tree/shots/before/home-1280-dark.png",
       "after": [
-        "../../../../design/672-settings-nav-tree/shots/after/home-1280-dark.png"
+        "../../../../design/672-settings-nav-tree/shots/after/home-1280-dark.png",
+        "../../../../design/672-settings-nav-tree/shots/after/drawer-390-dark.png"
       ],
       "screens": [
-        "settings.nav.tree / settings.nav.open keys"
-      ]
+        "settings.nav.tree / settings.nav.open keys (tree aria-label / drawer button)"
+      ],
+      "proof": "Added settings.nav.tree and settings.nav.open in zh-CN.json; rendered in settings tree aria-label and drawer trigger; covered by before/after home and drawer screenshots."
     },
     {
       "file": "web/src/screens/settings-frame.tsx",
@@ -34,7 +52,8 @@
         "settings section 360/390/768/1024/1280/1440",
         "drawer sheet <1280",
         "denied 1280 dark"
-      ]
+      ],
+      "proof": "Layout owner: SectionTabs removed, docked settings-nav + settings-content at >=1280, inline home tree / left Sheet drawer below 1280, sheet height cap settingsNavSheetMaxHeight. Before/after board + TUI 16/16 + WEB 14/14."
     },
     {
       "file": "web/src/screens/settings-nav-tree.tsx",
@@ -42,7 +61,8 @@
       "after": [
         "../../../../design/672-settings-nav-tree/shots/after/home-1280-dark.png",
         "../../../../design/672-settings-nav-tree/shots/after/expanded-1280-dark.png",
-        "../../../../design/672-settings-nav-tree/shots/after/drawer-390-dark.png"
+        "../../../../design/672-settings-nav-tree/shots/after/drawer-390-dark.png",
+        "../../../../design/672-settings-nav-tree/shots/after/denied-1280-dark.png"
       ],
       "screens": [
         "settings tree docked 1280/1440",
@@ -50,7 +70,8 @@
         "drawer 360/390/768/1024",
         "expanded state",
         "denied lock mark"
-      ]
+      ],
+      "proof": "New component: two-level tree over pinned sg Tree; group expand/collapse + sections nested, active check, lock mark, 44px rows, persistence, keyboard cursor/reveal. Docked tree fills column; sheet tree bounded."
     },
     {
       "file": "web/src/screens/settings-nav.ts",
@@ -59,8 +80,9 @@
         "../../../../design/672-settings-nav-tree/shots/after/home-1280-dark.png"
       ],
       "screens": [
-        "settings tree (one IA table projected)"
-      ]
+        "settings tree (one IA table projected into 6 groups / 14 nested sections)"
+      ],
+      "proof": "IA table unchanged in shape; tree projection helpers added (namespaced tree ids, settingsTreeNodeRows, expanded-set storage parse/serialize). Pure test pins 6 groups / 14 sections."
     },
     {
       "file": "web/src/ui/kit/tokens.ts",
@@ -70,429 +92,462 @@
       ],
       "screens": [
         "SETTINGS_NAV_WIDTH_PX token (tree column width 280)"
-      ]
+      ],
+      "proof": "Adds exported SETTINGS_NAV_WIDTH_PX = 280; the docked settings-nav column width is measured 280 in WEB geometry and board assertions."
     }
   ],
   "exemptions": [
     {
       "file": "design/672-settings-nav-tree/index.html",
       "type": 1,
-      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+      "proof": "Script-generated design board/artifact for this change; no product pixel surface. Generated by scripts/settings-nav-tree-evidence.mjs; assertions in evidence/report.json and image-integrity check PASS."
     },
     {
       "file": "design/672-settings-nav-tree/index.html.artifact.json",
       "type": 1,
-      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+      "proof": "Script-generated design board/artifact for this change; no product pixel surface. Generated by scripts/settings-nav-tree-evidence.mjs; assertions in evidence/report.json and image-integrity check PASS."
     },
     {
       "file": "design/672-settings-nav-tree/shots/after/denied-1280-dark.png",
       "type": 1,
-      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+      "proof": "Script-captured before/after screenshot input to the design board; not product source. All 53 board <img src> resolve relative to design/672-settings-nav-tree (report assertion)."
     },
     {
       "file": "design/672-settings-nav-tree/shots/after/drawer-1024-dark.png",
       "type": 1,
-      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+      "proof": "Script-captured before/after screenshot input to the design board; not product source. All 53 board <img src> resolve relative to design/672-settings-nav-tree (report assertion)."
     },
     {
       "file": "design/672-settings-nav-tree/shots/after/drawer-1024-light.png",
       "type": 1,
-      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+      "proof": "Script-captured before/after screenshot input to the design board; not product source. All 53 board <img src> resolve relative to design/672-settings-nav-tree (report assertion)."
     },
     {
       "file": "design/672-settings-nav-tree/shots/after/drawer-360-dark.png",
       "type": 1,
-      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+      "proof": "Script-captured before/after screenshot input to the design board; not product source. All 53 board <img src> resolve relative to design/672-settings-nav-tree (report assertion)."
     },
     {
       "file": "design/672-settings-nav-tree/shots/after/drawer-360-light.png",
       "type": 1,
-      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+      "proof": "Script-captured before/after screenshot input to the design board; not product source. All 53 board <img src> resolve relative to design/672-settings-nav-tree (report assertion)."
     },
     {
       "file": "design/672-settings-nav-tree/shots/after/drawer-390-dark.png",
       "type": 1,
-      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+      "proof": "Script-captured before/after screenshot input to the design board; not product source. All 53 board <img src> resolve relative to design/672-settings-nav-tree (report assertion)."
     },
     {
       "file": "design/672-settings-nav-tree/shots/after/drawer-390-light.png",
       "type": 1,
-      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+      "proof": "Script-captured before/after screenshot input to the design board; not product source. All 53 board <img src> resolve relative to design/672-settings-nav-tree (report assertion)."
     },
     {
       "file": "design/672-settings-nav-tree/shots/after/drawer-768-dark.png",
       "type": 1,
-      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+      "proof": "Script-captured before/after screenshot input to the design board; not product source. All 53 board <img src> resolve relative to design/672-settings-nav-tree (report assertion)."
     },
     {
       "file": "design/672-settings-nav-tree/shots/after/drawer-768-light.png",
       "type": 1,
-      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+      "proof": "Script-captured before/after screenshot input to the design board; not product source. All 53 board <img src> resolve relative to design/672-settings-nav-tree (report assertion)."
     },
     {
       "file": "design/672-settings-nav-tree/shots/after/expanded-1024-dark.png",
       "type": 1,
-      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+      "proof": "Script-captured before/after screenshot input to the design board; not product source. All 53 board <img src> resolve relative to design/672-settings-nav-tree (report assertion)."
     },
     {
       "file": "design/672-settings-nav-tree/shots/after/expanded-1024-light.png",
       "type": 1,
-      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+      "proof": "Script-captured before/after screenshot input to the design board; not product source. All 53 board <img src> resolve relative to design/672-settings-nav-tree (report assertion)."
     },
     {
       "file": "design/672-settings-nav-tree/shots/after/expanded-1280-dark.png",
       "type": 1,
-      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+      "proof": "Script-captured before/after screenshot input to the design board; not product source. All 53 board <img src> resolve relative to design/672-settings-nav-tree (report assertion)."
     },
     {
       "file": "design/672-settings-nav-tree/shots/after/expanded-1280-light.png",
       "type": 1,
-      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+      "proof": "Script-captured before/after screenshot input to the design board; not product source. All 53 board <img src> resolve relative to design/672-settings-nav-tree (report assertion)."
     },
     {
       "file": "design/672-settings-nav-tree/shots/after/expanded-1440-dark.png",
       "type": 1,
-      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+      "proof": "Script-captured before/after screenshot input to the design board; not product source. All 53 board <img src> resolve relative to design/672-settings-nav-tree (report assertion)."
     },
     {
       "file": "design/672-settings-nav-tree/shots/after/expanded-1440-light.png",
       "type": 1,
-      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+      "proof": "Script-captured before/after screenshot input to the design board; not product source. All 53 board <img src> resolve relative to design/672-settings-nav-tree (report assertion)."
     },
     {
       "file": "design/672-settings-nav-tree/shots/after/expanded-360-dark.png",
       "type": 1,
-      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+      "proof": "Script-captured before/after screenshot input to the design board; not product source. All 53 board <img src> resolve relative to design/672-settings-nav-tree (report assertion)."
     },
     {
       "file": "design/672-settings-nav-tree/shots/after/expanded-360-light.png",
       "type": 1,
-      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+      "proof": "Script-captured before/after screenshot input to the design board; not product source. All 53 board <img src> resolve relative to design/672-settings-nav-tree (report assertion)."
     },
     {
       "file": "design/672-settings-nav-tree/shots/after/expanded-390-dark.png",
       "type": 1,
-      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+      "proof": "Script-captured before/after screenshot input to the design board; not product source. All 53 board <img src> resolve relative to design/672-settings-nav-tree (report assertion)."
     },
     {
       "file": "design/672-settings-nav-tree/shots/after/expanded-390-light.png",
       "type": 1,
-      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+      "proof": "Script-captured before/after screenshot input to the design board; not product source. All 53 board <img src> resolve relative to design/672-settings-nav-tree (report assertion)."
     },
     {
       "file": "design/672-settings-nav-tree/shots/after/expanded-768-dark.png",
       "type": 1,
-      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+      "proof": "Script-captured before/after screenshot input to the design board; not product source. All 53 board <img src> resolve relative to design/672-settings-nav-tree (report assertion)."
     },
     {
       "file": "design/672-settings-nav-tree/shots/after/expanded-768-light.png",
       "type": 1,
-      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+      "proof": "Script-captured before/after screenshot input to the design board; not product source. All 53 board <img src> resolve relative to design/672-settings-nav-tree (report assertion)."
     },
     {
       "file": "design/672-settings-nav-tree/shots/after/home-1024-dark.png",
       "type": 1,
-      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+      "proof": "Script-captured before/after screenshot input to the design board; not product source. All 53 board <img src> resolve relative to design/672-settings-nav-tree (report assertion)."
     },
     {
       "file": "design/672-settings-nav-tree/shots/after/home-1024-light.png",
       "type": 1,
-      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+      "proof": "Script-captured before/after screenshot input to the design board; not product source. All 53 board <img src> resolve relative to design/672-settings-nav-tree (report assertion)."
     },
     {
       "file": "design/672-settings-nav-tree/shots/after/home-1280-dark.png",
       "type": 1,
-      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+      "proof": "Script-captured before/after screenshot input to the design board; not product source. All 53 board <img src> resolve relative to design/672-settings-nav-tree (report assertion)."
     },
     {
       "file": "design/672-settings-nav-tree/shots/after/home-1280-light.png",
       "type": 1,
-      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+      "proof": "Script-captured before/after screenshot input to the design board; not product source. All 53 board <img src> resolve relative to design/672-settings-nav-tree (report assertion)."
     },
     {
       "file": "design/672-settings-nav-tree/shots/after/home-1440-dark.png",
       "type": 1,
-      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+      "proof": "Script-captured before/after screenshot input to the design board; not product source. All 53 board <img src> resolve relative to design/672-settings-nav-tree (report assertion)."
     },
     {
       "file": "design/672-settings-nav-tree/shots/after/home-1440-light.png",
       "type": 1,
-      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+      "proof": "Script-captured before/after screenshot input to the design board; not product source. All 53 board <img src> resolve relative to design/672-settings-nav-tree (report assertion)."
     },
     {
       "file": "design/672-settings-nav-tree/shots/after/home-360-dark.png",
       "type": 1,
-      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+      "proof": "Script-captured before/after screenshot input to the design board; not product source. All 53 board <img src> resolve relative to design/672-settings-nav-tree (report assertion)."
     },
     {
       "file": "design/672-settings-nav-tree/shots/after/home-360-light.png",
       "type": 1,
-      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+      "proof": "Script-captured before/after screenshot input to the design board; not product source. All 53 board <img src> resolve relative to design/672-settings-nav-tree (report assertion)."
     },
     {
       "file": "design/672-settings-nav-tree/shots/after/home-390-dark.png",
       "type": 1,
-      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+      "proof": "Script-captured before/after screenshot input to the design board; not product source. All 53 board <img src> resolve relative to design/672-settings-nav-tree (report assertion)."
     },
     {
       "file": "design/672-settings-nav-tree/shots/after/home-390-light.png",
       "type": 1,
-      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+      "proof": "Script-captured before/after screenshot input to the design board; not product source. All 53 board <img src> resolve relative to design/672-settings-nav-tree (report assertion)."
     },
     {
       "file": "design/672-settings-nav-tree/shots/after/home-768-dark.png",
       "type": 1,
-      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+      "proof": "Script-captured before/after screenshot input to the design board; not product source. All 53 board <img src> resolve relative to design/672-settings-nav-tree (report assertion)."
     },
     {
       "file": "design/672-settings-nav-tree/shots/after/home-768-light.png",
       "type": 1,
-      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+      "proof": "Script-captured before/after screenshot input to the design board; not product source. All 53 board <img src> resolve relative to design/672-settings-nav-tree (report assertion)."
     },
     {
       "file": "design/672-settings-nav-tree/shots/after/section-1024-dark.png",
       "type": 1,
-      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+      "proof": "Script-captured before/after screenshot input to the design board; not product source. All 53 board <img src> resolve relative to design/672-settings-nav-tree (report assertion)."
     },
     {
       "file": "design/672-settings-nav-tree/shots/after/section-1024-light.png",
       "type": 1,
-      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+      "proof": "Script-captured before/after screenshot input to the design board; not product source. All 53 board <img src> resolve relative to design/672-settings-nav-tree (report assertion)."
     },
     {
       "file": "design/672-settings-nav-tree/shots/after/section-1280-dark.png",
       "type": 1,
-      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+      "proof": "Script-captured before/after screenshot input to the design board; not product source. All 53 board <img src> resolve relative to design/672-settings-nav-tree (report assertion)."
     },
     {
       "file": "design/672-settings-nav-tree/shots/after/section-1280-light.png",
       "type": 1,
-      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+      "proof": "Script-captured before/after screenshot input to the design board; not product source. All 53 board <img src> resolve relative to design/672-settings-nav-tree (report assertion)."
     },
     {
       "file": "design/672-settings-nav-tree/shots/after/section-1440-dark.png",
       "type": 1,
-      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+      "proof": "Script-captured before/after screenshot input to the design board; not product source. All 53 board <img src> resolve relative to design/672-settings-nav-tree (report assertion)."
     },
     {
       "file": "design/672-settings-nav-tree/shots/after/section-1440-light.png",
       "type": 1,
-      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+      "proof": "Script-captured before/after screenshot input to the design board; not product source. All 53 board <img src> resolve relative to design/672-settings-nav-tree (report assertion)."
     },
     {
       "file": "design/672-settings-nav-tree/shots/after/section-360-dark.png",
       "type": 1,
-      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+      "proof": "Script-captured before/after screenshot input to the design board; not product source. All 53 board <img src> resolve relative to design/672-settings-nav-tree (report assertion)."
     },
     {
       "file": "design/672-settings-nav-tree/shots/after/section-360-light.png",
       "type": 1,
-      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+      "proof": "Script-captured before/after screenshot input to the design board; not product source. All 53 board <img src> resolve relative to design/672-settings-nav-tree (report assertion)."
     },
     {
       "file": "design/672-settings-nav-tree/shots/after/section-390-dark.png",
       "type": 1,
-      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+      "proof": "Script-captured before/after screenshot input to the design board; not product source. All 53 board <img src> resolve relative to design/672-settings-nav-tree (report assertion)."
     },
     {
       "file": "design/672-settings-nav-tree/shots/after/section-390-light.png",
       "type": 1,
-      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+      "proof": "Script-captured before/after screenshot input to the design board; not product source. All 53 board <img src> resolve relative to design/672-settings-nav-tree (report assertion)."
     },
     {
       "file": "design/672-settings-nav-tree/shots/after/section-768-dark.png",
       "type": 1,
-      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+      "proof": "Script-captured before/after screenshot input to the design board; not product source. All 53 board <img src> resolve relative to design/672-settings-nav-tree (report assertion)."
     },
     {
       "file": "design/672-settings-nav-tree/shots/after/section-768-light.png",
       "type": 1,
-      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+      "proof": "Script-captured before/after screenshot input to the design board; not product source. All 53 board <img src> resolve relative to design/672-settings-nav-tree (report assertion)."
     },
     {
       "file": "design/672-settings-nav-tree/shots/before/home-1024-dark.png",
       "type": 1,
-      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+      "proof": "Script-captured before/after screenshot input to the design board; not product source. All 53 board <img src> resolve relative to design/672-settings-nav-tree (report assertion)."
     },
     {
       "file": "design/672-settings-nav-tree/shots/before/home-1024-light.png",
       "type": 1,
-      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+      "proof": "Script-captured before/after screenshot input to the design board; not product source. All 53 board <img src> resolve relative to design/672-settings-nav-tree (report assertion)."
     },
     {
       "file": "design/672-settings-nav-tree/shots/before/home-1280-dark.png",
       "type": 1,
-      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+      "proof": "Script-captured before/after screenshot input to the design board; not product source. All 53 board <img src> resolve relative to design/672-settings-nav-tree (report assertion)."
     },
     {
       "file": "design/672-settings-nav-tree/shots/before/home-1280-light.png",
       "type": 1,
-      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+      "proof": "Script-captured before/after screenshot input to the design board; not product source. All 53 board <img src> resolve relative to design/672-settings-nav-tree (report assertion)."
     },
     {
       "file": "design/672-settings-nav-tree/shots/before/home-1440-dark.png",
       "type": 1,
-      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+      "proof": "Script-captured before/after screenshot input to the design board; not product source. All 53 board <img src> resolve relative to design/672-settings-nav-tree (report assertion)."
     },
     {
       "file": "design/672-settings-nav-tree/shots/before/home-1440-light.png",
       "type": 1,
-      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+      "proof": "Script-captured before/after screenshot input to the design board; not product source. All 53 board <img src> resolve relative to design/672-settings-nav-tree (report assertion)."
     },
     {
       "file": "design/672-settings-nav-tree/shots/before/home-360-dark.png",
       "type": 1,
-      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+      "proof": "Script-captured before/after screenshot input to the design board; not product source. All 53 board <img src> resolve relative to design/672-settings-nav-tree (report assertion)."
     },
     {
       "file": "design/672-settings-nav-tree/shots/before/home-360-light.png",
       "type": 1,
-      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+      "proof": "Script-captured before/after screenshot input to the design board; not product source. All 53 board <img src> resolve relative to design/672-settings-nav-tree (report assertion)."
     },
     {
       "file": "design/672-settings-nav-tree/shots/before/home-390-dark.png",
       "type": 1,
-      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+      "proof": "Script-captured before/after screenshot input to the design board; not product source. All 53 board <img src> resolve relative to design/672-settings-nav-tree (report assertion)."
     },
     {
       "file": "design/672-settings-nav-tree/shots/before/home-390-light.png",
       "type": 1,
-      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+      "proof": "Script-captured before/after screenshot input to the design board; not product source. All 53 board <img src> resolve relative to design/672-settings-nav-tree (report assertion)."
     },
     {
       "file": "design/672-settings-nav-tree/shots/before/home-768-dark.png",
       "type": 1,
-      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+      "proof": "Script-captured before/after screenshot input to the design board; not product source. All 53 board <img src> resolve relative to design/672-settings-nav-tree (report assertion)."
     },
     {
       "file": "design/672-settings-nav-tree/shots/before/home-768-light.png",
       "type": 1,
-      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+      "proof": "Script-captured before/after screenshot input to the design board; not product source. All 53 board <img src> resolve relative to design/672-settings-nav-tree (report assertion)."
     },
     {
       "file": "design/672-settings-nav-tree/shots/before/section-1024-dark.png",
       "type": 1,
-      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+      "proof": "Script-captured before/after screenshot input to the design board; not product source. All 53 board <img src> resolve relative to design/672-settings-nav-tree (report assertion)."
     },
     {
       "file": "design/672-settings-nav-tree/shots/before/section-1024-light.png",
       "type": 1,
-      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+      "proof": "Script-captured before/after screenshot input to the design board; not product source. All 53 board <img src> resolve relative to design/672-settings-nav-tree (report assertion)."
     },
     {
       "file": "design/672-settings-nav-tree/shots/before/section-1280-dark.png",
       "type": 1,
-      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+      "proof": "Script-captured before/after screenshot input to the design board; not product source. All 53 board <img src> resolve relative to design/672-settings-nav-tree (report assertion)."
     },
     {
       "file": "design/672-settings-nav-tree/shots/before/section-1280-light.png",
       "type": 1,
-      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+      "proof": "Script-captured before/after screenshot input to the design board; not product source. All 53 board <img src> resolve relative to design/672-settings-nav-tree (report assertion)."
     },
     {
       "file": "design/672-settings-nav-tree/shots/before/section-1440-dark.png",
       "type": 1,
-      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+      "proof": "Script-captured before/after screenshot input to the design board; not product source. All 53 board <img src> resolve relative to design/672-settings-nav-tree (report assertion)."
     },
     {
       "file": "design/672-settings-nav-tree/shots/before/section-1440-light.png",
       "type": 1,
-      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+      "proof": "Script-captured before/after screenshot input to the design board; not product source. All 53 board <img src> resolve relative to design/672-settings-nav-tree (report assertion)."
     },
     {
       "file": "design/672-settings-nav-tree/shots/before/section-360-dark.png",
       "type": 1,
-      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+      "proof": "Script-captured before/after screenshot input to the design board; not product source. All 53 board <img src> resolve relative to design/672-settings-nav-tree (report assertion)."
     },
     {
       "file": "design/672-settings-nav-tree/shots/before/section-360-light.png",
       "type": 1,
-      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+      "proof": "Script-captured before/after screenshot input to the design board; not product source. All 53 board <img src> resolve relative to design/672-settings-nav-tree (report assertion)."
     },
     {
       "file": "design/672-settings-nav-tree/shots/before/section-390-dark.png",
       "type": 1,
-      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+      "proof": "Script-captured before/after screenshot input to the design board; not product source. All 53 board <img src> resolve relative to design/672-settings-nav-tree (report assertion)."
     },
     {
       "file": "design/672-settings-nav-tree/shots/before/section-390-light.png",
       "type": 1,
-      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+      "proof": "Script-captured before/after screenshot input to the design board; not product source. All 53 board <img src> resolve relative to design/672-settings-nav-tree (report assertion)."
     },
     {
       "file": "design/672-settings-nav-tree/shots/before/section-768-dark.png",
       "type": 1,
-      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+      "proof": "Script-captured before/after screenshot input to the design board; not product source. All 53 board <img src> resolve relative to design/672-settings-nav-tree (report assertion)."
     },
     {
       "file": "design/672-settings-nav-tree/shots/before/section-768-light.png",
       "type": 1,
-      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+      "proof": "Script-captured before/after screenshot input to the design board; not product source. All 53 board <img src> resolve relative to design/672-settings-nav-tree (report assertion)."
     },
     {
       "file": "openspec/changes/keel-settings-nav-tree/design.md",
       "type": 1,
-      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+      "proof": "OpenSpec change document (proposal/design/spec delta/tasks); no runtime surface. openspec validate keel-settings-nav-tree --strict PASS."
     },
     {
       "file": "openspec/changes/keel-settings-nav-tree/proposal.md",
       "type": 1,
-      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+      "proof": "OpenSpec change document (proposal/design/spec delta/tasks); no runtime surface. openspec validate keel-settings-nav-tree --strict PASS."
     },
     {
       "file": "openspec/changes/keel-settings-nav-tree/specs/app-shell/spec.md",
       "type": 1,
-      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+      "proof": "OpenSpec change document (proposal/design/spec delta/tasks); no runtime surface. openspec validate keel-settings-nav-tree --strict PASS."
     },
     {
       "file": "openspec/changes/keel-settings-nav-tree/tasks.md",
       "type": 1,
-      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+      "proof": "OpenSpec change document (proposal/design/spec delta/tasks); no runtime surface. openspec validate keel-settings-nav-tree --strict PASS."
     },
     {
       "file": "scripts/settings-nav-tree-evidence.mjs",
       "type": 1,
-      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+      "proof": "Evidence generator (headless Chrome CDP before/after capture); not product code. Ran from clean source commit: 69 captures, 209 assertions, 0 failed, UNCOVERED=0."
     },
     {
-      "file": "web/App.tsx",
+      "file": "web/kit/preview/pages-coverage.generated.ts",
       "type": 1,
-      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+      "proof": "Generated beside pages-coverage.md (script registry); no runtime pixel surface. pages-coverage.mjs --check PASS."
+    },
+    {
+      "file": "web/kit/preview/pages-coverage.md",
+      "type": 1,
+      "proof": "Kit preview coverage registry note (settings-frame description); docs/registry only, no runtime pixel surface. Regenerated with pages-coverage.mjs --write and --check PASS."
     },
     {
       "file": "web/src/screens/native-floating.test.tsx",
       "type": 1,
-      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+      "proof": "Native-only test (nsh --target macos): settings nav assertions updated from NativeShell secondaryNav to settings-nav-tree. TUI/headless skips (3 skipped). No product surface."
     },
     {
       "file": "web/src/screens/settings-ia.tui.test.tsx",
       "type": 1,
-      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+      "proof": "TUI IA suite: 16 tests cover tree layout/drawer/keyboard/storage/route-entry/reopen/contrast; 16/16 passed."
     },
     {
       "file": "web/src/screens/settings-models.web.test.tsx",
       "type": 1,
-      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+      "proof": "Test-only selector update: settings entry wait now targets settings-nav-button (<1280) or settings-nav (>=1280). WEB 10/10 passed."
     },
     {
       "file": "web/src/screens/settings-nav-floating.web.test.tsx",
       "type": 1,
-      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+      "proof": "Browser geometry suite: 14 tests cover docked 1280/1440, narrow drawer all-expanded scroll/reopen/reload, phone 360/390; 14/14 passed."
     },
     {
       "file": "web/src/screens/settings-nav.test.ts",
       "type": 1,
-      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+      "proof": "Pure unit test suite: IA table, tree ids, expanded-set parse/serialize, sheet height cap; 10/10 passed."
+    },
+    {
+      "file": "web/src/screens/settings-route-entry.harness.tsx",
+      "type": 1,
+      "proof": "Test harness mounting App with a /settings/<section> route entry before render; test-only, not product surface. Used by TUI route-entry test (passed)."
     },
     {
       "file": "web/src/screens/settings-secondary-nav.ts",
-      "type": 1,
-      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+      "type": 2,
+      "proof": "Deleted file: flat settings secondaryNav builder removed under alpha zero-compat; superseded by page-owned settings-nav-tree.tsx (docked tree column / inline home / drawer). Before/after board shows removal."
     },
     {
       "file": "web/src/screens/settings-test-helpers.ts",
       "type": 1,
-      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+      "proof": "Test helper selectors for the tree (tree group/section rows, drawer/home navigation); test-only, not product surface. Exercised by TUI/WEB suites."
+    },
+    {
+      "file": "web/src/screens/settings.tsx",
+      "type": 1,
+      "proof": "Comment-only header update (5-line comment rewritten to describe SettingsFrame owning tree; line count preserved for citations). check-citations 1508 OK. No runtime change."
     }
-  ]
+  ],
+  "matrix": {
+    "viewports": [
+      "360",
+      "390",
+      "768",
+      "1024",
+      "1280",
+      "1440"
+    ],
+    "themes": [
+      "light",
+      "dark"
+    ],
+    "locale": "zh-CN"
+  },
+  "codeCommit": "a3e700e34ee9438e03656173c0a307cffcb4cbbb",
+  "baseCommit": "e31f57613f0c5d1be366518863168751e350ac40"
 }

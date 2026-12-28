@@ -1,7 +1,7 @@
 {
   "change": "keel-settings-nav-tree",
   "issue": 672,
-  "generatedAt": "2026-12-28T10:52:07.586Z",
+  "generatedAt": "2026-12-28T14:32:03.350Z",
   "before": {
     "build": "../keel-672-builds/before/Keel",
     "package": {
@@ -12,12 +12,13 @@
   "after": {
     "build": "../keel-672-builds/after/Keel",
     "package": {
-      "sha256": "ac803005b07f244c183126e350f323142c906df861ebe97cfdfffaa65e0d5c8b",
+      "sha256": "dac2dd3c38d221fe40e7e78ad029353cf451e46449e8925963aac625e4b1c14a",
       "files": 86
     }
   },
-  "baseCommit": "e31f57613",
-  "codeCommit": "e31f57613f0c5d1be366518863168751e350ac40",
+  "baseCommit": "e31f57613f0c5d1be366518863168751e350ac40",
+  "codeCommit": "a3e700e34ee9438e03656173c0a307cffcb4cbbb",
+  "sourceDirtyAtCapture": [],
   "matrix": {
     "viewports": [
       "360",
@@ -1048,12 +1049,43 @@
       "name": "after/specials: pressing the locked section shows the page-level permission face, no model body",
       "pass": true,
       "detail": "permission=true current=false locked=true"
+    },
+    {
+      "name": "capture matrix: every expected slot was captured",
+      "pass": true,
+      "detail": "expected=69 captured=69 missing=none"
+    },
+    {
+      "name": "capture metadata: every screenshot is non-blank (reconstructed luminance range > 0.02)",
+      "pass": true,
+      "detail": "69 captures non-blank"
+    },
+    {
+      "name": "capture metadata: every screenshot has the exact expected pixel dimensions",
+      "pass": true,
+      "detail": "69 captures checked"
+    },
+    {
+      "name": "capture metadata: every after capture is published into the board shots map",
+      "pass": true,
+      "detail": "45 board shots"
+    },
+    {
+      "name": "design board: every <img src> resolves relative to design/672-settings-nav-tree",
+      "pass": true,
+      "detail": "all board images exist"
+    },
+    {
+      "name": "evidence report: every <img src> resolves relative to the evidence directory",
+      "pass": true,
+      "detail": "all report images exist"
     }
   ],
   "summary": {
-    "total": 203,
-    "passed": 203,
-    "failed": 0
+    "total": 209,
+    "passed": 209,
+    "failed": 0,
+    "uncovered": 0
   },
   "shots": {
     "360-light-home": "design/672-settings-nav-tree/shots/after/home-360-light.png",
@@ -1112,7 +1144,7 @@
       "height": 800,
       "file": "design/672-settings-nav-tree/shots/before/home-360-light.png",
       "sha256": "907832dffc1a1f75c82657644511c9c77ddb549963f922ee4b47e8961f4287f0",
-      "averageLuminance": 0.4146,
+      "averageLuminance": 0.8535,
       "nonBlank": true
     },
     {
@@ -1124,7 +1156,7 @@
       "height": 800,
       "file": "design/672-settings-nav-tree/shots/before/section-360-light.png",
       "sha256": "26359978bcb841208860d9362892470253d723d39010386fd54f3e91de0d40b2",
-      "averageLuminance": 0.3091,
+      "averageLuminance": 0.9032,
       "nonBlank": true
     },
     {
@@ -1136,7 +1168,7 @@
       "height": 800,
       "file": "design/672-settings-nav-tree/shots/before/home-360-dark.png",
       "sha256": "7f313029bef7e1373bc6ad75b5199f2dabe672a0be7a17fdc98062b299ef32db",
-      "averageLuminance": 0.0734,
+      "averageLuminance": 0.1558,
       "nonBlank": true
     },
     {
@@ -1148,7 +1180,7 @@
       "height": 800,
       "file": "design/672-settings-nav-tree/shots/before/section-360-dark.png",
       "sha256": "b2b37028856d6a72915b4c35d3de511e79ac076a839b9e907e1f8f01588862d7",
-      "averageLuminance": 0.0236,
+      "averageLuminance": 0.1269,
       "nonBlank": true
     },
     {
@@ -1160,7 +1192,7 @@
       "height": 844,
       "file": "design/672-settings-nav-tree/shots/before/home-390-light.png",
       "sha256": "b07d76377d040a53cc58cf0c23336dcc79c5e046ec49f74992df2e867fbbd6ca",
-      "averageLuminance": 0.411,
+      "averageLuminance": 0.8607,
       "nonBlank": true
     },
     {
@@ -1172,7 +1204,7 @@
       "height": 844,
       "file": "design/672-settings-nav-tree/shots/before/section-390-light.png",
       "sha256": "ab53e9687e53e20e83d3c4a234930930fc3ec5bfa69e70bfe0ad37cd2a0c1ae6",
-      "averageLuminance": 0.3681,
+      "averageLuminance": 0.9112,
       "nonBlank": true
     },
     {
@@ -1184,7 +1216,7 @@
       "height": 844,
       "file": "design/672-settings-nav-tree/shots/before/home-390-dark.png",
       "sha256": "97e687a0f554a44ae64d93bf1d342eb8b97bb548be65106e01caeb86ded05fa1",
-      "averageLuminance": 0.0675,
+      "averageLuminance": 0.1704,
       "nonBlank": true
     },
     {
@@ -1196,7 +1228,7 @@
       "height": 844,
       "file": "design/672-settings-nav-tree/shots/before/section-390-dark.png",
       "sha256": "46a70d514351875a00a476f438f33f010c2665d0611866a42f856e714503adf1",
-      "averageLuminance": 0.0447,
+      "averageLuminance": 0.1396,
       "nonBlank": true
     },
     {
@@ -1208,7 +1240,7 @@
       "height": 900,
       "file": "design/672-settings-nav-tree/shots/before/home-768-light.png",
       "sha256": "9e82acca090c44082463d308dce64d278540dd9d81bb53d848f060063f47371d",
-      "averageLuminance": 0.2152,
+      "averageLuminance": 0.8872,
       "nonBlank": true
     },
     {
@@ -1220,7 +1252,7 @@
       "height": 900,
       "file": "design/672-settings-nav-tree/shots/before/section-768-light.png",
       "sha256": "cb55273af7db452b8da1a4ce36a2b612c0fb8dbb0e652919fc62128e7e37360d",
-      "averageLuminance": 0.1677,
+      "averageLuminance": 0.9109,
       "nonBlank": true
     },
     {
@@ -1232,7 +1264,7 @@
       "height": 900,
       "file": "design/672-settings-nav-tree/shots/before/home-768-dark.png",
       "sha256": "d5f5c3c4c0c744d50dbdd508a42c8f63f3217caafc77a07d7a9d7ce10f329fcc",
-      "averageLuminance": 0.0762,
+      "averageLuminance": 0.1296,
       "nonBlank": true
     },
     {
@@ -1244,7 +1276,7 @@
       "height": 900,
       "file": "design/672-settings-nav-tree/shots/before/section-768-dark.png",
       "sha256": "054d0c78c65cf8bf437f6b08314f3e6a239ad20ef57377a7c0ec56d75425728e",
-      "averageLuminance": 0.0941,
+      "averageLuminance": 0.1135,
       "nonBlank": true
     },
     {
@@ -1256,7 +1288,7 @@
       "height": 900,
       "file": "design/672-settings-nav-tree/shots/before/home-1024-light.png",
       "sha256": "b72cef37fc86c34c0e8ff6c3f3b89efee14a032f37208425a0ad40fd6d669e9b",
-      "averageLuminance": 0.3516,
+      "averageLuminance": 0.884,
       "nonBlank": true
     },
     {
@@ -1268,7 +1300,7 @@
       "height": 900,
       "file": "design/672-settings-nav-tree/shots/before/section-1024-light.png",
       "sha256": "152ddb15212a80476f21908f659fa67030cebc51c06815c84a3d19ad7d747549",
-      "averageLuminance": 0.369,
+      "averageLuminance": 0.9151,
       "nonBlank": true
     },
     {
@@ -1280,7 +1312,7 @@
       "height": 900,
       "file": "design/672-settings-nav-tree/shots/before/home-1024-dark.png",
       "sha256": "94c987d4cadb1a92d43bbb006dd343b0fe76091bf0ac74be2a031bb7dab2c255",
-      "averageLuminance": 0.0247,
+      "averageLuminance": 0.1369,
       "nonBlank": true
     },
     {
@@ -1292,7 +1324,7 @@
       "height": 900,
       "file": "design/672-settings-nav-tree/shots/before/section-1024-dark.png",
       "sha256": "4490c7df48474214a772619779e23c824788ddaf21bac32fe5aa908b0a6aaff2",
-      "averageLuminance": 0.0476,
+      "averageLuminance": 0.1154,
       "nonBlank": true
     },
     {
@@ -1304,7 +1336,7 @@
       "height": 900,
       "file": "design/672-settings-nav-tree/shots/before/home-1280-light.png",
       "sha256": "f5232be4c7a4457f012ee350e78e76c36b115d3d27a59dbedd5647d7220f1804",
-      "averageLuminance": 0.3571,
+      "averageLuminance": 0.8839,
       "nonBlank": true
     },
     {
@@ -1316,7 +1348,7 @@
       "height": 900,
       "file": "design/672-settings-nav-tree/shots/before/section-1280-light.png",
       "sha256": "77709cac9bfb26c18a5eba4bf311ebf5d7dadebfd42cf9ea3ceed6fe2aef2ecc",
-      "averageLuminance": 0.2832,
+      "averageLuminance": 0.9198,
       "nonBlank": true
     },
     {
@@ -1328,7 +1360,7 @@
       "height": 900,
       "file": "design/672-settings-nav-tree/shots/before/home-1280-dark.png",
       "sha256": "d77ff5737d21f3476e69c67d585ace8b96373a9e48fd7a3c8f809a48d2378be3",
-      "averageLuminance": 0.0169,
+      "averageLuminance": 0.1407,
       "nonBlank": true
     },
     {
@@ -1340,7 +1372,7 @@
       "height": 900,
       "file": "design/672-settings-nav-tree/shots/before/section-1280-dark.png",
       "sha256": "63e3b9311f988dc7a8f3af8736fcb65467f9838f88d451a3a660c5d62f2a748f",
-      "averageLuminance": 0.0432,
+      "averageLuminance": 0.1167,
       "nonBlank": true
     },
     {
@@ -1352,7 +1384,7 @@
       "height": 900,
       "file": "design/672-settings-nav-tree/shots/before/home-1440-light.png",
       "sha256": "173839b27c2b1e829e6d9e52f18ea2b79f4b69111735750bb02b967a59a723ee",
-      "averageLuminance": 0.3456,
+      "averageLuminance": 0.8886,
       "nonBlank": true
     },
     {
@@ -1364,7 +1396,7 @@
       "height": 900,
       "file": "design/672-settings-nav-tree/shots/before/section-1440-light.png",
       "sha256": "1ad11090be5c85044d00a61c98525535ed1381c78f22d2486fa2cac9bc1d47f2",
-      "averageLuminance": 0.2696,
+      "averageLuminance": 0.9216,
       "nonBlank": true
     },
     {
@@ -1376,7 +1408,7 @@
       "height": 900,
       "file": "design/672-settings-nav-tree/shots/before/home-1440-dark.png",
       "sha256": "0eb2dde233f5cc21b6bccefadc3eefd6a6e189bd21d30d52d0d7054b421d0ce3",
-      "averageLuminance": 0.0426,
+      "averageLuminance": 0.138,
       "nonBlank": true
     },
     {
@@ -1388,7 +1420,7 @@
       "height": 900,
       "file": "design/672-settings-nav-tree/shots/before/section-1440-dark.png",
       "sha256": "326f3764198fbe8eb4bc8ccfba6e8273f93309d1a62dffc46b2fea7258331765",
-      "averageLuminance": 0.0383,
+      "averageLuminance": 0.1153,
       "nonBlank": true
     },
     {
@@ -1400,7 +1432,7 @@
       "height": 800,
       "file": "design/672-settings-nav-tree/shots/after/home-360-light.png",
       "sha256": "3b18dfbc997f50a65fc984a34764b668996a4d75b4438ce639c9ccd22251ed44",
-      "averageLuminance": 0.3781,
+      "averageLuminance": 0.9038,
       "nonBlank": true
     },
     {
@@ -1412,7 +1444,7 @@
       "height": 800,
       "file": "design/672-settings-nav-tree/shots/after/expanded-360-light.png",
       "sha256": "85f082a3d08d7ed35d59101d92ee4cda8799c1e73dff3166e11797068ccc0f99",
-      "averageLuminance": 0.3978,
+      "averageLuminance": 0.9047,
       "nonBlank": true
     },
     {
@@ -1424,7 +1456,7 @@
       "height": 800,
       "file": "design/672-settings-nav-tree/shots/after/section-360-light.png",
       "sha256": "4992132024acc5094e1b094af54cf32a0e158b455a0a2c955e37968225be236e",
-      "averageLuminance": 0.2739,
+      "averageLuminance": 0.8848,
       "nonBlank": true
     },
     {
@@ -1436,7 +1468,7 @@
       "height": 800,
       "file": "design/672-settings-nav-tree/shots/after/drawer-360-light.png",
       "sha256": "bda2ca0a6cdd73b15737f8e6eee16b17269349e4ae414de3ead8776a423ca325",
-      "averageLuminance": 0.099,
+      "averageLuminance": 0.8996,
       "nonBlank": true
     },
     {
@@ -1448,7 +1480,7 @@
       "height": 800,
       "file": "design/672-settings-nav-tree/shots/after/home-360-dark.png",
       "sha256": "cf24b306f3e4a15f4b68a964e8e722fa19ce8d8c53b485ec175a5ae7b284c14f",
-      "averageLuminance": 0.0252,
+      "averageLuminance": 0.1194,
       "nonBlank": true
     },
     {
@@ -1460,7 +1492,7 @@
       "height": 800,
       "file": "design/672-settings-nav-tree/shots/after/expanded-360-dark.png",
       "sha256": "e9b5da27cf45b6331923989e9174dc62fe1cd81ff2457d4b39a757565e5db4fa",
-      "averageLuminance": 0.0484,
+      "averageLuminance": 0.1231,
       "nonBlank": true
     },
     {
@@ -1472,7 +1504,7 @@
       "height": 800,
       "file": "design/672-settings-nav-tree/shots/after/section-360-dark.png",
       "sha256": "392ed44833e2259b8094e2c940bdd3e0dff8b09c850f19b59b4fbfa028dcd7b7",
-      "averageLuminance": 0.0377,
+      "averageLuminance": 0.1617,
       "nonBlank": true
     },
     {
@@ -1484,7 +1516,7 @@
       "height": 800,
       "file": "design/672-settings-nav-tree/shots/after/drawer-360-dark.png",
       "sha256": "0548b72a2c783ccb4045494b3fcbbce16eaa387237c88082e65fa49f5ef5845e",
-      "averageLuminance": 0.0262,
+      "averageLuminance": 0.1175,
       "nonBlank": true
     },
     {
@@ -1496,7 +1528,7 @@
       "height": 844,
       "file": "design/672-settings-nav-tree/shots/after/home-390-light.png",
       "sha256": "57a1e66ba33bc828872d8864659c11af20078d0f1656acd0f8ea848dab8a024d",
-      "averageLuminance": 0.3667,
+      "averageLuminance": 0.912,
       "nonBlank": true
     },
     {
@@ -1508,7 +1540,7 @@
       "height": 844,
       "file": "design/672-settings-nav-tree/shots/after/expanded-390-light.png",
       "sha256": "618ee7e61e84ed53c52642d05eb668dc048b87815c608583b349d38e4ff8578c",
-      "averageLuminance": 0.39,
+      "averageLuminance": 0.9119,
       "nonBlank": true
     },
     {
@@ -1520,7 +1552,7 @@
       "height": 844,
       "file": "design/672-settings-nav-tree/shots/after/section-390-light.png",
       "sha256": "ac9c76d7c895d12193accc197fdae5b3e8a241364c0d7e10103dc478ca709538",
-      "averageLuminance": 0.304,
+      "averageLuminance": 0.9042,
       "nonBlank": true
     },
     {
@@ -1532,7 +1564,7 @@
       "height": 844,
       "file": "design/672-settings-nav-tree/shots/after/drawer-390-light.png",
       "sha256": "232f584db8046e4795b40321d8a3e5e2e3f0f212fff09df6471a033c52b5d9d2",
-      "averageLuminance": 0.0567,
+      "averageLuminance": 0.8814,
       "nonBlank": true
     },
     {
@@ -1544,7 +1576,7 @@
       "height": 844,
       "file": "design/672-settings-nav-tree/shots/after/home-390-dark.png",
       "sha256": "76bf553f12049cd25fa7c04d92b6a219e161a5d0da6c6946ca9b3e3f4b78cba8",
-      "averageLuminance": 0.0206,
+      "averageLuminance": 0.1316,
       "nonBlank": true
     },
     {
@@ -1556,7 +1588,7 @@
       "height": 844,
       "file": "design/672-settings-nav-tree/shots/after/expanded-390-dark.png",
       "sha256": "20a538e2594a7d5e8b34f0687093e4831e4d5af55ef49576413e91acd420682d",
-      "averageLuminance": 0.0224,
+      "averageLuminance": 0.1362,
       "nonBlank": true
     },
     {
@@ -1568,7 +1600,7 @@
       "height": 844,
       "file": "design/672-settings-nav-tree/shots/after/section-390-dark.png",
       "sha256": "e03f7a8568b225271fbdaf4d9c2536caa5480d2245b2969395aa2f7faa08f888",
-      "averageLuminance": 0.0258,
+      "averageLuminance": 0.1619,
       "nonBlank": true
     },
     {
@@ -1580,8 +1612,8 @@
       "height": 844,
       "file": "design/672-settings-nav-tree/shots/after/drawer-390-dark.png",
       "sha256": "424d5b2f4f2bd53a3776916eb131d0b737b4553359cde10cf984a0003d6a5b9a",
-      "averageLuminance": 0.0005,
-      "nonBlank": false
+      "averageLuminance": 0.1137,
+      "nonBlank": true
     },
     {
       "phase": "after",
@@ -1592,7 +1624,7 @@
       "height": 900,
       "file": "design/672-settings-nav-tree/shots/after/home-768-light.png",
       "sha256": "36d56075ad9ea25a2f73593d39a69a8fb5c801b6034113d7be0fb82cadd23638",
-      "averageLuminance": 0.2188,
+      "averageLuminance": 0.9116,
       "nonBlank": true
     },
     {
@@ -1604,7 +1636,7 @@
       "height": 900,
       "file": "design/672-settings-nav-tree/shots/after/expanded-768-light.png",
       "sha256": "e8dec2242852026d606fdc77e13037dd73cb2003b889a4faf82d75196a4b599f",
-      "averageLuminance": 0.2187,
+      "averageLuminance": 0.9113,
       "nonBlank": true
     },
     {
@@ -1616,7 +1648,7 @@
       "height": 900,
       "file": "design/672-settings-nav-tree/shots/after/section-768-light.png",
       "sha256": "375ec4d072bf8780a3c10800a723f6cd1e626c55132e0477c94295153de0b637",
-      "averageLuminance": 0.1691,
+      "averageLuminance": 0.9093,
       "nonBlank": true
     },
     {
@@ -1628,7 +1660,7 @@
       "height": 900,
       "file": "design/672-settings-nav-tree/shots/after/drawer-768-light.png",
       "sha256": "35fc79a3299e69204c638f33a7833d188bf475d87643e75a1b7b8f185ebe0d5b",
-      "averageLuminance": 0.0742,
+      "averageLuminance": 0.7997,
       "nonBlank": true
     },
     {
@@ -1640,7 +1672,7 @@
       "height": 900,
       "file": "design/672-settings-nav-tree/shots/after/home-768-dark.png",
       "sha256": "14d989a78a8073d5f4b9ee97d04993fa9966f5df82dbe97576b10b1933a19dc2",
-      "averageLuminance": 0.0246,
+      "averageLuminance": 0.1114,
       "nonBlank": true
     },
     {
@@ -1652,7 +1684,7 @@
       "height": 900,
       "file": "design/672-settings-nav-tree/shots/after/expanded-768-dark.png",
       "sha256": "b1db0a7f085381bfa6fda696ae1625685636928ca5704aaeec8ae138e5ef0b86",
-      "averageLuminance": 0.0246,
+      "averageLuminance": 0.115,
       "nonBlank": true
     },
     {
@@ -1664,7 +1696,7 @@
       "height": 900,
       "file": "design/672-settings-nav-tree/shots/after/section-768-dark.png",
       "sha256": "2a87ae2a8694c7fbbe2e28186323b64aa76a1cef7c49041520b4b28c92366dce",
-      "averageLuminance": 0.056,
+      "averageLuminance": 0.1347,
       "nonBlank": true
     },
     {
@@ -1676,7 +1708,7 @@
       "height": 900,
       "file": "design/672-settings-nav-tree/shots/after/drawer-768-dark.png",
       "sha256": "064f265af0321700ab0192ec100d44c077d43f7bdb0bf28ea03fdc1a4146b22a",
-      "averageLuminance": 0.0293,
+      "averageLuminance": 0.0884,
       "nonBlank": true
     },
     {
@@ -1688,7 +1720,7 @@
       "height": 900,
       "file": "design/672-settings-nav-tree/shots/after/home-1024-light.png",
       "sha256": "dcf04e35d4a579fa393cd8ad7f682b4fd2ff5db1497aea91c2bdaa6760e0aeba",
-      "averageLuminance": 0.386,
+      "averageLuminance": 0.9155,
       "nonBlank": true
     },
     {
@@ -1700,7 +1732,7 @@
       "height": 900,
       "file": "design/672-settings-nav-tree/shots/after/expanded-1024-light.png",
       "sha256": "73f61da4eed88b74b05ae438e019f07497227223329a0dbcdd842c7c082a03de",
-      "averageLuminance": 0.386,
+      "averageLuminance": 0.9158,
       "nonBlank": true
     },
     {
@@ -1712,7 +1744,7 @@
       "height": 900,
       "file": "design/672-settings-nav-tree/shots/after/section-1024-light.png",
       "sha256": "346b788cc368c05681fdcb58a5bb6188bafd306ca6ddb4c3a7333d1b2bc0d488",
-      "averageLuminance": 0.3037,
+      "averageLuminance": 0.9141,
       "nonBlank": true
     },
     {
@@ -1724,7 +1756,7 @@
       "height": 900,
       "file": "design/672-settings-nav-tree/shots/after/drawer-1024-light.png",
       "sha256": "7d125e3a3bfb479aa8e8181a6f7a4b1438b05510e3985dc5520ebb07ca66d87c",
-      "averageLuminance": 0.1515,
+      "averageLuminance": 0.7796,
       "nonBlank": true
     },
     {
@@ -1736,7 +1768,7 @@
       "height": 900,
       "file": "design/672-settings-nav-tree/shots/after/home-1024-dark.png",
       "sha256": "fc298d0c121d548c4894312137d8360a43a22f419b93e9a9fd1a777c8dd1d488",
-      "averageLuminance": 0.0263,
+      "averageLuminance": 0.1134,
       "nonBlank": true
     },
     {
@@ -1748,7 +1780,7 @@
       "height": 900,
       "file": "design/672-settings-nav-tree/shots/after/expanded-1024-dark.png",
       "sha256": "2b878feebbb090b0e68527af89995064c67c071ab853a9732bf59610c32cccf3",
-      "averageLuminance": 0.0263,
+      "averageLuminance": 0.1169,
       "nonBlank": true
     },
     {
@@ -1760,7 +1792,7 @@
       "height": 900,
       "file": "design/672-settings-nav-tree/shots/after/section-1024-dark.png",
       "sha256": "f6d46e28ca6b8514098db484c195b2ab79db8ec1d13f4a5f37912694059e11be",
-      "averageLuminance": 0.0555,
+      "averageLuminance": 0.138,
       "nonBlank": true
     },
     {
@@ -1772,7 +1804,7 @@
       "height": 900,
       "file": "design/672-settings-nav-tree/shots/after/drawer-1024-dark.png",
       "sha256": "05c2add4cf2828eedef4f6346b8affef09d5f14dea5201c866e0cf78240b6ac3",
-      "averageLuminance": 0.0223,
+      "averageLuminance": 0.0816,
       "nonBlank": true
     },
     {
@@ -1783,8 +1815,8 @@
       "width": 1280,
       "height": 900,
       "file": "design/672-settings-nav-tree/shots/after/home-1280-light.png",
-      "sha256": "312e04e76c55509c544c4a1ed553ca5f0f754fec933aff9d2e2d512c2adf01cd",
-      "averageLuminance": 0.4025,
+      "sha256": "59d67e37f855790650f701f35ab855c72011ec2a6478902595d5bf23c8d448af",
+      "averageLuminance": 0.8881,
       "nonBlank": true
     },
     {
@@ -1795,8 +1827,8 @@
       "width": 1280,
       "height": 900,
       "file": "design/672-settings-nav-tree/shots/after/expanded-1280-light.png",
-      "sha256": "395e99b1f9b236c05d570121a76d3c1dc8e0e583ce0c4bc40298819a1f2972be",
-      "averageLuminance": 0.4023,
+      "sha256": "ef0fdd35aee54443706b68068d5de618e92fa0757c0093ce2886b9024731377e",
+      "averageLuminance": 0.888,
       "nonBlank": true
     },
     {
@@ -1807,8 +1839,8 @@
       "width": 1280,
       "height": 900,
       "file": "design/672-settings-nav-tree/shots/after/section-1280-light.png",
-      "sha256": "3615a2018472779bed480724b3b8998d9a1420e5ccb2ccd54d1a6587a8d38a8e",
-      "averageLuminance": 0.3969,
+      "sha256": "8c67a2f79403dfeaf4f31f2f9f487c70eabd8f02e269cef68c1e574975c52e45",
+      "averageLuminance": 0.9166,
       "nonBlank": true
     },
     {
@@ -1819,8 +1851,8 @@
       "width": 1280,
       "height": 900,
       "file": "design/672-settings-nav-tree/shots/after/home-1280-dark.png",
-      "sha256": "cfd2cabe501f23a16cd5e1bbe68c43bf1acd5a6d4dc1bd931bb5c9e24d99d503",
-      "averageLuminance": 0.0224,
+      "sha256": "e52a93f702065e660230f473594cc02ede7da8a0fb8d533b44e848311080bda2",
+      "averageLuminance": 0.1443,
       "nonBlank": true
     },
     {
@@ -1831,8 +1863,8 @@
       "width": 1280,
       "height": 900,
       "file": "design/672-settings-nav-tree/shots/after/expanded-1280-dark.png",
-      "sha256": "89fe937e96e32b7da39c47bbcade28eadf500b9c54b5b809fb5ecef4846402c3",
-      "averageLuminance": 0.0243,
+      "sha256": "5a003ed2a02b68fc2005eb7d280c0943dd4d5cd6f7d761fdfeb5655d48d7cbce",
+      "averageLuminance": 0.1443,
       "nonBlank": true
     },
     {
@@ -1843,8 +1875,8 @@
       "width": 1280,
       "height": 900,
       "file": "design/672-settings-nav-tree/shots/after/section-1280-dark.png",
-      "sha256": "773c1ccb282b60a60e38e85724733f913daa39f12ffd7a5a58d2dfe1bbf95f0c",
-      "averageLuminance": 0.0498,
+      "sha256": "8a2e1f46be1e06067b8de0405e706cf16e736f66ace98e10f9615b5a73a6fc57",
+      "averageLuminance": 0.1406,
       "nonBlank": true
     },
     {
@@ -1855,8 +1887,8 @@
       "width": 1440,
       "height": 900,
       "file": "design/672-settings-nav-tree/shots/after/home-1440-light.png",
-      "sha256": "5909321054febd062b9b54b9d656438e41f6cd948e53fb9070107654e677041a",
-      "averageLuminance": 0.3786,
+      "sha256": "fbdc99b33503bc4dcf0c2d7251a5eca16944ea633e231b7e7176ccc0fe7bd4e0",
+      "averageLuminance": 0.8856,
       "nonBlank": true
     },
     {
@@ -1867,8 +1899,8 @@
       "width": 1440,
       "height": 900,
       "file": "design/672-settings-nav-tree/shots/after/expanded-1440-light.png",
-      "sha256": "dc779c063359e9314b76b00b742bf6a6d17118cdec4ac7e6d11ca09ae172db02",
-      "averageLuminance": 0.3786,
+      "sha256": "4c1a2f9ca6d330ae17e126099828856d49fbf221ebe47f6081850cf5586e6ad8",
+      "averageLuminance": 0.8852,
       "nonBlank": true
     },
     {
@@ -1879,8 +1911,8 @@
       "width": 1440,
       "height": 900,
       "file": "design/672-settings-nav-tree/shots/after/section-1440-light.png",
-      "sha256": "105ea50cf3ee42faf7666dbbbbddbbbce173a43e94b059d6b8ae432daa0c459b",
-      "averageLuminance": 0.3267,
+      "sha256": "22b3a5f03dac9b0bfcfe1965fb9614e5b8db54559cc90a8d000cf389ebc9eee2",
+      "averageLuminance": 0.9231,
       "nonBlank": true
     },
     {
@@ -1891,8 +1923,8 @@
       "width": 1440,
       "height": 900,
       "file": "design/672-settings-nav-tree/shots/after/home-1440-dark.png",
-      "sha256": "7c7ed7d036048855cf92bfaf84cebe9a2cb14fbbbeea34f05e1903a629de6cd1",
-      "averageLuminance": 0.0572,
+      "sha256": "b56118957e5765ea1ee045cf546580cd255ee5a86baccaa2ef8c67ecf36cbb98",
+      "averageLuminance": 0.148,
       "nonBlank": true
     },
     {
@@ -1903,8 +1935,8 @@
       "width": 1440,
       "height": 900,
       "file": "design/672-settings-nav-tree/shots/after/expanded-1440-dark.png",
-      "sha256": "0f4bf8147abdbd9909875a1b3307fe682d42244bec95950a0318bfbd2a756aa2",
-      "averageLuminance": 0.0572,
+      "sha256": "135cfc9dbd27d0294ccd28f279776fb9b509b3595627ffe7df704add8c81ea75",
+      "averageLuminance": 0.1483,
       "nonBlank": true
     },
     {
@@ -1915,8 +1947,8 @@
       "width": 1440,
       "height": 900,
       "file": "design/672-settings-nav-tree/shots/after/section-1440-dark.png",
-      "sha256": "f5f9034d4053e8153122b779ae11d5b38dd0ede88a070505ba18285da5d59a28",
-      "averageLuminance": 0.0543,
+      "sha256": "ca141a11e99a9b62256eb22fd5d8c489a779351cc19e6dbc256eba3e81ae30a4",
+      "averageLuminance": 0.1397,
       "nonBlank": true
     },
     {
@@ -1927,10 +1959,11 @@
       "width": 1280,
       "height": 900,
       "file": "design/672-settings-nav-tree/shots/after/denied-1280-dark.png",
-      "sha256": "5ea036c21ff59b3b279289db3f39ed899739a443834abcaad12ea291d1021320",
-      "averageLuminance": 0.0263,
+      "sha256": "bc43adac566482d5baca9d791b266287cdff54c1ed330f06e5c43d9de887836c",
+      "averageLuminance": 0.1177,
       "nonBlank": true
     }
   ],
-  "uncovered": 0
+  "uncovered": 0,
+  "uncoveredSlots": []
 }
