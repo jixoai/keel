@@ -49,7 +49,7 @@ allowlisted with reasons.
   `hardcoded-en` findings (and the non-failing `catalog-identical` warning) are
   exemptable: catalog parity, unknown keys and marker errors are never masked
   by inline markers or the allowlist.
-- Add `scripts/i18n-lint.test.mjs`: 34 CLI-level cases (spawn the real script on
+- Add `scripts/i18n-lint.test.mjs`: 35 CLI-level cases (spawn the real script on
   temp fixture trees) proving every rule fails its bad fixture and passes its
   clean twin, plus P1/P2/P3 regressions (marker-after-findings no duplication,
   parity/unknown-key not exemptable, contractions/parenthesized English,
