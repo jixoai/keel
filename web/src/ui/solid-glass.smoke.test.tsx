@@ -30,7 +30,7 @@ test("TUI: vendored Solid Glass renders through the barrel and loads the stock t
   expect([STOCK_BRAND.dark, `${STOCK_BRAND.dark}ff`].some((hex) => brand === `brand=${hex}`)).toBe(true);
   // Solid Glass's own radii (14 card / 11 control).
   expect(texts.find((text) => text.startsWith("radii="))).toBe("radii=14/11");
-  // `sg-v2.9.12` publishes the three layout entries, the generic kit, the
+  // `sg-v2.9.13` publishes the three layout entries, the generic kit, the
   // Batch 1 families (date/time, color, emoji, data collections, toolbar,
   // drawer/scrollbar) and the Batch 2 families (editors; split/dock/nav/title
   // bar; menu): the barrel must forward them; the smoke checks one
@@ -50,7 +50,7 @@ test("TUI: vendored Solid Glass renders through the barrel and loads the stock t
   expect(texts).toContain("scrollbar=function");
   expect(texts).toContain("accordionTrigger=function");
   expect(texts).toContain("accordionPanel=function");
-  expect(texts).toContain("sgVersion=2.9.12");
+  expect(texts).toContain("sgVersion=2.9.13");
   // sg-v2.1.0 additive surface (HUD primitives, HUD material, frameless
   // Windows caption helpers): absent on sg-v1.11.1, so these fail there.
   // sg-v2.1.0 GlassSwitch accessibilityLabel prop: names a bare/visible row by
@@ -104,20 +104,20 @@ test("TUI: the Solid Glass barrel forwards the upstream public export surface", 
   // Assert one representative per group (not an exhaustive name list) so a
   // dropped public re-export fails without tying the test to every upstream
   // symbol.
-  expect(solidGlass.SG_VERSION).toBe("2.9.12");
+  expect(solidGlass.SG_VERSION).toBe("2.9.13");
   expect(solidGlass.SG_RELEASE).toBe(`sg-v${solidGlass.SG_VERSION}`);
   expect(typeof solidGlass.SG_RELEASES_URL).toBe("string");
   expect(typeof solidGlass.Bubble).toBe("function");
   expect(typeof solidGlass.Aurora).toBe("function");
   // Batch 1 families the S3 batches will consume (sg-v1.8.0, pinned here as
-  // sg-v2.9.12): keep one representative per family so a dropped re-export
+  // sg-v2.9.13): keep one representative per family so a dropped re-export
   // fails without freezing every symbol.
   expect(typeof solidGlass.Toolbar).toBe("function");
   expect(typeof solidGlass.DataTable).toBe("function");
   expect(typeof solidGlass.Drawer).toBe("function");
   expect(typeof solidGlass.Scrollbar).toBe("function");
   expect(typeof solidGlass.Calendar).toBe("function");
-  // Batch 2 families (sg-v1.10.0, included in sg-v2.9.12): editors,
+  // Batch 2 families (sg-v1.10.0, included in sg-v2.9.13): editors,
   // layout/navigation wrappers,
   // Accordion parts and Menu.
   expect(typeof solidGlass.Editor).toBe("function");
@@ -134,7 +134,7 @@ test("TUI: the Solid Glass barrel forwards the upstream public export surface", 
   expect(typeof solidGlass.AccordionItem).toBe("function");
   expect(typeof solidGlass.AccordionTrigger).toBe("function");
   expect(typeof solidGlass.AccordionPanel).toBe("function");
-  // sg-v1.11.0 additive exports from page-transition (barrel), kept in sg-v2.9.12: the outgoing
+  // sg-v1.11.0 additive exports from page-transition (barrel), kept in sg-v2.9.13: the outgoing
   // clone scroll anchor helper and the reduced-motion settle rule. Absent on
   // sg-v1.10.1, so these fail on the previous pin.
   expect(typeof solidGlass.cloneTop).toBe("function");
@@ -355,7 +355,23 @@ test("TUI: the Solid Glass barrel forwards the upstream public export surface", 
   // consumers receive the reworked ramp masks/reveal/underlay from the
   // pinned shell source itself. The additive surface above is unchanged at
   // the current pin except the new `SearchField` and ramp helpers asserted
-  // below.
+  // below. sg-v2.9.13 is a patch on top of sg-v2.9.12 with one production
+  // change: `SearchField` now computes its accessible name with the new
+  // `fieldLabel()` helper (`props.accessibilityLabel?.trim() ||
+  // props.placeholder?.trim() || "Search"`), so an empty-string or
+  // whitespace-only label/placeholder falls through to "Search" instead of an
+  // empty accessible name (rule (v) contract probe/self-test stays 12 + 12 →
+  // 640 self-checks, tightened to require `fieldLabel()` and the trim chain
+  // plus a new negative for an `??` chain; new SearchField fixture cases
+  // `search-empty-placeholder` / `search-blank-placeholder` and tests +5/0).
+  // `SG_VERSION` "2.9.12" -> "2.9.13"; `src/sg/index.ts` diff empty (no new
+  // export); upstream delta 5 commits / 23 files +138/−56; counts 715 tests /
+  // 77 files · 139 Preview entries / 279 components / 38 modules · state
+  // matrix 60/98/158 · contract gate 640 · ai-parity 114 · theme/ and
+  // `scripts/lint-solid-glass.mjs` diffs empty. Keel has no `SearchField`
+  // product call site (`web/src` product hits 0), so the accessible-name
+  // fallback changes nothing in Keel's product code or tests; the fallback is
+  // documented here (component function not rendered in this smoke test).
   // sg-v2.9.12 additive exports on the barrel: `SearchField` (consumer.tsx)
   // and the progressive-blur reveal/base helpers (progressive-blur.tsx,
   // re-exported by `export * from "./progressive-blur"` in index.ts). Absent

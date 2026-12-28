@@ -3,30 +3,32 @@
 Applies to every migrated kit component and its tests/harnesses. The B0
 snapshot below was verified against the then-pinned `sg-v1.8.1` (`312ad02`)
 its `src/sg/**` and its TUI a11y tree (no paint added). The current pin is
-**`sg-v2.9.12`** (`b3fcc6c1…`, annotated tag `093b77a6…`, 1 tag on
-`sg-v2.9.11`: SearchField + progressive-blur ramps (band masks, scroll-driven
-reveal, opaque bases) — patch: new public consumer `SearchField`
-(`src/sg/kit/consumer.tsx`; barrel `SearchField` + `SearchFieldProps` +
-`SearchFieldLabels`: glass search field on kit `Input` with leading search
-mark, `role="search"`/`textbox`, clear `IconButton`, Escape clear with focus
-restore, `Spinner` + busy while loading, `onSubmit`, sm/md); progressive-blur
-rework — `buildRows` MagicUI four-stop band masks (last layer
-`transparent (N-1)/N%, black 100%`), `ProgressiveBlur` optional `reveal`/`dir`
-scroll-driven translate reveal (root opacity 1), new pure exports
-`rampMounted`/`rampProgress`/`rampBaseStyle` (opaque underlay only on
-token-fill + in-app blur paths; skipped on floating/Mica/native/blur-less
-fallback), host adaptation in `shell-core.tsx` (`SidebarBlurBase`/
-`SidebarBlurRamps`/`useSidebarBlur` mounted+progress), `layout.tsx`,
-`native-shell.tsx`, `unified-shell.tsx`, `preview/panel.tsx` — fixing the
-Owner-reported dark-mode ramp white haze; `SG_VERSION` `"2.9.11"` → `"2.9.12"`;
-delta 11 commits / 68 files +2197/−284; archived upstream OpenSpec
-`feat-sg-search-field` + `fix-sg-progressive-blur-ramps`; catalog 139 Preview
-entries / 279 components / 38 modules; 715 tests / 77 files; state matrix
-60/98/158; contract gate 640 (rule (v) SearchField 598; rule (w) ramps 640);
-ai-parity 114 unchanged; contrast gate 85 unchanged; theme/ and
+**`sg-v2.9.13`** (`9de0132c…`, annotated tag `e5c99ee1…`, 1 tag on
+`sg-v2.9.12`: SearchField accessible-name fallback for empty label/placeholder
+(PR #174) — patch: `src/sg/kit/consumer.tsx` (+6/−2) computes `SearchField`'s
+accessible name with a new `fieldLabel()` helper
+(`props.accessibilityLabel?.trim() || props.placeholder?.trim() ||
+"Search"`), so an empty-string or whitespace-only `accessibilityLabel` /
+`placeholder` counts as absent and falls through to `"Search"` instead of
+producing an empty accessible name; no new prop, no public API/theme/motion/
+runtime change; `SG_VERSION` `"2.9.12"` → `"2.9.13"`; `src/sg/index.ts` diff
+empty (no new export); delta 5 commits / 23 files +138/−56; archived
+upstream OpenSpec `2026-12-28-fix-sg-search-label-fallback`; contract gate
+rule (v) probe tightened to require `fieldLabel()` + the trim chain and
+self-test negative extended with an `??` chain (rule (v) stays 12 probes +
+12 self-test cases → 640 self-checks); new fixture cases
+`search-empty-placeholder` / `search-blank-placeholder` and live assertions in
+`src/sg/kit/search-field.test.tsx` (+5/0; suite stays 715 tests / 77 files);
+catalog 139 Preview entries / 279 components / 38 modules; state matrix
+60/98/158; ai-parity 114 unchanged; contrast gate 85 unchanged; theme/ and
 `scripts/lint-solid-glass.mjs` diffs empty; no breaking change, no public API
 prop removal, theme sha unchanged, lint script unchanged; Keel has no new
-call site and Keel's own nsh pin is untouched; prior pin `sg-v2.9.11`
+call site and `SearchField` is unused in Keel product code; prior pin
+`sg-v2.9.12` (`b3fcc6c1…`, annotated tag `093b77a6…`, 1 tag on `sg-v2.9.11`:
+SearchField + progressive-blur ramps (band masks, scroll-driven reveal, opaque
+bases) — patch: new public consumer `SearchField` + progressive-blur rework,
+715 tests / 77 files, contract gate 640 (rule (v) SearchField 598; rule (w)
+ramps 640), ai-parity 114, theme/ and lint diffs empty; prior pin `sg-v2.9.11`
 (`62da1213…`, annotated tag `8a8f6d24…`, 1 tag on `sg-v2.9.10`: nsh 0.11.1
 runtime pin bump (docs/CI/chips-only) — patch: no production code, no public
 API, no theme/motion change, no test-count change; 701 tests / 76 files
@@ -150,7 +152,7 @@ Keel in the bump (their selector contracts belong to the migration PR).
 6. **TUI + web parity:** a batch updates its TUI/web tests to the sg contract
    in the same PR; gallery/preview entries use sg's API.
 
-## 2. sg-v1.8.1 selector surface observed by B0 (snapshot; current pin is sg-v2.9.12; Segmented's row changed at sg-v2.9.4)
+## 2. sg-v1.8.1 selector surface observed by B0 (snapshot; current pin is sg-v2.9.13; Segmented's row changed at sg-v2.9.4)
 
 | Component | testID on sg? | role / accessible name | state exposed | Recommended test selector |
 |---|---|---|---|---|
