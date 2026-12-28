@@ -115,6 +115,10 @@ func (emptyEvents) LoadEvents(context.Context, kernel.Scope, int64, int) ([]kern
 	return []kernel.Event{}, nil
 }
 
+func (emptyEvents) LoadEventsRange(context.Context, kernel.Scope, kernel.EventRangeQuery) (kernel.EventRangeResult, error) {
+	return kernel.EventRangeResult{}, nil
+}
+
 func (emptyEvents) UnresolvedToolCalls(context.Context, kernel.Scope) ([]kernel.ToolCallRef, error) {
 	return nil, nil
 }

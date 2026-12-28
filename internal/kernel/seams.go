@@ -29,6 +29,10 @@ type Committer interface {
 // or missing session answers ErrNotFound, never an empty page.
 type Reader interface {
 	LoadEvents(ctx context.Context, scope Scope, afterSeq int64, limit int) ([]Event, error)
+	// LoadEventsRange serves one turn-aligned range page (jixoai/keel#681),
+	// streaming each event through q.Emit in ascending seq order with a
+	// bounded keyset scan. A foreign or missing session answers ErrNotFound.
+	LoadEventsRange(ctx context.Context, scope Scope, q EventRangeQuery) (EventRangeResult, error)
 	UnresolvedToolCalls(ctx context.Context, scope Scope) ([]ToolCallRef, error)
 	// TaskLedgerSeq reports the newest committed task.* sequence below
 	// beforeSeq (beforeSeq <= 0 means "no bound"), or 0 when the session has

@@ -1,0 +1,139 @@
+# Tasks: keel-streaming-window
+
+> Issue jixoai/keel#681. Branch `t0/streaming-window`, base `1d246e147`.
+
+## 1. Change and design
+
+- [x] 1.1 Read project/global rules, `github-collab`, issue #681, backend
+      (`internal/httpapi/server.go`, `internal/kernel/read.go`/`sqlite.go`/
+      `pg.go`/`mem.go`/`seams.go`, `internal/accessgate/matrix.go`),
+      chat-surface (`packages/chat-surface/src/*`), web (`web/src/data/core.ts`,
+      `http.ts`, `store.ts`, `conversation.tsx`, `messages.tsx`), NSH list
+      APIs (`onViewableItemsChange`, `onLoadMore*`, `measureScrollPosition`),
+      existing tests and docs.
+- [x] 1.2 Author `proposal.md`, `design.md`, this `tasks.md`, and spec deltas
+      for `session-event-range` (new), `chat-surface`, `app-shell`,
+      `localization`.
+- [x] 1.3 Turn boundary = `user.message`; running/open turn is the last
+      segment; compaction stays in its segment.
+
+## 2. Backend: turn-aligned reverse/forward range read
+
+- [x] 2.1 `internal/kernel/range.go`: `EventRangeQuery`, `EventRangePage`,
+      `LoadEventsRange` on `Kernel` + `Reader` seam, defaults (turns 100 / max
+      500, scan page 200 / max 500), validation, boundary logic.
+- [x] 2.2 `internal/kernel/sqlite_range.go`: SQLite keyset/paged implementation
+      (boundary scan over `kind='user.message'`, keyset row scan, existence
+      probe, 404 semantics); `LoadEventsRange` on `SQLiteStore`.
+- [x] 2.3 PG (`internal/kernel/pg.go` or `pg_range.go`) and Mem
+      (`internal/kernel/mem.go` or `mem_range.go`) implementations; shared
+      tests run against all backends where feasible.
+- [x] 2.4 `internal/httpapi/events_range.go`: SSE handler
+      `GET /v1/sessions/{id}/events/range` (params `before`, `after`, `turns`,
+      validation, 404/400/503, frame write + flush per event, terminal
+      `event: range` frame). Register route in `server.go` and accessgate
+      matrix (`session.read` resource rule). Update any fake `kernel.Reader`
+      test doubles (`emptyEvents`, `emptyEventReader`, `notFoundReader`,
+      harnessext/harnessapi fakes) for the added interface method.
+- [x] 2.5 Tests: `internal/kernel/range_test.go` (SQLite: turn alignment,
+      running turn, compaction, before/after/no-cursor, short/empty, tenant
+      boundary, validation); `internal/httpapi/events_range_test.go` (HTTP SSE
+      streaming over SQLite, frame ids, terminal metadata, 404/400, 100k-event
+      fixture heap/alloc bound); access gate matrix tests.
+- [x] 2.6 `go test ./internal/kernel ./internal/httpapi ./internal/accessgate`
+      + `-race` on the new tests.
+
+## 3. chat-surface windowed mode
+
+- [x] 3.1 `projection.ts`: `ProjectionOptions.pageTurns` (default 100),
+      `onEvictedTurns`, `hydrateWindow(events, { firstOrdinal })`,
+      `prependOlder(events)`, sliding-window trim in both directions (never
+      evict an open turn), keep `hydrate` unchanged.
+- [x] 3.2 `engine.ts`: `ChatSurfaceEngine` windowed surface —
+      `attachWindowed(source, { partials, pageTurns, windowTurns })`,
+      `loadOlder()`, `loadNewer()`, `window()`, `PagedEventSource` /
+      `EventRangeRequest` / `EventPage` types, legacy `list` fallback;
+      `index.ts` exports. Live stream, decisions, pending cards, stop, dedup,
+      resync preserved.
+- [x] 3.3 Tests in `packages/chat-surface/test/window.test.ts`: initial page
+      is exactly one range request (`turns=100`), no full-log list; loadOlder
+      / loadNewer cursors and hasOlder/hasNewer; running turn + compaction;
+      eviction callback + index consistency; retained window bounded across
+      10k events; legacy source fallback; live tail update sliding the window;
+      memory scaling with window not session (larger session → same retained
+      turn/index counts).
+- [x] 3.4 `cd packages/chat-surface && bun test` (and `tsc --noEmit` if
+      available).
+
+## 4. web adapter + UI sentinels
+
+- [x] 4.1 `web/src/data/http.ts`: `HttpEventSource.range()` parsing the
+      `events/range` SSE body until the `event: range` terminal frame;
+      abort/cancel safe; errors as `KeelApiError`.
+- [x] 4.2 `web/src/data/fixture.ts`: `FixtureEventSource.range()` with the same
+      turn-boundary semantics (so TUI/headless fixtures use the windowed
+      protocol).
+- [x] 4.3 `web/src/data/core.ts`: configurable `windowTurns`/`pageTurns`
+      (default 100, no fixed 500, no `limit: 2000`); `attach` uses windowed
+      mode; `loadOlder`/`loadNewer`/`window()`; turn→request/toolCall index
+      maps and eviction on `onEvictedTurns`; attachments index also drops
+      optimistic entries for evicted turns; exported `WindowState`.
+- [x] 4.4 `web/src/data/store.ts`: expose `loadOlder()`, `loadNewer()`,
+      `windowState()` (delegating to engine); keep `attach` callback handling
+      for live tail frames only; keep openSession shape, pending inputs,
+      decisions, freeze.
+- [x] 4.5 `web/src/screens/conversation.tsx`: head/tail sentinel rows
+      (`conversation-sentinel-head` / `-tail`), `onViewableItemsChange` latch
+      (in-view triggers next page; stays in view keeps loading; leave resets;
+      re-enter triggers), `onScroll` + sentinel bounds fallback, loading guard,
+      anchor preservation on prepend (`measureScrollPosition` + restore).
+      Add locale keys `conversation.window.loadingOlder` / `loadingNewer` in
+      both `en.json` and `zh-CN.json` (no hardcoded strings).
+- [x] 4.6 Tests:
+      - `web/src/data/core.test.ts` (or existing data test file): initial
+        attach requests one 100-turn range; attachment/tool-result index
+        sizes bounded by window over a long synthetic session; loadOlder /
+        loadNewer cursors; legacy source fallback.
+      - `web/src/screens/conversation.window.test.tsx` (TUI/headless):
+        initial 100-turn load only; head sentinel in viewport triggers next
+        page; sentinel leaving stops; re-entering triggers again; tail sentinel
+        into newer page (if hasNewer) or absent at live tail; short session
+        no sentinel; single turn; running turn; prepend anchor stays stable;
+        i18n keys in both locales.
+      - Existing TUI stress tests: `conversation.mounts.test.tsx`,
+        `conversation.tui.test.tsx` (stress-1000 = 500 turns; verify
+        `压测消息 500` at tail and Home/End still reaches oldest loaded page;
+        add/adjust so initial 100 turns loads and older loads via sentinel).
+- [x] 4.7 `cd web && nsh check` (with restored submodule or note environment
+      gap) and targeted `nsh test` runs.
+
+## 5. Docs
+
+- [x] 5.1 `docs/CHAT-SURFACE.md`: remove fixed 200/500 window wording; document
+      windowed streaming protocol (turn boundary, range endpoint, sentinels,
+      eviction, bounded indexes).
+- [x] 5.2 `packages/chat-surface/README.md`: windowed mode usage + window
+      defaults.
+- [x] 5.3 `web/README.md`: events/range endpoint, sentinel behavior, window
+      settings.
+- [x] 5.4 `node site/scripts/check-citations.mjs`; repoint any changed cited
+      lines (`server.go` lines cited by site docs stay intact — put the new
+      route registration on a new line without moving existing lines; if a
+      cited line moved, update the site doc + lock with `--update` after
+      verification).
+
+## 6. Gates and evidence
+
+- [x] 6.1 `go test -race ./internal/kernel ./internal/httpapi ./internal/accessgate`
+      and targeted new tests; `go vet`.
+- [x] 6.2 `cd packages/chat-surface && bun test`.
+- [x] 6.3 `cd web && nsh check`; targeted `nsh test` for touched tests
+      (headless/TUI); restore `web/nsh.lock` if modified.
+- [x] 6.4 `node scripts/i18n-lint.mjs --web web` (exit 0; baseline-aware; no
+      new hardcoded strings — avoid `--update-baseline` unless truly needed).
+- [x] 6.5 `node site/scripts/check-citations.mjs`.
+- [x] 6.6 `openspec validate keel-streaming-window --strict`.
+- [ ] 6.7 Commit with trailer `🤖jixoai/keel@fern682⌨️`, push
+      `t0/streaming-window`, open PR against `main` with `Refs #681`,
+      evidence (initial request counts, sentinel tests, memory numbers), gate
+      transcript, residuals.

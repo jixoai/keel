@@ -566,6 +566,10 @@ func (f *fakeEvents) LoadEvents(context.Context, kernel.Scope, int64, int) ([]ke
 	return f.events, nil
 }
 
+func (f *fakeEvents) LoadEventsRange(context.Context, kernel.Scope, kernel.EventRangeQuery) (kernel.EventRangeResult, error) {
+	return kernel.EventRangeResult{}, nil
+}
+
 func (f *fakeEvents) UnresolvedToolCalls(context.Context, kernel.Scope) ([]kernel.ToolCallRef, error) {
 	return nil, nil
 }

@@ -176,7 +176,10 @@ import { ChatSurfaceEngine, toAgUi } from "@keel/chat-surface";
   session-ready 边界（仍等 `run.finished`）。手动压缩且无在途 turn 时创建
   `origin=manual_compact` 的 turn。
 - **有界**：只保留最近 `windowTurns`（默认 200，`0`=不限）；裁剪时同步清 toolCall 索引与
-  已消费输入的 seq 索引；`ordinal` 继续递增。
+  已消费输入的 seq 索引；`ordinal` 继续递增。窗口化流式模式下（§10）初始只加载最近
+  `pageTurns`（默认 100）个 turn，并在头尾哨兵进入视口时按 100 turn 分段加载；保留的滑动窗口
+  （默认 `windowTurns: 300` = 3 页，web 适配层配置）在两个方向裁剪，开放 turn 永不驱逐；
+  驱逐时经 `onEvictedTurns` 通知宿主释放每 turn 的附件/工具结果索引。
 
 ### 与冻结类型的差异（types.ts 不可改）
 
@@ -274,7 +277,9 @@ requestStop & busy
 3. **turnId 派生**：服务端未带 `turnId` 时派生 `t_<seq>`；显式 id 晚到以「first identity wins」
    并入，避免重挂载。
 4. **workLog/actionTargets 落点**：冻结类型没有这两个字段（见 §4 差异表）。
-5. **渲染窗口**：默认只保留最近 200 个 turn（zcode 全量历史）；可用 `windowTurns: 0` 关闭。
+5. **渲染窗口**：投影默认 `windowTurns: 200`、`pageTurns: 100`（窗口化流式模式见 §10；
+   web 适配层用 `windowTurns: 300, pageTurns: 100`，首屏只加载最近 100 个 turn 并按哨兵
+   分段加载，不再是固定 500-turn 窗口，也不再首屏拉取全量日志）；可用 `windowTurns: 0` 关闭。
 6. **target=complete guard**：客户端无法看到 goal target 全量；本包只把 verifier 活动折算成
    `busy`，**服务端 MUST 继续执行 target guard**，客户端不以 UI 状态代替调度。
 
@@ -341,7 +346,8 @@ run.finished），`windowTurns=200`。环境：Bun 1.4.4 / Apple Silicon arm64 /
 > 共享 CI 机器上偶发的一次 >1s 暂停属于环境，不是投影复杂度。
 
 有界策略：
-- `windowTurns`（默认 200）裁剪 turn；同步清 toolCall 索引与已消费输入索引；
+- `windowTurns`（默认 200）裁剪 turn；同步清 toolCall 索引与已消费输入索引；驱逐的 turnId 经
+  `onEvictedTurns` 回调交给宿主释放附件/工具结果索引（窗口化模式下保留内存随窗口大小而非会话长度）；
 - `knownRequests` 上限 10,000（hydrate 乐观输入去重）；
 - gap 缓冲上限 4,096；
 - pending/queue 只含未消费输入；decisions 只随审批数量增长（非事件量），未做丢弃以免破坏审计。
@@ -388,3 +394,68 @@ off();
 detach();
 engine.disconnect();
 ```
+
+## 10. 流式滑动窗口（change `keel-streaming-window` / issue #681）
+
+固定 500-turn 窗口已移除。会话历史改为**按 turn 边界的流式滑动窗口**：首屏只加载最近
+`pageTurns`（默认 100）个 turn，头尾哨兵进入列表视口时按 100 turn 分段加载，滚动让不可见
+哨兵重新进入视窗时再次触发；加载本身是 `QueryDB → PIPE → SSE` 的分页流式读取。
+
+### 服务端协议：`GET /v1/sessions/{id}/events/range`
+
+- 参数：`before=<seq>`（排他上界，向更旧翻页）、`after=<seq>`（排他下界，向更新翻页）或都不带
+  （最新尾页）；`turns=<n>` 为每页 turn 边界数（默认 100，1..500）。`before` 与 `after` 不能同用
+  （400）。权限与 `GET /v1/sessions/{id}/events` 相同（`session.read` 资源规则）。
+- **turn 边界 = 已提交的 `user.message`**（与投影 `t_<seq>` 同一身份）：一个 segment 从一条
+  `user.message` 到（不含）下一条；没有 `user.message` 的会话按一个从 seq 1 起的隐式 segment
+  分页；compaction 与簿记事件留在其 seq 所属 segment 内，不拆分 segment；运行中的开放 turn
+  就是最后一个 segment（以读取时最新已提交行为止）。
+- 响应为 SSE（`text/event-stream`）：每个事件一帧 `id: <seq>` / `event: <kind>` /
+  `data: <payload JSON>`（按 seq 升序），末尾一帧 `event: range` 元数据（**不带 `id:` 行**）：
+  `{nextBeforeSeq, nextAfterSeq, hasOlder, hasNewer, turns, count}`。空页也发元数据帧。
+  跨租户/缺失会话在任何 SSE 头写出前 404；未接内核 503；非法参数 400。
+- **服务端内存有界**：存储层用 keyset 游标 + 小页扫描（`ScanPage` 默认 200，上限 500）和
+  `user.message` 边界索引查询（`LoadTurnBoundaries`/`LoadEventsReverse`）；HTTP 处理器逐帧写出并
+  flush，不整份载入日志。100k 事件夹具的堆增长有界测试见 `internal/kernel/range_test.go`。
+- 既有 `GET /v1/sessions/{id}/events` 与 `/events/stream` 契约不变；live SSE 仍以
+  `Last-Event-ID`/seq 从水位续传。
+
+### chat-surface 窗口化模式（与全量 `hydrate` 并存）
+
+- `ProjectionOptions`：`windowTurns`（默认 200，0 不限）、`pageTurns`（默认 100）、
+  `onEvictedTurns(turnIds)`；`hydrateWindow(events, {firstOrdinal?, keep?, preserveHostState?})`
+  只重建 turn 相关投影，保留宿主注入的 pending 卡栈/决策行/已知 request 表；裁掉 turn 时同步清
+  `turnById`/`toolCallIndex`/`inputsBySeq` 并回调 `onEvictedTurns`。
+- `ChatSurfaceEngine` 扩展（冻结的 `types.ts` 不变）：
+  - `attachWindowed(source, {partials, pageTurns, windowTurns})`：快照 = 一个 turn 对齐尾页
+    （默认 100 turn），随后接 live stream；
+  - `loadOlder()` / `loadNewer()`：一次一页（100 turn），并发保护；向更旧翻页越过窗口上限时
+    裁剪最新已关闭 turn（开放 turn 永不驱逐），加载后向更新翻页从保留窗口末端继续；到达 live 尾
+    后恢复普通增量 apply；
+  - `windowState()`：`loadedTurns, windowTurns, pageTurns, hasOlder, hasNewer, oldestSeq,
+    newestSeq, watermarkSeq, firstOrdinal, headBoundarySeq, tailBoundarySeq, loadingOlder, loadingNewer`；
+  - `PagedEventSource`（`EventSource` + `range({before?, after?, turns?})`）：源不支持 `range`
+    时回退旧 `list` 快照路径（`hasOlder=false`）。
+- 窗口内 turn 的 `ordinal` 保持真实（`firstOrdinal` 由服务端/边界推算），仅展示用。
+- live 尾帧在窗口被翻到旧侧时仍会落地：以 `keep="newest"` 滑到最新侧（最旧 turn 离开窗口）。
+
+### web 适配层与 UI 哨兵
+
+- `web/src/data/core.ts`：`createCoreEngine(sessionId, {windowTurns, pageTurns})`，默认
+  `windowTurns: 300`（3 页，保证 prepend 时锚点与新侧都可达）/ `pageTurns: 100`；移除
+  `windowTurns: 500` 与 `limit: 2000` 全量 attach。适配层的 `attachmentsByRequest` /
+  `toolResultsByCall` 按事件 seq 与保留窗口裁剪：窗口外条目的附件/工具结果不再驻留（乐观未提交
+  条目保留至提交或 `removeOptimistic`）。
+- `conversation.tsx`：行列表头尾挂 `window-sentinel-head` / `window-sentinel-tail` 哨兵行
+  （`WindowSentinelRow`，文案走 `t("conversation.window.loadingOlder/loadingNewer")`，两种语言
+  均有 key）。可见性判定主路径是 NSH `List` 原生 `onViewableItemsChange`（`viewabilityConfig`
+  任意可见像素即算可见）：哨兵在 `viewableItems` 中 → 触发对应方向加载；加载后哨兵仍在视口 →
+  继续触发下一页；离开视口 → 停止；再次进入 → 再次触发。`onScroll` 上用哨兵行高
+  （`onLayout` 记录）与 offset/viewport/contentSize 做确定性回退判定。加载并发由每方向
+  in-flight 守卫防重。`sentinelLoadDecision()` 为纯函数并由单测钉住。
+- 尾哨兵位于保留窗口末端边界（`tailBoundarySeq`）：更旧分页滑掉的新 turn 位于哨兵之后，滚到
+  底部让尾哨兵进入视口即可按 100 turn 重新加载到 live 尾。头哨兵始终在列表头部。
+- **锚点保持**：NSH `List` 在 prepend 时保持可见行位置（`maintainVisibleContentPosition` 负责
+  底部跟随），窗口化加载不写回读者滚动记忆。
+- 既有聊天语义保持：live SSE 尾帧、pending 卡队列、决策流/日志、压缩行、停止/忙碌状态、排序、
+  去重、乐观输入与 `hydrate` 全量 API 均不变。

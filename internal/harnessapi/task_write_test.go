@@ -104,6 +104,10 @@ func (l *memLedger) LoadEvents(_ context.Context, scope kernel.Scope, afterSeq i
 	return out, nil
 }
 
+func (l *memLedger) LoadEventsRange(context.Context, kernel.Scope, kernel.EventRangeQuery) (kernel.EventRangeResult, error) {
+	return kernel.EventRangeResult{}, nil
+}
+
 func (l *memLedger) UnresolvedToolCalls(context.Context, kernel.Scope) ([]kernel.ToolCallRef, error) {
 	return nil, nil
 }

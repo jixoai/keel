@@ -39,6 +39,10 @@ import {
 } from "./events";
 
 export const DEFAULT_WINDOW_TURNS = 200;
+/** Initial-load / per-page turn count for the windowed streaming mode
+ * (jixoai/keel#681): first paint loads one page, and each sentinel-driven
+ * load-more fetches another page of this many turn boundaries. */
+export const DEFAULT_PAGE_TURNS = 100;
 const KNOWN_REQUESTS_LIMIT = 10_000;
 const GAP_BUFFER_LIMIT = 4_096;
 const NOTE_LIMIT = 500;
@@ -50,8 +54,16 @@ export type ApplyResult = "applied" | "duplicate" | "buffered";
 
 export interface ProjectionOptions {
   sessionId: string;
-  /** Render window in turns (0 = unbounded). Default 200. */
+  /** Retained sliding-window size in turns (0 = unbounded). Default 200.
+   * In windowed mode the engine keeps a retained cap of at least two pages so
+   * a prepended older page never evicts the page the reader is looking at. */
   windowTurns?: number;
+  /** Windowed-mode page size in turns (initial load / load-more step).
+   * Default 100 (jixoai/keel#681). */
+  pageTurns?: number;
+  /** Called when turns leave the retained window (either direction) so a host
+   * can release its own per-turn indexes (attachments, MCP tool results). */
+  onEvictedTurns?: (turnIds: string[]) => void;
   /** Clock for optimistic createdAt. Default Date.now. */
   now?: () => number;
   /** Diagnostics hook for malformed payloads (never throws out of apply). */
@@ -64,6 +76,19 @@ export interface ProjectionOptions {
    * the per-call apply result alone misses resync pages and gap flushes.
    */
   onApplied?: (event: WireEvent) => void;
+}
+
+export interface WindowHydrateOptions {
+  /** 1-based ordinal of the window's first turn (display only). */
+  firstOrdinal?: number;
+  /** Which side of the cap to keep when the rebuilt window overflows:
+   * "newest" (default, live growth / newer pages) or "oldest" (an older page
+   * was prepended and the newest closed turns leave the window). */
+  keep?: "newest" | "oldest";
+  /** Keep the host-owned pending card stack and decision rows across the
+   * rebuild (the windowed engine always sets this). Default false: like
+   * hydrate(), only optimistic inputs survive. */
+  preserveHostState?: boolean;
 }
 
 interface PendingInput {
@@ -121,13 +146,21 @@ function payloadNote(payload: unknown): string | undefined {
 
 export class ConversationProjection {
   readonly sessionId: string;
-  private readonly windowTurns: number;
+  private windowTurns: number;
+  readonly pageTurns: number;
+  private readonly onEvictedTurns?: (turnIds: string[]) => void;
   private readonly now: () => number;
   private readonly onError?: (event: WireEvent, error: unknown) => void;
   private readonly onApplied?: (event: WireEvent) => void;
 
   private turns: TurnView[] = [];
   private readonly turnById = new Map<string, TurnView>();
+  /** Creation seq of each turn (the event that materialised it); used to cut
+   * the retained event window when a turn leaves the window. */
+  private readonly turnStartSeqById = new Map<string, number>();
+  /** Exclusive seq bound of the retained window when the newest turns were
+   * dropped by an older-page slide (0 = the window reaches the session tail). */
+  private newestRetainedExclusive = 0;
   private readonly toolCallIndex = new Map<string, ToolCallEntry>();
   private readonly inputsBySeq = new Map<number, InputView>();
   private readonly inputByRequest = new Map<string, InputView>();
@@ -164,6 +197,8 @@ export class ConversationProjection {
     if (!opts.sessionId) throw new Error("chat-surface: sessionId is required");
     this.sessionId = opts.sessionId;
     this.windowTurns = opts.windowTurns ?? DEFAULT_WINDOW_TURNS;
+    this.pageTurns = opts.pageTurns && opts.pageTurns > 0 ? Math.floor(opts.pageTurns) : DEFAULT_PAGE_TURNS;
+    this.onEvictedTurns = opts.onEvictedTurns;
     this.now = opts.now ?? (() => Date.now());
     this.onError = opts.onError;
     this.onApplied = opts.onApplied;
@@ -194,6 +229,16 @@ export class ConversationProjection {
     const seq = event?.seq;
     if (typeof seq !== "number" || !Number.isFinite(seq) || seq <= 0) return "duplicate";
     if (seq <= this.lastSeqValue) return "duplicate";
+    if (this.newestRetainedExclusive > 0 && seq >= this.newestRetainedExclusive) {
+      // The retained window stops below this seq (a prepended older page
+      // dropped newer turns). An event at or beyond the cut belongs to the
+      // newer side that loadNewer pages in turn-aligned order; a raw tail
+      // frame crossing the cut is ignored here rather than stretched over
+      // the missing turns (the host loads the newer page before following
+      // live again). It is not a gap: returning "duplicate" leaves the
+      // projection's watermark and gap buffer untouched.
+      return "duplicate";
+    }
     if (this.lastSeqValue > 0 && seq > this.lastSeqValue + 1) {
       if (this.gapBuffer.size < GAP_BUFFER_LIMIT) this.gapBuffer.set(seq, event);
       this.gapDetected = true;
@@ -473,9 +518,120 @@ export class ConversationProjection {
     }
   }
 
+  /** Sets the retained window size (turns). 0 keeps everything. */
+  setWindowTurns(turns: number): void {
+    this.windowTurns = turns;
+  }
+
+  /** Current retained window size (0 = unbounded). */
+  get windowSize(): number {
+    return this.windowTurns;
+  }
+
+  /** Number of turns currently held. */
+  get turnCount(): number {
+    return this.turns.length;
+  }
+
+  /**
+   * Windowed rebuild (jixoai/keel#681): rebuilds the turn projection from a
+   * retained event window WITHOUT clearing host-owned state that is not
+   * derived from these events (the pending card stack, the decision journal
+   * rows, the known-request idempotency ledger, the frozen set). Used by the
+   * windowed engine when a page loads in either direction: a prepend adds
+   * older events and renumbers the start ordinal, a newer/live append extends
+   * the window. The seq watermark never moves backwards.
+   *
+   * `firstOrdinal` is the 1-based ordinal of the window's first turn (the
+   * server's firstTurnOrdinal); ordinal stays display-only.
+   */
+  hydrateWindow(events: readonly WireEvent[], options: WindowHydrateOptions = {}): void {
+    const previousLast = this.lastSeqValue;
+    const preserve = options.preserveHostState === true;
+    const keepOldest = options.keep === "oldest";
+    if (!preserve) {
+      const optimistic: PendingInput[] = [];
+      for (const requestId of this.pendingOrder) {
+        const pending = this.pending.get(requestId);
+        if (pending && pending.view.seq === undefined) {
+          optimistic.push({
+            view: { ...pending.view },
+            requestedDelivery: pending.requestedDelivery,
+            immediate: pending.immediate,
+            wasBusyAtSubmit: pending.wasBusyAtSubmit,
+          });
+        }
+      }
+      this.pending.clear();
+      this.pendingOrder = [];
+      this.decisions = [];
+      this.decisionById.clear();
+      this.optimisticAnswerIds.clear();
+      this.optimisticRestore = optimistic;
+    }
+    this.resetTurns();
+    const ordered = [...events].sort((a, b) => a.seq - b.seq);
+    this.ordinal = Math.max(0, (options.firstOrdinal ?? 1) - 1);
+    this.keepOldestWindow = keepOldest;
+    this.replaying = true;
+    try {
+      let last = 0;
+      for (const event of ordered) {
+        if (event.seq <= last) continue;
+        last = event.seq;
+        this.applyOrdered(event);
+      }
+    } finally {
+      this.replaying = false;
+      this.keepOldestWindow = false;
+    }
+    if (keepOldest && this.windowTurns > 0) {
+      // Keep the oldest page(s) the caller asked for: drop the newest closed
+      // turns beyond the window cap, and reset the ordinal counter so a
+      // later live turn continues from the retained tail's ordinal.
+      this.dropNewestTurns(this.windowTurns);
+      const keptLast = this.turns[this.turns.length - 1];
+      this.ordinal = keptLast?.ordinal ?? this.ordinal;
+    }
+    this.lastSeqValue = Math.max(previousLast, this.lastSeqValue);
+    if (!preserve && this.optimisticRestore) {
+      for (const entry of this.optimisticRestore) {
+        if (!this.knownRequests.has(entry.view.requestId) && !this.pending.has(entry.view.requestId)) {
+          this.pending.set(entry.view.requestId, entry);
+          this.pendingOrder.push(entry.view.requestId);
+        }
+      }
+      this.optimisticRestore = null;
+    }
+  }
+
+  private optimisticRestore: PendingInput[] | null = null;
+
+  /** Clears only the turn-derived state; host-owned pending cards, decisions,
+   * known requests and the frozen set are kept for a windowed rebuild. */
+  private resetTurns(): void {
+    this.turns = [];
+    this.turnById.clear();
+    this.turnStartSeqById.clear();
+    this.newestRetainedExclusive = 0;
+    this.toolCallIndex.clear();
+    this.inputsBySeq.clear();
+    this.inputByRequest.clear();
+    this.commands = [];
+    this.commandByRequest.clear();
+    this.lastSeqValue = 0;
+    this.ordinal = 0;
+    this.compactionActive = false;
+    this.goalActive = false;
+    this.gapBuffer.clear();
+    this.gapDetected = false;
+  }
+
   private resetProjection(): void {
     this.turns = [];
     this.turnById.clear();
+    this.turnStartSeqById.clear();
+    this.newestRetainedExclusive = 0;
     this.toolCallIndex.clear();
     this.inputsBySeq.clear();
     this.inputByRequest.clear();
@@ -1215,8 +1371,55 @@ export class ConversationProjection {
     turn.workSegments.push(this.newSegment(turn, inputs[0], 0));
     this.turns.push(turn);
     this.turnById.set(turnId, turn);
-    this.trimTurns();
+    this.turnStartSeqById.set(turnId, this.lastSeqValue);
+    if (this.keepOldestWindow) {
+      // Windowed prepare in the older direction: the caller drops newest
+      // turns after the replay (dropNewestTurns) instead of trimming the
+      // oldest page that was just prepended.
+    } else {
+      this.trimTurns();
+    }
     return turn;
+  }
+
+  /** True while a keep='oldest' windowed hydrate is replaying. */
+  private keepOldestWindow = false;
+
+  /** Start seq of the oldest retained turn (0 when none). */
+  oldestRetainedSeq(): number {
+    const first = this.turns[0];
+    if (!first) return 0;
+    return this.turnStartSeqById.get(first.turnId) ?? 0;
+  }
+
+  /** Start seq of the newest turn (0 when none). */
+  newestTurnStartSeq(): number {
+    const last = this.turns[this.turns.length - 1];
+    if (!last) return 0;
+    return this.turnStartSeqById.get(last.turnId) ?? 0;
+  }
+
+  /** Last seq that belongs to the retained window: the watermark when the
+   * window reaches the tail, otherwise one before the first dropped turn. */
+  retainedEndSeq(): number {
+    if (this.newestRetainedExclusive > 0) return this.newestRetainedExclusive - 1;
+    return this.lastSeqValue;
+  }
+
+  /** Clears the upper bound: the retained window reaches the live tail. */
+  resetRetainedTailBound(): void {
+    this.newestRetainedExclusive = 0;
+  }
+
+  /** Sets the exclusive upper bound of the retained window (a newer page
+   * ended before the tail and the events beyond it are not loaded). */
+  markRetainedTailBound(exclusiveSeq: number): void {
+    this.newestRetainedExclusive = exclusiveSeq > 0 ? exclusiveSeq : 0;
+  }
+
+  /** Ordinal of the first retained turn (0 when empty). */
+  firstOrdinal(): number {
+    return this.turns[0]?.ordinal ?? 0;
   }
 
   /** A segment's start is the commit clock of the input that opened it, but
@@ -1299,20 +1502,68 @@ export class ConversationProjection {
   private trimTurns(): void {
     if (this.windowTurns <= 0) return;
     if (this.turns.length <= this.windowTurns) return;
-    const removeCount = this.turns.length - this.windowTurns;
-    const removed = this.turns.splice(0, removeCount);
-    for (const turn of removed) {
-      if (this.turnById.get(turn.turnId) === turn) this.turnById.delete(turn.turnId);
-      for (const input of turn.visibleInputs) {
-        if (input.consumed && input.seq !== undefined && this.inputsBySeq.get(input.seq) === input) {
-          this.inputsBySeq.delete(input.seq);
-        }
+    let removeCount = this.turns.length - this.windowTurns;
+    // Never evict an open turn: if the slice to drop contains one (a window
+    // smaller than the open turns, or a head turn still running), stop at it.
+    for (let i = 0; i < removeCount; i += 1) {
+      if (isOpen(this.turns[i]!.status)) {
+        removeCount = i;
+        break;
       }
-      for (const segment of turn.workSegments) {
-        for (const call of segment.toolCalls) {
-          const entry = this.toolCallIndex.get(call.toolCallId);
-          if (entry && entry.turn === turn) this.toolCallIndex.delete(call.toolCallId);
-        }
+    }
+    if (removeCount <= 0) return;
+    const removed = this.turns.splice(0, removeCount);
+    this.evictTurns(removed);
+  }
+
+  /** Drops the newest closed turns beyond `keep` (windowed prepend overflow)
+   * and returns how many turns were removed. The open tail turn is never
+   * evicted; the last turn is always kept so the view is never empty. */
+  dropNewestTurns(keep: number): number {
+    if (this.turns.length <= keep) return 0;
+    const removed: TurnView[] = [];
+    while (this.turns.length > keep && this.turns.length > 1) {
+      const tail = this.turns[this.turns.length - 1]!;
+      if (isOpen(tail.status)) break;
+      removed.push(this.turns.pop()!);
+    }
+    if (removed.length > 0) {
+      // The oldest popped turn marks where the retained window ends.
+      let minStart = 0;
+      for (const turn of removed) {
+        const start = this.turnStartSeqById.get(turn.turnId) ?? 0;
+        if (start > 0 && (minStart === 0 || start < minStart)) minStart = start;
+      }
+      if (minStart > 0) {
+        this.newestRetainedExclusive =
+          this.newestRetainedExclusive === 0
+            ? minStart
+            : Math.min(this.newestRetainedExclusive, minStart);
+      }
+      this.evictTurns(removed);
+      const keptLast = this.turns[this.turns.length - 1];
+      if (keptLast) this.ordinal = keptLast.ordinal;
+    }
+    return removed.length;
+  }
+
+  private evictTurns(removed: TurnView[]): void {
+    for (const turn of removed) this.unindexTurn(turn);
+    if (removed.length > 0) this.onEvictedTurns?.(removed.map((turn) => turn.turnId));
+  }
+
+  private unindexTurn(turn: TurnView): void {
+    if (this.turnById.get(turn.turnId) === turn) this.turnById.delete(turn.turnId);
+    this.turnStartSeqById.delete(turn.turnId);
+    for (const input of turn.visibleInputs) {
+      if (input.consumed && input.seq !== undefined && this.inputsBySeq.get(input.seq) === input) {
+        this.inputsBySeq.delete(input.seq);
+      }
+    }
+    for (const segment of turn.workSegments) {
+      for (const call of segment.toolCalls) {
+        const entry = this.toolCallIndex.get(call.toolCallId);
+        if (entry && entry.turn === turn) this.toolCallIndex.delete(call.toolCallId);
       }
     }
   }

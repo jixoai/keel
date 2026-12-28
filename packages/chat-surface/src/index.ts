@@ -34,18 +34,27 @@ export type {
 
 export {
   ConversationProjection,
+  DEFAULT_PAGE_TURNS,
   DEFAULT_WINDOW_TURNS,
   type ApplyResult,
   type ProjectionOptions,
+  type WindowHydrateOptions,
 } from "./projection";
 
 export {
   ChatSurfaceEngine,
   createSurfaceEngine,
+  isPagedEventSource,
   type AttachOptions,
   type EngineOptions,
+  type EventPage,
+  type EventRangeRequest,
+  type LoadPageResult,
+  type PagedEventSource,
   type PartialFrame,
   type SubmitOptions,
+  type WindowState,
+  type WindowedAttachOptions,
 } from "./engine";
 
 export {

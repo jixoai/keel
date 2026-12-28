@@ -3239,5 +3239,7 @@
   "settings.models.catalog.applyDraft": "套用为草稿参数",
   "settings.models.catalog.applyDraftA11y": "把模型目录参数套用为草稿默认值",
   "settings.models.catalog.rowApply": "套用目录参数",
-  "settings.models.catalog.iconMark": "创作者品牌标记"
+  "settings.models.catalog.iconMark": "创作者品牌标记",
+  "conversation.window.loadingOlder": "正在加载更早的消息…",
+  "conversation.window.loadingNewer": "正在加载更新的消息…"
 }

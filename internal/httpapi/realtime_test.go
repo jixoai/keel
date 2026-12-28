@@ -169,6 +169,10 @@ func (emptyEventReader) LoadEvents(context.Context, kernel.Scope, int64, int) ([
 	return nil, nil
 }
 
+func (emptyEventReader) LoadEventsRange(context.Context, kernel.Scope, kernel.EventRangeQuery) (kernel.EventRangeResult, error) {
+	return kernel.EventRangeResult{}, nil
+}
+
 func (emptyEventReader) UnresolvedToolCalls(context.Context, kernel.Scope) ([]kernel.ToolCallRef, error) {
 	return nil, nil
 }
@@ -408,6 +412,10 @@ type notFoundReader struct{}
 
 func (notFoundReader) LoadEvents(context.Context, kernel.Scope, int64, int) ([]kernel.Event, error) {
 	return nil, kernel.ErrNotFound
+}
+
+func (notFoundReader) LoadEventsRange(context.Context, kernel.Scope, kernel.EventRangeQuery) (kernel.EventRangeResult, error) {
+	return kernel.EventRangeResult{}, kernel.ErrNotFound
 }
 
 func (notFoundReader) UnresolvedToolCalls(context.Context, kernel.Scope) ([]kernel.ToolCallRef, error) {
