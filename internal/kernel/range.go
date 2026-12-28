@@ -3,6 +3,8 @@ package kernel
 import (
 	"context"
 	"fmt"
+
+	"github.com/google/uuid"
 )
 
 // Turn-aligned range reads (jixoai/keel#681).
@@ -52,6 +54,21 @@ type EventRangeResult struct {
 	HasOlder     bool
 	HasNewer     bool
 	Count        int
+	// FirstOrdinal is the 1-based ordinal of the page's first turn (0 when
+	// the page is empty). Derived from the turn boundaries before the page's
+	// first event, so a client window keeps true display ordinals without
+	// hand-fed state (jixoai/keel#687).
+	FirstOrdinal int
+	// LastOrdinal is the 1-based ordinal of the page's last turn (0 when the
+	// page is empty).
+	LastOrdinal int
+}
+
+// turnBoundaryCounter is the optional store capability the range read uses to
+// label a page with absolute turn ordinals. It is declared here (not on the
+// LogStore seam) so adding ordinal metadata does not widen every store fake.
+type turnBoundaryCounter interface {
+	CountTurnBoundaries(ctx context.Context, tenantID, sessionID uuid.UUID, beforeSeq int64) (int, error)
 }
 
 func normalizeRangeQuery(q EventRangeQuery) (EventRangeQuery, error) {
@@ -102,6 +119,23 @@ func (k *Kernel) LoadEventsRange(ctx context.Context, scope Scope, q EventRangeQ
 
 func (k *Kernel) rangeEvents(ctx context.Context, scope Scope, q EventRangeQuery) (EventRangeResult, error) {
 	tenantID, sessionID := scope.TenantID, scope.SessionID
+	counter, hasCounter := k.log.(turnBoundaryCounter)
+	// turnOrdinal returns the 1-based ordinal of the turn containing seq: the
+	// number of user.message boundaries at or before seq (1 when the session
+	// has no boundary yet). It is display metadata only.
+	turnOrdinal := func(seq int64) (int, error) {
+		if !hasCounter || seq <= 0 {
+			return 0, nil
+		}
+		count, err := counter.CountTurnBoundaries(ctx, tenantID, sessionID, seq+1)
+		if err != nil {
+			return 0, err
+		}
+		if count == 0 {
+			return 1, nil
+		}
+		return count, nil
+	}
 
 	// streamPage emits rows with startExclusive <= seq < endExclusive (a zero
 	// endExclusive means "to the tail"), page by page via the bounded keyset
@@ -178,12 +212,24 @@ func (k *Kernel) rangeEvents(ctx context.Context, scope Scope, q EventRangeQuery
 			return EventRangeResult{}, err
 		}
 		result.NextBeforeSeq, result.NextAfterSeq, result.Count = first, last, count
+		if count == 0 {
+			// An empty newer page (cursor at/past the tail) has no newer work
+			// and no page edge to probe: both existence flags are false so a
+			// client cannot loop on a sentinel forever (design.md:109).
+			return result, nil
+		}
 		result.HasNewer, err = hasRowAfter(last)
 		if err != nil {
 			return EventRangeResult{}, err
 		}
 		result.HasOlder, err = hasRowBefore(q.After + 1)
 		if err != nil {
+			return EventRangeResult{}, err
+		}
+		if result.FirstOrdinal, err = turnOrdinal(first); err != nil {
+			return EventRangeResult{}, err
+		}
+		if result.LastOrdinal, err = turnOrdinal(last); err != nil {
 			return EventRangeResult{}, err
 		}
 		return result, nil
@@ -208,12 +254,22 @@ func (k *Kernel) rangeEvents(ctx context.Context, scope Scope, q EventRangeQuery
 			return EventRangeResult{}, err
 		}
 		result.NextBeforeSeq, result.NextAfterSeq, result.Count = first, last, count
+		if count == 0 {
+			// before at/below the first row: no page edge, no sentinels.
+			return result, nil
+		}
 		result.HasOlder, err = hasRowBefore(start)
 		if err != nil {
 			return EventRangeResult{}, err
 		}
 		result.HasNewer, err = hasRowAfter(q.Before - 1)
 		if err != nil {
+			return EventRangeResult{}, err
+		}
+		if result.FirstOrdinal, err = turnOrdinal(first); err != nil {
+			return EventRangeResult{}, err
+		}
+		if result.LastOrdinal, err = turnOrdinal(last); err != nil {
 			return EventRangeResult{}, err
 		}
 		return result, nil
@@ -237,12 +293,21 @@ func (k *Kernel) rangeEvents(ctx context.Context, scope Scope, q EventRangeQuery
 			return EventRangeResult{}, err
 		}
 		result.NextBeforeSeq, result.NextAfterSeq, result.Count = first, last, count
+		if count == 0 {
+			return result, nil
+		}
 		result.HasOlder, err = hasRowBefore(start)
 		if err != nil {
 			return EventRangeResult{}, err
 		}
 		// A tail page has nothing newer by definition.
 		result.HasNewer = false
+		if result.FirstOrdinal, err = turnOrdinal(first); err != nil {
+			return EventRangeResult{}, err
+		}
+		if result.LastOrdinal, err = turnOrdinal(last); err != nil {
+			return EventRangeResult{}, err
+		}
 		return result, nil
 	}
 }

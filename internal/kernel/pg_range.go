@@ -88,3 +88,16 @@ func (s *PGStore) LoadTurnBoundaries(ctx context.Context, tenantID, sessionID uu
 	}
 	return out, nil
 }
+
+// CountTurnBoundaries is the PG form of SQLiteStore.CountTurnBoundaries.
+func (s *PGStore) CountTurnBoundaries(ctx context.Context, tenantID, sessionID uuid.UUID, beforeSeq int64) (int, error) {
+	var count int
+	if err := s.db.QueryRow(ctx,
+		`SELECT COUNT(*) FROM events
+		 WHERE tenant_id = $1 AND session_id = $2 AND kind = 'user.message'
+		   AND ($3 <= 0 OR seq < $3)`,
+		tenantID, sessionID, beforeSeq).Scan(&count); err != nil {
+		return 0, fmt.Errorf("kernel: count turn boundaries: %w", err)
+	}
+	return count, nil
+}

@@ -1149,7 +1149,10 @@ export class FixtureClient implements SettingsApi, BoardApi {
 
   source(sessionId: string): PagedEventSource {
     const peer = this.need(sessionId);
+    // `sessionId` is an additive source identity the core uses to match an
+    // in-place reattach of the same session (jixoai/keel#687 P2-6).
     return {
+      sessionId,
       list: async (after: number, limit = 500) =>
         peer.events.filter((event) => event.seq > after).slice(0, limit),
       // Turn-aligned range paging (jixoai/keel#681): mirrors the server's
@@ -1162,7 +1165,9 @@ export class FixtureClient implements SettingsApi, BoardApi {
         if (req.after !== undefined && req.after > 0) {
           const startIdx = boundaries.findIndex((seq) => seq > req.after!);
           if (startIdx < 0) {
-            return { events: [], nextBeforeSeq: 0, nextAfterSeq: 0, hasOlder: true, hasNewer: false, firstOrdinal: boundaries.length + 1 };
+            // Empty page past the tail: no newer work, no page edge; both
+            // existence flags false (jixoai/keel#687 P2-5).
+            return { events: [], nextBeforeSeq: 0, nextAfterSeq: 0, hasOlder: false, hasNewer: false };
           }
           const endIdx = startIdx + turns;
           const endSeq = endIdx < boundaries.length ? boundaries[endIdx]! : Number.MAX_SAFE_INTEGER;
@@ -1212,7 +1217,7 @@ export class FixtureClient implements SettingsApi, BoardApi {
         };
       },
       stream: (opts) => this.stream(peer, opts),
-    };
+    } as PagedEventSource & { sessionId: string };
   }
 
   /** The last `count` events at or before `lastSeq`, the same window the HTTP

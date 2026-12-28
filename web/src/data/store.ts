@@ -5538,16 +5538,24 @@ class KeelStore {
     const sessionId = this.activeId();
     const engine = this.engine;
     if (!sessionId || !engine) return;
-    // Restart the stream so the server's partial side channel follows.
-    this.unsubscribeStream?.();
+    // Restart the stream so the server's partial side channel follows. The
+    // engine/adaptor reattaches the same session source in place: the old
+    // stream is cancelled inside attach and the retained window (loaded
+    // older pages) stays instead of resetting to the first page
+    // (jixoai/keel#687 P2-6).
     this.unsubscribeStream = null;
     const detach = await engine.attach(
       this.client.source(sessionId),
       enabled,
       (event) => this.onLiveEvent(event),
     );
-    if (this.engine === engine) this.unsubscribeStream = detach;
-    else detach();
+    if (this.engine === engine) {
+      // The engine cancels the old stream inside the in-place reattach; the
+      // previous cleanup function must not run (it would disconnect the window).
+      this.unsubscribeStream = detach;
+    } else {
+      detach();
+    }
   }
 
   dismissNotice() {

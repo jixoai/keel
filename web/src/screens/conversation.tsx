@@ -121,10 +121,34 @@ export function sentinelLoadDecision(
   visible: { head: boolean; tail: boolean },
   window: { hasOlder: boolean; hasNewer: boolean },
 ): { direction: "head" | "tail" | null; latch: { head: boolean; tail: boolean } } {
-  return {
-    direction: visible.head && window.hasOlder ? "head" : visible.tail && window.hasNewer ? "tail" : null,
-    latch: { head: visible.head, tail: visible.tail },
+  // A sentinel that was already visible stays latched only while its direction
+  // still has pages; a direction whose pages ran out clears its latch so the
+  // sentinel row disappearing does not keep a phantom visible state.
+  const latch = {
+    head: visible.head && window.hasOlder,
+    tail: visible.tail && window.hasNewer,
   };
+  return {
+    // Head wins when both are visible (older pages load before newer ones).
+    direction: latch.head ? "head" : latch.tail ? "tail" : null,
+    latch,
+  };
+}
+
+/** Applies one sentinel visibility report: updates the latch and invokes the
+ * loader for the decided direction (null when no page exists that way). The
+ * conversation component uses this exact function, so the pure decision is not
+ * dead code and its range/visibility rules are the live behavior
+ * (jixoai/keel#687 P2-9). */
+export function applySentinelDecision(
+  previous: { head: boolean; tail: boolean },
+  visible: { head: boolean; tail: boolean },
+  window: { hasOlder: boolean; hasNewer: boolean },
+  load: (direction: "head" | "tail") => void,
+): { head: boolean; tail: boolean } {
+  const decision = sentinelLoadDecision(previous, visible, window);
+  if (decision.direction !== null) load(decision.direction);
+  return decision.latch;
 }
 /** Measured sentinel row heights (onLayout). The scroll fallback compares the
  * list's offset/size/contentSize against these bounds: the head sentinel is
@@ -592,20 +616,15 @@ function LlmConversation(props: {
     const previous = sentinelVisible();
     const windowed = store.windowState();
     if (!windowed) return;
-    const decision = sentinelLoadDecision(
+    const latch = applySentinelDecision(
       previous,
       { head: headVisible, tail: tailVisible },
       { hasOlder: windowed.hasOlder, hasNewer: windowed.hasNewer },
+      (direction) => loadDirection(direction),
     );
-    if (previous.head !== decision.latch.head || previous.tail !== decision.latch.tail) {
-      sentinelVisible.set(decision.latch);
+    if (previous.head !== latch.head || previous.tail !== latch.tail) {
+      sentinelVisible.set(latch);
     }
-    // A sentinel inside the viewport triggers its direction's next page; the
-    // engine itself dedupes when the sentinel remains visible after a load and
-    // its notify re-fires the viewability latch.
-    if (headVisible) loadDirection("head");
-    if (tailVisible) loadDirection("tail");
-    void decision;
   };
   /** Deterministic fallback before viewability has reported: uses the list's
    * measured scroll offset / viewport height and the sentinel bounds stored by

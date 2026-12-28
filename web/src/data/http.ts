@@ -4678,8 +4678,8 @@ export class HttpEventSource implements EventSource {
       nextAfterSeq: meta.nextAfterSeq ?? (events.length ? events[events.length - 1]!.seq : 0),
       hasOlder: meta.hasOlder === true,
       hasNewer: meta.hasNewer === true,
-      ...(meta.firstOrdinal !== undefined ? { firstOrdinal: meta.firstOrdinal } : {}),
-      ...(meta.lastOrdinal !== undefined ? { lastOrdinal: meta.lastOrdinal } : {}),
+      ...(typeof meta.firstOrdinal === "number" && meta.firstOrdinal > 0 ? { firstOrdinal: meta.firstOrdinal } : {}),
+      ...(typeof meta.lastOrdinal === "number" && meta.lastOrdinal > 0 ? { lastOrdinal: meta.lastOrdinal } : {}),
     };
   }
 

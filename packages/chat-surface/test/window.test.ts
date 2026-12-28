@@ -77,8 +77,8 @@ class PagedFakeSource implements PagedEventSource {
         nextAfterSeq: page.length ? page[page.length - 1]!.seq : 0,
         hasOlder: true,
         hasNewer: endIdx < boundarySeqs.length,
-        firstOrdinal: ordinalOfBoundary(boundarySeqs[startIdx]!) || startIdx + 1,
-        lastOrdinal: ordinalOfBoundary(boundarySeqs[Math.min(endIdx, boundarySeqs.length) - 1]!),
+        firstOrdinal: boundarySeqs[startIdx] !== undefined ? ordinalOfBoundary(boundarySeqs[startIdx]!) : startIdx + 1,
+        lastOrdinal: ordinalOfBoundary(boundarySeqs[Math.min(endIdx, boundarySeqs.length) - 1] ?? 0) || startIdx + turns,
       };
     }
     let endExclusive: number;
@@ -115,7 +115,7 @@ class PagedFakeSource implements PagedEventSource {
       hasOlder,
       hasNewer: endExclusive !== Number.MAX_SAFE_INTEGER,
       firstOrdinal: startIdx + 1,
-      lastOrdinal: startIdx + turns,
+      lastOrdinal: Math.min(startIdx + turns, boundarySeqs.length),
     };
   }
 
@@ -315,6 +315,106 @@ describe("windowed mode", () => {
     expect(large.toolCalls).toBe(100);
   });
 
+  test("open tail turn keeps the retained window bounded across repeated loadOlder", async () => {
+    const events = buildTurns(500);
+    // Turn 500 is still running: its run.finished has not committed.
+    events.pop();
+    const evicted: string[] = [];
+    const source = new PagedFakeSource(events);
+    const engine = new ChatSurfaceEngine({
+      sessionId: "s-open-window",
+      windowTurns: 100,
+      pageTurns: 100,
+      onEvictedTurns: (ids) => evicted.push(...ids),
+    });
+    await engine.attachWindowed(source, { pageTurns: 100, windowTurns: 100 });
+    const loaded: number[] = [engine.windowState().loadedTurns];
+    for (let i = 0; i < 5; i += 1) {
+      await engine.loadOlder();
+      loaded.push(engine.windowState().loadedTurns);
+    }
+    expect(loaded.every((n) => n <= 100)).toBe(true);
+    expect(engine.windowState().loadedTurns).toBeLessThanOrEqual(100);
+    expect(engine.view().turns).toHaveLength(100);
+    // The open tail turn is never evicted, although closed Turns newer than
+    // the cap leave the window and eviction is reported to the host.
+    const texts = engine.view().turns.map((turn) => turn.visibleInputs[0]?.text);
+    expect(texts).toContain("question 500");
+    expect(evicted.length).toBeGreaterThan(0);
+    engine.disconnect();
+  });
+
+  test("live tail event beyond a retained cut reports the gap and loadNewer fills it", async () => {
+    const events = buildTurns(500);
+    const source = new PagedFakeSource(events);
+    const engine = new ChatSurfaceEngine({ sessionId: "s-live-gap", windowTurns: 300, pageTurns: 100 });
+    await engine.attachWindowed(source, { pageTurns: 100, windowTurns: 300 });
+    for (let i = 0; i < 4; i += 1) await engine.loadOlder();
+    expect(engine.windowState().loadedTurns).toBe(300);
+    const lastSeq = events[events.length - 1]!.seq;
+    source.emit(userMessage(lastSeq + 1, "question 501", { requestId: "r501" }));
+    const state = engine.windowState();
+    // The live event landed, but turns between the retained prefix and it are
+    // missing: that gap must be visible to the host (hasNewer + boundary).
+    expect(state.hasNewer).toBe(true);
+    expect(state.tailBoundarySeq).toBeGreaterThan(0);
+    expect(state.loadedTurns).toBeLessThanOrEqual(300);
+    const filled = await engine.loadNewer();
+    expect(filled.skipped).toBe(false);
+    const texts = engine.view().turns.map((turn) => turn.visibleInputs[0]?.text);
+    expect(texts).toContain("question 301");
+    expect(texts).toContain("question 501");
+    engine.disconnect();
+  });
+
+  test("reconnect/resync applied turn stays in the retained cache for the next loadOlder", async () => {
+    const events = buildTurns(500);
+    const source = new PagedFakeSource(events);
+    const engine = new ChatSurfaceEngine({ sessionId: "s-resync-cache", windowTurns: 300, pageTurns: 100 });
+    await engine.attachWindowed(source, { pageTurns: 100, windowTurns: 300 });
+    const lastSeq = events[events.length - 1]!.seq;
+    const turn501 = buildTurns(1).map((event, index) => ({ ...event, seq: lastSeq + 1 + index }));
+    source.events.push(...turn501);
+    // The reconnect resync applies the missed turn through applyMany.
+    engine.applyMany(turn501);
+    expect(engine.view().turns[engine.view().turns.length - 1]!.visibleInputs[0]!.text).toBe("question 1");
+    await engine.loadOlder();
+    const view = engine.view();
+    expect(view.turns[view.turns.length - 1]!.visibleInputs[0]!.text).toBe("question 1");
+    expect(engine.windowState().watermarkSeq).toBe(lastSeq + turn501.length);
+    engine.disconnect();
+  });
+
+  test("ordinals derive from server metadata (lastOrdinal fallback) for a real-server-shaped page", async () => {
+    const source = new PagedFakeSource(buildTurns(500));
+    const bare = {
+      list: source.list.bind(source),
+      stream: source.stream.bind(source),
+      eventCount: 0,
+      async range(req: { before?: number; after?: number; turns?: number }) {
+        const page = await source.range(req);
+        // The pre-fix server sent no ordinals at all; a page with only
+        // lastOrdinal still lets the client keep true display ordinals.
+        const last = page.lastOrdinal;
+        return {
+          events: page.events,
+          nextBeforeSeq: page.nextBeforeSeq,
+          nextAfterSeq: page.nextAfterSeq,
+          hasOlder: page.hasOlder,
+          hasNewer: page.hasNewer,
+          ...(typeof last === "number" ? { lastOrdinal: last } : {}),
+        };
+      },
+    };
+    const engine = new ChatSurfaceEngine({ sessionId: "s-ordinals", windowTurns: 300, pageTurns: 100 });
+    await engine.attachWindowed(bare, { pageTurns: 100, windowTurns: 300 });
+    expect(engine.view().turns[0]!.ordinal).toBe(401);
+    expect(engine.view().turns[99]!.ordinal).toBe(500);
+    await engine.loadOlder();
+    expect(engine.view().turns[0]!.ordinal).toBe(301);
+    engine.disconnect();
+  });
+
   test("a legacy EventSource without range falls back to list and disables older paging", async () => {
     const legacy: EventSource = {
       list: async (after, limit = 500) => buildTurns(50).filter((e) => e.seq > after).slice(0, limit),
@@ -340,5 +440,19 @@ describe("windowed mode", () => {
     engine.hydrate(events);
     expect(engine.view().turns).toHaveLength(20);
     expect(engine.view().turns[0]!.ordinal).toBe(1);
+  });
+});
+
+describe("projection open tail cap", () => {
+  test("dropNewestTurns counts the open tail and still caps the window", async () => {
+    const events = buildTurns(500);
+    events.pop(); // last turn stays open
+    const source = new PagedFakeSource(events);
+    const engine = new ChatSurfaceEngine({ sessionId: "s-drop-open", windowTurns: 100, pageTurns: 100 });
+    await engine.attachWindowed(source, { pageTurns: 100, windowTurns: 100 });
+    await engine.loadOlder();
+    expect(engine.view().turns).toHaveLength(100);
+    const texts = engine.view().turns.map((t) => t.visibleInputs[0]?.text);
+    expect(texts).toContain("question 500");
   });
 });

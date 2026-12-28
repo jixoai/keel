@@ -48,6 +48,18 @@ events stay in their segment; an open turn is the last segment.
 - **THEN** one page is returned with `hasOlder=false` (and `hasNewer=false`),
   or an empty page with a terminal metadata frame
 
+#### Scenario: empty cursor page past an edge
+- **WHEN** `after=` is at/ past the session tail or `before=` is below the
+  first event
+- **THEN** the page is empty and the terminal metadata reports
+  `hasOlder=false, hasNewer=false` with zero cursors/ordinals
+
+#### Scenario: page ordinal metadata
+- **WHEN** a non-empty page is returned
+- **THEN** the terminal metadata carries `firstOrdinal`/`lastOrdinal`, the
+  1-based ordinals of the page's first/last turns derived from the session's
+  `user.message` boundaries
+
 ### Requirement: Streaming SSE wire and cursors
 
 The endpoint MUST answer `text/event-stream` with one SSE frame per event
@@ -66,6 +78,12 @@ before headers; an unwired reader MUST answer 503.
 - **WHEN** a caller reads another tenant's session range
 - **THEN** the server answers 404 and the body contains no events
 
+#### Scenario: same-tenant sibling session isolation
+- **WHEN** the same tenant owns another session with events, and the tenant
+  file carries a foreign-tenant-labelled row
+- **THEN** every range/cursor/boundary read returns only the requested
+  session's own rows (neither the sibling's nor the foreign row leaks)
+
 ### Requirement: Bounded server-side scan
 
 The store read path MUST use keyset scans with a bounded page size (default
@@ -79,6 +97,12 @@ reader applies backpressure instead of buffering the whole page.
 - **WHEN** the range reader pages through a 100,000-event session
 - **THEN** heap growth stays bounded (no allocation proportional to the full
   log) and each page is emitted incrementally
+
+#### Scenario: per-frame flush
+- **WHEN** the handler emits event frames
+- **THEN** each event frame is flushed before the next write and before the
+  terminal metadata frame (a recorded Write/Flush interleaving proves it; a
+  deleted per-frame flush fails the test)
 
 ### Requirement: Route permission mirrors session read
 

@@ -237,7 +237,14 @@ export class ConversationProjection {
       // the missing turns (the host loads the newer page before following
       // live again). It is not a gap: returning "duplicate" leaves the
       // projection's watermark and gap buffer untouched.
-      return "duplicate";
+      //
+      // The one retained turn that may sit beyond the cut is a running/open
+      // tail turn kept across the sliding gap (open turns are never evicted):
+      // its own live frames must still land on that turn instead of being
+      // dropped as beyond-the-cut events. A user.message while a turn is open
+      // only queues a pending card (no new turn is spliced in).
+      const openTailStart = this.retainedOpenTailStartSeq();
+      if (openTailStart === 0 || seq < openTailStart) return "duplicate";
     }
     if (this.lastSeqValue > 0 && seq > this.lastSeqValue + 1) {
       if (this.gapBuffer.size < GAP_BUFFER_LIMIT) this.gapBuffer.set(seq, event);
@@ -549,6 +556,13 @@ export class ConversationProjection {
     const previousLast = this.lastSeqValue;
     const preserve = options.preserveHostState === true;
     const keepOldest = options.keep === "oldest";
+    // A retained turn that survives the rebuild keeps its display ordinal
+    // (the window can hold a gap when an open tail turn is kept across a
+    // sliding prepend, so replay positions alone would renumber it).
+    const previousOrdinals = preserve ? new Map<string, number>() : null;
+    if (previousOrdinals) {
+      for (const turn of this.turns) previousOrdinals.set(turn.turnId, turn.ordinal);
+    }
     if (!preserve) {
       const optimistic: PendingInput[] = [];
       for (const requestId of this.pendingOrder) {
@@ -592,6 +606,16 @@ export class ConversationProjection {
       this.dropNewestTurns(this.windowTurns);
       const keptLast = this.turns[this.turns.length - 1];
       this.ordinal = keptLast?.ordinal ?? this.ordinal;
+    }
+    if (previousOrdinals) {
+      let maxOrdinal = 0;
+      for (const turn of this.turns) {
+        const previous = previousOrdinals.get(turn.turnId);
+        if (previous !== undefined) turn.ordinal = previous;
+        if (turn.ordinal > maxOrdinal) maxOrdinal = turn.ordinal;
+      }
+      const keptLast = this.turns[this.turns.length - 1];
+      if (keptLast) this.ordinal = maxOrdinal;
     }
     this.lastSeqValue = Math.max(previousLast, this.lastSeqValue);
     if (!preserve && this.optimisticRestore) {
@@ -1400,10 +1424,21 @@ export class ConversationProjection {
   }
 
   /** Last seq that belongs to the retained window: the watermark when the
-   * window reaches the tail, otherwise one before the first dropped turn. */
+   * window reaches the tail (or a retained tail turn sits beyond a sliding
+   * gap), otherwise one before the first dropped turn. */
   retainedEndSeq(): number {
-    if (this.newestRetainedExclusive > 0) return this.newestRetainedExclusive - 1;
+    if (this.newestRetainedExclusive > 0) {
+      if (this.retainedBeyondCutStartSeq() > 0) return this.lastSeqValue;
+      return this.newestRetainedExclusive - 1;
+    }
     return this.lastSeqValue;
+  }
+
+  /** The exclusive upper cut of the retained window when newer turns were
+   * dropped by an older-page slide (0 when the window reaches the live tail).
+   * Turn starts at or beyond this seq are not in the retained prefix. */
+  retainedCutExclusive(): number {
+    return this.newestRetainedExclusive;
   }
 
   /** Clears the upper bound: the retained window reaches the live tail. */
@@ -1420,6 +1455,34 @@ export class ConversationProjection {
   /** Ordinal of the first retained turn (0 when empty). */
   firstOrdinal(): number {
     return this.turns[0]?.ordinal ?? 0;
+  }
+
+  /** Start seq of a retained tail turn that sits beyond the cut (older-page
+   * eviction kept the tail turn across a gap) — 0 when none. */
+  retainedBeyondCutStartSeq(): number {
+    if (this.newestRetainedExclusive <= 0) return 0;
+    const last = this.turns[this.turns.length - 1];
+    if (!last) return 0;
+    const start = this.turnStartSeqById.get(last.turnId) ?? 0;
+    return start >= this.newestRetainedExclusive ? start : 0;
+  }
+
+  /** Start seq of a retained open tail turn that sits beyond the cut, or 0.
+   * Its live frames are the only events at or beyond `newestRetainedExclusive`
+   * that may still apply. */
+  retainedOpenTailStartSeq(): number {
+    const last = this.turns[this.turns.length - 1];
+    if (!last || !isOpen(last.status)) return 0;
+    return this.retainedBeyondCutStartSeq();
+  }
+
+  /** Whether an event at this seq may be applied while the retained window
+   * stops below the tail (it belongs to a retained open tail turn). */
+  allowsBeyondRetainedCut(seq: number): boolean {
+    if (this.newestRetainedExclusive <= 0) return true;
+    if (seq < this.newestRetainedExclusive) return true;
+    const openTailStart = this.retainedOpenTailStartSeq();
+    return openTailStart > 0 && seq >= openTailStart;
   }
 
   /** A segment's start is the commit clock of the input that opened it, but
@@ -1502,32 +1565,49 @@ export class ConversationProjection {
   private trimTurns(): void {
     if (this.windowTurns <= 0) return;
     if (this.turns.length <= this.windowTurns) return;
-    let removeCount = this.turns.length - this.windowTurns;
-    // Never evict an open turn: if the slice to drop contains one (a window
-    // smaller than the open turns, or a head turn still running), stop at it.
-    for (let i = 0; i < removeCount; i += 1) {
-      if (isOpen(this.turns[i]!.status)) {
-        removeCount = i;
-        break;
-      }
+    // Retained turns never exceed the window, and an open turn is never
+    // evicted: drop the oldest CLOSED turns until the cap holds. If an open
+    // turn is older than the evicted ones, the retained window keeps it with a
+    // gap (tail sentinel/loadNewer semantics; jixoai/keel#687 P1-1).
+    const removeCount = this.turns.length - this.windowTurns;
+    const remove = new Set<TurnView>();
+    for (let i = 0; i < this.turns.length && remove.size < removeCount; i += 1) {
+      const turn = this.turns[i]!;
+      if (isOpen(turn.status)) continue;
+      remove.add(turn);
     }
-    if (removeCount <= 0) return;
-    const removed = this.turns.splice(0, removeCount);
+    if (remove.size === 0) return;
+    const removed: TurnView[] = [];
+    this.turns = this.turns.filter((turn) => {
+      if (remove.has(turn)) {
+        removed.push(turn);
+        return false;
+      }
+      return true;
+    });
     this.evictTurns(removed);
   }
 
   /** Drops the newest closed turns beyond `keep` (windowed prepend overflow)
-   * and returns how many turns were removed. The open tail turn is never
-   * evicted; the last turn is always kept so the view is never empty. */
+   * and returns how many turns were removed. The retained count stays within
+   * `keep`: an open turn is never evicted, but it is COUNTED in the window,
+   * so closed turns newer than it (or beyond the cap) leave the window; when
+   * an open tail turn stays and the evicted closed turns sit before it, the
+   * retained window has a gap (the tail sentinel/loadNewer fills it). */
   dropNewestTurns(keep: number): number {
     if (this.turns.length <= keep) return 0;
     const removed: TurnView[] = [];
-    while (this.turns.length > keep && this.turns.length > 1) {
-      const tail = this.turns[this.turns.length - 1]!;
-      if (isOpen(tail.status)) break;
-      removed.push(this.turns.pop()!);
+    const dropped = new Set<TurnView>();
+    let remaining = this.turns.length;
+    for (let i = this.turns.length - 1; i >= 0 && remaining > keep; i -= 1) {
+      const turn = this.turns[i]!;
+      if (isOpen(turn.status)) continue;
+      removed.push(turn);
+      dropped.add(turn);
+      remaining -= 1;
     }
     if (removed.length > 0) {
+      this.turns = this.turns.filter((turn) => !dropped.has(turn));
       // The oldest popped turn marks where the retained window ends.
       let minStart = 0;
       for (const turn of removed) {

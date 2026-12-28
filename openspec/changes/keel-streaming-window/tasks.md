@@ -19,9 +19,10 @@
 
 ## 2. Backend: turn-aligned reverse/forward range read
 
-- [x] 2.1 `internal/kernel/range.go`: `EventRangeQuery`, `EventRangePage`,
+- [x] 2.1 `internal/kernel/range.go`: `EventRangeQuery`, `EventRangeResult`,
       `LoadEventsRange` on `Kernel` + `Reader` seam, defaults (turns 100 / max
-      500, scan page 200 / max 500), validation, boundary logic.
+      500, scan page 200 / max 500), validation, boundary logic, page ordinal
+      metadata (`FirstOrdinal`/`LastOrdinal`).
 - [x] 2.2 `internal/kernel/sqlite_range.go`: SQLite keyset/paged implementation
       (boundary scan over `kind='user.message'`, keyset row scan, existence
       probe, 404 semantics); `LoadEventsRange` on `SQLiteStore`.
@@ -46,9 +47,9 @@
 ## 3. chat-surface windowed mode
 
 - [x] 3.1 `projection.ts`: `ProjectionOptions.pageTurns` (default 100),
-      `onEvictedTurns`, `hydrateWindow(events, { firstOrdinal })`,
-      `prependOlder(events)`, sliding-window trim in both directions (never
-      evict an open turn), keep `hydrate` unchanged.
+      `onEvictedTurns`, `hydrateWindow(events, { firstOrdinal, keep,
+      preserveHostState })`, sliding-window trim in both directions (open turns
+      never evicted but counted in the cap), keep `hydrate` unchanged.
 - [x] 3.2 `engine.ts`: `ChatSurfaceEngine` windowed surface —
       `attachWindowed(source, { partials, pageTurns, windowTurns })`,
       `loadOlder()`, `loadNewer()`, `window()`, `PagedEventSource` /
@@ -74,10 +75,11 @@
       turn-boundary semantics (so TUI/headless fixtures use the windowed
       protocol).
 - [x] 4.3 `web/src/data/core.ts`: configurable `windowTurns`/`pageTurns`
-      (default 100, no fixed 500, no `limit: 2000`); `attach` uses windowed
-      mode; `loadOlder`/`loadNewer`/`window()`; turn→request/toolCall index
-      maps and eviction on `onEvictedTurns`; attachments index also drops
-      optimistic entries for evicted turns; exported `WindowState`.
+      (defaults 300/100, no fixed 500, no `limit: 2000`); `attach` uses
+      windowed mode and an in-place `reattachStream` on the same session
+      source; `loadOlder`/`loadNewer`/`windowState()`/`indexSizes()`;
+      attachments / tool-result indexes pruned to the retained window on every
+      notification; exported `WindowState`.
 - [x] 4.4 `web/src/data/store.ts`: expose `loadOlder()`, `loadNewer()`,
       `windowState()` (delegating to engine); keep `attach` callback handling
       for live tail frames only; keep openSession shape, pending inputs,
@@ -85,9 +87,11 @@
 - [x] 4.5 `web/src/screens/conversation.tsx`: head/tail sentinel rows
       (`conversation-sentinel-head` / `-tail`), `onViewableItemsChange` latch
       (in-view triggers next page; stays in view keeps loading; leave resets;
-      re-enter triggers), `onScroll` + sentinel bounds fallback, loading guard,
-      anchor preservation on prepend (`measureScrollPosition` + restore).
-      Add locale keys `conversation.window.loadingOlder` / `loadingNewer` in
+      re-enter triggers) via the pure exported `sentinelLoadDecision` /
+      `applySentinelDecision`, `onScroll` + sentinel bounds fallback, loading
+      guard; anchor preservation relies on NSH `List` prepend anchoring +
+      `maintainVisibleContentPosition` (no `measureScrollPosition` restore).
+      Added locale keys `conversation.window.loadingOlder` / `loadingNewer` in
       both `en.json` and `zh-CN.json` (no hardcoded strings).
 - [x] 4.6 Tests:
       - `web/src/data/core.test.ts` (or existing data test file): initial
@@ -104,8 +108,11 @@
         `conversation.tui.test.tsx` (stress-1000 = 500 turns; verify
         `压测消息 500` at tail and Home/End still reaches oldest loaded page;
         add/adjust so initial 100 turns loads and older loads via sentinel).
-- [x] 4.7 `cd web && nsh check` (with restored submodule or note environment
-      gap) and targeted `nsh test` runs.
+- [x] 4.7 `cd web && nsh check` failed in the #684 lane because the
+      `third_party/nsh-solid-glass` submodule was uninitialized; re-run in the
+      #687 follow-up lane with the submodule initialized (or report honestly if
+      the local NSH version differs from CI's pinned v0.11.0). Targeted
+      `nsh test` for the window/decision/fixture data tests runs locally.
 
 ## 5. Docs
 
@@ -133,7 +140,35 @@
       new hardcoded strings — avoid `--update-baseline` unless truly needed).
 - [x] 6.5 `node site/scripts/check-citations.mjs`.
 - [x] 6.6 `openspec validate keel-streaming-window --strict`.
-- [ ] 6.7 Commit with trailer `🤖jixoai/keel@fern682⌨️`, push
+- [x] 6.7 Commit with trailer `🤖jixoai/keel@fern682⌨️`, push
       `t0/streaming-window`, open PR against `main` with `Refs #681`,
       evidence (initial request counts, sentinel tests, memory numbers), gate
-      transcript, residuals.
+      transcript, residuals. (Merged as PR #684.)
+
+## 7. Independent review fixes (issue #687 / PR #684 follow-up)
+
+- [x] 7.1 P1-1: open tail turn no longer breaks the `windowTurns` cap —
+      `dropNewestTurns`/`trimTurns` count the open turn and drop closed turns.
+- [x] 7.2 P1-2: live tail slide across a retained cut reports the gap
+      (`hasNewer`, `tailBoundarySeq`, `gapCursor()`) and `loadNewer` fills it.
+- [x] 7.3 P1-3: windowed `applyMany`/resync goes through the cached windowed
+      apply path; reconnect resync keeps the retained cache and ordinals.
+- [x] 7.4 P2-4: server range metadata carries `firstOrdinal`/`lastOrdinal`
+      (kernel `CountTurnBoundaries` on SQLite/PG/Mem), client derives from
+      server metadata and tests use a server-shaped source.
+- [x] 7.5 P2-5: empty `after=`/`before=` pages answer `hasOlder=false,
+      hasNewer=false` with zero cursors/ordinals.
+- [x] 7.6 P2-6: partials toggle reattaches in place: `core.ts` passes a
+      rebuilt tap wrapper to `engine.reattachStream`, which matches source
+      identity by `sessionId`; loaded pages and the retained window stay.
+- [x] 7.7 P2-7: `TestEventsRangeFlushesEachFrame` records Write/Flush
+      interleaving and fails when the per-frame `Flush` is removed.
+- [x] 7.8 P2-8: `TestRangeTenantAndSessionIsolation` seeds a same-tenant
+      sibling session and a foreign-tenant row in the tenant file; dropping
+      either SQL predicate fails it.
+- [x] 7.9 P2-9: `applySentinelDecision` is the function the UI calls; the
+      latch is live state (cleared when a direction is exhausted) and tested.
+- [x] 7.10 P2-10: design/tasks/docs aligned with actual names/defaults
+      (`EventRangeResult`, `hydrateWindow`, `windowTurns` 300 in core,
+      server ordinals, resync/gap/open-turn semantics); `nsh check` claim
+      documented as re-run in this lane with result recorded in the PR.

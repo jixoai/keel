@@ -2,13 +2,17 @@ package kernel
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
+	_ "github.com/liustack/sqlite"
 )
 
 // seedRangeTurns appends `turns` turns to the fixture: user.message, an
@@ -57,6 +61,44 @@ func seedRangeTurns(t *testing.T, f *sqliteLogFixture, turns int, extra func(tur
 		}
 		maxSeq = rseq
 		_ = aseq
+		if err := txn.Commit(ctx); err != nil {
+			t.Fatalf("commit turn %d: %v", i, err)
+		}
+	}
+	return minSeq, maxSeq
+}
+
+// seedRangeTurnsIn appends `turns` turns to any session of the fixture.
+func seedRangeTurnsIn(t *testing.T, log *SQLiteStore, ctx context.Context, tenant, session uuid.UUID, turns int, prefix string) (minSeq, maxSeq int64) {
+	t.Helper()
+	for i := 0; i < turns; i++ {
+		txn, err := log.BeginSession(ctx, tenant, session)
+		if err != nil {
+			t.Fatalf("begin turn %d: %v", i, err)
+		}
+		userPayload, _ := json.Marshal(map[string]any{
+			"text": fmt.Sprintf("%s %d", prefix, i+1), "requestId": fmt.Sprintf("%s-req-%d", prefix, i+1), "delivery": "queue",
+		})
+		seq, err := txn.Append(ctx, KindUserMessage, userPayload, "")
+		if err != nil {
+			t.Fatalf("append user %d: %v", i, err)
+		}
+		if minSeq == 0 {
+			minSeq = seq
+		}
+		assistant, _ := json.Marshal(map[string]any{
+			"role": "assistant", "content": []map[string]any{{"type": "text", "text": fmt.Sprintf("%s answer %d", prefix, i+1)}},
+			"inputSeqs": []int64{seq}, "stopReason": "end_turn",
+		})
+		if _, err := txn.Append(ctx, KindAssistantMessage, assistant, ""); err != nil {
+			t.Fatalf("append assistant %d: %v", i, err)
+		}
+		finished, _ := json.Marshal(map[string]any{"status": "done", "stopReason": "done", "turns": 1})
+		rseq, err := txn.Append(ctx, KindRunFinished, finished, "")
+		if err != nil {
+			t.Fatalf("append run.finished %d: %v", i, err)
+		}
+		maxSeq = rseq
 		if err := txn.Commit(ctx); err != nil {
 			t.Fatalf("commit turn %d: %v", i, err)
 		}
@@ -204,7 +246,7 @@ func TestRangeShortEmptyAndValidation(t *testing.T) {
 		t.Fatalf("empty session page = %+v events=%d", res, len(events))
 	}
 
-	seedRangeTurns(t, f, 4, nil)
+	_, maxSeq := seedRangeTurns(t, f, 4, nil)
 	res, events = collectRange(t, kern, scope, EventRangeQuery{Turns: 100})
 	userMessages := 0
 	for _, ev := range events {
@@ -214,6 +256,20 @@ func TestRangeShortEmptyAndValidation(t *testing.T) {
 	}
 	if userMessages != 4 || res.HasOlder || res.HasNewer {
 		t.Fatalf("short session page = %d events (4 turns=%d) older:%v newer:%v, want all turns/false/false", len(events), userMessages, res.HasOlder, res.HasNewer)
+	}
+	if res.FirstOrdinal != 1 || res.LastOrdinal != 4 {
+		t.Fatalf("short session ordinals = %d..%d, want 1..4", res.FirstOrdinal, res.LastOrdinal)
+	}
+	// Cursor past the tail: empty newer page with hasNewer=false and no sentinel
+	// (design.md:109); an empty older page below the first row likewise reports
+	// no existence in either direction (jixoai/keel#687 P2-5).
+	emptyAfter, emptyAfterEvents := collectRange(t, kern, scope, EventRangeQuery{After: maxSeq + 500, Turns: 10})
+	if len(emptyAfterEvents) != 0 || emptyAfter.Count != 0 || emptyAfter.HasNewer || emptyAfter.HasOlder {
+		t.Fatalf("after-beyond-tail page = %+v events=%d, want empty with both false", emptyAfter, len(emptyAfterEvents))
+	}
+	emptyBefore, emptyBeforeEvents := collectRange(t, kern, scope, EventRangeQuery{Before: 1, Turns: 10})
+	if len(emptyBeforeEvents) != 0 || emptyBefore.Count != 0 || emptyBefore.HasOlder || emptyBefore.HasNewer {
+		t.Fatalf("before-first page = %+v events=%d, want empty with both false", emptyBefore, len(emptyBeforeEvents))
 	}
 
 	// Validation errors are ErrInvalidRequest.
@@ -348,6 +404,148 @@ func TestRangeHundredKEventMemoryBounded(t *testing.T) {
 	}
 	t.Logf("100k-event range scan: %d pages, %d events emitted, heap growth %.2f MB (total %d turns)",
 		pages, total, float64(growth)/(1<<20), turns)
+}
+
+// dropRangeGuardTriggers removes the tenant guard triggers from a tenant file
+// so a test can seed a foreign-tenant row and prove the read predicates filter
+// it (jixoai/keel#687 P2-8).
+func dropRangeGuardTriggers(t *testing.T, tenantPath string) {
+	t.Helper()
+	db, err := sql.Open("sqlite", tenantPath)
+	if err != nil {
+		t.Fatalf("open raw tenant file: %v", err)
+	}
+	defer db.Close()
+	rows, err := db.Query(`SELECT name FROM sqlite_schema WHERE type = 'trigger' AND name GLOB 'keel_guard_*'`)
+	if err != nil {
+		t.Fatalf("list guard triggers: %v", err)
+	}
+	var names []string
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			t.Fatalf("scan guard trigger: %v", err)
+		}
+		names = append(names, name)
+	}
+	if err := rows.Close(); err != nil {
+		t.Fatalf("close guard triggers: %v", err)
+	}
+	for _, name := range names {
+		if _, err := db.Exec(`DROP TRIGGER IF EXISTS "` + strings.ReplaceAll(name, `"`, `""`) + `"`); err != nil {
+			t.Fatalf("drop guard trigger %s: %v", name, err)
+		}
+	}
+}
+
+func rawTenantInsert(t *testing.T, tenantPath, stmt string, args ...any) {
+	t.Helper()
+	db, err := sql.Open("sqlite", tenantPath)
+	if err != nil {
+		t.Fatalf("open raw tenant file: %v", err)
+	}
+	defer db.Close()
+	if _, err := db.Exec(stmt, args...); err != nil {
+		t.Fatalf("raw tenant insert: %v", err)
+	}
+}
+
+// TestRangeTenantAndSessionIsolation seeds a sibling session in the SAME
+// tenant and a foreign-tenant-labelled row in the same tenant file. Dropping
+// either the session predicate or the tenant predicate from the range store
+// queries leaks one of them into the page, so this test fails on that mutation
+// (jixoai/keel#687 P2-8).
+func TestRangeTenantAndSessionIsolation(t *testing.T) {
+	f := newSQLiteLogFixture(t)
+	kern := New(f.log, Options{})
+	seedRangeTurns(t, f, 4, nil)
+	// Sibling session in the same tenant with distinct turn texts.
+	sibling := uuid.New()
+	if err := f.st.CreateSession(f.ctx, f.tenant, sibling); err != nil {
+		t.Fatalf("create sibling session: %v", err)
+	}
+	siblingMin, siblingMax := seedRangeTurnsIn(t, f.log, f.ctx, f.tenant, sibling, 3, "sibling")
+	_ = siblingMin
+	// Foreign-tenant-labelled row in this tenant's file, same session/kind/seq
+	// high above the session's own rows.
+	tenantPath := filepath.Join(f.path+".tenants", f.tenant.String()+".db")
+	dropRangeGuardTriggers(t, tenantPath)
+	foreignTenant := uuid.New()
+	foreignSeq := siblingMax + 1000
+	rawTenantInsert(t, tenantPath, `INSERT INTO events (tenant_id, session_id, seq, kind, payload) VALUES (?, ?, ?, 'user.message', '{}')`,
+		foreignTenant.String(), f.session.String(), foreignSeq)
+	_ = f.path
+
+	scope := f.scope()
+	// Turn boundaries: only this session's 4 user.message rows (not the
+	// sibling's 3, not the foreign-tenant row).
+	bounds, err := f.log.LoadTurnBoundaries(f.ctx, f.tenant, f.session, 0, 0, 100, false)
+	if err != nil {
+		t.Fatalf("LoadTurnBoundaries: %v", err)
+	}
+	if len(bounds) != 4 {
+		t.Fatalf("boundaries = %v, want only this session's 4 user.message seqs", bounds)
+	}
+	for _, seq := range bounds {
+		if seq == foreignSeq {
+			t.Fatalf("foreign-tenant row leaked into boundaries: %v", bounds)
+		}
+	}
+	count, err := f.log.CountTurnBoundaries(f.ctx, f.tenant, f.session, 0)
+	if err != nil || count != 4 {
+		t.Fatalf("CountTurnBoundaries = %d (err %v), want 4", count, err)
+	}
+	// Range tail page: only this session's own rows (the SQLite edge commit
+	// also writes one bookkeeping task.created row), ordinals 1..4.
+	own, err := f.log.LoadEvents(f.ctx, f.tenant, f.session, 0, 1000)
+	if err != nil {
+		t.Fatalf("LoadEvents: %v", err)
+	}
+	res, events := collectRange(t, kern, scope, EventRangeQuery{Turns: 100})
+	if len(events) != len(own) || res.Count != len(own) {
+		t.Fatalf("tail page events = %d (count %d), want %d", len(events), res.Count, len(own))
+	}
+	if res.FirstOrdinal != 1 || res.LastOrdinal != 4 {
+		t.Fatalf("tail ordinals = %d..%d, want 1..4", res.FirstOrdinal, res.LastOrdinal)
+	}
+	for _, ev := range events {
+		if ev.Seq == foreignSeq {
+			t.Fatalf("foreign-tenant row leaked into range page seq %d", ev.Seq)
+		}
+		var p map[string]any
+		_ = json.Unmarshal(ev.Payload, &p)
+		if txt, _ := p["text"].(string); strings.HasPrefix(txt, "sibling") {
+			t.Fatalf("sibling session row leaked into range page: %q", txt)
+		}
+	}
+	// Reverse cursor: the foreign row is above the session's own rows and must
+	// not appear as the newest row below a high bound.
+	rev, err := f.log.LoadEventsReverse(f.ctx, f.tenant, f.session, foreignSeq+1, 5)
+	if err != nil {
+		t.Fatalf("LoadEventsReverse: %v", err)
+	}
+	for _, ev := range rev {
+		if ev.Seq == foreignSeq {
+			t.Fatalf("foreign-tenant row leaked into reverse page: %+v", ev)
+		}
+	}
+	// Sibling session sees only its own 3 turns, not this session's events.
+	sibScope := Scope{TenantID: f.tenant, SessionID: sibling}
+	sibOwn, err := f.log.LoadEvents(f.ctx, f.tenant, sibling, 0, 1000)
+	if err != nil {
+		t.Fatalf("LoadEvents sibling: %v", err)
+	}
+	sibRes, sibEvents := collectRange(t, kern, sibScope, EventRangeQuery{Turns: 100})
+	if sibRes.Count != len(sibOwn) || len(sibEvents) != len(sibOwn) || sibRes.FirstOrdinal != 1 || sibRes.LastOrdinal != 3 {
+		t.Fatalf("sibling page = count %d events %d ordinals %d..%d, want %d/%d/1..3", sibRes.Count, len(sibEvents), sibRes.FirstOrdinal, sibRes.LastOrdinal, len(sibOwn), len(sibOwn))
+	}
+	for _, ev := range sibEvents {
+		var p map[string]any
+		_ = json.Unmarshal(ev.Payload, &p)
+		if txt, _ := p["text"].(string); strings.HasPrefix(txt, "turn ") {
+			t.Fatalf("main session row leaked into sibling page: %q", txt)
+		}
+	}
 }
 
 func TestRangeBoundariesQuery(t *testing.T) {

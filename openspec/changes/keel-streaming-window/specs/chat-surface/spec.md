@@ -64,3 +64,34 @@ watermark without refetching the whole log.
 #### Scenario: live update at tail
 - **WHEN** a committed event arrives over the stream after a windowed attach
 - **THEN** it applies incrementally and the window slides to keep the cap
+
+#### Scenario: live tail event across a retained gap
+- **WHEN** older pages pushed the retained window off the live tail (a cut
+  exists) and a committed live event arrives beyond the cut
+- **THEN** the event lands by sliding the retained window to the newest side,
+  the retained count stays within `windowTurns`, and `hasNewer=true` with
+  `tailBoundarySeq`/`gapCursor()` expose the missing turns so `loadNewer()`
+  fills the gap in turn-aligned order
+
+#### Scenario: open tail turn is counted but never evicted
+- **WHEN** the tail turn is still running and the host calls `loadOlder()`
+  repeatedly past the window cap
+- **THEN** retained turns never exceed `windowTurns`, the open turn is never
+  evicted, and closed turns are evicted with `onEvictedTurns`
+
+#### Scenario: reconnect resync retains the window and cache
+- **WHEN** the stream reconnects and the resync applies missed tail events
+- **THEN** the retained event cache, cut/gap state and ordinals stay
+  consistent, so a following `loadOlder()` keeps the newest live turn
+
+#### Scenario: server-shaped ordinals
+- **WHEN** a page arrives from a server-shaped source carrying only
+  `firstOrdinal`/`lastOrdinal` (or neither, with the client deriving from the
+  window)
+- **THEN** retained turns keep their absolute 1-based display ordinals
+
+#### Scenario: partials toggle reuses the window
+- **WHEN** the host re-attaches the same session's source with a different
+  `partials` flag
+- **THEN** the loaded older pages and retained window stay, and only the live
+  stream is restarted through the same tap wrapper

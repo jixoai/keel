@@ -112,6 +112,8 @@ func (s *Server) rangeEvents(w http.ResponseWriter, r *http.Request) {
 		"nextAfterSeq":  result.NextAfterSeq,
 		"hasOlder":      result.HasOlder,
 		"hasNewer":      result.HasNewer,
+		"firstOrdinal":  result.FirstOrdinal,
+		"lastOrdinal":   result.LastOrdinal,
 		"turns":         query.Turns,
 		"count":         result.Count,
 	})

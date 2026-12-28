@@ -129,3 +129,24 @@ func (s *SQLiteStore) LoadTurnBoundaries(ctx context.Context, tenantID, sessionI
 	}
 	return out, nil
 }
+
+// CountTurnBoundaries counts user.message boundaries with seq < beforeSeq
+// (beforeSeq <= 0 = the whole session). It labels a range page with absolute
+// turn ordinals (jixoai/keel#687) without widening the LogStore seam.
+func (s *SQLiteStore) CountTurnBoundaries(ctx context.Context, tenantID, sessionID uuid.UUID, beforeSeq int64) (int, error) {
+	var count int
+	err := s.st.TenantRead(ctx, tenantID, func(q store.TenantQuerier) error {
+		return q.QueryRow(ctx,
+			`SELECT COUNT(*) FROM events
+			 WHERE tenant_id = ?1 AND session_id = ?2 AND kind = 'user.message'
+			   AND (?3 <= 0 OR seq < ?3)`,
+			tenantID.String(), sessionID.String(), beforeSeq).Scan(&count)
+	})
+	if err != nil {
+		if sqliteTenantAbsent(err) {
+			return 0, sqliteSessionNotFound(tenantID, sessionID)
+		}
+		return 0, fmt.Errorf("kernel: count turn boundaries: %w", sqliteFail(err))
+	}
+	return count, nil
+}

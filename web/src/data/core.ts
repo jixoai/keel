@@ -77,7 +77,6 @@ export function createCoreEngine(sessionId: string, options: CoreEngineOptions =
    * retained window like the attachment index. */
   const toolResultsByCall = new Map<string, { value: McpAppToolResult; seq: number }>();
   let detach: (() => void) | null = null;
-  let sameSourceRef: EventSource | null = null;
 
   const asRecord = (value: unknown): Record<string, unknown> =>
     value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
@@ -151,7 +150,10 @@ export function createCoreEngine(sessionId: string, options: CoreEngineOptions =
       return events;
     };
     if (isPagedEventSource(source)) {
-      const paged: PagedEventSource = {
+      // The engine's in-place reattach matches the same logical session
+      // source despite a fresh wrapper object (jixoai/keel#687 P2-6).
+      const paged: PagedEventSource & { sessionId?: string } = {
+        sessionId: sessionId,
         list: tapList,
         range: async (req: EventRangeRequest) => {
           const page = await source.range(req);
@@ -171,9 +173,10 @@ export function createCoreEngine(sessionId: string, options: CoreEngineOptions =
             },
           }),
       };
-      return paged;
+      return paged as EventSource;
     }
-    return {
+    const plain: EventSource & { sessionId?: string } = {
+      sessionId,
       list: tapList,
       stream: (opts) =>
         source.stream({
@@ -185,6 +188,7 @@ export function createCoreEngine(sessionId: string, options: CoreEngineOptions =
           },
         }),
     };
+    return plain;
   };
 
   const engine: CoreEngine = {
@@ -264,14 +268,15 @@ export function createCoreEngine(sessionId: string, options: CoreEngineOptions =
       return core.partial()?.turnId;
     },
     async attach(source, partials, onEvent) {
-      detach?.();
-      // A re-attach (the partials toggle restarts the stream) reuses the
-      // existing window when the attached source is the same session source:
-      // the windowed engine keeps its loaded older turns instead of resetting
-      // to the first page. A fresh source identity (session switch) resets.
-      const sameSource = sameSourceRef === source;
-      if (sameSource && core.windowed()) {
-        const stop = await core.reattachStream(source, { partials });
+      // A re-attach (the partials toggle restarts the stream) on a windowed
+      // core reuses the existing window: this core is bound to one session,
+      // so a new source object for that session is the same logical source
+      // (jixoai/keel#687 P2-6). The tapped wrapper is rebuilt so live frames
+      // keep the session index/onEvent taps; the engine cancels the old
+      // stream itself without clearing the retained window.
+      const tappedSource = tapped(source, onEvent);
+      if (core.windowed()) {
+        const stop = await core.reattachStream(tappedSource, { partials });
         detach = stop;
         pruneIndexes();
         return () => {
@@ -279,14 +284,14 @@ export function createCoreEngine(sessionId: string, options: CoreEngineOptions =
           if (detach === stop) detach = null;
         };
       }
-      sameSourceRef = source;
+      detach?.();
       // Windowed mode when the source can serve turn-aligned ranges
       // (jixoai/keel#681): initial load is one page of `pageTurns` turns and
       // older/newer pages load on demand. Sources without `range` keep the
       // legacy full-snapshot attach path.
       const stop = isPagedEventSource(source)
-        ? await core.attachWindowed(tapped(source, onEvent), { partials, pageTurns, windowTurns })
-        : await core.attach(tapped(source, onEvent), { partials, limit: 2000 });
+        ? await core.attachWindowed(tappedSource, { partials, pageTurns, windowTurns })
+        : await core.attach(tappedSource, { partials, limit: 2000 });
       detach = stop;
       pruneIndexes();
       return () => {
@@ -297,7 +302,6 @@ export function createCoreEngine(sessionId: string, options: CoreEngineOptions =
     detach() {
       detach?.();
       detach = null;
-      sameSourceRef = null;
       core.disconnect();
     },
     answerDecisionLocal(decisionId, answer) {

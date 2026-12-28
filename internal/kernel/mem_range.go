@@ -90,3 +90,28 @@ func (m *MemStore) LoadTurnBoundaries(ctx context.Context, tenantID, sessionID u
 	}
 	return out, nil
 }
+
+// CountTurnBoundaries counts user.message boundaries with seq < beforeSeq
+// in the session.
+func (m *MemStore) CountTurnBoundaries(ctx context.Context, tenantID, sessionID uuid.UUID, beforeSeq int64) (int, error) {
+	if err := ctx.Err(); err != nil {
+		return 0, err
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	s, ok := m.sessions[Scope{TenantID: tenantID, SessionID: sessionID}]
+	if !ok {
+		return 0, fmt.Errorf("memstore: session: %w", ErrNotFound)
+	}
+	count := 0
+	for _, ev := range s.events {
+		if ev.Kind != KindUserMessage {
+			continue
+		}
+		if beforeSeq > 0 && ev.Seq >= beforeSeq {
+			continue
+		}
+		count++
+	}
+	return count, nil
+}
