@@ -250,6 +250,26 @@ func Prompt(req Request) string {
 	return b.String()
 }
 
+// DecisionView projects a policy approval decision onto the tenant-visible
+// surface: the prompt and question prompts never carry an absolute host path
+// (design §3.5 / §6.7), including a pending row opened by an older build. It
+// is the single projection used by the approval routes, the loosening refusal
+// bodies (HTTP PUT/DELETE) and the OwnerBot refusal body, so an old-format row
+// re-addressed through any path cannot leak the deployment layout.
+func DecisionView(decision harnessext.Decision) harnessext.Decision {
+	out := decision
+	out.Prompt = access.RedactHostPaths(decision.Prompt)
+	if len(decision.Questions) > 0 {
+		questions := make([]harnessext.DecisionQuestion, len(decision.Questions))
+		copy(questions, decision.Questions)
+		for i := range questions {
+			questions[i].Prompt = access.RedactHostPaths(questions[i].Prompt)
+		}
+		out.Questions = questions
+	}
+	return out
+}
+
 // Open creates (or returns the existing) durable approval question for req.
 // Repeating the same change with the same caller and requestId re-addresses the
 // same row instead of duplicating it. The decision identity and request digest

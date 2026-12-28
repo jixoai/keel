@@ -66,11 +66,13 @@ func TestPermissionPolicyRoutesAreDeclaredAndCovered(t *testing.T) {
 }
 
 type policyEnv struct {
-	t      *testing.T
-	st     *store.Store
-	tenant uuid.UUID
-	server *httptest.Server
-	broker *harnessext.DecisionBroker
+	t             *testing.T
+	st            *store.Store
+	tenant        uuid.UUID
+	account       uuid.UUID
+	server        *httptest.Server
+	broker        *harnessext.DecisionBroker
+	decisionStore *harnessext.MemoryDecisionStore
 }
 
 func newPolicyEnv(t *testing.T, roots []string) *policyEnv {
@@ -102,7 +104,11 @@ func newPolicyEnv(t *testing.T, roots []string) *policyEnv {
 	if err != nil {
 		t.Fatal(err)
 	}
-	broker := harnessext.NewDecisionBroker(harnessext.DecisionBrokerOptions{Logger: testLogger()})
+	brokerStore := harnessext.NewMemoryDecisionStore()
+	broker := harnessext.NewDecisionBroker(harnessext.DecisionBrokerOptions{
+		Store:  brokerStore,
+		Logger: testLogger(),
+	})
 	t.Cleanup(broker.Close)
 	api := New(Config{
 		Identity:              st,
@@ -120,7 +126,7 @@ func newPolicyEnv(t *testing.T, roots []string) *policyEnv {
 	})
 	server := httptest.NewServer(handler)
 	t.Cleanup(server.Close)
-	return &policyEnv{t: t, st: st, tenant: tenant, server: server, broker: broker}
+	return &policyEnv{t: t, st: st, tenant: tenant, account: account.ID, server: server, broker: broker, decisionStore: brokerStore}
 }
 
 func (e *policyEnv) do(method, path string, body any) (int, map[string]any) {

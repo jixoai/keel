@@ -526,6 +526,43 @@
       (negative assertions in the mixed tests and
       `TestPromptRendersNormalizedRulesAndReasons`), P3 identical-document
       self-minted handle HTTP ( `TestPermissionPolicyIdenticalDocumentSelfMintedHandle`).
+- [x] 3.7 Follow-up fix round (PR #668 delta-3 review, issue #688): accept a
+      basename/relative `executable` selector on write, resolved uniquely inside
+      the configured host executable roots (ambiguous → typed
+      `executable_ambiguous`, no roots → typed `executable_no_roots`, same
+      binary through two roots is one match), so the basename the tenant-facing
+      policy view projects round-trips (`GET -> PUT`, `show --json ->
+      set --rules-json`, OwnerBot `hostExec` view rewrite); project the embedded
+      `decision` document in every loosening refusal body (HTTP PUT/DELETE and
+      OwnerBot) through `policyconsent.DecisionView`, covering legacy pending
+      rows with an absolute path in the stored prompt; add negative tests for
+      legacy audit-row path projection, 400 validation error bodies and CLI
+      JSON/human rows. Evidence: `internal/hostcmd/hostcmd_test.go`
+      (`TestResolverExecutableSelector`),
+      `internal/harnessapi/permission_policy_followup_test.go`
+      (`TestPermissionPolicyViewRoundTripAndBasenameSelector`,
+      `TestPermissionPolicyBasenameSelectorResolution`,
+      `TestPermissionPolicyCheckerWithoutRootsIsTyped`,
+      `TestPermissionPolicyValidationErrorRedactsHostPath`,
+      `TestPermissionPolicyRefusalProjectsLegacyDecisionPrompt`,
+      `TestAuditPolicyRowProjectsLegacyHostPath`),
+      `cmd/keel/permission_cli_test.go`
+      (`TestPermissionPolicyCLIShowJSONToSetRulesJSONRoundTrip`),
+      `cmd/keel/owner_tool_test.go`
+      (`TestOwnerToolHostExecBasenameSelectorRoundTrip`,
+      `TestOwnerToolHostExecLegacyDecisionProjected`),
+      `internal/modulecli/permission_policy_test.go`
+      (`TestPermissionPolicyProjectionStripsHostPaths`). Delta review
+      follow-up: root-relative display selector design (`sub/tool` for nested
+      binaries) + cross-root ambiguity limit pinned in spec/design and tests
+      (`TestResolverRelativeSelector`,
+      `TestResolverSelectorRoundTripSubdirectoryAndAmbiguous`,
+      `TestPermissionPolicyNestedExecutableRoundTrip`,
+      `TestPermissionPolicyCrossRootAmbiguousViewRoundTrip`), no-roots wording
+      for absolute selectors (`TestPermissionPolicyCheckerWithoutRootsAbsoluteIsTyped`),
+      legacy `questions[].prompt` projection
+      (`TestDecisionViewProjectsLegacyQuestionPrompt`,
+      `TestPolicyApprovalRouteProjectsLegacyQuestionPrompt`).
 
 ## 4. Slice S4 — settings UI, docs, evidence and review
 

@@ -9,6 +9,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"log/slog"
 	"net/http"
@@ -24,6 +25,8 @@ import (
 	"github.com/jixoai/keel/internal/auth"
 	"github.com/jixoai/keel/internal/harnessapi"
 	"github.com/jixoai/keel/internal/harnessext"
+	"github.com/jixoai/keel/internal/hostcmd"
+	"github.com/jixoai/keel/internal/modulecli"
 	"github.com/jixoai/keel/internal/store"
 )
 
@@ -568,5 +571,140 @@ func TestPermissionPolicyCLIDeniedAndHelp(t *testing.T) {
 		if code != 0 || (!strings.Contains(stdout, "Usage:") && !strings.Contains(stdout, "usage:")) || stderr != "" {
 			t.Fatalf("%v = exit %d stdout=%q stderr=%q, want exit 0 usage on stdout", args, code, stdout, stderr)
 		}
+	}
+}
+
+// TestPermissionPolicyCLIShowJSONToSetRulesJSONRoundTrip pins issue #688
+// finding 1 at the CLI: `permission policy show --json` prints the policy with
+// executable projected to a basename, and that document's rules can be fed
+// straight back to `permission policy set --rules-json` without the server
+// refusing `executable "node" is not absolute`.
+func TestPermissionPolicyCLIShowJSONToSetRulesJSONRoundTrip(t *testing.T) {
+	if !hostcmd.Supported() {
+		t.Skip("host commands are unsupported on this platform")
+	}
+	f := newPermissionCLIFixture(t)
+	root := f.roots[0]
+	if canonical, err := filepath.EvalSymlinks(root); err == nil {
+		root = canonical
+	}
+	nodePath := filepath.Join(root, "node")
+	if err := os.WriteFile(nodePath, []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	server := f.server(t, allowAllPolicyAccess{fixture: f})
+
+	// Seed a whitelist that pins node to its absolute canonical path.
+	code, stdout, stderr := runCLI(t, "permission", "policy", "set",
+		"--server", server.URL, "--subject-kind", "tenant", "--subject-id", f.tenant.String(),
+		"--default", "deny", "--rule", "allow,name=node,executable="+nodePath, "--reason", "pin node", "--json")
+	if code != 0 {
+		t.Fatalf("seed set exit=%d stderr=%s", code, stderr)
+	}
+	var created struct {
+		Policy struct {
+			ID string `json:"id"`
+		} `json:"policy"`
+	}
+	if err := json.Unmarshal([]byte(stdout), &created); err != nil || created.Policy.ID == "" {
+		t.Fatalf("seed set stdout=%s err=%v", stdout, err)
+	}
+	if strings.Contains(stdout, root) {
+		t.Fatalf("set stdout leaked the absolute host path: %s", stdout)
+	}
+
+	// show --json projects executable to the basename and carries no path.
+	code, shown, stderr := runCLI(t, "permission", "policy", "show", created.Policy.ID, "--server", server.URL, "--json")
+	if code != 0 {
+		t.Fatalf("show exit=%d stderr=%s", code, stderr)
+	}
+	if strings.Contains(shown, root) {
+		t.Fatalf("show --json leaked the absolute host path: %s", shown)
+	}
+	if !strings.Contains(shown, `"executable": "node"`) {
+		t.Fatalf("show --json did not project the executable basename: %s", shown)
+	}
+
+	// Extract the rules document and feed it to set --rules-json unchanged.
+	var shownDoc struct {
+		Policy struct {
+			Subject struct {
+				Kind string `json:"kind"`
+				ID   string `json:"id"`
+			} `json:"subject"`
+			Kind    string `json:"kind"`
+			Default string `json:"default"`
+			Rules   []any  `json:"rules"`
+		} `json:"policy"`
+	}
+	if err := json.Unmarshal([]byte(shown), &shownDoc); err != nil {
+		t.Fatalf("decode shown: %v", err)
+	}
+	rulesJSON, err := json.Marshal(shownDoc.Policy.Rules)
+	if err != nil {
+		t.Fatal(err)
+	}
+	code, stdout, stderr = runCLI(t, "permission", "policy", "set",
+		"--server", server.URL,
+		"--subject-kind", shownDoc.Policy.Subject.Kind, "--subject-id", shownDoc.Policy.Subject.ID,
+		"--default", shownDoc.Policy.Default,
+		"--rules-json", string(rulesJSON), "--reason", "round-trip via show --json", "--json")
+	if code != 0 {
+		t.Fatalf("set --rules-json round-trip exit=%d stdout=%q stderr=%s", code, stdout, stderr)
+	}
+	if strings.Contains(stdout, root) {
+		t.Fatalf("set round-trip stdout leaked the absolute host path: %s", stdout)
+	}
+	var applied struct {
+		Policy struct {
+			Revision int64 `json:"revision"`
+			Rules    []struct {
+				Executable string `json:"executable"`
+			} `json:"rules"`
+		} `json:"policy"`
+	}
+	if err := json.Unmarshal([]byte(stdout), &applied); err != nil || applied.Policy.Revision != 2 ||
+		len(applied.Policy.Rules) != 1 || applied.Policy.Rules[0].Executable != "node" {
+		t.Fatalf("applied round-trip = %s err=%v", stdout, err)
+	}
+	// The stored row still carries the canonical absolute path.
+	record, found, err := f.st.GetPermissionPolicy(context.Background(), f.tenant,
+		store.PermissionPolicyKindShellHostExec, "tenant", f.tenant.String())
+	if err != nil || !found || len(record.Policy.Rules) != 1 || record.Policy.Rules[0].Executable != nodePath {
+		t.Fatalf("stored canonical executable = %+v found=%v err=%v", record.Policy, found, err)
+	}
+}
+
+// TestPermissionPolicyCLIErrorReaderRedactsReasons pins the CLI's defensive
+// reason projection (issue #688 finding 3): a refusal body from an older server
+// that still echoes an absolute host path in its reasons is printed redacted.
+func TestPermissionPolicyCLIErrorReaderRedactsReasons(t *testing.T) {
+	body := `{"error":"refused","code":"policy_not_approved","consentRequired":true,"decisionId":"d-1",` +
+		`"reasons":["command node launch target changes from \"node\" to \"/private/host/roots/bin/node\""]}`
+	response := &http.Response{
+		StatusCode: http.StatusForbidden,
+		Body:       io.NopCloser(strings.NewReader(body)),
+	}
+	err := readAPIError(response)
+	refusal, ok := err.(*apiError)
+	if !ok {
+		t.Fatalf("readAPIError = %T %v, want *apiError", err, err)
+	}
+	if len(refusal.Reasons) != 1 || strings.Contains(refusal.Reasons[0], "/private/host/roots/bin/node") || !strings.Contains(refusal.Reasons[0], `"node"`) {
+		t.Fatalf("CLI reason redaction = %q, want the basename only", refusal.Reasons)
+	}
+	// The policy CLI transport also redacts Reasons it maps to the module
+	// envelope (both the pending approval and the terminal refusal paths).
+	mapped := policyCLIError(&apiError{
+		Status: http.StatusForbidden, Code: "policy_not_approved", Message: "refused",
+		ConsentRequired: false, DecisionID: "d-1",
+		Reasons: []string{`to "/private/host/roots/bin/node"`},
+	})
+	var refusalDoc *modulecli.Error
+	if !errors.As(mapped, &refusalDoc) {
+		t.Fatalf("policyCLIError = %T %v, want *modulecli.Error", mapped, mapped)
+	}
+	if len(refusalDoc.Reasons) != 1 || strings.Contains(refusalDoc.Reasons[0], "/private/host/roots/bin/node") {
+		t.Fatalf("policyCLIError reasons not redacted: %q", refusalDoc.Reasons)
 	}
 }

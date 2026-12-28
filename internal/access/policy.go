@@ -124,9 +124,37 @@ func (p PermissionPolicy) Clone() PermissionPolicy {
 // checker (the shared internal/hostcmd resolver in production), so this package
 // stays free of filesystem and process access.
 type PolicyValidationOptions struct {
-	// CheckExecutable validates one executable path and returns the canonical
-	// path to store. Nil refuses any executable selector.
+	// CheckExecutable validates one executable selector (an absolute host path
+	// or a basename/relative selector resolved inside the deployment's host
+	// executable roots) and returns the canonical path to store. Nil refuses any
+	// executable selector. The tenant-facing write surface accepts the same
+	// basename projection the read surface publishes, so a GET document can be
+	// written back unchanged.
 	CheckExecutable func(index int, path string) (string, error)
+}
+
+// executableCoder is the typed-refusal interface of the injected containment
+// checker (internal/hostcmd's Error) without importing that package here.
+type executableCoder interface {
+	ErrorCode() string
+}
+
+// ExecutableSelectorRefusal reports the typed executable-selector refusal that
+// a policy validation error wraps: the offending rule index and a stable reason
+// token (executable_ambiguous, executable_outside_root,
+// executable_forbidden_root, executable_invalid, executable_unsupported). ok is
+// false when err is not a typed selector refusal, so callers keep the generic
+// validation shape for structural errors.
+func ExecutableSelectorRefusal(err error) (index int, reason string, ok bool) {
+	var validation *execpolicy.ValidationError
+	if !errors.As(err, &validation) || validation.Index < 0 {
+		return -1, "", false
+	}
+	var coded executableCoder
+	if !errors.As(err, &coded) || coded.ErrorCode() == "" {
+		return -1, "", false
+	}
+	return validation.Index, "executable_" + coded.ErrorCode(), true
 }
 
 // ValidatePermissionPolicy validates one policy document and returns its

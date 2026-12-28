@@ -99,14 +99,21 @@ type permissionPolicyView struct {
 }
 
 // permissionPolicyViewOf projects one stored policy row onto the tenant-facing
-// wire surface. The executable mapping is shown by its basename only: an
-// absolute host path is deployment layout and never crosses a tenant surface
-// (design §3.5 / §6.7; spec "audit carries no host path"). The canonical path
-// stays in the stored record for validation and runtime launch.
-func permissionPolicyViewOf(record store.PermissionPolicyRecord) permissionPolicyView {
+// wire surface. The executable mapping is shown by its root-relative display
+// selector: a direct-under-root binary by its basename ("node"), a nested
+// binary by its path inside the root ("sub/tool"), never an absolute host path
+// or root directory name (design §3.5 / §6.7; spec "audit carries no host
+// path"). The canonical path stays in the stored record for validation and
+// runtime launch. The display selector round-trips through the write surface
+// whenever it resolves uniquely inside the configured roots; a selector that
+// matches several roots (ambiguous across roots) is refused with the typed
+// executable_ambiguous reason and requires an absolute path (the view never
+// disambiguates by revealing root layout).
+func (s *Server) permissionPolicyViewOf(record store.PermissionPolicyRecord) permissionPolicyView {
+	resolver := hostcmd.NewResolver(s.cfg.PolicyExecutableRoots, nil)
 	rules := make([]execpolicy.Rule, 0, len(record.Policy.Rules))
 	for _, rule := range record.Policy.Rules {
-		rule.Executable = access.HostExecutableDisplayName(rule.Executable)
+		rule.Executable = executableDisplaySelector(resolver, rule.Executable)
 		rules = append(rules, rule)
 	}
 	view := permissionPolicyView{
@@ -126,18 +133,34 @@ func permissionPolicyViewOf(record store.PermissionPolicyRecord) permissionPolic
 	return view
 }
 
-// policyCheckExecutable validates an executable selector through the shared
+// executableDisplaySelector projects one stored canonical executable path onto
+// the tenant-safe selector the view publishes: root-relative when the path is
+// inside a configured host executable root (nested "sub/tool" or direct
+// "node"), otherwise the basename only (a legacy row or a path outside the
+// current roots). It never returns an absolute path.
+func executableDisplaySelector(resolver hostcmd.Resolver, raw string) string {
+	if strings.TrimSpace(raw) == "" {
+		return ""
+	}
+	if selector := resolver.RelativeSelector(raw); selector != "" {
+		return selector
+	}
+	return access.HostExecutableDisplayName(raw)
+}
+
+// policyExecutableChecker validates an executable selector through the shared
 // hostcmd resolver built from the deployment's host executable roots. The
 // handler holds no catalog of its own: the roots come from the server's
-// deployment facts. When no resolver is wired (a test or an assembly without
-// host roots), any executable selector is refused fail-closed.
+// deployment facts. The selector accepts an absolute path or the tenant-facing
+// root-relative display selector the view publishes (direct basename "node",
+// nested "sub/tool"; resolved inside the configured roots, exactly one match
+// required), so GET -> PUT round-trips. A deployment without host executable
+// roots fails closed with the resolver's typed no_roots refusal for any
+// selector.
 func (s *Server) policyExecutableChecker() func(index int, path string) (string, error) {
-	if s.cfg.PolicyExecutableRoots == nil {
-		return nil
-	}
 	resolver := hostcmd.NewResolver(s.cfg.PolicyExecutableRoots, s.cfg.PolicyForbiddenRoots)
 	return func(_ int, path string) (string, error) {
-		return resolver.ResolveExecutable(path)
+		return resolver.ResolveExecutableSelector(path)
 	}
 }
 
@@ -152,7 +175,7 @@ func (s *Server) policyLaunchTargetResolver() access.LaunchTargetResolver {
 	resolver := hostcmd.NewResolver(s.cfg.PolicyExecutableRoots, s.cfg.PolicyForbiddenRoots)
 	return func(name, executable string) (string, bool) {
 		if strings.TrimSpace(executable) != "" {
-			canonical, err := resolver.ResolveExecutable(executable)
+			canonical, err := resolver.ResolveExecutableSelector(executable)
 			return canonical, err == nil
 		}
 		canonical, err := resolver.ResolveCommand(name)
@@ -210,7 +233,7 @@ func (s *Server) listPermissionPolicies(w http.ResponseWriter, r *http.Request) 
 	}
 	views := make([]permissionPolicyView, 0, len(records))
 	for _, record := range records {
-		views = append(views, permissionPolicyViewOf(record))
+		views = append(views, s.permissionPolicyViewOf(record))
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"policies": views})
 }
@@ -233,7 +256,7 @@ func (s *Server) getPermissionPolicy(w http.ResponseWriter, r *http.Request) {
 		writePermissionPolicyStoreError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"policy": permissionPolicyViewOf(record)})
+	writeJSON(w, http.StatusOK, map[string]any{"policy": s.permissionPolicyViewOf(record)})
 }
 
 type permissionPolicyRuleWire struct {
@@ -553,7 +576,7 @@ func (s *Server) putPermissionPolicy(w http.ResponseWriter, r *http.Request) {
 	if handle == "" && strings.TrimSpace(body.RequestID) != "" && existingRecord != nil &&
 		samePolicyDocument(*existingRecord, normalized) {
 		writeJSON(w, http.StatusOK, map[string]any{
-			"policy": permissionPolicyViewOf(*existingRecord), "created": false, "replayed": true,
+			"policy": s.permissionPolicyViewOf(*existingRecord), "created": false, "replayed": true,
 		})
 		return
 	}
@@ -584,7 +607,7 @@ func (s *Server) putPermissionPolicy(w http.ResponseWriter, r *http.Request) {
 				replayReq := appliedReplayRequest(req, *existingRecord)
 				if _, replayErr := policyconsent.Verify(r.Context(), s.cfg.Decisions, replayReq, handle); replayErr == nil {
 					writeJSON(w, http.StatusOK, map[string]any{
-						"policy": permissionPolicyViewOf(*existingRecord), "created": false, "replayed": true,
+						"policy": s.permissionPolicyViewOf(*existingRecord), "created": false, "replayed": true,
 					})
 					return
 				}
@@ -627,7 +650,7 @@ func (s *Server) putPermissionPolicy(w http.ResponseWriter, r *http.Request) {
 				"the policy write loosens the effective executable view and requires operator approval",
 				decisionID, true, http.StatusForbidden,
 				map[string]any{
-					"decision": decision,
+					"decision": policyApprovalDecisionView(decision),
 					"hint":     "answer the approval decision as a human holding shell.exec.policy, then repeat this request with the same requestId and decisionId",
 				})
 			return
@@ -638,7 +661,7 @@ func (s *Server) putPermissionPolicy(w http.ResponseWriter, r *http.Request) {
 					"the policy write loosens the effective executable view and its approval decision is already answered allow",
 					decisionID, true, http.StatusForbidden,
 					map[string]any{
-						"decision": decision,
+						"decision": policyApprovalDecisionView(decision),
 						"hint":     "the approval decision is already answered allow; repeat this request with the same requestId and decisionId",
 					})
 				return
@@ -685,7 +708,7 @@ func (s *Server) putPermissionPolicy(w http.ResponseWriter, r *http.Request) {
 				replayReq := appliedReplayRequest(req, current)
 				if _, replayErr := policyconsent.Verify(r.Context(), s.cfg.Decisions, replayReq, handle); replayErr == nil {
 					writeJSON(w, http.StatusOK, map[string]any{
-						"policy": permissionPolicyViewOf(current), "created": false, "replayed": true,
+						"policy": s.permissionPolicyViewOf(current), "created": false, "replayed": true,
 					})
 					return
 				}
@@ -699,7 +722,7 @@ func (s *Server) putPermissionPolicy(w http.ResponseWriter, r *http.Request) {
 		status = http.StatusCreated
 	}
 	s.identityChanged(tenantID, IdentityEventPermissions)
-	writeJSON(w, status, map[string]any{"policy": permissionPolicyViewOf(stored), "created": created})
+	writeJSON(w, status, map[string]any{"policy": s.permissionPolicyViewOf(stored), "created": created})
 }
 
 func (s *Server) deletePermissionPolicy(w http.ResponseWriter, r *http.Request) {
@@ -824,7 +847,7 @@ func (s *Server) deletePermissionPolicy(w http.ResponseWriter, r *http.Request) 
 				"the policy write loosens the effective executable view and requires operator approval",
 				decisionID, true, http.StatusForbidden,
 				map[string]any{
-					"decision": decision,
+					"decision": policyApprovalDecisionView(decision),
 					"hint":     "answer the approval decision as a human holding shell.exec.policy, then repeat this request with the same requestId and decisionId",
 				})
 			return
@@ -835,7 +858,7 @@ func (s *Server) deletePermissionPolicy(w http.ResponseWriter, r *http.Request) 
 					"the policy write loosens the effective executable view and its approval decision is already answered allow",
 					decisionID, true, http.StatusForbidden,
 					map[string]any{
-						"decision": decision,
+						"decision": policyApprovalDecisionView(decision),
 						"hint":     "the approval decision is already answered allow; repeat this request with the same requestId and decisionId",
 					})
 				return
@@ -967,6 +990,17 @@ func resolvableExecutableNames(roots []string) []string {
 func writePermissionPolicyValidationError(w http.ResponseWriter, err error) {
 	// A validation detail from hostcmd may embed the deployment's absolute host
 	// root/executable path; the tenant-facing 400 names the basename only.
+	// Typed executable-selector refusals (ambiguous, outside root, forbidden
+	// root, invalid, unsupported) carry a stable `reason` token so a client
+	// can tell a disambiguation failure from a structural one.
+	if _, reason, ok := access.ExecutableSelectorRefusal(err); ok {
+		writeJSON(w, http.StatusBadRequest, map[string]any{
+			"error":  access.RedactHostPaths(err.Error()),
+			"code":   "invalid_policy",
+			"reason": reason,
+		})
+		return
+	}
 	var validation *execpolicy.ValidationError
 	switch {
 	case errors.As(err, &validation):

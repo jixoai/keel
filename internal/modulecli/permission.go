@@ -355,8 +355,11 @@ func runPermissionPolicyShow(ctx context.Context, args []string, env Env, out IO
 }
 
 // projectPermissionPolicyRow keeps the displayed policy document tenant-safe:
-// an executable mapping is rendered by basename, never the absolute host path
-// (design §3.5 / §6.7), even when a server returns the raw path.
+// an executable mapping is rendered by its root-relative display selector (a
+// direct-under-root basename, or "sub/tool" for a nested binary), never the
+// absolute host path (design §3.5 / §6.7), even when a server returns the raw
+// path. The selector is what the write surface accepts, so `show --json` output
+// can be fed straight back to `set --rules-json`.
 func projectPermissionPolicyRow(row PermissionPolicyRow) PermissionPolicyRow {
 	if len(row.Rules) == 0 {
 		return row
@@ -365,11 +368,7 @@ func projectPermissionPolicyRow(row PermissionPolicyRow) PermissionPolicyRow {
 	copy(rules, row.Rules)
 	for i := range rules {
 		if rules[i].Executable != "" {
-			if base := access.HostExecutableDisplayName(rules[i].Executable); base != "" {
-				rules[i].Executable = base
-			} else {
-				rules[i].Executable = ""
-			}
+			rules[i].Executable = access.HostExecutableDisplaySelector(rules[i].Executable)
 		}
 	}
 	row.Rules = rules
