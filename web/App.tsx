@@ -57,13 +57,7 @@ import { WorkspaceColumns } from "./src/screens/workspace-columns";
 import { selectionDisplay } from "./src/data/wire";
 import { workDraft } from "./src/data/work-draft";
 import { SessionStatusPane } from "./src/screens/session-status-pane";
-import {
-  activeSettingsGroup,
-  activeSettingsSection,
-  openSettingsGroup,
-  SettingsScreen,
-} from "./src/screens/settings";
-import { settingsSecondaryNav } from "./src/screens/settings-secondary-nav";
+import { SettingsScreen } from "./src/screens/settings";
 import {
   primaryNavCollapsedNow,
   primaryNavPreferenceRestored,
@@ -710,11 +704,6 @@ function ProductShell() {
         labels={shellLabels()}
         contentMode="fill"
         floatingCanvas
-        secondaryNav={
-          appRoute() === "settings"
-            ? settingsSecondaryNav(activeSettingsSection(), activeSettingsGroup(), openSettingsGroup)
-            : undefined
-        }
         // The window is opaque (`nsh.json` has no `transparent`): sg's
         // INTEGRATION §5 says an opaque window draws no system material and a
         // consumer without blur "must" opt into the fallback explicitly.

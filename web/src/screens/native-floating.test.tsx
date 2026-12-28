@@ -18,6 +18,8 @@ import { describe, expect, open, test } from "nsh/test";
 import { setLocale, t } from "nsh/i18n";
 import { processEnv } from "../data/native-origin";
 import { probeNativeTarget, writeNativeEvidence } from "./native-target";
+import { SETTINGS_GROUPS } from "./settings-nav";
+import { settingsGroupLabel, settingsTreeGroupRow, settingsTreeSectionRow } from "./settings-test-helpers";
 
 const target = await probeNativeTarget();
 const launcherEnv = processEnv();
@@ -267,24 +269,33 @@ nativeSuite("native-only（--target macos）：floating canvas 原生检查 (#60
     expect(pane.height).toBe(card.height);
     await writeNativeEvidence(app, `${EVIDENCE}/native-floating-side-pane-1440.png`, target);
 
-    // Settings: the six groups secondary column mounts inside the card and a
-    // row press moves the selected state and changes the content.
+    // Settings (#672): the two-level tree column mounts inside the card and a
+    // section press moves the content and the current marker.
     await app.press(`id:native-sidebar >> label:${t("shell.settings")}`);
     await app.waitFor("id:settings-page", { timeout: 15_000 });
-    const nav = await waitLayout(app, "id:native-secondary-nav", (layout) => layout.width === 200 && layout.x >= 204);
-    expect(`${nav.x},${nav.y},${nav.width},${nav.height}`).toBe("204,56,200,832");
-    const rows = app.accessibility("id:native-secondary-nav")?.children ?? [];
-    expect(`rows:${rows.length}`).toBe("rows:6");
-    expect(rows.map((row) => row.label ?? row.name).join("|")).toBe("账号与安全|模型与 Provider|技能与插件|团队与权限|外观与动画|部署与诊断");
+    if (!app.shows("id:settings-home")) {
+      await app.press("id:settings-home-button");
+      await app.waitFor("id:settings-home", { timeout: 10_000 });
+    }
+    // The page's own tree replaces the flat secondaryNav group column.
+    expect(app.shows("id:native-secondary-nav")).toBe(false);
+    const nav = await waitLayout(app, "id:settings-nav", (layout) => layout.width === 280 && layout.x >= 204);
+    expect(nav.width).toBe(280);
+    const tree = app.accessibility("id:settings-nav-tree");
+    expect(tree?.role).toBe("tree");
+    const groupLabels = SETTINGS_GROUPS.map((group) => settingsGroupLabel(group.id));
+    const rows = tree?.children ?? [];
+    expect(`groups:${rows.filter((row) => row.role === "treeitem").length}`).toBe("groups:6");
+    expect(groupLabels.every((label) => app.shows(`id:settings-nav-tree >> role:treeitem[${label}]`))).toBe(true);
     const beforeText = app.texts().join("\n");
-    await app.press("id:native-secondary-nav >> label:技能与插件");
-    await app.waitFor("id:settings-skills", { timeout: 15_000 });
+    await app.press(settingsTreeGroupRow("skills"));
+    await app.waitFor("id:settings-nav-section-skills", { timeout: 10_000 });
+    await app.press(settingsTreeSectionRow("plugins"));
+    await app.waitFor("id:settings-plugins", { timeout: 15_000 });
     const afterText = app.texts().join("\n");
     expect(afterText === beforeText).toBe(false);
     expect(afterText).toContain("插件");
-    const rowsAfter = app.accessibility("id:native-secondary-nav")?.children ?? [];
-    const selected = rowsAfter.filter((row) => row.selected).map((row) => row.label ?? row.name);
-    expect(`selected:${selected.join("|")}`).toBe("selected:技能与插件");
+    expect(app.shows("id:settings-nav-current-section-plugins")).toBe(true);
     await writeNativeEvidence(app, `${EVIDENCE}/native-floating-settings-1440-dark.png`, target);
 
     // Appearance switch: chrome and card backgrounds change dark -> light, the

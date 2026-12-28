@@ -94,7 +94,7 @@ async function openModels(width: number) {
       if (code === "ERR_NSH_TEST_UNSUPPORTED" || /terminal viewport/.test(message)) return view;
       throw error;
     }
-    await view.waitFor(width <= 767 ? "id:native-mobile-nav" : "id:native-secondary-nav", {
+    await view.waitFor(width < 1280 ? "id:settings-nav-button" : "id:settings-nav", {
       timeout: 10_000,
     });
   }

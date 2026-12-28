@@ -1,45 +1,46 @@
-// The settings page's content (issues #145/#161; S2-B #528).
+// The settings page's content (issues #145/#161; S2-B #528; #672 tree nav).
 //
-// The navigation now lives in the shell: the pinned Solid Glass NativeShell's
-// secondary column lists the six groups (`App.tsx` builds it from
-// `SETTINGS_GROUPS`; `settings-nav.ts` stays the one table). This frame is
-// inside NativeShell's `contentMode="fill"` content column and draws only what
-// belongs to the page:
+// The navigation is a two-level menu tree: the six groups of `settings-nav.ts`
+// are the first level and their sections are nested directly under them
+// (`SettingsNavTree` over the pinned Solid Glass `Tree`). There is one tree at
+// every width — the page-internal section tabs and the shell's flat
+// `secondaryNav` group column are gone (alpha zero compatibility):
 //
-//   breadcrumb/back band   「设置 › 分组 › 分区」, back to the workspace and the
-//                          home button; a phone section gets the back icon
-//   section tabs           the open group's sections (existing Keel tabs until
-//                          the sg Tabs slice), one tab per section
-//   one scrolling content  the group home (`SettingsHomeGroups`) or the open
-//                          section body, a max-w-4xl reading column
+//   ≥1280   one row: the docked `settings-nav` column (280 px) with the tree
+//           and the reading column `settings-content` beside it, all inside
+//           NativeShell's `contentMode="fill"` floating card. `/settings`
+//           keeps the group map (`SettingsHomeGroups`) as its landing.
+//   768–1279 and <768
+//           the reading column owns the card width; `/settings` is the tree
+//           itself (single-column home); a section page opens the same tree
+//           from the breadcrumb band's navigation action in a left `Sheet`.
 //
-// S2-B replaces the old group rail + section rail + glass content card at
-// every desktop band: 1280+ shows the global primary sidebar + the shell's
-// settings-groups secondary column + tabbed content; 1024-1279 keeps the same
-// structure with the labelled breadcrumb; 768-1023 compacts the breadcrumb to
-// an icon back action and drops the redundant group crumb (the group is already
-// selected in the secondary column). The phone layout (≤767) hides the shell
-// secondary column and keeps the group home, its section rows and the back
-// paths in the content. Data, URL deep links, permission faces and the
-// remembered section are unchanged.
+// The breadcrumb band keeps its back/home actions and the section-page title;
+// the reading column keeps the h-12 band + max-w-4xl measure. URL deep links
+// (`/settings/<section>`), the device's remembered section, the page-level
+// permission gate and the fixture data paths are unchanged.
 //
 // NSH components run once: every prop that changes is a getter, and every
 // reactive read sits inside JSX.
 import type { JSX } from "nsh";
-import { Scroll, Text, View, windowSize } from "nsh";
+import { Scroll, signal, Text, View, windowSize } from "nsh";
 import { t } from "nsh/i18n";
 import {
   box,
   Button,
   color,
+  corners,
   focusRing,
   glassState,
   PANE_BREAKPOINT_DESKTOP_PX,
   PANE_BREAKPOINT_TABLET_PX,
+  PANE_BREAKPOINT_WIDE_PX,
   radius,
   rowHeight,
   SETTINGS_BREADCRUMB_HEIGHT_PX,
   SETTINGS_CONTENT_MAX_WIDTH_PX,
+  SETTINGS_NAV_WIDTH_PX,
+  Sheet,
   space,
   typeScale,
   weight,
@@ -51,14 +52,34 @@ import {
   settingsSectionsOfGroup,
   type SettingsGroup,
   type SettingsSection,
-  type SettingsSectionEntry,
 } from "./settings-nav";
+import {
+  settingsExpandedGroups,
+  settingsNavContentHeight,
+  SettingsNavTree,
+} from "./settings-nav-tree";
 
 /** The phone band: one content column, master–detail with a back path. */
 export const SETTINGS_PHONE_MAX_WINDOW_PX = PANE_BREAKPOINT_TABLET_PX;
 
 export function settingsPhoneLayout(viewportWidthPx: number): boolean {
   return viewportWidthPx < SETTINGS_PHONE_MAX_WINDOW_PX;
+}
+
+/** The band that docks the navigation tree as the page's leading column:
+ * ≥1280 keeps the three-column experience (shell rail + tree + content); a
+ * 768–1279 card is too narrow for a 280 px tree beside the reading floor
+ * (768 card content = 560 px), so the same tree opens as a drawer there. */
+export function settingsNavDocked(viewportWidthPx: number): boolean {
+  return viewportWidthPx >= PANE_BREAKPOINT_WIDE_PX;
+}
+
+/** The settings tree drawer's open state (<1280 section pages). */
+export const settingsNavSheetOpen = signal(false);
+
+/** Reset the drawer for tests. */
+export function resetSettingsNavSheetForTest(): void {
+  settingsNavSheetOpen.set(false);
 }
 
 export interface SettingsFrameProps {
@@ -81,152 +102,253 @@ export interface SettingsFrameProps {
 export function SettingsFrame(props: SettingsFrameProps) {
   const phone = () => settingsPhoneLayout(windowSize().width);
   const compact = () => !phone() && windowSize().width < PANE_BREAKPOINT_DESKTOP_PX;
-  const sections = () => settingsSectionsOfGroup(props.activeGroup());
-  // A one-section group needs no tab row at any width: the breadcrumb and the
-  // page title already name the section, and a single pill adds a third copy.
-  // Multi-section groups keep the content tabs (existing Keel tabs until S3).
-  const showTabs = () =>
-    props.activeSection() !== null && sections().length > 1;
+  const docked = () => settingsNavDocked(windowSize().width);
+
+  const tree = (placement: "docked" | "inline" | "sheet") => (
+    <SettingsNavTree
+      activeSection={props.activeSection}
+      activeGroup={props.activeGroup}
+      onSelectSection={(section) => {
+        settingsNavSheetOpen.set(false);
+        props.onSelectSection(section);
+      }}
+      height={() =>
+        placement === "docked"
+          ? undefined
+          : settingsNavContentHeight(settingsExpandedGroups())
+      }
+      testID="settings-nav-tree"
+    />
+  );
 
   return (
     <View
       testID={props.testID ?? "settings-page"}
-      style={{ flex: 1, minWidth: 0, minHeight: 0, flexDirection: "column" }}
+      style={{ flex: 1, minWidth: 0, minHeight: 0, flexDirection: "row" }}
     >
-      <View
-        testID="settings-breadcrumb"
-        style={{
-          height: SETTINGS_BREADCRUMB_HEIGHT_PX,
-          flexShrink: 0,
-          flexDirection: "row",
-          alignItems: "center",
-          paddingHorizontal: phone() || compact() ? space["2xl"] : space["3xl"],
-        }}
-      >
+      <If when={docked()}>
         <View
+          testID="settings-nav"
           style={{
-            width: "100%",
-            maxWidth: SETTINGS_CONTENT_MAX_WIDTH_PX,
-            marginHorizontal: "auto",
-            flexDirection: "row",
-            alignItems: "center",
-            gap: space.xs,
+            width: SETTINGS_NAV_WIDTH_PX,
+            flexShrink: 0,
+            minHeight: 0,
+            flexDirection: "column",
+            paddingLeft: space.lg,
+            paddingTop: space.sm,
+            paddingBottom: space.sm,
+            borderRightWidth: 1,
+            borderRightColor: color.border,
           }}
         >
-          <If when={!phone() && !compact()}>
-            <Button
-              testID="settings-back-workspace"
-              variant="ghost"
-              size="sm"
-              icon="chevron-left"
-              label={t("settings.backToWorkspace")}
-              onPress={props.onBack}
-            />
-            <View style={{ width: 1, height: space.xl, backgroundColor: color.border, flexShrink: 0 }} />
-          </If>
-          <If when={compact()}>
-            <IconButton
-              testID="settings-back-workspace"
-              icon="chevron-left"
-              label={t("settings.backToWorkspace")}
-              onPress={props.onBack}
-            />
-          </If>
-          <If when={phone() && props.activeSection() !== null}>
-            <IconButton
-              testID="settings-back-section"
-              icon="chevron-left"
-              label={t("settings.back")}
-              onPress={props.onHome}
-            />
-          </If>
-          <View style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: space.xs }}>
-            <Each of={props.breadcrumb()} key={(crumb) => crumb}>
-              {(crumb, index) => (
-                <If when={!compact() || index() !== 1}>
-                  <View style={{ flexDirection: "row", alignItems: "center", gap: space.xs, minWidth: 0, flexShrink: 1 }}>
-                    <If when={index() > 0}>
-                      <Icon name="chevron-right" size={12} tint={color.mutedForeground} />
-                    </If>
-                    <Text
-                      style={{
-                        fontSize: typeScale.sm,
-                        fontWeight: index() === props.breadcrumb().length - 1 ? 600 : 400,
-                        color:
-                          index() === props.breadcrumb().length - 1
-                            ? color.foreground
-                            : color.mutedForeground,
-                        numberOfLines: 1,
-                        flexShrink: 1,
-                        minWidth: 0,
-                      }}
-                    >
-                      {crumb()}
-                    </Text>
-                  </View>
-                </If>
-              )}
-            </Each>
-          </View>
-          <If when={!phone() && props.activeSection() !== null}>
-            <IconButton
-              testID="settings-home-button"
-              icon="panel"
-              label={t("settings.home")}
-              onPress={props.onHome}
-            />
-          </If>
-          <If when={phone() && props.activeSection() === null}>
-            <IconButton
-              testID="settings-back-workspace"
-              icon="chevron-left"
-              label={t("settings.backToWorkspace")}
-              onPress={props.onBack}
-            />
-          </If>
+          <Text
+            role="header"
+            style={{
+              fontSize: typeScale.xs,
+              fontWeight: weight.semibold,
+              color: color.mutedForeground,
+              paddingHorizontal: space.sm,
+              paddingBottom: space.xs,
+              numberOfLines: 1,
+            }}
+          >
+            {t("settings.title")}
+          </Text>
+          {tree("docked")}
         </View>
-      </View>
-
-      <If when={showTabs()}>
-        <SectionTabs
-          sections={sections()}
-          activeSection={props.activeSection}
-          onSelect={props.onSelectSection}
-        />
       </If>
 
-      <Scroll testID="settings-content" style={{ flex: 1, minHeight: 0 }}>
+      <View style={{ flex: 1, minWidth: 0, minHeight: 0, flexDirection: "column" }}>
         <View
+          testID="settings-breadcrumb"
           style={{
-            width: "100%",
-            maxWidth: SETTINGS_CONTENT_MAX_WIDTH_PX,
-            marginHorizontal: "auto",
-            paddingHorizontal: phone() ? space["2xl"] : space["3xl"],
-            paddingTop: space.xl,
-            paddingBottom: space["4xl"],
-            gap: space["3xl"],
+            height: SETTINGS_BREADCRUMB_HEIGHT_PX,
+            flexShrink: 0,
+            flexDirection: "row",
+            alignItems: "center",
+            paddingHorizontal: phone() || compact() || !docked() ? space["2xl"] : space["3xl"],
           }}
         >
-          <If when={props.activeSection() === null}>
-            <SettingsHomeGroups
-              activeGroup={props.activeGroup}
-              activeSection={props.activeSection}
-              onSelectGroup={(group) => props.onSelectSection(defaultSectionOfGroup(group))}
-              onSelectSection={props.onSelectSection}
-            />
-          </If>
-          <If when={props.activeSection() !== null}>{props.children}</If>
+          <View
+            style={{
+              width: "100%",
+              maxWidth: SETTINGS_CONTENT_MAX_WIDTH_PX,
+              marginHorizontal: "auto",
+              flexDirection: "row",
+              alignItems: "center",
+              gap: space.xs,
+            }}
+          >
+            <If when={!phone() && !compact()}>
+              <Button
+                testID="settings-back-workspace"
+                variant="ghost"
+                size="sm"
+                icon="chevron-left"
+                label={t("settings.backToWorkspace")}
+                onPress={props.onBack}
+              />
+              <View style={{ width: 1, height: space.xl, backgroundColor: color.border, flexShrink: 0 }} />
+            </If>
+            <If when={compact()}>
+              <IconButton
+                testID="settings-back-workspace"
+                icon="chevron-left"
+                label={t("settings.backToWorkspace")}
+                onPress={props.onBack}
+              />
+            </If>
+            <If when={phone() && props.activeSection() !== null}>
+              <IconButton
+                testID="settings-back-section"
+                icon="chevron-left"
+                label={t("settings.back")}
+                onPress={props.onHome}
+              />
+            </If>
+            <If when={!docked() && props.activeSection() !== null}>
+              <IconButton
+                testID="settings-nav-button"
+                icon="layers"
+                label={t("settings.nav.open")}
+                onPress={() => settingsNavSheetOpen.set(true)}
+              />
+            </If>
+            <View style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: space.xs }}>
+              <Each of={props.breadcrumb()} key={(crumb) => crumb}>
+                {(crumb, index) => (
+                  <If when={!compact() || index() !== 1}>
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: space.xs, minWidth: 0, flexShrink: 1 }}>
+                      <If when={index() > 0}>
+                        <Icon name="chevron-right" size={12} tint={color.mutedForeground} />
+                      </If>
+                      <Text
+                        style={{
+                          fontSize: typeScale.sm,
+                          fontWeight: index() === props.breadcrumb().length - 1 ? 600 : 400,
+                          color:
+                            index() === props.breadcrumb().length - 1
+                              ? color.foreground
+                              : color.mutedForeground,
+                          numberOfLines: 1,
+                          flexShrink: 1,
+                          minWidth: 0,
+                        }}
+                      >
+                        {crumb()}
+                      </Text>
+                    </View>
+                  </If>
+                )}
+              </Each>
+            </View>
+            <If when={!phone() && props.activeSection() !== null}>
+              <IconButton
+                testID="settings-home-button"
+                icon="panel"
+                label={t("settings.home")}
+                onPress={props.onHome}
+              />
+            </If>
+            <If when={phone() && props.activeSection() === null}>
+              <IconButton
+                testID="settings-back-workspace"
+                icon="chevron-left"
+                label={t("settings.backToWorkspace")}
+                onPress={props.onBack}
+              />
+            </If>
+          </View>
         </View>
-      </Scroll>
+
+        <Scroll testID="settings-content" style={{ flex: 1, minHeight: 0 }}>
+          <If
+            when={!docked() && props.activeSection() === null}
+            else={
+              <View
+                style={{
+                  width: "100%",
+                  maxWidth: SETTINGS_CONTENT_MAX_WIDTH_PX,
+                  marginHorizontal: "auto",
+                  paddingHorizontal: phone() ? space["2xl"] : space["3xl"],
+                  paddingTop: space.xl,
+                  paddingBottom: space["4xl"],
+                  gap: space["3xl"],
+                }}
+              >
+                <If when={props.activeSection() === null}>
+                  <SettingsHomeGroups
+                    activeGroup={props.activeGroup}
+                    activeSection={props.activeSection}
+                    onSelectGroup={(group) => props.onSelectSection(defaultSectionOfGroup(group))}
+                    onSelectSection={props.onSelectSection}
+                  />
+                </If>
+                <If when={props.activeSection() !== null}>{props.children}</If>
+              </View>
+            }
+          >
+            <View
+              testID="settings-home"
+              style={{
+                width: "100%",
+                maxWidth: SETTINGS_CONTENT_MAX_WIDTH_PX,
+                marginHorizontal: "auto",
+                paddingHorizontal: phone() ? space["2xl"] : space["3xl"],
+                paddingTop: space.xl,
+                paddingBottom: space["4xl"],
+              }}
+            >
+              <SettingsHomeNav
+                activeSection={props.activeSection}
+                activeGroup={props.activeGroup}
+                onSelectSection={props.onSelectSection}
+              />
+            </View>
+          </If>
+        </Scroll>
+      </View>
+
+      <Sheet
+        open={settingsNavSheetOpen()}
+        side="left"
+        width={SETTINGS_NAV_WIDTH_PX}
+        title={t("settings.title")}
+        closeLabel={t("common.close")}
+        accessibilityLabel={t("settings.nav.open")}
+        onOpenChange={(open) => settingsNavSheetOpen.set(open)}
+        testID="settings-nav-sheet"
+      >
+        {tree("sheet")}
+      </Sheet>
+    </View>
+  );
+}
+
+/** The narrow/phone home: the tree itself is the single-column navigation
+ * (the shell hides its own secondary column there and the card owns the
+ * width), so the first and second levels are both on screen at the landing. */
+function SettingsHomeNav(props: {
+  activeSection: () => SettingsSection | null;
+  activeGroup: () => SettingsGroup;
+  onSelectSection: (section: SettingsSection) => void;
+}) {
+  return (
+    <View testID="settings-home-nav" style={{ flexDirection: "column", gap: space.md }}>
+      <SettingsNavTree
+        activeSection={props.activeSection}
+        activeGroup={props.activeGroup}
+        onSelectSection={props.onSelectSection}
+        height={() => settingsNavContentHeight(settingsExpandedGroups())}
+      />
     </View>
   );
 }
 
 /** The settings home: the six groups, each naming its sections. The home is
  * the group map at the page level; a group opens its first section, and every
- * section keeps its own address. On a phone this is the only group navigation
- * (the shell hides its secondary column); on desktop it stays the landing
- * content beside the shell's group column. */
+ * section keeps its own address. At ≥1280 it is the landing beside the docked
+ * tree; at <1280 the tree itself is the home. */
 export function SettingsHomeGroups(props: {
   activeGroup: () => SettingsGroup;
   activeSection: () => SettingsSection | null;
@@ -336,70 +458,7 @@ export function SettingsHomeGroups(props: {
   );
 }
 
-function SectionTabs(props: {
-  sections: SettingsSectionEntry[];
-  activeSection: () => SettingsSection | null;
-  onSelect: (section: SettingsSection) => void;
-}) {
-  const phone = () => settingsPhoneLayout(windowSize().width);
-  return (
-    <View testID="settings-section-tabs" style={{ flexShrink: 0, borderBottomWidth: 1, borderColor: color.border }}>
-      <View
-        style={{
-          width: "100%",
-          maxWidth: SETTINGS_CONTENT_MAX_WIDTH_PX,
-          marginHorizontal: "auto",
-          flexDirection: "row",
-          flexWrap: "wrap",
-          gap: space.xxs,
-          paddingHorizontal: phone() ? space["2xl"] : space["3xl"],
-          paddingVertical: space.xs,
-        }}
-      >
-        <Each of={props.sections} key={(section) => section.id}>
-          {(section) => (
-            <View
-              testID={`settings-section-${section().id}`}
-              role="button"
-              focusable
-              accessibilityLabel={t(section().labelKey as Parameters<typeof t>[0])}
-              accessibilityState={{ selected: props.activeSection() === section().id }}
-              onPress={() => props.onSelect(section().id)}
-              hoverStyle={{ backgroundColor: color.hover }}
-              focusStyle={focusRing()}
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                gap: space.xs,
-                paddingHorizontal: space.sm,
-                paddingVertical: space.xs,
-                borderRadius: radius.md,
-                borderCurve: "continuous",
-                ...(props.activeSection() === section().id ? glassState() : {}),
-              }}
-            >
-              <Text
-                style={{
-                  fontSize: typeScale.sm,
-                  fontWeight: props.activeSection() === section().id ? weight.semibold : weight.regular,
-                  color:
-                    props.activeSection() === section().id
-                      ? color.foreground
-                      : color.mutedForeground,
-                  numberOfLines: 1,
-                }}
-              >
-                {t(section().labelKey as Parameters<typeof t>[0])}
-              </Text>
-            </View>
-          )}
-        </Each>
-      </View>
-    </View>
-  );
-}
-
-/** A compact square icon action for the breadcrumb band (back/home). */
+/** A compact square icon action for the breadcrumb band (back/home/nav). */
 function IconButton(props: { testID: string; icon: IconName; label: string; onPress: () => void }) {
   return (
     <View

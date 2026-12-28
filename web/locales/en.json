@@ -236,6 +236,8 @@
   "settings.section.shortcuts": "Shortcuts",
   "settings.section.about": "About",
   "settings.home": "Settings home",
+  "settings.nav.tree": "Settings navigation",
+  "settings.nav.open": "Open settings navigation",
   "settings.page.permissionLoading": "Reading permissions…",
   "settings.page.permissionTitle": "You do not have access to this page",
   "settings.nav.group.account": "Account & security",

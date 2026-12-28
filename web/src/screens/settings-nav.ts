@@ -241,3 +241,107 @@ export function settingsGroupForPathSegment(segment: string | null | undefined):
   if (!segment || !isSettingsSection(segment)) return null;
   return settingsGroupOf(segment);
 }
+
+// ---- the two-level navigation tree (#672) ----------------------------------
+//
+// The navigation list carries both levels: a group is a folder item and its
+// sections are the children nested under it. Tree ids are namespaced because
+// a group and its first section can share a name (`account`, `models`,
+// `skills`, `team`, `appearance`): `group:account` is the folder, `section:account`
+// is the leaf. The rows are derived from the one table above, never copied.
+
+/** The device's remembered expanded groups (`Storage`). */
+export const SETTINGS_NAV_EXPANDED_STORAGE_KEY = "keel:settings:nav-expanded-groups";
+
+/** A tree id's parsed meaning, or null when it names nothing in the table. */
+export type SettingsTreeTarget =
+  | { kind: "group"; group: SettingsGroup }
+  | { kind: "section"; section: SettingsSection };
+
+export function settingsTreeGroupId(group: SettingsGroup): string {
+  return `group:${group}`;
+}
+
+export function settingsTreeSectionId(section: SettingsSection): string {
+  return `section:${section}`;
+}
+
+export function parseSettingsTreeId(id: string): SettingsTreeTarget | null {
+  if (id.startsWith("group:")) {
+    const group = id.slice("group:".length);
+    return SETTINGS_GROUPS.some((entry) => entry.id === group)
+      ? { kind: "group", group: group as SettingsGroup }
+      : null;
+  }
+  if (id.startsWith("section:")) {
+    const section = id.slice("section:".length);
+    return isSettingsSection(section) ? { kind: "section", section } : null;
+  }
+  return null;
+}
+
+/** The tree's rows: each group in rail order with its sections nested under
+ * it. Pure projection of the one table. */
+export interface SettingsTreeGroupRow {
+  group: SettingsGroupEntry;
+  sections: readonly SettingsSectionEntry[];
+}
+
+export function settingsTreeNodeRows(): SettingsTreeGroupRow[] {
+  return SETTINGS_GROUPS.map((group) => ({ group, sections: settingsSectionsOfGroup(group.id) }));
+}
+
+/** The group a reveal request should expand for `section` (its owner), or null
+ * on the settings home. */
+export function settingsNavRevealGroup(section: SettingsSection | null): SettingsGroup | null {
+  return section === null ? null : settingsGroupOf(section);
+}
+
+const isSettingsGroup = (value: string): value is SettingsGroup =>
+  SETTINGS_GROUPS.some((entry) => entry.id === value);
+
+/** A normalized expanded-group set: only known groups, rail order, no
+ * duplicates. Order makes the stored value and the comparisons stable. */
+export function normalizeExpandedGroups(groups: readonly string[]): SettingsGroup[] {
+  const seen = new Set<string>(groups.filter(isSettingsGroup));
+  return SETTINGS_GROUPS.map((entry) => entry.id).filter((id) => seen.has(id));
+}
+
+/** Parse the stored expanded set. `null` (absent or invalid) means the device
+ * has never stored a choice; `[]` is an explicit all-collapsed choice and is
+ * honoured. Unknown ids are dropped. */
+export function parseSettingsExpandedGroups(raw: string | null | undefined): SettingsGroup[] | null {
+  if (typeof raw !== "string" || raw === "") return null;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return null;
+    if (!parsed.every((value) => typeof value === "string")) return null;
+    return normalizeExpandedGroups(parsed as string[]);
+  } catch {
+    return null;
+  }
+}
+
+export function serializeSettingsExpandedGroups(groups: readonly string[]): string {
+  return JSON.stringify(normalizeExpandedGroups(groups));
+}
+
+/** The expanded set's initial value: a deep link reveals the open section's
+ * owning group; otherwise the first-run default is the default section's
+ * group. A remembered section replaces the default when it is known. */
+export function initialExpandedGroups(activeSection: SettingsSection | null, remembered: SettingsSection | null): SettingsGroup[] {
+  const revealed = settingsNavRevealGroup(activeSection ?? remembered ?? DEFAULT_SETTINGS_SECTION);
+  return revealed === null ? [] : [revealed];
+}
+
+/** The expanded set after the tree toggles a group. */
+export function toggleExpandedGroup(groups: readonly string[], group: SettingsGroup): SettingsGroup[] {
+  const next = groups.includes(group) ? groups.filter((id) => id !== group) : [...groups, group];
+  return normalizeExpandedGroups(next);
+}
+
+/** Merge a stored set with the group the route currently reveals: a deep link
+ * opens its owner even if the stored set collapsed it. */
+export function mergeExpandedGroups(stored: readonly SettingsGroup[], revealed: SettingsGroup | null): SettingsGroup[] {
+  return revealed === null ? normalizeExpandedGroups(stored) : normalizeExpandedGroups([...stored, revealed]);
+}
