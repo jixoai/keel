@@ -19,10 +19,10 @@ func TestCatalogModelFactsNamesCatalogModels(t *testing.T) {
 	if !named {
 		t.Fatal("the embedded catalog declares openai/gpt-5")
 	}
-	if facts.ContextWindow != 128000 || facts.MaxOutputTokens != 8192 {
-		t.Fatalf("catalog facts = %+v, want the baseline 128K/8K", facts)
+	if facts.ContextWindow != 400000 || facts.MaxOutputTokens != 128000 {
+		t.Fatalf("catalog facts = %+v, want the CSV 400K/128K", facts)
 	}
-	if facts.Reasoning == nil || len(facts.Reasoning.Levels) != 4 {
+	if facts.Reasoning == nil || !facts.Reasoning.Supported {
 		t.Fatalf("catalog reasoning = %+v", facts.Reasoning)
 	}
 	if facts.SupportsTools == nil || !*facts.SupportsTools {
@@ -109,14 +109,14 @@ func TestBuildProbeModelsCatalogFillsUpstreamGaps(t *testing.T) {
 	if row.ContextWindow != 400000 {
 		t.Fatalf("contextWindow = %d, want the upstream value", row.ContextWindow)
 	}
-	if row.MaxOutputTokens != 8192 {
-		t.Fatalf("maxOutputTokens = %d, want the catalog's 8K gap filler", row.MaxOutputTokens)
+	if row.MaxOutputTokens != 128000 {
+		t.Fatalf("maxOutputTokens = %d, want the CSV catalog's 128K gap filler", row.MaxOutputTokens)
 	}
 	if !row.SupportsTools {
 		t.Fatal("the catalog gap filler must keep tool support")
 	}
-	if got := strings.Join(row.ReasoningLevels, ","); got != "off,low,medium,high" {
-		t.Fatalf("reasoning levels = %q, want the catalog vocabulary", got)
+	if got := strings.Join(row.ReasoningLevels, ","); got != "minimal,low,medium,high" {
+		t.Fatalf("reasoning levels = %q, want the CSV effort vocabulary", got)
 	}
 }
 
@@ -126,8 +126,8 @@ func TestBuildProbeModelsCatalogRowWithoutUpstreamFacts(t *testing.T) {
 	if row.Source != ProbeSourceCatalog {
 		t.Fatalf("source = %q, want catalog", row.Source)
 	}
-	if row.ContextWindow != 128000 {
-		t.Fatalf("contextWindow = %d", row.ContextWindow)
+	if row.ContextWindow != 400000 || row.MaxOutputTokens != 128000 {
+		t.Fatalf("contextWindow/maxOutput = %d/%d, want the CSV 400K/128K", row.ContextWindow, row.MaxOutputTokens)
 	}
 }
 
@@ -885,15 +885,15 @@ func TestExactModelDeclarationPatchOnlyContainerIsNotAClear(t *testing.T) {
 	if err != nil {
 		t.Fatalf("decode document: %v", err)
 	}
-	// The test catalog's baseline (128K/8192/4 levels) is what both views read:
-	// the probe's embedded catalog names openai/gpt-5 with the same facts.
+	// The embedded CSV catalog names openai/gpt-5 (400K context / 128K max):
+	// the exact catalog layer supplies the max the rule does not state.
 	cat := loadTestCatalog(t, testCatalogDoc([]any{
 		testProvider("openai", APITypeOpenAIResponses, baseURL, "OPENAI_KEY", "gpt-5"),
 	}))
 	resolution := resolveFrom(t, cat, mustOverlay(t, decoded, LegacyAgent{}))
 	view := mustFindModel(t, resolution, "openai", "gpt-5")
-	if view.Options.MaxOutputTokens.Max != 8192 {
-		t.Fatalf("executed max = %d, want the catalog's 8192", view.Options.MaxOutputTokens.Max)
+	if view.Options.MaxOutputTokens.Max != 128000 {
+		t.Fatalf("executed max = %d, want the CSV catalog's 128000", view.Options.MaxOutputTokens.Max)
 	}
 
 	// The probe row reports that executed number, not a cleared 0.

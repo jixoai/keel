@@ -275,6 +275,48 @@ provides:
       idempotent: true
       callable_by: [ui, agent]
       examples: ["keel model provider test s2api", "keel model provider test magpie --json"]
+    - path: [model, lookup]
+      summary: "Match a model id against the embedded models.csv catalog and print its parameters plus a ready-to-save config."
+      description: "Reads GET /v1/models/catalog — the models.csv catalog lookup. The matcher is deterministic: exact id, case-insensitive id, normalized separators/provider prefix, family prefix on token boundaries, or token overlap (within a declared kind). Every match reports matchedBy and confidence; approximate matches are labeled 参考值. The answer carries the creator provider, display name, iconName, capability and pricing facts, and a ready-to-save providerModelRules config. A miss exits 1 and writes nothing."
+      args_schema:
+        type: object
+        properties:
+          model_id:
+            type: string
+            description: "model id to match (bare or provider-prefixed)"
+          provider:
+            type: string
+            description: "restrict the candidate to this catalog provider id"
+          kind:
+            type: string
+            description: "restrict the candidate to this kind (llm, image, audio, ...)"
+          json: { type: boolean }
+        required: [model_id]
+      output_schema:
+        type: object
+        properties:
+          query: { type: string }
+          results:
+            type: array
+            items:
+              type: object
+              properties:
+                modelId: { type: string }
+                providerId: { type: string }
+                displayName: { type: string }
+                kind: { type: string }
+                matched: { type: boolean }
+                matchedBy: { type: string }
+                confidence: { type: string }
+                approximate: { type: boolean }
+                iconName: { type: string }
+                config: { type: object }
+        required: [results]
+      permissions: [model.read]
+      danger: read
+      idempotent: true
+      callable_by: [ui, agent]
+      examples: ["keel model lookup gpt-5.2", "keel model lookup claude-sonnet-5 --kind llm --json"]
     - path: [model, catalog]
       summary: "Read one provider's model catalog (live upstream list with --refresh)."
       description: "Reads GET /v1/providers and prints the named provider's resolved model catalog — every model with its family, session surface, enabled/executable/selectable state and issues — or, with no provider id, every visible provider's models. --refresh asks the server to re-fetch the provider's live lineup with one minimal upstream request (the same probe `model provider test` uses) and prints those ids instead of the resolved view; it needs a provider id and never writes configuration. Credentials never appear: the CLI only sees the server-resolved projection or the discovered ids."

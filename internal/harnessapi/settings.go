@@ -165,6 +165,10 @@ func (s *Server) settingsRoutes() {
 	// GET /v1/models, no tenant document, no credential. It is registered here
 	// rather than in routes() so no cited source line moves.
 	s.mux.HandleFunc("GET /v1/models/reference", s.referenceModel)
+	// The models.csv catalog lookup + refresh status (issue #669): a read-only
+	// public catalog surface beside the reference table, under model.read.
+	s.mux.HandleFunc("GET /v1/models/catalog", s.lookupModelCatalog)
+	s.mux.HandleFunc("GET /v1/models/catalog/status", s.catalogStatus)
 	s.mux.HandleFunc("GET /v1/settings/secrets", s.listSecrets)
 	s.mux.HandleFunc("PUT /v1/settings/secrets/{name}", s.putSecret)
 	s.mux.HandleFunc("DELETE /v1/settings/secrets/{name}", s.deleteSecret)

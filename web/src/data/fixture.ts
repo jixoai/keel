@@ -29,6 +29,10 @@ import type {
   ModelOptionSpecsView,
   ModelPricingView,
   ModelPropertiesView,
+  ModelCatalogFacts,
+  ModelCatalogLookupResult,
+  ModelCatalogResponse,
+  ModelCatalogStatusView,
   ModelsResponse,
   ModelsSettingsReset,
   ModelsSettingsSaved,
@@ -162,6 +166,302 @@ type FixtureCommandInvocation = {
   status: string;
   decisionId: string;
   result?: CommandExecutionView;
+};
+
+/** Demo models.csv catalog rows used by the fixture transport's lookup: the
+ * same creator facts the embedded Go catalog holds for the demo ids, so the
+ * match card, 参考值 label and apply-defaults flow are reachable without a
+ * live server. `config` is the ready-to-save providerModelRules shape. */
+const DEMO_CATALOG_ROWS: Record<
+  string,
+  {
+    providerId: string;
+    displayName: string;
+    family?: string;
+    kind: string;
+    iconName?: string;
+    facts: ModelCatalogFacts;
+    config: Record<string, unknown>;
+    sourceSha256: string;
+  }
+> = {
+  "deepseek-v4.1-flash": {
+    providerId: "deepseek",
+    displayName: "DeepSeek: DeepSeek V4.1 Flash",
+    kind: "llm",
+    iconName: "deepseek",
+    sourceSha256: "e93b1cf3e9c54f1b8453b6beebb873a4faa52e773386f8d1cb231a4ba4addbf7",
+    facts: {
+      contextWindow: 1048576,
+      maxOutput: 943718,
+      inputModalities: ["text", "image"],
+      outputModalities: ["text"],
+      reasoning: true,
+      toolCall: true,
+      structuredOutput: true,
+      reasoningModes: ["effort"],
+      reasoningEffort: { values: ["none", "low", "high", "max"], default: "high", mandatory: false },
+      pricing: { currency: "USD", input: 0.049999999999999996, output: 0.24, cacheRead: 0.018 },
+      avgCacheHitRatePct: 99,
+      subcategories: ["chat", "reasoning", "vision"],
+      sources: ["openrouter-models-json"],
+    },
+    config: {
+      providerType: "llm",
+      properties: {
+        inputFormat: { text: true, image: true, video: false, audio: false, pdf: false },
+        outputFormat: { text: true, image: false, video: false, audio: false },
+        contextWindow: 1048576,
+        supportsToolCall: true,
+        supportsJsonSchemaOutput: true,
+      },
+      options: {
+        maxOutputTokens: { max: 943718 },
+        reasoningLevel: {
+          values: ["off", "low", "high", "max"],
+          map: { off: {}, low: {}, high: {}, max: {} },
+        },
+      },
+      pricing: {
+        currency: "USD",
+        unit: "per_1m_tokens",
+        baseline: { input: 0.049999999999999996, output: 0.24, cacheRead: 0.018 },
+        source: "openrouter-models-json",
+      },
+      taxonomy: { kind: "llm", subcategories: ["chat", "reasoning", "vision"] },
+    },
+  },
+  "claude-sonnet-5": {
+    providerId: "anthropic",
+    displayName: "Claude Sonnet 5",
+    family: "claude-sonnet",
+    kind: "llm",
+    iconName: "anthropic",
+    sourceSha256: "aefd539dc3a69c8100205303945f69557d7228bfff7b2097e6153e43ea32e3d6",
+    facts: {
+      contextWindow: 1000000,
+      maxOutput: 128000,
+      inputModalities: ["text", "image", "pdf"],
+      outputModalities: ["text"],
+      reasoning: true,
+      toolCall: true,
+      structuredOutput: true,
+      webSearch: true,
+      systemMessages: true,
+      reasoningModes: ["toggle", "effort"],
+      reasoningEffort: { values: ["low", "medium", "high", "xhigh", "max"], default: "high", mandatory: false },
+      pricing: { currency: "USD", input: 2, output: 10, cacheRead: 0.2, cacheWrite: 2.5 },
+      avgCacheHitRatePct: 98,
+      subcategories: ["chat", "reasoning", "vision"],
+      sources: ["models.dev"],
+    },
+    config: {
+      providerType: "llm",
+      properties: {
+        inputFormat: { text: true, image: true, video: false, audio: false, pdf: true },
+        outputFormat: { text: true, image: false, video: false, audio: false },
+        contextWindow: 1000000,
+        supportsToolCall: true,
+        supportsJsonSchemaOutput: true,
+        supportsNativeWebSearch: true,
+      },
+      options: {
+        maxOutputTokens: { max: 128000 },
+        reasoningLevel: {
+          values: ["low", "medium", "high", "xhigh", "max"],
+          map: { low: {}, medium: {}, high: {}, xhigh: {}, max: {} },
+        },
+      },
+      pricing: {
+        currency: "USD",
+        unit: "per_1m_tokens",
+        baseline: { input: 2, output: 10, cacheRead: 0.2, cacheWrite: 2.5 },
+        source: "models.dev",
+      },
+      taxonomy: { kind: "llm", subcategories: ["chat", "reasoning", "vision"] },
+    },
+  },
+  "gpt-5.2": {
+    providerId: "openai",
+    displayName: "GPT-5.2",
+    family: "gpt",
+    kind: "llm",
+    iconName: "openai",
+    sourceSha256: "9ac01a6a1c2e4dd9c9fea22d1add945b69403bfbc9d1eb23a1dc94316382b305",
+    facts: {
+      contextWindow: 400000,
+      maxOutput: 128000,
+      inputModalities: ["text", "image"],
+      outputModalities: ["text"],
+      reasoning: true,
+      toolCall: true,
+      structuredOutput: true,
+      webSearch: true,
+      systemMessages: true,
+      midConversationSystemMessages: true,
+      reasoningModes: ["effort"],
+      reasoningEffort: { values: ["none", "low", "medium", "high", "xhigh"], default: "medium", mandatory: false },
+      pricing: { currency: "USD", input: 1.75, output: 14, cacheRead: 0.175 },
+      avgCacheHitRatePct: 96,
+      subcategories: ["chat", "reasoning", "vision"],
+      sources: ["models.dev"],
+    },
+    config: {
+      providerType: "llm",
+      properties: {
+        inputFormat: { text: true, image: true, video: false, audio: false, pdf: false },
+        outputFormat: { text: true, image: false, video: false, audio: false },
+        contextWindow: 400000,
+        supportsToolCall: true,
+        supportsJsonSchemaOutput: true,
+        supportsNativeWebSearch: true,
+      },
+      options: {
+        maxOutputTokens: { max: 128000 },
+        reasoningLevel: {
+          values: ["off", "low", "medium", "high", "xhigh"],
+          map: { off: {}, low: {}, medium: {}, high: {}, xhigh: {} },
+        },
+      },
+      pricing: {
+        currency: "USD",
+        unit: "per_1m_tokens",
+        baseline: { input: 1.75, output: 14, cacheRead: 0.175 },
+        source: "models.dev",
+      },
+      taxonomy: { kind: "llm", subcategories: ["chat", "reasoning", "vision"] },
+    },
+  },
+  "claude-haiku-4-5": {
+    providerId: "anthropic",
+    displayName: "Claude Haiku 4.5 (latest)",
+    family: "claude-haiku",
+    kind: "llm",
+    iconName: "anthropic",
+    sourceSha256: "aefd539dc3a69c8100205303945f69557d7228bfff7b2097e6153e43ea32e3d6",
+    facts: {
+      contextWindow: 200000,
+      maxOutput: 64000,
+      inputModalities: ["text", "image", "pdf"],
+      outputModalities: ["text"],
+      reasoning: true,
+      toolCall: true,
+      structuredOutput: true,
+      webSearch: true,
+      systemMessages: true,
+      reasoningModes: ["toggle", "budget_tokens"],
+      reasoningBudget: { min: 1024 },
+      pricing: { currency: "USD", input: 1, output: 5, cacheRead: 0.1, cacheWrite: 1.25 },
+      avgCacheHitRatePct: 98,
+      subcategories: ["chat", "reasoning", "vision"],
+      sources: ["models.dev"],
+    },
+    config: {
+      providerType: "llm",
+      properties: {
+        inputFormat: { text: true, image: true, video: false, audio: false, pdf: true },
+        outputFormat: { text: true, image: false, video: false, audio: false },
+        contextWindow: 200000,
+        supportsToolCall: true,
+        supportsJsonSchemaOutput: true,
+        supportsNativeWebSearch: true,
+      },
+      options: { maxOutputTokens: { max: 64000 } },
+      pricing: {
+        currency: "USD",
+        unit: "per_1m_tokens",
+        baseline: { input: 1, output: 5, cacheRead: 0.1, cacheWrite: 1.25 },
+        source: "models.dev",
+      },
+      taxonomy: { kind: "llm", subcategories: ["chat", "reasoning", "vision"] },
+    },
+  },
+};
+
+/** The demo catalog row for an (providerId, modelId), if any. */
+const demoCatalogRow = (modelId: string, providerId: string) => {
+  const row = Object.hasOwn(DEMO_CATALOG_ROWS, modelId) ? DEMO_CATALOG_ROWS[modelId] : undefined;
+  return row && row.providerId === providerId ? row : undefined;
+};
+
+const demoCatalogMatch = (raw: string, providerId?: string, kind?: string): ModelCatalogLookupResult => {
+  const query = raw.trim();
+  const stripped = query.includes("/") ? query.slice(query.indexOf("/") + 1) : query;
+  const rows = Object.entries(DEMO_CATALOG_ROWS).filter(
+    ([, row]) => (!providerId || row.providerId === providerId) && (!kind || row.kind === kind),
+  );
+  const exact = rows.find(([id]) => id === stripped)
+    ?? rows.find(([id]) => id.toLowerCase() === stripped.toLowerCase());
+  if (exact) {
+    const [id, row] = exact;
+    return {
+      query,
+      modelId: id,
+      providerId: row.providerId,
+      displayName: row.displayName,
+      family: row.family,
+      kind: row.kind,
+      matched: true,
+      matchedBy: id === stripped ? "exact" : "case-insensitive",
+      confidence: id === stripped ? "confirmed" : "reference",
+      approximate: id !== stripped,
+      kindMatched: false,
+      iconName: row.iconName,
+      iconMarkKind: row.iconName ? "brand" : undefined,
+      iconLicense: row.iconName ? "MIT" : undefined,
+      facts: row.facts,
+      config: row.config,
+      source: {
+        source: "embedded",
+        release: "v2026.12.27.2",
+        commit: "df47dbd9e3fc16cab2e09978bb608f3fa9aac996",
+        sha256: "4afc22e70d9158dae42b2186debe07526c49246be6a0cc60ccfc9f9c0811fbf8",
+      },
+    };
+  }
+  // Family/ID prefix on a token boundary: `gpt-5.2-codex-unknown` finds
+  // `gpt-5.2` (the token boundary is the hyphen).
+  const prefix = rows.find(([id]) => stripped.startsWith(`${id}-`) || stripped.startsWith(`${id}.`));
+  if (prefix) {
+    const [id, row] = prefix;
+    return {
+      query,
+      modelId: id,
+      providerId: row.providerId,
+      displayName: row.displayName,
+      family: row.family,
+      kind: row.kind,
+      matched: true,
+      matchedBy: "family-prefix",
+      confidence: "reference",
+      approximate: true,
+      kindMatched: false,
+      iconName: row.iconName,
+      iconMarkKind: row.iconName ? "brand" : undefined,
+      iconLicense: row.iconName ? "MIT" : undefined,
+      facts: row.facts,
+      config: row.config,
+      source: {
+        source: "embedded",
+        release: "v2026.12.27.2",
+        commit: "df47dbd9e3fc16cab2e09978bb608f3fa9aac996",
+        sha256: "4afc22e70d9158dae42b2186debe07526c49246be6a0cc60ccfc9f9c0811fbf8",
+      },
+    };
+  }
+  return {
+    query,
+    modelId: query,
+    matched: false,
+    approximate: false,
+    kindMatched: false,
+    source: {
+      source: "embedded",
+      release: "v2026.12.27.2",
+      commit: "df47dbd9e3fc16cab2e09978bb608f3fa9aac996",
+      sha256: "4afc22e70d9158dae42b2186debe07526c49246be6a0cc60ccfc9f9c0811fbf8",
+    },
+  };
 };
 
 // ---- settings demo state --------------------------------------------------
@@ -1612,6 +1912,31 @@ export class FixtureClient implements SettingsApi, BoardApi {
     return { models, issues: [], enforcement: { toolCall: true, media: true } };
   }
 
+  /** `GET /v1/models/catalog` — the fixture answers from its small demo
+   * catalog with the same match steps and ready config shape as the server. */
+  async lookupModelCatalog(
+    modelIds: readonly string[],
+    options?: { providerId?: string; kind?: string },
+  ): Promise<ModelCatalogResponse> {
+    const results = modelIds.map((modelId) => demoCatalogMatch(modelId, options?.providerId, options?.kind));
+    return { query: modelIds[0] ?? "", results };
+  }
+
+  /** `GET /v1/models/catalog/status` — the fixture's catalog is the embedded
+   * release pin (no background refresh in a local demo). */
+  async modelCatalogStatus(): Promise<ModelCatalogStatusView> {
+    return {
+      source: "embedded",
+      release: "v2026.12.27.2",
+      commit: "df47dbd9e3fc16cab2e09978bb608f3fa9aac996",
+      sha256: "4afc22e70d9158dae42b2186debe07526c49246be6a0cc60ccfc9f9c0811fbf8",
+      embeddedSha256: "4afc22e70d9158dae42b2186debe07526c49246be6a0cc60ccfc9f9c0811fbf8",
+      rows: 700,
+      columns: 41,
+      providers: 42,
+    };
+  }
+
   async secrets(): Promise<SecretsView> {
     return { secrets: this.secretState.map((item) => ({ ...item })), available: true };
   }
@@ -3016,6 +3341,7 @@ export class FixtureClient implements SettingsApi, BoardApi {
           },
           pricing:
             Object.keys(mergedPricing).length > 0 ? demoPricingOf(mergedPricing) : undefined,
+          taxonomy: demoCatalogRow(modelId, providerId)?.config.taxonomy as ModelView["taxonomy"] | undefined,
           enabled: modelEnabled,
           // Config completeness, exactly as the server's resolver reports it:
           // a complete model of a credential-less provider stays Executable

@@ -49,6 +49,8 @@ import type {
   MediaCapabilitiesView,
   MediaCapabilityStatus,
   MediaCapabilityView,
+  ModelCatalogFacts,
+  ModelCatalogLookupResult,
   ModelView,
   PluginStatusView,
   RealtimeStatusView,
@@ -111,6 +113,13 @@ import {
   resolveProbeReference,
   type ProbeCapabilityDraft,
 } from "../data/probe-capabilities";
+import {
+  catalogCapabilityFromMatch,
+  catalogMatchIsReference,
+  catalogMatchedByLabel,
+  catalogMetadataFromMatch,
+  catalogRuleConfig,
+} from "../data/model-catalog-lookup";
 import { store } from "../data/store";
 import { botAccess } from "../data/bots";
 import type { AccessFailure } from "../data/identity-access";
@@ -376,6 +385,9 @@ const editorCredentialPreview = signal<string | null>(null);
 const editorLogoFileId = signal("");
 const editorLogoBusy = signal(false);
 const editorLogoError = signal<string | null>(null);
+/** Catalog configs the reader applied in the provider editor, pending the
+ * dialog's save (never written before "保存并生效"). */
+const editorCatalogConfigs = signal<Record<string, Record<string, unknown>>>({});
 
 // ---- the add-provider sheet (change keel-provider-add-ux) -----------------
 //
@@ -505,6 +517,19 @@ const modelEditorBaseline = signal<ModelMetadata>({
   inputFormat: {},
   outputFormat: {},
 });
+/** The dialog's applied catalog match state: the last match the reader applied
+ * (or null). Keeping the applied result lets the summary say "参考值" for an
+ * approximate match and lets save carry its taxonomy only when applied. */
+const modelEditorCatalogApplied = signal<{ reference: boolean } | null>(null);
+/** The model editor's taxonomy tier (from the resolved seed or an applied
+ * catalog match); it is not editable in the six groups but must survive. */
+const modelEditorTaxonomy = signal<{ kind?: string; subcategories?: string[] } | undefined>(undefined);
+/** The add-provider models step: the reader explicitly applied catalog
+ * defaults for these model ids; save writes the ready exact rule config. */
+const providerAddCatalogApplied = signal<Record<string, Record<string, unknown>>>({});
+/** The capability baseline an applied catalog match replaced: later reader
+ * edits diff against it, so save writes only the reader's own changes. */
+const providerAddCatalogBaselines = signal<Record<string, ProbeCapabilityDraft>>({});
 
 /** The「更换」dialog: provider + model + reasoning for the default selection. */
 const replaceOpen = signal(false);
@@ -1413,6 +1438,109 @@ function ModelFactsBlock(props: { facts: ModelFacts; testID?: string; hint?: boo
   );
 }
 
+/** The catalog card's fact chips: published values only, each label complete
+ * on its own (layout separates them; no separator-joined sentence). */
+function catalogFactItems(facts: ModelCatalogFacts | undefined): Array<{ key: string; label: string }> {
+  if (!facts) return [];
+  const items: Array<{ key: string; label: string }> = [];
+  if (facts.contextWindow !== undefined) {
+    items.push({ key: "context", label: t("model.catalog.context", { tokens: formatTokens(facts.contextWindow) }) });
+  }
+  if (facts.maxOutput !== undefined) {
+    items.push({ key: "output", label: t("model.catalog.output", { tokens: formatTokens(facts.maxOutput) }) });
+  }
+  if (facts.toolCall === true) items.push({ key: "tools", label: t("model.facts.tools") });
+  if (facts.inputModalities?.includes("image") === true) {
+    items.push({ key: "image", label: t("model.facts.media.image") });
+  }
+  if (facts.pricing) items.push({ key: "price", label: priceSummary(facts.pricing) });
+  return items;
+}
+
+/** The models.csv catalog match card (issue #669): one matched catalog model
+ * with its creator mark, creator provider, match method and the 参考值 badge.
+ * `result` is the lookup answer; `reference` marks an approximate match.
+ * The card never writes the document: the screen's explicit apply action does. */
+function CatalogMatchCard(props: {
+  result: ModelCatalogLookupResult;
+  testID?: string;
+  size?: "sm" | "md";
+}) {
+  const facts = () => props.result.facts;
+  const reference = () => catalogMatchIsReference(props.result);
+  const providerId = () => props.result.providerId ?? props.result.iconName ?? "";
+  return (
+    <View
+      testID={props.testID ?? "catalog-match-card"}
+      style={{
+        borderWidth: 1,
+        borderColor: color.border,
+        borderRadius: radius.md, ...corners(),
+        padding: space.sm,
+        gap: space.xs,
+        backgroundColor: color.muted,
+      }}
+    >
+      <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" }}>
+        <ProviderLogo
+          providerId={providerId()}
+          size={props.size ?? "md"}
+          testID={props.testID ? `${props.testID}-logo` : undefined}
+        />
+        <View style={{ flex: 1, minWidth: 0, gap: space.xxs }}>
+          <Text
+            testID={props.testID ? `${props.testID}-name` : "catalog-match-name"}
+            style={{ fontSize: typeScale.sm, fontWeight: weight.semibold, color: color.foreground }}
+          >
+            {props.result.displayName || props.result.modelId}
+          </Text>
+          <Text
+            testID={props.testID ? `${props.testID}-provider` : "catalog-match-provider"}
+            style={{ fontSize: typeScale.xs, color: color.mutedForeground }}
+          >
+            {t("settings.models.catalog.provider", { provider: props.result.providerId ?? t("settings.models.catalog.iconMark") })}
+          </Text>
+        </View>
+        <Badge
+          testID={`${props.testID ?? "catalog-match"}-${reference() ? "reference" : "confirmed"}`}
+          variant={reference() ? "warning" : "success"}
+          label={reference() ? t("settings.models.catalog.reference") : t("settings.models.catalog.confirmed")}
+        />
+      </View>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: space.xs, flexWrap: "wrap" }}>
+        <Badge
+          testID={props.testID ? `${props.testID}-matched-by` : undefined}
+          variant="outline"
+          label={catalogMatchedByLabel(props.result.matchedBy)}
+        />
+        <Text style={{ fontFamily: font.mono, fontSize: typeScale.xs, color: color.mutedForeground }}>
+          {props.result.modelId}
+        </Text>
+        <If when={!!props.result.iconName}>
+          <Text
+            testID={props.testID ? `${props.testID}-icon` : undefined}
+            style={{ fontSize: typeScale.xs, color: color.mutedForeground }}
+          >
+            {t("settings.models.catalog.creatorMark")}
+          </Text>
+        </If>
+      </View>
+      <If when={!!facts()}>
+        <View
+          testID={props.testID ? `${props.testID}-facts` : undefined}
+          style={{ flexDirection: "row", flexWrap: "wrap", columnGap: space.sm, rowGap: space.xxs }}
+        >
+          <Each of={catalogFactItems(facts())} key={(row) => row.key}>
+            {(row) => (
+              <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>{row().label}</Text>
+            )}
+          </Each>
+        </View>
+      </If>
+    </View>
+  );
+}
+
 /** The page's first level: what is in force right now. */
 function CurrentModelCard() {
   const selection = () => store.tenantSelection();
@@ -1624,6 +1752,7 @@ const closeProviderEditor = () => {
   editorLogoBusy.set(false);
   editorLogoError.set(null);
   editorNoKey.set(false);
+  editorCatalogConfigs.set({});
   editorCredentialMode.set("service-key");
   editorCredentialKind.set("env");
   saveFailure.set(null);
@@ -1670,6 +1799,7 @@ const seedEditor = (provider: DraftProvider) => {
   editorLogoFileId.set(provider.logoFileId);
   editorLogoBusy.set(false);
   editorLogoError.set(null);
+  editorCatalogConfigs.set({});
   saveFailure.set(null);
   saveAttempted.set(false);
 };
@@ -1729,6 +1859,23 @@ const addEditorModel = () => {
 
 const removeEditorModel = (modelId: string) => {
   editorModelIds.set(editorModelIds().filter((row) => row !== modelId));
+  const configs = { ...editorCatalogConfigs() };
+  delete configs[modelId];
+  editorCatalogConfigs.set(configs);
+};
+
+/** Apply one catalog match to the provider editor's draft: adds the matched
+ * model to the list and queues its ready config as an exact providerModelRules
+ * entry for this dialog's save. Nothing is saved until "保存并生效". */
+const applyCatalogToProviderEditor = (result: ModelCatalogLookupResult) => {
+  const config = catalogRuleConfig(result);
+  if (!config || !result.matched) return;
+  const modelId = result.modelId || result.query;
+  if (!modelId) return;
+  if (!editorModelIds().includes(modelId)) editorModelIds.set([...editorModelIds(), modelId]);
+  editorCatalogConfigs.set({ ...editorCatalogConfigs(), [modelId]: config });
+  editorModelInput.set("");
+  editorIdError.set(null);
 };
 
 /**「从服务端拉取模型」: runs the existing provider probe
@@ -1836,6 +1983,8 @@ const openModelEditor = (providerId: string, modelId: string) => {
   modelEditorFree.set(pricing?.free === true);
   modelEditorNotes.set(pricing?.notes ?? "");
   modelEditorBaseline.set(metadata);
+  modelEditorTaxonomy.set(metadata.taxonomy ? { ...metadata.taxonomy } : undefined);
+  modelEditorCatalogApplied.set(null);
   modelEditorError.set(null);
   modelAdvancedOpen.set(false);
   modelEditorOpen.set(true);
@@ -1845,6 +1994,57 @@ const closeModelEditor = () => {
   modelEditorOpen.set(false);
   modelAdvancedOpen.set(false);
   modelEditorError.set(null);
+  modelEditorCatalogApplied.set(null);
+};
+
+/** Apply one catalog match to the open dialog's draft. Only the fields the
+ * catalog published are written; the baseline stays the facts the form opened
+ * with, so save still writes exactly what changed and an untouched dialog
+ * remains a no-op. Nothing is saved to the document here. */
+const applyCatalogToModelEditor = (result: ModelCatalogLookupResult) => {
+  const draft = catalogMetadataFromMatch(result);
+  if (draft.providerType !== undefined) modelEditorFamily.set(draft.providerType);
+  if (draft.contextWindow !== undefined) modelEditorContextWindow.set(String(draft.contextWindow));
+  if (draft.maxOutputTokens !== undefined) modelEditorMaxOutput.set(String(draft.maxOutputTokens));
+  if (draft.inputFormat) {
+    modelEditorInputs.set({
+      ...modelEditorInputs(),
+      text: draft.inputFormat.text === true,
+      image: draft.inputFormat.image === true,
+      video: draft.inputFormat.video === true,
+      audio: draft.inputFormat.audio === true,
+      pdf: draft.inputFormat.pdf === true,
+    });
+  }
+  if (draft.outputFormat) {
+    modelEditorOutputs.set({
+      ...modelEditorOutputs(),
+      text: draft.outputFormat.text === true,
+      image: draft.outputFormat.image === true,
+      video: draft.outputFormat.video === true,
+      audio: draft.outputFormat.audio === true,
+    });
+  }
+  if (draft.supportsToolCall !== undefined) modelEditorToolCall.set(draft.supportsToolCall === true);
+  if (draft.supportsJsonSchemaOutput !== undefined) modelEditorJsonSchema.set(draft.supportsJsonSchemaOutput === true);
+  if (draft.supportsNativeWebSearch !== undefined) modelEditorWebSearch.set(draft.supportsNativeWebSearch === true);
+  if (draft.reasoningLevels) {
+    modelEditorReasoningLevels.set(draft.reasoningLevels);
+    modelEditorReasoningMap.set(draft.reasoningLevelMap ?? {});
+  }
+  if (draft.pricing) {
+    modelEditorCurrency.set(draft.pricing.currency ?? "");
+    modelEditorInputPrice.set(draft.pricing.input !== undefined ? String(draft.pricing.input) : "");
+    modelEditorOutputPrice.set(draft.pricing.output !== undefined ? String(draft.pricing.output) : "");
+    modelEditorCacheRead.set(draft.pricing.cacheRead !== undefined ? String(draft.pricing.cacheRead) : "");
+    modelEditorCacheWrite.set(draft.pricing.cacheWrite !== undefined ? String(draft.pricing.cacheWrite) : "");
+    modelEditorFree.set(draft.pricing.free === true);
+    modelEditorNotes.set(draft.pricing.notes ?? "");
+  }
+  if (draft.taxonomy) {
+    modelEditorTaxonomy.set({ ...draft.taxonomy });
+  }
+  modelEditorCatalogApplied.set({ reference: catalogMatchIsReference(result) });
 };
 
 /** A price input: blank → undefined (未声明); a non-number or negative → an
@@ -1917,6 +2117,7 @@ const saveModelMetadata = async () => {
     supportsNativeWebSearch: modelEditorWebSearch(),
     reasoningLevels,
     reasoningLevelMap: modelEditorReasoningMap(),
+    taxonomy: modelEditorTaxonomy(),
     pricing: hasAnyPrice
       ? {
           currency: currency || undefined,
@@ -2066,6 +2267,12 @@ const saveProvider = async () => {
   if (index >= 0) rows[index] = withLogo;
   else rows.push(withLogo);
   document.providers = rows;
+  // The exact rules the reader explicitly applied in this dialog's catalog
+  // card: written only now, on save, and only for models still in the list.
+  const savedModelIds = new Set((Array.isArray(provider.modelIds) ? provider.modelIds : []).map(String));
+  for (const [modelId, config] of Object.entries(editorCatalogConfigs())) {
+    if (savedModelIds.has(modelId)) applyModelMetadata(document, id, modelId, config);
+  }
   if (originalId && originalId !== id) {
     const selection = asRecord(document.selection);
     if (selection.providerId === originalId) document.selection = { ...selection, providerId: id };
@@ -2950,6 +3157,55 @@ function ProviderConfigDialog() {
                 />
               </InputGroupAddon>
             </InputGroup>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" }}>
+              <Button
+                testID="provider-config-model-catalog-ask"
+                variant="outline"
+                size="sm"
+                icon="search"
+                label={t("settings.models.catalog.ask")}
+                accessibilityLabel={t("settings.models.catalog.askA11y")}
+                disabled={!editorModelInput().trim() || store.catalogLookupPendingFor(editorModelInput().trim())}
+                onPress={() => void store.lookupModelCatalog([editorModelInput().trim()], { force: true })}
+              />
+              <If when={store.catalogLookupPendingFor(editorModelInput().trim())}>
+                <Spinner size={iconSize.sm} tint={color.brand} />
+              </If>
+              <If when={!!store.catalogLookupErrorFor(editorModelInput().trim())}>
+                <Text style={{ fontSize: typeScale.xs, color: color.warning }}>
+                  {t("settings.models.catalog.failed", { message: store.catalogLookupErrorFor(editorModelInput().trim()) ?? "" })}
+                </Text>
+              </If>
+            </View>
+            <If when={!!store.catalogLookupFor(editorModelInput().trim())}>
+              <If
+                when={store.catalogLookupFor(editorModelInput().trim())?.matched === true}
+                else={
+                  <Text testID="provider-config-model-catalog-miss" style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
+                    {t("settings.models.catalog.noMatch")}
+                  </Text>
+                }
+              >
+                <CatalogMatchCard result={store.catalogLookupFor(editorModelInput().trim())!} testID="provider-config-model-catalog-card" />
+                <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" }}>
+                  <Button
+                    testID="provider-config-model-catalog-apply"
+                    variant="outline"
+                    size="sm"
+                    icon="check"
+                    label={t("settings.models.catalog.applyDraft")}
+                    accessibilityLabel={t("settings.models.catalog.applyDraftA11y")}
+                    onPress={() => {
+                      const result = store.catalogLookupFor(editorModelInput().trim());
+                      if (result?.matched) applyCatalogToProviderEditor(result);
+                    }}
+                  />
+                  <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
+                    {t("settings.models.catalog.hint")}
+                  </Text>
+                </View>
+              </If>
+            </If>
             <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
               模型 ID 必须与服务商的清单一致；保存后按凭据解析可执行性。拉取只并入新 ID，不会删除已配置的模型。
             </Text>
@@ -3175,6 +3431,8 @@ const resetProviderAdd = () => {
   providerAddProbeFailed.set(false);
   providerAddCapabilityDrafts.set({});
   providerAddCapabilityOpen.set("");
+  providerAddCatalogApplied.set({});
+  providerAddCatalogBaselines.set({});
   providerAddImportText.set("");
   providerAddImportRows.set([]);
   providerAddImportErrors.set([]);
@@ -3510,6 +3768,9 @@ const writeProviderAddDocument = async (
       before: ProbeModelView | null;
       after: ProbeCapabilityDraft;
     }>;
+    /** Models whose catalog config the reader explicitly applied: the ready
+     * exact config written for each on this final save. */
+    catalogApplied?: Record<string, Record<string, unknown>>;
   },
 ): Promise<boolean> => {
   const candidate = currentDocument();
@@ -3545,6 +3806,12 @@ const writeProviderAddDocument = async (
     if (!valid) document.selection = { providerId: id, modelId: options.selectModel[0] };
   } else if (options.replaceDraft && draftId && draftId !== id && selection.providerId === draftId) {
     delete document.selection;
+  }
+  if (options.catalogApplied) {
+    for (const [modelId, config] of Object.entries(options.catalogApplied)) {
+      if (!Array.isArray(provider.modelIds) || !provider.modelIds.map(String).includes(modelId)) continue;
+      if (config && Object.keys(config).length > 0) applyModelMetadata(document, id, modelId, config);
+    }
   }
   if (options.capabilityEdits && options.capabilityEdits.length > 0) {
     applyCapabilityEdits(document, id, options.capabilityEdits);
@@ -3663,15 +3930,54 @@ const setProviderAddCapabilityDraft = (modelId: string, draft: ProbeCapabilityDr
   providerAddCapabilityDrafts.set({ ...providerAddCapabilityDrafts(), [modelId]: draft });
 };
 
+/** Apply one catalog match to a models-step model's capability draft and
+ * queue its ready config for the final save. Only published facts are written;
+ * the reader still presses the explicit apply button. */
+const applyCatalogToProviderAddModel = (modelId: string, result: ModelCatalogLookupResult) => {
+  if (!result.matched || !result.facts) return;
+  const patch = catalogCapabilityFromMatch(result);
+  const current = providerAddCapabilityDraft(modelId);
+  const next: ProbeCapabilityDraft = {
+    contextWindow: patch.contextWindow ?? current.contextWindow,
+    maxOutputTokens: patch.maxOutputTokens ?? current.maxOutputTokens,
+    supportsReasoning: patch.supportsReasoning ?? current.supportsReasoning,
+    reasoningLevels: patch.reasoningLevels ?? current.reasoningLevels,
+    supportsImage: patch.supportsImage ?? current.supportsImage,
+    supportsTools: patch.supportsTools ?? current.supportsTools,
+  };
+  setProviderAddCapabilityDraft(modelId, next);
+  providerAddCatalogBaselines.set({ ...providerAddCatalogBaselines(), [modelId]: { ...next, reasoningLevels: [...next.reasoningLevels] } });
+  const config = catalogRuleConfig(result);
+  if (config) {
+    providerAddCatalogApplied.set({ ...providerAddCatalogApplied(), [modelId]: config });
+  }
+  providerAddCapabilityOpen.set(modelId);
+};
+
 /** The capability `providerModelRules` entries the flow writes: one edit per
  * selected model. An untouched form produces an empty patch, which
  * applyCapabilityEdits skips, so the final save never invents a capability. */
 const providerAddCapabilityEdits = () =>
-  providerAddModelIds().map((modelId) => ({
-    modelId,
-    before: providerAddProbeRow(modelId),
-    after: providerAddCapabilityDraft(modelId),
-  }));
+  providerAddModelIds().map((modelId) => {
+    const baseline = providerAddCatalogBaselines()[modelId];
+    const probeRow = providerAddProbeRow(modelId);
+    return {
+      modelId,
+      before: baseline !== undefined
+        ? {
+            modelId,
+            contextWindow: baseline.contextWindow ?? 0,
+            maxOutputTokens: baseline.maxOutputTokens ?? 0,
+            supportsReasoning: baseline.supportsReasoning,
+            reasoningLevels: baseline.reasoningLevels,
+            supportsImage: baseline.supportsImage,
+            supportsTools: baseline.supportsTools,
+            source: probeRow?.source ?? ("catalog" as const),
+          }
+        : probeRow,
+      after: providerAddCapabilityDraft(modelId),
+    };
+  });
 
 const providerAddAvailableModels = (): string[] => {
   const probe = store.providerProbes()[providerAddDraftId()];
@@ -3741,6 +4047,7 @@ const finishProviderAdd = async () => {
       replaceDraft: true,
       selectModel: models,
       capabilityEdits: providerAddCapabilityEdits(),
+      catalogApplied: providerAddCatalogApplied(),
     });
     if (!ok) return;
     // Every secret this flow created is kept only when the SAVED document names
@@ -4687,6 +4994,24 @@ function ProviderAddDiscoverStep() {
 function ProviderAddModelsStep() {
   const selected = () => providerAddModelIds();
   const available = () => providerAddAvailableModels();
+  // A manual / unprobed model has no probe row; ask the catalog for it so the
+  // match card and 参考值 badge are reachable without an extra click. The
+  // effect only fires for keys without a completed lookup or an in-flight
+  // request, so a reader who was not authenticated / denied (the cached miss
+  // or error) is not re-asked in a loop.
+  effect(() => {
+    if (providerAddStep() !== "models") return;
+    const timer = setTimeout(() => {
+      for (const modelId of providerAddAvailableModels()) {
+        const pending = store.catalogLookupPendingFor(modelId);
+        const done = store.catalogLookupFor(modelId) !== undefined || store.catalogLookupErrorFor(modelId) !== undefined;
+        if (providerAddProbeRow(modelId) === null && !pending && !done) {
+          void store.lookupModelCatalog([modelId]);
+        }
+      }
+    }, 0);
+    cleanup(() => clearTimeout(timer));
+  });
   // The filter matches both the wire id and the upstream's published label: a
   // reader who knows the model as `free` finds `group/free` without typing the
   // id (issue #82).
@@ -4807,7 +5132,37 @@ function ProviderAddModelsStep() {
                         providerAddError.set(null);
                       }}
                     />
+                    <Button
+                      testID={`provider-add-model-catalog-${modelId()}`}
+                      variant="link"
+                      size="sm"
+                      label={t("settings.models.catalog.ask")}
+                      accessibilityLabel={t("settings.models.catalog.askA11y")}
+                      disabled={store.catalogLookupPendingFor(modelId())}
+                      onPress={() => void store.lookupModelCatalog([modelId()], { force: true })}
+                    />
                   </View>
+                  <If when={!!store.catalogLookupFor(modelId())?.matched}>
+                    <View style={{ paddingLeft: space.lg, gap: space.xs }}>
+                      <CatalogMatchCard
+                        result={store.catalogLookupFor(modelId())!}
+                        testID={`provider-add-model-catalog-card-${modelId()}`}
+                        size="sm"
+                      />
+                      <Button
+                        testID={`provider-add-model-catalog-apply-${modelId()}`}
+                        variant="outline"
+                        size="sm"
+                        icon="check"
+                        label={t("settings.models.catalog.rowApply")}
+                        accessibilityLabel={t("settings.models.catalog.applyDraftA11y")}
+                        onPress={() => {
+                          const result = store.catalogLookupFor(modelId());
+                          if (result?.matched) applyCatalogToProviderAddModel(modelId(), result);
+                        }}
+                      />
+                    </View>
+                  </If>
                   <If when={row()?.source === "heuristic"}>
                     <Text
                       testID={`provider-add-model-unrecognized-${modelId()}`}
@@ -4888,6 +5243,59 @@ function ProviderAddCapabilityPanel() {
               {probeCapabilitySummary(row())}
             </Text>
           </View>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" }}>
+            <Button
+              testID="provider-add-capability-catalog-ask"
+              variant="outline"
+              size="sm"
+              icon="search"
+              label={t("settings.models.catalog.ask")}
+              accessibilityLabel={t("settings.models.catalog.askA11y")}
+              disabled={store.catalogLookupPendingFor(modelId())}
+              onPress={() => void store.lookupModelCatalog([modelId()], { force: true })}
+            />
+            <If when={store.catalogLookupPendingFor(modelId())}>
+              <Spinner size={iconSize.sm} tint={color.brand} />
+            </If>
+            <If when={!!store.catalogLookupErrorFor(modelId())}>
+              <Text style={{ fontSize: typeScale.xs, color: color.warning }}>
+                {t("settings.models.catalog.failed", { message: store.catalogLookupErrorFor(modelId()) ?? "" })}
+              </Text>
+            </If>
+          </View>
+          <If when={!!store.catalogLookupFor(modelId())}>
+            <If
+              when={store.catalogLookupFor(modelId())?.matched === true}
+              else={
+                <Text testID="provider-add-capability-catalog-miss" style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
+                  {t("settings.models.catalog.noMatch")}
+                </Text>
+              }
+            >
+              <CatalogMatchCard
+                result={store.catalogLookupFor(modelId())!}
+                testID="provider-add-capability-catalog-card"
+                size="sm"
+              />
+              <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" }}>
+                <Button
+                  testID="provider-add-capability-catalog-apply"
+                  variant="outline"
+                  size="sm"
+                  icon="check"
+                  label={t("settings.models.catalog.applyDraft")}
+                  accessibilityLabel={t("settings.models.catalog.applyDraftA11y")}
+                  onPress={() => {
+                    const result = store.catalogLookupFor(modelId());
+                    if (result?.matched) applyCatalogToProviderAddModel(modelId(), result);
+                  }}
+                />
+                <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
+                  {t("settings.models.catalog.hint")}
+                </Text>
+              </View>
+            </If>
+          </If>
           <If when={!row()}>
             <Notice tone="warning" title="没有探测到参数" testID="provider-add-capability-empty">
               <Text style={{ fontSize: typeScale.sm, color: color.foreground }}>
@@ -5438,6 +5846,59 @@ function ModelMetadataDialog() {
       >
         {`${modelEditorProviderId()}/${modelEditorModelId()}`}
       </Text>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" }}>
+        <Button
+          testID="model-catalog-ask"
+          variant="outline"
+          size="sm"
+          icon="search"
+          label={t("settings.models.catalog.ask")}
+          accessibilityLabel={t("settings.models.catalog.askA11y")}
+          disabled={store.catalogLookupPendingFor(modelEditorModelId())}
+          onPress={() => void store.lookupModelCatalog([modelEditorModelId()], { force: true })}
+        />
+        <If when={store.catalogLookupPendingFor(modelEditorModelId())}>
+          <Spinner size={iconSize.sm} tint={color.brand} />
+        </If>
+      </View>
+      <If when={!!store.catalogLookupErrorFor(modelEditorModelId())}>
+        <Notice tone="warning" title={t("settings.models.catalog.title")} testID="model-catalog-error">
+          <Text style={{ fontSize: typeScale.sm, color: color.foreground }}>
+            {t("settings.models.catalog.failed", { message: store.catalogLookupErrorFor(modelEditorModelId()) ?? "" })}
+          </Text>
+        </Notice>
+      </If>
+      <If when={!!store.catalogLookupFor(modelEditorModelId())}>
+        <View style={{ gap: space.xs }}>
+          <If
+            when={store.catalogLookupFor(modelEditorModelId())?.matched === true}
+            else={
+              <Text testID="model-catalog-miss" style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
+                {t("settings.models.catalog.noMatch")}
+              </Text>
+            }
+          >
+            <CatalogMatchCard result={store.catalogLookupFor(modelEditorModelId())!} testID="model-editor-catalog-card" />
+            <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" }}>
+              <Button
+                testID="model-editor-catalog-apply"
+                variant="outline"
+                size="sm"
+                icon="check"
+                label={t("settings.models.catalog.applyDraft")}
+                accessibilityLabel={t("settings.models.catalog.applyDraftA11y")}
+                onPress={() => {
+                  const result = store.catalogLookupFor(modelEditorModelId());
+                  if (result?.matched) applyCatalogToModelEditor(result);
+                }}
+              />
+              <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
+                {modelEditorCatalogApplied() ? t("settings.models.catalog.applied") : t("settings.models.catalog.hint")}
+              </Text>
+            </View>
+          </If>
+        </View>
+      </If>
       <ModelFactsBlock facts={editorFacts()} testID="model-editor-facts" title="摘要" />
       <If when={availability() !== null}>
         <Notice

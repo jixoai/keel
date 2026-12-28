@@ -35,6 +35,10 @@ export interface ModelMetadata {
    * the wire patches, so a save must carry the maps through untouched. */
   reasoningLevelMap?: Record<string, Record<string, unknown>>;
   pricing?: ModelPricingView;
+  /** The models.csv taxonomy, which the six dialog groups do not edit: kept
+   * verbatim through editorSeed/metadataEditPatch so a seeded dirty dialog or
+   * an applied catalog match preserves it. */
+  taxonomy?: { kind?: string; subcategories?: string[] };
 }
 
 /** The runtime's unified thinking vocabulary, ascending (modelcfg's set). */
@@ -149,6 +153,7 @@ export function metadataOf(model: ModelView | undefined): ModelMetadata {
     reasoningLevels,
     reasoningLevelMap,
     pricing: model?.pricing ? { ...model.pricing } : undefined,
+    taxonomy: model?.taxonomy ? { ...model.taxonomy } : undefined,
   };
 }
 
@@ -259,6 +264,7 @@ export function editorSeed(metadata: ModelMetadata): ModelMetadata {
     reasoningLevels,
     reasoningLevelMap,
     pricing: pricingFactsOf(metadata.pricing),
+    taxonomy: metadata.taxonomy ? { ...metadata.taxonomy } : undefined,
   };
 }
 
@@ -386,6 +392,18 @@ export function metadataEditPatch(before: ModelMetadata, after: ModelMetadata): 
 
   const pricing = pricingEditPatch(before.pricing, after.pricing);
   if (pricing !== undefined) config.pricing = pricing;
+
+  const taxonomyChanged = JSON.stringify(before.taxonomy ?? null) !== JSON.stringify(after.taxonomy ?? null);
+  if (taxonomyChanged) {
+    if (!after.taxonomy || (!after.taxonomy.kind && !(after.taxonomy.subcategories?.length))) {
+      config.taxonomy = null;
+    } else {
+      config.taxonomy = {
+        ...(after.taxonomy.kind ? { kind: after.taxonomy.kind } : {}),
+        ...(after.taxonomy.subcategories ? { subcategories: [...after.taxonomy.subcategories] } : {}),
+      };
+    }
+  }
   return config;
 }
 

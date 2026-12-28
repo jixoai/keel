@@ -44,6 +44,9 @@ type fakeModelAPI struct {
 	revision          int64
 	expectedRevisions []int64
 	putRefusal        *fakeRefusal
+	// catalogLookup answers GET /v1/models/catalog from a fixed catalog
+	// response (the catalog CLI lookup test).
+	catalogLookup map[string]any
 }
 
 // fakeRefusal is one canned refusal: status, body.
@@ -55,7 +58,7 @@ type fakeRefusal struct {
 func (f *fakeModelAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	raw, _ := io.ReadAll(r.Body)
 	f.mu.Lock()
-	f.requests = append(f.requests, recordedRequest{Method: r.Method, Path: r.URL.Path, Body: raw})
+	f.requests = append(f.requests, recordedRequest{Method: r.Method, Path: r.URL.Path, Query: r.URL.RawQuery, Body: raw})
 	f.mu.Unlock()
 
 	if r.Method == http.MethodGet && r.URL.Path == "/v1/auth/session" {
@@ -94,6 +97,12 @@ func (f *fakeModelAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		writeFakeJSON(w, http.StatusOK, probe)
+	case r.URL.Path == "/v1/models/catalog" && r.Method == http.MethodGet:
+		if f.catalogLookup == nil {
+			writeFakeJSON(w, http.StatusNotFound, map[string]any{"error": "not found"})
+			return
+		}
+		writeFakeJSON(w, http.StatusOK, f.catalogLookup)
 	case r.URL.Path == "/v1/models" && r.Method == http.MethodGet:
 		writeFakeJSON(w, http.StatusOK, map[string]any{"models": f.models, "issues": []modelcfg.Issue{}})
 	case r.URL.Path == "/v1/settings/models" && r.Method == http.MethodGet:
@@ -849,6 +858,101 @@ func TestModelCatalogResolvedAndRefresh(t *testing.T) {
 	}
 	if len(fake.requests) != before {
 		t.Fatal("a refused refresh still sent a request")
+	}
+}
+
+// TestModelLookup pins `keel model lookup`: a hit prints the matched catalog
+// facts and the ready-to-save config, an approximate match is labeled 参考值,
+// a miss exits 1, malformed usage exits 2, and --json decodes the endpoint body
+// while passing providerId/kind/modelId through as query parameters.
+func TestModelLookup(t *testing.T) {
+	fake := fakeModelRegistry()
+	fake.catalogLookup = map[string]any{
+		"query": "gpt-5.2",
+		"results": []map[string]any{{
+			"query": "gpt-5.2", "modelId": "gpt-5.2", "providerId": "openai",
+			"displayName": "GPT-5.2", "kind": "llm", "matched": true,
+			"matchedBy": "exact", "confidence": "confirmed", "approximate": false,
+			"kindMatched": true, "iconName": "openai",
+			"facts": map[string]any{
+				"contextWindow": 400000, "maxOutput": 128000,
+				"inputModalities": []string{"text", "image"}, "outputModalities": []string{"text"},
+				"reasoningEffort": map[string]any{"values": []string{"low", "medium", "high"}},
+			},
+			"config": map[string]any{"properties": map[string]any{"contextWindow": 400000}},
+		}},
+	}
+	server := httptest.NewServer(fake)
+	defer server.Close()
+	setAccountEnv(t, "admin", fake.password)
+
+	stdout, stderr, code := runModel("lookup", "openai/gpt-5.2", "--provider", "openai", "--kind", "llm", "--server", server.URL)
+	if code != 0 {
+		t.Fatalf("exit %d, stderr: %s", code, stderr)
+	}
+	for _, want := range []string{
+		"provider openai · model gpt-5.2",
+		"displayName GPT-5.2",
+		"kind llm · matchedBy exact · confidence confirmed · icon openai",
+		"limits context 400000 · maxOutput 128000",
+		"modalities in [text,image] · out [text]",
+		"reasoningEffort low,medium,high",
+		`config {"properties":{"contextWindow":400000}}`,
+	} {
+		if !strings.Contains(stdout, want) {
+			t.Fatalf("stdout lacks %q:\n%s", want, stdout)
+		}
+	}
+	if strings.Contains(stdout, "参考值") {
+		t.Fatalf("an exact match must not be labeled 参考值:\n%s", stdout)
+	}
+	last := fake.requests[len(fake.requests)-1]
+	if last.Path != "/v1/models/catalog" || !strings.Contains(last.Query, "modelId=openai%2Fgpt-5.2") ||
+		!strings.Contains(last.Query, "providerId=openai") || !strings.Contains(last.Query, "kind=llm") {
+		t.Fatalf("lookup request = %+v", last)
+	}
+
+	// --json decodes the whole endpoint object.
+	stdout, stderr, code = runModel("lookup", "gpt-5.2", "--json", "--server", server.URL)
+	if code != 0 {
+		t.Fatalf("JSON lookup exit %d, stderr: %s", code, stderr)
+	}
+	var decoded map[string]any
+	if err := json.Unmarshal([]byte(stdout), &decoded); err != nil {
+		t.Fatalf("lookup JSON does not decode: %v\n%s", err, stdout)
+	}
+	if decoded["query"] != "gpt-5.2" {
+		t.Fatalf("lookup JSON query = %v", decoded["query"])
+	}
+
+	// An approximate match is explicitly labeled 参考值.
+	fake.catalogLookup["results"].([]map[string]any)[0]["matchedBy"] = "family-prefix"
+	fake.catalogLookup["results"].([]map[string]any)[0]["confidence"] = "reference"
+	fake.catalogLookup["results"].([]map[string]any)[0]["approximate"] = true
+	stdout, stderr, code = runModel("lookup", "gpt-5.2-codex-preview", "--server", server.URL)
+	if code != 0 || !strings.Contains(stdout, "confidence reference (参考值)") {
+		t.Fatalf("approximate lookup = %d, stdout: %s, stderr: %s", code, stdout, stderr)
+	}
+
+	// A miss is exit 1 and names the query on stderr.
+	fake.catalogLookup["results"].([]map[string]any)[0]["matched"] = false
+	_, stderr, code = runModel("lookup", "no-such-model", "--server", server.URL)
+	if code != 1 || !strings.Contains(stderr, "no catalog model matches") {
+		t.Fatalf("miss lookup = %d, stderr: %s", code, stderr)
+	}
+
+	// Usage errors exit 2 without a request.
+	before := len(fake.requests)
+	_, stderr, code = runModel("lookup", "--server", server.URL)
+	if code != 2 || !strings.Contains(stderr, "keel model lookup <modelId>") {
+		t.Fatalf("lookup without modelId = %d, stderr: %s", code, stderr)
+	}
+	_, stderr, code = runModel("lookup", "a", "b", "--server", server.URL)
+	if code != 2 {
+		t.Fatalf("lookup with two ids = %d, stderr: %s", code, stderr)
+	}
+	if len(fake.requests) != before {
+		t.Fatal("a usage-refused lookup still sent a request")
 	}
 }
 

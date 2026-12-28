@@ -33,22 +33,19 @@ func (c resolutionModelCatalog) DefaultSelection() modelcfg.Selection {
 const snapshotAPIDocument = `{
   "providers": [
     {"id": "openai", "modelIds": ["gpt-5.2"]},
-    {"id": "openrouter", "modelIds": ["anthropic/claude-haiku-5.5"]}
+    {"id": "anthropic", "modelIds": ["claude-haiku-5-5"]}
   ],
-  "catalogPatch": {
-    "patchVersion": "1",
-    "overrides": [
-      {"provider": "openai", "id": "gpt-5.2", "set": {"pricing": {"baseline": {"input": 1.5}}}},
-      {"provider": "openrouter", "id": "anthropic/claude-haiku-5.5", "set": {"pricing": {"baseline": {"input": 0.11}}}}
-    ]
-  }
+  "providerModelRules": [
+    {"providerId": "openai", "modelId": "gpt-5.2", "config": {"pricing": {"baseline": {"input": 1.5}}}},
+    {"providerId": "anthropic", "modelId": "claude-haiku-5-5", "config": {"pricing": {"baseline": {"input": 0.11}}}}
+  ]
 }`
 
-// TestModelListPublishesEmbeddedSnapshotModel is the harnessapi end-to-end
+// TestModelListPublishesEmbeddedCSVCatalogModel is the harnessapi end-to-end
 // check: the same real modelcfg resolution the service uses is exposed over
-// GET /v1/models and /v1/providers with snapshot pricing (baseline + tiers +
-// raw provenance), taxonomy and patched prices intact.
-func TestModelListPublishesEmbeddedSnapshotModel(t *testing.T) {
+// GET /v1/models and /v1/providers with CSV pricing (baseline + tiers),
+// taxonomy and exact-rule overrides intact.
+func TestModelListPublishesEmbeddedCSVCatalogModel(t *testing.T) {
 	overlay, err := modelcfg.OverlayFromDocument([]byte(snapshotAPIDocument), modelcfg.LegacyAgent{})
 	if err != nil {
 		t.Fatalf("OverlayFromDocument: %v", err)
@@ -94,14 +91,14 @@ func TestModelListPublishesEmbeddedSnapshotModel(t *testing.T) {
 		t.Fatalf("gpt-5.2 view = %+v", gpt)
 	}
 	if gpt.Properties.ContextWindow != 400000 || gpt.Pricing.Unit != "per_1m_tokens" ||
-		gpt.Pricing.Baseline == nil || gpt.Pricing.Source != "models.dev" || len(gpt.Pricing.Raw) == 0 {
-		t.Fatalf("gpt-5.2 snapshot facts = %+v", gpt)
+		gpt.Pricing.Baseline == nil || gpt.Pricing.Source != "models.dev" || len(gpt.Pricing.Raw) != 0 {
+		t.Fatalf("gpt-5.2 CSV catalog facts = %+v", gpt)
 	}
 	if gpt.Taxonomy == nil || gpt.Taxonomy.Kind != modelcfg.ProviderKindLLM ||
 		!gpt.Taxonomy.Has(modelcfg.SubcategoryVision) || gpt.Taxonomy.Source != modelcfg.TaxonomySourceDeclared {
 		t.Fatalf("gpt-5.2 taxonomy = %+v", gpt.Taxonomy)
 	}
-	haiku, ok := byKey["openrouter/anthropic/claude-haiku-5.5"]
+	haiku, ok := byKey["anthropic/claude-haiku-5-5"]
 	if !ok || haiku.Pricing == nil || len(haiku.Pricing.Tiers) != 1 {
 		t.Fatalf("haiku view = %+v", haiku)
 	}

@@ -406,60 +406,131 @@ id"；`model_info` 里取不到 `context_length` 时不猜。思考档位只保�
   价格是同一次滚动后的画面）与会话模型选择器；provider 编辑器与模型参数各有
   390 与 1440 两种宽度。
 
-## 9. 内嵌 models-json 快照、局部覆盖与上下文分档价格
+## 9. 内嵌 models.csv 目录、模型 ID 匹配、8 小时刷新与图标映射
 
-> 变更 `keel-models-json-catalog`（issue #386）。公开仓
-> `github.com/jixoai/models-json` 是**构建期数据生产者**，不是运行时服务：
-> Keel 内嵌一份钉住 commit 的快照，启动/运行时不发起任何网络请求。
+> 变更 `keel-model-catalog-csv`（issue #669）。公开仓
+> `github.com/jixoai/models-json` 是**构建期数据生产者**，也是后台刷新的上游：
+> Keel 内嵌一份钉住 commit/release 的 `dist/models.csv`（gzip 后 <30 KB），
+> 启动时不做网络 I/O；`keel serve` 另起非阻塞后台循环，每 8 小时（带 jitter）
+> 校验并原子替换运行时目录，失败保留旧目录，绝不拖垮启动。
 
-### 9.1 钉住的快照与可复现导入
+### 9.1 钉住的 CSV 目录与可复现导入
 
-- 产物：`internal/modelcfg/catalog/models-json.snapshot.json.gz`（精确钉住
-  `dist/models.json` 字节的确定性 gzip：固定 header、mtime=0、OS=255、level 9；
-  当前 557,624 bytes，sha256 `237164c7…`）与
-  `internal/modelcfg/catalog/models-json.manifest.json`（记录 repo、commit
-  `738a1da72b0e2793fb9228814681eb6286908b4b`、source path/sha256/bytes、artifact
-  sha256/bytes、332 providers / 10,381 models / 7 kinds）。解压后的字节与
-  `dist/models.json` 逐字节相同（sha256 `2c4c8c80…`）。
-- 运行时：`modelcfg.EmbeddedModelSnapshot()` 只在首次使用时解压并做一次完整
-  校验（manifest、digest、counts、schema 语义）；非法内嵌快照视为编程错误
-  panic，不静默降级。`LoadModelSnapshot` 是同一校验器的外部入口。
-- 同步/校验：`node scripts/sync-model-catalog.mjs` 从钉住 commit 拉取（或用
-  `--source <path>` 指定本地 `dist/models.json`）→ 校验 sha256 → 写 artifact +
-  manifest；两次运行字节一致。`node scripts/sync-model-catalog.mjs --check` 在
-  工作区与钉住快照不一致时 fail closed（离线时用已提交 artifact 解压出的精确
-  源字节反向验证 digest/manifest）。`--repin --commit <sha>` 显式移动 pin。
+- 产物（`internal/modelcfg/catalog/`）：
+  - `models.csv.gz`：精确钉住 `dist/models.csv` 字节的确定性 gzip（固定
+    header、mtime=0、OS=255、level 9；当前 19,171 bytes，sha256
+    `7ec71561…`）。解压后与 `dist/models.csv` 逐字节相同（199,507 bytes，
+    sha256 `4afc22e7…`）。
+  - `models.csv.columns.json`：上游 sidecar 列契约原样（11,536 bytes，41 列）。
+  - `icons.manifest.json`：`https://models.jixoai.com/icons/manifest.json`
+    原样（16 个品牌创作者标记 + agent 标记；sha256 `b5c40e7b…`）。
+  - `models.csv.manifest.json`：记录 repo、commit
+    `df47dbd9e3fc16cab2e09978bb608f3fa9aac996`、release `v2026.12.27.2`、
+    source path/URL/sha256/bytes、columns sha256/bytes、icons provenance、
+    artifact sha256/bytes、700 rows / 41 columns / 42 providers / 7 kinds
+    （llm 429 / audio 118 / image 71 / video 39 / realtime 27 / systemone 10 /
+    embedding 6）。
+- 运行时：`modelcfg.EmbeddedCSVCatalog()` 首次使用时解压并做一次严格校验
+  （manifest、digest、counts、列契约、每行语义）；内嵌文件缺陷是编程错误，
+  panic 不静默降级。`LoadCSVCatalog` 是同一校验器的外部入口；
+  `modelcfg.ActiveCSVCatalog()` / `InstallCSVCatalog` 是运行时目录（解析、
+  探测、查询共用），由后台刷新原子替换。
+- 同步/校验：`node scripts/sync-model-catalog.mjs` 从钉住 commit 拉取
+  `dist/models.csv`、列契约、icon manifest 与缺失创作者 SVG（或用
+  `--source/--columns-source/--icons-source/--assets-dir` 指本地文件）→ 校验
+  sha256 → 写 artifact/columns/icons/manifest/生成映射/SVG；两次运行字节一致。
+  `--check` 完全离线验证工作区，任何文件过期即 fail closed 并点名。
+  `--repin --commit <sha> --release <tag>` 显式移动 pin。
+- Alpha 零兼容：旧 `models.json` 快照（`models-json.snapshot.json.gz`、
+  `models-json.manifest.json`、`models-json.example.patch.json`）与
+  `LoadModelSnapshot` / `ApplyPatch` / `catalogPatch` 补丁 v1 契约已删除；
+  tenant models 文档仍带 `catalogPatch` 时在 boot/校验时 fail closed 并点名。
 
-### 9.2 解析模型与快照事实的优先级
+### 9.2 解析模型与 CSV 目录事实的优先级
 
-- 精确匹配 `(providerId, modelId)` 的快照模型作为**精确目录层**注入解析：
-  capabilities（上下文、输入/输出模态、maxOutput、工具/结构化输出）、
-  pricing（base + tiers）、taxonomy 与 `providerType` 家族。
+- 精确匹配 `(providerId, modelId)` 的 CSV 模型作为**精确目录层**注入解析：
+  capabilities（上下文、输入/输出模态、maxOutput、工具/结构化输出、原生联网
+  搜索）、pricing（baseline + tiers + source）、taxonomy 与 `providerType`
+  家族。缺失的 CSV 单元格保持缺省，不伪装成 0 或 false。
 - 优先级：文档精确规则（无 glob 的 `modelRules`/`modelApiRules`/`siteRules`
-  与 `providerModelRules`）> 快照模型事实 >通配/基线规则。快照命中的模型不再
-  标 `baseline` 启发式，其上下文窗口可进入压缩路径；未命中快照的模型解析行为
-  与之前逐字节一致。探测的目录层 `CatalogModelFacts` 同样优先使用精确快照命中，
-  再回落内置手写目录。
+  与 `providerModelRules`）> CSV 目录事实 > 通配/基线规则。目录命中的模型不再
+  标 `baseline` 启发式，其上下文窗口可进入压缩路径；未命中的模型解析行为不变。
+  探测的目录层 `CatalogModelFacts` 优先使用精确 CSV 命中，再回落内置手写目录。
+- 局部 override：写 tenant models 文档的精确 `providerModelRules`（模型参数
+  对话框保存即写），不再有 `catalogPatch`。
 
-### 9.3 局部覆盖放哪：tenant models 文档的 `catalogPatch`
+### 9.3 模型 ID 匹配（确定性）
 
-局部 override 是**部署/租户状态**，不写回内嵌快照，也不进 `dist/models.json`：
+`CSVCatalog.MatchModelByID` 固定顺序，规则在 Go 与 Web fixture 同构：
 
-- 位置：tenant models 文档（`KEEL_MODELS_CONFIG` / 设置页写入的 models 文档）
-  顶层可选键 `catalogPatch`，值是一个 models-json patch v1 对象
-  （`patchVersion: "1"`, `overrides[]`）。示例文件：
-  `internal/modelcfg/catalog/models-json.example.patch.json`（原样来自
-  models-json 仓的参考示例）。
-- 契约：`overrides[]` 以精确 `provider` + `id` 定位且目标必须存在；`set` 按
-  RFC 7386 JSON Merge Patch 合并（对象递归合并、数组整体替换、标量替换、
-  `null` 删除可选成员）；结构字段 `provider` / `id` / `sources` 不可改；重复
-  目标、未知字段、错误 `patchVersion` 与合并后未通过快照 schema/语义校验的模型
-  一律拒绝。校验在 `OverlayFromDocument` 完成，坏 patch 在启动/保存前 fail
-  closed；原始快照对象保持不可变。
-- 支持的 override 字段：`displayName`、`family`、`kind`、`subcategories`、
-  `capabilities`、`pricing`。
+1. **exact**：裸 ID 或 `<provider>/<id>`（前缀匹配 provider 时按精确对查）；
+   `confidence: confirmed`、`approximate: false`。
+2. **case-insensitive**：大小写不敏感；`confidence: reference`。
+3. **normalized**：`_`/`.`/空白/`:` 折叠为 `-`、去重分隔符、剥掉已知 provider
+   前缀；`confidence: reference`。
+4. **family-prefix**：查询以目录 id/family 为前缀且在分隔符边界上
+   （`gpt-5.2-codex-preview` → `gpt-5.2`）；`confidence: reference`。
+5. **token-overlap**：仅在声明 `kind` 时启用；Jaccard ≥ 0.6、至少 2 个共享
+   token、至少 1 个非数字 token；`confidence: reference`。
 
-### 9.4 基准价格 + 上下文分档（保留既有字段）
+所有近似匹配都标 `matchedBy`、`confidence: reference`、`approximate: true`，
+UI 标「参考值」；未命中返回 `matched: false` 且无事实；同分按 CSV 行序取首。
+
+### 9.4 查询接口与 CLI
+
+- `GET /v1/models/catalog?modelId=…[&modelId=…][&providerId=…][&kind=…]`
+  （`model.read`，批量 ≤64，tenant 门；空/超限/未知 kind/重复参数一律 400
+  `invalid_request`）。每条结果给出：`query`、`modelId`、`providerId`、
+  `displayName`、`family`、`kind`、`matched`、`matchedBy`、`confidence`、
+  `approximate`、`kindMatched`、`iconName`/`iconMarkKind`/`iconLicense`、
+  `facts`（capabilities/pricing/taxonomy/subcategories/sources/
+  avgCacheHitRatePct）、**可直接保存的 `providerModelRules` 形状 `config`** 与
+  `source`（embedded/persisted/refreshed、release、commit、sha256）。
+- `GET /v1/models/reference` 保持原样（手写 37 条 modelkind 表），不被合并。
+- `keel model lookup <modelId> [--provider <id>] [--kind <kind>] [--json]`
+  （声明于 `keel.model.yaml`）：命中 exit 0 并打印事实 + config，未命中 exit 1，
+  用法错误 exit 2；近似匹配打印 `(参考值)`。
+- `GET /v1/models/catalog/status`（`model.read`）报告 source、release/commit、
+  sha256/embeddedSha256、rows/columns/providers、lastAttemptAt/
+  lastSuccessAt/lastError（经 log redact）与 refreshInterval。
+
+### 9.5 8 小时后台刷新与本地持久化
+
+- `internal/modelcatalog.Refresher`：`keel serve` 在启动后以非阻塞方式 Start
+  （立即返回，**启动时不做任何网络请求**）；首次尝试在一次带 jitter 的间隔后
+  （默认 8h，`KEEL_MODEL_CATALOG_REFRESH_INTERVAL` 可调，测试/运维用）。
+- 流程：解析 `releases/latest` 重定向得到 tag（并读 release tag 页的 commit
+  provenance，缺失不否决产物）→ 下载 `SHA256SUMS.txt`、`models.csv`、
+  `models.csv.columns.json`（只允许 HTTPS，loopback http 仅测试）→ 按
+  SHA256SUMS 校验两文件摘要 → 通过与内嵌相同的严格解析/列契约/计数校验 →
+  将最后成功副本**先**原子写入 `$KEEL_HOME/model-catalog/`（`models.csv`、
+  `models.csv.columns.json`、`meta.json`；同目录临时文件 + rename，meta 最后
+  写），再 `InstallCSVCatalog` 原子替换运行时目录，并触发当前 generation
+  reassembly（loadout 版本内含 catalog sha）。
+- 失败语义：网络失败、摘要不符、契约/行非法、持久化失败都保留旧目录与旧
+  持久化副本，记录 `LastError` 与日志，boot/运行路径不受影响。
+- 启动顺序：`keel serve` 同步从磁盘加载已持久化副本（无网络；损坏/不完整
+  会记录警告并回落内嵌目录，不会让 boot 失败）；之后才启动后台循环。
+- 持久化目录选择：`$KEEL_HOME/model-catalog/` 文件而非 DB——它是进程级共享
+  的公共目录缓存、无租户维度，放文件可独立校验/删除/备份，且不让大 blob 进
+  租户数据库。
+
+### 9.6 创作者图标映射
+
+- icon 映射表由 sync 脚本生成到 `web/src/data/models-json-icons.ts`
+  （16 个 manifest brand `vendorIds` → `iconName`；重复 brand vendorId 被
+  拒绝，agent 标记不算创作者标记）；`internal/modelcfg/catalog/
+  icons.manifest.json` 内嵌同一 manifest；查询结果携带 `iconName`。
+- 缺失的创作者 mark（bytedance、cohere、meta、minimax、mistral、perplexity、
+  stepfun、tencent、xai）经 models.jixoai.com 稳定别名 `/icons/<icon>/
+  vector.svg` 获取并校验 `sourceSha256`，归一后落到
+  `web/assets/provider-logos/`（xai 为 mono，含 `xai-dark.svg`）；既有
+  openai/anthropic/google/deepseek/moonshot/zhipu/alibaba 保持原资产与
+  light/dark 语义。UI 通过现有 `ProviderLogo` 渲染；未知 vendor 回退中性
+  占位，不借别家 mark。manifest 只有 creator 级 mark，不为每个模型造图；
+  运行时绝不访问 models.jixoai.com。清单与出处见 `docs/PROVIDER-LOGOS.md` §2。
+
+### 9.7 基准价格 + 上下文分档（保留既有字段）
 
 `Pricing` 保留既有字段 `currency`、`input`、`output`、`cacheRead`、
 `cacheWrite`、`free`、`notes`，并暴露 models-json 形状：
@@ -483,20 +554,33 @@ id"；`model_info` 里取不到 `context_length` 时不猜。思考档位只保�
 
 - 旧字段与 `baseline` 同值镜像；旧文档只写平铺字段仍然有效。缺失上游价格时
   `baseline`/rates 保持 `null`/缺省、`tiers` 为空，不发明 0；`raw` 保留未改写的
-  上游价格（per-image/per-request/时间窗等非 token 面）。
+  上游价格。CSV 的 `pricing.*` 列提供该形状（baseline 7 价格列 + tiers JSON +
+  source + raw）。
 - 解析助手：`Pricing.EffectivePrice(contextTokens)`、`ModelView.EffectivePrice`
   与 `EffectivePriceForContext` 返回给定上下文大小生效的基准价行：取
   `minContextTokens <= contextTokens` 的最大分档；分档缺省字段逐项回落到更低
   分档，最后回落到顶层 `baseline`；小于首个阈值（或负值）用 baseline；上下文
   恰好等于 `minContextTokens` 时该分档生效。字段为 nil 表示未声明，不是 0。
-- `pricingKeys` 仍拒绝未知键；新增 `unit`、`baseline`、`tiers`、`source`、`raw`
-  的严格校验（baseline 非空、价格非负、tiers 按 `minContextTokens` 严格升序、
-  source 属 `models.dev|openrouter-models-json`）。
+- `pricingKeys` 仍拒绝未知键；`unit`、`baseline`、`tiers`、`source`、`raw`
+  保持严格校验（baseline 非空、价格非负、tiers 按 `minContextTokens` 严格
+  升序；`source` 只要求非空字符串/非空 token，不设固定枚举）。当前 CSV
+  实际出现的 `pricing.source` 值有 `models.dev`、`openrouter-models-json`、
+  `deepseek-pricing`、`moonshot-pricing`；tiers 的 `source` 同理为非空 token。
 
-### 9.5 测试锚点
+### 9.8 测试锚点
 
-`internal/modelcfg/snapshot_test.go`、`snapshot_pricing_test.go`（校验/补丁/分档
-边界/缺失价格/优先级/快照 taxonomy），`internal/servicehost/snapshot_catalog_test.go`
-（真实模型服务 + `catalogPatch` 端到端、坏 patch fail closed），
-`internal/harnessapi/snapshot_catalog_test.go`（`/v1/models` 与 `/v1/providers`
-投影 baseline/tiers/taxonomy/raw）。
+`internal/modelcfg/csv_catalog_test.go`（嵌入 manifest/artifact、严格列契约与
+坏行拒收、null vs zero、taxonomy 计数、匹配各级/平局/kind 限制/未命中、config
+映射与 ready rule、探测事实、`catalogPatch` fail-closed、原子 swap、raw
+roundtrip），`internal/modelcatalog/refresher_test.go`（有效刷新+持久化+重启、
+摘要/契约拒收、网络失败回落、并发 `-race`、启动不 fetch、损坏/不完整副本、
+jitter 边界、SHA256SUMS 解析、不安全 base URL），
+`internal/servicehost/snapshot_catalog_test.go`（真实模型服务 + CSV 解析、
+精确规则优先、`catalogPatch` 拒收、RefreshModelCatalog reassembly），
+`internal/harnessapi/snapshot_catalog_test.go` 与 `model_catalog_test.go`
+（`/v1/models`、`/v1/providers` 投影、lookup 批量/近似/参考值/400/tenant 门、
+status），`cmd/keel/model_test.go`（`keel model lookup` 命中/参考值/未命中/用法），
+`web/src/data/model-catalog-lookup.test.ts`、`models-json-icons.test.ts`、
+`provider-logos.test.ts` 与 `settings-models.test.tsx` /
+`settings-provider-add.test.tsx`（目录卡片、参考值、套用只改草稿、保存只写
+改动字段、Provider 配置/添加流程）。

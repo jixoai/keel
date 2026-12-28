@@ -1249,3 +1249,62 @@ test("TUI: 添加 Provider——探测用模型填大小写不同的 wire id 仍
   const openai = providers.find((row) => row.id === "openai") as Record<string, unknown>;
   expect(openai.modelIds as string[]).toEqual(["deepseek-v4.1-pro"]);
 });
+
+// ---- issue #669: catalog match defaults in the provider-add models step ----
+
+test("TUI: 添加 Provider——手动模型自动查询目录，套用后在保存时写成精确规则", async () => {
+  const app = await openModels();
+  await startCustom(app);
+  await continueToCredential(app, "https://catalog-add.example.com/v1");
+  await app.type("id:provider-add-id", "catalog-add");
+  await app.press("label:凭据引用");
+  await app.waitFor("id:provider-add-credential-reference");
+  await app.type("id:provider-add-credential-reference", "MISSING_KEY");
+  await app.press("text:/使用环境变量/");
+  await app.press("id:provider-add-continue");
+  await app.waitFor("id:provider-add-seed-model");
+  await app.type("id:provider-add-seed-model", "gpt-5.2");
+  await app.press("id:provider-add-probe");
+  await app.waitFor("id:provider-add-manual-models");
+  await app.press("id:provider-add-manual-models");
+  await app.waitFor("id:provider-add-manual-note");
+
+  // The seed model had no probe row, so the models step asked the catalog on
+  // its own: the card shows the creator mark and exact match, and the facts
+  // render in the reader's words.
+  await app.waitFor("id:provider-add-model-catalog-card-gpt-5.2");
+  const text = () => app.texts().join("\n");
+  expect(text()).toContain("GPT-5.2");
+  expect(text()).toContain("提供方 openai");
+  expect(app.shows("id:provider-add-model-catalog-card-gpt-5.2-confirmed")).toBe(true);
+
+  // Apply the catalog defaults: the draft panel opens prefilled from the
+  // catalog row, and the preview reflects it.
+  await app.press("id:provider-add-model-catalog-apply-gpt-5.2");
+  await app.waitFor("id:provider-add-capability-panel");
+  expect(app.value("id:provider-add-capability-context")).toBe("400000");
+  expect(app.value("id:provider-add-capability-max-output")).toBe("128000");
+  expect(text()).toContain("预览：400K 上下文 · 128K 输出 · 工具 · 图片 · 思考 off/low/medium/high/xhigh");
+
+  // A later reader edit on the panel is additive: save writes the applied
+  // catalog config plus only that edited field.
+  await app.clear("id:provider-add-capability-context");
+  await app.type("id:provider-add-capability-context", "512000");
+  await app.press("id:provider-add-finish");
+  await app.waitFor("id:provider-add-success-title");
+  await app.press("label:完成添加");
+  await app.waitFor("id:provider-add-dialog", { state: "gone" });
+  await app.scroll("id:settings-models-scroll", 4000);
+  await app.press("label:高级");
+  const document = JSON.parse(app.value("id:settings-raw-document") ?? "") as Record<string, unknown>;
+  const rules = (document.providerModelRules as Array<Record<string, unknown>>) ?? [];
+  const rule = rules.find((row) => row.providerId === "catalog-add" && row.modelId === "gpt-5.2") as
+    | Record<string, unknown>
+    | undefined;
+  expect(rule).toBeDefined();
+  const properties = (rule?.config as Record<string, unknown>).properties as Record<string, unknown>;
+  expect(properties.contextWindow).toBe(512000);
+  expect(properties.supportsNativeWebSearch).toBe(true);
+  expect((properties.inputFormat as Record<string, unknown>).image).toBe(true);
+  expect(((rule?.config as Record<string, unknown>).options as Record<string, unknown>).maxOutputTokens).toEqual({ max: 128000 });
+});

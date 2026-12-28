@@ -27,10 +27,7 @@ func NewResolver(cat *Catalog, overlay Overlay) (*Resolver, error) {
 	if err != nil {
 		return nil, fmt.Errorf("modelcfg: resolve model configuration: %w", err)
 	}
-	snapshot := overlay.snapshot
-	if snapshot == nil {
-		snapshot = EmbeddedModelSnapshot()
-	}
+	snapshot := ActiveCSVCatalog()
 	return &Resolver{resolution: buildResolution(decoded, snapshot)}, nil
 }
 
@@ -107,7 +104,7 @@ func (r *Resolution) Settings() []ProviderView {
 // the settings view, the executable registry and the ModelFactory (whose
 // ambiguity scan walks the resolved providers) never see the hidden entry, so a
 // hidden id can neither execute nor leak through an ambiguity list.
-func buildResolution(doc document, snapshot *ModelCatalogSnapshot) Resolution {
+func buildResolution(doc document, snapshot *CSVCatalog) Resolution {
 	resolution := Resolution{Providers: make([]ProviderView, 0, len(doc.providers))}
 	for _, provider := range doc.providers {
 		view := resolveProvider(provider, doc, snapshot)
@@ -119,7 +116,7 @@ func buildResolution(doc document, snapshot *ModelCatalogSnapshot) Resolution {
 	return resolution
 }
 
-func resolveProvider(provider ProviderConfig, doc document, snapshot *ModelCatalogSnapshot) ProviderView {
+func resolveProvider(provider ProviderConfig, doc document, snapshot *CSVCatalog) ProviderView {
 	visibility := provider.Visibility
 	if visibility == "" {
 		visibility = VisibilityVisible
@@ -205,7 +202,7 @@ func providerSurface(provider ProviderConfig) (providerType, surfaceKind string)
 	return providerType, SurfaceKindForType(providerType)
 }
 
-func resolveModel(provider ProviderConfig, modelID string, doc document, snapshot *ModelCatalogSnapshot) ModelView {
+func resolveModel(provider ProviderConfig, modelID string, doc document, snapshot *CSVCatalog) ModelView {
 	config, exact, snapshotMatched := evaluateModelConfigWithSnapshot(provider, modelID, doc, snapshot)
 	providerType, surfaceKind := providerSurface(provider)
 	// The provider taxonomy is what a model inherits when it declares nothing
@@ -333,7 +330,7 @@ func evaluateModelConfig(provider ProviderConfig, modelID string, doc document) 
 // precise catalog layer: exact user rules stay strongest, snapshot facts beat
 // wildcard/baseline rules, and a snapshot match is an exact catalog fact (not a
 // baseline heuristic). No snapshot match leaves resolution unchanged.
-func evaluateModelConfigWithSnapshot(provider ProviderConfig, modelID string, doc document, snapshot *ModelCatalogSnapshot) (map[string]any, bool, bool) {
+func evaluateModelConfigWithSnapshot(provider ProviderConfig, modelID string, doc document, snapshot *CSVCatalog) (map[string]any, bool, bool) {
 	merged := mergeModelRules(provider.ID, provider.API.Type, provider.API.BaseURL, modelID, doc, false)
 	if snapshot == nil {
 		return merged.config, merged.exact, false
@@ -342,7 +339,7 @@ func evaluateModelConfigWithSnapshot(provider ProviderConfig, modelID string, do
 	if !ok {
 		return merged.config, merged.exact, false
 	}
-	config := mergeJSONObjects(merged.config, snapshotModelConfig(model))
+	config := mergeJSONObjects(merged.config, csvModelConfig(model))
 	if merged.exact {
 		exactConfig := mergeExactModelRules(provider.ID, provider.API.Type, provider.API.BaseURL, modelID, doc)
 		config = mergeJSONObjects(config, exactConfig)

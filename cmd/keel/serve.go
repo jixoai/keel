@@ -57,6 +57,7 @@ import (
 	"github.com/jixoai/keel/internal/mediaadapter"
 	"github.com/jixoai/keel/internal/mediawiring"
 	keelmetrics "github.com/jixoai/keel/internal/metrics"
+	"github.com/jixoai/keel/internal/modelcatalog"
 	"github.com/jixoai/keel/internal/modelcfg"
 	"github.com/jixoai/keel/internal/netbridge"
 	"github.com/jixoai/keel/internal/notify"
@@ -201,6 +202,10 @@ type serveOptions struct {
 	// (desktop_shutdown.go): there is one teardown, addressed by two routes
 	// with different credentials. Nil keeps the route at 501 (serve/daemon).
 	Stop func(context.Context, string) error
+	// modelCatalogStatus reports the background models.csv catalog refresher
+	// state to the HTTP status endpoint (wired by runServe; nil keeps the
+	// embedded catalog facts).
+	modelCatalogStatus func() harnessapi.ModelCatalogRefreshStatus
 	// Plugins is the static plugin list from the layered config. Enabled
 	// process plugins (an executable + declared capabilities) are assembled at
 	// startup; an enabled entry without an executable is refused.
@@ -1068,6 +1073,51 @@ func runServe(parent context.Context, opts serveOptions) error {
 	if err != nil {
 		return fmt.Errorf("load models config: %w", err)
 	}
+	// The models.csv catalog: startup loads the last validated persisted copy
+	// from disk synchronously (no network I/O) and falls back to the embedded
+	// catalog. The background 8-hour refresh loop starts after the runtime is
+	// up; its first attempt runs one jittered interval later.
+	modelCatalogCache := ""
+	if home := keelHome(); home != "" {
+		modelCatalogCache = filepath.Join(home, "model-catalog")
+	}
+	modelCatalogInterval := envDuration("KEEL_MODEL_CATALOG_REFRESH_INTERVAL", modelcatalog.DefaultInterval)
+	if modelCatalogInterval <= 0 {
+		modelCatalogInterval = modelcatalog.DefaultInterval
+	}
+	catalogRefresher, err := modelcatalog.New(modelcatalog.Options{
+		CacheDir: modelCatalogCache,
+		Interval: modelCatalogInterval,
+		Logger:   log,
+	})
+	if err != nil {
+		return fmt.Errorf("model catalog refresher: %w", err)
+	}
+	if loaded, loadErr := catalogRefresher.LoadPersisted(); loadErr != nil {
+		log.Warn("persisted model catalog is not usable; serving the embedded catalog", "err", loadErr)
+	} else if loaded {
+		log.Info("model catalog loaded from local cache",
+			"release", catalogRefresher.Status().Release,
+			"sha256", catalogRefresher.Status().SHA256,
+			"rows", catalogRefresher.Status().Rows)
+	}
+	opts.modelCatalogStatus = func() harnessapi.ModelCatalogRefreshStatus {
+		status := catalogRefresher.Status()
+		return harnessapi.ModelCatalogRefreshStatus{
+			Source:          status.Source,
+			Release:         status.Release,
+			Commit:          status.Commit,
+			SHA256:          status.SHA256,
+			EmbeddedSHA256:  status.EmbeddedSHA256,
+			Rows:            status.Rows,
+			Columns:         status.Columns,
+			Providers:       status.Providers,
+			LastAttemptAt:   status.LastAttemptAt,
+			LastSuccessAt:   status.LastSuccessAt,
+			LastError:       status.LastError,
+			RefreshInterval: status.RefreshInterval,
+		}
+	}
 	// Tenant secret storage (settings > 密钥) is AES-256-GCM through the same
 	// SecretBox the MCP OAuth path uses. Without KEEL_SECRET_KEY the feature is
 	// disabled explicitly: the settings page reports it, writes are refused, and
@@ -1655,6 +1705,16 @@ func runServe(parent context.Context, opts serveOptions) error {
 			log.Warn("close service loadout", "err", err)
 		}
 	})
+	// The background model catalog refresh loop: non-blocking (the first fetch
+	// runs after one jittered interval, never at startup), and a successful swap
+	// reassembles the current model generation so resolution uses the new
+	// catalog without a restart. A failed fetch/validation logs and keeps the
+	// previous catalog; it never affects boot or the run path.
+	catalogRefresher.SetOnCatalogApplied(func(ctx context.Context) error {
+		return rt.RefreshModelCatalog(ctx)
+	})
+	closers = append(closers, func(context.Context) { catalogRefresher.Stop() })
+	catalogRefresher.Start(ctx)
 	// The runtime is up: the sampling executor now points at this generation's
 	// model service (the same seam the runner uses, never a second provider
 	// path). A deployment without a model leaves it nil and sampling fails
@@ -3154,6 +3214,10 @@ func newProductLayer(ctx context.Context, st *store.Store, hub *httpapi.Hub, ker
 		},
 		ModelSettingsStore:   modelSettingsStore,
 		ModelSettingsRuntime: modelSeam,
+		// The models.csv catalog refresh status: wired by runServe from the
+		// background refresher owned by the process (nil falls back to the
+		// embedded catalog facts).
+		ModelCatalogStatus: opts.modelCatalogStatus,
 		// A provider test is one minimal upstream request through the same
 		// credential resolution an attempt uses; the CLI never sees the value.
 		ProviderProber: modelSeam,

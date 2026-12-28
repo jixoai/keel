@@ -227,10 +227,12 @@ jobs:
       - name: keel version drift gate
         run: node scripts/inject-web-version.mjs --check
 
-      # The embedded models-json snapshot is pinned to one commit/sha256. This
-      # verifies the committed artifact/manifest digest offline; a stale or
-      # hand-edited snapshot fails before Go builds or releases read it.
-      - name: models-json snapshot drift gate
+      # The embedded models.csv catalog is pinned to one models-json
+      # commit/release + sha256, and the icon manifest is pinned by digest.
+      # This verifies the committed CSV artifact/columns contract/icons
+      # manifest/generated mapping offline; a stale or hand-edited file fails
+      # before Go builds or releases read it.
+      - name: models-json CSV catalog drift gate
         run: |
           node scripts/sync-model-catalog.mjs --check
           node scripts/sync-model-catalog.test.mjs

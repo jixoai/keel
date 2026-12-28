@@ -34,6 +34,10 @@ import type {
   MediaCapabilitiesView,
   MediaCapabilityStatus,
   MediaCapabilityView,
+  ModelCatalogFacts,
+  ModelCatalogResponse,
+  ModelCatalogLookupResult,
+  ModelCatalogStatusView,
   ModelsResponse,
   ModelsSettingsReset,
   ModelsSettingsSaved,
@@ -2468,6 +2472,46 @@ export class KeelHttp implements SettingsApi, BoardApi {
     return providerProbeOf(asRecord(await response.json()));
   }
 
+  /** `GET /v1/models/catalog` — match model ids against the models.csv
+   *  catalog (read-only, `model.read`). The wire body is normalized here so a
+   *  missing field never turns into a fabricated fact. */
+  async lookupModelCatalog(
+    modelIds: readonly string[],
+    options?: { providerId?: string; kind?: string },
+  ): Promise<ModelCatalogResponse> {
+    const query = new URLSearchParams();
+    for (const modelId of modelIds) query.append("modelId", modelId);
+    if (options?.providerId) query.set("providerId", options.providerId);
+    if (options?.kind) query.set("kind", options.kind);
+    const response = await this.request(`/v1/models/catalog?${query.toString()}`);
+    const body = asRecord(await response.json());
+    const rows = Array.isArray(body.results) ? body.results : [];
+    return {
+      query: typeof body.query === "string" ? body.query : modelIds[0] ?? "",
+      results: rows.map((raw) => modelCatalogResultOf(asRecord(raw))),
+    };
+  }
+
+  /** `GET /v1/models/catalog/status` — the catalog source and refresh state. */
+  async modelCatalogStatus(): Promise<ModelCatalogStatusView> {
+    const response = await this.request("/v1/models/catalog/status");
+    const body = asRecord(await response.json());
+    return {
+      source: typeof body.source === "string" ? body.source : "embedded",
+      release: typeof body.release === "string" ? body.release : undefined,
+      commit: typeof body.commit === "string" ? body.commit : undefined,
+      sha256: typeof body.sha256 === "string" ? body.sha256 : undefined,
+      rows: numberOr(body.rows, 0),
+      columns: numberOr(body.columns, 0),
+      providers: numberOr(body.providers, 0),
+      embeddedSha256: typeof body.embeddedSha256 === "string" ? body.embeddedSha256 : undefined,
+      lastAttemptAt: typeof body.lastAttemptAt === "string" ? body.lastAttemptAt : undefined,
+      lastSuccessAt: typeof body.lastSuccessAt === "string" ? body.lastSuccessAt : undefined,
+      lastError: typeof body.lastError === "string" ? body.lastError : undefined,
+      refreshInterval: typeof body.refreshInterval === "string" ? body.refreshInterval : undefined,
+    };
+  }
+
   /** `GET /v1/settings/secrets` — names, masked previews and times, never
    * values. A row without a preview (one that predates the column) keeps `""`. */
   async secrets(): Promise<SecretsView> {
@@ -4855,4 +4899,89 @@ export class HttpCommands implements UiCommands {
     if (!body.fileId) throw new KeelApiError(500, "上传没有返回 fileId");
     return { fileId: body.fileId };
   }
+}
+
+/** Normalize one `GET /v1/models/catalog` result. Facts stay absent when the
+ * server omitted them; booleans stay real booleans; the ready config is kept
+ * verbatim as an opaque JSON object. */
+function modelCatalogResultOf(body: Record<string, unknown>): ModelCatalogLookupResult {
+  const factsRecord = asRecord(body.facts);
+  const stringList = (value: unknown): string[] | undefined =>
+    Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : undefined;
+  const boolOf = (value: unknown): boolean | undefined => (typeof value === "boolean" ? value : undefined);
+  const effort = asRecord(factsRecord.reasoningEffort);
+  const budget = asRecord(factsRecord.reasoningBudget);
+  const pricingRecord = asRecord(factsRecord.pricing);
+  const pricing = Object.keys(pricingRecord).length > 0
+    ? {
+        currency: typeof pricingRecord.currency === "string" ? pricingRecord.currency : undefined,
+        input: numberOr(pricingRecord.input, -1) >= 0 ? numberOr(pricingRecord.input, 0) : undefined,
+        output: numberOr(pricingRecord.output, -1) >= 0 ? numberOr(pricingRecord.output, 0) : undefined,
+        cacheRead: numberOr(pricingRecord.cacheRead, -1) >= 0 ? numberOr(pricingRecord.cacheRead, 0) : undefined,
+        cacheWrite: numberOr(pricingRecord.cacheWrite, -1) >= 0 ? numberOr(pricingRecord.cacheWrite, 0) : undefined,
+        free: pricingRecord.free === true ? true : undefined,
+        notes: typeof pricingRecord.notes === "string" ? pricingRecord.notes : undefined,
+      }
+    : undefined;
+  const facts: ModelCatalogFacts | undefined = Object.keys(factsRecord).length > 0
+    ? {
+        contextWindow: numberOr(factsRecord.contextWindow, 0) > 0 ? numberOr(factsRecord.contextWindow, 0) : undefined,
+        maxOutput: numberOr(factsRecord.maxOutput, 0) > 0 ? numberOr(factsRecord.maxOutput, 0) : undefined,
+        inputModalities: stringList(factsRecord.inputModalities),
+        outputModalities: stringList(factsRecord.outputModalities),
+        reasoning: boolOf(factsRecord.reasoning),
+        toolCall: boolOf(factsRecord.toolCall),
+        structuredOutput: boolOf(factsRecord.structuredOutput),
+        webSearch: boolOf(factsRecord.webSearch),
+        systemMessages: boolOf(factsRecord.systemMessages),
+        midConversationSystemMessages: boolOf(factsRecord.midConversationSystemMessages),
+        reasoningModes: stringList(factsRecord.reasoningModes),
+        reasoningEffort: Array.isArray(effort.values) || typeof effort.default === "string"
+          ? {
+              values: stringList(effort.values) ?? [],
+              default: typeof effort.default === "string" ? effort.default : undefined,
+              mandatory: boolOf(effort.mandatory),
+            }
+          : undefined,
+        reasoningBudget: numberOr(budget.min, 0) > 0 || numberOr(budget.max, 0) > 0
+          ? {
+              min: numberOr(budget.min, 0) > 0 ? numberOr(budget.min, 0) : undefined,
+              max: numberOr(budget.max, 0) > 0 ? numberOr(budget.max, 0) : undefined,
+            }
+          : undefined,
+        pricing,
+        avgCacheHitRatePct: typeof factsRecord.avgCacheHitRatePct === "number" ? factsRecord.avgCacheHitRatePct : undefined,
+        subcategories: stringList(factsRecord.subcategories),
+        sources: stringList(factsRecord.sources),
+      }
+    : undefined;
+  const sourceRecord = asRecord(body.source);
+  const source = Object.keys(sourceRecord).length > 0
+    ? {
+        source: typeof sourceRecord.source === "string" ? sourceRecord.source : undefined,
+        release: typeof sourceRecord.release === "string" ? sourceRecord.release : undefined,
+        commit: typeof sourceRecord.commit === "string" ? sourceRecord.commit : undefined,
+        sha256: typeof sourceRecord.sha256 === "string" ? sourceRecord.sha256 : undefined,
+      }
+    : undefined;
+  const matched = body.matched === true;
+  return {
+    query: typeof body.query === "string" ? body.query : "",
+    modelId: typeof body.modelId === "string" ? body.modelId : "",
+    providerId: typeof body.providerId === "string" ? body.providerId : undefined,
+    displayName: typeof body.displayName === "string" ? body.displayName : undefined,
+    family: typeof body.family === "string" ? body.family : undefined,
+    kind: typeof body.kind === "string" ? body.kind : undefined,
+    matched,
+    matchedBy: matched && typeof body.matchedBy === "string" ? body.matchedBy : undefined,
+    confidence: matched && typeof body.confidence === "string" ? body.confidence : undefined,
+    approximate: matched && body.approximate === true ? true : false,
+    kindMatched: matched && body.kindMatched === true,
+    iconName: typeof body.iconName === "string" ? body.iconName : undefined,
+    iconMarkKind: typeof body.iconMarkKind === "string" ? body.iconMarkKind : undefined,
+    iconLicense: typeof body.iconLicense === "string" ? body.iconLicense : undefined,
+    facts,
+    config: matched && Object.keys(asRecord(body.config)).length > 0 ? asRecord(body.config) : undefined,
+    source,
+  };
 }

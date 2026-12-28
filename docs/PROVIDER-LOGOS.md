@@ -26,10 +26,18 @@ zcode 的实现已定位并核对：
 
 全部图形来自 **`@lobehub/icons-static-svg@1.107.0`**（npm，MIT，
 Copyright © 2023 LobeHub，<https://github.com/lobehub/lobe-icons>）。
-`source` 列是固定版本的 unpkg 地址，可取回上游原文件核对。本地文件由上游文件
-**归一生成**，不是逐字节副本：品牌 mark 去掉内联 `style="flex:none;line-height:1"`、
-把 `1em` 盒改成 `24`；单色 mark 另把 `currentColor` 改成明/暗 ink。几何与配色不变。
-MIT 许可全文见 `third_party/lobe-icons-LICENSE`，`NOTICE` 有对应条目。
+原有 12 个条目的 `source` 列是固定版本的 unpkg 地址（可取回上游原文件核对）；
+models-json 创作者标记补入的 9 个条目（bytedance、cohere、meta、minimax、
+mistral、perplexity、stepfun、tencent、xai）来自 models-json 图标服务稳定别名
+`https://models.jixoai.com/icons/<iconName>/vector.svg`，并逐一校验
+`icons.manifest.json` 的 `sourceSha256`——它们同样是 LobeHub Icons（MIT）图形，
+manifest 记录其源哈希与许可，`internal/modelcfg/catalog/models.csv.manifest.json`
+记录本仓归一后文件的 sha256 与出处。本地文件由上游文件 **归一生成**，不是逐字节
+副本：品牌 mark 去掉内联 `style="flex:none;line-height:1"`、把 `1em` 盒改成
+`24`；单色 mark 另把 `currentColor` 改成明/暗 ink；新增文件只做 24px 盒/title
+归一与安全清理（去 XML/注释/script/foreignObject，拒绝 `on*`/`href`/`image`），
+几何与配色不变。MIT 许可全文见 `third_party/lobe-icons-LICENSE`，`NOTICE` 有
+对应条目。
 
 | providerId | 本地文件 | 上游文件 | 许可 |
 |---|---|---|---|
@@ -45,6 +53,15 @@ MIT 许可全文见 `third_party/lobe-icons-LICENSE`，`NOTICE` 有对应条目�
 | `siliconflow` | `siliconflow.svg` | [`siliconcloud-color.svg`](https://unpkg.com/@lobehub/icons-static-svg@1.107.0/icons/siliconcloud-color.svg) | MIT；SiliconFlow 商标 |
 | `ollama` | `ollama.svg` / `ollama-dark.svg` | [`ollama.svg`](https://unpkg.com/@lobehub/icons-static-svg@1.107.0/icons/ollama.svg) | MIT；Ollama 商标 |
 | `lmstudio` | `lmstudio.svg` / `lmstudio-dark.svg` | [`lmstudio.svg`](https://unpkg.com/@lobehub/icons-static-svg@1.107.0/icons/lmstudio.svg) | MIT；LM Studio 商标 |
+| `bytedance`（models-json creator） | `bytedance.svg` | [`bytedance.svg`](https://models.jixoai.com/icons/bytedance/vector.svg)（sourceSha256 `5648e57f…`） | MIT；ByteDance 商标 |
+| `cohere`（models-json creator） | `cohere.svg` | [`cohere.svg`](https://models.jixoai.com/icons/cohere/vector.svg)（`b9bc7e93…`） | MIT；Cohere 商标 |
+| `meta`（models-json creator） | `meta.svg` | [`meta.svg`](https://models.jixoai.com/icons/meta/vector.svg)（`df44c87a…`） | MIT；Meta 商标 |
+| `minimax`（models-json creator） | `minimax.svg` | [`minimax.svg`](https://models.jixoai.com/icons/minimax/vector.svg)（`4362e5af…`） | MIT；MiniMax 商标 |
+| `mistral`（models-json creator） | `mistral.svg` | [`mistral.svg`](https://models.jixoai.com/icons/mistral/vector.svg)（`4ab21d14…`） | MIT；Mistral 商标 |
+| `perplexity`（models-json creator） | `perplexity.svg` | [`perplexity.svg`](https://models.jixoai.com/icons/perplexity/vector.svg)（`30ee11d0…`） | MIT；Perplexity 商标 |
+| `stepfun`（models-json creator） | `stepfun.svg` | [`stepfun.svg`](https://models.jixoai.com/icons/stepfun/vector.svg)（`e2596ba2…`） | MIT；StepFun 商标 |
+| `tencent`（models-json creator） | `tencent.svg` | [`tencent.svg`](https://models.jixoai.com/icons/tencent/vector.svg)（`9b8c6acc…`） | MIT；Tencent 商标 |
+| `xai`（models-json creator） | `xai.svg` / `xai-dark.svg` | [`xai.svg`](https://models.jixoai.com/icons/xai/vector.svg)（`f722e3c6…`） | MIT；xAI 商标 |
 
 说明：
 
@@ -80,9 +97,43 @@ MIT 许可全文见 `third_party/lobe-icons-LICENSE`，`NOTICE` 有对应条目�
 `silicon-cloud` / `siliconcloud` → `siliconflow`；`lm-studio` / `lm_studio` →
 `lmstudio`。
 
-**不做**的映射：`openai-compatible`（这是协议，不是 OpenAI）、`bytedance`
-（父公司 ≠ Volcengine Ark）、`zai`/`z.ai`（Z.ai 与 Zhipu GLM 是不同品牌）。
-这些 id 一律走中性占位。
+models.csv 创作者拼写同义折叠：`x-ai` → `xai`、`mistralai` → `mistral`、
+`stepfun-ai` → `stepfun`、`moonshotai` → `moonshot`、`alibaba-cn` → `dashscope`、
+`tencent-tokenhub` → `tencent`（只在同一创作者内折叠拼写变体）。
+
+**不做**的映射：`openai-compatible`（这是协议，不是 OpenAI）、`zai`/`z.ai`
+（Z.ai 与 Zhipu GLM 是不同品牌）、`bytedance-seed`/`byteplus`（manifest 只把 `bytedance` 归给 ByteDance 主品牌，
+这两个 CSV provider 没有独立 vendorId，按未知 vendor 走中性占位，不借主品牌）、
+`qwen`（manifest 没有品牌条目，走占位）。这些 id 一律走中性占位。
+
+### models-json 目录的创作者标记（issue #669）
+
+- 映射：`web/src/data/models-json-icons.ts`（由 `scripts/sync-model-catalog.mjs`
+  从内嵌 `icons.manifest.json` 生成）把 manifest 的 16 个品牌 `vendorIds` 映到
+  `iconName`；查询结果 `GET /v1/models/catalog` 的 `iconName` 即来自它。
+  `models.json` 图标服务只有 **creator mark**，没有每模型独立 LOGO；UI 与文档
+  统一写「创作者品牌标记（creator mark）」。
+- 覆盖（16 家 manifest brand）：`openai`、`anthropic`、`google`、`deepseek`、
+  `moonshot`、`zhipu`、`alibaba`（→ `dashscope` 资产）、`xai`、`bytedance`、
+  `cohere`、`meta`、`minimax`、`mistral`、`perplexity`、`stepfun`、`tencent`。
+  其中 8 个为本次补入的新 SVG（bytedance、cohere、meta、minimax、mistral、
+  perplexity、stepfun、tencent）+ xai（两文件，mono）；`alibaba` 经别名解析到
+  既有 `dashscope` 资产，其余 7 家沿用原有资产。
+- CSV provider 中 **回退中性占位** 的有：`qwen`、`bailing`、`inclusionai`、
+  `bytedance-seed`、`byteplus`、`z-ai`、`alibaba-cn`（仅拼写映射到 dashscope
+  资产）、`microsoft`、`nvidia`、`black-forest-labs`、`elevenlabs`、`assemblyai`、
+  `deepgram`、`fish-audio`、`heygen`、`inworld-ai`、`krea`、`kwaivgi`、
+  `recraft`、`runway`、`sourceful`、`speechify`、`volcengine` 等没有 manifest
+  品牌条目的 creator。未知 vendor 永远回退占位，不借别家 mark。
+- 归一层：`web/assets/provider-logos/` 下的新增 SVG 是 LobeHub MIT 图形经
+  models-json 图标服务稳定别名取得并校验 sourceSha256 后的 24px 归一版；
+  `models.csv.manifest.json` 的 `icons.bundledAssets` 记录每个文件的
+  sha256/bytes/出处；`NOTICE` 已加入 models-json 图标 manifest 条目。
+- 测试：`web/src/data/models-json-icons.test.ts`（manifest 校验、重复
+  vendorIds 拒收、未知/变体 vendor 回退、映射→ProviderLogo 解析）、
+  `provider-logos.test.ts`（16 个 manifest 标记都有资产/出处、预设或 creator
+  mark 闭集、未知 id 占位）、`settings-models.test.tsx` /
+  `settings-provider-add.test.tsx`（卡片展示创作者标记，终端不画图片）。
 
 ## 4. 尺寸、主题与失败
 

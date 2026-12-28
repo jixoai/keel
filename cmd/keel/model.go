@@ -57,6 +57,8 @@ func runModelCmd(args []string, stdout, stderr io.Writer) int {
 		return runModelShow(args[1:], stdout, stderr)
 	case "catalog":
 		return runModelCatalog(args[1:], stdout, stderr)
+	case "lookup":
+		return runModelLookup(args[1:], stdout, stderr)
 	case "help", "--help", "-h":
 		modelUsage(stdout)
 		return 0
@@ -75,6 +77,7 @@ Usage:
   keel model list [--json]
   keel model show <providerId>/<modelId>
   keel model catalog [<providerId>] [--refresh] [--json]
+  keel model lookup <modelId> [--provider <id>] [--kind <kind>] [--json]
   keel model provider list [--json]
   keel model provider show <id>
   keel model provider add <id> [flags]
@@ -88,6 +91,8 @@ Commands:
   show        one model by "provider/model" (a bare model id must be unique)
   catalog     one provider's resolved model catalog (or the live upstream
               catalog with --refresh, which sends one model-list request)
+  lookup      match a model id against the embedded models.csv catalog and
+              print its parameters plus a ready-to-save config
   provider list      list the configured providers (same data as providers)
   provider show      print one provider's full resolved view as JSON
   provider add       declare a provider entry in the tenant models document
@@ -351,6 +356,128 @@ type catalogRefreshBody struct {
 	Source     string   `json:"source"`
 	LatencyMS  int64    `json:"latencyMs"`
 	Models     []string `json:"models"`
+}
+
+// modelCatalogBody mirrors GET /v1/models/catalog (the fields this CLI
+// renders; --json decodes the whole object).
+type modelCatalogBody struct {
+	Query   string `json:"query"`
+	Results []struct {
+		Query       string `json:"query"`
+		ModelID     string `json:"modelId"`
+		ProviderID  string `json:"providerId,omitempty"`
+		DisplayName string `json:"displayName,omitempty"`
+		Family      string `json:"family,omitempty"`
+		Kind        string `json:"kind,omitempty"`
+		Matched     bool   `json:"matched"`
+		MatchedBy   string `json:"matchedBy,omitempty"`
+		Confidence  string `json:"confidence,omitempty"`
+		Approximate bool   `json:"approximate"`
+		KindMatched bool   `json:"kindMatched"`
+		IconName    string `json:"iconName,omitempty"`
+		Facts       *struct {
+			ContextWindow    *int                         `json:"contextWindow,omitempty"`
+			MaxOutput        *int                         `json:"maxOutput,omitempty"`
+			InputModalities  []string                     `json:"inputModalities,omitempty"`
+			OutputModalities []string                     `json:"outputModalities,omitempty"`
+			Reasoning        *bool                        `json:"reasoning,omitempty"`
+			ToolCall         *bool                        `json:"toolCall,omitempty"`
+			StructuredOutput *bool                        `json:"structuredOutput,omitempty"`
+			WebSearch        *bool                        `json:"webSearch,omitempty"`
+			ReasoningEffort  *modelcfg.CSVReasoningEffort `json:"reasoningEffort,omitempty"`
+		} `json:"facts,omitempty"`
+		Config map[string]any `json:"config,omitempty"`
+	} `json:"results"`
+}
+
+// runModelLookup implements `keel model lookup <modelId>`: one model-ID match
+// against the active models.csv catalog (GET /v1/models/catalog). Exit 0 on a
+// hit, 1 on a miss, 2 on usage errors. Approximate matches are labeled 参考值;
+// the ready-to-save providerModelRules config is the `config` field.
+func runModelLookup(args []string, stdout, stderr io.Writer) int {
+	fs := newFlagSet("keel model lookup", stderr)
+	server, asJSON := commonFlags(fs)
+	providerID := fs.String("provider", "", "restrict the candidate to this catalog provider id")
+	kind := fs.String("kind", "", "restrict the candidate to this kind (llm, image, audio, ...)")
+	positional, err := parseInterleaved(fs, args)
+	if err != nil {
+		return 2
+	}
+	if len(positional) != 1 || strings.TrimSpace(positional[0]) == "" {
+		fmt.Fprintln(stderr, "usage: keel model lookup <modelId> [--provider <id>] [--kind <kind>] [--json]")
+		return 2
+	}
+	query := url.Values{}
+	query.Set("modelId", strings.TrimSpace(positional[0]))
+	if strings.TrimSpace(*providerID) != "" {
+		query.Set("providerId", strings.TrimSpace(*providerID))
+	}
+	if strings.TrimSpace(*kind) != "" {
+		query.Set("kind", strings.TrimSpace(*kind))
+	}
+	client, err := newCLIClient(*server)
+	if err != nil {
+		return reportError(stderr, err)
+	}
+	var body modelCatalogBody
+	if err := client.do(http.MethodGet, "/v1/models/catalog?"+query.Encode(), nil, &body); err != nil {
+		return reportError(stderr, err)
+	}
+	if *asJSON {
+		if err := printJSON(stdout, body); err != nil {
+			return reportError(stderr, err)
+		}
+	}
+	if len(body.Results) == 0 || !body.Results[0].Matched {
+		if !*asJSON {
+			fmt.Fprintf(stderr, "keel model lookup: no catalog model matches %q\n", query.Get("modelId"))
+		}
+		return 1
+	}
+	if *asJSON {
+		return 0
+	}
+	result := body.Results[0]
+	confidence := result.Confidence
+	if result.Approximate {
+		confidence = confidence + " (参考值)"
+	}
+	fmt.Fprintf(stdout, "provider %s · model %s\n", result.ProviderID, result.ModelID)
+	if result.DisplayName != "" {
+		fmt.Fprintf(stdout, "displayName %s\n", result.DisplayName)
+	}
+	fmt.Fprintf(stdout, "kind %s · matchedBy %s · confidence %s", result.Kind, result.MatchedBy, confidence)
+	if result.IconName != "" {
+		fmt.Fprintf(stdout, " · icon %s", result.IconName)
+	}
+	fmt.Fprintln(stdout)
+	if result.Facts != nil {
+		if result.Facts.ContextWindow != nil || result.Facts.MaxOutput != nil {
+			fmt.Fprintf(stdout, "limits context %s · maxOutput %s\n", lookupInt(result.Facts.ContextWindow), lookupInt(result.Facts.MaxOutput))
+		}
+		if len(result.Facts.InputModalities) > 0 || len(result.Facts.OutputModalities) > 0 {
+			fmt.Fprintf(stdout, "modalities in [%s] · out [%s]\n",
+				strings.Join(result.Facts.InputModalities, ","), strings.Join(result.Facts.OutputModalities, ","))
+		}
+		if result.Facts.ReasoningEffort != nil && len(result.Facts.ReasoningEffort.Values) > 0 {
+			fmt.Fprintf(stdout, "reasoningEffort %s\n", strings.Join(result.Facts.ReasoningEffort.Values, ","))
+		}
+	}
+	if len(result.Config) > 0 {
+		encoded, err := json.Marshal(result.Config)
+		if err != nil {
+			return reportError(stderr, err)
+		}
+		fmt.Fprintf(stdout, "config %s\n", encoded)
+	}
+	return 0
+}
+
+func lookupInt(value *int) string {
+	if value == nil {
+		return "—"
+	}
+	return strconv.Itoa(*value)
 }
 
 // runModelCatalog prints one provider's model catalog. Without --refresh it

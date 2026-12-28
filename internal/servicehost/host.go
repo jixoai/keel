@@ -349,6 +349,17 @@ type Runtime struct {
 	snapshot *servicegraph.Snapshot
 	closed   bool
 
+	// reloadMu serializes the whole reassembly critical section: snapshotting
+	// tenant/options, bumping the revision and applying the new generation.
+	// Without it a background catalog refresh and a settings write could both
+	// snapshot the old document/revision and the later Reload would silently
+	// revert the earlier one or reuse its revision.
+	reloadMu sync.Mutex
+	// reloadSnapshotHook is a test seam invoked after the snapshot+revision
+	// step of ApplyModels/RefreshModelCatalog while reloadMu is held. Production
+	// leaves it nil.
+	reloadSnapshotHook func()
+
 	// publishMu guards the product layer's republish state: the MCP half (tools
 	// and prompt sections published by the MCP registry) and the plugin half
 	// (tools and prompt sections published by harnessext.Runtime) are composed on
@@ -380,6 +391,15 @@ type RejectedOverride struct {
 	Reason   string
 }
 
+// withRuntimeModelCatalog stamps the active models.csv catalog digest on the
+// loadout options. The llm service instance is frozen per generation, so the
+// version must move when the catalog changes; resolution/probe/lookup all read
+// the active catalog through modelcfg.
+func withRuntimeModelCatalog(opts loadout.Options) loadout.Options {
+	opts.ModelCatalogSHA256 = modelcfg.ActiveCSVCatalog().CSVSHA256()
+	return opts
+}
+
 // RejectedModelsOverride reports the stored override this process refused at
 // boot, if any. Zero values when what is stored is what is running.
 func (r *Runtime) RejectedModelsOverride() (RejectedOverride, bool) {
@@ -394,6 +414,7 @@ func (r *Runtime) RejectedModelsOverride() (RejectedOverride, bool) {
 // error (the runtime cannot serve); services that are optional by document
 // (MCP, compaction, telemetry) are absent by construction.
 func Boot(ctx context.Context, cfg Config) (*Runtime, error) {
+	cfg.Options = withRuntimeModelCatalog(cfg.Options)
 	if cfg.Seams.Committer == nil || cfg.Seams.Reader == nil || cfg.Seams.Leases == nil || cfg.Seams.Runs == nil {
 		return nil, fmt.Errorf("servicehost: kernel seams (committer, reader, leases, run mirror) are required")
 	}
@@ -732,6 +753,23 @@ func (m *modelsService) providerIDs() []string {
 	return ids
 }
 
+// RefreshModelCatalog reassembles the serving generation so it picks up a
+// newly installed runtime model catalog (models.csv refresh). The tenant
+// document — including any stored models override — is preserved; the loadout
+// revision advances like any other reassembly. A rejected reload leaves the
+// previous generation serving and returns the error.
+func (r *Runtime) RefreshModelCatalog(ctx context.Context) error {
+	if r == nil {
+		return fmt.Errorf("servicehost: runtime closed")
+	}
+	r.reloadMu.Lock()
+	defer r.reloadMu.Unlock()
+	tenant := r.tenantConfig()
+	opts := r.nextReloadOptions()
+	_, err := r.reloadLocked(context.WithoutCancel(ctx), tenant, opts)
+	return err
+}
+
 // ApplyModels reassembles the runtime with the tenant's models section replaced
 // by document. A nil document restores the deployment document (the state a
 // cleared override returns to). The loadout revision advances, so a run
@@ -744,28 +782,21 @@ func (r *Runtime) ApplyModels(ctx context.Context, document json.RawMessage) (*s
 	if r == nil {
 		return nil, fmt.Errorf("servicehost: runtime closed")
 	}
+	r.reloadMu.Lock()
+	defer r.reloadMu.Unlock()
 	tenant := r.tenantConfig()
 	if document == nil {
 		document = cloneModelDocument(r.cfg.Tenant.Models)
 	}
 	tenant.Models = cloneModelDocument(document)
-	r.mu.Lock()
-	opts := r.opts
-	// Advance past the revision that is serving, not merely past the boot
-	// options: the loadout may default an unset revision (0 -> 1), and a run
-	// finished afterwards must still record a distinct configuration.
-	if r.snapshot != nil && r.snapshot.Revision >= opts.Revision {
-		opts.Revision = r.snapshot.Revision
-	}
-	r.mu.Unlock()
-	opts.Revision++
+	opts := r.nextReloadOptions()
 	// The activation context must outlive the call: services register
 	// shutdown watchdogs on it (the worker stops claiming when it ends), and a
 	// settings write arrives on an HTTP request whose context ends as soon as
 	// the response is written. Tying the new generation to that context parked
 	// the worker until the next restart — the write looked successful and no
 	// run was ever claimed again.
-	return r.Reload(context.WithoutCancel(ctx), tenant, opts)
+	return r.reloadLocked(context.WithoutCancel(ctx), tenant, opts)
 }
 
 // tenantConfig snapshots the tenant document the runtime currently serves.
@@ -1099,6 +1130,35 @@ func (r *Runtime) Reload(ctx context.Context, tenant host.TenantConfig, opts loa
 	if r == nil {
 		return nil, fmt.Errorf("servicehost: runtime closed")
 	}
+	r.reloadMu.Lock()
+	defer r.reloadMu.Unlock()
+	return r.reloadLocked(ctx, tenant, opts)
+}
+
+// nextReloadOptions snapshots the runtime's serving options and advances the
+// revision past what is currently serving. It must be called with reloadMu
+// held. The hook (tests) runs after the snapshot while the lock is still held
+// so a concurrent caller cannot interleave between snapshot and apply.
+func (r *Runtime) nextReloadOptions() loadout.Options {
+	r.mu.Lock()
+	opts := r.opts
+	// Advance past the revision that is serving, not merely past the boot
+	// options: the loadout may default an unset revision (0 -> 1), and a run
+	// finished afterwards must still record a distinct configuration.
+	if r.snapshot != nil && r.snapshot.Revision >= opts.Revision {
+		opts.Revision = r.snapshot.Revision
+	}
+	r.mu.Unlock()
+	opts.Revision++
+	if r.reloadSnapshotHook != nil {
+		r.reloadSnapshotHook()
+	}
+	return opts
+}
+
+// reloadLocked is Reload without taking reloadMu; callers must hold it.
+func (r *Runtime) reloadLocked(ctx context.Context, tenant host.TenantConfig, opts loadout.Options) (*servicegraph.Snapshot, error) {
+	opts = withRuntimeModelCatalog(opts)
 	provide := newProvider(tenant, r.cfg, r.engine)
 	lo, err := loadout.FromTenantConfig(tenant, opts, provide)
 	if err != nil {
@@ -1149,6 +1209,7 @@ func (r *Runtime) restore(ctx context.Context) {
 	r.mu.Lock()
 	opts := r.opts
 	r.mu.Unlock()
+	opts = withRuntimeModelCatalog(opts)
 	provide := newProvider(tenant, r.cfg, r.engine)
 	lo, err := loadout.FromTenantConfig(tenant, opts, provide)
 	if err != nil {

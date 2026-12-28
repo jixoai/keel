@@ -105,6 +105,7 @@ func TestCapabilityPluginsDeclareTheirCLI(t *testing.T) {
 			"model provider remove",
 			"model provider test",
 			"model catalog",
+			"model lookup",
 		},
 		BotPluginID: {
 			"bot list",

@@ -59,6 +59,7 @@ import type {
   McpAppOpenLinkOutcome,
   McpAppResourceReadResult,
   McpAppToolResult,
+  ModelCatalogLookupResult,
   ModelsSettingsView,
   ModelSelection,
   ModelView,
@@ -99,6 +100,7 @@ import type { ExternalProjectionView } from "./oar-projection";
 import type { UpdateApi } from "./update";
 import { asString, instantOf, payloadOf, textOf, contentOf } from "./wire";
 import { providerCredentialSecretName } from "./model-catalog";
+import { catalogLookupKey } from "./model-catalog-lookup";
 import { capabilityIsKnown, deploymentCan, refreshDeploymentCapabilities, setDeploymentCapabilities } from "./capabilities";
 import type {
   StorageApi,
@@ -721,6 +723,84 @@ class KeelStore {
   readonly modelsError = signal<string | null>(null);
   readonly enforcement = signal<{ toolCall: boolean; media: boolean } | null>(null);
   readonly registryLoaded = signal(false);
+
+  /** The models.csv catalog lookup cache (issue #669): keyed by
+   * `catalogLookupKey(modelId, {providerId, kind})`; a matched result feeds the
+   * match card and the explicit apply-defaults actions. Pending/error records
+   * are keyed the same way so a miss or a failed read is visible per model. */
+  readonly catalogLookups = signal<Record<string, ModelCatalogLookupResult>>({});
+  readonly catalogLookupErrors = signal<Record<string, string>>({});
+  readonly catalogLookupPending = signal<Record<string, boolean>>({});
+  private catalogLookupInFlight = new Map<string, Promise<ModelCatalogLookupResult | null>>();
+
+  /** The cached lookup for a model id (undefined before it returns or on a
+   * miss — a miss is stored as matched=false). */
+  catalogLookupFor(modelId: string, options?: { providerId?: string; kind?: string }): ModelCatalogLookupResult | undefined {
+    const key = catalogLookupKey(modelId, options);
+    const lookups = this.catalogLookups();
+    return Object.hasOwn(lookups, key) ? lookups[key] : undefined;
+  }
+
+  catalogLookupErrorFor(modelId: string, options?: { providerId?: string; kind?: string }): string | undefined {
+    const key = catalogLookupKey(modelId, options);
+    const errors = this.catalogLookupErrors();
+    return Object.hasOwn(errors, key) ? errors[key] : undefined;
+  }
+
+  catalogLookupPendingFor(modelId: string, options?: { providerId?: string; kind?: string }): boolean {
+    const key = catalogLookupKey(modelId, options);
+    const pending = this.catalogLookupPending();
+    return Object.hasOwn(pending, key) && pending[key] === true;
+  }
+
+  /** `GET /v1/models/catalog` for one model id. The result is cached per
+   * (modelId, providerId, kind); concurrent callers share one request, and a
+   * failure is recorded without throwing (the card stays absent, the panel can
+   * still be edited by hand). A `force` call (the card's 查询模型目录 action)
+   * re-asks past a cached miss/error so a catalog-file change is visible. */
+  async lookupModelCatalog(
+    modelIds: readonly string[],
+    options?: { providerId?: string; kind?: string; force?: boolean },
+  ): Promise<ModelCatalogLookupResult | null> {
+    const query = (modelIds[0] ?? "").trim();
+    if (!query) return null;
+    const key = catalogLookupKey(query, options);
+    const cached = this.catalogLookupFor(query, options);
+    if (cached && options?.force !== true) return cached;
+    const inFlight = this.catalogLookupInFlight.get(key);
+    if (inFlight && options?.force !== true) return inFlight;
+    const request = (async (): Promise<ModelCatalogLookupResult | null> => {
+      this.catalogLookupPending.set({ ...this.catalogLookupPending(), [key]: true });
+      this.catalogLookupErrors.set((() => {
+        const next = { ...this.catalogLookupErrors() };
+        delete next[key];
+        return next;
+      })());
+      try {
+        const response = await this.client.lookupModelCatalog([query], options);
+        const result = response.results[0];
+        if (!result) {
+          this.catalogLookupErrors.set({ ...this.catalogLookupErrors(), [key]: "the catalog returned no result" });
+          return null;
+        }
+        this.catalogLookups.set({ ...this.catalogLookups(), [key]: result });
+        return result;
+      } catch (error) {
+        this.catalogLookupErrors.set({ ...this.catalogLookupErrors(), [key]: messageOf(error) });
+        return null;
+      } finally {
+        const pending = { ...this.catalogLookupPending() };
+        delete pending[key];
+        this.catalogLookupPending.set(pending);
+      }
+    })();
+    this.catalogLookupInFlight.set(key, request);
+    try {
+      return await request;
+    } finally {
+      this.catalogLookupInFlight.delete(key);
+    }
+  }
 
   readonly secrets = signal<SecretMeta[]>([]);
   readonly secretsAvailable = signal(true);

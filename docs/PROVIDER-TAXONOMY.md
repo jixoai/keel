@@ -180,14 +180,16 @@ Provider 条目与 model rule 的 `config` 可带可选块：
 4. **webhook 视频形态**：Owner 列表里视频有「异步任务轮询 / Webhook」，本仓只有轮询
    （openai-videos `job: async` 与 task-job）。webhook 回调是一个独立 wire，不在本 lane。
 
-## 9. models-json 快照的 kind / 二级分类映射
+## 9. models.csv 目录的 kind / 二级分类映射
 
-公开模型库 `github.com/jixoai/models-json`（v1，钉住 commit
-`738a1da72b0e2793fb9228814681eb6286908b4b`；见 `docs/MODEL-CATALOG.md` §9）直接
+公开模型库 `github.com/jixoai/models-json`（钉住 commit
+`df47dbd9e3fc16cab2e09978bb608f3fa9aac996` / release `v2026.12.27.2`；
+见 `docs/MODEL-CATALOG.md` §9）通过 `dist/models.csv`（41 列 / 700 行 / 42
+providers）直接
 使用 Keel 的七大类词表，Keel 内嵌其快照并把每个条目的声明映射进现有
 `Taxonomy`：
 
-| models-json `kind` | Keel `ProviderKind` | 快照中出现的 first-class 二级分类 |
+| models-json `kind` | Keel `ProviderKind` | CSV 目录中出现的 first-class 二级分类 |
 |---|---|---|
 | `llm` | `llm` | `chat`、`reasoning`、`vision`（`code` 不由上游派生） |
 | `realtime` | `realtime` | `voice` |
@@ -197,18 +199,19 @@ Provider 条目与 model rule 的 `config` 可带可选块：
 | `systemone` | `systemone` | `rerank`（`decision` 模型不命名二级分类） |
 | `video` | `video` | `t2v`、`i2v` |
 
-- 快照的 `taxonomy.kinds` 必须恰好是这七个 kind；每个 `subcategories[]` token
-  必须属于该 kind 且是 first-class（`DeclaredSubcategory` 校验，deferred token
-  不允许出现在快照里）。`LoadModelSnapshot` 对全部 10,381 个模型逐一校验，
-  快照内容不合法则 fail closed。
-- 解析到 `ModelView.Taxonomy` 时 `Source` 为 `declared`：快照本身就是逐模型
-  声明，而不是从 family token 猜出的 `derived`。快照模型的 `providerType` 也
+- 目录的 `kind` 必须恰好是这七个之一；每个 `subcategories[]` token 必须属于
+  该 kind 且是 first-class（`DeclaredSubcategory` 校验，deferred token 不允许
+  出现在目录行里）。`LoadCSVCatalog`（嵌入与刷新共用）对全部 700 个模型逐一
+  校验，目录内容不合法则 fail closed；`manifest.catalog.kinds` 的七类计数必须
+  与 CSV 逐行统计一致。
+- 解析到 `ModelView.Taxonomy` 时 `Source` 为 `declared`：目录行本身就是逐模型
+  声明，而不是从 family token 猜出的 `derived`。目录模型的 `providerType` 也
   由 kind 派生并保持兼容：`llm`/`realtime`/`image`/`video`/`embedding` 同名，
   `audio` 按二级分类落到 `tts`/`stt`（否则 `audio`），`systemone` 含 `rerank`
   用 `rerank`、否则用 `decision`；因此声明 kind 与 family 派生 kind 一致，不会
   产生 `taxonomy.kind` 冲突 issue。
-- 内嵌快照的七个 kind 映射与 `ProviderKind`/`Subcategory` 闭集由
-  `internal/modelcfg/snapshot_test.go: TestSnapshotTaxonomyMapsToSevenKinds`
-  钉住（含各 kind 条目计数 9856/9/174/78/79/118/67）。
-- 客户端仍从 `GET /v1/models` 的 `taxonomy` 块渲染选择器；快照映射不改变
+- 内嵌目录的七个 kind 映射与 `ProviderKind`/`Subcategory` 闭集由
+  `internal/modelcfg/csv_catalog_test.go`（`TestEmbeddedCSVTaxonomyCountsMatchKinds`
+  等，含各 kind 条目计数 429/27/71/118/6/10/39）钉住。
+- 客户端仍从 `GET /v1/models` 的 `taxonomy` 块渲染选择器；目录映射不改变
   first-class/deferred 集合或既有文档声明语法。
