@@ -15,6 +15,7 @@
 // An error in any step fails the build; GitHub Pages then keeps the previous
 // revision (the deploy job never runs).
 import { spawn } from 'node:child_process'
+import { existsSync, statSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
 import { checkParity } from './parity.mjs'
@@ -24,6 +25,23 @@ import { checkEnglishPages, checkEnglishSources } from './check-en-cjk.mjs'
 
 const siteRoot = fileURLToPath(new URL('..', import.meta.url))
 const vitepressBin = join(siteRoot, 'node_modules', 'vitepress', 'bin', 'vitepress.js')
+
+// The root-level one-line installers are public assets copied from docs/public.
+// A missing or mis-copied script would leave the documented curl/irm URLs
+// pointing at nothing, so the build fails instead of deploying.
+const ROOT_INSTALL_SCRIPTS = ['install.sh', 'install.ps1']
+function checkRootInstallScripts() {
+  const distRoot = join(siteRoot, 'dist')
+  const missing = ROOT_INSTALL_SCRIPTS.filter((name) => {
+    const file = join(distRoot, name)
+    return !existsSync(file) || !statSync(file).isFile()
+  })
+  if (missing.length) {
+    console.error(`ROOT INSTALL SCRIPTS MISSING from dist/: ${missing.join(', ')}`)
+    return false
+  }
+  return true
+}
 
 function runVitepress() {
   return new Promise((resolve) => {
@@ -94,6 +112,12 @@ const enPages = checkEnglishPages({ log: (line) => console.log(line) })
 if (!enPages.ok) {
   if (enPages.error) console.error(enPages.error)
   console.error('EN page purity failed: a Chinese character leaked into an English page')
+  process.exit(1)
+}
+
+console.log('\n== root install scripts (install.sh + install.ps1 at the output root) ==')
+if (!checkRootInstallScripts()) {
+  console.error('root install scripts failed: dist/install.sh and dist/install.ps1 must be published')
   process.exit(1)
 }
 

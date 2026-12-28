@@ -158,6 +158,11 @@ curl -fsSL "$MIRROR/keel-$VER-linux-amd64.tar.gz" -o "keel-$VER-linux-amd64.tar.
 shasum -a 256 -c sums.mirror --ignore-missing
 ```
 
+站点的一行安装脚本（`https://keel.jixoai.com/install.sh` 与 `/install.ps1`）不带版本号，
+同样遵循 `KEEL_DOWNLOAD_MIRROR` / `KEEL_GH_PROXY` 的前缀或 `{url}` 模板，并支持
+`KEEL_INSTALL_BASE`（使用 GitHub releases 布局的自建仓库基址）与
+`KEEL_INSTALL_MANIFEST`；见[下载](/zh/downloads#一行命令安装)。
+
 二进制还会读取镜像设置，用于 `keel update`。优先级从高到低：
 
 1. `keel update --mirror`

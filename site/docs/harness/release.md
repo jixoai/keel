@@ -177,6 +177,12 @@ curl -fsSL "$MIRROR/keel-$VER-linux-amd64.tar.gz" -o "keel-$VER-linux-amd64.tar.
 shasum -a 256 -c sums.mirror --ignore-missing
 ```
 
+The site's one-line installers (`https://keel.jixoai.com/install.sh` and
+`/install.ps1`) are versionless and honor the same `KEEL_DOWNLOAD_MIRROR` /
+`KEEL_GH_PROXY` prefix or `{url}` template, plus `KEEL_INSTALL_BASE` (a
+self-hosted repo base with the GitHub releases layout) and
+`KEEL_INSTALL_MANIFEST`; see [Download](/downloads#one-line-install).
+
 The binary also reads the mirror settings for `keel update`.
 Precedence, highest first:
 

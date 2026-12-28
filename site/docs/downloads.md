@@ -17,6 +17,51 @@ place; reinstall from the `keel` archive and remove the old binary.
 The current release is on [GitHub Releases](https://github.com/jixoai/keel/releases/latest)
 (pre-1.0; expect breaking changes between minor versions).
 
+## One-line install
+
+```bash
+# macOS / Linux
+curl -fsSL https://keel.jixoai.com/install.sh | sh
+
+# Windows PowerShell
+irm https://keel.jixoai.com/install.ps1 | iex
+```
+
+The scripts are **versionless** and resolve the latest GitHub release at run
+time without the GitHub API. They detect the OS and architecture, download the
+matching `keel` archive and the same release's `SHA256SUMS.txt` through the
+same optional mirror, verify the SHA-256 before extracting, check that the
+binary reports the resolved version, and only then touch the install location:
+
+| Platform | Install location | Behaviour |
+|---|---|---|
+| macOS | `~/Applications/Keel.app` + `~/.local/bin/keel` shim | runs the verified binary with `keel install --no-open --force` (ad-hoc signed, not notarized) |
+| Linux | `~/.local/bin/keel` | atomic replace; refuses to overwrite a symlink or non-regular file |
+| Windows | `%LOCALAPPDATA%\Keel\keel.exe` | runs `keel.exe install --no-open --force` for the current-user `keel` scheme and Start Menu shortcut |
+
+No `sudo`, no system directories, no interactive prompt. Re-running an
+installer is idempotent; a checksum, discovery, download, archive or version
+failure leaves an existing install untouched. `KEEL_INSTALL_DRY_RUN=1` runs
+every check and prints the planned install without modifying anything.
+
+The scripts live at the explicit root paths `/install.sh` and `/install.ps1`.
+GitHub Pages is a static host and cannot dispatch `/` or `/ps1` by
+`User-Agent` (the vite.plus pattern), so use those URLs verbatim. Windows
+`amd64` is the only published Windows asset; a Windows `arm64`/`x86` host is
+refused with a clear message.
+
+Mirrors follow the `keel update` rules: set `KEEL_DOWNLOAD_MIRROR` (alias
+`KEEL_GH_PROXY`) to a prefix or `{url}` template that rewrites GitHub hosts,
+or point `KEEL_INSTALL_BASE` at a self-hosted repository base using the
+`.../releases/latest` and `.../releases/download/<tag>/<asset>` layout.
+`KEEL_INSTALL_MANIFEST` (or `KEEL_UPDATE_MANIFEST`) selects an explicit release
+page or `latest.json` manifest. HTTPS is required except for loopback
+(`localhost`, `127.0.0.1`, `::1`).
+
+Uninstall: macOS `keel uninstall` removes the app and keeps data (`--purge`
+deletes it); Linux removes `~/.local/bin/keel` (data stays in `$KEEL_HOME`,
+default `~/.keel`); Windows `keel.exe uninstall` from `%LOCALAPPDATA%\Keel`.
+
 ## Layout
 
 | Asset | Contents | PostgreSQL |

@@ -15,6 +15,45 @@ Docker。PostgreSQL 是可选的**外部** `[[storage.mounts]] engine = "postgre
 当前版本见 [GitHub Releases](https://github.com/jixoai/keel/releases/latest)（1.0 之前；
 小版本之间可能有不兼容变更）。
 
+## 一行命令安装
+
+```bash
+# macOS / Linux
+curl -fsSL https://keel.jixoai.com/install.sh | sh
+
+# Windows PowerShell
+irm https://keel.jixoai.com/install.ps1 | iex
+```
+
+脚本**不带版本号**，运行时解析最新 GitHub Release（不走 GitHub API）。它识别
+OS 与 CPU 架构，通过与 `keel update` 相同的可选镜像下载对应 `keel` 归档与同一版本的
+`SHA256SUMS.txt`，解包前校验 SHA-256，再确认二进制报告的版本与解析到的版本一致，
+最后才改动安装位置：
+
+| 平台 | 安装位置 | 行为 |
+|---|---|---|
+| macOS | `~/Applications/Keel.app` + `~/.local/bin/keel` shim | 用校验后的二进制执行 `keel install --no-open --force`（本机 ad-hoc 签名，不公证） |
+| Linux | `~/.local/bin/keel` | 原子替换；拒绝覆盖符号链接或非普通文件 |
+| Windows | `%LOCALAPPDATA%\Keel\keel.exe` | 执行 `keel.exe install --no-open --force`，注册当前用户 `keel` scheme 与开始菜单快捷方式 |
+
+不用 `sudo`，不写系统目录，不需要交互输入。重复运行是幂等的；校验和、版本发现、下载、
+归档成员或版本检查任一步失败，旧安装都保持原样。`KEEL_INSTALL_DRY_RUN=1` 会跑完所有
+检查并打印计划安装位置，但不改任何文件。
+
+脚本位于显式根路径 `/install.sh` 与 `/install.ps1`。GitHub Pages 是静态托管，
+不能像 vite.plus 那样按 `User-Agent` 分发 `/` 或 `/ps1`，请原样使用这两个 URL。
+Windows 只发布 `amd64` 资产；Windows `arm64`/`x86` 会收到明确拒绝信息。
+
+镜像规则与 `keel update` 相同：`KEEL_DOWNLOAD_MIRROR`（别名 `KEEL_GH_PROXY`）是改写
+GitHub host 的前缀或 `{url}` 模板；`KEEL_INSTALL_BASE` 指向使用
+`.../releases/latest` 与 `.../releases/download/<tag>/<asset>` 布局的自建仓库基址；
+`KEEL_INSTALL_MANIFEST`（或 `KEEL_UPDATE_MANIFEST`）指定显式发布页或 `latest.json`
+清单。除回环地址（`localhost`、`127.0.0.1`、`::1`）外必须 HTTPS。
+
+卸载：macOS 用 `keel uninstall` 移除应用并保留数据（`--purge` 才删）；Linux 删除
+`~/.local/bin/keel`（数据留在 `$KEEL_HOME`，默认 `~/.keel`）；Windows 用
+`%LOCALAPPDATA%\Keel\keel.exe uninstall`。
+
 ## 发布形态
 
 | 产物 | 内容 | PostgreSQL |
