@@ -68,6 +68,11 @@ func openSQLite(ctx context.Context, cfg Config) (*Store, error) {
 		controlWriter: controlWriter,
 		oauthLocks:    &keyedLockSet{},
 	}
+	// A previous process killed while a cdc watch was installed left triggers
+	// and queue rows in its tenant files. This process holds no cdc watches at
+	// open time, so any watch found now (and not held by a live process's
+	// shared lock) is an orphan that would grow _liustack_queue unbounded.
+	cleanupOrphanedTenantCDCWatches(ctx, tenantDir)
 	return &Store{
 		pool:           failClosedDB{backend: BackendSQLite, caps: control.Capabilities()},
 		backend:        BackendSQLite,

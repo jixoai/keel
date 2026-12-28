@@ -21,7 +21,7 @@ hero:
 
 features:
   - title: 账本是唯一真值
-    details: 每次状态变化都是 core 存储里一行 append-only 事件——默认 SQLite，或外部 PostgreSQL mount。checkpoint 与转录都是投影；run 只是会话上的一把租约，不是内存里的对象。
+    details: 每次状态变化都是 core 存储里一行 append-only 事件——core/内核只使用 SQLite；PostgreSQL 只是 board/superagent 等非 core 命名空间的外部 mount。checkpoint 与转录都是投影；run 只是会话上的一把租约，不是内存里的对象。
     link: /zh/core/architecture
   - title: 无状态执行
     details: 任意 await 点 kill -9 都安全。新 owner 以更高的 fencing epoch 接管租约，从账本重建后继续——不丢事件，不重复最终回复。

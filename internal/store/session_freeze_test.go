@@ -46,6 +46,8 @@ func TestSessionFreezeRoundTripAndIdempotentEvents(t *testing.T) {
 	actor := uuid.New()
 	wake, cancel := st.SubscribeSessionEvents(tenant, session)
 	defer cancel()
+	waitForWatch(t, "cdc session watcher", func() bool { return sqliteBackendOf(t, st).cdcActiveWatches() == 1 })
+	drainStartupWake(t, wake)
 
 	state, changed, err := st.SetSessionFrozen(ctx, tenant, session, freezeOpts(actor, "all", "handoff"))
 	if err != nil || !changed {
@@ -53,8 +55,8 @@ func TestSessionFreezeRoundTripAndIdempotentEvents(t *testing.T) {
 	}
 	select {
 	case <-wake:
-	default:
-		t.Fatal("freeze did not publish a session event wakeup")
+	case <-time.After(3 * time.Second):
+		t.Fatal("freeze did not wake the session-event cdc subscriber")
 	}
 	if !state.Frozen() || state.FrozenByAccountID == nil || *state.FrozenByAccountID != actor ||
 		state.FrozenByScope != "all" || state.FreezeReason != "handoff" {
@@ -106,8 +108,8 @@ func TestSessionFreezeRoundTripAndIdempotentEvents(t *testing.T) {
 	}
 	select {
 	case <-wake:
-	default:
-		t.Fatal("unfreeze did not publish a session event wakeup")
+	case <-time.After(3 * time.Second):
+		t.Fatal("unfreeze did not wake the session-event cdc subscriber")
 	}
 	// Repeated unfreeze is also a no-op.
 	unfreeze.AuthorizeUnfreeze = func(string) error {

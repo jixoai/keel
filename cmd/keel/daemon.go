@@ -2,8 +2,6 @@ package main
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"flag"
 	"fmt"
@@ -20,7 +18,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/jixoai/keel/internal/assembly"
 	"github.com/jixoai/keel/internal/configfile"
@@ -296,17 +293,8 @@ func projectStorageIdentity(project *deploymentconfig.Project) string {
 	if err != nil {
 		return ""
 	}
-	switch core.Backend {
-	case store.BackendSQLite:
+	if core.Backend == store.BackendSQLite {
 		return "sqlite:" + core.Layout.Core()
-	case store.BackendPostgres:
-		if core.DSN != "" {
-			sum := sha256.Sum256([]byte(core.DSN))
-			return "postgres:" + hex.EncodeToString(sum[:8])
-		}
-		if core.Mount.Postgres != nil && strings.TrimSpace(core.Mount.Postgres.DSNEnv) != "" {
-			return "postgres-env:" + core.Mount.Postgres.DSNEnv
-		}
 	}
 	return ""
 }
@@ -389,11 +377,14 @@ func preflightProjectOptions(opts serveOptions) error {
 			return fmt.Errorf("%w: models document: %v", errDeterministicProject, err)
 		}
 	}
-	// Never echo the DSN (it may carry a password).
-	if opts.Backend != store.BackendSQLite {
-		if _, err := pgxpool.ParseConfig(opts.DSN); err != nil {
-			return fmt.Errorf("%w: storage.dsn_env is not a valid PostgreSQL DSN", errDeterministicProject)
-		}
+	// The kernel binds only SQLite: a PostgreSQL core is rejected as a
+	// deterministic storage error (the loader already refuses core_mount=postgres;
+	// this covers a programmatically built opts). No DSN value is echoed.
+	if opts.Backend != "" && opts.Backend != store.BackendSQLite {
+		return fmt.Errorf("%w: storage backend %q is not supported; the kernel binds only sqlite", errDeterministicProject, opts.Backend)
+	}
+	if lower := strings.ToLower(strings.TrimSpace(opts.DSN)); strings.HasPrefix(lower, "postgres://") || strings.HasPrefix(lower, "postgresql://") {
+		return fmt.Errorf("%w: postgres cannot be the core mount; the kernel binds only sqlite", errDeterministicProject)
 	}
 	return nil
 }

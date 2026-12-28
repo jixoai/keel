@@ -9,6 +9,7 @@ package main
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -326,7 +327,7 @@ core_mount = "local"
 [[storage.mounts]]
 name = "local"
 engine = "sqlite"
-path = "` + corePath + `"
+path = ` + tomlPath(corePath) + `
 
 [[storage.mounts]]
 name = "team-pg"
@@ -534,7 +535,7 @@ core_mount = "local"
 [[storage.mounts]]
 name = "local"
 engine = "sqlite"
-path = "` + corePath + `"
+path = ` + tomlPath(corePath) + `
 
 [[storage.mounts]]
 name = "archive"
@@ -577,28 +578,12 @@ enabled = false
 	}
 }
 
-// TestCrossEnginePostgresCoreSQLiteBoard is the inverse deployment: core runs
-// on a PostgreSQL schema that Open must create and migrate, while the board
-// lives in a SQLite file. The board file, its binding and its rows survive a
-// restart, and nothing board-shaped leaks into the PostgreSQL schema.
-func TestCrossEnginePostgresCoreSQLiteBoard(t *testing.T) {
-	dsn := crossEngineDSN(t)
-	ctx := context.Background()
-	unique := crossEngineUniqueName()
-	coreSchema := "keel_it_core_" + unique
-	derivedBoard := coreSchema + "_board"
-	t.Cleanup(func() { dropCrossEngineSchemas(t, dsn, coreSchema, derivedBoard) })
-	if present := crossEngineSchemaExists(t, dsn, coreSchema, derivedBoard); len(present) > 0 {
-		t.Fatalf("scratch schemas already exist: %v", present)
-	}
-
+// TestCrossEnginePostgresCoreIsRejected pins the kernel SQLite-only invariant
+// at the cross-engine fixture level: a project declaring a PostgreSQL core
+// mount fails config load with the typed ErrPostgresCoreMount and the
+// storage.core_mount key, before any schema or connection is touched.
+func TestCrossEnginePostgresCoreIsRejected(t *testing.T) {
 	dir := t.TempDir()
-	boardDir := filepath.Join(dir, "board-local")
-	if err := os.MkdirAll(boardDir, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	boardPath := filepath.Join(boardDir, "board.db")
-	boardFile := filepath.Join(boardDir, "board.board.db")
 	document := `version = 1
 
 [server]
@@ -612,174 +597,30 @@ core_mount = "pg-core"
 name = "pg-core"
 engine = "postgres"
 dsn_env = "KEEL_TEST_DSN"
-schema = "` + coreSchema + `"
-disable_rls = true
+schema = "keel_it_core_rejected"
 
 [[storage.mounts]]
 name = "board-local"
 engine = "sqlite"
-path = "` + boardPath + `"
+path = ` + tomlPath(filepath.Join(dir, "board.db")) + `
 
 [modules.board]
 enabled = true
 `
-	project, opts := crossEngineProject(t, dir, document)
-	if got, ok := project.Secrets.DSNFor("pg-core"); !ok || got != dsn {
-		t.Fatalf("project secrets did not resolve pg-core's DSN (ok=%t)", ok)
+	if err := os.WriteFile(filepath.Join(dir, "keel.toml"), []byte(document), 0o644); err != nil {
+		t.Fatal(err)
 	}
-
-	manager := openCrossEngineManager(t, opts)
-	opts.StorageManager = manager
-	if backend := manager.Core().Backend(); backend != store.BackendPostgres {
-		t.Fatalf("core backend = %q, want postgres", backend)
+	_, err := deploymentconfig.LoadProject(dir,
+		deploymentconfig.WithGlobalPath(filepath.Join(dir, "no-global.toml")))
+	if err == nil {
+		t.Fatal("project with a PostgreSQL core mount loaded, want rejection")
 	}
-	// Open created the core schema (hardening) and migrated the core tables.
-	coreTables := crossEnginePGTables(t, dsn, coreSchema)
-	for _, want := range []string{"storage_meta", "storage_bindings", "tenants"} {
-		if !coreTables[want] {
-			t.Fatalf("core schema %q lacks table %q; has %v", coreSchema, want, coreTables)
-		}
+	if !errors.Is(err, storageengine.ErrPostgresCoreMount) {
+		t.Fatalf("LoadProject = %v, want ErrPostgresCoreMount", err)
 	}
-	// The identity anchor was written for the mount.
-	anchorPath := opts.Storage.IdentityFile
-	if anchorPath == "" {
-		t.Fatal("the project resolved no identity anchor path")
-	}
-	if _, err := os.Stat(anchorPath); err != nil {
-		t.Fatalf("storage identity anchor %q: %v", anchorPath, err)
-	}
-	anchorData, err := os.ReadFile(anchorPath)
-	if err != nil {
-		t.Fatalf("read anchor: %v", err)
-	}
-	for _, want := range []string{`"deployment_id"`, `"core_mount": "pg-core"`, `"core_identity"`} {
-		if !strings.Contains(string(anchorData), want) {
-			t.Fatalf("anchor %s lacks %s", anchorPath, want)
-		}
-	}
-
-	bindCrossEngineBoard(t, manager, "board-local")
-	if err := manager.RequireEnabledBindings(storagemount.EnabledBindingsScopes(true, false)); err != nil {
-		t.Fatalf("enabled board binding does not resolve: %v", err)
-	}
-	binding := boardBindingFor(opts, storageregistry.ScopeBoard)
-	if binding.Err != nil {
-		t.Fatalf("boardBindingFor: %v", binding.Err)
-	}
-	if binding.Mount.Name != "board-local" || binding.Mount.Engine != storageengine.KindSQLite {
-		t.Fatalf("board binding = %q/%q, want board-local/sqlite", binding.Mount.Name, binding.Mount.Engine)
-	}
-	if got := binding.Layout.Board(); got != boardFile {
-		t.Fatalf("board file = %q, want the mount's derived %q", got, boardFile)
-	}
-	if binding.DSN != "" {
-		t.Fatalf("SQLite board carried a DSN")
-	}
-	cfg, err := boardConfigFromBinding(opts.Modules.Board, binding)
-	if err != nil {
-		t.Fatalf("board config: %v", err)
-	}
-	if cfg.Options.Backend != boardintegration.BackendSQLite ||
-		cfg.Options.SQLitePath != boardFile || cfg.Options.DSN != "" || cfg.Options.Schema != "" {
-		t.Fatalf("board options = backend %q path %q dsn-set %t schema %q, want sqlite/%q/none/none",
-			cfg.Options.Backend, cfg.Options.SQLitePath, cfg.Options.DSN != "", cfg.Options.Schema, boardFile)
-	}
-	// The PostgreSQL core schema must not host board tables, and the board
-	// mount's derived schema must not exist at all.
-	for _, leaked := range []string{"board_heads", "board_events", "board_requests"} {
-		if coreTables[leaked] {
-			t.Fatalf("core schema %q contains the board table %q", coreSchema, leaked)
-		}
-	}
-	if present := crossEngineSchemaExists(t, dsn, derivedBoard); len(present) > 0 {
-		t.Fatalf("the board's derived PostgreSQL schema %q was created", derivedBoard)
-	}
-
-	core, ok := manager.Core().(*store.Store)
-	if !ok {
-		t.Fatal("manager core is not a *store.Store")
-	}
-	tenant := uuid.New()
-	if err := core.CreateTenant(ctx, tenant, "cross-engine"); err != nil {
-		t.Fatalf("create tenant: %v", err)
-	}
-	bridge, err := accesswire.NewBridge(core, slogDiscard())
-	if err != nil {
-		t.Fatalf("access bridge: %v", err)
-	}
-	surface, err := openBoardProjectModule(ctx, cfg, boardModuleDeps{
-		Access: bridge, Store: core, TenantID: tenant, Logger: slogDiscard(), BlobDir: dir,
-	})
-	if err != nil {
-		t.Fatalf("open board module: %v", err)
-	}
-	if surface == nil || surface.Board() == nil {
-		t.Fatal("enabled board returned no surface")
-	}
-	if surface.Backend() != boardintegration.BackendSQLite {
-		t.Fatalf("board surface backend = %q, want sqlite", surface.Backend())
-	}
-	if _, err := os.Stat(boardFile); err != nil {
-		t.Fatalf("board SQLite file %q: %v", boardFile, err)
-	}
-	// Only the derived board file exists on the mount; its control file is
-	// never opened because that mount is not core.
-	if _, err := os.Stat(boardPath); err == nil {
-		t.Fatalf("the board mount's control file was created: %s", boardPath)
-	}
-	boardTables := crossEngineSQLiteTables(t, boardFile)
-	for _, want := range []string{"board_heads", "board_events", "board_requests"} {
-		if !boardTables[want] {
-			t.Fatalf("board SQLite file lacks table %q; has %v", want, boardTables)
-		}
-	}
-	appendCrossEngineBoardRow(t, surface, tenant, "cross-engine")
-	surface.Close()
-	manager.Close()
-
-	// Restart: the binding and the file survive; the row is readable through
-	// the reopened adapter.
-	restarted := openCrossEngineManager(t, opts)
-	opts.StorageManager = restarted
-	binding = boardBindingFor(opts, storageregistry.ScopeBoard)
-	if binding.Err != nil {
-		t.Fatalf("boardBindingFor after restart: %v", binding.Err)
-	}
-	if got := binding.Layout.Board(); got != boardFile {
-		t.Fatalf("board file after restart = %q, want %q", got, boardFile)
-	}
-	cfg, err = boardConfigFromBinding(opts.Modules.Board, binding)
-	if err != nil {
-		t.Fatalf("board config after restart: %v", err)
-	}
-	// Same as the PostgreSQL case: the board module binds the reopened
-	// manager's core handle and a fresh access bridge.
-	core, ok = restarted.Core().(*store.Store)
-	if !ok {
-		t.Fatal("restarted manager core is not a *store.Store")
-	}
-	bridge, err = accesswire.NewBridge(core, slogDiscard())
-	if err != nil {
-		t.Fatalf("access bridge after restart: %v", err)
-	}
-	surface, err = openBoardProjectModule(ctx, cfg, boardModuleDeps{
-		Access: bridge, Store: core, TenantID: tenant, Logger: slogDiscard(), BlobDir: dir,
-	})
-	if err != nil {
-		t.Fatalf("reopen board module: %v", err)
-	}
-	defer surface.Close()
-	if head := boardHeadAfterRestart(t, surface, tenant); head < 1 {
-		t.Fatalf("board head after restart = %d, want at least 1", head)
-	}
-	if count := crossEngineSQLiteCount(t, boardFile,
-		`SELECT count(*) FROM board_events WHERE tenant_id = ?`, tenant.String()); count < 1 {
-		t.Fatalf("board_events rows after restart = %d, want at least 1", count)
-	}
-	// The PostgreSQL core schema still holds no board table.
-	coreTables = crossEnginePGTables(t, dsn, coreSchema)
-	if coreTables["board_heads"] || coreTables["board_events"] {
-		t.Fatalf("the restart put board tables into the core schema: %v", coreTables)
+	var cfgErr *deploymentconfig.Error
+	if !errors.As(err, &cfgErr) || cfgErr.Key != "storage.core_mount" {
+		t.Fatalf("config error = %v, want key storage.core_mount", err)
 	}
 }
 

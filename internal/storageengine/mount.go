@@ -119,6 +119,11 @@ var (
 	ErrMountsInvalid = errors.New("storageengine: invalid mount set")
 	// ErrUnknownCoreMount reports a core_mount that names no declared mount.
 	ErrUnknownCoreMount = errors.New("storageengine: unknown core mount")
+	// ErrPostgresCoreMount reports a core_mount that names a postgres mount.
+	// The contract kernel binds only github.com/liustack/sqlite; PostgreSQL is
+	// allowed solely as an external mount provider for non-core namespaces
+	// (board/superagent/plugins), never as the core engine.
+	ErrPostgresCoreMount = errors.New("storageengine: postgres cannot be the core mount")
 )
 
 // mountNamePattern is the mount-name grammar from D1. Lowercase only: the
@@ -147,15 +152,20 @@ func ValidateMounts(registry *Registry, coreMount string, mounts []MountSpec) er
 		return fmt.Errorf("%w: storage.core_mount is required", ErrMountsInvalid)
 	}
 	seen := make(map[string]int, len(mounts))
+	coreEngine := Kind("")
+	coreName := ""
 	for index, mount := range mounts {
 		if previous, ok := seen[mount.Name]; ok {
 			return fmt.Errorf("%w: mount %q is declared twice (entries %d and %d)", ErrMountsInvalid, mount.Name, previous, index)
 		}
 		seen[mount.Name] = index
 	}
-	if _, ok := seen[core]; !ok {
+	coreIndex, ok := seen[core]
+	if !ok {
 		return fmt.Errorf("%w: core_mount %q is not a declared mount", ErrUnknownCoreMount, core)
 	}
+	coreEngine = mounts[coreIndex].Engine
+	coreName = mounts[coreIndex].Name
 	for index, mount := range mounts {
 		engine, ok := registry.Lookup(mount.Engine)
 		if !ok {
@@ -165,6 +175,10 @@ func ValidateMounts(registry *Registry, coreMount string, mounts []MountSpec) er
 		if err := engine.Validate(mount); err != nil {
 			return fmt.Errorf("mount entry %d: %w", index, err)
 		}
+	}
+	if coreEngine == KindPostgres {
+		return fmt.Errorf("%w: core_mount %q selects engine %q; the kernel binds only %q (postgres mounts may serve board/superagent/plugins namespaces only)",
+			ErrPostgresCoreMount, coreName, KindPostgres, KindSQLite)
 	}
 	return nil
 }

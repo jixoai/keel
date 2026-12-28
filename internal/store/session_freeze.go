@@ -290,7 +290,6 @@ func (s *Store) setSessionFrozenPG(ctx context.Context, tenantID, sessionID uuid
 		return SessionFreezeState{}, false, fmt.Errorf("store: freeze commit: %w", err)
 	}
 	s.notifyEvent(kind)
-	s.PublishSessionEvent(tenantID, sessionID, nextSeq)
 	return state, true, nil
 }
 
@@ -391,7 +390,6 @@ func (s *Store) setSessionFrozenSQLite(ctx context.Context, tenantID, sessionID 
 		return SessionFreezeState{}, false, fmt.Errorf("store: freeze commit: %w", err)
 	}
 	s.notifyEvent(kind)
-	s.PublishSessionEvent(tenantID, sessionID, nextSeq)
 	return state, true, nil
 }
 

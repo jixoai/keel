@@ -2,14 +2,14 @@
 
 Keel 的存储不再是“全局选一个后端”，而是 **引擎（Engine）→ 挂载（Mount）→ 绑定（Binding）**：
 
-- **Engine**：编译期内置的存储实现。v1 只有 `sqlite`（内嵌默认）和 `postgres`（外部 DSN）。
+- **Engine**：编译期内置的存储实现。v1 有 `sqlite`（内核/core 唯一引擎，内嵌）和 `postgres`（外部 DSN，仅供非 core 命名空间）。
 - **Mount**：某个引擎的一个命名实例。名字唯一，持有位置（SQLite 控制库路径 / PostgreSQL
-  DSN + schema），可提供 `core`、`board`、`superagent` 三个命名空间。
-- **Binding**：把数据域映射到 mount。`core` 固定为 `storage.core_mount`；`board`、
-  `superagent` 默认跟随 core，可改绑其他 mount，重启后生效。
+  DSN + schema），可提供 `board`、`superagent` 命名空间；`core` 只能由 SQLite mount 提供。
+- **Binding**：把数据域映射到 mount。`core` 固定为 `storage.core_mount`（必须为 SQLite）；`board`、
+  `superagent` 默认跟随 core，可改绑其他 mount（含外部 `postgres`），重启后生效。
 
-一个部署只有一个 core mount，租户目录/租户文件只属于它。其它 mount 只承载被绑定的模块
-命名空间；本轮不做租户跨 mount 分片，也不存在跨 mount 事务。
+一个部署只有一个 core mount（SQLite），租户目录/租户文件只属于它。其它 mount 只承载被绑定的模块
+命名空间（权限上仅 `board`/`superagent`/plugins）；本轮不做租户跨 mount 分片，也不存在跨 mount 事务。
 
 ## 配置
 
@@ -36,7 +36,7 @@ synchronous = "NORMAL"
 [[storage.mounts]]
 name = "team-pg"
 engine = "postgres"
-dsn_env = "KEEL_TEAM_DSN"            # 只写环境变量名，不写值
+dsn_env = "KEEL_TEAM_DSN"            # 只写环境变量名，不写值；仅非 core 命名空间
 schema = "keel"
 profile = "cluster"                  # single|cluster
 max_conns = 16
@@ -56,6 +56,9 @@ superagent = "keel_superagent"
   mount 会替换掉低层的全部 mount。`core_mount` 指向被替换掉的 mount 时启动失败。
 - 两个 mount 不能解析到同一个 `(engine, location, schema)`；同一 mount 内 board/superagent
   不能指向同一文件/schema。
+- `storage.core_mount` 必须指向 `engine = "sqlite"` 的 mount；指向 `postgres` 会在配置加载阶段以
+  `storage.core_mount: storageengine: postgres cannot be the core mount` 拒绝（typed
+  `storageengine.ErrPostgresCoreMount`），不打开任何连接或文件。
 - 旧 `[storage] backend/dsn_env/sqlite_control/...` 与 `[modules.board] backend/...` 是破坏性
   删除，不翻译；启动会给出新格式示例。
 
@@ -70,11 +73,11 @@ SQLite mount（`path=/data/keel.db`）：
 | board | `/data/keel.board.db` |
 | superagent | `/data/keel.superagent.db` |
 
-PostgreSQL mount（`schema=keel`）：
+PostgreSQL mount（`schema=keel`，仅非 core 命名空间）：
 
 | 命名空间 | schema |
 |---|---|
-| core | `keel` |
+| core | —（core 只支持 SQLite mount，指向 postgres 会被配置校验拒绝） |
 | board | `keel_board` |
 | superagent | `keel_superagent` |
 
@@ -99,7 +102,10 @@ path = "/Users/you/.keel/data/keel.db"   # keel start 写入绝对路径，不�
 ```
 
 它不下载、不启动 PostgreSQL，也不需要 `KEEL_DSN`。需要 PostgreSQL 时，显式配置一个
-`postgres` mount 并把 `core_mount` 指向它（或只把 board/superagent 绑过去）。
+`postgres` mount，并且**只能把它绑给 board/superagent/plugins 等非 core 命名空间**
+（`keel storage bind board team-pg`）；`storage.core_mount` 不能指向 `postgres` mount
+（配置加载即报 `storage.core_mount: storageengine: postgres cannot be the core mount`，
+内核只绑定 `github.com/liustack/sqlite`）。
 
 ## 绑定
 
@@ -146,7 +152,7 @@ anchor 只是按库内身份补写，不是另一套身份。
 `VACUUM INTO` 做一致快照（备份阶段对运行中的进程也安全）；快照失败即中止，绝不复制 live
 WAL；不是 SQLite 库的文件按原样复制。默认备份到
 `<project>/.keel/storage-backups/<timestamp>/`（或 `$KEEL_HOME/storage-backups/`），
-`manifest.json` 记录每个文件的备份方式。必须 `--yes`。**PostgreSQL core 直接拒绝**（退出码
+`manifest.json` 记录每个文件的备份方式。必须 `--yes`。**PostgreSQL core 在配置加载阶段即拒绝**（退出码
 4）：Keel 不对文件备份外部数据库，运维先用外部 `pg_dump`，再把新 DSN 指向一个全新部署。
 core 库不存在时拒绝（不会新建空库）。写入新身份时应先停掉 serve（成功后会提示
 restart_required），否则运行中的进程仍持旧身份。
@@ -231,5 +237,8 @@ restore。旧 board/superagent 路径不会被自动搬迁：要让新进程打�
 - 不做 UI 内创建/删除 mount；mount 是配置文件。
 - 不做跨引擎数据迁移。
 - CAS/blob 字节不在 mount 内；mount 只管数据库命名空间。
-- `cmd/runtime`/Docker 仍是 PostgreSQL-only 容器运行时，不使用 `[[storage.mounts]]`。
+- `postgres` 只作为外部 mount provider 服务 board/superagent/plugins 命名空间，不能作为
+  core/内核后端；内核迁移、租约、SSE 唤醒和 placement 全部走 liustack/sqlite。
+- `cmd/runtime`/Docker 已改为 SQLite 运行时（`KEEL_DSN=sqlite:/data/runtime.db`，`/data`
+  卷），不再使用 PostgreSQL 服务；它仍不使用 `[[storage.mounts]]` 模型。
 - 动态/插件式引擎不在 v1；引擎接口为后续扩展保留。

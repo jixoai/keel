@@ -71,7 +71,7 @@ func TestCollabSessionIndexReadsDurableDepth(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	klog, err := kernel.NewPG(ctx, st.ControlDB())
+	klog, err := kernel.NewPGTestOnly(ctx, st.ControlDB())
 	if err != nil {
 		t.Fatal(err)
 	}

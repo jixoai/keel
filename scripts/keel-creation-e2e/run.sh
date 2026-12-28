@@ -10,8 +10,8 @@
 #
 # What this starts (nothing is shared with a developer deployment and no Docker
 # is used):
-#   * a throwaway PostgreSQL cluster under the run directory, created and
-#     stopped with the system's PostgreSQL 18 tools (scripts/lib/temp-pg.sh);
+#   * a dedicated SQLite control file under the run directory (core mount; the
+#     kernel binds only github.com/liustack/sqlite), removed on exit;
 #   * one fresh tenant UUID, one `keel serve` (auth=required in the generated
 #     project config) on a free port in 13600-13799, and the production web
 #     build from `scripts/package-web.sh`;
@@ -28,15 +28,12 @@
 #   scripts/keel-creation-e2e/run.sh
 #   KEEL_E2E_SKIP_BUILD=1 KEEL_E2E_BIN=/tmp/keel KEEL_E2E_WEB_DIR=/tmp/web/Keel \
 #     scripts/keel-creation-e2e/run.sh
-#   KEEL_E2E_KEEP_STACK=1 ...        # keep the server/PG/secret dir for debug
+#   KEEL_E2E_KEEP_STACK=1 ...        # keep the server/secret dir for debug
 #
-# Requirements: go, node, python3, nsh (unless the build is supplied), the
-# PostgreSQL 18 server tools (initdb/pg_ctl/createdb), Google Chrome, playwright-core.
+# Requirements: go, node, python3, nsh (unless the build is supplied), Google Chrome, playwright-core.
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-# shellcheck source=lib/temp-pg.sh
-source "$ROOT/scripts/lib/temp-pg.sh"
 MAIN="$(cd "$ROOT/.." && pwd)"
 STAMP="$(date +%F)"
 RUN_DIR="${KEEL_E2E_RUN_DIR:-$MAIN/.agents/reports/keel/creation-e2e-$STAMP}"
@@ -46,7 +43,6 @@ KEEP_STACK="${KEEL_E2E_KEEP_STACK:-0}"
 SKIP_BUILD="${KEEL_E2E_SKIP_BUILD:-0}"
 SERVER_PID=""
 MODEL_PID=""
-PG_STARTED=0
 DB_NAME="keel_creation_e2e_$(date +%s)"
 TENANT="$(python3 -c 'import uuid; print(uuid.uuid4())')"
 STARTED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
@@ -77,9 +73,10 @@ cleanup() {
   if command -v lsof >/dev/null 2>&1 && [[ -n "${PORT:-}" ]]; then
     if lsof -nP -iTCP:"$PORT" -sTCP:LISTEN >/dev/null 2>&1; then port_free="no"; else port_free="yes"; fi
   fi
-  if [[ "$PG_STARTED" == "1" ]]; then
-    temp_pg_stop "$RUN_DIR/pg"
-    if [[ -f "$RUN_DIR/pg/postmaster.pid" ]] && kill -0 "$(head -1 "$RUN_DIR/pg/postmaster.pid" 2>/dev/null)" 2>/dev/null; then
+  if [[ -n "${DB_PATH:-}" ]]; then
+    rm -f "$DB_PATH" "$DB_PATH-wal" "$DB_PATH-shm" 2>/dev/null || true
+    rm -rf "$DB_PATH.tenants" 2>/dev/null || true
+    if [[ -e "$DB_PATH" || -e "$DB_PATH.tenants" ]]; then
       pg_stopped="no"
     else
       pg_stopped="yes"
@@ -148,13 +145,6 @@ if [[ -z "$MODEL_PORT" ]]; then
   done
 fi
 [[ -n "$MODEL_PORT" ]] || fail "no free scripted-model port"
-PG_PORT=""
-for candidate in $(seq 13741 13789); do
-  if [[ "$candidate" != "$PORT" && "$candidate" != "$MODEL_PORT" ]] && ! lsof -nP -iTCP:"$candidate" -sTCP:LISTEN >/dev/null 2>&1; then
-    PG_PORT="$candidate"; break
-  fi
-done
-[[ -n "$PG_PORT" ]] || fail "no free PostgreSQL port"
 
 # ---- 2. build artifacts ---------------------------------------------------
 BIN="${KEEL_E2E_BIN:-$RUN_DIR/keel}"
@@ -226,10 +216,14 @@ with open(out, "w", encoding="utf-8") as fh:
     fh.write("\n")
 PY
 
-# ---- 4. disposable PostgreSQL --------------------------------------------
-say "starting a throwaway PostgreSQL cluster on 127.0.0.1:$PG_PORT"
-DSN="$(temp_pg_start "$RUN_DIR/pg" "$PG_PORT" "$DB_NAME")" || { cat "$RUN_DIR/pg/initdb.log" >&2 2>/dev/null || true; fail "initdb/pg_ctl failed"; }
-PG_STARTED=1
+# ---- 4. dedicated SQLite core file ----------------------------------------
+# The core mount is SQLite (the kernel binds only github.com/liustack/sqlite; a
+# postgres core is refused at config load). The lane owns one control file
+# named after its database label (contains e2e) and removes it on exit.
+DB_PATH="$RUN_DIR/$DB_NAME.db"
+rm -f "$DB_PATH" "$DB_PATH-wal" "$DB_PATH-shm"
+rm -rf "$DB_PATH.tenants"
+DSN="sqlite:$DB_PATH"
 printf '%s\n' "$DSN" > "$RUN_DIR/dsn"
 chmod 600 "$RUN_DIR/dsn"
 
@@ -250,16 +244,15 @@ curl -fsS --max-time 1 "http://127.0.0.1:$MODEL_PORT/health" >/dev/null 2>&1 || 
 
 # ---- 6. serve -------------------------------------------------------------
 # Layered config: listener/auth/tenant/storage live in the generated project
-# layer; the DSN stays in the environment (the postgres mount's dsn_env = "KEEL_DSN").
+# layer; the core mount is the dedicated SQLite file.
 PROJECT="$RUN_DIR/serve-project"
 # shellcheck source=../lib/keel-project-config.sh
 source "$ROOT/scripts/lib/keel-project-config.sh"
 keel_write_serve_project "$PROJECT" \
-  --addr "127.0.0.1:$PORT" --auth required --tenant "$TENANT" --dsn-env KEEL_DSN >/dev/null \
+  --addr "127.0.0.1:$PORT" --auth required --tenant "$TENANT" --sqlite-path "$DB_PATH" >/dev/null \
   || fail "could not write $PROJECT/keel.toml"
 say "starting keel serve on 127.0.0.1:$PORT (evidence $RUN_DIR)"
 KEEL_HOME="$RUN_DIR/home" \
-KEEL_DSN="$DSN" \
 KEEL_BOOTSTRAP_TOKEN="$(cat "$SECRETS/bootstrap.token")" \
 KEEL_SECRET_KEY="$(cat "$SECRETS/secret.key")" \
 KEEL_MODELS_CONFIG="$MODELS_CONFIG" \
@@ -290,6 +283,7 @@ rm -f "$SECRETS/admin.initial" "$SECRETS/auth.json"
 export E2E_BASE="http://127.0.0.1:$PORT"
 export E2E_EVIDENCE="$RUN_DIR"
 export E2E_WORKTREE="$ROOT"
+export E2E_REPO_ROOT="$ROOT"
 export E2E_HEAD_COMMIT="$(cd "$ROOT" && git rev-parse HEAD)"
 export E2E_ADMIN_USERNAME="e2e-admin"
 export E2E_ADMIN_PASSWORD_FILE="$SECRETS/admin.password"
@@ -297,7 +291,6 @@ export E2E_VIEWER_PASSWORD_FILE="$SECRETS/viewer.password"
 export E2E_TENANT="$TENANT"
 export E2E_DSN_FILE="$RUN_DIR/dsn"
 export E2E_DB="$DB_NAME"
-export E2E_PG_PORT="$PG_PORT"
 export E2E_PLUGIN_ID="e2e.panel"
 export E2E_PLUGINS_ROOT="$RUN_DIR/plugins"
 export E2E_CHROME="${E2E_CHROME:-/Applications/Google Chrome.app/Contents/MacOS/Google Chrome}"

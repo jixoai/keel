@@ -154,7 +154,7 @@ case "$auth" in
   *) echo "keel-serve-compat: --auth must be required|local-only|off (got $auth)" >&2; exit 2 ;;
 esac
 if [[ -z "$dsn" ]]; then
-  echo "keel-serve-compat: no PostgreSQL DSN; pass --dsn or set KEEL_DSN (the wrapper writes a postgres mount's dsn_env, so the value still comes from the environment)" >&2
+  echo "keel-serve-compat: no DSN; pass --dsn or set KEEL_DSN (the wrapper writes a SQLite core mount; a postgres:// DSN is only a non-core external mount)" >&2
   exit 2
 fi
 insecure=0
@@ -203,8 +203,31 @@ trap 'exit 143' INT TERM HUP
 project="$tmp/project"
 mkdir -p "$project"
 
-# The DSN is never written into the document: the postgres mount's dsn_env
-# names the variable, and the process environment carries the value.
+# The core mount is ALWAYS SQLite (the kernel binds only
+# github.com/liustack/sqlite; a postgres core is refused at config load).
+# A legacy postgres:// DSN passed to the wrapper becomes a NON-CORE external
+# mount (board/superagent) whose dsn_env names the variable the environment
+# carries; a sqlite:<path> DSN is the SQLite core itself.
+core_path=""
+pg_mount=0
+case "$dsn" in
+  sqlite:*)
+    core_path="${dsn#sqlite:}"
+    case "$core_path" in
+      ///*) core_path="${core_path:2}" ;;
+      //*) core_path="${core_path#//}" ;;
+    esac
+    ;;
+  postgres://*|postgresql://*)
+    core_path="$project/runtime.db"
+    pg_mount=1
+    ;;
+  *)
+    echo "keel-serve-compat: --dsn/KEEL_DSN must be a sqlite:<path> DSN or a postgres:// external-mount DSN (got a non-sqlite/non-postgres value)" >&2
+    exit 2
+    ;;
+esac
+reject_unsafe core "$core_path"
 dsn_env="KEEL_SERVE_COMPAT_DSN"
 export "$dsn_env=$dsn"
 
@@ -221,10 +244,16 @@ export "$dsn_env=$dsn"
   printf 'core_mount = "local"\n'
   printf '\n[[storage.mounts]]\n'
   printf 'name = "local"\n'
-  printf 'engine = "postgres"\n'
-  printf 'dsn_env = "%s"\n' "$dsn_env"
-  if [[ "$disable_rls" == "1" ]]; then
-    printf 'disable_rls = true\n'
+  printf 'engine = "sqlite"\n'
+  printf 'path = "%s"\n' "$core_path"
+  if [[ "$pg_mount" == "1" ]]; then
+    printf '\n[[storage.mounts]]\n'
+    printf 'name = "external-pg"\n'
+    printf 'engine = "postgres"\n'
+    printf 'dsn_env = "%s"\n' "$dsn_env"
+    if [[ "$disable_rls" == "1" ]]; then
+      printf 'disable_rls = true\n'
+    fi
   fi
   if [[ -n "$config_file" ]]; then
     printf '\n[assembly]\n'

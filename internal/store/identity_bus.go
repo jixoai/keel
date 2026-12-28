@@ -10,11 +10,12 @@ package store
 // reloaded.
 //
 // The identity stream therefore also subscribes to the tenant file's
-// PRAGMA data_version probe. It shares the reference-counted probe session SSE
-// already uses (tenant_watch.go): the first subscriber of either kind starts
-// it, the last cancel stops it, and one file never has more than one probe. The
-// signal names no row, so the stream emits the coarse `all` fact and the client
-// re-reads the projections it already loaded.
+// PRAGMA data_version probe (tenant_watch.go), reference-counted per tenant and
+// decoupled from session SSE (which uses the liustack cdc/queue watcher): the
+// first identity subscriber starts it, the last cancel stops it, and one file
+// never has more than one probe. The signal names no row, so the stream emits
+// the coarse `all` fact and the client re-reads the projections it already
+// loaded.
 
 import (
 	"sync"
@@ -23,8 +24,8 @@ import (
 )
 
 // identityEventBus fans a tenant-file change out to the identity streams of one
-// tenant. Like sessionEventBus it carries no state: a wakeup only says "re-read
-// what you already loaded".
+// tenant. It carries no state: a wakeup only says "re-read what you already
+// loaded".
 type identityEventBus struct {
 	mu   sync.Mutex
 	subs map[uuid.UUID]map[*sessionEventSub]struct{}

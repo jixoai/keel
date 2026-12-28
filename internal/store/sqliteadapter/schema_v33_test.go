@@ -26,8 +26,8 @@ func TestTenantSchemaUpgradesFromV32ToV33(t *testing.T) {
 	if err := db.QueryRow(ctx, "PRAGMA user_version").Scan(&version); err != nil {
 		t.Fatal(err)
 	}
-	if version != tenantSpec.version || version < 33 {
-		t.Fatalf("user_version after upgrade = %d, want %d (>= v33)", version, tenantSpec.version)
+	if version != tenantSpec.version || version < 34 {
+		t.Fatalf("user_version after upgrade = %d, want %d (>= v34)", version, tenantSpec.version)
 	}
 	var recorded int64
 	if err := db.QueryRow(ctx,

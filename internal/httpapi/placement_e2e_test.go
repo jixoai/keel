@@ -11,7 +11,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"os"
+	"path/filepath"
 	"sync"
 	"testing"
 	"time"
@@ -49,12 +49,16 @@ type placementFixtureOptions struct {
 
 func newPlacementFixture(t *testing.T, opts placementFixtureOptions) *placementFixture {
 	t.Helper()
-	dsn := os.Getenv("KEEL_TEST_DSN")
-	if dsn == "" {
-		t.Skip("KEEL_TEST_DSN not set")
-	}
 	ctx := context.Background()
-	st, err := store.Open(ctx, store.Config{DSN: dsn})
+	// The kernel binds only SQLite, so the production fixture runs on a real
+	// SQLite control/tenant pair (no KEEL_TEST_DSN): the same placement gate,
+	// claim-time admission and HTTP server the runtime boots.
+	dir := t.TempDir()
+	st, err := store.Open(ctx, store.Config{
+		Backend:         store.BackendSQLite,
+		DSN:             "sqlite:" + filepath.Join(dir, "control.db"),
+		SQLiteTenantDir: filepath.Join(dir, "tenants"),
+	})
 	if err != nil {
 		t.Fatalf("open store: %v", err)
 	}
@@ -66,7 +70,7 @@ func newPlacementFixture(t *testing.T, opts placementFixtureOptions) *placementF
 		}
 		return resolved.RunConcurrency, nil
 	}
-	kernelLog, err := kernel.NewPG(ctx, st.ControlDB(), kernel.WithPlacementAdmission(tenantLimit))
+	kernelLog, err := kernel.NewSQLite(st, kernel.WithSQLitePlacementAdmission(tenantLimit))
 	if err != nil {
 		st.Close()
 		t.Fatalf("kernel migrate: %v", err)
@@ -209,11 +213,20 @@ func (f *placementFixture) finish(t *testing.T, session uuid.UUID, lease kernel.
 func (f *placementFixture) runRow(t *testing.T, session uuid.UUID) (status string, group *uuid.UUID, eventSeq int64) {
 	t.Helper()
 	var groupText string
-	if err := f.st.PoolForTest().QueryRow(context.Background(),
-		`SELECT status, COALESCE(group_id::text, '') FROM runs
-		  WHERE tenant_id = $1 AND session_id = $2
-		  ORDER BY created_at, run_id LIMIT 1`,
-		f.tenant, session).Scan(&status, &groupText); err != nil {
+	ctx := context.Background()
+	err := f.st.TenantRead(ctx, f.tenant, func(q store.TenantQuerier) error {
+		if err := q.QueryRow(ctx,
+			`SELECT status, COALESCE(group_id, '') FROM runs
+			  WHERE tenant_id = ?1 AND session_id = ?2
+			  ORDER BY created_at, run_id LIMIT 1`,
+			f.tenant.String(), session.String()).Scan(&status, &groupText); err != nil {
+			return err
+		}
+		return q.QueryRow(ctx,
+			`SELECT COALESCE(max(seq), 0) FROM events WHERE tenant_id = ?1 AND session_id = ?2 AND kind = 'user.message'`,
+			f.tenant.String(), session.String()).Scan(&eventSeq)
+	})
+	if err != nil {
 		t.Fatalf("read run row: %v", err)
 	}
 	if groupText != "" {
@@ -223,9 +236,6 @@ func (f *placementFixture) runRow(t *testing.T, session uuid.UUID) (status strin
 		}
 		group = &parsed
 	}
-	_ = f.st.PoolForTest().QueryRow(context.Background(),
-		`SELECT COALESCE(max(seq), 0) FROM events WHERE tenant_id = $1 AND session_id = $2 AND kind = 'user.message'`,
-		f.tenant, session).Scan(&eventSeq)
 	return status, group, eventSeq
 }
 
@@ -233,11 +243,14 @@ func (f *placementFixture) runQueue(t *testing.T, session uuid.UUID) (reason, bl
 	t.Helper()
 	var reasonRaw, blockRaw sql.NullString
 	var seqRaw sql.NullInt64
-	if err := f.st.PoolForTest().QueryRow(context.Background(),
-		`SELECT queue_reason, queue_block_reason, queue_seq FROM runs
-		  WHERE tenant_id = $1 AND session_id = $2
-		  ORDER BY created_at, run_id LIMIT 1`,
-		f.tenant, session).Scan(&reasonRaw, &blockRaw, &seqRaw); err != nil {
+	ctx := context.Background()
+	if err := f.st.TenantRead(ctx, f.tenant, func(q store.TenantQuerier) error {
+		return q.QueryRow(ctx,
+			`SELECT queue_reason, queue_block_reason, queue_seq FROM runs
+			  WHERE tenant_id = ?1 AND session_id = ?2
+			  ORDER BY created_at, run_id LIMIT 1`,
+			f.tenant.String(), session.String()).Scan(&reasonRaw, &blockRaw, &seqRaw)
+	}); err != nil {
 		t.Fatalf("read run queue state: %v", err)
 	}
 	return reasonRaw.String, blockRaw.String, seqRaw.Int64
@@ -246,9 +259,12 @@ func (f *placementFixture) runQueue(t *testing.T, session uuid.UUID) (reason, bl
 func (f *placementFixture) runRows(t *testing.T, session uuid.UUID) int {
 	t.Helper()
 	var n int
-	if err := f.st.PoolForTest().QueryRow(context.Background(),
-		`SELECT count(*) FROM runs WHERE tenant_id = $1 AND session_id = $2`,
-		f.tenant, session).Scan(&n); err != nil {
+	ctx := context.Background()
+	if err := f.st.TenantRead(ctx, f.tenant, func(q store.TenantQuerier) error {
+		return q.QueryRow(ctx,
+			`SELECT count(*) FROM runs WHERE tenant_id = ?1 AND session_id = ?2`,
+			f.tenant.String(), session.String()).Scan(&n)
+	}); err != nil {
 		t.Fatalf("count run rows: %v", err)
 	}
 	return n
@@ -257,12 +273,15 @@ func (f *placementFixture) runRows(t *testing.T, session uuid.UUID) int {
 func (f *placementFixture) attemptCount(t *testing.T, session uuid.UUID) int {
 	t.Helper()
 	var n int
-	if err := f.st.PoolForTest().QueryRow(context.Background(),
-		`SELECT count(*) FROM run_attempts a
-		  WHERE a.tenant_id = $1 AND a.run_id = (
-		      SELECT run_id FROM runs WHERE tenant_id = $1 AND session_id = $2
-		      ORDER BY created_at, run_id LIMIT 1)`,
-		f.tenant, session).Scan(&n); err != nil {
+	ctx := context.Background()
+	if err := f.st.TenantRead(ctx, f.tenant, func(q store.TenantQuerier) error {
+		return q.QueryRow(ctx,
+			`SELECT count(*) FROM run_attempts a
+			  WHERE a.tenant_id = ?1 AND a.run_id = (
+			      SELECT run_id FROM runs WHERE tenant_id = ?1 AND session_id = ?2
+			      ORDER BY created_at, run_id LIMIT 1)`,
+			f.tenant.String(), session.String()).Scan(&n)
+	}); err != nil {
 		t.Fatalf("count attempts: %v", err)
 	}
 	return n
@@ -271,9 +290,13 @@ func (f *placementFixture) attemptCount(t *testing.T, session uuid.UUID) int {
 func (f *placementFixture) activeGroupRuns(t *testing.T, group uuid.UUID) int {
 	t.Helper()
 	var n int
-	if err := f.st.PoolForTest().QueryRow(context.Background(),
-		`SELECT count(*) FROM runs WHERE tenant_id = $1 AND group_id = $2
-		  AND status IN ('pending','running')`, f.tenant, group).Scan(&n); err != nil {
+	ctx := context.Background()
+	if err := f.st.TenantRead(ctx, f.tenant, func(q store.TenantQuerier) error {
+		return q.QueryRow(ctx,
+			`SELECT count(*) FROM runs WHERE tenant_id = ?1 AND group_id = ?2
+			  AND status IN ('pending','running')`,
+			f.tenant.String(), group.String()).Scan(&n)
+	}); err != nil {
 		t.Fatalf("count active group runs: %v", err)
 	}
 	return n
@@ -577,20 +600,23 @@ func TestPlacementHTTPConcurrentAdmissionsNoOversell(t *testing.T) {
 		t.Fatalf("active runs in group = %d, want %d", got, limit)
 	}
 	var committed, stored, waiting int
-	if err := f.st.PoolForTest().QueryRow(context.Background(),
-		`SELECT count(*) FROM events WHERE tenant_id = $1 AND kind = 'user.message'`,
-		f.tenant).Scan(&committed); err != nil {
-		t.Fatal(err)
-	}
-	if err := f.st.PoolForTest().QueryRow(context.Background(),
-		`SELECT count(*) FROM runs WHERE tenant_id = $1 AND group_id = $2 AND status = 'queued'
-		    AND queue_reason = 'placement' AND queue_block_reason = 'group_concurrency'`,
-		f.tenant, group.GroupID).Scan(&waiting); err != nil {
-		t.Fatal(err)
-	}
-	if err := f.st.PoolForTest().QueryRow(context.Background(),
-		`SELECT count(*) FROM runs WHERE tenant_id = $1 AND group_id = $2`,
-		f.tenant, group.GroupID).Scan(&stored); err != nil {
+	ctx := context.Background()
+	if err := f.st.TenantRead(ctx, f.tenant, func(q store.TenantQuerier) error {
+		if err := q.QueryRow(ctx,
+			`SELECT count(*) FROM events WHERE tenant_id = ?1 AND kind = 'user.message'`,
+			f.tenant.String()).Scan(&committed); err != nil {
+			return err
+		}
+		if err := q.QueryRow(ctx,
+			`SELECT count(*) FROM runs WHERE tenant_id = ?1 AND group_id = ?2 AND status = 'queued'
+			    AND queue_reason = 'placement' AND queue_block_reason = 'group_concurrency'`,
+			f.tenant.String(), group.GroupID.String()).Scan(&waiting); err != nil {
+			return err
+		}
+		return q.QueryRow(ctx,
+			`SELECT count(*) FROM runs WHERE tenant_id = ?1 AND group_id = ?2`,
+			f.tenant.String(), group.GroupID.String()).Scan(&stored)
+	}); err != nil {
 		t.Fatal(err)
 	}
 	if committed != attempts || stored != attempts {
@@ -601,12 +627,14 @@ func TestPlacementHTTPConcurrentAdmissionsNoOversell(t *testing.T) {
 		t.Fatalf("queued rows = %d, want %d", waiting, attempts-limit)
 	}
 	var activeAttempts int
-	if err := f.st.PoolForTest().QueryRow(context.Background(),
-		`SELECT count(*) FROM run_attempts a
-		  JOIN runs r ON r.tenant_id = a.tenant_id AND r.run_id = a.run_id
-		 WHERE r.tenant_id = $1 AND r.group_id = $2
-		   AND a.status IN ('running', 'canceling')`,
-		f.tenant, group.GroupID).Scan(&activeAttempts); err != nil {
+	if err := f.st.TenantRead(ctx, f.tenant, func(q store.TenantQuerier) error {
+		return q.QueryRow(ctx,
+			`SELECT count(*) FROM run_attempts a
+			  JOIN runs r ON r.tenant_id = a.tenant_id AND r.run_id = a.run_id
+			 WHERE r.tenant_id = ?1 AND r.group_id = ?2
+			   AND a.status IN ('running', 'canceling')`,
+			f.tenant.String(), group.GroupID.String()).Scan(&activeAttempts)
+	}); err != nil {
 		t.Fatal(err)
 	}
 	if activeAttempts != limit {
@@ -773,9 +801,12 @@ func TestPlacementHTTPTriggerRunClaimGated(t *testing.T) {
 	if status, groupID, _ := f.runRow(t, first); status != "running" || groupID == nil || *groupID != group.GroupID {
 		t.Fatalf("trigger first after claim = %q group %v, want running in %s", status, groupID, group.GroupID)
 	}
-	if _, err := f.st.PoolForTest().Exec(context.Background(),
-		`INSERT INTO run_duration_samples (tenant_id, group_id, duration_ms)
-		 VALUES ($1, $2, 4000)`, f.tenant, group.GroupID); err != nil {
+	if err := f.st.TenantScoped(context.Background(), f.tenant, func(tx store.TenantTx) error {
+		_, err := tx.Exec(context.Background(),
+			`INSERT INTO run_duration_samples (tenant_id, group_id, duration_ms)
+			 VALUES (?1, ?2, 4000)`, f.tenant.String(), group.GroupID.String())
+		return err
+	}); err != nil {
 		t.Fatalf("insert duration sample: %v", err)
 	}
 	res := f.post(t, "/v1/sessions/"+second.String()+"/run", map[string]any{})
@@ -882,9 +913,12 @@ func TestPlacementHTTPMemoryEstimateUnavailableAtClaim(t *testing.T) {
 		t.Fatalf("memory-failed run = status %q seq %d, want failed with committed input", status, seq)
 	}
 	var lastError string
-	if err := f.st.PoolForTest().QueryRow(context.Background(),
-		`SELECT COALESCE(last_error, '') FROM runs WHERE tenant_id = $1 AND session_id = $2`,
-		f.tenant, session).Scan(&lastError); err != nil {
+	ctx := context.Background()
+	if err := f.st.TenantRead(ctx, f.tenant, func(q store.TenantQuerier) error {
+		return q.QueryRow(ctx,
+			`SELECT COALESCE(last_error, '') FROM runs WHERE tenant_id = ?1 AND session_id = ?2`,
+			f.tenant.String(), session.String()).Scan(&lastError)
+	}); err != nil {
 		t.Fatal(err)
 	}
 	if lastError != string(placement.ReasonMemoryEstimateUnavailable) {
@@ -894,21 +928,27 @@ func TestPlacementHTTPMemoryEstimateUnavailableAtClaim(t *testing.T) {
 		t.Fatalf("admission-failed attempts = %d, want 0", n)
 	}
 	var admissionEvents, finishedEvents int
-	if err := f.st.PoolForTest().QueryRow(context.Background(),
-		`SELECT count(*) FILTER (WHERE kind = 'run.admission_failed'),
-		        count(*) FILTER (WHERE kind = 'run.finished')
-		   FROM events WHERE tenant_id = $1 AND session_id = $2`,
-		f.tenant, session).Scan(&admissionEvents, &finishedEvents); err != nil {
+	if err := f.st.TenantRead(ctx, f.tenant, func(q store.TenantQuerier) error {
+		return q.QueryRow(ctx,
+			`SELECT count(*) FILTER (WHERE kind = 'run.admission_failed'),
+			        count(*) FILTER (WHERE kind = 'run.finished')
+			   FROM events WHERE tenant_id = ?1 AND session_id = ?2`,
+			f.tenant.String(), session.String()).Scan(&admissionEvents, &finishedEvents)
+	}); err != nil {
 		t.Fatal(err)
 	}
 	if admissionEvents != 1 || finishedEvents != 0 {
 		t.Fatalf("events admission_failed=%d run.finished=%d, want 1/0", admissionEvents, finishedEvents)
 	}
 	var outcome, reason string
-	if err := f.st.PoolForTest().QueryRow(context.Background(),
-		`SELECT payload->>'outcome', payload->>'reason' FROM events
-		  WHERE tenant_id = $1 AND session_id = $2 AND kind = 'run.admission_failed'`,
-		f.tenant, session).Scan(&outcome, &reason); err != nil {
+	if err := f.st.TenantRead(ctx, f.tenant, func(q store.TenantQuerier) error {
+		return q.QueryRow(ctx,
+			`SELECT COALESCE(json_extract(payload, '$.outcome'), ''),
+			        COALESCE(json_extract(payload, '$.reason'), '')
+			   FROM events
+			  WHERE tenant_id = ?1 AND session_id = ?2 AND kind = 'run.admission_failed'`,
+			f.tenant.String(), session.String()).Scan(&outcome, &reason)
+	}); err != nil {
 		t.Fatal(err)
 	}
 	if outcome != "admission_unschedulable" || reason != string(placement.ReasonMemoryEstimateUnavailable) {

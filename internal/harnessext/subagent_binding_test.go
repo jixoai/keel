@@ -81,7 +81,7 @@ func TestSubagentSpawnCarriesTheMemberBinding(t *testing.T) {
 		t.Fatal(err)
 	}
 	parent, parentBotID := ownedParentSession(t, st, tenant)
-	klog, err := kernel.NewPG(ctx, st.ControlDB())
+	klog, err := kernel.NewPGTestOnly(ctx, st.ControlDB())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -229,7 +229,7 @@ func TestSubagentSpawnRefusesAnInvalidSelectionBeforeCommit(t *testing.T) {
 	if err := st.CreateSession(ctx, tenant, parent); err != nil {
 		t.Fatal(err)
 	}
-	klog, err := kernel.NewPG(ctx, st.ControlDB())
+	klog, err := kernel.NewPGTestOnly(ctx, st.ControlDB())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -337,7 +337,7 @@ func TestSubagentSpawnOwnsTheMemberBot(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	klog, err := kernel.NewPG(ctx, st.ControlDB())
+	klog, err := kernel.NewPGTestOnly(ctx, st.ControlDB())
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -634,6 +634,10 @@ func runStorageResetCore(args []string, stdout, stderr io.Writer) int {
 	project, err := loadStorageProject(flags.project, flags.config)
 	if err != nil {
 		fmt.Fprintf(stderr, "keel storage reset-core: %v\n", err)
+		if errors.Is(err, storageengine.ErrPostgresCoreMount) {
+			fmt.Fprintln(stderr, "a PostgreSQL core needs an external pg_dump and a fresh SQLite core; the kernel binds only SQLite")
+			return 4
+		}
 		return 1
 	}
 	config := project.Config

@@ -24,11 +24,9 @@ package main
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"time"
 
-	"github.com/jackc/pgx/v5"
 	"github.com/jixoai/keel/internal/handoff"
 )
 
@@ -87,71 +85,24 @@ type drainAudit struct {
 // id and the fencing epoch. owner_epoch only moves forward (Claim increments
 // it), so before/after ordering is meaningful even across several claims.
 func (h *harness) sessionLeases(ctx context.Context, sessions []*sessionState) (map[string]int64, map[string]string, error) {
-	epochs := make(map[string]int64, len(sessions))
-	owners := make(map[string]string, len(sessions))
-	for _, s := range sessions {
-		var owner string
-		var epoch int64
-		if err := h.pool.QueryRow(ctx,
-			`SELECT COALESCE(owner, ''), owner_epoch FROM sessions
-			 WHERE tenant_id = $1 AND session_id = $2`, s.tenant, s.session).
-			Scan(&owner, &epoch); err != nil {
-			return nil, nil, fmt.Errorf("session %s: %w", shortID(s.session), err)
-		}
-		epochs[s.session] = epoch
-		owners[s.session] = owner
-	}
-	return epochs, owners, nil
+	return h.audit.sessionLeases(ctx, sessions)
 }
 
 // runtimeAudit reads one runtime_instances row.
 func (h *harness) runtimeAudit(ctx context.Context, runtimeID string) (runtimeAudit, error) {
-	var a runtimeAudit
-	err := h.pool.QueryRow(ctx,
-		`SELECT status, COALESCE(drain_mode, ''),
-		        drain_started_at IS NOT NULL, COALESCE(drain_started_at, to_timestamp(0)),
-		        stopped_at IS NOT NULL, COALESCE(stopped_at, to_timestamp(0)),
-		        ready_at IS NOT NULL, COALESCE(ready_at, to_timestamp(0))
-		 FROM runtime_instances WHERE runtime_id = $1`, runtimeID).
-		Scan(&a.Status, &a.DrainMode, &a.HasDrain, &a.DrainAt,
-			&a.HasStopped, &a.StoppedAt, &a.HasReady, &a.ReadyAt)
-	if err != nil {
-		return runtimeAudit{}, err
-	}
-	return a, nil
+	return h.audit.runtimeAudit(ctx, runtimeID)
 }
 
 // drainAudit reads the newest runtime-level handoff drain row of a runtime.
 // found=false means the runtime never wrote one (the drain never began).
 func (h *harness) drainAudit(ctx context.Context, runtimeID string) (drainAudit, bool, error) {
-	var a drainAudit
-	err := h.pool.QueryRow(ctx,
-		`SELECT status, finished_at IS NOT NULL, COALESCE(finished_at, to_timestamp(0))
-		 FROM handoffs
-		 WHERE from_runtime = $1 AND session_id IS NULL AND mode = $2
-		 ORDER BY started_at DESC LIMIT 1`, runtimeID, string(handoff.ModeHandoff)).
-		Scan(&a.Status, &a.Finished, &a.FinishedAt)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return drainAudit{}, false, nil
-	}
-	if err != nil {
-		return drainAudit{}, false, err
-	}
-	return a, true, nil
+	return h.audit.drainAudit(ctx, runtimeID)
 }
 
 // adoptionCount counts the per-session adoption rows that name the new runtime
 // as the taker and record an epoch jump.
 func (h *harness) adoptionCount(ctx context.Context, runtimeID string, since time.Time) (int, error) {
-	if runtimeID == "" {
-		return 0, nil
-	}
-	var n int
-	err := h.pool.QueryRow(ctx,
-		`SELECT count(*) FROM handoffs
-		 WHERE to_runtime = $1 AND session_id IS NOT NULL
-		   AND to_epoch > from_epoch AND started_at >= $2`, runtimeID, since).Scan(&n)
-	return n, err
+	return h.audit.adoptionCount(ctx, runtimeID, since)
 }
 
 // checkSuccession returns the unmet proof conditions of one cycle, filling in

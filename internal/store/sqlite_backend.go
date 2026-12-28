@@ -134,9 +134,16 @@ type sqliteBackend struct {
 	// oauthLocks is the in-process MCP OAuth refresh lock set (one process is
 	// the supported SQLite profile; no cross-process claim).
 	oauthLocks *keyedLockSet
-	// watchActive counts live cross-process session-event probes
-	// (tenant_watch.go). It is a test/evidence seam.
+	// watchActive counts live identity data_version probes (tenant_watch.go).
+	// It is a test/evidence seam.
 	watchActive atomic.Int32
+	// cdcActive counts live cdc/queue session-event watchers (cdc_watch.go).
+	cdcActive atomic.Int32
+	// beforeCDCLast is the test/evidence seam for the cdc watcher's startup
+	// window: it runs after cdc.Watch and before queue.Last, so a test can
+	// commit a write that the new watcher's baseline cannot see. Production
+	// leaves it nil.
+	beforeCDCLast func()
 	// beforeBaseline is the test/evidence seam for the probe's startup window:
 	// it runs after the probe connection is open and before the baseline
 	// PRAGMA, so a test can commit a write the probe cannot observe. Production

@@ -4,7 +4,9 @@ Status: SQLite is the default core engine in the single `keel` release.
 `keel serve --project` assembles the core session/event log, identity, placement,
 board and superagent from the layered project document with a SQLite mount; no
 PostgreSQL DSN or process is required. PostgreSQL is an optional **external**
-`[[storage.mounts]] engine = "postgres"` mount, never embedded or downloaded.
+`[[storage.mounts]] engine = "postgres"` mount for non-core namespaces
+(`board`/`superagent`/plugins), never embedded, downloaded, or a kernel/core
+backend: the kernel binds only `github.com/liustack/sqlite`.
 See `docs/STORAGE-MOUNTS.md` for the engine → mount → binding model, namespaces
 and migration matrix.
 
@@ -27,9 +29,13 @@ the binding is persisted in the core store's `storage_bindings` table and takes
 effect on the next restart). `[storage.mounts.namespaces]` overrides a
 namespace location when adopting an old SQLite file or PostgreSQL schema. A
 disabled module opens no storage; an enabled module whose namespace is
-unavailable fails that project's startup with a typed error. PostgreSQL keeps
-the same graph with `kernel.NewPG`, the placement `PGStore` and the PostgreSQL
-namespace provider.
+unavailable fails that project's startup with a typed error. PostgreSQL is no longer a kernel/core backend:
+`storage.core_mount` rejects `engine = "postgres"` with the typed
+`storageengine.ErrPostgresCoreMount`, `keel serve`/`cmd/runtime` always build the
+SQLite kernel (`kernel.NewSQLite`), placement wiring is SQLite-only, and
+`kernel.NewPGTestOnly`/`placement.PGStore` remain only as legacy test seams for
+the `KEEL_TEST_DSN` suite. External PostgreSQL mounts keep the board/superagent
+namespace provider (`internal/pluginstorage`, board PG adapter).
 
 The handoff registry, notifications, approvals, durable bash jobs, submissions
 and session binding are dialect-neutral (they take `Store.ControlDB()` or the
@@ -192,43 +198,46 @@ file is published, plus the WAL checkpoint on eviction/close:
   checkpoint connection and only measures/checkpoints already-durable frames.
 - Tests and operator SQL that open the files directly are not Store write paths.
 
-## In-process notifications and the embedded front-end
+## Session-event wakeups via liustack cdc/queue
 
-SQLite is embedded in the Keel process, not a database service. The store therefore
-implements the SSE wakeup path itself: after a committed append, it publishes
-`(tenant_id, session_id, seq)` to an in-process, coalescing session bus; the SSE `Hub`
-subscribes to that bus instead of opening a pgx `LISTEN` connection. The 30s SSE timer is
-only a missed-notification safety scan, not the delivery mechanism. PostgreSQL keeps its
-trigger + `LISTEN keel_notify` path; `storage.Capabilities.ListenNotify` remains false for
-SQLite because it describes a database-level, cross-process primitive.
+SQLite is embedded in the Keel process, not a database service. Session SSE wakeups
+use liustack/sqlite's own change capture (`github.com/liustack/sqlite/cdc` +
+`github.com/liustack/sqlite/queue`), not a self-built commit bus:
 
-A missed wakeup cannot lose data: the SSE handler always resumes from the last seq and
-the event log is the truth. Wake delivery is best-effort. A second writer process (an
-overlapping upgrade, the CLI, an external writer) is detected through the data_version
-probe below; `storage.Capabilities.CrossProcessLeases` stays false because SQLite still
-has no lease primitive.
+- Each per-tenant watcher (`internal/store/cdc_watch.go`) opens a dedicated no-authorizer
+  CDC handle (`sqliteadapter.OpenCDC`, `LimitAttached=0`, same DSN pragmas; it never
+  executes Store SQL and is never handed to a Store callback) and calls
+  `cdc.Watch(ctx, db, "events")`. The cdc triggers write one queue message per row
+  change in the same transaction as the append; a rolled-back transaction leaves no
+  change message.
+- Every process follows the queue with `queue.Follow` from `queue.Last` (not
+  `queue.Consume`): `Consume` fans a change out to exactly one subscriber/process, while
+  SSE requires **every** serve process to receive every change for its own browsers.
+  Follow reads every retained message in commit order. Same-process commits wake the
+  follower through the driver's per-file write signal; another process's commits arrive
+  via the driver's ~0.1s cross-process poller.
+- The change carries the `events` primary key `(tenant_id, session_id, seq)`; each
+  message wakes only that session's subscribers (capacity-1 coalescing channels).
+  `cdc.ErrChangesLost` (triggers were dropped/rebuilt after a migration) and
+  `queue.ErrGap` (reader fell behind Retain or a restored file) wake every subscriber of
+  the tenant; each handler re-reads the durable event ledger. The watcher start and every
+  recovery also publish one coarse wake covering the startup/outage window.
+- Watchers are reference-counted per tenant: the first `SubscribeSessionEvents` starts
+  one, the last cancel stops it, and `Store.Close` stops every watcher before closing
+  tenant pools. The watcher holds a tenant-pool LRU reference while it runs.
+- The 30s SSE timer remains only a missed-notification safety scan, not the delivery
+  mechanism. `storage.Capabilities.ListenNotify` stays false for SQLite (no database-level
+  pub/sub).
+
+Identity invalidation (`GET /v1/identity/events`) is a coarse "any identity row in this
+tenant changed" signal across many tables; it keeps the single per-tenant `PRAGMA
+data_version` probe (`internal/store/tenant_watch.go`, 200ms poll, reference-counted for
+identity subscribers only), deliberately decoupled from session SSE. A missed wakeup
+cannot lose data: the SSE handler always resumes from the last seq and the event log is
+the truth.
 
 Reads already use WAL and do not take the writer lock. Writes take the per-tenant Go
 queue described above before entering SQLite.
-
-### Realtime across processes
-
-The in-process bus only covers commits made by this process. Every SQLite `Store`
-therefore keeps at most one probe per open tenant file while session SSE subscribers
-exist (`internal/store/tenant_watch.go`): the first `SubscribeSessionEvents` starts it,
-the last cancel stops it, and it holds a tenant-pool reference so the LRU cannot evict
-the file mid-subscription. The probe is `sqliteadapter.WatchDataVersion`: a dedicated
-one-connection pool (never one of the tenant's 1–2 main connections) reads
-`PRAGMA data_version` every 200ms; a changed value means another connection — in this
-process or another process — committed a change. `PublishTenantEvent` fans the signal out
-to every session subscriber of that tenant, and each SSE handler re-reads its own keyset
-from the events table.
-
-`PRAGMA data_version` is deliberately only a wakeup: it names no session, carries no
-durable state and coalesces in capacity-1 channels. The 30s SSE fallback scan stays as
-the safety net when a probe cannot start (for example, the tenant file cannot be opened)
-or when a notification is missed. No events-table change, trigger, outbox or shared
-consumer queue is involved: every process probes and fans out independently.
 
 ## Durability and WAL
 
@@ -450,11 +459,21 @@ migration if another change claims the same version.
 - Release builds are tag-free and ship the single `keel` archive; there is no
   PostgreSQL-only release artifact to keep under a separate size gate.
   `scripts/binary-size.sh` gates growth of `cmd/keel` and `cmd/runtime` per
-  dependency change.
-- `cmd/runtime` remains PostgreSQL-only. `keel serve --project` serves the
-  SQLite-mounted product graph, and `keel admin ... --project <dir>` opens the
-  same project's SQLite control/tenant files (bootstrap, reset, tenant and quota
-  commands).
+  dependency change. `cmd/runtime` and the Docker image are SQLite runtimes now
+  (no PostgreSQL service; a PostgreSQL DSN is refused).
+- `cmd/runtime` is a SQLite runtime too (`-dsn sqlite:<path>` or default
+  `$KEEL_HOME/data/runtime.db`; a PostgreSQL DSN is refused with
+  `store.ErrBackendUnsupported`), and the Dockerfile/compose run it self-contained on
+  a `/data` SQLite volume (`KEEL_DSN=sqlite:/data/runtime.db`), with no PostgreSQL
+  service. `keel serve --project` serves the SQLite-mounted product graph, and
+  `keel admin ... --project <dir>` opens the same project's SQLite control/tenant
+  files (bootstrap, reset, tenant and quota commands). SQLite now carries the
+  `usage_ledger` (tenant schema v34) so `cmd/runtime` and `keel admin usage` work on
+  SQLite. The kernel's external-session seam (`kernel.ExternalStore`) is implemented
+  by `SQLiteStore` (`internal/kernel/sqlite_external.go`), and the stale header claims
+  that SQLite lacked placement admission/promotion or compaction tasks are corrected:
+  claim-time admission lives in `sqlite_leases.go`, promotion in
+  `internal/placement/sqlite.go`, and all compaction-task methods in `sqlite.go`.
 
 ## Runs, queue and leases
 
@@ -485,11 +504,12 @@ initialized tenant file fails the scan rather than being treated as an empty que
 
 The kernel's fenced session-lease authority has an SQLite implementation
 (`kernel.NewSQLite`); the supervisor event-JSON counters are implemented over
-`json_extract` on the tenant event ledger. The control-database placement store
-(`PGStore`) remains PostgreSQL SQL, but placement itself is no longer
-PostgreSQL-only: the SQLite backend has its own store over the tenant files (see
-"Placement" below). `keel serve` wires both implementations and reports the
-capability truthfully.
+`json_extract` on the tenant event ledger. The kernel binds only SQLite: the
+control-database placement store (`PGStore`) and `kernel.NewPGTestOnly` remain only as
+legacy `KEEL_TEST_DSN` test seams, while placement itself is SQLite over the tenant
+files (`internal/placement.SQLiteStore`, see "Placement" below). `keel serve` and
+`cmd/runtime` wire only the SQLite implementations and report the capability
+truthfully.
 
 ## Placement
 
@@ -857,9 +877,8 @@ Unsupported, typed `storage.ErrUnsupported`: the engine facts SQLite does not
 have (operator-scoped/RLS-bypass transactions, `LISTEN/NOTIFY`, cross-process
 leases) plus any method not listed in the capability matrix. This is a
 kernel-seam boundary, not a SQLite-serve claim:
-`keel serve --project` supports SQLite, and `keel admin --project` reuses the
-same storage selection for operator commands; `cmd/runtime` remains
-PostgreSQL-only.
+`keel serve --project`, `keel admin --project` and `cmd/runtime` all run on the
+SQLite core (PostgreSQL DSNs are refused with typed errors).
 
 Tests in `internal/kernel/sqlite_test.go`, `sqlite_leases_test.go`,
 `sqlite_edge_wake_test.go`, `sqlite_pins_test.go` and
@@ -946,8 +965,8 @@ process and makes no cross-process claim (`CrossProcessLeases` stays false). The
 `keel serve` sign-in endpoints are mounted only when `KEEL_SECRET_KEY`, an https
 `KEEL_MCP_OAUTH_CALLBACK_URL` and `KEEL_ADMIN_KEY` are configured; otherwise the
 shared routes answer their existing truthful 503. The `cmd/runtime` sign-in
-surface remains PostgreSQL-only and refuses SQLite at startup with the typed
-`store.ErrUnsupported` from `RequirePostgres`.
+surface runs on the same SQLite runtime; a PostgreSQL DSN is refused at startup
+with `store.ErrBackendUnsupported` before any pool is opened.
 
 Plugin inventory and lifecycle audit are control schema v4 (`plugins`,
 `plugin_audit`): every row carries `tenant_id`, a lifecycle write never opens a
@@ -997,8 +1016,8 @@ is no request route to refuse: the capability bit is false and startup logs the
 reason. Review date: 2026-12-06. After the parity slice (change
 keel-storage-mounts tasks 4.2-4.5) the default desktop flow has no
 `accepted-501` product row: the four engine facts SQLite lacks stay
-`not-applicable`, and `ListenNotifications` (no product route, SSE uses the
-in-process bus) is the only remaining typed refusal.
+`not-applicable`, and `ListenNotifications` (no product route, SSE uses
+liustack cdc/queue Follow) is the only remaining typed refusal.
 
 | Surface | SQLite decision | Reason | Review |
 |---|---|---|---|
@@ -1012,12 +1031,12 @@ in-process bus) is the only remaining typed refusal.
 | checkpoint pruning | `implemented` | the tenant-file DELETE reproduces the PostgreSQL retention policy (count bound, TTL bound, newest anchor kept); events are never deleted | 2026-12-06 |
 | in-transaction blob references (AddRefTx) | `implemented` | AddRefTx runs in a SAVEPOINT on the caller's tenant transaction; a rejected reference rolls back to the savepoint and leaves the outer transaction healthy, exactly like the PostgreSQL form | 2026-12-06 |
 | operator-scoped (RLS bypass) transactions | `not-applicable` | SQLite has no RLS; the tenant file itself is the boundary, so there is no bypass escape hatch | 2026-12-06 |
-| LISTEN/NOTIFY | `not-applicable` | SQLite has no database-level pub/sub; SQLite uses the in-process commit bus plus SSE resume | 2026-12-06 |
-| cross-process leases | `not-applicable` | the supported SQLite profile is one process; the in-process write coordinator plus SQLite's writer lock is the boundary | 2026-12-06 |
+| LISTEN/NOTIFY | `not-applicable` | SQLite has no database-level pub/sub; SQLite uses liustack cdc/queue Follow plus SSE resume | 2026-12-06 |
+| cross-process leases | `not-applicable` | the supported SQLite profile is one process; the in-process write coordinator plus SQLite's writer lock is the boundary (read-side cross-process wakes use cdc/queue Follow) | 2026-12-06 |
 | Store.ControlDB() (control-level handle) | `implemented` | the control file is opened at boot and its Exec/Begin writes queue on the control FIFO | 2026-12-06 |
 | Store.PoolForTest() (pgx pool, test-only) | `implemented` | it is a PostgreSQL test escape hatch and returns nil for SQLite | 2026-12-06 |
 | Store.PoolStats() | `implemented` | it returns nil for SQLite; SQLite pool counters are exposed by the adapter's Stats seam | 2026-12-06 |
-| ListenNotifications() | `accepted-501` | typed ErrUnsupported; SSE uses the in-process commit bus | 2026-12-06 |
+| ListenNotifications() | `accepted-501` | typed ErrUnsupported; SSE uses liustack cdc/queue Follow | 2026-12-06 |
 
 ## Unsupported in this slice
 
@@ -1040,12 +1059,12 @@ and the store's `sqlite_capability_matrix.go`). What remains is deliberate:
   SQLite.
 
 The SQLite product graph (`keel serve --project`, SQLite storage) is the default
-deployment, and
-`keel admin ... --project` opens the same SQLite files for
-bootstrap/reset/tenant/quota. `cmd/runtime` remains PostgreSQL-only: it calls
-`Store.RequirePostgres` after open and refuses SQLite with a typed
-`store.ErrUnsupported` at startup (not a request-time 500). The legacy
-`keel admin` path without `--project` also keeps that PostgreSQL-only stance.
+deployment, `keel admin ... --project` opens the same SQLite files for
+bootstrap/reset/tenant/quota, and `cmd/runtime` runs the same SQLite kernel
+(`kernel.NewSQLite`, SQLite placement, SQLite handoff, usage_ledger v34). A
+`-dsn postgres://...` is refused at startup with `store.ErrBackendUnsupported`
+before any pool is opened, not a request-time 500. The legacy `keel admin` path
+without `--project` resolves the global mount document the same way.
 
 The decision table above is authoritative: a surface not listed there is
 `ErrUnsupported` by default, and the conformance test fails if a listed status

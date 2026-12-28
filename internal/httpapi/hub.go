@@ -20,10 +20,9 @@ import (
 // payload names the session. Subscribers then run a keyset query for the events
 // they are missing, so a dropped notification only delays delivery until the
 // next heartbeat. On embedded SQLite there is no LISTEN connection: the store's
-// commit-time in-process bus is the primary wakeup for local appends, and the
-// store's per-tenant PRAGMA data_version probes publish the same signal for
-// another process's commits. The subscriber channel is the same coalescing
-// signal in every mode.
+// per-tenant liustack cdc/queue Follow watcher wakes session subscribers for
+// both local and cross-process commits (internal/store/cdc_watch.go). The
+// subscriber channel is the same coalescing signal in every mode.
 type Hub struct {
 	store *store.Store
 	log   *slog.Logger
@@ -143,8 +142,8 @@ func (h *Hub) DeviceOnlineForSession(tenantID, accountID, sessionID uuid.UUID, d
 	return false
 }
 
-// LocalWakeups reports whether wakeups come from the in-process SQLite event
-// bus rather than a database LISTEN connection.
+// LocalWakeups reports whether wakeups come from the embedded SQLite
+// cdc/queue watcher rather than a database LISTEN connection.
 func (h *Hub) LocalWakeups() bool { return h != nil && h.local }
 
 func key(tenantID, sessionID uuid.UUID) string {
@@ -153,8 +152,8 @@ func key(tenantID, sessionID uuid.UUID) string {
 
 // Subscribe returns a wakeup channel and a cancel function. The channel has
 // capacity 1: a session's subscribers only need to know "there may be more".
-// On embedded SQLite the store's commit-time bus publishes directly, so no
-// polling or LISTEN connection is involved.
+// On embedded SQLite the store's cdc/queue watcher publishes the wakeup, so no
+// LISTEN connection is involved.
 func (h *Hub) Subscribe(tenantID, sessionID uuid.UUID) (<-chan struct{}, func()) {
 	if h.local {
 		return h.store.SubscribeSessionEvents(tenantID, sessionID)
@@ -216,9 +215,9 @@ func nextNotifyBackoff(current time.Duration) time.Duration {
 func (h *Hub) Run(ctx context.Context) {
 	if h.store == nil || h.store.Backend() != store.BackendPostgres {
 		// SQLite reports ListenNotify=false. Wakeups come from the store's
-		// in-process commit bus (SubscribeSessionEvents); this listener would
-		// only panic on a nil pgx pool.
-		h.log.Info("event notify listener not used; SQLite uses the in-process commit bus")
+		// liustack cdc/queue Follow watcher (SubscribeSessionEvents); this
+		// listener would only panic on a nil pgx pool.
+		h.log.Info("event notify listener not used; SQLite uses the cdc/queue watcher")
 		return
 	}
 	backoff := notifyInitialBackoff

@@ -6,12 +6,13 @@ engine → mount → binding 模型（SQLite 默认、外部 PostgreSQL mount �
 
 ## 1. 存储：engine → mount → binding
 
-部署声明 `[[storage.mounts]]`，并用 `storage.core_mount` 指向其中一个。v1 有两个引擎：
+部署声明 `[[storage.mounts]]`，并用 `storage.core_mount` 指向其中一个。core mount MUST 是
+`sqlite` mount；`postgres` mount 只是非 core 命名空间的外部 provider，指向 core 会被拒绝。v1 有两个引擎：
 
-- **`sqlite`（默认，内嵌）**：一个控制库 + 每租户/cell 一个文件，另有 `board`、
+- **`sqlite`（默认，内嵌；唯一 core/内核后端）**：一个控制库 + 每租户/cell 一个文件，另有 `board`、
   `superagent` 命名空间文件。启动只打开控制库；租户文件按需打开，经引用计数 LRU
   （默认 16）回收，每文件 1–2 个连接。单进程拥有这些文件。
-- **`postgres`（外部）**：通过 `dsn_env` 访问的普通 PostgreSQL 18 库；Keel 不内嵌、
+- **`postgres`（外部；仅 board/superagent/plugins 命名空间）**：通过 `dsn_env` 访问的普通 PostgreSQL 18 库；Keel 不内嵌、
   不下载、不启动它。
 
 `board`、`superagent` 是命名空间，默认跟随 core mount，可改绑到另一个已声明的 mount
@@ -134,7 +135,7 @@ Range 与缩略图的 HTTP 面见[文件](/zh/core/files)。
 
 **不引入专用存储引擎**。调研结论很明确：Haystack/SeaweedFS/LMDB/bbolt/Badger 的 RSS ≈ 数据量，或
 每读一次占 4MB 缓冲，在 1GbE 下没有收益；本地 CAS + 页缓存 + 数据库元数据就是上限
-（`docs/ARCHITECTURE.md:240`）。完整权衡研究见 `docs/BLOB-STORAGE-RESEARCH.md`。
+（`docs/ARCHITECTURE.md:245`）。完整权衡研究见 `docs/BLOB-STORAGE-RESEARCH.md`。
 
 ## 3. 准入：分池，不排队
 
@@ -174,7 +175,7 @@ Range 与缩略图的 HTTP 面见[文件](/zh/core/files)。
 | **每 TLS 流** | **~245KiB** |
 
 1000 条活跃流 ≈ **227–245MB 用户态 + 128–160MB 内核** ≈ **~390MB**——且 `GOMEMLIMIT` **不覆盖**
-内核 socket 缓冲，两者必须分开记账。塑造预算的运行时开关（`cmd/runtime/main.go:43`）：
+内核 socket 缓冲，两者必须分开记账。塑造预算的运行时开关（`cmd/runtime/main.go:45`）：
 
 ```bash
 GOMEMLIMIT=1610612736 ./keel-runtime \
@@ -190,7 +191,7 @@ GOMEMLIMIT=1610612736 ./keel-runtime \
 **外部 PostgreSQL mount 的 2GB 档调参**（实测稳定；不适用于默认 SQLite）：
 `shared_buffers=384MB`、`max_connections=60`、
 `work_mem=4MB`、`maintenance_work_mem=64MB`、`wal_buffers=16MB`、`max_wal_size=1GB`，应用侧
-`pgxpool` 24–32 连接（`docs/ARCHITECTURE.md:156`）。连接池设置是设计的一部分：`MaxConns=24`
+`pgxpool` 24–32 连接（`docs/ARCHITECTURE.md:161`）。连接池设置是设计的一部分：`MaxConns=24`
 （朴素的 `max(4,GOMAXPROCS)` 太小，而 c32 实测反而掉 30%）、`MinConns=8`、
 `MaxConnLifetime=30m`、`MaxConnIdleTime=5m`、`HealthCheckPeriod=30s`，并在连接上设
 `statement_timeout=5s` 与 `idle_in_transaction_session_timeout=3s`（`docs/BACKPRESSURE.md:154`）。
@@ -198,7 +199,7 @@ GOMEMLIMIT=1610612736 ./keel-runtime \
 
 ## 5. 实测结果
 
-2GB / 1000 会话基线，取材自 `README.md:167` 与 `docs/RUNBOOK.md:907`（2026-11-06 与 2026-11-08
+2GB / 1000 会话基线，取材自 `README.md:167` 与 `docs/RUNBOOK.md:911`（2026-11-06 与 2026-11-08
 终轮；两轮负载构成不同，故都列出）：
 
 | 指标 | 2026-11-06 基线 | 2026-11-08 终轮 |
@@ -215,7 +216,7 @@ GA 规模条件（2GB cgroup、1000 SSE、64 并发 run、周期 1MiB 图片、R
 
 无状态 E2E 为 **8/8**：跨重启的 `requestId` 幂等、跨重启的 SSE 游标、跨重启的 blob wire-offset 续传、
 agent 回复、retry 追加、模型调用中 `SIGKILL`、工具执行中 `SIGKILL`、100 并发会话 × 2000 事件无缺口
-（`cmd/e2e/main.go:86`、`docs/LOADOUT.md:183`）。
+（`cmd/e2e/main.go:91`、`docs/LOADOUT.md:183`）。
 
 ## 6. 运行运行时
 
@@ -227,7 +228,7 @@ agent 回复、retry 追加、模型调用中 `SIGKILL`、工具执行中 `SIGKI
 | 排水/接管 | `POST /v1/runtime/drain`、`GET /v1/runtime/status` |
 | 优雅停止 | SIGTERM：停 claim、新 API 请求 503、先补发 SSE、发 `event: drain`、按速率关闭；SIGINT 立即取消 |
 
-指标族刻意保持固定基数——**禁止** tenant/session/run 标签（`docs/RUNBOOK.md:1087`）：
+指标族刻意保持固定基数——**禁止** tenant/session/run 标签（`docs/RUNBOOK.md:1097`）：
 `keel_runs_started_total`、`keel_runs_finished_total{status}`、`keel_run_attempts_total{outcome}`、
 `keel_run_attempt_duration_seconds`、`keel_runs_pending`、`keel_streams_active`、`keel_draining`、
 `keel_leases_expired_total`、`keel_compactions_total`，外加 Go runtime 与 `pgxpool` gauge。僵尸

@@ -2,7 +2,7 @@
 # MCP Apps G5 acceptance: scale, 2 GB cgroup and chaos (change
 # feat-mcp-apps-events, design §5.2).
 #
-# What it proves, against a real PostgreSQL database and a real `keel serve`
+# What it proves, against a dedicated SQLite core database and a real `keel serve`
 # process under --memory=2g:
 #
 #   Scale   1000 sessions (100 vs 1000 snapshots) at the configured 64 run
@@ -85,7 +85,7 @@ rm -f "$EVIDENCE"/perf.json "$EVIDENCE"/summary.json "$EVIDENCE"/summary.txt \
       "$EVIDENCE"/port-release.txt 2>/dev/null || true
 exec > >(tee -a "$EVIDENCE/run.log") 2>&1
 
-PG_CTR=""
+DATA_DIR=""
 CLEANED=0
 cleanup() {
   local rc=$?
@@ -93,8 +93,8 @@ cleanup() {
   CLEANED=1
   trap - EXIT
   docker rm -f "$LOAD_CTR" "$SERVE_CTR" "$MCP_CTR" "$PROVIDER_CTR" "$NET_CTR" >/dev/null 2>&1 || true
-  if [ -n "$PG_CTR" ]; then
-    docker exec "$PG_CTR" psql -U postgres -c "DROP DATABASE IF EXISTS \"$DB\" WITH (FORCE)" >/dev/null 2>&1 || true
+  if [ -n "$DATA_DIR" ]; then
+    rm -rf "$DATA_DIR" 2>/dev/null || true
   fi
   sleep 0.5
   {
@@ -108,7 +108,7 @@ cleanup() {
     done
     echo "# containers: $(docker ps -a --format '{{.Names}}' | grep -c '^keel-p6d-' || true) remaining"
   } > "$EVIDENCE/port-release.txt" 2>&1 || true
-  log "cleanup done (database $DB dropped, containers removed)"
+  log "cleanup done (SQLite data $DATA_DIR removed, containers removed)"
   exit "$rc"
 }
 trap cleanup EXIT INT TERM
@@ -130,70 +130,15 @@ ENV_FILE="$ROOT/.env.local"
 [ -f "$ENV_FILE" ] || ENV_FILE="$ROOT/../../.env.personal"
 [ -f "$ENV_FILE" ] || die "no env file found (.env.local or the main repo's .env.personal)"
 
-# The DSN is read by Python only; it is never echoed or written to evidence.
-DSN_LINE=""
-while IFS= read -r line; do
-  case "$line" in
-    KEEL_TEST_DSN=*|KEEL_DSN=*) DSN_LINE="$line" ;;
-  esac
-done < <(grep -E '^KEEL_(TEST_)?DSN=' "$ENV_FILE" || true)
-[ -n "$DSN_LINE" ] || die "KEEL_TEST_DSN/KEEL_DSN is not set in $ENV_FILE"
-
-DSN_PORT="$(KEEL_DSN_LINE="$DSN_LINE" python3 - <<'PY'
-import os, re
-line = os.environ["KEEL_DSN_LINE"]
-dsn = line.split("=", 1)[1].strip().strip('"').strip("'")
-match = re.match(r"postgres(?:ql)?://([^@/]*@)?([^/:?]+)(?::(\d+))?", dsn)
-print((match.group(3) if match and match.group(3) else "5432"))
-PY
-)"
-PG_CTR="$(docker ps --format '{{.Names}}\t{{.Ports}}' | awk -F'\t' -v port=":${DSN_PORT}->" 'index($2, port) { print $1; exit }')"
-[ -n "$PG_CTR" ] || die "no postgres container publishes port $DSN_PORT"
-PG_INTERNAL_PORT="$(docker port "$PG_CTR" | awk -v hostport="$DSN_PORT" '{split($1,a,"/"); n=split($3,b,":"); if (b[n]==hostport) {print a[1]; exit}}')"
-[ -n "$PG_INTERNAL_PORT" ] || PG_INTERNAL_PORT=5432
-# Docker Desktop's DNS returns a host-side alias for container names; use the
-# container's bridge IP directly so the private network namespace reaches the
-# database without a host gateway mapping.
-PG_IP="$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$PG_CTR" 2>/dev/null | head -c 64)"
-if [ -z "$PG_IP" ]; then
-  PG_IP=172.17.0.1
-  PG_INTERNAL_PORT="$DSN_PORT"
-fi
-log "postgres container: $PG_CTR ($PG_IP:$PG_INTERNAL_PORT; host port $DSN_PORT), database $DB"
-
-eval "$(KEEL_DSN_LINE="$DSN_LINE" DB_NAME="$DB" PG_HOST="$PG_IP" PG_PORT="$PG_INTERNAL_PORT" python3 - <<'PY'
-import os, re, shlex
-line = os.environ["KEEL_DSN_LINE"]
-dsn = line.split("=", 1)[1].strip().strip('"').strip("'")
-db = os.environ["DB_NAME"]
-# Keep credentials/query; replace only the database name.
-host_dsn = re.sub(r"/[^/?]+(\?|$)", "/" + db + r"\1", dsn, count=1)
-# Inside the private network namespace the postgres container is reachable by
-# its bridge IP on its internal port; no host gateway mapping is needed.
-container_dsn = re.sub(r"@[^/:?]+(?::\d+)?",
-                        "@" + os.environ["PG_HOST"] + ":" + os.environ["PG_PORT"],
-                        host_dsn, count=1)
-if "sslmode=" not in container_dsn:
-    container_dsn += ("&" if "?" in container_dsn else "?") + "sslmode=disable"
-print("export HOST_DSN=" + shlex.quote(host_dsn))
-print("export CONTAINER_DSN=" + shlex.quote(container_dsn))
-password = ""
-try:
-    from urllib.parse import urlsplit, unquote
-    password = unquote(urlsplit(dsn).password or "")
-except Exception:
-    pass
-print("export DB_PASSWORD=" + shlex.quote(password))
-PY
-)"
-[ -n "${HOST_DSN:-}" ] || die "could not derive the host DSN"
-
-# --- database + tenant ----------------------------------------------------
-log "== fresh database $DB =="
-docker exec "$PG_CTR" psql -U postgres -c "DROP DATABASE IF EXISTS \"$DB\" WITH (FORCE)" >/dev/null \
-  || die "could not drop $DB"
-docker exec "$PG_CTR" psql -U postgres -c "CREATE DATABASE \"$DB\"" >/dev/null \
-  || die "could not create $DB"
+# Core storage is SQLite (the kernel binds only github.com/liustack/sqlite; a
+# postgres core is refused at config load). The lane owns a SQLite control file
+# in a run-local data directory mounted into the 2GB container at the same path,
+# so `keel-host` and the container share the file. No PostgreSQL is required.
+DATA_DIR="$RUN_DIR/data"
+DB_PATH="$DATA_DIR/runtime.db"
+rm -rf "$DATA_DIR"
+mkdir -p "$DATA_DIR"
+log "core storage: SQLite $DB_PATH (no PostgreSQL)"
 
 TENANT="$(python3 -c 'import uuid; print(uuid.uuid4())')"
 log "== build binaries =="
@@ -204,11 +149,18 @@ log "== build binaries =="
   go build -o "$RUN_DIR/keel-host" ./cmd/keel
 )
 log "creating tenant $TENANT (loopback-only local-admin auth: no account login in this lane)"
-KEEL_DSN="$HOST_DSN" "$RUN_DIR/keel-host" admin tenant create --name p6d-perf --tenant "$TENANT" >/dev/null \
+PERF_PROJECT="$RUN_DIR/serve-project"
+# shellcheck source=lib/keel-project-config.sh
+source "$ROOT/scripts/lib/keel-project-config.sh"
+keel_write_serve_project "$PERF_PROJECT" \
+  --addr "127.0.0.1:$SERVE_PORT" --auth local-only --tenant "$TENANT" \
+  --sqlite-path "$DB_PATH" --mcp /run/mcp.json >/dev/null \
+  || die "could not write $PERF_PROJECT/keel.toml"
+"$RUN_DIR/keel-host" admin tenant create --project "$PERF_PROJECT" --name p6d-perf --tenant "$TENANT" >/dev/null \
   || die "could not create the test tenant"
 # The default tenant stream quota is 20; the G5 profile holds 256 control
 # streams (the server's scheduler cap) across 1000 sessions.
-KEEL_DSN="$HOST_DSN" "$RUN_DIR/keel-host" admin quota set --tenant "$TENANT" --streams 2000 >/dev/null \
+"$RUN_DIR/keel-host" admin quota set --project "$PERF_PROJECT" --tenant "$TENANT" --streams 2000 >/dev/null \
   || die "could not raise the tenant stream quota"
 
 cat > "$RUN_DIR/models.json" <<JSON
@@ -271,19 +223,12 @@ wait_http "http://127.0.0.1:$MCP_PORT/healthz" "MCP fixture"
 wait_http "http://127.0.0.1:$PROVIDER_PORT/healthz" "provider stub"
 
 log "== start keel serve under --memory=2g =="
-# Layered config: the container reads /run/serve-project/keel.toml (topology +
-# MCP document); the DSN stays in KEEL_DSN inside the container.
-PERF_PROJECT="$RUN_DIR/serve-project"
-# shellcheck source=lib/keel-project-config.sh
-source "$ROOT/scripts/lib/keel-project-config.sh"
-keel_write_serve_project "$PERF_PROJECT" \
-  --addr "127.0.0.1:$SERVE_PORT" --auth local-only --tenant "$TENANT" \
-  --dsn-env KEEL_DSN --mcp /run/mcp.json >/dev/null \
-  || die "could not write $PERF_PROJECT/keel.toml"
+# Layered config: the container reads $PERF_PROJECT/keel.toml (topology + MCP
+# document); the core storage is the SQLite file mounted at the same path.
 docker run -d --name "$SERVE_CTR" --network "container:$NET_CTR" \
   --memory=2g --memory-swap=2g --cpus=4 \
   -v "$RUN_DIR:/run:ro" \
-  -e "KEEL_DSN=$CONTAINER_DSN" \
+  -v "$DATA_DIR:$DATA_DIR" \
   -e "KEEL_MODELS_CONFIG=/run/models.json" \
   -e "KEEL_MCP_PROTOCOL_ERA=modern" \
   -e "KEEL_PPROF_ADDR=127.0.0.1:$PPROF_PORT" \

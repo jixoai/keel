@@ -63,7 +63,8 @@ type SQLiteSurfaceDecision struct {
 // desktop flow has no accepted-501 row: every PostgreSQL product surface named
 // here is a tenant-file implementation. The remaining rows are the engine
 // facts SQLite genuinely lacks (RLS bypass, database-level pub/sub,
-// cross-process leases) plus the in-process notification fan-out.
+// cross-process leases); session SSE wakeups use liustack cdc/queue Follow on
+// the tenant file (cdc_watch.go), not a database-level LISTEN/NOTIFY feature.
 var SQLiteSurfaceDecisions = []SQLiteSurfaceDecision{
 	{
 		Surface:    "transcript search/export",
@@ -138,14 +139,14 @@ var SQLiteSurfaceDecisions = []SQLiteSurfaceDecision{
 	{
 		Surface:    "LISTEN/NOTIFY",
 		Status:     SQLiteSurfaceNotApplicable,
-		Reason:     "SQLite has no database-level pub/sub; SQLite uses the in-process commit bus plus SSE resume",
+		Reason:     "SQLite has no database-level pub/sub; SQLite uses liustack cdc/queue Follow plus SSE resume",
 		ReviewDate: SQLiteCapabilityReviewDate,
 		Probe:      SQLiteProbeListenNotifications,
 	},
 	{
 		Surface:    "cross-process leases",
 		Status:     SQLiteSurfaceNotApplicable,
-		Reason:     "the supported SQLite profile is one process; the in-process write coordinator plus SQLite's writer lock is the boundary",
+		Reason:     "the supported SQLite profile is one process; the in-process write coordinator plus SQLite's writer lock is the boundary (read-side cross-process wakes use cdc/queue Follow)",
 		ReviewDate: SQLiteCapabilityReviewDate,
 		Probe:      SQLiteProbeCapabilities,
 	},
@@ -173,7 +174,7 @@ var SQLiteSurfaceDecisions = []SQLiteSurfaceDecision{
 	{
 		Surface:    "ListenNotifications()",
 		Status:     SQLiteSurfaceAccepted501,
-		Reason:     "typed ErrUnsupported; SSE uses the in-process commit bus",
+		Reason:     "typed ErrUnsupported; SSE uses liustack cdc/queue Follow",
 		ReviewDate: SQLiteCapabilityReviewDate,
 		Probe:      SQLiteProbeListenNotifications,
 	},

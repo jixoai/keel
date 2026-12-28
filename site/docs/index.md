@@ -21,7 +21,7 @@ hero:
 
 features:
   - title: The ledger is the only truth
-    details: Every state change is one append-only event row in the core store — SQLite by default, or an external PostgreSQL mount. Checkpoints and transcripts are projections; a run is a lease over a session, not an object in memory.
+    details: Every state change is one append-only event row in the core store — SQLite only for the core/kernel; PostgreSQL is an external mount for non-core namespaces such as board and superagent. Checkpoints and transcripts are projections; a run is a lease over a session, not an object in memory.
     link: /core/architecture
   - title: Stateless execution
     details: Kill -9 the process at any await point. A new owner takes the lease with a higher fencing epoch, rebuilds from the log and continues — no lost events, no duplicated final reply.

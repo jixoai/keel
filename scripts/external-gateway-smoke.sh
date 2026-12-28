@@ -1,38 +1,32 @@
 #!/usr/bin/env bash
 # External gateway smoke: build the runtime and the reference DSH sidecar,
-# start a real runtime on a real database, open an external session through the
-# HTTP API, send a message, replay the projected events through the ordinary
-# SSE/event endpoints, close it, and prove the whole process tree is reaped.
+# start a real SQLite runtime, open an external session through the HTTP API,
+# send a message, replay the projected events through the ordinary SSE/event
+# endpoints, close it, and prove the whole process tree is reaped.
 #
 # Usage:
 #   scripts/external-gateway-smoke.sh
 #
 # Environment:
-#   KEEL_DSN          optional; default creates/uses the local docker PostgreSQL
-#                     (dockerized Postgres named $KEEL_PG_CTR, port 13741) and the
-#                     dedicated database keel_gw_smoke. A custom DSN is only
-#                     accepted when its database name contains "smoke" (the
-#                     script truncates and drops it).
+#   KEEL_DSN          optional; default sqlite:<tmp>/runtime-smoke.db (the
+#                     runtime kernel binds only github.com/liustack/sqlite).
+#                     A custom DSN is accepted only when it is a sqlite: path
+#                     whose file name contains "smoke".
 #   KEEL_SMOKE_PORT   optional; default 13796.
-#   KEEL_PG_CTR       optional; name of the dockerized Postgres container
-#                     (default keel-pg).
 #
 # The script fails on the first mismatch and always cleans up (runtime process,
-# sidecar/process group, database, temp dir). Every step prints one PASS line
-# with the observed value so the output can be pasted into a report.
+# sidecar/process group, temp dir). Every step prints one PASS line with the
+# observed value so the output can be pasted into a report.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TMP="$(mktemp -d /tmp/keel-gw-smoke.XXXXXX)"
 PORT="${KEEL_SMOKE_PORT:-13796}"
-DB="keel_gw_smoke"
-PG_CTR="${KEEL_PG_CTR:-keel-pg}"
 TENANT="11111111-1111-4111-8111-111111111111"
 ADMIN_KEY="smoke-admin-$(date +%s)-$$"
 RUNTIME_PID=""
 CHILD_PID=""
 SSE_PID=""
-USING_DOCKER=0
 STEP=0
 
 log() { printf '%s\n' "$*"; }
@@ -72,10 +66,6 @@ cleanup() {
     for _ in $(seq 1 50); do kill -0 "${RUNTIME_PID}" 2>/dev/null || break; sleep 0.1; done
     kill -KILL "${RUNTIME_PID}" 2>/dev/null || true
   fi
-  if [[ "${USING_DOCKER}" == "1" ]]; then
-    docker exec "${PG_CTR}" psql -U postgres -d postgres -c \
-      "DROP DATABASE IF EXISTS ${DB} WITH (FORCE)" >/dev/null 2>&1 || true
-  fi
   rm -rf "${TMP}"
   exit "${code}"
 }
@@ -91,25 +81,20 @@ mkdir -p "${TMP}/bin"
 (cd "${ROOT}" && go build -o "${TMP}/bin/keel-dsh-ref" ./cmd/keel-dsh-ref)
 pass "binaries built in ${TMP}/bin"
 
-step "prepare a dedicated database (${DB})"
+step "prepare a fresh SQLite database"
 if [[ -n "${KEEL_DSN:-}" ]]; then
   case "${KEEL_DSN}" in
-    *smoke*) ;;
-    *) fail "KEEL_DSN must name a smoke database (got a DSN without 'smoke')" ;;
+    sqlite:*smoke*) ;;
+    *) fail "KEEL_DSN must be a sqlite:<path> DSN whose file name contains 'smoke' (got ${KEEL_DSN})" ;;
   esac
   DSN="${KEEL_DSN}"
+  db_path="${DSN#sqlite:}"
+  rm -rf "${db_path}" "${db_path}.tenants"
 else
-  if ! docker ps --format '{{.Names}}' | grep -qx "${PG_CTR}"; then
-    fail "docker container ${PG_CTR} is not running (start it, set KEEL_PG_CTR, or set KEEL_DSN)"
-  fi
-  USING_DOCKER=1
-  docker exec "${PG_CTR}" psql -U postgres -d postgres -c \
-    "DROP DATABASE IF EXISTS ${DB} WITH (FORCE)" >/dev/null
-  docker exec "${PG_CTR}" psql -U postgres -d postgres -c \
-    "CREATE DATABASE ${DB}" >/dev/null
-  DSN="postgres://postgres:runtime@127.0.0.1:13741/${DB}?sslmode=disable"
+  DSN="sqlite:${TMP}/runtime-smoke.db"
+  rm -rf "${TMP}/runtime-smoke.db" "${TMP}/runtime-smoke.db.tenants"
 fi
-pass "database ready"
+pass "SQLite database ready ($DSN)"
 
 step "write the external provider declarations (one host.TenantConfig vocabulary)"
 cat >"${TMP}/external.json" <<JSON

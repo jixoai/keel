@@ -2,7 +2,7 @@
 // Browser + API evidence for change keel-checkpoint.
 //
 // The lane drives the packaged web build against a real `keel serve` on a
-// throwaway PostgreSQL database:
+// dedicated SQLite core control file:
 //
 //   empty → create a Bot-owned session → tenant/effective/override view →
 //   UI save a narrowing → automatic compaction (threshold) → manual policy
@@ -47,6 +47,7 @@ fs.mkdirSync(DATA, { recursive: true });
 fs.mkdirSync(path.join(EVIDENCE, 'runtime'), { recursive: true });
 
 const DSN = fs.readFileSync(DSN_FILE, 'utf8').trim();
+const SQLITE_PATH = DSN.replace(/^sqlite:/, '');
 const SECRET = fs.readFileSync(SECRET_FILE, 'utf8').trim();
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const brief = (value, max = 320) => {
@@ -63,7 +64,7 @@ const report = {
   commit: process.env.E2E_HEAD_COMMIT || '',
   environment: {
     database: DB,
-    postgres: psqlVersion(),
+    databaseFile: path.basename(SQLITE_PATH),
     node: process.version,
     chrome: CHROME,
     models: 'e2e-model (contextWindow 30000)',
@@ -83,34 +84,18 @@ let current = null;
 let screenshotSeq = 0;
 const started = Date.now();
 
-function psqlVersion() {
-  try {
-    return execFileSync('psql', ['--version'], { encoding: 'utf8' }).trim();
-  } catch {
-    return 'unavailable';
-  }
-}
-
 /** psql without ever printing the DSN. */
 function psql(sql) {
-  const result = spawnSyncPsql(sql);
-  if (result.status !== 0) {
-    throw new Error(`psql failed: ${brief(result.stderr || '')}`);
-  }
-  return (result.stdout || '').trim();
-}
-
-function spawnSyncPsql(sql) {
-  try {
-    const out = execFileSync('psql', [DSN, '-Atc', sql], { encoding: 'utf8' });
-    return { status: 0, stdout: out, stderr: '' };
-  } catch (error) {
-    return {
-      status: typeof error.status === 'number' ? error.status : 1,
-      stdout: typeof error.stdout === 'string' ? error.stdout : '',
-      stderr: typeof error.stderr === 'string' ? error.stderr : String(error.message || error),
-    };
-  }
+  // Core storage is SQLite: control tables live in the control file and tenant
+  // ledger tables in <control>.tenants/<tenant>.db (keel-sqlite-query.mjs).
+  const raw = fs.readFileSync(DSN_FILE, 'utf8').trim().replace(/^sqlite:/, '');
+  const root = process.env.E2E_REPO_ROOT || path.resolve(EVIDENCE, '..');
+  return execFileSync(
+    process.execPath,
+    [path.join(root, 'scripts', 'lib', 'keel-sqlite-query.mjs'),
+      '--control', raw, '--tenant', TENANT, sql],
+    { encoding: 'utf8', timeout: 20000 },
+  ).trim();
 }
 
 function beginStep(id, title) {
@@ -158,7 +143,6 @@ let serverLog = null;
 function serverEnv() {
   return {
     ...process.env,
-    KEEL_DSN: DSN,
     KEEL_SECRET_KEY: SECRET,
     KEEL_MODELS_CONFIG: MODELS_CONFIG,
     KEEL_HOME: HOME,
@@ -193,7 +177,7 @@ async function startServer() {
     addr: `127.0.0.1:${PORT}`,
     auth: 'local-only',
     tenant: TENANT,
-    dsnEnv: 'KEEL_DSN',
+    sqlitePath: SQLITE_PATH,
     assembly: CONFIG_FILE,
   });
   server = spawn(BIN, serveArgs(projectDir), {

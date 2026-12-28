@@ -119,7 +119,12 @@ func TestWALimitIsSQLiteOnly(t *testing.T) {
 version = 1
 
 [storage]
-core_mount = "pg"
+core_mount = "local"
+
+[[storage.mounts]]
+name = "local"
+engine = "sqlite"
+path = "./local.db"
 
 [[storage.mounts]]
 name = "pg"

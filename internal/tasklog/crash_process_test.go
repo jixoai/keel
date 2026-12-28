@@ -94,7 +94,7 @@ func TestTaskProjectionCrashHelper(t *testing.T) {
 		os.Exit(2)
 	}
 	defer st.Close()
-	pg, err := kernel.NewPG(ctx, st.ControlDB())
+	pg, err := kernel.NewPGTestOnly(ctx, st.ControlDB())
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "helper: kernel pg: %v\n", err)
 		os.Exit(2)
@@ -181,7 +181,7 @@ func crashFixture(t *testing.T) (dsn string, tenant, session, task uuid.UUID) {
 	if err := st.CreateSession(ctx, tenant, session); err != nil {
 		t.Fatalf("create session: %v", err)
 	}
-	pg, err := kernel.NewPG(ctx, st.ControlDB())
+	pg, err := kernel.NewPGTestOnly(ctx, st.ControlDB())
 	if err != nil {
 		t.Fatalf("kernel pg: %v", err)
 	}
@@ -207,7 +207,7 @@ func reopened(t *testing.T, dsn string) (*store.Store, *kernel.Kernel, *tasklog.
 		t.Fatalf("reopen store: %v", err)
 	}
 	t.Cleanup(st.Close)
-	pg, err := kernel.NewPG(ctx, st.ControlDB())
+	pg, err := kernel.NewPGTestOnly(ctx, st.ControlDB())
 	if err != nil {
 		t.Fatalf("reopen kernel: %v", err)
 	}

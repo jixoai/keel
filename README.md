@@ -169,7 +169,8 @@ Windows 安装版未进 PATH 时用 `%LOCALAPPDATA%\Keel\keel.exe update`。
 - **极致流式**：图片从存储 → base64 → HTTP 全程流式，绝不整图进内存；
 - **无状态**：应用进程可任意 `kill -9`，重启后会话继续，不丢不重；
 - **全链路反压**：网络带宽是首要上限，按请求尺寸分池，慢客户端可取消、可续传；
-- **逻辑隔离**：单 SQLite 控制库（默认）或外部 PostgreSQL 单库 + `tenant_id` + 复合索引
+- **逻辑隔离**：单 SQLite 控制库（核心，唯一内核后端）或外部 PostgreSQL 单库（仅非 core
+  mount）+ `tenant_id` + 复合索引
   （PG 的 RLS 可选），不是每租户一个进程/服务。
 
 ## 已实测
@@ -206,8 +207,9 @@ Windows 安装版未进 PATH 时用 `%LOCALAPPDATA%\Keel\keel.exe update`。
 ```
 
 - **事件日志是唯一真值**：每次状态变化一行 append-only 事件，checkpoint 只是投影；
-- **SSE 续传**：`Last-Event-ID`/`after` 游标 + 提交唤醒（SQLite 进程内 bus，PG
-  `LISTEN/NOTIFY`）+ 心跳；
+- **SSE 续传**：`Last-Event-ID`/`after` 游标 + 提交唤醒（SQLite 用 liustack/sqlite
+  `cdc.Watch` + `queue.Follow` 跨进程捕获 events 表变更；外部 PG mount 的 board 域用其自身
+  `LISTEN/NOTIFY` 语义）+ 心跳；
 - **64KiB 分块 blob**：`base64.NewEncoder`/整块 `Encode` + `io.Copy`，4 个 base64 字符 ≡ 3 个源字节，
   所以任意 wire offset 都能无损续传；
 - **反压三层**：阻塞 `Write` 提供天然背压，全局 token bucket 塑形总带宽，per-write deadline 杀慢客户端。
@@ -222,8 +224,8 @@ Windows 安装版未进 PATH 时用 `%LOCALAPPDATA%\Keel\keel.exe update`。
 |---|---|
 | 语言 | **Go 1.27.3** |
 | 智能体引擎 | 从 [pigo](https://github.com/smallnest/pigo)（MIT）搬运最小必要代码后改造；不 fork |
-| 状态存储 | **SQLite**（默认，控制库 + 每租户文件）；**外部 PostgreSQL 18** 作为 `postgres` mount |
-| 接入 | `net/http`（SSE 与图片流）、pgx/v5（postgres mount） |
+| 状态存储 | **SQLite**（唯一 kernel/core 后端，控制库 + 每租户文件，liustack/sqlite）；**外部 PostgreSQL 18** 只能作为非 core `postgres` mount |
+| 接入 | `net/http`（SSE 与图片流）、liustack/sqlite（内核/运行时）、pgx/v5（仅外部 postgres mount provider） |
 | 图片 | 数据库 64KiB 分块 `bytea`/`blob_chunks`（≤1MiB）＋ 本地内容寻址存储（>1MiB） |
 | 反压 | 全局带宽桶 + 三类分池 + 有界 worker + 慢客户端取消 + Range/offset 续传 |
 
@@ -265,12 +267,18 @@ TOML
 与 `KEEL_NO_AUTO_DB` 已删除，`KEEL_DSN` 也不再是隐式输入（只有 mount 的 `dsn_env`
 指定的变量名会被读取）。`keel db` 已删除。
 
-**使用外部 PostgreSQL**：显式声明一个 `postgres` mount，并把 core（或 board/superagent）
-指过去；`dsn_env` 只写变量名：
+**使用外部 PostgreSQL**：显式声明一个 `postgres` mount，并把它绑给 board / superagent 等
+非 core 命名空间（`core_mount` 必须是 SQLite mount；`postgres` core 会被配置加载以
+`storage.core_mount` 错误拒绝）；`dsn_env` 只写变量名：
 
 ```toml
 [storage]
-core_mount = "pg"
+core_mount = "local"
+
+[[storage.mounts]]
+name = "local"
+engine = "sqlite"
+path = "/var/lib/keel/keel.db"
 
 [[storage.mounts]]
 name = "pg"
@@ -282,14 +290,23 @@ profile = "cluster"
 
 ```bash
 export KEEL_TEAM_DSN='postgres://<user>@127.0.0.1:5432/keel?sslmode=disable'
+./keel storage bind board pg --project .
 ./keel serve --project .
 ```
 
 PG 由外部实例提供（本机、容器或托管都好）；Keel 不下载、不启动、也不内嵌 PostgreSQL。
-旧验收容器名 `keel-pg` 只是部分验收脚本的默认值，可用 `KEEL_TEST_DSN` 指向任意
-PostgreSQL 18。只有 `scripts/acceptance-perf.sh` 的 2GB cgroup 电池确实需要 Docker/Linux——
-这是 E0 容器电池标「平台受限」的原因，原生电池（conformance/mcp-apps/external/core）不依赖它。
-`cmd/runtime` 与 Docker 镜像仍是 PostgreSQL-only 容器运行时，不使用 mount 模型。
+PostgreSQL 只作为外挂存储器（非 core 命名空间的 mount provider），不是内核/核心后端。
+旧验收容器名 `keel-pg` 只服务 PostgreSQL 外部 mount / PG 集成测试，可用 `KEEL_TEST_DSN`
+指向任意 PostgreSQL 18。下游 runtime 验收脚本（`acceptance-drain.sh`、`acceptance-inflight.sh`、
+`external-gateway-smoke.sh`、`cmd/e2e`、`cmd/chaos`、`cmd/r1diff` 的候选侧）都改用 SQLite
+运行时 DSN（`sqlite:<path>`），不再需要 PostgreSQL 服务；只有容器/cgroup 电池
+（`scripts/acceptance-perf.sh`、`scripts/acceptance-handoff-rss.sh`、`scripts/acceptance-g5-*.sh`）
+需要 Docker/Linux——这是 E0 容器电池标「平台受限」的原因，原生电池（conformance/mcp-apps/external/core）
+不依赖它。固定 commit `e7361f8` 的 R1 基线早于 SQLite 适配器，仍只在 PostgreSQL 上跑（`-old-dsn`），
+候选侧走 SQLite（`-new-dsn`）。
+`cmd/runtime` 与 Docker 镜像已改为 SQLite 运行时（默认 `KEEL_DSN=sqlite:/data/runtime.db`，
+`/data` 卷；`-dsn postgres://...` 会被 typed 拒绝），不再需要 PostgreSQL 服务；它仍不使用
+`[[storage.mounts]]` 模型。
 
 完整命令（测试、E2E、压测、2GB cgroup 复跑）见 [docs/RUNBOOK.md](docs/RUNBOOK.md)。
 
@@ -304,9 +321,10 @@ shell 历史或 `ps` 输出里。
 ./keel serve --project .
 ```
 
-> `scripts/serve-local.sh` 经 `scripts/lib/keel-project-config.sh` 生成 mount 配置
-> （`storage.core_mount` + `[[storage.mounts]]`，PostgreSQL 为 `dsn_env`、SQLite 为
-> `path`/`tenants` 两种形态），不再写旧的单 DSN 键；它只是本地评审的便捷包装，
+> `scripts/serve-local.sh` 经 `scripts/lib/keel-project-config.sh` 生成 mount 配置：
+> `storage.core_mount` 恒为 SQLite（`KEEL_SQLITE_PATH`，默认配置目录下的 `keel.db`），
+> 旧的 `KEEL_DSN` 若存在只声明为**非 core** 的外部 `postgres` mount（供 board/superagent），
+> 绝不做 core mount（postgres core 在配置加载即被拒绝）。它只是本地评审的便捷包装，
 > 存储配置仍以 `keel serve --project` 读到的分层文档为准。
 
 - **人类**用账号用户名 + 密码登录（`KEEL_ACCOUNT_USERNAME` / `KEEL_ACCOUNT_PASSWORD`，或
@@ -346,7 +364,8 @@ env 文件路径：`FDE2E_ENV_PERSONAL`，默认取主仓根目录的 `.env.pers
   `[modules.board]` 的存储键（`backend`/`profile`/`dsn_env`/`sqlite_path`/`schema`）已删除，
   启动会按 key 报错并指向 `keel storage bind board`。SQLite mount 内 board 使用
   `<control>.board.db`，PostgreSQL mount 内默认 `keel_board` schema；同一 mount 内 board
-  不能与 core/superagent 指向同一文件/schema，跨进程 lease 需要 PostgreSQL mount。
+  不能与 core/superagent 指向同一文件/schema；core 只支持 SQLite 单进程 profile，board
+  需要 cluster 时使用外部 PostgreSQL mount。
   SQLite 承载 board 域数据（log、sync 队列、audit、automation）与 board 自有的配置表
   （`board_tenant_sync_entries` / `board_tenant_blob_keys`，由 board storage namespace 管理）；
   **附件字节仍走 keel blob store，凭据仍在 keel 的 `tenant_secrets`**。

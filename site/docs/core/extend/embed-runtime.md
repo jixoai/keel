@@ -38,18 +38,19 @@ Both entry points build the same pieces in the same order; `cmd/runtime` is the 
 
 `cmd/runtime` boot sequence (`cmd/runtime/main.go`):
 
-1. `store.Open(ctx, store.Config{...})` — the pgx pool (24 conns by default, `internal/store/store.go:76`).
-2. `kernel.NewPG(ctx, st.ControlDB())` — applies the base schema and kernel migrations
-   (`cmd/runtime/main.go:111`, `internal/kernel/pg.go:99`).
+1. `store.Open(ctx, store.Config{...})` — opens the SQLite core store (the kernel binds only
+   github.com/liustack/sqlite; a PostgreSQL DSN is refused with `store.ErrBackendUnsupported`).
+2. `kernel.NewSQLite(st, ...)` — applies the tenant-file migrations and binds the SQLite kernel
+   log store (`cmd/runtime/main.go:172`).
 3. `kernel.New(kernelLog, kernel.Options{Audit, Limits, OnCommit})` — the ledger object; `OnCommit`
-   feeds metrics without blocking the write path (`cmd/runtime/main.go:155`,
+   feeds metrics without blocking the write path (`cmd/runtime/main.go:179`,
    `internal/kernel/kernel.go:642`).
 4. `servicehost.Boot(ctx, cfg)` — resolves the default loadout from the tenant document, applies it
    through the service-graph engine, asserts every run-path service is `ACTIVE`, and starts the
-   host ticker that collects expired generations (`cmd/runtime/main.go:418`,
+   host ticker that collects expired generations (`cmd/runtime/main.go:435`,
    `internal/servicehost/host.go:254`).
 5. `httpapi.New(httpapi.Config{...})` — the HTTP/SSE shell reads its projection and write-path
-   handles from the **service instances**, not from globals (`cmd/runtime/main.go:539`).
+   handles from the **service instances**, not from globals (`cmd/runtime/main.go:556`).
 
 `servicehost.Config` is the embedding surface (`internal/servicehost/host.go:161`):
 
@@ -86,16 +87,16 @@ func main() {
     ctx := context.Background()
     log := slog.Default()
 
-    // 1. the ledger's storage
-    st, err := store.Open(ctx, store.Config{DSN: dsn, MaxConns: 24, MinConns: 8})
+    // 1. the ledger's storage (SQLite: the kernel binds only liustack/sqlite)
+    st, err := store.Open(ctx, store.Config{DSN: "sqlite:/data/runtime.db", Backend: store.BackendSQLite})
     if err != nil { panic(err) }
     defer st.Close()
 
-    // 2. the kernel (applies migrations; the only writer of events)
-    pgStore, err := kernel.NewPG(ctx, st.ControlDB())
+    // 2. the kernel (tenant-file migrations; the only writer of events)
+    kernelStore, err := kernel.NewSQLite(st)
     if err != nil { panic(err) }
     quotas := quota.New() // implements kernel.Limits
-    kern := kernel.New(pgStore, kernel.Options{
+    kern := kernel.New(kernelStore, kernel.Options{
         Audit: servicehost.NewAuditSink(log, servicehost.AuditOptions{}),
         Limits: quotas,
     })

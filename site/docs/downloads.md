@@ -317,9 +317,10 @@ need one manual upgrade first.
 
 ## Docker variant
 
-The image and compose file run `cmd/runtime`, which is PostgreSQL-only and does
-not use the mount model; PostgreSQL is an external service in the compose file,
-never embedded in the binary:
+The image and compose file run `cmd/runtime`, which is a self-contained SQLite
+runtime (the kernel binds only github.com/liustack/sqlite) and does not use the
+mount model; no PostgreSQL service is required. The image keeps its state in a
+`/data` volume (`KEEL_DSN=sqlite:/data/runtime.db`):
 
 ```bash
 docker compose up -d --build

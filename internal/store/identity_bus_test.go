@@ -3,7 +3,8 @@ package store
 // Cross-process identity wakeups (#118). Identity rows (accounts, Bots,
 // TeamBots) live in the tenant file; a second Store is the two-process
 // topology (its own pools, its own bus, only the file shared). The identity
-// stream shares the tenant data_version probe with session SSE.
+// stream keeps its own tenant data_version probe; session SSE uses the
+// liustack cdc/queue watcher and the two watches are independent.
 
 import (
 	"context"
@@ -139,13 +140,13 @@ func TestSQLiteCrossStoreIdentityWakeup(t *testing.T) {
 	case <-time.After(600 * time.Millisecond):
 	}
 
-	// The probe is shared with session SSE: an identity subscriber alone keeps
-	// it alive, and the last cancel stops it.
+	// An identity subscriber alone keeps the data_version probe alive; the last
+	// cancel stops it.
 	cancel()
 	waitForWatch(t, "identity probe stop", func() bool { return backend.activeWatches() == 0 })
 }
 
-func TestSQLiteIdentityAndSessionSubscribersShareOneProbe(t *testing.T) {
+func TestSQLiteIdentityAndSessionWatchersAreDecoupled(t *testing.T) {
 	control := filepath.Join(t.TempDir(), "control.db")
 	st := openSQLiteTestStore(t, control)
 	tenant, session := mustCreateSQLiteScope(t, st)
@@ -155,16 +156,18 @@ func TestSQLiteIdentityAndSessionSubscribersShareOneProbe(t *testing.T) {
 	defer cancelIdentity()
 	_, cancelSession := st.SubscribeSessionEvents(tenant, session)
 	defer cancelSession()
-	waitForWatch(t, "shared tenant probe", func() bool { return backend.activeWatches() == 1 })
-
-	// The last identity cancel must not stop a probe a session subscriber still
-	// depends on, and vice versa.
+	// Identity and session SSE are decoupled now: identity keeps the file
+	// data_version probe, session uses the cdc/queue watcher. Cancelling either
+	// stops only its own watch.
+	waitForWatch(t, "identity probe", func() bool { return backend.activeWatches() == 1 })
+	waitForWatch(t, "session cdc watcher", func() bool { return backend.cdcActiveWatches() == 1 })
 	cancelIdentity()
-	if backend.activeWatches() != 1 {
-		t.Fatalf("identity cancel stopped the shared probe (active=%d)", backend.activeWatches())
+	waitForWatch(t, "identity probe stop", func() bool { return backend.activeWatches() == 0 })
+	if backend.cdcActiveWatches() != 1 {
+		t.Fatalf("identity cancel stopped the cdc watcher (active=%d)", backend.cdcActiveWatches())
 	}
 	cancelSession()
-	waitForWatch(t, "shared probe stop", func() bool { return backend.activeWatches() == 0 })
+	waitForWatch(t, "cdc watcher stop", func() bool { return backend.cdcActiveWatches() == 0 })
 }
 
 // TestSQLiteTenantWatchRecoversAfterProbeDeath pins the recovery contract: a

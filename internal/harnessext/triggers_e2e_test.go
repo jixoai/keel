@@ -158,7 +158,7 @@ func TestTriggerWebhookHMACAndInitialCardE2E(t *testing.T) {
 	ctx := context.Background()
 	log := testLogger()
 
-	klog, err := kernel.NewPG(ctx, st.ControlDB())
+	klog, err := kernel.NewPGTestOnly(ctx, st.ControlDB())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -334,7 +334,7 @@ func TestTriggerConcurrencyLimitOverHTTP(t *testing.T) {
 	st := openTestStore(t)
 	ctx := context.Background()
 	log := testLogger()
-	klog, err := kernel.NewPG(ctx, st.ControlDB())
+	klog, err := kernel.NewPGTestOnly(ctx, st.ControlDB())
 	if err != nil {
 		t.Fatal(err)
 	}

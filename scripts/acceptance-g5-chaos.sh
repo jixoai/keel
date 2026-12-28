@@ -11,9 +11,10 @@
 # Usage:
 #   scripts/acceptance-g5-chaos.sh <evidence-dir>
 #
-# The DSN comes from KEEL_TEST_DSN or .env.local (never printed). The chaos
-# database is <test-db>_chaos and is dropped on exit. Subscale dry runs require
-# KEEL_G5_ALLOW_SUBSCALE=1; the formal gate requires 600s / 30s.
+# The runtime kernel binds only github.com/liustack/sqlite: the chaos database
+# is a fresh SQLite data directory (control runtime.db + runtime.db.tenants,
+# default /tmp/keel-g5-chaos-data-<db>) removed on exit. Subscale dry runs
+# require KEEL_G5_ALLOW_SUBSCALE=1; the formal gate requires 600s / 30s.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -26,7 +27,9 @@ KILL_EVERY="${KEEL_G5_CHAOS_KILL_EVERY:-30s}"
 SETTLE="${KEEL_G5_CHAOS_SETTLE:-20s}"
 PORT="${KEEL_G5_CHAOS_PORT:-13760}"
 ADMIN_KEY="${KEEL_G5_CHAOS_ADMIN_KEY:-g5-chaos-admin}"
-PG_CTR="${KEEL_PG_CTR:-keel-pg}"
+DB="${KEEL_G5_CHAOS_DB:-keel_g5_chaos_e2e}"
+DATA_DIR="${KEEL_G5_CHAOS_DATA_DIR:-/tmp/keel-g5-chaos-data-$DB}"
+CHAOS_DSN="sqlite:$DATA_DIR/runtime.db"
 RUNTIME_BIN="/tmp/keel-g5-chaos-runtime"
 CHAOS_BIN="/tmp/keel-g5-chaos"
 CAS="/tmp/keel-g5-chaos-cas"
@@ -48,42 +51,14 @@ if [ "${KEEL_G5_ALLOW_SUBSCALE:-0}" != "1" ]; then
   EXPECTED_KILLS=20
 fi
 
-if [ -z "${KEEL_TEST_DSN:-}" ]; then
-  [ -f .env.local ] || fatal "KEEL_TEST_DSN is unset and .env.local is missing"
-  KEEL_TEST_DSN=$(python3 -I - <<'PY'
-import re
-for line in open('.env.local', encoding='utf-8'):
-    m = re.match(r'\s*KEEL_TEST_DSN\s*=\s*(.*)$', line)
-    if not m:
-        continue
-    v = m.group(1).strip()
-    if len(v) >= 2 and v[0] == v[-1] and v[0] in "\"'":
-        v = v[1:-1]
-    print(v)
-    break
-PY
-)
-fi
-: "${KEEL_TEST_DSN:?set KEEL_TEST_DSN (or fill .env.local)}"
-
-DB=$(python3 -I - "$KEEL_TEST_DSN" <<'PY'
-import sys, urllib.parse
-print(urllib.parse.urlparse(sys.argv[1]).path.lstrip('/') + '_chaos')
-PY
-)
-CHAOS_DSN=$(python3 -I - "$KEEL_TEST_DSN" "$DB" <<'PY'
-import sys, urllib.parse
-u = urllib.parse.urlparse(sys.argv[1])
-print(urllib.parse.urlunparse(u._replace(path='/' + sys.argv[2])))
-PY
-)
-[ -n "$DB" ] || fatal "could not read a database name from the DSN"
+# Interlock: the script creates and removes this database directory. Refuse
+# names that do not look dedicated so a mistyped variable cannot wipe a shared
+# directory.
 case "$(printf %s "$DB" | tr '[:upper:]' '[:lower:]')" in
   *test*|*chaos*|*accept*|*e2e*|*smoke*) ;;
   *) fatal "refusing database \"$DB\": name must look dedicated (test/chaos/accept/e2e/smoke)" ;;
 esac
 
-docker exec "$PG_CTR" true >/dev/null 2>&1 || fatal "PostgreSQL container $PG_CTR is not running"
 for p in "$PORT" "$((PORT + 1))"; do
   if lsof -nP -iTCP:"$p" -sTCP:LISTEN >/dev/null 2>&1; then
     fatal "port $p is already in use: $(lsof -nP -iTCP:"$p" -sTCP:LISTEN | tail -1)"
@@ -102,10 +77,10 @@ cleanup() {
   {
     echo "exit=$code"
     echo "orphans_killed=${ORPHANS:-none}"
-    if docker exec "$PG_CTR" psql -U postgres -q -c "DROP DATABASE IF EXISTS \"$DB\" WITH (FORCE)" >/dev/null 2>&1; then
-      echo "database_dropped=$DB"
+    if rm -rf "$DATA_DIR" 2>/dev/null; then
+      echo "database_removed=$DATA_DIR"
     else
-      echo "database_drop=FAILED:$DB"
+      echo "database_remove=FAILED:$DATA_DIR"
     fi
     for p in "$PORT" "$((PORT + 1))"; do
       if lsof -nP -iTCP:"$p" -sTCP:LISTEN >/dev/null 2>&1; then
@@ -133,16 +108,15 @@ say "-- build runtime and harness"
 go build -o "$RUNTIME_BIN" ./cmd/runtime
 go build -o "$CHAOS_BIN" ./cmd/chaos
 
-say "-- fresh database $DB"
-docker exec "$PG_CTR" psql -U postgres -q \
-  -c "DROP DATABASE IF EXISTS \"$DB\" WITH (FORCE)" \
-  -c "CREATE DATABASE \"$DB\"" >/dev/null \
-  || fatal "could not reset database $DB"
+say "-- fresh SQLite database $DATA_DIR/runtime.db"
+rm -rf "$DATA_DIR" || fatal "could not reset database directory $DATA_DIR"
+mkdir -p "$DATA_DIR" || fatal "could not create database directory $DATA_DIR"
+if [ -e "$DATA_DIR/runtime.db" ] || [ -d "$DATA_DIR/runtime.db.tenants" ]; then
+  fatal "database $DATA_DIR/runtime.db is not fresh"
+fi
 
 say "-- run chaos (kill mode, faults unbounded within duration)"
 set +e
-# The DSN travels through KEEL_DSN (the harness's documented env fallback),
-# never as an argv element: `ps` must not be able to read the credential.
 KEEL_DSN="$CHAOS_DSN" "$CHAOS_BIN" -bin "$RUNTIME_BIN" -admin-key "$ADMIN_KEY" \
   -mode kill -faults 0 -port "$PORT" -sessions "$SESSIONS" \
   -duration "$DURATION" -kill-every "$KILL_EVERY" -settle "$SETTLE" \

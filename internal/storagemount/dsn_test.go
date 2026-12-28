@@ -5,6 +5,7 @@ package storagemount
 // configuration.
 
 import (
+	"errors"
 	"net/url"
 	"strings"
 	"testing"
@@ -172,7 +173,10 @@ func TestCoreStoreConfigUsesScheme(t *testing.T) {
 		t.Fatalf("MountName = %q", cfg.MountName)
 	}
 
-	// A postgres mount needs a resolved DSN and gets its schema parameter.
+	// A postgres mount can never become the core store: StoreConfig refuses it
+	// with the typed sentinel (storageengine.ValidateMounts rejects it at config
+	// load as well). External postgres mounts are opened by their own namespace
+	// providers, never through coreStoreConfig.
 	pg := storageengine.MountSpec{
 		Name: "team-pg", Engine: storageengine.KindPostgres,
 		Postgres: &storageengine.PostgresSettings{DSNEnv: "TEAM_DSN", Schema: "keel_team", MaxConns: 12},
@@ -181,22 +185,7 @@ func TestCoreStoreConfigUsesScheme(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewLayout: %v", err)
 	}
-	cfg, err = StoreConfig(pg, pgLayout, map[string]string{"team-pg": "postgres://db/keel"})
-	if err != nil {
-		t.Fatalf("StoreConfig: %v", err)
-	}
-	if string(cfg.Backend) != "postgres" {
-		t.Fatalf("backend = %q", cfg.Backend)
-	}
-	if !strings.Contains(cfg.DSN, "search_path=keel_team") {
-		t.Fatalf("postgres DSN = %q, want the schema pinned", cfg.DSN)
-	}
-	if cfg.MaxConns != 12 {
-		t.Fatalf("MaxConns = %d, want the mount value", cfg.MaxConns)
-	}
-
-	// A postgres mount with no resolved DSN is a typed refusal.
-	if _, err := StoreConfig(pg, pgLayout, nil); err == nil {
-		t.Fatal("StoreConfig accepted a postgres mount with no DSN")
+	if _, err := StoreConfig(pg, pgLayout, map[string]string{"team-pg": "postgres://db/keel"}); !errors.Is(err, storageengine.ErrPostgresCoreMount) {
+		t.Fatalf("StoreConfig(postgres) = %v, want ErrPostgresCoreMount", err)
 	}
 }

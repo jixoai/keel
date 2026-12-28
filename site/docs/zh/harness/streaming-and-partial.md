@@ -25,7 +25,7 @@ partial 旁路——以及围绕它们的交付保证：续传游标、唤醒、
 3. **响应头**——`text/event-stream`、`no-store`、`X-Accel-Buffering: no`，随后立刻 flush，
    让客户端看到流确实活着。
 4. **唤醒**——handler 订阅进程内 hub，由提交时的 PostgreSQL `LISTEN/NOTIFY` 唤醒；5 秒兜底
-   定时器覆盖通知丢失，15 秒心跳防止中间层回收空闲流（`internal/httpapi/hub.go:188`、`internal/httpapi/server.go:1292`）。
+   定时器覆盖通知丢失，15 秒心跳防止中间层回收空闲流（`internal/httpapi/hub.go:187`、`internal/httpapi/server.go:1292`）。
 5. **帧**——已提交事件写为 `id: <seq>\nevent: <kind>\ndata: <payload>\n\n`；`seq` 即续传
    游标（`internal/httpapi/server.go:1365`）。
 

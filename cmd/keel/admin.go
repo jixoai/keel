@@ -93,8 +93,9 @@ Storage:
   Without --project the global config is the storage source; an absent file is
   an error instead of a hidden PostgreSQL fallback. [server] tenant is the
   default tenant for bootstrap/reset when a project/config is used; an explicit
-  --tenant or KEEL_SERVE_TENANT still wins. "usage show" remains
-  PostgreSQL-only: SQLite projects have no usage_ledger table.
+  --tenant or KEEL_SERVE_TENANT still wins. "usage show" reads the SQLite
+  usage_ledger (tenant schema v34); the legacy global path without --project
+  still opens the configured core mount.
 
 The plaintext tenant API key is printed exactly once, by "tenant create" /
 "key create". It is stored only as a SHA-256 hash; there is no command that shows
@@ -736,10 +737,6 @@ func runAdminUsageShow(args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 	defer st.Close()
-	if st.Backend() == store.BackendSQLite {
-		fmt.Fprintln(stderr, "keel admin usage show: the usage ledger is PostgreSQL-only; SQLite projects do not expose it through this command")
-		return 1
-	}
 	if exists, err := st.TenantExists(ctx, tenantID); err != nil {
 		fmt.Fprintf(stderr, "keel admin: %v\n", err)
 		return 1

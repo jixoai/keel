@@ -137,6 +137,8 @@ var (
 	_ ExternalStore = (*PGStore)(nil)
 	_ ExternalStore = (*MemStore)(nil)
 	_ RunPinStore   = (*MemStore)(nil)
+	_ RunPinStore   = (*SQLiteStore)(nil)
+	_ ExternalStore = (*SQLiteStore)(nil)
 )
 
 // pinSummary renders a pin for diagnostics.

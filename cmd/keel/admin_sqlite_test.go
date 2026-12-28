@@ -209,15 +209,15 @@ func TestAdminProjectBootstrapAndResetSQLite(t *testing.T) {
 		t.Fatalf("quota show did not report the SQLite quota:\n%s", stdout.String())
 	}
 
-	// The usage ledger is a PostgreSQL table; the command refuses explicitly
-	// instead of leaking the store's fail-closed internal error.
+	// The usage ledger is also a SQLite tenant table (schema v34), so the
+	// command succeeds and reports both token and byte dimensions.
 	stdout.Reset()
 	stderr.Reset()
 	if code := runAdminCmd([]string{
 		"usage", "show", "--project", root, "--config", globalPath,
 		"--tenant", tenantID.String(),
-	}, &stdout, &stderr); code != 1 || !strings.Contains(stderr.String(), "PostgreSQL-only") {
-		t.Fatalf("usage show on SQLite: exit=%d stderr=%s", code, stderr.String())
+	}, &stdout, &stderr); code != 0 || !strings.Contains(stdout.String(), "tokens") || !strings.Contains(stdout.String(), "bytes") {
+		t.Fatalf("usage show on SQLite: exit=%d stdout=%s stderr=%s", code, stdout.String(), stderr.String())
 	}
 }
 

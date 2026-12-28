@@ -10,7 +10,7 @@
 # 5.5 and 3.6).
 #
 # What this starts:
-#   * a throwaway PostgreSQL cluster under the run directory (scripts/lib/temp-pg.sh);
+#   * a dedicated SQLite core control file under the run directory;
 #   * one deterministic scripted model (OpenAI Chat Completions streaming) that
 #     records every request body under the run directory;
 #   * tenant A on port A and tenant B on port B, both `keel serve` with
@@ -32,12 +32,10 @@
 #   KEEL_E2E_KEEP_STACK=1 ...        # keep servers/PG/secrets for debug
 #
 # Requirements: go, node, python3, nsh (unless a build is supplied), the
-# PostgreSQL 18 server tools (initdb/pg_ctl/createdb), Google Chrome, playwright-core.
+# Google Chrome, playwright-core.
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-# shellcheck source=lib/temp-pg.sh
-source "$ROOT/scripts/lib/temp-pg.sh"
 RUN_DIR="${KEEL_E2E_RUN_DIR:-$ROOT/.agents/reports/keel/attachment-e2e-$(date +%F-%H%M%S)}"
 EVIDENCE="${KEEL_E2E_EVIDENCE:-$ROOT/openspec/changes/keel-plugin-attachment/evidence/ui}"
 SECRETS="$RUN_DIR/secrets"
@@ -48,7 +46,6 @@ SKIP_BUILD="${KEEL_E2E_SKIP_BUILD:-0}"
 SERVER_PID=""
 SERVER_B_PID=""
 MODEL_PID=""
-PG_STARTED=0
 DB_NAME="keel_attachment_e2e_$(date +%s)"
 TENANT="$(python3 -c 'import uuid; print(uuid.uuid4())')"
 TENANT_B="$(python3 -c 'import uuid; print(uuid.uuid4())')"
@@ -79,9 +76,10 @@ cleanup() {
   if command -v lsof >/dev/null 2>&1 && [[ -n "${PORT_B:-}" ]]; then
     lsof -nP -iTCP:"$PORT_B" -sTCP:LISTEN >/dev/null 2>&1 && port_b_free="no" || port_b_free="yes"
   fi
-  if [[ "$PG_STARTED" == "1" ]]; then
-    temp_pg_stop "$RUN_DIR/pg"
-    if [[ -f "$RUN_DIR/pg/postmaster.pid" ]] && kill -0 "$(head -1 "$RUN_DIR/pg/postmaster.pid" 2>/dev/null)" 2>/dev/null; then
+  if [[ -n "${DB_PATH:-}" ]]; then
+    rm -f "$DB_PATH" "$DB_PATH-wal" "$DB_PATH-shm" 2>/dev/null || true
+    rm -rf "$DB_PATH.tenants" 2>/dev/null || true
+    if [[ -e "$DB_PATH" || -e "$DB_PATH.tenants" ]]; then
       pg_stopped="no"
     else
       pg_stopped="yes"
@@ -159,8 +157,7 @@ pick_port() {
 PORT="${KEEL_E2E_PORT:-$(pick_port 13600 13680)}"
 PORT_B="${KEEL_E2E_PORT_B:-$(pick_port 13681 13720)}"
 MODEL_PORT="${KEEL_E2E_SCRIPTED_PORT:-$(pick_port 13790 13799)}"
-PG_PORT="$(pick_port 13721 13789)"
-[[ -n "$PORT" && -n "$PORT_B" && -n "$MODEL_PORT" && -n "$PG_PORT" ]] || fail "no free ports in 13600-13799"
+[[ -n "$PORT" && -n "$PORT_B" && -n "$MODEL_PORT" ]] || fail "no free ports in 13600-13799"
 [[ "$PORT" != "$PORT_B" && "$PORT" != "$MODEL_PORT" && "$PORT_B" != "$MODEL_PORT" ]] || fail "port collision"
 
 # ---- 2. build artifacts ---------------------------------------------------
@@ -241,12 +238,18 @@ with open(out, "w", encoding="utf-8") as fh:
     fh.write("\n")
 PY
 
-# ---- 4. disposable PostgreSQL --------------------------------------------
-say "starting a throwaway PostgreSQL cluster on 127.0.0.1:$PG_PORT"
-DSN="$(temp_pg_start "$RUN_DIR/pg" "$PG_PORT" "$DB_NAME")" || { cat "$RUN_DIR/pg/initdb.log" >&2 2>/dev/null || true; fail "initdb/pg_ctl failed"; }
-PG_STARTED=1
+# ---- 4. dedicated SQLite core file ----------------------------------------
+# The core mount is SQLite (the kernel binds only github.com/liustack/sqlite; a
+# postgres core is refused at config load). The lane owns one control file under
+# its run directory and removes it (with its tenant dir) on exit.
+DB_PATH="$RUN_DIR/$DB_NAME.db"
+rm -f "$DB_PATH" "${DB_PATH}-wal" "${DB_PATH}-shm" 2>/dev/null || true
+rm -rf "${DB_PATH}.tenants" 2>/dev/null || true
+DSN="sqlite:$DB_PATH"
 printf '%s\n' "$DSN" > "$RUN_DIR/dsn"
 chmod 600 "$RUN_DIR/dsn"
+printf 'sqlite:%s\n' "$DB_PATH" > "$RUN_DIR/core-path"
+
 
 # ---- 5. deterministic scripted model -------------------------------------
 say "starting scripted model on 127.0.0.1:$MODEL_PORT"
@@ -270,11 +273,10 @@ PROJECT_A="$RUN_DIR/serve-project-a"
 # shellcheck source=../lib/keel-project-config.sh
 source "$ROOT/scripts/lib/keel-project-config.sh"
 keel_write_serve_project "$PROJECT_A" \
-  --addr "127.0.0.1:$PORT" --auth required --tenant "$TENANT" --dsn-env KEEL_DSN >/dev/null \
+  --addr "127.0.0.1:$PORT" --auth required --tenant "$TENANT" --sqlite-path "$DB_PATH" >/dev/null \
   || fail "could not write $PROJECT_A/keel.toml"
 say "starting keel serve (tenant A) on 127.0.0.1:$PORT (evidence $EVIDENCE)"
 KEEL_HOME="$RUN_DIR/home" \
-KEEL_DSN="$DSN" \
 KEEL_BOOTSTRAP_TOKEN="$(cat "$SECRETS/bootstrap.token")" \
 KEEL_SECRET_KEY="$(cat "$SECRETS/secret.key")" \
 KEEL_MODELS_CONFIG="$MODELS_CONFIG" \
@@ -306,17 +308,16 @@ rm -f "$SECRETS/admin.initial" "$SECRETS/auth.json"
 
 # ---- 8. tenant B account and server -------------------------------------
 say "seeding tenant B ($TENANT_B)"
-KEEL_DSN="$DSN" "$RUN_DIR/seed-tenant" \
+KEEL_SQLITE_PATH="$DB_PATH" "$RUN_DIR/seed-tenant" \
   -tenant "$TENANT_B" -username tenant-b-admin -password "$(cat "$SECRETS/tenant-b.password")" \
   || fail "seed-tenant failed"
 
 PROJECT_B="$RUN_DIR/serve-project-b"
 keel_write_serve_project "$PROJECT_B" \
-  --addr "127.0.0.1:$PORT_B" --auth required --tenant "$TENANT_B" --dsn-env KEEL_DSN >/dev/null \
+  --addr "127.0.0.1:$PORT_B" --auth required --tenant "$TENANT_B" --sqlite-path "$DB_PATH" >/dev/null \
   || fail "could not write $PROJECT_B/keel.toml"
 say "starting keel serve (tenant B) on 127.0.0.1:$PORT_B"
 KEEL_HOME="$RUN_DIR/home-b" \
-KEEL_DSN="$DSN" \
 KEEL_SECRET_KEY="$(cat "$SECRETS/secret.key")" \
 KEEL_MODELS_CONFIG="$MODELS_CONFIG" \
 KEEL_E2E_MODEL_KEY="e2e-scripted-key" \
@@ -338,6 +339,7 @@ export E2E_BASE_B="http://127.0.0.1:$PORT_B"
 export E2E_EVIDENCE="$EVIDENCE"
 export E2E_RUN_DIR="$RUN_DIR"
 export E2E_WORKTREE="$ROOT"
+export E2E_REPO_ROOT="$ROOT"
 export E2E_HEAD_COMMIT="$(cd "$ROOT" && git rev-parse HEAD)"
 [[ -n "${E2E_COVERAGE_BASE:-}" ]] && export E2E_COVERAGE_BASE
 export E2E_ADMIN_USERNAME="e2e-admin"

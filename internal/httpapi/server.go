@@ -1291,11 +1291,11 @@ func (s *Server) streamEvents(w http.ResponseWriter, r *http.Request) {
 	}
 	heartbeat := time.NewTicker(15 * time.Second)
 	defer heartbeat.Stop()
-	// NOTIFY (PostgreSQL) or the SQLite wakeups (the in-process commit bus plus
-	// the per-tenant PRAGMA data_version probes) are the primary signal. The
-	// timer is only a safety net for a missed notification: 5s on PostgreSQL, a
-	// longer 30s sweep on SQLite where the probe normally delivers in ≤250ms and
-	// this timer only covers a probe that could not start.
+	// NOTIFY (external PG mount) or the SQLite liustack cdc/queue Follow watcher
+	// (same-process and cross-process commits) are the primary signal. The timer
+	// is only a safety net for a missed notification: 5s on PostgreSQL, a longer
+	// 30s sweep on SQLite where cdc normally delivers well within 1s and this
+	// timer only covers a watcher that could not start.
 	fallbackInterval := 5 * time.Second
 	if s.cfg.Hub != nil && s.cfg.Hub.LocalWakeups() {
 		fallbackInterval = 30 * time.Second

@@ -120,7 +120,7 @@ func newPGHarness(t *testing.T) *harness {
 		t.Fatalf("open store: %v", err)
 	}
 	t.Cleanup(st.Close)
-	kpg, err := kernel.NewPG(ctx, st.ControlDB())
+	kpg, err := kernel.NewPGTestOnly(ctx, st.ControlDB())
 	if err != nil {
 		t.Fatalf("open kernel pg store: %v", err)
 	}

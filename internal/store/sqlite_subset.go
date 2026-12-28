@@ -72,6 +72,11 @@ type sqliteSubset interface {
 	// failed query), so the caller can drop a dead probe entry and let a later
 	// subscriber start a fresh one.
 	watchTenantEvents(ctx context.Context, tenantID uuid.UUID, signal func()) (stop func(), done <-chan struct{}, err error)
+	// watchTenantSessionCDC starts one liustack cdc/queue Follow watcher on the
+	// tenant's events table (cdc_watch.go). It holds a tenant-pool reference
+	// until stop/done cleanup runs; onWake is the per-session/coarse refractory
+	// callback invoked from the Follow goroutine.
+	watchTenantSessionCDC(ctx context.Context, tenantID uuid.UUID, onWake func(all bool, sessions []uuid.UUID)) (stop func(), done <-chan struct{}, err error)
 
 	createSession(context.Context, uuid.UUID, uuid.UUID) error
 	getSessionOwnership(context.Context, uuid.UUID, uuid.UUID) (SessionOwnership, error)
@@ -192,6 +197,10 @@ type sqliteSubset interface {
 	appendByteUsage(context.Context, ByteUsageRecord) (bool, error)
 	sumByteUsage(context.Context, ByteUsageQuery) ([]ByteUsageTotals, error)
 	tenantStoredBytes(context.Context, uuid.UUID) (int64, error)
+	// Provider token usage ledger (sqlite_usage.go, tenant schema v34). The
+	// same key/upgrade semantics as PostgreSQL's usage_ledger.
+	appendUsage(context.Context, UsageRecord) (bool, error)
+	sumUsage(context.Context, UsageQuery) ([]UsageTotals, error)
 
 	createSubmission(context.Context, SubmissionRow) (SubmissionRow, bool, error)
 	getSubmissionByRequest(context.Context, uuid.UUID, uuid.UUID, string) (SubmissionRow, error)

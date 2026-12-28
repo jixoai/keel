@@ -1,43 +1,56 @@
 package main
 
-// The runtime is still PostgreSQL-only. These tests pin that a SQLite DSN is a
-// typed startup refusal instead of a panic in the pgx-only serve graph.
+// The runtime is a SQLite graph now: a sqlite:<path> DSN is accepted and a
+// PostgreSQL DSN is a typed startup refusal.
 
 import (
 	"context"
 	"errors"
-	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/jixoai/keel/internal/store"
 )
 
-func TestRuntimeRejectsSQLiteDSN(t *testing.T) {
+func TestRuntimeAcceptsSQLiteDSN(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "control.db")
-	_, err := openRuntimeStore(context.Background(), "sqlite:"+path)
-	if !errors.Is(err, store.ErrBackendUnsupported) {
-		t.Fatalf("openRuntimeStore(SQLite) = %v, want ErrBackendUnsupported", err)
+	st, err := openRuntimeStore(context.Background(), "sqlite:"+path)
+	if err != nil {
+		t.Fatalf("openRuntimeStore(SQLite) = %v, want success", err)
 	}
-	if _, statErr := os.Stat(path); !os.IsNotExist(statErr) {
-		t.Fatalf("rejected runtime open created %s (stat error %v)", path, statErr)
+	defer st.Close()
+	if st.Backend() != store.BackendSQLite {
+		t.Fatalf("backend = %q, want sqlite", st.Backend())
 	}
 }
 
-func TestRequirePostgresRejectsSQLiteStore(t *testing.T) {
-	dir := t.TempDir()
-	st, err := store.Open(context.Background(), store.Config{
-		Backend: store.BackendSQLite,
-		DSN:     "sqlite:" + filepath.Join(dir, "control.db"),
-	})
-	if err != nil {
-		t.Fatalf("open SQLite store: %v", err)
+func TestRuntimeRejectsPostgresDSN(t *testing.T) {
+	for _, dsn := range []string{"postgres://localhost/keel", "postgresql://localhost/keel"} {
+		st, err := openRuntimeStore(context.Background(), dsn)
+		if err == nil {
+			st.Close()
+			t.Fatalf("openRuntimeStore(%q) succeeded, want a typed refusal", dsn)
+		}
+		if !errors.Is(err, store.ErrBackendUnsupported) {
+			t.Fatalf("openRuntimeStore(%q) = %v, want ErrBackendUnsupported", dsn, err)
+		}
+		if !strings.Contains(err.Error(), "sqlite") {
+			t.Fatalf("refusal %q does not name sqlite", err.Error())
+		}
 	}
-	defer st.Close()
-	if err := st.RequirePostgres(); !errors.Is(err, store.ErrUnsupported) {
-		t.Fatalf("RequirePostgres() = %v, want ErrUnsupported", err)
+}
+
+func TestRuntimeRejectsEmptyDSN(t *testing.T) {
+	if _, err := openRuntimeStore(context.Background(), ""); !errors.Is(err, store.ErrBackendUnsupported) {
+		t.Fatalf("openRuntimeStore(empty) = %v, want ErrBackendUnsupported", err)
 	}
-	if st.PoolForTest() != nil {
-		t.Fatal("SQLite store exposed a PostgreSQL pool")
+}
+
+func TestDefaultRuntimeDSNIsSQLite(t *testing.T) {
+	t.Setenv("KEEL_HOME", t.TempDir())
+	dsn := defaultRuntimeDSN("")
+	if !strings.HasPrefix(dsn, "sqlite:") || !strings.HasSuffix(dsn, "runtime.db") {
+		t.Fatalf("defaultRuntimeDSN = %q, want sqlite:<KEEL_HOME>/data/runtime.db", dsn)
 	}
 }

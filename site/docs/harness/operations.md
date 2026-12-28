@@ -39,9 +39,11 @@ and module topology come only from that document; `keel serve`/`keel daemon`
 reject the legacy topology flags and env (`--dsn`, `--tenant`, `--auth`, `--addr`,
 `KEEL_DSN`, `KEEL_SERVE_TENANT`, `KEEL_CONFIG_FILE`, `KEEL_BOARD_*`, ...).
 
-For an external PostgreSQL database, declare a second mount and point
-`core_mount` at it (`dsn_env` names the environment variable; the DSN itself is
-never written to the document). See
+For an external PostgreSQL database, declare a second mount and bind a non-core
+namespace (for example `board`) to it with `keel storage bind board <mount>`
+(`dsn_env` names the environment variable; the DSN itself is never written to the
+document). `core_mount` must stay SQLite; a PostgreSQL core is rejected at
+config load. See
 [Storage mounts](https://github.com/jixoai/keel/blob/main/docs/STORAGE-MOUNTS.md).
 
 | Variable / flag | Meaning | Default |
@@ -95,8 +97,8 @@ Operational facts worth knowing before you expose the port:
 - `keel serve` is **single-tenant** (`[server].tenant` in the project config);
   multi-tenant reuse needs the multi-tenant front (that is a product decision,
   not a flag).
-- The process is stateless: every fact is in the core mount (SQLite files by
-  default, or an external PostgreSQL mount) plus the CAS for large blobs, so
+- The process is stateless: every fact is in the core mount (SQLite files only; PostgreSQL is
+  an external mount for non-core namespaces) plus the CAS for large blobs, so
   `kill -9` is a supported failure mode, not an incident
   (`docs/ARCHITECTURE.md` §3). A SQLite deployment is single-process: stop the
   old process before the new binary starts.

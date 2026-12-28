@@ -2,7 +2,9 @@ package storagemount
 
 // Read-only mount probes. Both engines are checked without opening a keel
 // store, migrating, or creating anything: a probe of an unbound mount must leave
-// no trace on disk or in the database.
+// no trace on disk or in the database. A postgres probe serves external
+// non-core mounts (board/superagent/plugins); postgres can never be the core
+// mount (storageengine.ValidateMounts refuses it).
 
 import (
 	"context"

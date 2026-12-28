@@ -9,8 +9,9 @@
 # Isolated real-service E2E stack for change keel-bot-identity-access (A6).
 #
 # What this starts (nothing here is shared with a developer deployment):
-#   * a throwaway PostgreSQL database on the existing local server
-#     (keel_e2e_identity_<epoch>), created and dropped by this script;
+#   * a dedicated SQLite control file under the run directory (core mount; the
+#     kernel binds only github.com/liustack/sqlite), created and removed by
+#     this script;
 #   * one fresh tenant UUID;
 #   * one `keel serve` (auth=required in the generated project config) on a free
 #     port in 13600-13799;
@@ -27,7 +28,7 @@
 #   KEEL_E2E_SKIP_BUILD=1 scripts/keel-identity-e2e/run.sh
 #   KEEL_E2E_KEEP_STACK=1 ...                       # keep server/DB for debug
 #
-# Requirements: docker (the local keel-pg container), node, python3, nsh, go.
+# Requirements: node, python3, nsh, go (SQLite core; no PostgreSQL needed).
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -38,15 +39,13 @@ SECRETS="$RUN_DIR/secrets"
 LOG="$RUN_DIR/serve.log"
 DB="keel_e2e_identity_$(date +%s)"
 TENANT="$(python3 -c 'import uuid; print(uuid.uuid4())')"
-PG_CONTAINER="${KEEL_E2E_PG_CONTAINER:-keel-pg}"
-PG_USER="${KEEL_E2E_PG_USER:-postgres}"
 ENV_FILE="${FDE2E_ENV_PERSONAL:-$MAIN/.env.personal}"
 KEEP_STACK="${KEEL_E2E_KEEP_STACK:-0}"
 SKIP_BUILD="${KEEL_E2E_SKIP_BUILD:-0}"
 SERVER_PID=""
 SCRIPTED_PID=""
 SCRIPTED_PORT=""
-DB_CREATED=0
+DB_PATH=""
 STARTED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 
 say() { printf '%s\n' "$*"; }
@@ -75,21 +74,13 @@ cleanup() {
   if [[ "$KEEP_STACK" == "1" ]]; then
     say "kept stack: db=$DB port=${PORT:-} pid=${SERVER_PID:-} dir=$RUN_DIR"
   else
-    if [[ "$DB_CREATED" == "1" ]]; then
-      docker exec "$PG_CONTAINER" dropdb -U "$PG_USER" --force --if-exists "$DB" >/dev/null 2>&1 || true
-    fi
-    if docker exec "$PG_CONTAINER" psql -U "$PG_USER" -Atc \
-        "select 1 from pg_database where datname='$DB'" 2>/dev/null | grep -q '^1$'; then
-      db_gone="no"
-    else
-      db_gone="yes"
-    fi
-    if [[ -n "${LEGACY_DB:-}" ]]; then
-      if docker exec "$PG_CONTAINER" psql -U "$PG_USER" -Atc \
-          "select 1 from pg_database where datname='$LEGACY_DB'" 2>/dev/null | grep -q '^1$'; then
-        legacy_gone="no"
+    if [[ -n "$DB_PATH" ]]; then
+      rm -f "$DB_PATH" "$DB_PATH-wal" "$DB_PATH-shm" 2>/dev/null || true
+      rm -rf "$DB_PATH.tenants" 2>/dev/null || true
+      if [[ -e "$DB_PATH" || -e "$DB_PATH.tenants" ]]; then
+        db_gone="no"
       else
-        legacy_gone="yes"
+        db_gone="yes"
       fi
     fi
     rm -rf "$SECRETS" "$RUN_DIR/dsn" "$RUN_DIR/legacy-dsn" 2>/dev/null || true
@@ -163,25 +154,16 @@ else
   [[ -n "$SCRIPTED_PORT" ]] || fail "no free scripted-model port in 13790-13799"
 fi
 
-# ---- 2. DSN: derive the throwaway database from the personal DSN ----------
-python3 - "$ENV_FILE" "$DB" "$RUN_DIR/dsn" <<'PY'
-import re, sys, urllib.parse
-env_file, db, out = sys.argv[1:]
-dsn = ""
-for line in open(env_file, encoding="utf-8"):
-    m = re.match(r"^KEEL_DSN=(.*)$", line.strip())
-    if m:
-        dsn = m.group(1).strip().strip('"').strip("'")
-        break
-if not dsn:
-    raise SystemExit("KEEL_DSN is not set in " + env_file)
-parsed = urllib.parse.urlparse(dsn)
-if parsed.scheme not in ("postgres", "postgresql"):
-    raise SystemExit("KEEL_DSN is not a postgres URL")
-open(out, "w", encoding="utf-8").write(urllib.parse.urlunparse(parsed._replace(path="/" + db)))
-PY
+# ---- 2. dedicated SQLite core file ----------------------------------------
+# Core storage is SQLite (the kernel binds only github.com/liustack/sqlite; a
+# postgres core is refused at config load). The lane owns one control file under
+# its run directory (name contains e2e) and removes it on exit.
+DB_PATH="$RUN_DIR/$DB.db"
+rm -f "$DB_PATH" "$DB_PATH-wal" "$DB_PATH-shm" 2>/dev/null || true
+rm -rf "$DB_PATH.tenants" 2>/dev/null || true
+DSN="sqlite:$DB_PATH"
+printf '%s\n' "$DSN" > "$RUN_DIR/dsn"
 chmod 600 "$RUN_DIR/dsn"
-DSN="$(cat "$RUN_DIR/dsn")"
 
 # ---- 3. secrets and build artifacts ---------------------------------------
 python3 - "$SECRETS" <<'PY'
@@ -255,10 +237,9 @@ if [[ ! -f "$WEB_DIR/Keel/index.html" && ! -f "$WEB_DIR/index.html" ]]; then
 fi
 
 # ---- 4. database ----------------------------------------------------------
-say "creating database $DB on $PG_CONTAINER"
-docker exec "$PG_CONTAINER" dropdb -U "$PG_USER" --if-exists "$DB" >/dev/null 2>&1 || true
-docker exec "$PG_CONTAINER" createdb -U "$PG_USER" "$DB" || fail "createdb failed"
-DB_CREATED=1
+say "initializing SQLite core file $DB_PATH"
+rm -f "$DB_PATH" "$DB_PATH-wal" "$DB_PATH-shm" 2>/dev/null || true
+rm -rf "$DB_PATH.tenants" 2>/dev/null || true
 
 # ---- 4b. deterministic scripted model ------------------------------------
 SCRIPTED_LOG="$RUN_DIR/scripted-model.jsonl"
@@ -289,10 +270,9 @@ PROJECT="$RUN_DIR/serve-project"
 # shellcheck source=../lib/keel-project-config.sh
 source "$ROOT/scripts/lib/keel-project-config.sh"
 keel_write_serve_project "$PROJECT" \
-  --addr "127.0.0.1:$PORT" --auth required --tenant "$TENANT" --dsn-env KEEL_DSN >/dev/null \
+  --addr "127.0.0.1:$PORT" --auth required --tenant "$TENANT" --sqlite-path "$DB_PATH" >/dev/null \
   || fail "could not write $PROJECT/keel.toml"
 say "starting keel serve on 127.0.0.1:$PORT (evidence $RUN_DIR)"
-KEEL_DSN="$DSN" \
 KEEL_BOOTSTRAP_TOKEN="$(cat "$SECRETS/bootstrap.token")" \
 KEEL_SECRET_KEY="$(cat "$SECRETS/secret.key")" \
 KEEL_MODELS_CONFIG="$MODELS_CONFIG" \
@@ -320,21 +300,10 @@ if [[ "$READY" != "1" ]]; then
   fail "server did not become healthy on 127.0.0.1:$PORT"
 fi
 
-# ---- 6. legacy-schema negative database (independent) ---------------------
-LEGACY_DB="keel_e2e_identity_legacy_$(date +%s)"
-docker exec "$PG_CONTAINER" dropdb -U "$PG_USER" --if-exists "$LEGACY_DB" >/dev/null 2>&1 || true
-docker exec "$PG_CONTAINER" createdb -U "$PG_USER" "$LEGACY_DB" || fail "legacy createdb failed"
-docker exec "$PG_CONTAINER" psql -U "$PG_USER" -d "$LEGACY_DB" -v ON_ERROR_STOP=1 -c \
-  "CREATE TABLE public.agents (tenant_id uuid NOT NULL); INSERT INTO public.agents VALUES (gen_random_uuid());" \
-  >/dev/null || fail "legacy fixture setup failed"
-python3 - "$DSN" "$LEGACY_DB" "$RUN_DIR/legacy-dsn" <<'PY'
-import sys, urllib.parse
-dsn, db, out = sys.argv[1:]
-p = urllib.parse.urlparse(dsn)
-open(out, "w", encoding="utf-8").write(urllib.parse.urlunparse(p._replace(path="/" + db)))
-PY
-chmod 600 "$RUN_DIR/legacy-dsn"
-LEGACY_DSN="$(cat "$RUN_DIR/legacy-dsn")"
+# ---- 6. legacy-schema negative fixture ------------------------------------
+# The legacy `agents` row refusal is a PostgreSQL schema trigger fixture; the
+# core mount is SQLite here, so no legacy fixture is created and the browser
+# lane skips that check (E2E_LEGACY_DSN_FILE unset).
 
 # ---- 7. browser lane ------------------------------------------------------
 export E2E_BASE="http://127.0.0.1:$PORT"
@@ -354,12 +323,9 @@ export E2E_BOB_PASSWORD_FILE="$SECRETS/bob.password"
 export E2E_MEMBER_PASSWORD_FILE="$SECRETS/member.password"
 export E2E_KEEL_BIN="$BIN"
 export E2E_DSN_FILE="$RUN_DIR/dsn"
+export E2E_PROJECT="$PROJECT"
 export E2E_DB="$DB"
-export E2E_LEGACY_DSN_FILE="$RUN_DIR/legacy-dsn"
-export E2E_LEGACY_DB="$LEGACY_DB"
 export E2E_TENANT="$TENANT"
-export E2E_PG_CONTAINER="$PG_CONTAINER"
-export E2E_PG_USER="$PG_USER"
 export E2E_CHROME="${E2E_CHROME:-/Applications/Google Chrome.app/Contents/MacOS/Google Chrome}"
 export PLAYWRIGHT_CORE="${PLAYWRIGHT_CORE:-/Users/kzf/.npm/_npx/e41f203b7505f1fb/node_modules/playwright-core/index.mjs}"
 export E2E_HEADLESS="${E2E_HEADLESS:-true}"
@@ -369,9 +335,6 @@ node "$ROOT/scripts/keel-identity-e2e/e2e.mjs"
 E2E_CODE=$?
 set -e
 
-# Drop the legacy fixture database as soon as the lane is done; the primary DB
-# is dropped by cleanup.
-docker exec "$PG_CONTAINER" dropdb -U "$PG_USER" --force --if-exists "$LEGACY_DB" >/dev/null 2>&1 || true
 
 if [[ -f "$RUN_DIR/steps.json" ]]; then
   node "$ROOT/scripts/keel-identity-e2e/report-gen.mjs" "$RUN_DIR" || fail "report generation failed"

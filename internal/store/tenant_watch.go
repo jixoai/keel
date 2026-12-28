@@ -3,21 +3,22 @@ package store
 // Cross-process tenant-file wakeups for the embedded SQLite profile.
 //
 // A commit made by another process (an overlapping upgrade, the CLI, an
-// external writer) never reaches this process's in-memory buses, so an open SSE
-// stream would wait for its fallback scan. SQLite's PRAGMA data_version is the
-// portable signal that some other connection committed a change to the file;
-// sqliteadapter.WatchDataVersion turns it into a coalescing channel.
+// external writer) never reaches this process's in-memory identity fanout, so
+// an open identity SSE stream would wait for its fallback scan. SQLite's PRAGMA
+// data_version is the portable signal that some other connection committed a
+// change to the file; sqliteadapter.WatchDataVersion turns it into a coalescing
+// channel.
 //
 // The probes are reference-counted per tenant, not per session or subscriber:
 // one probe per open tenant file is enough, because a data_version change names
-// no row. Session SSE (event_bus.go) and identity SSE (identity_bus.go) share
-// it: the first subscriber of either kind starts it, later subscribers share
-// it, and the last cancel stops it and releases the tenant handle the probe
-// held. That reference keeps the file out of the tenant LRU's eviction target
-// set for as long as an SSE stream depends on it. A tenant whose probe cannot
-// start (for example, its file cannot be opened) leaves its subscriptions
-// working: session SSE keeps the 30s safety scan and identity SSE keeps its
-// in-process hub.
+// no row. This probe serves identity SSE (identity_bus.go) only: session SSE
+// uses the liustack cdc/queue Follow watcher (cdc_watch.go) so identity keeps
+// one coarse file-change detector across many identity tables. The last cancel
+// stops the probe and releases the tenant handle the probe held. That reference
+// keeps the file out of the tenant LRU's eviction target set for as long as an
+// identity stream depends on it. A tenant whose probe cannot start (for
+// example, its file cannot be opened) leaves identity subscriptions working
+// through the in-process identity hub (PublishTenantIdentityEvent).
 
 import (
 	"context"
@@ -29,8 +30,8 @@ import (
 	"github.com/google/uuid"
 )
 
-// tenantEventWatch is one cross-process probe and the number of live session
-// subscribers depending on it. The entry is published in the map before the
+// tenantEventWatch is one cross-process identity probe and the number of live
+// identity subscribers depending on it. The entry is published in the map before the
 // probe starts, because starting can cold-open the tenant file (migration,
 // bounded busy retries) and that must not hold watchMu. stop is nil until the
 // start attempt finishes (or forever, when it failed); stopped marks an entry
@@ -42,17 +43,15 @@ import (
 // lost) and a bounded backoff re-attempts the start. If every attempt fails the
 // entry is dropped, so a later subscriber starts a fresh probe. startGen
 // identifies this attempt chain: only the owner of the current chain may start
-// the final probe. recovered marks an entry that replaces a dead or failed
-// probe.
+// the final probe.
 type tenantEventWatch struct {
-	refs      int
-	stop      func()
-	stopped   bool
-	dead      bool
-	retry     bool
-	attempts  int
-	startGen  int
-	recovered bool
+	refs     int
+	stop     func()
+	stopped  bool
+	dead     bool
+	retry    bool
+	attempts int
+	startGen int
 }
 
 // maxTenantWatchAttempts bounds the startup retry chain. A file that stays
@@ -119,10 +118,9 @@ func (s *Store) retainTenantWatch(tenantID uuid.UUID) {
 func (s *Store) startTenantWatch(tenantID uuid.UUID, w *tenantEventWatch) {
 	ctx, cancel := context.WithCancel(context.Background())
 	stop, done, err := s.sqlite.watchTenantEvents(ctx, tenantID, func() {
-		// One file, one probe, two surfaces: a tenant commit may be a session
-		// event, an identity row, or both. Each bus ignores the signal when it
-		// has no subscriber for this tenant.
-		s.PublishTenantEvent(tenantID)
+		// Identity is the only consumer of the data_version probe: session SSE
+		// uses liustack cdc/queue Follow (cdc_watch.go), so a probe wake only
+		// publishes the coarse identity signal.
 		s.PublishTenantIdentityEvent(tenantID)
 	})
 	if err == nil {
@@ -147,9 +145,9 @@ func (s *Store) startTenantWatch(tenantID uuid.UUID, w *tenantEventWatch) {
 		// under the start is expected at shutdown, not a degraded watcher.
 		closed := errors.Is(err, errTenantPoolClosed)
 		if closed {
-			slog.Default().Debug("session event watcher not started: store closed", "tenant_id", tenantID)
+			slog.Default().Debug("identity event watcher not started: store closed", "tenant_id", tenantID)
 		} else {
-			slog.Default().Warn("session event cross-process watcher unavailable; retrying with backoff",
+			slog.Default().Warn("identity event cross-process watcher unavailable; retrying with backoff",
 				"tenant_id", tenantID, "err", err)
 		}
 		// A failed start (not a shutdown) must not leave an entry whose stop
@@ -186,7 +184,6 @@ func (s *Store) startTenantWatch(tenantID uuid.UUID, w *tenantEventWatch) {
 	s.watchMu.Lock()
 	w.stop = stopWatch
 	abandoned := w.stopped
-	recovered := w.attempts > 0 || w.recovered
 	if w.retry {
 		w.retry = false
 	}
@@ -208,15 +205,9 @@ func (s *Store) startTenantWatch(tenantID uuid.UUID, w *tenantEventWatch) {
 		// publishes one identity wake: every loaded projection re-reads its
 		// durable rows, closing the window for the first subscription as well as
 		// a replacement. Scoped to the live attempt: an abandoned start has no
-		// subscriber to tell.
+		// subscriber to tell. A recovered probe also needs this wake to cover
+		// writes made while no probe ran.
 		s.PublishTenantIdentityEvent(tenantID)
-		if recovered {
-			// This probe replaced one that had died or failed to start. A commit
-			// made while no probe ran produced no signal of its own, and the
-			// session SSE fallback would otherwise wait out its 30s scan; wake it
-			// now.
-			s.PublishTenantEvent(tenantID)
-		}
 	}
 	// A probe can die without an explicit stop (a failed PRAGMA read, a closed
 	// pool). Its entry must not stay in the map: new subscribers would share a
@@ -263,7 +254,7 @@ func (s *Store) retryTenantWatch(tenantID uuid.UUID, w *tenantEventWatch, attemp
 		w.dead = true
 		delete(s.watchTenants, tenantID)
 		s.watchMu.Unlock()
-		slog.Default().Warn("session event cross-process watcher gave up after bounded retries; a later subscription restarts it",
+		slog.Default().Warn("identity event cross-process watcher gave up after bounded retries; a later subscription restarts it",
 			"tenant_id", tenantID, "attempts", attempt)
 		return
 	}
@@ -297,13 +288,12 @@ func (s *Store) watchTenantExited(tenantID uuid.UUID, w *tenantEventWatch) {
 			publishExisting = true
 		} else {
 			// A replacement after a death: the start must wake both surfaces.
-			next = &tenantEventWatch{refs: refs, recovered: true}
+			next = &tenantEventWatch{refs: refs}
 			s.watchTenants[tenantID] = next
 		}
 	}
 	s.watchMu.Unlock()
 	if publishExisting {
-		s.PublishTenantEvent(tenantID)
 		s.PublishTenantIdentityEvent(tenantID)
 	}
 	if next != nil {

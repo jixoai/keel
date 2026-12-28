@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Real-browser degradation E2E for MCP Apps (change feat-mcp-apps-events,
-# P6A2a). It reuses the P6A1 startup chain (real PostgreSQL, real `keel serve`,
+# P6A2a). It reuses the P6A1 startup chain (dedicated SQLite core, real `keel serve`,
 # real stdio MCP fixture, real Chrome) and adds two failure scenarios:
 #
 #   handshake  ui://weather/broken never answers ui/initialize. Assert the row
@@ -59,47 +59,14 @@ die() { printf '[mcp-apps-degrade-e2e] FAIL: %s\n' "$*" >&2; exit 1; }
 
 mkdir -p "$EVIDENCE"
 
-# --- credentials/env -------------------------------------------------------
-# Only KEY-shaped assignments are read; nothing is echoed. The test DSN is the
-# dedicated database's server connection, never the product database.
-ENV_FILE="${FDE2E_ENV_PERSONAL:-$ROOT/.env.local}"
-if [[ ! -f "$ENV_FILE" ]]; then
-  ENV_FILE="$ROOT/../../.env.personal"
-fi
-[[ -f "$ENV_FILE" ]] || die "no env file found (.env.local or the main repo's .env.personal)"
-
-DSN=""
-while IFS= read -r line; do
-  key="${line%%=*}"; value="${line#*=}"
-  value="${value%\"}"; value="${value#\"}"; value="${value%\'}"; value="${value#\'}"
-  case "$key" in
-    KEEL_TEST_DSN) DSN="$value" ;;
-    KEEL_DSN) [[ -z "$DSN" ]] && DSN="$value" ;;
-    KEEL_SERVE_PASSWORD) : ;; # retired; the lane provisions an account below
-  esac
-done < <(grep -E '^(KEEL_TEST_DSN|KEEL_DSN|KEEL_SERVE_PASSWORD)=' "$ENV_FILE")
-[[ -n "$DSN" ]] || die "KEEL_TEST_DSN is not set in $ENV_FILE"
-
+# Core storage is SQLite; no personal env file or PostgreSQL DSN is needed.
 source "$ROOT/scripts/lib/keel-auth.sh"
 
-# The PostgreSQL container is the one publishing the DSN's port.
-DSN_PORT="$(KEEL_DSN_VALUE="$DSN" python3 - <<'PY'
-import os, re
-dsn = os.environ["KEEL_DSN_VALUE"]
-match = re.match(r"postgres(?:ql)?://([^@]*@)?([^/:?]+)(:[0-9]+)?", dsn)
-print((match.group(3) or ":5432").lstrip(":") if match else "5432")
-PY
-)"
-PG_CTR="$(docker ps --format '{{.Names}}\t{{.Ports}}' | awk -F'\t' -v port=":$DSN_PORT->" 'index($2, port) { print $1; exit }')"
-[[ -n "$PG_CTR" ]] || die "no postgres container publishes port $DSN_PORT"
-log "postgres container: $PG_CTR (port $DSN_PORT)"
-
-dsn_for_db() { # DBNAME → DSN on stdout
-  KEEL_DSN_VALUE="$DSN" DB_NAME="$1" python3 - <<'PY'
-import os, re
-dsn = os.environ["KEEL_DSN_VALUE"]
-print(re.sub(r"/[^/?]+(\?|$)", "/" + os.environ["DB_NAME"] + r"\1", dsn, count=1))
-PY
+# Core storage is SQLite (the kernel binds only github.com/liustack/sqlite; a
+# postgres core is refused at config load). Each scenario owns one control file
+# named after its database label, so no shared PostgreSQL server is needed.
+dsn_for_db() { # DBNAME → sqlite:<path> on stdout
+  printf 'sqlite:%s' "$RUN_DIR/$1.db"
 }
 
 port_free() {
@@ -164,11 +131,12 @@ cleanup_current() {
   done
   local db_state="no database was created"
   if [[ -n "$DB" ]]; then
-    docker exec "$PG_CTR" psql -U postgres -c "DROP DATABASE IF EXISTS \"$DB\" WITH (FORCE)" >/dev/null 2>&1 || true
-    if docker exec "$PG_CTR" psql -U postgres -Atc "select 1 from pg_database where datname = '$DB'" 2>/dev/null | grep -q 1; then
-      db_state="database $DB STILL EXISTS"
+    rm -f "$RUN_DIR/$DB.db" "$RUN_DIR/$DB.db-wal" "$RUN_DIR/$DB.db-shm" 2>/dev/null || true
+    rm -rf "$RUN_DIR/$DB.db.tenants" 2>/dev/null || true
+    if [[ -e "$RUN_DIR/$DB.db" || -e "$RUN_DIR/$DB.db.tenants" ]]; then
+      db_state="SQLite database $RUN_DIR/$DB.db STILL EXISTS"
     else
-      db_state="database $DB dropped (absent from pg_database)"
+      db_state="SQLite database $RUN_DIR/$DB.db removed"
     fi
   fi
   # The MCP fixture is a child of serve; pkill by the worktree path is the
@@ -237,8 +205,8 @@ run_scenario() { # NAME
     port_free "$p" || die "port $p is still in use before scenario $name"
   done
 
-  docker exec "$PG_CTR" psql -U postgres -c "DROP DATABASE IF EXISTS \"$DB\" WITH (FORCE)" >/dev/null
-  docker exec "$PG_CTR" psql -U postgres -c "CREATE DATABASE \"$DB\"" >/dev/null
+  rm -f "$RUN_DIR/$DB.db" "$RUN_DIR/$DB.db-wal" "$RUN_DIR/$DB.db-shm"
+  rm -rf "$RUN_DIR/$DB.db.tenants"
 
   # MCP fixture config: a real stdio child with the fixture log path and the
   # P6A2a degradation apps enabled.
@@ -304,11 +272,10 @@ JSON
   source "$ROOT/scripts/lib/keel-project-config.sh"
   keel_write_serve_project "$project" \
     --addr "127.0.0.1:$SERVE_PORT" --auth required --tenant "$tenant" \
-    --dsn-env KEEL_DSN --mcp "$RUN_DIR/mcp.json" >/dev/null \
+    --sqlite-path "$RUN_DIR/$DB.db" --mcp "$RUN_DIR/mcp.json" >/dev/null \
     || die "could not write $project/keel.toml"
 
   KITE_E2E_KEY="kite-e2e-not-a-credential" \
-  KEEL_DSN="$TEST_DSN" KEEL_TEST_DSN="$TEST_DSN" \
   KEEL_SECRET_KEY="$(openssl rand -hex 32)" \
   KEEL_MODELS_CONFIG="$RUN_DIR/models-config.json" \
     "$KEEL_BIN" serve --project "$project" --config "$project/global.toml" \
@@ -322,7 +289,7 @@ JSON
   curl -sf -m 2 "http://127.0.0.1:$SERVE_PORT/v1/health" >/dev/null || die "keel serve did not become healthy"
 
   # Each scenario has its own database, so it also bootstraps its own account.
-  keel_auth_provision "http://127.0.0.1:$SERVE_PORT" "$KEEL_BIN" "$TEST_DSN" "$tenant" "$RUN_DIR"
+  KEEL_E2E_PROJECT="$project" keel_auth_provision "http://127.0.0.1:$SERVE_PORT" "$KEEL_BIN" "$TEST_DSN" "$tenant" "$RUN_DIR"
   local jar="$KEEL_E2E_JAR"
 
   local code

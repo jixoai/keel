@@ -284,8 +284,16 @@ async function approveAndRepeat(api, action, endpoint, body = {}) {
 // ---- DB / model log ------------------------------------------------------------
 
 function psql(sql) {
-  const dsn = fs.readFileSync(DSN_FILE, 'utf8').trim();
-  return execFileSync('psql', [dsn, '-Atc', sql], { encoding: 'utf8', timeout: 20000 }).trim();
+  // Core storage is SQLite: control tables live in the control file and tenant
+  // ledger tables in <control>.tenants/<tenant>.db (keel-sqlite-query.mjs).
+  const raw = fs.readFileSync(DSN_FILE, 'utf8').trim().replace(/^sqlite:/, '');
+  const root = process.env.E2E_REPO_ROOT || path.resolve(EVIDENCE, '..');
+  return execFileSync(
+    process.execPath,
+    [path.join(root, 'scripts', 'lib', 'keel-sqlite-query.mjs'),
+      '--control', raw, '--tenant', TENANT, sql],
+    { encoding: 'utf8', timeout: 20000 },
+  ).trim();
 }
 
 function modelRequests() {

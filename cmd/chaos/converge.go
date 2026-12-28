@@ -29,10 +29,9 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"time"
-
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 // convergencePollInterval is how often the bounded wait re-reads the durable
@@ -94,57 +93,67 @@ type runStateSource interface {
 	sessionFacts(ctx context.Context, tenant, session string) (convergenceFacts, error)
 }
 
-// pgRunState reads the durable facts through the harness's database pool.
-type pgRunState struct {
-	pool *pgxpool.Pool
+// sqliteRunState reads the durable facts from the SQLite tenant file the
+// runtime wrote (the kernel binds only github.com/liustack/sqlite). Runs,
+// events and session_run_queue all live in <control>.tenants/<tenant>.db;
+// timestamps are integer Unix microseconds.
+type sqliteRunState struct {
+	audit *sqliteAudit
 }
 
-func (p pgRunState) latestRun(ctx context.Context, tenant, session string) (int64, bool, error) {
-	var watermark int64
-	var pending bool
-	err := p.pool.QueryRow(ctx,
-		`SELECT read_watermark, pending_input FROM runs
-		 WHERE tenant_id = $1 AND session_id = $2
-		 ORDER BY updated_at DESC LIMIT 1`, tenant, session).
-		Scan(&watermark, &pending)
-	if err != nil {
-		return 0, false, err
+func (s sqliteRunState) tenantDB(tenant string) (*sql.DB, error) {
+	if s.audit == nil {
+		return nil, fmt.Errorf("sqlite run state: audit reader is not open")
 	}
-	return watermark, pending, nil
+	return s.audit.tenantDB(tenant)
 }
 
-func (p pgRunState) sessionFacts(ctx context.Context, tenant, session string) (convergenceFacts, error) {
-	var f convergenceFacts
-	err := p.pool.QueryRow(ctx,
-		`SELECT
-		   COALESCE((SELECT max(seq) FROM events
-		              WHERE tenant_id = $1 AND session_id = $2 AND kind = 'user.message'), 0),
-		   COALESCE((SELECT count(*) FROM runs
-		              WHERE tenant_id = $1 AND session_id = $2
-		                AND status IN ('queued', 'pending', 'running', 'canceling')), 0),
-		   COALESCE((SELECT count(*) FROM session_run_queue
-		              WHERE tenant_id = $1 AND session_id = $2 AND status = 'queued'), 0),
-		   COALESCE((SELECT pending_input FROM runs
-		              WHERE tenant_id = $1 AND session_id = $2
-		              ORDER BY updated_at DESC LIMIT 1), false),
-		   COALESCE((SELECT read_watermark FROM runs
-		              WHERE tenant_id = $1 AND session_id = $2
-		              ORDER BY updated_at DESC LIMIT 1), 0)`,
-		tenant, session).
-		Scan(&f.NewestUserSeq, &f.ActiveRuns, &f.QueueRows, &f.LatestPending, &f.LatestWatermark)
+func (s sqliteRunState) latestRun(ctx context.Context, tenant, session string) (int64, bool, error) {
+	if s.audit == nil {
+		return 0, false, fmt.Errorf("sqlite run state: audit reader is not open")
+	}
+	return s.audit.runReadState(ctx, tenant, session)
+}
+
+func (s sqliteRunState) sessionFacts(ctx context.Context, tenant, session string) (convergenceFacts, error) {
+	db, err := s.tenantDB(tenant)
 	if err != nil {
 		return convergenceFacts{}, err
 	}
+	defer db.Close()
+	var f convergenceFacts
+	var pending int64
+	err = db.QueryRowContext(ctx,
+		`SELECT
+		   COALESCE((SELECT max(seq) FROM events
+		              WHERE tenant_id = ?1 AND session_id = ?2 AND kind = 'user.message'), 0),
+		   COALESCE((SELECT count(*) FROM runs
+		              WHERE tenant_id = ?1 AND session_id = ?2
+		                AND status IN ('queued', 'pending', 'running', 'canceling')), 0),
+		   COALESCE((SELECT count(*) FROM session_run_queue
+		              WHERE tenant_id = ?1 AND session_id = ?2 AND status = 'queued'), 0),
+		   COALESCE((SELECT pending_input FROM runs
+		              WHERE tenant_id = ?1 AND session_id = ?2
+		              ORDER BY updated_at DESC LIMIT 1), 0),
+		   COALESCE((SELECT read_watermark FROM runs
+		              WHERE tenant_id = ?1 AND session_id = ?2
+		              ORDER BY updated_at DESC LIMIT 1), 0)`,
+		tenant, session).
+		Scan(&f.NewestUserSeq, &f.ActiveRuns, &f.QueueRows, &pending, &f.LatestWatermark)
+	if err != nil {
+		return convergenceFacts{}, err
+	}
+	f.LatestPending = pending != 0
 	return f, nil
 }
 
 // runStates returns the harness's durable state source (the injected seam in
-// tests, the database pool otherwise).
+// tests, the SQLite audit reader otherwise).
 func (h *harness) runStates() runStateSource {
 	if h.states != nil {
 		return h.states
 	}
-	return pgRunState{pool: h.pool}
+	return sqliteRunState{audit: h.audit}
 }
 
 // waitForConvergence polls the durable run state until every session has

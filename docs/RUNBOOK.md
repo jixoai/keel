@@ -1,6 +1,6 @@
 # 运行手册
 
-## 本地存储：SQLite mount（默认）或外部 PostgreSQL mount
+## 本地存储：SQLite core（唯一内核后端）或外部 PostgreSQL mount（仅非 core）
 
 `keel start` 不需要任何数据库准备工作：首次运行创建 `$KEEL_HOME/data/keel.db` 并使用
 内置的 local SQLite mount，控制库与每租户文件都在 `$KEEL_HOME/data` 下。它不下载、不启动
@@ -35,24 +35,25 @@ wal_limit = 67108864
 synchronous = "NORMAL"
 ```
 
-需要 PostgreSQL 时配置一个**外部** `postgres` mount（DSN 只通过 `dsn_env` 引用环境变量）：
+需要 PostgreSQL 时配置一个**外部** `postgres` mount（只能绑给 board/superagent 等非 core 命名空间；`core_mount` 必须保持 SQLite，PG core 会在配置加载阶段被拒绝。DSN 只通过 `dsn_env` 引用环境变量）：
 
 ```toml
 [storage]
-core_mount = "pg"
-
+core_mount = "local"
+[[storage.mounts]]
+name = "local"
+engine = "sqlite"
+path = "/var/lib/keel/keel.db"
 [[storage.mounts]]
 name = "pg"
 engine = "postgres"
-dsn_env = "KEEL_TEAM_DSN"
-schema = "keel"
-profile = "cluster"                  # single|cluster
-max_conns = 16
+dsn_env = "KEEL_TEAM_DSN"             # 只写环境变量名
+schema = "keel"                       # profile = "cluster"
 ```
 
 ```bash
 export KEEL_TEAM_DSN='postgres://<user>@127.0.0.1:5432/keel?sslmode=disable'
-./keel serve --project .
+./keel storage bind board pg --project . && ./keel serve --project .
 ```
 
 PG 实例由外部提供（本机、容器或托管均可）。Docker 一次性实例（仅用于测试/验收，端口
@@ -72,13 +73,15 @@ backend/dsn_env/sqlite_control/...` 是破坏性删除，启动会给出新的 `
 `keel storage bind <scope> <mount>`。完整模型、身份防误指与迁移矩阵见
 [`docs/STORAGE-MOUNTS.md`](STORAGE-MOUNTS.md)。
 
-## 起服务（`cmd/runtime`，PostgreSQL-only 容器运行时）
+## 起服务（`cmd/runtime`，SQLite 容器运行时）
 
-`cmd/runtime` 仍是 PostgreSQL-only 的多租户运行时，**不使用 mount 模型**；它的 DSN 仍来自
-`-dsn`/`KEEL_DSN`，与 `keel serve` 的存储配置是两条边界。
+`cmd/runtime` 是自包含的 SQLite 多租户运行时（内核只绑定 `github.com/liustack/sqlite`），
+**不使用 mount 模型**；它的 DSN 仍来自 `-dsn`/`KEEL_DSN`（必须是 `sqlite:<path>`；缺省为
+`$KEEL_HOME/data/runtime.db`，`postgres://` 会在启动前被 `store.ErrBackendUnsupported` 拒绝），
+与 `keel serve` 的存储配置是两条边界。
 
 ```bash
-export KEEL_DSN='postgres://…'
+export KEEL_DSN='sqlite:/data/runtime.db'   # 或 -dsn sqlite:<path>
 go build -o /tmp/keel-runtime ./cmd/runtime
 GOMEMLIMIT=1610612736 /tmp/keel-runtime \
   -addr 127.0.0.1:13740 -cas /tmp/keel-cas \
@@ -86,7 +89,7 @@ GOMEMLIMIT=1610612736 /tmp/keel-runtime \
 ```
 
 - `-streams` 是总并发流上限；1000 会话需要 ≥1000（SSE）+ 图片流余量，建议 1600–2200。
-- `-chunk-batch 1` ≈150KB/流；`2` 是 1Gbps 模式（PG 查询减半）。
+- `-chunk-batch 1` ≈150KB/流；`2` 是 1Gbps 模式（查询减半）。
 - `-bandwidth` 是全局出站字节/秒（0=不限）；生产按链路 85–90% 设。
 - `-cas` 必须与上传目录一致，否则 >1MiB 的图读不出来。
 
@@ -156,15 +159,14 @@ synchronous = "NORMAL"           # FULL 用于掉电持久性
   `keel.superagent.db`；在线快照对每个文件执行 `sqlite3 <file> "PRAGMA
   wal_checkpoint(TRUNCATE);"` 后 `.backup`/`VACUUM INTO`。不要只复制主 `.db` 而漏掉
   WAL 或租户目录。
-- **PostgreSQL mount**：用外部 `pg_dump`/物理备份覆盖 core、board、superagent schema；
-  Keel 不提供跨引擎导出。
+- **PostgreSQL mount（仅非 core）**：用外部 `pg_dump`/物理备份覆盖 board/superagent schema；core 只支持 SQLite，不能是 PostgreSQL mount；Keel 不提供跨引擎导出。
 - **身份 anchor**：core 库与 `storage-identity.json`（项目默认 `.keel/`，`keel start`
   默认 `$KEEL_HOME/`）必须一起移动；只把库拷到新路径而 anchor 仍记旧位置会被身份检查
   拒绝。没有 anchor 的旧库（如旧 SQLite 控制库）是接管路径：以库内 `deployment_id` 为准
   补写 anchor，不换身份。唯一显式重置路径是
   `keel storage reset-core --project <dir> --yes`：先做一致性备份（`VACUUM INTO`，含
   anchor），再重建 `deployment_id` 并对齐当前 core mount/位置；bindings 与 revision 保留；
-  PG core 拒绝（先外部 `pg_dump` 并换新 DSN）。
+  PG core 配置加载即拒绝（core 只支持 SQLite；先外部 `pg_dump` 并换新 DSN）。
 - **排障**：
 
 | 现象 | 检查 |
@@ -883,12 +885,14 @@ go test ./...
 
 ```bash
 go build -o /tmp/keel-e2e ./cmd/e2e
-KEEL_DSN="$KEEL_TEST_DSN" /tmp/keel-e2e -bin /tmp/keel-runtime -port 13745
+KEEL_DSN='sqlite:/tmp/keel-e2e/runtime.db' /tmp/keel-e2e -bin /tmp/keel-runtime -port 13745
 ```
 
 七个场景：requestId 幂等、SSE 游标、blob wire-offset 续传、agent 回复、模型调用中
-SIGKILL、工具执行中 SIGKILL、100 会话 2000 事件无缺口。E2E 默认先 `TRUNCATE` 运行时表
-（`-reset=false` 关闭），所以只能指向专用测试库。
+SIGKILL、工具执行中 SIGKILL、100 会话 2000 事件无缺口。`cmd/runtime` 的内核只绑定
+liustack/sqlite，DSN 必须是 `sqlite:<path>`（`postgres://` 会被 typed 拒绝）；E2E 默认先
+删除该 SQLite 控制文件与租户目录（`-reset=false` 关闭），所以只能指向文件名含 e2e/test 的
+专用库（或 `-reset-confirm`）。
 
 ## 压测
 
@@ -923,9 +927,10 @@ go build -o /tmp/keel-loadtest ./cmd/loadtest
 scripts/acceptance-rss.sh --port 13740
 scripts/acceptance-rss.sh --pid 12345 --duration 10s --out /tmp/keel-rss/attach.json
 
-# profile：起一个原生 runtime 并跑 1000 会话 / 64 并发 run / 1MiB 图片通道，
-# 采样窗口覆盖负载；RSS 与 workload 都真实才 PASS（约 2 分钟 + 独立库）
-KEEL_TEST_DSN='postgres://…' scripts/acceptance-rss.sh --profile
+# profile：起一个原生 SQLite runtime 并跑 1000 会话 / 64 并发 run / 1MiB 图片通道，
+# 采样窗口覆盖负载；RSS 与 workload 都真实才 PASS（约 2 分钟 + 独立 SQLite 文件，
+# 落在 --dir 下并在退出时回收，无需 PostgreSQL）
+scripts/acceptance-rss.sh --profile
 ```
 
 - 退出码：`0` PASS（含 300–500MB 的 above-target 档）、`1` 越限或负载无效、
@@ -938,10 +943,10 @@ KEEL_TEST_DSN='postgres://…' scripts/acceptance-rss.sh --profile
 - 目标识别：`--port` 走后端自己的 `/v1/health` 取 pid，再用 `lsof` 交叉校验端口
   监听者；容器端口代理/外来进程不一致时直接 exit 2（容器内请用 `--pid`）。只对
   该 pid 及其后代求和，绝不把无关进程算进总量。
-- `profile` 模式遇到不可用的 PostgreSQL（psql 缺失且 docker daemon 无响应）或端口
-  占用会立即失败（docker/psql 探针带超时，不会挂住）；退出时回收 runtime、采样器
-  与数据库，并核对端口已释放。`--cgroup <container>` 可把 `memory.peak` 作为**独立
-  指标**附到 summary。
+- `profile` 模式使用独立的 SQLite 控制文件（`$KEEL_RSS_WORK` 或 `mktemp` 目录，退出时
+  回收），不需要 PostgreSQL；端口被占用或 runtime 无法启动会立即失败（探针带超时，不会
+  挂住），退出时回收 runtime、采样器与数据库文件，并核对端口已释放。`--cgroup <container>`
+  可把 `memory.peak` 作为**独立指标**附到 summary。
 - 采样器自身子树（`processTree.excludedOverhead`，如 `python3` 采样器与 `ps`）不计入
   总量；采样节奏用绝对截止时间，慢 `ps` 不会累积漂移，实际间距报在
   `sampling.observedIntervalSec`。
@@ -974,26 +979,29 @@ KEEL_TEST_DSN='postgres://…' KEEL_EVIDENCE_DIR=/tmp/keel-evidence \
 ```
 
 改内核/装配/handoff 之后，也可以按下面顺序手工复跑；这些脚本都自己建/删**隔离库**
-（库名必须含 e2e/test/smoke/perf/accept，含防呆），跑完不留进程：
+（库/文件名必须含 e2e/test/smoke/perf/accept，含防呆），跑完不留进程。runtime 侧一律用
+SQLite DSN（`sqlite:<path>`；内核只绑定 liustack/sqlite，`postgres://` 会被 typed 拒绝）：
 
 ```bash
 # 1) 重构平价：基线二进制 vs 候选二进制，同剧本规范化逐字比对
+#    固定基线 e7361f8 早于 SQLite 适配器，只跑 PostgreSQL（-old-dsn）；候选侧走 SQLite（-new-dsn）
 go build -o /tmp/keel-r1-cand ./cmd/runtime
 go run ./cmd/r1diff -old-bin /tmp/keel-r1-base -new-bin /tmp/keel-r1-cand \
-  -dsn 'postgres://...@127.0.0.1:13741/keel_r1diff?sslmode=disable' \
+  -old-dsn 'postgres://...@127.0.0.1:13741/keel_r1diff?sslmode=disable' \
+  -new-dsn 'sqlite:/tmp/keel_r1diff/runtime.db' \
   -out /tmp/r1 -port-old 13782 -port-new 13783 \
   -allow openspec/changes/archive/keel-service-graph/r1-allow.json
 # 2) SIGTERM 排水：健康探针可达 → 新写 503 → SSE drain 帧 → 进程退出 → 重启恰好一条回复
 KEEL_DRAIN_BIN=/tmp/keel-runtime scripts/acceptance-drain.sh
 # 3) claim 已发生后落账的输入必须被真正回答（工具调用恰好一次）
 KEEL_INFLIGHT_BIN=/tmp/keel-runtime scripts/acceptance-inflight.sh
-# 4) 2GB/1000 会话（隔离库 + --memory=2g + 峰值断言；429 是准入反压，hard error 必须 0）
+# 4) 2GB/1000 会话（隔离 SQLite 数据目录 + --memory=2g + 峰值断言；429 是准入反压，hard error 必须 0）
 bash scripts/acceptance-perf.sh 1000 60s
 # 5) handoff 双进程并存（两 runtime + 1000 SSE + 中途换班；峰值上限断言）
 bash scripts/acceptance-handoff-rss.sh
 # 6) 10 分钟混沌（随机 SIGKILL / 接班即崩；每条输入必须被真正回答一次）
 go build -o /tmp/keel-chaos ./cmd/chaos && go build -o /tmp/keel-runtime ./cmd/runtime
-/tmp/keel-chaos -bin /tmp/keel-runtime -dsn 'postgres://…/keel_chaos_e2e?sslmode=disable' \
+/tmp/keel-chaos -bin /tmp/keel-runtime -dsn 'sqlite:/tmp/keel_chaos_e2e/runtime.db' \
   -port 13795 -sessions 8 -duration 10m -kill-every 20s -mode kill
 # R1 基线二进制由固定 commit 构建（不是 main：合并后 main 会移动）
 bash scripts/build-r1-baseline.sh e7361f8 /tmp/keel-r1-base
@@ -1002,6 +1010,8 @@ bash scripts/build-r1-baseline.sh e7361f8 /tmp/keel-r1-base
 **共享测试库纪律**：并发开发/测试期间**禁止**把会 TRUNCATE/DROP 的工具指向共享库
 （`cmd/e2e -reset` 已加专用库防呆；`r1diff` 要求库名含 r1diff）。一条旧版 schema 的
 迁移打到共享库上就足以删掉别的线程正在使用的行（实证：submissions 反向迁移事故）。
+SQLite 运行时门同理：`cmd/e2e -reset`、`cmd/chaos`、`r1diff` 会删除控制文件与租户目录，
+文件名须含 e2e/test/chaos/r1diff 才允许重置。
 
 ## 升级与迁移
 
@@ -1050,11 +1060,11 @@ Windows 实机口径：状态机（占位锁重试、拒绝不破坏、同版本
 
 ```bash
 CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -o /tmp/runtime-linux ./cmd/runtime
-# 指南：用 scripts/acceptance-perf.sh（隔离库 + 峰值断言 + 库名防呆）。
-# 若手工复跑，请指向专用库（名含 e2e/test），不要用共享 runtime 库：
+# 指南：用 scripts/acceptance-perf.sh（隔离 SQLite 数据目录 + 峰值断言 + 库名防呆）。
+# 若手工复跑，请指向专用 SQLite 数据目录（名含 e2e/test），不要用共享 runtime 库：
 docker run -d --name runtime-2g --memory=2g --memory-swap=2g --cpus=4 \
-  -v /tmp/runtime-linux:/runtime:ro -v /tmp/cas:/cas \
-  -e KEEL_DSN='postgres://postgres:runtime@host.docker.internal:13741/keel_perf_e2e?sslmode=disable' \
+  -v /tmp/runtime-linux:/runtime:ro -v /tmp/cas:/cas -v /tmp/keel-perf-data:/data \
+  -e KEEL_DSN='sqlite:/data/runtime.db' \
   -e GOMEMLIMIT=1610612736 \
   alpine:3.20 /runtime -addr 127.0.0.1:13750 -cas /cas -streams 2000
 
@@ -1230,7 +1240,7 @@ scrape_configs:
 | `GET /v1/live` | liveness：只证明进程与 HTTP 栈存活，恒 200 | 无 | 同上；容器/LB 的 liveness 用它或 health |
 | `GET /v1/ready` | store 可达 + 运行 schema 已应用 | store | 摘除实例，**不重启** |
 
-- `GET /v1/ready`：core store `Ping`（SQLite 控制库或 PostgreSQL mount）+ 运行 schema 检查
+- `GET /v1/ready`：core store `Ping`（SQLite 控制库）+ 运行 schema 检查
   （表与迁移列），未就绪返回
   **503 + Retry-After**；排水期间也返回 503（`"draining": true`）且 `ready_state="draining"`，
   让 LB 摘实例。
@@ -1293,7 +1303,7 @@ Kubernetes 探针建议：liveness → `/v1/health` 或 `/v1/live`（initialDela
 # 构建（distroless static、非 root、内置 HEALTHCHECK）
 docker build -t keel:local .
 
-# PG18 + Keel（默认只绑回环：Keel 127.0.0.1:13740，PG 127.0.0.1:13741）
+# SQLite 容器 + Keel（默认只绑回环：Keel 127.0.0.1:13740）
 docker compose up -d --build
 docker compose ps
 curl -sf http://127.0.0.1:13740/v1/ready && echo ready
@@ -1307,10 +1317,10 @@ docker stop keel-keel-1   # SIGTERM -> drain -> 关闭
   ownership，新卷继承后可写）；容器根文件系统只读，`/tmp` 为 64MB tmpfs。
 - `HEALTHCHECK` 调用二进制自带的 `-healthcheck`（探测 `-healthcheck-addr`，否则
   `KEEL_HEALTH_ADDR`，否则由 `-addr` 推导），不依赖 shell/curl。它是**liveness**：
-  只证明进程 HTTP 还活着，**不反映 PG/迁移状态**；依赖就绪请用 `/v1/ready`。
+  只证明进程 HTTP 还活着，**不反映存储/迁移状态**；依赖就绪请用 `/v1/ready`。
 - compose 默认未设 `KEEL_MODEL`，即使用确定性 **fake provider**（无需凭据）；
   接真实模型时注入 `KEEL_MODEL`/`KEEL_BASE_URL`/`KEEL_API_KEY`。
-- DSN 由 compose 通过 `KEEL_DSN` 注入；生产请替换密码并放到 secret 管理。
+- DSN 由 compose 通过 `KEEL_DSN` 注入（SQLite `/data/runtime.db`；PostgreSQL DSN 被拒绝）。
 
 ## CI
 

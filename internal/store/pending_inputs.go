@@ -467,8 +467,5 @@ func (s *Store) mutatePendingInputSQLite(ctx context.Context, tenantID, sessionI
 		return PendingInput{}, fmt.Errorf("store: pending input commit: %w", err)
 	}
 	s.notifyEvent(appendOp.kind)
-	if s.backend == BackendSQLite {
-		s.PublishSessionEvent(tenantID, sessionID, next)
-	}
 	return result, nil
 }

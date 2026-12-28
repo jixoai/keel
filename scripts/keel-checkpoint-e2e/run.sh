@@ -3,8 +3,8 @@
 # automatic/manual compaction + kill -9 recovery).
 #
 # What this starts (nothing is shared with a developer deployment):
-#   * a throwaway PostgreSQL database created with the local `createdb` and
-#     dropped by this script (no Docker);
+#   * a dedicated SQLite control file under the run directory (core mount; the
+#     kernel binds only github.com/liustack/sqlite), removed on exit (no Docker);
 #   * one `keel serve` (auth=local-only in the generated project config) on a
 #     free port in 13600-13799, built from this worktree;
 #   * the production web build from `nsh package --target web`;
@@ -22,7 +22,7 @@
 #   KEEL_E2E_SKIP_BUILD=1 scripts/keel-checkpoint-e2e/run.sh   # reuse bin/web
 #   KEEL_E2E_KEEP_STACK=1 ...                                  # keep DB/server
 #
-# Requirements: go, nsh, node, psql/createdb/dropdb, Chrome, playwright-core.
+# Requirements: go, nsh, node, Chrome, playwright-core.
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -41,13 +41,11 @@ RUNTIME="$RUN_DIR/runtime"
 SHOTS="$RUN_DIR/shots"
 DB="keel_checkpoint_e2e_$(date +%s)"
 TENANT="00000000-0000-0000-0000-00000000a001"
-PG_USER="${KEEL_E2E_PG_USER:-$(whoami)}"
-DSN_BASE="${KEEL_E2E_DSN_BASE:-postgres://$PG_USER@127.0.0.1:5432}"
 KEEP_STACK="${KEEL_E2E_KEEP_STACK:-0}"
 SKIP_BUILD="${KEEL_E2E_SKIP_BUILD:-0}"
 SERVER_PID=""
 PROVIDER_PID=""
-DB_CREATED=0
+DB_PATH=""
 
 say() { printf '%s\n' "$*"; }
 fail() { say "keel-checkpoint-e2e: $*" >&2; exit 1; }
@@ -68,8 +66,9 @@ cleanup() {
   if [[ "$KEEP_STACK" == "1" ]]; then
     say "kept stack: db=$DB dir=$RUN_DIR"
   else
-    if [[ "$DB_CREATED" == "1" ]]; then
-      dropdb --force --if-exists "$DB" >/dev/null 2>&1 || true
+    if [[ -n "$DB_PATH" ]]; then
+      rm -f "$DB_PATH" "$DB_PATH-wal" "$DB_PATH-shm" 2>/dev/null || true
+      rm -rf "$DB_PATH.tenants" 2>/dev/null || true
     fi
     rm -rf "$SECRETS" "$RUN_DIR/dsn" 2>/dev/null || true
   fi
@@ -93,8 +92,6 @@ trap cleanup EXIT INT TERM
 
 command -v go >/dev/null || fail "go is required"
 command -v node >/dev/null || fail "node is required"
-command -v psql >/dev/null || fail "psql (PostgreSQL client) is required"
-command -v createdb >/dev/null || fail "createdb is required"
 mkdir -p "$SECRETS" "$RUNTIME" "$SHOTS" "$CACHE"
 chmod 700 "$SECRETS" "$RUN_DIR"
 
@@ -131,11 +128,13 @@ SITE_ROOT="$WEB_DIR/Keel"
 [[ -f "$SITE_ROOT/index.html" ]] || fail "missing web build: $WEB_DIR (set KEEL_E2E_SKIP_BUILD=0)"
 
 # ---- database and secrets --------------------------------------------------
-say "creating database $DB"
-dropdb --force --if-exists "$DB" >/dev/null 2>&1 || true
-createdb "$DB" || fail "createdb failed"
-DB_CREATED=1
-DSN="$DSN_BASE/$DB?sslmode=disable"
+# Core storage is SQLite (the kernel binds only github.com/liustack/sqlite; a
+# postgres core is refused at config load). The lane owns one control file
+# under its run directory (name contains e2e) and removes it on exit.
+DB_PATH="$RUN_DIR/$DB.db"
+rm -f "$DB_PATH" "$DB_PATH-wal" "$DB_PATH-shm" 2>/dev/null || true
+rm -rf "$DB_PATH.tenants" 2>/dev/null || true
+DSN="sqlite:$DB_PATH"
 printf '%s' "$DSN" > "$RUN_DIR/dsn"
 chmod 600 "$RUN_DIR/dsn"
 python3 - "$SECRETS" <<'PY'
@@ -203,6 +202,7 @@ export E2E_HEAD_COMMIT="$(cd "$ROOT" && git rev-parse HEAD)"
 export E2E_KEEL_BIN="$BIN"
 export E2E_WEB_DIR="$SITE_ROOT"
 export E2E_DSN_FILE="$RUN_DIR/dsn"
+export E2E_REPO_ROOT="$ROOT"
 export E2E_DB="$DB"
 export E2E_TENANT="$TENANT"
 export E2E_PORT="$PORT"

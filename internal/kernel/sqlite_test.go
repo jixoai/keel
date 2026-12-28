@@ -756,10 +756,28 @@ func TestSQLiteLogProjectionMethodsAreImplemented(t *testing.T) {
 	}
 }
 
-func TestSQLiteCommitPublishesInProcessWakeup(t *testing.T) {
+func TestSQLiteCommitWakesThroughCDCSubscription(t *testing.T) {
 	f := newSQLiteLogFixture(t)
 	wake, cancel := f.st.SubscribeSessionEvents(f.tenant, f.session)
 	defer cancel()
+	// The watcher is asynchronous: wait for it to start, then consume its
+	// startup coarse wake so the next wake is the append's own cdc change.
+	deadline := time.Now().Add(3 * time.Second)
+	for {
+		if f.st.CDCWatchActiveForTest() == 1 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("cdc session watcher did not start")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	select {
+	case <-wake:
+	case <-time.After(3 * time.Second):
+		t.Fatal("cdc watcher did not publish its startup wake")
+	}
+
 	txn, err := f.log.BeginSession(f.ctx, f.tenant, f.session)
 	if err != nil {
 		t.Fatalf("begin: %v", err)
@@ -772,8 +790,8 @@ func TestSQLiteCommitPublishesInProcessWakeup(t *testing.T) {
 	}
 	select {
 	case <-wake:
-	case <-time.After(time.Second):
-		t.Fatal("committed SQLite append did not wake the in-process subscriber")
+	case <-time.After(3 * time.Second):
+		t.Fatal("committed SQLite append did not wake the cdc subscriber")
 	}
 }
 

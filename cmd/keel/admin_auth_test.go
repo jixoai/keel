@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -20,10 +21,6 @@ import (
 // super admin exists, and the recovery reset that revokes sessions and forces a
 // password change.
 func TestAdminBootstrapAndResetCLI(t *testing.T) {
-	dsn := os.Getenv("KEEL_TEST_DSN")
-	if dsn == "" {
-		t.Skip("KEEL_TEST_DSN not set")
-	}
 	tenantID := uuid.New()
 	t.Setenv("KEEL_SERVE_TENANT", "")
 	root := filepath.Join(t.TempDir(), "project")
@@ -43,8 +40,9 @@ core_mount = "main"
 
 [[storage.mounts]]
 name = "main"
-engine = "postgres"
-dsn_env = "KEEL_TEST_DSN"
+engine = "sqlite"
+path = "./data/keel.db"
+tenants = "./data/tenants"
 `, tenantID.String())
 	if err := os.WriteFile(filepath.Join(root, "keel.toml"), []byte(document), 0o644); err != nil {
 		t.Fatal(err)
@@ -72,17 +70,23 @@ dsn_env = "KEEL_TEST_DSN"
 	if err != nil {
 		t.Fatal(err)
 	}
-	if info.Mode().Perm() != 0o600 {
+	// Windows does not carry POSIX permission bits (os.Stat reports synthesized
+	// modes), so the 0600 mode contract is asserted on POSIX hosts only; the
+	// token content, refusal and reset assertions stay active everywhere.
+	if runtime.GOOS != "windows" && info.Mode().Perm() != 0o600 {
 		t.Fatalf("token file mode = %v, want 0600", info.Mode().Perm())
 	}
 
 	ctx := context.Background()
-	st, err := store.Open(ctx, store.Config{DSN: dsn})
+	st, err := store.Open(ctx, store.Config{
+		Backend:         store.BackendSQLite,
+		DSN:             "sqlite:" + filepath.Join(root, "data", "keel.db"),
+		SQLiteTenantDir: filepath.Join(root, "data", "tenants"),
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(st.Close)
-	cleanupAuthTenant(t, st, tenantID)
 	if live, err := st.LiveBootstrapToken(ctx, tenantID, time.Now().UTC()); err != nil || !live {
 		t.Fatalf("token not live: %v err=%v", live, err)
 	}
@@ -142,16 +146,10 @@ dsn_env = "KEEL_TEST_DSN"
 	}
 }
 
-// TestAdminProjectResetPostgres proves the project storage path does not
-// regress PostgreSQL: --project resolves dsn_env, and reset keeps the temporary
+// TestAdminProjectResetSQLite proves the project storage path works on the
+// SQLite-only core: --project resolves the mount, and reset keeps the temporary
 // password, session revocation and forced-change semantics.
-func TestAdminProjectResetPostgres(t *testing.T) {
-	dsn := strings.TrimSpace(os.Getenv("KEEL_TEST_DSN"))
-	if dsn == "" {
-		t.Skip("KEEL_TEST_DSN not set")
-	}
-	// The project must be the only storage source: no environment DSN and no
-	// global-config fallback.
+func TestAdminProjectResetSQLite(t *testing.T) {
 	t.Setenv("KEEL_DSN", "")
 	t.Setenv("KEEL_SERVE_TENANT", "")
 
@@ -163,18 +161,19 @@ func TestAdminProjectResetPostgres(t *testing.T) {
 	document := fmt.Sprintf(`version = 1
 
 [project]
-name = "admin-postgres"
+name = "admin-sqlite"
 
 [server]
 tenant = %q
 
 [storage]
-core_mount = "core-pg"
+core_mount = "local"
 
 [[storage.mounts]]
-name = "core-pg"
-engine = "postgres"
-dsn_env = "KEEL_TEST_DSN"
+name = "local"
+engine = "sqlite"
+path = "./data/keel.db"
+tenants = "./data/tenants"
 `, tenantID.String())
 	if err := os.WriteFile(filepath.Join(root, "keel.toml"), []byte(document), 0o644); err != nil {
 		t.Fatal(err)
@@ -182,13 +181,16 @@ dsn_env = "KEEL_TEST_DSN"
 	globalPath := filepath.Join(t.TempDir(), "no-global.toml")
 
 	ctx := context.Background()
-	st, err := store.Open(ctx, store.Config{DSN: dsn})
+	st, err := store.Open(ctx, store.Config{
+		Backend:         store.BackendSQLite,
+		DSN:             "sqlite:" + filepath.Join(root, "data", "keel.db"),
+		SQLiteTenantDir: filepath.Join(root, "data", "tenants"),
+	})
 	if err != nil {
 		t.Fatalf("open store: %v", err)
 	}
 	t.Cleanup(st.Close)
-	cleanupAuthTenant(t, st, tenantID)
-	if _, err := st.CreateTenantReport(ctx, tenantID, "admin-project-pg"); err != nil {
+	if _, err := st.CreateTenantReport(ctx, tenantID, "admin-project-sqlite"); err != nil {
 		t.Fatal(err)
 	}
 	oldHash, err := auth.HashPassword("old-password-123")
@@ -243,6 +245,45 @@ dsn_env = "KEEL_TEST_DSN"
 	}
 	if must, err := st.AccountMustChangePassword(ctx, tenantID, account.ID); err != nil || !must {
 		t.Fatalf("reset must-change = %v err=%v", must, err)
+	}
+}
+
+// TestAdminProjectRejectsPostgresCore proves a PostgreSQL core project fails at
+// config load with the typed storage.core_mount error before admin opens
+// anything.
+func TestAdminProjectRejectsPostgresCore(t *testing.T) {
+	dsn := strings.TrimSpace(os.Getenv("KEEL_TEST_DSN"))
+	if dsn == "" {
+		t.Skip("KEEL_TEST_DSN not set")
+	}
+	root := filepath.Join(t.TempDir(), "project")
+	if err := os.MkdirAll(root, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	document := fmt.Sprintf(`version = 1
+
+[project]
+name = "admin-postgres"
+
+[server]
+tenant = %q
+
+[storage]
+core_mount = "core-pg"
+
+[[storage.mounts]]
+name = "core-pg"
+engine = "postgres"
+dsn_env = "KEEL_TEST_DSN"
+`, uuid.New().String())
+	if err := os.WriteFile(filepath.Join(root, "keel.toml"), []byte(document), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	globalPath := filepath.Join(t.TempDir(), "no-global.toml")
+	var stdout, stderr bytes.Buffer
+	code := runAdminCmd([]string{"tenant", "list", "--project", root, "--config", globalPath}, &stdout, &stderr)
+	if code != 1 || !strings.Contains(stderr.String(), "postgres cannot be the core mount") {
+		t.Fatalf("postgres core admin exit=%d stderr=%s", code, stderr.String())
 	}
 }
 

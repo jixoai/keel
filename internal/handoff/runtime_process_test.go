@@ -1,26 +1,25 @@
 // Process-level handoff test: two real `cmd/runtime` processes share one
-// PostgreSQL database, one drains while the other takes over, and a real SSE
-// client follows the session across the swap.
+// SQLite control database (github.com/liustack/sqlite), one drains while the
+// other takes over, and a real SSE client follows the session across the swap.
 //
 // This is the "两个真实 runtime 进程" evidence the runtime-handoff spec asks
 // for, not a handler-level approximation: the runtimes are spawned from the
 // built binary, the client speaks plain HTTP/SSE, and the audit tables are read
-// back with SQL.
+// back directly from the control database file.
 //
-// The test needs KEEL_TEST_DSN (it is skipped without one) and creates its own
-// database so the other test packages sharing the DSN cannot cross-talk with
-// it.
+// The test needs no external database: each test owns a throwaway SQLite
+// control file, so packages running in parallel cannot cross-talk.
 package handoff
 
 import (
 	"bufio"
 	"context"
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	"io"
 	"net"
 	"net/http"
-	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -33,7 +32,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
+	"github.com/liustack/sqlite"
 )
 
 const processAdminKey = "handoff-process-key"
@@ -109,49 +108,11 @@ func repoRoot() (string, error) {
 	}
 }
 
-// isolatedDatabase creates a dedicated database for this test and drops it
-// again, so the shared DSN's other users (other packages running in parallel)
-// can never interfere.
-func isolatedDatabase(t *testing.T, dsn string) string {
+// isolatedDatabase creates a dedicated SQLite control database for this test,
+// so packages running in parallel never share rows.
+func isolatedDatabase(t *testing.T) string {
 	t.Helper()
-	ctx := context.Background()
-	// The DSN is rebuilt as a URL (pgx's ConnConfig.ConnString() keeps the
-	// original database), so the runtimes really connect to the isolated one.
-	parsed, err := url.Parse(dsn)
-	if err != nil || parsed.Scheme == "" || parsed.Host == "" {
-		t.Fatalf("KEEL_TEST_DSN must be a URL DSN for this test, got %q", dsn)
-	}
-	cfg, err := pgx.ParseConfig(dsn)
-	if err != nil {
-		t.Fatalf("parse dsn: %v", err)
-	}
-	name := "keel_handoff_" + strings.ReplaceAll(uuid.NewString(), "-", "")[:16]
-	admin, err := pgx.ConnectConfig(ctx, cfg)
-	if err != nil {
-		t.Fatalf("connect for createdb: %v", err)
-	}
-	if _, err := admin.Exec(ctx, "CREATE DATABASE "+name); err != nil {
-		admin.Close(ctx)
-		t.Fatalf("create database: %v", err)
-	}
-	t.Cleanup(func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-		defer cancel()
-		conn, err := pgx.ConnectConfig(ctx, cfg)
-		if err != nil {
-			t.Logf("cleanup: reconnect for dropdb: %v", err)
-			return
-		}
-		defer conn.Close(ctx)
-		if _, err := conn.Exec(ctx, "DROP DATABASE "+name+" WITH (FORCE)"); err != nil {
-			t.Logf("cleanup: drop database %s: %v", name, err)
-			return
-		}
-		t.Logf("cleanup: dropped database %s", name)
-	})
-	scoped := *parsed
-	scoped.Path = "/" + name
-	return scoped.String()
+	return "sqlite:" + filepath.Join(t.TempDir(), "runtime.db")
 }
 
 // runtimeProcess is one spawned `cmd/runtime`.
@@ -464,14 +425,15 @@ func (c *streamClient) waitClosed(timeout time.Duration) {
 	}
 }
 
-// sqlDB opens a read-only-ish connection to the isolated database.
-func sqlDB(t *testing.T, dsn string) *pgx.Conn {
+// sqlDB opens a direct SQLite handle to the isolated control database file.
+func sqlDB(t *testing.T, dsn string) *sql.DB {
 	t.Helper()
-	conn, err := pgx.Connect(context.Background(), dsn)
+	path := strings.TrimPrefix(dsn, "sqlite:")
+	conn, err := sqlite.Open(path)
 	if err != nil {
-		t.Fatalf("connect: %v", err)
+		t.Fatalf("open control database: %v", err)
 	}
-	t.Cleanup(func() { conn.Close(context.Background()) })
+	t.Cleanup(func() { _ = conn.Close() })
 	return conn
 }
 
@@ -479,15 +441,11 @@ func sqlDB(t *testing.T, dsn string) *pgx.Conn {
 // A answers the first message, starts a handoff drain, keeps accepting edge
 // input, and B takes over; a real SSE client resumes on B with Last-Event-ID.
 func TestRuntimeHandoffProcess(t *testing.T) {
-	dsn := os.Getenv("KEEL_TEST_DSN")
-	if dsn == "" {
-		t.Skip("KEEL_TEST_DSN not set")
-	}
 	if runtime.GOOS == "windows" {
 		t.Skip("process handoff test runs on unix signals")
 	}
 	bin := runtimeBinary(t)
-	dbDSN := isolatedDatabase(t, dsn)
+	dbDSN := isolatedDatabase(t)
 	conn := sqlDB(t, dbDSN)
 
 	a := startRuntime(t, bin, dbDSN, "runtime-a")
@@ -687,7 +645,7 @@ func TestRuntimeHandoffProcess(t *testing.T) {
 	// durable, mode-tagged and attributable.
 	waitFor(t, 10*time.Second, func() bool {
 		var value string
-		if err := conn.QueryRow(context.Background(),
+		if err := conn.QueryRowContext(context.Background(),
 			`SELECT status FROM runtime_instances WHERE runtime_id = 'runtime-a'`).Scan(&value); err != nil {
 			return false
 		}
@@ -697,7 +655,7 @@ func TestRuntimeHandoffProcess(t *testing.T) {
 		status, mode string
 		inFlight     int
 	)
-	if err := conn.QueryRow(context.Background(),
+	if err := conn.QueryRowContext(context.Background(),
 		`SELECT status, COALESCE(drain_mode, ''), in_flight_runs FROM runtime_instances
 		 WHERE runtime_id = 'runtime-a'`).Scan(&status, &mode, &inFlight); err != nil {
 		t.Fatal(err)
@@ -712,7 +670,7 @@ func TestRuntimeHandoffProcess(t *testing.T) {
 		mode, from, to, rowStatus, loadout string
 		fromEpoch, toEpoch                 int64
 	}
-	err := conn.QueryRow(context.Background(),
+	err := conn.QueryRowContext(context.Background(),
 		`SELECT mode, from_runtime, to_runtime, status, loadout_id, from_epoch, to_epoch
 		 FROM handoffs WHERE mode = 'handoff' ORDER BY started_at LIMIT 1`).
 		Scan(&row.mode, &row.from, &row.to, &row.rowStatus, &row.loadout, &row.fromEpoch, &row.toEpoch)
@@ -736,15 +694,11 @@ func TestRuntimeHandoffProcess(t *testing.T) {
 // writes with 503 + Retry-After while the successor keeps working, and the
 // audit records the shutdown mode.
 func TestRuntimeShutdownProcessDrain(t *testing.T) {
-	dsn := os.Getenv("KEEL_TEST_DSN")
-	if dsn == "" {
-		t.Skip("KEEL_TEST_DSN not set")
-	}
 	if runtime.GOOS == "windows" {
 		t.Skip("process handoff test runs on unix signals")
 	}
 	bin := runtimeBinary(t)
-	dbDSN := isolatedDatabase(t, dsn)
+	dbDSN := isolatedDatabase(t)
 	conn := sqlDB(t, dbDSN)
 
 	a := startRuntime(t, bin, dbDSN, "runtime-shutdown", "KEEL_DRAIN_CLOSE_RATE=1")
@@ -795,12 +749,12 @@ func TestRuntimeShutdownProcessDrain(t *testing.T) {
 	// The audit records the shutdown mode for A.
 	waitFor(t, 15*time.Second, func() bool {
 		var mode string
-		err := conn.QueryRow(context.Background(),
+		err := conn.QueryRowContext(context.Background(),
 			`SELECT COALESCE(drain_mode, '') FROM runtime_instances WHERE runtime_id = 'runtime-shutdown'`).Scan(&mode)
 		return err == nil && mode == "shutdown"
 	}, "shutdown audit row")
 	var rowStatus string
-	if err := conn.QueryRow(context.Background(),
+	if err := conn.QueryRowContext(context.Background(),
 		`SELECT status FROM handoffs WHERE from_runtime = 'runtime-shutdown' AND mode = 'shutdown'`).Scan(&rowStatus); err != nil {
 		t.Fatalf("shutdown handoff row: %v", err)
 	}

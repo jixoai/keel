@@ -8,10 +8,13 @@
 // spawns `keel serve --project DIR --config DIR/global.toml`.
 //
 // The generated keel.toml never contains a DSN or a secret: a postgres mount's
-// dsn_env names the environment variable the child process must carry. Pass
-// sqlitePath (and optional sqliteTenants) instead of dsnEnv for a local SQLite
-// mount. `assembly` is the tenant assembly document (the old --config-file
-// role); `mcp` is the old --mcp document.
+// dsn_env names the environment variable the child process must carry. The core
+// mount is ALWAYS SQLite (the kernel binds only github.com/liustack/sqlite; a
+// postgres core is refused at config load). `sqlitePath` (and optional
+// `sqliteTenants`) locates the SQLite core; `dsnEnv` is a legacy alias that
+// declares a NON-CORE postgres mount for board/superagent, with the core still
+// SQLite (default <dir>/runtime.db). `assembly` is the tenant assembly document
+// (the old --config-file role); `mcp` is the old --mcp document.
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -31,6 +34,7 @@ function tomlString(value, label) {
  * @param {string} dir
  * @param {{addr: string, auth?: string, tenant?: string, dsnEnv?: string,
  *          sqlitePath?: string, sqliteTenants?: string,
+ *          externalPgName?: string, externalPgSchema?: string,
  *          assembly?: string, mcp?: string, disableRls?: boolean,
  *          insecure?: boolean}} options
  */
@@ -40,22 +44,28 @@ export function writeServeProject(dir, options) {
     auth = 'required',
     tenant = '',
     dsnEnv = '',
-    sqlitePath = '',
+    sqlitePath: sqlitePathOption = '',
     sqliteTenants = '',
+    externalPgName = 'external-pg',
+    externalPgSchema = '',
     assembly = '',
     mcp = '',
     disableRls = false,
     insecure = false,
   } = options || {};
+  let sqlitePath = sqlitePathOption;
   if (!addr) throw new Error('writeServeProject: addr is required');
   if (!['required', 'local-only', 'off'].includes(auth)) {
     throw new Error(`writeServeProject: auth must be required|local-only|off (got ${auth})`);
   }
-  if (dsnEnv && sqlitePath) {
-    throw new Error('writeServeProject: dsnEnv and sqlitePath are mutually exclusive');
-  }
-  if (!dsnEnv && !sqlitePath) {
-    throw new Error('writeServeProject: one of dsnEnv or sqlitePath is required');
+  if (!sqlitePath) {
+    if (dsnEnv) {
+      // Legacy callers pass only dsnEnv (a postgres DSN): keep the core SQLite
+      // and declare the postgres DSN as a non-core mount for board/superagent.
+      sqlitePath = path.join(dir, 'runtime.db');
+    } else {
+      throw new Error('writeServeProject: sqlitePath is required (the core mount is SQLite-only; dsnEnv declares a non-core postgres mount)');
+    }
   }
   if (sqliteTenants && !sqlitePath) {
     throw new Error('writeServeProject: sqliteTenants requires sqlitePath');
@@ -70,12 +80,13 @@ export function writeServeProject(dir, options) {
   const lines = ['version = 1', '', '[server]', `addr = ${tomlString(addr, 'addr')}`, `auth = ${tomlString(auth, 'auth')}`];
   if (tenant) lines.push(`tenant = ${tomlString(tenant, 'tenant')}`);
   if (insecure) lines.push('insecure = true');
-  lines.push('', '[storage]', 'core_mount = "local"', '', '[[storage.mounts]]', 'name = "local"');
-  if (sqlitePath) {
-    lines.push('engine = "sqlite"', `path = ${tomlString(path.resolve(sqlitePath), 'sqlitePath')}`);
-    if (sqliteTenants) lines.push(`tenants = ${tomlString(path.resolve(sqliteTenants), 'sqliteTenants')}`);
-  } else {
-    lines.push('engine = "postgres"', `dsn_env = ${tomlString(dsnEnv, 'dsnEnv')}`);
+  lines.push('', '[storage]', 'core_mount = "local"', '', '[[storage.mounts]]', 'name = "local"',
+    'engine = "sqlite"', `path = ${tomlString(path.resolve(sqlitePath), 'sqlitePath')}`);
+  if (sqliteTenants) lines.push(`tenants = ${tomlString(path.resolve(sqliteTenants), 'sqliteTenants')}`);
+  if (dsnEnv) {
+    lines.push('', '[[storage.mounts]]', `name = ${tomlString(externalPgName, 'externalPgName')}`,
+      'engine = "postgres"', `dsn_env = ${tomlString(dsnEnv, 'dsnEnv')}`);
+    if (externalPgSchema) lines.push(`schema = ${tomlString(externalPgSchema, 'externalPgSchema')}`);
     if (disableRls) lines.push('disable_rls = true');
   }
   if (assembly) {

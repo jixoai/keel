@@ -60,6 +60,10 @@ func (s *Store) AppendUsage(ctx context.Context, record UsageRecord) (bool, erro
 		record.CacheWriteTokens < 0 || record.ReasoningTokens < 0 {
 		return false, errors.New("store: usage token counts must be >= 0")
 	}
+	if s.sqlite != nil {
+		record.Status = status
+		return s.sqlite.appendUsage(ctx, record)
+	}
 	tag, err := s.pool.Exec(ctx,
 		`INSERT INTO usage_ledger (
 		    tenant_id, session_id, request_id, seq, provider, model,
@@ -117,6 +121,9 @@ type UsageTotals struct {
 // SumUsage aggregates the ledger by session, provider, and model. The tenant
 // id is always required; the other filters narrow the result.
 func (s *Store) SumUsage(ctx context.Context, query UsageQuery) ([]UsageTotals, error) {
+	if s.sqlite != nil {
+		return s.sqlite.sumUsage(ctx, query)
+	}
 	conditions := []string{"tenant_id = $1"}
 	args := []any{query.TenantID}
 	add := func(condition string, value any) {

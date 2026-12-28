@@ -14,14 +14,18 @@
 #     The port is resolved through the backend's own /v1/health and cross-checked
 #     with lsof, so a proxy/foreign listener is rejected instead of measured.
 #
-#   profile           start a dedicated native runtime and drive the documented
-#                     workload (1000 SSE sessions, 64 concurrent runs, 1MiB
-#                     image channel), sample while it runs, then require both
-#                     the RSS budget and the workload to be genuine:
-#       KEEL_TEST_DSN='postgres://…' scripts/acceptance-rss.sh --profile
-#     The runtime and load generator run natively so the measured tree is real;
-#     the cgroup peak is a separate metric (acceptance-perf.sh / g5-perf), and
-#     can be attached with --cgroup <container> when the backend runs in one.
+#   profile           start a dedicated native SQLite runtime and drive the
+#                     documented workload (1000 SSE sessions, 64 concurrent
+#                     runs, 1MiB image channel), sample while it runs, then
+#                     require both the RSS budget and the workload to be
+#                     genuine:
+#       scripts/acceptance-rss.sh --profile
+#     The runtime kernel binds only github.com/liustack/sqlite: a fresh SQLite
+#     control file (and .tenants directory) is created under --dir and removed
+#     on exit; no PostgreSQL is needed. The runtime and load generator run
+#     natively so the measured tree is real; the cgroup peak is a separate
+#     metric (acceptance-perf.sh / g5-perf), and can be attached with
+#     --cgroup <container> when the backend runs in one.
 #
 # Measurement source: Linux /proc/<pid>/status:VmRSS; macOS ps RSS (the platform
 # has no procfs/VmRSS). If neither exists the run ends UNMEASURABLE (exit 2),
@@ -56,13 +60,12 @@
 #   --text-every DUR    KEEL_RSS_TEXT_EVERY  profile text period (default 1h)
 #   --client-rate BPS   KEEL_RSS_CLIENT_RATE profile per-stream read rate (default 51200)
 #   --drain DUR         KEEL_RSS_DRAIN       profile wait-drain cap (default 90s)
-#   --db NAME           KEEL_RSS_DB          profile database (default keel_rss_perf)
-#   --dsn DSN           KEEL_RSS_DSN / KEEL_TEST_DSN  profile PostgreSQL base DSN
+#   --db NAME           KEEL_RSS_DB          profile database name (default keel_rss_perf; interlock only)
+#   --dsn DSN           KEEL_RSS_DSN         optional profile sqlite:<path> DSN (default fresh file under --dir)
 #   --runtime-bin PATH  KEEL_RSS_RUNTIME_BIN profile runtime binary (default /tmp/keel-rss-runtime)
 #   --load-bin PATH     KEEL_RSS_LOAD_BIN    profile loadtest binary (default /tmp/keel-rss-loadtest)
 #   --admin-key KEY     KEEL_ADMIN_KEY       profile operator key
 #   --fake-delay-ms MS  KEEL_RSS_FAKE_DELAY_MS  profile fake provider delay (default 30000)
-#   --pg-ctr NAME       KEEL_PG_CTR          dockerized PG fallback when psql is absent
 #   --allow-no-images   KEEL_RSS_ALLOW_NO_IMAGES=1  do not require the image channel
 #   --self-test         run the parser/sum/threshold fixtures and exit
 set -euo pipefail
@@ -91,12 +94,11 @@ TEXT_EVERY="${KEEL_RSS_TEXT_EVERY:-1h}"
 CLIENT_RATE="${KEEL_RSS_CLIENT_RATE:-51200}"
 DRAIN="${KEEL_RSS_DRAIN:-90s}"
 DB="${KEEL_RSS_DB:-keel_rss_perf}"
-BASE_DSN="${KEEL_RSS_DSN:-${KEEL_TEST_DSN:-}}"
+PROFILE_DSN="${KEEL_RSS_DSN:-}"
 RUNTIME_BIN="${KEEL_RSS_RUNTIME_BIN:-/tmp/keel-rss-runtime}"
 LOAD_BIN="${KEEL_RSS_LOAD_BIN:-/tmp/keel-rss-loadtest}"
 ADMIN_KEY="${KEEL_ADMIN_KEY:-rss-gate-admin}"
 FAKE_DELAY_MS="${KEEL_RSS_FAKE_DELAY_MS:-30000}"
-PG_CTR="${KEEL_PG_CTR:-keel-pg}"
 ALLOW_NO_IMAGES="${KEEL_RSS_ALLOW_NO_IMAGES:-0}"
 PROFILE_PORT="${KEEL_RSS_PROFILE_PORT:-13770}"
 SELF_TEST=0
@@ -131,12 +133,11 @@ while [ "$#" -gt 0 ]; do
     --client-rate) need_value "$1" "${2:-}"; CLIENT_RATE="$2"; shift ;;
     --drain) need_value "$1" "${2:-}"; DRAIN="$2"; shift ;;
     --db) need_value "$1" "${2:-}"; DB="$2"; shift ;;
-    --dsn) need_value "$1" "${2:-}"; BASE_DSN="$2"; shift ;;
+    --dsn) need_value "$1" "${2:-}"; PROFILE_DSN="$2"; shift ;;
     --runtime-bin) need_value "$1" "${2:-}"; RUNTIME_BIN="$2"; shift ;;
     --load-bin) need_value "$1" "${2:-}"; LOAD_BIN="$2"; shift ;;
     --admin-key) need_value "$1" "${2:-}"; ADMIN_KEY="$2"; shift ;;
     --fake-delay-ms) need_value "$1" "${2:-}"; FAKE_DELAY_MS="$2"; shift ;;
-    --pg-ctr) need_value "$1" "${2:-}"; PG_CTR="$2"; shift ;;
     --allow-no-images) ALLOW_NO_IMAGES=1 ;;
     --self-test) SELF_TEST=1 ;;
     -h|--help) usage; exit 0 ;;
@@ -279,24 +280,15 @@ cleanup() {
 }
 trap cleanup EXIT
 
-dsn_with_db() {
-  python3 -I -c '
-import sys, urllib.parse
-u = urllib.parse.urlparse(sys.argv[1])
-print(urllib.parse.urlunparse(u._replace(path="/" + sys.argv[2])))
-' "$BASE_DSN" "$1"
-}
-
-sql_exec() { # sql_exec <database> <sql...>; prints psql output
-  local database="$1"; shift
-  if command -v psql >/dev/null 2>&1; then
-    PGCONNECT_TIMEOUT=10 run_bounded 30 psql "$(dsn_with_db "$database")" \
-      -v ON_ERROR_STOP=1 -q "$@"
-  elif docker_ready; then
-    run_bounded 30 docker exec "$PG_CTR" psql -U postgres -v ON_ERROR_STOP=1 -q -d "$database" "$@"
-  else
-    return 127
+profile_sqlite_path() {
+  local path="$WORK_DIR/runtime-$DB.db"
+  if [ -n "$PROFILE_DSN" ]; then
+    case "$PROFILE_DSN" in
+      sqlite:*) path="${PROFILE_DSN#sqlite:}" ;;
+      *) fatal "--dsn/KEEL_RSS_DSN must be a sqlite:<path> DSN for --profile (the runtime kernel binds only liustack/sqlite)" ;;
+    esac
   fi
+  printf '%s' "$path"
 }
 
 # bounded: the docker CLI can block indefinitely when the daemon is wedged; a
@@ -320,36 +312,29 @@ run_bounded() { # run_bounded <seconds> <cmd...>
   return 124
 }
 
-docker_ready() {
-  command -v docker >/dev/null 2>&1 || return 1
-  run_bounded 15 docker exec "$PG_CTR" true >/dev/null 2>&1
+drop_database() { # removes the profile SQLite control file + tenant dir
+  local path
+  path="$(profile_sqlite_path)"
+  rm -f "$path" "$path-wal" "$path-shm" 2>/dev/null || true
+  rm -rf "$path.tenants" 2>/dev/null || true
 }
 
-drop_database() {
-  if command -v psql >/dev/null 2>&1; then
-    run_bounded 30 psql "$(dsn_with_db postgres)" -v ON_ERROR_STOP=1 -q \
-      -c "DROP DATABASE IF EXISTS \"$DB\" WITH (FORCE)" >/dev/null
-  else
-    run_bounded 30 docker exec "$PG_CTR" psql -U postgres -v ON_ERROR_STOP=1 -q \
-      -c "DROP DATABASE IF EXISTS \"$DB\" WITH (FORCE)" >/dev/null
+create_database() { # the runtime migrates a fresh SQLite file on boot
+  local path
+  path="$(profile_sqlite_path)"
+  mkdir -p "$(dirname "$path")" || return 1
+  drop_database || return 1
+  if [ -e "$path" ] || [ -d "$path.tenants" ]; then
+    return 1
   fi
-}
-
-create_database() {
-  if command -v psql >/dev/null 2>&1; then
-    run_bounded 30 psql "$(dsn_with_db postgres)" -v ON_ERROR_STOP=1 -q -c "CREATE DATABASE \"$DB\"" >/dev/null
-  else
-    run_bounded 30 docker exec "$PG_CTR" psql -U postgres -v ON_ERROR_STOP=1 -q -c "CREATE DATABASE \"$DB\"" >/dev/null
-  fi
+  return 0
 }
 
 profile_mode() {
-  [ -n "$BASE_DSN" ] || fatal "--profile needs KEEL_TEST_DSN / KEEL_RSS_DSN (or --dsn)"
   case "$(printf %s "$DB" | tr '[:upper:]' '[:lower:]')" in
     *test*|*perf*|*accept*|*e2e*|*smoke*) ;;
     *) fatal "refusing database \"$DB\": the name must look dedicated (test/perf/accept/e2e/smoke)" ;;
   esac
-  [ "$DB" != "postgres" ] || fatal "refusing the postgres maintenance database"
 
   if [ -n "$PID" ] || [ -n "$PORT" ]; then
     fatal "--profile starts its own backend; do not pass --pid/--port"
@@ -368,28 +353,23 @@ profile_mode() {
       || fatal "go build ./cmd/loadtest failed (see $PROFILE_LOG)"
   fi
 
-  say "-- fresh database $DB"
-  if ! command -v psql >/dev/null 2>&1 && ! docker_ready; then
-    fatal "no reachable PostgreSQL: install psql or start the dockerized $PG_CTR (docker daemon probe failed)"
-  fi
+  local db_path
+  db_path="$(profile_sqlite_path)"
+  say "-- fresh SQLite database $db_path"
   drop_database >>"$PROFILE_LOG" 2>&1 \
-    || fatal "could not drop database $DB (need psql on PATH or a dockerized $PG_CTR)"
-  create_database >>"$PROFILE_LOG" 2>&1 || fatal "could not create database $DB"
+    || fatal "could not remove stale SQLite database $db_path"
+  create_database >>"$PROFILE_LOG" 2>&1 || fatal "could not create fresh SQLite database $db_path"
   DB_CREATED=1
-  local tables
-  tables=$(sql_exec "$DB" -tAc "SELECT count(*) FROM pg_tables WHERE schemaname='public'" 2>>"$PROFILE_LOG" | tr -d '[:space:]') \
-    || fatal "could not read the table count of $DB (see $PROFILE_LOG)"
-  case "$tables" in
-    ''|*[!0-9]*) fatal "table count of $DB is unreadable (\"$tables\"); refusing a stale/unknown database" ;;
-  esac
-  [ "$tables" = "0" ] || fatal "database $DB is not fresh ($tables public tables)"
+  if [ -e "$db_path" ] || [ -d "$db_path.tenants" ]; then
+    fatal "database $db_path is not fresh — refusing to run against stale data"
+  fi
 
   port_is_free "$PROFILE_PORT" || fatal "port $PROFILE_PORT is already in use"
 
   say "-- start runtime (pid is verified through /v1/health)"
   local cas="$WORK_DIR/cas"
   mkdir -p "$cas"
-  KEEL_DSN="$(dsn_with_db "$DB")" KEEL_ADMIN_KEY="$ADMIN_KEY" \
+  KEEL_DSN="sqlite:$db_path" KEEL_ADMIN_KEY="$ADMIN_KEY" \
   KEEL_FAKE_DELAY_MS="$FAKE_DELAY_MS" \
     "$RUNTIME_BIN" -addr "127.0.0.1:$PROFILE_PORT" -cas "$cas" \
     -streams 2200 -runs "$RUNS" -chunk-batch 1 -admit-rate 1200 \

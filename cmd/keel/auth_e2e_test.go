@@ -298,6 +298,11 @@ func (e *authTestEnv) bootstrapAdmin(password string) (uuid.UUID, map[string]str
 
 func cleanupAuthTenant(t *testing.T, st *store.Store, tenantID uuid.UUID) {
 	t.Helper()
+	if st.Backend() == store.BackendSQLite {
+		// SQLite test stores are per-test temp files; cleanup SQL would need a
+		// pgx pool that SQLite does not have.
+		return
+	}
 	t.Cleanup(func() {
 		ctx := context.Background()
 		// Delete in FK order: bots -> profiles -> roles -> accounts. Audit rows

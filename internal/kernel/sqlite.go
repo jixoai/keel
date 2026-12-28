@@ -1,15 +1,23 @@
 package kernel
 
-// SQLiteStore is the SQLite implementation of the kernel's LogStore seam. It
-// covers the session log (events, session row, checkpoint projection), the
-// fenced session-lease authority (ClaimLease/ClaimScope/RenewLease/
-// FinishLease/ReleaseLease/FindLease), the run-loadout pin
+// SQLiteStore is the SQLite implementation of the kernel's LogStore seam and
+// the production kernel backend (the kernel binds only github.com/liustack/
+// sqlite). It covers the session log (events, session row, checkpoint
+// projection), the fenced session-lease authority (ClaimLease/ClaimScope/
+// RenewLease/FinishLease/ReleaseLease/FindLease), the run-loadout pin
 // (PinRunLoadout/ReadRunPin/RecordRead), the edge user.message run wake, the
-// in-append blob-reference projection and checkpoint/checkpoint-request
-// pruning. It deliberately does NOT implement placement admission/promotion or
-// compaction tasks; those methods return storage.ErrUnsupported instead of a
-// weaker success. The wake still honors an existing placement row (a terminal
-// grouped run becomes queued with a fresh placement_sequence key).
+// in-append blob-reference projection, checkpoint/checkpoint-request pruning,
+// all six compaction-task methods (tenant schema v18) and the external-session
+// seam (sqlite_external.go, tenant schema v17).
+//
+// Claim-time placement admission/promotion: the kernel's claim path participates
+// in placement admission (WithSQLitePlacementAdmission, sqlite_leases.go:
+// store.AdmitPendingRunAtClaimTx with sqlite=true), and placement promotion
+// lives in internal/placement's SQLiteStore (sqlitePromoteQueuedTx/PromoteQueued/
+// ReleaseRun over the same tenant files). The user.message wake honors an
+// existing placement row: a terminal grouped run becomes queued with a fresh
+// placement_sequence key, while an executing or queued run keeps its state and
+// an ungrouped run wakes to pending.
 //
 // Layout: the store is multi-file. The control database holds the tenant
 // catalog; a tenant's sessions/events/runs/checkpoints live in that tenant's
@@ -29,24 +37,10 @@ package kernel
 // allocated twice and a reader never sees a gap. The lease verbs use the same
 // lock for their owner+epoch checks.
 //
-// Supported: BeginSession (row read, LeaseState/ExternalState from that row),
-// SessionTxn Append (including PostgreSQL's edge user.message run wake)/
-// AddBlobRefs/Dedupe/FindToolCall/Commit/Rollback, LoadEvents,
-// SaveCheckpoint/LoadCheckpoint/CheckpointByRequest, FindDedupe,
-// SessionExists, PruneCheckpoints/PruneCheckpointRequests (projections only;
-// the event ledger is never deleted), the six fenced lease verbs and the three
-// RunPinStore verbs.
-//
-// Unsupported (typed storage.ErrUnsupported): every compaction-task method and
-// placement admission/promotion (the placement package owns groups, slots,
-// promotion and the queue sweeper). A user.message wake participates in the
-// placement queue without implementing it: the tenant file carries runs.group_id/queue_seq
-// (v10), so a settled (`done`/`failed`) run inside a group wakes to `queued`
-// with a fresh placement_sequence key exactly like PostgreSQL, while an
-// executing or already-queued run keeps its state and an ungrouped run wakes to
-// `pending` (PostgreSQL's ungated path). The tenant file also carries
-// runs.read_watermark (v8) and the loadout pin columns (v9). Do not read this as
-// lite-serve or worker support.
+// Session-event wakeups: a committed append fires the liustack cdc trigger on
+// the tenant's events table and the process's cdc/queue Follow watcher wakes
+// that session's SSE subscribers (internal/store/cdc_watch.go); SQLiteStore
+// never publishes an in-process wakeup itself.
 //
 // AddBlobRefs records the staged event's references inside the same tenant
 // transaction, statement-for-statement PostgreSQL's admission rule: only a
@@ -151,12 +145,6 @@ func NewSQLite(st *store.Store, opts ...SQLiteOption) (*SQLiteStore, error) {
 		opt(s)
 	}
 	return s, nil
-}
-
-// sqliteUnsupported is the typed refusal for a method this slice does not
-// implement. Every such method returns it before reading or writing anything.
-func sqliteUnsupported(method string) error {
-	return fmt.Errorf("kernel: SQLite log store does not implement %s in this slice: %w", method, storage.ErrUnsupported)
 }
 
 // sqliteFail marks a transient storage failure so Kernel.Commit replays the
@@ -547,11 +535,6 @@ func (t *sqliteTxn) Commit(ctx context.Context) error {
 	t.done = true
 	if err := t.txn.Commit(ctx); err != nil {
 		return fmt.Errorf("kernel: commit event: %w", sqliteFail(err))
-	}
-	if t.lastSeq > 0 && t.st != nil {
-		// SQLite is embedded: wake the in-process SSE subscribers directly
-		// after the append commits. PostgreSQL keeps its LISTEN/NOTIFY trigger.
-		t.st.PublishSessionEvent(t.tenantID, t.sessionID, t.lastSeq)
 	}
 	return nil
 }

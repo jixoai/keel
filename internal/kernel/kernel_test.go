@@ -177,7 +177,7 @@ func newPGHarness(t *testing.T) *harness {
 		t.Fatalf("open store: %v", err)
 	}
 	t.Cleanup(st.Close)
-	pg, err := NewPG(ctx, st.ControlDB(), WithBlobRefs(st))
+	pg, err := NewPGTestOnly(ctx, st.ControlDB(), WithBlobRefs(st))
 	if err != nil {
 		t.Fatalf("open kernel pg store: %v", err)
 	}
@@ -1314,9 +1314,9 @@ func (capabilityDB) Capabilities() storage.Capabilities {
 // instead of running PostgreSQL DDL and lease SQL against it. SQLite is not a
 // kernel backend in this slice.
 func TestNewPGRequiresCrossProcessLeases(t *testing.T) {
-	_, err := NewPG(context.Background(), capabilityDB{})
+	_, err := NewPGTestOnly(context.Background(), capabilityDB{})
 	if !errors.Is(err, storage.ErrUnsupported) {
-		t.Fatalf("NewPG(no lease capability) = %v, want ErrUnsupported", err)
+		t.Fatalf("NewPGTestOnly(no lease capability) = %v, want ErrUnsupported", err)
 	}
 	if !strings.Contains(err.Error(), "cross_process_leases") {
 		t.Fatalf("NewPG error = %v, want the missing capability named", err)

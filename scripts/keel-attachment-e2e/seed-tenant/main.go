@@ -35,14 +35,21 @@ func main() {
 		fmt.Fprintf(os.Stderr, "seed-tenant: bad tenant uuid: %v\n", err)
 		os.Exit(2)
 	}
+	// Core storage is SQLite: KEEL_DSN carries the sqlite:<path> DSN (or
+	// KEEL_SQLITE_PATH supplies the path alone).
 	dsn := os.Getenv("KEEL_DSN")
 	if dsn == "" {
-		fmt.Fprintln(os.Stderr, "seed-tenant: KEEL_DSN is required")
+		if path := os.Getenv("KEEL_SQLITE_PATH"); path != "" {
+			dsn = "sqlite:" + path
+		}
+	}
+	if dsn == "" {
+		fmt.Fprintln(os.Stderr, "seed-tenant: KEEL_DSN (sqlite:<path>) or KEEL_SQLITE_PATH is required")
 		os.Exit(2)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
-	st, err := store.Open(ctx, store.Config{DSN: dsn})
+	st, err := store.Open(ctx, store.Config{DSN: dsn, Backend: store.BackendSQLite})
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "seed-tenant: open store: %v\n", err)
 		os.Exit(1)

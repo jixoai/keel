@@ -124,9 +124,10 @@ scripts/real-model-e2e.sh --with-failure
    `<主仓>/fde2e-omni-v1/.env`）。只逐行匹配已知变量名，**不执行**文件内容，
    也从不回显值；报告只写变量名。网关家族由 `KEEL_E2E_GATEWAY` 选择
    （`auto|a6api|s2api`）：`auto` 优先 A6API 变量、否则 S2API 变量。
-2. 起隔离库：默认用 dockerized Postgres（`$KEEL_PG_CTR`，默认 `keel-pg`）里的
-   专用库（库名含 `e2e`，`DROP/CREATE ... WITH (FORCE)`，并断言 0 张表）。
-   `KEEL_E2E_DSN` 可指向一个已存在的专用空库（库名必须含 e2e/test）。
+2. 起隔离库：`cmd/runtime` 的内核只绑定 `github.com/liustack/sqlite`，所以默认在
+   证据目录里新建一个专用 SQLite 控制文件（文件名含 `e2e`；租户文件在
+   `<file>.tenants/`，退出时一并删除，不需要 PostgreSQL）。`KEEL_E2E_DSN` 可指向
+   已有的专用 `sqlite:<path>`（文件名必须含 e2e/test）。
 3. 选一个**空闲端口**（避开 13610–13799 与占用端口）启动 runtime，
    以 `/v1/health` 的 `pid` 核对端口归属，防止连到别人的进程。
 4. 建租户/会话，提交一条**显式要求调用 echo** 的输入；轮询
@@ -147,10 +148,8 @@ scripts/real-model-e2e.sh --with-failure
 | 变量 | 默认 | 作用 |
 |---|---|---|
 | `KEEL_E2E_PORT` | 自动挑选 | runtime 端口 |
-| `KEEL_E2E_DB` | `keel_real_model_e2e_<pid>` | 专用库名（必须含 e2e/test） |
-| `KEEL_E2E_DSN` | 空 | 外部专用空库；设置后脚本不建库，只做新鲜度断言 |
-| `KEEL_E2E_PG_CTR` | `keel-pg` | dockerized Postgres 容器名 |
-| `KEEL_E2E_PG_PORT` | `13741` | 该容器的宿主端口（只连既有基础设施） |
+| `KEEL_E2E_DB` | `keel_real_model_e2e_<pid>` | 专用 SQLite 文件名（必须含 e2e/test） |
+| `KEEL_E2E_DSN` | 空 | 外部专用 `sqlite:<path>`；设置后脚本不建库，只做新鲜度断言 |
 | `KEEL_E2E_GATEWAY` | `auto` | `a6api` / `s2api` / `auto`（显式 `KEEL_*` 仍优先） |
 | `KEEL_E2E_MODEL_REWRITE` | 空 | `1` = 启用临时模型名重写代理（见 §5） |
 | `KEEL_E2E_BIN` | `/tmp/keel-real-model-runtime` | runtime 二进制；不存在则构建 |

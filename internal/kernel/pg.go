@@ -19,12 +19,17 @@ import (
 //go:embed schema/*.sql
 var kernelSchemaFS embed.FS
 
-// PGStore is the PostgreSQL LogStore used by the runtime. It consumes the
-// storage contract (storage.DB) instead of a driver pool: the store's
-// control-database handle (store.Store.ControlDB) is what callers pass. The
-// SQL, locks and state machine remain PostgreSQL-specific, so the constructor
-// requires the cross-process-lease capability and fails closed on a backend
-// that does not declare it (SQLite is not a kernel backend in this slice).
+// PGStore is the legacy PostgreSQL LogStore, kept only as a test-only seam for
+// the existing KEEL_TEST_DSN integration suite (see NewPGTestOnly). It is NOT
+// a production kernel backend: the kernel binds only github.com/liustack/sqlite
+// (SQLiteStore is the production implementation). PostgreSQL remains supported
+// only as an external storage mount provider for non-core namespaces
+// (board/superagent/plugins). It consumes the storage contract (storage.DB)
+// instead of a driver pool: the store's control-database handle
+// (store.Store.ControlDB) is what callers pass. The SQL, locks and state
+// machine remain PostgreSQL-specific, so the constructor requires the
+// cross-process-lease capability and fails closed on a backend that does not
+// declare it.
 //
 // PGStore owns its own transactions and treats the session row as the single
 // linearization point:
@@ -67,7 +72,7 @@ type PGOption func(*PGStore)
 // WithBlobRefs attaches the blob reference projection. It is a construction
 // option (not mutable state) so a running store cannot silently switch sinks.
 // Wire it with the same *store.Store whose ControlDB() handle was passed to
-// NewPG.
+// NewPGTestOnly.
 func WithBlobRefs(sink BlobRefSink) PGOption {
 	return func(s *PGStore) { s.blobRefs = sink }
 }
@@ -94,13 +99,17 @@ func (s *PGStore) SetPlacementMemoryEstimator(estimator func(ctx context.Context
 	s.placementMemoryEstimator = estimator
 }
 
-// NewPG wraps a control-database handle and applies the kernel's additive
-// migrations. Pass store.Store.ControlDB() — never a tenant-file handle; the
-// database must already carry the base schema (store.Open migrates it). The
-// handle must declare CrossProcessLeases, which is what makes the kernel's
-// fenced session leases meaningful; other backends fail closed with
-// storage.ErrUnsupported before any SQL runs.
-func NewPG(ctx context.Context, db storage.DB, opts ...PGOption) (*PGStore, error) {
+// NewPGTestOnly wraps a control-database handle and applies the kernel's
+// additive migrations. It is a legacy integration-test seam, NOT a production
+// constructor: `keel serve` and `cmd/runtime` bind only SQLite. Pass
+// store.Store.ControlDB() — never a tenant-file handle; the database must
+// already carry the base schema (store.Open migrates it). The handle must
+// declare CrossProcessLeases, which is what makes the kernel's fenced session
+// leases meaningful; other backends fail closed with storage.ErrUnsupported
+// before any SQL runs. The architecture gate
+// (internal/architecture/kernel_sqlite_only_test.go) rejects any production
+// reference to this constructor.
+func NewPGTestOnly(ctx context.Context, db storage.DB, opts ...PGOption) (*PGStore, error) {
 	if db == nil {
 		return nil, fmt.Errorf("kernel: PostgreSQL log store requires a storage handle")
 	}
