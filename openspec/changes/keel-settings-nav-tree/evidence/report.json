@@ -1,7 +1,7 @@
 {
   "change": "keel-settings-nav-tree",
   "issue": 672,
-  "generatedAt": "2026-12-28T14:32:03.350Z",
+  "generatedAt": "2026-12-28T14:38:27.940Z",
   "before": {
     "build": "../keel-672-builds/before/Keel",
     "package": {
@@ -17,7 +17,7 @@
     }
   },
   "baseCommit": "e31f57613f0c5d1be366518863168751e350ac40",
-  "codeCommit": "a3e700e34ee9438e03656173c0a307cffcb4cbbb",
+  "codeCommit": "16f0a6d9de2cdde69ed2bd227d6ffffd938ab824",
   "sourceDirtyAtCapture": [],
   "matrix": {
     "viewports": [

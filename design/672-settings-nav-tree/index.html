@@ -27,8 +27,8 @@ code{font:12px ui-monospace,SFMono-Regular,Menlo,monospace}
 <p>Owner 原话：「设置页面的导航列表，目前只有一级导航列表，在此基础上直接添加二级导航列表。」本板由 <code>scripts/settings-nav-tree-evidence.mjs</code> 脚本生成；全部截图来自打包后的真实 web 构建（before = <code>e31f57613f0c5d1be366518863168751e350ac40</code>，after = 本分支），不是手绘稿。</p>
 <div class="meta">
 <span class="chip">before build <b>e31f57613f0c5d1be366518863168751e350ac40</b></span>
-<span class="chip">after head <b>a3e700e34e</b></span>
-<span class="chip">assertions <b>207/207</b></span>
+<span class="chip">after head <b>16f0a6d9de</b></span>
+<span class="chip">assertions <b>209/209</b></span>
 <span class="chip">matrix <b>360 / 390 / 768 / 1024 / 1280 / 1440 × light / dark</b></span>
 <span class="chip">UNCOVERED <b>0</b></span>
 <span class="chip">sourceDirtyAtCapture <b>0</b></span>
@@ -276,6 +276,8 @@ code{font:12px ui-monospace,SFMono-Regular,Menlo,monospace}
 <tr><td class="pass">PASS</td><td>capture metadata: every screenshot is non-blank (reconstructed luminance range > 0.02)</td><td><code>69 captures non-blank</code></td></tr>
 <tr><td class="pass">PASS</td><td>capture metadata: every screenshot has the exact expected pixel dimensions</td><td><code>69 captures checked</code></td></tr>
 <tr><td class="pass">PASS</td><td>capture metadata: every after capture is published into the board shots map</td><td><code>45 board shots</code></td></tr>
+<tr><td class="pass">PASS</td><td>design board: every &lt;img src> resolves relative to design/672-settings-nav-tree</td><td><code>all board images exist</code></td></tr>
+<tr><td class="pass">PASS</td><td>evidence report: every &lt;img src> resolves relative to the evidence directory</td><td><code>all report images exist</code></td></tr>
 </tbody></table>
 <p>生成器：<code>scripts/settings-nav-tree-evidence.mjs</code> · 包哈希 before <code>51013a6e3acf215f</code> / after <code>dac2dd3c38d221fe</code> · 断言失败数 0。</p>
 </div></body></html>

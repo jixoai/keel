@@ -8,8 +8,8 @@
   "exports": [
     "html"
   ],
-  "createdAt": "2026-12-28T14:32:03.350Z",
-  "updatedAt": "2026-12-28T14:32:03.350Z",
+  "createdAt": "2026-12-28T14:38:27.981Z",
+  "updatedAt": "2026-12-28T14:38:27.981Z",
   "metadata": {
     "inferred": false,
     "change": "keel-settings-nav-tree",
@@ -63,10 +63,15 @@
       "design/672-settings-nav-tree/shots/after/section-1440-dark.png",
       "design/672-settings-nav-tree/shots/after/denied-1280-dark.png"
     ],
-    "codeCommit": "a3e700e34ee9438e03656173c0a307cffcb4cbbb",
+    "codeCommit": "16f0a6d9de2cdde69ed2bd227d6ffffd938ab824",
     "baseCommit": "e31f57613f0c5d1be366518863168751e350ac40",
     "sourceDirtyAtCapture": [],
     "uncovered": [],
+    "assertions": {
+      "total": 209,
+      "passed": 209,
+      "failed": 0
+    },
     "knownLimitations": [
       "Screenshots are real packaged-web-build captures (before e31f57613 / after branch) driven by headless Chrome over CDP; the native macOS/Windows host is not captured.",
       "Only zh-CN copy is captured; en copy is pinned by the settings-ia TUI suite."
