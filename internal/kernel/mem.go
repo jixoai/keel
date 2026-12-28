@@ -53,6 +53,9 @@ type memSession struct {
 	// compactionTasks is the in-flight compaction recovery state keyed by
 	// request ID.
 	compactionTasks map[string]CompactionTaskCheckpoint
+	// drafts is the durable streaming draft state keyed by attempt ID
+	// (issue #680); never read by transcript/checkpoint/SSE paths.
+	drafts map[string][]DraftChunk
 	// external, when set, marks the session as owned by an external backend.
 	// Such a session never gets a run row, so it is never claimable.
 	external *memExternal

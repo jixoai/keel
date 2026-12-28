@@ -30,84 +30,96 @@ func MessagesFromEvents(events []store.Event, diagnose func(seq int64, kind stri
 // came from. The runner needs the mapping to present input a previous attempt
 // never read last (see presentUnreadInputLast).
 func DecodeMessages(events []store.Event, diagnose func(seq int64, kind string, err error)) (agentcore.MessageList, []int64) {
-	skip := func(ev store.Event, err error) {
-		if diagnose != nil {
-			diagnose(ev.Seq, ev.Kind, err)
-		}
-	}
 	msgs := make(agentcore.MessageList, 0, len(events))
 	seqs := make([]int64, 0, len(events))
-	appendMsg := func(seq int64, msg agentcore.Message) {
-		msgs = append(msgs, msg)
-		seqs = append(seqs, seq)
-	}
 	for _, ev := range events {
-		switch ev.Kind {
-		case store.EventUserMessage:
-			var p struct {
-				Text        string                `json:"text"`
-				Attachments []attachmentReference `json:"attachments"`
-			}
-			if err := json.Unmarshal(ev.Payload, &p); err != nil {
-				skip(ev, fmt.Errorf("decode user event %d: %w", ev.Seq, err))
-				continue
-			}
-			content := agentcore.ContentList{agentcore.NewTextContent(p.Text)}
-			content = append(content, attachmentBlocks(p.Attachments)...)
-			appendMsg(ev.Seq, agentcore.UserMessage{
-				RoleField: agentcore.RoleUser,
-				Content:   content,
-			})
-		case store.EventAssistantMessage:
-			var m agentcore.AssistantMessage
-			if err := json.Unmarshal(ev.Payload, &m); err != nil {
-				skip(ev, fmt.Errorf("decode assistant event %d: %w", ev.Seq, err))
-				continue
-			}
-			if m.RoleField == "" {
-				m.RoleField = agentcore.RoleAssistant
-			}
-			// A terminal failure is a record of a failed attempt, not a turn the
-			// model produced: it must not be replayed into the next request (an
-			// empty/error assistant message would confuse the wire and hide the
-			// prompt the retry is supposed to answer). Its event stays in the log
-			// for the UI and the audit.
-			if m.StopReason == agentcore.StopReasonError || m.StopReason == agentcore.StopReasonAborted {
-				continue
-			}
-			appendMsg(ev.Seq, m)
-		case store.EventToolResult:
-			var m agentcore.ToolResultMessage
-			if err := json.Unmarshal(ev.Payload, &m); err != nil {
-				skip(ev, fmt.Errorf("decode tool result event %d: %w", ev.Seq, err))
-				continue
-			}
-			if m.RoleField == "" {
-				m.RoleField = agentcore.RoleToolResult
-			}
-			appendMsg(ev.Seq, m)
-		case store.EventCompaction:
-			var p struct {
-				Summary      string `json:"summary"`
-				TokensBefore int    `json:"tokensBefore"`
-				Timestamp    int64  `json:"timestamp"`
-			}
-			if err := json.Unmarshal(ev.Payload, &p); err != nil {
-				skip(ev, fmt.Errorf("decode compaction event %d: %w", ev.Seq, err))
-				continue
-			}
-			appendMsg(ev.Seq, agentcore.CompactionMessage{
-				RoleField:    agentcore.RoleCompaction,
-				Summary:      p.Summary,
-				TokensBefore: p.TokensBefore,
-				Timestamp:    p.Timestamp,
-			})
-		default:
-			// run.started / run.failed and any future bookkeeping events do not
-			// participate in the model context.
-		}
+		appendDecodedEvent(&msgs, &seqs, ev.Seq, ev.Kind, ev.Payload, diagnose)
 	}
 	return msgs, seqs
+}
+
+// appendDecodedEvent decodes ONE committed event into the model transcript,
+// appending the message and its sequence in lockstep when the event
+// participates in the model context. A payload that cannot be decoded is
+// SKIPPED with the diagnostic and never fails the run.
+//
+// The single-event form is the streaming read path's building block: pages of
+// events are decoded incrementally and dropped, so no raw event slice for the
+// whole session is retained (issue #680).
+func appendDecodedEvent(msgs *agentcore.MessageList, seqs *[]int64, seq int64, kind string, payload json.RawMessage, diagnose func(seq int64, kind string, err error)) {
+	skip := func(err error) {
+		if diagnose != nil {
+			diagnose(seq, kind, err)
+		}
+	}
+	appendMsg := func(msg agentcore.Message) {
+		*msgs = append(*msgs, msg)
+		*seqs = append(*seqs, seq)
+	}
+	switch kind {
+	case store.EventUserMessage:
+		var p struct {
+			Text        string                `json:"text"`
+			Attachments []attachmentReference `json:"attachments"`
+		}
+		if err := json.Unmarshal(payload, &p); err != nil {
+			skip(fmt.Errorf("decode user event %d: %w", seq, err))
+			return
+		}
+		content := agentcore.ContentList{agentcore.NewTextContent(p.Text)}
+		content = append(content, attachmentBlocks(p.Attachments)...)
+		appendMsg(agentcore.UserMessage{
+			RoleField: agentcore.RoleUser,
+			Content:   content,
+		})
+	case store.EventAssistantMessage:
+		var m agentcore.AssistantMessage
+		if err := json.Unmarshal(payload, &m); err != nil {
+			skip(fmt.Errorf("decode assistant event %d: %w", seq, err))
+			return
+		}
+		if m.RoleField == "" {
+			m.RoleField = agentcore.RoleAssistant
+		}
+		// A terminal failure is a record of a failed attempt, not a turn the
+		// model produced: it must not be replayed into the next request (an
+		// empty/error assistant message would confuse the wire and hide the
+		// prompt the retry is supposed to answer). Its event stays in the log
+		// for the UI and the audit.
+		if m.StopReason == agentcore.StopReasonError || m.StopReason == agentcore.StopReasonAborted {
+			return
+		}
+		appendMsg(m)
+	case store.EventToolResult:
+		var m agentcore.ToolResultMessage
+		if err := json.Unmarshal(payload, &m); err != nil {
+			skip(fmt.Errorf("decode tool result event %d: %w", seq, err))
+			return
+		}
+		if m.RoleField == "" {
+			m.RoleField = agentcore.RoleToolResult
+		}
+		appendMsg(m)
+	case store.EventCompaction:
+		var p struct {
+			Summary      string `json:"summary"`
+			TokensBefore int    `json:"tokensBefore"`
+			Timestamp    int64  `json:"timestamp"`
+		}
+		if err := json.Unmarshal(payload, &p); err != nil {
+			skip(fmt.Errorf("decode compaction event %d: %w", seq, err))
+			return
+		}
+		appendMsg(agentcore.CompactionMessage{
+			RoleField:    agentcore.RoleCompaction,
+			Summary:      p.Summary,
+			TokensBefore: p.TokensBefore,
+			Timestamp:    p.Timestamp,
+		})
+	default:
+		// run.started / run.failed and any future bookkeeping events do not
+		// participate in the model context.
+	}
 }
 
 // ContentText concatenates the text blocks of a content list.

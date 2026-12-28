@@ -8,6 +8,15 @@
 契约单源：`packages/chat-surface/src/types.ts`（冻结）＋本文件（事件/映射/对齐表）。
 需求与场景：`openspec/changes/keel-agent/specs/chat-surface/spec.md`。
 
+## 0. 长会话内存与流式契约（#680）
+
+会话面向数十年持续使用，后端内存 MUST 不随事件日志总字节数增长：模型上下文按
+「最新 anchored checkpoint 摘要 + `kept_from_seq` 尾部」逐页流式解码；全量事实判定走
+有界/索引 SQL；provider 请求体与 HTTP 大 JSON 响应（含 `GET /v1/sessions/{id}/events`）
+增量流式编码/写出；流式输出以有界草案分片落库但只有提交的完整 `assistant.message`
+可见（"提交即可见"不变，草案不进 transcript/SSE 回放）。前端窗口的流式消费与
+before-cursor 路由由并行 lane 负责，本契约只约束后端管线的内存上界。
+
 ## 1. 包结构
 
 | 文件 | 职责 |

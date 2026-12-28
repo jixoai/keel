@@ -9,7 +9,6 @@ import (
 	"github.com/jixoai/keel/internal/agentcore"
 	"github.com/jixoai/keel/internal/kernel"
 	"github.com/jixoai/keel/internal/sessionfork"
-	"github.com/jixoai/keel/internal/store"
 )
 
 // ForkPrefixReader resolves the parent ledger prefix a forked session inherits.
@@ -22,6 +21,10 @@ type ForkPrefixReader interface {
 // forkPrefixMessages loads the parent's committed events up to the fork origin
 // and decodes them as the child's transcript prefix. The prefix is a read-time
 // union, never a copy: the parent log remains the only storage of those facts.
+//
+// The prefix is streamed page by page and decoded incrementally (issue #680):
+// only the decoded messages (the prefix the model must see) are retained; the
+// raw parent event pages are released as they are decoded.
 //
 // The prefix messages carry negative synthetic sequence numbers. They are
 // history, not child inputs: inputSeqs only records seq > 0 (the child's own
@@ -39,7 +42,8 @@ func (r *Runner) forkPrefixMessages(ctx context.Context, scope kernel.Scope) (ag
 		return nil, nil, nil
 	}
 	parent := kernel.Scope{TenantID: scope.TenantID, SessionID: fact.ParentSessionID}
-	var events []store.Event
+	msgs := make(agentcore.MessageList, 0)
+	seqs := make([]int64, 0)
 	var after int64
 	for after < fact.OriginSeq {
 		page, err := r.Events.LoadEvents(ctx, parent, after, 500)
@@ -53,21 +57,20 @@ func (r *Runner) forkPrefixMessages(ctx context.Context, scope kernel.Scope) (ag
 			if ev.Seq > fact.OriginSeq {
 				break
 			}
-			events = append(events, store.Event{Seq: ev.Seq, Kind: string(ev.Kind), Payload: ev.Payload})
+			appendDecodedEvent(&msgs, &seqs, ev.Seq, string(ev.Kind), ev.Payload, func(seq int64, kind string, decodeErr error) {
+				r.Logger.Warn("skipping unreadable fork prefix event", "session_id", scope.SessionID,
+					"parent_session_id", fact.ParentSessionID, "seq", seq, "kind", kind, "err", decodeErr)
+			})
 		}
 		after = page[len(page)-1].Seq
 		if len(page) < 500 {
 			break
 		}
 	}
-	if len(events) == 0 {
+	if len(msgs) == 0 {
 		return nil, nil, nil
 	}
-	msgs, _ := DecodeMessages(events, func(seq int64, kind string, decodeErr error) {
-		r.Logger.Warn("skipping unreadable fork prefix event", "session_id", scope.SessionID,
-			"parent_session_id", fact.ParentSessionID, "seq", seq, "kind", kind, "err", decodeErr)
-	})
-	seqs := make([]int64, len(msgs))
+	seqs = make([]int64, len(msgs))
 	for i := range seqs {
 		// Negative, unique and never mistaken for a committed child input.
 		seqs[i] = -int64(i + 1)

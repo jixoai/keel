@@ -151,6 +151,7 @@ var requiredTables = []string{
 	"runtime_instances", "handoffs",
 	"plugin_state", "plugin_config", "plugin_dependency", "plugin_action_tasks",
 	"browser_port_journal",
+	"assistant_drafts",
 }
 
 // requiredColumns is the migrated-column contract: columns added after the base

@@ -58,7 +58,11 @@ TS spike（pi-durable）已用 7 个 E2E 场景证明以下语义可行（报告
 - **同一会话串行**：`runs(tenant_id, session_id)` + 租约/fencing 保证同时最多一个活跃
   run；run 进行中到达的 `user.message` 排队，下一次 claim 按 seq 顺序处理。
 - **token 级 partial 非持久**：partial 只经进程内 hub 广播到 SSE（无 `id:`，不进事件表，
-  不重放）；客户端可见的正文只有已提交的完整 `assistant.message`。
+  不重放）；客户端可见的正文只有已提交的完整 `assistant.message`。自 change
+  `keel-streaming-pipeline`（#680）起，流式输出另以 ≤64 KiB 的分片草案行
+  （`assistant_drafts`，按 attempt 键控、每会话 4 MiB 上限）增量落库作为崩溃恢复证据；
+  草案不进入模型上下文、transcript、checkpoint 或 SSE 回放，消息提交/attempt 结束/新
+  attempt 启动时清理，崩溃后旧 attempt 草案被丢弃。
 - **请求幂等**：`requestId` 唯一约束，跨进程重投返回同一 submission。
 - **断线续传**：SSE `Last-Event-ID` + 事件 offset；客户端缺口用 `before` 边界 + 分页补齐。
 
@@ -81,7 +85,15 @@ TS spike（pi-durable）已用 7 个 E2E 场景证明以下语义可行（报告
 - `maxCheckpoints`/`ttlHours` 清理只删 `checkpoints` 投影，最近一个 checkpoint 始终保留；
   事件永不删除。
 - 原始事件永不删除、不覆盖，仍可按 seq 读回；`owedTurn`、generation 去重、未读输入等
-  事实判定始终基于全量日志，checkpoint 只影响送模的上下文投影。
+  事实判定始终以完整日志为真值，但自 change `keel-streaming-pipeline`（#680）起 MUST
+  通过**有界/索引 SQL 查询**得到，不得先把全量日志读入内存再扫描。
+- **数十年长会话的内存纪律（#680，T0）**：一次 run attempt 的常驻内存 MUST 不随会话
+  事件日志总字节数增长。模型上下文只由最新 anchored checkpoint 摘要 + `kept_from_seq`
+  之后保留尾部的流式分页解码得到（DB 游标 → `agentcore.Message` → 编码器）；无可用
+  checkpoint 时 fail closed 回退到按页流式重建，同样不构造全量 `[]store.Event`。Provider
+  请求体增量编码为管道/分块 body，HTTP 大 JSON 响应逐页流式写回。回归门禁：
+  `TestRunAttemptHeapBoundedByCheckpointTail`（~190 MiB 日志 / attempt 堆增长 ~1 MiB）与
+  `TestRunPathDoesNotLoadFullLog`。
 
 ## 4. 存储：engine → mount → binding + 分块大对象
 

@@ -25,6 +25,29 @@ import (
 	"github.com/jixoai/keel/internal/provider"
 )
 
+// openToolCallInView reports whether the bounded model view carries an
+// assistant tool call with no matching tool.result after it. It replaces the
+// full-log Reader.UnresolvedToolCalls scan in manual compaction (issue #680
+// P2-3): only calls inside the view (checkpoint summary + kept_from_seq tail)
+// can be hidden by this compaction; calls summarized before the checkpoint
+// anchor are outside the view by design and considered abandoned there.
+func openToolCallInView(msgs agentcore.MessageList) bool {
+	open := map[string]bool{}
+	for _, m := range msgs {
+		switch msg := m.(type) {
+		case agentcore.AssistantMessage:
+			for _, call := range msg.ToolCalls() {
+				if call.ID != "" {
+					open[call.ID] = true
+				}
+			}
+		case agentcore.ToolResultMessage:
+			delete(open, msg.ToolCallID)
+		}
+	}
+	return len(open) > 0
+}
+
 // ErrManualCompactDisabled reports that the effective checkpoint policy does
 // not allow manual compaction.
 var ErrManualCompactDisabled = errors.New("agent: manual compaction is disabled by the checkpoint policy")
@@ -125,14 +148,11 @@ func (r *Runner) CompactNow(ctx context.Context, lease kernel.Lease, requestID s
 		}
 	}
 
-	events, _, err := r.loadEvents(ctx, lease.Scope)
-	if err != nil {
-		return ManualCompactResult{}, err
-	}
 	// Crash window: the summary was committed but the process died before the
 	// checkpoint projection was saved. The committed event is the truth, so
-	// restore the projection and return it instead of summarizing again.
-	if recovered, found, err := r.recoverCommittedCompaction(ctx, lease.Scope, requestID, events); err != nil {
+	// restore the projection and return it instead of summarizing again. The
+	// lookup is requestId-bound (no full-log load).
+	if recovered, found, err := r.recoverCommittedCompaction(ctx, lease.Scope, requestID); err != nil {
 		return ManualCompactResult{}, err
 	} else if found {
 		return recovered, nil
@@ -159,24 +179,26 @@ func (r *Runner) CompactNow(ctx context.Context, lease kernel.Lease, requestID s
 	// A dangling tool call is an incomplete turn. Summarizing it would hide the
 	// call from the next model request and let the run settle as done; refuse and
 	// let a normal attempt fill (or fail) the result instead.
-	unresolved, err := r.Events.UnresolvedToolCalls(ctx, lease.Scope)
-	if err != nil {
-		return ManualCompactResult{}, err
-	}
-	if len(unresolved) > 0 {
-		return ManualCompactResult{}, ErrManualCompactToolCallOpen
-	}
+	//
+	// The check is computed from the bounded model view below (issue #680 P2-3),
+	// never by paging the whole log through Reader.UnresolvedToolCalls: a
+	// decade-long session's old tool calls are summarized behind the checkpoint
+	// anchor, so only calls in the retained view can be hidden by THIS
+	// compaction.
 
 	// The summary call uses the same execution identity as a normal attempt:
 	// the run's selection/binding, the resolved provider stream, dynamic key,
 	// thinking level, context window and request overlay. A resolver failure is
 	// fail closed: never call the static/fake stream behind the resolver's back.
-	selection := runSelection(events)
+	selection, err := r.latestSelectionBounded(ctx, lease.Scope)
+	if err != nil {
+		return ManualCompactResult{}, err
+	}
 	surface, err := r.resolveSurface(ctx, lease, selection)
 	if err != nil {
 		return ManualCompactResult{}, fmt.Errorf("agent: resolve agent binding: %w", err)
 	}
-	active, err := r.activeModelFor(ctx, lease, events, MergeSelectionDefaults(selection, surface.DefaultModel))
+	active, err := r.activeModelFor(ctx, lease, nil, MergeSelectionDefaults(selection, surface.DefaultModel))
 	if err != nil {
 		return ManualCompactResult{}, fmt.Errorf("agent: resolve model: %w", err)
 	}
@@ -190,22 +212,32 @@ func (r *Runner) CompactNow(ctx context.Context, lease kernel.Lease, requestID s
 	// its row instead of double-billing.
 	summaryStream := active.Stream
 	if r.UsageRecorder != nil {
+		genBase, err := r.generationBaseBounded(ctx, lease.Scope)
+		if err != nil {
+			return ManualCompactResult{}, err
+		}
+		lastSeq, err := r.latestEventSeqBounded(ctx, lease.Scope)
+		if err != nil {
+			return ManualCompactResult{}, err
+		}
 		summaryStream = NewUsageStream(summaryStream, r.UsageRecorder, lease.Scope,
-			attemptUsageBaseID(generationBase(events))+"-compact-"+requestID, lastEventSeq(events),
+			attemptUsageBaseID(genBase)+"-compact-"+requestID, lastSeq,
 			active.ProviderID, active.Model)
 	}
 
 	// The projection is read with the attempt's unread-input guard: a checkpoint
 	// whose retained tail starts after an unread input is corrupt and falls back
-	// to the full log.
-	view, checkpoint, checkpointSeq := r.loadModelView(ctx, lease.Scope, events, lease.ReadWatermark, true, false)
-	msgs, seqs := DecodeMessages(view, nil)
-	if checkpoint != nil {
-		msgs = append(agentcore.MessageList{*checkpoint}, msgs...)
-		seqs = append([]int64{checkpointSeq}, seqs...)
+	// to the full log. The transcript is streamed from the projection + tail
+	// (issue #680), never a full-log load.
+	msgs, seqs, _, _, err := r.streamModelView(ctx, lease.Scope, lease.ReadWatermark, true, false, 0)
+	if err != nil {
+		return ManualCompactResult{}, err
 	}
 	if len(msgs) == 0 {
 		return ManualCompactResult{PolicyVersion: policy.Version(), Reason: "nothing-to-compact"}, ErrManualCompactNothing
+	}
+	if openToolCallInView(msgs) {
+		return ManualCompactResult{}, ErrManualCompactToolCallOpen
 	}
 
 	// Forked sessions inherit the parent prefix as a read-time union. The prefix
@@ -224,7 +256,10 @@ func (r *Runner) CompactNow(ctx context.Context, lease kernel.Lease, requestID s
 	// Unread inputs are presented last, exactly like a normal attempt. A cut that
 	// would summarize one of them is refused before the summary request, so a
 	// manual compaction can never swallow an input the model still owes an answer.
-	unread, consumptionKnown := unreadInputs(events, lease.ReadWatermark)
+	unread, consumptionKnown, err := r.unreadInputsBounded(ctx, lease.Scope, lease.ReadWatermark)
+	if err != nil {
+		return ManualCompactResult{}, err
+	}
 	isUnread := func(seq int64) bool {
 		if seq <= 0 {
 			return false
@@ -300,7 +335,10 @@ func (r *Runner) CompactNow(ctx context.Context, lease kernel.Lease, requestID s
 	// committed seq, never to a later one that would hide the input. uptoSeq is
 	// the next sequence; the pre-commit mapping is identical to the post-commit
 	// one because the compaction event itself is excluded.
-	lastSeq := events[len(events)-1].Seq
+	lastSeq, err := r.latestEventSeqBounded(ctx, lease.Scope)
+	if err != nil {
+		return ManualCompactResult{}, err
+	}
 	anchor := r.checkpointAnchor(ctx, lease.Scope, cutIndex, lastSeq+1)
 	if anchor <= 0 {
 		if r.CheckpointMetrics != nil {

@@ -163,6 +163,9 @@ var rlsTenantTables = []string{
 	"project_sandboxes",
 	"bot_sandboxes",
 	"session_sandboxes",
+	// Durable streaming drafts (issue #680): streaming chunks are tenant data;
+	// a foreign-tenant read returns zero rows under the policy.
+	"assistant_drafts",
 }
 
 // ApplyRLS applies the RLS migration. It is safe to run on every boot, on a

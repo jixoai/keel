@@ -17,24 +17,24 @@ apart — predicate discipline in the schema, the RLS policy (PostgreSQL) or ten
 `tenants` holds the identity and the edge limits (`internal/store/schema.sql:5`), plus the
 configuration document and the revision that changes on every accepted write
 (`internal/store/schema.sql:16`). `quota_storage_bytes` is added with an `ALTER` so an existing
-database converges instead of being recreated (`internal/store/schema.sql:1202`).
+database converges instead of being recreated (`internal/store/schema.sql:1238`).
 
 ## 2. Row-level security is on by default
 
 - The application does not connect as the table owner: it `SET ROLE`s into a dedicated
   non-owner role (`keel_app`, created `NOLOGIN NOSUPERUSER NOBYPASSRLS`), because owners and
-  superusers bypass RLS (`internal/store/rls.go:46`, `internal/store/rls.go:324`).
+  superusers bypass RLS (`internal/store/rls.go:46`, `internal/store/rls.go:327`).
 - Every tenant table gets `ENABLE` + `FORCE ROW LEVEL SECURITY` and one `tenant_isolation` policy
   whose `USING`/`WITH CHECK` compare `tenant_id` with `current_setting('app.tenant_id', true)`.
   The missing-ok form makes an unset setting NULL, so a forgotten predicate returns **zero rows**
   rather than another tenant's data, and the operator path opts out explicitly with
-  `app.bypass_rls = 'on'` (`internal/store/rls.go:357`).
+  `app.bypass_rls = 'on'` (`internal/store/rls.go:360`).
 - The protected table list is explicit in one place (`internal/store/rls.go:66`). `plugins` is
   excluded on purpose: plugin enablement is a process fact, not a tenant fact, and the tenant role
   gets no grant on it at all (`internal/store/rls.go:54`).
 - The migration is idempotent, serialised by an advisory lock and retried on concurrent-catalog
   errors; a cluster that cannot create the role fails loudly instead of leaving `FORCE` RLS with no
-  role to serve (`internal/store/rls.go:180`).
+  role to serve (`internal/store/rls.go:183`).
 - `disable_rls = true` on a `postgres` mount is the explicit escape hatch for a managed cluster
   that forbids `CREATE ROLE`; it is never inferred. The legacy `KEEL_RLS=off` input is gone.
 
@@ -46,7 +46,7 @@ one quota vocabulary per dimension" (`internal/store/byte_usage.go:181`).
 
 | Vocabulary | Dimensions | Enforced by | Refusal |
 |---|---|---|---|
-| Tenant document (`host.QuotaConfig`) | `runConcurrency`, `eventsPerMinute` | run concurrency: the durable placement gate; event rate: the kernel's in-process bucket | `429` (`internal/httpapi/server.go:934`) |
+| Tenant document (`host.QuotaConfig`) | `runConcurrency`, `eventsPerMinute` | run concurrency: the durable placement gate; event rate: the kernel's in-process bucket | `429` (`internal/httpapi/server.go:939`) |
 | `tenants` quota columns | `quota_streams`, `quota_bytes_per_sec`, `quota_storage_bytes` | the process edge, before any ledger row exists | `429` / `413` (`internal/quota/edge.go:9`) |
 
 Run concurrency is admitted durably by the placement gate while the kernel keeps only the

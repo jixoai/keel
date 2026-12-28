@@ -251,7 +251,7 @@ func TestRecoverAutomaticCompactionProjection(t *testing.T) {
 		t.Fatalf("save stale task: %v", err)
 	}
 
-	runner.recoverAutomaticCompactions(ctx, scope, eventsOf(t, st, tenant, session))
+	runner.recoverAutomaticCompactions(ctx, scope)
 
 	cp, found, err := k.LoadCheckpoint(ctx, scope)
 	if err != nil || !found {

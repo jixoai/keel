@@ -16,7 +16,7 @@ keel 的内核只有一个职责：**把一个会话的一次运行（run）跑�
 | `internal/loop` | 一次 loop 执行：turn、tool batch、steering/follow-up 三个 drain 点、compaction、settle | 不写账本（提交由宿主做） |
 | `internal/agentloop` | PI loop 的替换契约与 conformance manifest（`pi` 实现 + 测试 loop） | 不绑定某个具体实现 |
 | `internal/kernel` | 账本：事件提交/去重、lease/fencing、run 行、外部会话通道、投递模式与运行摘要的校验 | 不做业务决策（谁该跑、跑什么） |
-| `internal/agent` | runner（rebuild → 填洞 → loop → 提交）＋ worker（claim/renew/settle） | 不做认证、列表、审批、插件 |
+| `internal/agent` | runner（流式 bounded 重建 → 填洞 → loop → 提交）＋ worker（claim/renew/settle） | 不做认证、列表、审批、插件 |
 
 产品层（**只能依赖内核，不能被内核依赖**）：
 
@@ -48,6 +48,15 @@ keel 的内核只有一个职责：**把一个会话的一次运行（run）跑�
 
 所有 owner 类提交都带 fencing token；`run.finished` 在 settle 之前用同一个 lease 提交，
 摘要失败不改变 run 终态。转录重建（`internal/agent/messages.go`）忽略账本类事件。
+
+**有界读 seam（#680）**：`kernel.BoundedReader`（`LatestEventSeq` / `EventAt` /
+`LastEventOfKind` / `HasEventKind` / `CountEventsOfKindAfter` / `EventsOfKindAfter` /
+`ExistsEventKindBetween` / `UnreadInputs` / `LatestSelection` /
+`LatestAssistantAnswerSeq` / `CompactionForRequest`）为 runner 与产品层提供单行/索引事实
+查询；`kernel.DraftStore` 提供流式草案行（`assistant_drafts`，按 attempt 键控、有界分片、
+提交/过期清理），草案永不进入模型上下文、checkpoint 或 SSE 回放。SQLite / PostgreSQL /
+MemStore 三个 `LogStore` 实现同一语义；十年长会话的 run 内存与日志总量解耦（见
+`docs/ARCHITECTURE.md` §3）。
 `tool.started` 在工具 prepare/execute 之前同步提交；`tool.progress` 是 SSE 瞬态帧（无 `id:`、
 不落账本）。`team.started`/`agent.dispatch`/`agent.message` 是 system 类账本事实，失败只记日志，
 不会把一次已成功的派发/回复变成错误。

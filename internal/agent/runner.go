@@ -98,6 +98,15 @@ type Runner struct {
 	Committer kernel.Committer
 	// Events is the kernel read seam (LoadEvents + UnresolvedToolCalls).
 	Events kernel.Reader
+	// Drafts is the durable streaming draft seam (issue #680): bounded chunks
+	// of streamed model output persisted incrementally while a response
+	// streams, cleared when the assistant.message commits. Nil disables draft
+	// persistence (a test double or a deployment without the seam); drafts are
+	// never read into the model context or event replay.
+	Drafts kernel.DraftStore
+	// DraftMaxBytes bounds the streaming drafts retained per session. Zero uses
+	// kernel.DefaultDraftMaxBytes.
+	DraftMaxBytes int64
 	// Reads is the kernel's durable read-point seam. The runner records the
 	// load high-water mark immediately after loading the log and before the
 	// first model call: a process killed before Finish must still leave the
@@ -531,6 +540,9 @@ func NewRunner(committer kernel.Committer, events kernel.Reader, stream provider
 	if tasks, ok := committer.(kernel.CompactionTaskStore); ok {
 		runner.CompactionTasks = tasks
 	}
+	if drafts, ok := committer.(kernel.DraftStore); ok {
+		runner.Drafts = drafts
+	}
 	return runner
 }
 
@@ -754,16 +766,21 @@ func (r *Runner) run(ctx context.Context, lease kernel.Lease, span telemetry.Spa
 		spans.setRuntime(r.Telemetry.Runtime)
 	}
 	defer spans.close()
-	events, cursor, err := r.loadEvents(ctx, lease.Scope)
-	// The load high-water mark: everything the transcript was built from.
-	// Input committed after it was not seen and must re-queue the run.
+	// The attempt's read high-water mark is one indexed MAX query: the run
+	// never loads the whole event log (issue #680). Input committed after it
+	// was not seen and must re-queue the run.
+	cursor, err := r.latestEventSeqBounded(ctx, lease.Scope)
+	if err != nil {
+		// The load watermark is the attempt's read boundary: losing it silently
+		// would let the run proceed with ReadThrough=0 (issue #680 P2-1).
+		return res, fmt.Errorf("agent: latest event seq: %w", err)
+	}
 	res.ReadThrough = cursor
 	res.Cursor = cursor
-	// The run snapshot's configuration anchor is taken from the loaded log
-	// before anything is committed. A config.rotated event is the authoritative
-	// anchor; without one the run-start read-through is used (see
-	// runSnapshotAnchor).
-	anchor, rotatedConfigHash := runSnapshotAnchor(events, cursor)
+	// The run snapshot's configuration anchor is taken from the committed log
+	// before anything is committed: the newest config.rotated event is the
+	// authoritative anchor; without one the run-start read-through is used.
+	anchor, rotatedConfigHash, err := r.runSnapshotAnchorBounded(ctx, lease.Scope, cursor)
 	res.Summary.AnchorEventSeq = anchor
 	if hash := firstNonEmpty(r.ConfigHash, rotatedConfigHash); hash != "" {
 		// The attempt pins one generation, so the configuration observed at the
@@ -779,7 +796,7 @@ func (r *Runner) run(ctx context.Context, lease kernel.Lease, span telemetry.Spa
 	// saving its projection leaves the context readable but the projection
 	// missing. Recover committed events and discard uncommitted entry markers
 	// before building this attempt's view (the event log is unchanged).
-	r.recoverAutomaticCompactions(ctx, lease.Scope, events)
+	r.recoverAutomaticCompactions(ctx, lease.Scope)
 	// A reclaimed lease is a crashed process's attempt being adopted. Record the
 	// recovery before any new work: the fact answers who/when/why and which
 	// configuration the successor runs under.
@@ -807,14 +824,13 @@ func (r *Runner) run(ctx context.Context, lease kernel.Lease, span telemetry.Spa
 	// save. The newest anchored projection stays protected and events are never
 	// touched (pruneCheckpoints is best-effort).
 	r.pruneCheckpoints(ctx, lease.Scope)
-	view, checkpoint, checkpointSeq := r.modelViewForAttempt(ctx, lease, events)
-	msgs, seqs := DecodeMessages(view, func(seq int64, kind string, err error) {
-		r.Logger.Warn("skipping unreadable event", "session_id", lease.Scope.SessionID,
-			"seq", seq, "kind", kind, "err", err)
-	})
-	if checkpoint != nil {
-		msgs = append(agentcore.MessageList{*checkpoint}, msgs...)
-		seqs = append([]int64{checkpointSeq}, seqs...)
+	// The model view streams the newest anchored checkpoint + retained tail
+	// page by page; no []store.Event of the session is built (issue #680). The
+	// checkpoint is prepended already when usable; a corrupt or unread-unsafe
+	// projection fails closed to a paged stream of the whole log.
+	msgs, seqs, _, _, err := r.streamModelView(ctx, lease.Scope, lease.ReadWatermark, true, true, 0)
+	if err != nil {
+		return res, err
 	}
 	if len(msgs) == 0 {
 		return res, nil
@@ -823,8 +839,12 @@ func (r *Runner) run(ctx context.Context, lease kernel.Lease, span telemetry.Spa
 	// decision is durable, not a transcript-tail guess: the claim delivers the
 	// previous attempt's read watermark, so input committed after it is known
 	// to be unread even though an answer the previous attempt produced sits
-	// after that input in the log.
-	if !owedTurn(events, lease.ReadWatermark) {
+	// after that input in the log. It is computed from bounded facts.
+	owed, err := r.owedTurnBounded(ctx, lease.Scope, lease.ReadWatermark)
+	if err != nil {
+		return res, err
+	}
+	if !owed {
 		return res, nil
 	}
 	// A forked session inherits its parent's transcript prefix as a read-time
@@ -847,7 +867,10 @@ func (r *Runner) run(ctx context.Context, lease kernel.Lease, span telemetry.Spa
 	// The binding resolves first because it may supply the default model an
 	// input without a model falls back to (selection > agent default > tenant
 	// default); the identity resolution then runs on the merged fact.
-	selection := runSelection(events)
+	selection, err := r.latestSelectionBounded(ctx, lease.Scope)
+	if err != nil {
+		return res, err
+	}
 	surface, err := r.resolveSurface(ctx, lease, selection)
 	if err != nil {
 		return res, fmt.Errorf("agent: resolve agent binding: %w", err)
@@ -856,7 +879,7 @@ func (r *Runner) run(ctx context.Context, lease kernel.Lease, span telemetry.Spa
 	// out-of-band model call during this attempt (MCP sampling) must run on the
 	// same model as the attempt itself.
 	selectionForModel := MergeSelectionDefaults(selection, surface.DefaultModel)
-	model, err := r.activeModelFor(ctx, lease, events, selectionForModel)
+	model, err := r.activeModelFor(ctx, lease, nil, selectionForModel)
 	if err != nil {
 		return res, fmt.Errorf("agent: resolve model: %w", err)
 	}
@@ -884,7 +907,11 @@ func (r *Runner) run(ctx context.Context, lease kernel.Lease, span telemetry.Spa
 	// declaration intersects the surface before the model sees it; the same
 	// policy also gates execution below (defense in depth for a tool that
 	// reaches the executor outside the frozen surface).
-	skillPolicy := newSkillToolPolicy(pendingLoadedSkills(events))
+	loadedSkills, err := r.pendingLoadedSkillsBounded(ctx, lease.Scope)
+	if err != nil {
+		return res, err
+	}
+	skillPolicy := newSkillToolPolicy(loadedSkills)
 	if skillPolicy.restricted {
 		tools, err = skillPolicy.intersectTools(tools)
 		if err != nil {
@@ -967,6 +994,15 @@ func (r *Runner) run(ctx context.Context, lease kernel.Lease, span telemetry.Spa
 	// selection the attempt resolved. An app-initiated tool call (no runner
 	// attempt) has no such key and keeps the deployment default.
 	runCtx = agentcore.WithToolModelSelection(withSurfaceMediaSelection(runCtx, surface), selectionForModel)
+	// Durable incremental streaming write (issue #680): streamed deltas are
+	// persisted as bounded draft chunks keyed by this attempt; they are cleared
+	// when the assistant.message commits and on every attempt exit, and a stale
+	// attempt's drafts are discarded when the next attempt starts.
+	drafts := r.newDraftWriter(lease)
+	if drafts != nil {
+		drafts.begin(runCtx)
+		defer drafts.end()
+	}
 	// A previous process may have died after committing an assistant tool call
 	// but before committing its results. Execute the missing calls now (at least
 	// once) so the model sees a complete turn — through THIS attempt's filtered
@@ -993,7 +1029,10 @@ func (r *Runner) run(ctx context.Context, lease kernel.Lease, span telemetry.Spa
 	// adversarial review B5). "Unread" is the consumption fact when the log
 	// carries it: a guide input answered in an earlier attempt must NOT be
 	// presented as a new prompt (that would answer it twice).
-	unread, consumptionKnown := unreadInputs(events, lease.ReadWatermark)
+	unread, consumptionKnown, err := r.unreadInputsBounded(ctx, lease.Scope, lease.ReadWatermark)
+	if err != nil {
+		return res, err
+	}
 	msgs, seqs, movedStart := presentUnreadInputLast(msgs, seqs, func(seq int64) bool {
 		if consumptionKnown {
 			return unread[seq]
@@ -1090,8 +1129,12 @@ func (r *Runner) run(ctx context.Context, lease kernel.Lease, span telemetry.Spa
 
 	// Generation identity: the kernel dedupes assistant messages by
 	// generationId, and the id must be the same for a retried attempt, so it is
-	// derived from the committed log (see generationBase).
-	generation := generationBase(events)
+	// derived from bounded facts over the committed log (last user seq and the
+	// count of assistant messages after it).
+	generation, err := r.generationBaseBounded(ctx, lease.Scope)
+	if err != nil {
+		return res, err
+	}
 	// Provider usage is a durable ledger fact, not a derived number: the wrapper
 	// writes the pre-request marker and settles it with the provider's reported
 	// usage. The per-request identity is the generation base plus the request
@@ -1099,7 +1142,7 @@ func (r *Runner) run(ctx context.Context, lease kernel.Lease, span telemetry.Spa
 	// twice. The wrapper passes every event through unchanged.
 	if r.UsageRecorder != nil {
 		model.Stream = NewUsageStream(model.Stream, r.UsageRecorder, lease.Scope,
-			attemptUsageBaseID(generation), lastEventSeq(events),
+			attemptUsageBaseID(generation), cursor,
 			model.ProviderID, model.Model)
 	}
 	// The steering feed is the loop's GetSteeringMessages source: guide inputs
@@ -1310,8 +1353,8 @@ func (r *Runner) run(ctx context.Context, lease kernel.Lease, span telemetry.Spa
 	// A `/skill:<name>` command pins the skill for the NEXT turn by appending a
 	// durable skill.loaded event. The attempt projects pending pins into the
 	// system prompt by reference; no user/assistant event is fabricated.
-	preloadedSection := skillPreloadSection(events)
-	systemPrompt := applySkillPreload(r.systemPromptFor(surface), events)
+	preloadedSection := skillPreloadSectionFor(loadedSkills)
+	systemPrompt := applySkillPreloadSection(r.systemPromptFor(surface), preloadedSection)
 	res.Summary.PromptHash = promptSummaryHash(surface, systemPrompt, preloadedSection != "")
 	if r.Hooks != nil && promptCount > 0 {
 		beforePrompt := systemPrompt
@@ -1335,7 +1378,10 @@ func (r *Runner) run(ctx context.Context, lease kernel.Lease, span telemetry.Spa
 	for ev := range stream.Events() {
 		spans.observe(ev)
 		r.emitHookNotification(ctx, ev)
-		if ctx.Err() != nil {
+		if ctx.Err() != nil && !answerCommitted {
+			// A cancel that lands after the terminal answer committed must not
+			// rewrite a completed attempt as aborted (the same exception the
+			// post-loop guard applies); drain the buffered tail instead.
 			res.Cursor = cursor
 			summary.StopReason = agentcore.StopReasonAborted
 			return res, ctx.Err()
@@ -1346,6 +1392,12 @@ func (r *Runner) run(ctx context.Context, lease kernel.Lease, span telemetry.Spa
 			if guard != nil {
 				guard.checkMemory()
 			}
+		case agentcore.MessageUpdateEvent, agentcore.ToolExecutionUpdateEvent:
+			// Streaming output is persisted as bounded draft chunks (recovery
+			// evidence only; never visible to the model/transcript/SSE). A
+			// draft failure is logged once and disables drafting for this
+			// attempt, never failing the run.
+			drafts.observe(ctx, ev)
 		case agentcore.CompactionStartEvent:
 			// Entry checkpoint (PI CompactionTask phase "select"): the in-memory
 			// compaction has not produced a durable fact yet. The row is keyed by
@@ -1389,7 +1441,8 @@ func (r *Runner) run(ctx context.Context, lease kernel.Lease, span telemetry.Spa
 			// payload can carry it: that is what lets a later attempt recover a
 			// lost projection from the event alone. The pre-commit mapping equals
 			// the post-commit one because the compaction event itself is excluded.
-			lastEventSeq := events[len(events)-1].Seq
+			// The pre-commit mapping uses the attempt's load high-water mark as
+			// its upper bound (the same boundary the attempt-start log had).
 			preAnchor := int64(0)
 			switch {
 			case feed.handedAny():
@@ -1398,7 +1451,7 @@ func (r *Runner) run(ctx context.Context, lease kernel.Lease, span telemetry.Spa
 				r.Logger.Debug("checkpoint left unanchored: cut in moved unread inputs", "session_id", lease.Scope.SessionID,
 					"first_kept", e.FirstKeptTranscriptIndex, "moved_start", movedStart, "initial_len", initialLen)
 			default:
-				preAnchor = r.checkpointAnchor(ctx, lease.Scope, e.FirstKeptTranscriptIndex, lastEventSeq+1)
+				preAnchor = r.checkpointAnchor(ctx, lease.Scope, e.FirstKeptTranscriptIndex, res.ReadThrough+1)
 			}
 			raw, err := marshalPayload(map[string]any{
 				"summary":             e.Summary,
@@ -1564,6 +1617,9 @@ func (r *Runner) run(ctx context.Context, lease kernel.Lease, span telemetry.Spa
 				return res, err
 			}
 			cursor = seq
+			// The committed assistant.message supersedes the attempt's streaming
+			// drafts: clear them now (the committed fact is the only visible truth).
+			drafts.finalizeCommitted(ctx)
 			// The committed boundary is the only cursor a resumed preview may
 			// be paired with: tell the product layer which seq the streamed
 			// text just acquired. The callback is advisory and must never fail
@@ -2114,60 +2170,23 @@ func prependSessionContext(msgs agentcore.MessageList, contents []agentcore.Cont
 	return append(msgs, contextOnly)
 }
 
-// loadEvents reads the whole committed log, page by page. The kernel read seam
-// answers ErrNotFound for a foreign or missing session.
-func (r *Runner) loadEvents(ctx context.Context, scope kernel.Scope) ([]store.Event, int64, error) {
-	var all []store.Event
-	var after int64
-	for {
-		page, err := r.Events.LoadEvents(ctx, scope, after, 500)
-		if err != nil {
-			return nil, after, err
-		}
-		if len(page) == 0 {
-			break
-		}
-		for _, ev := range page {
-			all = append(all, store.Event{Seq: ev.Seq, Kind: string(ev.Kind), Payload: ev.Payload})
-		}
-		after = page[len(page)-1].Seq
-		if len(page) < 500 {
-			break
-		}
-	}
-	return all, after, nil
-}
+// loadEventsLegacy removed: the run path streams the bounded model view
+// (see streamModelView in stream.go, issue #680). The helpers below remain for
+// pure-function test coverage of the checkpoint validation rules; they no
+// longer sit on any run path.
 
-// modelView returns the events that build the model transcript. With an
-// anchored checkpoint it is the checkpoint summary (reconstructed below)
-// followed by the events from kept_from_seq; without one it is the whole log.
-// The full log remains the only source of truth for fact decisions and stays
-// readable by seq.
-//
-// An anchored checkpoint is required: kept_from_seq == 0 means the host has not
-// tied the retained tail to committed events, and truncating on a guessed
-// boundary could drop context. The fallback is the full log, which is always
-// correct.
-//
-// A checkpoint whose projection does not resolve against the committed log is
-// corrupt (missing compaction event, missing tail anchor, empty summary or an
-// impossible boundary). Recovery fails closed: the corrupt row is ignored and
-// the model sees the full event log, never a silently truncated context.
+// modelView returns the events that build the model transcript for tests and
+// migration helpers (pure-function path). The run path uses streamModelView,
+// which reads pages through the bounded seam without materialising the log.
 func (r *Runner) modelView(ctx context.Context, scope kernel.Scope, events []store.Event) ([]store.Event, *agentcore.CompactionMessage, int64) {
 	return r.loadModelView(ctx, scope, events, 0, false, true)
 }
 
-// modelViewForAttempt returns the model transcript of one attempt with the
-// unread-input safety check enabled: a checkpoint that would hide an unread
-// user input below its retained tail is corrupt and falls back to the full log.
-func (r *Runner) modelViewForAttempt(ctx context.Context, lease kernel.Lease, events []store.Event) ([]store.Event, *agentcore.CompactionMessage, int64) {
-	return r.loadModelView(ctx, lease.Scope, events, lease.ReadWatermark, true, true)
-}
-
-// loadModelView is modelView with explicit safety/metrics switches. guardUnread
-// proves that no committed input the attempt has not read sits below the
-// checkpoint's retained tail; the anchor resolution inside an automatic
-// compaction disables metrics because it is not a model request recovery.
+// loadModelView is the pure-model-view projection used by tests and
+// checkpointAnchor helpers: with an anchored checkpoint it returns the events
+// from kept_from_seq (skipping compaction rows up to upto_seq) and the
+// reconstructed summary message; without a usable projection it returns the
+// full events slice unchanged (fail closed).
 func (r *Runner) loadModelView(ctx context.Context, scope kernel.Scope, events []store.Event, readWatermark int64, guardUnread, observe bool) ([]store.Event, *agentcore.CompactionMessage, int64) {
 	if r.Checkpoints == nil {
 		return events, nil, 0
@@ -2353,56 +2372,7 @@ func checkpointMessage(cp kernel.Checkpoint, events []store.Event) agentcore.Com
 // would drop retained messages. Zero means "not anchored": the checkpoint is
 // still written, and replay falls back to the full log.
 func (r *Runner) checkpointAnchor(ctx context.Context, scope kernel.Scope, firstKeptIndex int, uptoSeq int64) int64 {
-	if firstKeptIndex <= 0 || uptoSeq <= 0 {
-		return 0
-	}
-	// A forked session's in-memory view starts with the parent prefix, which is
-	// not part of the child's event log. Remove it from the index before mapping
-	// to committed child seqs; a cut inside the prefix has no child anchor.
-	prefixMsgs, _, err := r.forkPrefixMessages(ctx, scope)
-	if err != nil {
-		r.Logger.Warn("resolve fork prefix for checkpoint anchor", "session_id", scope.SessionID, "err", err)
-		return 0
-	}
-	prefixLen := len(prefixMsgs)
-	if firstKeptIndex <= prefixLen {
-		return 0
-	}
-	firstKeptIndex -= prefixLen
-	events, _, err := r.loadEvents(ctx, scope)
-	if err != nil {
-		r.Logger.Warn("resolve checkpoint anchor", "session_id", scope.SessionID, "err", err)
-		return 0
-	}
-	before := make([]store.Event, 0, len(events))
-	for _, ev := range events {
-		if ev.Seq >= uptoSeq {
-			continue
-		}
-		before = append(before, ev)
-	}
-	view, checkpoint, checkpointSeq := r.loadModelView(ctx, scope, before, 0, false, false)
-	_, seqs := DecodeMessages(view, nil)
-	if checkpoint != nil {
-		// The loop's pre-compaction view starts with the previous checkpoint
-		// message; keep the index mapping aligned with it.
-		seqs = append([]int64{checkpointSeq}, seqs...)
-	}
-	if firstKeptIndex >= len(seqs) {
-		return 0
-	}
-	anchor := seqs[firstKeptIndex]
-	if anchor <= 0 || anchor >= uptoSeq {
-		return 0
-	}
-	// The anchor is a message boundary, never a tool result. When unread inputs
-	// were moved to the tail, the loop's index and the log order can disagree;
-	// mapping without this check can retain a tool result whose call was
-	// summarized away, which is not a context the provider accepts.
-	if !messageBoundaryEvent(before, anchor) {
-		return 0
-	}
-	return anchor
+	return r.checkpointAnchorBounded(ctx, scope, firstKeptIndex, uptoSeq)
 }
 
 // messageBoundaryEvent reports whether seq names a user or assistant message in

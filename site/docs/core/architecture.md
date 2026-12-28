@@ -49,7 +49,7 @@ Two consequences show up everywhere else in the design:
   the log and continues. The only mutable coordination left is the lease row (below).
 
 The ledger also drives live delivery: an `AFTER INSERT` trigger emits `pg_notify('keel_events', …)`
-so SSE subscribers wake up instead of polling (`internal/store/schema.sql:217`). A dropped
+so SSE subscribers wake up instead of polling (`internal/store/schema.sql:253`). A dropped
 notification costs one heartbeat interval, never data.
 
 ## 2. The kernel: four jobs, and nothing else
