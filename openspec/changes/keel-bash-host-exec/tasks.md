@@ -517,7 +517,15 @@
       (`TestPermissionPolicyHelpFlagValuesPerformWrite`), NEW-6
       (`TestOwnerToolHostExecIdenticalUpdateVerifiesConsent`), NEW-1
       (`TestPermissionPolicyExecutableRemapRequiresConsent` under default
-      `TMPDIR` and `TMPDIR=/private/tmp`).
+      `TMPDIR` and `TMPDIR=/private/tmp`). Delta review round 2 (c7):
+      P1 mixed `name+pattern+executable` launch-target identity
+      (`TestDescribeLooseningMixedNamePatternExecutable`,
+      `TestPermissionPolicyMixedNamePatternExecutable`,
+      `TestOwnerToolHostExecMixedNamePatternExecutable`), P2 tenant path
+      redaction across refusal/prompt/audit/OwnerBot/CLI/policy view
+      (negative assertions in the mixed tests and
+      `TestPromptRendersNormalizedRulesAndReasons`), P3 identical-document
+      self-minted handle HTTP ( `TestPermissionPolicyIdenticalDocumentSelfMintedHandle`).
 
 ## 4. Slice S4 — settings UI, docs, evidence and review
 

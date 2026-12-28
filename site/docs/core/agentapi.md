@@ -183,7 +183,7 @@ Two refusals are deliberate design, not gaps: **409 for a stop id reused with a 
 ## 6. Capabilities and downgrade
 
 The discovery document is the only correct way for a client to learn what this deployment serves
-(`internal/harnessapi/api.go:898`). The shape (abridged — the booleans shown describe a fully wired
+(`internal/harnessapi/api.go:901`). The shape (abridged — the booleans shown describe a fully wired
 `keel serve`; a deployment without a seam reports the same key as `false`, and deployment-wired
 blocks appear only when their seam is wired):
 

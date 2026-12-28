@@ -263,6 +263,9 @@ func runPermissionPolicyList(ctx context.Context, args []string, env Env, out IO
 	if err != nil {
 		return FailureFrom(err)
 	}
+	for i := range rows {
+		rows[i] = projectPermissionPolicyRow(rows[i])
+	}
 	if *asJSON {
 		if rows == nil {
 			rows = []PermissionPolicyRow{}
@@ -339,6 +342,7 @@ func runPermissionPolicyShow(ctx context.Context, args []string, env Env, out IO
 	if err != nil {
 		return FailureFrom(err)
 	}
+	row = projectPermissionPolicyRow(row)
 	if *asJSON {
 		if err := WriteDocument(out.Stdout, struct {
 			Policy PermissionPolicyRow `json:"policy"`
@@ -348,6 +352,28 @@ func runPermissionPolicyShow(ctx context.Context, args []string, env Env, out IO
 		return nil
 	}
 	return printPermissionPolicyShow(out.Stdout, row)
+}
+
+// projectPermissionPolicyRow keeps the displayed policy document tenant-safe:
+// an executable mapping is rendered by basename, never the absolute host path
+// (design §3.5 / §6.7), even when a server returns the raw path.
+func projectPermissionPolicyRow(row PermissionPolicyRow) PermissionPolicyRow {
+	if len(row.Rules) == 0 {
+		return row
+	}
+	rules := make([]PermissionPolicyRule, len(row.Rules))
+	copy(rules, row.Rules)
+	for i := range rules {
+		if rules[i].Executable != "" {
+			if base := access.HostExecutableDisplayName(rules[i].Executable); base != "" {
+				rules[i].Executable = base
+			} else {
+				rules[i].Executable = ""
+			}
+		}
+	}
+	row.Rules = rules
+	return row
 }
 
 func printPermissionPolicyShow(w io.Writer, row PermissionPolicyRow) *Failure {
@@ -534,6 +560,7 @@ func runPermissionPolicySet(ctx context.Context, args []string, env Env, out IO)
 	if err != nil {
 		return failureFromPolicyWrite(err)
 	}
+	policy = projectPermissionPolicyRow(policy)
 	if *asJSON {
 		if err := WriteDocument(out.Stdout, struct {
 			Policy  PermissionPolicyRow `json:"policy"`
@@ -613,7 +640,7 @@ func failureFromPolicyWrite(err error) *Failure {
 		doc := Error{
 			Code: "policy_not_approved", Message: "the policy write loosens the effective executable view and requires operator approval",
 			Hint:       "answer the approval decision as a human holding shell.exec.policy, then re-run with the same --request-id and --consent <decisionId>",
-			DecisionID: pending.DecisionID, ConsentRequired: true, Reasons: pending.Reasons,
+			DecisionID: pending.DecisionID, ConsentRequired: true, Reasons: access.RedactReasons(pending.Reasons),
 		}
 		doc.AnswerURL = pending.AnswerURL
 		if pending.AnswerURL != "" {

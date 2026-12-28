@@ -9,6 +9,7 @@ package harnessapi
 
 import (
 	"context"
+	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -430,8 +431,17 @@ func TestPermissionPolicyExecutableRemapRequiresConsent(t *testing.T) {
 	decisionID, _ := refusal["decisionId"].(string)
 	decision, _ := refusal["decision"].(map[string]any)
 	prompt, _ := decision["prompt"].(string)
-	if !strings.Contains(prompt, "allow name=git executable="+otherPath) {
-		t.Fatalf("prompt does not render the mapped rule: %q", prompt)
+	if !strings.Contains(prompt, "allow name=git executable=other-git") {
+		t.Fatalf("prompt does not render the mapped rule by basename: %q", prompt)
+	}
+	if strings.Contains(prompt, otherPath) || strings.Contains(prompt, root) {
+		t.Fatalf("approval prompt leaked the absolute host path: %q", prompt)
+	}
+	// Every refusal body reason is also tenant-safe.
+	for _, reason := range redStates(reasons) {
+		if strings.Contains(reason, otherPath) || strings.Contains(reason, root) {
+			t.Fatalf("refusal reason leaked the absolute host path: %q", reason)
+		}
 	}
 	if status, body := env.do(http.MethodPost, "/v1/policy-approvals/"+decisionID, map[string]any{"optionId": "allow"}); status != http.StatusOK {
 		t.Fatalf("approve remap = %d %v", status, body)
@@ -706,6 +716,203 @@ func TestPolicyApprovalTerminalRefusalsAndUnwired(t *testing.T) {
 	res.Body.Close()
 	if res.StatusCode != http.StatusServiceUnavailable || !strings.Contains(string(raw), "policy_consent_unavailable") {
 		t.Fatalf("unwired broker = %d %s, want 503 policy_consent_unavailable", res.StatusCode, raw)
+	}
+}
+
+// TestPermissionPolicyMixedNamePatternExecutable pins the mixed-rule delta
+// review: a {name,pattern,executable} rule matches node16 by pattern, so a
+// launch-target change for node16 requires consent (never silently applied),
+// while creating the same mixed allow rule without an executable from all-open
+// is neutral (no false-positive 403). Tenant-facing surfaces (refusal body,
+// approval prompt, audit detail) never carry the absolute host path.
+func TestPermissionPolicyMixedNamePatternExecutable(t *testing.T) {
+	if !hostcmd.Supported() {
+		t.Skip("host commands are unsupported on this platform")
+	}
+	root := t.TempDir()
+	if canonical, err := filepath.EvalSymlinks(root); err == nil {
+		root = canonical
+	}
+	nodePath := filepath.Join(root, "node")
+	node16Path := filepath.Join(root, "node16")
+	for _, path := range []string{nodePath, node16Path} {
+		if err := os.WriteFile(path, []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	env := newPolicyEnv(t, []string{root})
+	subject := map[string]any{"kind": "tenant", "id": env.tenant.String()}
+	mixedEmpty := map[string]any{"mode": "allow", "name": "node", "pattern": "node*"}
+	mixedPinned := map[string]any{"mode": "allow", "name": "node", "pattern": "node*", "executable": nodePath}
+
+	// 1. Default deny + mixed allow rule (no executable) is a tightening write.
+	status, body := env.do(http.MethodPut, "/v1/permission-policies", map[string]any{
+		"subject": subject, "kind": "shell.host_exec", "default": "deny",
+		"rules": []map[string]any{mixedEmpty}, "reason": "mixed whitelist",
+	})
+	if status != http.StatusCreated {
+		t.Fatalf("seed mixed whitelist = %d %v", status, body)
+	}
+	view, _ := body["policy"].(map[string]any)
+	rulesView, _ := view["rules"].([]any)
+	if len(rulesView) != 1 || rulesView[0].(map[string]any)["executable"] != nil {
+		t.Fatalf("seed view = %v", view)
+	}
+
+	// 2. Adding executable node to the mixed rule remaps pattern-matched node16:
+	// refused pending consent, never applied.
+	status, refusal := env.do(http.MethodPut, "/v1/permission-policies", map[string]any{
+		"subject": subject, "kind": "shell.host_exec", "default": "deny",
+		"rules": []map[string]any{mixedPinned}, "reason": "mixed pin", "requestId": "mixed-remap-1",
+	})
+	if status != http.StatusForbidden || refusal["code"] != "policy_not_approved" || refusal["consentRequired"] != true {
+		t.Fatalf("mixed remap without consent = %d %v, want 403 pending", status, refusal)
+	}
+	rawRefusal, _ := json.Marshal(refusal)
+	if strings.Contains(string(rawRefusal), root) {
+		t.Fatalf("refusal body leaked the absolute host path: %s", rawRefusal)
+	}
+	reasons, _ := refusal["reasons"].([]any)
+	joined := strings.Join(redStates(reasons), " ")
+	if !strings.Contains(joined, "command node16") || !strings.Contains(joined, "launch target changes") {
+		t.Fatalf("mixed remap reasons = %v, want node16 launch target change", reasons)
+	}
+	if strings.Contains(joined, root) || strings.Contains(joined, nodePath) {
+		t.Fatalf("refusal reasons leaked the absolute host path: %v", reasons)
+	}
+	decision, _ := refusal["decision"].(map[string]any)
+	prompt, _ := decision["prompt"].(string)
+	if !strings.Contains(prompt, "executable=node") || strings.Contains(prompt, root) || strings.Contains(prompt, nodePath) || strings.Contains(prompt, node16Path) {
+		t.Fatalf("approval prompt leaked a host path or missed basename: %q", prompt)
+	}
+	decisionID, _ := refusal["decisionId"].(string)
+	if decisionID == "" {
+		t.Fatalf("mixed remap refusal missing decisionId: %v", refusal)
+	}
+	// The stored row is untouched (revision 1, no executable).
+	status, still := env.do(http.MethodGet, "/v1/permission-policies/"+bodyPolicyID(t, env, subject), nil)
+	if status != http.StatusOK {
+		t.Fatalf("read after refusal = %d %v", status, still)
+	}
+	returned := still["policy"].(map[string]any)
+	if returned["revision"].(float64) != 1 {
+		t.Fatalf("refused mixed remap changed revision: %v", returned)
+	}
+	// Refusal audit detail and the tenant audit projection carry no host path.
+	events, err := env.st.ListAuthEvents(context.Background(), env.tenant,
+		store.AuthEventFilter{Kind: store.AuthEventPermissionPolicyWrite}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	refusalAudited := false
+	for _, event := range events {
+		if event.Result == store.AuthResultRefused {
+			refusalAudited = true
+			rawEvent, _ := json.Marshal(event.Detail)
+			if strings.Contains(string(rawEvent), root) || strings.Contains(string(rawEvent), nodePath) {
+				t.Fatalf("refusal audit detail leaked the absolute host path: %s", rawEvent)
+			}
+		}
+	}
+	if !refusalAudited {
+		t.Fatalf("mixed remap refusal was not audited: %+v", events)
+	}
+	auditRaw, auditStatus := func() ([]byte, int) {
+		req, _ := http.NewRequest(http.MethodGet, env.server.URL+"/v1/audit/events?kind=permission_policy.write&limit=50", nil)
+		req.Header.Set("X-Tenant-ID", env.tenant.String())
+		res, err := env.server.Client().Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		raw, _ := io.ReadAll(res.Body)
+		return raw, res.StatusCode
+	}()
+	if auditStatus != http.StatusOK {
+		t.Fatalf("audit events read = %d %s", auditStatus, auditRaw)
+	}
+	if strings.Contains(string(auditRaw), root) || strings.Contains(string(auditRaw), nodePath) {
+		t.Fatalf("/v1/audit/events leaked the absolute host path: %s", auditRaw)
+	}
+
+	// 3. All-open false positive: creating the mixed allow rule without an
+	// executable from all-open (empty chain) is neutral and accepted directly.
+	envOpen := newPolicyEnv(t, []string{root})
+	openSubject := map[string]any{"kind": "tenant", "id": envOpen.tenant.String()}
+	status, body = envOpen.do(http.MethodPut, "/v1/permission-policies", map[string]any{
+		"subject": openSubject, "kind": "shell.host_exec", "default": "allow",
+		"rules": []map[string]any{mixedEmpty}, "reason": "mixed all-open allow",
+	})
+	if status != http.StatusCreated {
+		t.Fatalf("all-open mixed allow rule = %d %v, want 201 (no false-positive consent)", status, body)
+	}
+	rawOpen, _ := json.Marshal(body)
+	if strings.Contains(string(rawOpen), root) {
+		t.Fatalf("policy view leaked the absolute host path: %s", rawOpen)
+	}
+
+	// 4. Tenant-facing policy view projects the approved executable pin to its
+	// basename (the stored canonical path never crosses the view).
+	if status, answered := env.do(http.MethodPost, "/v1/policy-approvals/"+decisionID, map[string]any{"optionId": "allow"}); status != http.StatusOK {
+		t.Fatalf("answer mixed remap approval = %d %v", status, answered)
+	}
+	status, applied := env.do(http.MethodPut, "/v1/permission-policies", map[string]any{
+		"subject": subject, "kind": "shell.host_exec", "default": "deny",
+		"rules": []map[string]any{mixedPinned}, "reason": "mixed pin", "requestId": "mixed-remap-1",
+		"decisionId": decisionID,
+	})
+	if status != http.StatusOK {
+		t.Fatalf("approved mixed remap = %d %v", status, applied)
+	}
+	rawApplied, _ := json.Marshal(applied)
+	if strings.Contains(string(rawApplied), root) {
+		t.Fatalf("applied policy view leaked the absolute host path: %s", rawApplied)
+	}
+	appliedRules := applied["policy"].(map[string]any)["rules"].([]any)
+	if len(appliedRules) != 1 || appliedRules[0].(map[string]any)["executable"] != "node" {
+		t.Fatalf("applied policy view executable = %v, want basename node", applied["policy"])
+	}
+}
+
+// TestPermissionPolicyIdenticalDocumentSelfMintedHandle pins P3: an identical
+// policy document write with no decisionId and a requestId is an idempotent
+// replay (200), but supplying a self-minted decisionId on the same identical
+// document must still be verified and refused terminal invalid (never accepted
+// just because the stored state matches).
+func TestPermissionPolicyIdenticalDocumentSelfMintedHandle(t *testing.T) {
+	env := newPolicyEnv(t, nil)
+	subject := map[string]any{"kind": "tenant", "id": env.tenant.String()}
+	doc := map[string]any{
+		"subject": subject, "kind": "shell.host_exec", "default": "allow",
+		"rules": []map[string]any{{"mode": "deny", "name": "vite"}},
+	}
+	if status, body := env.do(http.MethodPut, "/v1/permission-policies", doc); status != http.StatusCreated {
+		t.Fatalf("seed = %d %v", status, body)
+	}
+	// Identical document WITH a self-minted handle is refused, not replayed.
+	withMinted := map[string]any{}
+	for k, v := range doc {
+		withMinted[k] = v
+	}
+	withMinted["requestId"] = "identical-1"
+	withMinted["decisionId"] = uuid.NewString()
+	status, refusal := env.do(http.MethodPut, "/v1/permission-policies", withMinted)
+	if status != http.StatusForbidden || refusal["code"] != "policy_consent_invalid" || refusal["consentRequired"] == true {
+		t.Fatalf("identical document with self-minted handle = %d %v, want 403 policy_consent_invalid", status, refusal)
+	}
+	// Without a handle the identical document is a no-op replay at the same
+	// revision.
+	withoutHandle := map[string]any{}
+	for k, v := range doc {
+		withoutHandle[k] = v
+	}
+	withoutHandle["requestId"] = "identical-1"
+	status, replay := env.do(http.MethodPut, "/v1/permission-policies", withoutHandle)
+	if status != http.StatusOK || replay["replayed"] != true {
+		t.Fatalf("identical no-handle replay = %d %v, want 200 replayed", status, replay)
+	}
+	if replay["policy"].(map[string]any)["revision"].(float64) != 1 {
+		t.Fatalf("identical replay bumped revision: %v", replay)
 	}
 }
 

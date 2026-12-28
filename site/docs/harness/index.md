@@ -63,7 +63,7 @@ handle to the events table (`docs/LOADOUT.md` §7).
 
 `keel serve` is the single process that hosts the Harness. It boots the store,
 the contract kernel, the service graph (default loadout) and the product layer
-in that order, and it owns every shutdown order (`cmd/keel/serve.go:82`,
+in that order, and it owns every shutdown order (`cmd/keel/serve.go:83`,
 `:214`, `:436`).
 
 ```
@@ -71,7 +71,7 @@ keel serve (one process)
 ├─ HTTP edge            /v1/tenants, /v1/sessions/{id}/input, /v1/sessions/{id}/events[/stream],
 │                       /v1/files, /v1/runtime/{drain,status}      internal/httpapi/server.go:274
 ├─ Product API (Harness API)
-│   ├─ discovery        GET /v1/capabilities                        internal/harnessapi/api.go:898
+│   ├─ discovery        GET /v1/capabilities                        internal/harnessapi/api.go:901
 │   ├─ sessions         GET /v1/sessions, POST …/{id}/stop         internal/harnessapi/stops.go
 │   ├─ decisions        GET/POST /v1/sessions/{id}/decisions[/…]    internal/harnessapi/api.go:660
 │   ├─ tasks            POST/PATCH /v1/sessions/{id}/tasks[/…]      internal/harnessapi/task_write.go:100

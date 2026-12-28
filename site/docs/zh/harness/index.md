@@ -50,14 +50,14 @@ Harness 通过窄接缝消费 Core——`kernel.Committer`、`kernel.Reader`、`
 ## 3. 进程视图
 
 `keel serve` 是承载 Harness 的单一进程。它按固定顺序启动 store、契约内核、服务图（默认
-loadout）与产品层，并拥有全部关闭顺序（`cmd/keel/serve.go:82`、`:215`、`:437`）。
+loadout）与产品层，并拥有全部关闭顺序（`cmd/keel/serve.go:83`、`:215`、`:437`）。
 
 ```
 keel serve（单进程）
 ├─ HTTP 边缘            /v1/tenants, /v1/sessions/{id}/input, /v1/sessions/{id}/events[/stream],
 │                       /v1/files, /v1/runtime/{drain,status}      internal/httpapi/server.go:274
 ├─ 产品 API（Harness API）
-│   ├─ 能力发现         GET /v1/capabilities                        internal/harnessapi/api.go:898
+│   ├─ 能力发现         GET /v1/capabilities                        internal/harnessapi/api.go:901
 │   ├─ 会话             GET /v1/sessions, POST …/{id}/stop         internal/harnessapi/stops.go
 │   ├─ 审批             GET/POST /v1/sessions/{id}/decisions[/…]    internal/harnessapi/api.go:660
 │   ├─ 任务             POST/PATCH /v1/sessions/{id}/tasks[/…]      internal/harnessapi/task_write.go:100

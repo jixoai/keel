@@ -312,10 +312,14 @@ func (b *ownerToolBackend) prepareHostExecPolicy(ctx context.Context, tenantID u
 	}
 	normalized, err := access.ValidatePermissionPolicy(candidate, access.PolicyValidationOptions{CheckExecutable: checker})
 	if err != nil {
+		// The tenant-facing error and refusal audit never carry an absolute host
+		// path (design §3.5 / §6.7): the validation text is projected to
+		// executable basenames before it reaches the model or the audit row.
+		safeErr := access.RedactHostPaths(err.Error())
 		b.auditHostExecRefusal(ctx, tenantID, principal, botID, action, map[string]any{
-			"refusal_code": toolsurface.CodeInvalidArguments, "error": err.Error(),
+			"refusal_code": toolsurface.CodeInvalidArguments, "error": safeErr,
 		})
-		result := ownerRefusalResult(toolsurface.CodeInvalidArguments, "invalid hostExec policy: "+err.Error(),
+		result := ownerRefusalResult(toolsurface.CodeInvalidArguments, "invalid hostExec policy: "+safeErr,
 			map[string]any{"field": "hostExec", "botId": botID})
 		return nil, &result
 	}
@@ -335,13 +339,14 @@ func (b *ownerToolBackend) prepareHostExecPolicy(ctx context.Context, tenantID u
 		return nil, &result
 	}
 	if len(escalation) > 0 {
+		safeEscalation := access.RedactReasons(escalation)
 		b.auditHostExecRefusal(ctx, tenantID, principal, botID, action, map[string]any{
 			"refusal_code": toolsurface.CodePermissionDenied, "permission": access.KeyShellExecPolicy,
-			"reasons": escalation, "error": "requested policy is wider than the caller's effective policy",
+			"reasons": safeEscalation, "error": "requested policy is wider than the caller's effective policy",
 		})
 		result := ownerRefusalResult(toolsurface.CodePermissionDenied,
-			"the requested hostExec policy is wider than the caller's own effective policy: "+strings.Join(escalation, "; "),
-			map[string]any{"permission": access.KeyShellExecPolicy, "botId": botID, "reasons": escalation})
+			"the requested hostExec policy is wider than the caller's own effective policy: "+strings.Join(safeEscalation, "; "),
+			map[string]any{"permission": access.KeyShellExecPolicy, "botId": botID, "reasons": safeEscalation})
 		return nil, &result
 	}
 	var existing *store.PermissionPolicyRecord
@@ -391,6 +396,9 @@ func (b *ownerToolBackend) prepareHostExecPolicy(ctx context.Context, tenantID u
 	if len(loosening) == 0 && handle == "" {
 		return plan, nil
 	}
+	// Internal consent request reasons stay canonical for the decision prompt's
+	// own projection; the model-facing refusal/audit copies use the tenant-safe
+	// basenames (never an absolute host path).
 	request := policyconsent.Request{
 		TenantID: tenantID, Action: action,
 		CallerAccountID: principal.AccountID, CallerBotID: principal.BotID,
@@ -399,9 +407,10 @@ func (b *ownerToolBackend) prepareHostExecPolicy(ctx context.Context, tenantID u
 		RequestID: input.RequestID, Reasons: loosening,
 	}
 	plan.Request = request
+	safeLoosening := access.RedactReasons(loosening)
 	refusalExtra := func(code string, decisionID string, pending bool, extra map[string]any) map[string]any {
 		out := map[string]any{
-			"code": code, "botId": botID, "reasons": loosening,
+			"code": code, "botId": botID, "reasons": safeLoosening,
 			"permission": access.KeyShellExecPolicy,
 		}
 		if pending {
@@ -421,7 +430,7 @@ func (b *ownerToolBackend) prepareHostExecPolicy(ctx context.Context, tenantID u
 	}
 	auditPending := func(code, decisionID, status string) {
 		detail := map[string]any{
-			"refusal_code": code, "reasons": loosening,
+			"refusal_code": code, "reasons": safeLoosening,
 			"before_revision": beforeRevision, "request_id": strings.TrimSpace(input.RequestID),
 		}
 		if _, err := uuid.Parse(decisionID); err == nil && decisionID != "" {
@@ -521,7 +530,7 @@ func (b *ownerToolBackend) prepareHostExecPolicy(ctx context.Context, tenantID u
 	case harnessext.DecisionOpen:
 		auditPending("policy_not_approved", decisionID, string(decision.Status))
 		result := ownerRefusalResult(toolsurface.CodePermissionDenied,
-			"the requested hostExec policy loosens the bot's effective executable view and requires operator approval: "+strings.Join(loosening, "; "),
+			"the requested hostExec policy loosens the bot's effective executable view and requires operator approval: "+strings.Join(safeLoosening, "; "),
 			refusalExtra("policy_not_approved", decisionID, true, map[string]any{"decision": decision}))
 		return nil, &result
 	case harnessext.DecisionAnswered:
@@ -534,7 +543,7 @@ func (b *ownerToolBackend) prepareHostExecPolicy(ctx context.Context, tenantID u
 		}
 		auditPending("policy_consent_denied", decisionID, string(decision.Status))
 		result := ownerRefusalResult(toolsurface.CodePermissionDenied,
-			"the requested hostExec policy loosens the effective executable view and the operator denied the approval: "+strings.Join(loosening, "; "),
+			"the requested hostExec policy loosens the effective executable view and the operator denied the approval: "+strings.Join(safeLoosening, "; "),
 			refusalExtra("policy_consent_denied", decisionID, false, map[string]any{
 				"hint": "the approval decision is terminal; retry with a new requestId (or no requestId) and no consent",
 			}))
@@ -542,7 +551,7 @@ func (b *ownerToolBackend) prepareHostExecPolicy(ctx context.Context, tenantID u
 	case harnessext.DecisionTimedOut, harnessext.DecisionCancelled:
 		auditPending("policy_consent_expired", decisionID, string(decision.Status))
 		result := ownerRefusalResult(toolsurface.CodePermissionDenied,
-			"the requested hostExec policy loosens the effective executable view and the approval decision expired: "+strings.Join(loosening, "; "),
+			"the requested hostExec policy loosens the effective executable view and the approval decision expired: "+strings.Join(safeLoosening, "; "),
 			refusalExtra("policy_consent_expired", decisionID, false, map[string]any{
 				"hint": "the approval decision is terminal; retry with a new requestId (or no requestId) and no consent",
 			}))
@@ -2441,9 +2450,12 @@ func hostExecState(outcome *ownerHostExecOutcome) map[string]any {
 	if outcome == nil || outcome.Policy == nil {
 		return nil
 	}
-	rules := outcome.Policy.Policy.Rules
-	if rules == nil {
-		rules = []execpolicy.Rule{}
+	// The model-facing hostExec view is a tenant-facing projection: the rule's
+	// executable mapping is shown by basename only (design §3.5 / §6.7).
+	rules := make([]execpolicy.Rule, 0, len(outcome.Policy.Policy.Rules))
+	for _, rule := range outcome.Policy.Policy.Rules {
+		rule.Executable = access.HostExecutableDisplayName(rule.Executable)
+		rules = append(rules, rule)
 	}
 	state := map[string]any{
 		"policyId": outcome.Policy.ID.String(),

@@ -104,7 +104,7 @@ Decision 以两种等价方式暴露给客户端：
 永不阻塞 worker 线程。
 
 若部署没有装配 decision broker，路由返回 503，且 `GET /v1/capabilities` 报告
-`"decisions": false`，客户端据此隐藏该区域而不是瞎猜（`internal/harnessapi/api.go:887`）。
+`"decisions": false`，客户端据此隐藏该区域而不是瞎猜（`internal/harnessapi/api.go:890`）。
 能力文档同时暴露 `decision.batchClarify` / `decision.skip`；未声明这些能力的部署会拒绝
 `questions[]` 与 `skip` 请求（fail-closed），客户端据此隐藏批量/跳过控件而不是猜测。
 

@@ -18,6 +18,7 @@ import (
 	"net/url"
 	"strings"
 
+	"github.com/jixoai/keel/internal/access"
 	"github.com/jixoai/keel/internal/modulecli"
 )
 
@@ -194,11 +195,11 @@ func policyCLIError(err error) error {
 	if !refusal.ConsentRequired {
 		return &modulecli.Error{
 			Code: typed.Code, Message: typed.Message, Hint: typed.Hint,
-			DecisionID: refusal.DecisionID, Reasons: refusal.Reasons, AnswerURL: refusal.AnswerURL,
+			DecisionID: refusal.DecisionID, Reasons: access.RedactReasons(refusal.Reasons), AnswerURL: refusal.AnswerURL,
 		}
 	}
 	return &modulecli.PermissionPolicyApproval{
-		DecisionID: refusal.DecisionID, ConsentRequired: true, Reasons: refusal.Reasons,
+		DecisionID: refusal.DecisionID, ConsentRequired: true, Reasons: access.RedactReasons(refusal.Reasons),
 		AnswerURL: refusal.AnswerURL, Code: typed.Code, Message: typed.Message,
 	}
 }

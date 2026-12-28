@@ -236,6 +236,12 @@ accepted under `shell.exec.policy`.
 - **WHEN** a policy writes an explicit `executable` pin to that same canonical binary
 - **THEN** the write is neutral; a pin to another binary or an unresolvable target is a loosening
 
+#### Scenario: mixed name and pattern rule uses the matched command identity
+- **GIVEN** a deployment root containing `node` and `node16` and a whitelist `default:"deny"` with `{mode:"allow", name:"node", pattern:"node*"}`
+- **WHEN** the caller adds `executable` for `node` to that mixed rule
+- **THEN** the write is a loosening because pattern-matched `node16` would move from PATH-resolved `node16` to `node`; it is refused pending consent, while creating the same mixed rule without `executable` from all-open is neutral
+- **AND** tenant-facing refusal bodies, approval prompts, refusal audit details and operator-facing output name only executable basenames (never absolute host paths)
+
 #### Scenario: tightening is accepted and audited
 - **GIVEN** an all-open policy and a caller with `shell.exec.policy`
 - **WHEN** the caller adds `{mode:"deny", name:"vite"}`

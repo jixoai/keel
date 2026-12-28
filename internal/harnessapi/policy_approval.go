@@ -63,7 +63,7 @@ func (s *Server) getPolicyApproval(w http.ResponseWriter, r *http.Request) {
 		writeIdentityError(w, http.StatusNotFound, "approval_not_found", "policy approval decision not found")
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"decision": decision})
+	writeJSON(w, http.StatusOK, map[string]any{"decision": policyApprovalDecisionView(decision)})
 }
 
 func (s *Server) answerPolicyApproval(w http.ResponseWriter, r *http.Request) {
@@ -110,7 +110,25 @@ func (s *Server) answerPolicyApproval(w http.ResponseWriter, r *http.Request) {
 		writeDecisionAnswerError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, decisionAnswerBody(decision, duplicate))
+	writeJSON(w, http.StatusOK, decisionAnswerBody(policyApprovalDecisionView(decision), duplicate))
+}
+
+// policyApprovalDecisionView projects a policy approval decision onto the
+// tenant-visible surface: the prompt and question prompts never carry an
+// absolute host path (design §3.5 / §6.7), including a pending row opened by an
+// older build.
+func policyApprovalDecisionView(decision harnessext.Decision) harnessext.Decision {
+	out := decision
+	out.Prompt = access.RedactHostPaths(decision.Prompt)
+	if len(decision.Questions) > 0 {
+		questions := make([]harnessext.DecisionQuestion, len(decision.Questions))
+		copy(questions, decision.Questions)
+		for i := range questions {
+			questions[i].Prompt = access.RedactHostPaths(questions[i].Prompt)
+		}
+		out.Questions = questions
+	}
+	return out
 }
 
 // authorizePolicyDecisionAnswer enforces "who may answer": a policy loosening

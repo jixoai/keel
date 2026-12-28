@@ -443,6 +443,9 @@ func auditResultView(raw string) string {
 // auditEventViewOf projects one stored row into the Web contract.
 func auditEventViewOf(record store.AuditEventRecord) auditEventView {
 	detail := redactAuditDetail(record.Detail)
+	if record.Kind == store.AuthEventPermissionPolicyWrite {
+		detail = redactPolicyAuditDetail(detail)
+	}
 	actorID, actorName, actorKind := auditActorOf(record)
 	accountID, accountName := auditSubjectOf(record)
 	objectType, objectID, objectName := auditObjectOf(record)
@@ -794,6 +797,48 @@ func redactAuditDetail(detail map[string]any) map[string]any {
 		return map[string]any{}
 	}
 	return out
+}
+
+// redactPolicyAuditDetail keeps the policy-write audit projection path-free even
+// for rows written by an older build: every string value crosses the shared
+// host-path projection (basename for absolute host paths; credential text is
+// already masked by redactAuditDetail).
+func redactPolicyAuditDetail(detail map[string]any) map[string]any {
+	if detail == nil {
+		return map[string]any{}
+	}
+	out, _ := redactPolicyAuditValue(detail).(map[string]any)
+	if out == nil {
+		return map[string]any{}
+	}
+	return out
+}
+
+func redactPolicyAuditValue(value any) any {
+	switch typed := value.(type) {
+	case map[string]any:
+		out := make(map[string]any, len(typed))
+		for key, item := range typed {
+			out[key] = redactPolicyAuditValue(item)
+		}
+		return out
+	case []any:
+		out := make([]any, len(typed))
+		for i, item := range typed {
+			out[i] = redactPolicyAuditValue(item)
+		}
+		return out
+	case []string:
+		out := make([]string, len(typed))
+		for i, item := range typed {
+			out[i] = access.RedactHostPaths(item)
+		}
+		return out
+	case string:
+		return access.RedactHostPaths(typed)
+	default:
+		return value
+	}
 }
 
 func redactAuditHashes(value any) any {

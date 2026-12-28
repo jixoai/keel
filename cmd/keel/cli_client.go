@@ -29,6 +29,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/jixoai/keel/internal/access"
 	"github.com/jixoai/keel/internal/botteam"
 	"github.com/jixoai/keel/internal/modelcfg"
 )
@@ -439,7 +440,9 @@ func readAPIError(response *http.Response) error {
 		out.Dependencies = flat.Dependencies
 		out.DecisionID = flat.DecisionID
 		out.ConsentRequired = flat.Consent
-		out.Reasons = flat.Reasons
+		// A policy refusal reason is tenant-facing: never print an absolute
+		// host path even if an older server echoed one (design §3.5 / §6.7).
+		out.Reasons = access.RedactReasons(flat.Reasons)
 		out.AnswerURL = flat.AnswerURL
 		out.Decision = flat.Decision
 	}

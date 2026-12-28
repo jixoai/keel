@@ -86,13 +86,23 @@ func TestPromptRendersNormalizedRulesAndReasons(t *testing.T) {
 	prompt := Prompt(req)
 	for _, want := range []string{
 		"Candidate: default allow, 2 rule(s)",
-		"allow name=node alias=n executable=/host/bin/node",
+		"allow name=node alias=n executable=node",
 		"deny pattern=vite*",
 		"policy default moves from deny to allow",
 	} {
 		if !strings.Contains(prompt, want) {
 			t.Fatalf("prompt missing %q:\n%s", want, prompt)
 		}
+	}
+	// The prompt is a tenant-facing projection: never an absolute host path.
+	if strings.Contains(prompt, "/host/bin/node") {
+		t.Fatalf("prompt leaked the absolute host path:\n%s", prompt)
+	}
+	// Reasons with a quoted host path are projected to their basename too.
+	req.Reasons = []string{`command git launch target changes from "git" to "/host/bin/other-git"`}
+	reasonPrompt := Prompt(req)
+	if strings.Contains(reasonPrompt, "/host/bin/other-git") || !strings.Contains(reasonPrompt, `to "other-git"`) {
+		t.Fatalf("reason prompt leaked or did not project the host path:\n%s", reasonPrompt)
 	}
 }
 

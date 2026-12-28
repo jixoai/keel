@@ -2285,6 +2285,129 @@ func TestOwnerToolHostExecCreateRemapRequiresConsent(t *testing.T) {
 	}
 }
 
+// TestOwnerToolHostExecMixedNamePatternExecutable pins the mixed-rule delta
+// review on the OwnerBot path: a create with a mixed {name,pattern} allow rule
+// and no executable from all-open is neutral (no false-positive consent), while
+// adding an executable to the same mixed rule remaps pattern-matched node16 and
+// requires operator consent. The refusal/audit/model-facing surfaces never carry
+// the absolute host path.
+func TestOwnerToolHostExecMixedNamePatternExecutable(t *testing.T) {
+	if !hostcmd.Supported() {
+		t.Skip("host commands are unsupported on this platform")
+	}
+	backend, ctx, tenant, _ := ownerToolTestBackendSQLite(t)
+	root := canonicalOwnerToolRoot(t)
+	nodePath := writeOwnerToolExecutable(t, root, "node")
+	writeOwnerToolExecutable(t, root, "node16")
+	broker := harnessext.NewDecisionBroker(harnessext.DecisionBrokerOptions{Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
+	t.Cleanup(broker.Close)
+	backend.setHostExecPolicy([]string{root}, nil, broker)
+
+	// 1. All-open: creating a mixed allow rule without an executable is neutral
+	// (node16 still resolves by its own name); no consent decision is opened.
+	created, err := backend.Invoke(ctx, toolsurface.ActionCreateBot, json.RawMessage(
+		`{"name":"Mixed Plain","botId":"bot-mixed-plain","tools":["read"],"permissions":["file.read"],"hostExec":{"default":"deny","rules":[{"mode":"allow","name":"node","pattern":"node*"}],"requestId":"owner-mixed-plain"}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if created.IsError != nil && *created.IsError {
+		t.Fatalf("all-open mixed allow rule was refused (false-positive consent?): %+v", created.StructuredContent)
+	}
+	plainDoc, _ := created.StructuredContent.(map[string]any)
+	plainView, _ := plainDoc["bot"].(map[string]any)
+	plainHost, _ := plainView["hostExec"].(map[string]any)
+	if plainHost == nil || plainHost["revision"] != int64(1) {
+		t.Fatalf("mixed plain bot view = %v", plainView)
+	}
+	if _, found := broker.Get(ctx, tenant, policyconsent.Session(tenant), uuid.Nil); found {
+		t.Fatal("unexpected decision row for a neutral mixed rule")
+	}
+
+	// 2. Make the caller's own chain pin the same mixed rule target so the child
+	// remap is a pure child-chain loosening (not an escalation).
+	ownerRecord, err := backend.store.GetBot(ctx, tenant, ownerBotID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ownerProfile, err := backend.store.GetProfile(ctx, tenant, ownerRecord.ProfileID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := backend.store.UpsertPermissionPolicy(ctx, store.PermissionPolicyRecord{
+		TenantID: tenant, SubjectKind: store.PermissionPolicySubjectAccount, SubjectID: ownerProfile.AccountID.String(),
+		Kind: store.PermissionPolicyKindShellHostExec,
+		Policy: execpolicy.Policy{Default: execpolicy.ModeAllow, Rules: []execpolicy.Rule{
+			{Mode: execpolicy.ModeAllow, Name: "node", Pattern: "node*", Executable: nodePath},
+		}},
+		CreatedBy: backendAdminID(t, backend, tenant), UpdatedBy: backendAdminID(t, backend, tenant),
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	// 3. Updating the child's mixed rule to add executable node remaps node16:
+	// refused pending consent, never applied.
+	refused, err := backend.Invoke(ctx, toolsurface.ActionUpdateBot, json.RawMessage(
+		`{"botId":"bot-mixed-plain","hostExec":{"default":"deny","rules":[{"mode":"allow","name":"node","pattern":"node*","executable":"`+nodePath+`"}],"requestId":"owner-mixed-remap-1"}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if refused.IsError == nil || !*refused.IsError {
+		t.Fatalf("mixed remap accepted without consent: %+v", refused.StructuredContent)
+	}
+	problem := decodeOwnerError(t, refused.StructuredContent)
+	if problem["code"] != "policy_not_approved" || problem["consentRequired"] != true ||
+		problem["decisionId"] == "" || problem["reasons"] == nil {
+		t.Fatalf("mixed remap refusal = %+v", problem)
+	}
+	reasons, _ := problem["reasons"].([]any)
+	joined := strings.Join(ownerReasonStrings(reasons), " ")
+	if !strings.Contains(joined, "command node16") || !strings.Contains(joined, "launch target") {
+		t.Fatalf("mixed remap reasons = %v, want node16 launch target", problem["reasons"])
+	}
+	rawProblem, _ := json.Marshal(problem)
+	if strings.Contains(string(rawProblem), root) || strings.Contains(string(rawProblem), nodePath) {
+		t.Fatalf("OwnerBot refusal leaked the absolute host path: %s", rawProblem)
+	}
+	if decision, _ := problem["decision"].(map[string]any); decision != nil {
+		if prompt, _ := decision["prompt"].(string); strings.Contains(prompt, root) || strings.Contains(prompt, nodePath) {
+			t.Fatalf("OwnerBot approval prompt leaked the absolute host path: %q", prompt)
+		}
+	}
+	// Refusal audit details carry no absolute path either.
+	events, err := backend.store.ListAuthEvents(ctx, tenant, store.AuthEventFilter{Kind: store.AuthEventPermissionPolicyWrite}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	foundRefusal := false
+	for _, event := range events {
+		if event.Result == store.AuthResultRefused && event.Detail["bot_id"] == "bot-mixed-plain" {
+			foundRefusal = true
+			rawEvent, _ := json.Marshal(event.Detail)
+			if strings.Contains(string(rawEvent), root) || strings.Contains(string(rawEvent), nodePath) {
+				t.Fatalf("OwnerBot refusal audit leaked the absolute host path: %s", rawEvent)
+			}
+		}
+	}
+	if !foundRefusal {
+		t.Fatalf("mixed remap refusal not audited: %+v", events)
+	}
+	// Stored row is still the unpinned revision 1.
+	record, found, err := backend.store.GetPermissionPolicy(ctx, tenant, store.PermissionPolicyKindShellHostExec, "bot", "bot-mixed-plain")
+	if err != nil || !found || record.Revision != 1 || record.Policy.Rules[0].Executable != "" {
+		t.Fatalf("refused mixed remap changed row: %+v found=%v err=%v", record, found, err)
+	}
+}
+
+func ownerReasonStrings(values []any) []string {
+	out := make([]string, 0, len(values))
+	for _, value := range values {
+		if text, ok := value.(string); ok {
+			out = append(out, text)
+		}
+	}
+	return out
+}
+
 // TestOwnerToolHostExecCanonicalPinComparison pins NEW-4 on the OwnerBot path:
 // a child rule pinning the same canonical binary PATH resolves is neutral and
 // succeeds directly, while an explicit pin to a different root binary is an

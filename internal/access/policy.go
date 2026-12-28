@@ -375,12 +375,21 @@ type launchTarget struct {
 	resolved bool
 }
 
+// label renders the target for tenant-facing reasons using only the basename
+// (never the absolute host path); the canonical path stays internal for
+// comparison (design §3.5 / §6.7).
 func (t launchTarget) label() string {
 	if t.resolved {
-		return t.target
+		if base := HostExecutableDisplayName(t.target); base != "" {
+			return base
+		}
+		return "(PATH lookup)"
 	}
 	if t.declared != "" {
-		return t.declared + " (unresolved)"
+		if base := HostExecutableDisplayName(t.declared); base != "" {
+			return base + " (unresolved)"
+		}
+		return "(unresolved executable)"
 	}
 	return "(unresolved PATH lookup)"
 }
@@ -436,11 +445,19 @@ func launchTargetOf(evaluation execpolicy.Evaluation, name string, resolver Laun
 	if resolver == nil {
 		return launchTarget{target: declared, declared: declared, resolved: true}
 	}
+	// Resolve the command the launch actually targets. For an exact-name match
+	// the rule name is that command; for a pattern match (including a mixed
+	// {name,pattern} rule matching another name such as node16) the evaluated
+	// command identity is the runtime's command name. Using Rule.Name for a
+	// pattern match would hide a real remap from consent (and report a false
+	// loosening for a harmless mixed allow rule): internal/hostexec launches
+	// Rule.Executable for any matched rule, while an empty executable resolves
+	// the actual command name through PATH (hostcmd.Runner.resolveExecutable).
 	resolveName := strings.TrimSpace(name)
 	if evaluation.Identity != "" {
 		resolveName = strings.TrimSpace(evaluation.Identity)
 	}
-	if evaluation.Matched && strings.TrimSpace(evaluation.Rule.Name) != "" {
+	if evaluation.Matched && !evaluation.Pattern && strings.TrimSpace(evaluation.Rule.Name) != "" {
 		resolveName = strings.TrimSpace(evaluation.Rule.Name)
 	}
 	if declared != "" {

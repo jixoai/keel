@@ -45,17 +45,17 @@
 ## 2. 宿主进程与服务图
 
 `keel serve` 是唯一了解所有层的代码。它按固定顺序启动，而这个顺序**就是**安全契约
-（`cmd/keel/serve.go:82`）：
+（`cmd/keel/serve.go:83`）：
 
 1. 打开 store，应用内核迁移；
 2. 构造接缝集合（`Committer`/`Reader`/`Leases`/`External`、只读 run 镜像、租户配额、审计
    sink）；
-3. 从 flag/环境构造默认租户文档（`cmd/keel/serve.go:1156`），含存储的模型设置覆盖；
+3. 从 flag/环境构造默认租户文档（`cmd/keel/serve.go:1157`），含存储的模型设置覆盖；
 4. `servicehost.Boot` → `loadout.FromTenantConfig` → `Engine.Apply` → 断言运行路径上的服务
-   全部 `ACTIVE`（`cmd/keel/serve.go:1432`）；
-5. 运行时就绪后才启动 SSE hub——启动失败不能占住连接池（`cmd/keel/serve.go:1010`）；
+   全部 `ACTIVE`（`cmd/keel/serve.go:1433`）；
+5. 运行时就绪后才启动 SSE hub——启动失败不能占住连接池（`cmd/keel/serve.go:1011`）；
 6. 构建产品层（decisions、triggers、subagents、plugins），并把 Harness API 挂在 HTTP 边缘旁
-   （`cmd/keel/serve.go:1853`、`:1968`）。
+   （`cmd/keel/serve.go:1854`、`:1968`）。
 
 默认 loadout 是权威装配（`internal/loadout/loadout.go:63`；见 `docs/LOADOUT.md` §2）：
 
@@ -115,20 +115,20 @@ harnessext.Runtime（装配：此刻装载了什么）
 │    ├─ requires 未满足 → PENDING，附 "waiting for: …"
 │    └─ Start(ctx, env) → hooks Subscribe → triggers Register → 工具适配
 ├─ publishTools()：每个 active 插件的工具经 ToolSink 推入宿主 registry
-│    └─ keel serve 中：sink = rt.RefreshProductTools     cmd/keel/serve.go:4065
+│    └─ keel serve 中：sink = rt.RefreshProductTools     cmd/keel/serve.go:4078
 ├─ Snapshot()：generation、插件状态、hooks 统计、工具名    plugin.go:670
 └─ Close()：反序卸载全部，随后发布空工具集
 ```
 
 出处：插件契约 `internal/harnessext/plugin.go:129`；装配 `:316`；激活 `:434`；反序清理 `:518`；
 卸载 `:586`；快照 `:703`。管理器的 loaders 映射决定哪些 kind 真能被 materialize：`keel serve`
-只注册 sidecar loader（`cmd/keel/serve.go:3874`），纯 UI 的 `webview` 包会被启用但没有装配
+只注册 sidecar loader（`cmd/keel/serve.go:3887`），纯 UI 的 `webview` 包会被启用但没有装配
 条目（`internal/harnessext/plugin_manager_ops.go:447`）。
 
 `internal/pluginpkg/builtin/` 下的内置清单共十二个：`keel.file`、`keel.model`、`keel.bot`、
 `keel.team-bot`、`keel.spill`、`keel.tasks`、`keel.shell`、`keel.approval`、`keel.notify`、
 `keel.creation`、`keel.example` 与 `keel.testkit`（除 `keel.testkit` 外全部默认启用，
-`cmd/keel/serve.go:3842`）。`plugins/` 下的官方可安装包另有 `keel.plugin-market`、
+`cmd/keel/serve.go:3855`）。`plugins/` 下的官方可安装包另有 `keel.plugin-market`、
 `keel.web-search` 与 `keel.context-memory`。子代理原语是 harness 内建的 `agent` 工具，不是
 插件工具。
 
@@ -168,8 +168,8 @@ tool.result 提交          内核与调用配对；重复结果按 toolCallId �
 - 工具结果可能很大；执行器会裁剪，转录保持有界（`internal/agenttool/utf8trim.go`）。
 
 **审批**不是工具执行器的属性，而是产品层的 decision 原语
-（`internal/harnessext/decisions.go:692`）。需要人工回答的 run 打开一个 decision，以有界超时
-等待（默认 5 分钟，`internal/harnessext/decisions.go:406`），按答案继续或失败。Decision 是
+（`internal/harnessext/decisions.go:693`）。需要人工回答的 run 打开一个 decision，以有界超时
+等待（默认 5 分钟，`internal/harnessext/decisions.go:407`），按答案继续或失败。Decision 是
 tasks 记账表中的 durable 行，**绝不是新的内核事件 kind**——内核词汇表不变
 （`internal/kernel/validate.go:46`、`internal/harnessext/doc.go`）。见
 [审批与问句](/zh/harness/approvals-and-questions)。

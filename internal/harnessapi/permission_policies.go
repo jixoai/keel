@@ -98,10 +98,16 @@ type permissionPolicyView struct {
 	UpdatedAt     any                  `json:"updatedAt"`
 }
 
+// permissionPolicyViewOf projects one stored policy row onto the tenant-facing
+// wire surface. The executable mapping is shown by its basename only: an
+// absolute host path is deployment layout and never crosses a tenant surface
+// (design §3.5 / §6.7; spec "audit carries no host path"). The canonical path
+// stays in the stored record for validation and runtime launch.
 func permissionPolicyViewOf(record store.PermissionPolicyRecord) permissionPolicyView {
-	rules := record.Policy.Rules
-	if rules == nil {
-		rules = []execpolicy.Rule{}
+	rules := make([]execpolicy.Rule, 0, len(record.Policy.Rules))
+	for _, rule := range record.Policy.Rules {
+		rule.Executable = access.HostExecutableDisplayName(rule.Executable)
+		rules = append(rules, rule)
 	}
 	view := permissionPolicyView{
 		ID: record.ID.String(), Kind: record.Kind,
@@ -321,19 +327,23 @@ func (s *Server) writePolicyRefusal(w http.ResponseWriter, r *http.Request, stor
 	tenantID uuid.UUID, principal access.Principal, req policyconsent.Request,
 	action, reason, code, statusLabel, message, decisionID string, pending bool,
 	bodyStatus int, extra map[string]any) {
+	// Reasons are tenant-facing (refusal body + refusal audit detail): project
+	// host executable paths to basenames and redact credentials before either
+	// surface sees them (design §3.5 / §6.7).
+	safeReasons := access.RedactReasons(req.Reasons)
 	detail := map[string]any{
 		"action":          "refused_" + action,
 		"kind":            req.Kind,
 		"subject_kind":    req.Subject.Kind,
 		"subject_id":      req.Subject.ID,
 		"before_revision": req.BeforeRevision,
-		"reasons":         req.Reasons,
+		"reasons":         safeReasons,
 		"refusal_code":    code,
 	}
 	if strings.TrimSpace(req.RequestID) != "" {
 		detail["request_id"] = strings.TrimSpace(req.RequestID)
 	}
-	if reason = strings.TrimSpace(reason); reason != "" {
+	if reason = access.RedactHostPaths(strings.TrimSpace(reason)); reason != "" {
 		detail["reason"] = reason
 	}
 	if _, valid := policyHandleUUID(decisionID); valid {
@@ -343,7 +353,7 @@ func (s *Server) writePolicyRefusal(w http.ResponseWriter, r *http.Request, stor
 		detail["decision_status"] = statusLabel
 	}
 	s.recordPolicyRefusal(r, storeSeam, tenantID, principal.AccountID, detail)
-	body := map[string]any{"error": message, "code": code, "reasons": req.Reasons}
+	body := map[string]any{"error": access.RedactHostPaths(message), "code": code, "reasons": safeReasons}
 	for key, value := range extra {
 		body[key] = value
 	}
@@ -955,18 +965,19 @@ func resolvableExecutableNames(roots []string) []string {
 }
 
 func writePermissionPolicyValidationError(w http.ResponseWriter, err error) {
+	// A validation detail from hostcmd may embed the deployment's absolute host
+	// root/executable path; the tenant-facing 400 names the basename only.
 	var validation *execpolicy.ValidationError
 	switch {
 	case errors.As(err, &validation):
-		code := "invalid_policy"
-		if validation.Code == execpolicy.TenantGuardian {
-			code = "invalid_policy"
-		}
-		writeIdentityError(w, http.StatusBadRequest, code, validation.Detail)
+		writeIdentityError(w, http.StatusBadRequest, "invalid_policy",
+			access.RedactHostPaths(validation.Detail))
 	case errors.Is(err, access.ErrInvalidGrant):
-		writeIdentityError(w, http.StatusBadRequest, "invalid_policy", err.Error())
+		writeIdentityError(w, http.StatusBadRequest, "invalid_policy",
+			access.RedactHostPaths(err.Error()))
 	default:
-		writeIdentityError(w, http.StatusBadRequest, "invalid_policy", err.Error())
+		writeIdentityError(w, http.StatusBadRequest, "invalid_policy",
+			access.RedactHostPaths(err.Error()))
 	}
 }
 

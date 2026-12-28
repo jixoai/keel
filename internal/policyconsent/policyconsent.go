@@ -38,6 +38,7 @@ import (
 	"github.com/jixoai/keel/internal/access"
 	"github.com/jixoai/keel/internal/execpolicy"
 	"github.com/jixoai/keel/internal/harnessext"
+	"github.com/jixoai/keel/internal/logsafe"
 )
 
 // Approval protocol vocabulary. The kind lives in the server-owned "policy."
@@ -185,6 +186,22 @@ func DeriveRequestID(req Request) (string, error) {
 	return KindPrefix + req.Action + ":" + hex.EncodeToString(h.Sum(nil))[:48], nil
 }
 
+// hostExecutableBasename is the tenant-safe display name of an executable
+// path: its basename, never the absolute deployment path.
+func hostExecutableBasename(path string) string {
+	base := access.HostExecutableDisplayName(path)
+	if base == "" {
+		return "executable"
+	}
+	return base
+}
+
+// hostSafeReason projects a reason string onto the tenant-visible surface: the
+// prompt and refusal reasons never include an absolute host path or ENV value.
+func hostSafeReason(reason string) string {
+	return access.RedactHostPaths(logsafe.Redact(strings.TrimSpace(reason)))
+}
+
 // Prompt renders the bounded human question shown to the operator.
 func Prompt(req Request) string {
 	var b strings.Builder
@@ -211,7 +228,10 @@ func Prompt(req Request) string {
 				parts = append(parts, "alias="+rule.Alias)
 			}
 			if rule.Executable != "" {
-				parts = append(parts, "executable="+rule.Executable)
+				// The operator prompt is a tenant-visible projection: never echo
+				// an absolute host path, only the executable basename (design
+				// §3.5 / §6.7).
+				parts = append(parts, "executable="+hostExecutableBasename(rule.Executable))
 			}
 			fmt.Fprintf(&b, "  - %s\n", strings.Join(parts, " "))
 		}
@@ -223,7 +243,7 @@ func Prompt(req Request) string {
 	if len(req.Reasons) > 0 {
 		b.WriteString("Widens:\n")
 		for _, reason := range req.Reasons {
-			fmt.Fprintf(&b, "- %s\n", reason)
+			fmt.Fprintf(&b, "- %s\n", hostSafeReason(reason))
 		}
 	}
 	b.WriteString("Allow applies this exact change once; deny keeps the stored policy unchanged.")

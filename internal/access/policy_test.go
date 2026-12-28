@@ -905,8 +905,11 @@ func TestDescribeLooseningExecutableRemapIsLoosening(t *testing.T) {
 	}
 	found := false
 	for _, reason := range reasons {
-		if strings.Contains(reason, "launch target changes") && strings.Contains(reason, "/bin/sh") {
+		if strings.Contains(reason, "launch target changes") && strings.Contains(reason, "sh") {
 			found = true
+		}
+		if strings.Contains(reason, "/bin/sh") {
+			t.Fatalf("reason leaked the absolute host path: %q", reason)
 		}
 	}
 	if !found {
@@ -932,8 +935,11 @@ func TestDescribeLooseningExecutableRemapIsLoosening(t *testing.T) {
 	}
 	found = false
 	for _, reason := range escalation {
-		if strings.Contains(reason, "launch target") && strings.Contains(reason, "/bin/sh") {
+		if strings.Contains(reason, "launch target") && strings.Contains(reason, "sh") {
 			found = true
+		}
+		if strings.Contains(reason, "/bin/sh") {
+			t.Fatalf("escalation reason leaked the absolute host path: %q", reason)
 		}
 	}
 	if !found {
@@ -942,6 +948,82 @@ func TestDescribeLooseningExecutableRemapIsLoosening(t *testing.T) {
 	if same, err := DescribeEscalation(ctx, newFakePolicySource(callerPolicy), chain,
 		PolicyKindShellHostExec, childSame, []string{"git"}, nil); err != nil || len(same) != 0 {
 		t.Fatalf("identical child target reported escalation: %v err=%v", same, err)
+	}
+}
+
+// TestDescribeLooseningMixedNamePatternExecutable pins the mixed-rule delta:
+// a rule carrying both Name and Pattern matches another command (node16) by
+// pattern; the launch target comparator must use the evaluated command
+// identity (node16), not Rule.Name (node). A mixed allow rule without an
+// executable is neutral from all-open (no false positive), while adding an
+// executable to the same rule remaps node16 and requires consent.
+func TestDescribeLooseningMixedNamePatternExecutable(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	tenant := uuid.New()
+	chain := PolicyChain{TenantID: tenant}
+	subject := PolicySubject{Kind: execpolicy.SubjectTenant, ID: tenant.String()}
+	resolver := func(name, executable string) (string, bool) {
+		executable = strings.TrimSpace(executable)
+		if executable != "" {
+			return executable, true
+		}
+		switch strings.TrimSpace(name) {
+		case "node":
+			return "/root1/node", true
+		case "node16":
+			return "/root1/node16", true
+		}
+		return "", false
+	}
+	mixedEmpty := testPolicy(tenant, subject, execpolicy.ModeAllow,
+		execpolicy.Rule{Mode: execpolicy.ModeAllow, Name: "node", Pattern: "node*"})
+	mixedPinned := testPolicy(tenant, subject, execpolicy.ModeAllow,
+		execpolicy.Rule{Mode: execpolicy.ModeAllow, Name: "node", Pattern: "node*", Executable: "/root1/node"})
+	// From all-open, creating the mixed allow rule without an executable is
+	// neutral: node16 still resolves by its own name.
+	reasons, err := DescribeLoosening(ctx, newFakePolicySource(), chain,
+		PolicyKindShellHostExec, subject, &mixedEmpty, []string{"node", "node16"}, resolver)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(reasons) != 0 {
+		t.Fatalf("mixed all-open allow rule reported a false loosening: %v", reasons)
+	}
+	// Adding executable node to the same mixed rule remaps node16 (previously
+	// PATH-resolved /root1/node16) to /root1/node: a loosening needing consent.
+	reasons, err = DescribeLoosening(ctx, newFakePolicySource(mixedEmpty), chain,
+		PolicyKindShellHostExec, subject, &mixedPinned, []string{"node", "node16"}, resolver)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, reason := range reasons {
+		if strings.Contains(reason, "command node16") && strings.Contains(reason, "launch target changes") {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("mixed rule executable remap for node16 not reported: %v", reasons)
+	}
+	// The exact-name branch still compares the rule's own exact match: pinning
+	// node to the same/other binary reports node only.
+	if reasons, err := DescribeEscalation(ctx, newFakePolicySource(mixedEmpty), chain,
+		PolicyKindShellHostExec, mixedPinned, []string{"node", "node16"}, resolver); err != nil {
+		t.Fatal(err)
+	} else {
+		found = false
+		for _, reason := range reasons {
+			if strings.Contains(reason, "command node16") && strings.Contains(reason, "launch target") {
+				found = true
+			}
+			if strings.Contains(reason, "/root1/") {
+				t.Fatalf("escalation reason leaked a host path: %q", reason)
+			}
+		}
+		if !found {
+			t.Fatalf("mixed rule remap escalation did not report node16: %v", reasons)
+		}
 	}
 }
 
@@ -1011,8 +1093,11 @@ func TestDescribeLooseningCreateRemapUsesScopeOrder(t *testing.T) {
 				}
 				found := false
 				for _, reason := range reasons {
-					if strings.Contains(reason, "launch target changes") && strings.Contains(reason, "/bin/sh") {
+					if strings.Contains(reason, "launch target changes") && strings.Contains(reason, "sh") {
 						found = true
+					}
+					if strings.Contains(reason, "/bin/sh") {
+						t.Fatalf("create remap reason leaked the absolute host path: %q", reason)
 					}
 				}
 				if !found {
