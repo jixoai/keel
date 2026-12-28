@@ -82,5 +82,5 @@
   （arm64/nonroot），容器以 `KEEL_DSN=sqlite:/data/runtime.db` 启动并 `/v1/ready` 200。
 - [x] 6.4 `grep -rn "pgx" --include="*.go" cmd internal | grep -v _test` 只剩
   外部 postgres mount provider/迁移探测。
-- [ ] 6.5 commit（trailer `🤖jixoai/keel@fern680⌨️`）、push `t0/liustack-kernel`、
-  开 PR Refs #679。
+- [x] 6.5 commit（trailer `🤖jixoai/keel@fern680⌨️`）、push `t0/liustack-kernel`、
+  开 PR Refs #679：commit `b7a13ca93`，PR https://github.com/jixoai/keel/pull/685 。
