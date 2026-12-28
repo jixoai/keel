@@ -118,6 +118,12 @@ checks. This constrains only the executable the session policy directly
 resolves or launches; a permitted interpreter's child processes and syscalls
 are outside it (residual boundary).
 
+#### Scenario: executable selector accepts an absolute path or a root-relative name
+- **GIVEN** a deployment with host executable roots configured
+- **WHEN** a policy rule's `executable` is an absolute host path, a bare basename or a root-relative path
+- **THEN** the write is accepted only when the selector canonicalizes to a regular executable inside a host executable root and outside forbidden roots; a basename/relative selector MUST resolve to exactly one canonical binary across the configured roots (the same binary reachable through two roots is one match), an ambiguous selector is refused with the typed validation reason `executable_ambiguous` (an absolute path disambiguates), a missing selector is `invalid_policy`, and a deployment with no configured roots refuses any executable selector with the typed reason `executable_no_roots`
+- **AND** the stored canonical absolute path is what runtime resolution and audit use; the tenant-facing policy view (HTTP GET/list/PUT response, CLI JSON/human output and OwnerBot `hostExec` view) projects the executable to its basename only, and writing that projected document back unchanged (`GET -> PUT`, `show --json -> set --rules-json`, re-submitting the OwnerBot view) succeeds
+
 #### Scenario: directly resolved executable outside roots is refused
 - **GIVEN** a command name resolving only to a path outside every host executable root
 - **WHEN** an all-open session runs that command
@@ -198,8 +204,8 @@ A host command refused by the executable policy MUST produce the shell's structu
 - **THEN** the printed text is not recorded as a denial and the refused `git` carries a typed structural denial
 
 #### Scenario: audit carries no host path
-- **WHEN** a host command runs or is denied
-- **THEN** the tenant-visible audit fields name the command basename, scope, rule and result, never the absolute host executable path
+- **WHEN** a host command runs or is denied, or a policy-write audit row is read (including a legacy row written by an older build whose detail embeds an absolute host path)
+- **THEN** the tenant-visible audit fields name the command basename, scope, rule and result, never the absolute host executable path; every string value (including nested maps and lists) is projected to the executable basename
 
 ### Requirement: Host process boundary is stated honestly
 
@@ -241,6 +247,7 @@ accepted under `shell.exec.policy`.
 - **WHEN** the caller adds `executable` for `node` to that mixed rule
 - **THEN** the write is a loosening because pattern-matched `node16` would move from PATH-resolved `node16` to `node`; it is refused pending consent, while creating the same mixed rule without `executable` from all-open is neutral
 - **AND** tenant-facing refusal bodies, approval prompts, refusal audit details and operator-facing output name only executable basenames (never absolute host paths)
+- **AND** a 403 loosening refusal body's embedded `decision` document (and the OwnerBot refusal body's `decision`) is the same tenant-safe projection as `GET /v1/policy-approvals/{decisionId}`: even a pending row stored by an older build whose prompt carries an absolute host path is projected to executable basenames when the request re-addresses it
 
 #### Scenario: tightening is accepted and audited
 - **GIVEN** an all-open policy and a caller with `shell.exec.policy`

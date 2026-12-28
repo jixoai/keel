@@ -402,3 +402,50 @@ func TestPermissionPolicyHelpFlagValuesPerformWrite(t *testing.T) {
 		t.Fatalf("leading --help reached transport")
 	}
 }
+
+// TestPermissionPolicyProjectionStripsHostPaths pins issue #688 finding 3: the
+// CLI's own defensive projection (projectPermissionPolicyRow) keeps absolute
+// host paths out of both the JSON and the human rows even when the transport
+// returns a raw path (an older server or a fake server).
+func TestPermissionPolicyProjectionStripsHostPaths(t *testing.T) {
+	const hostRoot = "/private/host/bin"
+	rawRow := PermissionPolicyRow{
+		ID: "p-1", Kind: "shell.host_exec", Subject: PermissionPolicySubject{Kind: "bot", ID: "bot-1"},
+		Default: "deny", Revision: 1,
+		Rules: []PermissionPolicyRule{{Mode: "allow", Name: "node", Executable: hostRoot + "/node"}},
+	}
+	writer := &fakePermissionPolicyWriter{
+		rows: []PermissionPolicyRow{rawRow},
+		row:  rawRow,
+	}
+	// List JSON.
+	code, stdout, stderr := policyDispatch(t, writer, "policy", "list", "--json")
+	requireExit(t, code, ExitOK, stderr)
+	if strings.Contains(stdout, hostRoot) || strings.Contains(stdout, "/node") {
+		t.Fatalf("list --json leaked the absolute host path: %s", stdout)
+	}
+	if !strings.Contains(stdout, `"executable": "node"`) {
+		t.Fatalf("list --json did not keep the basename: %s", stdout)
+	}
+	// Show JSON.
+	code, stdout, stderr = policyDispatch(t, writer, "policy", "show", "p-1", "--json")
+	requireExit(t, code, ExitOK, stderr)
+	if strings.Contains(stdout, hostRoot) {
+		t.Fatalf("show --json leaked the absolute host path: %s", stdout)
+	}
+	// Show human.
+	code, stdout, stderr = policyDispatch(t, writer, "policy", "show", "p-1")
+	requireExit(t, code, ExitOK, stderr)
+	if strings.Contains(stdout, hostRoot) || !strings.Contains(stdout, "executable=node") {
+		t.Fatalf("show human leaked the absolute host path or missed the basename: %s", stdout)
+	}
+	// Set JSON result view.
+	writer.setReqs = nil
+	code, stdout, stderr = policyDispatch(t, writer, "policy", "set",
+		"--subject-kind", "bot", "--subject-id", "bot-1", "--default", "deny",
+		"--rule", "allow,name=node,executable=node", "--json")
+	requireExit(t, code, ExitOK, stderr)
+	if strings.Contains(stdout, hostRoot) || !strings.Contains(stdout, `"executable": "node"`) {
+		t.Fatalf("set --json leaked the absolute host path or missed the basename: %s", stdout)
+	}
+}

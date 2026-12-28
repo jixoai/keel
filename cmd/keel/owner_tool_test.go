@@ -2679,3 +2679,224 @@ func TestOwnerToolHostExecAncestorChangedPendingRetry(t *testing.T) {
 		t.Fatalf("ancestor-changed pending retry = %+v, want same pending %s", retryProblem, decisionID)
 	}
 }
+
+// TestOwnerToolHostExecBasenameSelectorRoundTrip pins issue #688 finding 1 on
+// the OwnerBot path: the bot view projects the executable to a basename, and
+// the same policy can be written with that basename (unique match in the host
+// executable roots) instead of requiring the absolute path.
+func TestOwnerToolHostExecBasenameSelectorRoundTrip(t *testing.T) {
+	if !hostcmd.Supported() {
+		t.Skip("host commands are unsupported on this platform")
+	}
+	backend, ctx, tenant, _ := ownerToolTestBackendSQLite(t)
+	root := canonicalOwnerToolRoot(t)
+	nodePath := writeOwnerToolExecutable(t, root, "node")
+	broker := harnessext.NewDecisionBroker(harnessext.DecisionBrokerOptions{Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
+	t.Cleanup(broker.Close)
+	backend.setHostExecPolicy([]string{root}, nil, broker)
+
+	// Create with an absolute pin: the view projects the executable to its
+	// basename and carries no path.
+	created, err := backend.Invoke(ctx, toolsurface.ActionCreateBot, json.RawMessage(
+		`{"name":"Basename Pin","botId":"bot-basename-pin","tools":["read"],"permissions":["file.read"],"hostExec":{"default":"deny","rules":[{"mode":"allow","name":"node","executable":"`+nodePath+`"}]}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if created.IsError != nil && *created.IsError {
+		t.Fatalf("absolute pin create refused: %+v", created.StructuredContent)
+	}
+	rawCreated, _ := json.Marshal(created.StructuredContent)
+	if strings.Contains(string(rawCreated), root) || strings.Contains(string(rawCreated), nodePath) {
+		t.Fatalf("OwnerBot create view leaked the absolute host path: %s", rawCreated)
+	}
+	doc, _ := created.StructuredContent.(map[string]any)
+	view, _ := doc["bot"].(map[string]any)
+	hostState, _ := view["hostExec"].(map[string]any)
+	encodedHost, _ := json.Marshal(hostState["rules"])
+	var viewRules []map[string]any
+	if err := json.Unmarshal(encodedHost, &viewRules); err != nil || len(viewRules) != 1 || viewRules[0]["executable"] != "node" {
+		t.Fatalf("OwnerBot create view rules = %v, want basename node", hostState["rules"])
+	}
+
+	// Rewriting the same document with the basename is a neutral identical
+	// write (accepted, no consent) and the stored executable stays canonical.
+	updated, err := backend.Invoke(ctx, toolsurface.ActionUpdateBot, json.RawMessage(
+		`{"botId":"bot-basename-pin","hostExec":{"default":"deny","rules":[{"mode":"allow","name":"node","executable":"node"}]}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if updated.IsError != nil && *updated.IsError {
+		t.Fatalf("basename rewrite refused: %+v", updated.StructuredContent)
+	}
+	record, found, err := backend.store.GetPermissionPolicy(ctx, tenant, store.PermissionPolicyKindShellHostExec, "bot", "bot-basename-pin")
+	if err != nil || !found || record.Revision != 1 || len(record.Policy.Rules) != 1 || record.Policy.Rules[0].Executable != nodePath {
+		t.Fatalf("stored canonical executable after basename rewrite = %+v found=%v err=%v", record, found, err)
+	}
+
+	// An ambiguous basename is refused with the typed reason and no path leaks.
+	ambiguousRoot := canonicalOwnerToolRoot(t)
+	writeOwnerToolExecutable(t, ambiguousRoot, "git")
+	writeOwnerToolExecutable(t, root, "git")
+	backend.setHostExecPolicy([]string{root, ambiguousRoot}, nil, broker)
+	refused, err := backend.Invoke(ctx, toolsurface.ActionCreateBot, json.RawMessage(
+		`{"name":"Ambiguous Pin","botId":"bot-ambiguous-pin","tools":["read"],"permissions":["file.read"],"hostExec":{"default":"deny","rules":[{"mode":"allow","name":"git","executable":"git"}]}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if refused.IsError == nil || !*refused.IsError {
+		t.Fatalf("ambiguous basename accepted: %+v", refused.StructuredContent)
+	}
+	problem := decodeOwnerError(t, refused.StructuredContent)
+	if problem["code"] != toolsurface.CodeInvalidArguments || problem["reason"] != "executable_ambiguous" {
+		t.Fatalf("ambiguous refusal = %+v, want invalid_arguments reason executable_ambiguous", problem)
+	}
+	rawProblem, _ := json.Marshal(problem)
+	if strings.Contains(string(rawProblem), root) || strings.Contains(string(rawProblem), ambiguousRoot) {
+		t.Fatalf("ambiguous OwnerBot refusal leaked a host path: %s", rawProblem)
+	}
+	if _, err := backend.store.GetBot(ctx, tenant, "bot-ambiguous-pin"); err == nil {
+		t.Fatal("refused ambiguous create left a Bot row")
+	}
+
+	// A validation refusal naming an outside absolute path projects it to the
+	// basename in the model-facing body and the refusal audit row.
+	outsideRoot := canonicalOwnerToolRoot(t)
+	outsidePath := writeOwnerToolExecutable(t, outsideRoot, "outside-node")
+	backend.setHostExecPolicy([]string{root}, nil, broker)
+	outsideRefused, err := backend.Invoke(ctx, toolsurface.ActionCreateBot, json.RawMessage(
+		`{"name":"Outside Pin","botId":"bot-outside-pin","tools":["read"],"permissions":["file.read"],"hostExec":{"default":"deny","rules":[{"mode":"allow","name":"outside-node","executable":"`+outsidePath+`"}]}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if outsideRefused.IsError == nil || !*outsideRefused.IsError {
+		t.Fatalf("outside absolute pin accepted: %+v", outsideRefused.StructuredContent)
+	}
+	outsideProblem := decodeOwnerError(t, outsideRefused.StructuredContent)
+	if outsideProblem["code"] != toolsurface.CodeInvalidArguments {
+		t.Fatalf("outside pin refusal = %+v", outsideProblem)
+	}
+	rawOutside, _ := json.Marshal(outsideProblem)
+	if strings.Contains(string(rawOutside), outsideRoot) || strings.Contains(string(rawOutside), outsidePath) {
+		t.Fatalf("OwnerBot validation refusal leaked the absolute host path: %s", rawOutside)
+	}
+	events, err := backend.store.ListAuthEvents(ctx, tenant, store.AuthEventFilter{Kind: store.AuthEventPermissionPolicyWrite}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	auditedOutside := false
+	for _, event := range events {
+		if event.Detail["bot_id"] == "bot-outside-pin" && event.Result == store.AuthResultRefused {
+			auditedOutside = true
+			rawEvent, _ := json.Marshal(event.Detail)
+			if strings.Contains(string(rawEvent), outsideRoot) || strings.Contains(string(rawEvent), outsidePath) {
+				t.Fatalf("OwnerBot validation audit leaked the absolute host path: %s", rawEvent)
+			}
+		}
+	}
+	if !auditedOutside {
+		t.Fatalf("outside pin refusal not audited: %+v", events)
+	}
+}
+
+// TestOwnerToolHostExecLegacyDecisionProjected pins issue #688 finding 2 on the
+// OwnerBot refusal body: a legacy pending row whose stored prompt carries an
+// absolute host path is projected to basenames when re-addressed.
+func TestOwnerToolHostExecLegacyDecisionProjected(t *testing.T) {
+	if !hostcmd.Supported() {
+		t.Skip("host commands are unsupported on this platform")
+	}
+	backend, ctx, tenant, _ := ownerToolTestBackendSQLite(t)
+	root := canonicalOwnerToolRoot(t)
+	nodePath := writeOwnerToolExecutable(t, root, "node")
+	writeOwnerToolExecutable(t, root, "vite")
+	storeSeam := harnessext.NewMemoryDecisionStore()
+	broker := harnessext.NewDecisionBroker(harnessext.DecisionBrokerOptions{
+		Store:  storeSeam,
+		Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
+	})
+	t.Cleanup(broker.Close)
+	backend.setHostExecPolicy([]string{root}, nil, broker)
+
+	// Create a narrowing bot policy (default deny + allow node pinned) so
+	// removing the rules is a loosening that opens a consent question.
+	botID := createBotForTest(t, backend, ctx,
+		`{"name":"Legacy Prompt Bot","botId":"bot-legacy-prompt","tools":["read"],"permissions":["file.read"],"hostExec":{"default":"deny","rules":[{"mode":"allow","name":"node","executable":"`+nodePath+`"}]}}`)
+	record, found, err := backend.store.GetPermissionPolicy(ctx, tenant, store.PermissionPolicyKindShellHostExec, "bot", botID)
+	if err != nil || !found {
+		t.Fatalf("read bot policy: found=%v err=%v", found, err)
+	}
+	// Derive the consent request the same way prepareHostExecPolicy does and
+	// seed a legacy row for it with an absolute path in the stored prompt. The
+	// caller identity is the session principal the tool resolves, not an
+	// arbitrary account row.
+	scope, _ := agentcore.ToolRunScopeFromContext(ctx)
+	sessionID, err := uuid.Parse(scope.SessionID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	principal, err := backend.bridge.SessionPrincipal(ctx, tenant, sessionID)
+	if err != nil {
+		t.Fatalf("resolve session principal: %v", err)
+	}
+	ownerID := principal.AccountID
+	pinned := execpolicy.Policy{Default: execpolicy.ModeDeny, Rules: []execpolicy.Rule{
+		{Mode: execpolicy.ModeAllow, Name: "node", Executable: nodePath},
+	}}
+	_ = pinned
+	candidate := access.PermissionPolicy{
+		ID: uuid.New(), TenantID: tenant, Kind: store.PermissionPolicyKindShellHostExec,
+		Subject:   access.PolicySubject{Kind: execpolicy.SubjectBot, ID: botID},
+		Default:   execpolicy.ModeAllow,
+		CreatedBy: ownerID, UpdatedBy: ownerID,
+	}
+	normalized, err := access.ValidatePermissionPolicy(candidate, access.PolicyValidationOptions{
+		CheckExecutable: func(int, string) (string, error) { return nodePath, nil },
+	})
+	if err != nil {
+		t.Fatalf("validate candidate: %v", err)
+	}
+	req := policyconsent.Request{
+		TenantID: tenant, Action: policyconsent.ActionBotUpdate,
+		CallerAccountID: ownerID, CallerBotID: principal.BotID,
+		Kind: store.PermissionPolicyKindShellHostExec, Subject: normalized.Subject,
+		Candidate: &normalized, PolicyID: record.ID, BeforeRevision: record.Revision,
+		RequestID: "owner-legacy-prompt-1",
+	}
+	derived, err := policyconsent.DeriveRequestID(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	session := policyconsent.Session(tenant)
+	decisionID := harnessext.DecisionIDFor(tenant, session, derived)
+	if err := storeSeam.Create(context.Background(), harnessext.DecisionRow{
+		TenantID: tenant, SessionID: session, DecisionID: decisionID, RequestID: derived,
+		Kind:      policyconsent.Kind,
+		Prompt:    "Approve widening? legacy prompt with executable=" + nodePath,
+		Options:   []harnessext.DecisionOption{{ID: policyconsent.AllowOption, Label: "Allow"}, {ID: policyconsent.DenyOption, Label: "Deny"}},
+		Status:    harnessext.DecisionOpen,
+		CreatedAt: time.Now().UTC(), Deadline: time.Now().UTC().Add(5 * time.Minute),
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	refused, err := backend.Invoke(ctx, toolsurface.ActionUpdateBot, json.RawMessage(
+		`{"botId":"`+botID+`","hostExec":{"default":"allow","rules":[],"requestId":"owner-legacy-prompt-1"}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if refused.IsError == nil || !*refused.IsError {
+		t.Fatalf("loosening accepted without consent: %+v", refused.StructuredContent)
+	}
+	problem := decodeOwnerError(t, refused.StructuredContent)
+	if problem["code"] != "policy_not_approved" || problem["consentRequired"] != true || problem["decisionId"] != decisionID.String() {
+		t.Fatalf("legacy prompt refusal = %+v", problem)
+	}
+	rawProblem, _ := json.Marshal(problem)
+	if strings.Contains(string(rawProblem), root) || strings.Contains(string(rawProblem), nodePath) {
+		t.Fatalf("OwnerBot refusal body leaked the absolute host path: %s", rawProblem)
+	}
+	decision, _ := problem["decision"].(map[string]any)
+	if prompt, _ := decision["prompt"].(string); !strings.Contains(prompt, "executable=node") {
+		t.Fatalf("OwnerBot refusal did not project the legacy prompt: %q", prompt)
+	}
+}

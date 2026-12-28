@@ -126,18 +126,17 @@ func permissionPolicyViewOf(record store.PermissionPolicyRecord) permissionPolic
 	return view
 }
 
-// policyCheckExecutable validates an executable selector through the shared
+// policyExecutableChecker validates an executable selector through the shared
 // hostcmd resolver built from the deployment's host executable roots. The
 // handler holds no catalog of its own: the roots come from the server's
-// deployment facts. When no resolver is wired (a test or an assembly without
-// host roots), any executable selector is refused fail-closed.
+// deployment facts. The selector accepts an absolute path or the tenant-facing
+// basename projection (resolved inside the configured roots, exactly one match
+// required), so GET -> PUT round-trips. A deployment without host executable
+// roots still fails closed with the resolver's typed no_roots refusal.
 func (s *Server) policyExecutableChecker() func(index int, path string) (string, error) {
-	if s.cfg.PolicyExecutableRoots == nil {
-		return nil
-	}
 	resolver := hostcmd.NewResolver(s.cfg.PolicyExecutableRoots, s.cfg.PolicyForbiddenRoots)
 	return func(_ int, path string) (string, error) {
-		return resolver.ResolveExecutable(path)
+		return resolver.ResolveExecutableSelector(path)
 	}
 }
 
@@ -152,7 +151,7 @@ func (s *Server) policyLaunchTargetResolver() access.LaunchTargetResolver {
 	resolver := hostcmd.NewResolver(s.cfg.PolicyExecutableRoots, s.cfg.PolicyForbiddenRoots)
 	return func(name, executable string) (string, bool) {
 		if strings.TrimSpace(executable) != "" {
-			canonical, err := resolver.ResolveExecutable(executable)
+			canonical, err := resolver.ResolveExecutableSelector(executable)
 			return canonical, err == nil
 		}
 		canonical, err := resolver.ResolveCommand(name)
@@ -627,7 +626,7 @@ func (s *Server) putPermissionPolicy(w http.ResponseWriter, r *http.Request) {
 				"the policy write loosens the effective executable view and requires operator approval",
 				decisionID, true, http.StatusForbidden,
 				map[string]any{
-					"decision": decision,
+					"decision": policyApprovalDecisionView(decision),
 					"hint":     "answer the approval decision as a human holding shell.exec.policy, then repeat this request with the same requestId and decisionId",
 				})
 			return
@@ -638,7 +637,7 @@ func (s *Server) putPermissionPolicy(w http.ResponseWriter, r *http.Request) {
 					"the policy write loosens the effective executable view and its approval decision is already answered allow",
 					decisionID, true, http.StatusForbidden,
 					map[string]any{
-						"decision": decision,
+						"decision": policyApprovalDecisionView(decision),
 						"hint":     "the approval decision is already answered allow; repeat this request with the same requestId and decisionId",
 					})
 				return
@@ -824,7 +823,7 @@ func (s *Server) deletePermissionPolicy(w http.ResponseWriter, r *http.Request) 
 				"the policy write loosens the effective executable view and requires operator approval",
 				decisionID, true, http.StatusForbidden,
 				map[string]any{
-					"decision": decision,
+					"decision": policyApprovalDecisionView(decision),
 					"hint":     "answer the approval decision as a human holding shell.exec.policy, then repeat this request with the same requestId and decisionId",
 				})
 			return
@@ -835,7 +834,7 @@ func (s *Server) deletePermissionPolicy(w http.ResponseWriter, r *http.Request) 
 					"the policy write loosens the effective executable view and its approval decision is already answered allow",
 					decisionID, true, http.StatusForbidden,
 					map[string]any{
-						"decision": decision,
+						"decision": policyApprovalDecisionView(decision),
 						"hint":     "the approval decision is already answered allow; repeat this request with the same requestId and decisionId",
 					})
 				return
@@ -967,6 +966,17 @@ func resolvableExecutableNames(roots []string) []string {
 func writePermissionPolicyValidationError(w http.ResponseWriter, err error) {
 	// A validation detail from hostcmd may embed the deployment's absolute host
 	// root/executable path; the tenant-facing 400 names the basename only.
+	// Typed executable-selector refusals (ambiguous, outside root, forbidden
+	// root, invalid, unsupported) carry a stable `reason` token so a client
+	// can tell a disambiguation failure from a structural one.
+	if _, reason, ok := access.ExecutableSelectorRefusal(err); ok {
+		writeJSON(w, http.StatusBadRequest, map[string]any{
+			"error":  access.RedactHostPaths(err.Error()),
+			"code":   "invalid_policy",
+			"reason": reason,
+		})
+		return
+	}
 	var validation *execpolicy.ValidationError
 	switch {
 	case errors.As(err, &validation):

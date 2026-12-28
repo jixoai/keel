@@ -366,3 +366,75 @@ func containsCommandName(names []string, target string) bool {
 	}
 	return false
 }
+
+// TestResolverExecutableSelector pins ResolveExecutableSelector: a bare or
+// relative selector resolves uniquely inside the configured host executable
+// roots (the tenant-facing policy view publishes basenames), an ambiguous
+// selector across roots is the typed CodeAmbiguous refusal, no roots is
+// CodeNoRoots, parent traversal is CodeInvalid, and containment still refuses
+// an escaping binary.
+func TestResolverExecutableSelector(t *testing.T) {
+	requireSupported(t)
+	first := t.TempDir()
+	second := t.TempDir()
+	node := writeExecutable(t, first, "node", 0o755)
+	writeExecutable(t, second, "git", 0o755)
+	writeExecutable(t, first, "git", 0o755)
+	sub := filepath.Join(first, "sub")
+	if err := os.MkdirAll(sub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	tool := writeExecutable(t, sub, "tool", 0o755)
+	resolver := NewResolver([]string{first, second}, nil)
+
+	// Unique basename resolves to the canonical path (same form a stored
+	// absolute pin uses).
+	got, err := resolver.ResolveExecutableSelector("node")
+	if err != nil || got != canonical(t, node) {
+		t.Fatalf("unique basename node = %q %v, want %q", got, err, canonical(t, node))
+	}
+	// Relative selector inside a root resolves too.
+	got, err = resolver.ResolveExecutableSelector("sub/tool")
+	if err != nil || got != canonical(t, tool) {
+		t.Fatalf("relative selector sub/tool = %q %v, want %q", got, err, canonical(t, tool))
+	}
+	// Absolute path still works (unchanged semantics).
+	got, err = resolver.ResolveExecutableSelector(node)
+	if err != nil || got != canonical(t, node) {
+		t.Fatalf("absolute selector node = %q %v, want %q", got, err, canonical(t, node))
+	}
+	// A basename present in two roots with distinct canonical binaries is
+	// ambiguous and typed: the caller must pass an absolute path.
+	if _, err := resolver.ResolveExecutableSelector("git"); CodeOf(err) != CodeAmbiguous {
+		t.Fatalf("ambiguous basename git err = %v, want %v", err, CodeAmbiguous)
+	}
+	// The same binary reachable through two roots is one match, not ambiguous.
+	linkRoot := t.TempDir()
+	if err := os.Symlink(node, filepath.Join(linkRoot, "node")); err != nil {
+		t.Fatal(err)
+	}
+	same := NewResolver([]string{first, linkRoot}, nil)
+	if got, err := same.ResolveExecutableSelector("node"); err != nil || got != canonical(t, node) {
+		t.Fatalf("same binary through two roots = %q %v, want %q", got, err, canonical(t, node))
+	}
+	// Missing basename, empty selector and parent traversal are CodeInvalid.
+	for _, selector := range []string{"missing", "", "   ", "../node", "sub/../node", "/"} {
+		if _, err := resolver.ResolveExecutableSelector(selector); CodeOf(err) != CodeInvalid {
+			t.Fatalf("selector %q err = %v, want %v", selector, err, CodeInvalid)
+		}
+	}
+	// No roots configured cannot resolve a relative selector: typed CodeNoRoots.
+	if _, err := NewResolver(nil, nil).ResolveExecutableSelector("node"); CodeOf(err) != CodeNoRoots {
+		t.Fatalf("no-roots selector err = %v, want %v", err, CodeNoRoots)
+	}
+	// Containment still applies: a binary inside a forbidden root is refused.
+	forbidden := filepath.Join(first, "private")
+	if err := os.MkdirAll(forbidden, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	writeExecutable(t, forbidden, "secret", 0o755)
+	forbiddenResolver := NewResolver([]string{first}, []string{forbidden})
+	if _, err := forbiddenResolver.ResolveExecutableSelector("private/secret"); CodeOf(err) != CodeForbiddenRoot {
+		t.Fatalf("forbidden relative selector err = %v, want %v", err, CodeForbiddenRoot)
+	}
+}

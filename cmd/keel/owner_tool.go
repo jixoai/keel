@@ -278,36 +278,35 @@ func (b *ownerToolBackend) prepareHostExecPolicy(ctx context.Context, tenantID u
 		CreatedBy: principal.AccountID, UpdatedBy: principal.AccountID,
 		UpdatedReason: "owner tool hostExec policy",
 	}
-	var checker func(index int, path string) (string, error)
 	var names []string
-	var launchTarget access.LaunchTargetResolver
-	if roots != nil {
-		resolver := hostcmd.NewResolver(roots, forbidden)
-		checker = func(_ int, path string) (string, error) { return resolver.ResolveExecutable(path) }
-		launchTarget = func(name, executable string) (string, bool) {
-			if strings.TrimSpace(executable) != "" {
-				canonical, err := resolver.ResolveExecutable(executable)
-				return canonical, err == nil
-			}
-			canonical, err := resolver.ResolveCommand(name)
+	resolver := hostcmd.NewResolver(roots, forbidden)
+	// The selector checker and the launch-target resolver are always wired: a
+	// deployment with no configured roots fails closed with the resolver's
+	// typed no_roots refusal instead of falling back to an untyped "no checker".
+	checker := func(_ int, path string) (string, error) { return resolver.ResolveExecutableSelector(path) }
+	launchTarget := func(name, executable string) (string, bool) {
+		if strings.TrimSpace(executable) != "" {
+			canonical, err := resolver.ResolveExecutableSelector(executable)
 			return canonical, err == nil
 		}
-		seen := map[string]bool{}
-		for _, root := range resolver.HostExecutableRoots() {
-			entries, readErr := os.ReadDir(root)
-			if readErr != nil {
+		canonical, err := resolver.ResolveCommand(name)
+		return canonical, err == nil
+	}
+	seen := map[string]bool{}
+	for _, root := range resolver.HostExecutableRoots() {
+		entries, readErr := os.ReadDir(root)
+		if readErr != nil {
+			continue
+		}
+		for _, entry := range entries {
+			if entry.IsDir() || seen[entry.Name()] {
 				continue
 			}
-			for _, entry := range entries {
-				if entry.IsDir() || seen[entry.Name()] {
-					continue
-				}
-				if _, resolveErr := resolver.ResolveExecutable(filepath.Join(root, entry.Name())); resolveErr != nil {
-					continue
-				}
-				seen[entry.Name()] = true
-				names = append(names, entry.Name())
+			if _, resolveErr := resolver.ResolveExecutable(filepath.Join(root, entry.Name())); resolveErr != nil {
+				continue
 			}
+			seen[entry.Name()] = true
+			names = append(names, entry.Name())
 		}
 	}
 	normalized, err := access.ValidatePermissionPolicy(candidate, access.PolicyValidationOptions{CheckExecutable: checker})
@@ -316,11 +315,16 @@ func (b *ownerToolBackend) prepareHostExecPolicy(ctx context.Context, tenantID u
 		// path (design §3.5 / §6.7): the validation text is projected to
 		// executable basenames before it reaches the model or the audit row.
 		safeErr := access.RedactHostPaths(err.Error())
-		b.auditHostExecRefusal(ctx, tenantID, principal, botID, action, map[string]any{
+		extra := map[string]any{"field": "hostExec", "botId": botID}
+		auditDetail := map[string]any{
 			"refusal_code": toolsurface.CodeInvalidArguments, "error": safeErr,
-		})
-		result := ownerRefusalResult(toolsurface.CodeInvalidArguments, "invalid hostExec policy: "+safeErr,
-			map[string]any{"field": "hostExec", "botId": botID})
+		}
+		if _, reason, ok := access.ExecutableSelectorRefusal(err); ok {
+			extra["reason"] = reason
+			auditDetail["reason"] = reason
+		}
+		b.auditHostExecRefusal(ctx, tenantID, principal, botID, action, auditDetail)
+		result := ownerRefusalResult(toolsurface.CodeInvalidArguments, "invalid hostExec policy: "+safeErr, extra)
 		return nil, &result
 	}
 	source := &ownerPolicySource{store: b.store}
@@ -531,14 +535,14 @@ func (b *ownerToolBackend) prepareHostExecPolicy(ctx context.Context, tenantID u
 		auditPending("policy_not_approved", decisionID, string(decision.Status))
 		result := ownerRefusalResult(toolsurface.CodePermissionDenied,
 			"the requested hostExec policy loosens the bot's effective executable view and requires operator approval: "+strings.Join(safeLoosening, "; "),
-			refusalExtra("policy_not_approved", decisionID, true, map[string]any{"decision": decision}))
+			refusalExtra("policy_not_approved", decisionID, true, map[string]any{"decision": policyconsent.DecisionView(decision)}))
 		return nil, &result
 	case harnessext.DecisionAnswered:
 		if decision.Answer != nil && decision.Answer.OptionID == policyconsent.AllowOption {
 			auditPending("policy_not_approved", decisionID, string(decision.Status))
 			result := ownerRefusalResult(toolsurface.CodePermissionDenied,
 				"the hostExec policy loosening approval decision is already answered allow; retry with the same requestId and consent set to the decisionId",
-				refusalExtra("policy_not_approved", decisionID, true, map[string]any{"decision": decision}))
+				refusalExtra("policy_not_approved", decisionID, true, map[string]any{"decision": policyconsent.DecisionView(decision)}))
 			return nil, &result
 		}
 		auditPending("policy_consent_denied", decisionID, string(decision.Status))

@@ -36,6 +36,13 @@ const (
 	// CodeOutsideRoot means the canonical executable is outside every configured
 	// host executable root, or no root is configured.
 	CodeOutsideRoot ErrCode = "outside_root"
+	// CodeAmbiguous means a bare executable selector matched more than one
+	// canonical host executable across the configured roots; the caller must
+	// pass an absolute path to disambiguate.
+	CodeAmbiguous ErrCode = "ambiguous"
+	// CodeNoRoots means the deployment configured no host executable roots, so
+	// a relative/bare executable selector cannot be resolved.
+	CodeNoRoots ErrCode = "no_roots"
 )
 
 // Error is the typed resolution failure.
@@ -45,6 +52,11 @@ type Error struct {
 }
 
 func (e *Error) Error() string { return string(e.Code) + ": " + e.Message }
+
+// ErrorCode returns the typed error code so a caller that classifies a wrapped
+// refusal without importing this package can assert the code through an
+// interface.
+func (e *Error) ErrorCode() string { return string(e.Code) }
 
 // Unwrap is nil: the error is already typed.
 func (e *Error) Unwrap() error { return nil }
@@ -302,6 +314,69 @@ func (r Resolver) ResolveExecutable(candidate string) (string, error) {
 		return "", err
 	}
 	return resolved, nil
+}
+
+// ResolveExecutableSelector resolves a policy rule executable selector: either
+// an absolute host executable path (ResolveExecutable) or a bare/relative
+// selector resolved against every configured host executable root. A relative
+// selector is joined to each root; parent-directory components are refused so a
+// selector can never climb out of a root. Every matching regular executable is
+// canonicalized and containment-checked and the selector MUST identify exactly
+// one canonical binary (the same file reachable through two roots is one
+// match): multiple distinct matches are a typed CodeAmbiguous refusal (an
+// absolute path disambiguates), no match is CodeInvalid, and no configured
+// roots is CodeNoRoots. A matching executable whose canonical form escapes
+// containment fails closed instead of falling through to a later root.
+func (r Resolver) ResolveExecutableSelector(selector string) (string, error) {
+	if !Supported() {
+		return "", errorf(CodeUnsupported, "host commands are unsupported on this platform")
+	}
+	selector = strings.TrimSpace(selector)
+	if selector == "" {
+		return "", errorf(CodeInvalid, "a host executable selector is empty")
+	}
+	if filepath.IsAbs(selector) {
+		return r.ResolveExecutable(selector)
+	}
+	if len(r.roots) == 0 {
+		return "", errorf(CodeNoRoots, "this deployment exposes no host command roots; a host executable cannot be mapped")
+	}
+	for _, part := range strings.Split(selector, string(filepath.Separator)) {
+		if part == ".." {
+			return "", errorf(CodeInvalid, "executable selector %q must not contain parent directory components", selector)
+		}
+	}
+	cleaned := filepath.Clean(selector)
+	if cleaned == "." || cleaned == ".." || filepath.IsAbs(cleaned) || strings.HasPrefix(cleaned, ".."+string(filepath.Separator)) {
+		return "", errorf(CodeInvalid, "executable selector %q must name an executable below a host executable root", selector)
+	}
+	matched := ""
+	for _, root := range r.roots {
+		candidate := filepath.Join(root, cleaned)
+		if !pathWithin(candidate, root) {
+			continue
+		}
+		resolved, err := CheckCandidate(candidate)
+		if err != nil {
+			// A missing entry, a directory, a non-executable file or a dangling
+			// symlink in this root is not a match.
+			continue
+		}
+		if err := r.CheckAllowed(resolved); err != nil {
+			return "", err
+		}
+		if matched == "" {
+			matched = resolved
+			continue
+		}
+		if matched != resolved {
+			return "", errorf(CodeAmbiguous, "executable %q matches more than one host binary in the configured roots; pass an absolute path", selector)
+		}
+	}
+	if matched == "" {
+		return "", errorf(CodeInvalid, "executable %q is not present in any host executable root", selector)
+	}
+	return matched, nil
 }
 
 // ResolveCommand resolves a command basename by searching the host executable

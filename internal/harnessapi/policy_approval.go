@@ -116,19 +116,10 @@ func (s *Server) answerPolicyApproval(w http.ResponseWriter, r *http.Request) {
 // policyApprovalDecisionView projects a policy approval decision onto the
 // tenant-visible surface: the prompt and question prompts never carry an
 // absolute host path (design §3.5 / §6.7), including a pending row opened by an
-// older build.
+// older build. The projection lives in policyconsent so the refusal bodies
+// (HTTP PUT/DELETE and OwnerBot) share the exact same rule.
 func policyApprovalDecisionView(decision harnessext.Decision) harnessext.Decision {
-	out := decision
-	out.Prompt = access.RedactHostPaths(decision.Prompt)
-	if len(decision.Questions) > 0 {
-		questions := make([]harnessext.DecisionQuestion, len(decision.Questions))
-		copy(questions, decision.Questions)
-		for i := range questions {
-			questions[i].Prompt = access.RedactHostPaths(questions[i].Prompt)
-		}
-		out.Questions = questions
-	}
-	return out
+	return policyconsent.DecisionView(decision)
 }
 
 // authorizePolicyDecisionAnswer enforces "who may answer": a policy loosening

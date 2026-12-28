@@ -163,7 +163,7 @@ PermissionPolicy {
                   name?: "node",            // exact command name (token grammar)
                   pattern?: "vite*",        // bounded glob on basename (no '/', max 64 chars)
                   alias?: "g",              // allowed on allow rules only; deny/guardian alias refused (definition.go:948-952)
-                  executable?: absolute host path // mapping for a named rule (name required)
+                  executable?: absolute host path or basename/root-relative selector // mapping for a named rule (name required); the stored value is the canonical absolute path, the tenant-facing view projects it to the basename
                 }
   revision, createdBy, updatedBy, updatedReason, createdAt, updatedAt
 }
@@ -192,9 +192,15 @@ Rules constraints:
   `internal/sandbox/definition.go:948-952` and the pinned test
   `internal/sandbox/definition_test.go:43-55`; a guardian alias would be a
   second name the interception could miss) and must be a valid command token
-  not already used; `executable` must be absolute, regular, executable,
-  canonical, inside a `HostExecutableRoot` and outside `ForbiddenRoots` (the
-  same checks as `Catalog.ResolveExecutable`, `definition.go:709-721`).
+  not already used; `executable` must be an absolute path or a basename/relative
+  selector resolved by the shared `hostcmd.Resolver.ResolveExecutableSelector`
+  inside the configured `HostExecutableRoot`s (regular, executable, canonical,
+  outside `ForbiddenRoots`); a relative selector MUST match exactly one
+  canonical binary across the roots (ambiguous → typed `executable_ambiguous`
+  refusal; no roots configured → typed `executable_no_roots`; the same binary
+  reachable through two roots is one match), so the basename projection the
+  tenant-facing view publishes round-trips back through a write (same checks
+  as `Catalog.ResolveExecutable`, `definition.go:709-721`).
 - a `guardian` rule MUST be declared only on a `bot`, `account` or `session`
   policy subject; a tenant-subject guardian rule is refused as invalid (no
   concrete declaring authority for the parent decision — see §4.5).
@@ -323,7 +329,13 @@ row under the same authority rule plus loosening consent.
   the sandbox path.
 - Absolute host paths are never published to tenant surfaces; the resolved
   executable identity is logged as basename+scope, host paths only in operator
-  logs (same redaction rule as the sandbox plane).
+  logs (same redaction rule as the sandbox plane). Every tenant-facing policy
+  surface projects absolute host paths to executable basenames: the policy view
+  (HTTP GET/list/PUT, CLI JSON/human, OwnerBot `hostExec` view), refusal bodies
+  and approval prompts, refusal audit details, the embedded `decision` document
+  in a loosening refusal (HTTP PUT/DELETE and OwnerBot, via
+  `policyconsent.DecisionView`), 400 validation error bodies, and the audit
+  ledger read (including legacy rows an older build wrote with raw paths).
 
 ## 4. One evaluator, two consumers
 
@@ -553,6 +565,12 @@ construction path.
   `DELETE /v1/permission-policies/{id}` require `shell.exec.policy`;
   a request body includes `{subject:{kind,id}, kind:"shell.host_exec",
   default, rules[], requestId?}`; validation reuses `execpolicy.Validate`.
+  A rule `executable` accepts the absolute path or the basename/relative
+  selector the tenant-facing GET projects to, resolved uniquely inside the
+  configured host executable roots (`executable_ambiguous` /
+  `executable_no_roots` as typed 400 validation reasons), so the GET document
+  (and `keel permission policy show --json` / OwnerBot `hostExec` view) can be
+  written back unchanged.
 - Loosening baseline is precise: compare the subject's effective chain before
   vs after the write (the subject's row replaced by the candidate), over every
   executable name resolvable in the host roots; a name whose decision becomes
