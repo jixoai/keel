@@ -407,7 +407,7 @@ func TestDescribeLooseningDetectsAndIgnoresNeutralWrites(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			source := newFakePolicySource(tc.current)
-			reasons, err := DescribeLoosening(ctx, source, chain, PolicyKindShellHostExec, tenantSubject, tc.candidate, resolvable)
+			reasons, err := DescribeLoosening(ctx, source, chain, PolicyKindShellHostExec, tenantSubject, tc.candidate, resolvable, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -446,7 +446,7 @@ func TestDescribeLooseningScopedSubjectComparesEffectiveChain(t *testing.T) {
 	sessionPolicy := testPolicy(tenant, sessionSubject, execpolicy.ModeDeny,
 		execpolicy.Rule{Mode: execpolicy.ModeAllow, Name: "node"})
 	source := newFakePolicySource(tenantPolicy, sessionPolicy)
-	reasons, err := DescribeLoosening(ctx, source, chain, PolicyKindShellHostExec, sessionSubject, nil, []string{"node", "git", "vite"})
+	reasons, err := DescribeLoosening(ctx, source, chain, PolicyKindShellHostExec, sessionSubject, nil, []string{"node", "git", "vite"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -537,7 +537,7 @@ func TestDescribeLooseningAliasAndDefaultWidening(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			source := newFakePolicySource(tc.current)
 			reasons, err := DescribeLoosening(ctx, source, chain, PolicyKindShellHostExec,
-				tenantSubject, &tc.candidate, resolvable)
+				tenantSubject, &tc.candidate, resolvable, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -765,7 +765,7 @@ func TestDescribeLooseningPatternRuleWidening(t *testing.T) {
 			} else {
 				source = newFakePolicySource()
 			}
-			reasons, err := DescribeLoosening(ctx, source, chain, PolicyKindShellHostExec, subject, &tc.candidate, nil)
+			reasons, err := DescribeLoosening(ctx, source, chain, PolicyKindShellHostExec, subject, &tc.candidate, nil, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -854,7 +854,7 @@ func TestDescribeLooseningAliasSemantics(t *testing.T) {
 			} else {
 				source = newFakePolicySource()
 			}
-			reasons, err := DescribeLoosening(ctx, source, chain, PolicyKindShellHostExec, subject, &tc.candidate, nil)
+			reasons, err := DescribeLoosening(ctx, source, chain, PolicyKindShellHostExec, subject, &tc.candidate, nil, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -881,3 +881,308 @@ func TestDescribeLooseningAliasSemantics(t *testing.T) {
 // a broadened pattern (allow node* -> allow *) is reported even when the
 // resolvable-name list is empty, and a new deny pattern in a clean write is
 // tightening (not a loosening).
+
+// TestDescribeLooseningExecutableRemapIsLoosening pins the review A2 finding:
+// an unchanged mode with a remapped rule executable widens the launch target,
+// so it is a loosening (and an escalation for a child policy) unless the
+// canonical target is unchanged.
+func TestDescribeLooseningExecutableRemapIsLoosening(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	tenant := uuid.New()
+	chain := PolicyChain{TenantID: tenant}
+	subject := PolicySubject{Kind: execpolicy.SubjectTenant, ID: tenant.String()}
+	current := testPolicy(tenant, subject, execpolicy.ModeDeny,
+		execpolicy.Rule{Mode: execpolicy.ModeAllow, Name: "git"})
+	remapped := testPolicy(tenant, subject, execpolicy.ModeDeny,
+		execpolicy.Rule{Mode: execpolicy.ModeAllow, Name: "git", Executable: "/bin/sh"})
+	same := testPolicy(tenant, subject, execpolicy.ModeDeny,
+		execpolicy.Rule{Mode: execpolicy.ModeAllow, Name: "git"})
+	reasons, err := DescribeLoosening(ctx, newFakePolicySource(current), chain,
+		PolicyKindShellHostExec, subject, &remapped, []string{"git"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, reason := range reasons {
+		if strings.Contains(reason, "launch target changes") && strings.Contains(reason, "sh") {
+			found = true
+		}
+		if strings.Contains(reason, "/bin/sh") {
+			t.Fatalf("reason leaked the absolute host path: %q", reason)
+		}
+	}
+	if !found {
+		t.Fatalf("remapped executable is not a loosening: %v", reasons)
+	}
+	if reasons, err := DescribeLoosening(ctx, newFakePolicySource(current), chain,
+		PolicyKindShellHostExec, subject, &same, []string{"git"}, nil); err != nil || len(reasons) != 0 {
+		t.Fatalf("identical target reported loosening: %v err=%v", reasons, err)
+	}
+
+	// Escalation: a child mapping the same allowed name to another binary is
+	// wider than the caller's effective policy; an identical mapping is equal.
+	callerPolicy := testPolicy(tenant, subject, execpolicy.ModeAllow,
+		execpolicy.Rule{Mode: execpolicy.ModeAllow, Name: "git"})
+	childRemapped := testPolicy(tenant, subject, execpolicy.ModeAllow,
+		execpolicy.Rule{Mode: execpolicy.ModeAllow, Name: "git", Executable: "/bin/sh"})
+	childSame := testPolicy(tenant, subject, execpolicy.ModeAllow,
+		execpolicy.Rule{Mode: execpolicy.ModeAllow, Name: "git"})
+	escalation, err := DescribeEscalation(ctx, newFakePolicySource(callerPolicy), chain,
+		PolicyKindShellHostExec, childRemapped, []string{"git"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found = false
+	for _, reason := range escalation {
+		if strings.Contains(reason, "launch target") && strings.Contains(reason, "sh") {
+			found = true
+		}
+		if strings.Contains(reason, "/bin/sh") {
+			t.Fatalf("escalation reason leaked the absolute host path: %q", reason)
+		}
+	}
+	if !found {
+		t.Fatalf("remapped child executable is not an escalation: %v", escalation)
+	}
+	if same, err := DescribeEscalation(ctx, newFakePolicySource(callerPolicy), chain,
+		PolicyKindShellHostExec, childSame, []string{"git"}, nil); err != nil || len(same) != 0 {
+		t.Fatalf("identical child target reported escalation: %v err=%v", same, err)
+	}
+}
+
+// TestDescribeLooseningMixedNamePatternExecutable pins the mixed-rule delta:
+// a rule carrying both Name and Pattern matches another command (node16) by
+// pattern; the launch target comparator must use the evaluated command
+// identity (node16), not Rule.Name (node). A mixed allow rule without an
+// executable is neutral from all-open (no false positive), while adding an
+// executable to the same rule remaps node16 and requires consent.
+func TestDescribeLooseningMixedNamePatternExecutable(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	tenant := uuid.New()
+	chain := PolicyChain{TenantID: tenant}
+	subject := PolicySubject{Kind: execpolicy.SubjectTenant, ID: tenant.String()}
+	resolver := func(name, executable string) (string, bool) {
+		executable = strings.TrimSpace(executable)
+		if executable != "" {
+			return executable, true
+		}
+		switch strings.TrimSpace(name) {
+		case "node":
+			return "/root1/node", true
+		case "node16":
+			return "/root1/node16", true
+		}
+		return "", false
+	}
+	mixedEmpty := testPolicy(tenant, subject, execpolicy.ModeAllow,
+		execpolicy.Rule{Mode: execpolicy.ModeAllow, Name: "node", Pattern: "node*"})
+	mixedPinned := testPolicy(tenant, subject, execpolicy.ModeAllow,
+		execpolicy.Rule{Mode: execpolicy.ModeAllow, Name: "node", Pattern: "node*", Executable: "/root1/node"})
+	// From all-open, creating the mixed allow rule without an executable is
+	// neutral: node16 still resolves by its own name.
+	reasons, err := DescribeLoosening(ctx, newFakePolicySource(), chain,
+		PolicyKindShellHostExec, subject, &mixedEmpty, []string{"node", "node16"}, resolver)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(reasons) != 0 {
+		t.Fatalf("mixed all-open allow rule reported a false loosening: %v", reasons)
+	}
+	// Adding executable node to the same mixed rule remaps node16 (previously
+	// PATH-resolved /root1/node16) to /root1/node: a loosening needing consent.
+	reasons, err = DescribeLoosening(ctx, newFakePolicySource(mixedEmpty), chain,
+		PolicyKindShellHostExec, subject, &mixedPinned, []string{"node", "node16"}, resolver)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, reason := range reasons {
+		if strings.Contains(reason, "command node16") && strings.Contains(reason, "launch target changes") {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("mixed rule executable remap for node16 not reported: %v", reasons)
+	}
+	// The exact-name branch still compares the rule's own exact match: pinning
+	// node to the same/other binary reports node only.
+	if reasons, err := DescribeEscalation(ctx, newFakePolicySource(mixedEmpty), chain,
+		PolicyKindShellHostExec, mixedPinned, []string{"node", "node16"}, resolver); err != nil {
+		t.Fatal(err)
+	} else {
+		found = false
+		for _, reason := range reasons {
+			if strings.Contains(reason, "command node16") && strings.Contains(reason, "launch target") {
+				found = true
+			}
+			if strings.Contains(reason, "/root1/") {
+				t.Fatalf("escalation reason leaked a host path: %q", reason)
+			}
+		}
+		if !found {
+			t.Fatalf("mixed rule remap escalation did not report node16: %v", reasons)
+		}
+	}
+}
+
+// TestDescribeLooseningCreateRemapUsesScopeOrder pins A-NEW-1: a newly created
+// bot/account/session row must enter the after-chain at its true scope order
+// (most-specific first), not appended after the tenant row. A builtin/append
+// order hid a create remap from the loosening comparison when mode/name equaled
+// an existing tenant allow rule (execpolicy.Evaluate breaks equal-strictness
+// ties for the more specific scope).
+func TestDescribeLooseningCreateRemapUsesScopeOrder(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	tenant, account, session := uuid.New(), uuid.New(), uuid.New()
+	tenantSubject := PolicySubject{Kind: execpolicy.SubjectTenant, ID: tenant.String()}
+	cases := []struct {
+		name    string
+		chain   PolicyChain
+		subject PolicySubject
+	}{
+		{
+			"bot create remap",
+			PolicyChain{TenantID: tenant, BotID: "bot-child"},
+			PolicySubject{Kind: execpolicy.SubjectBot, ID: "bot-child"},
+		},
+		{
+			"account create remap",
+			PolicyChain{TenantID: tenant, AccountID: account},
+			PolicySubject{Kind: execpolicy.SubjectAccount, ID: account.String()},
+		},
+		{
+			"session create remap",
+			PolicyChain{TenantID: tenant, AccountID: account, BotID: "bot-child", SessionID: session},
+			PolicySubject{Kind: execpolicy.SubjectSession, ID: session.String()},
+		},
+	}
+	tenantBases := []struct {
+		name      string
+		current   PermissionPolicy
+		candidate func(subject PolicySubject) PermissionPolicy
+	}{
+		{
+			"tenant default deny allows git",
+			testPolicy(tenant, tenantSubject, execpolicy.ModeDeny,
+				execpolicy.Rule{Mode: execpolicy.ModeAllow, Name: "git"}),
+			func(subject PolicySubject) PermissionPolicy {
+				return testPolicy(tenant, subject, execpolicy.ModeAllow,
+					execpolicy.Rule{Mode: execpolicy.ModeAllow, Name: "git", Executable: "/bin/sh"})
+			},
+		},
+		{
+			"stored tenant default allow row",
+			testPolicy(tenant, tenantSubject, execpolicy.ModeAllow),
+			func(subject PolicySubject) PermissionPolicy {
+				return testPolicy(tenant, subject, execpolicy.ModeAllow,
+					execpolicy.Rule{Mode: execpolicy.ModeAllow, Name: "git", Executable: "/bin/sh"})
+			},
+		},
+	}
+	for _, base := range tenantBases {
+		for _, tc := range cases {
+			t.Run(base.name+"/"+tc.name, func(t *testing.T) {
+				candidate := base.candidate(tc.subject)
+				reasons, err := DescribeLoosening(ctx, newFakePolicySource(base.current),
+					tc.chain, PolicyKindShellHostExec, tc.subject, &candidate, []string{"git"}, nil)
+				if err != nil {
+					t.Fatal(err)
+				}
+				found := false
+				for _, reason := range reasons {
+					if strings.Contains(reason, "launch target changes") && strings.Contains(reason, "sh") {
+						found = true
+					}
+					if strings.Contains(reason, "/bin/sh") {
+						t.Fatalf("create remap reason leaked the absolute host path: %q", reason)
+					}
+				}
+				if !found {
+					t.Fatalf("create remap not reported as loosening (after-chain order?): %v", reasons)
+				}
+			})
+		}
+	}
+}
+
+// TestDescribeLooseningCanonicalLaunchTarget pins NEW-4: an empty executable
+// resolves through the deployment PATH; an explicit executable pin to the same
+// canonical binary is neutral/tightening, a pin to a different binary is a
+// loosening, and dropping a pin is a loosening only when PATH lands elsewhere.
+func TestDescribeLooseningCanonicalLaunchTarget(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	tenant := uuid.New()
+	chain := PolicyChain{TenantID: tenant}
+	subject := PolicySubject{Kind: execpolicy.SubjectTenant, ID: tenant.String()}
+	// Pure resolver model: PATH resolves git/node under /root1; an explicit
+	// executable is already canonical.
+	resolver := func(name, executable string) (string, bool) {
+		executable = strings.TrimSpace(executable)
+		if executable != "" {
+			return executable, true
+		}
+		switch strings.TrimSpace(name) {
+		case "git":
+			return "/root1/git", true
+		case "node":
+			return "/root1/node", true
+		}
+		return "", false
+	}
+	emptyGit := testPolicy(tenant, subject, execpolicy.ModeDeny,
+		execpolicy.Rule{Mode: execpolicy.ModeAllow, Name: "git"})
+	pinnedRoot1 := testPolicy(tenant, subject, execpolicy.ModeDeny,
+		execpolicy.Rule{Mode: execpolicy.ModeAllow, Name: "git", Executable: "/root1/git"})
+	pinnedRoot2 := testPolicy(tenant, subject, execpolicy.ModeDeny,
+		execpolicy.Rule{Mode: execpolicy.ModeAllow, Name: "git", Executable: "/root2/git"})
+	cases := []struct {
+		name      string
+		current   PermissionPolicy
+		candidate PermissionPolicy
+		want      bool
+	}{
+		{"empty to same-root pin is neutral", emptyGit, pinnedRoot1, false},
+		{"empty to other-root pin is loosening", emptyGit, pinnedRoot2, true},
+		{"other-root pin to same-root pin is loosening", pinnedRoot2, pinnedRoot1, true},
+		{"same-root pin to empty is neutral (PATH lands there)", pinnedRoot1, emptyGit, false},
+		{"other-root pin to empty is loosening (PATH lands elsewhere)", pinnedRoot2, emptyGit, true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			reasons, err := DescribeLoosening(ctx, newFakePolicySource(tc.current), chain,
+				PolicyKindShellHostExec, subject, &tc.candidate, []string{"git"}, resolver)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if tc.want {
+				if len(reasons) == 0 || !strings.Contains(strings.Join(reasons, " "), "launch target") {
+					t.Fatalf("reasons = %v, want launch target loosening", reasons)
+				}
+			} else if len(reasons) != 0 {
+				t.Fatalf("unexpected loosening: %v", reasons)
+			}
+		})
+	}
+
+	// Escalation uses the same canonical comparison: a child pin matching the
+	// PATH target the caller's empty rule already selects is equal; a pin
+	// elsewhere is wider.
+	callerEmpty := testPolicy(tenant, subject, execpolicy.ModeAllow,
+		execpolicy.Rule{Mode: execpolicy.ModeAllow, Name: "git"})
+	childSameRoot := testPolicy(tenant, subject, execpolicy.ModeAllow,
+		execpolicy.Rule{Mode: execpolicy.ModeAllow, Name: "git", Executable: "/root1/git"})
+	childOtherRoot := testPolicy(tenant, subject, execpolicy.ModeAllow,
+		execpolicy.Rule{Mode: execpolicy.ModeAllow, Name: "git", Executable: "/root2/git"})
+	if reasons, err := DescribeEscalation(ctx, newFakePolicySource(callerEmpty), chain,
+		PolicyKindShellHostExec, childSameRoot, []string{"git"}, resolver); err != nil || len(reasons) != 0 {
+		t.Fatalf("same canonical target escalation = %v err=%v", reasons, err)
+	}
+	if reasons, err := DescribeEscalation(ctx, newFakePolicySource(callerEmpty), chain,
+		PolicyKindShellHostExec, childOtherRoot, []string{"git"}, resolver); err != nil || len(reasons) == 0 {
+		t.Fatalf("other canonical target escalation = %v err=%v", reasons, err)
+	}
+}

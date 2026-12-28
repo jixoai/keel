@@ -12,6 +12,7 @@ import (
 	"github.com/jixoai/keel/internal/approval"
 	"github.com/jixoai/keel/internal/auth"
 	"github.com/jixoai/keel/internal/harnessext"
+	"github.com/jixoai/keel/internal/policyconsent"
 	"github.com/jixoai/keel/internal/sandbox"
 )
 
@@ -42,6 +43,35 @@ type GuardianAnswerGateByKind interface {
 // list, read, answer. The decision id is the idempotency key of an answer; the
 // opener's requestId is the idempotency key of the question itself.
 
+// reservedSessionID reports whether a client-supplied session id belongs to a
+// server-owned derived namespace (policy approvals or plugin approvals). Such
+// rows must never be created, claimed or addressed through client routes.
+func (s *Server) reservedSessionID(tenantID, sessionID uuid.UUID) bool {
+	if sessionID == uuid.Nil {
+		return false
+	}
+	return sessionID == policyconsent.Session(tenantID) || sessionID == pluginApprovalSession(tenantID)
+}
+
+// ReservedSessionID reports whether sessionID belongs to a server-derived
+// decision namespace for tenantID. The serve layer's POST /v1/sessions guard
+// uses the same predicate (including the policy approval session).
+func (s *Server) ReservedSessionID(tenantID, sessionID uuid.UUID) bool {
+	return s.reservedSessionID(tenantID, sessionID)
+}
+
+// refusePolicyApprovalSession guards the generic session decision routes from
+// the tenant-derived policy approval namespace: those rows are read and
+// answered only through /v1/policy-approvals/{decisionId}, gated by
+// shell.exec.policy and (for answers) the human-only rule.
+func (s *Server) refusePolicyApprovalSession(w http.ResponseWriter, tenantID, sessionID uuid.UUID, message string) bool {
+	if sessionID != policyconsent.Session(tenantID) {
+		return false
+	}
+	writeErr(w, http.StatusNotFound, errors.New(message))
+	return true
+}
+
 func (s *Server) listDecisions(w http.ResponseWriter, r *http.Request) {
 	tenantID, ok := tenantFrom(w, r)
 	if !ok {
@@ -55,12 +85,23 @@ func (s *Server) listDecisions(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusServiceUnavailable, errors.New("decisions are not wired"))
 		return
 	}
+	if s.refusePolicyApprovalSession(w, tenantID, sessionID, "policy approval decisions are managed through /v1/policy-approvals/{decisionId}") {
+		return
+	}
 	decisions, err := s.cfg.Decisions.List(r.Context(), tenantID, sessionID)
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"decisions": decisions})
+	// Never expose server-owned policy approvals on a generic session route.
+	filtered := make([]harnessext.Decision, 0, len(decisions))
+	for _, decision := range decisions {
+		if policyconsent.IsDecisionKind(decision.Kind) {
+			continue
+		}
+		filtered = append(filtered, decision)
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"decisions": filtered})
 }
 
 // Decision feature keys advertised by /v1/capabilities and enforced by the
@@ -115,6 +156,9 @@ func (s *Server) openDecision(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusServiceUnavailable, errors.New("decisions are not wired"))
 		return
 	}
+	if s.refusePolicyApprovalSession(w, tenantID, sessionID, "policy approval decisions are managed through /v1/policy-approvals/{decisionId}") {
+		return
+	}
 	if !s.requireWritableSession(w, r, tenantID, sessionID) {
 		return
 	}
@@ -136,6 +180,12 @@ func (s *Server) openDecision(w http.ResponseWriter, r *http.Request) {
 	// and would be a forged approval row in the session's audit.
 	if approval.IsGuardianKind(body.Kind) {
 		writeErr(w, http.StatusBadRequest, errors.New("guardian decision kinds are reserved for the guardian transports"))
+		return
+	}
+	// Policy loosening approvals are server-owned too: only the policy handler
+	// opens them, through the consent gate, bound to the exact change.
+	if policyconsent.IsDecisionKind(body.Kind) {
+		writeErr(w, http.StatusBadRequest, errors.New("decision kind namespace \"policy.\" is reserved for server-owned policy approvals"))
 		return
 	}
 	if len(body.Questions) > 0 && !s.decisionFeatureEnabled(FeatureDecisionBatchClarify) {
@@ -188,8 +238,11 @@ func (s *Server) getDecision(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusServiceUnavailable, errors.New("decisions are not wired"))
 		return
 	}
+	if s.refusePolicyApprovalSession(w, tenantID, sessionID, "policy approval decisions are managed through /v1/policy-approvals/{decisionId}") {
+		return
+	}
 	decision, found := s.cfg.Decisions.Get(r.Context(), tenantID, sessionID, decisionID)
-	if !found {
+	if !found || policyconsent.IsDecisionKind(decision.Kind) {
 		writeErr(w, http.StatusNotFound, errors.New("decision not found"))
 		return
 	}
@@ -277,7 +330,14 @@ func (s *Server) answerDecision(w http.ResponseWriter, r *http.Request) {
 	// linearizable.
 	actor, actorKind := "", ""
 	var guardianDeadline time.Time
+	if s.refusePolicyApprovalSession(w, tenantID, sessionID, "policy approval decisions are answered only through /v1/policy-approvals/{decisionId}") {
+		return
+	}
 	if pending, found := s.cfg.Decisions.Get(r.Context(), tenantID, sessionID, decisionID); found {
+		if policyconsent.IsDecisionKind(pending.Kind) {
+			writeErr(w, http.StatusBadRequest, errors.New("policy approval decisions are answered only through /v1/policy-approvals/{decisionId}"))
+			return
+		}
 		if approval.IsGuardianKind(pending.Kind) {
 			var allowed bool
 			actor, actorKind, guardianDeadline, allowed = s.authorizeGuardianDecisionAnswer(w, r, tenantID, sessionID, decisionID, pending.Kind)
@@ -433,7 +493,14 @@ func (s *Server) adjustDecisionDeadline(w http.ResponseWriter, r *http.Request) 
 		writeErr(w, http.StatusBadRequest, err)
 		return
 	}
+	if s.refusePolicyApprovalSession(w, tenantID, sessionID, "policy approval decisions are managed through /v1/policy-approvals/{decisionId}") {
+		return
+	}
 	pending, found := s.cfg.Decisions.Get(r.Context(), tenantID, sessionID, decisionID)
+	if found && policyconsent.IsDecisionKind(pending.Kind) {
+		writeErr(w, http.StatusBadRequest, errors.New("policy approval decisions are managed through /v1/policy-approvals/{decisionId}"))
+		return
+	}
 	// A plugin lifecycle approval lives in the tenant's derived plugin session
 	// (pluginApprovalSession): a decision namespace, not a durable session row.
 	// The session-level gates cannot apply there. session.write needs a

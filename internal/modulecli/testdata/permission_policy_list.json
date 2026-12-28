@@ -1,0 +1,45 @@
+{
+  "policies": [
+    {
+      "id": "0b6f6f3e-0b1f-4c2f-9d43-6a1b1e9a0001",
+      "kind": "shell.host_exec",
+      "subject": {
+        "kind": "tenant",
+        "id": "0b6f6f3e-0b1f-4c2f-9d43-6a1b1e9a0000"
+      },
+      "default": "allow",
+      "rules": [
+        {
+          "mode": "deny",
+          "name": "vite"
+        },
+        {
+          "mode": "deny",
+          "pattern": "vite*"
+        }
+      ],
+      "revision": 1,
+      "createdAt": "2026-12-15T09:00:00Z",
+      "updatedAt": "2026-12-15T09:00:00Z"
+    },
+    {
+      "id": "0b6f6f3e-0b1f-4c2f-9d43-6a1b1e9a0002",
+      "kind": "shell.host_exec",
+      "subject": {
+        "kind": "bot",
+        "id": "bot-1"
+      },
+      "default": "deny",
+      "rules": [
+        {
+          "mode": "allow",
+          "name": "node",
+          "alias": "n"
+        }
+      ],
+      "revision": 3,
+      "createdAt": "2026-12-15T09:01:00Z",
+      "updatedAt": "2026-12-15T09:02:00Z"
+    }
+  ]
+}

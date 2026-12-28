@@ -160,6 +160,7 @@ func decisionKindAllowsSkip(kind string) bool {
 	}
 	switch {
 	case strings.HasPrefix(kind, "plugin."),
+		strings.HasPrefix(kind, "policy."),
 		strings.HasPrefix(kind, "command."),
 		strings.HasPrefix(kind, "mcp-app."):
 		return false

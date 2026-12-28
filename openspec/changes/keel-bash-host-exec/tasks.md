@@ -19,14 +19,13 @@
       Evidence: `proposal.md` header, `design.md` §1–§2.
 - [x] 0.2 Verified code facts: `internal/bashbridge/{bridge.go,sandbox.go,commands.go}`
       (`bridge.go:145`, `sandbox.go:127-170,296,388`), `internal/jobqueue/manager.go:425-464,507-645`,
-      `cmd/keel/serve.go:864-900,1288-1323`; `internal/store/rls.go:66-125` (`rlsTenantTables`, permission tables at `:121-124`), `internal/sandbox/{definition.go,rules.go,guardian.go,hostexec.go}` (guardian `Approver` at `guardian.go:76-81`)
+      `cmd/keel/serve.go:865-901,1288-1323`; `internal/store/rls.go:66-125` (`rlsTenantTables`, permission tables at `:121-124`), `internal/sandbox/{definition.go,rules.go,guardian.go,hostexec.go}` (guardian `Approver` at `guardian.go:76-81`)
       (`CommandPolicy` `definition.go:93-99`, `ResolveExecutable` `:709-721`,
       `runHostProcess` `hostexec.go:557`), `cmd/keel/sandbox_tool.go:267-330`,
       `internal/access/{keys.go:130,408,grants.go:13-15,authorize.go:80-148,builtin.go:67-73}`,
       `internal/toolsurface/{permissions.go:86-87,bash.go:33}`,
       `internal/botteam/coherence.go:45-46`, `internal/harnessext/shell.go:163-235`,
-      `internal/approval/approval.go:65-71`; `internal/harnessapi/decisions.go:263-355` (guardian answer gate at `:267`); `internal/architecture/bashbridge_boundary_test.go:17-30`, `internal/harnessapi/decisions.go:263-355`,
-      `internal/store/schema.sql:1717-1793`, `internal/store/sqliteadapter/schema.go:89-110`,
+      `internal/approval/approval.go:65-71`; `internal/harnessapi/decisions.go:403-448` (guardian answer gate at `:411` / `:433-436`); `internal/architecture/bashbridge_boundary_test.go:17-30`, `internal/store/schema.sql:1717-1793`, `internal/store/sqliteadapter/schema.go:89-110`,
       `openspec/changes/keel-sandbox/{proposal,design}.md` and
       `specs/sandbox/spec.md:197`, `openspec/changes/keel-bash-modules/tasks.md:243`,
       `openspec/changes/keel-task-workspace-link/design.md:397-416`,
@@ -234,7 +233,7 @@
       `internal/bashbridge` never imports `internal/hostcmd`.
 - [x] 2.5 Default-open wiring in `cmd/keel/serve.go`: build the session
       builder from the existing sandbox catalog (`HostExecutableRoots`,
-      `ForbiddenRoots`; `serve.go:1294-1300`) and the policy source, and
+      `ForbiddenRoots`; `serve.go:1306-1312`) and the policy source, and
       construct the host-exec runner in the assembly layer (injected as
       `SessionOptions.Commands` wrappers; `bashbridge` never imports the
       runner); **no new `KEEL_BASH_HOST_*` env var**; the session principal's
@@ -284,8 +283,8 @@
       session; `account`: that account's principal; `session`: that session's
       principal in the exact bound parent session; tenant guardian refused at
       write) through a shared pending/answer authorizer that extends the
-      `GuardianAnswers` hook (`internal/harnessapi/decisions.go:263-355`; note
-      `:267` currently routes every `approval.KindGuardian` to `sandboxService`)
+      `GuardianAnswers` hook (`internal/harnessapi/decisions.go:403-448`; note
+      `:411` / `:433-436` currently route every `approval.KindGuardian` to `sandboxService`)
       by kind+scope; add a dedicated `bash.host_exec.guardian` kind to
       `approval.IsApprovalKind` (`internal/approval/approval.go:67-71`) and map
       it to `approval.ModeConfirm` in `approval.Mode`
@@ -396,24 +395,35 @@
 
 ## 3. Slice S3 — policy configuration surface (HTTP/CLI/OwnerBot)
 
-- [ ] 3.1 HTTP handlers for `GET/PUT/DELETE /v1/permission-policies` over the
+- [x] 3.1 HTTP handlers for `GET/PUT/DELETE /v1/permission-policies` over the
       store/service: validation, subject scoping, revision increment, audit,
       consent handle on loosening (reuse the `sandbox.Approver`/consent
       pattern; self-minted token refused; refusal audited). Tests: CRUD,
       loosening refusal/approval, unknown key, invalid document, tenant
       isolation.
-      Evidence: `internal/harnessapi/*_test.go`.
-- [ ] 3.2 CLI: `keel permission policy list|show|set|delete` (operator host,
+      Evidence: `internal/harnessapi/permission_policies_test.go`,
+      `internal/harnessapi/permission_policy_consent_test.go`
+      (`TestPermissionPolicyLooseningConsentApprovalFlow`,
+      `TestPermissionPolicyLooseningDenialAndMachineAnswer`,
+      `TestPolicyDecisionNamespaceIsReservedOnGenericRoutes`).
+- [x] 3.2 CLI: `keel permission policy list|show|set|delete` (operator host,
       HTTP client, `--json`/human tables, exit contract) and the
       `internal/modulecli` table row(s) for the agent-side `keel` command when
       the dispatcher serves it; per-subcommand `shell.exec.policy` check.
       Tests: CLI golden output, forbidden without key, loosening exit 3 with
       consent required.
-      Evidence: `cmd/keel/*_test.go`, `internal/modulecli/*_test.go`.
-- [ ] 3.3 OwnerBot tool: `create_bot`/`update_bot` accept an optional
+      Evidence: `cmd/keel/permission_cli_test.go`
+      (`TestPermissionPolicyCLICRUDAndLooseningConsent`,
+      `TestPermissionPolicyCLIForbiddenWithoutKey`), `internal/modulecli/permission_policy_test.go`
+      (`TestPermissionPolicyListFlagsAndGolden`,
+      `TestPermissionPolicyShowAndDelete`,
+      `TestPermissionPolicySetLooseningExit3AndConsentReplay`,
+      `TestPermissionPolicyForbiddenAndUsage`,
+      `TestPermissionPolicyAuthorizeHookPerSubcommand`) + `testdata/permission_policy_list.{json,txt}`.
+- [x] 3.3 OwnerBot tool: `create_bot`/`update_bot` accept an optional
       `hostExec` policy object (`internal/toolsurface/owner.go` schema/description,
       `cmd/keel/owner_tool.go`). Real semantics: `create_bot` creates an
-      independent Bot account (`owner_tool.go:342-375`), so an omitted policy
+      independent Bot account (`owner_tool.go:895-928`), so an omitted policy
       writes no bot-scope row and the new Bot/account inherits the tenant
       default (all-open) — not the creator's policy; a requested policy is a
       bot-scope row and MUST be narrower-or-equal per executable name than the
@@ -423,67 +433,99 @@
       returned. Tests: create omitted -> tenant default; create with
       blacklist/whitelist; escalation refused; update tightens directly /
       loosens only with consent.
-      Evidence: `cmd/keel/owner_tool_test.go`.
-- [ ] 3.4 Session-owned policy action/route: manual set of session scope
+      Evidence: `cmd/keel/owner_tool_test.go`
+      (`TestOwnerToolHostExecPolicyCreateAndUpdate`).
+- [x] 3.4 Session-owned policy action/route: manual set of session scope
       through the HTTP/CLI policy surface (subject `session`), inheritance live
       re-evaluation, and the parent-session guardian answer route binding for
       session-scope policies through the shared authorizer (§2.7). Tests:
       session override narrows; removing it re-inherits; child cannot loosen
       itself; a non-owner with `session.write` cannot answer.
-      Evidence: handler/tool tests.
-- [ ] 3.5 Web display catalog: `shell.exec.policy` entry in
+      Evidence: `internal/harnessapi/permission_policy_session_test.go`
+      (`TestPermissionPolicySessionSubjectNarrowsAndLooseningConsent`,
+      `TestPermissionPolicySessionSubjectChainResolvesAncestors`,
+      `TestPermissionPolicySessionChildCannotLoosenItself`,
+      `TestPermissionPolicySessionTenantIsolation`,
+      `TestPermissionPolicySessionSurfaceValidationAndForbiddenKey`),
+      `cmd/keel/hostexec_session_test.go`
+      (`TestHostExecSessionScopeGuardianAnswerRouteAuthority`,
+      `TestHostExecSessionOverrideViaHTTPPolicySurfaceLiveReinherit`),
+      `cmd/keel/permission_cli_test.go`
+      (`TestPermissionPolicyCLISessionSubjectSetDeleteAndReinherit`).
+- [x] 3.5 Web display catalog: `shell.exec.policy` entry in
       `web/src/data/permission-catalog.ts` (zh-CN label + risk + `TENANT_SCOPES`),
       parity test.
-      Evidence: catalog parity test.
-- [ ] 3.6 Gates: `gofmt -l .`, `go vet ./...`, `go test -race -p 1` touched
+      Evidence: catalog parity test `internal/access/permission_catalog_parity_test.go`
+      (`TestPermissionCatalogWebParity`).
+- [x] 3.6 Gates: `gofmt -l .`, `go vet ./...`, `go test -race -p 1` touched
       packages, `internal/architecture/...`, `openspec validate
       keel-bash-host-exec --strict`, `git diff --check`, `check-citations`.
-      Evidence: gate transcript in the S2 PR body (`## S2 evidence`): gofmt empty,
-      `go vet ./...` clean, `go test -race -p 1` touched packages all `ok`,
-      `go test ./internal/architecture/...` ok, `bunx @fission-ai/openspec@2.4.2 validate --strict keel-bash-host-exec` ->
-      `Change 'keel-bash-host-exec' is valid`, exit 0 (only INFO: sandbox archive
-      prerequisite; no warnings; not a `--changes --strict` claim), `git diff --check` clean,
-      `node site/scripts/check-citations.mjs` `CITATIONS OK (1508)` after
-      repointing the docs files shifted by `cmd/keel/serve.go`, `GOOS=windows go
-      vet` touched packages exit 0; release-note draft in the PR body (no
-      `docs/releases/v*.md` written in S2).
-      Review-fix evidence (A/B/C round): `TestRunnerWaitDelayIsCompletedNotLaunchFailure`,
-      `TestRunnerCleanupErrorIsTyped`, `TestRunnerRejectsWorkspaceArgEscapeBeforeStart`,
-      `TestMaterializeReconcileCreatesNestedParentsBeforeFiles`,
-      `TestMaterializeReconcileDirFileSwap`, `TestCommandVIsTruthfulForDeniedNames`,
-      `TestMatchedRuleExecutableIsLaunched`, `TestAllowToGuardianRaceFailsClosed`,
-      `TestDeniedDefaultIsAttributedToItsScope`, `TestCrossScopeAliasWorksUnderTenantWhitelist`,
-      `TestPolicyWideningTakesEffectAtNextSessionBuild`,
-      `TestHostExecWriteIsVisibleAndCapturedOverLayerfs`,
-      `TestRealNodeAndGitAcceptance`, `TestGuardianDeadlineControlRequiresGuardianAuthority`,
-      `TestCancelSessionHostJobsCallsManagerAndFailsClosed`,
-      `TestCancelSessionKillsBackgroundHostJobPromptly`,
-      `TestProductArchiveSessionCancelsBeforeArchive`,
-      `TestGuardianPermitCannotReplayAfterWrapperAllow`,
-      `TestResolutionCoversWhichSlashAndDeniedVirtual`,
-      `TestWindowsExtensionlessNameAnswersTypedUnsupported`,
-      `TestRecordTraceAuditsEachStructuralDenial`,
-      `TestCommandNonResolutionArgumentsAreNotTargets`,
-      `TestCommandNonResolutionArgsUnderWhitelistAndDenyAll`,
-      `TestResolutionRefusalIsScriptStatusAndAudited`,
-      `TestResolutionRefusalDoesNotBreakListing`,
-      `TestResolutionTruthIsFixedAtSessionBuild`,
-      `TestSequentialResolutionDoesNotLeakIntoTestBuiltin`,
-      `TestConcurrentResolutionDoesNotCrossTalk`,
-      `TestPlainCommandWrapperIsNotResolution`,
-      `TestResolutionAuditOnlyOnRefusal`,
-      `TestMultiTargetResolutionAuditsPerDeniedTarget`,
-      `TestHashAcceptedLimitation`,
-      `TestResolutionCustomEnvPATH`,
-      `TestResolutionAuditPerTargetToken`,
-      `TestHostExecResolutionRootAndNestedPATH`,
-      `TestResolutionStubSignatureIsAuthoritative`,
-      `TestResolutionRelativeSlashAuditTokens`,
-      `TestResolutionProbeSkipsNonRegularFiles`,
-      `TestVirtualCommandStubProbeSwapIsBounded`,
-      `TestValidateRefusals/executable-only_allow_rule_is_refused`,
-      `TestValidateRefusals/executable-only_guardian_rule_is_refused`,
-      `TestValidatePermissionPolicyRefusesExecutableOnly`.
+      Evidence: S3 gate transcript (fix round included): `gofmt -l .` empty;
+      `git diff --check` clean; `go vet ./...` clean; `go test -race -p 1`
+      touched packages (`internal/harnessapi`, `internal/access`,
+      `internal/accessgate`, `internal/modulecli`, `internal/store`,
+      `internal/toolsurface`, `internal/harnessext`, `internal/policyconsent`,
+      `cmd/keel`) all `ok`; `go test ./internal/architecture/...` `ok`;
+      `TMPDIR=/private/tmp go test ./cmd/keel` `ok`; `bunx
+      @fission-ai/openspec@2.4.2 validate --strict keel-bash-host-exec` ->
+      `Change 'keel-bash-host-exec' is valid`, exit 0 (only INFO: sandbox
+      archive prerequisite; no warnings); `node
+      site/scripts/check-citations.mjs` -> `CITATIONS OK (1508)` after
+      repointing shifted docs in `site/docs/**` and updating
+      `site/citations.lock.json`; `GOOS=windows go vet` + `go test -c` touched
+      packages exit 0. Review-fix evidence (Axis A/B/C round): A1/B-P1-4
+      (`TestOwnerToolHostExecPolicyCreateAndUpdate` key-removed create/update
+      refusal + no residue + refused update leaves name unchanged), A2
+      (`TestDescribeLooseningExecutableRemapIsLoosening`,
+      `TestPermissionPolicyExecutableRemapRequiresConsent`), A3/B-P1-2
+      (`TestOwnerToolHostExecPolicyCreateAndUpdate` production open + HTTP
+      answer), A4/B-P1-1
+      (`TestPermissionPolicyCreateLooseningConsentRetryAndReplay`),
+      A5 (OwnerBot refusal audit in the same test), A6
+      (`TestPolicyApprovalIgnoresActorHeader`), A7/B-P2-3/B-P2-4
+      (`TestHostExecPolicyApprovalSessionReservedAndFiltered`,
+      `TestServeReservedSessionIDIncludesPolicyApprovals`,
+      `TestPolicyDecisionNamespaceIsReservedOnGenericRoutes`), B-P1-3
+      (`TestOwnerToolHostExecAncestorAndEscalation`), B-P1-5
+      (`TestPermissionPolicyReplayIsIdempotent`,
+      `TestSQLitePermissionPoliciesCAS`), B-P1-6
+      (`TestPolicyApprovalTerminalRefusalsAndUnwired`,
+      `TestPermissionPolicyCLIDeniedAndHelp`), B-P2-1/B-P2-2
+      (`TestPermissionPolicyNoWaitAndHelp`,
+      `TestPermissionPolicyCLIDeniedAndHelp`), B-P2-5
+      (`TestPermissionPolicySubjectValidation`), B-P2-6
+      (`internal/policyconsent/policyconsent_test.go`,
+      `TestDescribeLooseningExecutableRemapIsLoosening`).
+      Delta review round (A/B/C): A-NEW-1
+      (`TestDescribeLooseningCreateRemapUsesScopeOrder`,
+      `TestPermissionPolicyCreateRemapRequiresConsent`,
+      `TestOwnerToolHostExecCreateRemapRequiresConsent`), A-NEW-2
+      (`TestTriggerReservedApprovalSessionsRefused`,
+      `TestTriggerEngineReservedSessionGuard`), A-NEW-3
+      (`TestApprovalRoutesRefuseDerivedPolicySession`), A-P3
+      (`TestPolicyApprovalMachineKeyCannotProbeDecisionExistence`), NEW-2
+      (`TestDeriveRequestIDIgnoresMutableReasons`,
+      `TestOpenReaddressesPendingDecisionWhenReasonsChange`,
+      `TestOpenConflictWhenDerivedIDOccupiedByAnotherKind`,
+      `TestPermissionPolicyAncestorChangedPendingRetry`,
+      `TestOwnerToolHostExecAncestorChangedPendingRetry`,
+      `TestPermissionPolicyConsentOpenConflictIsTyped`), NEW-3
+      (`TestOwnerToolHostExecConcurrentApprovedReplayOnce`), NEW-4
+      (`TestDescribeLooseningCanonicalLaunchTarget`,
+      `TestPermissionPolicyCanonicalTargetComparison`,
+      `TestOwnerToolHostExecCanonicalPinComparison`), NEW-5
+      (`TestPermissionPolicyHelpFlagValuesPerformWrite`), NEW-6
+      (`TestOwnerToolHostExecIdenticalUpdateVerifiesConsent`), NEW-1
+      (`TestPermissionPolicyExecutableRemapRequiresConsent` under default
+      `TMPDIR` and `TMPDIR=/private/tmp`). Delta review round 2 (c7):
+      P1 mixed `name+pattern+executable` launch-target identity
+      (`TestDescribeLooseningMixedNamePatternExecutable`,
+      `TestPermissionPolicyMixedNamePatternExecutable`,
+      `TestOwnerToolHostExecMixedNamePatternExecutable`), P2 tenant path
+      redaction across refusal/prompt/audit/OwnerBot/CLI/policy view
+      (negative assertions in the mixed tests and
+      `TestPromptRendersNormalizedRulesAndReasons`), P3 identical-document
+      self-minted handle HTTP ( `TestPermissionPolicyIdenticalDocumentSelfMintedHandle`).
 
 ## 4. Slice S4 — settings UI, docs, evidence and review
 

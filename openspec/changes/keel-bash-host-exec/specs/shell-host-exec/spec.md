@@ -218,17 +218,29 @@ isolation is claimed.
 
 ### Requirement: Policy writes need consent for loosening and are audited
 
-A policy write MUST be compared over the subject's effective chain before vs
-after the write (the chain with the subject's row replaced by the candidate);
-any command name whose before decision is stricter than after (deny > guardian
-> allow) MUST make the write a loosening and require an operator-bound consent
-handle; a self-minted token MUST NOT count; the refusal or approved loosening
-MUST be audited. A tightening write MUST be accepted under `shell.exec.policy`.
+A policy write MUST compare the subject's effective chain before vs after
+(candidate replacing its row at its scope position, including a created row)
+over resolvable executable names. A name whose decision becomes less
+restrictive (deny > guardian > allow) or whose canonical launch target changes
+is a loosening needing an operator-bound consent handle. A self-minted token
+MUST NOT count; refusals and approved loosenings are audited; tightening is
+accepted under `shell.exec.policy`.
 
 #### Scenario: loosening without consent is refused
 - **GIVEN** a tenant policy `default:"deny"` and a caller with `shell.exec.policy`
 - **WHEN** the caller updates it to `default:"allow"` without a consent handle
 - **THEN** the write is refused as `policy_not_approved` and audited, and the stored policy is unchanged
+
+#### Scenario: canonical launch target pin is neutral or widening
+- **GIVEN** a deployment executable root whose `git` resolves through PATH
+- **WHEN** a policy writes an explicit `executable` pin to that same canonical binary
+- **THEN** the write is neutral; a pin to another binary or an unresolvable target is a loosening
+
+#### Scenario: mixed name and pattern rule uses the matched command identity
+- **GIVEN** a deployment root containing `node` and `node16` and a whitelist `default:"deny"` with `{mode:"allow", name:"node", pattern:"node*"}`
+- **WHEN** the caller adds `executable` for `node` to that mixed rule
+- **THEN** the write is a loosening because pattern-matched `node16` would move from PATH-resolved `node16` to `node`; it is refused pending consent, while creating the same mixed rule without `executable` from all-open is neutral
+- **AND** tenant-facing refusal bodies, approval prompts, refusal audit details and operator-facing output name only executable basenames (never absolute host paths)
 
 #### Scenario: tightening is accepted and audited
 - **GIVEN** an all-open policy and a caller with `shell.exec.policy`

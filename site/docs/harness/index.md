@@ -63,7 +63,7 @@ handle to the events table (`docs/LOADOUT.md` §7).
 
 `keel serve` is the single process that hosts the Harness. It boots the store,
 the contract kernel, the service graph (default loadout) and the product layer
-in that order, and it owns every shutdown order (`cmd/keel/serve.go:82`,
+in that order, and it owns every shutdown order (`cmd/keel/serve.go:83`,
 `:214`, `:436`).
 
 ```
@@ -71,7 +71,7 @@ keel serve (one process)
 ├─ HTTP edge            /v1/tenants, /v1/sessions/{id}/input, /v1/sessions/{id}/events[/stream],
 │                       /v1/files, /v1/runtime/{drain,status}      internal/httpapi/server.go:274
 ├─ Product API (Harness API)
-│   ├─ discovery        GET /v1/capabilities                        internal/harnessapi/api.go:898
+│   ├─ discovery        GET /v1/capabilities                        internal/harnessapi/api.go:901
 │   ├─ sessions         GET /v1/sessions, POST …/{id}/stop         internal/harnessapi/stops.go
 │   ├─ decisions        GET/POST /v1/sessions/{id}/decisions[/…]    internal/harnessapi/api.go:660
 │   ├─ tasks            POST/PATCH /v1/sessions/{id}/tasks[/…]      internal/harnessapi/task_write.go:100
@@ -80,13 +80,13 @@ keel serve (one process)
 │   ├─ plugin UI        GET /plugins/{id}/*, /v1/plugins/{id}/bridge/* cmd/keel/plugins_ui.go:17
 │   ├─ triggers         GET/POST/PATCH/DELETE /v1/triggers[/{id}],
 │   │                   POST …/{id}/fire                            internal/harnessapi/ext.go:63
-│   └─ sub-agents       GET /v1/subagents, POST …/{id}/subagents    internal/harnessapi/ext.go:488
+│   └─ sub-agents       GET /v1/subagents, POST …/{id}/subagents    internal/harnessapi/ext.go:500
 ├─ Extension surface (harnessext)
 │   ├─ plugin runtime   declarative plugins, generation, reverse unload   internal/harnessext/plugin.go:216
 │   ├─ plugin manager   manifest packages, lifecycle, permissions, audit  internal/harnessext/plugin_manager_ops.go:504
 │   ├─ hook bus         closed event set, async, bounded queue            internal/harnessext/hooks.go:318
-│   ├─ decisions        approval/clarify primitive with durable rows      internal/harnessext/decisions.go:692
-│   ├─ triggers         interval/cron/webhook + idempotency + audit       internal/harnessext/triggers.go:364
+│   ├─ decisions        approval/clarify primitive with durable rows      internal/harnessext/decisions.go:693
+│   ├─ triggers         interval/cron/webhook + idempotency + audit       internal/harnessext/triggers.go:368
 │   ├─ sub-agents       child sessions with budgets and structured result internal/harnessext/subagent.go:205
 │   ├─ run control      cancel registration for the executing attempt     internal/harnessext/turns.go:339
 │   └─ partials         process-local token deltas (never in the log)     internal/harnessext/turns.go:469

@@ -95,6 +95,13 @@ func (s *Server) fireTrigger(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusServiceUnavailable, errors.New("triggers are not wired"))
 		return
 	}
+	if status, found := s.cfg.Triggers.GetForTenant(triggerID, tenantID); found {
+		if sessionID, err := uuid.Parse(strings.TrimSpace(status.SessionID)); err == nil &&
+			s.reservedSessionID(tenantID, sessionID) {
+			writeErr(w, http.StatusBadRequest, errors.New("sessionId belongs to a server-owned decision namespace and cannot be fired by a trigger"))
+			return
+		}
+	}
 	// Read the raw body once: the HMAC signature covers the exact bytes, so
 	// decoding them and re-marshalling would break every valid signature.
 	raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, s.cfg.MaxBody))
@@ -289,6 +296,11 @@ func (s *Server) createTrigger(w http.ResponseWriter, r *http.Request) {
 	spec.TenantID = tenantID.String()
 	spec.Owner = TriggerCRUDOwner
 	spec.WebhookSecret = ""
+	if sessionID, err := uuid.Parse(strings.TrimSpace(spec.SessionID)); err == nil &&
+		s.reservedSessionID(tenantID, sessionID) {
+		writeErr(w, http.StatusBadRequest, errors.New("sessionId belongs to a server-owned decision namespace and cannot be pinned by a trigger"))
+		return
+	}
 	if _, err := s.cfg.Triggers.RegisterContext(r.Context(), spec); err != nil {
 		writeTriggerWriteError(w, err)
 		return

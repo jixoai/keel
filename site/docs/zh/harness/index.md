@@ -50,14 +50,14 @@ Harness 通过窄接缝消费 Core——`kernel.Committer`、`kernel.Reader`、`
 ## 3. 进程视图
 
 `keel serve` 是承载 Harness 的单一进程。它按固定顺序启动 store、契约内核、服务图（默认
-loadout）与产品层，并拥有全部关闭顺序（`cmd/keel/serve.go:82`、`:214`、`:436`）。
+loadout）与产品层，并拥有全部关闭顺序（`cmd/keel/serve.go:83`、`:215`、`:437`）。
 
 ```
 keel serve（单进程）
 ├─ HTTP 边缘            /v1/tenants, /v1/sessions/{id}/input, /v1/sessions/{id}/events[/stream],
 │                       /v1/files, /v1/runtime/{drain,status}      internal/httpapi/server.go:274
 ├─ 产品 API（Harness API）
-│   ├─ 能力发现         GET /v1/capabilities                        internal/harnessapi/api.go:898
+│   ├─ 能力发现         GET /v1/capabilities                        internal/harnessapi/api.go:901
 │   ├─ 会话             GET /v1/sessions, POST …/{id}/stop         internal/harnessapi/stops.go
 │   ├─ 审批             GET/POST /v1/sessions/{id}/decisions[/…]    internal/harnessapi/api.go:660
 │   ├─ 任务             POST/PATCH /v1/sessions/{id}/tasks[/…]      internal/harnessapi/task_write.go:100
@@ -66,13 +66,13 @@ keel serve（单进程）
 │   ├─ 插件 UI          GET /plugins/{id}/*, /v1/plugins/{id}/bridge/* cmd/keel/plugins_ui.go:17
 │   ├─ 触发器           GET/POST/PATCH/DELETE /v1/triggers[/{id}]、
 │   │                   POST …/{id}/fire                            internal/harnessapi/ext.go:63
-│   └─ 子代理           GET /v1/subagents, POST …/{id}/subagents    internal/harnessapi/ext.go:488
+│   └─ 子代理           GET /v1/subagents, POST …/{id}/subagents    internal/harnessapi/ext.go:500
 ├─ 扩展面（harnessext）
 │   ├─ 插件运行时       声明式插件、generation、反序卸载            internal/harnessext/plugin.go:216
 │   ├─ 插件管理器       清单包、生命周期、权限、审计                internal/harnessext/plugin_manager_ops.go:504
 │   ├─ hook 总线        闭集事件、异步、有界队列                    internal/harnessext/hooks.go:318
-│   ├─ 审批             开/答/等/超时/取消 + durable 行             internal/harnessext/decisions.go:692
-│   ├─ 触发器           interval/cron/webhook + 幂等 + 审计         internal/harnessext/triggers.go:364
+│   ├─ 审批             开/答/等/超时/取消 + durable 行             internal/harnessext/decisions.go:693
+│   ├─ 触发器           interval/cron/webhook + 幂等 + 审计         internal/harnessext/triggers.go:368
 │   ├─ 子代理           带预算与结构化结果的子会话                  internal/harnessext/subagent.go:205
 │   ├─ run 控制         为正在执行的 attempt 注册取消               internal/harnessext/turns.go:339
 │   └─ partials         进程本地 token 增量（永不进日志）           internal/harnessext/turns.go:469

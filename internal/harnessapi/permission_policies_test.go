@@ -21,6 +21,7 @@ import (
 	"github.com/jixoai/keel/internal/accessgate"
 	"github.com/jixoai/keel/internal/accesswire"
 	"github.com/jixoai/keel/internal/auth"
+	"github.com/jixoai/keel/internal/harnessext"
 	"github.com/jixoai/keel/internal/store"
 )
 
@@ -69,6 +70,7 @@ type policyEnv struct {
 	st     *store.Store
 	tenant uuid.UUID
 	server *httptest.Server
+	broker *harnessext.DecisionBroker
 }
 
 func newPolicyEnv(t *testing.T, roots []string) *policyEnv {
@@ -100,22 +102,25 @@ func newPolicyEnv(t *testing.T, roots []string) *policyEnv {
 	if err != nil {
 		t.Fatal(err)
 	}
+	broker := harnessext.NewDecisionBroker(harnessext.DecisionBrokerOptions{Logger: testLogger()})
+	t.Cleanup(broker.Close)
 	api := New(Config{
 		Identity:              st,
 		Access:                bridge,
+		Decisions:             broker,
 		PermissionPolicies:    st,
 		PolicyExecutableRoots: roots,
 		Logger:                testLogger(),
 	})
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := auth.WithPrincipal(r.Context(), auth.Principal{
-			TenantID: tenant, AccountID: account.ID, IsSuperAdmin: true,
+			Kind: auth.PrincipalHuman, TenantID: tenant, AccountID: account.ID, IsSuperAdmin: true,
 		})
 		api.ServeHTTP(w, r.WithContext(ctx))
 	})
 	server := httptest.NewServer(handler)
 	t.Cleanup(server.Close)
-	return &policyEnv{t: t, st: st, tenant: tenant, server: server}
+	return &policyEnv{t: t, st: st, tenant: tenant, server: server, broker: broker}
 }
 
 func (e *policyEnv) do(method, path string, body any) (int, map[string]any) {
@@ -209,10 +214,27 @@ func TestPermissionPolicyCRUDValidationAndAudit(t *testing.T) {
 		t.Fatalf("loosening delete = %d %v, want 403 policy_not_approved", status, body)
 	}
 
-	// Audit rows exist for the two accepted writes (create + update).
+	// Audit rows: the two accepted writes (create + update) plus the two
+	// refused loosening attempts (PUT + DELETE), each carrying result refused
+	// and the reasons that made the change widening.
 	events, err := env.st.ListAuthEvents(context.Background(), env.tenant, store.AuthEventFilter{Kind: store.AuthEventPermissionPolicyWrite}, 0)
-	if err != nil || len(events) != 2 {
-		t.Fatalf("audit events = %d err=%v, want 2", len(events), err)
+	if err != nil || len(events) != 4 {
+		t.Fatalf("audit events = %d err=%v, want 4", len(events), err)
+	}
+	okAudits, refusedAudits := 0, 0
+	for _, event := range events {
+		switch event.Result {
+		case store.AuthResultOK:
+			okAudits++
+		case store.AuthResultRefused:
+			refusedAudits++
+			if len(event.Detail["reasons"].([]any)) == 0 || event.Detail["decision_id"] == "" {
+				t.Fatalf("refusal audit missing reasons/decision: %+v", event.Detail)
+			}
+		}
+	}
+	if okAudits != 2 || refusedAudits != 2 {
+		t.Fatalf("audit results ok=%d refused=%d, want 2/2", okAudits, refusedAudits)
 	}
 }
 
@@ -592,4 +614,45 @@ func TestPermissionPolicyPatternWideningRefusedHTTP(t *testing.T) {
 			t.Fatalf("neutral allow pattern = %d %v, want 201", status, body)
 		}
 	})
+}
+
+// TestPermissionPolicySubjectValidation pins review B-P2-5: a tenant-scope
+// policy must name the request tenant (not a foreign UUID), and malformed
+// non-tenant subjects are refused; valid bot/session/account subjects work.
+func TestPermissionPolicySubjectValidation(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "node"), []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	env := newPolicyEnv(t, []string{root})
+	foreignTenant := uuid.NewString()
+	status, body := env.do(http.MethodPut, "/v1/permission-policies", map[string]any{
+		"subject": map[string]any{"kind": "tenant", "id": foreignTenant},
+		"kind":    "shell.host_exec", "default": "allow",
+		"rules": []map[string]any{{"mode": "deny", "name": "node"}},
+	})
+	if status != http.StatusBadRequest || body["code"] != "invalid_policy" {
+		t.Fatalf("foreign tenant subject = %d %v, want 400 invalid_policy", status, body)
+	}
+	// No orphan row was written.
+	policies, err := env.st.ListPermissionPolicies(context.Background(), env.tenant, store.PermissionPolicyFilter{}, 0)
+	if err != nil || len(policies) != 0 {
+		t.Fatalf("foreign tenant subject wrote rows: %+v err=%v", policies, err)
+	}
+	// An account subject that is not a UUID is refused.
+	status, body = env.do(http.MethodPut, "/v1/permission-policies", map[string]any{
+		"subject": map[string]any{"kind": "account", "id": "not-a-uuid"},
+		"kind":    "shell.host_exec", "default": "allow",
+	})
+	if status != http.StatusBadRequest || body["code"] != "invalid_policy" {
+		t.Fatalf("non-uuid account subject = %d %v, want 400", status, body)
+	}
+	// A bot subject is a handle and must be non-empty; an empty id is refused.
+	status, body = env.do(http.MethodPut, "/v1/permission-policies", map[string]any{
+		"subject": map[string]any{"kind": "bot", "id": ""},
+		"kind":    "shell.host_exec", "default": "allow",
+	})
+	if status != http.StatusBadRequest {
+		t.Fatalf("empty bot subject = %d %v, want 400", status, body)
+	}
 }

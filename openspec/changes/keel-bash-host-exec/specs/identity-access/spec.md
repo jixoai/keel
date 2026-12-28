@@ -62,11 +62,11 @@
 
 创建、更新或删除 `shell.host_exec` 策略 MUST 校验单策略语法（default、规则模式、
 name/pattern/alias/executable、根目录 containment）；写入 MUST 按该 subject 的有效链
-写入前 vs 写入后（候选替换该行）逐可解析可执行名比较，任一名称的决定变宽（deny >
-guardian > allow）即构成 loosening，MUST 需要与变更绑定的 operator 审批句柄；删除策略
-仅在至少一个名称变宽时才构成 loosening（否则中性）；自签句柄 MUST 被拒绝。每次拒绝或
-获批的放松 MUST 写入审计（actor、subject、before/after revision、reason）；收紧写入
-在持 `shell.exec.policy` 时直接生效并审计。
+写入前 vs 写入后（候选替换该行，新行按其 scope 位置进入链）逐可解析可执行名比较，
+任一名称的决定变宽（deny > guardian > allow）或有效规范启动目标改变即构成 loosening，
+MUST 需要与变更绑定的 operator 审批句柄。自签句柄 MUST 被拒绝；删除仅在至少一个名称
+变宽或启动目标改变时才构成 loosening；每次拒绝或获批的放松 MUST 写入审计（actor、
+subject、before/after revision、reason）；收紧写入直接生效并审计。
 
 #### Scenario: 无句柄放松被拒
 - **GIVEN** 租户策略 `default:"deny"`，调用者持有 `shell.exec.policy`
@@ -76,6 +76,11 @@ guardian > allow）即构成 loosening，MUST 需要与变更绑定的 operator 
 #### Scenario: 自签句柄不算同意
 - **WHEN** 调用者在请求体中提供自己生成的 consent 标识
 - **THEN** 写入仍被拒为 `policy_not_approved`
+
+#### Scenario: 规范启动目标比较
+- **GIVEN** 部署可执行根目录中 `git` 可经 PATH 解析
+- **WHEN** 策略显式写入 `executable` 指向同一规范二进制
+- **THEN** 写入为中性；指向另一二进制或不可解析目标才构成 loosening
 
 #### Scenario: 收紧策略直接生效
 - **GIVEN** 全开策略，调用者持有 `shell.exec.policy`

@@ -29,6 +29,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/jixoai/keel/internal/access"
 	"github.com/jixoai/keel/internal/botteam"
 	"github.com/jixoai/keel/internal/modelcfg"
 )
@@ -171,6 +172,15 @@ type apiError struct {
 	// Hint is the board's optional repair suggestion (the nested board body
 	// carries one) or a handler's own hint. The CLI prints it, never rewrites it.
 	Hint string
+	// DecisionID/ConsentRequired/Reasons are the policy loosening approval facts
+	// of a 403 policy_not_approved refusal (change keel-bash-host-exec, #621; S3).
+	DecisionID      string
+	ConsentRequired bool
+	Reasons         []string
+	AnswerURL       string
+	// Decision is the opened approval decision document carried by a policy
+	// loosening refusal (policy-not-approved response body).
+	Decision json.RawMessage
 	// Total is the server's real reference count; References may be bounded by
 	// the server (the session list is capped). Truncated marks that gap so the
 	// CLI can say "and N more" instead of pretending the list is complete.
@@ -389,6 +399,11 @@ func readAPIError(response *http.Response) error {
 		Truncated    bool                 `json:"truncated"`
 		Revision     int64                `json:"revision"`
 		Dependencies json.RawMessage      `json:"dependencies"`
+		DecisionID   string               `json:"decisionId"`
+		Consent      bool                 `json:"consentRequired"`
+		Reasons      []string             `json:"reasons"`
+		AnswerURL    string               `json:"answerUrl"`
+		Decision     json.RawMessage      `json:"decision"`
 	}
 	// The board envelope nests the error object. Decode the two shapes in one
 	// pass by trying the nested form first: the flat form's "error" is a string
@@ -423,6 +438,13 @@ func readAPIError(response *http.Response) error {
 		out.Truncated = flat.Truncated
 		out.Revision = flat.Revision
 		out.Dependencies = flat.Dependencies
+		out.DecisionID = flat.DecisionID
+		out.ConsentRequired = flat.Consent
+		// A policy refusal reason is tenant-facing: never print an absolute
+		// host path even if an older server echoed one (design §3.5 / §6.7).
+		out.Reasons = access.RedactReasons(flat.Reasons)
+		out.AnswerURL = flat.AnswerURL
+		out.Decision = flat.Decision
 	}
 	if out.Message == "" {
 		out.Message = strings.TrimSpace(string(raw))

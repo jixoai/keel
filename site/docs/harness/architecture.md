@@ -48,19 +48,19 @@ of kernel packages (`internal/architecture/boundary_test.go`).
 ## 2. The host process and the service graph
 
 `keel serve` is the only place that knows every layer. It boots in a fixed
-order, and the order *is* the safety contract (`cmd/keel/serve.go:82`):
+order, and the order *is* the safety contract (`cmd/keel/serve.go:83`):
 
 1. open the store and apply kernel migrations;
 2. build the seam set (`Committer`/`Reader`/`Leases`/`External`, read-only run
    mirror, tenant quota, audit sink);
 3. build the default tenant document from flags/environment
-   (`cmd/keel/serve.go:1156`), including the stored model-settings override;
+   (`cmd/keel/serve.go:1157`), including the stored model-settings override;
 4. `servicehost.Boot` → `loadout.FromTenantConfig` → `Engine.Apply` → assert
-   every runtime-path service is `ACTIVE` (`cmd/keel/serve.go:1432`);
+   every runtime-path service is `ACTIVE` (`cmd/keel/serve.go:1433`);
 5. start the SSE hub only after the runtime is up, so a boot failure cannot
-   park a pool connection (`cmd/keel/serve.go:1010`);
+   park a pool connection (`cmd/keel/serve.go:1011`);
 6. build the product layer (decisions, triggers, sub-agents, plugins) and mount
-   the Harness API next to the HTTP edge (`cmd/keel/serve.go:1853`, `:1968`).
+   the Harness API next to the HTTP edge (`cmd/keel/serve.go:1854`, `:1968`).
 
 The default loadout is the assembly of record
 (`internal/loadout/loadout.go:63`; documented in `docs/LOADOUT.md` §2):
@@ -130,7 +130,7 @@ harnessext.Runtime (assembly: what is loaded right now)
 │    ├─ requires not satisfied → PENDING with "waiting for: …"
 │    └─ Start(ctx, env) → hooks Subscribe → triggers Register → tool adaptation
 ├─ publishTools(): every active plugin's tools go to the host registry via ToolSink
-│    └─ in keel serve: sink = rt.RefreshProductTools     cmd/keel/serve.go:4065
+│    └─ in keel serve: sink = rt.RefreshProductTools     cmd/keel/serve.go:4078
 ├─ Snapshot(): generation, plugin states, hooks stats, tool names   plugin.go:670
 └─ Close(): unload everything in reverse order, then publish an empty tool set
 ```
@@ -139,14 +139,14 @@ Citations: plugin contract `internal/harnessext/plugin.go:129`; assembly
 `internal/harnessext/plugin.go:316`; activation `:434`; reverse cleanup `:518`;
 unload `:586`; snapshot `:703`. The manager's loaders map is what decides which
 kinds can actually be materialized: `keel serve` registers the sidecar loader
-only (`cmd/keel/serve.go:3874`), and a UI-only `webview` package is enabled
+only (`cmd/keel/serve.go:3887`), and a UI-only `webview` package is enabled
 without an assembly entry (`internal/harnessext/plugin_manager_ops.go:447`).
 
 The built-in manifests under `internal/pluginpkg/builtin/` are all twelve:
 `keel.file`, `keel.model`, `keel.bot`, `keel.team-bot`, `keel.spill`,
 `keel.tasks`, `keel.shell`, `keel.approval`, `keel.notify`, `keel.creation`,
 `keel.example` and `keel.testkit` (all default-enabled except `keel.testkit`,
-`cmd/keel/serve.go:3842`). Official installable packages under `plugins/` add
+`cmd/keel/serve.go:3855`). Official installable packages under `plugins/` add
 `keel.plugin-market`, `keel.web-search` and `keel.context-memory`. The sub-agent
 primitive is the harness-owned `agent` tool, not a plugin tool.
 
@@ -195,9 +195,9 @@ tool.result commit      kernel pairs it with the call; duplicates deduped by too
   bounded (`internal/agenttool/utf8trim.go`).
 
 **Approvals** are not a property of the tool executor; they are the decision
-primitive of the product layer (`internal/harnessext/decisions.go:692`). A run
+primitive of the product layer (`internal/harnessext/decisions.go:693`). A run
 that needs a human answer opens a decision, waits with a bounded timeout
-(default 5 minutes, `internal/harnessext/decisions.go:406`), and continues or
+(default 5 minutes, `internal/harnessext/decisions.go:407`), and continues or
 fails on the answer. Decisions are durable rows in the tasks bookkeeping table,
 **never a new event kind** — the kernel's vocabulary is unchanged
 (`internal/kernel/validate.go:46`, `internal/harnessext/doc.go`). See

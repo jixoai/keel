@@ -148,6 +148,12 @@ func ValidatePermissionPolicy(policy PermissionPolicy, opts PolicyValidationOpti
 	if out.TenantID == uuid.Nil {
 		return PermissionPolicy{}, fmt.Errorf("%w: permission policy needs a tenant", ErrInvalidGrant)
 	}
+	// A tenant-scope policy always belongs to the request's own tenant: a
+	// foreign tenant UUID would create an orphan row that no chain can ever
+	// resolve (and would look like a policy on another tenant).
+	if out.Subject.Kind == execpolicy.SubjectTenant && out.Subject.ID != out.TenantID.String() {
+		return PermissionPolicy{}, fmt.Errorf("%w: tenant subject id %q must equal the policy tenant %s", ErrInvalidGrant, out.Subject.ID, out.TenantID)
+	}
 	normalized, err := execpolicy.NormalizeAndValidate(out.Policy(), execpolicy.ValidateOptions{
 		SubjectKind:     out.Subject.Kind,
 		AllowPatterns:   true,
@@ -281,27 +287,191 @@ func policyForSubject(policies []PermissionPolicy, subject PolicySubject) (Permi
 	return PermissionPolicy{}, false
 }
 
-// replaceSubjectPolicy returns policies with subject's row replaced by
-// candidate (or removed when candidate is nil), preserving chain order.
-// Subject comparison canonicalizes UUID ids, so an uppercase request id
-// replaces the same row the store holds lowercase.
-func replaceSubjectPolicy(policies []PermissionPolicy, subject PolicySubject, candidate *PermissionPolicy) []PermissionPolicy {
+// LaunchTargetResolver resolves the canonical host binary a rule would launch
+// for command name: an explicit executable is validated through the deployment
+// executable roots, and an empty executable resolves name through the same
+// roots in PATH order. It returns ok=false when the target is unresolvable or
+// forbidden (fail-closed). The resolver is the same one policy validation uses,
+// so an implicit PATH lookup and an explicit pin to the same binary compare
+// equal (change keel-bash-host-exec, #621; S3 review round).
+type LaunchTargetResolver func(name, executable string) (target string, ok bool)
+
+// subjectScopeRank orders policy subject kinds from the most specific scope to
+// the least specific, matching PolicyChain.Subjects().
+func subjectScopeRank(kind string) int {
+	switch strings.TrimSpace(kind) {
+	case execpolicy.SubjectSession:
+		return 0
+	case execpolicy.SubjectBot:
+		return 1
+	case execpolicy.SubjectAccount:
+		return 2
+	case execpolicy.SubjectTenant:
+		return 3
+	default:
+		return 4
+	}
+}
+
+// replaceSubjectPolicy returns the candidate chain with subject's row replaced
+// by candidate (or removed when candidate is nil), in true scope order
+// (session -> bot -> account -> tenant) regardless of whether the subject row
+// already existed. Chain order is load-bearing: execpolicy.Evaluate breaks an
+// equal-strictness tie in favor of the more specific scope, so appending an
+// absent create row at the end would evaluate it as less specific than a
+// tenant row and hide a newly created launch-target change (A-NEW-1).
+func replaceSubjectPolicy(chain PolicyChain, policies []PermissionPolicy,
+	subject PolicySubject, candidate *PermissionPolicy) []PermissionPolicy {
+	subject = CanonicalPolicySubject(subject)
+	bySubject := make(map[string]PermissionPolicy, len(policies))
+	for _, policy := range policies {
+		canonical := CanonicalPolicySubject(policy.Subject)
+		bySubject[canonical.Kind+"\x00"+canonical.ID] = policy
+	}
 	out := make([]PermissionPolicy, 0, len(policies)+1)
 	replaced := false
-	for _, policy := range policies {
-		if CanonicalPolicySubject(policy.Subject).Equal(subject) {
+	for _, scope := range chain.Subjects() {
+		scope = CanonicalPolicySubject(scope)
+		if scope.Equal(subject) {
 			if candidate != nil {
 				out = append(out, candidate.Clone())
 			}
 			replaced = true
 			continue
 		}
-		out = append(out, policy)
+		if policy, ok := bySubject[scope.Kind+"\x00"+scope.ID]; ok {
+			out = append(out, policy)
+			delete(bySubject, scope.Kind+"\x00"+scope.ID)
+		}
 	}
 	if !replaced && candidate != nil {
-		out = append(out, candidate.Clone())
+		// A subject outside the supplied chain is still placed by scope rank,
+		// never blindly appended after a less-specific tenant row.
+		inserted := false
+		rank := subjectScopeRank(candidate.Subject.Kind)
+		arranged := make([]PermissionPolicy, 0, len(out)+1)
+		for _, policy := range out {
+			if !inserted && rank < subjectScopeRank(policy.Subject.Kind) {
+				arranged = append(arranged, candidate.Clone())
+				inserted = true
+			}
+			arranged = append(arranged, policy)
+		}
+		if !inserted {
+			arranged = append(arranged, candidate.Clone())
+		}
+		out = arranged
 	}
 	return out
+}
+
+// launchTarget is the effective launch target of one evaluation: the canonical
+// resolved binary when resolution succeeded, otherwise the declared mapping
+// (and resolved=false). A nil resolver compares declared strings, which keeps
+// pure unit tests filesystem-free.
+type launchTarget struct {
+	target   string
+	declared string
+	resolved bool
+}
+
+// label renders the target for tenant-facing reasons using only the basename
+// (never the absolute host path); the canonical path stays internal for
+// comparison (design §3.5 / §6.7).
+func (t launchTarget) label() string {
+	if t.resolved {
+		if base := HostExecutableDisplayName(t.target); base != "" {
+			return base
+		}
+		return "(PATH lookup)"
+	}
+	if t.declared != "" {
+		if base := HostExecutableDisplayName(t.declared); base != "" {
+			return base + " (unresolved)"
+		}
+		return "(unresolved executable)"
+	}
+	return "(unresolved PATH lookup)"
+}
+
+func (t launchTarget) equal(other launchTarget) bool {
+	if t.resolved && other.resolved {
+		return t.target == other.target
+	}
+	if !t.resolved && !other.resolved {
+		return t.declared == other.declared
+	}
+	return false
+}
+
+// launchTargetChange compares the effective launch targets of two chain
+// states for one command name. When one side's plain PATH lookup for an
+// unrelated command name is unresolvable but the other side resolved an alias
+// to a concrete target identity, the unresolved side is re-evaluated on that
+// target identity: adding alias n -> node under an all-open caller whose root
+// contains node is not a target widening (node was already reachable), while a
+// retarget n: node -> git still resolves both sides and is reported.
+func launchTargetChange(before, after EffectivePolicyChain, name string, beforeEval, afterEval execpolicy.Evaluation,
+	resolve LaunchTargetResolver) (launchTarget, launchTarget, bool) {
+	beforeName := execpolicy.NormalizeNameForMatch(beforeEval.Identity)
+	if beforeName == "" {
+		beforeName = name
+	}
+	afterName := execpolicy.NormalizeNameForMatch(afterEval.Identity)
+	if afterName == "" {
+		afterName = name
+	}
+	beforeTarget := launchTargetOf(beforeEval, beforeName, resolve)
+	afterTarget := launchTargetOf(afterEval, afterName, resolve)
+	if !beforeTarget.resolved && afterTarget.resolved && afterName != beforeName {
+		beforeTarget = launchTargetOf(before.Evaluate(afterName), afterName, resolve)
+	}
+	if !afterTarget.resolved && beforeTarget.resolved && beforeName != afterName {
+		afterTarget = launchTargetOf(after.Evaluate(beforeName), beforeName, resolve)
+	}
+	return beforeTarget, afterTarget, !beforeTarget.equal(afterTarget)
+}
+
+// launchTargetOf returns the effective launch target the deciding match
+// selects. An explicit executable mapping is resolved canonically; an empty
+// mapping resolves the command's effective name through PATH (so a pin to the
+// binary PATH already selects is neutral, while a pin elsewhere or an
+// unresolvable/forbidden target is a target change).
+func launchTargetOf(evaluation execpolicy.Evaluation, name string, resolver LaunchTargetResolver) launchTarget {
+	declared := ""
+	if evaluation.Matched {
+		declared = strings.TrimSpace(evaluation.Rule.Executable)
+	}
+	if resolver == nil {
+		return launchTarget{target: declared, declared: declared, resolved: true}
+	}
+	// Resolve the command the launch actually targets. For an exact-name match
+	// the rule name is that command; for a pattern match (including a mixed
+	// {name,pattern} rule matching another name such as node16) the evaluated
+	// command identity is the runtime's command name. Using Rule.Name for a
+	// pattern match would hide a real remap from consent (and report a false
+	// loosening for a harmless mixed allow rule): internal/hostexec launches
+	// Rule.Executable for any matched rule, while an empty executable resolves
+	// the actual command name through PATH (hostcmd.Runner.resolveExecutable).
+	resolveName := strings.TrimSpace(name)
+	if evaluation.Identity != "" {
+		resolveName = strings.TrimSpace(evaluation.Identity)
+	}
+	if evaluation.Matched && !evaluation.Pattern && strings.TrimSpace(evaluation.Rule.Name) != "" {
+		resolveName = strings.TrimSpace(evaluation.Rule.Name)
+	}
+	if declared != "" {
+		canonical, ok := resolver(resolveName, declared)
+		if ok {
+			return launchTarget{target: canonical, declared: declared, resolved: true}
+		}
+		return launchTarget{declared: declared}
+	}
+	canonical, ok := resolver(resolveName, "")
+	if ok {
+		return launchTarget{target: canonical, resolved: true}
+	}
+	return launchTarget{}
 }
 
 // DescribeLoosening lists the ways a candidate policy write (or a nil candidate
@@ -318,12 +488,13 @@ func replaceSubjectPolicy(policies []PermissionPolicy, subject PolicySubject, ca
 // chain's strictest default widening (deny -> allow) is reported
 // unconditionally so a deployment default write can never slip through unseen.
 func DescribeLoosening(ctx context.Context, source PolicySource, chain PolicyChain, kind string,
-	replaceSubject PolicySubject, candidate *PermissionPolicy, resolvableNames []string) ([]string, error) {
+	replaceSubject PolicySubject, candidate *PermissionPolicy, resolvableNames []string,
+	resolve LaunchTargetResolver) ([]string, error) {
 	before, err := LoadEffectivePolicies(ctx, source, chain, kind)
 	if err != nil {
 		return nil, err
 	}
-	afterPolicies := replaceSubjectPolicy(before.Policies, replaceSubject, candidate)
+	afterPolicies := replaceSubjectPolicy(chain, before.Policies, replaceSubject, candidate)
 	after := EffectivePolicyChain{Chain: chain, Kind: kind, Policies: afterPolicies}
 	// Names the chain cares about: every resolvable name plus any name a rule
 	// explicitly mentions in either chain, so a rule with a name that is not
@@ -448,11 +619,24 @@ func DescribeLoosening(ctx context.Context, source PolicySource, chain PolicyCha
 		}
 	}
 	for name := range names {
-		beforeDecision := before.Evaluate(name).Mode
-		afterDecision := after.Evaluate(name).Mode
+		beforeEval := before.Evaluate(name)
+		afterEval := after.Evaluate(name)
+		beforeDecision, afterDecision := beforeEval.Mode, afterEval.Mode
 		if execpolicy.Strictness(afterDecision) < execpolicy.Strictness(beforeDecision) {
 			reasons = append(reasons, fmt.Sprintf("command %s moves from %s to %s",
 				name, modeLabel(beforeDecision), modeLabel(afterDecision)))
+			continue
+		}
+		// A remapped launch target widens reach even when the mode is unchanged:
+		// an allow/guardian rule's explicit executable decides which binary runs
+		// (internal/hostexec launches evaluation.Rule.Executable). A changed
+		// effective target for a permitted command is therefore a loosening.
+		if beforeDecision == afterDecision && afterDecision != execpolicy.ModeDeny {
+			beforeTarget, afterTarget, changed := launchTargetChange(before, after, name, beforeEval, afterEval, resolve)
+			if changed {
+				reasons = append(reasons, fmt.Sprintf("command %s launch target changes from %q to %q",
+					name, beforeTarget.label(), afterTarget.label()))
+			}
 		}
 	}
 	// Pattern rules cover names no rule mentions, so a broadened pattern can
@@ -537,4 +721,119 @@ func EffectiveChainForSubject(subject PolicySubject, ancestors PolicyChain) Poli
 		chain.BotID = ancestors.BotID
 	}
 	return chain
+}
+
+// DescribeEscalation lists command names where a requested child policy
+// candidate would be strictly less restrictive than the caller's effective
+// policy chain (change keel-bash-host-exec, #621; S3 task 3.3). The comparison
+// is per executable name over the caller's chain (caller's session/bot/account/
+// tenant policies) versus the candidate policy document alone: a child policy
+// MUST be narrower-or-equal, so a caller whose effective policy denies node
+// cannot request a child policy allowing node. It returns deterministic sorted
+// reasons; empty means the candidate is narrower-or-equal.
+func DescribeEscalation(ctx context.Context, source PolicySource, callerChain PolicyChain, kind string,
+	candidate PermissionPolicy, resolvableNames []string, resolve LaunchTargetResolver) ([]string, error) {
+	if source == nil {
+		return nil, errors.New("access: policy source is nil")
+	}
+	if !ValidPolicyKind(kind) {
+		return nil, fmt.Errorf("access: unknown policy kind %q", kind)
+	}
+	caller, err := LoadEffectivePolicies(ctx, source, callerChain, kind)
+	if err != nil {
+		return nil, err
+	}
+	candidateChain := EffectivePolicyChain{Chain: callerChain, Kind: kind, Policies: []PermissionPolicy{candidate}}
+	names := make(map[string]bool, len(resolvableNames))
+	for _, raw := range resolvableNames {
+		if name := strings.TrimSpace(raw); name != "" {
+			names[name] = true
+		}
+	}
+	addRules := func(policies []PermissionPolicy) {
+		for _, policy := range policies {
+			for _, rule := range policy.Rules {
+				if rule.Name != "" {
+					names[rule.Name] = true
+				}
+				if rule.Alias != "" {
+					names[rule.Alias] = true
+				}
+				for _, sample := range execpolicy.SampleMatches(rule.Pattern) {
+					names[sample] = true
+				}
+			}
+		}
+	}
+	addRules(caller.Policies)
+	addRules([]PermissionPolicy{candidate})
+	collectPatterns := func(policies []PermissionPolicy) []string {
+		seen := map[string]bool{}
+		out := make([]string, 0, len(policies))
+		for _, policy := range policies {
+			for _, rule := range policy.Rules {
+				if rule.Pattern == "" || seen[rule.Pattern] {
+					continue
+				}
+				seen[rule.Pattern] = true
+				out = append(out, rule.Pattern)
+			}
+		}
+		return out
+	}
+	callerPatterns := collectPatterns(caller.Policies)
+	candidatePatterns := collectPatterns([]PermissionPolicy{candidate})
+	added := 0
+	addWitness := func(pattern, other string) {
+		if len(names) > 1024 {
+			return
+		}
+		for _, witness := range execpolicy.PatternDifference(pattern, other) {
+			if _, exists := names[witness]; exists || added > 1024 {
+				continue
+			}
+			names[witness] = true
+			added++
+		}
+	}
+	for _, callerPattern := range callerPatterns {
+		for _, candidatePattern := range candidatePatterns {
+			if callerPattern == candidatePattern {
+				continue
+			}
+			addWitness(candidatePattern, callerPattern)
+			addWitness(callerPattern, candidatePattern)
+		}
+	}
+	var reasons []string
+	for name := range names {
+		callerEval := caller.Evaluate(name)
+		candidateEval := candidateChain.Evaluate(name)
+		callerMode, candidateMode := callerEval.Mode, candidateEval.Mode
+		if execpolicy.Strictness(candidateMode) < execpolicy.Strictness(callerMode) {
+			reasons = append(reasons, fmt.Sprintf("command %s would move from %s to %s (wider than the caller's policy)",
+				name, modeLabel(callerMode), modeLabel(candidateMode)))
+			continue
+		}
+		// A different declared launch target for a permitted name is an
+		// escalation even when the mode is equal: the child would launch a
+		// binary the caller's effective policy did not select.
+		if callerMode == candidateMode && candidateMode != execpolicy.ModeDeny {
+			callerTarget, candidateTarget, changed := launchTargetChange(caller, candidateChain, name, callerEval, candidateEval, resolve)
+			if changed {
+				reasons = append(reasons, fmt.Sprintf("command %s would change launch target from %q to %q (wider than the caller's policy)",
+					name, callerTarget.label(), candidateTarget.label()))
+			}
+		}
+	}
+	callerDefault := chainDefaultMode(caller.Policies)
+	if execpolicy.Strictness(candidate.Default) < execpolicy.Strictness(callerDefault) {
+		reasons = append(reasons, fmt.Sprintf("policy default %s is wider than the caller's effective default %s",
+			modeLabel(candidate.Default), modeLabel(callerDefault)))
+	}
+	if len(reasons) == 0 {
+		return nil, nil
+	}
+	sort.Strings(reasons)
+	return reasons, nil
 }

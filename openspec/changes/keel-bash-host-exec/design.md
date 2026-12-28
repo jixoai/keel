@@ -19,14 +19,14 @@ Status: **design-only contract**. All implementation slices are unchecked in
   (`:140-166`) has `ExtraMounts`, `AllowedCommands`, `Commands`,
   `CommandAliases`, `Policy`, `OnTrace`, `BaseEnv`, `WorkDir`. `Policy`
   (`:127-137`) is `AllowCommand`, `AllowBuiltin`, `AllowPath`.
-- `cmd/keel/serve.go:881-889` injects only `jobs`/`ps`/`nohup`
+- `cmd/keel/serve.go:881-893` injects only `jobs`/`ps`/`nohup`
   (`bashbridge.NewJobCommands`; `internal/bashbridge/jobcommands.go:59`). `keel`
   CLI injection is planned in `openspec/changes/keel-bash-modules/tasks.md:243`
   (slice 1b, unchecked); no `ExtraCommands` seam exists in `jobqueue.Options`
   (`internal/jobqueue/manager.go:69-94`).
 - Sessions are built by `internal/jobqueue`: `manager.go:464` (`runSync`) and
   `:645` (`runJob`) call `m.bridge.NewSession(flushCtx)`; the bridge is created
-  once in `serve.go:889` with `Workspace` + `Commands: jobCommands`.
+  once in `serve.go:901` with `Workspace` + `Commands: jobCommands`.
 - The bash tool reaches `JobManager.Run` through `internal/harnessext/shell.go`
   (`shellRun`, `:200`; `shellScope`, `:163-171`); background jobs carry
   `bashbridge.SessionIdentity` (`internal/bashbridge/layerworkspace.go:30-52`).
@@ -61,14 +61,14 @@ Status: **design-only contract**. All implementation slices are unchecked in
   (`Transport.Decide` `:182`, `Answer` `:365`; owner + exact parent-session
   gate; `GuardianKind = approval.KindGuardian` = `"sandbox.guardian"`
   `internal/approval/approval.go:65`; answer route
-  `internal/harnessapi/decisions.go:263-355`).
+  `internal/harnessapi/decisions.go:403-448`).
 - Host execution lives in `internal/sandbox/hostexec.go` (`os/exec` owner):
   `buildHostCommands` (`:47`), `runHostCommand` (`:77`), argv path translation
   (`:132-430`), `hostCommandEnv` (`:506-546`, sanitized PATH/HOME/TMPDIR,
   loader variables stripped), `runHostProcess` (`:557-580`) with
   `configureProcessGroup` (`hostproc_unix.go:14`), and `srv.audit`
   (`internal/sandbox/service.go:460-476`).
-- Deployment config: `cmd/keel/serve.go:1294-1300` passes
+- Deployment config: `cmd/keel/serve.go:1306-1312` passes
   `KEEL_SANDBOX_HOST_ROOTS` (`sandboxHostRoots`), `KEEL_SANDBOX_HOST_PATH`
   (`sandboxHostPathDirs`, default process `PATH`), `KEEL_SANDBOX_HOST_COMMANDS`
   (`sandboxHostCommandNames`, default `browser,git`) from
@@ -93,7 +93,7 @@ Status: **design-only contract**. All implementation slices are unchecked in
 - Built-in groups (`internal/access/builtin.go:67-73,121`) grant `shell.exec` in
   `bot-operator`/`tenant-admin` (via `allKeysAt`), and the OwnerBot seed grants
   every tenant-scope key (`cmd/keel/owner_bot.go:66-77,311`). OwnerBot
-  `create_bot`/`update_bot` derive keys from tools (`cmd/keel/owner_tool.go:589-664`)
+  `create_bot`/`update_bot` derive keys from tools (`cmd/keel/owner_tool.go:1167-1226`)
   and `permissions` is currently only a key list (`internal/toolsurface/owner.go:82`).
 - Storage: `permission_grants`, `permission_groups`,
   `permission_group_grants` in `internal/store/schema.sql:1717-1788`; no policy
@@ -268,7 +268,7 @@ normalized against `/`), which matches gbash's shell lookup on POSIX; on the
 unsupported Windows platform host execution is typed-unsupported and the path
 check follows gbash's own lookup.
 
-For `create_bot`, `cmd/keel/owner_tool.go:342-375` creates a fresh independent
+For `create_bot`, `cmd/keel/owner_tool.go:895-928` creates a fresh independent
 Bot account, Profile and Bot; there is no account-level creator chain to
 inherit from. The real semantics are therefore: (a) an omitted policy means the
 new Bot/account has no policy row and its session inherits the tenant default
@@ -362,7 +362,7 @@ in PATH order, requiring a regular executable file; `EvalSymlinks` and refuse
 forbidden roots (reuse `Catalog`'s `ResolveExecutable` logic, hoisted into
 `internal/hostcmd` or a shared catalog; `Catalog` keeps its API and delegates).
 The deployment root set is the **same** `HostExecutableRoots` +
-`ForbiddenRoots` (`cmd/keel/sandbox_tool.go:282-330` / `serve.go:1294-1300`);
+`ForbiddenRoots` (`cmd/keel/sandbox_tool.go:282-330` / `serve.go:1306-1312`);
 a session host command is never allowed to resolve an executable outside those
 roots. `KEEL_BASH_HOST_*` env vars are deliberately **not** introduced (Owner:
 governed by the permission system, not env vars). A deployment that wants no
@@ -462,7 +462,7 @@ existing decision chain semantics of #159:
   guardian rule is refused at write (no single declaring owner exists across
   tenants); the shared pending/answer authorizer is one new seam used by both
   the sandbox guardian and the bash host-exec guardian, extending the existing
-  `GuardianAnswers` hook (`internal/harnessapi/decisions.go:263-355`) so the
+  `GuardianAnswers` hook (`internal/harnessapi/decisions.go:403-448`) so the
   answer route resolves authority by the pending request's kind+scope instead
   of routing every `approval.KindGuardian` to `sandboxService`. The sandbox
   path keeps its existing owner rule unchanged; the bash path binds the
@@ -481,7 +481,7 @@ existing decision chain semantics of #159:
   `sandbox decide` action stays unchanged for sandbox requests.
 - Only the owner principal in the exact parent session may answer; the HTTP
   `session.write` gate alone is not enough (existing `GuardianAnswers`
-  `internal/harnessapi/decisions.go:328-355` pattern is reused).
+  `internal/harnessapi/decisions.go:452-460` pattern is reused).
 - A session-less run cannot ask: `guardian_unavailable`; never auto-allow.
 - All decisions are audited with request, rule, resolved command, decision,
   decider, deadline.
@@ -736,7 +736,7 @@ for review, not for re-asking the Owner.
    stays for the sandbox path. Alternative: reuse
    `sandbox.guardian` + a scope discriminator (smaller diff, but every
    `KindGuardian` answer is currently routed to `sandboxService` at
-   `internal/harnessapi/decisions.go:267`, so the discriminator must be threaded
+   `internal/harnessapi/decisions.go:411` / `:433-436`, so the discriminator must be threaded
    through that route anyway).
 2. **Policy `pattern` grammar.** Recommended: bounded shell-glob on the
    command basename (`*`, `?`, `[class]`, no `/`, max 64 chars, case-sensitive

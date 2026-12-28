@@ -45,6 +45,12 @@ type Error struct {
 	Scope       string       `json:"scope,omitempty"`
 	Fields      []FieldError `json:"fields,omitempty"`
 	Retryable   bool         `json:"retryable,omitempty"`
+	// Policy loosening approval facts: the decision id is the operator consent
+	// handle; consentRequired is true while a widening write waits for it.
+	DecisionID      string   `json:"decisionId,omitempty"`
+	ConsentRequired bool     `json:"consentRequired,omitempty"`
+	Reasons         []string `json:"reasons,omitempty"`
+	AnswerURL       string   `json:"answerUrl,omitempty"`
 }
 
 // Error renders the document for human mode and satisfies error, so a reader
@@ -174,6 +180,12 @@ func writeHumanFailure(w io.Writer, doc Error) {
 	}
 	if doc.Hint != "" {
 		fmt.Fprintf(w, "  hint: %s\n", doc.Hint)
+	}
+	if doc.DecisionID != "" {
+		fmt.Fprintf(w, "  consent decision: %s\n", doc.DecisionID)
+	}
+	for _, reason := range doc.Reasons {
+		fmt.Fprintf(w, "  - %s\n", reason)
 	}
 	for _, field := range doc.Fields {
 		if field.Field == "" {

@@ -50,6 +50,14 @@ type Env struct {
 	NewProject func(server string) (ProjectReader, error)
 	// NewBoard builds the board reader for one invocation (slice 1a D).
 	NewBoard func(server string) (BoardReader, error)
+	// NewPermissionPolicy builds the permission policy transport for one
+	// invocation (change keel-bash-host-exec, #621; S3).
+	NewPermissionPolicy func(server string) (PermissionPolicyWriter, error)
+	// Authorize is the host's per-subcommand permission check (the in-process
+	// agent host supplies the shared access authorizer; the operator CLI leaves
+	// it nil and the HTTP route gate decides). When set, a non-nil Failure is
+	// returned before any transport request.
+	Authorize func(ctx context.Context, key string) *Failure
 }
 
 // Command is one leaf of the closed table.
@@ -138,10 +146,12 @@ func (r *Registry) verbsFor(module string) []string {
 	return verbs
 }
 
-// ReadOnlyCommands is the slice-1a table: the sandbox module's two read
-// verbs, the four project read verbs and the five board read verbs. Unknown
-// verbs are deliberately absent and land in later slices; adding them
-// registers new rows here, never a plugin or a dynamic lookup.
+// ReadOnlyCommands is the closed command table: the sandbox module's two
+// read verbs, the four project read verbs, the five board read verbs and the
+// permission policy command (list|show|set|delete, change
+// keel-bash-host-exec S3). Unknown verbs are deliberately absent and land in
+// later slices; adding them registers new rows here, never a plugin or a
+// dynamic lookup.
 func ReadOnlyCommands() []Command {
 	return []Command{
 		sandboxListCommand(),
@@ -155,6 +165,7 @@ func ReadOnlyCommands() []Command {
 		boardTasksCommand(),
 		boardTaskCommand(),
 		boardMessagesCommand(),
+		permissionPolicyListCommand(),
 	}
 }
 

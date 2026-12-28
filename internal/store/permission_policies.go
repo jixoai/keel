@@ -45,6 +45,10 @@ var (
 	// ErrPermissionPolicyExists is a create whose (tenant, subject, kind) already
 	// has a row. It wraps ErrConflict.
 	ErrPermissionPolicyExists = fmt.Errorf("%w: a permission policy already exists for this subject and kind", ErrConflict)
+	// ErrPermissionPolicyRevisionConflict is a compare-and-swap write whose
+	// expected revision no longer matches the stored row (a concurrent write
+	// moved it). It wraps ErrConflict.
+	ErrPermissionPolicyRevisionConflict = fmt.Errorf("%w: permission policy revision moved", ErrConflict)
 )
 
 // PermissionPolicyRecord is one permission_policies row.
@@ -61,6 +65,11 @@ type PermissionPolicyRecord struct {
 	UpdatedReason string
 	CreatedAt     time.Time
 	UpdatedAt     time.Time
+	// ConsentDecisionID and ApprovedBy are not stored columns: they carry the
+	// operator approval attribution of an approved loosening write into the
+	// permission_policy.write audit row (change keel-bash-host-exec, #621; S3).
+	ConsentDecisionID uuid.UUID
+	ApprovedBy        string
 }
 
 // PermissionPolicyFilter narrows ListPermissionPolicies. A zero field is "any".
@@ -284,6 +293,12 @@ func (s *Store) insertPermissionPolicyAudit(ctx context.Context, db projectDB, r
 	if actor != uuid.Nil {
 		detail["actor_account_id"] = actor.String()
 	}
+	if record.ConsentDecisionID != uuid.Nil {
+		detail["consent_decision_id"] = record.ConsentDecisionID.String()
+	}
+	if approvedBy := strings.TrimSpace(record.ApprovedBy); approvedBy != "" {
+		detail["approved_by"] = approvedBy
+	}
 	raw, err := json.Marshal(detail)
 	if err != nil {
 		return fmt.Errorf("encode permission policy audit: %w", err)
@@ -365,6 +380,22 @@ func (s *Store) CreatePermissionPolicy(ctx context.Context, record PermissionPol
 // existing row, bumping its revision and audit on update. It returns the stored
 // row and whether it was created.
 func (s *Store) UpsertPermissionPolicy(ctx context.Context, record PermissionPolicyRecord) (PermissionPolicyRecord, bool, error) {
+	return s.upsertPermissionPolicy(ctx, record, nil)
+}
+
+// UpsertPermissionPolicyCAS is UpsertPermissionPolicy with an expected-revision
+// compare-and-swap: expectedRevision 0 means the subject must have no row yet
+// (create); a positive value must equal the stored row's current revision. A
+// mismatch is ErrPermissionPolicyRevisionConflict (wrapping ErrConflict), so
+// two concurrent replays of an approved loosening cannot both apply.
+func (s *Store) UpsertPermissionPolicyCAS(ctx context.Context, record PermissionPolicyRecord, expectedRevision int64) (PermissionPolicyRecord, bool, error) {
+	if expectedRevision < 0 {
+		return PermissionPolicyRecord{}, false, invalidIdentity("upsert permission policy", "expected revision must be non-negative")
+	}
+	return s.upsertPermissionPolicy(ctx, record, &expectedRevision)
+}
+
+func (s *Store) upsertPermissionPolicy(ctx context.Context, record PermissionPolicyRecord, expectedRevision *int64) (PermissionPolicyRecord, bool, error) {
 	record, err := normalizePermissionPolicyRecord(record)
 	if err != nil {
 		return PermissionPolicyRecord{}, false, err
@@ -389,19 +420,37 @@ func (s *Store) UpsertPermissionPolicy(ctx context.Context, record PermissionPol
 		existing, lookupErr := s.lookupPermissionPolicyBySubject(ctx, db, record.TenantID, record.Kind, record.SubjectKind, record.SubjectID)
 		switch {
 		case lookupErr == nil:
-			if _, err := db.Exec(ctx, s.projectQuery(
-				`UPDATE permission_policies
+			if expectedRevision != nil {
+				if *expectedRevision == 0 {
+					return ErrPermissionPolicyExists
+				}
+				if existing.Revision != *expectedRevision {
+					return ErrPermissionPolicyRevisionConflict
+				}
+			}
+			updateQuery := `UPDATE permission_policies
 				    SET policy = ?, updated_by = ?, updated_reason = ?,
-				        revision = revision + 1, updated_at = `+s.projectNowExpr()+`
-				  WHERE tenant_id = ? AND policy_id = ?`),
-				policyText, s.projectIDArg(actor), record.UpdatedReason,
-				s.projectIDArg(record.TenantID), s.projectIDArg(existing.ID)); err != nil {
+				        revision = revision + 1, updated_at = ` + s.projectNowExpr() + `
+				  WHERE tenant_id = ? AND policy_id = ?`
+			updateArgs := []any{policyText, s.projectIDArg(actor), record.UpdatedReason,
+				s.projectIDArg(record.TenantID), s.projectIDArg(existing.ID)}
+			if expectedRevision != nil {
+				updateQuery += ` AND revision = ?`
+				updateArgs = append(updateArgs, existing.Revision)
+			}
+			tag, err := db.Exec(ctx, s.projectQuery(updateQuery), updateArgs...)
+			if err != nil {
 				return identityWriteError("update permission policy", err)
+			}
+			if tag.RowsAffected() == 0 {
+				return ErrPermissionPolicyRevisionConflict
 			}
 			updated, err := s.lookupPermissionPolicyByID(ctx, db, record.TenantID, existing.ID)
 			if err != nil {
 				return err
 			}
+			updated.ConsentDecisionID = record.ConsentDecisionID
+			updated.ApprovedBy = record.ApprovedBy
 			if err := s.insertPermissionPolicyAudit(ctx, db, updated, actor, "update", existing.Revision, record.UpdatedReason); err != nil {
 				return err
 			}
@@ -409,6 +458,9 @@ func (s *Store) UpsertPermissionPolicy(ctx context.Context, record PermissionPol
 			return nil
 		case !errors.Is(lookupErr, ErrPermissionPolicyNotFound):
 			return lookupErr
+		}
+		if expectedRevision != nil && *expectedRevision != 0 {
+			return ErrPermissionPolicyRevisionConflict
 		}
 		_, insertErr := db.Exec(ctx, s.projectQuery(
 			`INSERT INTO permission_policies
@@ -428,6 +480,8 @@ func (s *Store) UpsertPermissionPolicy(ctx context.Context, record PermissionPol
 		if err != nil {
 			return err
 		}
+		inserted.ConsentDecisionID = record.ConsentDecisionID
+		inserted.ApprovedBy = record.ApprovedBy
 		if err := s.insertPermissionPolicyAudit(ctx, db, inserted, actor, "create", 0, record.UpdatedReason); err != nil {
 			return err
 		}
@@ -436,6 +490,9 @@ func (s *Store) UpsertPermissionPolicy(ctx context.Context, record PermissionPol
 		return nil
 	})
 	if err != nil {
+		if errors.Is(err, ErrPermissionPolicyRevisionConflict) {
+			return PermissionPolicyRecord{}, false, ErrPermissionPolicyRevisionConflict
+		}
 		if errors.Is(err, ErrConflict) {
 			return PermissionPolicyRecord{}, false, ErrPermissionPolicyExists
 		}
@@ -506,10 +563,28 @@ func (s *Store) UpdatePermissionPolicy(ctx context.Context, tenantID, policyID u
 // (before/after revision, actor, reason). A missing or foreign-tenant id is
 // ErrPermissionPolicyNotFound.
 func (s *Store) DeletePermissionPolicy(ctx context.Context, tenantID, policyID uuid.UUID, actor uuid.UUID, reason string) error {
+	return s.DeletePermissionPolicyApproved(ctx, tenantID, policyID, actor, reason, uuid.Nil, "")
+}
+
+// DeletePermissionPolicyApproved is DeletePermissionPolicy with the operator
+// consent attribution of an approved loosening delete (change
+// keel-bash-host-exec, #621; S3). consentDecisionID and approvedBy are recorded
+// in the permission_policy.write audit row; zero values keep the plain delete.
+func (s *Store) DeletePermissionPolicyApproved(ctx context.Context, tenantID, policyID uuid.UUID, actor uuid.UUID, reason string, consentDecisionID uuid.UUID, approvedBy string) error {
+	return s.DeletePermissionPolicyApprovedIfRevision(ctx, tenantID, policyID, 0, actor, reason, consentDecisionID, approvedBy)
+}
+
+// DeletePermissionPolicyApprovedIfRevision deletes with an optional
+// compare-and-swap on the stored revision (expectedRevision 0 skips the check;
+// a positive value must match the row's current revision or the delete is
+// ErrPermissionPolicyRevisionConflict). It keeps the approved consent
+// attribution in the audit row like DeletePermissionPolicyApproved.
+func (s *Store) DeletePermissionPolicyApprovedIfRevision(ctx context.Context, tenantID, policyID uuid.UUID, expectedRevision int64, actor uuid.UUID, reason string, consentDecisionID uuid.UUID, approvedBy string) error {
 	if tenantID == uuid.Nil || policyID == uuid.Nil {
 		return invalidIdentity("delete permission policy", "tenant and policy ids are required")
 	}
 	reason = strings.TrimSpace(reason)
+	approvedBy = strings.TrimSpace(approvedBy)
 	return s.projectWrite(ctx, tenantID, func(db projectDB) error {
 		existing, err := s.lookupPermissionPolicyByID(ctx, db, tenantID, policyID)
 		if err != nil {
@@ -518,19 +593,32 @@ func (s *Store) DeletePermissionPolicy(ctx context.Context, tenantID, policyID u
 			}
 			return err
 		}
-		tag, err := db.Exec(ctx, s.projectQuery(
-			`DELETE FROM permission_policies WHERE tenant_id = ? AND policy_id = ?`),
-			s.projectIDArg(tenantID), s.projectIDArg(policyID))
+		if expectedRevision > 0 && existing.Revision != expectedRevision {
+			return ErrPermissionPolicyRevisionConflict
+		}
+		deleteQuery := `DELETE FROM permission_policies WHERE tenant_id = ? AND policy_id = ?`
+		deleteArgs := []any{s.projectIDArg(tenantID), s.projectIDArg(policyID)}
+		if expectedRevision > 0 {
+			deleteQuery += ` AND revision = ?`
+			deleteArgs = append(deleteArgs, existing.Revision)
+		}
+		tag, err := db.Exec(ctx, s.projectQuery(deleteQuery), deleteArgs...)
 		if err != nil {
 			return identityWriteError("delete permission policy", err)
 		}
-		if tag.RowsAffected() == 0 {
+		affected := tag.RowsAffected()
+		if affected == 0 {
+			if expectedRevision > 0 {
+				return ErrPermissionPolicyRevisionConflict
+			}
 			return ErrPermissionPolicyNotFound
 		}
 		// after_revision 0 marks the removal; before_revision is the deleted row.
 		removed := existing
 		removed.Revision = 0
 		removed.UpdatedReason = reason
+		removed.ConsentDecisionID = consentDecisionID
+		removed.ApprovedBy = approvedBy
 		return s.insertPermissionPolicyAudit(ctx, db, removed, actor, "delete", existing.Revision, reason)
 	})
 }

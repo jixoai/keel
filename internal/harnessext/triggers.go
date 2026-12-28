@@ -329,6 +329,10 @@ type TriggerEngineOptions struct {
 	CatchUpWindow time.Duration
 	// WebhookTolerance is the accepted delivery clock skew (default 5m).
 	WebhookTolerance time.Duration
+	// ReservedSessionID reports a server-owned derived decision namespace
+	// (plugin approvals, policy approvals) a trigger must never pin or fire
+	// into. Nil leaves the historical behavior; serve wires the full predicate.
+	ReservedSessionID func(tenantID, sessionID uuid.UUID) bool
 }
 
 // turnStarter is the narrow start seam of the trigger engine (satisfied by
@@ -376,6 +380,7 @@ type TriggerEngine struct {
 	catchUpLimit       int
 	catchUpWindow      time.Duration
 	webhookTolerance   time.Duration
+	reservedSessionID  func(tenantID, sessionID uuid.UUID) bool
 
 	locks keyedMutex
 
@@ -501,6 +506,7 @@ func NewTriggerEngine(opts TriggerEngineOptions) *TriggerEngine {
 		catchUpLimit:       opts.CatchUpLimit,
 		catchUpWindow:      opts.CatchUpWindow,
 		webhookTolerance:   opts.WebhookTolerance,
+		reservedSessionID:  opts.ReservedSessionID,
 		locks:              keyedMutex{locks: make(map[string]*lockEntry)},
 		triggers:           make(map[string]*triggerRuntime),
 		fired:              make(map[string]FireResult),
@@ -599,8 +605,15 @@ func (e *TriggerEngine) prepareRuntime(ctx context.Context, spec TriggerSpec) (*
 		return nil, fmt.Errorf("%w: scheduled triggers need a tenantId", ErrInvalidTrigger)
 	}
 	if spec.SessionID != "" {
-		if _, err := uuid.Parse(spec.SessionID); err != nil {
+		parsedSession, err := uuid.Parse(spec.SessionID)
+		if err != nil {
 			return nil, fmt.Errorf("%w: sessionId %q is not a UUID", ErrInvalidTrigger, spec.SessionID)
+		}
+		if e.reservedSessionID != nil && spec.TenantID != "" {
+			if parsedTenant, tenantErr := uuid.Parse(spec.TenantID); tenantErr == nil &&
+				e.reservedSessionID(parsedTenant, parsedSession) {
+				return nil, fmt.Errorf("%w: sessionId %q belongs to a server-owned decision namespace", ErrInvalidTrigger, spec.SessionID)
+			}
 		}
 	}
 	if spec.MaxAttempts <= 0 {
@@ -1026,6 +1039,10 @@ func (e *TriggerEngine) Fire(ctx context.Context, id string, tenantID uuid.UUID,
 	} else {
 		sessionID = uuid.NewSHA1(uuid.NameSpaceOID, []byte("keel.trigger.v1|"+
 			ownerTenant.String()+"|"+id+"|"+req.IdempotencyKey))
+	}
+	if e.reservedSessionID != nil && e.reservedSessionID(ownerTenant, sessionID) {
+		return e.refuseFire(rt, id, req, "",
+			fmt.Errorf("%w: sessionId %q belongs to a server-owned decision namespace", ErrInvalidTrigger, sessionID))
 	}
 	requestID := "trigger:" + id + ":" + req.IdempotencyKey
 
