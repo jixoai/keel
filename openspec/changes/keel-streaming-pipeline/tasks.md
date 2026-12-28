@@ -138,5 +138,6 @@ Evidence key: measured on 2026-12-28, Go 1.27.5, host darwin/arm64.
       ok (42.8s); `go build ./...` ok; Windows compile
       `GOOS=windows GOARCH=amd64 go build` on touched packages ok;
       targeted memory tests re-run green.
-- [ ] 7.4 Commit with trailer `🤖jixoai/keel@fern681⌨️`, push
-      `t0/streaming-pipeline`, open PR with Refs #680. (in progress)
+- [x] 7.4 Commit with trailer `🤖jixoai/keel@fern681⌨️`, push
+      `t0/streaming-pipeline`, open PR with Refs #680.
+      Evidence: PR https://github.com/jixoai/keel/pull/683 (base main).
