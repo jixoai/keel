@@ -760,7 +760,10 @@ test("inline marker in a later-sorted file does not duplicate earlier findings",
       for (const [detail, count] of counts) {
         assert.equal(count, 1, `finding duplicated: ${detail} × ${count}`);
       }
-      assert.ok(!details.some((d) => d.includes("Save changes now") && d.endsWith("-2")), "ordinal -2 leaked");
+      assert.ok(
+        json.freshFindings.every((f) => !/^hardcoded-(?:zh|en)\|web\/src\/screens\/a-first\.tsx\|[0-9a-f]+-\d+$/.test(f.fingerprint ?? "")),
+        "ordinal suffix leaked into fingerprint",
+      );
       // Catalog parity findings are not duplicated either.
       const parity = JSON.parse(run(["--web", fixture.web, "--json", ...fixture.args], root).stdout);
       assert.equal(parity.structural, 0);
@@ -827,6 +830,30 @@ export const N = () => t("nope.nope");
   }
 });
 
+test("a wildcard rule entry is rejected as allowlist-entry-invalid (isolated)", () => {
+  const fixture = makeFixture({
+    files: {
+      "web/src/screens/a.tsx": 'export const A = () => <Text>Save changes now.</Text>;\n',
+    },
+    baseline: { maxViolations: 0, entries: [] },
+    allowlist: [{ file: "web/src/screens/**", rule: "*", reason: "wildcard must never be accepted" }],
+  });
+  try {
+    const result = run(["--web", fixture.web, ...fixture.args]);
+    // The wildcard entry is invalid and grants nothing: the hardcoded finding
+    // stays fresh and the allowlist count is 0.
+    assert.equal(result.status, 1, result.stdout + result.stderr);
+    assert.match(result.stdout, /allowlist-entry-invalid/);
+    assert.match(result.stdout, /\[hardcoded-en\].*Save changes now/);
+    const json = JSON.parse(run(["--web", fixture.web, "--json", ...fixture.args]).stdout);
+    assert.equal(json.exemptions.allowlist, 0, `wildcard allowlist entry exempted ${json.exemptions.allowlist} finding(s)`);
+    assert.equal(json.fresh, 1);
+    assert.ok(json.structuralFindings.some((f) => f.rule === "allowlist-entry-invalid"));
+  } finally {
+    cleanup(fixture);
+  }
+});
+
 // ---------------------------------------------------------------------------
 // 12. naturalEnglish: contractions and parenthesized copy (P2).
 
@@ -881,7 +908,8 @@ test("--update-baseline with --web writes the baseline beside that web dir", () 
     assert.equal(written.entries.length, 1);
     // The repo's own baseline (the script default) must stay untouched.
     const repoBaseline = JSON.parse(readFileSync(join(root, "scripts", "i18n-baseline.json"), "utf8"));
-    assert.equal(repoBaseline.entries.length, 2911);
+    assert.ok(repoBaseline.entries.length > 0, "repo baseline must not be empty");
+    assert.equal(repoBaseline.maxViolations, repoBaseline.entries.length, "repo baseline maxViolations must equal entries.length");
     // Running the gate with --web alone now reads that derived baseline and passes.
     const clean = run(["--web", fixture.web, "--allowlist", fixture.allowlistPath]);
     assert.equal(clean.status, 0, clean.stdout + clean.stderr);

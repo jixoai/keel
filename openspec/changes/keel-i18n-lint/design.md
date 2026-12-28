@@ -111,7 +111,9 @@ for both hardcoded rules (§D2).
      built-in Open Intelligent component catalogue demo route renders upstream
      demo copy and sample data verbatim in both languages by section; it is a
      documented component showcase, not localized product chrome. Recorded
-     residual. There is no wildcard rule: parity/unknown-key findings in that
+     residual. Wildcard rules are rejected by the loader as
+     `allowlist-entry-invalid` (only `hardcoded-zh` / `hardcoded-en` /
+     `catalog-identical` are exemptable), so parity/unknown-key findings in that
      directory still fail.
    - brand/product names: `Slack` / `Linear` / `Chat SDK` (`data/board.ts`),
      `Keel` (`desktop/shell.ts`, `surfaces/realtime/components/transcript-row.tsx`),

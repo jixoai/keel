@@ -9,7 +9,7 @@
     {
       "file": "web/src/open-intelligent/catalog/**",
       "rule": "hardcoded-en",
-      "reason": "Built-in Open Intelligent component catalogue demo route: upstream demo copy and sample data are intentionally English verbatim by section, not localized product chrome (recorded residual in change keel-i18n-lint design.md §D2); the parenthesized 'Select all (3 of 5)' label stays unallowlisted so the contraction/parenthesis detection is visible as a candidate fix"
+      "reason": "Built-in Open Intelligent component catalogue demo route: upstream demo copy and sample data are intentionally English verbatim by section, not localized product chrome (recorded residual in change keel-i18n-lint design.md §D2). The parenthesized count label 'Select all (3 of 5)' is inside this demo allowlist scope; a bare numeric parenthesized count is not treated as a word by naturalEnglish"
     },
     {
       "file": "web/src/data/board.ts",

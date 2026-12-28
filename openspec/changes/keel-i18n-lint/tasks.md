@@ -27,12 +27,13 @@
       `--self-test`, `--web`, `--json`, `--update-baseline`, `--help`;
       exit codes 0/1/2.
 - [x] 2.2 `scripts/i18n-allowlist.json`: Open Intelligent catalogue demo route
-      (`web/src/open-intelligent/catalog/**`, rule `*`, reason) + brand/product
-      names with reasons.
+      (`web/src/open-intelligent/catalog/**`) with two explicit rules
+      (`hardcoded-zh` 69 + `hardcoded-en` 452; no wildcard rule — `*` is rejected
+      as `allowlist-entry-invalid`) + 7 brand/product-name matches with reasons.
 - [x] 2.3 `scripts/i18n-baseline.json`: generated from the current tree
       (`--update-baseline`): 2911 entries (2895 `hardcoded-zh`, 16
       `hardcoded-en`), `maxViolations: 2911`, 262 scanned files.
-- [x] 2.4 `scripts/i18n-lint.test.mjs`: 34 non-vacuous CLI tests on temp
+- [x] 2.4 `scripts/i18n-lint.test.mjs`: 35 non-vacuous CLI tests on temp
       fixture trees — every rule fails its bad fixture and passes its clean
       twin; catalog key removal fails both directions; ratchet new-finding
       negative; `--max-violations` cannot be raised (exit 2); hand-edited
@@ -61,7 +62,7 @@
 ## 5. Verification (transcripts in the final report)
 
 - [x] 5.1 `node scripts/i18n-lint.mjs --self-test` → PASS.
-- [x] 5.2 `node scripts/i18n-lint.test.mjs` → 29 passed, 0 failed.
+- [x] 5.2 `node scripts/i18n-lint.test.mjs` → 35 passed, 0 failed.
 - [x] 5.3 `node scripts/i18n-lint.mjs --web web` → exit 0, 2911 baseline, 0
       fresh, 528 allowlist (521 catalogue split into 69 zh + 452 en, 7 brand),
       47 dynamic skipped, 15 warnings.

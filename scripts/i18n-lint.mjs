@@ -152,7 +152,6 @@ const RULES = [
   { id: "allowlist-entry-invalid", reason: "allowlist entry is malformed", baselined: false },
 ];
 const BASELINED_RULES = new Set(RULES.filter((rule) => rule.baselined).map((rule) => rule.id));
-const RULE_IDS = new Set(RULES.map((rule) => rule.id));
 /** Only hardcoded-zh / hardcoded-en findings are exemptable through inline
  * markers or the allowlist (plus the non-failing catalog-identical warning).
  * Catalog parity, unknown keys and marker errors are never masked. */
@@ -1943,7 +1942,7 @@ function loadAllowlist(file) {
     if (typeof entry.reason !== "string" || !entry.reason.trim()) problemsFor.push("missing reason");
     if (typeof entry.file !== "string" || !entry.file.trim()) problemsFor.push("missing file");
     if (typeof entry.rule !== "string" || !entry.rule.trim()) problemsFor.push("missing rule");
-    else if (entry.rule !== "*" && !EXEMPTABLE_RULES.has(entry.rule)) problemsFor.push(`rule "${entry.rule}" is not exemptable`);
+    else if (!EXEMPTABLE_RULES.has(entry.rule)) problemsFor.push(`rule "${entry.rule}" is not exemptable`);
     if (entry.match !== undefined) {
       if (typeof entry.match !== "string") problemsFor.push("match must be a regex string");
       else {
@@ -1972,7 +1971,7 @@ function loadAllowlist(file) {
 }
 
 function entryMatches(entry, item) {
-  if (entry.rule !== "*" && entry.rule !== item.rule) return false;
+  if (entry.rule !== item.rule) return false;
   if (!entry.fileRe.test(item.file)) return false;
   if (entry.key !== null && entry.key !== item.key) return false;
   if (entry.match !== null && !entry.match.test(item.detail ?? "")) return false;
