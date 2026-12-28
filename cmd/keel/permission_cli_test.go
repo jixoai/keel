@@ -478,3 +478,95 @@ func TestPermissionPolicyCLISessionSubjectSetDeleteAndReinherit(t *testing.T) {
 		t.Fatalf("session list after delete = %s err=%v", stdout, err)
 	}
 }
+
+// TestPermissionPolicyCLIDeniedAndHelp pins review B-P1-6/B-P2-1/B-P2-2: a
+// denied approval is a terminal exit-1 refusal with policy_consent_denied (not
+// exit 3 pending); --no-wait is accepted and behaves as the default immediate
+// pending exit 3; help switches exit 0; --kind is documented and passed.
+func TestPermissionPolicyCLIDeniedAndHelp(t *testing.T) {
+	f := newPermissionCLIFixture(t)
+	server := f.server(t, allowAllPolicyAccess{fixture: f})
+
+	// Seed a whitelist then ask for a loosening.
+	code, stdout, stderr := runCLI(t, "permission", "policy", "set",
+		"--server", server.URL, "--subject-kind", "tenant", "--subject-id", f.tenant.String(),
+		"--default", "deny", "--rule", "allow,name=node", "--json")
+	if code != 0 {
+		t.Fatalf("seed exit=%d stderr=%s", code, stderr)
+	}
+	code, stdout, stderr = runCLI(t, "permission", "policy", "set",
+		"--server", server.URL, "--subject-kind", "tenant", "--subject-id", f.tenant.String(),
+		"--default", "allow", "--reason", "open", "--request-id", "deny-cli-1", "--no-wait", "--json")
+	if code != 3 || stdout != "" {
+		t.Fatalf("no-wait loosening exit=%d stdout=%q stderr=%s, want 3", code, stdout, stderr)
+	}
+	var pending struct {
+		Error struct {
+			Code            string `json:"code"`
+			DecisionID      string `json:"decisionId"`
+			ConsentRequired bool   `json:"consentRequired"`
+			AnswerURL       string `json:"answerUrl"`
+		} `json:"error"`
+	}
+	if err := json.Unmarshal([]byte(stderr), &pending); err != nil {
+		t.Fatalf("pending stderr = %q: %v", stderr, err)
+	}
+	if pending.Error.Code != "policy_not_approved" || pending.Error.DecisionID == "" ||
+		!pending.Error.ConsentRequired || pending.Error.AnswerURL != "/v1/policy-approvals/"+pending.Error.DecisionID {
+		t.Fatalf("pending envelope = %+v", pending.Error)
+	}
+	// Operator denies.
+	req, _ := http.NewRequest(http.MethodPost, server.URL+"/v1/policy-approvals/"+pending.Error.DecisionID,
+		strings.NewReader(`{"optionId":"deny"}`))
+	req.Header.Set("Content-Type", "application/json")
+	res, err := server.Client().Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("deny answer = %d", res.StatusCode)
+	}
+	// Replay is terminal exit 1 with policy_consent_denied and no consentRequired.
+	code, stdout, stderr = runCLI(t, "permission", "policy", "set",
+		"--server", server.URL, "--subject-kind", "tenant", "--subject-id", f.tenant.String(),
+		"--default", "allow", "--reason", "open", "--request-id", "deny-cli-1",
+		"--consent", pending.Error.DecisionID, "--json")
+	if code != 1 || stdout != "" {
+		t.Fatalf("denied replay exit=%d stdout=%q stderr=%s, want 1", code, stdout, stderr)
+	}
+	var denied struct {
+		Error struct {
+			Code            string `json:"code"`
+			ConsentRequired bool   `json:"consentRequired"`
+			Hint            string `json:"hint"`
+		} `json:"error"`
+	}
+	if err := json.Unmarshal([]byte(stderr), &denied); err != nil {
+		t.Fatalf("denied stderr = %q: %v", stderr, err)
+	}
+	if denied.Error.Code != "policy_consent_denied" || denied.Error.ConsentRequired {
+		t.Fatalf("denied envelope = %+v", denied.Error)
+	}
+	// A fresh requestId after the terminal denial opens a new question (exit 3).
+	code, _, stderr = runCLI(t, "permission", "policy", "set",
+		"--server", server.URL, "--subject-kind", "tenant", "--subject-id", f.tenant.String(),
+		"--default", "allow", "--reason", "open", "--request-id", "deny-cli-2", "--json")
+	if code != 3 {
+		t.Fatalf("fresh request after denied exit=%d stderr=%s, want 3", code, stderr)
+	}
+
+	// Help switches exit 0 with usage on stdout (and no request).
+	for _, args := range [][]string{
+		{"permission", "--help"},
+		{"permission", "help"},
+		{"permission", "policy", "--help"},
+		{"permission", "policy", "help"},
+		{"permission", "policy", "set", "--help"},
+	} {
+		code, stdout, stderr := runCLI(t, args...)
+		if code != 0 || (!strings.Contains(stdout, "Usage:") && !strings.Contains(stdout, "usage:")) || stderr != "" {
+			t.Fatalf("%v = exit %d stdout=%q stderr=%q, want exit 0 usage on stdout", args, code, stdout, stderr)
+		}
+	}
+}

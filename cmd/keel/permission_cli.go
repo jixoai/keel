@@ -26,6 +26,11 @@ func runPermissionCmd(args []string, stdout, stderr io.Writer) int {
 		permissionUsage(stderr)
 		return 2
 	}
+	switch strings.TrimSpace(args[0]) {
+	case "help", "--help", "-h":
+		permissionUsage(stdout)
+		return 0
+	}
 	// The closed module table owns the grammar for `permission policy ...`; an
 	// unknown verb/usage error is exit 2 before any request. The operator host
 	// keeps --help readable.
@@ -49,16 +54,20 @@ Usage:
   keel permission policy list [--subject-kind <kind>] [--subject-id <id>] [--kind <kind>] [--json|--ids]
   keel permission policy show <policyId> [--json]
   keel permission policy set --subject-kind <kind> --subject-id <id> --default allow|deny
-                             [--rule <mode,name=..> ...] [--rules-json <json>]
-                             [--reason <text>] [--request-id <id>] [--consent <decisionId>] [--json]
+                             [--kind <kind>] [--rule <mode,name=..> ...] [--rules-json <json>]
+                             [--reason <text>] [--request-id <id>] [--consent <decisionId>]
+                             [--no-wait] [--json]
   keel permission policy delete <policyId> [--reason <text>] [--request-id <id>]
-                                 [--consent <decisionId>] [--json]
+                                 [--consent <decisionId>] [--no-wait] [--json]
 
 Every policy verb requires shell.exec.policy. A write that widens the effective
 executable view opens a durable operator approval question and exits 3 with the
-decision id (consentRequired:true); a human holding shell.exec.policy answers
-it at POST /v1/policy-approvals/{decisionId}, then the same command with the
-same --request-id and --consent <decisionId> applies the change once.
+decision id (consentRequired:true, answerUrl); a human holding shell.exec.policy
+answers it at POST /v1/policy-approvals/{decisionId}, then the same command with
+the same --request-id and --consent <decisionId> applies the change once.
+--no-wait is accepted (the CLI never blocks on an open decision; exit 3 is
+immediate pending behavior). A terminal refusal (denied, expired, invalid
+handle) exits 1 with its own code.
 
 Common flags:
   --server <addr>           keel serve address (default $KEEL_SERVE_ADDR or 127.0.0.1:13750)
@@ -179,9 +188,18 @@ func policyCLIError(err error) error {
 	if !anAPIError(err, &refusal) {
 		return typed
 	}
+	// Only an open, unanswered question is the pending exit-3 contract; a
+	// refusal the server marked terminal (consentRequired false/absent) stays
+	// an ordinary exit-1 error with its own code.
+	if !refusal.ConsentRequired {
+		return &modulecli.Error{
+			Code: typed.Code, Message: typed.Message, Hint: typed.Hint,
+			DecisionID: refusal.DecisionID, Reasons: refusal.Reasons, AnswerURL: refusal.AnswerURL,
+		}
+	}
 	return &modulecli.PermissionPolicyApproval{
 		DecisionID: refusal.DecisionID, ConsentRequired: true, Reasons: refusal.Reasons,
-		Code: typed.Code, Message: typed.Message,
+		AnswerURL: refusal.AnswerURL, Code: typed.Code, Message: typed.Message,
 	}
 }
 

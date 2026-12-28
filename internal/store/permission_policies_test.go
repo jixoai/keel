@@ -287,3 +287,41 @@ func TestSQLitePermissionPoliciesSchemaV32(t *testing.T) {
 		t.Fatalf("inspect v32 schema: %v", err)
 	}
 }
+
+// TestSQLitePermissionPoliciesCAS pins the compare-and-swap contract used by
+// the HTTP/OwnerBot policy writers: create (expected 0) conflicts with an
+// existing row, update requires the stored revision, and delete with an
+// expected revision conflicts when the row moved.
+func TestSQLitePermissionPoliciesCAS(t *testing.T) {
+	st := openSQLiteTestStore(t, filepath.Join(t.TempDir(), "policies-cas.db"))
+	ctx := context.Background()
+	tenant := sqlitePolicyTenant(t, st)
+	record := policyRecord(tenant, PermissionPolicySubjectTenant, tenant.String(), execpolicy.ModeAllow,
+		execpolicy.Rule{Mode: execpolicy.ModeDeny, Name: "vite"})
+	created, wasCreated, err := st.UpsertPermissionPolicyCAS(ctx, record, 0)
+	if err != nil || !wasCreated || created.Revision != 1 {
+		t.Fatalf("CAS create = %+v created=%v err=%v", created, wasCreated, err)
+	}
+	if _, _, err := st.UpsertPermissionPolicyCAS(ctx, record, 0); !errors.Is(err, ErrPermissionPolicyExists) {
+		t.Fatalf("CAS duplicate create err = %v, want ErrPermissionPolicyExists", err)
+	}
+	update := record
+	update.ID = created.ID
+	update.Policy = execpolicy.Policy{Default: execpolicy.ModeAllow, Rules: []execpolicy.Rule{{Mode: execpolicy.ModeDeny, Name: "node"}}}
+	if _, _, err := st.UpsertPermissionPolicyCAS(ctx, update, 7); !errors.Is(err, ErrPermissionPolicyRevisionConflict) {
+		t.Fatalf("CAS stale update err = %v, want revision conflict", err)
+	}
+	updated, wasCreated, err := st.UpsertPermissionPolicyCAS(ctx, update, 1)
+	if err != nil || wasCreated || updated.Revision != 2 {
+		t.Fatalf("CAS update = %+v created=%v err=%v", updated, wasCreated, err)
+	}
+	if err := st.DeletePermissionPolicyApprovedIfRevision(ctx, tenant, updated.ID, 1, uuid.New(), "stale", uuid.Nil, ""); !errors.Is(err, ErrPermissionPolicyRevisionConflict) {
+		t.Fatalf("CAS stale delete err = %v, want revision conflict", err)
+	}
+	if err := st.DeletePermissionPolicyApprovedIfRevision(ctx, tenant, updated.ID, 2, uuid.New(), "ok", uuid.Nil, ""); err != nil {
+		t.Fatalf("CAS delete: %v", err)
+	}
+	if _, err := st.GetPermissionPolicyByID(ctx, tenant, updated.ID); !errors.Is(err, ErrPermissionPolicyNotFound) {
+		t.Fatalf("deleted row still readable: %v", err)
+	}
+}

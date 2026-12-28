@@ -150,6 +150,35 @@ func ownerErrorFeedback(code, message string, extra map[string]any) toolsurface.
 
 	case toolsurface.CodePermissionDenied:
 		switch {
+		case strings.HasPrefix(stringExtra(extra, "code"), "policy_consent") ||
+			stringExtra(extra, "code") == "policy_not_approved":
+			// A hostExec policy loosening is an approval decision, not a missing
+			// key grant: the OwnerBot normally holds shell.exec.policy. Point the
+			// hint at the decision handle instead of telling the caller it lacks
+			// a key it holds.
+			code := stringExtra(extra, "code")
+			decisionID := stringExtra(extra, "decisionId")
+			answerURL := stringExtra(extra, "answerUrl")
+			switch code {
+			case "policy_not_approved":
+				feedback.Hint = fmt.Sprintf(
+					"The hostExec policy loosens the effective executable view and needs operator approval. "+
+						"Decision %s is open: answer %s as a human holding shell.exec.policy, then retry this "+
+						"exact call with the same requestId and consent set to the decisionId. The stored policy is unchanged.",
+					decisionID, answerURL)
+			case "policy_consent_denied":
+				feedback.Hint = "The operator denied the hostExec policy loosening decision, so the stored policy is " +
+					"unchanged. Retry the loosening with a new requestId (or no requestId) to ask again; do not reuse the denied decisionId."
+			case "policy_consent_expired":
+				feedback.Hint = "The hostExec policy approval decision expired or was cancelled, so the stored policy is " +
+					"unchanged. Retry the loosening with a new requestId (or no requestId) to ask again."
+			case "policy_consent_unavailable":
+				feedback.Hint = "HostExec policy loosening consent needs the deployment decision broker, which is not wired. " +
+					"Retrying cannot succeed; tighten the policy instead or ask the operator to wire decisions."
+			default:
+				feedback.Hint = "The consent handle does not authorize this exact hostExec change and caller. Send the " +
+					"request without consent to open a fresh approval decision, or reuse the decisionId returned by the refusal."
+			}
 		case status == "desk_permission_denied":
 			feedback.Hint = "The Desk CU token lacks the profile scope configure_cu needs. Issue or rotate the Keel " +
 				"pairing token with cu.profile.read and cu.profile.write (the Keel cu.configure grant does not grant " +

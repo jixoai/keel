@@ -61,7 +61,7 @@ Status: **design-only contract**. All implementation slices are unchecked in
   (`Transport.Decide` `:182`, `Answer` `:365`; owner + exact parent-session
   gate; `GuardianKind = approval.KindGuardian` = `"sandbox.guardian"`
   `internal/approval/approval.go:65`; answer route
-  `internal/harnessapi/decisions.go:263-355`).
+  `internal/harnessapi/decisions.go:400-465`).
 - Host execution lives in `internal/sandbox/hostexec.go` (`os/exec` owner):
   `buildHostCommands` (`:47`), `runHostCommand` (`:77`), argv path translation
   (`:132-430`), `hostCommandEnv` (`:506-546`, sanitized PATH/HOME/TMPDIR,
@@ -93,7 +93,7 @@ Status: **design-only contract**. All implementation slices are unchecked in
 - Built-in groups (`internal/access/builtin.go:67-73,121`) grant `shell.exec` in
   `bot-operator`/`tenant-admin` (via `allKeysAt`), and the OwnerBot seed grants
   every tenant-scope key (`cmd/keel/owner_bot.go:66-77,311`). OwnerBot
-  `create_bot`/`update_bot` derive keys from tools (`cmd/keel/owner_tool.go:589-664`)
+  `create_bot`/`update_bot` derive keys from tools (`cmd/keel/owner_tool.go:1086-1165`)
   and `permissions` is currently only a key list (`internal/toolsurface/owner.go:82`).
 - Storage: `permission_grants`, `permission_groups`,
   `permission_group_grants` in `internal/store/schema.sql:1717-1788`; no policy
@@ -268,7 +268,7 @@ normalized against `/`), which matches gbash's shell lookup on POSIX; on the
 unsupported Windows platform host execution is typed-unsupported and the path
 check follows gbash's own lookup.
 
-For `create_bot`, `cmd/keel/owner_tool.go:342-375` creates a fresh independent
+For `create_bot`, `cmd/keel/owner_tool.go:814-848` creates a fresh independent
 Bot account, Profile and Bot; there is no account-level creator chain to
 inherit from. The real semantics are therefore: (a) an omitted policy means the
 new Bot/account has no policy row and its session inherits the tenant default
@@ -462,7 +462,7 @@ existing decision chain semantics of #159:
   guardian rule is refused at write (no single declaring owner exists across
   tenants); the shared pending/answer authorizer is one new seam used by both
   the sandbox guardian and the bash host-exec guardian, extending the existing
-  `GuardianAnswers` hook (`internal/harnessapi/decisions.go:263-355`) so the
+  `GuardianAnswers` hook (`internal/harnessapi/decisions.go:400-465`) so the
   answer route resolves authority by the pending request's kind+scope instead
   of routing every `approval.KindGuardian` to `sandboxService`. The sandbox
   path keeps its existing owner rule unchanged; the bash path binds the
@@ -481,7 +481,7 @@ existing decision chain semantics of #159:
   `sandbox decide` action stays unchanged for sandbox requests.
 - Only the owner principal in the exact parent session may answer; the HTTP
   `session.write` gate alone is not enough (existing `GuardianAnswers`
-  `internal/harnessapi/decisions.go:328-355` pattern is reused).
+  `internal/harnessapi/decisions.go:450-465` pattern is reused).
 - A session-less run cannot ask: `guardian_unavailable`; never auto-allow.
 - All decisions are audited with request, rule, resolved command, decision,
   decider, deadline.
@@ -736,7 +736,7 @@ for review, not for re-asking the Owner.
    stays for the sandbox path. Alternative: reuse
    `sandbox.guardian` + a scope discriminator (smaller diff, but every
    `KindGuardian` answer is currently routed to `sandboxService` at
-   `internal/harnessapi/decisions.go:267`, so the discriminator must be threaded
+   `internal/harnessapi/decisions.go:400`, so the discriminator must be threaded
    through that route anyway).
 2. **Policy `pattern` grammar.** Recommended: bounded shell-glob on the
    command basename (`*`, `?`, `[class]`, no `/`, max 64 chars, case-sensitive

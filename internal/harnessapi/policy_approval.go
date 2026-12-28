@@ -148,11 +148,10 @@ func (s *Server) authorizePolicyDecisionAnswer(w http.ResponseWriter, r *http.Re
 		writeDenied(w, granted)
 		return "", "", false
 	}
-	actor := edge.AccountID.String()
-	if header := strings.TrimSpace(r.Header.Get("X-Keel-Actor")); header != "" {
-		actor = header
-	}
-	return trimActor(actor), edge.Kind, true
+	// The approver attribution is the authenticated account, never a
+	// client-supplied header: X-Keel-Actor is advisory display text elsewhere,
+	// but approved_by on a policy audit row must name the verified operator.
+	return trimActor(edge.AccountID.String()), edge.Kind, true
 }
 
 // recordPolicyRefusal writes one `permission_policy.write` audit row with result

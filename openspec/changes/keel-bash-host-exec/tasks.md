@@ -25,7 +25,7 @@
       `internal/access/{keys.go:130,408,grants.go:13-15,authorize.go:80-148,builtin.go:67-73}`,
       `internal/toolsurface/{permissions.go:86-87,bash.go:33}`,
       `internal/botteam/coherence.go:45-46`, `internal/harnessext/shell.go:163-235`,
-      `internal/approval/approval.go:65-71`; `internal/harnessapi/decisions.go:263-355` (guardian answer gate at `:267`); `internal/architecture/bashbridge_boundary_test.go:17-30`, `internal/harnessapi/decisions.go:263-355`,
+      `internal/approval/approval.go:65-71`; `internal/harnessapi/decisions.go:400-465` (guardian answer gate at `:400`); `internal/architecture/bashbridge_boundary_test.go:17-30`, `internal/harnessapi/decisions.go:400-465`,
       `internal/store/schema.sql:1717-1793`, `internal/store/sqliteadapter/schema.go:89-110`,
       `openspec/changes/keel-sandbox/{proposal,design}.md` and
       `specs/sandbox/spec.md:197`, `openspec/changes/keel-bash-modules/tasks.md:243`,
@@ -284,8 +284,8 @@
       session; `account`: that account's principal; `session`: that session's
       principal in the exact bound parent session; tenant guardian refused at
       write) through a shared pending/answer authorizer that extends the
-      `GuardianAnswers` hook (`internal/harnessapi/decisions.go:263-355`; note
-      `:267` currently routes every `approval.KindGuardian` to `sandboxService`)
+      `GuardianAnswers` hook (`internal/harnessapi/decisions.go:400-465`; note
+      `:400` currently routes every `approval.KindGuardian` to `sandboxService`)
       by kind+scope; add a dedicated `bash.host_exec.guardian` kind to
       `approval.IsApprovalKind` (`internal/approval/approval.go:67-71`) and map
       it to `approval.ModeConfirm` in `approval.Mode`
@@ -424,7 +424,7 @@
 - [x] 3.3 OwnerBot tool: `create_bot`/`update_bot` accept an optional
       `hostExec` policy object (`internal/toolsurface/owner.go` schema/description,
       `cmd/keel/owner_tool.go`). Real semantics: `create_bot` creates an
-      independent Bot account (`owner_tool.go:342-375`), so an omitted policy
+      independent Bot account (`owner_tool.go:814-848`), so an omitted policy
       writes no bot-scope row and the new Bot/account inherits the tenant
       default (all-open) — not the creator's policy; a requested policy is a
       bot-scope row and MUST be narrower-or-equal per executable name than the
@@ -461,19 +461,42 @@
 - [x] 3.6 Gates: `gofmt -l .`, `go vet ./...`, `go test -race -p 1` touched
       packages, `internal/architecture/...`, `openspec validate
       keel-bash-host-exec --strict`, `git diff --check`, `check-citations`.
-      Evidence: S3 gate transcript: `gofmt -l .` empty; `git diff --check` clean;
-      `go vet ./...` clean; `go test -race -p 1` touched packages
-      (`internal/harnessapi`, `internal/access`, `internal/accessgate`,
-      `internal/modulecli`, `internal/store`, `internal/toolsurface`,
-      `internal/harnessext`; `internal/policyconsent` no test files) all `ok`;
-      `go test ./internal/architecture/...` `ok`; `TMPDIR=/private/tmp go test
-      ./cmd/keel` `ok 44.718s`; `bunx @fission-ai/openspec@2.4.2 validate
-      --strict keel-bash-host-exec` -> `Change 'keel-bash-host-exec' is valid`,
-      exit 0 (only INFO: sandbox archive prerequisite; no warnings); `node
+      Evidence: S3 gate transcript (fix round included): `gofmt -l .` empty;
+      `git diff --check` clean; `go vet ./...` clean; `go test -race -p 1`
+      touched packages (`internal/harnessapi`, `internal/access`,
+      `internal/accessgate`, `internal/modulecli`, `internal/store`,
+      `internal/toolsurface`, `internal/harnessext`, `internal/policyconsent`,
+      `cmd/keel`) all `ok`; `go test ./internal/architecture/...` `ok`;
+      `TMPDIR=/private/tmp go test ./cmd/keel` `ok`; `bunx
+      @fission-ai/openspec@2.4.2 validate --strict keel-bash-host-exec` ->
+      `Change 'keel-bash-host-exec' is valid`, exit 0 (only INFO: sandbox
+      archive prerequisite; no warnings); `node
       site/scripts/check-citations.mjs` -> `CITATIONS OK (1508)` after
       repointing shifted docs in `site/docs/**` and updating
       `site/citations.lock.json`; `GOOS=windows go vet` + `go test -c` touched
-      packages exit 0.
+      packages exit 0. Review-fix evidence (Axis A/B/C round): A1/B-P1-4
+      (`TestOwnerToolHostExecPolicyCreateAndUpdate` key-removed create/update
+      refusal + no residue + refused update leaves name unchanged), A2
+      (`TestDescribeLooseningExecutableRemapIsLoosening`,
+      `TestPermissionPolicyExecutableRemapRequiresConsent`), A3/B-P1-2
+      (`TestOwnerToolHostExecPolicyCreateAndUpdate` production open + HTTP
+      answer), A4/B-P1-1
+      (`TestPermissionPolicyCreateLooseningConsentRetryAndReplay`),
+      A5 (OwnerBot refusal audit in the same test), A6
+      (`TestPolicyApprovalIgnoresActorHeader`), A7/B-P2-3/B-P2-4
+      (`TestHostExecPolicyApprovalSessionReservedAndFiltered`,
+      `TestServeReservedSessionIDIncludesPolicyApprovals`,
+      `TestPolicyDecisionNamespaceIsReservedOnGenericRoutes`), B-P1-3
+      (`TestOwnerToolHostExecAncestorAndEscalation`), B-P1-5
+      (`TestPermissionPolicyReplayIsIdempotent`,
+      `TestSQLitePermissionPoliciesCAS`), B-P1-6
+      (`TestPolicyApprovalTerminalRefusalsAndUnwired`,
+      `TestPermissionPolicyCLIDeniedAndHelp`), B-P2-1/B-P2-2
+      (`TestPermissionPolicyNoWaitAndHelp`,
+      `TestPermissionPolicyCLIDeniedAndHelp`), B-P2-5
+      (`TestPermissionPolicySubjectValidation`), B-P2-6
+      (`internal/policyconsent/policyconsent_test.go`,
+      `TestDescribeLooseningExecutableRemapIsLoosening`).
 
 ## 4. Slice S4 — settings UI, docs, evidence and review
 

@@ -314,8 +314,8 @@ func TestPermissionPolicySessionSubjectNarrowsAndLooseningConsent(t *testing.T) 
 		"rules": []map[string]any{}, "reason": "self minted", "requestId": "session-open-1",
 		"decisionId": uuid.NewString(),
 	})
-	if status != http.StatusForbidden || minted["code"] != "policy_not_approved" {
-		t.Fatalf("self-minted session handle = %d %v", status, minted)
+	if status != http.StatusForbidden || minted["code"] != "policy_consent_invalid" {
+		t.Fatalf("self-minted session handle = %d %v, want policy_consent_invalid", status, minted)
 	}
 	// The stored row is still the narrowing revision 1.
 	status, still := world.do(a.tenant, "admin", http.MethodGet, "/v1/permission-policies/"+policyID, nil)
@@ -372,8 +372,8 @@ func TestPermissionPolicySessionSubjectNarrowsAndLooseningConsent(t *testing.T) 
 	// Self-minted decision id in the delete query is refused too.
 	status, deletedMinted := world.do(a.tenant, "admin", http.MethodDelete,
 		"/v1/permission-policies/"+secondID+"?requestId=session-del-1&decisionId="+uuid.NewString(), nil)
-	if status != http.StatusForbidden || deletedMinted["code"] != "policy_not_approved" {
-		t.Fatalf("self-minted session delete handle = %d %v", status, deletedMinted)
+	if status != http.StatusForbidden || deletedMinted["code"] != "policy_consent_invalid" {
+		t.Fatalf("self-minted session delete handle = %d %v, want policy_consent_invalid", status, deletedMinted)
 	}
 	if status, answered := world.do(a.tenant, "admin", http.MethodPost, "/v1/policy-approvals/"+deleteDecision,
 		map[string]any{"optionId": "allow"}); status != http.StatusOK {
@@ -512,8 +512,8 @@ func TestPermissionPolicySessionChildCannotLoosenItself(t *testing.T) {
 		"rules": []map[string]any{}, "reason": "child self loosen", "requestId": "child-loosen-1",
 		"decisionId": uuid.NewString(),
 	})
-	if status != http.StatusForbidden || minted["code"] != "policy_not_approved" {
-		t.Fatalf("child self-minted handle = %d %v", status, minted)
+	if status != http.StatusForbidden || minted["code"] != "policy_consent_invalid" {
+		t.Fatalf("child self-minted handle = %d %v, want policy_consent_invalid", status, minted)
 	}
 	// The machine/bot principal cannot answer the policy approval route, even
 	// with the policy key.

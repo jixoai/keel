@@ -58,13 +58,24 @@ const (
 	ActionSet       = "set"
 	ActionDelete    = "delete"
 	ActionBotUpdate = "bot_update"
+	ActionBotCreate = "bot_create"
 )
 
 var (
-	// ErrNotApproved reports that the supplied handle is missing, malformed,
-	// bound to a different change/caller, still open, denied, expired, or not
-	// answered by a human operator.
+	// ErrNotApproved is the base refusal: the supplied handle is missing,
+	// malformed, bound to a different change/caller, still open, denied,
+	// expired, or not answered by a human operator.
 	ErrNotApproved = errors.New("policy consent is not approved for this change")
+	// ErrPending reports that the approval decision is still open: the caller
+	// must answer the decision and replay the same request (exit 3/pending).
+	ErrPending = fmt.Errorf("%w: the approval decision is still open", ErrNotApproved)
+	// ErrDenied reports that the operator answered deny.
+	ErrDenied = fmt.Errorf("%w: the operator denied the approval", ErrNotApproved)
+	// ErrExpired reports that the approval decision timed out or was cancelled.
+	ErrExpired = fmt.Errorf("%w: the approval decision expired or was cancelled", ErrNotApproved)
+	// ErrInvalid reports that the handle does not authorize this exact change
+	// (self-minted, malformed, bound to another caller/document).
+	ErrInvalid = fmt.Errorf("%w: the consent handle does not authorize this change", ErrNotApproved)
 	// ErrUnavailable reports that the decision primitive is not wired.
 	ErrUnavailable = errors.New("policy consent requires the decision broker, which is not wired")
 )
@@ -130,10 +141,16 @@ func canonicalCandidateDigest(req Request) (string, error) {
 	write(req.PolicyID.String())
 	write(fmt.Sprintf("%d", req.BeforeRevision))
 	if req.Candidate != nil {
+		// nil and empty Rules are the same policy document; canonicalize so the
+		// digest depends on the document, never on Go slice nilness.
+		rules := req.Candidate.Rules
+		if rules == nil {
+			rules = []execpolicy.Rule{}
+		}
 		raw, err := json.Marshal(struct {
 			Default execpolicy.RuleMode `json:"default"`
 			Rules   []execpolicy.Rule   `json:"rules"`
-		}{Default: req.Candidate.Default, Rules: req.Candidate.Rules})
+		}{Default: req.Candidate.Default, Rules: rules})
 		if err != nil {
 			return "", fmt.Errorf("policyconsent: encode candidate: %w", err)
 		}
@@ -177,6 +194,22 @@ func Prompt(req Request) string {
 	b.WriteString("\n")
 	if req.Candidate != nil {
 		fmt.Fprintf(&b, "Candidate: default %s, %d rule(s)\n", req.Candidate.Default, len(req.Candidate.Rules))
+		for _, rule := range req.Candidate.Rules {
+			parts := []string{string(rule.Mode)}
+			if rule.Name != "" {
+				parts = append(parts, "name="+rule.Name)
+			}
+			if rule.Pattern != "" {
+				parts = append(parts, "pattern="+rule.Pattern)
+			}
+			if rule.Alias != "" {
+				parts = append(parts, "alias="+rule.Alias)
+			}
+			if rule.Executable != "" {
+				parts = append(parts, "executable="+rule.Executable)
+			}
+			fmt.Fprintf(&b, "  - %s\n", strings.Join(parts, " "))
+		}
 	}
 	if req.PolicyID != uuid.Nil {
 		fmt.Fprintf(&b, "Policy id: %s\n", req.PolicyID)
@@ -230,7 +263,7 @@ func Verify(ctx context.Context, broker *harnessext.DecisionBroker, req Request,
 	}
 	given, err := uuid.Parse(strings.TrimSpace(decisionID))
 	if err != nil || given == uuid.Nil {
-		return Verified{}, fmt.Errorf("%w: the consent handle is not a decision id", ErrNotApproved)
+		return Verified{}, fmt.Errorf("%w: the consent handle is not a decision id", ErrInvalid)
 	}
 	requestID, err := DeriveRequestID(req)
 	if err != nil {
@@ -238,28 +271,34 @@ func Verify(ctx context.Context, broker *harnessext.DecisionBroker, req Request,
 	}
 	expected := harnessext.DecisionIDFor(req.TenantID, Session(req.TenantID), requestID)
 	if given != expected {
-		return Verified{}, fmt.Errorf("%w: the consent handle does not authorize this change", ErrNotApproved)
+		return Verified{}, fmt.Errorf("%w: the consent handle was not issued for this change", ErrInvalid)
 	}
 	decision, found := broker.Get(ctx, req.TenantID, Session(req.TenantID), expected)
 	if !found {
-		return Verified{}, fmt.Errorf("%w: approval decision not found", ErrNotApproved)
+		return Verified{}, fmt.Errorf("%w: approval decision not found", ErrInvalid)
 	}
 	if decision.Kind != Kind || decision.RequestID != requestID {
-		return Verified{}, fmt.Errorf("%w: the decision is not this policy approval", ErrNotApproved)
+		return Verified{}, fmt.Errorf("%w: the decision is not this policy approval", ErrInvalid)
 	}
-	if decision.Status != harnessext.DecisionAnswered {
-		return Verified{}, fmt.Errorf("%w: the approval decision is %s", ErrNotApproved, decision.Status)
+	switch decision.Status {
+	case harnessext.DecisionOpen:
+		return Verified{}, fmt.Errorf("%w (decision %s)", ErrPending, given)
+	case harnessext.DecisionTimedOut, harnessext.DecisionCancelled:
+		return Verified{}, fmt.Errorf("%w: the approval decision is %s", ErrExpired, decision.Status)
+	case harnessext.DecisionAnswered:
+	default:
+		return Verified{}, fmt.Errorf("%w: the approval decision is %s", ErrInvalid, decision.Status)
 	}
 	if decision.Answer == nil || decision.Answer.OptionID != AllowOption {
 		answered := "no answer"
 		if decision.Answer != nil && decision.Answer.OptionID != "" {
 			answered = "answered " + decision.Answer.OptionID
 		}
-		return Verified{}, fmt.Errorf("%w: the approver %s", ErrNotApproved, answered)
+		return Verified{}, fmt.Errorf("%w: the approver %s", ErrDenied, answered)
 	}
 	kind := strings.TrimSpace(decision.Answer.AnsweredByKind)
 	if strings.TrimSpace(decision.Answer.AnsweredBy) == "" || (kind != "human" && kind != "local") {
-		return Verified{}, fmt.Errorf("%w: the answer is not attributed to a human operator", ErrNotApproved)
+		return Verified{}, fmt.Errorf("%w: the answer is not attributed to a human operator", ErrInvalid)
 	}
 	return Verified{
 		DecisionID: given, RequestID: requestID,

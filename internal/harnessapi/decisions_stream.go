@@ -29,6 +29,7 @@ import (
 
 	"github.com/jixoai/keel/internal/access"
 	"github.com/jixoai/keel/internal/harnessext"
+	"github.com/jixoai/keel/internal/policyconsent"
 )
 
 const (
@@ -74,6 +75,12 @@ func (s *Server) streamDecisions(w http.ResponseWriter, r *http.Request) {
 	}
 	if s.cfg.Decisions == nil {
 		writeErr(w, http.StatusServiceUnavailable, errors.New("decisions are not wired"))
+		return
+	}
+	// Policy approval decisions live in a tenant-derived namespace outside the
+	// session stream: the generic SSE route must never snapshot or subscribe to
+	// it (they are read only through /v1/policy-approvals/{decisionId}).
+	if s.refusePolicyApprovalSession(w, tenantID, sessionID, "policy approval decisions are managed through /v1/policy-approvals/{decisionId}") {
 		return
 	}
 	// The same tenant/session boundary as the kernel stream: a foreign or
@@ -146,14 +153,22 @@ func (s *Server) streamDecisions(w http.ResponseWriter, r *http.Request) {
 		snapshotSeqs := make(map[string]int64)
 		if sub.HasSnapshot() {
 			snapshot := sub.Snapshot()
+			visible := make([]harnessext.Decision, 0, len(snapshot))
 			for _, decision := range snapshot {
+				if policyconsent.IsDecisionKind(decision.Kind) {
+					continue
+				}
 				snapshotSeqs[decision.DecisionID] = decision.Seq
+				visible = append(visible, decision)
 			}
-			if err := s.writeDecisionSnapshot(w, rc, sub, snapshot); err != nil {
+			if err := s.writeDecisionSnapshot(w, rc, sub, visible); err != nil {
 				return
 			}
 		} else {
 			for _, event := range sub.Replay() {
+				if policyconsent.IsDecisionKind(event.Decision.Kind) {
+					continue
+				}
 				if err := s.writeDecisionEvent(w, rc, sub.Epoch(), event); err != nil {
 					return
 				}
@@ -176,6 +191,9 @@ func (s *Server) streamDecisions(w http.ResponseWriter, r *http.Request) {
 					// connection; no transition is lost, only coalesced.
 					overflowed = true
 					break
+				}
+				if policyconsent.IsDecisionKind(event.Decision.Kind) {
+					continue
 				}
 				if seq, seen := snapshotSeqs[event.Decision.DecisionID]; seen && event.Decision.Seq <= seq {
 					continue

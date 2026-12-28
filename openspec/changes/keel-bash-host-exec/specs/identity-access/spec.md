@@ -63,8 +63,9 @@
 创建、更新或删除 `shell.host_exec` 策略 MUST 校验单策略语法（default、规则模式、
 name/pattern/alias/executable、根目录 containment）；写入 MUST 按该 subject 的有效链
 写入前 vs 写入后（候选替换该行）逐可解析可执行名比较，任一名称的决定变宽（deny >
-guardian > allow）即构成 loosening，MUST 需要与变更绑定的 operator 审批句柄；删除策略
-仅在至少一个名称变宽时才构成 loosening（否则中性）；自签句柄 MUST 被拒绝。每次拒绝或
+guardian > allow）或已允许名称的有效启动目标改变（规则 `executable` 映射变化）即构成
+loosening，MUST 需要与变更绑定的 operator 审批句柄；删除策略
+仅在至少一个名称变宽或启动目标改变时才构成 loosening（否则中性）；自签句柄 MUST 被拒绝。每次拒绝或
 获批的放松 MUST 写入审计（actor、subject、before/after revision、reason）；收紧写入
 在持 `shell.exec.policy` 时直接生效并审计。
 

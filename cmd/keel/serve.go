@@ -70,6 +70,7 @@ import (
 	"github.com/jixoai/keel/internal/pluginruntime"
 	"github.com/jixoai/keel/internal/pluginstorage"
 	"github.com/jixoai/keel/internal/pluginstore/storeadapter"
+	"github.com/jixoai/keel/internal/policyconsent"
 	"github.com/jixoai/keel/internal/provider"
 	"github.com/jixoai/keel/internal/quota"
 	"github.com/jixoai/keel/internal/sandbox"
@@ -2020,9 +2021,7 @@ func runServe(parent context.Context, opts serveOptions) error {
 		SessionCreator:    newAccountSessionOwner(st, product.access),
 		// Plugin approvals live in a per-tenant derived session; a client must
 		// not be able to create that row and mint questions there.
-		ReservedSessionID: func(tenantID, sessionID uuid.UUID) bool {
-			return sessionID == harnessext.PluginApprovalSessionID(tenantID)
-		},
+		ReservedSessionID: serveReservedSessionID,
 		// A tenant created through the operator API gets the same built-in
 		// permission-group presets as the serving tenant at boot (idempotent).
 		TenantCreated: func(ctx context.Context, tenantID uuid.UUID) error {
@@ -3398,6 +3397,14 @@ func newProductLayer(ctx context.Context, st *store.Store, hub *httpapi.Hub, ker
 // ownership (bot → account, initiator, optional team mission) before committing
 // the turn, so a new session is private from its first row. The turn itself goes
 // through the same TurnStarter triggers and sub-agents use.
+// serveReservedSessionID reports the tenant-derived decision namespaces a
+// client must never create/claim through POST /v1/sessions: plugin approvals
+// and policy approvals (change keel-bash-host-exec, #621; S3).
+func serveReservedSessionID(tenantID, sessionID uuid.UUID) bool {
+	return sessionID == harnessext.PluginApprovalSessionID(tenantID) ||
+		sessionID == policyconsent.Session(tenantID)
+}
+
 // permissionPolicyStore avoids assigning a typed-nil *store.Store to the
 // store interface: a nil pointer in a non-nil interface would pass the
 // harnessapi readiness check and panic on the first method call. A disabled

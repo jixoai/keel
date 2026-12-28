@@ -1215,6 +1215,10 @@ func (s *Server) invokeBot(w http.ResponseWriter, r *http.Request) {
 			writeIdentityError(w, http.StatusBadRequest, "invalid_session_id", "sessionId must be a UUID")
 			return
 		}
+		if s.reservedSessionID(tenantID, parsed) {
+			writeIdentityError(w, http.StatusBadRequest, "invalid_session_id", "sessionId is reserved for a server-owned namespace")
+			return
+		}
 		sessionID = parsed
 	}
 	result, err := s.cfg.StartBotSession(r.Context(), BotSessionRequest{

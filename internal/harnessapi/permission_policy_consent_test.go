@@ -85,8 +85,8 @@ func TestPermissionPolicyLooseningConsentApprovalFlow(t *testing.T) {
 		"subject": tenantSubject, "kind": "shell.host_exec", "default": "allow",
 		"rules": []map[string]any{}, "reason": "self minted", "requestId": "open-1", "decisionId": minted,
 	})
-	if status != http.StatusForbidden || body["code"] != "policy_not_approved" {
-		t.Fatalf("self-minted handle = %d %v", status, body)
+	if status != http.StatusForbidden || body["code"] != "policy_consent_invalid" {
+		t.Fatalf("self-minted handle = %d %v, want policy_consent_invalid", status, body)
 	}
 
 	// A replay with the open decision while unanswered is still refused.
@@ -134,7 +134,7 @@ func TestPermissionPolicyLooseningConsentApprovalFlow(t *testing.T) {
 		t.Fatalf("seed bot deny = %d %v", status, body)
 	}
 	status, body = env.do(http.MethodDelete, "/v1/permission-policies/"+bodyPolicyID(t, env, botSubject)+"?requestId=open-2&decisionId="+decisionID, nil)
-	if status != http.StatusForbidden || body["code"] != "policy_not_approved" {
+	if status != http.StatusForbidden || (body["code"] != "policy_consent_invalid" && body["code"] != "policy_consent_denied") {
 		t.Fatalf("reused decision for another change = %d %v", status, body)
 	}
 
@@ -220,8 +220,9 @@ func TestPermissionPolicyLooseningDenialAndMachineAnswer(t *testing.T) {
 	}); status != http.StatusCreated {
 		t.Fatalf("seed deny = %d %v", status, body)
 	}
-	// Delete loosening opens a question; answering deny refuses and audits.
-	status, body := env.do(http.MethodDelete, "/v1/permission-policies/"+bodyPolicyID(t, env, subject), nil)
+	// Delete loosening opens a question (same requestId as the replay); answering
+	// deny refuses with the terminal denied code and audits.
+	status, body := env.do(http.MethodDelete, "/v1/permission-policies/"+bodyPolicyID(t, env, subject)+"?requestId=del-1", nil)
 	if status != http.StatusForbidden || body["code"] != "policy_not_approved" {
 		t.Fatalf("delete loosening without handle = %d %v", status, body)
 	}
@@ -236,8 +237,11 @@ func TestPermissionPolicyLooseningDenialAndMachineAnswer(t *testing.T) {
 	status, body = env.do(http.MethodDelete, "/v1/permission-policies/"+bodyPolicyID(t, env, subject)+"?requestId=del-1&decisionId="+decisionID, map[string]any{
 		"requestId": "del-1", "decisionId": decisionID, "reason": "remove deny",
 	})
-	if status != http.StatusForbidden || body["code"] != "policy_not_approved" {
-		t.Fatalf("denied replay = %d %v", status, body)
+	if status != http.StatusForbidden || body["code"] != "policy_consent_denied" {
+		t.Fatalf("denied replay = %d %v, want policy_consent_denied", status, body)
+	}
+	if consent, _ := body["consentRequired"].(bool); consent {
+		t.Fatalf("denied replay still marked consentRequired: %v", body)
 	}
 	if status, got := env.do(http.MethodGet, "/v1/permission-policies?subjectKind=tenant&subjectId="+env.tenant.String(), nil); status != http.StatusOK || len(got["policies"].([]any)) != 1 {
 		t.Fatalf("denied delete changed the policy: %d %v", status, got)
@@ -368,5 +372,322 @@ func TestPolicyDecisionNamespaceIsReservedOnGenericRoutes(t *testing.T) {
 	status, body := env.do(http.MethodGet, "/v1/sessions/"+genericSession.String()+"/decisions/"+decisionID, nil)
 	if status != http.StatusNotFound {
 		t.Fatalf("generic get policy decision = %d %v, want 404", status, body)
+	}
+}
+
+// TestPermissionPolicyExecutableRemapRequiresConsent pins review A2 end-to-end:
+// a whitelist rule remapped to a different executable is a loosening even when
+// mode/name are unchanged; the approval prompt renders the candidate rules.
+func TestPermissionPolicyExecutableRemapRequiresConsent(t *testing.T) {
+	root := t.TempDir()
+	gitPath := filepath.Join(root, "git")
+	if err := os.WriteFile(gitPath, []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	otherPath := filepath.Join(root, "other-git")
+	if err := os.WriteFile(otherPath, []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	env := newPolicyEnv(t, []string{root})
+	subject := map[string]any{"kind": "tenant", "id": env.tenant.String()}
+	// Seed whitelist default deny + allow git (tightening from all-open).
+	if status, body := env.do(http.MethodPut, "/v1/permission-policies", map[string]any{
+		"subject": subject, "kind": "shell.host_exec", "default": "deny",
+		"rules": []map[string]any{{"mode": "allow", "name": "git"}},
+	}); status != http.StatusCreated {
+		t.Fatalf("seed whitelist = %d %v", status, body)
+	}
+	candidate := map[string]any{
+		"subject": subject, "kind": "shell.host_exec", "default": "deny",
+		"rules":  []map[string]any{{"mode": "allow", "name": "git", "executable": otherPath}},
+		"reason": "remap git", "requestId": "remap-1",
+	}
+	status, refusal := env.do(http.MethodPut, "/v1/permission-policies", candidate)
+	if status != http.StatusForbidden || refusal["code"] != "policy_not_approved" {
+		t.Fatalf("remap without consent = %d %v, want 403 pending", status, refusal)
+	}
+	reasons, _ := refusal["reasons"].([]any)
+	if len(reasons) == 0 || !strings.Contains(strings.Join(redStates(reasons), " "), "launch target") {
+		t.Fatalf("remap refusal reasons = %v", reasons)
+	}
+	decisionID, _ := refusal["decisionId"].(string)
+	decision, _ := refusal["decision"].(map[string]any)
+	prompt, _ := decision["prompt"].(string)
+	if !strings.Contains(prompt, "allow name=git executable="+otherPath) {
+		t.Fatalf("prompt does not render the mapped rule: %q", prompt)
+	}
+	if status, body := env.do(http.MethodPost, "/v1/policy-approvals/"+decisionID, map[string]any{"optionId": "allow"}); status != http.StatusOK {
+		t.Fatalf("approve remap = %d %v", status, body)
+	}
+	status, body := env.do(http.MethodPut, "/v1/permission-policies", map[string]any{
+		"subject": subject, "kind": "shell.host_exec", "default": "deny",
+		"rules":  []map[string]any{{"mode": "allow", "name": "git", "executable": otherPath}},
+		"reason": "remap git", "requestId": "remap-1", "decisionId": decisionID,
+	})
+	if status != http.StatusOK || body["policy"].(map[string]any)["revision"].(float64) != 2 {
+		t.Fatalf("approved remap replay = %d %v", status, body)
+	}
+}
+
+func redStates(values []any) []string {
+	out := make([]string, 0, len(values))
+	for _, v := range values {
+		if text, ok := v.(string); ok {
+			out = append(out, text)
+		}
+	}
+	return out
+}
+
+// TestPermissionPolicyCreateLooseningConsentRetryAndReplay pins review A4/B-P1-1:
+// a create (no row) binds PolicyID zero in the consent digest, so repeating
+// the same request re-addresses the same decision and an approved replay lands.
+func TestPermissionPolicyCreateLooseningConsentRetryAndReplay(t *testing.T) {
+	root := t.TempDir()
+	nodePath := filepath.Join(root, "node")
+	otherPath := filepath.Join(root, "other-node")
+	for _, path := range []string{nodePath, otherPath} {
+		if err := os.WriteFile(path, []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	env := newPolicyEnv(t, []string{root})
+	// A create on an absent bot scope keeps the deployment default all-open
+	// for the name, but mapping the allowed `node` rule to another executable
+	// changes its launch target: a loosening on create (policyID zero in the
+	// consent digest).
+	botSubject := map[string]any{"kind": "bot", "id": "bot-create-loosen"}
+	createBody := map[string]any{
+		"subject": botSubject, "kind": "shell.host_exec", "default": "allow",
+		"rules":  []map[string]any{{"mode": "allow", "name": "node", "executable": otherPath}},
+		"reason": "map node", "requestId": "bot-create-1",
+	}
+	status, refusal := env.do(http.MethodPut, "/v1/permission-policies", createBody)
+	if status != http.StatusForbidden || refusal["code"] != "policy_not_approved" {
+		t.Fatalf("create loosening = %d %v", status, refusal)
+	}
+	decisionID, _ := refusal["decisionId"].(string)
+	if decisionID == "" {
+		t.Fatalf("create loosening missing decisionId: %v", refusal)
+	}
+	status, again := env.do(http.MethodPut, "/v1/permission-policies", createBody)
+	if status != http.StatusForbidden || again["decisionId"] != decisionID {
+		t.Fatalf("create retry decision = %d %v, want same %s", status, again, decisionID)
+	}
+	if status, body := env.do(http.MethodPost, "/v1/policy-approvals/"+decisionID, map[string]any{"optionId": "allow"}); status != http.StatusOK {
+		t.Fatalf("approve create = %d %v", status, body)
+	}
+	replayBody := map[string]any{
+		"subject": botSubject, "kind": "shell.host_exec", "default": "allow",
+		"rules":  []map[string]any{{"mode": "allow", "name": "node", "executable": otherPath}},
+		"reason": "map node", "requestId": "bot-create-1", "decisionId": decisionID,
+	}
+	status, body := env.do(http.MethodPut, "/v1/permission-policies", replayBody)
+	if status != http.StatusCreated || body["created"] != true || body["policy"].(map[string]any)["revision"].(float64) != 1 {
+		t.Fatalf("approved create replay = %d %v", status, body)
+	}
+	// Replaying the applied change again is a no-op (same revision, replayed).
+	status, body = env.do(http.MethodPut, "/v1/permission-policies", replayBody)
+	if status != http.StatusOK || body["policy"].(map[string]any)["revision"].(float64) != 1 {
+		t.Fatalf("second approved replay = %d %v", status, body)
+	}
+	status, body = env.do(http.MethodPut, "/v1/permission-policies", createBody)
+	if status != http.StatusOK || body["policy"].(map[string]any)["revision"].(float64) != 1 {
+		t.Fatalf("no-handle requestId replay = %d %v", status, body)
+	}
+}
+
+// TestPolicyApprovalIgnoresActorHeader pins review A6: X-Keel-Actor is advisory
+// display text; the recorded approver is the authenticated account.
+func TestPolicyApprovalIgnoresActorHeader(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "vite"), []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	env := newPolicyEnv(t, []string{root})
+	subject := map[string]any{"kind": "tenant", "id": env.tenant.String()}
+	if status, body := env.do(http.MethodPut, "/v1/permission-policies", map[string]any{
+		"subject": subject, "kind": "shell.host_exec", "default": "allow",
+		"rules": []map[string]any{{"mode": "deny", "name": "vite"}},
+	}); status != http.StatusCreated {
+		t.Fatalf("seed deny = %d %v", status, body)
+	}
+	decisionID := ""
+	{
+		status, body := env.do(http.MethodDelete, "/v1/permission-policies/"+bodyPolicyID(t, env, subject)+"?requestId=spoof-1", nil)
+		if status != http.StatusForbidden {
+			t.Fatalf("delete ask = %d %v", status, body)
+		}
+		decisionID = body["decisionId"].(string)
+	}
+	req, err := http.NewRequest(http.MethodPost, env.server.URL+"/v1/policy-approvals/"+decisionID,
+		strings.NewReader(`{"optionId":"allow"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("X-Tenant-ID", env.tenant.String())
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-Keel-Actor", "somebody-else")
+	res, err := env.server.Client().Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("answer with actor header = %d", res.StatusCode)
+	}
+	decision, found := env.broker.Get(context.Background(), env.tenant, policyconsent.Session(env.tenant), uuid.MustParse(decisionID))
+	if !found || decision.Answer == nil || decision.Answer.AnsweredBy != envAccountID(env).String() {
+		t.Fatalf("approver attribution = %+v found=%v, want authenticated account", decision.Answer, found)
+	}
+	replay := map[string]any{"requestId": "spoof-1", "decisionId": decisionID, "reason": "remove deny"}
+	status, body := env.do(http.MethodDelete, "/v1/permission-policies/"+bodyPolicyID(t, env, subject), replay)
+	if status != http.StatusOK {
+		t.Fatalf("approved delete = %d %v", status, body)
+	}
+	events, err := env.st.ListAuthEvents(context.Background(), env.tenant,
+		store.AuthEventFilter{Kind: store.AuthEventPermissionPolicyWrite}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	foundApproved := false
+	for _, event := range events {
+		if event.Result == store.AuthResultOK && event.Detail["consent_decision_id"] == decisionID {
+			foundApproved = true
+			if event.Detail["approved_by"] != envAccountID(env).String() {
+				t.Fatalf("approved_by = %v, want authenticated account", event.Detail["approved_by"])
+			}
+		}
+	}
+	if !foundApproved {
+		t.Fatalf("approved audit missing: %+v", events)
+	}
+}
+
+// TestPermissionPolicyReplayIsIdempotent pins review B-P1-5: an approved
+// replay applied once stays at the same revision on repeated replay, with or
+// without the handle.
+func TestPermissionPolicyReplayIsIdempotent(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "node"), []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	env := newPolicyEnv(t, []string{root})
+	subject := map[string]any{"kind": "tenant", "id": env.tenant.String()}
+	if status, body := env.do(http.MethodPut, "/v1/permission-policies", map[string]any{
+		"subject": subject, "kind": "shell.host_exec", "default": "deny",
+		"rules": []map[string]any{{"mode": "allow", "name": "node"}},
+	}); status != http.StatusCreated {
+		t.Fatalf("seed = %d %v", status, body)
+	}
+	loosen := map[string]any{
+		"subject": subject, "kind": "shell.host_exec", "default": "allow",
+		"rules": []map[string]any{}, "reason": "open", "requestId": "replay-once",
+	}
+	status, refusal := env.do(http.MethodPut, "/v1/permission-policies", loosen)
+	if status != http.StatusForbidden {
+		t.Fatalf("ask = %d %v", status, refusal)
+	}
+	decisionID := refusal["decisionId"].(string)
+	if status, body := env.do(http.MethodPost, "/v1/policy-approvals/"+decisionID, map[string]any{"optionId": "allow"}); status != http.StatusOK {
+		t.Fatalf("approve = %d %v", status, body)
+	}
+	replay := map[string]any{
+		"subject": subject, "kind": "shell.host_exec", "default": "allow",
+		"rules": []map[string]any{}, "reason": "open", "requestId": "replay-once", "decisionId": decisionID,
+	}
+	status, body := env.do(http.MethodPut, "/v1/permission-policies", replay)
+	if status != http.StatusOK || body["policy"].(map[string]any)["revision"].(float64) != 2 {
+		t.Fatalf("first replay = %d %v", status, body)
+	}
+	for i := 0; i < 2; i++ {
+		status, body = env.do(http.MethodPut, "/v1/permission-policies", replay)
+		if status != http.StatusOK || body["policy"].(map[string]any)["revision"].(float64) != 2 {
+			t.Fatalf("repeat handle replay %d = %d %v", i, status, body)
+		}
+		status, body = env.do(http.MethodPut, "/v1/permission-policies", loosen)
+		if status != http.StatusOK || body["policy"].(map[string]any)["revision"].(float64) != 2 {
+			t.Fatalf("repeat no-handle replay %d = %d %v", i, status, body)
+		}
+	}
+}
+
+// TestPolicyApprovalTerminalRefusalsAndUnwired pins review B-P1-6/B-P3:
+// terminal consent refusals carry distinct codes and no consentRequired; an
+// unwired decision broker answers a typed 503; a malformed decisionId is never
+// echoed into the refusal body or audit.
+func TestPolicyApprovalTerminalRefusalsAndUnwired(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "vite"), []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	env := newPolicyEnv(t, []string{root})
+	subject := map[string]any{"kind": "tenant", "id": env.tenant.String()}
+	if status, body := env.do(http.MethodPut, "/v1/permission-policies", map[string]any{
+		"subject": subject, "kind": "shell.host_exec", "default": "allow",
+		"rules": []map[string]any{{"mode": "deny", "name": "vite"}},
+	}); status != http.StatusCreated {
+		t.Fatalf("seed deny = %d %v", status, body)
+	}
+	// Malformed / non-UUID handle: 403 policy_consent_invalid, not echoed.
+	policyID := bodyPolicyID(t, env, subject)
+	status, body := env.do(http.MethodDelete, "/v1/permission-policies/"+policyID+"?decisionId=not-a-uuid", nil)
+	if status != http.StatusForbidden || body["code"] != "policy_consent_invalid" || body["consentRequired"] == true {
+		t.Fatalf("malformed handle = %d %v", status, body)
+	}
+	if _, echoed := body["decisionId"]; echoed {
+		t.Fatalf("malformed decisionId echoed: %v", body)
+	}
+	// Expired decision: terminal expired code, no consentRequired.
+	requestID := "expired-1"
+	status, refusal := env.do(http.MethodDelete, "/v1/permission-policies/"+policyID+"?requestId="+requestID, nil)
+	if status != http.StatusForbidden || refusal["code"] != "policy_not_approved" {
+		t.Fatalf("delete ask = %d %v", status, refusal)
+	}
+	decisionID := refusal["decisionId"].(string)
+	decisionUUID := uuid.MustParse(decisionID)
+	// Expire it by cancelling through the broker (same namespace).
+	if !env.broker.CancelDecision(context.Background(), env.tenant, policyconsent.Session(env.tenant), decisionUUID, "test expired") {
+		t.Fatal("cancel decision returned false")
+	}
+	status, body = env.do(http.MethodDelete, "/v1/permission-policies/"+policyID+"?requestId="+requestID+"&decisionId="+decisionID, nil)
+	if status != http.StatusForbidden || body["code"] != "policy_consent_expired" || body["consentRequired"] == true {
+		t.Fatalf("expired replay = %d %v, want policy_consent_expired", status, body)
+	}
+	if hint, _ := body["hint"].(string); !strings.Contains(hint, "different requestId") {
+		t.Fatalf("expired hint does not suggest a new requestId: %v", body)
+	}
+	// After a terminal decision, a new requestId opens a fresh question.
+	status, fresh := env.do(http.MethodDelete, "/v1/permission-policies/"+policyID+"?requestId=expired-2", nil)
+	if status != http.StatusForbidden || fresh["code"] != "policy_not_approved" || fresh["decisionId"] == decisionID {
+		t.Fatalf("fresh request after terminal = %d %v", status, fresh)
+	}
+
+	// Unwired decision broker: typed 503 policy_consent_unavailable, never a
+	// pending 403 that would send the CLI into an exit-3 dead end.
+	noDecisions := New(Config{
+		Identity: env.st, Access: &permittingAccess{}, Decisions: nil,
+		PermissionPolicies: env.st, PolicyExecutableRoots: []string{root}, Logger: testLogger(),
+	})
+	noDecisionsServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := auth.WithPrincipal(r.Context(), auth.Principal{
+			Kind: auth.PrincipalHuman, TenantID: env.tenant, AccountID: envAccountID(env), IsSuperAdmin: true,
+		})
+		noDecisions.ServeHTTP(w, r.WithContext(ctx))
+	}))
+	t.Cleanup(noDecisionsServer.Close)
+	req, err := http.NewRequest(http.MethodDelete, noDecisionsServer.URL+"/v1/permission-policies/"+policyID, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("X-Tenant-ID", env.tenant.String())
+	res, err := noDecisionsServer.Client().Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := io.ReadAll(res.Body)
+	res.Body.Close()
+	if res.StatusCode != http.StatusServiceUnavailable || !strings.Contains(string(raw), "policy_consent_unavailable") {
+		t.Fatalf("unwired broker = %d %s, want 503 policy_consent_unavailable", res.StatusCode, raw)
 	}
 }

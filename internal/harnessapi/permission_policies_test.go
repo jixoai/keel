@@ -615,3 +615,44 @@ func TestPermissionPolicyPatternWideningRefusedHTTP(t *testing.T) {
 		}
 	})
 }
+
+// TestPermissionPolicySubjectValidation pins review B-P2-5: a tenant-scope
+// policy must name the request tenant (not a foreign UUID), and malformed
+// non-tenant subjects are refused; valid bot/session/account subjects work.
+func TestPermissionPolicySubjectValidation(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "node"), []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	env := newPolicyEnv(t, []string{root})
+	foreignTenant := uuid.NewString()
+	status, body := env.do(http.MethodPut, "/v1/permission-policies", map[string]any{
+		"subject": map[string]any{"kind": "tenant", "id": foreignTenant},
+		"kind":    "shell.host_exec", "default": "allow",
+		"rules": []map[string]any{{"mode": "deny", "name": "node"}},
+	})
+	if status != http.StatusBadRequest || body["code"] != "invalid_policy" {
+		t.Fatalf("foreign tenant subject = %d %v, want 400 invalid_policy", status, body)
+	}
+	// No orphan row was written.
+	policies, err := env.st.ListPermissionPolicies(context.Background(), env.tenant, store.PermissionPolicyFilter{}, 0)
+	if err != nil || len(policies) != 0 {
+		t.Fatalf("foreign tenant subject wrote rows: %+v err=%v", policies, err)
+	}
+	// An account subject that is not a UUID is refused.
+	status, body = env.do(http.MethodPut, "/v1/permission-policies", map[string]any{
+		"subject": map[string]any{"kind": "account", "id": "not-a-uuid"},
+		"kind":    "shell.host_exec", "default": "allow",
+	})
+	if status != http.StatusBadRequest || body["code"] != "invalid_policy" {
+		t.Fatalf("non-uuid account subject = %d %v, want 400", status, body)
+	}
+	// A bot subject is a handle and must be non-empty; an empty id is refused.
+	status, body = env.do(http.MethodPut, "/v1/permission-policies", map[string]any{
+		"subject": map[string]any{"kind": "bot", "id": ""},
+		"kind":    "shell.host_exec", "default": "allow",
+	})
+	if status != http.StatusBadRequest {
+		t.Fatalf("empty bot subject = %d %v, want 400", status, body)
+	}
+}

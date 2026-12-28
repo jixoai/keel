@@ -218,12 +218,13 @@ isolation is claimed.
 
 ### Requirement: Policy writes need consent for loosening and are audited
 
-A policy write MUST be compared over the subject's effective chain before vs
-after the write (the chain with the subject's row replaced by the candidate);
-any command name whose before decision is stricter than after (deny > guardian
-> allow) MUST make the write a loosening and require an operator-bound consent
-handle; a self-minted token MUST NOT count; the refusal or approved loosening
-MUST be audited. A tightening write MUST be accepted under `shell.exec.policy`.
+A policy write MUST compare the subject's effective chain before vs after
+(candidate replacing its row) over resolvable executable names. Any name whose
+decision becomes less restrictive (deny > guardian > allow), or whose launch
+target changes (rule `executable` mapping), MUST be a loosening requiring an
+operator-bound consent handle. A self-minted token MUST NOT count; refusals and
+approved loosenings MUST be audited; tightening MUST be accepted under
+`shell.exec.policy`.
 
 #### Scenario: loosening without consent is refused
 - **GIVEN** a tenant policy `default:"deny"` and a caller with `shell.exec.policy`

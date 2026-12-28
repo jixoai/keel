@@ -50,6 +50,7 @@ type Error struct {
 	DecisionID      string   `json:"decisionId,omitempty"`
 	ConsentRequired bool     `json:"consentRequired,omitempty"`
 	Reasons         []string `json:"reasons,omitempty"`
+	AnswerURL       string   `json:"answerUrl,omitempty"`
 }
 
 // Error renders the document for human mode and satisfies error, so a reader

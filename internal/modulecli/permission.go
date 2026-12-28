@@ -137,7 +137,35 @@ func permissionPolicySubcommand(args []string) (string, []string, bool) {
 	return "", nil, false
 }
 
+const permissionPolicyUsageText = `Usage:
+  keel permission policy list [--subject-kind <kind>] [--subject-id <id>] [--kind <kind>] [--json|--ids]
+  keel permission policy show <policyId> [--json]
+  keel permission policy set --subject-kind <kind> --subject-id <id> --default allow|deny
+                             [--kind <kind>] [--rule <mode,name=..> ...] [--rules-json <json>]
+                             [--reason <text>] [--request-id <id>] [--consent <decisionId>]
+                             [--no-wait] [--json]
+  keel permission policy delete <policyId> [--reason <text>] [--request-id <id>]
+                                 [--consent <decisionId>] [--no-wait] [--json]
+
+Every policy verb requires shell.exec.policy. A write that widens the effective
+executable view opens a durable operator approval question and exits 3 with the
+decision id (consentRequired:true, answerUrl); answer it as a human holding
+shell.exec.policy, then re-run the same command with the same --request-id and
+--consent <decisionId>. --no-wait is accepted for scripts: the CLI never blocks
+on an open decision, so it is the default pending behavior (exit 3 immediately).
+`
+
 func runPermissionPolicy(ctx context.Context, args []string, env Env, out IO) *Failure {
+	if len(args) > 0 {
+		switch strings.TrimSpace(args[0]) {
+		case "help", "--help", "-h":
+			out = env.safeIO(out)
+			if _, err := io.WriteString(out.Stdout, permissionPolicyUsageText); err != nil {
+				return FailureFrom(err)
+			}
+			return nil
+		}
+	}
 	sub, rest, ok := permissionPolicySubcommand(args)
 	if !ok {
 		return UsageFailure("usage: keel permission policy list|show|set|delete [flags]")
@@ -179,9 +207,26 @@ func (e Env) permissionPolicyWriter(server string) (PermissionPolicyWriter, *Fai
 	return writer, nil
 }
 
+const permissionPolicySubcommandUsage = `Usage:
+  keel permission policy list [--subject-kind <kind>] [--subject-id <id>] [--kind <kind>] [--json|--ids]
+  keel permission policy show <policyId> [--json]
+  keel permission policy set --subject-kind <kind> --subject-id <id> --default allow|deny
+                             [--kind <kind>] [--rule <mode,name=..> ...] [--rules-json <json>]
+                             [--reason <text>] [--request-id <id>] [--consent <decisionId>]
+                             [--no-wait] [--json]
+  keel permission policy delete <policyId> [--reason <text>] [--request-id <id>]
+                                 [--consent <decisionId>] [--no-wait] [--json]
+`
+
 func runPermissionPolicyList(ctx context.Context, args []string, env Env, out IO) *Failure {
 	const synopsis = "permission policy list [--subject-kind <kind>] [--subject-id <id>] [--kind <kind>] [--json|--ids]"
 	out = env.safeIO(out)
+	if wantsPermissionPolicyHelp(args) {
+		if _, err := io.WriteString(out.Stdout, permissionPolicySubcommandUsage); err != nil {
+			return FailureFrom(err)
+		}
+		return nil
+	}
 	fs := flag.NewFlagSet("keel permission policy list", flag.ContinueOnError)
 	server := fs.String("server", env.DefaultServer, "keel serve address")
 	asJSON := fs.Bool("json", false, "print one JSON document")
@@ -264,6 +309,12 @@ func printPermissionPolicyRows(w io.Writer, rows []PermissionPolicyRow) *Failure
 func runPermissionPolicyShow(ctx context.Context, args []string, env Env, out IO) *Failure {
 	const synopsis = "permission policy show <policyId> [--json]"
 	out = env.safeIO(out)
+	if wantsPermissionPolicyHelp(args) {
+		if _, err := io.WriteString(out.Stdout, permissionPolicySubcommandUsage); err != nil {
+			return FailureFrom(err)
+		}
+		return nil
+	}
 	fs := flag.NewFlagSet("keel permission policy show", flag.ContinueOnError)
 	server := fs.String("server", env.DefaultServer, "keel serve address")
 	asJSON := fs.Bool("json", false, "print one JSON document")
@@ -335,6 +386,20 @@ func printPermissionPolicyShow(w io.Writer, row PermissionPolicyRow) *Failure {
 // parsePolicyRuleFlag parses one repeatable --rule value in the compact
 // `mode[,name=..][,pattern=..][,alias=..][,executable=..]` grammar, or a JSON
 // object. Rules may also arrive as --rules-json (a JSON array).
+// wantsPermissionPolicyHelp reports a leading help switch (the dispatcher
+// consumes the module/verb and passes only the leaf flags here).
+func wantsPermissionPolicyHelp(args []string) bool {
+	for _, arg := range args {
+		switch strings.TrimSpace(arg) {
+		case "--help", "-h", "help":
+			return true
+		case "--":
+			return false
+		}
+	}
+	return false
+}
+
 func parsePolicyRuleFlag(raw string) (PermissionPolicyRule, error) {
 	raw = strings.TrimSpace(raw)
 	if strings.HasPrefix(raw, "{") {
@@ -390,8 +455,14 @@ func parsePolicyRulesJSON(raw string) ([]PermissionPolicyRule, error) {
 }
 
 func runPermissionPolicySet(ctx context.Context, args []string, env Env, out IO) *Failure {
-	const synopsis = "permission policy set --subject-kind <kind> --subject-id <id> --default allow|deny [--rule <mode,name=..> ...] [--rules-json <json>] [--reason <text>] [--request-id <id>] [--consent <decisionId>] [--json]"
+	const synopsis = "permission policy set --subject-kind <kind> --subject-id <id> --default allow|deny [--kind <kind>] [--rule <mode,name=..> ...] [--rules-json <json>] [--reason <text>] [--request-id <id>] [--consent <decisionId>] [--no-wait] [--json]"
 	out = env.safeIO(out)
+	if wantsPermissionPolicyHelp(args) {
+		if _, err := io.WriteString(out.Stdout, permissionPolicySubcommandUsage); err != nil {
+			return FailureFrom(err)
+		}
+		return nil
+	}
 	fs := flag.NewFlagSet("keel permission policy set", flag.ContinueOnError)
 	server := fs.String("server", env.DefaultServer, "keel serve address")
 	asJSON := fs.Bool("json", false, "print one JSON document")
@@ -402,6 +473,7 @@ func runPermissionPolicySet(ctx context.Context, args []string, env Env, out IO)
 	reason := fs.String("reason", "", "audit reason")
 	requestID := fs.String("request-id", "", "idempotency key of the loosening request")
 	consent := fs.String("consent", "", "operator consent decision id for a loosening write")
+	fs.Bool("no-wait", false, "accepted for scripts: print the pending decision and exit 3 immediately (the default behavior; the CLI never blocks)")
 	rulesJSON := fs.String("rules-json", "", "JSON array of rules")
 	var rulesFlags repeatedFlag
 	fs.Var(&rulesFlags, "rule", "rule as mode[,name=..][,pattern=..][,alias=..][,executable=..] or a JSON object (repeatable)")
@@ -478,14 +550,21 @@ func runPermissionPolicySet(ctx context.Context, args []string, env Env, out IO)
 }
 
 func runPermissionPolicyDelete(ctx context.Context, args []string, env Env, out IO) *Failure {
-	const synopsis = "permission policy delete <policyId> [--reason <text>] [--request-id <id>] [--consent <decisionId>] [--json]"
+	const synopsis = "permission policy delete <policyId> [--reason <text>] [--request-id <id>] [--consent <decisionId>] [--no-wait] [--json]"
 	out = env.safeIO(out)
+	if wantsPermissionPolicyHelp(args) {
+		if _, err := io.WriteString(out.Stdout, permissionPolicySubcommandUsage); err != nil {
+			return FailureFrom(err)
+		}
+		return nil
+	}
 	fs := flag.NewFlagSet("keel permission policy delete", flag.ContinueOnError)
 	server := fs.String("server", env.DefaultServer, "keel serve address")
 	asJSON := fs.Bool("json", false, "print one JSON document")
 	reason := fs.String("reason", "", "audit reason")
 	requestID := fs.String("request-id", "", "idempotency key of the loosening request")
 	consent := fs.String("consent", "", "operator consent decision id for a loosening delete")
+	fs.Bool("no-wait", false, "accepted for scripts: print the pending decision and exit 3 immediately (the default behavior; the CLI never blocks)")
 	positionals, help, failure := parseFlags(fs, args, out, synopsis)
 	if failure != nil {
 		return failure
@@ -533,6 +612,10 @@ func failureFromPolicyWrite(err error) *Failure {
 			Code: "policy_not_approved", Message: "the policy write loosens the effective executable view and requires operator approval",
 			Hint:       "answer the approval decision as a human holding shell.exec.policy, then re-run with the same --request-id and --consent <decisionId>",
 			DecisionID: pending.DecisionID, ConsentRequired: true, Reasons: pending.Reasons,
+		}
+		doc.AnswerURL = pending.AnswerURL
+		if pending.AnswerURL != "" {
+			doc.Hint = doc.Hint + " (answerUrl: " + pending.AnswerURL + ")"
 		}
 		return PendingFailure(doc)
 	}

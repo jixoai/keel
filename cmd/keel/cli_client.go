@@ -176,6 +176,7 @@ type apiError struct {
 	DecisionID      string
 	ConsentRequired bool
 	Reasons         []string
+	AnswerURL       string
 	// Decision is the opened approval decision document carried by a policy
 	// loosening refusal (policy-not-approved response body).
 	Decision json.RawMessage
@@ -400,6 +401,7 @@ func readAPIError(response *http.Response) error {
 		DecisionID   string               `json:"decisionId"`
 		Consent      bool                 `json:"consentRequired"`
 		Reasons      []string             `json:"reasons"`
+		AnswerURL    string               `json:"answerUrl"`
 		Decision     json.RawMessage      `json:"decision"`
 	}
 	// The board envelope nests the error object. Decode the two shapes in one
@@ -438,6 +440,7 @@ func readAPIError(response *http.Response) error {
 		out.DecisionID = flat.DecisionID
 		out.ConsentRequired = flat.Consent
 		out.Reasons = flat.Reasons
+		out.AnswerURL = flat.AnswerURL
 		out.Decision = flat.Decision
 	}
 	if out.Message == "" {

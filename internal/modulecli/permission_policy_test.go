@@ -319,3 +319,47 @@ func TestPermissionPolicyAuthorizeHookPerSubcommand(t *testing.T) {
 		t.Fatalf("operator host list requests = %d, want 1", len(writer.listReq))
 	}
 }
+
+// TestPermissionPolicyNoWaitAndHelp pins B-P2-1/P2-2 at the dispatcher: --no-wait
+// is accepted on set/delete and behaves as the default immediate pending exit 3,
+// and help switches exit 0 without touching the transport.
+func TestPermissionPolicyNoWaitAndHelp(t *testing.T) {
+	writer := &fakePermissionPolicyWriter{
+		setErr: &PermissionPolicyApproval{DecisionID: "d-nw", ConsentRequired: true, Code: "policy_not_approved",
+			Reasons: []string{"widens"}, AnswerURL: "/v1/policy-approvals/d-nw"},
+	}
+	code, stdout, stderr := policyDispatch(t, writer, "policy", "set",
+		"--subject-kind", "tenant", "--subject-id", "t-1", "--default", "allow",
+		"--request-id", "nw-1", "--no-wait", "--json")
+	requireExit(t, code, ExitPending, stderr)
+	if stdout != "" {
+		t.Fatalf("no-wait set wrote stdout: %q", stdout)
+	}
+	var envelope struct {
+		Error Error `json:"error"`
+	}
+	if err := json.Unmarshal([]byte(stderr), &envelope); err != nil {
+		t.Fatalf("no-wait stderr = %q: %v", stderr, err)
+	}
+	if envelope.Error.DecisionID != "d-nw" || !envelope.Error.ConsentRequired || envelope.Error.AnswerURL == "" {
+		t.Fatalf("no-wait envelope = %+v", envelope.Error)
+	}
+	writer.deleteErr = &PermissionPolicyApproval{DecisionID: "d-nw2", ConsentRequired: true, Code: "policy_not_approved"}
+	code, _, stderr = policyDispatch(t, writer, "policy", "delete", "p-1", "--no-wait", "--json")
+	requireExit(t, code, ExitPending, stderr)
+
+	before := len(writer.listReq)
+	for _, args := range [][]string{
+		{"policy", "--help"},
+		{"policy", "help"},
+		{"policy", "set", "--help"},
+	} {
+		code, stdout, stderr := policyDispatch(t, writer, args...)
+		if code != ExitOK || !strings.Contains(stdout, "Usage:") || stderr != "" {
+			t.Fatalf("%v = exit %d stdout=%q stderr=%q", args, code, stdout, stderr)
+		}
+	}
+	if len(writer.listReq) != before {
+		t.Fatalf("help reached the transport")
+	}
+}

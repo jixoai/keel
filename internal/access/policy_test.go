@@ -881,3 +881,66 @@ func TestDescribeLooseningAliasSemantics(t *testing.T) {
 // a broadened pattern (allow node* -> allow *) is reported even when the
 // resolvable-name list is empty, and a new deny pattern in a clean write is
 // tightening (not a loosening).
+
+// TestDescribeLooseningExecutableRemapIsLoosening pins the review A2 finding:
+// an unchanged mode with a remapped rule executable widens the launch target,
+// so it is a loosening (and an escalation for a child policy) unless the
+// canonical target is unchanged.
+func TestDescribeLooseningExecutableRemapIsLoosening(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	tenant := uuid.New()
+	chain := PolicyChain{TenantID: tenant}
+	subject := PolicySubject{Kind: execpolicy.SubjectTenant, ID: tenant.String()}
+	current := testPolicy(tenant, subject, execpolicy.ModeDeny,
+		execpolicy.Rule{Mode: execpolicy.ModeAllow, Name: "git"})
+	remapped := testPolicy(tenant, subject, execpolicy.ModeDeny,
+		execpolicy.Rule{Mode: execpolicy.ModeAllow, Name: "git", Executable: "/bin/sh"})
+	same := testPolicy(tenant, subject, execpolicy.ModeDeny,
+		execpolicy.Rule{Mode: execpolicy.ModeAllow, Name: "git"})
+	reasons, err := DescribeLoosening(ctx, newFakePolicySource(current), chain,
+		PolicyKindShellHostExec, subject, &remapped, []string{"git"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, reason := range reasons {
+		if strings.Contains(reason, "launch target changes") && strings.Contains(reason, "/bin/sh") {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("remapped executable is not a loosening: %v", reasons)
+	}
+	if reasons, err := DescribeLoosening(ctx, newFakePolicySource(current), chain,
+		PolicyKindShellHostExec, subject, &same, []string{"git"}); err != nil || len(reasons) != 0 {
+		t.Fatalf("identical target reported loosening: %v err=%v", reasons, err)
+	}
+
+	// Escalation: a child mapping the same allowed name to another binary is
+	// wider than the caller's effective policy; an identical mapping is equal.
+	callerPolicy := testPolicy(tenant, subject, execpolicy.ModeAllow,
+		execpolicy.Rule{Mode: execpolicy.ModeAllow, Name: "git"})
+	childRemapped := testPolicy(tenant, subject, execpolicy.ModeAllow,
+		execpolicy.Rule{Mode: execpolicy.ModeAllow, Name: "git", Executable: "/bin/sh"})
+	childSame := testPolicy(tenant, subject, execpolicy.ModeAllow,
+		execpolicy.Rule{Mode: execpolicy.ModeAllow, Name: "git"})
+	escalation, err := DescribeEscalation(ctx, newFakePolicySource(callerPolicy), chain,
+		PolicyKindShellHostExec, childRemapped, []string{"git"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	found = false
+	for _, reason := range escalation {
+		if strings.Contains(reason, "launch target") && strings.Contains(reason, "/bin/sh") {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("remapped child executable is not an escalation: %v", escalation)
+	}
+	if same, err := DescribeEscalation(ctx, newFakePolicySource(callerPolicy), chain,
+		PolicyKindShellHostExec, childSame, []string{"git"}); err != nil || len(same) != 0 {
+		t.Fatalf("identical child target reported escalation: %v err=%v", same, err)
+	}
+}

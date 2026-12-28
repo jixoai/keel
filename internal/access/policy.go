@@ -148,6 +148,12 @@ func ValidatePermissionPolicy(policy PermissionPolicy, opts PolicyValidationOpti
 	if out.TenantID == uuid.Nil {
 		return PermissionPolicy{}, fmt.Errorf("%w: permission policy needs a tenant", ErrInvalidGrant)
 	}
+	// A tenant-scope policy always belongs to the request's own tenant: a
+	// foreign tenant UUID would create an orphan row that no chain can ever
+	// resolve (and would look like a policy on another tenant).
+	if out.Subject.Kind == execpolicy.SubjectTenant && out.Subject.ID != out.TenantID.String() {
+		return PermissionPolicy{}, fmt.Errorf("%w: tenant subject id %q must equal the policy tenant %s", ErrInvalidGrant, out.Subject.ID, out.TenantID)
+	}
 	normalized, err := execpolicy.NormalizeAndValidate(out.Policy(), execpolicy.ValidateOptions{
 		SubjectKind:     out.Subject.Kind,
 		AllowPatterns:   true,
@@ -304,6 +310,16 @@ func replaceSubjectPolicy(policies []PermissionPolicy, subject PolicySubject, ca
 	return out
 }
 
+// launchTargetOf returns the explicit executable mapping the deciding match
+// selects ("" when the matched rule maps no binary and the deployment PATH
+// resolution applies).
+func launchTargetOf(evaluation execpolicy.Evaluation) string {
+	if !evaluation.Matched {
+		return ""
+	}
+	return strings.TrimSpace(evaluation.Rule.Executable)
+}
+
 // DescribeLoosening lists the ways a candidate policy write (or a nil candidate
 // = row deletion) makes the subject's effective chain strictly looser than the
 // current chain, over the resolvable executable names. It returns the
@@ -448,11 +464,24 @@ func DescribeLoosening(ctx context.Context, source PolicySource, chain PolicyCha
 		}
 	}
 	for name := range names {
-		beforeDecision := before.Evaluate(name).Mode
-		afterDecision := after.Evaluate(name).Mode
+		beforeEval := before.Evaluate(name)
+		afterEval := after.Evaluate(name)
+		beforeDecision, afterDecision := beforeEval.Mode, afterEval.Mode
 		if execpolicy.Strictness(afterDecision) < execpolicy.Strictness(beforeDecision) {
 			reasons = append(reasons, fmt.Sprintf("command %s moves from %s to %s",
 				name, modeLabel(beforeDecision), modeLabel(afterDecision)))
+			continue
+		}
+		// A remapped launch target widens reach even when the mode is unchanged:
+		// an allow/guardian rule's explicit executable decides which binary runs
+		// (internal/hostexec launches evaluation.Rule.Executable). A changed
+		// effective target for a permitted command is therefore a loosening.
+		if beforeDecision == afterDecision && afterDecision != execpolicy.ModeDeny {
+			beforeTarget, afterTarget := launchTargetOf(beforeEval), launchTargetOf(afterEval)
+			if beforeTarget != afterTarget {
+				reasons = append(reasons, fmt.Sprintf("command %s launch target changes from %q to %q",
+					name, beforeTarget, afterTarget))
+			}
 		}
 	}
 	// Pattern rules cover names no rule mentions, so a broadened pattern can
@@ -623,11 +652,23 @@ func DescribeEscalation(ctx context.Context, source PolicySource, callerChain Po
 	}
 	var reasons []string
 	for name := range names {
-		callerMode := caller.Evaluate(name).Mode
-		candidateMode := candidateChain.Evaluate(name).Mode
+		callerEval := caller.Evaluate(name)
+		candidateEval := candidateChain.Evaluate(name)
+		callerMode, candidateMode := callerEval.Mode, candidateEval.Mode
 		if execpolicy.Strictness(candidateMode) < execpolicy.Strictness(callerMode) {
 			reasons = append(reasons, fmt.Sprintf("command %s would move from %s to %s (wider than the caller's policy)",
 				name, modeLabel(callerMode), modeLabel(candidateMode)))
+			continue
+		}
+		// A different declared launch target for a permitted name is an
+		// escalation even when the mode is equal: the child would launch a
+		// binary the caller's effective policy did not select.
+		if callerMode == candidateMode && candidateMode != execpolicy.ModeDeny {
+			callerTarget, candidateTarget := launchTargetOf(callerEval), launchTargetOf(candidateEval)
+			if callerTarget != candidateTarget {
+				reasons = append(reasons, fmt.Sprintf("command %s would change launch target from %q to %q (wider than the caller's policy)",
+					name, callerTarget, candidateTarget))
+			}
 		}
 	}
 	callerDefault := chainDefaultMode(caller.Policies)
