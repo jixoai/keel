@@ -31,7 +31,7 @@ export const PAGES_COVERAGE_ROWS: readonly PagesCoverageRow[] = [
   { id: "session-status-pane", kind: "composite", status: "uncovered", entry: "", owner: "P-2 · @warbler1", note: "SessionStatusPane 是工作区内容列的右侧栏，需要打开的会话与 usage/tool/plugin 读取 fixture；P-2。" },
   { id: "system-bar", kind: "composite", status: "uncovered", entry: "", owner: "P-3 · @warbler1", note: "SystemBar/Overlays 是 app 根层 UI，需要完整的 notices/overlay 宿主；P-3。" },
   { id: "settings-screen", kind: "composite", status: "uncovered", entry: "", owner: "P-2 · @warbler1", note: "SettingsScreen 整页（P-2）。" },
-  { id: "settings-frame", kind: "composite", status: "uncovered", entry: "", owner: "P-2 · @warbler1", note: "settings-frame 的内容框架（分组导航由 NativeShell secondaryNav 承担；P-2）。" },
+  { id: "settings-frame", kind: "composite", status: "uncovered", entry: "", owner: "P-2 · @warbler1", note: "settings-frame 的内容框架（设置导航树由页面自绘：≥1280 停靠树列、<1280 首页单列树/左抽屉；P-2）。" },
   { id: "board-queue", kind: "composite", status: "uncovered", entry: "", owner: "P-2 · @warbler1", note: "Board queue 视图（P-2）。" },
   { id: "board-task", kind: "composite", status: "uncovered", entry: "", owner: "P-2 · @warbler1", note: "Board task 详情（P-2）。" },
   { id: "board-automation", kind: "composite", status: "uncovered", entry: "", owner: "P-2 · @warbler1", note: "Board automation 视图（P-2）。" },

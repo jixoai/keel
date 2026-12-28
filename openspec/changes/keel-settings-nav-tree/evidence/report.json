@@ -1,0 +1,1969 @@
+{
+  "change": "keel-settings-nav-tree",
+  "issue": 672,
+  "generatedAt": "2026-12-28T14:38:27.940Z",
+  "before": {
+    "build": "../keel-672-builds/before/Keel",
+    "package": {
+      "sha256": "51013a6e3acf215f7e742f2eccbaca49cd8fe46c8bcf988ae8bb77cc4e764fd9",
+      "files": 87
+    }
+  },
+  "after": {
+    "build": "../keel-672-builds/after/Keel",
+    "package": {
+      "sha256": "dac2dd3c38d221fe40e7e78ad029353cf451e46449e8925963aac625e4b1c14a",
+      "files": 86
+    }
+  },
+  "baseCommit": "e31f57613f0c5d1be366518863168751e350ac40",
+  "codeCommit": "16f0a6d9de2cdde69ed2bd227d6ffffd938ab824",
+  "sourceDirtyAtCapture": [],
+  "matrix": {
+    "viewports": [
+      "360",
+      "390",
+      "768",
+      "1024",
+      "1280",
+      "1440"
+    ],
+    "themes": [
+      "light",
+      "dark"
+    ],
+    "locale": "zh-CN"
+  },
+  "assertions": [
+    {
+      "name": "before/360/light: baseline phone hides secondary column and shows group cards",
+      "pass": true,
+      "detail": "secondary=false home=true"
+    },
+    {
+      "name": "before/360/light: baseline has no navigation tree",
+      "pass": true,
+      "detail": "tree=false"
+    },
+    {
+      "name": "before/360/light: baseline section page shows the page-internal section tabs",
+      "pass": true,
+      "detail": "tabs=true"
+    },
+    {
+      "name": "before/360/dark: baseline phone hides secondary column and shows group cards",
+      "pass": true,
+      "detail": "secondary=false home=true"
+    },
+    {
+      "name": "before/360/dark: baseline has no navigation tree",
+      "pass": true,
+      "detail": "tree=false"
+    },
+    {
+      "name": "before/360/dark: baseline section page shows the page-internal section tabs",
+      "pass": true,
+      "detail": "tabs=true"
+    },
+    {
+      "name": "before/390/light: baseline phone hides secondary column and shows group cards",
+      "pass": true,
+      "detail": "secondary=false home=true"
+    },
+    {
+      "name": "before/390/light: baseline has no navigation tree",
+      "pass": true,
+      "detail": "tree=false"
+    },
+    {
+      "name": "before/390/light: baseline section page shows the page-internal section tabs",
+      "pass": true,
+      "detail": "tabs=true"
+    },
+    {
+      "name": "before/390/dark: baseline phone hides secondary column and shows group cards",
+      "pass": true,
+      "detail": "secondary=false home=true"
+    },
+    {
+      "name": "before/390/dark: baseline has no navigation tree",
+      "pass": true,
+      "detail": "tree=false"
+    },
+    {
+      "name": "before/390/dark: baseline section page shows the page-internal section tabs",
+      "pass": true,
+      "detail": "tabs=true"
+    },
+    {
+      "name": "before/768/light: baseline shows the flat secondaryNav column",
+      "pass": true,
+      "detail": "secondary=true"
+    },
+    {
+      "name": "before/768/light: baseline has no navigation tree",
+      "pass": true,
+      "detail": "tree=false"
+    },
+    {
+      "name": "before/768/light: baseline section page shows the page-internal section tabs",
+      "pass": true,
+      "detail": "tabs=true"
+    },
+    {
+      "name": "before/768/dark: baseline shows the flat secondaryNav column",
+      "pass": true,
+      "detail": "secondary=true"
+    },
+    {
+      "name": "before/768/dark: baseline has no navigation tree",
+      "pass": true,
+      "detail": "tree=false"
+    },
+    {
+      "name": "before/768/dark: baseline section page shows the page-internal section tabs",
+      "pass": true,
+      "detail": "tabs=true"
+    },
+    {
+      "name": "before/1024/light: baseline shows the flat secondaryNav column",
+      "pass": true,
+      "detail": "secondary=true"
+    },
+    {
+      "name": "before/1024/light: baseline has no navigation tree",
+      "pass": true,
+      "detail": "tree=false"
+    },
+    {
+      "name": "before/1024/light: baseline section page shows the page-internal section tabs",
+      "pass": true,
+      "detail": "tabs=true"
+    },
+    {
+      "name": "before/1024/dark: baseline shows the flat secondaryNav column",
+      "pass": true,
+      "detail": "secondary=true"
+    },
+    {
+      "name": "before/1024/dark: baseline has no navigation tree",
+      "pass": true,
+      "detail": "tree=false"
+    },
+    {
+      "name": "before/1024/dark: baseline section page shows the page-internal section tabs",
+      "pass": true,
+      "detail": "tabs=true"
+    },
+    {
+      "name": "before/1280/light: baseline shows the flat secondaryNav group column",
+      "pass": true,
+      "detail": "secondary=true nav=false"
+    },
+    {
+      "name": "before/1280/light: baseline has no navigation tree",
+      "pass": true,
+      "detail": "tree=false"
+    },
+    {
+      "name": "before/1280/light: baseline section page shows the page-internal section tabs",
+      "pass": true,
+      "detail": "tabs=true"
+    },
+    {
+      "name": "before/1280/dark: baseline shows the flat secondaryNav group column",
+      "pass": true,
+      "detail": "secondary=true nav=false"
+    },
+    {
+      "name": "before/1280/dark: baseline has no navigation tree",
+      "pass": true,
+      "detail": "tree=false"
+    },
+    {
+      "name": "before/1280/dark: baseline section page shows the page-internal section tabs",
+      "pass": true,
+      "detail": "tabs=true"
+    },
+    {
+      "name": "before/1440/light: baseline shows the flat secondaryNav group column",
+      "pass": true,
+      "detail": "secondary=true nav=false"
+    },
+    {
+      "name": "before/1440/light: baseline has no navigation tree",
+      "pass": true,
+      "detail": "tree=false"
+    },
+    {
+      "name": "before/1440/light: baseline section page shows the page-internal section tabs",
+      "pass": true,
+      "detail": "tabs=true"
+    },
+    {
+      "name": "before/1440/dark: baseline shows the flat secondaryNav group column",
+      "pass": true,
+      "detail": "secondary=true nav=false"
+    },
+    {
+      "name": "before/1440/dark: baseline has no navigation tree",
+      "pass": true,
+      "detail": "tree=false"
+    },
+    {
+      "name": "before/1440/dark: baseline section page shows the page-internal section tabs",
+      "pass": true,
+      "detail": "tabs=true"
+    },
+    {
+      "name": "after/360/light: settings page is in the floating card fill, no outer scroll",
+      "pass": true,
+      "detail": "shell=true canvas=true fill=true scroll=false"
+    },
+    {
+      "name": "after/360/light: no flat settings secondaryNav column and no section tabs",
+      "pass": true,
+      "detail": "secondary=false tabs=false"
+    },
+    {
+      "name": "after/360/light: tree is a role=tree with six group treeitems",
+      "pass": true,
+      "detail": "tree=true role=tree groups=6"
+    },
+    {
+      "name": "after/360/light: no docked column; home is the inline single-column tree",
+      "pass": true,
+      "detail": "nav=false homeNav=true tree=true"
+    },
+    {
+      "name": "after/360/light: inline home tree fits the card with no spills",
+      "pass": true,
+      "detail": "home={\"x\":8,\"y\":100,\"width\":344,\"height\":376,\"right\":352,\"bottom\":476} card={\"x\":8,\"y\":52,\"width\":344,\"height\":740,\"right\":352,\"bottom\":792} spills=[]"
+    },
+    {
+      "name": "after/360/light: tree row hit height ≥44 (phone) / fits",
+      "pass": true,
+      "detail": "heights=[44,44,44,44,44,44,44]"
+    },
+    {
+      "name": "after/360/light: default-open models group shows its section nested",
+      "pass": true,
+      "detail": "items=账号与安全:false,模型与 Provider:true,模型接入:null,技能与插件:false,团队与权限:false,外观与动画:false,部署与诊断:false"
+    },
+    {
+      "name": "after/360/light: active tree group ink clears WCAG AA (15.56:1)",
+      "pass": true,
+      "detail": "ratio=15.56 css=rgb(13, 13, 13)"
+    },
+    {
+      "name": "after/360/light: plain tree group ink clears WCAG AA (5.44:1)",
+      "pass": true,
+      "detail": "ratio=5.44 css=rgb(91, 91, 91)"
+    },
+    {
+      "name": "after/360/light: tree section ink clears WCAG AA (5.44:1)",
+      "pass": true,
+      "detail": "ratio=5.44 css=rgb(91, 91, 91)"
+    },
+    {
+      "name": "after/360/light: pressing skills expands it inline, nested sections appear, persisted",
+      "pass": true,
+      "detail": "items=账号与安全:false,模型与 Provider:true,模型接入:null,技能与插件:true,团队与权限:false,外观与动画:false,部署与诊断:false,技能:null,插件:null"
+    },
+    {
+      "name": "after/360/light: section page shows the nav action, keeps no tabs, body fits the card",
+      "pass": true,
+      "detail": "button=true tabs=false body={\"x\":32,\"y\":116,\"width\":296,\"height\":1055,\"right\":328,\"bottom\":1171} card={\"x\":8,\"y\":52,\"width\":344,\"height\":740,\"right\":352,\"bottom\":792}"
+    },
+    {
+      "name": "after/360/light: drawer is a 280pt left sheet with the same tree and no page tabs",
+      "pass": true,
+      "detail": "sheet={\"x\":0,\"y\":0,\"width\":280,\"height\":800,\"right\":280,\"bottom\":800} tree=true"
+    },
+    {
+      "name": "after/360/light: pressing a section in the drawer closes it and moves the content",
+      "pass": true,
+      "detail": "sheet=false"
+    },
+    {
+      "name": "after/360/dark: settings page is in the floating card fill, no outer scroll",
+      "pass": true,
+      "detail": "shell=true canvas=true fill=true scroll=false"
+    },
+    {
+      "name": "after/360/dark: no flat settings secondaryNav column and no section tabs",
+      "pass": true,
+      "detail": "secondary=false tabs=false"
+    },
+    {
+      "name": "after/360/dark: tree is a role=tree with six group treeitems",
+      "pass": true,
+      "detail": "tree=true role=tree groups=6"
+    },
+    {
+      "name": "after/360/dark: no docked column; home is the inline single-column tree",
+      "pass": true,
+      "detail": "nav=false homeNav=true tree=true"
+    },
+    {
+      "name": "after/360/dark: inline home tree fits the card with no spills",
+      "pass": true,
+      "detail": "home={\"x\":8,\"y\":100,\"width\":344,\"height\":376,\"right\":352,\"bottom\":476} card={\"x\":8,\"y\":52,\"width\":344,\"height\":740,\"right\":352,\"bottom\":792} spills=[]"
+    },
+    {
+      "name": "after/360/dark: tree row hit height ≥44 (phone) / fits",
+      "pass": true,
+      "detail": "heights=[44,44,44,44,44,44,44]"
+    },
+    {
+      "name": "after/360/dark: default-open models group shows its section nested",
+      "pass": true,
+      "detail": "items=账号与安全:false,模型与 Provider:true,模型接入:null,技能与插件:false,团队与权限:false,外观与动画:false,部署与诊断:false"
+    },
+    {
+      "name": "after/360/dark: active tree group ink clears WCAG AA (18.62:1)",
+      "pass": true,
+      "detail": "ratio=18.62 css=rgb(250, 250, 250)"
+    },
+    {
+      "name": "after/360/dark: plain tree group ink clears WCAG AA (7.80:1)",
+      "pass": true,
+      "detail": "ratio=7.80 css=rgb(164, 164, 164)"
+    },
+    {
+      "name": "after/360/dark: tree section ink clears WCAG AA (7.80:1)",
+      "pass": true,
+      "detail": "ratio=7.80 css=rgb(164, 164, 164)"
+    },
+    {
+      "name": "after/360/dark: pressing skills expands it inline, nested sections appear, persisted",
+      "pass": true,
+      "detail": "items=账号与安全:false,模型与 Provider:true,模型接入:null,技能与插件:true,团队与权限:false,外观与动画:false,部署与诊断:false,技能:null,插件:null"
+    },
+    {
+      "name": "after/360/dark: section page shows the nav action, keeps no tabs, body fits the card",
+      "pass": true,
+      "detail": "button=true tabs=false body={\"x\":32,\"y\":116,\"width\":296,\"height\":1055,\"right\":328,\"bottom\":1171} card={\"x\":8,\"y\":52,\"width\":344,\"height\":740,\"right\":352,\"bottom\":792}"
+    },
+    {
+      "name": "after/360/dark: drawer is a 280pt left sheet with the same tree and no page tabs",
+      "pass": true,
+      "detail": "sheet={\"x\":0,\"y\":0,\"width\":280,\"height\":800,\"right\":280,\"bottom\":800} tree=true"
+    },
+    {
+      "name": "after/360/dark: pressing a section in the drawer closes it and moves the content",
+      "pass": true,
+      "detail": "sheet=false"
+    },
+    {
+      "name": "after/390/light: settings page is in the floating card fill, no outer scroll",
+      "pass": true,
+      "detail": "shell=true canvas=true fill=true scroll=false"
+    },
+    {
+      "name": "after/390/light: no flat settings secondaryNav column and no section tabs",
+      "pass": true,
+      "detail": "secondary=false tabs=false"
+    },
+    {
+      "name": "after/390/light: tree is a role=tree with six group treeitems",
+      "pass": true,
+      "detail": "tree=true role=tree groups=6"
+    },
+    {
+      "name": "after/390/light: no docked column; home is the inline single-column tree",
+      "pass": true,
+      "detail": "nav=false homeNav=true tree=true"
+    },
+    {
+      "name": "after/390/light: inline home tree fits the card with no spills",
+      "pass": true,
+      "detail": "home={\"x\":8,\"y\":100,\"width\":374,\"height\":376,\"right\":382,\"bottom\":476} card={\"x\":8,\"y\":52,\"width\":374,\"height\":784,\"right\":382,\"bottom\":836} spills=[]"
+    },
+    {
+      "name": "after/390/light: tree row hit height ≥44 (phone) / fits",
+      "pass": true,
+      "detail": "heights=[44,44,44,44,44,44,44]"
+    },
+    {
+      "name": "after/390/light: default-open models group shows its section nested",
+      "pass": true,
+      "detail": "items=账号与安全:false,模型与 Provider:true,模型接入:null,技能与插件:false,团队与权限:false,外观与动画:false,部署与诊断:false"
+    },
+    {
+      "name": "after/390/light: active tree group ink clears WCAG AA (15.56:1)",
+      "pass": true,
+      "detail": "ratio=15.56 css=rgb(13, 13, 13)"
+    },
+    {
+      "name": "after/390/light: plain tree group ink clears WCAG AA (5.44:1)",
+      "pass": true,
+      "detail": "ratio=5.44 css=rgb(91, 91, 91)"
+    },
+    {
+      "name": "after/390/light: tree section ink clears WCAG AA (5.44:1)",
+      "pass": true,
+      "detail": "ratio=5.44 css=rgb(91, 91, 91)"
+    },
+    {
+      "name": "after/390/light: pressing skills expands it inline, nested sections appear, persisted",
+      "pass": true,
+      "detail": "items=账号与安全:false,模型与 Provider:true,模型接入:null,技能与插件:true,团队与权限:false,外观与动画:false,部署与诊断:false,技能:null,插件:null"
+    },
+    {
+      "name": "after/390/light: section page shows the nav action, keeps no tabs, body fits the card",
+      "pass": true,
+      "detail": "button=true tabs=false body={\"x\":32,\"y\":116,\"width\":326,\"height\":1011,\"right\":358,\"bottom\":1127} card={\"x\":8,\"y\":52,\"width\":374,\"height\":784,\"right\":382,\"bottom\":836}"
+    },
+    {
+      "name": "after/390/light: drawer is a 280pt left sheet with the same tree and no page tabs",
+      "pass": true,
+      "detail": "sheet={\"x\":0,\"y\":0,\"width\":280,\"height\":844,\"right\":280,\"bottom\":844} tree=true"
+    },
+    {
+      "name": "after/390/light: pressing a section in the drawer closes it and moves the content",
+      "pass": true,
+      "detail": "sheet=false"
+    },
+    {
+      "name": "after/390/dark: settings page is in the floating card fill, no outer scroll",
+      "pass": true,
+      "detail": "shell=true canvas=true fill=true scroll=false"
+    },
+    {
+      "name": "after/390/dark: no flat settings secondaryNav column and no section tabs",
+      "pass": true,
+      "detail": "secondary=false tabs=false"
+    },
+    {
+      "name": "after/390/dark: tree is a role=tree with six group treeitems",
+      "pass": true,
+      "detail": "tree=true role=tree groups=6"
+    },
+    {
+      "name": "after/390/dark: no docked column; home is the inline single-column tree",
+      "pass": true,
+      "detail": "nav=false homeNav=true tree=true"
+    },
+    {
+      "name": "after/390/dark: inline home tree fits the card with no spills",
+      "pass": true,
+      "detail": "home={\"x\":8,\"y\":100,\"width\":374,\"height\":376,\"right\":382,\"bottom\":476} card={\"x\":8,\"y\":52,\"width\":374,\"height\":784,\"right\":382,\"bottom\":836} spills=[]"
+    },
+    {
+      "name": "after/390/dark: tree row hit height ≥44 (phone) / fits",
+      "pass": true,
+      "detail": "heights=[44,44,44,44,44,44,44]"
+    },
+    {
+      "name": "after/390/dark: default-open models group shows its section nested",
+      "pass": true,
+      "detail": "items=账号与安全:false,模型与 Provider:true,模型接入:null,技能与插件:false,团队与权限:false,外观与动画:false,部署与诊断:false"
+    },
+    {
+      "name": "after/390/dark: active tree group ink clears WCAG AA (18.62:1)",
+      "pass": true,
+      "detail": "ratio=18.62 css=rgb(250, 250, 250)"
+    },
+    {
+      "name": "after/390/dark: plain tree group ink clears WCAG AA (7.80:1)",
+      "pass": true,
+      "detail": "ratio=7.80 css=rgb(164, 164, 164)"
+    },
+    {
+      "name": "after/390/dark: tree section ink clears WCAG AA (7.80:1)",
+      "pass": true,
+      "detail": "ratio=7.80 css=rgb(164, 164, 164)"
+    },
+    {
+      "name": "after/390/dark: pressing skills expands it inline, nested sections appear, persisted",
+      "pass": true,
+      "detail": "items=账号与安全:false,模型与 Provider:true,模型接入:null,技能与插件:true,团队与权限:false,外观与动画:false,部署与诊断:false,技能:null,插件:null"
+    },
+    {
+      "name": "after/390/dark: section page shows the nav action, keeps no tabs, body fits the card",
+      "pass": true,
+      "detail": "button=true tabs=false body={\"x\":32,\"y\":116,\"width\":326,\"height\":1011,\"right\":358,\"bottom\":1127} card={\"x\":8,\"y\":52,\"width\":374,\"height\":784,\"right\":382,\"bottom\":836}"
+    },
+    {
+      "name": "after/390/dark: drawer is a 280pt left sheet with the same tree and no page tabs",
+      "pass": true,
+      "detail": "sheet={\"x\":0,\"y\":0,\"width\":280,\"height\":844,\"right\":280,\"bottom\":844} tree=true"
+    },
+    {
+      "name": "after/390/dark: pressing a section in the drawer closes it and moves the content",
+      "pass": true,
+      "detail": "sheet=false"
+    },
+    {
+      "name": "after/768/light: settings page is in the floating card fill, no outer scroll",
+      "pass": true,
+      "detail": "shell=true canvas=true fill=true scroll=false"
+    },
+    {
+      "name": "after/768/light: no flat settings secondaryNav column and no section tabs",
+      "pass": true,
+      "detail": "secondary=false tabs=false"
+    },
+    {
+      "name": "after/768/light: tree is a role=tree with six group treeitems",
+      "pass": true,
+      "detail": "tree=true role=tree groups=6"
+    },
+    {
+      "name": "after/768/light: no docked column; home is the inline single-column tree",
+      "pass": true,
+      "detail": "nav=false homeNav=true tree=true"
+    },
+    {
+      "name": "after/768/light: inline home tree fits the card with no spills",
+      "pass": true,
+      "detail": "home={\"x\":200,\"y\":100,\"width\":560,\"height\":376,\"right\":760,\"bottom\":476} card={\"x\":200,\"y\":52,\"width\":560,\"height\":840,\"right\":760,\"bottom\":892} spills=[]"
+    },
+    {
+      "name": "after/768/light: tree row hit height ≥44 (phone) / fits",
+      "pass": true,
+      "detail": "heights=[44,44,44,44,44,44,44]"
+    },
+    {
+      "name": "after/768/light: default-open models group shows its section nested",
+      "pass": true,
+      "detail": "items=账号与安全:false,模型与 Provider:true,模型接入:null,技能与插件:false,团队与权限:false,外观与动画:false,部署与诊断:false"
+    },
+    {
+      "name": "after/768/light: active tree group ink clears WCAG AA (15.56:1)",
+      "pass": true,
+      "detail": "ratio=15.56 css=rgb(13, 13, 13)"
+    },
+    {
+      "name": "after/768/light: plain tree group ink clears WCAG AA (5.44:1)",
+      "pass": true,
+      "detail": "ratio=5.44 css=rgb(91, 91, 91)"
+    },
+    {
+      "name": "after/768/light: tree section ink clears WCAG AA (5.44:1)",
+      "pass": true,
+      "detail": "ratio=5.44 css=rgb(91, 91, 91)"
+    },
+    {
+      "name": "after/768/light: pressing skills expands it inline, nested sections appear, persisted",
+      "pass": true,
+      "detail": "items=账号与安全:false,模型与 Provider:true,模型接入:null,技能与插件:true,团队与权限:false,外观与动画:false,部署与诊断:false,技能:null,插件:null"
+    },
+    {
+      "name": "after/768/light: section page shows the nav action, keeps no tabs, body fits the card",
+      "pass": true,
+      "detail": "button=true tabs=false body={\"x\":232,\"y\":116,\"width\":496,\"height\":837,\"right\":728,\"bottom\":953} card={\"x\":200,\"y\":52,\"width\":560,\"height\":840,\"right\":760,\"bottom\":892}"
+    },
+    {
+      "name": "after/768/light: drawer is a 280pt left sheet with the same tree and no page tabs",
+      "pass": true,
+      "detail": "sheet={\"x\":0,\"y\":0,\"width\":280,\"height\":900,\"right\":280,\"bottom\":900} tree=true"
+    },
+    {
+      "name": "after/768/light: pressing a section in the drawer closes it and moves the content",
+      "pass": true,
+      "detail": "sheet=false"
+    },
+    {
+      "name": "after/768/dark: settings page is in the floating card fill, no outer scroll",
+      "pass": true,
+      "detail": "shell=true canvas=true fill=true scroll=false"
+    },
+    {
+      "name": "after/768/dark: no flat settings secondaryNav column and no section tabs",
+      "pass": true,
+      "detail": "secondary=false tabs=false"
+    },
+    {
+      "name": "after/768/dark: tree is a role=tree with six group treeitems",
+      "pass": true,
+      "detail": "tree=true role=tree groups=6"
+    },
+    {
+      "name": "after/768/dark: no docked column; home is the inline single-column tree",
+      "pass": true,
+      "detail": "nav=false homeNav=true tree=true"
+    },
+    {
+      "name": "after/768/dark: inline home tree fits the card with no spills",
+      "pass": true,
+      "detail": "home={\"x\":200,\"y\":100,\"width\":560,\"height\":376,\"right\":760,\"bottom\":476} card={\"x\":200,\"y\":52,\"width\":560,\"height\":840,\"right\":760,\"bottom\":892} spills=[]"
+    },
+    {
+      "name": "after/768/dark: tree row hit height ≥44 (phone) / fits",
+      "pass": true,
+      "detail": "heights=[44,44,44,44,44,44,44]"
+    },
+    {
+      "name": "after/768/dark: default-open models group shows its section nested",
+      "pass": true,
+      "detail": "items=账号与安全:false,模型与 Provider:true,模型接入:null,技能与插件:false,团队与权限:false,外观与动画:false,部署与诊断:false"
+    },
+    {
+      "name": "after/768/dark: active tree group ink clears WCAG AA (18.62:1)",
+      "pass": true,
+      "detail": "ratio=18.62 css=rgb(250, 250, 250)"
+    },
+    {
+      "name": "after/768/dark: plain tree group ink clears WCAG AA (7.80:1)",
+      "pass": true,
+      "detail": "ratio=7.80 css=rgb(164, 164, 164)"
+    },
+    {
+      "name": "after/768/dark: tree section ink clears WCAG AA (7.80:1)",
+      "pass": true,
+      "detail": "ratio=7.80 css=rgb(164, 164, 164)"
+    },
+    {
+      "name": "after/768/dark: pressing skills expands it inline, nested sections appear, persisted",
+      "pass": true,
+      "detail": "items=账号与安全:false,模型与 Provider:true,模型接入:null,技能与插件:true,团队与权限:false,外观与动画:false,部署与诊断:false,技能:null,插件:null"
+    },
+    {
+      "name": "after/768/dark: section page shows the nav action, keeps no tabs, body fits the card",
+      "pass": true,
+      "detail": "button=true tabs=false body={\"x\":232,\"y\":116,\"width\":496,\"height\":837,\"right\":728,\"bottom\":953} card={\"x\":200,\"y\":52,\"width\":560,\"height\":840,\"right\":760,\"bottom\":892}"
+    },
+    {
+      "name": "after/768/dark: drawer is a 280pt left sheet with the same tree and no page tabs",
+      "pass": true,
+      "detail": "sheet={\"x\":0,\"y\":0,\"width\":280,\"height\":900,\"right\":280,\"bottom\":900} tree=true"
+    },
+    {
+      "name": "after/768/dark: pressing a section in the drawer closes it and moves the content",
+      "pass": true,
+      "detail": "sheet=false"
+    },
+    {
+      "name": "after/1024/light: settings page is in the floating card fill, no outer scroll",
+      "pass": true,
+      "detail": "shell=true canvas=true fill=true scroll=false"
+    },
+    {
+      "name": "after/1024/light: no flat settings secondaryNav column and no section tabs",
+      "pass": true,
+      "detail": "secondary=false tabs=false"
+    },
+    {
+      "name": "after/1024/light: tree is a role=tree with six group treeitems",
+      "pass": true,
+      "detail": "tree=true role=tree groups=6"
+    },
+    {
+      "name": "after/1024/light: no docked column; home is the inline single-column tree",
+      "pass": true,
+      "detail": "nav=false homeNav=true tree=true"
+    },
+    {
+      "name": "after/1024/light: inline home tree fits the card with no spills",
+      "pass": true,
+      "detail": "home={\"x\":204,\"y\":104,\"width\":808,\"height\":376,\"right\":1012,\"bottom\":480} card={\"x\":204,\"y\":56,\"width\":808,\"height\":832,\"right\":1012,\"bottom\":888} spills=[]"
+    },
+    {
+      "name": "after/1024/light: tree row hit height ≥44 (phone) / fits",
+      "pass": true,
+      "detail": "heights=[44,44,44,44,44,44,44]"
+    },
+    {
+      "name": "after/1024/light: default-open models group shows its section nested",
+      "pass": true,
+      "detail": "items=账号与安全:false,模型与 Provider:true,模型接入:null,技能与插件:false,团队与权限:false,外观与动画:false,部署与诊断:false"
+    },
+    {
+      "name": "after/1024/light: active tree group ink clears WCAG AA (15.56:1)",
+      "pass": true,
+      "detail": "ratio=15.56 css=rgb(13, 13, 13)"
+    },
+    {
+      "name": "after/1024/light: plain tree group ink clears WCAG AA (5.44:1)",
+      "pass": true,
+      "detail": "ratio=5.44 css=rgb(91, 91, 91)"
+    },
+    {
+      "name": "after/1024/light: tree section ink clears WCAG AA (5.44:1)",
+      "pass": true,
+      "detail": "ratio=5.44 css=rgb(91, 91, 91)"
+    },
+    {
+      "name": "after/1024/light: pressing skills expands it inline, nested sections appear, persisted",
+      "pass": true,
+      "detail": "items=账号与安全:false,模型与 Provider:true,模型接入:null,技能与插件:true,团队与权限:false,外观与动画:false,部署与诊断:false,技能:null,插件:null"
+    },
+    {
+      "name": "after/1024/light: section page shows the nav action, keeps no tabs, body fits the card",
+      "pass": true,
+      "detail": "button=true tabs=false body={\"x\":236,\"y\":120,\"width\":744,\"height\":775,\"right\":980,\"bottom\":895} card={\"x\":204,\"y\":56,\"width\":808,\"height\":832,\"right\":1012,\"bottom\":888}"
+    },
+    {
+      "name": "after/1024/light: drawer is a 280pt left sheet with the same tree and no page tabs",
+      "pass": true,
+      "detail": "sheet={\"x\":0,\"y\":0,\"width\":280,\"height\":900,\"right\":280,\"bottom\":900} tree=true"
+    },
+    {
+      "name": "after/1024/light: pressing a section in the drawer closes it and moves the content",
+      "pass": true,
+      "detail": "sheet=false"
+    },
+    {
+      "name": "after/1024/dark: settings page is in the floating card fill, no outer scroll",
+      "pass": true,
+      "detail": "shell=true canvas=true fill=true scroll=false"
+    },
+    {
+      "name": "after/1024/dark: no flat settings secondaryNav column and no section tabs",
+      "pass": true,
+      "detail": "secondary=false tabs=false"
+    },
+    {
+      "name": "after/1024/dark: tree is a role=tree with six group treeitems",
+      "pass": true,
+      "detail": "tree=true role=tree groups=6"
+    },
+    {
+      "name": "after/1024/dark: no docked column; home is the inline single-column tree",
+      "pass": true,
+      "detail": "nav=false homeNav=true tree=true"
+    },
+    {
+      "name": "after/1024/dark: inline home tree fits the card with no spills",
+      "pass": true,
+      "detail": "home={\"x\":204,\"y\":104,\"width\":808,\"height\":376,\"right\":1012,\"bottom\":480} card={\"x\":204,\"y\":56,\"width\":808,\"height\":832,\"right\":1012,\"bottom\":888} spills=[]"
+    },
+    {
+      "name": "after/1024/dark: tree row hit height ≥44 (phone) / fits",
+      "pass": true,
+      "detail": "heights=[44,44,44,44,44,44,44]"
+    },
+    {
+      "name": "after/1024/dark: default-open models group shows its section nested",
+      "pass": true,
+      "detail": "items=账号与安全:false,模型与 Provider:true,模型接入:null,技能与插件:false,团队与权限:false,外观与动画:false,部署与诊断:false"
+    },
+    {
+      "name": "after/1024/dark: active tree group ink clears WCAG AA (18.62:1)",
+      "pass": true,
+      "detail": "ratio=18.62 css=rgb(250, 250, 250)"
+    },
+    {
+      "name": "after/1024/dark: plain tree group ink clears WCAG AA (7.80:1)",
+      "pass": true,
+      "detail": "ratio=7.80 css=rgb(164, 164, 164)"
+    },
+    {
+      "name": "after/1024/dark: tree section ink clears WCAG AA (7.80:1)",
+      "pass": true,
+      "detail": "ratio=7.80 css=rgb(164, 164, 164)"
+    },
+    {
+      "name": "after/1024/dark: pressing skills expands it inline, nested sections appear, persisted",
+      "pass": true,
+      "detail": "items=账号与安全:false,模型与 Provider:true,模型接入:null,技能与插件:true,团队与权限:false,外观与动画:false,部署与诊断:false,技能:null,插件:null"
+    },
+    {
+      "name": "after/1024/dark: section page shows the nav action, keeps no tabs, body fits the card",
+      "pass": true,
+      "detail": "button=true tabs=false body={\"x\":236,\"y\":120,\"width\":744,\"height\":775,\"right\":980,\"bottom\":895} card={\"x\":204,\"y\":56,\"width\":808,\"height\":832,\"right\":1012,\"bottom\":888}"
+    },
+    {
+      "name": "after/1024/dark: drawer is a 280pt left sheet with the same tree and no page tabs",
+      "pass": true,
+      "detail": "sheet={\"x\":0,\"y\":0,\"width\":280,\"height\":900,\"right\":280,\"bottom\":900} tree=true"
+    },
+    {
+      "name": "after/1024/dark: pressing a section in the drawer closes it and moves the content",
+      "pass": true,
+      "detail": "sheet=false"
+    },
+    {
+      "name": "after/1280/light: settings page is in the floating card fill, no outer scroll",
+      "pass": true,
+      "detail": "shell=true canvas=true fill=true scroll=false"
+    },
+    {
+      "name": "after/1280/light: no flat settings secondaryNav column and no section tabs",
+      "pass": true,
+      "detail": "secondary=false tabs=false"
+    },
+    {
+      "name": "after/1280/light: tree is a role=tree with six group treeitems",
+      "pass": true,
+      "detail": "tree=true role=tree groups=6"
+    },
+    {
+      "name": "after/1280/light: tree column is docked inside the card, 280pt, left of content",
+      "pass": true,
+      "detail": "nav={\"x\":204,\"y\":56,\"width\":280,\"height\":832,\"right\":484,\"bottom\":888} content={\"x\":484,\"y\":104,\"width\":784,\"height\":784,\"right\":1268,\"bottom\":888} card={\"x\":204,\"y\":56,\"width\":1064,\"height\":832,\"right\":1268,\"bottom\":888}"
+    },
+    {
+      "name": "after/1280/light: home shows the group map beside the tree",
+      "pass": true,
+      "detail": "home={\"x\":516,\"y\":120,\"width\":720,\"height\":898,\"right\":1236,\"bottom\":1018} content={\"x\":484,\"y\":104,\"width\":784,\"height\":784,\"right\":1268,\"bottom\":888}"
+    },
+    {
+      "name": "after/1280/light: single inner scroll (settings-content) and no card spills",
+      "pass": true,
+      "detail": "scrollers=[\"settings-content\"] spills=[]"
+    },
+    {
+      "name": "after/1280/light: default-open models group shows its section nested",
+      "pass": true,
+      "detail": "items=账号与安全:false,模型与 Provider:true,模型接入:null,技能与插件:false,团队与权限:false,外观与动画:false,部署与诊断:false"
+    },
+    {
+      "name": "after/1280/light: active tree group ink clears WCAG AA (15.56:1)",
+      "pass": true,
+      "detail": "ratio=15.56 css=rgb(13, 13, 13)"
+    },
+    {
+      "name": "after/1280/light: plain tree group ink clears WCAG AA (5.44:1)",
+      "pass": true,
+      "detail": "ratio=5.44 css=rgb(91, 91, 91)"
+    },
+    {
+      "name": "after/1280/light: tree section ink clears WCAG AA (5.44:1)",
+      "pass": true,
+      "detail": "ratio=5.44 css=rgb(91, 91, 91)"
+    },
+    {
+      "name": "after/1280/light: pressing skills expands it, nested sections appear, expanded set persisted",
+      "pass": true,
+      "detail": "items=账号与安全:false,模型与 Provider:true,模型接入:null,技能与插件:true,团队与权限:false,外观与动画:false,部署与诊断:false,技能:null,插件:null stored=[\"models\",\"skills\"]"
+    },
+    {
+      "name": "after/1280/light: section press opens plugins, keeps tree docked, no tabs, single inner scroll",
+      "pass": true,
+      "detail": "body=true nav=true tabs=false scrollers=[\"settings-content\"] spills=[]"
+    },
+    {
+      "name": "after/1280/light: the active section row carries its current check",
+      "pass": true,
+      "detail": "items=插件"
+    },
+    {
+      "name": "after/1280/dark: settings page is in the floating card fill, no outer scroll",
+      "pass": true,
+      "detail": "shell=true canvas=true fill=true scroll=false"
+    },
+    {
+      "name": "after/1280/dark: no flat settings secondaryNav column and no section tabs",
+      "pass": true,
+      "detail": "secondary=false tabs=false"
+    },
+    {
+      "name": "after/1280/dark: tree is a role=tree with six group treeitems",
+      "pass": true,
+      "detail": "tree=true role=tree groups=6"
+    },
+    {
+      "name": "after/1280/dark: tree column is docked inside the card, 280pt, left of content",
+      "pass": true,
+      "detail": "nav={\"x\":204,\"y\":56,\"width\":280,\"height\":832,\"right\":484,\"bottom\":888} content={\"x\":484,\"y\":104,\"width\":784,\"height\":784,\"right\":1268,\"bottom\":888} card={\"x\":204,\"y\":56,\"width\":1064,\"height\":832,\"right\":1268,\"bottom\":888}"
+    },
+    {
+      "name": "after/1280/dark: home shows the group map beside the tree",
+      "pass": true,
+      "detail": "home={\"x\":516,\"y\":120,\"width\":720,\"height\":898,\"right\":1236,\"bottom\":1018} content={\"x\":484,\"y\":104,\"width\":784,\"height\":784,\"right\":1268,\"bottom\":888}"
+    },
+    {
+      "name": "after/1280/dark: single inner scroll (settings-content) and no card spills",
+      "pass": true,
+      "detail": "scrollers=[\"settings-content\"] spills=[]"
+    },
+    {
+      "name": "after/1280/dark: default-open models group shows its section nested",
+      "pass": true,
+      "detail": "items=账号与安全:false,模型与 Provider:true,模型接入:null,技能与插件:false,团队与权限:false,外观与动画:false,部署与诊断:false"
+    },
+    {
+      "name": "after/1280/dark: active tree group ink clears WCAG AA (18.62:1)",
+      "pass": true,
+      "detail": "ratio=18.62 css=rgb(250, 250, 250)"
+    },
+    {
+      "name": "after/1280/dark: plain tree group ink clears WCAG AA (7.80:1)",
+      "pass": true,
+      "detail": "ratio=7.80 css=rgb(164, 164, 164)"
+    },
+    {
+      "name": "after/1280/dark: tree section ink clears WCAG AA (7.80:1)",
+      "pass": true,
+      "detail": "ratio=7.80 css=rgb(164, 164, 164)"
+    },
+    {
+      "name": "after/1280/dark: pressing skills expands it, nested sections appear, expanded set persisted",
+      "pass": true,
+      "detail": "items=账号与安全:false,模型与 Provider:true,模型接入:null,技能与插件:true,团队与权限:false,外观与动画:false,部署与诊断:false,技能:null,插件:null stored=[\"models\",\"skills\"]"
+    },
+    {
+      "name": "after/1280/dark: section press opens plugins, keeps tree docked, no tabs, single inner scroll",
+      "pass": true,
+      "detail": "body=true nav=true tabs=false scrollers=[\"settings-content\"] spills=[]"
+    },
+    {
+      "name": "after/1280/dark: the active section row carries its current check",
+      "pass": true,
+      "detail": "items=插件"
+    },
+    {
+      "name": "after/1440/light: settings page is in the floating card fill, no outer scroll",
+      "pass": true,
+      "detail": "shell=true canvas=true fill=true scroll=false"
+    },
+    {
+      "name": "after/1440/light: no flat settings secondaryNav column and no section tabs",
+      "pass": true,
+      "detail": "secondary=false tabs=false"
+    },
+    {
+      "name": "after/1440/light: tree is a role=tree with six group treeitems",
+      "pass": true,
+      "detail": "tree=true role=tree groups=6"
+    },
+    {
+      "name": "after/1440/light: tree column is docked inside the card, 280pt, left of content",
+      "pass": true,
+      "detail": "nav={\"x\":204,\"y\":56,\"width\":280,\"height\":832,\"right\":484,\"bottom\":888} content={\"x\":484,\"y\":104,\"width\":944,\"height\":784,\"right\":1428,\"bottom\":888} card={\"x\":204,\"y\":56,\"width\":1224,\"height\":832,\"right\":1428,\"bottom\":888}"
+    },
+    {
+      "name": "after/1440/light: home shows the group map beside the tree",
+      "pass": true,
+      "detail": "home={\"x\":540,\"y\":120,\"width\":832,\"height\":898,\"right\":1372,\"bottom\":1018} content={\"x\":484,\"y\":104,\"width\":944,\"height\":784,\"right\":1428,\"bottom\":888}"
+    },
+    {
+      "name": "after/1440/light: single inner scroll (settings-content) and no card spills",
+      "pass": true,
+      "detail": "scrollers=[\"settings-content\"] spills=[]"
+    },
+    {
+      "name": "after/1440/light: default-open models group shows its section nested",
+      "pass": true,
+      "detail": "items=账号与安全:false,模型与 Provider:true,模型接入:null,技能与插件:false,团队与权限:false,外观与动画:false,部署与诊断:false"
+    },
+    {
+      "name": "after/1440/light: active tree group ink clears WCAG AA (15.56:1)",
+      "pass": true,
+      "detail": "ratio=15.56 css=rgb(13, 13, 13)"
+    },
+    {
+      "name": "after/1440/light: plain tree group ink clears WCAG AA (5.44:1)",
+      "pass": true,
+      "detail": "ratio=5.44 css=rgb(91, 91, 91)"
+    },
+    {
+      "name": "after/1440/light: tree section ink clears WCAG AA (5.44:1)",
+      "pass": true,
+      "detail": "ratio=5.44 css=rgb(91, 91, 91)"
+    },
+    {
+      "name": "after/1440/light: pressing skills expands it, nested sections appear, expanded set persisted",
+      "pass": true,
+      "detail": "items=账号与安全:false,模型与 Provider:true,模型接入:null,技能与插件:true,团队与权限:false,外观与动画:false,部署与诊断:false,技能:null,插件:null stored=[\"models\",\"skills\"]"
+    },
+    {
+      "name": "after/1440/light: section press opens plugins, keeps tree docked, no tabs, single inner scroll",
+      "pass": true,
+      "detail": "body=true nav=true tabs=false scrollers=[\"settings-content\"] spills=[]"
+    },
+    {
+      "name": "after/1440/light: the active section row carries its current check",
+      "pass": true,
+      "detail": "items=插件"
+    },
+    {
+      "name": "after/1440/dark: settings page is in the floating card fill, no outer scroll",
+      "pass": true,
+      "detail": "shell=true canvas=true fill=true scroll=false"
+    },
+    {
+      "name": "after/1440/dark: no flat settings secondaryNav column and no section tabs",
+      "pass": true,
+      "detail": "secondary=false tabs=false"
+    },
+    {
+      "name": "after/1440/dark: tree is a role=tree with six group treeitems",
+      "pass": true,
+      "detail": "tree=true role=tree groups=6"
+    },
+    {
+      "name": "after/1440/dark: tree column is docked inside the card, 280pt, left of content",
+      "pass": true,
+      "detail": "nav={\"x\":204,\"y\":56,\"width\":280,\"height\":832,\"right\":484,\"bottom\":888} content={\"x\":484,\"y\":104,\"width\":944,\"height\":784,\"right\":1428,\"bottom\":888} card={\"x\":204,\"y\":56,\"width\":1224,\"height\":832,\"right\":1428,\"bottom\":888}"
+    },
+    {
+      "name": "after/1440/dark: home shows the group map beside the tree",
+      "pass": true,
+      "detail": "home={\"x\":540,\"y\":120,\"width\":832,\"height\":898,\"right\":1372,\"bottom\":1018} content={\"x\":484,\"y\":104,\"width\":944,\"height\":784,\"right\":1428,\"bottom\":888}"
+    },
+    {
+      "name": "after/1440/dark: single inner scroll (settings-content) and no card spills",
+      "pass": true,
+      "detail": "scrollers=[\"settings-content\"] spills=[]"
+    },
+    {
+      "name": "after/1440/dark: default-open models group shows its section nested",
+      "pass": true,
+      "detail": "items=账号与安全:false,模型与 Provider:true,模型接入:null,技能与插件:false,团队与权限:false,外观与动画:false,部署与诊断:false"
+    },
+    {
+      "name": "after/1440/dark: active tree group ink clears WCAG AA (18.62:1)",
+      "pass": true,
+      "detail": "ratio=18.62 css=rgb(250, 250, 250)"
+    },
+    {
+      "name": "after/1440/dark: plain tree group ink clears WCAG AA (7.80:1)",
+      "pass": true,
+      "detail": "ratio=7.80 css=rgb(164, 164, 164)"
+    },
+    {
+      "name": "after/1440/dark: tree section ink clears WCAG AA (7.80:1)",
+      "pass": true,
+      "detail": "ratio=7.80 css=rgb(164, 164, 164)"
+    },
+    {
+      "name": "after/1440/dark: pressing skills expands it, nested sections appear, expanded set persisted",
+      "pass": true,
+      "detail": "items=账号与安全:false,模型与 Provider:true,模型接入:null,技能与插件:true,团队与权限:false,外观与动画:false,部署与诊断:false,技能:null,插件:null stored=[\"models\",\"skills\"]"
+    },
+    {
+      "name": "after/1440/dark: section press opens plugins, keeps tree docked, no tabs, single inner scroll",
+      "pass": true,
+      "detail": "body=true nav=true tabs=false scrollers=[\"settings-content\"] spills=[]"
+    },
+    {
+      "name": "after/1440/dark: the active section row carries its current check",
+      "pass": true,
+      "detail": "items=插件"
+    },
+    {
+      "name": "after/specials: a stored expanded set is restored from Storage on reload",
+      "pass": true,
+      "detail": "items=账号与安全:true,模型与 Provider:false,密钥:null,技能与插件:false,团队与权限:false,外观与动画:true,部署与诊断:false,当前账号:null,外观:null,通用:null,快捷键:null"
+    },
+    {
+      "name": "after/specials: a denied section (model.read) carries the lock mark on its tree row",
+      "pass": true,
+      "detail": "locked=true items=账号与安全,模型与 Provider,模型接入,技能与插件,团队与权限,外观与动画,部署与诊断"
+    },
+    {
+      "name": "after/specials: pressing the locked section shows the page-level permission face, no model body",
+      "pass": true,
+      "detail": "permission=true current=false locked=true"
+    },
+    {
+      "name": "capture matrix: every expected slot was captured",
+      "pass": true,
+      "detail": "expected=69 captured=69 missing=none"
+    },
+    {
+      "name": "capture metadata: every screenshot is non-blank (reconstructed luminance range > 0.02)",
+      "pass": true,
+      "detail": "69 captures non-blank"
+    },
+    {
+      "name": "capture metadata: every screenshot has the exact expected pixel dimensions",
+      "pass": true,
+      "detail": "69 captures checked"
+    },
+    {
+      "name": "capture metadata: every after capture is published into the board shots map",
+      "pass": true,
+      "detail": "45 board shots"
+    },
+    {
+      "name": "design board: every <img src> resolves relative to design/672-settings-nav-tree",
+      "pass": true,
+      "detail": "all board images exist"
+    },
+    {
+      "name": "evidence report: every <img src> resolves relative to the evidence directory",
+      "pass": true,
+      "detail": "all report images exist"
+    }
+  ],
+  "summary": {
+    "total": 209,
+    "passed": 209,
+    "failed": 0,
+    "uncovered": 0
+  },
+  "shots": {
+    "360-light-home": "design/672-settings-nav-tree/shots/after/home-360-light.png",
+    "360-light-expanded": "design/672-settings-nav-tree/shots/after/expanded-360-light.png",
+    "360-light-section": "design/672-settings-nav-tree/shots/after/section-360-light.png",
+    "360-light-drawer": "design/672-settings-nav-tree/shots/after/drawer-360-light.png",
+    "360-dark-home": "design/672-settings-nav-tree/shots/after/home-360-dark.png",
+    "360-dark-expanded": "design/672-settings-nav-tree/shots/after/expanded-360-dark.png",
+    "360-dark-section": "design/672-settings-nav-tree/shots/after/section-360-dark.png",
+    "360-dark-drawer": "design/672-settings-nav-tree/shots/after/drawer-360-dark.png",
+    "390-light-home": "design/672-settings-nav-tree/shots/after/home-390-light.png",
+    "390-light-expanded": "design/672-settings-nav-tree/shots/after/expanded-390-light.png",
+    "390-light-section": "design/672-settings-nav-tree/shots/after/section-390-light.png",
+    "390-light-drawer": "design/672-settings-nav-tree/shots/after/drawer-390-light.png",
+    "390-dark-home": "design/672-settings-nav-tree/shots/after/home-390-dark.png",
+    "390-dark-expanded": "design/672-settings-nav-tree/shots/after/expanded-390-dark.png",
+    "390-dark-section": "design/672-settings-nav-tree/shots/after/section-390-dark.png",
+    "390-dark-drawer": "design/672-settings-nav-tree/shots/after/drawer-390-dark.png",
+    "768-light-home": "design/672-settings-nav-tree/shots/after/home-768-light.png",
+    "768-light-expanded": "design/672-settings-nav-tree/shots/after/expanded-768-light.png",
+    "768-light-section": "design/672-settings-nav-tree/shots/after/section-768-light.png",
+    "768-light-drawer": "design/672-settings-nav-tree/shots/after/drawer-768-light.png",
+    "768-dark-home": "design/672-settings-nav-tree/shots/after/home-768-dark.png",
+    "768-dark-expanded": "design/672-settings-nav-tree/shots/after/expanded-768-dark.png",
+    "768-dark-section": "design/672-settings-nav-tree/shots/after/section-768-dark.png",
+    "768-dark-drawer": "design/672-settings-nav-tree/shots/after/drawer-768-dark.png",
+    "1024-light-home": "design/672-settings-nav-tree/shots/after/home-1024-light.png",
+    "1024-light-expanded": "design/672-settings-nav-tree/shots/after/expanded-1024-light.png",
+    "1024-light-section": "design/672-settings-nav-tree/shots/after/section-1024-light.png",
+    "1024-light-drawer": "design/672-settings-nav-tree/shots/after/drawer-1024-light.png",
+    "1024-dark-home": "design/672-settings-nav-tree/shots/after/home-1024-dark.png",
+    "1024-dark-expanded": "design/672-settings-nav-tree/shots/after/expanded-1024-dark.png",
+    "1024-dark-section": "design/672-settings-nav-tree/shots/after/section-1024-dark.png",
+    "1024-dark-drawer": "design/672-settings-nav-tree/shots/after/drawer-1024-dark.png",
+    "1280-light-home": "design/672-settings-nav-tree/shots/after/home-1280-light.png",
+    "1280-light-expanded": "design/672-settings-nav-tree/shots/after/expanded-1280-light.png",
+    "1280-light-section": "design/672-settings-nav-tree/shots/after/section-1280-light.png",
+    "1280-dark-home": "design/672-settings-nav-tree/shots/after/home-1280-dark.png",
+    "1280-dark-expanded": "design/672-settings-nav-tree/shots/after/expanded-1280-dark.png",
+    "1280-dark-section": "design/672-settings-nav-tree/shots/after/section-1280-dark.png",
+    "1440-light-home": "design/672-settings-nav-tree/shots/after/home-1440-light.png",
+    "1440-light-expanded": "design/672-settings-nav-tree/shots/after/expanded-1440-light.png",
+    "1440-light-section": "design/672-settings-nav-tree/shots/after/section-1440-light.png",
+    "1440-dark-home": "design/672-settings-nav-tree/shots/after/home-1440-dark.png",
+    "1440-dark-expanded": "design/672-settings-nav-tree/shots/after/expanded-1440-dark.png",
+    "1440-dark-section": "design/672-settings-nav-tree/shots/after/section-1440-dark.png",
+    "1280-dark-denied": "design/672-settings-nav-tree/shots/after/denied-1280-dark.png"
+  },
+  "metadata": [
+    {
+      "phase": "before",
+      "screen": "home",
+      "viewport": "360",
+      "theme": "light",
+      "width": 360,
+      "height": 800,
+      "file": "design/672-settings-nav-tree/shots/before/home-360-light.png",
+      "sha256": "907832dffc1a1f75c82657644511c9c77ddb549963f922ee4b47e8961f4287f0",
+      "averageLuminance": 0.8535,
+      "nonBlank": true
+    },
+    {
+      "phase": "before",
+      "screen": "section",
+      "viewport": "360",
+      "theme": "light",
+      "width": 360,
+      "height": 800,
+      "file": "design/672-settings-nav-tree/shots/before/section-360-light.png",
+      "sha256": "26359978bcb841208860d9362892470253d723d39010386fd54f3e91de0d40b2",
+      "averageLuminance": 0.9032,
+      "nonBlank": true
+    },
+    {
+      "phase": "before",
+      "screen": "home",
+      "viewport": "360",
+      "theme": "dark",
+      "width": 360,
+      "height": 800,
+      "file": "design/672-settings-nav-tree/shots/before/home-360-dark.png",
+      "sha256": "7f313029bef7e1373bc6ad75b5199f2dabe672a0be7a17fdc98062b299ef32db",
+      "averageLuminance": 0.1558,
+      "nonBlank": true
+    },
+    {
+      "phase": "before",
+      "screen": "section",
+      "viewport": "360",
+      "theme": "dark",
+      "width": 360,
+      "height": 800,
+      "file": "design/672-settings-nav-tree/shots/before/section-360-dark.png",
+      "sha256": "b2b37028856d6a72915b4c35d3de511e79ac076a839b9e907e1f8f01588862d7",
+      "averageLuminance": 0.1269,
+      "nonBlank": true
+    },
+    {
+      "phase": "before",
+      "screen": "home",
+      "viewport": "390",
+      "theme": "light",
+      "width": 390,
+      "height": 844,
+      "file": "design/672-settings-nav-tree/shots/before/home-390-light.png",
+      "sha256": "b07d76377d040a53cc58cf0c23336dcc79c5e046ec49f74992df2e867fbbd6ca",
+      "averageLuminance": 0.8607,
+      "nonBlank": true
+    },
+    {
+      "phase": "before",
+      "screen": "section",
+      "viewport": "390",
+      "theme": "light",
+      "width": 390,
+      "height": 844,
+      "file": "design/672-settings-nav-tree/shots/before/section-390-light.png",
+      "sha256": "ab53e9687e53e20e83d3c4a234930930fc3ec5bfa69e70bfe0ad37cd2a0c1ae6",
+      "averageLuminance": 0.9112,
+      "nonBlank": true
+    },
+    {
+      "phase": "before",
+      "screen": "home",
+      "viewport": "390",
+      "theme": "dark",
+      "width": 390,
+      "height": 844,
+      "file": "design/672-settings-nav-tree/shots/before/home-390-dark.png",
+      "sha256": "97e687a0f554a44ae64d93bf1d342eb8b97bb548be65106e01caeb86ded05fa1",
+      "averageLuminance": 0.1704,
+      "nonBlank": true
+    },
+    {
+      "phase": "before",
+      "screen": "section",
+      "viewport": "390",
+      "theme": "dark",
+      "width": 390,
+      "height": 844,
+      "file": "design/672-settings-nav-tree/shots/before/section-390-dark.png",
+      "sha256": "46a70d514351875a00a476f438f33f010c2665d0611866a42f856e714503adf1",
+      "averageLuminance": 0.1396,
+      "nonBlank": true
+    },
+    {
+      "phase": "before",
+      "screen": "home",
+      "viewport": "768",
+      "theme": "light",
+      "width": 768,
+      "height": 900,
+      "file": "design/672-settings-nav-tree/shots/before/home-768-light.png",
+      "sha256": "9e82acca090c44082463d308dce64d278540dd9d81bb53d848f060063f47371d",
+      "averageLuminance": 0.8872,
+      "nonBlank": true
+    },
+    {
+      "phase": "before",
+      "screen": "section",
+      "viewport": "768",
+      "theme": "light",
+      "width": 768,
+      "height": 900,
+      "file": "design/672-settings-nav-tree/shots/before/section-768-light.png",
+      "sha256": "cb55273af7db452b8da1a4ce36a2b612c0fb8dbb0e652919fc62128e7e37360d",
+      "averageLuminance": 0.9109,
+      "nonBlank": true
+    },
+    {
+      "phase": "before",
+      "screen": "home",
+      "viewport": "768",
+      "theme": "dark",
+      "width": 768,
+      "height": 900,
+      "file": "design/672-settings-nav-tree/shots/before/home-768-dark.png",
+      "sha256": "d5f5c3c4c0c744d50dbdd508a42c8f63f3217caafc77a07d7a9d7ce10f329fcc",
+      "averageLuminance": 0.1296,
+      "nonBlank": true
+    },
+    {
+      "phase": "before",
+      "screen": "section",
+      "viewport": "768",
+      "theme": "dark",
+      "width": 768,
+      "height": 900,
+      "file": "design/672-settings-nav-tree/shots/before/section-768-dark.png",
+      "sha256": "054d0c78c65cf8bf437f6b08314f3e6a239ad20ef57377a7c0ec56d75425728e",
+      "averageLuminance": 0.1135,
+      "nonBlank": true
+    },
+    {
+      "phase": "before",
+      "screen": "home",
+      "viewport": "1024",
+      "theme": "light",
+      "width": 1024,
+      "height": 900,
+      "file": "design/672-settings-nav-tree/shots/before/home-1024-light.png",
+      "sha256": "b72cef37fc86c34c0e8ff6c3f3b89efee14a032f37208425a0ad40fd6d669e9b",
+      "averageLuminance": 0.884,
+      "nonBlank": true
+    },
+    {
+      "phase": "before",
+      "screen": "section",
+      "viewport": "1024",
+      "theme": "light",
+      "width": 1024,
+      "height": 900,
+      "file": "design/672-settings-nav-tree/shots/before/section-1024-light.png",
+      "sha256": "152ddb15212a80476f21908f659fa67030cebc51c06815c84a3d19ad7d747549",
+      "averageLuminance": 0.9151,
+      "nonBlank": true
+    },
+    {
+      "phase": "before",
+      "screen": "home",
+      "viewport": "1024",
+      "theme": "dark",
+      "width": 1024,
+      "height": 900,
+      "file": "design/672-settings-nav-tree/shots/before/home-1024-dark.png",
+      "sha256": "94c987d4cadb1a92d43bbb006dd343b0fe76091bf0ac74be2a031bb7dab2c255",
+      "averageLuminance": 0.1369,
+      "nonBlank": true
+    },
+    {
+      "phase": "before",
+      "screen": "section",
+      "viewport": "1024",
+      "theme": "dark",
+      "width": 1024,
+      "height": 900,
+      "file": "design/672-settings-nav-tree/shots/before/section-1024-dark.png",
+      "sha256": "4490c7df48474214a772619779e23c824788ddaf21bac32fe5aa908b0a6aaff2",
+      "averageLuminance": 0.1154,
+      "nonBlank": true
+    },
+    {
+      "phase": "before",
+      "screen": "home",
+      "viewport": "1280",
+      "theme": "light",
+      "width": 1280,
+      "height": 900,
+      "file": "design/672-settings-nav-tree/shots/before/home-1280-light.png",
+      "sha256": "f5232be4c7a4457f012ee350e78e76c36b115d3d27a59dbedd5647d7220f1804",
+      "averageLuminance": 0.8839,
+      "nonBlank": true
+    },
+    {
+      "phase": "before",
+      "screen": "section",
+      "viewport": "1280",
+      "theme": "light",
+      "width": 1280,
+      "height": 900,
+      "file": "design/672-settings-nav-tree/shots/before/section-1280-light.png",
+      "sha256": "77709cac9bfb26c18a5eba4bf311ebf5d7dadebfd42cf9ea3ceed6fe2aef2ecc",
+      "averageLuminance": 0.9198,
+      "nonBlank": true
+    },
+    {
+      "phase": "before",
+      "screen": "home",
+      "viewport": "1280",
+      "theme": "dark",
+      "width": 1280,
+      "height": 900,
+      "file": "design/672-settings-nav-tree/shots/before/home-1280-dark.png",
+      "sha256": "d77ff5737d21f3476e69c67d585ace8b96373a9e48fd7a3c8f809a48d2378be3",
+      "averageLuminance": 0.1407,
+      "nonBlank": true
+    },
+    {
+      "phase": "before",
+      "screen": "section",
+      "viewport": "1280",
+      "theme": "dark",
+      "width": 1280,
+      "height": 900,
+      "file": "design/672-settings-nav-tree/shots/before/section-1280-dark.png",
+      "sha256": "63e3b9311f988dc7a8f3af8736fcb65467f9838f88d451a3a660c5d62f2a748f",
+      "averageLuminance": 0.1167,
+      "nonBlank": true
+    },
+    {
+      "phase": "before",
+      "screen": "home",
+      "viewport": "1440",
+      "theme": "light",
+      "width": 1440,
+      "height": 900,
+      "file": "design/672-settings-nav-tree/shots/before/home-1440-light.png",
+      "sha256": "173839b27c2b1e829e6d9e52f18ea2b79f4b69111735750bb02b967a59a723ee",
+      "averageLuminance": 0.8886,
+      "nonBlank": true
+    },
+    {
+      "phase": "before",
+      "screen": "section",
+      "viewport": "1440",
+      "theme": "light",
+      "width": 1440,
+      "height": 900,
+      "file": "design/672-settings-nav-tree/shots/before/section-1440-light.png",
+      "sha256": "1ad11090be5c85044d00a61c98525535ed1381c78f22d2486fa2cac9bc1d47f2",
+      "averageLuminance": 0.9216,
+      "nonBlank": true
+    },
+    {
+      "phase": "before",
+      "screen": "home",
+      "viewport": "1440",
+      "theme": "dark",
+      "width": 1440,
+      "height": 900,
+      "file": "design/672-settings-nav-tree/shots/before/home-1440-dark.png",
+      "sha256": "0eb2dde233f5cc21b6bccefadc3eefd6a6e189bd21d30d52d0d7054b421d0ce3",
+      "averageLuminance": 0.138,
+      "nonBlank": true
+    },
+    {
+      "phase": "before",
+      "screen": "section",
+      "viewport": "1440",
+      "theme": "dark",
+      "width": 1440,
+      "height": 900,
+      "file": "design/672-settings-nav-tree/shots/before/section-1440-dark.png",
+      "sha256": "326f3764198fbe8eb4bc8ccfba6e8273f93309d1a62dffc46b2fea7258331765",
+      "averageLuminance": 0.1153,
+      "nonBlank": true
+    },
+    {
+      "phase": "after",
+      "screen": "home",
+      "viewport": "360",
+      "theme": "light",
+      "width": 360,
+      "height": 800,
+      "file": "design/672-settings-nav-tree/shots/after/home-360-light.png",
+      "sha256": "3b18dfbc997f50a65fc984a34764b668996a4d75b4438ce639c9ccd22251ed44",
+      "averageLuminance": 0.9038,
+      "nonBlank": true
+    },
+    {
+      "phase": "after",
+      "screen": "expanded",
+      "viewport": "360",
+      "theme": "light",
+      "width": 360,
+      "height": 800,
+      "file": "design/672-settings-nav-tree/shots/after/expanded-360-light.png",
+      "sha256": "85f082a3d08d7ed35d59101d92ee4cda8799c1e73dff3166e11797068ccc0f99",
+      "averageLuminance": 0.9047,
+      "nonBlank": true
+    },
+    {
+      "phase": "after",
+      "screen": "section",
+      "viewport": "360",
+      "theme": "light",
+      "width": 360,
+      "height": 800,
+      "file": "design/672-settings-nav-tree/shots/after/section-360-light.png",
+      "sha256": "4992132024acc5094e1b094af54cf32a0e158b455a0a2c955e37968225be236e",
+      "averageLuminance": 0.8848,
+      "nonBlank": true
+    },
+    {
+      "phase": "after",
+      "screen": "drawer",
+      "viewport": "360",
+      "theme": "light",
+      "width": 360,
+      "height": 800,
+      "file": "design/672-settings-nav-tree/shots/after/drawer-360-light.png",
+      "sha256": "bda2ca0a6cdd73b15737f8e6eee16b17269349e4ae414de3ead8776a423ca325",
+      "averageLuminance": 0.8996,
+      "nonBlank": true
+    },
+    {
+      "phase": "after",
+      "screen": "home",
+      "viewport": "360",
+      "theme": "dark",
+      "width": 360,
+      "height": 800,
+      "file": "design/672-settings-nav-tree/shots/after/home-360-dark.png",
+      "sha256": "cf24b306f3e4a15f4b68a964e8e722fa19ce8d8c53b485ec175a5ae7b284c14f",
+      "averageLuminance": 0.1194,
+      "nonBlank": true
+    },
+    {
+      "phase": "after",
+      "screen": "expanded",
+      "viewport": "360",
+      "theme": "dark",
+      "width": 360,
+      "height": 800,
+      "file": "design/672-settings-nav-tree/shots/after/expanded-360-dark.png",
+      "sha256": "e9b5da27cf45b6331923989e9174dc62fe1cd81ff2457d4b39a757565e5db4fa",
+      "averageLuminance": 0.1231,
+      "nonBlank": true
+    },
+    {
+      "phase": "after",
+      "screen": "section",
+      "viewport": "360",
+      "theme": "dark",
+      "width": 360,
+      "height": 800,
+      "file": "design/672-settings-nav-tree/shots/after/section-360-dark.png",
+      "sha256": "392ed44833e2259b8094e2c940bdd3e0dff8b09c850f19b59b4fbfa028dcd7b7",
+      "averageLuminance": 0.1617,
+      "nonBlank": true
+    },
+    {
+      "phase": "after",
+      "screen": "drawer",
+      "viewport": "360",
+      "theme": "dark",
+      "width": 360,
+      "height": 800,
+      "file": "design/672-settings-nav-tree/shots/after/drawer-360-dark.png",
+      "sha256": "0548b72a2c783ccb4045494b3fcbbce16eaa387237c88082e65fa49f5ef5845e",
+      "averageLuminance": 0.1175,
+      "nonBlank": true
+    },
+    {
+      "phase": "after",
+      "screen": "home",
+      "viewport": "390",
+      "theme": "light",
+      "width": 390,
+      "height": 844,
+      "file": "design/672-settings-nav-tree/shots/after/home-390-light.png",
+      "sha256": "57a1e66ba33bc828872d8864659c11af20078d0f1656acd0f8ea848dab8a024d",
+      "averageLuminance": 0.912,
+      "nonBlank": true
+    },
+    {
+      "phase": "after",
+      "screen": "expanded",
+      "viewport": "390",
+      "theme": "light",
+      "width": 390,
+      "height": 844,
+      "file": "design/672-settings-nav-tree/shots/after/expanded-390-light.png",
+      "sha256": "618ee7e61e84ed53c52642d05eb668dc048b87815c608583b349d38e4ff8578c",
+      "averageLuminance": 0.9119,
+      "nonBlank": true
+    },
+    {
+      "phase": "after",
+      "screen": "section",
+      "viewport": "390",
+      "theme": "light",
+      "width": 390,
+      "height": 844,
+      "file": "design/672-settings-nav-tree/shots/after/section-390-light.png",
+      "sha256": "ac9c76d7c895d12193accc197fdae5b3e8a241364c0d7e10103dc478ca709538",
+      "averageLuminance": 0.9042,
+      "nonBlank": true
+    },
+    {
+      "phase": "after",
+      "screen": "drawer",
+      "viewport": "390",
+      "theme": "light",
+      "width": 390,
+      "height": 844,
+      "file": "design/672-settings-nav-tree/shots/after/drawer-390-light.png",
+      "sha256": "232f584db8046e4795b40321d8a3e5e2e3f0f212fff09df6471a033c52b5d9d2",
+      "averageLuminance": 0.8814,
+      "nonBlank": true
+    },
+    {
+      "phase": "after",
+      "screen": "home",
+      "viewport": "390",
+      "theme": "dark",
+      "width": 390,
+      "height": 844,
+      "file": "design/672-settings-nav-tree/shots/after/home-390-dark.png",
+      "sha256": "76bf553f12049cd25fa7c04d92b6a219e161a5d0da6c6946ca9b3e3f4b78cba8",
+      "averageLuminance": 0.1316,
+      "nonBlank": true
+    },
+    {
+      "phase": "after",
+      "screen": "expanded",
+      "viewport": "390",
+      "theme": "dark",
+      "width": 390,
+      "height": 844,
+      "file": "design/672-settings-nav-tree/shots/after/expanded-390-dark.png",
+      "sha256": "20a538e2594a7d5e8b34f0687093e4831e4d5af55ef49576413e91acd420682d",
+      "averageLuminance": 0.1362,
+      "nonBlank": true
+    },
+    {
+      "phase": "after",
+      "screen": "section",
+      "viewport": "390",
+      "theme": "dark",
+      "width": 390,
+      "height": 844,
+      "file": "design/672-settings-nav-tree/shots/after/section-390-dark.png",
+      "sha256": "e03f7a8568b225271fbdaf4d9c2536caa5480d2245b2969395aa2f7faa08f888",
+      "averageLuminance": 0.1619,
+      "nonBlank": true
+    },
+    {
+      "phase": "after",
+      "screen": "drawer",
+      "viewport": "390",
+      "theme": "dark",
+      "width": 390,
+      "height": 844,
+      "file": "design/672-settings-nav-tree/shots/after/drawer-390-dark.png",
+      "sha256": "424d5b2f4f2bd53a3776916eb131d0b737b4553359cde10cf984a0003d6a5b9a",
+      "averageLuminance": 0.1137,
+      "nonBlank": true
+    },
+    {
+      "phase": "after",
+      "screen": "home",
+      "viewport": "768",
+      "theme": "light",
+      "width": 768,
+      "height": 900,
+      "file": "design/672-settings-nav-tree/shots/after/home-768-light.png",
+      "sha256": "36d56075ad9ea25a2f73593d39a69a8fb5c801b6034113d7be0fb82cadd23638",
+      "averageLuminance": 0.9116,
+      "nonBlank": true
+    },
+    {
+      "phase": "after",
+      "screen": "expanded",
+      "viewport": "768",
+      "theme": "light",
+      "width": 768,
+      "height": 900,
+      "file": "design/672-settings-nav-tree/shots/after/expanded-768-light.png",
+      "sha256": "e8dec2242852026d606fdc77e13037dd73cb2003b889a4faf82d75196a4b599f",
+      "averageLuminance": 0.9113,
+      "nonBlank": true
+    },
+    {
+      "phase": "after",
+      "screen": "section",
+      "viewport": "768",
+      "theme": "light",
+      "width": 768,
+      "height": 900,
+      "file": "design/672-settings-nav-tree/shots/after/section-768-light.png",
+      "sha256": "375ec4d072bf8780a3c10800a723f6cd1e626c55132e0477c94295153de0b637",
+      "averageLuminance": 0.9093,
+      "nonBlank": true
+    },
+    {
+      "phase": "after",
+      "screen": "drawer",
+      "viewport": "768",
+      "theme": "light",
+      "width": 768,
+      "height": 900,
+      "file": "design/672-settings-nav-tree/shots/after/drawer-768-light.png",
+      "sha256": "35fc79a3299e69204c638f33a7833d188bf475d87643e75a1b7b8f185ebe0d5b",
+      "averageLuminance": 0.7997,
+      "nonBlank": true
+    },
+    {
+      "phase": "after",
+      "screen": "home",
+      "viewport": "768",
+      "theme": "dark",
+      "width": 768,
+      "height": 900,
+      "file": "design/672-settings-nav-tree/shots/after/home-768-dark.png",
+      "sha256": "14d989a78a8073d5f4b9ee97d04993fa9966f5df82dbe97576b10b1933a19dc2",
+      "averageLuminance": 0.1114,
+      "nonBlank": true
+    },
+    {
+      "phase": "after",
+      "screen": "expanded",
+      "viewport": "768",
+      "theme": "dark",
+      "width": 768,
+      "height": 900,
+      "file": "design/672-settings-nav-tree/shots/after/expanded-768-dark.png",
+      "sha256": "b1db0a7f085381bfa6fda696ae1625685636928ca5704aaeec8ae138e5ef0b86",
+      "averageLuminance": 0.115,
+      "nonBlank": true
+    },
+    {
+      "phase": "after",
+      "screen": "section",
+      "viewport": "768",
+      "theme": "dark",
+      "width": 768,
+      "height": 900,
+      "file": "design/672-settings-nav-tree/shots/after/section-768-dark.png",
+      "sha256": "2a87ae2a8694c7fbbe2e28186323b64aa76a1cef7c49041520b4b28c92366dce",
+      "averageLuminance": 0.1347,
+      "nonBlank": true
+    },
+    {
+      "phase": "after",
+      "screen": "drawer",
+      "viewport": "768",
+      "theme": "dark",
+      "width": 768,
+      "height": 900,
+      "file": "design/672-settings-nav-tree/shots/after/drawer-768-dark.png",
+      "sha256": "064f265af0321700ab0192ec100d44c077d43f7bdb0bf28ea03fdc1a4146b22a",
+      "averageLuminance": 0.0884,
+      "nonBlank": true
+    },
+    {
+      "phase": "after",
+      "screen": "home",
+      "viewport": "1024",
+      "theme": "light",
+      "width": 1024,
+      "height": 900,
+      "file": "design/672-settings-nav-tree/shots/after/home-1024-light.png",
+      "sha256": "dcf04e35d4a579fa393cd8ad7f682b4fd2ff5db1497aea91c2bdaa6760e0aeba",
+      "averageLuminance": 0.9155,
+      "nonBlank": true
+    },
+    {
+      "phase": "after",
+      "screen": "expanded",
+      "viewport": "1024",
+      "theme": "light",
+      "width": 1024,
+      "height": 900,
+      "file": "design/672-settings-nav-tree/shots/after/expanded-1024-light.png",
+      "sha256": "73f61da4eed88b74b05ae438e019f07497227223329a0dbcdd842c7c082a03de",
+      "averageLuminance": 0.9158,
+      "nonBlank": true
+    },
+    {
+      "phase": "after",
+      "screen": "section",
+      "viewport": "1024",
+      "theme": "light",
+      "width": 1024,
+      "height": 900,
+      "file": "design/672-settings-nav-tree/shots/after/section-1024-light.png",
+      "sha256": "346b788cc368c05681fdcb58a5bb6188bafd306ca6ddb4c3a7333d1b2bc0d488",
+      "averageLuminance": 0.9141,
+      "nonBlank": true
+    },
+    {
+      "phase": "after",
+      "screen": "drawer",
+      "viewport": "1024",
+      "theme": "light",
+      "width": 1024,
+      "height": 900,
+      "file": "design/672-settings-nav-tree/shots/after/drawer-1024-light.png",
+      "sha256": "7d125e3a3bfb479aa8e8181a6f7a4b1438b05510e3985dc5520ebb07ca66d87c",
+      "averageLuminance": 0.7796,
+      "nonBlank": true
+    },
+    {
+      "phase": "after",
+      "screen": "home",
+      "viewport": "1024",
+      "theme": "dark",
+      "width": 1024,
+      "height": 900,
+      "file": "design/672-settings-nav-tree/shots/after/home-1024-dark.png",
+      "sha256": "fc298d0c121d548c4894312137d8360a43a22f419b93e9a9fd1a777c8dd1d488",
+      "averageLuminance": 0.1134,
+      "nonBlank": true
+    },
+    {
+      "phase": "after",
+      "screen": "expanded",
+      "viewport": "1024",
+      "theme": "dark",
+      "width": 1024,
+      "height": 900,
+      "file": "design/672-settings-nav-tree/shots/after/expanded-1024-dark.png",
+      "sha256": "2b878feebbb090b0e68527af89995064c67c071ab853a9732bf59610c32cccf3",
+      "averageLuminance": 0.1169,
+      "nonBlank": true
+    },
+    {
+      "phase": "after",
+      "screen": "section",
+      "viewport": "1024",
+      "theme": "dark",
+      "width": 1024,
+      "height": 900,
+      "file": "design/672-settings-nav-tree/shots/after/section-1024-dark.png",
+      "sha256": "f6d46e28ca6b8514098db484c195b2ab79db8ec1d13f4a5f37912694059e11be",
+      "averageLuminance": 0.138,
+      "nonBlank": true
+    },
+    {
+      "phase": "after",
+      "screen": "drawer",
+      "viewport": "1024",
+      "theme": "dark",
+      "width": 1024,
+      "height": 900,
+      "file": "design/672-settings-nav-tree/shots/after/drawer-1024-dark.png",
+      "sha256": "05c2add4cf2828eedef4f6346b8affef09d5f14dea5201c866e0cf78240b6ac3",
+      "averageLuminance": 0.0816,
+      "nonBlank": true
+    },
+    {
+      "phase": "after",
+      "screen": "home",
+      "viewport": "1280",
+      "theme": "light",
+      "width": 1280,
+      "height": 900,
+      "file": "design/672-settings-nav-tree/shots/after/home-1280-light.png",
+      "sha256": "59d67e37f855790650f701f35ab855c72011ec2a6478902595d5bf23c8d448af",
+      "averageLuminance": 0.8881,
+      "nonBlank": true
+    },
+    {
+      "phase": "after",
+      "screen": "expanded",
+      "viewport": "1280",
+      "theme": "light",
+      "width": 1280,
+      "height": 900,
+      "file": "design/672-settings-nav-tree/shots/after/expanded-1280-light.png",
+      "sha256": "ef0fdd35aee54443706b68068d5de618e92fa0757c0093ce2886b9024731377e",
+      "averageLuminance": 0.888,
+      "nonBlank": true
+    },
+    {
+      "phase": "after",
+      "screen": "section",
+      "viewport": "1280",
+      "theme": "light",
+      "width": 1280,
+      "height": 900,
+      "file": "design/672-settings-nav-tree/shots/after/section-1280-light.png",
+      "sha256": "8c67a2f79403dfeaf4f31f2f9f487c70eabd8f02e269cef68c1e574975c52e45",
+      "averageLuminance": 0.9166,
+      "nonBlank": true
+    },
+    {
+      "phase": "after",
+      "screen": "home",
+      "viewport": "1280",
+      "theme": "dark",
+      "width": 1280,
+      "height": 900,
+      "file": "design/672-settings-nav-tree/shots/after/home-1280-dark.png",
+      "sha256": "e52a93f702065e660230f473594cc02ede7da8a0fb8d533b44e848311080bda2",
+      "averageLuminance": 0.1443,
+      "nonBlank": true
+    },
+    {
+      "phase": "after",
+      "screen": "expanded",
+      "viewport": "1280",
+      "theme": "dark",
+      "width": 1280,
+      "height": 900,
+      "file": "design/672-settings-nav-tree/shots/after/expanded-1280-dark.png",
+      "sha256": "5a003ed2a02b68fc2005eb7d280c0943dd4d5cd6f7d761fdfeb5655d48d7cbce",
+      "averageLuminance": 0.1443,
+      "nonBlank": true
+    },
+    {
+      "phase": "after",
+      "screen": "section",
+      "viewport": "1280",
+      "theme": "dark",
+      "width": 1280,
+      "height": 900,
+      "file": "design/672-settings-nav-tree/shots/after/section-1280-dark.png",
+      "sha256": "8a2e1f46be1e06067b8de0405e706cf16e736f66ace98e10f9615b5a73a6fc57",
+      "averageLuminance": 0.1406,
+      "nonBlank": true
+    },
+    {
+      "phase": "after",
+      "screen": "home",
+      "viewport": "1440",
+      "theme": "light",
+      "width": 1440,
+      "height": 900,
+      "file": "design/672-settings-nav-tree/shots/after/home-1440-light.png",
+      "sha256": "fbdc99b33503bc4dcf0c2d7251a5eca16944ea633e231b7e7176ccc0fe7bd4e0",
+      "averageLuminance": 0.8856,
+      "nonBlank": true
+    },
+    {
+      "phase": "after",
+      "screen": "expanded",
+      "viewport": "1440",
+      "theme": "light",
+      "width": 1440,
+      "height": 900,
+      "file": "design/672-settings-nav-tree/shots/after/expanded-1440-light.png",
+      "sha256": "4c1a2f9ca6d330ae17e126099828856d49fbf221ebe47f6081850cf5586e6ad8",
+      "averageLuminance": 0.8852,
+      "nonBlank": true
+    },
+    {
+      "phase": "after",
+      "screen": "section",
+      "viewport": "1440",
+      "theme": "light",
+      "width": 1440,
+      "height": 900,
+      "file": "design/672-settings-nav-tree/shots/after/section-1440-light.png",
+      "sha256": "22b3a5f03dac9b0bfcfe1965fb9614e5b8db54559cc90a8d000cf389ebc9eee2",
+      "averageLuminance": 0.9231,
+      "nonBlank": true
+    },
+    {
+      "phase": "after",
+      "screen": "home",
+      "viewport": "1440",
+      "theme": "dark",
+      "width": 1440,
+      "height": 900,
+      "file": "design/672-settings-nav-tree/shots/after/home-1440-dark.png",
+      "sha256": "b56118957e5765ea1ee045cf546580cd255ee5a86baccaa2ef8c67ecf36cbb98",
+      "averageLuminance": 0.148,
+      "nonBlank": true
+    },
+    {
+      "phase": "after",
+      "screen": "expanded",
+      "viewport": "1440",
+      "theme": "dark",
+      "width": 1440,
+      "height": 900,
+      "file": "design/672-settings-nav-tree/shots/after/expanded-1440-dark.png",
+      "sha256": "135cfc9dbd27d0294ccd28f279776fb9b509b3595627ffe7df704add8c81ea75",
+      "averageLuminance": 0.1483,
+      "nonBlank": true
+    },
+    {
+      "phase": "after",
+      "screen": "section",
+      "viewport": "1440",
+      "theme": "dark",
+      "width": 1440,
+      "height": 900,
+      "file": "design/672-settings-nav-tree/shots/after/section-1440-dark.png",
+      "sha256": "ca141a11e99a9b62256eb22fd5d8c489a779351cc19e6dbc256eba3e81ae30a4",
+      "averageLuminance": 0.1397,
+      "nonBlank": true
+    },
+    {
+      "phase": "after",
+      "screen": "denied",
+      "viewport": "1280",
+      "theme": "dark",
+      "width": 1280,
+      "height": 900,
+      "file": "design/672-settings-nav-tree/shots/after/denied-1280-dark.png",
+      "sha256": "bc43adac566482d5baca9d791b266287cdff54c1ed330f06e5c43d9de887836c",
+      "averageLuminance": 0.1177,
+      "nonBlank": true
+    }
+  ],
+  "uncovered": 0,
+  "uncoveredSlots": []
+}

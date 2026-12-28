@@ -236,6 +236,8 @@
   "settings.section.shortcuts": "快捷键",
   "settings.section.about": "关于",
   "settings.home": "设置首页",
+  "settings.nav.tree": "设置导航",
+  "settings.nav.open": "打开设置导航",
   "settings.page.permissionLoading": "正在读取权限…",
   "settings.page.permissionTitle": "没有权限访问这个页面",
   "settings.nav.group.account": "账号与安全",

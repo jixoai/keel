@@ -1,15 +1,15 @@
 // The settings information architecture (issues #145/#161).
 //
 // One model, no duplicated lists: every section belongs to exactly one group,
-// the group's order is the rail's order, and a group opens on its first
+// the group's order is the tree's group order, and a group opens on its first
 // section. The page, its URL (`/settings/<section>`) and the tests all read
 // this one table; adding a section without a group (or dropping a section the
-// rail promises) fails the pure test.
+// nav promises) fails the pure test.
 //
-// Groups are the first level, sections the second: the settings home is the
-// group list; a group page lists its sections beside their content; the
-// content is one section's own page. 「能力」 is not a first-level destination:
-// it is the read-only deployment diagnostics page inside 部署与诊断.
+// Groups are the first level, sections the second: the navigation tree lists
+// the groups with their sections nested directly under them (#672), and one
+// section's body is the content column. 「能力」 is not a first-level
+// destination: it is the read-only deployment diagnostics page inside 部署与诊断.
 import type { IconName } from "../ui/icons";
 
 export type SettingsSection =
@@ -240,4 +240,88 @@ export function settingsGroupEntry(group: SettingsGroup): SettingsGroupEntry {
 export function settingsGroupForPathSegment(segment: string | null | undefined): SettingsGroup | null {
   if (!segment || !isSettingsSection(segment)) return null;
   return settingsGroupOf(segment);
+}
+
+// ---- the two-level navigation tree (#672) ----------------------------------
+//
+// The navigation list carries both levels: a group is a folder item and its
+// sections are the children nested under it. Tree ids are namespaced because
+// a group and its first section can share a name (`account`, `models`,
+// `skills`, `team`, `appearance`): `group:account` is the folder, `section:account`
+// is the leaf. The rows are derived from the one table above, never copied.
+
+/** The device's remembered expanded groups (`Storage`). */
+export const SETTINGS_NAV_EXPANDED_STORAGE_KEY = "keel:settings:nav-expanded-groups";
+
+/** A tree id's parsed meaning, or null when it names nothing in the table. */
+export type SettingsTreeTarget =
+  | { kind: "group"; group: SettingsGroup }
+  | { kind: "section"; section: SettingsSection };
+
+export function settingsTreeGroupId(group: SettingsGroup): string {
+  return `group:${group}`;
+}
+
+export function settingsTreeSectionId(section: SettingsSection): string {
+  return `section:${section}`;
+}
+
+export function parseSettingsTreeId(id: string): SettingsTreeTarget | null {
+  if (id.startsWith("group:")) {
+    const group = id.slice("group:".length);
+    return SETTINGS_GROUPS.some((entry) => entry.id === group)
+      ? { kind: "group", group: group as SettingsGroup }
+      : null;
+  }
+  if (id.startsWith("section:")) {
+    const section = id.slice("section:".length);
+    return isSettingsSection(section) ? { kind: "section", section } : null;
+  }
+  return null;
+}
+
+/** The tree's rows: each group in rail order with its sections nested under
+ * it. Pure projection of the one table. */
+export interface SettingsTreeGroupRow {
+  group: SettingsGroupEntry;
+  sections: readonly SettingsSectionEntry[];
+}
+
+export function settingsTreeNodeRows(): SettingsTreeGroupRow[] {
+  return SETTINGS_GROUPS.map((group) => ({ group, sections: settingsSectionsOfGroup(group.id) }));
+}
+
+const isSettingsGroup = (value: string): value is SettingsGroup =>
+  SETTINGS_GROUPS.some((entry) => entry.id === value);
+
+/** A normalized expanded-group set: only known groups, rail order, no
+ * duplicates. Order makes the stored value and the comparisons stable. */
+export function normalizeExpandedGroups(groups: readonly string[]): SettingsGroup[] {
+  const seen = new Set<string>(groups.filter(isSettingsGroup));
+  return SETTINGS_GROUPS.map((entry) => entry.id).filter((id) => seen.has(id));
+}
+
+/** Parse the stored expanded set. `null` (absent or invalid) means the device
+ * has never stored a choice; `[]` is an explicit all-collapsed choice and is
+ * honoured. Unknown ids are dropped. */
+export function parseSettingsExpandedGroups(raw: string | null | undefined): SettingsGroup[] | null {
+  if (typeof raw !== "string" || raw === "") return null;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return null;
+    if (!parsed.every((value) => typeof value === "string")) return null;
+    return normalizeExpandedGroups(parsed as string[]);
+  } catch {
+    return null;
+  }
+}
+
+export function serializeSettingsExpandedGroups(groups: readonly string[]): string {
+  return JSON.stringify(normalizeExpandedGroups(groups));
+}
+
+/** Merge a stored set with the group the route currently reveals: a deep link
+ * opens its owner even if the stored set collapsed it. */
+export function mergeExpandedGroups(stored: readonly SettingsGroup[], revealed: SettingsGroup | null): SettingsGroup[] {
+  return revealed === null ? normalizeExpandedGroups(stored) : normalizeExpandedGroups([...stored, revealed]);
 }

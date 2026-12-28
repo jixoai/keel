@@ -352,6 +352,11 @@ export const workshop = {
 export const SETTINGS_CONTENT_MAX_WIDTH_PX = 896;
 export const SETTINGS_BREADCRUMB_HEIGHT_PX = 48;
 
+/** The settings navigation tree's docked column (issue #672): the two-level
+ * group/section tree sits inside the floating card beside the reading column
+ * at ≥1280. */
+export const SETTINGS_NAV_WIDTH_PX = 280;
+
 /** The dense-row heights the books paper uses for one-, two- and four-line
  * rows: a row that carries a name and a state reads `rowHeight.one`, a row
  * with a description reads `rowHeight.tall`. `rowHeight.base` is the 44px band

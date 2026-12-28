@@ -1,9 +1,9 @@
 // The settings page (issues #145/#161; originally change keel-harness-shell).
 //
-// The page is the frame's content: the pinned NativeShell's secondary column
-// owns the six-group navigation (`settings-secondary-nav.ts`); `SettingsFrame`
-// owns the breadcrumb/back band, section tabs and one scrolling reading column
-// at every width (no rails/split/card), and this file owns one section body.
+// The page is the frame's content: `SettingsFrame` owns the two-level tree
+// (`settings-nav-tree.tsx`; docked at ≥1280, inline home / left drawer below),
+// the breadcrumb band and one scrolling reading column at every width; this
+// file owns one section body.
 //
 // The sections, grouped:
 //   · 账号与安全  当前账号 (the signed-in identity and session action) · 密钥
