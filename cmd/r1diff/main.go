@@ -10,15 +10,24 @@
 // Usage:
 //
 //	r1diff -old-bin /tmp/keel-baseline -new-bin /tmp/keel-candidate \
-//	       -dsn "$KEEL_R1_DSN" -out /tmp/r1diff -pin cmd/r1diff/baseline.json
+//	       -old-dsn 'postgres://.../keel_r1diff?sslmode=disable' \
+//	       -new-dsn 'sqlite:/tmp/keel_r1diff.db' \
+//	       -out /tmp/r1diff -pin cmd/r1diff/baseline.json
 //	r1diff -old-dump /tmp/r1diff/old.json -new-dump /tmp/r1diff/new.json
+//
+// The candidate runtime binds only github.com/liustack/sqlite, so -new-dsn
+// (or the shared -dsn) must be sqlite:<path>. The pinned baseline e7361f8 was
+// built before the SQLite adapter existed and runs only on PostgreSQL, so the
+// live capture keeps -old-dsn as a PostgreSQL DSN; a SQLite-capable baseline
+// re-pin may use sqlite on both sides. Both schemes reset their own store
+// (DROP SCHEMA for PostgreSQL, remove file + .tenants for SQLite).
 //
 // The pin names the baseline ref, the scenario and the allowlist; passing
 // -pin "" disables those checks for an exploratory capture.
 //
-// The DSN must point at a database whose name contains "r1diff": every capture
-// drops and recreates its schema, and the interlock keeps a mistyped DSN from
-// wiping a development database.
+// The DSN must name a dedicated r1diff store: the PostgreSQL database name or
+// SQLite file name must contain "r1diff": every capture resets it, and the
+// interlock keeps a mistyped DSN from wiping a development database.
 package main
 
 import (
@@ -92,7 +101,9 @@ func main() {
 		newBin  = flag.String("new-bin", "", "candidate runtime binary")
 		oldDump = flag.String("old-dump", "", "re-diff an existing baseline dump")
 		newDump = flag.String("new-dump", "", "re-diff an existing candidate dump")
-		dsn     = flag.String("dsn", os.Getenv("KEEL_R1_DSN"), "DSN of a dedicated r1diff database")
+		dsn     = flag.String("dsn", os.Getenv("KEEL_R1_DSN"), "DSN of a dedicated r1diff store (sqlite:<path> for the SQLite candidate; shared default for both sides)")
+		oldDSN  = flag.String("old-dsn", "", "DSN for the baseline capture (default: -dsn); the pre-SQLite pinned baseline needs postgres://")
+		newDSN  = flag.String("new-dsn", "", "DSN for the candidate capture (default: -dsn); the SQLite runtime requires sqlite:<path>")
 		out     = flag.String("out", "/tmp/r1diff", "output directory for dumps and the report")
 		allow   = flag.String("allow", "", "allowlist JSON ({path,reason}[]); default: the pin's allowlist")
 		pinPath = flag.String("pin", "cmd/r1diff/baseline.json", "baseline pin JSON; empty disables pin checks")
@@ -117,22 +128,29 @@ func main() {
 			pin.Ref, pin.Scenario, pin.Allowlist, pin.AllowRules)
 	}
 
+	oldSideDSN, newSideDSN := *dsn, *dsn
+	if *oldDSN != "" {
+		oldSideDSN = *oldDSN
+	}
+	if *newDSN != "" {
+		newSideDSN = *newDSN
+	}
 	oldPath, newPath := *oldDump, *newDump
 	if oldPath == "" {
-		if *oldBin == "" || *dsn == "" {
-			log.Fatal("need -old-bin and -dsn (or -old-dump)")
+		if *oldBin == "" || oldSideDSN == "" {
+			log.Fatal("need -old-bin and -old-dsn (or -dsn), or -old-dump")
 		}
 		oldPath = filepath.Join(*out, "old.json")
-		if err := capture("old", *oldBin, *dsn, *portOld, oldPath); err != nil {
+		if err := capture("old", *oldBin, oldSideDSN, *portOld, oldPath); err != nil {
 			log.Fatalf("capture baseline: %v", err)
 		}
 	}
 	if newPath == "" {
-		if *newBin == "" || *dsn == "" {
-			log.Fatal("need -new-bin and -dsn (or -new-dump)")
+		if *newBin == "" || newSideDSN == "" {
+			log.Fatal("need -new-bin and -new-dsn (or -dsn), or -new-dump")
 		}
 		newPath = filepath.Join(*out, "new.json")
-		if err := capture("new", *newBin, *dsn, *portNew, newPath); err != nil {
+		if err := capture("new", *newBin, newSideDSN, *portNew, newPath); err != nil {
 			log.Fatalf("capture candidate: %v", err)
 		}
 	}
@@ -229,12 +247,38 @@ func capture(name, bin, dsn string, port int, outPath string) error {
 	return os.WriteFile(outPath, raw, 0o644)
 }
 
-// resetDatabase drops and recreates the schema of the dedicated r1diff
-// database so each capture starts from the same empty state.
+// resetDatabase resets the dedicated r1diff store so each capture starts from
+// the same empty state: a sqlite:<path> control file (plus its .tenants
+// directory) is removed, a PostgreSQL database has its public schema dropped
+// and recreated.
 func resetDatabase(dsn string) error {
+	trimmed := strings.TrimSpace(dsn)
+	if strings.HasPrefix(strings.ToLower(trimmed), "sqlite:") {
+		raw := strings.TrimSpace(trimmed[len("sqlite:"):])
+		switch {
+		case strings.HasPrefix(raw, "///"):
+			raw = raw[2:]
+		case strings.HasPrefix(raw, "//"):
+			raw = strings.TrimPrefix(raw, "//")
+		}
+		path := raw
+		base := filepath.Base(path)
+		if !strings.Contains(strings.ToLower(base), "r1diff") {
+			return fmt.Errorf("r1diff: refusing to reset %q: the SQLite file name must contain \"r1diff\"", base)
+		}
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			return fmt.Errorf("r1diff: create database directory: %w", err)
+		}
+		for _, target := range []string{path, path + "-wal", path + "-shm", path + ".tenants"} {
+			if err := os.RemoveAll(target); err != nil {
+				return fmt.Errorf("r1diff: remove %s: %w", target, err)
+			}
+		}
+		return nil
+	}
 	cfg, err := pgxpool.ParseConfig(dsn)
 	if err != nil {
-		return fmt.Errorf("r1diff: parse dsn: %w", err)
+		return fmt.Errorf("r1diff: parse dsn: %w (use sqlite:<path> for the SQLite runtime, or a postgres:// DSN only for a pre-SQLite baseline)", err)
 	}
 	if !strings.Contains(cfg.ConnConfig.Database, "r1diff") {
 		return fmt.Errorf("r1diff: refusing to reset %q: the database name must contain \"r1diff\"", cfg.ConnConfig.Database)

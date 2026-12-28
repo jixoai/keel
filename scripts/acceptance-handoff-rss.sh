@@ -4,28 +4,27 @@
 # combined footprint must stay inside the budget.
 #
 # Usage: scripts/acceptance-handoff-rss.sh
-# Requires: docker and a dockerized Postgres named $KEEL_PG_CTR (override with
-# KEEL_PG_CTR; default keel-pg).
+# Requires: docker only. The runtime kernel binds only github.com/liustack/sqlite:
+# a fresh SQLite data directory (runtime.db + runtime.db.tenants) is mounted at
+# /data for both processes and removed on exit. No PostgreSQL service is needed.
 #
 # Fail-closed: unreadable cgroup memory.peak, a peak above the ceiling, a stale
-# (not freshly created) database, sessions != 1000, no text load, or any non-429
-# SSE error exits non-zero. The merged result (loadtest fields + acceptance
-# fields) is written to $KEEL_HANDOFF_OUT (default
+# (not freshly created) database directory, sessions != 1000, no text load, or
+# any non-429 SSE error exits non-zero. The merged result (loadtest fields +
+# acceptance fields) is written to $KEEL_HANDOFF_OUT (default
 # /tmp/perf-handoff-acceptance.json).
 set -euo pipefail
 
 DB="${KEEL_HANDOFF_RSS_DB:-keel_perf_handoff_e2e}"
+DATA_DIR="${KEEL_HANDOFF_DATA_DIR:-/tmp/keel-handoff-data-$DB}"
 CTR="${KEEL_HANDOFF_CTR:-keel-perf-handoff}"
-PG_CTR="${KEEL_PG_CTR:-keel-pg}"
 ADMIN_KEY="${KEEL_HANDOFF_ADMIN_KEY:-perf-handoff-key}"
-DSN_BASE="${KEEL_HANDOFF_DSN_BASE:-postgres://postgres:runtime@host.docker.internal:13741}"
 BENCH=/tmp/perf-handoff-bench.json
 LOADLOG=/tmp/perf-handoff-loadtest.log
 JSON_OUT="${KEEL_HANDOFF_OUT:-/tmp/perf-handoff-acceptance.json}"
 CEILING_MB="${KEEL_HANDOFF_CEILING_MB:-1500}"
 EXPECTED_SESSIONS="${KEEL_HANDOFF_EXPECTED_SESSIONS:-1000}"
 EXPECTED_DURATION_SEC="${KEEL_HANDOFF_EXPECTED_DURATION_SEC:-60}"
-D1="$DSN_BASE/$DB?sslmode=disable"
 
 say() { printf '%s\n' "$*"; }
 
@@ -51,26 +50,23 @@ esac
 cleanup() {
   local code=$?
   docker rm -f "$CTR" >/dev/null 2>&1 || true
-  docker exec "$PG_CTR" psql -U postgres -c "DROP DATABASE IF EXISTS $DB WITH (FORCE)" >/dev/null 2>&1 || true
+  rm -rf "$DATA_DIR" 2>/dev/null || true
   exit "$code"
 }
 trap cleanup EXIT
 
 docker rm -f "$CTR" >/dev/null 2>&1 || true
-docker exec "$PG_CTR" psql -U postgres -c "DROP DATABASE IF EXISTS $DB WITH (FORCE)" >/dev/null \
-  || { say "FATAL: could not drop database $DB (is the $PG_CTR container running?)"; exit 1; }
-docker exec "$PG_CTR" psql -U postgres -c "CREATE DATABASE $DB" >/dev/null \
-  || { say "FATAL: could not create database $DB"; exit 1; }
-TABLES=$(docker exec "$PG_CTR" psql -U postgres -d "$DB" -tAc \
-  "SELECT count(*) FROM pg_tables WHERE schemaname='public'" | tr -d '[:space:]')
-if [ "$TABLES" != "0" ]; then
-  say "FATAL: database $DB is not fresh ($TABLES public tables) — refusing to run against stale data"
+rm -rf "$DATA_DIR" || { say "FATAL: could not remove stale data directory $DATA_DIR"; exit 1; }
+mkdir -p "$DATA_DIR" || { say "FATAL: could not create data directory $DATA_DIR"; exit 1; }
+chmod 777 "$DATA_DIR" 2>/dev/null || true
+if [ -e "$DATA_DIR/runtime.db" ] || [ -d "$DATA_DIR/runtime.db.tenants" ]; then
+  say "FATAL: database $DATA_DIR/runtime.db is not fresh — refusing to run against stale data"
   exit 1
 fi
 
 docker run -d --name "$CTR" --memory=2g --memory-swap=2g --cpus=4 \
-  -v /tmp/keel-perf-runtime:/runtime:ro -v /tmp/keel-perf-cas:/cas \
-  -e "KEEL_DSN=$D1" -e GOMEMLIMIT=1610612736 -e "KEEL_ADMIN_KEY=$ADMIN_KEY" \
+  -v /tmp/keel-perf-runtime:/runtime:ro -v /tmp/keel-perf-cas:/cas -v "$DATA_DIR":/data \
+  -e "KEEL_DSN=sqlite:/data/runtime.db" -e GOMEMLIMIT=1610612736 -e "KEEL_ADMIN_KEY=$ADMIN_KEY" \
   alpine:3.20 sh -c '/runtime -addr 127.0.0.1:13750 -cas /cas -streams 2000 -runs 64 >/tmp/a.log 2>&1 &
     sleep 1
     KEEL_RUNTIME_ID=runtime-new exec /runtime -addr 127.0.0.1:13751 -cas /cas -streams 2000 -runs 64 >/tmp/b.log 2>&1' >/dev/null

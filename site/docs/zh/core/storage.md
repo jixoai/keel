@@ -199,7 +199,7 @@ GOMEMLIMIT=1610612736 ./keel-runtime \
 
 ## 5. 实测结果
 
-2GB / 1000 会话基线，取材自 `README.md:167` 与 `docs/RUNBOOK.md:909`（2026-11-06 与 2026-11-08
+2GB / 1000 会话基线，取材自 `README.md:167` 与 `docs/RUNBOOK.md:911`（2026-11-06 与 2026-11-08
 终轮；两轮负载构成不同，故都列出）：
 
 | 指标 | 2026-11-06 基线 | 2026-11-08 终轮 |
@@ -216,7 +216,7 @@ GA 规模条件（2GB cgroup、1000 SSE、64 并发 run、周期 1MiB 图片、R
 
 无状态 E2E 为 **8/8**：跨重启的 `requestId` 幂等、跨重启的 SSE 游标、跨重启的 blob wire-offset 续传、
 agent 回复、retry 追加、模型调用中 `SIGKILL`、工具执行中 `SIGKILL`、100 并发会话 × 2000 事件无缺口
-（`cmd/e2e/main.go:86`、`docs/LOADOUT.md:183`）。
+（`cmd/e2e/main.go:91`、`docs/LOADOUT.md:183`）。
 
 ## 6. 运行运行时
 
@@ -228,7 +228,7 @@ agent 回复、retry 追加、模型调用中 `SIGKILL`、工具执行中 `SIGKI
 | 排水/接管 | `POST /v1/runtime/drain`、`GET /v1/runtime/status` |
 | 优雅停止 | SIGTERM：停 claim、新 API 请求 503、先补发 SSE、发 `event: drain`、按速率关闭；SIGINT 立即取消 |
 
-指标族刻意保持固定基数——**禁止** tenant/session/run 标签（`docs/RUNBOOK.md:1089`）：
+指标族刻意保持固定基数——**禁止** tenant/session/run 标签（`docs/RUNBOOK.md:1097`）：
 `keel_runs_started_total`、`keel_runs_finished_total{status}`、`keel_run_attempts_total{outcome}`、
 `keel_run_attempt_duration_seconds`、`keel_runs_pending`、`keel_streams_active`、`keel_draining`、
 `keel_leases_expired_total`、`keel_compactions_total`，外加 Go runtime 与 `pgxpool` gauge。僵尸

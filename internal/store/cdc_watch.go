@@ -42,6 +42,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/liustack/sqlite/cdc"
 	"github.com/liustack/sqlite/queue"
+
+	"github.com/jixoai/keel/internal/store/sqliteadapter"
 )
 
 type sessionEventSub struct {
@@ -135,14 +137,13 @@ func (s *Store) wakeTenantSessionSubscribers(tenantID uuid.UUID) {
 // watcher per tenant, a failed start retries with bounded backoff, and an
 // abandoned start is stopped without waking a newer subscriber.
 type tenantSessionCDCWatch struct {
-	refs      int
-	stop      func()
-	stopped   bool
-	dead      bool
-	retry     bool
-	attempts  int
-	startGen  int
-	recovered bool
+	refs     int
+	stop     func()
+	stopped  bool
+	dead     bool
+	retry    bool
+	attempts int
+	startGen int
 }
 
 const maxCDCWatchAttempts = 5
@@ -313,7 +314,7 @@ func (s *Store) cdcWatchExited(tenantID uuid.UUID, w *tenantSessionCDCWatch) {
 	delete(s.cdcWatches, tenantID)
 	var next *tenantSessionCDCWatch
 	if refs > 0 && !w.stopped {
-		next = &tenantSessionCDCWatch{refs: refs, recovered: true}
+		next = &tenantSessionCDCWatch{refs: refs}
 		s.cdcWatches[tenantID] = next
 	}
 	s.cdcMu.Unlock()
@@ -436,6 +437,10 @@ func (b *sqliteBackend) watchTenantSessionCDC(ctx context.Context, tenantID uuid
 		}
 		pos, err := q.Last(ctx)
 		if err != nil {
+			// cdc.Watch installed the triggers; without a live watcher they
+			// would keep writing _liustack_queue rows forever, so drop them
+			// before returning the failed start.
+			unwatchTenantSessionCDC(ctx, db, handle)
 			return nil, queue.Pos{}, err
 		}
 		return q, pos, nil
@@ -457,6 +462,13 @@ func (b *sqliteBackend) watchTenantSessionCDC(ctx context.Context, tenantID uuid
 		currentQueue := q
 		currentPos := pos
 		defer func() {
+			// The last subscriber left (or the Store is closing): cdc.Watch's
+			// triggers would keep appending to _liustack_queue with no reader
+			// and no Follow cleanup to trim it. Unwatch drops the triggers and
+			// deletes the queue's changes; a fresh subscription (or another
+			// process's follower, which recovers from ErrStopped by re-watching)
+			// installs them again. Run before closing the handle.
+			unwatchTenantSessionCDC(context.Background(), db, currentDB)
 			if currentDB != nil {
 				_ = currentDB.Close()
 			}
@@ -511,6 +523,9 @@ func (b *sqliteBackend) watchTenantSessionCDC(ctx context.Context, tenantID uuid
 							currentDB, currentQueue, currentPos = nextDB, nextQueue, nextPos
 							break
 						}
+						// Watch installed the triggers; drop them again before
+						// closing the handle so the queue cannot grow unread.
+						unwatchTenantSessionCDC(watchCtx, nil, nextDB)
 					}
 					_ = nextDB.Close()
 				}
@@ -533,6 +548,32 @@ func (b *sqliteBackend) watchTenantSessionCDC(ctx context.Context, tenantID uuid
 		})
 	}
 	return stop, done, nil
+}
+
+// unwatchTenantSessionCDC stops the cdc watch on the tenant file's events
+// table and deletes the queue's retained changes. It uses a dedicated
+// no-authorizer CDC handle (current when still open, else a fresh one from the
+// adapter) and a bounded background context because the caller is stopping the
+// watcher while watchCtx is already cancelled. An error is logged, not fatal:
+// the next subscription's cdc.Watch finishes any partial Unwatch.
+func unwatchTenantSessionCDC(ctx context.Context, db *sqliteadapter.DB, current *sql.DB) {
+	unwatchCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	handle := current
+	if handle == nil {
+		if db == nil {
+			return
+		}
+		opened, err := db.OpenCDC(ctx)
+		if err != nil {
+			return
+		}
+		defer func() { _ = opened.Close() }()
+		handle = opened
+	}
+	if err := cdc.Unwatch(unwatchCtx, handle, "events"); err != nil {
+		slog.Default().Warn("session event cdc unwatch failed", "err", err)
+	}
 }
 
 // cdcActiveWatches is the test/evidence seam for the cdc watcher goroutines.

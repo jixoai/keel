@@ -4,20 +4,21 @@
 #   drain frame -> process exits -> restart resumes the run from the expired lease.
 #
 # Hardened after a dirty-port incident and a dirty-database false PASS: the
-# script refuses to start when the port is taken, drops/creates with FORCE and
-# fails when that fails, proves the database and the new session start empty,
-# verifies the /v1/health pid is the process it launched, bounds the SSE reader,
-# asserts a stable event log (exactly one final answer, contiguous seq, each
-# requestId once) over a fixed window after the run is done, and cleans up
+# script refuses to start when the port is taken, creates a fresh SQLite
+# database file and fails when it is not fresh, proves the new session starts
+# empty, verifies the /v1/health pid is the process it launched, bounds the SSE
+# reader, asserts a stable event log (exactly one final answer, contiguous seq,
+# each requestId once) over a fixed window after the run is done, and cleans up
 # everything on exit.
 set -euo pipefail
 # Usage: scripts/acceptance-drain.sh  (env overrides: KEEL_DRAIN_PORT, KEEL_DRAIN_DB,
-# KEEL_ADMIN_KEY, KEEL_DRAIN_BIN, KEEL_DRAIN_STABLE_WINDOW_SEC). Requires docker
-# and a dockerized Postgres named $KEEL_PG_CTR (override with KEEL_PG_CTR;
-# default keel-pg), plus a built runtime binary; the database is created and
-# dropped by the script.
+# KEEL_DRAIN_DSN, KEEL_ADMIN_KEY, KEEL_DRAIN_BIN, KEEL_DRAIN_STABLE_WINDOW_SEC).
+# The runtime kernel binds only liustack/sqlite: the DSN must be sqlite:<path>
+# (a postgres:// DSN is refused by cmd/runtime). Requires a built runtime binary;
+# the SQLite database file is created and removed by the script.
 DB="${KEEL_DRAIN_DB:-keel_drain_smoke}"
-DSN="${KEEL_DRAIN_DSN:-postgres://postgres:runtime@127.0.0.1:13741/$DB?sslmode=disable}"
+WORK="${KEEL_DRAIN_WORK:-${TMPDIR:-/tmp}/keel-drain-smoke}"
+DSN="${KEEL_DRAIN_DSN:-sqlite:$WORK/$DB.db}"
 BIN="${KEEL_DRAIN_BIN:-/tmp/keel-drain-runtime}"
 PORT="${KEEL_DRAIN_PORT:-13790}"
 BASE="http://127.0.0.1:$PORT"
@@ -27,7 +28,6 @@ LOG=/tmp/keel-drain-smoke.log
 SSE=/tmp/keel-drain-sse.txt
 ADMIN_KEY="${KEEL_ADMIN_KEY:-drain-smoke-key}"
 STABLE_WINDOW_SEC="${KEEL_DRAIN_STABLE_WINDOW_SEC:-3}"
-PG_CTR="${KEEL_PG_CTR:-keel-pg}"
 PASS=0
 FAIL=0
 RT_PID=''
@@ -51,17 +51,26 @@ cleanup() {
     kill -9 "$RT_PID" 2>/dev/null || true
     wait "$RT_PID" 2>/dev/null || true
   fi
-  docker exec "$PG_CTR" psql -U postgres -c "DROP DATABASE IF EXISTS $DB WITH (FORCE)" >/dev/null 2>&1 || true
+  db_file="${DSN#sqlite:}"
+  rm -f "$db_file" "$db_file-wal" "$db_file-shm" 2>/dev/null || true
+  rm -rf "$db_file.tenants" 2>/dev/null || true
   exit "$code"
 }
 trap cleanup EXIT
 
-# Interlock: the script creates and drops this database. Refuse names that do
-# not look dedicated so a mistyped environment variable cannot wipe a shared
-# database (the same guard cmd/r1diff and cmd/e2e use).
-case "$(printf %s "$DB" | tr '[:upper:]' '[:lower:]')" in
+case "$DSN" in
+  sqlite:*) ;;
+  *) echo "FATAL: KEEL_DRAIN_DSN must be a sqlite:<path> DSN (the runtime kernel binds only liustack/sqlite; got a non-sqlite DSN)"; exit 1 ;;
+esac
+db_file="${DSN#sqlite:}"
+DB_NAME="$(basename "${db_file%.db}")"
+
+# Interlock: the script creates and removes this database file. Refuse names
+# that do not look dedicated so a mistyped environment variable cannot wipe a
+# shared database (the same guard cmd/r1diff and cmd/e2e use).
+case "$(printf %s "$DB_NAME" | tr '[:upper:]' '[:lower:]')" in
   *e2e*|*test*|*smoke*|*perf*|*accept*) ;;
-  *) echo "FATAL: refusing to use database \"$DB\": the name must look dedicated (e2e/test/smoke/perf/accept)"; exit 1 ;;
+  *) echo "FATAL: refusing to use database \"$DB_NAME\": the name must look dedicated (e2e/test/smoke/perf/accept)"; exit 1 ;;
 esac
 
 if lsof -nP -iTCP:"$PORT" -sTCP:LISTEN >/dev/null 2>&1; then
@@ -71,16 +80,13 @@ if lsof -nP -iTCP:"$PORT" -sTCP:LISTEN >/dev/null 2>&1; then
   exit 1
 fi
 
-# A failed DROP/CREATE must stop the run: continuing against the previous
+# A failed fresh-file creation must stop the run: continuing against a previous
 # database is exactly how a stale assistant.message used to fake a PASS.
-docker exec "$PG_CTR" psql -U postgres -c "DROP DATABASE IF EXISTS $DB WITH (FORCE)" >/dev/null \
-  || { say "FATAL: could not drop database $DB (is the $PG_CTR container running?)"; exit 1; }
-docker exec "$PG_CTR" psql -U postgres -c "CREATE DATABASE $DB" >/dev/null \
-  || { say "FATAL: could not create database $DB"; exit 1; }
-TABLES=$(docker exec "$PG_CTR" psql -U postgres -d "$DB" -tAc \
-  "SELECT count(*) FROM pg_tables WHERE schemaname='public'" | tr -d '[:space:]')
-if [ "$TABLES" != "0" ]; then
-  say "FATAL: database $DB is not fresh ($TABLES public tables) — refusing to run against stale data"
+mkdir -p "$(dirname "$db_file")" || { say "FATAL: could not create database directory"; exit 1; }
+rm -f "$db_file" "$db_file-wal" "$db_file-shm" 2>/dev/null || true
+rm -rf "$db_file.tenants" 2>/dev/null || true
+if [ -e "$db_file" ] || [ -d "$db_file.tenants" ]; then
+  say "FATAL: database $db_file is not fresh — refusing to run against stale data"
   exit 1
 fi
 

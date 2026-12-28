@@ -296,9 +296,14 @@ export KEEL_TEAM_DSN='postgres://<user>@127.0.0.1:5432/keel?sslmode=disable'
 
 PG 由外部实例提供（本机、容器或托管都好）；Keel 不下载、不启动、也不内嵌 PostgreSQL。
 PostgreSQL 只作为外挂存储器（非 core 命名空间的 mount provider），不是内核/核心后端。
-旧验收容器名 `keel-pg` 只是部分验收脚本的默认值，可用 `KEEL_TEST_DSN` 指向任意
-PostgreSQL 18。只有 `scripts/acceptance-perf.sh` 的 2GB cgroup 电池确实需要 Docker/Linux——
-这是 E0 容器电池标「平台受限」的原因，原生电池（conformance/mcp-apps/external/core）不依赖它。
+旧验收容器名 `keel-pg` 只服务 PostgreSQL 外部 mount / PG 集成测试，可用 `KEEL_TEST_DSN`
+指向任意 PostgreSQL 18。下游 runtime 验收脚本（`acceptance-drain.sh`、`acceptance-inflight.sh`、
+`external-gateway-smoke.sh`、`cmd/e2e`、`cmd/chaos`、`cmd/r1diff` 的候选侧）都改用 SQLite
+运行时 DSN（`sqlite:<path>`），不再需要 PostgreSQL 服务；只有容器/cgroup 电池
+（`scripts/acceptance-perf.sh`、`scripts/acceptance-handoff-rss.sh`、`scripts/acceptance-g5-*.sh`）
+需要 Docker/Linux——这是 E0 容器电池标「平台受限」的原因，原生电池（conformance/mcp-apps/external/core）
+不依赖它。固定 commit `e7361f8` 的 R1 基线早于 SQLite 适配器，仍只在 PostgreSQL 上跑（`-old-dsn`），
+候选侧走 SQLite（`-new-dsn`）。
 `cmd/runtime` 与 Docker 镜像已改为 SQLite 运行时（默认 `KEEL_DSN=sqlite:/data/runtime.db`，
 `/data` 卷；`-dsn postgres://...` 会被 typed 拒绝），不再需要 PostgreSQL 服务；它仍不使用
 `[[storage.mounts]]` 模型。

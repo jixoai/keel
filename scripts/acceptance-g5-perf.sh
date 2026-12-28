@@ -18,10 +18,11 @@
 # Usage:
 #   scripts/acceptance-g5-perf.sh <evidence-dir>
 #
-# The DSN comes from KEEL_TEST_DSN or .env.local (never printed). The database
-# is dropped and recreated; its name must look dedicated (test/perf/accept).
-# Subscale dry runs require KEEL_G5_ALLOW_SUBSCALE=1; the formal gate refuses
-# anything but 1000 sessions / 64 runs.
+# The runtime kernel binds only github.com/liustack/sqlite: each run uses a
+# fresh SQLite data directory (control runtime.db + runtime.db.tenants, default
+# /tmp/keel-g5-perf-data-<db>) mounted at /data and removed on exit. Subscale
+# dry runs require KEEL_G5_ALLOW_SUBSCALE=1; the formal gate refuses anything
+# but 1000 sessions / 64 runs.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -45,7 +46,8 @@ EXPECTED_RUNS="${KEEL_G5_EXPECTED_RUNS:-64}"
 FAKE_DELAY_MS="${KEEL_G5_FAKE_DELAY_MS:-30000}"
 PORT="${KEEL_G5_PORT:-13750}"
 ADMIN_KEY="${KEEL_G5_ADMIN_KEY:-g5-acceptance-admin}"
-PG_CTR="${KEEL_PG_CTR:-keel-pg}"
+DB="${KEEL_G5_PERF_DB:-keel_g5_perf_e2e}"
+DATA_DIR="${KEEL_G5_DATA_DIR:-/tmp/keel-g5-perf-data-$DB}"
 CTR="${KEEL_G5_CTR:-keel-g5-2g}"
 CAS="${KEEL_G5_CAS:-/tmp/keel-g5-cas}"
 ENVFILE=""
@@ -63,43 +65,14 @@ case "$(printf %s "$DURATION_SEC" | tr -d ' ')" in
   ''|*[!0-9]*) fatal "duration must look like 60s (got $DURATION)" ;;
 esac
 
-if [ -z "${KEEL_TEST_DSN:-}" ]; then
-  [ -f .env.local ] || fatal "KEEL_TEST_DSN is unset and .env.local is missing"
-  KEEL_TEST_DSN=$(python3 -I - <<'PY'
-import re
-for line in open('.env.local', encoding='utf-8'):
-    m = re.match(r'\s*KEEL_TEST_DSN\s*=\s*(.*)$', line)
-    if not m:
-        continue
-    v = m.group(1).strip()
-    if len(v) >= 2 and v[0] == v[-1] and v[0] in "\"'":
-        v = v[1:-1]
-    print(v)
-    break
-PY
-)
-fi
-: "${KEEL_TEST_DSN:?set KEEL_TEST_DSN (or fill .env.local)}"
-
-DB=$(python3 -I - "$KEEL_TEST_DSN" <<'PY'
-import sys, urllib.parse
-print(urllib.parse.urlparse(sys.argv[1]).path.lstrip('/'))
-PY
-)
-DOCKER_DSN=$(python3 -I - "$KEEL_TEST_DSN" <<'PY'
-import sys, urllib.parse
-u = urllib.parse.urlparse(sys.argv[1])
-netloc = u.netloc.replace('127.0.0.1', 'host.docker.internal').replace('localhost', 'host.docker.internal')
-print(urllib.parse.urlunparse(u._replace(netloc=netloc)))
-PY
-)
-[ -n "$DB" ] || fatal "could not read a database name from the DSN"
+# Interlock: the script creates and removes this database directory. Refuse
+# names that do not look dedicated so a mistyped variable cannot wipe a shared
+# directory.
 case "$(printf %s "$DB" | tr '[:upper:]' '[:lower:]')" in
   *test*|*perf*|*accept*|*e2e*|*smoke*) ;;
   *) fatal "refusing database \"$DB\": name must look dedicated (test/perf/accept/e2e/smoke)" ;;
 esac
 
-docker exec "$PG_CTR" true >/dev/null 2>&1 || fatal "PostgreSQL container $PG_CTR is not running"
 for p in "$PORT" "$((PORT + 1))"; do
   if lsof -nP -iTCP:"$p" -sTCP:LISTEN >/dev/null 2>&1; then
     fatal "port $p is already in use: $(lsof -nP -iTCP:"$p" -sTCP:LISTEN | tail -1)"
@@ -115,10 +88,10 @@ cleanup() {
   if [ -n "$ENVFILE" ]; then rm -f "$ENVFILE"; fi
   {
     echo "exit=$code"
-    if docker exec "$PG_CTR" psql -U postgres -q -c "DROP DATABASE IF EXISTS \"$DB\" WITH (FORCE)" >/dev/null 2>&1; then
-      echo "database_dropped=$DB"
+    if rm -rf "$DATA_DIR" 2>/dev/null; then
+      echo "database_removed=$DATA_DIR"
     else
-      echo "database_drop=FAILED:$DB"
+      echo "database_remove=FAILED:$DATA_DIR"
     fi
     if lsof -nP -iTCP:"$PORT" -sTCP:LISTEN >/dev/null 2>&1; then
       echo "port_$PORT=STILL_LISTENING"
@@ -147,17 +120,19 @@ say "-- build linux binaries"
 CGO_ENABLED=0 GOOS=linux GOARCH="$(go env GOARCH)" go build -o /tmp/keel-g5-runtime ./cmd/runtime
 CGO_ENABLED=0 GOOS=linux GOARCH="$(go env GOARCH)" go build -o /tmp/keel-g5-loadtest ./cmd/loadtest
 
-say "-- fresh database $DB"
-docker exec "$PG_CTR" psql -U postgres -q \
-  -c "DROP DATABASE IF EXISTS \"$DB\" WITH (FORCE)" \
-  -c "CREATE DATABASE \"$DB\"" >/dev/null \
-  || fatal "could not reset database $DB"
+say "-- fresh SQLite database $DATA_DIR/runtime.db"
+rm -rf "$DATA_DIR" || fatal "could not reset database directory $DATA_DIR"
+mkdir -p "$DATA_DIR" || fatal "could not create database directory $DATA_DIR"
+chmod 777 "$DATA_DIR" 2>/dev/null || true
+if [ -e "$DATA_DIR/runtime.db" ] || [ -d "$DATA_DIR/runtime.db.tenants" ]; then
+  fatal "database $DATA_DIR/runtime.db is not fresh"
+fi
 
 mkdir -p "$CAS"
 ENVFILE=$(mktemp /tmp/keel-g5-env.XXXXXX)
 chmod 600 "$ENVFILE"
 {
-  echo "KEEL_DSN=$DOCKER_DSN"
+  echo "KEEL_DSN=sqlite:/data/runtime.db"
   echo "GOMEMLIMIT=1610612736"
   echo "KEEL_ADMIN_KEY=$ADMIN_KEY"
   echo "KEEL_FAKE_DELAY_MS=$FAKE_DELAY_MS"
@@ -166,7 +141,7 @@ chmod 600 "$ENVFILE"
 say "-- start runtime under --memory=2g"
 docker run -d --name "$CTR" --memory=2g --memory-swap=2g --cpus=4 \
   -p "127.0.0.1:$PORT:$PORT" \
-  -v /tmp/keel-g5-runtime:/runtime:ro -v "$CAS":/cas \
+  -v /tmp/keel-g5-runtime:/runtime:ro -v "$CAS":/cas -v "$DATA_DIR":/data \
   --env-file "$ENVFILE" \
   alpine:3.20 /runtime -addr ":$PORT" -cas /cas -streams 2000 -runs "$RUNS" >/dev/null
 rm -f "$ENVFILE"

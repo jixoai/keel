@@ -13,6 +13,7 @@ package store
 
 import (
 	"context"
+	"database/sql"
 	"path/filepath"
 	"testing"
 	"time"
@@ -133,5 +134,98 @@ func TestSQLiteSessionEventWatcherStartupBaselineWakes(t *testing.T) {
 	}
 	if events, err := st.LoadEvents(ctx, tenant, session, 0, 10); err != nil || len(events) != 1 {
 		t.Fatalf("event in start window = %+v err=%v", events, err)
+	}
+}
+
+// TestSQLiteSessionEventCDCQueueStaysBoundedAfterRelease pins the lifecycle
+// repair for unbounded _liustack_queue growth: cdc.Watch installs triggers on
+// the tenant events table that write one queue row for every append, even when
+// no watcher is running, and queue retention cleanup only runs inside Follow.
+// Releasing the last subscriber therefore calls cdc.Unwatch: the triggers are
+// dropped, the queue's changes are deleted, and later appends leave the queue
+// empty. A fresh subscription re-watches and delivers new events again.
+func TestSQLiteSessionEventCDCQueueStaysBoundedAfterRelease(t *testing.T) {
+	ctx := context.Background()
+	control := filepath.Join(t.TempDir(), "queue-bound.db")
+	st := openSQLiteTestStore(t, control)
+	tenant, session := mustCreateSQLiteScope(t, st)
+	backend := sqliteBackendOf(t, st)
+	tenantPath := tenantFilePath(control, tenant)
+
+	raw, err := sql.Open("sqlite", tenantPath)
+	if err != nil {
+		t.Fatalf("open raw tenant file: %v", err)
+	}
+	t.Cleanup(func() { _ = raw.Close() })
+
+	countCDCTriggers := func() int {
+		t.Helper()
+		var n int
+		if err := raw.QueryRowContext(ctx,
+			`SELECT count(*) FROM sqlite_master WHERE type='trigger' AND name LIKE '_liustack_cdc_%'`).Scan(&n); err != nil {
+			t.Fatalf("count cdc triggers: %v", err)
+		}
+		return n
+	}
+	countQueueRows := func() int {
+		t.Helper()
+		var n int
+		if err := raw.QueryRowContext(ctx, `SELECT count(*) FROM _liustack_queue`).Scan(&n); err != nil {
+			t.Fatalf("count queue rows: %v", err)
+		}
+		return n
+	}
+
+	wake, cancel := st.SubscribeSessionEvents(tenant, session)
+	waitForWatch(t, "cdc watcher start", func() bool { return backend.cdcActiveWatches() == 1 })
+	drainStartupWake(t, wake)
+	if got := countCDCTriggers(); got != 3 {
+		t.Fatalf("cdc triggers while watching = %d, want 3", got)
+	}
+	cancel()
+	waitForWatch(t, "cdc watcher stop", func() bool { return backend.cdcActiveWatches() == 0 })
+	if got := countCDCTriggers(); got != 0 {
+		t.Fatalf("cdc triggers after release = %d, want 0 (cdc.Unwatch must drop them)", got)
+	}
+	if got := countQueueRows(); got != 0 {
+		t.Fatalf("queue rows after release = %d, want 0", got)
+	}
+
+	const appends = 50
+	for i := 0; i < appends; i++ {
+		if _, err := st.AppendEvent(ctx, tenant, session, "test.after.release", map[string]int{"n": i}); err != nil {
+			t.Fatalf("append %d after release: %v", i, err)
+		}
+	}
+	// Longer than the queue poll interval: a stale trigger would have written
+	// every one of these rows by now.
+	time.Sleep(300 * time.Millisecond)
+	if got := countQueueRows(); got >= appends {
+		t.Fatalf("queue rows after %d appends with no watcher = %d (unbounded growth)", appends, got)
+	}
+	if got := countQueueRows(); got != 0 {
+		t.Fatalf("queue rows after %d appends with no watcher = %d, want 0 (triggers dropped)", appends, got)
+	}
+
+	// A fresh subscription watches the table again and delivers new events.
+	// Drain the durable backlog first so the assertion is about the new wake.
+	_, err = st.LoadEvents(ctx, tenant, session, 0, 1)
+	if err != nil {
+		t.Fatalf("warm tenant file: %v", err)
+	}
+	wake2, cancel2 := st.SubscribeSessionEvents(tenant, session)
+	defer cancel2()
+	waitForWatch(t, "restarted cdc watcher", func() bool { return backend.cdcActiveWatches() == 1 })
+	drainStartupWake(t, wake2)
+	if got := countCDCTriggers(); got != 3 {
+		t.Fatalf("cdc triggers after re-subscribe = %d, want 3", got)
+	}
+	if _, err := st.AppendEvent(ctx, tenant, session, "test.after.rewatch", map[string]string{"n": "1"}); err != nil {
+		t.Fatalf("append after re-subscribe: %v", err)
+	}
+	select {
+	case <-wake2:
+	case <-time.After(2 * time.Second):
+		t.Fatal("re-watched cdc watcher did not deliver a post-release append")
 	}
 }

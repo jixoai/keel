@@ -174,20 +174,26 @@ func TestSQLiteTenantWatchLifecycle(t *testing.T) {
 	waitForWatch(t, "restarted cdc watcher", func() bool { return backend.cdcActiveWatches() == 1 })
 }
 
-// TestSQLiteTenantWatchStopsOnClose proves Store.Close stops the probes before
-// closing the pools; the probe owns a separate pool and tenant-handle
-// reference, so a skipped stop would leak both.
+// TestSQLiteTenantWatchStopsOnClose proves Store.Close stops both watch kinds
+// before closing the pools: the identity data_version probe and the session
+// cdc/queue Follow watcher. Each owns a separate handle and tenant-handle
+// reference, so a skipped stop would leak both (and leave cdc triggers behind
+// writing queued changes).
 func TestSQLiteTenantWatchStopsOnClose(t *testing.T) {
 	st := openSQLiteTestStore(t, filepath.Join(t.TempDir(), "close.db"))
 	tenant, session := mustCreateSQLiteScope(t, st)
 	backend := sqliteBackendOf(t, st)
 
-	_, cancel := st.SubscribeSessionEvents(tenant, session)
-	defer cancel()
-	waitForWatch(t, "cross-process cdc watcher", func() bool { return backend.cdcActiveWatches() == 1 })
+	_, cancelIdentity := st.SubscribeIdentityEvents(tenant)
+	defer cancelIdentity()
+	_, cancelSession := st.SubscribeSessionEvents(tenant, session)
+	defer cancelSession()
+	waitForWatch(t, "identity data_version probe", func() bool { return backend.activeWatches() == 1 })
+	waitForWatch(t, "session cdc watcher", func() bool { return backend.cdcActiveWatches() == 1 })
 
 	st.Close()
-	waitForWatch(t, "probe stop on close", func() bool { return backend.activeWatches() == 0 })
+	waitForWatch(t, "identity probe stop on close", func() bool { return backend.activeWatches() == 0 })
+	waitForWatch(t, "session cdc watcher stop on close", func() bool { return backend.cdcActiveWatches() == 0 })
 }
 
 // TestSQLiteTenantWatchColdOpenDoesNotBlockOtherTenants pins the lock boundary:

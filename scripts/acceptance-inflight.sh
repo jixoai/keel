@@ -3,23 +3,24 @@
 # post "please echo this". The runtime must answer BOTH: the echo tool must run
 # exactly once and the final reply must quote its result.
 #
-# Fail-closed: a failed DROP/CREATE, a non-fresh database, a non-empty new
-# session before the first input, a foreign process on the port, an unreadable
-# event log, a duplicated requestId/tool result, or a changed log inside the
-# stable window all exit non-zero.
+# Fail-closed: a failed fresh-file creation, a non-fresh database, a non-empty
+# new session before the first input, a foreign process on the port, an
+# unreadable event log, a duplicated requestId/tool result, or a changed log
+# inside the stable window all exit non-zero.
 set -euo pipefail
 # Usage: scripts/acceptance-inflight.sh  (env: KEEL_INFLIGHT_PORT, KEEL_INFLIGHT_DB,
 # KEEL_INFLIGHT_DSN, KEEL_ADMIN_KEY, KEEL_INFLIGHT_BIN,
-# KEEL_INFLIGHT_STABLE_WINDOW_SEC). Requires docker and a dockerized Postgres
-# named $KEEL_PG_CTR (override with KEEL_PG_CTR; default keel-pg) and a built
-# runtime; the database is created and dropped by the script.
+# KEEL_INFLIGHT_STABLE_WINDOW_SEC). The runtime kernel binds only
+# liustack/sqlite, so the DSN must be sqlite:<path> (a postgres:// DSN is
+# refused by cmd/runtime). Requires a built runtime; the SQLite database file
+# is created and removed by the script.
 DB="${KEEL_INFLIGHT_DB:-keel_inflight_e2e}"; PORT="${KEEL_INFLIGHT_PORT:-13791}"
 BASE="http://127.0.0.1:$PORT"
 TENANT='cccccccc-cccc-4ccc-8ccc-cccccccccccc'
 SESSION='dddddddd-dddd-4ddd-8ddd-dddddddddddd'
 ADMIN_KEY="${KEEL_ADMIN_KEY:-inflight-probe-key}"
-DSN="${KEEL_INFLIGHT_DSN:-postgres://postgres:runtime@127.0.0.1:13741/$DB?sslmode=disable}"
-PG_CTR="${KEEL_PG_CTR:-keel-pg}"
+WORK="${KEEL_INFLIGHT_WORK:-${TMPDIR:-/tmp}/keel-inflight-smoke}"
+DSN="${KEEL_INFLIGHT_DSN:-sqlite:$WORK/$DB.db}"
 STABLE_WINDOW_SEC="${KEEL_INFLIGHT_STABLE_WINDOW_SEC:-3}"
 LOG=/tmp/keel-inflight.log
 RT=''
@@ -40,14 +41,22 @@ cleanup() {
     kill -9 "$RT" 2>/dev/null || true
     wait "$RT" 2>/dev/null || true
   fi
-  docker exec "$PG_CTR" psql -U postgres -c "DROP DATABASE IF EXISTS $DB WITH (FORCE)" >/dev/null 2>&1 || true
+  db_file="${DSN#sqlite:}"
+  rm -f "$db_file" "$db_file-wal" "$db_file-shm" 2>/dev/null || true
+  rm -rf "$db_file.tenants" 2>/dev/null || true
   exit "$code"
 }
 trap cleanup EXIT
 
-case "$(printf %s "$DB" | tr '[:upper:]' '[:lower:]')" in
+case "$DSN" in
+  sqlite:*) ;;
+  *) echo "FATAL: KEEL_INFLIGHT_DSN must be a sqlite:<path> DSN (the runtime kernel binds only liustack/sqlite; got a non-sqlite DSN)"; exit 1 ;;
+esac
+db_file="${DSN#sqlite:}"
+DB_NAME="$(basename "${db_file%.db}")"
+case "$(printf %s "$DB_NAME" | tr '[:upper:]' '[:lower:]')" in
   *e2e*|*test*|*smoke*|*perf*|*accept*) ;;
-  *) echo "FATAL: refusing to use database \"$DB\": the name must look dedicated"; exit 1 ;;
+  *) echo "FATAL: refusing to use database \"$DB_NAME\": the name must look dedicated"; exit 1 ;;
 esac
 
 if lsof -nP -iTCP:"$PORT" -sTCP:LISTEN >/dev/null 2>&1; then
@@ -57,16 +66,13 @@ if lsof -nP -iTCP:"$PORT" -sTCP:LISTEN >/dev/null 2>&1; then
   exit 1
 fi
 
-# A failed DROP/CREATE must stop the run: continuing against the previous
+# A failed fresh-file creation must stop the run: continuing against a previous
 # database makes each assertion below meaningless.
-docker exec "$PG_CTR" psql -U postgres -c "DROP DATABASE IF EXISTS $DB WITH (FORCE)" >/dev/null \
-  || { say "FATAL: could not drop database $DB (is the $PG_CTR container running?)"; exit 1; }
-docker exec "$PG_CTR" psql -U postgres -c "CREATE DATABASE $DB" >/dev/null \
-  || { say "FATAL: could not create database $DB"; exit 1; }
-TABLES=$(docker exec "$PG_CTR" psql -U postgres -d "$DB" -tAc \
-  "SELECT count(*) FROM pg_tables WHERE schemaname='public'" | tr -d '[:space:]')
-if [ "$TABLES" != "0" ]; then
-  say "FATAL: database $DB is not fresh ($TABLES public tables) — refusing to run against stale data"
+mkdir -p "$(dirname "$db_file")" || { say "FATAL: could not create database directory"; exit 1; }
+rm -f "$db_file" "$db_file-wal" "$db_file-shm" 2>/dev/null || true
+rm -rf "$db_file.tenants" 2>/dev/null || true
+if [ -e "$db_file" ] || [ -d "$db_file.tenants" ]; then
+  say "FATAL: database $db_file is not fresh — refusing to run against stale data"
   exit 1
 fi
 

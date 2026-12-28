@@ -6,8 +6,8 @@
 # What it does (all self-contained, no kernel changes):
 #   1. resolves the real provider from the environment (KEEL_MODEL etc., or the
 #      project's AI_MODEL / A6API_* convention; optional key-name-only env file);
-#   2. creates a dedicated database (name contains e2e) in the dockerized
-#      Postgres, DROP/CREATE ... WITH (FORCE), and asserts it is empty;
+#   2. creates a dedicated SQLite runtime database under the evidence dir
+#      (the kernel binds only github.com/liustack/sqlite; no PostgreSQL needed);
 #   3. builds and starts cmd/runtime on a free local port (never 13610-13799),
 #      proving port ownership through the health endpoint's pid;
 #   4. provisions a tenant + session, submits one input that explicitly asks
@@ -343,12 +343,10 @@ assert_no_secret() { # LABEL SECRET FILE
 
 RT_PID=""
 RT_LOG=""
-PG_CTR="${KEEL_E2E_PG_CTR:-${KEEL_PG_CTR:-keel-pg}}"
-PG_PORT="${KEEL_E2E_PG_PORT:-13741}"
-PG_PASSWORD="${KEEL_E2E_PG_PASSWORD:-runtime}"
 DB_CREATED=0
 DB=""
 DSN=""
+DB_PATH=""
 
 stop_runtime() {
   if [ -z "$RT_PID" ]; then return 0; fi
@@ -615,13 +613,15 @@ start_serve() { # PORT LOG MODELS_FILE TENANT
   # credential-aware registry stays observable (the keyless builtin providers
   # must not be offered).
   local project="$EVIDENCE_DIR/serve-project-$port"
+  local serve_db="$EVIDENCE_DIR/serve-keel-$port.db"
+  rm -f "$serve_db" "$serve_db-wal" "$serve_db-shm" 2>/dev/null || true
+  rm -rf "$serve_db.tenants" 2>/dev/null || true
   # shellcheck source=lib/keel-project-config.sh
   source "$ROOT/scripts/lib/keel-project-config.sh"
   keel_write_serve_project "$project" \
-    --addr "127.0.0.1:$port" --auth local-only --tenant "$tenant" --dsn-env KEEL_DSN >/dev/null \
+    --addr "127.0.0.1:$port" --auth local-only --tenant "$tenant" --sqlite-path "$serve_db" >/dev/null \
     || die "could not write $project/keel.toml"
   env \
-    KEEL_DSN="$DSN" \
     KEEL_SECRET_KEY="${KEEL_E2E_SECRET_KEY:-$(openssl rand -hex 32)}" \
     KEEL_MODELS_CONFIG="$models" \
     KEEL_SYSTEM_PROMPT="${KEEL_SYSTEM_PROMPT:-You are a deterministic integration-test agent. When the user asks you to call the echo tool, call it exactly once and then answer with the tool result.}" \
@@ -779,8 +779,10 @@ cleanup() {
   stop_record_proxy
   stop_serve
   if [ "$DB_CREATED" = "1" ] && [ "${KEEL_E2E_KEEP_DB:-0}" != "1" ]; then
-    docker exec "$PG_CTR" psql -U postgres -c "DROP DATABASE IF EXISTS \"$DB\" WITH (FORCE)" >/dev/null 2>&1
-    [ "${KEEL_E2E_KEEP_DB:-0}" = "1" ] || true
+    if [ -n "$DB_PATH" ]; then
+      rm -f "$DB_PATH" "$DB_PATH-wal" "$DB_PATH-shm" 2>/dev/null || true
+      rm -rf "$DB_PATH.tenants" 2>/dev/null || true
+    fi
   fi
   exit "$code"
 }
@@ -789,20 +791,19 @@ trap cleanup EXIT INT TERM
 prepare_db() {
   if [ -n "${KEEL_E2E_DSN:-}" ]; then
     DSN="$KEEL_E2E_DSN"
-    DB="$(DSN_ENV="$DSN" python3 -c 'import os,urllib.parse as u; print(u.urlparse(os.environ["DSN_ENV"]).path.lstrip("/").split("/")[0])')"
+    case "$DSN" in
+      sqlite:*) DB_PATH="${DSN#sqlite:}" ;;
+      *) die "KEEL_E2E_DSN must be a sqlite:<path> DSN for cmd/runtime (the kernel binds only github.com/liustack/sqlite)" ;;
+    esac
+    DB="$(basename "${DB_PATH%.db}")"
     DB_LOWER="$(printf '%s' "$DB" | tr '[:upper:]' '[:lower:]')"
     case "$DB_LOWER" in
       *e2e*|*test*|*smoke*|*accept*) ;;
       *) die "refusing KEEL_E2E_DSN database \"$DB\": the name must look dedicated (contains e2e/test/smoke/accept)" ;;
     esac
-    info "using caller-provided dedicated DSN (database $DB); the script will not drop it"
+    info "using caller-provided dedicated SQLite DSN (database $DB); the script will not remove it"
     return 0
   fi
-
-  command -v docker >/dev/null 2>&1 || blocked "docker is required for the isolated Postgres (or set KEEL_E2E_DSN)"
-  local running
-  running="$(docker inspect -f '{{.State.Running}}' "$PG_CTR" 2>/dev/null || true)"
-  [ "$running" = "true" ] || blocked "dockerized Postgres $PG_CTR is not running; start it (docker compose up -d postgres) or set KEEL_E2E_DSN"
 
   DB="${KEEL_E2E_DB:-keel_real_model_e2e_$$}"
   DB_LOWER="$(printf '%s' "$DB" | tr '[:upper:]' '[:lower:]')"
@@ -810,20 +811,15 @@ prepare_db() {
     *e2e*|*test*|*smoke*|*accept*) ;;
     *) die "refusing to use database \"$DB\": the name must look dedicated (contains e2e/test/smoke/accept)" ;;
   esac
-  DSN="postgres://postgres:${PG_PASSWORD}@127.0.0.1:${PG_PORT}/${DB}?sslmode=disable"
-
-  docker exec "$PG_CTR" psql -U postgres -v ON_ERROR_STOP=1 \
-    -c "DROP DATABASE IF EXISTS \"$DB\" WITH (FORCE)" >/dev/null \
-    || die "could not drop database $DB (is $PG_CTR reachable?)"
-  docker exec "$PG_CTR" psql -U postgres -v ON_ERROR_STOP=1 \
-    -c "CREATE DATABASE \"$DB\"" >/dev/null \
-    || die "could not create database $DB"
+  DB_PATH="$EVIDENCE_DIR/$DB.db"
+  DSN="sqlite:$DB_PATH"
+  rm -f "$DB_PATH" "$DB_PATH-wal" "$DB_PATH-shm" 2>/dev/null || true
+  rm -rf "$DB_PATH.tenants" 2>/dev/null || true
+  if [ -e "$DB_PATH" ] || [ -d "$DB_PATH.tenants" ]; then
+    die "SQLite database $DB_PATH is not fresh"
+  fi
   DB_CREATED=1
-  local tables
-  tables="$(docker exec "$PG_CTR" psql -U postgres -d "$DB" -tAc \
-    "SELECT count(*) FROM pg_tables WHERE schemaname='public'" | tr -d '[:space:]')"
-  [ "$tables" = "0" ] || die "database $DB is not fresh ($tables public tables)"
-  info "fresh database $DB created in $PG_CTR"
+  info "fresh SQLite database $DB_PATH created (runtime migrates it on boot)"
 }
 
 ensure_binary() {

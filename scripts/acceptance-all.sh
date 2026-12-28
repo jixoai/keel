@@ -22,13 +22,16 @@
 # Usage:
 #   KEEL_TEST_DSN='postgres://…' KEEL_EVIDENCE_DIR=<dir> scripts/acceptance-all.sh
 #
-# Environment: KEEL_TEST_DSN is the maintenance connection; its host/user/
-# query carry over to every dedicated database this script creates.
-# KEEL_PSQL (default psql) names the PostgreSQL client binary;
-# KEEL_ACCEPTANCE_MAINTENANCE_DSN overrides the connection used for DROP/CREATE.
-# KEEL_PERF_DIR / KEEL_PERF_DB / KEEL_HANDOFF_* passthrough (see the scripts).
-# The load generators own their dedicated databases (this script drops and
-# recreates them first, WITH (FORCE)). No Docker is required.
+# Environment: KEEL_TEST_DSN is the PostgreSQL maintenance connection for the
+# test suites, conformance and the external board/superagent mounts; its
+# host/user/query carry over to every dedicated PostgreSQL database this script
+# creates. The runtime gates (cmd/runtime, cmd/e2e, cmd/chaos, drain/inflight,
+# external-gateway-smoke, perf/handoff/g5 memory budgets) run on SQLite control
+# files under $KEEL_RUNTIME_WORK (default $TMPDIR/keel-acceptance-runtime) and
+# need no PostgreSQL. KEEL_PSQL (default psql) names the PostgreSQL client
+# binary; KEEL_ACCEPTANCE_MAINTENANCE_DSN overrides the connection used for
+# DROP/CREATE. KEEL_PERF_DIR / KEEL_PERF_DB / KEEL_HANDOFF_* passthrough (see
+# the scripts). No Docker is required for the non-cgroup gates.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -41,6 +44,7 @@ MAINTENANCE_DSN="${KEEL_ACCEPTANCE_MAINTENANCE_DSN:-$KEEL_TEST_DSN}"
 ADMIN_KEY="${KEEL_ADMIN_KEY:-keel-acceptance-admin}"
 BIN=/tmp/keel-runtime-acceptance
 BASE=/tmp/keel-r1-base
+RUNTIME_WORK="${KEEL_RUNTIME_WORK:-${TMPDIR:-/tmp}/keel-acceptance-runtime}"
 LOG="$EVID/acceptance-all.log"
 mkdir -p "$EVID/perf"
 : > "$LOG"
@@ -102,6 +106,26 @@ db_reset() {
     || fail "could not reset database $1 (psql=$PSQL maintenance=$MAINTENANCE_DSN)"
 }
 
+# sqlite_dsn <name> — a fresh SQLite runtime control file under $RUNTIME_WORK.
+# The runtime kernel binds only github.com/liustack/sqlite, so every runtime
+# gate uses a sqlite:<path> DSN. The file is named <name>.db so the tool's own
+# dedicated-name interlock (e2e/test/chaos/r1diff and -reset-confirm <name>)
+# sees the same name the script passed.
+sqlite_dsn() {
+  local dir="$RUNTIME_WORK/$1" db="$RUNTIME_WORK/$1/$1.db"
+  mkdir -p "$dir" || fail "could not create runtime work dir $dir"
+  rm -f "$db" "$db-wal" "$db-shm" 2>/dev/null || true
+  rm -rf "$db.tenants" 2>/dev/null || true
+  printf 'sqlite:%s' "$db"
+}
+
+# sqlite_reset <name> — remove a runtime gate's SQLite control file + tenants.
+sqlite_reset() {
+  local dir="$RUNTIME_WORK/$1" db="$RUNTIME_WORK/$1/$1.db"
+  rm -f "$db" "$db-wal" "$db-shm" 2>/dev/null || true
+  rm -rf "$db.tenants" 2>/dev/null || true
+}
+
 # port_free <port> — refuse to run when a stale server holds the port.
 port_free() {
   if lsof -nP -iTCP:"$1" -sTCP:LISTEN >/dev/null 2>&1; then
@@ -140,14 +164,19 @@ run "conformance" "$EVID/conformance-summary.txt" \
   scripts/conformance.sh "$EVID/conformance.json"
 
 # --- 3. R1 differential against the frozen baseline -------------------------
+# The pinned baseline e7361f8 predates the SQLite adapter and runs only on
+# PostgreSQL; the candidate runtime binds only liustack/sqlite. The capture
+# therefore gives each side its own dedicated store: a PostgreSQL database for
+# the baseline and a fresh SQLite control file for the candidate.
 run "build R1 baseline (pin)" "$EVID/r1-build.txt" \
   scripts/build-r1-baseline.sh
 db_reset keel_r1diff
+sqlite_reset keel_r1diff
 port_free 13778
 port_free 13779
 run "R1 live capture" "$EVID/r1-live.txt" \
   go run ./cmd/r1diff -old-bin "$BASE" -new-bin "$BIN" \
-  -dsn "$(dsn keel_r1diff)" -out "$EVID/r1" \
+  -old-dsn "$(dsn keel_r1diff)" -new-dsn "$(sqlite_dsn keel_r1diff)" -out "$EVID/r1" \
   -pin cmd/r1diff/baseline.json \
   -allow cmd/r1diff/allow-v2.json \
   -port-old 13778 -port-new 13779
@@ -162,31 +191,31 @@ fi
 say "PASS: R1 negative control refused (see $EVID/r1-negative.txt)"
 
 # --- 4. E2E on a fresh database --------------------------------------------
-db_reset keel_e2e_final
+sqlite_reset keel_e2e_final
 port_free 13745
 run_split "E2E (fresh database)" "$EVID/e2e-8of8.json" "$EVID/e2e-run.log" \
-  go run ./cmd/e2e -bin "$BIN" -dsn "$(dsn keel_e2e_final)" -port 13745 \
+  go run ./cmd/e2e -bin "$BIN" -dsn "$(sqlite_dsn keel_e2e_final)" -port 13745 \
   -reset -reset-confirm keel_e2e_final
 
 # --- 5. drain + in-flight ---------------------------------------------------
-db_reset keel_drain_smoke
-run "SIGTERM drain" "$EVID/drain-smoke.txt" env KEEL_DRAIN_BIN="$BIN" scripts/acceptance-drain.sh
-run "in-flight input probe" "$EVID/inflight.txt" env KEEL_INFLIGHT_BIN="$BIN" scripts/acceptance-inflight.sh
+sqlite_reset keel_drain_smoke
+run "SIGTERM drain" "$EVID/drain-smoke.txt" env KEEL_DRAIN_BIN="$BIN" KEEL_DRAIN_WORK="$RUNTIME_WORK/keel_drain_smoke" scripts/acceptance-drain.sh
+run "in-flight input probe" "$EVID/inflight.txt" env KEEL_INFLIGHT_BIN="$BIN" KEEL_INFLIGHT_WORK="$RUNTIME_WORK/keel_inflight_e2e" scripts/acceptance-inflight.sh
 
 # --- 6. external gateway end to end ----------------------------------------
 run "external gateway smoke" "$EVID/external-smoke.log" scripts/external-gateway-smoke.sh
 
 # --- 7. chaos: kill + handoff ----------------------------------------------
-db_reset keel_chaos_final
+sqlite_reset keel_chaos_final
 port_free 13795
 port_free 13796
 run "chaos kill (strict)" "$EVID/perf/chaos-kill.log" \
-  go run ./cmd/chaos -bin "$BIN" -dsn "$(dsn keel_chaos_final)" -admin-key "$ADMIN_KEY" \
+  go run ./cmd/chaos -bin "$BIN" -dsn "$(sqlite_dsn keel_chaos_final)" -admin-key "$ADMIN_KEY" \
   -mode kill -faults 10 -port 13795 -sessions 6 -duration 120s -kill-every 4s -settle 20s \
   -out "$EVID/perf/chaos-kill.json"
-db_reset keel_chaos_final
+sqlite_reset keel_chaos_final
 run "chaos handoff (strict)" "$EVID/perf/chaos-handoff.log" \
-  go run ./cmd/chaos -bin "$BIN" -dsn "$(dsn keel_chaos_final)" -admin-key "$ADMIN_KEY" \
+  go run ./cmd/chaos -bin "$BIN" -dsn "$(sqlite_dsn keel_chaos_final)" -admin-key "$ADMIN_KEY" \
   -mode handoff -faults 6 -port 13793 -sessions 6 -duration 120s -kill-every 4s -settle 20s \
   -out "$EVID/perf/chaos-handoff.json"
 

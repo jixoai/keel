@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 2GB hard-limit acceptance: 1000 concurrent SSE sessions + scheduled image
-# streams inside a 2 GB cgroup, against an isolated database.
+# streams inside a 2 GB cgroup, against an isolated SQLite runtime database.
 #
 # What it proves (the change's W6 memory/concurrency bar):
 #   - the runtime survives the documented profile inside --memory=2g with no OOM
@@ -8,8 +8,10 @@
 #   - SSE streams do not drop (0 errors) and the 429 backpressure behaves
 #
 # Usage: scripts/acceptance-perf.sh [sessions] [duration]
-# Requires: docker (Docker Desktop) and a dockerized Postgres named
-# $KEEL_PG_CTR (override with KEEL_PG_CTR; default keel-pg).
+# Requires: docker (Docker Desktop) only. The runtime kernel binds only
+# github.com/liustack/sqlite: a fresh SQLite data directory (runtime.db +
+# runtime.db.tenants) is mounted at /data and removed on exit. No PostgreSQL
+# service is needed.
 #
 # Fail-closed by design: unreadable cgroup memory.peak, a peak above the
 # ceiling, sessions != 1000, no text load, or any non-429 SSE error makes the
@@ -25,8 +27,8 @@ set -euo pipefail
 SESSIONS="${1:-1000}"
 DURATION="${2:-60s}"
 REQ_DURATION_SEC="${DURATION%s}"
-DSN_BASE="${KEEL_PERF_DSN_BASE:-postgres://postgres:runtime@host.docker.internal:13741}"
 DB="${KEEL_PERF_DB:-keel_perf}"
+DATA_DIR="${KEEL_PERF_DATA_DIR:-/tmp/keel-perf-data-$DB}"
 ADMIN_KEY="${KEEL_ADMIN_KEY:-local-perf-admin-key}"
 PORT=13750
 OUT_DIR="${KEEL_PERF_DIR:-/tmp/keel-perf}"
@@ -36,7 +38,6 @@ EXPECTED_SESSIONS="${KEEL_PERF_EXPECTED_SESSIONS:-1000}"
 PREFILL_RUNS="${KEEL_PERF_PREFILL_RUNS:-0}"
 MIN_ACTIVE_RUNS="${KEEL_PERF_MIN_ACTIVE_RUNS:-0}"
 CTR=keel-perf-2g
-PG_CTR="${KEEL_PG_CTR:-keel-pg}"
 
 say() { printf '%s\n' "$*"; }
 
@@ -59,13 +60,13 @@ mkdir -p "$OUT_DIR" /tmp/keel-perf-cas "$(dirname "$JSON_OUT")"
 
 cleanup() {
   docker rm -f "$CTR" >/dev/null 2>&1 || true
-  docker exec "$PG_CTR" psql -U postgres -c "DROP DATABASE IF EXISTS $DB WITH (FORCE)" >/dev/null 2>&1 || true
+  rm -rf "$DATA_DIR" 2>/dev/null || true
 }
 trap cleanup EXIT
 
-# Interlock: the script creates and drops this database. Refuse names that do
-# not look dedicated so a mistyped environment variable cannot wipe a shared
-# database (the same guard cmd/r1diff and cmd/e2e use).
+# Interlock: the script creates and removes this database directory. Refuse
+# names that do not look dedicated so a mistyped environment variable cannot
+# wipe a shared database (the same guard cmd/r1diff and cmd/e2e use).
 case "$(printf %s "$DB" | tr '[:upper:]' '[:lower:]')" in
   *e2e*|*test*|*smoke*|*perf*|*accept*) ;;
   *) echo "FATAL: refusing to use database \"$DB\": the name must look dedicated (e2e/test/smoke/perf/accept)"; exit 1 ;;
@@ -75,19 +76,15 @@ say "== build linux binaries =="
 CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -o /tmp/keel-perf-runtime ./cmd/runtime
 CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -o /tmp/keel-perf-loadtest ./cmd/loadtest
 
-say "== fresh database $DB =="
-cleanup_db() {
-  docker exec "$PG_CTR" psql -U postgres -c "DROP DATABASE IF EXISTS $DB WITH (FORCE)" >/dev/null \
-    || { say "FATAL: could not drop database $DB (is the $PG_CTR container running?)"; exit 1; }
-}
-cleanup_db
-docker exec "$PG_CTR" psql -U postgres -c "CREATE DATABASE $DB" >/dev/null \
-  || { say "FATAL: could not create database $DB"; exit 1; }
+say "== fresh SQLite database $DATA_DIR/runtime.db =="
+rm -rf "$DATA_DIR" || { say "FATAL: could not remove stale data directory $DATA_DIR"; exit 1; }
+mkdir -p "$DATA_DIR" || { say "FATAL: could not create data directory $DATA_DIR"; exit 1; }
+chmod 777 "$DATA_DIR" 2>/dev/null || true
 
 say "== start runtime under --memory=2g =="
 docker run -d --name "$CTR" --memory=2g --memory-swap=2g --cpus=4 \
-  -v /tmp/keel-perf-runtime:/runtime:ro -v /tmp/keel-perf-cas:/cas \
-  -e "KEEL_DSN=$DSN_BASE/$DB?sslmode=disable" \
+  -v /tmp/keel-perf-runtime:/runtime:ro -v /tmp/keel-perf-cas:/cas -v "$DATA_DIR":/data \
+  -e "KEEL_DSN=sqlite:/data/runtime.db" \
   -e GOMEMLIMIT=1610612736 \
   -e "KEEL_ADMIN_KEY=$ADMIN_KEY" \
   alpine:3.20 /runtime -addr 127.0.0.1:$PORT -cas /cas -streams 2000 >/dev/null

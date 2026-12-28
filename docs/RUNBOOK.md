@@ -885,12 +885,14 @@ go test ./...
 
 ```bash
 go build -o /tmp/keel-e2e ./cmd/e2e
-KEEL_DSN="$KEEL_TEST_DSN" /tmp/keel-e2e -bin /tmp/keel-runtime -port 13745
+KEEL_DSN='sqlite:/tmp/keel-e2e/runtime.db' /tmp/keel-e2e -bin /tmp/keel-runtime -port 13745
 ```
 
 七个场景：requestId 幂等、SSE 游标、blob wire-offset 续传、agent 回复、模型调用中
-SIGKILL、工具执行中 SIGKILL、100 会话 2000 事件无缺口。E2E 默认先 `TRUNCATE` 运行时表
-（`-reset=false` 关闭），所以只能指向专用测试库。
+SIGKILL、工具执行中 SIGKILL、100 会话 2000 事件无缺口。`cmd/runtime` 的内核只绑定
+liustack/sqlite，DSN 必须是 `sqlite:<path>`（`postgres://` 会被 typed 拒绝）；E2E 默认先
+删除该 SQLite 控制文件与租户目录（`-reset=false` 关闭），所以只能指向文件名含 e2e/test 的
+专用库（或 `-reset-confirm`）。
 
 ## 压测
 
@@ -925,9 +927,10 @@ go build -o /tmp/keel-loadtest ./cmd/loadtest
 scripts/acceptance-rss.sh --port 13740
 scripts/acceptance-rss.sh --pid 12345 --duration 10s --out /tmp/keel-rss/attach.json
 
-# profile：起一个原生 runtime 并跑 1000 会话 / 64 并发 run / 1MiB 图片通道，
-# 采样窗口覆盖负载；RSS 与 workload 都真实才 PASS（约 2 分钟 + 独立库）
-KEEL_TEST_DSN='postgres://…' scripts/acceptance-rss.sh --profile
+# profile：起一个原生 SQLite runtime 并跑 1000 会话 / 64 并发 run / 1MiB 图片通道，
+# 采样窗口覆盖负载；RSS 与 workload 都真实才 PASS（约 2 分钟 + 独立 SQLite 文件，
+# 落在 --dir 下并在退出时回收，无需 PostgreSQL）
+scripts/acceptance-rss.sh --profile
 ```
 
 - 退出码：`0` PASS（含 300–500MB 的 above-target 档）、`1` 越限或负载无效、
@@ -976,26 +979,29 @@ KEEL_TEST_DSN='postgres://…' KEEL_EVIDENCE_DIR=/tmp/keel-evidence \
 ```
 
 改内核/装配/handoff 之后，也可以按下面顺序手工复跑；这些脚本都自己建/删**隔离库**
-（库名必须含 e2e/test/smoke/perf/accept，含防呆），跑完不留进程：
+（库/文件名必须含 e2e/test/smoke/perf/accept，含防呆），跑完不留进程。runtime 侧一律用
+SQLite DSN（`sqlite:<path>`；内核只绑定 liustack/sqlite，`postgres://` 会被 typed 拒绝）：
 
 ```bash
 # 1) 重构平价：基线二进制 vs 候选二进制，同剧本规范化逐字比对
+#    固定基线 e7361f8 早于 SQLite 适配器，只跑 PostgreSQL（-old-dsn）；候选侧走 SQLite（-new-dsn）
 go build -o /tmp/keel-r1-cand ./cmd/runtime
 go run ./cmd/r1diff -old-bin /tmp/keel-r1-base -new-bin /tmp/keel-r1-cand \
-  -dsn 'postgres://...@127.0.0.1:13741/keel_r1diff?sslmode=disable' \
+  -old-dsn 'postgres://...@127.0.0.1:13741/keel_r1diff?sslmode=disable' \
+  -new-dsn 'sqlite:/tmp/keel_r1diff/runtime.db' \
   -out /tmp/r1 -port-old 13782 -port-new 13783 \
   -allow openspec/changes/archive/keel-service-graph/r1-allow.json
 # 2) SIGTERM 排水：健康探针可达 → 新写 503 → SSE drain 帧 → 进程退出 → 重启恰好一条回复
 KEEL_DRAIN_BIN=/tmp/keel-runtime scripts/acceptance-drain.sh
 # 3) claim 已发生后落账的输入必须被真正回答（工具调用恰好一次）
 KEEL_INFLIGHT_BIN=/tmp/keel-runtime scripts/acceptance-inflight.sh
-# 4) 2GB/1000 会话（隔离库 + --memory=2g + 峰值断言；429 是准入反压，hard error 必须 0）
+# 4) 2GB/1000 会话（隔离 SQLite 数据目录 + --memory=2g + 峰值断言；429 是准入反压，hard error 必须 0）
 bash scripts/acceptance-perf.sh 1000 60s
 # 5) handoff 双进程并存（两 runtime + 1000 SSE + 中途换班；峰值上限断言）
 bash scripts/acceptance-handoff-rss.sh
 # 6) 10 分钟混沌（随机 SIGKILL / 接班即崩；每条输入必须被真正回答一次）
 go build -o /tmp/keel-chaos ./cmd/chaos && go build -o /tmp/keel-runtime ./cmd/runtime
-/tmp/keel-chaos -bin /tmp/keel-runtime -dsn 'postgres://…/keel_chaos_e2e?sslmode=disable' \
+/tmp/keel-chaos -bin /tmp/keel-runtime -dsn 'sqlite:/tmp/keel_chaos_e2e/runtime.db' \
   -port 13795 -sessions 8 -duration 10m -kill-every 20s -mode kill
 # R1 基线二进制由固定 commit 构建（不是 main：合并后 main 会移动）
 bash scripts/build-r1-baseline.sh e7361f8 /tmp/keel-r1-base
@@ -1004,6 +1010,8 @@ bash scripts/build-r1-baseline.sh e7361f8 /tmp/keel-r1-base
 **共享测试库纪律**：并发开发/测试期间**禁止**把会 TRUNCATE/DROP 的工具指向共享库
 （`cmd/e2e -reset` 已加专用库防呆；`r1diff` 要求库名含 r1diff）。一条旧版 schema 的
 迁移打到共享库上就足以删掉别的线程正在使用的行（实证：submissions 反向迁移事故）。
+SQLite 运行时门同理：`cmd/e2e -reset`、`cmd/chaos`、`r1diff` 会删除控制文件与租户目录，
+文件名须含 e2e/test/chaos/r1diff 才允许重置。
 
 ## 升级与迁移
 
@@ -1052,11 +1060,11 @@ Windows 实机口径：状态机（占位锁重试、拒绝不破坏、同版本
 
 ```bash
 CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -o /tmp/runtime-linux ./cmd/runtime
-# 指南：用 scripts/acceptance-perf.sh（隔离库 + 峰值断言 + 库名防呆）。
-# 若手工复跑，请指向专用库（名含 e2e/test），不要用共享 runtime 库：
+# 指南：用 scripts/acceptance-perf.sh（隔离 SQLite 数据目录 + 峰值断言 + 库名防呆）。
+# 若手工复跑，请指向专用 SQLite 数据目录（名含 e2e/test），不要用共享 runtime 库：
 docker run -d --name runtime-2g --memory=2g --memory-swap=2g --cpus=4 \
-  -v /tmp/runtime-linux:/runtime:ro -v /tmp/cas:/cas \
-  -e KEEL_DSN='postgres://postgres:runtime@host.docker.internal:13741/keel_perf_e2e?sslmode=disable' \
+  -v /tmp/runtime-linux:/runtime:ro -v /tmp/cas:/cas -v /tmp/keel-perf-data:/data \
+  -e KEEL_DSN='sqlite:/data/runtime.db' \
   -e GOMEMLIMIT=1610612736 \
   alpine:3.20 /runtime -addr 127.0.0.1:13750 -cas /cas -streams 2000
 

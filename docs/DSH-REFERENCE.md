@@ -64,7 +64,7 @@ go build -o /tmp/keel-dsh-ref ./cmd/keel-dsh-ref
 | `-forbid-env=A,B` / `-require-env=C` | env 清洗断言：宿主密钥不得可见，显式注入必须存在 |
 | `-spawn-child` | 拉起一个 `sleep 300` 孙进程（进程组回收断言） |
 
-一键冒烟（真实 runtime + 真实 PostgreSQL + 参考 sidecar）：
+一键冒烟（真实 SQLite runtime + 参考 sidecar；`cmd/runtime` 内核只绑定 liustack/sqlite）：
 
 ```bash
 scripts/external-gateway-smoke.sh
@@ -170,7 +170,7 @@ DSH 0.2.1-rc.5 的 SDK profile 说的是 **DSH SDK JSON-RPC**（`@deepseek-ai/ds
 启动 runtime（boot 文档源）：
 
 ```bash
-KEEL_DSN='postgres://postgres:<password>@127.0.0.1:13741/runtime?sslmode=disable' \
+KEEL_DSN='sqlite:/tmp/keel-dsh-runtime.db' \
 KEEL_ADMIN_KEY='<admin-key>' \
 KEEL_EXTERNAL_CONFIG=docs/examples/external-gateway.json \
   go run ./cmd/runtime -addr 127.0.0.1:13740

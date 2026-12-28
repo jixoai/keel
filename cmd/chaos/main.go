@@ -33,9 +33,15 @@
 // deadline, so leftover soak time cannot turn a healthy runtime into bogus
 // context-deadline failures.
 //
+// The runtime kernel binds only github.com/liustack/sqlite: -dsn is a
+// sqlite:<path> DSN (the harness removes that control file and its .tenants
+// directory at start so every run begins from an empty database). A
+// postgres:// DSN is refused before any runtime is launched because cmd/runtime
+// rejects it.
+//
 // Usage:
 //
-//	chaos -bin /tmp/keel-runtime -dsn 'postgres://…/keel_chaos_e2e?sslmode=disable' \
+//	chaos -bin /tmp/keel-runtime -dsn 'sqlite:/tmp/keel_chaos_e2e.db' \
 //	      -port 13795 -sessions 8 -duration 60s -kill-every 5s -mode kill
 //
 // -faults bounds the number of injected faults (0 = run for the whole
@@ -55,6 +61,7 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"sort"
 	"strings"
 	"sync"
@@ -63,7 +70,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 type config struct {
@@ -127,10 +133,11 @@ type harness struct {
 	successions   int
 	successionLog []successionEvidence
 	killLog       []killRecord
-	pool          *pgxpool.Pool
-	// states is the durable run-state seam: the production database pool by
+	// audit reads the durable SQLite audit facts (control + tenant files).
+	audit *sqliteAudit
+	// states is the durable run-state seam: the production SQLite reader by
 	// default; tests inject a scripted fake so the convergence wait and the
-	// audit can be exercised without PostgreSQL.
+	// audit can be exercised without a real database.
 	states runStateSource
 }
 
@@ -163,7 +170,7 @@ func checkPortFree(port int) error {
 func main() {
 	var c config
 	flag.StringVar(&c.bin, "bin", "/tmp/keel-runtime", "runtime binary")
-	flag.StringVar(&c.dsn, "dsn", os.Getenv("KEEL_DSN"), "dedicated PostgreSQL DSN (name must look dedicated)")
+	flag.StringVar(&c.dsn, "dsn", os.Getenv("KEEL_DSN"), "dedicated sqlite:<path> DSN for the SQLite runtime (file name must look dedicated)")
 	flag.StringVar(&c.adminKey, "admin-key", "chaos-admin-key", "admin key for tenant provisioning")
 	flag.IntVar(&c.port, "port", 13795, "base listen port (the successor uses port+1)")
 	flag.IntVar(&c.sessions, "sessions", 8, "concurrent sessions")
@@ -193,13 +200,13 @@ func main() {
 	if err := resetDatabase(context.Background(), c.dsn); err != nil {
 		log.Fatal(err)
 	}
-	pool, err := pgxpool.New(context.Background(), c.dsn)
+	audit, err := openSQLiteAudit(context.Background(), c.dsn)
 	if err != nil {
-		log.Fatalf("open dsn: %v", err)
+		log.Fatalf("open sqlite audit: %v", err)
 	}
-	h := &harness{cfg: c, pool: pool}
+	h := &harness{cfg: c, audit: audit}
 	startedAt := time.Now()
-	defer pool.Close()
+	defer audit.Close()
 	f, err := os.OpenFile(c.logPath, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o644)
 	if err != nil {
 		log.Fatal(err)
@@ -388,7 +395,8 @@ func (h *harness) start(ctx context.Context, id string, port int) error {
 	// session is unavailable only until the lease expires (that wait is the
 	// design, not a bug — see docs/HANDOFF.md on the residual window).
 	cmd.Env = append(env, "KEEL_DSN="+h.cfg.dsn, "KEEL_ADMIN_KEY="+h.cfg.adminKey,
-		"KEEL_RUNTIME_ID="+id, "KEEL_FAKE_DELAY_MS=250", "KEEL_LEASE_MS=2000")
+		"KEEL_RUNTIME_ID="+id, "KEEL_FAKE_DELAY_MS=250", "KEEL_LEASE_MS=2000",
+		"KEEL_PLACEMENT_LEASE_MS=2000")
 	cmd.Stdout = h.logFile
 	cmd.Stderr = h.logFile
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
@@ -1030,27 +1038,39 @@ func (h *harness) loadEvents(ctx context.Context, s *sessionState) ([]event, err
 // --- database -------------------------------------------------------------
 
 func resetDatabase(ctx context.Context, dsn string) error {
-	cfg, err := pgxpool.ParseConfig(dsn)
-	if err != nil {
-		return fmt.Errorf("parse dsn: %w", err)
+	trimmed := strings.TrimSpace(dsn)
+	lower := strings.ToLower(trimmed)
+	if strings.HasPrefix(lower, "postgres://") || strings.HasPrefix(lower, "postgresql://") {
+		return fmt.Errorf("refusing PostgreSQL DSN: the kernel binds only github.com/liustack/sqlite and cmd/runtime rejects postgres; pass a sqlite:<path> DSN")
 	}
-	name := strings.ToLower(cfg.ConnConfig.Database)
-	dedicated := strings.Contains(name, "e2e") || strings.Contains(name, "test") ||
-		strings.Contains(name, "chaos") || strings.Contains(name, "smoke")
+	if !strings.HasPrefix(lower, "sqlite:") {
+		return fmt.Errorf("reset dsn: want a sqlite:<path> DSN (got %q)", dsn)
+	}
+	raw := strings.TrimSpace(trimmed[len("sqlite:"):])
+	switch {
+	case strings.HasPrefix(raw, "///"):
+		raw = raw[2:]
+	case strings.HasPrefix(raw, "//"):
+		raw = strings.TrimPrefix(raw, "//")
+	}
+	path := raw
+	base := filepath.Base(path)
+	name := strings.TrimSuffix(base, filepath.Ext(base))
+	lowerName := strings.ToLower(base)
+	dedicated := strings.Contains(lowerName, "e2e") || strings.Contains(lowerName, "test") ||
+		strings.Contains(lowerName, "chaos") || strings.Contains(lowerName, "smoke")
 	if !dedicated {
-		return fmt.Errorf("refusing to reset %q: the database name must look dedicated", cfg.ConnConfig.Database)
+		return fmt.Errorf("refusing to reset %q: the database file name must look dedicated (e2e/test/chaos/smoke)", path)
 	}
-	pool, err := pgxpool.NewWithConfig(ctx, cfg)
-	if err != nil {
-		return err
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return fmt.Errorf("create database directory: %w", err)
 	}
-	defer pool.Close()
-	if _, err := pool.Exec(ctx, "DROP SCHEMA public CASCADE"); err != nil {
-		return err
+	for _, target := range []string{path, path + "-wal", path + "-shm", path + ".tenants"} {
+		if err := os.RemoveAll(target); err != nil {
+			return fmt.Errorf("remove %s: %w", target, err)
+		}
 	}
-	if _, err := pool.Exec(ctx, "CREATE SCHEMA public"); err != nil {
-		return err
-	}
+	_ = name
 	return nil
 }
 

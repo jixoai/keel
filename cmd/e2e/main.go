@@ -3,6 +3,11 @@
 // Command e2e exercises the runtime's stateless contract end to end: it starts
 // the real server binary, kills it with SIGKILL at chosen points, restarts it,
 // and asserts that sessions, idempotency, SSE cursors and blobs all survive.
+//
+// The core scenario drives cmd/runtime, whose kernel binds only
+// github.com/liustack/sqlite: its -dsn is a sqlite:<path> DSN and -reset
+// removes that SQLite control file and its tenant files. The mcp-apps scenario
+// still drives the product shell's PostgreSQL fixture for its audit scan.
 package main
 
 import (
@@ -50,7 +55,7 @@ func main() {
 	}
 	var (
 		bin          = flag.String("bin", "/tmp/keel-runtime", "runtime binary")
-		dsn          = flag.String("dsn", os.Getenv("KEEL_DSN"), "PostgreSQL DSN")
+		dsn          = flag.String("dsn", os.Getenv("KEEL_DSN"), "sqlite:<path> DSN for the SQLite runtime (the core scenario); the mcp-apps scenario also accepts a dedicated PostgreSQL DSN")
 		port         = flag.Int("port", 13745, "listen port")
 		reset        = flag.Bool("reset", true, "truncate the runtime tables before the run (dedicated test DSN required)")
 		resetConfirm = flag.String("reset-confirm", "", "the database name the -reset truncate is allowed to wipe")
@@ -135,7 +140,49 @@ func main() {
 // test's submission vanished). The wipe therefore needs a database that is
 // clearly dedicated — its name carries "e2e"/"test" — or an explicit
 // -reset-confirm <dbname> that matches exactly.
+func sqlitePathFromDSN(dsn string) (string, bool) {
+	trimmed := strings.TrimSpace(dsn)
+	lower := strings.ToLower(trimmed)
+	if !strings.HasPrefix(lower, "sqlite:") {
+		return "", false
+	}
+	raw := strings.TrimSpace(trimmed[len("sqlite:"):])
+	switch {
+	case strings.HasPrefix(raw, "///"):
+		return filepath.FromSlash(raw[2:]), true
+	case strings.HasPrefix(raw, "//"):
+		return filepath.FromSlash(strings.TrimPrefix(raw, "//")), true
+	default:
+		return filepath.FromSlash(raw), true
+	}
+}
+
+// resetSQLiteRuntime removes the dedicated SQLite control file and its tenant
+// directory so the runtime migrates a fresh database on boot. The interlock
+// mirrors the PostgreSQL rule: the file name must look dedicated
+// (e2e/test) or match -reset-confirm exactly.
+func resetSQLiteRuntime(path, confirm string) error {
+	base := filepath.Base(path)
+	name := strings.TrimSuffix(base, filepath.Ext(base))
+	lower := strings.ToLower(base)
+	dedicated := strings.Contains(lower, "e2e") || strings.Contains(lower, "test") ||
+		(confirm != "" && (confirm == name || confirm == base))
+	if !dedicated {
+		return fmt.Errorf("refusing to reset SQLite database %q: it does not look dedicated (pass -reset-confirm %s if this is really a throwaway database)", path, name)
+	}
+	for _, target := range []string{path, path + "-wal", path + "-shm", path + ".tenants"} {
+		if err := os.RemoveAll(target); err != nil {
+			return fmt.Errorf("remove %s: %w", target, err)
+		}
+	}
+	log.Printf("resetting SQLite runtime database %s (control + tenant files removed)", path)
+	return nil
+}
+
 func resetRuntimeTables(ctx context.Context, dsn, confirm string) error {
+	if path, ok := sqlitePathFromDSN(dsn); ok {
+		return resetSQLiteRuntime(path, confirm)
+	}
 	cfg, err := pgxpool.ParseConfig(dsn)
 	if err != nil {
 		return fmt.Errorf("parse dsn: %w", err)
@@ -888,7 +935,7 @@ func (e *env) caseRunResumeAfterKill() result {
 		r.Detail = fmt.Sprintf(format, args...)
 		return r
 	}
-	e.extraEnv = []string{"KEEL_FAKE_DELAY_MS=3000", "KEEL_LEASE_MS=1000"}
+	e.extraEnv = []string{"KEEL_FAKE_DELAY_MS=3000", "KEEL_LEASE_MS=1000", "KEEL_PLACEMENT_LEASE_MS=1000"}
 	if err := e.start(); err != nil {
 		return fail("start: %v", err)
 	}
@@ -902,7 +949,7 @@ func (e *env) caseRunResumeAfterKill() result {
 	}
 	time.Sleep(500 * time.Millisecond) // the fake model is sleeping
 	e.kill9()
-	e.extraEnv = []string{"KEEL_LEASE_MS=1000"}
+	e.extraEnv = []string{"KEEL_LEASE_MS=1000", "KEEL_PLACEMENT_LEASE_MS=1000"}
 	if err := e.start(); err != nil {
 		return fail("restart: %v", err)
 	}
@@ -967,7 +1014,7 @@ func (e *env) caseToolReplayAfterKill() result {
 		return fail("write mcp.json: %v", err)
 	}
 	e.extraArgs = []string{"-mcp", configPath}
-	e.extraEnv = []string{"KEEL_LEASE_MS=1000"}
+	e.extraEnv = []string{"KEEL_LEASE_MS=1000", "KEEL_PLACEMENT_LEASE_MS=1000"}
 	defer func() {
 		e.extraArgs = nil
 		e.extraEnv = nil

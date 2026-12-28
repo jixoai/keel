@@ -4,41 +4,77 @@ package architecture
 //
 // The kernel MUST be bound only to github.com/liustack/sqlite; PostgreSQL is an
 // external mount provider for non-core namespaces (board/superagent/plugins),
-// never a kernel/core backend. These guards enforce the invariant structurally
-// on the production import graph:
+// never a kernel/core backend. The gate walks every production Go file under
+// cmd/ and internal/ (excluding _test.go) — it is not a hand-picked file list,
+// so a new production file that calls a PG kernel constructor or imports pgx
+// outside the external mount provider fails here.
 //
-//  1. production boot paths (cmd/keel, cmd/runtime, internal/kernel,
-//     internal/placement/wiring, internal/storagemount) must not import pgx /
-//     pgxpool directly except the external postgres mount provider files;
-//  2. no production package may reference the test-only kernel.NewPGTestOnly,
-//     the legacy PG kernel store constructor, or placement.NewPGStore;
-//  3. cmd/keel/serve.go and cmd/runtime must not call kernel.NewPG or
-//     kernel.PGOption.
-//
-// The README/design caveat: pgx remains linked where the external postgres
-// mount provider lives (internal/storagemount probe/location, board/superagent
-// PG adapters, internal/store/pgadapter for PG integration tests and external
-// mounts). Those are allowed; the kernel boot paths are not.
+// Rules:
+//  1. No production Go file may reference the legacy PG kernel store
+//     constructors/options (kernel.NewPG, kernel.NewPGTestOnly,
+//     kernel.PGOption, kernel.WithPlacementAdmission, placement.NewPGStore) or
+//     call placement.NewPGStore. The legacy definitions stay compiled in
+//     internal/kernel/pg.go and internal/placement/pg.go for PG integration
+//     tests only; those two definition files are the explicit allowlist.
+//  2. No production Go file may import github.com/jackc/pgx or pgxpool except
+//     the external postgres mount provider and PG integration-test harnesses
+//     listed in pgxProductionAllowlist with their reason.
+//  3. cmd/keel/serve.go and cmd/runtime/main.go must actually construct the
+//     SQLite kernel (the gate is not vacuous).
+//  4. storageengine/deploymentconfig reject a postgres core_mount.
 
 import (
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 )
 
-// productionKernelBootFiles are the files that assemble a production kernel.
-// The check is a source scan (not a go list graph) because the legacy PGStore
-// code remains compiled in internal/kernel for the KEEL_TEST_DSN integration
-// suite; what must never exist is a production call site.
-var productionKernelBootFiles = []string{
-	"cmd/keel/serve.go",
-	"cmd/keel/kernel_backend_sqlite.go",
-	"cmd/runtime/main.go",
-	"internal/placement/wiring/wiring.go",
-	"internal/placement/wiring/fromenv.go",
-	"internal/placement/wiring/queue.go",
+// pgxProductionAllowlist is the complete set of production (non-_test.go) files
+// allowed to import github.com/jackc/pgx. Each entry is an external PostgreSQL
+// mount provider / PG integration harness whose own store or fixture needs pgx;
+// none of them constructs a kernel store for core data.
+var pgxProductionAllowlist = map[string]string{
+	"internal/storagemount/postgres_core.go":      "external postgres mount placement/location (probe/location helpers only; rejects core_mount)",
+	"internal/storagemount/probe.go":              "external postgres mount probe for board/superagent/plugins namespaces",
+	"internal/pluginstorage/postgres.go":          "external postgres namespace provider for plugins",
+	"internal/boardintegration/surface.go":        "board PostgreSQL external mount integration surface",
+	"internal/boardintegration/channel_owners.go": "board PostgreSQL external mount integration surface",
+	"internal/store/pgadapter/pgadapter.go":       "PostgreSQL adapter behind the external mount / PG integration tests",
+	"internal/store/pgx_escape.go":                "explicit pgx escape hatches (pgxTx/pgxConn/pgxPool) for PG-only store paths",
+	"internal/store/store.go":                     "PostgreSQL adapter open path (external mount/tests; SQLite is the kernel core)",
+	"internal/store/tasks.go":                     "PostgreSQL task/submission projection (PG external integration tests)",
+	"internal/store/relations.go":                 "PostgreSQL resource-relations projection (PG external integration tests)",
+	"internal/store/file_manifest.go":             "PostgreSQL file-manifest projection (PG external integration tests)",
+	"cmd/e2e/main.go":                             "Unix-only E2E harness; mcp-apps scenario audits the product shell's PostgreSQL fixture",
+	"cmd/e2e/mcp_apps.go":                         "Unix-only E2E harness; mcp-apps scenario audits the product shell's PostgreSQL fixture",
+	"cmd/r1diff/main.go":                          "Unix-only R1 differential harness; resets the PostgreSQL database for the pre-SQLite pinned baseline",
 }
+
+// legacySeamDefinitionFiles are the only production files allowed to contain
+// the legacy PG kernel/placement definitions. They are compiled for the PG
+// integration suite; no production call site may reference them.
+var legacySeamDefinitionFiles = map[string]string{
+	"internal/kernel/pg.go":    "legacy PGStore definition + NewPGTestOnly/PGOption seam (PG integration tests only)",
+	"internal/placement/pg.go": "legacy placement PGStore definition (PG integration tests only)",
+}
+
+// forbiddenKernelRefs are source patterns that must not appear in production
+// code (except the seam definition files above). They are matched per
+// non-comment line.
+var forbiddenKernelRefs = []string{
+	"kernel.NewPG(",
+	"kernel.NewPGTestOnly",
+	"kernel.PGOption",
+	"kernel.WithPlacementAdmission(",
+	"placement.NewPGStore",
+	"NewPGTestOnly(",
+	"PGOption(",
+	"NewPGStore(",
+}
+
+var productionScanRoots = []string{"cmd", "internal"}
 
 // repoRootForArchitecture resolves the repository root from internal/architecture.
 func repoRootForArchitecture(t *testing.T) string {
@@ -59,29 +95,66 @@ func repoRootForArchitecture(t *testing.T) string {
 	}
 }
 
-// TestProductionKernelBootUsesOnlySQLite asserts the production boot files
-// construct the SQLite kernel and never call the legacy PG kernel constructor
-// or wire the PG placement store.
-func TestProductionKernelBootUsesOnlySQLite(t *testing.T) {
-	root := repoRootForArchitecture(t)
-	for _, rel := range productionKernelBootFiles {
-		path := filepath.Join(root, rel)
-		raw, err := os.ReadFile(path)
+// walkProductionGoFiles calls fn with the repo-relative path and contents of
+// every non-test Go file under the production roots.
+func walkProductionGoFiles(t *testing.T, root string, fn func(rel, text string)) {
+	t.Helper()
+	for _, dir := range productionScanRoots {
+		base := filepath.Join(root, dir)
+		err := filepath.WalkDir(base, func(path string, entry fs.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			if entry.IsDir() {
+				if entry.Name() == "testdata" || entry.Name() == "vendor" {
+					return filepath.SkipDir
+				}
+				return nil
+			}
+			if !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+				return nil
+			}
+			raw, readErr := os.ReadFile(path)
+			if readErr != nil {
+				t.Errorf("read %s: %v", path, readErr)
+				return nil
+			}
+			rel, _ := filepath.Rel(root, path)
+			fn(filepath.ToSlash(rel), string(raw))
+			return nil
+		})
 		if err != nil {
-			t.Fatalf("read %s: %v", rel, err)
+			t.Fatalf("walk %s: %v", base, err)
 		}
-		text := string(raw)
-		for _, banned := range []string{
-			"kernel.NewPGTestOnly",
-			"kernel.PGOption",
-			"kernel.WithPlacementAdmission(",
-			"placement.NewPGStore",
-			"kernel.NewPG(",
-		} {
-			if strings.Contains(text, banned) {
-				t.Errorf("%s contains production PG kernel reference %q; the kernel binds only github.com/liustack/sqlite", rel, banned)
+	}
+}
+
+// TestProductionKernelUsesOnlySQLite is the package-wide gate: every production
+// Go file under cmd/ and internal/ must not reference the legacy PG kernel
+// constructors/options or call placement.NewPGStore.
+func TestProductionKernelUsesOnlySQLite(t *testing.T) {
+	root := repoRootForArchitecture(t)
+	scanned := 0
+	walkProductionGoFiles(t, root, func(rel, text string) {
+		scanned++
+		if _, seam := legacySeamDefinitionFiles[rel]; seam {
+			return
+		}
+		for _, line := range strings.Split(text, "\n") {
+			trimmed := strings.TrimSpace(line)
+			if trimmed == "" || strings.HasPrefix(trimmed, "//") {
+				continue
+			}
+			for _, banned := range forbiddenKernelRefs {
+				if strings.Contains(trimmed, banned) {
+					t.Errorf("%s references production PG kernel symbol %q; the kernel binds only github.com/liustack/sqlite", rel, banned)
+					break
+				}
 			}
 		}
+	})
+	if scanned < 50 {
+		t.Fatalf("production scan saw only %d Go files; the walk is broken", scanned)
 	}
 	// cmd/keel/serve.go and cmd/runtime/main.go must actually construct the
 	// SQLite kernel (the gate is not vacuous).
@@ -97,78 +170,26 @@ func TestProductionKernelBootUsesOnlySQLite(t *testing.T) {
 }
 
 // TestProductionCommandsDoNotImportPgxDirectly asserts the direct pgx/pgxpool
-// dependency was removed from kernel/core boot paths: internal/kernel,
-// internal/placement (including wiring), cmd/keel and cmd/runtime production
-// sources must not import github.com/jackc/pgx or pgxpool. The external
-// postgres mount provider packages (storagemount probe, board PG adapter,
-// pluginstorage) and internal/store/pgadapter are intentionally allowed to
-// keep their pgx dependency; they never construct a kernel store.
+// dependency is confined to the explicit external-postgres-mount allowlist.
+// Kernel, placement, commands and any new production package outside that list
+// must not import pgx.
 func TestProductionCommandsDoNotImportPgxDirectly(t *testing.T) {
 	root := repoRootForArchitecture(t)
-	dirs := []string{
-		"internal/kernel",
-		"internal/placement",
-		"internal/placement/wiring",
-		"cmd/keel",
-		"cmd/runtime",
-	}
-	for _, dir := range dirs {
-		base := filepath.Join(root, dir)
-		_ = filepath.Walk(base, func(path string, info os.FileInfo, err error) error {
-			if err != nil || info == nil || info.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
-				return nil
+	walkProductionGoFiles(t, root, func(rel, text string) {
+		if reason, ok := pgxProductionAllowlist[rel]; ok {
+			_ = reason
+			return
+		}
+		for _, line := range strings.Split(text, "\n") {
+			trimmed := strings.TrimSpace(line)
+			if strings.HasPrefix(trimmed, "//") {
+				continue
 			}
-			raw, readErr := os.ReadFile(path)
-			if readErr != nil {
-				t.Errorf("read %s: %v", path, readErr)
-				return nil
+			if strings.Contains(trimmed, `"github.com/jackc/pgx`) {
+				t.Errorf("%s directly imports pgx (%s); add an explicit external-mount allowlist entry only if this is not a kernel/core path", rel, trimmed)
 			}
-			for _, line := range strings.Split(string(raw), "\n") {
-				trimmed := strings.TrimSpace(line)
-				if strings.HasPrefix(trimmed, "//") {
-					continue
-				}
-				if strings.Contains(trimmed, `"github.com/jackc/pgx`) {
-					rel, _ := filepath.Rel(root, path)
-					t.Errorf("%s directly imports pgx (%s); core/kernel/placement/command production code must not depend on pgx", rel, trimmed)
-				}
-			}
-			return nil
-		})
-	}
-}
-
-// TestNoProductionPlacementPGStoreConstruction asserts the legacy
-// placement.NewPGStore is only referenced by tests.
-func TestNoProductionPlacementPGStoreConstruction(t *testing.T) {
-	root := repoRootForArchitecture(t)
-	for _, dir := range []string{"internal/placement", "cmd", "internal/servicehost", "internal/httpapi", "internal/harnessapi"} {
-		walk := filepath.Join(root, dir)
-		_ = filepath.Walk(walk, func(path string, info os.FileInfo, err error) error {
-			if err != nil || info == nil || info.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
-				return nil
-			}
-			raw, readErr := os.ReadFile(path)
-			if readErr != nil {
-				return nil
-			}
-			for _, line := range strings.Split(string(raw), "\n") {
-				trimmed := strings.TrimSpace(line)
-				if strings.HasPrefix(trimmed, "//") {
-					continue
-				}
-				// The legacy constructor definition lives in placement/pg.go for
-				// the PG integration tests; only call sites are forbidden in
-				// production.
-				if strings.Contains(trimmed, "NewPGStore(") && !strings.HasPrefix(trimmed, "func NewPGStore(") {
-					rel, _ := filepath.Rel(root, path)
-					t.Errorf("%s constructs placement.NewPGStore in production code; placement is SQLite-only", rel)
-					break
-				}
-			}
-			return nil
-		})
-	}
+		}
+	})
 }
 
 // TestCoreMountPostgresIsRejected pins the config-level invariant as a
