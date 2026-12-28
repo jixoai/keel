@@ -424,5 +424,6 @@ exit 2。catalog 不一致、未知 key 与 marker 错误 **永不入 baseline�
 `nextBeforeSeq/nextAfterSeq/hasOlder/hasNewer/firstOrdinal/lastOrdinal`）；列表头尾挂载 `conversation-sentinel-head` /
 `conversation-sentinel-tail` 哨兵行，哨兵在视口内（NSH `List` 原生 `onViewableItemsChange`，
 `onScroll` 行高回退判定）即加载下 100 turn，离开视口停、再次进入再触发。保留滑动窗口 300 turn；
-`core.ts` 的附件/工具结果索引随窗口驱逐，保留内存与窗口大小成正比而非会话长度。后端分页扫描与
-协议细节见 `docs/CHAT-SURFACE.md` §10。
+`core.ts` 的附件/工具结果索引按保留 turn 的 seq 区间（而非 watermark）随窗口驱逐，开放 tail
+跨 gap 保留时同样有界；保留内存与窗口大小成正比而非会话长度。后端分页扫描与协议细节见
+`docs/CHAT-SURFACE.md` §10。

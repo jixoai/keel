@@ -110,20 +110,21 @@ const scroll = signal<ScrollState>({ intent: "following", offset: 0 });
  * later re-entry triggers the next page again. */
 const sentinelVisible = signal<{ head: boolean; tail: boolean }>({ head: false, tail: false });
 
-/** Pure sentinel decision (jixoai/keel#681), exported for tests: given the
- * previous latch and the current visibility of the head/tail sentinels,
- * which direction should load now? A sentinel that stays visible across
- * loads returns the same direction (so loading continues until it leaves the
+/** Pure sentinel decision (jixoai/keel#681, #687 P3), exported for tests:
+ * given the current visibility of the head/tail sentinels and whether more
+ * pages exist in each direction, which direction should load now and what the
+ * new visibility latch is. The latch is a pure function of visibility and
+ * existence (no previous state): a sentinel that stays visible across loads
+ * returns the same direction (so loading continues until it leaves the
  * viewport); leaving clears the latch, and re-entering returns the direction
  * again. The caller's in-flight guard prevents overlapping requests. */
 export function sentinelLoadDecision(
-  previous: { head: boolean; tail: boolean },
   visible: { head: boolean; tail: boolean },
   window: { hasOlder: boolean; hasNewer: boolean },
 ): { direction: "head" | "tail" | null; latch: { head: boolean; tail: boolean } } {
-  // A sentinel that was already visible stays latched only while its direction
-  // still has pages; a direction whose pages ran out clears its latch so the
-  // sentinel row disappearing does not keep a phantom visible state.
+  // A sentinel is latched only while its direction still has pages; a
+  // direction whose pages ran out drops its latch so the sentinel row
+  // disappearing does not keep a phantom visible state.
   const latch = {
     head: visible.head && window.hasOlder,
     tail: visible.tail && window.hasNewer,
@@ -135,18 +136,17 @@ export function sentinelLoadDecision(
   };
 }
 
-/** Applies one sentinel visibility report: updates the latch and invokes the
- * loader for the decided direction (null when no page exists that way). The
+/** Applies one sentinel visibility report: computes the latch and invokes the
+ * loader for the decided direction (none when no page exists that way). The
  * conversation component uses this exact function, so the pure decision is not
- * dead code and its range/visibility rules are the live behavior
+ * dead code and its visibility/existence rules are the live behavior
  * (jixoai/keel#687 P2-9). */
 export function applySentinelDecision(
-  previous: { head: boolean; tail: boolean },
   visible: { head: boolean; tail: boolean },
   window: { hasOlder: boolean; hasNewer: boolean },
   load: (direction: "head" | "tail") => void,
 ): { head: boolean; tail: boolean } {
-  const decision = sentinelLoadDecision(previous, visible, window);
+  const decision = sentinelLoadDecision(visible, window);
   if (decision.direction !== null) load(decision.direction);
   return decision.latch;
 }
@@ -617,7 +617,6 @@ function LlmConversation(props: {
     const windowed = store.windowState();
     if (!windowed) return;
     const latch = applySentinelDecision(
-      previous,
       { head: headVisible, tail: tailVisible },
       { hasOlder: windowed.hasOlder, hasNewer: windowed.hasNewer },
       (direction) => loadDirection(direction),

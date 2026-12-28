@@ -1179,7 +1179,7 @@ export class FixtureClient implements SettingsApi, BoardApi {
             hasOlder: true,
             hasNewer: endIdx < boundaries.length,
             firstOrdinal: startIdx + 1,
-            lastOrdinal: startIdx + turns,
+            lastOrdinal: Math.min(endIdx, boundaries.length),
           };
         }
         if (boundaries.length === 0) {
@@ -1206,14 +1206,17 @@ export class FixtureClient implements SettingsApi, BoardApi {
         }
         const startSeq = boundaries[startIdx]!;
         const page = events.filter((event) => event.seq >= startSeq && event.seq < endExclusive);
+        // A before= cursor past the tail has no newer rows; the tail page never does.
+        const hasNewer =
+          endExclusive !== Number.MAX_SAFE_INTEGER && events.some((event) => event.seq >= endExclusive);
         return {
           events: page,
           nextBeforeSeq: page.length ? page[0]!.seq : 0,
           nextAfterSeq: page.length ? page[page.length - 1]!.seq : 0,
           hasOlder: startIdx > 0,
-          hasNewer: req.before !== undefined && req.before > 0,
+          hasNewer,
           firstOrdinal: startIdx + 1,
-          lastOrdinal: startIdx + turns,
+          lastOrdinal: Math.min(startIdx + turns, boundaries.length),
         };
       },
       stream: (opts) => this.stream(peer, opts),

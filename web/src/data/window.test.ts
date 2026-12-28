@@ -112,7 +112,8 @@ const pagedSource = (events: WireEvent[]) => {
         nextBeforeSeq: page.length ? page[0]!.seq : 0,
         nextAfterSeq: page.length ? page[page.length - 1]!.seq : 0,
         hasOlder: startIdx > 0,
-        hasNewer: req.before !== undefined && req.before > 0,
+        hasNewer:
+          endExclusive !== Number.MAX_SAFE_INTEGER && sorted.some((e) => e.seq >= endExclusive),
         firstOrdinal: startIdx + 1,
         lastOrdinal: Math.min(startIdx + turns, boundaries.length),
       };
@@ -246,6 +247,30 @@ test("attachment entries submitted optimistically survive until their turn evict
   // Scrubbing indexes does not drop an uncommitted (seq 0) optimistic entry.
   await engine.loadOlder();
   expect(engine.attachmentsFor("req-new")).toEqual([attachment]);
+  detach();
+  engine.detach();
+});
+
+test("open tail keeps adapter indexes bounded by the window, not the watermark", async () => {
+  const events = buildTurns(500, 0, true, 64);
+  // Turn 500 is running: its run.finished has not committed.
+  events.pop();
+  const source = pagedSource(events);
+  const engine = createCoreEngine("s-open-idx", { windowTurns: 300, pageTurns: 100 });
+  const detach = await engine.attach(source, false);
+  await engine.loadOlder();
+  await engine.loadOlder();
+  await engine.loadOlder();
+  await engine.loadOlder();
+  // The retained view holds 300 turns; evicted turns' attachments/tool
+  // results must leave the adapter indexes even though the open tail keeps
+  // the retained seq range non-contiguous (jixoai/keel#687 P1).
+  expect(engine.view().turns).toHaveLength(300);
+  expect(engine.windowState().loadedTurns).toBe(300);
+  expect(engine.indexSizes().attachments).toBeLessThanOrEqual(300);
+  expect(engine.indexSizes().toolResults).toBeLessThanOrEqual(300);
+  const tailCall = engine.view().turns[299]!.workSegments[0]!.toolCalls[0]!.toolCallId;
+  expect(engine.toolResultFor(tailCall)).toBeDefined();
   detach();
   engine.detach();
 });

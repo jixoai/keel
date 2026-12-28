@@ -89,6 +89,15 @@ export interface WindowHydrateOptions {
    * rebuild (the windowed engine always sets this). Default false: like
    * hydrate(), only optimistic inputs survive. */
   preserveHostState?: boolean;
+  /** Absolute 1-based ordinal per turn-boundary event seq, derived from a
+   * server page's `firstOrdinal`/`lastOrdinal` metadata (jixoai/keel#687 P2).
+   * Retained turns keep their previous ordinal; page turns take the server's
+   * exact ordinal instead of replay positions. */
+  ordinalsBySeq?: ReadonlyMap<number, number>;
+  /** Highest turn ordinal known to exist in the session (server metadata).
+   * Turns observed beyond the known set (live frames / resync) number from
+   * it, so an open-tail slide or gap refill never duplicates ordinals. */
+  knownTurnCount?: number;
 }
 
 interface PendingInput {
@@ -177,6 +186,13 @@ export class ConversationProjection {
 
   private lastSeqValue = 0;
   private ordinal = 0;
+  /** Highest turn ordinal known in the session (0 = no server metadata yet;
+   * the legacy sequential numbering is used). Display-only metadata; never
+   * affects projection semantics. */
+  private ordinalFloor = 0;
+  /** Replay-time ordinal inputs passed into hydrateWindow. */
+  private replayPreviousOrdinals: ReadonlyMap<string, number> | null = null;
+  private replayOrdinalsBySeq: ReadonlyMap<number, number> | null = null;
 
   private stoppingValue = false;
   private stopRequestedByUser = false;
@@ -563,6 +579,17 @@ export class ConversationProjection {
     if (previousOrdinals) {
       for (const turn of this.turns) previousOrdinals.set(turn.turnId, turn.ordinal);
     }
+    // Server metadata establishes how many turns exist in the session: any
+    // newly observed turn beyond this floor takes the next absolute ordinal
+    // instead of a replay position (jixoai/keel#687 P2). A non-preserving
+    // rebuild starts a fresh session window: metadata from a previous attach
+    // is dropped first.
+    if (!preserve) this.ordinalFloor = 0;
+    if (typeof options.knownTurnCount === "number" && options.knownTurnCount > 0) {
+      this.ordinalFloor = Math.max(this.ordinalFloor, options.knownTurnCount);
+    }
+    this.replayPreviousOrdinals = previousOrdinals;
+    this.replayOrdinalsBySeq = options.ordinalsBySeq ?? null;
     if (!preserve) {
       const optimistic: PendingInput[] = [];
       for (const requestId of this.pendingOrder) {
@@ -598,6 +625,8 @@ export class ConversationProjection {
     } finally {
       this.replaying = false;
       this.keepOldestWindow = false;
+      this.replayPreviousOrdinals = null;
+      this.replayOrdinalsBySeq = null;
     }
     if (keepOldest && this.windowTurns > 0) {
       // Keep the oldest page(s) the caller asked for: drop the newest closed
@@ -617,6 +646,7 @@ export class ConversationProjection {
       const keptLast = this.turns[this.turns.length - 1];
       if (keptLast) this.ordinal = maxOrdinal;
     }
+    if (this.ordinalFloor > 0) this.ordinal = Math.max(this.ordinal, this.ordinalFloor);
     this.lastSeqValue = Math.max(previousLast, this.lastSeqValue);
     if (!preserve && this.optimisticRestore) {
       for (const entry of this.optimisticRestore) {
@@ -669,6 +699,9 @@ export class ConversationProjection {
     this.serverFrozen.clear();
     this.lastSeqValue = 0;
     this.ordinal = 0;
+    this.ordinalFloor = 0;
+    this.replayPreviousOrdinals = null;
+    this.replayOrdinalsBySeq = null;
     this.compactionActive = false;
     this.goalActive = false;
     this.gapBuffer.clear();
@@ -1383,9 +1416,18 @@ export class ConversationProjection {
       }
       return existing;
     }
+    const startSeq = this.lastSeqValue;
+    // Absolute ordinal resolution (jixoai/keel#687 P2):
+    // 1) a retained turn keeps its previous ordinal;
+    // 2) a page turn takes the server's exact boundary ordinal;
+    // 3) otherwise, when the session's turn count is known, the turn is a new
+    //    append in the session and takes the next absolute ordinal;
+    // 4) legacy/no-metadata hosts keep the sequential window counter.
+    const knownOrdinal = this.ordinalNumberForNewTurn(turnId, startSeq, inputs);
+    const ordinal = knownOrdinal ?? (this.ordinal += 1);
     const turn: TurnView = {
       turnId,
-      ordinal: (this.ordinal += 1),
+      ordinal,
       origin,
       status: "running",
       visibleInputs: [...inputs],
@@ -1395,7 +1437,7 @@ export class ConversationProjection {
     turn.workSegments.push(this.newSegment(turn, inputs[0], 0));
     this.turns.push(turn);
     this.turnById.set(turnId, turn);
-    this.turnStartSeqById.set(turnId, this.lastSeqValue);
+    this.turnStartSeqById.set(turnId, startSeq);
     if (this.keepOldestWindow) {
       // Windowed prepare in the older direction: the caller drops newest
       // turns after the replay (dropNewestTurns) instead of trimming the
@@ -1408,6 +1450,29 @@ export class ConversationProjection {
 
   /** True while a keep='oldest' windowed hydrate is replaying. */
   private keepOldestWindow = false;
+
+  /** Absolute ordinal for a newly created turn, or undefined when no absolute
+   * turn metadata is known (legacy sequential numbering applies). */
+  private ordinalNumberForNewTurn(turnId: string, startSeq: number, inputs: InputView[]): number | undefined {
+    const previous = this.replayPreviousOrdinals?.get(turnId);
+    if (previous !== undefined) return previous;
+    const seqs = [startSeq];
+    for (const input of inputs) {
+      if (typeof input.seq === "number" && input.seq > 0) seqs.push(input.seq);
+    }
+    for (const seq of seqs) {
+      const fromPage = this.replayOrdinalsBySeq?.get(seq);
+      if (fromPage !== undefined) {
+        this.ordinalFloor = Math.max(this.ordinalFloor, fromPage);
+        return fromPage;
+      }
+    }
+    if (this.ordinalFloor > 0) {
+      this.ordinalFloor += 1;
+      return this.ordinalFloor;
+    }
+    return undefined;
+  }
 
   /** Start seq of the oldest retained turn (0 when none). */
   oldestRetainedSeq(): number {
@@ -1455,6 +1520,51 @@ export class ConversationProjection {
   /** Ordinal of the first retained turn (0 when empty). */
   firstOrdinal(): number {
     return this.turns[0]?.ordinal ?? 0;
+  }
+
+  /** Inclusive seq ranges of events that belong to the retained turns.
+   * With a sliding cut and a retained tail turn beyond it (open tail kept
+   * across a gap), events between the prefix cut and the tail turn belong to
+   * evicted turns and are excluded. The engine's retained event cache is
+   * pruned against these ranges so memory stays proportional to the window
+   * (jixoai/keel#687 P1). Merged into maximal contiguous ranges. */
+  retainedEventRanges(): Array<{ start: number; end: number }> {
+    if (this.turns.length === 0) return [];
+    const starts = this.retainedTurnStarts();
+    if (starts.length === 0) return [];
+    const cut = this.newestRetainedExclusive;
+    const raw: Array<{ start: number; end: number }> = [];
+    for (let i = 0; i < starts.length; i += 1) {
+      const start = starts[i]!;
+      const next = starts[i + 1];
+      let end: number;
+      if (next !== undefined) {
+        end = next - 1;
+        if (cut > 0 && start < cut && next >= cut) end = cut - 1;
+      } else {
+        end = cut > 0 && start < cut ? cut - 1 : this.lastSeqValue;
+      }
+      if (end >= start) raw.push({ start, end });
+    }
+    const merged: Array<{ start: number; end: number }> = [];
+    for (const range of raw) {
+      const last = merged[merged.length - 1];
+      if (last && range.start <= last.end + 1) last.end = Math.max(last.end, range.end);
+      else merged.push({ ...range });
+    }
+    return merged;
+  }
+
+  /** Retained turn start seqs ordered ascending (display-independent helper
+   * for the cache range builder). */
+  private retainedTurnStarts(): number[] {
+    const starts: number[] = [];
+    for (const turn of this.turns) {
+      const start = this.turnStartSeqById.get(turn.turnId) ?? 0;
+      if (start > 0) starts.push(start);
+    }
+    starts.sort((a, b) => a - b);
+    return starts;
   }
 
   /** Start seq of a retained tail turn that sits beyond the cut (older-page

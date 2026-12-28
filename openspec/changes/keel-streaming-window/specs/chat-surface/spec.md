@@ -44,6 +44,17 @@ Retained memory MUST scale with the window size, not total session length.
 - **THEN** the callback receives its turnId and the projection no longer holds
   its tool-call or input seq index entries
 
+#### Scenario: open-tail retained memory stays bounded
+- **WHEN** the tail turn is open and the host calls `loadOlder()` many times
+- **THEN** the retained event cache and host per-turn indexes stay bounded by
+  the retained window (not watermarked/gap events), and the view stays capped
+
+#### Scenario: absolute unique ordinals across slide and gap
+- **WHEN** a live turn or resync page arrives after the window slid, then
+  `loadNewer()` refills the gap
+- **THEN** retained turns keep their previous ordinals, new turns take their
+  true absolute ordinals, and no ordinal is duplicated
+
 ### Requirement: Full hydrate API preserved
 
 The existing `hydrate(events)` / `attach(source, {limit})` full-snapshot API

@@ -66,7 +66,8 @@ class PagedFakeSource implements PagedEventSource {
     if (req.after !== undefined && req.after > 0) {
       const startIdx = boundarySeqs.findIndex((b) => b > req.after);
       if (startIdx < 0) {
-        return { events: [], nextBeforeSeq: 0, nextAfterSeq: 0, hasOlder: true, hasNewer: false, firstOrdinal: boundarySeqs.length + 1 };
+        // Server-shaped empty newer page past the tail: no existence flags.
+        return { events: [], nextBeforeSeq: 0, nextAfterSeq: 0, hasOlder: false, hasNewer: false };
       }
       const endIdx = startIdx + turns;
       const endSeq = endIdx < boundarySeqs.length ? boundarySeqs[endIdx] : Number.MAX_SAFE_INTEGER;
@@ -78,7 +79,7 @@ class PagedFakeSource implements PagedEventSource {
         hasOlder: true,
         hasNewer: endIdx < boundarySeqs.length,
         firstOrdinal: boundarySeqs[startIdx] !== undefined ? ordinalOfBoundary(boundarySeqs[startIdx]!) : startIdx + 1,
-        lastOrdinal: ordinalOfBoundary(boundarySeqs[Math.min(endIdx, boundarySeqs.length) - 1] ?? 0) || startIdx + turns,
+        lastOrdinal: Math.min(endIdx, boundarySeqs.length),
       };
     }
     let endExclusive: number;
@@ -344,6 +345,40 @@ describe("windowed mode", () => {
     engine.disconnect();
   });
 
+  test("open tail keeps the retained event cache bounded across many loadOlder pages", async () => {
+    const events = buildTurns(8000);
+    // Turn 8000 is still running: its run.finished has not committed.
+    events.pop();
+    const source = new PagedFakeSource(events);
+    const engine = new ChatSurfaceEngine({ sessionId: "s-open-cache", windowTurns: 300, pageTurns: 100 });
+    await engine.attachWindowed(source, { pageTurns: 100, windowTurns: 300 });
+    const cacheSize = () =>
+      engine.windowState().retainedEventCount ??
+      ((engine as unknown as { retainedEventCache?: { length: number } }).retainedEventCache?.length ?? 0);
+    await engine.loadOlder();
+    const afterOne = cacheSize();
+    for (let i = 0; i < 10; i += 1) await engine.loadOlder();
+    const capped = cacheSize();
+    for (let i = 0; i < 20; i += 1) await engine.loadOlder();
+    const afterMany = cacheSize();
+    // 300 retained turns x 5 events = 1500 max; the pre-fix cache grew with
+    // every prepend (30 extra pages -> tens of thousands of evicted events).
+    expect(afterOne).toBeLessThanOrEqual(200 * 5);
+    expect(capped).toBeLessThanOrEqual(300 * 5 + 10);
+    expect(afterMany).toBeLessThanOrEqual(300 * 5 + 10);
+    expect(afterMany).toBe(capped);
+    expect(engine.view().turns).toHaveLength(300);
+    // The retained window holds the oldest 300 turns (windowed prepend keeps
+    // the anchor) and the open tail turn 8000 stays the last entry.
+    expect(engine.view().turns[0]!.visibleInputs[0]!.text).toBe("question 4801");
+    expect(engine.view().turns[298]!.visibleInputs[0]!.text).toBe("question 5099");
+    expect(engine.view().turns[299]!.visibleInputs[0]!.text).toBe("question 8000");
+    // The retained open tail keeps its true absolute ordinal (8000), even
+    // while it sits beyond the retained prefix cut.
+    expect(engine.view().turns[299]!.ordinal).toBe(8000);
+    engine.disconnect();
+  });
+
   test("live tail event beyond a retained cut reports the gap and loadNewer fills it", async () => {
     const events = buildTurns(500);
     const source = new PagedFakeSource(events);
@@ -364,6 +399,66 @@ describe("windowed mode", () => {
     const texts = engine.view().turns.map((turn) => turn.visibleInputs[0]?.text);
     expect(texts).toContain("question 301");
     expect(texts).toContain("question 501");
+    engine.disconnect();
+  });
+
+  test("ordinals stay absolute and unique across live slide and gap fill", async () => {
+    const events = buildTurns(500);
+    const source = new PagedFakeSource(events);
+    const engine = new ChatSurfaceEngine({ sessionId: "s-ordinal-slide", windowTurns: 300, pageTurns: 100 });
+    await engine.attachWindowed(source, { pageTurns: 100, windowTurns: 300 });
+    for (let i = 0; i < 4; i += 1) await engine.loadOlder();
+    const lastSeq = events[events.length - 1]!.seq;
+    // A new live turn after the older-loaded window: its true ordinal is 501,
+    // not a replay position from the window's first ordinal.
+    const live = [
+      userMessage(lastSeq + 1, "question 501", { requestId: "r501" }),
+      assistantMessage(lastSeq + 2, { text: "answer 501", inputSeqs: [lastSeq + 1] }),
+      runFinished(lastSeq + 3, { stopReason: "done" }),
+    ];
+    for (const event of live) {
+      source.events.push(event);
+      source.emit(event);
+    }
+    expect(engine.view().turns[engine.view().turns.length - 1]!.visibleInputs[0]!.text).toBe("question 501");
+    expect(engine.view().turns[engine.view().turns.length - 1]!.ordinal).toBe(501);
+    // Fill the gap: retained q301 and q501 keep distinct absolute ordinals.
+    for (let i = 0; i < 5 && engine.windowState().hasNewer; i += 1) await engine.loadNewer();
+    const found = engine.view().turns.filter((t) => ["question 301", "question 501"].includes(t.visibleInputs[0]?.text ?? ""));
+    expect(found.map((t) => [t.visibleInputs[0]!.text, t.ordinal])).toEqual([
+      ["question 301", 301],
+      ["question 501", 501],
+    ]);
+    const seen = new Set<number>();
+    for (const turn of engine.view().turns) {
+      expect(seen.has(turn.ordinal)).toBe(false);
+      seen.add(turn.ordinal);
+    }
+    engine.disconnect();
+  });
+
+  test("resync-applied turns keep absolute ordinals without duplicates after gap fill", async () => {
+    const events = buildTurns(500);
+    const source = new PagedFakeSource(events);
+    const engine = new ChatSurfaceEngine({ sessionId: "s-ordinal-resync", windowTurns: 300, pageTurns: 100 });
+    await engine.attachWindowed(source, { pageTurns: 100, windowTurns: 300 });
+    await engine.loadOlder();
+    await engine.loadOlder();
+    await engine.loadOlder();
+    const lastSeq = events[events.length - 1]!.seq;
+    const missed = buildTurns(5).map((event, index) => ({ ...event, seq: lastSeq + 1 + index }));
+    source.events.push(...missed);
+    engine.applyMany(missed);
+    const tail = engine.view().turns.slice(-5);
+    expect(tail.map((t) => t.ordinal)).toEqual([501, 502, 503, 504, 505]);
+    for (let i = 0; i < 10 && engine.windowState().hasNewer; i += 1) await engine.loadNewer();
+    const seen = new Set<number>();
+    for (const turn of engine.view().turns) {
+      expect(seen.has(turn.ordinal)).toBe(false);
+      seen.add(turn.ordinal);
+    }
+    const q501 = engine.view().turns.find((t) => t.visibleInputs[0]?.text === "question 1" && t.ordinal === 501);
+    expect(q501).toBeDefined();
     engine.disconnect();
   });
 

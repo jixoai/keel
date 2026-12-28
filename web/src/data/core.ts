@@ -111,22 +111,28 @@ export function createCoreEngine(sessionId: string, options: CoreEngineOptions =
   };
 
   /** Evicts adapter index entries whose ledger seq left the retained window
-   * (jixoai/keel#681): retained memory scales with the window, not the
-   * session length. Optimistic entries (seq 0, a pending submission not yet
-   * committed) stay until their user.message event lands or the submission is
-   * dropped. */
+   * (jixoai/keel#681, #687 P1): membership is tested against the engine's
+   * retained turn seq ranges, not the watermark, so an open tail kept across a
+   * sliding gap does not retain evicted turns' indexes. Optimistic entries
+   * (seq 0, a pending submission not yet committed) stay until their
+   * user.message event lands or the submission is dropped. */
   const pruneIndexes = () => {
-    const window = core.windowState();
-    const oldest = window.oldestSeq;
-    const newest = window.newestSeq;
-    if (!core.windowed() || oldest <= 0) return;
-    const outOfWindow = (seq: number) =>
-      seq > 0 && (seq < oldest || (newest > 0 && seq > newest && seq <= window.watermarkSeq));
+    if (!core.windowed()) return;
+    const ranges = core.retainedSeqRanges();
+    if (ranges.length === 0) return;
+    const inWindow = (seq: number) => {
+      if (seq <= 0) return true;
+      for (const range of ranges) {
+        if (seq < range.start) return false;
+        if (seq <= range.end) return true;
+      }
+      return false;
+    };
     for (const [requestId, entry] of attachmentsByRequest) {
-      if (outOfWindow(entry.seq)) attachmentsByRequest.delete(requestId);
+      if (!inWindow(entry.seq)) attachmentsByRequest.delete(requestId);
     }
     for (const [toolCallId, entry] of toolResultsByCall) {
-      if (outOfWindow(entry.seq)) toolResultsByCall.delete(toolCallId);
+      if (!inWindow(entry.seq)) toolResultsByCall.delete(toolCallId);
     }
   };
 

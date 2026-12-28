@@ -198,17 +198,34 @@ export interface WindowState {
   { firstOrdinal, preserveHostState: true, keep: "oldest" })` and drops newest
   closed turns to keep `windowTurns`. Returns `LoadPageResult`
   `{ loadedTurns, hasOlder, hasNewer, skipped }`.
-- `engine.loadNewer()`: symmetric with `after: newestSeq`; evicts oldest
-  turns. (For the normal tail-following case live frames handle newer events;
-  `loadNewer` serves the case where the reader is scrolled up and new turns
-  arrived beyond the window, or a reload gap.)
-- **Sliding window**: an older prepend adds turns at the head and drops the
-  newest CLOSED turns beyond `windowTurns`. An open turn is never evicted, but
-  it is counted in the cap: retained turns never exceed `windowTurns`, and when
-  an open turn survives while closed turns around/before it are dropped the
-  retained window contains a gap (reported as `hasNewer` + `tailBoundarySeq`;
-  `loadNewer` fills it). Live tail growth drops the oldest closed turns
-  (`trimTurns`).
+- `engine.loadNewer()`: page-newer direction. Cursor selection: when a tail gap
+  exists (older prepends evicted turns, or a live slide crossed a gap) it pages
+  from `gapCursor` — the end of the retained contiguous prefix — and keeps
+  `hasNewer` true until the gap closes; otherwise, at the tail, it pages from
+  `newestTurnStart - 1` (re-delivering the newest retained turn idempotently so
+  the page holds full turns), and when the retained window stops below the
+  watermark it pages from `retainedEndSeq()`. Newer pages from `after=` are
+  turn-aligned range reads; live frames handle normal tail growth.
+- **Sliding window / retained memory**: an older prepend adds turns at the
+  head and drops the newest CLOSED turns beyond `windowTurns`. An open turn is
+  never evicted, but it is counted in the cap: retained turns never exceed
+  `windowTurns`; when an open turn survives while closed turns around/before it
+  are dropped the retained window contains a gap (reported as `hasNewer` +
+  `tailBoundarySeq`; `loadNewer` fills it). Live tail growth drops the oldest
+  closed turns (`trimTurns`). The engine's retained event cache
+  (`retainedEventCount()`, exposed in `WindowState`) and the web adapter's
+  attachment/tool-result indexes are pruned against
+  `projection.retainedEventRanges()` / the engine's `retainedSeqRanges()` (the
+  actual retained turn seq ranges), not against the watermark, so an open tail
+  kept across a sliding gap cannot retain evicted turns' events or indexes.
+- **Ordinals** (`jixoai/keel#687` P2): a page's server `firstOrdinal` /
+  `lastOrdinal` metadata yields a boundary-seq -> ordinal map and a
+  `knownTurnCount` floor. Retained turns keep their previous ordinal across
+  rebuilds; page turns take their exact server ordinal; turns observed beyond
+  the known set (live frames / resync) number from the floor
+  (`previousOrdinal + 1`), so a window slide or gap refill never renumbers a
+  new turn from `firstOrdinal - 1` and never duplicates an ordinal. Sources
+  without ordinal metadata keep the legacy sequential window numbering.
 - **trimTurns eviction callback**: `ProjectionOptions.onEvictedTurns?: (turnIds:
   string[]) => void` so the host (web adapter) can delete attachments/tool
   result entries for evicted turns.

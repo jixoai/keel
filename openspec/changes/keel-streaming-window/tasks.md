@@ -172,3 +172,16 @@
       (`EventRangeResult`, `hydrateWindow`, `windowTurns` 300 in core,
       server ordinals, resync/gap/open-turn semantics); `nsh check` claim
       documented as re-run in this lane with result recorded in the PR.
+- [x] 7.11 Review round 2 (dfba1524, head `15c25aff5`):
+      - P1 retained memory bounded with an open tail: cache pruned from
+        `retainedEventRanges()` (not watermark); `retainedEventCount` exposed;
+        web adapter `pruneIndexes` uses `retainedSeqRanges()`.
+      - P2 absolute unique ordinals across slide/gap/resync: per-page boundary
+        seq -> ordinal map + `knownTurnCount` floor; retained turns keep
+        previous ordinals; new turns number from the floor.
+      - P2-8 `TestRangeTenantAndSessionIsolation` asserts exact seq set/order
+        for `LoadEventsReverse` and exact boundary list (session-predicate
+        drop now fails).
+      - P3 fixture `lastOrdinal` clamped, `before=` past tail `hasNewer=false`,
+        design `loadNewer` cursor described accurately, `sentinelLoadDecision`
+        drops unused `previous` arg and documents the pure latch.

@@ -477,30 +477,37 @@ func TestRangeTenantAndSessionIsolation(t *testing.T) {
 	_ = f.path
 
 	scope := f.scope()
+	// This session's own committed rows (the SQLite edge commit also writes
+	// one bookkeeping task.created row per first user.message).
+	own, err := f.log.LoadEvents(f.ctx, f.tenant, f.session, 0, 1000)
+	if err != nil {
+		t.Fatalf("LoadEvents: %v", err)
+	}
 	// Turn boundaries: only this session's 4 user.message rows (not the
 	// sibling's 3, not the foreign-tenant row).
 	bounds, err := f.log.LoadTurnBoundaries(f.ctx, f.tenant, f.session, 0, 0, 100, false)
 	if err != nil {
 		t.Fatalf("LoadTurnBoundaries: %v", err)
 	}
-	if len(bounds) != 4 {
-		t.Fatalf("boundaries = %v, want only this session's 4 user.message seqs", bounds)
+	ownBoundaries := make([]int64, 0, 4)
+	for _, ev := range own {
+		if ev.Kind == KindUserMessage {
+			ownBoundaries = append(ownBoundaries, ev.Seq)
+		}
 	}
-	for _, seq := range bounds {
-		if seq == foreignSeq {
-			t.Fatalf("foreign-tenant row leaked into boundaries: %v", bounds)
+	if len(bounds) != len(ownBoundaries) {
+		t.Fatalf("boundaries = %v, want only this session's %d user.message seqs %v", bounds, len(ownBoundaries), ownBoundaries)
+	}
+	for i := range bounds {
+		if bounds[i] != ownBoundaries[i] {
+			t.Fatalf("boundaries[%d] = %d, want %d (full=%v, want=%v)", i, bounds[i], ownBoundaries[i], bounds, ownBoundaries)
 		}
 	}
 	count, err := f.log.CountTurnBoundaries(f.ctx, f.tenant, f.session, 0)
 	if err != nil || count != 4 {
 		t.Fatalf("CountTurnBoundaries = %d (err %v), want 4", count, err)
 	}
-	// Range tail page: only this session's own rows (the SQLite edge commit
-	// also writes one bookkeeping task.created row), ordinals 1..4.
-	own, err := f.log.LoadEvents(f.ctx, f.tenant, f.session, 0, 1000)
-	if err != nil {
-		t.Fatalf("LoadEvents: %v", err)
-	}
+	// Range tail page: only this session's own rows, ordinals 1..4.
 	res, events := collectRange(t, kern, scope, EventRangeQuery{Turns: 100})
 	if len(events) != len(own) || res.Count != len(own) {
 		t.Fatalf("tail page events = %d (count %d), want %d", len(events), res.Count, len(own))
@@ -518,15 +525,46 @@ func TestRangeTenantAndSessionIsolation(t *testing.T) {
 			t.Fatalf("sibling session row leaked into range page: %q", txt)
 		}
 	}
-	// Reverse cursor: the foreign row is above the session's own rows and must
-	// not appear as the newest row below a high bound.
+	// Reverse cursor: the foreign row and the sibling session's rows are all
+	// below the bound; the page must be exactly this session's newest rows.
+	// Assert the exact seq set/order (not just one absent row) so dropping
+	// either the tenant or the session predicate from LoadEventsReverse fails
+	// (jixoai/keel#687 P2-8 review).
+	// LoadEventsReverse returns the newest 5 rows in ASCENDING seq order.
+	wantReverse := make([]int64, 0, 5)
+	for i := len(own) - 5; i < len(own); i++ {
+		if i >= 0 {
+			wantReverse = append(wantReverse, own[i].Seq)
+		}
+	}
 	rev, err := f.log.LoadEventsReverse(f.ctx, f.tenant, f.session, foreignSeq+1, 5)
 	if err != nil {
 		t.Fatalf("LoadEventsReverse: %v", err)
 	}
-	for _, ev := range rev {
-		if ev.Seq == foreignSeq {
-			t.Fatalf("foreign-tenant row leaked into reverse page: %+v", ev)
+	if len(rev) != len(wantReverse) {
+		t.Fatalf("LoadEventsReverse = %d events, want %d: %+v", len(rev), len(wantReverse), rev)
+	}
+	for i, ev := range rev {
+		if ev.Seq != wantReverse[i] {
+			t.Fatalf("LoadEventsReverse[%d] seq = %d, want %d (full=%v, want=%v)", i, ev.Seq, wantReverse[i], rev, wantReverse)
+		}
+	}
+	// A page large enough to include sibling and foreign rows must still hold
+	// only this session's rows.
+	revAll, err := f.log.LoadEventsReverse(f.ctx, f.tenant, f.session, 0, 1000)
+	if err != nil {
+		t.Fatalf("LoadEventsReverse all: %v", err)
+	}
+	if len(revAll) != len(own) {
+		t.Fatalf("LoadEventsReverse all = %d events, want %d", len(revAll), len(own))
+	}
+	ownSet := make(map[int64]struct{}, len(own))
+	for _, ev := range own {
+		ownSet[ev.Seq] = struct{}{}
+	}
+	for _, ev := range revAll {
+		if _, ok := ownSet[ev.Seq]; !ok {
+			t.Fatalf("LoadEventsReverse leaked seq %d (%q)", ev.Seq, ev.Kind)
 		}
 	}
 	// Sibling session sees only its own 3 turns, not this session's events.

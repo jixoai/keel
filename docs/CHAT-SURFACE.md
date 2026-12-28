@@ -449,11 +449,16 @@ engine.disconnect();
     状态与真实 ordinal 不丢；同一会话重新 attach（partials 开关）走 `reattachStream` 原地复用
     已加载窗口（按 `sessionId`/源身份匹配，重包 tap 包装器，仅重启 live 流）；
   - `windowState()`：`loadedTurns, windowTurns, pageTurns, hasOlder, hasNewer, oldestSeq,
-    newestSeq, watermarkSeq, firstOrdinal, headBoundarySeq, tailBoundarySeq, loadingOlder, loadingNewer`；
+    newestSeq, watermarkSeq, firstOrdinal, headBoundarySeq, tailBoundarySeq, loadingOlder,
+    loadingNewer, retainedEventCount`；`retainedEventCount` 是保留事件缓存条数（按保留 turn
+    区间裁剪，开放 tail 跨 gap 时也有界）；
   - `PagedEventSource`（`EventSource` + `range({before?, after?, turns?})`）：源不支持 `range`
     时回退旧 `list` 快照路径（`hasOlder=false`）。
-- 窗口内 turn 的 `ordinal` 保持真实：服务端 range 末帧直接给出 `firstOrdinal`/`lastOrdinal`，
-  客户端优先用服务端值，缺失时由 `lastOrdinal` 与页内边界数或当前窗口推算；仅展示用。
+- 窗口内 turn 的 `ordinal` 保持真实且唯一：服务端 range 末帧直接给出 `firstOrdinal`/`lastOrdinal`，
+  客户端优先用服务端值，缺失时由 `lastOrdinal` 与页内边界数或当前窗口推算；每页的
+  `user.message` 边界 seq 映射到绝对 ordinal（`ordinalsBySeq`），保留 turn 跨重建保持原 ordinal，
+  live/resync 新 turn 从已知会话 turn 数（`knownTurnCount` 下限）递增，窗口滑动或补 gap 不重编号、
+  不重复；仅展示用。
 - live 尾帧在窗口被翻到旧侧时仍会落地：以 `keep="newest"` 滑到最新侧（最旧 turn 离开窗口），
   并在保留前缀与最新 tail 之间留下可补的 gap（`hasNewer=true`、`tailBoundarySeq`、`gapCursor()`），
   `loadNewer` 按缺口游标分段补齐，不会把跨 gap 的事件伪装成连续窗口。
@@ -471,8 +476,13 @@ engine.disconnect();
   任意可见像素即算可见）：哨兵在 `viewableItems` 中 → 触发对应方向加载；加载后哨兵仍在视口 →
   继续触发下一页；离开视口 → 停止；再次进入 → 再次触发。`onScroll` 上用哨兵行高
   （`onLayout` 记录）与 offset/viewport/contentSize 做确定性回退判定。加载并发由每方向
-  in-flight 守卫防重。`sentinelLoadDecision()` + `applySentinelDecision()` 为纯函数并由单测钉住，
-  组件实际调用的就是 `applySentinelDecision`（方向无更多页时 latch 清零，不是死代码）。
+  in-flight 守卫防重。`sentinelLoadDecision(visible, window)` 与
+  `applySentinelDecision(visible, window, load)` 为纯函数并由单测钉住（latch 只由可见性与
+  存在性决定，没有 previous 参数），组件实际调用的就是 `applySentinelDecision`（方向无更多页
+  时 latch 清零，不是死代码）。
+- 适配层 `attachmentsByRequest` / `toolResultsByCall` 按引擎的保留 turn seq 区间
+  (`retainedSeqRanges()`) 裁剪，而非按 watermark：开放 tail turn 跨 gap 保留时被驱逐 turn 的
+  附件/工具结果不会滞留（jixoai/keel#687 P1）。
 - 尾哨兵位于保留窗口末端边界（`tailBoundarySeq`）：更旧分页滑掉的新 turn 位于哨兵之后，滚到
   底部让尾哨兵进入视口即可按 100 turn 重新加载到 live 尾。头哨兵始终在列表头部。
 - **锚点保持**：NSH `List` 在 prepend 时保持可见行位置（`maintainVisibleContentPosition` 负责

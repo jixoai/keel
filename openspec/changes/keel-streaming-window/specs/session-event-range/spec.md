@@ -81,8 +81,9 @@ before headers; an unwired reader MUST answer 503.
 #### Scenario: same-tenant sibling session isolation
 - **WHEN** the same tenant owns another session with events, and the tenant
   file carries a foreign-tenant-labelled row
-- **THEN** every range/cursor/boundary read returns only the requested
-  session's own rows (neither the sibling's nor the foreign row leaks)
+- **THEN** every range/cursor/boundary read (including `LoadEventsReverse`,
+  asserted by exact seq set/order) returns only the requested session's own
+  rows (neither the sibling's nor the foreign row leaks)
 
 ### Requirement: Bounded server-side scan
 

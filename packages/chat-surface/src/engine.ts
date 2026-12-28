@@ -108,6 +108,9 @@ export interface WindowState {
   /** True while an older or newer page request is in flight. */
   loadingOlder: boolean;
   loadingNewer: boolean;
+  /** Number of raw events retained in the engine's window cache: bounded by
+   * the retained turns, not the session length (jixoai/keel#687 P1). */
+  retainedEventCount?: number;
 }
 
 export interface WindowedAttachOptions extends AttachOptions {
@@ -447,6 +450,20 @@ export class ChatSurfaceEngine implements SurfaceEngine {
     return this.gapCursorSeq;
   }
 
+  /** Inclusive seq ranges of the retained turns (jixoai/keel#687 P1/P2):
+   * the core's cache and the web adaptor's per-turn indexes are bounded by
+   * these ranges rather than by the watermark (an open tail kept across a
+   * sliding gap leaves evicted turns outside every range). */
+  retainedSeqRanges(): Array<{ start: number; end: number }> {
+    return this.projection.retainedEventRanges();
+  }
+
+  /** Retained raw event cache size (test/evidence hook for the bounded window:
+   * an open tail must not grow the cache with evicted turns). */
+  retainedEventCount(): number {
+    return this.retainedEventCache.length;
+  }
+
   /** Current windowed-mode state (see WindowState). */
   windowState(): WindowState {
     const view = this.projection.view();
@@ -465,6 +482,7 @@ export class ChatSurfaceEngine implements SurfaceEngine {
       tailBoundarySeq: this.retainedTailBoundary(),
       loadingOlder: this.loadingOlderValue,
       loadingNewer: this.loadingNewerValue,
+      retainedEventCount: this.retainedEventCache.length,
     };
   }
 
@@ -846,6 +864,30 @@ export class ChatSurfaceEngine implements SurfaceEngine {
     return fallback;
   }
 
+  /** Absolute ordinal metadata for one page (jixoai/keel#687 P2): maps each
+   * turn-boundary seq in the page to its server ordinal and reports the highest
+   * ordinal known to exist in the session. Empty when the source carries no
+   * ordinal metadata (legacy/plain sources keep sequential numbering). */
+  private pageOrdinalInfo(page: EventPage): {
+    ordinalsBySeq: Map<number, number>;
+    knownTurnCount: number;
+  } {
+    const ordinalsBySeq = new Map<number, number>();
+    const first = this.pageFirstOrdinal(page);
+    if (first === undefined) {
+      const last = typeof page.lastOrdinal === "number" && page.lastOrdinal > 0 ? page.lastOrdinal : 0;
+      return { ordinalsBySeq, knownTurnCount: last };
+    }
+    let index = 0;
+    for (const event of page.events) {
+      if (event.kind !== "user.message") continue;
+      ordinalsBySeq.set(event.seq, first + index);
+      index += 1;
+    }
+    const fromPage = typeof page.lastOrdinal === "number" && page.lastOrdinal > 0 ? page.lastOrdinal : first + index - 1;
+    return { ordinalsBySeq, knownTurnCount: Math.max(fromPage, first + index - 1) };
+  }
+
   /** Initial windowed snapshot: the newest tail page (one range request of
    * `turns=pageTurns`), applied as one rebuild. */
   private async fillWindowFromSource(
@@ -859,8 +901,11 @@ export class ChatSurfaceEngine implements SurfaceEngine {
       const page = await this.fetchRange(source, { turns: pageTurns });
       if (token !== this.attachToken) return;
       this.retainedEventCache = [];
+      const ordinalInfo = this.pageOrdinalInfo(page);
       this.projection.hydrateWindow(page.events, {
         firstOrdinal: this.pageFirstOrdinal(page),
+        ordinalsBySeq: ordinalInfo.ordinalsBySeq,
+        knownTurnCount: ordinalInfo.knownTurnCount,
         preserveHostState: false,
       });
       this.rememberEvents(page.events);
@@ -912,8 +957,11 @@ export class ChatSurfaceEngine implements SurfaceEngine {
     const pageFirstOrdinal =
       this.pageFirstOrdinal(page) ?? Math.max(1, beforeFirstOrdinal - Math.max(pageTurnCount, 0));
     const merged = [...page.events, ...this.retainedEvents()];
+    const ordinalInfo = this.pageOrdinalInfo(page);
     this.projection.hydrateWindow(merged, {
       firstOrdinal: pageFirstOrdinal,
+      ordinalsBySeq: ordinalInfo.ordinalsBySeq,
+      knownTurnCount: ordinalInfo.knownTurnCount,
       preserveHostState: true,
       keep: "oldest",
     });
@@ -953,9 +1001,12 @@ export class ChatSurfaceEngine implements SurfaceEngine {
       const firstOrdinal =
         pageFirstSeq > 0 && (oldOldestSeq === 0 || pageFirstSeq <= oldOldestSeq) ? pageFirstOrdinal : oldFirstOrdinal;
       const merged = dedupeBySeq([...this.retainedEvents(), ...page.events]);
+      const ordinalInfo = this.pageOrdinalInfo(page);
       this.projection.resetRetainedTailBound();
       this.projection.hydrateWindow(merged, {
         firstOrdinal,
+        ordinalsBySeq: ordinalInfo.ordinalsBySeq,
+        knownTurnCount: ordinalInfo.knownTurnCount,
         preserveHostState: true,
         keep: "newest",
       });
@@ -993,25 +1044,26 @@ export class ChatSurfaceEngine implements SurfaceEngine {
     this.truncateRetainedCache();
   }
 
-  /** Drops events that belong to turns evicted from the retained window. */
+  /** Drops events that belong to turns evicted from the retained window. The
+   * retained turns are seq ranges (jixoai/keel#687 P1): a window with an open
+   * tail kept across a sliding gap keeps the prefix and the open tail while
+   * the evicted middle turns are dropped, so cache memory stays proportional
+   * to the window, not to the session length. */
   private truncateRetainedCache(): void {
-    const oldestSeq = this.projection.oldestRetainedSeq();
-    if (oldestSeq > 0) {
-      // Keep one event before the oldest retained turn when it exists so the
-      // window trim has the exact boundary; safe to cut at oldestSeq because
-      // the turn starts there.
-      while (this.retainedEventCache.length > 0 && this.retainedEventCache[0]!.seq < oldestSeq) {
-        this.retainedEventCache.shift();
-      }
+    const ranges = this.projection.retainedEventRanges();
+    if (ranges.length === 0) {
+      this.retainedEventCache = [];
+      return;
     }
-    // The cache holds only the events of the retained window: drop anything
-    // past the window's end (a prepended older page may have slid the newest
-    // turns out; they are paged back in by loadNewer and must not linger in
-    // the cache).
-    const newest = this.projection.retainedEndSeq();
-    while (this.retainedEventCache.length > 0 && this.retainedEventCache[this.retainedEventCache.length - 1]!.seq > newest) {
-      this.retainedEventCache.pop();
+    const kept: WireEvent[] = [];
+    let rangeIndex = 0;
+    for (const event of this.retainedEventCache) {
+      while (rangeIndex < ranges.length && event.seq > ranges[rangeIndex]!.end) rangeIndex += 1;
+      if (rangeIndex >= ranges.length) break;
+      const range = ranges[rangeIndex]!;
+      if (event.seq >= range.start) kept.push(event);
     }
+    this.retainedEventCache = kept;
   }
 
   private detachInternal(markClosed: boolean): void {
