@@ -188,6 +188,8 @@ func TestLiteServeFallsBackOnCorruptPersistedCatalog(t *testing.T) {
 	}
 	var catalogStatus struct {
 		Source         string `json:"source"`
+		Release        string `json:"release"`
+		Commit         string `json:"commit"`
 		SHA256         string `json:"sha256"`
 		EmbeddedSHA256 string `json:"embeddedSha256"`
 	}
@@ -195,9 +197,16 @@ func TestLiteServeFallsBackOnCorruptPersistedCatalog(t *testing.T) {
 		t.Fatalf("catalog status body: %v: %s", err, body)
 	}
 	embedded := modelcfg.EmbeddedCSVCatalog()
+	embeddedManifest, ok := embedded.Manifest()
+	if !ok {
+		t.Fatal("embedded catalog manifest missing")
+	}
 	if catalogStatus.Source != "embedded" || catalogStatus.SHA256 != embedded.CSVSHA256() ||
-		catalogStatus.EmbeddedSHA256 != embedded.CSVSHA256() {
-		t.Fatalf("corrupt-cache status = %+v", catalogStatus)
+		catalogStatus.EmbeddedSHA256 != embedded.CSVSHA256() ||
+		catalogStatus.Release != embeddedManifest.Source.Release ||
+		catalogStatus.Commit != embeddedManifest.Source.Commit {
+		t.Fatalf("corrupt-cache status = %+v (want embedded release %s commit %s)", catalogStatus,
+			embeddedManifest.Source.Release, embeddedManifest.Source.Commit)
 	}
 	// The lookup serves the embedded display name, not the corrupt copy.
 	status, body = liteDo(t, client, "GET", base+"/v1/models/catalog?modelId=gpt-5.2", nil, "")

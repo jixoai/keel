@@ -563,8 +563,9 @@ UI 标「参考值」；未命中返回 `matched: false` 且无事实；同分�
   恰好等于 `minContextTokens` 时该分档生效。字段为 nil 表示未声明，不是 0。
 - `pricingKeys` 仍拒绝未知键；`unit`、`baseline`、`tiers`、`source`、`raw`
   保持严格校验（baseline 非空、价格非负、tiers 按 `minContextTokens` 严格
-  升序、source 属 `models.dev|openrouter-models-json`，CSV 行另含
-  `openrouter-models-json`）。
+  升序；`source` 只要求非空字符串/非空 token，不设固定枚举）。当前 CSV
+  实际出现的 `pricing.source` 值有 `models.dev`、`openrouter-models-json`、
+  `deepseek-pricing`、`moonshot-pricing`；tiers 的 `source` 同理为非空 token。
 
 ### 9.8 测试锚点
 

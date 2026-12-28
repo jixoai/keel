@@ -398,6 +398,35 @@ func TestCSVCatalogStrictValidationRejectsBadInput(t *testing.T) {
 				}
 			})
 		}, wantErr: "pricing.source must be empty"},
+		{name: "avgCacheHitRatePct NaN", csv: func(t *testing.T) []byte {
+			return singleRowCSV(t, 0, func(row, header []string) { row[columnIndex(header, "avgCacheHitRatePct")] = "NaN" })
+		}, wantErr: "is not a finite number"},
+		{name: "avgCacheHitRatePct +Inf", csv: func(t *testing.T) []byte {
+			return singleRowCSV(t, 0, func(row, header []string) { row[columnIndex(header, "avgCacheHitRatePct")] = "+Inf" })
+		}, wantErr: "is not a finite number"},
+		{name: "avgCacheHitRatePct Infinity", csv: func(t *testing.T) []byte {
+			return singleRowCSV(t, 0, func(row, header []string) { row[columnIndex(header, "avgCacheHitRatePct")] = "Infinity" })
+		}, wantErr: "is not a finite number"},
+		{name: "pricing baseline NaN", csv: func(t *testing.T) []byte {
+			return singleRowCSV(t, embeddedRowIndex(t, "openai", "gpt-5"), func(row, header []string) {
+				row[columnIndex(header, "pricing.baseline.input")] = "NaN"
+			})
+		}, wantErr: "is not a finite number"},
+		{name: "pricing baseline inf", csv: func(t *testing.T) []byte {
+			return singleRowCSV(t, embeddedRowIndex(t, "openai", "gpt-5"), func(row, header []string) {
+				row[columnIndex(header, "pricing.baseline.output")] = "-Inf"
+			})
+		}, wantErr: "is not a finite number"},
+		{name: "pricing baseline +Inf", csv: func(t *testing.T) []byte {
+			return singleRowCSV(t, embeddedRowIndex(t, "openai", "gpt-5"), func(row, header []string) {
+				row[columnIndex(header, "pricing.baseline.cacheRead")] = "+Infinity"
+			})
+		}, wantErr: "is not a finite number"},
+		{name: "pricing tier non-finite", csv: func(t *testing.T) []byte {
+			return singleRowCSV(t, 0, func(row, header []string) {
+				row[columnIndex(header, "pricing.tiers")] = `[{"minContextTokens":1000,"baseline":{"input":1e400},"source":"models.dev"}]`
+			})
+		}, wantErr: "must be a number"},
 		{name: "currency not ISO", csv: func(t *testing.T) []byte {
 			return singleRowCSV(t, 0, func(row, header []string) { row[columnIndex(header, "pricing.currency")] = "usd" })
 		}, wantErr: "ISO-4217"},
@@ -547,6 +576,78 @@ func TestCSVCatalogManifestCountMismatchRejected(t *testing.T) {
 	}
 }
 
+// TestEmbeddedSidecarDigestsRejectTamper pins the embedded columns/icon
+// sidecar verification: swapping one byte must fail before parsing even when
+// the result would still parse as valid JSON.
+func TestEmbeddedSidecarDigestsRejectTamper(t *testing.T) {
+	manifest := EmbeddedCSVCatalogManifest()
+	if err := validateCSVManifestSidecars(manifest, embeddedCSVColumnsContract, embeddedIconManifest); err != nil {
+		t.Fatalf("pinned sidecars rejected: %v", err)
+	}
+	for name, tc := range map[string]struct {
+		columns func() []byte
+		icons   func() []byte
+	}{
+		"columns": {columns: func() []byte {
+			// Swap a byte inside a JSON string value: still valid JSON but a
+			// different contract digest.
+			raw := append([]byte(nil), embeddedCSVColumnsContract...)
+			i := bytes.Index(raw, []byte(`"description"`))
+			if i < 0 {
+				t.Fatal("columns contract lacks description anchor")
+			}
+			for j := i; j < len(raw); j++ {
+				if raw[j] == 'a' {
+					raw[j] = 'b'
+					break
+				}
+			}
+			return raw
+		}},
+		"icons": {icons: func() []byte {
+			raw := append([]byte(nil), embeddedIconManifest...)
+			i := bytes.Index(raw, []byte(`"displayName"`))
+			if i < 0 {
+				t.Fatal("icon manifest lacks displayName anchor")
+			}
+			for j := i; j < len(raw); j++ {
+				if raw[j] == 'a' {
+					raw[j] = 'b'
+					break
+				}
+			}
+			return raw
+		}},
+	} {
+		columns := embeddedCSVColumnsContract
+		icons := embeddedIconManifest
+		if tc.columns != nil {
+			columns = tc.columns()
+		}
+		if tc.icons != nil {
+			icons = tc.icons()
+		}
+		if err := validateCSVManifestSidecars(manifest, columns, icons); err == nil {
+			t.Fatalf("tampered %s sidecar accepted", name)
+		}
+		raw := embeddedCSVBytes(t)
+		if _, err := LoadCSVCatalog(raw, columns, icons, &manifest); err == nil {
+			t.Fatalf("LoadCSVCatalog accepted tampered %s sidecar", name)
+		}
+	}
+	// A single-byte swap in the CSV itself must fail the manifest source guard
+	// before parsing (the manifest carries the pinned source digest).
+	raw := append([]byte(nil), embeddedCSVBytes(t)...)
+	i := bytes.Index(raw, []byte(`GPT-5`))
+	if i < 0 {
+		t.Fatal("CSV lacks displayName anchor")
+	}
+	raw[i] = 'X'
+	if _, err := LoadCSVCatalog(raw, embeddedCSVColumnsContract, embeddedIconManifest, &manifest); err == nil {
+		t.Fatal("LoadCSVCatalog accepted tampered CSV source")
+	}
+}
+
 func TestCSVMatchByIDOrderAndConfidence(t *testing.T) {
 	catalog := EmbeddedCSVCatalog()
 	// 1. Exact.
@@ -570,6 +671,35 @@ func TestCSVMatchByIDOrderAndConfidence(t *testing.T) {
 	slashed := catalog.MatchModelByID("nvidia/nemotron-3-nano-omni-30b-a3b-reasoning", MatchOptions{})
 	if !slashed.Matched || slashed.MatchedBy != MatchByExact || slashed.Model.Provider != "nvidia" || slashed.IconName != "" {
 		t.Fatalf("slashed id = %+v icon=%q", slashed, slashed.IconName)
+	}
+	// An unknown provider prefix stays part of the query: it must never be
+	// stripped into a confirmed exact answer. The bare id still matches, but
+	// only approximately (reference).
+	for _, query := range []string{"my-gateway/gpt-5.2", "azure/gpt-5.2"} {
+		unknown := catalog.MatchModelByID(query, MatchOptions{})
+		if !unknown.Matched || unknown.MatchedBy != MatchByNormalized || unknown.Confidence != MatchConfidenceReference || !unknown.Approximate {
+			t.Fatalf("unknown prefix %q = %+v, want approximate normalized reference", query, unknown)
+		}
+		if unknown.Model.ID != "gpt-5.2" {
+			t.Fatalf("unknown prefix %q model = %+v", query, unknown.Model)
+		}
+	}
+	// Nested provider-qualified ids resolve through the first known provider
+	// segment: openrouter is not a catalog provider, anthropic is.
+	nested := catalog.MatchModelByID("openrouter/anthropic/claude-haiku-5-5", MatchOptions{})
+	if !nested.Matched || nested.MatchedBy != MatchByExact || nested.Confidence != MatchConfidenceConfirmed ||
+		nested.Model.Provider != "anthropic" || nested.Model.ID != "claude-haiku-5-5" {
+		t.Fatalf("nested provider query = %+v", nested)
+	}
+	// A case-variant unknown prefix must not look like a known provider
+	// (Gemini is not google): the family match is approximate/reference only.
+	gemma := catalog.MatchModelByID("Gemini/gemma-4", MatchOptions{})
+	if !gemma.Matched || gemma.MatchedBy != MatchByFamilyPrefix || gemma.Confidence != MatchConfidenceReference ||
+		!gemma.Approximate || gemma.Model.Provider != "google" {
+		t.Fatalf("case-variant unknown prefix = %+v", gemma)
+	}
+	if bare := catalog.MatchModelByID("gemma-4", MatchOptions{}); !bare.Matched || bare.Model.Provider != "google" {
+		t.Fatalf("bare gemma-4 = %+v", bare)
 	}
 	// 2. Case-insensitive.
 	ci := catalog.MatchModelByID("GPT-5.2", MatchOptions{})
@@ -852,13 +982,11 @@ func TestCSVProbeFactsAndResolutionLayer(t *testing.T) {
 		t.Fatalf("approximate id inherited catalog window: %d", view.Properties.ContextWindow)
 	}
 	rows = BuildProbeModels("openai", APITypeOpenAIResponses, []ProbeModelInput{{ModelID: "gpt-5.2-codex-unknown"}})
-	if rows[0].Source != ProbeSourceCatalog {
-		// The builtin catalog's wildcard baseline names the model (provider
-		// match on model id list? no, it isn't listed) — an unknown id under
-		// openai still falls to heuristic unless the builtin catalog lists it.
-		if rows[0].Source == ProbeSourceCatalog {
-			t.Fatalf("approximate probe row claimed catalog: %+v", rows[0])
-		}
+	if rows[0].Source == ProbeSourceCatalog {
+		t.Fatalf("approximate probe row claimed catalog: %+v", rows[0])
+	}
+	if rows[0].Source != ProbeSourceHeuristic {
+		t.Fatalf("approximate probe row source = %q, want heuristic", rows[0].Source)
 	}
 	// Exact user rules stay stronger than the CSV catalog layer.
 	overlay2 := mustOverlay(t, map[string]any{
@@ -917,8 +1045,13 @@ func TestCatalogPatchRemovedFailsClosed(t *testing.T) {
 			t.Fatalf("catalogPatch document %s: err = %v, want naming catalogPatch removal", raw, err)
 		}
 	}
-	if ModelsDocumentConfigured([]byte(`{"catalogPatch":{"patchVersion":"1","overrides":[]}}`)) {
-		t.Fatal("catalogPatch must not count as configured model vocabulary")
+	// catalogPatch always routes to the resolver so the removed contract is
+	// refused by name at boot instead of being silently ignored on the static
+	// path.
+	for _, raw := range []string{`{"catalogPatch":{"patchVersion":"1","overrides":[]}}`, `{"catalogPatch":null}`} {
+		if !ModelsDocumentConfigured([]byte(raw)) {
+			t.Fatalf("catalogPatch document %s must count as configured so boot rejects it", raw)
+		}
 	}
 	// A plain provider/rule document stays accepted.
 	if !ModelsDocumentConfigured([]byte(`{"selection":{"modelId":"x"}}`)) {

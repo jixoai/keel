@@ -1,10 +1,3 @@
-# model-catalog delta (keel-model-catalog-csv)
-
-> Change keel-model-catalog-csv (issue #669). Replaces the embedded models.json
-> snapshot and its patch v1 contract with the pinned models-json CSV catalog,
-> deterministic model-ID matching + lookup, UI catalog defaults, the 8-hour
-> refresh/persistence loop and embedded creator icon mapping.
-
 ## ADDED Requirements
 
 ### Requirement: Embedded CSV catalog is pinned, offline and manifest-backed

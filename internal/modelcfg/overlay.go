@@ -122,7 +122,8 @@ func documentDeclaresProviders(doc map[string]any) bool {
 // a document that carries none of the vocabulary keys (or only explicit nulls)
 // declares nothing, whatever its bytes look like — `{}`, `{ }`, a
 // newline-only body and `{"schemaVersion":1}` all leave a flat deployment on
-// its static path.
+// its static path. A `catalogPatch` key always counts, so the removed contract
+// is refused at boot rather than silently ignored.
 // A document that is not a JSON object at all counts as configured, so the
 // resolver reports it instead of it being silently ignored.
 func ModelsDocumentConfigured(raw []byte) bool {
@@ -142,6 +143,13 @@ func ModelsDocumentConfigured(raw []byte) bool {
 		if bytes.Equal(bytes.TrimSpace(value), []byte("null")) {
 			continue
 		}
+		return true
+	}
+	// catalogPatch is the removed snapshot-patch vocabulary. Its presence —
+	// including an explicit null — must route to the resolver so validation
+	// rejects it by name instead of leaving the document silently ignored on
+	// the flat static path.
+	if _, ok := doc["catalogPatch"]; ok {
 		return true
 	}
 	return false

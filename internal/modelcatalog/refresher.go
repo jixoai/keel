@@ -158,8 +158,12 @@ func New(opts Options) (*Refresher, error) {
 	rows, providers := embedded.Counts()
 	embeddedSHA := embedded.CSVSHA256()
 	columns := 41
+	release := ""
+	commit := ""
 	if manifest, ok := embedded.Manifest(); ok {
 		columns = manifest.Catalog.Columns
+		release = manifest.Source.Release
+		commit = manifest.Source.Commit
 	}
 	r := &Refresher{
 		cacheDir:  strings.TrimSpace(opts.CacheDir),
@@ -173,6 +177,8 @@ func New(opts Options) (*Refresher, error) {
 		rand:      rand.New(rand.NewSource(now().UnixNano() ^ 0x6b65656c)),
 		status: Status{
 			Source:          "embedded",
+			Release:         release,
+			Commit:          commit,
 			SHA256:          embeddedSHA,
 			EmbeddedSHA256:  embeddedSHA,
 			Rows:            rows,

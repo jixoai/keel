@@ -6,7 +6,9 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/jixoai/keel/internal/agentcore"
 	"github.com/jixoai/keel/internal/host"
 	"github.com/jixoai/keel/internal/kernel"
 	"github.com/jixoai/keel/internal/modelcfg"
@@ -221,5 +223,99 @@ func TestRefreshModelCatalogReassemblesGeneration(t *testing.T) {
 	}
 	if got := after.RequestPatch["max_output_tokens"]; got != 128000 {
 		t.Fatalf("RequestPatch max_output_tokens after refresh = %v", got)
+	}
+}
+
+// TestCatalogPatchOnlyDocumentFailsBootAtBootLevel is the P2-4 boot-level gate:
+// a tenant document carrying only the removed catalogPatch vocabulary must not
+// be silently ignored on the flat static path — Boot must refuse it naming
+// catalogPatch.
+func TestCatalogPatchOnlyDocumentFailsBootAtBootLevel(t *testing.T) {
+	for _, raw := range []string{
+		`{"catalogPatch":{"patchVersion":"1","overrides":[]}}`,
+		`{"catalogPatch":"nope"}`,
+		`{"catalogPatch":null}`,
+	} {
+		st := kernel.NewMemStore()
+		k := kernel.New(st, kernel.Options{})
+		rt, err := Boot(context.Background(), Config{
+			Seams:     Seams{Committer: k, Reader: k, Leases: k, External: k, Runs: fakeMirror{}, Logger: discardLogger()},
+			Tenant:    host.TenantConfig{Models: json.RawMessage(raw)},
+			RuntimeID: "test-runtime",
+		})
+		if err == nil {
+			rt.Close(context.Background())
+			t.Fatalf("catalogPatch-only document booted: %s", raw)
+		}
+		if !strings.Contains(err.Error(), "catalogPatch") {
+			t.Fatalf("boot error = %q, want it to name catalogPatch", err)
+		}
+	}
+}
+
+// TestConcurrentRefreshAndApplyModelsDoNotInterleave is the P2-5 interleaving
+// gate: a background catalog refresh and a settings write both reassemble the
+// runtime. Without one shared reload critical section, the refresh could
+// snapshot the tenant document before ApplyModels wrote it and then overwrite
+// the stored settings (or reuse the same revision). The hook parks the first
+// caller between snapshot and apply so a second caller would visibly win.
+func TestConcurrentRefreshAndApplyModelsDoNotInterleave(t *testing.T) {
+	tenant := host.TenantConfig{Models: json.RawMessage(modelsDocument)}
+	rt := bootWithLLM(t, tenant, testLLM(map[string]string{"TENANT_GW_KEY": "gw-key"}, "flat-key"))
+	t.Cleanup(func() { rt.Close(context.Background()) })
+	before := rt.Snapshot().Revision
+	entered := make(chan struct{})
+	release := make(chan struct{})
+	var once bool
+	rt.reloadSnapshotHook = func() {
+		if !once {
+			once = true
+			close(entered)
+			<-release
+		}
+	}
+	// First caller (refresh) crosses the snapshot hook and parks holding
+	// reloadMu. A second caller (ApplyModels) must block on reloadMu rather than
+	// reassembling from the stale snapshot.
+	refreshErr := make(chan error, 1)
+	go func() { refreshErr <- rt.RefreshModelCatalog(context.Background()) }()
+	<-entered
+	next := json.RawMessage(`{
+	  "providers": [
+	    {"id": "tenant-gw", "name": "tenant-gw",
+	     "api": {"type": "openai-chat-completions", "baseUrl": "https://gw.example.invalid/v1"},
+	     "access": {"type": "api-key", "env": "TENANT_GW_KEY"},
+	     "modelIds": ["deepseek-v4.1-flash"]}
+	  ],
+	  "selection": {"providerId": "tenant-gw", "modelId": "deepseek-v4.1-flash", "reasoningLevel": "low"}
+	}`)
+	applied := make(chan error, 1)
+	go func() {
+		_, err := rt.ApplyModels(context.Background(), next)
+		applied <- err
+	}()
+	select {
+	case err := <-applied:
+		t.Fatalf("ApplyModels completed while refresh held reloadMu: %v", err)
+	case <-time.After(150 * time.Millisecond):
+	}
+	close(release)
+	if err := <-refreshErr; err != nil {
+		t.Fatalf("RefreshModelCatalog: %v", err)
+	}
+	if err := <-applied; err != nil {
+		t.Fatalf("ApplyModels: %v", err)
+	}
+	// The applied document must still be serving (not reverted by the refresh
+	// snapshot) and the revisions must be distinct.
+	active, err := rt.Models().Resolve(context.Background(), kernel.Scope{}, nil)
+	if err != nil {
+		t.Fatalf("Resolve after both callers: %v", err)
+	}
+	if active.ThinkingLevel != agentcore.ThinkingLow {
+		t.Fatalf("serving thinking level = %q, want low (refresh reverted the applied document)", active.ThinkingLevel)
+	}
+	if after := rt.Snapshot().Revision; after <= before+1 {
+		t.Fatalf("revision after two reassemblies = %d, want > %d (distinct revisions)", after, before+1)
 	}
 }

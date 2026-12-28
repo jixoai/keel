@@ -87,7 +87,7 @@ defaults experience, and no icon linkage. The Owner asked for:
   release tag, fetches `SHA256SUMS.txt`, `models.csv` and
   `models.csv.columns.json` from the release, verifies digests + contract +
   catalog counts, atomically swaps the process catalog
-  (`modelcfg.InstallModelCatalog`), and persists the last-good copy under
+  (`modelcfg.InstallCSVCatalog`), and persists the last-good copy under
   `$KEEL_HOME/model-catalog/` (`models.csv`, columns, `meta.json`, atomic rename;
   never in the DB). Startup loads the persisted copy synchronously (disk only,
   no network) and falls back to embedded on corruption; failures keep the

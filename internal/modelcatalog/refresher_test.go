@@ -525,12 +525,65 @@ func TestLoadPersistedRejectsCorruptionAndIncompleteCopies(t *testing.T) {
 	}
 	modelcfg.InstallCSVCatalog(nil)
 
+	readPersistedMeta := func() map[string]any {
+		t.Helper()
+		metaRaw, err := os.ReadFile(filepath.Join(cache, persistedMetaName))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var meta map[string]any
+		if err := json.Unmarshal(metaRaw, &meta); err != nil {
+			t.Fatal(err)
+		}
+		return meta
+	}
+	writePersistedMeta := func(meta map[string]any) {
+		t.Helper()
+		out, err := json.MarshalIndent(meta, "", "  ")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(cache, persistedMetaName), append(out, '\n'), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_, _, validCSV, validColumns, _ := f.snapshot()
+
+	// Valid CSV and columns, but meta.json carries a different CSV digest: the
+	// persisted copy must be refused even though the files parse.
+	meta := readPersistedMeta()
+	meta["sha256"] = strings.Repeat("f", 64)
+	writePersistedMeta(meta)
+	refresher := newTestRefresher(t, f, cache, time.Hour)
+	if loaded, err := refresher.LoadPersisted(); err == nil || loaded || !strings.Contains(err.Error(), "models.csv") {
+		t.Fatalf("persisted CSV digest mismatch LoadPersisted = %v, %v", loaded, err)
+	}
+	if modelcfg.ActiveCSVCatalog().CSVSHA256() != modelcfg.EmbeddedCSVCatalog().CSVSHA256() {
+		t.Fatal("digest-mismatched persisted copy replaced the embedded catalog")
+	}
+
+	// Valid CSV and columns with a changed columns digest: same guard.
+	if err := os.WriteFile(filepath.Join(cache, persistedCSVName), validCSV, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(cache, persistedColumnsName), validColumns, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	meta = readPersistedMeta()
+	meta["sha256"] = sha256Hex(validCSV)
+	meta["columnsSha256"] = strings.Repeat("e", 64)
+	writePersistedMeta(meta)
+	refresher = newTestRefresher(t, f, cache, time.Hour)
+	if loaded, err := refresher.LoadPersisted(); err == nil || loaded || !strings.Contains(err.Error(), "columns") {
+		t.Fatalf("persisted columns digest mismatch LoadPersisted = %v, %v", loaded, err)
+	}
+
 	// Corrupt the persisted CSV bytes: LoadPersisted must refuse and leave the
 	// embedded catalog active.
 	if err := os.WriteFile(filepath.Join(cache, persistedCSVName), []byte("provider,id\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	refresher := newTestRefresher(t, f, cache, time.Hour)
+	refresher = newTestRefresher(t, f, cache, time.Hour)
 	loaded, err := refresher.LoadPersisted()
 	if err == nil || loaded {
 		t.Fatalf("corrupt copy LoadPersisted = %v, %v", loaded, err)
@@ -557,6 +610,23 @@ func TestLoadPersistedRejectsCorruptionAndIncompleteCopies(t *testing.T) {
 	missing := newTestRefresher(t, f, filepath.Join(t.TempDir(), "missing"), time.Hour)
 	if loaded, err := missing.LoadPersisted(); err != nil || loaded {
 		t.Fatalf("missing cache LoadPersisted = %v, %v", loaded, err)
+	}
+}
+
+// TestNewReportsEmbeddedProvenance pins the P2-6 status fix: the initial
+// embedded status carries the pinned manifest release and commit (not empty),
+// so GET /v1/models/catalog/status reports full provenance before any refresh.
+func TestNewReportsEmbeddedProvenance(t *testing.T) {
+	refresher, err := New(Options{BaseURL: "https://github.com/jixoai/models-json"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	status := refresher.Status()
+	if status.Source != "embedded" || status.Release != "v2026.12.27.2" ||
+		status.Commit != "df47dbd9e3fc16cab2e09978bb608f3fa9aac996" ||
+		status.SHA256 != modelcfg.EmbeddedCSVCatalog().CSVSHA256() || status.EmbeddedSHA256 != status.SHA256 ||
+		status.Rows != 700 || status.Columns != 41 || status.Providers != 42 {
+		t.Fatalf("initial embedded status = %+v", status)
 	}
 }
 

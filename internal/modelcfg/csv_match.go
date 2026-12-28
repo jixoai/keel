@@ -65,7 +65,7 @@ func (c *CSVCatalog) MatchModelByID(query string, opts MatchOptions) CatalogMatc
 			return match
 		}
 	}
-	providerPrefix, bareQuery := splitProviderPrefix(trimmed)
+	providerPrefix, bareQuery := c.splitProviderPrefix(trimmed)
 	// A provider-qualified query also matches the exact (provider, id) pair.
 	hit := func(index int, matchedBy string) CatalogMatch {
 		model := c.models[index]
@@ -190,16 +190,29 @@ func (c *CSVCatalog) MatchModelByID(query string, opts MatchOptions) CatalogMatc
 	return match
 }
 
-// splitProviderPrefix splits "openai/gpt-5" into ("openai", "gpt-5") when the
-// prefix names a catalog provider; otherwise the whole query stays bare (the
-// CSV has ids that themselves contain a slash, e.g. nvidia/nemotron-...).
-func splitProviderPrefix(query string) (provider, bare string) {
-	index := strings.Index(query, "/")
-	if index <= 0 || index == len(query)-1 {
+// splitProviderPrefix splits "openai/gpt-5" into ("openai", "gpt-5") only when
+// the prefix names a catalog provider; otherwise the whole query stays bare (the
+// CSV has ids that themselves contain a slash, e.g. nvidia/nemotron-...). A
+// provider-qualified id may carry extra leading segments (for example
+// openrouter/anthropic/claude-haiku-5-5), so segments are scanned left to right
+// and the first catalog provider segment names the provider; the remainder
+// keeps its slashes.
+func (c *CSVCatalog) splitProviderPrefix(query string) (provider, bare string) {
+	if c == nil {
 		return "", query
 	}
-	candidate := strings.ToLower(strings.TrimSpace(query[:index]))
-	return candidate, query[index+1:]
+	rest := query
+	for {
+		slash := strings.Index(rest, "/")
+		if slash <= 0 || slash == len(rest)-1 {
+			return "", query
+		}
+		candidate := strings.ToLower(strings.TrimSpace(rest[:slash]))
+		if candidate != "" && c.hasProvider(candidate) {
+			return candidate, rest[slash+1:]
+		}
+		rest = rest[slash+1:]
+	}
 }
 
 // tokenBoundaryPrefix reports whether query extends base at a separator

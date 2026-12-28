@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"regexp"
 	"sort"
 	"strconv"
@@ -180,7 +181,6 @@ type CSVCatalog struct {
 	byLowerID      map[string][]int
 	byNormID       map[string][]int
 	providers      map[string]struct{}
-	byFamily       map[string][]int
 	iconByProvider map[string]string
 	manifest       *CSVManifest
 	manifestDigest string
@@ -269,9 +269,18 @@ func EmbeddedCSVRawCSV() []byte {
 }
 
 // LoadCSVCatalog parses and strictly validates a models.csv catalog against the
-// column contract and icon manifest. manifest is optional (a nil manifest skips
-// the manifest count/summary cross-check).
+// column contract and icon manifest. manifest is optional: when present, the
+// CSV source, columns contract and icon manifest are verified against its
+// digest/bytes before parsing, and the counts/summary are cross-checked after.
 func LoadCSVCatalog(csvBytes, columnsContract, iconManifest []byte, manifest *CSVManifest) (*CSVCatalog, error) {
+	if manifest != nil {
+		if err := validateCSVManifestSource(*manifest, csvBytes); err != nil {
+			return nil, err
+		}
+		if err := validateCSVManifestSidecars(*manifest, columnsContract, iconManifest); err != nil {
+			return nil, err
+		}
+	}
 	contract, err := parseCSVColumnsContract(columnsContract)
 	if err != nil {
 		return nil, err
@@ -304,7 +313,6 @@ func LoadCSVCatalog(csvBytes, columnsContract, iconManifest []byte, manifest *CS
 		byLowerID:      make(map[string][]int),
 		byNormID:       make(map[string][]int),
 		providers:      make(map[string]struct{}),
-		byFamily:       make(map[string][]int),
 		iconByProvider: iconByProvider,
 		manifest:       manifest,
 		csvSha256:      sha256Hex(csvBytes),
@@ -337,10 +345,6 @@ func LoadCSVCatalog(csvBytes, columnsContract, iconManifest []byte, manifest *CS
 		catalog.byNormID[normalized] = append(catalog.byNormID[normalized], index)
 		qualified := normalizeCatalogID(model.Provider + "/" + model.ID)
 		catalog.byNormID[qualified] = appendUniqueIndex(catalog.byNormID[qualified], index)
-		if model.Family != "" {
-			family := normalizeCatalogID(model.Family)
-			catalog.byFamily[family] = appendUniqueIndex(catalog.byFamily[family], index)
-		}
 	}
 	if manifest != nil {
 		if err := validateCatalogManifest(manifest, len(catalog.models), len(contract.columns), len(catalog.providers)); err != nil {
@@ -668,8 +672,8 @@ func decodeCSVRow(contract csvColumnsContract, record []string) (CSVModel, error
 		return CSVModel{}, err
 	} else if raw != "" {
 		value, err := strconv.ParseFloat(raw, 64)
-		if err != nil {
-			return CSVModel{}, fmt.Errorf("avgCacheHitRatePct %q is not a number", raw)
+		if err != nil || math.IsNaN(value) || math.IsInf(value, 0) {
+			return CSVModel{}, fmt.Errorf("avgCacheHitRatePct %q is not a finite number", raw)
 		}
 		if value < 0 || value > 100 {
 			return CSVModel{}, fmt.Errorf("avgCacheHitRatePct %v must be between 0 and 100", value)
@@ -934,8 +938,8 @@ func decodeOptionalNumberCell(contract csvColumnsContract, record []string, name
 		return nil, nil
 	}
 	value, err := strconv.ParseFloat(raw, 64)
-	if err != nil {
-		return nil, fmt.Errorf("%s %q is not a number", name, raw)
+	if err != nil || math.IsNaN(value) || math.IsInf(value, 0) {
+		return nil, fmt.Errorf("%s %q is not a finite number", name, raw)
 	}
 	if value < 0 {
 		return nil, fmt.Errorf("%s must be non-negative", name)
@@ -1386,6 +1390,38 @@ func validateCSVManifestArtifact(manifest CSVManifest, artifact []byte) error {
 	}
 	if got := sha256Hex(artifact); got != manifest.Artifact.SHA256 {
 		return fmt.Errorf("csv catalog artifact sha256 %s does not match manifest %s", got, manifest.Artifact.SHA256)
+	}
+	return nil
+}
+
+// validateCSVManifestSource verifies the raw models.csv bytes and sha256
+// against the manifest before parsing, so a tampered CSV fails closed even when
+// it would still parse.
+func validateCSVManifestSource(manifest CSVManifest, csvBytes []byte) error {
+	if len(csvBytes) != manifest.Source.Bytes {
+		return fmt.Errorf("csv catalog source bytes %d do not match manifest %d", len(csvBytes), manifest.Source.Bytes)
+	}
+	if got := sha256Hex(csvBytes); got != manifest.Source.SHA256 {
+		return fmt.Errorf("csv catalog source sha256 %s do not match manifest %s", got, manifest.Source.SHA256)
+	}
+	return nil
+}
+
+// validateCSVManifestSidecars verifies the columns contract and icon manifest
+// against the manifest digests before either is parsed. A byte-swapped sidecar
+// must fail closed instead of silently changing the column or icon vocabulary.
+func validateCSVManifestSidecars(manifest CSVManifest, columnsContract, iconManifest []byte) error {
+	if len(columnsContract) != manifest.Source.Columns.Bytes {
+		return fmt.Errorf("csv catalog columns contract bytes %d do not match manifest %d", len(columnsContract), manifest.Source.Columns.Bytes)
+	}
+	if got := sha256Hex(columnsContract); got != manifest.Source.Columns.SHA256 {
+		return fmt.Errorf("csv catalog columns contract sha256 %s does not match manifest %s", got, manifest.Source.Columns.SHA256)
+	}
+	if len(iconManifest) != manifest.Icons.Bytes {
+		return fmt.Errorf("icon manifest bytes %d do not match manifest %d", len(iconManifest), manifest.Icons.Bytes)
+	}
+	if got := sha256Hex(iconManifest); got != manifest.Icons.SHA256 {
+		return fmt.Errorf("icon manifest sha256 %s does not match manifest %s", got, manifest.Icons.SHA256)
 	}
 	return nil
 }
