@@ -3485,7 +3485,7 @@ still requires nsh 0.11.1+; Keel's own nsh pin is untouched** (`nsh-extra
 `web/nsh.json`, `web/kit/nsh.json`, both `nsh.lock` files, CI/release, app
 version and `docs/releases/*` untouched.
 
-**Gates run (this bump):** recorded in `tasks.md` X.27 / the bump commit: `cd
+**Gates run (this bump):** `cd
 web && nsh check` exit 0 (`✓ No type errors`); `cd web/kit && nsh check` exit
 0 (`✓ No type errors`); `nsh test --target tui src/ui/solid-glass.smoke.test.tsx`
 2 tests passed; `nsh test --target tui src/ui/kit/components/overlay.test.tsx
