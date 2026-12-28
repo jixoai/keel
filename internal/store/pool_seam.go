@@ -54,7 +54,7 @@ var notifyChannelPattern = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 // calls deliver for every notification payload until ctx is done or the
 // connection fails. It is the store-owned replacement for the hub's direct
 // Pool().Acquire()/WaitForNotification loop; SQLite declares ListenNotify=false
-// and the SSE path uses the in-process commit bus instead.
+// and the SSE path uses the liustack cdc/queue watcher instead.
 func (s *Store) ListenNotifications(ctx context.Context, channel string, deliver func(payload string)) error {
 	if !notifyChannelPattern.MatchString(channel) {
 		return fmt.Errorf("store: invalid notification channel %q", channel)

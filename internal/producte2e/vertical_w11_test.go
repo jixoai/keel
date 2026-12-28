@@ -20,13 +20,11 @@ package producte2e
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
 	"fmt"
 	"io"
 	"net"
 	"net/http"
-	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -38,7 +36,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 )
 
 // localAdminAccountID is the built-in local-only super administrator
@@ -108,45 +105,17 @@ func repoRoot() (string, error) {
 	}
 }
 
-// isolatedDatabase creates a dedicated database and drops it again, so the
-// shared KEEL_TEST_DSN never sees this test's rows.
-func isolatedDatabase(t *testing.T, dsn string) string {
+// isolatedRuntimeDSN creates a dedicated SQLite control database path for this
+// test, so other packages' rows never collide. The kernel binds only
+// github.com/liustack/sqlite; PostgreSQL is an external mount provider, not the
+// core.
+func isolatedRuntimeDSN(t *testing.T) string {
 	t.Helper()
-	parsed, err := url.Parse(dsn)
-	if err != nil || parsed.Scheme == "" || parsed.Host == "" {
-		t.Fatalf("KEEL_TEST_DSN must be a URL DSN for this test, got %q", dsn)
-	}
-	cfg, err := pgx.ParseConfig(dsn)
-	if err != nil {
-		t.Fatalf("parse dsn: %v", err)
-	}
-	name := "keel_w11_e2e_" + strings.ReplaceAll(uuid.NewString(), "-", "")[:16]
-	ctx := t.Context()
-	admin, err := pgx.ConnectConfig(ctx, cfg)
-	if err != nil {
-		t.Fatalf("connect for createdb: %v", err)
-	}
-	if _, err := admin.Exec(ctx, "CREATE DATABASE "+pgx.Identifier{name}.Sanitize()); err != nil {
-		admin.Close(ctx)
-		t.Fatalf("create database: %v", err)
-	}
-	t.Cleanup(func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-		defer cancel()
-		conn, err := pgx.ConnectConfig(ctx, cfg)
-		if err != nil {
-			t.Logf("cleanup: reconnect to drop %s: %v", name, err)
-			admin.Close(ctx)
-			return
-		}
-		_, _ = conn.Exec(ctx, "DROP DATABASE IF EXISTS "+pgx.Identifier{name}.Sanitize()+" WITH (FORCE)")
-		conn.Close(ctx)
-		admin.Close(ctx)
-	})
-	parsed.Path = "/" + name
-	return parsed.String()
+	dir := t.TempDir()
+	return "sqlite:" + filepath.Join(dir, "keel.db")
 }
 
+// freePort reserves and releases a loopback port for the spawned server.
 func freePort(t *testing.T) int {
 	t.Helper()
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
@@ -166,7 +135,7 @@ type serverProcess struct {
 	log  string
 }
 
-func startServer(t *testing.T, bin, dsn, work string, tenant uuid.UUID) *serverProcess {
+func startServer(t *testing.T, bin, work string, tenant uuid.UUID) *serverProcess {
 	t.Helper()
 	port := freePort(t)
 	base := fmt.Sprintf("http://127.0.0.1:%d", port)
@@ -176,19 +145,20 @@ func startServer(t *testing.T, bin, dsn, work string, tenant uuid.UUID) *serverP
 		t.Fatal(err)
 	}
 	configPath := filepath.Join(work, "keel.toml")
+	controlPath := filepath.Join(work, "keel.db")
 	config := fmt.Sprintf(`version = 1
 [server]
 addr = "127.0.0.1:%d"
 auth = "local-only"
 tenant = "%s"
 [storage]
-core_mount = "core-pg"
+core_mount = "local"
 
 [[storage.mounts]]
-name = "core-pg"
-engine = "postgres"
-dsn_env = "KEEL_PRODUCT_E2E_DSN"
-`, port, tenant.String())
+name = "local"
+engine = "sqlite"
+path = "%s"
+`, port, tenant.String(), controlPath)
 	if err := os.WriteFile(configPath, []byte(config), 0o644); err != nil {
 		logFile.Close()
 		t.Fatal(err)
@@ -203,7 +173,6 @@ dsn_env = "KEEL_PRODUCT_E2E_DSN"
 	cmd.Dir = work
 	cmd.Env = append(os.Environ(),
 		"KEEL_HOME="+filepath.Join(work, "home"),
-		"KEEL_PRODUCT_E2E_DSN="+dsn,
 	)
 	cmd.Stdout = logFile
 	cmd.Stderr = logFile
@@ -551,10 +520,6 @@ func (c *apiClient) toolManifestHash(botID string) string {
 }
 
 func TestVerticalW11(t *testing.T) {
-	dsn := strings.TrimSpace(os.Getenv("KEEL_TEST_DSN"))
-	if dsn == "" {
-		t.Skip("KEEL_TEST_DSN not set")
-	}
 	if runtime.GOOS == "windows" {
 		t.Skip("process-level product E2E runs on unix signals")
 	}
@@ -563,10 +528,11 @@ func TestVerticalW11(t *testing.T) {
 		t.Fatal(err)
 	}
 	bin := keelBinary(t)
-	dbDSN := isolatedDatabase(t, dsn)
+	dsn := isolatedRuntimeDSN(t)
+	_ = dsn
 	work := t.TempDir()
 	tenant := uuid.New()
-	server := startServer(t, bin, dbDSN, work, tenant)
+	server := startServer(t, bin, work, tenant)
 	client := newAPIClient(t, server.base)
 
 	const botID = "w11-bot"

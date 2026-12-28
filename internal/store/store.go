@@ -164,18 +164,24 @@ type Store struct {
 	// observer, when set, receives the kind of every committed event. It is an
 	// observability seam (metrics), not durable state; nil disables it.
 	observer atomic.Pointer[EventObserver]
-	// eventInit/events back the in-process session wakeup bus used by the
-	// embedded SQLite profile. It carries no durable state.
-	eventInit sync.Once
-	events    *sessionEventBus
-	// identityEventInit/identityEvents back the in-process identity wakeup bus
-	// (identity_bus.go). It shares the tenant file's data_version probe with
-	// the session bus; it carries no durable state either.
+	// sessionMu/sessionSubs hold the in-process fanout of cdc/queue session
+	// wakeups (cdc_watch.go); every wake originates from cdc/queue Follow, never
+	// from a commit-time publish in this process.
+	sessionMu   sync.Mutex
+	sessionSubs map[string]map[*sessionEventSub]struct{}
+	// cdcMu/cdcWatches manage the per-tenant liustack cdc/queue Follow watchers
+	// (cdc_watch.go). cdcFail and cdcRetrySleep are test seams only.
+	cdcMu         sync.Mutex
+	cdcWatches    map[uuid.UUID]*tenantSessionCDCWatch
+	cdcFail       map[uuid.UUID]error
+	cdcRetrySleep func(attempt int)
+	// identityEventInit/identityEvents back the in-process identity wakeup bus.
 	identityEventInit sync.Once
 	identityEvents    *identityEventBus
-	// watchMu guards watchTenants, the per-tenant cross-process probes that
-	// wake SQLite session subscribers after another process commits
-	// (tenant_watch.go). A probe exists only while the tenant has subscribers.
+	// watchMu guards watchTenants, the per-tenant PRAGMA data_version probes
+	// that wake identity subscribers after another process commits
+	// (tenant_watch.go). Identity is coarse, many-table invalidation and keeps
+	// this single probe per tenant file; session SSE uses cdc/queue instead.
 	// failWatch and retrySleep are the test seams for a failed start and its
 	// backoff (nil in production).
 	watchMu      sync.Mutex
@@ -356,6 +362,7 @@ func (s *Store) openTenantPool(ctx context.Context, cfg Config) error {
 // connection pool that the backend's own close cannot reach.
 func (s *Store) Close() {
 	s.stopTenantWatches()
+	s.stopSessionCDCWatches()
 	var errs []error
 	if s.sqlite != nil {
 		if err := s.sqlite.close(); err != nil {
@@ -705,9 +712,6 @@ func (s *Store) AppendEventDedup(ctx context.Context, tenantID, sessionID uuid.U
 			if err == nil {
 				if inserted {
 					s.notifyEvent(kind)
-					if s.backend == BackendSQLite {
-						s.PublishSessionEvent(tenantID, sessionID, seq)
-					}
 				}
 				return seq, inserted, nil
 			}

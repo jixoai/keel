@@ -138,7 +138,7 @@ func TestLiteServeFullGraphSQLite(t *testing.T) {
 		t.Fatalf("superagent.board = false; features = %v", features)
 	}
 
-	// Core readiness, session + event, and the SSE wake from the in-process bus.
+	// Core readiness, session + event, and the SSE wake from the cdc/queue watcher.
 	status, body = liteDo(t, client, http.MethodGet, base+"/v1/ready", nil, "")
 	if status != http.StatusOK {
 		t.Fatalf("ready = %d %s", status, body)

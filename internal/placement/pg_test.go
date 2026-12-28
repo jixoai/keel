@@ -42,7 +42,7 @@ func pgPlacementStore(t *testing.T) *keelstore.Store {
 // st.ControlDB(); the kernel still requires PostgreSQL.
 func pgKernelLog(t *testing.T, st *keelstore.Store) *kernel.PGStore {
 	t.Helper()
-	klog, err := kernel.NewPG(context.Background(), st.ControlDB())
+	klog, err := kernel.NewPGTestOnly(context.Background(), st.ControlDB())
 	if err != nil {
 		t.Fatalf("kernel migrate: %v", err)
 	}
@@ -59,7 +59,7 @@ func pgKernel(t *testing.T, st *keelstore.Store) *kernel.Kernel {
 // enabled and a tenant run-limit resolver.
 func pgKernelWithAdmission(t *testing.T, st *keelstore.Store, limit func(context.Context, uuid.UUID) (int, error)) *kernel.Kernel {
 	t.Helper()
-	klog, err := kernel.NewPG(context.Background(), st.ControlDB(), kernel.WithPlacementAdmission(limit))
+	klog, err := kernel.NewPGTestOnly(context.Background(), st.ControlDB(), kernel.WithPlacementAdmission(limit))
 	if err != nil {
 		t.Fatalf("kernel migrate: %v", err)
 	}

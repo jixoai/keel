@@ -74,16 +74,10 @@ func starterFixture(t *testing.T) (*store.Store, uuid.UUID, uuid.UUID, store.Bot
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() {
-		_, _ = st.PoolForTest().Exec(context.Background(), `DELETE FROM events WHERE tenant_id = $1`, tenant)
-		_, _ = st.PoolForTest().Exec(context.Background(), `DELETE FROM sessions WHERE tenant_id = $1`, tenant)
-		_, _ = st.PoolForTest().Exec(context.Background(), `DELETE FROM team_bots WHERE tenant_id = $1`, tenant)
-		_, _ = st.PoolForTest().Exec(context.Background(), `DELETE FROM bots WHERE tenant_id = $1`, tenant)
-		_, _ = st.PoolForTest().Exec(context.Background(), `DELETE FROM profiles WHERE tenant_id = $1`, tenant)
-		_, _ = st.PoolForTest().Exec(context.Background(), `DELETE FROM roles WHERE tenant_id = $1`, tenant)
-		_, _ = st.PoolForTest().Exec(context.Background(), `DELETE FROM accounts WHERE tenant_id = $1`, tenant)
-		_, _ = st.PoolForTest().Exec(context.Background(), `DELETE FROM tenants WHERE tenant_id = $1`, tenant)
-	})
+	// The SQLite store is per-test (testStore uses a fresh temp file), so no
+	// cross-test cleanup SQL is needed; a PoolForTest cleanup would panic on
+	// SQLite's nil pgx pool.
+
 	return st, tenant, account.ID, bot, team
 }
 

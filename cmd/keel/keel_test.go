@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"log/slog"
 	"net/http"
@@ -14,6 +15,8 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+
+	"github.com/jixoai/keel/internal/store"
 )
 
 func TestVersionCommand(t *testing.T) {
@@ -174,6 +177,28 @@ func TestServeConfigValidation(t *testing.T) {
 	})
 	if err == nil || !strings.Contains(err.Error(), "server.insecure") {
 		t.Fatalf("off without server.insecure: %v", err)
+	}
+}
+
+// TestServeRejectsPostgresCoreAtBoot proves the kernel-SQLite-only invariant on
+// the legacy single-store serve path: a PostgreSQL DSN or backend fails with
+// the typed ErrBackendUnsupported before any store is opened.
+func TestServeRejectsPostgresCoreAtBoot(t *testing.T) {
+	for _, opts := range []serveOptions{
+		{DSN: "postgres://ignored", AuthMode: authModeOff, Addr: "127.0.0.1:13750", Insecure: true},
+		{DSN: "postgresql://ignored", AuthMode: authModeOff, Addr: "127.0.0.1:13750", Insecure: true},
+		{DSN: "sqlite:" + filepath.Join(t.TempDir(), "x.db"), Backend: store.BackendPostgres, AuthMode: authModeOff, Addr: "127.0.0.1:13750", Insecure: true},
+	} {
+		err := runServe(context.Background(), opts)
+		if err == nil {
+			t.Fatalf("runServe(%+v) succeeded, want a typed refusal", opts)
+		}
+		if !errors.Is(err, store.ErrBackendUnsupported) {
+			t.Fatalf("runServe(%+v) = %v, want ErrBackendUnsupported", opts, err)
+		}
+		if !strings.Contains(err.Error(), "sqlite") {
+			t.Fatalf("refusal %v does not name sqlite", err)
+		}
 	}
 }
 

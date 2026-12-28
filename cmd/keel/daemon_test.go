@@ -316,10 +316,16 @@ auth = "local-only"
 tenant = "`+tenant+`"
 
 [storage]
-core_mount = "core-pg"
+core_mount = "local"
 
 [[storage.mounts]]
-name = "core-pg"
+name = "local"
+engine = "sqlite"
+path = "`+filepath.Join(dir, "data", "keel.db")+`"
+tenants = "`+filepath.Join(dir, "data", "tenants")+`"
+
+[[storage.mounts]]
+name = "team-pg"
 engine = "postgres"
 dsn_env = "KEEL_TEST_APPLY_DSN"
 
@@ -355,8 +361,11 @@ config = "./mcp.json"
 	if opts.TenantID.String() != tenant {
 		t.Fatalf("tenant = %s, want %s", opts.TenantID, tenant)
 	}
-	if opts.Backend != store.BackendPostgres || opts.DSN != "postgres://layered.example/keel" {
-		t.Fatalf("storage mapping = backend %q dsn %q", opts.Backend, opts.DSN)
+	if opts.Backend != store.BackendSQLite || !strings.HasPrefix(opts.DSN, "sqlite:") {
+		t.Fatalf("storage mapping = backend %q dsn %q, want SQLite core", opts.Backend, opts.DSN)
+	}
+	if got, ok := opts.Secrets.DSNFor("team-pg"); !ok || got != "postgres://layered.example/keel" {
+		t.Fatalf("external team-pg secret = %q ok=%v", got, ok)
 	}
 	if opts.ConfigFile != filepath.Join(root, "assembly.toml") {
 		t.Fatalf("assembly file = %q", opts.ConfigFile)
@@ -404,7 +413,13 @@ addr = "127.0.0.1:19002"
 auth = "local-only"
 
 [storage]
-core_mount = "core-pg"
+core_mount = "local"
+
+[[storage.mounts]]
+name = "local"
+engine = "sqlite"
+path = "`+filepath.Join(dir, "data", "keel.db")+`"
+tenants = "`+filepath.Join(dir, "data", "tenants")+`"
 
 [[storage.mounts]]
 name = "core-pg"
@@ -455,7 +470,7 @@ interval = "1s"
 		t.Fatalf("project home = %q, want %q", opts.ProjectHome, root)
 	}
 	// The mount list reaches serve as a Manager config.
-	if opts.Storage.CoreMount != "core-pg" || len(opts.Storage.Mounts) != 1 {
+	if opts.Storage.CoreMount != "local" || len(opts.Storage.Mounts) != 2 {
 		t.Fatalf("storage config = %+v", opts.Storage)
 	}
 }
@@ -802,12 +817,13 @@ addr = "127.0.0.1:19110"
 auth = "local-only"
 
 [storage]
-core_mount = "core-pg"
+core_mount = "local"
 
 [[storage.mounts]]
-name = "core-pg"
-engine = "postgres"
-dsn_env = "PREFLIGHT_DSN"
+name = "local"
+engine = "sqlite"
+path = "`+filepath.Join(dir, "data", "keel.db")+`"
+tenants = "`+filepath.Join(dir, "data", "tenants")+`"
 
 [assembly]
 file = "./bad-assembly.toml"
@@ -838,7 +854,7 @@ file = "./bad-assembly.toml"
 	}
 }
 
-func TestDaemonMalformedDSNFailsWithoutRestart(t *testing.T) {
+func TestDaemonRejectsPostgresCoreWithoutRestart(t *testing.T) {
 	dir := t.TempDir()
 	root := filepath.Join(dir, "app")
 	writeFile(t, filepath.Join(root, "keel.toml"), `
@@ -874,10 +890,10 @@ dsn_env = "PREFLIGHT_DSN"
 	defer stop()
 	status := statusFor(t, d.Statuses(), "app")
 	if status.Restarts != 0 {
-		t.Fatalf("malformed DSN restarted %d times", status.Restarts)
+		t.Fatalf("postgres core restarted %d times", status.Restarts)
 	}
-	if !strings.Contains(status.LastError, "valid PostgreSQL DSN") {
-		t.Fatalf("LastError = %q, want a DSN parse error", status.LastError)
+	if !strings.Contains(status.LastError, "postgres cannot be the core mount") {
+		t.Fatalf("LastError = %q, want the postgres core rejection", status.LastError)
 	}
 	if strings.Contains(status.LastError, "%zz") || strings.Contains(status.LastError, "postgres://") {
 		t.Fatalf("LastError leaked the DSN: %q", status.LastError)
@@ -898,12 +914,13 @@ auth = "required"
 tenant = %q
 
 [storage]
-core_mount = "core-pg"
+core_mount = "local"
 
 [[storage.mounts]]
-name = "core-pg"
-engine = "postgres"
-dsn_env = "PREFLIGHT_DSN"
+name = "local"
+engine = "sqlite"
+path = "`+filepath.Join(dir, "data", "keel.db")+`"
+tenants = "`+filepath.Join(dir, "data", "tenants")+`"
 `, tenant))
 	globalPath := filepath.Join(dir, "config.toml")
 	writeFile(t, globalPath, "version = 1\n[daemon]\nrestart = \"on-failure\"\n[[projects]]\nroot = "+tomlQuote(root)+"\nisolate = true\n")
@@ -1014,7 +1031,7 @@ func TestRunServeBindConflictReturnsPromptly(t *testing.T) {
 	before := runtime.NumGoroutine()
 	start := time.Now()
 	err = runServe(context.Background(), serveOptions{
-		DSN:      "postgres://ignored",
+		DSN:      "sqlite:" + filepath.Join(t.TempDir(), "bind-conflict.db"),
 		Addr:     ln.Addr().String(),
 		AuthMode: authModeOff,
 		Insecure: true,
@@ -1093,7 +1110,13 @@ version = 1
 addr = "127.0.0.1:19107"
 auth = "local-only"
 [storage]
-core_mount = "core-pg"
+core_mount = "local"
+
+[[storage.mounts]]
+name = "local"
+engine = "sqlite"
+path = "`+filepath.Join(dir, "data", "keel.db")+`"
+tenants = "`+filepath.Join(dir, "data", "tenants")+`"
 
 [[storage.mounts]]
 name = "core-pg"

@@ -6,12 +6,13 @@ engine → mount → binding 模型（SQLite 默认、外部 PostgreSQL mount �
 
 ## 1. 存储：engine → mount → binding
 
-部署声明 `[[storage.mounts]]`，并用 `storage.core_mount` 指向其中一个。v1 有两个引擎：
+部署声明 `[[storage.mounts]]`，并用 `storage.core_mount` 指向其中一个。core mount MUST 是
+`sqlite` mount；`postgres` mount 只是非 core 命名空间的外部 provider，指向 core 会被拒绝。v1 有两个引擎：
 
-- **`sqlite`（默认，内嵌）**：一个控制库 + 每租户/cell 一个文件，另有 `board`、
+- **`sqlite`（默认，内嵌；唯一 core/内核后端）**：一个控制库 + 每租户/cell 一个文件，另有 `board`、
   `superagent` 命名空间文件。启动只打开控制库；租户文件按需打开，经引用计数 LRU
   （默认 16）回收，每文件 1–2 个连接。单进程拥有这些文件。
-- **`postgres`（外部）**：通过 `dsn_env` 访问的普通 PostgreSQL 18 库；Keel 不内嵌、
+- **`postgres`（外部；仅 board/superagent/plugins 命名空间）**：通过 `dsn_env` 访问的普通 PostgreSQL 18 库；Keel 不内嵌、
   不下载、不启动它。
 
 `board`、`superagent` 是命名空间，默认跟随 core mount，可改绑到另一个已声明的 mount
@@ -174,7 +175,7 @@ Range 与缩略图的 HTTP 面见[文件](/zh/core/files)。
 | **每 TLS 流** | **~245KiB** |
 
 1000 条活跃流 ≈ **227–245MB 用户态 + 128–160MB 内核** ≈ **~390MB**——且 `GOMEMLIMIT` **不覆盖**
-内核 socket 缓冲，两者必须分开记账。塑造预算的运行时开关（`cmd/runtime/main.go:43`）：
+内核 socket 缓冲，两者必须分开记账。塑造预算的运行时开关（`cmd/runtime/main.go:45`）：
 
 ```bash
 GOMEMLIMIT=1610612736 ./keel-runtime \
@@ -198,7 +199,7 @@ GOMEMLIMIT=1610612736 ./keel-runtime \
 
 ## 5. 实测结果
 
-2GB / 1000 会话基线，取材自 `README.md:167` 与 `docs/RUNBOOK.md:907`（2026-11-06 与 2026-11-08
+2GB / 1000 会话基线，取材自 `README.md:167` 与 `docs/RUNBOOK.md:909`（2026-11-06 与 2026-11-08
 终轮；两轮负载构成不同，故都列出）：
 
 | 指标 | 2026-11-06 基线 | 2026-11-08 终轮 |
@@ -227,7 +228,7 @@ agent 回复、retry 追加、模型调用中 `SIGKILL`、工具执行中 `SIGKI
 | 排水/接管 | `POST /v1/runtime/drain`、`GET /v1/runtime/status` |
 | 优雅停止 | SIGTERM：停 claim、新 API 请求 503、先补发 SSE、发 `event: drain`、按速率关闭；SIGINT 立即取消 |
 
-指标族刻意保持固定基数——**禁止** tenant/session/run 标签（`docs/RUNBOOK.md:1087`）：
+指标族刻意保持固定基数——**禁止** tenant/session/run 标签（`docs/RUNBOOK.md:1089`）：
 `keel_runs_started_total`、`keel_runs_finished_total{status}`、`keel_run_attempts_total{outcome}`、
 `keel_run_attempt_duration_seconds`、`keel_runs_pending`、`keel_streams_active`、`keel_draining`、
 `keel_leases_expired_total`、`keel_compactions_total`，外加 Go runtime 与 `pgxpool` gauge。僵尸

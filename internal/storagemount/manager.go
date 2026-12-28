@@ -65,8 +65,10 @@ var (
 	ErrIdentityMismatch = errors.New("storagemount: storage identity mismatch")
 	// ErrAnchorInvalid reports an unreadable or malformed anchor file.
 	ErrAnchorInvalid = errors.New("storagemount: storage identity anchor is invalid")
-	// ErrCoreDSNMissing reports a postgres core mount with no resolved DSN.
-	ErrCoreDSNMissing = errors.New("storagemount: core mount DSN is missing")
+	// ErrCoreDSNMissing reports a non-core binding whose postgres mount has no
+	// resolved DSN. (Postgres can never be the core mount; see
+	// storageengine.ErrPostgresCoreMount.)
+	ErrCoreDSNMissing = errors.New("storagemount: mount DSN is missing")
 	// ErrClosed reports an operation on a closed Manager.
 	ErrClosed = errors.New("storagemount: manager is closed")
 )
@@ -237,13 +239,10 @@ func Open(ctx context.Context, cfg Config, deps Deps) (*Manager, error) {
 		}
 	}
 
-	// A named PostgreSQL schema must exist before the core store's unqualified
-	// migration resolves there, and PostgreSQL does not create it for us. This
-	// runs only on the open path and only after the on-disk pre-flight, so a
-	// refused boot leaves no schema behind; Probe never runs DDL at all.
-	if err := ensureCoreSchema(ctx, coreMount, cfg.DSNs); err != nil {
-		return nil, err
-	}
+	// The core mount is SQLite-only (ValidateMounts refused a postgres core):
+	// the core store opens the SQLite control/tenant files, so no external
+	// schema bootstrap runs here. Non-core postgres mounts stay external mount
+	// providers and are probed read-only.
 
 	openStore := deps.OpenStore
 	if openStore == nil {
@@ -963,19 +962,11 @@ func StoreConfig(mount storageengine.MountSpec, layout Layout, dsn map[string]st
 		cfg.SQLiteSynchronous = mount.SQLite.Synchronous
 		return cfg, nil
 	case storageengine.KindPostgres:
-		value := strings.TrimSpace(dsn[mount.Name])
-		if value == "" {
-			return store.Config{}, fmt.Errorf("%w: mount %q reads %s",
-				ErrCoreDSNMissing, mount.Name, mount.Postgres.DSNEnv)
-		}
-		schema := strings.TrimSpace(mount.Postgres.Schema)
-		cfg.Backend = store.BackendPostgres
-		cfg.DSN = postgresDSNWithSchema(value, schema)
-		if mount.Postgres.MaxConns > 0 {
-			cfg.MaxConns = int32(mount.Postgres.MaxConns)
-		}
-		cfg.DisableRLS = mount.Postgres.DisableRLS
-		return cfg, nil
+		// PostgreSQL is an external mount provider for non-core namespaces only;
+		// the kernel binds only github.com/liustack/sqlite.
+		return store.Config{}, fmt.Errorf(
+			"%w: mount %q is a postgres mount; the core store is SQLite-only (postgres mounts may serve board/superagent/plugins namespaces only)",
+			storageengine.ErrPostgresCoreMount, mount.Name)
 	default:
 		return store.Config{}, fmt.Errorf("%w: mount %q has engine %q", ErrUnsupportedMount, mount.Name, mount.Engine)
 	}

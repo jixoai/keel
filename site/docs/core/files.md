@@ -132,7 +132,7 @@ which only visits `<2-hex>/<2-hex>/<64-hex>` files older than the grace window a
 |---|---|---|
 | TTL sweep | `KEEL_BLOB_GC_INTERVAL=1m` | claim expired, unreferenced, complete rows (`internal/blob/gc.go:86`) |
 | Orphan CAS scan | `KEEL_BLOB_ORPHAN_INTERVAL=30m`, grace 1h | retry unlinks and crash leftovers (`docs/BLOB-LIFECYCLE.md:140`) |
-| Thumbnail scan | `KEEL_BLOB_THUMB_INTERVAL=30s` | claim `pending` thumbnails (`cmd/keel/serve.go:1953`) |
+| Thumbnail scan | `KEEL_BLOB_THUMB_INTERVAL=30s` | claim `pending` thumbnails (`cmd/keel/serve.go:1973`) |
 
 ## 7. Thumbnails
 

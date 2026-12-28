@@ -630,6 +630,23 @@ func bashBridgeWorkspace(opts serveOptions, sandbox *bashbridge.LayerWorkspaces)
 	return sandbox
 }
 
+// rejectNonSQLiteLegacyStorage guards the legacy single-store path (a Config
+// built by a test or an embedder, no mount list). It never lets a PostgreSQL
+// DSN reach store.Open: the kernel is SQLite-only and a PostgreSQL core would
+// otherwise create a pgx pool and run migrations before the backend check.
+func rejectNonSQLiteLegacyStorage(opts serveOptions) error {
+	if opts.Backend != "" && opts.Backend != store.BackendSQLite {
+		return fmt.Errorf("serve storage backend %q is not supported as core; the kernel binds only %q: %w",
+			opts.Backend, store.BackendSQLite, store.ErrBackendUnsupported)
+	}
+	lower := strings.ToLower(strings.TrimSpace(opts.DSN))
+	if strings.HasPrefix(lower, "postgres://") || strings.HasPrefix(lower, "postgresql://") {
+		return fmt.Errorf("serve storage backend: postgres cannot be the core mount; the kernel binds only %q: %w",
+			store.BackendSQLite, store.ErrBackendUnsupported)
+	}
+	return nil
+}
+
 // runServe assembles the product server and blocks until the process is
 // signalled. It is the only place that knows about every layer; the packages it
 // wires stay unaware of each other's policy.
@@ -679,6 +696,16 @@ func runServe(parent context.Context, opts serveOptions) error {
 		opts.SecretKey = secretKey
 		_, envErr := store.SecretKeyFromEnv(os.Getenv)
 		opts.SecretKeyPersistent = envErr == nil
+	}
+	// The kernel binds only github.com/liustack/sqlite. A legacy DSN path (a
+	// test/embedding Config without mounts) is held to the same rule BEFORE
+	// store.Open: a PostgreSQL DSN must never open a pool or run migrations.
+	// This runs after the pure config validation above so a bad auth/tenant
+	// config is still reported as such.
+	if opts.Storage.CoreMount == "" {
+		if err := rejectNonSQLiteLegacyStorage(opts); err != nil {
+			return err
+		}
 	}
 	// The super-agent worker tools are captured by the host assembly during
 	// Boot; the orchestrator they call is assembled later and installed through
@@ -810,14 +837,15 @@ func runServe(parent context.Context, opts serveOptions) error {
 	// reserves serveStoreCloseReserve for it, and a genuinely stuck close is
 	// what the desktop supervisor's forced exit is for.
 	closers = append(closers, func(context.Context) { closeStoreAndLog(st, log) })
-	// The graph is assembled per dialect below: PostgreSQL keeps its pgx-backed
-	// components; the lite build uses the SQLite kernel log store, the
-	// tenant-file placement store and the in-process SSE bus. Board and
-	// superagent own their namespaces and are assembled below from the project
-	// document; an unknown backend fails closed with the typed sentinel.
+	// The kernel binds only github.com/liustack/sqlite: the SQLite kernel log
+	// store, tenant-file placement store and cdc/queue SSE watcher. PostgreSQL
+	// is an external mount provider for non-core namespaces (board/superagent/
+	// plugins), never a core backend; a non-SQLite core fails closed here with
+	// the typed sentinel. Board and superagent own their namespaces and are
+	// assembled below from the project document.
 	backend := st.Backend()
-	if backend != store.BackendPostgres && backend != store.BackendSQLite {
-		return fmt.Errorf("serve storage backend: unsupported backend %q: %w", backend, store.ErrBackendUnsupported)
+	if backend != store.BackendSQLite {
+		return fmt.Errorf("serve storage backend: unsupported core backend %q: %w", backend, store.ErrBackendUnsupported)
 	}
 	if opts.AuthMode.usesLocalAdmin() {
 		localAdmin, err := ensureLocalIdentity(ctx, st, opts.TenantID, log)
@@ -941,19 +969,11 @@ func runServe(parent context.Context, opts serveOptions) error {
 		return resolved.RunConcurrency, nil
 	}
 	var kernelLog kernel.LogStore
-	if backend == store.BackendSQLite {
-		var sqliteOpts []kernel.SQLiteOption
-		if opts.Modules.Placement {
-			sqliteOpts = append(sqliteOpts, kernel.WithSQLitePlacementAdmission(placementTenantLimit))
-		}
-		kernelLog, err = newSQLiteKernel(st, sqliteOpts...)
-	} else {
-		pgOpts := []kernel.PGOption{kernel.WithBlobRefs(st)}
-		if opts.Modules.Placement {
-			pgOpts = append(pgOpts, kernel.WithPlacementAdmission(placementTenantLimit))
-		}
-		kernelLog, err = kernel.NewPG(ctx, st.ControlDB(), pgOpts...)
+	var sqliteOpts []kernel.SQLiteOption
+	if opts.Modules.Placement {
+		sqliteOpts = append(sqliteOpts, kernel.WithSQLitePlacementAdmission(placementTenantLimit))
 	}
+	kernelLog, err = newSQLiteKernel(st, sqliteOpts...)
 	if err != nil {
 		return fmt.Errorf("kernel migrate: %w", err)
 	}
@@ -3019,9 +3039,11 @@ func newProductLayer(ctx context.Context, st *store.Store, hub *httpapi.Hub, ker
 	if opts.TenantID != uuid.Nil {
 		modelSettingsStore = st
 	}
-	// Identity rows live in the tenant file on SQLite, so the identity stream
-	// shares the tenant data_version probe with session SSE. PostgreSQL keeps
-	// its existing in-process hub; a LISTEN/NOTIFY identity path is separate.
+	// Identity rows live in the tenant file, so the identity stream keeps the
+	// tenant's coarse data_version probe (decoupled from session SSE, which uses
+	// liustack cdc/queue Follow). PostgreSQL is an external mount provider for
+	// non-core namespaces, not a core backend, so only the SQLite identity
+	// watch is wired here.
 	var identityWatch func(uuid.UUID) (<-chan struct{}, func())
 	if st.Backend() == store.BackendSQLite {
 		identityWatch = st.SubscribeIdentityEvents

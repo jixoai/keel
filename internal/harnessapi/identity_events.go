@@ -335,8 +335,9 @@ func (s *Server) serveIdentityEvents(w http.ResponseWriter, r *http.Request, ten
 	}
 	ticker := time.NewTicker(heartbeat)
 	defer ticker.Stop()
-	// The tenant probe is shared with session SSE, so it also fires for ordinary
-	// session appends. `all` is coarse and triggers several reads; coalesce it to
+	// The tenant data_version probe is identity-only now; it still wakes for
+	// any commit in the tenant file (including ordinary session appends). `all`
+	// is coarse and triggers several reads; coalesce it to
 	// at most one frame per second per connection, with one trailing frame for a
 	// burst (the fanout budget #87 names).
 	const allMinInterval = time.Second

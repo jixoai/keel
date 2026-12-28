@@ -109,7 +109,7 @@ func TestExternalProjectionDoesNotPolluteTaskGraph(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("create external session: %v", err)
 	}
-	kernelLog, err := kernel.NewPG(ctx, st.ControlDB())
+	kernelLog, err := kernel.NewPGTestOnly(ctx, st.ControlDB())
 	if err != nil {
 		t.Fatalf("kernel store: %v", err)
 	}

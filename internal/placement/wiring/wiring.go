@@ -104,6 +104,14 @@ func New(cfg Config) (*Runtime, error) {
 	if cfg.Store == nil {
 		return nil, errors.New("placement wiring: store is required")
 	}
+	// The kernel binds only github.com/liustack/sqlite. PostgreSQL is an
+	// external mount provider for non-core namespaces (board/superagent/
+	// plugins), never a core backend, so the placement gate has no PostgreSQL
+	// branch: a non-SQLite core fails the boot with the typed sentinel.
+	if cfg.Store.Backend() != store.BackendSQLite {
+		return nil, fmt.Errorf("placement wiring: core storage backend %q is not supported; placement requires the SQLite core backend: %w",
+			cfg.Store.Backend(), store.ErrBackendUnsupported)
+	}
 	if cfg.Kernel == nil {
 		return nil, errors.New("placement wiring: kernel committer is required")
 	}
@@ -130,41 +138,24 @@ func New(cfg Config) (*Runtime, error) {
 			return quota.RunConcurrency, nil
 		}
 	}
-	// The PostgreSQL path is unchanged: its placement SQL needs advisory locks,
-	// SET LOCAL, ::interval and ctid, and the admission accounting needs a
-	// durable, cross-process lease authority. A lite (SQLite) project uses the
-	// tenant-file implementation instead: one BEGIN IMMEDIATE transaction per
-	// operation, the per-file write coordinator as the serialization point, and
-	// the same Store contract. Both branches fail closed at boot for a backend
-	// missing the capability they actually need. A nil control handle is the
-	// historical zero-value Store seam used by the FromEnv unit tests, which
-	// build the gate without a database; shipped commands open and gate a real
-	// store first.
+	// Placement runs on the tenant-file SQLite implementation: one BEGIN
+	// IMMEDIATE transaction per operation, the per-file write coordinator as
+	// the serialization point, and the same Store contract. It fails closed at
+	// boot when the SQLite backend is not opened. A nil control handle is the
+	// historical zero-value seam used by a few FromEnv unit tests; shipped
+	// commands open and gate a real store first.
 	control := cfg.Store.ControlDB()
-	var placementStore placement.Store
-	switch cfg.Store.Backend() {
-	case store.BackendSQLite:
-		if err := cfg.Store.RequireSQLiteTenantAccess(); err != nil {
+	if err := cfg.Store.RequireSQLiteTenantAccess(); err != nil {
+		return nil, fmt.Errorf("placement wiring: %w", err)
+	}
+	if control != nil {
+		if err := control.Capabilities().Require(storage.Capabilities{
+			Durable: true, Migrations: true,
+		}); err != nil {
 			return nil, fmt.Errorf("placement wiring: %w", err)
 		}
-		if control != nil {
-			if err := control.Capabilities().Require(storage.Capabilities{
-				Durable: true, Migrations: true,
-			}); err != nil {
-				return nil, fmt.Errorf("placement wiring: %w", err)
-			}
-		}
-		placementStore = placement.NewSQLiteStore(cfg.Store)
-	default:
-		if control != nil {
-			if err := control.Capabilities().Require(storage.Capabilities{
-				Durable: true, CrossProcessLeases: true,
-			}); err != nil {
-				return nil, fmt.Errorf("placement wiring: %w", err)
-			}
-		}
-		placementStore = placement.NewPGStore(control)
 	}
+	placementStore := placement.NewSQLiteStore(cfg.Store)
 	service, err := placement.New(placement.Options{
 		Store:                    placementStore,
 		Strategy:                 cfg.Strategy,

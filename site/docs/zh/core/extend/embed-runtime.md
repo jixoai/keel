@@ -33,16 +33,17 @@ Go 的 `internal/` 规则意味着这些包只能被模块 `github.com/jixoai/ke
 
 `cmd/runtime` 启动序列（`cmd/runtime/main.go`）：
 
-1. `store.Open(ctx, store.Config{...})` —— pgx 池（默认 24 连接，`internal/store/store.go:76`）。
-2. `kernel.NewPG(ctx, st.ControlDB())` —— 应用基础 schema 与内核迁移（`cmd/runtime/main.go:111`、
-   `internal/kernel/pg.go:99`）。
+1. `store.Open(ctx, store.Config{...})` —— 打开 SQLite core store（内核只绑定
+   github.com/liustack/sqlite；PostgreSQL DSN 会被 `store.ErrBackendUnsupported` 拒绝）。
+2. `kernel.NewSQLite(st, ...)` —— 应用租户文件迁移并绑定 SQLite 内核日志存储
+   （`cmd/runtime/main.go:172`）。
 3. `kernel.New(kernelLog, kernel.Options{Audit, Limits, OnCommit})` —— 账本对象；`OnCommit` 在不阻塞
-   写路径的前提下喂指标（`cmd/runtime/main.go:155`、`internal/kernel/kernel.go:642`）。
+   写路径的前提下喂指标（`cmd/runtime/main.go:179`、`internal/kernel/kernel.go:642`）。
 4. `servicehost.Boot(ctx, cfg)` —— 从租户文档解析默认 loadout，经服务图引擎应用，断言运行路径服务
-   全部 `ACTIVE`，并启动回收过期代际的宿主 ticker（`cmd/runtime/main.go:418`、
+   全部 `ACTIVE`，并启动回收过期代际的宿主 ticker（`cmd/runtime/main.go:435`、
    `internal/servicehost/host.go:254`）。
 5. `httpapi.New(httpapi.Config{...})` —— HTTP/SSE 壳从**服务实例**取投影与写路径句柄，而不是从全局
-   （`cmd/runtime/main.go:539`）。
+   （`cmd/runtime/main.go:556`）。
 
 `servicehost.Config` 就是嵌入面（`internal/servicehost/host.go:161`）：
 
@@ -79,16 +80,16 @@ func main() {
     ctx := context.Background()
     log := slog.Default()
 
-    // 1. 账本存储
-    st, err := store.Open(ctx, store.Config{DSN: dsn, MaxConns: 24, MinConns: 8})
+    // 1. 账本存储（SQLite：内核只绑定 liustack/sqlite）
+    st, err := store.Open(ctx, store.Config{DSN: "sqlite:/data/runtime.db", Backend: store.BackendSQLite})
     if err != nil { panic(err) }
     defer st.Close()
 
-    // 2. 内核（应用迁移；账本唯一写者）
-    pgStore, err := kernel.NewPG(ctx, st.ControlDB())
+    // 2. 内核（租户文件迁移；账本唯一写者）
+    kernelStore, err := kernel.NewSQLite(st)
     if err != nil { panic(err) }
     quotas := quota.New() // 实现 kernel.Limits
-    kern := kernel.New(pgStore, kernel.Options{
+    kern := kernel.New(kernelStore, kernel.Options{
         Audit:  servicehost.NewAuditSink(log, servicehost.AuditOptions{}),
         Limits: quotas,
     })

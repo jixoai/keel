@@ -392,7 +392,7 @@ func TestLiteServeCoreSQLiteE2E(t *testing.T) {
 		t.Fatalf("command catalog on SQLite = %d %s, want the builtin compact entry", status, body)
 	}
 
-	// SSE subscribes before the append: the in-process SQLite commit bus must
+	// SSE subscribes before the append: the SQLite cdc/queue watcher must
 	// wake the stream without a database LISTEN connection or a 5s poll.
 	streamCtx, stopStream := context.WithTimeout(context.Background(), 10*time.Second)
 	defer stopStream()

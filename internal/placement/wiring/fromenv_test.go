@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"log/slog"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -26,9 +27,26 @@ func (nopCommitter) Lookup(context.Context, kernel.Scope, kernel.KeyRef) (kernel
 	return kernel.Receipt{}, false, nil
 }
 
-func envConfig() Config {
+// envStore opens a real SQLite store: placement wiring is SQLite-only now (the
+// kernel binds only github.com/liustack/sqlite), so the historical zero-value
+// Store seam can no longer build a gate.
+func envStore(t *testing.T) *store.Store {
+	t.Helper()
+	st, err := store.Open(context.Background(), store.Config{
+		Backend: store.BackendSQLite,
+		DSN:     "sqlite:" + filepath.Join(t.TempDir(), "env.db"),
+	})
+	if err != nil {
+		t.Fatalf("open sqlite store: %v", err)
+	}
+	t.Cleanup(st.Close)
+	return st
+}
+
+func envConfig(t *testing.T) Config {
+	t.Helper()
 	return Config{
-		Store:    &store.Store{},
+		Store:    envStore(t),
 		Kernel:   nopCommitter{},
 		WorkerID: "env-test",
 		Logger:   slog.New(slog.NewTextHandler(io.Discard, nil)),
@@ -47,7 +65,7 @@ func TestFromEnvKeepsDefaultsForEmptyValues(t *testing.T) {
 		EnvGroupMaxRuns:     "",
 		EnvGroupMemoryBytes: " ",
 		EnvLeaseMS:          "",
-	}), envConfig())
+	}), envConfig(t))
 	if err != nil {
 		t.Fatalf("FromEnv with empty values: %v", err)
 	}
@@ -60,7 +78,7 @@ func TestFromEnvKeepsDefaultsForEmptyValues(t *testing.T) {
 // memory-bounded deployment must also wire an estimator: the boot then accepts
 // the limit instead of failing the memory guard.
 func TestFromEnvParsesValidValues(t *testing.T) {
-	cfg := envConfig()
+	cfg := envConfig(t)
 	cfg.MemoryEstimator = func(context.Context, uuid.UUID, uuid.UUID) (int64, error) {
 		return 1 << 20, nil
 	}
@@ -85,7 +103,7 @@ func TestFromEnvParsesValidValues(t *testing.T) {
 // a memory-bounded group with no estimate source fails the boot by name instead
 // of failing every admission at request time.
 func TestFromEnvRejectsMemoryBudgetWithoutEstimator(t *testing.T) {
-	_, err := FromEnv(lookup(map[string]string{EnvGroupMemoryBytes: "1048576"}), envConfig())
+	_, err := FromEnv(lookup(map[string]string{EnvGroupMemoryBytes: "1048576"}), envConfig(t))
 	if err == nil {
 		t.Fatal("FromEnv accepted a memory-bounded group without an estimator")
 	}
@@ -114,7 +132,7 @@ func TestFromEnvRejectsInvalidIntegers(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name+"="+tc.value, func(t *testing.T) {
-			_, err := FromEnv(lookup(map[string]string{tc.name: tc.value}), envConfig())
+			_, err := FromEnv(lookup(map[string]string{tc.name: tc.value}), envConfig(t))
 			if err == nil {
 				t.Fatalf("FromEnv accepted %s=%q", tc.name, tc.value)
 			}

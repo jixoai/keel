@@ -36,10 +36,10 @@ package kernel
 // transaction as the settle. ReadRunPin and RecordRead complete the
 // RunPinStore seam (sqlite_pins.go).
 //
-// Deliberately not part of this slice: placement admission/promotion (the
-// placement package owns groups, slots and queue fairness; the user.message
-// wake only re-queues a terminal grouped run), pruning/compaction, and the
-// serve graph.
+// Claim-time placement admission is part of this file (sqliteClaimLocked ->
+// store.AdmitPendingRunAtClaimTx with sqlite=true); placement groups, slots,
+// promotion and queue fairness live in internal/placement's SQLiteStore over
+// the same tenant files, and compaction tasks live in sqlite.go.
 
 import (
 	"context"

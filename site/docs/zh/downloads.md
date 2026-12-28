@@ -269,8 +269,9 @@ Windows 安装版位于 `%LOCALAPPDATA%\Keel\keel.exe`。0.4.0 之前的二进�
 
 ## Docker 变体
 
-镜像与 compose 运行 `cmd/runtime`，它仍是 PostgreSQL-only，不使用 mount 模型；compose
-把 PostgreSQL 作为外部 service，二进制从不内嵌它：
+镜像与 compose 运行 `cmd/runtime`，它是自包含的 SQLite 运行时（内核只绑定
+github.com/liustack/sqlite），不使用 mount 模型；不再需要 PostgreSQL service。镜像把状态放在
+`/data` 卷（`KEEL_DSN=sqlite:/data/runtime.db`）：
 
 ```bash
 docker compose up -d --build

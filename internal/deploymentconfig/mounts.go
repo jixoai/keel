@@ -192,6 +192,12 @@ func validateMountConfig(config Config) error {
 		return nil
 	}
 	if err := storageengine.ValidateMounts(storageengine.Builtins(), config.Storage.CoreMount, mounts); err != nil {
+		if errors.Is(err, storageengine.ErrPostgresCoreMount) {
+			// The kernel binds only github.com/liustack/sqlite; point the
+			// operator at the key they must change. External postgres mounts
+			// remain legal for board/superagent/plugins namespaces.
+			return &Error{Key: "storage.core_mount", Err: err, Msg: err.Error()}
+		}
 		// Point at the offending mount entry when the engine message names a
 		// mount this document declares, so an operator edits the right array
 		// position rather than only reading the mount name.

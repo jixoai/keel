@@ -89,7 +89,7 @@ var controlSpec = schemaSpec{
 var tenantSpec = schemaSpec{
 	name:          "tenant",
 	applicationID: 0x4B454C54, // "KELT"
-	version:       33,
+	version:       34,
 	tenantGuard:   true,
 	migrations: []migration{
 		{version: 1, statements: tenantSchemaV1},
@@ -125,6 +125,7 @@ var tenantSpec = schemaSpec{
 		{version: 31, statements: tenantSchemaV31},
 		{version: 32, statements: tenantSchemaV32},
 		{version: 33, statements: tenantSchemaV33},
+		{version: 34, statements: tenantSchemaV34},
 	},
 	requiredTables: []string{
 		"schema_migrations",
@@ -150,6 +151,8 @@ var tenantSpec = schemaSpec{
 		"resource_blobs",
 		"bash_jobs",
 		"tenant_usage",
+		// Provider token usage ledger (runtime SQLite port).
+		"usage_ledger",
 		"tasks",
 		"task_events",
 		"plugin_state",

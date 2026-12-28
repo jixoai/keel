@@ -66,7 +66,7 @@ func newPlacementFixture(t *testing.T, opts placementFixtureOptions) *placementF
 		}
 		return resolved.RunConcurrency, nil
 	}
-	kernelLog, err := kernel.NewPG(ctx, st.ControlDB(), kernel.WithPlacementAdmission(tenantLimit))
+	kernelLog, err := kernel.NewPGTestOnly(ctx, st.ControlDB(), kernel.WithPlacementAdmission(tenantLimit))
 	if err != nil {
 		st.Close()
 		t.Fatalf("kernel migrate: %v", err)

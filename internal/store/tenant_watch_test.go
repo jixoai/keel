@@ -54,6 +54,17 @@ func waitForWatch(t *testing.T, what string, cond func() bool) {
 	t.Fatalf("timed out waiting for %s", what)
 }
 
+// drainStartupWake consumes the watcher's startup coarse wake (the baseline
+// window), so the next wake assertion is about the commit under test.
+func drainStartupWake(t *testing.T, wake <-chan struct{}) {
+	t.Helper()
+	select {
+	case <-wake:
+	case <-time.After(3 * time.Second):
+		t.Fatal("cdc watcher did not publish its startup baseline wake")
+	}
+}
+
 // TestSQLiteCrossStoreSessionEventWakeup is the two-process contract: Store A
 // subscribes to a session, Store B commits an event to the same tenant file,
 // and A's subscriber is woken without A making the commit itself.
@@ -64,7 +75,8 @@ func TestSQLiteCrossStoreSessionEventWakeup(t *testing.T) {
 
 	wake, cancel := stA.SubscribeSessionEvents(tenant, session)
 	defer cancel()
-	waitForWatch(t, "cross-process probe", func() bool { return backend.activeWatches() == 1 })
+	waitForWatch(t, "cross-process cdc watcher", func() bool { return backend.cdcActiveWatches() == 1 })
+	drainStartupWake(t, wake)
 
 	if _, err := stB.AppendEvent(ctx, tenant, session, "test.cross.process", map[string]string{"n": "1"}); err != nil {
 		t.Fatalf("append through the second store: %v", err)
@@ -96,7 +108,8 @@ func TestSQLiteCrossStoreRollbackDoesNotWake(t *testing.T) {
 
 	wake, cancel := stA.SubscribeSessionEvents(tenant, session)
 	defer cancel()
-	waitForWatch(t, "cross-process probe", func() bool { return backend.activeWatches() == 1 })
+	waitForWatch(t, "cross-process cdc watcher", func() bool { return backend.cdcActiveWatches() == 1 })
+	drainStartupWake(t, wake)
 
 	rollbackErr := errors.New("intentional rollback")
 	err := stB.TenantScoped(ctx, tenant, func(tx TenantTx) error {
@@ -135,20 +148,20 @@ func TestSQLiteTenantWatchLifecycle(t *testing.T) {
 
 	_, cancel1 := stA.SubscribeSessionEvents(tenant, session)
 	_, cancel2 := stA.SubscribeSessionEvents(tenant, session)
-	waitForWatch(t, "one shared probe", func() bool { return backend.activeWatches() == 1 })
-	if got := stA.watchTenantCount(); got != 1 {
-		t.Fatalf("tenant probes = %d, want 1 for two subscribers", got)
+	waitForWatch(t, "one shared cdc watcher", func() bool { return backend.cdcActiveWatches() == 1 })
+	if got := stA.cdcWatchCount(); got != 1 {
+		t.Fatalf("tenant cdc watchers = %d, want 1 for two subscribers", got)
 	}
 
 	cancel2()
-	if got := backend.activeWatches(); got != 1 {
-		t.Fatalf("probes after one unsubscribe = %d, want 1", got)
+	if got := backend.cdcActiveWatches(); got != 1 {
+		t.Fatalf("cdc watchers after one unsubscribe = %d, want 1", got)
 	}
 
 	cancel1()
-	waitForWatch(t, "probe stop", func() bool { return backend.activeWatches() == 0 })
-	if got := stA.watchTenantCount(); got != 0 {
-		t.Fatalf("tenant probes after the last cancel = %d, want 0", got)
+	waitForWatch(t, "cdc watcher stop", func() bool { return backend.cdcActiveWatches() == 0 })
+	if got := stA.cdcWatchCount(); got != 0 {
+		t.Fatalf("tenant cdc watchers after the last cancel = %d, want 0", got)
 	}
 	if refs := tenantHandleRefs(pool, tenant); refs != 0 {
 		t.Fatalf("tenant handle refs after the probe stopped = %d, want 0", refs)
@@ -158,7 +171,7 @@ func TestSQLiteTenantWatchLifecycle(t *testing.T) {
 	// never reused.
 	_, cancel3 := stA.SubscribeSessionEvents(tenant, session)
 	defer cancel3()
-	waitForWatch(t, "restarted probe", func() bool { return backend.activeWatches() == 1 })
+	waitForWatch(t, "restarted cdc watcher", func() bool { return backend.cdcActiveWatches() == 1 })
 }
 
 // TestSQLiteTenantWatchStopsOnClose proves Store.Close stops the probes before
@@ -171,7 +184,7 @@ func TestSQLiteTenantWatchStopsOnClose(t *testing.T) {
 
 	_, cancel := st.SubscribeSessionEvents(tenant, session)
 	defer cancel()
-	waitForWatch(t, "cross-process probe", func() bool { return backend.activeWatches() == 1 })
+	waitForWatch(t, "cross-process cdc watcher", func() bool { return backend.cdcActiveWatches() == 1 })
 
 	st.Close()
 	waitForWatch(t, "probe stop on close", func() bool { return backend.activeWatches() == 0 })
@@ -252,7 +265,7 @@ func TestSQLiteTenantWatchColdOpenDoesNotBlockOtherTenants(t *testing.T) {
 	}
 	// The lock-only helpers must stay responsive too.
 	countDone := make(chan int, 1)
-	go func() { countDone <- st.watchTenantCount() }()
+	go func() { countDone <- st.cdcWatchCount() }()
 	select {
 	case got := <-countDone:
 		if got != 1 {
@@ -272,7 +285,7 @@ func TestSQLiteTenantWatchColdOpenDoesNotBlockOtherTenants(t *testing.T) {
 		t.Fatal("tenant A's subscription did not finish after its open was unblocked")
 	}
 	defer sub.cancel()
-	waitForWatch(t, "tenant A's probe", func() bool { return backend.activeWatches() >= 1 })
+	waitForWatch(t, "tenant A's cdc watcher", func() bool { return backend.cdcActiveWatches() >= 1 })
 
 	// The cold-open tenant's subscription works: create its session, then let a
 	// second Store commit events; the wake must arrive through the probe.
@@ -410,7 +423,8 @@ func TestSQLiteCrossProcessSessionEventWakeup(t *testing.T) {
 
 	wake, cancel := st.SubscribeSessionEvents(tenant, session)
 	defer cancel()
-	waitForWatch(t, "cross-process probe", func() bool { return backend.activeWatches() == 1 })
+	waitForWatch(t, "cross-process cdc watcher", func() bool { return backend.cdcActiveWatches() == 1 })
+	drainStartupWake(t, wake)
 
 	if _, err := io.WriteString(stdin, "append\n"); err != nil {
 		t.Fatalf("signal helper: %v", err)

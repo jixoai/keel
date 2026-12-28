@@ -266,7 +266,7 @@ func TestExtensionSurfaceE2E(t *testing.T) {
 	defer cancel()
 	log := testLogger()
 
-	klog, err := kernel.NewPG(ctx, st.ControlDB())
+	klog, err := kernel.NewPGTestOnly(ctx, st.ControlDB())
 	if err != nil {
 		t.Fatal(err)
 	}

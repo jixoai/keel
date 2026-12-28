@@ -56,7 +56,7 @@ func TestSQLiteSurfaceDecisionTableIsWellFormed(t *testing.T) {
 	// The parity slice closed every product surface: nothing in the default
 	// desktop flow may claim a request-time refusal any more. The only
 	// remaining accepted-501 row is ListenNotifications, which has no product
-	// route (SSE uses the in-process bus).
+	// route (SSE uses the cdc/queue watcher).
 	for _, decision := range SQLiteSurfaceDecisions {
 		if decision.Status != SQLiteSurfaceAccepted501 {
 			continue

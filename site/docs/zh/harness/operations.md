@@ -36,8 +36,9 @@ keel serve --project .
 flag 和环境变量（`--dsn`、`--tenant`、`--auth`、`--addr`、`KEEL_DSN`、`KEEL_SERVE_TENANT`、
 `KEEL_CONFIG_FILE`、`KEEL_BOARD_*` 等）。
 
-需要外部 PostgreSQL 时声明第二个 mount 并把 `core_mount` 指过去（`dsn_env` 只写环境变量名，
-DSN 不写进文档）。见
+需要外部 PostgreSQL 时声明第二个 mount 并把非 core 命名空间（如 `board`）绑过去
+（`dsn_env` 只写环境变量名，DSN 不写进文档）；`core_mount` 必须保持 SQLite，PostgreSQL core
+会在配置加载阶段被拒绝。见
 [存储 mount](https://github.com/jixoai/keel/blob/main/docs/STORAGE-MOUNTS.md)。
 
 | 变量 / flag | 含义 | 默认 |
@@ -81,8 +82,7 @@ DSN 不写进文档）。见
   （`cmd/keel/auth.go`）。
 - `keel serve` 是**单租户**（项目配置的 `[server].tenant`）；多租户复用需要多租户前置层
   （那是产品决策，不是 flag）。
-- 进程无状态：一切事实在 core mount（默认 SQLite 文件，或外部 PostgreSQL mount；大 blob
-  另加 CAS），因此 `kill -9` 是被支持的失败模式，而不是事故（`docs/ARCHITECTURE.md` §3）。
+- 进程无状态：一切事实在 core mount（SQLite 文件，唯一内核后端；PostgreSQL 只能做非 core 外部 mount；大 blob 另加 CAS），因此 `kill -9` 是被支持的失败模式，而不是事故（`docs/ARCHITECTURE.md` §3）。
   SQLite 部署是单进程：新二进制启动前先停掉旧进程。
 - 仓库约定：开发端口位于 **13610–13799**；`keel serve` 默认 13750，TUI 默认连同一 origin
   （`cmd/keel/serve.go:71`）。

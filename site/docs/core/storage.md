@@ -7,13 +7,14 @@ overflow), admission pooling, the resource budget, and the measured numbers that
 
 ## 1. Storage: engine → mount → binding
 
-A deployment declares `[[storage.mounts]]` and points `storage.core_mount` at one of them. v1 has
-two engines:
+A deployment declares `[[storage.mounts]]` and points `storage.core_mount` at one of them. The
+core mount MUST be a `sqlite` mount; a `postgres` mount is an external provider for non-core
+namespaces only and is rejected as core. v1 has two engines:
 
-- **`sqlite` (default, embedded).** One control DB plus one file per tenant/cell, with `board` and
+- **`sqlite` (default, embedded; the only core/kernel backend).** One control DB plus one file per tenant/cell, with `board` and
   `superagent` namespace files. Only the control DB opens at boot; tenant files open lazily behind
   a reference-counted LRU (default 16) with 1–2 connections each. A single process owns the files.
-- **`postgres` (external).** A normal PostgreSQL 18 database reached through `dsn_env`; Keel never
+- **`postgres` (external; board/superagent/plugins namespaces only).** A normal PostgreSQL 18 database reached through `dsn_env`; Keel never
   embeds, downloads or starts it.
 
 `board` and `superagent` are namespaces that default to the core mount and may be bound to another
@@ -202,7 +203,7 @@ Per-stream memory, with 1000 streams (`docs/BACKPRESSURE.md:108`):
 
 1000 live streams ≈ **227–245MB userspace + 128–160MB kernel** ≈ **~390MB** — and `GOMEMLIMIT`
 does not cover kernel socket buffers, so the two must be accounted separately. The runtime flags
-that shape the budget (`cmd/runtime/main.go:43`):
+that shape the budget (`cmd/runtime/main.go:45`):
 
 ```bash
 GOMEMLIMIT=1610612736 ./keel-runtime \
@@ -227,7 +228,7 @@ on connect (`docs/BACKPRESSURE.md:154`). Acquiring a connection has a 300ms cont
 
 ## 5. Measured results
 
-The 2GB / 1000-session baseline, as reported in `README.md:167` and `docs/RUNBOOK.md:907`
+The 2GB / 1000-session baseline, as reported in `README.md:167` and `docs/RUNBOOK.md:909`
 (2026-11-06 and the 2026-11-08 final round; different load mixes, so both are listed):
 
 | Metric | 2026-11-06 baseline | 2026-11-08 final round |
@@ -259,7 +260,7 @@ call, `SIGKILL` during tool execution, and 100 concurrent sessions × 2000 event
 | graceful stop | SIGTERM: stop claiming, 503 new API requests, flush SSE, send `event: drain`, close at a bounded rate; SIGINT cancels immediately |
 
 Metric families are fixed-cardinality on purpose — **never** label by tenant/session/run
-(`docs/RUNBOOK.md:1087`): `keel_runs_started_total`, `keel_runs_finished_total{status}`,
+(`docs/RUNBOOK.md:1089`): `keel_runs_started_total`, `keel_runs_finished_total{status}`,
 `keel_run_attempts_total{outcome}`, `keel_run_attempt_duration_seconds`,
 `keel_runs_pending`, `keel_streams_active`, `keel_draining`, `keel_leases_expired_total`,
 `keel_compactions_total`, plus Go runtime and `pgxpool` gauges. A zombie attempt (lease taken over

@@ -116,7 +116,7 @@ unlink 失败或崩溃留下的文件由 orphan 扫描重试；扫描只碰 `<2-
 |---|---|---|
 | TTL sweep | `KEEL_BLOB_GC_INTERVAL=1m` | 领取已过期、无引用、已完成的 blob 行（`internal/blob/gc.go:86`） |
 | Orphan CAS 扫描 | `KEEL_BLOB_ORPHAN_INTERVAL=30m`，宽限 1h | 重试 unlink 与崩溃残留（`docs/BLOB-LIFECYCLE.md:140`） |
-| 缩略图扫描 | `KEEL_BLOB_THUMB_INTERVAL=30s` | 领取 `pending` 缩略图（`cmd/keel/serve.go:1953`） |
+| 缩略图扫描 | `KEEL_BLOB_THUMB_INTERVAL=30s` | 领取 `pending` 缩略图（`cmd/keel/serve.go:1973`） |
 
 ## 7. 缩略图
 

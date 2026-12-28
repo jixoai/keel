@@ -14,7 +14,7 @@ import (
 )
 
 // TestHubRunSkipsSQLiteListener proves the SSE hub does not try to acquire a
-// nil pgx connection on SQLite; wakeups come from the in-process store bus.
+// nil pgx connection on SQLite; wakeups come from the cdc/queue watcher.
 func TestHubRunSkipsSQLiteListener(t *testing.T) {
 	st, err := store.Open(context.Background(), store.Config{
 		DSN:     "sqlite:" + filepath.Join(t.TempDir(), "control.db"),
@@ -39,12 +39,20 @@ func TestHubRunSkipsSQLiteListener(t *testing.T) {
 		t.Fatal("SQLite hub did not select the in-process wakeup source")
 	}
 	tenantID, sessionID := uuid.New(), uuid.New()
+	if err := st.CreateTenant(context.Background(), tenantID, "hub-sqlite"); err != nil {
+		t.Fatalf("create tenant: %v", err)
+	}
+	if err := st.CreateSession(context.Background(), tenantID, sessionID); err != nil {
+		t.Fatalf("create session: %v", err)
+	}
 	wake, cancel := hub.Subscribe(tenantID, sessionID)
 	defer cancel()
-	st.PublishSessionEvent(tenantID, sessionID, 1)
+	if _, err := st.AppendEvent(context.Background(), tenantID, sessionID, "test.hub", map[string]string{"n": "1"}); err != nil {
+		t.Fatalf("append event: %v", err)
+	}
 	select {
 	case <-wake:
-	case <-time.After(time.Second):
-		t.Fatal("in-process SQLite wakeup did not reach the hub subscriber")
+	case <-time.After(3 * time.Second):
+		t.Fatal("SQLite cdc/queue wakeup did not reach the hub subscriber")
 	}
 }

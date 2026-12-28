@@ -63,7 +63,12 @@ func TestFailedMountSecretIsTypedAndNamesTheMount(t *testing.T) {
 version = 1
 
 [storage]
-core_mount = "core-pg"
+core_mount = "local"
+
+[[storage.mounts]]
+name = "local"
+engine = "sqlite"
+path = "./local.db"
 
 [[storage.mounts]]
 name = "core-pg"
@@ -82,7 +87,7 @@ schema = "extra_schema"
 		t.Fatalf("error = %v, want *SecretError", err)
 	}
 	// The SECOND mount's variable is missing; the error names its position.
-	if secretErr.Key != "storage.mounts[1].dsn_env" || secretErr.Env != "EXTRA_PG_DSN" {
+	if secretErr.Key != "storage.mounts[2].dsn_env" || secretErr.Env != "EXTRA_PG_DSN" {
 		t.Fatalf("SecretError = %+v, want the second mount", secretErr)
 	}
 	if strings.Contains(err.Error(), "postgres://") {
@@ -97,7 +102,12 @@ func TestPerMountSecretsAreIsolated(t *testing.T) {
 version = 1
 
 [storage]
-core_mount = "core-pg"
+core_mount = "local"
+
+[[storage.mounts]]
+name = "local"
+engine = "sqlite"
+path = "./local.db"
 
 [[storage.mounts]]
 name = "core-pg"
@@ -109,11 +119,6 @@ name = "board-pg"
 engine = "postgres"
 dsn_env = "BOARD_PG_DSN"
 schema = "board_schema"
-
-[[storage.mounts]]
-name = "local"
-engine = "sqlite"
-path = "./local.db"
 `)
 	project, err := projectConfig(t, global, root, map[string]string{
 		"CORE_PG_DSN":  "postgres://core-db",
@@ -131,9 +136,10 @@ path = "./local.db"
 	if _, ok := project.Secrets.DSNFor("local"); ok {
 		t.Fatal("a sqlite mount has no DSN")
 	}
-	// One env variable cannot satisfy two mounts by name.
-	if project.Secrets.DSN != "postgres://core-db" {
-		t.Fatalf("legacy DSN mirror = %q, want the core mount's", project.Secrets.DSN)
+	// The core is SQLite, so the legacy single-DSN mirror stays empty even
+	// though external postgres mounts have resolved DSNs.
+	if project.Secrets.DSN != "" {
+		t.Fatalf("legacy DSN mirror = %q, want empty for a SQLite core", project.Secrets.DSN)
 	}
 }
 
@@ -186,7 +192,12 @@ path = "./same.db"
 			body: `version = 1
 
 [storage]
-core_mount = "a"
+core_mount = "local"
+
+[[storage.mounts]]
+name = "local"
+engine = "sqlite"
+path = "./keel.db"
 
 [[storage.mounts]]
 name = "a"
@@ -207,7 +218,12 @@ schema = "keel_core"
 			body: `version = 1
 
 [storage]
-core_mount = "a"
+core_mount = "local"
+
+[[storage.mounts]]
+name = "local"
+engine = "sqlite"
+path = "./keel.db"
 
 [[storage.mounts]]
 name = "a"
@@ -306,7 +322,12 @@ func TestMountPostgresSchemaIsNotResolvedAsAPath(t *testing.T) {
 version = 1
 
 [storage]
-core_mount = "pg"
+core_mount = "local"
+
+[[storage.mounts]]
+name = "local"
+engine = "sqlite"
+path = "./keel.db"
 
 [[storage.mounts]]
 name = "pg"
@@ -321,12 +342,43 @@ board = "adopted_board"
 	if err != nil {
 		t.Fatalf("LoadProject: %v", err)
 	}
-	mount := project.Config.Storage.Mounts[0]
+	mount := project.Config.Storage.Mounts[1]
 	if mount.Postgres.Schema != "keel_team" {
 		t.Fatalf("schema = %q, want the identifier unchanged", mount.Postgres.Schema)
 	}
 	if mount.Namespaces["board"] != "adopted_board" {
 		t.Fatalf("board schema override = %q", mount.Namespaces["board"])
+	}
+}
+
+// TestPostgresCoreMountIsRejected pins the Owner decision (issue #679): the
+// contract kernel binds only github.com/liustack/sqlite, so storage.core_mount
+// MUST name a sqlite mount. A postgres mount remains legal as an external
+// provider for board/superagent/plugins namespaces.
+func TestPostgresCoreMountIsRejected(t *testing.T) {
+	global := globalFor(t, t.TempDir(), "version = 1\n")
+	root := t.TempDir()
+	writeConfig(t, filepath.Join(root, ProjectFileName), `
+version = 1
+
+[storage]
+core_mount = "team-pg"
+
+[[storage.mounts]]
+name = "team-pg"
+engine = "postgres"
+dsn_env = "PG_DSN"
+`)
+	_, err := projectConfig(t, global, root, map[string]string{"PG_DSN": "postgres://localhost/keel"})
+	if !errors.Is(err, storageengine.ErrPostgresCoreMount) {
+		t.Fatalf("error = %v, want ErrPostgresCoreMount", err)
+	}
+	var configErr *Error
+	if !errors.As(err, &configErr) || configErr.Key != "storage.core_mount" {
+		t.Fatalf("error key = %+v, want storage.core_mount", configErr)
+	}
+	if !strings.Contains(err.Error(), "board/superagent/plugins") {
+		t.Fatalf("error does not explain the allowed use: %v", err)
 	}
 }
 

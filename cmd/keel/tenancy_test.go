@@ -18,16 +18,15 @@ import (
 	"github.com/jixoai/keel/internal/store"
 )
 
-// testStore opens a dedicated database for one test so the CLI assertions do
-// not collide with other packages sharing KEEL_TEST_DSN.
+// testStore opens a dedicated SQLite store for one test so CLI assertions do
+// not collide with other tests.
 func testStore(t *testing.T) *store.Store {
 	t.Helper()
-	dsn := strings.TrimSpace(os.Getenv("KEEL_TEST_DSN"))
-	if dsn == "" {
-		t.Skip("KEEL_TEST_DSN not set")
-	}
 	ctx := context.Background()
-	st, err := store.Open(ctx, store.Config{DSN: dsn})
+	st, err := store.Open(ctx, store.Config{
+		Backend: store.BackendSQLite,
+		DSN:     "sqlite:" + filepath.Join(t.TempDir(), "control.db"),
+	})
 	if err != nil {
 		t.Fatalf("open store: %v", err)
 	}
@@ -36,25 +35,17 @@ func testStore(t *testing.T) *store.Store {
 }
 
 func TestAdminUsageAndQuotaCommands(t *testing.T) {
-	dsn := strings.TrimSpace(os.Getenv("KEEL_TEST_DSN"))
-	if dsn == "" {
-		t.Skip("KEEL_TEST_DSN not set")
-	}
-	t.Setenv("KEEL_DSN", dsn)
-	// keel admin no longer reads KEEL_DSN: it resolves storage from the layered
-	// project document. A one-mount project whose dsn_env is KEEL_DSN keeps the
-	// test's intent (a PostgreSQL cluster from the environment) while exercising
-	// the supported path.
 	projectDir := t.TempDir()
 	document := `version = 1
 
 [storage]
-core_mount = "test"
+core_mount = "local"
 
 [[storage.mounts]]
-name = "test"
-engine = "postgres"
-dsn_env = "KEEL_DSN"
+name = "local"
+engine = "sqlite"
+path = "./data/control.db"
+tenants = "./data/tenants"
 `
 	if err := os.WriteFile(filepath.Join(projectDir, "keel.toml"), []byte(document), 0o644); err != nil {
 		t.Fatal(err)

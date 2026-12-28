@@ -1,5 +1,7 @@
 // Command runtime is the Keel agent runtime server: a stateless HTTP/SSE shell
-// over PostgreSQL.
+// over SQLite (github.com/liustack/sqlite). The kernel binds only SQLite;
+// PostgreSQL is an external mount provider for non-core namespaces in
+// cmd/keel, never a runtime/kernel backend.
 package main
 
 import (
@@ -44,21 +46,44 @@ import (
 	"github.com/jixoai/keel/internal/usage"
 )
 
-// openRuntimeStore opens the runtime database. The runtime is still a
-// PostgreSQL-only graph (kernel PG log SQL/leases, placement, notify hub, pool
-// metrics), so it selects PostgreSQL explicitly and refuses any other backend
-// before constructing those components. Without this gate a SQLite DSN would
-// hand a nil *pgxpool.Pool to the pgx-only components and panic instead of
-// failing typed; the kernel log store itself now takes ControlDB() and
-// capability-gates, but the rest of the graph does not.
+// defaultRuntimeDSN resolves the SQLite control path when neither KEEL_DSN nor
+// -dsn names one: $KEEL_HOME/data/runtime.db, else beside -cas, else
+// $HOME/.keel/data/runtime.db.
+func defaultRuntimeDSN(casDir string) string {
+	if home := strings.TrimSpace(os.Getenv("KEEL_HOME")); home != "" {
+		return "sqlite:" + filepath.Join(home, "data", "runtime.db")
+	}
+	if cas := strings.TrimSpace(casDir); cas != "" {
+		return "sqlite:" + filepath.Join(filepath.Dir(cas), "runtime.db")
+	}
+	if home, err := os.UserHomeDir(); err == nil && home != "" {
+		return "sqlite:" + filepath.Join(home, ".keel", "data", "runtime.db")
+	}
+	return "sqlite:runtime.db"
+}
+
+// openRuntimeStore opens the runtime database. The runtime is a SQLite graph
+// (liustack/sqlite kernel log and leases, tenant-file placement, cdc/queue SSE
+// wakes, handoff registry), so it accepts only a SQLite core. A PostgreSQL DSN
+// is refused before any pool is opened with the typed ErrBackendUnsupported;
+// PostgreSQL remains an external mount provider for non-core namespaces, never
+// the runtime/kernel backend.
 func openRuntimeStore(ctx context.Context, dsn string) (*store.Store, error) {
-	st, err := store.Open(ctx, store.Config{DSN: dsn, Backend: store.BackendPostgres})
+	dsn = strings.TrimSpace(dsn)
+	if dsn == "" {
+		return nil, fmt.Errorf("runtime storage: a sqlite:<path> DSN is required: %w", store.ErrBackendUnsupported)
+	}
+	lower := strings.ToLower(dsn)
+	if strings.HasPrefix(lower, "postgres://") || strings.HasPrefix(lower, "postgresql://") {
+		return nil, fmt.Errorf("runtime storage: postgres cannot be the kernel core; use a sqlite:<path> DSN: %w", store.ErrBackendUnsupported)
+	}
+	st, err := store.Open(ctx, store.Config{DSN: dsn, Backend: store.BackendSQLite})
 	if err != nil {
 		return nil, err
 	}
-	if err := st.RequirePostgres(); err != nil {
+	if st.Backend() != store.BackendSQLite {
 		st.Close()
-		return nil, fmt.Errorf("runtime storage: %w", err)
+		return nil, fmt.Errorf("runtime storage: core backend %q is not supported; the kernel binds only sqlite: %w", st.Backend(), store.ErrBackendUnsupported)
 	}
 	return st, nil
 }
@@ -66,11 +91,11 @@ func openRuntimeStore(ctx context.Context, dsn string) (*store.Store, error) {
 func main() {
 	var (
 		addr       = flag.String("addr", ":13740", "listen address")
-		dsn        = flag.String("dsn", os.Getenv("KEEL_DSN"), "PostgreSQL DSN")
+		dsn        = flag.String("dsn", os.Getenv("KEEL_DSN"), "SQLite control database DSN (sqlite:<path>; default $KEEL_HOME/data/runtime.db)")
 		casDir     = flag.String("cas", os.Getenv("KEEL_CAS_DIR"), "content-addressed store directory (large originals)")
 		budget     = flag.Int64("bandwidth", envInt64("KEEL_BANDWIDTH", 0), "outbound bytes/sec budget (0 = unlimited)")
 		streamCap  = flag.Int("streams", envInt("KEEL_STREAMS", 1000), "max concurrent streams")
-		batch      = flag.Int("chunk-batch", envInt("KEEL_CHUNK_BATCH", 1), "chunks per PG query (2 = 1Gbps mode)")
+		batch      = flag.Int("chunk-batch", envInt("KEEL_CHUNK_BATCH", 1), "chunks per store batch (2 = 1Gbps mode)")
 		admitRate  = flag.Int("admit-rate", envInt("KEEL_ADMIT_RATE", 200), "new streams per second")
 		memLimit   = flag.Int64("memlimit", envInt64("GOMEMLIMIT", 0), "soft memory limit in bytes (0 = Go default)")
 		runs       = flag.Int("runs", envInt("KEEL_RUNS", 64), "max concurrent agent runs")
@@ -93,9 +118,8 @@ func main() {
 		}
 		os.Exit(runHealthcheck(target))
 	}
-	if *dsn == "" {
-		slog.Error("KEEL_DSN (or -dsn) is required")
-		os.Exit(2)
+	if strings.TrimSpace(*dsn) == "" {
+		*dsn = defaultRuntimeDSN(*casDir)
 	}
 	if *memLimit > 0 {
 		debug.SetMemoryLimit(*memLimit)
@@ -139,19 +163,19 @@ func main() {
 		return resolved.RunConcurrency, nil
 	}
 	// Contract kernel (change keel-service-graph, W1): the single writer of the
-	// event log and the only issuer of run leases. It applies its additive
-	// migration on the shared pool (same advisory lock as store.Migrate) and is
-	// injected into the runner, the worker and the HTTP edge; none of them gets
-	// a raw store write handle. Claim-time placement admission is part of the
-	// production wiring: the first claim is the sole reservation point.
-	kernelLog, err := kernel.NewPG(ctx, st.ControlDB(),
-		kernel.WithBlobRefs(st), kernel.WithPlacementAdmission(placementTenantLimit))
+	// event log and the only issuer of run leases. The kernel binds only
+	// github.com/liustack/sqlite; the SQLite log store runs over the tenant
+	// files and is injected into the runner, the worker and the HTTP edge; none
+	// of them gets a raw store write handle. Claim-time placement admission is
+	// part of the production wiring: the first claim is the sole reservation
+	// point.
+	kernelLog, err := kernel.NewSQLite(st, kernel.WithSQLitePlacementAdmission(placementTenantLimit))
 	if err != nil {
 		log.Error("kernel migrate", "err", err)
 		os.Exit(1)
 	}
 
-	// The metric set is fixed at boot. Queue depth, active streams, pgxpool
+	// The metric set is fixed at boot. Queue depth, active streams, store pool
 	// state, and the Go runtime are scraped through gauge functions; everything
 	// else is an atomic counter updated by the worker, the kernel and the store
 	// observer.
@@ -165,14 +189,7 @@ func main() {
 	keelmetrics.BindGoRuntime(reg)
 	keelmetrics.BindQueueDepth(reg, st)
 	keelmetrics.BindStreams(reg, func() int64 { return streamMetrics.StreamsActive.Load() })
-	keelmetrics.BindPoolStats(reg, func() keelmetrics.PoolStats {
-		if st.Backend() != store.BackendPostgres {
-			return nil
-		}
-		// The store exposes the pgx stats projection without handing out the
-		// driver-specific pool.
-		return st.PoolStats()
-	})
+	keelmetrics.BindPoolStats(reg, func() keelmetrics.PoolStats { return nil })
 	// The MCP metric families are fixed at boot whether or not servers are
 	// configured (P4.7): a scrape always sees the same series set.
 	mcpMetrics := mcphost.NewMetrics(reg)

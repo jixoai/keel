@@ -1,6 +1,6 @@
 # 运行手册
 
-## 本地存储：SQLite mount（默认）或外部 PostgreSQL mount
+## 本地存储：SQLite core（唯一内核后端）或外部 PostgreSQL mount（仅非 core）
 
 `keel start` 不需要任何数据库准备工作：首次运行创建 `$KEEL_HOME/data/keel.db` 并使用
 内置的 local SQLite mount，控制库与每租户文件都在 `$KEEL_HOME/data` 下。它不下载、不启动
@@ -35,24 +35,25 @@ wal_limit = 67108864
 synchronous = "NORMAL"
 ```
 
-需要 PostgreSQL 时配置一个**外部** `postgres` mount（DSN 只通过 `dsn_env` 引用环境变量）：
+需要 PostgreSQL 时配置一个**外部** `postgres` mount（只能绑给 board/superagent 等非 core 命名空间；`core_mount` 必须保持 SQLite，PG core 会在配置加载阶段被拒绝。DSN 只通过 `dsn_env` 引用环境变量）：
 
 ```toml
 [storage]
-core_mount = "pg"
-
+core_mount = "local"
+[[storage.mounts]]
+name = "local"
+engine = "sqlite"
+path = "/var/lib/keel/keel.db"
 [[storage.mounts]]
 name = "pg"
 engine = "postgres"
-dsn_env = "KEEL_TEAM_DSN"
-schema = "keel"
-profile = "cluster"                  # single|cluster
-max_conns = 16
+dsn_env = "KEEL_TEAM_DSN"             # 只写环境变量名
+schema = "keel"                       # profile = "cluster"
 ```
 
 ```bash
 export KEEL_TEAM_DSN='postgres://<user>@127.0.0.1:5432/keel?sslmode=disable'
-./keel serve --project .
+./keel storage bind board pg --project . && ./keel serve --project .
 ```
 
 PG 实例由外部提供（本机、容器或托管均可）。Docker 一次性实例（仅用于测试/验收，端口
@@ -72,13 +73,15 @@ backend/dsn_env/sqlite_control/...` 是破坏性删除，启动会给出新的 `
 `keel storage bind <scope> <mount>`。完整模型、身份防误指与迁移矩阵见
 [`docs/STORAGE-MOUNTS.md`](STORAGE-MOUNTS.md)。
 
-## 起服务（`cmd/runtime`，PostgreSQL-only 容器运行时）
+## 起服务（`cmd/runtime`，SQLite 容器运行时）
 
-`cmd/runtime` 仍是 PostgreSQL-only 的多租户运行时，**不使用 mount 模型**；它的 DSN 仍来自
-`-dsn`/`KEEL_DSN`，与 `keel serve` 的存储配置是两条边界。
+`cmd/runtime` 是自包含的 SQLite 多租户运行时（内核只绑定 `github.com/liustack/sqlite`），
+**不使用 mount 模型**；它的 DSN 仍来自 `-dsn`/`KEEL_DSN`（必须是 `sqlite:<path>`；缺省为
+`$KEEL_HOME/data/runtime.db`，`postgres://` 会在启动前被 `store.ErrBackendUnsupported` 拒绝），
+与 `keel serve` 的存储配置是两条边界。
 
 ```bash
-export KEEL_DSN='postgres://…'
+export KEEL_DSN='sqlite:/data/runtime.db'   # 或 -dsn sqlite:<path>
 go build -o /tmp/keel-runtime ./cmd/runtime
 GOMEMLIMIT=1610612736 /tmp/keel-runtime \
   -addr 127.0.0.1:13740 -cas /tmp/keel-cas \
@@ -86,7 +89,7 @@ GOMEMLIMIT=1610612736 /tmp/keel-runtime \
 ```
 
 - `-streams` 是总并发流上限；1000 会话需要 ≥1000（SSE）+ 图片流余量，建议 1600–2200。
-- `-chunk-batch 1` ≈150KB/流；`2` 是 1Gbps 模式（PG 查询减半）。
+- `-chunk-batch 1` ≈150KB/流；`2` 是 1Gbps 模式（查询减半）。
 - `-bandwidth` 是全局出站字节/秒（0=不限）；生产按链路 85–90% 设。
 - `-cas` 必须与上传目录一致，否则 >1MiB 的图读不出来。
 
@@ -156,15 +159,14 @@ synchronous = "NORMAL"           # FULL 用于掉电持久性
   `keel.superagent.db`；在线快照对每个文件执行 `sqlite3 <file> "PRAGMA
   wal_checkpoint(TRUNCATE);"` 后 `.backup`/`VACUUM INTO`。不要只复制主 `.db` 而漏掉
   WAL 或租户目录。
-- **PostgreSQL mount**：用外部 `pg_dump`/物理备份覆盖 core、board、superagent schema；
-  Keel 不提供跨引擎导出。
+- **PostgreSQL mount（仅非 core）**：用外部 `pg_dump`/物理备份覆盖 board/superagent schema；core 只支持 SQLite，不能是 PostgreSQL mount；Keel 不提供跨引擎导出。
 - **身份 anchor**：core 库与 `storage-identity.json`（项目默认 `.keel/`，`keel start`
   默认 `$KEEL_HOME/`）必须一起移动；只把库拷到新路径而 anchor 仍记旧位置会被身份检查
   拒绝。没有 anchor 的旧库（如旧 SQLite 控制库）是接管路径：以库内 `deployment_id` 为准
   补写 anchor，不换身份。唯一显式重置路径是
   `keel storage reset-core --project <dir> --yes`：先做一致性备份（`VACUUM INTO`，含
   anchor），再重建 `deployment_id` 并对齐当前 core mount/位置；bindings 与 revision 保留；
-  PG core 拒绝（先外部 `pg_dump` 并换新 DSN）。
+  PG core 配置加载即拒绝（core 只支持 SQLite；先外部 `pg_dump` 并换新 DSN）。
 - **排障**：
 
 | 现象 | 检查 |
@@ -1230,7 +1232,7 @@ scrape_configs:
 | `GET /v1/live` | liveness：只证明进程与 HTTP 栈存活，恒 200 | 无 | 同上；容器/LB 的 liveness 用它或 health |
 | `GET /v1/ready` | store 可达 + 运行 schema 已应用 | store | 摘除实例，**不重启** |
 
-- `GET /v1/ready`：core store `Ping`（SQLite 控制库或 PostgreSQL mount）+ 运行 schema 检查
+- `GET /v1/ready`：core store `Ping`（SQLite 控制库）+ 运行 schema 检查
   （表与迁移列），未就绪返回
   **503 + Retry-After**；排水期间也返回 503（`"draining": true`）且 `ready_state="draining"`，
   让 LB 摘实例。
@@ -1293,7 +1295,7 @@ Kubernetes 探针建议：liveness → `/v1/health` 或 `/v1/live`（initialDela
 # 构建（distroless static、非 root、内置 HEALTHCHECK）
 docker build -t keel:local .
 
-# PG18 + Keel（默认只绑回环：Keel 127.0.0.1:13740，PG 127.0.0.1:13741）
+# SQLite 容器 + Keel（默认只绑回环：Keel 127.0.0.1:13740）
 docker compose up -d --build
 docker compose ps
 curl -sf http://127.0.0.1:13740/v1/ready && echo ready
@@ -1307,10 +1309,10 @@ docker stop keel-keel-1   # SIGTERM -> drain -> 关闭
   ownership，新卷继承后可写）；容器根文件系统只读，`/tmp` 为 64MB tmpfs。
 - `HEALTHCHECK` 调用二进制自带的 `-healthcheck`（探测 `-healthcheck-addr`，否则
   `KEEL_HEALTH_ADDR`，否则由 `-addr` 推导），不依赖 shell/curl。它是**liveness**：
-  只证明进程 HTTP 还活着，**不反映 PG/迁移状态**；依赖就绪请用 `/v1/ready`。
+  只证明进程 HTTP 还活着，**不反映存储/迁移状态**；依赖就绪请用 `/v1/ready`。
 - compose 默认未设 `KEEL_MODEL`，即使用确定性 **fake provider**（无需凭据）；
   接真实模型时注入 `KEEL_MODEL`/`KEEL_BASE_URL`/`KEEL_API_KEY`。
-- DSN 由 compose 通过 `KEEL_DSN` 注入；生产请替换密码并放到 secret 管理。
+- DSN 由 compose 通过 `KEEL_DSN` 注入（SQLite `/data/runtime.db`；PostgreSQL DSN 被拒绝）。
 
 ## CI
 

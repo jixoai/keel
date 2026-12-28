@@ -131,87 +131,20 @@ func TestRedactedLocationOfKeepsSQLitePath(t *testing.T) {
 	}
 }
 
-// TestEnsureCoreSchemaSkipsDefaultSchemas proves the bootstrap is a no-op for a
-// SQLite mount and for the default/public PostgreSQL schema: a deployment that
-// never named a schema takes the pre-existing path exactly.
-func TestEnsureCoreSchemaSkipsDefaultSchemas(t *testing.T) {
-	if err := ensureCoreSchema(t.Context(), sqliteMountForLocation("/tmp/x.db"), nil); err != nil {
-		t.Fatalf("sqlite mount: %v", err)
-	}
-	for _, schema := range []string{"", "public", "  public  "} {
-		mount := postgresMount("pg", "PG_DSN", schema)
-		if err := ensureCoreSchema(t.Context(), mount, map[string]string{"pg": "postgres://unreachable/x"}); err != nil {
-			t.Fatalf("schema %q: %v (the bootstrap must be a no-op)", schema, err)
-		}
-	}
-}
-
-// TestEnsureCoreSchemaMissingDSNIsTyped proves a postgres mount that names a
-// schema but has no resolved DSN fails with the bootstrap sentinel naming the
-// mount and the variable, not a silent skip.
-func TestEnsureCoreSchemaMissingDSNIsTyped(t *testing.T) {
-	mount := postgresMount("pg", "PG_DSN", "keel")
-	err := ensureCoreSchema(t.Context(), mount, nil)
-	if err == nil {
-		t.Fatal("ensureCoreSchema accepted a postgres mount with no DSN")
-	}
-	if !errors.Is(err, ErrCoreSchemaBootstrap) {
-		t.Fatalf("err = %v, want ErrCoreSchemaBootstrap", err)
-	}
-	if !strings.Contains(err.Error(), `"pg"`) || !strings.Contains(err.Error(), "PG_DSN") {
-		t.Fatalf("err = %v, want the mount and env name", err)
-	}
-}
-
-// TestEnsureCoreSchemaUnreachableNamesNoDSN proves the failure text names the
-// mount, schema and variable and never echoes the DSN or its password.
-func TestEnsureCoreSchemaUnreachableNamesNoDSN(t *testing.T) {
-	dsn := "postgres://keel:supersecret@127.0.0.1:1/keel?connect_timeout=1"
-	mount := postgresMount("pg", "PG_DSN", "keel_scratch")
-	err := ensureCoreSchema(t.Context(), mount, map[string]string{"pg": dsn})
-	if err == nil {
-		t.Fatalf("connected to an unreachable server with %q", dsn)
-	}
-	text := err.Error()
-	if strings.Contains(text, dsn) || strings.Contains(text, "supersecret") {
-		t.Fatalf("bootstrap error leaked the DSN: %s", text)
-	}
-	for _, want := range []string{`"pg"`, `"keel_scratch"`, "PG_DSN", "CREATE"} {
-		if !strings.Contains(text, want) {
-			t.Fatalf("bootstrap error %q does not mention %q", text, want)
-		}
-	}
-}
-
 // --- schema bootstrap against a real server -------------------------------
 
-// TestManagerOpenCreatesTheCoreSchema is the reported startup failure: a
-// postgres mount with schema = "keel" fails in the first migration with
-// "no schema has been selected to create in" unless the operator pre-created the
-// schema. Open must create it and then migrate the core tables.
-//
-// The test uses a unique schema so it never touches another schema in the test
-// database, and it drops it afterwards.
-func TestManagerOpenCreatesTheCoreSchema(t *testing.T) {
+// TestManagerRefusesPostgresCoreMount is the Owner decision (issue #679): the
+// contract kernel binds only github.com/liustack/sqlite, so a postgres mount
+// can never be the core. Open refuses with the typed sentinel before opening
+// anything; a postgres mount stays an external provider for non-core scopes.
+func TestManagerRefusesPostgresCoreMount(t *testing.T) {
+	ctx := context.Background()
 	dsn := os.Getenv("KEEL_TEST_DSN")
-	if dsn == "" {
-		t.Skip("KEEL_TEST_DSN not set")
+	schema := "ks_refused_" + strings.ReplaceAll(uuid.NewString(), "-", "")
+	if dsn != "" {
+		t.Cleanup(func() { dropSchema(t, dsn, schema) })
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
-	defer cancel()
-	schema := "ks_open_" + strings.ReplaceAll(uuid.NewString(), "-", "")
-	if schemaExists(t, ctx, dsn, schema) {
-		t.Fatalf("scratch schema %q already exists", schema)
-	}
-	t.Cleanup(func() {
-		dropSchema(t, dsn, schema)
-	})
-
 	mount := postgresMount("pg-core", "KEEL_TEST_DSN", schema)
-	layout, err := NewLayout(mount)
-	if err != nil {
-		t.Fatalf("NewLayout: %v", err)
-	}
 	cfg := Config{
 		CoreMount:    mount.Name,
 		Mounts:       []storageengine.MountSpec{mount},
@@ -223,50 +156,27 @@ func TestManagerOpenCreatesTheCoreSchema(t *testing.T) {
 		Logger:   coreSchemaTestLogger(),
 		Now:      func() time.Time { return time.Unix(1_700_000_000, 0).UTC() },
 	}
-	// The schema does not exist before Open ...
-	manager, err := Open(ctx, cfg, deps)
-	if err != nil {
-		t.Fatalf("Open with a fresh schema %q: %v", schema, err)
-	}
-	if err := manager.Close(); err != nil {
-		t.Fatalf("Close: %v", err)
-	}
-	// ... and Open created it, plus the core tables and the registry.
-	if !schemaExists(t, ctx, dsn, schema) {
-		t.Fatalf("Open did not create schema %q", schema)
-	}
-	table := pgx.Identifier{schema, "storage_bindings"}.Sanitize()
-	if !tableExists(t, ctx, dsn, table) {
-		t.Fatalf("Open created schema %q but not the registry table %s", schema, table)
-	}
-	// The core schema from the store's own migration is there too: the
-	// deployment catalog is the table every read starts from.
-	catalog := pgx.Identifier{schema, "tenants"}.Sanitize()
-	if !tableExists(t, ctx, dsn, catalog) {
-		t.Fatalf("Open created schema %q but not the core table %s", schema, catalog)
-	}
-	// The derived board/superagent schemas are NOT created: only the core mount
-	// is opened in this slice.
-	for _, derived := range []string{layout.Board(), layout.Superagent()} {
-		if schemaExists(t, ctx, dsn, derived) {
-			t.Fatalf("Open created the derived schema %q; only the core mount is opened", derived)
+	for _, run := range []struct {
+		name string
+		fn   func() error
+	}{
+		{"Open", func() error { _, err := Open(ctx, cfg, deps); return err }},
+		{"StoreConfig", func() error {
+			layout, err := NewLayout(mount)
+			if err != nil {
+				return err
+			}
+			_, err = StoreConfig(mount, layout, cfg.DSNs)
+			return err
+		}},
+	} {
+		err := run.fn()
+		if !errors.Is(err, storageengine.ErrPostgresCoreMount) {
+			t.Fatalf("%s = %v, want ErrPostgresCoreMount", run.name, err)
 		}
 	}
-	// The projection names the host, the database and the schema, never the DSN.
-	var location string
-	for _, status := range managerStatusesAfterReopen(t, ctx, cfg, deps) {
-		if status.Name == mount.Name {
-			location = status.Location
-		}
-	}
-	wantHost, wantDatabase := testDSNHostAndDatabase(t, dsn)
-	if !strings.Contains(location, "host "+wantHost) ||
-		!strings.Contains(location, "db "+wantDatabase) ||
-		!strings.Contains(location, "schema "+schema) {
-		t.Fatalf("location = %q, want host %q, db %q and schema %q", location, wantHost, wantDatabase, schema)
-	}
-	if strings.Contains(location, dsn) {
-		t.Fatalf("location leaked the DSN: %q", location)
+	if dsn != "" && schemaExists(t, ctx, dsn, schema) {
+		t.Fatalf("a refused postgres core created schema %q", schema)
 	}
 }
 
@@ -349,38 +259,40 @@ func dropSchema(t *testing.T, dsn, schema string) {
 }
 
 // TestInitialHealthProjectsHostAndDatabase proves the status a Manager records
-// for its own core mount is the redacted host/database projection, not just the
-// schema. It builds the Manager directly: initialHealth is pure projection work,
-// so no database is needed.
+// for a postgres LESS-than-core mount is the redacted host/database projection,
+// not just the schema. The core is SQLite; postgres is an external mount
+// provider. It builds the Manager directly: initialHealth is pure projection
+// work, so no database is needed.
 func TestInitialHealthProjectsHostAndDatabase(t *testing.T) {
-	mount := postgresMount("pg-core", "KEEL_TEAM_DSN", "keel")
+	core := sqliteMountForLocation(filepath.Join(t.TempDir(), "keel.db"))
+	mount := postgresMount("pg-team", "KEEL_TEAM_DSN", "keel")
 	other := postgresMount("pg-archive", "KEEL_ARCHIVE_DSN", "")
 	dns := map[string]string{
-		"pg-core":    "postgres://keel:hunter2@db.example:5432/keel_team",
+		"pg-team":    "postgres://keel:hunter2@db.example:5432/keel_team",
 		"pg-archive": "",
 	}
 	manager := &Manager{
-		cfg:       Config{CoreMount: "pg-core", Mounts: []storageengine.MountSpec{mount, other}, DSNs: dns},
+		cfg:       Config{CoreMount: core.Name, Mounts: []storageengine.MountSpec{core, mount, other}, DSNs: dns},
 		deps:      Deps{Now: func() time.Time { return time.Unix(1_700_000_000, 0).UTC() }},
 		now:       func() time.Time { return time.Unix(1_700_000_000, 0).UTC() },
-		coreMount: mount,
+		coreMount: core,
 		health:    map[string]MountStatus{},
 	}
 	manager.initialHealth()
-	core := manager.health["pg-core"]
-	if core.Health != HealthHealthy || !core.Core {
-		t.Fatalf("core status = %+v", core)
+	pg := manager.health["pg-team"]
+	if pg.Health != HealthUnchecked || pg.Core {
+		t.Fatalf("postgres mount status = %+v", pg)
 	}
-	if core.Location == "schema keel (dsn_env KEEL_TEAM_DSN)" {
-		t.Fatalf("core location is still schema-only: %q", core.Location)
+	if pg.Location == "schema keel (dsn_env KEEL_TEAM_DSN)" {
+		t.Fatalf("postgres location is still schema-only: %q", pg.Location)
 	}
 	for _, want := range []string{"host db.example:5432", "db keel_team", "schema keel", "dsn_env KEEL_TEAM_DSN"} {
-		if !strings.Contains(core.Location, want) {
-			t.Fatalf("core location %q is missing %q", core.Location, want)
+		if !strings.Contains(pg.Location, want) {
+			t.Fatalf("postgres location %q is missing %q", pg.Location, want)
 		}
 	}
-	if strings.Contains(core.Location, "hunter2") || strings.Contains(core.Location, "keel:hunter2") {
-		t.Fatalf("core location leaked the password: %q", core.Location)
+	if strings.Contains(pg.Location, "hunter2") || strings.Contains(pg.Location, "keel:hunter2") {
+		t.Fatalf("postgres location leaked the password: %q", pg.Location)
 	}
 	// A mount whose DSN is not resolved keeps the schema-only projection.
 	unchecked := manager.health["pg-archive"]
@@ -393,9 +305,9 @@ func TestInitialHealthProjectsHostAndDatabase(t *testing.T) {
 	// List() reports the same projection the health map holds.
 	statuses := manager.List()
 	for _, status := range statuses {
-		if status.Name == "pg-core" {
-			if status.Location != core.Location {
-				t.Fatalf("List location = %q, want %q", status.Location, core.Location)
+		if status.Name == "pg-team" {
+			if status.Location != pg.Location {
+				t.Fatalf("List location = %q, want %q", status.Location, pg.Location)
 			}
 		}
 	}
@@ -416,11 +328,13 @@ func TestProbeReportsTheHostProjectionAndCreatesNoSchema(t *testing.T) {
 	t.Cleanup(func() { dropSchema(t, dsn, schema) })
 
 	// A manager-shaped value: Probe reads cfg.DSNs, Bindings and health only.
+	// The core is SQLite; the probed postgres mount is external.
+	core := sqliteMountForLocation(filepath.Join(t.TempDir(), "keel.db"))
 	manager := &Manager{
-		cfg:       Config{CoreMount: mount.Name, Mounts: []storageengine.MountSpec{mount}, DSNs: map[string]string{mount.Name: dsn}},
+		cfg:       Config{CoreMount: core.Name, Mounts: []storageengine.MountSpec{core, mount}, DSNs: map[string]string{mount.Name: dsn}},
 		deps:      Deps{Now: func() time.Time { return time.Unix(1_700_000_000, 0).UTC() }},
 		now:       func() time.Time { return time.Unix(1_700_000_000, 0).UTC() },
-		coreMount: mount,
+		coreMount: core,
 		health:    map[string]MountStatus{},
 	}
 	status, err := manager.Probe(ctx, mount.Name)
@@ -444,41 +358,31 @@ func TestProbeReportsTheHostProjectionAndCreatesNoSchema(t *testing.T) {
 	}
 }
 
-// TestRefusedOpenCreatesNoCoreSchema pins the ordering: the anchor pre-flight
-// runs before the schema bootstrap, so a refused boot leaves no schema behind.
-func TestRefusedOpenCreatesNoCoreSchema(t *testing.T) {
-	dsn := os.Getenv("KEEL_TEST_DSN")
-	if dsn == "" {
-		t.Skip("KEEL_TEST_DSN not set")
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
-	schema := "ks_refused_" + strings.ReplaceAll(uuid.NewString(), "-", "")
-	t.Cleanup(func() { dropSchema(t, dsn, schema) })
-	mount := postgresMount("pg-core", "KEEL_TEST_DSN", schema)
+// TestRefusedAnchorOpenCreatesNothing pins the anchor pre-flight on a SQLite
+// core: an anchor naming another core mount is refused before any file opens.
+func TestRefusedAnchorOpenCreatesNothing(t *testing.T) {
+	dir := t.TempDir()
+	corePath := filepath.Join(dir, "keel.db")
+	core := sqliteMountForLocation(corePath)
 	deps := Deps{
 		TenantID: uuid.MustParse("11111111-2222-3333-4444-555555555555"),
 		Logger:   coreSchemaTestLogger(),
 		Now:      func() time.Time { return time.Unix(1_700_000_000, 0).UTC() },
 	}
-
-	// An anchor naming a different core mount is refused before any connection.
-	dir := t.TempDir()
 	anchorPath := filepath.Join(dir, AnchorFileName)
 	if err := writeAnchor(anchorPath, Anchor{DeploymentID: "deploy-1", CoreMount: "other"}); err != nil {
 		t.Fatalf("writeAnchor: %v", err)
 	}
-	_, err := Open(ctx, Config{
-		CoreMount:    mount.Name,
-		Mounts:       []storageengine.MountSpec{mount},
-		DSNs:         map[string]string{mount.Name: dsn},
+	_, err := Open(context.Background(), Config{
+		CoreMount:    core.Name,
+		Mounts:       []storageengine.MountSpec{core},
 		IdentityFile: anchorPath,
 	}, deps)
 	if !errors.Is(err, ErrIdentityMismatch) {
 		t.Fatalf("err = %v, want ErrIdentityMismatch", err)
 	}
-	if schemaExists(t, ctx, dsn, schema) {
-		t.Fatalf("a refused boot created schema %q", schema)
+	if _, statErr := os.Stat(corePath); !errors.Is(statErr, os.ErrNotExist) {
+		t.Fatalf("a refused boot created %s", corePath)
 	}
 }
 
@@ -486,18 +390,24 @@ func TestRefusedOpenCreatesNoCoreSchema(t *testing.T) {
 // renders a blank location: a mount the health map does not know (declared but
 // never recorded) still projects host/database + schema + dsn_env.
 func TestListCarriesTheProjectionForAnUncheckedMount(t *testing.T) {
-	mount := postgresMount("pg-core", "KEEL_TEAM_DSN", "keel")
+	core := sqliteMountForLocation(filepath.Join(t.TempDir(), "keel.db"))
+	mount := postgresMount("pg-team", "KEEL_TEAM_DSN", "keel")
 	manager := &Manager{
-		cfg:       Config{CoreMount: mount.Name, Mounts: []storageengine.MountSpec{mount}, DSNs: map[string]string{"pg-core": "postgres://db.example:5432/keel_team"}},
-		coreMount: mount,
+		cfg:       Config{CoreMount: core.Name, Mounts: []storageengine.MountSpec{core, mount}, DSNs: map[string]string{"pg-team": "postgres://db.example:5432/keel_team"}},
+		coreMount: core,
 		health:    map[string]MountStatus{}, // deliberately empty: nothing recorded
 	}
 	statuses := manager.List()
-	if len(statuses) != 1 {
+	if len(statuses) != 2 {
 		t.Fatalf("List = %+v", statuses)
 	}
-	status := statuses[0]
-	if status.Health != HealthUnchecked || !status.Core {
+	var status MountStatus
+	for _, entry := range statuses {
+		if entry.Name == "pg-team" {
+			status = entry
+		}
+	}
+	if status.Health != HealthUnchecked || status.Core {
 		t.Fatalf("status = %+v", status)
 	}
 	for _, want := range []string{"host db.example:5432", "db keel_team", "schema keel", "dsn_env KEEL_TEAM_DSN"} {
