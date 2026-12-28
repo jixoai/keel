@@ -2,6 +2,7 @@ package policyconsent
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 
@@ -125,5 +126,73 @@ func TestVerifyStatusTaxonomy(t *testing.T) {
 	}
 	if _, err := Verify(ctx, broker, req, decisionID); err == nil || !strings.Contains(err.Error(), "denied") {
 		t.Fatalf("denied verify = %v", err)
+	}
+}
+
+// TestDeriveRequestIDIgnoresMutableReasons pins NEW-2: the decision identity
+// and digest bind the immutable change and never the human-readable Reasons,
+// which can change when an ancestor chain changes while a question is pending.
+func TestDeriveRequestIDIgnoresMutableReasons(t *testing.T) {
+	req := testRequest()
+	base, err := DeriveRequestID(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	changed := req
+	changed.Reasons = []string{"different ancestor reason", "another widening reason"}
+	got, err := DeriveRequestID(changed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != base {
+		t.Fatalf("mutable Reasons changed request id: %q vs %q", got, base)
+	}
+}
+
+// TestOpenReaddressesPendingDecisionWhenReasonsChange pins NEW-2: a pending
+// retry whose rendered Reasons changed because the ancestor chain moved must
+// resolve the existing decision row, not surface the broker's prompt-conflict
+// as an untyped error.
+func TestOpenReaddressesPendingDecisionWhenReasonsChange(t *testing.T) {
+	ctx := context.Background()
+	req := testRequest()
+	broker := harnessext.NewDecisionBroker(harnessext.DecisionBrokerOptions{})
+	t.Cleanup(broker.Close)
+	first, err := Open(ctx, broker, req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	retry := req
+	retry.Reasons = []string{"ancestor changed: command node now moves from deny to allow"}
+	again, err := Open(ctx, broker, retry)
+	if err != nil {
+		t.Fatalf("reasons-change retry errored: %v", err)
+	}
+	if again.DecisionID != first.DecisionID || again.Status != harnessext.DecisionOpen {
+		t.Fatalf("retry decision = %s %s, want same open %s", again.DecisionID, again.Status, first.DecisionID)
+	}
+}
+
+// TestOpenConflictWhenDerivedIDOccupiedByAnotherKind pins NEW-2: when the
+// derived decision id is occupied by a foreign question there is no policy
+// approval row to re-read; Open returns the typed ErrConflict so callers
+// answer 409 with a new-requestId hint instead of a 500.
+func TestOpenConflictWhenDerivedIDOccupiedByAnotherKind(t *testing.T) {
+	ctx := context.Background()
+	req := testRequest()
+	broker := harnessext.NewDecisionBroker(harnessext.DecisionBrokerOptions{})
+	t.Cleanup(broker.Close)
+	derived, err := DeriveRequestID(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := broker.Open(ctx, harnessext.OpenDecisionRequest{
+		TenantID: req.TenantID, SessionID: Session(req.TenantID),
+		RequestID: derived, Kind: "clarify", Prompt: "some other question",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Open(ctx, broker, req); !errors.Is(err, ErrConflict) {
+		t.Fatalf("Open on occupied derived id = %v, want ErrConflict", err)
 	}
 }

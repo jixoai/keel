@@ -219,17 +219,22 @@ isolation is claimed.
 ### Requirement: Policy writes need consent for loosening and are audited
 
 A policy write MUST compare the subject's effective chain before vs after
-(candidate replacing its row) over resolvable executable names. Any name whose
-decision becomes less restrictive (deny > guardian > allow), or whose launch
-target changes (rule `executable` mapping), MUST be a loosening requiring an
-operator-bound consent handle. A self-minted token MUST NOT count; refusals and
-approved loosenings MUST be audited; tightening MUST be accepted under
-`shell.exec.policy`.
+(candidate replacing its row at its scope position, including a created row)
+over resolvable executable names. A name whose decision becomes less
+restrictive (deny > guardian > allow) or whose canonical launch target changes
+is a loosening needing an operator-bound consent handle. A self-minted token
+MUST NOT count; refusals and approved loosenings are audited; tightening is
+accepted under `shell.exec.policy`.
 
 #### Scenario: loosening without consent is refused
 - **GIVEN** a tenant policy `default:"deny"` and a caller with `shell.exec.policy`
 - **WHEN** the caller updates it to `default:"allow"` without a consent handle
 - **THEN** the write is refused as `policy_not_approved` and audited, and the stored policy is unchanged
+
+#### Scenario: canonical launch target pin is neutral or widening
+- **GIVEN** a deployment executable root whose `git` resolves through PATH
+- **WHEN** a policy writes an explicit `executable` pin to that same canonical binary
+- **THEN** the write is neutral; a pin to another binary or an unresolvable target is a loosening
 
 #### Scenario: tightening is accepted and audited
 - **GIVEN** an all-open policy and a caller with `shell.exec.policy`

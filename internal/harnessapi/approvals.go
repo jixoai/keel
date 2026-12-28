@@ -20,6 +20,7 @@ import (
 
 	"github.com/jixoai/keel/internal/approval"
 	"github.com/jixoai/keel/internal/harnessext"
+	"github.com/jixoai/keel/internal/policyconsent"
 )
 
 func (s *Server) approvalRoutes() {
@@ -97,6 +98,9 @@ func (s *Server) listApprovals(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusServiceUnavailable, errors.New("decisions are not wired"))
 		return
 	}
+	if s.refusePolicyApprovalSession(w, tenantID, sessionID, "policy approval decisions are managed through /v1/policy-approvals/{decisionId}") {
+		return
+	}
 	decisions, err := s.cfg.Decisions.List(r.Context(), tenantID, sessionID)
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err)
@@ -115,6 +119,11 @@ func (s *Server) listApprovals(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	for _, decision := range decisions {
+		// Server-owned policy approvals are never exposed on the generic
+		// session approvals surface (defense in depth beside the derived-session guard).
+		if policyconsent.IsDecisionKind(decision.Kind) {
+			continue
+		}
 		row := map[string]any{"decision": decision}
 		if record, ok := provenance[decision.DecisionID]; ok {
 			row["provenance"] = record
@@ -141,8 +150,11 @@ func (s *Server) getApproval(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusServiceUnavailable, errors.New("decisions are not wired"))
 		return
 	}
+	if s.refusePolicyApprovalSession(w, tenantID, sessionID, "policy approval decisions are managed through /v1/policy-approvals/{decisionId}") {
+		return
+	}
 	decision, found := s.cfg.Decisions.Get(r.Context(), tenantID, sessionID, decisionID)
-	if !found {
+	if !found || policyconsent.IsDecisionKind(decision.Kind) {
 		writeErr(w, http.StatusNotFound, errors.New("decision not found"))
 		return
 	}

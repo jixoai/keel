@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -26,6 +27,7 @@ import (
 	"github.com/jixoai/keel/internal/execpolicy"
 	"github.com/jixoai/keel/internal/harnessapi"
 	"github.com/jixoai/keel/internal/harnessext"
+	"github.com/jixoai/keel/internal/hostcmd"
 	"github.com/jixoai/keel/internal/modelcfg"
 	"github.com/jixoai/keel/internal/policyconsent"
 	"github.com/jixoai/keel/internal/store"
@@ -2200,5 +2202,357 @@ func TestOwnerToolHostExecAncestorAndEscalation(t *testing.T) {
 		}
 	default:
 		t.Fatalf("caller escalation reasons = %T %+v", escProblem["reasons"], escProblem)
+	}
+}
+
+// writeOwnerToolExecutable writes a tiny POSIX executable under a canonical
+// temp root (macOS /var is a symlink to /private/var; hostcmd canonicalizes).
+func writeOwnerToolExecutable(t *testing.T, root, name string) string {
+	t.Helper()
+	path := filepath.Join(root, name)
+	if err := os.WriteFile(path, []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+func canonicalOwnerToolRoot(t *testing.T) string {
+	t.Helper()
+	root := t.TempDir()
+	if canonical, err := filepath.EvalSymlinks(root); err == nil {
+		return canonical
+	}
+	return root
+}
+
+// TestOwnerToolHostExecCreateRemapRequiresConsent pins A-NEW-1 on the OwnerBot
+// path: a child Bot policy created with an executable pin that changes the
+// child chain's effective launch target requires operator consent when it is
+// narrower-or-equal than the caller's own chain (which already pins the same
+// target). Before the after-chain scope-order fix this create was not seen as
+// a loosening (the bot row was appended after the tenant row).
+func TestOwnerToolHostExecCreateRemapRequiresConsent(t *testing.T) {
+	if !hostcmd.Supported() {
+		t.Skip("host commands are unsupported on this platform")
+	}
+	backend, ctx, tenant, _ := ownerToolTestBackendSQLite(t)
+	root := canonicalOwnerToolRoot(t)
+	writeOwnerToolExecutable(t, root, "git")
+	otherGit := writeOwnerToolExecutable(t, root, "other-git")
+	broker := harnessext.NewDecisionBroker(harnessext.DecisionBrokerOptions{Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
+	t.Cleanup(broker.Close)
+	backend.setHostExecPolicy([]string{root}, nil, broker)
+
+	// The caller's account already pins git to other-git; the tenant chain is
+	// all-open. A child Bot pinning git to other-git is therefore equal to the
+	// caller's effective target (no escalation) but widens the child's own
+	// effective target from PATH-resolved root/git to other-git.
+	ownerRecord, err := backend.store.GetBot(ctx, tenant, ownerBotID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ownerProfile, err := backend.store.GetProfile(ctx, tenant, ownerRecord.ProfileID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := backend.store.UpsertPermissionPolicy(ctx, store.PermissionPolicyRecord{
+		TenantID: tenant, SubjectKind: store.PermissionPolicySubjectAccount, SubjectID: ownerProfile.AccountID.String(),
+		Kind:      store.PermissionPolicyKindShellHostExec,
+		Policy:    execpolicy.Policy{Default: execpolicy.ModeAllow, Rules: []execpolicy.Rule{{Mode: execpolicy.ModeAllow, Name: "git", Executable: otherGit}}},
+		CreatedBy: backendAdminID(t, backend, tenant), UpdatedBy: backendAdminID(t, backend, tenant),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	result, err := backend.Invoke(ctx, toolsurface.ActionCreateBot, json.RawMessage(
+		`{"name":"Remap Child","botId":"bot-create-remap","tools":["read"],"permissions":["file.read"],"hostExec":{"default":"deny","rules":[{"mode":"allow","name":"git","executable":"`+otherGit+`"}],"requestId":"owner-create-remap-1"}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.IsError == nil || !*result.IsError {
+		t.Fatalf("create remap accepted without consent: %+v", result.StructuredContent)
+	}
+	problem := decodeOwnerError(t, result.StructuredContent)
+	if problem["code"] != "policy_not_approved" || problem["consentRequired"] != true ||
+		problem["decisionId"] == "" || problem["reasons"] == nil {
+		t.Fatalf("create remap refusal = %+v", problem)
+	}
+	reasons, _ := problem["reasons"].([]any)
+	if !containsAnyString(reasons, "launch target") {
+		t.Fatalf("create remap reasons = %v, want launch target", problem["reasons"])
+	}
+	if _, err := backend.store.GetBot(ctx, tenant, "bot-create-remap"); err == nil {
+		t.Fatal("refused create remap left a Bot row")
+	}
+}
+
+// TestOwnerToolHostExecCanonicalPinComparison pins NEW-4 on the OwnerBot path:
+// a child rule pinning the same canonical binary PATH resolves is neutral and
+// succeeds directly, while an explicit pin to a different root binary is an
+// escalation (wider than the caller's effective policy).
+func TestOwnerToolHostExecCanonicalPinComparison(t *testing.T) {
+	if !hostcmd.Supported() {
+		t.Skip("host commands are unsupported on this platform")
+	}
+	backend, ctx, tenant, _ := ownerToolTestBackendSQLite(t)
+	root := canonicalOwnerToolRoot(t)
+	gitPath := writeOwnerToolExecutable(t, root, "git")
+	otherGit := writeOwnerToolExecutable(t, root, "other-git")
+	broker := harnessext.NewDecisionBroker(harnessext.DecisionBrokerOptions{Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
+	t.Cleanup(broker.Close)
+	backend.setHostExecPolicy([]string{root}, nil, broker)
+
+	// Caller chain is all-open: git resolves to root/git through PATH. A child
+	// whitelist pinning git to that same canonical binary is not an escalation.
+	same, err := backend.Invoke(ctx, toolsurface.ActionCreateBot, json.RawMessage(
+		`{"name":"Same Pin","botId":"bot-same-pin","tools":["read"],"permissions":["file.read"],"hostExec":{"default":"deny","rules":[{"mode":"allow","name":"git","executable":"`+gitPath+`"}]}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if same.IsError != nil && *same.IsError {
+		t.Fatalf("same-root pin create refused (false-positive escalation?): %+v", same.StructuredContent)
+	}
+	// A pin to another binary changes the launch target and is refused as wider
+	// than the caller's effective policy.
+	other, err := backend.Invoke(ctx, toolsurface.ActionCreateBot, json.RawMessage(
+		`{"name":"Other Pin","botId":"bot-other-pin","tools":["read"],"permissions":["file.read"],"hostExec":{"default":"deny","rules":[{"mode":"allow","name":"git","executable":"`+otherGit+`"}]}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if other.IsError == nil || !*other.IsError {
+		t.Fatalf("other-root pin escalation accepted: %+v", other.StructuredContent)
+	}
+	problem := decodeOwnerError(t, other.StructuredContent)
+	if problem["code"] != toolsurface.CodePermissionDenied {
+		t.Fatalf("other-root pin refusal = %+v", problem)
+	}
+	reasons, _ := problem["reasons"].([]any)
+	if !containsAnyString(reasons, "launch target") {
+		t.Fatalf("other-root pin reasons = %v, want launch target", problem["reasons"])
+	}
+	if _, err := backend.store.GetBot(ctx, tenant, "bot-other-pin"); err == nil {
+		t.Fatal("refused other-root pin create left a Bot row")
+	}
+}
+
+func containsAnyString(values []any, want string) bool {
+	for _, value := range values {
+		if text, ok := value.(string); ok && strings.Contains(text, want) {
+			return true
+		}
+	}
+	return false
+}
+
+// TestOwnerToolHostExecIdenticalUpdateVerifiesConsent pins NEW-6: an update
+// whose hostExec document is identical to the stored row is an early replay
+// only when no consent handle is supplied; a supplied self-minted handle is
+// verified and refused terminal invalid, never accepted because the state
+// matches.
+func TestOwnerToolHostExecIdenticalUpdateVerifiesConsent(t *testing.T) {
+	backend, ctx, _, _ := ownerToolTestBackendSQLite(t)
+	broker := harnessext.NewDecisionBroker(harnessext.DecisionBrokerOptions{Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
+	t.Cleanup(broker.Close)
+	backend.setHostExecPolicy(nil, nil, broker)
+	botID := createBotForTest(t, backend, ctx,
+		`{"name":"Identical HostExec","botId":"bot-identical-hostexec","tools":["read"],"permissions":["file.read"],"hostExec":{"default":"allow","rules":[{"mode":"deny","name":"vite"}]}}`)
+	// An identical-document update WITH a self-minted consent handle is refused.
+	refused, err := backend.Invoke(ctx, toolsurface.ActionUpdateBot, json.RawMessage(
+		`{"botId":"`+botID+`","hostExec":{"default":"allow","rules":[{"mode":"deny","name":"vite"}],"consent":"`+uuid.NewString()+`"}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if refused.IsError == nil || !*refused.IsError {
+		t.Fatalf("identical update with self-minted consent accepted: %+v", refused.StructuredContent)
+	}
+	problem := decodeOwnerError(t, refused.StructuredContent)
+	if problem["code"] != "policy_consent_invalid" || problem["consentRequired"] == true {
+		t.Fatalf("identical update refusal = %+v", problem)
+	}
+	// Without a handle the identical-document update is still a no-op replay.
+	replayed, err := backend.Invoke(ctx, toolsurface.ActionUpdateBot, json.RawMessage(
+		`{"botId":"`+botID+`","hostExec":{"default":"allow","rules":[{"mode":"deny","name":"vite"}]}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if replayed.IsError != nil && *replayed.IsError {
+		t.Fatalf("identical no-consent update refused: %+v", replayed.StructuredContent)
+	}
+	doc, _ := replayed.StructuredContent.(map[string]any)
+	view, _ := doc["bot"].(map[string]any)
+	hostState, _ := view["hostExec"].(map[string]any)
+	if hostState == nil || hostState["revision"] != int64(1) {
+		t.Fatalf("identical update bumped revision: %v", view)
+	}
+}
+
+// TestOwnerToolHostExecConcurrentApprovedReplayOnce pins NEW-3: two concurrent
+// update_bot replays of the same operator-approved loosening apply the policy
+// row once (CAS), both return success with the same revision, and only one
+// approval audit row is written.
+func TestOwnerToolHostExecConcurrentApprovedReplayOnce(t *testing.T) {
+	backend, ctx, tenant, _ := ownerToolTestBackendSQLite(t)
+	broker := harnessext.NewDecisionBroker(harnessext.DecisionBrokerOptions{Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
+	t.Cleanup(broker.Close)
+	backend.setHostExecPolicy(nil, nil, broker)
+	botID := createBotForTest(t, backend, ctx,
+		`{"name":"Concurrent HostExec","botId":"bot-concurrent-hostexec","tools":["read"],"permissions":["file.read"],"hostExec":{"default":"allow","rules":[{"mode":"deny","name":"vite"}]}}`)
+	// Ask for a loosening update: remove the deny.
+	ask, err := backend.Invoke(ctx, toolsurface.ActionUpdateBot, json.RawMessage(
+		`{"botId":"`+botID+`","hostExec":{"default":"allow","rules":[],"requestId":"concurrent-owner-1"}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ask.IsError == nil || !*ask.IsError {
+		t.Fatalf("loosening ask accepted: %+v", ask.StructuredContent)
+	}
+	askProblem := ask.StructuredContent.(map[string]any)["error"].(map[string]any)
+	decisionID, _ := askProblem["decisionId"].(string)
+	if decisionID == "" {
+		t.Fatalf("loosening ask missing decisionId: %+v", askProblem)
+	}
+	approvalAPI := newOwnerToolApprovalServer(t, backend)
+	answerReq, _ := http.NewRequest(http.MethodPost, approvalAPI.URL+"/v1/policy-approvals/"+decisionID,
+		strings.NewReader(`{"optionId":"allow"}`))
+	answerReq.Header.Set("X-Tenant-ID", tenant.String())
+	answerReq.Header.Set("Content-Type", "application/json")
+	answerResp, err := approvalAPI.Client().Do(answerReq)
+	if err != nil {
+		t.Fatal(err)
+	}
+	answerResp.Body.Close()
+	if answerResp.StatusCode != http.StatusOK {
+		t.Fatalf("approval answer = %d, want 200", answerResp.StatusCode)
+	}
+
+	const workers = 2
+	// Both update_bot calls reach the grant-write window (after their own
+	// prepareHostExecPolicy read the same before-revision) before either commits;
+	// this deterministic barrier forces the concurrent approved-replay race.
+	arrived := make(chan struct{}, workers)
+	release := make(chan struct{})
+	backend.beforeGrantWrite = func() {
+		arrived <- struct{}{}
+		<-release
+	}
+
+	bodies := []string{
+		`{"botId":"` + botID + `","permissions":["file.read"],"hostExec":{"default":"allow","rules":[],"requestId":"concurrent-owner-1","consent":"` + decisionID + `"}}`,
+		`{"botId":"` + botID + `","permissions":["file.read"],"hostExec":{"default":"allow","rules":[],"requestId":"concurrent-owner-1","consent":"` + decisionID + `"}}`,
+	}
+	type outcome struct {
+		result agentcore.AgentToolResult
+		err    error
+	}
+	outcomes := make(chan outcome, workers)
+	for i := 0; i < workers; i++ {
+		body := bodies[i]
+		go func() {
+			result, invokeErr := backend.Invoke(ctx, toolsurface.ActionUpdateBot, json.RawMessage(body))
+			outcomes <- outcome{result: result, err: invokeErr}
+		}()
+	}
+	for i := 0; i < workers; i++ {
+		select {
+		case <-arrived:
+		case <-time.After(5 * time.Second):
+			t.Fatalf("only %d of %d concurrent update_bot calls reached the barrier", i, workers)
+		}
+	}
+	close(release)
+	for i := 0; i < workers; i++ {
+		got := <-outcomes
+		if got.err != nil {
+			t.Fatalf("concurrent update_bot %d error: %v", i, got.err)
+		}
+		if got.result.IsError != nil && *got.result.IsError {
+			t.Fatalf("concurrent approved replay %d refused: %+v", i, got.result.StructuredContent)
+		}
+	}
+	record, found, err := backend.store.GetPermissionPolicy(ctx, tenant, store.PermissionPolicyKindShellHostExec, "bot", botID)
+	if err != nil || !found {
+		t.Fatalf("read final policy: found=%v err=%v", found, err)
+	}
+	if record.Revision != 2 {
+		t.Fatalf("concurrent replay policy revision = %d, want 2 (one-shot)", record.Revision)
+	}
+	events, err := backend.store.ListAuthEvents(ctx, tenant, store.AuthEventFilter{Kind: store.AuthEventPermissionPolicyWrite}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	approvedAudits := 0
+	for _, event := range events {
+		if event.Result == store.AuthResultOK && event.Detail["consent_decision_id"] == decisionID {
+			approvedAudits++
+		}
+	}
+	if approvedAudits != 1 {
+		t.Fatalf("approved policy audits = %d, want 1: %+v", approvedAudits, events)
+	}
+}
+
+// TestOwnerToolHostExecAncestorChangedPendingRetry pins NEW-2 on the OwnerBot
+// path: when an ancestor chain changes while the loosening question is pending,
+// retrying the same request returns the same pending decision instead of a
+// backend error.
+func TestOwnerToolHostExecAncestorChangedPendingRetry(t *testing.T) {
+	backend, ctx, tenant, _ := ownerToolTestBackendSQLite(t)
+	broker := harnessext.NewDecisionBroker(harnessext.DecisionBrokerOptions{Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
+	t.Cleanup(broker.Close)
+	backend.setHostExecPolicy(nil, nil, broker)
+	childID := createBotForTest(t, backend, ctx, `{"name":"Ancestor Retry Child","botId":"bot-ancestor-retry","tools":["read"],"permissions":["file.read"]}`)
+	child, err := backend.store.GetBot(ctx, tenant, childID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	childProfile, err := backend.store.GetProfile(ctx, tenant, child.ProfileID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	accountID := childProfile.AccountID.String()
+	// Account ancestor whitelist: default deny allow node+git.
+	if _, _, err := backend.store.UpsertPermissionPolicy(ctx, store.PermissionPolicyRecord{
+		TenantID: tenant, SubjectKind: store.PermissionPolicySubjectAccount, SubjectID: accountID,
+		Kind: store.PermissionPolicyKindShellHostExec,
+		Policy: execpolicy.Policy{Default: execpolicy.ModeDeny, Rules: []execpolicy.Rule{
+			{Mode: execpolicy.ModeAllow, Name: "node"}, {Mode: execpolicy.ModeAllow, Name: "git"},
+		}},
+		CreatedBy: backendAdminID(t, backend, tenant), UpdatedBy: backendAdminID(t, backend, tenant),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	body := `{"botId":"` + childID + `","hostExec":{"default":"deny","rules":[{"mode":"allow","name":"node","alias":"nx"},{"mode":"allow","name":"git","alias":"ng"}],"requestId":"owner-ancestor-retry-1"}}`
+	first, err := backend.Invoke(ctx, toolsurface.ActionUpdateBot, json.RawMessage(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first.IsError == nil || !*first.IsError {
+		t.Fatalf("initial loosening accepted: %+v", first.StructuredContent)
+	}
+	firstProblem := first.StructuredContent.(map[string]any)["error"].(map[string]any)
+	decisionID, _ := firstProblem["decisionId"].(string)
+	if decisionID == "" || firstProblem["code"] != "policy_not_approved" {
+		t.Fatalf("initial loosening refusal = %+v", firstProblem)
+	}
+	// Tighten the ancestor: drop git allow so the rendered Reasons change.
+	if _, _, err := backend.store.UpsertPermissionPolicy(ctx, store.PermissionPolicyRecord{
+		TenantID: tenant, SubjectKind: store.PermissionPolicySubjectAccount, SubjectID: accountID,
+		Kind: store.PermissionPolicyKindShellHostExec,
+		Policy: execpolicy.Policy{Default: execpolicy.ModeDeny, Rules: []execpolicy.Rule{
+			{Mode: execpolicy.ModeAllow, Name: "node"},
+		}},
+		CreatedBy: backendAdminID(t, backend, tenant), UpdatedBy: backendAdminID(t, backend, tenant),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	retry, err := backend.Invoke(ctx, toolsurface.ActionUpdateBot, json.RawMessage(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if retry.IsError == nil || !*retry.IsError {
+		t.Fatalf("ancestor-changed pending retry accepted: %+v", retry.StructuredContent)
+	}
+	retryProblem := retry.StructuredContent.(map[string]any)["error"].(map[string]any)
+	if retryProblem["code"] != "policy_not_approved" || retryProblem["decisionId"] != decisionID || retryProblem["consentRequired"] != true {
+		t.Fatalf("ancestor-changed pending retry = %+v, want same pending %s", retryProblem, decisionID)
 	}
 }

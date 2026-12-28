@@ -135,6 +135,25 @@ func (s *Server) policyExecutableChecker() func(index int, path string) (string,
 	}
 }
 
+// policyLaunchTargetResolver resolves effective launch targets for the
+// loosening/escalation comparison through the same hostcmd resolver validation
+// uses. nil when no executable roots are wired: comparisons fall back to
+// declared mappings (pure tests) and no executable selector can be supplied.
+func (s *Server) policyLaunchTargetResolver() access.LaunchTargetResolver {
+	if s.cfg.PolicyExecutableRoots == nil {
+		return nil
+	}
+	resolver := hostcmd.NewResolver(s.cfg.PolicyExecutableRoots, s.cfg.PolicyForbiddenRoots)
+	return func(name, executable string) (string, bool) {
+		if strings.TrimSpace(executable) != "" {
+			canonical, err := resolver.ResolveExecutable(executable)
+			return canonical, err == nil
+		}
+		canonical, err := resolver.ResolveCommand(name)
+		return canonical, err == nil
+	}
+}
+
 func (s *Server) permissionPolicyRoutes() {
 	s.mux.HandleFunc("GET /v1/permission-policies", s.listPermissionPolicies)
 	s.mux.HandleFunc("GET /v1/permission-policies/{id}", s.getPermissionPolicy)
@@ -245,6 +264,7 @@ const (
 	policyCodeExpired     = "policy_consent_expired"
 	policyCodeInvalid     = "policy_consent_invalid"
 	policyCodeUnavailable = "policy_consent_unavailable"
+	policyCodeConflict    = "policy_consent_conflict"
 )
 
 func samePolicyDocument(existing store.PermissionPolicyRecord, candidate access.PermissionPolicy) bool {
@@ -507,7 +527,8 @@ func (s *Server) putPermissionPolicy(w http.ResponseWriter, r *http.Request) {
 		RequestID: body.RequestID,
 	}
 	loosening, err := access.DescribeLoosening(r.Context(), policySourceAdapter{source: storeSeam},
-		chain, store.PermissionPolicyKindShellHostExec, normalized.Subject, &normalized, names)
+		chain, store.PermissionPolicyKindShellHostExec, normalized.Subject, &normalized, names,
+		s.policyLaunchTargetResolver())
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err)
 		return
@@ -572,13 +593,20 @@ func (s *Server) putPermissionPolicy(w http.ResponseWriter, r *http.Request) {
 		}
 		decision, openErr := policyconsent.Open(r.Context(), s.cfg.Decisions, req)
 		if openErr != nil {
-			if errors.Is(openErr, policyconsent.ErrUnavailable) {
+			switch {
+			case errors.Is(openErr, policyconsent.ErrUnavailable):
 				s.writePolicyRefusal(w, r, storeSeam, tenantID, principal, req, "set", normalized.UpdatedReason,
 					policyCodeUnavailable, "", "policy consent requires the decision broker, which is not wired", "", false,
 					http.StatusServiceUnavailable, nil)
-				return
+			case errors.Is(openErr, policyconsent.ErrConflict):
+				s.writePolicyRefusal(w, r, storeSeam, tenantID, principal, req, "set", normalized.UpdatedReason,
+					policyCodeConflict, "", "the policy consent request conflicts with an existing approval decision", "", false,
+					http.StatusConflict, map[string]any{
+						"hint": "start a new loosening request with a different requestId (or omit requestId) and reuse the same candidate document",
+					})
+			default:
+				writeErr(w, http.StatusInternalServerError, openErr)
 			}
-			writeErr(w, http.StatusInternalServerError, openErr)
 			return
 		}
 		decisionID := decision.DecisionID
@@ -718,7 +746,8 @@ func (s *Server) deletePermissionPolicy(w http.ResponseWriter, r *http.Request) 
 		reason = strings.TrimSpace(deleteBody.Reason)
 	}
 	loosening, err := access.DescribeLoosening(r.Context(), policySourceAdapter{source: storeSeam},
-		chain, store.PermissionPolicyKindShellHostExec, subject, nil, names)
+		chain, store.PermissionPolicyKindShellHostExec, subject, nil, names,
+		s.policyLaunchTargetResolver())
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err)
 		return
@@ -761,13 +790,20 @@ func (s *Server) deletePermissionPolicy(w http.ResponseWriter, r *http.Request) 
 		}
 		decision, openErr := policyconsent.Open(r.Context(), s.cfg.Decisions, req)
 		if openErr != nil {
-			if errors.Is(openErr, policyconsent.ErrUnavailable) {
+			switch {
+			case errors.Is(openErr, policyconsent.ErrUnavailable):
 				s.writePolicyRefusal(w, r, storeSeam, tenantID, principal, req, "delete", reason,
 					policyCodeUnavailable, "", "policy consent requires the decision broker, which is not wired", "", false,
 					http.StatusServiceUnavailable, nil)
-				return
+			case errors.Is(openErr, policyconsent.ErrConflict):
+				s.writePolicyRefusal(w, r, storeSeam, tenantID, principal, req, "delete", reason,
+					policyCodeConflict, "", "the policy consent request conflicts with an existing approval decision", "", false,
+					http.StatusConflict, map[string]any{
+						"hint": "start a new loosening request with a different requestId (or omit requestId) and repeat the same delete",
+					})
+			default:
+				writeErr(w, http.StatusInternalServerError, openErr)
 			}
-			writeErr(w, http.StatusInternalServerError, openErr)
 			return
 		}
 		decisionID := decision.DecisionID

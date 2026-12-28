@@ -172,6 +172,9 @@ func ownerErrorFeedback(code, message string, extra map[string]any) toolsurface.
 			case "policy_consent_expired":
 				feedback.Hint = "The hostExec policy approval decision expired or was cancelled, so the stored policy is " +
 					"unchanged. Retry the loosening with a new requestId (or no requestId) to ask again."
+			case "policy_consent_conflict":
+				feedback.Hint = "The hostExec policy loosening request conflicts with an existing approval decision under " +
+					"this requestId. Start a new loosening request with a different requestId (or omit requestId) and repeat the same hostExec document."
 			case "policy_consent_unavailable":
 				feedback.Hint = "HostExec policy loosening consent needs the deployment decision broker, which is not wired. " +
 					"Retrying cannot succeed; tighten the policy instead or ask the operator to wire decisions."

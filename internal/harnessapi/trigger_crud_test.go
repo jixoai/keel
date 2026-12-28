@@ -20,6 +20,7 @@ import (
 	"github.com/jixoai/keel/internal/access"
 	"github.com/jixoai/keel/internal/accessgate"
 	"github.com/jixoai/keel/internal/harnessext"
+	"github.com/jixoai/keel/internal/policyconsent"
 )
 
 // crudStarter records every turn request so a test can assert which prompt a
@@ -543,4 +544,48 @@ func getRaw(t *testing.T, client *http.Client, url string, tenant uuid.UUID) str
 		t.Fatalf("GET %s: %d %s", url, res.StatusCode, raw)
 	}
 	return string(raw)
+}
+
+// TestTriggerReservedApprovalSessionsRefused pins A-NEW-2 at the HTTP surface:
+// trigger create and fire refuse the derived policy-approval and plugin-approval
+// session namespaces (400) before any ownership row or turn is written.
+func TestTriggerReservedApprovalSessionsRefused(t *testing.T) {
+	env := newCRUDEnv(t)
+	tenant := uuid.New()
+	for _, tc := range []struct {
+		name      string
+		sessionID uuid.UUID
+	}{
+		{"policy approval session", policyconsent.Session(tenant)},
+		{"plugin approval session", harnessext.PluginApprovalSessionID(tenant)},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			code, _ := env.postTrigger(t, tenant, map[string]any{
+				"id":   "reserved." + strings.ReplaceAll(tc.name, " ", "."),
+				"kind": "webhook", "prompt": "p", "botId": "bot-1",
+				"sessionId": tc.sessionID.String(),
+			})
+			if code != http.StatusBadRequest {
+				t.Fatalf("create with reserved sessionId = %d, want 400", code)
+			}
+		})
+	}
+	// Defense in depth: a registration made directly through the engine before
+	// a guard (or by plugin boot code) cannot fire into the reserved namespace.
+	if _, err := env.engine.RegisterContext(context.Background(), harnessext.TriggerSpec{
+		ID: "reserved.fire.probe", Kind: harnessext.TriggerWebhook, Prompt: "p",
+		BotID: "bot-1", TenantID: tenant.String(), Enabled: true,
+		SessionID: policyconsent.Session(tenant).String(),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	code := doJSON(t, env.server.Client(), http.MethodPost,
+		env.server.URL+"/v1/triggers/reserved.fire.probe/fire", tenant,
+		map[string]any{"idempotencyKey": "reserved-fire"}, nil)
+	if code != http.StatusBadRequest {
+		t.Fatalf("fire into reserved session = %d, want 400", code)
+	}
+	if env.starter.count() != 0 {
+		t.Fatalf("refused triggers started %d turn(s), want 0", env.starter.count())
+	}
 }

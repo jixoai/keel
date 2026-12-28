@@ -387,15 +387,17 @@ func printPermissionPolicyShow(w io.Writer, row PermissionPolicyRow) *Failure {
 // `mode[,name=..][,pattern=..][,alias=..][,executable=..]` grammar, or a JSON
 // object. Rules may also arrive as --rules-json (a JSON array).
 // wantsPermissionPolicyHelp reports a leading help switch (the dispatcher
-// consumes the module/verb and passes only the leaf flags here).
+// consumes the module/verb and passes only the leaf flags here). Only the
+// first argument is inspected so flag values such as `--reason help` or
+// `--subject-id help` perform the requested write; a --help in flag position
+// is handled by flag.FlagSet.Parse (flag.ErrHelp) in parseFlags.
 func wantsPermissionPolicyHelp(args []string) bool {
-	for _, arg := range args {
-		switch strings.TrimSpace(arg) {
-		case "--help", "-h", "help":
-			return true
-		case "--":
-			return false
-		}
+	if len(args) == 0 {
+		return false
+	}
+	switch strings.TrimSpace(args[0]) {
+	case "--help", "-h", "help":
+		return true
 	}
 	return false
 }

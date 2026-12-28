@@ -22,6 +22,7 @@ import (
 	"github.com/jixoai/keel/internal/access"
 	"github.com/jixoai/keel/internal/accesswire"
 	"github.com/jixoai/keel/internal/auth"
+	"github.com/jixoai/keel/internal/execpolicy"
 	"github.com/jixoai/keel/internal/harnessext"
 	"github.com/jixoai/keel/internal/hostcmd"
 	"github.com/jixoai/keel/internal/policyconsent"
@@ -390,6 +391,12 @@ func TestPermissionPolicyExecutableRemapRequiresConsent(t *testing.T) {
 		t.Skip("host commands are unsupported on this platform; executable remap requires hostcmd.Supported()")
 	}
 	root := t.TempDir()
+	// hostcmd.NewResolver canonicalizes roots through EvalSymlinks (on stock
+	// macOS /var is a symlink to /private/var), so write and expect the
+	// canonical temp root rather than the un-resolved t.TempDir() string.
+	if canonicalRoot, err := filepath.EvalSymlinks(root); err == nil {
+		root = canonicalRoot
+	}
 	gitPath := filepath.Join(root, "git")
 	if err := os.WriteFile(gitPath, []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
 		t.Fatal(err)
@@ -699,5 +706,417 @@ func TestPolicyApprovalTerminalRefusalsAndUnwired(t *testing.T) {
 	res.Body.Close()
 	if res.StatusCode != http.StatusServiceUnavailable || !strings.Contains(string(raw), "policy_consent_unavailable") {
 		t.Fatalf("unwired broker = %d %s, want 503 policy_consent_unavailable", res.StatusCode, raw)
+	}
+}
+
+// TestPermissionPolicyCreateRemapRequiresConsent pins A-NEW-1: a create on an
+// absent bot/account/session scope enters the after-chain at its true scope
+// position, so remapping an already-allowed name to another executable is a
+// loosening requiring consent even when the tenant row allows the same name.
+func TestPermissionPolicyCreateRemapRequiresConsent(t *testing.T) {
+	if !hostcmd.Supported() {
+		t.Skip("host commands are unsupported on this platform; executable remap requires hostcmd.Supported()")
+	}
+	for _, base := range []struct {
+		name  string
+		seed  map[string]any
+		extra map[string]any
+	}{
+		{
+			name:  "tenant default deny allows git",
+			seed:  map[string]any{"default": "deny", "rules": []map[string]any{{"mode": "allow", "name": "git"}}},
+			extra: map[string]any{"default": "deny"},
+		},
+		{
+			name:  "stored tenant default allow row",
+			seed:  map[string]any{"default": "allow", "rules": []map[string]any{}},
+			extra: map[string]any{"default": "allow"},
+		},
+	} {
+		for _, subject := range []struct {
+			kind string
+			id   string
+		}{
+			{"bot", "bot-remap-" + uuid.NewString()[:8]},
+			{"account", uuid.NewString()},
+			{"session", uuid.NewString()},
+		} {
+			t.Run(base.name+"/"+subject.kind, func(t *testing.T) {
+				root := t.TempDir()
+				if canonical, err := filepath.EvalSymlinks(root); err == nil {
+					root = canonical
+				}
+				gitPath := filepath.Join(root, "git")
+				otherPath := filepath.Join(root, "other-git")
+				for _, path := range []string{gitPath, otherPath} {
+					if err := os.WriteFile(path, []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
+						t.Fatal(err)
+					}
+				}
+				env := newPolicyEnv(t, []string{root})
+				tenantSubject := map[string]any{"kind": "tenant", "id": env.tenant.String()}
+				seedBody := map[string]any{"subject": tenantSubject, "kind": "shell.host_exec", "reason": "seed base"}
+				for k, v := range base.seed {
+					seedBody[k] = v
+				}
+				if status, body := env.do(http.MethodPut, "/v1/permission-policies", seedBody); status != http.StatusCreated {
+					t.Fatalf("seed tenant policy = %d %v", status, body)
+				}
+				subjectBody := map[string]any{"kind": subject.kind, "id": subject.id}
+				candidate := map[string]any{
+					"subject": subjectBody, "kind": "shell.host_exec",
+					"rules":  []map[string]any{{"mode": "allow", "name": "git", "executable": otherPath}},
+					"reason": "create remap", "requestId": "create-remap-" + subject.kind,
+				}
+				for k, v := range base.extra {
+					candidate[k] = v
+				}
+				status, refusal := env.do(http.MethodPut, "/v1/permission-policies", candidate)
+				if status != http.StatusForbidden || refusal["code"] != "policy_not_approved" || refusal["consentRequired"] != true {
+					t.Fatalf("create remap without consent = %d %v, want 403 policy_not_approved", status, refusal)
+				}
+				if decisionID, _ := refusal["decisionId"].(string); decisionID == "" {
+					t.Fatalf("create remap refusal missing decisionId: %v", refusal)
+				}
+				reasons, _ := refusal["reasons"].([]any)
+				if !strings.Contains(strings.Join(redStates(reasons), " "), "launch target") {
+					t.Fatalf("create remap reasons = %v, want launch target", reasons)
+				}
+			})
+		}
+	}
+}
+
+// TestPermissionPolicyCanonicalTargetComparison pins NEW-4 end-to-end: a rule
+// pinning the binary PATH already resolves for the command is neutral, a pin
+// to another binary is a loosening, and dropping a pin is a loosening only
+// when PATH lands elsewhere.
+func TestPermissionPolicyCanonicalTargetComparison(t *testing.T) {
+	if !hostcmd.Supported() {
+		t.Skip("host commands are unsupported on this platform; executable targets require hostcmd.Supported()")
+	}
+	root := t.TempDir()
+	if canonical, err := filepath.EvalSymlinks(root); err == nil {
+		root = canonical
+	}
+	gitPath := filepath.Join(root, "git")
+	otherPath := filepath.Join(root, "other-git")
+	for _, path := range []string{gitPath, otherPath} {
+		if err := os.WriteFile(path, []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	env := newPolicyEnv(t, []string{root})
+	subject := map[string]any{"kind": "tenant", "id": env.tenant.String()}
+	if status, body := env.do(http.MethodPut, "/v1/permission-policies", map[string]any{
+		"subject": subject, "kind": "shell.host_exec", "default": "deny",
+		"rules": []map[string]any{{"mode": "allow", "name": "git"}},
+	}); status != http.StatusCreated {
+		t.Fatalf("seed whitelist = %d %v", status, body)
+	}
+	// Empty executable -> explicit pin to the PATH-resolved canonical binary is neutral.
+	if status, body := env.do(http.MethodPut, "/v1/permission-policies", map[string]any{
+		"subject": subject, "kind": "shell.host_exec", "default": "deny",
+		"rules": []map[string]any{{"mode": "allow", "name": "git", "executable": gitPath}},
+	}); status != http.StatusOK {
+		t.Fatalf("same-root pin = %d %v, want 200 neutral", status, body)
+	}
+	// Empty executable -> different pin is a loosening.
+	if status, body := env.do(http.MethodPut, "/v1/permission-policies", map[string]any{
+		"subject": subject, "kind": "shell.host_exec", "default": "deny",
+		"rules":     []map[string]any{{"mode": "allow", "name": "git", "executable": otherPath}},
+		"requestId": "canon-other",
+	}); status != http.StatusForbidden || body["code"] != "policy_not_approved" {
+		t.Fatalf("other-root pin = %d %v, want 403 pending", status, body)
+	}
+	// Pin to another binary -> empty is a loosening because PATH lands at gitPath.
+	updates := []struct {
+		name      string
+		exec      string
+		want      int
+		reasonSub string
+	}{
+		{"other-root pin to empty is loosening", otherPath, http.StatusForbidden, "launch target"},
+		{"same-root pin to empty is neutral", gitPath, http.StatusOK, ""},
+	}
+	for _, tc := range updates {
+		t.Run(tc.name, func(t *testing.T) {
+			// Re-seed the row directly to the pin state (the server transitions above
+			// may have opened pending decisions).
+			record, found, err := env.st.GetPermissionPolicy(context.Background(), env.tenant,
+				store.PermissionPolicyKindShellHostExec, "tenant", env.tenant.String())
+			if err != nil || !found {
+				t.Fatalf("read seeded row: found=%v err=%v", found, err)
+			}
+			record.Policy = execpolicy.Policy{Default: execpolicy.ModeDeny, Rules: []execpolicy.Rule{
+				{Mode: execpolicy.ModeAllow, Name: "git", Executable: tc.exec},
+			}}
+			record.UpdatedBy = envAccountID(env)
+			if _, _, err := env.st.UpsertPermissionPolicy(context.Background(), record); err != nil {
+				t.Fatalf("reseed pin: %v", err)
+			}
+			status, body := env.do(http.MethodPut, "/v1/permission-policies", map[string]any{
+				"subject": subject, "kind": "shell.host_exec", "default": "deny",
+				"rules": []map[string]any{{"mode": "allow", "name": "git"}},
+			})
+			if status != tc.want {
+				t.Fatalf("pin-to-empty status = %d body=%v, want %d", status, body, tc.want)
+			}
+			if tc.want == http.StatusForbidden {
+				if body["code"] != "policy_not_approved" || body["consentRequired"] != true {
+					t.Fatalf("pin-to-empty refusal = %v", body)
+				}
+				reasons, _ := body["reasons"].([]any)
+				if !strings.Contains(strings.Join(redStates(reasons), " "), tc.reasonSub) {
+					t.Fatalf("pin-to-empty reasons = %v, want %q", reasons, tc.reasonSub)
+				}
+			}
+		})
+	}
+}
+
+// TestPermissionPolicyAncestorChangedPendingRetry pins NEW-2: when an ancestor
+// chain changes while a loosening question is pending, the rendered Reasons
+// change but the decision identity does not; repeating the request re-addresses
+// the same open decision as a typed 403 pending (never a 500/ErrDecisionConflict).
+func TestPermissionPolicyAncestorChangedPendingRetry(t *testing.T) {
+	env := newPolicyEnv(t, nil)
+	tenantSubject := map[string]any{"kind": "tenant", "id": env.tenant.String()}
+	if status, body := env.do(http.MethodPut, "/v1/permission-policies", map[string]any{
+		"subject": tenantSubject, "kind": "shell.host_exec", "default": "deny",
+		"rules": []map[string]any{
+			{"mode": "allow", "name": "node"},
+			{"mode": "allow", "name": "git"},
+		},
+	}); status != http.StatusCreated {
+		t.Fatalf("seed tenant whitelist = %d %v", status, body)
+	}
+	accountSubject := map[string]any{"kind": "account", "id": uuid.NewString()}
+	candidate := map[string]any{
+		"subject": accountSubject, "kind": "shell.host_exec", "default": "deny",
+		"rules": []map[string]any{
+			{"mode": "allow", "name": "node", "alias": "nx"},
+			{"mode": "allow", "name": "git", "alias": "ng"},
+		},
+		"reason": "account create aliases", "requestId": "ancestor-retry-1",
+	}
+	status, refusal := env.do(http.MethodPut, "/v1/permission-policies", candidate)
+	if status != http.StatusForbidden || refusal["code"] != "policy_not_approved" {
+		t.Fatalf("initial loosening = %d %v", status, refusal)
+	}
+	decisionID, _ := refusal["decisionId"].(string)
+	if decisionID == "" {
+		t.Fatalf("initial loosening missing decisionId: %v", refusal)
+	}
+	// Tighten the tenant ancestor by dropping the git allow rule: the account
+	// create's widening reasons shrink from {nx, ng} to {nx}, which makes the
+	// broker's prompt differ while the immutable digest stays the same.
+	record, found, err := env.st.GetPermissionPolicy(context.Background(), env.tenant,
+		store.PermissionPolicyKindShellHostExec, "tenant", env.tenant.String())
+	if err != nil || !found {
+		t.Fatalf("read tenant policy: found=%v err=%v", found, err)
+	}
+	record.Policy = execpolicy.Policy{Default: execpolicy.ModeDeny, Rules: []execpolicy.Rule{
+		{Mode: execpolicy.ModeAllow, Name: "node"},
+	}}
+	record.UpdatedBy = envAccountID(env)
+	if _, _, err := env.st.UpsertPermissionPolicy(context.Background(), record); err != nil {
+		t.Fatalf("tighten tenant ancestor: %v", err)
+	}
+	status, retry := env.do(http.MethodPut, "/v1/permission-policies", candidate)
+	if status != http.StatusForbidden || retry["code"] != "policy_not_approved" || retry["consentRequired"] != true {
+		t.Fatalf("ancestor-changed pending retry = %d %v, want 403 policy_not_approved", status, retry)
+	}
+	if retry["decisionId"] != decisionID {
+		t.Fatalf("pending retry decisionId = %v, want existing %s", retry["decisionId"], decisionID)
+	}
+	// The pending decision is still answerable and the approved replay applies.
+	if status, answered := env.do(http.MethodPost, "/v1/policy-approvals/"+decisionID, map[string]any{"optionId": "allow"}); status != http.StatusOK {
+		t.Fatalf("answer ancestor-changed decision = %d %v", status, answered)
+	}
+	replay := map[string]any{}
+	for k, v := range candidate {
+		replay[k] = v
+	}
+	replay["decisionId"] = decisionID
+	if status, body := env.do(http.MethodPut, "/v1/permission-policies", replay); status != http.StatusCreated {
+		t.Fatalf("approved replay after ancestor change = %d %v, want 201", status, body)
+	}
+}
+
+// TestPermissionPolicyConsentOpenConflictIsTyped pins NEW-2's fallback: when
+// the derived decision id is occupied by a foreign question (no matching policy
+// approval row to re-read), the request answers typed 409 policy_consent_conflict
+// with a new-requestId hint instead of 500, and audits it.
+func TestPermissionPolicyConsentOpenConflictIsTyped(t *testing.T) {
+	env := newPolicyEnv(t, nil)
+	subject := map[string]any{"kind": "tenant", "id": env.tenant.String()}
+	if status, body := env.do(http.MethodPut, "/v1/permission-policies", map[string]any{
+		"subject": subject, "kind": "shell.host_exec", "default": "allow",
+		"rules": []map[string]any{{"mode": "deny", "name": "vite"}},
+	}); status != http.StatusCreated {
+		t.Fatalf("seed deny = %d %v", status, body)
+	}
+	record, found, err := env.st.GetPermissionPolicy(context.Background(), env.tenant,
+		store.PermissionPolicyKindShellHostExec, "tenant", env.tenant.String())
+	if err != nil || !found {
+		t.Fatalf("read seeded row: found=%v err=%v", found, err)
+	}
+	req := policyconsent.Request{
+		TenantID: env.tenant, Action: policyconsent.ActionDelete,
+		CallerAccountID: envAccountID(env), Kind: store.PermissionPolicyKindShellHostExec,
+		Subject:  access.PolicySubject{Kind: "tenant", ID: env.tenant.String()},
+		PolicyID: record.ID, BeforeRevision: record.Revision, RequestID: "conflict-1",
+	}
+	derived, err := policyconsent.DeriveRequestID(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := env.broker.Open(context.Background(), harnessext.OpenDecisionRequest{
+		TenantID: env.tenant, SessionID: policyconsent.Session(env.tenant),
+		RequestID: derived, Kind: "clarify", Prompt: "foreign question",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	status, body := env.do(http.MethodDelete, "/v1/permission-policies/"+record.ID.String()+"?requestId=conflict-1", nil)
+	if status != http.StatusConflict || body["code"] != "policy_consent_conflict" {
+		t.Fatalf("open conflict = %d %v, want 409 policy_consent_conflict", status, body)
+	}
+	if hint, _ := body["hint"].(string); !strings.Contains(hint, "different requestId") {
+		t.Fatalf("open conflict hint = %q, want a new requestId suggestion", hint)
+	}
+	events, err := env.st.ListAuthEvents(context.Background(), env.tenant,
+		store.AuthEventFilter{Kind: store.AuthEventPermissionPolicyWrite}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	audited := false
+	for _, event := range events {
+		if event.Result == store.AuthResultRefused && event.Detail["refusal_code"] == "policy_consent_conflict" {
+			audited = true
+		}
+	}
+	if !audited {
+		t.Fatalf("open conflict refusal was not audited: %+v", events)
+	}
+}
+
+// TestPolicyApprovalMachineKeyCannotProbeDecisionExistence pins A-P3: the
+// answer route authorizes the principal before looking up the decision, so a
+// machine key gets the same 403 for an unknown decision id as for an existing
+// one (no 404-vs-403 existence oracle).
+func TestPolicyApprovalMachineKeyCannotProbeDecisionExistence(t *testing.T) {
+	env := newPolicyEnv(t, nil)
+	machine := New(Config{
+		Identity:           env.st,
+		Access:             &permittingAccess{},
+		Decisions:          env.broker,
+		PermissionPolicies: env.st,
+		Logger:             testLogger(),
+	})
+	machineServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := auth.WithPrincipal(r.Context(), auth.Principal{
+			Kind: auth.PrincipalBot, TenantID: env.tenant, AccountID: envAccountID(env), BotID: "bot-x",
+		})
+		machine.ServeHTTP(w, r.WithContext(ctx))
+	}))
+	t.Cleanup(machineServer.Close)
+	code := doJSON(t, machineServer.Client(), http.MethodPost,
+		machineServer.URL+"/v1/policy-approvals/"+uuid.NewString(), env.tenant,
+		map[string]any{"optionId": "allow"}, nil)
+	if code != http.StatusForbidden {
+		t.Fatalf("machine answer on unknown decision = %d, want 403 (no existence oracle)", code)
+	}
+}
+
+// TestApprovalRoutesRefuseDerivedPolicySession pins A-NEW-3: the generic
+// session approvals list/get routes and generic decision open route refuse the
+// derived policy approval session (404) and filter policy.* rows as defense in
+// depth, even for a caller holding session.read.
+func TestApprovalRoutesRefuseDerivedPolicySession(t *testing.T) {
+	env := newPolicyEnv(t, nil)
+	api := newAuthPolicyServer(t, env)
+	seed := map[string]any{"kind": "tenant", "id": env.tenant.String()}
+	if status, body := env.do(http.MethodPut, "/v1/permission-policies", map[string]any{
+		"subject": seed, "kind": "shell.host_exec", "default": "allow",
+		"rules": []map[string]any{{"mode": "deny", "name": "vite"}},
+	}); status != http.StatusCreated {
+		t.Fatalf("seed deny = %d %v", status, body)
+	}
+	status, refusal := env.do(http.MethodDelete, "/v1/permission-policies/"+bodyPolicyID(t, env, seed), nil)
+	if status != http.StatusForbidden {
+		t.Fatalf("delete loosening = %d %v", status, refusal)
+	}
+	decisionID := refusal["decisionId"].(string)
+	policySession := policyconsent.Session(env.tenant)
+	// Generic approvals list on the derived session: 404, no decision leak.
+	listReq, _ := http.NewRequest(http.MethodGet, api.URL+"/v1/sessions/"+policySession.String()+"/approvals", nil)
+	listReq.Header.Set("X-Tenant-ID", env.tenant.String())
+	listRes, err := api.Client().Do(listReq)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := io.ReadAll(listRes.Body)
+	listRes.Body.Close()
+	if listRes.StatusCode != http.StatusNotFound || strings.Contains(string(raw), "policy.shell_host_exec") {
+		t.Fatalf("generic approvals list on policy session = %d %s, want 404 without decisions", listRes.StatusCode, raw)
+	}
+	// Generic approvals get by decision id: 404.
+	getReq, _ := http.NewRequest(http.MethodGet,
+		api.URL+"/v1/sessions/"+policySession.String()+"/approvals/"+decisionID, nil)
+	getReq.Header.Set("X-Tenant-ID", env.tenant.String())
+	getRes, err := api.Client().Do(getReq)
+	if err != nil {
+		t.Fatal(err)
+	}
+	getRes.Body.Close()
+	if getRes.StatusCode != http.StatusNotFound {
+		t.Fatalf("generic approvals get on policy session = %d, want 404", getRes.StatusCode)
+	}
+	// Generic decision open on the derived session: 404 before opening anything.
+	openReq, _ := http.NewRequest(http.MethodPost, api.URL+"/v1/sessions/"+policySession.String()+"/decisions",
+		strings.NewReader(`{"kind":"clarify","prompt":"minted in derived session","options":[{"id":"a","label":"A"}]}`))
+	openReq.Header.Set("X-Tenant-ID", env.tenant.String())
+	openReq.Header.Set("Content-Type", "application/json")
+	openRes, err := api.Client().Do(openReq)
+	if err != nil {
+		t.Fatal(err)
+	}
+	openRes.Body.Close()
+	if openRes.StatusCode != http.StatusNotFound {
+		t.Fatalf("generic open decision on policy session = %d, want 404", openRes.StatusCode)
+	}
+	// Defense in depth on an ordinary session: list/get never expose a policy.*
+	// row even if one exists in that session namespace.
+	ordinary := uuid.New()
+	policyRow, _, err := env.broker.Open(context.Background(), harnessext.OpenDecisionRequest{
+		TenantID: env.tenant, SessionID: ordinary, RequestID: "ordinary-policy-row",
+		Kind: policyconsent.Kind, Prompt: "policy row in ordinary session",
+		Options: []harnessext.DecisionOption{{ID: "allow", Label: "Allow"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ordinaryList, _ := http.NewRequest(http.MethodGet, api.URL+"/v1/sessions/"+ordinary.String()+"/approvals", nil)
+	ordinaryList.Header.Set("X-Tenant-ID", env.tenant.String())
+	ordinaryRes, err := api.Client().Do(ordinaryList)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, _ = io.ReadAll(ordinaryRes.Body)
+	ordinaryRes.Body.Close()
+	if ordinaryRes.StatusCode != http.StatusOK || strings.Contains(string(raw), policyRow.DecisionID) {
+		t.Fatalf("ordinary approvals list leaked policy row = %d %s", ordinaryRes.StatusCode, raw)
+	}
+	ordinaryGet, _ := http.NewRequest(http.MethodGet,
+		api.URL+"/v1/sessions/"+ordinary.String()+"/approvals/"+policyRow.DecisionID, nil)
+	ordinaryGet.Header.Set("X-Tenant-ID", env.tenant.String())
+	ordinaryGetRes, err := api.Client().Do(ordinaryGet)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ordinaryGetRes.Body.Close()
+	if ordinaryGetRes.StatusCode != http.StatusNotFound {
+		t.Fatalf("ordinary approval get of policy row = %d, want 404", ordinaryGetRes.StatusCode)
 	}
 }

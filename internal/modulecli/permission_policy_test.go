@@ -363,3 +363,42 @@ func TestPermissionPolicyNoWaitAndHelp(t *testing.T) {
 		t.Fatalf("help reached the transport")
 	}
 }
+
+// TestPermissionPolicyHelpFlagValuesPerformWrite pins NEW-5: help is only a
+// leading switch; `--reason help` and `--subject-id help` are ordinary flag
+// values and must reach the transport as writes instead of exiting 0 usage.
+func TestPermissionPolicyHelpFlagValuesPerformWrite(t *testing.T) {
+	writer := &fakePermissionPolicyWriter{
+		row: PermissionPolicyRow{
+			ID: "p-1", Kind: "shell.host_exec", Subject: PermissionPolicySubject{Kind: "tenant", ID: "help"},
+			Default: "allow", Revision: 1,
+		},
+	}
+	code, stdout, stderr := policyDispatch(t, writer, "policy", "set",
+		"--subject-kind", "tenant", "--subject-id", "help", "--default", "allow",
+		"--reason", "help", "--request-id", "help-req", "--json")
+	requireExit(t, code, ExitOK, stderr)
+	if len(writer.setReqs) != 1 {
+		t.Fatalf("set requests = %d, want 1 (help scanned a flag value)", len(writer.setReqs))
+	}
+	req := writer.setReqs[0]
+	if req.Subject == nil || req.Subject.ID != "help" || req.Reason != "help" || req.RequestID != "help-req" {
+		t.Fatalf("set request = %+v", req)
+	}
+	if !strings.Contains(stdout, `"id": "p-1"`) {
+		t.Fatalf("set stdout = %q", stdout)
+	}
+	code, _, stderr = policyDispatch(t, writer, "policy", "delete", "p-1", "--reason", "help", "--json")
+	requireExit(t, code, ExitOK, stderr)
+	if len(writer.deleteReqs) != 1 || writer.deleteReqs[0].Reason != "help" {
+		t.Fatalf("delete requests = %+v", writer.deleteReqs)
+	}
+	// A leading --help switch is still handled as usage help.
+	code, stdout, stderr = policyDispatch(t, writer, "policy", "set", "--help")
+	if code != ExitOK || !strings.Contains(stdout, "Usage:") || stderr != "" {
+		t.Fatalf("leading --help = exit %d stdout=%q stderr=%q", code, stdout, stderr)
+	}
+	if len(writer.setReqs) != 1 {
+		t.Fatalf("leading --help reached transport")
+	}
+}

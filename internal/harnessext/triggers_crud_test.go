@@ -531,3 +531,47 @@ func TestTriggerUpdateRacingFireKeepsAudit(t *testing.T) {
 		engine.Close()
 	}
 }
+
+// TestTriggerEngineReservedSessionGuard pins A-NEW-2 at the engine seam: when
+// the deployment wires ReservedSessionID (serve passes serveReservedSessionID),
+// registration and direct Fire both refuse a trigger pinned to a derived
+// decision namespace before creating ownership or starting a turn.
+func TestTriggerEngineReservedSessionGuard(t *testing.T) {
+	starter := &countingStarter{}
+	bots := &fakeTriggerBot{botID: "bot-a", account: uuid.New()}
+	owner := &recordingTriggerOwner{}
+	tenant := uuid.New()
+	reserved := uuid.New()
+	engine := NewTriggerEngine(TriggerEngineOptions{
+		Starter: starter, Logger: testLogger(), Bots: bots, Ownership: owner,
+		ReservedSessionID: func(tenantID, sessionID uuid.UUID) bool {
+			return tenantID == tenant && sessionID == reserved
+		},
+	})
+	t.Cleanup(engine.Close)
+	if _, err := engine.Register(TriggerSpec{
+		ID: "reserved.engine", Kind: TriggerWebhook, Prompt: "p", BotID: "bot-a",
+		TenantID: tenant.String(), Enabled: true, Owner: crudOwner,
+		SessionID: reserved.String(),
+	}); !errors.Is(err, ErrInvalidTrigger) {
+		t.Fatalf("engine registration with reserved session = %v, want ErrInvalidTrigger", err)
+	}
+	engine.reservedSessionID = nil // simulate a legacy direct registration with the guard off
+	if _, err := engine.Register(TriggerSpec{
+		ID: "reserved.legacy", Kind: TriggerWebhook, Prompt: "p", BotID: "bot-a",
+		TenantID: tenant.String(), Enabled: true, Owner: crudOwner,
+		SessionID: reserved.String(),
+	}); err != nil {
+		t.Fatalf("legacy direct registration: %v", err)
+	}
+	engine.reservedSessionID = func(tenantID, sessionID uuid.UUID) bool {
+		return tenantID == tenant && sessionID == reserved
+	}
+	if _, err := engine.Fire(context.Background(), "reserved.legacy", tenant,
+		FireRequest{IdempotencyKey: "reserved-fire"}); !errors.Is(err, ErrInvalidTrigger) {
+		t.Fatalf("engine fire into reserved session = %v, want ErrInvalidTrigger", err)
+	}
+	if starter.count() != 0 {
+		t.Fatalf("reserved-session trigger started %d turn(s), want 0", starter.count())
+	}
+}

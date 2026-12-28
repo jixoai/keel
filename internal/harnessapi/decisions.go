@@ -156,6 +156,9 @@ func (s *Server) openDecision(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusServiceUnavailable, errors.New("decisions are not wired"))
 		return
 	}
+	if s.refusePolicyApprovalSession(w, tenantID, sessionID, "policy approval decisions are managed through /v1/policy-approvals/{decisionId}") {
+		return
+	}
 	if !s.requireWritableSession(w, r, tenantID, sessionID) {
 		return
 	}

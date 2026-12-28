@@ -162,6 +162,16 @@ type ownerHostExecPlan struct {
 	ConsentID  uuid.UUID
 	ApprovedBy string
 	Replayed   bool
+	// BeforeRevision is the stored row revision the consent request was bound
+	// to (0 for a create); commit uses it as the compare-and-swap expectation
+	// so two concurrent replays of one approved change apply once.
+	BeforeRevision int64
+	// PolicyID is the existing row id bound into the consent digest (zero for
+	// a create).
+	PolicyID uuid.UUID
+	// Request is the exact consent request the operator approved or opened.
+	// It lets a CAS-conflict replay verify the applied revision-1 change.
+	Request policyconsent.Request
 }
 
 func sameOwnerHostExecDocument(existing store.PermissionPolicyRecord, candidate access.PermissionPolicy) bool {
@@ -270,9 +280,18 @@ func (b *ownerToolBackend) prepareHostExecPolicy(ctx context.Context, tenantID u
 	}
 	var checker func(index int, path string) (string, error)
 	var names []string
+	var launchTarget access.LaunchTargetResolver
 	if roots != nil {
 		resolver := hostcmd.NewResolver(roots, forbidden)
 		checker = func(_ int, path string) (string, error) { return resolver.ResolveExecutable(path) }
+		launchTarget = func(name, executable string) (string, bool) {
+			if strings.TrimSpace(executable) != "" {
+				canonical, err := resolver.ResolveExecutable(executable)
+				return canonical, err == nil
+			}
+			canonical, err := resolver.ResolveCommand(name)
+			return canonical, err == nil
+		}
 		seen := map[string]bool{}
 		for _, root := range resolver.HostExecutableRoots() {
 			entries, readErr := os.ReadDir(root)
@@ -307,7 +326,7 @@ func (b *ownerToolBackend) prepareHostExecPolicy(ctx context.Context, tenantID u
 		TenantID: tenantID, AccountID: principal.AccountID, BotID: principal.BotID, SessionID: sessionID,
 	}
 	escalation, err := access.DescribeEscalation(ctx, source, callerChain,
-		store.PermissionPolicyKindShellHostExec, normalized, names)
+		store.PermissionPolicyKindShellHostExec, normalized, names, launchTarget)
 	if err != nil {
 		b.auditHostExecRefusal(ctx, tenantID, principal, botID, action, map[string]any{
 			"refusal_code": toolsurface.CodeBackendFailed, "error": err.Error(),
@@ -339,7 +358,7 @@ func (b *ownerToolBackend) prepareHostExecPolicy(ctx context.Context, tenantID u
 	}
 	botChain := b.ownerHostExecChain(ctx, tenantID, botID)
 	loosening, err := access.DescribeLoosening(ctx, source, botChain,
-		store.PermissionPolicyKindShellHostExec, normalized.Subject, &normalized, names)
+		store.PermissionPolicyKindShellHostExec, normalized.Subject, &normalized, names, launchTarget)
 	if err != nil {
 		b.auditHostExecRefusal(ctx, tenantID, principal, botID, action, map[string]any{
 			"refusal_code": toolsurface.CodeBackendFailed, "error": err.Error(),
@@ -347,27 +366,30 @@ func (b *ownerToolBackend) prepareHostExecPolicy(ctx context.Context, tenantID u
 		result := ownerRefusalResult(toolsurface.CodeBackendFailed, "compare hostExec policy: "+err.Error(), map[string]any{"botId": botID})
 		return nil, &result
 	}
-	plan := &ownerHostExecPlan{Normalized: normalized, Existing: existing, Loosening: loosening}
-	if existing != nil && sameOwnerHostExecDocument(*existing, normalized) {
-		// Identical policy document: replay under the same requestId (or an
-		// update that changes no hostExec field) is a no-op, never a revision bump.
-		if update {
-			plan.Replayed = true
-			return plan, nil
-		}
-		if strings.TrimSpace(input.RequestID) != "" {
-			plan.Replayed = true
-			return plan, nil
-		}
-	}
-	if len(loosening) == 0 {
-		return plan, nil
-	}
 	var beforeRevision int64
 	var policyID uuid.UUID
 	if existing != nil {
 		beforeRevision = existing.Revision
 		policyID = existing.ID
+	}
+	plan := &ownerHostExecPlan{
+		Normalized: normalized, Existing: existing, Loosening: loosening,
+		BeforeRevision: beforeRevision, PolicyID: policyID,
+	}
+	handle := strings.TrimSpace(input.Consent)
+	// Identical policy document: a no-op replay only when no consent handle is
+	// supplied. An identical-document update that DOES supply a handle must go
+	// through policyconsent.Verify below, or a self-minted/denied handle would
+	// be accepted just because the stored state already matches the request
+	// (NEW-6; the HTTP path applies the same rule).
+	if existing != nil && sameOwnerHostExecDocument(*existing, normalized) && handle == "" {
+		if update || strings.TrimSpace(input.RequestID) != "" {
+			plan.Replayed = true
+			return plan, nil
+		}
+	}
+	if len(loosening) == 0 && handle == "" {
+		return plan, nil
 	}
 	request := policyconsent.Request{
 		TenantID: tenantID, Action: action,
@@ -376,6 +398,7 @@ func (b *ownerToolBackend) prepareHostExecPolicy(ctx context.Context, tenantID u
 		Candidate: &normalized, PolicyID: policyID, BeforeRevision: beforeRevision,
 		RequestID: input.RequestID, Reasons: loosening,
 	}
+	plan.Request = request
 	refusalExtra := func(code string, decisionID string, pending bool, extra map[string]any) map[string]any {
 		out := map[string]any{
 			"code": code, "botId": botID, "reasons": loosening,
@@ -409,7 +432,6 @@ func (b *ownerToolBackend) prepareHostExecPolicy(ctx context.Context, tenantID u
 		}
 		b.auditHostExecRefusal(ctx, tenantID, principal, botID, action, detail)
 	}
-	handle := strings.TrimSpace(input.Consent)
 	if handle != "" {
 		if decisions == nil {
 			auditPending("policy_consent_unavailable", "", "")
@@ -419,6 +441,19 @@ func (b *ownerToolBackend) prepareHostExecPolicy(ctx context.Context, tenantID u
 			return nil, &result
 		}
 		verified, verifyErr := policyconsent.Verify(ctx, decisions, request, handle)
+		if verifyErr != nil && existing != nil && sameOwnerHostExecDocument(*existing, normalized) {
+			// An already-applied update replay: the stored row equals the
+			// candidate and the handle verifies against the revision-1 request
+			// (mirrors the HTTP applied-replay fallback). A self-minted or
+			// unrelated handle still fails below (NEW-6).
+			replayReq := appliedOwnerHostExecReplayRequest(request, *existing)
+			if replayed, replayErr := policyconsent.Verify(ctx, decisions, replayReq, handle); replayErr == nil {
+				plan.Replayed = true
+				plan.ConsentID = replayed.DecisionID
+				plan.ApprovedBy = replayed.AnsweredBy
+				return plan, nil
+			}
+		}
 		if verifyErr != nil {
 			code := "policy_consent_invalid"
 			statusLabel := ""
@@ -460,14 +495,26 @@ func (b *ownerToolBackend) prepareHostExecPolicy(ctx context.Context, tenantID u
 	}
 	decision, openErr := policyconsent.Open(ctx, decisions, request)
 	if openErr != nil {
-		auditPending("policy_consent_unavailable", "", "")
-		code := toolsurface.CodeBackendFailed
-		if errors.Is(openErr, policyconsent.ErrUnavailable) {
-			code = toolsurface.CodePermissionDenied
+		switch {
+		case errors.Is(openErr, policyconsent.ErrUnavailable):
+			auditPending("policy_consent_unavailable", "", "")
+			result := ownerRefusalResult(toolsurface.CodePermissionDenied,
+				"open hostExec policy approval: "+openErr.Error(), refusalExtra("policy_consent_unavailable", "", false, nil))
+			return nil, &result
+		case errors.Is(openErr, policyconsent.ErrConflict):
+			auditPending("policy_consent_conflict", "", "")
+			result := ownerRefusalResult(toolsurface.CodePermissionDenied,
+				"the hostExec policy loosening request conflicts with an existing approval decision: "+openErr.Error(),
+				refusalExtra("policy_consent_conflict", "", false, map[string]any{
+					"hint": "start a new loosening request with a different requestId (or omit requestId) and repeat the same hostExec document",
+				}))
+			return nil, &result
+		default:
+			auditPending("policy_consent_unavailable", "", "")
+			result := ownerRefusalResult(toolsurface.CodeBackendFailed,
+				"open hostExec policy approval: "+openErr.Error(), refusalExtra("policy_consent_unavailable", "", false, nil))
+			return nil, &result
 		}
-		result := ownerRefusalResult(code,
-			"open hostExec policy approval: "+openErr.Error(), refusalExtra("policy_consent_unavailable", "", false, nil))
-		return nil, &result
 	}
 	decisionID := decision.DecisionID
 	switch decision.Status {
@@ -509,8 +556,27 @@ func (b *ownerToolBackend) prepareHostExecPolicy(ctx context.Context, tenantID u
 	}
 }
 
+// appliedOwnerHostExecReplayRequest rebuilds the consent request an
+// already-applied stored row was approved for: the revision is one past the
+// approved before-revision, and a revision-1 row was a create.
+func appliedOwnerHostExecReplayRequest(req policyconsent.Request, existing store.PermissionPolicyRecord) policyconsent.Request {
+	replay := req
+	if existing.Revision <= 1 {
+		replay.BeforeRevision = 0
+		replay.PolicyID = uuid.Nil
+	} else {
+		replay.BeforeRevision = existing.Revision - 1
+		replay.PolicyID = existing.ID
+	}
+	return replay
+}
+
 // commitHostExecPolicy writes the bot-scope row of a prepared hostExec plan and
-// returns the outcome carried into the tool result.
+// returns the outcome carried into the tool result. It uses compare-and-swap on
+// the before revision the consent was bound to, so two concurrent replays of
+// one operator-approved change apply exactly once; the loser verifies its
+// handle against the already-applied revision-1 request and returns the stored
+// row (NEW-3, mirroring the HTTP CAS replay fallback).
 func (b *ownerToolBackend) commitHostExecPolicy(ctx context.Context, tenantID uuid.UUID, botID string,
 	plan *ownerHostExecPlan) (*ownerHostExecOutcome, *agentcore.AgentToolResult) {
 	if plan == nil {
@@ -525,15 +591,30 @@ func (b *ownerToolBackend) commitHostExecPolicy(ctx context.Context, tenantID uu
 		recordID = plan.Existing.ID
 	}
 	normalized := plan.Normalized
-	stored, created, err := b.store.UpsertPermissionPolicy(ctx, store.PermissionPolicyRecord{
+	stored, created, err := b.store.UpsertPermissionPolicyCAS(ctx, store.PermissionPolicyRecord{
 		ID: recordID, TenantID: tenantID, Kind: normalized.Kind,
 		SubjectKind: normalized.Subject.Kind, SubjectID: normalized.Subject.ID,
 		Policy:    execpolicy.Policy{Default: normalized.Default, Rules: normalized.Rules},
 		CreatedBy: normalized.CreatedBy, UpdatedBy: normalized.UpdatedBy,
 		UpdatedReason:     normalized.UpdatedReason,
 		ConsentDecisionID: plan.ConsentID, ApprovedBy: plan.ApprovedBy,
-	})
+	}, plan.BeforeRevision)
 	if err != nil {
+		if plan.ConsentID != uuid.Nil &&
+			(errors.Is(err, store.ErrPermissionPolicyRevisionConflict) || errors.Is(err, store.ErrPermissionPolicyExists)) {
+			if current, found, lookupErr := b.store.GetPermissionPolicy(ctx, tenantID, normalized.Kind,
+				normalized.Subject.Kind, normalized.Subject.ID); lookupErr == nil && found &&
+				sameOwnerHostExecDocument(current, normalized) {
+				replayReq := appliedOwnerHostExecReplayRequest(plan.Request, current)
+				b.mu.RLock()
+				decisions := b.policyDecisions
+				b.mu.RUnlock()
+				if _, verifyErr := policyconsent.Verify(ctx, decisions, replayReq, plan.ConsentID.String()); verifyErr == nil {
+					return &ownerHostExecOutcome{Policy: &current, Created: false, ConsentID: plan.ConsentID,
+						Approved: plan.ApprovedBy, Reasons: plan.Loosening}, nil
+				}
+			}
+		}
 		result, _ := ownerStoreResultExtra("write bot hostExec policy", err, map[string]any{"botId": botID})
 		return nil, &result
 	}

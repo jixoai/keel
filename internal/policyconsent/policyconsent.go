@@ -78,6 +78,11 @@ var (
 	ErrInvalid = fmt.Errorf("%w: the consent handle does not authorize this change", ErrNotApproved)
 	// ErrUnavailable reports that the decision primitive is not wired.
 	ErrUnavailable = errors.New("policy consent requires the decision broker, which is not wired")
+	// ErrConflict reports that the derived decision id is already occupied by a
+	// question this request cannot re-address (the broker refused a different
+	// kind/prompt and no matching policy approval row was found). Callers return
+	// a typed conflict/hint-new-requestId refusal; never a 500.
+	ErrConflict = errors.New("policy consent request conflicts with an existing decision")
 )
 
 // Request describes one loosening change whose consent is requested or verified.
@@ -227,7 +232,14 @@ func Prompt(req Request) string {
 
 // Open creates (or returns the existing) durable approval question for req.
 // Repeating the same change with the same caller and requestId re-addresses the
-// same row instead of duplicating it.
+// same row instead of duplicating it. The decision identity and request digest
+// bind only the immutable change (kind, subject, action, policy id, before
+// revision, canonical candidate, caller, requestId); the rendered Reasons are
+// human-readable and can legitimately change when an ancestor chain changes
+// while a question is pending. The broker compares the rendered prompt, so an
+// ErrDecisionConflict for the same derived decision id is resolved by
+// re-reading that exact policy approval row; anything else is a typed
+// ErrConflict (never an untyped broker error/500).
 func Open(ctx context.Context, broker *harnessext.DecisionBroker, req Request) (harnessext.Decision, error) {
 	if broker == nil {
 		return harnessext.Decision{}, ErrUnavailable
@@ -248,6 +260,14 @@ func Open(ctx context.Context, broker *harnessext.DecisionBroker, req Request) (
 		},
 	})
 	if err != nil {
+		if errors.Is(err, harnessext.ErrDecisionConflict) {
+			expected := harnessext.DecisionIDFor(req.TenantID, Session(req.TenantID), requestID)
+			if existing, found := broker.Get(ctx, req.TenantID, Session(req.TenantID), expected); found &&
+				existing.Kind == Kind && existing.RequestID == requestID {
+				return existing, nil
+			}
+			return harnessext.Decision{}, fmt.Errorf("%w: %v", ErrConflict, err)
+		}
 		return harnessext.Decision{}, fmt.Errorf("policyconsent: open approval: %w", err)
 	}
 	return decision, nil

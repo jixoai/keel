@@ -2772,10 +2772,11 @@ func newProductLayer(ctx context.Context, st *store.Store, hub *httpapi.Hub, ker
 		// The durable cursor makes an interval/cron trigger replay what it
 		// missed while the process was down; the task log creates the initial
 		// card as part of a fire (task-log: 会话起步即有卡).
-		State:     triggerState,
-		Tasks:     taskLog,
-		Bots:      triggerOwnership,
-		Ownership: triggerOwnership,
+		State:             triggerState,
+		Tasks:             taskLog,
+		Bots:              triggerOwnership,
+		Ownership:         triggerOwnership,
+		ReservedSessionID: serveReservedSessionID,
 	})
 
 	// The super-agent queue is selected by [modules.superagent]. The plugin owns
@@ -3393,10 +3394,6 @@ func newProductLayer(ctx context.Context, st *store.Store, hub *httpapi.Hub, ker
 	return layer, nil
 }
 
-// newBotSessionStarter is the bot invoke/team start seam. It writes the session
-// ownership (bot → account, initiator, optional team mission) before committing
-// the turn, so a new session is private from its first row. The turn itself goes
-// through the same TurnStarter triggers and sub-agents use.
 // serveReservedSessionID reports the tenant-derived decision namespaces a
 // client must never create/claim through POST /v1/sessions: plugin approvals
 // and policy approvals (change keel-bash-host-exec, #621; S3).
@@ -3416,6 +3413,10 @@ func permissionPolicyStore(st *store.Store) harnessapi.PermissionPolicyStore {
 	return st
 }
 
+// newBotSessionStarter is the bot invoke/team start seam. It writes the session
+// ownership (bot → account, initiator, optional team mission) before committing
+// the turn, so a new session is private from its first row. The turn itself goes
+// through the same TurnStarter triggers and sub-agents use.
 func newBotSessionStarter(st *store.Store, starter *harnessext.TurnStarter) func(context.Context, harnessapi.BotSessionRequest) (harnessapi.BotSessionResult, error) {
 	return func(ctx context.Context, request harnessapi.BotSessionRequest) (harnessapi.BotSessionResult, error) {
 		if st == nil || starter == nil {

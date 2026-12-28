@@ -84,12 +84,15 @@ func (s *Server) answerPolicyApproval(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, err)
 		return
 	}
-	if _, found := s.cfg.Decisions.Get(r.Context(), tenantID, policyconsent.Session(tenantID), decisionID); !found {
-		writeIdentityError(w, http.StatusNotFound, "approval_not_found", "policy approval decision not found")
-		return
-	}
+	// Authorize the answer principal before looking up the decision, so a
+	// machine key gets the same refusal whether or not the decision exists
+	// (no 404-vs-403 existence oracle).
 	actor, actorKind, allowed := s.authorizePolicyDecisionAnswer(w, r, tenantID)
 	if !allowed {
+		return
+	}
+	if _, found := s.cfg.Decisions.Get(r.Context(), tenantID, policyconsent.Session(tenantID), decisionID); !found {
+		writeIdentityError(w, http.StatusNotFound, "approval_not_found", "policy approval decision not found")
 		return
 	}
 	decision, duplicate, err := s.cfg.Decisions.Answer(r.Context(), harnessext.AnswerDecisionRequest{
