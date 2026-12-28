@@ -41,6 +41,20 @@ type LogStore interface {
 	// (tenant, session) pair does not exist.
 	LoadEvents(ctx context.Context, tenantID, sessionID uuid.UUID, afterSeq int64, limit int) ([]Event, error)
 
+	// LoadEventsReverse returns up to limit events with seq < beforeSeq, in
+	// ascending seq order (beforeSeq <= 0 means "from the newest row"). It is
+	// the reverse cursor counterpart of LoadEvents used by the turn-aligned
+	// range read (jixoai/keel#681); a foreign or missing session answers
+	// ErrNotFound when the page is empty, exactly like LoadEvents.
+	LoadEventsReverse(ctx context.Context, tenantID, sessionID uuid.UUID, beforeSeq int64, limit int) ([]Event, error)
+
+	// LoadTurnBoundaries returns up to limit user.message seqs in ascending
+	// order. afterSeq (> 0) and beforeSeq (> 0) bound the search strictly;
+	// reverse selects the newest-first scan (returned ascending). The
+	// user.message boundary is the chat surface's turn identity, so the
+	// turn-aligned range read finds page edges without scanning payloads.
+	LoadTurnBoundaries(ctx context.Context, tenantID, sessionID uuid.UUID, afterSeq, beforeSeq int64, limit int, reverse bool) ([]int64, error)
+
 	// TaskLedgerSeq returns the newest committed task.* sequence below
 	// beforeSeq (beforeSeq <= 0 means "no bound"), or 0 when the session has
 	// none. It is the session-scoped indexed MAX the task projection's

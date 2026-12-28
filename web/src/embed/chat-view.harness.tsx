@@ -18,7 +18,7 @@
 //
 // The event log is ordinary text in the harness (above the view); the test
 // reads it with `texts()`, the same way the terminal host reports the app.
-import { host, mount, signal, Text, View } from "nsh";
+import { effect, host, mount, signal, Text, View } from "nsh";
 import { KeelHarnessChatView } from "./chat-view";
 import type {
   ChatViewComposerOptions,
@@ -282,6 +282,20 @@ const chatView = () => (
     onSessionChange={(id) => log(`session:${id ?? "null"}`)}
   />
 );
+
+// Windowed-mode evidence (jixoai/keel#681): logs each window state change
+// (`win:<loadedTurns>:<hasOlder>:<hasNewer>:<tailBoundarySeq>`) so TUI cases
+// can assert the initial 100-turn page and the sentinel-driven loads without
+// reaching into the test module's store instance.
+let lastWindowLog = "";
+effect(() => {
+  const state = store.windowState();
+  if (!state) return;
+  const text = `win:${state.loadedTurns}:${state.hasOlder}:${state.hasNewer}:${state.tailBoundarySeq}`;
+  if (text === lastWindowLog) return;
+  lastWindowLog = text;
+  log(text);
+});
 
 function Harness() {
   if (params.shell) {

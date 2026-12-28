@@ -1079,25 +1079,33 @@ export function TurnRow(props: {
   };
   const streaming = () => {
     const turn = props.turn();
-    return props.isLastRunning() && turn.status === "running" && !!props.partialText();
+    return !!turn && props.isLastRunning() && turn.status === "running" && !!props.partialText();
   };
   /** The streaming preview lands inside the last segment — the place the
    * committed text will occupy — and only floats free before any segment
    * exists (C7). */
-  const streamInSegment = () => streaming() && props.turn().workSegments.length > 0;
+  const streamInSegment = () => streaming() && (props.turn()?.workSegments.length ?? 0) > 0;
   /** The running turn's persistent loading state: whole turn (before words,
    * streaming, thinking, tool calls) except while parked on an approval. A
    * settling turn is still an open run (the verifier is working), so it keeps
    * the indicator too. */
-  const runningActive = () =>
-    (props.turn().status === "running" || props.turn().status === "settling") && !props.waiting();
+  const runningActive = () => {
+    const turn = props.turn();
+    return !!turn && (turn.status === "running" || turn.status === "settling") && !props.waiting();
+  };
   // A running turn with no ledger timestamp still needs a started-at
   // reference for 工作中 N 秒. Remember when this turn (in this session) was
   // first seen running; the reference is local to the renderer and never
   // written into the view. A turn change or settle resets it.
-  const localRunKey = () => `${props.sessionId()}:${props.turn().turnId}`;
+  // A recycled row can briefly read an evicted turn (windowed prepend) or a
+  // sentinel cell between renders: the guarded key keeps the effect safe.
+  const localRunKey = () => {
+    const turn = props.turn();
+    return turn ? `${props.sessionId()}:${turn.turnId}` : "";
+  };
   effect(() => {
     const key = localRunKey();
+    if (!key) return;
     const active = runningActive();
     const current = untracked(localRunStart);
     if (!active) {
@@ -1109,7 +1117,7 @@ export function TurnRow(props: {
   });
   cleanup(() => {
     const key = localRunKey();
-    if (untracked(localRunStart)?.key === key) localRunStart.set(null);
+    if (key && untracked(localRunStart)?.key === key) localRunStart.set(null);
   });
   /** The turn's merged assistant text: what 复制 puts on the clipboard, tool
    * JSON excluded (C3). */

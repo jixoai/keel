@@ -1,0 +1,325 @@
+# Design: keel-streaming-window
+
+> Issue #681. Context: `web/src/data/core.ts` (fixed `windowTurns: 500`,
+> `{ limit: 2000 }`), `packages/chat-surface/src/engine.ts` (`fillFromSource`),
+> `packages/chat-surface/src/projection.ts` (`trimTurns` at 1299),
+> `internal/httpapi/server.go` (`listEvents` at 887, `streamEvents` at 1153),
+> `internal/kernel/read.go` (`LoadEvents` at 11-30, clamp 1000/200).
+
+## 1. Turn boundary
+
+A turn in Keel is identified by its `user.message` (the chat surface derives
+`t_<seq>` when no explicit `turnId` is present; queue/guide consumption and
+`run.finished` attach to the newest open turn). The backend therefore defines:
+
+- **turn boundary event**: `kind = 'user.message'`.
+- A **segment** starts at a `user.message` seq and covers every event up to
+  (not including) the next `user.message`.
+- A session with no `user.message` (e.g. only system/compaction rows) is one
+  implicit segment starting at seq 1, so paging still works.
+- A **running/open turn** is just the last segment: it has no terminator; the
+  SSE range read returns it as the newest page, and live tail frames continue
+  from `after=<last returned seq>` over the existing `/events/stream`.
+- **Compaction** events are ordinary rows inside their seq's segment; they are
+  never dropped and never split a segment.
+
+## 2. `GET /v1/sessions/{id}/events/range` (QueryDB → PIPE → SSE)
+
+Query parameters:
+
+| param | meaning |
+|---|---|
+| `before=<seq>` | exclusive upper bound: return turns whose events are all `< before`. Used to page older history. |
+| `after=<seq>` | exclusive lower bound: return events `> after`, used to page newer history. |
+| `turns=<n>` | number of `user.message` boundaries per page; default 100, min 1, max 500. |
+| `limit` (optional) | per-row scan/page size for the internal keyset scan, clamped to 200. Not the RPC page size. |
+
+Exactly one of `before` / `after` may be set; neither means "newest tail page".
+Both set is 400 (ambiguous direction). Unknown query values are 400.
+
+**Wire format** — SSE (`Content-Type: text/event-stream`), one frame per event:
+
+```
+id: <seq>
+event: <kind>
+data: <payload json>
+
+```
+
+and one terminal metadata frame (no `id:` line — never a cursor):
+
+```
+event: range
+data: {"direction":"older","nextBeforeSeq":N,"nextAfterSeq":M,"hasOlder":true,"hasNewer":false,"turns":100}
+```
+
+- Events stream in ascending seq order within the page.
+- `nextBeforeSeq` = first seq in the page (use as `before=` for the next older
+  page); `nextAfterSeq` = last seq in the page (use as `after=` for the next
+  newer page).
+- `hasOlder` / `hasNewer` tell the client whether another page exists in that
+  direction (computed by probing one boundary/row past the page edge — indexed
+  keyset query, no full scan).
+- **First frame** is a `range.start` metadata frame? No — keep it minimal:
+  only the terminal `range` frame; the client uses the events plus the
+  terminal frame. (If a page has zero events the response still emits the
+  terminal `range` frame and ends with 200.)
+- Read errors before headers → normal JSON error (404 missing/foreign session,
+  400 bad params, 503 unwired). Mid-stream errors close the stream (client
+  sees a short body and can retry from its last cursor).
+
+**Server memory discipline**:
+
+- The store method `LoadEventsRange(ctx, tenant, session, EventRangeQuery)`
+  takes `{Before, After, Turns, ScanPage}` and returns an iterator-like page
+  reader (`EventRangePage{ Events []Event; NextBefore, NextAfter int64; HasOlder, HasNewer bool; More bool }`) — the HTTP handler loops pages and
+  flushes each frame.
+- Boundary discovery: a single indexed query over `user.message` seqs below/
+  above the cursor (`WHERE kind='user.message' AND seq < before ORDER BY seq
+  DESC LIMIT turns+1`, and similarly for `after`/forward) using the primary
+  key/tenant index — O(turns).
+- Row streaming: keyset scan `WHERE seq > cursor AND seq < upper ORDER BY seq
+  LIMIT ScanPage`, repeated; each page is emitted then released. The handler
+  never holds more than one scan page in memory (≤ 200 rows) + the boundary
+  array (≤ 500 seqs).
+- For the newest page (`before=0`, `after=0`): find the newest `turns`
+  `user.message` boundaries with `ORDER BY seq DESC LIMIT turns`, then scan
+  from the oldest of them to the end (open turn included).
+- For `after>0`: scan rows `> after`; stop at the first `user.message` beyond
+  the boundary window (turns counted in the forward direction); `hasNewer`
+  probes one more boundary or one more row.
+- For `before>0`: find the newest `turns` boundaries `< before`; scan rows from
+  that oldest boundary up to (exclusive) `before`. `hasOlder` probes one older
+  boundary or row.
+
+This is `QueryDB → PIPE → SSE`: the DB row iterator feeds an event channel / the
+writer directly; rows are marshalled and flushed one at a time.
+
+**Compaction / running turn / edge cases**:
+
+- Running turn: no terminator needed; the newest page includes every row up to
+  the current tail at the time of the snapshot query. Events committed after
+  the range scan starts are delivered by the live `/events/stream` from the
+  client's watermark.
+- Compaction rows are returned as normal events in their segment.
+- Fewer than `turns` boundaries → one page with `hasOlder=false`.
+- Empty session → terminal `range` with zeros.
+- Foreign/missing session → 404 (same tenant boundary as `/events`).
+- `before` beyond tail → newest page.
+- `after` beyond tail → empty page, `hasNewer=false`.
+
+**Kernel / store API (additive)**:
+
+```go
+// kernel/seams.go Reader gains:
+LoadEventsRange(ctx context.Context, scope Scope, q EventRangeQuery) (EventRangePage, error)
+
+type EventRangeQuery struct {
+    Before   int64 // exclusive upper seq; 0 = no upper bound (tail/newer)
+    After    int64 // exclusive lower seq; 0 = no lower bound
+    Turns    int   // user.message boundaries per page (default 100, max 500)
+    ScanPage int   // rows per internal keyset scan page (default 200, max 500)
+}
+
+type EventRangePage struct {
+    Events      []Event
+    NextBefore  int64 // first event seq in the page (0 when empty)
+    NextAfter   int64 // last event seq in the page (0 when empty)
+    HasOlder    bool
+    HasNewer    bool
+}
+```
+
+`LogStore` gains a low-level `LoadEventsRange` (PG, SQLite, Mem). New files:
+`internal/kernel/range.go` (kernel seam + shared boundary logic),
+`internal/kernel/sqlite_range.go` (SQLite implementation),
+`internal/httpapi/events_range.go` (handler), plus PG/Mem methods. Existing
+`LoadEvents` stays unchanged.
+
+**Accessgate**: add
+`resource(http.MethodGet, "/v1/sessions/{id}/events/range", access.KeySessionRead, "session", "path:id")`
+next to the existing `/events` rule. Route matrix + freeze coverage tests pick
+it up automatically; `route_matrix_test.go` asserts every registered route is
+declared and every declaration is registered.
+
+## 3. chat-surface windowed mode
+
+The frozen `SurfaceEngine` (`types.ts`) keeps `hydrate(events)`. The engine
+class adds an additive windowed surface:
+
+```ts
+export interface WindowState {
+  loadedTurns: number;        // turns currently retained
+  windowTurns: number;        // retained cap (slide size)
+  pageTurns: number;          // initial/page size (default 100)
+  hasOlder: boolean;
+  hasNewer: boolean;
+  oldestSeq: number;          // 0 when empty
+  newestSeq: number;          // projection watermark (lastSeq)
+}
+```
+
+- `createSurfaceEngine({ sessionId, windowTurns, pageTurns })`: both default
+  to 100 (the projection's `DEFAULT_WINDOW_TURNS` stays 200 for direct
+  `ConversationProjection` users; the web adapter passes 100 explicitly).
+- `projection.hydrateWindow(events, { firstOrdinal? })`: like `hydrate`, but
+  keeps the host-injected pending stack (pending cards) and decision rows when
+  `preserveHostState` is set, and sets `ordinal` base so a window's first turn
+  keeps its true ordinal (`firstOrdinal + index`). `ordinal` stays display-only.
+- `engine.attachWindowed(source, { partials, pageTurns, windowTurns })`:
+  - snapshot step = one `source.range({ turns: pageTurns })` tail page (or
+    `source.list` fallback if the source is not paged).
+  - applies the page, sets `hasOlder/hasNewer` from the page metadata.
+  - subscribes live stream from `lastSeq` as before.
+- `engine.loadOlder()`: while `hasOlder` and not in flight; calls
+  `source.range({ before: oldestSeq, turns: pageTurns })`; prepends events into
+  the projection (`projection.prependOlder(events)`) and trims newest closed
+  turns to keep `windowTurns` (sliding window). Returns
+  `{ loaded: number; hasOlder: boolean }`.
+- `engine.loadNewer()`: symmetric with `after: newestSeq`; evicts oldest
+  turns. (For the normal tail-following case live frames handle newer events;
+  `loadNewer` serves the case where the reader is scrolled up and new turns
+  arrived beyond the window, or a reload gap.)
+- **Sliding window**: `projection.prependOlder` appends older turns at the
+  head and drops the newest closed turns beyond `windowTurns` — but never drops
+  the tail turn that owns the open run/pending diagnostics. Live tail growth
+  drops the oldest turns (existing `trimTurns`).
+- **trimTurns eviction callback**: `ProjectionOptions.onEvictedTurns?: (turnIds:
+  string[]) => void` so the host (web adapter) can delete attachments/tool
+  result entries for evicted turns.
+- New `PagedEventSource` interface (additive to `types.ts`? `types.ts` is
+  frozen — add it in `engine.ts` and re-export from `index.ts`):
+
+```ts
+export interface EventPage {
+  events: WireEvent[];
+  nextBeforeSeq: number;
+  nextAfterSeq: number;
+  hasOlder: boolean;
+  hasNewer: boolean;
+}
+export interface EventRangeRequest {
+  before?: number;
+  after?: number;
+  turns?: number;
+}
+export interface PagedEventSource extends EventSource {
+  range(req: EventRangeRequest): Promise<EventPage>;
+}
+```
+
+- Backward compatibility: `attach(source, {limit})` unchanged for full-hydrate
+  hosts and tests; `attachWindowed` falls back to `source.list(after=0)` only
+  when `source.range` is absent (fixtures/tests/old deployments) and then
+  treats the result as one page with `hasOlder=false, hasNewer=false`.
+
+## 4. web adapter (`web/src/data/core.ts`)
+
+- `createCoreEngine(sessionId, options?: { windowTurns?: number; pageTurns?: number })`
+  defaults to `windowTurns: 100, pageTurns: 100`. No more `limit: 2000`,
+  no more 500 fixed window.
+- `attach` uses `core.attachWindowed(tapped(source), { partials, pageTurns,
+  windowTurns })` when `source.range` exists; else legacy `core.attach`.
+- Index eviction: the adapter owns `attachmentRequests: Map<turnId,
+  Set<string>>` and `toolCallsByTurn: Map<turnId, Set<string>>`:
+  - indexing records which turn each requestId/toolCallId belongs to (turnId
+    derived from the owning turn or `t_<seq>`);
+  - the core's `onEvictedTurns` callback deletes those ids from
+    `attachmentsByRequest` / `toolResultsByCall`; for attachments submitted
+    optimistically the entry is also dropped when the input's turn is evicted;
+  - `attachmentsByRequest`/`toolResultsByCall` sizes are therefore bounded by
+    the retained window.
+- `CoreEngine` adds `loadOlder()`, `loadNewer()`, `window()`.
+- `HttpEventSource.range()`: `GET /v1/sessions/{id}/events/range?before=&after=&turns=`
+  reads SSE body (same pump as stream), accumulates events until the terminal
+  `event: range` frame, resolves the page; abort-safe; errors map to
+  `KeelApiError`.
+- `FixtureEventSource.range()`: in-memory equivalent over `peer.events` with the
+  same turn boundaries (`user.message`) so TUI/headless fixture tests exercise
+  the windowed protocol and sentinel triggers.
+- `store.ts`: `openSession` unchanged in shape; `store.loadOlder()`,
+  `store.loadNewer()`, `store.windowState()` delegate to the engine. The store
+  must still call `onLiveEvent` for tail SSE frames; older-page events must NOT
+  fire the live-event path (snapshot control kinds only, same as `tapped`).
+
+## 5. UI sentinels (`web/src/screens/conversation.tsx`)
+
+NSH 0.11's `List` exposes no IntersectionObserver, but it exposes real layout
+and viewability computed natively:
+
+- `onViewableItemsChange({ viewableItems, changed })` reports the item range in
+  the viewport (`viewabilityConfig.itemVisibleThreshold`, default any visible
+  pixel).
+- `ref` gives `measureScrollPosition()`, `scrollToOffset`, `scrollToIndex`;
+  `onScroll` gives offset/size/contentSize; `onLayout` gives bounds.
+
+Design:
+
+- Two synthetic sentinel rows are prepended/appended to `rows()` when the
+  engine reports `hasOlder` / `hasNewer`:
+  `{ kind: "sentinel", id: "sentinel-head" }` at the head and
+  `{ kind: "sentinel", id: "sentinel-tail" }` at the tail. They render a small
+  centered loading row (`Spinner` + `t("conversation.window.loadingOlder")` /
+  `t("conversation.window.loadingNewer")`, testIDs
+  `conversation-sentinel-head` / `conversation-sentinel-tail`).
+- `viewabilityConfig={{ itemVisibleThreshold: 0 }}`? A zero threshold is
+  invalid; default (any visible pixel) is used. `onViewableItemsChange` gives
+  `key`s; `keyExtractor` returns `row.id`, so sentinel presence in
+  `viewableItems` is an exact in-viewport test.
+- Trigger logic (deterministic, testable):
+  - when head sentinel becomes viewable and `hasOlder && !loadingOlder` →
+    `store.loadOlder()`;
+  - when tail sentinel becomes viewable and `hasNewer && !loadingNewer` →
+    `store.loadNewer()`;
+  - when a sentinel leaves the viewport (`changed` entry `isViewable=false`),
+    the "in view" latch resets, so re-entering the viewport triggers again.
+  - Because a loaded page prepends rows while the sentinel stays in the
+    viewport (e.g. short page), `onViewableItemsChange` fires again and the
+    next page loads until the sentinel leaves the viewport (the "keep loading
+    while sentinel is visible" behavior). A guard prevents concurrent loads.
+  - NSH's own `onLoadMoreAtStart`/`onLoadMore` are not used for this: they
+    fire once per approach and never on initial paint; the Owner requires
+    "sentinel still in viewport → keep loading" and "re-enter → load again",
+    which the viewability-driven latch gives exactly. `onScroll` fallback:
+    when a test host or platform does not emit `onViewableItemsChange` for
+    sentinels (e.g. not yet measured), the `onScroll` handler checks whether
+    the head/tail sentinel is within the viewport using
+    `scroll().offset` + `viewportHeightPx()` + the sentinel's `onLayout`
+    offset stored relative to content; this is the deterministic fallback
+    documented in the code. The primary path is viewability.
+- **Anchor preservation**: NSH `List` already keeps visible rows in place when
+  items are prepended (`splice`), and `maintainVisibleContentPosition` keeps
+  following position at the tail. On load-older completion the handler
+  captures `measureScrollPosition()` before applying and restores via
+  `scrollToIndex({ index, viewOffset: -offset })` if the list did not keep
+  place (covering initial-estimate jumps); the stored per-session offset
+  memory is updated only for reader scrolls, not for anchor corrections.
+- Empty/edge states: fewer than 100 turns → one page, both sentinels absent
+  (`hasOlder=false, hasNewer=false`); single turn → no sentinel; running turn
+  at tail → tail sentinel only when `hasNewer` is true (normally live frames
+  cover it, so `hasNewer=false` at tail).
+
+## 6. Bounded indexes and memory evidence
+
+- Projection: `trimTurns` already evicts from `turnById`, `inputsBySeq`,
+  `toolCallIndex`. Add eviction of `knownRequests`? Keep the 10k cap (it holds
+  request ids only, small). Add `onEvictedTurns`.
+- Web adapter: index eviction as §4. Result: with a 100-turn window and pages
+  of 100, retained `attachmentsByRequest`/`toolResultsByCall` entries are
+  bounded by the window (both directions), independent of total session
+  length (10k-turn fixture retains same order as 200-turn).
+- Tests:
+  - chat-surface: windowed attach fetches exactly one 100-turn page first
+    (`range` calls recorded: `{ turns: 100 }`, no `after=0` full list);
+    `loadOlder` moves cursor to `before=oldestSeq`; `hasOlder` flips false on
+    short sessions; running turn/compaction preserved; evicted turns trigger
+    callback; retained turns ≤ window cap while 10k turns stream.
+  - web: `conversation.window.test.tsx` with a paged fixture source asserts
+    initial request is one 100-turn range, head/tail sentinel in-viewport
+    triggers next page, leaving stops, re-entering triggers again; memory
+    test asserting adapter index sizes scale with window not session.
+  - Go: SQLite range read tests (turn boundaries, running turn, compaction,
+    before/after, hasOlder/hasNewer, cross-tenant 404, bad params 400), HTTP
+    SSE streaming test over SQLite (`newSQLiteServerForTest`), 100k-event
+    fixture test reading pages with an allocation bound (heap delta bounded,
+    no whole-log load), accessgate matrix test.

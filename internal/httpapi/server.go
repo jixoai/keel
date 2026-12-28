@@ -293,7 +293,7 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /v1/sessions/{id}/run/loadout", s.runLoadout)
 	s.mux.HandleFunc("POST /v1/sessions/{id}/events", s.appendEvent)
 	s.mux.HandleFunc("GET /v1/sessions/{id}/events", s.listEvents)
-	s.mux.HandleFunc("GET /v1/sessions/{id}/events/stream", s.streamEvents)
+	s.registerEventStreamRoutes()
 	// Tenant-wide multiplexed stream (jixoai/keel#523): one SSE connection for
 	// many sessions of the same tenant, with a per-session cursor map.
 	s.mux.HandleFunc("GET /v1/events/stream", s.streamMultiplexedEvents)

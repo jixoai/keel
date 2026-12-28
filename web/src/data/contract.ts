@@ -38,12 +38,29 @@ import type {
   DecisionQuestionView,
   DecisionView,
   Delivery,
+  EventSource,
   PendingInputView,
   PendingInputsView,
   SurfaceCommands,
   WireEvent,
 } from "../../../packages/chat-surface/src/types";
 import type { UpdateStatus } from "./update";
+
+/** Turn-aligned range paging capability (jixoai/keel#681): an EventSource
+ * that can serve the `/events/range` SSE protocol. The frozen
+ * `packages/chat-surface/src/types.ts` EventSource stays unchanged; this UI
+ * extension is structural, so implementing it needs no contract change. */
+export interface PagedEventSource extends EventSource {
+  range(req: { before?: number; after?: number; turns?: number }): Promise<{
+    events: WireEvent[];
+    nextBeforeSeq: number;
+    nextAfterSeq: number;
+    hasOlder: boolean;
+    hasNewer: boolean;
+    firstOrdinal?: number;
+    lastOrdinal?: number;
+  }>;
+}
 
 /** The queue block a 202 admission carries (POST input/retry/run). position is
  * 1-based; etaSeconds is null when there is no observed history. */

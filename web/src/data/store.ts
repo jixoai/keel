@@ -7,6 +7,7 @@ import { t } from "nsh/i18n";
 import { UrlScheme, host, platform, signal } from "nsh";
 import { resetFileTickets } from "./attachments";
 import { createCoreEngine, type CoreEngine } from "./core";
+import type { LoadPageResult, WindowState } from "../../../packages/chat-surface/src/engine";
 import { FixtureClient } from "./fixture";
 import {
   KeelApiError,
@@ -991,6 +992,10 @@ class KeelStore {
    * cannot call them directly without a cycle. */
   private sessionClearers: Array<() => void> = [];
   private engine: CoreEngine | null = null;
+  /** Reactive windowed-mode state of the open session (jixoai/keel#681):
+   * updated on every engine notification so the sentinel rows know whether
+   * older/newer pages exist. Null when no session is open. */
+  readonly windowState = signal<WindowState | null>(null);
   private unsubscribeEngine: (() => void) | null = null;
   private unsubscribeStream: (() => void) | null = null;
   private openToken = 0;
@@ -4303,6 +4308,7 @@ class KeelStore {
     this.engine = engine;
     this.unsubscribeEngine = engine.subscribe(() => {
       const view = engine.view();
+      this.windowState.set(engine.windowState());
       this.conversation.set(view);
       this.busy.set(view.busy);
       this.stopping.set(view.stopping);
@@ -4329,6 +4335,7 @@ class KeelStore {
         return;
       }
       this.unsubscribeStream = detach;
+      this.windowState.set(engine.windowState());
       this.conversation.set(engine.view());
       // The live decision push starts only after history is hydrated (a
       // decision applied before hydrate() would be reset by it). The stream is
@@ -4733,6 +4740,7 @@ class KeelStore {
     this.decisionSeqs = new Map();
     this.activeId.set(null);
     this.conversation.set(null);
+    this.windowState.set(null);
     this.sessionFreeze.set({ frozen: false });
     this.partial.set(undefined);
     this.busy.set(false);
@@ -4746,6 +4754,30 @@ class KeelStore {
 
   attachmentsFor(requestId: string): AttachmentRef[] | undefined {
     return this.engine?.attachmentsFor(requestId);
+  }
+
+  /** Load the next older 100-turn page from the head sentinel. */
+  async loadOlder(): Promise<LoadPageResult> {
+    const engine = this.engine;
+    if (!engine) return { loadedTurns: 0, skipped: true };
+    const result = await engine.loadOlder();
+    if (this.engine === engine) {
+      this.windowState.set(engine.windowState());
+      this.conversation.set(engine.view());
+    }
+    return result;
+  }
+
+  /** Load the next newer 100-turn page from the tail sentinel. */
+  async loadNewer(): Promise<LoadPageResult> {
+    const engine = this.engine;
+    if (!engine) return { loadedTurns: 0, skipped: true };
+    const result = await engine.loadNewer();
+    if (this.engine === engine) {
+      this.windowState.set(engine.windowState());
+      this.conversation.set(engine.view());
+    }
+    return result;
   }
 
   /** True when the active transport can answer the canonical attachment

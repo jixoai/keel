@@ -819,6 +819,10 @@ func (childLog) LoadEvents(context.Context, kernel.Scope, int64, int) ([]kernel.
 	}, nil
 }
 
+func (childLog) LoadEventsRange(context.Context, kernel.Scope, kernel.EventRangeQuery) (kernel.EventRangeResult, error) {
+	return kernel.EventRangeResult{}, nil
+}
+
 func (childLog) UnresolvedToolCalls(context.Context, kernel.Scope) ([]kernel.ToolCallRef, error) {
 	return nil, nil
 }

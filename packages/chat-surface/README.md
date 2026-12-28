@@ -14,7 +14,7 @@ Keel 的 **headless 会话投影核心**：keel 事件（SSE 快照/增量 + 本
 import { ChatSurfaceEngine, toAgUi } from "@keel/chat-surface";
 import type { EventSource, SurfaceCommands } from "@keel/chat-surface";
 
-const engine = new ChatSurfaceEngine({ sessionId, windowTurns: 200 });
+const engine = new ChatSurfaceEngine({ sessionId, windowTurns: 200, pageTurns: 100 });
 
 // 1) 事件：幂等 apply；批量/补洞用 applyMany；冷启动用 hydrate
 engine.apply({ seq: 1, kind: "user.message", payload: { text: "hi", requestId: "r1" } });
@@ -79,6 +79,10 @@ queue/guide/stop 的详细判定（含 zcode 对齐表与刻意差异）见 `doc
 - **权威队列**：核心不维护第二份队列，`view.queue` 是事件 + 本地乐观输入的投影。
 - **确定性**：无定时器、无随机；同一事件 fixture 逐字节一致（乐观 `createdAt` 可注入 `now`）。
 - **有界**：默认最近 200 个 turn（`windowTurns: 0` 关闭）；工具索引随 turn 裁剪。
+- **窗口化流式模式（jixoai/keel#681）**：`attachWindowed(source, {pageTurns: 100, windowTurns: 300})`
+  首屏只加载一页 turn 对齐的历史（`PagedEventSource.range`），`loadOlder()` / `loadNewer()` 按
+  100 turn 分段翻页，`windowState()` 暴露 `hasOlder/hasNewer/oldestSeq/newestSeq/tailBoundarySeq`；
+  `onEvictedTurns` 通知宿主释放被窗口驱逐 turn 的索引。全量 `hydrate()`/`attach()` 保持不变。
 - **partial**：`applyPartial` 不进入 `ConversationView`，读 `engine.partial()`；提交消息到达即清空。
 
 ## 开发

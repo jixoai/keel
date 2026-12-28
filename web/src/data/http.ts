@@ -4610,6 +4610,147 @@ export class HttpEventSource implements EventSource {
       .sort((a, b) => a.seq - b.seq);
   }
 
+  /** Turn-aligned range page (jixoai/keel#681): GET /events/range streams
+   * SSE frames and ends with a terminal `event: range` metadata frame. The
+   * page resolves once the SSE body ends. */
+  async range(req: { before?: number; after?: number; turns?: number }): Promise<{
+    events: WireEvent[];
+    nextBeforeSeq: number;
+    nextAfterSeq: number;
+    hasOlder: boolean;
+    hasNewer: boolean;
+    firstOrdinal?: number;
+    lastOrdinal?: number;
+  }> {
+    const query = new URLSearchParams();
+    if (req.before !== undefined && req.before > 0) query.set("before", String(req.before));
+    if (req.after !== undefined && req.after > 0) query.set("after", String(req.after));
+    if (req.turns !== undefined && req.turns > 0) query.set("turns", String(req.turns));
+    let response: Response;
+    try {
+      response = await this.http.request(
+        `/v1/sessions/${encodeURIComponent(this.sessionId)}/events/range?${query.toString()}`,
+        { headers: { Accept: "text/event-stream" } },
+      );
+    } catch (error) {
+      // A server from before the range endpoint (or a test stub that only
+      // mounts /events) answers 404/405/501: fall back to one bounded list
+      // page so windowed attach still opens the session instead of failing.
+      if (
+        error instanceof KeelApiError &&
+        (error.status === 404 || error.status === 405 || error.status === 501)
+      ) {
+        const limit = req.turns && req.turns > 0 ? req.turns : 100;
+        const events = await this.list(req.after && req.after > 0 ? req.after : 0, limit);
+        return {
+          events,
+          nextBeforeSeq: events.length ? events[0]!.seq : 0,
+          nextAfterSeq: events.length ? events[events.length - 1]!.seq : 0,
+          hasOlder: false,
+          hasNewer: false,
+        };
+      }
+      throw error;
+    }
+    const body = response.body;
+    if (!body) {
+      throw new KeelApiError(500, "range response has no body");
+    }
+    const events: WireEvent[] = [];
+    let meta: {
+      nextBeforeSeq?: number;
+      nextAfterSeq?: number;
+      hasOlder?: boolean;
+      hasNewer?: boolean;
+      firstOrdinal?: number;
+      lastOrdinal?: number;
+    } = {};
+    await this.pumpRange(body, {
+      onEvent: (event) => events.push(event),
+      onRange: (next) => {
+        meta = next;
+      },
+    });
+    events.sort((a, b) => a.seq - b.seq);
+    return {
+      events,
+      nextBeforeSeq: meta.nextBeforeSeq ?? (events.length ? events[0]!.seq : 0),
+      nextAfterSeq: meta.nextAfterSeq ?? (events.length ? events[events.length - 1]!.seq : 0),
+      hasOlder: meta.hasOlder === true,
+      hasNewer: meta.hasNewer === true,
+      ...(meta.firstOrdinal !== undefined ? { firstOrdinal: meta.firstOrdinal } : {}),
+      ...(meta.lastOrdinal !== undefined ? { lastOrdinal: meta.lastOrdinal } : {}),
+    };
+  }
+
+  /** Parses the /events/range SSE body (same frame syntax as the live
+   * stream; the terminal `event: range` frame carries metadata, no id). */
+  private async pumpRange(
+    body: ReadableStream<Uint8Array>,
+    handlers: {
+      onEvent: (event: WireEvent) => void;
+      onRange: (meta: { nextBeforeSeq?: number; nextAfterSeq?: number; hasOlder?: boolean; hasNewer?: boolean; firstOrdinal?: number; lastOrdinal?: number }) => void;
+    },
+  ): Promise<void> {
+    const reader = body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    const handle = (frame: string) => {
+      let id = "";
+      let name = "message";
+      const data: string[] = [];
+      for (const line of frame.split("\n")) {
+        if (!line || line.startsWith(":")) continue;
+        const colon = line.indexOf(":");
+        const field = colon >= 0 ? line.slice(0, colon) : line;
+        const value = colon >= 0 ? line.slice(colon + 1).replace(/^ /, "") : "";
+        if (field === "id") id = value;
+        else if (field === "event") name = value;
+        else if (field === "data") data.push(value);
+      }
+      if (!data.length) return;
+      const raw = data.join("\n");
+      if (name === "range") {
+        try {
+          handlers.onRange(JSON.parse(raw) as Record<string, unknown>);
+        } catch {
+          /* a malformed metadata frame leaves defaults */
+        }
+        return;
+      }
+      let payload: unknown = raw;
+      try {
+        payload = JSON.parse(raw);
+      } catch {
+        /* keep the raw string */
+      }
+      const seq = Number(id);
+      if (!Number.isFinite(seq) || seq <= 0) return;
+      handlers.onEvent({ seq, kind: name, payload });
+    };
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        buffer = buffer.replace(/\r\n/g, "\n");
+        let boundary = buffer.indexOf("\n\n");
+        while (boundary >= 0) {
+          handle(buffer.slice(0, boundary));
+          buffer = buffer.slice(boundary + 2);
+          boundary = buffer.indexOf("\n\n");
+        }
+      }
+      if (buffer.trim()) handle(buffer);
+    } finally {
+      try {
+        reader.releaseLock();
+      } catch {
+        /* already released */
+      }
+    }
+  }
+
   stream(opts: {
     after: number;
     partials?: boolean;

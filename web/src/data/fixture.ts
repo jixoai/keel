@@ -24,6 +24,7 @@ import type {
   DecisionView,
   Delivery,
   EventSource,
+  PagedEventSource,
   FireResultView,
   McpAppCatalogueView,
   ModelOptionSpecsView,
@@ -1146,11 +1147,70 @@ export class FixtureClient implements SettingsApi, BoardApi {
     this.sessions.delete(sessionId);
   }
 
-  source(sessionId: string): EventSource {
+  source(sessionId: string): PagedEventSource {
     const peer = this.need(sessionId);
     return {
       list: async (after: number, limit = 500) =>
         peer.events.filter((event) => event.seq > after).slice(0, limit),
+      // Turn-aligned range paging (jixoai/keel#681): mirrors the server's
+      // /events/range semantics over the in-memory log so fixture/headless
+      // runs exercise the windowed protocol and sentinel loading.
+      range: async (req: { before?: number; after?: number; turns?: number }) => {
+        const events = peer.events.filter((event) => event.seq > 0);
+        const turns = req.turns && req.turns > 0 ? req.turns : 100;
+        const boundaries = events.filter((event) => event.kind === "user.message").map((event) => event.seq);
+        if (req.after !== undefined && req.after > 0) {
+          const startIdx = boundaries.findIndex((seq) => seq > req.after!);
+          if (startIdx < 0) {
+            return { events: [], nextBeforeSeq: 0, nextAfterSeq: 0, hasOlder: true, hasNewer: false, firstOrdinal: boundaries.length + 1 };
+          }
+          const endIdx = startIdx + turns;
+          const endSeq = endIdx < boundaries.length ? boundaries[endIdx]! : Number.MAX_SAFE_INTEGER;
+          const page = events.filter((event) => event.seq > req.after! && event.seq < endSeq);
+          return {
+            events: page,
+            nextBeforeSeq: page.length ? page[0]!.seq : 0,
+            nextAfterSeq: page.length ? page[page.length - 1]!.seq : 0,
+            hasOlder: true,
+            hasNewer: endIdx < boundaries.length,
+            firstOrdinal: startIdx + 1,
+            lastOrdinal: startIdx + turns,
+          };
+        }
+        if (boundaries.length === 0) {
+          const page = events.filter((event) => req.before === undefined || event.seq < req.before);
+          return {
+            events: page,
+            nextBeforeSeq: page.length ? page[0]!.seq : 0,
+            nextAfterSeq: page.length ? page[page.length - 1]!.seq : 0,
+            hasOlder: false,
+            hasNewer: false,
+            firstOrdinal: 1,
+            lastOrdinal: 1,
+          };
+        }
+        let startIdx: number;
+        let endExclusive: number;
+        if (req.before !== undefined && req.before > 0) {
+          const below = boundaries.filter((seq) => seq < req.before!);
+          startIdx = Math.max(0, below.length - turns);
+          endExclusive = req.before!;
+        } else {
+          startIdx = Math.max(0, boundaries.length - turns);
+          endExclusive = Number.MAX_SAFE_INTEGER;
+        }
+        const startSeq = boundaries[startIdx]!;
+        const page = events.filter((event) => event.seq >= startSeq && event.seq < endExclusive);
+        return {
+          events: page,
+          nextBeforeSeq: page.length ? page[0]!.seq : 0,
+          nextAfterSeq: page.length ? page[page.length - 1]!.seq : 0,
+          hasOlder: startIdx > 0,
+          hasNewer: req.before !== undefined && req.before > 0,
+          firstOrdinal: startIdx + 1,
+          lastOrdinal: startIdx + turns,
+        };
+      },
       stream: (opts) => this.stream(peer, opts),
     };
   }

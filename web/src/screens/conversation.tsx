@@ -36,7 +36,7 @@ import { store } from "../data/store";
 import { can } from "../data/capabilities";
 import { localizeDecision } from "../data/commands";
 import { pageSurface } from "./page-surface";
-import { Badge, color, ComposerDock, ConversationColumn, focusRingInset, radius, row, Skeleton, space, typeScale, zIndex,
+import { Badge, color, ComposerDock, ConversationColumn, focusRingInset, radius, row, Skeleton, Spinner, space, typeScale, zIndex,
   box,} from "../ui/kit";
 import { ApprovalCard, EmptyConversation, GuideWaitingRow, OfflineBanner, TurnErrorBanner, TurnRow } from "./messages";
 import { CommandInvocationRow } from "./command-invocation";
@@ -51,8 +51,10 @@ import { UnsupportedSurface } from "../surfaces/unsupported";
 import { resolveSelectionSurface, type SurfaceDescriptor } from "../surfaces/registry";
 
 interface Row {
-  kind: "turn" | "decision" | "guide" | "command";
+  kind: "turn" | "decision" | "guide" | "command" | "sentinel";
   id: string;
+  /** Sentinel direction: head loads older history, tail loads newer. */
+  sentinel?: "head" | "tail";
   /** The ledger seq the row starts at; turns without one carry their
    * predecessor's (a monotonic fallback), guides have none and stay last. */
   seq?: number;
@@ -102,6 +104,36 @@ const now = signal(Date.now());
 // scroll writes it back — so the intent and the reading position can never
 // leak across sessions.
 const scroll = signal<ScrollState>({ intent: "following", offset: 0 });
+/** Sentinel visibility latch (jixoai/keel#681): which sentinel is currently
+ * inside the list viewport. A sentinel that stays in the viewport after a
+ * page arrives keeps loading; leaving the viewport clears the latch so a
+ * later re-entry triggers the next page again. */
+const sentinelVisible = signal<{ head: boolean; tail: boolean }>({ head: false, tail: false });
+
+/** Pure sentinel decision (jixoai/keel#681), exported for tests: given the
+ * previous latch and the current visibility of the head/tail sentinels,
+ * which direction should load now? A sentinel that stays visible across
+ * loads returns the same direction (so loading continues until it leaves the
+ * viewport); leaving clears the latch, and re-entering returns the direction
+ * again. The caller's in-flight guard prevents overlapping requests. */
+export function sentinelLoadDecision(
+  previous: { head: boolean; tail: boolean },
+  visible: { head: boolean; tail: boolean },
+  window: { hasOlder: boolean; hasNewer: boolean },
+): { direction: "head" | "tail" | null; latch: { head: boolean; tail: boolean } } {
+  return {
+    direction: visible.head && window.hasOlder ? "head" : visible.tail && window.hasNewer ? "tail" : null,
+    latch: { head: visible.head, tail: visible.tail },
+  };
+}
+/** Measured sentinel row heights (onLayout). The scroll fallback compares the
+ * list's offset/size/contentSize against these bounds: the head sentinel is
+ * the first row (visible while offset < its height) and the tail sentinel is
+ * the last row (visible while offset + viewport >= contentSize - its height). */
+let sentinelHeights: { head: number; tail: number } = { head: 0, tail: 0 };
+function recordSentinelHeight(direction: "head" | "tail", height: number) {
+  sentinelHeights = { ...sentinelHeights, [direction]: height };
+}
 /** Whether the keyboard focus is inside the transcript: the top veil hides so
  * the focused control's ring paints at full contrast. */
 const transcriptFocused = signal(false);
@@ -117,7 +149,10 @@ const initialScrollApplied = signal<string | null>(null);
  * saved offset is applied again until it sticks. */
 let pendingRestore: { sessionId: string; offset: number; tries: number } | null = null;
 
-const rowsOf = (view: ConversationView | null): Row[] => {
+const rowsOf = (
+  view: ConversationView | null,
+  windowed?: { hasOlder: boolean; hasNewer: boolean; tailBoundarySeq?: number; newestSeq?: number },
+): Row[] => {
   if (!view) return [];
   // Commands are top-level invocation records, never messages. The transcript
   // is read in ledger order: turns, commands and approval cards are merged by
@@ -144,7 +179,17 @@ const rowsOf = (view: ConversationView | null): Row[] => {
   const guides: Row[] = view.queue
     .filter((item) => item.delivery === "guide")
     .map((item) => ({ kind: "guide", id: `guide-${item.requestId}`, guide: item }));
-  return [...ordered, ...guides];
+  // Head/tail sentinels (jixoai/keel#681): mounted only while more history
+  // exists in that direction. The head sentinel is the first row (the top of
+  // the list), the tail sentinel the last row (the bottom, where newer turns
+  // enter). While a sentinel is inside the list viewport it loads its
+  // direction's next page; after the page arrives the sentinel is still at
+  // the edge, so it keeps loading until the direction is exhausted or the
+  // reader scrolls it out of view; re-entering triggers again.
+  const windowedState = windowed;
+  const head: Row[] = windowedState?.hasOlder ? [{ kind: "sentinel", id: "window-sentinel-head", sentinel: "head" }] : [];
+  const tail: Row[] = windowedState?.hasNewer ? [{ kind: "sentinel", id: "window-sentinel-tail", sentinel: "tail" }] : [];
+  return [...head, ...ordered, ...guides, ...tail];
 };
 
 /** The approval card's countdown source: the store's ledger deadline for this
@@ -154,6 +199,31 @@ const rowsOf = (view: ConversationView | null): Row[] => {
  * is pinned by its own test. */
 export function decisionTimeoutOf(decision: DecisionView): number | undefined {
   return store.decisionTimeout(decision.decisionId) ?? decision.deadline;
+}
+
+/** The sentinel rows (jixoai/keel#681): a detection element at the head and
+ * tail of the transcript. While it is inside the list viewport the next
+ * 100-turn page loads in its direction; the viewability latch in
+ * LlmConversation owns the trigger, this row is only the visual marker and
+ * the measured bounds the scroll fallback reads. */
+function WindowSentinelRow(props: { direction: () => "head" | "tail" }) {
+  const head = () => props.direction() === "head";
+  return (
+    <View
+      testID={head() ? "conversation-sentinel-head" : "conversation-sentinel-tail"}
+      onLayout={(event) => {
+        // Record the row height so the scroll fallback can decide visibility
+        // when the host does not emit viewability reports.
+        recordSentinelHeight(props.direction(), event.bounds.size.height);
+      }}
+      style={[row(), { justifyContent: "center", paddingVertical: space.md, gap: space.sm }]}
+    >
+      <Spinner size={14} />
+      <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
+        {head() ? t("conversation.window.loadingOlder") : t("conversation.window.loadingNewer")}
+      </Text>
+    </View>
+  );
 }
 
 /** The rows' cells: content only. Their width, insets and shift are the
@@ -183,6 +253,9 @@ function RowCell(props: { row: () => Row }) {
   const cardSessionId = untracked(() => store.conversation()?.sessionId ?? store.activeId() ?? "");
   return (
     <View style={{ width: "100%" }}>
+      <If when={props.row().kind === "sentinel"}>
+        <WindowSentinelRow direction={() => props.row().sentinel ?? "head"} />
+      </If>
       <If when={props.row().kind === "turn"}>
         <TurnRow
           turn={() => props.row().turn!}
@@ -413,12 +486,28 @@ function LlmConversation(props: {
   // budget). The projection view is immutable — the engine replaces it — so
   // identity is the cache key.
   let rowsView: ConversationView | null | undefined;
+  let rowsWindowKey = "";
   let rowsCache: Row[] = [];
   const rows = () => {
     const view = store.conversation();
-    if (view !== rowsView) {
+    const windowed = store.windowState();
+    const key = windowed
+      ? `${windowed.hasOlder}:${windowed.hasNewer}:${windowed.loadedTurns}:${windowed.tailBoundarySeq}:${windowed.newestSeq}`
+      : "";
+    if (view !== rowsView || key !== rowsWindowKey) {
       rowsView = view;
-      rowsCache = rowsOf(view);
+      rowsWindowKey = key;
+      rowsCache = rowsOf(
+        view,
+        windowed
+          ? {
+              hasOlder: windowed.hasOlder,
+              hasNewer: windowed.hasNewer,
+              tailBoundarySeq: windowed.tailBoundarySeq,
+              newestSeq: windowed.newestSeq,
+            }
+          : undefined,
+      );
     }
     return rowsCache;
   };
@@ -469,6 +558,76 @@ function LlmConversation(props: {
     const page = Math.max(space["3xl"], viewportHeightPx() - space["3xl"]);
     list?.scrollToOffset({ offset: Math.max(0, scroll().offset + direction * page), animated: false });
   };
+  /** In-flight guard: one page request per direction at a time. */
+  let loadingOlder = false;
+  let loadingNewer = false;
+  const loadDirection = (direction: "head" | "tail") => {
+    const window = store.windowState();
+    if (!window || !store.activeId()) return;
+    if (direction === "head") {
+      if (loadingOlder || !window.hasOlder) return;
+      loadingOlder = true;
+      void store.loadOlder().finally(() => {
+        loadingOlder = false;
+      });
+    } else {
+      if (loadingNewer || !window.hasNewer) return;
+      loadingNewer = true;
+      void store.loadNewer().finally(() => {
+        loadingNewer = false;
+        // A reader following the tail stays at the tail across a newer-page
+        // slide: the loaded rows grow the content and the sentinel row moves
+        // to the new edge, so re-pin the end (the tail sentinel becomes
+        // visible again and keeps loading until the live tail).
+        if (scroll().intent === "following") {
+          setTimeout(() => list?.scrollToEnd({ animated: false }), 0);
+        }
+      });
+    }
+  };
+  /** Sentinel viewability latch: called from the List's
+   * onViewableItemsChange (primary, NSH-native) and from the onScroll
+   * fallback when the host does not report viewability. */
+  const observeSentinels = (headVisible: boolean, tailVisible: boolean) => {
+    const previous = sentinelVisible();
+    const windowed = store.windowState();
+    if (!windowed) return;
+    const decision = sentinelLoadDecision(
+      previous,
+      { head: headVisible, tail: tailVisible },
+      { hasOlder: windowed.hasOlder, hasNewer: windowed.hasNewer },
+    );
+    if (previous.head !== decision.latch.head || previous.tail !== decision.latch.tail) {
+      sentinelVisible.set(decision.latch);
+    }
+    // A sentinel inside the viewport triggers its direction's next page; the
+    // engine itself dedupes when the sentinel remains visible after a load and
+    // its notify re-fires the viewability latch.
+    if (headVisible) loadDirection("head");
+    if (tailVisible) loadDirection("tail");
+    void decision;
+  };
+  /** Deterministic fallback before viewability has reported: uses the list's
+   * measured scroll offset / viewport height and the sentinel bounds stored by
+   * their onLayout. Runs on scroll. */
+  const sentinelInViewportFallback = (offset: number, viewportHeight: number, contentHeight: number) => {
+    // Deterministic scroll fallback (used when the host does not report the
+    // sentinel through onViewableItemsChange): the head sentinel is the first
+    // row (in view while offset < its height) and the tail sentinel is the
+    // last row (in view while the viewport reaches the content's end within
+    // its height).
+    const windowed = store.windowState();
+    if (!windowed || viewportHeight <= 0) return;
+    const headVisible = windowed.hasOlder && sentinelHeights.head > 0 && offset < sentinelHeights.head;
+    const tailVisible =
+      windowed.hasNewer &&
+      sentinelHeights.tail > 0 &&
+      offset + viewportHeight >= contentHeight - sentinelHeights.tail;
+    const current = sentinelVisible();
+    if (current.head !== headVisible || current.tail !== tailVisible) {
+      observeSentinels(headVisible, tailVisible);
+    }
+  };
   // Take the session's remembered scroll intent as soon as its snapshot is on
   // screen; a detached reader keeps their offset, and the list holds it while
   // content grows (maintainVisibleContentPosition). Nothing here is written
@@ -483,6 +642,8 @@ function LlmConversation(props: {
         pendingRestore = null;
         scroll.set({ intent: "following", offset: 0 });
         overflowing.set(false);
+        sentinelVisible.set({ head: false, tail: false });
+        sentinelHeights = { head: 0, tail: 0 };
       }
       return;
     }
@@ -491,6 +652,8 @@ function LlmConversation(props: {
     if (!view || view.sessionId !== id) return;
     if (untracked(scrollRestored) === id) return;
     scrollRestored.set(id);
+    sentinelVisible.set({ head: false, tail: false });
+    sentinelHeights = { head: 0, tail: 0 };
     const saved = store.scrollState(id) ?? { intent: "following" as const, offset: 0 };
     scroll.set(saved);
     overflowing.set(false);
@@ -669,6 +832,18 @@ function LlmConversation(props: {
               estimatedItemSize={160}
               alignment="bottom"
               maintainVisibleContentPosition={{ autoscrollToBottomThreshold: 48 }}
+              viewabilityConfig={{ itemVisibleThreshold: 0.01 }}
+              onViewableItemsChange={(info) => {
+                // Sentinel rows carry their direction in the key: presence in
+                // viewableItems is the in-viewport test (jixoai/keel#681).
+                let headVisible = false;
+                let tailVisible = false;
+                for (const token of info.viewableItems) {
+                  if (token.key === "window-sentinel-head") headVisible = true;
+                  else if (token.key === "window-sentinel-tail") tailVisible = true;
+                }
+                observeSentinels(headVisible, tailVisible);
+              }}
               scrollbar={platform.idiom === "terminal" ? false : undefined}
               style={{ flex: 1, minHeight: 0 }}
               contentStyle={{ paddingTop: space["2xl"], paddingBottom: space.md }}
@@ -689,6 +864,11 @@ function LlmConversation(props: {
                 scroll.set(next);
                 overflowing.set(event.contentSize.height > event.size.height + 8);
                 if (id) store.saveScrollState(id, next);
+                // Deterministic fallback: when the host has not reported the
+                // sentinel through viewability (or on platforms that only emit
+                // scroll), the measured row heights + offset/size/contentSize
+                // decide visibility.
+                sentinelInViewportFallback(event.offset.y, event.size.height, event.contentSize.height);
               }}
             >
               {(row) => <RowCell row={row} />}

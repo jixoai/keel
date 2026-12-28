@@ -42,6 +42,91 @@ export interface AttachOptions {
   limit?: number;
 }
 
+/** A turn-aligned page returned by a paged event source (jixoai/keel#681). */
+export interface EventPage {
+  events: WireEvent[];
+  /** First event seq in the page (0 when empty): pass as before= for older. */
+  nextBeforeSeq: number;
+  /** Last event seq in the page (0 when empty): pass as after= for newer. */
+  nextAfterSeq: number;
+  hasOlder: boolean;
+  hasNewer: boolean;
+  /** 1-based ordinal of the page's first turn, when the server provides it. */
+  firstOrdinal?: number;
+  /** 1-based ordinal of the last turn in the page, when provided. */
+  lastOrdinal?: number;
+  /** Presence: the page holds the session's first turn (no older turns). */
+  atStart?: boolean;
+}
+
+/** Range request for a paged event source. At most one cursor is set, or
+ * neither for the newest tail page. */
+export interface EventRangeRequest {
+  before?: number;
+  after?: number;
+  turns?: number;
+}
+
+/** Additive paging capability (types.ts is frozen): an EventSource that can
+ * serve turn-aligned ranges. Sources without `range` fall back to `list`. */
+export interface PagedEventSource extends EventSource {
+  range(req: EventRangeRequest): Promise<EventPage>;
+}
+
+export function isPagedEventSource(source: EventSource): source is PagedEventSource {
+  return typeof (source as Partial<PagedEventSource>).range === "function";
+}
+
+/** Windowed mode state exposed to the host (sentinel loading / tests). */
+export interface WindowState {
+  /** Turns currently retained in the view. */
+  loadedTurns: number;
+  /** Retained window cap (0 = unbounded). */
+  windowTurns: number;
+  /** Initial-load / load-more page size in turns (default 100). */
+  pageTurns: number;
+  /** Older history exists beyond the head sentinel. */
+  hasOlder: boolean;
+  /** Newer history exists beyond the tail sentinel (loadNewer). */
+  hasNewer: boolean;
+  /** First event seq in the retained window (0 when empty). */
+  oldestSeq: number;
+  /** Last event seq belonging to the retained window (the watermark when the
+   * window reaches the live tail). */
+  newestSeq: number;
+  /** Projection watermark (last applied seq). */
+  watermarkSeq: number;
+  /** 1-based ordinal of the retained window's first turn (0 when empty). */
+  firstOrdinal: number;
+  /** Event seq where older-page turns end / initial turns begin: the head
+   * sentinel row sits at this boundary (0 when every retained turn is on
+   * the newer side). Rows loaded by loadOlder have a smaller seq. */
+  headBoundarySeq: number;
+  /** Event seq where initial turns end / newer-page turns begin: the tail
+   * sentinel row sits at this boundary (0 = no newer page loaded). */
+  tailBoundarySeq: number;
+  /** True while an older or newer page request is in flight. */
+  loadingOlder: boolean;
+  loadingNewer: boolean;
+}
+
+export interface WindowedAttachOptions extends AttachOptions {
+  /** Retained window size in turns. Defaults to the engine's windowTurns. */
+  windowTurns?: number;
+  /** Initial-load / load-more page size in turns. Default 100. */
+  pageTurns?: number;
+}
+
+export interface LoadPageResult {
+  /** Turns added by the page (0 when nothing loaded). */
+  loadedTurns: number;
+  /** Whether an older/newer page still exists after this load. */
+  hasOlder?: boolean;
+  hasNewer?: boolean;
+  /** True when no request was made (nothing to load or one is in flight). */
+  skipped: boolean;
+}
+
 export interface PartialFrame {
   text: string;
   turnId?: string;
@@ -55,6 +140,17 @@ export class ChatSurfaceEngine implements SurfaceEngine {
   private readonly listeners = new Set<() => void>();
 
   private latestPartial: PartialFrame | null = null;
+  /** Windowed mode cursors/metadata (jixoai/keel#681). */
+  private hasOlder = false;
+  private hasNewer = false;
+  private firstOrdinalValue = 1;
+  private loadingOlderValue = false;
+  private loadingNewerValue = false;
+  private windowedAttached = false;
+  private windowedOptions: WindowedAttachOptions = {};
+  private headBoundarySeq = 0;
+  private tailBoundarySeq = 0;
+  private retryableEvents: WireEvent[] = [];
 
   private attachToken = 0;
   private attachedSource: EventSource | null = null;
@@ -103,7 +199,34 @@ export class ChatSurfaceEngine implements SurfaceEngine {
   }
 
   apply(event: WireEvent): ApplyResult {
+    // Windowed mode: while a prepended older page has pushed the retained
+    // window off the live tail, a committed event at the tail (a new turn, a
+    // live assistant/tool row) still belongs to the conversation: apply it by
+    // sliding the window to the newest side (the oldest turns leave), so live
+    // tail growth always lands and every send keeps its running turn visible.
+    if (this.windowedAttached && this.projection.retainedEndSeq() < this.projection.lastSeq) {
+      const end = this.projection.retainedEndSeq();
+      if (typeof event.seq === "number" && event.seq > end) {
+        const merged = dedupeBySeq([...this.retainedEvents(), event]);
+        const firstOrdinal = this.projection.firstOrdinal();
+        this.projection.resetRetainedTailBound();
+        this.projection.hydrateWindow(merged, {
+          firstOrdinal,
+          preserveHostState: true,
+          keep: "newest",
+        });
+        this.retainedEventCache = [];
+        this.rememberEvents(merged);
+        this.hasNewer = false;
+        this.tailBoundarySeq = 0;
+        this.notify();
+        return "applied";
+      }
+    }
     const result = this.projection.apply(event);
+    if (result === "applied" && this.windowedAttached) {
+      this.rememberEvents([event]);
+    }
     // The projection's onApplied hook clears the partial for every applied
     // boundary, including the gap-buffer events this call flushes.
     if (result === "applied" || result === "buffered") this.notify();
@@ -277,6 +400,286 @@ export class ChatSurfaceEngine implements SurfaceEngine {
   }
 
   // ---------------------------------------------------------------------
+  // Windowed streaming mode (jixoai/keel#681)
+  // ---------------------------------------------------------------------
+
+  /** Current windowed-mode state (see WindowState). */
+  windowState(): WindowState {
+    const view = this.projection.view();
+    const oldestSeq = this.projection.oldestRetainedSeq();
+    return {
+      loadedTurns: view.turns.length,
+      windowTurns: this.projection.windowSize,
+      pageTurns: this.windowedOptions.pageTurns ?? this.projection.pageTurns,
+      hasOlder: this.hasOlder,
+      hasNewer: this.hasNewer,
+      oldestSeq,
+      newestSeq: this.projection.retainedEndSeq(),
+      watermarkSeq: this.projection.lastSeq,
+      firstOrdinal: this.projection.firstOrdinal(),
+      headBoundarySeq: this.retainedHeadBoundary(),
+      tailBoundarySeq: this.retainedTailBoundary(),
+      loadingOlder: this.loadingOlderValue,
+      loadingNewer: this.loadingNewerValue,
+    };
+  }
+
+  /**
+   * Windowed snapshot-then-subscribe: the initial snapshot is ONE turn-aligned
+   * page from the paged source (default 100 turns) instead of the whole log;
+   * older/newer pages load on demand through `loadOlder`/`loadNewer`. The live
+   * stream, reconnect/resync and gap semantics are the same as `attach`.
+   */
+  async attachWindowed(source: EventSource, options: WindowedAttachOptions = {}): Promise<() => void> {
+    const pageTurns = options.pageTurns && options.pageTurns > 0 ? Math.floor(options.pageTurns) : this.projection.pageTurns;
+    const windowTurns = options.windowTurns ?? this.projection.windowSize;
+    this.windowedOptions = { ...options, pageTurns };
+    this.windowedAttached = true;
+    this.hasOlder = false;
+    this.hasNewer = false;
+    this.firstOrdinalValue = 1;
+    this.detachInternal(false);
+    const token = (this.attachToken += 1);
+    this.attachedSource = source;
+    this.attachedOptions = { ...options, limit: options.limit ?? pageTurns };
+    this.sawDisconnect = false;
+    this.projection.setWindowTurns(windowTurns);
+    this.projection.setConnection("connecting");
+    this.notify();
+
+    try {
+      await this.fillWindowFromSource(source, token, { initial: true });
+    } catch (error) {
+      if (token === this.attachToken) {
+        this.projection.setConnection("reconnecting");
+        this.notify();
+      }
+      throw error;
+    }
+    if (token !== this.attachToken) return () => {};
+
+    this.projection.setConnection("open");
+    this.notify();
+
+    const cancel = source.stream({
+      after: this.projection.lastSeq,
+      partials: options.partials === true,
+      onEvent: (event) => {
+        this.apply(event);
+      },
+      onPartial: (partial) => {
+        this.applyPartial(partial);
+      },
+      onState: (status) => {
+        this.onSourceState(status, token);
+      },
+    });
+    let stopped = false;
+    const stop = () => {
+      if (stopped) return;
+      stopped = true;
+      try {
+        cancel();
+      } catch {
+        // A host source that already closed must not break detach.
+      }
+    };
+    this.cancelStream = stop;
+    return () => {
+      if (this.cancelStream === stop) {
+        this.detachInternal(true);
+      } else {
+        stop();
+      }
+    };
+  }
+
+  /** Loads the next older page (head sentinel direction). One request at a
+   * time; returns skipped when nothing older exists or a load is in flight. */
+  async loadOlder(): Promise<LoadPageResult> {
+    const source = this.attachedSource;
+    if (!this.windowedAttached || !source || this.loadingOlderValue || !this.hasOlder) {
+      return { loadedTurns: 0, hasOlder: this.hasOlder, hasNewer: this.hasNewer, skipped: true };
+    }
+    const token = this.attachToken;
+    const pageTurns = this.windowedOptions.pageTurns ?? this.projection.pageTurns;
+    const before = this.projection.oldestRetainedSeq();
+    if (before <= 0) {
+      this.hasOlder = false;
+      this.notify();
+      return { loadedTurns: 0, hasOlder: false, hasNewer: this.hasNewer, skipped: true };
+    }
+    this.loadingOlderValue = true;
+    this.notify();
+    try {
+      const page = await this.fetchRange(source, { before, turns: pageTurns });
+      if (token !== this.attachToken) return { loadedTurns: 0, skipped: true };
+      const added = this.applyOlderPage(page);
+      this.hasOlder = page.hasOlder;
+      this.hasNewer = page.hasNewer || this.hasNewer;
+      return { loadedTurns: added, hasOlder: this.hasOlder, hasNewer: this.hasNewer, skipped: false };
+    } finally {
+      if (token === this.attachToken) {
+        this.loadingOlderValue = false;
+        this.notify();
+      }
+    }
+  }
+
+  /** Loads the next newer page (tail sentinel direction). */
+  async loadNewer(): Promise<LoadPageResult> {
+    const source = this.attachedSource;
+    if (!this.windowedAttached || !source || this.loadingNewerValue || !this.hasNewer) {
+      return { loadedTurns: 0, hasOlder: this.hasOlder, hasNewer: this.hasNewer, skipped: true };
+    }
+    const token = this.attachToken;
+    const pageTurns = this.windowedOptions.pageTurns ?? this.projection.pageTurns;
+    // A prepended (older) window may have dropped the newest turns: page
+    // newer from the retained end, not from the watermark (events beyond it
+    // were already applied and must not be re-applied as a gap).
+    const after = this.projection.retainedEndSeq();
+    // When the retained window has not dropped the newest turns (newestSeq is
+    // the watermark), its last turn may be a partial segment that ran.ts...:
+    // page from the start of the newest retained turn instead, so the first
+    // newer page re-delivers that whole turn (idempotently deduped) and the
+    // new page is FULL turns.
+    const newestTurnStart = this.projection.newestTurnStartSeq();
+    const cursor = this.projection.retainedEndSeq() < this.projection.lastSeq ? after : newestTurnStart - 1;
+    this.loadingNewerValue = true;
+    this.notify();
+    try {
+      const page = await this.fetchRange(source, { after: cursor > 0 ? cursor : after, turns: pageTurns });
+      if (token !== this.attachToken) return { loadedTurns: 0, skipped: true };
+      const boundaryBefore = page.events.length ? firstTurnBoundarySeq(page.events) : 0;
+      // A cursor placed at the newest retained turn's start re-delivers that
+      // turn (deduped); the tail sentinel belongs before the first NEW turn.
+      const boundarySeq =
+        cursor > 0 && cursor === newestTurnStart - 1
+          ? secondTurnBoundarySeq(page.events) || boundaryBefore
+          : boundaryBefore;
+      const added = this.applyNewerPage(page);
+      if (boundarySeq > 0) {
+        // The tail sentinel sits before the turns this page added (they
+        // appear after it in ledger order, pushing it out of view when the
+        // reader follows the bottom).
+        this.tailBoundarySeq = boundarySeq;
+      }
+      if (!page.hasNewer) {
+        // Reaching the live tail: the retained window now covers the newest
+        // committed events, so live frames apply directly again and there is
+        // no tail sentinel row to place.
+        this.projection.resetRetainedTailBound();
+        this.tailBoundarySeq = 0;
+      }
+      this.hasNewer = page.hasNewer;
+      this.hasOlder = page.hasOlder || this.hasOlder || added > 0;
+      return { loadedTurns: added, hasOlder: this.hasOlder, hasNewer: this.hasNewer, skipped: false };
+    } finally {
+      if (token === this.attachToken) {
+        this.loadingNewerValue = false;
+        this.notify();
+      }
+    }
+  }
+
+  /** Whether windowed mode is active on this engine. */
+  windowed(): boolean {
+    return this.windowedAttached;
+  }
+
+  /** Re-subscribes the live stream of the SAME source without rebuilding the
+   * retained window (a partials toggle / stream restart). The loaded older
+   * pages stay; a fresh reconnect gap is filled from the watermark. */
+  async reattachStream(source: EventSource, options: { partials?: boolean } = {}): Promise<() => void> {
+    if (!this.windowedAttached || this.attachedSource !== source) {
+      return this.attachWindowed(source, { ...this.windowedOptions, ...options });
+    }
+    // Detach only the current stream, keeping cursors/window state.
+    this.attachToken += 1;
+    const token = (this.attachToken += 1);
+    if (this.cancelStream) {
+      const cancel = this.cancelStream;
+      this.cancelStream = null;
+      try {
+        cancel();
+      } catch {
+        // ignore
+      }
+    }
+    this.attachedOptions = { ...this.attachedOptions, partials: options.partials === true };
+    this.projection.setConnection("connecting");
+    this.notify();
+    try {
+      await this.fillWindowFromSource(source, token, { initial: false });
+    } catch (error) {
+      if (token === this.attachToken) {
+        this.projection.setConnection("reconnecting");
+        this.notify();
+      }
+      throw error;
+    }
+    if (token !== this.attachToken) return () => {};
+    this.projection.setConnection("open");
+    this.notify();
+    const cancel = source.stream({
+      after: this.projection.retainedEndSeq(),
+      partials: options.partials === true,
+      onEvent: (event) => {
+        this.apply(event);
+      },
+      onPartial: (partial) => {
+        this.applyPartial(partial);
+      },
+      onState: (status) => {
+        this.onSourceState(status, token);
+      },
+    });
+    let stopped = false;
+    const stop = () => {
+      if (stopped) return;
+      stopped = true;
+      try {
+        cancel();
+      } catch {
+        // ignore
+      }
+    };
+    this.cancelStream = stop;
+    return () => {
+      if (this.cancelStream === stop) this.detachInternal(true);
+      else stop();
+    };
+  }
+
+  /** Whether the sentinel is still within the retained window (its boundary
+   * keeps it between the older-loaded and initial turns). */
+  sentinelWindow(): { hasOlder: boolean; hasNewer: boolean; headBoundarySeq: number; tailBoundarySeq: number; oldestSeq: number; newestSeq: number } {
+    const state = this.windowState();
+    return {
+      hasOlder: state.hasOlder,
+      hasNewer: state.hasNewer,
+      headBoundarySeq: state.headBoundarySeq,
+      tailBoundarySeq: state.tailBoundarySeq,
+      oldestSeq: state.oldestSeq,
+      newestSeq: state.newestSeq,
+    };
+  }
+
+  private retainedHeadBoundary(): number {
+    if (!this.windowedAttached || this.headBoundarySeq <= 0) return 0;
+    const oldest = this.projection.oldestRetainedSeq();
+    // The boundary still has turns on its newer side when a retained turn
+    // starts at or beyond it; otherwise the boundary row sits at the tail.
+    return oldest > 0 && this.headBoundarySeq > oldest ? this.headBoundarySeq : 0;
+  }
+
+  private retainedTailBoundary(): number {
+    if (!this.windowedAttached || this.tailBoundarySeq <= 0) return 0;
+    const end = this.projection.retainedEndSeq();
+    return this.tailBoundarySeq <= end ? this.tailBoundarySeq : 0;
+  }
+
+  // ---------------------------------------------------------------------
   // Internals
   // ---------------------------------------------------------------------
 
@@ -330,6 +733,195 @@ export class ChatSurfaceEngine implements SurfaceEngine {
     // (Retrying in a tight loop would only re-fetch the same page.)
   }
 
+  /** Reads one turn-aligned page from the source (range if available, else
+   * the legacy list fallback). */
+  private async fetchRange(source: EventSource, req: EventRangeRequest): Promise<EventPage> {
+    if (isPagedEventSource(source)) {
+      const page = await source.range(req);
+      const events = (page.events ?? []).filter((event) => typeof event.seq === "number" && event.seq > 0);
+      return {
+        ...page,
+        events,
+        nextBeforeSeq: page.nextBeforeSeq || (events.length ? events[0]!.seq : 0),
+        nextAfterSeq: page.nextAfterSeq || (events.length ? events[events.length - 1]!.seq : 0),
+      };
+    }
+    // Legacy source: one forward list page; no older/newer metadata.
+    const limit = req.turns ?? this.windowedOptions.pageTurns ?? this.projection.pageTurns;
+    const events = await source.list(req.after ?? 0, limit);
+    const sorted = [...events].filter((e) => e.seq > 0).sort((a, b) => a.seq - b.seq);
+    return {
+      events: sorted,
+      nextBeforeSeq: sorted.length ? sorted[0]!.seq : 0,
+      nextAfterSeq: sorted.length ? sorted[sorted.length - 1]!.seq : 0,
+      hasOlder: (req.after ?? 0) > 0,
+      hasNewer: false,
+    };
+  }
+
+  /** Initial windowed snapshot: the newest tail page (one range request of
+   * `turns=pageTurns`), applied as one rebuild. */
+  private async fillWindowFromSource(
+    source: EventSource,
+    token: number,
+    opts: { initial?: boolean; afterSeq?: number } = {},
+  ): Promise<void> {
+    if (token !== this.attachToken) return;
+    const pageTurns = this.windowedOptions.pageTurns ?? this.projection.pageTurns;
+    if (opts.initial) {
+      const page = await this.fetchRange(source, { turns: pageTurns });
+      if (token !== this.attachToken) return;
+      this.retainedEventCache = [];
+      this.projection.hydrateWindow(page.events, {
+        firstOrdinal: page.firstOrdinal,
+        preserveHostState: false,
+      });
+      this.rememberEvents(page.events);
+      this.hasOlder = page.hasOlder;
+      this.hasNewer = page.hasNewer;
+      this.firstOrdinalValue = page.firstOrdinal ?? 1;
+      this.headBoundarySeq = this.projection.oldestRetainedSeq();
+      this.tailBoundarySeq = 0;
+      if (this.hasOlder && !isPagedEventSource(source) && page.events.length > 0) {
+        // A legacy non-paged source cannot page older history.
+        this.hasOlder = false;
+      }
+      this.notify();
+      return;
+    }
+    // Reconnect/gap resync: fetch only the missing tail events after the
+    // watermark in bounded pages (never the whole log), applying them live.
+    const limit = this.attachedOptions.limit && this.attachedOptions.limit > 0 ? this.attachedOptions.limit : pageTurns;
+    let appliedTotal = 0;
+    for (let page = 0; page < MAX_SNAPSHOT_PAGES; page += 1) {
+      if (token !== this.attachToken) return;
+      const events = await source.list(opts.afterSeq ?? this.projection.lastSeq, limit);
+      if (token !== this.attachToken) return;
+      if (!Array.isArray(events) || events.length === 0) break;
+      const before = this.projection.lastSeq;
+      const applied = this.projection.applyMany(events);
+      appliedTotal += applied;
+      if (applied === 0 && this.projection.lastSeq === before) break;
+      if (events.length < limit) break;
+    }
+    if (appliedTotal > 0) {
+      this.hasNewer = false;
+      this.notify();
+    }
+  }
+
+  /** Builds the prepended window: the loaded older events + the events that
+   * materialise the retained turns (from the projection's own retained
+   * events), rebuilds with keep="oldest" and drops the newest overflow. */
+  private applyOlderPage(page: EventPage): number {
+    if (page.events.length === 0) return 0;
+    const pageTurns = this.windowedOptions.pageTurns ?? this.projection.pageTurns;
+    const beforeFirstOrdinal = this.projection.firstOrdinal();
+    const pageTurnCount = countTurnBoundaries(page.events);
+    // Ordinal of the page's first turn: prefer the server value, else derive
+    // from the current window (page ends right before the current oldest).
+    const pageFirstOrdinal =
+      typeof page.firstOrdinal === "number" && page.firstOrdinal > 0
+        ? page.firstOrdinal
+        : Math.max(1, beforeFirstOrdinal - Math.max(pageTurnCount, 0));
+    const merged = [...page.events, ...this.retainedEvents()];
+    this.projection.hydrateWindow(merged, {
+      firstOrdinal: pageFirstOrdinal,
+      preserveHostState: true,
+      keep: "oldest",
+    });
+    this.retainedEventCache = [];
+    this.rememberEvents(merged);
+    // When the prepend overflowed the cap, the newest closed turns were
+    // dropped: the tail sentinel sits at the boundary where the retained window
+    // ends and newer pages can be loaded again.
+    const retainedEnd = this.projection.retainedEndSeq();
+    if (retainedEnd < this.projection.lastSeq) {
+      this.tailBoundarySeq = retainedEnd + 1;
+      this.hasNewer = true;
+    }
+    // Guard: window cap is at least pageTurns * 1; the caller's windowTurns
+    // governs how many turns stay retained.
+    void pageTurns;
+    return pageTurnCount;
+  }
+
+  /** Applies a newer page (the tail direction). While the retained window
+   * stops below the live tail (a prepended older page dropped newer turns),
+   * the page rebuilds the window with keep="newest"; at the live tail the
+   * normal incremental applyMany path (same as a live frame) runs. */
+  private applyNewerPage(page: EventPage): number {
+    if (page.events.length === 0) return 0;
+    const boundActive = this.projection.retainedEndSeq() < this.projection.lastSeq;
+    let added: number;
+    if (boundActive) {
+      const merged = dedupeBySeq([...this.retainedEvents(), ...page.events]);
+      this.projection.resetRetainedTailBound();
+      this.projection.hydrateWindow(merged, {
+        firstOrdinal: page.firstOrdinal ?? this.projection.firstOrdinal(),
+        preserveHostState: true,
+        keep: "newest",
+      });
+      if (page.hasNewer) {
+        // The newer page is not the tail; re-establish the upper bound at
+        // the first event seq the page did NOT cover.
+        this.projection.markRetainedTailBound(page.nextAfterSeq + 1);
+      }
+      this.retainedEventCache = [];
+      this.rememberEvents(merged);
+      added = countTurnBoundaries(page.events);
+      this.notify();
+      return added;
+    }
+    added = this.projection.applyMany(page.events);
+    if (added > 0) {
+      this.rememberEvents(page.events);
+      this.notify();
+    }
+    return countTurnBoundaries(page.events);
+  }
+
+  /** The events that materialise the retained turns, rebuilt on demand from a
+   * side cache kept by the projection? The projection does not retain raw
+   * events; the engine keeps the initial/loaded event window in order. */
+  private retainedEventCache: WireEvent[] = [];
+
+  private retainedEvents(): WireEvent[] {
+    return this.retainedEventCache;
+  }
+
+  /** Records applied window events for later prepend rebuilds (initial page,
+   * older pages, and live tail frames). */
+  private rememberEvents(events: readonly WireEvent[]): void {
+    for (const event of events) {
+      const last = this.retainedEventCache[this.retainedEventCache.length - 1];
+      if (last && event.seq <= last.seq) continue;
+      this.retainedEventCache.push(event);
+    }
+    this.truncateRetainedCache();
+  }
+
+  /** Drops events that belong to turns evicted from the retained window. */
+  private truncateRetainedCache(): void {
+    const oldestSeq = this.projection.oldestRetainedSeq();
+    if (oldestSeq > 0) {
+      // Keep one event before the oldest retained turn when it exists so the
+      // window trim has the exact boundary; safe to cut at oldestSeq because
+      // the turn starts there.
+      while (this.retainedEventCache.length > 0 && this.retainedEventCache[0]!.seq < oldestSeq) {
+        this.retainedEventCache.shift();
+      }
+    }
+    // The cache holds only the events of the retained window: drop anything
+    // past the window's end (a prepended older page may have slid the newest
+    // turns out; they are paged back in by loadNewer and must not linger in
+    // the cache).
+    const newest = this.projection.retainedEndSeq();
+    while (this.retainedEventCache.length > 0 && this.retainedEventCache[this.retainedEventCache.length - 1]!.seq > newest) {
+      this.retainedEventCache.pop();
+    }
+  }
+
   private detachInternal(markClosed: boolean): void {
     this.attachToken += 1;
     if (this.cancelStream) {
@@ -344,6 +936,10 @@ export class ChatSurfaceEngine implements SurfaceEngine {
     this.attachedSource = null;
     this.sawDisconnect = false;
     if (markClosed) {
+      this.retainedEventCache = [];
+      this.windowedAttached = false;
+      this.headBoundarySeq = 0;
+      this.tailBoundarySeq = 0;
       this.projection.setConnection("closed");
       this.notify();
     }
@@ -359,6 +955,41 @@ export class ChatSurfaceEngine implements SurfaceEngine {
       }
     }
   }
+}
+
+/** Second user.message seq in a page (0 when the page has fewer than two):
+ * the first NEW turn when the cursor re-delivered the newest retained turn. */
+function secondTurnBoundarySeq(events: readonly WireEvent[]): number {
+  let seen = 0;
+  for (const event of events) {
+    if (event.kind !== "user.message") continue;
+    seen += 1;
+    if (seen === 2) return event.seq;
+  }
+  return 0;
+}
+
+/** First user.message seq in a page (fallback: first event seq): the start
+ * of the first newer turn the page adds. */
+function firstTurnBoundarySeq(events: readonly WireEvent[]): number {
+  for (const event of events) {
+    if (event.kind === "user.message") return event.seq;
+  }
+  return events.length ? events[0]!.seq : 0;
+}
+
+function dedupeBySeq(events: readonly WireEvent[]): WireEvent[] {
+  const bySeq = new Map<number, WireEvent>();
+  for (const event of events) bySeq.set(event.seq, event);
+  return [...bySeq.values()].sort((a, b) => a.seq - b.seq);
+}
+
+function countTurnBoundaries(events: readonly WireEvent[]): number {
+  let count = 0;
+  for (const event of events) {
+    if (event.kind === "user.message") count += 1;
+  }
+  return count;
 }
 
 export function createSurfaceEngine(options: EngineOptions | string): ChatSurfaceEngine {

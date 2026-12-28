@@ -3239,5 +3239,7 @@
   "settings.models.catalog.applyDraft": "Apply as draft defaults",
   "settings.models.catalog.applyDraftA11y": "Apply the catalog parameters as draft defaults",
   "settings.models.catalog.rowApply": "Apply catalog defaults",
-  "settings.models.catalog.iconMark": "Creator mark"
+  "settings.models.catalog.iconMark": "Creator mark",
+  "conversation.window.loadingOlder": "Loading older messages…",
+  "conversation.window.loadingNewer": "Loading newer messages…"
 }
