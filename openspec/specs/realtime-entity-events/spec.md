@@ -33,21 +33,21 @@ signal MAY only delay a refresh; it MUST NOT lose a durable change.
 
 ### Requirement: One tenant file has one probe shared by both surfaces
 
-The cross-process probe MUST be reference-counted per tenant file across
-session and identity subscribers: the first subscriber of either kind starts at
-most one probe, additional subscribers share it, and only the last cancel stops
-it. The probe MUST hold a tenant-handle reference while it runs so the LRU
-cannot evict the file mid-subscription.
+The cross-process identity probe MUST be reference-counted per tenant file for identity
+subscribers only: the first identity subscriber starts at most one probe, and only the last
+identity cancel stops it. The probe MUST hold a tenant-handle reference while it runs so the
+LRU cannot evict the file mid-subscription. Session SSE uses the independent liustack
+cdc/queue Follow watcher (`internal/store/cdc_watch.go`) instead of this probe.
 
 #### Scenario: identity and session subscribers overlap
 
 - **WHEN** an identity subscriber and a session subscriber for the same tenant
   are both live
-- **THEN** exactly one probe runs
+- **THEN** exactly one identity data_version probe and one session cdc/queue watcher run
 - **WHEN** the identity subscriber cancels while the session subscriber remains
-- **THEN** the probe keeps running
+- **THEN** the identity probe stops while the session cdc/queue watcher keeps running
 - **WHEN** the last subscriber cancels
-- **THEN** the probe stops and releases its tenant-handle reference
+- **THEN** both watches stop and release their tenant-handle references
 
 ### Requirement: The `all` fact is coarse and client-driven
 

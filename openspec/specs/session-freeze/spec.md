@@ -212,11 +212,12 @@ read-only affordance.
 ### Requirement: Freeze propagates on existing realtime channels
 
 Committed `session.frozen` and `session.unfrozen` events MUST be published on
-the existing session event stream (`GET /v1/sessions/{id}/events/stream`) via
-`PublishSessionEvent`, and MUST be consumed as control facts, never rendered
-as user/assistant messages. The server MUST also emit `IdentityEventSessions`
-on `/v1/identity/events`. A second client MUST flip to read-only or writable
-within seconds without a reload.
+the existing session event stream (`GET /v1/sessions/{id}/events/stream`) and
+consumed as control facts, never rendered as user/assistant messages. Session
+SSE wakeups MUST flow through the liustack cdc/queue watcher
+(`SubscribeSessionEvents` unchanged). The server MUST also emit
+`IdentityEventSessions` on `/v1/identity/events` so a second client flips to
+read-only or writable within seconds without a reload.
 
 #### Scenario: second open client flips
 
