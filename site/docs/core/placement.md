@@ -7,7 +7,7 @@ description: Where a session's runs execute — groups, leases with epoch fencin
 
 [Assembly](/core/assembly) decides what a process is made of; placement decides where a session's
 runs execute. The model is frozen in the harness spec
-(`openspec/specs/harness-core/spec.md:24`) and implemented in `internal/placement`, whose package
+(`openspec/specs/harness-core/spec.md:26`) and implemented in `internal/placement`, whose package
 contract is the header of `internal/placement/types.go:1`.
 
 ## 1. Groups and leases
@@ -15,7 +15,7 @@ contract is the header of `internal/placement/types.go:1`.
 A **group** is the placement and collaboration unit: it owns its concurrent-run slots
 (`max_concurrent_runs`), a memory budget, a plugin assembly set and a health state, and in this
 change one worker process carries one group (`internal/placement/types.go:5`,
-`openspec/specs/harness-core/spec.md:26`). Group status is `active` / `draining` / `retired`; a
+`openspec/specs/harness-core/spec.md:28`). Group status is `active` / `draining` / `retired`; a
 draining group takes no new placements (`internal/placement/types.go:64`).
 
 A session's membership is a **lease, not a static binding**: `(epoch, lease_until)`. A live lease
