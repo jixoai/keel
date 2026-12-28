@@ -1427,3 +1427,19 @@ curl -s -H 'X-Tenant-ID: <tenant>' -H 'Authorization: Bearer <key>' \
 | 设备全被停用 | 查 `disabledReason=push_gone` 的时间点与当时的 `targets`；401/403 不会自动停用 |
 | `delivery.gap=push_result_unknown` | 认领后还没有记录：进程在认领与记录之间退出（含关闭 drain 超时），**或 claim 仍在途**（最长 45s，落库后自愈）；稍后重读 `push` 记录确认，再按 at-most-once 处理 |
 
+
+## Chaos harness 收敛等待（issue #673）
+
+`cmd/chaos` 在写入停止后不再用固定 20s 静默窗直接审计，而是先等待（有界，
+`-converge-wait`，默认 5m）每个会话的持久 run 状态收敛：无 queued/pending/
+running/canceling Run、无 queued `session_run_queue` 行、最新 Run 无
+`pending_input`、read watermark 覆盖最新 `user.message`；`-settle`（默认 20s）
+仍作为静默窗下限。等待超时是显式失败（`convergeTimedOut` 字段 + failure
+行，带未收敛会话的计数与最后一次持久观测；ctx 已过期或读取报错也仍带会话名
+与计数），不会掩盖真卡死的 run。**行为变化**：`pending` 不再算“已收敛”——
+永久卡在 admission/quota（head Run 一直 `pending`）的会话会让等待超时失败，
+而旧审计接受 `pending` head。审计读取走独立的 `-verify-timeout`（默认 5m），
+不再消耗 soak 的故障阶段 context 截止时间；逐输入终答统计每个 assistant
+payload 只解析一次并按 seq 二分查找、只统计输入 seq 之后的终答（子串比较
+仍是 O(inputs × finals) 最坏情况，但旧代码「每个输入重新解码全部 assistant
+payload」的开销已去除）。`convergeWaitMs` 永远写入结果 JSON（含 0）。
