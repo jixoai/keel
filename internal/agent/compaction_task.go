@@ -143,12 +143,49 @@ func findCommittedCompaction(events []store.Event, requestID, reason string) (st
 	return store.Event{}, compactionEventPayload{}, false
 }
 
+// findCommittedCompactionBounded locates the newest committed compaction event
+// carrying requestID (and matching reason) through the bounded kernel read
+// seam: one requestId-filtered kind page at a time, newest first. A reader that
+// does not implement the bounded seam falls back to a paged legacy read.
+func (r *Runner) findCommittedCompactionBounded(ctx context.Context, scope kernel.Scope, requestID, reason string) (kernel.Event, compactionEventPayload, bool, error) {
+	if strings.TrimSpace(requestID) == "" {
+		return kernel.Event{}, compactionEventPayload{}, false, nil
+	}
+	if br, ok := r.boundedReader(); ok {
+		ev, found, err := br.CompactionForRequest(ctx, scope, requestID, reason)
+		if err != nil {
+			return kernel.Event{}, compactionEventPayload{}, false, err
+		}
+		if !found {
+			return kernel.Event{}, compactionEventPayload{}, false, nil
+		}
+		var payload compactionEventPayload
+		if err := json.Unmarshal(ev.Payload, &payload); err != nil {
+			return kernel.Event{}, compactionEventPayload{}, false, nil
+		}
+		return ev, payload, true, nil
+	}
+	events, _, err := r.loadAllEventsLegacy(ctx, scope)
+	if err != nil {
+		return kernel.Event{}, compactionEventPayload{}, false, err
+	}
+	event, payload, found := findCommittedCompaction(events, requestID, reason)
+	if !found {
+		return kernel.Event{}, compactionEventPayload{}, false, nil
+	}
+	return kernel.Event{Seq: event.Seq, Kind: kernel.EventKind(event.Kind), Payload: event.Payload}, payload, true, nil
+}
+
 // recoverCommittedCompaction projects a committed manual compaction whose
 // checkpoint save was lost. It reports whether it recovered anything; an error
 // means the projection could not be restored (the caller must not compact
-// again silently).
-func (r *Runner) recoverCommittedCompaction(ctx context.Context, scope kernel.Scope, requestID string, events []store.Event) (ManualCompactResult, bool, error) {
-	event, payload, found := findCommittedCompaction(events, requestID, "manual")
+// again silently). The lookup is a bounded requestId page over compaction rows
+// (issue #680), never a full-log scan.
+func (r *Runner) recoverCommittedCompaction(ctx context.Context, scope kernel.Scope, requestID string) (ManualCompactResult, bool, error) {
+	event, payload, found, err := r.findCommittedCompactionBounded(ctx, scope, requestID, "manual")
+	if err != nil {
+		return ManualCompactResult{}, false, err
+	}
 	if !found {
 		return ManualCompactResult{}, false, nil
 	}
@@ -186,7 +223,10 @@ func (r *Runner) recoverCommittedCompaction(ctx context.Context, scope kernel.Sc
 // recoverAutomaticCompactions closes the crash window of automatic compaction:
 // a committed event is projected, an uncommitted entry marker is discarded.
 // Manual tasks are left to their caller (CompactNow owns their requestId).
-func (r *Runner) recoverAutomaticCompactions(ctx context.Context, scope kernel.Scope, events []store.Event) {
+//
+// The committed-event lookup is a bounded requestId scan (one indexed kind page
+// per task), not a full-log scan (issue #680).
+func (r *Runner) recoverAutomaticCompactions(ctx context.Context, scope kernel.Scope) {
 	if r == nil || r.CompactionTasks == nil {
 		return
 	}
@@ -199,7 +239,12 @@ func (r *Runner) recoverAutomaticCompactions(ctx context.Context, scope kernel.S
 		if !isAutoCompactionRequestID(task.RequestID) {
 			continue
 		}
-		event, payload, found := findCommittedCompaction(events, task.RequestID, "threshold")
+		event, payload, found, lookupErr := r.findCommittedCompactionBounded(ctx, scope, task.RequestID, "threshold")
+		if lookupErr != nil {
+			r.Logger.Warn("lookup committed automatic compaction", "session_id", scope.SessionID,
+				"request_id", task.RequestID, "err", lookupErr)
+			continue
+		}
 		if !found {
 			// The loop compacted in memory but the process died before the event
 			// was committed. The committed context is unchanged, so the marker is

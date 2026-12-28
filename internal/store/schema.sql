@@ -150,6 +150,42 @@ CREATE UNIQUE INDEX IF NOT EXISTS events_dedupe
     ON events (tenant_id, session_id, dedupe_key)
     WHERE dedupe_key IS NOT NULL;
 
+-- assistant_drafts holds bounded streaming draft chunks (issue #680): model
+-- text/thinking/tool deltas persisted incrementally by attempt so a crash
+-- mid-stream leaves the streaming fact behind. Drafts are NEVER visible in the
+-- transcript, checkpoints, model context or SSE replay; they are deleted when
+-- the assistant.message commits, when a later attempt discards stale attempts,
+-- and by the per-session byte cap.
+CREATE TABLE IF NOT EXISTS assistant_drafts (
+    tenant_id  uuid NOT NULL,
+    session_id uuid NOT NULL,
+    attempt_id text NOT NULL,
+    seq        bigint NOT NULL,
+    kind       text NOT NULL,
+    payload    text NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (tenant_id, session_id, attempt_id, seq),
+    CONSTRAINT assistant_drafts_kind_check CHECK (kind IN ('text', 'thinking', 'tool'))
+);
+CREATE INDEX IF NOT EXISTS assistant_drafts_session
+    ON assistant_drafts (tenant_id, session_id, created_at, attempt_id, seq);
+
+-- Bounded fact indexes (issue #680): newest of one kind, compaction recovery
+-- and selection reads stay indexed on decades-long logs instead of scanning
+-- the session transcript.
+CREATE INDEX IF NOT EXISTS events_user_seq
+    ON events (tenant_id, session_id, seq)
+    WHERE kind = 'user.message';
+CREATE INDEX IF NOT EXISTS events_compaction_seq
+    ON events (tenant_id, session_id, seq)
+    WHERE kind = 'compaction';
+CREATE INDEX IF NOT EXISTS events_config_rotated_seq
+    ON events (tenant_id, session_id, seq)
+    WHERE kind = 'config.rotated';
+CREATE INDEX IF NOT EXISTS events_skill_loaded_seq
+    ON events (tenant_id, session_id, seq)
+    WHERE kind = 'skill.loaded';
+
 -- checkpoints are compaction projections, never a source of truth: the event
 -- log stays complete and readable. upto_seq is the seq of the compaction event
 -- that produced the row (the checkpoint is aligned with that fact); summary is

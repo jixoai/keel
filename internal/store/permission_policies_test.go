@@ -268,8 +268,8 @@ func TestSQLitePermissionPoliciesSchemaV32(t *testing.T) {
 		if err := q.QueryRow(ctx, "PRAGMA user_version").Scan(&version); err != nil {
 			return err
 		}
-		if version != 32 {
-			t.Fatalf("tenant user_version = %d, want 32", version)
+		if version < 32 {
+			t.Fatalf("tenant user_version = %d, want at least 32", version)
 		}
 		var table string
 		if err := q.QueryRow(ctx,

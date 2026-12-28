@@ -10,7 +10,6 @@ import (
 
 	"github.com/jixoai/keel/internal/agentcore"
 	"github.com/jixoai/keel/internal/kernel"
-	"github.com/jixoai/keel/internal/store"
 )
 
 // guideFeed supplies the loop's steering messages from the durable log: user
@@ -72,63 +71,30 @@ func (f *guideFeed) poll(ctx context.Context) []agentcore.AgentMessage {
 	// steering poll: the loop injects them after all sibling tool results and
 	// before the next provider request, so the tool result stays intact.
 	reminders := f.repeat.drain()
-	events, err := f.load(ctx)
+	guide, err := f.load(ctx)
 	if err != nil {
 		f.runner.Logger.Warn("steering poll", "session_id", f.lease.Scope.SessionID, "err", err)
 		return reminders
 	}
+	if guide == nil {
+		return reminders
+	}
 	f.mu.Lock()
-	handed := make(map[int64]bool, len(f.handed))
-	for seq := range f.handed {
-		handed[seq] = true
-	}
-	f.mu.Unlock()
-	for _, ev := range events {
-		if ev.Kind != store.EventUserMessage || handed[ev.Seq] {
-			continue
-		}
-		var payload struct {
-			Text        string            `json:"text"`
-			Delivery    string            `json:"delivery"`
-			Attachments []json.RawMessage `json:"attachments"`
-			Selection   json.RawMessage   `json:"selection"`
-		}
-		if err := json.Unmarshal(ev.Payload, &payload); err != nil {
-			continue
-		}
-		if payload.Delivery != kernel.DeliveryGuide {
-			continue
-		}
-		if len(payload.Attachments) > 0 {
-			// Downgrade: an input with attachments belongs to the queue path
-			// (the attachment pipeline runs at a run boundary, not mid-turn).
-			// Leaving it untouched means the next attempt presents it.
-			continue
-		}
-		if len(bytes.TrimSpace(payload.Selection)) > 0 && !bytes.Equal(bytes.TrimSpace(payload.Selection), []byte("null")) {
-			// Downgrade: a selection names the model its answer must come from, and
-			// the attempt's execution identity is fixed at load. Injecting it mid-turn
-			// would answer it with the running model while the log says it asked for
-			// another one. It waits for the next attempt, which resolves what it
-			// carries — and the scan stops here so a later plain guide cannot jump
-			// ahead of it (the answer order follows the submission order). Any
-			// advisory reminders already queued still ride this poll.
-			return reminders
-		}
-		f.mu.Lock()
-		f.handed[ev.Seq] = true
-		f.seqs = append(f.seqs, ev.Seq)
+	if f.handed[guide.seq] {
 		f.mu.Unlock()
-		// A new user message changes the context: repetition across it is not a
-		// loop, so the repeat chain resets (dsh agent/pre-step semantics).
-		f.repeat.reset()
-		guide := agentcore.AgentMessage(agentcore.UserMessage{
-			RoleField: agentcore.RoleUser,
-			Content:   agentcore.ContentList{agentcore.NewTextContent(payload.Text)},
-		})
-		return append(reminders, guide)
+		return reminders
 	}
-	return reminders
+	f.handed[guide.seq] = true
+	f.seqs = append(f.seqs, guide.seq)
+	f.mu.Unlock()
+	// A new user message changes the context: repetition across it is not a
+	// loop, so the repeat chain resets (dsh agent/pre-step semantics).
+	f.repeat.reset()
+	msg := agentcore.AgentMessage(agentcore.UserMessage{
+		RoleField: agentcore.RoleUser,
+		Content:   agentcore.ContentList{agentcore.NewTextContent(guide.text)},
+	})
+	return append(reminders, msg)
 }
 
 // beginRequest snapshots the hand-outs for the provider request the loop is
@@ -171,28 +137,79 @@ func (f *guideFeed) handedAny() bool {
 	return len(f.seqs) > 0
 }
 
-// load reads the committed events above the attempt's load watermark.
-func (f *guideFeed) load(ctx context.Context) ([]store.Event, error) {
+// load reads the committed events above the attempt's load watermark in
+// bounded pages and returns the first deliverable guide message (if any).
+//
+// Guide inputs are handed out one at a time: the loop injects one steering
+// message per drain point, so once the first deliverable guide input is found
+// the scan stops. Events are scanned page by page; no slice of the whole tail
+// is accumulated (issue #680). A guide input with attachments or a selection
+// downgrades to the next attempt (the scan stops there so a later plain guide
+// cannot jump ahead of it), matching the pre-streaming behaviour.
+func (f *guideFeed) load(ctx context.Context) (returned *guideInput, err error) {
 	var (
-		all   []store.Event
 		after = f.after
+		page  = 200
 	)
 	for {
-		page, err := f.runner.Events.LoadEvents(ctx, f.lease.Scope, after, 200)
+		events, err := f.runner.Events.LoadEvents(ctx, f.lease.Scope, after, page)
 		if err != nil {
 			return nil, fmt.Errorf("steering: load events: %w", err)
 		}
-		if len(page) == 0 {
-			return all, nil
+		if len(events) == 0 {
+			return nil, nil
 		}
-		for _, ev := range page {
-			all = append(all, store.Event{Seq: ev.Seq, Kind: string(ev.Kind), Payload: ev.Payload})
+		for _, ev := range events {
+			if kernel.EventKind(ev.Kind) != kernel.KindUserMessage {
+				continue
+			}
+			f.mu.Lock()
+			alreadyHanded := f.handed[ev.Seq]
+			f.mu.Unlock()
+			if alreadyHanded {
+				continue
+			}
+			var payload struct {
+				Text        string            `json:"text"`
+				Delivery    string            `json:"delivery"`
+				Attachments []json.RawMessage `json:"attachments"`
+				Selection   json.RawMessage   `json:"selection"`
+			}
+			if err := json.Unmarshal(ev.Payload, &payload); err != nil {
+				continue
+			}
+			if payload.Delivery != kernel.DeliveryGuide {
+				continue
+			}
+			if len(payload.Attachments) > 0 {
+				// Downgrade: an input with attachments belongs to the queue path
+				// (the attachment pipeline runs at a run boundary, not mid-turn).
+				// Leaving it untouched means the next attempt presents it.
+				continue
+			}
+			if len(bytes.TrimSpace(payload.Selection)) > 0 && !bytes.Equal(bytes.TrimSpace(payload.Selection), []byte("null")) {
+				// Downgrade: a selection names the model its answer must come from,
+				// and the attempt's execution identity is fixed at load. Injecting it
+				// mid-turn would answer it with the running model while the log says
+				// it asked for another one. It waits for the next attempt, which
+				// resolves what it carries — and the scan stops here so a later plain
+				// guide cannot jump ahead of it (the answer order follows the
+				// submission order).
+				return nil, nil
+			}
+			return &guideInput{seq: ev.Seq, text: payload.Text}, nil
 		}
-		after = page[len(page)-1].Seq
-		if len(page) < 200 {
-			return all, nil
+		after = events[len(events)-1].Seq
+		if len(events) < page {
+			return nil, nil
 		}
 	}
+}
+
+// guideInput is one deliverable guide message selected from the ledger.
+type guideInput struct {
+	seq  int64
+	text string
 }
 
 // mergeInputSeqs unions the attempt's transcript inputs with the guide seqs it

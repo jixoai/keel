@@ -26,7 +26,7 @@ partials (`internal/harnessext/doc.go:1`).
 | --- | --- | --- |
 | May this event be appended? | Core (contract kernel) | `internal/kernel/validate.go:46` |
 | Who owns the session right now? | Core (leases + fencing epoch) | `internal/kernel/lease.go:16` |
-| What does the model see? | Harness host assembly + the loop | `internal/agent/runner.go:313` |
+| What does the model see? | Harness host assembly + the loop | `internal/agent/runner.go:322` |
 | Which tools exist for this run? | Harness (host registry + plugin tools) | `internal/agenttool/registry.go` |
 | May this tool run? What did it see? | Harness (hooks, approvals, policy) | `internal/harnessext/hooks.go:18` |
 | Which plugins are active? | Harness (plugin runtime) | `internal/harnessext/plugin.go:216` |
@@ -173,7 +173,7 @@ This site uses three tiers, and every row below names the tier it is in:
 `internal/httpapi/server.go:565` is the status-code truth for input: `201` when
 the submission is created, `200` when the same `requestId` is replayed, `202`
 when the input is durable but its run waits for a group slot, and `429` only for
-tenant quota or the in-memory cap (`internal/httpapi/server.go:934`).
+tenant quota or the in-memory cap (`internal/httpapi/server.go:938`).
 
 ## 6. Where to go next
 

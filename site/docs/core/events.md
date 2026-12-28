@@ -133,14 +133,14 @@ The injection point is deliberately *not* the commit moment but the **request bo
 injected are attributed by the loop's `PrepareRequest` snapshot and merged into the following
 `assistant.message.inputSeqs`. The loop runs ahead of the runner through an event buffer, so
 reading live state at commit time would attribute "a guide meant for the next request" to the
-previous answer (`docs/KERNEL.md:61`).
+previous answer (`docs/KERNEL.md:70`).
 
 ## 5. What an answer consumed: `inputSeqs`
 
 `assistant.message.payload.inputSeqs` is the set of `user.message` seqs presented to the model for
 that request. It is the log's own record of "what did this answer actually see", and the kernel uses
 it to answer a harder question: **is any input still unanswered?**
-(`docs/KERNEL.md:65`)
+(`docs/KERNEL.md:74`)
 
 - An input is *unanswered* if no **completed** assistant (`end_turn`/`tool_use`/…) references it in
   `inputSeqs`. A terminal message with `stopReason: error|aborted` does not count as an answer: a
@@ -153,7 +153,7 @@ it to answer a harder question: **is any input still unanswered?**
   assistant carrying `inputSeqs`, inputs are judged by the watermark; from that point on,
   `inputSeqs` decides. `runs.pending_input` and `runs.read_watermark` survive a takeover precisely
   so a drain/kill/exit does not swallow unread input
-  (`internal/store/schema.sql:543`, `docs/HANDOFF.md:156`).
+  (`internal/store/schema.sql:579`, `docs/HANDOFF.md:156`).
 
 ## 6. Settling: the status policy
 
@@ -171,7 +171,7 @@ not change the run's terminal state. The status policy is `finishStatus`
 
 Provider failures are terminal messages with `stopReason: error` by PI semantics; the runner
 classifies them as attempt failure and the worker settles as failure while the retry policy
-applies as usual (`docs/KERNEL.md:81`).
+applies as usual (`docs/KERNEL.md:90`).
 
 ## 7. Reading the log: snapshots, SSE, partials
 
@@ -179,7 +179,7 @@ applies as usual (`docs/KERNEL.md:81`).
 events with a cursor. `GET /v1/sessions/{id}/events/stream?after=<seq>` is the SSE stream: the
 `id:` field of a frame is the event `seq`, so an SSE client resumes with `Last-Event-ID` (or
 `after`) and never misses committed events. Subscribers are woken by `LISTEN/NOTIFY` rather than
-polling (`internal/store/schema.sql:323`), with heartbeats as the backstop.
+polling (`internal/store/schema.sql:359`), with heartbeats as the backstop.
 
 **Partials are a bypass, not part of the ledger.** With `partials=1`, token-level frames are pushed
 as `event: partial` **without** an `id:`; they never enter the events table, never move

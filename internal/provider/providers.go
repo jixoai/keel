@@ -27,7 +27,6 @@
 package provider
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -90,13 +89,21 @@ func (d *openAICompatDriver) StreamCompletion(ctx context.Context, req Completio
 	if err := checkImageSupport(d.name, req.Model, d.models, req.Context.Messages); err != nil {
 		return nil, err
 	}
-	body, err := encodeOpenAIRequest(req)
-	if err != nil {
+	// Preflight the envelope fields once (model/stream/tools/overlay) so a
+	// structurally invalid request fails before any connection is attempted;
+	// the transcript itself streams message-by-message into the request body
+	// (issue #680), never buffered as one []byte.
+	if _, err := json.Marshal(openAIRequestMeta(req)); err != nil {
 		return nil, fmt.Errorf("%s: build request body: %w", d.name, err)
 	}
 	newReq := func(ctx context.Context) (*http.Request, error) {
-		httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, d.baseURL+"/chat/completions", bytes.NewReader(body))
+		body, err := openAIRequestBody(req)
 		if err != nil {
+			return nil, err
+		}
+		httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, d.baseURL+"/chat/completions", body)
+		if err != nil {
+			_ = body.Close()
 			return nil, err
 		}
 		httpReq.Header.Set("Content-Type", "application/json")
@@ -121,33 +128,9 @@ var openAIChatManagedKeys = []string{"model", "messages", "stream", "stream_opti
 // encodeOpenAIRequest serializes a CompletionRequest into an OpenAI Chat
 // Completions JSON body with streaming enabled and usage requested.
 func encodeOpenAIRequest(req CompletionRequest) ([]byte, error) {
-	msgs := make([]map[string]any, 0, len(req.Context.Messages)+1)
-	if sp := req.Context.SystemPrompt; sp != "" {
-		msgs = append(msgs, map[string]any{"role": "system", "content": sp})
-	}
-	for _, m := range req.Context.Messages {
-		msgs = append(msgs, encodeOpenAIMessage(m)...)
-	}
-	body := map[string]any{
-		"model":          req.Model,
-		"messages":       msgs,
-		"stream":         true,
-		"stream_options": map[string]any{"include_usage": true},
-	}
-	// Reasoning effort: when a thinking level is requested, forward it as the
-	// OpenAI `reasoning_effort` field. Reasoning models (o-series, DeepSeek-R1,
-	// GLM-thinking, …) read this to open their reasoning channel; omitting it
-	// leaves them at their default and effectively disables extended reasoning.
-	if effort := openAIReasoningEffort(req.Config.ThinkingLevel); effort != "" {
-		body["reasoning_effort"] = effort
-	}
-	if tools := encodeOpenAITools(req.Context.Tools); len(tools) > 0 {
-		body["tools"] = tools
-	}
-	// The caller's overlay (a resolved model's request patch) joins the same
-	// body after the envelope is complete.
-	applyRequestExtra(body, req.Config.Extra, openAIChatManagedKeys...)
-	return json.Marshal(body)
+	// Single source of truth: the streaming writer is the encoder; this helper
+	// buffers its output for tests and small callers (issue #680).
+	return encodeOpenAIRequestViaStream(req)
 }
 
 // openAIReasoningEffort maps the unified ThinkingLevel onto the OpenAI
@@ -401,8 +384,8 @@ func (d *anthropicCompatDriver) StreamCompletion(ctx context.Context, req Comple
 	if err := checkImageSupport(d.name, req.Model, d.models, req.Context.Messages); err != nil {
 		return nil, err
 	}
-	body, err := encodeAnthropicRequest(req, d.models)
-	if err != nil {
+	// Preflight the envelope fields once; messages stream into the body.
+	if _, err := json.Marshal(anthropicRequestMeta(req, d.models)); err != nil {
 		return nil, fmt.Errorf("%s: build request body: %w", d.name, err)
 	}
 	path := "/messages"
@@ -410,8 +393,13 @@ func (d *anthropicCompatDriver) StreamCompletion(ctx context.Context, req Comple
 		path = d.pathFor(req.Model)
 	}
 	newReq := func(ctx context.Context) (*http.Request, error) {
-		httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, d.baseURL+path, bytes.NewReader(body))
+		body, err := anthropicRequestBody(req, d.models)
 		if err != nil {
+			return nil, err
+		}
+		httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, d.baseURL+path, body)
+		if err != nil {
+			_ = body.Close()
 			return nil, err
 		}
 		httpReq.Header.Set("Content-Type", "application/json")
@@ -444,64 +432,9 @@ var anthropicManagedKeys = []string{"model", "messages", "system", "stream", "to
 // under the resolved cap — never the other way around — and dropped entirely
 // when nothing fits.
 func encodeAnthropicRequest(req CompletionRequest, models []Model) ([]byte, error) {
-	msgs := make([]map[string]any, 0, len(req.Context.Messages))
-	for _, m := range req.Context.Messages {
-		if enc := encodeAnthropicMessage(m); enc != nil {
-			msgs = append(msgs, enc)
-		}
-	}
-	body := map[string]any{
-		"model":    req.Model,
-		"messages": msgs,
-		"stream":   true,
-	}
-	if sp := req.Context.SystemPrompt; sp != "" {
-		body["system"] = sp
-	}
-	if tools := encodeAnthropicTools(req.Context.Tools); len(tools) > 0 {
-		body["tools"] = tools
-	}
-	// The prompt-cache breakpoint belongs at the end of the system/tool prefix,
-	// before any transcript message (the stable boundary documented in
-	// internal/promptcache). Anthropic accepts cache_control on the last tool
-	// definition, so the system prompt can stay a plain string; a request with
-	// no tools falls back to a system content block. This is opt-in through
-	// StreamConfig.PromptCache: a gateway that does not implement the field
-	// never sees it, and the request remains byte-stable either way because the
-	// loop canonicalizes the tool list first.
-	if req.Config.PromptCache {
-		applyAnthropicPromptCacheBoundary(body, req.Context.SystemPrompt)
-	}
-	// The caller's overlay joins the finished envelope: the resolved model's
-	// request patch owns max_tokens and thinking, the driver owns the envelope.
-	applyRequestExtra(body, req.Config.Extra, anthropicManagedKeys...)
-
-	// max_tokens: the resolved value is the cap. Anthropic requires the field,
-	// so a request without a usable one falls back to the model catalog's
-	// declared cap, then to a coding-friendly default (4096 was too low and
-	// caused truncation/retry loops on longer edits).
-	maxTok, declared := jsonInt(body["max_tokens"])
-	if !declared || maxTok <= 0 {
-		maxTok = anthropicDefaultMaxTokens(req.Model, models)
-		declared = false
-	}
-	body["max_tokens"] = maxTok
-
-	// thinking: the resolved overlay when it carries the key (even when it asks
-	// for {"type":"disabled"}), else the level table. A shape the driver cannot
-	// interpret is never forwarded — an invalid block would fail the whole
-	// request — and, being an explicit declaration, it does not fall back to the
-	// level table either.
-	thinking, ok := body["thinking"].(map[string]any)
-	if !ok {
-		if _, carried := body["thinking"]; carried {
-			delete(body, "thinking")
-		} else if budget := anthropicThinkingBudget(req.Config.ThinkingLevel); budget > 0 {
-			thinking = map[string]any{"type": "enabled", "budget_tokens": budget}
-		}
-	}
-	applyAnthropicThinkingFit(body, thinking, maxTok, declared)
-	return json.Marshal(body)
+	// Single source of truth: the streaming writer is the encoder; this helper
+	// buffers its output for tests and small callers (issue #680).
+	return encodeAnthropicRequestViaStream(req, models)
 }
 
 // applyAnthropicThinkingFit writes the thinking block after fitting its budget

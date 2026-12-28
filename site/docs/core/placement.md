@@ -36,7 +36,7 @@ from the ledger"; no process state is copied.
 Both limits are counted in the database, so two groups cannot sell the same tenant slot and two
 workers cannot oversell a group (`internal/placement/types.go:10`). The `runs` table stays the only
 active-run account — placement adds `groups` and `session_placement`, never a second ledger
-(`internal/placement/types.go:21`, `internal/store/schema.sql:1463`, `internal/store/schema.sql:1504`).
+(`internal/placement/types.go:21`, `internal/store/schema.sql:1499`, `internal/store/schema.sql:1540`).
 
 ## 4. A full group queues; it does not fail
 
@@ -49,15 +49,15 @@ the wait instead of pretending the run started:
 |---|---|
 | `201` | new submission, run admitted immediately (`internal/httpapi/server.go:565`) |
 | `200` | the same `requestId` was already committed (idempotent repeat) |
-| `202` + `queued{position, active, limit, etaKnown, etaSeconds, etaSamples, etaBasis}` | the run waits in a full group (`internal/httpapi/server.go:1022`) |
-| `429` + `Retry-After` | the tenant run quota is spent, or the group's memory budget is full (`internal/httpapi/server.go:981`) |
+| `202` + `queued{position, active, limit, etaKnown, etaSeconds, etaSamples, etaBasis}` | the run waits in a full group (`internal/httpapi/server.go:1026`) |
+| `429` + `Retry-After` | the tenant run quota is spent, or the group's memory budget is full (`internal/httpapi/server.go:985`) |
 | `409` + `reason` | placement conflict: `epoch_mismatch`, `lease_held`, `group_draining`, `group_unavailable`, `pin_requires_group`, `already_placed` (`internal/placement/types.go:105`) |
 | `501` | a memory-bounded group without an estimate — retrying cannot help (`internal/placement/types.go:384`) |
 
 The queue position is 1-based and the ETA is derived only from observed attempts
 (`avgDuration × ceil(position/limit)`, averaged over a 20-sample window, 50 retained per group)
 (`internal/placement/types.go:463`). With no history, `etaSeconds` is `null` and no `Retry-After` is
-sent — an unknown wait is never reported as zero (`internal/httpapi/server.go:1028`).
+sent — an unknown wait is never reported as zero (`internal/httpapi/server.go:1032`).
 
 Promotion is one guarded transition, `queued → pending`, running FIFO on `ReleaseRun`, on a terminal
 attempt settlement, and from a recovery sweep, so a crash converges the queue

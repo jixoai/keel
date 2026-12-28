@@ -19,7 +19,7 @@ Core 各包（`internal/kernel`、`internal/loop`、`internal/agentcore`、`inte
 | --- | --- | --- |
 | 这条事件可以落账吗？ | Core（契约内核） | `internal/kernel/validate.go:46` |
 | 此刻谁拥有这个会话？ | Core（租约 + fencing epoch） | `internal/kernel/lease.go:16` |
-| 模型看到什么？ | Harness 宿主装配 + loop | `internal/agent/runner.go:313` |
+| 模型看到什么？ | Harness 宿主装配 + loop | `internal/agent/runner.go:322` |
 | 这次 run 有哪些工具？ | Harness（宿主 registry + 插件工具） | `internal/agenttool/registry.go` |
 | 这个工具可以执行吗？它看到了什么？ | Harness（hooks、审批、策略） | `internal/harnessext/hooks.go:18` |
 | 哪些插件处于激活状态？ | Harness（插件运行时） | `internal/harnessext/plugin.go:216` |
@@ -150,7 +150,7 @@ keel serve（单进程）
 
 输入的状态码真值在 `internal/httpapi/server.go:565`：新建为 `201`、同一 `requestId` 重放为
 `200`、输入已落账但 run 在等组槽位为 `202`，`429` 只用于租户配额或内存上限
-（`internal/httpapi/server.go:934`）。
+（`internal/httpapi/server.go:938`）。
 
 ## 6. 接下来读什么
 

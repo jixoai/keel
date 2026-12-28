@@ -117,7 +117,13 @@ func pendingLoadedSkills(events []store.Event) []loadedSkill {
 // system prompt. It is the runner's single call site; keeping it a pure
 // function lets the next-turn contract be tested without a database.
 func applySkillPreload(systemPrompt string, events []store.Event) string {
-	section := skillPreloadSection(events)
+	return applySkillPreloadSection(systemPrompt, skillPreloadSection(events))
+}
+
+// applySkillPreloadSection appends an already-rendered skill section to the
+// system prompt. The runner's bounded read path computes the pending skills
+// from indexed queries and renders them once (issue #680).
+func applySkillPreloadSection(systemPrompt, section string) string {
 	if section == "" {
 		return systemPrompt
 	}
@@ -146,7 +152,12 @@ func promptSummaryHash(surface RunSurface, systemPrompt string, preloaded bool) 
 // skillPreloadSection renders the loaded-skill section of one attempt. It
 // returns "" when nothing is pending.
 func skillPreloadSection(events []store.Event) string {
-	skills := pendingLoadedSkills(events)
+	return skillPreloadSectionFor(pendingLoadedSkills(events))
+}
+
+// skillPreloadSectionFor renders the section from an already-resolved pending
+// skill set (the bounded read path resolves it via indexed kind queries).
+func skillPreloadSectionFor(skills []loadedSkill) string {
 	if len(skills) == 0 {
 		return ""
 	}

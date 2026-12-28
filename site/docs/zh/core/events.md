@@ -113,12 +113,12 @@ handoff drain 期间 edge 输入照常落账（这就是「换进程时用户还
 
 注入点刻意不是提交时刻，而是**请求边界**：注入的 seq 由 loop 的 `PrepareRequest` 快照归属，并并入
 随后 `assistant.message.inputSeqs`。loop 会通过事件缓冲跑到 runner 前面，若在提交时读实时状态，会把
-「下一次请求才注入的 guide」记到上一次回答上（`docs/KERNEL.md:61`）。
+「下一次请求才注入的 guide」记到上一次回答上（`docs/KERNEL.md:70`）。
 
 ## 5. 回答消费了什么：`inputSeqs`
 
 `assistant.message.payload.inputSeqs` = 这次请求呈现给模型的 `user.message` seq 集合。它是日志自证的
-「这条回答看见了什么」，内核用它回答一个更难的问题：**还有输入没被回答吗？**（`docs/KERNEL.md:65`）
+「这条回答看见了什么」，内核用它回答一个更难的问题：**还有输入没被回答吗？**（`docs/KERNEL.md:74`）
 
 - 输入「未被回答」＝没有任何**完成态** assistant（`end_turn`/`tool_use`/…）的 `inputSeqs` 引用它。
   终止消息若 `stopReason: error|aborted` 则不算回答：失败会重试，取消不重跑。
@@ -128,7 +128,7 @@ handoff drain 期间 edge 输入照常落账（这就是「换进程时用户还
 - `read_watermark` 保留为诊断与**老日志/升级前缀**的判定：第一条带 `inputSeqs` 的 assistant 之前按
   水位判定，从此之后由 `inputSeqs` 决定。`runs.pending_input` 与 `runs.read_watermark` 能跨接管存活，
   正是为了让 drain/kill/退出不吞掉未读输入
-  （`internal/store/schema.sql:543`、`docs/HANDOFF.md:156`）。
+  （`internal/store/schema.sql:579`、`docs/HANDOFF.md:156`）。
 
 ## 6. 结算：状态策略
 
@@ -144,14 +144,14 @@ worker 在 settle 之前用同一 lease 提交 `run.finished`；摘要写入失�
 | 成功，无新输入 | `done` |
 
 provider 失败按 PI 语义是 `stopReason: error` 的终止消息；runner 把它归类为 attempt failed，worker
-以失败 settle，重试策略照常（`docs/KERNEL.md:81`）。
+以失败 settle，重试策略照常（`docs/KERNEL.md:90`）。
 
 ## 7. 读日志：快照、SSE、partial
 
 **快照与续传**。`GET /v1/sessions/{id}/events?after=<seq>&limit=<n>` 返回已提交事件与游标。
 `GET /v1/sessions/{id}/events/stream?after=<seq>` 是 SSE 流：帧的 `id:` 字段就是事件 `seq`，因此
 SSE 客户端用 `Last-Event-ID`（或 `after`）续传，绝不丢已提交事件。订阅者由 `LISTEN/NOTIFY` 唤醒而非
-轮询（`internal/store/schema.sql:323`），心跳是兜底。
+轮询（`internal/store/schema.sql:359`），心跳是兜底。
 
 **partial 是旁路，不属于账本**。开启 `partials=1` 时，token 级帧以 `event: partial` 推送且**不带**
 `id:`；它们从不写入事件表、从不移动 `Last-Event-ID`、断线后不重放。partial 期间断线的客户端重连后

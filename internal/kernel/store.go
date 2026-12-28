@@ -55,6 +55,56 @@ type LogStore interface {
 	// turn-aligned range read finds page edges without scanning payloads.
 	LoadTurnBoundaries(ctx context.Context, tenantID, sessionID uuid.UUID, afterSeq, beforeSeq int64, limit int, reverse bool) ([]int64, error)
 
+	// --- bounded read facts (issue #680) ---------------------------------
+	// Every method below answers from an indexed query or a narrow kind page;
+	// none builds a full []Event slice of the session log. A foreign or missing
+	// session answers ErrNotFound exactly like LoadEvents.
+
+	// LatestEventSeq returns the newest committed seq, or 0 for an empty session.
+	LatestEventSeq(ctx context.Context, tenantID, sessionID uuid.UUID) (int64, error)
+	// EventAt returns the event at seq. found=false when the session exists but
+	// has no row at that sequence.
+	EventAt(ctx context.Context, tenantID, sessionID uuid.UUID, seq int64) (Event, bool, error)
+	// LastEventOfKind returns the newest event of kind, if any.
+	LastEventOfKind(ctx context.Context, tenantID, sessionID uuid.UUID, kind EventKind) (Event, bool, error)
+	// HasEventKind reports whether the session carries any event of kind.
+	HasEventKind(ctx context.Context, tenantID, sessionID uuid.UUID, kind EventKind) (bool, error)
+	// CountEventsOfKindAfter counts events of kind with seq > afterSeq.
+	CountEventsOfKindAfter(ctx context.Context, tenantID, sessionID uuid.UUID, kind EventKind, afterSeq int64) (int64, error)
+	// EventsOfKindAfter returns up to limit events of kind with seq > afterSeq,
+	// ascending.
+	EventsOfKindAfter(ctx context.Context, tenantID, sessionID uuid.UUID, kind EventKind, afterSeq int64, limit int) ([]Event, error)
+	// ExistsEventKindBetween reports whether an event of kind exists with
+	// afterSeq < seq and (beforeSeq <= 0 || seq < beforeSeq).
+	ExistsEventKindBetween(ctx context.Context, tenantID, sessionID uuid.UUID, kind EventKind, afterSeq, beforeSeq int64) (bool, error)
+	// UnreadInputs computes the input-consumption fold in SQL.
+	UnreadInputs(ctx context.Context, tenantID, sessionID uuid.UUID, readWatermark int64) (UnreadInputState, error)
+	// LatestSelection returns the selection fact of the newest input that
+	// carries a non-null selection.
+	LatestSelection(ctx context.Context, tenantID, sessionID uuid.UUID) (json.RawMessage, error)
+	// LatestAssistantAnswerSeq returns the newest assistant.message seq that is
+	// not a terminal failure (stopReason error/aborted), or 0 when none exists.
+	LatestAssistantAnswerSeq(ctx context.Context, tenantID, sessionID uuid.UUID) (int64, error)
+	// CompactionsByRequest returns compaction events carrying requestID,
+	// newest-first, bounded by beforeSeq (<=0 means no bound) and limit.
+	CompactionsByRequest(ctx context.Context, tenantID, sessionID uuid.UUID, requestID string, beforeSeq int64, limit int) ([]Event, error)
+
+	// --- durable streaming drafts (issue #680) ----------------------------
+	// Draft rows are bounded streaming chunks keyed by attempt; they are never
+	// visible in the transcript, checkpoints or SSE replay.
+
+	// AppendDraft stores one draft chunk.
+	AppendDraft(ctx context.Context, tenantID, sessionID uuid.UUID, chunk DraftChunk) error
+	// DeleteDraftAttempt removes every chunk of one attempt.
+	DeleteDraftAttempt(ctx context.Context, tenantID, sessionID uuid.UUID, attemptID string) (int64, error)
+	// DeleteDraftAttemptsExcept removes chunks of every attempt except keep.
+	DeleteDraftAttemptsExcept(ctx context.Context, tenantID, sessionID uuid.UUID, keep string) (int64, error)
+	// ListDraft returns one attempt's chunks in sequence order, bounded by limit.
+	ListDraft(ctx context.Context, tenantID, sessionID uuid.UUID, attemptID string, limit int) ([]DraftChunk, error)
+	// PruneDrafts deletes the oldest chunks until the session's total draft
+	// bytes are within maxBytes.
+	PruneDrafts(ctx context.Context, tenantID, sessionID uuid.UUID, maxBytes int64) (int64, error)
+
 	// TaskLedgerSeq returns the newest committed task.* sequence below
 	// beforeSeq (beforeSeq <= 0 means "no bound"), or 0 when the session has
 	// none. It is the session-scoped indexed MAX the task projection's

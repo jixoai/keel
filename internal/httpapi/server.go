@@ -901,13 +901,17 @@ func (s *Server) listEvents(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 503, errKernelUnwired)
 		return
 	}
-	events, err := s.cfg.Events.LoadEvents(r.Context(),
-		kernel.Scope{TenantID: tenantID, SessionID: sessionID}, after, limit)
-	if err != nil {
-		writeEdgeError(w, err)
+	// Stream the page(s) event by event: no []store.Event for the whole
+	// response and no full-document json.Marshal (issue #680).
+	if started, err := streamingEventList(w, r, s.cfg.Events,
+		kernel.Scope{TenantID: tenantID, SessionID: sessionID}, after, limit); err != nil {
+		if !started {
+			writeEdgeError(w, err)
+		} else {
+			s.cfg.Logger.Warn("event list stream aborted", "session_id", sessionID, "err", err)
+		}
 		return
 	}
-	writeJSON(w, 200, map[string]any{"events": storeEvents(events)})
 }
 
 // writeEdgeError maps a kernel rejection onto the edge status. NotFound is the
@@ -1895,15 +1899,17 @@ func decodeBody(w http.ResponseWriter, r *http.Request, limit int64, dst any) er
 }
 
 func writeJSON(w http.ResponseWriter, status int, body any) {
-	raw, err := json.Marshal(body)
-	if err != nil {
-		w.WriteHeader(500)
-		return
-	}
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
+	// Encode recursively instead of materialising the whole document: the
+	// response body is streamed, so large payloads do not double resident
+	// memory (issue #680). The bytes are identical to json.Marshal(body).
+	//
+	// A marshal failure mid-stream cannot change the status line: the response
+	// is aborted (the client sees a truncated body, never a panic or partial
+	// success status). Small static bodies (the error envelope) cannot fail.
 	w.WriteHeader(status)
-	_, _ = w.Write(raw)
+	_ = writeJSONStream(w, body)
 }
 
 func writeErr(w http.ResponseWriter, status int, err error) {
