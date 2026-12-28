@@ -1373,7 +1373,10 @@ func (r *Runner) run(ctx context.Context, lease kernel.Lease, span telemetry.Spa
 	for ev := range stream.Events() {
 		spans.observe(ev)
 		r.emitHookNotification(ctx, ev)
-		if ctx.Err() != nil {
+		if ctx.Err() != nil && !answerCommitted {
+			// A cancel that lands after the terminal answer committed must not
+			// rewrite a completed attempt as aborted (the same exception the
+			// post-loop guard applies); drain the buffered tail instead.
 			res.Cursor = cursor
 			summary.StopReason = agentcore.StopReasonAborted
 			return res, ctx.Err()

@@ -285,6 +285,13 @@ func (c *countingReader) LoadEvents(ctx context.Context, scope kernel.Scope, aft
 	return page, err
 }
 
+// LoadEventsRange delegates the turn-aligned range seam (#684) so the wrapper
+// keeps satisfying kernel.Reader after that additive method landed; the run
+// path itself does not page through it.
+func (c *countingReader) LoadEventsRange(ctx context.Context, scope kernel.Scope, q kernel.EventRangeQuery) (kernel.EventRangeResult, error) {
+	return c.inner.LoadEventsRange(ctx, scope, q)
+}
+
 func (c *countingReader) UnresolvedToolCalls(ctx context.Context, scope kernel.Scope) ([]kernel.ToolCallRef, error) {
 	return c.inner.UnresolvedToolCalls(ctx, scope)
 }

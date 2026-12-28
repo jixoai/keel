@@ -87,7 +87,7 @@ claim is gone, so a superseded run cannot keep writing
 7. **present unread input last**: input that arrived while the previous attempt
    was running sits *before* that attempt's answer in the log; the runner moves
    the unread inputs to the end of the transcript so the model treats them as
-   its prompt instead of "already answered" (`internal/agent/runner.go:2093`,
+   its prompt instead of "already answered" (`internal/agent/runner.go:2096`,
    `internal/agent/runner.go:1031`).
 
 ## 5. ⑤ The loop runs
@@ -109,13 +109,13 @@ batch per assistant message, stop reasons settling the turn
 ## 6. ⑥ Commit: what lands in the ledger
 
 Every event the loop produces is committed through `Committer.Commit` with the
-run's fencing token (`internal/agent/runner.go:1602`):
+run's fencing token (`internal/agent/runner.go:1605`):
 
 | Event | Key | Payload highlights | Citation |
 | --- | --- | --- | --- |
-| `assistant.message` | `generationId` (`u<promptSeq>-a<ordinal>`) | pi `AssistantMessage` + **`inputSeqs`** + usage/stopReason | `internal/agent/runner.go:1602`, `internal/agent/runner.go:1604` |
-| `tool.result` | `toolCallId` | result content/details, `isError` | `internal/agent/runner.go:2624` |
-| `compaction` | — | `summary`, `firstKept`, `summarized`, `timestamp` | `internal/agent/runner.go:1471` |
+| `assistant.message` | `generationId` (`u<promptSeq>-a<ordinal>`) | pi `AssistantMessage` + **`inputSeqs`** + usage/stopReason | `internal/agent/runner.go:1605`, `internal/agent/runner.go:1607` |
+| `tool.result` | `toolCallId` | result content/details, `isError` | `internal/agent/runner.go:2627` |
+| `compaction` | — | `summary`, `firstKept`, `summarized`, `timestamp` | `internal/agent/runner.go:1474` |
 | `run.finished` | — | the attempt summary (below) | `internal/agent/worker.go:419` |
 
 `inputSeqs` is the load-bearing fact of the whole design:
@@ -124,12 +124,12 @@ sequences that request presented to the model. "Unanswered input" therefore
 becomes a fact in the log rather than a watermark heuristic — a successor can
 tell a queue input from a consumed guide input, and a crash between the
 assistant commit and the settle cannot duplicate an answer
-(`internal/agent/runner.go:1597`, `docs/KERNEL.md` §2).
+(`internal/agent/runner.go:1600`, `docs/KERNEL.md` §2).
 
 `generationId` is derived from the committed log, so a retried attempt derives
 the same id and the kernel's dedupe returns the already-committed answer
 instead of appending a second one (`internal/agent/runner.go:1129`,
-`internal/agent/runner.go:1604`, `internal/kernel/validate.go:36`).
+`internal/agent/runner.go:1607`, `internal/kernel/validate.go:36`).
 
 ### An event sequence for one tool-using turn
 

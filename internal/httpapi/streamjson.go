@@ -18,6 +18,7 @@ package httpapi
 // same escaping), which existing tests compare verbatim.
 
 import (
+	"encoding"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -49,36 +50,45 @@ func writeJSONStream(w io.Writer, body any) error {
 	return writeStreamValue(w, reflect.ValueOf(body))
 }
 
-// writeStreamValue recursively encodes one value. Values that implement
-// json.Marshaler (or are not a plain map/slice) are delegated to json.Marshal
-// as a bounded unit; maps with string keys and slices stream element by
-// element.
+// writeStreamValue recursively encodes one value. Any node whose type (or,
+// when addressable, its pointer type) implements encoding/json.Marshaler,
+// encoding.TextAppender or encoding.TextMarshaler is delegated to json.Marshal
+// as a bounded unit; the method priority matches encoding/json (Marshaler,
+// then TextAppender, then TextMarshaler) and pointer-receiver methods are only
+// honoured for addressable values, exactly like json.Marshal. Maps with string
+// keys and slices stream element by element.
 func writeStreamValue(w io.Writer, v reflect.Value) error {
 	if !v.IsValid() {
 		_, err := w.Write([]byte("null"))
 		return err
 	}
-	// A nil pointer/interface/slice/map encodes as null.
-	switch v.Kind() {
-	case reflect.Interface, reflect.Pointer:
+	// Interfaces are unwrapped before method dispatch: json.Marshal encodes the
+	// dynamic value, so the interface wrapper itself is never a marshaller.
+	if v.Kind() == reflect.Interface {
 		if v.IsNil() {
 			_, err := w.Write([]byte("null"))
 			return err
 		}
+		return writeStreamValue(w, v.Elem())
 	}
-	if v.CanInterface() {
-		if _, ok := v.Interface().(json.Marshaler); ok {
-			return writeJSONField(w, v.Interface())
-		}
+	if v.Kind() == reflect.Pointer && v.IsNil() {
+		_, err := w.Write([]byte("null"))
+		return err
+	}
+	if custom, ok := customMarshalReceiver(v); ok {
+		return writeJSONField(w, custom)
 	}
 	switch v.Kind() {
-	case reflect.Interface, reflect.Pointer:
+	case reflect.Pointer:
 		return writeStreamValue(w, v.Elem())
 	case reflect.Map:
 		if v.IsNil() {
 			_, err := w.Write([]byte("null"))
 			return err
 		}
+		// encoding/json also supports integer and encoding.TextMarshaler map
+		// keys; those maps are delegated as one bounded unit so key ordering
+		// and formatting match the json package exactly.
 		if v.Type().Key().Kind() != reflect.String {
 			return writeJSONField(w, v.Interface())
 		}
@@ -114,8 +124,10 @@ func writeStreamValue(w io.Writer, v reflect.Value) error {
 			_, err := w.Write([]byte("null"))
 			return err
 		}
-		if v.Kind() == reflect.Slice && v.Type().Elem().Kind() == reflect.Uint8 {
-			// []byte encodes as a base64 string under encoding/json.
+		// Byte slices / arrays without an element marshaler use encoding/json's
+		// special representation (base64 for slices, number array for arrays);
+		// delegating the node keeps that byte-identical in one bounded unit.
+		if v.Type().Elem().Kind() == reflect.Uint8 && !elemHasCustomMarshaler(v.Type().Elem()) {
 			return writeJSONField(w, v.Interface())
 		}
 		if _, err := w.Write([]byte{'['}); err != nil {
@@ -134,8 +146,59 @@ func writeStreamValue(w io.Writer, v reflect.Value) error {
 		_, err := w.Write([]byte{']'})
 		return err
 	default:
+		// An addressable struct/scalar is handed to json.Marshal through its
+		// address so pointer-receiver methods on slice elements and nested
+		// fields see the same addressability json.Marshal gives them.
+		if v.CanAddr() && v.Addr().CanInterface() {
+			return writeJSONField(w, v.Addr().Interface())
+		}
 		return writeJSONField(w, v.Interface())
 	}
+}
+
+// customMarshalReceiver returns the value to hand to json.Marshal when v (or
+// its address, when v is addressable) implements a JSON or text marshaling
+// interface. Priority follows encoding/json's method order: json.Marshaler
+// wins over encoding.TextAppender, which wins over encoding.TextMarshaler.
+func customMarshalReceiver(v reflect.Value) (any, bool) {
+	candidates := make([]any, 0, 2)
+	if v.CanInterface() {
+		candidates = append(candidates, v.Interface())
+	}
+	if v.CanAddr() && v.Addr().CanInterface() {
+		candidates = append(candidates, v.Addr().Interface())
+	}
+	for _, c := range candidates {
+		if _, ok := c.(json.Marshaler); ok {
+			return c, true
+		}
+	}
+	for _, c := range candidates {
+		if _, ok := c.(encoding.TextAppender); ok {
+			return c, true
+		}
+	}
+	for _, c := range candidates {
+		if _, ok := c.(encoding.TextMarshaler); ok {
+			return c, true
+		}
+	}
+	return nil, false
+}
+
+// elemHasCustomMarshaler reports whether a byte element type participates in
+// encoding/json's custom marshaling, in which case the slice/array is encoded
+// element by element instead of through the byte fast path.
+func elemHasCustomMarshaler(t reflect.Type) bool {
+	if t.Implements(reflect.TypeFor[json.Marshaler]()) ||
+		t.Implements(reflect.TypeFor[encoding.TextAppender]()) ||
+		t.Implements(reflect.TypeFor[encoding.TextMarshaler]()) {
+		return true
+	}
+	pt := reflect.PointerTo(t)
+	return pt.Implements(reflect.TypeFor[json.Marshaler]()) ||
+		pt.Implements(reflect.TypeFor[encoding.TextAppender]()) ||
+		pt.Implements(reflect.TypeFor[encoding.TextMarshaler]())
 }
 
 // writeEventJSON writes one event in the same shape store.Event marshals to

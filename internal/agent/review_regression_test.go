@@ -190,6 +190,76 @@ func TestCancelAfterCommittedAnswerIsNotAborted(t *testing.T) {
 	}
 }
 
+// TestCancelSynchronouslyAtCommitKeepsTheCommittedAnswer is the deterministic
+// form of the same rule on the SQLite fixture (no external DSN required): the
+// stop lands synchronously inside the commit boundary (the caller cancels from
+// MessageCommitted, on the consumer goroutine right after assistant.message is
+// durable) and while the loop producer fills its buffered event stream, so the
+// very next event the consumer dequeues is already cancelled. The per-event
+// guard must honour the answer-committed exception exactly like the post-loop
+// guard; otherwise the run is reported "aborted" although a full answer is
+// committed (issue #680 CI race (a): draft finalisation widened the window
+// between commit and the next event).
+func TestCancelSynchronouslyAtCommitKeepsTheCommittedAnswer(t *testing.T) {
+	st, k, scope := sqliteAgentFixture(t)
+	ctx := context.Background()
+	if err := st.UpsertTaskCardRow(ctx, store.TaskCardRow{
+		TenantID: scope.TenantID, SessionID: scope.SessionID, TaskID: uuid.New(),
+		Title: "Session", Status: "open", Origin: "session",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	commitInput(t, k, scope, "r1", "hello", "", nil)
+	lease, err := k.ClaimScope(ctx, scope, "cancel-commit-test", time.Minute)
+	if err != nil {
+		t.Fatalf("claim: %v", err)
+	}
+	control := &controlStub{}
+	fake := FakeStream()
+	runner := NewRunner(k, k, fake, "fake", "fake", "", discardLog())
+	runner.MaxTurns = 1
+	// MessageCommitted is called on the runner's consumer loop right after
+	// assistant.message committed (before draft finalisation in the streamed
+	// path). Letting the loop producer run while the consumer is parked fills
+	// the event buffer so the next event the consumer receives is already
+	// queued under a cancelled context; that is the CI ordering, made
+	// deterministic instead of timing-dependent.
+	runner.MessageCommitted = func(kernel.Scope, int64, string) {
+		time.Sleep(50 * time.Millisecond)
+		control.stop()
+	}
+	worker := &Worker{
+		Leases: k, Runner: runner, Owner: "cancel-commit-test",
+		Lease: time.Minute, MaxAttempts: 3, Logger: discardLog(), Committer: k,
+		Control: control,
+	}
+	sem := make(chan struct{}, 1)
+	sem <- struct{}{}
+	worker.execute(ctx, sem, lease)
+
+	events := eventsOf(t, st, scope.TenantID, scope.SessionID)
+	var summary map[string]any
+	for _, ev := range events {
+		if ev.Kind == store.EventRunFinished {
+			if err := json.Unmarshal(ev.Payload, &summary); err != nil {
+				t.Fatalf("decode run.finished: %v", err)
+			}
+		}
+	}
+	if summary == nil {
+		t.Fatal("no run.finished event")
+	}
+	if summary["stopReason"] != StopReasonMaxTurns {
+		t.Fatalf("stopReason = %v, want the turn cap to label the run", summary["stopReason"])
+	}
+	if summary["status"] == kernel.RunSummaryCancelled {
+		t.Fatalf("a committed answer must not be reported cancelled: %v", summary)
+	}
+	if texts := assistantTexts(t, events); len(texts) == 0 {
+		t.Fatal("the answer should be committed")
+	}
+}
+
 // TestResolverWithoutTransportIsRefused pins the fail-closed contract of the
 // resolver seam: an identity without a transport would run the boot stream while
 // the ledger records the resolved model.

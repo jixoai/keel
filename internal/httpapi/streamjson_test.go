@@ -10,11 +10,13 @@ import (
 	"encoding/json"
 	"io"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -167,6 +169,128 @@ func TestWriteJSONStreamingByteParity(t *testing.T) {
 		}
 		if buf.String() != string(want) {
 			t.Fatalf("shape %d mismatch:\n got=%s\nwant=%s", i, buf.String(), want)
+		}
+	}
+}
+
+// Text/JSON marshaler test types. They cover the method priority and
+// addressability rules encoding/json applies, which the streaming walker must
+// reproduce byte for byte (issue #680 regression: uuid.UUID is an array type
+// implementing encoding.TextMarshaler and was encoded as a number array).
+type parityTextMarshaler struct{ S string }
+
+func (p parityTextMarshaler) MarshalText() ([]byte, error) { return []byte("tm:" + p.S), nil }
+
+type parityTextAppender struct{ S string }
+
+func (p parityTextAppender) AppendText(b []byte) ([]byte, error) { return append(b, "ta:"+p.S...), nil }
+
+type parityAppenderAndMarshaler struct{ S string }
+
+func (p parityAppenderAndMarshaler) AppendText(b []byte) ([]byte, error) {
+	return append(b, "ta:"+p.S...), nil
+}
+func (p parityAppenderAndMarshaler) MarshalText() ([]byte, error) { return []byte("tm:" + p.S), nil }
+
+type parityJSONMarshaler struct{ S string }
+
+func (p parityJSONMarshaler) MarshalJSON() ([]byte, error) { return []byte(`"jm"`), nil }
+
+type parityJSONAndText struct{ S string }
+
+func (p parityJSONAndText) MarshalJSON() ([]byte, error) { return []byte(`"jmwins"`), nil }
+func (p parityJSONAndText) MarshalText() ([]byte, error) { return []byte("textloses"), nil }
+
+type parityPtrText struct{ S string }
+
+func (p *parityPtrText) MarshalText() ([]byte, error) { return []byte("ptrtm:" + p.S), nil }
+
+type parityPtrJSON struct{ S string }
+
+func (p *parityPtrJSON) MarshalJSON() ([]byte, error) { return []byte(`"ptrjm"`), nil }
+
+type parityMix struct{ S string }
+
+func (p parityMix) MarshalText() ([]byte, error)  { return []byte("mixtext"), nil }
+func (p *parityMix) MarshalJSON() ([]byte, error) { return []byte(`"mixjson"`), nil }
+
+type parityOuter struct{ I parityPtrJSON }
+
+type parityTextKey string
+
+func (k parityTextKey) MarshalText() ([]byte, error) { return []byte("KEY:" + string(k)), nil }
+
+type parityIntTextKey int
+
+func (k parityIntTextKey) MarshalText() ([]byte, error) { return []byte("IKEY"), nil }
+
+type parityByteTM byte
+
+func (b *parityByteTM) MarshalText() ([]byte, error) { return []byte("btm"), nil }
+
+type parityNamedBytes []byte
+
+func (n parityNamedBytes) MarshalText() ([]byte, error) { return []byte("nbt"), nil }
+
+// TestWriteJSONStreamsMarshalerSemanticsPinned pins the uuid.UUID failure:
+// TextMarshaler / TextAppender / Marshaler nodes must be encoded by
+// encoding/json, never walked as arrays or structs.
+func TestWriteJSONStreamsMarshalerSemanticsPinned(t *testing.T) {
+	id := uuid.MustParse("54b8aadc-0755-404a-bcb8-e738b760f62f")
+	shapes := []any{
+		map[string]any{"sessionId": id},
+		map[string]any{"ids": []uuid.UUID{id, uuid.Nil}},
+		map[string]any{"byId": map[string]any{"k": id}},
+		map[string]any{"at": time.Unix(123, 456).UTC()},
+		map[string]any{"ip": net.IPv4(127, 0, 0, 1)},
+		map[string]any{"tm": parityTextMarshaler{"a"}},
+		map[string]any{"ta": parityTextAppender{"a"}},
+		map[string]any{"both": parityAppenderAndMarshaler{"a"}},
+		map[string]any{"jm": parityJSONMarshaler{"a"}},
+		map[string]any{"jmtext": parityJSONAndText{"a"}},
+		[]parityTextMarshaler{{"a"}},
+		[]parityPtrText{{"a"}},
+		[]parityMix{{"a"}},
+		parityMix{"root"},
+		&parityMix{"ptr"},
+		map[string]parityPtrText{"a": {"a"}},
+		map[string]*parityPtrText{"a": {"a"}},
+		[]*parityPtrText{{"a"}},
+		parityPtrText{"root"},
+		&parityPtrText{"root"},
+		parityOuter{parityPtrJSON{"a"}},
+		&parityOuter{parityPtrJSON{"a"}},
+		[]parityOuter{{parityPtrJSON{"a"}}},
+		[]parityPtrJSON{{"a"}},
+		map[string]parityPtrJSON{"a": {"a"}},
+		map[string]any{"raw": json.RawMessage(`{"a":1}`)},
+		map[string]any{"nilRaw": json.RawMessage(nil)},
+		map[string]any{"nilSlice": []int(nil)},
+		map[string]any{"emptySlice": []int{}},
+		map[string]any{"nilMap": map[string]int(nil)},
+		map[string]any{"emptyMap": map[string]int{}},
+		map[string]any{"nilPtr": (*int)(nil)},
+		map[string]any{"bytes": []byte{1, 2, 3}},
+		map[string]any{"nilBytes": []byte(nil)},
+		map[string]any{"byteArray": [3]byte{1, 2, 3}},
+		[]parityByteTM{1, 2},
+		[2]parityByteTM{1, 2},
+		map[string]any{"namedBytes": parityNamedBytes{1, 2}},
+		map[parityTextKey]int{"a": 1, "b": 2},
+		map[parityIntTextKey]int{1: 1},
+		map[int]string{10: "a", 2: "b", 1: "c"},
+	}
+	for i, body := range shapes {
+		var buf bytes.Buffer
+		if err := writeJSONStream(&buf, body); err != nil {
+			t.Fatalf("shape %d (%T): writeJSONStream: %v", i, body, err)
+		}
+		want, err := json.Marshal(body)
+		if err != nil {
+			t.Fatalf("shape %d (%T): json.Marshal: %v", i, body, err)
+		}
+		if buf.String() != string(want) {
+			t.Fatalf("shape %d (%T) mismatch:\n got=%s\nwant=%s", i, body, buf.String(), want)
 		}
 	}
 }

@@ -39,7 +39,7 @@ Recovery is a normal claim path, not a special mode
 | Question | Answer mechanism | Citation |
 | --- | --- | --- |
 | Which input did the dead attempt never read? | the **read watermark** persisted before any other work | `internal/agent/runner.go:804` |
-| Was this input already answered? | the **consumption fact**: a completed assistant message's `inputSeqs` | `internal/agent/runner.go:1597` |
+| Was this input already answered? | the **consumption fact**: a completed assistant message's `inputSeqs` | `internal/agent/runner.go:1600` |
 | Did the dead attempt answer only partially? | unresolved tool calls after the newest assistant message | `internal/agent/runner.go:1008` |
 | Must this exact answer be written twice? | no — the **generation id** is derived from the log, so a retried answer dedupes | `internal/agent/runner.go:1129` |
 | Did input arrive while the attempt was running? | `FinishRequest.ReadThrough` re-queues everything above the watermark | `internal/agent/worker.go:427` |
@@ -48,7 +48,7 @@ Recovery is a normal claim path, not a special mode
 
 Tool execution across a crash is **at-least-once**: a call committed without
 its result is executed again by the successor, and the kernel keeps exactly one
-result per `toolCallId` (`internal/agent/runner.go:1008`, `internal/agent/runner.go:2624`). This is a
+result per `toolCallId` (`internal/agent/runner.go:1008`, `internal/agent/runner.go:2627`). This is a
 deliberate product contract — the framework never pretends to be exactly-once:
 
 > Idempotent effects: tools must carry their own idempotency keys
