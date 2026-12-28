@@ -260,6 +260,9 @@ func seedLegacyPolicyDecision(t *testing.T, env *policyEnv, req policyconsent.Re
 // projected on the 403 refusal body when the same loosening request re-addresses
 // it (PUT and DELETE paths).
 func TestPermissionPolicyRefusalProjectsLegacyDecisionPrompt(t *testing.T) {
+	if !hostcmd.Supported() {
+		t.Skip("host commands are unsupported on this platform")
+	}
 	root := canonicalPolicyTestRoot(t, t.TempDir())
 	nodePath := writePolicyTestExecutable(t, root, "node")
 	// A second resolvable name so deleting the whitelist widens a denied name.
@@ -503,5 +506,212 @@ func TestPolicyApprovalLegacyRowProjectedOnReadRoute(t *testing.T) {
 	}
 	if !strings.Contains(string(raw), "executable=node") {
 		t.Fatalf("GET /v1/policy-approvals did not project the prompt: %s", raw)
+	}
+}
+
+// TestPermissionPolicyNestedExecutableRoundTrip pins the root-relative display
+// selector design for a nested binary: the view publishes "sub/tool" (never an
+// absolute path or root name), and that selector resolves back to the stored
+// canonical path on write.
+func TestPermissionPolicyNestedExecutableRoundTrip(t *testing.T) {
+	if !hostcmd.Supported() {
+		t.Skip("host commands are unsupported on this platform")
+	}
+	root := canonicalPolicyTestRoot(t, t.TempDir())
+	sub := filepath.Join(root, "sub")
+	if err := os.MkdirAll(sub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	toolPath := writePolicyTestExecutable(t, sub, "tool")
+	env := newPolicyEnv(t, []string{root})
+	// Seed the row directly (a stored canonical path, as an older build wrote):
+	// the HTTP PUT would treat the non-PATH-resolvable nested target as a
+	// loosening needing consent, which is not what this round-trip test pins.
+	account := envAccountID(env)
+	seeded, _, err := env.st.UpsertPermissionPolicy(context.Background(), store.PermissionPolicyRecord{
+		TenantID: env.tenant, SubjectKind: "tenant", SubjectID: env.tenant.String(),
+		Kind: store.PermissionPolicyKindShellHostExec,
+		Policy: execpolicy.Policy{Default: execpolicy.ModeDeny, Rules: []execpolicy.Rule{
+			{Mode: execpolicy.ModeAllow, Name: "tool", Executable: toolPath},
+		}},
+		CreatedBy: account, UpdatedBy: account,
+	})
+	if err != nil {
+		t.Fatalf("seed nested row: %v", err)
+	}
+	policyID := seeded.ID.String()
+	_, got := env.do(http.MethodGet, "/v1/permission-policies/"+policyID, nil)
+	rawGet, _ := json.Marshal(got)
+	if strings.Contains(string(rawGet), root) {
+		t.Fatalf("nested GET view leaked the absolute root path: %s", rawGet)
+	}
+	view := got["policy"].(map[string]any)
+	rules, _ := view["rules"].([]any)
+	if len(rules) != 1 || rules[0].(map[string]any)["executable"] != "sub/tool" {
+		t.Fatalf("nested GET rules executable = %v, want sub/tool", view["rules"])
+	}
+	// Writing the projected "sub/tool" selector back succeeds and stores the
+	// canonical absolute path again.
+	status, updated := env.do(http.MethodPut, "/v1/permission-policies", map[string]any{
+		"subject": view["subject"], "kind": view["kind"], "default": view["default"],
+		"rules": view["rules"], "reason": "nested round-trip",
+	})
+	if status != http.StatusOK {
+		t.Fatalf("nested GET -> PUT round-trip = %d %v, want 200", status, updated)
+	}
+	record, found, err := env.st.GetPermissionPolicy(context.Background(), env.tenant,
+		store.PermissionPolicyKindShellHostExec, "tenant", env.tenant.String())
+	if err != nil || !found || len(record.Policy.Rules) != 1 || record.Policy.Rules[0].Executable != toolPath {
+		t.Fatalf("stored canonical nested executable = %+v found=%v err=%v", record, found, err)
+	}
+}
+
+// TestPermissionPolicyCrossRootAmbiguousViewRoundTrip pins the documented
+// round-trip limit: when the same relative selector exists in two configured
+// roots, the view still publishes only the root-relative name (no root name),
+// and writing it back is refused typed executable_ambiguous; an absolute path
+// is required.
+func TestPermissionPolicyCrossRootAmbiguousViewRoundTrip(t *testing.T) {
+	if !hostcmd.Supported() {
+		t.Skip("host commands are unsupported on this platform")
+	}
+	first := canonicalPolicyTestRoot(t, t.TempDir())
+	second := canonicalPolicyTestRoot(t, t.TempDir())
+	firstNode := writePolicyTestExecutable(t, first, "node")
+	writePolicyTestExecutable(t, second, "node")
+	env := newPolicyEnv(t, []string{first, second})
+	subject := map[string]any{"kind": "tenant", "id": env.tenant.String()}
+	status, body := env.do(http.MethodPut, "/v1/permission-policies", map[string]any{
+		"subject": subject, "kind": "shell.host_exec", "default": "deny",
+		"rules": []map[string]any{{"mode": "allow", "name": "node", "executable": firstNode}},
+	})
+	if status != http.StatusCreated {
+		t.Fatalf("seed cross-root pin = %d %v, want 201", status, body)
+	}
+	policyID := body["policy"].(map[string]any)["id"].(string)
+	_, got := env.do(http.MethodGet, "/v1/permission-policies/"+policyID, nil)
+	rawGet, _ := json.Marshal(got)
+	if strings.Contains(string(rawGet), first) || strings.Contains(string(rawGet), second) {
+		t.Fatalf("cross-root GET view leaked a root path: %s", rawGet)
+	}
+	view := got["policy"].(map[string]any)
+	rules, _ := view["rules"].([]any)
+	if len(rules) != 1 || rules[0].(map[string]any)["executable"] != "node" {
+		t.Fatalf("cross-root GET rules executable = %v, want node", view["rules"])
+	}
+	status, refused := env.do(http.MethodPut, "/v1/permission-policies", map[string]any{
+		"subject": view["subject"], "kind": view["kind"], "default": view["default"],
+		"rules": view["rules"], "reason": "cross-root round-trip",
+	})
+	if status != http.StatusBadRequest || refused["code"] != "invalid_policy" || refused["reason"] != "executable_ambiguous" {
+		t.Fatalf("cross-root ambiguous write-back = %d %v, want 400 invalid_policy reason executable_ambiguous", status, refused)
+	}
+	rawRefused, _ := json.Marshal(refused)
+	if strings.Contains(string(rawRefused), first) || strings.Contains(string(rawRefused), second) {
+		t.Fatalf("cross-root refusal leaked a root path: %s", rawRefused)
+	}
+	// The absolute path disambiguates and is accepted.
+	status, body = env.do(http.MethodPut, "/v1/permission-policies", map[string]any{
+		"subject": subject, "kind": "shell.host_exec", "default": "deny",
+		"rules":  []map[string]any{{"mode": "allow", "name": "node", "executable": firstNode}},
+		"reason": "absolute disambiguation",
+	})
+	if status != http.StatusOK {
+		t.Fatalf("absolute disambiguation write = %d %v, want 200", status, body)
+	}
+}
+
+// TestPermissionPolicyCheckerWithoutRootsAbsoluteIsTyped pins the no-roots
+// wording for an absolute selector too: no configured roots refuses ANY
+// executable selector with the typed executable_no_roots reason.
+func TestPermissionPolicyCheckerWithoutRootsAbsoluteIsTyped(t *testing.T) {
+	if !hostcmd.Supported() {
+		t.Skip("host commands are unsupported on this platform")
+	}
+	env := newPolicyEnv(t, nil)
+	status, body := env.do(http.MethodPut, "/v1/permission-policies", map[string]any{
+		"subject": map[string]any{"kind": "tenant", "id": env.tenant.String()},
+		"kind":    "shell.host_exec", "default": "deny",
+		"rules": []map[string]any{{"mode": "allow", "name": "node", "executable": "/usr/bin/node"}},
+	})
+	if status != http.StatusBadRequest || body["code"] != "invalid_policy" || body["reason"] != "executable_no_roots" {
+		t.Fatalf("no-roots absolute = %d %v, want 400 invalid_policy reason executable_no_roots", status, body)
+	}
+}
+
+// TestDecisionViewProjectsLegacyQuestionPrompt pins DecisionView on a legacy
+// decision row whose questions[] entry carries an absolute host path in its
+// prompt: the projected decision (GET route and refusal bodies) carries only
+// the basename projection in every question prompt.
+func TestDecisionViewProjectsLegacyQuestionPrompt(t *testing.T) {
+	const root = "/private/host/roots"
+	const nodePath = root + "/bin/node"
+	decision := harnessext.Decision{
+		DecisionID: uuid.NewString(),
+		Prompt:     "Approve widening? legacy prompt with executable=" + nodePath,
+		Questions: []harnessext.DecisionQuestion{{
+			QuestionID: "q1",
+			Prompt:     "Allow node at " + nodePath + "?",
+			Options:    []harnessext.DecisionOption{{ID: "allow"}, {ID: "deny"}},
+		}},
+		Status: harnessext.DecisionOpen,
+	}
+	view := policyconsent.DecisionView(decision)
+	if strings.Contains(view.Prompt, root) || !strings.Contains(view.Prompt, "executable=node") {
+		t.Fatalf("decision prompt projection = %q", view.Prompt)
+	}
+	if len(view.Questions) != 1 {
+		t.Fatalf("projected questions = %+v", view.Questions)
+	}
+	if strings.Contains(view.Questions[0].Prompt, root) || strings.Contains(view.Questions[0].Prompt, nodePath) {
+		t.Fatalf("projected question prompt leaked the absolute host path: %q", view.Questions[0].Prompt)
+	}
+	if !strings.Contains(view.Questions[0].Prompt, "Allow node at node?") {
+		t.Fatalf("projected question prompt missing the basename projection: %q", view.Questions[0].Prompt)
+	}
+	// The original decision is not mutated (the projection copies the slice).
+	if !strings.Contains(decision.Questions[0].Prompt, nodePath) {
+		t.Fatalf("DecisionView mutated the input decision: %q", decision.Questions[0].Prompt)
+	}
+}
+
+// TestPolicyApprovalRouteProjectsLegacyQuestionPrompt pins the HTTP route for a
+// legacy row whose questions[].prompt carries an absolute host path: the GET
+// decision document projects every question prompt too.
+func TestPolicyApprovalRouteProjectsLegacyQuestionPrompt(t *testing.T) {
+	root := canonicalPolicyTestRoot(t, t.TempDir())
+	nodePath := writePolicyTestExecutable(t, root, "node")
+	env := newPolicyEnv(t, []string{root})
+	session := policyconsent.Session(env.tenant)
+	decisionID := harnessext.DecisionIDFor(env.tenant, session, "legacy-questions-1")
+	if err := env.decisionStore.Create(context.Background(), harnessext.DecisionRow{
+		TenantID: env.tenant, SessionID: session, DecisionID: decisionID, RequestID: "legacy-questions-1",
+		Kind:   policyconsent.Kind,
+		Prompt: "Approve widening? legacy prompt with executable=" + nodePath,
+		Questions: []harnessext.DecisionQuestion{{
+			QuestionID: "q1", Prompt: "Allow node at " + nodePath + "?",
+			Options: []harnessext.DecisionOption{{ID: policyconsent.AllowOption, Label: "Allow"}, {ID: policyconsent.DenyOption, Label: "Deny"}},
+		}},
+		Status:    harnessext.DecisionOpen,
+		CreatedAt: time.Now().UTC(), Deadline: time.Now().UTC().Add(5 * time.Minute),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	req, _ := http.NewRequest(http.MethodGet, env.server.URL+"/v1/policy-approvals/"+decisionID.String(), nil)
+	req.Header.Set("X-Tenant-ID", env.tenant.String())
+	res, err := env.server.Client().Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	raw, _ := io.ReadAll(res.Body)
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("GET approval = %d %s", res.StatusCode, raw)
+	}
+	if strings.Contains(string(raw), root) || strings.Contains(string(raw), nodePath) {
+		t.Fatalf("GET /v1/policy-approvals leaked the absolute host path from questions: %s", raw)
+	}
+	if !strings.Contains(string(raw), "Allow node at node?") {
+		t.Fatalf("GET /v1/policy-approvals did not project the question prompt: %s", raw)
 	}
 }

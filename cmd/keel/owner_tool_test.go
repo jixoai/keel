@@ -2900,3 +2900,54 @@ func TestOwnerToolHostExecLegacyDecisionProjected(t *testing.T) {
 		t.Fatalf("OwnerBot refusal did not project the legacy prompt: %q", prompt)
 	}
 }
+
+// TestOwnerToolHostExecNestedDisplaySelector pins the root-relative display
+// selector in the OwnerBot hostExec view for a nested binary ("sub/tool") and
+// its round-trip through the backend's selector resolver (never an absolute
+// path or root name).
+func TestOwnerToolHostExecNestedDisplaySelector(t *testing.T) {
+	if !hostcmd.Supported() {
+		t.Skip("host commands are unsupported on this platform")
+	}
+	backend, ctx, tenant, _ := ownerToolTestBackendSQLite(t)
+	root := canonicalOwnerToolRoot(t)
+	sub := filepath.Join(root, "sub")
+	if err := os.MkdirAll(sub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	toolPath := writeOwnerToolExecutable(t, sub, "tool")
+	broker := harnessext.NewDecisionBroker(harnessext.DecisionBrokerOptions{Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
+	t.Cleanup(broker.Close)
+	backend.setHostExecPolicy([]string{root}, nil, broker)
+
+	ownerID := backendAdminID(t, backend, tenant)
+	record, _, err := backend.store.UpsertPermissionPolicy(ctx, store.PermissionPolicyRecord{
+		TenantID: tenant, SubjectKind: store.PermissionPolicySubjectBot, SubjectID: "bot-nested-owner",
+		Kind: store.PermissionPolicyKindShellHostExec,
+		Policy: execpolicy.Policy{Default: execpolicy.ModeDeny, Rules: []execpolicy.Rule{
+			{Mode: execpolicy.ModeAllow, Name: "tool", Executable: toolPath},
+		}},
+		CreatedBy: ownerID, UpdatedBy: ownerID,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	state := backend.hostExecState(&ownerHostExecOutcome{Policy: &record, Created: true})
+	rawState, _ := json.Marshal(state)
+	if strings.Contains(string(rawState), root) {
+		t.Fatalf("OwnerBot hostExec view leaked the absolute root path: %s", rawState)
+	}
+	rules, _ := json.Marshal(state["rules"])
+	var decoded []map[string]any
+	if err := json.Unmarshal(rules, &decoded); err != nil || len(decoded) != 1 || decoded[0]["executable"] != "sub/tool" {
+		t.Fatalf("OwnerBot hostExec view rules = %s, want executable sub/tool", rules)
+	}
+	// A direct-under-root binary still projects to the bare basename.
+	nodePath := writeOwnerToolExecutable(t, root, "node")
+	record.Policy.Rules = []execpolicy.Rule{{Mode: execpolicy.ModeAllow, Name: "node", Executable: nodePath}}
+	state = backend.hostExecState(&ownerHostExecOutcome{Policy: &record, Created: true})
+	rulesJSON, _ := json.Marshal(state["rules"])
+	if !strings.Contains(string(rulesJSON), `"executable":"node"`) {
+		t.Fatalf("OwnerBot direct view rules = %s, want executable node", rulesJSON)
+	}
+}

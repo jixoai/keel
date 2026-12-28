@@ -448,4 +448,34 @@ func TestPermissionPolicyProjectionStripsHostPaths(t *testing.T) {
 	if strings.Contains(stdout, hostRoot) || !strings.Contains(stdout, `"executable": "node"`) {
 		t.Fatalf("set --json leaked the absolute host path or missed the basename: %s", stdout)
 	}
+
+	// A server that already projects a root-relative nested selector ("sub/tool")
+	// keeps it through the CLI projection (the write surface accepts it), while
+	// an absolute nested path projects to the basename only.
+	nestedRow := PermissionPolicyRow{
+		ID: "p-2", Kind: "shell.host_exec", Subject: PermissionPolicySubject{Kind: "bot", ID: "bot-2"},
+		Default: "deny", Revision: 1,
+		Rules: []PermissionPolicyRule{{Mode: "allow", Name: "tool", Executable: "sub/tool"}},
+	}
+	writer.rows = []PermissionPolicyRow{nestedRow}
+	writer.row = nestedRow
+	code, stdout, stderr = policyDispatch(t, writer, "policy", "show", "p-2", "--json")
+	requireExit(t, code, ExitOK, stderr)
+	if !strings.Contains(stdout, `"executable": "sub/tool"`) || strings.Contains(stdout, hostRoot) {
+		t.Fatalf("show --json nested selector = %s, want sub/tool preserved", stdout)
+	}
+	// An absolute path returned by an older server (nested included) projects to
+	// the basename; parent traversal is refused to the empty selector.
+	for _, raw := range []struct{ in, want string }{
+		{hostRoot + "/sub/tool", "tool"},
+		{"sub/../tool", ""},
+		{"sub/tool", "sub/tool"},
+	} {
+		projected := projectPermissionPolicyRow(PermissionPolicyRow{
+			ID: "p-3", Rules: []PermissionPolicyRule{{Mode: "allow", Name: "tool", Executable: raw.in}},
+		})
+		if got := projected.Rules[0].Executable; got != raw.want {
+			t.Fatalf("projection %q = %q, want %q", raw.in, got, raw.want)
+		}
+	}
 }

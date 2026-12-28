@@ -1020,8 +1020,8 @@ func (b *ownerToolBackend) createBot(ctx context.Context, tenantID uuid.UUID, pr
 		"tools":        tools,
 	}
 	if hostExec != nil {
-		stateValues["hostExec"] = hostExecState(hostExec)
-		botView["hostExec"] = hostExecState(hostExec)
+		stateValues["hostExec"] = b.hostExecState(hostExec)
+		botView["hostExec"] = b.hostExecState(hostExec)
 	}
 
 	return ownerJSONResult(map[string]any{
@@ -2156,7 +2156,7 @@ func (b *ownerToolBackend) updateBot(ctx context.Context, tenantID uuid.UUID, pr
 		"archived": updated.Archived, "permissionsAvailable": effectiveErr == nil,
 	}
 	if hostExec != nil {
-		stateValues["hostExec"] = hostExecState(hostExec)
+		stateValues["hostExec"] = b.hostExecState(hostExec)
 	}
 	if effectiveErr != nil {
 		b.log.Warn("owner tool: updated bot effective permissions unavailable", "bot", updated.ID, "err", effectiveErr)
@@ -2175,7 +2175,7 @@ func (b *ownerToolBackend) updateBot(ctx context.Context, tenantID uuid.UUID, pr
 				"archived":    updated.Archived,
 			}
 			if hostExec != nil {
-				view["hostExec"] = hostExecState(hostExec)
+				view["hostExec"] = b.hostExecState(hostExec)
 			}
 			return view
 		}(),
@@ -2450,15 +2450,27 @@ func sessionIDFromContext(ctx context.Context) uuid.UUID {
 	return sessionID
 }
 
-func hostExecState(outcome *ownerHostExecOutcome) map[string]any {
+func (b *ownerToolBackend) hostExecState(outcome *ownerHostExecOutcome) map[string]any {
 	if outcome == nil || outcome.Policy == nil {
 		return nil
 	}
 	// The model-facing hostExec view is a tenant-facing projection: the rule's
-	// executable mapping is shown by basename only (design §3.5 / §6.7).
+	// executable mapping is shown by its root-relative display selector (a
+	// direct-under-root binary by basename, a nested binary by "sub/tool"), never
+	// an absolute host path or root directory name (design §3.5 / §6.7). The
+	// selector round-trips through update_bot/create_bot when it resolves
+	// uniquely inside the configured roots.
+	b.mu.RLock()
+	roots := append([]string(nil), b.policyRoots...)
+	b.mu.RUnlock()
+	resolver := hostcmd.NewResolver(roots, nil)
 	rules := make([]execpolicy.Rule, 0, len(outcome.Policy.Policy.Rules))
 	for _, rule := range outcome.Policy.Policy.Rules {
-		rule.Executable = access.HostExecutableDisplayName(rule.Executable)
+		if selector := resolver.RelativeSelector(rule.Executable); selector != "" {
+			rule.Executable = selector
+		} else {
+			rule.Executable = access.HostExecutableDisplayName(rule.Executable)
+		}
 		rules = append(rules, rule)
 	}
 	state := map[string]any{

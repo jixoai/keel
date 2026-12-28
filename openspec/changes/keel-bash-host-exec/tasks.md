@@ -552,7 +552,17 @@
       (`TestOwnerToolHostExecBasenameSelectorRoundTrip`,
       `TestOwnerToolHostExecLegacyDecisionProjected`),
       `internal/modulecli/permission_policy_test.go`
-      (`TestPermissionPolicyProjectionStripsHostPaths`).
+      (`TestPermissionPolicyProjectionStripsHostPaths`). Delta review
+      follow-up: root-relative display selector design (`sub/tool` for nested
+      binaries) + cross-root ambiguity limit pinned in spec/design and tests
+      (`TestResolverRelativeSelector`,
+      `TestResolverSelectorRoundTripSubdirectoryAndAmbiguous`,
+      `TestPermissionPolicyNestedExecutableRoundTrip`,
+      `TestPermissionPolicyCrossRootAmbiguousViewRoundTrip`), no-roots wording
+      for absolute selectors (`TestPermissionPolicyCheckerWithoutRootsAbsoluteIsTyped`),
+      legacy `questions[].prompt` projection
+      (`TestDecisionViewProjectsLegacyQuestionPrompt`,
+      `TestPolicyApprovalRouteProjectsLegacyQuestionPrompt`).
 
 ## 4. Slice S4 — settings UI, docs, evidence and review
 

@@ -34,6 +34,37 @@ func HostExecutableDisplayName(raw string) string {
 	return base
 }
 
+// HostExecutableDisplaySelector projects an executable selector or absolute host
+// path onto a tenant-facing surface when deployment roots are not available
+// (the CLI's defensive projection): an absolute host path becomes its basename;
+// a root-relative selector (for example "sub/tool" for a nested binary in the
+// policy view) is preserved normalized with forward slashes and parent
+// components refused. It never returns an absolute path or a root name.
+func HostExecutableDisplaySelector(raw string) string {
+	raw = strings.TrimSpace(strings.ReplaceAll(raw, "\\", "/"))
+	if raw == "" {
+		return ""
+	}
+	if strings.HasPrefix(raw, "/") || (len(raw) >= 3 && raw[1] == ':' && raw[2] == '/') {
+		return HostExecutableDisplayName(raw)
+	}
+	parts := strings.Split(raw, "/")
+	kept := make([]string, 0, len(parts))
+	for _, part := range parts {
+		if part == "" || part == "." {
+			continue
+		}
+		if part == ".." {
+			return ""
+		}
+		kept = append(kept, part)
+	}
+	if len(kept) == 0 {
+		return ""
+	}
+	return strings.Join(kept, "/")
+}
+
 // RedactHostPaths replaces every absolute host path token in tenant-visible
 // text with its basename while preserving the surrounding wording. It is the
 // shared projection for refusal reasons, prompts, audit details, OwnerBot

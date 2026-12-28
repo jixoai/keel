@@ -317,7 +317,7 @@ func (r Resolver) ResolveExecutable(candidate string) (string, error) {
 }
 
 // ResolveExecutableSelector resolves a policy rule executable selector: either
-// an absolute host executable path (ResolveExecutable) or a bare/relative
+// an absolute host executable path (ResolveExecutable) or a bare/root-relative
 // selector resolved against every configured host executable root. A relative
 // selector is joined to each root; parent-directory components are refused so a
 // selector can never climb out of a root. Every matching regular executable is
@@ -325,8 +325,9 @@ func (r Resolver) ResolveExecutable(candidate string) (string, error) {
 // one canonical binary (the same file reachable through two roots is one
 // match): multiple distinct matches are a typed CodeAmbiguous refusal (an
 // absolute path disambiguates), no match is CodeInvalid, and no configured
-// roots is CodeNoRoots. A matching executable whose canonical form escapes
-// containment fails closed instead of falling through to a later root.
+// roots is CodeNoRoots for any selector (absolute or relative). A matching
+// executable whose canonical form escapes containment fails closed instead of
+// falling through to a later root.
 func (r Resolver) ResolveExecutableSelector(selector string) (string, error) {
 	if !Supported() {
 		return "", errorf(CodeUnsupported, "host commands are unsupported on this platform")
@@ -335,18 +336,19 @@ func (r Resolver) ResolveExecutableSelector(selector string) (string, error) {
 	if selector == "" {
 		return "", errorf(CodeInvalid, "a host executable selector is empty")
 	}
-	if filepath.IsAbs(selector) {
-		return r.ResolveExecutable(selector)
-	}
 	if len(r.roots) == 0 {
 		return "", errorf(CodeNoRoots, "this deployment exposes no host command roots; a host executable cannot be mapped")
 	}
-	for _, part := range strings.Split(selector, string(filepath.Separator)) {
+	if filepath.IsAbs(selector) {
+		return r.ResolveExecutable(selector)
+	}
+	normalized := strings.ReplaceAll(selector, "\\", "/")
+	for _, part := range strings.Split(normalized, "/") {
 		if part == ".." {
 			return "", errorf(CodeInvalid, "executable selector %q must not contain parent directory components", selector)
 		}
 	}
-	cleaned := filepath.Clean(selector)
+	cleaned := filepath.Clean(filepath.FromSlash(normalized))
 	if cleaned == "." || cleaned == ".." || filepath.IsAbs(cleaned) || strings.HasPrefix(cleaned, ".."+string(filepath.Separator)) {
 		return "", errorf(CodeInvalid, "executable selector %q must name an executable below a host executable root", selector)
 	}
@@ -377,6 +379,43 @@ func (r Resolver) ResolveExecutableSelector(selector string) (string, error) {
 		return "", errorf(CodeInvalid, "executable %q is not present in any host executable root", selector)
 	}
 	return matched, nil
+}
+
+// RelativeSelector returns the root-relative display selector of a canonical
+// host executable path: the path relative to the first configured host
+// executable root that contains it, slash-separated (for example "sub/tool"
+// for a nested binary or "node" for a direct-under-root binary). It never
+// returns an absolute path or a root directory name, so the tenant-facing
+// policy view can publish it without leaking deployment layout; it returns ""
+// when the path is empty, outside every configured root, or equal to a root.
+func (r Resolver) RelativeSelector(canonical string) string {
+	canonical = strings.TrimSpace(canonical)
+	if canonical == "" {
+		return ""
+	}
+	if resolved, err := canonicalPath(canonical); err == nil {
+		canonical = resolved
+	} else {
+		canonical = filepath.Clean(canonical)
+	}
+	if !filepath.IsAbs(canonical) {
+		return ""
+	}
+	for _, root := range r.roots {
+		if !pathWithin(canonical, root) {
+			continue
+		}
+		rel, err := filepath.Rel(root, canonical)
+		if err != nil {
+			continue
+		}
+		rel = filepath.ToSlash(rel)
+		if rel == "" || rel == "." || rel == ".." || strings.HasPrefix(rel, "../") {
+			continue
+		}
+		return rel
+	}
+	return ""
 }
 
 // ResolveCommand resolves a command basename by searching the host executable
