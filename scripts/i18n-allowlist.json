@@ -1,0 +1,39 @@
+{
+  "$comment": "i18n-lint allowlist (issue #671 / change keel-i18n-lint). Every entry MUST carry a reason; each match is counted and printed as an exemption. Only hardcoded-zh and hardcoded-en findings (and the catalog-identical warning) are exemptable: catalog parity, unknown keys and marker errors are never masked.",
+  "entries": [
+    {
+      "file": "web/src/open-intelligent/catalog/**",
+      "rule": "hardcoded-zh",
+      "reason": "Built-in Open Intelligent component catalogue demo route: upstream demo copy and sample data are intentionally Chinese verbatim by section, not localized product chrome (recorded residual in change keel-i18n-lint design.md §D2)"
+    },
+    {
+      "file": "web/src/open-intelligent/catalog/**",
+      "rule": "hardcoded-en",
+      "reason": "Built-in Open Intelligent component catalogue demo route: upstream demo copy and sample data are intentionally English verbatim by section, not localized product chrome (recorded residual in change keel-i18n-lint design.md §D2). The parenthesized count label 'Select all (3 of 5)' is inside this demo allowlist scope; a bare numeric parenthesized count is not treated as a word by naturalEnglish"
+    },
+    {
+      "file": "web/src/data/board.ts",
+      "rule": "hardcoded-en",
+      "match": "^(Slack|Linear|Chat SDK)$",
+      "reason": "third-party product brand names (Slack, Linear, Chat SDK) are the same in both languages"
+    },
+    {
+      "file": "web/src/desktop/shell.ts",
+      "rule": "hardcoded-en",
+      "match": "^Keel$",
+      "reason": "the product's own name — brand word, identical in both languages"
+    },
+    {
+      "file": "web/src/plugins/chunks/open-intelligent-render.tsx",
+      "rule": "hardcoded-en",
+      "match": "^(Open Intelligent|Stat)$",
+      "reason": "plugin display name and its tool-renderer label — brand/component names, identical in both languages"
+    },
+    {
+      "file": "web/src/surfaces/realtime/components/transcript-row.tsx",
+      "rule": "hardcoded-en",
+      "match": "^Keel$",
+      "reason": "the product's own name — brand word, identical in both languages"
+    }
+  ]
+}

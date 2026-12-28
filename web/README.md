@@ -347,3 +347,72 @@ go run ./scripts/native-client-package package [out-dir] [zip-path]
 缺则安装 cargo-xwin、以固定 toolchain 环境执行 `nsh package --target windows`，然后归档并校验。
 整条链一个 argv 一个工具，不依赖 `bash`/`sh`、`zip`/`unzip`/`grep` 或 Git for Windows：
 Windows pool 上 `bash` 解析到 WSL stub（甚至没有 bash）也能出包。
+
+## 多语言门禁（i18n lint · issue #671）
+
+`web/locales/en.json` 与 `web/locales/zh-CN.json` 是两套扁平 key 的 catalog，界面文案一律
+`t("key")`（`nsh/i18n`）渲染。`scripts/i18n-lint.mjs` 把「一边有、一边没有」和「硬编码
+中文 / 硬编码英文」做成静态门禁，CI 的 `gates` job 在 `i18n lint` 步骤运行：
+
+```bash
+node scripts/i18n-lint.mjs --self-test      # 内存夹具：每条规则命中 + 干净夹具通过 + ratchet 负例
+node scripts/i18n-lint.test.mjs             # 真实 CLI 夹具：每条规则必须对坏夹具 exit 1，对好夹具 exit 0
+node scripts/i18n-lint.mjs --web web        # 扫当前树，与 baseline 比对
+node scripts/i18n-lint.mjs --web web --json # 机器可读输出（计数、fresh、豁免、动态 key）
+```
+
+门禁检查（规则 id 即输出里的 `[rule]`）：
+
+- **catalog 一致**：`catalog-missing-in-en` / `catalog-missing-in-zh`（只在一侧存在的 key，
+  定位到文件与行）、`catalog-duplicate`（重复 key，`JSON.parse` 会静默取最后一个）、
+  `catalog-empty`（空串）、`catalog-placeholder`（`%{name}` 参数集不一致）、
+  `catalog-identical`（两语言值完全相同且含英文单词：**warning**，可用 allowlist 豁免，不失败）。
+- **`t()` / `tCount()` key**：字面量 key 必须存在于两套 catalog（`unknown-key`）；
+  `labelKey` / `descriptionKey` 等翻译键字段的字面量也检查（`key-field-unknown`）。
+  模板/表达式 key（`` t(`x.${k}`) ``、`t(key)`）无法静态判定：按计数豁免
+  （`dynamic t() skipped N`）并在 `--json` 的 `dynamicCalls` 列出；可在调用处上一行或本行写
+  `// i18n-lint-dynamic-key <原因>` 显式记录并转为已标记豁免。
+- **硬编码中文（`hardcoded-zh`）**：产品源码（`web/src/**`、`web/App.tsx`）里任何含汉字的
+  字符串字面量或 JSX 文本节点都是违规——属性、对象字段、返回标签、模板片段、传给函数渲染的
+  文案一视同仁。仅 CJK 标点（`、` `。` 等）构成的连接/切分字面量不算。`console.*` 日志是
+  结构性豁免（计数）。
+- **硬编码英文（`hardcoded-en`）**：只在文位判定——JSX 文本节点、文本类属性/对象字段
+  （`label` `title` `description` `placeholder` `accessibilityLabel` `hint` `error` `text`
+  `message` 等，完整表在脚本头 `TEXT_PROPS`）、文本子表达式、`flash`/`toast`/`notify`/
+  `copyText` 的实参、label 风格映射表（`*_LABEL`/`*Label`/`*Text`…）里的自然语言。标识符
+  （camelCase/snake_case/kebab/CAPS）、点分 key、URL/路径、`%{…}` 占位符、CSS 值不是文案；
+  markdown/HTML/JSON/config 片段是结构性豁免（计数）。
+
+**写代码时**：新增用户可见文案先在 `en.json` 与 `zh-CN.json` 同时加 key，再 `t("key")`；
+不要把文案塞进 `store.flash({ text: "…" })` 之外的自制函数而不走 `t()`。
+
+**豁免**（每条都计数并在输出里打印）：
+
+- **只有 `hardcoded-zh` / `hardcoded-en`（以及不失败的 `catalog-identical` warning）可豁免**：
+  catalog 一致（缺 key / 重复 / 空值 / 占位符）、`unknown-key`、`key-field-unknown` 与 marker
+  错误**永不可豁免、永不入 baseline**，行内 marker 和 allowlist 都遮不住。
+- 行内：违规行或上一行写 `// i18n-lint-ignore <原因>`；无原因的 marker 本身是违规
+  （`exemption-without-reason`）。
+- `scripts/i18n-allowlist.json`：`{ file, rule, match?, key?, reason }`；`file` 可为文件路径或
+  目录 glob（`web/src/…/**`），`match` 是对命中文案的正则。缺 `reason` 的条目不生效且报
+  `allowlist-entry-without-reason`；未知 `rule` 或 `rule` 不在可豁免集合内报
+  `allowlist-entry-invalid`。当前 allowlist：`open-intelligent/catalog/**` 拆成两条显式规则
+  `hardcoded-zh`（69）与 `hardcoded-en`（452）（组件目录演示路由，上游演示文案，见 change
+  `keel-i18n-lint` design.md §D2，不用通配符，因此该目录里的 unknown-key 等仍会失败）、
+  产品名/品牌名（Slack/Linear/Chat SDK/Keel/Open Intelligent/Stat；7 条），合计 528 条匹配。
+
+**存量 ratchet**：`scripts/i18n-baseline.json` 只记录 `hardcoded-zh` / `hardcoded-en` 的存量
+（当前 2911 条：2895 中文 + 16 英文；pre-allowlist 原始扫描 3439 = 2964 中文 + 475 英文）。条目是 `[fingerprint, detail]`，fingerprint 不含行号
+（`rule|file|sha1(归一化文案)[0..12]`，同文件同文案按出现顺序加 `-2`、`-3` 后缀）。存量通过、
+任何新 fingerprint 失败；修掉存量后跑 `node scripts/i18n-lint.mjs --web web --update-baseline`
+收紧并打印 `+/-`。`maxViolations` 必须等于 `entries.length`；`--max-violations N` 只能
+收紧（更小）不能放宽，高于 `maxViolations` 直接 exit 2；手改 `maxViolations` 与条目数不符也
+exit 2。catalog 不一致、未知 key 与 marker 错误 **永不入 baseline、永不可豁免**，永远失败。
+
+`--web <dir>` 而不带 `--baseline` / `--allowlist` 时，两者默认取该被扫目录旁的
+`<dir>/../scripts/i18n-baseline.json` 与 `i18n-allowlist.json`（默认 `--web web` 即本仓
+`scripts/`）：扫另一个 checkout 不会读/改写本仓的 baseline。
+
+扫描面：`web/src/**` 与 `web/App.tsx`，排除测试/harness/fixture/evidence/preview 宿主、
+`web/src/ui/kit/test/**`、`*-test-helpers.ts` 与 vendored `web/src/open-intelligent/ui/**`；
+`web/kit/**` 是独立 gallery app，不在产品客户端扫描面内。
