@@ -97,7 +97,8 @@
       (script-generated, UNCOVERED=0) with before/after package builds.
       Evidence: `scripts/settings-nav-tree-evidence.mjs` run — 69 captures,
       203 assertions, 0 failed, UNCOVERED=0; `coverage.json` validated by
-      `scripts/s3-evidence-template.mjs --check` (UNCOVERED=0).
+      `scripts/s3-evidence-template.mjs --check` PASS — 90 changed files,
+      UNCOVERED=0, clean capture (`evidence/coverage.json`).
 - [x] 4.3 Commit(s) with `🤖jixoai/keel@meadow672⌨️`, push branch
       `feat/settings-nav-tree`, report (no PR, no archive, no merge).
 

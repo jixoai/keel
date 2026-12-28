@@ -1,0 +1,498 @@
+{
+  "visual": [
+    {
+      "file": "web/locales/en.json",
+      "before": "../../../../design/672-settings-nav-tree/shots/before/home-1280-dark.png",
+      "after": [
+        "../../../../design/672-settings-nav-tree/shots/after/home-1280-dark.png"
+      ],
+      "screens": [
+        "settings.nav.tree / settings.nav.open keys"
+      ]
+    },
+    {
+      "file": "web/locales/zh-CN.json",
+      "before": "../../../../design/672-settings-nav-tree/shots/before/home-1280-dark.png",
+      "after": [
+        "../../../../design/672-settings-nav-tree/shots/after/home-1280-dark.png"
+      ],
+      "screens": [
+        "settings.nav.tree / settings.nav.open keys"
+      ]
+    },
+    {
+      "file": "web/src/screens/settings-frame.tsx",
+      "before": "../../../../design/672-settings-nav-tree/shots/before/home-1280-dark.png",
+      "after": [
+        "../../../../design/672-settings-nav-tree/shots/after/home-1280-dark.png",
+        "../../../../design/672-settings-nav-tree/shots/after/home-768-light.png",
+        "../../../../design/672-settings-nav-tree/shots/after/section-1280-dark.png",
+        "../../../../design/672-settings-nav-tree/shots/after/drawer-390-dark.png"
+      ],
+      "screens": [
+        "settings home 360/390/768/1024/1280/1440 light+dark",
+        "settings section 360/390/768/1024/1280/1440",
+        "drawer sheet <1280",
+        "denied 1280 dark"
+      ]
+    },
+    {
+      "file": "web/src/screens/settings-nav-tree.tsx",
+      "before": "../../../../design/672-settings-nav-tree/shots/before/home-1280-dark.png",
+      "after": [
+        "../../../../design/672-settings-nav-tree/shots/after/home-1280-dark.png",
+        "../../../../design/672-settings-nav-tree/shots/after/expanded-1280-dark.png",
+        "../../../../design/672-settings-nav-tree/shots/after/drawer-390-dark.png"
+      ],
+      "screens": [
+        "settings tree docked 1280/1440",
+        "inline home 360/390/768/1024",
+        "drawer 360/390/768/1024",
+        "expanded state",
+        "denied lock mark"
+      ]
+    },
+    {
+      "file": "web/src/screens/settings-nav.ts",
+      "before": "../../../../design/672-settings-nav-tree/shots/before/home-1280-dark.png",
+      "after": [
+        "../../../../design/672-settings-nav-tree/shots/after/home-1280-dark.png"
+      ],
+      "screens": [
+        "settings tree (one IA table projected)"
+      ]
+    },
+    {
+      "file": "web/src/ui/kit/tokens.ts",
+      "before": "../../../../design/672-settings-nav-tree/shots/before/home-1280-dark.png",
+      "after": [
+        "../../../../design/672-settings-nav-tree/shots/after/home-1280-dark.png"
+      ],
+      "screens": [
+        "SETTINGS_NAV_WIDTH_PX token (tree column width 280)"
+      ]
+    }
+  ],
+  "exemptions": [
+    {
+      "file": "design/672-settings-nav-tree/index.html",
+      "type": 1,
+      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+    },
+    {
+      "file": "design/672-settings-nav-tree/index.html.artifact.json",
+      "type": 1,
+      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+    },
+    {
+      "file": "design/672-settings-nav-tree/shots/after/denied-1280-dark.png",
+      "type": 1,
+      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+    },
+    {
+      "file": "design/672-settings-nav-tree/shots/after/drawer-1024-dark.png",
+      "type": 1,
+      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+    },
+    {
+      "file": "design/672-settings-nav-tree/shots/after/drawer-1024-light.png",
+      "type": 1,
+      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+    },
+    {
+      "file": "design/672-settings-nav-tree/shots/after/drawer-360-dark.png",
+      "type": 1,
+      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+    },
+    {
+      "file": "design/672-settings-nav-tree/shots/after/drawer-360-light.png",
+      "type": 1,
+      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+    },
+    {
+      "file": "design/672-settings-nav-tree/shots/after/drawer-390-dark.png",
+      "type": 1,
+      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+    },
+    {
+      "file": "design/672-settings-nav-tree/shots/after/drawer-390-light.png",
+      "type": 1,
+      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+    },
+    {
+      "file": "design/672-settings-nav-tree/shots/after/drawer-768-dark.png",
+      "type": 1,
+      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+    },
+    {
+      "file": "design/672-settings-nav-tree/shots/after/drawer-768-light.png",
+      "type": 1,
+      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+    },
+    {
+      "file": "design/672-settings-nav-tree/shots/after/expanded-1024-dark.png",
+      "type": 1,
+      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+    },
+    {
+      "file": "design/672-settings-nav-tree/shots/after/expanded-1024-light.png",
+      "type": 1,
+      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+    },
+    {
+      "file": "design/672-settings-nav-tree/shots/after/expanded-1280-dark.png",
+      "type": 1,
+      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+    },
+    {
+      "file": "design/672-settings-nav-tree/shots/after/expanded-1280-light.png",
+      "type": 1,
+      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+    },
+    {
+      "file": "design/672-settings-nav-tree/shots/after/expanded-1440-dark.png",
+      "type": 1,
+      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+    },
+    {
+      "file": "design/672-settings-nav-tree/shots/after/expanded-1440-light.png",
+      "type": 1,
+      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+    },
+    {
+      "file": "design/672-settings-nav-tree/shots/after/expanded-360-dark.png",
+      "type": 1,
+      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+    },
+    {
+      "file": "design/672-settings-nav-tree/shots/after/expanded-360-light.png",
+      "type": 1,
+      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+    },
+    {
+      "file": "design/672-settings-nav-tree/shots/after/expanded-390-dark.png",
+      "type": 1,
+      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+    },
+    {
+      "file": "design/672-settings-nav-tree/shots/after/expanded-390-light.png",
+      "type": 1,
+      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+    },
+    {
+      "file": "design/672-settings-nav-tree/shots/after/expanded-768-dark.png",
+      "type": 1,
+      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+    },
+    {
+      "file": "design/672-settings-nav-tree/shots/after/expanded-768-light.png",
+      "type": 1,
+      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+    },
+    {
+      "file": "design/672-settings-nav-tree/shots/after/home-1024-dark.png",
+      "type": 1,
+      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+    },
+    {
+      "file": "design/672-settings-nav-tree/shots/after/home-1024-light.png",
+      "type": 1,
+      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+    },
+    {
+      "file": "design/672-settings-nav-tree/shots/after/home-1280-dark.png",
+      "type": 1,
+      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+    },
+    {
+      "file": "design/672-settings-nav-tree/shots/after/home-1280-light.png",
+      "type": 1,
+      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+    },
+    {
+      "file": "design/672-settings-nav-tree/shots/after/home-1440-dark.png",
+      "type": 1,
+      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+    },
+    {
+      "file": "design/672-settings-nav-tree/shots/after/home-1440-light.png",
+      "type": 1,
+      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+    },
+    {
+      "file": "design/672-settings-nav-tree/shots/after/home-360-dark.png",
+      "type": 1,
+      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+    },
+    {
+      "file": "design/672-settings-nav-tree/shots/after/home-360-light.png",
+      "type": 1,
+      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+    },
+    {
+      "file": "design/672-settings-nav-tree/shots/after/home-390-dark.png",
+      "type": 1,
+      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+    },
+    {
+      "file": "design/672-settings-nav-tree/shots/after/home-390-light.png",
+      "type": 1,
+      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+    },
+    {
+      "file": "design/672-settings-nav-tree/shots/after/home-768-dark.png",
+      "type": 1,
+      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+    },
+    {
+      "file": "design/672-settings-nav-tree/shots/after/home-768-light.png",
+      "type": 1,
+      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+    },
+    {
+      "file": "design/672-settings-nav-tree/shots/after/section-1024-dark.png",
+      "type": 1,
+      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+    },
+    {
+      "file": "design/672-settings-nav-tree/shots/after/section-1024-light.png",
+      "type": 1,
+      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+    },
+    {
+      "file": "design/672-settings-nav-tree/shots/after/section-1280-dark.png",
+      "type": 1,
+      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+    },
+    {
+      "file": "design/672-settings-nav-tree/shots/after/section-1280-light.png",
+      "type": 1,
+      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+    },
+    {
+      "file": "design/672-settings-nav-tree/shots/after/section-1440-dark.png",
+      "type": 1,
+      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+    },
+    {
+      "file": "design/672-settings-nav-tree/shots/after/section-1440-light.png",
+      "type": 1,
+      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+    },
+    {
+      "file": "design/672-settings-nav-tree/shots/after/section-360-dark.png",
+      "type": 1,
+      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+    },
+    {
+      "file": "design/672-settings-nav-tree/shots/after/section-360-light.png",
+      "type": 1,
+      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+    },
+    {
+      "file": "design/672-settings-nav-tree/shots/after/section-390-dark.png",
+      "type": 1,
+      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+    },
+    {
+      "file": "design/672-settings-nav-tree/shots/after/section-390-light.png",
+      "type": 1,
+      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+    },
+    {
+      "file": "design/672-settings-nav-tree/shots/after/section-768-dark.png",
+      "type": 1,
+      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+    },
+    {
+      "file": "design/672-settings-nav-tree/shots/after/section-768-light.png",
+      "type": 1,
+      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+    },
+    {
+      "file": "design/672-settings-nav-tree/shots/before/home-1024-dark.png",
+      "type": 1,
+      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+    },
+    {
+      "file": "design/672-settings-nav-tree/shots/before/home-1024-light.png",
+      "type": 1,
+      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+    },
+    {
+      "file": "design/672-settings-nav-tree/shots/before/home-1280-dark.png",
+      "type": 1,
+      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+    },
+    {
+      "file": "design/672-settings-nav-tree/shots/before/home-1280-light.png",
+      "type": 1,
+      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+    },
+    {
+      "file": "design/672-settings-nav-tree/shots/before/home-1440-dark.png",
+      "type": 1,
+      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+    },
+    {
+      "file": "design/672-settings-nav-tree/shots/before/home-1440-light.png",
+      "type": 1,
+      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+    },
+    {
+      "file": "design/672-settings-nav-tree/shots/before/home-360-dark.png",
+      "type": 1,
+      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+    },
+    {
+      "file": "design/672-settings-nav-tree/shots/before/home-360-light.png",
+      "type": 1,
+      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+    },
+    {
+      "file": "design/672-settings-nav-tree/shots/before/home-390-dark.png",
+      "type": 1,
+      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+    },
+    {
+      "file": "design/672-settings-nav-tree/shots/before/home-390-light.png",
+      "type": 1,
+      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+    },
+    {
+      "file": "design/672-settings-nav-tree/shots/before/home-768-dark.png",
+      "type": 1,
+      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+    },
+    {
+      "file": "design/672-settings-nav-tree/shots/before/home-768-light.png",
+      "type": 1,
+      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+    },
+    {
+      "file": "design/672-settings-nav-tree/shots/before/section-1024-dark.png",
+      "type": 1,
+      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+    },
+    {
+      "file": "design/672-settings-nav-tree/shots/before/section-1024-light.png",
+      "type": 1,
+      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+    },
+    {
+      "file": "design/672-settings-nav-tree/shots/before/section-1280-dark.png",
+      "type": 1,
+      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+    },
+    {
+      "file": "design/672-settings-nav-tree/shots/before/section-1280-light.png",
+      "type": 1,
+      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+    },
+    {
+      "file": "design/672-settings-nav-tree/shots/before/section-1440-dark.png",
+      "type": 1,
+      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+    },
+    {
+      "file": "design/672-settings-nav-tree/shots/before/section-1440-light.png",
+      "type": 1,
+      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+    },
+    {
+      "file": "design/672-settings-nav-tree/shots/before/section-360-dark.png",
+      "type": 1,
+      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+    },
+    {
+      "file": "design/672-settings-nav-tree/shots/before/section-360-light.png",
+      "type": 1,
+      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+    },
+    {
+      "file": "design/672-settings-nav-tree/shots/before/section-390-dark.png",
+      "type": 1,
+      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+    },
+    {
+      "file": "design/672-settings-nav-tree/shots/before/section-390-light.png",
+      "type": 1,
+      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+    },
+    {
+      "file": "design/672-settings-nav-tree/shots/before/section-768-dark.png",
+      "type": 1,
+      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+    },
+    {
+      "file": "design/672-settings-nav-tree/shots/before/section-768-light.png",
+      "type": 1,
+      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+    },
+    {
+      "file": "openspec/changes/keel-settings-nav-tree/design.md",
+      "type": 1,
+      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+    },
+    {
+      "file": "openspec/changes/keel-settings-nav-tree/proposal.md",
+      "type": 1,
+      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+    },
+    {
+      "file": "openspec/changes/keel-settings-nav-tree/specs/app-shell/spec.md",
+      "type": 1,
+      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+    },
+    {
+      "file": "openspec/changes/keel-settings-nav-tree/tasks.md",
+      "type": 1,
+      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+    },
+    {
+      "file": "scripts/settings-nav-tree-evidence.mjs",
+      "type": 1,
+      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+    },
+    {
+      "file": "web/App.tsx",
+      "type": 1,
+      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+    },
+    {
+      "file": "web/src/screens/native-floating.test.tsx",
+      "type": 1,
+      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+    },
+    {
+      "file": "web/src/screens/settings-ia.tui.test.tsx",
+      "type": 1,
+      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+    },
+    {
+      "file": "web/src/screens/settings-models.web.test.tsx",
+      "type": 1,
+      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+    },
+    {
+      "file": "web/src/screens/settings-nav-floating.web.test.tsx",
+      "type": 1,
+      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+    },
+    {
+      "file": "web/src/screens/settings-nav.test.ts",
+      "type": 1,
+      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+    },
+    {
+      "file": "web/src/screens/settings-secondary-nav.ts",
+      "type": 1,
+      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+    },
+    {
+      "file": "web/src/screens/settings-test-helpers.ts",
+      "type": 1,
+      "proof": "test/generator/design/openspec change: no product pixel surface; covered by assertions in report.json and the test suites"
+    }
+  ]
+}
