@@ -26,6 +26,13 @@
 //   - no run stays "running" once the harness stops killing things;
 //   - the session converges (done/pending/failed, never stuck in running).
 //
+// After the writers stop, the harness waits (bounded by -converge-wait) for
+// every session's durable run state to converge before auditing: the old fixed
+// quiet sleep audited mid-drain state as if it were a stuck run. The audit's
+// own HTTP reads run under -verify-timeout, detached from the fault-phase
+// deadline, so leftover soak time cannot turn a healthy runtime into bogus
+// context-deadline failures.
+//
 // Usage:
 //
 //	chaos -bin /tmp/keel-runtime -dsn 'postgres://…/keel_chaos_e2e?sslmode=disable' \
@@ -59,19 +66,21 @@ import (
 )
 
 type config struct {
-	bin       string
-	dsn       string
-	adminKey  string
-	port      int
-	sessions  int
-	duration  time.Duration
-	killEvery time.Duration
-	faults    int // max injected faults (0 = unlimited)
-	mode      string
-	settleFor time.Duration
-	jsonOut   string
-	logPath   string
-	casDir    string
+	bin           string
+	dsn           string
+	adminKey      string
+	port          int
+	sessions      int
+	duration      time.Duration
+	killEvery     time.Duration
+	faults        int // max injected faults (0 = unlimited)
+	mode          string
+	settleFor     time.Duration
+	convergeWait  time.Duration
+	verifyTimeout time.Duration
+	jsonOut       string
+	logPath       string
+	casDir        string
 }
 
 type runtimeProc struct {
@@ -104,6 +113,13 @@ type harness struct {
 	spawned  atomic.Int64
 	killed   atomic.Int64
 	restarts atomic.Int64
+	// convergeTimedOut/convergeErr record the bounded post-soak convergence
+	// wait result; verify turns an unfinished wait into an explicit failure so
+	// a slow drain can never masquerade as convergence (and a genuinely stuck
+	// run is still reported even when the wait times out).
+	convergeTimedOut bool
+	convergeErr      error
+	convergeWaited   time.Duration
 	// handoff cycle state; written by the fault loop (the main goroutine) and
 	// read by verify after the writers have joined.
 	handoffCycles int
@@ -111,6 +127,10 @@ type harness struct {
 	successionLog []successionEvidence
 	killLog       []killRecord
 	pool          *pgxpool.Pool
+	// states is the durable run-state seam: the production database pool by
+	// default; tests inject a scripted fake so the convergence wait and the
+	// audit can be exercised without PostgreSQL.
+	states runStateSource
 }
 
 type sessionState struct {
@@ -150,7 +170,9 @@ func main() {
 	flag.DurationVar(&c.killEvery, "kill-every", 5*time.Second, "interval between faults")
 	flag.IntVar(&c.faults, "faults", 0, "max injected faults (0 = run for the whole duration)")
 	flag.StringVar(&c.mode, "mode", "kill", "kill | handoff")
-	flag.DurationVar(&c.settleFor, "settle", 20*time.Second, "quiet period after the last fault (must exceed the lease TTL)")
+	flag.DurationVar(&c.settleFor, "settle", 20*time.Second, "minimum quiet period after the last fault and writer stop (must exceed the lease TTL)")
+	flag.DurationVar(&c.convergeWait, "converge-wait", 5*time.Minute, "bounded wait for durable run convergence after writers stop before auditing")
+	flag.DurationVar(&c.verifyTimeout, "verify-timeout", 5*time.Minute, "independent time budget for the post-soak audit reads")
 	flag.StringVar(&c.jsonOut, "out", "", "write the result JSON here")
 	flag.StringVar(&c.logPath, "log", "/tmp/keel-chaos-runtime.log", "runtime process log path")
 	flag.StringVar(&c.casDir, "cas", "/tmp/keel-chaos-cas", "content-addressed store directory for the runtime processes")
@@ -245,11 +267,26 @@ loop:
 	faultTick.Stop()
 	stopWriters()
 	wg.Wait()
+	quietStart := time.Now()
 
-	// Quiet period: no more faults, let the last runtime settle everything.
-	time.Sleep(c.settleFor)
+	// Quiet period: no more faults. The old fixed sleep audited mid-drain state
+	// as if it were a stuck run (on a loaded runner the backlog kept draining
+	// for ~100s past the 20s settle, and the audit's own per-session reads
+	// raced its HTTP deadline). Wait (bounded) for the durable run state to
+	// converge, keep the settle floor, then audit under its own timeout.
+	convergeCtx, cancelConverge := context.WithTimeout(context.Background(), c.convergeWait)
+	converged, waited, convergeErr := h.waitForConvergence(convergeCtx, sessions)
+	cancelConverge()
+	h.convergeTimedOut = !converged
+	h.convergeErr = convergeErr
+	h.convergeWaited = waited
+	if rest := c.settleFor - time.Since(quietStart); rest > 0 {
+		time.Sleep(rest)
+	}
 
-	result := h.verify(ctx, sessions)
+	auditCtx, cancelAudit := context.WithTimeout(context.Background(), c.verifyTimeout)
+	result := h.verify(auditCtx, sessions)
+	cancelAudit()
 	result.StartedAt = startedAt.UTC()
 	result.DurationSec = time.Since(startedAt).Seconds()
 	raw, _ := json.MarshalIndent(result, "", "  ")
@@ -283,20 +320,25 @@ type result struct {
 	// Structured invariant counters. The Check/Failure strings already carry
 	// the verdict; these numbers make the G5 report state "0 lost events, 0
 	// duplicated final replies" as a measurement rather than a claim.
-	StartedAt             time.Time    `json:"startedAt"`
-	DurationSec           float64      `json:"durationSec"`
-	EventCount            int64        `json:"eventCount"`
-	SessionsChecked       int          `json:"sessionsChecked"`
-	SeqGaps               int          `json:"seqGaps"`
-	DuplicateRequestIDs   int          `json:"duplicateRequestIDs"`
-	DuplicateFinalReplies int          `json:"duplicateFinalReplies"`
-	UnansweredNewest      int          `json:"unansweredNewest"`
-	OrphanToolResults     int          `json:"orphanToolResults"`
-	UnreadAfterSettle     int          `json:"unreadAfterSettle"`
-	StuckRuns             int          `json:"stuckRuns"`
-	RunStatusErrors       int          `json:"runStatusErrors"`
-	EventLoadErrors       int          `json:"eventLoadErrors"`
-	Kills                 []killRecord `json:"kills,omitempty"`
+	StartedAt             time.Time `json:"startedAt"`
+	DurationSec           float64   `json:"durationSec"`
+	EventCount            int64     `json:"eventCount"`
+	SessionsChecked       int       `json:"sessionsChecked"`
+	SeqGaps               int       `json:"seqGaps"`
+	DuplicateRequestIDs   int       `json:"duplicateRequestIDs"`
+	DuplicateFinalReplies int       `json:"duplicateFinalReplies"`
+	UnansweredNewest      int       `json:"unansweredNewest"`
+	OrphanToolResults     int       `json:"orphanToolResults"`
+	UnreadAfterSettle     int       `json:"unreadAfterSettle"`
+	StuckRuns             int       `json:"stuckRuns"`
+	RunStatusErrors       int       `json:"runStatusErrors"`
+	EventLoadErrors       int       `json:"eventLoadErrors"`
+	// ConvergeTimedOut is true when the bounded post-soak convergence wait
+	// ended before every session's durable run state converged. It always
+	// fails the run: a longer wait may never mask a genuinely stuck run.
+	ConvergeTimedOut bool         `json:"convergeTimedOut,omitempty"`
+	ConvergeWaitMs   int64        `json:"convergeWaitMs,omitempty"`
+	Kills            []killRecord `json:"kills,omitempty"`
 	// Handoff-only fields: how many handoff cycles ran, how many proved a real
 	// shift change, and the per-cycle evidence (epochs, runtime rows, drain
 	// audit). A drain that answers 200/409 but changes nothing leaves
@@ -591,16 +633,7 @@ func (h *harness) otherPort() int {
 // runReadState reads the durable read facts the kernel keeps on the run row:
 // how far the last attempt read and whether unread input is still flagged.
 func (h *harness) runReadState(ctx context.Context, session string) (int64, bool, error) {
-	var watermark int64
-	var pending bool
-	err := h.pool.QueryRow(ctx,
-		`SELECT read_watermark, pending_input FROM runs
-		 WHERE session_id = $1 ORDER BY updated_at DESC LIMIT 1`, session).
-		Scan(&watermark, &pending)
-	if err != nil {
-		return 0, false, err
-	}
-	return watermark, pending, nil
+	return h.runStates().latestRun(ctx, session)
 }
 
 // --- client work ----------------------------------------------------------
@@ -810,38 +843,45 @@ func (h *harness) verify(ctx context.Context, sessions []*sessionState) result {
 		// That every input was at least READ is asserted from the durable fact
 		// below (read_watermark + pending_input), which is what the kernel
 		// actually guarantees.
+		//
+		// Parse every assistant message ONCE (not once per input): on a late-soak
+		// session (~1100 inputs over ~6500 events) re-unmarshalling each assistant
+		// payload for every input turned the audit into tens of seconds per
+		// session, which is what ate the shared context deadline in the 2026-12-27
+		// nightly (jixoai/keel#673).
 		type inputRef struct {
 			text string
 			seq  int64
 		}
-		finalsWithText := func(text string, afterSeq int64) int {
-			n := 0
-			for _, ev := range events {
-				if ev.Kind != "assistant.message" || ev.Seq <= afterSeq {
-					continue
-				}
-				var m struct {
-					Content []struct {
-						Type string `json:"type"`
-						Text string `json:"text"`
-					} `json:"content"`
-				}
-				if err := json.Unmarshal(ev.Payload, &m); err != nil {
-					continue
-				}
-				hasCall := false
-				texts := ""
-				for _, c := range m.Content {
-					if c.Type == "toolCall" {
-						hasCall = true
-					}
-					texts += c.Text
-				}
-				if !hasCall && strings.Contains(texts, text) {
-					n++
-				}
+		type finalRef struct {
+			seq   int64
+			texts string
+		}
+		var finalsByText []finalRef
+		for _, ev := range events {
+			if ev.Kind != "assistant.message" {
+				continue
 			}
-			return n
+			var m struct {
+				Content []struct {
+					Type string `json:"type"`
+					Text string `json:"text"`
+				} `json:"content"`
+			}
+			if err := json.Unmarshal(ev.Payload, &m); err != nil {
+				continue
+			}
+			hasCall := false
+			texts := ""
+			for _, c := range m.Content {
+				if c.Type == "toolCall" {
+					hasCall = true
+				}
+				texts += c.Text
+			}
+			if !hasCall {
+				finalsByText = append(finalsByText, finalRef{seq: ev.Seq, texts: texts})
+			}
 		}
 		var inputs []inputRef
 		for _, ev := range events {
@@ -855,6 +895,18 @@ func (h *harness) verify(ctx context.Context, sessions []*sessionState) result {
 			if p.Text != "" {
 				inputs = append(inputs, inputRef{text: p.Text, seq: ev.Seq})
 			}
+		}
+		finalsWithText := func(text string, afterSeq int64) int {
+			n := 0
+			for _, fin := range finalsByText {
+				if fin.seq <= afterSeq {
+					continue
+				}
+				if strings.Contains(fin.texts, text) {
+					n++
+				}
+			}
+			return n
 		}
 		for _, in := range inputs {
 			if got := finalsWithText(in.text, in.seq); got > 1 {
@@ -905,6 +957,22 @@ func (h *harness) verify(ctx context.Context, sessions []*sessionState) result {
 			fail("session %s: run stuck in status %q after the quiet period", s.session, run.Status)
 		}
 	}
+	// The run converges.
+	//
+	// Trustworthiness of this audit depends on the bounded convergence wait in
+	// main(): when it timed out, any leftover run may simply not have finished
+	// draining yet. That must surface as an explicit failure, never be reported
+	// as a pass — and the leftover run/read checks below still run so a
+	// genuinely stuck run is named with its durable state.
+	if h.convergeTimedOut {
+		msg := "convergence wait timed out before the audit"
+		if h.convergeErr != nil {
+			msg = fmt.Sprintf("convergence wait timed out after %s (%v)", h.convergeWaited.Round(time.Millisecond), h.convergeErr)
+		}
+		fail("%s", msg)
+	}
+	res.ConvergeTimedOut = h.convergeTimedOut
+	res.ConvergeWaitMs = h.convergeWaited.Milliseconds()
 	// The fault the mode claims to inject must actually have been injected and
 	// accounted for. Kill mode: every SIGKILL bought exactly one relaunch (a
 	// restarts that never moved was the bug this check pins down). Handoff

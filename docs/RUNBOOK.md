@@ -1427,3 +1427,14 @@ curl -s -H 'X-Tenant-ID: <tenant>' -H 'Authorization: Bearer <key>' \
 | 设备全被停用 | 查 `disabledReason=push_gone` 的时间点与当时的 `targets`；401/403 不会自动停用 |
 | `delivery.gap=push_result_unknown` | 认领后还没有记录：进程在认领与记录之间退出（含关闭 drain 超时），**或 claim 仍在途**（最长 45s，落库后自愈）；稍后重读 `push` 记录确认，再按 at-most-once 处理 |
 
+
+## Chaos harness 收敛等待（issue #673）
+
+`cmd/chaos` 在写入停止后不再用固定 20s 静默窗直接审计，而是先等待（有界，
+`-converge-wait`，默认 5m）每个会话的持久 run 状态收敛：无 queued/pending/
+running/canceling Run、无 queued `session_run_queue` 行、最新 Run 无
+`pending_input`、read watermark 覆盖最新 `user.message`；`-settle`（默认 20s）
+仍作为静默窗下限。等待超时是显式失败（`convergeTimedOut` 字段 + failure
+行，带未收敛会话的计数），不会掩盖真卡死的 run。审计读取走独立的
+`-verify-timeout`（默认 5m），不再消耗 soak 的故障阶段 context 截止时间；
+逐输入终答统计改为每个 assistant payload 只解析一次（线性）。
