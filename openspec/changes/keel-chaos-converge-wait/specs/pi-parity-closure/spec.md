@@ -17,8 +17,17 @@ timed-out wait MUST be reported as a failure naming the unfinished session and
 its counters, and MUST NOT weaken any invariant or be reported as PASS.
 
 The post-soak audit MUST run under its own time budget (`-verify-timeout`),
-independent of the soak's fault-phase deadline, and per-input answer accounting
-MUST be linear in events and inputs (parse each assistant payload once).
+independent of the soak's fault-phase deadline. Per-input answer accounting
+MUST unmarshal each assistant payload at most once and MUST only consider
+finals after the input's seq (a binary-search lower bound over seq-indexed
+finals). It is not strictly linear: the substring comparison still scans
+candidate finals, O(inputs × finals) worst case.
+
+`convergeWaitMs` MUST always be present in the result JSON (including 0).
+`pending` counts as an unconverged state for `-converge-wait`: a session
+permanently blocked in admission/quota (head Run stays `pending`) no longer
+passes as converged and instead times out the bounded wait with its counters
+named (behavior change from the old audit, which accepted a `pending` head).
 
 #### Scenario: chaos run
 - **WHEN** nightly chaos kills the process repeatedly
@@ -41,4 +50,18 @@ MUST be linear in events and inputs (parse each assistant payload once).
 - **WHEN** the soak runs long and the audit must page events/read state for
   many sessions
 - **THEN** the audit uses its own `-verify-timeout` context, and per-input
-  answer accounting parses each assistant payload once
+  answer accounting parses each assistant payload once and only considers
+  finals after the input's seq
+
+#### Scenario: pending head blocks convergence
+- **WHEN** a session's head Run stays `pending` (blocked in admission/quota)
+  until `-converge-wait` ends
+- **THEN** the wait times out naming the session and `activeRuns`/counters,
+  and the run fails with `convergeTimedOut=true`
+
+#### Scenario: a pre-expired or read-error wait still names the session
+- **WHEN** the convergence wait context is already expired before the first
+  poll, or a state read fails just before/at the deadline
+- **THEN** the returned error names the unfinished session and its durable
+  counters (or the wrapped session read error plus last known counters), never
+  a bare `context deadline exceeded`

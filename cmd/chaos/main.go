@@ -55,6 +55,7 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"sort"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -267,26 +268,15 @@ loop:
 	faultTick.Stop()
 	stopWriters()
 	wg.Wait()
-	quietStart := time.Now()
+	quietStart := postSoakNow()
 
 	// Quiet period: no more faults. The old fixed sleep audited mid-drain state
 	// as if it were a stuck run (on a loaded runner the backlog kept draining
 	// for ~100s past the 20s settle, and the audit's own per-session reads
-	// raced its HTTP deadline). Wait (bounded) for the durable run state to
-	// converge, keep the settle floor, then audit under its own timeout.
-	convergeCtx, cancelConverge := context.WithTimeout(context.Background(), c.convergeWait)
-	converged, waited, convergeErr := h.waitForConvergence(convergeCtx, sessions)
-	cancelConverge()
-	h.convergeTimedOut = !converged
-	h.convergeErr = convergeErr
-	h.convergeWaited = waited
-	if rest := c.settleFor - time.Since(quietStart); rest > 0 {
-		time.Sleep(rest)
-	}
-
-	auditCtx, cancelAudit := context.WithTimeout(context.Background(), c.verifyTimeout)
-	result := h.verify(auditCtx, sessions)
-	cancelAudit()
+	// raced its HTTP deadline). postSoakAudit waits (bounded) for the durable
+	// run state to converge, keeps the settle floor, then audits under its own
+	// timeout.
+	result := h.postSoakAudit(quietStart, sessions, h.verify)
 	result.StartedAt = startedAt.UTC()
 	result.DurationSec = time.Since(startedAt).Seconds()
 	raw, _ := json.MarshalIndent(result, "", "  ")
@@ -336,8 +326,10 @@ type result struct {
 	// ConvergeTimedOut is true when the bounded post-soak convergence wait
 	// ended before every session's durable run state converged. It always
 	// fails the run: a longer wait may never mask a genuinely stuck run.
+	// ConvergeWaitMs is always reported (no omitempty), including 0 for a
+	// convergence that finished in under a millisecond.
 	ConvergeTimedOut bool         `json:"convergeTimedOut,omitempty"`
-	ConvergeWaitMs   int64        `json:"convergeWaitMs,omitempty"`
+	ConvergeWaitMs   int64        `json:"convergeWaitMs"`
 	Kills            []killRecord `json:"kills,omitempty"`
 	// Handoff-only fields: how many handoff cycles ran, how many proved a real
 	// shift change, and the per-cycle evidence (epochs, runtime rows, drain
@@ -632,8 +624,8 @@ func (h *harness) otherPort() int {
 
 // runReadState reads the durable read facts the kernel keeps on the run row:
 // how far the last attempt read and whether unread input is still flagged.
-func (h *harness) runReadState(ctx context.Context, session string) (int64, bool, error) {
-	return h.runStates().latestRun(ctx, session)
+func (h *harness) runReadState(ctx context.Context, tenant, session string) (int64, bool, error) {
+	return h.runStates().latestRun(ctx, tenant, session)
 }
 
 // --- client work ----------------------------------------------------------
@@ -792,43 +784,7 @@ func (h *harness) verify(ctx context.Context, sessions []*sessionState) result {
 		// correct log. What must hold instead: never more final (non-tool-call)
 		// answers than the user messages that asked for them, and never an
 		// orphan tool result.
-		users, finals, calls, results := 0, 0, 0, 0
-		for _, ev := range events {
-			switch ev.Kind {
-			case "user.message":
-				users++
-			case "tool.result":
-				results++
-			case "assistant.message":
-				var m struct {
-					Content []struct {
-						Type string `json:"type"`
-					} `json:"content"`
-				}
-				if err := json.Unmarshal(ev.Payload, &m); err != nil {
-					fail("session %s: undecodable assistant payload at seq %d: %v", s.session, ev.Seq, err)
-					continue
-				}
-				hasCall := false
-				for _, c := range m.Content {
-					if c.Type == "toolCall" {
-						hasCall = true
-						calls++
-					}
-				}
-				if !hasCall {
-					finals++
-				}
-			}
-		}
-		if finals > users {
-			res.DuplicateFinalReplies += finals - users
-			fail("session %s: %d final replies for %d user messages (duplicated answer)", s.session, finals, users)
-		}
-		if results > calls {
-			res.OrphanToolResults += results - calls
-			fail("session %s: %d tool results for %d tool calls (orphan result)", s.session, results, calls)
-		}
+		//
 		// Per-input answer accounting. The fake provider quotes the input text in
 		// the answer it gives ("fake provider received: <text>" or "tool echo
 		// returned: <text>"), which makes two things observable:
@@ -844,11 +800,13 @@ func (h *harness) verify(ctx context.Context, sessions []*sessionState) result {
 		// below (read_watermark + pending_input), which is what the kernel
 		// actually guarantees.
 		//
-		// Parse every assistant message ONCE (not once per input): on a late-soak
-		// session (~1100 inputs over ~6500 events) re-unmarshalling each assistant
-		// payload for every input turned the audit into tens of seconds per
-		// session, which is what ate the shared context deadline in the 2026-12-27
-		// nightly (jixoai/keel#673).
+		// One pass parses every event: each assistant payload is unmarshalled
+		// exactly once (the previous code parsed it twice), finals are indexed by
+		// seq, and a binary search skips finals at or before an input's seq instead
+		// of checking every event. The substring comparison itself is still scanned
+		// over the candidate finals, so the worst case is O(inputs x finals), but
+		// the full re-unmarshal-every-payload-for-every-input cost is gone
+		// (jixoai/keel#673).
 		type inputRef struct {
 			text string
 			seq  int64
@@ -857,52 +815,65 @@ func (h *harness) verify(ctx context.Context, sessions []*sessionState) result {
 			seq   int64
 			texts string
 		}
-		var finalsByText []finalRef
-		for _, ev := range events {
-			if ev.Kind != "assistant.message" {
-				continue
-			}
-			var m struct {
-				Content []struct {
-					Type string `json:"type"`
-					Text string `json:"text"`
-				} `json:"content"`
-			}
-			if err := json.Unmarshal(ev.Payload, &m); err != nil {
-				continue
-			}
-			hasCall := false
-			texts := ""
-			for _, c := range m.Content {
-				if c.Type == "toolCall" {
-					hasCall = true
-				}
-				texts += c.Text
-			}
-			if !hasCall {
-				finalsByText = append(finalsByText, finalRef{seq: ev.Seq, texts: texts})
-			}
-		}
 		var inputs []inputRef
+		var finalsBySeq []finalRef
+		users, finals, calls, results := 0, 0, 0, 0
 		for _, ev := range events {
-			if ev.Kind != "user.message" {
-				continue
-			}
-			var p struct {
-				Text string `json:"text"`
-			}
-			_ = json.Unmarshal(ev.Payload, &p)
-			if p.Text != "" {
-				inputs = append(inputs, inputRef{text: p.Text, seq: ev.Seq})
-			}
-		}
-		finalsWithText := func(text string, afterSeq int64) int {
-			n := 0
-			for _, fin := range finalsByText {
-				if fin.seq <= afterSeq {
+			switch ev.Kind {
+			case "user.message":
+				users++
+				var p struct {
+					Text string `json:"text"`
+				}
+				_ = json.Unmarshal(ev.Payload, &p)
+				if p.Text != "" {
+					inputs = append(inputs, inputRef{text: p.Text, seq: ev.Seq})
+				}
+			case "tool.result":
+				results++
+			case "assistant.message":
+				var m struct {
+					Content []struct {
+						Type string `json:"type"`
+						Text string `json:"text"`
+					} `json:"content"`
+				}
+				if err := json.Unmarshal(ev.Payload, &m); err != nil {
+					fail("session %s: undecodable assistant payload at seq %d: %v", s.session, ev.Seq, err)
 					continue
 				}
-				if strings.Contains(fin.texts, text) {
+				hasCall := false
+				texts := ""
+				for _, c := range m.Content {
+					if c.Type == "toolCall" {
+						hasCall = true
+						calls++
+					}
+					texts += c.Text
+				}
+				if !hasCall {
+					finals++
+					finalsBySeq = append(finalsBySeq, finalRef{seq: ev.Seq, texts: texts})
+				}
+			}
+		}
+		if finals > users {
+			res.DuplicateFinalReplies += finals - users
+			fail("session %s: %d final replies for %d user messages (duplicated answer)", s.session, finals, users)
+		}
+		if results > calls {
+			res.OrphanToolResults += results - calls
+			fail("session %s: %d tool results for %d tool calls (orphan result)", s.session, results, calls)
+		}
+		// finalsWithText counts matching finals after afterSeq. Events arrive
+		// sorted by seq, so a binary search finds the first final after afterSeq.
+		finalsWithText := func(text string, afterSeq int64) int {
+			start := sort.Search(len(finalsBySeq), func(i int) bool {
+				return finalsBySeq[i].seq > afterSeq
+			})
+			n := 0
+			for i := start; i < len(finalsBySeq); i++ {
+				if strings.Contains(finalsBySeq[i].texts, text) {
 					n++
 				}
 			}
@@ -923,7 +894,7 @@ func (h *harness) verify(ctx context.Context, sessions []*sessionState) result {
 		}
 		// Durable read fact: after quiescence every committed input must be read
 		// and nothing may still be flagged unread.
-		if maxSeq, pending, err := h.runReadState(ctx, s.session); err != nil {
+		if maxSeq, pending, err := h.runReadState(ctx, s.tenant, s.session); err != nil {
 			fail("session %s: read state: %v", s.session, err)
 		} else {
 			if pending {

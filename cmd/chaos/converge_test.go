@@ -21,8 +21,12 @@ type fakeRunStates struct {
 	sessions map[string][]convergenceFacts
 	// factCalls counts sessionFacts calls per session.
 	factCalls map[string]int
-	// factsErr, when set, is returned by sessionFacts.
+	// factsErr, when set, is returned by sessionFacts for every session.
 	factsErr error
+	// factsErrBySession, when set for a session, is returned only for it.
+	factsErrBySession map[string]error
+	// latestCalls counts latestRun calls per session.
+	latestCalls map[string]int
 }
 
 func newFakeRunStates(sessions ...string) *fakeRunStates {
@@ -30,14 +34,15 @@ func newFakeRunStates(sessions ...string) *fakeRunStates {
 	for _, s := range sessions {
 		m[s] = nil
 	}
-	return &fakeRunStates{sessions: m, factCalls: map[string]int{}}
+	return &fakeRunStates{sessions: m, factCalls: map[string]int{}, latestCalls: map[string]int{}}
 }
 
 func (f *fakeRunStates) script(session string, facts ...convergenceFacts) {
 	f.sessions[session] = facts
 }
 
-func (f *fakeRunStates) latestRun(_ context.Context, session string) (int64, bool, error) {
+func (f *fakeRunStates) latestRun(_ context.Context, _, session string) (int64, bool, error) {
+	f.latestCalls[session]++
 	seq := f.sessions[session]
 	if len(seq) == 0 {
 		return 0, false, nil
@@ -49,6 +54,9 @@ func (f *fakeRunStates) latestRun(_ context.Context, session string) (int64, boo
 func (f *fakeRunStates) sessionFacts(_ context.Context, _, session string) (convergenceFacts, error) {
 	if f.factsErr != nil {
 		return convergenceFacts{}, f.factsErr
+	}
+	if err := f.factsErrBySession[session]; err != nil {
+		return convergenceFacts{}, err
 	}
 	f.factCalls[session]++
 	seq := f.sessions[session]
@@ -124,7 +132,8 @@ func TestWaitForConvergencePollsUntilSettled(t *testing.T) {
 // TestWaitForConvergenceTimeoutNamesStuckSession proves a genuinely stuck run
 // is not masked by the longer wait: the wait ends with converged=false and an
 // error naming the session and its durable counters, which verify turns into a
-// failing verdict.
+// failing verdict. It is deterministic under -race: the final observation runs
+// detached from the expired wait context, so the summary is always named.
 func TestWaitForConvergenceTimeoutNamesStuckSession(t *testing.T) {
 	old := convergencePollInterval
 	convergencePollInterval = 2 * time.Millisecond
@@ -156,19 +165,145 @@ func TestWaitForConvergenceTimeoutNamesStuckSession(t *testing.T) {
 	}
 }
 
-func TestWaitForConvergenceReportsStateReadError(t *testing.T) {
-	states := newFakeRunStates("33333333-3333-3333-3333-333333333333")
-	states.factsErr = fmt.Errorf("database down")
+// TestWaitForConvergencePreExpiredContextNamesSession is the P1 regression: a
+// context that is already expired BEFORE the first poll (the exact window
+// where the old code returned a bare "context deadline exceeded") must still
+// name the unfinished session and its counters via the detached final
+// observation.
+func TestWaitForConvergencePreExpiredContextNamesSession(t *testing.T) {
+	old := convergencePollInterval
+	convergencePollInterval = 2 * time.Millisecond
+	defer func() { convergencePollInterval = old }()
+
+	states := newFakeRunStates("44444444-4444-4444-4444-444444444444")
+	states.script("44444444-4444-4444-4444-444444444444",
+		convergenceFacts{NewestUserSeq: 40, ActiveRuns: 2, LatestPending: true, LatestWatermark: 31},
+	)
 	h := &harness{states: states}
-	sessions := []*sessionState{{tenant: "t", session: "33333333-3333-3333-3333-333333333333"}}
-	ctx, cancel := context.WithTimeout(context.Background(), 25*time.Millisecond)
+	sessions := []*sessionState{{tenant: "t", session: "44444444-4444-4444-4444-444444444444"}}
+	ctx, cancel := context.WithDeadline(context.Background(), time.Now().Add(-time.Second))
 	defer cancel()
 	converged, _, err := h.waitForConvergence(ctx, sessions)
 	if converged {
-		t.Fatal("waitForConvergence reported converged on a state read error")
+		t.Fatal("waitForConvergence reported converged with a pre-expired context and non-converged state")
 	}
-	if err == nil || !strings.Contains(err.Error(), "database down") {
-		t.Fatalf("err = %v, want the state read failure", err)
+	if err == nil {
+		t.Fatal("waitForConvergence returned nil error")
+	}
+	for _, want := range []string{"context deadline exceeded", "44444444", "activeRuns=2", "readWatermark=31"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Fatalf("pre-expired error %q missing %q", err, want)
+		}
+	}
+}
+
+// TestWaitForConvergenceReadErrorNamesSession proves a state read failure is
+// wrapped with the session id, keeps polling until the budget ends, and keeps
+// the last known counters when one was observed before the error.
+func TestWaitForConvergenceReadErrorNamesSession(t *testing.T) {
+	old := convergencePollInterval
+	convergencePollInterval = 2 * time.Millisecond
+	defer func() { convergencePollInterval = old }()
+
+	t.Run("error names session", func(t *testing.T) {
+		states := newFakeRunStates("33333333-3333-3333-3333-333333333333")
+		states.factsErr = fmt.Errorf("database down")
+		h := &harness{states: states}
+		sessions := []*sessionState{{tenant: "t", session: "33333333-3333-3333-3333-333333333333"}}
+		ctx, cancel := context.WithTimeout(context.Background(), 25*time.Millisecond)
+		defer cancel()
+		converged, _, err := h.waitForConvergence(ctx, sessions)
+		if converged {
+			t.Fatal("waitForConvergence reported converged on a state read error")
+		}
+		if err == nil {
+			t.Fatal("waitForConvergence returned nil error on a state read error")
+		}
+		for _, want := range []string{"33333333", "database down"} {
+			if !strings.Contains(err.Error(), want) {
+				t.Fatalf("read-error error %q missing %q", err, want)
+			}
+		}
+		if calls := states.factCalls["33333333-3333-3333-3333-333333333333"]; calls != 0 {
+			t.Fatalf("factCalls = %d, want 0 on persistent error", calls)
+		}
+	})
+
+	t.Run("last known counters survive a later read error", func(t *testing.T) {
+		session := "55555555-5555-5555-5555-555555555555"
+		states := newFakeRunStates(session)
+		states.script(session,
+			convergenceFacts{NewestUserSeq: 50, ActiveRuns: 1, LatestPending: true, LatestWatermark: 44},
+		)
+		// First poll returns the stuck facts; then reads start failing.
+		var calls int
+		statesWithLateErr := &lateErrState{fake: states, session: session, failAfterCalls: 1, calls: &calls}
+		h := &harness{states: statesWithLateErr}
+		sessions := []*sessionState{{tenant: "t", session: session}}
+		ctx, cancel := context.WithTimeout(context.Background(), 25*time.Millisecond)
+		defer cancel()
+		converged, _, err := h.waitForConvergence(ctx, sessions)
+		if converged {
+			t.Fatal("waitForConvergence reported converged")
+		}
+		if err == nil {
+			t.Fatal("waitForConvergence returned nil error")
+		}
+		for _, want := range []string{session[:8], "boom", "activeRuns=1", "readWatermark=44"} {
+			if !strings.Contains(err.Error(), want) {
+				t.Fatalf("late read error %q missing %q", err, want)
+			}
+		}
+	})
+}
+
+// lateErrState returns scripted facts for the first failAfterCalls reads and a
+// persistent error afterwards.
+type lateErrState struct {
+	fake           *fakeRunStates
+	session        string
+	failAfterCalls int
+	calls          *int
+}
+
+func (l *lateErrState) latestRun(ctx context.Context, tenant, session string) (int64, bool, error) {
+	return l.fake.latestRun(ctx, tenant, session)
+}
+
+func (l *lateErrState) sessionFacts(ctx context.Context, tenant, session string) (convergenceFacts, error) {
+	*l.calls++
+	if *l.calls > l.failAfterCalls {
+		return convergenceFacts{}, fmt.Errorf("boom")
+	}
+	return l.fake.sessionFacts(ctx, tenant, session)
+}
+
+// TestWaitForConvergenceStuckWithReadErrorKeepsSummary covers a timeout whose
+// final observation fails: the error still carries the last known summary.
+func TestWaitForConvergenceStuckWithReadErrorKeepsSummary(t *testing.T) {
+	old := convergencePollInterval
+	convergencePollInterval = 2 * time.Millisecond
+	defer func() { convergencePollInterval = old }()
+
+	session := "66666666-6666-6666-6666-666666666666"
+	states := newFakeRunStates(session)
+	states.script(session,
+		convergenceFacts{NewestUserSeq: 60, ActiveRuns: 3, LatestPending: true, LatestWatermark: 52},
+	)
+	var calls int
+	state := &lateErrState{fake: states, session: session, failAfterCalls: 1, calls: &calls}
+	h := &harness{states: state}
+	sessions := []*sessionState{{tenant: "t", session: session}}
+	ctx, cancel := context.WithTimeout(context.Background(), 25*time.Millisecond)
+	defer cancel()
+	converged, _, err := h.waitForConvergence(ctx, sessions)
+	if converged || err == nil {
+		t.Fatalf("converged=%v err=%v, want failure", converged, err)
+	}
+	for _, want := range []string{session[:8], "activeRuns=3", "readWatermark=52"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Fatalf("error %q missing last-known %q", err, want)
+		}
 	}
 }
 
@@ -197,17 +332,22 @@ func auditStub(t *testing.T, events []event, runStatus string) *httptest.Server 
 	return srv
 }
 
-// staticState is a minimal runStateSource answering constant facts.
+// staticState is a minimal runStateSource answering constant facts. Every
+// call is counted so tests can assert the audit read state from the seam.
 type staticState struct {
-	facts   convergenceFacts
-	latestW int64
-	latestP bool
+	facts       convergenceFacts
+	latestW     int64
+	latestP     bool
+	latestCalls int
+	tenantSeen  string
 }
 
-func (s staticState) latestRun(context.Context, string) (int64, bool, error) {
+func (s *staticState) latestRun(_ context.Context, tenant, _ string) (int64, bool, error) {
+	s.latestCalls++
+	s.tenantSeen = tenant
 	return s.latestW, s.latestP, nil
 }
-func (s staticState) sessionFacts(context.Context, string, string) (convergenceFacts, error) {
+func (s *staticState) sessionFacts(context.Context, string, string) (convergenceFacts, error) {
 	return s.facts, nil
 }
 
@@ -219,7 +359,7 @@ func TestVerifyFailsWhenConvergenceTimedOut(t *testing.T) {
 	h := &harness{
 		cfg:              config{mode: "kill"},
 		baseURL:          srv.URL,
-		states:           staticState{facts: convergenceFacts{}},
+		states:           &staticState{facts: convergenceFacts{}},
 		convergeTimedOut: true,
 		convergeErr:      fmt.Errorf("context deadline exceeded (session abcdefgh: activeRuns=1)"),
 		convergeWaited:   5 * time.Minute,
@@ -231,6 +371,9 @@ func TestVerifyFailsWhenConvergenceTimedOut(t *testing.T) {
 	}
 	if !res.ConvergeTimedOut {
 		t.Fatal("ConvergeTimedOut not set on the result")
+	}
+	if res.ConvergeWaitMs != (5 * time.Minute).Milliseconds() {
+		t.Fatalf("ConvergeWaitMs = %d, want %d", res.ConvergeWaitMs, (5 * time.Minute).Milliseconds())
 	}
 	found := false
 	for _, f := range res.Failures {
@@ -251,15 +394,16 @@ func TestVerifyStillCatchesStuckRunAndUnreadInput(t *testing.T) {
 		{Seq: 1, Kind: "user.message", Payload: json.RawMessage(`{"text":"alpha"}`)},
 	}
 	srv := auditStub(t, events, "running")
+	state := &staticState{
+		facts:   convergenceFacts{NewestUserSeq: 1, ActiveRuns: 1, LatestPending: true, LatestWatermark: 0},
+		latestW: 0, latestP: true,
+	}
 	h := &harness{
 		cfg:     config{mode: "kill"},
 		baseURL: srv.URL,
-		states: staticState{
-			facts:   convergenceFacts{NewestUserSeq: 1, ActiveRuns: 1, LatestPending: true, LatestWatermark: 0},
-			latestW: 0, latestP: true,
-		},
+		states:  state,
 	}
-	sessions := []*sessionState{{tenant: "t", session: "abcdefgh-0000-0000-0000-000000000000"}}
+	sessions := []*sessionState{{tenant: "tenant-abc", session: "abcdefgh-0000-0000-0000-000000000000"}}
 	res := h.verify(context.Background(), sessions)
 	if res.Pass {
 		t.Fatal("verify passed for a stuck running run with unread input")
@@ -273,6 +417,9 @@ func TestVerifyStillCatchesStuckRunAndUnreadInput(t *testing.T) {
 	if res.UnansweredNewest != 1 {
 		t.Fatalf("UnansweredNewest = %d, want 1", res.UnansweredNewest)
 	}
+	if state.latestCalls != 1 || state.tenantSeen != "tenant-abc" {
+		t.Fatalf("latestRun calls=%d tenant=%q, want 1/tenant-abc (read state must be tenant-scoped)", state.latestCalls, state.tenantSeen)
+	}
 }
 
 // TestVerifyCountsFinalRepliesLinearly keeps the per-input accounting identical
@@ -283,6 +430,17 @@ func TestVerifyCountsFinalRepliesLinearly(t *testing.T) {
 	mkEvent := func(seq int64, kind, payload string) event {
 		return event{Seq: seq, Kind: kind, Payload: json.RawMessage(payload)}
 	}
+	verifyEvents := func(t *testing.T, events []event, latestW int64) result {
+		t.Helper()
+		srv := auditStub(t, events, "done")
+		h := &harness{
+			cfg:     config{mode: "kill"},
+			baseURL: srv.URL,
+			states:  &staticState{facts: convergenceFacts{NewestUserSeq: latestW, LatestWatermark: latestW}, latestW: latestW},
+		}
+		sessions := []*sessionState{{tenant: "t", session: "abcdefgh-0000-0000-0000-000000000000"}}
+		return h.verify(context.Background(), sessions)
+	}
 	t.Run("unique answers pass accounting", func(t *testing.T) {
 		events := []event{
 			mkEvent(1, "user.message", `{"text":"alpha"}`),
@@ -290,10 +448,7 @@ func TestVerifyCountsFinalRepliesLinearly(t *testing.T) {
 			mkEvent(3, "user.message", `{"text":"beta"}`),
 			mkEvent(4, "assistant.message", `{"content":[{"type":"text","text":"fake provider received: beta"}]}`),
 		}
-		srv := auditStub(t, events, "done")
-		h := &harness{cfg: config{mode: "kill"}, baseURL: srv.URL, states: staticState{facts: convergenceFacts{NewestUserSeq: 3, LatestWatermark: 4}, latestW: 4}}
-		sessions := []*sessionState{{tenant: "t", session: "abcdefgh-0000-0000-0000-000000000000"}}
-		res := h.verify(context.Background(), sessions)
+		res := verifyEvents(t, events, 4)
 		if res.DuplicateFinalReplies != 0 || res.UnansweredNewest != 0 {
 			t.Fatalf("DuplicateFinalReplies=%d UnansweredNewest=%d, want 0/0", res.DuplicateFinalReplies, res.UnansweredNewest)
 		}
@@ -309,10 +464,7 @@ func TestVerifyCountsFinalRepliesLinearly(t *testing.T) {
 			mkEvent(4, "assistant.message", `{"content":[{"type":"text","text":"fake provider received: beta"}]}`),
 			mkEvent(5, "assistant.message", `{"content":[{"type":"text","text":"fake provider received: beta"}]}`),
 		}
-		srv := auditStub(t, events, "done")
-		h := &harness{cfg: config{mode: "kill"}, baseURL: srv.URL, states: staticState{facts: convergenceFacts{NewestUserSeq: 3, LatestWatermark: 5}, latestW: 5}}
-		sessions := []*sessionState{{tenant: "t", session: "abcdefgh-0000-0000-0000-000000000000"}}
-		res := h.verify(context.Background(), sessions)
+		res := verifyEvents(t, events, 5)
 		if res.Pass {
 			t.Fatal("verify passed with a duplicated final reply")
 		}
@@ -326,21 +478,12 @@ func TestVerifyCountsFinalRepliesLinearly(t *testing.T) {
 		}
 	})
 	t.Run("text overlap does not cross count", func(t *testing.T) {
-		// "alpha" is a prefix of "alpha2": alpha2's answer contains both texts,
-		// so it is after alpha and mentions "alpha", but the old and new
-		// algorithms both count it (strings.Contains); the assertion here pins
-		// the exact same semantics after the parse-once refactor.
 		events := []event{
 			mkEvent(1, "user.message", `{"text":"alpha"}`),
 			mkEvent(2, "user.message", `{"text":"alpha2"}`),
 			mkEvent(3, "assistant.message", `{"content":[{"type":"text","text":"fake provider received: alpha2"}]}`),
 		}
-		srv := auditStub(t, events, "done")
-		h := &harness{cfg: config{mode: "kill"}, baseURL: srv.URL, states: staticState{facts: convergenceFacts{NewestUserSeq: 2, LatestWatermark: 3}, latestW: 3}}
-		sessions := []*sessionState{{tenant: "t", session: "abcdefgh-0000-0000-0000-000000000000"}}
-		res := h.verify(context.Background(), sessions)
-		// Input seq 1 ("alpha") has one final after it (seq 3, contains "alpha").
-		// Input seq 2 ("alpha2") has one final after it.
+		res := verifyEvents(t, events, 3)
 		if res.DuplicateFinalReplies != 0 {
 			t.Fatalf("DuplicateFinalReplies = %d, want 0", res.DuplicateFinalReplies)
 		}
@@ -348,4 +491,208 @@ func TestVerifyCountsFinalRepliesLinearly(t *testing.T) {
 			t.Fatalf("verify failed unexpectedly: %v", res.Failures)
 		}
 	})
+	// P3.2 mutation gap: removing the per-input duplicate loop would leave the
+	// earlier tests green because finals>users also fires. Here finals == users
+	// (2 and 2), so ONLY the per-input duplicate accounting can catch input 1
+	// being answered twice while input 2 is unanswered.
+	t.Run("duplicate with finals equal users", func(t *testing.T) {
+		events := []event{
+			mkEvent(1, "user.message", `{"text":"alpha"}`),
+			mkEvent(2, "assistant.message", `{"content":[{"type":"text","text":"fake provider received: alpha"}]}`),
+			mkEvent(3, "assistant.message", `{"content":[{"type":"text","text":"fake provider received: alpha"}]}`),
+			mkEvent(4, "user.message", `{"text":"beta"}`),
+		}
+		res := verifyEvents(t, events, 4)
+		if res.Pass {
+			t.Fatal("verify passed when input 1 was answered twice and input 2 was unanswered")
+		}
+		if res.DuplicateFinalReplies != 1 {
+			t.Fatalf("DuplicateFinalReplies = %d, want exactly 1 (input 1 twice; finals==users so no finals>users contribution)", res.DuplicateFinalReplies)
+		}
+		if res.UnansweredNewest != 1 {
+			t.Fatalf("UnansweredNewest = %d, want exactly 1 (newest input beta has no answer)", res.UnansweredNewest)
+		}
+	})
+	// P3.2 mutation gap: ignoring afterSeq would count the earlier alpha answer
+	// as answering the later alpha input, hiding UnansweredNewest.
+	t.Run("earlier matching final does not answer a later input", func(t *testing.T) {
+		events := []event{
+			mkEvent(1, "user.message", `{"text":"alpha"}`),
+			mkEvent(2, "assistant.message", `{"content":[{"type":"text","text":"fake provider received: alpha"}]}`),
+			mkEvent(3, "user.message", `{"text":"alpha"}`),
+		}
+		res := verifyEvents(t, events, 3)
+		if res.Pass {
+			t.Fatal("verify passed although the later alpha input has no answer after its seq")
+		}
+		if res.UnansweredNewest != 1 {
+			t.Fatalf("UnansweredNewest = %d, want 1 (the seq-2 final precedes the seq-3 input)", res.UnansweredNewest)
+		}
+		if res.DuplicateFinalReplies != 0 {
+			t.Fatalf("DuplicateFinalReplies = %d, want 0 (seq-2 final must not count for the seq-3 input)", res.DuplicateFinalReplies)
+		}
+	})
+}
+
+// TestPostSoakAuditWiring covers the P2 wiring gap: the post-soak block used
+// to be inline in main() and could be replaced by the old
+// `time.Sleep(settleFor); verify(soakCtx)` without any test failing.
+func TestPostSoakAuditWiring(t *testing.T) {
+	oldNow, oldSleep := postSoakNow, postSoakSleep
+	defer func() { postSoakNow, postSoakSleep = oldNow, oldSleep }()
+	oldInterval := convergencePollInterval
+	convergencePollInterval = 2 * time.Millisecond
+	defer func() { convergencePollInterval = oldInterval }()
+
+	t.Run("waits for convergence before verify and audits under fresh context", func(t *testing.T) {
+		session := "77777777-7777-7777-7777-777777777777"
+		states := newFakeRunStates(session)
+		states.script(session,
+			convergenceFacts{NewestUserSeq: 5, ActiveRuns: 1, LatestPending: true, LatestWatermark: 3},
+			convergenceFacts{NewestUserSeq: 5, LatestWatermark: 5},
+		)
+		h := &harness{
+			cfg:    config{mode: "kill", settleFor: 20 * time.Second, convergeWait: time.Second, verifyTimeout: 7 * time.Second},
+			states: states,
+		}
+		sessions := []*sessionState{{tenant: "t", session: session}}
+
+		// Pin the clock: quietStart is 25s in the past, so the settle floor is
+		// already elapsed and no sleep should happen.
+		quietStart := time.Unix(1000, 0)
+		postSoakNow = func() time.Time { return quietStart.Add(25 * time.Second) }
+		var slept time.Duration
+		postSoakSleep = func(d time.Duration) { slept += d }
+
+		var (
+			verifyCalls int
+			ctxDeadline time.Time
+			ctxErr      error
+			callsAtVer  int
+		)
+		res := h.postSoakAudit(quietStart, sessions, func(ctx context.Context, got []*sessionState) result {
+			verifyCalls++
+			ctxDeadline, _ = ctx.Deadline()
+			ctxErr = ctx.Err()
+			callsAtVer = states.factCalls[session]
+			return result{Pass: true}
+		})
+		if verifyCalls != 1 {
+			t.Fatalf("verify calls = %d, want 1", verifyCalls)
+		}
+		if callsAtVer < 2 {
+			t.Fatalf("convergence polls before verify = %d, want >= 2 (verify must run AFTER convergence)", callsAtVer)
+		}
+		if ctxErr != nil {
+			t.Fatalf("audit context already done: %v", ctxErr)
+		}
+		if deadline := time.Until(ctxDeadline); deadline <= 0 || deadline > 7*time.Second {
+			t.Fatalf("audit deadline = %s from now, want a fresh ~7s verifyTimeout context (not the soak context)", deadline)
+		}
+		if slept != 0 {
+			t.Fatalf("slept = %s, want 0 when settle floor already elapsed", slept)
+		}
+		if res.ConvergeTimedOut || !res.Pass {
+			t.Fatalf("result convergeTimedOut=%v pass=%v, want false/true", res.ConvergeTimedOut, res.Pass)
+		}
+	})
+
+	t.Run("settle floor clamps elapsed quiet time", func(t *testing.T) {
+		session := "88888888-8888-8888-8888-888888888888"
+		states := newFakeRunStates(session)
+		h := &harness{
+			cfg:    config{mode: "kill", settleFor: 20 * time.Second, convergeWait: time.Second, verifyTimeout: time.Second},
+			states: states,
+		}
+		sessions := []*sessionState{{tenant: "t", session: session}}
+
+		quietStart := time.Unix(1000, 0)
+		postSoakNow = func() time.Time { return quietStart.Add(4 * time.Second) }
+		var slept time.Duration
+		postSoakSleep = func(d time.Duration) { slept += d }
+		res := h.postSoakAudit(quietStart, sessions, func(context.Context, []*sessionState) result {
+			return result{Pass: true}
+		})
+		if slept != 16*time.Second {
+			t.Fatalf("slept = %s, want 16s (settleFor 20s - 4s elapsed since quietStart)", slept)
+		}
+		if !res.Pass {
+			t.Fatalf("result = %+v, want pass", res)
+		}
+	})
+
+	t.Run("convergence timeout propagates to the result and fails verify", func(t *testing.T) {
+		session := "99999999-9999-9999-9999-999999999999"
+		states := newFakeRunStates(session)
+		states.script(session, convergenceFacts{NewestUserSeq: 9, ActiveRuns: 1, LatestPending: true, LatestWatermark: 6})
+		h := &harness{
+			cfg:    config{mode: "kill", settleFor: 0, convergeWait: 20 * time.Millisecond, verifyTimeout: time.Second},
+			states: states,
+		}
+		sessions := []*sessionState{{tenant: "t", session: session}}
+		postSoakNow = func() time.Time { return time.Unix(1000, 0) }
+		postSoakSleep = func(time.Duration) {}
+		res := h.postSoakAudit(time.Unix(1000, 0), sessions, func(context.Context, []*sessionState) result {
+			// Simulate verify using the harness flags: the timeout must be read.
+			r := result{Pass: true}
+			if h.convergeTimedOut {
+				r.Pass = false
+				r.Failures = append(r.Failures, "convergence wait timed out")
+			}
+			return r
+		})
+		if res.ConvergeTimedOut != true {
+			t.Fatalf("result.ConvergeTimedOut = %v, want true", res.ConvergeTimedOut)
+		}
+		if res.Pass {
+			t.Fatal("result passed although the convergence wait timed out")
+		}
+		if res.ConvergeWaitMs < 20 {
+			t.Fatalf("ConvergeWaitMs = %d, want >= 20", res.ConvergeWaitMs)
+		}
+	})
+
+	t.Run("sub-millisecond wait still reports convergeWaitMs field", func(t *testing.T) {
+		// The JSON tag has no omitempty: 0 must be present in the result JSON.
+		session := "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
+		h := &harness{cfg: config{mode: "kill"}, states: newFakeRunStates(session)}
+		sessions := []*sessionState{{tenant: "t", session: session}}
+		postSoakNow = func() time.Time { return time.Unix(1000, 0) }
+		postSoakSleep = func(time.Duration) {}
+		res := h.postSoakAudit(time.Unix(1000, 0), sessions, func(context.Context, []*sessionState) result {
+			return result{Pass: true}
+		})
+		raw, err := json.Marshal(res)
+		if err != nil {
+			t.Fatalf("marshal: %v", err)
+		}
+		if !strings.Contains(string(raw), `"convergeWaitMs":`) {
+			t.Fatalf("result JSON %s omits convergeWaitMs (must always be reported)", raw)
+		}
+	})
+}
+
+// TestVerifyPassesAfterConvergedState proves the full post-soak + verify path
+// is green on a converged session (so the wiring test cannot pass by always
+// failing).
+func TestVerifyPassesAfterConvergedState(t *testing.T) {
+	events := []event{
+		{Seq: 1, Kind: "user.message", Payload: json.RawMessage(`{"text":"alpha"}`)},
+		{Seq: 2, Kind: "assistant.message", Payload: json.RawMessage(`{"content":[{"type":"text","text":"fake provider received: alpha"}]}`)},
+	}
+	srv := auditStub(t, events, "done")
+	h := &harness{
+		cfg:     config{mode: "kill", settleFor: 0, convergeWait: time.Second, verifyTimeout: time.Second},
+		baseURL: srv.URL,
+		states:  &staticState{facts: convergenceFacts{NewestUserSeq: 1, LatestWatermark: 2}, latestW: 2},
+	}
+	sessions := []*sessionState{{tenant: "t", session: "abcdefgh-0000-0000-0000-000000000000"}}
+	oldNow, oldSleep := postSoakNow, postSoakSleep
+	defer func() { postSoakNow, postSoakSleep = oldNow, oldSleep }()
+	postSoakNow = func() time.Time { return time.Unix(1000, 0) }
+	postSoakSleep = func(time.Duration) {}
+	res := h.postSoakAudit(time.Unix(1000, 0), sessions, h.verify)
+	if !res.Pass {
+		t.Fatalf("postSoakAudit + verify failed on a converged session: %v", res.Failures)
+	}
 }

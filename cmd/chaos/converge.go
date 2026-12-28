@@ -9,9 +9,9 @@
 // fixed 20s quiet sleep ended and verify started sampling sessions mid-drain:
 // the per-session head at that instant was still one of the backlog Runs
 // (creation watermark behind the newest input, pending_input=true, status
-// running). Verify also took ~150s because per-input answer accounting was
-// O(inputs x events), and it shared the soak context (duration+3min), so the
-// last sessions failed with `context deadline exceeded`.
+// running). Verify also took ~150s because per-input answer accounting re-parsed
+// every assistant payload for every input, and it shared the soak context
+// (duration+3min), so the last sessions failed with `context deadline exceeded`.
 //
 // The harness therefore:
 //   - waits (bounded by -converge-wait) until the DURABLE state of every
@@ -20,7 +20,9 @@
 //     read watermark covering the newest user.message;
 //   - never reports a timed-out wait as converged: verify records an explicit
 //     failure and still audits the leftover state, so a genuinely stuck run
-//     cannot be masked by the longer wait;
+//     cannot be masked by the longer wait; a timeout ALWAYS names the
+//     unfinished session and its durable counters (a pre-expired or mid-read
+//     context does one final detached observation and keeps the last summary);
 //   - audits under its own -verify-timeout context, independent of the soak
 //     deadline.
 package main
@@ -36,6 +38,12 @@ import (
 // convergencePollInterval is how often the bounded wait re-reads the durable
 // state. It is a variable so tests can exercise the wait without real sleeps.
 var convergencePollInterval = 2 * time.Second
+
+// convergenceReadTimeout bounds the detached final observation made after the
+// wait context expires, so a timeout error can still name the unfinished
+// session and its counters (and a read error is reported with the last known
+// facts) without hanging past the wait budget.
+var convergenceReadTimeout = 5 * time.Second
 
 // convergenceFacts is one session's durable convergence state read from the
 // database (never from HTTP or process memory, so a loaded runtime cannot
@@ -69,13 +77,19 @@ func (f convergenceFacts) converged() bool {
 	return true
 }
 
+// summary renders this session's durable counters for an error message.
+func (f convergenceFacts) summary(session string) string {
+	return fmt.Sprintf("session %s: newestInput=%d activeRuns=%d queueRows=%d pendingInput=%t readWatermark=%d",
+		shortID(session), f.NewestUserSeq, f.ActiveRuns, f.QueueRows, f.LatestPending, f.LatestWatermark)
+}
+
 // runStateSource reads the durable run facts the audit and the convergence
 // wait rely on. pgRunState is the production implementation; tests inject a
 // scripted fake.
 type runStateSource interface {
 	// latestRun returns the most recently updated Run's read watermark and
-	// pending_input flag for a session.
-	latestRun(ctx context.Context, session string) (watermark int64, pending bool, err error)
+	// pending_input flag for one tenant's session.
+	latestRun(ctx context.Context, tenant, session string) (watermark int64, pending bool, err error)
 	// sessionFacts returns one session's convergence facts.
 	sessionFacts(ctx context.Context, tenant, session string) (convergenceFacts, error)
 }
@@ -85,12 +99,13 @@ type pgRunState struct {
 	pool *pgxpool.Pool
 }
 
-func (p pgRunState) latestRun(ctx context.Context, session string) (int64, bool, error) {
+func (p pgRunState) latestRun(ctx context.Context, tenant, session string) (int64, bool, error) {
 	var watermark int64
 	var pending bool
 	err := p.pool.QueryRow(ctx,
 		`SELECT read_watermark, pending_input FROM runs
-		 WHERE session_id = $1 ORDER BY updated_at DESC LIMIT 1`, session).
+		 WHERE tenant_id = $1 AND session_id = $2
+		 ORDER BY updated_at DESC LIMIT 1`, tenant, session).
 		Scan(&watermark, &pending)
 	if err != nil {
 		return 0, false, err
@@ -134,58 +149,144 @@ func (h *harness) runStates() runStateSource {
 
 // waitForConvergence polls the durable run state until every session has
 // converged (see convergenceFacts.converged) or ctx ends. It returns
-// converged=true only after a full pass observed EVERY session converged; a
-// timeout returns converged=false with an error naming the first unfinished
-// session and its counters. A genuinely stuck run never converges, so the wait
-// ends in an explicit failure instead of being masked by the longer budget.
+// converged=true only after a full pass observed EVERY session converged.
+//
+// A non-converged return ALWAYS names the unfinished session and its durable
+// counters (or, when state reads fail, the wrapped session read error plus the
+// last known counters): the summary is hoisted across passes and a final
+// observation is made under a detached read budget when ctx expires, so a
+// pre-expired context or a read error just before the deadline cannot degrade
+// the failure into a bare `context deadline exceeded`. Read errors do not abort
+// the wait while the context is still live; it keeps polling until the budget
+// ends with the last summary preserved.
 func (h *harness) waitForConvergence(ctx context.Context, sessions []*sessionState) (bool, time.Duration, error) {
 	start := time.Now()
 	state := h.runStates()
 	ticker := time.NewTicker(convergencePollInterval)
 	defer ticker.Stop()
-	for {
-		all := true
-		firstPending := ""
-		var lastErr error
+
+	lastFacts := make(map[string]convergenceFacts, len(sessions))
+	lastSummary := ""
+	var lastReadErr error
+
+	// observe runs one full pass. It updates the hoisted last-known facts and
+	// returns the first unfinished-session summary (or "" when all converged).
+	observe := func(readCtx context.Context) (all bool, summary string, readErr error) {
+		all = true
 		for _, s := range sessions {
-			if err := ctx.Err(); err != nil {
-				lastErr = err
+			if err := readCtx.Err(); err != nil {
 				all = false
-				break
+				if readErr == nil {
+					readErr = fmt.Errorf("session %s: %w", shortID(s.session), err)
+				}
+				return
 			}
-			facts, err := state.sessionFacts(ctx, s.tenant, s.session)
+			facts, err := state.sessionFacts(readCtx, s.tenant, s.session)
 			if err != nil {
-				lastErr = err
 				all = false
-				break
+				wrapped := fmt.Errorf("session %s: %w", shortID(s.session), err)
+				if prev, ok := lastFacts[s.session]; ok {
+					wrapped = fmt.Errorf("%w (last known %s)", wrapped, prev.summary(s.session))
+				}
+				if readErr == nil {
+					readErr = wrapped
+				}
+				if summary == "" {
+					if prev, ok := lastFacts[s.session]; ok {
+						summary = prev.summary(s.session)
+					}
+				}
+				continue
 			}
+			lastFacts[s.session] = facts
 			if !facts.converged() {
 				all = false
-				if firstPending == "" {
-					firstPending = fmt.Sprintf("session %s: newestInput=%d activeRuns=%d queueRows=%d pendingInput=%t readWatermark=%d",
-						shortID(s.session), facts.NewestUserSeq, facts.ActiveRuns, facts.QueueRows,
-						facts.LatestPending, facts.LatestWatermark)
+				if summary == "" {
+					summary = facts.summary(s.session)
 				}
 			}
 		}
-		if all {
-			return true, time.Since(start), nil
-		}
-		err := ctx.Err()
-		if err == nil {
+		return
+	}
+
+	for {
+		if ctx.Err() == nil {
+			all, summary, readErr := observe(ctx)
+			if summary != "" {
+				lastSummary = summary
+			}
+			if readErr != nil {
+				lastReadErr = readErr
+			}
+			if all {
+				return true, time.Since(start), nil
+			}
 			select {
 			case <-ctx.Done():
-				err = ctx.Err()
+				// fall through to the detached final observation below
 			case <-ticker.C:
 				continue
 			}
 		}
-		if lastErr != nil && firstPending == "" {
-			err = lastErr
+
+		// The wait budget ended. Observe once more under a detached read budget
+		// so the returned error always names the unfinished session and its
+		// counters even when ctx expired before or between reads. A genuinely
+		// stuck run still reads as non-converged here.
+		readCtx, cancelRead := context.WithTimeout(context.WithoutCancel(ctx), convergenceReadTimeout)
+		all, summary, readErr := observe(readCtx)
+		cancelRead()
+		if summary != "" {
+			lastSummary = summary
 		}
-		if firstPending != "" {
-			err = fmt.Errorf("%w (%s)", err, firstPending)
+		if readErr != nil {
+			lastReadErr = readErr
 		}
-		return false, time.Since(start), err
+		waited := time.Since(start)
+		if all {
+			return true, waited, nil
+		}
+		err := ctx.Err()
+		if err == nil {
+			err = context.DeadlineExceeded
+		}
+		if lastReadErr != nil {
+			err = fmt.Errorf("%w; last read error: %w", err, lastReadErr)
+		}
+		if lastSummary != "" {
+			err = fmt.Errorf("%w (%s)", err, lastSummary)
+		}
+		return false, waited, err
 	}
+}
+
+// postSoakSleep and postSoakNow are seams for testing the post-soak sequence
+// (settle floor, independent audit context) without real sleeps or wall-clock
+// races.
+var (
+	postSoakSleep = time.Sleep
+	postSoakNow   = time.Now
+)
+
+// postSoakAudit is the complete post-soak sequence: a bounded durable
+// convergence wait, the -settle quiet-period floor measured from quietStart
+// (the moment writers stopped), and the audit under its own -verify-timeout
+// context, independent of any soak context. A timed-out convergence wait is
+// recorded on the harness and copied onto the result, so verify fails the run.
+func (h *harness) postSoakAudit(quietStart time.Time, sessions []*sessionState, verify func(context.Context, []*sessionState) result) result {
+	convergeCtx, cancelConverge := context.WithTimeout(context.Background(), h.cfg.convergeWait)
+	converged, waited, convergeErr := h.waitForConvergence(convergeCtx, sessions)
+	cancelConverge()
+	h.convergeTimedOut = !converged
+	h.convergeErr = convergeErr
+	h.convergeWaited = waited
+	if rest := h.cfg.settleFor - postSoakNow().Sub(quietStart); rest > 0 {
+		postSoakSleep(rest)
+	}
+	auditCtx, cancelAudit := context.WithTimeout(context.Background(), h.cfg.verifyTimeout)
+	defer cancelAudit()
+	result := verify(auditCtx, sessions)
+	result.ConvergeTimedOut = h.convergeTimedOut
+	result.ConvergeWaitMs = h.convergeWaited.Milliseconds()
+	return result
 }

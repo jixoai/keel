@@ -57,16 +57,26 @@ fixed-harness 600s soak is green with the same load.
   then audit under an independent context (`-verify-timeout`, default 5m)
   instead of the soak deadline. A timed-out convergence wait is an explicit
   failure (`convergeTimedOut` field + failure line), never a pass. Per-input
-  answer accounting parses each assistant payload once (linear in events +
-  inputs) instead of once per input.
+  answer accounting now unmarshals each assistant payload once (was twice),
+  indexes finals by seq and binary-searches the first final after an input's
+  seq; the substring scan over candidate finals remains O(inputs × finals)
+  worst case, but the per-input re-unmarshal of every assistant payload is
+  gone.
 - `cmd/chaos/converge_test.go` (new): regression tests for the convergence
   predicate, the bounded wait (settles only after the scripted state settles;
-  a stuck run times out with its counters named; a state read error is
-  reported), the timeout failure in the verdict, that the existing audit
-  invariants (stuck run, unread input, unanswered newest) still fail runs, and
-  that the parse-once reply accounting keeps the same duplicate/unanswered
-  semantics.
-- `docs/RUNBOOK.md` and the testing docs mention the new harness flags.
+  a stuck run times out with its counters named; pre-expired context and
+  mid-read errors still name the session; the post-soak wiring runs convergence
+  before verify, clamps the settle floor from quietStart, audits under a fresh
+  independent context, propagates `convergeTimedOut`, and always emits
+  `convergeWaitMs`), the timeout failure in the verdict, and that the existing
+  audit invariants (stuck run, unread input, unanswered newest, duplicate with
+  finals==users, earlier final before a later input) still fail runs.
+- `cmd/chaos/pg_converge_test.go` (new): PostgreSQL test of the real
+  `pgRunState.sessionFacts`/`latestRun` SQL (tenant-scoped reads, queued/running
+  facts, convergence transition) and a real-DB timeout naming the session.
+- `docs/RUNBOOK.md` mentions the new harness flags (`-converge-wait`,
+  `-verify-timeout`); the `pending`-is-unconverged behavior change is called
+  out in the same section.
 
 ## Capabilities
 

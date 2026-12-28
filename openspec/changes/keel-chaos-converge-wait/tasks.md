@@ -29,10 +29,12 @@
       `waitForConvergence(ctx, sessions)` bounded poll with a named,
       counter-bearing timeout error.
 - [x] 2.2 `cmd/chaos/main.go`: `-converge-wait` / `-verify-timeout` flags;
-      post-soak `waitForConvergence`, `-settle` as the quiet-period floor,
-      independent audit context; `convergeTimedOut` explicit failure in verify;
-      per-input `finalsWithText` parses each assistant payload once
-      (linear accounting).
+      post-soak `postSoakAudit` (bounded convergence wait, `-settle` floor from
+      quietStart, fresh audit context); `convergeTimedOut` explicit failure in
+      verify; `convergeWaitMs` always emitted; `runReadState` tenant-scoped;
+      per-input accounting parses each assistant payload once, finals indexed by
+      seq with a binary-search lower bound (O(inputs × finals) substring scan
+      worst case).
 - [x] 2.3 Keep every existing invariant and threshold untouched (counters,
       kill cadence, sessions, settle floor).
 
@@ -40,11 +42,19 @@
 
 - [x] 3.1 `cmd/chaos/converge_test.go`: predicate table; bounded wait
       polls until settled (fails if it accepts a pre-settle sample); stuck run
-      times out with session + counters named; state read error reported.
+      times out with session + counters named (deterministic under
+      `-race -count=100`); pre-expired context and mid-read errors still name
+      the session + last known counters.
 - [x] 3.2 `TestVerifyFailsWhenConvergenceTimedOut` (timeout is a failure, not
       a pass); `TestVerifyStillCatchesStuckRunAndUnreadInput` (bounded wait
-      does not weaken the audit); `TestVerifyCountsFinalRepliesLinearly`
-      (parse-once keeps duplicate/unanswered semantics).
+      does not weaken the audit; tenant-scoped read state); reply-accounting
+      mutation cases (earlier final before a later input; duplicate with
+      finals==users); `TestPostSoakAuditWiring` (convergence before verify,
+      settle-floor clamp, fresh audit context, timeout propagation,
+      `convergeWaitMs` always in JSON).
+- [x] 3.2a `cmd/chaos/pg_converge_test.go`: real PostgreSQL `sessionFacts` /
+      `latestRun` (tenant scoping, queued/running facts, convergence
+      transition) and real-DB timeout naming the session.
 - [x] 3.3 `go test -race ./cmd/chaos` green; `go build ./cmd/chaos` and
       `go vet ./cmd/chaos` clean.
 
@@ -63,8 +73,14 @@
 
 ## 5. Delivery
 
-- [ ] 5.1 `openspec validate keel-chaos-converge-wait --strict` (OpenSpec CLI
-      unavailable in this environment; structure follows existing changes).
+- [x] 5.0 Residual behavior change documented (spec + design + RUNBOOK):
+      `pending` is unconverged, so a session permanently blocked in
+      admission/quota times out under `-converge-wait` (old audit accepted a
+      `pending` head). #538 late-soak backlog unchanged.
+
+- [x] 5.1 `openspec validate keel-chaos-converge-wait --strict` → `Change
+      'keel-chaos-converge-wait' is valid` (CLI at
+      `/Users/admin/Development/GitHub/jixoai/fde2e/node_modules/.bin/openspec`).
 - [ ] 5.2 Commit (`🤖jixoai/keel@fern673⌨️`), push `investigate/673-chaos`,
       open PR referencing #673 (Refs, not Closes), post conclusion comment on
       #673.

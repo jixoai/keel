@@ -26,9 +26,9 @@
    "converged" although the drain still had ~1.8k Runs with ~180 settles/10s.
 2. **Audit sampled per session at three instants.** `verify` reads HTTP events,
    then runs per-input answer accounting over the whole event slice, then reads
-   the DB read-state + HTTP `/run`. `finalsWithText` re-unmarshalled every
-   assistant payload for every input (O(inputs × events)); ~1100 inputs over
-   ~6500 events took 8–31s per session.
+   the DB read-state + HTTP `/run`. Per-input accounting re-unmarshalled every
+   assistant payload for every input across the whole event slice (O(inputs ×
+   events)); ~1100 inputs over ~6500 events took 8–31s per session.
 3. **Audit shared the soak deadline.** `ctx` = `duration+3min` started before
    the soak; ~150s of verify on 12 sessions exhausted it, producing the four
    `load events` deadlines and one `/run` deadline.
@@ -42,18 +42,33 @@
     !LatestPending && (NewestUserSeq==0 || LatestWatermark>=NewestUserSeq)`.
   - `waitForConvergence(ctx, sessions)`: polls every
     `convergencePollInterval`; returns converged only after a full pass where
-    every session passes; timeout returns `converged=false` with an error
-    naming the first unfinished session and its counters.
+    every session passes; a timeout returns `converged=false` with an error
+    naming the unfinished session and its counters. The last observed session
+    summary and read error are hoisted across passes; on ctx expiry a detached
+    final observation (bounded by `convergenceReadTimeout`) keeps the summary,
+    so a pre-expired context or a mid-read error never degrades the failure to
+    a bare `context deadline exceeded`; read errors do not abort the wait while
+    the budget is live.
+  - `postSoakAudit(quietStart, sessions, verify)`: the complete post-soak
+    sequence (bounded convergence wait, `-settle` floor clamped from
+    `quietStart`, audit under a fresh `-verify-timeout` context,
+    `convergeTimedOut`/`convergeWaitMs` copied onto the result), extracted so
+    the wiring is testable.
 - `cmd/chaos/main.go`
   - `-converge-wait` (default 5m), `-verify-timeout` (default 5m).
-  - After `wg.Wait()`: bounded convergence wait, then `-settle` floor if the
-    wait finished earlier, then `verify` under a fresh `-verify-timeout`
-    context.
+  - After `wg.Wait()`: `postSoakAudit` (convergence wait, then `-settle` floor if
+    the wait finished earlier, then `verify` under a fresh `-verify-timeout`
+    context).
   - `convergeTimedOut` recorded on `result` and turned into a failure line in
     `verify`; the leftover read/run checks still run so a stuck run is named.
-  - `finalsWithText`: pre-parse every assistant payload once into
-    `[]finalRef{seq,texts}`, then count per input — same semantics, linear
-    cost.
+    `convergeWaitMs` is always emitted (no `omitempty`), including 0.
+  - `runReadState` passes the tenant id to `latestRun` (tenant-scoped, parity
+    with `sessionFacts`).
+  - Per-input reply accounting: one pass unmarshals each assistant payload
+    once (was twice), builds `finals[]` indexed by seq, and binary-searches the
+    first final after an input's seq. The substring scan over candidate finals
+    remains O(inputs × finals) worst case; the old per-input re-unmarshal of
+    every assistant payload is gone.
 - No change to counters, kill cadence, sessions, settle floor, or the soak
   contract.
 
