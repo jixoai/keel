@@ -184,9 +184,9 @@ SELECT seq, tree_hash FROM session_snapshot
 
 | 配置 | 作用 | 出处 |
 |---|---|---|
-| `KEEL_CAS_DIR` | 大对象与 layerfs 的 CAS 根；未设置时退化为临时目录并告警 | `cmd/keel/serve.go:4245` |
-| `KEEL_BLOB_GC_INTERVAL` / `KEEL_BLOB_ORPHAN_INTERVAL` | TTL sweep 与 orphan 扫描周期 | `cmd/keel/serve.go:1957` |
-| `KEEL_BLOB_THUMB_INTERVAL` | 缩略图扫描周期 | `cmd/keel/serve.go:1953` |
+| `KEEL_CAS_DIR` | 大对象与 layerfs 的 CAS 根；未设置时退化为临时目录并告警 | `cmd/keel/serve.go:4267` |
+| `KEEL_BLOB_GC_INTERVAL` / `KEEL_BLOB_ORPHAN_INTERVAL` | TTL sweep 与 orphan 扫描周期 | `cmd/keel/serve.go:1977` |
+| `KEEL_BLOB_THUMB_INTERVAL` | 缩略图扫描周期 | `cmd/keel/serve.go:1973` |
 | `tenants.quota_storage_bytes` | 每租户存储上限，`0` = 不限 | `internal/store/schema.sql:1238` |
 
 ## 10. 细节在哪里

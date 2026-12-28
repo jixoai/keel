@@ -2,12 +2,12 @@
 // Live E2E driver for change keel-plugin-telemetry (task 7.4).
 //
 // This lane talks HTTP/JSON only — no browser. It runs against the real stack
-// started by run.sh: a throwaway PostgreSQL cluster, `keel serve` with
+// started by run.sh: a dedicated SQLite core control file, `keel serve` with
 // auth=local-only in its generated project config, a deterministic
 // OpenAI-compatible provider and an independent OTLP/HTTP JSON collector.
 //
 // What it proves:
-//   0. the stack is real (PostgreSQL version, local super admin, plugin ships
+//   0. the stack is real (SQLite version, local super admin, plugin ships
 //      installed-but-not-enabled, telemetry hub disabled);
 //   1. a real conversation with the plugin off sends zero collector requests;
 //   2. a real admin API write stores the tenant telemetry document and secret;
@@ -76,7 +76,7 @@ const report = {
     collector: `http://127.0.0.1:${COLLECTOR_PORT}`,
     serviceName: SERVICE_NAME,
     signals: 'traces,metrics,logs',
-    database: DSN_FILE ? 'throwaway PostgreSQL cluster (initdb/pg_ctl)' : 'unknown',
+    database: DSN_FILE ? 'dedicated SQLite core file (sqlite:<path>)' : 'unknown',
     model: 'e2e-model via scripts/keel-telemetry-e2e/fake-provider.mjs',
     lane: 'HTTP/JSON only (no browser)',
   },
@@ -396,8 +396,16 @@ async function disableTelemetry() {
 const DSN = DSN_FILE ? fs.readFileSync(DSN_FILE, 'utf8').trim() : '';
 
 function psql(sql) {
-  if (!DSN) throw new Error('E2E_DSN_FILE is not set');
-  return execFileSync('psql', [DSN, '-Atc', sql], { encoding: 'utf8', timeout: 20000 }).trim();
+  // Core storage is SQLite: control tables live in the control file and tenant
+  // ledger tables in <control>.tenants/<tenant>.db (keel-sqlite-query.mjs).
+  const raw = fs.readFileSync(DSN_FILE, 'utf8').trim().replace(/^sqlite:/, '');
+  const root = process.env.E2E_REPO_ROOT || path.resolve(EVIDENCE, '..');
+  return execFileSync(
+    process.execPath,
+    [path.join(root, 'scripts', 'lib', 'keel-sqlite-query.mjs'),
+      '--control', raw, '--tenant', TENANT, sql],
+    { encoding: 'utf8', timeout: 20000 },
+  ).trim();
 }
 
 // ---- collector summaries --------------------------------------------------------
@@ -460,7 +468,7 @@ function findLog(records, sinceIso, event) {
 
 async function main() {
   // ---- 0. stack -------------------------------------------------------------
-  beginStep('stack', '真实栈：PostgreSQL + keel serve + 独立 collector，插件默认关闭');
+  beginStep('stack', '真实栈：SQLite core + keel serve + 独立 collector，插件默认关闭');
   const healthResponse = await fetch(`${BASE}/v1/health`);
   const health = healthResponse.ok ? await healthResponse.json() : null;
   check('keel serve /v1/health 200', healthResponse.status === 200 && Boolean(health), healthResponse.status, 200);
@@ -471,8 +479,8 @@ async function main() {
     isSuperAdmin: auth.account?.isSuperAdmin,
   }, true);
   check('会话租户 = E2E 租户', auth.tenantId === TENANT, auth.tenantId, TENANT);
-  const version = psql('select version()');
-  check('真实 PostgreSQL 可达', /PostgreSQL/i.test(version), version.split(',')[0], 'PostgreSQL');
+  const version = psql('select sqlite_version()');
+  check('SQLite core 可达', /^\d+\.\d+/.test(version), version, 'sqlite version');
   const bootInventory = await inventory();
   const telemetryPlugin = pluginView(bootInventory, 'keel.telemetry');
   check('keel.telemetry 随二进制提供', Boolean(telemetryPlugin), telemetryPlugin?.id || null, 'keel.telemetry');
@@ -486,7 +494,7 @@ async function main() {
     state: bootStatus.body?.state,
   }, { enabled: false });
   check('collector 起步 0 请求', collectorRequests().length === 0, collectorRequests().length, 0);
-  record({ health, account: auth.account?.username, postgres: version.split(',')[0], bootPluginState: telemetryPlugin?.state, bootTelemetry: bootStatus.body });
+  record({ health, account: auth.account?.username, sqlite: version, bootPluginState: telemetryPlugin?.state, bootTelemetry: bootStatus.body });
   finishStep();
 
   // ---- 1. default off, real run --------------------------------------------
@@ -526,8 +534,8 @@ async function main() {
   check('stored header 是 secret 引用', stored?.telemetry?.headers?.Authorization === 'secret:OTLP_TOKEN', stored?.telemetry?.headers?.Authorization, 'secret:OTLP_TOKEN');
   check('stored sampleRatio=1', Number(stored?.telemetry?.sampleRatio) === 1, stored?.telemetry?.sampleRatio, 1);
   check('config 读回不含明文 secret', !read.text.includes(OTLP_TOKEN), 'no raw token', 'no raw token');
-  const dbConfig = psql(`select config->'telemetry'->>'adapter', config->'telemetry'->>'endpoint', config_revision from tenants where tenant_id='${TENANT}'`);
-  check('PostgreSQL tenants.config 已落盘', dbConfig.startsWith('otlp|') && dbConfig.includes(`127.0.0.1:${COLLECTOR_PORT}`), dbConfig, 'otlp|…endpoint…|revision');
+  const dbConfig = psql(`select json_extract(config, '$.telemetry.adapter'), json_extract(config, '$.telemetry.endpoint'), config_revision from tenants where tenant_id='${TENANT}'`);
+  check('SQLite tenants.config 已落盘', dbConfig.startsWith('otlp|') && dbConfig.includes(`127.0.0.1:${COLLECTOR_PORT}`), dbConfig, 'otlp|…endpoint…|revision');
   const statusBeforeEnable = await telemetryStatus();
   check('写入配置但未启用：status enabled=false', statusBeforeEnable.body?.enabled === false, {
     enabled: statusBeforeEnable.body?.enabled,

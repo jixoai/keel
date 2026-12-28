@@ -43,17 +43,15 @@ import (
 // lost) and a bounded backoff re-attempts the start. If every attempt fails the
 // entry is dropped, so a later subscriber starts a fresh probe. startGen
 // identifies this attempt chain: only the owner of the current chain may start
-// the final probe. recovered marks an entry that replaces a dead or failed
-// probe.
+// the final probe.
 type tenantEventWatch struct {
-	refs      int
-	stop      func()
-	stopped   bool
-	dead      bool
-	retry     bool
-	attempts  int
-	startGen  int
-	recovered bool
+	refs     int
+	stop     func()
+	stopped  bool
+	dead     bool
+	retry    bool
+	attempts int
+	startGen int
 }
 
 // maxTenantWatchAttempts bounds the startup retry chain. A file that stays
@@ -186,7 +184,6 @@ func (s *Store) startTenantWatch(tenantID uuid.UUID, w *tenantEventWatch) {
 	s.watchMu.Lock()
 	w.stop = stopWatch
 	abandoned := w.stopped
-	recovered := w.attempts > 0 || w.recovered
 	if w.retry {
 		w.retry = false
 	}
@@ -210,7 +207,6 @@ func (s *Store) startTenantWatch(tenantID uuid.UUID, w *tenantEventWatch) {
 		// a replacement. Scoped to the live attempt: an abandoned start has no
 		// subscriber to tell. A recovered probe also needs this wake to cover
 		// writes made while no probe ran.
-		_ = recovered
 		s.PublishTenantIdentityEvent(tenantID)
 	}
 	// A probe can die without an explicit stop (a failed PRAGMA read, a closed
@@ -292,7 +288,7 @@ func (s *Store) watchTenantExited(tenantID uuid.UUID, w *tenantEventWatch) {
 			publishExisting = true
 		} else {
 			// A replacement after a death: the start must wake both surfaces.
-			next = &tenantEventWatch{refs: refs, recovered: true}
+			next = &tenantEventWatch{refs: refs}
 			s.watchTenants[tenantID] = next
 		}
 	}

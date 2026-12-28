@@ -943,10 +943,10 @@ scripts/acceptance-rss.sh --profile
 - 目标识别：`--port` 走后端自己的 `/v1/health` 取 pid，再用 `lsof` 交叉校验端口
   监听者；容器端口代理/外来进程不一致时直接 exit 2（容器内请用 `--pid`）。只对
   该 pid 及其后代求和，绝不把无关进程算进总量。
-- `profile` 模式遇到不可用的 PostgreSQL（psql 缺失且 docker daemon 无响应）或端口
-  占用会立即失败（docker/psql 探针带超时，不会挂住）；退出时回收 runtime、采样器
-  与数据库，并核对端口已释放。`--cgroup <container>` 可把 `memory.peak` 作为**独立
-  指标**附到 summary。
+- `profile` 模式使用独立的 SQLite 控制文件（`$KEEL_RSS_WORK` 或 `mktemp` 目录，退出时
+  回收），不需要 PostgreSQL；端口被占用或 runtime 无法启动会立即失败（探针带超时，不会
+  挂住），退出时回收 runtime、采样器与数据库文件，并核对端口已释放。`--cgroup <container>`
+  可把 `memory.peak` 作为**独立指标**附到 summary。
 - 采样器自身子树（`processTree.excludedOverhead`，如 `python3` 采样器与 `ps`）不计入
   总量；采样节奏用绝对截止时间，慢 `ps` 不会累积漂移，实际间距报在
   `sampling.observedIntervalSec`。

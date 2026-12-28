@@ -19,10 +19,12 @@
 # evidence. The models document names the credential by reference
 # (`secret:provider_<id>...`), and the value is stored once through the API.
 #
-# Storage: the flow needs a fork-capable backend (the runner reads a session's
-# fork prefix on every run), so it takes an existing PostgreSQL database whose
-# name contains `e2e`:
-#   KEEL_E2E_DSN=postgres://user:pass@127.0.0.1:5432/keel_e2e?sslmode=disable
+# Storage: core storage is SQLite (the kernel binds only github.com/liustack/sqlite;
+# a postgres core is refused at config load). The flow needs a fork-capable
+# backend (the runner reads a session's fork prefix on every run); SQLite
+# implements the session fork fact (tenant schema v19). Pass an existing
+# dedicated SQLite control path whose file name contains `e2e`:
+#   KEEL_E2E_DSN=sqlite:/tmp/keel_e2e_issue82/runtime.db
 # The caller owns that database and its freshness: the flow writes a provider, a
 # session and events into it, and it neither drops nor inspects the schema.
 #
@@ -73,8 +75,18 @@ for tool in go python3 curl openssl uuidgen git; do
 done
 
 DSN="${KEEL_E2E_DSN:-}"
-[ -n "$DSN" ] || blocked "KEEL_E2E_DSN is not set: this flow needs a fresh PostgreSQL database whose name contains e2e (the runner reads a session's fork prefix, which the SQLite slice does not implement)"
-case "$DSN" in *e2e*) ;; *) blocked "KEEL_E2E_DSN must name a dedicated e2e database" ;; esac
+[ -n "$DSN" ] || blocked "KEEL_E2E_DSN is not set: this flow needs a fresh dedicated SQLite control file (sqlite:<path>, file name contains e2e)"
+case "$DSN" in
+  sqlite:*) ;;
+  postgres://*|postgresql://*) blocked "KEEL_E2E_DSN must be a sqlite:<path> DSN: the kernel binds only github.com/liustack/sqlite; a postgres core is refused at config load" ;;
+  *) blocked "KEEL_E2E_DSN must be a sqlite:<path> DSN" ;;
+esac
+case "$DSN" in *e2e*) ;; *) blocked "KEEL_E2E_DSN must name a dedicated e2e database file" ;; esac
+SQLITE_PATH="${DSN#sqlite:}"
+case "$SQLITE_PATH" in
+  ///*) SQLITE_PATH="${SQLITE_PATH:2}" ;;
+  //*) SQLITE_PATH="${SQLITE_PATH#//}" ;;
+esac
 
 PORT="${KEEL_E2E_PORT:-13649}"
 case "$PORT" in ''|*[!0-9]*) blocked "KEEL_E2E_PORT=$PORT is not a numeric port" ;; esac
@@ -123,7 +135,7 @@ PROJECT="$EVIDENCE_DIR/serve-project"
 # shellcheck source=lib/keel-project-config.sh
 source "$ROOT/scripts/lib/keel-project-config.sh"
 keel_write_serve_project "$PROJECT" --addr "127.0.0.1:$PORT" --auth local-only \
-  --tenant "$TENANT" --dsn-env KEEL_DSN >/dev/null || die "could not write $PROJECT/keel.toml"
+  --tenant "$TENANT" --sqlite-path "$SQLITE_PATH" >/dev/null || die "could not write $PROJECT/keel.toml"
 printf 'version = 1\n' > "$PROJECT/global.toml"
 
 SERVE_PID=""
@@ -145,7 +157,7 @@ info "storage: the DSN names an e2e database (its value is never printed)"
 # tenant store and the models document only holds its reference. The key is
 # generated in-process and never written anywhere.
 KEEL_SECRET_KEY="$(openssl rand -hex 32)"
-KEEL_DSN="$DSN" KEEL_HOME="$HOME_DIR" KEEL_SECRET_KEY="$KEEL_SECRET_KEY" \
+KEEL_HOME="$HOME_DIR" KEEL_SECRET_KEY="$KEEL_SECRET_KEY" \
   KEEL_SERVE_WEB_DIR="${KEEL_SERVE_WEB_DIR:-$ROOT/web/dist/web/keel/Keel}" \
   "$BIN" serve --project "$PROJECT" --config "$PROJECT/global.toml" -cas "$EVIDENCE_DIR/cas" \
   >>"$EVIDENCE_DIR/server.log" 2>&1 &

@@ -287,7 +287,7 @@ const envBlock = (() => {
     ['base', env.base],
     ['database', env.database],
     ['tenant', env.tenant],
-    ['postgres', env.realPostgres ? '真实' : '否'],
+    ['storage', env.storage || env.databaseKind || '未知'],
     ['serve', env.realServe ? '真实' : '否'],
     ['browser', env.realBrowser],
     ['model', env.model],

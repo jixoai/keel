@@ -150,8 +150,6 @@ scripts/real-model-e2e.sh --with-failure
 | `KEEL_E2E_PORT` | 自动挑选 | runtime 端口 |
 | `KEEL_E2E_DB` | `keel_real_model_e2e_<pid>` | 专用 SQLite 文件名（必须含 e2e/test） |
 | `KEEL_E2E_DSN` | 空 | 外部专用 `sqlite:<path>`；设置后脚本不建库，只做新鲜度断言 |
-| `KEEL_E2E_PG_CTR` | `keel-pg` | dockerized Postgres 容器名 |
-| `KEEL_E2E_PG_PORT` | `13741` | 该容器的宿主端口（只连既有基础设施） |
 | `KEEL_E2E_GATEWAY` | `auto` | `a6api` / `s2api` / `auto`（显式 `KEEL_*` 仍优先） |
 | `KEEL_E2E_MODEL_REWRITE` | 空 | `1` = 启用临时模型名重写代理（见 §5） |
 | `KEEL_E2E_BIN` | `/tmp/keel-real-model-runtime` | runtime 二进制；不存在则构建 |

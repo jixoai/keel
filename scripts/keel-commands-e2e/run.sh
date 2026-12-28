@@ -9,8 +9,8 @@
 # Real-service E2E for the chat-commands change (keel-plugin-commands 5.4).
 #
 # What this starts (nothing is shared with a developer deployment):
-#   * a throwaway PostgreSQL database created with the local `createdb` and
-#     dropped by this script (no Docker);
+#   * a dedicated SQLite control file under the run directory (core mount; the
+#     kernel binds only github.com/liustack/sqlite), removed on exit (no Docker);
 #   * one `keel serve` (auth=local-only in the generated project config) on a
 #     free port in 13600-13799, built from this worktree, with the production
 #     web build;
@@ -28,7 +28,7 @@
 #   KEEL_E2E_SKIP_BUILD=1 scripts/keel-commands-e2e/run.sh   # reuse bin/web
 #   KEEL_E2E_KEEP_STACK=1 ...                                # keep DB/server
 #
-# Requirements: go, nsh, node, psql/createdb/dropdb, Chrome, playwright-core.
+# Requirements: go, nsh, node, Chrome, playwright-core.
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -44,13 +44,11 @@ RUNTIME="$RUN_DIR/runtime"
 SHOTS="$RUN_DIR/shots"
 DB="keel_commands_e2e_$(date +%s)"
 TENANT="00000000-0000-0000-0000-00000000a003"
-PG_USER="${KEEL_E2E_PG_USER:-$(whoami)}"
-DSN_BASE="${KEEL_E2E_DSN_BASE:-postgres://$PG_USER@127.0.0.1:5432}"
 KEEP_STACK="${KEEL_E2E_KEEP_STACK:-0}"
 SKIP_BUILD="${KEEL_E2E_SKIP_BUILD:-0}"
 SERVER_PID=""
 PROVIDER_PID=""
-DB_CREATED=0
+DB_PATH=""
 PLUGIN_STATE="$RUNTIME/plugin-state"
 # Record the build identity BEFORE this script rewrites its evidence: after
 # that the worktree is legitimately dirty and the marker would be misleading.
@@ -146,8 +144,9 @@ cleanup() {
   if [[ "$KEEP_STACK" == "1" ]]; then
     say "kept stack: db=$DB dir=$RUN_DIR"
   else
-    if [[ "$DB_CREATED" == "1" ]]; then
-      dropdb --force --if-exists "$DB" >/dev/null 2>&1 || true
+    if [[ -n "$DB_PATH" ]]; then
+      rm -f "$DB_PATH" "$DB_PATH-wal" "$DB_PATH-shm" 2>/dev/null || true
+      rm -rf "$DB_PATH.tenants" 2>/dev/null || true
     fi
     rm -rf "$SECRETS" "$RUN_DIR/dsn" 2>/dev/null || true
   fi
@@ -172,8 +171,6 @@ trap cleanup EXIT INT TERM HUP QUIT
 
 command -v go >/dev/null || fail "go is required"
 command -v node >/dev/null || fail "node is required"
-command -v psql >/dev/null || fail "psql (PostgreSQL client) is required"
-command -v createdb >/dev/null || fail "createdb is required"
 # A rerun owns its artifacts: stale screenshots, a previous plugin state log
 # or an old serve.log would be mistaken for this run's evidence.
 rm -rf "$RUN_DIR/shots" "$RUN_DIR/data" "$RUN_DIR/runtime" "$RUN_DIR/secrets"
@@ -214,11 +211,14 @@ SITE_ROOT="$WEB_DIR/Keel"
 [[ -f "$SITE_ROOT/index.html" ]] || fail "missing web build: $WEB_DIR (set KEEL_E2E_SKIP_BUILD=0)"
 
 # ---- database and secrets --------------------------------------------------
-say "creating database $DB"
-dropdb --force --if-exists "$DB" >/dev/null 2>&1 || true
-createdb "$DB" || fail "createdb failed"
-DB_CREATED=1
-DSN="$DSN_BASE/$DB?sslmode=disable"
+say "creating SQLite core database $DB"
+# Core storage is SQLite (the kernel binds only github.com/liustack/sqlite; a
+# postgres core is refused at config load). The lane owns one control file
+# under its run directory (name contains e2e) and removes it on exit.
+DB_PATH="$RUN_DIR/$DB.db"
+rm -f "$DB_PATH" "$DB_PATH-wal" "$DB_PATH-shm" 2>/dev/null || true
+rm -rf "$DB_PATH.tenants" 2>/dev/null || true
+DSN="sqlite:$DB_PATH"
 printf '%s' "$DSN" > "$RUN_DIR/dsn"
 chmod 600 "$RUN_DIR/dsn"
 python3 - "$SECRETS" <<'PY'
@@ -293,6 +293,7 @@ export E2E_HEAD_COMMIT="$HEAD_COMMIT"
 export E2E_KEEL_BIN="$BIN"
 export E2E_WEB_DIR="$SITE_ROOT"
 export E2E_DSN_FILE="$RUN_DIR/dsn"
+export E2E_REPO_ROOT="$ROOT"
 export E2E_DB="$DB"
 export E2E_TENANT="$TENANT"
 export E2E_PORT="$PORT"

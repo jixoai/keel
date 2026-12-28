@@ -209,7 +209,7 @@ func TestAdminProjectBootstrapAndResetSQLite(t *testing.T) {
 		t.Fatalf("quota show did not report the SQLite quota:\n%s", stdout.String())
 	}
 
-	// The usage ledger is also a SQLite tenant table (schema v33), so the
+	// The usage ledger is also a SQLite tenant table (schema v34), so the
 	// command succeeds and reports both token and byte dimensions.
 	stdout.Reset()
 	stderr.Reset()

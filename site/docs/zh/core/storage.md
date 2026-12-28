@@ -135,7 +135,7 @@ Range 与缩略图的 HTTP 面见[文件](/zh/core/files)。
 
 **不引入专用存储引擎**。调研结论很明确：Haystack/SeaweedFS/LMDB/bbolt/Badger 的 RSS ≈ 数据量，或
 每读一次占 4MB 缓冲，在 1GbE 下没有收益；本地 CAS + 页缓存 + 数据库元数据就是上限
-（`docs/ARCHITECTURE.md:240`）。完整权衡研究见 `docs/BLOB-STORAGE-RESEARCH.md`。
+（`docs/ARCHITECTURE.md:245`）。完整权衡研究见 `docs/BLOB-STORAGE-RESEARCH.md`。
 
 ## 3. 准入：分池，不排队
 
@@ -191,7 +191,7 @@ GOMEMLIMIT=1610612736 ./keel-runtime \
 **外部 PostgreSQL mount 的 2GB 档调参**（实测稳定；不适用于默认 SQLite）：
 `shared_buffers=384MB`、`max_connections=60`、
 `work_mem=4MB`、`maintenance_work_mem=64MB`、`wal_buffers=16MB`、`max_wal_size=1GB`，应用侧
-`pgxpool` 24–32 连接（`docs/ARCHITECTURE.md:156`）。连接池设置是设计的一部分：`MaxConns=24`
+`pgxpool` 24–32 连接（`docs/ARCHITECTURE.md:161`）。连接池设置是设计的一部分：`MaxConns=24`
 （朴素的 `max(4,GOMAXPROCS)` 太小，而 c32 实测反而掉 30%）、`MinConns=8`、
 `MaxConnLifetime=30m`、`MaxConnIdleTime=5m`、`HealthCheckPeriod=30s`，并在连接上设
 `statement_timeout=5s` 与 `idle_in_transaction_session_timeout=3s`（`docs/BACKPRESSURE.md:154`）。

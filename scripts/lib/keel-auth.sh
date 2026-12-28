@@ -31,9 +31,18 @@ keel_auth_provision() { # BASE BIN DSN TENANT DIR
   final="$(openssl rand -hex 16)"
 
   # --token-file is the only copy that survives; both streams are discarded so
-  # a failure path cannot print the one-time token into a log.
-  if ! KEEL_DSN="$dsn" KEEL_SERVE_TENANT="$tenant" \
-    "$bin" admin bootstrap --tenant "$tenant" --token-file "$token_file" >/dev/null 2>&1; then
+  # a failure path cannot print the one-time token into a log. `keel admin`
+  # reads storage from the layered config: callers pass the generated project
+  # dir (SQLite core) through KEEL_E2E_PROJECT; without it the global config
+  # (KEEL_HOME/config.toml) is used and KEEL_DSN is not read at all.
+  local project_args=()
+  if [[ -n "${KEEL_E2E_PROJECT:-}" ]]; then
+    project_args=(--project "$KEEL_E2E_PROJECT")
+  elif [[ -n "${KEEL_HOME:-}" ]]; then
+    project_args=(--config "$KEEL_HOME/config.toml")
+  fi
+  if ! KEEL_SERVE_TENANT="$tenant" \
+    "$bin" admin bootstrap "${project_args[@]}" --tenant "$tenant" --token-file "$token_file" >/dev/null 2>&1; then
     echo "keel-auth: keel admin bootstrap failed (token file: $token_file)" >&2
     return 1
   fi

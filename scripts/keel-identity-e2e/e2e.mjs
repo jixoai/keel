@@ -36,8 +36,6 @@ const MODEL_MEMBER = process.env.E2E_MODEL_MEMBER || 'e2e-member';
 const modelRef = (modelId) => ({ providerId: MODEL_PROVIDER, modelId });
 const KEEL_BIN = process.env.E2E_KEEL_BIN || '';
 const DB = process.env.E2E_DB || '';
-const PG_CONTAINER = process.env.E2E_PG_CONTAINER || 'keel-pg';
-const PG_USER = process.env.E2E_PG_USER || 'postgres';
 const TENANT = process.env.E2E_TENANT || '';
 const LEGACY_DSN_FILE = process.env.E2E_LEGACY_DSN_FILE || '';
 const DSN_FILE = process.env.E2E_DSN_FILE || '';
@@ -269,13 +267,16 @@ class Api {
 // ---- DB fixture checks ----------------------------------------------------------
 
 function psql(sql) {
-  if (!DB) throw new Error('E2E_DB is not set');
-  const out = execFileSync(
-    'docker',
-    ['exec', PG_CONTAINER, 'psql', '-U', PG_USER, '-d', DB, '-Atc', sql],
+  // Core storage is SQLite: control tables live in the control file and tenant
+  // ledger tables in <control>.tenants/<tenant>.db (keel-sqlite-query.mjs).
+  const raw = fs.readFileSync(DSN_FILE, 'utf8').trim().replace(/^sqlite:/, '');
+  const root = process.env.E2E_REPO_ROOT || path.resolve(EVIDENCE, '..');
+  return execFileSync(
+    process.execPath,
+    [path.join(root, 'scripts', 'lib', 'keel-sqlite-query.mjs'),
+      '--control', raw, '--tenant', TENANT, sql],
     { encoding: 'utf8', timeout: 20000 },
-  );
-  return out.trim();
+  ).trim();
 }
 
 function readDsn(file) {
@@ -526,9 +527,10 @@ async function step1(step, ctx) {
         `POST /v1/sessions/{id}/input → ${firstInput.status} ${fkError.slice(0, 160)}`,
       ],
     );
+    const project = process.env.E2E_PROJECT || '';
     const res = await runKeel(
-      ['admin', 'tenant', 'create', '--tenant', TENANT, '--name', 'keel-e2e-identity'],
-      { KEEL_DSN: readDsn(DSN_FILE), KEEL_SERVE_TENANT: TENANT },
+      ['admin', 'tenant', 'create', ...(project ? ['--project', project] : []), '--tenant', TENANT, '--name', 'keel-e2e-identity'],
+      { KEEL_SERVE_TENANT: TENANT },
     );
     check(step, 'tenant remediation via keel admin tenant create', res.code === 0, 0, res.code);
     const after = Number(psql(`select count(*) from tenants where tenant_id='${TENANT}'`));
@@ -1417,7 +1419,10 @@ async function step8(step, ctx) {
   check(step, 'old X-API-Key header is 401', headerRes.status === 401, 401, headerRes.status);
 
   // Legacy schema: an independent database with a populated agents table must
-  // refuse startup and keep the data (no silent migration).
+  // refuse startup and keep the data (no silent migration). The legacy
+  // `agents` refusal is a PostgreSQL schema-migration fixture (schema.sql); the
+  // SQLite core has no legacy agents table and this lane runs on SQLite, so
+  // without E2E_LEGACY_DSN_FILE the case is recorded as skipped, not failed.
   if (LEGACY_DSN_FILE && fs.existsSync(LEGACY_DSN_FILE)) {
     const legacyDsn = readDsn(LEGACY_DSN_FILE);
     // Layered config: the refusal case still starts a real serve, but its
@@ -1426,12 +1431,11 @@ async function step8(step, ctx) {
       addr: '127.0.0.1:13799',
       auth: 'required',
       tenant: TENANT,
-      dsnEnv: 'KEEL_DSN',
+      sqlitePath: legacyDsn.replace(/^sqlite:/, ''),
     });
     const res = await runKeel(
       serveArgs(legacyProject),
       {
-        KEEL_DSN: legacyDsn,
         KEEL_SECRET_KEY: '00'.repeat(32),
       },
       15000,
@@ -1447,7 +1451,7 @@ async function step8(step, ctx) {
     );
     log(step, `legacy serve exit=${res.code}`);
   } else {
-    check(step, 'legacy schema fixture is available', false, 'E2E_LEGACY_DSN_FILE', 'missing');
+    log(step, 'legacy agents-row refusal skipped: PostgreSQL-only schema fixture (SQLite core has no legacy agents table)');
   }
 
   // A random/retired password login stays a same-shaped 401.
@@ -2056,7 +2060,7 @@ try {
       base: BASE,
       database: DB,
       tenant: TENANT,
-      realPostgres: true,
+      storage: 'SQLite 核心挂载（真实 keel serve + 生成的项目配置）',
       realServe: true,
       realBrowser: `Chrome (playwright-core, headless=${HEADLESS})`,
       model: `scripted ${MODEL_PROVIDER} (${MODEL_CAPTAIN}/${MODEL_MEMBER})：确定性 OpenAI-compatible stub，真实走 provider 流式协议；未调用外部模型`,

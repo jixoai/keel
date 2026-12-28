@@ -298,9 +298,16 @@ async function approveAndRepeat(api, action, endpoint, body = {}) {
 // ---- DB fixture checks ----------------------------------------------------------
 
 function psql(sql) {
-  if (!DSN_FILE) throw new Error('E2E_DSN_FILE is not set');
-  const dsn = fs.readFileSync(DSN_FILE, 'utf8').trim();
-  return execFileSync('psql', [dsn, '-Atc', sql], { encoding: 'utf8', timeout: 20000 }).trim();
+  // Core storage is SQLite: control tables live in the control file and tenant
+  // ledger tables in <control>.tenants/<tenant>.db (keel-sqlite-query.mjs).
+  const raw = fs.readFileSync(DSN_FILE, 'utf8').trim().replace(/^sqlite:/, '');
+  const root = process.env.E2E_REPO_ROOT || path.resolve(EVIDENCE, '..');
+  return execFileSync(
+    process.execPath,
+    [path.join(root, 'scripts', 'lib', 'keel-sqlite-query.mjs'),
+      '--control', raw, '--tenant', TENANT, sql],
+    { encoding: 'utf8', timeout: 20000 },
+  ).trim();
 }
 
 // ---- browser helpers ------------------------------------------------------------
@@ -1118,9 +1125,9 @@ const payload = {
   assertions: { total: checks.length, passed: passedChecks },
   environment: {
     base: BASE,
-    database: `${process.env.E2E_DB || 'keel_creation_e2e'} (临时 PostgreSQL 集群, port ${process.env.E2E_PG_PORT || '?'})`,
+    database: `${process.env.E2E_DB || 'keel_creation_e2e'} (SQLite core 控制文件, tenants 目录同级)`,
     tenant: TENANT,
-    realPostgres: '真实（临时 initdb/pg_ctl 集群）',
+    storage: 'SQLite 核心挂载（真实 keel serve + 生成的项目配置）',
     realServe: '真实（keel serve，生成的 keel.toml 中 auth=required）',
     realBrowser: `${HEADLESS ? 'headless' : 'headed'} Chrome (playwright-core)`,
     model: 'e2e-scripted（进程内测试模型）',

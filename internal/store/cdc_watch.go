@@ -35,6 +35,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -422,8 +423,22 @@ func (b *sqliteBackend) watchTenantSessionCDC(ctx context.Context, tenantID uuid
 	if err != nil {
 		return nil, nil, err
 	}
+	// Hold a shared lock on the tenant's cdc sidecar for the watcher's
+	// lifetime. Store.Open's orphan cleanup tries an exclusive lock, so it can
+	// tell this live watcher from a dead process's leftover triggers.
+	lockPath, lockErr := b.tenantCDCLockPath(ctx, tenantID)
+	if lockErr != nil {
+		release()
+		return nil, nil, lockErr
+	}
+	watchLock, lockErr := acquireCDCTenantWatchLock(ctx, lockPath)
+	if lockErr != nil {
+		release()
+		return nil, nil, lockErr
+	}
 	cdcDB, err := db.OpenCDC(ctx)
 	if err != nil {
+		watchLock.release()
 		release()
 		return nil, nil, err
 	}
@@ -448,6 +463,7 @@ func (b *sqliteBackend) watchTenantSessionCDC(ctx context.Context, tenantID uuid
 	q, pos, err := openQueue(cdcDB)
 	if err != nil {
 		_ = cdcDB.Close()
+		watchLock.release()
 		release()
 		return nil, nil, err
 	}
@@ -467,11 +483,14 @@ func (b *sqliteBackend) watchTenantSessionCDC(ctx context.Context, tenantID uuid
 			// and no Follow cleanup to trim it. Unwatch drops the triggers and
 			// deletes the queue's changes; a fresh subscription (or another
 			// process's follower, which recovers from ErrStopped by re-watching)
-			// installs them again. Run before closing the handle.
+			// installs them again. Run before closing the handle, and release the
+			// shared watch lock only after the Unwatch finished so an open-time
+			// cleanup cannot interleave with it.
 			unwatchTenantSessionCDC(context.Background(), db, currentDB)
 			if currentDB != nil {
 				_ = currentDB.Close()
 			}
+			watchLock.release()
 		}()
 		waitRetry := func(d time.Duration) bool {
 			timer := time.NewTimer(d)
@@ -574,6 +593,18 @@ func unwatchTenantSessionCDC(ctx context.Context, db *sqliteadapter.DB, current 
 	if err := cdc.Unwatch(unwatchCtx, handle, "events"); err != nil {
 		slog.Default().Warn("session event cdc unwatch failed", "err", err)
 	}
+}
+
+// tenantCDCLockPath resolves the sidecar lock path for a tenant file.
+func (b *sqliteBackend) tenantCDCLockPath(ctx context.Context, tenantID uuid.UUID) (string, error) {
+	if b == nil || b.tenants == nil {
+		return "", errTenantPoolClosed
+	}
+	file, _, err := b.tenants.catalogFile(ctx, tenantID)
+	if err != nil {
+		return "", err
+	}
+	return tenantCDCLockPath(filepath.Join(b.tenants.dir, file)), nil
 }
 
 // cdcActiveWatches is the test/evidence seam for the cdc watcher goroutines.

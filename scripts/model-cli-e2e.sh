@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Model CLI E2E (change keel-agent-team-v1, P1 model-plugin): `keel model
 # provider list|show|add|update|remove|test` and `keel model catalog` against a
-# real `keel serve` and a dedicated PostgreSQL database.
+# real `keel serve` and a dedicated SQLite core control file.
 #
 # What it proves:
 #   1. list/show read the server's resolved projection; show prints credential
@@ -19,10 +19,10 @@
 #   6. the credential value never appears in any CLI output, evidence file or
 #      the serve log; the document stores references only.
 #
-# Isolation: a dedicated database (DROP/CREATE ... WITH (FORCE)), loopback
+# Isolation: a dedicated SQLite core control file (removed on exit), loopback
 # ports inside the project's dev range, a local recording stub provider whose
-# credential is a fake value. Every process is reaped and the database dropped
-# on exit.
+# credential is a fake value. Every process is reaped and the SQLite files
+# removed on exit.
 #
 # Usage: scripts/model-cli-e2e.sh [--evidence DIR]
 set -euo pipefail
@@ -69,44 +69,11 @@ SERVE_PORT="$(pick_port)"
 STUB_PORT="$(pick_port "$SERVE_PORT")"
 DEAD_PORT="$(pick_port "$SERVE_PORT $STUB_PORT")"
 
-# --- credentials/env (never echoed) ---------------------------------------
-ENV_FILE="${FDE2E_ENV_PERSONAL:-$ROOT/.env.local}"
-if [[ ! -f "$ENV_FILE" ]]; then
-  ENV_FILE="$ROOT/../../.env.personal"
-fi
-[[ -f "$ENV_FILE" ]] || die "no env file found (.env.local or the main repo's .env.personal)"
-
-DSN=""
-while IFS= read -r line; do
-  key="${line%%=*}"; value="${line#*=}"
-  value="${value%\"}"; value="${value#\"}"; value="${value%\'}"; value="${value#\'}"
-  case "$key" in
-    KEEL_TEST_DSN) [[ -z "$DSN" ]] && DSN="$value" ;;
-    KEEL_DSN) [[ -z "$DSN" ]] && DSN="$value" ;;
-    KEEL_SERVE_PASSWORD) : ;; # retired; never forwarded to the server or CLI
-  esac
-done < <(grep -E '^(KEEL_[A-Z0-9_]+)=|^KEEL_DSN=' "$ENV_FILE")
-unset KEEL_SERVE_PASSWORD KEEL_AGENT_TOKEN
-[[ -n "$DSN" ]] || die "KEEL_TEST_DSN / KEEL_DSN is not set in $ENV_FILE"
-
-TEST_DSN="$(KEEL_DSN_VALUE="$DSN" DB_NAME="$DB" python3 - <<'PY'
-import os, re
-dsn = os.environ["KEEL_DSN_VALUE"]
-name = os.environ["DB_NAME"]
-print(re.sub(r"/[^/?]+(\?|$)", "/" + name + r"\1", dsn, count=1))
-PY
-)"
-DSN_PORT="$(KEEL_DSN_VALUE="$DSN" python3 - <<'PY'
-import os, re
-dsn = os.environ["KEEL_DSN_VALUE"]
-m = re.match(r"postgres(?:ql)?://([^@]*@)?([^/:?]+)(:[0-9]+)?", dsn)
-print((m.group(3) or ":5432").lstrip(":") if m else "5432")
-PY
-)"
-PG_CTR="$(docker ps --format '{{.Names}}\t{{.Ports}}' | awk -F'\t' -v port=":$DSN_PORT->" 'index($2, port) { print $1; exit }')"
-[[ -n "$PG_CTR" ]] || die "no postgres container publishes port $DSN_PORT"
-log "postgres container: $PG_CTR (port $DSN_PORT)"
-
+# Core storage is SQLite (the kernel binds only github.com/liustack/sqlite; a
+# postgres core is refused at config load). The lane owns a control file under
+# its evidence dir (name contains e2e) removed on exit.
+TEST_DSN=""
+core_db_for() { printf 'sqlite:%s' "$EVIDENCE/$DB.db"; }
 mkdir -p "$EVIDENCE"
 log "evidence: $EVIDENCE"
 
@@ -119,7 +86,8 @@ cleanup() {
   [[ -n "${SERVE_PID:-}" ]] && wait "$SERVE_PID" 2>/dev/null || true
   [[ -n "${STUB_PID:-}" ]] && wait "$STUB_PID" 2>/dev/null || true
   [[ -n "${KEEL_E2E_JAR:-}" ]] && rm -f "$KEEL_E2E_JAR" "$EVIDENCE/csrf.txt" "$EVIDENCE/auth.json" 2>/dev/null || true
-  docker exec "$PG_CTR" psql -U postgres -c "DROP DATABASE IF EXISTS \"$DB\" WITH (FORCE)" >/dev/null 2>&1 || true
+  rm -f "$EVIDENCE/$DB.db" "$EVIDENCE/$DB.db-wal" "$EVIDENCE/$DB.db-shm" 2>/dev/null || true
+  rm -rf "$EVIDENCE/$DB.db.tenants" 2>/dev/null || true
   sleep 0.5
   {
     echo "# port release check"
@@ -135,8 +103,8 @@ cleanup() {
 trap cleanup EXIT INT TERM
 
 log "creating database $DB"
-docker exec "$PG_CTR" psql -U postgres -c "DROP DATABASE IF EXISTS \"$DB\" WITH (FORCE)" >/dev/null
-docker exec "$PG_CTR" psql -U postgres -c "CREATE DATABASE \"$DB\"" >/dev/null
+rm -f "$EVIDENCE/$DB.db" "$EVIDENCE/$DB.db-wal" "$EVIDENCE/$DB.db-shm"
+rm -rf "$EVIDENCE/$DB.db.tenants"
 
 # --- recording stub provider -----------------------------------------------
 # The stub returns a live catalog that differs from the resolved document (a
@@ -237,11 +205,11 @@ unset KEEL_API_KEY KITE_MISSING_KEY KEEL_AGENT_TOKEN
 PROJECT="$EVIDENCE/serve-project"
 # shellcheck source=lib/keel-project-config.sh
 source "$ROOT/scripts/lib/keel-project-config.sh"
+TEST_DSN="$(core_db_for)"
 keel_write_serve_project "$PROJECT" \
-  --addr "127.0.0.1:$SERVE_PORT" --auth required --tenant "$TENANT" --dsn-env KEEL_DSN >/dev/null \
+  --addr "127.0.0.1:$SERVE_PORT" --auth required --tenant "$TENANT" --sqlite-path "$EVIDENCE/$DB.db" >/dev/null \
   || die "could not write $PROJECT/keel.toml"
-KEEL_DSN="$TEST_DSN" \
-  KEEL_SECRET_KEY="$(openssl rand -hex 32)" \
+KEEL_SECRET_KEY="$(openssl rand -hex 32)" \
   KEEL_MODELS_CONFIG="$EVIDENCE/models-config.json" \
   "$KEEL_BIN" serve --project "$PROJECT" --config "$PROJECT/global.toml" \
   > "$EVIDENCE/serve.log" 2>&1 &
@@ -258,7 +226,7 @@ export KEEL_SERVE_ADDR="127.0.0.1:$SERVE_PORT"
 # The fresh database has no super admin: bootstrap one account and let the CLI
 # log in with KEEL_ACCOUNT_USERNAME/PASSWORD (the password flag is refused).
 source "$ROOT/scripts/lib/keel-auth.sh"
-keel_auth_provision "http://127.0.0.1:$SERVE_PORT" "$KEEL_BIN" "$TEST_DSN" "$TENANT" "$EVIDENCE"
+KEEL_E2E_PROJECT="$PROJECT" keel_auth_provision "http://127.0.0.1:$SERVE_PORT" "$KEEL_BIN" "$TEST_DSN" "$TENANT" "$EVIDENCE"
 export KEEL_SERVE_ADDR="127.0.0.1:$SERVE_PORT"
 
 # api METHOD PATH [BODY] -> body in last-body.json, status on stdout. The
@@ -508,8 +476,17 @@ print("final providers:", ids)
 PY
 
 # --- 5. database truth ------------------------------------------------------
-docker exec "$PG_CTR" psql -U postgres -d "$DB" -At -c \
-  "SELECT revision, document::text FROM model_settings" > "$EVIDENCE/model-settings-dump.txt"
+# Core storage is SQLite: tenant ledger rows live in <control>.tenants/<tenant>.db.
+python3 - "$EVIDENCE/$DB.db.tenants/$TENANT.db" "$EVIDENCE/model-settings-dump.txt" <<'PY'
+import sqlite3, sys
+path, out = sys.argv[1], sys.argv[2]
+db = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+rows = db.execute("SELECT revision, document FROM model_settings").fetchall()
+with open(out, "w", encoding="utf-8") as fh:
+    for revision, document in rows:
+        fh.write(f"{revision}|{document}\n")
+db.close()
+PY
 grep -q '"providers"' "$EVIDENCE/model-settings-dump.txt" || die "the tenant models document was not stored"
 if grep -Fq "$STUB_EXPECTED_KEY" "$EVIDENCE/model-settings-dump.txt"; then
   die "the stored document carries the credential value"

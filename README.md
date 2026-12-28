@@ -321,9 +321,10 @@ shell 历史或 `ps` 输出里。
 ./keel serve --project .
 ```
 
-> `scripts/serve-local.sh` 经 `scripts/lib/keel-project-config.sh` 生成 mount 配置
-> （`storage.core_mount` + `[[storage.mounts]]`，PostgreSQL 为 `dsn_env`、SQLite 为
-> `path`/`tenants` 两种形态），不再写旧的单 DSN 键；它只是本地评审的便捷包装，
+> `scripts/serve-local.sh` 经 `scripts/lib/keel-project-config.sh` 生成 mount 配置：
+> `storage.core_mount` 恒为 SQLite（`KEEL_SQLITE_PATH`，默认配置目录下的 `keel.db`），
+> 旧的 `KEEL_DSN` 若存在只声明为**非 core** 的外部 `postgres` mount（供 board/superagent），
+> 绝不做 core mount（postgres core 在配置加载即被拒绝）。它只是本地评审的便捷包装，
 > 存储配置仍以 `keel serve --project` 读到的分层文档为准。
 
 - **人类**用账号用户名 + 密码登录（`KEEL_ACCOUNT_USERNAME` / `KEEL_ACCOUNT_PASSWORD`，或

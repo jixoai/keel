@@ -94,7 +94,7 @@ Storage:
   an error instead of a hidden PostgreSQL fallback. [server] tenant is the
   default tenant for bootstrap/reset when a project/config is used; an explicit
   --tenant or KEEL_SERVE_TENANT still wins. "usage show" reads the SQLite
-  usage_ledger (tenant schema v33); the legacy global path without --project
+  usage_ledger (tenant schema v34); the legacy global path without --project
   still opens the configured core mount.
 
 The plaintext tenant API key is printed exactly once, by "tenant create" /

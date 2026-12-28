@@ -13,7 +13,12 @@
 #   scripts/serve-local.sh --stop     # stop a server started this way
 #
 # Environment (read from the personal env file, never printed):
-#   KEEL_DSN              PostgreSQL DSN (required)
+#   KEEL_SQLITE_PATH      SQLite core database path (default: $CONFIG_DIR/keel.db;
+#                         the core mount is SQLite-only — the kernel binds only
+#                         github.com/liustack/sqlite)
+#   KEEL_DSN              optional non-core PostgreSQL DSN, declared as an
+#                         external `postgres` mount for board/superagent; it is
+#                         NEVER the core mount (a postgres core fails config load)
 #   KEEL_SERVE_TENANT     tenant UUID this process acts as (required)
 #   KEEL_SECRET_KEY       32-byte base64/hex signing key
 #                         (required unless KEEL_AUTH=local-only|off)
@@ -34,8 +39,11 @@
 #
 # The script writes a throw-away project layer (keel.toml) with the listener,
 # auth mode, tenant and storage source and passes it to
-# `keel serve --project … --config …/global.toml`. The DSN itself stays in the
-# environment (the postgres mount's dsn_env = "KEEL_DSN"); it is never written to disk.
+# `keel serve --project … --config …/global.toml`. The core mount is a SQLite
+# file (KEEL_SQLITE_PATH, default under the config dir). An optional KEEL_DSN is
+# only ever an external non-core postgres mount (board/superagent), never the
+# core; the DSN stays in the environment (dsn_env = "KEEL_DSN") and is never
+# written to disk.
 #
 # First start on an empty database: run `keel admin bootstrap` (or set
 # KEEL_BOOTSTRAP_TOKEN before boot) and complete setup in the browser. The
@@ -125,7 +133,6 @@ while IFS= read -r line; do
   export "$key=$value"
 done < <(grep -E '^(KEEL_[A-Z0-9_]+|[A-Z][A-Z0-9_]*_KEY)=' "$PERSONAL" | grep -v '^KEEL_SERVE_PASSWORD=')
 
-: "${KEEL_DSN:?KEEL_DSN is not set in $PERSONAL}"
 : "${KEEL_SERVE_TENANT:?KEEL_SERVE_TENANT is not set in $PERSONAL}"
 
 AUTH_MODE="${KEEL_AUTH:-required}"
@@ -156,7 +163,12 @@ ASSEMBLY="${KEEL_SERVE_ASSEMBLY:-${KEEL_CONFIG_FILE:-}}"
 
 # shellcheck source=lib/keel-project-config.sh
 source "$ROOT/scripts/lib/keel-project-config.sh"
-config_args=(--addr "$ADDR" --auth "$AUTH_MODE" --tenant "$KEEL_SERVE_TENANT" --dsn-env KEEL_DSN)
+SQLITE_PATH="${KEEL_SQLITE_PATH:-$CONFIG_DIR/keel.db}"
+config_args=(--addr "$ADDR" --auth "$AUTH_MODE" --tenant "$KEEL_SERVE_TENANT" --sqlite-path "$SQLITE_PATH")
+if [[ -n "${KEEL_DSN:-}" ]]; then
+  # PostgreSQL is non-core only: an external mount for board/superagent.
+  config_args+=(--external-pg-env KEEL_DSN --external-pg-name external-pg)
+fi
 if [[ "$AUTH_MODE" == "off" ]]; then
   config_args+=(--insecure)
 fi
@@ -168,13 +180,13 @@ if [[ -n "$ASSEMBLY" ]]; then
 fi
 PROJECT="$(keel_write_serve_project "$CONFIG_DIR" "${config_args[@]}")" || exit 1
 
-echo "keel serve on $ADDR (tenant ${KEEL_SERVE_TENANT%%-*}…, auth $AUTH_MODE, web $WEB_DIR)"
+echo "keel serve on $ADDR (tenant ${KEEL_SERVE_TENANT%%-*}…, auth $AUTH_MODE, core SQLite $SQLITE_PATH${KEEL_DSN:+, external PG mount}, web $WEB_DIR)"
 echo "project config: $PROJECT/keel.toml (global: $PROJECT/global.toml)"
 if [[ "$AUTH_MODE" == "required" ]]; then
   if [[ -n "${KEEL_BOOTSTRAP_TOKEN:-}" ]]; then
     echo "bootstrap token: loaded from KEEL_BOOTSTRAP_TOKEN (one-time; value not printed)"
   else
-    echo "first start on an empty database: run \`KEEL_DSN=… KEEL_SERVE_TENANT=$KEEL_SERVE_TENANT $BIN admin bootstrap\`,"
+    echo "first start on an empty database: run \`$BIN admin bootstrap --project $PROJECT --tenant $KEEL_SERVE_TENANT\`,"
     echo "then complete setup in the browser with the one-time token it prints."
   fi
   echo "sign in with an account username + password; machine clients use a Bot key (KEEL_AGENT_TOKEN)."

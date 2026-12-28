@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # Live E2E for change keel-plugin-telemetry (task 7.4): a real `keel serve`
-# process, a throwaway PostgreSQL cluster, a deterministic OpenAI-compatible
+# process, a dedicated SQLite core file, a deterministic OpenAI-compatible
 # model and an independent OTLP/HTTP JSON collector.
 #
 # Nothing is shared with a developer deployment:
-#   * PostgreSQL is a disposable cluster created by scripts/lib/temp-pg.sh
-#     under a temporary directory (never the system cluster);
+#   * the core mount is a dedicated SQLite control file under the work
+#     directory (the kernel binds only github.com/liustack/sqlite; a postgres
+#     core is refused at config load);
 #   * `keel serve` with auth=local-only in its generated project config binds
 #     one free port in 13600-13799 and the managed plugins root is temporary;
 #   * the OTLP collector and the scripted model are child processes of this
@@ -25,12 +26,10 @@
 #   KEEL_E2E_KEEP_STACK=1 ...                 # keep the stack for debugging
 #
 # Requirements: go (unless a binary is supplied), node, python3, curl, lsof,
-# pgrep, psql client and the PostgreSQL server tools (initdb/pg_ctl/createdb).
+# pgrep.
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-# shellcheck source=lib/temp-pg.sh
-source "$ROOT/scripts/lib/temp-pg.sh"
 EVIDENCE="${KEEL_E2E_EVIDENCE:-$ROOT/openspec/changes/keel-plugin-telemetry/evidence/live-e2e}"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/keel-telemetry-e2e.$STAMP.XXXXXX")"
@@ -43,7 +42,7 @@ BIN="${KEEL_E2E_BIN:-$WORK/keel}"
 SERVER_PID=""
 MODEL_PID=""
 COLLECTOR_PID=""
-PG_STARTED=0
+DB_PATH=""
 TEARDOWN_DONE=0
 TEARDOWN_FAILURE=0
 E2E_CODE=1
@@ -166,12 +165,12 @@ teardown() {
     printf 'generatedAt=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
     printf 'workDir=%s\n' "$WORK"
     printf 'database=%s\n' "$DB_NAME"
-    printf 'ports: serve=%s model=%s collector=%s postgres=%s\n' "${PORT:-}" "${MODEL_PORT:-}" "${COLLECTOR_PORT:-}" "${PG_PORT:-}"
+    printf 'ports: serve=%s model=%s collector=%s\n' "${PORT:-}" "${MODEL_PORT:-}" "${COLLECTOR_PORT:-}"
   } >> "$residue"
 
   if [[ "$KEEP_STACK" == "1" ]]; then
     printf 'kept=yes (KEEL_E2E_KEEP_STACK=1; manual cleanup required)\n' >> "$residue"
-    say "kept stack: work=$WORK ports serve=${PORT:-} model=${MODEL_PORT:-} collector=${COLLECTOR_PORT:-} postgres=${PG_PORT:-}"
+    say "kept stack: work=$WORK ports serve=${PORT:-} model=${MODEL_PORT:-} collector=${COLLECTOR_PORT:-}"
     return 0
   fi
 
@@ -180,30 +179,23 @@ teardown() {
   stop_child "$MODEL_PID" model "$residue"
   stop_child "$COLLECTOR_PID" collector "$residue"
 
-  if [[ "$PG_STARTED" == "1" ]]; then
-    temp_pg_stop "$WORK/pg"
-    local pg_alive="no"
-    if [[ -f "$WORK/pg/postmaster.pid" ]]; then
-      local pg_pid
-      pg_pid="$(head -1 "$WORK/pg/postmaster.pid" 2>/dev/null || true)"
-      if [[ -n "$pg_pid" ]] && kill -0 "$pg_pid" 2>/dev/null; then
-        pg_alive="yes"
-        TEARDOWN_FAILURE=1
-      fi
+  if [[ -n "$DB_PATH" ]]; then
+    rm -f "$DB_PATH" "$DB_PATH-wal" "$DB_PATH-shm" 2>/dev/null || true
+    rm -rf "$DB_PATH.tenants" 2>/dev/null || true
+    if [[ -e "$DB_PATH" || -e "$DB_PATH.tenants" ]]; then
+      printf 'sqlite.removed=no\n' >> "$residue"
+      TEARDOWN_FAILURE=1
+    else
+      printf 'sqlite.removed=yes\n' >> "$residue"
     fi
-    printf 'postgres.alive=%s\n' "$pg_alive" >> "$residue"
-    pgrep_fact postgres "$WORK/pg" "$residue"
-    rm -rf "$WORK/pg"
-    printf 'postgres.clusterRemoved=yes\n' >> "$residue"
   else
-    printf 'postgres.started=no\n' >> "$residue"
+    printf 'sqlite.started=no\n' >> "$residue"
   fi
 
   printf 'servePort.state=%s\n' "$(port_state "${PORT:-}")" >> "$residue"
   printf 'modelPort.state=%s\n' "$(port_state "${MODEL_PORT:-}")" >> "$residue"
   printf 'collectorPort.state=%s\n' "$(port_state "${COLLECTOR_PORT:-}")" >> "$residue"
-  printf 'postgresPort.state=%s\n' "$(port_state "${PG_PORT:-}")" >> "$residue"
-  for state_label in servePort.state modelPort.state collectorPort.state postgresPort.state; do
+  for state_label in servePort.state modelPort.state collectorPort.state; do
     if grep -q "^$state_label=listening$" "$residue"; then
       TEARDOWN_FAILURE=1
     fi
@@ -262,8 +254,7 @@ trap on_exit EXIT INT TERM
 PORT="$(pick_port)" || fail "no free serve port in 13600-13799"
 MODEL_PORT="$(pick_port "$PORT")" || fail "no free model port in 13600-13799"
 COLLECTOR_PORT="$(pick_port "$PORT" "$MODEL_PORT")" || fail "no free collector port in 13600-13799"
-PG_PORT="$(pick_port "$PORT" "$MODEL_PORT" "$COLLECTOR_PORT")" || fail "no free PostgreSQL port in 13600-13799"
-say "ports: serve=$PORT model=$MODEL_PORT collector=$COLLECTOR_PORT postgres=$PG_PORT"
+say "ports: serve=$PORT model=$MODEL_PORT collector=$COLLECTOR_PORT"
 say "tenant: $TENANT"
 
 command -v node >/dev/null || fail "node is required"
@@ -271,9 +262,6 @@ command -v python3 >/dev/null || fail "python3 is required"
 command -v curl >/dev/null || fail "curl is required"
 command -v lsof >/dev/null || fail "lsof is required"
 command -v pgrep >/dev/null || fail "pgrep is required"
-command -v psql >/dev/null || fail "psql (PostgreSQL client) is required"
-command -v initdb >/dev/null || fail "initdb (PostgreSQL server tools) is required"
-command -v pg_ctl >/dev/null || fail "pg_ctl (PostgreSQL server tools) is required"
 
 BIN="${KEEL_E2E_BIN:-$WORK/keel}"
 if [[ "$SKIP_BUILD" != "1" ]]; then
@@ -282,14 +270,15 @@ if [[ "$SKIP_BUILD" != "1" ]]; then
 fi
 [[ -x "$BIN" ]] || fail "missing keel binary: $BIN"
 
-# ---- 2. throwaway PostgreSQL ----------------------------------------------
+# ---- 2. dedicated SQLite core file ----------------------------------------
 
-say "starting throwaway PostgreSQL on 127.0.0.1:$PG_PORT (database $DB_NAME)"
-DSN="$(temp_pg_start "$WORK/pg" "$PG_PORT" "$DB_NAME")" || { tail -40 "$WORK/pg/initdb.log" >&2 2>/dev/null || true; fail "initdb/pg_ctl failed"; }
-PG_STARTED=1
+DB_PATH="$WORK/$DB_NAME.db"
+rm -f "$DB_PATH" "$DB_PATH-wal" "$DB_PATH-shm" 2>/dev/null || true
+rm -rf "$DB_PATH.tenants" 2>/dev/null || true
+DSN="sqlite:$DB_PATH"
 printf '%s\n' "$DSN" > "$WORK/dsn"
 chmod 600 "$WORK/dsn"
-say "PostgreSQL ready: $(psql "$DSN" -Atc 'select version()' | head -1)"
+say "core storage: SQLite $DB_PATH (no PostgreSQL)"
 
 # ---- 3. secrets and model config ------------------------------------------
 
@@ -365,11 +354,10 @@ PROJECT="$WORK/serve-project"
 # shellcheck source=../lib/keel-project-config.sh
 source "$ROOT/scripts/lib/keel-project-config.sh"
 keel_write_serve_project "$PROJECT" \
-  --addr "127.0.0.1:$PORT" --auth local-only --tenant "$TENANT" --dsn-env KEEL_DSN >/dev/null \
+  --addr "127.0.0.1:$PORT" --auth local-only --tenant "$TENANT" --sqlite-path "$DB_PATH" >/dev/null \
   || fail "could not write $PROJECT/keel.toml"
 say "starting keel serve on 127.0.0.1:$PORT"
 KEEL_HOME="$WORK/home" \
-KEEL_DSN="$DSN" \
 KEEL_SECRET_KEY="$(cat "$SECRETS/secret.key")" \
 KEEL_MODELS_CONFIG="$WORK/models.json" \
 KEEL_ADMIN_KEY="$(cat "$SECRETS/admin.key")" \
@@ -392,6 +380,7 @@ export E2E_MODEL_LOG="$EVIDENCE/model-requests.jsonl"
 export E2E_OTLP_TOKEN_FILE="$SECRETS/otlp.token"
 export E2E_ADMIN_KEY_FILE="$SECRETS/admin.key"
 export E2E_DSN_FILE="$WORK/dsn"
+export E2E_REPO_ROOT="$ROOT"
 export E2E_COLLECTOR_PORT="$COLLECTOR_PORT"
 export E2E_MODEL_PORT="$MODEL_PORT"
 export E2E_HEAD_COMMIT="$(cd "$ROOT" && git rev-parse HEAD)"

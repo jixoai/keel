@@ -33,7 +33,7 @@ cursor never sees a partial twice
 4. **wakeups** — the handler subscribes to the process hub, which is woken by
    PostgreSQL `LISTEN/NOTIFY` on commit; a five-second fallback timer covers a
    dropped notification, and a 15-second heartbeat keeps intermediaries from
-   reaping an idle stream (`internal/httpapi/hub.go:188`, `internal/httpapi/server.go:1292`).
+   reaping an idle stream (`internal/httpapi/hub.go:187`, `internal/httpapi/server.go:1292`).
 5. **frames** — committed events are written as
    `id: <seq>\nevent: <kind>\ndata: <payload>\n\n`; the `seq` is the resume
    cursor (`internal/httpapi/server.go:1365`).
