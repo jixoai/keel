@@ -75,17 +75,48 @@ MUST NOT 出现裸 session id、MUST NOT 出现任何演示/演示数据入口�
 
 ### Requirement: 设置面
 
-设置 MUST 挂在 NativeShell 的二级导航上：全局主侧栏保持可见，设置分组由
-`secondaryNav`（`SETTINGS_GROUPS`）承载，内容区为 h-12 面包屑 + 分区页签 +
-max-w-4xl 内容列；390/手机隐藏二级列，由内容首页承载分组、分区入口与返回路径。
-不保留独立分组栏、分区栏或内容卡。分区至少：通用、外观、模型与 Provider、密钥、
-插件、快捷键、关于。
-模型/Provider MUST 以结构化表单呈现；原始 JSON 只在「高级」折叠内。
-密钥 MUST 只输入不回读。
+设置导航 MUST 是**二级菜单树**：一级为 `settings-nav.ts` 的 6 个分组，二级为分组内
+sections 直接嵌套显示；唯一 IA 表保持不变。设置路由 MUST NOT 使用 `NativeShell` 的
+`secondaryNav` 列，MUST NOT 出现页面内二级 tabs（`settings-section-tabs`）。≥1280 为
+卡片内左侧树列 `settings-nav`（宽 `SETTINGS_NAV_WIDTH_PX`）+ 阅读列
+`settings-content`；<1280 首页为单列树 `settings-home-nav`，分区页由面包屑按钮
+`settings-nav-button` 打开 `settings-nav-sheet`。展开态按设备持久化到
+`keel:settings:nav-expanded-groups`。分区至少：通用、外观、模型与 Provider、密钥、
+插件、快捷键、关于；模型/Provider MUST 以结构化表单呈现（原始 JSON 只在「高级」折叠
+内）；密钥 MUST 只输入不回读。
 
 #### Scenario: 配置不越界
 - **WHEN** 浏览工作区（非设置面）
 - **THEN** 除「本会话模型」chip 外不出现任何配置项
+
+#### Scenario: 宽屏树列与内容
+- **WHEN** 1440/1280 打开设置并进入外观分组的分区
+- **THEN** `settings-nav` 位于 `native-canvas` 内且在 `settings-content` 左侧，
+  `settings-nav-tree` 显示 6 个分组树项，当前分区树项被选中并有当前标记
+- **AND** 不存在 `settings-section-tabs`，也不存在设置路由的
+  `native-secondary-nav` 列
+
+#### Scenario: 展开、收起与持久化
+- **WHEN** 在树上按下折叠的分组行（或聚焦后按 Enter/Space/Right）
+- **THEN** 该分组树项 `aria-expanded` 为 true，其分区行出现，展开集合写入
+  `keel:settings:nav-expanded-groups`
+- **AND** 以该存储值重新打开应用时，该分组仍展开
+
+#### Scenario: 深链展开归属分组
+- **WHEN** 以 `/settings/secrets` 进入设置
+- **THEN** `account` 分组自动展开，`密钥` 树项被选中，内容显示密钥分区
+- **AND** 用户随后收起该分组时不再被强制展开
+
+#### Scenario: 窄屏与手机同一棵树
+- **WHEN** 768/1024 或 390 打开 `/settings`
+- **THEN** 页面不渲染 `settings-nav` 列，内容为单列树（`settings-home-nav`）
+- **AND** 进入分区后按 `settings-nav-button` 打开 `settings-nav-sheet`，其中是同一棵树；
+  按下分区后抽屉关闭并进入该分区
+
+#### Scenario: 权限不足的分区行
+- **WHEN** 缺少 `model.read` 时打开设置
+- **THEN** 模型分组的分区行带锁标记（`settings-nav-locked-models`）且仍可按下
+- **AND** 进入该分区显示页面级权限面，且不发出该分区的读取请求
 
 ### Requirement: 插件面与 TUI 行为
 
@@ -346,24 +377,6 @@ MUST 共用 20px gutter，项目 chip 触控高度 MUST ≥44px。NativeShell �
 - **WHEN** `/kit`、`?mode=kit`、默认 preview 或 `?mode=canvas` 渲染
 - **THEN** 每屏恰一个 `sg-shell`，`sg-shell-canvas` 与 `sg-shell-chrome` 存在，
   `sg-shell-scroll` 不存在，`?mode=shell` 仍为 preview-only
-
-### Requirement: 设置二级导航在浮层卡片内保持原生 slot
-
-设置路由 MUST 继续使用 `NativeShell` 的 `secondaryNav`（六组分组列），浮层模式下
-该列由 sg 的 `FloatingCard.leading` 挂在卡片内；MUST NOT 改映射为
-`floatingPanels.right`。手机 ≤767 仍隐藏该列并以内容内分组首页可达；分组点击 MUST
-切换设置内容且保持选中态与可访问名称。
-
-#### Scenario: 桌面设置分组切换
-
-- **WHEN** 在 1440/1280/1024/768 打开设置并点击一个分组行
-- **THEN** `native-secondary-nav` 位于 `native-canvas` 内，点击后设置内容变化并
-  保持该组选中
-
-#### Scenario: 手机设置
-
-- **WHEN** 视口 ≤767 打开设置
-- **THEN** 不渲染 `native-secondary-nav`，分组首页与返回路径仍在内容内可达
 
 ### Requirement: 右侧状态栏保留在 fill 内容列内，不改为 floatingPanels
 
