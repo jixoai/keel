@@ -37,8 +37,9 @@ import {
   SETTINGS_NAV_EXPANDED_STORAGE_KEY,
   settingsGroupEntry,
   settingsGroupOf,
-  SETTINGS_GROUPS,
   settingsSectionEntry,
+  settingsTreeNodeRows,
+  SETTINGS_GROUPS,
   settingsSectionsOfGroup,
   settingsTreeGroupId,
   settingsTreeSectionId,
@@ -65,14 +66,11 @@ let storageReadStarted = false;
 let storageSettled = false;
 let storageToken = 0;
 
-/** Reset the module state for tests. */
-export function resetSettingsNavTreeForTest(): void {
-  storageReadStarted = false;
-  storageSettled = false;
-  storageToken = 0;
-  settingsExpandedGroups.set(["models"]);
-  settingsNavCursor.set(null);
-}
+/** The destination whose owning group was last revealed by a route entry
+ * (module scope, not component-local: the drawer Sheet remounts its children
+ * on every open, and a remount must not force-reopen a group the reader just
+ * collapsed). */
+let revealedDestination = "";
 
 /** Write the expanded set in memory and (once the initial read settled, or
  * after any user change) to the device's storage. */
@@ -101,8 +99,9 @@ function onUserExpanded(treeIds: readonly string[]): void {
 }
 
 /** Reveal the group that owns the open section (a deep link must show its
- * section). Runs once per destination, so a later manual collapse stays
- * collapsed. The home (no section) never reveals: there the highlighted group
+ * section). Runs once per destination (tracked at module scope, so a drawer
+ * remount of the same destination does not reopen a group the reader
+ * collapsed). The home (no section) never reveals: there the highlighted group
  * is only the last visit, not a destination that has to be opened. Before the
  * storage read settles the reveal is memory-only: the read merges with it
  * instead of being clobbered. */
@@ -147,10 +146,10 @@ function restoreExpanded(revealedOwner: SettingsGroup | null): void {
 /** The tree items from the one IA table: each group is a folder with its
  * sections nested. `Tree` shows a folder's children only while it is open. */
 export function settingsNavTreeItems(): TreeItem[] {
-  return SETTINGS_GROUPS.map((group) => ({
-    id: settingsTreeGroupId(group.id),
-    label: t(group.labelKey as Parameters<typeof t>[0]),
-    children: settingsSectionsOfGroup(group.id).map((section) => ({
+  return settingsTreeNodeRows().map((row) => ({
+    id: settingsTreeGroupId(row.group.id),
+    label: t(row.group.labelKey as Parameters<typeof t>[0]),
+    children: row.sections.map((section) => ({
       id: settingsTreeSectionId(section.id),
       label: t(section.labelKey as Parameters<typeof t>[0]),
     })),
@@ -159,14 +158,17 @@ export function settingsNavTreeItems(): TreeItem[] {
 
 /** The tree's content height for an inline placement (home / sheet): one row
  * per visible group or section plus the frame padding. A pure helper so the
- * home and the sheet size the same tree the same way. */
-export function settingsNavContentHeight(expanded: readonly SettingsGroup[]): number {
+ * home and the sheet size the same tree the same way. `maxHeightPx` caps the
+ * result to the space a bounded container (the sheet) can give the tree; the
+ * caller wraps the tree in a scroll when the rows exceed it. */
+export function settingsNavContentHeight(expanded: readonly SettingsGroup[], maxHeightPx?: number): number {
   let rows = 0;
   for (const group of SETTINGS_GROUPS) {
     rows += 1;
     if (expanded.includes(group.id)) rows += settingsSectionsOfGroup(group.id).length;
   }
-  return rows * SETTINGS_NAV_ROW_HEIGHT_PX + TREE_FRAME_PADDING_PX;
+  const raw = rows * SETTINGS_NAV_ROW_HEIGHT_PX + TREE_FRAME_PADDING_PX;
+  return maxHeightPx === undefined ? raw : Math.min(raw, maxHeightPx);
 }
 
 export interface SettingsNavTreeProps {
@@ -178,8 +180,9 @@ export interface SettingsNavTreeProps {
   /** Open a section (URL, store, device memory and the permission gate stay
    * with the caller). */
   onSelectSection: (section: SettingsSection) => void;
-  /** Inline placements pass their computed height; the docked column fills the
-   * column (`flex: 1`). */
+  /** A placement with its own bounded height (the inline home tree, or the
+   * sheet's capped scroll) passes a getter; a placement that fills its column
+   * (the docked tree column) leaves it undefined and gets `flex: 1`. */
   height?: () => number | undefined;
   style?: StyleProp<ViewStyle>;
   testID?: string;
@@ -190,14 +193,14 @@ export interface SettingsNavTreeProps {
 export function SettingsNavTree(props: SettingsNavTreeProps) {
   // The reveal and cursor effects key on the destination, not on the expanded
   // set or the cursor: after the reader collapses the owning group or moves
-  // the cursor, the same destination stays as they left it.
-  let destination = "";
+  // the cursor, the same destination stays as they left it (also across a
+  // drawer remount of the tree, because the key lives at module scope).
   effect(() => {
     const section = props.activeSection();
     const group = props.activeGroup();
     const key = `${section ?? "home"}:${group}`;
-    if (key === destination) return;
-    destination = key;
+    if (key === revealedDestination) return;
+    revealedDestination = key;
     settingsNavCursor.set(section === null ? settingsTreeGroupId(group) : settingsTreeSectionId(section));
     revealGroup(section);
   });
@@ -317,7 +320,7 @@ export function SettingsNavTree(props: SettingsNavTreeProps) {
       reveal
       itemStyle={{ height: SETTINGS_NAV_ROW_HEIGHT_PX }}
       style={[
-        props.height ? { height: props.height() } : { flex: 1, minHeight: 0 },
+        settingsNavTreeStyle(props),
         props.style ?? null,
       ]}
       onExpandedChange={(event) => onUserExpanded(event.expanded)}
@@ -333,4 +336,14 @@ export function SettingsNavTree(props: SettingsNavTreeProps) {
       renderItem={row}
     />
   );
+}
+
+/** The tree's sizing: a placement that passes a height gets exactly that
+ * height (inline home / capped drawer scroll); otherwise it fills its column
+ * (`flex: 1, minHeight: 0`) and sg `Tree`'s own list scrolls its rows. The
+ * height getter is read here, inside the style prop, so an expanded-set change
+ * re-evaluates it. */
+function settingsNavTreeStyle(props: SettingsNavTreeProps): StyleProp<ViewStyle> {
+  const height = props.height?.();
+  return height !== undefined ? { height } : { flex: 1, minHeight: 0 };
 }

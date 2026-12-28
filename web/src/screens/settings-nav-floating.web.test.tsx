@@ -255,10 +255,65 @@ for (const width of [1024, 768]) {
       expect(sheet!.height).toBeGreaterThanOrEqual(card.height);
       expect(view.shows("id:settings-nav-tree")).toBe(true);
       expect(view.shows("id:settings-nav-section-plugins")).toBe(true);
+      // All six groups expanded: the drawer's tree is capped to the sheet's
+      // body height and scrolls its own list, so the last section (关于) stays
+      // reachable instead of pushing past the sheet (review #678 P1-2).
+      for (const group of SETTINGS_GROUPS) {
+        const row = view.accessibility(settingsTreeGroup(group.id));
+        if (row?.expanded !== true) {
+          await view.press(settingsTreeGroupRow(group.id));
+          await view.wait(150);
+        }
+      }
+      await view.wait(250);
+      const sheetPanel = view.layout("id:settings-nav-sheet-panel");
+      expect(sheetPanel).toBeDefined();
+      const drawerTree = view.layout("id:settings-nav-tree");
+      expect(drawerTree).toBeDefined();
+      expect(drawerTree!.height).toBeLessThanOrEqual(680 + 0.5);
+      expect(drawerTree!.y + drawerTree!.height).toBeLessThanOrEqual(sheetPanel!.y + sheetPanel!.height + 0.5);
+      for (let i = 0; i < 40; i += 1) {
+        const about = view.layout(settingsTreeSectionRow("about"));
+        if (about && !about.clipped) break;
+        await view.scroll("id:settings-nav-tree", 200);
+      }
+      const aboutRow = view.layout(settingsTreeSectionRow("about"));
+      expect(aboutRow).not.toBeNull();
+      expect(aboutRow!.clipped).toBe(false);
+      await view.press(settingsTreeSectionRow("about"));
+      await view.waitFor("id:settings-about", { timeout: 30_000 });
+      await view.wait(300);
+      expect(view.shows("id:settings-nav-sheet")).toBe(false);
+      expect(view.shows("id:settings-about")).toBe(true);
+      // Reopen the drawer on the about section, collapse the owning group
+      // (deployment), close and reopen: the group stays collapsed (review
+      // #678 P2-6 — the sheet remounts its tree children).
+      await view.press("id:settings-nav-button");
+      await view.waitFor("id:settings-nav-sheet", { timeout: 10_000 });
+      await view.wait(300);
+      if (view.accessibility(settingsTreeGroup("deployment"))?.expanded === true) {
+        await view.press(settingsTreeGroupRow("deployment"));
+        await view.wait(200);
+      }
+      expect(view.accessibility(settingsTreeGroup("deployment"))?.expanded).toBe(false);
+      await view.press("label:关闭");
+      await view.waitFor("id:settings-nav-sheet", { state: "gone", timeout: 10_000 });
+      await view.press("id:settings-nav-button");
+      await view.waitFor("id:settings-nav-sheet", { timeout: 10_000 });
+      await view.wait(300);
+      expect(view.accessibility(settingsTreeGroup("deployment"))?.expanded).toBe(false);
+      await view.press("label:关闭");
+      await view.waitFor("id:settings-nav-sheet", { state: "gone", timeout: 10_000 });
+
       // Press a section in the drawer (appearance group first): it closes and
       // the content moves.
-      await view.press(settingsTreeGroupRow("appearance"));
-      await view.wait(250);
+      await view.press("id:settings-nav-button");
+      await view.waitFor("id:settings-nav-sheet", { timeout: 10_000 });
+      await view.wait(300);
+      if (view.accessibility(settingsTreeGroup("appearance"))?.expanded !== true) {
+        await view.press(settingsTreeGroupRow("appearance"));
+        await view.wait(250);
+      }
       await view.press(settingsTreeSectionRow("general"));
       await view.waitFor("id:settings-general", { timeout: 30_000 });
       await view.wait(300);
@@ -313,7 +368,29 @@ for (const width of [360, 390]) {
       const sheetPanel = view.layout("id:settings-nav-sheet-panel");
       expect(sheetPanel).toBeDefined();
       expect(Math.abs(sheetPanel!.width - 280)).toBeLessThanOrEqual(1);
-      expect(view.layout("id:settings-nav-tree")).toBeDefined();
+      const phoneDrawerTree = view.layout("id:settings-nav-tree");
+      expect(phoneDrawerTree).toBeDefined();
+      // All-expanded at 390×844: the drawer tree caps to the sheet body and
+      // scrolls, so the last section (关于) is reachable on a phone too.
+      for (const group of SETTINGS_GROUPS) {
+        const row = view.accessibility(settingsTreeGroup(group.id));
+        if (row?.expanded !== true) {
+          await view.press(settingsTreeGroupRow(group.id));
+          await view.wait(150);
+        }
+      }
+      await view.wait(250);
+      const cappedTree = view.layout("id:settings-nav-tree");
+      expect(cappedTree!.height).toBeLessThanOrEqual(sheetPanel!.height);
+      expect(cappedTree!.y + cappedTree!.height).toBeLessThanOrEqual(sheetPanel!.y + sheetPanel!.height + 0.5);
+      for (let i = 0; i < 40; i += 1) {
+        const about = view.layout(settingsTreeSectionRow("about"));
+        if (about && !about.clipped) break;
+        await view.scroll("id:settings-nav-tree", 200);
+      }
+      const phoneAbout = view.layout(settingsTreeSectionRow("about"));
+      expect(phoneAbout).not.toBeNull();
+      expect(phoneAbout!.clipped).toBe(false);
       await view.press(settingsTreeSectionRow("models"));
       await view.waitFor("id:settings-current", { timeout: 30_000 });
       await view.wait(300);
@@ -325,6 +402,25 @@ for (const width of [360, 390]) {
     }, 120_000);
   }
 }
+
+test("WEB: 1280 — the expanded set persists across a reload (fresh app, same storage)", async () => {
+  const first = await app(1280, "dark");
+  if (!(await browserTarget(first))) return;
+  await openSettingsHome(first);
+  expect(first.accessibility(settingsTreeGroup("skills"))?.expanded).toBe(false);
+  await first.press(settingsTreeGroupRow("skills"));
+  await first.wait(300);
+  expect(first.accessibility(settingsTreeGroup("skills"))?.expanded).toBe(true);
+  const stored = first.storage();
+  expect(stored[SETTINGS_NAV_EXPANDED_STORAGE_KEY]?.includes("skills")).toBe(true);
+  // A fresh app with the stored snapshot is the reload: the expanded set is
+  // restored and the previously open group shows its sections nested.
+  const reloaded = await app(1280, "dark", { [SETTINGS_NAV_EXPANDED_STORAGE_KEY]: stored[SETTINGS_NAV_EXPANDED_STORAGE_KEY]! });
+  if (!(await browserTarget(reloaded))) return;
+  await openSettingsHome(reloaded);
+  expect(reloaded.accessibility(settingsTreeGroup("skills"))?.expanded).toBe(true);
+  expect(reloaded.shows(settingsTreeSectionRow("plugins"))).toBe(true);
+}, 120_000);
 
 test("WEB: 1280 — tree ink, selected pane and drawer/button controls clear WCAG AA in light/dark", async () => {
   for (const scheme of ["light", "dark"] as const) {

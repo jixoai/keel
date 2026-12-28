@@ -27,7 +27,7 @@
 - [x] 1.1 `settings-nav.ts`: tree id helpers (`settingsTreeGroupId`,
       `settingsTreeSectionId`, `parseSettingsTreeId`), `settingsTreeNodeRows()`,
       expanded-set normalization/parse/serialize (`TREE` storage key
-      `keel:settings:nav-expanded-groups`), `settingsNavRevealGroup`.
+      `keel:settings:nav-expanded-groups`).
       Evidence: `settings-nav.test.ts` (pure cases).
 - [x] 1.2 `settings-frame.tsx`: `settingsNavDocked(viewportWidthPx)` (1280 wide
       breakpoint) beside the existing `settingsPhoneLayout`.
@@ -39,8 +39,8 @@
       sections nested; active section highlighted (`aria-selected`, current
       check); owning group shows active path; permission-known-missing section
       carries lock mark (`settings-nav-locked-<section>`) and stays pressable;
-      rows 44px touch / 38px pointer; keyboard via sg `Tree` (Up/Down, Left/
-      Right, Enter/Space, `aria-expanded`, focus-visible); group press toggles
+      rows 44px (`rowHeight.base`) at every width; keyboard via sg `Tree` (Up/Down,
+      Left/Right, Enter/Space, `aria-expanded`, focus-visible); group press toggles
       (no navigation), section press opens, Enter on section opens; testIDs
       `settings-nav-tree`, `settings-nav-group-<g>`, `settings-nav-section-<s>`.
 - [x] 2.2 Expanded state: module signal persisted to `Storage`; storage read
@@ -88,9 +88,8 @@
       `scripts/kit-imports.mjs`, `kit-size-lint.mjs`, `sg-no-style-override.mjs`,
       `solid-glass-imports.mjs`, `ui-doctrine-lint.mjs`, `ui-alignment.mjs`,
       `kit-disposition.mjs`, `web-tests-shards.mjs --check`, `git diff --check`.
-      Evidence: gate transcript in the PR/report; TUI 13/13 IA, 13/13 web
-      geometry, 10/10 pure, 10/10 models web, 10/10 secrets, 3/3 about, 40/40
-      books, 35/36+ page-gate/models, all static gates clean.
+      Evidence: gate transcript in the PR/report; TUI 16/16 IA, web geometry and
+      pure/model/page-gate books suites green, all static gates clean.
 - [x] 4.2 Script-generated design board `design/672-settings-nav-tree/index.html`
       + before/after `shots/` at 360/390/768/1024/1280/1440 dark+light; change
       evidence `openspec/changes/keel-settings-nav-tree/evidence/` report

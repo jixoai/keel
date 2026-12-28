@@ -40,7 +40,7 @@
 //     --base-commit e31f57613 --diff-base e31f57613 --code-commit <HEAD>
 //
 // Environment: CHROME_PATH (default installed Chrome).
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { createServer } from "node:http";
 import {
@@ -67,12 +67,24 @@ const arg = (name, fallback) => {
 };
 const outDesign = path.join(REPO, "design/672-settings-nav-tree");
 const outEvidence = path.join(REPO, "openspec/changes/keel-settings-nav-tree/evidence");
+const repoRef = (file) => path.relative(REPO, file).split(path.sep).join("/");
+/** A path relative to the board's own directory (the board's <img src>
+ * resolves from `design/672-settings-nav-tree/`). The shots maps keep
+ * repo-relative paths so each HTML file derives its own relative src. */
+const boardRef = (file) => path.relative(outDesign, file).split(path.sep).join("/");
+const boardSrc = (repoFile) => boardRef(path.join(REPO, repoFile));
+/** A path relative to the evidence directory (report.html's <img src>). */
+const evidenceRef = (file) => path.relative(outEvidence, file).split(path.sep).join("/");
+const evidenceSrc = (repoFile) => evidenceRef(path.join(REPO, repoFile));
+function resolveCommit(value) {
+  return execFileSync("git", ["-C", REPO, "rev-parse", "--verify", `${value}^{commit}`], { encoding: "utf8" }).trim();
+}
 const builds = {
   before: path.resolve(arg("before", "/private/tmp/keel-672-builds/before/Keel")),
   after: path.resolve(arg("after", "/private/tmp/keel-672-builds/after/Keel")),
 };
-const baseCommit = arg("base-commit", "e31f57613");
-const codeCommit = arg("code-commit", "HEAD");
+const baseCommit = resolveCommit(arg("base-commit", "e31f57613"));
+const codeCommit = resolveCommit(arg("code-commit", "HEAD"));
 const CHROME = process.env.CHROME_PATH || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const VIEWPORTS = [
   { name: "360", width: 360, height: 800 },
@@ -89,6 +101,43 @@ const STORED_GROUPS = "keel:settings:nav-expanded-groups";
 const HOST_STORED_GROUPS = "nsh:com.fde2e.keel:keel:settings:nav-expanded-groups";
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const sha256 = (buf) => createHash("sha256").update(buf).digest("hex");
+/** Tracked source modifications present when the capture began (evidence and
+ * design outputs it writes are excluded, because the capture overwrites them). */
+function sourceDirtyAtStart() {
+  return execFileSync("git", ["-C", REPO, "status", "--porcelain", "--untracked-files=no"], { encoding: "utf8" })
+    .split("\n")
+    .map((line) => line.slice(3).trim())
+    .filter(Boolean)
+    .filter((file) => !file.startsWith(repoRef(outEvidence) + "/"))
+    .filter((file) => !file.startsWith(repoRef(outDesign) + "/"));
+}
+const dirtyAtCapture = sourceDirtyAtStart();
+
+/** The board's IA map is derived from the one table in settings-nav.ts and
+ * the zh-CN locale (no second list in this generator). */
+function readSettingsIa() {
+  const source = readFileSync(path.join(REPO, "web/src/screens/settings-nav.ts"), "utf8");
+  const locale = JSON.parse(readFileSync(path.join(REPO, "web/locales/zh-CN.json"), "utf8"));
+  const groupsBlock = source.match(/export const SETTINGS_GROUPS[^=]*=\s*\[([\s\S]*?)\];/);
+  const sectionsBlock = source.match(/export const SETTINGS_SECTIONS[^=]*=\s*\[([\s\S]*?)\];/);
+  if (!groupsBlock || !sectionsBlock) throw new Error("settings-nav.ts: could not locate SETTINGS_GROUPS / SETTINGS_SECTIONS");
+  const groups = [];
+  const groupPattern = /id:\s*"([^"]+)",\s*labelKey:\s*"([^"]+)"/g;
+  for (const match of groupsBlock[1].matchAll(groupPattern)) {
+    groups.push({ id: match[1], label: locale[match[2]] ?? match[2], sections: [] });
+  }
+  const sectionPattern = /id:\s*"([^"]+)",\s*group:\s*"([^"]+)",\s*labelKey:\s*"([^"]+)"/g;
+  for (const match of sectionsBlock[1].matchAll(sectionPattern)) {
+    const owner = groups.find((group) => group.id === match[2]);
+    if (!owner) throw new Error(`settings-nav.ts: section ${match[1]} names unknown group ${match[2]}`);
+    owner.sections.push({ id: match[1], label: locale[match[3]] ?? match[3] });
+  }
+  if (groups.length === 0 || groups.some((group) => group.sections.length === 0)) {
+    throw new Error("settings-nav.ts: IA parse produced an empty group");
+  }
+  return groups;
+}
+const settingsIa = readSettingsIa();
 
 const MIME = {
   ".html": "text/html; charset=utf-8",
@@ -500,8 +549,12 @@ function decodePng(buffer) {
   let sum = 0;
   let min = 1;
   let max = 0;
-  const sample = 40;
-  const step = Math.max(1, Math.floor((width * height) / sample));
+  let count = 0;
+  // Sample the RECONSTRUCTED scanlines (filtered PNG rows), not the raw
+  // deflate bytes: filtered bytes are deltas, so reading them directly framed
+  // any dark or smooth image as blank (review #678 P2-5).
+  const step = Math.max(1, Math.floor((width * height) / 4000));
+  let pixelIndex = 0;
   for (let y = 0; y < height; y++) {
     const filter = raw[position++];
     const row = Buffer.from(raw.subarray(position, position + stride));
@@ -523,17 +576,21 @@ function decodePng(buffer) {
       }
       row[x] = value & 0xff;
     }
+    for (let x = 0; x < width; x++) {
+      const base = x * bpp;
+      // Skip the alpha byte: the luminance is the RGB channels.
+      const lum = 0.2126 * (row[base] / 255) + 0.7152 * (row[base + 1] / 255) + 0.0722 * (row[base + 2] / 255);
+      if (pixelIndex % step === 0) {
+        sum += lum;
+        count += 1;
+        if (lum < min) min = lum;
+        if (lum > max) max = lum;
+      }
+      pixelIndex += 1;
+    }
     previous = row;
   }
-  for (let i = 0; i < width * height; i += step) {
-    const base = i * bpp;
-    const lum = 0.2126 * (raw[base] / 255) + 0.7152 * (raw[base + 1] / 255) + 0.0722 * (raw[base + 2] / 255);
-    sum += lum;
-    if (lum < min) min = lum;
-    if (lum > max) max = lum;
-  }
-  const count = Math.ceil((width * height) / step);
-  return { width, height, averageLuminance: sum / count, minLuminance: min, maxLuminance: max };
+  return { width, height, averageLuminance: sum / Math.max(1, count), minLuminance: min, maxLuminance: max };
 }
 
 // ---- main ------------------------------------------------------------------
@@ -573,7 +630,7 @@ async function capture(cx, {
   const buffer = await cx.screenshot(file);
   const png = decodePng(buffer);
   const facts = await cx.evaluate(FACTS);
-  shots[phase][`${viewport.name}-${theme}-${screen}`] = path.relative(REPO, file).split(path.sep).join("/");
+  shots[phase][`${viewport.name}-${theme}-${screen}`] = repoRef(file);
   metadata.push({
     phase,
     screen,
@@ -581,7 +638,7 @@ async function capture(cx, {
     theme,
     width: png.width,
     height: png.height,
-    file: path.relative(REPO, file).split(path.sep).join("/"),
+    file: repoRef(file),
     sha256: sha256(buffer),
     averageLuminance: Number(png.averageLuminance.toFixed(4)),
     nonBlank: png.maxLuminance - png.minLuminance > 0.02,
@@ -634,7 +691,7 @@ async function drivePhase(cx, phase, baseUrl) {
           note(`before/${viewport.name}/${theme}: baseline section page shows the page-internal section tabs`,
             sectionShot.facts.hasSettingsTabs, `tabs=${sectionShot.facts.hasSettingsTabs}`);
         } catch (error) {
-          console.error(`before/${viewport.name}/${theme}: section capture skipped — ${error.message}`);
+          note(`before/${viewport.name}/${theme}: section page capture`, false, `capture failed: ${error.message}`);
         }
         continue;
       }
@@ -810,13 +867,38 @@ async function captureSpecials(cx, afterUrl) {
   note("after/specials: pressing the locked section shows the page-level permission face, no model body",
     deniedSection.hasSettingsPermission && !deniedSection.hasSettingsCurrent && deniedSection.hasLockedModels,
     `permission=${deniedSection.hasSettingsPermission} current=${deniedSection.hasSettingsCurrent} locked=${deniedSection.hasLockedModels}`);
-  const deniedShot = await cx.screenshot(path.join(outDesign, "shots", "after", "denied-1280-dark.png"));
-  shots.after["1280-dark-denied"] = path.relative(REPO, path.join(outDesign, "shots", "after", "denied-1280-dark.png")).split(path.sep).join("/");
+  const deniedFile = path.join(outDesign, "shots", "after", "denied-1280-dark.png");
+  const deniedShot = await cx.screenshot(deniedFile);
+  const deniedPng = decodePng(deniedShot);
+  shots.after["1280-dark-denied"] = repoRef(deniedFile);
   metadata.push({
-    phase: "after", screen: "denied", viewport: "1280", theme: "dark", width: decodePng(deniedShot).width, height: decodePng(deniedShot).height,
-    file: shots.after["1280-dark-denied"], sha256: sha256(deniedShot),
-    averageLuminance: Number(decodePng(deniedShot).averageLuminance.toFixed(4)), nonBlank: true,
+    phase: "after", screen: "denied", viewport: "1280", theme: "dark", width: deniedPng.width, height: deniedPng.height,
+    file: repoRef(deniedFile), sha256: sha256(deniedShot),
+    averageLuminance: Number(deniedPng.averageLuminance.toFixed(4)),
+    nonBlank: deniedPng.maxLuminance - deniedPng.minLuminance > 0.02,
   });
+}
+
+/** The capture matrix every run must produce: before = home + section per
+ * viewport/theme; after = home + expanded + section per viewport/theme, a
+ * drawer for the <1280 bands, and the denied 1280 dark shot. */
+function expectedCaptureSlots() {
+  const slots = [];
+  const denied = { phase: "after", screen: "denied", viewport: "1280", theme: "dark", width: 1280, height: 900 };
+  for (const viewport of VIEWPORTS) {
+    for (const theme of THEMES) {
+      slots.push({ phase: "before", screen: "home", viewport: viewport.name, theme, width: viewport.width, height: viewport.height });
+      slots.push({ phase: "before", screen: "section", viewport: viewport.name, theme, width: viewport.width, height: viewport.height });
+      slots.push({ phase: "after", screen: "home", viewport: viewport.name, theme, width: viewport.width, height: viewport.height });
+      slots.push({ phase: "after", screen: "expanded", viewport: viewport.name, theme, width: viewport.width, height: viewport.height });
+      slots.push({ phase: "after", screen: "section", viewport: viewport.name, theme, width: viewport.width, height: viewport.height });
+      if (viewport.width < 1280) {
+        slots.push({ phase: "after", screen: "drawer", viewport: viewport.name, theme, width: viewport.width, height: viewport.height });
+      }
+    }
+  }
+  slots.push(denied);
+  return slots;
 }
 
 async function main() {
@@ -861,6 +943,51 @@ async function main() {
     return { sha256: hash.digest("hex"), files };
   };
 
+  // Capture-completeness checks: every expected slot must have a screenshot of
+  // the exact expected viewport pixels and non-blank reconstructed luminance.
+  const expectedSlots = expectedCaptureSlots();
+  const bySlot = new Map(metadata.map((entry) => [`${entry.phase}/${entry.viewport}/${entry.theme}/${entry.screen}`, entry]));
+  const missingSlots = expectedSlots.filter((slot) => !bySlot.has(`${slot.phase}/${slot.viewport}/${slot.theme}/${slot.screen}`));
+  const uncovered = missingSlots.map((slot) => `${slot.phase}/${slot.viewport}/${slot.theme}/${slot.screen}`);
+  note("capture matrix: every expected slot was captured",
+    missingSlots.length === 0 && metadata.length === expectedSlots.length,
+    `expected=${expectedSlots.length} captured=${metadata.length} missing=${uncovered.join(",") || "none"}`);
+  const blankEntries = metadata.filter((entry) => entry.nonBlank !== true);
+  note("capture metadata: every screenshot is non-blank (reconstructed luminance range > 0.02)",
+    blankEntries.length === 0,
+    blankEntries.length ? blankEntries.map((entry) => entry.file).join(", ") : `${metadata.length} captures non-blank`);
+  const wrongDimensions = expectedSlots.filter((slot) => {
+    const entry = bySlot.get(`${slot.phase}/${slot.viewport}/${slot.theme}/${slot.screen}`);
+    return entry && (entry.width !== slot.width || entry.height !== slot.height);
+  });
+  const extraDimensions = metadata.filter((entry) => {
+    const slot = expectedSlots.find((candidate) =>
+      candidate.phase === entry.phase && candidate.viewport === entry.viewport &&
+      candidate.theme === entry.theme && candidate.screen === entry.screen);
+    return !slot || slot.width !== entry.width || slot.height !== entry.height;
+  });
+  note("capture metadata: every screenshot has the exact expected pixel dimensions",
+    wrongDimensions.length === 0 && extraDimensions.length === 0,
+    wrongDimensions.concat(extraDimensions).map((entry) => `${entry.phase}/${entry.viewport}/${entry.theme}/${entry.screen}=` +
+      `${entry.width}x${entry.height}`).join(", ") || `${metadata.length} captures checked`);
+  // The metadata list and shots map must agree (no silent missing shot in the board).
+  const shotsAfterKeys = new Set(Object.values(shots.after));
+  const missingFromShots = metadata.filter((entry) => entry.phase === "after" && !shotsAfterKeys.has(entry.file));
+  note("capture metadata: every after capture is published into the board shots map",
+    missingFromShots.length === 0, missingFromShots.map((entry) => entry.file).join(", ") || `${shotsAfterKeys.size} board shots`);
+
+  // ---- image reference integrity (checked after HTML rendering) ----
+  function missingImageRefs(htmlPath, html) {
+    const dir = path.dirname(htmlPath);
+    const missing = [];
+    for (const match of html.matchAll(/<img\b[^>]*\bsrc="([^"]+)"/g)) {
+      const src = match[1];
+      if (/^(https?:|data:)/.test(src)) continue;
+      if (!existsSync(path.resolve(dir, src))) missing.push(src);
+    }
+    return missing;
+  }
+
   // ---- design board HTML (generated; mock-free: real screenshots only) ----
   const board = `<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -894,36 +1021,27 @@ code{font:12px ui-monospace,SFMono-Regular,Menlo,monospace}
 <span class="chip">after head <b>${codeCommit.slice(0, 10)}</b></span>
 <span class="chip">assertions <b>${assertions.length - failures.length}/${assertions.length}</b></span>
 <span class="chip">matrix <b>360 / 390 / 768 / 1024 / 1280 / 1440 × light / dark</b></span>
-<span class="chip">UNCOVERED <b>0</b></span>
+<span class="chip">UNCOVERED <b>${uncovered.length}</b></span>
+<span class="chip">sourceDirtyAtCapture <b>${dirtyAtCapture.length}</b></span>
 </div>
 
-<h2>IA（来自 web/src/screens/settings-nav.ts 唯一表）</h2>
-<div class="ia">${(() => {
-  const groups = [
-    ["账号与安全", ["当前账号", "密钥"]],
-    ["模型与 Provider", ["模型接入"]],
-    ["技能与插件", ["技能", "插件"]],
-    ["团队与权限", ["团队与权限"]],
-    ["外观与动画", ["外观", "通用", "快捷键"]],
-    ["部署与诊断", ["存储", "检查点", "设备", "能力", "关于"]],
-  ];
-  return groups.map(([g, sections]) => `<div class="g"><b>${g}</b><ul>${sections.map((s) => `<li>${s}</li>`).join("")}</ul></div>`).join("");
-})()}</div>
+<h2>IA（脚本从 web/src/screens/settings-nav.ts 唯一表 + zh-CN 词条解析：${settingsIa.length} 组 / ${settingsIa.reduce((total, group) => total + group.sections.length, 0)} 分区）</h2>
+<div class="ia">${settingsIa.map((group) => `<div class="g"><b>${group.label}</b><ul>${group.sections.map((section) => `<li>${section.label}</li>`).join("")}</ul></div>`).join("")}</div>
 
 <h2>Before → After（1280 深色）</h2>
 <div class="pair">
-<figure><img src="${shots.before["1280-dark-home"]}" alt="before home 1280 dark"><figcaption>before · 1280 dark · 平铺分组列 + 首页分组卡（旧）</figcaption></figure>
-<figure><img src="${shots.after["1280-dark-home"]}" alt="after home 1280 dark"><figcaption>after · 1280 dark · 左侧树列（分组可展开，sections 嵌套）+ 首页分组卡</figcaption></figure>
-<figure><img src="${shots.before["1280-dark-section"]}" alt="before section 1280 dark"><figcaption>before · 1280 dark · 分区页是页面内 tabs（旧）</figcaption></figure>
-<figure><img src="${shots.after["1280-dark-section"]}" alt="after section 1280 dark"><figcaption>after · 1280 dark · 分区页树列保持停靠，无页面内 tabs</figcaption></figure>
+<figure><img src="${boardSrc(shots.before["1280-dark-home"])}" alt="before home 1280 dark"><figcaption>before · 1280 dark · 平铺分组列 + 首页分组卡（旧）</figcaption></figure>
+<figure><img src="${boardSrc(shots.after["1280-dark-home"])}" alt="after home 1280 dark"><figcaption>after · 1280 dark · 左侧树列（分组可展开，sections 嵌套）+ 首页分组卡</figcaption></figure>
+<figure><img src="${boardSrc(shots.before["1280-dark-section"])}" alt="before section 1280 dark"><figcaption>before · 1280 dark · 分区页是页面内 tabs（旧）</figcaption></figure>
+<figure><img src="${boardSrc(shots.after["1280-dark-section"])}" alt="after section 1280 dark"><figcaption>after · 1280 dark · 分区页树列保持停靠，无页面内 tabs</figcaption></figure>
 </div>
 
 <h2>Before → After（768 浅色）</h2>
 <div class="pair">
-<figure><img src="${shots.before["768-light-home"]}" alt="before home 768 light"><figcaption>before · 768 light · 分组列 + 首页分组卡（旧）</figcaption></figure>
-<figure><img src="${shots.after["768-light-home"]}" alt="after home 768 light"><figcaption>after · 768 light · 首页单列树（同一棵树）</figcaption></figure>
-<figure><img src="${shots.before["768-light-section"]}" alt="before section 768 light"><figcaption>before · 768 light · 页面内 tabs（旧）</figcaption></figure>
-<figure><img src="${shots.after["768-light-section"]}" alt="after section 768 light"><figcaption>after · 768 light · 分区页（面包屑导航按钮打开抽屉）</figcaption></figure>
+<figure><img src="${boardSrc(shots.before["768-light-home"])}" alt="before home 768 light"><figcaption>before · 768 light · 分组列 + 首页分组卡（旧）</figcaption></figure>
+<figure><img src="${boardSrc(shots.after["768-light-home"])}" alt="after home 768 light"><figcaption>after · 768 light · 首页单列树（同一棵树）</figcaption></figure>
+<figure><img src="${boardSrc(shots.before["768-light-section"])}" alt="before section 768 light"><figcaption>before · 768 light · 页面内 tabs（旧）</figcaption></figure>
+<figure><img src="${boardSrc(shots.after["768-light-section"])}" alt="after section 768 light"><figcaption>after · 768 light · 分区页（面包屑导航按钮打开抽屉）</figcaption></figure>
 </div>
 
 <h2>After · 各宽度矩阵</h2>
@@ -931,11 +1049,11 @@ ${[["home", "首页"], ["section", "分区页"], ["expanded", "展开分组"], [
 <h3 style="font-size:14px;margin:18px 0 6px">${label}</h3>
 <div class="grid">${VIEWPORTS.map((viewport) => THEMES.map((theme) => {
   const file = shots.after[`${viewport.name}-${theme}-${screen}`];
-  return file ? `<figure><img src="${file}" alt="after ${screen} ${viewport.name} ${theme}"><figcaption>${screen} · ${viewport.name} · ${theme}</figcaption></figure>` : "";
+  return file ? `<figure><img src="${boardSrc(file)}" alt="after ${screen} ${viewport.name} ${theme}"><figcaption>${screen} · ${viewport.name} · ${theme}</figcaption></figure>` : "";
 }).join("")).join("")}</div>`).join("")}
 
 <h2>权限：denyModelRead（锁标记 + 页面级权限面）</h2>
-<div class="grid"><figure><img src="${shots.after["1280-dark-denied"]}" alt="after denied"><figcaption>after · 1280 dark · 缺少 model.read：树行锁标记 + 权限面</figcaption></figure></div>
+<div class="grid"><figure><img src="${boardSrc(shots.after["1280-dark-denied"])}" alt="after denied"><figcaption>after · 1280 dark · 缺少 model.read：树行锁标记 + 权限面</figcaption></figure></div>
 
 <h2>断言（脚本实测，非手写）</h2>
 <table><thead><tr><th>结果</th><th>断言</th><th>实测</th></tr></thead><tbody>
@@ -961,6 +1079,10 @@ ${assertions.map((entry) => `<tr><td class="${entry.pass ? "pass" : "fail"}">${e
       designSample: false,
       generatedBy: "scripts/settings-nav-tree-evidence.mjs",
       screenshots: metadata.filter((entry) => entry.phase === "after").map((entry) => entry.file),
+      codeCommit,
+      baseCommit,
+      sourceDirtyAtCapture: dirtyAtCapture,
+      uncovered,
       knownLimitations: [
         "Screenshots are real packaged-web-build captures (before e31f57613 / after branch) driven by headless Chrome over CDP; the native macOS/Windows host is not captured.",
         "Only zh-CN copy is captured; en copy is pinned by the settings-ia TUI suite.",
@@ -976,12 +1098,14 @@ ${assertions.map((entry) => `<tr><td class="${entry.pass ? "pass" : "fail"}">${e
     after: { build: path.relative(REPO, builds.after), package: packageHash(builds.after) },
     baseCommit,
     codeCommit,
+    sourceDirtyAtCapture: dirtyAtCapture,
     matrix: { viewports: VIEWPORTS.map((v) => v.name), themes: THEMES, locale: "zh-CN" },
     assertions,
-    summary: { total: assertions.length, passed: assertions.length - failures.length, failed: failures.length },
+    summary: { total: assertions.length, passed: assertions.length - failures.length, failed: failures.length, uncovered: uncovered.length },
     shots: shots.after,
     metadata,
-    uncovered: 0,
+    uncovered: uncovered.length,
+    uncoveredSlots: uncovered,
   };
   writeFileSync(path.join(outEvidence, "report.json"), JSON.stringify(report, null, 2));
   const reportHtml = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>keel-settings-nav-tree evidence</title>
@@ -990,17 +1114,41 @@ ${assertions.map((entry) => `<tr><td class="${entry.pass ? "pass" : "fail"}">${e
 <p>base <code>${baseCommit}</code> · code <code>${codeCommit}</code> · generated ${new Date().toISOString()}</p>
 <div class="card">assertions <b>${assertions.length - failures.length}/${assertions.length}</b></div>
 <div class="card">failed <b>${failures.length}</b></div>
-<div class="card">UNCOVERED <b>0</b></div>
+<div class="card">UNCOVERED <b>${uncovered.length}</b></div>
+<div class="card">sourceDirtyAtCapture <b>${dirtyAtCapture.length}</b></div>
 <div class="card">packages before <code>${report.before.package.sha256.slice(0, 12)}</code> after <code>${report.after.package.sha256.slice(0, 12)}</code></div>
 <h2>Assertions</h2><table><thead><tr><th>result</th><th>name</th><th>detail</th></tr></thead><tbody>
 ${assertions.map((entry) => `<tr><td class="${entry.pass ? "pass" : "fail"}">${entry.pass ? "PASS" : "FAIL"}</td><td>${entry.name}</td><td><code>${(entry.detail || "").replace(/</g, "&lt;")}</code></td></tr>`).join("\n")}
 </tbody></table>
-<h2>After captures</h2><div class="grid">${Object.entries(shots.after).map(([key, file]) => `<figure><img src="../../../../${file}" alt="${key}"><figcaption>${key}</figcaption></figure>`).join("")}</div>
+<h2>After captures</h2><div class="grid">${Object.entries(shots.after).map(([key, file]) => `<figure><img src="${evidenceSrc(file)}" alt="${key}"><figcaption>${key}</figcaption></figure>`).join("")}</div>
 <p>Generated by <code>scripts/settings-nav-tree-evidence.mjs</code>; numbers and screenshots are not hand-written.</p></body></html>`;
   writeFileSync(path.join(outEvidence, "report.html"), reportHtml);
 
-  console.log(`evidence: ${metadata.length} captures, ${assertions.length} assertions, ${failures.length} failed, UNCOVERED=0`);
-  if (failures.length > 0) process.exit(1);
+  // Every <img src> in the board and report must resolve relative to its own
+  // HTML file (the pre-review board pointed at repo-root paths and rendered
+  // broken images in the design viewer).
+  const boardImgs = missingImageRefs(path.join(outDesign, "index.html"), board);
+  note("design board: every <img src> resolves relative to design/672-settings-nav-tree",
+    boardImgs.length === 0, boardImgs.join(", ") || "all board images exist");
+  const reportImgs = missingImageRefs(path.join(outEvidence, "report.html"), reportHtml);
+  note("evidence report: every <img src> resolves relative to the evidence directory",
+    reportImgs.length === 0, reportImgs.join(", ") || "all report images exist");
+
+  // Re-write the report JSON after the HTML checker assertions are appended
+  // (so the report records its own image-integrity proof).
+  report.assertions = assertions;
+  report.summary = { total: assertions.length, passed: assertions.length - failures.length, failed: failures.length, uncovered: uncovered.length };
+  report.uncoveredSlots = uncovered;
+  writeFileSync(path.join(outEvidence, "report.json"), JSON.stringify(report, null, 2));
+  // Re-render report.html with the final assertion table too.
+  const finalReportHtml = reportHtml.replace(/<h2>Assertions<\/h2>[\s\S]*?<h2>After captures<\/h2>/, (match) => {
+    const rows = assertions.map((entry) => `<tr><td class="${entry.pass ? "pass" : "fail"}">${entry.pass ? "PASS" : "FAIL"}</td><td>${entry.name}</td><td><code>${(entry.detail || "").replace(/</g, "&lt;")}</code></td></tr>`).join("\n");
+    return `<h2>Assertions</h2><table><thead><tr><th>result</th><th>name</th><th>detail</th></tr></thead><tbody>\n${rows}\n</tbody></table>\n<h2>After captures</h2>`;
+  });
+  writeFileSync(path.join(outEvidence, "report.html"), finalReportHtml);
+
+  console.log(`evidence: ${metadata.length} captures, ${assertions.length} assertions, ${failures.length} failed, UNCOVERED=${uncovered.length}`);
+  if (failures.length > 0 || uncovered.length > 0) process.exit(1);
 }
 
 main().catch((error) => {

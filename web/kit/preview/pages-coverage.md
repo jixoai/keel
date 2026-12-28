@@ -32,7 +32,7 @@ remaining slices from issue #464.
 | session-status-pane | composite | uncovered | | P-2 · @warbler1 | SessionStatusPane 是工作区内容列的右侧栏，需要打开的会话与 usage/tool/plugin 读取 fixture；P-2。 |
 | system-bar | composite | uncovered | | P-3 · @warbler1 | SystemBar/Overlays 是 app 根层 UI，需要完整的 notices/overlay 宿主；P-3。 |
 | settings-screen | composite | uncovered | | P-2 · @warbler1 | SettingsScreen 整页（P-2）。 |
-| settings-frame | composite | uncovered | | P-2 · @warbler1 | settings-frame 的内容框架（分组导航由 NativeShell secondaryNav 承担；P-2）。 |
+| settings-frame | composite | uncovered | | P-2 · @warbler1 | settings-frame 的内容框架（设置导航树由页面自绘：≥1280 停靠树列、<1280 首页单列树/左抽屉；P-2）。 |
 | board-queue | composite | uncovered | | P-2 · @warbler1 | Board queue 视图（P-2）。 |
 | board-task | composite | uncovered | | P-2 · @warbler1 | Board task 详情（P-2）。 |
 | board-automation | composite | uncovered | | P-2 · @warbler1 | Board automation 视图（P-2）。 |

@@ -120,7 +120,7 @@ Baseline: `origin/main` `e31f57613`; pinned nsh 0.11.0; pinned sg
   (sg's documented extension point; no style overrides of sg components):
   - sg `Tree` keeps its panel face (`panel()`), list padding, hover/selected/
     focus-visible/disabled state classes and tokens; we pass only `itemStyle`
-    height (38 px pointer / 44 px touch `touchTarget`), `style` sizing
+    height (44 px, the touch floor `rowHeight.base` at every width), `style` sizing
     (`flex: 1, minHeight: 0` docked; computed height inline/sheet), `items`,
     `expanded`, `selected`, `reveal`, `renderItem` and the event callbacks.
   - Group row: 12 px chevron (rotates 90° when expanded), 14 px group icon,
@@ -153,8 +153,8 @@ Baseline: `origin/main` `e31f57613`; pinned nsh 0.11.0; pinned sg
 - Keyboard: sg `Tree` focus stop, Up/Down selection, Left/Right collapse/
   expand/move, Home/End, Enter (leaf → open, folder → toggle), `aria-expanded`
   on tree items, `aria-level`, `aria-selected`, sg's `focus-visible` outline
-  on the tree item; touch rows 44 px (`touchTarget`), pointer 38 px
-  (`rowHeight.line`).
+  on the tree item; rows are 44 px (`rowHeight.base`) at every width — the
+  touch/pointer shared hit band.
 - Drawer (`Sheet`, <1280 section pages): pinned sg `Sheet` is on nsh/base's
   native `Dialog` layer — `role="dialog"`, focus lands inside, Tab is trapped,
   Escape/backdrop close and focus restore are sg's contract.

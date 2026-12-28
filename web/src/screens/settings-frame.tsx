@@ -29,9 +29,9 @@ import {
   box,
   Button,
   color,
-  corners,
   focusRing,
   glassState,
+  overlayHeight,
   PANE_BREAKPOINT_DESKTOP_PX,
   PANE_BREAKPOINT_TABLET_PX,
   PANE_BREAKPOINT_WIDE_PX,
@@ -77,9 +77,18 @@ export function settingsNavDocked(viewportWidthPx: number): boolean {
 /** The settings tree drawer's open state (<1280 section pages). */
 export const settingsNavSheetOpen = signal(false);
 
-/** Reset the drawer for tests. */
-export function resetSettingsNavSheetForTest(): void {
-  settingsNavSheetOpen.set(false);
+/** The sheet header + body padding the tree's bounded height leaves to the
+ * sheet chrome (3 × space["4xl"] = 120 pt). */
+const SHEET_CHROME_HEIGHT_PX = space["4xl"] * 3;
+
+/** The tallest the drawer's tree may be on a viewport `viewportHeightPx`
+ * tall: the content height capped to the sheet's remaining body height and to
+ * the kit's tall-sheet cap (`overlayHeight.full`). Past it sg `Tree` scrolls
+ * its rows, so an all-expanded tree never pushes the bottom sections out of
+ * reach. */
+export function settingsNavSheetMaxHeight(viewportHeightPx: number, contentHeightPx: number): number {
+  const room = viewportHeightPx - SHEET_CHROME_HEIGHT_PX;
+  return Math.max(rowHeight.base, Math.min(contentHeightPx, overlayHeight.full, room));
 }
 
 export interface SettingsFrameProps {
@@ -104,7 +113,7 @@ export function SettingsFrame(props: SettingsFrameProps) {
   const compact = () => !phone() && windowSize().width < PANE_BREAKPOINT_DESKTOP_PX;
   const docked = () => settingsNavDocked(windowSize().width);
 
-  const tree = (placement: "docked" | "inline" | "sheet") => (
+  const tree = (height?: () => number | undefined) => (
     <SettingsNavTree
       activeSection={props.activeSection}
       activeGroup={props.activeGroup}
@@ -112,11 +121,7 @@ export function SettingsFrame(props: SettingsFrameProps) {
         settingsNavSheetOpen.set(false);
         props.onSelectSection(section);
       }}
-      height={() =>
-        placement === "docked"
-          ? undefined
-          : settingsNavContentHeight(settingsExpandedGroups())
-      }
+      height={height}
       testID="settings-nav-tree"
     />
   );
@@ -154,7 +159,7 @@ export function SettingsFrame(props: SettingsFrameProps) {
           >
             {t("settings.title")}
           </Text>
-          {tree("docked")}
+          {tree()}
         </View>
       </If>
 
@@ -319,7 +324,12 @@ export function SettingsFrame(props: SettingsFrameProps) {
         onOpenChange={(open) => settingsNavSheetOpen.set(open)}
         testID="settings-nav-sheet"
       >
-        {tree("sheet")}
+        {tree(() =>
+          settingsNavSheetMaxHeight(
+            windowSize().height,
+            settingsNavContentHeight(settingsExpandedGroups()),
+          ),
+        )}
       </Sheet>
     </View>
   );

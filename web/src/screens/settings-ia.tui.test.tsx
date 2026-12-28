@@ -149,7 +149,7 @@ test("TUI: 1280 设置首页——树列 + 内容，树列出 6 个一级分组�
   expect(app.shows("id:settings-group-models")).toBe(true);
 }, 60_000);
 
-test("TUI: 关于页——从树进入关于页，不落在首页（深链表见 route.test）", async () => {
+test("TUI: 关于页——从树进入关于页，不落在首页（真实路由入口见 /settings/secrets 用例）", async () => {
   const app = await openShellAt("about", 1280);
   await app.waitFor("id:settings-about");
   expect(app.shows(settingsTreeGroup("deployment"))).toBe(true);
@@ -317,6 +317,64 @@ test("TUI: 1280 声明布局——全局侧栏 + 卡片内树列 + 内容，旧 
   expect(app.shows("id:settings-nav")).toBe(true);
 }, 60_000);
 
+test("TUI: 1280 全部展开——树列在列内滚动，最末分区（关于）可达", async () => {
+  // All six groups expanded: 6 groups + 14 sections = 20 rows × 44 = 892 px
+  // plus frame padding exceeds the 832 px nav column, so sg Tree's own list
+  // scrolls and the last section (关于) is reachable by scrolling the tree,
+  // without the column growing past the card (the P1 find of review #678).
+  setLocale("zh-CN");
+  const app = await open("../../App.tsx", {
+    width: 1280,
+    height: 900,
+    locale: "zh-CN",
+    localeSettings: { languages: ["zh-CN"] },
+    storage: { "keel:settings:nav-expanded-groups": JSON.stringify(SETTINGS_GROUPS.map((group) => group.id)) },
+    host: { params: { fixture: true } },
+  });
+  await app.waitFor("id:native-shell", { timeout: 30_000 });
+  await openSettings(app);
+  if (!app.shows("id:settings-home")) await backToSettingsHome(app);
+  await app.waitFor("id:settings-home");
+  // All six groups are expanded and every section row is in the tree. The
+  // team group and its one section share a label, so read the tree by level
+  // (group rows are level 1, section rows level 2).
+  const treeNode = app.accessibility("id:settings-nav-tree");
+  const level1 = (treeNode?.children ?? []).filter((node) => node.role === "treeitem" && node.level === 1);
+  const level2 = (treeNode?.children ?? []).filter((node) => node.role === "treeitem" && node.level === 2);
+  expect(level1.length).toBe(SETTINGS_GROUPS.length);
+  expect(level1.every((node) => node.expanded === true)).toBe(true);
+  expect(level2.length).toBe(SETTINGS_SECTIONS.length);
+  const card = app.layout("id:native-canvas")!;
+  const nav = app.layout("id:settings-nav")!;
+  const tree = app.layout("id:settings-nav-tree")!;
+  expect(nav).not.toBeNull();
+  expect(tree).not.toBeNull();
+  // The docked column stays inside the card's height: the tree does not spill
+  // past the nav column; the column shows exactly its own scroll pane.
+  expect(nav.y).toBeGreaterThanOrEqual(card.y - 0.5);
+  expect(nav.y + nav.height).toBeLessThanOrEqual(card.y + card.height + 0.5);
+  expect(tree.y).toBeGreaterThanOrEqual(nav.y - 0.5);
+  expect(tree.y + tree.height).toBeLessThanOrEqual(nav.y + nav.height + 0.5);
+  // Scroll the tree's list to its end, then press the last section (关于).
+  const aboutRow = () => app.layout(settingsTreeSectionRow("about"));
+  for (let i = 0; i < 40; i += 1) {
+    const row = aboutRow();
+    if (row && !row.clipped) break;
+    // sg Tree scrolls its own list viewport (role=tree); the test scrolls it.
+    await app.scroll("id:settings-nav-tree", 200);
+  }
+  const about = aboutRow();
+  expect(about).not.toBeNull();
+  expect(about!.clipped).toBe(false);
+  await app.press(settingsTreeSectionRow("about"));
+  await app.waitFor("id:settings-about", { timeout: 15_000 });
+  expect(app.shows("id:settings-about")).toBe(true);
+  expect(app.accessibility(settingsTreeSection("about"))?.selected).toBe(true);
+  // Pressing a section does not change the page's own scroll position on the
+  // tree: the about row stays reachable after the section opens.
+  expect(app.shows("id:settings-nav")).toBe(true);
+}, 60_000);
+
 test("TUI: 390 英文设置面包屑只保留分组与分区，返回键仍在卡片内可点", async () => {
   setLocale("en");
   try {
@@ -375,6 +433,11 @@ test("TUI: 树键盘——上下移动光标、左右展开/收起、Enter 进�
   expect(app.accessibility(settingsTreeGroup("account"))?.selected).toBe(true);
   await app.keyboard.press("down");
   expect(app.accessibility(settingsTreeGroup("models"))?.selected).toBe(true);
+  // Up returns the cursor to the previous shown row (账号与安全).
+  await app.keyboard.press("up");
+  expect(app.accessibility(settingsTreeGroup("account"))?.selected).toBe(true);
+  await app.keyboard.press("down");
+  expect(app.accessibility(settingsTreeGroup("models"))?.selected).toBe(true);
   // Right on a collapsed folder expands it (without selecting a child yet).
   await app.keyboard.press("right");
   expect(app.accessibility(settingsTreeGroup("models"))?.expanded).toBe(true);
@@ -394,7 +457,7 @@ test("TUI: 树键盘——上下移动光标、左右展开/收起、Enter 进�
   expect(app.accessibility(settingsTreeGroup("models"))?.expanded).toBe(true);
 }, 60_000);
 
-test("TUI: 深链展开归属分组；设备记忆的展开集合在重新打开后保留", async () => {
+test("TUI: 设备记忆的展开集合在重新打开后保留；用户从树展开/收起都会写回 Storage", async () => {
   const app = await open("../../App.tsx", {
     width: 1280,
     locale: "zh-CN",
@@ -425,6 +488,75 @@ test("TUI: 深链展开归属分组；设备记忆的展开集合在重新打开
   await app.press(settingsTreeGroupRow("appearance"));
   expect(app.accessibility(settingsTreeGroup("appearance"))?.expanded).toBe(false);
   expect(app.storage()["keel:settings:nav-expanded-groups"]).not.toContain("appearance");
+}, 60_000);
+
+test("TUI: 路由进入 /settings/secrets 时展开归属分组并选中该分区", async () => {
+  // A real route entry (not a press-first flow): the harness applies the route
+  // `/settings/secrets` before the real App mounts, exactly as the page's
+  // `keel.route` boot applies a deep link (route.test pins the URL table).
+  // The stored expanded set is empty, so the account group only opens because
+  // the route entry's section owns it.
+  setLocale("zh-CN");
+  const app = await open("./settings-route-entry.harness.tsx", {
+    width: 1280,
+    height: 900,
+    locale: "zh-CN",
+    localeSettings: { languages: ["zh-CN"] },
+    storage: { "keel:settings:nav-expanded-groups": JSON.stringify([]) },
+    host: { params: { fixture: true, section: "secrets" } },
+  });
+  await app.waitFor("id:native-shell", { timeout: 30_000 });
+  await app.waitFor("id:settings-page");
+  await app.waitFor("id:settings-secrets", { timeout: 15_000 });
+  // The route's section is selected and its owning group (account) revealed
+  // even though the stored set explicitly collapsed every group.
+  expect(app.accessibility(settingsTreeSection("secrets"))?.selected).toBe(true);
+  expect(app.accessibility(settingsTreeGroup("account"))?.expanded).toBe(true);
+  expect(app.shows(settingsTreeSectionRow("secrets"))).toBe(true);
+  expect(hasNode(app, "settings-nav-current-section-secrets")).toBe(true);
+  expect(app.shows("id:settings-home")).toBe(false);
+}, 60_000);
+
+test("TUI: 抽屉重开（<1280）不强制重开用户已收起的分组", async () => {
+  // The drawer Sheet remounts its children on every open; the reveal key lives
+  // at module scope, so reopening the drawer for the same destination must
+  // not force-reopen a group the reader collapsed.
+  setLocale("zh-CN");
+  const app = await open("../../App.tsx", {
+    width: 768,
+    height: 900,
+    locale: "zh-CN",
+    localeSettings: { languages: ["zh-CN"] },
+    storage: { "keel:settings:nav-expanded-groups": JSON.stringify(["skills", "models"]) },
+    host: { params: { fixture: true } },
+  });
+  await app.waitFor("id:native-shell", { timeout: 30_000 });
+  await openSettings(app);
+  await app.waitFor("id:settings-page");
+  // The door lands on the remembered section (models); open the drawer and go
+  // into the skills section from the drawer.
+  if (!app.shows("id:settings-nav-sheet")) {
+    await app.press("id:settings-nav-button");
+    await app.waitFor("id:settings-nav-sheet");
+  }
+  expect(app.accessibility(settingsTreeGroup("skills"))?.expanded).toBe(true);
+  await app.press(settingsTreeSectionRow("plugins"));
+  await app.waitFor("id:settings-plugins", { timeout: 15_000 });
+  await app.waitFor("id:settings-nav-sheet", { state: "gone", timeout: 10_000 });
+  // Reopen the drawer for the same section: collapse the owning group, close
+  // the drawer, reopen it — the group stays collapsed.
+  await app.press("id:settings-nav-button");
+  await app.waitFor("id:settings-nav-sheet");
+  await app.press(settingsTreeGroupRow("skills"));
+  expect(app.accessibility(settingsTreeGroup("skills"))?.expanded).toBe(false);
+  await app.press("label:关闭");
+  await app.waitFor("id:settings-nav-sheet", { state: "gone", timeout: 10_000 });
+  await app.press("id:settings-nav-button");
+  await app.waitFor("id:settings-nav-sheet");
+  expect(app.accessibility(settingsTreeGroup("skills"))?.expanded).toBe(false);
+  // Expanding a different group still works in the reopened drawer.
+  await app.press(settingsTreeGroupRow("appearance"));
+  expect(app.accessibility(settingsTreeGroup("appearance"))?.expanded).toBe(true);
 }, 60_000);
 
 test("TUI: 设置树行在浅深两色均达 WCAG AA，选中行与普通行可区分", async () => {
