@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"testing"
 
 	"github.com/google/uuid"
@@ -261,5 +262,100 @@ func TestMemBoundedUnreadInputsParity(t *testing.T) {
 	}
 	if seq, err := mem.LatestEventSeq(context.Background(), tenant, session); err != nil || seq != 3 {
 		t.Fatalf("mem LatestEventSeq = %d/%v", seq, err)
+	}
+}
+
+// TestSQLiteUnreadInputsFailsClosedAtPageCap pins the P3 fail-closed rule: if
+// the bounded assistant page walk hits its cap without a proven stop, the fold
+// returns ErrUnreadInputScanTruncated instead of an incomplete map.
+func TestSQLiteUnreadInputsFailsClosedAtPageCap(t *testing.T) {
+	f := newSQLiteLogFixture(t)
+	ctx := f.ctx
+	oldCap := unreadScanMaxPages
+	unreadScanMaxPages = 1
+	t.Cleanup(func() { unreadScanMaxPages = oldCap })
+
+	// Seq order: user A (1), 500 no-consumption assistants (2..501), user B
+	// (502), consuming assistant for A (503). Page 1 (newest 500 rows) starts
+	// with the consuming answer; user B at 502 stays unanswered below it, so
+	// the fold cannot early-stop. With cap=1 and a full 500-row page it must
+	// fail closed.
+	txn, err := f.log.BeginSession(ctx, f.tenant, f.session)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := txn.Append(ctx, KindUserMessage, json.RawMessage(`{"text":"a","requestId":"ra"}`), ""); err != nil {
+		_ = txn.Rollback(ctx)
+		t.Fatal(err)
+	}
+	for i := 0; i < 500; i++ {
+		if _, err := txn.Append(ctx, KindAssistantMessage, json.RawMessage(`{"role":"assistant","content":[]}`), ""); err != nil {
+			_ = txn.Rollback(ctx)
+			t.Fatal(err)
+		}
+	}
+	if _, err := txn.Append(ctx, KindUserMessage, json.RawMessage(`{"text":"b","requestId":"rb"}`), ""); err != nil {
+		_ = txn.Rollback(ctx)
+		t.Fatal(err)
+	}
+	if _, err := txn.Append(ctx, KindAssistantMessage, boundedAssistantPayload(t, []int64{1}, "end_turn"), ""); err != nil {
+		_ = txn.Rollback(ctx)
+		t.Fatal(err)
+	}
+	if err := txn.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.log.UnreadInputs(ctx, f.tenant, f.session, 0); !errors.Is(err, ErrUnreadInputScanTruncated) {
+		t.Fatalf("UnreadInputs err = %v, want ErrUnreadInputScanTruncated", err)
+	}
+}
+
+// TestSQLiteLatestSelectionResumeAttemptRawParity pins P3 parity: the raw
+// JSON string "null" (distinct from the JSON null) is returned verbatim by
+// SQLite just like PG and MemStore, matching runSelection's rule (only a
+// literal JSON null is skipped).
+func TestSQLiteLatestSelectionResumeAttemptRawParity(t *testing.T) {
+	f := newSQLiteLogFixture(t)
+	ctx := f.ctx
+	tenant, session := f.tenant, f.session
+	txn, err := f.log.BeginSession(ctx, tenant, session)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := txn.Append(ctx, KindResumeAttempt, json.RawMessage(`{"selection":"null"}`), "k1"); err != nil {
+		_ = txn.Rollback(ctx)
+		t.Fatal(err)
+	}
+	if err := txn.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	sel, err := f.log.LatestSelection(ctx, tenant, session)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(sel) != `"null"` {
+		t.Fatalf("LatestSelection = %q, want the raw JSON string \"null\"", sel)
+	}
+	// MemStore and SQLite agree on the same payload.
+	mem := NewMemStore()
+	mTenant, mSession := uuid.New(), uuid.New()
+	mem.CreateSession(mTenant, mSession)
+	mTxn, err := mem.BeginSession(ctx, mTenant, mSession)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := mTxn.Append(ctx, KindResumeAttempt, json.RawMessage(`{"selection":"null"}`), "k1"); err != nil {
+		_ = mTxn.Rollback(ctx)
+		t.Fatal(err)
+	}
+	if err := mTxn.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	memSel, err := mem.LatestSelection(ctx, mTenant, mSession)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(memSel) != string(sel) {
+		t.Fatalf("MemStore LatestSelection = %q, SQLite = %q, want parity", memSel, sel)
 	}
 }

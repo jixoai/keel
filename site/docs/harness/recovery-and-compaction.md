@@ -38,17 +38,17 @@ Recovery is a normal claim path, not a special mode
 
 | Question | Answer mechanism | Citation |
 | --- | --- | --- |
-| Which input did the dead attempt never read? | the **read watermark** persisted before any other work | `internal/agent/runner.go:804` |
-| Was this input already answered? | the **consumption fact**: a completed assistant message's `inputSeqs` | `internal/agent/runner.go:1600` |
-| Did the dead attempt answer only partially? | unresolved tool calls after the newest assistant message | `internal/agent/runner.go:1008` |
-| Must this exact answer be written twice? | no — the **generation id** is derived from the log, so a retried answer dedupes | `internal/agent/runner.go:1129` |
+| Which input did the dead attempt never read? | the **read watermark** persisted before any other work | `internal/agent/runner.go:809` |
+| Was this input already answered? | the **consumption fact**: a completed assistant message's `inputSeqs` | `internal/agent/runner.go:1605` |
+| Did the dead attempt answer only partially? | unresolved tool calls after the newest assistant message | `internal/agent/runner.go:1013` |
+| Must this exact answer be written twice? | no — the **generation id** is derived from the log, so a retried answer dedupes | `internal/agent/runner.go:1134` |
 | Did input arrive while the attempt was running? | `FinishRequest.ReadThrough` re-queues everything above the watermark | `internal/agent/worker.go:427` |
 
 ### At-least-once tools
 
 Tool execution across a crash is **at-least-once**: a call committed without
 its result is executed again by the successor, and the kernel keeps exactly one
-result per `toolCallId` (`internal/agent/runner.go:1008`, `internal/agent/runner.go:2627`). This is a
+result per `toolCallId` (`internal/agent/runner.go:1013`, `internal/agent/runner.go:2632`). This is a
 deliberate product contract — the framework never pretends to be exactly-once:
 
 > Idempotent effects: tools must carry their own idempotency keys
@@ -68,7 +68,7 @@ If an attempt failed terminally (provider error), the input stays owed and the
 next claim retries it. An operator or client can also re-ask a committed input
 explicitly: `POST /v1/sessions/{id}/retry` commits the same text under a new
 request id and records `retryOf` (the seq it re-asks) in the payload
-(`internal/httpapi/server.go:290`, `internal/httpapi/input_commit.go:47`).
+(`internal/httpapi/server.go:291`, `internal/httpapi/input_commit.go:47`).
 
 ## 3. Handoff: recovering across processes
 

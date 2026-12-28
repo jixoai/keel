@@ -209,16 +209,8 @@ func writeEventJSON(w io.Writer, ev kernel.Event) error {
 	return writeJSONField(w, store.Event{Seq: ev.Seq, Kind: string(ev.Kind), Payload: ev.Payload})
 }
 
-// writeEventsPageJSON streams one events page as an array, releasing each
-// marshalled event as it is written.
-func writeEventsPageJSON(w io.Writer, events []kernel.Event) error {
-	for _, ev := range events {
-		if err := writeEventJSON(w, ev); err != nil {
-			return err
-		}
-	}
-	return nil
-}
+// writeEventsPageJSON removed (issue #680 P3): streamingEventList writes each
+// event as it is read and never builds a page slice of encoded events.
 
 // streamingEventList writes the session events response incrementally: the
 // envelope is opened after the first page is loaded (so 404/400 still map to

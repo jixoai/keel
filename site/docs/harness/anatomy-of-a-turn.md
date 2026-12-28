@@ -63,12 +63,12 @@ claim is gone, so a superseded run cannot keep writing
 
 1. **stream the model view** — the newest anchored checkpoint stands in for the
    compacted prefix and only the retained tail is read page by page, decoded
-   incrementally (`internal/agent/stream.go:379`, `internal/agent/runner.go:826`);
+   incrementally (`internal/agent/stream.go:379`, `internal/agent/runner.go:831`);
    no `[]store.Event` of the whole session is built (issue #680);
 2. **record the read watermark** — `Reads.RecordRead` persists the load
    high-water mark *before* anything else, so whatever happens next (model
    failure, kill, drain), the successor can tell exactly which input this
-   attempt never saw (`internal/agent/runner.go:804`);
+   attempt never saw (`internal/agent/runner.go:809`);
 3. **decode** committed events into the transcript, skipping unreadable
    payloads with a diagnostic instead of failing the run
    (`internal/agent/messages.go:49`, `internal/agent/stream.go:470`);
@@ -80,15 +80,15 @@ claim is gone, so a superseded run cannot keep writing
 5. **resolve the execution identity** (provider/model/thinking/request patch)
    from the run's selection fact — before anything is committed, so an
    unresolvable selection fails the attempt cleanly
-   (`internal/agent/runner.go:865`, `internal/agent/runner.go:869`);
+   (`internal/agent/runner.go:870`, `internal/agent/runner.go:874`);
 6. **fill missing tool results**: a previous process may have committed a tool
    call without its result; execution is at-least-once and the kernel keeps one
-   result per `toolCallId` (`internal/agent/runner.go:1008`);
+   result per `toolCallId` (`internal/agent/runner.go:1013`);
 7. **present unread input last**: input that arrived while the previous attempt
    was running sits *before* that attempt's answer in the log; the runner moves
    the unread inputs to the end of the transcript so the model treats them as
-   its prompt instead of "already answered" (`internal/agent/runner.go:2096`,
-   `internal/agent/runner.go:1031`).
+   its prompt instead of "already answered" (`internal/agent/runner.go:2101`,
+   `internal/agent/runner.go:1036`).
 
 ## 5. ⑤ The loop runs
 
@@ -97,25 +97,25 @@ batch per assistant message, stop reasons settling the turn
 (`internal/loop/loop.go`). The Harness wraps it with three things:
 
 - **compaction**, when the loadout's compaction service supplies settings
-  (`internal/agent/runner.go:1304`, `internal/agent/runner.go:1316`);
+  (`internal/agent/runner.go:1309`, `internal/agent/runner.go:1321`);
 - **guide injection**: the loop polls the steering feed before the first
   request, after every completed turn (all sibling tool results committed) and
-  again after `PrepareNextTurn` (`internal/agent/runner.go:1249`);
+  again after `PrepareNextTurn` (`internal/agent/runner.go:1254`);
 - **request-boundary snapshots**: `PrepareRequest` pins what each request
   actually presents, so the consumption fact is derived by request order, never
   by reading live state while the loop runs ahead through its event buffer
-  (`internal/agent/runner.go:1255`).
+  (`internal/agent/runner.go:1260`).
 
 ## 6. ⑥ Commit: what lands in the ledger
 
 Every event the loop produces is committed through `Committer.Commit` with the
-run's fencing token (`internal/agent/runner.go:1605`):
+run's fencing token (`internal/agent/runner.go:1610`):
 
 | Event | Key | Payload highlights | Citation |
 | --- | --- | --- | --- |
-| `assistant.message` | `generationId` (`u<promptSeq>-a<ordinal>`) | pi `AssistantMessage` + **`inputSeqs`** + usage/stopReason | `internal/agent/runner.go:1605`, `internal/agent/runner.go:1607` |
-| `tool.result` | `toolCallId` | result content/details, `isError` | `internal/agent/runner.go:2627` |
-| `compaction` | — | `summary`, `firstKept`, `summarized`, `timestamp` | `internal/agent/runner.go:1474` |
+| `assistant.message` | `generationId` (`u<promptSeq>-a<ordinal>`) | pi `AssistantMessage` + **`inputSeqs`** + usage/stopReason | `internal/agent/runner.go:1610`, `internal/agent/runner.go:1612` |
+| `tool.result` | `toolCallId` | result content/details, `isError` | `internal/agent/runner.go:2632` |
+| `compaction` | — | `summary`, `firstKept`, `summarized`, `timestamp` | `internal/agent/runner.go:1479` |
 | `run.finished` | — | the attempt summary (below) | `internal/agent/worker.go:419` |
 
 `inputSeqs` is the load-bearing fact of the whole design:
@@ -124,12 +124,12 @@ sequences that request presented to the model. "Unanswered input" therefore
 becomes a fact in the log rather than a watermark heuristic — a successor can
 tell a queue input from a consumed guide input, and a crash between the
 assistant commit and the settle cannot duplicate an answer
-(`internal/agent/runner.go:1600`, `docs/KERNEL.md` §2).
+(`internal/agent/runner.go:1605`, `docs/KERNEL.md` §2).
 
 `generationId` is derived from the committed log, so a retried attempt derives
 the same id and the kernel's dedupe returns the already-committed answer
-instead of appending a second one (`internal/agent/runner.go:1129`,
-`internal/agent/runner.go:1607`, `internal/kernel/validate.go:36`).
+instead of appending a second one (`internal/agent/runner.go:1134`,
+`internal/agent/runner.go:1612`, `internal/kernel/validate.go:36`).
 
 ### An event sequence for one tool-using turn
 
@@ -177,7 +177,7 @@ failed settle so the input is retried and the run row records why
 
 The client's view is built from committed events only. The SSE endpoint emits
 them with `id: <seq>`; partials travel as frames without an id
-(`internal/httpapi/server.go:1157`, [Streaming and
+(`internal/httpapi/server.go:1152`, [Streaming and
 partials](/harness/streaming-and-partial)). `@keel/chat-surface` parses the
 payloads, projects them into turns/work segments/queue/decisions, and keeps
 `run.started`/`run.finished` as the turn boundaries

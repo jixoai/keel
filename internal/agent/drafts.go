@@ -21,6 +21,7 @@ import (
 	"log/slog"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/jixoai/keel/internal/agentcore"
 	"github.com/jixoai/keel/internal/kernel"
@@ -172,16 +173,39 @@ func (d *draftWriter) appendDeltaKey(ctx context.Context, key, kind, full string
 		return
 	}
 	for len(delta) > 0 {
-		chunk := delta
-		if len(chunk) > draftChunkBytes {
-			chunk = chunk[:draftChunkBytes]
-		}
-		delta = delta[len(chunk):]
+		cut := draftChunkCut(delta)
+		chunk := delta[:cut]
+		delta = delta[cut:]
 		d.writeChunk(ctx, kind, chunk)
 		if d.disabled {
 			return
 		}
 	}
+}
+
+// draftChunkCut returns the byte length of the next draft chunk: at most
+// draftChunkBytes and never splitting a UTF-8 rune (PostgreSQL TEXT rejects
+// invalid UTF-8, so a raw slice would disable drafting on a long CJK/emoji
+// stream after its first 64 KiB boundary). A rune larger than the whole budget
+// still advances one full rune so the loop always makes progress.
+func draftChunkCut(s string) int {
+	if len(s) <= draftChunkBytes {
+		return len(s)
+	}
+	cut := draftChunkBytes
+	for cut > 0 && !utf8.RuneStart(s[cut]) {
+		cut--
+	}
+	if cut == 0 {
+		// The first rune alone exceeds the budget (malformed/impossible in
+		// practice): advance past it rather than stalling the loop.
+		_, width := utf8.DecodeRuneInString(s)
+		if width <= 0 {
+			width = 1
+		}
+		return width
+	}
+	return cut
 }
 
 func (d *draftWriter) writeChunk(ctx context.Context, kind, payload string) {

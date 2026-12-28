@@ -253,7 +253,8 @@ func (s *PGStore) UnreadInputs(ctx context.Context, tenantID, sessionID uuid.UUI
 	wrows.Close()
 
 	lastAssistant := int64(0)
-	for pages := 0; pages < 200; pages++ {
+	exhausted := false
+	for pages := 0; pages < unreadScanMaxPages; pages++ {
 		arows, err := s.db.Query(ctx,
 			`SELECT seq,
 			        COALESCE(CASE WHEN jsonb_typeof(payload->'stopReason') = 'string'
@@ -319,8 +320,14 @@ func (s *PGStore) UnreadInputs(ctx context.Context, tenantID, sessionID uuid.UUI
 		}
 		arows.Close()
 		if stop || pageCount < 500 {
+			exhausted = true
 			break
 		}
+	}
+	if !exhausted {
+		// The page cap ended the walk without reaching a proven stop or the
+		// oldest assistant: fail closed rather than return an incomplete fold.
+		return UnreadInputState{}, ErrUnreadInputScanTruncated
 	}
 	if !known {
 		return UnreadInputState{}, nil

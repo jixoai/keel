@@ -339,7 +339,8 @@ func (s *SQLiteStore) UnreadInputs(ctx context.Context, tenantID, sessionID uuid
 
 		// Assistant consumption facts, newest first, bounded pages.
 		lastAssistant := int64(0)
-		for pages := 0; pages < 200; pages++ {
+		exhausted := false
+		for pages := 0; pages < unreadScanMaxPages; pages++ {
 			arows, err := q.Query(ctx,
 				`SELECT seq,
 				        CASE WHEN json_valid(payload) AND json_type(payload, '$.stopReason') = 'text'
@@ -407,8 +408,14 @@ func (s *SQLiteStore) UnreadInputs(ctx context.Context, tenantID, sessionID uuid
 			}
 			arows.Close()
 			if stop || pageCount < 500 {
+				exhausted = true
 				break
 			}
+		}
+		if !exhausted {
+			// The page cap ended the walk without reaching a proven stop or the
+			// oldest assistant: fail closed rather than return an incomplete fold.
+			return ErrUnreadInputScanTruncated
 		}
 		return nil
 	})
@@ -472,7 +479,7 @@ func (s *SQLiteStore) LatestSelection(ctx context.Context, tenantID, sessionID u
 				return nil
 			}
 			rows, err := q.Query(ctx,
-				`SELECT seq, json_extract(payload, '$.selection') FROM events
+				`SELECT seq, payload -> '$.selection' FROM events
 				  WHERE tenant_id = ?1 AND session_id = ?2
 				    AND kind IN (?3, ?4)
 				    AND json_valid(payload)

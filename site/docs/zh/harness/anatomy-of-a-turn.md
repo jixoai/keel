@@ -51,7 +51,7 @@ claim 是「恰好一个写者」成立的根源：attempt 的每次提交都携
 （`internal/agent/runner.go:284`、`:280`）：
 
 1. **流式重建模型视图**——最新 anchored checkpoint 摘要代替已压缩前缀，只逐页读取保留尾部并增量解码
-   （`internal/agent/stream.go:379`、`internal/agent/runner.go:826`），不构造整份 `[]store.Event`（#680）；
+   （`internal/agent/stream.go:379`、`internal/agent/runner.go:831`），不构造整份 `[]store.Event`（#680）；
 2. **记录 read watermark**——`Reads.RecordRead` 在其他一切之前先持久化装载水位，因此无论
    接下来发生什么（模型失败、被杀、排水），继任者都能确切知道本次 attempt 没读到哪些输入
    （`internal/agent/runner.go:337`）；
@@ -64,10 +64,10 @@ claim 是「恰好一个写者」成立的根源：attempt 的每次提交都携
    任何提交之前：无法执行的 selection 在此干净地失败本次 attempt
    （`internal/agent/runner.go:363`）；
 6. **补齐缺失的工具结果**：上一个进程可能已提交工具调用但没有结果；执行是 at-least-once，
-   内核保证每个 `toolCallId` 恰好一条结果（`internal/agent/runner.go:956`）；
+   内核保证每个 `toolCallId` 恰好一条结果（`internal/agent/runner.go:961`）；
 7. **把未读输入挪到最后**：上一 attempt 运行期间到达的输入在日志里位于该 attempt 的答案
    *之前*；runner 把未读输入移到转录末尾，让模型把它当作自己的 prompt 而不是「已答过的
-   内容」（`internal/agent/runner.go:2096`、`internal/agent/runner.go:1031`）。
+   内容」（`internal/agent/runner.go:2101`、`internal/agent/runner.go:1036`）。
 
 ## 5. ⑤ loop 运行
 
@@ -77,27 +77,27 @@ stop reason 决定回合收束（`internal/loop/loop.go`）。Harness 在其外�
 - **压缩**：当 loadout 的 compaction 服务提供设置时启用
   （`internal/agent/runner.go:588`、`:467`）；
 - **guide 注入**：loop 在首个请求前、每个完成的回合之后（所有 sibling 工具结果已提交）以及
-  `PrepareNextTurn` 之后轮询 steering 供给（`internal/agent/runner.go:1249`）；
+  `PrepareNextTurn` 之后轮询 steering 供给（`internal/agent/runner.go:1254`）；
 - **请求边界快照**：`PrepareRequest` 钉住每个请求实际呈现的内容，消费事实按请求顺序推导，
   绝不通过读取实时状态——loop 会借助事件缓冲跑到前面
-  （`internal/agent/runner.go:1255`）。
+  （`internal/agent/runner.go:1260`）。
 
 ## 6. ⑥ 提交：账本里落了什么
 
 loop 产出的每条事件都通过 `Committer.Commit` 携带 run 的 fencing 令牌提交
-（`internal/agent/runner.go:1093`）：
+（`internal/agent/runner.go:1098`）：
 
 | 事件 | 幂等键 | 载荷要点 | 出处 |
 | --- | --- | --- | --- |
-| `assistant.message` | `generationId`（`u<promptSeq>-a<ordinal>`） | pi `AssistantMessage` + **`inputSeqs`** + usage/stopReason | `internal/agent/runner.go:1605`、`internal/agent/runner.go:1607` |
-| `tool.result` | `toolCallId` | 结果 content/details、`isError` | `internal/agent/runner.go:2627` |
-| `compaction` | — | `summary`、`firstKept`、`summarized`、`timestamp` | `internal/agent/runner.go:1474` |
+| `assistant.message` | `generationId`（`u<promptSeq>-a<ordinal>`） | pi `AssistantMessage` + **`inputSeqs`** + usage/stopReason | `internal/agent/runner.go:1610`、`internal/agent/runner.go:1612` |
+| `tool.result` | `toolCallId` | 结果 content/details、`isError` | `internal/agent/runner.go:2632` |
+| `compaction` | — | `summary`、`firstKept`、`summarized`、`timestamp` | `internal/agent/runner.go:1479` |
 | `run.finished` | — | attempt 摘要（见下） | `internal/agent/worker.go:419` |
 
 `inputSeqs` 是整个设计的承重事实：`assistant.message.payload.inputSeqs` 列出该请求呈现给
 模型的已提交 `user.message` 序列号。「未答输入」因此从水位启发式变成日志中的事实——继任者
 能区分 queue 输入与被消费的 guide 输入，assistant 提交与结算之间崩溃也不会重复回答
-（`internal/agent/runner.go:806`、`docs/KERNEL.md` §2）。
+（`internal/agent/runner.go:811`、`docs/KERNEL.md` §2）。
 
 `generationId` 从已提交日志推导，因此重试的 attempt 推导出相同 id，内核去重返回已提交的
 答案而非追加第二条（`internal/agent/runner.go:724`、`internal/kernel/validate.go:36`）。
@@ -141,7 +141,7 @@ provider 失败由 loop 以终止消息 `stopReason: error` 交付，worker 将�
 ## 8. ⑧ 投影
 
 客户端视图只由已提交事件构建。SSE 端点以 `id: <seq>` 发出它们；partials 以无 id 的帧旁路
-传输（`internal/httpapi/server.go:1157`，见[流式与 partial](/zh/harness/streaming-and-partial)）。
+传输（`internal/httpapi/server.go:1152`，见[流式与 partial](/zh/harness/streaming-and-partial)）。
 `@keel/chat-surface` 解析载荷，投影为 turns/work segments/queue/decisions，并以
 `run.started`/`run.finished` 作为回合边界（`packages/chat-surface/src/projection.ts`）。
 

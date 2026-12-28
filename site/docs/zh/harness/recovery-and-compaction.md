@@ -29,16 +29,16 @@ at-least-once 契约与推导式 generation id，存在的意义就是让「缺�
 
 | 问题 | 回答机制 | 出处 |
 | --- | --- | --- |
-| 死掉的 attempt 没读到哪些输入？ | 在任何其他工作之前持久化的 **read watermark** | `internal/agent/runner.go:804` |
-| 这条输入是否已被回答？ | **消费事实**：完成态 assistant 消息的 `inputSeqs` | `internal/agent/runner.go:1600` |
-| 死掉的 attempt 是否只答了一半？ | 最新 assistant 消息之后未解析的工具调用 | `internal/agent/runner.go:1008` |
-| 同一条答案会不会被写两次？ | 不会——**generation id** 从日志推导，重试答案自动去重 | `internal/agent/runner.go:1129` |
+| 死掉的 attempt 没读到哪些输入？ | 在任何其他工作之前持久化的 **read watermark** | `internal/agent/runner.go:809` |
+| 这条输入是否已被回答？ | **消费事实**：完成态 assistant 消息的 `inputSeqs` | `internal/agent/runner.go:1605` |
+| 死掉的 attempt 是否只答了一半？ | 最新 assistant 消息之后未解析的工具调用 | `internal/agent/runner.go:1013` |
+| 同一条答案会不会被写两次？ | 不会——**generation id** 从日志推导，重试答案自动去重 | `internal/agent/runner.go:1134` |
 | attempt 运行期间有输入到达吗？ | `FinishRequest.ReadThrough` 让水位之上的一切重新入队 | `internal/agent/worker.go:427` |
 
 ### 工具是 at-least-once
 
 跨崩溃的工具执行是 **at-least-once**：已提交调用但缺结果时，继任者会再次执行，内核保证每个
-`toolCallId` 恰好一条结果（`internal/agent/runner.go:1008`、`internal/agent/runner.go:2627`）。这是刻意的产品契约——
+`toolCallId` 恰好一条结果（`internal/agent/runner.go:1013`、`internal/agent/runner.go:2632`）。这是刻意的产品契约——
 框架从不假装 exactly-once：
 
 > 幂等效果：工具需自带幂等键（replay-safe ≠ exactly-once，框架不假装保证）。
@@ -54,7 +54,7 @@ at-least-once 契约与推导式 generation id，存在的意义就是让「缺�
 
 若 attempt 以终态失败（provider 错误），输入保持「欠着」，下一次 claim 会重试。运维或客户端
 也可以显式重问一条已提交输入：`POST /v1/sessions/{id}/retry` 以新的 request id 提交同一文本，
-并在载荷里记录 `retryOf`（它重问的 seq）（`internal/httpapi/server.go:290`、
+并在载荷里记录 `retryOf`（它重问的 seq）（`internal/httpapi/server.go:291`、
 `internal/httpapi/input_commit.go:47`）。
 
 ## 3. Handoff：跨进程恢复

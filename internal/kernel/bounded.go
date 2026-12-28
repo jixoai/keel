@@ -16,8 +16,23 @@ package kernel
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"strings"
 )
+
+// ErrUnreadInputScanTruncated reports that the bounded unread-input fold
+// stopped at its hard page cap before it could prove the consumption state.
+// It fails closed: the caller must not treat an incomplete fold as a fact
+// (issue #680 review P3).
+var ErrUnreadInputScanTruncated = errors.New("kernel: unread input scan exceeded its bounded page cap")
+
+// unreadScanMaxPages bounds how many 500-row assistant pages UnreadInputs may
+// walk. In practice the walk early-stops after the first answer that covers
+// the user inputs; a session that needs more than 200 assistant pages (100k
+// assistant messages) has no bounded answer and fails closed instead of
+// silently returning an incomplete fold. It is a variable only so tests can
+// lower the cap and exercise the fail-closed path.
+var unreadScanMaxPages = 200
 
 // UnreadInputState is the bounded result of the input-consumption fold: the
 // user.message sequences that still owe an answer, and whether the log carries

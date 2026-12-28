@@ -19,10 +19,34 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jixoai/keel/internal/agentcore"
 	"github.com/jixoai/keel/internal/compaction"
 	"github.com/jixoai/keel/internal/kernel"
 	"github.com/jixoai/keel/internal/provider"
 )
+
+// openToolCallInView reports whether the bounded model view carries an
+// assistant tool call with no matching tool.result after it. It replaces the
+// full-log Reader.UnresolvedToolCalls scan in manual compaction (issue #680
+// P2-3): only calls inside the view (checkpoint summary + kept_from_seq tail)
+// can be hidden by this compaction; calls summarized before the checkpoint
+// anchor are outside the view by design and considered abandoned there.
+func openToolCallInView(msgs agentcore.MessageList) bool {
+	open := map[string]bool{}
+	for _, m := range msgs {
+		switch msg := m.(type) {
+		case agentcore.AssistantMessage:
+			for _, call := range msg.ToolCalls() {
+				if call.ID != "" {
+					open[call.ID] = true
+				}
+			}
+		case agentcore.ToolResultMessage:
+			delete(open, msg.ToolCallID)
+		}
+	}
+	return len(open) > 0
+}
 
 // ErrManualCompactDisabled reports that the effective checkpoint policy does
 // not allow manual compaction.
@@ -155,13 +179,12 @@ func (r *Runner) CompactNow(ctx context.Context, lease kernel.Lease, requestID s
 	// A dangling tool call is an incomplete turn. Summarizing it would hide the
 	// call from the next model request and let the run settle as done; refuse and
 	// let a normal attempt fill (or fail) the result instead.
-	unresolved, err := r.Events.UnresolvedToolCalls(ctx, lease.Scope)
-	if err != nil {
-		return ManualCompactResult{}, err
-	}
-	if len(unresolved) > 0 {
-		return ManualCompactResult{}, ErrManualCompactToolCallOpen
-	}
+	//
+	// The check is computed from the bounded model view below (issue #680 P2-3),
+	// never by paging the whole log through Reader.UnresolvedToolCalls: a
+	// decade-long session's old tool calls are summarized behind the checkpoint
+	// anchor, so only calls in the retained view can be hidden by THIS
+	// compaction.
 
 	// The summary call uses the same execution identity as a normal attempt:
 	// the run's selection/binding, the resolved provider stream, dynamic key,
@@ -212,6 +235,9 @@ func (r *Runner) CompactNow(ctx context.Context, lease kernel.Lease, requestID s
 	}
 	if len(msgs) == 0 {
 		return ManualCompactResult{PolicyVersion: policy.Version(), Reason: "nothing-to-compact"}, ErrManualCompactNothing
+	}
+	if openToolCallInView(msgs) {
+		return ManualCompactResult{}, ErrManualCompactToolCallOpen
 	}
 
 	// Forked sessions inherit the parent prefix as a read-time union. The prefix

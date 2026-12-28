@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"io"
 	"log/slog"
+	"math"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -170,6 +171,33 @@ func TestWriteJSONStreamingByteParity(t *testing.T) {
 		if buf.String() != string(want) {
 			t.Fatalf("shape %d mismatch:\n got=%s\nwant=%s", i, buf.String(), want)
 		}
+	}
+}
+
+// TestWriteJSONMarshalFailureAnswers500 pins the historical status mapping: a
+// body that cannot be encoded must answer 500 without committing the caller's
+// success status (issue #680 review P3: the streaming rewrite once answered
+// 200 with a truncated body).
+func TestWriteJSONMarshalFailureAnswers500(t *testing.T) {
+	rec := httptest.NewRecorder()
+	writeJSON(rec, http.StatusCreated, map[string]any{"bad": math.NaN()})
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf("status = %d, want 500", rec.Code)
+	}
+	if rec.Body.Len() != 0 {
+		t.Fatalf("500 should not write a partial body, got %q", rec.Body.String())
+	}
+	// A marshalable body still uses the caller's status and the normal headers.
+	rec = httptest.NewRecorder()
+	writeJSON(rec, http.StatusCreated, map[string]any{"ok": true})
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("status = %d, want 201", rec.Code)
+	}
+	if got := rec.Header().Get("Content-Type"); got != "application/json; charset=utf-8" {
+		t.Fatalf("Content-Type = %q", got)
+	}
+	if got := rec.Body.String(); got != `{"ok":true}` {
+		t.Fatalf("body = %q", got)
 	}
 }
 

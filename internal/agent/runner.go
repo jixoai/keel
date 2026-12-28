@@ -770,6 +770,11 @@ func (r *Runner) run(ctx context.Context, lease kernel.Lease, span telemetry.Spa
 	// never loads the whole event log (issue #680). Input committed after it
 	// was not seen and must re-queue the run.
 	cursor, err := r.latestEventSeqBounded(ctx, lease.Scope)
+	if err != nil {
+		// The load watermark is the attempt's read boundary: losing it silently
+		// would let the run proceed with ReadThrough=0 (issue #680 P2-1).
+		return res, fmt.Errorf("agent: latest event seq: %w", err)
+	}
 	res.ReadThrough = cursor
 	res.Cursor = cursor
 	// The run snapshot's configuration anchor is taken from the committed log

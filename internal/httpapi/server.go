@@ -5,6 +5,7 @@
 package httpapi
 
 import (
+	"bytes"
 	"context"
 	"encoding/hex"
 	"encoding/json"
@@ -1086,15 +1087,9 @@ func edgeKindList() string {
 	return strings.Join(out, ", ")
 }
 
-// storeEvents maps kernel events onto the wire shape (the JSON keys the
-// event-list endpoint has always used).
-func storeEvents(events []kernel.Event) []store.Event {
-	out := make([]store.Event, 0, len(events))
-	for _, ev := range events {
-		out = append(out, store.Event{Seq: ev.Seq, Kind: string(ev.Kind), Payload: ev.Payload})
-	}
-	return out
-}
+// storeEvents removed (issue #680 P3): the event-list endpoint writes each
+// event directly to the response (streamingEventList) and no longer maps a
+// whole page to []store.Event.
 
 // registerStreamDevice records the optional device identity of one SSE
 // connection and returns its release closure. The id comes from
@@ -1899,17 +1894,24 @@ func decodeBody(w http.ResponseWriter, r *http.Request, limit int64, dst any) er
 }
 
 func writeJSON(w http.ResponseWriter, status int, body any) {
+	// Encode recursively instead of materialising the whole document: each
+	// field value is marshalled and released, so the peak is one value plus the
+	// encoded response rather than a second full copy of the document (issue
+	// #680). The bytes are identical to json.Marshal(body).
+	//
+	// The encoded response is buffered before the status line so a marshal
+	// failure answers 500 like the historical json.Marshal path (review P3).
+	// The unbounded responses (the session event list) bypass writeJSON through
+	// streamingEventList, so this buffer is bounded by the (small) handler body.
+	var buf bytes.Buffer
+	if err := writeJSONStream(&buf, body); err != nil {
+		w.WriteHeader(http.StatusInternalServerError)
+		return
+	}
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
-	// Encode recursively instead of materialising the whole document: the
-	// response body is streamed, so large payloads do not double resident
-	// memory (issue #680). The bytes are identical to json.Marshal(body).
-	//
-	// A marshal failure mid-stream cannot change the status line: the response
-	// is aborted (the client sees a truncated body, never a panic or partial
-	// success status). Small static bodies (the error envelope) cannot fail.
 	w.WriteHeader(status)
-	_ = writeJSONStream(w, body)
+	_, _ = w.Write(buf.Bytes())
 }
 
 func writeErr(w http.ResponseWriter, status int, err error) {
