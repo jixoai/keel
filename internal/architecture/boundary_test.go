@@ -90,6 +90,28 @@ func TestModelConfigStaysIndependent(t *testing.T) {
 	}
 }
 
+// TestModelCatalogRefresherStaysAnAdapter pins the refresher's dependency
+// direction: it is the background refresh/persistence adapter over modelcfg
+// (stdlib + modelcfg only), so it must not reach into the kernel, store,
+// service graph or product API layers.
+func TestModelCatalogRefresherStaysAnAdapter(t *testing.T) {
+	const refresherPackage = "github.com/jixoai/keel/internal/modelcatalog"
+	forbidden := append([]string{}, kernelPackages...)
+	forbidden = append(forbidden,
+		"github.com/jixoai/keel/internal/harnessapi",
+		"github.com/jixoai/keel/internal/harnessext",
+		"github.com/jixoai/keel/internal/servicehost",
+		"github.com/jixoai/keel/internal/loadout",
+		"github.com/jixoai/keel/internal/servicegraph",
+		"github.com/jixoai/keel/internal/store",
+		"github.com/jixoai/keel/cmd/keel",
+	)
+	graph := packageGraph(t, refresherPackage)
+	for _, dependency := range forbidden {
+		requireNoImport(t, graph, refresherPackage, dependency)
+	}
+}
+
 // TestCollabCoreStaysIndependent pins the contract half of keel-collab-core:
 // a mode plugin must not reach the kernel/store to create a session. The collab
 // package is the port vocabulary every mode shares, so it may only depend on

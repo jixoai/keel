@@ -668,6 +668,10 @@ var rules = []Rule{
 	// the same key as the registry it sits beside. Declared here (after the
 	// cited block) so no locked source line moves.
 	route(http.MethodGet, "/v1/models/reference", ModeKey, access.KeyModelRead),
+	// The models.csv catalog lookup + refresh status (issue #669): a read of
+	// the public catalog, same model.read key as the registry beside it.
+	route(http.MethodGet, "/v1/models/catalog", ModeKey, access.KeyModelRead),
+	route(http.MethodGet, "/v1/models/catalog/status", ModeKey, access.KeyModelRead),
 }
 
 // freezeGuardedRoutes is the explicit coverage declaration for session

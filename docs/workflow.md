@@ -285,7 +285,7 @@ triage
 2. **main CI 事实**：`f2409a57` 的 Site run 已 success；CI run `49809950784` 的 Linux job 已绿、`test-windows` 仍排队（`#421` 的 PR CI 同样）。Owner 已于 15:44Z 删除 `WIN_POOL`/`MACOS_POOL`，旧 queued runs 需 cancel/rerun 后才按 hosted 重跑；不以“main CI 全绿”作为发布依据，tag-run 才是发版门。
 3. **合并后**：走 `release.yml` 打 tag `v0.22.0`，核验 6/6 资产 SHA，更新父仓指针，重建 alpha 预览；已公布 SHA 不重跑。
 4. **#421 archive + editorial**：`keel-bot-avatar-refs` 等本批 change 单独归档，不并入发布 PR；`#371/#372/#149/#179/#133/#85/#87/#90/#67` 等是 backlog，不是“在跑”。
-5. **models-json 独立发布**：模型库在 `jixoai/models-json` 独立发布，keel 只嵌入 pinned snapshot；`node scripts/sync-model-catalog.mjs --check` 防漂移。
+5. **models-json 独立发布**：模型库在 `jixoai/models-json` 独立发布，keel 嵌入 pinned models.csv 目录并由后台每 8 小时校验刷新；`node scripts/sync-model-catalog.mjs --check` 防内嵌漂移。
 6. **发布节奏**：一批一版；已公布 SHA 不重跑；本文件在每次合并/发版后跟一行事实，不等累积。
 7. **GitHub API 预算**：共享 5,000/hr；大轮询前看 `rate_limit`，限额耗尽就转本地测试/git，恢复后继续；不要 `gh run watch` 循环刷。
 

@@ -1,0 +1,192 @@
+{
+  "manifestVersion": 2,
+  "source": {
+    "repository": "https://github.com/jixoai/models-json",
+    "commit": "df47dbd9e3fc16cab2e09978bb608f3fa9aac996",
+    "release": "v2026.12.27.2",
+    "path": "dist/models.csv",
+    "url": "https://raw.githubusercontent.com/jixoai/models-json/df47dbd9e3fc16cab2e09978bb608f3fa9aac996/dist/models.csv",
+    "sha256": "4afc22e70d9158dae42b2186debe07526c49246be6a0cc60ccfc9f9c0811fbf8",
+    "bytes": 199507,
+    "columns": {
+      "path": "dist/models.csv.columns.json",
+      "url": "https://raw.githubusercontent.com/jixoai/models-json/df47dbd9e3fc16cab2e09978bb608f3fa9aac996/dist/models.csv.columns.json",
+      "sha256": "ffa13cdf927dba9eaafb7cb085363eda2b6224ed3fd7e47fd44d2a6502d61b1d",
+      "bytes": 11536
+    }
+  },
+  "icons": {
+    "url": "https://models.jixoai.com/icons/manifest.json",
+    "schemaVersion": "1",
+    "sourceVersion": "@lobehub/icons-static-svg@1.107.0",
+    "license": "/icons/LICENSE-lobe-icons",
+    "sha256": "b5c40e7b1969df2f0c66db702fada60858ec37b92d897fe7819a40bafa6fe675",
+    "bytes": 26395,
+    "brandIcons": 16,
+    "bundledAssets": [
+      {
+        "iconName": "bytedance",
+        "title": "ByteDance",
+        "sourceSha256": "5648e57fa16326c99910c6e03b9c3cd29e8c18c4050636c2b2a2b024f182d706",
+        "license": "MIT",
+        "files": [
+          {
+            "file": "bytedance.svg",
+            "bytes": 920,
+            "sha256": "fb6318b5932b3b883444cf3e157f6840c25e79002de6e11c7c2c9dbb1b6ec913"
+          }
+        ]
+      },
+      {
+        "iconName": "cohere",
+        "title": "Cohere",
+        "sourceSha256": "b9bc7e93adcfd062a74abd3b76f8396ccc35e183d566953d8c24775a5f7cc65b",
+        "license": "MIT",
+        "files": [
+          {
+            "file": "cohere.svg",
+            "bytes": 736,
+            "sha256": "896ca8d1e708ff0f54c5fffb0bf4cbf66ba429803a59ae7d2c47e3ac8bdd985e"
+          }
+        ]
+      },
+      {
+        "iconName": "meta",
+        "title": "Meta",
+        "sourceSha256": "df44c87aff6f05a1e89cdeb2248954391c654fae3710b13c354e51c5e4b36803",
+        "license": "MIT",
+        "files": [
+          {
+            "file": "meta.svg",
+            "bytes": 5989,
+            "sha256": "99a2a7a7787bfdc0c4b36a1772ee92887eb11b9e41d1ebb2e7ff016ac75d2eef"
+          }
+        ]
+      },
+      {
+        "iconName": "minimax",
+        "title": "MiniMax",
+        "sourceSha256": "4362e5af283b6a2b015fa3d08f39464303d846c274aad24bdf14ffca220dbdbe",
+        "license": "MIT",
+        "files": [
+          {
+            "file": "minimax.svg",
+            "bytes": 1537,
+            "sha256": "9c2a660bc9bfa3d7735be45d68e75dafda979549b6d32bb2b71c796dad754284"
+          }
+        ]
+      },
+      {
+        "iconName": "mistral",
+        "title": "Mistral",
+        "sourceSha256": "4ab21d14a355a3740c00d86d465b235a8697ed8f347efac7f7a89c62e49c0f10",
+        "license": "MIT",
+        "files": [
+          {
+            "file": "mistral.svg",
+            "bytes": 622,
+            "sha256": "79c1a859a66b6a2db8546e700bec1a94d28e0be9ea7895eba1c708f98e75616e"
+          }
+        ]
+      },
+      {
+        "iconName": "perplexity",
+        "title": "Perplexity",
+        "sourceSha256": "30ee11d0203c3628d49e0cec9b29dfd1451a419680628874830e91fa27fa61fa",
+        "license": "MIT",
+        "files": [
+          {
+            "file": "perplexity.svg",
+            "bytes": 570,
+            "sha256": "c704619902bb99ab456fe2f484e9c41372b830c98778698cc89b66527e382b4d"
+          }
+        ]
+      },
+      {
+        "iconName": "stepfun",
+        "title": "StepFun",
+        "sourceSha256": "e2596ba2d84079b7474b81c20991b7ee0bd19edf387ea08879875af4f1d252d1",
+        "license": "MIT",
+        "files": [
+          {
+            "file": "stepfun.svg",
+            "bytes": 643,
+            "sha256": "481e59194eef542c13363b417573d3e4854a3b9f7cb00b8bcab0310c9cede1bb"
+          }
+        ]
+      },
+      {
+        "iconName": "tencent",
+        "title": "Tencent",
+        "sourceSha256": "9b8c6accc564ff5edd8acfca853bb4f58682e32b016c7a3391d9c992f2da547d",
+        "license": "MIT",
+        "files": [
+          {
+            "file": "tencent.svg",
+            "bytes": 244,
+            "sha256": "1116994bc72755e1460b44372a4998ec1910292091e170a7d56638919ebb2f5f"
+          }
+        ]
+      },
+      {
+        "iconName": "xai",
+        "title": "xAI",
+        "sourceSha256": "f722e3c673d0581a081ab240f0e70b30bff32ed86eb694c2b00ba1fee029e237",
+        "license": "MIT",
+        "files": [
+          {
+            "file": "xai.svg",
+            "bytes": 333,
+            "sha256": "f9a3f2fc3e68416f69ff56bc9bd7f78675fbbed468c2f93df4be091683a79dc1"
+          },
+          {
+            "file": "xai-dark.svg",
+            "bytes": 333,
+            "sha256": "e8ae3df35acbb85632815264cdcfe0e724230bdd94a2a5f21057906054df9400"
+          }
+        ]
+      }
+    ]
+  },
+  "artifact": {
+    "path": "internal/modelcfg/catalog/models.csv.gz",
+    "sha256": "7ec71561f58392a8a3aacba52571278f6302c9862b40eff14003de8e7c4807da",
+    "bytes": 19171
+  },
+  "catalog": {
+    "rows": 700,
+    "columns": 41,
+    "providers": 42,
+    "kinds": [
+      {
+        "kind": "llm",
+        "count": 429
+      },
+      {
+        "kind": "realtime",
+        "count": 27
+      },
+      {
+        "kind": "image",
+        "count": 71
+      },
+      {
+        "kind": "audio",
+        "count": 118
+      },
+      {
+        "kind": "embedding",
+        "count": 6
+      },
+      {
+        "kind": "systemone",
+        "count": 10
+      },
+      {
+        "kind": "video",
+        "count": 39
+      }
+    ]
+  },
+  "generatedBy": "scripts/sync-model-catalog.mjs"
+}

@@ -36,3 +36,33 @@ func TestModelReferenceUsesModelRead(t *testing.T) {
 		t.Fatalf("PUT /v1/models/reference must not inherit the read rule: %+v", write.Rule)
 	}
 }
+
+// TestModelCatalogUsesModelRead pins the models.csv catalog routes: both the
+// lookup and its refresh status are reads of the public model catalog subtree,
+// so they carry model.read (not model.configure — they write no document — and
+// not a new key). The lookup is GET-only; a write method must not inherit it.
+func TestModelCatalogUsesModelRead(t *testing.T) {
+	if err := accessgate.CheckRoutes([]string{"GET /v1/models/catalog", "GET /v1/models/catalog/status"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{"/v1/models/catalog", "/v1/models/catalog/status"} {
+		match, ok := accessgate.Match(http.MethodGet, path)
+		if !ok {
+			t.Fatalf("no matrix rule for GET %s", path)
+		}
+		if match.Rule.Key != access.KeyModelRead || match.Rule.Mode != accessgate.ModeKey {
+			t.Fatalf("GET %s = %+v, want model.read key mode", path, match.Rule)
+		}
+		if write, ok := accessgate.Match(http.MethodPost, path); ok && write.Rule.Key == access.KeyModelRead {
+			t.Fatalf("POST %s must not inherit the read rule: %+v", path, write.Rule)
+		}
+	}
+	// The catalog routes must not shadow the reference route or the models
+	// collection route.
+	if ref, ok := accessgate.Match(http.MethodGet, "/v1/models/reference"); !ok || ref.Rule.Pattern != "/v1/models/reference" {
+		t.Fatalf("GET /v1/models/reference matched %+v", ref.Rule)
+	}
+	if plain, ok := accessgate.Match(http.MethodGet, "/v1/models"); !ok || plain.Rule.Pattern != "/v1/models" {
+		t.Fatalf("GET /v1/models matched %+v", plain.Rule)
+	}
+}

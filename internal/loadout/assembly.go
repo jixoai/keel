@@ -117,7 +117,7 @@ func AssemblyConfig(cfg host.TenantConfig, opts Options) (assembly.Document, err
 	for _, name := range EnabledServices(cfg, opts) {
 		enabled[name] = true
 	}
-	versions := serviceVersions(cfg)
+	versions := serviceVersions(cfg, opts)
 	rows := make([]assembly.Row, 0, len(defaultServices))
 	for _, service := range defaultServices {
 		id := ServiceRowID(service.Name)

@@ -44,7 +44,7 @@ func TestFactoryProtocolPatches(t *testing.T) {
 			selection:   Selection{ProviderID: "openai", ModelID: "gpt-5", ReasoningLevel: "high"},
 			wantLevel:   "high",
 			wantAPI:     APITypeOpenAIResponses,
-			wantMax:     8192,
+			wantMax:     128000,
 			wantEffort:  "high",
 			maxTokenKey: "max_output_tokens",
 		},

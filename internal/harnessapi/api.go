@@ -296,6 +296,9 @@ type Config struct {
 	// be live; either nil answers 501.
 	ModelSettingsStore   ModelSettingsStore
 	ModelSettingsRuntime ModelSettingsRuntime
+	// ModelCatalogStatus, when set, reports the models.csv catalog refresh
+	// status (GET /v1/models/catalog/status). Nil reports the embedded catalog.
+	ModelCatalogStatus func() ModelCatalogRefreshStatus
 	// ProviderProber powers POST /v1/providers/{id}/test: one minimal upstream
 	// request through the server's own credential resolution. It is optional;
 	// nil answers 501. The probe never mutates configuration and never returns a

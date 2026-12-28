@@ -50,6 +50,13 @@ type Options struct {
 	// the same object. Kernel-only/runtime deployments leave it false and keep
 	// the adapter-driven behavior.
 	Telemetry bool
+	// ModelCatalogSHA256 is the active runtime models.csv catalog digest when the
+	// process has a catalog (keel serve always embeds one). It joins the llm
+	// service version so a catalog refresh reassembles the generation: the model
+	// service freezes its resolution per generation, so an unchanged version would
+	// keep sharing the old instance. Empty (catalog-less embedders/tests) keeps the
+	// version derived from the tenant document alone.
+	ModelCatalogSHA256 string
 }
 
 // EnabledServices resolves the tenant document to the default services it turns
@@ -197,7 +204,7 @@ func FromTenantConfig(cfg host.TenantConfig, opts Options, provide func(service 
 		Version:         opts.Version,
 		Summary:         Summary(cfg, opts),
 		Provide:         filtered,
-		ServiceVersions: serviceVersions(cfg),
+		ServiceVersions: serviceVersions(cfg, opts),
 	})
 }
 
@@ -207,12 +214,20 @@ func FromTenantConfig(cfg host.TenantConfig, opts Options, provide func(service 
 // (name, version, provides, requires, optional, role) and never the factory, so
 // an unchanged version would keep sharing the old instance — and its frozen
 // configuration — with the new generation.
-func serviceVersions(cfg host.TenantConfig) map[string]string {
+func serviceVersions(cfg host.TenantConfig, opts Options) map[string]string {
 	digest := modelConfigDigest(cfg)
-	if digest == "" {
+	catalog := strings.TrimSpace(opts.ModelCatalogSHA256)
+	if digest == "" && catalog == "" {
 		return nil
 	}
-	return map[string]string{ServiceLLM: Version + "+models:" + digest}
+	if digest == "" {
+		digest = "none"
+	}
+	version := Version + "+models:" + digest
+	if catalog != "" {
+		version += "+catalog:" + catalog
+	}
+	return map[string]string{ServiceLLM: version}
 }
 
 // modelConfigDigest digests the model-configuration slice of the document: the

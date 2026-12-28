@@ -8,9 +8,14 @@
 // `web/assets/provider-logos/`: brand marks drop the upstream inline style and
 // map the `1em` box to `24`, and the `-mono` entries are the source's single-ink
 // mark recoloured to the theme foreground (see docs/PROVIDER-LOGOS.md). The
-// brand marks themselves remain the trademarks
-// of their owners and are used only to identify the provider the reader is
-// configuring; there is no endorsement claim.
+// creator marks added for the models-json catalog (bytedance, cohere, meta,
+// minimax, mistral, perplexity, stepfun, tencent, xai) were fetched from
+// `https://models.jixoai.com/icons/<iconName>/vector.svg` (the models-json icon
+// service), verified against the icon manifest's `sourceSha256`, and normalized
+// the same way; the manifest records their LobeHub MIT provenance. The brand
+// marks themselves remain the trademarks of their owners and are used only to
+// identify the provider the reader is configuring; there is no endorsement
+// claim.
 //
 // Why not re-use zcode's assets: zcode bundles its provider marks as inline
 // data URIs (and a few PNGs) inside the proprietary `app.asar`, with no
@@ -35,6 +40,16 @@ import ollama from "../../assets/provider-logos/ollama.svg";
 import ollamaDark from "../../assets/provider-logos/ollama-dark.svg";
 import lmstudio from "../../assets/provider-logos/lmstudio.svg";
 import lmstudioDark from "../../assets/provider-logos/lmstudio-dark.svg";
+import bytedance from "../../assets/provider-logos/bytedance.svg";
+import cohere from "../../assets/provider-logos/cohere.svg";
+import meta from "../../assets/provider-logos/meta.svg";
+import minimax from "../../assets/provider-logos/minimax.svg";
+import mistral from "../../assets/provider-logos/mistral.svg";
+import perplexity from "../../assets/provider-logos/perplexity.svg";
+import stepfun from "../../assets/provider-logos/stepfun.svg";
+import tencent from "../../assets/provider-logos/tencent.svg";
+import xai from "../../assets/provider-logos/xai.svg";
+import xaiDark from "../../assets/provider-logos/xai-dark.svg";
 
 /** The appearance a logo is drawn for. A `mono` entry ships two inks. */
 export type ProviderLogoScheme = "light" | "dark";
@@ -155,6 +170,82 @@ export const PROVIDER_LOGOS: Readonly<Record<string, ProviderLogoEntry>> = {
     source: "@lobehub/icons-static-svg@1.107.0/icons/lmstudio.svg",
     license: "MIT",
   },
+  // Creator marks from the models-json icon registry (issue #669). Their
+  // provenance is the manifest entry (iconName + sourceSha256); the source
+  // drawings are LobeHub Icons (MIT), fetched through the models.jixoai.com
+  // stable alias and normalized like the entries above.
+  bytedance: {
+    name: "ByteDance",
+    light: bytedance,
+    dark: bytedance,
+    kind: "brand",
+    source: "models.jixoai.com/icons/bytedance/vector.svg (sourceSha256 5648e57fa16326c99910c6e03b9c3cd29e8c18c4050636c2b2a2b024f182d706)",
+    license: "MIT",
+  },
+  cohere: {
+    name: "Cohere",
+    light: cohere,
+    dark: cohere,
+    kind: "brand",
+    source: "models.jixoai.com/icons/cohere/vector.svg (sourceSha256 b9bc7e93adcfd062a74abd3b76f8396ccc35e183d566953d8c24775a5f7cc65b)",
+    license: "MIT",
+  },
+  meta: {
+    name: "Meta",
+    light: meta,
+    dark: meta,
+    kind: "brand",
+    source: "models.jixoai.com/icons/meta/vector.svg (sourceSha256 df44c87aff6f05a1e89cdeb2248954391c654fae3710b13c354e51c5e4b36803)",
+    license: "MIT",
+  },
+  minimax: {
+    name: "MiniMax",
+    light: minimax,
+    dark: minimax,
+    kind: "brand",
+    source: "models.jixoai.com/icons/minimax/vector.svg (sourceSha256 4362e5af283b6a2b015fa3d08f39464303d846c274aad24bdf14ffca220dbdbe)",
+    license: "MIT",
+  },
+  mistral: {
+    name: "Mistral",
+    light: mistral,
+    dark: mistral,
+    kind: "brand",
+    source: "models.jixoai.com/icons/mistral/vector.svg (sourceSha256 4ab21d14a355a3740c00d86d465b235a8697ed8f347efac7f7a89c62e49c0f10)",
+    license: "MIT",
+  },
+  perplexity: {
+    name: "Perplexity",
+    light: perplexity,
+    dark: perplexity,
+    kind: "brand",
+    source: "models.jixoai.com/icons/perplexity/vector.svg (sourceSha256 30ee11d0203c3628d49e0cec9b29dfd1451a419680628874830e91fa27fa61fa)",
+    license: "MIT",
+  },
+  stepfun: {
+    name: "StepFun",
+    light: stepfun,
+    dark: stepfun,
+    kind: "brand",
+    source: "models.jixoai.com/icons/stepfun/vector.svg (sourceSha256 e2596ba2d84079b7474b81c20991b7ee0bd19edf387ea08879875af4f1d252d1)",
+    license: "MIT",
+  },
+  tencent: {
+    name: "Tencent",
+    light: tencent,
+    dark: tencent,
+    kind: "brand",
+    source: "models.jixoai.com/icons/tencent/vector.svg (sourceSha256 9b8c6accc564ff5edd8acfca853bb4f58682e32b016c7a3391d9c992f2da547d)",
+    license: "MIT",
+  },
+  xai: {
+    name: "xAI",
+    light: xai,
+    dark: xaiDark,
+    kind: "mono",
+    source: "models.jixoai.com/icons/xai/vector.svg (sourceSha256 f722e3c673d0581a081ab240f0e70b30bff32ed86eb694c2b00ba1fee029e237)",
+    license: "MIT",
+  },
 };
 
 /** Ids that are accepted as the same vendor. Exact, lower-case matches only:
@@ -180,6 +271,15 @@ export const PROVIDER_LOGO_ALIASES: Readonly<Record<string, string>> = {
   siliconcloud: "siliconflow",
   "lm-studio": "lmstudio",
   lm_studio: "lmstudio",
+  // models.csv creator-provider spellings that name the same brand as a
+  // bundled mark (manifest vendorIds are the authority; these aliases only
+  // fold variant spellings within one creator, never a different vendor).
+  "x-ai": "xai",
+  mistralai: "mistral",
+  "stepfun-ai": "stepfun",
+  moonshotai: "moonshot",
+  "alibaba-cn": "dashscope",
+  "tencent-tokenhub": "tencent",
 };
 
 /** Presets with no public, licensed mark of their own: a relay's brand is not

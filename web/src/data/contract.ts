@@ -523,6 +523,8 @@ export interface ModelView {
   selectable?: boolean;
   /** No rule named this model: its facts are a baseline heuristic. */
   baseline?: boolean;
+  /** The declared taxonomy (kind + subcategories) from the resolved view. */
+  taxonomy?: { kind?: string; subcategories?: string[] };
   issues?: SettingsIssue[];
 }
 
@@ -552,6 +554,73 @@ export interface ModelsResponse {
   models?: ModelView[];
   issues?: SettingsIssue[];
   enforcement?: { toolCall?: boolean; media?: boolean };
+}
+
+/** One catalog model's facts from `GET /v1/models/catalog` (models.csv). */
+export interface ModelCatalogFacts {
+  contextWindow?: number;
+  maxOutput?: number;
+  inputModalities?: string[];
+  outputModalities?: string[];
+  reasoning?: boolean;
+  toolCall?: boolean;
+  structuredOutput?: boolean;
+  webSearch?: boolean;
+  systemMessages?: boolean;
+  midConversationSystemMessages?: boolean;
+  reasoningModes?: string[];
+  /** The upstream effort vocabulary (may include "none"; the ready config maps
+   * it to the runtime "off"). */
+  reasoningEffort?: { values?: string[]; default?: string; mandatory?: boolean };
+  reasoningBudget?: { min?: number; max?: number };
+  pricing?: ModelPricingView;
+  avgCacheHitRatePct?: number;
+  subcategories?: string[];
+  sources?: string[];
+}
+
+/** One lookup result: match metadata, creator icon, facts and the ready-to-save
+ * `providerModelRules` config. `matched=false` carries no facts. */
+export interface ModelCatalogLookupResult {
+  query: string;
+  modelId: string;
+  providerId?: string;
+  displayName?: string;
+  family?: string;
+  kind?: string;
+  matched: boolean;
+  matchedBy?: string;
+  confidence?: string;
+  approximate?: boolean;
+  kindMatched?: boolean;
+  iconName?: string;
+  iconMarkKind?: string;
+  iconLicense?: string;
+  facts?: ModelCatalogFacts;
+  config?: Record<string, unknown>;
+  source?: { source?: string; release?: string; commit?: string; sha256?: string };
+}
+
+/** `GET /v1/models/catalog` — batch model-ID matches against models.csv. */
+export interface ModelCatalogResponse {
+  query: string;
+  results: ModelCatalogLookupResult[];
+}
+
+/** `GET /v1/models/catalog/status` — the background refresh state. */
+export interface ModelCatalogStatusView {
+  source: string;
+  release?: string;
+  commit?: string;
+  sha256?: string;
+  rows: number;
+  columns: number;
+  providers: number;
+  embeddedSha256?: string;
+  lastAttemptAt?: string;
+  lastSuccessAt?: string;
+  lastError?: string;
+  refreshInterval?: string;
 }
 
 /** `GET /v1/settings/models` — the effective models document. */
@@ -1421,6 +1490,14 @@ export interface SettingsApi {
    * the live model ids). A provider that ran and failed is still a resolved
    * call with `ok: false`; only a probe that could not run rejects. */
   testProvider(providerId: string): Promise<ProviderProbeView>;
+  /** `GET /v1/models/catalog`: match model ids against the embedded/refreshed
+   * models.csv catalog. `providerId`/`kind` narrow the candidate set. */
+  lookupModelCatalog(
+    modelIds: readonly string[],
+    options?: { providerId?: string; kind?: string },
+  ): Promise<ModelCatalogResponse>;
+  /** `GET /v1/models/catalog/status`: the catalog source/refresh state. */
+  modelCatalogStatus(): Promise<ModelCatalogStatusView>;
   secrets(): Promise<SecretsView>;
   putSecret(name: string, value: string): Promise<SecretSaved>;
   deleteSecret(name: string): Promise<void>;

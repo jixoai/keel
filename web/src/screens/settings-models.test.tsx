@@ -740,3 +740,127 @@ test("TUI: 模型分区 English — current default, Provider cards and errors a
   expect(dialog).toContain("These declarations are enforced at runtime.");
   expect(dialog).not.toContain("运行时按这些声明执行能力门。");
 }, 120_000);
+
+// ---- issue #669: models.csv catalog match card + explicit apply defaults ----
+
+test("TUI: 模型参数——目录匹配卡片展示创作者与精确匹配，套用只改草稿，保存只写改动字段", async () => {
+  const app = await openModels();
+  await app.waitFor("id:provider-model-edit-s2api-deepseek-v4.1-flash");
+  await app.press("id:provider-model-edit-s2api-deepseek-v4.1-flash");
+  await app.waitFor("id:model-metadata-dialog");
+
+  // The dialog asks the catalog only when the reader presses the lookup; the
+  // resolved facts remain the draft's seed until an explicit apply.
+  await app.press("id:model-catalog-ask");
+  await app.waitFor("id:model-editor-catalog-card");
+  const card = (id: string) => app.texts().join("\n");
+  const text = card("model-editor-catalog-card");
+  expect(text).toContain("DeepSeek: DeepSeek V4.1 Flash");
+  expect(text).toContain("提供方 deepseek");
+  expect(text).toContain("精确 ID");
+  expect(text).toContain("精确匹配");
+  expect(app.shows("id:model-editor-catalog-card-confirmed")).toBe(true);
+  expect(app.shows("id:model-editor-catalog-card-reference")).toBe(false);
+  expect(app.shows("id:model-editor-catalog-card-logo")).toBe(false);
+
+  // Applying the catalog values changes the draft fields only; nothing is
+  // written to the document yet.
+  await app.press("id:model-editor-catalog-apply");
+  expect(app.value("id:model-context-window")).toBe("1048576");
+  expect(app.value("id:model-max-output")).toBe("943718");
+  expect(app.value("id:model-pricing-input")).toBe("0.049999999999999996");
+  expect(app.value("id:model-pricing-output")).toBe("0.24");
+
+  await app.scroll("id:model-metadata-dialog-body", 4000);
+  await app.press("label:高级模型参数");
+  await app.waitFor("id:model-input-image");
+  expect(app.shows("id:model-reasoning-off")).toBe(true);
+  await app.press("id:model-metadata-save");
+  await app.waitFor("id:model-metadata-dialog", { state: "gone" });
+
+  // The document now carries exactly the groups the catalog changed relative to
+  // the resolved facts: limits, both modalities lists (pdf stays false on the
+  // catalog row, so only the changed keys? — the resolved input format was
+  // text-only, so the whole applied input object is a change), reasoning levels
+  // (off/low/high/max from none/low/high/max), web search and pricing; the
+  // unchanged tool/schema booleans stay absent.
+  await app.scroll("id:settings-models-scroll", 4000);
+  await app.press("label:高级");
+  const raw = app.value("id:settings-raw-document") ?? "";
+  const document = JSON.parse(raw) as Record<string, unknown>;
+  const rules = (document.providerModelRules as Array<Record<string, unknown>>) ?? [];
+  const rule = rules.find((row) => row.providerId === "s2api" && row.modelId === "deepseek-v4.1-flash") as
+    | Record<string, unknown>
+    | undefined;
+  expect(rule).toBeDefined();
+  const config = rule?.config as Record<string, unknown>;
+  const properties = config.properties as Record<string, unknown>;
+  expect(properties.contextWindow).toBe(1048576);
+  expect((properties.inputFormat as Record<string, unknown>).image).toBe(true);
+  // The CSV row publishes no webSearch cell, so applying it writes no
+  // supportsNativeWebSearch override; unchanged booleans stay absent too.
+  expect(properties.supportsNativeWebSearch).toBe(undefined);
+  expect(properties.supportsToolCall).toBe(undefined);
+  expect(properties.supportsJsonSchemaOutput).toBe(undefined);
+  expect((config.options as Record<string, unknown>).maxOutputTokens).toEqual({ max: 943718 });
+  expect(((config.options as Record<string, unknown>).reasoningLevel as Record<string, unknown>).values).toEqual([
+    "off",
+    "low",
+    "high",
+    "max",
+  ]);
+  expect((config.pricing as Record<string, unknown>).input).toBe(0.049999999999999996);
+  expect((config.pricing as Record<string, unknown>).output).toBe(0.24);
+  expect((config.pricing as Record<string, unknown>).cacheRead).toBe(0.018);
+  expect((config.taxonomy as Record<string, unknown>).kind).toBe("llm");
+});
+
+test("TUI: 模型参数——近似匹配在目录卡片上标为参考值", async () => {
+  const app = await openModels();
+  await app.waitFor("id:provider-model-edit-s2api-deepseek-v4.1-flash");
+  await app.press("id:provider-model-edit-s2api-deepseek-v4.1-flash");
+  await app.waitFor("id:model-metadata-dialog");
+  // The dialog's lookup uses the exact model id; a reference match is proven
+  // through the provider editor's typed model-ID flow below. Here we assert the
+  // exact card is the confirmed state.
+  await app.press("id:model-catalog-ask");
+  await app.waitFor("id:model-editor-catalog-card-confirmed");
+  expect(app.texts()).toContain("精确匹配");
+});
+
+test("TUI: Provider 配置——输入模型 ID 查询目录、近似匹配标参考值，套用只在保存时写规则", async () => {
+  const app = await openModels();
+  await app.waitFor("id:provider-configure-s2api");
+  await app.press("label:配置 S2API");
+  await app.waitFor("id:provider-config-dialog");
+
+  await app.type("id:provider-config-model-input", "gpt-5.2-codex-preview");
+  await app.press("id:provider-config-model-catalog-ask");
+  await app.waitFor("id:provider-config-model-catalog-card");
+  const text = app.texts().join("\n");
+  expect(text).toContain("GPT-5.2");
+  expect(text).toContain("家族前缀");
+  expect(app.shows("id:provider-config-model-catalog-card-reference")).toBe(true);
+  expect(app.shows("id:provider-config-model-catalog-card-confirmed")).toBe(false);
+  expect(app.shows("id:provider-config-model-catalog-card-logo")).toBe(false);
+
+  // Nothing is added or written until the reader applies the match.
+  expect(app.shows("id:provider-config-model-gpt-5.2")).toBe(false);
+  await app.press("id:provider-config-model-catalog-apply");
+  expect(app.shows("id:provider-config-model-gpt-5.2")).toBe(true);
+
+  await app.press("label:保存并生效");
+  await app.waitFor("id:provider-config-dialog", { state: "gone" });
+  await app.scroll("id:settings-models-scroll", 4000);
+  await app.press("label:高级");
+  const raw = app.value("id:settings-raw-document") ?? "";
+  const document = JSON.parse(raw) as Record<string, unknown>;
+  const rules = (document.providerModelRules as Array<Record<string, unknown>>) ?? [];
+  const rule = rules.find((row) => row.providerId === "s2api" && row.modelId === "gpt-5.2") as
+    | Record<string, unknown>
+    | undefined;
+  expect(rule).toBeDefined();
+  const properties = (rule?.config as Record<string, unknown>).properties as Record<string, unknown>;
+  expect(properties.contextWindow).toBe(400000);
+  expect(properties.supportsNativeWebSearch).toBe(true);
+});

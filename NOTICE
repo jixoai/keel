@@ -47,6 +47,20 @@ are stored under web/assets/provider-logos/ after normalization (inline style re
 1em box mapped to 24, mono ink set to the theme foreground); the marks remain the
 trademarks of their owners and are used only to identify the provider being configured.
 
+This product also includes creator marks derived from the models-json icon service
+(https://models.jixoai.com/icons/manifest.json, pinned at sha256
+b5c40e7b1969df2f0c66db702fada60858ec37b92d897fe7819a40bafa6fe675 in
+internal/modelcfg/catalog/icons.manifest.json): bytedance, cohere, meta, minimax,
+mistral, perplexity, stepfun, tencent and xai are additional LobeHub Icons drawings
+(MIT, Copyright (c) 2023 LobeHub) fetched through the stable
+https://models.jixoai.com/icons/<iconName>/vector.svg alias, verified against each
+manifest entry's sourceSha256 and normalized (24px box, title, mono ink; see
+web/assets/provider-logos/ and internal/modelcfg/catalog/models.csv.manifest.json
+icons.bundledAssets for per-file sha256 provenance). The registry contains creator
+marks only; no per-model logos are bundled and no runtime request is made to
+models.jixoai.com. The marks remain the trademarks of their owners and are used
+only to identify the provider being configured.
+
 This product includes the Solid Glass theme tokens from the git submodule
 third_party/nsh-solid-glass (https://github.com/jixoai/nsh-solid-glass), pinned
 at tag sg-v2.9.13 (commit 9de0132ca0fc5221f29ffa6a5adb12e825d94c00). The upstream

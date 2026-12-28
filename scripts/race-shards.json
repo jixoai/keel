@@ -3,7 +3,7 @@
  "sourceRun": "49585655706",
  "groups": {
   "a": {
-   "weightSeconds": 575.8,
+   "weightSeconds": 581.8,
    "packages": [
     "github.com/jixoai/keel/cmd/e2e",
     "github.com/jixoai/keel/cmd/mcpappload",
@@ -24,6 +24,8 @@
     "github.com/jixoai/keel/internal/layerfs/mutable",
     "github.com/jixoai/keel/internal/mcp",
     "github.com/jixoai/keel/internal/mediaadapter",
+    "github.com/jixoai/keel/internal/mediajobs",
+    "github.com/jixoai/keel/internal/modelcatalog",
     "github.com/jixoai/keel/internal/modelcfg",
     "github.com/jixoai/keel/internal/modelkind",
     "github.com/jixoai/keel/internal/modulecli",
@@ -52,11 +54,12 @@
     "github.com/jixoai/keel/plugins/keel.computer-use/test",
     "github.com/jixoai/keel/plugins/tools/verifypkg",
     "github.com/jixoai/keel/scripts/keel-attachment-e2e/seed-tenant",
+    "github.com/jixoai/keel/scripts/keel-notify-e2e/delivery",
     "github.com/jixoai/keel/scripts/native-client-package"
    ]
   },
   "b": {
-   "weightSeconds": 575.8,
+   "weightSeconds": 585.8,
    "packages": [
     "github.com/jixoai/keel/cmd/keel-dsh-ref",
     "github.com/jixoai/keel/cmd/r1diff",
@@ -68,12 +71,17 @@
     "github.com/jixoai/keel/internal/auth",
     "github.com/jixoai/keel/internal/boardplugin",
     "github.com/jixoai/keel/internal/botteam",
+    "github.com/jixoai/keel/internal/captain",
     "github.com/jixoai/keel/internal/device",
+    "github.com/jixoai/keel/internal/execpolicy",
     "github.com/jixoai/keel/internal/externalgw",
     "github.com/jixoai/keel/internal/fetchurl",
     "github.com/jixoai/keel/internal/fileplugin",
     "github.com/jixoai/keel/internal/handoff",
     "github.com/jixoai/keel/internal/harnessapi",
+    "github.com/jixoai/keel/internal/hostcmd",
+    "github.com/jixoai/keel/internal/hostexec",
+    "github.com/jixoai/keel/internal/hostexecguardian",
     "github.com/jixoai/keel/internal/httpapi",
     "github.com/jixoai/keel/internal/jobqueue",
     "github.com/jixoai/keel/internal/layerfs",
@@ -110,7 +118,7 @@
    ]
   },
   "c": {
-   "weightSeconds": 576.8,
+   "weightSeconds": 578.8,
    "packages": [
     "github.com/jixoai/keel/cmd/chaos",
     "github.com/jixoai/keel/cmd/keel",
@@ -129,6 +137,7 @@
     "github.com/jixoai/keel/internal/collab",
     "github.com/jixoai/keel/internal/configfile",
     "github.com/jixoai/keel/internal/deploymentconfig",
+    "github.com/jixoai/keel/internal/deskcu",
     "github.com/jixoai/keel/internal/dshref",
     "github.com/jixoai/keel/internal/durable",
     "github.com/jixoai/keel/internal/fileplugin/conformance",

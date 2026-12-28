@@ -1,6 +1,7 @@
 package servicehost
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"strings"
@@ -14,39 +15,36 @@ import (
 const snapshotModelsDocument = `{
   "providers": [
     {"id": "openai", "modelIds": ["gpt-5.2"]},
-    {"id": "openrouter", "modelIds": ["anthropic/claude-haiku-5.5"]}
+    {"id": "anthropic", "modelIds": ["claude-haiku-5-5"]}
   ],
-  "catalogPatch": {
-    "patchVersion": "1",
-    "overrides": [
-      {
-        "provider": "openai",
-        "id": "gpt-5.2",
-        "set": {
-          "capabilities": {"contextWindow": 512000},
-          "pricing": {"baseline": {"input": 1.5}}
-        }
-      },
-      {
-        "provider": "openrouter",
-        "id": "anthropic/claude-haiku-5.5",
-        "set": {"pricing": {"baseline": {"input": 0.11}}}
+  "providerModelRules": [
+    {
+      "providerId": "openai",
+      "modelId": "gpt-5.2",
+      "config": {
+        "properties": {"contextWindow": 512000},
+        "pricing": {"baseline": {"input": 1.5}}
       }
-    ]
-  },
+    },
+    {
+      "providerId": "anthropic",
+      "modelId": "claude-haiku-5-5",
+      "config": {"pricing": {"baseline": {"input": 0.11}}}
+    }
+  ],
   "selection": {"providerId": "openai", "modelId": "gpt-5.2", "reasoningLevel": "medium"}
 }`
 
-// TestModelServiceResolvesSnapshotModelWithCatalogPatch is the servicehost end
-// to end check for the embedded models-json snapshot: a tenant provider patch
-// adds a snapshot model, catalogPatch overrides its price/context, and the
-// generation resolves and projects the merged facts through the same catalog
-// path the existing model tests use.
-func TestModelServiceResolvesSnapshotModelWithCatalogPatch(t *testing.T) {
+// TestModelServiceResolvesCSVCatalogModel is the servicehost end to end check
+// for the embedded models.csv catalog: a tenant provider adds a catalog model,
+// exact providerModelRules override its price/context, and the generation
+// resolves and projects the merged CSV facts through the same catalog path the
+// existing model tests use.
+func TestModelServiceResolvesCSVCatalogModel(t *testing.T) {
 	tenant := host.TenantConfig{Models: json.RawMessage(snapshotModelsDocument)}
 	service := newTestModels(t, tenant, testLLM(map[string]string{
-		"OPENAI_API_KEY":     "openai-key",
-		"OPENROUTER_API_KEY": "openrouter-key",
+		"OPENAI_API_KEY":    "openai-key",
+		"ANTHROPIC_API_KEY": "anthropic-key",
 	}, ""))
 
 	active, err := service.Resolve(context.Background(), kernel.Scope{}, nil)
@@ -60,7 +58,7 @@ func TestModelServiceResolvesSnapshotModelWithCatalogPatch(t *testing.T) {
 		t.Fatalf("API key = %q", active.APIKey)
 	}
 	if active.ContextWindow != 512000 {
-		t.Fatalf("ContextWindow = %d, want the patched snapshot 512000", active.ContextWindow)
+		t.Fatalf("ContextWindow = %d, want the exact rule 512000", active.ContextWindow)
 	}
 	if active.Properties == nil || !active.Properties.TextInput || !active.Properties.ImageInput || !active.Properties.SupportsToolCall {
 		t.Fatalf("attempt properties = %+v", active.Properties)
@@ -69,7 +67,7 @@ func TestModelServiceResolvesSnapshotModelWithCatalogPatch(t *testing.T) {
 		t.Fatalf("ThinkingLevel = %q", active.ThinkingLevel)
 	}
 	if active.RequestPatch["max_output_tokens"] != 128000 {
-		t.Fatalf("RequestPatch max_output_tokens = %v, want snapshot maxOutput 128000", active.RequestPatch["max_output_tokens"])
+		t.Fatalf("RequestPatch max_output_tokens = %v, want CSV maxOutput 128000", active.RequestPatch["max_output_tokens"])
 	}
 
 	views := service.ModelViews()
@@ -78,7 +76,7 @@ func TestModelServiceResolvesSnapshotModelWithCatalogPatch(t *testing.T) {
 		switch {
 		case view.ProviderID == "openai" && view.ModelID == "gpt-5.2":
 			gpt = view
-		case view.ProviderID == "openrouter" && view.ModelID == "anthropic/claude-haiku-5.5":
+		case view.ProviderID == "anthropic" && view.ModelID == "claude-haiku-5-5":
 			haiku = view
 		}
 	}
@@ -90,7 +88,7 @@ func TestModelServiceResolvesSnapshotModelWithCatalogPatch(t *testing.T) {
 		gpt.Pricing.Baseline == nil || gpt.Pricing.Baseline.Input == nil || *gpt.Pricing.Baseline.Input != 1.5 {
 		t.Fatalf("patched gpt-5.2 pricing = %+v", gpt.Pricing)
 	}
-	if gpt.Pricing.Unit != "per_1m_tokens" || gpt.Pricing.Source != "models.dev" || len(gpt.Pricing.Raw) == 0 {
+	if gpt.Pricing.Unit != "per_1m_tokens" || gpt.Pricing.Source != "models.dev" || len(gpt.Pricing.Raw) != 0 {
 		t.Fatalf("gpt-5.2 pricing provenance = %+v", gpt.Pricing)
 	}
 	if gpt.Taxonomy == nil || gpt.Taxonomy.Kind != modelcfg.ProviderKindLLM || gpt.Taxonomy.Source != modelcfg.TaxonomySourceDeclared ||
@@ -103,14 +101,14 @@ func TestModelServiceResolvesSnapshotModelWithCatalogPatch(t *testing.T) {
 	}
 
 	if haiku.ModelID == "" {
-		t.Fatal("openrouter/anthropic/claude-haiku-5.5 missing from ModelViews")
+		t.Fatal("anthropic/claude-haiku-5-5 missing from ModelViews")
 	}
 	if haiku.Pricing == nil || len(haiku.Pricing.Tiers) != 1 || haiku.Pricing.Tiers[0].MinContextTokens != 100000 {
 		t.Fatalf("haiku tiers = %+v", haiku.Pricing)
 	}
 	below := haiku.EffectivePrice(99999)
 	at := haiku.EffectivePrice(100000)
-	// 99999 takes the patched baseline input (0.11); 100000 takes the tier (0.5).
+	// 99999 takes the patched baseline input (0.11); 100000 takes the tier.
 	if below.Input == nil || *below.Input != 0.11 || below.Output == nil || *below.Output != 0.5 {
 		t.Fatalf("haiku below threshold = %+v", below)
 	}
@@ -119,19 +117,109 @@ func TestModelServiceResolvesSnapshotModelWithCatalogPatch(t *testing.T) {
 	}
 }
 
-func TestModelServiceFailsClosedOnBadCatalogPatch(t *testing.T) {
+// TestModelServiceFailsClosedOnRemovedCatalogPatch pins the Alpha zero
+// compatibility removal: a tenant document that still carries the old
+// catalogPatch snapshot-patch vocabulary is refused at boot naming it.
+func TestModelServiceFailsClosedOnRemovedCatalogPatch(t *testing.T) {
 	badDocs := []string{
-		`{"catalogPatch":{"patchVersion":"1","overrides":[{"provider":"openrouter","id":"anthropic/claude-haiku-5.5","set":{"provider":"other"}}]}}`,
-		`{"catalogPatch":{"patchVersion":"1","overrides":[{"provider":"openrouter","id":"missing","set":{"displayName":"x"}}]}}`,
-		`{"catalogPatch":{"patchVersion":"1","overrides":[{"provider":"openrouter","id":"anthropic/claude-haiku-5.5","set":{"pricing":{"baseline":{"input":-1}}}}]}}`,
+		`{"catalogPatch":{"patchVersion":"1","overrides":[]}}`,
+		`{"catalogPatch":"nope"}`,
+		`{"providers":[{"id":"openai","modelIds":["gpt-5.2"]}],"catalogPatch":{"patchVersion":"1","overrides":[]}}`,
 	}
 	for _, raw := range badDocs {
 		_, err := newModelsService(host.TenantConfig{Models: json.RawMessage(raw)}, testLLM(nil, "flat-key"), nil)
 		if err == nil {
-			t.Fatalf("bad catalog patch booted: %s", raw)
+			t.Fatalf("catalogPatch document booted: %s", raw)
 		}
 		if !strings.Contains(err.Error(), "catalogPatch") {
 			t.Fatalf("error = %q, want it to name catalogPatch", err)
 		}
+	}
+}
+
+// TestRefreshModelCatalogReassemblesGeneration pins the serve refresh hook: a
+// validated catalog swap followed by RefreshModelCatalog makes the serving
+// generation resolve the new CSV facts without a restart or document edit,
+// while exact providerModelRules still win over catalog values.
+func TestRefreshModelCatalogReassemblesGeneration(t *testing.T) {
+	tenant := host.TenantConfig{Models: json.RawMessage(snapshotModelsDocument)}
+	rt := bootWithLLM(t, tenant, testLLM(map[string]string{
+		"OPENAI_API_KEY":    "openai-key",
+		"ANTHROPIC_API_KEY": "anthropic-key",
+	}, ""))
+	t.Cleanup(func() {
+		modelcfg.InstallCSVCatalog(nil)
+		rt.Close(context.Background())
+	})
+
+	before, err := rt.Models().Resolve(context.Background(), kernel.Scope{}, nil)
+	if err != nil {
+		t.Fatalf("Resolve before refresh: %v", err)
+	}
+	if before.ContextWindow != 512000 {
+		t.Fatalf("context before refresh = %d", before.ContextWindow)
+	}
+	viewOutput := func() float64 {
+		for _, view := range rt.Models().ModelViews() {
+			if view.ProviderID == "openai" && view.ModelID == "gpt-5.2" {
+				if view.Pricing == nil || view.Pricing.Output == nil {
+					t.Fatalf("gpt-5.2 pricing = %+v", view.Pricing)
+				}
+				return *view.Pricing.Output
+			}
+		}
+		t.Fatal("gpt-5.2 missing from ModelViews")
+		return 0
+	}
+	if got := viewOutput(); got != 14 {
+		t.Fatalf("pricing output before refresh = %v, want 14", got)
+	}
+
+	// Build a validated refreshed catalog whose gpt-5.2 output price differs.
+	raw := modelcfg.EmbeddedCSVRawCSV()
+	const (
+		from = ",USD,per_1m_tokens,1.75,14,"
+		to   = ",USD,per_1m_tokens,1.75,19,"
+	)
+	lines := bytes.Split(raw, []byte("\n"))
+	replaced := 0
+	for i, line := range lines {
+		if bytes.HasPrefix(line, []byte("openai,gpt-5.2,")) {
+			if bytes.Count(line, []byte(from)) != 1 {
+				t.Fatalf("gpt-5.2 line lacks the pricing anchor: %q", line)
+			}
+			lines[i] = bytes.Replace(line, []byte(from), []byte(to), 1)
+			replaced++
+		}
+	}
+	if replaced != 1 {
+		t.Fatalf("gpt-5.2 rows replaced = %d, want 1", replaced)
+	}
+	refreshed := bytes.Join(lines, []byte("\n"))
+	catalog, err := modelcfg.LoadRefreshedCSVCatalog(refreshed, modelcfg.EmbeddedCSVColumnsContractJSON(), modelcfg.EmbeddedIconManifestJSON(), "v2026.12.28.1", strings.Repeat("b", 40))
+	if err != nil {
+		t.Fatalf("LoadRefreshedCSVCatalog: %v", err)
+	}
+	if m, ok := catalog.FindModel("openai", "gpt-5.2"); !ok || m.Pricing.Baseline == nil || m.Pricing.Baseline.Output == nil || *m.Pricing.Baseline.Output != 19 {
+		t.Fatalf("refreshed catalog gpt-5.2 baseline = %+v ok=%v", m.Pricing, ok)
+	}
+	modelcfg.InstallCSVCatalog(catalog)
+	if err := rt.RefreshModelCatalog(context.Background()); err != nil {
+		t.Fatalf("RefreshModelCatalog: %v", err)
+	}
+
+	after, err := rt.Models().Resolve(context.Background(), kernel.Scope{}, nil)
+	if err != nil {
+		t.Fatalf("Resolve after refresh: %v", err)
+	}
+	// The exact rule still wins for context; the refreshed catalog price shows.
+	if after.ContextWindow != 512000 {
+		t.Fatalf("context after refresh = %d, want exact rule 512000", after.ContextWindow)
+	}
+	if got := viewOutput(); got != 19 {
+		t.Fatalf("pricing output after refresh = %v, want 19", got)
+	}
+	if got := after.RequestPatch["max_output_tokens"]; got != 128000 {
+		t.Fatalf("RequestPatch max_output_tokens after refresh = %v", got)
 	}
 }

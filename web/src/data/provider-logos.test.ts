@@ -11,6 +11,7 @@ import {
   providerLogoKeyOf,
 } from "./provider-logos";
 import { PROVIDER_PRESETS } from "./provider-presets";
+import { MODELS_JSON_ICONS } from "./models-json-icons";
 import { providerLogoBox, providerLogoTerminalView, providerLogoView } from "../ui/provider-logo";
 
 test("logo mapping: every bundled provider preset is branded or explicitly unbranded", () => {
@@ -32,9 +33,44 @@ test("logo mapping: every bundled provider preset is branded or explicitly unbra
   for (const id of PROVIDER_LOGOS_UNBRANDED) {
     expect(presetIds.has(id)).toBe(true);
   }
+  // Every catalog entry is either a bundled preset or a models-json creator
+  // mark (the manifest's brand icon names are the authority for the latter).
+  const creatorMarks = new Set(MODELS_JSON_ICONS.map((icon) => icon.iconName));
   for (const id of Object.keys(PROVIDER_LOGOS)) {
-    expect(presetIds.has(id)).toBe(true);
+    expect(presetIds.has(id) || creatorMarks.has(id)).toBe(true);
   }
+});
+
+test("logo mapping: every models-json manifest creator mark resolves to a bundled mark", () => {
+  expect(MODELS_JSON_ICONS.length).toBe(16);
+  for (const icon of MODELS_JSON_ICONS) {
+    const entry = providerLogoEntryOf(icon.iconName);
+    expect(entry).toBeDefined();
+    expect(entry?.license).toBe("MIT");
+    expect(entry?.name.length).toBeGreaterThan(0);
+    expect(entry?.light.url.length).toBeGreaterThan(0);
+    expect(entry?.dark.url.length).toBeGreaterThan(0);
+    // Provenance is either the original LobeHub pin or the models-json icon
+    // registry carrying the manifest source hash.
+    expect(
+      entry?.source.includes("@lobehub/icons-static-svg@1.107.0/icons/") === true ||
+        entry?.source.includes(`models.jixoai.com/icons/${icon.iconName}/vector.svg`) === true,
+    ).toBe(true);
+  }
+  // A provider id no manifest creator claims — or a CSV spelling the manifest
+  // does not list — keeps the neutral placeholder rather than borrowing.
+  for (const id of ["bytedance-seed", "byteplus", "qwen", "z-ai", "bailing", "unknown-creator"]) {
+    expect(providerLogoEntryOf(id)).toBe(undefined);
+    expect(providerLogoView(id, "light", "md").kind).toBe("placeholder");
+  }
+  // CSV spelling variants fold to the creator mark only where documented;
+  // x-ai is the xAI spelling in models.csv.
+  expect(providerLogoKeyOf("x-ai")).toBe("xai");
+  expect(providerLogoKeyOf("mistralai")).toBe("mistral");
+  expect(providerLogoKeyOf("stepfun-ai")).toBe("stepfun");
+  expect(providerLogoKeyOf("moonshotai")).toBe("moonshot");
+  expect(providerLogoKeyOf("tencent-tokenhub")).toBe("tencent");
+  expect(providerLogoKeyOf("alibaba-cn")).toBe("dashscope");
 });
 
 test("logo mapping: inherited Object.prototype names are unknown ids, not catalog entries", () => {
