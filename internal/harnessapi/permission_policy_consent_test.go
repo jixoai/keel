@@ -23,6 +23,7 @@ import (
 	"github.com/jixoai/keel/internal/accesswire"
 	"github.com/jixoai/keel/internal/auth"
 	"github.com/jixoai/keel/internal/harnessext"
+	"github.com/jixoai/keel/internal/hostcmd"
 	"github.com/jixoai/keel/internal/policyconsent"
 	"github.com/jixoai/keel/internal/store"
 )
@@ -379,6 +380,15 @@ func TestPolicyDecisionNamespaceIsReservedOnGenericRoutes(t *testing.T) {
 // a whitelist rule remapped to a different executable is a loosening even when
 // mode/name are unchanged; the approval prompt renders the candidate rules.
 func TestPermissionPolicyExecutableRemapRequiresConsent(t *testing.T) {
+	// Executable selectors are validated through the shared hostcmd resolver;
+	// on Windows/js host commands are typed-unsupported (400 unsupported), so
+	// the HTTP remap flow only exists where hostcmd.Supported() is true. The
+	// platform-independent remap classification and prompt rendering are
+	// covered by TestDescribeLooseningExecutableRemapIsLoosening and
+	// internal/policyconsent/policyconsent_test.go on every platform.
+	if !hostcmd.Supported() {
+		t.Skip("host commands are unsupported on this platform; executable remap requires hostcmd.Supported()")
+	}
 	root := t.TempDir()
 	gitPath := filepath.Join(root, "git")
 	if err := os.WriteFile(gitPath, []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
@@ -442,25 +452,25 @@ func redStates(values []any) []string {
 // TestPermissionPolicyCreateLooseningConsentRetryAndReplay pins review A4/B-P1-1:
 // a create (no row) binds PolicyID zero in the consent digest, so repeating
 // the same request re-addresses the same decision and an approved replay lands.
+// It uses an alias addition against a tenant whitelist, not an executable
+// selector, so the whole create-consent flow runs on every platform.
 func TestPermissionPolicyCreateLooseningConsentRetryAndReplay(t *testing.T) {
-	root := t.TempDir()
-	nodePath := filepath.Join(root, "node")
-	otherPath := filepath.Join(root, "other-node")
-	for _, path := range []string{nodePath, otherPath} {
-		if err := os.WriteFile(path, []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
-			t.Fatal(err)
-		}
+	env := newPolicyEnv(t, nil)
+	tenantSubject := map[string]any{"kind": "tenant", "id": env.tenant.String()}
+	if status, body := env.do(http.MethodPut, "/v1/permission-policies", map[string]any{
+		"subject": tenantSubject, "kind": "shell.host_exec", "default": "deny",
+		"rules": []map[string]any{{"mode": "allow", "name": "node"}},
+	}); status != http.StatusCreated {
+		t.Fatalf("seed tenant whitelist = %d %v", status, body)
 	}
-	env := newPolicyEnv(t, []string{root})
-	// A create on an absent bot scope keeps the deployment default all-open
-	// for the name, but mapping the allowed `node` rule to another executable
-	// changes its launch target: a loosening on create (policyID zero in the
-	// consent digest).
-	botSubject := map[string]any{"kind": "bot", "id": "bot-create-loosen"}
+	// A create on an absent account scope adds alias nx -> node: nx was denied
+	// by the tenant whitelist before, allowed after, so this create loosens and
+	// must bind PolicyID zero in the consent digest.
+	accountSubject := map[string]any{"kind": "account", "id": uuid.NewString()}
 	createBody := map[string]any{
-		"subject": botSubject, "kind": "shell.host_exec", "default": "allow",
-		"rules":  []map[string]any{{"mode": "allow", "name": "node", "executable": otherPath}},
-		"reason": "map node", "requestId": "bot-create-1",
+		"subject": accountSubject, "kind": "shell.host_exec", "default": "allow",
+		"rules":  []map[string]any{{"mode": "allow", "name": "node", "alias": "nx"}},
+		"reason": "alias nx", "requestId": "bot-create-1",
 	}
 	status, refusal := env.do(http.MethodPut, "/v1/permission-policies", createBody)
 	if status != http.StatusForbidden || refusal["code"] != "policy_not_approved" {
@@ -478,9 +488,9 @@ func TestPermissionPolicyCreateLooseningConsentRetryAndReplay(t *testing.T) {
 		t.Fatalf("approve create = %d %v", status, body)
 	}
 	replayBody := map[string]any{
-		"subject": botSubject, "kind": "shell.host_exec", "default": "allow",
-		"rules":  []map[string]any{{"mode": "allow", "name": "node", "executable": otherPath}},
-		"reason": "map node", "requestId": "bot-create-1", "decisionId": decisionID,
+		"subject": accountSubject, "kind": "shell.host_exec", "default": "allow",
+		"rules":  []map[string]any{{"mode": "allow", "name": "node", "alias": "nx"}},
+		"reason": "alias nx", "requestId": "bot-create-1", "decisionId": decisionID,
 	}
 	status, body := env.do(http.MethodPut, "/v1/permission-policies", replayBody)
 	if status != http.StatusCreated || body["created"] != true || body["policy"].(map[string]any)["revision"].(float64) != 1 {

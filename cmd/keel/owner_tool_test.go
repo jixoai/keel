@@ -1773,10 +1773,6 @@ func TestOwnerToolHostExecPolicyCreateAndUpdate(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	otherNode := filepath.Join(root, "other-node")
-	if err := os.WriteFile(otherNode, []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
-		t.Fatal(err)
-	}
 	broker := harnessext.NewDecisionBroker(harnessext.DecisionBrokerOptions{Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	t.Cleanup(broker.Close)
 	backend.setHostExecPolicy([]string{root}, nil, broker)
