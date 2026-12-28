@@ -199,6 +199,20 @@ jobs:
         run: |
           node scripts/ui-doctrine-lint.mjs --self-test
           node scripts/ui-doctrine-lint.mjs --web web
+      # Issue #671: the localization gate. Node-only like the lint above: the
+      # self-test proves catalog parity, unknown t() keys, hardcoded zh/en,
+      # exemptions and the ratchet on fixtures, then the CLI tests prove each
+      # rule fails its planted fixture and passes its clean twin; finally the
+      # product tree scans against `scripts/i18n-baseline.json` (existing 2911
+      # hardcoded-zh/en hits pass, any NEW hit fails) and
+      # `scripts/i18n-allowlist.json` (each exemption carries a reason and is
+      # printed/counted). Catalog parity and unknown-key findings are never
+      # baselined — losing a key in one locale fails the PR.
+      - name: i18n lint
+        run: |
+          node scripts/i18n-lint.mjs --self-test
+          node scripts/i18n-lint.test.mjs
+          node scripts/i18n-lint.mjs --web web
       # A version drift must fail the PR, not the tag. release.yml rejects a
       # `cmd/keel/main.go` / `web/nsh.json` mismatch while packaging the web
       # client, but by then the tag is pushed and the only exits are deleting
