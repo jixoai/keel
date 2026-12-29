@@ -54,6 +54,7 @@
     },
     "cmd/runtime/main.go": {
       "45": "34e0e05a591a88db8eff243640bc614caf8081a340428cb099328d94858e111d",
+      "71": "357bba2a614d1748a25c76f25ae6cd1a68189fdb3a55c5a6f997c768661e2d10",
       "172": "c9dcbe1af268d373e264e083d460223f638957214063a93015718a1b26ad1042",
       "179": "bb477859d634b790ffaf778d4ff77f83154e76f526761e3c4bfac880204af06a",
       "232": "08021612e09d502430b1394a5130ba4795470b171847b76551ee72d7712ababe",
@@ -755,6 +756,9 @@
       "74": "cf6b3ae97b4b5f0392d60a98cf002572bd259fa0211180367b1cf2cfcf2283ad",
       "140": "897d39d5fd744c8988204faa233911987c25a19680378d35a18ae94e380ff954"
     },
+    "internal/pluginstorage/postgres.go": {
+      "343": "b0375c061d6e9adfb2098aab5294c1ed86288434f933eb797d4cda42084ab904"
+    },
     "internal/provider/imagecaps.go": {
       "63": "caffeab7285c2830d99b3b40181c1d71ff35f8ed4259c6d593f94fe10b6f1429",
       "82": "bd038587a76cc54405416ce9c7505c2f5b7f02daac711308ee07f9f3b58d900e"
@@ -1100,6 +1104,7 @@
       "internal/store/schema.sql:579"
     ],
     "docs/core/extend/embed-runtime.md": [
+      "cmd/runtime/main.go:71",
       "cmd/runtime/main.go:172",
       "cmd/runtime/main.go:179",
       "cmd/runtime/main.go:435",
@@ -1357,6 +1362,7 @@
       "internal/kernel/range.go:22",
       "internal/kernel/range_test.go:399",
       "internal/kernel/sqlite_bounded.go:264",
+      "internal/pluginstorage/postgres.go:343",
       "internal/provider/requeststream.go:295",
       "internal/store/cdc_orphan.go:33",
       "internal/store/cdc_watch.go:25",
@@ -1399,6 +1405,7 @@
       "internal/harnessapi/tenancy.go:142",
       "internal/harnessapi/tenancy.go:159",
       "internal/httpapi/server.go:939",
+      "internal/pluginstorage/postgres.go:343",
       "internal/quota/edge.go:9",
       "internal/quota/edge.go:24",
       "internal/quota/limits.go:20",
@@ -2004,6 +2011,7 @@
       "internal/store/schema.sql:579"
     ],
     "docs/zh/core/extend/embed-runtime.md": [
+      "cmd/runtime/main.go:71",
       "cmd/runtime/main.go:172",
       "cmd/runtime/main.go:179",
       "cmd/runtime/main.go:435",
@@ -2263,6 +2271,7 @@
       "internal/kernel/range.go:22",
       "internal/kernel/range_test.go:399",
       "internal/kernel/sqlite_bounded.go:264",
+      "internal/pluginstorage/postgres.go:343",
       "internal/provider/requeststream.go:295",
       "internal/store/cdc_orphan.go:33",
       "internal/store/cdc_watch.go:25",
@@ -2305,6 +2314,7 @@
       "internal/harnessapi/tenancy.go:142",
       "internal/harnessapi/tenancy.go:159",
       "internal/httpapi/server.go:939",
+      "internal/pluginstorage/postgres.go:343",
       "internal/quota/edge.go:9",
       "internal/quota/edge.go:24",
       "internal/quota/limits.go:20",

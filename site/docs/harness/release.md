@@ -291,7 +291,7 @@ The rollback is the same protocol in reverse (`docs/HANDOFF.md:45`):
 
 1. **Drain first** — handoff mode, or SIGTERM; confirm `claiming=false` and `inFlightRuns=0`, or wait
    out the deadline.
-2. **Stop the new process, start the old binary** against the same DSN. The old binary tolerates the
+2. **Stop the new process, start the old binary** against the same SQLite control DB. The old binary tolerates the
    newer columns because migrations are additive.
 3. **Never run both writers.** Rollback has the same no-coexistence rule as upgrade.
 4. **Do not roll back data.** The ledger is append-only; unknown event kinds are skipped by older

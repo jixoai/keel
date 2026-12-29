@@ -23,13 +23,14 @@ mount 分片。完整布局、身份防误指与迁移矩阵见 `docs/STORAGE-MO
 
 ### PostgreSQL 隔离
 
-PostgreSQL mount 的 schema 每行带 `tenant_id` 与复合键。行级安全（RLS）**默认开启**：
-每张租户表都 `ENABLE` + `FORCE ROW LEVEL SECURITY`，
-`tenant_isolation` 策略把 `tenant_id` 与 `current_setting('app.tenant_id', true)` 比较，应用以专用
-非属主角色（`keel_app`，`NOLOGIN NOSUPERUSER NOBYPASSRLS`）而不是表属主身份连接
-（`internal/store/rls.go:327`、`internal/store/rls.go:66`）。未设置该变量时取值为 NULL，因此一条忘了
-租户谓词的查询返回零行，而不是别的租户的数据；运维路径（provisioning、租户确定前的鉴权查询）显式用
-`app.bypass_rls = 'on'` 放行（`internal/store/rls.go:360`）。
+core schema 只使用 SQLite；PostgreSQL mount 是 board、superagent、plugins 等非 core 命名空间的外部
+provider。这些命名空间每行带 `tenant_id` 与复合键；board 适配器与插件命名空间存储各自应用
+`tenant_isolation` 策略（`internal/pluginstorage/postgres.go:343`）。遗留的 PostgreSQL core catalog
+（`internal/store`）现在仅测试使用，沿用同一策略模型——每行 `tenant_id`、行级安全默认开启：
+`ENABLE` + `FORCE ROW LEVEL SECURITY`，`tenant_isolation` 策略把 `tenant_id` 与
+`current_setting('app.tenant_id', true)` 比较，应用以专用非属主角色连接
+（`internal/store/rls.go:327`、`internal/store/rls.go:66`）；运维路径用 `app.bypass_rls = 'on'` 放行
+（`internal/store/rls.go:360`）。
 
 PostgreSQL mount 上的 `disable_rls = true`（项目/全局部署配置）是托管集群禁止
 `CREATE ROLE` 时的显式逃生门，永远不会被自动关闭。围绕这份 schema 的隔离与配额层见
@@ -107,7 +108,7 @@ checkpoint 摘要与 `kept_from_seq..` 尾部并按页流式解码（`internal/a
 | `streamModelView` 运行路径 | 加载最新 anchored checkpoint，经索引探针校验，只按页解码 `kept_from_seq..` 尾部；原始页释放，不为全量日志构造 `[]store.Event`（`TestRunPathDoesNotLoadFullLog`）。无可用 checkpoint 时从 seq 1 按页流式读取，解码后的消息作为模型上下文累积 | `internal/agent/stream.go:379`、`internal/agent/streaming_memory_test.go:307` |
 | `kernel.BoundedReader` | 单行查询、索引存在/计数探针与窄事实查询（`LatestEventSeq`、`EventAt`、`LastEventOfKind`、`CountEventsOfKindAfter`、`EventsOfKindAfter`、`ExistsEventKindBetween`、`LatestAssistantAnswerSeq`、`CompactionForRequest`）走 `(tenant, session, seq)` 或部分 kind 索引，而非全量日志切片（`internal/kernel/bounded.go:47`）。`UnreadInputs` 与 `LatestSelection` 是窄查询但并非严格有界内存：`UnreadInputs` 把所有 `user.message` 行扫进 slice，assistant 事实最多翻 200 页后 fail closed（`ErrUnreadInputScanTruncated`）；`LatestSelection` 每次向后翻 100 个候选页 | `internal/kernel/bounded.go:47`、`internal/kernel/sqlite_bounded.go:264` |
 | Provider 请求体流式 | 增量 JSON 编码器写入 `io.Pipe` 分块 body（OpenAI/Anthropic），同一时刻只驻留一条消息 | `internal/provider/requeststream.go:295` |
-| HTTP 事件列表流式 | `streamingEventList` 逐页写出会话事件列表，既不持有 `[]store.Event` 也不持有整份编码响应；`writeJSONStream` 逐节点编码 map/slice | `internal/httpapi/streamjson.go:226`、`internal/httpapi/streamjson.go:52` |
+| HTTP 事件列表流式 | `streamingEventList` 一次写一页地写出会话事件列表（首页 ≤200 事件在写响应头前加载以便 404/400 仍能映射；随后每页加载、写出并释放）；`writeJSONStream` 逐节点编码 map/slice | `internal/httpapi/streamjson.go:226`、`internal/httpapi/streamjson.go:52` |
 | 流式草案持久化 | `assistant_drafts`：≤64KiB 分片（`draftChunkCut`，按 UTF-8 rune 边界切分）、每会话 4MiB 上限（`PruneDrafts`）；提交/新 attempt 时清除，永不读回上下文/转录/checkpoint/SSE | `internal/agent/drafts.go:31`、`internal/kernel/drafts.go:54` |
 | 内存门禁 | `TestRunAttemptHeapBoundedByCheckpointTail`：2,200 轮 / ~190MiB 日志且有 anchored checkpoint；retained growth ~1.2–1.4 MiB，peak growth ~1.9 MiB（上限 32 MiB） | `internal/agent/streaming_memory_test.go:169` |
 
@@ -264,7 +265,7 @@ agent 回复、retry 追加、模型调用中 `SIGKILL`、工具执行中 `SIGKI
 | 存活 | `GET /v1/health`（恒 200；用作 k8s liveness） |
 | 就绪 | `GET /v1/ready`（core mount + schema；排水中 503；用作 k8s readiness） |
 | 指标 | `GET /metrics`（Prometheus text 0.0.4）与 `GET /v1/metrics`（JSON） |
-| 排水/接管 | `POST /v1/runtime/drain`、`GET /v1/runtime/status` |
+| 排水/接管 | `POST /v1/runtime/drain`、`GET /v1/runtime/status`（仅 `cmd/runtime`；`keel serve` 答 503） |
 | 优雅停止 | SIGTERM：停 claim、新 API 请求 503、先补发 SSE、发 `event: drain`、按速率关闭；SIGINT 立即取消 |
 
 指标族刻意保持固定基数——**禁止** tenant/session/run 标签（`docs/RUNBOOK.md:1097`）：

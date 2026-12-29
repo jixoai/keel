@@ -1,14 +1,15 @@
 ---
 title: 多租户、RLS 与配额
-description: 租户如何隔离与限额——PostgreSQL mount 上的 tenant_id + RLS，或 SQLite 的每租户文件、按维度各有一套词汇的两类配额，以及租户管理 API。
+description: 租户如何隔离与限额——SQLite core 的每租户文件、外部 PostgreSQL 命名空间的 tenant_id + RLS、按维度各有一套词汇的两类配额，以及租户管理 API。
 ---
 
 # 多租户、RLS 与配额
 
-Keel 在两种存储引擎下都是多租户。**PostgreSQL mount** 使用一个库：每行带 `tenant_id`、复合键，
-没有每租户一个库或进程（`README.md:162`）。默认 **SQLite mount** 以每租户一个文件作为物理边界，
-每条语句仍带 `tenant_id`，数据库 guard trigger 拒绝其他租户。三层机制把租户分开——schema 的
-谓词纪律、RLS 策略（PostgreSQL）或租户文件边界（SQLite），以及两套配额词汇在三个执行点上生效。
+Keel 是多租户的。**SQLite 内核**以每租户一个文件作为物理边界，每条语句仍带 `tenant_id`，数据库 guard
+trigger 拒绝其他租户。外部 **PostgreSQL mount**（仅 board/superagent/plugins 命名空间，绝不做 core）
+每个命名空间用独立 schema，每行带 `tenant_id` 与复合键（`README.md:162`）。三层机制把租户分开——
+schema 谓词纪律、租户文件边界（SQLite）或 RLS 策略（PostgreSQL 命名空间），以及两套配额词汇在
+三个执行点上生效。
 
 ## 1. 租户行
 
@@ -17,6 +18,9 @@ revision（`internal/store/schema.sql:16`）。`quota_storage_bytes` 通过 `ALT
 重建（`internal/store/schema.sql:1238`）。
 
 ## 2. 行级安全默认开启
+
+以下 RLS 陈述描述 PostgreSQL 命名空间存储（以及现已仅测试使用的遗留 core catalog）：外部
+PostgreSQL 命名空间各自应用 `tenant_isolation` 策略（`internal/pluginstorage/postgres.go:343`）。
 
 - 应用不以表属主身份连接：它 `SET ROLE` 到专用非属主角色（`keel_app`，创建时
   `NOLOGIN NOSUPERUSER NOBYPASSRLS`），因为属主与超级用户会绕过 RLS（`internal/store/rls.go:46`、

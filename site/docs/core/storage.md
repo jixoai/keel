@@ -27,15 +27,15 @@ and no tenant sharding across mounts. The full layout, identity anchor and migra
 
 ### PostgreSQL isolation
 
-On a PostgreSQL mount, the schema uses `tenant_id` on every row and composite keys. Row-level
-security is **on by default**: every
-tenant table gets `ENABLE` + `FORCE ROW LEVEL SECURITY` and a `tenant_isolation` policy that
-compares `tenant_id` with `current_setting('app.tenant_id', true)`, and the application assumes a
-dedicated non-owner role instead of connecting as the table owner (`internal/store/rls.go:327`,
-`internal/store/rls.go:66`). An unset setting yields NULL, so a query that forgot its tenant
-predicate returns zero rows rather than another tenant's data; operator paths (provisioning,
-pre-tenant auth lookups) opt out explicitly with `app.bypass_rls = 'on'`
-(`internal/store/rls.go:360`).
+The core schema is SQLite-only; a PostgreSQL mount is an external provider for non-core namespaces
+(board, superagent, plugins). Those namespaces carry `tenant_id` on every row and composite keys;
+the board adapter and the plugin-namespace store apply their own `tenant_isolation` policies
+(`internal/pluginstorage/postgres.go:343`). The legacy PostgreSQL core catalog (`internal/store`)
+is test-only now and keeps the same policy model — `tenant_id` on every row, row-level security
+on by default: `ENABLE` + `FORCE ROW LEVEL SECURITY` with a `tenant_isolation` policy that
+compares `tenant_id` with `current_setting('app.tenant_id', true)` and a dedicated non-owner
+role (`internal/store/rls.go:327`, `internal/store/rls.go:66`); operator paths opt out with
+`app.bypass_rls = 'on'` (`internal/store/rls.go:360`).
 
 `disable_rls = true` on a PostgreSQL mount (in the project/global deployment config) is the explicit
 escape hatch for a managed cluster that forbids `CREATE ROLE`; it is never auto-disabled. The
@@ -121,7 +121,7 @@ decoded transcript (`internal/agent/stream.go:372`).
 | `streamModelView` run path | loads the newest anchored checkpoint, validates it with indexed probes, then decodes the `kept_from_seq..` tail page by page; raw pages released, no `[]store.Event` for the full log (`TestRunPathDoesNotLoadFullLog`). Without a usable checkpoint it streams page by page from seq 1 and decoded messages accumulate as the model context | `internal/agent/stream.go:379`, `internal/agent/streaming_memory_test.go:307` |
 | `kernel.BoundedReader` | single-row lookups, indexed existence/count probes and narrow fact queries (`LatestEventSeq`, `EventAt`, `LastEventOfKind`, `CountEventsOfKindAfter`, `EventsOfKindAfter`, `ExistsEventKindBetween`, `LatestAssistantAnswerSeq`, `CompactionForRequest`) answer from the `(tenant, session, seq)` or partial-kind index instead of a full log slice (`internal/kernel/bounded.go:47`). `UnreadInputs` and `LatestSelection` are narrow queries but not strictly bounded-memory: `UnreadInputs` walks all `user.message` rows into a slice and pages assistant facts up to 200 pages then fails closed (`ErrUnreadInputScanTruncated`); `LatestSelection` pages backwards 100 candidates at a time | `internal/kernel/bounded.go:47`, `internal/kernel/sqlite_bounded.go:264` |
 | Streaming provider request body | incremental JSON encoder writes into an `io.Pipe` chunked body (OpenAI/Anthropic), one message resident at a time | `internal/provider/requeststream.go:295` |
-| Streaming HTTP event list | `streamingEventList` writes the session events list page by page and holds neither a `[]store.Event` nor the whole encoded response; `writeJSONStream` encodes maps/slices node by node | `internal/httpapi/streamjson.go:226`, `internal/httpapi/streamjson.go:52` |
+| Streaming HTTP event list | `streamingEventList` writes the session events list one page at a time (the first page ≤200 events is loaded before headers so 404/400 still map; each next page is loaded, written and released); `writeJSONStream` encodes maps/slices node by node | `internal/httpapi/streamjson.go:226`, `internal/httpapi/streamjson.go:52` |
 | Durable streaming drafts | `assistant_drafts`: ≤64KiB chunks (`draftChunkCut`, UTF-8 rune-safe), 4MiB per session (`PruneDrafts`); cleared on commit/attempt start, never read back into context/transcript/checkpoint/SSE | `internal/agent/drafts.go:31`, `internal/kernel/drafts.go:54` |
 | Memory gate | `TestRunAttemptHeapBoundedByCheckpointTail`: 2,200 turns / ~190MiB log with an anchored checkpoint; retained growth ~1.2–1.4 MiB, peak growth ~1.9 MiB (ceiling 32 MiB) | `internal/agent/streaming_memory_test.go:169` |
 
@@ -302,7 +302,7 @@ call, `SIGKILL` during tool execution, and 100 concurrent sessions × 2000 event
 | liveness | `GET /v1/health` (always 200; use for k8s liveness) |
 | readiness | `GET /v1/ready` (core mount + schema; 503 while draining; use for k8s readiness) |
 | metrics | `GET /metrics` (Prometheus text 0.0.4) and `GET /v1/metrics` (JSON) |
-| drain / takeover | `POST /v1/runtime/drain`, `GET /v1/runtime/status` |
+| drain / takeover | `POST /v1/runtime/drain`, `GET /v1/runtime/status` (cmd/runtime only; `keel serve` answers 503) |
 | graceful stop | SIGTERM: stop claiming, 503 new API requests, flush SSE, send `event: drain`, close at a bounded rate; SIGINT cancels immediately |
 
 Metric families are fixed-cardinality on purpose — **never** label by tenant/session/run
