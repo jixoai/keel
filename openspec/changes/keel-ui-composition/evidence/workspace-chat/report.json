@@ -2,9 +2,9 @@
   "domain": "workspace-chat",
   "issue": 717,
   "contract": "PR #720 Keel-Weight contract (WeightMeta + *.machine.ts import type + createWeightController)",
-  "codeCommit": "24d912303",
+  "codeCommit": "0acf4bd25",
   "branch": "refactor/weights-workspace-chat",
-  "baseCommit": "0302fa6d6",
+  "baseCommit": "38d57f63e",
   "weights": [
     {
       "id": "workspace-chat.conversation",
@@ -400,18 +400,23 @@
     }
   ],
   "tests": {
-    "machine": "src/weights/workspace-chat/machine.test.ts: 23 passed",
-    "perWeightMachine": "src/weights/workspace-chat/per-weight.machine.test.ts: 8 passed (negative control included)",
-    "manifest": "src/weights/workspace-chat/manifest.test.ts: 3 passed (bidirectional machine<->states mapping + negative control)",
-    "tuiRendering": "src/weights/workspace-chat/weights.tui.test.tsx: 18 passed (negative control included)",
+    "nshCheck": "No type errors in .",
+    "perWeightMachine": "src/weights/workspace-chat/per-weight.machine.test.ts: 25 passed (all 24 machines covered; negative control included)",
+    "manifest": "src/weights/workspace-chat/manifest.test.ts: 3 passed (bidirectional mapping + weightMetaMissingStates/unknown-event negative control)",
+    "tuiRendering": "src/weights/workspace-chat/weights.tui.test.tsx: 18 passed (production derivation via store/runtime fixtures, no state prop bypass; negative control included)",
+    "workspaceChatTrio": "per-weight + manifest + weights.tui: 46 passed, 0 failed (39.6s)",
     "existingDomainSpotChecks": [
-      "src/screens/commands-states.test.tsx 6/6",
-      "src/screens/attachment-row.tui.test.tsx + session-freeze.tui.test.tsx combined 26/26"
+      "src/screens/commands-states.test.tsx 6/6 + commands.tui.test.tsx 11/11 + commands-local-error/blocked",
+      "src/screens/session-freeze.tui.test.tsx + attachment-row.tui.test.tsx combined 26/26",
+      "src/screens/conversation.tui.test.tsx 44/44 (includes conversation.window.test.tsx 4/4, composer tests)",
+      "src/screens/composer-ai-elements + approval-model-ai-elements + message-markdown 22/22",
+      "src/screens/approval-answered-receipt + approval-visibility + composer-attachments + composer-queue-preview 11 tests: 7 passed, 4 skipped (headless-only cases skipped by TUI runner)"
     ]
   },
   "gates": {
     "nsh check": "No type errors in .",
-    "ui-composition-lint": "0 new violations (baseline 435, 118 files = 69 screens + 49 Weight files, 25 registered Weights)",
+    "ui-composition-lint --self-test": "PASS (11 rules; 17 bad findings, 0 clean findings)",
+    "ui-composition-lint --web web": "0 new violations (baseline 435, 117 files = 69 screens + 48 Weight files, 25 registered Weights, 0 reasoned exemptions)",
     "gen-weight-registry --check": "up to date (2 domains: example, workspace-chat)",
     "kit-size-lint": "clean",
     "kit-icon-lint": "clean",
@@ -419,9 +424,9 @@
     "git diff --check": "clean"
   },
   "uncovered": [
-    "Existing 47 baseline bare-signal entries in web/src/screens are resolved by this lane (lint reports them as resolved; baseline not tightened here to avoid cross-lane baseline conflict, run --update-baseline at merge)",
-    "Browser (web-target) pixel screenshots 1280/390 dark/light not captured in this lane; TUI fixture tests cover state rendering",
-    "Some Weight components still derive state via pure helpers in machine.ts + createDerivedController rather than a single createWeightController instance per machine; transitions dispatch through pure machines, helpers are stateless derivations"
+    "Existing 52 baseline entries resolved by this lane (lint reports 已修复 52 条基线条目); baseline not tightened here to avoid cross-lane conflicts — run --update-baseline at merge",
+    "Browser (web-target) 1280/390 dark/light screenshots not captured in this lane; TUI fixture tests cover every machine state via production derivation",
+    "Headless-only approval layout cases are skipped in the TUI runner (4 skipped); they are covered by the web suite"
   ],
   "noFakeScreenshots": true,
   "weightsCount": 24
