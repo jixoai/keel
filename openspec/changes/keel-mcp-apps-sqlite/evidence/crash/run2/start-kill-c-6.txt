@@ -1,0 +1,7 @@
+pid=59343
+tenant=45b6836c-5645-4507-9458-69fd7155e05d
+phase=kill-c
+scenario=static
+toolDelayMs=5000
+fakeEvents=/var/folders/nr/688p4ygj72z522g_wtr6mv780000gn/T/keel-mcp-apps-e2e-1698483217/fake-events-kill-c-6.jsonl
+log=openspec/changes/keel-mcp-apps-sqlite/evidence/crash/run2/keel-kill-c-6.log.txt

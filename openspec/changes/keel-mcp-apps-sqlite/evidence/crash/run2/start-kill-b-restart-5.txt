@@ -1,0 +1,7 @@
+pid=59340
+tenant=7947b01e-b519-4168-ae3c-fbc04c0db1f1
+phase=kill-b-restart
+scenario=static
+toolDelayMs=0
+fakeEvents=/var/folders/nr/688p4ygj72z522g_wtr6mv780000gn/T/keel-mcp-apps-e2e-1698483217/fake-events-kill-b-restart-5.jsonl
+log=openspec/changes/keel-mcp-apps-sqlite/evidence/crash/run2/keel-kill-b-restart-5.log.txt

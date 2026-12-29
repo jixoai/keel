@@ -62,7 +62,7 @@ Recovery is a normal claim path, not a special mode
 
 Tool execution across a crash is **at-least-once**: a call committed without
 its result is executed again by the successor, and the kernel keeps exactly one
-result per `toolCallId` (`internal/agent/runner.go:1013`, `internal/agent/runner.go:2632`). This is a
+result per `toolCallId` (`internal/agent/runner.go:1013`, `internal/agent/runner.go:2644`). This is a
 deliberate product contract — the framework never pretends to be exactly-once:
 
 > Idempotent effects: tools must carry their own idempotency keys
@@ -162,7 +162,7 @@ The recovery guarantees are tested, not promised:
 
 | Guarantee | Evidence |
 | --- | --- |
-| requestId idempotency, SSE cursor, blob resume, 2000-event sequence with no gap | `cmd/e2e` (8/8 — the case table in `cmd/e2e/main.go:104`, counted in `README.md`) |
+| requestId idempotency, SSE cursor, blob resume, 2000-event sequence with no gap | `cmd/e2e` (8/8 — the case table in `cmd/e2e/main.go:97`, counted in `README.md`) |
 | `SIGKILL` during a model call and during tool execution, then continue | `internal/agent/crash_matrix_test.go`, `internal/durable/*_test.go` |
 | abandoned attempts, lease takeover, drain gate | `internal/agent/worker_abandon_test.go`, `worker_drain_gate_test.go` |
 | handoff safety points (5 classes) and dual-process SSE continuation | `internal/handoff/*_test.go`, `docs/HANDOFF.md` |

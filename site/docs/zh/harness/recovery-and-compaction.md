@@ -47,7 +47,7 @@ checkpoint 时，转录由最新 checkpoint 摘要 + `kept_from_seq..` 尾部按
 ### 工具是 at-least-once
 
 跨崩溃的工具执行是 **at-least-once**：已提交调用但缺结果时，继任者会再次执行，内核保证每个
-`toolCallId` 恰好一条结果（`internal/agent/runner.go:1013`、`internal/agent/runner.go:2632`）。这是刻意的产品契约——
+`toolCallId` 恰好一条结果（`internal/agent/runner.go:1013`、`internal/agent/runner.go:2644`）。这是刻意的产品契约——
 框架从不假装 exactly-once：
 
 > 幂等效果：工具需自带幂等键（replay-safe ≠ exactly-once，框架不假装保证）。
@@ -134,7 +134,7 @@ checkpoint 时，转录由最新 checkpoint 摘要 + `kept_from_seq..` 尾部按
 
 | 保证 | 证据 |
 | --- | --- |
-| requestId 幂等、SSE 游标、blob 续传、2000 事件序列无缺口 | `cmd/e2e`（8/8——用例表见 `cmd/e2e/main.go:104`，`README.md` 记同一数字） |
+| requestId 幂等、SSE 游标、blob 续传、2000 事件序列无缺口 | `cmd/e2e`（8/8——用例表见 `cmd/e2e/main.go:97`，`README.md` 记同一数字） |
 | 模型调用中与工具执行中 `SIGKILL` 后继续 | `internal/agent/crash_matrix_test.go`、`internal/durable/*_test.go` |
 | 放弃的 attempt、租约接管、排水门 | `internal/agent/worker_abandon_test.go`、`worker_drain_gate_test.go` |
 | handoff 五类安全点与双进程 SSE 续传 | `internal/handoff/*_test.go`、`docs/HANDOFF.md` |

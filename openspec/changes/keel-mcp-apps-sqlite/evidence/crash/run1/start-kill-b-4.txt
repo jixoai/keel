@@ -1,0 +1,7 @@
+pid=58952
+tenant=d132d149-68fd-473b-a454-ec1d5898af61
+phase=kill-b
+scenario=reconnect
+toolDelayMs=0
+fakeEvents=/var/folders/nr/688p4ygj72z522g_wtr6mv780000gn/T/keel-mcp-apps-e2e-2050431082/fake-events-kill-b-4.jsonl
+log=openspec/changes/keel-mcp-apps-sqlite/evidence/crash/run1/keel-kill-b-4.log.txt

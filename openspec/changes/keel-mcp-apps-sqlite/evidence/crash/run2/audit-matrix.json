@@ -1,0 +1,517 @@
+[
+  {
+    "auditId": 1,
+    "ts": "2026-12-29T16:23:22.639471Z",
+    "tenantId": "003e1e41-629b-4b86-b3a3-7c2d2ea499df",
+    "server": "fixture",
+    "appId": "mcpapp_9695970d06976122",
+    "action": "document.fetch",
+    "result": "ok",
+    "detail": "hash=0d39935081916fb0013733aed1c64c933c1661ad0dc65b84f72ec58cc8626dbf bytes=264"
+  },
+  {
+    "auditId": 2,
+    "ts": "2026-12-29T16:23:22.639702Z",
+    "tenantId": "003e1e41-629b-4b86-b3a3-7c2d2ea499df",
+    "action": "catalogue.publish",
+    "result": "ok",
+    "detail": "generation=1 apps=1 declared=1"
+  },
+  {
+    "auditId": 3,
+    "ts": "2026-12-29T16:23:22.64421Z",
+    "tenantId": "003e1e41-629b-4b86-b3a3-7c2d2ea499df",
+    "server": "fixture",
+    "action": "subscription.listen",
+    "result": "ok",
+    "detail": "subscription=n:4"
+  },
+  {
+    "auditId": 4,
+    "ts": "2026-12-29T16:23:22.655172Z",
+    "tenantId": "003e1e41-629b-4b86-b3a3-7c2d2ea499df",
+    "server": "fixture",
+    "appId": "mcpapp_9695970d06976122",
+    "action": "document.fetch",
+    "result": "ok",
+    "detail": "hash=0d39935081916fb0013733aed1c64c933c1661ad0dc65b84f72ec58cc8626dbf bytes=264"
+  },
+  {
+    "auditId": 5,
+    "ts": "2026-12-29T16:23:22.655276Z",
+    "tenantId": "003e1e41-629b-4b86-b3a3-7c2d2ea499df",
+    "action": "catalogue.publish",
+    "result": "ok",
+    "detail": "generation=2 apps=1 declared=1"
+  },
+  {
+    "auditId": 6,
+    "ts": "2026-12-29T16:23:22.657333Z",
+    "tenantId": "003e1e41-629b-4b86-b3a3-7c2d2ea499df",
+    "action": "catalogue.refresh",
+    "result": "ok",
+    "detail": "generation=2 servers=[fixture] kinds=[tools prompts resources] added=0 removed=0 err=\u003cnil\u003e"
+  },
+  {
+    "auditId": 7,
+    "ts": "2026-12-29T16:23:22.879388Z",
+    "tenantId": "003e1e41-629b-4b86-b3a3-7c2d2ea499df",
+    "sessionId": "f5d9f2ca-0f15-4aa7-a881-154cc884165f",
+    "server": "fixture",
+    "appId": "mcpapp_9695970d06976122",
+    "action": "tools/call",
+    "result": "ok",
+    "detail": "server=fixture tool=refresh isError=false"
+  },
+  {
+    "auditId": 8,
+    "ts": "2026-12-29T16:23:23.608634Z",
+    "tenantId": "003e1e41-629b-4b86-b3a3-7c2d2ea499df",
+    "server": "fixture",
+    "appId": "mcpapp_afe2cb547d98dbfc",
+    "action": "document.fetch",
+    "result": "ok",
+    "detail": "hash=2494e5af3238aaafd46305334f247f15167307186f0f63ed85f6578d37e6b59c bytes=264"
+  },
+  {
+    "auditId": 9,
+    "ts": "2026-12-29T16:23:23.608999Z",
+    "tenantId": "003e1e41-629b-4b86-b3a3-7c2d2ea499df",
+    "action": "catalogue.publish",
+    "result": "ok",
+    "detail": "generation=3 apps=1 declared=1"
+  },
+  {
+    "auditId": 10,
+    "ts": "2026-12-29T16:23:23.612894Z",
+    "tenantId": "003e1e41-629b-4b86-b3a3-7c2d2ea499df",
+    "action": "catalogue.refresh",
+    "result": "ok",
+    "detail": "generation=3 servers=[fixture] kinds=[tools] added=1 removed=0 err=\u003cnil\u003e"
+  },
+  {
+    "auditId": 11,
+    "ts": "2026-12-29T16:23:23.907382Z",
+    "tenantId": "003e1e41-629b-4b86-b3a3-7c2d2ea499df",
+    "sessionId": "f5d9f2ca-0f15-4aa7-a881-154cc884165f",
+    "server": "fixture",
+    "appId": "mcpapp_afe2cb547d98dbfc",
+    "action": "resources/read",
+    "result": "error",
+    "detail": "server=fixture scheme=https code=-32602"
+  },
+  {
+    "auditId": 12,
+    "ts": "2026-12-29T16:23:24.210513Z",
+    "tenantId": "003e1e41-629b-4b86-b3a3-7c2d2ea499df",
+    "sessionId": "f5d9f2ca-0f15-4aa7-a881-154cc884165f",
+    "server": "fixture",
+    "appId": "mcpapp_afe2cb547d98dbfc",
+    "action": "ui/message",
+    "result": "refused",
+    "detail": "session=f5d9f2ca-0f15-4aa7-a881-154cc884165f blocks=1 attachments=0 reason=confirmation_timeout decision=fae88b5b-09b4-5c78-8a3d-14712f16fe67"
+  },
+  {
+    "auditId": 13,
+    "ts": "2026-12-29T16:23:24.216304Z",
+    "tenantId": "003e1e41-629b-4b86-b3a3-7c2d2ea499df",
+    "sessionId": "f5d9f2ca-0f15-4aa7-a881-154cc884165f",
+    "server": "fixture",
+    "appId": "mcpapp_afe2cb547d98dbfc",
+    "action": "tools/call",
+    "result": "ok",
+    "detail": "server=fixture tool=refresh isError=false"
+  },
+  {
+    "auditId": 14,
+    "ts": "2026-12-29T16:23:24.644094Z",
+    "tenantId": "003e1e41-629b-4b86-b3a3-7c2d2ea499df",
+    "server": "fixture",
+    "action": "subscription.listen",
+    "result": "closed",
+    "detail": "MCP connection closed"
+  },
+  {
+    "auditId": 15,
+    "ts": "2026-12-29T16:23:24.989334Z",
+    "tenantId": "e4a0d3dc-57e4-4ce4-b27d-504876f8a55e",
+    "server": "fixture",
+    "appId": "mcpapp_9695970d06976122",
+    "action": "document.fetch",
+    "result": "ok",
+    "detail": "hash=0d39935081916fb0013733aed1c64c933c1661ad0dc65b84f72ec58cc8626dbf bytes=264"
+  },
+  {
+    "auditId": 16,
+    "ts": "2026-12-29T16:23:24.989556Z",
+    "tenantId": "e4a0d3dc-57e4-4ce4-b27d-504876f8a55e",
+    "action": "catalogue.publish",
+    "result": "ok",
+    "detail": "generation=1 apps=1 declared=1"
+  },
+  {
+    "auditId": 17,
+    "ts": "2026-12-29T16:23:24.99439Z",
+    "tenantId": "e4a0d3dc-57e4-4ce4-b27d-504876f8a55e",
+    "server": "fixture",
+    "action": "subscription.listen",
+    "result": "ok",
+    "detail": "subscription=n:4"
+  },
+  {
+    "auditId": 18,
+    "ts": "2026-12-29T16:23:25.007275Z",
+    "tenantId": "e4a0d3dc-57e4-4ce4-b27d-504876f8a55e",
+    "server": "fixture",
+    "appId": "mcpapp_9695970d06976122",
+    "action": "document.fetch",
+    "result": "ok",
+    "detail": "hash=0d39935081916fb0013733aed1c64c933c1661ad0dc65b84f72ec58cc8626dbf bytes=264"
+  },
+  {
+    "auditId": 19,
+    "ts": "2026-12-29T16:23:25.007387Z",
+    "tenantId": "e4a0d3dc-57e4-4ce4-b27d-504876f8a55e",
+    "action": "catalogue.publish",
+    "result": "ok",
+    "detail": "generation=2 apps=1 declared=1"
+  },
+  {
+    "auditId": 20,
+    "ts": "2026-12-29T16:23:25.009324Z",
+    "tenantId": "e4a0d3dc-57e4-4ce4-b27d-504876f8a55e",
+    "action": "catalogue.refresh",
+    "result": "ok",
+    "detail": "generation=2 servers=[fixture] kinds=[tools prompts resources] added=0 removed=0 err=\u003cnil\u003e"
+  },
+  {
+    "auditId": 21,
+    "ts": "2026-12-29T16:23:26.33639Z",
+    "tenantId": "e4a0d3dc-57e4-4ce4-b27d-504876f8a55e",
+    "server": "fixture",
+    "appId": "mcpapp_9695970d06976122",
+    "action": "document.fetch",
+    "result": "ok",
+    "detail": "hash=0d39935081916fb0013733aed1c64c933c1661ad0dc65b84f72ec58cc8626dbf bytes=264"
+  },
+  {
+    "auditId": 22,
+    "ts": "2026-12-29T16:23:26.336595Z",
+    "tenantId": "e4a0d3dc-57e4-4ce4-b27d-504876f8a55e",
+    "action": "catalogue.publish",
+    "result": "ok",
+    "detail": "generation=1 apps=1 declared=1"
+  },
+  {
+    "auditId": 23,
+    "ts": "2026-12-29T16:23:26.341346Z",
+    "tenantId": "e4a0d3dc-57e4-4ce4-b27d-504876f8a55e",
+    "server": "fixture",
+    "action": "subscription.listen",
+    "result": "ok",
+    "detail": "subscription=n:4"
+  },
+  {
+    "auditId": 24,
+    "ts": "2026-12-29T16:23:26.352326Z",
+    "tenantId": "e4a0d3dc-57e4-4ce4-b27d-504876f8a55e",
+    "server": "fixture",
+    "appId": "mcpapp_9695970d06976122",
+    "action": "document.fetch",
+    "result": "ok",
+    "detail": "hash=0d39935081916fb0013733aed1c64c933c1661ad0dc65b84f72ec58cc8626dbf bytes=264"
+  },
+  {
+    "auditId": 25,
+    "ts": "2026-12-29T16:23:26.352412Z",
+    "tenantId": "e4a0d3dc-57e4-4ce4-b27d-504876f8a55e",
+    "action": "catalogue.publish",
+    "result": "ok",
+    "detail": "generation=2 apps=1 declared=1"
+  },
+  {
+    "auditId": 26,
+    "ts": "2026-12-29T16:23:26.354387Z",
+    "tenantId": "e4a0d3dc-57e4-4ce4-b27d-504876f8a55e",
+    "action": "catalogue.refresh",
+    "result": "ok",
+    "detail": "generation=2 servers=[fixture] kinds=[tools prompts resources] added=0 removed=0 err=\u003cnil\u003e"
+  },
+  {
+    "auditId": 27,
+    "ts": "2026-12-29T16:23:26.988617Z",
+    "tenantId": "e4a0d3dc-57e4-4ce4-b27d-504876f8a55e",
+    "server": "fixture",
+    "action": "subscription.listen",
+    "result": "closed",
+    "detail": "MCP connection closed"
+  },
+  {
+    "auditId": 28,
+    "ts": "2026-12-29T16:23:27.989228Z",
+    "tenantId": "e4a0d3dc-57e4-4ce4-b27d-504876f8a55e",
+    "server": "fixture",
+    "action": "subscription.listen",
+    "result": "error",
+    "detail": "MCP client is closed"
+  },
+  {
+    "auditId": 29,
+    "ts": "2026-12-29T16:23:28.99069Z",
+    "tenantId": "e4a0d3dc-57e4-4ce4-b27d-504876f8a55e",
+    "server": "fixture",
+    "action": "subscription.listen",
+    "result": "error",
+    "detail": "MCP client is closed"
+  },
+  {
+    "auditId": 30,
+    "ts": "2026-12-29T16:23:30.992574Z",
+    "tenantId": "e4a0d3dc-57e4-4ce4-b27d-504876f8a55e",
+    "server": "fixture",
+    "action": "subscription.listen",
+    "result": "error",
+    "detail": "MCP client is closed"
+  },
+  {
+    "auditId": 31,
+    "ts": "2026-12-29T16:23:32.06651Z",
+    "tenantId": "7947b01e-b519-4168-ae3c-fbc04c0db1f1",
+    "server": "fixture",
+    "appId": "mcpapp_9695970d06976122",
+    "action": "document.fetch",
+    "result": "ok",
+    "detail": "hash=0d39935081916fb0013733aed1c64c933c1661ad0dc65b84f72ec58cc8626dbf bytes=264"
+  },
+  {
+    "auditId": 32,
+    "ts": "2026-12-29T16:23:32.066935Z",
+    "tenantId": "7947b01e-b519-4168-ae3c-fbc04c0db1f1",
+    "action": "catalogue.publish",
+    "result": "ok",
+    "detail": "generation=1 apps=1 declared=1"
+  },
+  {
+    "auditId": 33,
+    "ts": "2026-12-29T16:23:36.075102Z",
+    "tenantId": "7947b01e-b519-4168-ae3c-fbc04c0db1f1",
+    "server": "fixture",
+    "action": "subscription.listen",
+    "result": "ok",
+    "detail": "subscription=n:4"
+  },
+  {
+    "auditId": 34,
+    "ts": "2026-12-29T16:23:36.103383Z",
+    "tenantId": "7947b01e-b519-4168-ae3c-fbc04c0db1f1",
+    "server": "fixture",
+    "appId": "mcpapp_9695970d06976122",
+    "action": "document.fetch",
+    "result": "ok",
+    "detail": "hash=0d39935081916fb0013733aed1c64c933c1661ad0dc65b84f72ec58cc8626dbf bytes=264"
+  },
+  {
+    "auditId": 35,
+    "ts": "2026-12-29T16:23:36.103509Z",
+    "tenantId": "7947b01e-b519-4168-ae3c-fbc04c0db1f1",
+    "action": "catalogue.publish",
+    "result": "ok",
+    "detail": "generation=2 apps=1 declared=1"
+  },
+  {
+    "auditId": 36,
+    "ts": "2026-12-29T16:23:36.106252Z",
+    "tenantId": "7947b01e-b519-4168-ae3c-fbc04c0db1f1",
+    "action": "catalogue.refresh",
+    "result": "ok",
+    "detail": "generation=2 servers=[fixture] kinds=[tools prompts resources] added=0 removed=0 err=\u003cnil\u003e"
+  },
+  {
+    "auditId": 37,
+    "ts": "2026-12-29T16:23:36.500149Z",
+    "tenantId": "7947b01e-b519-4168-ae3c-fbc04c0db1f1",
+    "server": "fixture",
+    "action": "subscription.listen",
+    "result": "closed",
+    "detail": "\u003cnil\u003e"
+  },
+  {
+    "auditId": 38,
+    "ts": "2026-12-29T16:23:38.019439Z",
+    "tenantId": "7947b01e-b519-4168-ae3c-fbc04c0db1f1",
+    "server": "fixture",
+    "appId": "mcpapp_9695970d06976122",
+    "action": "document.fetch",
+    "result": "ok",
+    "detail": "hash=0d39935081916fb0013733aed1c64c933c1661ad0dc65b84f72ec58cc8626dbf bytes=264"
+  },
+  {
+    "auditId": 39,
+    "ts": "2026-12-29T16:23:38.019836Z",
+    "tenantId": "7947b01e-b519-4168-ae3c-fbc04c0db1f1",
+    "action": "catalogue.publish",
+    "result": "ok",
+    "detail": "generation=1 apps=1 declared=1"
+  },
+  {
+    "auditId": 40,
+    "ts": "2026-12-29T16:23:38.030527Z",
+    "tenantId": "7947b01e-b519-4168-ae3c-fbc04c0db1f1",
+    "server": "fixture",
+    "action": "subscription.listen",
+    "result": "ok",
+    "detail": "subscription=n:4"
+  },
+  {
+    "auditId": 41,
+    "ts": "2026-12-29T16:23:38.047512Z",
+    "tenantId": "7947b01e-b519-4168-ae3c-fbc04c0db1f1",
+    "server": "fixture",
+    "appId": "mcpapp_9695970d06976122",
+    "action": "document.fetch",
+    "result": "ok",
+    "detail": "hash=0d39935081916fb0013733aed1c64c933c1661ad0dc65b84f72ec58cc8626dbf bytes=264"
+  },
+  {
+    "auditId": 42,
+    "ts": "2026-12-29T16:23:38.047624Z",
+    "tenantId": "7947b01e-b519-4168-ae3c-fbc04c0db1f1",
+    "action": "catalogue.publish",
+    "result": "ok",
+    "detail": "generation=2 apps=1 declared=1"
+  },
+  {
+    "auditId": 43,
+    "ts": "2026-12-29T16:23:38.04978Z",
+    "tenantId": "7947b01e-b519-4168-ae3c-fbc04c0db1f1",
+    "action": "catalogue.refresh",
+    "result": "ok",
+    "detail": "generation=2 servers=[fixture] kinds=[tools prompts resources] added=0 removed=0 err=\u003cnil\u003e"
+  },
+  {
+    "auditId": 44,
+    "ts": "2026-12-29T16:23:38.096022Z",
+    "tenantId": "7947b01e-b519-4168-ae3c-fbc04c0db1f1",
+    "server": "fixture",
+    "action": "subscription.listen",
+    "result": "closed",
+    "detail": "MCP connection closed"
+  },
+  {
+    "auditId": 45,
+    "ts": "2026-12-29T16:23:38.482055Z",
+    "tenantId": "45b6836c-5645-4507-9458-69fd7155e05d",
+    "server": "fixture",
+    "appId": "mcpapp_9695970d06976122",
+    "action": "document.fetch",
+    "result": "ok",
+    "detail": "hash=0d39935081916fb0013733aed1c64c933c1661ad0dc65b84f72ec58cc8626dbf bytes=264"
+  },
+  {
+    "auditId": 46,
+    "ts": "2026-12-29T16:23:38.482654Z",
+    "tenantId": "45b6836c-5645-4507-9458-69fd7155e05d",
+    "action": "catalogue.publish",
+    "result": "ok",
+    "detail": "generation=1 apps=1 declared=1"
+  },
+  {
+    "auditId": 47,
+    "ts": "2026-12-29T16:23:38.487431Z",
+    "tenantId": "45b6836c-5645-4507-9458-69fd7155e05d",
+    "server": "fixture",
+    "action": "subscription.listen",
+    "result": "ok",
+    "detail": "subscription=n:4"
+  },
+  {
+    "auditId": 48,
+    "ts": "2026-12-29T16:23:38.499516Z",
+    "tenantId": "45b6836c-5645-4507-9458-69fd7155e05d",
+    "server": "fixture",
+    "appId": "mcpapp_9695970d06976122",
+    "action": "document.fetch",
+    "result": "ok",
+    "detail": "hash=0d39935081916fb0013733aed1c64c933c1661ad0dc65b84f72ec58cc8626dbf bytes=264"
+  },
+  {
+    "auditId": 49,
+    "ts": "2026-12-29T16:23:38.499679Z",
+    "tenantId": "45b6836c-5645-4507-9458-69fd7155e05d",
+    "action": "catalogue.publish",
+    "result": "ok",
+    "detail": "generation=2 apps=1 declared=1"
+  },
+  {
+    "auditId": 50,
+    "ts": "2026-12-29T16:23:38.501857Z",
+    "tenantId": "45b6836c-5645-4507-9458-69fd7155e05d",
+    "action": "catalogue.refresh",
+    "result": "ok",
+    "detail": "generation=2 servers=[fixture] kinds=[tools prompts resources] added=0 removed=0 err=\u003cnil\u003e"
+  },
+  {
+    "auditId": 51,
+    "ts": "2026-12-29T16:23:43.578159Z",
+    "tenantId": "45b6836c-5645-4507-9458-69fd7155e05d",
+    "sessionId": "256bac2e-7b45-48bf-9b0b-fe4bd0dd6d08",
+    "server": "fixture",
+    "appId": "mcpapp_9695970d06976122",
+    "action": "tools/call",
+    "result": "ok",
+    "detail": "server=fixture tool=refresh isError=false"
+  },
+  {
+    "auditId": 52,
+    "ts": "2026-12-29T16:23:44.17865Z",
+    "tenantId": "45b6836c-5645-4507-9458-69fd7155e05d",
+    "server": "fixture",
+    "appId": "mcpapp_9695970d06976122",
+    "action": "document.fetch",
+    "result": "ok",
+    "detail": "hash=0d39935081916fb0013733aed1c64c933c1661ad0dc65b84f72ec58cc8626dbf bytes=264"
+  },
+  {
+    "auditId": 53,
+    "ts": "2026-12-29T16:23:44.178941Z",
+    "tenantId": "45b6836c-5645-4507-9458-69fd7155e05d",
+    "action": "catalogue.publish",
+    "result": "ok",
+    "detail": "generation=1 apps=1 declared=1"
+  },
+  {
+    "auditId": 54,
+    "ts": "2026-12-29T16:23:44.183391Z",
+    "tenantId": "45b6836c-5645-4507-9458-69fd7155e05d",
+    "server": "fixture",
+    "action": "subscription.listen",
+    "result": "ok",
+    "detail": "subscription=n:4"
+  },
+  {
+    "auditId": 55,
+    "ts": "2026-12-29T16:23:44.197583Z",
+    "tenantId": "45b6836c-5645-4507-9458-69fd7155e05d",
+    "server": "fixture",
+    "appId": "mcpapp_9695970d06976122",
+    "action": "document.fetch",
+    "result": "ok",
+    "detail": "hash=0d39935081916fb0013733aed1c64c933c1661ad0dc65b84f72ec58cc8626dbf bytes=264"
+  },
+  {
+    "auditId": 56,
+    "ts": "2026-12-29T16:23:44.197702Z",
+    "tenantId": "45b6836c-5645-4507-9458-69fd7155e05d",
+    "action": "catalogue.publish",
+    "result": "ok",
+    "detail": "generation=2 apps=1 declared=1"
+  },
+  {
+    "auditId": 57,
+    "ts": "2026-12-29T16:23:44.199326Z",
+    "tenantId": "45b6836c-5645-4507-9458-69fd7155e05d",
+    "action": "catalogue.refresh",
+    "result": "ok",
+    "detail": "generation=2 servers=[fixture] kinds=[tools prompts resources] added=0 removed=0 err=\u003cnil\u003e"
+  }
+]

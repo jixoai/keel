@@ -45,11 +45,11 @@ the tenant file in the parity slice: transcript search/export, command
 invocation/execution, subagent-link and external-session projections, the
 trigger catch-up cursor, supervisor event-JSON counters and checkpoint pruning.
 Their capability bits and the decision table below record the truth; no
-PostgreSQL SQL is sent to the control file. The plugin inventory/audit, stored
-model settings, encrypted tenant secrets, MCP OAuth credentials/pending steps and
-MCP app contexts are tenant tables on both backends (control schema v4 for the
-plugin inventory/audit; tenant schema v13 for the rest) and are mounted on
-SQLite.
+PostgreSQL SQL is sent to the control file. The plugin inventory/audit and the
+MCP app audit trail (`mcp_app_audit`, control schema v5) are control-file tables;
+stored model settings, encrypted tenant secrets, MCP OAuth credentials/pending
+steps and MCP app contexts are tenant tables on both backends (tenant schema v13
+for those) and are mounted on SQLite.
 
 ## File layout
 
@@ -448,8 +448,13 @@ durable bash jobs; v13 adds the stored model-settings override/history, encrypte
 tenant secrets, MCP OAuth credentials/pending browser steps and MCP app contexts;
 v14 adds account-level service API keys; v15 adds durable plugin action tasks.
 Control schema v4 adds the tenant-scoped plugin inventory (`plugins`) and lifecycle
-audit (`plugin_audit`). The number is branch-local: integration renumbers a
-migration if another change claims the same version.
+audit (`plugin_audit`). Control schema v5 adds `mcp_app_audit` (nullable
+`tenant_id`/`session_id` for process-global catalogue/document rows, monotonic
+`audit_id` cursor, tenant/app indexes) so the MCP app audit trail is exercised on
+the SQLite-only kernel; the product reader keeps the PostgreSQL semantics
+(`tenant_id = ?` or `tenant_id IS NULL`, keyset `audit_id` cursor, bounded
+`detail`). The number is branch-local: integration renumbers a migration if
+another change claims the same version.
 
 ## CI
 
@@ -999,6 +1004,7 @@ the durable audit row, restart and re-read the disabled state).
 | plugin platform state/config/dependency | yes | yes (tenant file v4) |
 | durable plugin action tasks | yes | yes (tenant file v15; `BEGIN IMMEDIATE` claim) |
 | plugin inventory + lifecycle audit | yes | yes (control file v4) |
+| MCP app audit trail (`mcp_app_audit`) | yes | yes (control file v5; explicit tenant predicate + NULL-tenant global rows) |
 | stored model settings + history | yes | yes (tenant file v13) |
 | encrypted tenant secrets | yes | yes (tenant file v13; `KEEL_SECRET_KEY`) |
 | MCP OAuth credentials/pending + refresh lock | yes | credentials/pending yes (v13); lock in-process only, no cross-process claim |

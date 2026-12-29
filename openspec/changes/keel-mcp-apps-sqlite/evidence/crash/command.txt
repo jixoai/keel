@@ -1,0 +1,6 @@
+$ go build -o <work>/keel ./cmd/keel
+$ go build -o <work>/e2e ./cmd/e2e
+$ <work>/e2e -scenario mcp-apps -keel-bin <work>/keel -dsn sqlite:<work>/keel-mcp-apps-e2e.db -reset -reset-confirm keel-mcp-apps-e2e.db -mcp-apps-port 13686 -out <runN>
+database: keel-mcp-apps-e2e.db
+port: 13686
+started: 2026-12-29T16:20:44Z

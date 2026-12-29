@@ -2573,6 +2573,18 @@ type toolStartPayload struct {
 // own idempotency space, so a recovery replay of the same call dedupes.
 func (r *Runner) toolStartRecorder(lease kernel.Lease) func(context.Context, agentcore.AgentToolCall) error {
 	return func(ctx context.Context, call agentcore.AgentToolCall) error {
+		// Recovery re-executes an unresolved call after a crash. If the crashed
+		// attempt already committed the start fact, the replay must dedupe
+		// against it instead of writing a second start with this attempt's
+		// identity (which would trip the kernel's same-key/different-content
+		// conflict rule).
+		key := kernel.KeyRef{Kind: kernel.KeyToolStarted, Value: call.ID}
+		if receipt, found, err := r.Committer.Lookup(ctx, lease.Scope, key); err != nil {
+			return err
+		} else if found {
+			r.Logger.Debug("tool start already committed", "tool_call_id", call.ID, "seq", receipt.Seq)
+			return nil
+		}
 		payload := toolStartPayload{
 			ToolCallID: call.ID,
 			ToolName:   call.Name,

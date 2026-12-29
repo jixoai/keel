@@ -1,0 +1,169 @@
+{
+  "events": [
+    {
+      "seq": 1,
+      "kind": "user.message",
+      "payload": {
+        "requestId": "kill-b",
+        "text": "hello during listen",
+        "timestamp": 1798561412148
+      }
+    },
+    {
+      "seq": 2,
+      "kind": "task.created",
+      "payload": {
+        "taskId": "8252190d-ec49-467e-bc37-7e8f535c1a7e",
+        "title": "hello during listen",
+        "status": "open",
+        "origin": "session",
+        "originSeq": 0,
+        "parentTaskId": "",
+        "idempotencyKey": ""
+      }
+    },
+    {
+      "seq": 3,
+      "kind": "assistant.message",
+      "payload": {
+        "content": [
+          {
+            "type": "text",
+            "text": "fake provider received: hello during listen"
+          }
+        ],
+        "inputSeqs": [
+          1
+        ],
+        "role": "assistant",
+        "stopReason": "end_turn",
+        "timestamp": 1798561412277
+      }
+    },
+    {
+      "seq": 4,
+      "kind": "run.finished",
+      "payload": {
+        "status": "done",
+        "turns": 1,
+        "tokens": {
+          "input": 0,
+          "output": 0,
+          "total": 0
+        },
+        "context": {
+          "messages": 3,
+          "tokens": 0
+        },
+        "stopReason": "end_turn",
+        "durationMs": 5,
+        "provider": "fake",
+        "model": "fake",
+        "reasoningLevel": "low",
+        "configHashBefore": "sha256:a43ee8b912ad67993792c3cf619ae632cda551051e5d329b73dd0e0cbc8da859",
+        "configHashAfter": "sha256:a43ee8b912ad67993792c3cf619ae632cda551051e5d329b73dd0e0cbc8da859",
+        "anchorEventSeq": 2,
+        "toolManifestHash": "sha256:6dc159ffaf104454d131dca3041f0fea89051c161943ce8d7353a92ced11f52f",
+        "agentId": "mcp-apps-bot",
+        "promptHash": "sha256:77156b33cd235cb62c1a61b3eea064457a10e26f57209fc7ec0c0404d574f0d5",
+        "captureMode": "per-tool-call",
+        "captureSource": "stored-document@1"
+      }
+    }
+  ],
+  "fakeServerPID": 59261,
+  "generationAfterAck": 2,
+  "markers": [
+    {
+      "event": "start",
+      "pid": 59261,
+      "name": "",
+      "uri": "",
+      "n": 0,
+      "version": 0,
+      "text": ""
+    },
+    {
+      "event": "tools_list",
+      "pid": 59261,
+      "name": "",
+      "uri": "",
+      "n": 0,
+      "version": 1,
+      "text": ""
+    },
+    {
+      "event": "resource_read",
+      "pid": 59261,
+      "name": "",
+      "uri": "ui://scenario/dashboard",
+      "n": 0,
+      "version": 0,
+      "text": ""
+    },
+    {
+      "event": "listen_begin",
+      "pid": 59261,
+      "name": "",
+      "uri": "",
+      "n": 1,
+      "version": 0,
+      "text": ""
+    },
+    {
+      "event": "listen_ack",
+      "pid": 59261,
+      "name": "",
+      "uri": "",
+      "n": 1,
+      "version": 0,
+      "text": ""
+    },
+    {
+      "event": "tools_list",
+      "pid": 59261,
+      "name": "",
+      "uri": "",
+      "n": 0,
+      "version": 1,
+      "text": ""
+    },
+    {
+      "event": "resource_read",
+      "pid": 59261,
+      "name": "",
+      "uri": "ui://scenario/dashboard",
+      "n": 0,
+      "version": 0,
+      "text": ""
+    },
+    {
+      "event": "listen_closed",
+      "pid": 59261,
+      "name": "",
+      "uri": "",
+      "n": 1,
+      "version": 0,
+      "text": ""
+    },
+    {
+      "event": "listen_begin",
+      "pid": 59261,
+      "name": "",
+      "uri": "",
+      "n": 2,
+      "version": 0,
+      "text": ""
+    },
+    {
+      "event": "listen_stall",
+      "pid": 59261,
+      "name": "",
+      "uri": "",
+      "n": 2,
+      "version": 0,
+      "text": ""
+    }
+  ],
+  "metricsReconnects": 1
+}

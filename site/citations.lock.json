@@ -2,7 +2,7 @@
   "version": 1,
   "targets": {
     "cmd/e2e/main.go": {
-      "104": "fbca82343deab259e8cbfb2d842ec9ca8aa63fb023f47ba0e37cf152e6896add"
+      "97": "fbca82343deab259e8cbfb2d842ec9ca8aa63fb023f47ba0e37cf152e6896add"
     },
     "cmd/keel/auth.go": {
       "675": "439e095de54a6fbd44a7857671c094e566bbe5500b25054250461f6cd26d36ae"
@@ -254,7 +254,7 @@
       "1610": "cf520c097296a51e61705f47495ca00bbeef4fa0c8a42fe2e72dc2aa8217930a",
       "1612": "344134c918a464da619a0e3252bc413972537774e1a553010921d797c440521a",
       "2101": "71dc3cefcb26221db9a91b0812d61b43b36fff0359603d3351769812b0558e4c",
-      "2632": "4a40eec2a1d554edcef80599e34f3a75165756474cf8f70497aa061791c148b6"
+      "2644": "4a40eec2a1d554edcef80599e34f3a75165756474cf8f70497aa061791c148b6"
     },
     "internal/agent/stream.go": {
       "5": "ad071d1472d345a3d48d15c721c5e705628e60bee6e237b0506d4920ff417fae",
@@ -889,7 +889,7 @@
       "75": "18adf8cba941503119f62059ba84594b01e87513aa3b8e69047c11596c931907"
     },
     "internal/store/sqliteadapter/schema.go": {
-      "92": "1b46022e7b68110400cf38cbc1cbc5fe72b809dde16774e31868b991e3096198"
+      "94": "1b46022e7b68110400cf38cbc1cbc5fe72b809dde16774e31868b991e3096198"
     },
     "internal/store/sqliteadapter/schema_v33.go": {
       "17": "504950e0856650bf30e8d8d408a2ada86c2fe81e3f1d327616d94e3b6ac3fc49",
@@ -1313,7 +1313,7 @@
       "internal/tasklog/panel.go:41"
     ],
     "docs/core/storage.md": [
-      "cmd/e2e/main.go:104",
+      "cmd/e2e/main.go:97",
       "cmd/runtime/main.go:45",
       "docs/BACKPRESSURE.md:57",
       "docs/BACKPRESSURE.md:76",
@@ -1383,7 +1383,7 @@
       "internal/store/schema.sql:1499",
       "internal/store/schema.sql:1540",
       "internal/store/sqlite_open.go:75",
-      "internal/store/sqliteadapter/schema.go:92",
+      "internal/store/sqliteadapter/schema.go:94",
       "internal/store/sqliteadapter/schema_v33.go:17",
       "internal/store/sqliteadapter/schema_v33.go:31",
       "internal/store/sqliteadapter/schema_v34.go:13",
@@ -1472,7 +1472,7 @@
       "internal/agent/runner.go:1612",
       "internal/agent/runner.go:1612",
       "internal/agent/runner.go:2101",
-      "internal/agent/runner.go:2632",
+      "internal/agent/runner.go:2644",
       "internal/agent/stream.go:196",
       "internal/agent/stream.go:379",
       "internal/agent/stream.go:470",
@@ -1794,7 +1794,7 @@
       "web/src/screens/plugins.tsx:13"
     ],
     "docs/harness/recovery-and-compaction.md": [
-      "cmd/e2e/main.go:104",
+      "cmd/e2e/main.go:97",
       "internal/agent/drafts.go:7",
       "internal/agent/runner.go:561",
       "internal/agent/runner.go:572",
@@ -1804,7 +1804,7 @@
       "internal/agent/runner.go:1013",
       "internal/agent/runner.go:1134",
       "internal/agent/runner.go:1605",
-      "internal/agent/runner.go:2632",
+      "internal/agent/runner.go:2644",
       "internal/agent/stream.go:5",
       "internal/agent/stream.go:372",
       "internal/agent/worker.go:151",
@@ -2220,7 +2220,7 @@
       "internal/tasklog/panel.go:41"
     ],
     "docs/zh/core/storage.md": [
-      "cmd/e2e/main.go:104",
+      "cmd/e2e/main.go:97",
       "cmd/runtime/main.go:45",
       "docs/ARCHITECTURE.md:161",
       "docs/ARCHITECTURE.md:245",
@@ -2292,7 +2292,7 @@
       "internal/store/schema.sql:1499",
       "internal/store/schema.sql:1540",
       "internal/store/sqlite_open.go:75",
-      "internal/store/sqliteadapter/schema.go:92",
+      "internal/store/sqliteadapter/schema.go:94",
       "internal/store/sqliteadapter/schema_v33.go:17",
       "internal/store/sqliteadapter/schema_v33.go:31",
       "internal/store/sqliteadapter/schema_v34.go:13",
@@ -2379,7 +2379,7 @@
       "internal/agent/runner.go:1610",
       "internal/agent/runner.go:1612",
       "internal/agent/runner.go:2101",
-      "internal/agent/runner.go:2632",
+      "internal/agent/runner.go:2644",
       "internal/agent/stream.go:196",
       "internal/agent/stream.go:379",
       "internal/agent/worker.go:163",
@@ -2702,7 +2702,7 @@
       "web/src/screens/plugins.tsx:13"
     ],
     "docs/zh/harness/recovery-and-compaction.md": [
-      "cmd/e2e/main.go:104",
+      "cmd/e2e/main.go:97",
       "internal/agent/drafts.go:7",
       "internal/agent/runner.go:561",
       "internal/agent/runner.go:572",
@@ -2712,7 +2712,7 @@
       "internal/agent/runner.go:1013",
       "internal/agent/runner.go:1134",
       "internal/agent/runner.go:1605",
-      "internal/agent/runner.go:2632",
+      "internal/agent/runner.go:2644",
       "internal/agent/stream.go:5",
       "internal/agent/stream.go:372",
       "internal/agent/worker.go:151",

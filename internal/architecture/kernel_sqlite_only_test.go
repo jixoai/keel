@@ -47,8 +47,6 @@ var pgxProductionAllowlist = map[string]string{
 	"internal/store/tasks.go":                     "PostgreSQL task/submission projection (PG external integration tests)",
 	"internal/store/relations.go":                 "PostgreSQL resource-relations projection (PG external integration tests)",
 	"internal/store/file_manifest.go":             "PostgreSQL file-manifest projection (PG external integration tests)",
-	"cmd/e2e/main.go":                             "Unix-only E2E harness; mcp-apps scenario audits the product shell's PostgreSQL fixture",
-	"cmd/e2e/mcp_apps.go":                         "Unix-only E2E harness; mcp-apps scenario audits the product shell's PostgreSQL fixture",
 	"cmd/r1diff/main.go":                          "Unix-only R1 differential harness; resets the PostgreSQL database for the pre-SQLite pinned baseline",
 }
 

@@ -1,0 +1,57 @@
+{"time":"2026-12-30T00:23:03.870699+08:00","level":"WARN","msg":"KEEL_SECRET_KEY is unset: using an ephemeral key (session tokens expire on restart)"}
+{"time":"2026-12-30T00:23:03.87864+08:00","level":"INFO","msg":"storage identity adopted from the core database","anchor":"/var/folders/nr/688p4ygj72z522g_wtr6mv780000gn/T/keel-mcp-apps-e2e-2050431082/project-3/.keel/storage-identity.json","mount":"local"}
+{"time":"2026-12-30T00:23:03.878681+08:00","level":"INFO","msg":"core storage ready","mount":"local","engine":"sqlite","backend":"sqlite","revision":1}
+{"time":"2026-12-30T00:23:03.878704+08:00","level":"INFO","msg":"core storage opened from a mount","mount":"local","engine":"sqlite","bound_scopes":3}
+{"time":"2026-12-30T00:23:03.896254+08:00","level":"INFO","msg":"local authentication mode","mode":"local-only/off","account":"00000000-0000-0000-0000-00000000a002","tenant":"56b30ca4-90b6-491c-a506-9be842b5b2bf"}
+{"time":"2026-12-30T00:23:03.899732+08:00","level":"WARN","msg":"placement module disabled: runs are admitted without a durable placement gate"}
+{"time":"2026-12-30T00:23:03.904322+08:00","level":"INFO","msg":"tenant secret storage disabled","reason":"no durable deployment key"}
+{"time":"2026-12-30T00:23:03.904387+08:00","level":"INFO","msg":"config.toml disabled: no path resolved"}
+fake-mcp-server ready static
+{"time":"2026-12-30T00:23:04.013293+08:00","level":"INFO","msg":"mcp server connected","server":"fixture","tools":3,"era":"modern","protocolVersion":"2026-07-28","source":"/var/folders/nr/688p4ygj72z522g_wtr6mv780000gn/T/keel-mcp-apps-e2e-2050431082/mcp.json"}
+{"time":"2026-12-30T00:23:04.01644+08:00","level":"INFO","msg":"mcp app audit","tenant":"56b30ca4-90b6-491c-a506-9be842b5b2bf","server":"fixture","app":"mcpapp_9695970d06976122","resource":"ui://scenario/dashboard","action":"document.fetch","result":"ok","detail":"hash=0d39935081916fb0013733aed1c64c933c1661ad0dc65b84f72ec58cc8626dbf bytes=264"}
+{"time":"2026-12-30T00:23:04.016895+08:00","level":"INFO","msg":"mcp app audit","tenant":"56b30ca4-90b6-491c-a506-9be842b5b2bf","server":"","app":"","resource":"","action":"catalogue.publish","result":"ok","detail":"generation=1 apps=1 declared=1"}
+{"time":"2026-12-30T00:23:04.020003+08:00","level":"INFO","msg":"host assembled","skills":0,"visible":0,"tools":14,"extra_tools":3}
+{"time":"2026-12-30T00:23:04.022228+08:00","level":"INFO","msg":"loadout applied","loadout":"default","revision":1,"generation":1,"services":9,"active":9,"failed":0,"retiring_generations":0}
+{"time":"2026-12-30T00:23:04.022253+08:00","level":"INFO","msg":"mcp catalogue audit","server":"fixture","action":"subscription.listen","result":"ok","detail":"subscription=n:4"}
+{"time":"2026-12-30T00:23:04.025384+08:00","level":"INFO","msg":"service loadout active","loadout":"default","revision":1,"generation":1,"summary":"agent=fake;skills=1;mcp=1;hooks=0;compaction=false;telemetry=none;tools=0;sandbox=false;external-backends=0;external-tools=0;external-unmetered=none;quota-runs=0;quota-events=0;worker=true;runs=8","services":9,"retiring":0}
+{"time":"2026-12-30T00:23:04.027233+08:00","level":"INFO","msg":"event notify listener not used; SQLite uses the cdc/queue watcher"}
+{"time":"2026-12-30T00:23:04.028514+08:00","level":"WARN","msg":"web build not found; keel serve answers 404 for non-API paths","web_dir":"/var/folders/nr/688p4ygj72z522g_wtr6mv780000gn/T/keel-mcp-apps-e2e-2050431082/web-missing","hint":"build the NSH web target into web/dist"}
+{"time":"2026-12-30T00:23:04.031247+08:00","level":"INFO","msg":"mcp catalogue refreshed","server":"fixture","tools":3,"added":0,"removed":0}
+{"time":"2026-12-30T00:23:04.034206+08:00","level":"INFO","msg":"mcp app audit","tenant":"56b30ca4-90b6-491c-a506-9be842b5b2bf","server":"fixture","app":"mcpapp_9695970d06976122","resource":"ui://scenario/dashboard","action":"document.fetch","result":"ok","detail":"hash=0d39935081916fb0013733aed1c64c933c1661ad0dc65b84f72ec58cc8626dbf bytes=264"}
+{"time":"2026-12-30T00:23:04.034342+08:00","level":"INFO","msg":"mcp app audit","tenant":"56b30ca4-90b6-491c-a506-9be842b5b2bf","server":"","app":"","resource":"","action":"catalogue.publish","result":"ok","detail":"generation=2 apps=1 declared=1"}
+{"time":"2026-12-30T00:23:04.036555+08:00","level":"INFO","msg":"web push channel unconfigured: /v1/notifications/vapid answers 503 push_unconfigured"}
+{"time":"2026-12-30T00:23:04.036634+08:00","level":"INFO","msg":"board plugin active","domain":"board"}
+{"time":"2026-12-30T00:23:04.036748+08:00","level":"INFO","msg":"mcp catalogue audit","server":"","action":"catalogue.refresh","result":"ok","detail":"generation=2 servers=[fixture] kinds=[tools prompts resources] added=0 removed=0 err=<nil>"}
+{"time":"2026-12-30T00:23:04.036871+08:00","level":"WARN","msg":"service plugin is not active","plugin":"keel.superagent","state":"stopped","reason":"disabled"}
+{"time":"2026-12-30T00:23:04.03776+08:00","level":"INFO","msg":"plugin-context callback listening","url":"http://127.0.0.1:52247/v1/plugin-context/verify"}
+{"time":"2026-12-30T00:23:04.037778+08:00","level":"INFO","msg":"plugin network bridge enabled","public_base":false}
+2026/12/30 00:23:04 INFO creation plugin started tools=5 template=webview-react-solidglass
+2026/12/30 00:23:04 INFO example plugin started plugin=keel.example tools=2 hooks=3 triggers=0
+2026/12/30 00:23:04 INFO plugin assembly generation=1 plugins=13 active=13 pending=0
+{"time":"2026-12-30T00:23:04.041633+08:00","level":"INFO","msg":"plugin manager boot","root":"/var/folders/nr/688p4ygj72z522g_wtr6mv780000gn/T/keel-mcp-apps-e2e-2050431082/plugins","plugins":15,"enabled":13,"revision":1}
+{"time":"2026-12-30T00:23:04.041978+08:00","level":"WARN","msg":"owner bot seed: using the zero-config placeholder model","tenant":"56b30ca4-90b6-491c-a506-9be842b5b2bf"}
+{"time":"2026-12-30T00:23:04.058836+08:00","level":"INFO","msg":"supervisor startup scan","scanned":1,"queued":0,"recovered":0,"parked":0,"escalated":0,"backoff":0,"live":1,"errors":0}
+{"time":"2026-12-30T00:23:04.0591+08:00","level":"INFO","msg":"route permission matrix verified","rules":302,"routes":302}
+{"time":"2026-12-30T00:23:04.059237+08:00","level":"INFO","msg":"keel serve listening","addr":"127.0.0.1:13686","tenant":"56b30ca4-90b6-491c-a506-9be842b5b2bf","auth":"local-only","web":"missing: /var/folders/nr/688p4ygj72z522g_wtr6mv780000gn/T/keel-mcp-apps-e2e-2050431082/web-missing","web_ready":false,"worker":true,"provider":"fake","model":"fake","plugins":15,"plugins_enabled":13,"plugins_root":"/var/folders/nr/688p4ygj72z522g_wtr6mv780000gn/T/keel-mcp-apps-e2e-2050431082/plugins","triggers":0,"project_roots":0,"board":true,"superagent":false}
+{"time":"2026-12-30T00:23:04.05995+08:00","level":"INFO","msg":"http request","request_id":"d3818921-07e5-4283-af9c-e7de97a62ea4","method":"GET","route":"GET /v1/sessions/{id}/events","status":200,"bytes":365,"duration_ms":0,"tenant_id":"56b30ca4-90b6-491c-a506-9be842b5b2bf","session_id":"f0503425-f6c5-41e5-810d-94b34d388ec2"}
+{"time":"2026-12-30T00:23:04.161397+08:00","level":"INFO","msg":"http request","request_id":"4811797b-862f-453c-93ca-d969c4cbd7c6","method":"GET","route":"GET /v1/sessions/{id}/events","status":200,"bytes":365,"duration_ms":0,"tenant_id":"56b30ca4-90b6-491c-a506-9be842b5b2bf","session_id":"f0503425-f6c5-41e5-810d-94b34d388ec2"}
+{"time":"2026-12-30T00:23:04.262898+08:00","level":"INFO","msg":"http request","request_id":"0988e249-ba40-4b45-805a-a11f5992faa3","method":"GET","route":"GET /v1/sessions/{id}/events","status":200,"bytes":365,"duration_ms":0,"tenant_id":"56b30ca4-90b6-491c-a506-9be842b5b2bf","session_id":"f0503425-f6c5-41e5-810d-94b34d388ec2"}
+{"time":"2026-12-30T00:23:04.364385+08:00","level":"INFO","msg":"http request","request_id":"9e2e601f-50fd-49ae-b67c-6b94a5d59561","method":"GET","route":"GET /v1/sessions/{id}/events","status":200,"bytes":365,"duration_ms":0,"tenant_id":"56b30ca4-90b6-491c-a506-9be842b5b2bf","session_id":"f0503425-f6c5-41e5-810d-94b34d388ec2"}
+{"time":"2026-12-30T00:23:04.465869+08:00","level":"INFO","msg":"http request","request_id":"f6a0bda3-93b3-49ea-9af2-f483a1df3577","method":"GET","route":"GET /v1/sessions/{id}/events","status":200,"bytes":365,"duration_ms":0,"tenant_id":"56b30ca4-90b6-491c-a506-9be842b5b2bf","session_id":"f0503425-f6c5-41e5-810d-94b34d388ec2"}
+{"time":"2026-12-30T00:23:04.566626+08:00","level":"INFO","msg":"http request","request_id":"1e0cf5df-e42c-4b82-9292-e66cdfd14d33","method":"GET","route":"GET /v1/sessions/{id}/events","status":200,"bytes":365,"duration_ms":0,"tenant_id":"56b30ca4-90b6-491c-a506-9be842b5b2bf","session_id":"f0503425-f6c5-41e5-810d-94b34d388ec2"}
+{"time":"2026-12-30T00:23:04.638744+08:00","level":"INFO","msg":"run attempt settled","run_id":"4631a98d-2aaa-4ec6-aea5-49959c2906b3","tenant_id":"56b30ca4-90b6-491c-a506-9be842b5b2bf","session_id":"f0503425-f6c5-41e5-810d-94b34d388ec2","cursor":8,"attempt":2,"duration_ms":13,"run_status":"done","token":"[REDACTED]","err":null}
+{"time":"2026-12-30T00:23:04.668299+08:00","level":"INFO","msg":"http request","request_id":"5ad0fde4-6cb3-4bd9-9b44-8579125cf5da","method":"GET","route":"GET /v1/sessions/{id}/events","status":200,"bytes":2718,"duration_ms":0,"tenant_id":"56b30ca4-90b6-491c-a506-9be842b5b2bf","session_id":"f0503425-f6c5-41e5-810d-94b34d388ec2"}
+{"time":"2026-12-30T00:23:04.668602+08:00","level":"INFO","msg":"http request","request_id":"f176b209-8aef-45fb-879b-056b21e7a85d","method":"GET","route":"GET /v1/mcp/apps/{appId}/view","status":200,"bytes":264,"duration_ms":0,"tenant_id":"56b30ca4-90b6-491c-a506-9be842b5b2bf"}
+{"time":"2026-12-30T00:23:04.66881+08:00","level":"INFO","msg":"http request","request_id":"ee4ba30a-baa3-4ec0-a5cb-6bc3ca1132e9","method":"GET","route":"GET /v1/mcp/apps","status":200,"bytes":1049,"duration_ms":0,"tenant_id":"56b30ca4-90b6-491c-a506-9be842b5b2bf"}
+{"time":"2026-12-30T00:23:04.669646+08:00","level":"INFO","msg":"keel serve stopping","budget_ms":63000}
+{"time":"2026-12-30T00:23:04.670239+08:00","level":"WARN","msg":"mcp listen","detail":"mcp listen: subscription closed"}
+{"time":"2026-12-30T00:23:04.670271+08:00","level":"WARN","msg":"mcp catalogue audit","server":"fixture","action":"subscription.listen","result":"closed","detail":"MCP connection closed"}
+{"time":"2026-12-30T00:23:05.67156+08:00","level":"WARN","msg":"mcp catalogue audit","server":"fixture","action":"subscription.listen","result":"error","detail":"MCP client is closed"}
+{"time":"2026-12-30T00:23:05.671848+08:00","level":"WARN","msg":"mcp listen failed","server":"fixture","err":"MCP client is closed"}
+{"time":"2026-12-30T00:23:06.672961+08:00","level":"WARN","msg":"mcp catalogue audit","server":"fixture","action":"subscription.listen","result":"error","detail":"MCP client is closed"}
+{"time":"2026-12-30T00:23:06.673221+08:00","level":"WARN","msg":"mcp listen failed","server":"fixture","err":"MCP client is closed"}
+{"time":"2026-12-30T00:23:08.674248+08:00","level":"WARN","msg":"mcp catalogue audit","server":"fixture","action":"subscription.listen","result":"error","detail":"MCP client is closed"}
+{"time":"2026-12-30T00:23:08.674742+08:00","level":"WARN","msg":"mcp listen failed","server":"fixture","err":"MCP client is closed"}
+{"time":"2026-12-30T00:23:09.442759+08:00","level":"INFO","msg":"notification sweeps drained"}
+{"time":"2026-12-30T00:23:09.44287+08:00","level":"INFO","msg":"keel serve stopped"}
+{"time":"2026-12-30T00:23:09.46071+08:00","level":"INFO","msg":"store closed"}

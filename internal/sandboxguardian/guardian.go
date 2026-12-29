@@ -124,9 +124,13 @@ type Transport struct {
 	// beforeExpire is a test seam: it runs before the durable expiry settles a
 	// wait the caller already ended, so a test can deterministically make an
 	// answer win the broker key first. afterOpen runs before Decide waits, so a
-	// test can cancel the wait deterministically. Production leaves both nil.
-	beforeExpire func()
-	afterOpen    func()
+	// test can cancel the wait deterministically. afterOpenReturned runs right
+	// after decisions.Open returns, before Decide parses the decision id: it
+	// pins the window where the durable row exists while the pending entry must
+	// already be answerable. Production leaves all three nil.
+	beforeExpire      func()
+	afterOpen         func()
+	afterOpenReturned func()
 }
 
 type pendingRequest struct {
@@ -202,6 +206,23 @@ func (t *Transport) Decide(ctx context.Context, request sandbox.GuardianRequest)
 		return sandbox.GuardianDecision{}, fmt.Errorf("%w: resolve the owning parent session: %v",
 			sandbox.ErrGuardianUnavailable, err)
 	}
+	// Register the pending request BEFORE the durable decision is opened. The
+	// decision id is deterministic (DecisionIDFor), so the entry can be recorded
+	// up front: as soon as the durable row is visible to any answerer, Answer and
+	// AuthorizeGuardianAnswer already find the pending request (no
+	// answer-before-remember window). An answer that races ahead of the write
+	// gets a well-defined not-found refusal from the broker path.
+	var pending *pendingRequest
+	var expectedID uuid.UUID
+	if request.ID != "" {
+		expectedID = harnessext.DecisionIDFor(request.TenantID, sessionID, request.ID)
+		pending = t.registerPending(request, expectedID, sessionID)
+	}
+	rollback := func() {
+		if pending != nil {
+			t.forgetPending(request.ID, pending)
+		}
+	}
 	runScope, _ := harnessext.RunScopeFromContext(ctx)
 	decision, _, err := decisions.Open(ctx, harnessext.OpenDecisionRequest{
 		TenantID:      request.TenantID,
@@ -219,13 +240,27 @@ func (t *Transport) Decide(ctx context.Context, request sandbox.GuardianRequest)
 		Timeout:   timeout,
 	})
 	if err != nil {
+		rollback()
 		return sandbox.GuardianDecision{}, fmt.Errorf("open guardian decision: %w", err)
+	}
+	if t.afterOpenReturned != nil {
+		t.afterOpenReturned()
 	}
 	decisionID, err := uuid.Parse(decision.DecisionID)
 	if err != nil {
+		rollback()
 		return sandbox.GuardianDecision{}, fmt.Errorf("invalid guardian decision id: %w", err)
 	}
-	t.remember(request, decisionID, sessionID)
+	if pending != nil {
+		if decisionID != expectedID {
+			rollback()
+			return sandbox.GuardianDecision{}, fmt.Errorf("invalid guardian decision id: %s does not match request %q", decisionID, request.ID)
+		}
+	} else {
+		// A request without an id cannot be pre-registered on a stable key; fall
+		// back to the post-open registration.
+		t.remember(request, decisionID, sessionID)
+	}
 	t.recordOpen(request, decision, sessionID)
 	if t.afterOpen != nil {
 		t.afterOpen()
@@ -415,6 +450,10 @@ func (t *Transport) Answer(ctx context.Context, caller sandbox.Caller, requestID
 	})
 	if err != nil {
 		switch {
+		case errors.Is(err, harnessext.ErrDecisionNotFound):
+			// The pending entry is visible before the durable row exists; an answer
+			// that arrives in that short window is a not-found request.
+			return sandbox.GuardianDecision{}, ErrRequestNotFound
 		case errors.Is(err, harnessext.ErrDecisionClosed),
 			errors.Is(err, harnessext.ErrDecisionConflict):
 			stale := sandbox.GuardianDecision{Reason: "the guardian request is already settled"}
@@ -484,10 +523,17 @@ func (t *Transport) lookup(requestID string) *pendingRequest {
 	return t.pending[strings.TrimSpace(requestID)]
 }
 
-// remember registers a pending request and prunes the settled entries that are
-// past the TTL. A flood of guardians must not grow the process forever; the
-// cap drops the oldest settled entries first and never an open one.
+// remember registers a pending request after its durable decision was opened.
 func (t *Transport) remember(request sandbox.GuardianRequest, decisionID, sessionID uuid.UUID) {
+	t.registerPending(request, decisionID, sessionID)
+}
+
+// registerPending records the pending request and prunes the settled entries
+// that are past the TTL. A flood of guardians must not grow the process
+// forever; the cap drops the oldest settled entries first and never an open
+// one. The returned entry is the one registered, so a failed open can roll it
+// back.
+func (t *Transport) registerPending(request sandbox.GuardianRequest, decisionID, sessionID uuid.UUID) *pendingRequest {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	t.pruneLocked()
@@ -506,11 +552,27 @@ func (t *Transport) remember(request sandbox.GuardianRequest, decisionID, sessio
 			delete(t.pending, oldestID)
 		}
 	}
-	t.pending[request.ID] = &pendingRequest{
+	entry := &pendingRequest{
 		request:    request,
 		decisionID: decisionID,
 		sessionID:  sessionID,
 	}
+	t.pending[request.ID] = entry
+	return entry
+}
+
+// forgetPending removes a pre-registered entry whose durable open failed. It
+// only touches the exact entry it registered while it is still unsettled, so a
+// concurrent answer (which settles it) or a newer registration is never
+// clobbered.
+func (t *Transport) forgetPending(requestID string, entry *pendingRequest) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	current, ok := t.pending[requestID]
+	if !ok || current != entry || entry.settled {
+		return
+	}
+	delete(t.pending, requestID)
 }
 
 func (t *Transport) settle(requestID string, outcome sandbox.GuardianDecision, err error) {

@@ -1,0 +1,125 @@
+[
+  {
+    "auditId": 1,
+    "ts": "2026-12-29T16:23:00.253178Z",
+    "tenantId": "36084a82-b5af-4400-bed5-d38da8da42f5",
+    "server": "fixture",
+    "appId": "mcpapp_9695970d06976122",
+    "action": "document.fetch",
+    "result": "ok",
+    "detail": "hash=0d39935081916fb0013733aed1c64c933c1661ad0dc65b84f72ec58cc8626dbf bytes=264"
+  },
+  {
+    "auditId": 2,
+    "ts": "2026-12-29T16:23:00.253413Z",
+    "tenantId": "36084a82-b5af-4400-bed5-d38da8da42f5",
+    "action": "catalogue.publish",
+    "result": "ok",
+    "detail": "generation=1 apps=1 declared=1"
+  },
+  {
+    "auditId": 3,
+    "ts": "2026-12-29T16:23:00.258213Z",
+    "tenantId": "36084a82-b5af-4400-bed5-d38da8da42f5",
+    "server": "fixture",
+    "action": "subscription.listen",
+    "result": "ok",
+    "detail": "subscription=n:4"
+  },
+  {
+    "auditId": 4,
+    "ts": "2026-12-29T16:23:00.270198Z",
+    "tenantId": "36084a82-b5af-4400-bed5-d38da8da42f5",
+    "server": "fixture",
+    "appId": "mcpapp_9695970d06976122",
+    "action": "document.fetch",
+    "result": "ok",
+    "detail": "hash=0d39935081916fb0013733aed1c64c933c1661ad0dc65b84f72ec58cc8626dbf bytes=264"
+  },
+  {
+    "auditId": 5,
+    "ts": "2026-12-29T16:23:00.270323Z",
+    "tenantId": "36084a82-b5af-4400-bed5-d38da8da42f5",
+    "action": "catalogue.publish",
+    "result": "ok",
+    "detail": "generation=2 apps=1 declared=1"
+  },
+  {
+    "auditId": 6,
+    "ts": "2026-12-29T16:23:00.27282Z",
+    "tenantId": "36084a82-b5af-4400-bed5-d38da8da42f5",
+    "action": "catalogue.refresh",
+    "result": "ok",
+    "detail": "generation=2 servers=[fixture] kinds=[tools prompts resources] added=0 removed=0 err=\u003cnil\u003e"
+  },
+  {
+    "auditId": 7,
+    "ts": "2026-12-29T16:23:00.496108Z",
+    "tenantId": "36084a82-b5af-4400-bed5-d38da8da42f5",
+    "sessionId": "fc72401a-0ff4-4a76-bda4-dc88ab591274",
+    "server": "fixture",
+    "appId": "mcpapp_9695970d06976122",
+    "action": "tools/call",
+    "result": "ok",
+    "detail": "server=fixture tool=refresh isError=false"
+  },
+  {
+    "auditId": 8,
+    "ts": "2026-12-29T16:23:01.224201Z",
+    "tenantId": "36084a82-b5af-4400-bed5-d38da8da42f5",
+    "server": "fixture",
+    "appId": "mcpapp_afe2cb547d98dbfc",
+    "action": "document.fetch",
+    "result": "ok",
+    "detail": "hash=2494e5af3238aaafd46305334f247f15167307186f0f63ed85f6578d37e6b59c bytes=264"
+  },
+  {
+    "auditId": 9,
+    "ts": "2026-12-29T16:23:01.224417Z",
+    "tenantId": "36084a82-b5af-4400-bed5-d38da8da42f5",
+    "action": "catalogue.publish",
+    "result": "ok",
+    "detail": "generation=3 apps=1 declared=1"
+  },
+  {
+    "auditId": 10,
+    "ts": "2026-12-29T16:23:01.226261Z",
+    "tenantId": "36084a82-b5af-4400-bed5-d38da8da42f5",
+    "action": "catalogue.refresh",
+    "result": "ok",
+    "detail": "generation=3 servers=[fixture] kinds=[tools] added=1 removed=0 err=\u003cnil\u003e"
+  },
+  {
+    "auditId": 11,
+    "ts": "2026-12-29T16:23:01.524241Z",
+    "tenantId": "36084a82-b5af-4400-bed5-d38da8da42f5",
+    "sessionId": "fc72401a-0ff4-4a76-bda4-dc88ab591274",
+    "server": "fixture",
+    "appId": "mcpapp_afe2cb547d98dbfc",
+    "action": "resources/read",
+    "result": "error",
+    "detail": "server=fixture scheme=https code=-32602"
+  },
+  {
+    "auditId": 12,
+    "ts": "2026-12-29T16:23:01.825972Z",
+    "tenantId": "36084a82-b5af-4400-bed5-d38da8da42f5",
+    "sessionId": "fc72401a-0ff4-4a76-bda4-dc88ab591274",
+    "server": "fixture",
+    "appId": "mcpapp_afe2cb547d98dbfc",
+    "action": "ui/message",
+    "result": "refused",
+    "detail": "session=fc72401a-0ff4-4a76-bda4-dc88ab591274 blocks=1 attachments=0 reason=confirmation_timeout decision=b71a5ed8-fbde-57c0-80a1-4dad9e38de65"
+  },
+  {
+    "auditId": 13,
+    "ts": "2026-12-29T16:23:01.831159Z",
+    "tenantId": "36084a82-b5af-4400-bed5-d38da8da42f5",
+    "sessionId": "fc72401a-0ff4-4a76-bda4-dc88ab591274",
+    "server": "fixture",
+    "appId": "mcpapp_afe2cb547d98dbfc",
+    "action": "tools/call",
+    "result": "ok",
+    "detail": "server=fixture tool=refresh isError=false"
+  }
+]

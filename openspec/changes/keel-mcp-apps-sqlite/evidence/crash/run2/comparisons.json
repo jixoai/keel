@@ -1,0 +1,161 @@
+[
+  {
+    "catalogAfter": {
+      "apps": [
+        {
+          "appId": "mcpapp_9695970d06976122",
+          "hash": "0d39935081916fb0013733aed1c64c933c1661ad0dc65b84f72ec58cc8626dbf",
+          "resourceUri": "ui://scenario/dashboard",
+          "tools": 2
+        }
+      ],
+      "generation": 2
+    },
+    "catalogBefore": {
+      "apps": [
+        {
+          "appId": "mcpapp_9695970d06976122",
+          "hash": "0d39935081916fb0013733aed1c64c933c1661ad0dc65b84f72ec58cc8626dbf",
+          "resourceUri": "ui://scenario/dashboard",
+          "tools": 2
+        }
+      ],
+      "generation": 2
+    },
+    "kindsAfter": [
+      "1:user.message",
+      "2:task.created",
+      "3:resume.attempt",
+      "4:assistant.message",
+      "5:tool.started",
+      "6:tool.result",
+      "7:assistant.message",
+      "8:run.finished"
+    ],
+    "kindsBefore": [
+      "1:user.message",
+      "2:task.created"
+    ],
+    "point": "G2a",
+    "seqAfter": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8
+    ],
+    "seqBefore": [
+      1,
+      2
+    ]
+  },
+  {
+    "catalogAfter": {
+      "apps": [
+        {
+          "appId": "mcpapp_9695970d06976122",
+          "hash": "0d39935081916fb0013733aed1c64c933c1661ad0dc65b84f72ec58cc8626dbf",
+          "resourceUri": "ui://scenario/dashboard",
+          "tools": 2
+        }
+      ],
+      "generation": 2
+    },
+    "catalogBefore": {
+      "apps": [
+        {
+          "appId": "mcpapp_9695970d06976122",
+          "hash": "0d39935081916fb0013733aed1c64c933c1661ad0dc65b84f72ec58cc8626dbf",
+          "resourceUri": "ui://scenario/dashboard",
+          "tools": 2
+        }
+      ],
+      "generation": 1
+    },
+    "kindsAfter": [
+      "1:user.message",
+      "2:task.created",
+      "3:assistant.message",
+      "4:run.finished"
+    ],
+    "kindsBefore": [
+      "1:user.message",
+      "2:task.created",
+      "3:assistant.message",
+      "4:run.finished"
+    ],
+    "point": "G2b",
+    "seqAfter": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "seqBefore": [
+      1,
+      2,
+      3,
+      4
+    ]
+  },
+  {
+    "catalogAfter": {
+      "apps": [
+        {
+          "appId": "mcpapp_9695970d06976122",
+          "hash": "0d39935081916fb0013733aed1c64c933c1661ad0dc65b84f72ec58cc8626dbf",
+          "resourceUri": "ui://scenario/dashboard",
+          "tools": 2
+        }
+      ],
+      "generation": 2
+    },
+    "catalogBefore": {
+      "apps": [
+        {
+          "appId": "mcpapp_9695970d06976122",
+          "hash": "0d39935081916fb0013733aed1c64c933c1661ad0dc65b84f72ec58cc8626dbf",
+          "resourceUri": "ui://scenario/dashboard",
+          "tools": 2
+        }
+      ],
+      "generation": 2
+    },
+    "kindsAfter": [
+      "1:user.message",
+      "2:task.created",
+      "3:assistant.message",
+      "4:tool.started",
+      "5:resume.attempt",
+      "6:tool.result",
+      "7:assistant.message",
+      "8:run.finished"
+    ],
+    "kindsBefore": [
+      "1:user.message",
+      "2:task.created",
+      "3:assistant.message",
+      "4:tool.started"
+    ],
+    "point": "G2c",
+    "seqAfter": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8
+    ],
+    "seqBefore": [
+      1,
+      2,
+      3,
+      4
+    ]
+  }
+]

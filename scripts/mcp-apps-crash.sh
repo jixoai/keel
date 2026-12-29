@@ -1,58 +1,38 @@
 #!/usr/bin/env bash
-# mcp-apps-crash.sh — historical G1/G2/G3 acceptance for feat-mcp-apps-events.
+# mcp-apps-crash.sh — reproducible G1/G2/G3 acceptance for feat-mcp-apps-events.
 #
-# SKIPPED (#696): this lane is PostgreSQL-only. Since #685 the kernel binds only
-# github.com/liustack/sqlite, `keel serve` refuses a PostgreSQL core and its
-# legacy -dsn/-auth/-tenant/-mcp flags are gone, and `mcp_app_audit` has no
-# SQLite schema. The scenario cannot run on current main; the script reports an
-# explicit SKIP instead of failing on a removed flag or an unrunnable DSN.
-# The body below is retained as the historical record of the change it proved.
+# Runs cmd/e2e -scenario mcp-apps twice against a real `keel serve --project`
+# binary on the SQLite-only kernel and a real stdio MCP server (the e2e binary's
+# fake-mcp-server subcommand). The scenario SIGKILLs the server process group
+# at three provable points, restarts it, and asserts the ledger, app catalogue,
+# metrics and audit trail (mcp_app_audit in the SQLite control file, control
+# schema v5) of the new process.
 #
-# Original contract:
-# Runs cmd/e2e -scenario mcp-apps twice against a real `keel serve` binary and a
-# real stdio MCP server (the e2e binary's fake-mcp-server subcommand). The
-# scenario SIGKILLs the server process group at three provable points, restarts
-# it, and asserts the ledger, app catalogue, metrics and audit trail of the new
-# process.
-#
-# Requirements (no longer satisfiable on main):
-#   KEEL_TEST_DSN   PostgreSQL DSN of a DEDICATED database. The name must carry
-#                   e2e or test (the same guard cmd/e2e enforces for -reset);
-#                   this script truncates it and refuses anything else.
-#   port 13686      free (override with KEEL_MCP_APPS_PORT).
+# Requirements:
+#   SQLite DSN     The e2e harness runs against a DEDICATED SQLite control file.
+#                  Its database name must carry e2e or test (the same guard
+#                  cmd/e2e enforces for -reset); this script removes that file,
+#                  its -wal/-shm and its .tenants directory before each run and
+#                  refuses anything else.
+#                  Override the default (<work>/keel-mcp-apps-e2e.db) with
+#                  KEEL_TEST_DSN=sqlite:<path>.
+#   port 13686     free (override with KEEL_MCP_APPS_PORT).
 #
 # Usage:
-#   scripts/mcp-apps-crash.sh              # prints SKIP and exits 0
+#   scripts/mcp-apps-crash.sh
+#   KEEL_TEST_DSN=sqlite:/tmp/keel-mcp-apps-e2e.db KEEL_MCP_APPS_PORT=13686 \
+#     KEEL_EVIDENCE_DIR=/tmp/p6 scripts/mcp-apps-crash.sh
 #
 # The DSN is never printed; the evidence records only the database name.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT=$PWD
 
-EVID_DIR="${KEEL_EVIDENCE_DIR:-openspec/changes/feat-mcp-apps-events/evidence/p6/crash}"
+EVID_DIR="${KEEL_EVIDENCE_DIR:-openspec/changes/keel-mcp-apps-sqlite/evidence/crash}"
 PORT="${KEEL_MCP_APPS_PORT:-13686}"
 
 say() { printf '%s\n' "$*"; }
 fail() { say "FAIL: $*"; exit 1; }
-
-# #696: explicit SKIP for a lane that cannot run on the SQLite-only kernel.
-say "SKIP: mcp-apps-crash.sh is PostgreSQL-only and cannot run on the SQLite-only kernel (#685/#696)"
-say "SKIP: keel serve refuses a PostgreSQL core; its legacy -dsn/-auth/-tenant/-mcp flags are removed and mcp_app_audit has no SQLite schema"
-say "SKIP: retained as the historical G1/G2/G3 evidence script for feat-mcp-apps-events"
-exit 0
-
-# --- DSN + dedicated-database guard ----------------------------------------
-DSN="${KEEL_TEST_DSN:-}"
-if [ -z "$DSN" ] && [ -f .env.local ]; then
-  DSN="$(grep -E '^KEEL_TEST_DSN=' .env.local | head -1 | cut -d= -f2- || true)"
-fi
-[ -n "$DSN" ] || fail "KEEL_TEST_DSN is not set (and .env.local has no KEEL_TEST_DSN)"
-DB_NAME="$(printf '%s' "$DSN" | sed -E 's#^[A-Za-z0-9+.-]+://([^/]*@)?[^/]+/([^?]+).*#\2#')"
-[ -n "$DB_NAME" ] && [ "$DB_NAME" != "$DSN" ] || fail "cannot parse the database name from KEEL_TEST_DSN"
-case "$(printf '%s' "$DB_NAME" | tr 'A-Z' 'a-z')" in
-  *e2e*|*test*) ;;
-  *) fail "refusing to truncate database \"$DB_NAME\": its name must contain e2e or test" ;;
-esac
 
 # --- port guard -------------------------------------------------------------
 if lsof -nP -iTCP:"$PORT" -sTCP:LISTEN >/dev/null 2>&1; then
@@ -78,13 +58,39 @@ cleanup() {
 }
 trap cleanup EXIT
 
+# --- DSN + dedicated-file guard ---------------------------------------------
+DSN="${KEEL_TEST_DSN:-sqlite:$WORK/keel-mcp-apps-e2e.db}"
+case "$DSN" in
+  sqlite:*) ;;
+  *) fail "KEEL_TEST_DSN must be a sqlite:<path> DSN for this lane (got a non-SQLite DSN)" ;;
+esac
+# The control file (plus its sqlite sidecars and per-tenant directory) is wiped
+# by `cmd/e2e -reset` before every run; the default lives in the run work dir so
+# cleanup removes it too, while an explicit KEEL_TEST_DSN keeps its own location.
+if [ -z "${KEEL_TEST_DSN:-}" ]; then
+  DB_PATH="$WORK/keel-mcp-apps-e2e.db"
+  DSN="sqlite:$DB_PATH"
+else
+  DB_PATH="$(printf '%s' "$DSN" | sed -E 's#^sqlite:##; s#^///#/#' )"
+  [ -n "$DB_PATH" ] || fail "cannot parse the SQLite path from KEEL_TEST_DSN"
+  case "$DB_PATH" in
+    /*) ;;
+    *) fail "KEEL_TEST_DSN SQLite path must be absolute: $DB_PATH" ;;
+  esac
+fi
+DB_NAME="$(basename "$DB_PATH")"
+case "$(printf '%s' "$DB_NAME" | tr 'A-Z' 'a-z')" in
+  *e2e*|*test*) ;;
+  *) fail "refusing to reset SQLite database \"$DB_NAME\": its name must contain e2e or test" ;;
+esac
+
 mkdir -p "$EVID_DIR"
 : >"$EVID_DIR/cleanup.log"
 : >"$EVID_DIR/SUMMARY.txt"
 {
   echo "\$ go build -o <work>/keel ./cmd/keel"
   echo "\$ go build -o <work>/e2e ./cmd/e2e"
-  echo "\$ <work>/e2e -scenario mcp-apps -keel-bin <work>/keel -dsn \$KEEL_TEST_DSN -reset -reset-confirm $DB_NAME -mcp-apps-port $PORT -out <runN>"
+  echo "\$ <work>/e2e -scenario mcp-apps -keel-bin <work>/keel -dsn sqlite:<work>/$DB_NAME -reset -reset-confirm $DB_NAME -mcp-apps-port $PORT -out <runN>"
   echo "database: $DB_NAME"
   echo "port: $PORT"
   echo "started: $(date -u +%Y-%m-%dT%H:%M:%SZ)"

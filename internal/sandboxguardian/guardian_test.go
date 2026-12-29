@@ -1174,3 +1174,86 @@ func TestGuardianExpireFailureIsHandled(t *testing.T) {
 		t.Fatal("answered-without-answer row not found")
 	})
 }
+
+// TestGuardianAnswerInTheOpenWindowIsAccepted pins the sandboxguardian half of
+// the pre-registration fix: the durable decision row is visible to any answerer
+// as soon as decisions.Open returns, so the pending entry must already be
+// findable at that point. afterOpenReturned runs exactly in the window between
+// Open returning and the rest of Decide; before the fix remember had not run
+// yet and both AuthorizeGuardianAnswer and Answer were refused with
+// ErrRequestNotFound. The Authorize check runs before Answer so it observes the
+// pre-settle pending entry.
+func TestGuardianAnswerInTheOpenWindowIsAccepted(t *testing.T) {
+	tenant, session, owner, child := uuid.New(), uuid.New(), uuid.New(), uuid.New()
+	request := guardianInterleavingRequest(tenant, owner, child)
+	request.ID = "sandbox-req-open-window"
+	broker := harnessext.NewDecisionBroker(harnessext.DecisionBrokerOptions{
+		Store:  harnessext.NewMemoryDecisionStore(),
+		Logger: testLogger(),
+	})
+	t.Cleanup(broker.Close)
+	transport := New(Options{Sessions: fixedSessionResolver{sessionID: session}, Logger: testLogger()})
+	transport.Bind(broker, nil, testLogger())
+	parentCaller := sandbox.Caller{TenantID: tenant, AccountID: owner, SessionID: session}
+	var answerErr, authErr error
+	var answered sandbox.GuardianDecision
+	var authorizedDeadline time.Time
+	transport.afterOpenReturned = func() {
+		decisionID := harnessext.DecisionIDFor(tenant, session, request.ID)
+		authorizedDeadline, authErr = transport.AuthorizeGuardianAnswer(
+			context.Background(), tenant, session, decisionID, parentCaller)
+		answered, answerErr = transport.Answer(context.Background(), parentCaller, request.ID, AllowOption, "window")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	outcome, err := transport.Decide(ctx, request)
+	if authErr != nil {
+		t.Fatalf("authorize in the open window: %v", authErr)
+	}
+	if authorizedDeadline.IsZero() {
+		t.Fatal("authorize in the open window returned no deadline")
+	}
+	if answerErr != nil {
+		t.Fatalf("answer in the open window: %v", answerErr)
+	}
+	if err != nil || !outcome.Allowed || !answered.Allowed {
+		t.Fatalf("decide = %+v err=%v answered = %+v, want allow", outcome, err, answered)
+	}
+}
+
+// TestGuardianOpenFailureDropsPreregisteredPending pins that a failed durable
+// open does not leave the pre-registered pending entry behind. A request id
+// already opened with a different prompt fails Open with a conflict; the
+// pending entry must not be answerable afterwards.
+func TestGuardianOpenFailureDropsPreregisteredPending(t *testing.T) {
+	tenant, session, owner, child := uuid.New(), uuid.New(), uuid.New(), uuid.New()
+	request := guardianInterleavingRequest(tenant, owner, child)
+	request.ID = "sandbox-req-open-conflict"
+	broker := harnessext.NewDecisionBroker(harnessext.DecisionBrokerOptions{
+		Store:  harnessext.NewMemoryDecisionStore(),
+		Logger: testLogger(),
+	})
+	t.Cleanup(broker.Close)
+	transport := New(Options{Sessions: fixedSessionResolver{sessionID: session}, Logger: testLogger()})
+	transport.Bind(broker, nil, testLogger())
+	ctx := context.Background()
+	// Open the same request id with a different prompt so Decide's Open conflicts.
+	if _, _, err := broker.Open(ctx, harnessext.OpenDecisionRequest{
+		TenantID: tenant, SessionID: session, RequestID: request.ID,
+		Kind: GuardianKind, Prompt: "a different question",
+		Options:       []harnessext.DecisionOption{{ID: AllowOption, Label: "Allow"}, {ID: DenyOption, Label: "Deny"}},
+		AllowFreeText: true,
+	}); err != nil {
+		t.Fatalf("open conflicting decision: %v", err)
+	}
+	if _, err := transport.Decide(ctx, request); err == nil {
+		t.Fatal("conflicting open succeeded")
+	}
+	if pending := transport.lookup(request.ID); pending != nil {
+		t.Fatalf("failed open left a pending entry: %+v", pending)
+	}
+	if _, err := transport.Answer(ctx, sandbox.Caller{TenantID: tenant, AccountID: owner, SessionID: session},
+		request.ID, DenyOption, ""); !errors.Is(err, ErrRequestNotFound) {
+		t.Fatalf("answer after failed open = %v, want ErrRequestNotFound", err)
+	}
+}

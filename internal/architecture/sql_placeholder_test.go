@@ -108,6 +108,7 @@ var mixedDialectBranchFiles = []string{
 	"internal/store/external.go",
 	"internal/store/file_manifest.go",
 	"internal/store/jobs.go",
+	"internal/store/mcp_app_audit.go",
 	"internal/store/mcp_app_context.go",
 	"internal/store/mcp_oauth.go",
 	"internal/store/model_settings.go",

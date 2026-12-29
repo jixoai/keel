@@ -55,9 +55,9 @@ The schema lives in two places for PostgreSQL:
 
 SQLite carries the same logical tables in `internal/store/sqliteadapter` / `internal/kernel/sqlite.go`
 migrations with its own ledger; a foreign or newer ledger fails closed. The tenant schema is at
-version 34 (`internal/store/sqliteadapter/schema.go:92`): v33 added `assistant_drafts` and four
+version 34 (`internal/store/sqliteadapter/schema.go:94`): v33 added `assistant_drafts` and four
 partial event indexes (`internal/store/sqliteadapter/schema_v33.go:17`), v34 added `usage_ledger`
-(`internal/store/sqliteadapter/schema_v34.go:13`); the control schema stays at v4.
+(`internal/store/sqliteadapter/schema_v34.go:13`); the control schema is at v5, adding `mcp_app_audit` (nullable tenant/session, monotonic `audit_id`).
 
 | Table | Purpose | Notable detail |
 |---|---|---|
@@ -293,7 +293,7 @@ tool retries per `Retry-After`. `docs/MATURITY.md:23` defines the GA-scale condi
 The stateless E2E suite is **8/8**: `requestId` idempotency across restart, SSE cursor across
 restart, blob wire-offset resume across restart, agent reply, retry append, `SIGKILL` during a model
 call, `SIGKILL` during tool execution, and 100 concurrent sessions × 2000 events with no gap
-(`cmd/e2e/main.go:104`, `docs/LOADOUT.md:183`).
+(`cmd/e2e/main.go:97`, `docs/LOADOUT.md:183`).
 
 ## 6. Operating the runtime
 

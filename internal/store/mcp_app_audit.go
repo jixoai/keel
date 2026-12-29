@@ -56,6 +56,9 @@ func (s *Store) AppendMCPAppAudit(ctx context.Context, entry MCPAppAuditEntry) (
 	entry.Action = sanitizeAuditText(entry.Action, 64)
 	entry.Result = sanitizeAuditText(entry.Result, 32)
 	entry.Detail = sanitizeAuditText(entry.Detail, MCPAppAuditMaxDetail)
+	if s.sqlite != nil {
+		return s.sqlite.appendMCPAppAudit(ctx, entry)
+	}
 	row := s.pool.QueryRow(ctx,
 		`INSERT INTO mcp_app_audit (ts, tenant_id, session_id, server, app_id, action, result, detail)
 		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
@@ -75,6 +78,9 @@ func (s *Store) AppendMCPAppAudit(ctx context.Context, entry MCPAppAuditEntry) (
 func (s *Store) ListMCPAppAudit(ctx context.Context, tenantID *uuid.UUID, appID, action string, after int64, limit int) ([]MCPAppAuditEntry, error) {
 	if limit <= 0 || limit > 500 {
 		limit = 100
+	}
+	if s.sqlite != nil {
+		return s.sqlite.listMCPAppAudit(ctx, tenantID, appID, action, after, limit)
 	}
 	rows, err := s.pool.Query(ctx,
 		`SELECT audit_id, ts, tenant_id, session_id, server, app_id, action, result, detail
