@@ -21,6 +21,16 @@
       composer completion / commands / approval / attachments → Weight state machines.
 - [ ] 1.3 Settings: SettingsScreen / settings-frame / nav tree / provider editor /
       about / sections → Weight state machines.
+      (2026-12-30 PR #729: `SettingsScreen` renders `SettingsFrameWeight` +
+      `SettingsGateWeight`; general/appearance/shortcuts/secrets/about/update/
+      provider-form moved to weights panels with real ports; models actions
+      wired; 7 sections + models body remain bridge-wrapped — PARTIAL rows in
+      `evidence/settings/report.md`. Temporary `sections.ts` reverse-import
+      bridge removal tracked under #713 when its screen split lands.
+      2026-12-30 PR #729 delta: secrets delete through machine/port; no UI
+      signals in data/ (secrets draft/delete target, about host facts, update
+      native/advanced live in Weight controller inputs); about host.available
+      real fact; machine mount load.)
 - [ ] 1.4 Board: queue / task / sync / automation / embed → Weight state machines.
 - [x] 1.5 Books/identity/teams/records/plugins + system bar/command palette/dialogs:
       Weight state machines. (books lane: 11 machines + 3 Weight components wired; see evidence/books/).
