@@ -9,7 +9,7 @@
 // bootstrap gate (no-transport / loading / error+retry), and prop-driven
 // boardStore effects. It reads no route and writes no route: task open/back/
 // workspace and query changes go to the host through the runtime callbacks.
-import { cleanup, effect, setColorScheme, signal, View } from "nsh";
+import { cleanup, effect, setColorScheme, View } from "nsh";
 import { t } from "nsh/i18n";
 import type { KeelHarnessBoardViewProps, BoardViewFace } from "./board-contract";
 import {
@@ -19,8 +19,11 @@ import {
   createBoardViewRuntime,
   setBoardViewRuntime,
 } from "./board-runtime";
-import { BoardSurface } from "../screens/board/surface";
-import { resetBoardUi } from "../screens/board/state";
+import { BoardSurface } from "../weights/board/surface-weight";
+import { resetBoardUi } from "../data/board-ui-state";
+import { createDerivedWeightController, createLocalSignal } from "../weights/board/runtime";
+import { WeightRoot } from "../weights/board/faces";
+import { machine as embedMachine, boardEmbedStateOf, type BoardEmbedEvent, type BoardEmbedFacts, type BoardEmbedState } from "../weights/board/embed.machine";
 import { defaultBoardQuery, boardStore, type BoardQuery } from "../data/board";
 import { store } from "../data/store";
 import { Empty, space } from "../ui/kit";
@@ -105,35 +108,37 @@ function LoadingFace() {
 function BoardViewGate(props: {
   face: () => BoardViewFace;
   taskId: () => string | null;
-  retry: () => void;
+  state: () => BoardEmbedState;
+  dispatch: (event: BoardEmbedEvent) => void;
 }) {
-  const phase = () => store.boardTransportPhase();
   return (
+    <WeightRoot testID="board-embed" title="BoardEmbed" state={props.state()}>
     <View style={{ flex: 1, minHeight: 0, flexDirection: "column" }}>
-      <If when={phase() === "loading"} else={<NotLoadingGate {...props} />}>
+      <If when={props.state() === "loading"} else={<NotLoadingGate {...props} />}>
         <LoadingFace />
       </If>
     </View>
+    </WeightRoot>
   );
 }
 
 function NotLoadingGate(props: {
   face: () => BoardViewFace;
   taskId: () => string | null;
-  retry: () => void;
+  state: () => BoardEmbedState;
+  dispatch: (event: BoardEmbedEvent) => void;
 }) {
-  const phase = () => store.boardTransportPhase();
   return (
     <If
-      when={phase() === "ready"}
+      when={props.state() === "ready-queue" || props.state() === "ready-task"}
       else={
-        <If when={phase() === "error"} else={<NoTransportFace />}>
+        <If when={props.state() === "error"} else={<NoTransportFace />}>
           <View style={{ flex: 1, minHeight: 0, alignItems: "center", justifyContent: "center", padding: space.xl }}>
             <PageError
               testID="board-view-error"
               title={t("board.embed.error.title")}
               message={t("board.embed.error.description")}
-              onRetry={props.retry}
+              onRetry={() => props.dispatch({ type: "retry" })}
               retryLabel={t("board.common.retry")}
               retryA11y={t("board.embed.error.retryA11y")}
               buttonSize="field"
@@ -170,7 +175,28 @@ export function KeelHarnessBoardView(props: KeelHarnessBoardViewProps) {
   const missingTask = () => face() === "task" && !(props.taskId ?? "").trim();
 
   // ---- the host's transport ------------------------------------------------
-  const retryNonce = signal(0);
+  // The view's bootstrap face comes from its pure embed machine; the retry nonce
+  // is a transient input value (not a machine state).
+  const retryNonce = createLocalSignal(0);
+  const embedFacts = (): BoardEmbedFacts => ({
+    phase: store.boardTransportPhase(),
+    face: face() === "task" ? "task" : "queue",
+    taskId: (props.taskId ?? "").trim(),
+    hasTransport: !!props.data?.transport,
+  });
+  const embedController = createDerivedWeightController<BoardEmbedState, BoardEmbedEvent>(
+    embedMachine,
+    () => boardEmbedStateOf(embedFacts()),
+    {
+      retry: () => retryNonce.update((n) => n + 1),
+      "open-task": () => {},
+      back: () => {},
+    },
+  );
+  const embedState = (): BoardEmbedState => embedController.state();
+  const embedDispatch = (event: BoardEmbedEvent) => {
+    embedController.dispatch(event);
+  };
   let installed = false;
   let installedBase: string | undefined;
   let installedFetch: unknown;
@@ -264,8 +290,10 @@ export function KeelHarnessBoardView(props: KeelHarnessBoardViewProps) {
 
   return (
     <View testID="keel-board-view" style={{ flex: 1, minWidth: 0, minHeight: 0, flexDirection: "column" }}>
-      <If when={missingTask()} else={<BoardViewGate face={face} taskId={() => props.taskId ?? null} retry={() => retryNonce.update((n) => n + 1)} />}>
-        <TaskMissingFace />
+      <If when={embedState() === "task-missing"} else={<BoardViewGate face={face} taskId={() => props.taskId ?? null} state={embedState} dispatch={embedDispatch} />}>
+        <WeightRoot testID="board-embed-missing" title="BoardEmbed" state={embedState()}>
+          <TaskMissingFace />
+        </WeightRoot>
       </If>
     </View>
   );

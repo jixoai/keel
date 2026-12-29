@@ -1,0 +1,274 @@
+{
+  "schemaVersion": 1,
+  "change": "keel-ui-composition",
+  "domain": "board",
+  "issue": "jixoai/keel#717",
+  "baseCommit": "38d57f63e4f291c6822254aaa580a6acdf5fde1b",
+  "branch": "refactor/weights-board",
+  "generatedAt": "2026-12-30",
+  "weights": [
+    {
+      "id": "board.page",
+      "title": "BoardPage",
+      "machine": "./page.machine",
+      "states": [
+        "loading",
+        "migrate",
+        "ready",
+        "queue-offline",
+        "not-found",
+        "permission",
+        "disabled",
+        "sync-denied",
+        "automation-denied",
+        "sync-loading",
+        "automation-loading",
+        "sync-error",
+        "automation-error",
+        "sync-disabled",
+        "sync-empty",
+        "automation-empty"
+      ],
+      "component": "surface-weight.tsx#BoardSurface",
+      "stateCount": 16
+    },
+    {
+      "id": "board.live",
+      "title": "BoardLive",
+      "machine": "./live.machine",
+      "states": [
+        "connecting",
+        "live",
+        "reconnecting",
+        "offline",
+        "disconnected",
+        "closed"
+      ],
+      "component": "surface-weight.tsx#LiveBadge/LastEventText/BoardConnectionNotice",
+      "stateCount": 6
+    },
+    {
+      "id": "board.queue",
+      "title": "BoardQueue",
+      "machine": "./queue.machine",
+      "states": [
+        "loading",
+        "success",
+        "empty",
+        "filtered",
+        "error",
+        "refresh",
+        "loading-more",
+        "empty-no-channels",
+        "empty-no-access",
+        "empty-archived",
+        "empty-project",
+        "project-loading",
+        "project-permission",
+        "project-error"
+      ],
+      "component": "queue-weight.tsx#BoardQueue",
+      "stateCount": 14
+    },
+    {
+      "id": "board.task",
+      "title": "BoardTaskPage",
+      "machine": "./task.machine",
+      "states": [
+        "loading",
+        "error",
+        "stale",
+        "ready",
+        "ready-two-pane",
+        "ready-compact"
+      ],
+      "component": "task-weight.tsx#BoardTaskPage",
+      "stateCount": 6
+    },
+    {
+      "id": "board.composer",
+      "title": "BoardComposer",
+      "machine": "./composer.machine",
+      "states": [
+        "disabled",
+        "idle",
+        "typing",
+        "sending",
+        "error",
+        "stale"
+      ],
+      "component": "task-weight.tsx#Composer",
+      "stateCount": 6
+    },
+    {
+      "id": "board.task-card",
+      "title": "BoardTaskCard",
+      "machine": "./task-card.machine",
+      "states": [
+        "waiting",
+        "ready",
+        "claimed",
+        "blocked",
+        "completed",
+        "failed",
+        "canceled",
+        "claim-lost",
+        "lease-lapsed",
+        "archived",
+        "moves-missing",
+        "no-actions",
+        "stale"
+      ],
+      "component": "task-weight.tsx#BoardTaskCard",
+      "stateCount": 13
+    },
+    {
+      "id": "board.sync",
+      "title": "BoardSync",
+      "machine": "./sync.machine",
+      "states": [
+        "permission",
+        "loading",
+        "error",
+        "disabled",
+        "empty",
+        "ready",
+        "stale",
+        "switch-busy",
+        "switch-error"
+      ],
+      "component": "sync-weight.tsx#BoardSyncStatus",
+      "stateCount": 9
+    },
+    {
+      "id": "board.automation",
+      "title": "BoardAutomation",
+      "machine": "./automation.machine",
+      "states": [
+        "permission",
+        "loading",
+        "error",
+        "empty",
+        "ready",
+        "stale",
+        "row-busy",
+        "schedule-revoked",
+        "create-watcher",
+        "create-schedule",
+        "cancel-confirm"
+      ],
+      "component": "automation-weight.tsx#BoardAutomation",
+      "stateCount": 11
+    },
+    {
+      "id": "board.new-task",
+      "title": "BoardNewTask",
+      "machine": "./new-task.machine",
+      "states": [
+        "closed",
+        "open",
+        "invalid",
+        "submitting",
+        "error",
+        "no-channel",
+        "channel-missing",
+        "label-invalid"
+      ],
+      "component": "surface-weight.tsx#NewTaskSheet",
+      "stateCount": 8
+    },
+    {
+      "id": "board.dialog",
+      "title": "BoardTaskDialog",
+      "machine": "./dialog.machine",
+      "states": [
+        "closed",
+        "complete",
+        "fail",
+        "block",
+        "unblock",
+        "reopen",
+        "assign",
+        "needs",
+        "cancel",
+        "release",
+        "access",
+        "shortcuts",
+        "submitting",
+        "submit-error",
+        "unavailable"
+      ],
+      "component": "task-weight.tsx#TaskDialogs",
+      "stateCount": 15
+    },
+    {
+      "id": "board.channel",
+      "title": "BoardChannel",
+      "machine": "./channel.machine",
+      "states": [
+        "closed",
+        "manage-loading",
+        "manage-ready",
+        "manage-empty",
+        "manage-error",
+        "manage-permission",
+        "manage-stale",
+        "create-open",
+        "create-submitting",
+        "create-error",
+        "rename-open",
+        "rename-submitting",
+        "rename-error",
+        "owners-open"
+      ],
+      "component": "surface-weight.tsx#ChannelSheet/ChannelManageSheet/ChannelRenameSheet/ChannelOwnersSheet",
+      "stateCount": 14
+    },
+    {
+      "id": "board.fold",
+      "title": "BoardFold",
+      "machine": "./fold.machine",
+      "states": [
+        "collapsed",
+        "expanded"
+      ],
+      "component": "task-weight.tsx#CopyRow",
+      "stateCount": 2
+    },
+    {
+      "id": "board.embed",
+      "title": "BoardEmbed",
+      "machine": "./embed.machine",
+      "states": [
+        "no-transport",
+        "loading",
+        "error",
+        "ready-queue",
+        "ready-task",
+        "task-missing"
+      ],
+      "component": "embed/board-view.tsx#KeelHarnessBoardView",
+      "stateCount": 6
+    }
+  ],
+  "machines": "web/src/weights/board/*.machine.ts (pure, import type only)",
+  "manifest": "web/src/weights/board/manifest.ts (domainWeights: WeightMeta[], 13 Weights / 126 states)",
+  "components": "web/src/weights/board/*-weight.tsx + atoms.tsx + faces.tsx",
+  "runtime": "web/src/weights/board/runtime.ts (createDerivedWeightController; derived state via boardStore facts)",
+  "tests": {
+    "machines": "web/src/weights/board/machines.test.ts (table-driven, every manifest state covered, negative controls)",
+    "manifest": "web/src/weights/board/manifest.test.ts (meta/machine mapping + negative controls)",
+    "tui": "web/src/weights/board/weights.tui.test.tsx (real board fixtures derive the declared states; forged-state negative control)",
+    "existing": "web/src/screens/board/{board.tui,board.i18n,board.web,board-embed.web}.test.tsx, filter-close.test.ts, runtime.test.ts, embed/board-view*.test.*"
+  },
+  "screens": "web/src/screens/board/{queue,task,sync,automation,surface,permission}.tsx are compatibility re-exports; state.ts re-exports web/src/data/board-ui-state.ts",
+  "uiStateOwner": "web/src/data/board-ui-state.ts (single owner of board dialog/sheet/cursor/focus signals)",
+  "gates": {},
+  "uncovered": [],
+  "risks": [
+    "ComponentsPreview catalog entry + renderer for the 13 board Weights is owned by the preview lane (web/kit/preview/**); manifest states are ready for it.",
+    "Board Web-target geometry tests (board.web.test.tsx, board-embed.web.test.tsx) run only under --target web in CI (web-extras); this lane ran them under TUI (vacuous-by-design).",
+    "board-ui-state.ts keeps 49 module-level UI signals (dialog/sheet/draft/cursor) outside machines; the state machines derive the visible faces from these values, but the draft/cursor values themselves are transient input (not machine states).",
+    "board.channel state (channel.machine.ts) is wired to the four sheet open flags only; the manage-list row actions and owner drafts remain on the shared board-ui-state signals."
+  ]
+}
