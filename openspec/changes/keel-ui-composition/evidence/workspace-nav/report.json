@@ -2,7 +2,7 @@
   "domain": "workspace-nav",
   "change": "keel-ui-composition",
   "issue": 717,
-  "codeCommit": "bbf4433f0",
+  "codeCommit": "d5fad0758",
   "branch": "refactor/weights-workspace-nav",
   "machines": [
     {
@@ -166,10 +166,15 @@
       "cases": 8,
       "result": "8 passed"
     },
+    "appShellSuite": {
+      "file": "web/App.tui.test.tsx",
+      "cases": 37,
+      "result": "37 passed (incl. Projects fixture navigation failure retries successfully)"
+    },
     "domainScreen": {
       "file": "web/src/screens/work-navigation.test.tsx",
       "cases": 18,
-      "result": "18 passed (21 with share.tui in combined run)"
+      "result": "18 passed"
     },
     "workspaceColumns": {
       "file": "web/src/screens/workspace-s2c.web.test.tsx",
@@ -183,43 +188,25 @@
       ],
       "cases": 8,
       "result": "8 passed"
-    },
-    "shell": {
-      "files": [
-        "web/src/screens/app-shell-s2a.tui.test.tsx",
-        "web/src/screens/work-icon-tickets.test.tsx"
-      ],
-      "cases": 15,
-      "result": "15 passed"
-    },
-    "statusPane": {
-      "file": "web/src/screens/conversation.tui.test.tsx",
-      "cases": 19,
-      "result": "19 passed"
-    },
-    "botsTeams": {
-      "file": "web/src/screens/books/bots-teams.tui.test.tsx",
-      "cases": 41,
-      "result": "41 passed"
     }
   },
   "gates": {
     "nshCheck": "pass — No type errors",
-    "uiCompositionLint": "0 new violations (baseline 435; 20 resolved; 13 weights registered; 23 weight files)",
-    "genWeightRegistryCheck": "up to date (2 domains: example, workspace-nav)",
-    "i18nLint": "fresh 0, structural 0 (baseline 2911, resolved 13)",
-    "uiDoctrineLint": "0 new violations (baseline 585, 1 resolved)",
+    "uiCompositionLint": "0 new violations (baseline 418; 72 resolved; 66 weights registered across 5 domains; 118 weight files)",
+    "genWeightRegistryCheck": "up to date (5 domains: books, example, settings, workspace-chat, workspace-nav)",
+    "i18nLint": "fresh 0, structural 0 (baseline 2881, tightened; 0 resolved)",
+    "uiDoctrineLint": "0 new violations (baseline 576; 2 resolved)",
     "uiAlignment": "clean",
     "gitDiffCheck": "clean"
   },
   "uncovered": [
     "session-status-pane.tsx deliverables section still renders its own rows/preview; the pane's visible phase is derived from the SessionStatusPaneMachine (deliverables-loading/denied/error/empty/preview-open) and the TUI fixtures cover empty/plugins-loading/deliverables-loading; deliverables-denied/error/empty branches are covered by the machine table and SessionStatusPaneFace branches, not by a fresh per-state TUI fixture.",
-    "workspace-columns.tsx keeps four per-instance layout signals (shell/sidebar/side-pane width + restore flag) because layout measurement is per-mount; the layout phase and width-persist effect are machine-derived. The composition baseline still records these before migration (contains 435 entries; the 20 resolved entries were not tightened due cross-lane conflict risk).",
-    "Views/seams retained in weights/workspace-nav/runtime.ts (sanctioned runtime.ts, exempt from weight-bare-signal): expanded employee id, roster paging limits, session-list query/source/refreshing, draft abandon flag, project-create submitting flag, sandbox target id, per-row hover/focus/menu facts, project-group facts, teamsSlow grace flag. They are non-enumerable view values feeding the machines' facts.",
-    "Per-row and per-group controllers (rowInteractionController / projectBotGroupController) are cached per key in runtime.ts instead of created per component instance; they derive state from the seam facts and dispatch through real ports.",
+    "workspace-columns.tsx keeps four per-instance layout signals (shell/sidebar/side-pane width + restore flag) because layout measurement is per-mount; the layout phase and width-persist effect are machine-derived. The composition baseline (418 entries) was not tightened for workspace-nav rows to avoid cross-lane conflicts (72 entries resolved across the merged domains).",
+    "Non-enumerable view values live in the sanctioned domain runtime seam weights/workspace-nav/runtime.ts: expanded employee id, roster paging limits, session-list query/source/refreshing, project-create submitting flag, sandbox target id, teamsSlow grace flag. Row/group interaction facts and the draft abandon flag are per-mount controller signals created through createRowInteractionController/createProjectBotGroupController/createDraftAbandonState (they end with the component's unmount; no module-level per-key maps).",
+    "ensure-data only kicks an unresolved read (no re-fetch when the read already resolved with an error or is in flight), so a failed Projects/sessions read keeps its error face until the reader presses retry.",
     "tasks.md 1.1 is not ticked here because it is a shared cross-lane file owned by the doctrine/merge lane."
   ],
-  "baseCommit": "38d57f63e",
+  "baseCommit": "c9b6e552a",
   "contract": "PR #720 Keel-Weight contract (WeightMeta + *.machine.ts import type + createWeightController)",
-  "generatedAt": "2026-12-29T21:07:58Z"
+  "generatedAt": "2026-12-29T22:35:42Z"
 }

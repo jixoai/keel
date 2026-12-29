@@ -1,8 +1,8 @@
 # workspace-nav Weight decomposition — evidence (#717)
 
 - Branch: `refactor/weights-workspace-nav`
-- Base commit: `38d57f63e` (PR #720 doctrine contract)
-- Code commit: `bbf4433f0` (PR #727 review fixes; supersedes `3e60d6687`/`eb3e667c9`)
+- Base commit: `c9b6e552a` (rebased main: #720 doctrine + settings + workspace-chat)
+- Code commit: `d5fad0758` (PR #727 review + CI fixes; supersedes `bbf4433f0`/`a39a5318b`; branch rebased onto `c9b6e552a`)
 - Domain: `web/src/weights/workspace-nav/` (12 pure machines, manifest, facts-driven kit faces, fixtures, domain runtime seam) + 5 domain screens consuming the controllers.
 - Generated: 2026-12-30
 
@@ -15,6 +15,8 @@
 - **Machine semantics fixed**: `rosterStateOf` puts `empty` before team-index degradation (count 0 → empty even with unreadable/failed/slow teams; tests both orders); `abandon-cancel` returns the pre-dialog state (`resume`, default `open`, never `created-retry`); `session-status-pane` emits `load-plugins`/`ensure-deliverables` only on `session-activated` (facts sync emits no effects — no refetch loop); `workspace-columns` claims no pane-toggle/pane-close event (the intent is the shell's prop); dead events removed across machines.
 - **View seam**: moved from `web/src/data/work-navigation-view.ts` → `web/src/weights/workspace-nav/runtime.ts` (runtime.ts is the sanctioned seam; no hiding in data/); four dead duplicate width signals deleted.
 - **SessionList denied detection** uses the capability gate (`permissionsLoaded() && !can("session.read")`), not a message regex.
+- **CI fix (PR #727)**: `ensure-data` only kicks an unresolved read (`!loading && error === null`), so a failed initial Projects/sessions read stays on its error face until the reader presses retry; App.tui "Projects fixture navigation failure retries successfully" passes.
+- **Review P2/P3 fixes**: one debounced search path (shared by query event + mode effect; sessions mode + searchAvailable guard); per-mount row/group controllers and draft abandon flag (no per-key Map leak, no module-level facts surviving unmount); `ProjectCreateFace` renders the host copy at the sheet (single `project-logo-unavailable`); `WorkDraftPanelFace` denied copy follows `denyReason`; session-list search timer cleanup; unused `rosterPhase`/aliases removed; work-mode test title + roster TUI empty assertions tightened; i18n baseline trimmed 13 entries (2894 → 2881).
 - Manifest: `web/src/weights/workspace-nav/manifest.ts` `domainWeights` (12 entries, every state mapped to a PreviewStateId); registry up to date.
 
 ## Wired vs not (honest)
@@ -34,21 +36,17 @@
 | row-interaction | YES | per-row cached derived controller; hover/focus/menu events update seam facts through port; marker mounted per row |
 | project-bot-group | YES | per-group cached derived controller; toggle/located dispatch updates seam facts through port; marker mounted per group |
 
-## Gates (real output at code commit `bbf4433f0`)
+## Gates (real output at code commit `d5fad0758`)
 
 - `cd web && nsh check` → No type errors in .
-- `nsh test --target tui src/weights/workspace-nav/machines.test.ts` → 18 passed, 0 failed
-- `nsh test --target tui src/weights/workspace-nav/weights.tui.test.tsx` → 8 passed, 0 failed
-- `nsh test --target tui src/screens/work-navigation.test.tsx` → 18 passed, 0 failed
-- `nsh test --target tui src/screens/workspace-s2c.web.test.tsx` → 10 passed, 0 failed
+- `nsh test --target tui App.tui.test.tsx` → 37 passed, 0 failed (including `Projects fixture navigation failure retries successfully`)
+- `nsh test --target tui src/weights/workspace-nav/machines.test.ts src/weights/workspace-nav/weights.tui.test.tsx` → 26 passed, 0 failed (18 machines + 8 TUI)
+- `nsh test --target tui src/screens/work-navigation.test.tsx src/screens/workspace-s2c.web.test.tsx` → 28 passed, 0 failed
 - `nsh test --target tui src/screens/session-freeze.tui.test.tsx src/screens/share.tui.test.tsx` → 8 passed, 0 failed
-- `nsh test --target tui src/screens/app-shell-s2a.tui.test.tsx src/screens/work-icon-tickets.test.tsx` → 15 passed, 0 failed
-- `nsh test --target tui src/screens/conversation.tui.test.tsx` → 19 passed, 0 failed
-- `nsh test --target tui src/screens/books/bots-teams.tui.test.tsx` → 41 passed, 2 skipped (2 pre-existing skips), 0 failed
-- `node scripts/gen-weight-registry.mjs --check` → up to date (2 domains: example, workspace-nav)
-- `node scripts/ui-composition-lint.mjs --web web` → 0 new violations (baseline 435; 20 resolved; 13 weights registered; 23 weight files)
-- `node scripts/ui-doctrine-lint.mjs --web web` → 0 new violations (baseline 585; 1 resolved)
-- `node scripts/i18n-lint.mjs --web web` → fresh 0, structural 0 (baseline 2911, resolved 13)
+- `node scripts/gen-weight-registry.mjs --check` → up to date (5 domains: books, example, settings, workspace-chat, workspace-nav)
+- `node scripts/ui-composition-lint.mjs --web web` → 0 new violations (baseline 418; 72 resolved; 66 weights registered; 118 weight files)
+- `node scripts/ui-doctrine-lint.mjs --web web` → 0 new violations (baseline 576; 2 resolved)
+- `node scripts/i18n-lint.mjs --web web` → fresh 0, structural 0 (baseline 2881, tightened)
 - `node scripts/ui-alignment.mjs --web web` → clean
 - `git diff --check` → clean
 
