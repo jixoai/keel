@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- Joined Keel, Liquid Glass (issue #702): two pairs of hull ribs sweep from the lower spine up the sides.
+       #54d2a4 is the dark brand colour of web/theme.solid-glass.json. Source strokes are authored here; the
+       committed keel.icon carries the outlined copy (vitro fix strokes) so iOS 26 never fills them. -->
+  <path d="M512 752 C 352 752 208 636 208 380" fill="none" stroke="#54d2a4" stroke-width="96" stroke-linecap="round"/>
+  <path d="M512 752 C 672 752 816 636 816 380" fill="none" stroke="#54d2a4" stroke-width="96" stroke-linecap="round"/>
+  <path d="M512 504 C 404 504 312 410 312 226" fill="none" stroke="#54d2a4" stroke-width="96" stroke-linecap="round"/>
+  <path d="M512 504 C 620 504 712 410 712 226" fill="none" stroke="#54d2a4" stroke-width="96" stroke-linecap="round"/>
+</svg>

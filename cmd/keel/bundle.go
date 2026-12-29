@@ -46,6 +46,7 @@ const (
 	embeddedClientArchive        = "assets/client.tar.gz"
 	embeddedWindowsClientArchive = "assets/client.zip"
 	embeddedIcon                 = "assets/icon.png"
+	embeddedICNS                 = "assets/icon.icns"
 	embeddedReadme               = "assets/README.md"
 	runtimeMarker                = ".ready"
 	clientMarker                 = ".client-ready"
@@ -441,6 +442,9 @@ func ensureRuntime(stderr io.Writer) (string, error) {
 		return "", err
 	}
 	if err := copyEmbeddedFile(embeddedIcon, filepath.Join(root, "icon.png")); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return "", err
+	}
+	if err := copyEmbeddedFile(embeddedICNS, filepath.Join(root, "icon.icns")); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return "", err
 	}
 	if err := copyEmbeddedFile(embeddedReadme, filepath.Join(root, "README.md")); err != nil && !errors.Is(err, fs.ErrNotExist) {

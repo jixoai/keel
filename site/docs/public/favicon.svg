@@ -1,5 +1,16 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Keel">
-  <rect width="64" height="64" rx="12" fill="#001d3d"/>
-  <path d="M32 10v44" stroke="#fff" stroke-width="6" stroke-linecap="round"/>
-  <path d="M32 32 14 14M32 32 50 14M32 32 14 50M32 32 50 50" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".65"/>
+  <defs>
+    <linearGradient id="keel-bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1B6A56"/>
+      <stop offset="1" stop-color="#07241E"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="url(#keel-bg)"/>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M32 8.75 L32 55.25" stroke="#EFFFF8" stroke-width="6.5"/>
+    <path d="M32 47 C 22 47 13 39.75 13 23.75" stroke="#54d2a4" stroke-width="6"/>
+    <path d="M32 47 C 42 47 51 39.75 51 23.75" stroke="#54d2a4" stroke-width="6"/>
+    <path d="M32 31.5 C 25.25 31.5 19.5 25.625 19.5 14.125" stroke="#54d2a4" stroke-width="6"/>
+    <path d="M32 31.5 C 38.75 31.5 44.5 25.625 44.5 14.125" stroke="#54d2a4" stroke-width="6"/>
+  </g>
 </svg>

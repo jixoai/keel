@@ -35,7 +35,7 @@ State: source changes are local to `task/keel-ui-overhaul`. The worktree preview
 ## Real environment and host verification
 
 - [ ] Run the critical journey against an authorized real service/tenant; verify actual session creation (including explicit Bot choice when multiple Bots are available), SSE updates, send/approval/failure behavior and permissions. Fixture transport cannot establish these claims.
-- [ ] Verify packaged native app icons, derived favicon/ICNS/ICO and tray artwork on supported host/device builds. `nsh package --target web` verifies only the web bundle; it does not prove native packaging or device rendering.
+- [ ] Verify packaged native app icons, derived favicon/ICNS/ICO and tray artwork on supported host/device builds. `nsh package --target web` verifies only the web bundle; it does not prove native packaging or device rendering. (Issue #702: `web/icon.png` is now the Vitro Default master; `design/app-icon/build.sh` derives brand PNGs/`keel.icns`/site favicons and `go run ./scripts/gen-win-icon` regenerates the Windows `.syso`. Local evidence: `design/app-icon-vitro/` — Vitro renders, `.icns` roundtrip, PE resource check, syso corner alpha. Still open: Dock/Finder on a real macOS host, Explorer/taskbar on Windows, and the CI release packaging.)
 - [ ] Complete real native/touch hardware checks and the CI/release acceptance path. TUI tests and browser emulation are not native-device evidence.
 - [x] Revisit the known NSH 0.9.0 web-test runner failure (`nsh-testing` wasm `Screen::chain` cfg error): nsh 0.10.0 ships the upstream fix (#5348/#5115), the temporary patch is removed, and `nsh test --target web src/screens/board/board.web.test.tsx` passed 11/11 on 0.10.0; this UI change claims only the gates it ran.
 

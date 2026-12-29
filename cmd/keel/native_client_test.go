@@ -308,6 +308,7 @@ func TestInstallMacAppStagesLayout(t *testing.T) {
 	for _, want := range []string{
 		"<key>CFBundleExecutable</key><string>keel</string>",
 		"<key>CFBundleIdentifier</key><string>com.fde2e.keel</string>",
+		"<key>CFBundleIconFile</key><string>icon</string>",
 		"<key>CFBundleName</key><string>Keel</string>",
 		"<key>CFBundleDisplayName</key><string>Keel</string>",
 		"<key>CFBundlePackageType</key><string>APPL</string>",

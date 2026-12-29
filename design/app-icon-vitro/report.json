@@ -1,0 +1,260 @@
+{
+  "issue": 702,
+  "baseline": "4db48e77f",
+  "tool": "Vitro 0.2.6 (vitro CLI)",
+  "icon": "design/app-icon/keel.icon",
+  "assets": [
+    {
+      "path": "web/icon.png",
+      "role": "Vitro Default 1024 master (squircle + alpha, 8-bit sRGB)",
+      "bytes": 708893,
+      "sha256": "98e8ea82b4382911c125e2725a4e7e404a60e02dfab2fbd037bbe23e15a3068b"
+    },
+    {
+      "path": "web/assets/brand/keel-app-1024.png",
+      "role": "1024 brand render",
+      "bytes": 708893,
+      "sha256": "98e8ea82b4382911c125e2725a4e7e404a60e02dfab2fbd037bbe23e15a3068b"
+    },
+    {
+      "path": "web/assets/brand/keel-app-512.png",
+      "role": "512 brand render",
+      "bytes": 212532,
+      "sha256": "61aa2d1a68520858bb845933c64622b7302eff19cc5e384dcc652bf8cfeca54e"
+    },
+    {
+      "path": "web/assets/brand/keel-app-32.png",
+      "role": "32 brand render",
+      "bytes": 2976,
+      "sha256": "7e998a592e987d4c0e097cae9617d80aa8724dc03407f735e0c5a23809e5e4ed"
+    },
+    {
+      "path": "web/assets/brand/keel-app-24.png",
+      "role": "24 brand render",
+      "bytes": 2007,
+      "sha256": "d36abe77606b3963a277fc1cd27cb064877d9a462f4519326c73c2c0b5155cf2"
+    },
+    {
+      "path": "web/assets/brand/keel-app-16.png",
+      "role": "16 brand render",
+      "bytes": 1427,
+      "sha256": "029f1b0fe8d968cb966d4d225714f51765f3c32766e4599818795be6448bc87d"
+    },
+    {
+      "path": "web/assets/brand/keel.icns",
+      "role": "macOS iconset → icns (10 reps)",
+      "bytes": 1302917,
+      "sha256": "e0a2a90c632e0b2b7d6e746cefe07d0dc1e286dbcd3c67f452eff8a6dbc7de98"
+    },
+    {
+      "path": "cmd/keel/rsrc_windows_amd64.syso",
+      "role": "Windows RT_ICON 16..256 + RT_GROUP_ICON",
+      "bytes": 79466,
+      "sha256": "61766906f8688519527b1947c746a953bff4cac45bfe139be1a9dd7f0649704d"
+    },
+    {
+      "path": "site/docs/public/favicon-32.png",
+      "role": "site PNG favicon (32)",
+      "bytes": 2976,
+      "sha256": "7e998a592e987d4c0e097cae9617d80aa8724dc03407f735e0c5a23809e5e4ed"
+    },
+    {
+      "path": "site/docs/public/apple-touch-icon.png",
+      "role": "site touch icon (180, full-bleed no-shape)",
+      "bytes": 34109,
+      "sha256": "8b01a00eb00f5a449a336023f09678cba5c6378d4d21da5342960602b2e6281f"
+    }
+  ],
+  "checks": [
+    {
+      "name": "web/icon.png is 1024x1024",
+      "ok": true,
+      "detail": "1024x1024"
+    },
+    {
+      "name": "web/icon.png is 8-bit sRGB RGBA with alpha",
+      "ok": true,
+      "detail": "/private/tmp/keel-icon-vitro/web/icon.png   bitsPerSample: 8   hasAlpha: yes   profile: sRGB IEC61966-2.1"
+    },
+    {
+      "name": "Windows syso: 7 icons, every DIB corner alpha = 0 (macOS-squircle shape kept)",
+      "ok": true,
+      "detail": "[{\"id\":7,\"size\":16,\"kind\":\"dib\",\"bytes\":1128,\"cornerAlpha\":[0,0,0,0]},{\"id\":6,\"size\":24,\"kind\":\"dib\",\"bytes\":2440,\"cornerAlpha\":[0,0,0,0]},{\"id\":5,\"size\":32,\"kind\":\"dib\",\"bytes\":4264,\"cornerAlpha\":[0,0,0,0]},{\"id\":4,\"size\":48,\"kind\":\"dib\",\"bytes\":9640,\"cornerAlpha\":[0,0,0,0]},{\"id\":3,\"size\":64,\"kind\":\"dib\",\"bytes\":16936,\"cornerAlpha\":[0,0,0,0]},{\"id\":2,\"size\":128,\"kind\":\"png\",\"bytes\":11232,\"file\":null},{\"id\":1,\"size\":256,\"kind\":\"png\",\"bytes\":33109,\"file\":\"windows-icon-256.png\"}]"
+    },
+    {
+      "name": "before vs after master differ",
+      "ok": true,
+      "detail": "c84669b32377 → 98e8ea82b438"
+    }
+  ],
+  "images": [
+    {
+      "file": "appearance-default-512.png",
+      "label": "Default · 512 px",
+      "width": 512
+    },
+    {
+      "file": "appearance-dark-512.png",
+      "label": "Dark · 512 px",
+      "width": 512
+    },
+    {
+      "file": "appearance-clearlight-512.png",
+      "label": "ClearLight · 512 px",
+      "width": 512
+    },
+    {
+      "file": "appearance-cleardark-512.png",
+      "label": "ClearDark · 512 px",
+      "width": 512
+    },
+    {
+      "file": "appearance-tintedlight-512.png",
+      "label": "TintedLight · 512 px",
+      "width": 512
+    },
+    {
+      "file": "appearance-tinteddark-512.png",
+      "label": "TintedDark · 512 px",
+      "width": 512
+    },
+    {
+      "file": "appearances-overview.png",
+      "label": "All six appearances · 1024 px"
+    },
+    {
+      "file": "appearances-32px-1x.png",
+      "label": "All six appearances · 32 px (rendered, not scaled)"
+    },
+    {
+      "file": "appearances-16px-1x.png",
+      "label": "All six appearances · 16 px (rendered, not scaled)"
+    },
+    {
+      "file": "generation-26-overview.png",
+      "label": "OS 26 renderer · all six appearances (no SVG strokes filled)"
+    },
+    {
+      "file": "tint-amber-overview.png",
+      "label": "Tinted · amber tint (0.6, 0.9) — mono contrast check"
+    },
+    {
+      "file": "before-icon.png",
+      "label": "Before · web/icon.png at 4db48e77f (programmatic flat tile)"
+    },
+    {
+      "file": "after-icon.png",
+      "label": "After · web/icon.png (Vitro Default 1024, squircle with alpha)"
+    },
+    {
+      "file": "before-128.png",
+      "label": "Before · 128 px"
+    },
+    {
+      "file": "after-128.png",
+      "label": "After · 128 px (Vitro render)"
+    },
+    {
+      "file": "before-32.png",
+      "label": "Before · 32 px"
+    },
+    {
+      "file": "after-32.png",
+      "label": "After · 32 px (Vitro render)"
+    },
+    {
+      "file": "before-16.png",
+      "label": "Before · 16 px"
+    },
+    {
+      "file": "after-16.png",
+      "label": "After · 16 px (Vitro render)"
+    },
+    {
+      "file": "windows-icon-256.png",
+      "label": "Windows · 256 px PNG payload extracted from cmd/keel/rsrc_windows_amd64.syso"
+    }
+  ],
+  "syso": {
+    "path": "cmd/keel/rsrc_windows_amd64.syso",
+    "bytes": 79466,
+    "sha256": "61766906f8688519527b1947c746a953bff4cac45bfe139be1a9dd7f0649704d",
+    "icons": [
+      {
+        "id": 7,
+        "size": 16,
+        "kind": "dib",
+        "bytes": 1128,
+        "cornerAlpha": [
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "id": 6,
+        "size": 24,
+        "kind": "dib",
+        "bytes": 2440,
+        "cornerAlpha": [
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "id": 5,
+        "size": 32,
+        "kind": "dib",
+        "bytes": 4264,
+        "cornerAlpha": [
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "id": 4,
+        "size": 48,
+        "kind": "dib",
+        "bytes": 9640,
+        "cornerAlpha": [
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "id": 3,
+        "size": 64,
+        "kind": "dib",
+        "bytes": 16936,
+        "cornerAlpha": [
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "id": 2,
+        "size": 128,
+        "kind": "png",
+        "bytes": 11232,
+        "file": null
+      },
+      {
+        "id": 1,
+        "size": 256,
+        "kind": "png",
+        "bytes": 33109,
+        "file": "windows-icon-256.png"
+      }
+    ]
+  },
+  "failed": 0
+}

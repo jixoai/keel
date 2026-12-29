@@ -158,3 +158,32 @@ func TestEnsureRuntimeWebOnlyExtractsWebAndMarker(t *testing.T) {
 		}
 	}
 }
+
+// TestEnsureRuntimeStagesMacIcon pins the outer macOS bundle icon: the embedded
+// icon.png (Vitro Default master) and icon.icns (macOS CFBundleIconFile) are
+// extracted beside the web runtime so `keel install` can stage both into
+// Keel.app/Contents/Resources. A build without them (source checkout) still
+// starts: the copy is optional per file.
+func TestEnsureRuntimeStagesMacIcon(t *testing.T) {
+	payload := tarGzFixture(t, map[string]string{"index.html": "<html>keel</html>"})
+	swapBundledAssets(t, map[string][]byte{
+		embeddedWebArchive: payload,
+		embeddedIcon:       {0x89, 'P', 'N', 'G'},
+		embeddedICNS:       {'i', 'c', 'n', 's'},
+	})
+	home := t.TempDir()
+	t.Setenv("KEEL_HOME", home)
+	root, err := ensureRuntime(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, want := range map[string]string{
+		"icon.png":  "\x89PNG",
+		"icon.icns": "icns",
+	} {
+		got, err := os.ReadFile(filepath.Join(root, name))
+		if err != nil || string(got) != want {
+			t.Fatalf("%s = %q err=%v; want %q", name, got, err, want)
+		}
+	}
+}
