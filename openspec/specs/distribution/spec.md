@@ -12,7 +12,7 @@ Keel 的分发契约：每个平台一个自包含二进制，内嵌 SQLite 引�
 另行安装数据库、设置 `KEEL_DSN` 或运行 Docker 才能启动。`keel start` MUST 用本地 SQLite
 mount 自动初始化数据目录（仅回环）、以 `auth=local-only` 启动 `keel serve` 并打开浏览器；
 `--no-open` MUST 只跳过浏览器。需要 PostgreSQL 的部署 MUST 通过 `[[storage.mounts]]` 配置
-外部 `postgres` mount。
+外部 `postgres` mount，且只能绑给 board/superagent/plugins 等非 core 命名空间。
 
 `keel install` MUST 把单体二进制注册为平台应用：macOS 生成 `.app`（含 `keel` scheme 与
 ad-hoc 签名，不公证）、Linux 生成 `.desktop`/`x-scheme-handler=keel`、Windows 生成开始菜单
@@ -20,8 +20,8 @@ ad-hoc 签名，不公证）、Linux 生成 `.desktop`/`x-scheme-handler=keel`�
 只有 `--purge` 才删除。
 
 内嵌资产缺失（开发构建）时 MUST 回退到 `web/dist` 和本地 SQLite mount，并给出可读提示；
-Docker 变体 MAY 使用外部 PG 容器，但那是 `cmd/runtime` 的 PostgreSQL-only 边界，不是
-`keel` 的 mount 图。
+Docker 变体是自包含的 SQLite `cmd/runtime`（`/data/runtime.db` 卷），MUST NOT 依赖外部
+PostgreSQL 服务，也不是 `keel` 的 mount 图。
 
 #### Scenario: 下载后一键启动
 - **WHEN** 用户下载平台单体二进制并运行 `./keel start`

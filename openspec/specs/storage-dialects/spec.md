@@ -16,11 +16,13 @@ engine MUST fail startup with a typed error before any adapter is opened. Multip
 different engines MAY be open in one process, but every data domain MUST resolve to exactly
 one mount through a persisted binding. There MUST be no silent fallback to PostgreSQL, SQLite
 or an in-memory store. A database whose schema/format does not belong to the selected engine
-MUST be refused rather than overwritten. The core mount MUST be fixed by
-`storage.core_mount`; changing its name or identity requires an explicit operator reset or
-restore. A PostgreSQL mount MAY set `profile` (`single|cluster`) and `disable_rls`; SQLite is
-always `single`. There is exactly one core store per deployment; other mounts provide board or
-superagent namespaces and do not host tenants in this release.
+MUST be refused rather than overwritten. The core mount MUST be a SQLite mount fixed by
+`storage.core_mount`; a `postgres` mount MUST be refused as core with the typed
+`storageengine.ErrPostgresCoreMount` error and may only serve non-core namespaces
+(board/superagent/plugins). Changing the core mount's name or identity requires an explicit
+operator reset or restore. A PostgreSQL mount MAY set `profile` (`single|cluster`) and
+`disable_rls`; SQLite is always `single`. There is exactly one core store per deployment;
+other mounts provide board or superagent namespaces and do not host tenants in this release.
 
 #### Scenario: unknown backend
 

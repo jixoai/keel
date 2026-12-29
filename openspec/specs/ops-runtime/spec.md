@@ -68,11 +68,12 @@ serving a permanently unready process.
 
 ### Requirement: 运维命令按项目配置选择存储
 
-`keel admin` 的本地运维子命令（`bootstrap`、`reset`、`tenant`、`quota`）MUST 接受
+`keel admin` 的本地运维子命令（`bootstrap`、`reset`、`tenant`、`quota`、`usage`）MUST 接受
 `--project <dir>` 与可选 `--config <path>`，并用与 `keel serve` 相同的分层配置加载器
 解析 `<dir>/keel.toml` 和 `<dir>/keel.local.toml`。存储 MUST 由生效文档的
-`storage.core_mount` 指向的 mount 决定：SQLite mount 打开 control 数据库与 tenant 目录，
-PostgreSQL mount 使用该 mount 的 `dsn_env` 解析出的 DSN。
+`storage.core_mount` 指向的 mount 决定；该 mount MUST 是 SQLite，打开 control 数据库与
+tenant 目录。`core_mount` 指向 `postgres` mount 时 MUST 在配置加载阶段以 typed 错误拒绝，
+不打开任何连接或文件。
 
 提供 `--project` 时 MUST NOT 回退到 `KEEL_DSN` 或本机开发 PostgreSQL；项目没有
 `[[storage.mounts]]` 时 MUST 以非零码退出并说明缺少存储选择。未提供 `--project` 时 MUST
@@ -89,7 +90,8 @@ PostgreSQL mount 使用该 mount 的 `dsn_env` 解析出的 DSN。
 #### Scenario: PostgreSQL 项目
 
 - **WHEN** 项目配置的 core mount 是 PostgreSQL 且 `dsn_env` 能解析出 DSN
-- **THEN** admin 命令使用该 DSN，行为与原有 `KEEL_DSN` 路径一致
+- **THEN** admin 命令在配置加载阶段以 typed `storage.core_mount` 错误非零退出
+- **AND** 不打开 PostgreSQL 连接，也不回退到旧 `KEEL_DSN` 路径
 
 #### Scenario: 项目缺少存储配置
 

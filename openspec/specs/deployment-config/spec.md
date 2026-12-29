@@ -154,16 +154,19 @@ Storage topology MUST be declared as `storage.core_mount` plus `[[storage.mounts
 entries. Each mount MUST have a unique `name`, an `engine` from the compiled-in set
 (`sqlite` or `postgres`), and the settings for exactly that engine. A mount MUST NOT mix
 engine-specific keys. Relative paths MUST resolve against the declaring layer file, like
-every other path in this spec. `storage.core_mount` MUST reference one declared mount.
-Bindings are product state, not config; they are initialized from `core_mount` and changed
-through CLI/API.
+every other path in this spec. `storage.core_mount` MUST reference one declared mount whose
+engine is `sqlite`; naming a `postgres` mount MUST fail validation with the typed
+`storageengine.ErrPostgresCoreMount` error on the `storage.core_mount` key. Bindings are
+product state, not config; they are initialized from `core_mount` and changed through
+CLI/API.
 
 SQLite mount keys: `path` (control database), optional `tenants`, optional `busy_timeout`,
 `wal_limit`, `synchronous`, `fail_closed_on_sync_error`, and optional
 `namespaces.{board,superagent}` path overrides. PostgreSQL mount keys: `dsn_env`, optional
 `schema`, optional `profile` (`single|cluster`), `max_conns`, `disable_rls`, and optional
-`namespaces.{board,superagent}` schema overrides. The former top-level `storage.profile` and
-`storage.disable_rls` keys are rejected; the per-mount forms replace them.
+`namespaces.{board,superagent}` schema overrides; a PostgreSQL mount serves only non-core
+namespaces. The former top-level `storage.profile` and `storage.disable_rls` keys are
+rejected; the per-mount forms replace them.
 
 #### Scenario: valid local mount
 

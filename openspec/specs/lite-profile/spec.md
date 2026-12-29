@@ -13,8 +13,10 @@ the layered config: HTTP/SSE, core sessions/events/checkpoints/files/blobs/runs,
 log/leases/run pins, placement admission/promotion, identity (accounts, bots, roles, profiles,
 grants, quota, API keys), board and superagent. Each enabled module MUST open the namespace
 selected by its mount binding. The project MUST NOT start a PostgreSQL process or require a
-PostgreSQL DSN. This profile is the default for `keel start`; a deployment MAY instead bind the
-core mount to PostgreSQL.
+PostgreSQL DSN. This profile is the default for `keel start`, and the core mount MUST be SQLite:
+a `core_mount` naming a PostgreSQL mount is rejected at config validation with the typed
+`storageengine.ErrPostgresCoreMount` error. PostgreSQL remains an external mount provider for
+board/superagent/plugins namespaces only.
 
 #### Scenario: full lite project
 - **WHEN** a project config enables core, identity, placement, board and
@@ -29,8 +31,9 @@ core mount to PostgreSQL.
 
 #### Scenario: PostgreSQL core mount
 - **WHEN** the project's `core_mount` is a PostgreSQL mount
-- **THEN** the same product surface is served on PostgreSQL
-- **AND** board/superagent may still bind to SQLite mounts independently
+- **THEN** config validation fails with a typed `storage.core_mount` error before any
+  connection or SQLite file is opened
+- **AND** board/superagent may still bind to an external PostgreSQL mount when core is SQLite
 
 ### Requirement: Lite projects run under serve or daemon
 

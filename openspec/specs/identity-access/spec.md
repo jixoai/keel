@@ -520,10 +520,11 @@ advances strictly, and a stale `expectedRevision` is a conflict.
 
 ### Requirement: 本机密码恢复适用于项目存储后端
 
-忘记密码的本机恢复 MUST 在项目选择的 SQLite 与 PostgreSQL 后端上保持同一语义：
-`keel admin reset` MUST 设置一次性临时密码、在同一存储事务内撤销该账号全部
-`auth_sessions`、写入 `password.reset` 审计事件，并保持下次登录强制改密。命令 MUST
-通过存储层语义接口完成，MUST NOT 直接修改 SQLite 文件或绕过会话吊销。
+忘记密码的本机恢复 MUST 在项目选择的 SQLite core 上工作：`keel admin reset` MUST 设置一次性
+临时密码、在同一存储事务内撤销该账号全部 `auth_sessions`、写入 `password.reset` 审计事件，
+并保持下次登录强制改密。命令 MUST 通过存储层语义接口完成，MUST NOT 直接修改 SQLite 文件或
+绕过会话吊销。`core_mount` 指向 PostgreSQL mount 的项目 MUST 在配置加载阶段以 typed
+`storage.core_mount` 错误拒绝，不打开 PostgreSQL 连接。
 
 #### Scenario: SQLite 项目恢复
 
@@ -535,7 +536,8 @@ advances strictly, and a stale `expectedRevision` is a conflict.
 #### Scenario: PostgreSQL 项目不回退
 
 - **WHEN** PostgreSQL 项目执行同一个 reset 命令
-- **THEN** 临时密码、会话吊销与强制改密行为与变更前一致
+- **THEN** 配置加载以 typed `storage.core_mount` 错误拒绝 core mount 为 PostgreSQL
+- **AND** 不打开 PostgreSQL 连接，也不绕过 SQLite-only 的内核约束
 
 ### Requirement: 报告签核与发布是两个可分别授予的产品动作键
 

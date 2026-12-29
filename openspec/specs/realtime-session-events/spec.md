@@ -8,20 +8,20 @@ commits made by another connection or process on the same tenant database.
 
 ### Requirement: Cross-process session event wakeup
 
-A SQLite-backed process MUST wake its session-event subscribers when another
-connection or process commits a change to the same tenant database. The wakeup
-MUST be a coalescing signal, never the delivery itself: the SSE handler MUST
-resume from its own cursor and re-read the events table, so a missed signal can
-only delay delivery, never lose an event. The 30s fallback scan MUST remain as
-the safety net when a probe cannot start or a notification is missed.
+A SQLite-backed process MUST wake session-event subscribers when another
+connection or process commits a change to the same tenant database, using
+`liustack/sqlite` cdc `Watch` on the `events` table and `queue.Follow`. The wakeup
+MUST be a coalescing signal, never the delivery: the SSE handler resumes from its
+cursor and re-reads events. `cdc.ErrChangesLost` and `queue.ErrGap` MUST produce
+a coarse wake for all tenant subscribers. The 30s fallback scan MUST remain for
+missed wakes.
 
 #### Scenario: another process appends an event
 
 - **WHEN** process A's SSE stream is subscribed to a session and process B
   commits an event for the same tenant database
-- **THEN** process A's stream re-reads and delivers the event in about one
-  second plus the keyset read
-- **AND** delivery does not wait for the 30s fallback scan
+- **THEN** process A's stream re-reads and delivers the event through the queue
+  Follow path without waiting for the 30s fallback scan
 
 #### Scenario: a rolled-back write does not wake
 
@@ -31,23 +31,23 @@ the safety net when a probe cannot start or a notification is missed.
 
 ### Requirement: The probe lifecycle follows the subscribers
 
-The cross-process probe MUST be reference-counted per tenant: the first session
-subscriber starts at most one probe per tenant file, additional subscribers
-share it, and the last cancel stops it. While the probe runs it MUST hold a
-tenant-handle reference so the LRU cannot evict the file mid-subscription. A
-probe that cannot start (for example, the tenant file cannot be opened) MUST
-leave the subscription working and MUST NOT retry per subscriber.
+The cross-process session watcher MUST be reference-counted per tenant: the
+first session subscriber starts at most one cdc/queue watcher per tenant file,
+and the last cancel stops it. While the watcher runs it MUST hold a tenant-handle
+reference so the LRU cannot evict the file mid-subscription. A watcher that
+cannot start (for example, the tenant file cannot be opened) MUST leave the
+subscription working through the 30s fallback scan and retry with bounded backoff.
 
 #### Scenario: first and last subscriber
 
 - **WHEN** the first session subscriber for a tenant registers
-- **THEN** one probe starts and holds a tenant-handle reference
+- **THEN** one cdc/queue watcher starts and holds a tenant-handle reference
 - **WHEN** the last subscriber for that tenant cancels
-- **THEN** the probe stops and releases its tenant-handle reference
+- **THEN** the watcher stops and releases its tenant-handle reference
 
 #### Scenario: another tenant's subscription is not blocked by a cold open
 
-- **WHEN** tenant A's probe is starting and its tenant file has not been opened
+- **WHEN** tenant A's watcher is starting and its tenant file has not been opened
   yet (a cold open, including migration and bounded busy retries)
 - **THEN** subscribing or canceling a session under tenant B does not wait for
   A's open
