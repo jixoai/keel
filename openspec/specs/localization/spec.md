@@ -245,3 +245,15 @@ baseline, print `+`/`-` entries and keep `maxViolations` in sync.
 #### Scenario: a hand-edited bound fails closed
 - **WHEN** `maxViolations` in the baseline disagrees with `entries.length`
 - **THEN** the gate exits 2 saying the bound does not match the entries
+
+### Requirement: Window loading copy is localized in both catalogs
+
+The sentinel loading rows and window-loading notices MUST be rendered through
+`t(key)` with keys present in both `web/locales/en.json` and
+`web/locales/zh-CN.json` with identical `%{name}` placeholder sets.
+
+#### Scenario: both locales show the loading rows
+- **WHEN** the conversation list shows the head or tail sentinel in en or
+  zh-CN
+- **THEN** the loading copy resolves from the matching catalog and no key is
+  hardcoded
