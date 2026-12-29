@@ -510,7 +510,7 @@ export function EmployeeDetailPanel(props: {
           }}
         >
           <If when={pageState() === "permission"}>
-            <PagePermission capability={capabilityLabel(error()?.requiredKey ?? "bot.read")} capabilityKey={error()?.requiredKey ?? "bot.read"} testID="bot-permission" />
+            <PagePermission capability={capabilityLabel(error()?.requiredKey ?? "bot.read")} capabilityKey={error()?.requiredKey ?? "bot.read"} testID={pageState() === "permission" && error()?.status === 403 ? "page-permission" : "bot-permission"} />
           </If>
           <If when={pageState() === "loading"}>
             <PageLoading rows={6} shape="cards" cardLines={1} testID="bot-loading" />

@@ -187,7 +187,6 @@ export function TeamRunPage(props: { teamId: string; runId: string }) {
   const failed = () => error() !== null;
   const pageState = () =>
     runStateOf({
-      loading: loading(),
       hasRun: run() !== null,
       error: error()?.status === 403 ? "forbidden" : failed() ? "other" : "none",
       empty: run() !== null

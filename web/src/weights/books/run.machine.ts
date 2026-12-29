@@ -8,7 +8,6 @@ export type RunState = (typeof RUN_STATES)[number];
 export type RunError = "none" | "forbidden" | "other";
 
 export interface RunFacts {
-  readonly loading: boolean;
   readonly hasRun: boolean;
   readonly error: RunError;
   readonly empty: boolean;
@@ -20,6 +19,7 @@ export type RunEvent = { readonly type: "facts"; readonly facts: RunFacts };
 export function runStateOf(facts: RunFacts): RunState {
   if (facts.error === "forbidden") return "permission";
   if (facts.error === "other") return "error";
+  // No projection yet (first read in flight or not started) is the loading face.
   if (!facts.hasRun) return "loading";
   if (facts.empty) return "empty";
   if (facts.gaps > 0) return "partial";

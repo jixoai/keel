@@ -62,18 +62,36 @@ test("TUI: ConnectionNotice — connecting / reconnecting / closed / hidden", as
   expect(hidden.shows("id:app-chrome-connection")).toBe(false);
 }, 120_000);
 
-test("TUI: ConfirmDialog — open / busy / failed / closed", async () => {
+test("TUI: ConfirmDialog — open / busy / failed / closed render distinct faces", async () => {
   const openState = await openWeight("confirm-dialog", "open");
   await openState.waitFor("id:weights-confirm-dialog");
   expect(screenOf(openState)).toContain("删除会话？");
+  expect(openState.shows("id:weights-confirm-dialog-busy")).toBe(false);
+  expect(openState.shows("id:weights-confirm-dialog-failure")).toBe(false);
+  expect(openState.enabled("id:weights-confirm-dialog-confirm")).toBe(true);
 
+  // busy: spinner + retrying line; the busy face is distinct from open.
   const busy = await openWeight("confirm-dialog", "busy");
-  await busy.waitFor("id:weights-confirm-dialog");
+  await busy.waitFor("id:weights-confirm-dialog-busy");
+  expect(screenOf(busy)).toContain("重试中");
+  expect(busy.shows("id:weights-confirm-dialog-failure")).toBe(false);
 
+  // failed: the error Alert shows and the confirm becomes a retry.
   const failed = await openWeight("confirm-dialog", "failed");
-  await failed.waitFor("id:weights-confirm-dialog");
+  await failed.waitFor("id:weights-confirm-dialog-failure");
+  expect(screenOf(failed)).toContain("服务暂时没有响应");
+  expect(screenOf(failed)).toContain("重试");
+  expect(failed.shows("id:weights-confirm-dialog-busy")).toBe(false);
 
+  // closed: nothing renders.
   const closed = await openWeight("confirm-dialog", "closed");
   await closed.waitFor("id:weights-harness");
   expect(closed.shows("id:weights-confirm-dialog")).toBe(false);
+}, 120_000);
+
+test("TUI: ConfirmDialog — pressing confirm closes the dialog on the success path", async () => {
+  const ok = await openWeight("confirm-dialog", "open");
+  await ok.waitFor("id:weights-confirm-dialog-confirm");
+  await ok.press("id:weights-confirm-dialog-confirm");
+  await ok.waitFor("id:weights-confirm-dialog", { state: "gone" });
 }, 120_000);

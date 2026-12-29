@@ -23,7 +23,6 @@ import {
   type SoundVolume,
 } from "../data/sound";
 import {
-  Badge,
   Button,
   Dialog,
   Switch,
@@ -32,9 +31,8 @@ import {
   space,
   typeScale,
   weight,
-  type BadgeVariant,
 } from "../ui/kit";
-import { Icon, type IconName } from "../ui/icons";
+import { Icon } from "../ui/icons";
 import { LiveBadge, PressRow, formatWhen } from "./books/common";
 import { connectionNoticeOf, type SystemBarConnectionNotice as NoticeView } from "../weights/books/connection-notice";
 

@@ -2,7 +2,7 @@
 // Mounts the real production Weight components in the machine state named by
 // `host.params.weight` / `host.params.state`, against real store signals so
 // the rendered face is the machine state rather than a look-alike.
-import { effect, host, mount, Text, View } from "nsh";
+import { effect, host, mount, signal, Text, View } from "nsh";
 import { restoreAppearance } from "../../ui/appearance";
 import { color, space } from "../../ui/kit";
 import { store } from "../../data/store";
@@ -43,10 +43,13 @@ function Body(props: { weight: string; state: string }) {
     return <ConnectionNoticeWeight />;
   }
   if (weight() === "confirm-dialog") {
+    // The harness owns the question store a real screen would: confirming (or
+    // cancelling) clears it, so the Weight's open prop drops like production.
+    const asked = signal(state() !== "closed" && state() !== "gone");
     return (
       <ConfirmDialogWeight
         testID="weights-confirm-dialog"
-        open={state() !== "closed"}
+        open={asked()}
         busy={state() === "busy"}
         failed={state() === "failed"}
         title="删除会话？"
@@ -54,8 +57,8 @@ function Body(props: { weight: string; state: string }) {
         confirmLabel="删除"
         cancelLabel="取消"
         destructive
-        onConfirm={() => {}}
-        onCancel={() => {}}
+        onConfirm={() => asked.set(false)}
+        onCancel={() => asked.set(false)}
       />
     );
   }

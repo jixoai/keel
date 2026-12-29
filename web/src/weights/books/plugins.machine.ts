@@ -8,7 +8,6 @@ export type PluginsState = (typeof PLUGINS_STATES)[number];
 export interface PluginsFacts {
   readonly canRead: boolean;
   readonly readForbidden: boolean;
-  readonly loading: boolean;
   readonly hasError: boolean;
   readonly hasInventory: boolean;
   readonly count: number;
@@ -20,7 +19,9 @@ export function pluginsStateOf(facts: PluginsFacts): PluginsState {
   if (!facts.canRead) return "permission";
   if (facts.readForbidden) return "forbidden";
   if (facts.hasError) return "error";
-  if (!facts.hasInventory) return facts.loading ? "loading" : "loading";
+  // Before the first answer arrives (no inventory, no error) the read is
+  // pending: loading. A loaded inventory with zero rows is the empty face.
+  if (!facts.hasInventory) return "loading";
   if (facts.count === 0) return "empty";
   return "success";
 }

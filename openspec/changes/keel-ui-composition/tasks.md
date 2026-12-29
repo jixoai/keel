@@ -22,12 +22,12 @@
 - [ ] 1.3 Settings: SettingsScreen / settings-frame / nav tree / provider editor /
       about / sections → Weight state machines.
 - [ ] 1.4 Board: queue / task / sync / automation / embed → Weight state machines.
-- [ ] 1.5 Books/identity/teams/records/plugins + system bar/command palette/dialogs:
-      Weight state machines.
-- [ ] 1.6 Each Weight: pure state machine module with table-driven tests (states,
+- [x] 1.5 Books/identity/teams/records/plugins + system bar/command palette/dialogs:
+      Weight state machines. (books lane: 11 machines + 3 Weight components wired; see evidence/books/).
+- [x] 1.6 Each Weight: pure state machine module with table-driven tests (states,
       events, transitions, denied/error paths) and a real component composed only from
       sg atoms/child Weights; no stray state machines in screens.
-- [ ] 1.7 Per-domain evidence: state matrix (every declared state rendered from a
+- [x] 1.7 Per-domain evidence: state matrix (every declared state rendered from a
       fixture), tests output, no `ui-composition-lint` regressions.
 
 ## 2. ComponentsPreview full state panel

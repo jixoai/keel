@@ -30,7 +30,9 @@ export function authGateStateOf(facts: AuthGateFacts): AuthGateState {
 
 export const machine: WeightMachine<AuthGateState, AuthGateEvent> = {
   id: "books.auth-gate",
-  initial: "web-login",
+  // First paint on the native gate is the checking face (the component is
+  // mounted only inside the native shell); `web-login` is reached by facts.
+  initial: "native-checking",
   states: AUTH_GATE_STATES,
   transition(state, event): WeightStep<AuthGateState> {
     switch (event.type) {

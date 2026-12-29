@@ -30,7 +30,6 @@ function TeamsDenied() {
 
 const chromeFacts = (): ChromeFacts => ({
   route: store.route(),
-  section: store.routeSection(),
   runId: store.routeRunId(),
   teamsAllowed: canAny(["team_bot.read", "team_bot.manage"]),
 });

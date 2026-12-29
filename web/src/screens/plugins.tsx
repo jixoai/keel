@@ -763,7 +763,6 @@ function Inventory() {
     pluginsStateOf({
       canRead: canRead(),
       readForbidden: readForbidden(),
-      loading: store.pluginsLoading(),
       hasError: store.pluginsError() !== null,
       hasInventory: store.plugins() !== null,
       count: plugins().length,

@@ -17,7 +17,6 @@ export type ChromeState = (typeof CHROME_STATES)[number];
 
 export interface ChromeFacts {
   readonly route: string;
-  readonly section: "accounts" | "groups";
   readonly runId: string | null;
   readonly teamsAllowed: boolean;
 }
@@ -31,8 +30,10 @@ export function chromeStateOf(facts: ChromeFacts): ChromeState {
     case "records":
       return "records";
     case "teams":
-      if (facts.runId !== null) return "team-run";
-      return facts.teamsAllowed ? "teams" : "teams-denied";
+      // The chapter's capability gate wins over the run route (base
+      // chapters.tsx: an unreadable account gets TeamsDenied, never TeamRunPage).
+      if (!facts.teamsAllowed) return "teams-denied";
+      return facts.runId !== null ? "team-run" : "teams";
     case "board":
       return "board";
     case "gone":
@@ -42,14 +43,12 @@ export function chromeStateOf(facts: ChromeFacts): ChromeState {
   }
 }
 
-const accepted = (state: ChromeState): WeightStep<ChromeState> => ({ state });
-
 export const machine: WeightMachine<ChromeState, ChromeEvent> = {
   id: "books.chrome",
   initial: "fallback",
   states: CHROME_STATES,
-  transition(_state, event) {
-    if (event.type !== "route") return { state: _state, error: "unknown-event" };
-    return accepted(chromeStateOf(event.facts));
+  transition(state, event) {
+    if (event.type !== "route") return { state, error: "unknown-event" };
+    return { state: chromeStateOf(event.facts) };
   },
 };

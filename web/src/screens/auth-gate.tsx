@@ -11,9 +11,6 @@
 // local entry is unavailable (the server is down, or this launch points at a
 // deployment with no local administrator). It never offers username/password,
 // so a native launch cannot be pinned at a Web login.
-import { Text, View } from "nsh";
-import { TitleBar } from "nsh/base";
-import { Button, Card, CardContent, CardHeader, Empty, Spinner, color, overlay, rowHeight, space, typeScale } from "../ui/kit";
 import { store } from "../data/store";
 import { LoginScreen } from "./login";
 import { NativeAdminGateWeight } from "../weights/books/native-admin-gate";

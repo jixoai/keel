@@ -27,7 +27,6 @@ import {
   soundPreferences,
 } from "../data/sound";
 import {
-  Badge,
   Button,
   DropdownMenu,
   type MenuAction,
@@ -46,7 +45,6 @@ import { isMobile, BOOK_TOUCH_PX } from "./books/common";
 import {
   notificationPanelOpen,
   soundSettingsOpen,
-  systemBarConnectionNotice,
 } from "./system-bar";
 import { openPalette } from "./command-palette";
 import { ConnectionNoticeWeight } from "../weights/books/connection-notice";
