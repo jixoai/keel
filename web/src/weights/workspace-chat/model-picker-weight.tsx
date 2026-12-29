@@ -56,23 +56,25 @@ import {
   touchTargetStyle,
 } from "../../ui/kit";
 import {
+  machine as modelChipMachine,
   modelChipStateOf,
-  modelPickerMachine,
-  modelPickerStateOf,
-  runEffects,
   type ModelChipState,
-  type ModelPickerEffect,
+} from "./model-chip.machine";
+import {
+  machine as modelPickerMachine,
+  modelPickerStateOf,
+  type ModelPickerEvent,
   type ModelPickerFacts,
-  type ModelPickerPort,
   type ModelPickerState,
-} from "./machine";
-import { createLocalSignal } from "./runtime";
+} from "./model-picker.machine";
+import {
+  createDerivedController,
+  modelPickerErrorDetailOpen as errorDetailOpen,
+  modelPickerOpen as pickerOpen,
+  modelPickerPendingSwitch as pendingSwitch,
+} from "./runtime";
 
-export const pickerOpen = createLocalSignal(false);
-
-/** The registry note's raw-detail disclosure: closed by default, and closed
- * again on every open, so the next picker always starts quiet. */
-const errorDetailOpen = createLocalSignal(false);
+export { pickerOpen };
 
 export const openModelPicker = () => {
   // Every open starts from the quiet state: the registry note's technical
@@ -104,8 +106,8 @@ export function defaultReasoningFor(model: ModelView, current: ModelSelection | 
 }
 
 /** A model whose surface differs from the open session's: applying it starts a
- * new session, it never replaces the open one's history. */
-const pendingSwitch = createLocalSignal<{ model: ModelView; level?: string; reason: string } | null>(null);
+ * new session, it never replaces the open one's history. The pending value
+ * lives in the domain runtime seam keyed as the picker's own view value. */
 
 const providerOf = (model: ModelView) =>
   store.providers().find((provider) => provider.providerId === model.providerId) ?? null;
@@ -117,9 +119,11 @@ const selectModel = (model: ModelView, reasoningLevel?: string) => {
   const level = reasoningLevel ?? defaultReasoningFor(model, current);
   if (current && currentKind !== nextKind) {
     pendingSwitch.set({
-      model,
+      providerId: model.providerId,
+      modelId: model.modelId,
       ...(level ? { level } : {}),
       reason: checkSurfaceSwitch(currentKind, nextKind).reason ?? t("modelPicker.switchConfirm.requiresNew"),
+      surface: surfaceFact(model, providerOf(model)),
     });
     return;
   }
@@ -139,7 +143,7 @@ const confirmSurfaceSwitch = async () => {
   const current = store.sessions().find((row) => row.sessionId === store.activeId());
   const id = await store.createSession(current?.bot?.id);
   if (!id) return;
-  const next: ModelSelection = { providerId: pending.model.providerId, modelId: pending.model.modelId };
+  const next: ModelSelection = { providerId: pending.providerId, modelId: pending.modelId };
   if (pending.level) next.reasoningLevel = pending.level;
   store.setSessionSelection(next);
   pickerOpen.set(false);
@@ -154,9 +158,14 @@ const levelOptions = (levels: string[]) => levels.map((level) => ({ value: level
  * (`selectionLabel`) lives in the tooltip. A kit Button — one press opens the
  * picker Dialog directly; `iconOnly` is the narrow column's form (the header
  * pays title room with it, and the accessibility label carries the name). */
-export function SessionModelChip(props: { iconOnly?: boolean; state?: ModelChipState } = {}) {
+export function SessionModelChip(props: { iconOnly?: boolean } = {}) {
   const session = () => store.sessionSelection();
-  const chipState = (): ModelChipState => props.state ?? modelChipStateOf({ hasSessionSelection: !!session() });
+  const chipController = createDerivedController<ModelChipState, Parameters<typeof modelChipMachine.transition>[1]>(
+    modelChipMachine,
+    () => modelChipStateOf({ hasSessionSelection: !!session() }),
+    { "open-picker": () => openModelPicker() },
+  );
+  const chipState = (): ModelChipState => chipController.state();
   const tenant = () => store.tenantSelection();
   const effective = () => session() ?? tenant();
   const label = () => selectionDisplay(effective()) || t("modelPicker.chip.empty");
@@ -172,7 +181,7 @@ export function SessionModelChip(props: { iconOnly?: boolean; state?: ModelChipS
           selected={!!session()}
           label={t("modelPicker.chip.a11y", { name: label() })}
           style={touchTargetStyle(true)}
-          onPress={() => openModelPicker()}
+          onPress={() => chipController.dispatch({ type: "press" })}
         />
       }
     >
@@ -186,7 +195,7 @@ export function SessionModelChip(props: { iconOnly?: boolean; state?: ModelChipS
         selected={!!session()}
         accessibilityLabel={t("modelPicker.chip.a11y", { name: label() })}
         tooltip={detail() || undefined}
-        onPress={() => openModelPicker()}
+        onPress={() => chipController.dispatch({ type: "press" })}
       />
     </If>
   );
@@ -460,7 +469,7 @@ function PickerGroups() {
 /** The picker dialog: the session's own selection next to the tenant default
  * (read-only here — the settings page is the tenant document's only writer),
  * then the selectable models with their reasoning levels. */
-export function SessionModelPicker(props: { state?: ModelPickerState } = {}) {
+export function SessionModelPicker() {
   const session = () => store.sessionSelection();
   const tenant = () => store.tenantSelection();
   const facts = (): ModelPickerFacts => ({
@@ -471,29 +480,35 @@ export function SessionModelPicker(props: { state?: ModelPickerState } = {}) {
     registryError: store.modelsError() ?? store.providersError() ?? "",
     selectableCount: store.models().filter((model) => model.selectable !== false).length,
   });
-  const state = (): ModelPickerState => props.state ?? modelPickerStateOf(facts());
-  const port: ModelPickerPort = {
-    run(effect: ModelPickerEffect) {
-      if (effect.type === "load-registry") {
+  const controller = createDerivedController<ModelPickerState, ModelPickerEvent>(
+    modelPickerMachine,
+    () => modelPickerStateOf(facts()),
+    {
+      "load-registry": () => {
         void store.loadRegistry();
         if (!store.settings()) void store.loadModelsSettings();
-      } else if (effect.type === "select") {
+      },
+      select: (effect) => {
+        const [providerId, modelId] = (effect.detail ?? "").split("/");
         const model = store.models().find(
-          (candidate) => candidate.modelId === effect.modelId && candidate.providerId === effect.providerId,
+          (candidate) => candidate.modelId === modelId && candidate.providerId === providerId,
         );
         if (model) selectModel(model);
-      } else if (effect.type === "confirm-switch") {
+      },
+      "confirm-switch": () => {
         void confirmSurfaceSwitch();
-      } else if (effect.type === "cancel-switch") {
+      },
+      "cancel-switch": () => {
         pendingSwitch.set(null);
-      } else if (effect.type === "reset") {
+      },
+      reset: () => {
         store.setSessionSelection(null);
-      }
+      },
     },
-  };
-  const dispatch = (event: Parameters<typeof modelPickerMachine.transition>[1]) => {
-    const next = modelPickerMachine.transition(state(), event);
-    runEffects(next.effects, port);
+  );
+  const state = (): ModelPickerState => controller.state();
+  const dispatch = (event: ModelPickerEvent) => {
+    controller.dispatch(event);
   };
   return (
     <Dialog
@@ -620,7 +635,7 @@ export function SessionModelPicker(props: { state?: ModelPickerState } = {}) {
                   }}
                 >
                   {t("modelPicker.switchConfirm.target", {
-                    surface: pendingSwitch() ? surfaceFact(pendingSwitch()!.model) : "",
+                    surface: pendingSwitch()?.surface ?? "",
                   })}
                 </Text>
                 <View

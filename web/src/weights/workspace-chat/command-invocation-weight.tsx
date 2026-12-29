@@ -8,7 +8,7 @@
 // message for error/refused/timed-out/cancelled. `/compact` still renders its
 // own compaction divider; this row is the invocation record beside it.
 import { Clipboard, platform, Text, View } from "nsh";
-import { createLocalSignal } from "./runtime";
+import { commandInvocationCopied, commandInvocationExpanded, updateRecord } from "./runtime";
 import { t } from "nsh/i18n";
 import type { CommandInvocationView } from "../../data/contract";
 import {
@@ -37,8 +37,10 @@ import {
 } from "../../ui/kit";
 import { Icon } from "../../ui/icons";
 
-const expandedRows = createLocalSignal<Record<string, boolean>>({});
-const copiedRow = createLocalSignal<string | null>(null);
+// Per-row fold and copy-confirmation values live in the domain runtime seam
+// keyed by request id; no local signal is declared in this Weight component.
+const expandedRows = commandInvocationExpanded;
+const copiedRow = commandInvocationCopied;
 
 export function CommandInvocationRow(props: { invocation: () => CommandInvocationView }) {
   const row = () => props.invocation();
@@ -49,7 +51,7 @@ export function CommandInvocationRow(props: { invocation: () => CommandInvocatio
   const copyText = () => detail() || errorText();
   const expanded = () => !!expandedRows()[row().requestId];
   const toggleExpanded = () => {
-    expandedRows.update((map) => ({ ...map, [row().requestId]: !map[row().requestId] }));
+    updateRecord(expandedRows, row().requestId, !expanded());
   };
   const copy = () => {
     void Clipboard.writeText(copyText()).then(

@@ -15,7 +15,25 @@
 // and everything either draws with is a token.
 import { cleanup, effect, host, Picker, platform, Text, type InputRef, untracked, View } from "nsh";
 import { t } from "nsh/i18n";
-import { createLocalSignal } from "./runtime";
+import {
+  composerAttachments as sharedAttachments,
+  composerCommandErrors,
+  composerCommandFormCommand,
+  composerCommandFormError,
+  composerCommandSubmitting,
+  composerCommandValues,
+  composerCompletionDismissedAt,
+  composerDraft as sharedDraft,
+  composerInputHeight,
+  composerMode,
+  composerPrefillTick,
+  composerSending,
+  composerWidth as measuredComposerWidth,
+  composerRuntime,
+  composerMenuRuntime,
+  composerEditorRuntime,
+  createDerivedController,
+} from "./runtime";
 import { tCount } from "../../ui/locale";
 import { createRichEditor, Input, markdown, RichEditor, type RichEditorSession, starterKit } from "nsh/base";
 import type { CommandRunOutcome, CommandView, ConversationView, Delivery, QueueItemView } from "../../data/contract";
@@ -64,16 +82,21 @@ import {
 } from "../../ui/kit";
 import { ComposerFooter, ComposerFooterEnd, Tag } from "../../ui/solid-glass";
 import {
+  machine as composerMachine,
   composerCanSend,
   composerEffectiveMode,
   composerHintKey,
   composerPlaceholderKey,
   composerStateOf,
-  queueStateOf,
+  type ComposerEvent,
   type ComposerFacts,
   type ComposerState,
-  type QueueState,
-} from "./machine";
+} from "./composer.machine";
+import {
+  machine as queueMachine,
+  queueStateOf,
+  type QueuePreviewState,
+} from "./queue-preview.machine";
 
 import {
   buildLearnInstruction,
@@ -84,56 +107,53 @@ import {
 } from "./composer-completion-weight";
 import { CommandForm, CommandMenu, commandLaunch } from "./composer-commands-weight";
 
-const draft = createLocalSignal("");
-const mode = createLocalSignal<Delivery>("queue");
-const attachments = createLocalSignal<PendingAttachment[]>([]);
+// The composer's view values live in the domain runtime seam (`runtime.ts`),
+// shared with the draft page and the empty-state suggestion prefill; this
+// Weight component declares no local signal.
+const draft = sharedDraft;
+const mode = composerMode;
+const attachments = sharedAttachments;
 /** The field's content height in px, as the field itself reports it (0 before
  * the first measure; the floor below covers that first frame). */
-const inputHeight = createLocalSignal(0);
+const inputHeight = composerInputHeight;
 /** True while a submit is in flight: attachment uploads are not instant. */
-const sending = createLocalSignal(false);
+const sending = composerSending;
 /** Bumped when the account changes; an old request must not clear the new
  * account's sending flag or write its words back. */
-let composerEpoch = 0;
+const composerEpoch = () => composerRuntime.epoch;
 /** Bumped when text is placed into the draft from outside (the empty-state
  * suggestion chips): the input takes the caret, nothing is sent (C8). */
-const prefillTick = createLocalSignal(0);
+const prefillTick = composerPrefillTick;
 /** The composer's own measured width. The toolbar's hint is a convenience; on
  * a narrow column (the side pane open at 1440 leaves the column ~290px) it
  * pushed the send button outside the composer shell. Measured on the root so
  * the hint drops before the primary control does. */
-const composerWidth = createLocalSignal(0);
+const composerWidth = measuredComposerWidth;
 /** The editor revision at which a picked completion should stay closed. The
  * editor's Markdown normalisation drops the trailing space the plain input
  * used to end a token, so the revision (not the text) is the close signal. */
-const completionDismissedAt = createLocalSignal(0);
+const completionDismissedAt = composerCompletionDismissedAt;
 /** The command whose args_schema form is open (the catalog row itself), the
  * form's values, its field errors and a whole-command failure. */
-const commandFormCommand = createLocalSignal<CommandView | null>(null);
-const commandValues = createLocalSignal<CommandValues>({});
-const commandErrors = createLocalSignal<Record<string, string>>({});
-const commandFormError = createLocalSignal<string>("");
+const commandFormCommand = composerCommandFormCommand;
+const commandValues = composerCommandValues;
+const commandErrors = composerCommandErrors;
+const commandFormError = composerCommandFormError;
 /** True while a command invocation is in flight (its own button/row state). */
-const commandSubmitting = createLocalSignal(false);
-/** The menu-open transition tracker for the catalog read (module state: the
- * read happens once per menu opening, not once per keystroke). */
-let lastMenuOpen = false;
-let menuLoadSession: string | null = null;
-let menuLoadTimer: number | undefined;
-/** True while a draft change is being written into the editor: the editor's
- * change callback must not echo it back. */
-let applyingRichDraft = false;
-
-/** The rich editor is made once, lazily, and only for drawn hosts. */
-let richSession: RichEditorSession | null = null;
+const commandSubmitting = composerCommandSubmitting;
+/** Menu-open tracking, the rich-editor write echo guard and the editor
+ * session live in the domain runtime seam (`runtime.ts`); no module-level
+ * mutable flags remain here. */
 /** A fresh empty document (setContent("") can leave a zero-width block). */
 const EMPTY_DOC = { type: "doc", content: [{ type: "paragraph" }] };
 function richEditor(): RichEditorSession | null {
   // This slice ships the web target; the terminal and native/phone hosts keep
   // the plain Input (its Enter/submit behavior is already correct there).
   if (platform.os !== "web" || platform.idiom === "terminal") return null;
-  if (!richSession) richSession = createRichEditor({ plugins: [starterKit(), markdown()] });
-  return richSession;
+  if (!composerEditorRuntime.session) {
+    composerEditorRuntime.session = createRichEditor({ plugins: [starterKit(), markdown()] });
+  }
+  return composerEditorRuntime.session;
 }
 
 export const composerDraft = draft;
@@ -144,7 +164,7 @@ export const composerAttachments = attachments;
 /** Logout / account switch / session takeover: forget not only the words and
  * chips but the in-flight flag, or the next account's send stays disabled. */
 export function clearComposerForAccount() {
-  composerEpoch += 1;
+  composerRuntime.epoch += 1;
   draft.set("");
   attachments.set([]);
   sending.set(false);
@@ -182,9 +202,10 @@ const chipName = (name: string) =>
  * the conversation view's queue, which the projection converges from live
  * events. The frozen marker is the server's derivation; the composer refuses a
  * send while any card is frozen and never invents the state itself. */
-export function QueueCard(props: { queue: QueueItemView[]; state?: QueueState }) {
+export function QueueCard(props: { queue: QueueItemView[] }) {
   const items = () => props.queue.filter((item) => item.delivery !== "guide");
-  const state = (): QueueState => props.state ?? queueStateOf({ items: props.queue });
+  const queueController = createDerivedController(queueMachine, () => queueStateOf({ items: props.queue }));
+  const state = (): QueuePreviewState => queueController.state();
   return (
     <If when={state() !== "hidden"}>
       <Card
@@ -281,8 +302,6 @@ export function Composer(props: {
    * this still names the Bot that sent them; switching drafts (or closing the
    * page) never lets one Bot's text land in another's composer. */
   onSubmitTarget?: () => string | null;
-  /** Explicit machine state (fixtures/preview); production derives it. */
-  state?: ComposerState;
 }) {
   let input: InputRef | undefined;
   let alive = true;
@@ -292,7 +311,7 @@ export function Composer(props: {
   // turns Enter into `keel.send` (host.js owns that keydown: the native rich
   // editor consumes Enter itself); the draft is the Markdown text.
   const syncRichDraft = () => {
-    if (!rich || applyingRichDraft) return;
+    if (!rich || composerRuntime.applyingRichDraft) return;
     draft.set(rich.getMarkdown().replace(/\u200b/g, "").replace(/\n$/, ""));
   };
   effect(() => {
@@ -317,20 +336,17 @@ export function Composer(props: {
     const text = draft();
     if (!rich) return;
     untracked(() => {
-      if (applyingRichDraft) return;
+      if (composerRuntime.applyingRichDraft) return;
       const current = rich.getMarkdown().replace(/\n+$/, "");
       if (current === text.replace(/\n+$/, "")) return;
-      applyingRichDraft = true;
+      composerRuntime.applyingRichDraft = true;
       rich.setContent(text, "markdown");
-      applyingRichDraft = false;
+      composerRuntime.applyingRichDraft = false;
     });
   });
   const view = () => props.view;
-  const busy = () =>
-    props.state
-      ? props.state === "busy-queue" || props.state === "busy-guide" || props.state === "stopping" || props.state === "sending"
-      : !!view()?.busy;
-  const stopping = () => (props.state ? props.state === "stopping" : !!view()?.stopping);
+  const busy = () => !!view()?.busy;
+  const stopping = () => !!view()?.stopping;
   // The embedding options: the app's defaults when no ChatView wraps this
   // component (the composer harnesses). Every switch is independent.
   const options = () => chatViewComposer();
@@ -350,18 +366,29 @@ export function Composer(props: {
     guide: options().guide,
     mode: mode(),
   });
-  const state = (): ComposerState => props.state ?? composerStateOf(facts());
-  const effectiveMode = (): Delivery =>
-    props.state === "busy-guide" ? "guide" : composerEffectiveMode(facts());
+  const composerController = createDerivedController(
+    composerMachine,
+    () => composerStateOf(facts()),
+    {
+      "set-mode": (effect) => {
+        mode.set((effect.detail === "guide" ? "guide" : "queue") as Delivery);
+      },
+      submit: () => {
+        void send();
+      },
+      stop: () => {
+        void stop();
+      },
+    },
+  );
+  const state = (): ComposerState => composerController.state();
+  const effectiveMode = (): Delivery => composerEffectiveMode(facts());
   // Mode is a control for an active run only. Do not carry a hidden Guide
   // selection across the idle period into the next run.
   effect(() => {
-    if (!busy() && mode() !== "queue") mode.set("queue");
+    if (!busy() && mode() !== "queue") composerController.dispatch({ type: "mode", mode: "queue" });
   });
-  const canSend = () =>
-    props.state
-      ? props.state === "idle-ready" || props.state === "busy-queue" || props.state === "busy-guide"
-      : composerCanSend(facts());
+  const canSend = () => composerCanSend(facts());
   const submitOnEnter = () => platform.idiom !== "phone";
   // The shell reports its single-column layout (≤767px) as `compact`: with a
   // toolbar this dense, the state hint is the first thing it drops. The
@@ -410,9 +437,9 @@ export function Composer(props: {
     draft.set(text);
     if (!rich) return;
     untracked(() => {
-      applyingRichDraft = true;
+      composerRuntime.applyingRichDraft = true;
       rich.setContent(text ? text : EMPTY_DOC, text ? "markdown" : "json");
-      applyingRichDraft = false;
+      composerRuntime.applyingRichDraft = false;
     });
   };
   const focusComposer = () => {
@@ -510,15 +537,15 @@ export function Composer(props: {
     const query = commandMenuQuery(draft());
     const sessionId = store.activeId();
     if (query === null || !sessionId) {
-      lastMenuOpen = false;
+      composerMenuRuntime.lastOpen = false;
       return;
     }
-    if (lastMenuOpen && menuLoadSession === sessionId) return;
-    lastMenuOpen = true;
-    menuLoadSession = sessionId;
-    if (menuLoadTimer !== undefined) clearTimeout(menuLoadTimer);
-    menuLoadTimer = setTimeout(() => {
-      menuLoadTimer = undefined;
+    if (composerMenuRuntime.lastOpen && composerMenuRuntime.loadSession === sessionId) return;
+    composerMenuRuntime.lastOpen = true;
+    composerMenuRuntime.loadSession = sessionId;
+    if (composerMenuRuntime.loadTimer !== undefined) clearTimeout(composerMenuRuntime.loadTimer);
+    composerMenuRuntime.loadTimer = setTimeout(() => {
+      composerMenuRuntime.loadTimer = undefined;
       void store.loadCommands({ force: true });
     }, 0) as unknown as number;
   });
@@ -560,9 +587,9 @@ export function Composer(props: {
     draft.set(next);
     untracked(() => {
       if (rich) {
-        applyingRichDraft = true;
+        composerRuntime.applyingRichDraft = true;
         rich.setContent(next, "markdown");
-        applyingRichDraft = false;
+        composerRuntime.applyingRichDraft = false;
         completionDismissedAt.set(rich.revision + 1);
         rich.focus();
       } else {
@@ -621,25 +648,25 @@ export function Composer(props: {
       const pending = attachments();
       draft.set("");
       if (rich) {
-        applyingRichDraft = true;
+        composerRuntime.applyingRichDraft = true;
         rich.setContent(EMPTY_DOC, "json");
-        applyingRichDraft = false;
+        composerRuntime.applyingRichDraft = false;
         rich.focus();
       }
       attachments.set([]);
       inputHeight.set(0);
-      const epoch = composerEpoch;
+      const epoch = composerEpoch();
       sending.set(true);
       const ok = await props.onSubmit(raw, pending);
-      if (epoch !== composerEpoch) return;
+      if (epoch !== composerEpoch()) return;
       sending.set(false);
       const sameTarget = alive && target !== null && props.onSubmitTarget?.() === target;
       if (!ok && sameTarget) {
         draft.set(raw);
         if (rich) {
-          applyingRichDraft = true;
+          composerRuntime.applyingRichDraft = true;
           rich.setContent(raw, "markdown");
-          applyingRichDraft = false;
+          composerRuntime.applyingRichDraft = false;
         }
         attachments.set(pending);
       }
@@ -717,11 +744,11 @@ export function Composer(props: {
         return;
       }
       const args: Record<string, unknown> = word.rest ? { [field.name]: word.rest } : {};
-      const epoch = composerEpoch;
+      const epoch = composerEpoch();
       sending.set(true);
       setDraftText("");
       const outcome = await submitCommand(command, args);
-      if (epoch !== composerEpoch) return;
+      if (epoch !== composerEpoch()) return;
       sending.set(false);
       if (outcome?.status === "error") setDraftText(raw);
       return;
@@ -745,14 +772,14 @@ export function Composer(props: {
     const mentions = extractMentions(text);
     draft.set("");
     if (rich) {
-      applyingRichDraft = true;
+      composerRuntime.applyingRichDraft = true;
       rich.setContent(EMPTY_DOC, "json");
-      applyingRichDraft = false;
+      composerRuntime.applyingRichDraft = false;
       rich.focus();
     }
     attachments.set([]);
     inputHeight.set(0);
-    const epoch = composerEpoch;
+    const epoch = composerEpoch();
     sending.set(true);
     if (learn) {
       store.flash({ tone: "info", text: t("composer.command.learnSent") });
@@ -768,16 +795,16 @@ export function Composer(props: {
         mentions,
       }));
     const ok = hostHandled ? true : await store.send(text, delivery, pending);
-    if (epoch !== composerEpoch) return;
+    if (epoch !== composerEpoch()) return;
     sending.set(false);
     if (!ok) {
       // Nothing was committed: give the writer their words back (attachment
       // previews included). The reason is in the turn-error banner.
       draft.set(raw);
       if (rich) {
-        applyingRichDraft = true;
+        composerRuntime.applyingRichDraft = true;
         rich.setContent(raw, "markdown");
-        applyingRichDraft = false;
+        composerRuntime.applyingRichDraft = false;
       }
       attachments.set(pending);
     }
@@ -799,7 +826,7 @@ export function Composer(props: {
   effect(() => {
     if (!rich || !host.available()) return;
     const off = host.on("keel.send", () => {
-      if (!stopping()) void send();
+      composerController.dispatch({ type: "submit" });
     });
     cleanup(off);
   });
@@ -1092,7 +1119,7 @@ export function Composer(props: {
               accessibilityLabel={t("composer.deliveryMode")}
               testID="composer-mode"
               value={effectiveMode()}
-              onChange={(id) => mode.set(id as Delivery)}
+              onChange={(id) => composerController.dispatch({ type: "mode", mode: id as Delivery })}
               items={[
                 ...(options().queue
                   ? [{
@@ -1134,7 +1161,7 @@ export function Composer(props: {
               disabled={stopping()}
               accessibilityLabel={stopping() ? t("composer.stoppingA11y") : t("composer.stopA11y")}
               style={touchTargetStyle(touchLayout())}
-              onPress={() => void stop()}
+              onPress={() => composerController.dispatch({ type: "stop" })}
             />
           </If>
           <If when={options().send}>
@@ -1155,7 +1182,7 @@ export function Composer(props: {
                       disabled={!canSend() || stopping() || sending() || commandSubmitting()}
                       accessibilityLabel={t("composer.send")}
                       style={touchTargetStyle(touchLayout())}
-                      onPress={() => void send()}
+                      onPress={() => composerController.dispatch({ type: "submit" })}
                     />
                   }
                 >
@@ -1169,7 +1196,7 @@ export function Composer(props: {
                       disabled={!canSend() || stopping() || sending() || commandSubmitting()}
                       accessibilityLabel={t("composer.send")}
                       style={touchTargetStyle(touchLayout())}
-                      onPress={() => void send()}
+                      onPress={() => composerController.dispatch({ type: "submit" })}
                     />
                   </Tooltip>
                 </If>
@@ -1184,7 +1211,7 @@ export function Composer(props: {
                 disabled={!canSend() || stopping() || sending() || commandSubmitting()}
                 accessibilityLabel={t("composer.send")}
                 style={touchTargetStyle(touchLayout())}
-                onPress={() => void send()}
+                onPress={() => composerController.dispatch({ type: "submit" })}
               />
             </If>
           </If>

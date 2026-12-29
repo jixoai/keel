@@ -53,16 +53,20 @@ import {
 } from "../../ui/solid-glass";
 import { apiBase } from "../../data/native-origin";
 import { PluginAttachmentPreview } from "../../plugins/slots";
-import {
-  attachmentMachine,
-  attachmentStateOf,
-  runEffects,
-  type AttachmentEffect,
-  type AttachmentPort,
-  type AttachmentState,
-} from "./machine";
+import { machine as attachmentMachine, attachmentStateOf, type AttachmentRowEffectType, type AttachmentRowState } from "./attachment-row.machine";
 import type { SlotRegistry } from "../../plugins/registry";
-import { createLocalSignal } from "./runtime";
+import {
+  attachmentAccess,
+  attachmentAccessProbeFor,
+  attachmentOpenNotes,
+  attachmentThumbErrors,
+  attachmentThumbExhausted,
+  attachmentThumbLoadedFor,
+  attachmentThumbPolls,
+  attachmentThumbTickets,
+  createDerivedController,
+  updateRecord,
+} from "./runtime";
 
 /** Only a ready projection's thumbnail URL is ever a thumbnail source. A
  * `pending`, `failed` or `none` blob is a placeholder: the original bytes must
@@ -109,8 +113,6 @@ export function AttachmentRow(props: {
   source?: AttachmentRowSource;
   /** A host-supplied registry (render tests); production reads the app's. */
   registry?: SlotRegistry;
-  /** Explicit machine state (fixtures/preview); production derives it. */
-  state?: AttachmentState;
 }) {
   // A row without a fileId (the fixture, an optimistic send, a legacy message)
   // still needs a cache identity of its own: name+mime+size keeps two local
@@ -133,21 +135,31 @@ export function AttachmentRow(props: {
   /** Only the projection's ready thumbnail is ever a thumbnail. A `none` or
    * `failed` blob is a placeholder, never the original bytes under a
    * 280×158 crop. */
-  const thumbTicket = createLocalSignal("");
+  // Per-row view values live in the domain runtime seam keyed by projection
+  // key (`runtime.ts`); no local signal is declared in this Weight component.
+  const thumbTicket = () => attachmentThumbTickets()[key] ?? "";
+  const setThumbTicket = (value: string) => updateRecord(attachmentThumbTickets, key, value);
   const thumbSrc = () => appendWebTicket(thumbnailSource(part()), thumbTicket());
-  const thumbLoadedFor = createLocalSignal<string | null>(null);
-  const thumbError = createLocalSignal<{ src: string; code?: string } | null>(null);
+  const thumbLoadedFor = () => attachmentThumbLoadedFor()[key] ?? null;
+  const setThumbLoadedFor = (value: string | null) => updateRecord(attachmentThumbLoadedFor, key, value);
+  const thumbError = () => attachmentThumbErrors()[key] ?? null;
+  const setThumbError = (value: { src: string; code?: string } | null) => updateRecord(attachmentThumbErrors, key, value);
   const thumbLoaded = () => !!thumbSrc() && thumbLoadedFor() === thumbSrc();
   const thumbFailure = () => {
     const failure = thumbError();
     return failure && failure.src === thumbSrc() ? failure : null;
   };
-  const openNote = createLocalSignal<string | null>(null);
-  const access = createLocalSignal<AttachmentAccess>(injected()?.access ?? "checking");
-  const accessProbeFor = createLocalSignal<string | null>(null);
+  const openNote = () => attachmentOpenNotes()[key] ?? null;
+  const setOpenNote = (value: string | null) => updateRecord(attachmentOpenNotes, key, value);
+  const access = () => attachmentAccess()[key] ?? injected()?.access ?? "checking";
+  const setAccess = (value: AttachmentAccess) => updateRecord(attachmentAccess, key, value);
+  const accessProbeFor = () => attachmentAccessProbeFor()[key] ?? null;
+  const setAccessProbeFor = (value: string | null) => updateRecord(attachmentAccessProbeFor, key, value);
   const accessDenied = () => access() === "forbidden";
-  const thumbPolls = createLocalSignal(0);
-  const thumbExhausted = createLocalSignal(false);
+  const thumbPolls = () => attachmentThumbPolls()[key] ?? 0;
+  const setThumbPolls = (value: number) => updateRecord(attachmentThumbPolls, key, value);
+  const thumbExhausted = () => attachmentThumbExhausted()[key] === true;
+  const setThumbExhausted = (value: boolean) => updateRecord(attachmentThumbExhausted, key, value);
 
   const loader = () =>
     store.attachmentPart(props.sessionId, props.item.fileId!, props.seq!);
@@ -165,7 +177,7 @@ export function AttachmentRow(props: {
     void refreshAttachmentPart(key, loader);
   };
   const openDownload = async () => {
-    openNote.set(null);
+    setOpenNote(null);
     try {
       const target = download();
       const fileId = props.item.fileId || fileIdFromUrl(target);
@@ -177,9 +189,9 @@ export function AttachmentRow(props: {
         : "";
       const absolute = await absoluteAttachmentUrl(appendWebTicket(target, ticket));
       const result = await chatViewOpenExternal(absolute);
-      if (!result.opened) openNote.set(result.reason ?? t("attachment.open.noApp", { url: absolute }));
+      if (!result.opened) setOpenNote(result.reason ?? t("attachment.open.noApp", { url: absolute }));
     } catch (error) {
-      openNote.set(error instanceof Error ? error.message : String(error));
+      setOpenNote(error instanceof Error ? error.message : String(error));
     }
   };
   // The thumbnail is an <Image> source: no header, so it needs the same
@@ -194,7 +206,7 @@ export function AttachmentRow(props: {
     });
     void fileWebTicket(fileId, (audience) => store.webTicket(audience))
       .then((value) => {
-        if (live) thumbTicket.set(value);
+        if (live) setThumbTicket(value);
       })
       .catch(() => {
         /* no mint route: the loader's anonymous request is the next word */
@@ -210,15 +222,15 @@ export function AttachmentRow(props: {
   });
   effect(() => {
     if (injected() || status() !== "ready" || part().thumbStatus !== "pending") {
-      thumbExhausted.set(false);
+      setThumbExhausted(false);
       return;
     }
     if (thumbPolls() >= THUMB_POLL_LIMIT) {
-      thumbExhausted.set(true);
+      setThumbExhausted(true);
       return;
     }
     const timer = setTimeout(() => {
-      thumbPolls.update((value) => value + 1);
+      setThumbPolls(thumbPolls() + 1);
       refreshPart();
     }, 1500);
     cleanup(() => clearTimeout(timer));
@@ -231,10 +243,10 @@ export function AttachmentRow(props: {
     if (injected()?.access) return;
     const url = download();
     if (!url || accessProbeFor() === url) return;
-    accessProbeFor.set(url);
-    access.set("checking");
+    setAccessProbeFor(url);
+    setAccess("checking");
     void probeAttachmentAccess(url).then((verdict) => {
-      if (accessProbeFor() === url) access.set(verdict);
+      if (accessProbeFor() === url) setAccess(verdict);
     });
   });
   const thumbStatusLabel = () => {
@@ -260,8 +272,8 @@ export function AttachmentRow(props: {
   // The Weight state machine derives the row's one state from the projection
   // facts (loading / forbidden / error / file-forbidden / the four thumbnail
   // faces / ready); the renderer only reads that state.
-  const machineState = (): AttachmentState =>
-    props.state ?? attachmentStateOf({
+  const machineState = (): AttachmentRowState =>
+    attachmentStateOf({
       status: status(),
       access: access(),
       isImage: part().kind === "image",
@@ -270,18 +282,18 @@ export function AttachmentRow(props: {
       thumbLoaded: thumbLoaded(),
       thumbFailed: !!thumbFailure(),
     });
-  const port: AttachmentPort = {
-    run(effect: AttachmentEffect) {
-      if (effect.type === "retry") reloadPart();
-      else if (effect.type === "download") void openDownload();
-      else if (effect.type === "note") openNote.set(effect.note);
+  // The Weight consumes its pure machine through the doctrine controller.
+  const controller = createDerivedController<AttachmentRowState, Parameters<typeof attachmentMachine.transition>[1]>(
+    attachmentMachine,
+    machineState,
+    {
+      retry: () => reloadPart(),
+      download: () => void openDownload(),
+      note: (effect) => setOpenNote(effect.detail ?? "open failed"),
     },
-  };
-  const dispatch = (event: Parameters<typeof attachmentMachine.transition>[1]): AttachmentState => {
-    const next = attachmentMachine.transition(machineState(), event);
-    runEffects(next.effects, port);
-    return next.state;
-  };
+  );
+  const dispatch = (event: Parameters<typeof attachmentMachine.transition>[1]): AttachmentRowState =>
+    controller.dispatch(event).state;
   // The projection's lifecycle mapped onto sg `Attachment`'s state vocabulary
   // (Owner #604): reading → processing, refused/failed → error, ready → done.
   const attachmentState = (): "done" | "processing" | "error" => {
@@ -430,8 +442,8 @@ export function AttachmentRow(props: {
                   <Image
                     src={thumbSrc()}
                     accessibilityLabel={t("attachment.thumb.a11y", { name: name() })}
-                    onLoad={() => thumbLoadedFor.set(thumbSrc())}
-                    onError={(event) => thumbError.set({ src: thumbSrc(), code: event.code })}
+                    onLoad={() => setThumbLoadedFor(thumbSrc())}
+                    onError={(event) => setThumbError({ src: thumbSrc(), code: event.code })}
                     style={{
                       position: "absolute",
                       left: 0,

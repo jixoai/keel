@@ -4,6 +4,7 @@
 // valid `machine`; every machine state maps to one solid-glass PreviewStateId.
 import { expect, test } from "nsh/test";
 import { domainWeights } from "./manifest";
+import { weightMetaMissingStates } from "../runtime";
 import { machine as m_conversation } from "./conversation.machine";
 import { machine as m_conversation_dock } from "./conversation-dock.machine";
 import { machine as m_messages } from "./messages.machine";
@@ -90,10 +91,26 @@ test("manifest: every WeightMeta names a known machine module", () => {
   expect(MACHINES.length).toBe(domainWeights.length);
 });
 
-test("manifest: negative control — an unknown state is rejected", () => {
-  const first = domainWeights[0];
-  expect(first).toBeDefined();
-  if (!first) return;
-  expect(Object.keys(first.states).includes("not-a-state")).toBe(false);
-  expect(Object.keys(first.states).length > 0).toBe(true);
+test("manifest: negative control — an unmapped machine state is caught, not just a literal key", () => {
+  // 1) A real machine state missing from a meta mapping is reported by the
+  //    doctrine `weightMetaMissingStates` helper (the preview host's gate).
+  const conversation = machineOf("./conversation.machine");
+  expect(conversation).toBeDefined();
+  if (!conversation) return;
+  const meta = domainWeights.find((weight) => weight.id === "workspace-chat.conversation");
+  expect(meta).toBeDefined();
+  if (!meta) return;
+  const missing = weightMetaMissingStates(
+    { ...meta, states: { loading: "loading" as const, empty: "empty" as const } },
+    conversation as never,
+  );
+  expect(missing).toEqual(["ready"]);
+  // 2) The real mapping has no missing state.
+  expect(weightMetaMissingStates(meta, conversation as never)).toEqual([]);
+  // 3) Driving the real machine with an unknown event yields the machine code,
+  //    proving the module actually executes (not a literal key lookup).
+  const step = (conversation.transition as (state: string, event: { type: string }) => { error?: string })("empty", {
+    type: "not-an-event",
+  });
+  expect(step.error).toBe("unknown-event");
 });

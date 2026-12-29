@@ -44,23 +44,26 @@ import {
 } from "../../ui/kit";
 import { Icon } from "../../ui/icons";
 import {
-  commandFormMachine,
+  machine as commandFormMachine,
   commandFormStateOf,
-  commandMenuMachine,
-  commandMenuStateOf,
-  runEffects,
-  type CommandFormEffect,
-  type CommandFormPort,
+  type CommandFormEvent,
   type CommandFormState,
-  type CommandMenuEffect,
-  type CommandMenuPort,
-  type CommandMenuState,
-} from "./machine";
-import { createLocalSignal } from "./runtime";
+} from "./command-form.machine";
+import {
+  machine as commandMenuMachine,
+  commandMenuStateOf,
+  type ComposerCommandsEvent as CommandMenuEvent,
+  type ComposerCommandsState as CommandMenuState,
+} from "./composer-commands.machine";
+import {
+  composerCommandLaunch as commandLaunch,
+  createDerivedController,
+} from "./runtime";
 
 /** A launch requested from outside the Composer (the Mod+K palette). The
- * nonce makes two launches of the same command distinct. */
-export const commandLaunch = createLocalSignal<{ name: string; nonce: number } | null>(null);
+ * nonce makes two launches of the same command distinct. Stored in the domain
+ * runtime seam so the Composer consumes the same signal. */
+export { commandLaunch };
 
 export function launchCommand(name: string): void {
   commandLaunch.set({ name, nonce: Date.now() });
@@ -92,8 +95,6 @@ export function CommandMenu(props: {
   query: string;
   busy?: boolean;
   onPick: (command: CommandView) => void;
-  /** Explicit machine state (fixtures/preview); production derives it. */
-  state?: CommandMenuState;
 }) {
   const rows = () => matchingCommands(menuCatalog()?.commands ?? [], props.query);
   const groups = () => commandGroups(rows());
@@ -101,8 +102,7 @@ export function CommandMenu(props: {
   const truncated = () => !!menuCatalog()?.truncated;
   const warnings = () => menuCatalog()?.warnings ?? [];
   const catalog = () => menuCatalog();
-  const state = (): CommandMenuState =>
-    props.state ??
+  const derivedState = (): CommandMenuState =>
     commandMenuStateOf({
       loading: menuBusy(),
       error: menuError(),
@@ -110,27 +110,28 @@ export function CommandMenu(props: {
       catalogCount: catalog()?.commands.length ?? 0,
       matchCount: total(),
     });
-  const port: CommandMenuPort = {
-    run(effect: CommandMenuEffect) {
-      if (effect.type === "retry") retryCommandCatalog();
-      else if (effect.type === "pick") {
-        const row = catalog()?.commands.find((item) => item.name === effect.name);
+  const controller = createDerivedController<CommandMenuState, CommandMenuEvent>(
+    commandMenuMachine,
+    derivedState,
+    {
+      pick: (effect) => {
+        const row = catalog()?.commands.find((item) => item.name === effect.detail);
         if (row) props.onPick(row);
-      }
+      },
+      retry: () => retryCommandCatalog(),
     },
-  };
+  );
+  const state = (): CommandMenuState => controller.state();
   const pick = (command: CommandView) => {
-    const next = commandMenuMachine.transition(state(), {
+    controller.dispatch({
       type: "pick",
       name: command.name,
       available: command.available,
       busy: !!props.busy,
     });
-    runEffects(next.effects, port);
   };
   const retry = () => {
-    const next = commandMenuMachine.transition(state(), { type: "retry" });
-    runEffects(next.effects, port);
+    controller.dispatch({ type: "retry" });
   };
   return (
     <Card testID="composer-commands" accessibilityLabel="命令菜单">
@@ -376,27 +377,26 @@ export function CommandForm(props: {
   onChange: (field: string, value: string | boolean) => void;
   onExecute: () => void;
   onCancel: () => void;
-  /** Explicit machine state (fixtures/preview); production derives it. */
-  state?: CommandFormState;
 }) {
   const fields = () => commandFields(props.command);
-  const state = (): CommandFormState =>
-    props.state ??
+  const derivedState = (): CommandFormState =>
     commandFormStateOf({
       open: true,
       fieldErrors: Object.keys(props.errors).length,
       error: props.error ?? "",
       executing: props.executing,
     });
-  const port: CommandFormPort = {
-    run(effect: CommandFormEffect) {
-      if (effect.type === "execute") props.onExecute();
-      else if (effect.type === "cancel") props.onCancel();
+  const controller = createDerivedController<CommandFormState, CommandFormEvent>(
+    commandFormMachine,
+    derivedState,
+    {
+      execute: () => props.onExecute(),
+      cancel: () => props.onCancel(),
     },
-  };
-  const dispatch = (event: { type: "execute" } | { type: "cancel" }) => {
-    const next = commandFormMachine.transition(state(), event);
-    runEffects(next.effects, port);
+  );
+  const state = (): CommandFormState => controller.state();
+  const dispatch = (event: CommandFormEvent) => {
+    controller.dispatch(event);
   };
   return (
     <Card testID="composer-command-form" accessibilityLabel={`命令 /${props.command.name} 参数`}>

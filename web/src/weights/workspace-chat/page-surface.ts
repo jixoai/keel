@@ -11,6 +11,11 @@
 // face instead of the window `color.background` — a flat background strip on
 // the card would read as a dark band at the top of the card. It reads the Keel
 // tokens only; no sg component is restyled.
+//
+// Intentional domain-local copy of `web/src/screens/page-surface.ts` (same
+// 7 lines minus the import path): a Weight may not import screens
+// (`weights-reverse-import`), and the screen and this Weight both need the
+// same floating-card face. Keep the two in sync when the card material changes.
 import type { StyleProp, ViewStyle } from "nsh";
 import { color } from "../../ui/kit";
 

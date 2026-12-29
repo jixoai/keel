@@ -2,21 +2,37 @@
 // `import type` only: no nsh, kit or store values.
 import type { WeightMachine } from "../types";
 
-export type EmptyConversationState = 'greeting' | 'prefilled' | 'no-suggestions';
+export type EmptyConversationState = "greeting" | "prefilled" | "no-suggestions";
 
-export type EmptyConversationEvent = { readonly type: "facts"; readonly suggestions: boolean, readonly prefilled: boolean } | { readonly type: "pick"; readonly text: string } | { readonly type: "reset" };
+export interface EmptyConversationFacts {
+  readonly suggestions: boolean;
+  readonly prefilled: boolean;
+}
+
+export type EmptyConversationEvent =
+  | { readonly type: "facts"; readonly facts: EmptyConversationFacts }
+  | { readonly type: "pick"; readonly text: string }
+  | { readonly type: "reset" };
+
+export function emptyConversationStateOf(facts: EmptyConversationFacts): EmptyConversationState {
+  if (facts.prefilled) return "prefilled";
+  return facts.suggestions ? "greeting" : "no-suggestions";
+}
 
 export const machine: WeightMachine<EmptyConversationState, EmptyConversationEvent> = {
   id: "workspace-chat.empty-conversation",
   initial: "greeting",
-  states: ['greeting', 'prefilled', 'no-suggestions'],
+  states: ["greeting", "prefilled", "no-suggestions"],
   transition(state, event) {
-    if (event.type === "pick") return { state: "prefilled", effects: [{ type: "prefill-composer", detail: "suggestion" }] };
-    if (event.type === "reset") return { state: "greeting" };
-    if (event.type === "facts") {
-      if (event.prefilled) return { state: "prefilled" };
-      return { state: event.suggestions ? "greeting" : "no-suggestions" };
+    switch (event.type) {
+      case "pick":
+        return { state: "prefilled", effects: [{ type: "prefill-composer", detail: event.text }] };
+      case "reset":
+        return { state: "greeting" };
+      case "facts":
+        return { state: emptyConversationStateOf(event.facts) };
+      default:
+        return { state, error: "unknown-event" };
     }
-    return { state, error: "unknown-event" };
   },
 };

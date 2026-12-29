@@ -5,7 +5,12 @@
 // decides whether to offer the action, and the owner relation is required
 // because session.freeze is owner-bound.
 import { Text, View } from "nsh";
-import { createLocalSignal } from "./runtime";
+import {
+  sessionFreezeBusy,
+  sessionFreezeError,
+  sessionFreezeReason,
+  sessionFreezeRequest,
+} from "./runtime";
 import type { QueueItemView, SessionFreezeState, SessionSummary } from "../../data/contract";
 import { can } from "../../data/permissions";
 import { store } from "../../data/store";
@@ -23,17 +28,14 @@ import {
 } from "../../ui/kit";
 import { sessionTitle } from "../../ui/session-title";
 
-type FreezeRequest = {
-  sessionId: string;
-  title: string;
-  /** True when the session is frozen now, so the action is unfreeze. */
-  frozen: boolean;
-};
-
-const freezeRequest = createLocalSignal<FreezeRequest | null>(null);
-const freezeReason = createLocalSignal("");
-const freezeError = createLocalSignal<string | null>(null);
-const freezeBusy = createLocalSignal(false);
+// The dialog's view values live in the domain runtime seam (`runtime.ts`), so
+// this module owns the one request/reason/error/busy record shared with the
+// root `FreezeDialog` (App.tsx imports the same module through the screen
+// shim `screens/session-freeze.tsx`). No local signal is declared here.
+const freezeRequest = sessionFreezeRequest;
+const freezeReason = sessionFreezeReason;
+const freezeError = sessionFreezeError;
+const freezeBusy = sessionFreezeBusy;
 
 /** The action is offered only to an owner-relation account that holds the
  * high-risk session.freeze key. The server still checks both. */

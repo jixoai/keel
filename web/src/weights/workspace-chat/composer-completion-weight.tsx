@@ -22,13 +22,12 @@ import type { SessionFileView, SessionTaskView, SkillRecordView } from "../../da
 import { store } from "../../data/store";
 import { Button, Card, CardContent, CardHeader, color, lineHeight, space, typeScale, weight } from "../../ui/kit";
 import {
-  completionMachine,
+  machine as completionMachine,
   completionStateOf,
-  runEffects,
-  type CompletionEffect,
-  type CompletionPort,
-  type CompletionState,
-} from "./machine";
+  type ComposerCompletionEvent as CompletionEvent,
+  type ComposerCompletionState as CompletionState,
+} from "./composer-completion.machine";
+import { createDerivedController } from "./runtime";
 
 /** Where the active `$` token starts and what has been typed after it. */
 export interface CompletionTrigger {
@@ -163,8 +162,6 @@ export function CompletionMenu(props: {
   query: string;
   sessionId: string | null;
   onPick: (insert: string) => void;
-  /** Explicit machine state (fixtures/preview); production derives it. */
-  state?: CompletionState;
 }) {
   // The file/task groups belong to one session: a late answer from a session
   // the reader left must not appear under the new one.
@@ -174,8 +171,7 @@ export function CompletionMenu(props: {
       ? completionGroups(props.query, store.completionSkills(), store.completionFiles(), store.completionTasks())
       : [];
   const total = () => groups().reduce((count, group) => count + group.items.length, 0);
-  const state = (): CompletionState =>
-    props.state ??
+  const derivedState = (): CompletionState =>
     completionStateOf({
       active: true,
       current: current(),
@@ -183,14 +179,14 @@ export function CompletionMenu(props: {
       error: store.completionError() ?? null,
       total: total(),
     });
-  const port: CompletionPort = {
-    run(effect: CompletionEffect) {
-      if (effect.type === "pick") props.onPick(effect.insert);
-    },
-  };
+  const controller = createDerivedController<CompletionState, CompletionEvent>(
+    completionMachine,
+    derivedState,
+    { pick: (effect) => props.onPick(effect.detail ?? "") },
+  );
+  const state = (): CompletionState => controller.state();
   const pick = (insert: string) => {
-    const next = completionMachine.transition(state(), { type: "pick", insert });
-    runEffects(next.effects, port);
+    controller.dispatch({ type: "pick", insert });
   };
   return (
     <Card testID="composer-completion" accessibilityLabel="$ 补全">

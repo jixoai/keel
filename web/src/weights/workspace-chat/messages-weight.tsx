@@ -84,39 +84,24 @@ import {
   approvalIsOpen,
   approvalIsTerminal,
   approvalLocked,
-  approvalMachine,
   approvalStateOf,
   approvalWaiting,
-  batchQuestionMachine,
-  batchQuestionStateOf,
-  foldStateOf,
-  foldToggle,
-  foldSet,
-  foldOpen,
-  guideStateOf,
-  offlineBannerStateOf,
-  reasoningStateOf,
-  toolStateOf,
-  turnFactsOf,
-  turnStateOf,
-  turnStreamPosition,
-  turnErrorBannerStateOf,
-  ordinalDetail,
+  machine as approvalMachine,
   typingResumeRetry,
-  welcomeStateOf,
-  type ApprovalEvent,
-  type ApprovalFacts,
-  type ApprovalState,
-  type BatchQuestionState,
-  type FoldState,
-  type GuideState,
-  type OfflineBannerState,
-  type ReasoningState,
-  type ToolState,
-  type TurnErrorBannerState,
-  type TurnState,
-  type WelcomeState,
-} from "./machine";
+  type ApprovalCardState as ApprovalState,
+  type ApprovalCardFacts as ApprovalFacts,
+  type ApprovalCardEvent as ApprovalEvent,
+} from "./approval-card.machine";
+import { machine as batchQuestionMachine, batchQuestionStateOf, type BatchQuestionState } from "./batch-question.machine";
+import { foldStateOf, foldToggle, foldSet, foldOpen, type FoldState } from "./fold.machine";
+import { machine as guideWaitingRowMachine, guideWaitingRowStateOf as guideStateOf, type GuideWaitingRowState as GuideState } from "./guide-waiting-row.machine";
+import { machine as offlineBannerMachine, offlineBannerStateOf, type OfflineBannerState } from "./offline-banner.machine";
+import { machine as reasoningMachine, reasoningStateOf, type ReasoningState } from "./reasoning-block.machine";
+import { machine as toolRowMachine, toolRowStateOf, type ToolRowState as ToolState } from "./tool-row.machine";
+import { machine as turnRowMachine, turnRowStateOf as turnStateOf, turnFactsOf, turnStreamPosition, type TurnRowState as TurnState } from "./turn-row.machine";
+import { machine as turnErrorBannerMachine, turnErrorBannerStateOf, type TurnErrorBannerState } from "./turn-error-banner.machine";
+import { ordinalDetail } from "./messages.machine";
+import { machine as emptyConversationMachine, emptyConversationStateOf as welcomeStateOf, type EmptyConversationState as WelcomeState } from "./empty-conversation.machine";
 import { McpAppSlot } from "../../surfaces/mcp-app";
 import { currentPluginTarget } from "../../plugins/forms";
 import { PluginMessagePartSlot, PluginToolRendererEntry, PluginToolRendererSlot, hasPluginToolRenderer } from "../../plugins/slots";
@@ -135,29 +120,48 @@ import {
   type ToolFamily,
   type ToolTone,
 } from "./tool-families";
-import { createLocalSignal } from "./runtime";
+import {
+  approvalCardNarrow,
+  approvalCursor as sharedApprovalCursor,
+  approvalPausedByTyping,
+  approvalPromptDrafts,
+  approvalResumeWhenIdle,
+  approvalRevealed,
+  batchQuestionDrafts,
+  copiedKey as sharedCopiedKey,
+  copyRuntime,
+  createDerivedController,
+  expandedFamilies as sharedExpandedFamilies,
+  expandedSegments as sharedExpandedSegments,
+  expandedThinking as sharedExpandedThinking,
+  expandedTools as sharedExpandedTools,
+  expandedToolsDetails as sharedExpandedToolsDetails,
+  expandedTurnErrors as sharedExpandedTurnErrors,
+  hoveredTurn as sharedHoveredTurn,
+  localRunStart as sharedLocalRunStart,
+  updateRecord,
+} from "./runtime";
 
-const expandedTools = createLocalSignal<Record<string, boolean>>({});
-const expandedThinking = createLocalSignal<Record<string, boolean>>({});
-const expandedToolsDetails = createLocalSignal<Record<string, boolean>>({});
-const expandedFamilies = createLocalSignal<Record<string, boolean>>({});
-const expandedSegments = createLocalSignal<Record<string, boolean>>({});
+// Per-turn / per-decision view values live in the domain runtime seam
+// (`runtime.ts`), keyed by turn or decision id; no local signal is declared in
+// this Weight module.
+const expandedTools = sharedExpandedTools;
+const expandedThinking = sharedExpandedThinking;
+const expandedToolsDetails = sharedExpandedToolsDetails;
+const expandedFamilies = sharedExpandedFamilies;
+const expandedSegments = sharedExpandedSegments;
 /** Which failure's 详情 fold is open (keyed by turn, `session` for a send that
- * never reached the ledger). Closed by default: the summary is the product
- * sentence, the provider's raw words are one press away. */
-const expandedTurnErrors = createLocalSignal<Record<string, boolean>>({});
+ * never reached the ledger). */
+const expandedTurnErrors = sharedExpandedTurnErrors;
 /** The terminal approval cursor, keyed by decision id. */
-const approvalCursor = createLocalSignal<Record<string, number>>({});
+const approvalCursor = sharedApprovalCursor;
 /** Which copy control just copied (its short "已复制" confirmation). */
-const copiedKey = createLocalSignal<string | null>(null);
+const copiedKey = sharedCopiedKey;
 /** The turn the pointer is over: its action line becomes fully visible (C3). */
-const hoveredTurn = createLocalSignal<string | null>(null);
+const hoveredTurn = sharedHoveredTurn;
 /** Local-clock fallback for a running turn whose ledger has no plausible
- * timestamp: when this turn was first seen running (local wall clock). It is
- * a render reference, never written back to the view; a turn change or settle
- * resets it. */
-const localRunStart = createLocalSignal<{ key: string; at: number } | null>(null);
-let copiedTimer: number | undefined;
+ * timestamp. */
+const localRunStart = sharedLocalRunStart;
 
 const toggle = (mapSignal: typeof expandedTools, key: string, fallback = false) => {
   const next = foldToggle(mapSignal(), key, fallback);
@@ -318,18 +322,18 @@ export function ReasoningBlock(props: {
   text: string;
   running: boolean;
   durationMs?: number;
-  /** Explicit machine state (fixtures/preview); production derives it. */
-  state?: ReasoningState;
 }) {
   // One turn may hold several work segments (a guide starts a new one), each
   // with its own reasoning: the fold key must include the segment or opening
   // one expands all of them.
   const key = `${props.turnId}-thinking-${props.segmentId}`;
-  const open = () =>
-    props.state ? props.state.endsWith("expanded") : foldOpen(foldStateOf(expandedThinking(), key, false));
+  const open = () => foldOpen(foldStateOf(expandedThinking(), key, false));
   const streamingLine = () => lastLineOf(props.text);
-  const machineState = (): ReasoningState =>
-    props.state ?? reasoningStateOf({ running: props.running, open: open() });
+  const controller = createDerivedController(
+    reasoningMachine,
+    () => reasoningStateOf({ running: props.running, open: open() }),
+  );
+  const machineState = (): ReasoningState => controller.state();
   /** The settled detail from `conversation.thinking.*`: the product's one
    * localized sentence with the seconds in the interface language (never sg's
    * English `formatDuration`); it goes in `durationLabel` (so `duration` is
@@ -343,7 +347,10 @@ export function ReasoningBlock(props: {
   return (
     <Reasoning
       open={open()}
-      onOpenChange={(next) => setOpen(expandedThinking, key, next)}
+      onOpenChange={(next) => {
+        setOpen(expandedThinking, key, next);
+        controller.dispatch({ type: "open", open: next });
+      }}
       streaming={machineState().startsWith("streaming")}
       title={machineState().startsWith("streaming") ? t("conversation.thinking.runningBare") : t("conversation.thinking.title")}
       streamingDescription={machineState().startsWith("streaming") && streamingLine() ? streamingLine() : undefined}
@@ -446,7 +453,7 @@ const toolStatus = (tone: ToolTone): ToolStatus =>
  * ChatView never emits `denied`). sg has no paused status, so a call left
  * unfinished while the conversation waits on a decision keeps sg's `running`
  * mark — recorded as the accepted delta (upstream ask: a paused face). */
-export function ToolRow(props: { call: ToolCallView; state?: ToolState }) {
+export function ToolRow(props: { call: ToolCallView }) {
   const key = `tool-${props.call.toolCallId}`;
   // A tool with a ready plugin renderer opens by default, so the AI's UI is
   // visible without a second click. A manual collapse is recorded in the map
@@ -467,8 +474,12 @@ export function ToolRow(props: { call: ToolCallView; state?: ToolState }) {
     if (text) return preview(text, 1400);
     return props.call.result === undefined ? "" : preview(props.call.result, 1400);
   };
-  const settled = () => props.call.result !== undefined || !!props.call.error;
-  const toolState = (): ToolState => props.state ?? toolStateOf({ tone, settled: settled() });
+  const started = () => props.call.startedAt !== undefined;
+  const controller = createDerivedController(
+    toolRowMachine,
+    () => toolRowStateOf({ tone, started: started() }),
+  );
+  const toolState = (): ToolState => controller.state();
   return (
     <Tool
       testID={key}
@@ -497,7 +508,7 @@ export function ToolRow(props: { call: ToolCallView; state?: ToolState }) {
       {/* An MCP App renders inside the call's body; the text stays the
           fallback for every failure and for the terminal host (P2.7/P2.8). */}
       <McpAppSlot call={props.call} />
-      <If when={toolState() === "waiting"}>
+      <If when={toolState() === "waiting" || toolState() === "running"}>
         <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("conversation.tool.waiting")}</Text>
       </If>
     </Tool>
@@ -729,7 +740,7 @@ function InlineError(props: { text: string }) {
  * in the 详情 fold, never in the summary line. The store keys dismissals by
  * turn, so closing it only silences this failure — reopening the session shows
  * it again. */
-export function TurnErrorBanner(props: { compact?: boolean; state?: TurnErrorBannerState }) {
+export function TurnErrorBanner(props: { compact?: boolean }) {
   const error = () => {
     const row = store.turnError();
     return row && row.sessionId === store.activeId() ? row : null;
@@ -737,8 +748,17 @@ export function TurnErrorBanner(props: { compact?: boolean; state?: TurnErrorBan
   const copy = () => turnErrorCopy(error()?.text ?? "");
   const detailKey = () => `turn-error-${error()?.turnId ?? "session"}`;
   const detailOpen = () => isOpen(expandedTurnErrors(), detailKey(), false);
-  const machineState = (): TurnErrorBannerState =>
-    props.state ?? turnErrorBannerStateOf({ visible: !!error(), detailOpen: detailOpen() });
+  const controller = createDerivedController(
+    turnErrorBannerMachine,
+    () => turnErrorBannerStateOf({ visible: !!error(), detailOpen: detailOpen() }),
+    {
+      dismiss: () => store.dismissTurnError(),
+      "toggle-detail": (effect) => {
+        void effect;
+      },
+    },
+  );
+  const machineState = (): TurnErrorBannerState => controller.state();
   return (
     <If when={machineState() !== "hidden"}>
       {/* The dock already pads its children by the column's `px-4`
@@ -785,7 +805,10 @@ export function TurnErrorBanner(props: { compact?: boolean; state?: TurnErrorBan
                 open={detailOpen()}
                 testID="turn-error-detail"
                 title={detailOpen() ? t("conversation.error.detailClose") : t("conversation.error.detail")}
-                onOpenChange={() => toggle(expandedTurnErrors, detailKey(), false)}
+                onOpenChange={() => {
+                  toggle(expandedTurnErrors, detailKey(), false);
+                  controller.dispatch({ type: "toggle-detail" });
+                }}
               >
                   <Text
                     testID="turn-error-detail-text"
@@ -809,7 +832,7 @@ export function TurnErrorBanner(props: { compact?: boolean; state?: TurnErrorBan
             icon="x"
             label={t("conversation.error.close")}
             style={touchTargetStyle(isMobile() || platform.idiom === "phone")}
-            onPress={() => store.dismissTurnError()}
+            onPress={() => controller.dispatch({ type: "dismiss" })}
           />
         </Card>
       </View>
@@ -821,8 +844,12 @@ export function TurnErrorBanner(props: { compact?: boolean; state?: TurnErrorBan
  * below it cannot reach the service. The same banner shape as the failed-turn
  * card, one tone calmer — the reader needs to know before typing, not after a
  * send disappears. */
-export function OfflineBanner(props: { state?: OfflineBannerState } = {}) {
-  const machineState = (): OfflineBannerState => props.state ?? offlineBannerStateOf({ offline: store.mode() === "offline" });
+export function OfflineBanner() {
+  const controller = createDerivedController(
+    offlineBannerMachine,
+    () => offlineBannerStateOf({ offline: store.mode() === "offline" }),
+  );
+  const machineState = (): OfflineBannerState => controller.state();
   return (
     <If when={machineState() === "offline"}>
       <View
@@ -897,7 +924,7 @@ function CompactionRow(props: { note?: string }) {
  * continuation turns, extra implicit segments) carry `ordinal <= 0`; the
  * header omits the detail rather than printing a bogus `#-1`. Exported so the
  * display rule is pinned by a unit test. */
-export { ordinalDetail } from "./machine";
+export { ordinalDetail } from "./messages.machine";
 
 /** The assistant's header: pinned sg `MessageHeader` with the speaker name and
  * the turn's ordinal `#N` as its detail (omitted for non-session turns); the
@@ -927,10 +954,10 @@ function CopyPress(props: { id: string; text: string; label?: string }) {
     void Clipboard.writeText(props.text).then(
       () => {
         copiedKey.set(props.id);
-        if (copiedTimer !== undefined) clearTimeout(copiedTimer);
-        copiedTimer = setTimeout(() => {
+        if (copyRuntime.timer !== undefined) clearTimeout(copyRuntime.timer);
+        copyRuntime.timer = setTimeout(() => {
           copiedKey.set(null);
-          copiedTimer = undefined;
+          copyRuntime.timer = undefined;
         }, 1600) as unknown as number;
       },
       (error: unknown) => {
@@ -1120,18 +1147,19 @@ export function TurnRow(props: {
   isLast: () => boolean;
   /** The conversation panel's clock, read only while something is running. */
   now: () => number;
-  /** Explicit machine state (fixtures/preview); production derives it. */
-  state?: TurnState;
 }) {
-  const machineState = (): TurnState =>
-    props.state ??
-    turnStateOf(
-      turnFactsOf(props.turn(), {
-        isLastRunning: props.isLastRunning(),
-        waiting: props.waiting(),
-        partialText: props.partialText(),
-      }),
-    );
+  const controller = createDerivedController(
+    turnRowMachine,
+    () =>
+      turnStateOf(
+        turnFactsOf(props.turn(), {
+          isLastRunning: props.isLastRunning(),
+          waiting: props.waiting(),
+          partialText: props.partialText(),
+        }),
+      ),
+  );
+  const machineState = (): TurnState => controller.state();
   const synthetic = () => machineState() === "synthetic";
   const streaming = () => machineState() === "streaming";
   /** The streaming preview lands inside the last segment — the place the
@@ -1463,8 +1491,8 @@ export function TurnRow(props: {
  * is already cleared (a blur/background resume was accepted) or the decision
  * settled in the window (a stray resume would be a duplicate or a 409); wait
  * while another countdown write is in flight; else send the resume. */
-export { typingResumeRetry } from "./machine";
-export type { TypingResumeRetry } from "./machine";
+export { typingResumeRetry } from "./approval-card.machine";
+export type { TypingResumeRetry } from "./approval-card.machine";
 
 /** One question of a multi-question decision card. Each row locks
  * independently: an answered/skipped question shows its durable answer and is
@@ -1472,8 +1500,6 @@ export type { TypingResumeRetry } from "./machine";
 export function BatchQuestionRow(props: {
   decision: () => DecisionView;
   questionId: string;
-  /** Explicit machine state (fixtures/preview); production derives it. */
-  state?: BatchQuestionState;
   readOnly?: boolean;
   submitting: () => boolean;
   canSkip?: () => boolean;
@@ -1487,21 +1513,26 @@ export function BatchQuestionRow(props: {
   const question = () =>
     props.decision().questions?.find((item) => item.questionId === props.questionId);
   const answer = () => props.decision().answers?.[props.questionId];
-  const machineState = (): BatchQuestionState =>
-    props.state ??
-    batchQuestionStateOf({
-      open: props.decision().status === "open",
-      answered: answer() !== undefined,
-      submitting: props.submitting(),
-      readOnly: props.readOnly === true,
-    });
+  const controller = createDerivedController(
+    batchQuestionMachine,
+    () =>
+      batchQuestionStateOf({
+        open: props.decision().status === "open",
+        answered: answer() !== undefined,
+        submitting: props.submitting(),
+        readOnly: props.readOnly === true,
+      }),
+  );
+  const machineState = (): BatchQuestionState => controller.state();
   const lockedQuestion = () => machineState() === "locked";
   const disabled = () => machineState() === "disabled" || lockedQuestion();
-  const draft = createLocalSignal("");
+  const draftKey = () => `${props.decision().decisionId}:${props.questionId}`;
+  const draft = () => batchQuestionDrafts()[draftKey()] ?? "";
+  const setDraft = (value: string) => updateRecord(batchQuestionDrafts, draftKey(), value);
   const submit = () => {
     const text = draft().trim();
     if (!text || disabled()) return;
-    draft.set("");
+    setDraft("");
     void props.onAnswer(props.decision().decisionId, "", text, { questionId: props.questionId });
   };
   const answerText = () => {
@@ -1572,7 +1603,7 @@ export function BatchQuestionRow(props: {
                 testID={`approval-question-${props.questionId}-input`}
                 accessibilityLabel={t("approval.batchQuestionA11y", { id: props.questionId })}
                 value={draft()}
-                onChange={(value) => draft.set(value)}
+                onChange={(value) => setDraft(value)}
                 onSubmit={submit}
                 placeholder={t("approval.input.placeholder")}
                 disabled={disabled()}
@@ -1617,8 +1648,6 @@ export function ApprovalCard(props: {
   active: () => boolean;
   timeoutAt: () => number | undefined;
   submitting: () => boolean;
-  /** Explicit machine state (fixtures/preview); production derives it. */
-  state?: ApprovalState;
   /** A read-only embed: the options stay readable and are not answerable. */
   readOnly?: boolean;
   /** The session this card belongs to, captured when the row mounted. A
@@ -1650,10 +1679,12 @@ export function ApprovalCard(props: {
   canBatch?: () => boolean;
   now: () => number;
 }) {
-  // With the status pane open the decision board is ~288px wide. Shave the
-  // outer gutter in that pane so the question and options keep their text
-  // width; the card is still inset from the turns' edge.
-  const cardNarrow = createLocalSignal(false);
+  // Per-decision view values live in the domain runtime seam keyed by decision
+  // id, so a recycled card keeps its draft/reveal/pause-narrow facts and this
+  // Weight component declares no local signal.
+  const decisionKey = () => props.decision().decisionId;
+  const cardNarrow = () => approvalCardNarrow()[decisionKey()] ?? false;
+  const setCardNarrow = (value: boolean) => updateRecord(approvalCardNarrow, decisionKey(), value);
   const pausedRaw = () => props.decision().status === "open" && props.decision().paused === true;
   const expiredRaw = () => {
     const deadline = props.timeoutAt();
@@ -1662,16 +1693,19 @@ export function ApprovalCard(props: {
     // resume. The card must not lock itself on that stale comparison.
     return props.decision().status === "open" && !pausedRaw() && deadline !== undefined && props.now() >= deadline;
   };
-  const machineState = (): ApprovalState =>
-    props.state ??
-    approvalStateOf({
-      status: props.decision().status,
-      paused: pausedRaw(),
-      expired: expiredRaw(),
-      submitting: props.submitting(),
-      readOnly: props.readOnly === true,
-      conflict: !!props.conflict?.(),
-    });
+  const controller = createDerivedController(
+    approvalMachine,
+    (): ApprovalState =>
+      approvalStateOf({
+        status: props.decision().status,
+        paused: pausedRaw(),
+        expired: expiredRaw(),
+        submitting: props.submitting(),
+        readOnly: props.readOnly === true,
+        conflict: !!props.conflict?.(),
+      }),
+  );
+  const machineState = (): ApprovalState => controller.state();
   const open = () => approvalIsOpen(machineState());
   const answered = () => machineState() === "answered";
   const timedOut = () => machineState() === "timeout";
@@ -1710,21 +1744,25 @@ export function ApprovalCard(props: {
     }
     return answerLabel() || t("approval.answer.selected");
   };
-  const promptDraft = createLocalSignal("");
+  const promptDraft = () => approvalPromptDrafts()[decisionKey()] ?? "";
+  const setPromptDraft = (value: string) => updateRecord(approvalPromptDrafts, decisionKey(), value);
   /** The server declared the free-text answer secret; only this marker masks
    * the input. Kind, option ids and the prompt are never a masking basis. */
   const sensitive = () => props.decision().sensitive === true;
   /** Whether a sensitive field is currently shown in plain text. The reveal is
    * the reader's explicit choice and resets when the card settles. */
-  const revealed = createLocalSignal(false);
+  const revealed = () => approvalRevealed()[decisionKey()] === true;
+  const setRevealed = (value: boolean) => updateRecord(approvalRevealed, decisionKey(), value);
   /** True when THIS card paused the server countdown because the reader
    * started typing. It stays true until a resume write is ACCEPTED, so a
    * refused/blurred/unmounted attempt can be retried instead of silently
    * leaving a safety approval frozen. An explicit pause never sets it. */
-  const pausedByTyping = createLocalSignal(false);
+  const pausedByTyping = () => approvalPausedByTyping()[decisionKey()] === true;
+  const setPausedByTyping = (value: boolean) => updateRecord(approvalPausedByTyping, decisionKey(), value);
   /** A resume is owed but a countdown write was in flight; retry when it
    * settles (never clear `pausedByTyping` before the server accepts). */
-  const resumeWhenIdle = createLocalSignal(false);
+  const resumeWhenIdle = () => approvalResumeWhenIdle()[decisionKey()] === true;
+  const setResumeWhenIdle = (value: boolean) => updateRecord(approvalResumeWhenIdle, decisionKey(), value);
   const freeText = () => props.decision().allowFreeText === true;
   const answerLabel = () => {
     const answer = props.decision().answer;
@@ -1779,21 +1817,21 @@ export function ApprovalCard(props: {
     if (!pausedByTyping()) return false;
     if (!open()) {
       // The decision settled (answered/timed out/cancelled): nothing to re-arm.
-      pausedByTyping.set(false);
-      resumeWhenIdle.set(false);
+      setPausedByTyping(false);
+      setResumeWhenIdle(false);
       return false;
     }
     if (props.adjusting?.() === true) {
-      resumeWhenIdle.set(true);
+      setResumeWhenIdle(true);
       return false;
     }
     const accepted = await adjust("resume");
     if (accepted) {
-      pausedByTyping.set(false);
-      resumeWhenIdle.set(false);
+      setPausedByTyping(false);
+      setResumeWhenIdle(false);
       return true;
     }
-    if (props.adjusting?.() === true) resumeWhenIdle.set(true);
+    if (props.adjusting?.() === true) setResumeWhenIdle(true);
     return false;
   };
   const resumeOnLeave = () => {
@@ -1803,10 +1841,10 @@ export function ApprovalCard(props: {
     if (!resumeWhenIdle()) return;
     if (props.adjusting?.() === true) return;
     if (!pausedByTyping() || !open()) {
-      resumeWhenIdle.set(false);
+      setResumeWhenIdle(false);
       return;
     }
-    resumeWhenIdle.set(false);
+    setResumeWhenIdle(false);
     void resumeTypingPause();
   });
   // NSH's lifecycle is the cross-platform visibility fact: a web tab hidden,
@@ -1847,19 +1885,19 @@ export function ApprovalCard(props: {
   });
   const pauseForTyping = () => {
     if (!open() || paused() || locked() || props.adjusting?.()) return;
-    pausedByTyping.set(true);
+    setPausedByTyping(true);
     void adjust("pause");
   };
   const changeDraft = (value: string) => {
-    promptDraft.set(value);
+    setPromptDraft(value);
     if (value.length > 0) pauseForTyping();
   };
   // A settled card must not keep a sensitive draft in its input state: the
   // field unmounts, and a later reopen starts masked and empty.
   effect(() => {
     if (open()) return;
-    if (promptDraft() !== "") promptDraft.set("");
-    if (revealed()) revealed.set(false);
+    if (promptDraft() !== "") setPromptDraft("");
+    if (revealed()) setRevealed(false);
   });
   const submitPrompt = async () => {
     const text = promptDraft().trim();
@@ -1867,8 +1905,8 @@ export function ApprovalCard(props: {
     const decisionId = props.decision().decisionId;
     await props.onAnswer(decisionId, "", text);
     if (!open()) {
-      promptDraft.set("");
-      revealed.set(false);
+      setPromptDraft("");
+      setRevealed(false);
     }
     // A refused answer leaves the row open. Re-arm a typing pause so the
     // decision can time out; the flag clears only when the server accepts.
@@ -1880,10 +1918,10 @@ export function ApprovalCard(props: {
       void (async () => {
         const accepted = await adjust("resume");
         if (accepted) {
-          pausedByTyping.set(false);
-          resumeWhenIdle.set(false);
+          setPausedByTyping(false);
+          setResumeWhenIdle(false);
         } else if (pausedByTyping() && props.adjusting?.() === true) {
-          resumeWhenIdle.set(true);
+          setResumeWhenIdle(true);
         }
       })();
     } else {
@@ -1945,7 +1983,7 @@ export function ApprovalCard(props: {
     <View
       onLayout={(event) => {
         const narrow = event.bounds.size.width < 340;
-        if (narrow !== cardNarrow()) cardNarrow.set(narrow);
+        if (narrow !== cardNarrow()) setCardNarrow(narrow);
       }}
       style={{ flexDirection: "column" }}
     >
@@ -2155,7 +2193,7 @@ export function ApprovalCard(props: {
                               size="sm"
                               icon={revealed() ? "lock" : "key"}
                               disabled={locked()}
-                              onPress={() => revealed.set(!revealed())}
+                              onPress={() => setRevealed(!revealed())}
                             />
                             <Text style={{ flex: 1, minWidth: 0, fontSize: typeScale.xs, color: color.mutedForeground }}>
                               {revealed()
@@ -2203,7 +2241,12 @@ export function ApprovalCard(props: {
                             accessibilityLabel={option.label}
                             testID={`approval-option-${option.optionId}`}
                             onPress={() => {
-                              if (locked()) return;
+                              const step = controller.dispatch({
+                                type: "answer",
+                                decisionId: props.decision().decisionId,
+                                optionId: option.optionId,
+                              });
+                              if (step.error) return;
                               approvalCursor.update((map) => ({
                                 ...map,
                                 [props.decision().decisionId]: index,
@@ -2284,7 +2327,11 @@ export function ApprovalCard(props: {
                         size="sm"
                         disabled={locked()}
                         onPress={() => {
-                          if (locked()) return;
+                          const step = controller.dispatch({
+                            type: "skip",
+                            decisionId: props.decision().decisionId,
+                          });
+                          if (step.error) return;
                           props.onAnswer(props.decision().decisionId, "", undefined, { skip: true });
                         }}
                       />
@@ -2374,8 +2421,12 @@ export function ApprovalCard(props: {
 /** A guide that has not landed yet (C12). It is shown at the tail of the
  * stream — the place it will be injected — instead of a banner above the
  * composer, so a reader sees where the guidance is going to arrive. */
-export function GuideWaitingRow(props: { item: QueueItemView; stopping: boolean; state?: GuideState }) {
-  const machineState = (): GuideState => props.state ?? guideStateOf({ item: props.item, stopping: props.stopping });
+export function GuideWaitingRow(props: { item: QueueItemView; stopping: boolean }) {
+  const controller = createDerivedController(
+    guideWaitingRowMachine,
+    () => guideStateOf({ stopping: props.stopping }),
+  );
+  const machineState = (): GuideState => controller.state();
   const ink = () => (machineState() === "stopping" ? color.warning : color.brand);
   return (
     // The row's `px-4`, like the turns and the approval card beside it.
@@ -2421,8 +2472,6 @@ export function GuideWaitingRow(props: { item: QueueItemView; stopping: boolean;
 export function EmptyConversation(props: {
   onSuggestion: (text: string) => void;
   suggestions?: boolean;
-  /** Explicit machine state (fixtures/preview); production derives it. */
-  state?: WelcomeState;
   /** The draft page names the employee it is addressed to; the conversation
    * welcome keeps the product's own words. */
   title?: string;
@@ -2431,8 +2480,12 @@ export function EmptyConversation(props: {
   // Kept reactive: a language switch re-reads the three suggestion keys
   // without a reload (the component body runs once; every read sits in the
   // JSX getter).
-  const machineState = (): WelcomeState =>
-    props.state ?? welcomeStateOf({ suggestions: props.suggestions !== false, prefilled: false });
+  const controller = createDerivedController(
+    emptyConversationMachine,
+    () => welcomeStateOf({ suggestions: props.suggestions !== false, prefilled: false }),
+    { "prefill-composer": (effect) => props.onSuggestion(effect.detail ?? "") },
+  );
+  const machineState = (): WelcomeState => controller.state();
   const suggestionOptions = () => [
     { id: "suggestion-1", label: t("welcome.suggestion1"), icon: "message" as const, testID: "conversation-welcome-suggestion-1" },
     { id: "suggestion-2", label: t("welcome.suggestion2"), icon: "message" as const, testID: "conversation-welcome-suggestion-2" },
@@ -2512,7 +2565,7 @@ export function EmptyConversation(props: {
             layout="rows"
             rowMinHeight={rowHeight.band}
             suggestions={suggestionOptions()}
-            onSelect={(option) => props.onSuggestion(option.label)}
+            onSelect={(option) => controller.dispatch({ type: "pick", text: option.label })}
           />
         </View>
       </If>

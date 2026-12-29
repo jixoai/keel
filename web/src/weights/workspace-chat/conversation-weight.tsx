@@ -37,18 +37,26 @@ import { can } from "../../data/capabilities";
 import { localizeDecision } from "../../data/commands";
 import { pageSurface } from "./page-surface";
 import {
+  machine as conversationMachine,
   applySentinelDecision,
-  connectionBannerStateOf,
-  conversationDockStateOf,
-  conversationMachine,
-  conversationStateOf,
-  readonlyBannerStateOf,
   sentinelLoadDecision,
-  type ConversationDockFacts,
-  type ConversationDockState,
+  conversationStateOf,
   type ConversationFacts,
   type ConversationState,
-} from "./machine";
+} from "./conversation.machine";
+import {
+  machine as messagesMachine,
+  messagesStateOf,
+  type MessagesState,
+} from "./messages.machine";
+import {
+  machine as conversationDockMachine,
+  conversationDockStateOf,
+  type ConversationDockFacts,
+  type ConversationDockState,
+} from "./conversation-dock.machine";
+import { machine as connectionBannerMachine, connectionBannerStateOf, type ConnectionBannerState } from "./connection-banner.machine";
+import { machine as readonlyBannerMachine, readonlyBannerStateOf, type ReadonlyBannerState } from "./readonly-banner.machine";
 import { Badge, color, ComposerDock, ConversationColumn, focusRingInset, radius, row, Skeleton, Spinner, space, typeScale, zIndex,
   box,} from "../../ui/kit";
 import { ApprovalCard, EmptyConversation, GuideWaitingRow, OfflineBanner, TurnErrorBanner, TurnRow } from "./messages-weight";
@@ -62,7 +70,22 @@ import { RealtimeSurface } from "../../surfaces/realtime";
 import { SpeechSurface } from "../../surfaces/speech";
 import { UnsupportedSurface } from "../../surfaces/unsupported";
 import { resolveSelectionSurface, type SurfaceDescriptor } from "../../surfaces/registry";
-import { createLocalSignal } from "./runtime";
+import {
+  conversationInitialScrollApplied,
+  conversationLoadingNewer,
+  conversationLoadingOlder,
+  conversationNow,
+  conversationRuntime,
+  conversationOverflowing,
+  conversationPaneWidth,
+  conversationScroll,
+  conversationScrollRestored,
+  conversationSentinelVisible,
+  conversationSubmitting,
+  conversationTranscriptFocused,
+  conversationViewportHeight,
+  createDerivedController,
+} from "./runtime";
 
 interface Row {
   kind: "turn" | "decision" | "guide" | "command" | "sentinel";
@@ -110,19 +133,19 @@ function TranscriptKeyBindings(props: {
   return null;
 }
 
-const submitting = createLocalSignal<Record<string, boolean>>({});
-const now = createLocalSignal(Date.now());
+const submitting = conversationSubmitting;
+const now = conversationNow;
 
 // The reader's scroll intent for the OPEN session (C5). The value is replaced
 // from the store's per-session memory whenever a session opens, and every
 // scroll writes it back — so the intent and the reading position can never
 // leak across sessions.
-const scroll = createLocalSignal<ScrollState>({ intent: "following", offset: 0 });
+const scroll = conversationScroll;
 /** Sentinel visibility latch (jixoai/keel#681): which sentinel is currently
  * inside the list viewport. A sentinel that stays in the viewport after a
  * page arrives keeps loading; leaving the viewport clears the latch so a
  * later re-entry triggers the next page again. */
-const sentinelVisible = createLocalSignal<{ head: boolean; tail: boolean }>({ head: false, tail: false });
+const sentinelVisible = conversationSentinelVisible;
 
 /** Pure sentinel decision (jixoai/keel#681, #687 P3), exported for tests:
  * given the current visibility of the head/tail sentinels and whether more
@@ -132,30 +155,28 @@ const sentinelVisible = createLocalSignal<{ head: boolean; tail: boolean }>({ he
  * returns the same direction (so loading continues until it leaves the
  * viewport); leaving clears the latch, and re-entering returns the direction
  * again. The caller's in-flight guard prevents overlapping requests. */
-export { applySentinelDecision, sentinelLoadDecision } from "./machine";
+export { applySentinelDecision, sentinelLoadDecision };
 
 /** Measured sentinel row heights (onLayout). The scroll fallback compares the
  * list's offset/size/contentSize against these bounds: the head sentinel is
  * the first row (visible while offset < its height) and the tail sentinel is
  * the last row (visible while offset + viewport >= contentSize - its height). */
-let sentinelHeights: { head: number; tail: number } = { head: 0, tail: 0 };
 function recordSentinelHeight(direction: "head" | "tail", height: number) {
-  sentinelHeights = { ...sentinelHeights, [direction]: height };
+  conversationRuntime.sentinelHeights = { ...conversationRuntime.sentinelHeights, [direction]: height };
 }
 /** Whether the keyboard focus is inside the transcript: the top veil hides so
  * the focused control's ring paints at full contrast. */
-const transcriptFocused = createLocalSignal(false);
+const transcriptFocused = conversationTranscriptFocused;
 /** Whether the content is taller than the viewport: the "回到底部" gate. */
-const overflowing = createLocalSignal(false);
+const overflowing = conversationOverflowing;
 /** The session whose saved position has already been handed to the list. */
-const scrollRestored = createLocalSignal<string | null>(null);
+const scrollRestored = conversationScrollRestored;
 /** The session an explicit host initial-scroll was applied to (once per
  * session; a later prop change does not yank a reader mid-scroll). */
-const initialScrollApplied = createLocalSignal<string | null>(null);
+const initialScrollApplied = conversationInitialScrollApplied;
 /** A detached session's restore in flight: while the list lays its rows out it
  * may report offsets of its own; they are not the reader's intent, and the
  * saved offset is applied again until it sticks. */
-let pendingRestore: { sessionId: string; offset: number; tries: number } | null = null;
 
 const rowsOf = (
   view: ConversationView | null,
@@ -481,17 +502,12 @@ export function LlmConversation(props: {
   empty?: JSX.Element;
   /** Host-owned banner above the composer's own banners. */
   banner?: JSX.Element;
-  /** Explicit machine states (fixtures/preview); production derives them. */
-  state?: ConversationState;
-  dockState?: ConversationDockState;
-  connectionState?: "hidden" | "reconnecting";
-  readonlyState?: "hidden" | "readonly";
 }) {
   let list: ListRef | undefined;
   // The conversation's own width: what the kit's blocks are keyed on. 0 until
   // the first layout lands — the window is the stand-in for that one frame.
-  const paneWidthPx = createLocalSignal(0);
-  const viewportHeightPx = createLocalSignal(0);
+  const paneWidthPx = conversationPaneWidth;
+  const viewportHeightPx = conversationViewportHeight;
   const paneWidth = () => (paneWidthPx() > 0 ? paneWidthPx() : windowSize().width);
   // The ledger rows, derived once per view: `draft`, `empty`, the list's
   // props and the empty state all ask for them in one render, and a 1000-row
@@ -537,13 +553,67 @@ export function LlmConversation(props: {
     snapshotLoaded: !!store.conversation(),
     rowCount: rows().length,
   });
-  const machineState = (): ConversationState => props.state ?? conversationStateOf(conversationFacts());
+  // The Conversation Weight consumes its pure machine through the domain
+  // controller: facts derive the rendered state; scroll/focus actions dispatch
+  // events whose effects run through the port below.
+  const conversationController = createDerivedController(
+    conversationMachine,
+    () => conversationStateOf(conversationFacts()),
+    {
+      "scroll-end": () => {
+        const id = store.activeId();
+        scroll.set({ intent: "following", offset: 0 });
+        if (id) store.saveScrollState(id, { intent: "following", offset: 0 });
+        list?.scrollToEnd({ animated: false });
+      },
+      "scroll-top": () => {
+        list?.scrollToOffset({ offset: 0, animated: false });
+      },
+      "page-back": () => {
+        const page = Math.max(space["3xl"], viewportHeightPx() - space["3xl"]);
+        list?.scrollToOffset({ offset: Math.max(0, scroll().offset - page), animated: false });
+      },
+      "page-forward": () => {
+        const page = Math.max(space["3xl"], viewportHeightPx() - space["3xl"]);
+        list?.scrollToOffset({ offset: Math.max(0, scroll().offset + page), animated: false });
+      },
+      "load-head": () => loadDirection("head"),
+      "load-tail": () => loadDirection("tail"),
+      "focus-transcript": (effect) => transcriptFocused.set(effect.detail === "true"),
+    },
+  );
+  const messagesController = createDerivedController(
+    messagesMachine,
+    (): MessagesState =>
+      messagesStateOf({
+        rowCount: rows().length,
+        loadingOlder: conversationLoadingOlder(),
+        loadingNewer: conversationLoadingNewer(),
+        streaming: !!store.partial(),
+      }),
+    {
+      "load-head": () => loadDirection("head"),
+      "load-tail": () => loadDirection("tail"),
+    },
+  );
+  const connectionController = createDerivedController(
+    connectionBannerMachine,
+    () => connectionBannerStateOf({ reconnecting: store.connection().status === "reconnecting" }),
+  );
+  const readonlyController = createDerivedController(
+    readonlyBannerMachine,
+    () => readonlyBannerStateOf({ readOnly: chatViewReadOnly() }),
+  );
+  const machineState = (): ConversationState => conversationController.state();
+  const messagesState = (): MessagesState => messagesController.state();
   const draft = () => machineState() === "empty";
   // A draft has no snapshot to wait for: the greeting is the honest state, not
-  // a loading that cannot finish.
+  // a loading that cannot finish. The transcript list's own state (Messages)
+  // distinguishes empty from loaded rows; the page phase (Conversation) keeps
+  // loading/draft semantics.
   const loading = () => machineState() === "loading";
   const ready = () => !loading();
-  const empty = () => machineState() === "empty";
+  const empty = () => machineState() === "empty" || messagesState() === "empty";
   // The composer is a write surface; the failure/offline faces are not. A
   // read-only host (or one that hides the composer) still needs the reason its
   // history stopped, so the banners get their own dock when the composer is
@@ -567,44 +637,39 @@ export function LlmConversation(props: {
     composerShown: composerShown(),
     bannersVisible: bannersVisible(),
   });
-  const dockState = (): ConversationDockState => props.dockState ?? conversationDockStateOf(dockFacts());
-  const connectionState = () => props.connectionState ?? connectionBannerStateOf({ reconnecting: store.connection().status === "reconnecting" });
-  const readonlyState = () => props.readonlyState ?? readonlyBannerStateOf({ readOnly: chatViewReadOnly() });
+  const dockController = createDerivedController(conversationDockMachine, () => conversationDockStateOf(dockFacts()));
+  const dockState = (): ConversationDockState => dockController.state();
+  const connectionState = (): ConnectionBannerState => connectionController.state();
+  const readonlyState = (): ReadonlyBannerState => readonlyController.state();
   const jumpToEnd = () => {
-    const id = store.activeId();
-    pendingRestore = null;
-    scroll.set({ intent: "following", offset: 0 });
-    if (id) store.saveScrollState(id, { intent: "following", offset: 0 });
+    conversationRuntime.pendingRestore = null;
     // Explicit return-to-latest is an intent to the list's one scroll owner;
-    // instant positioning avoids a second visible path during live updates.
-    list?.scrollToEnd({ animated: false });
+    // the scroll/follow effect runs through the machine's port.
+    conversationController.dispatch({ type: "jump-end" });
   };
   const scrollToStart = () => {
-    pendingRestore = null;
-    list?.scrollToOffset({ offset: 0, animated: false });
+    conversationRuntime.pendingRestore = null;
+    conversationController.dispatch({ type: "scroll-start" });
   };
   const pageTranscript = (direction: -1 | 1) => {
-    pendingRestore = null;
-    const page = Math.max(space["3xl"], viewportHeightPx() - space["3xl"]);
-    list?.scrollToOffset({ offset: Math.max(0, scroll().offset + direction * page), animated: false });
+    conversationRuntime.pendingRestore = null;
+    conversationController.dispatch({ type: "page", direction });
   };
   /** In-flight guard: one page request per direction at a time. */
-  let loadingOlder = false;
-  let loadingNewer = false;
   const loadDirection = (direction: "head" | "tail") => {
     const window = store.windowState();
     if (!window || !store.activeId()) return;
     if (direction === "head") {
-      if (loadingOlder || !window.hasOlder) return;
-      loadingOlder = true;
+      if (conversationLoadingOlder() || !window.hasOlder) return;
+      conversationLoadingOlder.set(true);
       void store.loadOlder().finally(() => {
-        loadingOlder = false;
+        conversationLoadingOlder.set(false);
       });
     } else {
-      if (loadingNewer || !window.hasNewer) return;
-      loadingNewer = true;
+      if (conversationLoadingNewer() || !window.hasNewer) return;
+      conversationLoadingNewer.set(true);
       void store.loadNewer().finally(() => {
-        loadingNewer = false;
+        conversationLoadingNewer.set(false);
         // A reader following the tail stays at the tail across a newer-page
         // slide: the loaded rows grow the content and the sentinel row moves
         // to the new edge, so re-pin the end (the tail sentinel becomes
@@ -622,11 +687,17 @@ export function LlmConversation(props: {
     const previous = sentinelVisible();
     const windowed = store.windowState();
     if (!windowed) return;
-    const latch = applySentinelDecision(
+    const latch = sentinelLoadDecision(
       { head: headVisible, tail: tailVisible },
       { hasOlder: windowed.hasOlder, hasNewer: windowed.hasNewer },
-      (direction) => loadDirection(direction),
-    );
+    ).latch;
+    messagesController.dispatch({
+      type: "sentinel",
+      headVisible,
+      tailVisible,
+      hasOlder: windowed.hasOlder,
+      hasNewer: windowed.hasNewer,
+    });
     if (previous.head !== latch.head || previous.tail !== latch.tail) {
       sentinelVisible.set(latch);
     }
@@ -642,11 +713,11 @@ export function LlmConversation(props: {
     // its height).
     const windowed = store.windowState();
     if (!windowed || viewportHeight <= 0) return;
-    const headVisible = windowed.hasOlder && sentinelHeights.head > 0 && offset < sentinelHeights.head;
+    const headVisible = windowed.hasOlder && conversationRuntime.sentinelHeights.head > 0 && offset < conversationRuntime.sentinelHeights.head;
     const tailVisible =
       windowed.hasNewer &&
-      sentinelHeights.tail > 0 &&
-      offset + viewportHeight >= contentHeight - sentinelHeights.tail;
+      conversationRuntime.sentinelHeights.tail > 0 &&
+      offset + viewportHeight >= contentHeight - conversationRuntime.sentinelHeights.tail;
     const current = sentinelVisible();
     if (current.head !== headVisible || current.tail !== tailVisible) {
       observeSentinels(headVisible, tailVisible);
@@ -663,11 +734,11 @@ export function LlmConversation(props: {
       if (scrollRestored() !== null) {
         scrollRestored.set(null);
         initialScrollApplied.set(null);
-        pendingRestore = null;
+        conversationRuntime.pendingRestore = null;
         scroll.set({ intent: "following", offset: 0 });
         overflowing.set(false);
         sentinelVisible.set({ head: false, tail: false });
-        sentinelHeights = { head: 0, tail: 0 };
+        conversationRuntime.sentinelHeights = { head: 0, tail: 0 };
       }
       return;
     }
@@ -677,11 +748,11 @@ export function LlmConversation(props: {
     if (untracked(scrollRestored) === id) return;
     scrollRestored.set(id);
     sentinelVisible.set({ head: false, tail: false });
-    sentinelHeights = { head: 0, tail: 0 };
+    conversationRuntime.sentinelHeights = { head: 0, tail: 0 };
     const saved = store.scrollState(id) ?? { intent: "following" as const, offset: 0 };
     scroll.set(saved);
     overflowing.set(false);
-    pendingRestore = null;
+    conversationRuntime.pendingRestore = null;
     // An embed host may choose the opening position. It wins once for the
     // session (a later prop change never yanks a reader mid-scroll).
     const initial = props.initialScroll;
@@ -702,7 +773,7 @@ export function LlmConversation(props: {
       const offset = initial === "top" ? 0 : initial.offset;
       const detached = { intent: "detached" as const, offset };
       scroll.set(detached);
-      pendingRestore = { sessionId: id, offset, tries: 0 };
+      conversationRuntime.pendingRestore = { sessionId: id, offset, tries: 0 };
       const timers = [32, 240].map((delay) =>
         setTimeout(() => list?.scrollToOffset({ offset, animated: false }), delay),
       );
@@ -715,7 +786,7 @@ export function LlmConversation(props: {
     // sticks — a list still measuring its new rows must not be mistaken for a
     // reader who scrolled, nor may it drag them back to the bottom.
     if (saved.intent !== "detached") return;
-    pendingRestore = { sessionId: id, offset: saved.offset, tries: 0 };
+    conversationRuntime.pendingRestore = { sessionId: id, offset: saved.offset, tries: 0 };
     const timers = [32, 240].map((delay) =>
       setTimeout(() => list?.scrollToOffset({ offset: saved.offset, animated: false }), delay),
     );
@@ -802,8 +873,8 @@ export function LlmConversation(props: {
         <View
           testID="conversation-viewport"
           onLayout={(event) => viewportHeightPx.set(event.bounds.size.height)}
-          onFocusIn={() => transcriptFocused.set(true)}
-          onFocusOut={() => transcriptFocused.set(false)}
+          onFocusIn={() => conversationController.dispatch({ type: "focus", focused: true })}
+          onFocusOut={() => conversationController.dispatch({ type: "focus", focused: false })}
           style={{
             flex: 1,
             minWidth: 0,
@@ -875,13 +946,13 @@ export function LlmConversation(props: {
                 const id = store.activeId();
                 // A restore in flight is not a reader's intent: re-apply the
                 // remembered offset (bounded) instead of recording.
-                if (id && pendingRestore && pendingRestore.sessionId === id) {
-                  if (Math.abs(event.offset.y - pendingRestore.offset) > 4 && pendingRestore.tries < 6) {
-                    pendingRestore.tries += 1;
-                    list?.scrollToOffset({ offset: pendingRestore.offset, animated: false });
+                if (id && conversationRuntime.pendingRestore && conversationRuntime.pendingRestore.sessionId === id) {
+                  if (Math.abs(event.offset.y - conversationRuntime.pendingRestore.offset) > 4 && conversationRuntime.pendingRestore.tries < 6) {
+                    conversationRuntime.pendingRestore.tries += 1;
+                    list?.scrollToOffset({ offset: conversationRuntime.pendingRestore.offset, animated: false });
                     return;
                   }
-                  pendingRestore = null;
+                  conversationRuntime.pendingRestore = null;
                 }
                 const atEnd = event.offset.y + event.size.height >= event.contentSize.height - 48;
                 const next: ScrollState = { intent: atEnd ? "following" : "detached", offset: event.offset.y };
@@ -986,9 +1057,6 @@ export function Conversation(props: {
   initialScroll?: ChatViewInitialScroll;
   empty?: JSX.Element;
   banner?: JSX.Element;
-  /** Explicit machine states (fixtures/preview); production derives them. */
-  state?: ConversationState;
-  dockState?: ConversationDockState;
 }) {
   const resolved = () =>
     resolveSelectionSurface(
@@ -1028,8 +1096,6 @@ export function Conversation(props: {
                       initialScroll={props.initialScroll}
                       empty={props.empty}
                       banner={props.banner}
-                      state={props.state}
-                      dockState={props.dockState}
                     />
                   }
                 >

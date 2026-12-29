@@ -15,7 +15,8 @@ import { TextView } from "nsh/base";
 import { store } from "../../data/store";
 import { color, font, lineHeight, radius, space, typeScale } from "../../ui/kit";
 import { chatMarkdown } from "./chat-markdown";
-import { messageResponseStateOf, type MessageResponseState } from "./machine";
+import { createDerivedController } from "./runtime";
+import { machine as messageResponseMachine, messageResponseStateOf, type MessageResponseState } from "./message-markdown.machine";
 
 /** A fenced block's built-in copy action (the label is its accessible name
  * and its visible face on targets without a pointer). */
@@ -69,11 +70,13 @@ export function MessageResponse(props: {
   /** The reasoning body renders at the smaller secondary scale. */
   compact?: boolean;
   testID?: string;
-  /** Explicit machine state (fixtures/preview); production derives it. */
-  state?: MessageResponseState;
 }) {
-  const state = (): MessageResponseState =>
-    props.state ?? messageResponseStateOf({ streaming: props.streaming === true });
+  // The Weight's streaming/settled state is derived through its pure machine
+  // by the domain controller; render reads controller.state().
+  const controller = createDerivedController(messageResponseMachine, () =>
+    messageResponseStateOf({ streaming: props.streaming === true }),
+  );
+  const state = (): MessageResponseState => controller.state();
   const streaming = () => state() === "streaming";
   const scale = () => (props.compact ? typeScale.caption : typeScale.prose);
   const textLine = () => Math.round(scale() * (props.compact ? lineHeight.relaxed : lineHeight.prose));
