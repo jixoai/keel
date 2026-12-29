@@ -1,0 +1,428 @@
+{
+  "domain": "workspace-chat",
+  "issue": 717,
+  "contract": "PR #720 Keel-Weight contract (WeightMeta + *.machine.ts import type + createWeightController)",
+  "codeCommit": "24d912303",
+  "branch": "refactor/weights-workspace-chat",
+  "baseCommit": "0302fa6d6",
+  "weights": [
+    {
+      "id": "workspace-chat.conversation",
+      "machine": "./conversation.machine",
+      "states": [
+        "loading",
+        "empty",
+        "ready"
+      ],
+      "preview": {
+        "loading": "loading",
+        "empty": "empty",
+        "ready": "default"
+      }
+    },
+    {
+      "id": "workspace-chat.conversation-dock",
+      "machine": "./conversation-dock.machine",
+      "states": [
+        "frozen",
+        "composer",
+        "banners",
+        "hidden"
+      ],
+      "preview": {
+        "frozen": "disabled",
+        "composer": "default",
+        "banners": "error",
+        "hidden": "empty"
+      }
+    },
+    {
+      "id": "workspace-chat.messages",
+      "machine": "./messages.machine",
+      "states": [
+        "empty",
+        "loading-older",
+        "loading-newer",
+        "streaming",
+        "ready"
+      ],
+      "preview": {
+        "empty": "empty",
+        "loading-older": "loading",
+        "loading-newer": "loading",
+        "streaming": "loading",
+        "ready": "default"
+      }
+    },
+    {
+      "id": "workspace-chat.turn-row",
+      "machine": "./turn-row.machine",
+      "states": [
+        "synthetic",
+        "waiting",
+        "streaming",
+        "running",
+        "interrupted",
+        "failed",
+        "completed"
+      ],
+      "preview": {
+        "synthetic": "empty",
+        "waiting": "disabled",
+        "streaming": "loading",
+        "running": "loading",
+        "interrupted": "disabled",
+        "failed": "error",
+        "completed": "default"
+      }
+    },
+    {
+      "id": "workspace-chat.reasoning-block",
+      "machine": "./reasoning-block.machine",
+      "states": [
+        "streaming-collapsed",
+        "streaming-expanded",
+        "settled-collapsed",
+        "settled-expanded"
+      ],
+      "preview": {
+        "streaming-collapsed": "loading",
+        "streaming-expanded": "loading",
+        "settled-collapsed": "default",
+        "settled-expanded": "hover"
+      }
+    },
+    {
+      "id": "workspace-chat.tool-row",
+      "machine": "./tool-row.machine",
+      "states": [
+        "waiting",
+        "running",
+        "done",
+        "failed"
+      ],
+      "preview": {
+        "waiting": "loading",
+        "running": "loading",
+        "done": "default",
+        "failed": "error"
+      }
+    },
+    {
+      "id": "workspace-chat.guide-waiting-row",
+      "machine": "./guide-waiting-row.machine",
+      "states": [
+        "waiting",
+        "stopping"
+      ],
+      "preview": {
+        "waiting": "loading",
+        "stopping": "disabled"
+      }
+    },
+    {
+      "id": "workspace-chat.empty-conversation",
+      "machine": "./empty-conversation.machine",
+      "states": [
+        "greeting",
+        "prefilled",
+        "no-suggestions"
+      ],
+      "preview": {
+        "greeting": "default",
+        "prefilled": "hover",
+        "no-suggestions": "empty"
+      }
+    },
+    {
+      "id": "workspace-chat.approval-card",
+      "machine": "./approval-card.machine",
+      "states": [
+        "open",
+        "paused",
+        "expired",
+        "submitting",
+        "readonly",
+        "conflict",
+        "answered",
+        "timeout",
+        "cancelled"
+      ],
+      "preview": {
+        "open": "default",
+        "paused": "disabled",
+        "expired": "error",
+        "submitting": "loading",
+        "readonly": "disabled",
+        "conflict": "error",
+        "answered": "default",
+        "timeout": "disabled",
+        "cancelled": "empty"
+      }
+    },
+    {
+      "id": "workspace-chat.batch-question",
+      "machine": "./batch-question.machine",
+      "states": [
+        "answerable",
+        "locked",
+        "disabled"
+      ],
+      "preview": {
+        "answerable": "default",
+        "locked": "disabled",
+        "disabled": "disabled"
+      }
+    },
+    {
+      "id": "workspace-chat.composer",
+      "machine": "./composer.machine",
+      "states": [
+        "disabled",
+        "stopping",
+        "sending",
+        "busy-guide",
+        "busy-queue",
+        "idle-ready",
+        "idle-empty"
+      ],
+      "preview": {
+        "disabled": "disabled",
+        "stopping": "loading",
+        "sending": "loading",
+        "busy-guide": "default",
+        "busy-queue": "default",
+        "idle-ready": "default",
+        "idle-empty": "empty"
+      }
+    },
+    {
+      "id": "workspace-chat.queue-preview",
+      "machine": "./queue-preview.machine",
+      "states": [
+        "hidden",
+        "queued",
+        "frozen"
+      ],
+      "preview": {
+        "hidden": "empty",
+        "queued": "default",
+        "frozen": "disabled"
+      }
+    },
+    {
+      "id": "workspace-chat.composer-commands",
+      "machine": "./composer-commands.machine",
+      "states": [
+        "loading",
+        "error",
+        "empty",
+        "nomatch",
+        "ready"
+      ],
+      "preview": {
+        "loading": "loading",
+        "error": "error",
+        "empty": "empty",
+        "nomatch": "empty",
+        "ready": "default"
+      }
+    },
+    {
+      "id": "workspace-chat.command-form",
+      "machine": "./command-form.machine",
+      "states": [
+        "closed",
+        "editing",
+        "invalid",
+        "executing",
+        "error"
+      ],
+      "preview": {
+        "closed": "empty",
+        "editing": "default",
+        "invalid": "error",
+        "executing": "loading",
+        "error": "error"
+      }
+    },
+    {
+      "id": "workspace-chat.composer-completion",
+      "machine": "./composer-completion.machine",
+      "states": [
+        "closed",
+        "loading",
+        "empty",
+        "error",
+        "ready"
+      ],
+      "preview": {
+        "closed": "empty",
+        "loading": "loading",
+        "empty": "empty",
+        "error": "error",
+        "ready": "default"
+      }
+    },
+    {
+      "id": "workspace-chat.model-picker",
+      "machine": "./model-picker.machine",
+      "states": [
+        "closed",
+        "open",
+        "loading",
+        "empty",
+        "error",
+        "surface-confirm",
+        "switching"
+      ],
+      "preview": {
+        "closed": "empty",
+        "open": "default",
+        "loading": "loading",
+        "empty": "empty",
+        "error": "error",
+        "surface-confirm": "hover",
+        "switching": "loading"
+      }
+    },
+    {
+      "id": "workspace-chat.model-chip",
+      "machine": "./model-chip.machine",
+      "states": [
+        "tenant-default",
+        "session-selection"
+      ],
+      "preview": {
+        "tenant-default": "default",
+        "session-selection": "hover"
+      }
+    },
+    {
+      "id": "workspace-chat.attachment-row",
+      "machine": "./attachment-row.machine",
+      "states": [
+        "loading",
+        "forbidden",
+        "error",
+        "file-forbidden",
+        "thumb-pending",
+        "thumb-ready",
+        "thumb-failed",
+        "thumb-none",
+        "ready"
+      ],
+      "preview": {
+        "loading": "loading",
+        "forbidden": "disabled",
+        "error": "error",
+        "file-forbidden": "disabled",
+        "thumb-pending": "loading",
+        "thumb-ready": "default",
+        "thumb-failed": "error",
+        "thumb-none": "empty",
+        "ready": "default"
+      }
+    },
+    {
+      "id": "workspace-chat.message-markdown",
+      "machine": "./message-markdown.machine",
+      "states": [
+        "streaming",
+        "settled"
+      ],
+      "preview": {
+        "streaming": "loading",
+        "settled": "default"
+      }
+    },
+    {
+      "id": "workspace-chat.turn-error-banner",
+      "machine": "./turn-error-banner.machine",
+      "states": [
+        "hidden",
+        "shown",
+        "detail-open"
+      ],
+      "preview": {
+        "hidden": "empty",
+        "shown": "error",
+        "detail-open": "error"
+      }
+    },
+    {
+      "id": "workspace-chat.offline-banner",
+      "machine": "./offline-banner.machine",
+      "states": [
+        "online",
+        "offline"
+      ],
+      "preview": {
+        "online": "default",
+        "offline": "error"
+      }
+    },
+    {
+      "id": "workspace-chat.connection-banner",
+      "machine": "./connection-banner.machine",
+      "states": [
+        "hidden",
+        "reconnecting"
+      ],
+      "preview": {
+        "hidden": "default",
+        "reconnecting": "loading"
+      }
+    },
+    {
+      "id": "workspace-chat.readonly-banner",
+      "machine": "./readonly-banner.machine",
+      "states": [
+        "hidden",
+        "readonly"
+      ],
+      "preview": {
+        "hidden": "default",
+        "readonly": "disabled"
+      }
+    },
+    {
+      "id": "workspace-chat.fold",
+      "machine": "./fold.machine",
+      "states": [
+        "collapsed",
+        "expanded"
+      ],
+      "preview": {
+        "collapsed": "default",
+        "expanded": "hover"
+      }
+    }
+  ],
+  "tests": {
+    "machine": "src/weights/workspace-chat/machine.test.ts: 23 passed",
+    "perWeightMachine": "src/weights/workspace-chat/per-weight.machine.test.ts: 8 passed (negative control included)",
+    "manifest": "src/weights/workspace-chat/manifest.test.ts: 3 passed (bidirectional machine<->states mapping + negative control)",
+    "tuiRendering": "src/weights/workspace-chat/weights.tui.test.tsx: 18 passed (negative control included)",
+    "existingDomainSpotChecks": [
+      "src/screens/commands-states.test.tsx 6/6",
+      "src/screens/attachment-row.tui.test.tsx + session-freeze.tui.test.tsx combined 26/26"
+    ]
+  },
+  "gates": {
+    "nsh check": "No type errors in .",
+    "ui-composition-lint": "0 new violations (baseline 435, 118 files = 69 screens + 49 Weight files, 25 registered Weights)",
+    "gen-weight-registry --check": "up to date (2 domains: example, workspace-chat)",
+    "kit-size-lint": "clean",
+    "kit-icon-lint": "clean",
+    "kit-imports": "clean",
+    "git diff --check": "clean"
+  },
+  "uncovered": [
+    "Existing 47 baseline bare-signal entries in web/src/screens are resolved by this lane (lint reports them as resolved; baseline not tightened here to avoid cross-lane baseline conflict, run --update-baseline at merge)",
+    "Browser (web-target) pixel screenshots 1280/390 dark/light not captured in this lane; TUI fixture tests cover state rendering",
+    "Some Weight components still derive state via pure helpers in machine.ts + createDerivedController rather than a single createWeightController instance per machine; transitions dispatch through pure machines, helpers are stateless derivations"
+  ],
+  "noFakeScreenshots": true,
+  "weightsCount": 24
+}
