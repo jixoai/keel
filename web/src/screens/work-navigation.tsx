@@ -1,5 +1,5 @@
 // #228 Phase 3 · 2026-12-14：一份 Session 索引，三种工作投影；项目与 Pin 仅读写既有服务端契约。
-import { Clipboard, cleanup, effect, LayoutAnimation, platform, reduceMotion, signal, Text, View } from "nsh";
+import { Clipboard, cleanup, effect, LayoutAnimation, platform, reduceMotion, signal, Text, untracked, View } from "nsh";
 import { t } from "nsh/i18n";
 import { tCount } from "../ui/locale";
 import type { SessionSummary } from "../data/contract";
@@ -71,6 +71,36 @@ import { canFreezeSession, openSessionFreeze } from "./session-freeze";
 import { ProjectSandboxesSection, SandboxGrantSheets, openBotSandboxes, openSessionSandboxes } from "./sandbox-grants";
 import { queueDetailText, runStateText, sessionState } from "../ui/run-state";
 import { PluginSidebarSlot } from "../plugins/slots";
+import { createWeightController } from "../weights/runtime";
+import { machine as workNavigationMachine, workNavigationStateOf, type WorkNavigationFacts, type WorkNavigationState } from "../weights/workspace-nav/work-navigation.machine";
+import { machine as workModeMachine, type WorkModeState } from "../weights/workspace-nav/work-mode.machine";
+import { machine as rosterMachine, rosterStateOf, type RosterState } from "../weights/workspace-nav/roster.machine";
+import { machine as rosterEntryMachine, rosterEntryStateOf } from "../weights/workspace-nav/roster-entry.machine";
+import { machine as projectCreateMachine, projectCreateStateOf, type ProjectCreateState } from "../weights/workspace-nav/project-create.machine";
+import { machine as rowInteractionMachine, rowInteractionFactsAfter, rowInteractionStateOf, type RowInteractionState } from "../weights/workspace-nav/row-interaction.machine";
+import { machine as projectBotGroupMachine, projectBotGroupStateOf } from "../weights/workspace-nav/project-bot-group.machine";
+import type { WeightPort } from "../weights/types";
+import {
+  ROSTER_PAGE,
+  expandRoster as expandRosterView,
+  loadMoreRoster as loadMoreRosterView,
+  projectCreateSubmitting,
+  rosterExpandedBotId,
+  rosterLimitOf as rosterLimitInView,
+  teamsSlowFlag,
+  toggleRosterExpanded,
+  workSandboxProjectId,
+  rowInteractionFactOf,
+  rowHoverEnter,
+  rowHoverLeave,
+  rowFocusIn,
+  rowFocusOut,
+  rowMenuOpen,
+  rowMenuClose,
+  projectGroupFactOf,
+  toggleProjectGroupFact,
+  syncProjectGroupLocated,
+} from "../data/work-navigation-view";
 
 // Account-scoped search text and New Project draft live on the store so its
 // registered session teardown clears them on logout/account switch.
@@ -90,9 +120,39 @@ const {
   memberIds,
   createError,
 } = workNavigation;
-const creating = signal(false);
-/** The Project whose Sandbox tab sheet is open (null = closed). */
-const projectSandboxTarget = signal<WorkProject | null>(null);
+/** The New Project sheet's submitting flag + the Project whose Sandbox sheet is
+ * open: both are Weight-machine backed (ProjectCreateMachine's `submitting`
+ * state; WorkNavigationMachine's `sandbox-open`). */
+const creating = () => projectCreateSubmitting();
+const projectSandboxTarget = (): WorkProject | null => {
+  const id = workSandboxProjectId();
+  return id ? workNavigation.projects().find((project) => project.projectId === id) ?? null : null;
+};
+
+// ---- machine controllers (#717, Keel-Weight) -------------------------------
+const workNavPort: WeightPort = {
+  "persist-mode": (effect) => workNavigation.selectMode(String(effect.detail ?? "bots") as WorkMode),
+  "clear-selection": () => workNavigation.selectedSessionId.set(null),
+  "ensure-data": (effect) => {
+    const mode = String(effect.detail ?? "");
+    void workNavigation.refresh();
+    if (mode === "sessions") void store.refreshSessions();
+  },
+  "set-query": (effect) => workNavigation.searchText.set(String(effect.detail ?? "")),
+  search: (effect) => {
+    const text = String(effect.detail ?? "");
+    if (text.length >= 2) void sessionQueryAccess.search(text);
+  },
+  "clear-search": () => sessionQueryAccess.clear(),
+  "open-sandbox": (effect) => workSandboxProjectId.set(String(effect.detail ?? "")),
+  "close-sandbox": () => workSandboxProjectId.set(null),
+  "sync-active": () => {},
+};
+const workNavController = createWeightController<WorkNavigationState, Parameters<typeof workNavigationMachine.transition>[1]>(workNavigationMachine, workNavPort);
+const modeController = createWeightController<WorkModeState, Parameters<typeof workModeMachine.transition>[1]>(workModeMachine);
+const rosterController = createWeightController<RosterState, Parameters<typeof rosterMachine.transition>[1]>(rosterMachine);
+const rosterEntryController = createWeightController<"collapsed" | "permission" | "loading" | "error" | "empty" | "ready", Parameters<typeof rosterEntryMachine.transition>[1]>(rosterEntryMachine);
+const projectCreateController = createWeightController<ProjectCreateState, Parameters<typeof projectCreateMachine.transition>[1]>(projectCreateMachine);
 
 const botTitle = (row: SessionSummary): string => row.bot?.name || t("work.row.unassignedBot");
 const preview = (row: SessionSummary): string => plainPreview(row.lastMessage) || t("work.row.noMessages");
@@ -119,22 +179,23 @@ const relativeTime = (value?: string): string => {
 
 // The roster's view state: one expanded employee (the group below its row),
 // and how many of that employee's Sessions the group shows. First 5, then +5.
-const ROSTER_PAGE = 5;
+// Expanded id + paging live in the view seam (`data/work-navigation-view.ts`),
+// the roster phase is the RosterMachine's, the expanded group face is the
+// RosterEntryMachine's.
 /** A team-index read that has not settled within this window degrades the
  * roster to the flat list with its reason instead of keeping skeletons up
  * forever; a late answer still regroups the next render. */
 const TEAMS_PENDING_GRACE_MS = 4000;
-const teamsSlow = signal(false);
-const rosterExpanded = signal<string | null>(null);
-const rosterLimits = signal<Record<string, number>>({});
-const rosterLimitOf = (botId: string): number => rosterLimits()[botId] ?? ROSTER_PAGE;
+const teamsSlow = () => teamsSlowFlag();
+const rosterExpanded = () => rosterExpandedBotId();
+const rosterLimitOf = (botId: string): number => rosterLimitInView(botId);
 const toggleRoster = (botId: string): void => {
-  const next = rosterExpanded() === botId ? null : botId;
-  rosterExpanded.set(next);
-  if (next) rosterLimits.update((map) => ({ ...map, [next]: map[next] ?? ROSTER_PAGE }));
+  toggleRosterExpanded(botId);
+  rosterController.dispatch({ type: "toggle", botId });
 };
 const loadMoreRoster = (botId: string): void => {
-  rosterLimits.update((map) => ({ ...map, [botId]: (map[botId] ?? ROSTER_PAGE) + ROSTER_PAGE }));
+  loadMoreRosterView(botId);
+  rosterController.dispatch({ type: "load-more", botId });
 };
 const openDraft = (botId: string, archived: boolean): void => {
   // An archived employee never gets a draft page, and neither does a decision
@@ -145,7 +206,8 @@ const openDraft = (botId: string, archived: boolean): void => {
     store.openBot(botId);
     return;
   }
-  rosterExpanded.set(botId);
+  expandRosterView(botId);
+  rosterController.dispatch({ type: "expand", botId });
   workDraft.open(botId);
 };
 const rosterTitleOf = (group: RosterGroup): string => {
@@ -311,13 +373,22 @@ function SessionWorkRow(props: {
   located?: boolean;
 }) {
   const pinned = workNavigation.isPinned(props.row.sessionId);
-  const menuOpen = signal(false);
+  // Hover / focus / menu facts live in the view seam; the RowInteractionMachine
+  // derives the row's visible interaction phase (menu-open > focus > hover).
+  const rowKey = `session:${props.row.sessionId}`;
+  const rowFacts = () => rowInteractionFactOf(rowKey);
+  const rowController = createWeightController<RowInteractionState, Parameters<typeof rowInteractionMachine.transition>[1]>(rowInteractionMachine);
+  const menuOpen = () => rowFacts().menuOpen;
+  const setMenuOpen = (open: boolean) => {
+    if (open) rowMenuOpen(rowKey);
+    else rowMenuClose(rowKey);
+  };
   // Desktop rows keep secondary actions out of the scan path: the trailing
   // menu appears while the pointer or keyboard focus is on the row (or the
   // row is the open one). Touch layouts have no hover, so they keep it
   // visible; the control stays mounted either way (tests and Tab reach it).
-  const hovered = signal(false);
-  const focused = signal(false);
+  const hovered = () => rowFacts().hovered;
+  const focused = () => rowFacts().focused;
   const touchLayout = () => isMobile() || !platform.desktop || platform.idiom === "terminal";
   const menuVisible = () =>
     touchLayout() ||
@@ -355,10 +426,10 @@ function SessionWorkRow(props: {
       role="button"
       focusable
       onPress={props.onSelect}
-      onMouseEnter={() => hovered.set(true)}
-      onMouseLeave={() => hovered.set(false)}
-      onFocus={() => focused.set(true)}
-      onBlur={() => focused.set(false)}
+      onMouseEnter={() => rowHoverEnter(rowKey)}
+      onMouseLeave={() => rowHoverLeave(rowKey)}
+      onFocus={() => rowFocusIn(rowKey)}
+      onBlur={() => rowFocusOut(rowKey)}
       accessibilityLabel={t("work.row.openA11y", { title: sessionTitle(props.row) })}
       accessibilityState={{ selected: props.activeId === props.row.sessionId || props.located === true }}
       selectedStyle={{ backgroundColor: color.selected }}
@@ -435,7 +506,7 @@ function SessionWorkRow(props: {
             testID={`session-row-menu-${props.row.sessionId}`}
             icon="dots"
             label={t("work.row.menuA11y", { title: sessionTitle(props.row) })}
-            onPress={() => menuOpen.set(true)}
+            onPress={() => setMenuOpen(true)}
             style={[touchTargetStyle(isMobile()), { opacity: menuVisible() ? 1 : 0 }]}
           />
         }
@@ -446,7 +517,7 @@ function SessionWorkRow(props: {
           size="sm"
           label={t("work.row.menuShort")}
           accessibilityLabel={t("work.row.menuA11y", { title: sessionTitle(props.row) })}
-          onPress={() => menuOpen.set(true)}
+          onPress={() => setMenuOpen(true)}
           style={{ opacity: menuVisible() ? 1 : 0 }}
         />
       </If>
@@ -455,7 +526,7 @@ function SessionWorkRow(props: {
   return (
     <ContextMenu
       open={menuOpen()}
-      onOpenChange={(open) => menuOpen.set(open)}
+      onOpenChange={(open) => setMenuOpen(open)}
       accessibilityLabel={t("work.row.menuA11y", { title: sessionTitle(props.row) })}
       trigger={row}
       items={[
@@ -580,7 +651,7 @@ function ProjectCreateSheet() {
       createError.set("请同时填写两个渐变色，并使用 #RGB 或 #RRGGBB 格式。");
       return;
     }
-    creating.set(true);
+    projectCreateSubmitting.set(true);
     createError.set(null);
     try {
       // The editor keeps the text/emoji + style controls, but the persisted
@@ -623,7 +694,7 @@ function ProjectCreateSheet() {
       createError.set(message);
       store.flash({ tone: "danger", text: `创建项目失败：${message}` });
     } finally {
-      creating.set(false);
+      projectCreateSubmitting.set(false);
     }
   };
   const availableBots = () => botAccess.bots().filter((bot) => !bot.archived);
@@ -758,25 +829,24 @@ function ProjectBotGroup(props: {
 }) {
   const ordered = () => [...props.sessions].sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""));
   const bot = () => ordered()[0]?.bot ?? props.botSummary;
-  const expanded = signal(false);
-  const manuallyCollapsed = signal(false);
-  const menuOpen = signal(false);
+  // Group facts + row interaction live in the view seam; the
+  // ProjectBotGroupMachine derives collapsed / expanded / auto-expanded.
+  const groupKey = `project:${props.project.projectId}:${props.botId}`;
   const latest = () => ordered()[0];
   const others = () => ordered().slice(1);
   const locatedSessionId = () => workNavigation.selectedSessionId();
   const hasLocatedOther = () => others().some((row) => row.sessionId === locatedSessionId());
   effect(() => {
-    if (locatedSessionId()) manuallyCollapsed.set(false);
+    syncProjectGroupLocated(groupKey, hasLocatedOther());
   });
-  const showOthers = () => expanded() || (!manuallyCollapsed() && hasLocatedOther());
-  const toggleOthers = () => {
-    if (showOthers()) {
-      expanded.set(false);
-      manuallyCollapsed.set(true);
-      return;
-    }
-    manuallyCollapsed.set(false);
-    expanded.set(true);
+  const groupState = () => projectBotGroupStateOf(projectGroupFactOf(groupKey));
+  const showOthers = () => groupState() !== "collapsed";
+  const toggleOthers = () => toggleProjectGroupFact(groupKey);
+  const menuFacts = () => rowInteractionFactOf(groupKey);
+  const menuOpen = () => menuFacts().menuOpen;
+  const setMenuOpen = (open: boolean) => {
+    if (open) rowMenuOpen(groupKey);
+    else rowMenuClose(groupKey);
   };
   const header = (
     <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, minHeight: rowHeight.session }}>
@@ -786,14 +856,14 @@ function ProjectBotGroup(props: {
         <Text style={{ fontSize: typeScale.xs, color: color.shellMaterialMuted }}>{bot()?.title || "Bot"}</Text>
       </View>
       {!props.member ? <Badge variant="outline" label="非项目成员 Bot" /> : null}
-      <IconButton testID={`project-bot-menu-${props.project.projectId}-${props.botId}`} icon="dots" label={`Bot 操作 ${bot()?.name ?? "Bot"}`} onPress={() => menuOpen.set(true)} style={touchTargetStyle(isMobile())} />
+      <IconButton testID={`project-bot-menu-${props.project.projectId}-${props.botId}`} icon="dots" label={`Bot 操作 ${bot()?.name ?? "Bot"}`} onPress={() => setMenuOpen(true)} style={touchTargetStyle(isMobile())} />
     </View>
   );
   return (
     <View testID={`project-bot-${props.project.projectId}-${props.botId}`} style={{ flexDirection: "column", gap: space.xs, paddingLeft: space.lg }}>
       <ContextMenu
         open={menuOpen()}
-        onOpenChange={(open) => menuOpen.set(open)}
+        onOpenChange={(open) => setMenuOpen(open)}
         accessibilityLabel={`项目 Bot 操作 ${bot()?.name ?? "Bot"}`}
         trigger={header}
         items={[
@@ -1123,9 +1193,24 @@ function RosterEntry(props: {
   onOpenDetail: () => void;
   onNewSession: () => void;
 }) {
-  const menuOpen = signal(false);
+  const entryKey = `roster:${props.group.bot.botId}`;
+  const entryFacts = () => rowInteractionFactOf(entryKey);
+  const menuOpen = () => entryFacts().menuOpen;
+  const setMenuOpen = (open: boolean) => {
+    if (open) rowMenuOpen(entryKey);
+    else rowMenuClose(entryKey);
+  };
   const bot = () => props.group.bot;
   const rows = () => props.group.sessions;
+  // The expanded group's visible face is the RosterEntryMachine's
+  // (collapsed / permission / loading / error / empty / ready).
+  const entryPhase = () => rosterEntryStateOf({
+    expanded: props.expanded,
+    canRead: can("session.read"),
+    loading: store.sessionsLoading(),
+    error: store.sessionsError() !== null,
+    count: rows().length,
+  });
   const limit = () => rosterLimitOf(bot().botId);
   const shown = () => rows().slice(0, limit());
   const more = () => rows().length > shown().length;
@@ -1143,7 +1228,7 @@ function RosterEntry(props: {
     <View testID={`work-bot-${bot().botId}`} style={{ flexDirection: "column", gap: space.xxs }}>
       <ContextMenu
         open={menuOpen()}
-        onOpenChange={(open) => menuOpen.set(open)}
+        onOpenChange={(open) => setMenuOpen(open)}
         accessibilityLabel={t("work.bots.menuA11y", { name: bot().name })}
         trigger={(
           <View
@@ -1191,7 +1276,7 @@ function RosterEntry(props: {
               testID={`work-bot-menu-${bot().botId}`}
               icon="dots"
               label={t("work.bots.menuA11y", { name: bot().name })}
-              onPress={() => menuOpen.set(true)}
+              onPress={() => setMenuOpen(true)}
               style={touchTargetStyle(isMobile())}
             />
           </View>
@@ -1207,7 +1292,7 @@ function RosterEntry(props: {
           },
         ]}
       />
-      <If when={props.expanded}>
+      <If when={entryPhase() !== "collapsed"}>
         <View
           testID={`work-bot-group-${bot().botId}`}
           style={{
@@ -1227,21 +1312,21 @@ function RosterEntry(props: {
             </Text>
             <Text style={{ fontSize: typeScale.key, color: color.shellMaterialMuted, fontVariant: ["tabular-nums"] }}>{can("session.read") && !store.sessionsLoading() && store.sessionsError() === null ? rows().length : ""}</Text>
           </View>
-          {!can("session.read") ? (
+          {entryPhase() === "permission" ? (
             <Text testID={`work-bot-group-permission-${bot().botId}`} style={{ fontSize: typeScale.xs, color: color.shellMaterialMuted, paddingVertical: space.xs }}>
               {t("work.roster.sessionsPermission")}
             </Text>
-          ) : store.sessionsLoading() && rows().length === 0 ? (
+          ) : entryPhase() === "loading" ? (
             <View testID={`work-bot-group-loading-${bot().botId}`} style={{ flexDirection: "column", gap: space.xs, paddingVertical: space.sm }}>
               <Skeleton width={120} height={10} />
               <Skeleton width={180} height={10} />
             </View>
-          ) : store.sessionsError() !== null && rows().length === 0 ? (
+          ) : entryPhase() === "error" ? (
             <View testID={`work-bot-group-error-${bot().botId}`} style={{ flexDirection: "row", alignItems: "center", gap: space.sm, paddingVertical: space.xs }}>
               <Text style={{ flex: 1, minWidth: 0, fontSize: typeScale.xs, color: color.danger }}>{store.sessionsError() ?? ""}</Text>
               <Button testID={`work-bot-group-retry-${bot().botId}`} variant="ghost" size="sm" icon="refresh" label={t("work.column.loadErrorRetry")} onPress={() => void store.refreshSessions()} />
             </View>
-          ) : rows().length === 0 ? (
+          ) : entryPhase() === "empty" ? (
             <View testID={`work-bot-group-empty-${bot().botId}`} style={{ flexDirection: "column", gap: space.xxs, paddingVertical: space.sm }}>
               <Text style={{ fontSize: typeScale.sm, color: color.foreground }}>{t("work.roster.noSessions")}</Text>
               <Text style={{ fontSize: typeScale.xs, color: color.shellMaterialMuted }}>{t("work.roster.noSessionsHint")}</Text>
@@ -1387,10 +1472,10 @@ export function WorkNavigation(props: { onSelect: (id: string) => void; activeId
   // with the reason (the team read can still settle later and regroup).
   effect(() => {
     if (!(teamsReadable() && !teamsFailed() && botAccess.teamsLoading() && botAccess.teams().length === 0)) {
-      teamsSlow.set(false);
+      teamsSlowFlag.set(false);
       return;
     }
-    const timer = setTimeout(() => teamsSlow.set(true), TEAMS_PENDING_GRACE_MS);
+    const timer = setTimeout(() => teamsSlowFlag.set(true), TEAMS_PENDING_GRACE_MS);
     cleanup(() => clearTimeout(timer));
   });
   const modeCount = (mode: WorkMode): number => {
@@ -1442,10 +1527,12 @@ export function WorkNavigation(props: { onSelect: (id: string) => void; activeId
     createError.set(null);
     if (can("bot.read") && botAccess.bots().length === 0) void botAccess.loadBots();
     createOpen.set(true);
+    projectCreateController.dispatch({ type: "open", sourceSessionId: row?.sessionId ?? null, sourceBotId: row?.bot?.id ?? null });
   };
   const retry = () => void Promise.all([workNavigation.refresh(), store.refreshSessions()]);
   const selectTab = (mode: WorkMode) => {
     if (mode !== workNavigation.mode()) workNavigation.selectedSessionId.set(null);
+    modeController.dispatch({ type: "select", mode: mode as WorkModeState });
     workNavigation.selectMode(mode);
   };
   const projects = () => workNavigation.projects();
@@ -1475,6 +1562,64 @@ export function WorkNavigation(props: { onSelect: (id: string) => void; activeId
       store.flash({ tone: "danger", text: `项目成员更新失败：${error instanceof Error ? error.message : String(error)}` });
     }
   };
+
+  // ---- machine projections (#717, Keel-Weight) ------------------------------
+  // The WorkNavigationMachine derives the column's visible phase; mode tabs
+  // sync into WorkModeMachine; the roster phase syncs into RosterMachine; the
+  // New Project sheet's phase syncs into ProjectCreateMachine.
+  const navigationPhase = () => workNavigationStateOf({
+    allowed: workNavigation.mode() === "bots" ? can("bot.read") : workNavigation.mode() === "projects" ? can("project.read") : can("session.read"),
+    unavailable: workNavigation.mode() === "projects" && !workNavigation.apiAvailable(),
+    error: workNavigation.mode() === "bots" ? botModeError() : workNavigation.mode() === "projects" ? workNavigation.projectsError() !== null : store.sessionsError() !== null,
+    loading: workNavigation.mode() === "bots" ? botModeLoading() : workNavigation.mode() === "projects" ? !workNavigation.projectsResolved() || workNavigation.loading() : isLoading(),
+    count: workNavigation.mode() === "bots" ? roster().length : workNavigation.mode() === "projects" ? workNavigation.projects().length : normalRows().length,
+  });
+  const rosterPhase = () => rosterStateOf({
+    canRead: can("bot.read"),
+    error: botModeError(),
+    loading: botModeLoading(),
+    count: roster().length,
+    teamsReadable: teamsReadable(),
+    teamsFailed: teamsFailed(),
+    teamsSlow: teamsSlow(),
+  });
+  const projectCreatePhase = () => projectCreateStateOf({
+    open: createOpen(),
+    submitting: creating(),
+    error: createError() !== null,
+    iconAvailable: iconImageSaveAvailable(),
+  });
+  effect(() => {
+    untracked(() => modeController.dispatch({ type: "sync", mode: workNavigation.mode() as WorkModeState }));
+  });
+  effect(() => {
+    untracked(() => workNavController.dispatch({ type: "facts", facts: {
+      allowed: workNavigation.mode() === "bots" ? can("bot.read") : workNavigation.mode() === "projects" ? can("project.read") : can("session.read"),
+      unavailable: workNavigation.mode() === "projects" && !workNavigation.apiAvailable(),
+      error: workNavigation.mode() === "bots" ? botModeError() : workNavigation.mode() === "projects" ? workNavigation.projectsError() !== null : store.sessionsError() !== null,
+      loading: workNavigation.mode() === "bots" ? botModeLoading() : workNavigation.mode() === "projects" ? !workNavigation.projectsResolved() || workNavigation.loading() : isLoading(),
+      count: workNavigation.mode() === "bots" ? roster().length : workNavigation.mode() === "projects" ? workNavigation.projects().length : normalRows().length,
+    } }));
+  });
+  effect(() => {
+    untracked(() => rosterController.dispatch({ type: "facts", facts: {
+      canRead: can("bot.read"),
+      error: botModeError(),
+      loading: botModeLoading(),
+      count: roster().length,
+      teamsReadable: teamsReadable(),
+      teamsFailed: teamsFailed(),
+      teamsSlow: teamsSlow(),
+    } }));
+  });
+  effect(() => {
+    untracked(() => projectCreateController.dispatch({ type: "facts", facts: {
+      open: createOpen(),
+      submitting: creating(),
+      error: createError() !== null,
+      iconAvailable: iconImageSaveAvailable(),
+    } }));
+  });
 
   return (
     <View testID="work-navigation" style={{ flexDirection: "column", flex: 1, minWidth: 0 }}>
@@ -1520,14 +1665,14 @@ export function WorkNavigation(props: { onSelect: (id: string) => void; activeId
         />
       </View>
       <ScrollArea testID="work-navigation-scroll" accessibilityLabel={t("work.column.listA11y")} style={{ flex: 1, minHeight: 0 }}>
-        {listLoading() ? <View testID="work-navigation-loading" accessibilityLabel={t("work.column.loadingA11y")} style={{ paddingHorizontal: isMobile() ? workshop.mobileGutter : space.md, paddingVertical: space.md, flexDirection: "column", gap: space.md }}><View style={{ paddingHorizontal: space.xs, paddingVertical: space.xxs }}><Skeleton width={72} height={10} /></View><WorkRowSkeleton /><WorkRowSkeleton /><WorkRowSkeleton /></View> : null}
-        {workNavigation.mode() === "sessions" && !listLoading() && store.sessionsError() && can("session.read") ? (
+        {navigationPhase() === "loading" ? <View testID="work-navigation-loading" accessibilityLabel={t("work.column.loadingA11y")} style={{ paddingHorizontal: isMobile() ? workshop.mobileGutter : space.md, paddingVertical: space.md, flexDirection: "column", gap: space.md }}><View style={{ paddingHorizontal: space.xs, paddingVertical: space.xxs }}><Skeleton width={72} height={10} /></View><WorkRowSkeleton /><WorkRowSkeleton /><WorkRowSkeleton /></View> : null}
+        {workNavigation.mode() === "sessions" && navigationPhase() === "error" ? (
           <Empty testID="work-load-error" accessibilityLabel={t("work.column.loadErrorTitle")} icon="alert" title={t("work.column.loadErrorTitle")} description={store.sessionsError() ?? ""} action={<Button variant="outline" icon="refresh" label={t("work.column.loadErrorRetry")} onPress={retry} />} />
         ) : null}
-        {!listLoading() && !can("session.read") && workNavigation.mode() === "sessions" ? (
+        {navigationPhase() === "denied" && workNavigation.mode() === "sessions" ? (
           <Empty testID="work-permission" accessibilityLabel={t("work.column.permissionTitle")} icon="lock" title={t("work.column.permissionTitle")} description={t("work.column.permissionDescription")} children={<Text style={{ fontFamily: font.mono, fontSize: typeScale.key, color: color.mutedForeground }}>session.read</Text>} />
         ) : null}
-        {!listLoading() && (workNavigation.mode() !== "sessions" || (store.sessionsError() === null && can("session.read"))) ? (
+        {navigationPhase() !== "loading" && (workNavigation.mode() !== "sessions" || (store.sessionsError() === null && can("session.read"))) ? (
           <View style={{ flexDirection: "column", gap: space.md, paddingHorizontal: isMobile() ? workshop.mobileGutter : space.md, paddingTop: space.xs, paddingBottom: space.xl }}>
             {store.sessionsError() !== null && can("session.read") ? (
               <StateNote testID="work-sessions-error" tone="danger" icon="alert" text={t("work.column.loadErrorTitle")}>
@@ -1569,13 +1714,13 @@ export function WorkNavigation(props: { onSelect: (id: string) => void; activeId
             ) : null}
             {workNavigation.mode() === "bots" ? (
               <View testID="work-bots-list" style={{ flexDirection: "column", gap: space.xxs }}>
-                {botModePermission() ? (
+                {rosterPhase() === "denied" ? (
                   <Empty testID="work-roster-permission" accessibilityLabel={t("work.roster.permissionTitle")} icon="lock" title={t("work.roster.permissionTitle")} description={t("work.roster.permissionDescription")} />
                 ) : null}
-                {botModeError() ? (
+                {rosterPhase() === "error" ? (
                   <Empty testID="work-roster-error" accessibilityLabel={t("work.roster.errorTitle")} icon="alert" title={t("work.roster.errorTitle")} description={`${botAccess.botsError()?.message ?? ""}${botAccess.botsError()?.requestId ? ` · ${t("work.roster.errorRequest", { id: botAccess.botsError()?.requestId ?? "" })}` : ""}`} action={<><Button testID="work-roster-retry" variant="outline" icon="refresh" label={t("work.column.loadErrorRetry")} onPress={() => void botAccess.loadBots()} /></>} />
                 ) : null}
-                {botModeEmpty() ? (
+                {rosterPhase() === "empty" ? (
                   <Empty testID="work-roster-empty" accessibilityLabel={t("work.roster.emptyTitle")} icon="bot" title={search() ? t("work.column.emptySearchTitle") : t("work.roster.emptyTitle")} description={search() ? t("work.roster.emptySearchHint") : t("work.roster.emptyBody")} action={<>{!search() && canCreateBotIdentity() ? (
                         <Button testID="work-roster-empty-create" icon="plus" label={t("work.roster.newEmployee")} onPress={() => openBotCreateDialog()} />
                       ) : null}</>} />
@@ -1679,12 +1824,18 @@ export function WorkNavigation(props: { onSelect: (id: string) => void; activeId
                       const newest = () => projectLast().get(project().projectId);
                       const highlighted = () => workNavigation.selectedProjectId() === project().projectId;
                       const members = () => details()[project().projectId]?.members ?? [];
-                      const projectMenuOpen = signal(false);
+                      const projectKey = `project-row:${project().projectId}`;
+                      const projectMenuFacts = () => rowInteractionFactOf(projectKey);
+                      const projectMenuOpen = () => projectMenuFacts().menuOpen;
+                      const setProjectMenuOpen = (open: boolean) => {
+                        if (open) rowMenuOpen(projectKey);
+                        else rowMenuClose(projectKey);
+                      };
                       return (
                         <View testID={`work-project-${project().projectId}`} style={{ flexDirection: "column", gap: space.sm, paddingBottom: space.sm }}>
                           <ContextMenu
                             open={projectMenuOpen()}
-                            onOpenChange={(open) => projectMenuOpen.set(open)}
+                            onOpenChange={(open) => setProjectMenuOpen(open)}
                             accessibilityLabel={`项目操作 ${project().name}`}
                             trigger={(
                               <View style={{ flexDirection: "row", alignItems: "center", gap: space.xxs }}>
@@ -1702,7 +1853,7 @@ export function WorkNavigation(props: { onSelect: (id: string) => void; activeId
                                   </View>
                                   <Badge variant="secondary" label={`${botIds().length} Bot`} />
                                 </Button>
-                                <IconButton testID={`work-project-menu-${project().projectId}`} icon="dots" label={`项目操作 ${project().name}`} onPress={() => projectMenuOpen.set(true)} style={touchTargetStyle(isMobile())} />
+                                <IconButton testID={`work-project-menu-${project().projectId}`} icon="dots" label={`项目操作 ${project().name}`} onPress={() => setProjectMenuOpen(true)} style={touchTargetStyle(isMobile())} />
                               </View>
                             )}
                             items={[
@@ -1717,7 +1868,7 @@ export function WorkNavigation(props: { onSelect: (id: string) => void; activeId
                                 label: "Sandbox 授权…",
                                 icon: "shield",
                                 disabled: !can("project.read"),
-                                onSelect: () => projectSandboxTarget.set(project()),
+                                onSelect: () => workSandboxProjectId.set(project().projectId),
                               },
                             ]}
                           />
@@ -1770,7 +1921,7 @@ export function WorkNavigation(props: { onSelect: (id: string) => void; activeId
         title={projectSandboxTarget()?.name ?? t("sandbox.project.sheetTitle")}
         description={t("sandbox.project.sheetDescription")}
         onOpenChange={(open) => {
-          if (!open) projectSandboxTarget.set(null);
+          if (!open) workSandboxProjectId.set(null);
         }}
         testID="project-sandboxes-sheet"
       >

@@ -43,6 +43,14 @@ import {
   WORKSPACE_SHELL_MAIN_MIN_WIDTH_PX,
   WORKSPACE_SHELL_SINGLE_COLUMN_MAX_PX,
 } from "../ui/kit";
+import { createWeightController } from "../weights/runtime";
+import {
+  machine as columnsMachine,
+  workspaceColumnsStateOf,
+  type WorkspaceColumnsFacts,
+  type WorkspaceColumnsState,
+} from "../weights/workspace-nav/workspace-columns.machine";
+import type { WeightPort } from "../weights/types";
 
 const SIDE_PANE_MIN_WIDTH_PX = paneWidth.extensionRail.min;
 const SIDE_PANE_MAX_RATIO = paneMaxRatio.extensionRail;
@@ -68,6 +76,23 @@ export interface WorkspaceColumnsProps {
 }
 
 export function WorkspaceColumns(props: WorkspaceColumnsProps) {
+  // Measured widths are per-page-instance layout facts (a fresh mount starts
+  // unmeasured); the WorkspaceColumnsMachine derives the visible layout
+  // (single-column / split / split-with-side-pane) and its pane-intent +
+  // width-persistence effects.
+  const columnsPort: WeightPort = {
+    "pane-intent": (effect) => props.onSidePaneOpenChange(String(effect.detail ?? "") === "open"),
+    "persist-width": (effect) => {
+      const [key, raw] = String(effect.detail ?? "").split(":");
+      const width = Number(raw);
+      if (!Number.isFinite(width)) return;
+      const storageKey = key === "secondaryNav" ? PANE_WIDTH_STORAGE_KEYS.secondaryNav : PANE_WIDTH_STORAGE_KEYS.extensionRail;
+      void Storage.setItem(storageKey, String(width)).catch(() => {
+        /* a host without storage just forgets the choice */
+      });
+    },
+  };
+  const columnsController = createWeightController<WorkspaceColumnsState, Parameters<typeof columnsMachine.transition>[1]>(columnsMachine, columnsPort);
   const shellWidthPx = signal(0);
   const sidebarWidthPx = signal<number>(paneWidth.secondaryNav.default);
   const sidePaneWidthPx = signal(0);
@@ -163,16 +188,12 @@ export function WorkspaceColumns(props: WorkspaceColumnsProps) {
   const commitSidebarWidth = (nextWidthPx: number) => {
     const next = Math.min(clampPaneWidth(nextWidthPx, sidebarRangePx()), sidebarFitMaxPx());
     sidebarWidthPx.set(next);
-    void Storage.setItem(PANE_WIDTH_STORAGE_KEYS.secondaryNav, String(next)).catch(() => {
-      /* a host without storage just forgets the choice */
-    });
+    columnsController.dispatch({ type: "width-sidebar", width: next });
   };
   const commitSidePaneWidth = (nextWidthPx: number) => {
     const next = clampPaneWidth(nextWidthPx, sidePaneRangePx());
     sidePaneWidthPx.set(next);
-    void Storage.setItem(PANE_WIDTH_STORAGE_KEYS.extensionRail, String(next)).catch(() => {
-      /* a host without storage just forgets the choice */
-    });
+    columnsController.dispatch({ type: "width-side-pane", width: next });
   };
 
   const stepSidebarWidth = (command: ResizeHandleCommand) =>
@@ -253,12 +274,40 @@ export function WorkspaceColumns(props: WorkspaceColumnsProps) {
     return () => clearTimeout(timer);
   });
 
+  // Live layout facts sync into the WorkspaceColumnsMachine; the phase below
+  // reads the machine's state.
+  effect(() => {
+    columnsController.dispatch({
+      type: "facts",
+      facts: {
+        singleColumn: singleColumn(),
+        sidePaneOpen: props.sidePaneOpen && cardFitsPx(),
+        cardFits: cardFitsPx(),
+      },
+    });
+  });
+  const columnsPhase = (): WorkspaceColumnsState =>
+    workspaceColumnsStateOf({
+      singleColumn: singleColumn(),
+      sidePaneOpen: props.sidePaneOpen && cardFitsPx(),
+      cardFits: cardFitsPx(),
+    });
   const sidePaneHandleIndex = () => (props.sidebar ? 1 : 0);
 
   return (
     <View
       testID={props.testID ?? "workspace-content"}
-      onLayout={(event) => shellWidthPx.set(event.bounds.size.width)}
+      onLayout={(event) => {
+        shellWidthPx.set(event.bounds.size.width);
+        columnsController.dispatch({
+          type: "facts",
+          facts: {
+            singleColumn: singleColumn(),
+            sidePaneOpen: props.sidePaneOpen && cardFitsPx(),
+            cardFits: cardFitsPx(),
+          },
+        });
+      }}
       // The route root sits directly under the shell's FilledContent: it is
       // transparent so the floating card's surface and ambient light show
       // through (floating canvas audit, design §4), while the columns keep
@@ -271,7 +320,7 @@ export function WorkspaceColumns(props: WorkspaceColumnsProps) {
       }}
     >
       <If
-        when={singleColumn()}
+        when={columnsPhase() === "single-column"}
         else={
           <ResizablePanelGroup
             axis="horizontal"
