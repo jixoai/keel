@@ -27,6 +27,7 @@ import {
   type ApplyResult,
   type ProjectionOptions,
 } from "./projection";
+import { isTurnBoundaryEvent } from "./events";
 
 export type EngineOptions = ProjectionOptions;
 
@@ -880,7 +881,7 @@ export class ChatSurfaceEngine implements SurfaceEngine {
     }
     let index = 0;
     for (const event of page.events) {
-      if (event.kind !== "user.message") continue;
+      if (!isTurnBoundaryEvent(event)) continue;
       ordinalsBySeq.set(event.seq, first + index);
       index += 1;
     }
@@ -1107,18 +1108,18 @@ export class ChatSurfaceEngine implements SurfaceEngine {
 function secondTurnBoundarySeq(events: readonly WireEvent[]): number {
   let seen = 0;
   for (const event of events) {
-    if (event.kind !== "user.message") continue;
+    if (!isTurnBoundaryEvent(event)) continue;
     seen += 1;
     if (seen === 2) return event.seq;
   }
   return 0;
 }
 
-/** First user.message seq in a page (fallback: first event seq): the start
- * of the first newer turn the page adds. */
+/** First non-guide user.message seq in a page (fallback: first event seq): the
+ * start of the first newer turn the page adds. */
 function firstTurnBoundarySeq(events: readonly WireEvent[]): number {
   for (const event of events) {
-    if (event.kind === "user.message") return event.seq;
+    if (isTurnBoundaryEvent(event)) return event.seq;
   }
   return events.length ? events[0]!.seq : 0;
 }
@@ -1140,7 +1141,7 @@ function dedupeBySeq(events: readonly WireEvent[]): WireEvent[] {
 function countTurnBoundaries(events: readonly WireEvent[]): number {
   let count = 0;
   for (const event of events) {
-    if (event.kind === "user.message") count += 1;
+    if (isTurnBoundaryEvent(event)) count += 1;
   }
   return count;
 }

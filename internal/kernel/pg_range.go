@@ -62,6 +62,7 @@ func (s *PGStore) LoadTurnBoundaries(ctx context.Context, tenantID, sessionID uu
 	}
 	query := `SELECT seq FROM events
 		WHERE tenant_id = $1 AND session_id = $2 AND kind = 'user.message'
+		  AND COALESCE(payload->>'delivery', '') <> 'guide'
 		  AND ($3 <= 0 OR seq > $3)
 		  AND ($4 <= 0 OR seq < $4)
 		ORDER BY seq ` + order + ` LIMIT $5`
@@ -95,6 +96,7 @@ func (s *PGStore) CountTurnBoundaries(ctx context.Context, tenantID, sessionID u
 	if err := s.db.QueryRow(ctx,
 		`SELECT COUNT(*) FROM events
 		 WHERE tenant_id = $1 AND session_id = $2 AND kind = 'user.message'
+		   AND COALESCE(payload->>'delivery', '') <> 'guide'
 		   AND ($3 <= 0 OR seq < $3)`,
 		tenantID, sessionID, beforeSeq).Scan(&count); err != nil {
 		return 0, fmt.Errorf("kernel: count turn boundaries: %w", err)

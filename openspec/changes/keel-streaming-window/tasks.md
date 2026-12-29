@@ -185,3 +185,16 @@
       - P3 fixture `lastOrdinal` clamped, `before=` past tail `hasNewer=false`,
         design `loadNewer` cursor described accurately, `sentinelLoadDecision`
         drops unused `previous` arg and documents the pure latch.
+- [x] 7.12 Review round 3 (5404d701, head `69edb254b`):
+      - Ordinals for non-user-message turns: `manual_compact` maintenance
+        turns and unanchored turns take a negative non-session display value
+        and never consume/shift a session ordinal; turns anchored to a
+        committed boundary take its absolute ordinal; live non-guide
+        `user.message` beyond the known set is assigned `floor + 1`; implicit
+        single-segment sessions keep ordinal 1.
+      - Guide inputs excluded from turn boundaries consistently: kernel
+        `LoadTurnBoundaries`/`CountTurnBoundaries` (SQLite/PG/Mem) and the
+        client `isTurnBoundaryEvent` (engine page ordinal map/counts and
+        projection) share the non-guide `user.message` rule.
+      - P3: `knownTurnCount` floor path pinned by mutation (disabling it now
+        fails the ordinal tests).

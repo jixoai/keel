@@ -32,6 +32,7 @@ import type {
   DecisionQuestionView,
   Delivery,
   TurnOrigin,
+  WireEvent,
 } from "./types";
 
 export const TURN_ORIGINS: readonly TurnOrigin[] = [
@@ -156,6 +157,17 @@ export function parseUserMessage(payload: unknown): ParsedUserMessage {
     turnId: str(p.turnId),
     timestamp: plausibleTimestamp(p.timestamp) ?? plausibleTimestamp(p.createdAt),
   };
+}
+
+/**
+ * A committed session turn boundary: a non-guide `user.message` (jixoai/keel#687
+ * review). Guide inputs merge into the running turn and open no turn segment,
+ * so the server's `LoadTurnBoundaries`/`CountTurnBoundaries` and the chat
+ * surface count the same boundary set.
+ */
+export function isTurnBoundaryEvent(event: WireEvent): boolean {
+  if (event.kind !== "user.message") return false;
+  return parseUserMessage(event.payload).delivery !== "guide";
 }
 
 export interface ParsedToolCall {

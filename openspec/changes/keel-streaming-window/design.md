@@ -12,7 +12,11 @@ A turn in Keel is identified by its `user.message` (the chat surface derives
 `t_<seq>` when no explicit `turnId` is present; queue/guide consumption and
 `run.finished` attach to the newest open turn). The backend therefore defines:
 
-- **turn boundary event**: `kind = 'user.message'`.
+- **turn boundary event**: `kind = 'user.message'` committed with a delivery
+  other than `guide` (a guide/steer input merges into the running turn and
+  opens no turn segment, so it is excluded from `LoadTurnBoundaries`,
+  `CountTurnBoundaries` and page ordinals; the chat surface's
+  `isTurnBoundaryEvent` applies the same rule).
 - A **segment** starts at a `user.message` seq and covers every event up to
   (not including) the next `user.message`.
 - A session with no `user.message` (e.g. only system/compaction rows) is one
@@ -218,14 +222,21 @@ export interface WindowState {
   `projection.retainedEventRanges()` / the engine's `retainedSeqRanges()` (the
   actual retained turn seq ranges), not against the watermark, so an open tail
   kept across a sliding gap cannot retain evicted turns' events or indexes.
-- **Ordinals** (`jixoai/keel#687` P2): a page's server `firstOrdinal` /
-  `lastOrdinal` metadata yields a boundary-seq -> ordinal map and a
-  `knownTurnCount` floor. Retained turns keep their previous ordinal across
-  rebuilds; page turns take their exact server ordinal; turns observed beyond
-  the known set (live frames / resync) number from the floor
-  (`previousOrdinal + 1`), so a window slide or gap refill never renumbers a
-  new turn from `firstOrdinal - 1` and never duplicates an ordinal. Sources
-  without ordinal metadata keep the legacy sequential window numbering.
+- **Ordinals** (`jixoai/keel#687` P2 + review): a page's server
+  `firstOrdinal` / `lastOrdinal` metadata yields a boundary-seq -> ordinal map
+  and a `knownTurnCount` floor. Retained turns keep their previous display
+  ordinal across rebuilds. A turn anchored to a committed non-guide
+  `user.message` boundary (by turn start seq or any visible-input seq) takes
+  that boundary's absolute ordinal; a live non-guide `user.message` beyond the
+  known set gets `floor + 1` as its boundary ordinal (so both an immediate turn
+  and a later queue-drain turn read the same value). Turns that are NOT session
+  turn boundaries — `manual_compact` maintenance turns and unanchored turns —
+  never consume or shift a session ordinal; they take a negative,
+  decreasing non-session display value (never rendered; `manual_compact` turns
+  render as a maintenance row, not an assistant header). An implicit
+  no-boundary session (`Sessions without user.message page as one segment`)
+  keeps the server's ordinal 1 for its single turn. Sources without ordinal
+  metadata keep the legacy sequential window numbering.
 - **trimTurns eviction callback**: `ProjectionOptions.onEvictedTurns?: (turnIds:
   string[]) => void` so the host (web adapter) can delete attachments/tool
   result entries for evicted turns.

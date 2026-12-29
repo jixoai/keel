@@ -586,6 +586,81 @@ func TestRangeTenantAndSessionIsolation(t *testing.T) {
 	}
 }
 
+// TestRangeGuideIsNotATurnBoundary pins the server/client agreement
+// (jixoai/keel#687 review): a user.message committed with delivery="guide"
+// steers the running turn and opens no new turn segment, so it is excluded
+// from LoadTurnBoundaries, CountTurnBoundaries and therefore from page
+// ordinal metadata (SQLite/PG/Mem share this rule).
+func TestRangeGuideIsNotATurnBoundary(t *testing.T) {
+	f := newSQLiteLogFixture(t)
+	kern := New(f.log, Options{})
+	ctx := f.ctx
+	// Turn 1: q1, assistant tool_use, then a guide injected into the same turn.
+	seedRangeTurns(t, f, 1, nil)
+	txn, err := f.log.BeginSession(ctx, f.tenant, f.session)
+	if err != nil {
+		t.Fatal(err)
+	}
+	guide, _ := json.Marshal(map[string]any{"text": "steer left", "requestId": "req-guide", "delivery": "guide"})
+	if _, err := txn.Append(ctx, KindUserMessage, guide, ""); err != nil {
+		t.Fatalf("append guide: %v", err)
+	}
+	if err := txn.Commit(ctx); err != nil {
+		t.Fatalf("commit guide: %v", err)
+	}
+	// Turn 2: q2 (queue) with its answer.
+	seedRangeTurnsIn(t, f.log, ctx, f.tenant, f.session, 1, "second")
+	// The guide was appended while the turn was idle per projection rules, but
+	// the boundary rule is payload-based: any delivery="guide" user.message is
+	// excluded regardless of timing.
+
+	bounds, err := f.log.LoadTurnBoundaries(ctx, f.tenant, f.session, 0, 0, 100, false)
+	if err != nil {
+		t.Fatalf("LoadTurnBoundaries: %v", err)
+	}
+	own, err := f.log.LoadEvents(ctx, f.tenant, f.session, 0, 1000)
+	if err != nil {
+		t.Fatalf("LoadEvents: %v", err)
+	}
+	want := make([]int64, 0, 2)
+	for _, ev := range own {
+		if ev.Kind != KindUserMessage {
+			continue
+		}
+		var p struct {
+			Delivery string `json:"delivery"`
+		}
+		_ = json.Unmarshal(ev.Payload, &p)
+		if p.Delivery == DeliveryGuide {
+			continue
+		}
+		want = append(want, ev.Seq)
+	}
+	if len(want) != 2 {
+		t.Fatalf("fixture boundaries = %v, want 2 non-guide user.message rows", want)
+	}
+	if len(bounds) != len(want) {
+		t.Fatalf("LoadTurnBoundaries = %v, want %v (guide excluded)", bounds, want)
+	}
+	for i := range bounds {
+		if bounds[i] != want[i] {
+			t.Fatalf("boundaries[%d] = %d, want %d", i, bounds[i], want[i])
+		}
+	}
+	count, err := f.log.CountTurnBoundaries(ctx, f.tenant, f.session, 0)
+	if err != nil || count != 2 {
+		t.Fatalf("CountTurnBoundaries = %d (err %v), want 2 (guide excluded)", count, err)
+	}
+	// The range tail page holds both real turns and labels them 1..2.
+	res, events := collectRange(t, kern, f.scope(), EventRangeQuery{Turns: 100})
+	if res.FirstOrdinal != 1 || res.LastOrdinal != 2 {
+		t.Fatalf("tail ordinals = %d..%d, want 1..2", res.FirstOrdinal, res.LastOrdinal)
+	}
+	if len(events) == 0 || res.Count != len(events) {
+		t.Fatalf("tail page events = %d (count %d)", len(events), res.Count)
+	}
+}
+
 func TestRangeBoundariesQuery(t *testing.T) {
 	f := newSQLiteLogFixture(t)
 	seedRangeTurns(t, f, 5, nil)

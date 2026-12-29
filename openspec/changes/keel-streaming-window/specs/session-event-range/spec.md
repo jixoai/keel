@@ -14,15 +14,22 @@ log.
 The server MUST expose `GET /v1/sessions/{id}/events/range` with `before=<seq>`
 (older), `after=<seq>` (newer) or neither (tail), plus `turns=<n>` (default
 100, 1..500). `before`+`after` together MUST answer 400. A turn boundary MUST
-be a `user.message`; a segment spans from a `user.message` to the next one.
-Sessions without `user.message` page as one segment. Compaction/bookkeeping
-events stay in their segment; an open turn is the last segment.
+be a non-guide `user.message`; a segment spans boundary to next. Sessions
+without boundaries page as one segment; compaction events stay in their
+segment and an open turn is the last segment.
 
 #### Scenario: newest tail page
 - **WHEN** a 10,000-turn session is read with no cursor and `turns=100`
 - **THEN** the response carries the newest 100 `user.message` boundaries and
   every event in their segments, in ascending seq order, with
   `hasOlder=true` and `hasNewer=false`
+
+#### Scenario: guide input is not a turn boundary
+- **WHEN** a session has a `user.message` with `delivery:"guide"` inside a
+  running turn
+- **THEN** that guide input is excluded from `LoadTurnBoundaries`,
+  `CountTurnBoundaries` and page ordinal metadata (it merges into the running
+  turn and opens no segment)
 
 #### Scenario: page older history
 - **WHEN** the client requests `before=<first seq of previous page>` and

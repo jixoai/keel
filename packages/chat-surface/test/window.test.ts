@@ -55,7 +55,10 @@ class PagedFakeSource implements PagedEventSource {
     this.rangeCalls.push({ ...req });
     const turns = req.turns ?? 100;
     const events = this.events;
-    const boundarySeqs = events.filter((e) => e.kind === "user.message").map((e) => e.seq);
+    const boundarySeqs = events
+      .filter((e) => e.kind === "user.message")
+      .filter((e) => (e.payload as { delivery?: unknown } | null)?.delivery !== "guide")
+      .map((e) => e.seq);
     const ordinalOfBoundary = (seq: number) => boundarySeqs.indexOf(seq) + 1;
     const startOfTurn = (turnIndex: number): number => {
       const b = boundarySeqs[turnIndex];
@@ -459,6 +462,102 @@ describe("windowed mode", () => {
     }
     const q501 = engine.view().turns.find((t) => t.visibleInputs[0]?.text === "question 1" && t.ordinal === 501);
     expect(q501).toBeDefined();
+    engine.disconnect();
+  });
+
+  test("manual compaction after the tail keeps non-session ordinals and live q501 gets 501", async () => {
+    const events = buildTurns(500);
+    const lastSeq = events[events.length - 1]!.seq;
+    events.push(compaction(lastSeq + 1, { summary: "manual compact", status: "completed", manual: true, operationId: "op-1" }));
+    const source = new PagedFakeSource(events);
+    const engine = new ChatSurfaceEngine({ sessionId: "s-compact-live", windowTurns: 300, pageTurns: 100 });
+    await engine.attachWindowed(source, { pageTurns: 100, windowTurns: 300 });
+    const view = engine.view();
+    const q500 = view.turns.find((t) => t.visibleInputs[0]?.text === "question 500");
+    const compact = view.turns.find((t) => t.origin === "manual_compact");
+    expect(q500?.ordinal).toBe(500);
+    // A maintenance turn is not a server turn boundary: it takes a non-session
+    // display value instead of consuming session ordinal 501.
+    expect(compact).toBeDefined();
+    expect(compact!.ordinal).toBeLessThanOrEqual(0);
+    // A live queue input after the compaction is server boundary 501.
+    const live = buildTurns(1).map((event, index) => ({ ...event, seq: lastSeq + 2 + index }));
+    for (const event of live) {
+      source.events.push(event);
+      source.emit(event);
+    }
+    const liveTurn = engine.view().turns[engine.view().turns.length - 1]!;
+    expect(liveTurn.visibleInputs[0]!.text).toBe("question 1");
+    expect(liveTurn.ordinal).toBe(501);
+    engine.disconnect();
+  });
+
+  test("manual compaction inside a gap fill does not shift session ordinals", async () => {
+    const events = buildTurns(500);
+    const lastSeq = events[events.length - 1]!.seq;
+    events.push(compaction(lastSeq + 1, { summary: "manual compact", status: "completed", manual: true, operationId: "op-2" }));
+    const source = new PagedFakeSource(events);
+    const engine = new ChatSurfaceEngine({ sessionId: "s-compact-gap", windowTurns: 300, pageTurns: 100 });
+    await engine.attachWindowed(source, { pageTurns: 100, windowTurns: 300 });
+    for (let i = 0; i < 4; i += 1) await engine.loadOlder();
+    const live = buildTurns(1).map((event, index) => ({ ...event, seq: lastSeq + 2 + index }));
+    for (const event of live) {
+      source.events.push(event);
+      source.emit(event);
+    }
+    for (let i = 0; i < 5 && engine.windowState().hasNewer; i += 1) await engine.loadNewer();
+    const view = engine.view();
+    const ord = (text: string) => view.turns.find((t) => t.visibleInputs[0]?.text === text)?.ordinal;
+    expect([ord("question 349"), ord("question 350"), ord("question 351"), ord("question 500"), ord("question 1")]).toEqual([
+      349, 350, 351, 500, 501,
+    ]);
+    const compact = view.turns.find((t) => t.origin === "manual_compact");
+    expect(compact?.ordinal).toBeLessThanOrEqual(0);
+    // Session ordinals are strictly increasing and unique.
+    const sessionOrdinals = view.turns.map((t) => t.ordinal).filter((n) => n > 0);
+    for (let i = 1; i < sessionOrdinals.length; i += 1) {
+      expect(sessionOrdinals[i]).toBeGreaterThan(sessionOrdinals[i - 1]);
+    }
+    engine.disconnect();
+  });
+
+  test("implicit no-user-message session keeps the server's ordinal 1", async () => {
+    const events: WireEvent[] = [
+      assistantMessage(1, { text: "only answer", inputSeqs: [] }),
+      runFinished(2, { stopReason: "done" }),
+    ];
+    const source = new PagedFakeSource(events);
+    const engine = new ChatSurfaceEngine({ sessionId: "s-implicit", windowTurns: 100, pageTurns: 100 });
+    await engine.attachWindowed(source, { pageTurns: 100, windowTurns: 100 });
+    const turns = engine.view().turns;
+    expect(turns).toHaveLength(1);
+    expect(turns[0]!.turnId).toBe("t_1");
+    expect(turns[0]!.ordinal).toBe(1);
+    engine.disconnect();
+  });
+
+  test("guide inputs merge into the running turn and do not shift session ordinals", async () => {
+    const events: WireEvent[] = [
+      userMessage(1, "question 1", { requestId: "r1" }),
+      assistantMessage(2, { text: "working", inputSeqs: [1], stopReason: "tool_use" }),
+      userMessage(3, "guide 1", { requestId: "rg", delivery: "guide" }),
+      assistantMessage(4, { text: "steered", inputSeqs: [1, 3] }),
+      runFinished(5, { stopReason: "done" }),
+      userMessage(6, "question 2", { requestId: "r2" }),
+      assistantMessage(7, { text: "answer 2", inputSeqs: [6] }),
+      runFinished(8, { stopReason: "done" }),
+    ];
+    const source = new PagedFakeSource(events);
+    const engine = new ChatSurfaceEngine({ sessionId: "s-guide-ordinal", windowTurns: 100, pageTurns: 100 });
+    await engine.attachWindowed(source, { pageTurns: 100, windowTurns: 100 });
+    const view = engine.view();
+    expect(view.turns).toHaveLength(2);
+    expect(view.turns.map((t) => t.visibleInputs.map((input) => input.text).join("+"))).toEqual([
+      "question 1+guide 1",
+      "question 2",
+    ]);
+    // The guide is not a server turn boundary: q2 is turn 2, not 3.
+    expect(view.turns.map((t) => t.ordinal)).toEqual([1, 2]);
     engine.disconnect();
   });
 

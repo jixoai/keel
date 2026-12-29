@@ -52,8 +52,19 @@ Retained memory MUST scale with the window size, not total session length.
 #### Scenario: absolute unique ordinals across slide and gap
 - **WHEN** a live turn or resync page arrives after the window slid, then
   `loadNewer()` refills the gap
-- **THEN** retained turns keep their previous ordinals, new turns take their
-  true absolute ordinals, and no ordinal is duplicated
+- **THEN** retained turns keep their previous ordinals, new turn-boundary
+  turns take their true absolute ordinals, and no session ordinal is
+  duplicated or shifted
+
+#### Scenario: non-boundary turns do not consume session ordinals
+- **WHEN** a `manual_compact` maintenance turn (not a server turn boundary)
+  exists after the tail or inside a gap fill, alongside a live queue turn, or
+  a session has no `user.message` (one implicit segment), or a guide input
+  merges into the running turn
+- **THEN** the maintenance/unanchored turn takes a non-session negative
+  display value, the implicit turn keeps server ordinal 1, guide inputs are
+  not counted as boundaries (server and client agree), and every real
+  `user.message` turn keeps its true absolute ordinal
 
 ### Requirement: Full hydrate API preserved
 

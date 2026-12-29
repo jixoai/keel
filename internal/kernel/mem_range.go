@@ -57,7 +57,7 @@ func (m *MemStore) LoadTurnBoundaries(ctx context.Context, tenantID, sessionID u
 	if reverse {
 		for i := len(s.events) - 1; i >= 0 && len(out) < limit; i-- {
 			ev := s.events[i]
-			if ev.Kind != KindUserMessage {
+			if !isTurnBoundaryEvent(ev) {
 				continue
 			}
 			if afterSeq > 0 && ev.Seq <= afterSeq {
@@ -74,7 +74,7 @@ func (m *MemStore) LoadTurnBoundaries(ctx context.Context, tenantID, sessionID u
 		return out, nil
 	}
 	for _, ev := range s.events {
-		if ev.Kind != KindUserMessage {
+		if !isTurnBoundaryEvent(ev) {
 			continue
 		}
 		if afterSeq > 0 && ev.Seq <= afterSeq {
@@ -91,6 +91,14 @@ func (m *MemStore) LoadTurnBoundaries(ctx context.Context, tenantID, sessionID u
 	return out, nil
 }
 
+// isTurnBoundaryEvent reports whether an event starts a chat turn segment: a
+// committed user.message that is not a guide/steer input. Guide inputs merge
+// into the running turn (the chat surface opens no turn for them), so they are
+// not boundaries (jixoai/keel#687 review).
+func isTurnBoundaryEvent(ev Event) bool {
+	return ev.Kind == KindUserMessage && kernelInputDelivery(ev.Payload) != DeliveryGuide
+}
+
 // CountTurnBoundaries counts user.message boundaries with seq < beforeSeq
 // in the session.
 func (m *MemStore) CountTurnBoundaries(ctx context.Context, tenantID, sessionID uuid.UUID, beforeSeq int64) (int, error) {
@@ -105,7 +113,7 @@ func (m *MemStore) CountTurnBoundaries(ctx context.Context, tenantID, sessionID 
 	}
 	count := 0
 	for _, ev := range s.events {
-		if ev.Kind != KindUserMessage {
+		if !isTurnBoundaryEvent(ev) {
 			continue
 		}
 		if beforeSeq > 0 && ev.Seq >= beforeSeq {

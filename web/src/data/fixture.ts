@@ -1161,7 +1161,15 @@ export class FixtureClient implements SettingsApi, BoardApi {
       range: async (req: { before?: number; after?: number; turns?: number }) => {
         const events = peer.events.filter((event) => event.seq > 0);
         const turns = req.turns && req.turns > 0 ? req.turns : 100;
-        const boundaries = events.filter((event) => event.kind === "user.message").map((event) => event.seq);
+        // A server turn boundary is a non-guide user.message (guide inputs
+        // merge into the running turn; jixoai/keel#687 review).
+        const boundaries = events
+          .filter((event) => event.kind === "user.message")
+          .filter((event) => {
+            const payload = event.payload as { delivery?: unknown } | null;
+            return !(payload && typeof payload === "object" && payload.delivery === "guide");
+          })
+          .map((event) => event.seq);
         if (req.after !== undefined && req.after > 0) {
           const startIdx = boundaries.findIndex((seq) => seq > req.after!);
           if (startIdx < 0) {

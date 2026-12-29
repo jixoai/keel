@@ -80,7 +80,8 @@ func (s *SQLiteStore) LoadTurnBoundaries(ctx context.Context, tenantID, sessionI
 		return []int64{}, nil
 	}
 	query := `SELECT seq FROM events
-		WHERE tenant_id = ?1 AND session_id = ?2 AND kind = 'user.message'`
+		WHERE tenant_id = ?1 AND session_id = ?2 AND kind = 'user.message'
+		  AND COALESCE(CASE WHEN json_valid(payload) THEN json_extract(payload, '$.delivery') END, '') <> 'guide'`
 	args := []any{tenantID.String(), sessionID.String()}
 	next := 3
 	if afterSeq > 0 {
@@ -139,6 +140,7 @@ func (s *SQLiteStore) CountTurnBoundaries(ctx context.Context, tenantID, session
 		return q.QueryRow(ctx,
 			`SELECT COUNT(*) FROM events
 			 WHERE tenant_id = ?1 AND session_id = ?2 AND kind = 'user.message'
+			   AND COALESCE(CASE WHEN json_valid(payload) THEN json_extract(payload, '$.delivery') END, '') <> 'guide'
 			   AND (?3 <= 0 OR seq < ?3)`,
 			tenantID.String(), sessionID.String(), beforeSeq).Scan(&count)
 	})

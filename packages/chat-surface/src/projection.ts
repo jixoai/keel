@@ -36,6 +36,7 @@ import {
   parseUserMessage,
   plausibleTimestamp,
   str,
+  isTurnBoundaryEvent,
 } from "./events";
 
 export const DEFAULT_WINDOW_TURNS = 200;
@@ -186,13 +187,24 @@ export class ConversationProjection {
 
   private lastSeqValue = 0;
   private ordinal = 0;
-  /** Highest turn ordinal known in the session (0 = no server metadata yet;
-   * the legacy sequential numbering is used). Display-only metadata; never
-   * affects projection semantics. */
+  /** Highest session turn ordinal known from server page metadata (0 = no
+   * absolute metadata; the legacy sequential numbering applies). Display-only;
+   * never affects projection semantics. */
   private ordinalFloor = 0;
-  /** Replay-time ordinal inputs passed into hydrateWindow. */
+  /** Committed non-guide `user.message` boundary seq -> absolute server turn
+   * ordinal (jixoai/keel#687 review). Populated from page metadata at every
+   * hydrate and from live boundary arrivals; turns anchored to a boundary use
+   * their mapped ordinal, unanchored/synthetic turns never consume one. */
+  private readonly boundaryOrdinals = new Map<number, number>();
+  /** Next non-session display ordinal for turns that are not session turn
+   * boundaries (manual_compact maintenance turns, unanchored turns). Negative
+   * and decreasing so it can never collide with a session ordinal. */
+  private syntheticOrdinalValue = 0;
+  /** Replay-time retained ordinals passed into hydrateWindow. */
   private replayPreviousOrdinals: ReadonlyMap<string, number> | null = null;
-  private replayOrdinalsBySeq: ReadonlyMap<number, number> | null = null;
+  /** Implicit single-segment page (no boundary events) ordinal for the first
+   * turn materialized during replay; 0 = none. */
+  private replayImplicitOrdinal = 0;
 
   private stoppingValue = false;
   private stopRequestedByUser = false;
@@ -579,17 +591,25 @@ export class ConversationProjection {
     if (previousOrdinals) {
       for (const turn of this.turns) previousOrdinals.set(turn.turnId, turn.ordinal);
     }
-    // Server metadata establishes how many turns exist in the session: any
-    // newly observed turn beyond this floor takes the next absolute ordinal
-    // instead of a replay position (jixoai/keel#687 P2). A non-preserving
-    // rebuild starts a fresh session window: metadata from a previous attach
-    // is dropped first.
-    if (!preserve) this.ordinalFloor = 0;
+    // Server metadata establishes the absolute turn ordinals: a non-preserving
+    // rebuild starts a fresh window (previous metadata dropped), then page
+    // metadata is merged. Live boundaries beyond the known floor get the next
+    // ordinal when they arrive (jixoai/keel#687 review).
+    if (!preserve) {
+      this.ordinalFloor = 0;
+      this.boundaryOrdinals.clear();
+      this.syntheticOrdinalValue = 0;
+    }
     if (typeof options.knownTurnCount === "number" && options.knownTurnCount > 0) {
       this.ordinalFloor = Math.max(this.ordinalFloor, options.knownTurnCount);
     }
+    if (options.ordinalsBySeq) {
+      for (const [seq, ordinal] of options.ordinalsBySeq) {
+        if (seq > 0 && ordinal > 0) this.boundaryOrdinals.set(seq, ordinal);
+      }
+    }
     this.replayPreviousOrdinals = previousOrdinals;
-    this.replayOrdinalsBySeq = options.ordinalsBySeq ?? null;
+    this.replayImplicitOrdinal = 0;
     if (!preserve) {
       const optimistic: PendingInput[] = [];
       for (const requestId of this.pendingOrder) {
@@ -613,6 +633,15 @@ export class ConversationProjection {
     this.resetTurns();
     const ordered = [...events].sort((a, b) => a.seq - b.seq);
     this.ordinal = Math.max(0, (options.firstOrdinal ?? 1) - 1);
+    // A page with no committed turn boundary is one implicit segment: the
+    // first turn it materializes takes the page's implicit ordinal (1).
+    if (
+      typeof options.firstOrdinal === "number" &&
+      options.firstOrdinal > 0 &&
+      !ordered.some((event) => isTurnBoundaryEvent(event))
+    ) {
+      this.replayImplicitOrdinal = options.firstOrdinal;
+    }
     this.keepOldestWindow = keepOldest;
     this.replaying = true;
     try {
@@ -626,15 +655,15 @@ export class ConversationProjection {
       this.replaying = false;
       this.keepOldestWindow = false;
       this.replayPreviousOrdinals = null;
-      this.replayOrdinalsBySeq = null;
+      this.replayImplicitOrdinal = 0;
     }
     if (keepOldest && this.windowTurns > 0) {
       // Keep the oldest page(s) the caller asked for: drop the newest closed
-      // turns beyond the window cap, and reset the ordinal counter so a
+      // turns beyond the window cap, and reset the legacy ordinal counter so a
       // later live turn continues from the retained tail's ordinal.
       this.dropNewestTurns(this.windowTurns);
       const keptLast = this.turns[this.turns.length - 1];
-      this.ordinal = keptLast?.ordinal ?? this.ordinal;
+      if (this.ordinalFloor === 0 && keptLast && keptLast.ordinal > 0) this.ordinal = keptLast.ordinal;
     }
     if (previousOrdinals) {
       let maxOrdinal = 0;
@@ -643,8 +672,7 @@ export class ConversationProjection {
         if (previous !== undefined) turn.ordinal = previous;
         if (turn.ordinal > maxOrdinal) maxOrdinal = turn.ordinal;
       }
-      const keptLast = this.turns[this.turns.length - 1];
-      if (keptLast) this.ordinal = maxOrdinal;
+      if (this.ordinalFloor === 0 && maxOrdinal > 0) this.ordinal = maxOrdinal;
     }
     if (this.ordinalFloor > 0) this.ordinal = Math.max(this.ordinal, this.ordinalFloor);
     this.lastSeqValue = Math.max(previousLast, this.lastSeqValue);
@@ -700,8 +728,10 @@ export class ConversationProjection {
     this.lastSeqValue = 0;
     this.ordinal = 0;
     this.ordinalFloor = 0;
+    this.boundaryOrdinals.clear();
+    this.syntheticOrdinalValue = 0;
     this.replayPreviousOrdinals = null;
-    this.replayOrdinalsBySeq = null;
+    this.replayImplicitOrdinal = 0;
     this.compactionActive = false;
     this.goalActive = false;
     this.gapBuffer.clear();
@@ -895,6 +925,17 @@ export class ConversationProjection {
     this.inputByRequest.set(requestId, view);
     this.rememberRequest(requestId);
     if (!this.replaying) this.pausedAfterStopValue = false;
+
+    // A committed non-guide user.message is a session turn boundary on the
+    // server (LoadTurnBoundaries/CountTurnBoundaries skip guide inputs). A
+    // boundary beyond the page metadata gets the next absolute ordinal here so
+    // both an immediate turn and a later queue-drain turn read the same value
+    // (jixoai/keel#687 review). Guide inputs merge into the open turn and never
+    // consume a session ordinal.
+    if (parsed.delivery !== "guide" && !this.boundaryOrdinals.has(event.seq) && this.ordinalFloor > 0) {
+      this.ordinalFloor += 1;
+      this.boundaryOrdinals.set(event.seq, this.ordinalFloor);
+    }
 
     // A user prompt admitted while the session is ready starts its turn
     // immediately; while a run is active it stays in the queue/pending panel
@@ -1417,14 +1458,17 @@ export class ConversationProjection {
       return existing;
     }
     const startSeq = this.lastSeqValue;
-    // Absolute ordinal resolution (jixoai/keel#687 P2):
-    // 1) a retained turn keeps its previous ordinal;
-    // 2) a page turn takes the server's exact boundary ordinal;
-    // 3) otherwise, when the session's turn count is known, the turn is a new
-    //    append in the session and takes the next absolute ordinal;
-    // 4) legacy/no-metadata hosts keep the sequential window counter.
-    const knownOrdinal = this.ordinalNumberForNewTurn(turnId, startSeq, inputs);
-    const ordinal = knownOrdinal ?? (this.ordinal += 1);
+    // Absolute ordinal resolution (jixoai/keel#687 review):
+    // 1) a retained turn keeps its previous display ordinal;
+    // 2) a manual_compact maintenance turn is not a server turn boundary and
+    //    takes a non-session display value;
+    // 3) a turn anchored to a committed non-guide user.message boundary (by
+    //    start seq or any input seq) takes that boundary's absolute ordinal;
+    // 4) an implicit no-boundary page's first turn takes its implicit ordinal;
+    // 5) otherwise a metadata-less (legacy) window uses the sequential counter,
+    //    and a metadata-bearing window gives unanchored turns a non-session
+    //    value so they never consume or shift a session ordinal.
+    const ordinal = this.resolveTurnOrdinal(turnId, origin, startSeq, inputs);
     const turn: TurnView = {
       turnId,
       ordinal,
@@ -1451,27 +1495,45 @@ export class ConversationProjection {
   /** True while a keep='oldest' windowed hydrate is replaying. */
   private keepOldestWindow = false;
 
-  /** Absolute ordinal for a newly created turn, or undefined when no absolute
-   * turn metadata is known (legacy sequential numbering applies). */
-  private ordinalNumberForNewTurn(turnId: string, startSeq: number, inputs: InputView[]): number | undefined {
+  /** True when absolute turn-ordinal metadata is known for this window
+   * (server page metadata or a retained boundary mapping). */
+  private hasOrdinalMetadata(): boolean {
+    return this.ordinalFloor > 0 || this.boundaryOrdinals.size > 0 || this.replayImplicitOrdinal > 0;
+  }
+
+  /** Non-session display ordinal for a turn that is not a session boundary
+   * (manual_compact maintenance turns, unanchored turns). Negative and
+   * decreasing: never collides with a session ordinal and never advances the
+   * session floor. */
+  private nextSyntheticOrdinal(): number {
+    this.syntheticOrdinalValue -= 1;
+    return this.syntheticOrdinalValue;
+  }
+
+  /** Resolves the display ordinal of a newly materialized turn. */
+  private resolveTurnOrdinal(
+    turnId: string,
+    origin: TurnOrigin,
+    startSeq: number,
+    inputs: InputView[],
+  ): number {
     const previous = this.replayPreviousOrdinals?.get(turnId);
     if (previous !== undefined) return previous;
-    const seqs = [startSeq];
+    if (origin === "manual_compact") return this.nextSyntheticOrdinal();
+    if (!this.hasOrdinalMetadata()) return (this.ordinal += 1);
     for (const input of inputs) {
-      if (typeof input.seq === "number" && input.seq > 0) seqs.push(input.seq);
+      if (typeof input.seq !== "number" || input.seq <= 0) continue;
+      const mapped = this.boundaryOrdinals.get(input.seq);
+      if (mapped !== undefined) return mapped;
     }
-    for (const seq of seqs) {
-      const fromPage = this.replayOrdinalsBySeq?.get(seq);
-      if (fromPage !== undefined) {
-        this.ordinalFloor = Math.max(this.ordinalFloor, fromPage);
-        return fromPage;
-      }
+    const fromStart = this.boundaryOrdinals.get(startSeq);
+    if (fromStart !== undefined) return fromStart;
+    if (this.replaying && this.replayImplicitOrdinal > 0) {
+      const implicit = this.replayImplicitOrdinal;
+      this.replayImplicitOrdinal = 0;
+      return implicit;
     }
-    if (this.ordinalFloor > 0) {
-      this.ordinalFloor += 1;
-      return this.ordinalFloor;
-    }
-    return undefined;
+    return this.nextSyntheticOrdinal();
   }
 
   /** Start seq of the oldest retained turn (0 when none). */
@@ -1517,9 +1579,13 @@ export class ConversationProjection {
     this.newestRetainedExclusive = exclusiveSeq > 0 ? exclusiveSeq : 0;
   }
 
-  /** Ordinal of the first retained turn (0 when empty). */
+  /** Ordinal of the first retained session turn (0 when empty or when the
+   * retained window holds only non-session/synthetic turns). */
   firstOrdinal(): number {
-    return this.turns[0]?.ordinal ?? 0;
+    for (const turn of this.turns) {
+      if (turn.ordinal > 0) return turn.ordinal;
+    }
+    return 0;
   }
 
   /** Inclusive seq ranges of events that belong to the retained turns.
@@ -1732,7 +1798,7 @@ export class ConversationProjection {
       }
       this.evictTurns(removed);
       const keptLast = this.turns[this.turns.length - 1];
-      if (keptLast) this.ordinal = keptLast.ordinal;
+      if (keptLast && keptLast.ordinal > 0) this.ordinal = keptLast.ordinal;
     }
     return removed.length;
   }

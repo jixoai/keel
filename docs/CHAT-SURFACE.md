@@ -415,8 +415,9 @@ engine.disconnect();
 - 参数：`before=<seq>`（排他上界，向更旧翻页）、`after=<seq>`（排他下界，向更新翻页）或都不带
   （最新尾页）；`turns=<n>` 为每页 turn 边界数（默认 100，1..500）。`before` 与 `after` 不能同用
   （400）。权限与 `GET /v1/sessions/{id}/events` 相同（`session.read` 资源规则）。
-- **turn 边界 = 已提交的 `user.message`**（与投影 `t_<seq>` 同一身份）：一个 segment 从一条
-  `user.message` 到（不含）下一条；没有 `user.message` 的会话按一个从 seq 1 起的隐式 segment
+- **turn 边界 = 已提交且非 guide 的 `user.message`**（与投影 `t_<seq>` 同一身份；guide 输入
+  并入运行中 turn，不开新 segment）：一个 segment 从一条边界到（不含）下一条；没有边界的会话按
+  一个从 seq 1 起的隐式 segment
   分页；compaction 与簿记事件留在其 seq 所属 segment 内，不拆分 segment；运行中的开放 turn
   就是最后一个 segment（以读取时最新已提交行为止）。
 - 响应为 SSE（`text/event-stream`）：每个事件一帧 `id: <seq>` / `event: <kind>` /
@@ -455,10 +456,14 @@ engine.disconnect();
   - `PagedEventSource`（`EventSource` + `range({before?, after?, turns?})`）：源不支持 `range`
     时回退旧 `list` 快照路径（`hasOlder=false`）。
 - 窗口内 turn 的 `ordinal` 保持真实且唯一：服务端 range 末帧直接给出 `firstOrdinal`/`lastOrdinal`，
-  客户端优先用服务端值，缺失时由 `lastOrdinal` 与页内边界数或当前窗口推算；每页的
+  客户端优先用服务端值，缺失时由 `lastOrdinal` 与页内边界数或当前窗口推算；每页的非 guide
   `user.message` 边界 seq 映射到绝对 ordinal（`ordinalsBySeq`），保留 turn 跨重建保持原 ordinal，
-  live/resync 新 turn 从已知会话 turn 数（`knownTurnCount` 下限）递增，窗口滑动或补 gap 不重编号、
-  不重复；仅展示用。
+  锚定到边界的 turn 取该边界 ordinal，live/resync 新边界从已知会话 turn 数（`knownTurnCount`）
+  递增，窗口滑动或补 gap 不重编号、不重复；`manual_compact` 维护 turn 与未锚定 turn 不是会话
+  边界，不消耗/不推进会话 ordinal，取负数递减的非会话展示值；无 `user.message` 的隐式单段
+  会话保持服务端 ordinal 1。**guide 输入不构成 turn 边界**（服务端 `LoadTurnBoundaries`/
+  `CountTurnBoundaries` 与客户端 `isTurnBoundaryEvent` 一致排除 `delivery="guide"`）。
+  仅展示用。
 - live 尾帧在窗口被翻到旧侧时仍会落地：以 `keep="newest"` 滑到最新侧（最旧 turn 离开窗口），
   并在保留前缀与最新 tail 之间留下可补的 gap（`hasNewer=true`、`tailBoundarySeq`、`gapCursor()`），
   `loadNewer` 按缺口游标分段补齐，不会把跨 gap 的事件伪装成连续窗口。

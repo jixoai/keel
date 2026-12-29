@@ -71,7 +71,10 @@ interface PagedSourceStats {
 const pagedSource = (events: WireEvent[]) => {
   const stats: PagedSourceStats = { rangeCalls: [], listCalls: 0 };
   const sorted = [...events].sort((a, b) => a.seq - b.seq);
-  const boundaries = sorted.filter((e) => e.kind === "user.message").map((e) => e.seq);
+  const boundaries = sorted
+    .filter((e) => e.kind === "user.message")
+    .filter((e) => (e.payload as { delivery?: unknown } | null)?.delivery !== "guide")
+    .map((e) => e.seq);
   const source = {
     stats,
     async range(req: { before?: number; after?: number; turns?: number }) {
