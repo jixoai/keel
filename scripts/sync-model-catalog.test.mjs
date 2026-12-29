@@ -445,15 +445,51 @@ try {
   assert.notEqual(missing.status, 0, "missing agent svg must fail --check");
   assert.match(missing.stderr, /missing web\/assets\/provider-logos\/cursor\.svg/);
   cpSync(join(root, "web/assets/provider-logos/cursor.svg"), join(copy, "web/assets/provider-logos/cursor.svg"));
-  // A drifted pack provenance in the manifest fails.
+  // P2-1 negative control: every legacy pre-pack brand is checked too. Delete
+  // a legacy file (openai.svg) — the old `--check` ignored it and exited 0.
+  rmSync(join(copy, "web/assets/provider-logos/openai.svg"));
+  const missingLegacy = run(["--check", "--root", copy]);
+  assert.notEqual(missingLegacy.status, 0, "missing legacy openai.svg must fail --check");
+  assert.match(missingLegacy.stderr, /missing web\/assets\/provider-logos\/openai\.svg/);
+  cpSync(join(root, "web/assets/provider-logos/openai.svg"), join(copy, "web/assets/provider-logos/openai.svg"));
+  // Tampering with a legacy file content is also a failure.
+  writeFileSync(join(copy, "web/assets/provider-logos/google.svg"), readFileSync(join(copy, "web/assets/provider-logos/google.svg"), "utf8") + "\n");
+  const tamperedLegacy = run(["--check", "--root", copy]);
+  assert.notEqual(tamperedLegacy.status, 0, "tampered legacy google.svg must fail --check");
+  assert.match(tamperedLegacy.stderr, /google\.svg differs from the bundled mark/);
+  cpSync(join(root, "web/assets/provider-logos/google.svg"), join(copy, "web/assets/provider-logos/google.svg"));
+  // A manifest that drops the legacy block fails coverage (no silent partial
+  // validation over the six legacy brand marks).
   const manifestPath = join(copy, "internal/modelcfg/catalog/models.csv.manifest.json");
   const parsedManifest = JSON.parse(readFileSync(manifestPath, "utf8"));
-  parsedManifest.icons.pack.release = "v2020.01.01";
+  parsedManifest.icons.legacyAssets = [];
   writeFileSync(manifestPath, JSON.stringify(parsedManifest, null, 2) + "\n");
+  const droppedLegacy = run(["--check", "--root", copy]);
+  assert.notEqual(droppedLegacy.status, 0, "dropped legacyAssets must fail --check");
+  assert.match(droppedLegacy.stderr, /legacyAssets has 0 entries|legacyAssets is missing/);
+  cpSync(join(root, MANIFEST_REL), manifestPath);
+  // A drifted pack provenance in the manifest fails.
+  const parsedManifest2 = JSON.parse(readFileSync(manifestPath, "utf8"));
+  parsedManifest2.icons.pack.release = "v2020.01.01";
+  writeFileSync(manifestPath, JSON.stringify(parsedManifest2, null, 2) + "\n");
   const drifted = run(["--check", "--root", copy]);
   assert.notEqual(drifted.status, 0, "drifted pack provenance must fail --check");
   assert.match(drifted.stderr, /pack provenance|differs from the generated manifest/);
   cpSync(join(root, MANIFEST_REL), manifestPath);
+  // P2-2 negative control: an explicit --icons-zip must be consumed, never a
+  // silent no-op. A missing path fails with exit 1; --check refuses it.
+  const missingZip = run(["--icons-zip", join(copy, "does-not-exist.zip"), "--root", copy]);
+  assert.notEqual(missingZip.status, 0, "missing --icons-zip path must fail");
+  assert.match(missingZip.stderr, /does-not-exist\.zip|ENOENT/);
+  const checkWithZip = run(["--check", "--icons-zip", "/tmp/whatever.zip", "--root", copy]);
+  assert.notEqual(checkWithZip.status, 0, "--check with --icons-zip must fail");
+  assert.match(checkWithZip.stderr, /--check is offline/);
+  // A real pack zip is validated (fixture built from the committed manifest).
+  const packZipPath = join(copy, "fixture-pack.zip");
+  writeFileSync(packZipPath, validPack);
+  const badZipSha = run(["--icons-zip", packZipPath, "--root", copy]);
+  assert.notEqual(badZipSha.status, 0, "unpinned zip must be rejected");
+  assert.match(badZipSha.stderr, /icons zip/);
   // A clean copy passes again.
   const clean = run(["--check", "--root", copy]);
   assert.equal(clean.status, 0, clean.stderr || clean.stdout);

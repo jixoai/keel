@@ -33,8 +33,15 @@
       `modelsJSONAgentIconNameFor`). NOTICE records the models-json pack release.
 - [x] 1.2 `--check` validates the embedded pack offline: every manifest entry
       has its bundled file(s) with matching sha256; missing/drifted file fails.
+      All 41 manifest entries are covered: 35 `icons.bundledAssets`
+      (10 pack brand + 25 agent) + 6 `icons.legacyAssets`
+      (openai/anthropic/google/deepseek/moonshot/zhipu: their pre-pack
+      @lobehub assets with pinned file bytes/sha256 + provenance; they are not
+      the pack's normalized vector and are never overwritten).
       Add `scripts/sync-model-catalog.test.mjs` cases (zip manifest validation,
-      sourceHash mismatch rejection, agent-mark normalization, --check drift).
+      sourceHash mismatch rejection, agent-mark normalization, --check drift,
+      missing/tampered legacy brand file fails, dropped legacyAssets fails,
+      missing `--icons-zip` path fails).
 - [x] 1.3 Pin the sync provenance: `models.csv.manifest.json` records the icons
       pack release `v2026.12.29` + zip sha256 + manifest sha256; document in
       `docs/PROVIDER-LOGOS.md` §2/§3 and `docs/MODEL-CATALOG.md` §9.6.
@@ -50,8 +57,10 @@
 - [x] 2.2 Pure resolver `providerLogoMatchOf(providerId, modelIds, catalogLookups)`:
       providerId/alias first, then unique `iconName` from the existing catalog
       lookups for the provider's model ids; returns `{key, name, kind: "brand"|"agent", via: "provider-id"|"model-catalog"}` or undefined.
+      Catalog lookup mappings stay brand-only: an agent mark named by a lookup
+      resolves to undefined (provider-id/alias still resolves agent marks).
       Tests: table-driven (provider id, alias, agent id, catalog iconName,
-      ambiguous/unknown → undefined).
+      ambiguous/unknown/agent-iconName → undefined).
 - [x] 2.3 Provider editor shows the auto-matched mark state (自动匹配: <name>)
       using the resolver; no match keeps placeholder; add flow preset tiles
       continue to resolve through ProviderLogo.
@@ -69,13 +78,20 @@
       `applyProviderLogoSource()` → `renderLogoBlob` → `uploadIconBlob` →
       `editorLogoFileId.set(fileId)`; remove returns to builtin fallback.
       Terminal host shows the honest unavailable state (existing copy).
+      The add-provider flow (review P2-4) reuses the same `ProviderLogoField`
+      (builtin picker + upload + auto-match label) on its credential step;
+      `providerAddProviderRecord` writes only `logo: { fileId }` via
+      `withProviderLogo`, and a copy starts from the source row's logo fileId.
 - [x] 3.3 Persisted document unchanged: `withProviderLogo(provider, fileId)`
       → server `validateProviderLogos` accepts only the complete raster blob.
       No server change.
 - [x] 3.4 Tests: rasterizer unit tests (mock OffscreenCanvas/uploader seam:
-      builtin SVG path, upload path, unavailable host), resolver tests, TUI
-      harness test (pick builtin → upload called with 128×128 blob → save →
-      reopen shows custom), existing `settings-provider-logo*.test.*` updated.
+      builtin SVG path, upload path, unavailable host, upload blob URL stays
+      alive through convertToBlob then revokes, failing convert still releases),
+      resolver tests, TUI harness tests under `--target tui` (scripted picker
+      runs there too: upload/pick builtin → 128×128 rasterize → upload → save →
+      reopen shows custom; add flow logo field; auto-match), existing
+      `settings-provider-logo*.test.*` updated.
 
 ## 4. Docs, gates, evidence
 
@@ -93,12 +109,15 @@
       `openspec/changes/keel-models-json-icons-raster/evidence/` proving:
       builtin picker shows all marks, selecting + saving stores a raster fileId,
       upload goes through 128×128 rasterization, auto-match label appears.
-      Note: `evidence/report.json`/`report.html` were captured on the
-      implementation commit `3aef4aa8a` (working tree clean at capture; the
-      evidence files live in its child commit). No browser package screenshots
-      were captured (web package build not attempted). Re-run
-      `node openspec/changes/keel-models-json-icons-raster/evidence/capture.mjs`
-      to regenerate.
+      Binding: `evidence/report.json`/`report.html` are regenerated on a clean
+      tree; the report records `productCommit` (the commit the gates ran
+      against, with `workingTreeDirty` measured before writing the report),
+      and `evidenceCommit` (the commit holding the report pair, stamped by
+      `--finalize`). No browser package screenshots were captured (web package
+      build not attempted; the report's UNCOVERED list says so honestly).
+      Re-run `node openspec/changes/keel-models-json-icons-raster/evidence/capture.mjs`
+      on a clean tree, commit the pair, then run it with `--finalize` and
+      commit that stamp.
 - [ ] 4.4 PR opened with `Refs #710`, green gates, independent reviewer MERGE
       verdict, then merge. (Not done in this lane: the main agent pushes the
       branch and opens/merges the PR; the branch is committed locally only.)

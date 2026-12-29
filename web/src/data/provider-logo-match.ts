@@ -71,6 +71,9 @@ export function providerLogoMatchOf(input: {
   if (matchedKey === undefined) return undefined;
   const entry = providerLogoEntryOf(matchedKey);
   if (entry === undefined) return undefined;
+  // Creator lookup mappings stay brand-only (spec): an agent mark is never
+  // offered as a catalog-matched creator mark, even if the lookup names it.
+  if (entry.mark !== "brand") return undefined;
   return { key: matchedKey, name: entry.name, kind: entry.mark, via: "model-catalog" };
 }
 

@@ -112,6 +112,14 @@ test("logo match: ambiguous, missing or unmatched lookups stay undefined", () =>
   expect(providerLogoMatchOf({ providerId: "", modelIds: [], catalogLookups: null })).toBe(undefined);
   // An iconName with no bundled mark is unknown (never a placeholder borrow).
   expect(providerLogoMatchOf({ providerId: "s2api", modelIds: ["x"], catalogLookups: lookups(lookup("x", "not-a-real-icon")) })).toBe(undefined);
+  // Creator lookup mappings stay brand-only: an agent mark named by a lookup
+  // (even through an alias) never becomes the catalog-matched creator mark.
+  expect(providerLogoMatchOf({ providerId: "s2api", modelIds: ["x"], catalogLookups: lookups(lookup("x", "claudecode")) })).toBe(undefined);
+  expect(providerLogoMatchOf({ providerId: "s2api", modelIds: ["x"], catalogLookups: lookups(lookup("x", "claude-code")) })).toBe(undefined);
+  expect(providerLogoMatchOf({ providerId: "s2api", modelIds: ["x"], catalogLookups: lookups(lookup("x", "grok")) })).toBe(undefined);
+  expect(providerLogoMatchOf({ providerId: "s2api", modelIds: ["x"], catalogLookups: lookups(lookup("x", "kimi")) })).toBe(undefined);
+  // The same names still resolve through the provider-id branch (agent ids).
+  expect(providerLogoMatchOf({ providerId: "claude-code", modelIds: [] })?.key).toBe("claudecode");
   // A protocol name is not a vendor.
   expect(providerLogoMatchOf({ providerId: "openai-compatible", modelIds: [] })).toBe(undefined);
 });

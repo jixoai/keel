@@ -174,3 +174,69 @@ test("catalog lookup: capability facts and ready rule config come from the match
   expect(catalogRuleConfig(result({ matched: false }))).toBe(undefined);
   expect(catalogRuleConfig(result({ config: {} }))).toBe(undefined);
 });
+
+// Issue #710 review P3: the editor/add flow read every declared model in ONE
+// batched catalog request (the server answers 64 ids per call) and share the
+// per-id cache; a result already cached or in flight is never re-requested.
+test("catalog lookup: store batches declared model ids into one request and skips cached ids", async () => {
+  const { KeelHttp } = await import("./http");
+  type FetchLikeLocal = NonNullable<ConstructorParameters<typeof KeelHttp>[1]>;
+  const { store } = await import("./store");
+  const calls: string[] = [];
+  const fetchImpl: FetchLikeLocal = async (input: unknown) => {
+    const url = new URL(String(input), "http://stub");
+    calls.push(url.search);
+    const ids = url.searchParams.getAll("modelId");
+    const results = ids.map((id) => ({
+      query: id,
+      modelId: id,
+      providerId: "deepseek",
+      matched: true,
+      matchedBy: "exact",
+      confidence: "confirmed",
+      approximate: false,
+      iconName: id.startsWith("deepseek") ? "deepseek" : "openai",
+      kind: "llm",
+      facts: { contextWindow: 128000 },
+    }));
+    return new Response(
+      JSON.stringify({ query: ids[0] ?? "", results }),
+      { status: 200, headers: { "content-type": "application/json" } },
+    );
+  };
+  store.useHTTPForTest(new KeelHttp("http://stub", fetchImpl));
+  // Clear this store's cache so the test counts its own requests.
+  store.catalogLookups.set({});
+  store.catalogLookupErrors.set({});
+  store.catalogLookupPending.set({});
+  try {
+    const first = await store.lookupModelCatalogBatch([
+      "deepseek-v4.1-flash",
+      "deepseek-chat",
+      "gpt-5.2",
+      "gpt-5.2",
+      "  ",
+    ]);
+    // One request for all three unique ids (the duplicate and blank skipped).
+    expect(calls.length).toBe(1);
+    const sent = new URLSearchParams(calls[0]);
+    expect(sent.getAll("modelId")).toEqual(["deepseek-v4.1-flash", "deepseek-chat", "gpt-5.2"]);
+    expect(first["deepseek-v4.1-flash"]?.iconName).toBe("deepseek");
+    expect(first["gpt-5.2"]?.iconName).toBe("openai");
+    // The cache answers later calls with no new request.
+    expect(store.catalogLookupFor("deepseek-v4.1-flash")?.matched).toBe(true);
+    await store.lookupModelCatalogBatch(["deepseek-v4.1-flash"]);
+    expect(calls.length).toBe(1);
+    // A batch larger than 64 splits into chunks.
+    const many = Array.from({ length: 70 }, (_, i) => `model-${i}`);
+    const second = await store.lookupModelCatalogBatch(many);
+    expect(calls.length).toBe(3);
+    expect(Object.keys(second).length).toBe(70);
+    expect(second["model-69"]?.matched).toBe(true);
+  } finally {
+    store.useHTTPForTest(null);
+    store.catalogLookups.set({});
+    store.catalogLookupErrors.set({});
+    store.catalogLookupPending.set({});
+  }
+});

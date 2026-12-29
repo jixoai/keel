@@ -49,7 +49,7 @@ zip manifest sha256 `0c27d296b3771286d4d96bbe5c41c1b76bf6d3a955b762f8adc44846867
 （schemaVersion 1、pack `icons-svg`、MIT、`sourceHash` == sha256(svg) 左 8 位、
 iconName/vendorIds/kind/ink/files 与内嵌 `icons.manifest.json` 一致），并把每个
 SVG 的完整 sha256 与内嵌 manifest 的 `sourceSha256` 比对（41/41 一致，否则 fail
-closed）。41 个图标中 16 个 brand（其中既有 8 家资产不动，`alibaba` 作为独立
+closed）。41 个图标中 16 个 brand（其中既有 9 家资产不动，`alibaba` 作为独立
 条目新落盘 `alibaba.svg`，不与 `dashscope` 混用；xai 等既有归一资产须与包内归一
 字节完全一致，否则拒绝覆盖）与 25 个 agent（claudecode、codex、geminicli、
 cursor、opencode、githubcopilot、cline、devin、windsurf、amp、antigravity、
@@ -271,7 +271,10 @@ node scripts/provider-logos-evidence.mjs before|after   # 证据
   `iconName`（歧义/未知 → 不显示）；状态行 `provider-logo-automatch-label` 显示
   「自动匹配：<名称>」并提供「使用这个图标」，与选择器/上传一样走
   `applyProviderLogoSource()` → 光栅化 → `uploadIconBlob` → `editorLogoFileId.set(fileId)`。
+  添加流程的凭据步骤复用同一 `ProviderLogoField`（`provider-add-logo-*` 前缀：
+  内置选择器、上传、自动匹配），保存时只写 `logo: { fileId }`。
 - 证据与测试：`web/src/screens/settings-provider-logo.test.ts`（纯映射与
   拒收规则）、`settings-provider-logo.tui.test.tsx`（预览/回退/上传保存/选择器
   全量 47 图标/128×128 光栅化与上传/自动匹配）、`web/src/data/provider-logo-match.test.ts`、
-  `web/src/data/provider-logo-raster.test.ts`。
+  `web/src/data/provider-logo-raster.test.ts`（含上传 blob URL 必须活到
+  `convertToBlob` 之后才 revoke）。

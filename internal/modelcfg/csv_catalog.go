@@ -68,6 +68,10 @@ type CSVManifest struct {
 		AgentIcons    int         `json:"agentIcons"`
 		Pack          *IconPack   `json:"pack"`
 		BundledAssets []IconAsset `json:"bundledAssets"`
+		// LegacyAssets is the six pre-pack brand marks (openai/anthropic/
+		// google/deepseek/moonshot/zhipu): bundledAssets + legacyAssets cover
+		// every one of the icon manifest's 41 entries (issue #710 review P2-1).
+		LegacyAssets []IconAsset `json:"legacyAssets"`
 	} `json:"icons"`
 	Artifact struct {
 		Path   string `json:"path"`
@@ -105,7 +109,10 @@ type IconAsset struct {
 	Title        string `json:"title"`
 	SourceSHA256 string `json:"sourceSha256"`
 	License      string `json:"license"`
-	Files        []struct {
+	// Provenance distinguishes the six pre-pack legacy brand assets from the
+	// icon-pack-derived marks; absent for the pack entries.
+	Provenance string `json:"provenance,omitempty"`
+	Files      []struct {
 		File   string `json:"file"`
 		Bytes  int    `json:"bytes"`
 		SHA256 string `json:"sha256"`
@@ -262,6 +269,7 @@ func EmbeddedCSVCatalogManifest() CSVManifest {
 		Count int    `json:"count"`
 	}(nil), embeddedCSVManifest.Catalog.Kinds...)
 	out.Icons.BundledAssets = append([]IconAsset(nil), embeddedCSVManifest.Icons.BundledAssets...)
+	out.Icons.LegacyAssets = append([]IconAsset(nil), embeddedCSVManifest.Icons.LegacyAssets...)
 	return out
 }
 
@@ -1581,6 +1589,7 @@ func (c *CSVCatalog) Manifest() (CSVManifest, bool) {
 		Count int    `json:"count"`
 	}(nil), c.manifest.Catalog.Kinds...)
 	out.Icons.BundledAssets = append([]IconAsset(nil), c.manifest.Icons.BundledAssets...)
+	out.Icons.LegacyAssets = append([]IconAsset(nil), c.manifest.Icons.LegacyAssets...)
 	return out, true
 }
 

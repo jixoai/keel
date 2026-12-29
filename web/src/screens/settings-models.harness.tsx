@@ -27,6 +27,11 @@ import { ModelsSection, SecretsSection } from "./settings";
  * The hidden `harness-logo-raster` text exposes the recorder to the test. */
 const rasterLog: string[] = [];
 const rasterUpload = signal("");
+/** Blob URLs the pipeline revoked; the NSH web host re-loads the blob URI
+ * during `convertToBlob`, so a URL revoked too early must fail here the same
+ * way it fails on a real host (issue #710 review P1-1). */
+const rasterRevokedUrls = new Set<string>();
+let rasterLastBlobUrl = "";
 /** The persisted providers' `logo` fields from the store's effective document:
  * the test asserts the document carries only `{ fileId }`, never bytes. */
 function providerLogoDocs(): Array<{ id: unknown; logo: unknown }> {
@@ -47,6 +52,9 @@ if (host.params?.rasterHarness === true) {
   setProviderLogoRasterForTest({
     canvas: (width, height) => {
       rasterLog.push(`canvas=${width}x${height}`);
+      // One canvas is one render: any blob URL from the previous render must
+      // not color this canvas's convert check.
+      rasterLastBlobUrl = "";
       return {
         getContext: () => {
           const ctx = {
@@ -65,6 +73,12 @@ if (host.params?.rasterHarness === true) {
           return ctx;
         },
         convertToBlob: async () => {
+          if (rasterLastBlobUrl !== "" && rasterRevokedUrls.has(rasterLastBlobUrl)) {
+            // The real web host re-loads the blob URI while encoding; a revoked
+            // URL yields an empty transparent PNG.
+            rasterLog.push("convert=revoked-url");
+            throw new Error("upload blob URL was revoked before convertToBlob");
+          }
           rasterLog.push(`convertToBlob`);
           return new Blob([Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])], { type: "image/png" });
         },
@@ -76,6 +90,13 @@ if (host.params?.rasterHarness === true) {
         return { width: 24, height: 24 };
       }
       const url = String(src);
+      if (url.startsWith("blob:")) {
+        if (rasterRevokedUrls.has(url)) {
+          rasterLog.push("image=revoked-url");
+          throw new Error("upload blob URL was revoked before the image loaded");
+        }
+        rasterLastBlobUrl = url;
+      }
       if (url.startsWith("blob:") || url.startsWith("data:")) {
         try {
           const response = await fetch(url);
@@ -90,6 +111,10 @@ if (host.params?.rasterHarness === true) {
       }
       rasterLog.push("image=24x24");
       return { width: 24, height: 24 };
+    },
+    revokeObjectURL: (url) => {
+      rasterRevokedUrls.add(url);
+      rasterLog.push("revokeObjectURL");
     },
   });
   setIconUploaderForTest(async (blob) => {

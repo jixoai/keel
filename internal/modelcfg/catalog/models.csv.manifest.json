@@ -559,6 +559,107 @@
           }
         ]
       }
+    ],
+    "legacyAssets": [
+      {
+        "iconName": "openai",
+        "title": "OpenAI",
+        "sourceSha256": "9ac01a6a1c2e4dd9c9fea22d1add945b69403bfbc9d1eb23a1dc94316382b305",
+        "license": "MIT",
+        "provenance": "legacy @lobehub/icons-static-svg@1.107.0 source (pre-pack; not the icon-pack vector)",
+        "files": [
+          {
+            "file": "openai.svg",
+            "bytes": 1649,
+            "sha256": "c954214bdbf38c598a8d57468962c1c247605d3ab9e57f95179ceae34a8002f0"
+          },
+          {
+            "file": "openai-dark.svg",
+            "bytes": 1649,
+            "sha256": "1f4cded41a85ef572c9541cfd4d558fd3802aeaee95d22aaccea0f9ec341094f"
+          }
+        ]
+      },
+      {
+        "iconName": "anthropic",
+        "title": "Anthropic (Claude)",
+        "sourceSha256": "aefd539dc3a69c8100205303945f69557d7228bfff7b2097e6153e43ea32e3d6",
+        "license": "MIT",
+        "provenance": "legacy @lobehub/icons-static-svg@1.107.0 source (pre-pack; not the icon-pack vector)",
+        "files": [
+          {
+            "file": "anthropic.svg",
+            "bytes": 330,
+            "sha256": "c4d62d2c1f38dadbdec5e2b4081c31c8260ba1973a69524ce7ff5576ce86c202"
+          },
+          {
+            "file": "anthropic-dark.svg",
+            "bytes": 330,
+            "sha256": "940769734a35d8f444f50fd4033b2ba8418a48f34a27b51d179f45334a5855ea"
+          }
+        ]
+      },
+      {
+        "iconName": "google",
+        "title": "Google",
+        "sourceSha256": "e0197976fca7310705e3c2808e19835b80adec067b23a89b64ffa6d1be3e9a46",
+        "license": "MIT",
+        "provenance": "legacy @lobehub/icons-static-svg@1.107.0 source (pre-pack; not the icon-pack vector)",
+        "files": [
+          {
+            "file": "google.svg",
+            "bytes": 2803,
+            "sha256": "e8ec80613779d25269891a46caeb9dea83b0a4b7b939a1fbf7daeb85a97069d2"
+          }
+        ]
+      },
+      {
+        "iconName": "deepseek",
+        "title": "DeepSeek",
+        "sourceSha256": "e93b1cf3e9c54f1b8453b6beebb873a4faa52e773386f8d1cb231a4ba4addbf7",
+        "license": "MIT",
+        "provenance": "legacy @lobehub/icons-static-svg@1.107.0 source (pre-pack; not the icon-pack vector)",
+        "files": [
+          {
+            "file": "deepseek.svg",
+            "bytes": 2131,
+            "sha256": "69b52977a0c7b5e38930d785362bdc42fa5eb51feb45a29f6cf848b59828153c"
+          }
+        ]
+      },
+      {
+        "iconName": "moonshot",
+        "title": "Moonshot (Kimi)",
+        "sourceSha256": "f342a642ba5f4a34bd29d2866609117999650d62d6a97b1f0575754235c13e50",
+        "license": "MIT",
+        "provenance": "legacy @lobehub/icons-static-svg@1.107.0 source (pre-pack; not the icon-pack vector)",
+        "files": [
+          {
+            "file": "moonshot.svg",
+            "bytes": 3990,
+            "sha256": "3e160ed4a33e0596769d50fcad06dacf11d7751f94c8eb857b5c113bd7e5f42e"
+          },
+          {
+            "file": "moonshot-dark.svg",
+            "bytes": 3990,
+            "sha256": "51022240c6aa9c5f99a197730f9d53aef326e72562f2eedaf64dc4b2d1100a59"
+          }
+        ]
+      },
+      {
+        "iconName": "zhipu",
+        "title": "Zhipu",
+        "sourceSha256": "de31cc34b149b4012109115ff7f523e5438c496909b50e7276f12218aed99f7f",
+        "license": "MIT",
+        "provenance": "legacy @lobehub/icons-static-svg@1.107.0 source (pre-pack; not the icon-pack vector)",
+        "files": [
+          {
+            "file": "zhipu.svg",
+            "bytes": 3563,
+            "sha256": "8e470379f1000a843b734b07b930aba0a15a9bd82f8d88666ec81fc88988e26e"
+          }
+        ]
+      }
     ]
   },
   "artifact": {

@@ -26,6 +26,10 @@ const REPO = resolve(HERE, "../../../..");
 const REPORT_JSON = join(HERE, "report.json");
 const REPORT_HTML = join(HERE, "report.html");
 const RENDER_ONLY = process.argv.includes("--render-only");
+// `--finalize` is the second pass after the report pair itself is committed:
+// it stamps `evidenceCommit` (the commit that holds this report) and
+// re-renders the HTML; the gate outputs stay exactly as first observed.
+const FINALIZE = process.argv.includes("--finalize");
 
 const run = (command, args, cwd = REPO) => {
   const started = Date.now();
@@ -55,22 +59,28 @@ const check = (label, result, extra = {}) => ({
   ...extra,
 });
 
+// The engine prints one line per case (`✓ path › name (ms)`) and one summary
+// line (`N tests: P passed, F failed`). The summary is the authoritative count
+// (a skipped/native case or a multi-line title must not make the count drift);
+// the per-case lines are kept verbatim, not re-counted.
 const parseTuiTests = (output) => {
-  const lines = output.split("\n").filter((line) => line.includes("› "));
-  const passed = lines.filter((line) => line.includes("✓ ")).length;
-  const failed = lines.filter((line) => line.includes("✗ ")).length;
   const summary = /(\d+) tests?: (\d+) passed, (\d+) failed/.exec(output);
   return {
-    observedPassed: passed,
-    observedFailed: failed,
+    observedPassed: summary ? Number(summary[2]) : null,
+    observedFailed: summary ? Number(summary[3]) : null,
+    total: summary ? Number(summary[1]) : null,
     summary: summary ? summary[0] : "",
+    cases: output
+      .split("\n")
+      .filter((line) => line.includes("› "))
+      .map((line) => line.replace(/^[✓✗○×]\s+/, "").trim()),
   };
 };
 
 const checks = [];
 const ui = [];
 
-if (!RENDER_ONLY) {
+if (!RENDER_ONLY && !FINALIZE) {
   const syncCheck = run(process.execPath, ["scripts/sync-model-catalog.mjs", "--check"]);
   checks.push(check("sync-model-catalog --check (offline)", syncCheck, {
     selector: "sync-model-catalog: current",
@@ -83,11 +93,20 @@ if (!RENDER_ONLY) {
     observed: syncTest.output.split("\n").pop(),
   }));
 
+  // `gofmt -l` exits 0 even when it lists files: the verdict is "stdout is
+  // empty", not the exit code (issue #710 review P3). A listed file fails.
   const gofmt = run("gofmt", ["-l", "internal/modelcfg"]);
-  checks.push(check("gofmt -l internal/modelcfg", gofmt, {
-    selector: "gofmt output must be empty",
+  const gofmtOk = gofmt.exitCode === 0 && gofmt.output === "";
+  checks.push({
+    label: "gofmt -l internal/modelcfg",
+    ok: gofmtOk,
+    exitCode: gofmt.exitCode,
+    ms: gofmt.ms,
+    command: gofmt.command,
+    output: gofmt.output,
+    selector: "gofmt -l stdout must be empty",
     observed: gofmt.output === "" ? "(empty)" : gofmt.output,
-  }));
+  });
 
   const goTest = run("go", ["test", "./internal/modelcfg", "-run", "CSV|Icon|Catalog", "-count=1"]);
   checks.push(check("go test ./internal/modelcfg -run 'CSV|Icon|Catalog'", goTest, {
@@ -111,6 +130,7 @@ if (!RENDER_ONLY) {
     "src/data/provider-logo-raster.test.ts",
     "src/screens/settings-provider-logo.test.ts",
     "src/screens/settings-provider-logo.tui.test.tsx",
+    "src/screens/settings-models.test.tsx",
   ], join(REPO, "web"));
   checks.push(check("nsh test --target tui (logo/catalog pure + provider editor)", tui, {
     selector: "tests: passed, 0 failed",
@@ -163,13 +183,17 @@ if (!RENDER_ONLY) {
     agents: manifest.icons.agentIcons,
     bundledAssets: manifest.icons.bundledAssets.length,
     bundledNames: manifest.icons.bundledAssets.map((asset) => asset.iconName),
+    legacyAssets: (manifest.icons.legacyAssets ?? []).length,
+    legacyNames: (manifest.icons.legacyAssets ?? []).map((asset) => asset.iconName),
   };
+  const allAssets = [...manifest.icons.bundledAssets, ...(manifest.icons.legacyAssets ?? [])];
   const lossless = (() => {
-    // Re-read every bundled file and assert its hash/bytes directly (the same
-    // rule --check enforces).
+    // Re-read every bundled file (all 41 manifest entries: 35 bundledAssets +
+    // 6 legacyAssets) and assert its hash/bytes directly (the same rule
+    // --check enforces).
     const { createHash: hash } = { createHash };
     const mismatches = [];
-    for (const asset of manifest.icons.bundledAssets) {
+    for (const asset of allAssets) {
       for (const file of asset.files) {
         const bytes = readFileSync(join(REPO, "web/assets/provider-logos", file.file));
         if (bytes.length !== file.bytes || hash("sha256").update(bytes).digest("hex") !== file.sha256) {
@@ -177,16 +201,39 @@ if (!RENDER_ONLY) {
         }
       }
     }
-    return { files: manifest.icons.bundledAssets.reduce((sum, asset) => sum + asset.files.length, 0), mismatches };
+    return { assets: allAssets.length, files: allAssets.reduce((sum, asset) => sum + asset.files.length, 0), mismatches };
   })();
 
+  // Measure the tree BEFORE writing the report, so "clean at capture" means
+  // the gates ran on a clean tree: the only paths this script writes are the
+  // report pair below.
+  const statusBefore = git(["status", "--porcelain"]).split("\n").filter((line) => line.trim() !== "");
+  const dirtyPaths = statusBefore.filter((line) => {
+    const path = line.slice(3).trim();
+    return path !== "openspec/changes/keel-models-json-icons-raster/evidence/report.json" &&
+      path !== "openspec/changes/keel-models-json-icons-raster/evidence/report.html";
+  });
+  const uncovered = [
+    ...checks.filter((row) => !row.ok).map((row) => row.label),
+  ];
+  uncovered.push(
+    "Browser pixels: no browser package was built for this capture (web package build takes 10+ min on this machine and was not attempted). UI evidence is the real `nsh test --target tui` harness output above; no browser pixels are claimed.",
+  );
   const report = {
     change: "keel-models-json-icons-raster",
     issue: "jixoai/keel#710",
     branch: git(["rev-parse", "--abbrev-ref", "HEAD"]),
+    // productCommit: the commit the gate commands ran against (git HEAD at
+    // capture). evidenceCommit: the commit that holds this report pair, stamped
+    // by `--finalize` after it is committed.
+    productCommit: git(["rev-parse", "HEAD"]),
     codeCommit: git(["rev-parse", "HEAD"]),
-    workingTreeDirty: git(["status", "--porcelain"]).length > 0,
-    workingTreeNote: "codeCommit is the parent commit; the checks above ran on the uncommitted working tree (see the following commit for the exact tree)",
+    evidenceCommit: null,
+    workingTreeDirty: dirtyPaths.length > 0,
+    dirtyPaths,
+    workingTreeNote: dirtyPaths.length === 0
+      ? "The tree was clean when the gates ran; the only paths written afterwards are this report pair (committed in evidenceCommit)."
+      : `The tree had these uncommitted paths when the gates ran: ${dirtyPaths.join(", ")}`,
     baseCommit: "5a416cc54",
     generatedAt: new Date().toISOString(),
     pack,
@@ -195,17 +242,23 @@ if (!RENDER_ONLY) {
     ui,
     screenshots: [],
     screenshotsNote: "No browser package was built for this change capture (web package build takes 10+ min on this machine and was not attempted). All UI evidence is the real `nsh test --target tui` harness run above; no browser pixels are claimed.",
+    uncovered,
     pass: checks.every((row) => row.ok),
     failures: checks.filter((row) => !row.ok).map((row) => row.label),
   };
   writeFileSync(REPORT_JSON, `${JSON.stringify(report, null, 2)}\n`);
   console.log(`evidence: report.json written (${checks.length} checks, pass=${report.pass})`);
-} else if (!existsSync(REPORT_JSON)) {
+} else if (!existsSync(REPORT_JSON) && !FINALIZE) {
   console.error("report.json is missing; run without --render-only first");
   process.exit(1);
 }
 
 const report = JSON.parse(readFileSync(REPORT_JSON, "utf8"));
+if (FINALIZE) {
+  report.evidenceCommit = git(["rev-parse", "HEAD"]);
+  writeFileSync(REPORT_JSON, `${JSON.stringify(report, null, 2)}\n`);
+  console.log(`evidence: evidenceCommit stamped ${report.evidenceCommit}`);
+}
 const escape = (value) => String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const rows = report.checks.map((row) => `
   <tr class="${row.ok ? "ok" : "fail"}">
@@ -231,11 +284,12 @@ code{font:12px ui-monospace,monospace;background:#f0f0f0;padding:1px 4px}
 <h1>Evidence · keel-models-json-icons-raster (jixoai/keel#710)</h1>
 <div class="kv">
   <div>branch</div><div><code>${escape(report.branch)}</code></div>
-  <div>codeCommit</div><div><code>${escape(report.codeCommit)}</code>${report.workingTreeDirty ? " (working tree had uncommitted edits during capture; see workingTreeNote)" : ""}</div>
+  <div>productCommit</div><div><code>${escape(report.productCommit ?? report.codeCommit)}</code>${report.workingTreeDirty ? " (working tree had uncommitted paths during capture; see workingTreeNote)" : " (clean tree at capture)"}</div>
+  <div>evidenceCommit</div><div><code>${escape(report.evidenceCommit ?? "(stamped by --finalize after the report pair is committed)")}</code></div>
   <div>baseCommit</div><div><code>${escape(report.baseCommit)}</code></div>
   <div>generatedAt</div><div>${escape(report.generatedAt)}</div>
   <div>pack</div><div>release <code>${escape(report.pack.release)}</code> · zip sha256 <code>${escape(report.pack.zipSha256)}</code> (${report.pack.zipBytes} B) · manifest sha256 <code>${escape(report.pack.manifestSha256)}</code></div>
-  <div>bundled</div><div>${report.pack.brands} brand + ${report.pack.agents} agent = ${report.pack.bundledAssets} manifest entries · ${report.bundledFiles.files} files verified · mismatches ${report.bundledFiles.mismatches.length}</div>
+  <div>bundled</div><div>${report.pack.brands} brand + ${report.pack.agents} agent = 41 manifest entries → ${report.pack.bundledAssets} bundledAssets + ${report.pack.legacyAssets ?? 0} legacyAssets · ${report.bundledFiles.files} files verified · mismatches ${report.bundledFiles.mismatches.length}</div>
   <div>pass</div><div><strong>${report.pass ? "PASS" : "FAIL"}</strong>${report.failures.length ? ` (${escape(report.failures.join(", "))})` : ""}</div>
   <div>screenshots</div><div>${escape(report.screenshotsNote ?? "")}</div>
   <div>workingTreeNote</div><div>${escape(report.workingTreeNote ?? "")}</div>
@@ -245,7 +299,7 @@ code{font:12px ui-monospace,monospace;background:#f0f0f0;padding:1px 4px}
 <h2>TUI harness cases</h2>
 ${report.ui.map((row) => `<h3>${escape(row.label)}</h3><div><code>${escape(row.file)}</code></div><ul>${row.cases.map((item) => `<li>${escape(item)}</li>`).join("")}</ul><pre>${escape(JSON.stringify(row.observed, null, 2))}</pre>`).join("")}
 <h2>UNCOVERED</h2>
-<ul>${report.failures.length === 0 ? "<li>0 — every check passed as observed above.</li>" : report.failures.map((item) => `<li>${escape(item)}</li>`).join("")}</ul>
+<ul>${(report.uncovered ?? report.failures).map((item) => `<li>${escape(item)}</li>`).join("") || "<li>(none recorded)</li>"}</ul>
 <p><small>Generated by <code>openspec/changes/keel-models-json-icons-raster/evidence/capture.mjs</code> — every output is the observed command result, not prose.</small></p>
 </body></html>
 `;

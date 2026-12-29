@@ -529,7 +529,7 @@ UI 标「参考值」；未命中返回 `matched: false` 且无事实；同分�
   38,193 B）由 `scripts/sync-model-catalog.mjs --icons-zip <path>` 校验并内置：
   zip manifest（schemaVersion 1、MIT、`sourceHash` == sha256(svg)[:8]）与
   内嵌 manifest 的 `sourceSha256` 逐一比对（41/41），归一后落盘 41 个图标到
-  `web/assets/provider-logos/`：16 brand（既有 8 家 pack 派生资产字节不变、
+  `web/assets/provider-logos/`：16 brand（既有 9 家 pack 派生资产字节不变、
   `alibaba` 新增独立条目）与 25 agent（mono 明/暗双 ink，color 单文件）。
   `models.csv.manifest.json` 的 `icons.pack` 固定 release/zip sha256/manifest
   sha256，`icons.agentIcons = 25`，`icons.bundledAssets` 含 10 brand + 25 agent

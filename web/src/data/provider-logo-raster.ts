@@ -67,15 +67,20 @@ export interface ProviderLogoCanvas {
 type CanvasFactory = (width: number, height: number) => ProviderLogoCanvas;
 type ImageLoader = (src: string | ImageAsset) => Promise<PixelSize>;
 
+type UrlRevoker = (url: string) => void;
+
 export interface ProviderLogoRasterTestDeps {
   /** Replace the OffscreenCanvas constructor (records ops, returns a fixture PNG). */
   canvas?: CanvasFactory | null;
   /** Replace Image.prefetch + Image.getSize (natural size of a URL/asset). */
   image?: ImageLoader | null;
+  /** Replace URL.revokeObjectURL (records when the blob URL is released). */
+  revokeObjectURL?: UrlRevoker | null;
 }
 
 let testCanvasFactory: CanvasFactory | null = null;
 let testImageLoader: ImageLoader | null = null;
+let testUrlRevoker: UrlRevoker | null = null;
 
 /** Harness seam, following the repo's `...ForTest` convention. Only tests (the
  * settings harness) call it; product code never sets it. `null` restores the
@@ -83,6 +88,12 @@ let testImageLoader: ImageLoader | null = null;
 export function setProviderLogoRasterForTest(deps: ProviderLogoRasterTestDeps | null): void {
   testCanvasFactory = deps?.canvas ?? null;
   testImageLoader = deps?.image ?? null;
+  testUrlRevoker = deps?.revokeObjectURL ?? null;
+}
+
+function revokeBlobUrl(url: string): void {
+  if (testUrlRevoker !== null) testUrlRevoker(url);
+  else URL.revokeObjectURL(url);
 }
 
 /** Whether this host can produce the raster logo upload. A terminal or a host
@@ -110,6 +121,7 @@ export async function renderProviderLogoBlob(
   size = PROVIDER_LOGO_RASTER_SIZE,
 ): Promise<Blob> {
   if (!providerLogoRasterAvailable()) throw new IconRenderUnavailableError();
+  let blobUrl: string | null = null;
   try {
     const canvas = canvasOf(size, size);
     const context = canvas.getContext("2d");
@@ -129,14 +141,13 @@ export async function renderProviderLogoBlob(
         context.globalCompositeOperation = "source-over";
       }
     } else {
-      const url = URL.createObjectURL(source.blob);
-      try {
-        const natural = await loadImage(url);
-        const fit = providerLogoContainBox(natural, size);
-        context.drawImage(url, fit.dx, fit.dy, fit.dw, fit.dh);
-      } finally {
-        URL.revokeObjectURL(url);
-      }
+      // The URL MUST stay alive until convertToBlob settles: the NSH web host's
+      // OffscreenCanvas re-loads the blob URI while encoding pixels, so
+      // revoking before the convert produces a transparent empty PNG.
+      blobUrl = URL.createObjectURL(source.blob);
+      const natural = await loadImage(blobUrl);
+      const fit = providerLogoContainBox(natural, size);
+      context.drawImage(blobUrl, fit.dx, fit.dy, fit.dw, fit.dh);
     }
     return await canvas.convertToBlob({ type: "image/png", scale: 1 });
   } catch (error) {
@@ -147,5 +158,9 @@ export async function renderProviderLogoBlob(
       throw new IconRenderUnavailableError();
     }
     throw error;
+  } finally {
+    // Released on every path — success, failure or a throw from convertToBlob —
+    // but only after the encode has finished.
+    if (blobUrl !== null) revokeBlobUrl(blobUrl);
   }
 }

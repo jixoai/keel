@@ -124,6 +124,37 @@ func TestEmbeddedCSVCatalogMatchesPinnedManifest(t *testing.T) {
 	if manifest.Icons.BrandIcons != 16 || manifest.Icons.AgentIcons != 25 || len(manifest.Icons.BundledAssets) != 35 {
 		t.Fatalf("icon manifest summary = %d brand / %d agent / %d bundled, want 16 / 25 / 35", manifest.Icons.BrandIcons, manifest.Icons.AgentIcons, len(manifest.Icons.BundledAssets))
 	}
+	// Issue #710 review P2-1: the six pre-pack legacy brand assets fill the
+	// rest of the 41 icon-manifest entries; each entry is covered exactly once.
+	if len(manifest.Icons.LegacyAssets) != 6 {
+		t.Fatalf("icons.legacyAssets = %d entries, want 6", len(manifest.Icons.LegacyAssets))
+	}
+	covered := map[string]int{}
+	for _, asset := range append(append([]IconAsset(nil), manifest.Icons.BundledAssets...), manifest.Icons.LegacyAssets...) {
+		covered[asset.IconName]++
+		if len(asset.Files) == 0 {
+			t.Fatalf("bundled mark %s carries no file", asset.IconName)
+		}
+	}
+	var iconManifest struct {
+		Icons []struct {
+			IconName string `json:"iconName"`
+		} `json:"icons"`
+	}
+	if err := json.Unmarshal(embeddedIconManifest, &iconManifest); err != nil {
+		t.Fatalf("embedded icon manifest: %v", err)
+	}
+	if len(iconManifest.Icons) != 41 {
+		t.Fatalf("embedded icon manifest has %d entries, want 41", len(iconManifest.Icons))
+	}
+	for _, icon := range iconManifest.Icons {
+		if covered[icon.IconName] != 1 {
+			t.Fatalf("icon manifest entry %s covered %d times, want 1", icon.IconName, covered[icon.IconName])
+		}
+	}
+	if len(covered) != 41 {
+		t.Fatalf("bundled assets cover %d manifest entries, want 41", len(covered))
+	}
 	if manifest.Icons.Pack == nil || manifest.Icons.Pack.Release != "v2026.12.29" || manifest.Icons.Pack.Bytes != 38193 {
 		t.Fatalf("icon pack provenance = %+v", manifest.Icons.Pack)
 	}
