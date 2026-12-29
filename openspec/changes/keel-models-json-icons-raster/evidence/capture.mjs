@@ -26,10 +26,6 @@ const REPO = resolve(HERE, "../../../..");
 const REPORT_JSON = join(HERE, "report.json");
 const REPORT_HTML = join(HERE, "report.html");
 const RENDER_ONLY = process.argv.includes("--render-only");
-// `--finalize` is the second pass after the report pair itself is committed:
-// it stamps `evidenceCommit` (the commit that holds this report) and
-// re-renders the HTML; the gate outputs stay exactly as first observed.
-const FINALIZE = process.argv.includes("--finalize");
 // Files the local nsh toolchain rewrites (never part of the change). They are
 // restored before the dirty-state measurement and excluded from dirtyPaths.
 const TRANSIENT_PATHS = ["web/nsh.lock", "web/nsh.json"];
@@ -83,7 +79,7 @@ const parseTuiTests = (output) => {
 const checks = [];
 const ui = [];
 
-if (!RENDER_ONLY && !FINALIZE) {
+if (!RENDER_ONLY) {
   for (const transient of TRANSIENT_PATHS) {
     if (git(["status", "--porcelain", "--", transient]) !== "") {
       // The local nsh build rewrites its lock to the installed 0.11.1; it is
@@ -240,16 +236,16 @@ if (!RENDER_ONLY && !FINALIZE) {
     change: "keel-models-json-icons-raster",
     issue: "jixoai/keel#710",
     branch: git(["rev-parse", "--abbrev-ref", "HEAD"]),
-    // productCommit: the commit the gate commands ran against (git HEAD at
-    // capture). evidenceCommit: the commit that holds this report pair, stamped
-    // by `--finalize` after it is committed.
+    // The commit the gate commands ran against (git HEAD at capture, clean
+    // tree). The report pair itself is committed in its child commit; the
+    // workingTreeNote says so, so the binding is reproducible without a
+    // circular self-referential hash.
     productCommit: git(["rev-parse", "HEAD"]),
     codeCommit: git(["rev-parse", "HEAD"]),
-    evidenceCommit: null,
     workingTreeDirty: dirtyPaths.length > 0,
     dirtyPaths,
     workingTreeNote: dirtyPaths.length === 0
-      ? "The tree was clean when the gates ran; the only paths written afterwards are this report pair (committed in evidenceCommit)."
+      ? "The tree was clean when the gates ran (productCommit); the only paths written afterwards are this report pair, committed in the child commit of productCommit."
       : `The tree had these uncommitted paths when the gates ran: ${dirtyPaths.join(", ")}`,
     baseCommit: "5a416cc54",
     generatedAt: new Date().toISOString(),
@@ -265,17 +261,12 @@ if (!RENDER_ONLY && !FINALIZE) {
   };
   writeFileSync(REPORT_JSON, `${JSON.stringify(report, null, 2)}\n`);
   console.log(`evidence: report.json written (${checks.length} checks, pass=${report.pass})`);
-} else if (!existsSync(REPORT_JSON) && !FINALIZE) {
+} else if (!existsSync(REPORT_JSON)) {
   console.error("report.json is missing; run without --render-only first");
   process.exit(1);
 }
 
 const report = JSON.parse(readFileSync(REPORT_JSON, "utf8"));
-if (FINALIZE) {
-  report.evidenceCommit = git(["rev-parse", "HEAD"]);
-  writeFileSync(REPORT_JSON, `${JSON.stringify(report, null, 2)}\n`);
-  console.log(`evidence: evidenceCommit stamped ${report.evidenceCommit}`);
-}
 const escape = (value) => String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const rows = report.checks.map((row) => `
   <tr class="${row.ok ? "ok" : "fail"}">
@@ -302,7 +293,6 @@ code{font:12px ui-monospace,monospace;background:#f0f0f0;padding:1px 4px}
 <div class="kv">
   <div>branch</div><div><code>${escape(report.branch)}</code></div>
   <div>productCommit</div><div><code>${escape(report.productCommit ?? report.codeCommit)}</code>${report.workingTreeDirty ? " (working tree had uncommitted paths during capture; see workingTreeNote)" : " (clean tree at capture)"}</div>
-  <div>evidenceCommit</div><div><code>${escape(report.evidenceCommit ?? "(stamped by --finalize after the report pair is committed)")}</code></div>
   <div>baseCommit</div><div><code>${escape(report.baseCommit)}</code></div>
   <div>generatedAt</div><div>${escape(report.generatedAt)}</div>
   <div>pack</div><div>release <code>${escape(report.pack.release)}</code> · zip sha256 <code>${escape(report.pack.zipSha256)}</code> (${report.pack.zipBytes} B) · manifest sha256 <code>${escape(report.pack.manifestSha256)}</code></div>

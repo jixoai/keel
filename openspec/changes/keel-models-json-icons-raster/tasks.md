@@ -111,13 +111,13 @@
       upload goes through 128×128 rasterization, auto-match label appears.
       Binding: `evidence/report.json`/`report.html` are regenerated on a clean
       tree; the report records `productCommit` (the commit the gates ran
-      against, with `workingTreeDirty` measured before writing the report),
-      and `evidenceCommit` (the commit holding the report pair, stamped by
-      `--finalize`). No browser package screenshots were captured (web package
-      build not attempted; the report's UNCOVERED list says so honestly).
-      Re-run `node openspec/changes/keel-models-json-icons-raster/evidence/capture.mjs`
-      on a clean tree, commit the pair, then run it with `--finalize` and
-      commit that stamp.
+      against, `workingTreeDirty: false` measured after the transient nsh
+      files are restored; the report pair is the child commit of
+      `productCommit`). No browser package screenshots were captured (web
+      package build not attempted; the report's UNCOVERED list says so
+      honestly). Re-run
+      `node openspec/changes/keel-models-json-icons-raster/evidence/capture.mjs`
+      on a clean tree and commit the pair.
 - [ ] 4.4 PR opened with `Refs #710`, green gates, independent reviewer MERGE
       verdict, then merge. (Not done in this lane: the main agent pushes the
       branch and opens/merges the PR; the branch is committed locally only.)
