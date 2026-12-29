@@ -3241,5 +3241,16 @@
   "settings.models.catalog.rowApply": "套用目录参数",
   "settings.models.catalog.iconMark": "创作者品牌标记",
   "conversation.window.loadingOlder": "正在加载更早的消息…",
-  "conversation.window.loadingNewer": "正在加载更新的消息…"
+  "conversation.window.loadingNewer": "正在加载更新的消息…",
+  "weight.example.ready": "就绪",
+  "weight.example.disabled": "已禁用",
+  "weight.example.submitting": "提交中",
+  "weight.example.confirmed": "已确认",
+  "weight.example.failed": "失败",
+  "weight.example.submit": "提交",
+  "weight.example.retry": "重试",
+  "weight.example.reset": "重置",
+  "weight.example.disable": "禁用",
+  "weight.example.enable": "启用",
+  "weight.example.errorDetail": "上次提交失败；草稿已保留。"
 }

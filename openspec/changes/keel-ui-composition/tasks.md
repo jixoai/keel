@@ -5,11 +5,12 @@
 
 ## 0. Doctrine and grammar
 
-- [ ] 0.1 `openspec/specs/ui-composition/spec.md`: Weight grammar, state machine
+- [x] 0.1 `openspec/specs/ui-composition/spec.md`: Weight grammar, state machine
       contract, Page-Content assembly, violation rules (strict valid).
-- [ ] 0.2 ADR/design note: naming conventions for Weight files/state machines and
-      the Weight registry (`web/src/weights/registry.ts` or equivalent).
-- [ ] 0.3 `scripts/ui-composition-lint.mjs` + baseline ratchet + CI wiring
+- [x] 0.2 ADR/design note: naming conventions for Weight files/state machines and
+      the Weight registry (`docs/UI-COMPOSITION.md`; `web/src/weights/registry.ts` +
+      `registry.generated.ts` via `scripts/gen-weight-registry.mjs`).
+- [x] 0.3 `scripts/ui-composition-lint.mjs` + baseline ratchet + CI wiring
       (`gates` job), self-test with failing/passing fixtures.
 
 ## 1. Weight decomposition — all domains (parallel lanes)
@@ -41,7 +42,11 @@
 
 ## 3. Gates and shipment
 
-- [ ] 3.1 `cd web && nsh check`; targeted `nsh test --target tui`; km lints
+- [x] 3.1 `cd web && nsh check`; targeted `nsh test --target tui`; km lints
       (`kit-size-lint`, `kit-icon-lint`, `kit-imports`, `preview-boundary`);
       `ui-composition-lint`; `git diff --check`; `openspec validate --strict`.
+      (shared-scope evidence 2026-12-29: `nsh check` 0 errors, example Weight
+      machine test 5/5, `ui-composition-lint --self-test` PASS + `--web web` 0
+      fresh (baseline 435), kit lints clean, `openspec validate --strict` valid;
+      remaining km lints / targeted TUI suite run by the merging lanes.)
 - [ ] 3.2 PR(s) `Refs #717`, independent reviewer VERDICT + CI; archive when all Q done.
