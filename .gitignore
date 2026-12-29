@@ -19,6 +19,7 @@ __pycache__/
 /cmd/keel/assets/client.tar.gz
 /cmd/keel/assets/client.zip
 /cmd/keel/assets/icon.png
+/cmd/keel/assets/icon.icns
 /cmd/keel/assets/README.md
 # legacy PostgreSQL asset from the retired embedded runtime
 /cmd/keel/assets/pg.txz

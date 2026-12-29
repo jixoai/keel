@@ -583,6 +583,7 @@ jobs:
           rm -f cmd/keel/assets/web.tar.gz cmd/keel/assets/client.zip cmd/keel/assets/pg.txz
           cp "$WEB_TAR" cmd/keel/assets/web.tar.gz
           cp web/icon.png cmd/keel/assets/icon.png
+          cp web/assets/brand/keel.icns cmd/keel/assets/icon.icns
           cp README.md cmd/keel/assets/README.md
           if [ "$GOOS_TARGET" = "darwin" ]; then
             # The native job names its archives after the NSH arch

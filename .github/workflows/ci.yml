@@ -227,6 +227,17 @@ jobs:
       - name: keel version drift gate
         run: node scripts/inject-web-version.mjs --check
 
+      # Issue #702: the app icon is a Vitro Liquid Glass source (design/app-icon/keel.icon).
+      # The flat brand marks and manifest are regenerated deterministically by
+      # scripts/keel-brand.mjs, and the evidence board's report.json (codeCommit,
+      # asset hashes, syso RT_ICON alpha contract, keel.icns roundtrip) is verified
+      # in pure Node. A full-bleed Windows icon or a stale brand asset fails here.
+      - name: app icon and brand assets gate
+        run: |
+          node scripts/keel-brand.mjs --self-test
+          node scripts/keel-brand.mjs --check
+          node scripts/app-icon-vitro-evidence.mjs --check
+
       # The embedded models.csv catalog is pinned to one models-json
       # commit/release + sha256, and the icon manifest is pinned by digest.
       # This verifies the committed CSV artifact/columns contract/icons

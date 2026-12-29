@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- Joined Keel, Liquid Glass (issue #702): the continuous load-bearing spine. Its layer fill is
+       system-light in the Default appearance and #EFFFF8 in Dark, so the SVG itself only carries the shape. -->
+  <path d="M512 140 L512 884" fill="none" stroke="#EFFFF8" stroke-width="104" stroke-linecap="round"/>
+</svg>

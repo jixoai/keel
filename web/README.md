@@ -427,3 +427,14 @@ exit 2。catalog 不一致、未知 key 与 marker 错误 **永不入 baseline�
 `core.ts` 的附件/工具结果索引按保留 turn 的 seq 区间（而非 watermark）随窗口驱逐，开放 tail
 跨 gap 保留时同样有界；保留内存与窗口大小成正比而非会话长度。后端分页扫描与协议细节见
 `docs/CHAT-SURFACE.md` §10。
+
+## 应用图标（issue #702，Vitro）
+
+应用图标（`web/icon.png`）由 Vitro 的 Liquid Glass 图标源 `design/app-icon/keel.icon` 经
+`design/app-icon/build.sh` 导出（1024 squircle + 透明角，8-bit sRGB RGBA）；`scripts/keel-brand.mjs`
+只负责扁平矢量标记（`assets/brand/keel-*.svg`、`assets/tray-star.svg`、`favicon.svg`）、
+16/24/32 标记 PNG 与 `assets/brand/manifest.json`。`web/icon.png` 是唯一被 NSH 读取的应用图标源
+（macOS `AppIcon.icns`、Windows `Keel.exe` 16–64 DIB + 256 PNG、Linux PNG、web favicon），
+Windows 同时保留 macOS 风格的 squircle 透明角；外层 Go `keel.exe` 图标来自
+`cmd/keel/rsrc_windows_amd64.syso`（`go run ./scripts/gen-win-icon` 从 `web/icon.png` 重生成）。
+细节见 `design/app-icon/README.md`，证据见 `design/app-icon-vitro/`。

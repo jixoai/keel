@@ -501,6 +501,7 @@ func infoPlist() string {
   <key>CFBundleDisplayName</key><string>Keel</string>
   <key>CFBundleExecutable</key><string>keel</string>
   <key>CFBundleIdentifier</key><string>com.fde2e.keel</string>
+  <key>CFBundleIconFile</key><string>icon</string>
   <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
   <key>CFBundleName</key><string>Keel</string>
   <key>CFBundlePackageType</key><string>APPL</string>
