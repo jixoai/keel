@@ -233,7 +233,10 @@ test("English: Settings → Appearance is translated", async () => {
   await openSettingsSection(view, "appearance");
   await view.waitFor("id:settings-appearance");
   const page = view.texts().join("\n");
-  expect(page).toContain("Back to workspace");
+  // #713: the breadcrumb root is the single home affordance (the old separate
+  // Back to workspace row was removed); its accessible label is localized.
+  expect(view.accessibility("id:settings-home-button")?.label).toBe("Settings home");
+  expect(view.shows("id:settings-back-workspace")).toBe(false);
   expect(page).toContain("Appearance");
   expect(page).toContain("Color preference");
   expect(page).toContain("Follow system");
