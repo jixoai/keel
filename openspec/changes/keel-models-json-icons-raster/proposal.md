@@ -1,6 +1,6 @@
 # Proposal: keel-models-json-icons-raster
 
-> 立项：2026-12-29。Issue：jixoai/keel#710。基线：`origin/main` @ `f73a6f49c`。
+> 立项：2026-12-29。Issue：jixoai/keel#710。基线：`origin/main` @ `5a416cc54`。
 > 分支：`feat/models-json-icons-raster`。关联：#669（catalog 匹配与 creator mark）、
 > #144/#161（provider logos）、#320（文字图标必须渲染成图片存储）。
 

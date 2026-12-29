@@ -187,7 +187,7 @@ if (!RENDER_ONLY) {
     codeCommit: git(["rev-parse", "HEAD"]),
     workingTreeDirty: git(["status", "--porcelain"]).length > 0,
     workingTreeNote: "codeCommit is the parent commit; the checks above ran on the uncommitted working tree (see the following commit for the exact tree)",
-    baseCommit: "f73a6f49c",
+    baseCommit: "5a416cc54",
     generatedAt: new Date().toISOString(),
     pack,
     bundledFiles: lossless,

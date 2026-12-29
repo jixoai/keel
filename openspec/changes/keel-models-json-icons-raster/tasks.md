@@ -1,6 +1,6 @@
 # Tasks: keel-models-json-icons-raster (#710)
 
-> Owner 2026-12-29 需求。基线 `origin/main` @ `f73a6f49c`；分支
+> Owner 2026-12-29 需求。基线 `origin/main` @ `5a416cc54`；分支
 > `feat/models-json-icons-raster`；工作区 `/private/tmp/keel-icons-pack`。
 > 一个 PR 交付；任务勾选必须有树内证据或实跑门禁输出。
 > 源 zip：`/tmp/models-json-icons-20261229/icons-svg.zip`（release
@@ -94,7 +94,7 @@
       builtin picker shows all marks, selecting + saving stores a raster fileId,
       upload goes through 128×128 rasterization, auto-match label appears.
       Note: `evidence/report.json`/`report.html` were captured on the
-      implementation commit `36f4f5e30` (working tree clean at capture; the
+      implementation commit `3aef4aa8a` (working tree clean at capture; the
       evidence files live in its child commit). No browser package screenshots
       were captured (web package build not attempted). Re-run
       `node openspec/changes/keel-models-json-icons-raster/evidence/capture.mjs`
