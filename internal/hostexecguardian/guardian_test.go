@@ -281,6 +281,84 @@ func (f *guardianFixture) waitOpenDecision(t *testing.T, ctx context.Context, se
 	return harnessext.Decision{}
 }
 
+// TestGuardianAnswerInTheOpenWindowIsAccepted pins #705: the durable decision
+// row is visible to any answerer as soon as decisions.Open returns, so the
+// pending entry must already be findable at that point. afterOpenReturned runs
+// exactly in the window between Open returning and the rest of Decide; before
+// the fix remember had not run yet and both AuthorizeAnswer and Answer were
+// refused with hostexec.ErrGuardianRequestNotFound. The AuthorizeAnswer check
+// runs before Answer so it observes the pre-settle pending entry.
+func TestGuardianAnswerInTheOpenWindowIsAccepted(t *testing.T) {
+	f := newGuardianFixture(t)
+	f.setBotGuardian(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	request := hostexec.GuardianRequest{
+		ID: "req-open-window", TenantID: f.tenant, CallerSessionID: f.child,
+		Command: "node", Resolved: "node", Rule: "name:node",
+		Scope:    access.PolicySubject{Kind: execpolicy.SubjectBot, ID: f.botID},
+		Deadline: time.Now().Add(5 * time.Second),
+	}
+	var answerErr, authErr error
+	var answered hostexec.GuardianDecision
+	var authorizedDeadline time.Time
+	f.transport.afterOpenReturned = func() {
+		decisionID := harnessext.DecisionIDFor(f.tenant, f.parent, request.ID)
+		authorizedDeadline, authErr = f.transport.AuthorizeAnswer(ctx, f.tenant, f.parent, decisionID, f.botCaller())
+		answered, answerErr = f.transport.Answer(ctx, f.botCaller(), request.ID, hostexec.AllowOption, "window")
+	}
+	outcome, err := f.transport.Decide(ctx, request)
+	if authErr != nil {
+		t.Fatalf("authorize in the open window: %v", authErr)
+	}
+	if authorizedDeadline.IsZero() {
+		t.Fatal("authorize in the open window returned no deadline")
+	}
+	if answerErr != nil {
+		t.Fatalf("answer in the open window: %v", answerErr)
+	}
+	if err != nil || !outcome.Allowed || !answered.Allowed {
+		t.Fatalf("decide = %+v err=%v answered = %+v, want allow", outcome, err, answered)
+	}
+}
+
+// TestGuardianOpenFailureDropsPreregisteredPending pins that a failed durable
+// open does not leave the pre-registered pending entry behind. A request id
+// already opened with a different prompt fails Open with a conflict; the
+// pending entry must not be answerable afterwards.
+func TestGuardianOpenFailureDropsPreregisteredPending(t *testing.T) {
+	f := newGuardianFixture(t)
+	f.setBotGuardian(t)
+	ctx := context.Background()
+	request := hostexec.GuardianRequest{
+		ID: "req-open-conflict", TenantID: f.tenant, CallerSessionID: f.child,
+		Command: "node", Resolved: "node", Rule: "name:node",
+		Scope:    access.PolicySubject{Kind: execpolicy.SubjectBot, ID: f.botID},
+		Deadline: time.Now().Add(5 * time.Second),
+	}
+	// Open the same request id with a different prompt so Decide's Open conflicts.
+	if _, _, err := f.broker.Open(ctx, harnessext.OpenDecisionRequest{
+		TenantID: f.tenant, SessionID: f.parent, RequestID: request.ID,
+		Kind: hostexec.GuardianKind, Prompt: "a different question",
+		Options:       []harnessext.DecisionOption{{ID: hostexec.AllowOption, Label: "Allow"}, {ID: hostexec.DenyOption, Label: "Deny"}},
+		AllowFreeText: true,
+	}); err != nil {
+		t.Fatalf("open conflicting decision: %v", err)
+	}
+	if _, err := f.transport.Decide(ctx, request); err == nil {
+		t.Fatal("conflicting open succeeded")
+	}
+	if pending := f.transport.lookup(request.ID); pending != nil {
+		t.Fatalf("failed open left a pending entry: %+v", pending)
+	}
+	if _, err := f.transport.Answer(ctx, f.botCaller(), request.ID, hostexec.DenyOption, ""); !errors.Is(err, hostexec.ErrGuardianRequestNotFound) {
+		t.Fatalf("answer after failed open = %v, want ErrGuardianRequestNotFound", err)
+	}
+}
+
+// TestGuardianAllowRunsTheHostProcessAndAudits pins the allow path: the command
+// only runs after the declaring authority answers Allow, audits name the
+// decision, decider and deadline, and a second conflicting answer is stale.
 func TestGuardianAllowRunsTheHostProcessAndAudits(t *testing.T) {
 	f := newGuardianFixture(t)
 	f.setBotGuardian(t)

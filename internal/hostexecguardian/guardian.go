@@ -234,6 +234,10 @@ type Transport struct {
 	beforeExpire func()
 	// afterOpen runs before Decide waits, so a test can answer deterministically.
 	afterOpen func()
+	// afterOpenReturned runs right after decisions.Open returns, before Decide
+	// parses the decision id: it pins the window where the durable row exists
+	// while the pending entry must already be answerable.
+	afterOpenReturned func()
 }
 
 type pendingRequest struct {
@@ -303,6 +307,23 @@ func (t *Transport) Decide(ctx context.Context, request hostexec.GuardianRequest
 	if err != nil {
 		return hostexec.GuardianDecision{}, fmt.Errorf("%w: resolve the authority parent session: %v", hostexec.ErrGuardianUnavailable, err)
 	}
+	// Register the pending request BEFORE the durable decision is opened. The
+	// decision id is deterministic (DecisionIDFor), so the entry can be recorded
+	// up front: as soon as the durable row is visible to any answerer, Answer and
+	// AuthorizeAnswer already find the pending request (no answer-before-remember
+	// window). An answer that races ahead of the write gets a well-defined
+	// not-found refusal from the broker path.
+	var pending *pendingRequest
+	var expectedID uuid.UUID
+	if request.ID != "" {
+		expectedID = harnessext.DecisionIDFor(request.TenantID, sessionID, request.ID)
+		pending = t.registerPending(request, expectedID, sessionID, authority)
+	}
+	rollback := func() {
+		if pending != nil {
+			t.forgetPending(request.ID, pending)
+		}
+	}
 	runScope, _ := harnessext.RunScopeFromContext(ctx)
 	decision, _, err := decisions.Open(ctx, harnessext.OpenDecisionRequest{
 		TenantID:      request.TenantID,
@@ -318,13 +339,27 @@ func (t *Transport) Decide(ctx context.Context, request hostexec.GuardianRequest
 		Timeout:       timeout,
 	})
 	if err != nil {
+		rollback()
 		return hostexec.GuardianDecision{}, fmt.Errorf("open guardian decision: %w", err)
+	}
+	if t.afterOpenReturned != nil {
+		t.afterOpenReturned()
 	}
 	decisionID, err := uuid.Parse(decision.DecisionID)
 	if err != nil {
+		rollback()
 		return hostexec.GuardianDecision{}, fmt.Errorf("invalid guardian decision id: %w", err)
 	}
-	t.remember(request, decisionID, sessionID, authority)
+	if pending != nil {
+		if decisionID != expectedID {
+			rollback()
+			return hostexec.GuardianDecision{}, fmt.Errorf("invalid guardian decision id: %s does not match request %q", decisionID, request.ID)
+		}
+	} else {
+		// A request without an id cannot be pre-registered on a stable key; fall
+		// back to the post-open registration.
+		t.remember(request, decisionID, sessionID, authority)
+	}
 	t.recordOpen(request, decision, sessionID)
 	if t.afterOpen != nil {
 		t.afterOpen()
@@ -488,6 +523,10 @@ func (t *Transport) Answer(ctx context.Context, caller hostexec.Caller, requestI
 	})
 	if err != nil {
 		switch {
+		case errors.Is(err, harnessext.ErrDecisionNotFound):
+			// The pending entry is visible before the durable row exists; an answer
+			// that arrives in that short window is a not-found request.
+			return hostexec.GuardianDecision{}, hostexec.ErrGuardianRequestNotFound
 		case errors.Is(err, harnessext.ErrDecisionClosed), errors.Is(err, harnessext.ErrDecisionConflict):
 			stale := hostexec.GuardianDecision{Reason: "the guardian request is already settled"}
 			t.settle(requestID, stale, hostexec.ErrGuardianStale)
@@ -549,36 +588,59 @@ func (t *Transport) lookup(requestID string) *pendingRequest {
 	return t.pending[strings.TrimSpace(requestID)]
 }
 
+// remember registers a pending request after its durable decision was opened.
 func (t *Transport) remember(request hostexec.GuardianRequest, decisionID, sessionID uuid.UUID, authority access.Principal) {
+	t.registerPending(request, decisionID, sessionID, authority)
+}
+
+// registerPending records the pending request and prunes settled entries. The
+// returned entry is the one registered, so a failed open can roll it back.
+func (t *Transport) registerPending(request hostexec.GuardianRequest, decisionID, sessionID uuid.UUID, authority access.Principal) *pendingRequest {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	cutoff := t.now().Add(-defaultPendingTTL)
-	for id, entry := range t.pending {
-		if entry.settled && entry.settledAt.Before(cutoff) {
+	for id, candidate := range t.pending {
+		if candidate.settled && candidate.settledAt.Before(cutoff) {
 			delete(t.pending, id)
 		}
 	}
 	if len(t.pending) >= maxPendingRequests {
 		var oldestID string
 		var oldest time.Time
-		for id, entry := range t.pending {
-			if !entry.settled {
+		for id, candidate := range t.pending {
+			if !candidate.settled {
 				continue
 			}
-			if oldestID == "" || entry.settledAt.Before(oldest) {
-				oldestID, oldest = id, entry.settledAt
+			if oldestID == "" || candidate.settledAt.Before(oldest) {
+				oldestID, oldest = id, candidate.settledAt
 			}
 		}
 		if oldestID != "" {
 			delete(t.pending, oldestID)
 		}
 	}
-	t.pending[request.ID] = &pendingRequest{
+	entry := &pendingRequest{
 		request:    request,
 		decisionID: decisionID,
 		sessionID:  sessionID,
 		authority:  authority,
 	}
+	t.pending[request.ID] = entry
+	return entry
+}
+
+// forgetPending removes a pre-registered entry whose durable open failed. It
+// only touches the exact entry it registered while it is still unsettled, so a
+// concurrent answer (which settles it) or a newer registration is never
+// clobbered.
+func (t *Transport) forgetPending(requestID string, entry *pendingRequest) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	current, ok := t.pending[requestID]
+	if !ok || current != entry || entry.settled {
+		return
+	}
+	delete(t.pending, requestID)
 }
 
 func (t *Transport) settle(requestID string, outcome hostexec.GuardianDecision, err error) {
