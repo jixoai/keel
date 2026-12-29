@@ -1221,6 +1221,9 @@ func (s *Server) invokeBot(w http.ResponseWriter, r *http.Request) {
 		}
 		sessionID = parsed
 	}
+	if !s.guardSuppliedSessionWrite(w, r, tenantID, sessionID) {
+		return
+	}
 	result, err := s.cfg.StartBotSession(r.Context(), BotSessionRequest{
 		TenantID: tenantID, SessionID: sessionID, BotID: record.ID,
 		AccountID: profile.AccountID, ActorAccountID: principal.AccountID,

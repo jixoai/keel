@@ -6,7 +6,9 @@
 
 Session 属于 Bot 与 Bot 的 Account，并记录 `bot_id`、`account_id`、
 `created_by_account_id`。Session 创建时 MUST 给 Bot Account 写 `owner` 关系；非 owner
-创建者 MUST 在同一事务获得 `editor` 关系（owner 仍归 Bot Account）。默认私有：无关系账号
+创建者 MUST 在同一事务获得 `editor` 关系（owner 仍归 Bot Account），且仅限新建、同一创建者
+幂等重复或新认领的会话；重复时 `created_by` 不同 MUST 冲突，认领已有他人 owner 关系 MUST
+拒绝。外部提供已存在 sessionId 调用 MUST 校验该会话 `session.write`。默认私有：无关系账号
 读取 MUST 403。`sharedWithMe` MUST 仅在 owner 与 creator 都不是调用者时为 true。真正共享
 MUST 由显式 viewer/editor 元组表达。
 

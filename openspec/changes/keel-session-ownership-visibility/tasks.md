@@ -26,5 +26,12 @@
   (`web/src/data/work-navigation.test.ts`).
 - [x] Record the negative control: reverting the server fix makes the SQLite
   regression fail; re-applying it passes.
+- [x] Harden the creator relation against privilege escalation: write it only
+  for newly inserted, same-creator idempotent, or freshly claimed sessions;
+  refuse cross-creator repeats and claims of a session already owned by another
+  account (PostgreSQL and SQLite); require `session.write` for a caller-supplied
+  existing `sessionId` on bot invoke, team start and session create; scope the
+  share-list self-grant filter to sessions. Add store and HTTP negative-control
+  tests plus the `isMine` creator-branch web test.
 - [x] Validate this change with strict OpenSpec validation and run the
   focused Go/web gates.

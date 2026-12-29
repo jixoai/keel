@@ -482,6 +482,9 @@ func (s *Server) startTeamBot(w http.ResponseWriter, r *http.Request) {
 		}
 		sessionID = parsed
 	}
+	if !s.guardSuppliedSessionWrite(w, r, tenantID, sessionID) {
+		return
+	}
 	result, err := s.cfg.StartBotSession(r.Context(), BotSessionRequest{
 		TenantID: tenantID, SessionID: sessionID, BotID: captain,
 		AccountID: profile.AccountID, ActorAccountID: principal.AccountID,

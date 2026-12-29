@@ -85,18 +85,34 @@ func (s *Store) CreateOwnedSession(ctx context.Context, ownership SessionOwnersh
 	if err != nil {
 		return identityWriteError("create owned session", err)
 	}
-	if tag.RowsAffected() == 0 {
+	inserted := tag.RowsAffected() == 1
+	grantCreatorEditor := inserted
+	if !inserted {
 		existing, err := readSessionOwnership(ctx, tx, ownership.TenantID, ownership.SessionID)
 		if err != nil {
 			return err
 		}
 		switch {
 		case existing.BotID == ownership.BotID && existing.AccountID == ownership.AccountID:
-			// Idempotent repeat of the same ownership.
+			// Idempotent repeat of the same ownership and the same creator. A
+			// different created-by is a conflict: repeating someone else's
+			// ownership must never mint an editor relation for the caller.
+			if existing.CreatedByAccountID != ownership.CreatedByAccountID {
+				return conflictIdentity("create owned session",
+					"session %s was created by account %s, not %s",
+					ownership.SessionID, existing.CreatedByAccountID, ownership.CreatedByAccountID)
+			}
+			grantCreatorEditor = true
 		case existing.BotID == "" && existing.AccountID == uuid.Nil && existing.CreatedByAccountID == uuid.Nil:
 			// The session was created unowned by the pre-A4 path (POST
-			// /v1/sessions without a bot, or a UI shell that creates first). Claim
-			// it atomically; a concurrent claim loses the WHERE bot_id IS NULL race.
+			// /v1/sessions without a bot, or a UI shell that creates first). A
+			// legacy account-owned session has only an owner relation. Claim it
+			// atomically; an existing owner relation may only belong to the
+			// claiming creator, and a concurrent claim loses the WHERE bot_id IS
+			// NULL race.
+			if err := verifyClaimableSessionOwner(ctx, tx, ownership); err != nil {
+				return err
+			}
 			claimed, err := tx.Exec(ctx,
 				`UPDATE sessions
 				    SET bot_id = $3, account_id = $4, created_by_account_id = $5,
@@ -110,6 +126,7 @@ func (s *Store) CreateOwnedSession(ctx context.Context, ownership SessionOwnersh
 			if claimed.RowsAffected() == 0 {
 				return conflictIdentity("create owned session", "session %s was claimed concurrently", ownership.SessionID)
 			}
+			grantCreatorEditor = true
 		default:
 			return conflictIdentity("create owned session",
 				"session %s is already owned by bot %q account %s", ownership.SessionID, existing.BotID, existing.AccountID)
@@ -133,7 +150,7 @@ func (s *Store) CreateOwnedSession(ctx context.Context, ownership SessionOwnersh
 		RelationSubjectAccount, ownership.AccountID.String(), ownership.CreatedByAccountID); err != nil {
 		return identityWriteError("create owned session", err)
 	}
-	if ownership.CreatedByAccountID != ownership.AccountID {
+	if grantCreatorEditor && ownership.CreatedByAccountID != ownership.AccountID {
 		if _, err := tx.Exec(ctx,
 			`INSERT INTO resource_relations
 			    (tenant_id, resource_type, resource_id, relation, subject_type, subject_id, created_by)
@@ -147,6 +164,65 @@ func (s *Store) CreateOwnedSession(ctx context.Context, ownership SessionOwnersh
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return identityWriteError("create owned session", err)
+	}
+	return nil
+}
+
+// verifyClaimableSessionOwner guards the claim branch of CreateOwnedSession. A
+// legacy account-owned session has an owner relation but no ownership columns;
+// a claim (attaching it to a Bot) must not take it away from that owner unless
+// the claimer is the owner. A session with no owner relation at all (the pre-A4
+// unowned row) stays claimable. When the claimer is the owner, the legacy owner
+// relation is rewritten to the creator's editor relation (the Bot's Account
+// becomes the sole owner), preserving the claimer's access.
+func verifyClaimableSessionOwner(ctx context.Context, tx storage.Tx, ownership SessionOwnership) error {
+	rows, err := tx.Query(ctx,
+		`SELECT subject_id FROM resource_relations
+		  WHERE tenant_id = $1 AND resource_type = 'session' AND resource_id = $2
+		    AND relation = $3 AND subject_type = $4`,
+		ownership.TenantID, ownership.SessionID.String(), RelationOwner, RelationSubjectAccount)
+	if err != nil {
+		return identityWriteError("create owned session", err)
+	}
+	var owners []uuid.UUID
+	for rows.Next() {
+		var raw string
+		if err := rows.Scan(&raw); err != nil {
+			rows.Close()
+			return identityWriteError("create owned session", err)
+		}
+		owner, parseErr := uuid.Parse(raw)
+		if parseErr != nil {
+			rows.Close()
+			return identityWriteError("create owned session", parseErr)
+		}
+		owners = append(owners, owner)
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return identityWriteError("create owned session", err)
+	}
+	rows.Close()
+	for _, owner := range owners {
+		if owner == ownership.CreatedByAccountID {
+			continue
+		}
+		return conflictIdentity("create owned session",
+			"session %s already has an owner relation for account %s; claim refused",
+			ownership.SessionID, owner)
+	}
+	if len(owners) == 1 && owners[0] != ownership.AccountID {
+		// The claimer was the legacy account owner: convert that owner tuple to
+		// the creator editor self-grant below so the Bot's Account is the sole
+		// owner (L10) while the claimer keeps read/write access.
+		if _, err := tx.Exec(ctx,
+			`DELETE FROM resource_relations
+			  WHERE tenant_id = $1 AND resource_type = 'session' AND resource_id = $2
+			    AND relation = $3 AND subject_type = $4 AND subject_id = $5`,
+			ownership.TenantID, ownership.SessionID.String(), RelationOwner,
+			RelationSubjectAccount, ownership.CreatedByAccountID.String()); err != nil {
+			return identityWriteError("create owned session", err)
+		}
 	}
 	return nil
 }

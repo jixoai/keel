@@ -9,6 +9,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"strings"
 
 	"github.com/google/uuid"
@@ -17,6 +18,41 @@ import (
 	"github.com/jixoai/keel/internal/httpapi"
 	"github.com/jixoai/keel/internal/store"
 )
+
+// authorizeSuppliedSessionWrite guards POST /v1/sessions when the caller
+// supplies a sessionId that already names a session. Without a write relation
+// on that session (session.write), a caller holding bot.invoke or session.write
+// alone could otherwise re-supply someone else's session id and attach it to a
+// Bot (claim) or repeat its ownership. A fresh id has no row and is allowed to
+// create. The relation check runs through the real access bridge, so the
+// caller gets the same structured 403 the single-session routes use.
+func authorizeSuppliedSessionWrite(ctx context.Context, st *store.Store, bridge *accesswire.Bridge, principal access.Principal, tenantID, sessionID uuid.UUID) error {
+	if st == nil || bridge == nil {
+		return &httpapi.SessionOwnerError{
+			Status: 503, Code: "not_wired", Message: "session ownership is not wired in this deployment",
+		}
+	}
+	_, err := st.GetSessionOwnership(ctx, tenantID, sessionID)
+	if errors.Is(err, store.ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	decision, err := bridge.Authorize(ctx, principal, access.KeySessionWrite, access.Resource{
+		TenantID: tenantID, Type: "session", ID: sessionID.String(),
+	})
+	if err != nil {
+		return err
+	}
+	if decision.Denied() {
+		return &httpapi.SessionOwnerError{
+			Status: 403, Code: "forbidden", Message: "forbidden",
+			Reason: decision.Reason.String(),
+		}
+	}
+	return nil
+}
 
 // newSessionOwner returns the serve layer's ownership callback. The caller's
 // identity comes from the auth context the edge resolved, never from a header.
@@ -32,6 +68,9 @@ func newSessionOwner(st *store.Store, bridge *accesswire.Bridge) httpapi.Session
 			return &httpapi.SessionOwnerError{
 				Status: 401, Code: "invalid_session", Message: "authentication required",
 			}
+		}
+		if err := authorizeSuppliedSessionWrite(ctx, st, bridge, principal, tenantID, sessionID); err != nil {
+			return err
 		}
 		decision, err := bridge.Authorize(ctx, principal, access.KeyBotInvoke, access.Resource{
 			TenantID: tenantID, Type: "bot", ID: botID,
@@ -91,6 +130,9 @@ func newAccountSessionOwner(st *store.Store, bridge *accesswire.Bridge) httpapi.
 			return &httpapi.SessionOwnerError{
 				Status: 401, Code: "invalid_session", Message: "authentication required",
 			}
+		}
+		if err := authorizeSuppliedSessionWrite(ctx, st, bridge, principal, tenantID, sessionID); err != nil {
+			return err
 		}
 		return st.CreateAccountOwnedSession(ctx, tenantID, sessionID, principal.AccountID)
 	}

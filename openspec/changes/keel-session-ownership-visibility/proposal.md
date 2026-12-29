@@ -23,7 +23,19 @@ Account (`sessions.account_id`), while the human is recorded only as
   relation for a non-owner human creator in the same transaction; the Bot
   Account keeps the `owner` relation and `created_by` on the creator tuple
   equals the creator's subject id, marking it as an ownership-derived
-  self-grant rather than a share.
+  self-grant rather than a share. The creator editor tuple is granted ONLY
+  when the session row is newly inserted, idempotently repeated by the same
+  creator, or freshly claimed; a repeat naming another `created_by` is a
+  conflict (never a silent success), and the claim branch refuses when the
+  legacy account-owned session already has an owner relation for another
+  account (a claim by that owner converts the legacy owner tuple to the
+  creator editor self-grant so the Bot Account is the sole owner).
+- A caller-supplied existing `sessionId` on the bot-invoke / team-start /
+  `POST /v1/sessions` paths requires `session.write` on that session before
+  the turn or ownership write is accepted; a fresh id proceeds to create. This
+  closes the privilege escalation where a bot viewer holding only
+  `bot.invoke` could append to or claim someone else's session by supplying
+  its id.
 - The session "shared" predicates (session list `shared`, `view=bots|projects`
   filters, latest/src activity, project chips/activity) exclude account
   subject tuples whose `subject_id == created_by`, so creator self-grants are
