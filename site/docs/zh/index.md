@@ -29,6 +29,9 @@ features:
   - title: 真正的流式反压
     details: 图片从存储到 base64 再到 HTTP 全程流式，绝不整图进内存。按尺寸分池、全局令牌桶、逐次写超时，让带宽成为显式上限。
     link: /zh/core/storage
+  - title: 数十年长会话的有界内存
+    details: 一次运行只读取最新 anchored checkpoint 摘要与保留尾部并逐页流式解码；provider 请求体经管道流式发出，整日志事实判定走索引有界查询。约 190 MiB 日志在一次 attempt 中只带来约 1 MiB 堆增长。
+    link: /zh/core/storage
   - title: 两组扩展面
     details: Core 把服务、loop、provider 与外部 backend 做成可替换的接缝；其上的 Harness 再加一套插件标准，覆盖工具、hooks、触发器与 UI。
     link: /zh/core/extend/
@@ -85,7 +88,8 @@ chmod +x keel
 单一归档、镜像与更新设置见[下载](/zh/downloads)。
 
 源码构建（`git clone`、`go build`）同样可用，并且也走 `keel start`；见仓库 README。
-Docker compose 变体把 PostgreSQL 作为外部 service，而不是内嵌进二进制。
+Docker compose 变体是在 `/data` 卷上运行自包含的 SQLite 运行时（无 PostgreSQL service），
+二进制从不内嵌 PostgreSQL。
 
 打开 `http://127.0.0.1:13750`，输入 setup token 与首个超管的用户名/密码，设置即完成并直接进入应用。
 没有口令，也没有“第一个访问者自动成为超管”的路径。机器客户端用绑定到 Bot 的 key

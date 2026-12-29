@@ -54,13 +54,17 @@ The schema lives in two places for PostgreSQL:
   with automatic retry on `55P03` (`docs/RUNBOOK.md`).
 
 SQLite carries the same logical tables in `internal/store/sqliteadapter` / `internal/kernel/sqlite.go`
-migrations with its own ledger; a foreign or newer ledger fails closed.
+migrations with its own ledger; a foreign or newer ledger fails closed. The tenant schema is at
+version 34 (`internal/store/sqliteadapter/schema.go:92`): v33 added `assistant_drafts` and four
+partial event indexes (`internal/store/sqliteadapter/schema_v33.go:17`), v34 added `usage_ledger`
+(`internal/store/sqliteadapter/schema_v34.go:13`); the control schema stays at v4.
 
 | Table | Purpose | Notable detail |
 |---|---|---|
 | `tenants` | tenant row + `config jsonb` + `config_revision` | the revision is the change identity; no ETag/mtime semantics on top |
 | `sessions` | one row per session; `next_seq` allocates the event sequence | also carries the external marks: `state_owner`, `external_backend`, `external_ref`, `external_status`, `metering` |
-| `events` | **the ledger**: `(tenant_id, session_id, seq)` primary key, `kind`, `payload jsonb`, `dedupe_key` | partial unique index `events_dedupe` on `(tenant_id, session_id, dedupe_key)` where not null |
+| `events` | **the ledger**: `(tenant_id, session_id, seq)` primary key, `kind`, `payload jsonb`, `dedupe_key` | partial unique index `events_dedupe` on `(tenant_id, session_id, dedupe_key)` where not null; partial indexes on `events` for `user.message`/`compaction`/`config.rotated`/`skill.loaded` keep bounded fact queries indexed (`internal/store/sqliteadapter/schema_v33.go:31`) |
+| `assistant_drafts` | bounded streaming output chunks (text/thinking/tool), keyed by `(tenant_id, session_id, attempt_id, seq)` | ≤64KiB per chunk, 4MiB per session; recovery evidence only — never read into model context, transcript, checkpoint or SSE replay (`internal/kernel/drafts.go:54`) |
 | `checkpoints` | compaction summaries up to `upto_seq` | a projection, never a source of truth |
 | `submissions` | request idempotency `(tenant_id, session_id, request_id)` | one submission per retried request |
 | `tasks` | durable task rows (submissions/generation/nested tools, structured output) | the durable project state; both engines implement the same state machine |
@@ -78,12 +82,22 @@ migrations with its own ledger; a foreign or newer ledger fails closed.
 
 Two store behaviours matter for the runtime:
 
-- **Notify on append.** On PostgreSQL an `AFTER INSERT` trigger publishes
-  `pg_notify('keel_events', tenant:session:seq)` (`internal/store/schema.sql:253`); SQLite uses an
-  in-process commit bus. Subscribers re-read the log after their cursor, so a dropped notification
-  costs one heartbeat interval, never data.
+- **Wake on append.** On the SQLite core, each append to a tenant file's `events` table fires the
+  liustack cdc trigger in the same transaction; the store's per-tenant watcher follows the queue
+  (`cdc.Watch("events")` + `queue.Follow`, `internal/store/cdc_watch.go:446`), and routes each
+  change by `(tenant_id, session_id, seq)` into a capacity-1 coalescing wake per session.
+  `cdc.ErrChangesLost` / `queue.ErrGap` wake the whole tenant coarsely; subscribers re-read the
+  log after their cursor (`internal/store/cdc_watch.go:25`). The fallback scan is 30s on SQLite
+  (`internal/httpapi/server.go:1301`) and the heartbeat 15s (`internal/httpapi/server.go:1292`).
+  A crashed process's orphaned watches are cleaned at `Store.Open` under the
+  `<tenant-file>.cdc.lock` sidecar flock (`internal/store/cdc_orphan.go:33`,
+  `internal/store/sqlite_open.go:75`). Identity SSE uses a per-tenant `PRAGMA data_version`
+  probe (`internal/store/tenant_watch.go:15`) instead. A PostgreSQL `AFTER INSERT` trigger
+  (`pg_notify`, `internal/store/schema.sql:503`) and the hub LISTEN path exist for a PostgreSQL
+  store; production serving binds only SQLite and the hub refuses the LISTEN listener there
+  (`internal/httpapi/hub.go:216`).
 - **Readiness is schema-deep and split from liveness.** `GET /v1/ready` pings the core mount
-  (SQLite control file or PostgreSQL) *and* checks the running schema (kernel
+  (the SQLite control file) *and* checks the running schema (kernel
   migrations 0001/0003/0004/0005 columns, external session marks, handoff tables); the ping and
   one merged catalog query run concurrently, so the cost is the slowest probe rather than their
   sum (`internal/store/ready.go:302`). An old database missing any of them answers 503 instead of
@@ -91,6 +105,26 @@ Two store behaviours matter for the runtime:
   200 without touching the store, so a slow or unavailable database cannot make a container
   restart. A successful readiness result is reused for 1.5s and a failure for at most 0.2s,
   with one in-flight probe shared by concurrent requests (`internal/httpapi/ready.go:44`).
+
+### Bounded memory for decades-long sessions
+
+Memory must not grow with the total event-log size of a session. The run path reads only the tail
+after the newest anchored checkpoint, streamed page by page, and every whole-log fact decision is
+an indexed bounded query (`internal/agent/stream.go:5`, `internal/agent/stream.go:379`).
+
+| Mechanism | What is bounded | Anchor |
+|---|---|---|
+| `streamModelView` run path | loads the newest anchored checkpoint, validates it with indexed probes, then decodes only the `kept_from_seq..` tail page by page; no `[]store.Event` for the full log (`TestRunPathDoesNotLoadFullLog`) | `internal/agent/stream.go:379`, `internal/agent/streaming_memory_test.go:307` |
+| `kernel.BoundedReader` | per-attempt fact queries (`LatestEventSeq`, `LastEventOfKind`, unread inputs, generation base, checkpoint anchor) are indexed SQL, not linear scans | `internal/kernel/bounded.go:47` |
+| Streaming provider request body | incremental JSON encoder writes into an `io.Pipe` chunked body (OpenAI/Anthropic), one message resident at a time | `internal/provider/requeststream.go:295` |
+| Streaming HTTP event list | `streamingEventList` writes the events list page by page; `writeJSONStream` encodes maps/slices node by node; `writeJSON` still buffers its (small) callers | `internal/httpapi/streamjson.go:226`, `internal/httpapi/streamjson.go:52` |
+| Durable streaming drafts | `assistant_drafts`: ≤64KiB chunks (`draftChunkCut`, UTF-8 rune-safe), 4MiB per session (`PruneDrafts`); cleared on commit/attempt start, never read back into context/transcript/checkpoint/SSE | `internal/agent/drafts.go:31`, `internal/kernel/drafts.go:54` |
+| Memory gate | `TestRunAttemptHeapBoundedByCheckpointTail`: 2,200 turns / ~190MiB log, attempt heap growth bounded by checkpoint tail + one page (measured ~1 MiB) | `internal/agent/streaming_memory_test.go:169` |
+
+A 100k-event range scan (20,000 turns × 5 events, ~28 MB of log content) over 5 pages emits
+1,500 events with heap growth near zero in a local run (gate: < 8 MB)
+(`TestRangeHundredKEventMemoryBounded`) — the read path never materialises the log
+(`internal/kernel/range_test.go:316`).
 
 ## 2. Blobs: 64KiB chunks in the database, overflow in a CAS
 
@@ -106,7 +140,7 @@ The storage decision was measured on PostgreSQL 18, not assumed (`docs/ARCHITECT
 The rule in the uploader (`internal/blob/upload.go:40`, `:58`):
 
 - **≤1MiB** — spooled to a temporary file (so memory stays constant), hashed with SHA-256, then
-  written as 64KiB chunk rows into the core mount (SQLite or PostgreSQL).
+  written as 64KiB chunk rows into the SQLite core mount.
 - **>1MiB** — moved into the local **content-addressed store** (`CASPath`, two-level `sha256`
   directories, `internal/blob/upload.go:25`); the database keeps only the metadata
   (`storage_kind` = `pg_chunked` | `local_cas`).

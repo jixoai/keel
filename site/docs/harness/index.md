@@ -125,7 +125,7 @@ client                     Harness host (keel serve)                 Core (kerne
   │                              │   6 commit run.finished (summary) ────▶│
   │                              │   7 finish() ─────────────────────────▶│ settle / re-queue unread input
   │ GET /…/events/stream         │                                        │
-  ├─────────────────────────────▶│ SSE: committed events (id: = seq)     ◀─│ LISTEN/NOTIFY wake
+  ├─────────────────────────────▶│ SSE: committed events (id: = seq)     ◀─│ cdc/queue wake
   │   ?partials=1                │ SSE: partial frames (no id)            │  (process-local hub)
   │                              │                                        │
   │ (crash: kill -9)             │                     lease expires ─────▶│ next claim takes over (epoch+1)

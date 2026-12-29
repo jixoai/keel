@@ -60,7 +60,8 @@ superagent = "keel_superagent"
   `storage.core_mount: storageengine: postgres cannot be the core mount` 拒绝（typed
   `storageengine.ErrPostgresCoreMount`），不打开任何连接或文件。
 - 旧 `[storage] backend/dsn_env/sqlite_control/...` 与 `[modules.board] backend/...` 是破坏性
-  删除，不翻译；启动会给出新格式示例。
+  删除，不翻译；启动会给出新格式示例。旧 `backend=postgres` 的 core 配置直接拒绝（typed
+  `storageengine.ErrPostgresCoreMount` / `store.ErrBackendUnsupported`），不会降级成 core。
 
 ## 命名空间布局
 
@@ -198,7 +199,7 @@ GET  /v1/storage/events            # SSE: 首帧 event: snapshot，随后 event:
 | 旧 | 新 |
 |---|---|
 | `storage.backend=sqlite` + `sqlite_control`/`sqlite_tenants` | `[[storage.mounts]] engine="sqlite" path=<control>`；`tenants` 默认 `<control>.tenants` |
-| `storage.backend=postgres` + `dsn_env` | `[[storage.mounts]] engine="postgres" dsn_env=<same>` + `core_mount` |
+| `storage.backend=postgres` + `dsn_env` | **拒绝**，没有等价 core 映射：内核只绑定 `sqlite`，`storage.core_mount` 指向 `postgres` 会在配置加载阶段以 typed `storageengine.ErrPostgresCoreMount` 拒绝，旧 `postgres://` DSN 以 `store.ErrBackendUnsupported` 拒绝。外部 `postgres` mount 只能服务非 core 命名空间（board/superagent/plugins） |
 | `[modules.board] sqlite_path` | 把 board 绑到同一个/另一个 mount；需要旧文件时用 `namespaces.board` 覆盖 |
 | `[modules.board] dsn_env/schema` | 建一个 `postgres` mount，`namespaces.board` 指向旧 schema，`keel storage bind board <mount>` |
 | 旧 superagent `schema`/file | 同上，用 `namespaces.superagent` |

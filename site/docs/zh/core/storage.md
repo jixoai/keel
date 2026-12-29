@@ -47,13 +47,17 @@ PostgreSQL 的 schema 分两处：
   `lock_timeout=30s` 兜底并在 `55P03` 上自动重试（`docs/RUNBOOK.md`）。
 
 SQLite 在 `internal/store/sqliteadapter` / `internal/kernel/sqlite.go` 的迁移中承载同一组逻辑
-表，并维护自己的 ledger；外来或更新的 ledger 一律 fail closed。
+表，并维护自己的 ledger；外来或更新的 ledger 一律 fail closed。租户 schema 当前为 v34
+（`internal/store/sqliteadapter/schema.go:92`）：v33 新增 `assistant_drafts` 与四个事件部分索引
+（`internal/store/sqliteadapter/schema_v33.go:17`），v34 新增 `usage_ledger`
+（`internal/store/sqliteadapter/schema_v34.go:13`）；控制 schema 仍为 v4。
 
 | 表 | 用途 | 关键细节 |
 |---|---|---|
 | `tenants` | 租户行 + `config jsonb` + `config_revision` | revision 是变更身份；不叠加 ETag/mtime 语义 |
 | `sessions` | 每会话一行；`next_seq` 分配事件序号 | 同时承载外部标记：`state_owner`、`external_backend`、`external_ref`、`external_status`、`metering` |
-| `events` | **账本**：`(tenant_id, session_id, seq)` 主键，`kind`、`payload jsonb`、`dedupe_key` | 部分唯一索引 `events_dedupe`（`(tenant_id, session_id, dedupe_key)`，非空时生效） |
+| `events` | **账本**：`(tenant_id, session_id, seq)` 主键，`kind`、`payload jsonb`、`dedupe_key` | 部分唯一索引 `events_dedupe`（`(tenant_id, session_id, dedupe_key)`，非空时生效）；`events` 上对 `user.message`/`compaction`/`config.rotated`/`skill.loaded` 的部分索引让有界事实查询走索引（`internal/store/sqliteadapter/schema_v33.go:31`） |
+| `assistant_drafts` | 有界流式输出分片（text/thinking/tool），按 `(tenant_id, session_id, attempt_id, seq)` 键控 | 每片 ≤64KiB、每会话 4MiB 上限；仅作恢复证据——永不读入模型上下文、转录、checkpoint 或 SSE 回放（`internal/kernel/drafts.go:54`） |
 | `checkpoints` | 压缩摘要，落到 `upto_seq` | 投影，永不是真值源 |
 | `submissions` | 请求幂等 `(tenant_id, session_id, request_id)` | 重试的请求只有一条 submission |
 | `tasks` | durable 任务行（submission/生成/嵌套工具/结构化输出） | 两端引擎实现同一状态机 |
@@ -71,15 +75,42 @@ SQLite 在 `internal/store/sqliteadapter` / `internal/kernel/sqlite.go` 的迁�
 
 两处存储侧行为对运行时很重要：
 
-- **追加即通知**。PostgreSQL mount 的 `AFTER INSERT` 触发器发
-  `pg_notify('keel_events', tenant:session:seq)`（`internal/store/schema.sql:253`）；SQLite
-  使用进程内 commit bus。订阅者按自己的游标重读日志，因此丢一次通知只损失一个心跳周期。
+- **追加即唤醒**。在 SQLite 内核上，对租户文件 `events` 表的每次追加都在同一事务内触发
+  liustack cdc 触发器；存储层每租户监视器跟随队列（`cdc.Watch("events")` + `queue.Follow`，
+  `internal/store/cdc_watch.go:446`），并按 `(tenant_id, session_id, seq)` 路由成每会话容量 1 的
+  合并唤醒。`cdc.ErrChangesLost` / `queue.ErrGap` 粗粒度唤醒整个租户；订阅者按自己的游标重读日志
+  （`internal/store/cdc_watch.go:25`）。SQLite 的兜底扫描为 30 秒（`internal/httpapi/server.go:1301`），
+  心跳 15 秒（`internal/httpapi/server.go:1292`）。崩溃进程遗留的孤儿监视在 `Store.Open` 时经
+  `<tenant-file>.cdc.lock` sidecar flock 清理（`internal/store/cdc_orphan.go:33`、
+  `internal/store/sqlite_open.go:75`）。identity SSE 改用每租户的 `PRAGMA data_version` 探针
+  （`internal/store/tenant_watch.go:15`）。PostgreSQL 的 `AFTER INSERT` 触发器（`pg_notify`，
+  `internal/store/schema.sql:503`）与 hub LISTEN 路径为 PostgreSQL 存储保留；生产服务只绑定 SQLite，
+  hub 在该处拒绝 LISTEN 监听器（`internal/httpapi/hub.go:216`）。
 - **就绪检查深入到 schema，并与存活分离**。`GET /v1/ready` 不只 Ping core mount（SQLite
-  控制库或 PostgreSQL），还检查运行 schema（内核迁移 0001/0003/0004/0005 的列、外部会话标记、
+  控制库），还检查运行 schema（内核迁移 0001/0003/0004/0005 的列、外部会话标记、
   handoff 表）；ping 与一次合并的目录查询并行，总成本是最慢探针而不是两者之和
   （`internal/store/ready.go:302`）。缺任一列的旧库返回 503，而不是假装就绪（`docs/RUNBOOK.md`）。
   `GET /v1/live` 是存活探针：不访问 store 即返回 200，因此库慢或不可达不会让容器重启。成功的
   就绪结果复用 1.5s、失败最多缓存 0.2s，并发请求共享一次在飞探针（`internal/httpapi/ready.go:44`）。
+
+### 数十年长会话的有界内存
+
+内存不能随会话事件日志总字节数增长。运行路径只读最新 anchored checkpoint 之后的尾部并按页
+流式解码，每次整日志事实判定都走索引有界查询（`internal/agent/stream.go:5`、
+`internal/agent/stream.go:379`）。
+
+| 机制 | 什么被约束 | 锚点 |
+|---|---|---|
+| `streamModelView` 运行路径 | 加载最新 anchored checkpoint，经索引探针校验，只按页解码 `kept_from_seq..` 尾部；不为全量日志构造 `[]store.Event`（`TestRunPathDoesNotLoadFullLog`） | `internal/agent/stream.go:379`、`internal/agent/streaming_memory_test.go:307` |
+| `kernel.BoundedReader` | 每次 attempt 的事实查询（`LatestEventSeq`、`LastEventOfKind`、未读输入、generation 基数、checkpoint 锚点）走索引 SQL，而非线性扫描 | `internal/kernel/bounded.go:47` |
+| Provider 请求体流式 | 增量 JSON 编码器写入 `io.Pipe` 分块 body（OpenAI/Anthropic），同一时刻只驻留一条消息 | `internal/provider/requeststream.go:295` |
+| HTTP 事件列表流式 | `streamingEventList` 逐页写出事件页；`writeJSONStream` 逐节点编码 map/slice；`writeJSON` 仍缓冲其（小型）调用方 | `internal/httpapi/streamjson.go:226`、`internal/httpapi/streamjson.go:52` |
+| 流式草案持久化 | `assistant_drafts`：≤64KiB 分片（`draftChunkCut`，按 UTF-8 rune 边界切分）、每会话 4MiB 上限（`PruneDrafts`）；提交/新 attempt 时清除，永不读回上下文/转录/checkpoint/SSE | `internal/agent/drafts.go:31`、`internal/kernel/drafts.go:54` |
+| 内存门禁 | `TestRunAttemptHeapBoundedByCheckpointTail`：2,200 轮 / ~190MiB 日志，attempt 堆增长受 checkpoint 尾部 + 单页约束（实测 ~1 MiB） | `internal/agent/streaming_memory_test.go:169` |
+
+10 万事件 range 扫描（20,000 轮 × 5 事件，~28 MB 日志内容）分 5 页吐出 1,500 个事件，本机一次运行堆增长
+近零（门禁 < 8 MB，`TestRangeHundredKEventMemoryBounded`）——读取路径从不物化整份日志
+（`internal/kernel/range_test.go:316`）。
 
 ## 2. Blob：库内 64KiB 分块 + CAS 溢出
 
@@ -94,8 +125,8 @@ SQLite 在 `internal/store/sqliteadapter` / `internal/kernel/sqlite.go` 的迁�
 
 上传器的规则（`internal/blob/upload.go:40`、`:58`）：
 
-- **≤1MiB** —— spool 到临时文件（内存恒定），SHA-256 去重，然后按 64KiB 分块写入 core
-  mount（SQLite 或 PostgreSQL）；
+- **≤1MiB** —— spool 到临时文件（内存恒定），SHA-256 去重，然后按 64KiB 分块写入 SQLite core
+  mount；
 - **>1MiB** —— 移入本地**内容寻址存储**（`CASPath`，sha256 两级目录，`internal/blob/upload.go:25`），
   数据库只存元数据（`storage_kind` = `pg_chunked` | `local_cas`）；
 - 上传按 `sha256` 在租户内去重；`ref_count` 由 `blob_refs` 维护，其键包含 owning event，因此不可能

@@ -36,7 +36,8 @@
 │  事件 kind、幂等键、租约/fencing、run 行、store 投影                          │
 └───────────────────────────────┬──────────────────────────────────────────────┘
                                 │
-                       PostgreSQL（事件、run 行、tasks、blobs）+ 本地 CAS
+                       SQLite core mount（事件、run 行、tasks、blobs）+ 本地 CAS
+                       （PostgreSQL 只是 board/superagent/plugins 的外部 mount）
 ```
 
 顺序是硬约束：每一层只能使用其下方的层。面向内核的规则由机器把守——产品包绝不允许成为

@@ -178,8 +178,30 @@ applies as usual (`docs/KERNEL.md:90`).
 **Snapshot and resume.** `GET /v1/sessions/{id}/events?after=<seq>&limit=<n>` returns committed
 events with a cursor. `GET /v1/sessions/{id}/events/stream?after=<seq>` is the SSE stream: the
 `id:` field of a frame is the event `seq`, so an SSE client resumes with `Last-Event-ID` (or
-`after`) and never misses committed events. Subscribers are woken by `LISTEN/NOTIFY` rather than
-polling (`internal/store/schema.sql:359`), with heartbeats as the backstop.
+`after`) and never misses committed events. On the SQLite core, session subscribers are woken by
+the store's per-tenant liustack cdc/queue watcher (`cdc.Watch("events")` + `queue.Follow`,
+`internal/store/cdc_watch.go:446`): each append coalesces into a per-session wake, a lost change
+signal (`cdc.ErrChangesLost` / `queue.ErrGap`) wakes every tenant subscriber coarsely, and each
+handler re-reads the ledger after its cursor (`internal/store/cdc_watch.go:25`). The fallback
+scan is 30s on SQLite and the heartbeat 15s (`internal/httpapi/server.go:1292`); a missed wake
+never loses data.
+
+**Turn-aligned range pages.** `GET /v1/sessions/{id}/events/range` returns one streaming page of
+committed events over SSE, paged by turns instead of raw event counts
+(`internal/httpapi/events_range.go:25`). `before=<seq>` is the exclusive upper cursor (older
+pages), `after=<seq>` the exclusive lower cursor (newer pages), and the two cannot be combined
+(400); `turns=<n>` is the turn boundaries per page — default 100, max 500
+(`internal/kernel/range.go:28`). A turn boundary is a committed, non-guide `user.message`: guide
+input joins the running turn and never opens a segment, a session without boundaries is one
+implicit segment from seq 1, and the running open turn is the newest segment
+(`internal/kernel/range.go:12`). Each event is its own `id: <seq>` / `event: <kind>` frame,
+followed by a terminal `event: range` metadata frame (no `id:` line) with
+`{nextBeforeSeq,nextAfterSeq,hasOlder,hasNewer,firstOrdinal,lastOrdinal,turns,count}`
+(`internal/httpapi/events_range.go:123`). A foreign or missing session answers 404 before any
+SSE header is written (`internal/httpapi/events_range.go:62`). The read is a bounded keyset scan
+that writes and flushes frame by frame, never materialising the log;
+`TestRangeHundredKEventMemoryBounded` pages a 100k-event session
+(`internal/kernel/range_test.go:316`).
 
 **Partials are a bypass, not part of the ledger.** With `partials=1`, token-level frames are pushed
 as `event: partial` **without** an `id:`; they never enter the events table, never move

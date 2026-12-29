@@ -110,7 +110,7 @@ keel serve（单进程）
   │                              │   6 提交 run.finished（摘要）─────────▶│
   │                              │   7 finish() ────────────────────────▶│ 结算 / 重排未读输入
   │ GET /…/events/stream         │                                        │
-  ├─────────────────────────────▶│ SSE：已提交事件（id: = seq）          ◀─│ LISTEN/NOTIFY 唤醒
+  ├─────────────────────────────▶│ SSE：已提交事件（id: = seq）          ◀─│ cdc/queue 唤醒
   │   ?partials=1                │ SSE：partial 帧（无 id）              │  （进程本地 hub）
   │                              │                                        │
   │ （崩溃：kill -9）             │                     租约过期 ────────▶│ 下一次 claim 接管（epoch+1）

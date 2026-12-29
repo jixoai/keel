@@ -150,8 +150,24 @@ provider 失败按 PI 语义是 `stopReason: error` 的终止消息；runner 把
 
 **快照与续传**。`GET /v1/sessions/{id}/events?after=<seq>&limit=<n>` 返回已提交事件与游标。
 `GET /v1/sessions/{id}/events/stream?after=<seq>` 是 SSE 流：帧的 `id:` 字段就是事件 `seq`，因此
-SSE 客户端用 `Last-Event-ID`（或 `after`）续传，绝不丢已提交事件。订阅者由 `LISTEN/NOTIFY` 唤醒而非
-轮询（`internal/store/schema.sql:359`），心跳是兜底。
+SSE 客户端用 `Last-Event-ID`（或 `after`）续传，绝不丢已提交事件。在 SQLite 内核上，会话订阅者由
+存储层每租户的 liustack cdc/queue 监视器唤醒（`cdc.Watch("events")` + `queue.Follow`，
+`internal/store/cdc_watch.go:446`）：每次追加合并成一条按会话的唤醒，丢失变更信号
+（`cdc.ErrChangesLost` / `queue.ErrGap`）会粗粒度唤醒该租户所有订阅者，每个 handler 按游标重读账本
+（`internal/store/cdc_watch.go:25`）。SQLite 的兜底扫描为 30 秒，心跳 15 秒
+（`internal/httpapi/server.go:1292`）；丢一次唤醒永不丢数据。
+
+**按 turn 对齐的 range 分页**。`GET /v1/sessions/{id}/events/range` 通过 SSE 返回一页已提交事件，
+按 turn 而非原始事件数分页（`internal/httpapi/events_range.go:25`）。`before=<seq>` 是排他上界（更旧
+页），`after=<seq>` 是排他下界（更新页），两者不能同用（400）；`turns=<n>` 是每页 turn 边界数——默认
+100，最大 500（`internal/kernel/range.go:28`）。turn 边界是一条已提交且非 guide 的 `user.message`：
+guide 输入并入运行中 turn、绝不新开 segment，没有边界的会话是从 seq 1 起的隐式 segment，运行中的开放
+turn 是最新 segment（`internal/kernel/range.go:12`）。每个事件是独立的 `id: <seq>` / `event: <kind>`
+帧，末尾一帧 `event: range` 元数据（**不带 `id:` 行**），承载
+`{nextBeforeSeq,nextAfterSeq,hasOlder,hasNewer,firstOrdinal,lastOrdinal,turns,count}`
+（`internal/httpapi/events_range.go:123`）。跨租户或缺失会话在写任何 SSE 头之前返回 404
+（`internal/httpapi/events_range.go:62`）。读取是有界 keyset 扫描，逐帧写出并 flush，不物化整份日志；
+`TestRangeHundredKEventMemoryBounded` 对 10 万事件会话分页验证（`internal/kernel/range_test.go:316`）。
 
 **partial 是旁路，不属于账本**。开启 `partials=1` 时，token 级帧以 `event: partial` 推送且**不带**
 `id:`；它们从不写入事件表、从不移动 `Last-Event-ID`、断线后不重放。partial 期间断线的客户端重连后
