@@ -99,7 +99,14 @@
       pack provenance, §3 aliases, §7 picker/rasterization) and
       `docs/MODEL-CATALOG.md` §9.6; `site` citations untouched unless cited
       lines move (`node site/scripts/check-citations.mjs`).
-- [x] 4.2 Gates: `node scripts/sync-model-catalog.mjs --check`,
+- [x] 4.2 Gates (incl. the #717 composition gates after rebase onto #726):
+      `node scripts/gen-weight-registry.mjs --check`,
+      `node scripts/ui-composition-lint.mjs --self-test`,
+      `node scripts/ui-composition-lint.mjs --web web` (0 fresh; the
+      provider-logo field's six `bare-signal`s carry reasoned inline
+      `ui-composition: allow-bare-signal <reason>` exemptions until the
+      settings Weight lane #717 1.3 owns the migration),
+      `node scripts/sync-model-catalog.mjs --check`,
       `node scripts/sync-model-catalog.test.mjs`, `cd web && nsh check`,
       `nsh test --target tui src/data/provider-logos.test.ts src/data/models-json-icons.test.ts src/data/icon-image.test.ts src/screens/settings-provider-logo.test.ts src/screens/settings-provider-logo.tui.test.tsx`,
       `node scripts/kit-size-lint.mjs --web web`, `node scripts/kit-icon-lint.mjs --web web`,
