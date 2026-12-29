@@ -310,6 +310,65 @@ func TestSQLiteUnreadInputsFailsClosedAtPageCap(t *testing.T) {
 	}
 }
 
+// TestKernelUnreadInputScanTruncatedGetsOwnReason pins issue #693 P3: the
+// fail-closed page-cap refusal from Kernel.UnreadInputs keeps
+// errors.Is(..., ErrUnreadInputScanTruncated) working but is classified and
+// audited as its own reason, never as a store failure.
+func TestKernelUnreadInputScanTruncatedGetsOwnReason(t *testing.T) {
+	f := newSQLiteLogFixture(t)
+	ctx := f.ctx
+	oldCap := unreadScanMaxPages
+	unreadScanMaxPages = 1
+	t.Cleanup(func() { unreadScanMaxPages = oldCap })
+
+	// Same truncating shape as TestSQLiteUnreadInputsFailsClosedAtPageCap.
+	txn, err := f.log.BeginSession(ctx, f.tenant, f.session)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := txn.Append(ctx, KindUserMessage, json.RawMessage(`{"text":"a","requestId":"ra"}`), ""); err != nil {
+		_ = txn.Rollback(ctx)
+		t.Fatal(err)
+	}
+	for i := 0; i < 500; i++ {
+		if _, err := txn.Append(ctx, KindAssistantMessage, json.RawMessage(`{"role":"assistant","content":[]}`), ""); err != nil {
+			_ = txn.Rollback(ctx)
+			t.Fatal(err)
+		}
+	}
+	if _, err := txn.Append(ctx, KindUserMessage, json.RawMessage(`{"text":"b","requestId":"rb"}`), ""); err != nil {
+		_ = txn.Rollback(ctx)
+		t.Fatal(err)
+	}
+	if _, err := txn.Append(ctx, KindAssistantMessage, boundedAssistantPayload(t, []int64{1}, "end_turn"), ""); err != nil {
+		_ = txn.Rollback(ctx)
+		t.Fatal(err)
+	}
+	if err := txn.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	var violations []Violation
+	k := New(f.log, Options{Audit: func(v Violation) { violations = append(violations, v) }})
+	_, err = k.UnreadInputs(ctx, f.scope(), 0)
+	if !errors.Is(err, ErrUnreadInputScanTruncated) {
+		t.Fatalf("errors.Is(err, ErrUnreadInputScanTruncated) = false (%v), want true", err)
+	}
+	var typed *Error
+	if !errors.As(err, &typed) {
+		t.Fatalf("UnreadInputs err = %T, want *kernel.Error", err)
+	}
+	if typed.Reason != ReasonUnreadScanTruncated {
+		t.Fatalf("Reason = %q, want %q", typed.Reason, ReasonUnreadScanTruncated)
+	}
+	if errors.Is(err, ErrStoreFailure) {
+		t.Fatalf("truncated scan classified as ErrStoreFailure: %v", err)
+	}
+	if len(violations) != 1 || violations[0].Reason != ReasonUnreadScanTruncated {
+		t.Fatalf("audited violations = %+v, want one %q", violations, ReasonUnreadScanTruncated)
+	}
+}
+
 // TestSQLiteLatestSelectionResumeAttemptRawParity pins P3 parity: the raw
 // JSON string "null" (distinct from the JSON null) is returned verbatim by
 // SQLite just like PG and MemStore, matching runSelection's rule (only a

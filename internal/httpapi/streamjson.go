@@ -1,18 +1,21 @@
 package httpapi
 
-// Streaming JSON response writer (issue #680).
+// Incremental JSON response writer (issue #680).
 //
 // writeJSON and the session-event list used to materialise the complete
 // response body with json.Marshal before writing a single byte. A decade-long
 // session's event list is unbounded in size, so the HTTP path grew with the
-// log exactly like the runner did. These helpers encode JSON incrementally:
+// log exactly like the runner did. These helpers encode JSON node by node:
 //
-//   - writeJSON writes a top-level object field by field (each value is
-//     marshalled on its own and released), so peak memory is the largest single
-//     field rather than the whole document;
-//   - writeEventListJSON streams the events page by page (keyset cursor inside
+//   - writeJSONStream encodes maps key-by-key and slices element-by-element
+//     (delegating custom marshalers to json.Marshal as one bounded unit).
+//     writeJSON calls it into a bytes.Buffer so marshal errors still map to
+//     500 before the status line; the buffer holds the whole encoded body for
+//     the handlers that still use writeJSON (several can be large, e.g.
+//     externalList, getTenantUsage, pendingInputs, media/chat raw);
+//   - streamingEventList streams the events page by page (keyset cursor inside
 //     the requested page budget), marshalling each event individually and
-//     never holding a []store.Event for the whole response.
+//     never holding a []store.Event or the whole encoded response.
 //
 // Byte formatting matches encoding/json's compact output (sorted object keys,
 // same escaping), which existing tests compare verbatim.

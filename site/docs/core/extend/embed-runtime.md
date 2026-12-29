@@ -44,7 +44,7 @@ Both entry points build the same pieces in the same order; `cmd/runtime` is the 
    log store (`cmd/runtime/main.go:172`).
 3. `kernel.New(kernelLog, kernel.Options{Audit, Limits, OnCommit})` — the ledger object; `OnCommit`
    feeds metrics without blocking the write path (`cmd/runtime/main.go:179`,
-   `internal/kernel/kernel.go:642`).
+   `internal/kernel/kernel.go:647`).
 4. `servicehost.Boot(ctx, cfg)` — resolves the default loadout from the tenant document, applies it
    through the service-graph engine, asserts every run-path service is `ACTIVE`, and starts the
    host ticker that collects expired generations (`cmd/runtime/main.go:435`,

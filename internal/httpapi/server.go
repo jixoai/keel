@@ -1894,15 +1894,18 @@ func decodeBody(w http.ResponseWriter, r *http.Request, limit int64, dst any) er
 }
 
 func writeJSON(w http.ResponseWriter, status int, body any) {
-	// Encode recursively instead of materialising the whole document: each
-	// field value is marshalled and released, so the peak is one value plus the
-	// encoded response rather than a second full copy of the document (issue
-	// #680). The bytes are identical to json.Marshal(body).
+	// Encode field by field into a buffer instead of one json.Marshal call on
+	// the whole document (issue #680); the bytes are identical to
+	// json.Marshal(body). The complete encoded response is still buffered
+	// before the status line so a marshal failure answers 500 like the
+	// historical json.Marshal path (review P3) and cannot leave a partial body.
 	//
-	// The encoded response is buffered before the status line so a marshal
-	// failure answers 500 like the historical json.Marshal path (review P3).
-	// The unbounded responses (the session event list) bypass writeJSON through
-	// streamingEventList, so this buffer is bounded by the (small) handler body.
+	// The buffer therefore holds one full copy of the encoded response. The
+	// session event list (the only unbounded response) bypasses writeJSON via
+	// streamingEventList; the remaining writeJSON callers are bounded by their
+	// handler payload, though several (externalList, getTenantUsage,
+	// pendingInputs, media/chat raw) can still be large: those bodies are
+	// buffered whole, same as before #680, and are not a streaming path.
 	var buf bytes.Buffer
 	if err := writeJSONStream(&buf, body); err != nil {
 		w.WriteHeader(http.StatusInternalServerError)
