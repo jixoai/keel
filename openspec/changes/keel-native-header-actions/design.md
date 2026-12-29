@@ -53,12 +53,23 @@ TitleBar (nsh/base, Rust component host)
   六张面板截图）。
 - 不改 `third_party/nsh-solid-glass` / `web/nsh.json` / `web/nsh.lock` / 产品代码。
 
-## 上游修复与当前 pin（2026-12-23 更新；2026-12-24 current pin sg-v2.4.2；2026-12-25 current pin sg-v2.9.1；2026-12-26 current pin sg-v2.9.3；2026-12-26 later current pin sg-v2.9.5；2026-12-26 later current pin sg-v2.9.6；2026-12-26 later current pin sg-v2.9.7；2026-12-26 later current pin sg-v2.9.8；2026-12-26 later current pin sg-v2.9.9；2026-12-26 latest current pin sg-v2.9.10；2026-12-26 later current pin sg-v2.9.11；2026-12-27 current pin sg-v2.9.12；2026-12-28 current pin sg-v2.9.13；2026-12-29 current pin sg-v2.10.0）
+## 上游修复与当前 pin（2026-12-23 更新；2026-12-24 current pin sg-v2.4.2；2026-12-25 current pin sg-v2.9.1；2026-12-26 current pin sg-v2.9.3；2026-12-26 later current pin sg-v2.9.5；2026-12-26 later current pin sg-v2.9.6；2026-12-26 later current pin sg-v2.9.7；2026-12-26 later current pin sg-v2.9.8；2026-12-26 later current pin sg-v2.9.9；2026-12-26 latest current pin sg-v2.9.10；2026-12-26 later current pin sg-v2.9.11；2026-12-27 current pin sg-v2.9.12；2026-12-28 current pin sg-v2.9.13；2026-12-29 current pin sg-v2.10.0；2026-12-29 later current pin sg-v2.11.0）
 
 - 上游修复已随 **`sg-v2.3.0`**（annotated tag `053c2298…` → commit `eaa9a674…`，
   2026-12-23T13:29:33Z 发布；issue #141 / PR #144：三个 shell 与 kit `TitleBar` 在
   mount 时一次性快照原生标题栏高度 `barHeightInitial`）与运行时 **nsh 0.11.0**
-  （`02c8f4f`）交付；当前 pin 为 **`sg-v2.10.0`**（`33a7d74c…`，1 个 tag 在
+  （`02c8f4f`）交付；当前 pin 为 **`sg-v2.11.0`**（`84603cc7…`，1 个 tag 在
+  `sg-v2.10.0` 之后：`sg-v2.11.0` — `Collapsible` framed/bare faces（PR #186，
+  jixoai/keel#713 Q7）：可选 `variant?: "framed" | "bare"`（默认 `framed`：单
+  `panel()` 卡面 + row inset 6pt、concentric `concentric(R.card, 6)` = 8、icon tile 7；
+  `bare`：无根 panel/padding/ring、row `R.control` = 11，用于嵌入调用方
+  `Card`/dialog；props/a11y/内容挂载/motion 不变）；`SG_VERSION` `"2.10.0"` →
+  `"2.11.0"`；`src/sg/index.ts` diff 为空（无新导出，`CollapsibleVariant` 经既有
+  `export * from "./kit/navigation"` 导出）；delta 11 commits / 53 files +884/−154；
+  717 tests / 77 files；contract gate 724 self-checks（rule (y)）；theme/ 与
+  `scripts/lint-solid-glass.mjs` diff 为空；Keel 侧 4 处 Card 内 settings 调用点改
+  `variant="bare"`、ModelMetadataDialog 保留 `framed`；前一个 pin：
+  **`sg-v2.10.0`**（`33a7d74c…`，1 个 tag 在
   `sg-v2.9.13` 之后：`sg-v2.10.0` — progressive-blur regression fix（移除注入的 band-
   base Views + 破坏性移除 `rampBaseStyle`；host grounding 走内部
   `src/sg/ground.tsx`）、SmallWindow floating-canvas material + whole-surface
@@ -197,7 +208,7 @@ TitleBar (nsh/base, Rust component host)
 ## 风险 / 未覆盖
 
 - 旧 pin（`sg-v2.2.0` + nsh 0.10.1）下该测试是**红的**（真实反映 #603）；这不是
-  回归，是上游当时未修复的事实。当前 pin（`sg-v2.10.0` + Keel runtime nsh 0.11.0；自
+  回归，是上游当时未修复的事实。当前 pin（`sg-v2.11.0` + Keel runtime nsh 0.11.0；自
   `sg-v2.3.0` 起转绿）下已转绿。
   CI 不跑 `--target macos`（#199），因此不会把 main 变红。
 - 快照 workaround 的语义：全屏切入/切出时系统标题栏 area 变化不再跟随；上游

@@ -4,38 +4,42 @@ Refs: #528, #485, #519. Planning only; no product code, no sg pin change, no
 issue edit, no upstream issue/PR.
 
 > **Current status (2026-12-29; B0/B1/B2/B3/B4 landed, and the separate
-> `chore/sg-v2.10.0-bump` PR now pins `sg-v2.10.0`):** the pinned
-> `third_party/nsh-solid-glass` is **`sg-v2.10.0`** (`f751dba6…` →
-> `33a7d74c…`, 1 upstream tag after `sg-v2.9.13`, theme sha unchanged:
-> `sg-v2.10.0` — progressive-blur regression fix (removes injected band-base
-> Views + breaking `rampBaseStyle` removal; host grounding via internal
-> `src/sg/ground.tsx`), SmallWindow floating-canvas material + whole-surface
-> `windowDrag`, Android always blur-less in nsh 0.11.1 (longbridge/nsh#8715) +
-> opaque non-native drawer/overlay fallback + `onBack` on all three shells,
-> public type change: `SmallWindowTier` narrows and drops `"android"`, demo
-> GitHub link + additive `IconName` `github`; 4 PRs merged since (#181, #180,
-> #179, #178) + #177 docs; `SG_VERSION` `"2.9.13"` → `"2.10.0"`; `src/sg/
-> index.ts` diff empty (no new export); delta 22 commits / 113 files
-> +3563/−993; 715 tests / 77 files; contract gate 705 self-checks; catalog 139
+> `chore/sg-v2.11.0-bump` PR now pins `sg-v2.11.0`):** the pinned
+> `third_party/nsh-solid-glass` is **`sg-v2.11.0`** (`84603cc7…`, 1 upstream tag
+> after `sg-v2.10.0`, theme sha unchanged: `sg-v2.11.0` — `Collapsible`
+> framed/bare faces (`fix-sg-collapsible-bare` PR #186, jixoai/keel#713 Q7):
+> optional `variant?: "framed" | "bare"` (default `framed`: one `panel()` face
+> + row inset 6 pt at `concentric(R.card, 6)` = 8; `bare`: no root
+> panel/padding/ring, row `R.control` = 11 for embedding in a caller
+> `Card`/dialog), props/a11y/content mount/motion unchanged, preview variants
+> `framed`/`bare`; `CollapsibleVariant` exported via the existing
+> `export * from "./kit/navigation"`; `src/sg/index.ts` diff empty;
+> `SG_VERSION` `"2.10.0"` → `"2.11.0"`; delta 11 commits / 53 files +884/−154;
+> 717 tests / 77 files; contract gate 724 self-checks (rule (y)); catalog 139
 > Preview entries / 279 components / 38 modules; state matrix 60/98/158;
 > ai-parity 114 unchanged; contrast gate 85 unchanged; theme/ and
-> `scripts/lint-solid-glass.mjs` diffs empty; Keel has no product call site for
-> the removed/changed symbols (`rampBaseStyle`/`SidebarBlurBase`/
-> `railBlurBase`/`sidebarBlurBase` grep 0 in `web/src` product; only the smoke
-> test updated; no `SmallWindowTier`/`SmallWindow` product call site; no
-> `onBack` shell prop; no `github` `IconName`) and Keel's own nsh pin is
+> `scripts/lint-solid-glass.mjs` diffs empty; Keel call-site migration:
+> `settings.tsx` 4 Card-hosted disclosures pass `variant="bare"`
+> (`settings-advanced`, `settings-models-diagnostics`,
+> `settings-plugin-diagnostics`, `settings-update-advanced`),
+> `ModelMetadataDialog` `model-advanced` (FieldGroup, no outer Card) keeps the
+> default `framed`; smoke test renders both faces; Keel's own nsh pin is
 > untouched (`nsh-extra ^0.11.0` in `web/nsh.json`/`web/kit/nsh.json`, both
-> `nsh.lock` files resolve `0.11.0`, CI/release setup-nsh `v0.11.0`); §9.9.18).
-> No component migrated in the bump and no product call-site change;
-> disposition partition unchanged (consumed=46/migrating=1/retained=0/waiting=0)
-> — the 5 retained modules were migrated in the separate
-> `keel-sg-retained-migration` PR (#611). The prior current state was the
-> separate `chore/sg-v2.9.13-bump` PR pinning **`sg-v2.9.13`** (`e5c99ee1…` →
-> `9de0132c…`, 1 upstream tag after `sg-v2.9.12`, theme sha unchanged:
-> `sg-v2.9.13` — SearchField accessible-name fallback for empty
-> label/placeholder (PR #174), patch — `src/sg/kit/consumer.tsx` (+6/−2)
-> computes `SearchField`'s accessible name with a new `fieldLabel()` helper;
-> delta 5 commits / 23 files +138/−56; §9.9.17). Before that the separate
+> `nsh.lock` files resolve `0.11.0`, CI/release setup-nsh `v0.11.0`); §9.9.19).
+> No component migrated in the bump; disposition partition unchanged
+> (consumed=46/migrating=1/retained=0/waiting=0) — the 5 retained modules were
+> migrated in the separate `keel-sg-retained-migration` PR (#611). The prior
+> current state was the separate `chore/sg-v2.10.0-bump` PR pinning
+> **`sg-v2.10.0`** (`f751dba6…` → `33a7d74c…`, 1 upstream tag after
+> `sg-v2.9.13`, theme sha unchanged: `sg-v2.10.0` — progressive-blur
+> regression fix (removes injected band-base Views + breaking `rampBaseStyle`
+> removal; host grounding via internal `src/sg/ground.tsx`), SmallWindow
+> floating-canvas material + whole-surface `windowDrag`, Android always
+> blur-less in nsh 0.11.1 (longbridge/nsh#8715) + opaque non-native
+> drawer/overlay fallback + `onBack` on all three shells, public type change:
+> `SmallWindowTier` narrows and drops `"android"`, demo GitHub link + additive
+> `IconName` `github`; 4 PRs merged since (#181, #180, #179, #178) + #177 docs;
+> delta 22 commits / 113 files +3563/−993; §9.9.18). Before that the separate
 > `chore/sg-v2.9.12-bump` PR pinned
 > **`sg-v2.9.12`** (`093b77a6…` → `b3fcc6c1…`, 1 upstream tag after
 > `sg-v2.9.11`, theme sha unchanged: `sg-v2.9.12` — SearchField +
