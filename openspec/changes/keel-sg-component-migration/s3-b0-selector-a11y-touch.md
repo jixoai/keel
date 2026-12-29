@@ -3,27 +3,25 @@
 Applies to every migrated kit component and its tests/harnesses. The B0
 snapshot below was verified against the then-pinned `sg-v1.8.1` (`312ad02`)
 its `src/sg/**` and its TUI a11y tree (no paint added). The current pin is
-**`sg-v2.9.13`** (`9de0132c…`, annotated tag `e5c99ee1…`, 1 tag on
-`sg-v2.9.12`: SearchField accessible-name fallback for empty label/placeholder
-(PR #174) — patch: `src/sg/kit/consumer.tsx` (+6/−2) computes `SearchField`'s
-accessible name with a new `fieldLabel()` helper
-(`props.accessibilityLabel?.trim() || props.placeholder?.trim() ||
-"Search"`), so an empty-string or whitespace-only `accessibilityLabel` /
-`placeholder` counts as absent and falls through to `"Search"` instead of
-producing an empty accessible name; no new prop, no public API/theme/motion/
-runtime change; `SG_VERSION` `"2.9.12"` → `"2.9.13"`; `src/sg/index.ts` diff
-empty (no new export); delta 5 commits / 23 files +138/−56; archived
-upstream OpenSpec `2026-12-28-fix-sg-search-label-fallback`; contract gate
-rule (v) probe tightened to require `fieldLabel()` + the trim chain and
-self-test negative extended with an `??` chain (rule (v) stays 12 probes +
-12 self-test cases → 640 self-checks); new fixture cases
-`search-empty-placeholder` / `search-blank-placeholder` and live assertions in
-`src/sg/kit/search-field.test.tsx` (+5/0; suite stays 715 tests / 77 files);
+**`sg-v2.10.0`** (`33a7d74c…`, annotated tag `f751dba6…`, 1 tag on
+`sg-v2.9.13`: progressive-blur regression fix (removes injected band-base
+Views + breaking `rampBaseStyle` removal; host grounding via internal
+`src/sg/ground.tsx`), SmallWindow floating-canvas material + whole-surface
+`windowDrag`, Android always blur-less in nsh 0.11.1 (longbridge/nsh#8715) +
+opaque non-native drawer/overlay fallback + `onBack` on all three shells,
+public type change `SmallWindowTier` drops `"android"`, demo GitHub link +
+additive `IconName` `github`; 4 PRs #181/#180/#179/#178 + #177 docs;
+`SG_VERSION` `"2.9.13"` → `"2.10.0"`; `src/sg/index.ts` diff empty (no new
+export); delta 22 commits / 113 files +3563/−993; 715 tests / 77 files;
 catalog 139 Preview entries / 279 components / 38 modules; state matrix
-60/98/158; ai-parity 114 unchanged; contrast gate 85 unchanged; theme/ and
-`scripts/lint-solid-glass.mjs` diffs empty; no breaking change, no public API
-prop removal, theme sha unchanged, lint script unchanged; Keel has no new
-call site and `SearchField` is unused in Keel product code; prior pin
+60/98/158; contract gate 705 self-checks; ai-parity 114 unchanged; contrast
+gate 85 unchanged; theme/ and `scripts/lint-solid-glass.mjs` diffs empty; no
+Keel product call site for removed/changed symbols; Keel's own nsh pin
+untouched); prior pin `sg-v2.9.13` (`9de0132c…`, annotated tag `e5c99ee1…`, 1
+tag on `sg-v2.9.12`: SearchField accessible-name fallback (PR #174) — patch:
+`fieldLabel()` trim chain, 715 tests / 77 files, contract gate 640, delta 5
+commits / 23 files +138/−56);
+prior pin
 `sg-v2.9.12` (`b3fcc6c1…`, annotated tag `093b77a6…`, 1 tag on `sg-v2.9.11`:
 SearchField + progressive-blur ramps (band masks, scroll-driven reveal, opaque
 bases) — patch: new public consumer `SearchField` + progressive-blur rework,
@@ -152,7 +150,7 @@ Keel in the bump (their selector contracts belong to the migration PR).
 6. **TUI + web parity:** a batch updates its TUI/web tests to the sg contract
    in the same PR; gallery/preview entries use sg's API.
 
-## 2. sg-v1.8.1 selector surface observed by B0 (snapshot; current pin is sg-v2.9.13; Segmented's row changed at sg-v2.9.4)
+## 2. sg-v1.8.1 selector surface observed by B0 (snapshot; current pin is sg-v2.10.0; Segmented's row changed at sg-v2.9.4)
 
 | Component | testID on sg? | role / accessible name | state exposed | Recommended test selector |
 |---|---|---|---|---|

@@ -1568,3 +1568,65 @@ in this change. Historical entries (B0/planning snapshots on `sg-v1.8.1`/
   pin wording, kit comment current-pin wording, OpenSpec current-pin text;
   compatibility inventory `design.md` §9.9.17. No component migrated; no new
   evidence dir. Not merged; independent review follows.
+- [x] X.28 `sg-v2.10.0` progressive-blur removal (breaking), SmallWindow
+  material + drag, Android blur-less + onBack, demo GitHub link minor bump
+  (separate PR `chore/sg-v2.10.0-bump`, 2026-12-29, on merged main
+  `0a6fb68dc`): pinned the released tag `sg-v2.10.0` (annotated tag object
+  `f751dba6abe3f5cb35c5f056757b4bf2b6f9c19e`, `git cat-file -t` = tag; tagger
+  `Gaubee <GaubeeBangeel@Gmail.com> 1798490350 +0800` = 2026-12-28T19:39:10Z;
+  tag message `sg-v2.10.0 — progressive-blur regression fix (removes injected
+  band-base Views + breaking rampBaseStyle removal), SmallWindow floating-
+  canvas material + drag, Android always blur-less + shell onBack, demo GitHub
+  link` -> commit `33a7d74ce9ba83cace8c2d49b66b6fcf8abc482c`; GitHub release
+  `sg-v2.10.0 — Progressive-blur regression fix, SmallWindow floating-canvas
+  material + drag, Android always blur-less + shell onBack, demo GitHub link`
+  published 2026-12-28T20:42:18Z with 3 assets: `nsh-solid-glass-macos-
+  arm64.zip` 20740730 sha256
+  `49cfa68e20fad158f69a9e1c141a2e10922650755d5649815537624b777fc071`, `nsh-
+  solid-glass-web.zip` 20117933 sha256
+  `6a8b87631dc60b3515db2b54d64ec184e39af54eef8e67171a7c28e413a01a49`,
+  `SHA256SUMS.txt` 188 sha256
+  `97935f4259efb4cfec98906388dd8849e8833f91a6e915fa8393ea3b3f954ff3`) from
+  `sg-v2.9.13` (`9de0132c…`), landing 1 upstream tag. Upstream delta 22
+  commits / 113 files +3563/−993 (4 PRs merged since: #181 `fix-sg-
+  progressive-blur-regression`, #180 `fix-sg-small-window-material`, #179
+  `fix-shell-android-back-fallback`, #178 `feat-sg-github-link`; #177
+  `research-macos-blur-sampling` docs). **Breaking (PR #181):** public
+  `rampBaseStyle` removed (public in sg-v2.9.12–v2.9.13) with
+  `SidebarBlurBase` and all injected band-base overlay Views; host grounding
+  via internal `src/sg/ground.tsx` (`groundedFill`/`groundedSurface`,
+  `PageGroundProvider`/`pageGround()`, `PageStack.ground`); per-shell
+  `railBlurBase`/`sidebarBlurBase` helpers gone;
+  `rampMounted`/`rampProgress`/`buildRows` remain; rule (w) 61 probes + 55
+  self-test cases → 705 self-checks. **SmallWindow (PR #180):** floating-
+  canvas material (macOS `sidebar` behindWindow, Windows Acrylic/Mica 40%, iOS
+  `regular` + `BLUR.pane`, web 78% + `BLUR.pane`, opaque fallback) + whole-
+  surface `windowDrag` (additive `windowDrag?: boolean`, default `true`); rule
+  (h) → 691. **Android/onBack (PR #179):** Android always blur-less in nsh
+  0.11.1 (longbridge/nsh#8715), opaque non-native drawer/overlay fallback (web
+  included), public type change `SmallWindowTier` narrows and drops
+  `"android"` (`smallWindowTier()` → `"fallback"`), additive `onBack?: () =>
+  boolean` on AppShell/NativeShell/UnifiedShell; rule (x) 41 probes + 36 self-
+  test cases → 676. **Demo GitHub link (PR #178):** demo top-right link +
+  `capabilities.openUrl` + additive `IconName` `github`; PR #177 docs-only.
+  `src/sg/version.ts` `SG_VERSION` `"2.9.13"` → `"2.10.0"`; `src/sg/index.ts`
+  diff empty (no new export); theme/ and `scripts/lint-solid-glass.mjs` diffs
+  empty; 715 tests / 77 files · 139 Preview entries / 279 components / 38
+  modules · state matrix 60/98/158 · contract gate 705 · ai-parity 114 · sg
+  dev tree nsh 0.11.1 (`9b9260c`). Keel has no product call site for
+  removed/changed symbols
+  (`rampBaseStyle`/`SidebarBlurBase`/`railBlurBase`/`sidebarBlurBase` grep 0
+  in `web/src` product; only `solid-glass.smoke.test.tsx` updated —
+  `SG_VERSION` `"2.10.0"`, `sgVersion=2.10.0`, removed `rampBaseStyle`
+  assertions, added Android tier assertions), no
+  `SmallWindowTier`/`SmallWindow` product call site, no `onBack` shell prop,
+  no `github` `IconName`; **Keel's own nsh pin is untouched**
+  (`web/nsh.json`/`web/kit/nsh.json` require `nsh-extra ^0.11.0`; both
+  `nsh.lock` files resolve `0.11.0`; CI/release setup-nsh `v0.11.0`). Theme
+  sha unchanged (`e288bd5b…` at Keel); both `nsh.lock` files,
+  `web/nsh.json`/`web/kit/nsh.json`, app version and `docs/releases/*`
+  untouched. Version refs -> `sg-v2.10.0`: NOTICE, PRODUCT-DESIGN, README,
+  smoke, `scripts/kit-disposition.mjs` pin wording, kit comment current-pin
+  wording, OpenSpec current-pin text; compatibility inventory `design.md`
+  §9.9.18. No component migrated; no new evidence dir. Not merged; independent
+  review follows.

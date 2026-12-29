@@ -6,29 +6,22 @@ single recipe; nothing below is hand-written per batch.
 
 ## 1. Baseline facts (record before any capture)
 
-- **Pinned sg:** `sg-v2.9.13` (`9de0132ca0fc5221f29ffa6a5adb12e825d94c00`,
-  annotated tag `e5c99ee1…`, published 2026-12-27T23:20:00Z; 1 upstream tag
-  after `sg-v2.9.12`: `sg-v2.9.13` — SearchField accessible-name fallback for
-  empty label/placeholder (PR #174), patch — `src/sg/kit/consumer.tsx` (+6/−2)
-  computes `SearchField`'s accessible name with a new `fieldLabel()` helper
-  (`props.accessibilityLabel?.trim() || props.placeholder?.trim() ||
-  "Search"`), so an empty-string or whitespace-only `accessibilityLabel` /
-  `placeholder` counts as absent and falls through to `"Search"` instead of
-  producing an empty accessible name; no new prop, no public API/theme/motion/
-  runtime change; `SG_VERSION` `"2.9.12"` → `"2.9.13"`; `src/sg/index.ts` diff
-  empty (no new export); delta 5 commits / 23 files +138/−56; archived
-  upstream OpenSpec `2026-12-28-fix-sg-search-label-fallback`; contract gate
-  rule (v) probe tightened to require `fieldLabel()` + the trim chain and
-  self-test negative extended with an `??` chain (rule (v) stays 12 probes +
-  12 self-test cases → 640 self-checks); new SearchField fixture cases
-  `search-empty-placeholder` / `search-blank-placeholder` and live assertions
-  in `src/sg/kit/search-field.test.tsx` (+5/0; suite stays 715 tests / 77
-  files · 139 Preview entries / 279 components / 38 modules · state matrix
-  60/98/158 · ai-parity 114 unchanged · contrast gate 85 unchanged · theme/
-  and `scripts/lint-solid-glass.mjs` diffs empty; sg's dev tree still requires
-  nsh 0.11.1+ (Keel's own nsh pin untouched)); Keel has no new call site —
-  `SearchField` is exported but unused in Keel product code, so the
-  accessible-name fallback changes nothing at existing call sites),
+- **Pinned sg:** `sg-v2.10.0` (`33a7d74ce9ba83cace8c2d49b66b6fcf8abc482c`,
+  annotated tag `f751dba6…`, published 2026-12-28T20:42:18Z; 1 upstream tag
+  after `sg-v2.9.13`: progressive-blur regression fix (removes injected band-
+  base Views + breaking `rampBaseStyle` removal; host grounding via internal
+  `src/sg/ground.tsx`), SmallWindow floating-canvas material + whole-surface
+  `windowDrag`, Android always blur-less in nsh 0.11.1 (longbridge/nsh#8715) +
+  opaque non-native drawer/overlay fallback + `onBack` on all three shells,
+  public type change `SmallWindowTier` drops `"android"`, demo GitHub link +
+  additive `IconName` `github`; 4 PRs #181/#180/#179/#178 + #177 docs;
+  `SG_VERSION` `"2.9.13"` → `"2.10.0"`; `src/sg/index.ts` diff empty (no new
+  export); delta 22 commits / 113 files +3563/−993; 715 tests / 77 files;
+  contract gate 705 self-checks; 139 Preview entries / 279 components / 38
+  modules; state matrix 60/98/158; ai-parity 114 unchanged; contrast gate 85
+  unchanged; theme/ and `scripts/lint-solid-glass.mjs` diffs empty; no Keel
+  product call site for removed/changed symbols; Keel's own nsh pin
+  untouched),
   latest released upstream at verification (see
   `s3-b0-retained-upstream-register.md`). Prior pins: `sg-v2.9.12`
   (`b3fcc6c1…`, annotated tag `093b77a6…`, 1 upstream tag after `sg-v2.9.11`:
@@ -141,11 +134,18 @@ single recipe; nothing below is hand-written per batch.
   reveal / underlay render through `NativeShell`/`AppShell`/`UnifiedShell`;
   theme unchanged, no component migrated); visual acceptance on native
   macOS/Windows and Keel screenshots is recorded as a follow-up in §9.9.16.
-  The `sg-v2.9.13` SearchField accessible-name fallback patch bump (1 tag,
-  `fieldLabel()` fallback on an empty/whitespace label or placeholder, from
-  `sg-v2.9.12`) has no new migration evidence dir and **no Keel product visual
-  change** (`SearchField` is unused in Keel product code; theme unchanged, no
-  component migrated); the §9.9.16 ramp-rework follow-up is unchanged.
+  The `sg-v2.10.0` minor bump (1 tag from `sg-v2.9.13`: breaking removal of
+  public `rampBaseStyle` + `SidebarBlurBase` with host grounding via internal
+  `src/sg/ground.tsx`, SmallWindow floating-canvas material + whole-surface
+  `windowDrag`, Android always blur-less in nsh 0.11.1 + opaque non-native
+  drawer/overlay fallback + shell `onBack`, public type change
+  `SmallWindowTier` drops `"android"`, demo GitHub link + additive `IconName`
+  `github`) has no new migration evidence dir; Keel has no product call site
+  for the removed/changed symbols (grep 0 in `web/src` product; only the smoke
+  test updated), theme unchanged, no component migrated; visual acceptance of
+  the grounded shell ramps / Android fallback on native macOS/Windows + Keel
+  screenshots remains the §9.9.16 follow-up. The `sg-v2.9.13` patch bump had
+  no Keel product visual change.
 - **Shell baseline sequence (already executed):** S2-A merged `f41775ca` →
   `chore/sg-v1.8.1` bump `82616bbc` (includes v1.7.2 left-nav scroll,
   brand/search overlay header, sidebarBlur top ramp) → post-bump NativeShell

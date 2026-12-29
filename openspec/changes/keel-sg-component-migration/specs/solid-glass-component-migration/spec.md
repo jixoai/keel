@@ -8,7 +8,7 @@ keep the retained interfaces explicit (**5 retained** historically; the
 `sg-v1.10.1` bump dropped `nav-stack`; B0's `sg-v1.8.1` snapshot had 6;
 `sg-v2.1.0`/`sg-v2.1.1` added no retained item; **`sg-v2.2.0` shipped all 5
 retained counterparts, issue #135 — migrated in the separate
-`keel-sg-retained-migration` PR #611; on the current `sg-v2.9.13` pin
+`keel-sg-retained-migration` PR #611; on the current `sg-v2.10.0` pin
 disposition is consumed=46/migrating=1/retained=0/waiting=0**; plus
 published/consumable `toolbar`), and record the upstream
 contribution path without changing upstream. Planning rows written against
@@ -151,6 +151,29 @@ unchanged; ai-parity 114 unchanged; contrast gate 85 unchanged; theme/ and
 `scripts/lint-solid-glass.mjs` diffs empty; Keel has no call-site change and
 Keel's own nsh pin is untouched; theme sha unchanged, lint script unchanged;
 no migration content change; disposition consumed=46/migrating=1/retained=0/waiting=0.
+The `sg-v2.10.0` progressive-blur removal (breaking), SmallWindow material +
+drag, Android blur-less + onBack, demo GitHub link minor bump (2026-12-29,
+`design.md` §9.9.18) lands `sg-v2.10.0`: progressive-blur regression fix
+(removes injected band-base Views + breaking public `rampBaseStyle` removal;
+host grounding via internal `src/sg/ground.tsx`), SmallWindow floating-canvas
+material + whole-surface `windowDrag`, Android always blur-less in nsh 0.11.1
+(longbridge/nsh#8715) + opaque non-native drawer/overlay fallback + `onBack`
+on AppShell/NativeShell/UnifiedShell, public type change `SmallWindowTier`
+narrows and drops `"android"` (`smallWindowTier()` → `"fallback"`), demo
+GitHub link + additive `IconName` `github`; 4 PRs merged since
+(#181/#180/#179/#178) + #177 docs; `SG_VERSION` `"2.9.13"` → `"2.10.0"`;
+`src/sg/index.ts` diff empty (no new export); delta 22 commits / 113 files
++3563/−993; 715 tests / 77 files; contract gate 705 self-checks; catalog 139
+Preview entries / 279 components / 38 modules; state matrix 60/98/158; ai-
+parity 114 unchanged; contrast gate 85 unchanged; theme/ and `scripts/lint-
+solid-glass.mjs` diffs empty; Keel has no product call site for
+removed/changed symbols
+(`rampBaseStyle`/`SidebarBlurBase`/`railBlurBase`/`sidebarBlurBase` grep 0 in
+`web/src` product; only the smoke test updated; no
+`SmallWindowTier`/`SmallWindow` product call site; no `onBack` shell prop; no
+`github` `IconName`); Keel's own nsh pin untouched; theme sha unchanged, lint
+script unchanged; no migration content change; disposition
+consumed=46/migrating=1/retained=0/waiting=0.
 The `sg-v2.9.13` SearchField accessible-name fallback patch bump
 (2026-12-28, `design.md` §9.9.17) lands `sg-v2.9.13`: SearchField
 accessible-name fallback for empty label/placeholder (PR #174) — patch:
@@ -210,7 +233,7 @@ Refs #528, #485, #519.
 The change MUST record the 47-component inventory as 8 already consuming sg,
 32 to migrate, 5 retained on the pinned `sg-v2.2.0`, and `toolbar`
 published/consumable. The 5 retained counterparts are available upstream on
-`sg-v2.2.0` (issue #135) and were migrated in PR #611 (current `sg-v2.9.13`
+`sg-v2.2.0` (issue #135) and were migrated in PR #611 (current `sg-v2.10.0`
 disposition: consumed=46/migrating=1/retained=0/waiting=0).
 
 #### Scenario: the 47-module split is verified

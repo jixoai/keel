@@ -30,7 +30,7 @@ test("TUI: vendored Solid Glass renders through the barrel and loads the stock t
   expect([STOCK_BRAND.dark, `${STOCK_BRAND.dark}ff`].some((hex) => brand === `brand=${hex}`)).toBe(true);
   // Solid Glass's own radii (14 card / 11 control).
   expect(texts.find((text) => text.startsWith("radii="))).toBe("radii=14/11");
-  // `sg-v2.9.13` publishes the three layout entries, the generic kit, the
+  // `sg-v2.10.0` publishes the three layout entries, the generic kit, the
   // Batch 1 families (date/time, color, emoji, data collections, toolbar,
   // drawer/scrollbar) and the Batch 2 families (editors; split/dock/nav/title
   // bar; menu): the barrel must forward them; the smoke checks one
@@ -50,7 +50,7 @@ test("TUI: vendored Solid Glass renders through the barrel and loads the stock t
   expect(texts).toContain("scrollbar=function");
   expect(texts).toContain("accordionTrigger=function");
   expect(texts).toContain("accordionPanel=function");
-  expect(texts).toContain("sgVersion=2.9.13");
+  expect(texts).toContain("sgVersion=2.10.0");
   // sg-v2.1.0 additive surface (HUD primitives, HUD material, frameless
   // Windows caption helpers): absent on sg-v1.11.1, so these fail there.
   // sg-v2.1.0 GlassSwitch accessibilityLabel prop: names a bare/visible row by
@@ -104,20 +104,20 @@ test("TUI: the Solid Glass barrel forwards the upstream public export surface", 
   // Assert one representative per group (not an exhaustive name list) so a
   // dropped public re-export fails without tying the test to every upstream
   // symbol.
-  expect(solidGlass.SG_VERSION).toBe("2.9.13");
+  expect(solidGlass.SG_VERSION).toBe("2.10.0");
   expect(solidGlass.SG_RELEASE).toBe(`sg-v${solidGlass.SG_VERSION}`);
   expect(typeof solidGlass.SG_RELEASES_URL).toBe("string");
   expect(typeof solidGlass.Bubble).toBe("function");
   expect(typeof solidGlass.Aurora).toBe("function");
   // Batch 1 families the S3 batches will consume (sg-v1.8.0, pinned here as
-  // sg-v2.9.13): keep one representative per family so a dropped re-export
+  // sg-v2.10.0): keep one representative per family so a dropped re-export
   // fails without freezing every symbol.
   expect(typeof solidGlass.Toolbar).toBe("function");
   expect(typeof solidGlass.DataTable).toBe("function");
   expect(typeof solidGlass.Drawer).toBe("function");
   expect(typeof solidGlass.Scrollbar).toBe("function");
   expect(typeof solidGlass.Calendar).toBe("function");
-  // Batch 2 families (sg-v1.10.0, included in sg-v2.9.13): editors,
+  // Batch 2 families (sg-v1.10.0, included in sg-v2.10.0): editors,
   // layout/navigation wrappers,
   // Accordion parts and Menu.
   expect(typeof solidGlass.Editor).toBe("function");
@@ -134,7 +134,7 @@ test("TUI: the Solid Glass barrel forwards the upstream public export surface", 
   expect(typeof solidGlass.AccordionItem).toBe("function");
   expect(typeof solidGlass.AccordionTrigger).toBe("function");
   expect(typeof solidGlass.AccordionPanel).toBe("function");
-  // sg-v1.11.0 additive exports from page-transition (barrel), kept in sg-v2.9.13: the outgoing
+  // sg-v1.11.0 additive exports from page-transition (barrel), kept in sg-v2.10.0: the outgoing
   // clone scroll anchor helper and the reduced-motion settle rule. Absent on
   // sg-v1.10.1, so these fail on the previous pin.
   expect(typeof solidGlass.cloneTop).toBe("function");
@@ -209,6 +209,11 @@ test("TUI: the Solid Glass barrel forwards the upstream public export surface", 
   expect(solidGlass.smallWindowTier({ os: "windows", nativeGlass: true })).toBe("windows-acrylic");
   expect(solidGlass.smallWindowTier({ os: "web" })).toBe("web");
   expect(solidGlass.smallWindowTier({ os: "linux" })).toBe("fallback");
+  // sg-v2.10.0 public type change (PR #179): `SmallWindowTier` narrows and
+  // drops `"android"`; Android is blur-less at every API level in nsh 0.11.1
+  // (longbridge/nsh#8715), so `smallWindowTier()` returns `"fallback"`.
+  expect(solidGlass.smallWindowTier({ os: "android" })).toBe("fallback");
+  expect(solidGlass.smallWindowTier({ os: "android", version: "35" })).toBe("fallback");
   expect(solidGlass.smallWindowLabel(undefined, "closeWindow")).toBe("Close window");
   // sg-v2.3.0 additive exports: GradientText + gradientTextStyle (theme-token
   // gradient clipped to the glyphs, `backgroundClip: "text"`, transparent
@@ -372,23 +377,53 @@ test("TUI: the Solid Glass barrel forwards the upstream public export surface", 
   // product call site (`web/src` product hits 0), so the accessible-name
   // fallback changes nothing in Keel's product code or tests; the fallback is
   // documented here (component function not rendered in this smoke test).
-  // sg-v2.9.12 additive exports on the barrel: `SearchField` (consumer.tsx)
-  // and the progressive-blur reveal/base helpers (progressive-blur.tsx,
-  // re-exported by `export * from "./progressive-blur"` in index.ts). Absent
-  // on sg-v2.9.11, so these fail on the previous pin.
+  // sg-v2.10.0 is an additive minor on top of sg-v2.9.13 with one explicit
+  // breaking removal (PR #181 `fix-sg-progressive-blur-regression`, PR #180
+  // `fix-sg-small-window-material`, PR #179 `fix-shell-android-back-fallback`,
+  // PR #178 `feat-sg-github-link`, PR #177 `research-macos-blur-sampling`):
+  // (a) **breaking removal of public `rampBaseStyle`** (public in
+  // sg-v2.9.12–v2.9.13) and `SidebarBlurBase`, together with all injected
+  // band-base overlay Views; host surfaces ground themselves internally
+  // through `src/sg/ground.tsx` (`groundedFill`/`groundedSurface`,
+  // `PageGroundProvider`/`pageGround()`, `PageStack.ground`), per-shell
+  // `railBlurBase`/`sidebarBlurBase` helpers gone; Keel has no
+  // `rampBaseStyle`/`SidebarBlurBase`/`railBlurBase`/`sidebarBlurBase` product
+  // call site (`web/src` product grep = 0; only this smoke test asserted the
+  // removed export, and the removed assertions are replaced by the removal
+  // note here); `rampMounted`/`rampProgress` remain exported. (b) SmallWindow
+  // floating-canvas material + whole-surface `windowDrag` (additive
+  // `windowDrag?: boolean`, default true). (c) Android always blur-less in
+  // nsh 0.11.1 (longbridge/nsh#8715) + opaque non-native drawer/overlay
+  // fallback (web included) + **public type change: `SmallWindowTier` narrows
+  // and drops `"android"`** (`smallWindowTier()` returns `"fallback"` for
+  // Android) + additive shell `onBack?: () => boolean` on AppShell/NativeShell/
+  // UnifiedShell (Keel passes no `onBack`; no Keel call-site change required).
+  // (d) demo GitHub link + additive `IconName` `github` (Keel's exhaustive
+  // `glassIconName` map covers its own 56-icon union; no new Keel icon).
+  // `SG_VERSION` "2.9.13" -> "2.10.0"; `src/sg/index.ts` diff empty (no new
+  // export); upstream delta 22 commits / 113 files +3563/−993; counts 715
+  // tests / 77 files · 139 Preview entries / 279 components / 38 modules ·
+  // contract gate 705 self-checks · nsh 0.11.1 (9b9260c) in sg tree, Keel's
+  // own nsh pin untouched; theme/ and `scripts/lint-solid-glass.mjs` diffs
+  // empty. Prior sg-v2.9.13 is a patch on top of sg-v2.9.12 with one
+  // production change (`SearchField` accessible-name fallback); sg-v2.9.12
+  // additive exports on the barrel: `SearchField` (consumer.tsx) and the
+  // progressive-blur reveal helpers (progressive-blur.tsx, re-exported by
+  // `export * from "./progressive-blur"` in index.ts). Absent on sg-v2.9.11,
+  // so these fail on the previous pin. sg-v2.10.0 removes `rampBaseStyle`;
+  // `rampMounted`/`rampProgress` remain.
   expect(typeof solidGlass.SearchField).toBe("function");
   expect(typeof solidGlass.rampMounted).toBe("function");
   expect(typeof solidGlass.rampProgress).toBe("function");
-  expect(typeof solidGlass.rampBaseStyle).toBe("function");
-  // Non-vacuous pure checks: the reveal predicate, progress and base recipe.
+  // Breaking removal on sg-v2.10.0: public `rampBaseStyle` is gone (PR #181).
+  // No Keel product call site existed; the former barrel/`rampBaseStyle`
+  // assertions are deliberately dropped (it is no longer exported).
+  // Non-vacuous pure checks: the reveal predicate and progress.
   expect(solidGlass.rampMounted({ mode: "auto", offsetY: 0, contentHeight: 1000, viewportHeight: 500 })).toBe(true);
   expect(solidGlass.rampMounted({ mode: "auto", offsetY: 0, contentHeight: 500, viewportHeight: 500 })).toBe(false);
   expect(solidGlass.rampProgress({ mode: "auto", offsetY: 0, contentHeight: 1000, viewportHeight: 500, height: 18, dir: "top" })).toBe(0);
   expect(solidGlass.rampProgress({ mode: "auto", offsetY: 9, contentHeight: 1000, viewportHeight: 500, height: 18, dir: "top" })).toBe(0.5);
   expect(solidGlass.rampProgress({ mode: "auto", offsetY: 0, contentHeight: 1000, viewportHeight: 500, height: 18, dir: "bottom" })).toBe(1);
-  const rampBase = solidGlass.rampBaseStyle(["#2a2a2a"]);
-  expect(rampBase.backgroundImage).toBe("linear-gradient(#2a2a2a, #2a2a2a)");
-  expect(typeof rampBase.backgroundColor).toBe("string");
   const bandRows = solidGlass.buildRows({ count: 3, maxBlur: 18, dir: "bottom", mode: "blur" });
   expect(bandRows.length).toBe(3);
   expect((bandRows[2].style as { maskImage?: string }).maskImage).toBe("linear-gradient(to bottom, transparent 66.67%, black 100%)");
