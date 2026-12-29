@@ -184,7 +184,7 @@ test("TUI: 服务端冻结——宿主未设 readOnly 时 composer 仍消失，�
   expect(app.shows("id:composer-dock")).toBe(false);
   // The history stays readable and the transcript scrolls.
   expect(app.shows("id:conversation-list")).toBe(true);
-  expect(screenOf(app)).toContain("安全管理员 · 移交安全评审");
+  expect(screenOf(app)).toContain("安全管理员, 移交安全评审");
   // The lock replaced the composer dock, not the whole conversation.
   expect(app.shows("id:frozen-composer-dock")).toBe(true);
 });
