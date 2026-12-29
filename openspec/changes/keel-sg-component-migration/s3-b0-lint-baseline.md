@@ -14,10 +14,14 @@ upstream script is `third_party/nsh-solid-glass/scripts/lint-solid-glass.mjs`
 `git diff sg-v2.4.2 sg-v2.9.1 -- scripts/lint-solid-glass.mjs` and
 `git diff sg-v2.9.1 sg-v2.9.3 -- scripts/lint-solid-glass.mjs` and
 `git diff sg-v2.9.3 sg-v2.9.5 -- scripts/lint-solid-glass.mjs` are all
-empty). The current pin `sg-v2.9.13` (`9de0132c…`, annotated tag `e5c99ee1…`,
-1 tag on `sg-v2.9.12`: SearchField accessible-name fallback for empty
-label/placeholder (PR #174) — `fieldLabel()` trim chain, patch) keeps the same
-lint script (verified `git diff sg-v2.9.12 sg-v2.9.13 --
+empty). The current pin `sg-v2.10.0` (`33a7d74c…`, annotated tag `f751dba6…`,
+1 tag on `sg-v2.9.13`: progressive-blur regression fix (breaking `rampBaseStyle`
+removal) + SmallWindow material/drag + Android blur-less/`onBack` + demo
+GitHub link, minor) keeps the same lint script (verified `git diff sg-v2.9.13
+sg-v2.10.0 -- scripts/lint-solid-glass.mjs` empty); the script was also
+identical at `sg-v2.9.13` (`9de0132c…`, annotated tag `e5c99ee1…`, 1 tag on
+`sg-v2.9.12`: SearchField accessible-name fallback — `fieldLabel()` trim
+chain, patch; verified `git diff sg-v2.9.12 sg-v2.9.13 --
 scripts/lint-solid-glass.mjs` empty); the script was also identical at
 `sg-v2.9.12` (`b3fcc6c1…`, annotated tag `093b77a6…`, 1 tag on `sg-v2.9.11`:
 SearchField + progressive-blur ramps — band masks, scroll-driven reveal,
@@ -57,7 +61,7 @@ counts were `clean — 81 consumer files` under `web/src/ui/kit` and `clean —
 433 consumer files` under `web`; the `sg-v2.1.1` bump worktree already
 reported `434` under `web` (the extra file is
 `web/src/screens/command-palette-states.harness.tsx`, added in B4 `889b6321`,
-not an sg change), and on the current `sg-v2.9.13` bump tree the hardened
+not an sg change), and on the current `sg-v2.10.0` bump tree the hardened
 script reports `clean — 78 consumer files` (kit) and `clean — 444 consumer
 files` (web; 443 predates a consumer file added on main), with `--self-test`
 at **28 checks passed**.
