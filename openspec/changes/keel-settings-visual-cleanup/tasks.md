@@ -55,15 +55,20 @@
 
 - [x] 4.1 Upstream `jixoai/nsh-solid-glass`: `Collapsible` gains a borderless
       (bare) form for embedding inside a Card / drops the outer `panel()`
-      double border; upstream PR merged + sg tag published.
-- [ ] 4.2 Keel: bump sg pin to the new tag; remove the outer `Card` around
+      double border; upstream PR #186 merged + sg-v2.11.0 published; Keel #726
+      merged (pin bump + bare on the 4 Card-hosted settings disclosures).
+- [x] 4.2 Keel: bump sg pin to the new tag; remove the outer `Card` around
       `AdvancedCard` (one border layer only); update all 5 call sites
-      (`settings.tsx:6051,6308,6406,6945,7931`). Deferred to the separate
-      `chore/sg-v2.11.0-bump` lane (sg-v2.11.0 released; this PR stays Keel-side).
+      (`settings.tsx:6051,6308,6406,6945,7931`). Landed in #726 (sg-v2.11.0 pin
+      bump); rebased head carries it. `AdvancedCard` keeps its single host Card
+      and its Collapsible uses `variant="bare"`.
 - [x] 4.3 Collapsible rows carry concrete action titles (原始配置文档 / 镜像与自定义清单),
       descriptions, semantic icons, and full-row hover/press states.
-- [ ] 4.4 Tests + open-state screenshots proving one border layer (geometry
-      assertion, not prose). Depends on 4.2's sg bump lane.
+- [x] 4.4 Tests + open-state screenshots proving one border layer (geometry
+      assertion, not prose). `settings-ia.tui.test.tsx` asserts the 4 Card-hosted
+      Collapsible sites pass `variant="bare"` (ModelMetadataDialog keeps framed);
+      `evidence/capture.mjs` asserts the bare root paints no panel face inside
+      the host Card.
 
 ## 5. ProviderLogo safe-padding (Q9)
 
@@ -94,8 +99,8 @@
 ## 8. Evidence and gates
 
 - [x] 8.1 Script-generated `evidence/report.json` + `report.html`, `codeCommit`
-      bound to PR head, every Q1–Q12 mapped to an assertion or explicit
-      exemption; UNCOVERED=0.
+      bound to the code commit at capture, every Q1–Q12 mapped to an assertion
+      or explicit exemption; `uncovered` is empty (Q7 covered via #726 bare).
 - [x] 8.2 Gates: `cd web && nsh check`, targeted `nsh test --target tui` for
       settings/provider-logo suites, kit lints (`kit-size-lint`, `kit-icon-lint`,
       `kit-imports`), `git diff --check`, `openspec validate ... --strict`.

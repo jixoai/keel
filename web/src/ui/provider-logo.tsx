@@ -65,14 +65,15 @@ export function providerLogoLayout(size: ProviderLogoSize = "md"): ProviderLogoL
   return { box: providerLogoBox(size), padding: providerLogoPaddingOf(size), graphic: providerLogoGraphicBox(size) };
 }
 
-/** The placeholder glyph keeps the inner layer's footprint, so it cannot spill
- * over the safe padding even at the smallest box. */
+/** The placeholder glyph never exceeds the safe-padded inner layer: at the
+ * smallest boxes the inner square is smaller than `iconSize.sm`, and the glyph
+ * is capped to it so `overflow: hidden` cannot clip the placeholder. */
 export function providerLogoGlyphSize(size: ProviderLogoSize = "md"): number {
-  return size === "sm" ? iconSize.xs : size === "md" ? iconSize.sm : iconSize.md;
+  const preferred = size === "sm" ? iconSize.xs : size === "md" ? iconSize.sm : iconSize.md;
+  return Math.min(preferred, providerLogoGraphicBox(size));
 }
 
-/** The rounded box radius: the smallest box keeps the compact 4px radius so its
- * 2px safe padding still clears the corner arc. */
+/** The rounded box radius (the shared compact control radius). */
 function providerLogoRadius(_size: ProviderLogoSize): number {
   return radius.sm;
 }

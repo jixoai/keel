@@ -530,6 +530,11 @@ const CURRENT_PERMISSIONS: Record<string, PermissionScope> = {
   // Model-facing browser tool (change keel-model-browser-tool): one tenant-level
   // key covers every closed BrowserPort action; the fixture's owner holds it.
   "browser.use": "tenant",
+  // Settings → About → Update (#713): the demo owner can read and manage the
+  // fixture's neutral idle update status, so the update card's raised action
+  // and the raised mirror disclosure are rendered in development captures.
+  "update.read": "tenant",
+  "update.manage": "tenant",
 };
 
 const fixtureScopeRank = (scope: PermissionScope): number =>

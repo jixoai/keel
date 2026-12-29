@@ -66,6 +66,8 @@ MainAgent 已把逐条量化的问题清单（Q1–Q12，含代码行号）写�
   `web/locales/{zh-CN,en}.json`, `web/src/ui/kit/tokens.ts`（如必要）,
   `web/src/screens/settings-provider-logo*.test.*` 等测试。
 - Upstream: `jixoai/nsh-solid-glass` `src/sg/kit/navigation.tsx`（`Collapsible`）。
+  Q7 upstream landed via sg-v2.11.0 and Keel merged #726 (pin bump + `variant="bare"`
+  on the 4 Card-hosted settings disclosures); this branch rebases onto `121365683`.
 - 证据：脚本生成的 `report.json` + `report.html` + 1280 明/暗与 390 暗截图
-  （`evidence/capture.mjs`；Q7 为上游 sg pin bump 依赖，其余 Q1–Q6、Q8–Q12 覆盖）；
-  未覆盖项单列在 report 的 `uncovered`。
+  （`evidence/capture.mjs`；Q1–Q12 覆盖，Q7 由 bare 根面量测断言覆盖）；
+  未覆盖项单列在 report 的 `uncovered`（当前为空）。

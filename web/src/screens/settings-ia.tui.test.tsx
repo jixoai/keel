@@ -28,6 +28,7 @@ import type { SettingsSection } from "./settings-nav";
 import { contrastRatio } from "../ui/kit";
 import { setLocale } from "nsh/i18n";
 import appSourceUrl from "../../App.tsx?url";
+import settingsSourceUrl from "./settings.tsx?url";
 
 /** The real shell with no embedding handlers. The TUI host cannot play an
  * embedding app's `host.handlers` (`ERR_NSH_UNSUPPORTED`), so every case
@@ -674,3 +675,37 @@ test("TUI: 折叠行——具体动作标题、说明与语义图标（原始配
   // The description is passed to the collapsed row itself.
   expect(texts.join("\n")).toContain("直接编辑整份配置");
 }, 60_000);
+
+test("TUI: 直接目的地分组行在选中时带 aria-selected（团队与权限无同名子项）", async () => {
+  const app = await openShellAt("team", 1280);
+  await app.waitFor("id:settings-chapters");
+  const row = app.accessibility(settingsTreeGroup("team"));
+  expect(row?.role).toBe("treeitem");
+  expect(row?.selected).toBe(true);
+  expect(row?.expanded).toBe(undefined);
+  // No same-name child section row exists under the direct group.
+  expect(app.shows(settingsTreeSectionRow("team"))).toBe(false);
+}, 60_000);
+
+test("TUI: 四个 Card 内折叠行使用 Collapsible variant=bare（Q7 单层边框）", async () => {
+  const response = await fetch(settingsSourceUrl);
+  const source = await response.text();
+  expect(source.length).toBeGreaterThan(1000);
+  // The four Card-hosted disclosures pass `variant="bare"` so the host Card is
+  // the only face; ModelMetadataDialog keeps the framed default.
+  const bare = source.match(/<Collapsible\b[^>]*\bvariant="bare"/g) ?? [];
+  expect(bare.length).toBe(4);
+  const sites = ["settings-advanced", "settings-models-diagnostics", "settings-plugin-diagnostics", "settings-update-advanced"];
+  for (const id of sites) {
+    const at = source.indexOf(`testID="${id}"`);
+    expect(at).toBeGreaterThan(0);
+    const start = source.lastIndexOf("<Collapsible", at);
+    const snippet = start >= 0 ? source.slice(start, at) : "";
+    expect({ id, bare: snippet.includes('variant="bare"') }).toEqual({ id, bare: true });
+  }
+  // ModelMetadataDialog's disclosure (in the dialog FieldGroup, no outer Card)
+  // keeps the default framed face.
+  const modelAt = source.indexOf('testID="model-advanced"');
+  const modelStart = source.lastIndexOf("<Collapsible", modelAt);
+  expect(source.slice(modelStart, modelAt).includes('variant="bare"')).toBe(false);
+});

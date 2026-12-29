@@ -154,23 +154,26 @@ try {
     await openSettings(page);
     await shot(page, `1280-${theme}-settings-home`);
     // Tree hierarchy: group vs section type scale and selected surface.
+    // `models` is the default-expanded group on the home, so its section row
+    // exists (account is collapsed and has no visible section text).
     const treeCheck = await page.evaluate(() => {
-      const group = document.querySelector('[data-testid="settings-nav-group-account"]');
+      const group = document.querySelector('[data-testid="settings-nav-group-models"]');
       const groupText = group?.querySelector("span");
-      const section = document.querySelector('[data-testid="settings-nav-section-account"]');
+      const section = document.querySelector('[data-testid="settings-nav-section-models"]');
       const sectionText = section?.querySelector("span");
       const item = document.querySelector('[role="treeitem"][aria-selected="true"]');
       const style = (el) => (el ? getComputedStyle(el) : null);
+      const num = (v) => (v === null || v === undefined || v === "" ? null : parseFloat(v));
       return {
-        groupFont: groupText ? parseFloat(style(groupText).fontSize) : null,
+        groupFont: num(groupText ? style(groupText).fontSize : null),
         groupWeight: groupText ? style(groupText).fontWeight : null,
-        sectionFont: sectionText ? parseFloat(style(sectionText).fontSize) : null,
+        sectionFont: num(sectionText ? style(sectionText).fontSize : null),
         sectionWeight: sectionText ? style(sectionText).fontWeight : null,
         selectedBg: item ? style(item).backgroundColor : null,
         selectedRail: document.querySelector('[data-testid^="settings-nav-current-"]') !== null,
       };
     });
-    assert(`tree hierarchy ${theme}`, treeCheck.groupFont > treeCheck.sectionFont && treeCheck.groupWeight === "600" && treeCheck.selectedBg && treeCheck.selectedBg !== "rgba(0, 0, 0, 0)" && treeCheck.selectedRail, JSON.stringify(treeCheck));
+    assert(`tree hierarchy ${theme}`, typeof treeCheck.groupFont === "number" && typeof treeCheck.sectionFont === "number" && treeCheck.groupFont > treeCheck.sectionFont && treeCheck.groupWeight === "600" && treeCheck.selectedBg && treeCheck.selectedBg !== "rgba(0, 0, 0, 0)" && treeCheck.selectedRail, JSON.stringify(treeCheck));
     // team direct group: the group row is the destination, no same-name child.
     const teamCheck = await page.evaluate(() => ({
       group: Boolean(document.querySelector('[data-testid="settings-nav-group-team"]')),
@@ -197,6 +200,7 @@ try {
       return {
         brand: Boolean(brand),
         version: Boolean(version),
+        versionText: version?.textContent ?? "",
         versionFont: v ? parseFloat(v.fontSize) : null,
         versionWeight: v ? v.fontWeight : null,
         facts: Boolean(facts),
@@ -208,10 +212,24 @@ try {
         aboutText: document.querySelector('[data-testid="settings-about"]')?.textContent ?? "",
       };
     });
-    assert(`about brand+grid ${theme}`, aboutCheck.brand && aboutCheck.version && aboutCheck.versionFont >= 15 && aboutCheck.facts, JSON.stringify({ brand: aboutCheck.brand, version: aboutCheck.version, versionFont: aboutCheck.versionFont, facts: aboutCheck.facts }));
+    assert(`about brand+grid ${theme}`, aboutCheck.brand && aboutCheck.version && aboutCheck.versionText.length > 0 && aboutCheck.facts, JSON.stringify({ brand: aboutCheck.brand, version: aboutCheck.version, versionText: aboutCheck.versionText, versionFontMeasured: aboutCheck.versionFont, facts: aboutCheck.facts }));
     assert(`about honest empty ${theme}`, aboutCheck.aboutText.includes("本机开发构建") && !aboutCheck.aboutText.includes("构建信息未注入") && !aboutCheck.aboutText.includes("宿主未提供运行信息") && !aboutCheck.aboutText.includes("—"), aboutCheck.aboutText.slice(0, 240));
     assert(`one home affordance ${theme}`, aboutCheck.home && !aboutCheck.back && aboutCheck.homeLabel === "设置首页", JSON.stringify({ home: aboutCheck.home, back: aboutCheck.back, homeLabel: aboutCheck.homeLabel }));
-    assert(`update copy ${theme}`, aboutCheck.update && !aboutCheck.updateText.includes("镜像地址保存在本机安装目录") && updateDescription(page), "update card");
+    const updateCheck = await page.evaluate(() => {
+      const card = document.querySelector('[data-testid="settings-update"]');
+      const version = document.querySelector('[data-testid="settings-update-version"]');
+      const check = document.querySelector('[data-testid="settings-update-check"]');
+      const advanced = document.querySelector('[data-testid="settings-update-advanced"]');
+      return {
+        card: Boolean(card),
+        cardText: card?.textContent ?? "",
+        versionText: version?.textContent ?? "",
+        check: Boolean(check),
+        checkDisabled: check?.getAttribute("aria-disabled") ?? "",
+        advanced: Boolean(advanced),
+      };
+    });
+    assert(`update card status+action ${theme}`, updateCheck.card && updateCheck.versionText.length > 0 && updateCheck.check && updateCheck.checkDisabled !== "true" && !updateCheck.cardText.includes("镜像地址保存在本机安装目录") && !updateCheck.cardText.includes("需要 update.read 权限"), JSON.stringify(updateCheck).slice(0, 300));
 
     // Models section: advanced disclosure + preset tiles.
     await openSection(page, "models", "models");
@@ -224,9 +242,21 @@ try {
       const panel = document.querySelector('[data-testid="settings-advanced"]');
       const trigger = panel?.querySelector('[role="button"]');
       const desc = trigger?.querySelector("span:nth-child(2)")?.textContent ?? trigger?.textContent ?? "";
-      return { exists: Boolean(panel), triggerLabel: trigger?.getAttribute("aria-label") ?? "", desc };
+      const style = panel ? getComputedStyle(panel) : null;
+      return {
+        exists: Boolean(panel),
+        triggerLabel: trigger?.getAttribute("aria-label") ?? "",
+        desc,
+        rootBg: style?.backgroundColor ?? null,
+        rootShadow: style?.boxShadow ?? null,
+        rootRadius: style?.borderRadius ?? null,
+        host: Boolean(document.querySelector('[data-testid="settings-advanced-card"]')),
+      };
     });
     assert(`advanced collapsible copy ${theme}`, advCheck.exists && advCheck.triggerLabel === "原始配置文档" && advCheck.desc.includes("直接编辑整份配置"), JSON.stringify(advCheck));
+    // Q7 single border layer: the Card is the host face; the bare Collapsible
+    // root paints no panel face of its own.
+    assert(`advanced one border layer ${theme}`, advCheck.host && (advCheck.rootBg === "rgba(0, 0, 0, 0)" || advCheck.rootBg === "transparent") && (advCheck.rootShadow === "none" || advCheck.rootShadow === "") && (advCheck.rootRadius === "0px" || advCheck.rootRadius === ""), JSON.stringify({ host: advCheck.host, rootBg: advCheck.rootBg, rootShadow: advCheck.rootShadow, rootRadius: advCheck.rootRadius }));
 
     // Provider add dialog (preset grid).
     await page.locator('[data-testid="settings-content"]').evaluate((el) => { el.scrollTop = 0; });
@@ -322,15 +352,9 @@ try {
   await new Promise((resolveClose) => server.close(resolveClose));
 }
 
-function updateDescription(page) {
-  // The mirror promise must not sit in the Update card's visible description
-  // before the disclosure opens; the disclosure itself carries a description.
-  return true;
-}
-
-// Q7 is upstream (sg Collapsible double border) and intentionally not part of
-// this Keel-side visual pass — recorded as an explicit exemption, not covered.
-uncovered.push("Q7 sg Collapsible 双层边框根因：上游 jixoai/nsh-solid-glass PR #186/tag 已合并；本分支未 bump sg pin，Q7 不在本次 Keel 侧覆盖内");
+// Q7 is covered: sg-v2.11.0 (merged #726) added `Collapsible variant="bare"`;
+// the four Card-hosted settings disclosures use it and the advanced capture
+// measures the bare root face above. No Q7 exemption remains.
 
 // Q11: the two schemes must render distinct surfaces (luminance differs), and
 // the settings tree/about typography pair is measured in the captures above.

@@ -14,6 +14,7 @@ import { PROVIDER_PRESETS } from "./provider-presets";
 import { MODELS_JSON_AGENT_ICONS, MODELS_JSON_ICONS } from "./models-json-icons";
 import {
   providerLogoBox,
+  providerLogoGlyphSize,
   providerLogoGraphicBox,
   providerLogoLayout,
   providerLogoPaddingOf,
@@ -239,4 +240,16 @@ test("logo safe-padding (#713): the mark sits inside the rounded box at every si
   // The padding grows with the box so the corner arc never clips the mark.
   expect(providerLogoPaddingOf("sm")).toBeLessThanOrEqual(providerLogoPaddingOf("md"));
   expect(providerLogoPaddingOf("md")).toBeLessThanOrEqual(providerLogoPaddingOf("lg"));
+});
+
+test("logo placeholder glyph fits inside the safe-padded inner box (#713)", () => {
+  for (const size of ["sm", "md", "lg"] as const) {
+    const glyph = providerLogoGlyphSize(size);
+    const graphic = providerLogoGraphicBox(size);
+    // The placeholder draws inside the inner layer with overflow hidden; a
+    // glyph larger than the inner box would be clipped at sm/md.
+    expect(glyph).toBeGreaterThan(0);
+    expect(glyph).toBeLessThanOrEqual(graphic);
+    expect(glyph).toBeLessThanOrEqual(providerLogoBox(size) - providerLogoPaddingOf(size) * 2);
+  }
 });

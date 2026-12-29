@@ -205,7 +205,21 @@ export function SettingsNavTree(props: SettingsNavTreeProps) {
     const key = `${section ?? "home"}:${group}`;
     if (key === revealedDestination) return;
     revealedDestination = key;
-    settingsNavCursor.set(section === null ? settingsTreeGroupId(group) : settingsTreeSectionId(section));
+    // A direct group's row IS its section's destination (#713): the tree
+    // cursor/aria-selected names the group row, never a child that does not
+    // exist.
+    const directGroup =
+      section === null ? null : (() => {
+        const owner = settingsGroupOf(section);
+        return settingsGroupDirectSection(owner) === section ? owner : null;
+      })();
+    settingsNavCursor.set(
+      section === null
+        ? settingsTreeGroupId(group)
+        : directGroup !== null
+          ? settingsTreeGroupId(directGroup)
+          : settingsTreeSectionId(section),
+    );
     revealGroup(section);
   });
 

@@ -73,7 +73,6 @@ import {
   type ProviderLogoSource,
 } from "../data/provider-logo-raster";
 import {
-  buildLabel,
   bundleVersion,
   injectedNshVersion,
   injectedVersion,
@@ -938,11 +937,11 @@ function AboutRow(props: { name: string; value?: string; children?: JSX.Element;
         alignItems: "baseline",
         gap: space.md,
         flexGrow: 1,
-        flexBasis: column.field,
+        flexBasis: column.rail,
         minWidth: 0,
       }}
     >
-      <Text style={{ width: column.metric, flexShrink: 0, fontSize: typeScale.sm, color: color.mutedForeground }}>
+      <Text style={{ width: column.fact, flexShrink: 0, fontSize: typeScale.sm, color: color.mutedForeground }}>
         {props.name}
       </Text>
       <View style={{ flex: 1, minWidth: 0 }}>
@@ -8359,13 +8358,6 @@ function UpdateCard() {
       </CardContent>
     </Card>
   );
-}
-
-/** The build badge: the real nsh toolchain version injected into the page
- * (`scripts/inject-web-version.mjs`), never a hand-written "nightly". A build
- * without the injected fact says so instead of guessing. */
-function aboutBuildLabel(): string {
-  return buildLabel(hostInfo()?.nshVersion || injectedNshVersion());
 }
 
 function AboutSection() {

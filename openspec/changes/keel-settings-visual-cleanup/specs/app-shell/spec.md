@@ -68,5 +68,5 @@ MUST NOT 重复「设置」标题。面包屑行 MUST 只有一个返回/首页�
 
 #### Scenario: 折叠行单层边框
 - **WHEN** 展开「高级」折叠区
-- **THEN** 折叠区域只有一层可见边框（外层 Card 已移除或 Collapsible 为 bare 形态）
+- **THEN** 折叠区域只有一层可见边框（外层 Card 是唯一的面，Collapsible 为 bare 形态）
 - **AND** 折叠行有具体动作标题、说明与语义图标
