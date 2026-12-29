@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -744,6 +745,8 @@ func (b *ownerToolBackend) Invoke(ctx context.Context, action string, args json.
 		return b.listTeams(ctx, tenantID, principal, args)
 	case toolsurface.ActionListPermissions:
 		return b.listPermissions(ctx, principal, args)
+	case toolsurface.ActionListSessions:
+		return b.listSessions(ctx, tenantID, principal, args)
 	case toolsurface.ActionConfigureCU:
 		return b.configureCU(ctx, tenantID, principal, args)
 	default:
@@ -1830,6 +1833,94 @@ func (b *ownerToolBackend) listTeams(ctx context.Context, tenantID uuid.UUID, pr
 			map[string]any{"count": len(teams), "includeArchived": input.IncludeArchived}))
 }
 
+// ownerListSessionsInput is the list_sessions request (issue jixoai/keel#716).
+type ownerListSessionsInput struct {
+	BotID           string `json:"botId"`
+	IncludeArchived bool   `json:"includeArchived"`
+	Limit           int    `json:"limit"`
+}
+
+// listSessions enumerates the caller-visible sessions, optionally filtered to
+// one Bot handle. It is read-only: candidates come from the tenant session
+// projection, and every candidate is filtered through access.Visible over
+// `session.read` on resource type session (the same relation gate the HTTP
+// session list uses; scope never substitutes for a relation). A caller that
+// lacks session.read, or has no relation to any candidate, is refused with a
+// typed permission_denied instead of receiving an empty list, and no invisible
+// session id or title is ever emitted.
+func (b *ownerToolBackend) listSessions(ctx context.Context, tenantID uuid.UUID, principal access.Principal, raw json.RawMessage) (agentcore.AgentToolResult, error) {
+	var input ownerListSessionsInput
+	if err := json.Unmarshal(raw, &input); err != nil {
+		return ownerRefusal(toolsurface.CodeInvalidArguments, "arguments are not valid JSON: "+err.Error(), nil)
+	}
+	botID := strings.TrimSpace(input.BotID)
+	records, err := b.store.ListSessionBriefs(ctx, tenantID, botID, input.IncludeArchived, ownerCandidateLimit)
+	if err != nil {
+		return ownerStoreResult("list sessions", err)
+	}
+	ids := make([]string, 0, len(records))
+	for _, record := range records {
+		ids = append(ids, record.SessionID.String())
+	}
+	visible, refusal := b.visible(ctx, principal, access.KeySessionRead, "session", ids)
+	if refusal != nil {
+		return *refusal, nil
+	}
+	limit := ownerLimit(input.Limit)
+	sessions := make([]map[string]any, 0, len(records))
+	visibleCount := 0
+	for _, record := range records {
+		if !visible[record.SessionID.String()] {
+			continue
+		}
+		visibleCount++
+		if len(sessions) == limit {
+			continue
+		}
+		sessions = append(sessions, map[string]any{
+			"sessionId": record.SessionID.String(),
+			"title":     record.Title,
+			"botId":     record.BotID,
+			"archived":  record.Archived,
+			"createdAt": record.CreatedAt.UTC().Format(time.RFC3339Nano),
+			"updatedAt": record.UpdatedAt.UTC().Format(time.RFC3339Nano),
+		})
+	}
+	if len(records) > 0 && visibleCount == 0 {
+		extra := map[string]any{
+			"permission": access.KeySessionRead,
+			"reason":     string(access.ReasonMissingRelation),
+		}
+		if botID != "" {
+			extra["botId"] = botID
+		}
+		return ownerRefusal(toolsurface.CodePermissionDenied,
+			"the caller has no session.read relation on any matching session", extra)
+	}
+	truncated := visibleCount > len(sessions) || len(records) >= ownerCandidateLimit
+	stateValues := map[string]any{
+		"count":           len(sessions),
+		"includeArchived": input.IncludeArchived,
+		"truncated":       truncated,
+	}
+	if botID != "" {
+		stateValues["botId"] = botID
+	}
+	document := map[string]any{
+		"sessions":  sessions,
+		"count":     len(sessions),
+		"truncated": truncated,
+	}
+	if botID != "" {
+		document["botId"] = botID
+	}
+	hint := fmt.Sprintf("Listed %d visible session(s).", len(sessions))
+	if truncated {
+		hint = fmt.Sprintf("Listed %d visible session(s); the result is bounded (truncated=true). Narrow the query with botId or raise limit (max 200).", len(sessions))
+	}
+	return ownerJSONResult(document, ownerSuccessFeedback(hint, []string{}, stateValues))
+}
+
 // ownerPermissionView is one catalog row plus the caller's own scope (empty
 // when the caller does not hold the key).
 type ownerPermissionView struct {
@@ -2342,7 +2433,8 @@ func (b *ownerToolBackend) visible(ctx context.Context, principal access.Princip
 	}
 	if !result.Allowed() {
 		return nil, ownerRefusalPtr(toolsurface.CodePermissionDenied,
-			fmt.Sprintf("the caller lacks %s", key), map[string]any{"permission": key})
+			fmt.Sprintf("the caller lacks %s", key),
+			map[string]any{"permission": key, "reason": string(result.Decision.Reason)})
 	}
 	allowed := make(map[string]bool, len(result.IDs))
 	for _, id := range result.IDs {

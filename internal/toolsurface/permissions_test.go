@@ -87,6 +87,7 @@ func TestRequiredKeyMapping(t *testing.T) {
 		{Owner, ActionListBots, access.KeyBotRead},
 		{Owner, ActionListTeams, access.KeyTeamBotRead},
 		{Owner, ActionConfigureCU, access.KeyCUConfigure},
+		{Owner, ActionListSessions, access.KeySessionRead},
 		// Every browser action maps to browser.use, including an unknown or
 		// omitted action (fail-closed base key so the tool's own unknown_action
 		// error reaches the model).

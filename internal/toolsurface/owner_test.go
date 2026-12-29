@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jixoai/keel/internal/access"
 	"github.com/jixoai/keel/internal/agentcore"
 )
 
@@ -51,7 +52,7 @@ func TestOwnerToolDispatchesItsClosedActions(t *testing.T) {
 	if tool.Name() != Owner {
 		t.Fatalf("name = %q", tool.Name())
 	}
-	for _, action := range []string{ActionCreateBot, ActionCreateTeam, ActionListBots, ActionListTeams, ActionConfigureCU} {
+	for _, action := range []string{ActionCreateBot, ActionCreateTeam, ActionListBots, ActionListTeams, ActionConfigureCU, ActionListSessions} {
 		args, _ := json.Marshal(map[string]any{"action": action, "name": "x"})
 		if _, err := tool.Execute(context.Background(), "call-1", args, nil); err != nil {
 			t.Fatalf("%s: %v", action, err)
@@ -113,30 +114,43 @@ func TestOwnerToolWithoutBackendIsNotWired(t *testing.T) {
 
 // TestOwnerToolSchemaAndDescriptionExposeConfigureCU pins the closed action set
 // at the model boundary: the enum, the description and the permission registry
-// must all name configure_cu, and no second builtin tool may appear.
+// must all name configure_cu and list_sessions, and no second builtin tool may
+// appear.
 func TestOwnerToolSchemaAndDescriptionExposeConfigureCU(t *testing.T) {
 	tool := NewOwnerTool(nil)
 	schema := string(tool.Schema())
 	if !strings.Contains(schema, `"`+ActionConfigureCU+`"`) {
 		t.Fatalf("owner schema does not expose %q: %s", ActionConfigureCU, schema)
 	}
+	if !strings.Contains(schema, `"`+ActionListSessions+`"`) {
+		t.Fatalf("owner schema does not expose %q: %s", ActionListSessions, schema)
+	}
 	if !strings.Contains(tool.Description(), ActionConfigureCU) {
 		t.Fatalf("owner description does not mention %q", ActionConfigureCU)
+	}
+	if !strings.Contains(tool.Description(), ActionListSessions) {
+		t.Fatalf("owner description does not mention %q", ActionListSessions)
 	}
 	if _, ok := RequiredKey(Owner, ActionConfigureCU); !ok {
 		t.Fatalf("owner.%s has no permission declaration", ActionConfigureCU)
 	}
+	if key, ok := RequiredKey(Owner, ActionListSessions); !ok || key != access.KeySessionRead {
+		t.Fatalf("owner.%s permission = %q/%v, want %s", ActionListSessions, key, ok, access.KeySessionRead)
+	}
 	if got := len(BuiltinNames()); got != 11 {
-		t.Fatalf("builtin tool count = %d, want the constant 11; configure_cu must stay an owner action", got)
+		t.Fatalf("builtin tool count = %d, want the constant 11; configure_cu/list_sessions must stay owner actions", got)
 	}
 	actions := OwnerActions()
-	found := false
+	foundCU, foundSessions := false, false
 	for _, action := range actions {
-		if action == ActionConfigureCU {
-			found = true
+		switch action {
+		case ActionConfigureCU:
+			foundCU = true
+		case ActionListSessions:
+			foundSessions = true
 		}
 	}
-	if !found || len(actions) != 10 {
-		t.Fatalf("owner actions = %v, want the nine existing actions plus %q", actions, ActionConfigureCU)
+	if !foundCU || !foundSessions || len(actions) != 11 {
+		t.Fatalf("owner actions = %v, want the ten existing actions plus %q", actions, ActionListSessions)
 	}
 }

@@ -18,6 +18,7 @@ var ownerActions = []string{
 	ActionCreateBot, ActionUpdateBot, ActionArchiveBot,
 	ActionCreateTeam, ActionUpdateTeam, ActionArchiveTeam,
 	ActionListBots, ActionListTeams, ActionListPermissions, ActionConfigureCU,
+	ActionListSessions,
 }
 
 // OwnerActions returns the owner tool's closed action set. It is exported for
@@ -28,7 +29,7 @@ func OwnerActions() []string {
 }
 
 const ownerToolDescription = "Owner administration over a closed action set: create_bot, update_bot, archive_bot, " +
-	"create_team, update_team, archive_team, list_bots, list_teams, list_permissions, configure_cu. These are the ONLY supported " +
+	"create_team, update_team, archive_team, list_bots, list_teams, list_permissions, configure_cu, list_sessions. These are the ONLY supported " +
 	"operations. Not supported -> use: delete/remove a Bot or Team -> archive_bot/archive_team; modify an existing " +
 	"Bot (name, instruction, tools, permissions, model) -> update_bot, NEVER create_bot with an existing botId; rename " +
 	"or re-seal a team -> update_team; grant or revoke a permission -> update_bot/create_bot with permissions; discover " +
@@ -75,9 +76,13 @@ const ownerToolDescription = "Owner administration over a closed action set: cre
 	"create_team returns per-member diagnostics {botId, effectiveTools, unusableTools, missingPermissions} and refuses " +
 	"if every member is unusable. update_team {teamBotId, roster?, mission?, name?, expectedRevision?} re-seals a team " +
 	"(CAS on revision). archive_team {teamBotId} retires a team one-way. list_bots {includeArchived?, limit?} returns " +
-	"each Bot with its tools and effective permissions; list_teams {includeArchived?, limit?}."
+	"each Bot with its tools and effective permissions; list_teams {includeArchived?, limit?}. " +
+	"list_sessions {botId?, limit?, includeArchived?} returns the sessions the caller can see (bounded, newest " +
+	"updatedAt first), optionally only those owned by botId; it is read-only and counts only rows whose session.read " +
+	"relation the caller holds, so a caller without session.read or without a relation on a session cannot see it."
 
-const ownerSchemaExtra = `, "name":{"type":"string"}, "instruction":{"type":"string"}, "botId":{"type":"string"}, ` +
+const ownerSchemaExtra = `, "name":{"type":"string"}, "instruction":{"type":"string"}, ` +
+	`"botId":{"type":"string","description":"Target Bot handle. update_bot/archive_bot address it; list_sessions filters to it when present; create_bot may name it."}, ` +
 	`"modelKind":{"type":"string"}, "providerId":{"type":"string"}, "modelId":{"type":"string"}, ` +
 	`"permissions":{"type":"array","items":{"type":"string"},"description":"Empty means deny-all: a Bot with tools but no permissions cannot use them."}, ` +
 	`"tools":{"type":"array","items":{"type":"string"}}, ` +
