@@ -77,7 +77,8 @@ const sessionSelect = `SELECT s.session_id, s.created_at, s.updated_at,
              SELECT 1 FROM resource_relations rr
               WHERE rr.tenant_id = s2.tenant_id AND rr.resource_type = 'session'
                 AND rr.resource_id = s2.session_id::text
-                AND rr.relation IN ('viewer', 'editor'))) AS latest_session_created_at,
+                AND rr.relation IN ('viewer', 'editor')
+                AND NOT (rr.relation = 'editor' AND rr.subject_type = 'account' AND rr.subject_id = rr.created_by::text))) AS latest_session_created_at,
        COALESCE(first_input.text, '') AS first_input_text,
        COALESCE(owner_rel.subject_id, s.account_id::text, '') AS owner_account_id,
 COALESCE(s.created_by_account_id::text, '') AS created_by_account_id,
@@ -91,6 +92,7 @@ COALESCE(s.created_by_account_id::text, '') AS created_by_account_id,
           WHERE rr.tenant_id = s.tenant_id AND rr.resource_type = 'session'
             AND rr.resource_id = s.session_id::text
             AND rr.relation IN ('viewer', 'editor')
+                AND NOT (rr.relation = 'editor' AND rr.subject_type = 'account' AND rr.subject_id = rr.created_by::text)
        ) AS shared,
        COALESCE(b.bot_id, '') AS bot_id,
        COALESCE(b.name, '') AS bot_name,
@@ -145,14 +147,16 @@ const botActivityJoin = `LEFT JOIN LATERAL (
             SELECT 1 FROM resource_relations rr
              WHERE rr.tenant_id = s3.tenant_id AND rr.resource_type = 'session'
                AND rr.resource_id = s3.session_id::text
-               AND rr.relation IN ('viewer', 'editor'))
+               AND rr.relation IN ('viewer', 'editor')
+                AND NOT (rr.relation = 'editor' AND rr.subject_type = 'account' AND rr.subject_id = rr.created_by::text))
   ) bot_activity ON true`
 
 const sharedSessionExists = `EXISTS (
          SELECT 1 FROM resource_relations rr
           WHERE rr.tenant_id = s.tenant_id AND rr.resource_type = 'session'
             AND rr.resource_id = s.session_id::text
-            AND rr.relation IN ('viewer', 'editor'))`
+            AND rr.relation IN ('viewer', 'editor')
+            AND NOT (rr.relation = 'editor' AND rr.subject_type = 'account' AND rr.subject_id = rr.created_by::text))`
 
 // ListSessionSummaries reads the default Sessions projection (updated_at).
 func (l *PGSessionLister) ListSessionSummaries(ctx context.Context, tenantID uuid.UUID, limit int, after string) (SessionPage, error) {

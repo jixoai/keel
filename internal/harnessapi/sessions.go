@@ -233,9 +233,13 @@ func (s *Server) listSessions(w http.ResponseWriter, r *http.Request) {
 		}
 		summary := &page.Sessions[i]
 		// The visibility filter above is the authority: a row that survived it is
-		// readable. If its owner is another account, it reached me through a
-		// share (direct, group or team), so the list can offer 「共享给我」.
-		if summary.OwnerAccountID != "" && summary.OwnerAccountID != principal.AccountID.String() {
+		// readable. A row owned by another account reached me through a share
+		// (direct, group or team), unless I created it: a human-created Bot
+		// session is owned by the Bot's Profile Account while the human is
+		// created_by_account_id, and the creator's own editor relation is not a
+		// share (#715). Only another account's true share carries sharedWithMe.
+		if summary.OwnerAccountID != "" && summary.OwnerAccountID != principal.AccountID.String() &&
+			summary.CreatedByAccountID != principal.AccountID.String() {
 			summary.SharedWithMe = true
 		}
 		if summary.RunStatus == "" {

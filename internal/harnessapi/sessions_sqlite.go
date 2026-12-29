@@ -47,7 +47,8 @@ const sqliteSessionSelect = `SELECT s.session_id, s.created_at, s.updated_at,
              SELECT 1 FROM resource_relations rr
               WHERE rr.tenant_id = s2.tenant_id AND rr.resource_type = 'session'
                 AND rr.resource_id = s2.session_id
-                AND rr.relation IN ('viewer', 'editor'))) AS latest_session_created_at,
+                AND rr.relation IN ('viewer', 'editor')
+               AND NOT (rr.relation = 'editor' AND rr.subject_type = 'account' AND rr.subject_id = rr.created_by))) AS latest_session_created_at,
        COALESCE((SELECT json_extract(e.payload, '$.text') FROM events e
                   WHERE e.tenant_id = s.tenant_id AND e.session_id = s.session_id
                     AND e.kind = 'user.message'
@@ -80,6 +81,7 @@ COALESCE(s.created_by_account_id, '') AS created_by_account_id,
           WHERE rr.tenant_id = s.tenant_id AND rr.resource_type = 'session'
             AND rr.resource_id = s.session_id
             AND rr.relation IN ('viewer', 'editor')
+               AND NOT (rr.relation = 'editor' AND rr.subject_type = 'account' AND rr.subject_id = rr.created_by)
        ) AS shared,
        COALESCE(b.bot_id, '') AS bot_id,
        COALESCE(b.name, '') AS bot_name,
@@ -107,13 +109,15 @@ const sqliteBotActivity = `SELECT max(e.created_at)
             SELECT 1 FROM resource_relations rr
              WHERE rr.tenant_id = s3.tenant_id AND rr.resource_type = 'session'
                AND rr.resource_id = s3.session_id
-               AND rr.relation IN ('viewer', 'editor'))`
+               AND rr.relation IN ('viewer', 'editor')
+               AND NOT (rr.relation = 'editor' AND rr.subject_type = 'account' AND rr.subject_id = rr.created_by))`
 
 const sqliteSharedSessionExists = `EXISTS (
          SELECT 1 FROM resource_relations rr
           WHERE rr.tenant_id = s.tenant_id AND rr.resource_type = 'session'
             AND rr.resource_id = s.session_id
-            AND rr.relation IN ('viewer', 'editor'))`
+            AND rr.relation IN ('viewer', 'editor')
+            AND NOT (rr.relation = 'editor' AND rr.subject_type = 'account' AND rr.subject_id = rr.created_by))`
 
 func (l *PGSessionLister) listSessionSummariesSQLite(ctx context.Context, tenantID uuid.UUID, limit int, after string) (SessionPage, error) {
 	return l.listSessionSummariesSQLiteMode(ctx, tenantID, "sessions", limit, after)

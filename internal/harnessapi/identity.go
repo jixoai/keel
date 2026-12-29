@@ -223,6 +223,26 @@ func (s *Server) authorizeSessionResource(w http.ResponseWriter, r *http.Request
 	return true
 }
 
+// guardSuppliedSessionWrite verifies a caller-supplied session ID on the bot
+// invoke/team start paths before a turn is appended. A session that already
+// exists requires session.write on that session (owner or editor relation), so
+// holding bot.invoke alone cannot append to someone else's session; a new id
+// has no row yet and is created by the starter.
+func (s *Server) guardSuppliedSessionWrite(w http.ResponseWriter, r *http.Request, tenantID, sessionID uuid.UUID) bool {
+	if sessionID == uuid.Nil || s.cfg.Identity == nil {
+		return true
+	}
+	_, err := s.cfg.Identity.GetSessionOwnership(r.Context(), tenantID, sessionID)
+	if errors.Is(err, store.ErrNotFound) {
+		return true
+	}
+	if err != nil {
+		writeStoreError(w, err)
+		return false
+	}
+	return s.authorizeSessionResource(w, r, tenantID, sessionID, access.KeySessionWrite)
+}
+
 // visibleSessionIDs filters a bounded candidate set through the engine's
 // relation filter and writes a 403 if the key-level gate itself is denied.
 func (s *Server) visibleSessionIDs(w http.ResponseWriter, r *http.Request, tenantID uuid.UUID, key string, candidates []string) (map[string]bool, bool) {

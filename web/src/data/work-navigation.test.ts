@@ -334,3 +334,24 @@ test("work roster: search matches the employee name, not the session title", () 
   const bots: BotView[] = [botView("bot-a"), botView("bot-b")];
   expect(rosterSections(bots, [], [], { query: "bot-b" }).flatMap((section) => section.groups).map((group) => group.bot.botId)).toEqual(["bot-b"]);
 });
+
+test("work navigation: a human-created Bot session is the creator's own work and stays in Bots/Sessions counts without duplicating", () => {
+  // #715: the server owns the row under the Bot's Profile Account while the
+  // human is createdByAccountId; the creator's editor relation is a self-grant,
+  // so the row arrives sharedWithMe=false. It belongs in the roster and in the
+  // Sessions count; a true share stays in Sessions only.
+  const rows: SessionSummary[] = [
+    { sessionId: "created-by-me", updatedAt: "2026-12-05T00:00:00Z", ownerAccountId: "bot-owner", createdByAccountId: "me", sharedWithMe: false, shared: false, bot: { id: "bot-a", name: "A", title: "" } },
+    { sessionId: "shared", updatedAt: "2026-12-04T00:00:00Z", ownerAccountId: "other", sharedWithMe: true, bot: { id: "bot-a", name: "A", title: "" } },
+  ];
+  expect(visibleWorkSessions(rows).map((row) => row.sessionId)).toEqual(["created-by-me"]);
+  expect(visibleSharedSessions(rows).map((row) => row.sessionId)).toEqual(["shared"]);
+  const sections = rosterSections([botView("bot-a")], rows);
+  expect(sections[0].groups[0].sessions.map((row) => row.sessionId)).toEqual(["created-by-me"]);
+  // Sessions mode merges work and shared rows; normalRows is the work count, so
+  // no session is counted twice.
+  const normal = visibleWorkSessions(rows);
+  const all = [...normal, ...visibleSharedSessions(rows)];
+  expect(all.map((row) => row.sessionId).sort()).toEqual(["created-by-me", "shared"]);
+  expect(normal.length).toBe(1);
+});

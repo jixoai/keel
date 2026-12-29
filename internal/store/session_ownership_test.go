@@ -437,3 +437,204 @@ func TestDecisionModelBotCannotOwnASessionSQLite(t *testing.T) {
 	}
 	assertDecisionModelBotOwnershipRefused(t, st, account, textBot, decisionBot)
 }
+
+// TestCreateOwnedSessionGrantsNonOwnerCreatorAccessSQLite pins #715: a session
+// created by a human on a Bot owned by another account keeps the Bot's Account
+// as the owner (owner relation + account_id) while the human creator receives
+// a direct editor relation (never owner) so their own session is visible and
+// continuable. The relation's created_by equals the creator's subject id,
+// which marks it as a self-grant rather than a share. PG parity lives in
+// internal/harnessapi/session_creator_visibility_pg_test.go.
+func TestCreateOwnedSessionGrantsNonOwnerCreatorAccessSQLite(t *testing.T) {
+	st := openSQLiteTestStore(t, filepath.Join(t.TempDir(), "creator-relation.db"))
+	ctx := context.Background()
+	account, _, _, bot := sqliteIdentityFixture(t, st)
+	tenant := account.TenantID
+	makeAccount := func(name string) AccountRecord {
+		t.Helper()
+		created, err := st.CreateAccount(ctx, AccountRecord{
+			TenantID: tenant, ID: uuid.New(), Username: name + "-" + tenant.String()[:8],
+			DisplayName: name, Kind: "human",
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return created
+	}
+	human, other := makeAccount("creator"), makeAccount("viewer")
+	profile, err := st.GetProfile(ctx, tenant, bot.ProfileID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	owner := profile.AccountID
+	sessionID := uuid.New()
+	if err := st.CreateOwnedSession(ctx, SessionOwnership{
+		TenantID: tenant, SessionID: sessionID, BotID: bot.ID,
+		AccountID: owner, CreatedByAccountID: human.ID,
+	}); err != nil {
+		t.Fatalf("CreateOwnedSession: %v", err)
+	}
+	ownership, err := st.GetSessionOwnership(ctx, tenant, sessionID)
+	if err != nil {
+		t.Fatalf("GetSessionOwnership: %v", err)
+	}
+	if ownership.AccountID != owner || ownership.CreatedByAccountID != human.ID {
+		t.Fatalf("ownership = %+v, want owner %s created_by %s", ownership, owner, human.ID)
+	}
+	if got, found, err := st.SessionOwnerAccount(ctx, tenant, sessionID); err != nil || !found || got != owner {
+		t.Fatalf("SessionOwnerAccount = %s/%v err=%v, want %s", got, found, err, owner)
+	}
+	if held, err := st.HasResourceRelation(ctx, tenant, "session", sessionID.String(),
+		RelationEditor, RelationSubjectAccount, human.ID.String()); err != nil || !held {
+		t.Fatalf("creator editor relation = %v err=%v, want true", held, err)
+	}
+	if held, err := st.HasResourceRelation(ctx, tenant, "session", sessionID.String(),
+		RelationOwner, RelationSubjectAccount, human.ID.String()); err != nil || held {
+		t.Fatalf("creator owner relation = %v err=%v, want false", held, err)
+	}
+	relations, err := st.ListResourceRelations(ctx, tenant, "session", sessionID.String(), 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var editor *ResourceRelation
+	for i := range relations {
+		if relations[i].Relation == RelationEditor && relations[i].SubjectID == human.ID.String() {
+			editor = &relations[i]
+		}
+	}
+	if editor == nil || editor.CreatedBy != human.ID {
+		t.Fatalf("creator editor tuple = %+v, want created_by = %s (self-grant marker)", editor, human.ID)
+	}
+	if held, err := st.HasResourceRelation(ctx, tenant, "session", sessionID.String(),
+		RelationViewer, RelationSubjectAccount, other.ID.String()); err != nil || held {
+		t.Fatalf("other viewer relation = %v err=%v, want false", held, err)
+	}
+	// Repeat (idempotent) keeps one viewer/editor tuple.
+	if err := st.CreateOwnedSession(ctx, SessionOwnership{
+		TenantID: tenant, SessionID: sessionID, BotID: bot.ID,
+		AccountID: owner, CreatedByAccountID: human.ID,
+	}); err != nil {
+		t.Fatalf("repeat CreateOwnedSession: %v", err)
+	}
+	counts, err := st.ResourceRelationCounts(ctx, tenant, "session", []string{sessionID.String()}, nil)
+	if err != nil || counts[sessionID.String()] != 1 {
+		t.Fatalf("viewer/editor counts = %v err=%v, want 1", counts, err)
+	}
+	// Repeat with a different created-by is a conflict and grants nothing: a
+	// caller cannot mint an editor relation by re-supplying an existing session.
+	if err := st.CreateOwnedSession(ctx, SessionOwnership{
+		TenantID: tenant, SessionID: sessionID, BotID: bot.ID,
+		AccountID: owner, CreatedByAccountID: other.ID,
+	}); !errors.Is(err, ErrConflict) {
+		t.Fatalf("cross-creator repeat err = %v, want ErrConflict", err)
+	}
+	if held, err := st.HasResourceRelation(ctx, tenant, "session", sessionID.String(),
+		RelationEditor, RelationSubjectAccount, other.ID.String()); err != nil || held {
+		t.Fatalf("cross-creator repeat editor relation = %v err=%v, want false", held, err)
+	}
+}
+
+// TestCreateOwnedSessionClaimGuardsSQLite pins the claim branch: a legacy
+// account-owned session (owner relation, null ownership columns) can only be
+// claimed by its owner; another account's Bot cannot take it over. A fresh or
+// unowned session stays claimable and the claimer keeps editor access.
+func TestCreateOwnedSessionClaimGuardsSQLite(t *testing.T) {
+	st := openSQLiteTestStore(t, filepath.Join(t.TempDir(), "claim-guards.db"))
+	ctx := context.Background()
+	account, role, _, _ := sqliteIdentityFixture(t, st)
+	tenant := account.TenantID
+	makeAccount := func(name, kind string) AccountRecord {
+		t.Helper()
+		created, err := st.CreateAccount(ctx, AccountRecord{
+			TenantID: tenant, ID: uuid.New(), Username: name + "-" + tenant.String()[:8],
+			DisplayName: name, Kind: kind,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return created
+	}
+	humanA, humanB := makeAccount("human-a", "human"), makeAccount("human-b", "human")
+	botAcct := makeAccount("bot-acct", "bot")
+	profile, err := st.CreateProfile(ctx, ProfileRecord{TenantID: tenant, ID: uuid.New(), AccountID: botAcct.ID, RoleID: role.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	supportBot, err := st.CreateBot(ctx, BotRecord{
+		TenantID: tenant, ID: "claim-bot-" + tenant.String()[:8], Name: "Claim Bot",
+		ProfileID: profile.ID, ModelKind: "text",
+		DefaultModel: json.RawMessage(`{"providerId":"fake","modelId":"fake"}`),
+		Harness:      json.RawMessage(`{"tools":[],"context":{"permissions":["session.read"]}}`),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// A legacy account-owned session (humanA owns it) cannot be claimed by
+	// humanB through the Bot path.
+	legacyID := uuid.New()
+	if err := st.CreateAccountOwnedSession(ctx, tenant, legacyID, humanA.ID); err != nil {
+		t.Fatalf("CreateAccountOwnedSession: %v", err)
+	}
+	if err := st.CreateOwnedSession(ctx, SessionOwnership{
+		TenantID: tenant, SessionID: legacyID, BotID: supportBot.ID,
+		AccountID: botAcct.ID, CreatedByAccountID: humanB.ID,
+	}); !errors.Is(err, ErrConflict) {
+		t.Fatalf("foreign claim err = %v, want ErrConflict", err)
+	}
+	if held, err := st.HasResourceRelation(ctx, tenant, "session", legacyID.String(),
+		RelationEditor, RelationSubjectAccount, humanB.ID.String()); err != nil || held {
+		t.Fatalf("foreign claim editor relation = %v err=%v, want false", held, err)
+	}
+	if owner, found, err := st.SessionOwnerAccount(ctx, tenant, legacyID); err != nil || !found || owner != humanA.ID {
+		t.Fatalf("legacy owner after refused claim = %s/%v err=%v, want %s", owner, found, err, humanA.ID)
+	}
+	ownership, err := st.GetSessionOwnership(ctx, tenant, legacyID)
+	if err != nil || ownership.BotID != "" || ownership.AccountID != uuid.Nil {
+		t.Fatalf("legacy ownership after refused claim = %+v err=%v", ownership, err)
+	}
+
+	// The owner can claim it: the Bot Account becomes the owner, the legacy
+	// owner becomes the creator editor self-grant (no owner tuple stays).
+	if err := st.CreateOwnedSession(ctx, SessionOwnership{
+		TenantID: tenant, SessionID: legacyID, BotID: supportBot.ID,
+		AccountID: botAcct.ID, CreatedByAccountID: humanA.ID,
+	}); err != nil {
+		t.Fatalf("owner claim: %v", err)
+	}
+	if owner, found, err := st.SessionOwnerAccount(ctx, tenant, legacyID); err != nil || !found || owner != botAcct.ID {
+		t.Fatalf("owner claim relation = %s/%v err=%v, want %s", owner, found, err, botAcct.ID)
+	}
+	if held, err := st.HasResourceRelation(ctx, tenant, "session", legacyID.String(),
+		RelationEditor, RelationSubjectAccount, humanA.ID.String()); err != nil || !held {
+		t.Fatalf("owner claim creator editor = %v err=%v, want true", held, err)
+	}
+	if held, err := st.HasResourceRelation(ctx, tenant, "session", legacyID.String(),
+		RelationOwner, RelationSubjectAccount, humanA.ID.String()); err != nil || held {
+		t.Fatalf("owner claim leftover owner tuple = %v err=%v, want false", held, err)
+	}
+
+	// A newly claimed unowned entry session still grants its human creator the
+	// editor relation while the Bot Account owns it.
+	freshID := uuid.New()
+	if err := st.CreateSession(ctx, tenant, freshID); err != nil {
+		t.Fatalf("CreateSession: %v", err)
+	}
+	if err := st.CreateOwnedSession(ctx, SessionOwnership{
+		TenantID: tenant, SessionID: freshID, BotID: supportBot.ID,
+		AccountID: botAcct.ID, CreatedByAccountID: humanB.ID,
+	}); err != nil {
+		t.Fatalf("fresh claim: %v", err)
+	}
+	if owner, found, err := st.SessionOwnerAccount(ctx, tenant, freshID); err != nil || !found || owner != botAcct.ID {
+		t.Fatalf("fresh claim owner = %s/%v err=%v", owner, found, err)
+	}
+	if held, err := st.HasResourceRelation(ctx, tenant, "session", freshID.String(),
+		RelationEditor, RelationSubjectAccount, humanB.ID.String()); err != nil || !held {
+		t.Fatalf("fresh claim editor = %v err=%v, want true", held, err)
+	}
+	if held, err := st.HasResourceRelation(ctx, tenant, "session", freshID.String(),
+		RelationOwner, RelationSubjectAccount, humanB.ID.String()); err != nil || held {
+		t.Fatalf("fresh claim creator owner = %v err=%v, want false", held, err)
+	}
+}

@@ -247,6 +247,16 @@ func (s *Server) listResourceShares(w http.ResponseWriter, r *http.Request, reso
 		if tuple.Relation != store.RelationViewer && tuple.Relation != store.RelationEditor {
 			continue
 		}
+		// A session creator's self-granted editor relation (subject = created_by)
+		// is not a share (#715); only explicit shares granted to somebody else
+		// list. Scoped to sessions: Bot and TeamBot relations have no
+		// ownership-derived self-grant shape, so their editor shares stay
+		// listed even when the subject equals the creator.
+		if resource.kind == "session" && tuple.Relation == store.RelationEditor &&
+			tuple.SubjectType == store.RelationSubjectAccount &&
+			tuple.SubjectID == tuple.CreatedBy.String() {
+			continue
+		}
 		if len(views) >= shareListLimit {
 			break
 		}
