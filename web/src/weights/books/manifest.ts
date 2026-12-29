@@ -135,7 +135,7 @@ export const domainWeights: WeightMeta[] = [
   {
     id: "books.dialog",
     domain: "books",
-    title: "Dialog",
+    title: "ConfirmDialog",
     states: {
       closed: "disabled",
       open: "default",
