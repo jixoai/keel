@@ -80,6 +80,7 @@ import {
 } from "./common";
 import { BackToIndex } from "./shell";
 import { BotMark } from "./bot-mark";
+import { teamsStateOf } from "../../weights/books/teams.machine";
 
 // ---- labels ---------------------------------------------------------------
 
@@ -194,6 +195,15 @@ export function TeamsIndex() {
   const loading = () => botAccess.teamsLoading() && botAccess.teams().length === 0;
   const failed = () => botAccess.teamsError() !== null;
   const error = () => botAccess.teamsError();
+  // The index face is derived by the pure TeamsPageMachine (#717).
+  const indexState = () =>
+    teamsStateOf({
+      allowed: true,
+      loading: loading(),
+      error: error()?.status === 403 ? "forbidden" : failed() ? "other" : "none",
+      total: botAccess.teams().length,
+      visible: visible().length,
+    });
   const active = () => botAccess.teams().filter((team) => !team.archived).length;
   const todo = () => botAccess.todoItems().length;
   const emptyList = () => !loading() && !failed() && botAccess.teams().length === 0;
@@ -265,11 +275,11 @@ export function TeamsIndex() {
           />
         </View>
 
-        <If when={loading()}>
+        <If when={indexState() === "loading"}>
           <PageLoading rows={6} columns={TEAMS_COLUMNS} cells={5} aligns={["start", "start", "start", "end", "start"]} cardLines={[2, 1, 2, 1]} testID="teams-index-loading" />
         </If>
-        <If when={failed() && !loading()}>
-          <If when={error()?.status === 403} else={<PageError
+        <If when={indexState() === "error" || indexState() === "permission"}>
+          <If when={indexState() === "permission"} else={<PageError
             title={t("teams.error.title")}
             message={error()?.unavailable ? t("teams.error.unavailable") : (error()?.status ?? 0) >= 500 ? t("common.serviceUnavailable") : error()?.message ?? ""}
             requestId={error()?.requestId}
@@ -283,7 +293,7 @@ export function TeamsIndex() {
             />
           </If>
         </If>
-        <If when={!loading() && !failed() && botAccess.teams().length === 0}>
+        <If when={indexState() === "empty"}>
           <PageEmpty
             testID="teams-index-empty"
             icon="users"
@@ -301,7 +311,7 @@ export function TeamsIndex() {
             onSecondary={() => store.openRoster()}
           />
         </If>
-        <If when={!loading() && !failed() && botAccess.teams().length > 0 && visible().length === 0}>
+        <If when={indexState() === "nomatch"}>
           <PageEmpty
             icon="search"
             title={t("teams.noMatch.title")}
@@ -313,7 +323,7 @@ export function TeamsIndex() {
             }}
           />
         </If>
-        <If when={!loading() && !failed() && visible().length > 0}>
+        <If when={indexState() === "success"}>
           <If when={isNarrow()} else={<TeamsTable rows={visible()} />}>
             <TeamsCards rows={visible()} />
           </If>

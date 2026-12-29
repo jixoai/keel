@@ -27,6 +27,7 @@ import { GroupDialogs, GroupPage, GroupsIndex, GroupsPage, GroupsWelcome, prefer
 import { IdentitySegmented, Kicker, PageEmpty, PageLoading, PagePermission, isWide } from "./common";
 import { capabilityLabel } from "../../data/permission-catalog";
 import { IndexColumn, Paper } from "./shell";
+import { identityStateOf } from "../../weights/books/identity.machine";
 
 /** The chapter's own capability gate (the shell hides the tab, a deep link
  * still lands here). */
@@ -36,6 +37,18 @@ export function IdentityChapter() {
   const canAccounts = () => canAny(["account.read", "account.manage"]);
   const canGroups = () => canAny(["permission.read", "permission.manage"]);
   const allowed = () => (section() === "groups" ? canGroups() : canAccounts());
+  // The chapter's paper state comes from the pure IdentityPageMachine (#717):
+  // permission gate > error > loading vs empty > ready (an object is open).
+  const paperState = () => {
+    const groups = section() === "groups";
+    const preferred = groups ? preferredGroupId() : preferredAccountId();
+    return identityStateOf({
+      allowed: allowed(),
+      loading: groups ? identityAccess.groupsLoading() : identityAccess.accountsLoading(),
+      hasError: (groups ? identityAccess.groupsError() : identityAccess.accountsError()) !== null,
+      count: (objectId() ?? preferred) !== null ? 1 : 0,
+    });
+  };
   effect(() => {
     if (!allowed()) {
       // A reader with only one of the two sub-pages lands on the one they may
@@ -51,7 +64,7 @@ export function IdentityChapter() {
   return (
     <View testID="identity-chapter" style={{ flex: 1, minHeight: 0, flexDirection: "row" }}>
       <If
-        when={allowed()}
+        when={paperState() !== "permission"}
         else={
           <View style={{ flex: 1, minHeight: 0, justifyContent: "center" }}>
             <PagePermission
@@ -73,7 +86,7 @@ export function IdentityChapter() {
           </IndexColumn>
           <Paper>
             <If when={section() === "accounts"}>
-              <If when={identityAccess.accountsError() !== null}>
+              <If when={paperState() === "error" && section() === "accounts"}>
                 <View style={{ flex: 1, justifyContent: "center" }}>
                   <PageEmpty
                     testID="accounts-paper-error"
@@ -89,33 +102,28 @@ export function IdentityChapter() {
               </If>
               <If
                 when={
-                  identityAccess.accountsError() === null &&
-                  (objectId() ?? preferredAccountId()) !== null
+                  paperState() === "ready" && section() === "accounts"
                 }
               >
                 <AccountPage accountId={objectId() ?? preferredAccountId() ?? ""} showBack={false} />
               </If>
               <If
                 when={
-                  identityAccess.accountsError() === null &&
-                  (objectId() ?? preferredAccountId()) === null &&
-                  identityAccess.accountsLoading()
+                  paperState() === "loading" && section() === "accounts"
                 }
               >
                 <PageLoading rows={5} testID="identity-paper-loading" />
               </If>
               <If
                 when={
-                  identityAccess.accountsError() === null &&
-                  (objectId() ?? preferredAccountId()) === null &&
-                  !identityAccess.accountsLoading()
+                  paperState() === "empty" && section() === "accounts"
                 }
               >
                 <View style={{ flex: 1, justifyContent: "center" }}><AccountsWelcome /></View>
               </If>
             </If>
             <If when={section() === "groups"}>
-              <If when={identityAccess.groupsError() !== null}>
+              <If when={paperState() === "error" && section() === "groups"}>
                 <View style={{ flex: 1, justifyContent: "center" }}>
                   <PageEmpty
                     testID="groups-paper-error"
@@ -131,26 +139,21 @@ export function IdentityChapter() {
               </If>
               <If
                 when={
-                  identityAccess.groupsError() === null &&
-                  (objectId() ?? preferredGroupId()) !== null
+                  paperState() === "ready" && section() === "groups"
                 }
               >
                 <GroupPage groupId={objectId() ?? preferredGroupId() ?? ""} showBack={false} />
               </If>
               <If
                 when={
-                  identityAccess.groupsError() === null &&
-                  (objectId() ?? preferredGroupId()) === null &&
-                  identityAccess.groupsLoading()
+                  paperState() === "loading" && section() === "groups"
                 }
               >
                 <PageLoading rows={5} testID="identity-groups-loading" />
               </If>
               <If
                 when={
-                  identityAccess.groupsError() === null &&
-                  (objectId() ?? preferredGroupId()) === null &&
-                  !identityAccess.groupsLoading()
+                  paperState() === "empty" && section() === "groups"
                 }
               >
                 <View style={{ flex: 1, justifyContent: "center" }}><GroupsWelcome /></View>

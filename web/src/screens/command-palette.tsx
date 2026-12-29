@@ -43,6 +43,7 @@ import { sessionTitle } from "../ui/session-title";
 import { pluginPaletteEntries, pluginSlots, type PluginActionHandlers } from "../plugins";
 import { openModelPicker } from "./model-picker";
 import { launchCommand } from "./composer-commands";
+import { commandPaletteStateOf } from "../weights/books/command-palette.machine";
 
 /** Whether the palette is up. Module-level like the app's other overlay
  * signals (`pickerOpen`, `deleteRequest`), so the shortcut and any future
@@ -308,6 +309,16 @@ export function CommandPalette(props: {
    * is centred with `margin: auto`). */
   const listCap = () => Math.max(240, Math.min(560, windowSize().height - 200));
 
+  // The palette's face (closed / open-loading / open-error / open-empty /
+  // open-results) is derived by the pure CommandPaletteMachine (#717).
+  const faceState = () =>
+    commandPaletteStateOf({
+      open: paletteOpen(),
+      loading: store.commandCatalogLoading(),
+      hasError: store.commandCatalogError() !== null,
+      hasMatches: paletteItems(openSession).length > 0,
+    });
+
   // The app's shortcut. Bound while this component renders (nsh removes a
   // binding with the component that made it); `mod` is Command on Apple
   // platforms and Control elsewhere.
@@ -346,7 +357,7 @@ export function CommandPalette(props: {
   return (
     <Dialog
       testID="command-palette-dialog"
-      open={paletteOpen()}
+      open={faceState() !== "closed"}
       onOpenChange={(open) => {
         if (!open) closePalette();
       }}
@@ -373,7 +384,7 @@ export function CommandPalette(props: {
         // its spinner in the bar.
         onCancel={closePalette}
         autoFocus
-        loading={store.commandCatalogLoading()}
+        loading={faceState() === "open-loading"}
         searchSuffix={
           store.commandCatalogLoading() ? <Spinner size={14} accessibilityLabel={t("palette.loading")} testID="command-palette-loading" /> : undefined
         }

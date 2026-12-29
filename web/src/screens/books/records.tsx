@@ -42,6 +42,7 @@ import { botAccess } from "../../data/bots";
 import { canReadRecords, identityAccess } from "../../data/identity-access";
 import { capabilityLabel } from "../../data/permission-catalog";
 import { Paper } from "./shell";
+import { recordsStateOf } from "../../weights/books/records.machine";
 import { groupDisplayName, type AuditEventView, type AuditKind } from "../../data/identity";
 import {
   BOOK_TOUCH_PX,
@@ -293,6 +294,17 @@ export function RecordsChapter() {
   // controls are not rendered as dead, clickable chrome above it.
   const forbidden = () => identityAccess.recordsError()?.status === 403;
   const permissionKey = () => identityAccess.recordsError()?.requiredKey ?? "audit.read";
+  // The chapter's face is derived by the pure RecordsPageMachine (#717):
+  // permission gate/403 > unavailable > loading/error/empty > success.
+  const pageState = () =>
+    recordsStateOf({
+      allowed: allowed(),
+      forbidden: forbidden(),
+      unavailable: identityAccess.recordsUnavailable(),
+      loading: identityAccess.recordsLoading(),
+      hasError: identityAccess.recordsError() !== null,
+      count: records().length,
+    });
   const quiet = () =>
     identityAccess.recordsUnavailable() ||
     identityAccess.recordsError() !== null ||
@@ -333,7 +345,7 @@ export function RecordsChapter() {
   return (
     <View style={{ flex: 1, minHeight: 0, flexDirection: "column" }}>
       <If
-        when={allowed() && !forbidden()}
+        when={pageState() !== "permission"}
         else={
           <Paper>
             <View style={{ flex: 1, minHeight: 0, justifyContent: "center" }}>
@@ -416,7 +428,7 @@ export function RecordsChapter() {
 
             <RecordsFilters />
 
-            <If when={identityAccess.recordsUnavailable()}>
+            <If when={pageState() === "unavailable"}>
               <PageUnavailable
                 testID="records-unavailable"
                 icon="clock"
@@ -441,7 +453,7 @@ export function RecordsChapter() {
                 }
               />
             </If>
-            <If when={!identityAccess.recordsUnavailable() && identityAccess.recordsLoading() && identityAccess.records().length === 0}>
+            <If when={pageState() === "loading"}>
               <View style={{ flexDirection: "row", gap: space.lg, minHeight: 0 }}>
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <PageLoading rows={7} leading="none" columns={RECORDS_COLUMNS} cells={3} cardLines={1} testID="records-loading" />
@@ -458,7 +470,7 @@ export function RecordsChapter() {
                 </If>
               </View>
             </If>
-            <If when={!identityAccess.recordsUnavailable() && !identityAccess.recordsLoading() && identityAccess.recordsError() !== null && identityAccess.recordsError()?.status !== 403}>
+            <If when={pageState() === "error"}>
               <PageError
                 title={t("records.error.title")}
                 message={identityAccess.recordsError()?.message ?? ""}
@@ -468,7 +480,7 @@ export function RecordsChapter() {
                 testID="records-error"
               />
             </If>
-            <If when={!identityAccess.recordsUnavailable() && !identityAccess.recordsLoading() && identityAccess.recordsError() === null && records().length === 0}>
+            <If when={pageState() === "empty"}>
               <PageEmpty
                 testID="records-empty"
                 icon="activity"
@@ -478,7 +490,7 @@ export function RecordsChapter() {
                 onSecondary={() => store.openChapter("workspace")}
               />
             </If>
-            <If when={!identityAccess.recordsUnavailable() && !identityAccess.recordsLoading() && identityAccess.recordsError() === null && records().length > 0}>
+            <If when={pageState() === "success"}>
               <If
                 when={isNarrow()}
                 else={

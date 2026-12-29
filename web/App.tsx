@@ -45,7 +45,7 @@ import { resetRunUi } from "./src/screens/books/run";
 import { taskPanelAccess } from "./src/data/tasks";
 import { boardStore } from "./src/data/board";
 import { CommandPalette } from "./src/screens/command-palette";
-import { deleteRequest } from "./src/screens/delete-dialog";
+import { DeleteDialog } from "./src/screens/delete-dialog";
 import { KeelHarnessChatView } from "./src/embed/chat-view";
 import type { ChatViewNavigationIntent } from "./src/embed/contract";
 import { AuthGate } from "./src/screens/auth-gate";
@@ -78,7 +78,6 @@ import { type IconName } from "./src/ui/icons";
 import { KeelMark } from "./src/ui/keel-brand";
 import { NativeShell } from "./src/ui/solid-glass";
 import {
-  AlertDialog,
   Button,
   Empty,
   alpha,
@@ -642,33 +641,6 @@ function NoticeToasts() {
   );
 }
 
-/** The one destructive confirmation, at the root: the kit's AlertDialog over
- * the request a list row raises, so it covers the sidebar and the conversation
- * both and never pushes the list around. */
-function DeleteConfirm() {
-  const confirmText = () => {
-    const item = deleteRequest();
-    return item ? t("workspace.delete.description", { title: item.title }) : "";
-  };
-  return (
-    <AlertDialog
-      testID="delete-session-dialog"
-      open={!!deleteRequest()}
-      title={t("workspace.delete.title")}
-      description={confirmText()}
-      confirmLabel={t("workspace.delete.confirm")}
-      cancelLabel={t("workspace.delete.cancel")}
-      destructive
-      onConfirm={() => {
-        const item = deleteRequest();
-        deleteRequest.set(null);
-        if (item) void store.deleteSession(item.sessionId);
-      }}
-      onCancel={() => deleteRequest.set(null)}
-    />
-  );
-}
-
 /** One authenticated NativeShell around every product route (S2-A).
  *
  * `/kit` never reaches this component: `ReadyRoute` renders `KitGallery`
@@ -888,7 +860,7 @@ export function App() {
         <AuthGate />
       </If>
       <NoticeToasts />
-      <DeleteConfirm />
+      <DeleteDialog />
       <ShareDialog />
       {/* The Bot overlays (create / try / ledger / keys / archive / rebind) are
           root-level: the create dialog is opened from Work's roster, whose

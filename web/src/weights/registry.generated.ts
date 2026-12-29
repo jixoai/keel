@@ -5,7 +5,8 @@
 // Each manifest exports `domainWeights: WeightMeta[]`; each Weight points at its
 // pure machine module (exporting `machine`).
 import type { WeightMeta } from "./types";
-import { domainWeights as domainWeights0 } from "./example/manifest";
+import { domainWeights as domainWeights0 } from "./books/manifest";
+import { domainWeights as domainWeights1 } from "./example/manifest";
 
 export type WeightDomainEntry = {
   readonly module: string;
@@ -13,5 +14,6 @@ export type WeightDomainEntry = {
 };
 
 export const weightDomainModules: readonly WeightDomainEntry[] = [
-  { module: "./example/manifest", weights: domainWeights0 },
+  { module: "./books/manifest", weights: domainWeights0 },
+  { module: "./example/manifest", weights: domainWeights1 },
 ];

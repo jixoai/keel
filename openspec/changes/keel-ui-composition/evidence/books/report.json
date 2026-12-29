@@ -1,0 +1,196 @@
+{
+  "domain": "books",
+  "issue": "#717",
+  "branch": "refactor/weights-books",
+  "base": "38d57f63e4f291c6822254aaa580a6acdf5fde1b",
+  "weights": [
+    {
+      "id": "books.chrome",
+      "machine": "./chrome.machine",
+      "states": [
+        "identity",
+        "records",
+        "teams",
+        "team-run",
+        "teams-denied",
+        "board",
+        "gone",
+        "fallback"
+      ]
+    },
+    {
+      "id": "books.identity",
+      "machine": "./identity.machine",
+      "states": [
+        "permission",
+        "loading",
+        "error",
+        "empty",
+        "ready"
+      ]
+    },
+    {
+      "id": "books.bots",
+      "machine": "./bots.machine",
+      "states": [
+        "permission",
+        "loading",
+        "error",
+        "empty",
+        "notfound",
+        "success"
+      ]
+    },
+    {
+      "id": "books.teams",
+      "machine": "./teams.machine",
+      "states": [
+        "permission",
+        "loading",
+        "error",
+        "empty",
+        "nomatch",
+        "success"
+      ]
+    },
+    {
+      "id": "books.records",
+      "machine": "./records.machine",
+      "states": [
+        "permission",
+        "loading",
+        "unavailable",
+        "error",
+        "empty",
+        "success"
+      ]
+    },
+    {
+      "id": "books.run",
+      "machine": "./run.machine",
+      "states": [
+        "loading",
+        "permission",
+        "error",
+        "empty",
+        "partial",
+        "success"
+      ]
+    },
+    {
+      "id": "books.plugins",
+      "machine": "./plugins.machine",
+      "states": [
+        "permission",
+        "forbidden",
+        "loading",
+        "error",
+        "empty",
+        "success"
+      ]
+    },
+    {
+      "id": "books.command-palette",
+      "machine": "./command-palette.machine",
+      "states": [
+        "closed",
+        "open-results",
+        "open-loading",
+        "open-empty",
+        "open-error"
+      ]
+    },
+    {
+      "id": "books.system-bar",
+      "machine": "./system-bar.machine",
+      "states": [
+        "hidden",
+        "connecting",
+        "reconnecting",
+        "closed"
+      ]
+    },
+    {
+      "id": "books.dialog",
+      "machine": "./dialog.machine",
+      "states": [
+        "closed",
+        "open",
+        "busy",
+        "failed"
+      ]
+    },
+    {
+      "id": "books.auth-gate",
+      "machine": "./auth-gate.machine",
+      "states": [
+        "web-login",
+        "native-checking",
+        "native-offline",
+        "native-unavailable"
+      ]
+    }
+  ],
+  "weightComponents": [
+    "web/src/weights/books/native-admin-gate.tsx",
+    "web/src/weights/books/connection-notice.tsx",
+    "web/src/weights/books/confirm-dialog.tsx"
+  ],
+  "wiring": {
+    "auth-gate.tsx": "NativeAdminGateWeight (auth-gate machine)",
+    "app-chrome.tsx": "ConnectionNoticeWeight (system-bar machine)",
+    "system-bar.tsx": "systemBarConnectionNotice delegates to connectionNoticeOf",
+    "delete-dialog.tsx": "DeleteDialog mounted at web/App.tsx root replaces DeleteConfirm; renders ConfirmDialogWeight (dialog machine)",
+    "books/chapters.tsx": "chromeStateOf",
+    "books/identity.tsx": "identityStateOf",
+    "books/bots.tsx": "botsStateOf",
+    "books/teams.tsx": "teamsStateOf",
+    "books/records.tsx": "recordsStateOf",
+    "books/run.tsx": "runStateOf",
+    "plugins.tsx": "pluginsStateOf",
+    "command-palette.tsx": "commandPaletteStateOf",
+    "web/App.tsx": "<DeleteDialog /> replaces the inline DeleteConfirm AlertDialog"
+  },
+  "tests": {
+    "machine": {
+      "file": "web/src/weights/books/machines.test.ts",
+      "cases": 15,
+      "passed": 15,
+      "failed": 0,
+      "coverage": "all 11 machines: manifest↔state mapping, unknown-event rejection, total state×event matrix, all fact tables, dialog/palette/auth-gate transition paths, negative control"
+    },
+    "tui": {
+      "file": "web/src/weights/books/weights.tui.test.tsx",
+      "cases": 5,
+      "passed": 5,
+      "failed": 0,
+      "coverage": "negative control; NativeAdminGate 3 states; ConnectionNotice 4 states; ConfirmDialog open/busy/failed/closed distinct faces + confirm-close path"
+    },
+    "targetedScreens": {
+      "system-bar.test.tsx": "2/2",
+      "auth-gate.test.tsx": "4/4",
+      "plugins-403.test.tsx": "2/2",
+      "command-palette-states.test.tsx": "2/2",
+      "work-navigation delete cases": "2/2",
+      "bots-teams detail-permission": "1/1"
+    },
+    "preExistingHeadlessFailures": "the 2 failures in the earlier report only occur on the default headless host (cursor marker platform.idiom==='terminal' / markdown editor); under CI's `nsh test --target tui` both pass (spot-checked at a51478bff: 记录——默认打开首条 1/1, 新建 Bot 提交中 1/1)"
+  },
+  "gates": {
+    "nshCheck": "pass (No type errors)",
+    "i18nLint": "fresh 0, baseline 2911 unchanged (path moves only in a51478bff; no further baseline edits)",
+    "uiCompositionLint": "pass (0 new, baseline 435, 91 files, 12 Weights)",
+    "uiDoctrineLint": "pass (0 new, baseline 585)",
+    "kitSizeLint": "clean",
+    "kitIconLint": "clean",
+    "kitImports": "clean",
+    "genWeightRegistryCheck": "up to date (2 domains: books, example)",
+    "gitDiffCheck": "clean"
+  },
+  "uncovered": [
+    "accounts/groups/task-panel/plugin-top-panels/sandbox-*/session-freeze/share-dialog/login/embed chat surfaces keep their existing state (baseline entries remain); only the machine-level face states above were wired.",
+    "ComponentsPreview catalog/renderer registration is the preview lane's PR."
+  ],
+  "generatedAt": "2026-12-30",
+  "codeCommit": "36e01e98a"
+}
