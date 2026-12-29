@@ -360,57 +360,17 @@ func ensureOwnerBot(
 // archived. The reserved Role is refreshed too, so a partial seed converges.
 func reconcileSeededOwnerBot(ctx context.Context, st *store.Store, tenantID, actorAccountID uuid.UUID,
 	existing store.BotRecord, model botteam.ModelRef, tools []string, log *slog.Logger) error {
-	if existing.Archived {
-		log.Info("owner bot seed: deterministic owner is archived; leaving it untouched", "bot", existing.ID)
-		return nil
-	}
-	if existing.ProfileID != ownerBotProfileID(tenantID) {
-		log.Info("owner bot seed: operator-managed owner left untouched", "bot", existing.ID)
-		return nil
+	eligible, err := seededOwnerBotEligible(ctx, st, tenantID, existing, log)
+	if err != nil || !eligible {
+		return err
 	}
 	profile, err := st.GetProfile(ctx, tenantID, existing.ProfileID)
 	if err != nil {
 		return fmt.Errorf("owner bot seed: read existing profile: %w", err)
 	}
-	if profile.AccountID != ownerBotAccountID(tenantID) {
-		log.Info("owner bot seed: deterministic profile is bound to another account; leaving the owner untouched",
-			"bot", existing.ID, "account", profile.AccountID.String())
-		return nil
-	}
-	if profile.RoleID != ownerBotRoleID(tenantID) {
-		log.Info("owner bot seed: deterministic profile is bound to another role; leaving the owner untouched",
-			"bot", existing.ID, "role", profile.RoleID.String())
-		return nil
-	}
 	account, err := st.GetAccount(ctx, tenantID, profile.AccountID)
 	if err != nil {
 		return fmt.Errorf("owner bot seed: read existing account: %w", err)
-	}
-	if account.Kind != "bot" || account.IsSuperAdmin || account.DisabledAt != nil {
-		log.Warn("owner bot seed: deterministic account is no longer an independent active bot; leaving the owner untouched",
-			"bot", existing.ID, "kind", account.Kind, "super_admin", account.IsSuperAdmin, "disabled", account.DisabledAt != nil)
-		return nil
-	}
-	groups, err := st.ListPermissionGroupsForAccount(ctx, tenantID, account.ID, 500)
-	if err != nil {
-		return fmt.Errorf("owner bot seed: read existing groups: %w", err)
-	}
-	for _, group := range groups {
-		if group.Name == "super-admin" {
-			log.Warn("owner bot seed: deterministic account joined super-admin; leaving the owner untouched", "bot", existing.ID)
-			return nil
-		}
-	}
-	grants, err := st.ListPermissionGrants(ctx, tenantID, store.PermissionSubjectAccount, account.ID, 500)
-	if err != nil {
-		return fmt.Errorf("owner bot seed: read existing grants: %w", err)
-	}
-	for _, grant := range grants {
-		if grant.Scope == string(access.ScopeAll) {
-			log.Warn("owner bot seed: deterministic account holds an all-scope grant; leaving the owner untouched",
-				"bot", existing.ID, "permission", grant.PermissionKey)
-			return nil
-		}
 	}
 	groupID := access.BuiltinGroupID(tenantID, "tenant-admin")
 	if _, err := st.GetPermissionGroup(ctx, tenantID, groupID); err != nil {
@@ -507,13 +467,175 @@ func reconcileSeededOwnerBot(ctx context.Context, st *store.Store, tenantID, act
 	return nil
 }
 
+// seededOwnerBotEligible applies the Owner Bot reconciliation guards: only the
+// deterministic seed row (deterministic Profile id, the reserved Account and
+// Role, an active independent bot account with no super-admin or all-scope
+// authority, and not archived) is reconciled. An operator-managed, archived or
+// otherwise diverged row is reported ineligible and left untouched.
+func seededOwnerBotEligible(ctx context.Context, st *store.Store, tenantID uuid.UUID,
+	existing store.BotRecord, log *slog.Logger) (bool, error) {
+	if log == nil {
+		log = slog.Default()
+	}
+	if existing.Archived {
+		log.Info("owner bot seed: deterministic owner is archived; leaving it untouched", "bot", existing.ID)
+		return false, nil
+	}
+	if existing.ProfileID != ownerBotProfileID(tenantID) {
+		log.Info("owner bot seed: operator-managed owner left untouched", "bot", existing.ID)
+		return false, nil
+	}
+	profile, err := st.GetProfile(ctx, tenantID, existing.ProfileID)
+	if err != nil {
+		return false, fmt.Errorf("owner bot seed: read existing profile: %w", err)
+	}
+	if profile.AccountID != ownerBotAccountID(tenantID) {
+		log.Info("owner bot seed: deterministic profile is bound to another account; leaving the owner untouched",
+			"bot", existing.ID, "account", profile.AccountID.String())
+		return false, nil
+	}
+	if profile.RoleID != ownerBotRoleID(tenantID) {
+		log.Info("owner bot seed: deterministic profile is bound to another role; leaving the owner untouched",
+			"bot", existing.ID, "role", profile.RoleID.String())
+		return false, nil
+	}
+	account, err := st.GetAccount(ctx, tenantID, profile.AccountID)
+	if err != nil {
+		return false, fmt.Errorf("owner bot seed: read existing account: %w", err)
+	}
+	if account.Kind != "bot" || account.IsSuperAdmin || account.DisabledAt != nil {
+		log.Warn("owner bot seed: deterministic account is no longer an independent active bot; leaving the owner untouched",
+			"bot", existing.ID, "kind", account.Kind, "super_admin", account.IsSuperAdmin, "disabled", account.DisabledAt != nil)
+		return false, nil
+	}
+	groups, err := st.ListPermissionGroupsForAccount(ctx, tenantID, account.ID, 500)
+	if err != nil {
+		return false, fmt.Errorf("owner bot seed: read existing groups: %w", err)
+	}
+	for _, group := range groups {
+		if group.Name == "super-admin" {
+			log.Warn("owner bot seed: deterministic account joined super-admin; leaving the owner untouched", "bot", existing.ID)
+			return false, nil
+		}
+	}
+	grants, err := st.ListPermissionGrants(ctx, tenantID, store.PermissionSubjectAccount, account.ID, 500)
+	if err != nil {
+		return false, fmt.Errorf("owner bot seed: read existing grants: %w", err)
+	}
+	for _, grant := range grants {
+		if grant.Scope == string(access.ScopeAll) {
+			log.Warn("owner bot seed: deterministic account holds an all-scope grant; leaving the owner untouched",
+				"bot", existing.ID, "permission", grant.PermissionKey)
+			return false, nil
+		}
+	}
+	return true, nil
+}
+
+// convergeSeededOwnerBotModel is the settings-write convergence of the seeded
+// Owner Bot's default model (issue #714): after a models write or reset has
+// been applied, a seeded Owner Bot whose default is still the zero-config
+// fake/fake placeholder (or incomplete) moves to the model now serving, without
+// a restart. It is best-effort: the settings write is already stored and
+// applied, so every failure is logged and never returned. It applies the same
+// guards as the boot reconcile and the same replacement rule (only an
+// incomplete or placeholder model is replaced; a complete model an operator
+// chose is preserved), and it writes ONLY the default model: tools, role,
+// permissions and identity facts are left as the boot reconcile left them.
+func convergeSeededOwnerBotModel(ctx context.Context, st *store.Store, rt *servicehost.Runtime,
+	tenantID, actorAccountID uuid.UUID, log *slog.Logger) {
+	if st == nil || tenantID == uuid.Nil {
+		return
+	}
+	if log == nil {
+		log = slog.Default()
+	}
+	model, ok := ownerBotModelFromRuntime(rt)
+	if !ok || isPlaceholderModel(model) {
+		// No complete executable default serving (a reset to a model-less
+		// deployment document): keep whatever the seeded row already carries.
+		return
+	}
+	if actorAccountID == uuid.Nil {
+		// The reconcile records membership additions against an actor; without
+		// one (no super admin yet) the convergence waits for boot bootstrap.
+		log.Warn("owner bot model converge: no actor account; leaving the owner untouched", "tenant", tenantID.String())
+		return
+	}
+	existing, err := st.GetBot(ctx, tenantID, ownerBotID)
+	if err != nil {
+		if !errors.Is(err, store.ErrNotFound) {
+			log.Warn("owner bot model converge: read bot failed", "tenant", tenantID.String(), "err", err)
+		}
+		// Absent or unreadable: no seeded row to converge (a required-auth
+		// deployment without a model at boot stays deferred until next boot).
+		return
+	}
+	eligible, err := seededOwnerBotEligible(ctx, st, tenantID, existing, log)
+	if err != nil {
+		log.Warn("owner bot model converge failed; settings write is unaffected",
+			"tenant", tenantID.String(), "err", err)
+		return
+	}
+	if !eligible {
+		return
+	}
+	var current botteam.ModelRef
+	if len(existing.DefaultModel) > 0 {
+		_ = json.Unmarshal(existing.DefaultModel, &current)
+	}
+	if current.Complete() && !isPlaceholderModel(current) {
+		// A complete model is a deliberate choice; the convergence only heals
+		// the placeholder/incomplete state.
+		return
+	}
+	encoded, err := json.Marshal(model)
+	if err != nil {
+		log.Warn("owner bot model converge: encode model failed",
+			"tenant", tenantID.String(), "err", err)
+		return
+	}
+	existing.DefaultModel = encoded
+	if _, err := st.UpdateBot(ctx, existing, false); err != nil {
+		log.Warn("owner bot model converge failed; settings write is unaffected",
+			"tenant", tenantID.String(), "err", err)
+		return
+	}
+	log.Info("owner bot model converged from settings write", "tenant", tenantID.String(),
+		"provider", model.ProviderID, "model", model.ModelID)
+}
+
+// ownerBotModelSettingsApplied is the harnessapi ModelSettingsApplied wiring:
+// resolve the reconcile actor (the built-in local admin on a local-only
+// deployment, otherwise the first super admin) and converge the seeded Owner
+// Bot model. A tenant without an admin yet is a no-op: the next boot's seed
+// path owns that provisioning.
+func ownerBotModelSettingsApplied(ctx context.Context, st *store.Store, rt *servicehost.Runtime,
+	tenantID uuid.UUID, localActor uuid.UUID, usesLocalAdmin bool, log *slog.Logger) {
+	if log == nil {
+		log = slog.Default()
+	}
+	actor := localActor
+	if !usesLocalAdmin {
+		account, found, err := firstSuperAdminAccount(ctx, st, tenantID)
+		if err != nil {
+			log.Warn("owner bot model converge: cannot read the first super admin", "tenant", tenantID.String(), "err", err)
+			return
+		}
+		if !found {
+			return
+		}
+		actor = account.ID
+	}
+	convergeSeededOwnerBotModel(ctx, st, rt, tenantID, actor, log)
+}
+
 // isPlaceholderModel reports whether a model reference is the zero-config
 // fake/fake placeholder. Provider and model ids are identifiers; match them
 // case-insensitively and trimmed so a manual variant cannot bypass the
 // placeholder handling.
 func isPlaceholderModel(model botteam.ModelRef) bool {
-	return strings.EqualFold(strings.TrimSpace(model.ProviderID), "fake") &&
-		strings.EqualFold(strings.TrimSpace(model.ModelID), "fake")
+	return model.IsPlaceholder()
 }
 
 func sameStrings(left, right []string) bool {
