@@ -1,6 +1,9 @@
 // Workspace content columns (#717, Keel-Weight): single-column / split /
 // split-with-side-pane. Layout stays the kit's Resizable split; the machine
-// owns which columns are shown and the width persistence side effects.
+// owns which columns are shown and the width persistence side effects. The
+// reader's pane intent (open/closed) is a prop owned by the shell (App.tsx),
+// so this machine derives the layout from facts and persists resized widths;
+// it does not claim a pane-toggle event no production caller dispatches.
 import type { WeightEffect, WeightMachine, WeightStep } from "../types";
 
 export const WORKSPACE_COLUMNS_STATES = ["single-column", "split", "split-with-side-pane"] as const;
@@ -20,12 +23,10 @@ export function workspaceColumnsStateOf(facts: WorkspaceColumnsFacts): Workspace
 
 export type WorkspaceColumnsEvent =
   | { readonly type: "facts"; readonly facts: WorkspaceColumnsFacts }
-  | { readonly type: "pane-toggle" }
-  | { readonly type: "pane-close" }
   | { readonly type: "width-sidebar"; readonly width: number }
   | { readonly type: "width-side-pane"; readonly width: number };
 
-export type WorkspaceColumnsEffectType = "pane-intent" | "persist-width";
+export type WorkspaceColumnsEffectType = "persist-width";
 
 const accepted = (state: WorkspaceColumnsState, effects?: readonly WeightEffect<WorkspaceColumnsEffectType>[]): WeightStep<WorkspaceColumnsState> =>
   effects && effects.length > 0 ? { state, effects } : { state };
@@ -40,14 +41,6 @@ export const machine: WeightMachine<WorkspaceColumnsState, WorkspaceColumnsEvent
     switch (event.type) {
       case "facts":
         return accepted(workspaceColumnsStateOf(event.facts));
-      case "pane-toggle":
-        if (state === "single-column") return rejected(state, "single-column");
-        return accepted(state === "split-with-side-pane" ? "split" : "split-with-side-pane", [
-          { type: "pane-intent", detail: state === "split-with-side-pane" ? "close" : "open" },
-        ]);
-      case "pane-close":
-        if (state !== "split-with-side-pane") return rejected(state, "not-open");
-        return accepted("split", [{ type: "pane-intent", detail: "close" }]);
       case "width-sidebar":
         if (!(event.width > 0)) return rejected(state, "invalid-width");
         return accepted(state, [{ type: "persist-width", detail: `secondaryNav:${event.width}` }]);

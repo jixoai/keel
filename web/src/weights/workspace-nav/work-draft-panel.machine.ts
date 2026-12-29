@@ -37,10 +37,10 @@ export function workDraftPanelStateOf(facts: WorkDraftPanelFacts): WorkDraftPane
 export type WorkDraftPanelEvent =
   | { readonly type: "facts"; readonly facts: WorkDraftPanelFacts }
   | { readonly type: "abandon-open" }
-  | { readonly type: "abandon-cancel" }
+  | { readonly type: "abandon-cancel"; readonly resume?: WorkDraftPanelState }
   | { readonly type: "abandon-confirm" };
 
-export type WorkDraftPanelEffectType = "abandon";
+export type WorkDraftPanelEffectType = "open-abandon" | "close-abandon" | "abandon";
 
 const accepted = (state: WorkDraftPanelState, effects?: readonly WeightEffect<WorkDraftPanelEffectType>[]): WeightStep<WorkDraftPanelState> =>
   effects && effects.length > 0 ? { state, effects } : { state };
@@ -58,9 +58,15 @@ export const machine: WeightMachine<WorkDraftPanelState, WorkDraftPanelEvent> = 
       case "abandon-open":
         if (state === "closed") return rejected(state, "closed");
         if (state === "abandon-confirm") return rejected(state, "already-confirming");
-        return accepted("abandon-confirm");
-      case "abandon-cancel":
-        return state === "abandon-confirm" ? accepted("created-retry") : rejected(state, "not-confirming");
+        return accepted("abandon-confirm", [{ type: "open-abandon" }]);
+      case "abandon-cancel": {
+        if (state !== "abandon-confirm") return rejected(state, "not-confirming");
+        // Returning to the pre-dialog state: the caller passes the state it
+        // saw before opening the dialog (the derived facts know it); an
+        // omitted resume falls back to the standard open draft state.
+        const resume = event.resume && event.resume !== "closed" && event.resume !== "abandon-confirm" ? event.resume : "open";
+        return accepted(resume, [{ type: "close-abandon" }]);
+      }
       case "abandon-confirm":
         if (state !== "abandon-confirm") return rejected(state, "not-confirming");
         return accepted("submitting", [{ type: "abandon" }]);

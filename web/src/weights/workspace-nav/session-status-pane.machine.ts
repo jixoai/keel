@@ -42,10 +42,18 @@ export function statusPaneStateOf(facts: StatusPaneFacts): StatusPaneState {
 
 export type StatusPaneEvent =
   | { readonly type: "facts"; readonly facts: StatusPaneFacts }
-  | { readonly type: "preview-open" }
+  | { readonly type: "session-activated"; readonly sessionId: string }
+  | { readonly type: "plugins-retry" }
+  | { readonly type: "refresh-deliverables" }
+  | { readonly type: "preview-open"; readonly path: string }
   | { readonly type: "preview-close" };
 
-export type StatusPaneEffectType = "load-plugins" | "ensure-deliverables";
+export type StatusPaneEffectType =
+  | "load-plugins"
+  | "ensure-deliverables"
+  | "open-preview"
+  | "close-preview"
+  | "refresh-deliverables";
 
 const accepted = (state: StatusPaneState, effects?: readonly WeightEffect<StatusPaneEffectType>[]): WeightStep<StatusPaneState> =>
   effects && effects.length > 0 ? { state, effects } : { state };
@@ -58,18 +66,27 @@ export const machine: WeightMachine<StatusPaneState, StatusPaneEvent> = {
   states: STATUS_PANE_STATES,
   transition(state, event) {
     switch (event.type) {
-      case "facts": {
-        const next = statusPaneStateOf(event.facts);
-        const effects: WeightEffect<StatusPaneEffectType>[] = [];
-        if (next !== "empty") effects.push({ type: "load-plugins" }, { type: "ensure-deliverables", detail: event.facts.activeSessionId ?? "" });
-        return accepted(next, effects);
-      }
+      case "facts":
+        return accepted(statusPaneStateOf(event.facts));
+      case "session-activated":
+        if (!event.sessionId) return rejected(state, "missing-session");
+        return accepted(state, [
+          { type: "load-plugins", detail: "session" },
+          { type: "ensure-deliverables", detail: event.sessionId },
+        ]);
+      case "plugins-retry":
+        if (state === "empty") return rejected(state, "empty");
+        return accepted(state, [{ type: "load-plugins", detail: "retry" }]);
+      case "refresh-deliverables":
+        if (state === "empty") return rejected(state, "empty");
+        return accepted(state, [{ type: "refresh-deliverables" }]);
       case "preview-open":
         if (state === "empty") return rejected(state, "empty");
-        return accepted("preview-open");
+        if (!event.path) return rejected(state, "missing-path");
+        return accepted("preview-open", [{ type: "open-preview", detail: event.path }]);
       case "preview-close":
         if (state !== "preview-open") return rejected(state, "not-preview-open");
-        return accepted("ready");
+        return accepted("ready", [{ type: "close-preview" }]);
       default:
         return rejected(state, "unknown-event");
     }

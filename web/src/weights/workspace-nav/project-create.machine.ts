@@ -30,7 +30,13 @@ export type ProjectCreateEvent =
   | { readonly type: "submit-failed"; readonly error: string }
   | { readonly type: "submit-success" };
 
-export type ProjectCreateEffectType = "open-sheet" | "close-sheet" | "reset-draft";
+export type ProjectCreateEffectType =
+  | "open-sheet"
+  | "close-sheet"
+  | "reset-draft"
+  | "set-error"
+  | "begin-submit"
+  | "end-submit";
 
 const accepted = (state: ProjectCreateState, effects?: readonly WeightEffect<ProjectCreateEffectType>[]): WeightStep<ProjectCreateState> =>
   effects && effects.length > 0 ? { state, effects } : { state };
@@ -48,25 +54,28 @@ export const machine: WeightMachine<ProjectCreateState, ProjectCreateEvent> = {
       case "open":
         if (state === "submitting") return rejected(state, "busy");
         return accepted("open", [
-          { type: "reset-draft" },
+          { type: "reset-draft", detail: event.sourceBotId ?? "" },
           { type: "open-sheet", detail: event.sourceSessionId ?? "" },
         ]);
       case "close":
         if (state === "closed") return rejected(state, "already-closed");
         if (state === "submitting") return rejected(state, "busy");
-        return accepted("closed", [{ type: "close-sheet" }, { type: "reset-draft" }]);
+        return accepted("closed", [{ type: "close-sheet" }, { type: "reset-draft", detail: "" }]);
       case "submit":
         if (state !== "open" && state !== "error") return rejected(state, state === "submitting" ? "busy" : "not-open");
-        return accepted("submitting");
+        return accepted("submitting", [{ type: "begin-submit" }]);
       case "submit-invalid":
         if (state !== "submitting" && state !== "open") return rejected(state, "not-open");
-        return accepted(event.error ? "error" : state);
+        return accepted(event.error ? "error" : state, [
+          { type: "end-submit" },
+          ...(event.error ? [{ type: "set-error" as const, detail: event.error }] : []),
+        ]);
       case "submit-failed":
         if (state !== "submitting") return rejected(state, "not-submitting");
-        return accepted("error");
+        return accepted("error", [{ type: "end-submit" }, { type: "set-error", detail: event.error }]);
       case "submit-success":
         if (state !== "submitting") return rejected(state, "not-submitting");
-        return accepted("closed", [{ type: "close-sheet" }, { type: "reset-draft" }]);
+        return accepted("closed", [{ type: "close-sheet" }, { type: "reset-draft", detail: "" }, { type: "end-submit" }]);
       default:
         return rejected(state, "unknown-event");
     }

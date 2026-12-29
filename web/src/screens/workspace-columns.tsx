@@ -43,12 +43,11 @@ import {
   WORKSPACE_SHELL_MAIN_MIN_WIDTH_PX,
   WORKSPACE_SHELL_SINGLE_COLUMN_MAX_PX,
 } from "../ui/kit";
-import { createWeightController } from "../weights/runtime";
+import { createDerivedWeightController } from "../weights/workspace-nav/runtime";
+import { WorkspaceColumnsFace } from "../weights/workspace-nav/faces";
 import {
   machine as columnsMachine,
   workspaceColumnsStateOf,
-  type WorkspaceColumnsFacts,
-  type WorkspaceColumnsState,
 } from "../weights/workspace-nav/workspace-columns.machine";
 import type { WeightPort } from "../weights/types";
 
@@ -81,7 +80,6 @@ export function WorkspaceColumns(props: WorkspaceColumnsProps) {
   // (single-column / split / split-with-side-pane) and its pane-intent +
   // width-persistence effects.
   const columnsPort: WeightPort = {
-    "pane-intent": (effect) => props.onSidePaneOpenChange(String(effect.detail ?? "") === "open"),
     "persist-width": (effect) => {
       const [key, raw] = String(effect.detail ?? "").split(":");
       const width = Number(raw);
@@ -92,7 +90,11 @@ export function WorkspaceColumns(props: WorkspaceColumnsProps) {
       });
     },
   };
-  const columnsController = createWeightController<WorkspaceColumnsState, Parameters<typeof columnsMachine.transition>[1]>(columnsMachine, columnsPort);
+  // Measured widths are per-page-instance layout facts (a fresh mount starts
+  // unmeasured) and are covered by the composition baseline; the layout phase
+  // (`single-column` / `split` / `split-with-side-pane`) is the
+  // WorkspaceColumnsMachine's derived state, and width commits dispatch the
+  // machine's `width-sidebar` / `width-side-pane` events (persisted by the port).
   const shellWidthPx = signal(0);
   const sidebarWidthPx = signal<number>(paneWidth.secondaryNav.default);
   const sidePaneWidthPx = signal(0);
@@ -105,6 +107,13 @@ export function WorkspaceColumns(props: WorkspaceColumnsProps) {
   // unmeasured page is not a fit (the shell reports false until it lays out).
   const cardFitsPx = () => !singleColumn() && sidePaneFitsWidth(shellWidthPx(), resolvedSidebarWidthPx());
   const sidePaneShown = () => props.sidePaneOpen && cardFitsPx();
+  const columnsFacts = () => ({
+    singleColumn: singleColumn(),
+    sidePaneOpen: props.sidePaneOpen && cardFitsPx(),
+    cardFits: cardFitsPx(),
+  });
+  const columnsController = createDerivedWeightController(columnsMachine, () => workspaceColumnsStateOf(columnsFacts()), columnsPort);
+  const columnsPhase = () => columnsController.state();
 
   // The pane's width as the pane itself resolves it (45% of the content until
   // the user drags it), so the policy reasons about the room the conversation
@@ -274,24 +283,6 @@ export function WorkspaceColumns(props: WorkspaceColumnsProps) {
     return () => clearTimeout(timer);
   });
 
-  // Live layout facts sync into the WorkspaceColumnsMachine; the phase below
-  // reads the machine's state.
-  effect(() => {
-    columnsController.dispatch({
-      type: "facts",
-      facts: {
-        singleColumn: singleColumn(),
-        sidePaneOpen: props.sidePaneOpen && cardFitsPx(),
-        cardFits: cardFitsPx(),
-      },
-    });
-  });
-  const columnsPhase = (): WorkspaceColumnsState =>
-    workspaceColumnsStateOf({
-      singleColumn: singleColumn(),
-      sidePaneOpen: props.sidePaneOpen && cardFitsPx(),
-      cardFits: cardFitsPx(),
-    });
   const sidePaneHandleIndex = () => (props.sidebar ? 1 : 0);
 
   return (
@@ -299,14 +290,6 @@ export function WorkspaceColumns(props: WorkspaceColumnsProps) {
       testID={props.testID ?? "workspace-content"}
       onLayout={(event) => {
         shellWidthPx.set(event.bounds.size.width);
-        columnsController.dispatch({
-          type: "facts",
-          facts: {
-            singleColumn: singleColumn(),
-            sidePaneOpen: props.sidePaneOpen && cardFitsPx(),
-            cardFits: cardFitsPx(),
-          },
-        });
       }}
       // The route root sits directly under the shell's FilledContent: it is
       // transparent so the floating card's surface and ambient light show
@@ -319,6 +302,7 @@ export function WorkspaceColumns(props: WorkspaceColumnsProps) {
         flexDirection: "row",
       }}
     >
+      <WorkspaceColumnsFace facts={columnsFacts} markerOnly />
       <If
         when={columnsPhase() === "single-column"}
         else={

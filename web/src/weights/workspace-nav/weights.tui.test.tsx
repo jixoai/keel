@@ -1,9 +1,13 @@
 // TUI gate for the workspace-nav Weight state rendering (issue #717).
 //
-// Each case mounts the production Weight face in a state declared by its
-// machine (see weights.harness.tsx) and asserts the visible face of that
-// state. The negative control proves the assertions can actually fail.
+// Each case mounts the production Weight face with the state's input facts
+// from `./fixtures.ts`; the face derives its state through its pure machine
+// (`weights.harness.tsx` passes facts, never a state value). The assertions
+// read the machine-derived state marker (`*-face-<machineState>`) and a real
+// face marker, so a regression in a resolver fails the case. The negative
+// control proves a forged state marker is absent and waitFor fails on it.
 import { expect, open, test } from "nsh/test";
+import { domainWeights } from "./manifest";
 
 const openWeight = (weight: string, state: string) =>
   open("./weights.harness.tsx", {
@@ -14,23 +18,23 @@ const openWeight = (weight: string, state: string) =>
 
 const screenOf = (app: { texts: () => string[] }) => app.texts().join("\n");
 
-test("TUI: negative control — a missing selector makes the case fail", async () => {
+test("TUI: negative control — a forged state marker fails waitFor", async () => {
   const app = await openWeight("work-navigation", "loading");
-  await app.waitFor("id:weights-harness");
-  expect(app.shows("id:does-not-exist")).toBe(false);
+  await app.waitFor("id:work-navigation-face-loading");
+  expect(app.shows("id:work-navigation-face-ready")).toBe(false);
   let threw = false;
   try {
-    await app.waitFor("id:does-not-exist", { timeout: 200 });
+    await app.waitFor("id:work-navigation-face-ready", { timeout: 200 });
   } catch {
     threw = true;
   }
   expect(threw).toBe(true);
 }, 60_000);
 
-test("TUI: WorkNavigationFace — loading / denied / ready faces", async () => {
+test("TUI: WorkNavigationFace — loading / denied / ready faces derive from facts", async () => {
   const loading = await openWeight("work-navigation", "loading");
   await loading.waitFor("id:work-navigation-face-loading");
-  expect(loading.shows("id:weights-work-navigation")).toBe(true);
+  await loading.waitFor("id:work-navigation-loading");
 
   const denied = await openWeight("work-navigation", "denied");
   await denied.waitFor("id:work-navigation-face-denied");
@@ -52,13 +56,16 @@ test("TUI: RosterFace — denied / empty / error / teams-permission / teams-erro
   await empty.waitFor("id:work-roster-empty");
   expect(screenOf(empty)).toContain("还没有员工");
 
+  // A zero-row roster stays empty even when the team index cannot be read.
+  const emptyNoTeam = await openWeight("roster", "teams-unreadable");
+  await emptyNoTeam.waitFor("id:work-roster-teams-permission");
+  const forced = await openWeight("roster", "empty");
+  await forced.waitFor("id:work-roster-empty");
+  expect(forced.shows("id:work-roster-teams-permission")).toBe(false);
+
   const error = await openWeight("roster", "error");
   await error.waitFor("id:work-roster-error");
   expect(screenOf(error)).toContain("没能读到员工名单");
-
-  const unreadable = await openWeight("roster", "teams-unreadable");
-  await unreadable.waitFor("id:work-roster-teams-permission");
-  expect(screenOf(unreadable)).toContain("缺少 team_bot.read");
 
   const failed = await openWeight("roster", "teams-failed");
   await failed.waitFor("id:work-roster-teams-error");
@@ -71,14 +78,17 @@ test("TUI: RosterFace — denied / empty / error / teams-permission / teams-erro
 
 test("TUI: RosterEntryFace — permission / loading / empty faces", async () => {
   const permission = await openWeight("roster-entry", "permission");
-  await permission.waitFor("id:weights-roster-entry-permission");
+  await permission.waitFor("id:roster-entry-face-permission");
+  await permission.waitFor("id:work-bot-group-permission");
   expect(screenOf(permission)).toContain("缺少 session.read");
 
   const loading = await openWeight("roster-entry", "loading");
-  await loading.waitFor("id:weights-roster-entry-loading");
+  await loading.waitFor("id:roster-entry-face-loading");
+  await loading.waitFor("id:work-bot-group-loading");
 
   const empty = await openWeight("roster-entry", "empty");
-  await empty.waitFor("id:weights-roster-entry-empty");
+  await empty.waitFor("id:roster-entry-face-empty");
+  await empty.waitFor("id:work-bot-group-empty");
   expect(screenOf(empty)).toContain("还没有会话");
 }, 120_000);
 
@@ -88,6 +98,7 @@ test("TUI: SessionListFace — loading / empty / search-empty", async () => {
 
   const empty = await openWeight("session-list", "empty");
   await empty.waitFor("id:session-list-face-empty");
+  await empty.waitFor("id:session-list-empty");
   expect(screenOf(empty)).toContain("还没有会话");
 
   const searchEmpty = await openWeight("session-list", "search-empty");
@@ -106,9 +117,10 @@ test("TUI: SessionStatusPaneFace — empty / plugins-loading / deliverables-load
   await deliverables.waitFor("id:session-status-pane-face-deliverables-loading");
 }, 120_000);
 
-test("TUI: ProjectCreateFace / WorkModeFace / RowInteractionFace / ProjectBotGroupFace", async () => {
+test("TUI: ProjectCreateFace / WorkModeFace / RowInteractionFace / ProjectBotGroupFace / WorkDraftPanelFace", async () => {
   const iconUnavailable = await openWeight("project-create", "icon-unavailable");
   await iconUnavailable.waitFor("id:project-create-face-icon-unavailable");
+  await iconUnavailable.waitFor("id:project-logo-unavailable");
   const submitting = await openWeight("project-create", "submitting");
   await submitting.waitFor("id:project-create-face-submitting");
 
@@ -125,4 +137,39 @@ test("TUI: ProjectCreateFace / WorkModeFace / RowInteractionFace / ProjectBotGro
   await autoExpanded.waitFor("id:project-bot-group-face-auto-expanded");
   const collapsed = await openWeight("project-bot-group", "collapsed");
   await collapsed.waitFor("id:project-bot-group-face-collapsed");
+
+  const draft = await openWeight("work-draft-panel", "submitting");
+  await draft.waitFor("id:work-draft-panel-face-submitting");
 }, 120_000);
+
+const FACE_PREFIX: Record<string, string> = {
+  "work-navigation": "work-navigation-face",
+  "roster": "roster-face",
+  "roster-entry": "roster-entry-face",
+  "work-mode": "work-mode-face",
+  "project-create": "project-create-face",
+  "work-draft-panel": "work-draft-panel-face",
+  "session-list": "session-list-face",
+  "session-source": "session-source-face",
+  "session-status-pane": "session-status-pane-face",
+  "workspace-columns": "workspace-columns-face",
+  "row-interaction": "row-interaction-face",
+  "project-bot-group": "project-bot-group-face",
+};
+
+test("TUI: every declared Weight state derives its state marker from the fixture facts", async () => {
+  for (const meta of domainWeights) {
+    const weight = meta.id.replace(/^workspace-nav\./, "");
+    const prefix = FACE_PREFIX[weight];
+    expect(`${weight}:prefix=${Boolean(prefix)}`).toBe(`${weight}:prefix=true`);
+    for (const state of Object.keys(meta.states)) {
+      const app = await openWeight(weight, state);
+      await app.waitFor("id:weights-harness", { timeout: 15_000 });
+      await app.waitFor(`id:${prefix}-${state}`, { timeout: 10_000 });
+      // A forged sibling state must not be present: the marker is derived,
+      // not a string passed through.
+      const other = Object.keys(meta.states).find((candidate) => candidate !== state);
+      if (other) expect(app.shows(`id:${prefix}-${other}`)).toBe(false);
+    }
+  }
+}, 300_000);

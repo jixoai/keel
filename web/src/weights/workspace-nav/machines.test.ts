@@ -10,7 +10,7 @@ import { machine as rosterEntryMachine, ROSTER_ENTRY_STATES, rosterEntryStateOf 
 import { machine as projectCreateMachine, PROJECT_CREATE_STATES, projectCreateStateOf } from "./project-create.machine";
 import { machine as draftMachine, WORK_DRAFT_PANEL_STATES, workDraftPanelStateOf } from "./work-draft-panel.machine";
 import { machine as sessionListMachine, SESSION_LIST_STATES, sessionListStateOf } from "./session-list.machine";
-import { machine as sessionSourceMachine, SESSION_SOURCE_STATES } from "./session-source.machine";
+import { machine as sessionSourceMachine, SESSION_SOURCE_STATES, sessionSourceStateOf } from "./session-source.machine";
 import { machine as statusPaneMachine, STATUS_PANE_STATES, statusPaneStateOf, type StatusPaneFacts } from "./session-status-pane.machine";
 import { machine as columnsMachine, WORKSPACE_COLUMNS_STATES, workspaceColumnsStateOf } from "./workspace-columns.machine";
 import { machine as rowMachine, ROW_INTERACTION_STATES, rowInteractionStateOf, rowInteractionFactsAfter } from "./row-interaction.machine";
@@ -84,18 +84,7 @@ test("work-navigation: facts derive every declared state, in priority order", ()
   expect(workNavigationStateOf({ allowed: true, unavailable: false, error: false, loading: true, count: 0 })).toBe("loading");
 });
 
-test("work-navigation: mode/query/sandbox/active events emit their effects through the port", () => {
-  const mode = workNavigationMachine.transition("ready", { type: "mode-select", mode: "projects" });
-  expect(mode.error).toBeUndefined();
-  expect(mode.effects).toEqual([
-    { type: "persist-mode", detail: "projects" },
-    { type: "clear-selection" },
-    { type: "ensure-data", detail: "projects" },
-  ]);
-  // Unknown mode is rejected with a code and keeps the state.
-  const badMode = workNavigationMachine.transition("ready", { type: "mode-select", mode: "nope" as never });
-  expect(badMode.error).toBe("unknown-mode");
-  expect(badMode.state).toBe("ready");
+test("work-navigation: query/sandbox events emit their effects through the port", () => {
   // Query: one char clears search; >=2 chars search.
   const one = workNavigationMachine.transition("ready", { type: "query-change", query: "发" });
   expect(one.effects).toEqual([{ type: "set-query", detail: "发" }, { type: "clear-search" }]);
@@ -110,9 +99,6 @@ test("work-navigation: mode/query/sandbox/active events emit their effects throu
   ]);
   expect(workNavigationMachine.transition("ready", { type: "sandbox-open", projectId: "" }).error).toBe("missing-project");
   expect(workNavigationMachine.transition("ready", { type: "sandbox-close" }).effects).toEqual([{ type: "close-sandbox" }]);
-  expect(workNavigationMachine.transition("ready", { type: "active-sync", sessionId: "s1" }).effects).toEqual([
-    { type: "sync-active", detail: "s1" },
-  ]);
 });
 
 test("work-navigation: every declared state is reachable from initial", () => {
@@ -142,9 +128,8 @@ test("work-mode: select/sync/roster-entry transitions, rejections and effects", 
   // Selecting the current mode is a no-op without effects.
   expect(workModeMachine.transition("bots", { type: "select", mode: "bots" })).toEqual({ state: "bots" });
   expect(workModeMachine.transition("bots", { type: "select", mode: "other" as never }).error).toBe("unknown-mode");
-  expect(workModeMachine.transition("projects", { type: "sync", mode: "projects" })).toEqual({ state: "projects" });
-  expect(workModeMachine.transition("projects", { type: "sync", mode: "sessions" })).toEqual({ state: "sessions" });
-  expect(workModeMachine.transition("sessions", { type: "roster-entry" })).toEqual({ state: "bots", effects: [{ type: "open-roster" }] });
+  expect(workModeMachine.transition("sessions", { type: "facts", facts: { mode: "projects" } })).toEqual({ state: "projects" });
+  expect(workModeMachine.transition("sessions", { type: "facts", facts: { mode: "bogus" } })).toEqual({ state: "bots" });
   expect([...WORK_MODE_STATES].sort()).toEqual(["bots", "projects", "sessions"]);
 });
 
@@ -158,10 +143,10 @@ test("roster: facts derive every declared state, including team-index degradatio
     [{ canRead: false }, "denied"],
     [{ error: true }, "error"],
     [{ loading: true }, "loading"],
+    [{ count: 0 }, "empty"],
     [{ teamsReadable: false }, "teams-unreadable"],
     [{ teamsFailed: true }, "teams-failed"],
     [{ teamsSlow: true }, "teams-slow"],
-    [{ count: 0 }, "empty"],
     [{}, "ready"],
   ];
   for (const [facts, expected] of table) {
@@ -169,20 +154,28 @@ test("roster: facts derive every declared state, including team-index degradatio
     expect(`${expected}:${step.state}`).toBe(`${expected}:${expected}`);
     expect(`${expected}:stateOf=${rosterStateOf({ ...base, ...facts })}`).toBe(`${expected}:stateOf=${expected}`);
   }
+  // Regression: a bot.read-only viewer (no team_bot.read) with zero bots, or a
+  // failed/slow team read with zero bots, sees the empty face — never a team
+  // degradation face without rows to degrade.
+  for (const degraded of [
+    { teamsReadable: false },
+    { teamsFailed: true },
+    { teamsSlow: true },
+  ]) {
+    expect(rosterStateOf({ ...base, ...degraded, count: 0 })).toBe("empty");
+  }
 });
 
 test("roster: slow/reset/toggle/expand/collapse/load-more transitions and effects", () => {
   const slow = rosterMachine.transition("ready", { type: "teams-slow" });
   expect(slow.state).toBe("teams-slow");
   expect(rosterMachine.transition("teams-slow", { type: "teams-slow" }).error).toBe("already-slow");
-  expect(rosterMachine.transition("teams-slow", { type: "teams-reset-slow" }).effects).toEqual([{ type: "reset-roster" }]);
-  expect(rosterMachine.transition("ready", { type: "teams-reset-slow" }).error).toBe("not-slow");
+  expect(rosterMachine.transition("teams-slow", { type: "teams-reset-slow" }).effects).toEqual([{ type: "clear-teams-slow" }]);
+  expect(rosterMachine.transition("ready", { type: "teams-reset-slow" }).effects).toEqual([{ type: "clear-teams-slow" }]);
   expect(rosterMachine.transition("ready", { type: "toggle", botId: "b1" }).effects).toEqual([{ type: "toggle-expanded", detail: "b1" }]);
   expect(rosterMachine.transition("ready", { type: "expand", botId: "b1" }).effects).toEqual([{ type: "expand-roster", detail: "b1" }]);
   expect(rosterMachine.transition("ready", { type: "load-more", botId: "b1" }).effects).toEqual([{ type: "load-more-roster", detail: "b1" }]);
   expect(rosterMachine.transition("ready", { type: "toggle", botId: "" }).error).toBe("missing-bot");
-  expect(rosterMachine.transition("ready", { type: "collapse" }).effects).toEqual([{ type: "reset-roster" }]);
-  expect(rosterMachine.transition("ready", { type: "reset" }).state).toBe("loading");
   expect([...ROSTER_STATES].sort()).toEqual(["denied", "empty", "error", "loading", "ready", "teams-failed", "teams-slow", "teams-unreadable"]);
 });
 
@@ -228,19 +221,24 @@ test("project-create: closed/open/submitting/error/icon-unavailable transitions"
   }
   const opened = projectCreateMachine.transition("closed", { type: "open", sourceSessionId: "s1", sourceBotId: "b1" });
   expect(opened.state).toBe("open");
-  expect(opened.effects).toEqual([{ type: "reset-draft" }, { type: "open-sheet", detail: "s1" }]);
+  expect(opened.effects).toEqual([{ type: "reset-draft", detail: "b1" }, { type: "open-sheet", detail: "s1" }]);
   const submitting = projectCreateMachine.transition("open", { type: "submit" });
   expect(submitting.state).toBe("submitting");
+  expect(submitting.effects).toEqual([{ type: "begin-submit" }]);
   expect(projectCreateMachine.transition("submitting", { type: "submit" }).error).toBe("busy");
-  expect(projectCreateMachine.transition("open", { type: "submit-invalid", error: "请填写项目名称。" }).state).toBe("error");
-  expect(projectCreateMachine.transition("submitting", { type: "submit-failed", error: "失败" }).state).toBe("error");
+  const invalid = projectCreateMachine.transition("open", { type: "submit-invalid", error: "请填写项目名称。" });
+  expect(invalid.state).toBe("error");
+  expect(invalid.effects).toEqual([{ type: "end-submit" }, { type: "set-error", detail: "请填写项目名称。" }]);
+  const failed = projectCreateMachine.transition("submitting", { type: "submit-failed", error: "失败" });
+  expect(failed.state).toBe("error");
+  expect(failed.effects).toEqual([{ type: "end-submit" }, { type: "set-error", detail: "失败" }]);
   expect(projectCreateMachine.transition("open", { type: "submit-failed", error: "失败" }).error).toBe("not-submitting");
   const ok = projectCreateMachine.transition("submitting", { type: "submit-success" });
   expect(ok.state).toBe("closed");
-  expect(ok.effects?.map((effect) => effect.type)).toEqual(["close-sheet", "reset-draft"]);
+  expect(ok.effects?.map((effect) => effect.type)).toEqual(["close-sheet", "reset-draft", "end-submit"]);
   expect(projectCreateMachine.transition("closed", { type: "close" }).error).toBe("already-closed");
   expect(projectCreateMachine.transition("submitting", { type: "close" }).error).toBe("busy");
-  expect(projectCreateMachine.transition("open", { type: "close" }).effects).toEqual([{ type: "close-sheet" }, { type: "reset-draft" }]);
+  expect(projectCreateMachine.transition("open", { type: "close" }).effects).toEqual([{ type: "close-sheet" }, { type: "reset-draft", detail: "" }]);
 });
 
 // ---------------------------------------------------------------------------
@@ -265,8 +263,15 @@ test("work-draft-panel: draft facts cover all seven states and the abandon flow"
   expect(draftMachine.transition("open", { type: "abandon-open" }).state).toBe("abandon-confirm");
   expect(draftMachine.transition("closed", { type: "abandon-open" }).error).toBe("closed");
   expect(draftMachine.transition("abandon-confirm", { type: "abandon-open" }).error).toBe("already-confirming");
-  expect(draftMachine.transition("abandon-confirm", { type: "abandon-cancel" }).state).toBe("created-retry");
+  // Cancel returns the pre-dialog state passed by the caller (never
+  // `created-retry`): a draft whose retry failed resumes `created-retry`, an
+  // ordinary open draft resumes `open`.
+  expect(draftMachine.transition("abandon-confirm", { type: "abandon-cancel", resume: "created-retry" }).state).toBe("created-retry");
+  expect(draftMachine.transition("abandon-confirm", { type: "abandon-cancel", resume: "open" }).state).toBe("open");
+  expect(draftMachine.transition("abandon-confirm", { type: "abandon-cancel" }).state).toBe("open");
   expect(draftMachine.transition("open", { type: "abandon-cancel" }).error).toBe("not-confirming");
+  expect(draftMachine.transition("open", { type: "abandon-open" }).effects).toEqual([{ type: "open-abandon" }]);
+  expect(draftMachine.transition("abandon-confirm", { type: "abandon-cancel", resume: "created-retry" }).effects).toEqual([{ type: "close-abandon" }]);
   const confirm = draftMachine.transition("abandon-confirm", { type: "abandon-confirm" });
   expect(confirm.state).toBe("submitting");
   expect(confirm.effects).toEqual([{ type: "abandon" }]);
@@ -295,8 +300,6 @@ test("session-list: facts cover every state including search-empty and denied", 
   }
   expect(sessionListMachine.transition("ready", { type: "refresh-start" }).effects).toEqual([{ type: "refresh" }]);
   expect(sessionListMachine.transition("loading", { type: "refresh-start" }).error).toBe("already-loading");
-  expect(sessionListMachine.transition("refreshing", { type: "refresh-end" }).state).toBe("ready");
-  expect(sessionListMachine.transition("ready", { type: "refresh-end" }).error).toBe("not-refreshing");
   expect(sessionListMachine.transition("ready", { type: "query-change", query: "a" }).effects).toEqual([
     { type: "set-query", detail: "a" },
     { type: "clear-search" },
@@ -305,17 +308,25 @@ test("session-list: facts cover every state including search-empty and denied", 
     { type: "set-query", detail: "发布" },
     { type: "search", detail: "发布" },
   ]);
-  expect(sessionListMachine.transition("ready", { type: "source-select", source: "mine" }).effects).toEqual([
-    { type: "set-source", detail: "mine" },
+  expect(sessionListMachine.transition("ready", { type: "query-clear" }).effects).toEqual([
+    { type: "set-query", detail: "" },
+    { type: "clear-search" },
   ]);
-  expect(sessionListMachine.transition("ready", { type: "source-select", source: "x" as never }).error).toBe("unknown-source");
   expect([...SESSION_LIST_STATES].sort()).toEqual(["denied", "empty", "error", "loading", "ready", "refreshing", "search-empty"]);
 });
 
 test("session-source: all/mine/shared transitions and rejection", () => {
   expect(sessionSourceMachine.initial).toBe("all");
-  expect(sessionSourceMachine.transition("all", { type: "select", source: "shared" })).toEqual({ state: "shared" });
-  expect(sessionSourceMachine.transition("shared", { type: "sync", source: "mine" })).toEqual({ state: "mine" });
+  expect(sessionSourceMachine.transition("all", { type: "select", source: "shared" })).toEqual({
+    state: "shared",
+    effects: [{ type: "set-source", detail: "shared" }],
+  });
+  expect(sessionSourceMachine.transition("shared", { type: "select", source: "mine" })).toEqual({
+    state: "mine",
+    effects: [{ type: "set-source", detail: "mine" }],
+  });
+  expect(sessionSourceStateOf({ source: "mine" })).toBe("mine");
+  expect(sessionSourceStateOf({ source: "bogus" })).toBe("all");
   expect(sessionSourceMachine.transition("all", { type: "select", source: "bad" as never }).error).toBe("unknown-source");
   expect([...SESSION_SOURCE_STATES].sort()).toEqual(["all", "mine", "shared"]);
 });
@@ -342,16 +353,26 @@ test("session-status-pane: facts cover all ten states", () => {
     expect(`${expected}:${statusPaneStateOf({ ...base, ...facts })}`).toBe(`${expected}:${expected}`);
     expect(statusPaneMachine.transition("empty", { type: "facts", facts: { ...base, ...facts } }).state).toBe(expected);
   }
+  // Facts sync never emits reads (no refetch loop once facts drive state).
   const ready = statusPaneMachine.transition("ready", { type: "facts", facts: base });
-  expect(ready.effects).toEqual([
-    { type: "load-plugins" },
+  expect(ready.effects).toBeUndefined();
+  // Only the active-session change asks for the plugin/deliverables reads.
+  expect(statusPaneMachine.transition("empty", { type: "session-activated", sessionId: "s1" }).effects).toEqual([
+    { type: "load-plugins", detail: "session" },
     { type: "ensure-deliverables", detail: "s1" },
   ]);
+  expect(statusPaneMachine.transition("ready", { type: "session-activated", sessionId: "" }).error).toBe("missing-session");
+  expect(statusPaneMachine.transition("ready", { type: "plugins-retry" }).effects).toEqual([{ type: "load-plugins", detail: "retry" }]);
+  expect(statusPaneMachine.transition("ready", { type: "refresh-deliverables" }).effects).toEqual([{ type: "refresh-deliverables" }]);
   // The empty pane issues no reads.
   expect(statusPaneMachine.transition("empty", { type: "facts", facts: { ...base, activeSessionId: null } }).effects).toBeUndefined();
-  expect(statusPaneMachine.transition("ready", { type: "preview-open" }).state).toBe("preview-open");
-  expect(statusPaneMachine.transition("empty", { type: "preview-open" }).error).toBe("empty");
+  expect(statusPaneMachine.transition("empty", { type: "plugins-retry" }).error).toBe("empty");
+  expect(statusPaneMachine.transition("ready", { type: "preview-open", path: "a/b.md" }).state).toBe("preview-open");
+  expect(statusPaneMachine.transition("ready", { type: "preview-open", path: "a/b.md" }).effects).toEqual([{ type: "open-preview", detail: "a/b.md" }]);
+  expect(statusPaneMachine.transition("ready", { type: "preview-open", path: "" }).error).toBe("missing-path");
+  expect(statusPaneMachine.transition("empty", { type: "preview-open", path: "a" }).error).toBe("empty");
   expect(statusPaneMachine.transition("preview-open", { type: "preview-close" }).state).toBe("ready");
+  expect(statusPaneMachine.transition("preview-open", { type: "preview-close" }).effects).toEqual([{ type: "close-preview" }]);
   expect(statusPaneMachine.transition("ready", { type: "preview-close" }).error).toBe("not-preview-open");
   expect([...STATUS_PANE_STATES].sort()).toEqual([
     "deliverables-denied", "deliverables-empty", "deliverables-error", "deliverables-loading",
@@ -374,18 +395,6 @@ test("workspace-columns: three layouts, toggle/close rejections and width persis
     expect(`${expected}:${workspaceColumnsStateOf(facts)}`).toBe(`${expected}:${expected}`);
     expect(columnsMachine.transition("split", { type: "facts", facts }).state).toBe(expected);
   }
-  const opened = columnsMachine.transition("split", { type: "pane-toggle" });
-  expect(opened.state).toBe("split-with-side-pane");
-  expect(opened.effects).toEqual([{ type: "pane-intent", detail: "open" }]);
-  const closed = columnsMachine.transition("split-with-side-pane", { type: "pane-toggle" });
-  expect(closed.state).toBe("split");
-  expect(closed.effects).toEqual([{ type: "pane-intent", detail: "close" }]);
-  expect(columnsMachine.transition("single-column", { type: "pane-toggle" }).error).toBe("single-column");
-  expect(columnsMachine.transition("split", { type: "pane-close" }).error).toBe("not-open");
-  expect(columnsMachine.transition("split-with-side-pane", { type: "pane-close" })).toEqual({
-    state: "split",
-    effects: [{ type: "pane-intent", detail: "close" }],
-  });
   expect(columnsMachine.transition("split", { type: "width-sidebar", width: 264 }).effects).toEqual([
     { type: "persist-width", detail: "secondaryNav:264" },
   ]);
@@ -414,7 +423,6 @@ test("row-interaction: precedence menu-open > focus > hover and fact fold", () =
   expect(rowInteractionStateOf(menu)).toBe("menu-open");
   const closed = rowInteractionFactsAfter(menu, { type: "menu-close" });
   expect(rowInteractionStateOf(closed)).toBe("focus");
-  expect(rowInteractionFactsAfter(closed, { type: "reset" })).toEqual({ hovered: false, focused: false, menuOpen: false });
 
   // Phase transitions for the single-fact path.
   expect(rowMachine.transition("rest", { type: "hover-enter" }).state).toBe("hover");
@@ -424,7 +432,6 @@ test("row-interaction: precedence menu-open > focus > hover and fact fold", () =
   expect(rowMachine.transition("focus", { type: "menu-open" }).state).toBe("menu-open");
   expect(rowMachine.transition("menu-open", { type: "hover-leave" }).state).toBe("menu-open");
   expect(rowMachine.transition("menu-open", { type: "menu-close" }).state).toBe("rest");
-  expect(rowMachine.transition("focus", { type: "reset" }).state).toBe("rest");
   expect(rowMachine.transition("rest", { type: "facts", facts: focused }).state).toBe("focus");
   expect([...ROW_INTERACTION_STATES].sort()).toEqual(["focus", "hover", "menu-open", "rest"]);
 });

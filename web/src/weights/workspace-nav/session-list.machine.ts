@@ -28,12 +28,10 @@ export function sessionListStateOf(facts: SessionListFacts): SessionListState {
 export type SessionListEvent =
   | { readonly type: "facts"; readonly facts: SessionListFacts }
   | { readonly type: "refresh-start" }
-  | { readonly type: "refresh-end" }
   | { readonly type: "query-change"; readonly query: string }
-  | { readonly type: "query-clear" }
-  | { readonly type: "source-select"; readonly source: "all" | "mine" | "shared" };
+  | { readonly type: "query-clear" };
 
-export type SessionListEffectType = "search" | "clear-search" | "set-query" | "set-source" | "refresh";
+export type SessionListEffectType = "search" | "clear-search" | "set-query" | "refresh";
 
 const accepted = (state: SessionListState, effects?: readonly WeightEffect<SessionListEffectType>[]): WeightStep<SessionListState> =>
   effects && effects.length > 0 ? { state, effects } : { state };
@@ -51,9 +49,6 @@ export const machine: WeightMachine<SessionListState, SessionListEvent> = {
       case "refresh-start":
         if (state === "loading") return rejected(state, "already-loading");
         return accepted(state, [{ type: "refresh" }]);
-      case "refresh-end":
-        if (state !== "refreshing") return rejected(state, "not-refreshing");
-        return accepted("ready");
       case "query-change": {
         const effects: WeightEffect<SessionListEffectType>[] = [{ type: "set-query", detail: event.query }];
         if (event.query.trim().length >= 2) effects.push({ type: "search", detail: event.query.trim() });
@@ -62,9 +57,6 @@ export const machine: WeightMachine<SessionListState, SessionListEvent> = {
       }
       case "query-clear":
         return accepted(state, [{ type: "set-query", detail: "" }, { type: "clear-search" }]);
-      case "source-select":
-        if (event.source !== "all" && event.source !== "mine" && event.source !== "shared") return rejected(state, "unknown-source");
-        return accepted(state, [{ type: "set-source", detail: event.source }]);
       default:
         return rejected(state, "unknown-event");
     }

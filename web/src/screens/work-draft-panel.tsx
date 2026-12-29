@@ -29,9 +29,9 @@ import { Composer, clearComposerForAccount, composerAttachments, composerDraft, 
 import { EmptyConversation } from "./messages";
 import { BotMark } from "./books/bot-mark";
 import { StateNote, isMobile, touchStyle } from "./books/common";
-import { createWeightController } from "../weights/runtime";
+import { createDerivedWeightController, draftAbandonOpen } from "../weights/workspace-nav/runtime";
 import { machine as draftMachine, workDraftPanelStateOf, type WorkDraftPanelFacts, type WorkDraftPanelState } from "../weights/workspace-nav/work-draft-panel.machine";
-import { draftAbandonOpen } from "../data/work-navigation-view";
+import { WorkDraftPanelFace } from "../weights/workspace-nav/faces";
 import type { WeightPort } from "../weights/types";
 
 // Logout/account switch clears the draft store; the one shared composer must
@@ -53,18 +53,6 @@ export function WorkDraftPanel(props: {
   // The draft page's phase (open / submitting / error / created-retry / denied
   // / abandon-confirm / closed) is the WorkDraftPanelMachine's; its facts are
   // synced from the store + the abandon dialog flag below.
-  const draftPort: WeightPort = {
-    abandon: () => {
-      draftAbandonOpen.set(false);
-      void workDraft.abandon(props.botId).then((ok) => {
-        if (!ok) return;
-        const prior = workDraft.takeSuspendedComposer();
-        if (prior) prefillComposer(prior.text, prior.pending);
-        else clearComposerForAccount();
-      });
-    },
-  };
-  const draftController = createWeightController<WorkDraftPanelState, Parameters<typeof draftMachine.transition>[1]>(draftMachine, draftPort);
   const draftFacts = (): WorkDraftPanelFacts => ({
     botId: workDraft.botId(),
     submitting: workDraft.submitting() === props.botId,
@@ -80,20 +68,35 @@ export function WorkDraftPanel(props: {
             : null,
     abandonOpen: draftAbandonOpen(),
   });
-  effect(() => {
-    untracked(() => draftController.dispatch({ type: "facts", facts: draftFacts() }));
-  });
-  const draftPhase = () => workDraftPanelStateOf(draftFacts());
+  const draftPort: WeightPort = {
+    "open-abandon": () => draftAbandonOpen.set(true),
+    "close-abandon": () => draftAbandonOpen.set(false),
+    abandon: () => {
+      draftAbandonOpen.set(false);
+      void workDraft.abandon(props.botId).then((ok) => {
+        if (!ok) return;
+        const prior = workDraft.takeSuspendedComposer();
+        if (prior) prefillComposer(prior.text, prior.pending);
+        else clearComposerForAccount();
+      });
+    },
+  };
+  const draftController = createDerivedWeightController(draftMachine, () => workDraftPanelStateOf(draftFacts()), draftPort);
+  // The dialog's cancel must land back on the state the page was in before
+  // the dialog opened (not on `created-retry`): the derived facts know that
+  // pre-dialog phase and pass it as `resume`.
+  let preDialogPhase: WorkDraftPanelState = "open";
+  const draftPhase = () => draftController.state();
   const busy = () => draftPhase() === "submitting" || workDraft.submitting() === props.botId;
   // The detail row's real state decides: an archived row or a decision model
   // never gets an input, no matter what the capability gate would say.
-  const abandonOpen = () => draftAbandonOpen();
+  const abandonOpen = () => draftPhase() === "abandon-confirm";
   const setAbandonOpen = (open: boolean) => {
-    draftAbandonOpen.set(open);
     if (open) {
+      preDialogPhase = draftPhase() === "abandon-confirm" ? preDialogPhase : draftPhase();
       draftController.dispatch({ type: "abandon-open" });
     } else {
-      draftController.dispatch({ type: "abandon-cancel" });
+      draftController.dispatch({ type: "abandon-cancel", resume: preDialogPhase });
     }
   };
   const writable = () =>
@@ -154,6 +157,7 @@ export function WorkDraftPanel(props: {
   };
   return (
     <View testID="work-draft-page" style={{ flex: 1, minWidth: 0, minHeight: 0, flexDirection: "column" }}>
+      <WorkDraftPanelFace facts={draftFacts} markerOnly />
       <View
         style={{
           height: isMobile() ? rowHeight.band : WORKSPACE_SHELL_HEADER_HEIGHT_PX,

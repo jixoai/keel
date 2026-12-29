@@ -33,23 +33,17 @@ export function workNavigationStateOf(facts: WorkNavigationFacts): WorkNavigatio
 
 export type WorkNavigationEvent =
   | { readonly type: "facts"; readonly facts: WorkNavigationFacts }
-  | { readonly type: "mode-select"; readonly mode: "bots" | "projects" | "sessions" }
   | { readonly type: "query-change"; readonly query: string }
   | { readonly type: "query-clear" }
   | { readonly type: "sandbox-open"; readonly projectId: string }
-  | { readonly type: "sandbox-close" }
-  | { readonly type: "active-sync"; readonly sessionId: string | null };
+  | { readonly type: "sandbox-close" };
 
 export type WorkNavigationEffectType =
-  | "persist-mode"
-  | "clear-selection"
-  | "ensure-data"
   | "set-query"
   | "search"
   | "clear-search"
   | "open-sandbox"
-  | "close-sandbox"
-  | "sync-active";
+  | "close-sandbox";
 
 const accepted = (state: WorkNavigationState, effects?: readonly WeightEffect<WorkNavigationEffectType>[]): WeightStep<WorkNavigationState> =>
   effects && effects.length > 0 ? { state, effects } : { state };
@@ -64,13 +58,6 @@ export const machine: WeightMachine<WorkNavigationState, WorkNavigationEvent> = 
     switch (event.type) {
       case "facts":
         return accepted(workNavigationStateOf(event.facts));
-      case "mode-select":
-        if (event.mode !== "bots" && event.mode !== "projects" && event.mode !== "sessions") return rejected(state, "unknown-mode");
-        return accepted(state, [
-          { type: "persist-mode", detail: event.mode },
-          { type: "clear-selection" },
-          { type: "ensure-data", detail: event.mode },
-        ]);
       case "query-change": {
         const trimmed = event.query.trim();
         if (trimmed.length < 2) return accepted(state, [{ type: "set-query", detail: event.query }, { type: "clear-search" }]);
@@ -82,8 +69,6 @@ export const machine: WeightMachine<WorkNavigationState, WorkNavigationEvent> = 
         return event.projectId ? accepted(state, [{ type: "open-sandbox", detail: event.projectId }]) : rejected(state, "missing-project");
       case "sandbox-close":
         return accepted(state, [{ type: "close-sandbox" }]);
-      case "active-sync":
-        return accepted(state, [{ type: "sync-active", detail: event.sessionId ?? "" }]);
       default:
         return rejected(state, "unknown-event");
     }
