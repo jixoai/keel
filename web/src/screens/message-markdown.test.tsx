@@ -235,7 +235,7 @@ test("settled: 已完成回合显示已工作时间与真实思考秒数", async
   // Input at T0, first tool at T0+2s -> thinking 2s; the segment spans 6.4s.
   expect(screen).toContain("思考 · 持续了 2 秒");
   expect(screen).not.toContain("持续了几秒");
-  expect(screen).toContain("完成 · 6.4s");
+  expect(screen).toContain("完成, 6.4s");
   // Two work segments (a guide opened the second): the earlier segment's
   // settled header is labelled with its real elapsed span (T0 -> T0+6s).
   const guided = await runningHarness("completed-two");

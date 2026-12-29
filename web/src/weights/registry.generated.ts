@@ -7,6 +7,7 @@
 import type { WeightMeta } from "./types";
 import { domainWeights as domainWeights0 } from "./books/manifest";
 import { domainWeights as domainWeights1 } from "./example/manifest";
+import { domainWeights as domainWeights2 } from "./workspace-chat/manifest";
 
 export type WeightDomainEntry = {
   readonly module: string;
@@ -16,4 +17,5 @@ export type WeightDomainEntry = {
 export const weightDomainModules: readonly WeightDomainEntry[] = [
   { module: "./books/manifest", weights: domainWeights0 },
   { module: "./example/manifest", weights: domainWeights1 },
+  { module: "./workspace-chat/manifest", weights: domainWeights2 },
 ];

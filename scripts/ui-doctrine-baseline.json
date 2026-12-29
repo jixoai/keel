@@ -3,14 +3,14 @@
   "generatedAt": "2026-12-24",
   "scannedFiles": 270,
   "counts": {
-    "total": 585,
+    "total": 576,
     "byRule": {
       "no-colored-left-border": 2,
       "no-decorative-gradient": 1,
       "no-eyebrow-uppercase": 1,
       "no-flashing-dot": 2,
-      "no-generic-submit-button": 3,
-      "no-middot-separator": 532,
+      "no-generic-submit-button": 1,
+      "no-middot-separator": 525,
       "no-selected-weight-change": 2,
       "no-sparkles-icon": 3,
       "no-zero-padded-number": 39
@@ -3497,62 +3497,6 @@
       "message": "分隔符连词：·"
     },
     {
-      "file": "web/src/screens/composer-commands.tsx",
-      "rule": "no-middot-separator",
-      "fingerprint": "no-middot-separator|web/src/screens/composer-commands.tsx|4ca7df61540a",
-      "line": 221,
-      "message": "分隔符连词：· ${reason()}"
-    },
-    {
-      "file": "web/src/screens/messages.tsx",
-      "rule": "no-middot-separator",
-      "fingerprint": "no-middot-separator|web/src/screens/messages.tsx|1fdf0d90c37a",
-      "line": 387,
-      "message": "分隔符连词：·"
-    },
-    {
-      "file": "web/src/screens/messages.tsx",
-      "rule": "no-middot-separator",
-      "fingerprint": "no-middot-separator|web/src/screens/messages.tsx|223ca832b3e2",
-      "line": 455,
-      "message": "分隔符连词：· ${duration()}"
-    },
-    {
-      "file": "web/src/screens/messages.tsx",
-      "rule": "no-middot-separator",
-      "fingerprint": "no-middot-separator|web/src/screens/messages.tsx|6e5168609cfb",
-      "line": 602,
-      "message": "分隔符连词：· ${formatDuration(summary.durationMs)}"
-    },
-    {
-      "file": "web/src/screens/messages.tsx",
-      "rule": "no-middot-separator",
-      "fingerprint": "no-middot-separator|web/src/screens/messages.tsx|52263187f7ae",
-      "line": 605,
-      "message": "分隔符连词：· ↑${formatTokens(summary.tokensIn)} ↓${formatTokens(summar…"
-    },
-    {
-      "file": "web/src/screens/messages.tsx",
-      "rule": "no-generic-submit-button",
-      "fingerprint": "no-generic-submit-button|web/src/screens/messages.tsx|19744a996e55",
-      "line": 1508,
-      "message": "按钮写具体操作（当前「Submit」，approval.submit）"
-    },
-    {
-      "file": "web/src/screens/messages.tsx",
-      "rule": "no-generic-submit-button",
-      "fingerprint": "no-generic-submit-button|web/src/screens/messages.tsx|19744a996e55-2",
-      "line": 2081,
-      "message": "按钮写具体操作（当前「Submit」，approval.submit）"
-    },
-    {
-      "file": "web/src/screens/model-picker.tsx",
-      "rule": "no-middot-separator",
-      "fingerprint": "no-middot-separator|web/src/screens/model-picker.tsx|64c636e8a2c3",
-      "line": 239,
-      "message": "分隔符连词：${modelFacts(props.model())} · ${surfaceFact(props.model(),…"
-    },
-    {
       "file": "web/src/screens/plugins.tsx",
       "rule": "no-middot-separator",
       "fingerprint": "no-middot-separator|web/src/screens/plugins.tsx|1fdf0d90c37a",
@@ -3670,13 +3614,6 @@
       "fingerprint": "no-middot-separator|web/src/screens/sandbox-tree.tsx|1fdf0d90c37a-2",
       "line": 471,
       "message": "分隔符连词：·"
-    },
-    {
-      "file": "web/src/screens/session-freeze.tsx",
-      "rule": "no-middot-separator",
-      "fingerprint": "no-middot-separator|web/src/screens/session-freeze.tsx|e613f89b18e0",
-      "line": 125,
-      "message": "分隔符连词：${actor()} · ${reason()}"
     },
     {
       "file": "web/src/screens/session-list.tsx",

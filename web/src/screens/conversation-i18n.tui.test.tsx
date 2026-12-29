@@ -40,7 +40,7 @@ test("TUI: English conversation chrome — tool group, summary and timestamps", 
   expect(screen).not.toContain("个工具");
   expect(screen).not.toContain("工作中");
   // Run summary and turn times follow the interface language.
-  expect(screen).toMatch(/Completed ·/);
+  expect(screen).toMatch(/Completed,/);
   expect(screen).toMatch(/Just now|min ago/);
 
   // The tool group and family handles are English accessible names; the result
