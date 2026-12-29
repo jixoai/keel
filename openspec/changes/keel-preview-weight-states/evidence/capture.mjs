@@ -99,8 +99,16 @@ const tests = [
 
 // Snapshot the tracked tree BEFORE running gates/tests: nsh check/test rewrites
 // web/nsh.lock and web/kit/nsh.lock during the run, which is tool churn, not
-// source edits. The report's sourceDirty/hashes describe what was tested.
-const trackedDirty = execFileSync("git", ["status", "--porcelain", "--untracked-files=no"], { cwd: ROOT, encoding: "utf8" }).trim();
+// source edits. The report's sourceDirty/hashes describe what was tested, so
+// the generated evidence dir itself and the lockfiles are excluded.
+const evPrefix = `openspec/changes/${CHANGE}/evidence/`;
+const dirtyLines = execFileSync("git", ["status", "--porcelain", "--untracked-files=no"], { cwd: ROOT, encoding: "utf8" })
+  .split("\n")
+  .filter((line) => {
+    const file = line.slice(3).trim();
+    return file.length > 0 && !file.startsWith(evPrefix) && file !== "web/nsh.lock" && file !== "web/kit/nsh.lock";
+  });
+const trackedDirty = dirtyLines.join("\n");
 
 const gateResults = gates.map(([id, cmd, args, cwd]) => ({ id, ...sh(cmd, args, cwd) }));
 const testResults = tests.map(([id, files]) => ({ id, ...sh("nsh", ["test", "--target", "tui", ...files], WEB) }));
