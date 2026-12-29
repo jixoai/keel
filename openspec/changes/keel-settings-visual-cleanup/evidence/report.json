@@ -2,11 +2,11 @@
   "change": "keel-settings-visual-cleanup",
   "issue": "jixoai/keel#713",
   "provenance": {
-    "codeCommit": "8e5b3ac389ee1a35a5558a38fec8e4671d82b4a8",
+    "codeCommit": "468ccc3d7857bbf7788e97dabf0220b37ba1e446",
     "branch": "task/keel-713-settings-visual",
-    "base": "38d57f63e4f291c6822254aaa580a6acdf5fde1b",
+    "base": "121365683722117f547bbd1f26823a2fc9acd242",
     "dist": "packaged nsh package --target web (no machine-local path written)",
-    "generatedAt": "2026-12-29T15:48:33.546Z"
+    "generatedAt": "2026-12-29T17:51:27.695Z"
   },
   "matrix": {
     "viewports": [
@@ -23,50 +23,50 @@
     {
       "name": "1280-dark-settings-home",
       "file": "shots/1280-dark-settings-home.png",
-      "sha256": "62116fdee243e4bb",
-      "bytes": 134932
+      "sha256": "e4c1166ad3af843b",
+      "bytes": 135003
     },
     {
       "name": "1280-dark-about",
       "file": "shots/1280-dark-about.png",
-      "sha256": "52cd789b8da4eb12",
-      "bytes": 98192
+      "sha256": "30c78c289d592550",
+      "bytes": 99240
     },
     {
       "name": "1280-dark-models-advanced",
       "file": "shots/1280-dark-models-advanced.png",
-      "sha256": "3e3238dd468a895a",
-      "bytes": 143816
+      "sha256": "376b8648673b8ad5",
+      "bytes": 144697
     },
     {
       "name": "1280-dark-provider-presets",
       "file": "shots/1280-dark-provider-presets.png",
-      "sha256": "147712a81a5c26f8",
-      "bytes": 146231
+      "sha256": "5b738c002a651f6b",
+      "bytes": 146241
     },
     {
       "name": "1280-light-settings-home",
       "file": "shots/1280-light-settings-home.png",
-      "sha256": "2882cda045fce021",
-      "bytes": 453753
+      "sha256": "873b5ba3433098c8",
+      "bytes": 453690
     },
     {
       "name": "1280-light-about",
       "file": "shots/1280-light-about.png",
-      "sha256": "b80df4175ea01d68",
-      "bytes": 397179
+      "sha256": "0c377e5257f7e250",
+      "bytes": 412777
     },
     {
       "name": "1280-light-models-advanced",
       "file": "shots/1280-light-models-advanced.png",
-      "sha256": "d105326aecdc9ab5",
-      "bytes": 450459
+      "sha256": "68bd4d253bb5e67a",
+      "bytes": 458398
     },
     {
       "name": "1280-light-provider-presets",
       "file": "shots/1280-light-provider-presets.png",
-      "sha256": "363ebb20a05aef5e",
-      "bytes": 324369
+      "sha256": "c240c29504acde71",
+      "bytes": 324405
     },
     {
       "name": "390-dark-settings-home",
@@ -77,15 +77,15 @@
     {
       "name": "390-dark-about",
       "file": "shots/390-dark-about.png",
-      "sha256": "687961d70ee95a77",
-      "bytes": 56017
+      "sha256": "6efc62d375d6cb29",
+      "bytes": 61870
     }
   ],
   "assertions": [
     {
       "name": "tree hierarchy dark",
       "pass": true,
-      "detail": "{\"groupFont\":15,\"groupWeight\":\"600\",\"sectionFont\":null,\"sectionWeight\":null,\"selectedBg\":\"rgba(255, 255, 255, 0.07)\",\"selectedRail\":true}"
+      "detail": "{\"groupFont\":15,\"groupWeight\":\"600\",\"sectionFont\":13,\"sectionWeight\":\"400\",\"selectedBg\":\"rgba(255, 255, 255, 0.07)\",\"selectedRail\":true}"
     },
     {
       "name": "team direct group dark",
@@ -95,7 +95,7 @@
     {
       "name": "about brand+grid dark",
       "pass": true,
-      "detail": "{\"brand\":true,\"version\":true,\"versionFont\":16,\"facts\":true}"
+      "detail": "{\"brand\":true,\"version\":true,\"versionText\":\"0.38.0\",\"versionFontMeasured\":16,\"facts\":true}"
     },
     {
       "name": "about honest empty dark",
@@ -108,14 +108,19 @@
       "detail": "{\"home\":true,\"back\":false,\"homeLabel\":\"设置首页\"}"
     },
     {
-      "name": "update copy dark",
+      "name": "update card status+action dark",
       "pass": true,
-      "detail": "update card"
+      "detail": "{\"card\":true,\"cardText\":\"更新检查 GitHub Releases，下载并校验安装包。当前版本 demo未检查检查更新镜像与自定义清单配置更新镜像与自定义清单地址；留空则直连。\",\"versionText\":\"当前版本 demo\",\"check\":true,\"checkDisabled\":\"\",\"advanced\":true}"
     },
     {
       "name": "advanced collapsible copy dark",
       "pass": true,
-      "detail": "{\"exists\":true,\"triggerLabel\":\"原始配置文档\",\"desc\":\"原始配置文档直接编辑整份配置，保存后立即生效。服务商列表、模型规则与默认选择都在这里；服务端按字段列出拒绝原因。\"}"
+      "detail": "{\"exists\":true,\"triggerLabel\":\"原始配置文档\",\"desc\":\"原始配置文档直接编辑整份配置，保存后立即生效。服务商列表、模型规则与默认选择都在这里；服务端按字段列出拒绝原因。\",\"rootBg\":\"rgba(0, 0, 0, 0)\",\"rootShadow\":\"none\",\"rootRadius\":\"0px\",\"host\":true}"
+    },
+    {
+      "name": "advanced one border layer dark",
+      "pass": true,
+      "detail": "{\"host\":true,\"rootBg\":\"rgba(0, 0, 0, 0)\",\"rootShadow\":\"none\",\"rootRadius\":\"0px\"}"
     },
     {
       "name": "provider logo safe-padding (lg)",
@@ -130,7 +135,7 @@
     {
       "name": "tree hierarchy light",
       "pass": true,
-      "detail": "{\"groupFont\":15,\"groupWeight\":\"600\",\"sectionFont\":null,\"sectionWeight\":null,\"selectedBg\":\"rgba(41, 46, 56, 0.09)\",\"selectedRail\":true}"
+      "detail": "{\"groupFont\":15,\"groupWeight\":\"600\",\"sectionFont\":13,\"sectionWeight\":\"400\",\"selectedBg\":\"rgba(41, 46, 56, 0.09)\",\"selectedRail\":true}"
     },
     {
       "name": "team direct group light",
@@ -140,7 +145,7 @@
     {
       "name": "about brand+grid light",
       "pass": true,
-      "detail": "{\"brand\":true,\"version\":true,\"versionFont\":16,\"facts\":true}"
+      "detail": "{\"brand\":true,\"version\":true,\"versionText\":\"0.38.0\",\"versionFontMeasured\":16,\"facts\":true}"
     },
     {
       "name": "about honest empty light",
@@ -153,14 +158,19 @@
       "detail": "{\"home\":true,\"back\":false,\"homeLabel\":\"设置首页\"}"
     },
     {
-      "name": "update copy light",
+      "name": "update card status+action light",
       "pass": true,
-      "detail": "update card"
+      "detail": "{\"card\":true,\"cardText\":\"更新检查 GitHub Releases，下载并校验安装包。当前版本 demo未检查检查更新镜像与自定义清单配置更新镜像与自定义清单地址；留空则直连。\",\"versionText\":\"当前版本 demo\",\"check\":true,\"checkDisabled\":\"\",\"advanced\":true}"
     },
     {
       "name": "advanced collapsible copy light",
       "pass": true,
-      "detail": "{\"exists\":true,\"triggerLabel\":\"原始配置文档\",\"desc\":\"原始配置文档直接编辑整份配置，保存后立即生效。服务商列表、模型规则与默认选择都在这里；服务端按字段列出拒绝原因。\"}"
+      "detail": "{\"exists\":true,\"triggerLabel\":\"原始配置文档\",\"desc\":\"原始配置文档直接编辑整份配置，保存后立即生效。服务商列表、模型规则与默认选择都在这里；服务端按字段列出拒绝原因。\",\"rootBg\":\"rgba(0, 0, 0, 0)\",\"rootShadow\":\"none\",\"rootRadius\":\"0px\",\"host\":true}"
+    },
+    {
+      "name": "advanced one border layer light",
+      "pass": true,
+      "detail": "{\"host\":true,\"rootBg\":\"rgba(0, 0, 0, 0)\",\"rootShadow\":\"none\",\"rootRadius\":\"0px\"}"
     },
     {
       "name": "390 about fits",
@@ -170,21 +180,19 @@
     {
       "name": "390 about honest empty",
       "pass": true,
-      "detail": "Keel\n智能体集群的龙骨，通用 Agent\n无状态运行时底座\n0.38.0\n版本\n0.38.0\n构建\n本机开发构建\n在线\n在线\n运行环境\nMozilla/5.0 (Macintosh;\nIntel Mac OS X 10_15_7)\nAppleWebKit/537.36\n(KHTML, like Gecko)\nHeadlessChrome/149.0.0.0\nSafari/537.36\n来源\nh"
+      "detail": "Keel\n智能体集群的龙骨，通用 Agent\n无状态运行时底座\n0.38.0\n版本\n0.38.0\n构建\n本机开发构建\n在线\n在线\n运行环境\nMozilla/5.0 (Macintosh; Intel Mac\nOS X 10_15_7)\nAppleWebKit/537.36 (KHTML,\nlike Gecko)\nHeadlessChrome/149.0.0.0\nSafari/537.36\n来源\nh"
     },
     {
       "name": "Q11 light ≠ dark surface",
       "pass": true,
-      "detail": "62116fdee243e4bb vs 2882cda045fce021"
+      "detail": "e4c1166ad3af843b vs 873b5ba3433098c8"
     }
   ],
   "summary": {
     "captures": 10,
-    "assertions": 19,
+    "assertions": 21,
     "failed": 0,
-    "uncovered": 1
+    "uncovered": 0
   },
-  "uncovered": [
-    "Q7 sg Collapsible 双层边框根因：上游 jixoai/nsh-solid-glass PR #186/tag 已合并；本分支未 bump sg pin，Q7 不在本次 Keel 侧覆盖内"
-  ]
+  "uncovered": []
 }
