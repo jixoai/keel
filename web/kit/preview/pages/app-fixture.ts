@@ -24,6 +24,7 @@ import { boardStore } from "../../../src/data/board";
 import { workNavigation } from "../../../src/data/work-navigation";
 import { resetSharesForTest } from "../../../src/data/shares";
 import { resetSandboxesForTest } from "../../../src/screens/sandbox-tree";
+import { setSandboxFetch } from "../../../src/data/sandboxes";
 import { paletteOpen, closePalette } from "../../../src/screens/command-palette";
 import { pickerOpen } from "../../../src/screens/model-picker";
 import { cancelConfirm } from "../../../src/screens/delete-dialog";
@@ -44,15 +45,38 @@ let installedFetch: FetchLike | null = null;
 /** Per-scenario scripted read failure for the shared SettingsApi fetch: a
  * real 5xx/403 answer from the server's routes, never a mocked screen signal. */
 let scriptedFailure: { routes: readonly string[]; status: number; error: string } | null = null;
+/** Per-route scripted responses for the shared fetch: a route can stay pending
+ * (real in-flight state) or answer a chosen body/status (empty document,
+ * missing registry, …) instead of the fixture's default answer. */
+export type AppFixtureRouteScript = Readonly<Record<string, { readonly status?: number; readonly body?: unknown; readonly pending?: boolean }>>;
+let scriptedRoutes: AppFixtureRouteScript | null = null;
 
 export function setAppFixtureFailure(failure: { routes: readonly string[]; status: number; error: string } | null): void {
   scriptedFailure = failure;
+}
+
+export function setAppFixtureRoutes(routes: AppFixtureRouteScript | null): void {
+  scriptedRoutes = routes;
 }
 
 /** The single FixtureClient of this preview process. */
 export function appFixtureClient(): FixtureClient {
   fixture ??= new FixtureClient();
   return fixture;
+}
+
+/** The real fixture client with a few methods scripted for one preview state:
+ * every other read still goes to the FixtureClient, so a state that only needs
+ * one route to hang/fail (e.g. a run ledger read) does not fake the rest. */
+export function scriptedIdentityClient(overrides: Record<string, unknown>): never {
+  const client = appFixtureClient();
+  return new Proxy(client, {
+    get(target, prop, receiver) {
+      if (typeof prop === "string" && Object.prototype.hasOwnProperty.call(overrides, prop)) return overrides[prop];
+      const value = Reflect.get(target, prop, receiver);
+      return typeof value === "function" ? value.bind(target) : value;
+    },
+  }) as never;
 }
 
 /** The fetch the settings client shares: one route table over FixtureClient. */
@@ -67,6 +91,11 @@ function fixtureFetch(): FetchLike {
       try { return JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>; } catch { return {}; }
     };
     if (scriptedFailure && scriptedFailure.routes.includes(path)) return json(scriptedFailure.status, { error: scriptedFailure.error });
+    if (scriptedRoutes && scriptedRoutes[path]) {
+      const script = scriptedRoutes[path]!;
+      if (script.pending === true) return new Promise<Response>(() => {});
+      return json(script.status ?? 200, script.body ?? {});
+    }
     try {
       if (method === "GET" && path === "/v1/auth/whoami") return json(200, await client.whoami());
       if (method === "GET" && path === "/v1/capabilities") return json(200, await client.capabilities());
@@ -156,6 +185,14 @@ export async function applyFixturePermissions(deny: readonly string[] = []): Pro
  * outlive a mount in the preview process). */
 export function resetAppPreview(): void {
   scriptedFailure = null;
+  scriptedRoutes = null;
+  const client = appFixtureClient();
+  store.setIdentityTransport(client);
+  store.setBoardTransport(client);
+  store.setPluginTransport(client);
+  store.setSkillsTransport(client);
+  store.setCommandTransport(client);
+  setSandboxFetch(null);
   closePalette();
   paletteOpen.set(false);
   pickerOpen.set(false);

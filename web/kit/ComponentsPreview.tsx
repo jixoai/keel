@@ -1,4 +1,4 @@
-import { Scroll, batch, setColorScheme, Text, UrlScheme, View, signal, windowSize, type JSX } from "nsh";
+import { Scroll, batch, effect, setColorScheme, Text, UrlScheme, View, signal, windowSize, type JSX } from "nsh";
 import { Combobox } from "../src/ui/kit/components/combobox";
 import { Select } from "../src/ui/kit/components/select";
 import { color, radius, space, typeScale, weight } from "../src/ui/kit/tokens";
@@ -84,23 +84,23 @@ function Choice(props: { label: string; value: string; values: string[]; onChang
   return <Select accessibilityLabel={props.label} items={props.values.map((value) => ({ value, title: value }))} value={props.value} onChange={(value) => { if (value) props.onChange(value); }} />;
 }
 
-/** Visible full-row anchor for the selected entry's metadata (the sg
- * PreviewPanel already draws its own rail, pickers, bay and metadata card; the
- * host keeps a section-scoped entry list for a reviewer scanning one group). */
-function SectionEntries(props: { entries: readonly PreviewCatalogEntry[] }) {
+/** The visible anchor card for the selected entry (the sg PreviewPanel owns
+ * the rail, pickers, bay and metadata; the host keeps one compact card for the
+ * selected entry so a reviewer can read its source/states/variants at a glance
+ * and the shell's in-card dock clearance stays measurable above the ramp). */
+function SelectedEntryAnchor(props: { entries: readonly PreviewCatalogEntry[]; selectedId: string }) {
+  const selected = () => props.entries.find((entry) => entry.id === props.selectedId) ?? props.entries[0];
   return (
-    <View style={{ flex: 1, minHeight: 0 }}>
-      <Scroll testID="preview-review-scroll" style={{ flex: 1 }} contentStyle={{ padding: space.xl, gap: space.md, paddingBottom: space.xl + DOCK_HEIGHT + DOCK_RAMP_HEIGHT }}>
+    <View style={{ flexShrink: 0, minHeight: 0 }}>
+      <Scroll testID="preview-review-scroll" style={{ flexShrink: 0, maxHeight: 168 }} contentStyle={{ padding: space.xl, gap: space.md, paddingBottom: space.xl + DOCK_HEIGHT + DOCK_RAMP_HEIGHT }}>
         <Text testID="preview-review-count" style={{ fontSize: typeScale.sm, fontWeight: weight.semibold, color: color.foreground }}>
           {`${props.entries.length} 项 · Keel-Weights 每个状态机状态可在面板上方 Variant/State 切换`}
         </Text>
-        {props.entries.map((entry) => (
-          <View testID={`preview-entry-card-${entry.id}`} style={{ padding: space.md, gap: space.xs, borderWidth: 1, borderColor: color.border, borderRadius: radius.md, backgroundColor: color.card }}>
-            <Text style={{ fontSize: typeScale.sm, fontWeight: weight.semibold, color: color.foreground }}>{`${entry.name} · ${entry.tags?.[0] ?? "page"} · ${entry.category}`}</Text>
-            <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>{`${entry.summary ?? ""}`}</Text>
-            <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>{`states: ${entry.states.join(",") || "—"} · variants: ${entry.variants.map((variant) => variant.id).join(",")}`}</Text>
-          </View>
-        ))}
+        <View testID={`preview-entry-card-${selected().id}`} style={{ padding: space.md, gap: space.xs, borderWidth: 1, borderColor: color.border, borderRadius: radius.md, backgroundColor: color.card }}>
+          <Text style={{ fontSize: typeScale.sm, fontWeight: weight.semibold, color: color.foreground }}>{`${selected().name} · ${selected().tags?.[0] ?? "page"} · ${selected().category}`}</Text>
+          <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>{`${selected().summary ?? ""}`}</Text>
+          <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>{`states: ${selected().states.join(",") || "—"} · variants: ${selected().variants.map((variant) => variant.id).join(",")}`}</Text>
+        </View>
       </Scroll>
     </View>
   );
@@ -163,6 +163,21 @@ const panelLabels = {
 function DefaultReview(props: { previewRegistry?: Record<string, unknown>; previewSources?: Record<string, string> }) {
   const localCatalog = buildCatalog(props.previewRegistry);
   const entries = () => entriesInSection(sectionFilter());
+  // Mirror the PreviewPanel's selection for the anchor card. The panel owns
+  // its selection signals; `onEntryIntent` reports every rail/picker choice,
+  // and a section change resets both the panel and this mirror to the first
+  // entry of the new list. A `?entry=` deep link seeds the selection (weight
+  // ids included) so the card and bay agree on first paint.
+  const requested = params.get("entry");
+  const initial = entries().find((entry) => entry.id === requested)?.["id"] ?? entries()[0]?.id ?? "";
+  const selectedId = signal(initial);
+  let lastSection = sectionFilter();
+  effect(() => {
+    const section = sectionFilter();
+    if (section === lastSection) return;
+    lastSection = section;
+    selectedId.set(entries()[0]?.id ?? "");
+  });
   const categories = (): readonly PreviewCatalogCategory[] => {
     const section = sectionFilter();
     if (section === "all") return catalog.categories;
@@ -187,8 +202,9 @@ function DefaultReview(props: { previewRegistry?: Record<string, unknown>; previ
           labels={panelLabels}
           testID="preview-panel"
           style={{ flex: 1, minHeight: 0 }}
+          onEntryIntent={(id) => selectedId.set(id)}
         />
-        <SectionEntries entries={entries()} />
+        <SelectedEntryAnchor entries={entries()} selectedId={selectedId()} />
       </View>
     </View>
   );
