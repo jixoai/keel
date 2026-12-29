@@ -65,6 +65,8 @@ type CSVManifest struct {
 		SHA256        string      `json:"sha256"`
 		Bytes         int         `json:"bytes"`
 		BrandIcons    int         `json:"brandIcons"`
+		AgentIcons    int         `json:"agentIcons"`
+		Pack          *IconPack   `json:"pack"`
 		BundledAssets []IconAsset `json:"bundledAssets"`
 	} `json:"icons"`
 	Artifact struct {
@@ -84,7 +86,20 @@ type CSVManifest struct {
 	GeneratedBy string `json:"generatedBy"`
 }
 
-// IconAsset is one bundled creator mark in the manifest.
+// IconPack is the pinned models-json icon pack (issue #710) the bundled marks
+// were validated against: the release ZIP and its embedded manifest.
+type IconPack struct {
+	Name           string `json:"name"`
+	Release        string `json:"release"`
+	URL            string `json:"url"`
+	SHA256         string `json:"sha256"`
+	Bytes          int    `json:"bytes"`
+	ManifestSHA256 string `json:"manifestSha256"`
+	ManifestBytes  int    `json:"manifestBytes"`
+}
+
+// IconAsset is one bundled mark in the manifest: a pack-derived brand creator
+// mark (first) or one of the icon pack's agent marks.
 type IconAsset struct {
 	IconName     string `json:"iconName"`
 	Title        string `json:"title"`
@@ -1371,6 +1386,21 @@ func decodeCSVManifest(raw []byte) (CSVManifest, error) {
 	}
 	if manifest.Icons.BrandIcons <= 0 {
 		return CSVManifest{}, errors.New("icons.brandIcons must be positive")
+	}
+	if manifest.Icons.AgentIcons <= 0 {
+		return CSVManifest{}, errors.New("icons.agentIcons must be positive")
+	}
+	if manifest.Icons.Pack == nil {
+		return CSVManifest{}, errors.New("icons.pack is required")
+	}
+	if manifest.Icons.Pack.Name != "models-json-icons-svg.zip" || manifest.Icons.Pack.Release == "" || manifest.Icons.Pack.URL == "" {
+		return CSVManifest{}, errors.New("icons.pack name/release/url are invalid")
+	}
+	if !sha256Pattern.MatchString(manifest.Icons.Pack.SHA256) || manifest.Icons.Pack.Bytes <= 0 {
+		return CSVManifest{}, errors.New("icons.pack sha256/bytes are invalid")
+	}
+	if !sha256Pattern.MatchString(manifest.Icons.Pack.ManifestSHA256) || manifest.Icons.Pack.ManifestBytes <= 0 {
+		return CSVManifest{}, errors.New("icons.pack manifest sha256/bytes are invalid")
 	}
 	if manifest.Artifact.Path != "internal/modelcfg/catalog/models.csv.gz" {
 		return CSVManifest{}, fmt.Errorf("artifact.path %q is not the embedded CSV artifact", manifest.Artifact.Path)

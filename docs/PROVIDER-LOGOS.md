@@ -39,6 +39,29 @@ manifest 记录其源哈希与许可，`internal/modelcfg/catalog/models.csv.man
 几何与配色不变。MIT 许可全文见 `third_party/lobe-icons-LICENSE`，`NOTICE` 有
 对应条目。
 
+**models-json 图标包（issue #710）**：release `v2026.12.29` 的
+`models-json-icons-svg.zip`（44 条目 = 41 `vector.svg` + `LICENSE-lobe-icons`
++ `NOTICE` + `manifest.json`，sha256
+`13e1ed74a3780ed9e607096cb75c1f009a6c7d0651eb8dad5f0ab3e44432b85f`，38,193 B；
+zip manifest sha256 `0c27d296b3771286d4d96bbe5c41c1b76bf6d3a955b762f8adc44846867da153`）
+由 `scripts/sync-model-catalog.mjs --icons-zip <path>` 内置：脚本自带最小 ZIP
+读取器（中央目录 + deflate + CRC-32 校验，不新增依赖），校验 zip manifest
+（schemaVersion 1、pack `icons-svg`、MIT、`sourceHash` == sha256(svg) 左 8 位、
+iconName/vendorIds/kind/ink/files 与内嵌 `icons.manifest.json` 一致），并把每个
+SVG 的完整 sha256 与内嵌 manifest 的 `sourceSha256` 比对（41/41 一致，否则 fail
+closed）。41 个图标中 16 个 brand（其中既有 8 家资产不动，`alibaba` 作为独立
+条目新落盘 `alibaba.svg`，不与 `dashscope` 混用；xai 等既有归一资产须与包内归一
+字节完全一致，否则拒绝覆盖）与 25 个 agent（claudecode、codex、geminicli、
+cursor、opencode、githubcopilot、cline、devin、windsurf、amp、antigravity、
+kimi、kilocode、kiro、qoder、qwen、roocode、trae、junie、commandcode、
+codebuddy、hermesagent、pi、zai、grok）由 `normalizedIconSvg` 归一到
+`web/assets/provider-logos/`（mono 生成明/暗两 ink，color 单文件）。
+`models.csv.manifest.json` 的 `icons.pack` 固定 release/zip sha256/manifest
+sha256，`icons.agentIcons = 25`，`icons.bundledAssets` 记录 10 个 brand + 25 个
+agent 的 sourceSha256 与落盘文件 sha256/bytes；`--check` 离线校验每个文件存在、
+sha256/bytes 匹配与 pack provenance 一致，缺文件或漂移即失败。运行时绝不请求
+models.jixoai.com。
+
 | providerId | 本地文件 | 上游文件 | 许可 |
 |---|---|---|---|
 | `openai` | `web/assets/provider-logos/openai.svg` / `openai-dark.svg` | [`openai.svg`](https://unpkg.com/@lobehub/icons-static-svg@1.107.0/icons/openai.svg) | MIT；OpenAI 商标 |
@@ -62,6 +85,32 @@ manifest 记录其源哈希与许可，`internal/modelcfg/catalog/models.csv.man
 | `stepfun`（models-json creator） | `stepfun.svg` | [`stepfun.svg`](https://models.jixoai.com/icons/stepfun/vector.svg)（`e2596ba2…`） | MIT；StepFun 商标 |
 | `tencent`（models-json creator） | `tencent.svg` | [`tencent.svg`](https://models.jixoai.com/icons/tencent/vector.svg)（`9b8c6acc…`） | MIT；Tencent 商标 |
 | `xai`（models-json creator） | `xai.svg` / `xai-dark.svg` | [`xai.svg`](https://models.jixoai.com/icons/xai/vector.svg)（`f722e3c6…`） | MIT；xAI 商标 |
+| `alibaba`（icons pack v2026.12.29） | `alibaba.svg` | `alibaba/vector.svg`（包内，`47d801c3…`） | MIT；Alibaba 商标 |
+| `claudecode`（agent，icons pack） | `claudecode.svg` | `claudecode/vector.svg`（`9e12dd95…`，color #D97757） | MIT；Anthropic 商标 |
+| `codex`（agent，icons pack） | `codex.svg` | `codex/vector.svg`（`b33b6c00…`，color） | MIT；OpenAI 商标 |
+| `geminicli`（agent，icons pack） | `geminicli.svg` | `geminicli/vector.svg`（`5cf64ca3…`，color） | MIT；Google 商标 |
+| `cursor`（agent，icons pack） | `cursor.svg` / `cursor-dark.svg` | `cursor/vector.svg`（`1122dfe5…`，mono） | MIT；Cursor 商标 |
+| `opencode`（agent，icons pack） | `opencode.svg` / `opencode-dark.svg` | `opencode/vector.svg`（`85147dce…`，mono） | MIT |
+| `githubcopilot`（agent，icons pack） | `githubcopilot.svg` / `githubcopilot-dark.svg` | `githubcopilot/vector.svg`（`ea0e7526…`，mono） | MIT；GitHub 商标 |
+| `cline`（agent，icons pack） | `cline.svg` / `cline-dark.svg` | `cline/vector.svg`（`00e9ff82…`，mono） | MIT |
+| `devin`（agent，icons pack） | `devin.svg` | `devin/vector.svg`（`1b605ca2…`，color） | MIT |
+| `windsurf`（agent，icons pack） | `windsurf.svg` / `windsurf-dark.svg` | `windsurf/vector.svg`（`54ca9395…`，mono） | MIT |
+| `amp`（agent，icons pack） | `amp.svg` | `amp/vector.svg`（`8d39eb14…`，color） | MIT |
+| `antigravity`（agent，icons pack） | `antigravity.svg` / `antigravity-dark.svg` | `antigravity/vector.svg`（`5f36c424…`，mono） | MIT |
+| `kimi`（agent，icons pack） | `kimi.svg` | `kimi/vector.svg`（`f342a642…`，color） | MIT；Moonshot / Kimi 商标 |
+| `kilocode`（agent，icons pack） | `kilocode.svg` / `kilocode-dark.svg` | `kilocode/vector.svg`（`c98e7979…`，mono） | MIT |
+| `kiro`（agent，icons pack） | `kiro.svg` | `kiro/vector.svg`（`f32f8b08…`，color） | MIT |
+| `qoder`（agent，icons pack） | `qoder.svg` | `qoder/vector.svg`（`0a685096…`，color） | MIT |
+| `qwen`（agent，icons pack） | `qwen.svg` | `qwen/vector.svg`（`85476841…`，color） | MIT；Alibaba 商标 |
+| `roocode`（agent，icons pack） | `roocode.svg` / `roocode-dark.svg` | `roocode/vector.svg`（`6b286405…`，mono） | MIT |
+| `trae`（agent，icons pack） | `trae.svg` | `trae/vector.svg`（`c34f6790…`，color） | MIT；ByteDance 商标 |
+| `junie`（agent，icons pack） | `junie.svg` | `junie/vector.svg`（`8e777f71…`，color） | MIT |
+| `commandcode`（agent，icons pack） | `commandcode.svg` / `commandcode-dark.svg` | `commandcode/vector.svg`（`9da8cdb4…`，mono） | MIT |
+| `codebuddy`（agent，icons pack） | `codebuddy.svg` | `codebuddy/vector.svg`（`a07994a1…`，color） | MIT；Tencent 商标 |
+| `hermesagent`（agent，icons pack） | `hermesagent.svg` / `hermesagent-dark.svg` | `hermesagent/vector.svg`（`4763287e…`，mono） | MIT |
+| `pi`（agent，icons pack） | `pi.svg` / `pi-dark.svg` | `pi/vector.svg`（`e5d729b3…`，mono） | MIT |
+| `zai`（agent，icons pack） | `zai.svg` / `zai-dark.svg` | `zai/vector.svg`（`bacaf894…`，mono） | MIT；Z.ai / ZCode 商标 |
+| `grok`（agent，icons pack） | `grok.svg` / `grok-dark.svg` | `grok/vector.svg`（`322f7e76…`，mono） | MIT；xAI 商标 |
 
 说明：
 
@@ -90,9 +139,11 @@ manifest 记录其源哈希与许可，`internal/modelcfg/catalog/models.csv.man
 
 文档里的 provider id 由读者命名，常见同义写法在 `PROVIDER_LOGO_ALIASES` 中解析：
 
-`google-gemini` / `gemini` → `google`；`moonshot-ai` / `moonshot-kimi` / `kimi` →
-`moonshot`；`zhipuai` / `zhipu-ai` / `bigmodel` / `glm` → `zhipu`；
-`alibaba` / `alibaba-cloud` / `alibabacloud` / `alibaba-model-studio` → `dashscope`；
+`google-gemini` / `gemini` → `google`；`moonshot-ai` / `moonshot-kimi` → `moonshot`
+（`kimi` 自 #710 起是独立的 agent 图标条目 `kimi`，不再折叠到 `moonshot`）；
+`zhipuai` / `zhipu-ai` / `bigmodel` / `glm` → `zhipu`；
+`alibaba-cloud` / `alibabacloud` / `alibaba-model-studio` → `dashscope`
+（`alibaba` 自 #710 起是自己的 brand mark 条目，见 §2 图标包）；
 `volcengine-ark` / `ark` → `volcengine`；`open-router` → `openrouter`；
 `silicon-cloud` / `siliconcloud` → `siliconflow`；`lm-studio` / `lm_studio` →
 `lmstudio`。
@@ -101,10 +152,17 @@ models.csv 创作者拼写同义折叠：`x-ai` → `xai`、`mistralai` → `mis
 `stepfun-ai` → `stepfun`、`moonshotai` → `moonshot`、`alibaba-cn` → `dashscope`、
 `tencent-tokenhub` → `tencent`（只在同一创作者内折叠拼写变体）。
 
-**不做**的映射：`openai-compatible`（这是协议，不是 OpenAI）、`zai`/`z.ai`
-（Z.ai 与 Zhipu GLM 是不同品牌）、`bytedance-seed`/`byteplus`（manifest 只把 `bytedance` 归给 ByteDance 主品牌，
-这两个 CSV provider 没有独立 vendorId，按未知 vendor 走中性占位，不借主品牌）、
-`qwen`（manifest 没有品牌条目，走占位）。这些 id 一律走中性占位。
+图标包 agent 别名（#710）：`claude-code` / `claude` → `claudecode`、
+`gemini-cli` → `geminicli`、`github-copilot` → `githubcopilot`、
+`command-code` → `commandcode`、`hermes` → `hermesagent`、`zcode` → `zai`；
+`grok` 直接命中。既有品牌键优先：`gemini` 仍是 `google`（无 `gemini` 目录键）、
+`xai` 仍是 xAI brand（覆盖 agent `grok` 的 vendorId `xai`）。
+
+**不做**的映射：`openai-compatible`（这是协议，不是 OpenAI）、`z-ai`（CSV 拼写
+不是任何条目；`zcode` 才是 Z.ai agent 的别名）、`bytedance-seed`/`byteplus`
+（manifest 只把 `bytedance` 归给 ByteDance 主品牌，这两个 CSV provider 没有
+独立 vendorId，按未知 vendor 走中性占位，不借主品牌）。这些 id 一律走中性占位
+（`qwen` 自 #710 起已是 agent mark 条目）。
 
 ### models-json 目录的创作者标记（issue #669）
 
@@ -147,6 +205,13 @@ models.csv 创作者拼写同义折叠：`x-ai` → `xai`、`mistralai` → `mis
   栅格化该图标，因此测试断言的是品牌图片盒缺席与纯决策
   （`providerLogoTerminalView`），不是终端上的图标像素。
 - 加载失败按资产 URL 记入会话级集合：同一失败文件不会反复闪回破图。
+- 光栅化 ink 决策（#710）：内置选择器/自动匹配/上传都存一张 128×128 透明 PNG；
+  mono 图标（包括 `cursor`、`grok`、`zai` 等 agent mono 与 `openai`/`xai`/`moonshot`
+  等）以 `source-in` 重着色到中性灰 `#8a8a8a`——对白底 `#ffffff` 对比度 ≈3.45:1、
+  对暗底 `#0b0b0b` ≈5.7:1（`provider-logo-raster.test.ts` 独立 WCAG 断言 ≥3:1），
+  因此一张持久化光栅在明暗两套主题下都清晰；brand-color 图标保留厂商配色。
+  无画布宿主（终端/headless）拒绝并保留原状态，不写假 fileId；`ProviderLogo`
+  的存储图与内置 SVG 回退不变（`StoredIcon` 读 `logo.fileId`）。
 
 ## 5. 新增一个厂商
 
@@ -180,7 +245,14 @@ node scripts/provider-logos-evidence.mjs before|after   # 证据
 
 - 素材：PNG / JPEG / WebP / GIF，≤ 2 MB；选取走 `Picker.pickFiles`，终端宿主
   明确说「不支持文件选择」，不画假按钮。
-- 通道：与项目 logo、Bot 头像同一条身份图片管线（`uploadIconBlob` →
+- 统一光栅化（#710）：内置图标、自动匹配与上传图片本质都是「选一个 logo 来源」
+  的快捷动作；三者都经 `renderProviderLogoBlob`（`web/src/data/provider-logo-raster.ts`）
+  用 NSH `OffscreenCanvas` 光栅化成 128×128 透明 PNG（`PROVIDER_LOGO_RASTER_SIZE`），
+  内置 SVG 缩放进盒（mono 图标以 `source-in` 重着色到中性灰 `#8a8a8a`，对
+  `#ffffff`/`#0b0b0b` 对比度 ≥3:1，color 保留厂商色），上传图按 contain 居中
+  （`providerLogoContainBox`）。无 `OffscreenCanvas` 的宿主（终端/headless）
+  抛出 `IconRenderUnavailableError` 并在编辑器明说，不写假 fileId。
+  通道：与项目 logo、Bot 头像同一条身份图片管线（`uploadIconBlob` →
   `StoredIcon`）；Provider 文档只存 `logo: { fileId }`，不存字节、不建第二套
   头像存储。
 - 预览：`ProviderLogo` 的 `logoFileId` 走 `StoredIcon`；加载失败或字段缺失
@@ -191,5 +263,15 @@ node scripts/provider-logos-evidence.mjs before|after   # 证据
   文档不落库、不 apply。
 - 文档形状：`web/src/data/provider-logo.ts` 的 `parseProviderLogo` /
   `withProviderLogo` 是唯一读写入口；未带 `logo` 的旧文档不需要迁移。
+- 内置选择器 + 自动匹配（#710）：编辑器 Logo 字段有「内置图标」（`provider-logo-builtin`
+  打开可搜索网格 `provider-logo-picker`，列全部 47 个内置 mark：brand 22 + agent 25，
+  含 41 个 models-json 图标，仅 kit 组件、无内联 SVG path）与「上传图片」
+  （`provider-logo-upload`）。自动匹配由纯函数 `providerLogoMatchOf`（`web/src/data/provider-logo-match.ts`）
+  决定：provider id/别名优先，否则用 editor 模型 ID 的已有 catalog lookup 中唯一
+  `iconName`（歧义/未知 → 不显示）；状态行 `provider-logo-automatch-label` 显示
+  「自动匹配：<名称>」并提供「使用这个图标」，与选择器/上传一样走
+  `applyProviderLogoSource()` → 光栅化 → `uploadIconBlob` → `editorLogoFileId.set(fileId)`。
 - 证据与测试：`web/src/screens/settings-provider-logo.test.ts`（纯映射与
-  拒收规则）、`settings-provider-logo.tui.test.tsx`（预览/回退/上传保存）。
+  拒收规则）、`settings-provider-logo.tui.test.tsx`（预览/回退/上传保存/选择器
+  全量 47 图标/128×128 光栅化与上传/自动匹配）、`web/src/data/provider-logo-match.test.ts`、
+  `web/src/data/provider-logo-raster.test.ts`。

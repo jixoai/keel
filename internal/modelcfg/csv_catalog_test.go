@@ -121,8 +121,11 @@ func TestEmbeddedCSVCatalogMatchesPinnedManifest(t *testing.T) {
 			t.Fatalf("kind %q count = %d, want %d", row.Kind, row.Count, wantKinds[row.Kind])
 		}
 	}
-	if manifest.Icons.BrandIcons != 16 || len(manifest.Icons.BundledAssets) != 9 {
-		t.Fatalf("icon manifest summary = %d brand / %d bundled", manifest.Icons.BrandIcons, len(manifest.Icons.BundledAssets))
+	if manifest.Icons.BrandIcons != 16 || manifest.Icons.AgentIcons != 25 || len(manifest.Icons.BundledAssets) != 35 {
+		t.Fatalf("icon manifest summary = %d brand / %d agent / %d bundled, want 16 / 25 / 35", manifest.Icons.BrandIcons, manifest.Icons.AgentIcons, len(manifest.Icons.BundledAssets))
+	}
+	if manifest.Icons.Pack == nil || manifest.Icons.Pack.Release != "v2026.12.29" || manifest.Icons.Pack.Bytes != 38193 {
+		t.Fatalf("icon pack provenance = %+v", manifest.Icons.Pack)
 	}
 	catalog := EmbeddedCSVCatalog()
 	rows, providers := catalog.Counts()

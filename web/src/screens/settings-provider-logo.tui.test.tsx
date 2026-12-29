@@ -11,13 +11,13 @@ import { setLocale } from "nsh/i18n";
 
 const HARNESS = "./settings-models.harness.tsx";
 
-const openModels = () => {
+const openModels = (params: Record<string, unknown> = {}) => {
   setLocale("zh-CN");
   return open(HARNESS, {
     width: 1280,
     locale: "zh-CN",
     localeSettings: { languages: ["zh-CN"] },
-    host: { params: { fixture: true } },
+    host: { params: { fixture: true, ...params } },
   });
 };
 
@@ -50,6 +50,18 @@ const PNG_BYTES = Uint8Array.from([
   0x60, 0x82,
 ]);
 
+/** The harness's recorded raster log + uploaded blob (`rasterHarness`). */
+type RasterDiag = { ops: string[]; upload: string; docs: Array<{ id: unknown; logo: unknown }> };
+const rasterDiag = (app: App): RasterDiag => {
+  const line = app.texts().find((text) => text.startsWith("raster=")) ?? "";
+  const match = /^raster=(.*);upload=(.*);doc=(.*)$/.exec(line);
+  return {
+    ops: match ? (JSON.parse(match[1]) as string[]) : [],
+    upload: match ? match[2] : "",
+    docs: match ? (JSON.parse(match[3]) as Array<{ id: unknown; logo: unknown }>) : [],
+  };
+};
+
 test("TUI: Provider 编辑器有 logo 预览与厂商图标回退", async () => {
   const app = await openModels();
   await openProviderEditor(app);
@@ -71,13 +83,18 @@ test("TUI: 终端宿主不能选文件时明说，预览保留厂商图标", asy
   if (pickerTestsRun(harnessTarget(app))) return;
   if (harnessTarget(app).idiom === "terminal") {
     await app.press("id:provider-logo-upload");
-    await app.waitFor("text:/终端宿主不支持文件选择/");
+    await app.waitFor("text:/不支持生成图标图片/");
     expect(app.texts().join("\n")).toContain("厂商图标（回退）");
+    // 内置图标 selector does not show a fake save on a terminal: picking
+    // refuses with the same honest copy and writes no fileId.
+    expect(app.shows("id:provider-logo-builtin")).toBe(true);
   }
 });
 
 test("TUI: 上传图片走身份图片通道，保存后只存 fileId，重开仍是自定义", async () => {
-  const app = await openModels();
+  // The raster seam makes this run on the headless/TUI engine too: the product
+  // still rasterizes to 128×128 and uploads that blob (never the picked bytes).
+  const app = await openModels({ rasterHarness: true });
   await openProviderEditor(app);
   if (!pickerTestsRun(harnessTarget(app))) return;
 
@@ -85,6 +102,10 @@ test("TUI: 上传图片走身份图片通道，保存后只存 fileId，重开�
   await app.press("id:provider-logo-upload");
   await app.waitFor("text:/自定义图标/");
   expect(app.shows("id:provider-logo-remove")).toBe(true);
+  const diag = rasterDiag(app);
+  expect(diag.ops).toContain("canvas=128x128");
+  expect(diag.ops).toContain("convertToBlob");
+  expect(diag.upload).toBe("type=image/png;size=8");
 
   // Persist the provider; the document stores the reference, not the bytes.
   await app.press("label:保存并生效");
@@ -95,4 +116,103 @@ test("TUI: 上传图片走身份图片通道，保存后只存 fileId，重开�
   await openProviderEditor(app);
   await app.waitFor("text:/自定义图标/");
   expect(app.shows("id:provider-logo-remove")).toBe(true);
+});
+
+
+
+// ---- issue #710: builtin picker + unified rasterization + auto match ------
+
+test("TUI: 内置图标选择器列出全部 41 个 models-json 图标并可搜索", async () => {
+  const app = await openModels({ rasterHarness: true });
+  await openProviderEditor(app);
+  await app.press("id:provider-logo-builtin");
+  await app.waitFor("id:provider-logo-picker");
+  expect(app.texts().join("\n")).toContain("47 个内置图标");
+  // Brand + agent marks from the pack are listed (deepseek, claudecode, grok).
+  expect(app.shows("id:provider-logo-pick-deepseek")).toBe(true);
+  // Search filters to the agent marks and the pack's own alibaba entry.
+  await app.type("id:provider-logo-picker-search", "claudecode");
+  await app.waitFor("id:provider-logo-pick-claudecode");
+  expect(app.shows("id:provider-logo-pick-deepseek")).toBe(false);
+  expect(app.texts().join("\n")).toContain("1 个内置图标");
+  await app.clear("id:provider-logo-picker-search");
+  await app.type("id:provider-logo-picker-search", "grok");
+  await app.waitFor("id:provider-logo-pick-grok");
+  expect(app.shows("id:provider-logo-pick-grok")).toBe(true);
+});
+
+test("TUI: 选内置图标→128×128 光栅化→上传→保存只存 fileId，重开仍是自定义", async () => {
+  const app = await openModels({ rasterHarness: true });
+  await openProviderEditor(app);
+  await app.press("id:provider-logo-builtin");
+  await app.waitFor("id:provider-logo-picker");
+  // Pick the mono mark `cursor`: it must composite the neutral ink over the
+  // drawn silhouette, then encode a 128×128 PNG.
+  await app.press("id:provider-logo-pick-cursor");
+  await app.waitFor("text:/自定义图标/");
+  const diag = rasterDiag(app);
+  expect(diag.ops).toContain("canvas=128x128");
+  expect(diag.ops).toContain("drawImage(asset,0,0,128,128)");
+  expect(diag.ops).toContain("fillRect(0,0,128,128)@#8a8a8a@source-in");
+  expect(diag.ops).toContain("convertToBlob");
+  expect(diag.upload).toBe("type=image/png;size=8");
+  // The picker closes after a pick and the remove action appears.
+  expect(app.shows("id:provider-logo-picker")).toBe(false);
+  expect(app.shows("id:provider-logo-remove")).toBe(true);
+
+  // Persist; the document stores only the returned fileId.
+  await app.press("label:保存并生效");
+  await app.waitUntil(() => !app.shows("id:provider-config-dialog"), { timeout: 5000 });
+  await app.waitFor("id:provider-card-s2api");
+  // The persisted document carries only the fileId (never bytes or a recipe).
+  const s2api = rasterDiag(app).docs.find((row) => row.id === "s2api");
+  expect(s2api?.logo).toEqual({ fileId: "harness-provider-logo" });
+  const body = JSON.stringify(rasterDiag(app).docs);
+  expect(body).not.toContain("logoBytes");
+  expect(body).not.toContain("base64");
+  // Reopening seeds the editor from the document: the custom mark survived.
+  await openProviderEditor(app);
+  await app.waitFor("text:/自定义图标/");
+  expect(app.shows("id:provider-logo-remove")).toBe(true);
+});
+
+test("TUI: 上传图片也走同一 128×128 光栅化（contain），原图不绕过管线", async () => {
+  const app = await openModels({ rasterHarness: true });
+  await openProviderEditor(app);
+  if (!pickerTestsRun(harnessTarget(app))) return;
+  // A 1024×512 PNG: the fixture loader reads the real header size, and the
+  // pipeline must draw it contained + centred (128×64 at dx 0, dy 32).
+  const wide = (() => {
+    const bytes = new Uint8Array(24);
+    const view = new DataView(bytes.buffer);
+    view.setUint32(0, 0x89504e47);
+    view.setUint32(4, 0x0d0a1a0a);
+    view.setUint32(16, 1024);
+    view.setUint32(20, 512);
+    return bytes;
+  })();
+  app.onPick(() => [{ name: "wide.png", type: "image/png", data: wide }]);
+  await app.press("id:provider-logo-upload");
+  await app.waitFor("text:/自定义图标/");
+  const diag = rasterDiag(app);
+  expect(diag.ops).toContain("canvas=128x128");
+  expect(diag.ops).toContain("image=1024x512");
+  expect(diag.ops).toContain("drawImage(blob,0,32,128,64)");
+  expect(diag.ops).toContain("convertToBlob");
+  // The uploaded blob is the raster result, not the original 1024×512 bytes.
+  expect(diag.upload).toBe("type=image/png;size=8");
+});
+
+test("TUI: 编辑器显示自动匹配的图标名（s2api 经目录匹配 deepseek）", async () => {
+  const app = await openModels({ rasterHarness: true });
+  await openProviderEditor(app);
+  // s2api is an unknown relay id; its model deepseek-v4.1-flash has a cached
+  // catalog lookup once the model row asked for it (the fixture answers).
+  await app.waitFor("id:provider-logo-automatch");
+  expect(app.texts().join("\n")).toContain("自动匹配：DeepSeek");
+  await app.press("id:provider-logo-automatch-apply");
+  await app.waitFor("text:/自定义图标/");
+  const diag = rasterDiag(app);
+  expect(diag.ops).toContain("canvas=128x128");
+  expect(diag.ops).toContain("drawImage(asset,0,0,128,128)");
 });

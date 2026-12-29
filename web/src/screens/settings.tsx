@@ -66,6 +66,12 @@ import {
   providerLogoPickError,
   withProviderLogo,
 } from "../data/provider-logo";
+import { providerLogoMatchOf, providerLogoPickerEntries } from "../data/provider-logo-match";
+import {
+  providerLogoRasterAvailable,
+  renderProviderLogoBlob,
+  type ProviderLogoSource,
+} from "../data/provider-logo-raster";
 import {
   buildLabel,
   bundleVersion,
@@ -385,6 +391,12 @@ const editorCredentialPreview = signal<string | null>(null);
 const editorLogoFileId = signal("");
 const editorLogoBusy = signal(false);
 const editorLogoError = signal<string | null>(null);
+/** The builtin mark the draft picked (only names the state line; the persisted
+ * fact stays `editorLogoFileId`). Empty when the source was an upload. */
+const editorLogoPicked = signal("");
+/** Whether the inline builtin-logo picker grid is expanded. */
+const editorLogoPickerOpen = signal(false);
+const editorLogoPickerQuery = signal("");
 /** Catalog configs the reader applied in the provider editor, pending the
  * dialog's save (never written before "保存并生效"). */
 const editorCatalogConfigs = signal<Record<string, Record<string, unknown>>>({});
@@ -1751,6 +1763,9 @@ const closeProviderEditor = () => {
   editorLogoFileId.set("");
   editorLogoBusy.set(false);
   editorLogoError.set(null);
+  editorLogoPicked.set("");
+  editorLogoPickerOpen.set(false);
+  editorLogoPickerQuery.set("");
   editorNoKey.set(false);
   editorCatalogConfigs.set({});
   editorCredentialMode.set("service-key");
@@ -1799,6 +1814,9 @@ const seedEditor = (provider: DraftProvider) => {
   editorLogoFileId.set(provider.logoFileId);
   editorLogoBusy.set(false);
   editorLogoError.set(null);
+  editorLogoPicked.set("");
+  editorLogoPickerOpen.set(false);
+  editorLogoPickerQuery.set("");
   editorCatalogConfigs.set({});
   saveFailure.set(null);
   saveAttempted.set(false);
@@ -2811,47 +2829,28 @@ const saveDirectCredential = async () => {
   editorCredential.set(saved.secretRef);
 };
 
-/** Pick one raster image and upload it through the identity-image pipeline
- * (the same `uploadIconBlob` the project logo and Bot avatar use). The
+/** The ONE logo action every source goes through (issue #710): a builtin
+ * mark, the auto-matched mark and an uploaded image are only shortcuts to
+ * "rasterize a 128×128 transparent PNG, upload it, store its fileId". The
  * document receives only the returned `fileId`; the preview is `StoredIcon`
  * reading that same reference, so preview and saved state cannot diverge. */
-const uploadProviderLogo = async () => {
+const applyProviderLogoSource = async (
+  source: ProviderLogoSource,
+  pickedKey: string,
+) => {
   editorLogoError.set(null);
-  if (platform.idiom === "terminal") {
+  if (!providerLogoRasterAvailable()) {
     editorLogoError.set(t("settings.provider.logo.unsupported"));
     return;
   }
   editorLogoBusy.set(true);
   try {
-    const picked = await Picker.pickFiles({
-      multiple: false,
-      limit: 1,
-      filters: [{ name: "Image", extensions: ["png", "jpg", "jpeg", "webp", "gif"] }],
-      maxSize: PROVIDER_LOGO_MAX_BYTES,
-    });
-    const file = picked[0];
-    if (!file) return;
-    const refusal = providerLogoPickError(file);
-    if (refusal === "tooLarge") {
-      editorLogoError.set(t("settings.provider.logo.tooLarge"));
-      return;
-    }
-    if (refusal === "invalidType") {
-      editorLogoError.set(t("settings.provider.logo.invalidType"));
-      return;
-    }
-    if (refusal === "unreadable") {
-      editorLogoError.set(t("settings.provider.logo.failed", { reason: t("settings.provider.logo.unknown") }));
-      return;
-    }
-    const blob = file.file;
-    if (!blob) {
-      editorLogoError.set(t("settings.provider.logo.failed", { reason: t("settings.provider.logo.unknown") }));
-      return;
-    }
+    const blob = await renderProviderLogoBlob(source);
     const uploaded = await uploadIconBlob(blob);
     if (!uploaded?.fileId) throw new Error(t("settings.provider.logo.noFileId"));
     editorLogoFileId.set(uploaded.fileId);
+    editorLogoPicked.set(pickedKey);
+    editorLogoPickerOpen.set(false);
   } catch (error) {
     editorLogoError.set(
       t("settings.provider.logo.failed", { reason: errorMessageOf(error) || t("settings.provider.logo.unknown") }),
@@ -2861,9 +2860,75 @@ const uploadProviderLogo = async () => {
   }
 };
 
+/** Pick one raster image and send it through the SAME rasterization pipeline
+ * as a builtin mark (the uploaded bytes never bypass the 128×128 PNG). */
+const uploadProviderLogo = async () => {
+  editorLogoError.set(null);
+  if (!providerLogoRasterAvailable()) {
+    editorLogoError.set(t("settings.provider.logo.unsupported"));
+    return;
+  }
+  const picked = await Picker.pickFiles({
+    multiple: false,
+    limit: 1,
+    filters: [{ name: "Image", extensions: ["png", "jpg", "jpeg", "webp", "gif"] }],
+    maxSize: PROVIDER_LOGO_MAX_BYTES,
+  });
+  const file = picked[0];
+  if (!file) return;
+  const refusal = providerLogoPickError(file);
+  if (refusal === "tooLarge") {
+    editorLogoError.set(t("settings.provider.logo.tooLarge"));
+    return;
+  }
+  if (refusal === "invalidType") {
+    editorLogoError.set(t("settings.provider.logo.invalidType"));
+    return;
+  }
+  if (refusal === "unreadable" || !file.file) {
+    editorLogoError.set(t("settings.provider.logo.failed", { reason: t("settings.provider.logo.unknown") }));
+    return;
+  }
+  await applyProviderLogoSource({ kind: "upload", blob: file.file }, "");
+};
+
+/** Apply one builtin mark (picker row or auto-match action). */
+const applyBuiltinProviderLogo = async (key: string) => {
+  await applyProviderLogoSource({ kind: "builtin", key }, key);
+};
+
+/** The editor's automatic logo match, read from the provider id and the
+ * store's existing catalog lookups for the editor's model ids. Pure decision,
+ * reactive thunk so the state line follows the id/models the reader edits. */
+const editorLogoMatch = () =>
+  providerLogoMatchOf({
+    providerId: editorId().trim() || editingProviderId(),
+    modelIds: editorModelIds(),
+    catalogLookups: store.catalogLookups(),
+  });
+
 function ProviderConfigDialog() {
   const mode = () => providerEditorMode();
   const isNew = () => mode() === "new";
+  // Ask the catalog for the editor's model ids once (issue #710): the
+  // automatic logo match reads the same cached lookups the match cards use,
+  // so opening a provider that declares models fills 自动匹配 without the
+  // reader pressing 查询模型目录 for each model. Skips keys already answered
+  // or in flight (the add flow's pattern), so a denied/missing catalog is
+  // never re-asked in a loop.
+  effect(() => {
+    if (mode() === "closed") return;
+    const timer = setTimeout(() => {
+      for (const modelId of editorModelIds()) {
+        const trimmed = modelId.trim();
+        if (!trimmed) continue;
+        const pending = store.catalogLookupPendingFor(trimmed);
+        const done = store.catalogLookupFor(trimmed) !== undefined || store.catalogLookupErrorFor(trimmed) !== undefined;
+        if (!pending && !done) void store.lookupModelCatalog([trimmed]);
+      }
+    }, 0);
+    cleanup(() => clearTimeout(timer));
+  });
   const title = () =>
     isNew()
       ? t("settings.models.provider.add")
@@ -2955,6 +3020,24 @@ function ProviderConfigDialog() {
               />
               <View style={{ flex: 1, minWidth: column.rail, gap: space.xs }}>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" }}>
+                  {/* 内置图标: opens the searchable grid of every bundled mark
+                      (brand + agent). Picking a row goes through the same
+                      rasterize → upload → fileId pipeline as an upload. */}
+                  <Button
+                    testID="provider-logo-builtin"
+                    variant="outline"
+                    size="sm"
+                    icon="spark"
+                    label={t("settings.provider.logo.builtinPick")}
+                    accessibilityLabel={t("settings.provider.logo.builtinPick")}
+                    disabled={editorLogoBusy()}
+                    selected={editorLogoPickerOpen()}
+                    onPress={() => {
+                      editorLogoPickerOpen.set(!editorLogoPickerOpen());
+                      editorLogoPickerQuery.set("");
+                    }}
+                    style={touchStyle()}
+                  />
                   <Button
                     testID="provider-logo-upload"
                     variant="outline"
@@ -2982,6 +3065,7 @@ function ProviderConfigDialog() {
                       disabled={editorLogoBusy()}
                       onPress={() => {
                         editorLogoFileId.set("");
+                        editorLogoPicked.set("");
                         editorLogoError.set(null);
                       }}
                       style={touchStyle()}
@@ -2996,8 +3080,111 @@ function ProviderConfigDialog() {
                     ? t("settings.provider.logo.custom")
                     : t("settings.provider.logo.builtin")}
                 </Text>
+                {/* 自动匹配 (issue #710): the provider id/alias first, then the
+                    unique creator iconName among the editor's catalog lookups.
+                    Applying it goes through the SAME rasterization pipeline. */}
+                <If when={editorLogoFileId() === "" && !!editorLogoMatch()}>
+                  <View
+                    testID="provider-logo-automatch"
+                    style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" }}
+                  >
+                    <Text
+                      testID="provider-logo-automatch-label"
+                      style={{ fontSize: typeScale.xs, color: color.mutedForeground }}
+                    >
+                      {t("settings.provider.logo.autoMatch", { name: editorLogoMatch()?.name ?? "" })}
+                    </Text>
+                    <Button
+                      testID="provider-logo-automatch-apply"
+                      variant="link"
+                      size="sm"
+                      label={t("settings.provider.logo.autoMatchApply")}
+                      accessibilityLabel={t("settings.provider.logo.autoMatchApplyA11y", { name: editorLogoMatch()?.name ?? "" })}
+                      disabled={editorLogoBusy()}
+                      onPress={() => {
+                        const match = editorLogoMatch();
+                        if (match) void applyBuiltinProviderLogo(match.key);
+                      }}
+                    />
+                  </View>
+                </If>
               </View>
             </View>
+            <If when={editorLogoPickerOpen()}>
+              <View
+                testID="provider-logo-picker"
+                style={{
+                  borderWidth: 1,
+                  borderColor: color.border,
+                  borderRadius: radius.md, ...corners(),
+                  padding: space.sm,
+                  gap: space.sm,
+                  marginTop: space.sm,
+                }}
+              >
+                <Input
+                  testID="provider-logo-picker-search"
+                  accessibilityLabel={t("settings.provider.logo.pickerSearch")}
+                  icon="search"
+                  value={editorLogoPickerQuery()}
+                  placeholder={t("settings.provider.logo.pickerSearch")}
+                  size="sm"
+                  onChange={(value) => editorLogoPickerQuery.set(value)}
+                />
+                <Text
+                  testID="provider-logo-picker-count"
+                  style={{ fontSize: typeScale.xs, color: color.mutedForeground }}
+                >
+                  {t("settings.provider.logo.pickerCount", { count: providerLogoPickerEntries(editorLogoPickerQuery()).length })}
+                </Text>
+                <If when={providerLogoPickerEntries(editorLogoPickerQuery()).length === 0}>
+                  <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
+                    {t("settings.provider.logo.pickerEmpty")}
+                  </Text>
+                </If>
+                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.xs }}>
+                  <Each of={providerLogoPickerEntries(editorLogoPickerQuery())} key={(row) => row.key}>
+                    {(row) => (
+                      <PressRow
+                        testID={`provider-logo-pick-${row().key}`}
+                        accessibilityLabel={t("settings.provider.logo.pickA11y", { name: row().name })}
+                        selected={editorLogoPicked() === row().key}
+                        disabled={editorLogoBusy()}
+                        onPress={() => void applyBuiltinProviderLogo(row().key)}
+                        style={{
+                          width: column.field,
+                          flexDirection: "column",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          gap: space.xxs,
+                          padding: space.xs,
+                          borderBottomWidth: 1,
+                          borderColor: color.border,
+                          borderRadius: radius.sm, ...corners(),
+                        }}
+                      >
+                        <ProviderLogo
+                          providerId={row().key}
+                          size="md"
+                          testID={`provider-logo-pick-logo-${row().key}`}
+                          terminalFallback={{ name: "layers", tint: color.mutedForeground }}
+                        />
+                        <Text
+                          style={{
+                            fontSize: typeScale.xs,
+                            color: color.foreground,
+                            numberOfLines: 1,
+                            textAlign: "center",
+                          }}
+                        >
+                          {row().name}
+                        </Text>
+                      </PressRow>
+                    )}
+                  </Each>
+                </View>
+              </View>
+            </If>
           </Field>
           <Field
             label="Provider ID"

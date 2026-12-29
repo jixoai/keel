@@ -11,7 +11,7 @@ import {
   providerLogoKeyOf,
 } from "./provider-logos";
 import { PROVIDER_PRESETS } from "./provider-presets";
-import { MODELS_JSON_ICONS } from "./models-json-icons";
+import { MODELS_JSON_AGENT_ICONS, MODELS_JSON_ICONS } from "./models-json-icons";
 import { providerLogoBox, providerLogoTerminalView, providerLogoView } from "../ui/provider-logo";
 
 test("logo mapping: every bundled provider preset is branded or explicitly unbranded", () => {
@@ -28,17 +28,59 @@ test("logo mapping: every bundled provider preset is branded or explicitly unbra
     expect(entry?.name.length).toBeGreaterThan(0);
     expect(entry?.light.url.length).toBeGreaterThan(0);
     expect(entry?.license).toBe("MIT");
-    expect(entry?.source).toContain("@lobehub/icons-static-svg@1.107.0/icons/");
+    // Provenance is either the original LobeHub pin, the models-json creator
+    // mark registry or the models-json icon pack (agent marks + alibaba).
+    expect(
+      entry?.source.includes("@lobehub/icons-static-svg@1.107.0/icons/") === true ||
+        entry?.source.includes(`models.jixoai.com/icons/${preset.id}/vector.svg`) === true ||
+        entry?.source.includes("models.jixoai.com icons pack v2026.12.29") === true,
+    ).toBe(true);
   }
   for (const id of PROVIDER_LOGOS_UNBRANDED) {
     expect(presetIds.has(id)).toBe(true);
   }
-  // Every catalog entry is either a bundled preset or a models-json creator
-  // mark (the manifest's brand icon names are the authority for the latter).
+  // Every catalog entry is either a bundled preset, a models-json creator mark
+  // (the manifest's brand icon names) or an icon-pack agent mark.
   const creatorMarks = new Set(MODELS_JSON_ICONS.map((icon) => icon.iconName));
+  const agentMarks = new Set(MODELS_JSON_AGENT_ICONS.map((icon) => icon.iconName));
   for (const id of Object.keys(PROVIDER_LOGOS)) {
-    expect(presetIds.has(id) || creatorMarks.has(id)).toBe(true);
+    expect(presetIds.has(id) || creatorMarks.has(id) || agentMarks.has(id)).toBe(true);
   }
+});
+
+test("logo mapping: every icon-pack agent mark resolves to a bundled mark", () => {
+  expect(MODELS_JSON_AGENT_ICONS.length).toBe(25);
+  for (const icon of MODELS_JSON_AGENT_ICONS) {
+    const entry = providerLogoEntryOf(icon.iconName);
+    expect(entry).toBeDefined();
+    expect(entry?.mark).toBe("agent");
+    expect(entry?.license).toBe("MIT");
+    expect(entry?.name.length).toBeGreaterThan(0);
+    expect(entry?.source).toBe(
+      `models.jixoai.com icons pack v2026.12.29 ${icon.iconName}/vector.svg (sourceSha256 ${icon.sourceSha256})`,
+    );
+    expect(providerLogoAssetOf(icon.iconName, "light")?.asset.url.length).toBeGreaterThan(0);
+    expect(providerLogoAssetOf(icon.iconName, "dark")?.asset.url.length).toBeGreaterThan(0);
+    if (icon.ink === "mono") expect(entry?.kind).toBe("mono");
+    else expect(entry?.kind).toBe("brand");
+  }
+  // Agent aliases resolve to the agent mark, and brand keys keep precedence.
+  expect(providerLogoKeyOf("claude-code")).toBe("claudecode");
+  expect(providerLogoKeyOf("claude")).toBe("claudecode");
+  expect(providerLogoKeyOf("gemini-cli")).toBe("geminicli");
+  expect(providerLogoKeyOf("github-copilot")).toBe("githubcopilot");
+  expect(providerLogoKeyOf("command-code")).toBe("commandcode");
+  expect(providerLogoKeyOf("hermes")).toBe("hermesagent");
+  expect(providerLogoKeyOf("zcode")).toBe("zai");
+  // `kimi` is now the agent mark entry (not the old alias to moonshot).
+  expect(providerLogoKeyOf("kimi")).toBe("kimi");
+  expect(providerLogoEntryOf("kimi")?.mark).toBe("agent");
+  // Existing brand keys win: `gemini` → google, `xai` → xAI brand.
+  expect(providerLogoKeyOf("gemini")).toBe("google");
+  expect(providerLogoKeyOf("xai")).toBe("xai");
+  // `alibaba` is its own bundled brand mark; the cloud alias stays dashscope.
+  expect(providerLogoKeyOf("alibaba")).toBe("alibaba");
+  expect(providerLogoKeyOf("alibaba-cloud")).toBe("dashscope");
 });
 
 test("logo mapping: every models-json manifest creator mark resolves to a bundled mark", () => {
@@ -54,12 +96,14 @@ test("logo mapping: every models-json manifest creator mark resolves to a bundle
     // registry carrying the manifest source hash.
     expect(
       entry?.source.includes("@lobehub/icons-static-svg@1.107.0/icons/") === true ||
-        entry?.source.includes(`models.jixoai.com/icons/${icon.iconName}/vector.svg`) === true,
+        entry?.source.includes(`models.jixoai.com/icons/${icon.iconName}/vector.svg`) === true ||
+        entry?.source.includes(`models.jixoai.com icons pack v2026.12.29 ${icon.iconName}/vector.svg`) === true,
     ).toBe(true);
   }
   // A provider id no manifest creator claims — or a CSV spelling the manifest
   // does not list — keeps the neutral placeholder rather than borrowing.
-  for (const id of ["bytedance-seed", "byteplus", "qwen", "z-ai", "bailing", "unknown-creator"]) {
+  // (`qwen` is now an agent mark of the icons pack, not a placeholder.)
+  for (const id of ["bytedance-seed", "byteplus", "z-ai", "bailing", "unknown-creator"]) {
     expect(providerLogoEntryOf(id)).toBe(undefined);
     expect(providerLogoView(id, "light", "md").kind).toBe("placeholder");
   }
@@ -71,6 +115,10 @@ test("logo mapping: every models-json manifest creator mark resolves to a bundle
   expect(providerLogoKeyOf("moonshotai")).toBe("moonshot");
   expect(providerLogoKeyOf("tencent-tokenhub")).toBe("tencent");
   expect(providerLogoKeyOf("alibaba-cn")).toBe("dashscope");
+  // The 41 manifest icons (16 brand + 25 agent) are all bundled.
+  for (const id of [...MODELS_JSON_ICONS.map((icon) => icon.iconName), ...MODELS_JSON_AGENT_ICONS.map((icon) => icon.iconName)]) {
+    expect(providerLogoEntryOf(id)).toBeDefined();
+  }
 });
 
 test("logo mapping: inherited Object.prototype names are unknown ids, not catalog entries", () => {

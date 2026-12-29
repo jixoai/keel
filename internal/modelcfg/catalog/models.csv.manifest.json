@@ -23,6 +23,16 @@
     "sha256": "b5c40e7b1969df2f0c66db702fada60858ec37b92d897fe7819a40bafa6fe675",
     "bytes": 26395,
     "brandIcons": 16,
+    "agentIcons": 25,
+    "pack": {
+      "name": "models-json-icons-svg.zip",
+      "release": "v2026.12.29",
+      "url": "https://github.com/jixoai/models-json/releases/download/v2026.12.29/models-json-icons-svg.zip",
+      "sha256": "13e1ed74a3780ed9e607096cb75c1f009a6c7d0651eb8dad5f0ab3e44432b85f",
+      "bytes": 38193,
+      "manifestSha256": "0c27d296b3771286d4d96bbe5c41c1b76bf6d3a955b762f8adc44846867da153",
+      "manifestBytes": 12890
+    },
     "bundledAssets": [
       {
         "iconName": "bytedance",
@@ -143,6 +153,409 @@
             "file": "xai-dark.svg",
             "bytes": 333,
             "sha256": "e8ae3df35acbb85632815264cdcfe0e724230bdd94a2a5f21057906054df9400"
+          }
+        ]
+      },
+      {
+        "iconName": "alibaba",
+        "title": "Alibaba",
+        "sourceSha256": "47d801c39062debc75a4042bfcc4aef1b68f00669f9779030b0287925efa03e5",
+        "license": "MIT",
+        "files": [
+          {
+            "file": "alibaba.svg",
+            "bytes": 1374,
+            "sha256": "8ab6f2a3f602c307e833e41a19eed66322f59e40ecfc3a08e45499afde8f247b"
+          }
+        ]
+      },
+      {
+        "iconName": "claudecode",
+        "title": "Claude Code",
+        "sourceSha256": "9e12dd953f784502699ca7f9c6b0c3734efa1e80d15e9439d282c2c0ead44a93",
+        "license": "MIT",
+        "files": [
+          {
+            "file": "claudecode.svg",
+            "bytes": 391,
+            "sha256": "7f00fc3f064d92e46c9518fc6903d64b0d24c8920c4b1cfe15d4bbe9717bd99d"
+          }
+        ]
+      },
+      {
+        "iconName": "codex",
+        "title": "Codex CLI",
+        "sourceSha256": "b33b6c002ecdcad81cb70882732ba024926912185de2aa2bd3a5d50467010784",
+        "license": "MIT",
+        "files": [
+          {
+            "file": "codex.svg",
+            "bytes": 1740,
+            "sha256": "97bc5dd4699ba81b52addec7c692c6bf9d845b13df10bdd160f0be5db156d509"
+          }
+        ]
+      },
+      {
+        "iconName": "geminicli",
+        "title": "Gemini CLI",
+        "sourceSha256": "5cf64ca3dfbc6cb403f374765417a9dc3249c6b099e825943b65923b04520801",
+        "license": "MIT",
+        "files": [
+          {
+            "file": "geminicli.svg",
+            "bytes": 888,
+            "sha256": "4427e5272e9b525d6057ed1fa0a8e6e5e82d63ec3eddfde05999636780844d8b"
+          }
+        ]
+      },
+      {
+        "iconName": "cursor",
+        "title": "Cursor",
+        "sourceSha256": "1122dfe59df8122541fa326ecdb8f080fdb226153f05d2744452ed381b3280de",
+        "license": "MIT",
+        "files": [
+          {
+            "file": "cursor.svg",
+            "bytes": 509,
+            "sha256": "8b9a7166531478ec25327e2e8f8485d213a694026bb455ecd797f9ef6b9061d6"
+          },
+          {
+            "file": "cursor-dark.svg",
+            "bytes": 509,
+            "sha256": "389dba195fabadc839f38b85ba31d0b33771d61c3b3e0580f7eef86f2511ba9b"
+          }
+        ]
+      },
+      {
+        "iconName": "opencode",
+        "title": "OpenCode",
+        "sourceSha256": "85147dcec9b62195bb2dd69e9f8e83798e0e0d1d3b495ea5dd4585ec247f795e",
+        "license": "MIT",
+        "files": [
+          {
+            "file": "opencode.svg",
+            "bytes": 197,
+            "sha256": "91633965869fc9220f582041b40322f96d7a43cff5d4b8fed70845b7e1077888"
+          },
+          {
+            "file": "opencode-dark.svg",
+            "bytes": 197,
+            "sha256": "7e5dd0ecdb7f44a707d8d36ea071d2a47cbbce053202e955c128518a5750a5d6"
+          }
+        ]
+      },
+      {
+        "iconName": "githubcopilot",
+        "title": "GitHub Copilot CLI",
+        "sourceSha256": "ea0e7526b9e2924d9bc2152f6d31cec355a65f6df2e2f7228cb6ce90e902d6bf",
+        "license": "MIT",
+        "files": [
+          {
+            "file": "githubcopilot.svg",
+            "bytes": 1986,
+            "sha256": "548429586d526acd9411b4762f51215827edce58276cd10e22b5c18325fcee82"
+          },
+          {
+            "file": "githubcopilot-dark.svg",
+            "bytes": 1986,
+            "sha256": "5f9426d7700c84beda378e4b6e1c6c41f0d81bf557edc6bf325a2c5274fcfdf3"
+          }
+        ]
+      },
+      {
+        "iconName": "cline",
+        "title": "Cline",
+        "sourceSha256": "00e9ff82c32468fe79b3db4467de0747a39bb923449bef1f99f1a0c6f86101b5",
+        "license": "MIT",
+        "files": [
+          {
+            "file": "cline.svg",
+            "bytes": 712,
+            "sha256": "726553f1cdb6b668d9422f17dbdafaf48f0366e763c2a49c52d077657e908dfb"
+          },
+          {
+            "file": "cline-dark.svg",
+            "bytes": 712,
+            "sha256": "de25265eba6e71812dcc2c6a7ae05dc5621de072f855bbf5614ef886a7b355d8"
+          }
+        ]
+      },
+      {
+        "iconName": "devin",
+        "title": "Devin Desktop",
+        "sourceSha256": "1b605ca21e4cc9759b6844ca10c7a594a66c2668050808ae233355b88cf3125c",
+        "license": "MIT",
+        "files": [
+          {
+            "file": "devin.svg",
+            "bytes": 3282,
+            "sha256": "ec26705d09fe23b3d2455d777f1394fbdd14da8738371104c94165d5222da141"
+          }
+        ]
+      },
+      {
+        "iconName": "windsurf",
+        "title": "Windsurf",
+        "sourceSha256": "54ca939511b005a0fb6b872e0fd66407e676a56922eb1af48661411707b2a7b9",
+        "license": "MIT",
+        "files": [
+          {
+            "file": "windsurf.svg",
+            "bytes": 782,
+            "sha256": "57c0844df8e857b60e92178c4adec4ff828204617df78843f5d432b6c7a95006"
+          },
+          {
+            "file": "windsurf-dark.svg",
+            "bytes": 782,
+            "sha256": "5bf880b10ec9666ae5c4681686260cc7ba09e7c3fc9a8592c9a4ebfb377ee003"
+          }
+        ]
+      },
+      {
+        "iconName": "amp",
+        "title": "Amp",
+        "sourceSha256": "8d39eb14ab6ba4a471c2e8c37cc3db12527b1ee420e83ba1af31236ed86c6e06",
+        "license": "MIT",
+        "files": [
+          {
+            "file": "amp.svg",
+            "bytes": 487,
+            "sha256": "01a1e0f6dec99fe1020ac7608962545d72071cac2bcda80b6c0546caa92bd044"
+          }
+        ]
+      },
+      {
+        "iconName": "antigravity",
+        "title": "Antigravity",
+        "sourceSha256": "5f36c4240a42c1d9df333b1b8dfa3d056941a3a327a495663a80bb4925f505e3",
+        "license": "MIT",
+        "files": [
+          {
+            "file": "antigravity.svg",
+            "bytes": 376,
+            "sha256": "05c62823271eb23f239989b52de252da6ce7165f0def82b3b1fda3caf915c29a"
+          },
+          {
+            "file": "antigravity-dark.svg",
+            "bytes": 376,
+            "sha256": "0c6f7638ef86afa28fff378ce3cc9a7c1daf7b5012bfb2d22489e1e230a0aec9"
+          }
+        ]
+      },
+      {
+        "iconName": "kimi",
+        "title": "Kimi Code",
+        "sourceSha256": "f342a642ba5f4a34bd29d2866609117999650d62d6a97b1f0575754235c13e50",
+        "license": "MIT",
+        "files": [
+          {
+            "file": "kimi.svg",
+            "bytes": 753,
+            "sha256": "4662d8351104328a1ad114cfb7f95ae938434756dac26a26d723bf3565b4a354"
+          }
+        ]
+      },
+      {
+        "iconName": "kilocode",
+        "title": "Kilo Code",
+        "sourceSha256": "c98e7979b649ff9fee25ce9070493d57892af2c29c44257318c8a6e592cc5ac2",
+        "license": "MIT",
+        "files": [
+          {
+            "file": "kilocode.svg",
+            "bytes": 614,
+            "sha256": "44ae6aeb2e0276700a0e4f73d93501d9063e689ecb1f4361f71af4ddc6f9afa2"
+          },
+          {
+            "file": "kilocode-dark.svg",
+            "bytes": 614,
+            "sha256": "c6ade96e81f56f16e2ffaa13fd82fccea57d1cc7f55790a35d38e65f8ba58f09"
+          }
+        ]
+      },
+      {
+        "iconName": "kiro",
+        "title": "Kiro",
+        "sourceSha256": "f32f8b0851adabc224ac4c127b6a08468a2625698e87113ab0dd716964c29e6e",
+        "license": "MIT",
+        "files": [
+          {
+            "file": "kiro.svg",
+            "bytes": 927,
+            "sha256": "ef1b4910a078d35d7328041508fce9f3365101e8fa87ced12b48b887175b26f5"
+          }
+        ]
+      },
+      {
+        "iconName": "qoder",
+        "title": "Qoder",
+        "sourceSha256": "0a685096db07b500a8bed9863e6eb61634b23fb65e0dfec6b8b92ff955dd75a6",
+        "license": "MIT",
+        "files": [
+          {
+            "file": "qoder.svg",
+            "bytes": 6163,
+            "sha256": "9aaaec3134987426caabdb825cb4065565269859659459d320f6f0550bd61e56"
+          }
+        ]
+      },
+      {
+        "iconName": "qwen",
+        "title": "Qwen Code",
+        "sourceSha256": "8547684107120230b671627b702043ad7ef51cb332b154de3149d06ac1737f29",
+        "license": "MIT",
+        "files": [
+          {
+            "file": "qwen.svg",
+            "bytes": 988,
+            "sha256": "9510fb555538d9d494e720500ec55d7a2162f8044412618fcf319444380a0777"
+          }
+        ]
+      },
+      {
+        "iconName": "roocode",
+        "title": "Zoo Code",
+        "sourceSha256": "6b28640575efcbdc7f0020f49a88a7280c56ce0f783f1b589b03bb0cb7385fc0",
+        "license": "MIT",
+        "files": [
+          {
+            "file": "roocode.svg",
+            "bytes": 726,
+            "sha256": "33ed60d89591dda9e6809f0f94261462b1b853cfc80a5374504c936acc87913d"
+          },
+          {
+            "file": "roocode-dark.svg",
+            "bytes": 726,
+            "sha256": "33da0a14a36c22be10a58eba35a77e2b5dca5bc04a4c056f0a5d1d7f5defe9ae"
+          }
+        ]
+      },
+      {
+        "iconName": "trae",
+        "title": "Trae",
+        "sourceSha256": "c34f6790bf880f822d532b06b8ab0e0279a89568491697d7d296317b21f0cbb7",
+        "license": "MIT",
+        "files": [
+          {
+            "file": "trae.svg",
+            "bytes": 344,
+            "sha256": "a9024d5d7bb28395bca3ab461f4af33adc634506cf9969270a5a45979680d6d3"
+          }
+        ]
+      },
+      {
+        "iconName": "junie",
+        "title": "Junie",
+        "sourceSha256": "8e777f7101357cc3e510b95acc4a0b9b80bc1db407e66960b7d05cdcaf98d953",
+        "license": "MIT",
+        "files": [
+          {
+            "file": "junie.svg",
+            "bytes": 248,
+            "sha256": "770f63052e4b61a77048c066a26e38cff57fbc7f2f87d9d4f78df6143850f6dd"
+          }
+        ]
+      },
+      {
+        "iconName": "commandcode",
+        "title": "Command Code",
+        "sourceSha256": "9da8cdb42c530937ae977903d3cd7d85c49df37a42fc3ac5e17193dae6906255",
+        "license": "MIT",
+        "files": [
+          {
+            "file": "commandcode.svg",
+            "bytes": 839,
+            "sha256": "112cbfce6faf0b0b10dbbff7157c255a982957a2fc1163baf406a1592224a34d"
+          },
+          {
+            "file": "commandcode-dark.svg",
+            "bytes": 839,
+            "sha256": "478006e92274dbef31f91ca71d80da4ec94a3b699578523a2d605d79cc904af3"
+          }
+        ]
+      },
+      {
+        "iconName": "codebuddy",
+        "title": "CodeBuddy",
+        "sourceSha256": "a07994a173bf0ed03cc0e55d5f9bc6e9727587e5e83a1841e6d849e84f6f4a6b",
+        "license": "MIT",
+        "files": [
+          {
+            "file": "codebuddy.svg",
+            "bytes": 1556,
+            "sha256": "d1eed5fe7c8f21164130899e444a18a559ae7f99d9615cc4fc8154dcd2f04959"
+          }
+        ]
+      },
+      {
+        "iconName": "hermesagent",
+        "title": "Hermes Agent",
+        "sourceSha256": "4763287e7ba4d4949384dc4aff3cf6a59d2a3ed758b87257531ad08958ada23b",
+        "license": "MIT",
+        "files": [
+          {
+            "file": "hermesagent.svg",
+            "bytes": 19748,
+            "sha256": "642ecce5027571182ca7abec33e074e49657c97041107d1465d67c76b31413d3"
+          },
+          {
+            "file": "hermesagent-dark.svg",
+            "bytes": 19748,
+            "sha256": "d2ef7e74cee780fd6e7ca5e317ea1af4396e41eb8637083514f10b73b185b8f2"
+          }
+        ]
+      },
+      {
+        "iconName": "pi",
+        "title": "Pi",
+        "sourceSha256": "e5d729b3703232e9dcfbe75d2b643c86df12d039725340eed6e98083f5774c9e",
+        "license": "MIT",
+        "files": [
+          {
+            "file": "pi.svg",
+            "bytes": 275,
+            "sha256": "4fbc86bd0de4d74e97b6cc4858216c2d90aafc732399a304f3136b8ef8cb744a"
+          },
+          {
+            "file": "pi-dark.svg",
+            "bytes": 275,
+            "sha256": "c1187aee2630e4a3db1120441593e6bfc52e7a467b7006919d3cd72ec9786017"
+          }
+        ]
+      },
+      {
+        "iconName": "zai",
+        "title": "Z.ai / ZCode",
+        "sourceSha256": "bacaf89455597adc50ed0117456c1f75af3868c6045f3a15cc966a173eea8419",
+        "license": "MIT",
+        "files": [
+          {
+            "file": "zai.svg",
+            "bytes": 289,
+            "sha256": "a7d6a7ec1ef4d0bcb52adaf1fb3596272181d5c7857878f1f4c747222542b789"
+          },
+          {
+            "file": "zai-dark.svg",
+            "bytes": 289,
+            "sha256": "0aea3b3da1034940f006580d7fcc6ce224a0c74b1ddebee66c4b77b39971d4a4"
+          }
+        ]
+      },
+      {
+        "iconName": "grok",
+        "title": "Grok Build",
+        "sourceSha256": "322f7e7628bdcfcf177bdd5bd1708d23ba062217d946707efd78baac943188f1",
+        "license": "MIT",
+        "files": [
+          {
+            "file": "grok.svg",
+            "bytes": 724,
+            "sha256": "c25f93315bfaa1d5a29870fb8e2031c4a202f9cd7f5f838d795d73c5336f77d8"
+          },
+          {
+            "file": "grok-dark.svg",
+            "bytes": 724,
+            "sha256": "c21268845192679fbc8d2c835791b4d8730a272aebbfc9ee080004e9ff46cfe7"
           }
         ]
       }
