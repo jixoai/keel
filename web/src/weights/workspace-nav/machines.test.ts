@@ -120,7 +120,7 @@ test("work-navigation: every declared state is reachable from initial", () => {
 // work-mode.machine
 // ---------------------------------------------------------------------------
 
-test("work-mode: select/sync/roster-entry transitions, rejections and effects", () => {
+test("work-mode: select/facts transitions, rejections and effects", () => {
   expect(workModeMachine.initial).toBe("bots");
   const toSessions = workModeMachine.transition("bots", { type: "select", mode: "sessions" });
   expect(toSessions.state).toBe("sessions");

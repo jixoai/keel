@@ -56,12 +56,14 @@ test("TUI: RosterFace — denied / empty / error / teams-permission / teams-erro
   await empty.waitFor("id:work-roster-empty");
   expect(screenOf(empty)).toContain("还没有员工");
 
-  // A zero-row roster stays empty even when the team index cannot be read.
-  const emptyNoTeam = await openWeight("roster", "teams-unreadable");
-  await emptyNoTeam.waitFor("id:work-roster-teams-permission");
+  // A zero-row roster shows the empty face and no team-degradation line (the
+  // empty-first ordering itself is pinned in machines.test.ts for all three
+  // degradation facts on zero rows).
   const forced = await openWeight("roster", "empty");
   await forced.waitFor("id:work-roster-empty");
   expect(forced.shows("id:work-roster-teams-permission")).toBe(false);
+  expect(forced.shows("id:work-roster-teams-error")).toBe(false);
+  expect(forced.shows("id:work-roster-teams-slow")).toBe(false);
 
   const error = await openWeight("roster", "error");
   await error.waitFor("id:work-roster-error");

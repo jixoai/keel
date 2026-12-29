@@ -47,7 +47,7 @@
 //     competing cards that starved the titles.
 //   · the panel header names the list only (会话 / AI 员工会话): the product
 //     brand lives in the global system bar, not twice on one screen.
-import { Clipboard, Text, type TextStyle, View } from "nsh";
+import { cleanup, Clipboard, Text, type TextStyle, View } from "nsh";
 import type { SessionSummary } from "../data/contract";
 import { store } from "../data/store";
 import { formatTime, plainPreview } from "../data/wire";
@@ -94,7 +94,7 @@ import { canFreezeSession, openSessionFreeze } from "./session-freeze";
 import { isMobile } from "./books/common";
 import {
   createDerivedWeightController,
-  rowInteractionController,
+  createRowInteractionController,
   sessionListQuery,
   sessionListRefreshing,
   sessionListSource,
@@ -117,6 +117,12 @@ const source = () => sessionSourceStateOf({ source: sessionListSource() });
 // effect, not state); the machine's `search`/`clear-search` effects carry the
 // intent through this port.
 let searchTimer: ReturnType<typeof setTimeout> | undefined;
+const clearSearchTimer = (): void => {
+  if (searchTimer !== undefined) {
+    clearTimeout(searchTimer);
+    searchTimer = undefined;
+  }
+};
 const sessionListPort: WeightPort = {
   "set-query": (effect) => {
     const value = String(effect.detail ?? "");
@@ -124,13 +130,14 @@ const sessionListPort: WeightPort = {
   },
   search: (effect) => {
     const text = String(effect.detail ?? "");
-    if (searchTimer !== undefined) clearTimeout(searchTimer);
+    clearSearchTimer();
     searchTimer = setTimeout(() => {
+      searchTimer = undefined;
       if (searchAvailable() && text.length >= 2) void sessionQueryAccess.search(text);
     }, 250);
   },
   "clear-search": () => {
-    if (searchTimer !== undefined) clearTimeout(searchTimer);
+    clearSearchTimer();
     sessionQueryAccess.clear();
   },
   refresh: () => {
@@ -282,14 +289,10 @@ function SessionRow(props: { row: () => SessionSummary; active: boolean; wide: b
   };
   /** The pointer is on the row: the wide layout's overflow action only shows
    * then (or while the row is the open one — a terminal has no hover). */
-  const rowKey = `list:${row().sessionId}`;
-  const rowController = rowInteractionController(rowKey);
-  const rowFacts = () => {
-    // The row's phase is the RowInteractionMachine's; hover and focus are
-    // read from the machine's derived state.
-    const phase = rowController.state();
-    return { hovered: phase === "hover" || phase === "menu-open", focused: phase === "focus" || phase === "menu-open" };
-  };
+  // Per-mount row interaction controller: a row's hover/focus/menu facts
+  // end with the row's unmount instead of leaking across remounts.
+  const rowController = createRowInteractionController();
+  const rowFacts = () => rowController.facts();
   const hovered = () => rowFacts().hovered;
   /** The keyboard focus is on (or inside) the row. The overflow action is
    * pointer-only unless this is tracked too: a row is `focusable`, so Tab
@@ -324,7 +327,7 @@ function SessionRow(props: { row: () => SessionSummary; active: boolean; wide: b
     // reconciles), so the row keeps its own name (`打开会话 <标题>`), role and
     // press handler on a node of its own.
     <View style={{ flexDirection: "column" }}>
-      <RowInteractionFace facts={() => ({ ...rowFacts(), menuOpen: false })} markerOnly />
+      <RowInteractionFace facts={rowController.facts} markerOnly />
       <View
         testID={`session-row-${row().sessionId}`}
         role="button"
@@ -528,6 +531,9 @@ function MessageHits(props: { onSelect: (id: string) => void }) {
 }
 
 export function SessionList(props: { onSelect: (id: string) => void; activeId: string | null; wide: boolean }) {
+  // The debounced message-search timer ends with the screen (no late request
+  // after unmount/account switch).
+  cleanup(() => clearSearchTimer());
   // A Session belongs to a Bot's draft: the retired global 「新建」 must never
   // create a bot-less Session. This screen now only points at Work's roster.
   const newSession = () => store.flash({ tone: "info", text: "在工作名单里选择一位员工，用「新会话」开始。" });

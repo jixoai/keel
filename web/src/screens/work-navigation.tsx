@@ -73,14 +73,13 @@ import { queueDetailText, runStateText, sessionState } from "../ui/run-state";
 import { PluginSidebarSlot } from "../plugins/slots";
 import {
   createDerivedWeightController,
-  projectBotGroupController,
+  createProjectBotGroupController,
+  createRowInteractionController,
   projectCreateSubmitting,
   rosterExpandedBotId,
   rosterLimitOf as rosterLimitInView,
-  rowInteractionController,
   teamsSlowFlag,
   workSandboxProjectId,
-  projectGroupFactOf,
   expandRoster,
   loadMoreRoster as loadMoreRosterView,
   toggleRosterExpanded,
@@ -195,13 +194,33 @@ const modeLabel = (mode: WorkMode): string => {
 // (`createDerivedWeightController`): render branches read `controller.state()`,
 // and mutations dispatch events whose effects land in the injected port. No
 // `untracked` fact-sync effect and no parallel `*StateOf` call in a screen.
+let workSearchTimer: ReturnType<typeof setTimeout> | undefined;
+const clearWorkSearchTimer = (): void => {
+  if (workSearchTimer !== undefined) {
+    clearTimeout(workSearchTimer);
+    workSearchTimer = undefined;
+  }
+};
+/** The one debounced message-search path: sessions mode + server read only;
+ * any other mode, query or state clears the results instead of requesting. */
+const scheduleWorkSearch = (raw: string): void => {
+  clearWorkSearchTimer();
+  const text = raw.trim();
+  if (workNavigation.mode() !== "sessions" || !searchAvailable() || text.length < 2) {
+    sessionQueryAccess.clear();
+    return;
+  }
+  workSearchTimer = setTimeout(() => {
+    workSearchTimer = undefined;
+    if (workNavigation.mode() === "sessions" && searchAvailable()) void sessionQueryAccess.search(text);
+  }, 250);
+};
 const workNavPort: WeightPort = {
-  "set-query": (effect) => workNavigation.searchText.set(String(effect.detail ?? "")),
-  search: (effect) => {
-    const text = String(effect.detail ?? "");
-    if (text.length >= 2) void sessionQueryAccess.search(text);
+  "set-query": (effect) => {
+    workNavigation.searchText.set(String(effect.detail ?? ""));
   },
-  "clear-search": () => sessionQueryAccess.clear(),
+  search: (effect) => scheduleWorkSearch(String(effect.detail ?? "")),
+  "clear-search": () => scheduleWorkSearch(""),
   "open-sandbox": (effect) => workSandboxProjectId.set(String(effect.detail ?? "")),
   "close-sandbox": () => workSandboxProjectId.set(null),
 };
@@ -234,8 +253,14 @@ const modePort: WeightPort = {
   "clear-selection": () => workNavigation.selectedSessionId.set(null),
   "ensure-data": (effect) => {
     const mode = String(effect.detail ?? "");
-    if (mode === "sessions" && store.sessions().length === 0) void store.refreshSessions();
-    if (mode === "projects" && workNavigation.projects().length === 0) void workNavigation.refresh();
+    // Only an unresolved read is kicked: an empty list that already resolved
+    // with an error stays on its error face until the reader presses retry.
+    if (mode === "sessions" && store.sessions().length === 0 && !store.sessionsLoading() && store.sessionsError() === null) {
+      void store.refreshSessions();
+    }
+    if (mode === "projects" && workNavigation.projects().length === 0 && !workNavigation.loading() && workNavigation.projectsError() === null) {
+      void workNavigation.refresh();
+    }
   },
 };
 const workNavController = createDerivedWeightController(workNavigationMachine, () => workNavigationStateOf(workNavFacts()), workNavPort);
@@ -499,16 +524,10 @@ function SessionWorkRow(props: {
   const pinned = workNavigation.isPinned(props.row.sessionId);
   // Hover / focus / menu facts live in the view seam; the RowInteractionMachine
   // derives the row's visible interaction phase (menu-open > focus > hover).
-  const rowKey = `session:${props.row.sessionId}`;
-  const rowController = rowInteractionController(rowKey);
-  const rowPhase = () => rowController.state();
-  const rowFacts = (): { hovered: boolean; focused: boolean; menuOpen: boolean } => {
-    // Row facts drive the visible phase; focus/hover still have their own
-    // semantics (focus is keyboard-only), so both are read from the derived
-    // machine state.
-    const stateName = rowPhase();
-    return { hovered: stateName === "hover" || stateName === "menu-open", focused: stateName === "focus" || stateName === "menu-open", menuOpen: stateName === "menu-open" };
-  };
+  // Per-mount row interaction controller: one fresh instance per mounted row,
+  // so no hover/focus/menu fact survives an unmount or account switch.
+  const rowController = createRowInteractionController();
+  const rowFacts = () => rowController.facts();
   const menuOpen = () => rowFacts().menuOpen;
   const setMenuOpen = (open: boolean) => {
     rowController.dispatch({ type: open ? "menu-open" : "menu-close" });
@@ -578,7 +597,7 @@ function SessionWorkRow(props: {
         borderColor: props.located ? color.primary : undefined,
       }}
     >
-      <RowInteractionFace facts={rowFacts} markerOnly />
+      <RowInteractionFace facts={rowController.facts} markerOnly />
       <View
         testID={`session-row-rail-${props.row.sessionId}`}
         accessibilityElementsHidden
@@ -950,7 +969,9 @@ function ProjectBotGroup(props: {
   const others = () => ordered().slice(1);
   const locatedSessionId = () => workNavigation.selectedSessionId();
   const hasLocatedOther = () => others().some((row) => row.sessionId === locatedSessionId());
-  const groupController = projectBotGroupController(groupKey);
+  // Per-mount group + menu controllers: fresh instances per mounted group, so
+  // expand/located/menu facts never leak to a remount.
+  const groupController = createProjectBotGroupController();
   effect(() => {
     const located = hasLocatedOther();
     if (groupController.state() === "auto-expanded" || groupController.state() === "collapsed") {
@@ -960,14 +981,14 @@ function ProjectBotGroup(props: {
   const groupState = () => groupController.state();
   const showOthers = () => groupState() !== "collapsed";
   const toggleOthers = () => groupController.dispatch({ type: "toggle" });
-  const menuController = rowInteractionController(groupKey);
+  const menuController = createRowInteractionController();
   const menuOpen = () => menuController.state() === "menu-open";
   const setMenuOpen = (open: boolean) => {
     menuController.dispatch({ type: open ? "menu-open" : "menu-close" });
   };
   const header = (
     <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, minHeight: rowHeight.session }}>
-      <ProjectBotGroupFace facts={() => projectGroupFactOf(groupKey)} markerOnly />
+      <ProjectBotGroupFace facts={groupController.facts} markerOnly />
       {bot() ? <BotMark avatar={bot()!.avatar} name={bot()!.name} size={box.avatar} /> : <BotMark name={props.botId.slice(0, 2)} size={box.avatar} />}
       <View style={{ flex: 1, minWidth: 0, flexDirection: "column", gap: space.xxs }}>
         <Text style={{ fontSize: typeScale.base, fontWeight: weight.medium, color: color.foreground }}>{bot()?.name ?? "Bot"}</Text>
@@ -1311,8 +1332,7 @@ function RosterEntry(props: {
   onOpenDetail: () => void;
   onNewSession: () => void;
 }) {
-  const entryKey = `roster:${props.group.bot.botId}`;
-  const entryMenuController = rowInteractionController(entryKey);
+  const entryMenuController = createRowInteractionController();
   const menuOpen = () => entryMenuController.state() === "menu-open";
   const setMenuOpen = (open: boolean) => {
     entryMenuController.dispatch({ type: open ? "menu-open" : "menu-close" });
@@ -1513,14 +1533,20 @@ export function WorkNavigation(props: { onSelect: (id: string) => void; activeId
     if (can("bot.read")) void botAccess.ensureBots();
     if (can("team_bot.read")) void botAccess.ensureTeams();
   });
+  // Search follows the query and the current mode through the SAME debounced
+  // path the machine events use (one timer, one request; switching to sessions
+  // with an existing query searches once, other modes clear).
   effect(() => {
-    const text = searchText().trim();
-    if (workNavigation.mode() !== "sessions" || !searchAvailable() || text.length < 2) {
+    const text = searchText();
+    const mode = workNavigation.mode();
+    const available = searchAvailable();
+    if (mode !== "sessions" || !available || text.trim().length < 2) {
+      clearWorkSearchTimer();
       sessionQueryAccess.clear();
       return;
     }
-    const timer = setTimeout(() => void sessionQueryAccess.search(text), 250);
-    cleanup(() => clearTimeout(timer));
+    scheduleWorkSearch(text);
+    cleanup(() => clearWorkSearchTimer());
   });
   /** Best-effort warm-up for the live icons the work list draws. Rows stay
    * mounted and interactive: StoredIcon's per-row fallback is the honest state
@@ -1602,7 +1628,6 @@ export function WorkNavigation(props: { onSelect: (id: string) => void; activeId
   // signals; mutations dispatch events, never a second `*StateOf` call.
   const navigationPhase = () => workNavController.state();
   const modeTab = () => modeController.state();
-  const rosterPhase = () => rosterController.state();
   return (
     <View testID="work-navigation" style={{ flexDirection: "column", flex: 1, minWidth: 0 }}>
       <View style={{ height: WORKSPACE_SHELL_HEADER_HEIGHT_PX, flexShrink: 0, flexDirection: "row", alignItems: "center", gap: space.sm, paddingHorizontal: isMobile() ? workshop.mobileGutter : space.xl, borderBottomWidth: 1, borderColor: color.sidebarBorder }}>
@@ -1799,8 +1824,7 @@ export function WorkNavigation(props: { onSelect: (id: string) => void; activeId
                       const newest = () => projectLast().get(project().projectId);
                       const highlighted = () => workNavigation.selectedProjectId() === project().projectId;
                       const members = () => details()[project().projectId]?.members ?? [];
-                      const projectKey = `project-row:${project().projectId}`;
-                      const projectMenuController = rowInteractionController(projectKey);
+                      const projectMenuController = createRowInteractionController();
                       const projectMenuOpen = () => projectMenuController.state() === "menu-open";
                       const setProjectMenuOpen = (open: boolean) => {
                         projectMenuController.dispatch({ type: open ? "menu-open" : "menu-close" });

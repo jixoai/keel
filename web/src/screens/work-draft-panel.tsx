@@ -29,7 +29,7 @@ import { Composer, clearComposerForAccount, composerAttachments, composerDraft, 
 import { EmptyConversation } from "./messages";
 import { BotMark } from "./books/bot-mark";
 import { StateNote, isMobile, touchStyle } from "./books/common";
-import { createDerivedWeightController, draftAbandonOpen } from "../weights/workspace-nav/runtime";
+import { createDerivedWeightController, createDraftAbandonState } from "../weights/workspace-nav/runtime";
 import { machine as draftMachine, workDraftPanelStateOf, type WorkDraftPanelFacts, type WorkDraftPanelState } from "../weights/workspace-nav/work-draft-panel.machine";
 import { WorkDraftPanelFace } from "../weights/workspace-nav/faces";
 import type { WeightPort } from "../weights/types";
@@ -44,6 +44,9 @@ export function WorkDraftPanel(props: {
   botId: string;
   onOpenSession: (sessionId: string) => void;
 }) {
+  // The abandon-confirm flag is per-mount (the base signal was component-local):
+  // an unmounted draft never reopens with a stale dialog flag.
+  const abandonOpenState = createDraftAbandonState();
   const bot = () => botAccess.bots().find((row) => row.botId === props.botId);
   // Neutral "Bot" fallback, the same as App.tsx's shell title: an unloaded or
   // permission-gated Bot row must not name the draft「未命名会话」while the
@@ -66,13 +69,13 @@ export function WorkDraftPanel(props: {
           : !can("session.write") || !can("bot.invoke", { archived: bot()?.archived === true })
             ? "permission"
             : null,
-    abandonOpen: draftAbandonOpen(),
+    abandonOpen: abandonOpenState(),
   });
   const draftPort: WeightPort = {
-    "open-abandon": () => draftAbandonOpen.set(true),
-    "close-abandon": () => draftAbandonOpen.set(false),
+    "open-abandon": () => abandonOpenState.set(true),
+    "close-abandon": () => abandonOpenState.set(false),
     abandon: () => {
-      draftAbandonOpen.set(false);
+      abandonOpenState.set(false);
       void workDraft.abandon(props.botId).then((ok) => {
         if (!ok) return;
         const prior = workDraft.takeSuspendedComposer();

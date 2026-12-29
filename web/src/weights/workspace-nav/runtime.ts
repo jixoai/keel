@@ -44,36 +44,56 @@ export function createDerivedWeightController<State extends string, Event>(
 
 export type { WeightEffect, WeightMachine, WeightPort, WeightStep };
 
-type RowInteractionController = ReturnType<typeof createDerivedWeightController<RowInteractionState, Parameters<typeof rowInteractionMachine.transition>[1]>>;
-const rowControllers = new Map<string, RowInteractionController>();
-/** Per-row interaction controller (one per row key): state derives from the
- * view seam's row facts, and each row event updates those facts through the
- * port. */
-export function rowInteractionController(key: string): RowInteractionController {
-  let controller = rowControllers.get(key);
-  if (!controller) {
-    controller = createDerivedWeightController(rowInteractionMachine, () => rowInteractionStateOf(rowInteractionFactOf(key)), {
-      "set-row-fact": (effect) => applyRowInteractionEffect(key, String(effect.detail ?? "")),
-    });
-    rowControllers.set(key, controller);
-  }
-  return controller;
+/** Per-row interaction controller (one fresh instance per mounted row): its
+ * facts live in a local signal inside the controller, so an unmounted row
+ * drops its hover/focus/menu facts instead of leaking them to a remount. */
+export function createRowInteractionController(): {
+  readonly state: () => RowInteractionState;
+  readonly error: () => string | undefined;
+  readonly dispatch: (event: Parameters<typeof rowInteractionMachine.transition>[1]) => WeightStep<RowInteractionState>;
+  readonly facts: () => RowInteractionFacts;
+} {
+  const facts = signal<RowInteractionFacts>({ hovered: false, focused: false, menuOpen: false });
+  const controller = createDerivedWeightController(rowInteractionMachine, () => rowInteractionStateOf(facts()), {
+    "set-row-fact": (effect) => {
+      const detail = String(effect.detail ?? "");
+      const [field, raw] = detail.split(":");
+      const value = raw === "1";
+      facts.update((current) => ({
+        ...current,
+        ...(field === "hovered" ? { hovered: value } : field === "focused" ? { focused: value } : field === "menuOpen" ? { menuOpen: value } : {}),
+      }));
+    },
+  });
+  return { state: controller.state, error: controller.error, dispatch: controller.dispatch, facts: () => facts() };
 }
 
-type ProjectBotGroupController = ReturnType<typeof createDerivedWeightController<ProjectBotGroupState, Parameters<typeof projectBotGroupMachine.transition>[1]>>;
-const groupControllers = new Map<string, ProjectBotGroupController>();
-/** Per Project × Bot group controller: state derives from the view seam's
- * group facts; toggle/located events update those facts through the port. */
-export function projectBotGroupController(key: string): ProjectBotGroupController {
-  let controller = groupControllers.get(key);
-  if (!controller) {
-    controller = createDerivedWeightController(projectBotGroupMachine, () => projectBotGroupStateOf(projectGroupFactOf(key)), {
-      "toggle-group": () => toggleProjectGroupFact(key),
-      "set-located": (effect) => syncProjectGroupLocated(key, String(effect.detail ?? "") === "1"),
-    });
-    groupControllers.set(key, controller);
-  }
-  return controller;
+/** Per Project × Bot group controller (one fresh instance per mounted group):
+ * its facts live in the controller, so an unmounted group drops its expand /
+ * located facts instead of leaking them to a remount. */
+export function createProjectBotGroupController(): {
+  readonly state: () => ProjectBotGroupState;
+  readonly error: () => string | undefined;
+  readonly dispatch: (event: Parameters<typeof projectBotGroupMachine.transition>[1]) => WeightStep<ProjectBotGroupState>;
+  readonly facts: () => ProjectBotGroupFacts;
+} {
+  const facts = signal<ProjectBotGroupFacts>({ expanded: false, manuallyCollapsed: false, located: false });
+  const controller = createDerivedWeightController(projectBotGroupMachine, () => projectBotGroupStateOf(facts()), {
+    "toggle-group": () => {
+      const current = facts();
+      const showing = current.expanded || (!current.manuallyCollapsed && current.located);
+      facts.set(showing
+        ? { ...current, expanded: false, manuallyCollapsed: true }
+        : { ...current, expanded: true, manuallyCollapsed: false });
+    },
+    "set-located": (effect) => {
+      const located = String(effect.detail ?? "") === "1";
+      const current = facts();
+      if (current.located === located) return;
+      facts.set({ ...current, located, manuallyCollapsed: located ? false : current.manuallyCollapsed });
+    },
+  });
+  return { state: controller.state, error: controller.error, dispatch: controller.dispatch, facts: () => facts() };
 }
 
 /** Sessions shown per expanded employee before 加载更多 (+5 each press). */
@@ -108,56 +128,12 @@ export const sessionListQuery = signal("");
 export const sessionListSource = signal<"all" | "mine" | "shared">("all");
 export const sessionListRefreshing = signal(false);
 
-/** The draft page's abandon-confirm dialog flag (WorkDraftPanelMachine's
- * `abandon-confirm` state is derived from it). */
-export const draftAbandonOpen = signal(false);
+/** A fresh mount-local flag for the draft page's abandon-confirm dialog (the
+ * base signal was component-local; per-mount keeps a closed dialog from
+ * surviving an unmount or account switch). */
+export const createDraftAbandonState = () => signal(false);
 
 /** The New Project sheet's in-flight flag (the store keeps open/error/source). */
 export const projectCreateSubmitting = signal(false);
 
-/** Per-row hover / focus / menu facts keyed by row key (SessionWorkRow,
- * RosterEntry, project header rows). The RowInteractionMachine derives the
- * row's phase from these facts. */
-export type RowInteractionFact = RowInteractionFacts;
-export const rowInteractionFacts = signal<Record<string, RowInteractionFact>>({});
-export const rowInteractionFactOf = (key: string): RowInteractionFact => rowInteractionFacts()[key] ?? { hovered: false, focused: false, menuOpen: false };
-const setRowInteractionFact = (key: string, patch: Partial<RowInteractionFact>): void => {
-  const current = rowInteractionFactOf(key);
-  rowInteractionFacts.update((map) => ({ ...map, [key]: { ...current, ...patch } }));
-};
-export const rowHoverEnter = (key: string): void => setRowInteractionFact(key, { hovered: true });
-export const rowHoverLeave = (key: string): void => setRowInteractionFact(key, { hovered: false });
-export const rowFocusIn = (key: string): void => setRowInteractionFact(key, { focused: true });
-export const rowFocusOut = (key: string): void => setRowInteractionFact(key, { focused: false });
-export const rowMenuOpen = (key: string): void => setRowInteractionFact(key, { menuOpen: true });
-export const rowMenuClose = (key: string): void => setRowInteractionFact(key, { menuOpen: false });
-/** Apply the RowInteractionMachine's pure `set-row-fact` effect detail
- * (`hovered:1`, `focused:0`, `menuOpen:1`, `reset`). */
-export const applyRowInteractionEffect = (key: string, detail: string): void => {
-  const [field, raw] = detail.split(":");
-  const value = raw === "1";
-  if (field === "hovered" || field === "focused" || field === "menuOpen") setRowInteractionFact(key, { [field]: value });
-};
-
-/** Per Project × Bot group facts (expanded / manuallyCollapsed / located). */
-export type ProjectGroupFact = ProjectBotGroupFacts;
-export const projectGroupFacts = signal<Record<string, ProjectGroupFact>>({});
-export const projectGroupFactOf = (key: string): ProjectGroupFact => projectGroupFacts()[key] ?? { expanded: false, manuallyCollapsed: false, located: false };
-export const toggleProjectGroupFact = (key: string): void => {
-  const current = projectGroupFactOf(key);
-  const showing = current.expanded || (!current.manuallyCollapsed && current.located);
-  projectGroupFacts.update((map) => ({
-    ...map,
-    [key]: showing
-      ? { ...current, expanded: false, manuallyCollapsed: true }
-      : { ...current, expanded: true, manuallyCollapsed: false },
-  }));
-};
-export const syncProjectGroupLocated = (key: string, located: boolean): void => {
-  const current = projectGroupFactOf(key);
-  if (current.located === located) return;
-  projectGroupFacts.update((map) => ({
-    ...map,
-    [key]: { ...current, located, manuallyCollapsed: located ? false : current.manuallyCollapsed },
-  }));
-};
+export type { ProjectBotGroupFacts, RowInteractionFacts };

@@ -227,7 +227,11 @@ export function WorkDraftPanelFace(props: { facts?: FactSource<WorkDraftPanelFac
       </If>
       <If when={state() === "denied"}>
         <Text testID="work-draft-permission-note" style={{ fontSize: typeScale.xs, color: color.shellMaterialMuted }}>
-          {t("work.draft.archivedBlocked")}
+          {facts().denyReason === "archived"
+            ? t("work.draft.archivedBlocked")
+            : facts().denyReason === "decision"
+              ? t("work.draft.decisionBlocked")
+              : t("work.draft.permission", { keys: ["session.write", "bot.invoke"].join(" / ") })}
         </Text>
       </If>
     </View>
