@@ -20,6 +20,7 @@ import { RecordsChapter } from "./records";
 import { TeamsChapter } from "./teams";
 import { TeamRunPage } from "./run";
 import { BoardPage, GonePage } from "../board/page";
+import { chromeStateOf, type ChromeFacts } from "../../weights/books/chrome.machine";
 
 /** 04 团队 — the chapter's own capability gate when the chapter component is
  * not mounted (kept for the route router below). */
@@ -27,64 +28,34 @@ function TeamsDenied() {
   return <PagePermission capability={capabilityLabel("team_bot.read")} capabilityKey="team_bot.read" />;
 }
 
+const chromeFacts = (): ChromeFacts => ({
+  route: store.route(),
+  section: store.routeSection(),
+  runId: store.routeRunId(),
+  teamsAllowed: canAny(["team_bot.read", "team_bot.manage"]),
+});
+
 /** The route's chapter body (the workspace and the settings/plugin/kit pages are
- * App.tsx's own cases). */
+ * App.tsx's own cases). The one derived state comes from the pure
+ * BooksChromeMachine (`chrome.machine.ts`); the screen holds no local flags. */
 export function BooksChapterRoute() {
-  const route = () => store.route();
+  const state = () => chromeStateOf(chromeFacts());
   return (
     <View testID="books-chapter" style={{ flex: 1, minHeight: 0, flexDirection: "row" }}>
-      <If when={route() === "identity"} else={<NotIdentity />}>
-        <IdentityChapter />
+      <If when={state() === "identity"}><IdentityChapter /></If>
+      <If when={state() === "records"}><RecordsChapter /></If>
+      <If when={state() === "teams-denied"}><TeamsDenied /></If>
+      <If when={state() === "teams"}><TeamsChapter /></If>
+      <If when={state() === "team-run"}>
+        <TeamRunPage teamId={store.routeObjectId() ?? ""} runId={store.routeRunId() ?? ""} />
       </If>
+      <If when={state() === "board"}><BoardPage /></If>
+      <If when={state() === "gone"}><GonePage /></If>
+      <If when={state() === "fallback"}><Fallback /></If>
       {/* The account dialog belongs to the books shell, not one chapter:
           identity creation stays one form. */}
       <CreateAccountDialog />
     </View>
-  );
-}
-
-function NotIdentity() {
-  const route = () => store.route();
-  return (
-    <If when={route() === "records"} else={<NotRecords />}>
-      <RecordsChapter />
-    </If>
-  );
-}
-
-function NotRecords() {
-  const route = () => store.route();
-  const runId = () => store.routeRunId();
-  return (
-    <If when={route() === "teams"} else={<NotTeams />}>
-      <If when={canAny(["team_bot.read", "team_bot.manage"])} else={<TeamsDenied />}>
-        <If when={runId() !== null} else={<TeamsChapter />}>
-          <TeamRunPage teamId={store.routeObjectId() ?? ""} runId={runId() ?? ""} />
-        </If>
-      </If>
-    </If>
-  );
-}
-
-/** 02 任务 — the board. The page gates its own read (`board.read`) and, during
- * the migration window, explains a legacy `task.read` account; a deep link to
- * it does not depend on the rail's visibility. `/superagent*` is the retired
- * address: the same 404 page, never a redirect. */
-function NotTeams() {
-  const route = () => store.route();
-  return (
-    <If when={route() === "board"} else={<NotBoard />}>
-      <BoardPage />
-    </If>
-  );
-}
-
-function NotBoard() {
-  const route = () => store.route();
-  return (
-    <If when={route() === "gone"} else={<Fallback />}>
-      <GonePage />
-    </If>
   );
 }
 

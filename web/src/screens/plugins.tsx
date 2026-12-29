@@ -90,6 +90,7 @@ import {
 import { PluginRouteSurface, PluginSurfaceSlot } from "../plugins/slots";
 import { routeCanOpenInApp } from "../plugins/routes";
 import { UPSTREAM } from "../open-intelligent/catalog/inventory";
+import { pluginsStateOf } from "../weights/books/plugins.machine";
 
 // ---- where a plugin's page lives -----------------------------------------
 
@@ -756,6 +757,17 @@ function Inventory() {
   // is the same state, not a generic load error.
   const canRead = () => can("plugin.read");
   const readForbidden = () => store.pluginsErrorStatus() === 403;
+  // The inventory's face is derived by the pure PluginsPageMachine (#717):
+  // permission/403 gate > error > loading/empty > success.
+  const pageState = () =>
+    pluginsStateOf({
+      canRead: canRead(),
+      readForbidden: readForbidden(),
+      loading: store.pluginsLoading(),
+      hasError: store.pluginsError() !== null,
+      hasInventory: store.plugins() !== null,
+      count: plugins().length,
+    });
   // The builtin's own registry state, not a slogan: a registration or chunk
   // failure shows its code and a retry instead of "default enabled".
   const builtin = signal<BuiltinRouteState>(builtinRouteState());
@@ -873,10 +885,10 @@ function Inventory() {
             description={t("plugins.inventory.description")}
           />
           <CardContent>
-            <If when={!canRead()}>
+            <If when={pageState() === "permission"}>
               <NoPermission action={t("plugins.action.read")} key="plugin.read" />
             </If>
-            <If when={canRead() && readForbidden()}>
+            <If when={pageState() === "forbidden"}>
               <NoPermission action={t("plugins.action.read")} key="plugin.read" />
               <Button
                 variant="outline"
@@ -886,16 +898,16 @@ function Inventory() {
                 onPress={() => void store.loadPlugins()}
               />
             </If>
-            <If when={canRead() && !readForbidden() && !store.plugins() && !store.pluginsError()}>
+            <If when={pageState() === "loading"}>
               <InventorySkeleton />
             </If>
-            <If when={canRead() && !readForbidden() && !!store.pluginsError()}>
+            <If when={pageState() === "error"}>
               <LoadFailure
                 text={store.pluginsError() ?? ""}
                 onRetry={() => void store.loadPlugins()}
               />
             </If>
-            <If when={canRead() && !readForbidden() && !!store.plugins()}>
+            <If when={pageState() === "empty" || pageState() === "success"}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, flexWrap: "wrap" }}>
                 <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
                   {t("plugins.inventory.count", { plugins: plugins().length, tools: tools().length })}

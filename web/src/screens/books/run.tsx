@@ -64,6 +64,7 @@ import {
 } from "./common";
 import { showTeamSection } from "./teams";
 import { TaskPanelBody, TaskPanelEntry, TaskPanelSheet } from "./task-panel";
+import { runStateOf } from "../../weights/books/run.machine";
 
 const stopOpen = signal(false);
 const rerunOpen = signal(false);
@@ -184,6 +185,16 @@ export function TeamRunPage(props: { teamId: string; runId: string }) {
   const loading = () => botAccess.runLoading() && run() === null;
   const error = () => botAccess.runError();
   const failed = () => error() !== null;
+  const pageState = () =>
+    runStateOf({
+      loading: loading(),
+      hasRun: run() !== null,
+      error: error()?.status === 403 ? "forbidden" : failed() ? "other" : "none",
+      empty: run() !== null
+        ? run()!.nodes.length <= 1 && !run()!.sources.events && !run()!.sources.tasks && !run()!.sources.subagents && !run()!.startedAt
+        : false,
+      gaps: run()?.gaps.length ?? 0,
+    });
   const selected = () => run()?.nodes.find((node) => node.id === botAccess.runSelected()) ?? run()?.nodes[0];
   effect(() => {
     botAccess.ensureRun(props.teamId, props.runId);
@@ -286,17 +297,17 @@ export function TeamRunPage(props: { teamId: string; runId: string }) {
             <If when={isNarrow()}>
               <RunSummary runId={props.runId} teamId={props.teamId} />
             </If>
-            <If when={loading()}>
+            <If when={pageState() === "loading"}>
               <RunLoading />
             </If>
-            <If when={failed() && !loading()}>
-              <If when={error()?.status === 403}>
+            <If when={pageState() === "permission" || pageState() === "error"}>
+              <If when={pageState() === "permission"}>
                 <PagePermission
                   capability={capabilityOf(error()?.requiredKey ?? "session.read").displayName}
                   capabilityKey={error()?.requiredKey ?? "session.read"}
                 />
               </If>
-              <If when={error()?.status !== 403}>
+              <If when={pageState() === "error"}>
                 <PageError
                   title="没能读到这次运行"
                   message={error()?.message ?? ""}
@@ -307,7 +318,7 @@ export function TeamRunPage(props: { teamId: string; runId: string }) {
                 />
               </If>
             </If>
-            <If when={run() !== null && !failed()}>
+            <If when={pageState() === "success" || pageState() === "partial" || pageState() === "empty"}>
               <If when={botAccess.runStopNotice() !== null}>
                 <StateNote tone="success" icon="check" text={botAccess.runStopNotice() ?? ""} testID="run-stop-notice" />
               </If>

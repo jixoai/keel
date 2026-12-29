@@ -86,6 +86,7 @@ import {
 import { PersonaEditor } from "./persona-editor";
 import { BotMark } from "./bot-mark";
 import { IconPreview } from "../../ui/icon-preview";
+import { botsStateOf } from "../../weights/books/bots.machine";
 
 // ---- labels ---------------------------------------------------------------
 
@@ -265,6 +266,14 @@ export function EmployeeDetailPanel(props: {
   const loading = () => botAccess.botDetailLoading() && bot() === null;
   const failed = () => botAccess.botDetailError() !== null;
   const error = () => botAccess.botDetailError();
+  // The detail's five faces are derived by the pure BotsPageMachine (#717).
+  const pageState = () =>
+    botsStateOf({
+      canRead: can("bot.read"),
+      loading: loading(),
+      error: error()?.status === 403 ? "forbidden" : error()?.status === 404 ? "notfound" : failed() ? "other" : "none",
+      hasBot: bot() !== null && !failed(),
+    });
   const name = () =>
     can("bot.read")
       ? (bot()?.name ?? botAccess.bots().find((entry) => entry.botId === id())?.name ?? "Bot")
@@ -500,37 +509,31 @@ export function EmployeeDetailPanel(props: {
             gap: space.lg,
           }}
         >
-          <If when={!can("bot.read")}>
-            <PagePermission capability={capabilityLabel("bot.read")} capabilityKey="bot.read" testID="bot-permission" />
+          <If when={pageState() === "permission"}>
+            <PagePermission capability={capabilityLabel(error()?.requiredKey ?? "bot.read")} capabilityKey={error()?.requiredKey ?? "bot.read"} testID="bot-permission" />
           </If>
-          <If when={can("bot.read") && loading()}>
+          <If when={pageState() === "loading"}>
             <PageLoading rows={6} shape="cards" cardLines={1} testID="bot-loading" />
           </If>
-          <If when={can("bot.read") && failed() && !loading()}>
-            <If when={error()?.status === 403} else={
-              error()?.status === 404
-                ? <PageUnavailable
-                    icon="bot"
-                    title={t("identity.bots.notFound.title")}
-                    description={t("identity.bots.notFound.body")}
-                    testID="bot-not-found"
-                  />
-                : <PageError
-                    title={t("identity.bots.detailError")}
-                    message={(error()?.status ?? 0) >= 500 ? t("common.serviceUnavailable") : error()?.message ?? ""}
-                    requestId={error()?.requestId}
-                    onRetry={() => void botAccess.loadBot(id())}
-                    retrying={botAccess.botDetailLoading()}
-                    testID="bot-error"
-                  />
-            }>
-              <PagePermission
-                capability={capabilityLabel(error()?.requiredKey ?? "bot.read")}
-                capabilityKey={error()?.requiredKey ?? "bot.read"}
-              />
-            </If>
+          <If when={pageState() === "notfound"}>
+            <PageUnavailable
+              icon="bot"
+              title={t("identity.bots.notFound.title")}
+              description={t("identity.bots.notFound.body")}
+              testID="bot-not-found"
+            />
           </If>
-          <If when={can("bot.read") && bot() !== null && !failed()}>
+          <If when={pageState() === "error"}>
+            <PageError
+              title={t("identity.bots.detailError")}
+              message={(error()?.status ?? 0) >= 500 ? t("common.serviceUnavailable") : error()?.message ?? ""}
+              requestId={error()?.requestId}
+              onRetry={() => void botAccess.loadBot(id())}
+              retrying={botAccess.botDetailLoading()}
+              testID="bot-error"
+            />
+          </If>
+          <If when={pageState() === "success"}>
             <If when={botAccess.botNotice() !== null}>
               <StateNote tone="success" icon="check" text={botAccess.botNotice() ?? ""} testID="bot-notice" />
             </If>

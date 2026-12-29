@@ -49,6 +49,7 @@ import {
   systemBarConnectionNotice,
 } from "./system-bar";
 import { openPalette } from "./command-palette";
+import { ConnectionNoticeWeight } from "../weights/books/connection-notice";
 
 /** Complete localized labels for NativeShell's own controls (design §4.3). */
 export function shellLabels(): ShellLabels {
@@ -132,19 +133,7 @@ function DesktopLocation() {
 }
 
 function ConnectionNotice() {
-  const notice = () => systemBarConnectionNotice(store.route(), !!store.activeId(), store.connection().status);
-  return (
-    <If when={notice()}>
-      {(current) => (
-        <Badge
-          testID="app-chrome-connection"
-          variant={current().variant}
-          label={current().label}
-          icon={current().icon}
-        />
-      )}
-    </If>
-  );
+  return <ConnectionNoticeWeight />;
 }
 
 /** One header action: an icon button on a drawn host, the same action as a

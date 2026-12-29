@@ -28,6 +28,7 @@ import type { SessionSummary } from "../data/contract";
 import { can } from "../data/permissions";
 import { store } from "../data/store";
 import { AlertDialog } from "../ui/kit";
+import { ConfirmDialogWeight } from "../weights/books/confirm-dialog";
 
 /** One confirmation: the question, its explanation, the two labels (the kit's
  * defaults when absent) and the single action the confirm runs. */
@@ -103,8 +104,10 @@ export const requestDelete = (sessionId: string, title: string) => {
  * current page raised. `cancelLabel` defaults to the kit's 取消 — a question
  * with a destructive answer always keeps a way out. */
 export function DeleteDialog() {
+  // The dialog lifecycle (open/busy/closed/failed) is the Dialog Weight's
+  // state machine (#717); this screen keeps the question store.
   return (
-    <AlertDialog
+    <ConfirmDialogWeight
       testID="confirm-dialog"
       open={confirmRequest() !== null}
       title={confirmRequest()?.title ?? ""}

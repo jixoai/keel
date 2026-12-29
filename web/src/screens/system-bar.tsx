@@ -36,17 +36,14 @@ import {
 } from "../ui/kit";
 import { Icon, type IconName } from "../ui/icons";
 import { LiveBadge, PressRow, formatWhen } from "./books/common";
+import { connectionNoticeOf, type SystemBarConnectionNotice as NoticeView } from "../weights/books/connection-notice";
 
 /** The notification panel and the sound dialog are module-level, like the
  * app's other overlays, so the toolbar action and the root host share one flag. */
+export type { SystemBarConnectionNotice } from "../weights/books/connection-notice";
+
 export const notificationPanelOpen = signal(false);
 export const soundSettingsOpen = signal(false);
-
-export interface SystemBarConnectionNotice {
-  label: string;
-  variant: BadgeVariant;
-  icon: IconName;
-}
 
 /** Project only an actionable connection warning for an open workspace.
  *
@@ -60,11 +57,8 @@ export function systemBarConnectionNotice(
   route: Route,
   hasActiveSession: boolean,
   status: ConnectionState["status"],
-): SystemBarConnectionNotice | null {
-  if (route !== "workspace" || !hasActiveSession || status === "open") return null;
-  if (status === "closed") return { label: "连接已断开", variant: "destructive", icon: "wifi-off" };
-  if (status === "reconnecting") return { label: "正在重连", variant: "warning", icon: "refresh" };
-  return { label: "连接中", variant: "warning", icon: "refresh" };
+): NoticeView | null {
+  return connectionNoticeOf(route, hasActiveSession, status);
 }
 
 // ---- the notification panel ----------------------------------------------
