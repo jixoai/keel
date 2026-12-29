@@ -14,7 +14,8 @@
 //   node scripts/sync-model-catalog.mjs                 # fetch pinned commit + regenerate
 //   node scripts/sync-model-catalog.mjs --check         # fail if working tree is stale
 //   node scripts/sync-model-catalog.mjs --repin --commit <sha> --release <tag>
-//   node scripts/sync-model-catalog.mjs --source <models.csv> --columns-source <columns.json> --icons-source <manifest.json> [--assets-dir <raw-svg-dir>]
+//   node scripts/sync-model-catalog.mjs --source <models.csv> --columns-source <columns.json> --icons-source <manifest.json> --icons-zip <icons-svg.zip>
+//   node scripts/sync-model-catalog.mjs --icons-zip <icons-svg.zip>   # pinned tree + local pack zip
 //   node scripts/sync-model-catalog.mjs --check --root <dir>   # test fixture root
 //
 // Why gzip the exact upstream CSV bytes instead of reserializing:
@@ -28,7 +29,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
-import { deflateRawSync, gunzipSync } from "node:zlib";
+import { deflateRawSync, gunzipSync, inflateRawSync } from "node:zlib";
 
 const SCRIPT_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const ROOT = (() => {
@@ -51,11 +52,25 @@ const DEFAULT_RELEASE = "v2026.12.27.2";
 const MANIFEST_VERSION = 2;
 const KINDS = ["llm", "realtime", "image", "audio", "embedding", "systemone", "video"];
 
-// Creator marks the manifest publishes that Keel did not already bundle.
-// Existing marks (openai/anthropic/deepseek/google/moonshot/zhipu/alibaba) keep
-// their current normalized light/dark assets; only the missing creator marks
-// are generated from the models-json icon service.
-const BUNDLED_MARKS = [
+// The models-json icon pack (release v2026.12.29, issue #710). The pack is a
+// build-time input only: the release ZIP is validated against the embedded
+// icon manifest (`icons.manifest.json` sourceSha256 values) and never fetched
+// at runtime. These constants pin the pack provenance `--check` verifies
+// offline; moving the pack means updating them and regenerating.
+const ICONS_PACK_NAME = "models-json-icons-svg.zip";
+const ICONS_PACK_RELEASE = "v2026.12.29";
+const ICONS_PACK_ZIP_SHA256 = "13e1ed74a3780ed9e607096cb75c1f009a6c7d0651eb8dad5f0ab3e44432b85f";
+const ICONS_PACK_ZIP_BYTES = 38193;
+const ICONS_PACK_MANIFEST_SHA256 = "0c27d296b3771286d4d96bbe5c41c1b76bf6d3a955b762f8adc44846867da153";
+const ICONS_PACK_MANIFEST_BYTES = 12890;
+const iconsPackURL = (release) => `https://github.com/jixoai/models-json/releases/download/${release}/${ICONS_PACK_NAME}`;
+
+// Brand creator marks the models-json manifest publishes that Keel bundles
+// from the icon pack. Existing marks (openai/anthropic/deepseek/google/
+// moonshot/zhipu/alibaba) keep their current normalized assets; the pack's
+// normalized bytes for these nine are verified against the existing files so
+// the pack pin and the tree cannot drift apart.
+const BUNDLED_BRAND_MARKS = [
   { iconName: "bytedance", title: "ByteDance" },
   { iconName: "cohere", title: "Cohere" },
   { iconName: "meta", title: "Meta" },
@@ -65,9 +80,29 @@ const BUNDLED_MARKS = [
   { iconName: "stepfun", title: "StepFun" },
   { iconName: "tencent", title: "Tencent" },
   { iconName: "xai", title: "xAI" },
+  // `alibaba` (the pack's Alibaba brand mark, distinct from the existing
+  // Alibaba Cloud `dashscope` asset) is bundled as its own entry (issue #710)
+  // so the builtin picker lists all 41 manifest icons without an alias.
+  { iconName: "alibaba", title: "Alibaba" },
 ];
+// The 9 pack-derived brand assets that already existed before the pack; their
+// bytes MUST match the pack-normalized files exactly and are never rewritten.
+const EXISTING_BRAND_MARK_SET = new Set(BUNDLED_BRAND_MARKS.slice(0, 9).map((mark) => mark.iconName));
 const LIGHT_INK = "#404040";
 const DARK_INK = "#d4d4d4";
+
+// The pinned icon pack (issue #710): the models-json release ZIP and its
+// manifest digest. `--check` recomputes the manifest from these constants, so
+// tampering with `icons.pack` in the tree is a drift failure.
+const ICONS_PACK_PIN = {
+  name: ICONS_PACK_NAME,
+  release: ICONS_PACK_RELEASE,
+  url: iconsPackURL(ICONS_PACK_RELEASE),
+  sha256: ICONS_PACK_ZIP_SHA256,
+  bytes: ICONS_PACK_ZIP_BYTES,
+  manifestSha256: ICONS_PACK_MANIFEST_SHA256,
+  manifestBytes: ICONS_PACK_MANIFEST_BYTES,
+};
 
 const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
 
@@ -105,20 +140,20 @@ export function gzipDeterministic(bytes) {
 }
 
 function parseArgs(argv) {
-  const args = { check: false, repin: false, source: "", columnsSource: "", iconsSource: "", assetsDir: "", commit: "", release: "", root: "", help: false };
+  const args = { check: false, repin: false, source: "", columnsSource: "", iconsSource: "", iconsZip: "", commit: "", release: "", root: "", help: false };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === "--check") args.check = true;
     else if (arg === "--repin") args.repin = true;
     else if (arg === "--help" || arg === "-h") args.help = true;
     else if (arg === "--root") { i += 1; args.root = required(argv, i, arg); }
-    else if (["--source", "--columns-source", "--icons-source", "--assets-dir", "--commit", "--release"].includes(arg)) {
+    else if (["--source", "--columns-source", "--icons-source", "--icons-zip", "--commit", "--release"].includes(arg)) {
       i += 1;
       const value = required(argv, i, arg);
       if (arg === "--source") args.source = value;
       else if (arg === "--columns-source") args.columnsSource = value;
       else if (arg === "--icons-source") args.iconsSource = value;
-      else if (arg === "--assets-dir") args.assetsDir = value;
+      else if (arg === "--icons-zip") args.iconsZip = value;
       else if (arg === "--commit") args.commit = value;
       else if (arg === "--release") args.release = value;
     } else {
@@ -270,6 +305,42 @@ export function brandIcons(manifest) {
   return entries;
 }
 
+/** Validate the models.jixoai.com icon manifest's agent marks. Agent marks are
+ * not creator marks: they feed the builtin logo picker and auto-match only.
+ * Their vendorIds may repeat (e.g. xai) and are not part of the brand lookup. */
+export function agentIcons(manifest) {
+  if (!manifest || typeof manifest !== "object" || Array.isArray(manifest)) throw new Error("icon manifest must be an object");
+  if (manifest.schemaVersion !== "1" && manifest.schemaVersion !== 1) throw new Error(`icon manifest schemaVersion = ${JSON.stringify(manifest.schemaVersion)}, want 1`);
+  if (!Array.isArray(manifest.icons)) throw new Error("icon manifest must carry icons[]");
+  const entries = [];
+  const iconNames = new Set();
+  const vendorIds = new Set();
+  for (const icon of manifest.icons) {
+    if (!icon || typeof icon !== "object" || icon.kind !== "agent") continue;
+    if (typeof icon.iconName !== "string" || !ICON_TOKEN.test(icon.iconName)) throw new Error(`iconName ${JSON.stringify(icon.iconName)} is not a token`);
+    if (iconNames.has(icon.iconName)) throw new Error(`duplicate agent iconName ${JSON.stringify(icon.iconName)}`);
+    iconNames.add(icon.iconName);
+    if (typeof icon.displayName !== "string" || icon.displayName.trim() === "") throw new Error(`icon ${icon.iconName} has no displayName`);
+    if (!Array.isArray(icon.vendorIds) || icon.vendorIds.length === 0) throw new Error(`icon ${icon.iconName} must declare vendorIds[]`);
+    for (const vendorId of icon.vendorIds) {
+      if (typeof vendorId !== "string" || !ICON_TOKEN.test(vendorId)) throw new Error(`icon ${icon.iconName} vendorId ${JSON.stringify(vendorId)} is not a token`);
+      if (vendorIds.has(vendorId)) throw new Error(`duplicate agent vendorId ${JSON.stringify(vendorId)}`);
+      vendorIds.add(vendorId);
+    }
+    if (icon.ink !== "mono" && icon.ink !== "color") throw new Error(`icon ${icon.iconName} ink ${JSON.stringify(icon.ink)} is not mono|color`);
+    if (typeof icon.sourceSha256 !== "string" || !/^[0-9a-f]{64}$/.test(icon.sourceSha256)) throw new Error(`icon ${icon.iconName} sourceSha256 is not a sha256`);
+    if (icon.license !== "MIT") throw new Error(`icon ${icon.iconName} license ${JSON.stringify(icon.license)} is not MIT`);
+    entries.push({
+      iconName: icon.iconName,
+      displayName: icon.displayName,
+      vendorIds: [...icon.vendorIds],
+      ink: icon.ink,
+      sourceSha256: icon.sourceSha256,
+    });
+  }
+  return entries;
+}
+
 function quote(value) {
   return JSON.stringify(value);
 }
@@ -341,6 +412,40 @@ export function renderIconsModule(manifest) {
   lines.push("  return entries;");
   lines.push("}");
   lines.push("");
+  lines.push("/** Agent marks from the same icon pack (Claude Code, Codex CLI, Cursor, …).");
+  lines.push(" * They are NOT creator marks: models.csv lookups never map a model to one.");
+  lines.push(" * The builtin logo picker and the provider auto-match read them directly. */");
+  lines.push("export interface ModelsJSONAgentIconEntry {");
+  lines.push("  readonly iconName: string;");
+  lines.push("  readonly displayName: string;");
+  lines.push("  readonly vendorIds: readonly string[];");
+  lines.push("  readonly ink: \"mono\" | \"color\";");
+  lines.push("  readonly sourceSha256: string;");
+  lines.push("}");
+  lines.push("");
+  lines.push("export const MODELS_JSON_AGENT_ICONS: readonly ModelsJSONAgentIconEntry[] = [");
+  for (const entry of agentIcons(manifest)) {
+    lines.push(`  { iconName: ${quote(entry.iconName)}, displayName: ${quote(entry.displayName)}, vendorIds: [${entry.vendorIds.map(quote).join(", ")}], ink: ${quote(entry.ink)}, sourceSha256: ${quote(entry.sourceSha256)} },`);
+  }
+  lines.push("];");
+  lines.push("");
+  lines.push("export const MODELS_JSON_AGENT_ICON_BY_VENDOR: Readonly<Record<string, string>> = {");
+  const agentMapping = {};
+  for (const entry of agentIcons(manifest)) {
+    for (const vendorId of entry.vendorIds) agentMapping[vendorId] = entry.iconName;
+  }
+  for (const [vendorId, iconName] of Object.entries(agentMapping)) {
+    lines.push(`  ${quote(vendorId)}: ${quote(iconName)},`);
+  }
+  lines.push("};");
+  lines.push("");
+  lines.push("/** The agent mark iconName for a provider id/alias, or undefined for an unknown id. */");
+  lines.push("export function modelsJSONAgentIconNameFor(providerId: string | null | undefined): string | undefined {");
+  lines.push("  const id = providerId?.trim().toLowerCase();");
+  lines.push("  if (!id || !Object.hasOwn(MODELS_JSON_AGENT_ICON_BY_VENDOR, id)) return undefined;");
+  lines.push("  return MODELS_JSON_AGENT_ICON_BY_VENDOR[id];");
+  lines.push("}");
+  lines.push("");
   lines.push("/** The creator mark iconName for a models.csv provider id, or undefined for an unknown id. */");
   lines.push("export function modelsJSONIconNameFor(providerId: string | null | undefined): string | undefined {");
   lines.push("  const id = providerId?.trim().toLowerCase();");
@@ -354,6 +459,203 @@ export function renderIconsModule(manifest) {
 /** Normalize one upstream SVG into Keel's bounded, script-free asset shape.
  * Mono marks get the light and dark inks the existing provider logos use;
  * brand marks keep their published colours. */
+// The six brand marks that predate the models-json icon pack (issue #710
+// review P2-1). Their drawings come from the existing @lobehub/icons-static-svg
+// sources (docs/PROVIDER-LOGOS.md §2), NOT from the pack's normalized vector
+// (the pack's own files differ for these six: e.g. pack `anthropic` is the
+// colour mark, the committed file is the mono mark). `--check` still validates
+// them: the pinned bytes/sha256 below, the manifest's sourceSha256, and the
+// complete 41-entry coverage (35 bundledAssets + 6 legacyAssets).
+const LEGACY_BRAND_MARKS = ["anthropic", "deepseek", "google", "moonshot", "openai", "zhipu"];
+const LEGACY_BRAND_MARK_SET = new Set(LEGACY_BRAND_MARKS);
+// The legacy brand files predate the pack and come from the existing
+// @lobehub/icons-static-svg sources; the pack's normalized vector for these
+// six differs and is never written over them. The manifest records their
+// actual pinned file hashes and this provenance string, so `--check` verifies
+// all 41 manifest entries without weakening the legacy assets.
+const LEGACY_BRAND_PROVENANCE = "legacy @lobehub/icons-static-svg@1.107.0 source (pre-pack; not the icon-pack vector)";
+const LEGACY_BRAND_ASSETS = [
+  {
+    iconName: "openai",
+    title: "OpenAI",
+    files: [
+      { file: "openai.svg", bytes: 1649, sha256: "c954214bdbf38c598a8d57468962c1c247605d3ab9e57f95179ceae34a8002f0" },
+      { file: "openai-dark.svg", bytes: 1649, sha256: "1f4cded41a85ef572c9541cfd4d558fd3802aeaee95d22aaccea0f9ec341094f" },
+    ],
+  },
+  {
+    iconName: "anthropic",
+    title: "Anthropic (Claude)",
+    files: [
+      { file: "anthropic.svg", bytes: 330, sha256: "c4d62d2c1f38dadbdec5e2b4081c31c8260ba1973a69524ce7ff5576ce86c202" },
+      { file: "anthropic-dark.svg", bytes: 330, sha256: "940769734a35d8f444f50fd4033b2ba8418a48f34a27b51d179f45334a5855ea" },
+    ],
+  },
+  {
+    iconName: "google",
+    title: "Google",
+    files: [{ file: "google.svg", bytes: 2803, sha256: "e8ec80613779d25269891a46caeb9dea83b0a4b7b939a1fbf7daeb85a97069d2" }],
+  },
+  {
+    iconName: "deepseek",
+    title: "DeepSeek",
+    files: [{ file: "deepseek.svg", bytes: 2131, sha256: "69b52977a0c7b5e38930d785362bdc42fa5eb51feb45a29f6cf848b59828153c" }],
+  },
+  {
+    iconName: "moonshot",
+    title: "Moonshot (Kimi)",
+    files: [
+      { file: "moonshot.svg", bytes: 3990, sha256: "3e160ed4a33e0596769d50fcad06dacf11d7751f94c8eb857b5c113bd7e5f42e" },
+      { file: "moonshot-dark.svg", bytes: 3990, sha256: "51022240c6aa9c5f99a197730f9d53aef326e72562f2eedaf64dc4b2d1100a59" },
+    ],
+  },
+  {
+    iconName: "zhipu",
+    title: "Zhipu",
+    files: [{ file: "zhipu.svg", bytes: 3563, sha256: "8e470379f1000a843b734b07b930aba0a15a9bd82f8d88666ec81fc88988e26e" }],
+  },
+];
+
+// ---- minimal ZIP reader (central directory + stored/deflate, CRC checked; no deps) ----
+
+/** Read every file of a ZIP archive into a Map<name, Buffer>. Only the two
+ * standard compression methods are accepted (0 stored, 8 deflate), encrypted
+ * entries and path traversal are rejected fail-closed, and every entry's
+ * uncompressed size and CRC-32 are verified. */
+export function readZipEntries(zipBytes) {
+  const bytes = Buffer.isBuffer(zipBytes) ? zipBytes : Buffer.from(zipBytes);
+  // End of central directory: scan back for the signature (comment <= 65535).
+  const min = Math.max(0, bytes.length - 22 - 0xffff);
+  let eocd = -1;
+  for (let i = bytes.length - 22; i >= min; i -= 1) {
+    if (bytes.readUInt32LE(i) === 0x06054b50) { eocd = i; break; }
+  }
+  if (eocd < 0) throw new Error("icons zip: end of central directory not found");
+  const totalEntries = bytes.readUInt16LE(eocd + 10);
+  const cdSize = bytes.readUInt32LE(eocd + 12);
+  const cdOffset = bytes.readUInt32LE(eocd + 16);
+  if (cdOffset + cdSize > bytes.length) throw new Error("icons zip: central directory out of range");
+  const entries = new Map();
+  let cursor = cdOffset;
+  for (let index = 0; index < totalEntries; index += 1) {
+    if (cursor + 46 > bytes.length || bytes.readUInt32LE(cursor) !== 0x02014b50) throw new Error("icons zip: bad central directory header");
+    const flags = bytes.readUInt16LE(cursor + 8);
+    const method = bytes.readUInt16LE(cursor + 10);
+    const crc = bytes.readUInt32LE(cursor + 16);
+    const compressedSize = bytes.readUInt32LE(cursor + 20);
+    const uncompressedSize = bytes.readUInt32LE(cursor + 24);
+    const nameLen = bytes.readUInt16LE(cursor + 28);
+    const extraLen = bytes.readUInt16LE(cursor + 30);
+    const commentLen = bytes.readUInt16LE(cursor + 32);
+    const localOffset = bytes.readUInt32LE(cursor + 42);
+    const name = bytes.subarray(cursor + 46, cursor + 46 + nameLen).toString("utf8");
+    cursor += 46 + nameLen + extraLen + commentLen;
+    if (flags & 0x1) throw new Error(`icons zip: encrypted entry ${name}`);
+    if (!name || name.startsWith("/") || name.split("/").includes("..")) throw new Error(`icons zip: unsafe entry name ${JSON.stringify(name)}`);
+    if (entries.has(name)) throw new Error(`icons zip: duplicate entry ${name}`);
+    if (localOffset + 30 > bytes.length || bytes.readUInt32LE(localOffset) !== 0x04034b50) throw new Error(`icons zip: bad local header for ${name}`);
+    const localNameLen = bytes.readUInt16LE(localOffset + 26);
+    const localExtraLen = bytes.readUInt16LE(localOffset + 28);
+    const dataStart = localOffset + 30 + localNameLen + localExtraLen;
+    if (dataStart + compressedSize > bytes.length) throw new Error(`icons zip: truncated entry ${name}`);
+    const raw = bytes.subarray(dataStart, dataStart + compressedSize);
+    let data;
+    if (method === 0) data = Buffer.from(raw);
+    else if (method === 8) data = inflateRawSync(raw);
+    else throw new Error(`icons zip: unsupported compression method ${method} for ${name}`);
+    if (data.length !== uncompressedSize) throw new Error(`icons zip: size mismatch for ${name}`);
+    if (crc32(data) !== crc) throw new Error(`icons zip: CRC mismatch for ${name}`);
+    entries.set(name, data);
+  }
+  return entries;
+}
+
+const PACK_ICON_FILES = (iconName) => [`${iconName}/vector.svg`];
+const PACK_EXTRA_ENTRIES = new Set(["manifest.json", "NOTICE", "LICENSE-lobe-icons"]);
+
+/** Validate one models-json icons ZIP against the embedded icon manifest
+ * (which carries the full 64-hex sourceSha256). The zip manifest is checked
+ * for schemaVersion 1, pack "icons-svg", MIT license, bundle kind/ink,
+ * per-icon 8-hex sourceHash == sha256(SVG)[:8], and both directions of the
+ * manifest ↔ archive entry mapping. Every SVG's full sha256 MUST equal the
+ * embedded manifest entry's sourceSha256 (fail closed otherwise). */
+export function validateIconsPackZip(zipBytes, embeddedManifest) {
+  if (!embeddedManifest || !Array.isArray(embeddedManifest.icons)) throw new Error("embedded icon manifest must carry icons[]");
+  const embedded = new Map();
+  for (const icon of embeddedManifest.icons) {
+    if (!icon || typeof icon.iconName !== "string" || !ICON_TOKEN.test(icon.iconName)) throw new Error("embedded icon manifest has an invalid iconName");
+    if (embedded.has(icon.iconName)) throw new Error(`embedded icon manifest has duplicate iconName ${icon.iconName}`);
+    embedded.set(icon.iconName, icon);
+  }
+  const entries = readZipEntries(zipBytes);
+  const manifestBytes = entries.get("manifest.json");
+  if (!manifestBytes) throw new Error("icons zip: manifest.json is missing");
+  let manifest;
+  try {
+    manifest = JSON.parse(manifestBytes.toString("utf8"));
+  } catch (error) {
+    throw new Error(`icons zip: manifest.json is not valid JSON: ${error.message}`);
+  }
+  if (!manifest || typeof manifest !== "object" || Array.isArray(manifest)) throw new Error("icons pack manifest must be an object");
+  if (manifest.schemaVersion !== 1 && manifest.schemaVersion !== "1") throw new Error(`icons pack manifest schemaVersion = ${JSON.stringify(manifest.schemaVersion)}, want 1`);
+  if (manifest.pack !== "icons-svg") throw new Error(`icons pack manifest pack = ${JSON.stringify(manifest.pack)}, want "icons-svg"`);
+  if (manifest.format !== "svg") throw new Error(`icons pack manifest format = ${JSON.stringify(manifest.format)}, want "svg"`);
+  if (typeof manifest.sourceVersion !== "string" || manifest.sourceVersion.trim() === "") throw new Error("icons pack manifest has no sourceVersion");
+  if (typeof manifest.license !== "string" || !manifest.license.includes("LICENSE-lobe-icons")) throw new Error(`icons pack manifest license = ${JSON.stringify(manifest.license)}, want the LobeHub license`);
+  if (!Array.isArray(manifest.icons) || manifest.icons.length === 0) throw new Error("icons pack manifest must carry icons[]");
+  const svgs = new Map();
+  const seen = new Set();
+  const expectedEntries = new Set(PACK_EXTRA_ENTRIES);
+  for (const icon of manifest.icons) {
+    if (!icon || typeof icon !== "object" || Array.isArray(icon)) throw new Error("icons pack manifest has a non-object icon entry");
+    if (typeof icon.iconName !== "string" || !ICON_TOKEN.test(icon.iconName)) throw new Error(`icons pack iconName ${JSON.stringify(icon.iconName)} is not a token`);
+    if (seen.has(icon.iconName)) throw new Error(`icons pack duplicate iconName ${icon.iconName}`);
+    seen.add(icon.iconName);
+    if (typeof icon.displayName !== "string" || icon.displayName.trim() === "") throw new Error(`icons pack icon ${icon.iconName} has no displayName`);
+    if (icon.kind !== "brand" && icon.kind !== "agent") throw new Error(`icons pack icon ${icon.iconName} kind ${JSON.stringify(icon.kind)} is not brand|agent`);
+    if (icon.ink !== "mono" && icon.ink !== "color") throw new Error(`icons pack icon ${icon.iconName} ink ${JSON.stringify(icon.ink)} is not mono|color`);
+    if (icon.license !== "MIT") throw new Error(`icons pack icon ${icon.iconName} license ${JSON.stringify(icon.license)} is not MIT`);
+    if (icon.viewBox !== "0 0 24 24") throw new Error(`icons pack icon ${icon.iconName} viewBox ${JSON.stringify(icon.viewBox)} is not 0 0 24 24`);
+    if (!Array.isArray(icon.vendorIds) || icon.vendorIds.length === 0) throw new Error(`icons pack icon ${icon.iconName} must declare vendorIds[]`);
+    for (const vendorId of icon.vendorIds) {
+      if (typeof vendorId !== "string" || !ICON_TOKEN.test(vendorId)) throw new Error(`icons pack icon ${icon.iconName} vendorId ${JSON.stringify(vendorId)} is not a token`);
+    }
+    if (typeof icon.sourceHash !== "string" || !/^[0-9a-f]{8}$/.test(icon.sourceHash)) throw new Error(`icons pack icon ${icon.iconName} sourceHash is not 8 hex`);
+    const expectedFiles = PACK_ICON_FILES(icon.iconName);
+    if (!Array.isArray(icon.files) || icon.files.length !== expectedFiles.length || icon.files.some((file, i) => file !== expectedFiles[i])) {
+      throw new Error(`icons pack icon ${icon.iconName} files must be [${expectedFiles.join(", ")}]`);
+    }
+    for (const file of expectedFiles) expectedEntries.add(file);
+    const svg = entries.get(expectedFiles[0]);
+    if (!svg) throw new Error(`icons zip: missing ${expectedFiles[0]}`);
+    const digest = sha256(svg);
+    if (digest !== embedded.get(icon.iconName)?.sourceSha256) {
+      throw new Error(`icons pack icon ${icon.iconName} source SVG sha256 ${digest} does not match the embedded manifest ${embedded.get(icon.iconName)?.sourceSha256 ?? "(missing)"}`);
+    }
+    if (digest.slice(0, 8) !== icon.sourceHash) {
+      throw new Error(`icons pack icon ${icon.iconName} sourceHash ${icon.sourceHash} does not match sha256(svg)[:8] ${digest.slice(0, 8)}`);
+    }
+    svgs.set(icon.iconName, svg);
+  }
+  for (const iconName of embedded.keys()) {
+    if (!seen.has(iconName)) throw new Error(`icons zip manifest is missing embedded icon ${iconName}`);
+  }
+  for (const [iconName, embeddedIcon] of embedded) {
+    const packIcon = manifest.icons.find((icon) => icon.iconName === iconName);
+    if (!packIcon) throw new Error(`icons zip manifest is missing embedded icon ${iconName}`);
+    if (packIcon.kind !== embeddedIcon.kind || packIcon.ink !== embeddedIcon.ink) throw new Error(`icons pack icon ${iconName} kind/ink differs from the embedded manifest`);
+    if (packIcon.displayName !== embeddedIcon.displayName) throw new Error(`icons pack icon ${iconName} displayName differs from the embedded manifest`);
+    if (JSON.stringify(packIcon.vendorIds) !== JSON.stringify(embeddedIcon.vendorIds)) throw new Error(`icons pack icon ${iconName} vendorIds differ from the embedded manifest`);
+  }
+  for (const name of entries.keys()) {
+    if (!expectedEntries.has(name)) throw new Error(`icons zip: unexpected entry ${name}`);
+  }
+  for (const name of expectedEntries) {
+    if (!entries.has(name)) throw new Error(`icons zip: missing entry ${name}`);
+  }
+  return { manifest, manifestBytes, svgs, entries };
+}
+
 export function normalizedIconSvg(rawSvg, title, ink) {
   const source = rawSvg
     .replace(/<\?xml[^>]*\?>/g, "")
@@ -380,27 +682,146 @@ export function normalizedIconSvg(rawSvg, title, ink) {
   return `${out}\n`;
 }
 
-function buildBundledAssets(manifest, rawSvgs) {
-  const brandByIcon = new Map(brandIcons(manifest).map((entry) => [entry.iconName, entry]));
-  const icons = new Map((manifest.icons || []).filter((icon) => icon.kind === "brand").map((icon) => [icon.iconName, icon]));
+/** The pack-derived bundled set: the 9 bundle-pinned brand marks followed by
+ * every agent mark of the icon manifest, in manifest order. The generation
+ * and the offline `--check` coverage rules both read this list. */
+function expectedPackedMarks(iconsManifest) {
+  const list = [];
+  for (const mark of BUNDLED_BRAND_MARKS) {
+    list.push({ iconName: mark.iconName, title: mark.title, kind: "brand" });
+  }
+  for (const icon of iconsManifest.icons || []) {
+    if (!icon || icon.kind !== "agent") continue;
+    list.push({ iconName: icon.iconName, title: icon.displayName, kind: "agent" });
+  }
+  return list;
+}
+
+/** Normalize one pack mark into its light/dark asset files. Mono marks get
+ * LIGHT_INK/DARK_INK; brand-colour marks keep the vendor colours. */
+function normalizedPackMark(icon, title) {
+  const raw = icon.raw;
+  if (!raw) throw new Error(`icons pack is missing the SVG for ${icon.iconName}`);
+  const mono = icon.ink === "mono";
+  const light = normalizedIconSvg(raw.toString("utf8"), title, mono ? LIGHT_INK : undefined);
+  const out = [[`${icon.iconName}.svg`, Buffer.from(light)]];
+  const files = [{ file: `${icon.iconName}.svg`, bytes: Buffer.byteLength(light), sha256: sha256(Buffer.from(light)) }];
+  if (mono) {
+    const dark = normalizedIconSvg(raw.toString("utf8"), title, DARK_INK);
+    out.push([`${icon.iconName}-dark.svg`, Buffer.from(dark)]);
+    files.push({ file: `${icon.iconName}-dark.svg`, bytes: Buffer.byteLength(dark), sha256: sha256(Buffer.from(dark)) });
+  }
+  return { files, out };
+}
+
+/** Build the bundled assets from the validated pack zip. The 9 existing
+ * pack-derived brand assets are NEVER overwritten: the pack-normalized bytes
+ * must equal the files already committed (a difference fails closed). The 25
+ * agent marks are new files returned in `generated`. */
+function buildBundledAssetsFromPack(iconsManifest, pack) {
+  const byName = new Map((iconsManifest.icons || []).map((icon) => [icon.iconName, icon]));
+  const packIcons = new Map(pack.manifest.icons.map((icon) => [icon.iconName, icon]));
   const assets = [];
-  for (const mark of BUNDLED_MARKS) {
-    const brand = brandByIcon.get(mark.iconName);
-    const icon = icons.get(mark.iconName);
-    if (!brand || !icon) throw new Error(`bundled creator mark ${mark.iconName} is missing from the icon manifest`);
-    const raw = rawSvgs[mark.iconName];
-    if (!raw) throw new Error(`raw SVG for ${mark.iconName} is required`);
-    if (sha256(raw) !== icon.sourceSha256) throw new Error(`icon ${mark.iconName} source SVG sha256 does not match the manifest`);
-    const mono = icon.ink === "mono";
-    const light = normalizedIconSvg(raw.toString("utf8"), mark.title, mono ? LIGHT_INK : undefined);
-    const files = [{ file: `${mark.iconName}.svg`, bytes: Buffer.byteLength(light), sha256: sha256(Buffer.from(light)) }];
-    if (mono) {
-      const dark = normalizedIconSvg(raw.toString("utf8"), mark.title, DARK_INK);
-      files.push({ file: `${mark.iconName}-dark.svg`, bytes: Buffer.byteLength(dark), sha256: sha256(Buffer.from(dark)) });
+  const generated = new Map();
+  for (const mark of BUNDLED_BRAND_MARKS) {
+    const icon = byName.get(mark.iconName);
+    const packIcon = packIcons.get(mark.iconName);
+    if (!icon || icon.kind !== "brand" || !packIcon) throw new Error(`bundled creator mark ${mark.iconName} is missing from the icon pack`);
+    const { files, out } = normalizedPackMark({ iconName: icon.iconName, ink: icon.ink, raw: pack.svgs.get(icon.iconName) }, mark.title);
+    if (EXISTING_BRAND_MARK_SET.has(mark.iconName)) {
+      for (const [name, bytes] of out) {
+        const path = join(ROOT, LOGO_DIR_REL, name);
+        if (!existsSync(path)) throw new Error(`existing bundled brand asset ${LOGO_DIR_REL}/${name} is missing; the pack never regenerates it`);
+        const existing = readFileSync(path);
+        if (!existing.equals(bytes)) throw new Error(`pack-normalized ${name} differs from the existing bundled brand asset ${LOGO_DIR_REL}/${name} (refusing to overwrite)`);
+      }
+    } else {
+      for (const [name, bytes] of out) generated.set(name, bytes);
     }
     assets.push({ iconName: mark.iconName, title: mark.title, sourceSha256: icon.sourceSha256, license: "MIT", files });
   }
-  return assets;
+  const brandKeys = new Set([...LEGACY_BRAND_MARKS, ...BUNDLED_BRAND_MARKS.map((mark) => mark.iconName)]);
+  for (const icon of iconsManifest.icons || []) {
+    if (!icon || icon.kind !== "agent") continue;
+    if (brandKeys.has(icon.iconName)) throw new Error(`agent mark ${icon.iconName} collides with an existing brand asset key`);
+    const { files, out } = normalizedPackMark({ iconName: icon.iconName, ink: icon.ink, raw: pack.svgs.get(icon.iconName) }, icon.displayName);
+    for (const [name, bytes] of out) generated.set(name, bytes);
+    assets.push({ iconName: icon.iconName, title: icon.displayName, sourceSha256: icon.sourceSha256, license: "MIT", files });
+  }
+  return { assets, generated };
+}
+
+/** Offline coverage rule for `--check`: the committed manifest's bundledAssets
+ * MUST be exactly the 10 bundle-pinned brand marks + all agent marks, and the
+ * legacyAssets MUST be the six pre-pack brand marks with the pinned file
+ * provenance; together they cover all 41 icon-manifest entries exactly once.
+ * File bytes/sha256 are verified against the files separately (main). */
+function validateBundledCoverage(bundledAssets, legacyAssets, iconsManifest) {
+  const expected = expectedPackedMarks(iconsManifest);
+  if (!Array.isArray(bundledAssets) || bundledAssets.length !== expected.length) {
+    throw new Error(`icons.bundledAssets has ${Array.isArray(bundledAssets) ? bundledAssets.length : "no"} entries, want ${expected.length} (10 bundle-pinned brand + ${expected.length - BUNDLED_BRAND_MARKS.length} agent marks)`);
+  }
+  if (!Array.isArray(legacyAssets) || legacyAssets.length !== LEGACY_BRAND_ASSETS.length) {
+    throw new Error(`icons.legacyAssets has ${Array.isArray(legacyAssets) ? legacyAssets.length : "no"} entries, want ${LEGACY_BRAND_ASSETS.length} (the pre-pack brand marks)`);
+  }
+  const byName = new Map();
+  for (const asset of bundledAssets) {
+    if (!asset || typeof asset.iconName !== "string") throw new Error("icons.bundledAssets has a malformed entry");
+    if (byName.has(asset.iconName)) throw new Error(`icons.bundledAssets has duplicate ${asset.iconName}`);
+    byName.set(asset.iconName, asset);
+  }
+  const byIcon = new Map((iconsManifest.icons || []).map((icon) => [icon.iconName, icon]));
+  const expectedNames = new Set();
+  for (const mark of expected) {
+    expectedNames.add(mark.iconName);
+    const asset = byName.get(mark.iconName);
+    if (!asset) throw new Error(`icons.bundledAssets is missing ${mark.iconName}`);
+    const icon = byIcon.get(mark.iconName);
+    if (!icon) throw new Error(`icons manifest is missing ${mark.iconName}`);
+    if (asset.title !== mark.title) throw new Error(`icons.bundledAssets ${mark.iconName} title ${JSON.stringify(asset.title)} != ${JSON.stringify(mark.title)}`);
+    if (asset.sourceSha256 !== icon.sourceSha256) throw new Error(`icons.bundledAssets ${mark.iconName} sourceSha256 differs from the icon manifest`);
+    if (asset.license !== "MIT") throw new Error(`icons.bundledAssets ${mark.iconName} license is not MIT`);
+    const mono = icon.ink === "mono";
+    const wantFiles = mono ? [`${mark.iconName}.svg`, `${mark.iconName}-dark.svg`] : [`${mark.iconName}.svg`];
+    if (!Array.isArray(asset.files) || asset.files.length !== wantFiles.length || asset.files.some((file, i) => file.file !== wantFiles[i])) {
+      throw new Error(`icons.bundledAssets ${mark.iconName} files must be [${wantFiles.join(", ")}]`);
+    }
+  }
+  for (const name of byName.keys()) {
+    if (!expectedNames.has(name)) throw new Error(`icons.bundledAssets has unexpected ${name}`);
+  }
+  // Legacy brand marks: the pin is the script's own table, so tampering with
+  // both the manifest entry and the file fails here.
+  const legacyPins = new Map(LEGACY_BRAND_ASSETS.map((mark) => [mark.iconName, mark]));
+  const legacySeen = new Set();
+  for (const asset of legacyAssets) {
+    if (!asset || typeof asset.iconName !== "string") throw new Error("icons.legacyAssets has a malformed entry");
+    if (legacySeen.has(asset.iconName)) throw new Error(`icons.legacyAssets has duplicate ${asset.iconName}`);
+    legacySeen.add(asset.iconName);
+    const pin = legacyPins.get(asset.iconName);
+    if (!pin) throw new Error(`icons.legacyAssets has unexpected ${asset.iconName}`);
+    const icon = byIcon.get(asset.iconName);
+    if (!icon || icon.kind !== "brand") throw new Error(`icons.legacyAssets ${asset.iconName} is not a brand entry of the icon manifest`);
+    if (asset.title !== pin.title) throw new Error(`icons.legacyAssets ${asset.iconName} title ${JSON.stringify(asset.title)} != ${JSON.stringify(pin.title)}`);
+    if (asset.sourceSha256 !== icon.sourceSha256) throw new Error(`icons.legacyAssets ${asset.iconName} sourceSha256 differs from the icon manifest`);
+    if (asset.license !== "MIT") throw new Error(`icons.legacyAssets ${asset.iconName} license is not MIT`);
+    if (asset.provenance !== LEGACY_BRAND_PROVENANCE) throw new Error(`icons.legacyAssets ${asset.iconName} provenance must be ${JSON.stringify(LEGACY_BRAND_PROVENANCE)}`);
+    if (!Array.isArray(asset.files) || asset.files.length !== pin.files.length ||
+        asset.files.some((file, i) => file.file !== pin.files[i].file || file.bytes !== pin.files[i].bytes || file.sha256 !== pin.files[i].sha256)) {
+      throw new Error(`icons.legacyAssets ${asset.iconName} files differ from the pinned legacy brand asset`);
+    }
+  }
+  for (const name of legacyPins.keys()) {
+    if (!legacySeen.has(name)) throw new Error(`icons.legacyAssets is missing ${name}`);
+  }
+  // Every one of the 41 manifest entries is covered by exactly one of the two
+  // sets (spec: every manifest entry has a bundled file whose sha256 matches).
+  for (const icon of iconsManifest.icons || []) {
+    const inBundled = byName.has(icon.iconName);
+    const inLegacy = legacySeen.has(icon.iconName);
+    if (inBundled && inLegacy) throw new Error(`icons manifest entry ${icon.iconName} is declared in both bundledAssets and legacyAssets`);
+    if (!inBundled && !inLegacy) throw new Error(`icons manifest entry ${icon.iconName} has no bundled file (neither bundledAssets nor legacyAssets)`);
+  }
 }
 
 function iconManifestSummary(manifest) {
@@ -409,12 +830,13 @@ function iconManifestSummary(manifest) {
     sourceVersion: typeof manifest.sourceVersion === "string" ? manifest.sourceVersion : "",
     license: typeof manifest.license === "string" ? manifest.license : "",
     brandIcons: brandIcons(manifest).length,
+    agentIcons: agentIcons(manifest).length,
   };
 }
 
 // ---- manifest ---------------------------------------------------------------
 
-function buildManifest({ csvBytes, columnsBytes, iconsBytes, commit, release, bundledAssets, summary, iconsSummary }) {
+function buildManifest({ csvBytes, columnsBytes, iconsBytes, commit, release, bundledAssets, legacyAssets, summary, iconsSummary }) {
   return {
     manifestVersion: MANIFEST_VERSION,
     source: {
@@ -440,7 +862,24 @@ function buildManifest({ csvBytes, columnsBytes, iconsBytes, commit, release, bu
       sha256: sha256(iconsBytes),
       bytes: iconsBytes.length,
       brandIcons: iconsSummary.brandIcons,
+      agentIcons: iconsSummary.agentIcons,
+      // The models-json icon pack (issue #710) the bundled agent marks and the
+      // 9 pack-derived brand marks were validated against. `--check` recomputes
+      // this block from the script's pin and fails on any drift.
+      pack: {
+        name: ICONS_PACK_PIN.name,
+        release: ICONS_PACK_PIN.release,
+        url: ICONS_PACK_PIN.url,
+        sha256: ICONS_PACK_PIN.sha256,
+        bytes: ICONS_PACK_PIN.bytes,
+        manifestSha256: ICONS_PACK_PIN.manifestSha256,
+        manifestBytes: ICONS_PACK_PIN.manifestBytes,
+      },
       bundledAssets,
+      // The six pre-pack brand marks (openai/anthropic/google/deepseek/
+      // moonshot/zhipu): their file hashes + provenance fill the remaining
+      // manifest entries so `--check` covers all 41 (issue #710 review P2-1).
+      legacyAssets,
     },
     artifact: {
       path: ARTIFACT_REL,
@@ -475,6 +914,16 @@ function validateManifestShape(manifest) {
   if (!/^[0-9a-f]{64}$/.test(icons.sha256 || "")) throw new Error("icons.sha256 is not a sha256");
   if (!(icons.bytes > 0)) throw new Error("icons.bytes must be positive");
   if (!Array.isArray(icons.bundledAssets)) throw new Error("icons.bundledAssets must be an array");
+  if (!Array.isArray(icons.legacyAssets)) throw new Error("icons.legacyAssets must be an array");
+  if (!(icons.agentIcons > 0)) throw new Error("icons.agentIcons must be positive");
+  const pack = icons.pack || {};
+  if (pack.name !== ICONS_PACK_PIN.name) throw new Error(`icons.pack.name must be ${ICONS_PACK_PIN.name}`);
+  if (pack.release !== ICONS_PACK_PIN.release) throw new Error(`icons.pack.release must be ${ICONS_PACK_PIN.release}`);
+  if (pack.url !== ICONS_PACK_PIN.url) throw new Error("icons.pack.url is not the pinned pack release URL");
+  if (!/^[0-9a-f]{64}$/.test(pack.sha256 || "")) throw new Error("icons.pack.sha256 is not a sha256");
+  if (!(pack.bytes > 0)) throw new Error("icons.pack.bytes must be positive");
+  if (!/^[0-9a-f]{64}$/.test(pack.manifestSha256 || "")) throw new Error("icons.pack.manifestSha256 is not a sha256");
+  if (!(pack.manifestBytes > 0)) throw new Error("icons.pack.manifestBytes must be positive");
   const artifact = manifest.artifact || {};
   if (artifact.path !== ARTIFACT_REL) throw new Error(`artifact.path must be ${ARTIFACT_REL}`);
   if (!/^[0-9a-f]{64}$/.test(artifact.sha256 || "")) throw new Error("artifact.sha256 is not a sha256");
@@ -502,6 +951,7 @@ function verifyManifestCounts(text) {
 // ---- main -------------------------------------------------------------------
 
 async function loadSources(args, manifest) {
+  const zipPath = args.iconsZip || process.env.KEEL_MODELS_ICONS_ZIP || "";
   if (args.source || process.env.KEEL_MODELS_CSV_SOURCE) {
     const sourcePath = args.source || process.env.KEEL_MODELS_CSV_SOURCE;
     const csvPath = resolve(sourcePath);
@@ -512,15 +962,43 @@ async function loadSources(args, manifest) {
     const columnsBytes = readFileSync(resolve(columnsPath));
     const iconsBytes = readFileSync(resolve(iconsPath));
     const iconsManifest = JSON.parse(iconsBytes.toString("utf8"));
-    const assetsDir = args.assetsDir || process.env.KEEL_MODELS_ASSETS_DIR;
-    const rawSvgs = {};
-    if (assetsDir) {
-      for (const mark of BUNDLED_MARKS) {
-        const file = join(resolve(assetsDir), `${mark.iconName}.svg`);
-        rawSvgs[mark.iconName] = readFileSync(file);
-      }
+    let pack;
+    if (zipPath) {
+      const zipBytes = readFileSync(resolve(zipPath));
+      pack = validateIconsPackZip(zipBytes, iconsManifest);
+      if (sha256(zipBytes) !== ICONS_PACK_PIN.sha256) throw new Error(`icons zip sha256 ${sha256(zipBytes)} does not match the pinned pack ${ICONS_PACK_PIN.sha256}`);
+      if (sha256(pack.manifestBytes) !== ICONS_PACK_PIN.manifestSha256) throw new Error(`icons zip manifest sha256 ${sha256(pack.manifestBytes)} does not match the pinned pack ${ICONS_PACK_PIN.manifestSha256}`);
+      if (pack.manifestBytes.length !== ICONS_PACK_PIN.manifestBytes) throw new Error("icons zip manifest bytes do not match the pinned pack");
     }
-    return { csvBytes, columnsBytes, iconsBytes, iconsManifest, rawSvgs, offline: true, origin: sourcePath };
+    return { csvBytes, columnsBytes, iconsBytes, iconsManifest, pack, offline: true, origin: sourcePath };
+  }
+  // An explicit `--icons-zip <path>` is ALWAYS consumed (issue #710 review
+  // P2-2): with a committed manifest it rebuilds the pack-derived assets from
+  // that local zip against the pinned artifact CSV (never a silent no-op), and
+  // a missing path fails here with exit 1.
+  if (zipPath && manifest && !args.repin) {
+    if (args.check) throw new Error("--check is offline and validates the committed tree; do not pass --icons-zip");
+    const artifactPath = join(ROOT, ARTIFACT_REL);
+    if (!existsSync(artifactPath)) throw new Error(`missing ${ARTIFACT_REL}`);
+    const artifact = readFileSync(artifactPath);
+    if (artifact.length !== manifest.artifact.bytes || sha256(artifact) !== manifest.artifact.sha256) {
+      throw new Error(`${ARTIFACT_REL} differs from the pinned artifact (run node scripts/sync-model-catalog.mjs)`);
+    }
+    let csvBytes;
+    try {
+      csvBytes = gunzipSync(artifact);
+    } catch (error) {
+      throw new Error(`${ARTIFACT_REL} is not a valid gzip artifact: ${error.message}`);
+    }
+    const columnsBytes = readFileSync(join(ROOT, COLUMNS_REL));
+    const iconsBytes = readFileSync(join(ROOT, ICONS_REL));
+    const iconsManifest = JSON.parse(iconsBytes.toString("utf8"));
+    const zipBytes = readFileSync(resolve(zipPath));
+    if (sha256(zipBytes) !== ICONS_PACK_PIN.sha256) throw new Error(`icons zip sha256 ${sha256(zipBytes)} does not match the pinned pack ${ICONS_PACK_PIN.sha256}`);
+    const pack = validateIconsPackZip(zipBytes, iconsManifest);
+    if (sha256(pack.manifestBytes) !== ICONS_PACK_PIN.manifestSha256) throw new Error(`icons zip manifest sha256 ${sha256(pack.manifestBytes)} does not match the pinned pack ${ICONS_PACK_PIN.manifestSha256}`);
+    if (pack.manifestBytes.length !== ICONS_PACK_PIN.manifestBytes) throw new Error("icons zip manifest bytes do not match the pinned pack");
+    return { csvBytes, columnsBytes, iconsBytes, iconsManifest, pack, offline: true, origin: zipPath };
   }
   if (args.check || (manifest && !args.repin)) {
     const artifactPath = join(ROOT, ARTIFACT_REL);
@@ -545,17 +1023,23 @@ async function loadSources(args, manifest) {
   const columnsBytes = await fetchBytes(columnsURL(commit));
   const iconsBytes = await fetchBytes(ICONS_URL);
   const iconsManifest = JSON.parse(iconsBytes.toString("utf8"));
-  const rawSvgs = {};
-  for (const mark of BUNDLED_MARKS) {
-    rawSvgs[mark.iconName] = await fetchBytes(`https://models.jixoai.com/icons/${mark.iconName}/vector.svg`);
+  let pack;
+  let zipBytes;
+  if (zipPath) {
+    zipBytes = readFileSync(resolve(zipPath));
+  } else {
+    zipBytes = await fetchBytes(ICONS_PACK_PIN.url);
   }
-  return { csvBytes, columnsBytes, iconsBytes, iconsManifest, rawSvgs, offline: false, origin: csvURL(commit), commit, release };
+  if (sha256(zipBytes) !== ICONS_PACK_PIN.sha256) throw new Error(`icons zip sha256 ${sha256(zipBytes)} does not match the pinned pack ${ICONS_PACK_PIN.sha256}`);
+  pack = validateIconsPackZip(zipBytes, iconsManifest);
+  if (sha256(pack.manifestBytes) !== ICONS_PACK_PIN.manifestSha256) throw new Error(`icons zip manifest sha256 ${sha256(pack.manifestBytes)} does not match the pinned pack ${ICONS_PACK_PIN.manifestSha256}`);
+  return { csvBytes, columnsBytes, iconsBytes, iconsManifest, pack, offline: false, origin: csvURL(commit), commit, release };
 }
 
 async function main() {
   const args = parseArgs(process.argv.slice(2));
   if (args.help) {
-    process.stdout.write("Usage: node scripts/sync-model-catalog.mjs [--check] [--root <dir>] [--source <csv> --columns-source <json> --icons-source <json>] [--repin --commit <sha> --release <tag>]\n");
+    process.stdout.write("Usage: node scripts/sync-model-catalog.mjs [--check] [--root <dir>] [--source <csv> --columns-source <json> --icons-source <json> --icons-zip <icons-svg.zip>] [--icons-zip <path>] [--repin --commit <sha> --release <tag>]\n");
     return 0;
   }
   const manifest = readManifest();
@@ -565,6 +1049,7 @@ async function main() {
     throw new Error(`manifest pins commit ${manifest.source.commit}, but this script pins ${commit}; pass --repin --commit <sha> --release <tag> to move the pin`);
   }
   if (args.check && args.source) throw new Error("--check is offline; do not pass --source");
+  if (args.check && (args.iconsZip || process.env.KEEL_MODELS_ICONS_ZIP)) throw new Error("--check is offline; do not pass --icons-zip");
   if (args.repin && args.check) throw new Error("--check cannot be combined with --repin");
   if (args.repin && !args.source && !args.commit) throw new Error("--repin needs --commit <sha> (and --release <tag>)");
 
@@ -573,10 +1058,10 @@ async function main() {
     loaded = await loadSources(args, manifest);
   } catch (error) {
     console.error(`sync-model-catalog: ${error.message}`);
-    console.error("sync-model-catalog: pass --source/--columns-source/--icons-source for an offline build");
+    console.error("sync-model-catalog: pass --source/--columns-source/--icons-source/--icons-zip for an offline build");
     return 1;
   }
-  const { csvBytes, columnsBytes, iconsBytes, iconsManifest, rawSvgs } = loaded;
+  const { csvBytes, columnsBytes, iconsBytes, iconsManifest, pack } = loaded;
 
   if (manifest && !args.repin && !args.source) {
     if (sha256(csvBytes) !== manifest.source.sha256) throw new Error(`decompressed CSV sha256 ${sha256(csvBytes)} does not match manifest ${manifest.source.sha256}`);
@@ -602,34 +1087,52 @@ async function main() {
   const iconsModule = Buffer.from(renderIconsModule(iconsManifest));
 
   let bundledAssets;
+  let legacyAssets;
   let generatedAssetBytes = new Map();
-  if (args.check || (manifest && !args.repin && !args.source)) {
+  if (args.check || (manifest && !args.repin && !args.source && !pack)) {
     bundledAssets = manifest.icons.bundledAssets;
-    for (const asset of bundledAssets) {
-      const icon = (iconsManifest.icons || []).find((row) => row.iconName === asset.iconName && row.kind === "brand");
-      if (!icon) throw new Error(`manifest bundles creator mark ${asset.iconName} missing from the icon manifest`);
-      if (asset.sourceSha256 !== icon.sourceSha256) throw new Error(`bundled creator mark ${asset.iconName} sourceSha256 differs from the icon manifest`);
+    legacyAssets = manifest.icons.legacyAssets;
+    validateBundledCoverage(bundledAssets, legacyAssets, iconsManifest);
+    // The pack provenance block is recomputed from the script's pin below;
+    // a manifest carrying a different release/zip digest fails here too.
+    const packProvenance = manifest.icons.pack || {};
+    if (packProvenance.release !== ICONS_PACK_PIN.release || packProvenance.sha256 !== ICONS_PACK_PIN.sha256 ||
+        packProvenance.bytes !== ICONS_PACK_PIN.bytes || packProvenance.manifestSha256 !== ICONS_PACK_PIN.manifestSha256 ||
+        packProvenance.manifestBytes !== ICONS_PACK_PIN.manifestBytes) {
+      throw new Error("icons.pack provenance differs from the pinned icon pack (run node scripts/sync-model-catalog.mjs --icons-zip <path>)");
+    }
+    for (const asset of [...bundledAssets, ...legacyAssets]) {
+      const icon = (iconsManifest.icons || []).find((row) => row.iconName === asset.iconName);
+      if (!icon) throw new Error(`manifest bundles mark ${asset.iconName} missing from the icon manifest`);
+      if (asset.sourceSha256 !== icon.sourceSha256) throw new Error(`bundled mark ${asset.iconName} sourceSha256 differs from the icon manifest`);
+      if (asset.license !== "MIT") throw new Error(`bundled mark ${asset.iconName} license is not MIT`);
       for (const file of asset.files) {
         const path = join(ROOT, LOGO_DIR_REL, file.file);
         if (!existsSync(path)) throw new Error(`missing ${LOGO_DIR_REL}/${file.file}`);
         const bytes = readFileSync(path);
-        if (bytes.length !== file.bytes || sha256(bytes) !== file.sha256) throw new Error(`${LOGO_DIR_REL}/${file.file} differs from the bundled creator mark`);
+        if (bytes.length !== file.bytes || sha256(bytes) !== file.sha256) throw new Error(`${LOGO_DIR_REL}/${file.file} differs from the bundled mark`);
       }
     }
   } else {
-    bundledAssets = buildBundledAssets(iconsManifest, rawSvgs);
-    for (const asset of bundledAssets) {
-      const mark = BUNDLED_MARKS.find((item) => item.iconName === asset.iconName);
-      const raw = rawSvgs[mark.iconName].toString("utf8");
-      const mono = asset.files.length > 1;
-      generatedAssetBytes.set(`${asset.iconName}.svg`, Buffer.from(normalizedIconSvg(raw, mark.title, mono ? LIGHT_INK : undefined)));
-      if (mono) generatedAssetBytes.set(`${asset.iconName}-dark.svg`, Buffer.from(normalizedIconSvg(raw, mark.title, DARK_INK)));
+    if (!pack) {
+      throw new Error("the icon pack zip is required: pass --icons-zip <models-json-icons-svg.zip> (or KEEL_MODELS_ICONS_ZIP)");
     }
+    const built = buildBundledAssetsFromPack(iconsManifest, pack);
+    bundledAssets = built.assets;
+    legacyAssets = LEGACY_BRAND_ASSETS.map((mark) => ({
+      iconName: mark.iconName,
+      title: mark.title,
+      sourceSha256: (iconsManifest.icons || []).find((icon) => icon.iconName === mark.iconName)?.sourceSha256 ?? "",
+      license: "MIT",
+      provenance: LEGACY_BRAND_PROVENANCE,
+      files: mark.files.map((file) => ({ ...file })),
+    }));
+    generatedAssetBytes = built.generated;
   }
 
   const artifactBytes = gzipDeterministic(csvBytes);
   const manifestDoc = buildManifest({
-    csvBytes, columnsBytes, iconsBytes, commit, release, bundledAssets, summary, iconsSummary,
+    csvBytes, columnsBytes, iconsBytes, commit, release, bundledAssets, legacyAssets, summary, iconsSummary,
   });
   manifestDoc.artifact.sha256 = sha256(artifactBytes);
   manifestDoc.artifact.bytes = artifactBytes.length;
@@ -642,7 +1145,7 @@ async function main() {
       icons: iconsBytes,
       manifest: manifestText,
       iconsModule,
-      assets: bundledAssets.map((asset) => ({ files: asset.files })),
+      assets: [...bundledAssets, ...legacyAssets].map((asset) => ({ files: asset.files })),
     };
     const problems = [];
     for (const [rel, bytes] of [[ARTIFACT_REL, expected.artifact], [COLUMNS_REL, expected.columns], [ICONS_REL, expected.icons], [MANIFEST_REL, expected.manifest], [ICONS_MODULE_REL, expected.iconsModule]]) {
@@ -659,7 +1162,7 @@ async function main() {
       console.error("sync-model-catalog: fix: node scripts/sync-model-catalog.mjs [--source <csv> ...]");
       return 1;
     }
-    console.log(`sync-model-catalog: current (${summary.providers} providers / ${summary.rows} rows / ${summary.columns} columns / ${iconsSummary.brandIcons} brand icons; source ${sha256(csvBytes).slice(0, 12)}…, artifact ${sha256(artifactBytes).slice(0, 12)}…; verified offline)`);
+    console.log(`sync-model-catalog: current (${summary.providers} providers / ${summary.rows} rows / ${summary.columns} columns / ${iconsSummary.brandIcons} brand + ${iconsSummary.agentIcons} agent icons; source ${sha256(csvBytes).slice(0, 12)}…, artifact ${sha256(artifactBytes).slice(0, 12)}…; verified offline)`);
     return 0;
   }
 
@@ -676,7 +1179,7 @@ async function main() {
   writeFileSync(join(ROOT, MANIFEST_REL), manifestText);
   writeFileSync(join(ROOT, ICONS_MODULE_REL), iconsModule);
   for (const [file, bytes] of generatedAssetBytes) writeFileSync(join(ROOT, LOGO_DIR_REL, file), bytes);
-  console.log(`sync-model-catalog: wrote ${ARTIFACT_REL} (${artifactBytes.length} bytes, sha256 ${manifestDoc.artifact.sha256}) for ${summary.providers} providers / ${summary.rows} rows / ${summary.columns} columns / ${iconsSummary.brandIcons} brand icons from commit ${commit} (${release})`);
+  console.log(`sync-model-catalog: wrote ${ARTIFACT_REL} (${artifactBytes.length} bytes, sha256 ${manifestDoc.artifact.sha256}) for ${summary.providers} providers / ${summary.rows} rows / ${summary.columns} columns / ${iconsSummary.brandIcons} brand + ${iconsSummary.agentIcons} agent icons from commit ${commit} (${release})`);
   return 0;
 }
 

@@ -803,6 +803,84 @@ class KeelStore {
     }
   }
 
+  /** `GET /v1/models/catalog` for several model ids in ONE request (issue #710
+   * review P3): the editor/add flow ask for every declared model at once
+   * instead of one request per model. Ids already cached or in flight are
+   * skipped; the batch is chunked to the server's 64-id cap. Returns the
+   * cached-or-fetched result per requested id (undefined when a request
+   * failed). A failure is recorded per id exactly like the single lookup. */
+  async lookupModelCatalogBatch(
+    modelIds: readonly string[],
+    options?: { providerId?: string; kind?: string },
+  ): Promise<Record<string, ModelCatalogLookupResult | undefined>> {
+    const out: Record<string, ModelCatalogLookupResult | undefined> = {};
+    const missing: string[] = [];
+    const seen = new Set<string>();
+    for (const raw of modelIds) {
+      const id = raw.trim();
+      if (!id) continue;
+      const cached = this.catalogLookupFor(id, options);
+      if (cached) { out[id] = cached; continue; }
+      if (this.catalogLookupPendingFor(id, options)) { out[id] = undefined; continue; }
+      if (seen.has(id)) continue;
+      seen.add(id);
+      missing.push(id);
+    }
+    for (let index = 0; index < missing.length; index += 64) {
+      const chunk = missing.slice(index, index + 64);
+      const keys = chunk.map((id) => catalogLookupKey(id, options));
+      this.catalogLookupPending.set({
+        ...this.catalogLookupPending(),
+        ...Object.fromEntries(keys.map((key) => [key, true])),
+      });
+      this.catalogLookupErrors.set((() => {
+        const next = { ...this.catalogLookupErrors() };
+        for (const key of keys) delete next[key];
+        return next;
+      })());
+      try {
+        const response = await this.client.lookupModelCatalog(chunk, options);
+        // The server answers in request order; an id that matched a catalog
+        // row may report a different modelId, so match on the request index
+        // first, then on the query/modelId fields.
+        for (const [index, id] of chunk.entries()) {
+          const byIndex = response.results[index];
+          const result =
+            byIndex && (byIndex.query === id || byIndex.modelId === id || response.results.length === chunk.length)
+              ? byIndex
+              : response.results.find((row) => row.query === id || row.modelId === id);
+          if (!result) {
+            this.catalogLookupErrors.set({
+              ...this.catalogLookupErrors(),
+              [catalogLookupKey(id, options)]: "the catalog returned no result",
+            });
+            out[id] = undefined;
+            continue;
+          }
+          this.catalogLookups.set({
+            ...this.catalogLookups(),
+            [catalogLookupKey(id, options)]: result,
+          });
+          out[id] = result;
+        }
+      } catch (error) {
+        const message = messageOf(error);
+        this.catalogLookupErrors.set({
+          ...this.catalogLookupErrors(),
+          ...Object.fromEntries(keys.map((key) => [key, message])),
+        });
+        for (const id of chunk) out[id] = undefined;
+      } finally {
+        this.catalogLookupPending.set((() => {
+          const next = { ...this.catalogLookupPending() };
+          for (const key of keys) delete next[key];
+          return next;
+        })());
+      }
+    }
+    return out;
+  }
+
   readonly secrets = signal<SecretMeta[]>([]);
   readonly secretsAvailable = signal(true);
   readonly secretsReason = signal<string | null>(null);

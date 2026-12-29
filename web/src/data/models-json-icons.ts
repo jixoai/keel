@@ -83,6 +83,82 @@ export function modelsJSONIconEntriesFromManifest(raw: unknown): ModelsJSONIconE
   return entries;
 }
 
+/** Agent marks from the same icon pack (Claude Code, Codex CLI, Cursor, …).
+ * They are NOT creator marks: models.csv lookups never map a model to one.
+ * The builtin logo picker and the provider auto-match read them directly. */
+export interface ModelsJSONAgentIconEntry {
+  readonly iconName: string;
+  readonly displayName: string;
+  readonly vendorIds: readonly string[];
+  readonly ink: "mono" | "color";
+  readonly sourceSha256: string;
+}
+
+export const MODELS_JSON_AGENT_ICONS: readonly ModelsJSONAgentIconEntry[] = [
+  { iconName: "claudecode", displayName: "Claude Code", vendorIds: ["claude-code", "claude"], ink: "color", sourceSha256: "9e12dd953f784502699ca7f9c6b0c3734efa1e80d15e9439d282c2c0ead44a93" },
+  { iconName: "codex", displayName: "Codex CLI", vendorIds: ["codex"], ink: "color", sourceSha256: "b33b6c002ecdcad81cb70882732ba024926912185de2aa2bd3a5d50467010784" },
+  { iconName: "geminicli", displayName: "Gemini CLI", vendorIds: ["gemini"], ink: "color", sourceSha256: "5cf64ca3dfbc6cb403f374765417a9dc3249c6b099e825943b65923b04520801" },
+  { iconName: "cursor", displayName: "Cursor", vendorIds: ["cursor"], ink: "mono", sourceSha256: "1122dfe59df8122541fa326ecdb8f080fdb226153f05d2744452ed381b3280de" },
+  { iconName: "opencode", displayName: "OpenCode", vendorIds: ["opencode"], ink: "mono", sourceSha256: "85147dcec9b62195bb2dd69e9f8e83798e0e0d1d3b495ea5dd4585ec247f795e" },
+  { iconName: "githubcopilot", displayName: "GitHub Copilot CLI", vendorIds: ["github-copilot"], ink: "mono", sourceSha256: "ea0e7526b9e2924d9bc2152f6d31cec355a65f6df2e2f7228cb6ce90e902d6bf" },
+  { iconName: "cline", displayName: "Cline", vendorIds: ["cline"], ink: "mono", sourceSha256: "00e9ff82c32468fe79b3db4467de0747a39bb923449bef1f99f1a0c6f86101b5" },
+  { iconName: "devin", displayName: "Devin Desktop", vendorIds: ["devin"], ink: "color", sourceSha256: "1b605ca21e4cc9759b6844ca10c7a594a66c2668050808ae233355b88cf3125c" },
+  { iconName: "windsurf", displayName: "Windsurf", vendorIds: ["windsurf"], ink: "mono", sourceSha256: "54ca939511b005a0fb6b872e0fd66407e676a56922eb1af48661411707b2a7b9" },
+  { iconName: "amp", displayName: "Amp", vendorIds: ["amp"], ink: "color", sourceSha256: "8d39eb14ab6ba4a471c2e8c37cc3db12527b1ee420e83ba1af31236ed86c6e06" },
+  { iconName: "antigravity", displayName: "Antigravity", vendorIds: ["antigravity"], ink: "mono", sourceSha256: "5f36c4240a42c1d9df333b1b8dfa3d056941a3a327a495663a80bb4925f505e3" },
+  { iconName: "kimi", displayName: "Kimi Code", vendorIds: ["kimi"], ink: "color", sourceSha256: "f342a642ba5f4a34bd29d2866609117999650d62d6a97b1f0575754235c13e50" },
+  { iconName: "kilocode", displayName: "Kilo Code", vendorIds: ["kilocode"], ink: "mono", sourceSha256: "c98e7979b649ff9fee25ce9070493d57892af2c29c44257318c8a6e592cc5ac2" },
+  { iconName: "kiro", displayName: "Kiro", vendorIds: ["kiro"], ink: "color", sourceSha256: "f32f8b0851adabc224ac4c127b6a08468a2625698e87113ab0dd716964c29e6e" },
+  { iconName: "qoder", displayName: "Qoder", vendorIds: ["qoder"], ink: "color", sourceSha256: "0a685096db07b500a8bed9863e6eb61634b23fb65e0dfec6b8b92ff955dd75a6" },
+  { iconName: "qwen", displayName: "Qwen Code", vendorIds: ["qwen"], ink: "color", sourceSha256: "8547684107120230b671627b702043ad7ef51cb332b154de3149d06ac1737f29" },
+  { iconName: "roocode", displayName: "Zoo Code", vendorIds: ["roocode"], ink: "mono", sourceSha256: "6b28640575efcbdc7f0020f49a88a7280c56ce0f783f1b589b03bb0cb7385fc0" },
+  { iconName: "trae", displayName: "Trae", vendorIds: ["trae"], ink: "color", sourceSha256: "c34f6790bf880f822d532b06b8ab0e0279a89568491697d7d296317b21f0cbb7" },
+  { iconName: "junie", displayName: "Junie", vendorIds: ["junie"], ink: "color", sourceSha256: "8e777f7101357cc3e510b95acc4a0b9b80bc1db407e66960b7d05cdcaf98d953" },
+  { iconName: "commandcode", displayName: "Command Code", vendorIds: ["command-code"], ink: "mono", sourceSha256: "9da8cdb42c530937ae977903d3cd7d85c49df37a42fc3ac5e17193dae6906255" },
+  { iconName: "codebuddy", displayName: "CodeBuddy", vendorIds: ["codebuddy"], ink: "color", sourceSha256: "a07994a173bf0ed03cc0e55d5f9bc6e9727587e5e83a1841e6d849e84f6f4a6b" },
+  { iconName: "hermesagent", displayName: "Hermes Agent", vendorIds: ["hermes"], ink: "mono", sourceSha256: "4763287e7ba4d4949384dc4aff3cf6a59d2a3ed758b87257531ad08958ada23b" },
+  { iconName: "pi", displayName: "Pi", vendorIds: ["pi"], ink: "mono", sourceSha256: "e5d729b3703232e9dcfbe75d2b643c86df12d039725340eed6e98083f5774c9e" },
+  { iconName: "zai", displayName: "Z.ai / ZCode", vendorIds: ["zcode"], ink: "mono", sourceSha256: "bacaf89455597adc50ed0117456c1f75af3868c6045f3a15cc966a173eea8419" },
+  { iconName: "grok", displayName: "Grok Build", vendorIds: ["grok", "xai"], ink: "mono", sourceSha256: "322f7e7628bdcfcf177bdd5bd1708d23ba062217d946707efd78baac943188f1" },
+];
+
+export const MODELS_JSON_AGENT_ICON_BY_VENDOR: Readonly<Record<string, string>> = {
+  "claude-code": "claudecode",
+  "claude": "claudecode",
+  "codex": "codex",
+  "gemini": "geminicli",
+  "cursor": "cursor",
+  "opencode": "opencode",
+  "github-copilot": "githubcopilot",
+  "cline": "cline",
+  "devin": "devin",
+  "windsurf": "windsurf",
+  "amp": "amp",
+  "antigravity": "antigravity",
+  "kimi": "kimi",
+  "kilocode": "kilocode",
+  "kiro": "kiro",
+  "qoder": "qoder",
+  "qwen": "qwen",
+  "roocode": "roocode",
+  "trae": "trae",
+  "junie": "junie",
+  "command-code": "commandcode",
+  "codebuddy": "codebuddy",
+  "hermes": "hermesagent",
+  "pi": "pi",
+  "zcode": "zai",
+  "grok": "grok",
+  "xai": "grok",
+};
+
+/** The agent mark iconName for a provider id/alias, or undefined for an unknown id. */
+export function modelsJSONAgentIconNameFor(providerId: string | null | undefined): string | undefined {
+  const id = providerId?.trim().toLowerCase();
+  if (!id || !Object.hasOwn(MODELS_JSON_AGENT_ICON_BY_VENDOR, id)) return undefined;
+  return MODELS_JSON_AGENT_ICON_BY_VENDOR[id];
+}
+
 /** The creator mark iconName for a models.csv provider id, or undefined for an unknown id. */
 export function modelsJSONIconNameFor(providerId: string | null | undefined): string | undefined {
   const id = providerId?.trim().toLowerCase();

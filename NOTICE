@@ -47,17 +47,24 @@ are stored under web/assets/provider-logos/ after normalization (inline style re
 1em box mapped to 24, mono ink set to the theme foreground); the marks remain the
 trademarks of their owners and are used only to identify the provider being configured.
 
-This product also includes creator marks derived from the models-json icon service
+This product also includes creator marks and agent marks derived from the
+models-json icon service and its release icon pack. The icon manifest
 (https://models.jixoai.com/icons/manifest.json, pinned at sha256
 b5c40e7b1969df2f0c66db702fada60858ec37b92d897fe7819a40bafa6fe675 in
-internal/modelcfg/catalog/icons.manifest.json): bytedance, cohere, meta, minimax,
-mistral, perplexity, stepfun, tencent and xai are additional LobeHub Icons drawings
-(MIT, Copyright (c) 2023 LobeHub) fetched through the stable
-https://models.jixoai.com/icons/<iconName>/vector.svg alias, verified against each
-manifest entry's sourceSha256 and normalized (24px box, title, mono ink; see
-web/assets/provider-logos/ and internal/modelcfg/catalog/models.csv.manifest.json
-icons.bundledAssets for per-file sha256 provenance). The registry contains creator
-marks only; no per-model logos are bundled and no runtime request is made to
+internal/modelcfg/catalog/icons.manifest.json) records the LobeHub Icons
+(MIT, Copyright (c) 2023 LobeHub) sourceSha256 of every mark; the release pack
+models-json-icons-svg.zip (release v2026.12.29, zip sha256
+13e1ed74a3780ed9e607096cb75c1f009a6c7d0651eb8dad5f0ab3e44432b85f, manifest sha256
+0c27d296b3771286d4d96bbe5c41c1b76bf6d3a955b762f8adc44846867da153) was verified
+against it by scripts/sync-model-catalog.mjs --icons-zip and normalized (24px
+box, title, mono ink) into web/assets/provider-logos/: the creator marks
+bytedance, cohere, meta, minimax, mistral, perplexity, stepfun, tencent, xai
+and alibaba, plus the 25 agent marks claudecode, codex, geminicli, cursor,
+opencode, githubcopilot, cline, devin, windsurf, amp, antigravity, kimi,
+kilocode, kiro, qoder, qwen, roocode, trae, junie, commandcode, codebuddy,
+hermesagent, pi, zai and grok. Per-file sha256 provenance is recorded in
+internal/modelcfg/catalog/models.csv.manifest.json icons.bundledAssets and
+icons.pack. No per-model logos are bundled and no runtime request is made to
 models.jixoai.com. The marks remain the trademarks of their owners and are used
 only to identify the provider being configured.
 

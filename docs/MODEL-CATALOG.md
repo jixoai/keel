@@ -515,20 +515,31 @@ UI 标「参考值」；未命中返回 `matched: false` 且无事实；同分�
   的公共目录缓存、无租户维度，放文件可独立校验/删除/备份，且不让大 blob 进
   租户数据库。
 
-### 9.6 创作者图标映射
+### 9.6 创作者图标映射与内置图标包
 
 - icon 映射表由 sync 脚本生成到 `web/src/data/models-json-icons.ts`
   （16 个 manifest brand `vendorIds` → `iconName`；重复 brand vendorId 被
-  拒绝，agent 标记不算创作者标记）；`internal/modelcfg/catalog/
-  icons.manifest.json` 内嵌同一 manifest；查询结果携带 `iconName`。
-- 缺失的创作者 mark（bytedance、cohere、meta、minimax、mistral、perplexity、
-  stepfun、tencent、xai）经 models.jixoai.com 稳定别名 `/icons/<icon>/
-  vector.svg` 获取并校验 `sourceSha256`，归一后落到
-  `web/assets/provider-logos/`（xai 为 mono，含 `xai-dark.svg`）；既有
-  openai/anthropic/google/deepseek/moonshot/zhipu/alibaba 保持原资产与
-  light/dark 语义。UI 通过现有 `ProviderLogo` 渲染；未知 vendor 回退中性
-  占位，不借别家 mark。manifest 只有 creator 级 mark，不为每个模型造图；
-  运行时绝不访问 models.jixoai.com。清单与出处见 `docs/PROVIDER-LOGOS.md` §2。
+  拒绝，agent 标记不算创作者标记）；同一模块另导出 agent 表
+  `MODELS_JSON_AGENT_ICONS` / `MODELS_JSON_AGENT_ICON_BY_VENDOR` /
+  `modelsJSONAgentIconNameFor`（25 个 agent，不被 catalog lookup 用作 creators）；
+  `internal/modelcfg/catalog/icons.manifest.json` 内嵌同一 manifest；查询结果
+  携带 `iconName`。
+- 图标包（issue #710）：release `v2026.12.29` 的 `models-json-icons-svg.zip`
+  （41 `vector.svg` + manifest/NOTICE/LICENSE，zip sha256 `13e1ed74…`，
+  38,193 B）由 `scripts/sync-model-catalog.mjs --icons-zip <path>` 校验并内置：
+  zip manifest（schemaVersion 1、MIT、`sourceHash` == sha256(svg)[:8]）与
+  内嵌 manifest 的 `sourceSha256` 逐一比对（41/41），归一后落盘 41 个图标到
+  `web/assets/provider-logos/`：16 brand（既有 9 家 pack 派生资产字节不变、
+  `alibaba` 新增独立条目）与 25 agent（mono 明/暗双 ink，color 单文件）。
+  `models.csv.manifest.json` 的 `icons.pack` 固定 release/zip sha256/manifest
+  sha256，`icons.agentIcons = 25`，`icons.bundledAssets` 含 10 brand + 25 agent
+  的文件 sha256/bytes；`--check` 离线校验文件存在、sha256/bytes、pack
+  provenance 与生成模块。既有 openai/anthropic/google/deepseek/moonshot/zhipu
+  保持原资产与 light/dark 语义。UI 通过 `ProviderLogo` 渲染，内置选择器/自动
+  匹配与上传统一经 `OffscreenCanvas` 光栅化成 128×128 透明 PNG 上传后只存
+  `logo.fileId`；未知 vendor 回退中性占位，不借别家 mark。manifest 只有
+  creator/agent 级 mark，不为每个模型造图；运行时绝不访问 models.jixoai.com。
+  清单与出处见 `docs/PROVIDER-LOGOS.md` §2/§3/§7。
 
 ### 9.7 基准价格 + 上下文分档（保留既有字段）
 
