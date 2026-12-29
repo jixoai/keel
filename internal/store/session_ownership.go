@@ -115,7 +115,14 @@ func (s *Store) CreateOwnedSession(ctx context.Context, ownership SessionOwnersh
 				"session %s is already owned by bot %q account %s", ownership.SessionID, existing.BotID, existing.AccountID)
 		}
 	}
-	// Default private: the owner relation grants the Bot's account alone.
+	// Default private: the owner relation grants the Bot's account. A non-owner
+	// creator (the human that started the conversation on the Bot) also gets an
+	// editor relation so they can read and continue the session they started
+	// (issue #715). The owner relation stays with the Bot's Account (L10), and
+	// the creator tuple's created_by names the creator itself, which marks it as
+	// an ownership-derived self-grant: the "shared" predicates exclude that
+	// (relation=editor AND subject_id=created_by) shape, so only real shares to
+	// another account count as shared.
 	if _, err := tx.Exec(ctx,
 		`INSERT INTO resource_relations
 		    (tenant_id, resource_type, resource_id, relation, subject_type, subject_id, created_by)
@@ -125,6 +132,18 @@ func (s *Store) CreateOwnedSession(ctx context.Context, ownership SessionOwnersh
 		ownership.TenantID, ownership.SessionID.String(), RelationOwner,
 		RelationSubjectAccount, ownership.AccountID.String(), ownership.CreatedByAccountID); err != nil {
 		return identityWriteError("create owned session", err)
+	}
+	if ownership.CreatedByAccountID != ownership.AccountID {
+		if _, err := tx.Exec(ctx,
+			`INSERT INTO resource_relations
+			    (tenant_id, resource_type, resource_id, relation, subject_type, subject_id, created_by)
+			 VALUES ($1, 'session', $2, $3, $4, $5, $5)
+			 ON CONFLICT (tenant_id, resource_type, resource_id, relation, subject_type, subject_id)
+			 DO NOTHING`,
+			ownership.TenantID, ownership.SessionID.String(), RelationEditor,
+			RelationSubjectAccount, ownership.CreatedByAccountID.String()); err != nil {
+			return identityWriteError("create owned session creator relation", err)
+		}
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return identityWriteError("create owned session", err)

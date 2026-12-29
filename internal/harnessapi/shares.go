@@ -247,6 +247,13 @@ func (s *Server) listResourceShares(w http.ResponseWriter, r *http.Request, reso
 		if tuple.Relation != store.RelationViewer && tuple.Relation != store.RelationEditor {
 			continue
 		}
+		// A creator's self-granted editor relation (subject = created_by) is not
+		// a share (#715); only explicit shares granted to somebody else list.
+		if tuple.Relation == store.RelationEditor &&
+			tuple.SubjectType == store.RelationSubjectAccount &&
+			tuple.SubjectID == tuple.CreatedBy.String() {
+			continue
+		}
 		if len(views) >= shareListLimit {
 			break
 		}

@@ -260,7 +260,8 @@ func (s *Store) projectLogoText() string {
 
 // projectSharedSessionExists is the SQL predicate for "this session has a
 // viewer/editor share". Bots/Projects projections and project activity must
-// ignore those rows.
+// ignore those rows. A creator's own editor relation restates ownership (its
+// created_by equals its subject id) and is not a share (#715).
 func (s *Store) projectSharedSessionExists(sessionAlias string) string {
 	idExpr := sessionAlias + ".session_id"
 	if s.sqlite == nil {
@@ -271,7 +272,8 @@ func (s *Store) projectSharedSessionExists(sessionAlias string) string {
 		 WHERE rr.tenant_id = ` + sessionAlias + `.tenant_id
 		   AND rr.resource_type = 'session'
 		   AND rr.resource_id = ` + idExpr + `
-		   AND rr.relation IN ('viewer', 'editor'))`
+		   AND rr.relation IN ('viewer', 'editor')
+		   AND NOT (rr.relation = 'editor' AND rr.subject_type = 'account' AND rr.subject_id = rr.created_by))`
 }
 
 func (s *Store) projectQuery(query string) string {

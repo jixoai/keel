@@ -99,9 +99,13 @@ const refreshing = signal(false);
  * folds those into one caller relative fact). */
 const source = signal<"all" | "mine" | "shared">("all");
 
+/** A row is 「我的」 when I own it OR I created it (a human-created Bot
+ * session is owned by the Bot's Profile Account while its creator stays
+ * createdByAccountId; #715). An unrelated true share is neither. */
 const isMine = (row: SessionSummary): boolean => {
   const me = store.identity()?.accountId;
-  return !!me && row.ownerAccountId === me;
+  if (!me) return false;
+  return row.ownerAccountId === me || row.createdByAccountId === me;
 };
 
 /** The row's preview line: the last message, or the fact that there is none.

@@ -4583,6 +4583,22 @@ func (b *sqliteBackend) createOwnedSession(ctx context.Context, ownership Sessio
 			ownership.CreatedByAccountID.String(), now); err != nil {
 			return identityWriteError("create owned session", err)
 		}
+		// A non-owner creator gets an editor relation so their own Bot session
+		// is readable and continuable (#715); the owner relation stays with the
+		// Bot's Account. created_by equals subject_id, marking this tuple as an
+		// ownership-derived self-grant that the "shared" predicates skip.
+		if ownership.CreatedByAccountID != ownership.AccountID {
+			if _, err := tx.Exec(ctx,
+				`INSERT INTO resource_relations
+				    (tenant_id, resource_type, resource_id, relation, subject_type, subject_id, created_by, created_at)
+				 VALUES (?1, 'session', ?2, ?3, ?4, ?5, ?5, ?6)
+				 ON CONFLICT (tenant_id, resource_type, resource_id, relation, subject_type, subject_id)
+				 DO NOTHING`,
+				ownership.TenantID.String(), ownership.SessionID.String(), RelationEditor,
+				RelationSubjectAccount, ownership.CreatedByAccountID.String(), now); err != nil {
+				return identityWriteError("create owned session creator relation", err)
+			}
+		}
 		return nil
 	})
 	if err != nil {
