@@ -2,11 +2,11 @@
   "change": "keel-settings-visual-cleanup",
   "issue": "jixoai/keel#713",
   "provenance": {
-    "codeCommit": "816ae6ccd87baa22d586cecc7d69b780c5ca631a",
+    "codeCommit": "8e5b3ac389ee1a35a5558a38fec8e4671d82b4a8",
     "branch": "task/keel-713-settings-visual",
     "base": "38d57f63e4f291c6822254aaa580a6acdf5fde1b",
     "dist": "packaged nsh package --target web (no machine-local path written)",
-    "generatedAt": "2026-12-29T15:30:57.079Z"
+    "generatedAt": "2026-12-29T15:48:33.546Z"
   },
   "matrix": {
     "viewports": [
@@ -23,62 +23,62 @@
     {
       "name": "1280-dark-settings-home",
       "file": "shots/1280-dark-settings-home.png",
-      "sha256": "f55b2c656d372b14",
-      "bytes": 135001
+      "sha256": "62116fdee243e4bb",
+      "bytes": 134932
     },
     {
       "name": "1280-dark-about",
       "file": "shots/1280-dark-about.png",
-      "sha256": "98054d443740cb91",
-      "bytes": 98292
+      "sha256": "52cd789b8da4eb12",
+      "bytes": 98192
     },
     {
       "name": "1280-dark-models-advanced",
       "file": "shots/1280-dark-models-advanced.png",
-      "sha256": "96ebab341736a226",
-      "bytes": 143930
+      "sha256": "3e3238dd468a895a",
+      "bytes": 143816
     },
     {
       "name": "1280-dark-provider-presets",
       "file": "shots/1280-dark-provider-presets.png",
-      "sha256": "7ba057e086a23a82",
-      "bytes": 146343
+      "sha256": "147712a81a5c26f8",
+      "bytes": 146231
     },
     {
       "name": "1280-light-settings-home",
       "file": "shots/1280-light-settings-home.png",
-      "sha256": "6b2b46391fb029d9",
-      "bytes": 453986
+      "sha256": "2882cda045fce021",
+      "bytes": 453753
     },
     {
       "name": "1280-light-about",
       "file": "shots/1280-light-about.png",
-      "sha256": "34e7faf8a4c7203f",
-      "bytes": 397275
+      "sha256": "b80df4175ea01d68",
+      "bytes": 397179
     },
     {
       "name": "1280-light-models-advanced",
       "file": "shots/1280-light-models-advanced.png",
-      "sha256": "99d55786671dd081",
-      "bytes": 450651
+      "sha256": "d105326aecdc9ab5",
+      "bytes": 450459
     },
     {
       "name": "1280-light-provider-presets",
       "file": "shots/1280-light-provider-presets.png",
-      "sha256": "28e64a5c151470dc",
-      "bytes": 324563
+      "sha256": "363ebb20a05aef5e",
+      "bytes": 324369
     },
     {
       "name": "390-dark-settings-home",
       "file": "shots/390-dark-settings-home.png",
-      "sha256": "3d0c16b0e7480274",
-      "bytes": 26844
+      "sha256": "4d7c104858f9c6af",
+      "bytes": 26748
     },
     {
       "name": "390-dark-about",
       "file": "shots/390-dark-about.png",
-      "sha256": "b10a749803275a61",
-      "bytes": 55982
+      "sha256": "687961d70ee95a77",
+      "bytes": 56017
     }
   ],
   "assertions": [
@@ -100,7 +100,7 @@
     {
       "name": "about honest empty dark",
       "pass": true,
-      "detail": "Keel智能体集群的龙骨 · 通用 Agent 无状态运行时底座0.38.0版本0.38.0构建本机开发构建在线在线运行环境Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/149.0.0.0 Safari/537.36来源http://127.0.0.1:13713"
+      "detail": "Keel智能体集群的龙骨，通用 Agent 无状态运行时底座0.38.0版本0.38.0构建本机开发构建在线在线运行环境Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/149.0.0.0 Safari/537.36来源http://127.0.0.1:13713"
     },
     {
       "name": "one home affordance dark",
@@ -145,7 +145,7 @@
     {
       "name": "about honest empty light",
       "pass": true,
-      "detail": "Keel智能体集群的龙骨 · 通用 Agent 无状态运行时底座0.38.0版本0.38.0构建本机开发构建在线在线运行环境Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/149.0.0.0 Safari/537.36来源http://127.0.0.1:13713"
+      "detail": "Keel智能体集群的龙骨，通用 Agent 无状态运行时底座0.38.0版本0.38.0构建本机开发构建在线在线运行环境Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/149.0.0.0 Safari/537.36来源http://127.0.0.1:13713"
     },
     {
       "name": "one home affordance light",
@@ -170,12 +170,12 @@
     {
       "name": "390 about honest empty",
       "pass": true,
-      "detail": "Keel\n智能体集群的龙骨 · 通用 Agent\n无状态运行时底座\n0.38.0\n版本\n0.38.0\n构建\n本机开发构建\n在线\n在线\n运行环境\nMozilla/5.0 (Macintosh;\nIntel Mac OS X 10_15_7)\nAppleWebKit/537.36\n(KHTML, like Gecko)\nHeadlessChrome/149.0.0.0\nSafari/537.36\n来源"
+      "detail": "Keel\n智能体集群的龙骨，通用 Agent\n无状态运行时底座\n0.38.0\n版本\n0.38.0\n构建\n本机开发构建\n在线\n在线\n运行环境\nMozilla/5.0 (Macintosh;\nIntel Mac OS X 10_15_7)\nAppleWebKit/537.36\n(KHTML, like Gecko)\nHeadlessChrome/149.0.0.0\nSafari/537.36\n来源\nh"
     },
     {
       "name": "Q11 light ≠ dark surface",
       "pass": true,
-      "detail": "f55b2c656d372b14 vs 6b2b46391fb029d9"
+      "detail": "62116fdee243e4bb vs 2882cda045fce021"
     }
   ],
   "summary": {
