@@ -1,12 +1,12 @@
 {
   "$comment": "Keel-Weight 组合规范 lint 存量基线（issue #717 / change keel-ui-composition）。只降不升：新增违例失败，修复后跑 --update-baseline 收紧。fingerprint 不含行号（file+rule+detail hash）。只收录 bare-signal / scattered-atoms；结构规则永不入基线。",
   "generatedAt": "2026-12-29",
-  "scannedFiles": 76,
+  "scannedFiles": 130,
   "counts": {
-    "total": 435,
+    "total": 418,
     "byRule": {
-      "bare-signal": 409,
-      "scattered-atoms": 26
+      "bare-signal": 397,
+      "scattered-atoms": 21
     }
   },
   "entries": [
@@ -14,28 +14,28 @@
       "file": "web/App.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/App.tsx|6206b4251a8c",
-      "line": 201,
+      "line": 200,
       "message": "屏幕内裸状态 signal「screen」不属于任何 Weight 状态机"
     },
     {
       "file": "web/App.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/App.tsx|2b1051680004",
-      "line": 276,
+      "line": 275,
       "message": "屏幕内裸状态 signal「sidePaneOpen」不属于任何 Weight 状态机"
     },
     {
       "file": "web/App.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/App.tsx|aa7741229ac1",
-      "line": 287,
+      "line": 286,
       "message": "屏幕内裸状态 signal「workspaceSidePaneFits」不属于任何 Weight 状态机"
     },
     {
       "file": "web/App.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/App.tsx|0fae08c5240a",
-      "line": 611,
+      "line": 610,
       "message": "屏幕内裸状态 signal「toasts」不属于任何 Weight 状态机"
     },
     {
@@ -735,190 +735,183 @@
       "file": "web/src/screens/books/bots.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/books/bots.tsx|f3c611f74e84",
-      "line": 139,
+      "line": 140,
       "message": "屏幕内裸状态 signal「botSection」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/books/bots.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/books/bots.tsx|fbceceba36cc",
-      "line": 140,
+      "line": 141,
       "message": "屏幕内裸状态 signal「botShowAll」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/books/bots.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/books/bots.tsx|731a0a3da036",
-      "line": 141,
+      "line": 142,
       "message": "屏幕内裸状态 signal「botCapQuery」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/books/bots.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/books/bots.tsx|ec70a09e3dc1",
-      "line": 142,
+      "line": 143,
       "message": "屏幕内裸状态 signal「botTryOpen」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/books/bots.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/books/bots.tsx|9d55ff3fe042",
-      "line": 143,
+      "line": 144,
       "message": "屏幕内裸状态 signal「botTryText」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/books/bots.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/books/bots.tsx|f8a324d48be7",
-      "line": 144,
+      "line": 145,
       "message": "屏幕内裸状态 signal「botLedgerOpen」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/books/bots.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/books/bots.tsx|16e81b81b30e",
-      "line": 146,
+      "line": 147,
       "message": "屏幕内裸状态 signal「botArchiveOpen」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/books/bots.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/books/bots.tsx|15e2d24e587a",
-      "line": 147,
+      "line": 148,
       "message": "屏幕内裸状态 signal「botIssueOpen」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/books/bots.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/books/bots.tsx|174063badaa2",
-      "line": 148,
+      "line": 149,
       "message": "屏幕内裸状态 signal「botIssueLabel」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/books/bots.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/books/bots.tsx|99620908df9b",
-      "line": 149,
+      "line": 150,
       "message": "屏幕内裸状态 signal「botRevoke」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/books/bots.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/books/bots.tsx|e0374b172b06",
-      "line": 150,
+      "line": 151,
       "message": "屏幕内裸状态 signal「botRebindOpen」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/books/bots.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/books/bots.tsx|08aa15ea0a88",
-      "line": 151,
+      "line": 152,
       "message": "屏幕内裸状态 signal「botRebindAccount」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/books/bots.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/books/bots.tsx|791e5986220d",
-      "line": 152,
+      "line": 153,
       "message": "屏幕内裸状态 signal「botRebindProfile」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/books/bots.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/books/bots.tsx|89d2b13071af",
-      "line": 153,
+      "line": 154,
       "message": "屏幕内裸状态 signal「botCreateOpen」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/books/bots.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/books/bots.tsx|550cedac69f9",
-      "line": 161,
+      "line": 162,
       "message": "屏幕内裸状态 signal「botCreateName」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/books/bots.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/books/bots.tsx|bc2b416ea09c",
-      "line": 162,
+      "line": 163,
       "message": "屏幕内裸状态 signal「botCreateUsername」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/books/bots.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/books/bots.tsx|c7b8336cfd66",
-      "line": 163,
+      "line": 164,
       "message": "屏幕内裸状态 signal「botCreatePersona」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/books/bots.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/books/bots.tsx|648668a96933",
-      "line": 164,
+      "line": 165,
       "message": "屏幕内裸状态 signal「botCreateKind」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/books/bots.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/books/bots.tsx|96e51fe352ed",
-      "line": 165,
+      "line": 166,
       "message": "屏幕内裸状态 signal「botCreateModel」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/books/bots.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/books/bots.tsx|f2b78805f37b",
-      "line": 166,
+      "line": 167,
       "message": "屏幕内裸状态 signal「botCreateFormError」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/books/bots.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/books/bots.tsx|c3163a9fc733",
-      "line": 167,
+      "line": 168,
       "message": "屏幕内裸状态 signal「botCreateBusy」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/books/bots.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/books/bots.tsx|4657cb5edee5",
-      "line": 168,
+      "line": 169,
       "message": "屏幕内裸状态 signal「botKeyCopied」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/books/bots.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/books/bots.tsx|aeb118d3b4b3",
-      "line": 169,
+      "line": 170,
       "message": "屏幕内裸状态 signal「botAvatarText」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/books/bots.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/books/bots.tsx|5096f542d9a6",
-      "line": 170,
+      "line": 171,
       "message": "屏幕内裸状态 signal「botAvatarBusy」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/books/bots.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/books/bots.tsx|96a6b53cb034",
-      "line": 171,
+      "line": 172,
       "message": "屏幕内裸状态 signal「botAvatarError」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/books/bots.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/books/bots.tsx|0fdcdc838aee",
-      "line": 178,
+      "line": 179,
       "message": "屏幕内裸状态 signal「lastBotId」不属于任何 Weight 状态机"
-    },
-    {
-      "file": "web/src/screens/books/bots.tsx",
-      "rule": "scattered-atoms",
-      "fingerprint": "scattered-atoms|web/src/screens/books/bots.tsx|fa01062e3bc8",
-      "line": 1750,
-      "message": "屏幕直接拼装 15 个原子组件且未导入任何 Keel-Weight（AlertDialog,Badge,Button,Checkbox,Combobox,Dialog,DropdownMenu,Field,IconButton,Input,ScrollArea,Select,Sheet,Tabs,Textarea）"
     },
     {
       "file": "web/src/screens/books/common.tsx",
@@ -1076,185 +1069,171 @@
     },
     {
       "file": "web/src/screens/books/records.tsx",
-      "rule": "scattered-atoms",
-      "fingerprint": "scattered-atoms|web/src/screens/books/records.tsx|bab5e0b486a7",
-      "line": 90,
-      "message": "屏幕直接拼装 13 个原子组件且未导入任何 Keel-Weight（Badge,Button,Input,ScrollArea,Segmented,Select,Sheet,Skeleton,Table,TableBodyRow,TableHeaderRow,Td,Th）"
-    },
-    {
-      "file": "web/src/screens/books/records.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/books/records.tsx|ba934047e1cc",
-      "line": 182,
+      "line": 183,
       "message": "屏幕内裸状态 signal「exportNotice」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/books/records.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/books/records.tsx|60300b359861",
-      "line": 183,
+      "line": 184,
       "message": "屏幕内裸状态 signal「mobileFilter」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/books/records.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/books/records.tsx|ab65a94b9442",
-      "line": 303,
+      "line": 315,
       "message": "屏幕内裸状态 signal「recordsCursor」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/books/run.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/books/run.tsx|a7c706c46fdb",
-      "line": 68,
+      "line": 69,
       "message": "屏幕内裸状态 signal「stopOpen」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/books/run.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/books/run.tsx|3c52fa73a947",
-      "line": 69,
+      "line": 70,
       "message": "屏幕内裸状态 signal「rerunOpen」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/books/run.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/books/run.tsx|ac47c5a1f8fa",
-      "line": 70,
+      "line": 71,
       "message": "屏幕内裸状态 signal「inspectorOpen」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/books/run.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/books/run.tsx|a7834f221576",
-      "line": 71,
+      "line": 72,
       "message": "屏幕内裸状态 signal「graphSheetOpen」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/books/run.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/books/run.tsx|692ff34a50a8",
-      "line": 73,
+      "line": 74,
       "message": "屏幕内裸状态 signal「nodeCancelTarget」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/books/run.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/books/run.tsx|a12f111dbc0d",
-      "line": 74,
+      "line": 75,
       "message": "屏幕内裸状态 signal「inspectorTab」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/books/run.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/books/run.tsx|34cc293ffbd1",
-      "line": 78,
+      "line": 79,
       "message": "屏幕内裸状态 signal「taskPanelOpen」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/books/run.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/books/run.tsx|5426a55d4be8",
-      "line": 79,
+      "line": 80,
       "message": "屏幕内裸状态 signal「taskPanelSheetOpen」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/books/teams.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/books/teams.tsx|b22ecbe92cbc",
-      "line": 126,
+      "line": 127,
       "message": "屏幕内裸状态 signal「teamSection」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/books/teams.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/books/teams.tsx|a6191d3d1e55",
-      "line": 127,
+      "line": 128,
       "message": "屏幕内裸状态 signal「teamLedgerOpen」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/books/teams.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/books/teams.tsx|da705bc71b5a",
-      "line": 129,
+      "line": 130,
       "message": "屏幕内裸状态 signal「teamArchiveOpen」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/books/teams.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/books/teams.tsx|ef1bda843ff6",
-      "line": 130,
+      "line": 131,
       "message": "屏幕内裸状态 signal「teamStartOpen」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/books/teams.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/books/teams.tsx|06741cac789a",
-      "line": 131,
+      "line": 132,
       "message": "屏幕内裸状态 signal「teamAddMemberOpen」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/books/teams.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/books/teams.tsx|fea42182bb51",
-      "line": 132,
+      "line": 133,
       "message": "屏幕内裸状态 signal「teamMemberQuery」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/books/teams.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/books/teams.tsx|57c2c2a31763",
-      "line": 133,
+      "line": 134,
       "message": "屏幕内裸状态 signal「teamCaptainOpen」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/books/teams.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/books/teams.tsx|4cb7a8e9a112",
-      "line": 134,
+      "line": 135,
       "message": "屏幕内裸状态 signal「teamCaptainChoice」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/books/teams.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/books/teams.tsx|8b03907beda1",
-      "line": 135,
+      "line": 136,
       "message": "屏幕内裸状态 signal「teamCreateOpen」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/books/teams.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/books/teams.tsx|dfd638b7ed0e",
-      "line": 136,
+      "line": 137,
       "message": "屏幕内裸状态 signal「teamCreateName」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/books/teams.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/books/teams.tsx|9712a82e8394",
-      "line": 137,
+      "line": 138,
       "message": "屏幕内裸状态 signal「teamCreateMission」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/books/teams.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/books/teams.tsx|4a2d3c637246",
-      "line": 138,
+      "line": 139,
       "message": "屏幕内裸状态 signal「teamCreateCaptain」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/books/teams.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/books/teams.tsx|fe8f93c76e5c",
-      "line": 144,
+      "line": 145,
       "message": "屏幕内裸状态 signal「lastTeamId」不属于任何 Weight 状态机"
-    },
-    {
-      "file": "web/src/screens/books/teams.tsx",
-      "rule": "scattered-atoms",
-      "fingerprint": "scattered-atoms|web/src/screens/books/teams.tsx|f8f37a6e6b1a",
-      "line": 1359,
-      "message": "屏幕直接拼装 20 个原子组件且未导入任何 Keel-Weight（AlertDialog,Badge,Button,Checkbox,Combobox,Dialog,DropdownMenu,Field,Input,ScrollArea,Segmented,Select,Sheet,Table,TableBodyRow,TableHeaderRow,Td,Textarea,Th,Tooltip）"
     },
     {
       "file": "web/src/screens/cli-capability.tsx",
@@ -1274,14 +1253,14 @@
       "file": "web/src/screens/command-palette.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/command-palette.tsx|7e44625c4f42",
-      "line": 50,
+      "line": 51,
       "message": "屏幕内裸状态 signal「paletteOpen」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/command-palette.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/command-palette.tsx|3bb2f1e35257",
-      "line": 54,
+      "line": 55,
       "message": "屏幕内裸状态 signal「paletteQuery」不属于任何 Weight 状态机"
     },
     {
@@ -1456,14 +1435,14 @@
       "file": "web/src/screens/delete-dialog.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/delete-dialog.tsx|f524dab7db60",
-      "line": 45,
+      "line": 26,
       "message": "屏幕内裸状态 signal「confirmRequest」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/delete-dialog.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/delete-dialog.tsx|3a279848d5fc",
-      "line": 49,
+      "line": 30,
       "message": "屏幕内裸状态 signal「sessionUnderConfirm」不属于任何 Weight 状态机"
     },
     {
@@ -1652,56 +1631,49 @@
       "file": "web/src/screens/plugins.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/plugins.tsx|6898d5b05b63",
-      "line": 109,
+      "line": 110,
       "message": "屏幕内裸状态 signal「apiOrigin」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/plugins.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/plugins.tsx|21ce9dea35a6",
-      "line": 211,
+      "line": 212,
       "message": "屏幕内裸状态 signal「openId」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/plugins.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/plugins.tsx|eeecef751ed4",
-      "line": 220,
+      "line": 221,
       "message": "屏幕内裸状态 signal「pageProbe」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/plugins.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/plugins.tsx|754dcb40cee3",
-      "line": 224,
+      "line": 225,
       "message": "屏幕内裸状态 signal「webviewError」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/plugins.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/plugins.tsx|12ecdd453054",
-      "line": 227,
+      "line": 228,
       "message": "屏幕内裸状态 signal「browserOutcome」不属于任何 Weight 状态机"
-    },
-    {
-      "file": "web/src/screens/plugins.tsx",
-      "rule": "scattered-atoms",
-      "fingerprint": "scattered-atoms|web/src/screens/plugins.tsx|fb595624775e",
-      "line": 523,
-      "message": "屏幕直接拼装 15 个原子组件且未导入任何 Keel-Weight（Badge,Button,Card,CardContent,CardHeader,Collapsible,Empty,ScrollArea,Skeleton,Table,TableBody,TableBodyRow,TableHeaderRow,Td,Th）"
     },
     {
       "file": "web/src/screens/plugins.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/plugins.tsx|27d0f77a89b1",
-      "line": 760,
+      "line": 771,
       "message": "屏幕内裸状态 signal「builtin」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/plugins.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/plugins.tsx|e744dd00a0e2",
-      "line": 1024,
+      "line": 1035,
       "message": "屏幕内裸状态 signal「ticket」不属于任何 Weight 状态机"
     },
     {
@@ -1960,21 +1932,21 @@
       "file": "web/src/screens/settings-frame.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings-frame.tsx|37798bd0f853",
-      "line": 78,
+      "line": 80,
       "message": "屏幕内裸状态 signal「settingsNavSheetOpen」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings-nav-tree.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings-nav-tree.tsx|8903c2b20d5b",
-      "line": 60,
+      "line": 62,
       "message": "屏幕内裸状态 signal「settingsExpandedGroups」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings-nav-tree.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings-nav-tree.tsx|686029b2c1fc",
-      "line": 63,
+      "line": 65,
       "message": "屏幕内裸状态 signal「settingsNavCursor」不属于任何 Weight 状态机"
     },
     {
@@ -2120,813 +2092,722 @@
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
-      "fingerprint": "bare-signal|web/src/screens/settings.tsx|88c90e5bcb7f",
-      "line": 273,
-      "message": "屏幕内裸状态 signal「settingsSection」不属于任何 Weight 状态机"
-    },
-    {
-      "file": "web/src/screens/settings.tsx",
-      "rule": "bare-signal",
-      "fingerprint": "bare-signal|web/src/screens/settings.tsx|ddf428f15926",
-      "line": 289,
-      "message": "屏幕内裸状态 signal「settingsGroup」不属于任何 Weight 状态机"
-    },
-    {
-      "file": "web/src/screens/settings.tsx",
-      "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|1cbe26fb8b65",
-      "line": 336,
+      "line": 329,
       "message": "屏幕内裸状态 signal「rawDocument」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|a303bed2ff62",
-      "line": 337,
+      "line": 330,
       "message": "屏幕内裸状态 signal「rawDirty」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|69fdb06a1d85",
-      "line": 339,
+      "line": 331,
       "message": "屏幕内裸状态 signal「rawParseError」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|4d521e166dd9",
-      "line": 340,
+      "line": 333,
       "message": "屏幕内裸状态 signal「rawOpen」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|33e1f27be3e5",
-      "line": 343,
+      "line": 336,
       "message": "屏幕内裸状态 signal「confirmReset」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
-      "fingerprint": "bare-signal|web/src/screens/settings.tsx|2cf006849e2e",
-      "line": 345,
-      "message": "屏幕内裸状态 signal「confirmingSecret」不属于任何 Weight 状态机"
-    },
-    {
-      "file": "web/src/screens/settings.tsx",
-      "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|1721af4fb5d5",
-      "line": 348,
+      "line": 338,
       "message": "屏幕内裸状态 signal「modelsDiagnosticsOpen」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|923e08f47713",
-      "line": 349,
+      "line": 339,
       "message": "屏幕内裸状态 signal「pluginDiagnosticsOpen」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|e99ce57ad51c",
-      "line": 358,
+      "line": 349,
       "message": "屏幕内裸状态 signal「providerEditorMode」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|b27736834816",
-      "line": 360,
+      "line": 351,
       "message": "屏幕内裸状态 signal「editingProviderId」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|71565358ae9c",
-      "line": 361,
+      "line": 352,
       "message": "屏幕内裸状态 signal「editorId」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|1b9b5723474f",
-      "line": 362,
+      "line": 353,
       "message": "屏幕内裸状态 signal「editorName」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|838c5168fc0d",
-      "line": 363,
+      "line": 354,
       "message": "屏幕内裸状态 signal「editorApiType」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|43b28894207a",
-      "line": 364,
+      "line": 355,
       "message": "屏幕内裸状态 signal「editorBaseUrl」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|77a4b3992beb",
-      "line": 365,
+      "line": 356,
       "message": "屏幕内裸状态 signal「editorCredential」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|71b66e870b3d",
-      "line": 367,
+      "line": 358,
       "message": "屏幕内裸状态 signal「editorNoKey」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|01311499ab2d",
-      "line": 368,
+      "line": 359,
       "message": "屏幕内裸状态 signal「editorCredentialMode」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|4749827b7062",
-      "line": 369,
+      "line": 360,
       "message": "屏幕内裸状态 signal「editorCredentialKind」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|381464835eb1",
-      "line": 370,
+      "line": 361,
       "message": "屏幕内裸状态 signal「editorModelIds」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|4005e382044b",
-      "line": 371,
+      "line": 362,
       "message": "屏幕内裸状态 signal「editorModelInput」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|218a1dfa62d1",
-      "line": 372,
+      "line": 363,
       "message": "屏幕内裸状态 signal「editorIdError」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|d88a762ca808",
-      "line": 373,
+      "line": 364,
       "message": "屏幕内裸状态 signal「editorBaseUrlError」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|472ab0710858",
-      "line": 374,
+      "line": 365,
       "message": "屏幕内裸状态 signal「editorCredentialError」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|2b3d26cd51ab",
-      "line": 375,
+      "line": 366,
       "message": "屏幕内裸状态 signal「editorDocumentError」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|852bd06c453c",
-      "line": 376,
+      "line": 367,
       "message": "屏幕内裸状态 signal「confirmDeleteProvider」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|e764cb0bc5ad",
-      "line": 379,
+      "line": 370,
       "message": "屏幕内裸状态 signal「editorDirectCredential」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|43592f6b2fcd",
-      "line": 382,
+      "line": 373,
       "message": "屏幕内裸状态 signal「editorCredentialPreview」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
-      "fingerprint": "bare-signal|web/src/screens/settings.tsx|bc42e8a1c051",
-      "line": 384,
-      "message": "屏幕内裸状态 signal「editorLogoFileId」不属于任何 Weight 状态机"
-    },
-    {
-      "file": "web/src/screens/settings.tsx",
-      "rule": "bare-signal",
-      "fingerprint": "bare-signal|web/src/screens/settings.tsx|99099b53fc3c",
-      "line": 385,
-      "message": "屏幕内裸状态 signal「editorLogoBusy」不属于任何 Weight 状态机"
-    },
-    {
-      "file": "web/src/screens/settings.tsx",
-      "rule": "bare-signal",
-      "fingerprint": "bare-signal|web/src/screens/settings.tsx|44b3a9c42da1",
-      "line": 386,
-      "message": "屏幕内裸状态 signal「editorLogoError」不属于任何 Weight 状态机"
-    },
-    {
-      "file": "web/src/screens/settings.tsx",
-      "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|c6c6d8fb1bc4",
-      "line": 401,
+      "line": 434,
       "message": "屏幕内裸状态 signal「providerAddOpen」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|36b1d3f4900d",
-      "line": 403,
+      "line": 436,
       "message": "屏幕内裸状态 signal「providerAddStep」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|97277e0666d1",
-      "line": 404,
+      "line": 437,
       "message": "屏幕内裸状态 signal「providerAddMode」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|0e4e64b529a4",
-      "line": 405,
+      "line": 438,
       "message": "屏幕内裸状态 signal「providerAddQuery」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|a597dc3020ca",
-      "line": 406,
+      "line": 439,
       "message": "屏幕内裸状态 signal「providerAddPresetId」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|840b616571c2",
-      "line": 407,
+      "line": 440,
       "message": "屏幕内裸状态 signal「providerAddRegionId」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|234cc043f1bc",
-      "line": 408,
+      "line": 441,
       "message": "屏幕内裸状态 signal「providerAddApiType」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|cbacd336c7ac",
-      "line": 409,
+      "line": 442,
       "message": "屏幕内裸状态 signal「providerAddBaseUrl」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|6272ad898756",
-      "line": 410,
+      "line": 443,
       "message": "屏幕内裸状态 signal「providerAddId」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|f824e48ee69c",
-      "line": 411,
+      "line": 444,
       "message": "屏幕内裸状态 signal「providerAddName」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|49294200f11e",
-      "line": 412,
+      "line": 446,
       "message": "屏幕内裸状态 signal「providerAddCredentialMode」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|3aa55279e5b6",
-      "line": 413,
+      "line": 447,
       "message": "屏幕内裸状态 signal「providerAddCredentialKind」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|6f03b73140aa",
-      "line": 414,
+      "line": 448,
       "message": "屏幕内裸状态 signal「providerAddCredential」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|913e39b09c6f",
-      "line": 415,
+      "line": 449,
       "message": "屏幕内裸状态 signal「providerAddDirectCredential」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|468d5c7de677",
-      "line": 416,
+      "line": 450,
       "message": "屏幕内裸状态 signal「providerAddCredentialPreview」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|a9fa9aca07d2",
-      "line": 417,
+      "line": 450,
       "message": "屏幕内裸状态 signal「providerAddNoKey」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|ef4aa0987088",
-      "line": 418,
+      "line": 451,
       "message": "屏幕内裸状态 signal「providerAddModelIds」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|4c74ae2641ba",
-      "line": 419,
+      "line": 456,
       "message": "屏幕内裸状态 signal「providerAddManualModels」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|c49264d71c20",
-      "line": 420,
+      "line": 456,
       "message": "屏幕内裸状态 signal「providerAddSeedModel」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|f9a9834b83b6",
-      "line": 421,
+      "line": 457,
       "message": "屏幕内裸状态 signal「providerAddModelInput」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|bc391daeccd1",
-      "line": 422,
+      "line": 458,
       "message": "屏幕内裸状态 signal「providerAddModelQuery」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|792c6a16cc5b",
-      "line": 423,
+      "line": 459,
       "message": "屏幕内裸状态 signal「providerAddIdError」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|5a8736aedf57",
-      "line": 424,
+      "line": 461,
       "message": "屏幕内裸状态 signal「providerAddBaseUrlError」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|b23841aa145f",
-      "line": 425,
+      "line": 462,
       "message": "屏幕内裸状态 signal「providerAddCredentialError」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|960a75b53173",
-      "line": 426,
+      "line": 462,
       "message": "屏幕内裸状态 signal「providerAddError」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|232c4f946cd3",
-      "line": 427,
+      "line": 464,
       "message": "屏幕内裸状态 signal「providerAddAllowSameEndpoint」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|555a49529ca6",
-      "line": 430,
+      "line": 466,
       "message": "屏幕内裸状态 signal「providerAddDraftId」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|2e7bbfc299c5",
-      "line": 433,
+      "line": 469,
       "message": "屏幕内裸状态 signal「providerAddCreatedSecrets」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|3ac8d7a14378",
-      "line": 434,
+      "line": 470,
       "message": "屏幕内裸状态 signal「providerAddBusy」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|82d80ad527ff",
-      "line": 437,
+      "line": 473,
       "message": "屏幕内裸状态 signal「providerAddKeySaving」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|e05a9436547c",
-      "line": 452,
+      "line": 488,
       "message": "屏幕内裸状态 signal「providerAddCleanup」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|a73ab51ce06f",
-      "line": 454,
+      "line": 490,
       "message": "屏幕内裸状态 signal「providerAddCleanupBusy」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|57e8dda0bd79",
-      "line": 459,
+      "line": 495,
       "message": "屏幕内裸状态 signal「providerAddProbeFailed」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|9e47c52a9d44",
-      "line": 466,
+      "line": 502,
       "message": "屏幕内裸状态 signal「providerAddCapabilityOpen」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|a76e3ab4c424",
-      "line": 467,
+      "line": 503,
       "message": "屏幕内裸状态 signal「providerAddImportText」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|59523ab5f617",
-      "line": 468,
+      "line": 504,
       "message": "屏幕内裸状态 signal「providerAddImportRows」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|66f5a77d0e05",
-      "line": 469,
+      "line": 505,
       "message": "屏幕内裸状态 signal「providerAddImportErrors」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|955179583d13",
-      "line": 472,
+      "line": 508,
       "message": "屏幕内裸状态 signal「providerAddImportFileName」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|eeddd8e8fc9d",
-      "line": 473,
+      "line": 509,
       "message": "屏幕内裸状态 signal「providerAddImportFileError」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|2f969e0c7ca6",
-      "line": 474,
+      "line": 510,
       "message": "屏幕内裸状态 signal「providerAddImportFileBusy」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|6e629d433c85",
-      "line": 475,
+      "line": 511,
       "message": "屏幕内裸状态 signal「providerAddSaved」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|effab0627822",
-      "line": 485,
+      "line": 521,
       "message": "屏幕内裸状态 signal「providerAddCopyName」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|8f29f38c8fb3",
-      "line": 488,
+      "line": 524,
       "message": "屏幕内裸状态 signal「modelEditorOpen」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|884b8b264371",
-      "line": 491,
+      "line": 527,
       "message": "屏幕内裸状态 signal「modelAdvancedOpen」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|82d0ad559724",
-      "line": 492,
+      "line": 529,
       "message": "屏幕内裸状态 signal「modelEditorProviderId」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|76c6afe11873",
-      "line": 493,
+      "line": 530,
       "message": "屏幕内裸状态 signal「modelEditorModelId」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|15073f8de83b",
-      "line": 494,
+      "line": 531,
       "message": "屏幕内裸状态 signal「modelEditorFamily」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|c7daf4cc5000",
-      "line": 496,
+      "line": 532,
       "message": "屏幕内裸状态 signal「modelEditorContextWindow」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|f0469cca3b83",
-      "line": 496,
+      "line": 533,
       "message": "屏幕内裸状态 signal「modelEditorMaxOutput」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|f1333602db16",
-      "line": 500,
+      "line": 536,
       "message": "屏幕内裸状态 signal「modelEditorReasoningLevels」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|745d796b026b",
-      "line": 502,
+      "line": 538,
       "message": "屏幕内裸状态 signal「modelEditorToolCall」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|5aa0589cd794",
-      "line": 502,
+      "line": 539,
       "message": "屏幕内裸状态 signal「modelEditorJsonSchema」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|8c85d57e7f39",
-      "line": 503,
+      "line": 540,
       "message": "屏幕内裸状态 signal「modelEditorWebSearch」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|f34571b762c9",
-      "line": 504,
+      "line": 541,
       "message": "屏幕内裸状态 signal「modelEditorCurrency」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|9a14018cd4bc",
-      "line": 505,
+      "line": 542,
       "message": "屏幕内裸状态 signal「modelEditorInputPrice」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|869b13953b44",
-      "line": 506,
+      "line": 543,
       "message": "屏幕内裸状态 signal「modelEditorOutputPrice」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|5ecd26db1101",
-      "line": 507,
+      "line": 544,
       "message": "屏幕内裸状态 signal「modelEditorCacheRead」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|6c9b3d927c78",
-      "line": 508,
+      "line": 545,
       "message": "屏幕内裸状态 signal「modelEditorCacheWrite」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|7969c5b9716e",
-      "line": 509,
+      "line": 546,
       "message": "屏幕内裸状态 signal「modelEditorFree」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|67cc3c5ee22b",
-      "line": 510,
+      "line": 547,
       "message": "屏幕内裸状态 signal「modelEditorNotes」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|a9f30227251b",
-      "line": 511,
+      "line": 547,
       "message": "屏幕内裸状态 signal「modelEditorError」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|ae1dedfce167",
-      "line": 515,
+      "line": 551,
       "message": "屏幕内裸状态 signal「modelEditorBaseline」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|660cd5ce1174",
-      "line": 522,
+      "line": 558,
       "message": "屏幕内裸状态 signal「modelEditorCatalogApplied」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|a1b1625e2022",
-      "line": 525,
+      "line": 561,
       "message": "屏幕内裸状态 signal「modelEditorTaxonomy」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|fd2084c83db9",
-      "line": 534,
+      "line": 570,
       "message": "屏幕内裸状态 signal「replaceOpen」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|d5818666ed15",
-      "line": 534,
+      "line": 570,
       "message": "屏幕内裸状态 signal「replaceProviderId」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|90d66bc88579",
-      "line": 535,
+      "line": 572,
       "message": "屏幕内裸状态 signal「replaceModelId」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|c069dffcb9ab",
-      "line": 536,
+      "line": 573,
       "message": "屏幕内裸状态 signal「replaceReasoning」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|d68dbeabe8aa",
-      "line": 537,
+      "line": 573,
       "message": "屏幕内裸状态 signal「replaceError」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|0f051e9c99dc",
-      "line": 541,
+      "line": 578,
       "message": "屏幕内裸状态 signal「saveFailure」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|1b0b99b5befe",
-      "line": 544,
+      "line": 580,
       "message": "屏幕内裸状态 signal「saveAttempted」不属于任何 Weight 状态机"
-    },
-    {
-      "file": "web/src/screens/settings.tsx",
-      "rule": "scattered-atoms",
-      "fingerprint": "scattered-atoms|web/src/screens/settings.tsx|23251de5b517",
-      "line": 837,
-      "message": "屏幕直接拼装 34 个原子组件且未导入任何 Keel-Weight（Alert,AlertDialog,Badge,Button,Card,CardContent,CardFooter,CardHeader,Checkbox,Collapsible,Dialog,Empty,Field,FieldGroup,Input,InputGroup,InputGroupAddon,InputGroupInput,Kbd,Label,Progress,RadioGroup,Select,Separator,Skeleton,Spinner,Switch,Table,TableBody,TableBodyRow,TableHeaderRow,Td,Textarea,Th）"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|5f6d8132ccb1",
-      "line": 940,
+      "line": 974,
       "message": "屏幕内裸状态 signal「teamAccessRequestedFor」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|eaec779d4373",
-      "line": 965,
+      "line": 1000,
       "message": "屏幕内裸状态 signal「teamPageFailure」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "rule": "bare-signal",
-      "fingerprint": "bare-signal|web/src/screens/settings.tsx|b8dea04effa7",
-      "line": 6523,
-      "message": "屏幕内裸状态 signal「secretName」不属于任何 Weight 状态机"
-    },
-    {
-      "file": "web/src/screens/settings.tsx",
-      "rule": "bare-signal",
-      "fingerprint": "bare-signal|web/src/screens/settings.tsx|3a2bc966840d",
-      "line": 6524,
-      "message": "屏幕内裸状态 signal「secretValue」不属于任何 Weight 状态机"
-    },
-    {
-      "file": "web/src/screens/settings.tsx",
-      "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/settings.tsx|9cbc46509718",
-      "line": 7270,
+      "line": 7329,
       "message": "屏幕内裸状态 signal「capabilitiesState」不属于任何 Weight 状态机"
-    },
-    {
-      "file": "web/src/screens/settings.tsx",
-      "rule": "bare-signal",
-      "fingerprint": "bare-signal|web/src/screens/settings.tsx|a902915e56e5",
-      "line": 7625,
-      "message": "屏幕内裸状态 signal「hostInfo」不属于任何 Weight 状态机"
-    },
-    {
-      "file": "web/src/screens/settings.tsx",
-      "rule": "bare-signal",
-      "fingerprint": "bare-signal|web/src/screens/settings.tsx|d2e89400ad33",
-      "line": 7626,
-      "message": "屏幕内裸状态 signal「hostInfoError」不属于任何 Weight 状态机"
-    },
-    {
-      "file": "web/src/screens/settings.tsx",
-      "rule": "bare-signal",
-      "fingerprint": "bare-signal|web/src/screens/settings.tsx|3e4b2244d4e0",
-      "line": 7637,
-      "message": "屏幕内裸状态 signal「updateNative」不属于任何 Weight 状态机"
-    },
-    {
-      "file": "web/src/screens/settings.tsx",
-      "rule": "bare-signal",
-      "fingerprint": "bare-signal|web/src/screens/settings.tsx|d777a4711803",
-      "line": 7638,
-      "message": "屏幕内裸状态 signal「updateAdvancedOpen」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/system-bar.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/system-bar.tsx|c70980459650",
-      "line": 42,
+      "line": 43,
       "message": "屏幕内裸状态 signal「notificationPanelOpen」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/system-bar.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/system-bar.tsx|a4486c96349f",
-      "line": 43,
+      "line": 44,
       "message": "屏幕内裸状态 signal「soundSettingsOpen」不属于任何 Weight 状态机"
     },
     {
       "file": "web/src/screens/system-bar.tsx",
       "rule": "bare-signal",
       "fingerprint": "bare-signal|web/src/screens/system-bar.tsx|b37d71fec3f4",
-      "line": 79,
+      "line": 71,
       "message": "屏幕内裸状态 signal「recentNotices」不属于任何 Weight 状态机"
     },
     {

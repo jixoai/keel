@@ -245,6 +245,17 @@ function importStatements(source) {
   return out;
 }
 
+/** Re-export blocks (`export ... from "..."`) also form a static dependency:
+ * a Weight must not re-export a screen/app-root/gallery module either. */
+function exportFromStatements(source) {
+  const out = [];
+  const pattern = /\bexport\s+(?:type\s+)?(?:\{[^{}]*\}|\*(?:\s+as\s+[A-Za-z_$][\w$]*)?)\s*from\s*["']([^"']+)["']/g;
+  for (const match of source.matchAll(pattern)) {
+    out.push({ specifier: match[1], index: match.index });
+  }
+  return out;
+}
+
 /** Resolve a relative specifier from `file` (a `web/...` repo-relative POSIX
  * path) to a repo-relative POSIX path; bare specifiers return null. */
 function resolveSpecifier(relFile, specifier) {
@@ -380,7 +391,7 @@ function scanWeightFile(rel, rawSource) {
     });
   };
 
-  for (const stmt of importStatements(source)) {
+  for (const stmt of [...importStatements(source), ...exportFromStatements(source)]) {
     const resolved = resolveSpecifier(rel, stmt.specifier);
     if (resolved && (/^web\/src\/screens\//.test(resolved) || resolved === "web/App.tsx" || /^web\/kit\//.test(resolved))) {
       push(
@@ -930,6 +941,9 @@ export function Reverse() {
   return <Button label="x" />;
 }
 `,
+      "web/src/weights/bad/reverse-export.tsx": `export { BadScreen } from "../../screens/bad";
+export * from "../../screens/bad";
+`,
       "web/src/weights/registry.generated.ts": renderWeightRegistry(["bad"]),
     });
     const bad = await scanTree(badWeb);
@@ -942,6 +956,9 @@ export function Reverse() {
     }
     if (!bad.entries.some((f) => f.rule === "scattered-atoms")) problems.push("bad screen: scattered-atoms did not fire");
     if (!bad.entries.some((f) => f.rule === "weights-reverse-import")) problems.push("bad weight: reverse import did not fire");
+    if (!bad.entries.some((f) => f.rule === "weights-reverse-import" && f.file === "web/src/weights/bad/reverse-export.tsx")) {
+      problems.push("bad weight: export-from reverse import did not fire");
+    }
     if (!bad.entries.some((f) => f.rule === "weights-raw-atom-import")) problems.push("bad weight: raw atom import did not fire");
     if (!bad.entries.some((f) => f.rule === "weight-bare-signal")) problems.push("bad weight: weight-bare-signal did not fire");
     if (!bad.entries.some((f) => f.rule === "weight-machine-impure")) problems.push("bad weight: impure machine did not fire");

@@ -92,7 +92,7 @@ const devicesTransport = (): KeelHttp => (devicesClient ??= new KeelHttp(apiBase
 
 type DevicesNotice = "permission" | "error" | null;
 
-const devicesState = signal<{ loading: boolean; devices: DeviceView[]; notice: DevicesNotice }>({
+export const devicesState = signal<{ loading: boolean; devices: DeviceView[]; notice: DevicesNotice }>({
   loading: true,
   devices: [],
   notice: null,
@@ -144,7 +144,7 @@ const blankRemoval = (): RemovalState => ({
   removeError: null,
 });
 
-const loadDeviceSection = async () => {
+export const loadDeviceSection = async () => {
   const token = ++loadToken;
   devicesState.set({ loading: true, devices: devicesState().devices, notice: null });
   if (permissionsLoaded() && !can("device.read")) {

@@ -72,12 +72,6 @@ import {
   renderProviderLogoBlob,
   type ProviderLogoSource,
 } from "../data/provider-logo-raster";
-import {
-  bundleVersion,
-  injectedNshVersion,
-  injectedVersion,
-  versionLabel,
-} from "../data/build-info";
 import { apiBase } from "../data/native-origin";
 import {
   INPUT_MODALITIES,
@@ -99,7 +93,6 @@ import {
   priceSummary,
   providerCredentialSecretName,
   resolvedModelOf,
-  secretPreviewLabel,
   windowSummary,
   type ModelFacts,
   type ModelMetadata,
@@ -190,7 +183,6 @@ import {
   nshUpdaterAvailable,
 } from "../data/update-nsh";
 import { Icon } from "../ui/icons";
-import { KeelMark } from "../ui/keel-brand";
 import { ProviderLogo } from "../ui/provider-logo";
 import {
   Alert,
@@ -270,86 +262,70 @@ import { BOOK_TOUCH_PX, LiveBadge, PressRow, isMobile, touchSquare, touchStyle }
 import { managementDoors } from "./books/management";
 import { pluginSlots, runDataAction, type PluginActionHandlers } from "../plugins";
 import { PluginActionButtons, PluginSettingsSections } from "../plugins/slots";
+import {
+  activeSettingsGroup,
+  activeSettingsSection,
+  chooseSection,
+  routeSettingsSection,
+  restoreRememberedSection,
+  selectSection,
+  settingsGroup,
+  settingsSection,
+} from "../data/settings-nav-state";
+import { SettingsFrameWeight, SettingsGateWeight } from "../weights/settings/frame-weight";
+import { SettingsGeneralWeight } from "../weights/settings/general-weight";
+import { SettingsAppearanceWeight } from "../weights/settings/appearance-weight";
+import { SettingsShortcutsWeight } from "../weights/settings/shortcuts-weight";
+import { SettingsSecretsWeight } from "../weights/settings/secrets-weight";
+import { SettingsAboutWeight } from "../weights/settings/about-weight";
+import { SettingsUpdateWeight } from "../weights/settings/update-weight";
+import { SettingsModelsWeight } from "../weights/settings/models-weight";
+import { SettingsProviderFormWeight } from "../weights/settings/provider-form-weight";
+import {
+  SettingsAccountWeight,
+  SettingsCapabilitiesWeight,
+  SettingsCheckpointsWeight,
+  SettingsDevicesWeight,
+  SettingsPluginsWeight,
+  SettingsSkillsWeight,
+  SettingsStorageWeight,
+  SettingsTeamWeight,
+} from "../weights/settings/section-weights";
+import { dispatchWeightEvent } from "../data/settings-weight-dispatch";
 
 // ---- the section ----------------------------------------------------------
 
-/** The open section. Module-level, so leaving the page and coming back lands
- * where the reader was; the URL (`/settings/<section>`) is authoritative when
- * it names one, and the storage below survives the process. */
-export const settingsSection = signal<SettingsSection>("models");
+/** The open section / navigation facts live in `data/settings-nav-state` so
+ * the page Weight and the production route read the same values. The screen
+ * re-exports the public names for existing callers. */
+export {
+  activeSettingsGroup,
+  activeSettingsSection,
+  chooseSection,
+  openSettingsGroup,
+  routeSettingsSection,
+  selectSection,
+  settingsGroup,
+  settingsSection,
+  SETTINGS_SECTION_STORAGE_KEY,
+} from "../data/settings-nav-state";
 
 /** The settings information architecture (#145/#161): the six groups, their
  * sections and the section→group mapping are one table in `settings-nav.ts`. */
 export type { SettingsSection } from "./settings-nav";
-
-const isSection = (value: string): value is SettingsSection => isSettingsSection(value);
-
-/** The device's remembered section (survives the process). The key keeps its
- * historical value so an existing installation opens where it left off. */
-const SETTINGS_SECTION_STORAGE_KEY = "zcode-settings-last-section";
-
-/** The group the settings secondary navigation highlights when no section is
- * open (the settings home): the last group the reader visited. It follows the
- * open section otherwise, so the shell column and the page cannot name
- * different groups. */
-const settingsGroup = signal<SettingsGroup>("models");
-
-const selectSection = (section: SettingsSection) => {
-  settingsSection.set(section);
-  settingsGroup.set(settingsGroupOf(section));
-  store.rememberSettingsSection(section);
-};
-
-/** Bumped whenever the section moves by hand: a storage read that resolves
- * afterwards must not pull the reader back to the remembered section. */
-let storageReadToken = 0;
-
-const chooseSection = (sectionId: string) => {
-  if (!isSection(sectionId)) return;
-  storageReadToken += 1;
-  selectSection(sectionId);
-  store.openSettingsSection(sectionId);
-  void Storage.setItem(SETTINGS_SECTION_STORAGE_KEY, sectionId).catch(() => {
-    /* a host without storage just forgets the choice */
-  });
-};
-
-/** A group entry in the settings home or the shell's secondary column: open
- * its first section through the same choose path (signals, URL, storage). */
-export const openSettingsGroup = (group: SettingsGroup) => {
-  chooseSection(defaultSectionOfGroup(group));
-};
-
-/** The URL's section when it names one, else null (the settings home). */
-const routeSettingsSection = (): SettingsSection | null => {
-  const value = store.routeSettingsSection();
-  return value !== null && isSection(value) ? value : null;
-};
-
-/** The section body the page frame draws; null renders the home instead. */
-export const activeSettingsSection = (): SettingsSection | null => routeSettingsSection();
-
-/** The group the shell's secondary column highlights: the open section's
- * group, or the last visited group on the settings home. */
-export const activeSettingsGroup = (): SettingsGroup => {
-  const section = activeSettingsSection();
-  return section !== null ? settingsGroupOf(section) : settingsGroup();
-};
 
 // ---- the document draft ---------------------------------------------------
 
 /** The raw-document editor's text: the one draft a save submits. Structured
  * controls write through it, so the form and the JSON can never disagree. */
 const rawDocument = signal("");
-const rawDirty = signal(false);
+export const rawDirty = signal(false);
 const rawParseError = signal<string | null>(null);
 /** The「高级」disclosure: closed until the reader opens it. */
 const rawOpen = signal(false);
 
 /** The model reset's question. */
 const confirmReset = signal(false);
-/** The secret row whose delete is waiting for its question. */
-const confirmingSecret = signal<string | null>(null);
 /** Both diagnostics tables start collapsed. */
 const modelsDiagnosticsOpen = signal(false);
 const pluginDiagnosticsOpen = signal(false);
@@ -362,7 +338,7 @@ const pluginDiagnosticsOpen = signal(false);
 
 /** The provider editor: closed, editing an existing provider, or adding one. */
 type ProviderEditorMode = "closed" | "edit" | "new";
-const providerEditorMode = signal<ProviderEditorMode>("closed");
+export const providerEditorMode = signal<ProviderEditorMode>("closed");
 /** The id the editor opened on (empty for a new provider). */
 const editingProviderId = signal("");
 const editorId = signal("");
@@ -376,11 +352,11 @@ const editorCredentialMode = signal<"service-key" | "reference">("service-key");
 const editorCredentialKind = signal<"env" | "secret">("env");
 const editorModelIds = signal<string[]>([]);
 const editorModelInput = signal("");
-const editorIdError = signal<string | null>(null);
-const editorBaseUrlError = signal<string | null>(null);
-const editorCredentialError = signal<string | null>(null);
-const editorDocumentError = signal<string | null>(null);
-const confirmDeleteProvider = signal(false);
+export const editorIdError = signal<string | null>(null);
+export const editorBaseUrlError = signal<string | null>(null);
+export const editorCredentialError = signal<string | null>(null);
+export const editorDocumentError = signal<string | null>(null);
+export const confirmDeleteProvider = signal(false);
 /** The direct-entry field's one-shot draft: cleared the moment the server
  * accepts it, never rendered again and never written into the document. */
 const editorDirectCredential = signal("");
@@ -592,10 +568,10 @@ const replaceError = signal<string | null>(null);
 
 /** A save that the server never acknowledged (a transport failure, not a 400:
  * the 400's field issues have their own place). */
-const saveFailure = signal<string | null>(null);
+export const saveFailure = signal<string | null>(null);
 /** Feedback belongs to this attempt: a stale rejection from an earlier dialog
  * must not greet the next one. */
-const saveAttempted = signal(false);
+export const saveAttempted = signal(false);
 
 const parseDocument = (text: string): { document?: Record<string, unknown>; error?: string } => {
   try {
@@ -959,23 +935,8 @@ function AboutRow(props: { name: string; value?: string; children?: JSX.Element;
 
 // ---- 通用 -----------------------------------------------------------------
 
-function GeneralSection() {
-  return (
-    <View style={{ flexDirection: "column", gap: space.xl }}>
-      <Card testID="settings-general">
-        <CardHeader title="通用" description="会话的阅读偏好；只影响这台设备的界面，不进模型配置。" />
-        <CardContent>
-          <Switch
-            checked={store.showPartials()}
-            onChange={(checked) => void store.setPartials(checked)}
-            label={`逐字预览 ${store.showPartials() ? "开" : "关"}`}
-            detail="回答生成时逐字显示；关闭后整段回复完成才出现。运行中的任务不受影响，下一次生成按新设置进行。"
-            testID="settings-partials"
-          />
-        </CardContent>
-      </Card>
-    </View>
-  );
+export function GeneralSection() {
+  return <SettingsGeneralWeight />;
 }
 
 /** 账号与安全 · 当前账号: the signed-in identity and the session action. It
@@ -1004,7 +965,7 @@ export function AccountSection() {
  * showed the previous account's empty list as a false empty (issue #368). The
  * error face shows only this page's own read outcomes, never an error another
  * surface wrote to the shared stores (issue #368 P2). */
-const teamAccessRequestedFor = signal<string | null>(null);
+export const teamAccessRequestedFor = signal<string | null>(null);
 
 /** The two indexes this page reads, as door facts: part of the guard key, so
  * a newly granted door requests its read instead of reusing the old key. */
@@ -1015,7 +976,7 @@ const teamTeamDoor = (): boolean => canAny(["team_bot.read", "team_bot.manage"])
  * pre-whoami mount (and the teardown's permission unload) wait instead of
  * requesting on an empty, denied-looking key set; the generation half
  * separates principals; the door half re-opens the guard on a grant change. */
-const teamAccessPrincipal = (): string =>
+export const teamAccessPrincipal = (): string =>
   `${botAccess.sessionGeneration()}:${
     permissionsLoaded() ? `${teamBotDoor() ? "b" : "-"}${teamTeamDoor() ? "t" : "-"}` : "pending"
   }`;
@@ -1033,7 +994,7 @@ interface TeamPageFailure {
   bot: AccessFailure | null;
   team: AccessFailure | null;
 }
-const teamPageFailure = signal<TeamPageFailure | null>(null);
+export const teamPageFailure = signal<TeamPageFailure | null>(null);
 
 export function TeamAccessSection() {
   const botDoor = teamBotDoor;
@@ -1368,58 +1329,8 @@ export function AccountSessionCard() {
  * controls follow at once) and keeps the choice under `keel:appearance` — the
  * same value the app root restores at boot (`src/ui/appearance.ts`), so the
  * page and the boot can never disagree. */
-function AppearanceSection() {
-  const currentScheme = () =>
-    colorScheme() === "dark" ? t("settings.appearance.dark") : t("settings.appearance.light");
-  const languageLabel = () => {
-    const preference = localePreference();
-    if (preference === "zh-CN") return t("settings.language.zh");
-    if (preference === "en") return t("settings.language.en");
-    return t("settings.language.system");
-  };
-  return (
-    <Card testID="settings-appearance">
-      <CardHeader title={t("settings.appearance.title")} description={t("settings.appearance.description")} />
-      <CardContent>
-        <Field
-          label={t("settings.appearance.preference")}
-          hint={
-            appearancePreference() === "system"
-              ? t("settings.appearance.currentSystem", { value: currentScheme() })
-              : t("settings.appearance.current", { value: currentScheme() })
-          }
-        >
-          <RadioGroup
-            value={appearancePreference()}
-            options={[
-              { value: "system", label: t("settings.appearance.system") },
-              { value: "light", label: t("settings.appearance.light") },
-              { value: "dark", label: t("settings.appearance.dark") },
-            ]}
-            onChange={(value) => applyAppearance(value as Appearance)}
-            accessibilityLabel={t("settings.appearance.preference")}
-            testID="settings-appearance-preference"
-          />
-        </Field>
-        <Field
-          label={t("settings.language.title")}
-          hint={`${t("settings.language.hint")} ${t("settings.language.current", { language: languageLabel() })}`}
-        >
-          <RadioGroup
-            value={localePreference()}
-            options={[
-              { value: "system", label: t("settings.language.system") },
-              { value: "zh-CN", label: t("settings.language.zh") },
-              { value: "en", label: t("settings.language.en") },
-            ]}
-            onChange={(value) => applyLocale(value as LocalePreference)}
-            accessibilityLabel={t("settings.language.title")}
-            testID="settings-language-preference"
-          />
-        </Field>
-      </CardContent>
-    </Card>
-  );
+export function AppearanceSection() {
+  return <SettingsAppearanceWeight />;
 }
 // ---- 模型接入 ------------------------------------------------------------
 //
@@ -1803,7 +1714,7 @@ function SaveFeedback() {
 
 // ---- the dialogs' actions -------------------------------------------------
 
-const closeProviderEditor = () => {
+export const closeProviderEditor = () => {
   providerEditorMode.set("closed");
   editingProviderId.set("");
   editorDocumentError.set(null);
@@ -1915,7 +1826,7 @@ const providerAddSecretSuggestions = (): string[] => {
   return [...names];
 };
 
-const openProviderEditor = (providerId: string) => {
+export const openProviderEditor = (providerId: string) => {
   void store.loadSecrets();
   const provider = draftProviders().find((row) => row.id === providerId);
   if (provider) seedEditor(provider);
@@ -2221,7 +2132,7 @@ const saveModelMetadata = async () => {
   if (ok) closeModelEditor();
 };
 
-const saveProvider = async () => {
+export const saveProvider = async () => {
   editorIdError.set(null);
   editorBaseUrlError.set(null);
   editorCredentialError.set(null);
@@ -2371,7 +2282,7 @@ const saveProvider = async () => {
   if (ok) closeProviderEditor();
 };
 
-const deleteProvider = async () => {
+export const deleteProvider = async () => {
   confirmDeleteProvider.set(false);
   const id = editingProviderId();
   const candidate = currentDocument();
@@ -2652,7 +2563,7 @@ function ProviderCard(props: { provider: () => DraftProvider }) {
                 size="sm"
                 label={t("settings.models.configure")}
                 accessibilityLabel={`配置 ${providerNameOf(props.provider())}`}
-                onPress={() => openProviderEditor(props.provider().id)}
+                onPress={() => dispatchWeightEvent("provider-form", { type: "open", providerId: props.provider().id })}
                 style={touchStyle()}
               />
             </View>
@@ -2699,7 +2610,7 @@ function ProviderCard(props: { provider: () => DraftProvider }) {
               size="sm"
               label={t("settings.models.configure")}
               accessibilityLabel={`配置 ${providerNameOf(props.provider())}`}
-              onPress={() => openProviderEditor(props.provider().id)}
+              onPress={() => dispatchWeightEvent("provider-form", { type: "open", providerId: props.provider().id })}
               style={touchStyle()}
             />
           </View>
@@ -3172,7 +3083,11 @@ function ProviderLogoField(props: {
   );
 }
 
-function ProviderConfigDialog() {
+export function ProviderConfigDialog() {
+  return <SettingsProviderFormWeight />;
+}
+
+export function ProviderConfigDialogBody() {
   const mode = () => providerEditorMode();
   const isNew = () => mode() === "new";
   // Ask the catalog for the editor's model ids once (issue #710): the
@@ -3215,7 +3130,7 @@ function ProviderConfigDialog() {
             : "只编辑这一个 Provider；保存后回到列表，状态与徽标随之更新。"
         }
         onOpenChange={(open) => {
-          if (!open) closeProviderEditor();
+          if (!open) dispatchWeightEvent("provider-form", { type: "close" });
         }}
         footer={
           <>
@@ -3227,7 +3142,10 @@ function ProviderConfigDialog() {
                 label="删除该 Provider"
                 accessibilityLabel="删除该 Provider"
                 disabled={store.settingsSaving()}
-                onPress={() => confirmDeleteProvider.set(true)}
+                onPress={() => {
+                  confirmDeleteProvider.set(true);
+                  dispatchWeightEvent("provider-form", { type: "delete/request" });
+                }}
                 style={touchStyle()}
               />
             </If>
@@ -3238,7 +3156,7 @@ function ProviderConfigDialog() {
               label="取消"
               accessibilityLabel="取消"
               disabled={store.settingsSaving()}
-              onPress={closeProviderEditor}
+              onPress={() => dispatchWeightEvent("provider-form", { type: "close" })}
               style={touchStyle()}
             />
             <Button
@@ -3248,7 +3166,7 @@ function ProviderConfigDialog() {
               accessibilityLabel="保存并生效"
               loading={store.settingsSaving()}
               disabled={store.settingsSaving()}
-              onPress={() => void saveProvider()}
+              onPress={() => dispatchWeightEvent("provider-form", { type: "save/start" })}
               style={touchStyle()}
             />
           </>
@@ -3496,8 +3414,11 @@ function ProviderConfigDialog() {
         confirmLabel="确认删除"
         cancelLabel="取消删除"
         destructive
-        onConfirm={() => void deleteProvider()}
-        onCancel={() => confirmDeleteProvider.set(false)}
+        onConfirm={() => dispatchWeightEvent("provider-form", { type: "delete/confirm" })}
+        onCancel={() => {
+          confirmDeleteProvider.set(false);
+          dispatchWeightEvent("provider-form", { type: "delete/cancel" });
+        }}
       />
     </>
   );
@@ -3814,7 +3735,7 @@ const startProviderAddCopy = (providerId: string) => {
   providerAddStep.set("endpoint");
 };
 
-const openAddProvider = (mode: ProviderAddMode, providerId?: string) => {
+export const openAddProvider = (mode: ProviderAddMode, providerId?: string) => {
   providerAddFlowToken += 1;
   resetProviderAdd();
   providerAddOpen.set(true);
@@ -6633,7 +6554,7 @@ function ChangeDefaultDialog() {
 
 // ---- 高级 -----------------------------------------------------------------
 
-const saveRawDocument = () => {
+export const saveRawDocument = () => {
   const parsed = parseDocument(rawDocument());
   if (!parsed.document) {
     rawParseError.set(parsed.error ?? "配置不是合法的 JSON");
@@ -6710,7 +6631,7 @@ function AdvancedCard() {
                 accessibilityLabel={t("settings.models.advanced.save")}
                 loading={store.settingsSaving()}
                 disabled={store.settingsSaving() || !!rawParseError() || !rawDocument().trim()}
-                onPress={saveRawDocument}
+                onPress={() => dispatchWeightEvent("models", { type: "save/start" })}
               />
               <Button
                 variant="outline"
@@ -6803,6 +6724,11 @@ function ModelsDiagnostics() {
   );
 }
 export function ModelsSection() {
+  return <SettingsModelsWeight />;
+}
+
+/** The production model section body the Models Weight renders. */
+export function ModelsSectionBody() {
   // The editor follows the loaded document until the reader types in it; every
   // successful write and reload makes the server's document authoritative.
   effect(() => {
@@ -6877,240 +6803,11 @@ function ModelsBody() {
     </View>
   );
 }
-/** The secret form's draft: the value lives only in this signal, and is
- * cleared the moment the server accepts it. */
-const secretName = signal("");
-const secretValue = signal("");
 // ---- 密钥 -----------------------------------------------------------------
-function SecretRow(props: { secret: () => SecretMeta }) {
-  return (
-    <View
-      style={{
-        flexDirection: "column",
-        gap: space.sm,
-        padding: space.md,
-        borderRadius: radius.md, ...corners(),
-        borderWidth: 1,
-        borderColor: color.border,
-      }}
-    >
-      <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap", minWidth: 0 }}>
-        <Icon name="key" size={iconSize.sm} tint={color.mutedForeground} />
-        <Text style={{ fontSize: typeScale.base, fontWeight: weight.semibold, color: color.foreground }}>
-          {props.secret().name}
-        </Text>
-        {/* The masked preview: first6…last6 for a long credential, the fixed
-            mask otherwise, 「已保存」 for a row that predates the column. Never
-            a value and never a length. */}
-        <Badge
-          testID={`secret-preview-${props.secret().name}`}
-          variant="secondary"
-          label={secretPreviewLabel(props.secret().preview)}
-        />
-        <View style={{ flex: 1 }} />
-        {/* Delete lives on the name line, not under the timestamps: at 390 the
-            timestamps plus a labelled Delete do not share a row, and the
-            destructive action used to wrap onto its own third line. The phone
-            keeps the 44px icon-only form; a pointer layout keeps the word. */}
-        <Button
-          variant="ghost"
-          size="sm"
-          icon="trash"
-          label={isMobile() ? undefined : t("settings.secrets.delete")}
-          accessibilityLabel={t("settings.secrets.deleteA11y", { name: props.secret().name })}
-          disabled={store.secretsBusy()}
-          onPress={() => confirmingSecret.set(props.secret().name)}
-          style={[{ flexShrink: 0 }, isMobile() ? touchSquare() : null]}
-        />
-      </View>
-      <View style={{ flexDirection: isMobile() ? "column" : "row", alignItems: isMobile() ? "flex-start" : "baseline", gap: space.xs, flexWrap: "wrap", minWidth: 0 }}>
-        {/* The reference is what a model document writes: dropping it as
-            “redundant” made the row stop saying how to use the secret. It
-            stays on the meta line so the name line never wraps at 390; the
-            phone stacks it above the timestamps, and the separator travels
-            with the timestamps instead of ending a wrapped line alone. */}
-        <Text style={{ fontFamily: font.mono, fontSize: typeScale.xs, color: color.mutedForeground }}>
-          secret:{props.secret().name}
-        </Text>
-        <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
-          {isMobile()
-            ? t("settings.secrets.rowTimes", { created: formatTime(props.secret().createdAt), updated: formatTime(props.secret().updatedAt) })
-            : `· ${t("settings.secrets.rowTimes", { created: formatTime(props.secret().createdAt), updated: formatTime(props.secret().updatedAt) })}`}
-        </Text>
-      </View>
-    </View>
-  );
-}
-
-/** The loading face of the list: the same two-line card a real row renders,
- * so the section does not jump when the read lands. A spinner would put the
- * promise in a different shape from the answer. */
-function SecretRowsSkeleton() {
-  return (
-    <View
-      testID="settings-secrets-loading"
-      accessibilityLabel={t("settings.secrets.loading")}
-      style={{ flexDirection: "column", gap: space.sm }}
-    >
-      <Each of={[0, 1, 2]} key={(index) => index}>
-        {(index) => (
-          <View
-            testID={`settings-secrets-skeleton-${index()}`}
-            style={{
-              flexDirection: "column",
-              gap: space.sm,
-              padding: space.md,
-              borderRadius: radius.md, ...corners(),
-              borderWidth: 1,
-              borderColor: color.border,
-            }}
-          >
-            <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
-              <Skeleton width={16} height={16} accessibilityLabel={t("settings.secrets.loading")} />
-              <Skeleton width="36%" height={14} accessibilityLabel={t("settings.secrets.loading")} />
-              <Skeleton width={96} height={18} radius={radius.pill} accessibilityLabel={t("settings.secrets.loading")} />
-            </View>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
-              <Skeleton width="54%" height={10} accessibilityLabel={t("settings.secrets.loading")} />
-              <View style={{ flex: 1 }} />
-              <Skeleton width={64} height={12} accessibilityLabel={t("settings.secrets.loading")} />
-            </View>
-          </View>
-        )}
-      </Each>
-    </View>
-  );
-}
-/** The 密钥 section (exported for its harness: the section owns the write form
- * and the row previews, and the harness mounts it alone). */
+/** The 密钥 section delegates to the SettingsSecretsWeight: the Weight owns
+ * the machine state, the write form, the row delete and the delete dialog. */
 export function SecretsSection() {
-  const available = () => store.secretsAvailable();
-  /** Why the box is off, in the reader's words: the server names its own
-   * configuration key, and that name is not the reader's business. */
-  const reasonText = () => {
-    const raw = store.secretsReason();
-    if (!raw || /KEEL_SECRET_KEY/.test(raw)) return t("settings.secrets.unavailable.reason");
-    return raw;
-  };
-  const isOverwrite = () =>
-    store.secrets().some((item) => item.name === secretName().trim() && !!secretName().trim());
-  const submit = () => {
-    const name = secretName().trim();
-    const value = secretValue();
-    if (!name || !value) {
-      store.flash({ tone: "warn", text: t("settings.secrets.error.empty") });
-      return;
-    }
-    void store.saveSecret(name, value).then((ok) => {
-      if (!ok) return;
-      // The value is done the moment it is accepted: clear it, keep nothing.
-      secretValue.set("");
-      confirmingSecret.set(null);
-    });
-  };
-  return (
-    <View style={{ gap: space["3xl"] }}>
-      <Card testID="settings-secrets">
-        <CardHeader
-          title={t("settings.secrets.title")}
-          description={t("settings.secrets.description")}
-        />
-        <CardContent>
-          <If when={!available()}>
-            <Notice tone="warning" title={t("settings.secrets.unavailable.title")}>
-              <Text
-                style={{
-                  fontSize: typeScale.sm,
-                  lineHeight: Math.round(typeScale.sm * lineHeight.normal),
-                  color: color.foreground,
-                }}
-              >
-                {reasonText()}
-              </Text>
-              <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
-                {t("settings.secrets.unavailable.note")}
-              </Text>
-            </Notice>
-          </If>
-          <If when={store.secretsLoading()}>
-            <SecretRowsSkeleton />
-          </If>
-          <If when={!!store.secretsError()}>
-            <ErrorBlock text={store.secretsError() ?? ""} onRetry={() => void store.loadSecrets()} />
-          </If>
-          <If when={!store.secretsError() && !store.secretsLoading() && store.secrets().length === 0}>
-            <Empty accessibilityLabel={t("settings.secrets.empty.title")} icon="key" title={t("settings.secrets.empty.title")} description={t("settings.secrets.empty.body")} />
-          </If>
-          <Each of={store.secrets()} key={(secret) => secret.name}>
-            {(secret) => <SecretRow secret={secret} />}
-          </Each>
-          <Separator />
-          <View style={{ gap: space.md }}>
-            <Label label={available() ? t("settings.secrets.form.write") : t("settings.secrets.form.writeUnavailable")} />
-            <FieldGroup>
-              <Field label={t("settings.secrets.form.name")} hint={t("settings.secrets.form.nameHint")}>
-                <Input
-                  testID="secret-name"
-                  accessibilityLabel={t("settings.secrets.form.nameA11y")}
-                  value={secretName()}
-                  onChange={(value) => secretName.set(value)}
-                  placeholder={t("settings.secrets.form.namePlaceholder")}
-                  maxLength={128}
-                  disabled={!available()}
-                  size="field"
-                />
-              </Field>
-              <Field label={t("settings.secrets.form.value")} hint={t("settings.secrets.form.valueHint")}>
-                <Input
-                  testID="secret-value"
-                  accessibilityLabel={t("settings.secrets.form.valueA11y")}
-                  value={secretValue()}
-                  onChange={(value) => secretValue.set(value)}
-                  placeholder={t("settings.secrets.form.valuePlaceholder")}
-                  masked
-                  maxLength={4096}
-                  disabled={!available()}
-                  size="field"
-                />
-              </Field>
-            </FieldGroup>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, flexWrap: "wrap" }}>
-              <Button
-                testID="settings-secret-save"
-                icon="check"
-                label={isOverwrite() ? t("settings.secrets.form.overwrite") : t("settings.secrets.form.save")}
-                accessibilityLabel={t("settings.secrets.form.save")}
-                loading={store.secretsBusy()}
-                disabled={!available() || store.secretsBusy() || !secretName().trim() || !secretValue()}
-                onPress={submit}
-                style={touchStyle()}
-              />
-              <If when={!!store.secretsActionError()}>
-                <Text style={{ fontSize: typeScale.sm, color: color.danger }}>
-                  {store.secretsActionError() ?? ""}
-                </Text>
-              </If>
-            </View>
-          </View>
-        </CardContent>
-      </Card>
-      <AlertDialog
-        testID="settings-secret-delete"
-        open={!!confirmingSecret()}
-        title={t("settings.secrets.delete.title", { name: confirmingSecret() ?? "" })}
-        description={t("settings.secrets.delete.body")}
-        confirmLabel={t("settings.secrets.delete.confirm", { name: confirmingSecret() ?? "" })}
-        cancelLabel={t("settings.secrets.delete.cancel", { name: confirmingSecret() ?? "" })}
-        destructive
-        onConfirm={() => {
-          const name = confirmingSecret();
-          confirmingSecret.set(null);
-          if (name) void store.deleteSecret(name);
-        }}
-        onCancel={() => confirmingSecret.set(null)}
-      />
-    </View>
-  );
+  return <SettingsSecretsWeight />;
 }
 // ---- 插件 -----------------------------------------------------------------
 const pluginStateVariant = (state: string | undefined) => {
@@ -7391,7 +7088,7 @@ function PluginDiagnostics() {
     </If>
   );
 }
-function PluginsSection() {
+export function PluginsSection() {
   const plugins = () => store.plugins()?.plugins ?? [];
   // The contributed action slot's data actions: the host's own vocabulary
   // (navigate/openUrl/callTool), executed here because this page is where the
@@ -7630,7 +7327,7 @@ const capabilityRowIdOf = (value: string): string => {
   return spec?.id ?? id;
 };
 
-const capabilitiesState = signal<CapabilitiesState>({
+export const capabilitiesState = signal<CapabilitiesState>({
   loading: true,
   rows: CAPABILITY_ROWS.map((row) => ({ id: row.id, label: "", status: "unknown", env: [] })),
   notice: null,
@@ -7771,7 +7468,7 @@ const realtimeCapabilityRowView = (
   };
 };
 
-const loadDeploymentCapabilities = async () => {
+export const loadDeploymentCapabilities = async () => {
   const token = ++capabilityLoadToken;
   capabilitiesState.set({ ...capabilitiesState(), loading: true, notice: null });
   const [media, realtime] = await Promise.allSettled([
@@ -7943,540 +7640,20 @@ export function CapabilitiesSection() {
   );
 }
 
-// ---- 快捷键 ---------------------------------------------------------------
+// ---- 快捷键 / 关于 / 更新 -------------------------------------------------
 
-const SHORTCUTS: Array<{ keys: string[]; label: string }> = [
-  { keys: ["mod", "K"], label: "聚焦会话搜索" },
-  { keys: ["Enter"], label: "发送消息" },
-  { keys: ["Shift", "Enter"], label: "输入换行" },
-  { keys: ["Esc"], label: "关闭弹层、取消当前选择" },
-];
-
-function ShortcutsSection() {
-  return (
-    <Card testID="settings-shortcuts">
-      <CardHeader title="快捷键" description="当前版本的键位；这里只读展示，不做改键。" />
-      <CardContent>
-        <Each of={SHORTCUTS} key={(row) => row.label}>
-          {(row) => (
-            <View
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                gap: space.lg,
-                paddingVertical: space.sm,
-              }}
-            >
-              <Kbd keys={row().keys} accessibilityLabel={row().keys.join("+")} />
-              <Text style={{ flex: 1, fontSize: typeScale.sm, color: color.foreground }}>{row().label}</Text>
-            </View>
-          )}
-        </Each>
-      </CardContent>
-    </Card>
-  );
+/** The 快捷键, 关于 and 更新 sections delegate to their Weights: the machine
+ * owns the state, the actions dispatch events and the ports run the store. */
+export function ShortcutsSection() {
+  return <SettingsShortcutsWeight />;
 }
 
-// ---- 关于 -----------------------------------------------------------------
-
-interface HostInfo {
-  version?: string;
-  /** The nsh toolchain that produced this bundle (`nsh --version`). */
-  nshVersion?: string;
-  online?: boolean;
-  userAgent?: string;
-  origin?: string;
+export function UpdateCard() {
+  return <SettingsUpdateWeight />;
 }
 
-const hostInfo = signal<HostInfo | null>(null);
-const hostInfoError = signal<string | null>(null);
-
-// ---- 更新 -----------------------------------------------------------------
-
-/** Whether the native NSH updater is in charge (a native host whose app
- * declares `updater`). The Keel API is the fallback everywhere else. */
-const updateNative = signal(false);
-const updateAdvancedOpen = signal(false);
-
-const updateStateLabel = (state: UpdateState | undefined): string => {
-  switch (state) {
-    case "checking":
-      return "正在检查";
-    case "available":
-      return "有新版本";
-    case "up-to-date":
-      return "已是最新";
-    case "downloading":
-      return "正在下载";
-    case "verifying":
-      return "正在校验";
-    case "staging":
-      return "准备安装";
-    case "installing":
-      return "正在安装";
-    case "staged":
-      return "已暂存";
-    case "restart-required":
-      return "等待重启";
-    case "error":
-      return "出错";
-    default:
-      return "未检查";
-  }
-};
-
-const updateStateVariant = (state: UpdateState | undefined) => {
-  switch (state) {
-    case "available":
-      return "info" as const;
-    case "up-to-date":
-      return "success" as const;
-    case "staged":
-    case "restart-required":
-      return "warning" as const;
-    case "error":
-      return "destructive" as const;
-    default:
-      return "secondary" as const;
-  }
-};
-
-const formatUpdateBytes = (bytes: number): string => {
-  if (!Number.isFinite(bytes) || bytes <= 0) return "0 KB";
-  if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
-};
-
-const updateProgressLabel = (status: UpdateStatus | null): string => {
-  switch (status?.state) {
-    case "checking":
-      return "正在读取 Release 清单…";
-    case "downloading": {
-      const progress = status.progress;
-      if (progress?.total) {
-        return `已下载 ${formatUpdateBytes(progress.received)} / ${formatUpdateBytes(progress.total)}`;
-      }
-      return "正在下载更新包…";
-    }
-    case "verifying":
-      return "正在校验 SHA-256…";
-    case "staging":
-      return "正在准备安装文件…";
-    case "installing":
-      return "正在替换应用二进制…";
-    case "restart-required":
-      return "安装完成，正在请求重启…";
-    default:
-      return "";
-  }
-};
-
-function UpdateCard() {
-  const canRead = () => can("update.read");
-  const canManage = () => can("update.manage");
-  const status = () => updateStatus();
-  const busy = () => updateBusy() || updateIsBusyState(status());
-  const failure = () => updateError() ?? (status()?.state === "error" ? status()?.error ?? null : null);
-  const installable = () => !!status()?.updateAvailable && !!status()?.canInstall;
-  const showProgress = () => updateIsBusyState(status()) || status()?.state === "restart-required";
-
-  // Load once the permission answer arrives. A native NSH host with an
-  // `updater` declaration wins; every other host uses the Keel API.
-  effect(() => {
-    if (!can("update.read")) return;
-    let active = true;
-    void (async () => {
-      try {
-        const native = await nshUpdaterAvailable();
-        if (!active) return;
-        updateNative.set(native);
-        if (native) {
-          const nativeStatus = await nshUpdateStatus();
-          if (!active) return;
-          if (nativeStatus) {
-            setUpdateStatus(nativeStatus);
-            return;
-          }
-        }
-        await loadUpdateStatus(store.updateApi());
-      } catch (error) {
-        if (active) updateError.set(errorMessageOf(error));
-      }
-    })();
-    cleanup(() => {
-      active = false;
-    });
-  });
-
-  const refresh = () => {
-    if (!canRead() || busy()) return;
-    if (updateNative()) {
-      updateBusy.set(true);
-      updateError.set(null);
-      void (async () => {
-        try {
-          const nativeStatus = await nshCheckForUpdate();
-          if (nativeStatus) {
-            setUpdateStatus(nativeStatus);
-            return;
-          }
-          updateNative.set(false);
-          await checkForUpdates(store.updateApi());
-        } catch (error) {
-          updateError.set(errorMessageOf(error));
-        } finally {
-          updateBusy.set(false);
-        }
-      })();
-      return;
-    }
-    void checkForUpdates(store.updateApi()).catch(() => {
-      /* the update store records the readable message */
-    });
-  };
-
-  const install = () => {
-    if (!canManage() || busy()) return;
-    if (updateNative()) {
-      updateBusy.set(true);
-      updateError.set(null);
-      void (async () => {
-        try {
-          const current = updateStatus();
-          if (current) {
-            updateStatus.set({ ...current, state: "downloading", progress: { received: 0, percent: 0 } });
-          }
-          const nativeStatus = await nshApplyUpdate((progress) => {
-            const now = updateStatus();
-            if (now) updateStatus.set({ ...now, state: "downloading", progress });
-          });
-          setUpdateStatus(nativeStatus);
-        } catch (error) {
-          updateError.set(errorMessageOf(error));
-        } finally {
-          updateBusy.set(false);
-        }
-      })();
-      return;
-    }
-    void applyKeelUpdate(store.updateApi()).catch(() => {
-      /* the update store records the readable message */
-    });
-  };
-
-  const saveMirror = () => {
-    if (!canManage() || busy() || updateNative()) return;
-    void saveUpdateSettings(store.updateApi())
-      .then(() => checkForUpdates(store.updateApi()))
-      .catch(() => {
-        /* the update store records the readable message */
-      });
-  };
-
-  const hintStyle = () => ({
-    fontSize: typeScale.sm,
-    lineHeight: Math.round(typeScale.sm * lineHeight.normal),
-    color: color.mutedForeground,
-  });
-
-  return (
-    <Card testID="settings-update">
-      <CardHeader title={t("settings.update.title")} description={t("settings.update.description")} />
-      <CardContent>
-        <If when={!canRead()}>
-          <Text style={hintStyle()}>{permissionHint("update.read")}</Text>
-        </If>
-        <If when={canRead()}>
-          <View style={{ gap: space.xl }}>
-            <If when={!status() && !failure()}>
-              <Skeleton lines={3} accessibilityLabel="正在读取更新状态" />
-            </If>
-            <If when={!!failure()}>
-              <ErrorBlock text={failure() ?? ""} onRetry={refresh} />
-            </If>
-            <If when={!status()}>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, flexWrap: "wrap" }}>
-                <Button
-                  testID="settings-update-check"
-                  variant="outline"
-                  size="sm"
-                  icon="refresh"
-                  label={busy() ? t("settings.update.busy") : t("settings.update.check")}
-                  accessibilityLabel={t("settings.update.checkA11y")}
-                  disabled={!canRead() || busy()}
-                  onPress={refresh}
-                />
-              </View>
-            </If>
-            <If when={!!status()}>
-              <View style={{ gap: space.lg }}>
-                <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, flexWrap: "wrap" }}>
-                  <Text
-                    testID="settings-update-version"
-                    style={{
-                      fontSize: typeScale.base,
-                      fontWeight: weight.semibold,
-                      color: color.foreground,
-                      userSelect: "text",
-                    }}
-                  >
-                    {updateVersionLine(
-                      status(),
-                      versionLabel(hostInfo()?.version, bundleVersion(), injectedVersion()),
-                    )}
-                  </Text>
-                  <Badge variant={updateStateVariant(status()?.state)} label={updateStateLabel(status()?.state)} />
-                  <View style={{ flex: 1 }} />
-                  <Button
-                    testID="settings-update-check"
-                    variant={status()?.updateAvailable ? "default" : "outline"}
-                    size="sm"
-                    icon="refresh"
-                    label={busy() ? t("settings.update.busy") : t("settings.update.check")}
-                    accessibilityLabel={t("settings.update.checkA11y")}
-                    disabled={!canRead() || busy()}
-                    onPress={refresh}
-                  />
-                </View>
-                <If when={updateNative()}>
-                  <Text style={hintStyle()}>
-                    当前运行在 NSH 原生宿主，更新由 nsh/updater 签名清单处理；镜像地址由 nsh.json 的 updater 配置决定。
-                  </Text>
-                </If>
-                <If when={showProgress()}>
-                  <View style={{ gap: space.xs }}>
-                    <Progress
-                      testID="settings-update-progress"
-                      value={updateProgressPercent(status()) / 100}
-                      label="更新进度"
-                    />
-                    <Text style={hintStyle()}>{updateProgressLabel(status())}</Text>
-                  </View>
-                </If>
-                <If when={!!status()?.notes}>
-                  <View style={{ gap: space.xs }}>
-                    <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>更新说明</Text>
-                    <Text
-                      testID="settings-update-notes"
-                      style={{
-                        fontSize: typeScale.sm,
-                        lineHeight: Math.round(typeScale.sm * lineHeight.normal),
-                        color: color.foreground,
-                        userSelect: "text",
-                      }}
-                    >
-                      {status()?.notes ?? ""}
-                    </Text>
-                  </View>
-                </If>
-                <If when={installable()}>
-                  <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, flexWrap: "wrap" }}>
-                    <Button
-                      testID="settings-update-install"
-                      variant="default"
-                      size="sm"
-                      icon="download"
-                      label={status()?.restartRequired ? "重新安装并重启" : "下载并安装"}
-                      accessibilityLabel="下载并安装更新"
-                      disabled={busy() || !canManage()}
-                      onPress={install}
-                    />
-                    <If when={!canManage()}>
-                      <Text style={hintStyle()}>需要 update.manage 权限。</Text>
-                    </If>
-                  </View>
-                </If>
-                <If when={!!status()?.updateAvailable && !status()?.canInstall}>
-                  <Text style={hintStyle()}>
-                    这个版本没有当前平台的安装包，或该平台不支持自动安装；请到 Release 页面手动下载。
-                  </Text>
-                </If>
-                <If when={!!status()?.restartRequired || !!status()?.installed}>
-                  <Text testID="settings-update-restart" style={hintStyle()}>
-                    新版本已写入磁盘，应用正在请求重启；如果窗口没有自动回来，请手动重新打开 Keel。
-                  </Text>
-                </If>
-                <If when={!updateNative() && canManage()}>
-                  {/* sg-v2.11.0: nested in the settings-update CardContent —
-                      bare, no second face. */}
-                  <Collapsible
-                    variant="bare"
-                    open={updateAdvancedOpen()}
-                    accessibilityLabel={t("settings.update.advancedA11y")}
-                    title={t("settings.update.mirrorTitle")}
-                    description={t("settings.update.mirrorDescription")}
-                    icon="globe"
-                    testID="settings-update-advanced"
-                    onOpenChange={(next) => updateAdvancedOpen.set(next)}
-                  >
-                      <View style={{ gap: space.md }}>
-                        <Field
-                          label="镜像地址"
-                          hint="gh-proxy 前缀（如 https://gh-proxy.com）或 {url} 模板（如 https://proxy.example/?url={url}）。只接受 HTTPS，回环地址除外。"
-                        >
-                          <Input
-                            testID="settings-update-mirror"
-                            accessibilityLabel="更新镜像地址"
-                            value={updateMirrorDraft()}
-                            placeholder="https://gh-proxy.com"
-                            size="field"
-                            onChange={(value) => updateMirrorDraft.set(value)}
-                          />
-                        </Field>
-                        <Field
-                          label="清单地址（可选）"
-                          hint="默认使用项目 Release 页；也可以填自建 manifest（Release 页、GitHub API JSON 或自定义 JSON）。"
-                        >
-                          <Input
-                            testID="settings-update-manifest"
-                            accessibilityLabel="更新清单地址"
-                            value={updateManifestDraft()}
-                            placeholder="https://github.com/jixoai/keel/releases/latest"
-                            size="field"
-                            onChange={(value) => updateManifestDraft.set(value)}
-                          />
-                        </Field>
-                        <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
-                          <Button
-                            testID="settings-update-save"
-                            variant="outline"
-                            size="sm"
-                            label={updateBusy() ? "保存中…" : "保存并重新检查"}
-                            accessibilityLabel="保存更新设置"
-                            disabled={busy()}
-                            onPress={saveMirror}
-                          />
-                          <Text style={hintStyle()}>留空表示直连；保存后立即生效。</Text>
-                        </View>
-                      </View>
-                  </Collapsible>
-                </If>
-              </View>
-            </If>
-          </View>
-        </If>
-      </CardContent>
-    </Card>
-  );
-}
-
-function AboutSection() {
-  effect(() => {
-    void (async () => {
-      if (!host.available()) {
-        hostInfo.set({});
-        return;
-      }
-      try {
-        const info = await host.call<HostInfo>("keel.info", {}, { timeout: 1200 });
-        hostInfo.set(info ?? {});
-      } catch (error) {
-        hostInfoError.set(error instanceof Error ? error.message : String(error));
-        // The version and build label come from the packaged page (or the
-        // injected globals), not from the host call: a host that cannot answer
-        // `keel.info` (the TUI host) still shows them.
-        hostInfo.set({});
-      }
-    })();
-  });
-  const buildFact = (): string | null => {
-    const nsh = hostInfo()?.nshVersion || injectedNshVersion();
-    return nsh ? `NSH ${nsh}` : null;
-  };
-  const runtimeFact = (): string | null => hostInfo()?.userAgent?.trim() || null;
-  const onlineFact = (): string | null => {
-    const online = hostInfo()?.online;
-    return online === undefined ? null : online ? t("settings.about.state.online") : t("settings.about.state.offline");
-  };
-  const originFact = (): string | null => hostInfo()?.origin?.trim() || null;
-  return (
-    <View style={{ flexDirection: "column", gap: space.xl }}>
-      <Card testID="settings-about">
-        <CardContent style={{ paddingTop: space.lg, gap: space.xl }}>
-          <View testID="settings-about-brand" style={{ flexDirection: "row", alignItems: "center", gap: space.lg }}>
-            <View
-              style={{
-                width: box.brand,
-                height: box.brand,
-                borderRadius: radius.lg,
-                ...corners(),
-                alignItems: "center",
-                justifyContent: "center",
-                backgroundColor: color.brandTint,
-                flexShrink: 0,
-              }}
-            >
-              <KeelMark size={box.avatar} />
-            </View>
-            <View style={{ flex: 1, minWidth: 0, gap: space.xxs }}>
-              <Text style={{ fontSize: typeScale.section, fontWeight: weight.bold, color: color.foreground }}>
-                {t("settings.about.productName")}
-              </Text>
-              <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-                {t("settings.about.tagline")}
-              </Text>
-            </View>
-            <Text
-              testID="settings-about-version"
-              style={{
-                fontSize: typeScale.xl,
-                fontWeight: weight.semibold,
-                color: color.foreground,
-                userSelect: "text",
-                flexShrink: 0,
-              }}
-            >
-              {versionLabel(hostInfo()?.version, bundleVersion(), injectedVersion())}
-            </Text>
-          </View>
-          <If when={hostInfo() === null && !hostInfoError()}>
-            <Skeleton lines={3} accessibilityLabel="正在读取运行信息" />
-          </If>
-          <If when={!!hostInfoError()}>
-            <ErrorBlock text={`运行信息读取失败：${hostInfoError() ?? ""}`} />
-          </If>
-          <If when={hostInfo() !== null}>
-            <View
-              testID="settings-about-facts"
-              style={{ flexDirection: "row", flexWrap: "wrap", columnGap: space.xl, rowGap: space.lg }}
-            >
-              <AboutRow
-                name={t("settings.about.version")}
-                value={versionLabel(hostInfo()?.version, bundleVersion(), injectedVersion())}
-              />
-              <If when={buildFact() !== null}>
-                <AboutRow name={t("settings.about.build")}>
-                  <Badge
-                    testID="settings-about-build"
-                    variant="secondary"
-                    style={{ alignSelf: "flex-start" }}
-                    label={buildFact() ?? ""}
-                  />
-                </AboutRow>
-              </If>
-              <If when={buildFact() === null}>
-                <AboutRow name={t("settings.about.build")} value={t("settings.about.localBuild")} />
-              </If>
-              <If when={onlineFact() !== null}>
-                <AboutRow name={t("settings.about.online")} value={onlineFact() ?? ""} />
-              </If>
-              <If when={runtimeFact() !== null}>
-                <AboutRow
-                  name={t("settings.about.runtime")}
-                  value={runtimeFact() ?? ""}
-                  testID="settings-about-runtime"
-                />
-              </If>
-              <If when={originFact() !== null}>
-                <AboutRow name={t("settings.about.origin")} value={originFact() ?? ""} />
-              </If>
-            </View>
-          </If>
-        </CardContent>
-      </Card>
-      <UpdateCard />
-    </View>
-  );
+export function AboutSection() {
+  return <SettingsAboutWeight />;
 }
 
 // ---- the page -------------------------------------------------------------
@@ -8486,7 +7663,7 @@ function AboutSection() {
 function SectionBody(props: { section: SettingsSection }) {
   return (
     <If when={props.section === "account"} else={<SectionBodyNext section={props.section} />}>
-      <AccountSection />
+      <SettingsAccountWeight />
     </If>
   );
 }
@@ -8494,7 +7671,7 @@ function SectionBody(props: { section: SettingsSection }) {
 function SectionBodyNext(props: { section: SettingsSection }) {
   return (
     <If when={props.section === "team"} else={<SectionBodyNextNext section={props.section} />}>
-      <TeamAccessSection />
+      <SettingsTeamWeight />
     </If>
   );
 }
@@ -8502,7 +7679,7 @@ function SectionBodyNext(props: { section: SettingsSection }) {
 function SectionBodyNextNext(props: { section: SettingsSection }) {
   return (
     <If when={props.section === "general"} else={<SectionBodyNextNextNext section={props.section} />}>
-      <GeneralSection />
+      <SettingsGeneralWeight />
     </If>
   );
 }
@@ -8510,7 +7687,7 @@ function SectionBodyNextNext(props: { section: SettingsSection }) {
 function SectionBodyNextNextNext(props: { section: SettingsSection }) {
   return (
     <If when={props.section === "appearance"} else={<SectionBodyNextNextNextNext section={props.section} />}>
-      <AppearanceSection />
+      <SettingsAppearanceWeight />
     </If>
   );
 }
@@ -8518,7 +7695,7 @@ function SectionBodyNextNextNext(props: { section: SettingsSection }) {
 function SectionBodyNextNextNextNext(props: { section: SettingsSection }) {
   return (
     <If when={props.section === "models"} else={<SectionBodyNextNextNextNextNext section={props.section} />}>
-      <ModelsSection />
+      <SettingsModelsWeight />
     </If>
   );
 }
@@ -8526,7 +7703,7 @@ function SectionBodyNextNextNextNext(props: { section: SettingsSection }) {
 function SectionBodyNextNextNextNextNext(props: { section: SettingsSection }) {
   return (
     <If when={props.section === "storage"} else={<SectionBodyNextNextNextNextNextNext section={props.section} />}>
-      <StorageSection />
+      <SettingsStorageWeight />
     </If>
   );
 }
@@ -8534,7 +7711,7 @@ function SectionBodyNextNextNextNextNext(props: { section: SettingsSection }) {
 function SectionBodyNextNextNextNextNextNext(props: { section: SettingsSection }) {
   return (
     <If when={props.section === "checkpoints"} else={<SectionBodyNextNextNextNextNextNextNext section={props.section} />}>
-      <CheckpointsSection />
+      <SettingsCheckpointsWeight />
     </If>
   );
 }
@@ -8542,7 +7719,7 @@ function SectionBodyNextNextNextNextNextNext(props: { section: SettingsSection }
 function SectionBodyNextNextNextNextNextNextNext(props: { section: SettingsSection }) {
   return (
     <If when={props.section === "secrets"} else={<SectionBodyNextNextNextNextNextNextNextNext section={props.section} />}>
-      <SecretsSection />
+      <SettingsSecretsWeight />
     </If>
   );
 }
@@ -8550,7 +7727,7 @@ function SectionBodyNextNextNextNextNextNextNext(props: { section: SettingsSecti
 function SectionBodyNextNextNextNextNextNextNextNext(props: { section: SettingsSection }) {
   return (
     <If when={props.section === "plugins"} else={<SectionBodyNextNextNextNextNextNextNextNextNext section={props.section} />}>
-      <PluginsSection />
+      <SettingsPluginsWeight />
     </If>
   );
 }
@@ -8558,7 +7735,7 @@ function SectionBodyNextNextNextNextNextNextNextNext(props: { section: SettingsS
 function SectionBodyNextNextNextNextNextNextNextNextNext(props: { section: SettingsSection }) {
   return (
     <If when={props.section === "skills"} else={<SectionBodyNextNextNextNextNextNextNextNextNextNext section={props.section} />}>
-      <SkillsSection />
+      <SettingsSkillsWeight />
     </If>
   );
 }
@@ -8566,7 +7743,7 @@ function SectionBodyNextNextNextNextNextNextNextNextNext(props: { section: Setti
 function SectionBodyNextNextNextNextNextNextNextNextNextNext(props: { section: SettingsSection }) {
   return (
     <If when={props.section === "shortcuts"} else={<SectionBodyNextNextNextNextNextNextNextNextNextNextNext section={props.section} />}>
-      <ShortcutsSection />
+      <SettingsShortcutsWeight />
     </If>
   );
 }
@@ -8574,7 +7751,7 @@ function SectionBodyNextNextNextNextNextNextNextNextNextNext(props: { section: S
 function SectionBodyNextNextNextNextNextNextNextNextNextNextNext(props: { section: SettingsSection }) {
   return (
     <If when={props.section === "devices"} else={<SectionBodyLast section={props.section} />}>
-      <DevicesSection />
+      <SettingsDevicesWeight />
     </If>
   );
 }
@@ -8582,40 +7759,8 @@ function SectionBodyNextNextNextNextNextNextNextNextNextNextNext(props: { sectio
 function SectionBodyLast(props: { section: SettingsSection }) {
   return (
     <If when={props.section === "capabilities"} else={<AboutSection />}>
-      <CapabilitiesSection />
+      <SettingsCapabilitiesWeight />
     </If>
-  );
-}
-
-/** The page-level five states: a section that names a permission key waits for
- * the answer (loading), then either renders its own loading/empty/error/
- * success faces or the one permission face that says which key is missing.
- * A section without a key is local state and has no permission face. */
-function SettingsSectionGate(props: { section: SettingsSection; children: JSX.Element }) {
-  const requiredKey = () => settingsSectionEntry(props.section).permission;
-  const pending = () => requiredKey() !== undefined && !permissionsLoaded();
-  const denied = () => {
-    const key = requiredKey();
-    return key !== undefined && permissionsLoaded() && !can(key);
-  };
-  return (
-    <>
-      <If when={pending()}>
-        <Card testID="settings-section-loading">
-          <CardContent>
-            <Skeleton lines={3} accessibilityLabel={t("settings.page.permissionLoading")} />
-          </CardContent>
-        </Card>
-      </If>
-      <If when={denied()}>
-        <Card testID="settings-section-permission">
-          <CardContent>
-            <Empty accessibilityLabel={t("settings.page.permissionTitle")} icon="lock" title={t("settings.page.permissionTitle")} description={permissionHint(requiredKey() ?? "")} />
-          </CardContent>
-        </Card>
-      </If>
-      <If when={!pending() && !denied()}>{props.children}</If>
-    </>
   );
 }
 
@@ -8631,17 +7776,7 @@ export function SettingsScreen() {
   // remembered value is only the device's fallback for `/settings` + a later
   // navigation.
   effect(() => {
-    const token = ++storageReadToken;
-    void (async () => {
-      let stored: string | null = null;
-      try {
-        stored = await Storage.getItem(SETTINGS_SECTION_STORAGE_KEY);
-      } catch {
-        /* a host without storage: no memory to restore */
-      }
-      if (token !== storageReadToken) return;
-      if (stored !== null && isSection(stored)) selectSection(stored);
-    })();
+    void restoreRememberedSection();
   });
 
   // The URL's section wins over the remembered one. The route is the only
@@ -8659,11 +7794,12 @@ export function SettingsScreen() {
   // writing them while the tree is still mounting must not happen inside the
   // effect.
   //
-  // The page-level permission face is a real gate, not a backdrop over reads
-  // that already went out: while the answer is pending or the section's key is
-  // not held, this page sends no read at all (issue #368 review of #363). The
-  // gate and this skip read the same key from `settings-nav.ts`, so the face a
-  // reader sees and the request the page sends cannot disagree.
+  // The page-level permission gate (the SettingsGateWeight) is a real gate,
+  // not a backdrop over reads that already went out: while the answer is
+  // pending or the section's key is not held, this page sends no read at all
+  // (issue #368 review of #363). The gate and this skip read the same key from
+  // `settings-nav.ts`, so the face a reader sees and the request the page
+  // sends cannot disagree.
   effect(() => {
     if (store.route() !== "settings") return;
     if (store.mode() === "checking") return;
@@ -8680,8 +7816,7 @@ export function SettingsScreen() {
           if (store.sessions().length === 0) await store.refreshSessions();
           void store.loadCheckpointPolicy();
         })();
-      } else if (section === "secrets") void store.loadSecrets();
-      else if (section === "plugins") void store.loadPlugins();
+      } else if (section === "plugins") void store.loadPlugins();
       else if (section === "skills") void store.loadSkillsPanel(true);
     }, 0);
     cleanup(() => clearTimeout(timer));
@@ -8703,8 +7838,7 @@ export function SettingsScreen() {
   };
 
   return (
-    <SettingsFrame
-      testID="settings-page"
+    <SettingsFrameWeight
       activeSection={active}
       activeGroup={group}
       onSelectSection={chooseSection}
@@ -8714,11 +7848,11 @@ export function SettingsScreen() {
     >
       <View testID="settings-section-body" style={{ flexDirection: "column" }}>
         <If when={active() !== null}>
-          <SettingsSectionGate section={active() as SettingsSection}>
+          <SettingsGateWeight section={active() as SettingsSection}>
             <SectionBody section={active() as SettingsSection} />
-          </SettingsSectionGate>
+          </SettingsGateWeight>
         </If>
       </View>
-    </SettingsFrame>
+    </SettingsFrameWeight>
   );
 }

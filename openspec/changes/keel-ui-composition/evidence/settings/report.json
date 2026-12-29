@@ -1,0 +1,343 @@
+{
+  "schemaVersion": 1,
+  "change": "keel-ui-composition",
+  "domain": "settings",
+  "issue": "jixoai/keel#717",
+  "codeCommit": "798bf0fc57d9e5de34273f8a52b7a40d63ee3c33",
+  "baseCommit": "93f0a3894fa3aa35e6d6b09262de29660e00fffa",
+  "branch": "refactor/weights-settings",
+  "generatedAt": "2026-12-30",
+  "weights": [
+    {
+      "id": "settings.frame",
+      "states": [
+        "docked",
+        "home",
+        "section",
+        "sheet-open"
+      ],
+      "component": "frame-weight.tsx#SettingsFrameWeight"
+    },
+    {
+      "id": "settings.section-gate",
+      "states": [
+        "loading",
+        "permission",
+        "ready"
+      ],
+      "component": "frame-weight.tsx#SettingsGateWeight"
+    },
+    {
+      "id": "settings.models",
+      "states": [
+        "loading",
+        "empty",
+        "error",
+        "permission",
+        "provider-editing",
+        "dirty",
+        "saving",
+        "saved",
+        "validation-error"
+      ],
+      "component": "models-weight.tsx#SettingsModelsWeight"
+    },
+    {
+      "id": "settings.provider-form",
+      "states": [
+        "closed",
+        "editing",
+        "validation-error",
+        "saving",
+        "error",
+        "delete-confirm"
+      ],
+      "component": "provider-form-weight.tsx#SettingsProviderFormWeight"
+    },
+    {
+      "id": "settings.about",
+      "states": [
+        "loading",
+        "online",
+        "offline",
+        "unknown-online",
+        "no-host",
+        "build-missing",
+        "error"
+      ],
+      "component": "about-weight.tsx#SettingsAboutWeight"
+    },
+    {
+      "id": "settings.update",
+      "states": [
+        "permission",
+        "idle",
+        "checking",
+        "available",
+        "up-to-date",
+        "downloading",
+        "restart-required",
+        "error"
+      ],
+      "component": "update-weight.tsx#SettingsUpdateWeight"
+    },
+    {
+      "id": "settings.secrets",
+      "states": [
+        "loading",
+        "unavailable",
+        "error",
+        "empty",
+        "listing",
+        "editing",
+        "saving",
+        "save-error",
+        "delete-confirm"
+      ],
+      "component": "secrets-weight.tsx#SettingsSecretsWeight"
+    },
+    {
+      "id": "settings.account",
+      "states": [
+        "loading",
+        "signed-in",
+        "local-admin",
+        "logout-pending"
+      ],
+      "component": "section-weights.tsx#SettingsAccountWeight"
+    },
+    {
+      "id": "settings.appearance",
+      "states": [
+        "system",
+        "light",
+        "dark"
+      ],
+      "component": "section-weights.tsx#SettingsAppearanceWeight"
+    },
+    {
+      "id": "settings.general",
+      "states": [
+        "off",
+        "on"
+      ],
+      "component": "section-weights.tsx#SettingsGeneralWeight"
+    },
+    {
+      "id": "settings.shortcuts",
+      "states": [
+        "readonly"
+      ],
+      "component": "section-weights.tsx#SettingsShortcutsWeight"
+    },
+    {
+      "id": "settings.team",
+      "states": [
+        "loading",
+        "permission",
+        "error",
+        "success"
+      ],
+      "component": "section-weights.tsx#SettingsTeamWeight"
+    },
+    {
+      "id": "settings.capabilities",
+      "states": [
+        "loading",
+        "ready",
+        "auth",
+        "unsupported",
+        "unreachable"
+      ],
+      "component": "section-weights.tsx#SettingsCapabilitiesWeight"
+    },
+    {
+      "id": "settings.devices",
+      "states": [
+        "loading",
+        "permission",
+        "error",
+        "empty",
+        "ready"
+      ],
+      "component": "section-weights.tsx#SettingsDevicesWeight"
+    },
+    {
+      "id": "settings.storage",
+      "states": [
+        "loading",
+        "error",
+        "not-wired",
+        "permission",
+        "readonly",
+        "ready"
+      ],
+      "component": "section-weights.tsx#SettingsStorageWeight"
+    },
+    {
+      "id": "settings.checkpoints",
+      "states": [
+        "permission-read",
+        "permission-write",
+        "loading",
+        "empty",
+        "error",
+        "saving",
+        "ready"
+      ],
+      "component": "section-weights.tsx#SettingsCheckpointsWeight"
+    },
+    {
+      "id": "settings.skills",
+      "states": [
+        "loading",
+        "error",
+        "empty",
+        "action-error",
+        "ready"
+      ],
+      "component": "section-weights.tsx#SettingsSkillsWeight"
+    },
+    {
+      "id": "settings.plugins",
+      "states": [
+        "loading",
+        "error",
+        "empty",
+        "ready"
+      ],
+      "component": "section-weights.tsx#SettingsPluginsWeight"
+    }
+  ],
+  "tests": {
+    "machine": {
+      "file": "web/src/weights/settings/machines.test.ts",
+      "result": "12 passed, 0 failed (table-driven, pure; secrets load + delete target, models saveError, about build-missing)",
+      "kind": "table-driven, pure"
+    },
+    "tui": {
+      "file": "web/src/weights/settings/weights.tui.test.tsx",
+      "result": "5 passed, 0 failed (every Weight state derives via facts seam; secrets delete through machine delete/confirm + port; no state={} bypass)",
+      "kind": "every declared Weight state renders its state marker from fixture; negative controls + production delete-through-port case"
+    }
+  },
+  "gates": {
+    "nshCheck": "No type errors in .",
+    "uiCompositionLint": "0 new violations (baseline 418; 130 files = 69 screens + 61 Weight files; 30 Weights; 13 reasoned exemptions incl. sections.ts bridge; no data/ UI-state signals added)",
+    "uiCompositionSelfTest": "PASS (11 rules, 19 bad findings incl. export-from reverse import)",
+    "genWeightRegistry": "up to date (3 domains: books, example, settings; 30 Weights)",
+    "kitImports": "clean",
+    "kitIconLint": "clean",
+    "kitSizeLint": "clean",
+    "i18nLint": "fresh 0 (baseline 2894 on #713 main; moved panels +52/-52 text-set parity vs main)",
+    "i18nLintTest": "35 passed, 0 failed",
+    "gitDiffCheck": "clean",
+    "uiDoctrineLint": "0 fresh (baseline 583; exit 0)",
+    "uiAlignment": "clean"
+  },
+  "existingFileChanges": [
+    {
+      "file": "web/src/screens/settings.tsx",
+      "change": "rebased onto #713 version; moved General/Appearance/Shortcuts/Secrets/About/Update UI + nav/secret/about/update signals to Weights controllers; SettingsScreen renders SettingsFrameWeight + SettingsGateWeight + section Weights; 713 inline improvements (ProviderAddPresetTile, Collapsible copy, diagnostics descriptions) preserved; removed dead aboutBuildLabel/AboutRow + unused imports",
+      "lines": "-1120 vs main 93f0a3894"
+    },
+    {
+      "file": "web/src/screens/settings-ia.tui.test.tsx",
+      "change": "Q7 source audit reads settings.tsx + weights/settings/update-panel.tsx for moved update disclosure (4 bare sites)",
+      "lines": "6 changed"
+    },
+    {
+      "file": "web/src/data/settings-nav-state.ts",
+      "change": "derived from store facts (no signals); route/remembered section helper",
+      "lines": "new"
+    },
+    {
+      "file": "web/src/data/update-card.ts",
+      "change": "no signals; ops take native accessor; native flag + advanced disclosure live in Update Weight controller inputs",
+      "lines": "new"
+    },
+    {
+      "file": "web/src/weights/settings/about-panel.tsx",
+      "change": "carries #713 About visual cleanup: brand block + KeelMark + brandTint tile + KV grid + honest empty states; aboutBuildLabel removed",
+      "lines": "new"
+    },
+    {
+      "file": "web/src/weights/settings/update-panel.tsx",
+      "change": "carries #713 Update card layout/locale/bare collapsible; native/hostVersion props",
+      "lines": "new"
+    },
+    {
+      "file": "scripts/ui-composition-baseline.json",
+      "change": "main 435 -> 418 (17 settings screen entries resolved: 12 signal moves + 4 scattered atoms + editor-logo aliases)",
+      "lines": "-17 entries"
+    },
+    {
+      "file": "scripts/i18n-baseline.json",
+      "change": "main baseline + path-move parity (+52 in moved weight panels, -52 from settings.tsx; same text set)",
+      "lines": "+52/-52"
+    },
+    {
+      "file": "scripts/ui-doctrine-baseline.json",
+      "change": "main 585 -> 583 (0 fresh; 2 settings middot entries resolved with moved code)",
+      "lines": "-22 entries vs pre-#713 copy"
+    }
+  ],
+  "uncovered": [
+    "Static-screenshot evidence (1280/390 dark/light PNGs) not produced in this lane; state rendering is proven by TUI fixture tests; #713 evidence shots remain in main for the settings visual surfaces.",
+    "Reverse-import exemptions in sections.ts are temporary until #713s settings screen split lands; tracked under #713 in tasks and judged by the main agent at merge.",
+    "7 sections + models body still own local actions and are reported PARTIAL in wiredVsLegacy; they keep working via the bridge.",
+    "Language preference radio in AppearancePanel remains a direct applyLocale call (not modeled as an appearance machine state)."
+  ],
+  "doctrineNotes": {
+    "oneMachinePerWeight": "18 machines for 18 Weights; no duplicated machine.ts; registry.generated.ts lists 3 domains (books, example, settings)",
+    "controller": "Weights consume ./runtime createDerivedWeightController/createWeightController/createWeightInput; no signal() in weights components and no UI signals in data modules",
+    "fixtureDerivation": "harness passes facts from fixtures.ts; state is resolved by the machine resolver, never a state prop",
+    "sharedUiSignal": "settings nav state derives from store facts; secrets draft/delete target, about host facts and update native/advanced live in per-weight controller inputs"
+  },
+  "wiredVsLegacy": [
+    {
+      "weight": "settings.frame",
+      "wired": "YES — SettingsScreen renders SettingsFrameWeight; production tree/breadcrumb via real callbacks; sheet port"
+    },
+    {
+      "weight": "settings.section-gate",
+      "wired": "YES — SettingsGateWeight renders loading/permission/ready and mounts body only when ready"
+    },
+    {
+      "weight": "settings.general",
+      "wired": "YES — GeneralPanel in weights; Switch dispatches toggle; port store.setPartials; 713 copy preserved"
+    },
+    {
+      "weight": "settings.appearance",
+      "wired": "PARTIAL — colour dispatches select + applyAppearance; language radio remains direct applyLocale"
+    },
+    {
+      "weight": "settings.shortcuts",
+      "wired": "YES — ShortcutsPanel in weights; one readonly state; 713 copy preserved"
+    },
+    {
+      "weight": "settings.secrets",
+      "wired": "YES — state-held machine; controller draft/delete target; typing/submit/retry/delete request/confirm/cancel dispatch; port saveSecret/deleteSecret/loadSecrets; load event on mount"
+    },
+    {
+      "weight": "settings.about",
+      "wired": "YES — 713 brand block/KV grid/honest empty states in AboutPanel; controller-owned host facts; real host.available(); load/reload port; Update child Weight"
+    },
+    {
+      "weight": "settings.update",
+      "wired": "YES — 713 layout in UpdatePanel; controller-owned native flag + advanced disclosure; check/install/save dispatch; port update-card ops"
+    },
+    {
+      "weight": "settings.models",
+      "wired": "PARTIAL — actions dispatch + port; ModelsSectionBody keeps permission/effects (713 Collapsible copy in screen preserved)"
+    },
+    {
+      "weight": "settings.provider-form",
+      "wired": "YES — ProviderConfigDialogBody via bridge; Weight dispatches open/close/save/delete; port saveProvider/deleteProvider"
+    },
+    {
+      "weight": "settings.account, team, capabilities, devices, storage, checkpoints, skills, plugins",
+      "wired": "PARTIAL — state derived/rendered by Weight; section owns its actions (bridge)"
+    }
+  ]
+}
