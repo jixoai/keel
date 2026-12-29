@@ -69,7 +69,7 @@ export const SETTINGS_GROUPS: readonly SettingsGroupEntry[] = [
     id: "skills",
     labelKey: "settings.nav.group.skills",
     descriptionKey: "settings.nav.group.skills.description",
-    icon: "sparkles",
+    icon: "tool",
   },
   {
     id: "team",

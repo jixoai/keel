@@ -2,9 +2,9 @@
   "change": "keel-settings-visual-cleanup",
   "issue": "jixoai/keel#713",
   "provenance": {
-    "codeCommit": "313500774cc8b0cf1c9ead39598a0fa3d18dda97",
+    "codeCommit": "816ae6ccd87baa22d586cecc7d69b780c5ca631a",
     "branch": "task/keel-713-settings-visual",
-    "base": "5a416cc54c2c33bf2d6334045d6bebbf7b0b20b7",
+    "base": "38d57f63e4f291c6822254aaa580a6acdf5fde1b",
     "dist": "packaged nsh package --target web (no machine-local path written)",
     "generatedAt": "2026-12-29T15:30:57.079Z"
   },

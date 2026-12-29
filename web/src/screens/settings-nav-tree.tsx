@@ -333,7 +333,7 @@ export function SettingsNavTree(props: SettingsNavTreeProps) {
             flex: 1,
             minWidth: 0,
             fontSize: typeScale.caption,
-            fontWeight: active() ? weight.medium : weight.regular,
+            fontWeight: weight.regular,
             color: active() ? color.foreground : color.mutedForeground,
             numberOfLines: 1,
           }}

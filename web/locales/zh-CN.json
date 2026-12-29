@@ -3262,7 +3262,7 @@
   "weight.example.enable": "启用",
   "weight.example.errorDetail": "上次提交失败；草稿已保留。",
   "settings.about.productName": "Keel",
-  "settings.about.tagline": "智能体集群的龙骨 · 通用 Agent 无状态运行时底座",
+  "settings.about.tagline": "智能体集群的龙骨，通用 Agent 无状态运行时底座",
   "settings.about.localBuild": "本机开发构建",
   "settings.about.version": "版本",
   "settings.about.build": "构建",
