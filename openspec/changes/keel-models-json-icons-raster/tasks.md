@@ -1,6 +1,6 @@
 # Tasks: keel-models-json-icons-raster (#710)
 
-> Owner 2026-12-29 需求。基线 `origin/main` @ `5a416cc54`；分支
+> Owner 2026-12-29 需求。基线 `origin/main` @ `121365683`（rebase 后的 main；原基线 `5a416cc54`）；分支
 > `feat/models-json-icons-raster`；工作区 `/private/tmp/keel-icons-pack`。
 > 一个 PR 交付；任务勾选必须有树内证据或实跑门禁输出。
 > 源 zip：`/tmp/models-json-icons-20261229/icons-svg.zip`（release

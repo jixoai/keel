@@ -265,7 +265,9 @@ if (!RENDER_ONLY) {
     workingTreeNote: dirtyPaths.length === 0
       ? "The tree was clean when the gates ran (productCommit); the only paths written afterwards are this report pair, committed in the child commit of productCommit."
       : `The tree had these uncommitted paths when the gates ran: ${dirtyPaths.join(", ")}`,
-    baseCommit: "5a416cc54",
+    // The main commit this branch was rebased onto (merge-base with
+    // origin/main when that ref is fetched, else the pinned base).
+    baseCommit: git(["merge-base", "HEAD", "origin/main"]) || "121365683",
     generatedAt: new Date().toISOString(),
     pack,
     bundledFiles: lossless,
