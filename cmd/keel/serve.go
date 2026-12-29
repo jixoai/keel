@@ -3241,6 +3241,15 @@ func newProductLayer(ctx context.Context, st *store.Store, hub *httpapi.Hub, ker
 		},
 		ModelSettingsStore:   modelSettingsStore,
 		ModelSettingsRuntime: modelSeam,
+		// After a models write or reset is applied, converge the seeded Owner
+		// Bot still carrying the zero-config placeholder onto the serving default
+		// model (issue #714) without a restart. The boot reconcile rules and
+		// guards are reused; failures are logged and never change the accepted
+		// settings result.
+		ModelSettingsApplied: func(applyCtx context.Context, tenantID uuid.UUID) {
+			ownerBotModelSettingsApplied(applyCtx, st, rt, tenantID, opts.LocalAdmin.AccountID,
+				opts.AuthMode.usesLocalAdmin(), log)
+		},
 		// The models.csv catalog refresh status: wired by runServe from the
 		// background refresher owned by the process (nil falls back to the
 		// embedded catalog facts).

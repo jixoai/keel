@@ -742,9 +742,14 @@ func memberRoster(ctx context.Context, reader BindingReader, tenantID uuid.UUID,
 // form. An incomplete binding yields nil: the input or the tenant default then
 // decides the model. reasoning is the Bot's default thinking level, carried
 // only when the model is complete (a level without a model has nothing to
-// narrow).
+// narrow). The zero-config fake/fake placeholder is treated as no binding: it
+// exists only so a fresh local desktop shows an Owner Bot before any provider
+// is configured, and resolving it as a real model would fail every run with an
+// unknown provider. The tenant default takes over once one is configured; a
+// real but unknown provider on the other hand is a complete binding and stays
+// fail-closed in the resolver.
 func commandModelBinding(binding botteam.ModelRef, reasoning botteam.ReasoningLevel) *agent.SurfaceModelBinding {
-	if !binding.Complete() {
+	if !binding.Complete() || binding.IsPlaceholder() {
 		return nil
 	}
 	return &agent.SurfaceModelBinding{

@@ -19,6 +19,7 @@ import (
 	"github.com/jixoai/keel/internal/botteam"
 	"github.com/jixoai/keel/internal/captain"
 	"github.com/jixoai/keel/internal/demo"
+	"github.com/jixoai/keel/internal/host"
 	"github.com/jixoai/keel/internal/kernel"
 	"github.com/jixoai/keel/internal/modelcfg"
 	"github.com/jixoai/keel/internal/store"
@@ -723,5 +724,51 @@ func TestTeamBindingAppliesCaptainDefaultsToFirstCaptainOnly(t *testing.T) {
 	}
 	if len(binding.Members) != 1 || binding.Members[0].BotID != "second" {
 		t.Fatalf("members = %+v, want the second captain as a member", binding.Members)
+	}
+}
+
+// TestCommandModelBindingTreatsPlaceholderAsNoBinding pins the runtime-path
+// fallback of issue #714: the zero-config fake/fake placeholder is "no model
+// binding", so a run without its own selection falls through to the tenant
+// default; a real unknown provider on the other hand stays a complete binding
+// and is refused by the resolver (fail-closed).
+func TestCommandModelBindingTreatsPlaceholderAsNoBinding(t *testing.T) {
+	if got := commandModelBinding(botteam.ModelRef{ProviderID: "fake", ModelID: "fake"}, ""); got != nil {
+		t.Fatalf("placeholder binding = %+v, want nil (no binding)", got)
+	}
+	if got := commandModelBinding(botteam.ModelRef{ProviderID: "FAKE", ModelID: " fake "}, ""); got != nil {
+		t.Fatalf("placeholder variant binding = %+v, want nil", got)
+	}
+	unknown := commandModelBinding(botteam.ModelRef{ProviderID: "unknown-provider", ModelID: "m"}, "")
+	if unknown == nil || unknown.ProviderID != "unknown-provider" || unknown.ModelID != "m" {
+		t.Fatalf("unknown-provider binding = %+v, want a complete binding (fail-closed)", unknown)
+	}
+}
+
+// TestPlaceholderBotFallsBackToTenantDefaultAndRealUnknownFails pins the
+// end-to-end rule over the runtime's validation and model service: a seeded
+// Owner Bot with the fake/fake placeholder resolves the tenant default instead
+// of failing, while a real unknown model selection still fails.
+func TestPlaceholderBotFallsBackToTenantDefaultAndRealUnknownFails(t *testing.T) {
+	rt := bootWithLLM(t,
+		host.TenantConfig{Models: json.RawMessage(modelsDocument)},
+		testLLM(map[string]string{"TENANT_GW_KEY": "gw-key"}, "flat-key"))
+	t.Cleanup(func() { rt.Close(context.Background()) })
+
+	service := rt.Models()
+	if service == nil {
+		t.Fatal("model service missing")
+	}
+	// The placeholder binding contributes nothing, so the tenant default applies.
+	merged := agent.MergeSelectionDefaults(nil, commandModelBinding(botteam.ModelRef{ProviderID: "fake", ModelID: "fake"}, ""))
+	if merged != nil {
+		t.Fatalf("placeholder merge = %s, want nil so the tenant default applies", merged)
+	}
+	if _, err := service.Resolve(context.Background(), kernel.Scope{}, merged); err != nil {
+		t.Fatalf("tenant default resolve failed: %v", err)
+	}
+	// A real unknown provider is a complete selection and stays fail-closed.
+	if _, err := service.Resolve(context.Background(), kernel.Scope{}, json.RawMessage(`{"providerId":"unknown-provider","modelId":"m"}`)); err == nil {
+		t.Fatal("a real unknown provider must still fail closed")
 	}
 }

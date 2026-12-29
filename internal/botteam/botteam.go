@@ -229,6 +229,17 @@ func (m ModelRef) Complete() bool {
 	return strings.TrimSpace(m.ProviderID) != "" && strings.TrimSpace(m.ModelID) != ""
 }
 
+// IsPlaceholder reports whether the reference is the documented zero-config
+// placeholder (fake/fake). Provider and model ids are identifiers; match them
+// trimmed and case-insensitively so a manual variant cannot bypass the
+// placeholder handling. The placeholder is a visibility device for a fresh
+// local desktop, never an executable model: a run must treat it as "no model
+// bound" and fall through to the tenant default instead of resolving "fake".
+func (m ModelRef) IsPlaceholder() bool {
+	return strings.EqualFold(strings.TrimSpace(m.ProviderID), "fake") &&
+		strings.EqualFold(strings.TrimSpace(m.ModelID), "fake")
+}
+
 // AvatarKind is the closed avatar vocabulary. A kind is a rendering contract,
 // not a hint: text renders its own glyphs, image streams a platform blob and
 // mascot draws the built-in mascot with a reroll nonce.

@@ -353,7 +353,21 @@ func (s *Server) applyModelSettings(ctx context.Context, tenantID uuid.UUID, exp
 		s.rollbackModelSettings(ctx, tenantID, revision, previous, hadOverride)
 		return settingsWriteResult{}, &settingsReloadError{err: err}
 	}
+	// The generation now serves the validated default selection. Converge
+	// rows that mirror it (the seeded Owner Bot placeholder) on the serving
+	// runtime; this never fails or rolls back the accepted write.
+	s.notifyModelSettingsApplied(ctx, tenantID)
 	return settingsWriteResult{revision: revision, candidate: candidate}, nil
+}
+
+// notifyModelSettingsApplied invokes the optional post-apply hook after an
+// accepted models write or reset. The hook reads the live runtime itself, so
+// the wiring never depends on this package knowing the identity domain.
+func (s *Server) notifyModelSettingsApplied(ctx context.Context, tenantID uuid.UUID) {
+	if s.cfg.ModelSettingsApplied == nil {
+		return
+	}
+	s.cfg.ModelSettingsApplied(ctx, tenantID)
 }
 
 // protectReferencedProviders is the provider registry's deletion protection on
@@ -539,6 +553,10 @@ func (s *Server) deleteModelSettings(w http.ResponseWriter, r *http.Request) {
 		s.writeSettingsError(w, &settingsReloadError{err: err})
 		return
 	}
+	// The reset applied the deployment document; converge rows that mirror
+	// the default on the serving runtime. A deployment with no model leaves
+	// the hook a no-op, so the seeded identity is never damaged.
+	s.notifyModelSettingsApplied(r.Context(), tenantID)
 	writeJSON(w, http.StatusOK, modelSettingsResetResponse{
 		Revision: newRevision, Source: modelSettingsSourceDeployment,
 	})

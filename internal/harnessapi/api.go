@@ -296,6 +296,14 @@ type Config struct {
 	// be live; either nil answers 501.
 	ModelSettingsStore   ModelSettingsStore
 	ModelSettingsRuntime ModelSettingsRuntime
+	// ModelSettingsApplied, when set, runs after a models write or reset has
+	// been stored and applied to the runtime. The hosting process uses it to
+	// converge identity rows that mirror the tenant default model (the seeded
+	// Owner Bot's zero-config placeholder) onto the model now serving, without
+	// requiring a restart. It is best-effort: the hook has no error return and
+	// a failure inside it is logged by the host; the settings write's stored
+	// revision and applied generation are never affected.
+	ModelSettingsApplied func(ctx context.Context, tenantID uuid.UUID)
 	// ModelCatalogStatus, when set, reports the models.csv catalog refresh
 	// status (GET /v1/models/catalog/status). Nil reports the embedded catalog.
 	ModelCatalogStatus func() ModelCatalogRefreshStatus
