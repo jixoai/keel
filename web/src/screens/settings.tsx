@@ -191,6 +191,7 @@ import {
   nshUpdaterAvailable,
 } from "../data/update-nsh";
 import { Icon } from "../ui/icons";
+import { KeelMark } from "../ui/keel-brand";
 import { ProviderLogo } from "../ui/provider-logo";
 import {
   Alert,
@@ -926,20 +927,33 @@ function ErrorBlock(props: { text: string; onRetry?: () => void }) {
   );
 }
 
-/** One field of the「关于」readout: a name over its value. A `children` block
- * that draws a pill must set `alignSelf: "flex-start"` itself: the row is a
- * block, so an unaligned child stretches to the whole column. */
-function AboutRow(props: { name: string; value?: string; children?: JSX.Element }) {
+/** One field of the「关于」readout: a two-column key-value row (label gutter on
+ * the left, the value on the right) inside the page's key-value grid (#713). */
+function AboutRow(props: { name: string; value?: string; children?: JSX.Element; testID?: string }) {
   return (
-    <View style={{ gap: space.xxs }}>
-      <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>{props.name}</Text>
-      {props.value !== undefined ? (
-        <Text style={{ fontSize: typeScale.sm, color: color.foreground, userSelect: "text" }}>
-          {props.value}
-        </Text>
-      ) : (
-        props.children
-      )}
+    <View
+      testID={props.testID}
+      style={{
+        flexDirection: "row",
+        alignItems: "baseline",
+        gap: space.md,
+        flexGrow: 1,
+        flexBasis: column.field,
+        minWidth: 0,
+      }}
+    >
+      <Text style={{ width: column.metric, flexShrink: 0, fontSize: typeScale.sm, color: color.mutedForeground }}>
+        {props.name}
+      </Text>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        {props.value !== undefined ? (
+          <Text style={{ fontSize: typeScale.base, color: color.foreground, userSelect: "text" }}>
+            {props.value}
+          </Text>
+        ) : (
+          props.children
+        )}
+      </View>
     </View>
   );
 }
@@ -4740,8 +4754,8 @@ function ProviderAddPresetTile(props: { preset: () => ProviderPreset }) {
       disabled={providerAddUnavailable()}
       onPress={() => chooseProviderAddPreset(props.preset())}
       style={{
-        flexGrow: 1,
-        flexBasis: column.prose,
+        flexGrow: windowSize().width < MODELS_COMPACT_MAX_WINDOW_PX ? 0 : 1,
+        flexBasis: windowSize().width < MODELS_COMPACT_MAX_WINDOW_PX ? "100%" : column.prose,
         minWidth: 0,
         alignItems: "flex-start",
         padding: space.md,
@@ -4750,7 +4764,7 @@ function ProviderAddPresetTile(props: { preset: () => ProviderPreset }) {
         borderColor: color.border,
         borderRadius: radius.lg, ...corners(),
         backgroundColor: color.card,
-        gap: space.sm,
+        gap: space.md,
       }}
     >
       <ProviderLogo
@@ -4760,18 +4774,43 @@ function ProviderAddPresetTile(props: { preset: () => ProviderPreset }) {
         terminalFallback={{ name: props.preset().icon, size: iconSize.md, tint: color.brand }}
       />
       <View style={{ flex: 1, minWidth: 0, gap: space.xxs }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: space.xs, flexWrap: "wrap" }}>
-          <Text style={{ fontSize: typeScale.base, fontWeight: weight.semibold, color: color.foreground }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: space.xs, minWidth: 0 }}>
+          <Text
+            style={{
+              flexShrink: 1,
+              minWidth: 0,
+              fontSize: typeScale.base,
+              fontWeight: weight.semibold,
+              color: color.foreground,
+              numberOfLines: 1,
+              textOverflow: "ellipsis",
+            }}
+          >
             {props.preset().name}
           </Text>
           <If when={added()}>
             <Badge variant="secondary" label="已添加" />
           </If>
         </View>
-        <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground, numberOfLines: 2 }}>
+        <Text
+          style={{
+            fontSize: typeScale.sm,
+            color: color.mutedForeground,
+            numberOfLines: 2,
+            textOverflow: "ellipsis",
+          }}
+        >
           {props.preset().note}
         </Text>
-        <Text style={{ fontFamily: font.mono, fontSize: typeScale["2xs"], color: color.mutedForeground }}>
+        <Text
+          style={{
+            fontFamily: font.mono,
+            fontSize: typeScale["2xs"],
+            color: color.mutedForeground,
+            numberOfLines: 1,
+            textOverflow: "ellipsis",
+          }}
+        >
           {endpointHost(region().baseUrl)}
         </Text>
       </View>
@@ -6355,8 +6394,9 @@ function ModelMetadataDialog() {
         <Collapsible
           open={modelAdvancedOpen()}
           accessibilityLabel="高级模型参数"
-          title={t("settings.models.advanced")}
-          icon="settings"
+          title={t("settings.models.advanced.modelTitle")}
+          description={t("settings.models.advanced.modelDescription")}
+          icon="sliders-horizontal"
           testID="model-advanced"
           onOpenChange={(next) => modelAdvancedOpen.set(next)}
         >
@@ -6614,9 +6654,10 @@ function AdvancedCard() {
       <Collapsible
         variant="bare"
         open={rawOpen()}
-        accessibilityLabel={t("settings.models.advanced")}
-        title={t("settings.models.advanced")}
-        icon="file"
+        accessibilityLabel={t("settings.models.advanced.rawTitle")}
+        title={t("settings.models.advanced.rawTitle")}
+        description={t("settings.models.advanced.description")}
+        icon="file-text"
         testID="settings-advanced"
         onOpenChange={(next) => rawOpen.set(next)}
       >
@@ -6716,6 +6757,7 @@ function ModelsDiagnostics() {
         open={modelsDiagnosticsOpen()}
         accessibilityLabel={t("settings.models.diagnostics")}
         title={t("settings.models.diagnostics.trigger")}
+        description={t("settings.models.diagnostics.description")}
         icon="tool"
         testID="settings-models-diagnostics"
         onOpenChange={(next) => modelsDiagnosticsOpen.set(next)}
@@ -7257,7 +7299,8 @@ function PluginDiagnostics() {
         variant="bare"
         open={pluginDiagnosticsOpen()}
         accessibilityLabel={t("settings.plugins.diagnostics")}
-        title={t("settings.models.diagnostics.trigger")}
+        title={t("settings.plugins.diagnostics.trigger")}
+        description={t("settings.plugins.diagnostics.description")}
         icon="tool"
         testID="settings-plugin-diagnostics"
         onOpenChange={(next) => pluginDiagnosticsOpen.set(next)}
@@ -8139,22 +8182,7 @@ function UpdateCard() {
 
   return (
     <Card testID="settings-update">
-      <CardHeader
-        title="更新"
-        description="检查 GitHub Releases、下载并校验安装包；镜像地址保存在本机安装目录。"
-        action={
-          <Button
-            testID="settings-update-check"
-            variant="outline"
-            size="sm"
-            icon="refresh"
-            label={busy() ? "处理中…" : "检查更新"}
-            accessibilityLabel="检查新版本"
-            disabled={!canRead() || busy()}
-            onPress={refresh}
-          />
-        }
-      />
+      <CardHeader title={t("settings.update.title")} description={t("settings.update.description")} />
       <CardContent>
         <If when={!canRead()}>
           <Text style={hintStyle()}>{permissionHint("update.read")}</Text>
@@ -8167,19 +8195,49 @@ function UpdateCard() {
             <If when={!!failure()}>
               <ErrorBlock text={failure() ?? ""} onRetry={refresh} />
             </If>
+            <If when={!status()}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, flexWrap: "wrap" }}>
+                <Button
+                  testID="settings-update-check"
+                  variant="outline"
+                  size="sm"
+                  icon="refresh"
+                  label={busy() ? t("settings.update.busy") : t("settings.update.check")}
+                  accessibilityLabel={t("settings.update.checkA11y")}
+                  disabled={!canRead() || busy()}
+                  onPress={refresh}
+                />
+              </View>
+            </If>
             <If when={!!status()}>
               <View style={{ gap: space.lg }}>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, flexWrap: "wrap" }}>
-                  <Badge variant={updateStateVariant(status()?.state)} label={updateStateLabel(status()?.state)} />
                   <Text
                     testID="settings-update-version"
-                    style={{ fontSize: typeScale.sm, color: color.foreground, userSelect: "text" }}
+                    style={{
+                      fontSize: typeScale.base,
+                      fontWeight: weight.semibold,
+                      color: color.foreground,
+                      userSelect: "text",
+                    }}
                   >
                     {updateVersionLine(
                       status(),
                       versionLabel(hostInfo()?.version, bundleVersion(), injectedVersion()),
                     )}
                   </Text>
+                  <Badge variant={updateStateVariant(status()?.state)} label={updateStateLabel(status()?.state)} />
+                  <View style={{ flex: 1 }} />
+                  <Button
+                    testID="settings-update-check"
+                    variant={status()?.updateAvailable ? "default" : "outline"}
+                    size="sm"
+                    icon="refresh"
+                    label={busy() ? t("settings.update.busy") : t("settings.update.check")}
+                    accessibilityLabel={t("settings.update.checkA11y")}
+                    disabled={!canRead() || busy()}
+                    onPress={refresh}
+                  />
                 </View>
                 <If when={updateNative()}>
                   <Text style={hintStyle()}>
@@ -8245,9 +8303,10 @@ function UpdateCard() {
                   <Collapsible
                     variant="bare"
                     open={updateAdvancedOpen()}
-                    accessibilityLabel="更新镜像设置"
-                    title="镜像与自定义清单"
-                    icon="settings"
+                    accessibilityLabel={t("settings.update.advancedA11y")}
+                    title={t("settings.update.mirrorTitle")}
+                    description={t("settings.update.mirrorDescription")}
+                    icon="globe"
                     testID="settings-update-advanced"
                     onOpenChange={(next) => updateAdvancedOpen.set(next)}
                   >
@@ -8328,53 +8387,99 @@ function AboutSection() {
       }
     })();
   });
+  const buildFact = (): string | null => {
+    const nsh = hostInfo()?.nshVersion || injectedNshVersion();
+    return nsh ? `NSH ${nsh}` : null;
+  };
+  const runtimeFact = (): string | null => hostInfo()?.userAgent?.trim() || null;
+  const onlineFact = (): string | null => {
+    const online = hostInfo()?.online;
+    return online === undefined ? null : online ? t("settings.about.state.online") : t("settings.about.state.offline");
+  };
+  const originFact = (): string | null => hostInfo()?.origin?.trim() || null;
   return (
     <View style={{ flexDirection: "column", gap: space.xl }}>
       <Card testID="settings-about">
-        <CardHeader title="关于" description="版本、运行环境与构建标签。" />
-      <CardContent>
-        <If when={hostInfo() === null && !hostInfoError()}>
-          <Skeleton lines={3} accessibilityLabel="正在读取运行信息" />
-        </If>
-        <If when={!!hostInfoError()}>
-          <ErrorBlock text={`运行信息读取失败：${hostInfoError() ?? ""}`} />
-        </If>
-        <If when={hostInfo() !== null}>
-          <View style={{ gap: space.lg }}>
-            <AboutRow
-              name="版本"
-              value={versionLabel(hostInfo()?.version, bundleVersion(), injectedVersion())}
-            />
-            <AboutRow
-              name="在线"
-              value={hostInfo()?.online === undefined ? "—" : hostInfo()?.online ? "在线" : "离线"}
-            />
-            <AboutRow name="构建">
-              {/* alignSelf: the badge is a pill, not a row of the column. */}
-              <Badge
-                testID="settings-about-build"
-                variant="secondary"
-                style={{ alignSelf: "flex-start" }}
-                label={aboutBuildLabel()}
-              />
-            </AboutRow>
-            <AboutRow name="运行环境">
-              <Text
-                style={{
-                  fontSize: typeScale.sm,
-                  lineHeight: Math.round(typeScale.sm * lineHeight.normal),
-                  color: color.foreground,
-                  userSelect: "text",
-                }}
-              >
-                {hostInfo()?.userAgent ?? "宿主未提供运行信息。"}
+        <CardContent style={{ paddingTop: space.lg, gap: space.xl }}>
+          <View testID="settings-about-brand" style={{ flexDirection: "row", alignItems: "center", gap: space.lg }}>
+            <View
+              style={{
+                width: box.brand,
+                height: box.brand,
+                borderRadius: radius.lg,
+                ...corners(),
+                alignItems: "center",
+                justifyContent: "center",
+                backgroundColor: color.brandTint,
+                flexShrink: 0,
+              }}
+            >
+              <KeelMark size={box.avatar} />
+            </View>
+            <View style={{ flex: 1, minWidth: 0, gap: space.xxs }}>
+              <Text style={{ fontSize: typeScale.section, fontWeight: weight.bold, color: color.foreground }}>
+                {t("settings.about.productName")}
               </Text>
-            </AboutRow>
-            <If when={!!hostInfo()?.origin}>
-              <AboutRow name="来源" value={hostInfo()?.origin ?? ""} />
-            </If>
+              <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
+                {t("settings.about.tagline")}
+              </Text>
+            </View>
+            <Text
+              testID="settings-about-version"
+              style={{
+                fontSize: typeScale.xl,
+                fontWeight: weight.semibold,
+                color: color.foreground,
+                userSelect: "text",
+                flexShrink: 0,
+              }}
+            >
+              {versionLabel(hostInfo()?.version, bundleVersion(), injectedVersion())}
+            </Text>
           </View>
-        </If>
+          <If when={hostInfo() === null && !hostInfoError()}>
+            <Skeleton lines={3} accessibilityLabel="正在读取运行信息" />
+          </If>
+          <If when={!!hostInfoError()}>
+            <ErrorBlock text={`运行信息读取失败：${hostInfoError() ?? ""}`} />
+          </If>
+          <If when={hostInfo() !== null}>
+            <View
+              testID="settings-about-facts"
+              style={{ flexDirection: "row", flexWrap: "wrap", columnGap: space.xl, rowGap: space.lg }}
+            >
+              <AboutRow
+                name={t("settings.about.version")}
+                value={versionLabel(hostInfo()?.version, bundleVersion(), injectedVersion())}
+              />
+              <If when={buildFact() !== null}>
+                <AboutRow name={t("settings.about.build")}>
+                  <Badge
+                    testID="settings-about-build"
+                    variant="secondary"
+                    style={{ alignSelf: "flex-start" }}
+                    label={buildFact() ?? ""}
+                  />
+                </AboutRow>
+              </If>
+              <If when={buildFact() === null}>
+                <AboutRow name={t("settings.about.build")} value={t("settings.about.localBuild")} />
+              </If>
+              <If when={onlineFact() !== null}>
+                <AboutRow name={t("settings.about.online")} value={onlineFact() ?? ""} />
+              </If>
+              <If when={runtimeFact() !== null}>
+                <AboutRow
+                  name={t("settings.about.runtime")}
+                  value={runtimeFact() ?? ""}
+                  testID="settings-about-runtime"
+                />
+              </If>
+              <If when={originFact() !== null}>
+                <AboutRow name={t("settings.about.origin")} value={originFact() ?? ""} />
+              </If>
+            </View>
+          </If>
         </CardContent>
       </Card>
       <UpdateCard />

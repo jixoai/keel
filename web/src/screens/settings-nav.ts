@@ -35,6 +35,9 @@ export interface SettingsGroupEntry {
   labelKey: string;
   descriptionKey: string;
   icon: IconName;
+  /** A group whose one section is the group itself: the tree draws the group
+   * row as the destination instead of a folder with a same-name child (#713). */
+  directSection?: SettingsSection;
 }
 
 export interface SettingsSectionEntry {
@@ -60,31 +63,32 @@ export const SETTINGS_GROUPS: readonly SettingsGroupEntry[] = [
     id: "models",
     labelKey: "settings.nav.group.models",
     descriptionKey: "settings.nav.group.models.description",
-    icon: "brain",
+    icon: "blocks",
   },
   {
     id: "skills",
     labelKey: "settings.nav.group.skills",
     descriptionKey: "settings.nav.group.skills.description",
-    icon: "spark",
+    icon: "sparkles",
   },
   {
     id: "team",
     labelKey: "settings.nav.group.team",
     descriptionKey: "settings.nav.group.team.description",
     icon: "users",
+    directSection: "team",
   },
   {
     id: "appearance",
     labelKey: "settings.nav.group.appearance",
     descriptionKey: "settings.nav.group.appearance.description",
-    icon: "sun",
+    icon: "palette",
   },
   {
     id: "deployment",
     labelKey: "settings.nav.group.deployment",
     descriptionKey: "settings.nav.group.deployment.description",
-    icon: "activity",
+    icon: "monitor",
   },
 ];
 
@@ -96,7 +100,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionEntry[] = [
     group: "account",
     labelKey: "settings.section.account",
     descriptionKey: "settings.section.account.description",
-    icon: "shield",
+    icon: "at-sign",
   },
   {
     id: "secrets",
@@ -135,7 +139,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionEntry[] = [
     group: "team",
     labelKey: "settings.section.team",
     descriptionKey: "settings.section.team.description",
-    icon: "users",
+    icon: "list-todo",
   },
   {
     id: "appearance",
@@ -235,6 +239,17 @@ export function settingsGroupEntry(group: SettingsGroup): SettingsGroupEntry {
   return entry;
 }
 
+/** The section a direct group opens, or null for a folder group. A direct
+ * group is a single section that would otherwise repeat its group row as a
+ * same-name child (#713): the group row IS the destination. */
+export function settingsGroupDirectSection(group: SettingsGroup): SettingsSection | null {
+  return settingsGroupEntry(group).directSection ?? null;
+}
+
+export function settingsGroupIsDirect(group: SettingsGroup): boolean {
+  return settingsGroupDirectSection(group) !== null;
+}
+
 /** The group a URI segment names, or null. An unknown section never guesses a
  * group: the page renders the settings home instead of a wrong destination. */
 export function settingsGroupForPathSegment(segment: string | null | undefined): SettingsGroup | null {
@@ -285,10 +300,19 @@ export function parseSettingsTreeId(id: string): SettingsTreeTarget | null {
 export interface SettingsTreeGroupRow {
   group: SettingsGroupEntry;
   sections: readonly SettingsSectionEntry[];
+  /** The one section a direct group row opens; absent for a folder group. */
+  directSection?: SettingsSectionEntry;
 }
 
 export function settingsTreeNodeRows(): SettingsTreeGroupRow[] {
-  return SETTINGS_GROUPS.map((group) => ({ group, sections: settingsSectionsOfGroup(group.id) }));
+  return SETTINGS_GROUPS.map((group) => {
+    const direct = settingsGroupDirectSection(group.id);
+    if (direct !== null) {
+      const entry = settingsSectionEntry(direct);
+      return { group, sections: [], directSection: entry };
+    }
+    return { group, sections: settingsSectionsOfGroup(group.id) };
+  });
 }
 
 const isSettingsGroup = (value: string): value is SettingsGroup =>

@@ -66,5 +66,6 @@ MainAgent 已把逐条量化的问题清单（Q1–Q12，含代码行号）写�
   `web/locales/{zh-CN,en}.json`, `web/src/ui/kit/tokens.ts`（如必要）,
   `web/src/screens/settings-provider-logo*.test.*` 等测试。
 - Upstream: `jixoai/nsh-solid-glass` `src/sg/kit/navigation.tsx`（`Collapsible`）。
-- 证据：脚本生成的 `report.json` + `report.html` + 1280/390 明/暗截图，
-  UNCOVERED=0；逐条 Q1–Q12 对照。
+- 证据：脚本生成的 `report.json` + `report.html` + 1280 明/暗与 390 暗截图
+  （`evidence/capture.mjs`；Q7 为上游 sg pin bump 依赖，其余 Q1–Q6、Q8–Q12 覆盖）；
+  未覆盖项单列在 report 的 `uncovered`。

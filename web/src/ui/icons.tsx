@@ -60,7 +60,16 @@ export type IconName =
   | "eye-off"
   | "inbox"
   | "user-plus"
-  | "database";
+  | "database"
+  | "at-sign"
+  | "blocks"
+  | "palette"
+  | "monitor"
+  | "sparkles"
+  | "file-text"
+  | "sliders-horizontal"
+  | "globe"
+  | "list-todo";
 
 const paths: Record<Exclude<IconName, "stop" | "dots">, string[]> = {
   plus: ["M5 12h14", "M12 5v14"],
@@ -179,6 +188,67 @@ const paths: Record<Exclude<IconName, "stop" | "dots">, string[]> = {
     "M12 3c4.4 0 8 1.1 8 2.5S16.4 8 12 8 4 6.9 4 5.5 7.6 3 12 3z",
     "M4 5.5v6c0 1.4 3.6 2.5 8 2.5s8-1.1 8-2.5v-6",
     "M4 11.5v6c0 1.4 3.6 2.5 8 2.5s8-1.1 8-2.5v-6",
+  ],
+  // lucide's `at-sign`, `blocks`, `palette`, `monitor`, `sparkles`,
+  // `file-text`, `sliders-horizontal` and `globe` (#713 navigation and
+  // disclosure glyphs): the category/action vocabulary the settings tree and
+  // the collapsible rows draw.
+  "at-sign": [
+    "M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8z",
+    "M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8",
+  ],
+  blocks: [
+    "M10 22V7a1 1 0 0 0-1-1H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5a1 1 0 0 0-1-1H2",
+    "M15 2h6a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-6a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z",
+  ],
+  palette: [
+    "M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z",
+    "M13.5 6.5h.01",
+    "M17.5 10.5h.01",
+    "M6.5 12.5h.01",
+    "M8.5 7.5h.01",
+  ],
+  monitor: [
+    "M4 3h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z",
+    "M8 21h8",
+    "M12 17v4",
+  ],
+  sparkles: [
+    "M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z",
+    "M20 2v4",
+    "M22 4h-4",
+    "M4 18a2 2 0 1 0 0 4 2 2 0 0 0 0-4z",
+  ],
+  "file-text": [
+    "M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z",
+    "M14 2v5a1 1 0 0 0 1 1h5",
+    "M10 9H8",
+    "M16 13H8",
+    "M16 17H8",
+  ],
+  "sliders-horizontal": [
+    "M10 5H3",
+    "M12 19H3",
+    "M14 3v4",
+    "M16 17v4",
+    "M21 12h-9",
+    "M21 19h-5",
+    "M21 5h-7",
+    "M8 10v4",
+    "M8 12H3",
+  ],
+  globe: [
+    "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z",
+    "M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20",
+    "M2 12h20",
+  ],
+  // lucide's `list-todo`: the team/access destination (a checklist with a box).
+  "list-todo": [
+    "M13 5h8",
+    "M13 12h8",
+    "M13 19h8",
+    "M8 18l-2-2-2 2",
+    "M4 4h6v6H4z",
   ],
 };
 

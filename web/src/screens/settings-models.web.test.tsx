@@ -258,7 +258,7 @@ test("WEB: 390 诊断折叠面板在视口内可展开（sg 行高 delta）", as
   // The diagnostics table sits inside the 高级 disclosure, so open that first.
   const advanced = await scrollIntoView(view, "settings-advanced");
   expect(advanced).toBeDefined();
-  await view.press("label:高级");
+  await view.press("label:原始配置文档");
   await view.waitFor("id:settings-models-diagnostics");
   const panel = await scrollIntoView(view, "settings-models-diagnostics");
   expect(panel).toBeDefined();

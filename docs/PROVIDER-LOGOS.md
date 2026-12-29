@@ -198,6 +198,9 @@ models.csv 创作者拼写同义折叠：`x-ai` → `xai`、`mistralai` → `mis
 - 尺寸角色：`sm` = `iconSize.md`（16）、`md` = `iconSize.xl`（20）、
   `lg` = `box.mark`（26）。页面只传角色名，不写数字。
 - 资产是 SVG（矢量），任意 DPI 清晰；固定方盒保证加载前后不位移。
+- 安全边距（#713）：圆角盒与图形分两层；图形在盒内保留 `providerLogoPadding`
+  令牌（sm=4 / md=4 / lg=5 px）的安全边距，盒保持原 footprint，图形角不被
+  圆角裁切。上传图（`logo.fileId` → `StoredIcon`）走同一内层安全边距。
 - 未知 id、加载失败：同一个中性占位（`color.muted` 圆角方块 + `layers` 线性
   glyph）。TUI 不绘制品牌图片：有命名 `terminalFallback` 的面（当前默认模型、
   添加 Provider 预设）在组件树里保留原 lucide 标记，未命名的面返回 `null`，

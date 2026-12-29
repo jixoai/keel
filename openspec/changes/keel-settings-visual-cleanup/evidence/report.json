@@ -1,0 +1,190 @@
+{
+  "change": "keel-settings-visual-cleanup",
+  "issue": "jixoai/keel#713",
+  "provenance": {
+    "codeCommit": "313500774cc8b0cf1c9ead39598a0fa3d18dda97",
+    "branch": "task/keel-713-settings-visual",
+    "base": "5a416cc54c2c33bf2d6334045d6bebbf7b0b20b7",
+    "dist": "packaged nsh package --target web (no machine-local path written)",
+    "generatedAt": "2026-12-29T15:30:57.079Z"
+  },
+  "matrix": {
+    "viewports": [
+      1280,
+      390
+    ],
+    "themes": [
+      "dark",
+      "light"
+    ],
+    "locale": "zh-CN"
+  },
+  "captures": [
+    {
+      "name": "1280-dark-settings-home",
+      "file": "shots/1280-dark-settings-home.png",
+      "sha256": "f55b2c656d372b14",
+      "bytes": 135001
+    },
+    {
+      "name": "1280-dark-about",
+      "file": "shots/1280-dark-about.png",
+      "sha256": "98054d443740cb91",
+      "bytes": 98292
+    },
+    {
+      "name": "1280-dark-models-advanced",
+      "file": "shots/1280-dark-models-advanced.png",
+      "sha256": "96ebab341736a226",
+      "bytes": 143930
+    },
+    {
+      "name": "1280-dark-provider-presets",
+      "file": "shots/1280-dark-provider-presets.png",
+      "sha256": "7ba057e086a23a82",
+      "bytes": 146343
+    },
+    {
+      "name": "1280-light-settings-home",
+      "file": "shots/1280-light-settings-home.png",
+      "sha256": "6b2b46391fb029d9",
+      "bytes": 453986
+    },
+    {
+      "name": "1280-light-about",
+      "file": "shots/1280-light-about.png",
+      "sha256": "34e7faf8a4c7203f",
+      "bytes": 397275
+    },
+    {
+      "name": "1280-light-models-advanced",
+      "file": "shots/1280-light-models-advanced.png",
+      "sha256": "99d55786671dd081",
+      "bytes": 450651
+    },
+    {
+      "name": "1280-light-provider-presets",
+      "file": "shots/1280-light-provider-presets.png",
+      "sha256": "28e64a5c151470dc",
+      "bytes": 324563
+    },
+    {
+      "name": "390-dark-settings-home",
+      "file": "shots/390-dark-settings-home.png",
+      "sha256": "3d0c16b0e7480274",
+      "bytes": 26844
+    },
+    {
+      "name": "390-dark-about",
+      "file": "shots/390-dark-about.png",
+      "sha256": "b10a749803275a61",
+      "bytes": 55982
+    }
+  ],
+  "assertions": [
+    {
+      "name": "tree hierarchy dark",
+      "pass": true,
+      "detail": "{\"groupFont\":15,\"groupWeight\":\"600\",\"sectionFont\":null,\"sectionWeight\":null,\"selectedBg\":\"rgba(255, 255, 255, 0.07)\",\"selectedRail\":true}"
+    },
+    {
+      "name": "team direct group dark",
+      "pass": true,
+      "detail": "{\"group\":true,\"child\":false,\"groupText\":\"团队与权限\",\"barTitle\":false}"
+    },
+    {
+      "name": "about brand+grid dark",
+      "pass": true,
+      "detail": "{\"brand\":true,\"version\":true,\"versionFont\":16,\"facts\":true}"
+    },
+    {
+      "name": "about honest empty dark",
+      "pass": true,
+      "detail": "Keel智能体集群的龙骨 · 通用 Agent 无状态运行时底座0.38.0版本0.38.0构建本机开发构建在线在线运行环境Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/149.0.0.0 Safari/537.36来源http://127.0.0.1:13713"
+    },
+    {
+      "name": "one home affordance dark",
+      "pass": true,
+      "detail": "{\"home\":true,\"back\":false,\"homeLabel\":\"设置首页\"}"
+    },
+    {
+      "name": "update copy dark",
+      "pass": true,
+      "detail": "update card"
+    },
+    {
+      "name": "advanced collapsible copy dark",
+      "pass": true,
+      "detail": "{\"exists\":true,\"triggerLabel\":\"原始配置文档\",\"desc\":\"原始配置文档直接编辑整份配置，保存后立即生效。服务商列表、模型规则与默认选择都在这里；服务端按字段列出拒绝原因。\"}"
+    },
+    {
+      "name": "provider logo safe-padding (lg)",
+      "pass": true,
+      "detail": "{\"box\":26,\"mark\":16,\"leftInset\":5,\"topInset\":5,\"rightInset\":5,\"bottomInset\":5}"
+    },
+    {
+      "name": "provider preset logo left of copy",
+      "pass": true,
+      "detail": "{\"preset\":{\"x\":642,\"width\":300,\"right\":942},\"logo\":{\"x\":647,\"y\":254,\"width\":26,\"right\":673},\"copy\":{\"x\":681,\"y\":254,\"right\":751.5}}"
+    },
+    {
+      "name": "tree hierarchy light",
+      "pass": true,
+      "detail": "{\"groupFont\":15,\"groupWeight\":\"600\",\"sectionFont\":null,\"sectionWeight\":null,\"selectedBg\":\"rgba(41, 46, 56, 0.09)\",\"selectedRail\":true}"
+    },
+    {
+      "name": "team direct group light",
+      "pass": true,
+      "detail": "{\"group\":true,\"child\":false,\"groupText\":\"团队与权限\",\"barTitle\":false}"
+    },
+    {
+      "name": "about brand+grid light",
+      "pass": true,
+      "detail": "{\"brand\":true,\"version\":true,\"versionFont\":16,\"facts\":true}"
+    },
+    {
+      "name": "about honest empty light",
+      "pass": true,
+      "detail": "Keel智能体集群的龙骨 · 通用 Agent 无状态运行时底座0.38.0版本0.38.0构建本机开发构建在线在线运行环境Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/149.0.0.0 Safari/537.36来源http://127.0.0.1:13713"
+    },
+    {
+      "name": "one home affordance light",
+      "pass": true,
+      "detail": "{\"home\":true,\"back\":false,\"homeLabel\":\"设置首页\"}"
+    },
+    {
+      "name": "update copy light",
+      "pass": true,
+      "detail": "update card"
+    },
+    {
+      "name": "advanced collapsible copy light",
+      "pass": true,
+      "detail": "{\"exists\":true,\"triggerLabel\":\"原始配置文档\",\"desc\":\"原始配置文档直接编辑整份配置，保存后立即生效。服务商列表、模型规则与默认选择都在这里；服务端按字段列出拒绝原因。\"}"
+    },
+    {
+      "name": "390 about fits",
+      "pass": true,
+      "detail": "card width=326"
+    },
+    {
+      "name": "390 about honest empty",
+      "pass": true,
+      "detail": "Keel\n智能体集群的龙骨 · 通用 Agent\n无状态运行时底座\n0.38.0\n版本\n0.38.0\n构建\n本机开发构建\n在线\n在线\n运行环境\nMozilla/5.0 (Macintosh;\nIntel Mac OS X 10_15_7)\nAppleWebKit/537.36\n(KHTML, like Gecko)\nHeadlessChrome/149.0.0.0\nSafari/537.36\n来源"
+    },
+    {
+      "name": "Q11 light ≠ dark surface",
+      "pass": true,
+      "detail": "f55b2c656d372b14 vs 6b2b46391fb029d9"
+    }
+  ],
+  "summary": {
+    "captures": 10,
+    "assertions": 19,
+    "failed": 0,
+    "uncovered": 1
+  },
+  "uncovered": [
+    "Q7 sg Collapsible 双层边框根因：上游 jixoai/nsh-solid-glass PR #186/tag 已合并；本分支未 bump sg pin，Q7 不在本次 Keel 侧覆盖内"
+  ]
+}

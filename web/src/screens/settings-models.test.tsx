@@ -148,7 +148,7 @@ test("TUI: 模型分区——删除唯一 Provider 显式清空选择并被默�
   // Converge the document to one provider and a default on it through the raw
   // editor (the same write path the settings page uses).
   await app.scroll("id:settings-models-scroll", 4000);
-  await app.press("label:高级");
+  await app.press("label:原始配置文档");
   const solo = {
     schemaVersion: 1,
     providers: [
@@ -340,7 +340,7 @@ test("TUI: 模型参数——编辑上下文/输出/模态/能力与价格，保
   // editor shows the app's live document (the test's module store is a
   // different instance, so the UI is the honest read).
   await app.scroll("id:settings-models-scroll", 4000);
-  await app.press("label:高级");
+  await app.press("label:原始配置文档");
   const raw = app.value("id:settings-raw-document") ?? "";
   expect(raw.length).toBeGreaterThan(0);
   const document = JSON.parse(raw) as Record<string, unknown>;
@@ -398,7 +398,7 @@ test("TUI: 模型参数——清空上下文与输出上限写成 null，卡片�
   await app.waitFor("text:/上下文未声明 · 输出上限未声明/");
 
   await app.scroll("id:settings-models-scroll", 4000);
-  await app.press("label:高级");
+  await app.press("label:原始配置文档");
   const raw = app.value("id:settings-raw-document") ?? "";
   expect(raw.length).toBeGreaterThan(0);
   const document = JSON.parse(raw) as Record<string, unknown>;
@@ -421,7 +421,7 @@ test("TUI: 模型参数——原样保存是 no-op，不新增规则也不写 fa
   await app.waitFor("id:model-metadata-dialog", { state: "gone" });
 
   await app.scroll("id:settings-models-scroll", 4000);
-  await app.press("label:高级");
+  await app.press("label:原始配置文档");
   const document = JSON.parse(app.value("id:settings-raw-document") ?? "") as Record<string, unknown>;
   const rules = (document.providerModelRules as Array<Record<string, unknown>>) ?? [];
   // The untouched dialog writes nothing at all: no exact rule is invented, so
@@ -456,7 +456,7 @@ test("TUI: 模型参数——凭据不可解析的模型按解析视图回填，
   await app.waitFor("id:model-metadata-dialog", { state: "gone" });
 
   await app.scroll("id:settings-models-scroll", 4000);
-  await app.press("label:高级");
+  await app.press("label:原始配置文档");
   const document = JSON.parse(app.value("id:settings-raw-document") ?? "") as Record<string, unknown>;
   const rules = (document.providerModelRules as Array<Record<string, unknown>>) ?? [];
   // No rule, therefore no `text:false` flags and no `reasoningLevel:null`: the
@@ -477,7 +477,7 @@ test("TUI: 模型参数——只改一个字段时其它已解析事实原样保
   await app.waitFor("id:model-metadata-dialog", { state: "gone" });
 
   await app.scroll("id:settings-models-scroll", 4000);
-  await app.press("label:高级");
+  await app.press("label:原始配置文档");
   const document = JSON.parse(app.value("id:settings-raw-document") ?? "") as Record<string, unknown>;
   const rules = (document.providerModelRules as Array<Record<string, unknown>>) ?? [];
   const rule = rules.find(
@@ -785,7 +785,7 @@ test("TUI: 模型参数——目录匹配卡片展示创作者与精确匹配，
   // (off/low/high/max from none/low/high/max), web search and pricing; the
   // unchanged tool/schema booleans stay absent.
   await app.scroll("id:settings-models-scroll", 4000);
-  await app.press("label:高级");
+  await app.press("label:原始配置文档");
   const raw = app.value("id:settings-raw-document") ?? "";
   const document = JSON.parse(raw) as Record<string, unknown>;
   const rules = (document.providerModelRules as Array<Record<string, unknown>>) ?? [];
@@ -852,7 +852,7 @@ test("TUI: Provider 配置——输入模型 ID 查询目录、近似匹配标�
   await app.press("label:保存并生效");
   await app.waitFor("id:provider-config-dialog", { state: "gone" });
   await app.scroll("id:settings-models-scroll", 4000);
-  await app.press("label:高级");
+  await app.press("label:原始配置文档");
   const raw = app.value("id:settings-raw-document") ?? "";
   const document = JSON.parse(raw) as Record<string, unknown>;
   const rules = (document.providerModelRules as Array<Record<string, unknown>>) ?? [];

@@ -7,12 +7,14 @@
 // added without a group, a duplicate id, or a group with no section fails here
 // before a screen can draw an empty tree.
 import { expect, test } from "nsh/test";
+import { setLocale, t } from "nsh/i18n";
 import {
   DEFAULT_SETTINGS_SECTION,
   defaultSectionOfGroup,
   isSettingsSection,
   SETTINGS_GROUPS,
   SETTINGS_SECTIONS,
+  settingsGroupDirectSection,
   settingsGroupEntry,
   settingsGroupForPathSegment,
   settingsGroupOf,
@@ -111,12 +113,20 @@ test("settings layout: phone is one content column; 768+ is the single inline tr
 test("settings tree (#672): rows are the one table projected into 6 groups / 14 nested sections", () => {
   const rows = settingsTreeNodeRows();
   expect(rows.map((row) => row.group.id)).toEqual(SETTINGS_GROUPS.map((group) => group.id));
+  // A single-section group whose section is itself is a direct destination:
+  // no same-name child is listed under it (#713).
   expect(rows.map((row) => row.sections.map((section) => section.id))).toEqual(
-    SETTINGS_GROUPS.map((group) => settingsSectionsOfGroup(group.id).map((section) => section.id)),
+    SETTINGS_GROUPS.map((group) =>
+      settingsGroupDirectSection(group.id) !== null ? [] : settingsSectionsOfGroup(group.id).map((section) => section.id),
+    ),
   );
-  expect(rows.reduce((total, row) => total + row.sections.length, 0)).toBe(SETTINGS_SECTIONS.length);
-  // Every section is nested exactly once across the tree.
-  const nested = rows.flatMap((row) => row.sections.map((section) => section.id));
+  expect(rows.filter((row) => row.directSection !== undefined).map((row) => row.group.id)).toEqual(["team"]);
+  expect(rows.find((row) => row.group.id === "team")?.directSection?.id).toBe("team");
+  expect(rows.reduce((total, row) => total + row.sections.length + (row.directSection ? 1 : 0), 0)).toBe(SETTINGS_SECTIONS.length);
+  // Every section is nested exactly once across the tree (direct rows count their section).
+  const nested = rows.flatMap((row) =>
+    row.directSection ? [row.directSection.id] : row.sections.map((section) => section.id),
+  );
   expect([...nested].sort()).toEqual(SETTINGS_SECTIONS.map((section) => section.id).sort());
 });
 
@@ -165,10 +175,11 @@ test("settings tree (#672): merge, content height and the drawer's height cap", 
   expect(mergeExpandedGroups([], null)).toEqual([]);
   expect(mergeExpandedGroups(["account"], null)).toEqual(["account"]);
   // Content height: 6 groups + nested sections at 44px + 12px frame padding.
+  // The direct `team` group adds no child rows (#713).
   expect(settingsNavContentHeight([])).toBe(6 * 44 + 12);
   expect(settingsNavContentHeight(["models"])).toBe(7 * 44 + 12);
   expect(settingsNavContentHeight(SETTINGS_GROUPS.map((group) => group.id))).toBe(
-    (SETTINGS_GROUPS.length + SETTINGS_SECTIONS.length) * 44 + 12,
+    (SETTINGS_GROUPS.length + SETTINGS_SECTIONS.length - 1) * 44 + 12,
   );
   // A cap never grows the height and never shrinks below raw content.
   expect(settingsNavContentHeight(SETTINGS_GROUPS.map((group) => group.id), 500)).toBe(500);
@@ -190,4 +201,33 @@ test("settings tree (#672): the tree docks only at ≥1280; below it the card ke
   expect(settingsNavDocked(1024)).toBe(false);
   expect(settingsNavDocked(768)).toBe(false);
   expect(settingsNavDocked(390)).toBe(false);
+});
+
+test("settings tree (#713): group and section labels/icons are each unique; direct groups never repeat", () => {
+  for (const lang of ["zh-CN", "en"] as const) {
+    setLocale(lang);
+    const groupLabels = SETTINGS_GROUPS.map((group) => t(group.labelKey as Parameters<typeof t>[0]));
+    const sectionLabels = SETTINGS_SECTIONS.map((section) => t(section.labelKey as Parameters<typeof t>[0]));
+    expect(new Set(groupLabels).size).toBe(groupLabels.length);
+    expect(new Set(sectionLabels).size).toBe(sectionLabels.length);
+    // No group shares its label with a child it shows; a direct group's own
+    // section is not rendered as a second label.
+    for (const row of settingsTreeNodeRows()) {
+      const label = t(row.group.labelKey as Parameters<typeof t>[0]);
+      const childLabels = row.sections.map((section) => t(section.labelKey as Parameters<typeof t>[0]));
+      expect(childLabels).not.toContain(label);
+      if (row.directSection) {
+        expect(t(row.directSection.labelKey as Parameters<typeof t>[0])).not.toBe(label);
+      }
+    }
+  }
+  setLocale("zh-CN");
+  const groupIcons = SETTINGS_GROUPS.map((group) => group.icon);
+  const sectionIcons = SETTINGS_SECTIONS.map((section) => section.icon);
+  expect(new Set(groupIcons).size).toBe(groupIcons.length);
+  expect(new Set(sectionIcons).size).toBe(sectionIcons.length);
+  for (const row of settingsTreeNodeRows()) {
+    for (const section of row.sections) expect(section.icon).not.toBe(row.group.icon);
+    if (row.directSection) expect(row.directSection.icon).not.toBe(row.group.icon);
+  }
 });

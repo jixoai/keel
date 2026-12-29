@@ -432,7 +432,7 @@ test("TUI: 设置页——模型分区两层结构（默认卡 + provider 卡片
   // 原始 JSON 只放折叠内），先展开再编辑。整份文档一次粘贴进去，正是一个
   // 读者从外部带回配置的方式；在 TUI 里分块 `type` 会让原生 caret 停在第一
   // 行的换行处，第二块就插进文档中间（host 的按键节奏，不是产品行为）。
-  await app.press("label:高级");
+  await app.press("label:原始配置文档");
   await app.waitFor("id:settings-raw-document");
   const enterRawDocument = async (text: string) => {
     await app.clear("id:settings-raw-document");

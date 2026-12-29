@@ -598,6 +598,8 @@ export const box = {
   panelPreview: 240,
   /** 32px — the books paper's outer gutter (a timeline subtracts it). */
   gutter: 32,
+  /** 40px — the About page's brand mark tile. */
+  brand: 40,
   /** 640px — an add-flow panel's width. */
   panel: 640,
 } as const;
@@ -757,6 +759,15 @@ export const weight = {
   medium: 500,
   semibold: 600,
   bold: 700,
+} as const;
+
+/** ProviderLogo's safe padding inside its rounded box, in px: the graphic sits
+ * this far inside every edge so the box's rounded corner never clips the mark.
+ * The box keeps its footprint; only the inner mark shrinks. */
+export const providerLogoPadding = {
+  sm: 4,
+  md: 4,
+  lg: 5,
 } as const;
 
 /** Icon box sizes, in px. */

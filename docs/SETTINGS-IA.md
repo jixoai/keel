@@ -15,7 +15,7 @@ and the writes stay in the section's own dialogs.
 | 账号与安全 | 当前账号 · 密钥 | `secret.read.metadata` on 密钥 |
 | 模型与 Provider | 模型接入 | `model.read` |
 | 技能与插件 | 技能（已安装 / 可添加）· 插件 | `skill.read` · `plugin.read` |
-| 团队与权限 | 团队与权限（身份/记录/员工/团队入口） | — |
+| 团队与权限 | 团队管理（身份/记录/员工/团队入口；分组行即目的地，不重复子项） | — |
 | 外观与动画 | 外观 · 通用 · 快捷键 | — |
 | 部署与诊断 | 存储 · 检查点 · 设备 · 能力 · 关于 | `device.read` · `session.read` on 检查点 · `model.read` on 能力 |
 

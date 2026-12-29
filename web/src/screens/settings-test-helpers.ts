@@ -9,6 +9,7 @@ import { t } from "nsh/i18n";
 import {
   SETTINGS_GROUPS,
   SETTINGS_SECTIONS,
+  settingsGroupDirectSection,
   settingsGroupOf,
   type SettingsGroup,
   type SettingsSection,
@@ -94,10 +95,15 @@ export async function openSettingsGroup(
 ): Promise<void> {
   await showSettingsTree(view);
   if (view.shows("id:settings-nav-tree")) {
-    if (!view.shows(settingsTreeSectionRow(firstSectionOf(group)))) {
+    if (settingsGroupDirectSection(group) !== null) {
+      // A direct group row is the destination itself (no same-name child).
       await view.press(settingsTreeGroupRow(group));
+    } else {
+      if (!view.shows(settingsTreeSectionRow(firstSectionOf(group)))) {
+        await view.press(settingsTreeGroupRow(group));
+      }
+      await view.press(settingsTreeSectionRow(firstSectionOf(group)));
     }
-    await view.press(settingsTreeSectionRow(firstSectionOf(group)));
   } else {
     await view.press(settingsHomeGroup(group));
   }
@@ -113,10 +119,15 @@ export async function openSettingsSection(
   await showSettingsTree(view);
   if (view.shows("id:settings-nav-tree")) {
     const group = settingsGroupOf(section);
-    if (!view.shows(settingsTreeSectionRow(section))) {
+    if (settingsGroupDirectSection(group) === section) {
+      // A direct group row is the destination itself (no same-name child).
       await view.press(settingsTreeGroupRow(group));
+    } else {
+      if (!view.shows(settingsTreeSectionRow(section))) {
+        await view.press(settingsTreeGroupRow(group));
+      }
+      await view.press(settingsTreeSectionRow(section));
     }
-    await view.press(settingsTreeSectionRow(section));
   } else {
     await view.press(settingsSectionControl(section));
   }
