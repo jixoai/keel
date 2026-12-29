@@ -402,12 +402,19 @@ interface ProviderLogoFieldState {
   readonly pickerQuery: Signal<string>;
 }
 
+// ui-composition: allow-bare-signal provider-logo field draft state: fileId/busy/error pre-date #717 (baseline); kept with picker fields until settings Weight lane #717 1.3 moves it into a Weight
 const createProviderLogoFieldState = (): ProviderLogoFieldState => ({
+  // ui-composition: allow-bare-signal provider-logo field draft state: fileId/busy/error pre-date #717 (baseline); kept with picker fields until settings Weight lane #717 1.3 moves it into a Weight
   fileId: signal(""),
+  // ui-composition: allow-bare-signal provider-logo field draft state: fileId/busy/error pre-date #717 (baseline); kept with picker fields until settings Weight lane #717 1.3 moves it into a Weight
   busy: signal(false),
+  // ui-composition: allow-bare-signal provider-logo field draft state: fileId/busy/error pre-date #717 (baseline); kept with picker fields until settings Weight lane #717 1.3 moves it into a Weight
   error: signal<string | null>(null),
+  // ui-composition: allow-bare-signal provider-logo field draft state: fileId/busy/error pre-date #717 (baseline); kept with picker fields until settings Weight lane #717 1.3 moves it into a Weight
   picked: signal(""),
+  // ui-composition: allow-bare-signal provider-logo field draft state: fileId/busy/error pre-date #717 (baseline); kept with picker fields until settings Weight lane #717 1.3 moves it into a Weight
   pickerOpen: signal(false),
+  // ui-composition: allow-bare-signal provider-logo field draft state: fileId/busy/error pre-date #717 (baseline); kept with picker fields until settings Weight lane #717 1.3 moves it into a Weight
   pickerQuery: signal(""),
 });
 
