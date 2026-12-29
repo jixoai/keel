@@ -30,6 +30,9 @@ const RENDER_ONLY = process.argv.includes("--render-only");
 // it stamps `evidenceCommit` (the commit that holds this report) and
 // re-renders the HTML; the gate outputs stay exactly as first observed.
 const FINALIZE = process.argv.includes("--finalize");
+// Files the local nsh toolchain rewrites (never part of the change). They are
+// restored before the dirty-state measurement and excluded from dirtyPaths.
+const TRANSIENT_PATHS = ["web/nsh.lock", "web/nsh.json"];
 
 const run = (command, args, cwd = REPO) => {
   const started = Date.now();
@@ -81,6 +84,13 @@ const checks = [];
 const ui = [];
 
 if (!RENDER_ONLY && !FINALIZE) {
+  for (const transient of TRANSIENT_PATHS) {
+    if (git(["status", "--porcelain", "--", transient]) !== "") {
+      // The local nsh build rewrites its lock to the installed 0.11.1; it is
+      // not part of this change (the gate diff must not carry it).
+      spawnSync("git", ["checkout", "--", transient], { cwd: REPO, encoding: "utf8" });
+    }
+  }
   const syncCheck = run(process.execPath, ["scripts/sync-model-catalog.mjs", "--check"]);
   checks.push(check("sync-model-catalog --check (offline)", syncCheck, {
     selector: "sync-model-catalog: current",
@@ -204,14 +214,21 @@ if (!RENDER_ONLY && !FINALIZE) {
     return { assets: allAssets.length, files: allAssets.reduce((sum, asset) => sum + asset.files.length, 0), mismatches };
   })();
 
-  // Measure the tree BEFORE writing the report, so "clean at capture" means
-  // the gates ran on a clean tree: the only paths this script writes are the
-  // report pair below.
+  // The gate commands themselves may rewrite the query/session files or the
+  // nsh lock (transient tooling output, never part of this change). Restore
+  // those before measuring, so "clean at capture" describes the real product
+  // tree the gates ran against.
+  for (const transient of TRANSIENT_PATHS) {
+    if (git(["status", "--porcelain", "--", transient]) !== "") {
+      spawnSync("git", ["checkout", "--", transient], { cwd: REPO, encoding: "utf8" });
+    }
+  }
   const statusBefore = git(["status", "--porcelain"]).split("\n").filter((line) => line.trim() !== "");
   const dirtyPaths = statusBefore.filter((line) => {
     const path = line.slice(3).trim();
     return path !== "openspec/changes/keel-models-json-icons-raster/evidence/report.json" &&
-      path !== "openspec/changes/keel-models-json-icons-raster/evidence/report.html";
+      path !== "openspec/changes/keel-models-json-icons-raster/evidence/report.html" &&
+      !TRANSIENT_PATHS.includes(path);
   });
   const uncovered = [
     ...checks.filter((row) => !row.ok).map((row) => row.label),
