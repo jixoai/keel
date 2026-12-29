@@ -51,11 +51,12 @@ From `internal/httpapi/server.go:275`:
 | `POST` | `/v1/sessions/{id}/events` | append an event — accepts `user.message` only, anything else 400, cross-tenant/missing 404 |
 | `GET` | `/v1/sessions/{id}/events` | committed events with `after`/`limit` (snapshot and resume) |
 | `GET` | `/v1/sessions/{id}/events/stream` | SSE; `after`/`Last-Event-ID` resume, `partials=1` for token frames |
+| `GET` | `/v1/sessions/{id}/events/range` | turn-aligned SSE page; `before`/`after` exclusive cursors, `turns` (default 100, max 500); terminal `event: range` metadata frame (`internal/httpapi/events_range.go:22`) |
 | `GET` | `/v1/events/stream` | tenant-wide multiplexed SSE; `sessions=` list, base64url `after` map, `flow`/`lag` frames (jixoai/keel#523) |
 | `POST` | `/v1/files` | upload a blob (multipart or raw body); returns `fileId` + `url` |
 | `GET` | `/v1/files/{id}` · `/v1/files/{id}/meta` | stream the bytes (Range/offset resume) / metadata |
 | `POST` | `/v1/mcp/servers/{name}/signin` · `/v1/mcp/callback` | MCP OAuth sign-in start and callback (fail-closed without `KEEL_SECRET_KEY` etc.) |
-| `POST` | `/v1/runtime/drain` · `GET` `/v1/runtime/status` | explicit drain (`{"mode":"handoff"\|"shutdown","deadlineMs":N}`) and runtime observability |
+| `POST` | `/v1/runtime/drain` · `GET` `/v1/runtime/status` | explicit drain (`{"mode":"handoff"\|"shutdown","deadlineMs":N}`) and runtime observability; `cmd/runtime` only — `keel serve` answers 503 |
 | `POST` | `/v1/runtime/stop` | graceful desktop stop: shutdown drain, then exit (loopback desktop needs no admin key; other deployments keep the operator key; 501 without a stop path) |
 
 Verified response shapes (`created` is what separates 201 from an idempotent 200; a queued run
@@ -240,4 +241,4 @@ The full semantics are in [Events and protocol](/core/events); the operational e
 | token partial frames (`partials=1`) | `event: partial`, **no** `id:`, never stored, never replayed |
 | drain | `event: drain` with `{"retry_after_ms":N}` after unread events are flushed; reconnect with `Last-Event-ID` |
 | ordering | strictly increasing `seq`, no gaps, no rollback |
-| wake-up | `LISTEN/NOTIFY` plus heartbeat; a missed notification costs a heartbeat, never data |
+| wake-up | SQLite core: liustack `cdc.Watch("events")` + `queue.Follow` coalescing wake; 30s fallback scan (`internal/httpapi/server.go:1301`); 15s heartbeat (`internal/httpapi/server.go:1292`); a missed wake costs a scan/heartbeat, never data |

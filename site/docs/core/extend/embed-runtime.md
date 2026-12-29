@@ -38,8 +38,11 @@ Both entry points build the same pieces in the same order; `cmd/runtime` is the 
 
 `cmd/runtime` boot sequence (`cmd/runtime/main.go`):
 
-1. `store.Open(ctx, store.Config{...})` — opens the SQLite core store (the kernel binds only
-   github.com/liustack/sqlite; a PostgreSQL DSN is refused with `store.ErrBackendUnsupported`).
+1. `openRuntimeStore(ctx, *dsn)` (which calls `store.Open(ctx, store.Config{...})` with
+   `Backend: store.BackendSQLite`) — opens the SQLite core store (the kernel binds only
+   github.com/liustack/sqlite; `openRuntimeStore` refuses a `postgres://` DSN with
+   `store.ErrBackendUnsupported` before calling `store.Open`, `cmd/runtime/main.go:71`). A bare
+   `store.Open` with a `postgres://` DSN would resolve to PostgreSQL and try to open a pgx pool.
 2. `kernel.NewSQLite(st, ...)` — applies the tenant-file migrations and binds the SQLite kernel
    log store (`cmd/runtime/main.go:172`).
 3. `kernel.New(kernelLog, kernel.Options{Audit, Limits, OnCommit})` — the ledger object; `OnCommit`

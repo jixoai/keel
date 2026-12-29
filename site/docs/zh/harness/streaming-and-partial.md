@@ -24,14 +24,20 @@ partial 旁路——以及围绕它们的交付保证：续传游标、唤醒、
    耗尽同样如此应答（`internal/httpapi/server.go:1177`、`:1185`）。
 3. **响应头**——`text/event-stream`、`no-store`、`X-Accel-Buffering: no`，随后立刻 flush，
    让客户端看到流确实活着。
-4. **唤醒**——handler 订阅进程内 hub，由提交时的 PostgreSQL `LISTEN/NOTIFY` 唤醒；5 秒兜底
-   定时器覆盖通知丢失，15 秒心跳防止中间层回收空闲流（`internal/httpapi/hub.go:187`、`internal/httpapi/server.go:1292`）。
+4. **唤醒**——handler 订阅 hub（`internal/httpapi/hub.go:157`）；SQLite 内核上的唤醒来自存储层每租户
+   的 liustack `cdc.Watch("events")` + `queue.Follow` 监视器，对同进程与跨进程提交都发布合并的按会话
+   唤醒信号（`internal/store/cdc_watch.go:446`）。`cdc.ErrChangesLost` / `queue.ErrGap` 产生租户级粗
+   唤醒；handler 始终按游标重读账本。hub 的 LISTEN 连接在 SQLite 上被拒绝
+   （`internal/httpapi/hub.go:216`）；SQLite 的兜底扫描为 30 秒（`internal/httpapi/server.go:1301`），
+   15 秒心跳防止中间层回收空闲流（`internal/httpapi/server.go:1292`）。
 5. **帧**——已提交事件写为 `id: <seq>\nevent: <kind>\ndata: <payload>\n\n`；`seq` 即续传
    游标（`internal/httpapi/server.go:1365`）。
 
 客户端用 `Last-Event-ID`（请求头）或 `?after=`（查询参数）续传；两者汇入同一解析器
 （`internal/httpapi/server.go:1163`）。非流式快照是
-`GET /v1/sessions/{id}/events?after=&limit=`。
+`GET /v1/sessions/{id}/events?after=&limit=`，按 turn 对齐的窗口分页是
+`GET /v1/sessions/{id}/events/range`（`before`/`after` 游标、`turns` 默认 100 最大 500、末帧
+`event: range` 元数据；`internal/httpapi/events_range.go:25`）。
 
 ### 遇到缺口时客户端必须做什么
 

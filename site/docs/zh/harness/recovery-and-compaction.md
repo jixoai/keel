@@ -16,6 +16,15 @@ at-least-once 契约与推导式 generation id，存在的意义就是让「缺�
 账本是 durable 状态——`SIGKILL` 之前的所有已提交事实全部幸存。没能幸存的是进程本地状态：
 在途模型流、执行了一半的工具批次、hub 里的 token 级 partials。这些永远不被当作事实。
 
+流式输出在途时仍会以有界草案行落库（`assistant_drafts`：≤64KiB 分片、每会话 4MiB 上限、按 attempt
+键控），但草案**只作恢复证据**——它永不读入模型上下文、转录、checkpoint 或 SSE 回放，也不支持从草稿
+续跑或界面预览。只有已提交的 `assistant.message` 可见；提交时删除该 attempt 的草案，新 attempt 丢弃旧
+草案（`internal/agent/drafts.go:7`、`internal/kernel/drafts.go:12`）。运行路径上，当存在可用的 anchored
+checkpoint 时，转录由最新 checkpoint 摘要 + `kept_from_seq..` 尾部按页流式重建；原始事件页解码后即
+释放，因此运行从不把全量日志物化为 `[]store.Event`（`internal/agent/stream.go:5`）。解码后的消息就是
+模型上下文：有 checkpoint 时是保留尾部，checkpoint 缺失/损坏而 fail closed 回退到从 seq 1 流式读取时
+是整份解码后的转录（`internal/agent/stream.go:372`）。
+
 恢复是普通 claim 路径，不是特殊模式（`internal/agent/worker.go:170`）：
 
 1. 死掉的 attempt 不再续租；租约过期（默认 TTL 30s，`KEEL_LEASE_MS` 可覆盖——

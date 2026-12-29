@@ -22,7 +22,7 @@
 └───────────────┬──────────────────────────────────────┘
                 │ Commit / Claim / Renew / Finish
                 ▼
-        SQLite/PG 事件账本（唯一真值）
+        SQLite 内核事件账本（唯一真值）
                 ▲
                 │ 服务只提交提案；内核决定落不落账
 ┌───────────────┴──────────────────────────────────────┐
@@ -44,8 +44,15 @@
   （`internal/agent/messages.go`）是事件日志的函数。二者都不允许成为第二真值源。
 - **恢复即重放**。新进程不需要任何内存态延续；它读日志后继续。唯一仍在的协调状态是租约行（见下）。
 
-账本同时驱动在线投递：`AFTER INSERT` 触发器发 `pg_notify('keel_events', …)`，SSE 订阅者因此是**被唤醒**
-而不是轮询（`internal/store/schema.sql:253`）。丢一次通知的代价是一个心跳周期，永远不会丢数据。
+账本同时驱动在线投递。在 SQLite 内核上，对租户文件 `events` 表的追加会触发 liustack cdc 触发器，在
+同一事务内写入一条队列消息；存储层每租户的监视器跟随它（`cdc.Watch("events")` + `queue.Follow`），
+以合并信号唤醒该会话的 SSE 订阅者（`internal/store/cdc_watch.go:446`）。`cdc.ErrChangesLost` /
+`queue.ErrGap` 会粗粒度唤醒该租户所有订阅者，每个 handler 按游标重读账本
+（`internal/store/cdc_watch.go:25`、`internal/store/cdc_watch.go:26`）。丢一次唤醒只损失一次 30 秒兜底扫描
+（`internal/httpapi/server.go:1301`）或一个心跳（`internal/httpapi/server.go:1292`），永不丢数据。PostgreSQL `pg_notify` 触发器
+（`internal/store/schema.sql:503`）与 hub 的 LISTEN 路径仍为 PostgreSQL 后端保留，但生产服务已不使用：
+`serve` 只绑定 SQLite（`internal/httpapi/hub.go:216`）。identity SSE 保留 `PRAGMA data_version` 探针
+（`internal/store/tenant_watch.go:7`）。
 
 ## 2. 内核：四件事，别无其他
 

@@ -1,16 +1,16 @@
 ---
 title: Tenancy, RLS and quotas
-description: How tenants are isolated and limited — tenant_id plus RLS on a PostgreSQL mount or one file per tenant on SQLite, two quota families with one vocabulary per dimension, and the tenant management API.
+description: How tenants are isolated and limited — one file per tenant on the SQLite core, tenant_id plus RLS in external PostgreSQL namespaces, two quota families with one vocabulary per dimension, and the tenant management API.
 ---
 
 # Tenancy, RLS and quotas
 
-Keel is multi-tenant under both storage engines. On a **PostgreSQL mount** it uses one database:
-`tenant_id` on every row, composite keys, no database or process per tenant (`README.md:162`).
-On the default **SQLite mount** the per-tenant file is the physical boundary; every statement still
-carries `tenant_id` and database guard triggers refuse a foreign tenant. Three layers keep tenants
-apart — predicate discipline in the schema, the RLS policy (PostgreSQL) or tenant-file boundary
-(SQLite), and two independent quota vocabularies enforced at three points.
+Keel is multi-tenant. The **SQLite core** uses one file per tenant as the physical boundary; every
+statement still carries `tenant_id` and database guard triggers refuse a foreign tenant. An external
+**PostgreSQL mount** (board/superagent/plugins namespaces only — never the core) uses one database
+schema per namespace with `tenant_id` on every row and composite keys (`README.md:162`). Three
+layers keep tenants apart — predicate discipline in the schema, tenant-file boundary (SQLite) or
+RLS policies (PostgreSQL namespaces), and two independent quota vocabularies enforced at three points.
 
 ## 1. The tenant row
 
@@ -20,6 +20,10 @@ configuration document and the revision that changes on every accepted write
 database converges instead of being recreated (`internal/store/schema.sql:1238`).
 
 ## 2. Row-level security is on by default
+
+The RLS statements below describe the PostgreSQL namespace stores (and the legacy core catalog,
+now test-only): external PostgreSQL namespaces apply their own `tenant_isolation` policies
+(`internal/pluginstorage/postgres.go:343`).
 
 - The application does not connect as the table owner: it `SET ROLE`s into a dedicated
   non-owner role (`keel_app`, created `NOLOGIN NOSUPERUSER NOBYPASSRLS`), because owners and

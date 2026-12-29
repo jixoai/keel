@@ -224,7 +224,12 @@ use liustack/sqlite's own change capture (`github.com/liustack/sqlite/cdc` +
   recovery also publish one coarse wake covering the startup/outage window.
 - Watchers are reference-counted per tenant: the first `SubscribeSessionEvents` starts
   one, the last cancel stops it, and `Store.Close` stops every watcher before closing
-  tenant pools. The watcher holds a tenant-pool LRU reference while it runs.
+  tenant pools. The watcher holds a tenant-pool LRU reference while it runs. The graceful
+  path (`cdc.Unwatch`) removes the triggers and `_liustack_queue` rows; a process killed
+  by `SIGKILL` cannot run it, so every live watcher holds a shared flock on the
+  `<tenant-file>.cdc.lock` sidecar for its lifetime, and `Store.Open` takes an exclusive
+  non-blocking flock, then `cdc.List` + `cdc.Unwatch` any watch whose owner is gone
+  (`internal/store/cdc_orphan.go`). The sidecar lock file is intentionally never deleted.
 - The 30s SSE timer remains only a missed-notification safety scan, not the delivery
   mechanism. `storage.Capabilities.ListenNotify` stays false for SQLite (no database-level
   pub/sub).

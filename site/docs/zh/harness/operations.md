@@ -152,21 +152,26 @@ TUI 是同一个客户端（同一份 TSX、同一个 Harness API）在终端宿
 
 ## 5. 升级与回滚
 
-使用**外部 PostgreSQL mount** 时，升级可以走 **handoff**，而不是重启（`docs/HANDOFF.md`；
-完整描述见[恢复与压缩](/zh/harness/recovery-and-compaction) §3）：
+**handoff** 换班是 `cmd/runtime` 的能力：两个 `cmd/runtime` 进程共享同一个 **SQLite** 控制库
+（`internal/handoff/runtime_process_test.go:1`；`cmd/runtime/main.go:232` 从 `st.ControlDB()` 构建 handoff 注册表），协调器作为 HTTP `Control`
+面接线（`cmd/runtime/main.go:691`；完整协议见 `docs/HANDOFF.md` 与
+[恢复与压缩](/zh/harness/recovery-and-compaction) §3）。`keel serve` 从不设置
+`httpapi.Config.Control`（`cmd/keel/serve.go:1994`），因此那里 `POST /v1/runtime/drain` 与
+`GET /v1/runtime/status` 答 503（`internal/httpapi/runtime.go:211`、`:225`）。
 
 ```bash
-# 1) 启动新二进制（同一存储身份/DSN，不同的 KEEL_RUNTIME_ID）
-# 2) 让旧进程排水（人类账号 cookie + CSRF，或 Bot key）：
-curl -XPOST $old/v1/runtime/drain -b "$JAR" -H "X-Keel-CSRF: $CSRF" \
+# 1) 用同一个 SQLite 控制库启动新 cmd/runtime（不同的 KEEL_RUNTIME_ID）
+# 2) 让旧 runtime 排水（cmd/runtime 管理员 key）
+curl -sS -X POST "$OLD/v1/runtime/drain" \
+  -H "Authorization: Bearer $KEEL_ADMIN_KEY" \
   -d '{"mode":"handoff","deadlineMs":30000}'
-# 3) 观察它安静下来：
-curl -s -b "$JAR" $old/v1/runtime/status     # claiming=false, inFlightRuns=0
+# 3) 观察它停止领取、在途 run 排空
+curl -sS "$OLD/v1/runtime/status" -H "Authorization: Bearer $KEEL_ADMIN_KEY"
 # 4) SSE 客户端收到 `event: drain` 后重连，并从 Last-Event-ID 续传
 ```
 
-默认 **SQLite mount** 没有跨进程租约：停掉旧进程，替换二进制后再启动。绝不要让两个写者
-指向同一组 SQLite 文件。
+默认 **SQLite** 部署（`keel serve` / 桌面产品）没有 runtime 控制面，实践中也没有跨进程租约：
+停掉旧进程，替换二进制后再启动。绝不要让两个写者指向同一组 SQLite 文件。
 
 强制纪律：
 

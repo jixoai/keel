@@ -33,8 +33,11 @@ Go 的 `internal/` 规则意味着这些包只能被模块 `github.com/jixoai/ke
 
 `cmd/runtime` 启动序列（`cmd/runtime/main.go`）：
 
-1. `store.Open(ctx, store.Config{...})` —— 打开 SQLite core store（内核只绑定
-   github.com/liustack/sqlite；PostgreSQL DSN 会被 `store.ErrBackendUnsupported` 拒绝）。
+1. `openRuntimeStore(ctx, *dsn)`（内部以 `Backend: store.BackendSQLite` 调
+   `store.Open(ctx, store.Config{...})`）—— 打开 SQLite core store（内核只绑定
+   github.com/liustack/sqlite；`openRuntimeStore` 在调用 `store.Open` 之前就以
+   `store.ErrBackendUnsupported` 拒绝 `postgres://` DSN，`cmd/runtime/main.go:71`）。裸
+   `store.Open` 收到 `postgres://` DSN 会解析为 PostgreSQL 并真的尝试打开 pgx 池。
 2. `kernel.NewSQLite(st, ...)` —— 应用租户文件迁移并绑定 SQLite 内核日志存储
    （`cmd/runtime/main.go:172`）。
 3. `kernel.New(kernelLog, kernel.Options{Audit, Limits, OnCommit})` —— 账本对象；`OnCommit` 在不阻塞

@@ -25,7 +25,7 @@
                     │  └─────────┘ └─────────┘ └────────┘  │
                     └───────┬───────────────┬──────────────┘
                             │               │
-                   SQLite/PG mount         local NVMe CAS
+                   SQLite core mount        local NVMe CAS
                    events/checkpoints/blobs  originals/large blobs
 ```
 
@@ -94,7 +94,7 @@ TS spike（pi-durable）已用 7 个 E2E 场景证明以下语义可行（报告
   之后保留尾部的流式分页解码得到（DB 游标 → `agentcore.Message` → 编码器）；无可用
   checkpoint 时 fail closed 回退到按页流式重建，同样不构造全量 `[]store.Event`。Provider
   请求体增量编码为管道/分块 body；HTTP 响应仅无界的事件列表逐页流式写回，其余 `writeJSON` 处理器按字段编码后整体缓冲。回归门禁：
-  `TestRunAttemptHeapBoundedByCheckpointTail`（~190 MiB 日志 / attempt 堆增长 ~1 MiB）与
+  `TestRunAttemptHeapBoundedByCheckpointTail`（~190 MiB 日志 / retained growth ~1.2–1.4 MiB，peak growth ~1.9 MiB，上限 32 MiB）与
   `TestRunPathDoesNotLoadFullLog`。
 
 ## 4. 存储：engine → mount → binding + 分块大对象

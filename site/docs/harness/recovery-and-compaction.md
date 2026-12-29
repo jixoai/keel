@@ -23,6 +23,20 @@ The ledger is the durable state — every fact up to the last commit survives a
 stream, a partially executed tool batch, the token-level partials in the hub.
 None of that is ever treated as a fact.
 
+Streaming output is still persisted as bounded draft rows while it is in flight
+(`assistant_drafts`: ≤64KiB chunks, 4MiB per session, keyed by attempt), but a
+draft is **recovery evidence only** — it is never read into the model context,
+the transcript, a checkpoint or SSE replay, and there is no resume-from-draft or
+UI preview. A committed `assistant.message` is the only visible truth; the
+attempt's drafts are deleted on commit, a new attempt discards stale drafts
+(`internal/agent/drafts.go:7`, `internal/kernel/drafts.go:12`). On the run path, when a usable
+anchored checkpoint exists the transcript is rebuilt from the log by streaming the newest
+checkpoint summary plus the `kept_from_seq..` tail page by page; raw event pages are released
+after decoding, so the run never materialises the full log as a `[]store.Event`
+(`internal/agent/stream.go:5`). The decoded messages are the model context: the kept tail with a
+checkpoint, or the whole decoded transcript when the checkpoint is missing/corrupt and the run
+fails closed to a stream from seq 1 (`internal/agent/stream.go:372`).
+
 Recovery is a normal claim path, not a special mode
 (`internal/agent/worker.go:170`):
 

@@ -60,7 +60,14 @@ superagent = "keel_superagent"
   `storage.core_mount: storageengine: postgres cannot be the core mount` 拒绝（typed
   `storageengine.ErrPostgresCoreMount`），不打开任何连接或文件。
 - 旧 `[storage] backend/dsn_env/sqlite_control/...` 与 `[modules.board] backend/...` 是破坏性
-  删除，不翻译；启动会给出新格式示例。
+  删除，不翻译；`deploymentconfig` 的 `rejectLegacyStorageKeys` 按 key 拒绝（`*deploymentconfig.Error{Key:"storage.backend"}`，
+  没有底层 sentinel），消息给出新的 `[[storage.mounts]]` 示例。它与 `core_mount` 指向 `postgres`
+  的 typed `storageengine.ErrPostgresCoreMount` 是两条独立拒绝路径。裸 `store.Open(postgres://…)`
+  会按 DSN 把后端解析为 PostgreSQL 并真的尝试打开 pgx 池、跑迁移（没有 typed 拒绝；`Backend=postgres`
+  同），所以生产启动路径都在 `store.Open` 之前守卫：`rejectNonSQLiteLegacyStorage`
+  （`cmd/keel/serve.go:637`）与 `cmd/runtime.openRuntimeStore`（`cmd/runtime/main.go:71`）以
+  `store.ErrBackendUnsupported` 拒绝 `postgres://`/`Backend=postgres`；`store.resolveBackend` 只在
+  矛盾选择（如 sqlite backend + PG DSN）时返回 `ErrBackendUnsupported`。
 
 ## 命名空间布局
 
@@ -198,7 +205,7 @@ GET  /v1/storage/events            # SSE: 首帧 event: snapshot，随后 event:
 | 旧 | 新 |
 |---|---|
 | `storage.backend=sqlite` + `sqlite_control`/`sqlite_tenants` | `[[storage.mounts]] engine="sqlite" path=<control>`；`tenants` 默认 `<control>.tenants` |
-| `storage.backend=postgres` + `dsn_env` | `[[storage.mounts]] engine="postgres" dsn_env=<same>` + `core_mount` |
+| `storage.backend=postgres` + `dsn_env` | **拒绝**，无等价 core 映射。任一旧 `[storage] backend` key 由 `deploymentconfig` 按 key 拒绝（`*deploymentconfig.Error{Key:"storage.backend"}`，`Err == nil`，消息给出 `[[storage.mounts]]` 示例）；新配置里把 `storage.core_mount` 指向 `postgres` 才以 typed `storageengine.ErrPostgresCoreMount` 拒绝；裸 `store.Open(postgres://…)` 会尝试打开 PG 池（无 typed 拒绝），生产启动路径在 `store.Open` 之前以 `store.ErrBackendUnsupported` 拒绝（`rejectNonSQLiteLegacyStorage` / `cmd/runtime.openRuntimeStore`）。外部 `postgres` mount 只能服务非 core 命名空间（board/superagent/plugins） |
 | `[modules.board] sqlite_path` | 把 board 绑到同一个/另一个 mount；需要旧文件时用 `namespaces.board` 覆盖 |
 | `[modules.board] dsn_env/schema` | 建一个 `postgres` mount，`namespaces.board` 指向旧 schema，`keel storage bind board <mount>` |
 | 旧 superagent `schema`/file | 同上，用 `namespaces.superagent` |

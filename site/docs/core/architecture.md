@@ -24,7 +24,7 @@ client / SSE
 └───────────────┬──────────────────────────────────────┘
                 │ Commit / Claim / Renew / Finish
                 ▼
-        SQLite/PG event ledger (the only truth)
+        SQLite core event ledger (the only truth)
                 ▲
                 │ services submit proposals; the kernel decides
 ┌───────────────┴──────────────────────────────────────┐
@@ -48,9 +48,18 @@ Two consequences show up everywhere else in the design:
 - **Recovery is replay.** A new process does not need any in-memory continuation state; it reads
   the log and continues. The only mutable coordination left is the lease row (below).
 
-The ledger also drives live delivery: an `AFTER INSERT` trigger emits `pg_notify('keel_events', …)`
-so SSE subscribers wake up instead of polling (`internal/store/schema.sql:253`). A dropped
-notification costs one heartbeat interval, never data.
+The ledger also drives live delivery. On the SQLite core, an append to a tenant file's `events`
+table fires the liustack cdc trigger, which writes one queue message in the same transaction;
+the store's per-tenant watcher follows it (`cdc.Watch("events")` + `queue.Follow`) and wakes that
+session's SSE subscribers with a coalescing signal (`internal/store/cdc_watch.go:446`). `cdc.ErrChangesLost`
+/ `queue.ErrGap` wake every tenant subscriber coarsely, and each handler re-reads the ledger
+after its cursor (`internal/store/cdc_watch.go:25`, `internal/store/cdc_watch.go:26`). A dropped wake
+costs one 30s fallback scan (`internal/httpapi/server.go:1301`) or one heartbeat
+(`internal/httpapi/server.go:1292`), never data. The PostgreSQL `pg_notify`
+trigger (`internal/store/schema.sql:503`) and the hub's LISTEN path remain for a PostgreSQL
+backend, which production serving no longer uses: `serve` binds only SQLite
+(`internal/httpapi/hub.go:216`). Identity SSE keeps its `PRAGMA data_version` probe
+(`internal/store/tenant_watch.go:7`).
 
 ## 2. The kernel: four jobs, and nothing else
 

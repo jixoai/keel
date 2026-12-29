@@ -45,11 +45,12 @@
 | `POST` | `/v1/sessions/{id}/events` | 追加事件——只接受 `user.message`，其他 400；跨租户/不存在 404 |
 | `GET` | `/v1/sessions/{id}/events` | 已提交事件，带 `after`/`limit`（快照与续传） |
 | `GET` | `/v1/sessions/{id}/events/stream` | SSE；`after`/`Last-Event-ID` 续传，`partials=1` 开启 token 帧 |
+| `GET` | `/v1/sessions/{id}/events/range` | 按 turn 对齐的 SSE 分页；`before`/`after` 排他游标、`turns`（默认 100，最大 500）；末帧 `event: range` 元数据（`internal/httpapi/events_range.go:22`） |
 | `GET` | `/v1/events/stream` | 租户级多会话 SSE；`sessions=` 列表、base64url `after` 映射、`flow`/`lag` 帧（jixoai/keel#523） |
 | `POST` | `/v1/files` | 上传 blob（multipart 或 raw body）；返回 `fileId` + `url` |
 | `GET` | `/v1/files/{id}` · `/v1/files/{id}/meta` | 流式读字节（Range/offset 续传）/ 元数据 |
 | `POST` | `/v1/mcp/servers/{name}/signin` · `/v1/mcp/callback` | MCP OAuth 登录起点与回调（缺 `KEEL_SECRET_KEY` 等配置时 fail-closed） |
-| `POST` | `/v1/runtime/drain` · `GET` `/v1/runtime/status` | 显式排水（`{"mode":"handoff"\|"shutdown","deadlineMs":N}`）与运行时可观测 |
+| `POST` | `/v1/runtime/drain` · `GET` `/v1/runtime/status` | 显式排水（`{"mode":"handoff"\|"shutdown","deadlineMs":N}`）与运行时可观测；仅 `cmd/runtime`——`keel serve` 答 503 |
 | `POST` | `/v1/runtime/stop` | 桌面优雅停止：先 shutdown 排水再退出（桌面 loopback 免 admin key，其余部署仍用 operator key；无停止路径答 501） |
 
 实测响应形状（`created` 区分 201 与幂等的 200；排队的 run 以 202 返回同一 body 外加 `queued` 块——
@@ -226,4 +227,4 @@ durable 审批、webview 桥）、`session.*`（搜索、导出、交付物、�
 | token partial 帧（`partials=1`） | `event: partial`，**不带** `id:`，不落库、不重放 |
 | drain | 先补发未读事件，再发 `event: drain` 带 `{"retry_after_ms":N}`；用 `Last-Event-ID` 重连 |
 | 顺序 | `seq` 严格递增，无缺口、不回退 |
-| 唤醒 | `LISTEN/NOTIFY` + 心跳；丢一次通知只损失一个心跳周期，永不丢数据 |
+| 唤醒 | SQLite 内核：liustack `cdc.Watch("events")` + `queue.Follow` 合并唤醒；30 秒兜底扫描（`internal/httpapi/server.go:1301`），15 秒心跳（`internal/httpapi/server.go:1292`）；丢一次唤醒只损失一次扫描/心跳，永不丢数据 |

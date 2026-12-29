@@ -208,8 +208,8 @@ Windows 安装版未进 PATH 时用 `%LOCALAPPDATA%\Keel\keel.exe update`。
 
 - **事件日志是唯一真值**：每次状态变化一行 append-only 事件，checkpoint 只是投影；
 - **SSE 续传**：`Last-Event-ID`/`after` 游标 + 提交唤醒（SQLite 用 liustack/sqlite
-  `cdc.Watch` + `queue.Follow` 跨进程捕获 events 表变更；外部 PG mount 的 board 域用其自身
-  `LISTEN/NOTIFY` 语义）+ 心跳；
+  `cdc.Watch` + `queue.Follow` 跨进程捕获 events 表变更，合并通知唤醒；外部 PG mount 的 board
+  域由 board 适配器轮询 head，`ListenNotify=false`，不用 LISTEN/NOTIFY）+ 心跳；
 - **64KiB 分块 blob**：`base64.NewEncoder`/整块 `Encode` + `io.Copy`，4 个 base64 字符 ≡ 3 个源字节，
   所以任意 wire offset 都能无损续传；
 - **反压三层**：阻塞 `Write` 提供天然背压，全局 token bucket 塑形总带宽，per-write deadline 杀慢客户端。

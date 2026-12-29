@@ -179,23 +179,31 @@ log query, not a debugging session (`internal/servicehost/audit.go`,
 
 ## 5. Upgrade and rollback
 
-With an **external PostgreSQL mount**, upgrades can be **handoff**, not restart
-(`docs/HANDOFF.md`; full description in
-[Recovery and compaction](/harness/recovery-and-compaction) §3):
+The **handoff** shift change is a `cmd/runtime` feature: two `cmd/runtime`
+processes share one **SQLite** control database (`internal/handoff/runtime_process_test.go:1`;
+`cmd/runtime/main.go:232` builds the handoff registry from `st.ControlDB()`) and the coordinator is
+wired as the HTTP `Control` surface (`cmd/runtime/main.go:691`; full protocol in
+`docs/HANDOFF.md` and
+[Recovery and compaction](/harness/recovery-and-compaction) §3). `keel serve`
+never sets `httpapi.Config.Control` (`cmd/keel/serve.go:1994`), so
+`POST /v1/runtime/drain` and `GET /v1/runtime/status` answer 503 there
+(`internal/httpapi/runtime.go:211`, `:225`).
 
 ```bash
-# 1) start the new binary (same storage identity/DSN, distinct KEEL_RUNTIME_ID)
-# 2) drain the old process (human session cookie + CSRF, or a Bot key)
-curl -XPOST $old/v1/runtime/drain -b "$JAR" -H "X-Keel-CSRF: $CSRF" \
+# 1) start the new cmd/runtime against the same SQLite control DB (distinct KEEL_RUNTIME_ID)
+# 2) drain the old runtime (cmd/runtime admin key)
+curl -sS -X POST "$OLD/v1/runtime/drain" \
+  -H "Authorization: Bearer $KEEL_ADMIN_KEY" \
   -d '{"mode":"handoff","deadlineMs":30000}'
-# 3) watch it go quiet:
-curl -s -b "$JAR" $old/v1/runtime/status     # claiming=false, inFlightRuns=0
+# 3) watch it stop claiming and drain in-flight runs
+curl -sS "$OLD/v1/runtime/status" -H "Authorization: Bearer $KEEL_ADMIN_KEY"
 # 4) SSE clients reconnect on `event: drain` and resume from Last-Event-ID
 ```
 
-With the default **SQLite mount**, there is no cross-process lease: stop the old
-process, replace the binary and start it again. Never point two writers at the
-same SQLite files.
+With the default **SQLite** deployment (`keel serve` / the desktop product),
+there is no runtime control surface and no cross-process lease in practice: stop
+the old process, replace the binary and start it again. Never point two writers
+at the same SQLite files.
 
 Mandatory discipline:
 

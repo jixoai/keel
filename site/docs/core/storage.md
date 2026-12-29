@@ -27,15 +27,15 @@ and no tenant sharding across mounts. The full layout, identity anchor and migra
 
 ### PostgreSQL isolation
 
-On a PostgreSQL mount, the schema uses `tenant_id` on every row and composite keys. Row-level
-security is **on by default**: every
-tenant table gets `ENABLE` + `FORCE ROW LEVEL SECURITY` and a `tenant_isolation` policy that
-compares `tenant_id` with `current_setting('app.tenant_id', true)`, and the application assumes a
-dedicated non-owner role instead of connecting as the table owner (`internal/store/rls.go:327`,
-`internal/store/rls.go:66`). An unset setting yields NULL, so a query that forgot its tenant
-predicate returns zero rows rather than another tenant's data; operator paths (provisioning,
-pre-tenant auth lookups) opt out explicitly with `app.bypass_rls = 'on'`
-(`internal/store/rls.go:360`).
+The core schema is SQLite-only; a PostgreSQL mount is an external provider for non-core namespaces
+(board, superagent, plugins). Those namespaces carry `tenant_id` on every row and composite keys;
+the board adapter and the plugin-namespace store apply their own `tenant_isolation` policies
+(`internal/pluginstorage/postgres.go:343`). The legacy PostgreSQL core catalog (`internal/store`)
+is test-only now and keeps the same policy model — `tenant_id` on every row, row-level security
+on by default: `ENABLE` + `FORCE ROW LEVEL SECURITY` with a `tenant_isolation` policy that
+compares `tenant_id` with `current_setting('app.tenant_id', true)` and a dedicated non-owner
+role (`internal/store/rls.go:327`, `internal/store/rls.go:66`); operator paths opt out with
+`app.bypass_rls = 'on'` (`internal/store/rls.go:360`).
 
 `disable_rls = true` on a PostgreSQL mount (in the project/global deployment config) is the explicit
 escape hatch for a managed cluster that forbids `CREATE ROLE`; it is never auto-disabled. The
@@ -54,13 +54,17 @@ The schema lives in two places for PostgreSQL:
   with automatic retry on `55P03` (`docs/RUNBOOK.md`).
 
 SQLite carries the same logical tables in `internal/store/sqliteadapter` / `internal/kernel/sqlite.go`
-migrations with its own ledger; a foreign or newer ledger fails closed.
+migrations with its own ledger; a foreign or newer ledger fails closed. The tenant schema is at
+version 34 (`internal/store/sqliteadapter/schema.go:92`): v33 added `assistant_drafts` and four
+partial event indexes (`internal/store/sqliteadapter/schema_v33.go:17`), v34 added `usage_ledger`
+(`internal/store/sqliteadapter/schema_v34.go:13`); the control schema stays at v4.
 
 | Table | Purpose | Notable detail |
 |---|---|---|
 | `tenants` | tenant row + `config jsonb` + `config_revision` | the revision is the change identity; no ETag/mtime semantics on top |
 | `sessions` | one row per session; `next_seq` allocates the event sequence | also carries the external marks: `state_owner`, `external_backend`, `external_ref`, `external_status`, `metering` |
-| `events` | **the ledger**: `(tenant_id, session_id, seq)` primary key, `kind`, `payload jsonb`, `dedupe_key` | partial unique index `events_dedupe` on `(tenant_id, session_id, dedupe_key)` where not null |
+| `events` | **the ledger**: `(tenant_id, session_id, seq)` primary key, `kind`, `payload jsonb`, `dedupe_key` | partial unique index `events_dedupe` on `(tenant_id, session_id, dedupe_key)` where not null; partial indexes on `events` for `user.message`/`compaction`/`config.rotated`/`skill.loaded` keep bounded fact queries indexed (`internal/store/sqliteadapter/schema_v33.go:31`) |
+| `assistant_drafts` | bounded streaming output chunks (text/thinking/tool), keyed by `(tenant_id, session_id, attempt_id, seq)` | ≤64KiB per chunk, 4MiB per session; recovery evidence only — never read into model context, transcript, checkpoint or SSE replay (`internal/kernel/drafts.go:54`) |
 | `checkpoints` | compaction summaries up to `upto_seq` | a projection, never a source of truth |
 | `submissions` | request idempotency `(tenant_id, session_id, request_id)` | one submission per retried request |
 | `tasks` | durable task rows (submissions/generation/nested tools, structured output) | the durable project state; both engines implement the same state machine |
@@ -78,12 +82,22 @@ migrations with its own ledger; a foreign or newer ledger fails closed.
 
 Two store behaviours matter for the runtime:
 
-- **Notify on append.** On PostgreSQL an `AFTER INSERT` trigger publishes
-  `pg_notify('keel_events', tenant:session:seq)` (`internal/store/schema.sql:253`); SQLite uses an
-  in-process commit bus. Subscribers re-read the log after their cursor, so a dropped notification
-  costs one heartbeat interval, never data.
+- **Wake on append.** On the SQLite core, each append to a tenant file's `events` table fires the
+  liustack cdc trigger in the same transaction; the store's per-tenant watcher follows the queue
+  (`cdc.Watch("events")` + `queue.Follow`, `internal/store/cdc_watch.go:446`), and routes each
+  change by `(tenant_id, session_id, seq)` into a capacity-1 coalescing wake per session.
+  `cdc.ErrChangesLost` / `queue.ErrGap` wake the whole tenant coarsely; subscribers re-read the
+  log after their cursor (`internal/store/cdc_watch.go:25`, `internal/store/cdc_watch.go:26`). The fallback scan is 30s on SQLite
+  (`internal/httpapi/server.go:1301`) and the heartbeat 15s (`internal/httpapi/server.go:1292`).
+  A crashed process's orphaned watches are cleaned at `Store.Open` under the
+  `<tenant-file>.cdc.lock` sidecar flock (`internal/store/cdc_orphan.go:33`,
+  `internal/store/sqlite_open.go:75`). Identity SSE uses a per-tenant `PRAGMA data_version`
+  probe (`internal/store/tenant_watch.go:7`) instead. A PostgreSQL `AFTER INSERT` trigger
+  (`pg_notify`, `internal/store/schema.sql:503`) and the hub LISTEN path exist for a PostgreSQL
+  store; production serving binds only SQLite and the hub refuses the LISTEN listener there
+  (`internal/httpapi/hub.go:216`).
 - **Readiness is schema-deep and split from liveness.** `GET /v1/ready` pings the core mount
-  (SQLite control file or PostgreSQL) *and* checks the running schema (kernel
+  (the SQLite control file) *and* checks the running schema (kernel
   migrations 0001/0003/0004/0005 columns, external session marks, handoff tables); the ping and
   one merged catalog query run concurrently, so the cost is the slowest probe rather than their
   sum (`internal/store/ready.go:302`). An old database missing any of them answers 503 instead of
@@ -91,6 +105,38 @@ Two store behaviours matter for the runtime:
   200 without touching the store, so a slow or unavailable database cannot make a container
   restart. A successful readiness result is reused for 1.5s and a failure for at most 0.2s,
   with one in-flight probe shared by concurrent requests (`internal/httpapi/ready.go:44`).
+
+### Bounded memory for decades-long sessions
+
+When a usable anchored checkpoint exists, a run does not grow with the total event-log size: it
+reads only that checkpoint summary plus the `kept_from_seq..` tail, streamed page by page
+(`internal/agent/stream.go:5`, `internal/agent/stream.go:379`). The run never materialises the raw
+event log as a `[]store.Event`; raw pages are released after decoding (`internal/agent/stream.go:444`).
+Decoded messages remain resident as the model context: the kept tail with a checkpoint, or — when
+the checkpoint is missing, corrupt or unread-unsafe, failing closed to `fromSeq = 1` — the whole
+decoded transcript (`internal/agent/stream.go:372`).
+
+| Mechanism | What is bounded | Anchor |
+|---|---|---|
+| `streamModelView` run path | loads the newest anchored checkpoint, validates it with indexed probes, then decodes the `kept_from_seq..` tail page by page; raw pages released, no `[]store.Event` for the full log (`TestRunPathDoesNotLoadFullLog`). Without a usable checkpoint it streams page by page from seq 1 and decoded messages accumulate as the model context | `internal/agent/stream.go:379`, `internal/agent/streaming_memory_test.go:307` |
+| `kernel.BoundedReader` | single-row lookups, indexed existence/count probes and narrow fact queries (`LatestEventSeq`, `EventAt`, `LastEventOfKind`, `CountEventsOfKindAfter`, `EventsOfKindAfter`, `ExistsEventKindBetween`, `LatestAssistantAnswerSeq`, `CompactionForRequest`) answer from the `(tenant, session, seq)` or partial-kind index instead of a full log slice (`internal/kernel/bounded.go:47`). `UnreadInputs` and `LatestSelection` are narrow queries but not strictly bounded-memory: `UnreadInputs` walks all `user.message` rows into a slice and pages assistant facts up to 200 pages then fails closed (`ErrUnreadInputScanTruncated`); `LatestSelection` pages backwards 100 candidates at a time | `internal/kernel/bounded.go:47`, `internal/kernel/sqlite_bounded.go:264` |
+| Streaming provider request body | incremental JSON encoder writes into an `io.Pipe` chunked body (OpenAI/Anthropic), one message resident at a time | `internal/provider/requeststream.go:295` |
+| Streaming HTTP event list | `streamingEventList` writes the session events list one page at a time (the first page ≤200 events is loaded before headers so 404/400 still map; each next page is loaded, written and released); `writeJSONStream` encodes maps/slices node by node | `internal/httpapi/streamjson.go:226`, `internal/httpapi/streamjson.go:52` |
+| Durable streaming drafts | `assistant_drafts`: ≤64KiB chunks (`draftChunkCut`, UTF-8 rune-safe), 4MiB per session (`PruneDrafts`); cleared on commit/attempt start, never read back into context/transcript/checkpoint/SSE | `internal/agent/drafts.go:31`, `internal/kernel/drafts.go:54` |
+| Memory gate | `TestRunAttemptHeapBoundedByCheckpointTail`: 2,200 turns / ~190MiB log with an anchored checkpoint; retained growth ~1.2–1.4 MiB, peak growth ~1.9 MiB (ceiling 32 MiB) | `internal/agent/streaming_memory_test.go:169` |
+
+`writeJSON` still encodes into a buffer and holds one full encoded copy before writing the status
+line; several of its callers can still be large (`externalList`, `getTenantUsage`,
+`pendingInputs`, `media/chat raw`) and are not a streaming path (`internal/httpapi/server.go:1906`).
+Only the session event list streams through `streamingEventList`.
+
+`TestRangeHundredKEventMemoryBounded` (the test name names the original 100k target; the fixture
+is 20,000 turns × 3 events + 1 `task.created` bookkeeping row = **60,001 events**, ~6.2 MiB of
+log content) pages backwards over 5 pages, emitting 1,500 events; its assertion compares the
+post-GC `HeapAlloc` delta before and after the scan (no peak sampler), with a < 8 MB gate
+(`internal/kernel/range_test.go:399`). The range reader is a bounded keyset scan that emits each
+page through a callback (`internal/kernel/range.go:22`), which is why it does not materialise
+the log.
 
 ## 2. Blobs: 64KiB chunks in the database, overflow in a CAS
 
@@ -106,7 +152,7 @@ The storage decision was measured on PostgreSQL 18, not assumed (`docs/ARCHITECT
 The rule in the uploader (`internal/blob/upload.go:40`, `:58`):
 
 - **≤1MiB** — spooled to a temporary file (so memory stays constant), hashed with SHA-256, then
-  written as 64KiB chunk rows into the core mount (SQLite or PostgreSQL).
+  written as 64KiB chunk rows into the SQLite core mount.
 - **>1MiB** — moved into the local **content-addressed store** (`CASPath`, two-level `sha256`
   directories, `internal/blob/upload.go:25`); the database keeps only the metadata
   (`storage_kind` = `pg_chunked` | `local_cas`).
@@ -256,7 +302,7 @@ call, `SIGKILL` during tool execution, and 100 concurrent sessions × 2000 event
 | liveness | `GET /v1/health` (always 200; use for k8s liveness) |
 | readiness | `GET /v1/ready` (core mount + schema; 503 while draining; use for k8s readiness) |
 | metrics | `GET /metrics` (Prometheus text 0.0.4) and `GET /v1/metrics` (JSON) |
-| drain / takeover | `POST /v1/runtime/drain`, `GET /v1/runtime/status` |
+| drain / takeover | `POST /v1/runtime/drain`, `GET /v1/runtime/status` (cmd/runtime only; `keel serve` answers 503) |
 | graceful stop | SIGTERM: stop claiming, 503 new API requests, flush SSE, send `event: drain`, close at a bounded rate; SIGINT cancels immediately |
 
 Metric families are fixed-cardinality on purpose — **never** label by tenant/session/run

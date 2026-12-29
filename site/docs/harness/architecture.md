@@ -38,7 +38,8 @@ section for those.
 │  event kinds, idempotency keys, leases/fencing, run rows, store projections  │
 └───────────────────────────────┬──────────────────────────────────────────────┘
                                 │
-                       PostgreSQL (events, run rows, tasks, blobs) + local CAS
+                       SQLite core mount (events, run rows, tasks, blobs) + local CAS
+                       (PostgreSQL is an external mount for board/superagent/plugins only)
 ```
 
 The order matters: each layer may use only the ones below it. The kernel-facing

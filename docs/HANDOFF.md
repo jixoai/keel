@@ -13,7 +13,7 @@
 >
 > **怎么用（运维速查）**
 >
-> 1. 起新进程：同一个 PG DSN、**只设 `KEEL_RUNTIME_ID`（必填，若空则用 hostname-pid）**；
+> 1. 起新进程：同一个 SQLite control DB（`cmd/runtime` 的 `sqlite:<path>`；`docs/SQLITE.md` §Handoff audit）、**只设 `KEEL_RUNTIME_ID`（必填，若空则用 hostname-pid）**；
 >    新进程 `ready` 后其 worker 只领尚未被旧 owner 持有的会话。
 > 2. 让旧进程排水：`curl -XPOST $old/v1/runtime/drain -H "Authorization: Bearer $KEEL_ADMIN_KEY" \
 >    -d '{"mode":"handoff","deadlineMs":30000}'`；旧进程立即停 claim，继续接受
@@ -46,7 +46,7 @@
 
 1. **先排水**：`POST /v1/runtime/drain {"mode":"handoff"}`（或对旧进程发 SIGTERM）；确认
    `GET /v1/runtime/status` 的 `claiming=false` 且 `inFlightRuns=0`，或等 drain 截止后租约过期。
-2. **停新进程、起旧二进制**：同一个 PG DSN；旧二进制不认新列是安全的（新列都可空/有默认，
+2. **停新进程、起旧二进制**：同一个 SQLite control DB；旧二进制不认新列是安全的（新列都可空/有默认，
    内核迁移是增量的；旧写路径不看 `read_watermark/pending_input`）。
 3. **禁并存写者**：回滚同样必须「先停新、再起旧」——旧式写者无 fence，与新 owner 并存会
    产生不受围栏约束的追加（见上文升级纪律）。
@@ -80,7 +80,7 @@
 
 ## 3. 正常交接
 
-1. **新 runtime 启动**：加载新 loadout，完成 `ready`（PG、迁移、服务图解析）。
+1. **新 runtime 启动**：加载新 loadout，完成 `ready`（SQLite control DB、迁移、服务图解析）。
 2. **旧 runtime 进入 handoff drain**：
    - 停止 claim 新 run；
    - 不再接受新的“开始执行”请求；
@@ -145,7 +145,7 @@ DSH 等外部 AgentBackend 可以自己拥有会话状态。这类会话：
 
 - SIGTERM：进入 drain（沿用现有 ops 排水）；
 - 管理面：查询 runtime/owner/epoch/loadout；
-- 测试/E2E：两个 runtime 进程共享 PG，一个 drain 后另一个 claim；
+- 测试/E2E：两个 runtime 进程共享 SQLite control DB，一个 drain 后另一个 claim；
 - 不做进程内代码热替换；不做双写账本。
 
 ## 10. P0 收敛补充
