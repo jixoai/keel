@@ -518,6 +518,11 @@ const (
 	ReasonDuplicateToolCall  Reason = "duplicate-tool-call"
 	ReasonQuota              Reason = "quota"
 	ReasonStoreFailure       Reason = "store-failure"
+	// ReasonUnreadScanTruncated: the bounded unread-input fold hit its page
+	// cap and failed closed with ErrUnreadInputScanTruncated. This is a
+	// legitimate bounded read refusal, not a persistence outage, so it keeps
+	// its own reason instead of being reported as store-failure (issue #693).
+	ReasonUnreadScanTruncated Reason = "unread-scan-truncated"
 	// ReasonKeyConflict: an idempotency key that already names a committed
 	// fact was replayed with different content. A retry of the same request is
 	// deduplication; a different request under the same key is a client bug
@@ -1155,6 +1160,11 @@ func (k *Kernel) classifyStoreError(op string, req CommitRequest, err error) err
 		return k.reject(ReasonLeaseHeld, op, req.Scope, req.Kind, req.Token, "", ErrLeaseHeld)
 	case errors.Is(err, ErrNoRunnable):
 		return k.reject(ReasonNoRunnable, op, req.Scope, req.Kind, req.Token, "", ErrNoRunnable)
+	case errors.Is(err, ErrUnreadInputScanTruncated):
+		// Fail-closed truncation is a typed refusal of the bounded read, not a
+		// persistence failure: keep errors.Is(...ErrUnreadInputScanTruncated)
+		// working while classifying/auditing it separately from store-failure.
+		return k.reject(ReasonUnreadScanTruncated, op, req.Scope, req.Kind, req.Token, err.Error(), ErrUnreadInputScanTruncated)
 	default:
 		// A transient failure keeps its marker (and skips the audit) so the
 		// commit path can replay it; the marker surfaces as one audited store

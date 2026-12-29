@@ -11,6 +11,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"runtime"
 	"strings"
 	"testing"
@@ -212,12 +213,19 @@ func TestManualCompactUsesBoundedUnresolvedCheck(t *testing.T) {
 
 // seedSQLiteCompaction writes a committed compaction event + anchored
 // checkpoint over a manually built history, returning the checkpoint so a test
-// can corrupt it. The history is:
+// can corrupt it. The history is deliberately shaped so the summarized input
+// is OUTSIDE the retained tail (kept_from_seq points past it):
 //
-//	seq1 user "ALPHA" (consumed by seq2)
+//	seq1 user "remember ALPHA" (summarized; consumed by seq2)
 //	seq2 assistant answer consuming [1]
-//	seq3 compaction event (summary "summary of ALPHA", kept_from_seq=1)
-//	checkpoint upto_seq=3 kept_from_seq=1
+//	seq3 user "later input" (tail anchor, kept_from_seq=3)
+//	seq4 compaction event (summary "summary of ALPHA", kept_from_seq=3)
+//	checkpoint upto_seq=4 kept_from_seq=3
+//
+// With kept_from_seq=1 the summarized input was replayed even when the
+// checkpoint was wrongly accepted, so a corrupt-checkpoint test could pass
+// without ever taking the fallback path; anchoring the tail at seq3 makes
+// "remember ALPHA" observable only when the checkpoint is rejected.
 func seedSQLiteCompaction(t *testing.T, st *store.Store, k *kernel.Kernel, scope kernel.Scope) kernel.Checkpoint {
 	t.Helper()
 	ctx := context.Background()
@@ -244,28 +252,37 @@ func seedSQLiteCompaction(t *testing.T, st *store.Store, k *kernel.Kernel, scope
 	}); err != nil {
 		t.Fatalf("commit assistant: %v", err)
 	}
+	if err := k.Release(ctx, lease); err != nil {
+		t.Fatalf("release: %v", err)
+	}
+	// Tail anchor at the next user message, after the summarized exchange.
+	commitInput(t, k, scope, "r-tail", "later input", "", nil)
+	lease2, err := k.ClaimScope(ctx, scope, "seed-compaction-2", time.Minute)
+	if err != nil {
+		t.Fatalf("claim 2: %v", err)
+	}
 	summary := "summary of ALPHA"
 	compRaw, err := json.Marshal(map[string]any{
 		"summary": summary, "summaryHash": kernel.CheckpointSummaryHash(summary),
-		"tokensBefore": 100, "tokensAfter": 10, "keptFromSeq": 1,
+		"tokensBefore": 100, "tokensAfter": 10, "keptFromSeq": 3,
 		"reason": "threshold", "timestamp": time.Now().UnixMilli(),
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	compRev, err := k.Commit(ctx, kernel.CommitRequest{
-		Scope: scope, Kind: kernel.KindCompaction, Token: lease.Token, Payload: compRaw,
+		Scope: scope, Kind: kernel.KindCompaction, Token: lease2.Token, Payload: compRaw,
 	})
 	if err != nil {
 		t.Fatalf("commit compaction: %v", err)
 	}
 	if err := k.SaveCheckpoint(ctx, scope, kernel.CheckpointRecord{
-		UptoSeq: compRev.Seq, KeptFromSeq: 1, Summary: summary,
+		UptoSeq: compRev.Seq, KeptFromSeq: 3, Summary: summary,
 	}); err != nil {
 		t.Fatalf("save checkpoint: %v", err)
 	}
-	if err := k.Release(ctx, lease); err != nil {
-		t.Fatalf("release: %v", err)
+	if err := k.Release(ctx, lease2); err != nil {
+		t.Fatalf("release 2: %v", err)
 	}
 	cp, found, err := k.LoadCheckpoint(ctx, scope)
 	if err != nil || !found {
@@ -308,6 +325,68 @@ type banningUnresolvedReader struct {
 func (b *banningUnresolvedReader) UnresolvedToolCalls(ctx context.Context, scope kernel.Scope) ([]kernel.ToolCallRef, error) {
 	*b.calls++
 	return nil, errors.New("UnresolvedToolCalls must not be called by manual compaction")
+}
+
+// TestSQLiteManualCompactRefusesDanglingToolCall is the always-on (SQLite)
+// counterpart of the PG-gated TestManualCompactRefusesDanglingToolCall: an
+// assistant tool call with no committed result must be refused by
+// openToolCallInView without committing a compaction event. It pins the
+// dangling-view branch so an openToolCallInView → return false mutation fails
+// in CI without KEEL_TEST_DSN.
+func TestSQLiteManualCompactRefusesDanglingToolCall(t *testing.T) {
+	st, k, scope := sqliteAgentFixture(t)
+	ctx := context.Background()
+	if err := st.UpsertTaskCardRow(ctx, store.TaskCardRow{
+		TenantID: scope.TenantID, SessionID: scope.SessionID, TaskID: uuid.New(),
+		Title: "Session", Status: "open", Origin: "session",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	commitInput(t, k, scope, "r1", "call a tool", "queue", nil)
+	lease, err := k.ClaimScope(ctx, scope, "sqlite-dangling", time.Minute)
+	if err != nil {
+		t.Fatalf("claim: %v", err)
+	}
+	assistant := agentcore.AssistantMessage{
+		RoleField:  agentcore.RoleAssistant,
+		Content:    agentcore.ContentList{agentcore.NewToolCallContent("call-open", "echo", json.RawMessage(`{"x":"y"}`))},
+		StopReason: agentcore.StopReasonToolUse,
+	}
+	raw, err := json.Marshal(assistant)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := k.Commit(ctx, kernel.CommitRequest{
+		Scope: scope, Kind: kernel.KindAssistantMessage, Token: lease.Token,
+		GenerationID: "gen-sqlite-open", Payload: raw,
+	}); err != nil {
+		t.Fatalf("commit dangling assistant: %v", err)
+	}
+	commitInput(t, k, scope, "r2", "next user", "queue", nil)
+	if err := k.Release(ctx, lease); err != nil {
+		t.Fatalf("release: %v", err)
+	}
+
+	policy := compaction.CheckpointPolicy{Enabled: true, RetainTokens: 10, ManualCompact: true}
+	runner := NewRunner(k, k, shortSummaryStream(), "fake", "fake", "", discardLog())
+	registerTestkitTools(t, runner)
+	runner.Compaction = &CompactionOptions{
+		ContextWindow: 100000,
+		Settings:      compaction.CompactionSettings{Enabled: true, KeepRecentTokens: 10},
+		Policy:        &policy,
+	}
+	manualLease, err := k.ClaimScope(ctx, scope, "sqlite-dangling-manual", time.Minute)
+	if err != nil {
+		t.Fatalf("claim manual: %v", err)
+	}
+	before := countKind(eventsOf(t, st, scope.TenantID, scope.SessionID), store.EventCompaction)
+	if _, err := runner.CompactNow(ctx, manualLease, "sqlite-manual-tool"); !errors.Is(err, ErrManualCompactToolCallOpen) {
+		t.Fatalf("CompactNow err = %v, want ErrManualCompactToolCallOpen", err)
+	}
+	after := countKind(eventsOf(t, st, scope.TenantID, scope.SessionID), store.EventCompaction)
+	if after != before {
+		t.Fatalf("dangling-tool compaction committed %d event(s)", after-before)
+	}
 }
 
 // TestManualCompactDoesNotCallUnresolvedToolCalls is the P2-3 guard/mutation
@@ -389,15 +468,51 @@ func firstUserMessageIn(msgs []agentcore.Message, needle string) bool {
 // P2-4: a corrupt checkpoint projection (empty summary, tail anchor beyond the
 // compaction, upto_seq not a compaction event) is rejected by the bounded
 // validator and the attempt streams the full log so the summarized input is
-// visible again.
+// visible again. The control subcase pins that the fixture actually observes a
+// usable checkpoint (the summarized input stays hidden); without it a stubbed
+// accept-all validator would keep the other subcases green.
 func TestSQLiteCorruptCheckpointFallsBack(t *testing.T) {
 	cases := []struct {
-		name    string
-		corrupt string
+		name     string
+		corrupt  func(t *testing.T, st *store.Store, tenant uuid.UUID, ctx context.Context, guardSeq int64)
+		problem  string // exact checkpointProblemBounded reason; "" for the valid control
+		fallback bool
 	}{
-		{name: "empty summary", corrupt: `UPDATE checkpoints SET summary = '', summary_hash = ''`},
-		{name: "tail anchor beyond upto", corrupt: `UPDATE checkpoints SET kept_from_seq = 999999`},
-		{name: "upto is not a compaction", corrupt: `UPDATE checkpoints SET upto_seq = 2`},
+		{
+			name: "empty summary",
+			corrupt: func(t *testing.T, st *store.Store, tenant uuid.UUID, ctx context.Context, _ int64) {
+				t.Helper()
+				execCorrupt(t, st, tenant, ctx, `UPDATE checkpoints SET summary = '', summary_hash = ''`)
+			},
+			problem:  "empty summary",
+			fallback: true,
+		},
+		{
+			name: "tail anchor beyond upto",
+			corrupt: func(t *testing.T, st *store.Store, tenant uuid.UUID, ctx context.Context, _ int64) {
+				t.Helper()
+				execCorrupt(t, st, tenant, ctx, `UPDATE checkpoints SET kept_from_seq = 999999`)
+			},
+			problem:  "tail anchor is not before the compaction event",
+			fallback: true,
+		},
+		{
+			name: "upto is not a compaction",
+			corrupt: func(t *testing.T, st *store.Store, tenant uuid.UUID, ctx context.Context, guardSeq int64) {
+				t.Helper()
+				// guardSeq is the committed "continue" user message: above
+				// kept_from_seq and not a compaction event.
+				execCorrupt(t, st, tenant, ctx, fmt.Sprintf(`UPDATE checkpoints SET upto_seq = %d`, guardSeq))
+			},
+			problem:  "compaction event is missing",
+			fallback: true,
+		},
+		{
+			name:     "control valid checkpoint uses summary",
+			corrupt:  func(*testing.T, *store.Store, uuid.UUID, context.Context, int64) {},
+			problem:  "",
+			fallback: false,
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -410,18 +525,43 @@ func TestSQLiteCorruptCheckpointFallsBack(t *testing.T) {
 				t.Fatal(err)
 			}
 			seedSQLiteCompaction(t, st, k, scope)
-			if err := st.TenantTransaction(ctx, scope.TenantID, func(tx storage.Tx) error {
-				_, err := tx.Exec(ctx, tc.corrupt)
-				return err
-			}); err != nil {
-				t.Fatalf("corrupt checkpoint (%s): %v", tc.name, err)
+			guardSeq := commitInput(t, k, scope, "r-guard", "continue", "", nil)
+			tc.corrupt(t, st, scope.TenantID, ctx, guardSeq)
+
+			// Assert the validator's own reason, not only the attempt's
+			// transcript: a deleted specific branch must change the reason
+			// even if another branch also rejects the row.
+			cp, found, err := k.LoadCheckpoint(ctx, scope)
+			if err != nil || !found {
+				t.Fatalf("load corrupted checkpoint = (found=%v, err=%v)", found, err)
 			}
-			commitInput(t, k, scope, "r-guard", "continue", "", nil)
+			probe := NewRunner(k, k, FakeStream(), "fake", "fake", "", discardLog())
+			problem, err := probe.checkpointProblemBounded(ctx, scope, cp, 0, true, 0)
+			if err != nil {
+				t.Fatalf("checkpointProblemBounded: %v", err)
+			}
+			if problem != tc.problem {
+				t.Fatalf("checkpointProblemBounded = %q, want %q", problem, tc.problem)
+			}
+
 			msgs := execSQLiteAttempt(t, st, k, scope)
-			if !transcriptContains(msgs, "remember ALPHA") {
-				t.Fatalf("corrupt checkpoint (%s) truncated the summarized input instead of falling back", tc.name)
+			visible := transcriptContains(msgs, "remember ALPHA")
+			if visible != tc.fallback {
+				t.Fatalf("summarized input visible = %v (fallback=%v), want %v", visible, tc.fallback, tc.fallback)
 			}
 		})
+	}
+}
+
+// execCorrupt applies one checkpoint corruption statement in a tenant
+// transaction.
+func execCorrupt(t *testing.T, st *store.Store, tenant uuid.UUID, ctx context.Context, stmt string) {
+	t.Helper()
+	if err := st.TenantTransaction(ctx, tenant, func(tx storage.Tx) error {
+		_, err := tx.Exec(ctx, stmt)
+		return err
+	}); err != nil {
+		t.Fatalf("corrupt checkpoint (%s): %v", stmt, err)
 	}
 }
 
