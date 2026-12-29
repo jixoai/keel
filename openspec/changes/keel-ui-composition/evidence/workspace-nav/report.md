@@ -1,87 +1,61 @@
 # workspace-nav Weight decomposition — evidence (#717)
 
-Branch: `refactor/weights-workspace-nav` (based on `feat/ui-composition-doctrine`).
-Domain: `web/src/weights/workspace-nav/` (12 pure machines, manifest, kit faces) +
-`web/src/data/work-navigation-view.ts` (view seam) + 5 domain screens consuming
-the machines.
+- Branch: `refactor/weights-workspace-nav`
+- Base commit: `38d57f63e` (PR #720 doctrine contract)
+- Code commit: `bbf4433f0` (PR #727 review fixes; supersedes `3e60d6687`/`eb3e667c9`)
+- Domain: `web/src/weights/workspace-nav/` (12 pure machines, manifest, facts-driven kit faces, fixtures, domain runtime seam) + 5 domain screens consuming the controllers.
+- Generated: 2026-12-30
 
-## Pure state machines (`import type` only)
+## Delivered (review fixes)
 
-| Weight id | Machine file | States |
+- **Controllers are the render authority**: every screen branch reads `controller.state()`; controllers are derived from live facts through `createDerivedWeightController` (`web/src/weights/workspace-nav/runtime.ts`, sanctioned domain seam). All `untracked(() => dispatch facts)` effects and duplicate `*StateOf()` calls are gone from screens.
+- **Mutations dispatch events with real ports**: mode select/query/search/clear-search/sandbox open-close (work-navigation); roster toggle/expand/load-more/teams-slow grace (roster); project-create open/close/submit/invalid/failed/success/reset-draft/open-sheet/close-sheet (project-create); row hover/focus/menu (row-interaction, per row key); project-group toggle/located (project-bot-group); columns width-sidebar/width-side-pane persistence; session-list query/search/clear-search/refresh; session-source select; draft abandon-open/cancel/confirm; status-pane session-activated/plugins-retry/refresh-deliverables/preview-open/close.
+- **Faces compose in production**: `WorkNavigationFace`, `WorkModeFace`, `RosterFace`, `RosterEntryFace`, `ProjectCreateFace`, `ProjectBotGroupFace` (work-navigation), `WorkDraftPanelFace` (work-draft-panel), `SessionListFace` + `SessionSourceFace` (session-list), `SessionStatusPaneFace` (session-status-pane), `WorkspaceColumnsFace` (workspace-columns), `RowInteractionFace` (session-list/work-navigation). Faces take facts only; no `state?:` prop bypass anywhere.
+- **Harness/tests drive facts, not state**: `weights.harness.tsx` passes `fixtures.ts` facts; `weights.tui.test.tsx` asserts machine-derived `*-face-<machineState>` markers for every declared state of all 12 Weights and checks a forged sibling-state marker is absent; negative control proves a forged marker fails `waitFor`.
+- **Machine semantics fixed**: `rosterStateOf` puts `empty` before team-index degradation (count 0 → empty even with unreadable/failed/slow teams; tests both orders); `abandon-cancel` returns the pre-dialog state (`resume`, default `open`, never `created-retry`); `session-status-pane` emits `load-plugins`/`ensure-deliverables` only on `session-activated` (facts sync emits no effects — no refetch loop); `workspace-columns` claims no pane-toggle/pane-close event (the intent is the shell's prop); dead events removed across machines.
+- **View seam**: moved from `web/src/data/work-navigation-view.ts` → `web/src/weights/workspace-nav/runtime.ts` (runtime.ts is the sanctioned seam; no hiding in data/); four dead duplicate width signals deleted.
+- **SessionList denied detection** uses the capability gate (`permissionsLoaded() && !can("session.read")`), not a message regex.
+- Manifest: `web/src/weights/workspace-nav/manifest.ts` `domainWeights` (12 entries, every state mapped to a PreviewStateId); registry up to date.
+
+## Wired vs not (honest)
+
+| Weight | Wired? | Notes |
 |---|---|---|
-| `workspace-nav.work-navigation` | `work-navigation.machine.ts` | denied, loading, unavailable, error, empty, ready |
-| `workspace-nav.work-mode` | `work-mode.machine.ts` | bots, projects, sessions |
-| `workspace-nav.roster` | `roster.machine.ts` | denied, error, loading, teams-unreadable, teams-failed, teams-slow, empty, ready |
-| `workspace-nav.roster-entry` | `roster-entry.machine.ts` | collapsed, permission, loading, error, empty, ready |
-| `workspace-nav.project-create` | `project-create.machine.ts` | closed, open, submitting, error, icon-unavailable |
-| `workspace-nav.work-draft-panel` | `work-draft-panel.machine.ts` | closed, open, submitting, error, created-retry, denied, abandon-confirm |
-| `workspace-nav.session-list` | `session-list.machine.ts` | loading, ready, empty, search-empty, error, denied, refreshing |
-| `workspace-nav.session-source` | `session-source.machine.ts` | all, mine, shared |
-| `workspace-nav.session-status-pane` | `session-status-pane.machine.ts` | empty, ready, plugins-loading, plugins-denied, plugins-error, deliverables-loading, deliverables-denied, deliverables-error, deliverables-empty, preview-open |
-| `workspace-nav.workspace-columns` | `workspace-columns.machine.ts` | single-column, split, split-with-side-pane |
-| `workspace-nav.row-interaction` | `row-interaction.machine.ts` | rest, hover, focus, menu-open |
-| `workspace-nav.project-bot-group` | `project-bot-group.machine.ts` | collapsed, expanded, auto-expanded |
+| work-navigation | YES | derived state drives every phase branch; query/search/clear-search/sandbox events → port; face mounted |
+| work-mode | YES | derived tab state; select → mode port (persist-mode/clear-selection/ensure-data) |
+| roster | YES | derived phase (empty-first); toggle/expand/load-more/teams-slow → port; face renders error/empty/denied/team degradation |
+| roster-entry | YES | derived per expanded group (permission/loading/error/empty/ready); face renders all rows |
+| project-create | YES | derived phase drives Sheet open/submit; every mutation dispatches; port resets draft/sets error/toggles submitting |
+| work-draft-panel | PARTIAL | derived phase + abandon open/cancel/confirm dispatch + port; composer submit lifecycle stays the store's |
+| session-list | YES | derived phase drives faces; query/search/clear-search/refresh via dispatch+port; source select via dispatch+port; row hover/focus via per-row controller |
+| session-source | YES | derived source from seam; select dispatch sets source through port; face marker mounted |
+| session-status-pane | PARTIAL | derived phase for plugin/deliverables/preview branches; session-activated/plugins-retry/refresh-deliverables/preview open/close via dispatch+port; DeliverablesSection keeps its own rows/preview card body |
+| workspace-columns | PARTIAL | derived layout phase drives single/split/split-with-side-pane; width commits dispatch persist-width; 4 per-instance measured-width signals remain (layout measurement, baseline-covered) |
+| row-interaction | YES | per-row cached derived controller; hover/focus/menu events update seam facts through port; marker mounted per row |
+| project-bot-group | YES | per-group cached derived controller; toggle/located dispatch updates seam facts through port; marker mounted per group |
 
-Manifest: `web/src/weights/workspace-nav/manifest.ts` exports
-`domainWeights: WeightMeta[]`; every machine state is mapped to a
-solid-glass `PreviewStateId` (bidirectional, asserted by the machine test and
-the composition lint). Registry updated via `node scripts/gen-weight-registry.mjs`.
+## Gates (real output at code commit `bbf4433f0`)
 
-## Components
+- `cd web && nsh check` → No type errors in .
+- `nsh test --target tui src/weights/workspace-nav/machines.test.ts` → 18 passed, 0 failed
+- `nsh test --target tui src/weights/workspace-nav/weights.tui.test.tsx` → 8 passed, 0 failed
+- `nsh test --target tui src/screens/work-navigation.test.tsx` → 18 passed, 0 failed
+- `nsh test --target tui src/screens/workspace-s2c.web.test.tsx` → 10 passed, 0 failed
+- `nsh test --target tui src/screens/session-freeze.tui.test.tsx src/screens/share.tui.test.tsx` → 8 passed, 0 failed
+- `nsh test --target tui src/screens/app-shell-s2a.tui.test.tsx src/screens/work-icon-tickets.test.tsx` → 15 passed, 0 failed
+- `nsh test --target tui src/screens/conversation.tui.test.tsx` → 19 passed, 0 failed
+- `nsh test --target tui src/screens/books/bots-teams.tui.test.tsx` → 41 passed, 2 skipped (2 pre-existing skips), 0 failed
+- `node scripts/gen-weight-registry.mjs --check` → up to date (2 domains: example, workspace-nav)
+- `node scripts/ui-composition-lint.mjs --web web` → 0 new violations (baseline 435; 20 resolved; 13 weights registered; 23 weight files)
+- `node scripts/ui-doctrine-lint.mjs --web web` → 0 new violations (baseline 585; 1 resolved)
+- `node scripts/i18n-lint.mjs --web web` → fresh 0, structural 0 (baseline 2911, resolved 13)
+- `node scripts/ui-alignment.mjs --web web` → clean
+- `git diff --check` → clean
 
-- `web/src/weights/workspace-nav/faces.tsx` — kit-only Weight faces driven by
-  `createWeightController` (WorkNavigationFace, RosterFace, RosterEntryFace,
-  WorkModeFace, ProjectCreateFace, SessionListFace, SessionStatusPaneFace,
-  RowInteractionFace, ProjectBotGroupFace).
-- `web/src/screens/work-navigation.tsx`, `work-draft-panel.tsx`,
-  `session-list.tsx`, `session-status-pane.tsx`, `workspace-columns.tsx` —
-  Page-Content screens that sync live facts into the machines
-  (`untracked` dispatch in effects), read the derived state for every face,
-  and route mutations through machine events (mode select/query change/sandbox
-  open-close/roster toggle-expand/load-more/abandon flow/refresh/source
-  select/plugin + deliverables facts/pane toggle/width persist/row interaction/
-  project group toggle).
+## UNCOVERED / risks
 
-## Tests (run in this worktree)
-
-- `web/src/weights/workspace-nav/machines.test.ts` — 18 table-driven cases:
-  every machine's states/initial, meta mapping bidirectional, every
-  `(state, event)` transition, rejected-path codes, effects and reachability.
-- `web/src/weights/workspace-nav/weights.tui.test.tsx` — 7 TUI cases mounting
-  the production faces per machine state (incl. negative control).
-- Domain screens: `work-navigation.test.tsx` (18), `workspace-s2c.web.test.tsx`
-  (10), `session-freeze.tui.test.tsx` + `share.tui.test.tsx` (8),
-  `app-shell-s2a.tui.test.tsx` + `work-icon-tickets.test.tsx` (23) — all pass.
-
-## Gates
-
-- `cd web && nsh check` → No type errors.
-- `node scripts/ui-composition-lint.mjs --web web` → 0 new violations
-  (13 registered Weights; 20 stock baseline entries resolved by this domain's
-  moved signals; baseline untouched since the doctrine PR owns it).
-- `node scripts/gen-weight-registry.mjs --check` → up to date.
-- `node scripts/i18n-lint.mjs --web web` → fresh 0, structural 0.
-- `node scripts/kit-size-lint.mjs --web web` → clean.
-- `node scripts/kit-icon-lint.mjs --web web` → clean.
-- `node scripts/kit-imports.mjs --web web` → clean.
-- `git diff --check` → clean.
-
-## UNCOVERED / residuals
-
-- The status pane's deliverables error/denied/empty faces are machine-derived
-  in the screen branch (`phase() === "deliverables-*"`); the pane's TUI
-  fixtures cover the empty + plugins/deliverables loading faces, while
-  deliverables error/denied remain covered by the machine table and the
-  existing `workspace-s2c` deliverable checks (not a fresh per-state TUI
-  fixture for this pane in this change).
-- WorkspaceColumns retains four per-instance layout signals (measured widths
-  + restore flag) because layout measurement is per-mount and must not leak
-  across instances; the layout phase (`single-column` / `split` /
-  `split-with-side-pane`) and pane-intent/width-persist effects are machine
-  derived. The composition baseline keeps those prior entries (the domain's
-  other 20 signal declarations were removed).
-- `data/work-navigation-view.ts` is the injected seam for non-enumerable view
-  facts (expanded employee, paging limits, row hover/focus/menu facts, project
-  group facts, sheet submitting flag, sandbox target id, list query/filter,
-  abandon dialog flag). It preserves prior durable behavior (`teamsSlow`
-  grace, logout clearing via the store-owned `workNavigation.*`).
+- Status pane: deliverables denied/error/empty faces exist in the machine table and `SessionStatusPaneFace`, but the pane's TUI fixtures cover empty/plugins-loading/deliverables-loading only (no fresh per-state fixture for deliverables-denied/error/empty).
+- `workspace-columns.tsx` keeps 4 per-instance layout signals (measured widths + restore flag) because layout measurement is per-mount; layout phase and width persistence are machine-derived.
+- Baseline not tightened (`--update-baseline` skipped) to avoid cross-lane conflicts; note the 20 resolved entries for the merge lane.
+- `weights/workspace-nav/runtime.ts` (sanctioned runtime seam) owns non-enumerable view values: expanded employee id, roster page limits, session-list query/source/refreshing, abandon flag, project-create submitting flag, sandbox target, row interaction facts, project group facts, teamsSlow grace flag.
+- `tasks.md` 1.1 not ticked (shared cross-lane file).

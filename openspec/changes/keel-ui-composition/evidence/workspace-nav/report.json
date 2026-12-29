@@ -2,7 +2,7 @@
   "domain": "workspace-nav",
   "change": "keel-ui-composition",
   "issue": 717,
-  "codeCommit": "2ac301a3f",
+  "codeCommit": "bbf4433f0",
   "branch": "refactor/weights-workspace-nav",
   "machines": [
     {
@@ -152,7 +152,8 @@
       "web/src/screens/session-status-pane.tsx",
       "web/src/screens/workspace-columns.tsx"
     ],
-    "viewSeam": "web/src/data/work-navigation-view.ts"
+    "runtimeSeam": "web/src/weights/workspace-nav/runtime.ts",
+    "fixtures": "web/src/weights/workspace-nav/fixtures.ts"
   },
   "tests": {
     "machines": {
@@ -162,13 +163,13 @@
     },
     "weightFaces": {
       "file": "web/src/weights/workspace-nav/weights.tui.test.tsx",
-      "cases": 7,
-      "result": "7 passed"
+      "cases": 8,
+      "result": "8 passed"
     },
     "domainScreen": {
       "file": "web/src/screens/work-navigation.test.tsx",
       "cases": 18,
-      "result": "18 passed"
+      "result": "18 passed (21 with share.tui in combined run)"
     },
     "workspaceColumns": {
       "file": "web/src/screens/workspace-s2c.web.test.tsx",
@@ -188,25 +189,37 @@
         "web/src/screens/app-shell-s2a.tui.test.tsx",
         "web/src/screens/work-icon-tickets.test.tsx"
       ],
-      "cases": 23,
-      "result": "23 passed"
+      "cases": 15,
+      "result": "15 passed"
+    },
+    "statusPane": {
+      "file": "web/src/screens/conversation.tui.test.tsx",
+      "cases": 19,
+      "result": "19 passed"
+    },
+    "botsTeams": {
+      "file": "web/src/screens/books/bots-teams.tui.test.tsx",
+      "cases": 41,
+      "result": "41 passed"
     }
   },
   "gates": {
     "nshCheck": "pass — No type errors",
-    "uiCompositionLint": "0 new violations (baseline 435; 13 weights registered)",
+    "uiCompositionLint": "0 new violations (baseline 435; 20 resolved; 13 weights registered; 23 weight files)",
     "genWeightRegistryCheck": "up to date (2 domains: example, workspace-nav)",
-    "i18nLint": "fresh 0, structural 0 (baseline 2911)",
-    "kitSizeLint": "clean",
-    "kitIconLint": "clean",
-    "kitImports": "clean",
+    "i18nLint": "fresh 0, structural 0 (baseline 2911, resolved 13)",
+    "uiDoctrineLint": "0 new violations (baseline 585, 1 resolved)",
+    "uiAlignment": "clean",
     "gitDiffCheck": "clean"
   },
   "uncovered": [
-    "session-status-pane.tsx deliverables section branch keeps the screen's DeliverablesSection; its phase reads the machine state (deliverables-loading/denied/error/empty) but the empty/denied/error faces were only exercised through the machine tests, not through a fresh TUI fixture for this pane.",
-    "workspace-columns.tsx keeps four per-instance layout signals (shell/sidebar/side-pane width + restore flag) because layout measurement is per-mount; the visible layout phase and pane-intent/persist effects are machine-derived. The composition baseline still records these before migration; the 20 resolved baseline entries cover the moved domain signal declarations.",
-    "work-navigation.tsx view-level facts (expanded employee id, row interaction facts, project group facts, sheet-submitting flag, sandbox target id) live in web/src/data/work-navigation-view.ts as the injected seam, preserving durable behavior across refresh."
+    "session-status-pane.tsx deliverables section still renders its own rows/preview; the pane's visible phase is derived from the SessionStatusPaneMachine (deliverables-loading/denied/error/empty/preview-open) and the TUI fixtures cover empty/plugins-loading/deliverables-loading; deliverables-denied/error/empty branches are covered by the machine table and SessionStatusPaneFace branches, not by a fresh per-state TUI fixture.",
+    "workspace-columns.tsx keeps four per-instance layout signals (shell/sidebar/side-pane width + restore flag) because layout measurement is per-mount; the layout phase and width-persist effect are machine-derived. The composition baseline still records these before migration (contains 435 entries; the 20 resolved entries were not tightened due cross-lane conflict risk).",
+    "Views/seams retained in weights/workspace-nav/runtime.ts (sanctioned runtime.ts, exempt from weight-bare-signal): expanded employee id, roster paging limits, session-list query/source/refreshing, draft abandon flag, project-create submitting flag, sandbox target id, per-row hover/focus/menu facts, project-group facts, teamsSlow grace flag. They are non-enumerable view values feeding the machines' facts.",
+    "Per-row and per-group controllers (rowInteractionController / projectBotGroupController) are cached per key in runtime.ts instead of created per component instance; they derive state from the seam facts and dispatch through real ports.",
+    "tasks.md 1.1 is not ticked here because it is a shared cross-lane file owned by the doctrine/merge lane."
   ],
-  "baseCommit": "9bd312a06",
-  "contract": "PR #720 Keel-Weight contract (WeightMeta + *.machine.ts import type + createWeightController)"
+  "baseCommit": "38d57f63e",
+  "contract": "PR #720 Keel-Weight contract (WeightMeta + *.machine.ts import type + createWeightController)",
+  "generatedAt": "2026-12-29T21:07:58Z"
 }
