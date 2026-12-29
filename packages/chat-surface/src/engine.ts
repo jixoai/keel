@@ -27,6 +27,7 @@ import {
   type ApplyResult,
   type ProjectionOptions,
 } from "./projection";
+import { isTurnBoundaryEvent } from "./events";
 
 export type EngineOptions = ProjectionOptions;
 
@@ -108,6 +109,9 @@ export interface WindowState {
   /** True while an older or newer page request is in flight. */
   loadingOlder: boolean;
   loadingNewer: boolean;
+  /** Number of raw events retained in the engine's window cache: bounded by
+   * the retained turns, not the session length (jixoai/keel#687 P1). */
+  retainedEventCount?: number;
 }
 
 export interface WindowedAttachOptions extends AttachOptions {
@@ -143,14 +147,16 @@ export class ChatSurfaceEngine implements SurfaceEngine {
   /** Windowed mode cursors/metadata (jixoai/keel#681). */
   private hasOlder = false;
   private hasNewer = false;
-  private firstOrdinalValue = 1;
   private loadingOlderValue = false;
   private loadingNewerValue = false;
   private windowedAttached = false;
   private windowedOptions: WindowedAttachOptions = {};
   private headBoundarySeq = 0;
   private tailBoundarySeq = 0;
-  private retryableEvents: WireEvent[] = [];
+  /** End seq of the retained contiguous prefix while a tail gap exists
+   * (turns evicted by an older-page slide, or a live slide across a gap);
+   * 0 when the retained window has no gap (jixoai/keel#687). */
+  private gapCursorSeq = 0;
 
   private attachToken = 0;
   private attachedSource: EventSource | null = null;
@@ -199,14 +205,32 @@ export class ChatSurfaceEngine implements SurfaceEngine {
   }
 
   apply(event: WireEvent): ApplyResult {
-    // Windowed mode: while a prepended older page has pushed the retained
-    // window off the live tail, a committed event at the tail (a new turn, a
-    // live assistant/tool row) still belongs to the conversation: apply it by
-    // sliding the window to the newest side (the oldest turns leave), so live
-    // tail growth always lands and every send keeps its running turn visible.
-    if (this.windowedAttached && this.projection.retainedEndSeq() < this.projection.lastSeq) {
-      const end = this.projection.retainedEndSeq();
-      if (typeof event.seq === "number" && event.seq > end) {
+    const result = this.applyEvent(event, true);
+    return result;
+  }
+
+  /**
+   * Windowed-aware single-event apply. While a prepended older page has pushed
+   * the retained window off the live tail (a cut exists and the event is not
+   * already landing on a retained open tail turn), a committed live event at
+   * the tail slides the retained window to the newest side (the oldest turns
+   * leave) so live tail growth always lands and every send keeps its running
+   * turn visible. The gap this creates is NOT hidden: the engine keeps the gap
+   * cursor and reports hasNewer, so the tail sentinel/loadNewer can fill the
+   * missing turns (jixoai/keel#687 P1-2).
+   */
+  private applyEvent(event: WireEvent, notify: boolean): ApplyResult {
+    const seq = event?.seq;
+    if (this.windowedAttached) {
+      const cut = this.projection.retainedCutExclusive();
+      if (
+        cut > 0 &&
+        typeof seq === "number" &&
+        Number.isFinite(seq) &&
+        seq > this.projection.lastSeq &&
+        !this.projection.allowsBeyondRetainedCut(seq)
+      ) {
+        const gapCursor = cut - 1;
         const merged = dedupeBySeq([...this.retainedEvents(), event]);
         const firstOrdinal = this.projection.firstOrdinal();
         this.projection.resetRetainedTailBound();
@@ -217,9 +241,10 @@ export class ChatSurfaceEngine implements SurfaceEngine {
         });
         this.retainedEventCache = [];
         this.rememberEvents(merged);
-        this.hasNewer = false;
-        this.tailBoundarySeq = 0;
-        this.notify();
+        this.gapCursorSeq = gapCursor;
+        this.hasNewer = true;
+        this.tailBoundarySeq = cut;
+        if (notify) this.notify();
         return "applied";
       }
     }
@@ -229,7 +254,7 @@ export class ChatSurfaceEngine implements SurfaceEngine {
     }
     // The projection's onApplied hook clears the partial for every applied
     // boundary, including the gap-buffer events this call flushes.
-    if (result === "applied" || result === "buffered") this.notify();
+    if (notify && (result === "applied" || result === "buffered")) this.notify();
     if (result === "buffered") this.scheduleResync();
     return result;
   }
@@ -246,6 +271,23 @@ export class ChatSurfaceEngine implements SurfaceEngine {
   }
 
   applyMany(events: readonly WireEvent[]): number {
+    if (events.length === 0) return 0;
+    if (this.windowedAttached) {
+      // Windowed resync pages go through the same per-event path so the
+      // retained cache, cut/gap state and live-slide semantics stay exact
+      // (jixoai/keel#687 P1-3).
+      const ordered = [...events].sort((a, b) => a.seq - b.seq);
+      let applied = 0;
+      let changed = false;
+      for (const event of ordered) {
+        const result = this.applyEvent(event, false);
+        if (result === "applied") applied += 1;
+        if (result === "applied" || result === "buffered") changed = true;
+      }
+      if (changed) this.notify();
+      if (this.projection.needsResync()) this.scheduleResync();
+      return applied;
+    }
     const applied = this.projection.applyMany(events);
     if (applied > 0) this.notify();
     if (this.projection.needsResync()) this.scheduleResync();
@@ -403,6 +445,26 @@ export class ChatSurfaceEngine implements SurfaceEngine {
   // Windowed streaming mode (jixoai/keel#681)
   // ---------------------------------------------------------------------
 
+  /** Read-only gap state for tests/observability (jixoai/keel#687): the end
+   * seq of the retained contiguous prefix while a tail gap exists (0 = none). */
+  gapCursor(): number {
+    return this.gapCursorSeq;
+  }
+
+  /** Inclusive seq ranges of the retained turns (jixoai/keel#687 P1/P2):
+   * the core's cache and the web adaptor's per-turn indexes are bounded by
+   * these ranges rather than by the watermark (an open tail kept across a
+   * sliding gap leaves evicted turns outside every range). */
+  retainedSeqRanges(): Array<{ start: number; end: number }> {
+    return this.projection.retainedEventRanges();
+  }
+
+  /** Retained raw event cache size (test/evidence hook for the bounded window:
+   * an open tail must not grow the cache with evicted turns). */
+  retainedEventCount(): number {
+    return this.retainedEventCache.length;
+  }
+
   /** Current windowed-mode state (see WindowState). */
   windowState(): WindowState {
     const view = this.projection.view();
@@ -421,6 +483,7 @@ export class ChatSurfaceEngine implements SurfaceEngine {
       tailBoundarySeq: this.retainedTailBoundary(),
       loadingOlder: this.loadingOlderValue,
       loadingNewer: this.loadingNewerValue,
+      retainedEventCount: this.retainedEventCache.length,
     };
   }
 
@@ -437,7 +500,7 @@ export class ChatSurfaceEngine implements SurfaceEngine {
     this.windowedAttached = true;
     this.hasOlder = false;
     this.hasNewer = false;
-    this.firstOrdinalValue = 1;
+    this.gapCursorSeq = 0;
     this.detachInternal(false);
     const token = (this.attachToken += 1);
     this.attachedSource = source;
@@ -536,15 +599,17 @@ export class ChatSurfaceEngine implements SurfaceEngine {
     const pageTurns = this.windowedOptions.pageTurns ?? this.projection.pageTurns;
     // A prepended (older) window may have dropped the newest turns: page
     // newer from the retained end, not from the watermark (events beyond it
-    // were already applied and must not be re-applied as a gap).
+    // were already applied and must not be re-applied as a gap). When a tail
+    // gap exists (older prepends evicted turns, or a live slide crossed a
+    // gap), page from the end of the retained contiguous prefix so the missing
+    // turns are filled in order (jixoai/keel#687).
+    const cut = this.projection.retainedCutExclusive();
+    const gapCursor = this.gapCursorSeq > 0 ? this.gapCursorSeq : cut > 0 ? cut - 1 : 0;
+    const inGap = gapCursor > 0;
     const after = this.projection.retainedEndSeq();
-    // When the retained window has not dropped the newest turns (newestSeq is
-    // the watermark), its last turn may be a partial segment that ran.ts...:
-    // page from the start of the newest retained turn instead, so the first
-    // newer page re-delivers that whole turn (idempotently deduped) and the
-    // new page is FULL turns.
     const newestTurnStart = this.projection.newestTurnStartSeq();
-    const cursor = this.projection.retainedEndSeq() < this.projection.lastSeq ? after : newestTurnStart - 1;
+    const tailCursor = after < this.projection.lastSeq ? after : newestTurnStart - 1;
+    const cursor = inGap ? gapCursor : tailCursor;
     this.loadingNewerValue = true;
     this.notify();
     try {
@@ -554,24 +619,41 @@ export class ChatSurfaceEngine implements SurfaceEngine {
       // A cursor placed at the newest retained turn's start re-delivers that
       // turn (deduped); the tail sentinel belongs before the first NEW turn.
       const boundarySeq =
-        cursor > 0 && cursor === newestTurnStart - 1
+        !inGap && cursor > 0 && cursor === newestTurnStart - 1
           ? secondTurnBoundarySeq(page.events) || boundaryBefore
           : boundaryBefore;
       const added = this.applyNewerPage(page);
-      if (boundarySeq > 0) {
-        // The tail sentinel sits before the turns this page added (they
-        // appear after it in ledger order, pushing it out of view when the
-        // reader follows the bottom).
-        this.tailBoundarySeq = boundarySeq;
+      if (inGap) {
+        if (page.hasNewer) {
+          // The page filled part of the gap; the rest stays reachable from the
+          // page's last emitted seq.
+          this.gapCursorSeq = page.nextAfterSeq > 0 ? page.nextAfterSeq : cursor;
+          this.hasNewer = true;
+          if (boundarySeq > 0) this.tailBoundarySeq = boundarySeq;
+        } else {
+          // The gap is closed: the retained window now reaches the live tail
+          // (reset the cut so live frames apply directly again).
+          this.gapCursorSeq = 0;
+          this.projection.resetRetainedTailBound();
+          this.tailBoundarySeq = 0;
+          this.hasNewer = false;
+        }
+      } else {
+        if (boundarySeq > 0) {
+          // The tail sentinel sits before the turns this page added (they
+          // appear after it in ledger order, pushing it out of view when the
+          // reader follows the bottom).
+          this.tailBoundarySeq = boundarySeq;
+        }
+        if (!page.hasNewer) {
+          // Reaching the live tail: the retained window now covers the newest
+          // committed events, so live frames apply directly again and there is
+          // no tail sentinel row to place.
+          this.projection.resetRetainedTailBound();
+          this.tailBoundarySeq = 0;
+        }
+        this.hasNewer = page.hasNewer;
       }
-      if (!page.hasNewer) {
-        // Reaching the live tail: the retained window now covers the newest
-        // committed events, so live frames apply directly again and there is
-        // no tail sentinel row to place.
-        this.projection.resetRetainedTailBound();
-        this.tailBoundarySeq = 0;
-      }
-      this.hasNewer = page.hasNewer;
       this.hasOlder = page.hasOlder || this.hasOlder || added > 0;
       return { loadedTurns: added, hasOlder: this.hasOlder, hasNewer: this.hasNewer, skipped: false };
     } finally {
@@ -591,11 +673,17 @@ export class ChatSurfaceEngine implements SurfaceEngine {
    * retained window (a partials toggle / stream restart). The loaded older
    * pages stay; a fresh reconnect gap is filled from the watermark. */
   async reattachStream(source: EventSource, options: { partials?: boolean } = {}): Promise<() => void> {
-    if (!this.windowedAttached || this.attachedSource !== source) {
+    if (!this.windowedAttached) {
       return this.attachWindowed(source, { ...this.windowedOptions, ...options });
     }
-    // Detach only the current stream, keeping cursors/window state.
-    this.attachToken += 1;
+    if (
+      this.attachedSource !== source &&
+      sourceIdentity(this.attachedSource) !== sourceIdentity(source)
+    ) {
+      // A different session source cannot reuse this window: rebuild it.
+      return this.attachWindowed(source, { ...this.windowedOptions, ...options });
+    }
+    this.attachedSource = source;
     const token = (this.attachToken += 1);
     if (this.cancelStream) {
       const cancel = this.cancelStream;
@@ -622,7 +710,7 @@ export class ChatSurfaceEngine implements SurfaceEngine {
     this.projection.setConnection("open");
     this.notify();
     const cancel = source.stream({
-      after: this.projection.retainedEndSeq(),
+      after: this.projection.lastSeq,
       partials: options.partials === true,
       onEvent: (event) => {
         this.apply(event);
@@ -676,7 +764,10 @@ export class ChatSurfaceEngine implements SurfaceEngine {
   private retainedTailBoundary(): number {
     if (!this.windowedAttached || this.tailBoundarySeq <= 0) return 0;
     const end = this.projection.retainedEndSeq();
-    return this.tailBoundarySeq <= end ? this.tailBoundarySeq : 0;
+    if (this.tailBoundarySeq <= end) return this.tailBoundarySeq;
+    // A gap boundary sits right after the retained contiguous prefix.
+    if (this.hasNewer && this.tailBoundarySeq === end + 1) return this.tailBoundarySeq;
+    return 0;
   }
 
   // ---------------------------------------------------------------------
@@ -706,7 +797,11 @@ export class ChatSurfaceEngine implements SurfaceEngine {
     this.resyncChain = this.resyncChain
       .then(async () => {
         if (token !== this.attachToken) return;
-        await this.fillFromSource(source, this.attachedOptions, token);
+        if (this.windowedAttached) {
+          await this.fillWindowFromSource(source, token, { initial: false });
+        } else {
+          await this.fillFromSource(source, this.attachedOptions, token);
+        }
       })
       .catch(() => {
         // The next "open" transition (or an explicit attach) retries.
@@ -722,7 +817,7 @@ export class ChatSurfaceEngine implements SurfaceEngine {
       if (token !== this.attachToken) return;
       if (!Array.isArray(events) || events.length === 0) break;
       const before = this.projection.lastSeq;
-      const applied = this.projection.applyMany(events);
+      const applied = this.windowedAttached ? this.applyMany(events) : this.projection.applyMany(events);
       appliedTotal += applied;
       if (applied === 0 && this.projection.lastSeq === before) break;
       if (events.length < limit) break;
@@ -759,6 +854,41 @@ export class ChatSurfaceEngine implements SurfaceEngine {
     };
   }
 
+  /** First-turn ordinal of a page: the server's `firstOrdinal` when present,
+   * else derived from the server's `lastOrdinal` and the page's own turn
+   * boundaries (jixoai/keel#687 P2-4). */
+  private pageFirstOrdinal(page: EventPage, fallback?: number): number | undefined {
+    if (typeof page.firstOrdinal === "number" && page.firstOrdinal > 0) return page.firstOrdinal;
+    if (typeof page.lastOrdinal === "number" && page.lastOrdinal > 0) {
+      return Math.max(1, page.lastOrdinal - countTurnBoundaries(page.events) + 1);
+    }
+    return fallback;
+  }
+
+  /** Absolute ordinal metadata for one page (jixoai/keel#687 P2): maps each
+   * turn-boundary seq in the page to its server ordinal and reports the highest
+   * ordinal known to exist in the session. Empty when the source carries no
+   * ordinal metadata (legacy/plain sources keep sequential numbering). */
+  private pageOrdinalInfo(page: EventPage): {
+    ordinalsBySeq: Map<number, number>;
+    knownTurnCount: number;
+  } {
+    const ordinalsBySeq = new Map<number, number>();
+    const first = this.pageFirstOrdinal(page);
+    if (first === undefined) {
+      const last = typeof page.lastOrdinal === "number" && page.lastOrdinal > 0 ? page.lastOrdinal : 0;
+      return { ordinalsBySeq, knownTurnCount: last };
+    }
+    let index = 0;
+    for (const event of page.events) {
+      if (!isTurnBoundaryEvent(event)) continue;
+      ordinalsBySeq.set(event.seq, first + index);
+      index += 1;
+    }
+    const fromPage = typeof page.lastOrdinal === "number" && page.lastOrdinal > 0 ? page.lastOrdinal : first + index - 1;
+    return { ordinalsBySeq, knownTurnCount: Math.max(fromPage, first + index - 1) };
+  }
+
   /** Initial windowed snapshot: the newest tail page (one range request of
    * `turns=pageTurns`), applied as one rebuild. */
   private async fillWindowFromSource(
@@ -772,14 +902,17 @@ export class ChatSurfaceEngine implements SurfaceEngine {
       const page = await this.fetchRange(source, { turns: pageTurns });
       if (token !== this.attachToken) return;
       this.retainedEventCache = [];
+      const ordinalInfo = this.pageOrdinalInfo(page);
       this.projection.hydrateWindow(page.events, {
-        firstOrdinal: page.firstOrdinal,
+        firstOrdinal: this.pageFirstOrdinal(page),
+        ordinalsBySeq: ordinalInfo.ordinalsBySeq,
+        knownTurnCount: ordinalInfo.knownTurnCount,
         preserveHostState: false,
       });
       this.rememberEvents(page.events);
       this.hasOlder = page.hasOlder;
       this.hasNewer = page.hasNewer;
-      this.firstOrdinalValue = page.firstOrdinal ?? 1;
+      this.gapCursorSeq = 0;
       this.headBoundarySeq = this.projection.oldestRetainedSeq();
       this.tailBoundarySeq = 0;
       if (this.hasOlder && !isPagedEventSource(source) && page.events.length > 0) {
@@ -799,13 +932,16 @@ export class ChatSurfaceEngine implements SurfaceEngine {
       if (token !== this.attachToken) return;
       if (!Array.isArray(events) || events.length === 0) break;
       const before = this.projection.lastSeq;
-      const applied = this.projection.applyMany(events);
+      const applied = this.applyMany(events);
       appliedTotal += applied;
       if (applied === 0 && this.projection.lastSeq === before) break;
       if (events.length < limit) break;
     }
     if (appliedTotal > 0) {
-      this.hasNewer = false;
+      if (this.projection.retainedCutExclusive() === 0 && this.gapCursorSeq === 0) {
+        this.hasNewer = false;
+        this.tailBoundarySeq = 0;
+      }
       this.notify();
     }
   }
@@ -815,34 +951,35 @@ export class ChatSurfaceEngine implements SurfaceEngine {
    * events), rebuilds with keep="oldest" and drops the newest overflow. */
   private applyOlderPage(page: EventPage): number {
     if (page.events.length === 0) return 0;
-    const pageTurns = this.windowedOptions.pageTurns ?? this.projection.pageTurns;
     const beforeFirstOrdinal = this.projection.firstOrdinal();
     const pageTurnCount = countTurnBoundaries(page.events);
     // Ordinal of the page's first turn: prefer the server value, else derive
     // from the current window (page ends right before the current oldest).
     const pageFirstOrdinal =
-      typeof page.firstOrdinal === "number" && page.firstOrdinal > 0
-        ? page.firstOrdinal
-        : Math.max(1, beforeFirstOrdinal - Math.max(pageTurnCount, 0));
+      this.pageFirstOrdinal(page) ?? Math.max(1, beforeFirstOrdinal - Math.max(pageTurnCount, 0));
     const merged = [...page.events, ...this.retainedEvents()];
+    const ordinalInfo = this.pageOrdinalInfo(page);
     this.projection.hydrateWindow(merged, {
       firstOrdinal: pageFirstOrdinal,
+      ordinalsBySeq: ordinalInfo.ordinalsBySeq,
+      knownTurnCount: ordinalInfo.knownTurnCount,
       preserveHostState: true,
       keep: "oldest",
     });
     this.retainedEventCache = [];
     this.rememberEvents(merged);
-    // When the prepend overflowed the cap, the newest closed turns were
-    // dropped: the tail sentinel sits at the boundary where the retained window
-    // ends and newer pages can be loaded again.
-    const retainedEnd = this.projection.retainedEndSeq();
-    if (retainedEnd < this.projection.lastSeq) {
-      this.tailBoundarySeq = retainedEnd + 1;
+    // When the prepend overflowed the cap, newer turns were dropped from the
+    // retained window: a tail gap exists at the cut (jixoai/keel#687). The
+    // gap cursor is the end of the retained contiguous prefix; loadNewer pages
+    // from it so the missing turns come back in turn-aligned order.
+    const cut = this.projection.retainedCutExclusive();
+    if (cut > 0) {
+      this.gapCursorSeq = cut - 1;
+      this.tailBoundarySeq = cut;
+      this.hasNewer = true;
+    } else if (this.gapCursorSeq > 0) {
       this.hasNewer = true;
     }
-    // Guard: window cap is at least pageTurns * 1; the caller's windowTurns
-    // governs how many turns stay retained.
-    void pageTurns;
     return pageTurnCount;
   }
 
@@ -852,24 +989,31 @@ export class ChatSurfaceEngine implements SurfaceEngine {
    * normal incremental applyMany path (same as a live frame) runs. */
   private applyNewerPage(page: EventPage): number {
     if (page.events.length === 0) return 0;
-    const boundActive = this.projection.retainedEndSeq() < this.projection.lastSeq;
+    const cutActive = this.projection.retainedCutExclusive() > 0 || this.gapCursorSeq > 0;
     let added: number;
-    if (boundActive) {
+    if (cutActive) {
+      const oldFirstOrdinal = this.projection.firstOrdinal();
+      const oldOldestSeq = this.projection.oldestRetainedSeq();
+      const pageFirstSeq = page.events.length ? page.events[0]!.seq : 0;
+      const pageTurnCount = countTurnBoundaries(page.events);
+      const pageFirstOrdinal = this.pageFirstOrdinal(page) ?? Math.max(1, oldFirstOrdinal - pageTurnCount);
+      // If the page starts before every retained turn (the whole prefix was
+      // evicted), the page's first turn is the merged window's first turn.
+      const firstOrdinal =
+        pageFirstSeq > 0 && (oldOldestSeq === 0 || pageFirstSeq <= oldOldestSeq) ? pageFirstOrdinal : oldFirstOrdinal;
       const merged = dedupeBySeq([...this.retainedEvents(), ...page.events]);
+      const ordinalInfo = this.pageOrdinalInfo(page);
       this.projection.resetRetainedTailBound();
       this.projection.hydrateWindow(merged, {
-        firstOrdinal: page.firstOrdinal ?? this.projection.firstOrdinal(),
+        firstOrdinal,
+        ordinalsBySeq: ordinalInfo.ordinalsBySeq,
+        knownTurnCount: ordinalInfo.knownTurnCount,
         preserveHostState: true,
         keep: "newest",
       });
-      if (page.hasNewer) {
-        // The newer page is not the tail; re-establish the upper bound at
-        // the first event seq the page did NOT cover.
-        this.projection.markRetainedTailBound(page.nextAfterSeq + 1);
-      }
       this.retainedEventCache = [];
       this.rememberEvents(merged);
-      added = countTurnBoundaries(page.events);
+      added = pageTurnCount;
       this.notify();
       return added;
     }
@@ -901,25 +1045,26 @@ export class ChatSurfaceEngine implements SurfaceEngine {
     this.truncateRetainedCache();
   }
 
-  /** Drops events that belong to turns evicted from the retained window. */
+  /** Drops events that belong to turns evicted from the retained window. The
+   * retained turns are seq ranges (jixoai/keel#687 P1): a window with an open
+   * tail kept across a sliding gap keeps the prefix and the open tail while
+   * the evicted middle turns are dropped, so cache memory stays proportional
+   * to the window, not to the session length. */
   private truncateRetainedCache(): void {
-    const oldestSeq = this.projection.oldestRetainedSeq();
-    if (oldestSeq > 0) {
-      // Keep one event before the oldest retained turn when it exists so the
-      // window trim has the exact boundary; safe to cut at oldestSeq because
-      // the turn starts there.
-      while (this.retainedEventCache.length > 0 && this.retainedEventCache[0]!.seq < oldestSeq) {
-        this.retainedEventCache.shift();
-      }
+    const ranges = this.projection.retainedEventRanges();
+    if (ranges.length === 0) {
+      this.retainedEventCache = [];
+      return;
     }
-    // The cache holds only the events of the retained window: drop anything
-    // past the window's end (a prepended older page may have slid the newest
-    // turns out; they are paged back in by loadNewer and must not linger in
-    // the cache).
-    const newest = this.projection.retainedEndSeq();
-    while (this.retainedEventCache.length > 0 && this.retainedEventCache[this.retainedEventCache.length - 1]!.seq > newest) {
-      this.retainedEventCache.pop();
+    const kept: WireEvent[] = [];
+    let rangeIndex = 0;
+    for (const event of this.retainedEventCache) {
+      while (rangeIndex < ranges.length && event.seq > ranges[rangeIndex]!.end) rangeIndex += 1;
+      if (rangeIndex >= ranges.length) break;
+      const range = ranges[rangeIndex]!;
+      if (event.seq >= range.start) kept.push(event);
     }
+    this.retainedEventCache = kept;
   }
 
   private detachInternal(markClosed: boolean): void {
@@ -940,6 +1085,7 @@ export class ChatSurfaceEngine implements SurfaceEngine {
       this.windowedAttached = false;
       this.headBoundarySeq = 0;
       this.tailBoundarySeq = 0;
+      this.gapCursorSeq = 0;
       this.projection.setConnection("closed");
       this.notify();
     }
@@ -962,20 +1108,28 @@ export class ChatSurfaceEngine implements SurfaceEngine {
 function secondTurnBoundarySeq(events: readonly WireEvent[]): number {
   let seen = 0;
   for (const event of events) {
-    if (event.kind !== "user.message") continue;
+    if (!isTurnBoundaryEvent(event)) continue;
     seen += 1;
     if (seen === 2) return event.seq;
   }
   return 0;
 }
 
-/** First user.message seq in a page (fallback: first event seq): the start
- * of the first newer turn the page adds. */
+/** First non-guide user.message seq in a page (fallback: first event seq): the
+ * start of the first newer turn the page adds. */
 function firstTurnBoundarySeq(events: readonly WireEvent[]): number {
   for (const event of events) {
-    if (event.kind === "user.message") return event.seq;
+    if (isTurnBoundaryEvent(event)) return event.seq;
   }
   return events.length ? events[0]!.seq : 0;
+}
+
+/** Stable identity of an EventSource across re-creations: its sessionId when
+ * it exposes one (HTTP/fixture sources do), else the object identity. */
+function sourceIdentity(source: EventSource | null): string | EventSource | null {
+  if (!source) return null;
+  const sid = (source as { sessionId?: unknown }).sessionId;
+  return typeof sid === "string" && sid ? `session:${sid}` : source;
 }
 
 function dedupeBySeq(events: readonly WireEvent[]): WireEvent[] {
@@ -987,7 +1141,7 @@ function dedupeBySeq(events: readonly WireEvent[]): WireEvent[] {
 function countTurnBoundaries(events: readonly WireEvent[]): number {
   let count = 0;
   for (const event of events) {
-    if (event.kind === "user.message") count += 1;
+    if (isTurnBoundaryEvent(event)) count += 1;
   }
   return count;
 }

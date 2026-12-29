@@ -847,14 +847,24 @@ function CompactionRow(props: { note?: string }) {
   );
 }
 
+/** The header detail for a turn ordinal (jixoai/keel#687 review): only a
+ * positive session ordinal renders as `#N`. Non-session turns (assistant-only
+ * continuation turns, extra implicit segments) carry `ordinal <= 0`; the
+ * header omits the detail rather than printing a bogus `#-1`. Exported so the
+ * display rule is pinned by a unit test. */
+export function ordinalDetail(ordinal: number): string | undefined {
+  return ordinal > 0 ? `#${ordinal}` : undefined;
+}
+
 /** The assistant's header: pinned sg `MessageHeader` with the speaker name and
- * the turn's ordinal `#N` as its detail; the spark→sparkles map (sg maps
- * `spark`→`sparkles`, same glyph in the lucide table) is the as-is icon.
- * `MessageHeader` takes no `testID`; no selector needs one. */
+ * the turn's ordinal `#N` as its detail (omitted for non-session turns); the
+ * spark→sparkles map (sg maps `spark`→`sparkles`, same glyph in the lucide
+ * table) is the as-is icon. `MessageHeader` takes no `testID`; no selector
+ * needs one. */
 function AssistantHeader(props: { ordinal: number }) {
   return (
     // ui-doctrine: allow-no-sparkles-icon Owner #604 as-is: sg MessageHeader icon="sparkles" (sg maps spark→sparkles, same glyph)
-    <MessageHeader name="Keel" detail={`#${props.ordinal}`} icon="sparkles" ghost />
+    <MessageHeader name="Keel" detail={ordinalDetail(props.ordinal)} icon="sparkles" ghost />
   );
 }
 

@@ -205,6 +205,8 @@ func TestEventsRangeHTTPSSE(t *testing.T) {
 		NextAfterSeq  int64 `json:"nextAfterSeq"`
 		HasOlder      bool  `json:"hasOlder"`
 		HasNewer      bool  `json:"hasNewer"`
+		FirstOrdinal  int   `json:"firstOrdinal"`
+		LastOrdinal   int   `json:"lastOrdinal"`
 		Turns         int   `json:"turns"`
 		Count         int   `json:"count"`
 	}
@@ -213,6 +215,11 @@ func TestEventsRangeHTTPSSE(t *testing.T) {
 	}
 	if meta.Turns != 100 || !meta.HasOlder || meta.HasNewer {
 		t.Fatalf("tail meta = %+v, want turns=100 hasOlder hasNewer=false", meta)
+	}
+	// Server-provided ordinals: the 250-turn session tail page is turns
+	// 151..250 (jixoai/keel#687 P2-4).
+	if meta.FirstOrdinal != 151 || meta.LastOrdinal != 250 {
+		t.Fatalf("tail ordinals = %d..%d, want 151..250", meta.FirstOrdinal, meta.LastOrdinal)
 	}
 	eventFrames := frames[:len(frames)-1]
 	if len(eventFrames) != meta.Count || len(eventFrames) == 0 {
@@ -252,6 +259,9 @@ func TestEventsRangeHTTPSSE(t *testing.T) {
 	if !olderMeta.HasOlder || !olderMeta.HasNewer {
 		t.Fatalf("older meta = %+v, want hasOlder and hasNewer", olderMeta)
 	}
+	if olderMeta.FirstOrdinal != 51 || olderMeta.LastOrdinal != 150 {
+		t.Fatalf("older ordinals = %d..%d, want 51..150", olderMeta.FirstOrdinal, olderMeta.LastOrdinal)
+	}
 	olderEvents := olderFrames[:len(olderFrames)-1]
 	olderUsers := countKind(olderEvents, string(kernel.KindUserMessage))
 	if olderUsers != 100 {
@@ -263,6 +273,9 @@ func TestEventsRangeHTTPSSE(t *testing.T) {
 	if oldestMeta.HasOlder {
 		t.Fatalf("oldest page hasOlder = true, want false: %+v", oldestMeta)
 	}
+	if oldestMeta.FirstOrdinal != 1 || oldestMeta.LastOrdinal != 50 {
+		t.Fatalf("oldest ordinals = %d..%d, want 1..50", oldestMeta.FirstOrdinal, oldestMeta.LastOrdinal)
+	}
 	if oldestUsers := countKind(oldestFrames[:len(oldestFrames)-1], string(kernel.KindUserMessage)); oldestUsers != 50 {
 		t.Fatalf("oldest page turns = %d, want 50", oldestUsers)
 	}
@@ -272,6 +285,9 @@ func TestEventsRangeHTTPSSE(t *testing.T) {
 	newerMeta := decodeRangeMeta(t, newerFrames[len(newerFrames)-1])
 	if newerMeta.HasNewer {
 		t.Fatalf("newer page hasNewer = true, want false: %+v", newerMeta)
+	}
+	if newerMeta.FirstOrdinal != 151 || newerMeta.LastOrdinal != 250 {
+		t.Fatalf("newer ordinals = %d..%d, want 151..250", newerMeta.FirstOrdinal, newerMeta.LastOrdinal)
 	}
 	if newerMeta.NextBeforeSeq != meta.NextBeforeSeq {
 		t.Fatalf("newer page first seq = %d, want tail page first %d", newerMeta.NextBeforeSeq, meta.NextBeforeSeq)
@@ -283,6 +299,8 @@ func decodeRangeMeta(t *testing.T, frame rangeFrame) struct {
 	NextAfterSeq  int64 `json:"nextAfterSeq"`
 	HasOlder      bool  `json:"hasOlder"`
 	HasNewer      bool  `json:"hasNewer"`
+	FirstOrdinal  int   `json:"firstOrdinal"`
+	LastOrdinal   int   `json:"lastOrdinal"`
 	Turns         int   `json:"turns"`
 	Count         int   `json:"count"`
 } {
@@ -295,6 +313,8 @@ func decodeRangeMeta(t *testing.T, frame rangeFrame) struct {
 		NextAfterSeq  int64 `json:"nextAfterSeq"`
 		HasOlder      bool  `json:"hasOlder"`
 		HasNewer      bool  `json:"hasNewer"`
+		FirstOrdinal  int   `json:"firstOrdinal"`
+		LastOrdinal   int   `json:"lastOrdinal"`
 		Turns         int   `json:"turns"`
 		Count         int   `json:"count"`
 	}
@@ -453,5 +473,96 @@ func TestEventsRangeStreamsIncrementally(t *testing.T) {
 	}
 	if !gotFirst {
 		t.Fatalf("no event frame arrived; range body error: %v", scanner.Err())
+	}
+}
+
+// rangeFlushWriter records the interleaving of Write and Flush calls. It is an
+// http.ResponseWriter + http.Flusher; SetWriteDeadline via
+// http.ResponseController is unsupported and the handler tolerates that.
+type rangeFlushWriter struct {
+	header http.Header
+	body   strings.Builder
+	ops    []byte // 'w' for each Write, 'f' for each Flush
+}
+
+func (w *rangeFlushWriter) Header() http.Header {
+	if w.header == nil {
+		w.header = make(http.Header)
+	}
+	return w.header
+}
+
+func (w *rangeFlushWriter) WriteHeader(int) {}
+
+func (w *rangeFlushWriter) Write(p []byte) (int, error) {
+	w.ops = append(w.ops, 'w')
+	return w.body.Write(p)
+}
+
+func (w *rangeFlushWriter) Flush() {
+	w.ops = append(w.ops, 'f')
+}
+
+// TestEventsRangeFlushesEachFrame proves every event frame is flushed as it is
+// written, before the terminal metadata frame is produced: dropping the
+// per-frame Flush changes the recorded Write/Flush interleaving and fails this
+// test (jixoai/keel#687 P2-7).
+func TestEventsRangeFlushesEachFrame(t *testing.T) {
+	ctx := context.Background()
+	control := filepath.Join(t.TempDir(), "range-flush.db")
+	st, err := store.Open(ctx, store.Config{Backend: store.BackendSQLite, DSN: "sqlite:" + control})
+	if err != nil {
+		t.Fatalf("open store: %v", err)
+	}
+	t.Cleanup(st.Close)
+	logStore, err := kernel.NewSQLite(st)
+	if err != nil {
+		t.Fatalf("sqlite kernel: %v", err)
+	}
+	kern := kernel.New(logStore, kernel.Options{})
+	tenant, session := uuid.New(), uuid.New()
+	if created, err := st.CreateTenantReport(ctx, tenant, "range-flush"); err != nil || !created {
+		t.Fatalf("create tenant: %v", err)
+	}
+	if err := st.CreateSession(ctx, tenant, session); err != nil {
+		t.Fatal(err)
+	}
+	seedHTTPRangeTurns(t, st, logStore, tenant, session, 5, nil)
+	srv := New(Config{Events: kern, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
+	req := httptest.NewRequest(http.MethodGet, "/v1/sessions/"+session.String()+"/events/range?turns=10", nil)
+	req.Header.Set("X-Tenant-ID", tenant.String())
+	w := &rangeFlushWriter{}
+	srv.handler.ServeHTTP(w, req)
+
+	body := w.body.String()
+	if meta := strings.Count(body, "event: range\ndata: "); meta != 1 {
+		t.Fatalf("terminal range frames = %d, want 1\n%s", meta, body)
+	}
+	idFrames := strings.Count(body, "id: ")
+	if idFrames == 0 {
+		t.Fatalf("no event frames written\n%s", body)
+	}
+	// Expected interleaving: one header flush, then (Write, Flush) per event
+	// frame, then (Write, Flush) for the terminal metadata frame.
+	ops := string(w.ops)
+	if !strings.HasPrefix(ops, "f") {
+		t.Fatalf("stream did not start with a header flush: ops=%q", ops)
+	}
+	pairs := ops[1:]
+	if len(pairs)%2 != 0 {
+		t.Fatalf("unbalanced write/flush ops=%q", ops)
+	}
+	for i := 0; i+1 < len(pairs); i += 2 {
+		if pairs[i] != 'w' || pairs[i+1] != 'f' {
+			t.Fatalf("write at op %d not flushed before the next write: ops=%q", i+1, ops)
+		}
+	}
+	if got := len(pairs) / 2; got != idFrames+1 {
+		t.Fatalf("flush pairs = %d (ops=%q), want %d event frames + 1 terminal", got, ops, idFrames)
+	}
+	// The last write is the terminal metadata frame; the per-frame flush must
+	// exist before it (dropping it collapses the pairs above).
+	if !strings.HasSuffix(body, "\n\n") || !strings.Contains(body, "event: range\ndata: ") {
+		t.Fatalf("body does not end with the terminal metadata frame\n%s", body)
 	}
 }

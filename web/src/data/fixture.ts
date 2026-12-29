@@ -1149,7 +1149,10 @@ export class FixtureClient implements SettingsApi, BoardApi {
 
   source(sessionId: string): PagedEventSource {
     const peer = this.need(sessionId);
+    // `sessionId` is an additive source identity the core uses to match an
+    // in-place reattach of the same session (jixoai/keel#687 P2-6).
     return {
+      sessionId,
       list: async (after: number, limit = 500) =>
         peer.events.filter((event) => event.seq > after).slice(0, limit),
       // Turn-aligned range paging (jixoai/keel#681): mirrors the server's
@@ -1158,11 +1161,21 @@ export class FixtureClient implements SettingsApi, BoardApi {
       range: async (req: { before?: number; after?: number; turns?: number }) => {
         const events = peer.events.filter((event) => event.seq > 0);
         const turns = req.turns && req.turns > 0 ? req.turns : 100;
-        const boundaries = events.filter((event) => event.kind === "user.message").map((event) => event.seq);
+        // A server turn boundary is a non-guide user.message (guide inputs
+        // merge into the running turn; jixoai/keel#687 review).
+        const boundaries = events
+          .filter((event) => event.kind === "user.message")
+          .filter((event) => {
+            const payload = event.payload as { delivery?: unknown } | null;
+            return !(payload && typeof payload === "object" && payload.delivery === "guide");
+          })
+          .map((event) => event.seq);
         if (req.after !== undefined && req.after > 0) {
           const startIdx = boundaries.findIndex((seq) => seq > req.after!);
           if (startIdx < 0) {
-            return { events: [], nextBeforeSeq: 0, nextAfterSeq: 0, hasOlder: true, hasNewer: false, firstOrdinal: boundaries.length + 1 };
+            // Empty page past the tail: no newer work, no page edge; both
+            // existence flags false (jixoai/keel#687 P2-5).
+            return { events: [], nextBeforeSeq: 0, nextAfterSeq: 0, hasOlder: false, hasNewer: false };
           }
           const endIdx = startIdx + turns;
           const endSeq = endIdx < boundaries.length ? boundaries[endIdx]! : Number.MAX_SAFE_INTEGER;
@@ -1174,7 +1187,7 @@ export class FixtureClient implements SettingsApi, BoardApi {
             hasOlder: true,
             hasNewer: endIdx < boundaries.length,
             firstOrdinal: startIdx + 1,
-            lastOrdinal: startIdx + turns,
+            lastOrdinal: Math.min(endIdx, boundaries.length),
           };
         }
         if (boundaries.length === 0) {
@@ -1201,18 +1214,21 @@ export class FixtureClient implements SettingsApi, BoardApi {
         }
         const startSeq = boundaries[startIdx]!;
         const page = events.filter((event) => event.seq >= startSeq && event.seq < endExclusive);
+        // A before= cursor past the tail has no newer rows; the tail page never does.
+        const hasNewer =
+          endExclusive !== Number.MAX_SAFE_INTEGER && events.some((event) => event.seq >= endExclusive);
         return {
           events: page,
           nextBeforeSeq: page.length ? page[0]!.seq : 0,
           nextAfterSeq: page.length ? page[page.length - 1]!.seq : 0,
           hasOlder: startIdx > 0,
-          hasNewer: req.before !== undefined && req.before > 0,
+          hasNewer,
           firstOrdinal: startIdx + 1,
-          lastOrdinal: startIdx + turns,
+          lastOrdinal: Math.min(startIdx + turns, boundaries.length),
         };
       },
       stream: (opts) => this.stream(peer, opts),
-    };
+    } as PagedEventSource & { sessionId: string };
   }
 
   /** The last `count` events at or before `lastSeq`, the same window the HTTP

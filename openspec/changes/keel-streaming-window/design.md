@@ -12,7 +12,11 @@ A turn in Keel is identified by its `user.message` (the chat surface derives
 `t_<seq>` when no explicit `turnId` is present; queue/guide consumption and
 `run.finished` attach to the newest open turn). The backend therefore defines:
 
-- **turn boundary event**: `kind = 'user.message'`.
+- **turn boundary event**: `kind = 'user.message'` committed with a delivery
+  other than `guide` (a guide/steer input merges into the running turn and
+  opens no turn segment, so it is excluded from `LoadTurnBoundaries`,
+  `CountTurnBoundaries` and page ordinals; the chat surface's
+  `isTurnBoundaryEvent` applies the same rule).
 - A **segment** starts at a `user.message` seq and covers every event up to
   (not including) the next `user.message`.
 - A session with no `user.message` (e.g. only system/compaction rows) is one
@@ -32,7 +36,7 @@ Query parameters:
 | `before=<seq>` | exclusive upper bound: return turns whose events are all `< before`. Used to page older history. |
 | `after=<seq>` | exclusive lower bound: return events `> after`, used to page newer history. |
 | `turns=<n>` | number of `user.message` boundaries per page; default 100, min 1, max 500. |
-| `limit` (optional) | per-row scan/page size for the internal keyset scan, clamped to 200. Not the RPC page size. |
+| (`ScanPage`, internal only) | per-row keyset scan page size (default 200, max 500); not an HTTP query parameter. |
 
 Exactly one of `before` / `after` may be set; neither means "newest tail page".
 Both set is 400 (ambiguous direction). Unknown query values are 400.
@@ -50,7 +54,7 @@ and one terminal metadata frame (no `id:` line — never a cursor):
 
 ```
 event: range
-data: {"direction":"older","nextBeforeSeq":N,"nextAfterSeq":M,"hasOlder":true,"hasNewer":false,"turns":100}
+data: {"nextBeforeSeq":N,"nextAfterSeq":M,"hasOlder":true,"hasNewer":false,"firstOrdinal":F,"lastOrdinal":L,"turns":100,"count":C}
 ```
 
 - Events stream in ascending seq order within the page.
@@ -59,7 +63,12 @@ data: {"direction":"older","nextBeforeSeq":N,"nextAfterSeq":M,"hasOlder":true,"h
   newer page).
 - `hasOlder` / `hasNewer` tell the client whether another page exists in that
   direction (computed by probing one boundary/row past the page edge — indexed
-  keyset query, no full scan).
+  keyset query, no full scan). `firstOrdinal` / `lastOrdinal` give the page's
+  first/last turn 1-based display ordinals (0 for an empty page; computed from
+  the session's `user.message` boundaries via `CountTurnBoundaries`).
+- An empty page always answers `hasOlder=false, hasNewer=false` and zeros for
+  the cursors/ordinals: there is no page edge to probe and a client must never
+  loop on a sentinel past the tail.
 - **First frame** is a `range.start` metadata frame? No — keep it minimal:
   only the terminal `range` frame; the client uses the events plus the
   terminal frame. (If a page has zero events the response still emits the
@@ -70,10 +79,11 @@ data: {"direction":"older","nextBeforeSeq":N,"nextAfterSeq":M,"hasOlder":true,"h
 
 **Server memory discipline**:
 
-- The store method `LoadEventsRange(ctx, tenant, session, EventRangeQuery)`
-  takes `{Before, After, Turns, ScanPage}` and returns an iterator-like page
-  reader (`EventRangePage{ Events []Event; NextBefore, NextAfter int64; HasOlder, HasNewer bool; More bool }`) — the HTTP handler loops pages and
-  flushes each frame.
+- The kernel read seam `LoadEventsRange(ctx, scope, EventRangeQuery)`
+  takes `{Before, After, Turns, ScanPage, Emit}` and returns the page metadata
+  `EventRangeResult{ NextBeforeSeq, NextAfterSeq int64; HasOlder, HasNewer bool; Count, FirstOrdinal, LastOrdinal int }`.
+  Events are emitted one at a time through `Emit`; the HTTP handler writes and
+  flushes each frame as it arrives.
 - Boundary discovery: a single indexed query over `user.message` seqs below/
   above the cursor (`WHERE kind='user.message' AND seq < before ORDER BY seq
   DESC LIMIT turns+1`, and similarly for `after`/forward) using the primary
@@ -112,29 +122,34 @@ writer directly; rows are marshalled and flushed one at a time.
 
 ```go
 // kernel/seams.go Reader gains:
-LoadEventsRange(ctx context.Context, scope Scope, q EventRangeQuery) (EventRangePage, error)
+LoadEventsRange(ctx context.Context, scope Scope, q EventRangeQuery) (EventRangeResult, error)
 
 type EventRangeQuery struct {
     Before   int64 // exclusive upper seq; 0 = no upper bound (tail/newer)
     After    int64 // exclusive lower seq; 0 = no lower bound
     Turns    int   // user.message boundaries per page (default 100, max 500)
     ScanPage int   // rows per internal keyset scan page (default 200, max 500)
+    Emit     func(Event) error // one call per emitted event in ascending seq order
 }
 
-type EventRangePage struct {
-    Events      []Event
-    NextBefore  int64 // first event seq in the page (0 when empty)
-    NextAfter   int64 // last event seq in the page (0 when empty)
-    HasOlder    bool
-    HasNewer    bool
+type EventRangeResult struct {
+    NextBeforeSeq int64 // first event seq in the page (0 when empty)
+    NextAfterSeq  int64 // last event seq in the page (0 when empty)
+    HasOlder      bool
+    HasNewer      bool
+    Count         int
+    FirstOrdinal  int // 1-based ordinal of the page's first turn (0 when empty)
+    LastOrdinal   int // 1-based ordinal of the page's last turn (0 when empty)
 }
 ```
 
-`LogStore` gains a low-level `LoadEventsRange` (PG, SQLite, Mem). New files:
-`internal/kernel/range.go` (kernel seam + shared boundary logic),
-`internal/kernel/sqlite_range.go` (SQLite implementation),
-`internal/httpapi/events_range.go` (handler), plus PG/Mem methods. Existing
-`LoadEvents` stays unchanged.
+`LogStore` gains the low-level `LoadEventsReverse` and `LoadTurnBoundaries`
+(PG, SQLite, Mem) plus the optional `CountTurnBoundaries` ordinal counter
+(tested on all three). New files: `internal/kernel/range.go` (kernel seam +
+shared boundary/ordinal logic), `internal/kernel/sqlite_range.go`,
+`internal/kernel/pg_range.go`, `internal/kernel/mem_range.go`, and
+`internal/httpapi/events_range.go` (handler). Existing `LoadEvents` stays
+unchanged.
 
 **Accessgate**: add
 `resource(http.MethodGet, "/v1/sessions/{id}/events/range", access.KeySessionRead, "session", "path:id")`
@@ -159,31 +174,73 @@ export interface WindowState {
 }
 ```
 
-- `createSurfaceEngine({ sessionId, windowTurns, pageTurns })`: both default
-  to 100 (the projection's `DEFAULT_WINDOW_TURNS` stays 200 for direct
-  `ConversationProjection` users; the web adapter passes 100 explicitly).
-- `projection.hydrateWindow(events, { firstOrdinal? })`: like `hydrate`, but
-  keeps the host-injected pending stack (pending cards) and decision rows when
-  `preserveHostState` is set, and sets `ordinal` base so a window's first turn
-  keeps its true ordinal (`firstOrdinal + index`). `ordinal` stays display-only.
+- Defaults: `ConversationProjection` uses `DEFAULT_WINDOW_TURNS = 200` and
+  `DEFAULT_PAGE_TURNS = 100`. `createSurfaceEngine({ sessionId })` keeps those
+  projection defaults unless `windowTurns`/`pageTurns` are passed. The web
+  adapter (`createCoreEngine`) passes `windowTurns: 300, pageTurns: 100` by
+  default (three pages so a prepend keeps an anchor and the newer side).
+- `projection.hydrateWindow(events, { firstOrdinal?, keep?, preserveHostState? })`:
+  like `hydrate`, but keeps the host-injected pending stack (pending cards),
+  decision rows and known-request ledger when `preserveHostState` is set
+  (`keep="oldest"|"newest"` picks which side of the cap to retain), and sets
+  the `ordinal` base so a window's first turn keeps its true ordinal
+  (`firstOrdinal + index`). Retained turns keep their previous ordinal across a
+  rebuild. `ordinal` stays display-only.
 - `engine.attachWindowed(source, { partials, pageTurns, windowTurns })`:
   - snapshot step = one `source.range({ turns: pageTurns })` tail page (or
     `source.list` fallback if the source is not paged).
-  - applies the page, sets `hasOlder/hasNewer` from the page metadata.
+  - applies the page with `firstOrdinal` from the server page metadata
+    (`firstOrdinal`, else `lastOrdinal - turnCount + 1`, else 1), sets
+    `hasOlder/hasNewer` from the page metadata.
   - subscribes live stream from `lastSeq` as before.
+- Resync/reconnect in windowed mode pages only the missing tail via `list` and
+  applies it through the engine's windowed `applyMany` (which updates the
+  retained event cache, cut/gap state and ordinals like a live frame).
 - `engine.loadOlder()`: while `hasOlder` and not in flight; calls
   `source.range({ before: oldestSeq, turns: pageTurns })`; prepends events into
-  the projection (`projection.prependOlder(events)`) and trims newest closed
-  turns to keep `windowTurns` (sliding window). Returns
-  `{ loaded: number; hasOlder: boolean }`.
-- `engine.loadNewer()`: symmetric with `after: newestSeq`; evicts oldest
-  turns. (For the normal tail-following case live frames handle newer events;
-  `loadNewer` serves the case where the reader is scrolled up and new turns
-  arrived beyond the window, or a reload gap.)
-- **Sliding window**: `projection.prependOlder` appends older turns at the
-  head and drops the newest closed turns beyond `windowTurns` — but never drops
-  the tail turn that owns the open run/pending diagnostics. Live tail growth
-  drops the oldest turns (existing `trimTurns`).
+  the projection via `projection.hydrateWindow([...page.events, ...retained],
+  { firstOrdinal, preserveHostState: true, keep: "oldest" })` and drops newest
+  closed turns to keep `windowTurns`. Returns `LoadPageResult`
+  `{ loadedTurns, hasOlder, hasNewer, skipped }`.
+- `engine.loadNewer()`: page-newer direction. Cursor selection: when a tail gap
+  exists (older prepends evicted turns, or a live slide crossed a gap) it pages
+  from `gapCursor` — the end of the retained contiguous prefix — and keeps
+  `hasNewer` true until the gap closes; otherwise, at the tail, it pages from
+  `newestTurnStart - 1` (re-delivering the newest retained turn idempotently so
+  the page holds full turns), and when the retained window stops below the
+  watermark it pages from `retainedEndSeq()`. Newer pages from `after=` are
+  turn-aligned range reads; live frames handle normal tail growth.
+- **Sliding window / retained memory**: an older prepend adds turns at the
+  head and drops the newest CLOSED turns beyond `windowTurns`. An open turn is
+  never evicted, but it is counted in the cap: retained turns never exceed
+  `windowTurns`; when an open turn survives while closed turns around/before it
+  are dropped the retained window contains a gap (reported as `hasNewer` +
+  `tailBoundarySeq`; `loadNewer` fills it). Live tail growth drops the oldest
+  closed turns (`trimTurns`). The engine's retained event cache
+  (`retainedEventCount()`, exposed in `WindowState`) and the web adapter's
+  attachment/tool-result indexes are pruned against
+  `projection.retainedEventRanges()` / the engine's `retainedSeqRanges()` (the
+  actual retained turn seq ranges), not against the watermark, so an open tail
+  kept across a sliding gap cannot retain evicted turns' events or indexes.
+- **Ordinals** (`jixoai/keel#687` P2 + review): a page's server
+  `firstOrdinal` / `lastOrdinal` metadata yields a boundary-seq -> ordinal map
+  and a `knownTurnCount` floor. Retained turns keep their previous display
+  ordinal across rebuilds. A turn anchored to a committed non-guide
+  `user.message` boundary (by turn start seq or any visible-input seq) takes
+  that boundary's absolute ordinal; a live non-guide `user.message` beyond the
+  known set gets `floor + 1` as its boundary ordinal (so both an immediate turn
+  and a later queue-drain turn read the same value). Turns that are NOT session
+  turn boundaries — `manual_compact` maintenance turns, unanchored turns and
+  assistant-only continuation turns (`origin=goal_continuation`, no new
+  `user.message`) — never consume or shift a session ordinal; they take a
+  negative, decreasing non-session ordinal. The UI prints `#N` only for a
+  positive session ordinal: `AssistantHeader` omits the detail when
+  `ordinal <= 0` (`ordinalDetail()` in `web/src/screens/messages.tsx`, unit
+  tested), and `manual_compact` turns render as a maintenance row rather than
+  an assistant header. An implicit
+  no-boundary session (`Sessions without user.message page as one segment`)
+  keeps the server's ordinal 1 for its single turn. Sources without ordinal
+  metadata keep the legacy sequential window numbering.
 - **trimTurns eviction callback**: `ProjectionOptions.onEvictedTurns?: (turnIds:
   string[]) => void` so the host (web adapter) can delete attachments/tool
   result entries for evicted turns.
@@ -216,10 +273,15 @@ export interface PagedEventSource extends EventSource {
 ## 4. web adapter (`web/src/data/core.ts`)
 
 - `createCoreEngine(sessionId, options?: { windowTurns?: number; pageTurns?: number })`
-  defaults to `windowTurns: 100, pageTurns: 100`. No more `limit: 2000`,
+  defaults to `windowTurns: 300, pageTurns: 100`. No more `limit: 2000`,
   no more 500 fixed window.
 - `attach` uses `core.attachWindowed(tapped(source), { partials, pageTurns,
-  windowTurns })` when `source.range` exists; else legacy `core.attach`.
+  windowTurns })` when `source.range` exists; else legacy `core.attach`. When
+  the core is already windowed (partials toggle / stream restart) it calls
+  `core.reattachStream(tapped(source), { partials })` instead: the engine
+  matches the same session source by `sessionId`/identity, keeps the retained
+  window and loaded older pages, rebuilds the tap wrapper and restarts only the
+  live stream.
 - Index eviction: the adapter owns `attachmentRequests: Map<turnId,
   Set<string>>` and `toolCallsByTurn: Map<turnId, Set<string>>`:
   - indexing records which turn each requestId/toolCallId belongs to (turnId
@@ -250,8 +312,11 @@ and viewability computed natively:
 - `onViewableItemsChange({ viewableItems, changed })` reports the item range in
   the viewport (`viewabilityConfig.itemVisibleThreshold`, default any visible
   pixel).
-- `ref` gives `measureScrollPosition()`, `scrollToOffset`, `scrollToIndex`;
-  `onScroll` gives offset/size/contentSize; `onLayout` gives bounds.
+- `ref` gives `scrollToOffset`, `scrollToIndex`, `scrollToEnd`;
+  `onScroll` gives offset/size/contentSize; `onLayout` gives bounds. NSH's
+  `List` keeps visible rows in place on prepend (`maintainVisibleContentPosition`
+  handles tail following); there is no explicit `measureScrollPosition`-based
+  restore in `conversation.tsx`.
 
 Design:
 
@@ -287,17 +352,20 @@ Design:
     `scroll().offset` + `viewportHeightPx()` + the sentinel's `onLayout`
     offset stored relative to content; this is the deterministic fallback
     documented in the code. The primary path is viewability.
-- **Anchor preservation**: NSH `List` already keeps visible rows in place when
-  items are prepended (`splice`), and `maintainVisibleContentPosition` keeps
-  following position at the tail. On load-older completion the handler
-  captures `measureScrollPosition()` before applying and restores via
-  `scrollToIndex({ index, viewOffset: -offset })` if the list did not keep
-  place (covering initial-estimate jumps); the stored per-session offset
-  memory is updated only for reader scrolls, not for anchor corrections.
+- **Anchor preservation**: NSH `List` keeps visible rows in place when items
+  are prepended and `maintainVisibleContentPosition` keeps the following
+  position at the tail; the windowed loader writes no scroll memory of its own
+  (no `measureScrollPosition` restore path exists).
+- Sentinel decision is one pure exported function: `sentinelLoadDecision` +
+  `applySentinelDecision` (invoked by `observeSentinels`, not dead code). A
+  sentinel triggers only while visible AND its direction has more pages; an
+  exhausted direction clears its latch.
 - Empty/edge states: fewer than 100 turns → one page, both sentinels absent
   (`hasOlder=false, hasNewer=false`); single turn → no sentinel; running turn
   at tail → tail sentinel only when `hasNewer` is true (normally live frames
-  cover it, so `hasNewer=false` at tail).
+  cover it, so `hasNewer=false` at tail). A live tail slide across a gap keeps
+  `hasNewer=true` with `tailBoundarySeq`/`gapCursor` so the tail sentinel and
+  `loadNewer` fill the missing turns.
 
 ## 6. Bounded indexes and memory evidence
 

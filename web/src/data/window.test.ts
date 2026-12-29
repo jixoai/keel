@@ -71,7 +71,10 @@ interface PagedSourceStats {
 const pagedSource = (events: WireEvent[]) => {
   const stats: PagedSourceStats = { rangeCalls: [], listCalls: 0 };
   const sorted = [...events].sort((a, b) => a.seq - b.seq);
-  const boundaries = sorted.filter((e) => e.kind === "user.message").map((e) => e.seq);
+  const boundaries = sorted
+    .filter((e) => e.kind === "user.message")
+    .filter((e) => (e.payload as { delivery?: unknown } | null)?.delivery !== "guide")
+    .map((e) => e.seq);
   const source = {
     stats,
     async range(req: { before?: number; after?: number; turns?: number }) {
@@ -80,7 +83,7 @@ const pagedSource = (events: WireEvent[]) => {
       if (req.after !== undefined && req.after > 0) {
         const startIdx = boundaries.findIndex((seq) => seq > req.after!);
         if (startIdx < 0) {
-          return { events: [], nextBeforeSeq: 0, nextAfterSeq: 0, hasOlder: true, hasNewer: false, firstOrdinal: boundaries.length + 1 };
+          return { events: [], nextBeforeSeq: 0, nextAfterSeq: 0, hasOlder: false, hasNewer: false };
         }
         const endIdx = startIdx + turns;
         const endSeq = endIdx < boundaries.length ? boundaries[endIdx]! : Number.MAX_SAFE_INTEGER;
@@ -92,6 +95,7 @@ const pagedSource = (events: WireEvent[]) => {
           hasOlder: true,
           hasNewer: endIdx < boundaries.length,
           firstOrdinal: startIdx + 1,
+          lastOrdinal: Math.min(startIdx + turns, boundaries.length),
         };
       }
       let startIdx: number;
@@ -111,8 +115,10 @@ const pagedSource = (events: WireEvent[]) => {
         nextBeforeSeq: page.length ? page[0]!.seq : 0,
         nextAfterSeq: page.length ? page[page.length - 1]!.seq : 0,
         hasOlder: startIdx > 0,
-        hasNewer: req.before !== undefined && req.before > 0,
+        hasNewer:
+          endExclusive !== Number.MAX_SAFE_INTEGER && sorted.some((e) => e.seq >= endExclusive),
         firstOrdinal: startIdx + 1,
+        lastOrdinal: Math.min(startIdx + turns, boundaries.length),
       };
     },
     async list(after: number, limit = 500) {
@@ -244,6 +250,78 @@ test("attachment entries submitted optimistically survive until their turn evict
   // Scrubbing indexes does not drop an uncommitted (seq 0) optimistic entry.
   await engine.loadOlder();
   expect(engine.attachmentsFor("req-new")).toEqual([attachment]);
+  detach();
+  engine.detach();
+});
+
+test("open tail keeps adapter indexes bounded by the window, not the watermark", async () => {
+  const events = buildTurns(500, 0, true, 64);
+  // Turn 500 is running: its run.finished has not committed.
+  events.pop();
+  const source = pagedSource(events);
+  const engine = createCoreEngine("s-open-idx", { windowTurns: 300, pageTurns: 100 });
+  const detach = await engine.attach(source, false);
+  await engine.loadOlder();
+  await engine.loadOlder();
+  await engine.loadOlder();
+  await engine.loadOlder();
+  // The retained view holds 300 turns; evicted turns' attachments/tool
+  // results must leave the adapter indexes even though the open tail keeps
+  // the retained seq range non-contiguous (jixoai/keel#687 P1).
+  expect(engine.view().turns).toHaveLength(300);
+  expect(engine.windowState().loadedTurns).toBe(300);
+  expect(engine.indexSizes().attachments).toBeLessThanOrEqual(300);
+  expect(engine.indexSizes().toolResults).toBeLessThanOrEqual(300);
+  const tailCall = engine.view().turns[299]!.workSegments[0]!.toolCalls[0]!.toolCallId;
+  expect(engine.toolResultFor(tailCall)).toBeDefined();
+  detach();
+  engine.detach();
+});
+
+test("partials toggle reattaches in place: retained window and older pages survive", async () => {
+  const source = pagedSource(buildTurns(500));
+  const engine = createCoreEngine("s-partials", { windowTurns: 300, pageTurns: 100 });
+  const first = await engine.attach(source, false);
+  expect(engine.view().turns).toHaveLength(100);
+  await engine.loadOlder();
+  await engine.loadOlder();
+  expect(engine.view().turns).toHaveLength(300);
+  expect(engine.view().turns[0]!.visibleInputs[0]!.text).toBe("q 201");
+  const callsBefore = source.stats.rangeCalls.length;
+  // The store's setPartials creates a fresh source object for the same
+  // session: that must not reset the window (jixoai/keel#687 P2-6).
+  const freshSource = { ...source, stats: source.stats };
+  // The store drops the previous cleanup (an in-place reattach cancels the
+  // old stream inside the engine without closing the window).
+  void first;
+  const second = await engine.attach(freshSource, true);
+  expect(source.stats.rangeCalls.length).toBe(callsBefore);
+  expect(engine.view().turns).toHaveLength(300);
+  expect(engine.view().turns[0]!.visibleInputs[0]!.text).toBe("q 201");
+  expect(engine.windowState().loadedTurns).toBe(300);
+  second();
+  engine.detach();
+});
+
+test("server-shaped page without firstOrdinal keeps absolute ordinals", async () => {
+  const base = pagedSource(buildTurns(500));
+  const bare = {
+    sessionId: "s-bare",
+    async range(req: { before?: number; after?: number; turns?: number }) {
+      const page = await base.range(req);
+      const { firstOrdinal, ...rest } = page as typeof page & { firstOrdinal?: number; lastOrdinal?: number };
+      void firstOrdinal;
+      return rest;
+    },
+    list: base.list,
+    stream: base.stream,
+  };
+  const engine = createCoreEngine("s-bare");
+  const detach = await engine.attach(bare, false);
+  expect(engine.view().turns[0]!.ordinal).toBe(401);
+  expect(engine.view().turns[99]!.ordinal).toBe(500);
+  await engine.loadOlder();
+  expect(engine.view().turns[0]!.ordinal).toBe(301);
   detach();
   engine.detach();
 });

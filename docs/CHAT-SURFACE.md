@@ -416,13 +416,17 @@ engine.disconnect();
 - 参数：`before=<seq>`（排他上界，向更旧翻页）、`after=<seq>`（排他下界，向更新翻页）或都不带
   （最新尾页）；`turns=<n>` 为每页 turn 边界数（默认 100，1..500）。`before` 与 `after` 不能同用
   （400）。权限与 `GET /v1/sessions/{id}/events` 相同（`session.read` 资源规则）。
-- **turn 边界 = 已提交的 `user.message`**（与投影 `t_<seq>` 同一身份）：一个 segment 从一条
-  `user.message` 到（不含）下一条；没有 `user.message` 的会话按一个从 seq 1 起的隐式 segment
+- **turn 边界 = 已提交且非 guide 的 `user.message`**（与投影 `t_<seq>` 同一身份；guide 输入
+  并入运行中 turn，不开新 segment）：一个 segment 从一条边界到（不含）下一条；没有边界的会话按
+  一个从 seq 1 起的隐式 segment
   分页；compaction 与簿记事件留在其 seq 所属 segment 内，不拆分 segment；运行中的开放 turn
   就是最后一个 segment（以读取时最新已提交行为止）。
 - 响应为 SSE（`text/event-stream`）：每个事件一帧 `id: <seq>` / `event: <kind>` /
   `data: <payload JSON>`（按 seq 升序），末尾一帧 `event: range` 元数据（**不带 `id:` 行**）：
-  `{nextBeforeSeq, nextAfterSeq, hasOlder, hasNewer, turns, count}`。空页也发元数据帧。
+  `{nextBeforeSeq, nextAfterSeq, hasOlder, hasNewer, firstOrdinal, lastOrdinal, turns, count}`。
+  空页也发元数据帧，且空页的 `hasOlder=false, hasNewer=false`、游标/ordinal 为 0（没有页边缘
+  可探，客户端不会越过尾部死循环）。`firstOrdinal`/`lastOrdinal` 是该页首/末 turn 的 1-based
+  展示序号（由会话的 `user.message` 边界计数得出，跨 SQLite/PG/Mem 一致）。
   跨租户/缺失会话在任何 SSE 头写出前 404；未接内核 503；非法参数 400。
 - **服务端内存有界**：存储层用 keyset 游标 + 小页扫描（`ScanPage` 默认 200，上限 500）和
   `user.message` 边界索引查询（`LoadTurnBoundaries`/`LoadEventsReverse`）；HTTP 处理器逐帧写出并
@@ -440,14 +444,32 @@ engine.disconnect();
   - `attachWindowed(source, {partials, pageTurns, windowTurns})`：快照 = 一个 turn 对齐尾页
     （默认 100 turn），随后接 live stream；
   - `loadOlder()` / `loadNewer()`：一次一页（100 turn），并发保护；向更旧翻页越过窗口上限时
-    裁剪最新已关闭 turn（开放 turn 永不驱逐），加载后向更新翻页从保留窗口末端继续；到达 live 尾
-    后恢复普通增量 apply；
+    裁剪最新已关闭 turn（开放 turn 永不驱逐，但计入窗口上限：保留 turn 数不得超过 `windowTurns`），
+    `loadNewer` 从保留连续前缀末端（`gapCursor`）按 turn 对齐补齐缺口，到达 live 尾后恢复普通
+    增量 apply；缺口状态通过 `hasNewer`、`tailBoundarySeq` 与 `gapCursor()` 暴露；
+  - 重连 resync / `applyMany` 在窗口化模式下逐事件走窗口化 apply 路径，保留事件缓存、cut/gap
+    状态与真实 ordinal 不丢；同一会话重新 attach（partials 开关）走 `reattachStream` 原地复用
+    已加载窗口（按 `sessionId`/源身份匹配，重包 tap 包装器，仅重启 live 流）；
   - `windowState()`：`loadedTurns, windowTurns, pageTurns, hasOlder, hasNewer, oldestSeq,
-    newestSeq, watermarkSeq, firstOrdinal, headBoundarySeq, tailBoundarySeq, loadingOlder, loadingNewer`；
+    newestSeq, watermarkSeq, firstOrdinal, headBoundarySeq, tailBoundarySeq, loadingOlder,
+    loadingNewer, retainedEventCount`；`retainedEventCount` 是保留事件缓存条数（按保留 turn
+    区间裁剪，开放 tail 跨 gap 时也有界）；
   - `PagedEventSource`（`EventSource` + `range({before?, after?, turns?})`）：源不支持 `range`
     时回退旧 `list` 快照路径（`hasOlder=false`）。
-- 窗口内 turn 的 `ordinal` 保持真实（`firstOrdinal` 由服务端/边界推算），仅展示用。
-- live 尾帧在窗口被翻到旧侧时仍会落地：以 `keep="newest"` 滑到最新侧（最旧 turn 离开窗口）。
+- 窗口内 turn 的 `ordinal` 保持真实且唯一：服务端 range 末帧直接给出 `firstOrdinal`/`lastOrdinal`，
+  客户端优先用服务端值，缺失时由 `lastOrdinal` 与页内边界数或当前窗口推算；每页的非 guide
+  `user.message` 边界 seq 映射到绝对 ordinal（`ordinalsBySeq`），保留 turn 跨重建保持原 ordinal，
+  锚定到边界的 turn 取该边界 ordinal，live/resync 新边界从已知会话 turn 数（`knownTurnCount`）
+  递增，窗口滑动或补 gap 不重编号、不重复；`manual_compact` 维护 turn、未锚定 turn 以及无新
+  `user.message` 的 assistant-only 续跑 turn（`origin=goal_continuation`，如 `POST /run` 重试）
+  不是会话边界，不消耗/不推进会话 ordinal，取负数递减的非会话值；UI 只对正数会话 ordinal 渲染
+  `#N`（`messages.tsx` 的 `ordinalDetail()` 在 `ordinal <= 0` 时省略 header detail，单测钉住），
+  因此不会显示 `#-1`；无 `user.message` 的隐式单段会话保持服务端 ordinal 1。**guide 输入不
+  构成 turn 边界**（服务端 `LoadTurnBoundaries`/`CountTurnBoundaries` 与客户端
+  `isTurnBoundaryEvent` 一致排除 `delivery="guide"`）。仅展示用。
+- live 尾帧在窗口被翻到旧侧时仍会落地：以 `keep="newest"` 滑到最新侧（最旧 turn 离开窗口），
+  并在保留前缀与最新 tail 之间留下可补的 gap（`hasNewer=true`、`tailBoundarySeq`、`gapCursor()`），
+  `loadNewer` 按缺口游标分段补齐，不会把跨 gap 的事件伪装成连续窗口。
 
 ### web 适配层与 UI 哨兵
 
@@ -462,7 +484,13 @@ engine.disconnect();
   任意可见像素即算可见）：哨兵在 `viewableItems` 中 → 触发对应方向加载；加载后哨兵仍在视口 →
   继续触发下一页；离开视口 → 停止；再次进入 → 再次触发。`onScroll` 上用哨兵行高
   （`onLayout` 记录）与 offset/viewport/contentSize 做确定性回退判定。加载并发由每方向
-  in-flight 守卫防重。`sentinelLoadDecision()` 为纯函数并由单测钉住。
+  in-flight 守卫防重。`sentinelLoadDecision(visible, window)` 与
+  `applySentinelDecision(visible, window, load)` 为纯函数并由单测钉住（latch 只由可见性与
+  存在性决定，没有 previous 参数），组件实际调用的就是 `applySentinelDecision`（方向无更多页
+  时 latch 清零，不是死代码）。
+- 适配层 `attachmentsByRequest` / `toolResultsByCall` 按引擎的保留 turn seq 区间
+  (`retainedSeqRanges()`) 裁剪，而非按 watermark：开放 tail turn 跨 gap 保留时被驱逐 turn 的
+  附件/工具结果不会滞留（jixoai/keel#687 P1）。
 - 尾哨兵位于保留窗口末端边界（`tailBoundarySeq`）：更旧分页滑掉的新 turn 位于哨兵之后，滚到
   底部让尾哨兵进入视口即可按 100 turn 重新加载到 live 尾。头哨兵始终在列表头部。
 - **锚点保持**：NSH `List` 在 prepend 时保持可见行位置（`maintainVisibleContentPosition` 负责
