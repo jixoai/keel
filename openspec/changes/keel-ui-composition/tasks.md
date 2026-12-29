@@ -30,7 +30,10 @@
       2026-12-30 PR #729 delta: secrets delete through machine/port; no UI
       signals in data/ (secrets draft/delete target, about host facts, update
       native/advanced live in Weight controller inputs); about host.available
-      real fact; machine mount load.)
+      real fact; machine mount load. 2026-12-30 rebased onto #713 main
+      93f0a3894: About brand/KV/honest empty states + Update layout/4 bare
+      Collapsibles + copy carried into moved weights panels; nav tree and
+      provider-logo remain #713 versions; i18n baseline +52/-52 parity.)
 - [ ] 1.4 Board: queue / task / sync / automation / embed → Weight state machines.
 - [x] 1.5 Books/identity/teams/records/plugins + system bar/command palette/dialogs:
       Weight state machines. (books lane: 11 machines + 3 Weight components wired; see evidence/books/).

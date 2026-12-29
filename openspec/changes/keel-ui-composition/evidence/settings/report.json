@@ -3,8 +3,8 @@
   "change": "keel-ui-composition",
   "domain": "settings",
   "issue": "jixoai/keel#717",
-  "codeCommit": "f639b4f2d16d912871c8d62dfbe35d23ea81777a",
-  "baseCommit": "2652e6d249ddf701a3e5f3e700962ba80292e7db",
+  "codeCommit": "798bf0fc57d9e5de34273f8a52b7a40d63ee3c33",
+  "baseCommit": "93f0a3894fa3aa35e6d6b09262de29660e00fffa",
   "branch": "refactor/weights-settings",
   "generatedAt": "2026-12-30",
   "weights": [
@@ -229,7 +229,7 @@
     "kitImports": "clean",
     "kitIconLint": "clean",
     "kitSizeLint": "clean",
-    "i18nLint": "fresh 0 (baseline 2911; moved panels +69/-69 text-set parity vs base)",
+    "i18nLint": "fresh 0 (baseline 2894 on #713 main; moved panels +52/-52 text-set parity vs main)",
     "i18nLintTest": "35 passed, 0 failed",
     "gitDiffCheck": "clean",
     "uiDoctrineLint": "0 fresh (baseline 583; exit 0)",
@@ -238,101 +238,61 @@
   "existingFileChanges": [
     {
       "file": "web/src/screens/settings.tsx",
-      "change": "-1111 lines vs base: moved general/appearance/shortcuts/secrets/about/update UI + nav/secret/about signals to Weights controllers/runtime; SettingsScreen renders SettingsFrameWeight + SettingsGateWeight + section Weights; removed dead update/logo imports + AboutRow; restored UpdateCard body truncated by rebase conflict",
-      "lines": "-1111 net"
+      "change": "rebased onto #713 version; moved General/Appearance/Shortcuts/Secrets/About/Update UI + nav/secret/about/update signals to Weights controllers; SettingsScreen renders SettingsFrameWeight + SettingsGateWeight + section Weights; 713 inline improvements (ProviderAddPresetTile, Collapsible copy, diagnostics descriptions) preserved; removed dead aboutBuildLabel/AboutRow + unused imports",
+      "lines": "-1120 vs main 93f0a3894"
+    },
+    {
+      "file": "web/src/screens/settings-ia.tui.test.tsx",
+      "change": "Q7 source audit reads settings.tsx + weights/settings/update-panel.tsx for moved update disclosure (4 bare sites)",
+      "lines": "6 changed"
     },
     {
       "file": "web/src/data/settings-nav-state.ts",
-      "change": "derived from store facts (no signals); still the bridge for route/remembered section",
-      "lines": "~40 changed"
+      "change": "derived from store facts (no signals); route/remembered section helper",
+      "lines": "new"
     },
     {
       "file": "web/src/data/update-card.ts",
-      "change": "no signals; host-updater capability fact + advanced disclosure moved into SettingsUpdateWeight controller inputs; ops take native accessor",
-      "lines": "~44 changed"
-    },
-    {
-      "file": "web/src/data/settings-about-state.ts",
-      "change": "DELETED — host info/error load facts + loadAboutInfo moved into SettingsAboutWeight controller inputs",
-      "lines": "-35"
-    },
-    {
-      "file": "web/src/data/settings-secrets-state.ts",
-      "change": "DELETED — draft signals + confirmingSecret moved into SettingsSecretsWeight controller inputs and machine delete-confirm state",
-      "lines": "-12"
-    },
-    {
-      "file": "scripts/ui-composition-baseline.json",
-      "change": "tightened 425 -> 418 (7 settings screen entries resolved after signal moves + dead editorLogo alias removal)",
-      "lines": "-7 entries"
-    },
-    {
-      "file": "scripts/i18n-baseline.json",
-      "change": "path-move parity: +69 in moved weight panels, -69 from settings.tsx; identical text set vs base",
-      "lines": "+69/-69"
-    },
-    {
-      "file": "web/src/weights/settings/runtime.ts",
-      "change": "added createWeightInput controller-owned input helper (runtime seam)",
-      "lines": "+12"
-    },
-    {
-      "file": "web/src/weights/settings/secrets.machine.ts",
-      "change": "load event; delete/request carries optional name; delete/confirm emits delete-secret + forget-delete; facts sync preserves open delete-confirm",
-      "lines": "22 changed"
-    },
-    {
-      "file": "web/src/weights/settings/secrets-panel.tsx",
-      "change": "prop-driven from controller state/getters (no data imports, no screens/books reverse import)",
-      "lines": "69 changed"
-    },
-    {
-      "file": "web/src/weights/settings/secrets-weight.tsx",
-      "change": "createWeightController + controller-owned draft/delete target; load dispatched on mount; delete through machine/port only",
-      "lines": "123 changed"
-    },
-    {
-      "file": "web/src/weights/settings/about-weight.tsx",
-      "change": "hostInfo/hostInfoError in controller inputs; host.available() real fact; renders Update child with host version",
-      "lines": "56 changed"
+      "change": "no signals; ops take native accessor; native flag + advanced disclosure live in Update Weight controller inputs",
+      "lines": "new"
     },
     {
       "file": "web/src/weights/settings/about-panel.tsx",
-      "change": "prop-driven info/error; local HostInfo type",
-      "lines": "34 changed"
-    },
-    {
-      "file": "web/src/weights/settings/update-weight.tsx",
-      "change": "native updater flag + advanced disclosure in controller inputs; hostVersion prop",
-      "lines": "26 changed"
+      "change": "carries #713 About visual cleanup: brand block + KeelMark + brandTint tile + KV grid + honest empty states; aboutBuildLabel removed",
+      "lines": "new"
     },
     {
       "file": "web/src/weights/settings/update-panel.tsx",
-      "change": "native/hostVersion props",
-      "lines": "16 changed"
+      "change": "carries #713 Update card layout/locale/bare collapsible; native/hostVersion props",
+      "lines": "new"
     },
     {
-      "file": "web/src/weights/settings/machines.test.ts",
-      "change": "rows for secrets load, optional-name delete/request, forget-delete effect",
-      "lines": "6"
+      "file": "scripts/ui-composition-baseline.json",
+      "change": "main 435 -> 418 (17 settings screen entries resolved: 12 signal moves + 4 scattered atoms + editor-logo aliases)",
+      "lines": "-17 entries"
     },
     {
-      "file": "web/src/weights/settings/weights.tui.test.tsx",
-      "change": "new TUI case: secrets delete dispatches delete/confirm and port deletes the secret",
-      "lines": "+27"
+      "file": "scripts/i18n-baseline.json",
+      "change": "main baseline + path-move parity (+52 in moved weight panels, -52 from settings.tsx; same text set)",
+      "lines": "+52/-52"
+    },
+    {
+      "file": "scripts/ui-doctrine-baseline.json",
+      "change": "main 585 -> 583 (0 fresh; 2 settings middot entries resolved with moved code)",
+      "lines": "-22 entries vs pre-#713 copy"
     }
   ],
   "uncovered": [
-    "Static-screenshot evidence (1280/390 dark/light PNGs) not produced in this lane; state rendering is proven by TUI fixture tests and the preview lane owns the PreviewPanel catalog/renderer.",
+    "Static-screenshot evidence (1280/390 dark/light PNGs) not produced in this lane; state rendering is proven by TUI fixture tests; #713 evidence shots remain in main for the settings visual surfaces.",
     "Reverse-import exemptions in sections.ts are temporary until #713s settings screen split lands; tracked under #713 in tasks and judged by the main agent at merge.",
     "7 sections + models body still own local actions and are reported PARTIAL in wiredVsLegacy; they keep working via the bridge.",
     "Language preference radio in AppearancePanel remains a direct applyLocale call (not modeled as an appearance machine state)."
   ],
   "doctrineNotes": {
     "oneMachinePerWeight": "18 machines for 18 Weights; no duplicated machine.ts; registry.generated.ts lists 3 domains (books, example, settings)",
-    "controller": "Weights consume ./runtime createDerivedWeightController/createWeightController; no signal() in weights components (createWeightInput is the runtime seam) and no UI signals in data modules",
+    "controller": "Weights consume ./runtime createDerivedWeightController/createWeightController/createWeightInput; no signal() in weights components and no UI signals in data modules",
     "fixtureDerivation": "harness passes facts from fixtures.ts; state is resolved by the machine resolver, never a state prop",
-    "sharedUiSignal": "settings nav state derives from store facts; secrets draft/delete target, about host facts and update native/advanced live in per-weight controller inputs (not data modules)"
+    "sharedUiSignal": "settings nav state derives from store facts; secrets draft/delete target, about host facts and update native/advanced live in per-weight controller inputs"
   },
   "wiredVsLegacy": [
     {
@@ -345,7 +305,7 @@
     },
     {
       "weight": "settings.general",
-      "wired": "YES — GeneralPanel in weights; Switch dispatches toggle; port store.setPartials"
+      "wired": "YES — GeneralPanel in weights; Switch dispatches toggle; port store.setPartials; 713 copy preserved"
     },
     {
       "weight": "settings.appearance",
@@ -353,23 +313,23 @@
     },
     {
       "weight": "settings.shortcuts",
-      "wired": "YES — ShortcutsPanel in weights; one readonly state"
+      "wired": "YES — ShortcutsPanel in weights; one readonly state; 713 copy preserved"
     },
     {
       "weight": "settings.secrets",
-      "wired": "YES — state-held machine; draft/delete target/controller inputs; typing/submit/retry/delete request/confirm/cancel dispatch events; port saveSecret/deleteSecret/loadSecrets; load event on mount; state drives all faces + delete dialog"
+      "wired": "YES — state-held machine; controller draft/delete target; typing/submit/retry/delete request/confirm/cancel dispatch; port saveSecret/deleteSecret/loadSecrets; load event on mount"
     },
     {
       "weight": "settings.about",
-      "wired": "YES — AboutPanel in weights; controller-owned host facts; load effect + reload port; host.available() reachable no-host; Update child Weight"
+      "wired": "YES — 713 brand block/KV grid/honest empty states in AboutPanel; controller-owned host facts; real host.available(); load/reload port; Update child Weight"
     },
     {
       "weight": "settings.update",
-      "wired": "YES — UpdatePanel in weights; controller-owned native flag + advanced disclosure; check/install/save dispatch; port update-card ops"
+      "wired": "YES — 713 layout in UpdatePanel; controller-owned native flag + advanced disclosure; check/install/save dispatch; port update-card ops"
     },
     {
       "weight": "settings.models",
-      "wired": "PARTIAL — actions dispatch + port; ModelsSectionBody keeps permission/effects"
+      "wired": "PARTIAL — actions dispatch + port; ModelsSectionBody keeps permission/effects (713 Collapsible copy in screen preserved)"
     },
     {
       "weight": "settings.provider-form",
