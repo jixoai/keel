@@ -87,12 +87,12 @@ Two store behaviours matter for the runtime:
   (`cdc.Watch("events")` + `queue.Follow`, `internal/store/cdc_watch.go:446`), and routes each
   change by `(tenant_id, session_id, seq)` into a capacity-1 coalescing wake per session.
   `cdc.ErrChangesLost` / `queue.ErrGap` wake the whole tenant coarsely; subscribers re-read the
-  log after their cursor (`internal/store/cdc_watch.go:25`). The fallback scan is 30s on SQLite
+  log after their cursor (`internal/store/cdc_watch.go:25`, `internal/store/cdc_watch.go:26`). The fallback scan is 30s on SQLite
   (`internal/httpapi/server.go:1301`) and the heartbeat 15s (`internal/httpapi/server.go:1292`).
   A crashed process's orphaned watches are cleaned at `Store.Open` under the
   `<tenant-file>.cdc.lock` sidecar flock (`internal/store/cdc_orphan.go:33`,
   `internal/store/sqlite_open.go:75`). Identity SSE uses a per-tenant `PRAGMA data_version`
-  probe (`internal/store/tenant_watch.go:15`) instead. A PostgreSQL `AFTER INSERT` trigger
+  probe (`internal/store/tenant_watch.go:7`) instead. A PostgreSQL `AFTER INSERT` trigger
   (`pg_notify`, `internal/store/schema.sql:503`) and the hub LISTEN path exist for a PostgreSQL
   store; production serving binds only SQLite and the hub refuses the LISTEN listener there
   (`internal/httpapi/hub.go:216`).
@@ -108,23 +108,35 @@ Two store behaviours matter for the runtime:
 
 ### Bounded memory for decades-long sessions
 
-Memory must not grow with the total event-log size of a session. The run path reads only the tail
-after the newest anchored checkpoint, streamed page by page, and every whole-log fact decision is
-an indexed bounded query (`internal/agent/stream.go:5`, `internal/agent/stream.go:379`).
+When a usable anchored checkpoint exists, a run does not grow with the total event-log size: it
+reads only that checkpoint summary plus the `kept_from_seq..` tail, streamed page by page
+(`internal/agent/stream.go:5`, `internal/agent/stream.go:379`). The run never materialises the raw
+event log as a `[]store.Event`; raw pages are released after decoding (`internal/agent/stream.go:444`).
+Decoded messages remain resident as the model context: the kept tail with a checkpoint, or — when
+the checkpoint is missing, corrupt or unread-unsafe, failing closed to `fromSeq = 1` — the whole
+decoded transcript (`internal/agent/stream.go:372`).
 
 | Mechanism | What is bounded | Anchor |
 |---|---|---|
-| `streamModelView` run path | loads the newest anchored checkpoint, validates it with indexed probes, then decodes only the `kept_from_seq..` tail page by page; no `[]store.Event` for the full log (`TestRunPathDoesNotLoadFullLog`) | `internal/agent/stream.go:379`, `internal/agent/streaming_memory_test.go:307` |
-| `kernel.BoundedReader` | per-attempt fact queries (`LatestEventSeq`, `LastEventOfKind`, unread inputs, generation base, checkpoint anchor) are indexed SQL, not linear scans | `internal/kernel/bounded.go:47` |
+| `streamModelView` run path | loads the newest anchored checkpoint, validates it with indexed probes, then decodes the `kept_from_seq..` tail page by page; raw pages released, no `[]store.Event` for the full log (`TestRunPathDoesNotLoadFullLog`). Without a usable checkpoint it streams page by page from seq 1 and decoded messages accumulate as the model context | `internal/agent/stream.go:379`, `internal/agent/streaming_memory_test.go:307` |
+| `kernel.BoundedReader` | single-row lookups, indexed existence/count probes and narrow fact queries (`LatestEventSeq`, `EventAt`, `LastEventOfKind`, `CountEventsOfKindAfter`, `EventsOfKindAfter`, `ExistsEventKindBetween`, `LatestAssistantAnswerSeq`, `CompactionForRequest`) answer from the `(tenant, session, seq)` or partial-kind index instead of a full log slice (`internal/kernel/bounded.go:47`). `UnreadInputs` and `LatestSelection` are narrow queries but not strictly bounded-memory: `UnreadInputs` walks all `user.message` rows into a slice and pages assistant facts up to 200 pages then fails closed (`ErrUnreadInputScanTruncated`); `LatestSelection` pages backwards 100 candidates at a time | `internal/kernel/bounded.go:47`, `internal/kernel/sqlite_bounded.go:264` |
 | Streaming provider request body | incremental JSON encoder writes into an `io.Pipe` chunked body (OpenAI/Anthropic), one message resident at a time | `internal/provider/requeststream.go:295` |
-| Streaming HTTP event list | `streamingEventList` writes the events list page by page; `writeJSONStream` encodes maps/slices node by node; `writeJSON` still buffers its (small) callers | `internal/httpapi/streamjson.go:226`, `internal/httpapi/streamjson.go:52` |
+| Streaming HTTP event list | `streamingEventList` writes the session events list page by page and holds neither a `[]store.Event` nor the whole encoded response; `writeJSONStream` encodes maps/slices node by node | `internal/httpapi/streamjson.go:226`, `internal/httpapi/streamjson.go:52` |
 | Durable streaming drafts | `assistant_drafts`: ≤64KiB chunks (`draftChunkCut`, UTF-8 rune-safe), 4MiB per session (`PruneDrafts`); cleared on commit/attempt start, never read back into context/transcript/checkpoint/SSE | `internal/agent/drafts.go:31`, `internal/kernel/drafts.go:54` |
-| Memory gate | `TestRunAttemptHeapBoundedByCheckpointTail`: 2,200 turns / ~190MiB log, attempt heap growth bounded by checkpoint tail + one page (measured ~1 MiB) | `internal/agent/streaming_memory_test.go:169` |
+| Memory gate | `TestRunAttemptHeapBoundedByCheckpointTail`: 2,200 turns / ~190MiB log with an anchored checkpoint; retained growth ~1.2–1.4 MiB, peak growth ~1.9 MiB (ceiling 32 MiB) | `internal/agent/streaming_memory_test.go:169` |
 
-A 100k-event range scan (20,000 turns × 5 events, ~28 MB of log content) over 5 pages emits
-1,500 events with heap growth near zero in a local run (gate: < 8 MB)
-(`TestRangeHundredKEventMemoryBounded`) — the read path never materialises the log
-(`internal/kernel/range_test.go:316`).
+`writeJSON` still encodes into a buffer and holds one full encoded copy before writing the status
+line; several of its callers can still be large (`externalList`, `getTenantUsage`,
+`pendingInputs`, `media/chat raw`) and are not a streaming path (`internal/httpapi/server.go:1906`).
+Only the session event list streams through `streamingEventList`.
+
+`TestRangeHundredKEventMemoryBounded` (the test name names the original 100k target; the fixture
+is 20,000 turns × 3 events + 1 `task.created` bookkeeping row = **60,001 events**, ~6.2 MiB of
+log content) pages backwards over 5 pages, emitting 1,500 events; its assertion compares the
+post-GC `HeapAlloc` delta before and after the scan (no peak sampler), with a < 8 MB gate
+(`internal/kernel/range_test.go:399`). The range reader is a bounded keyset scan that emits each
+page through a callback (`internal/kernel/range.go:22`), which is why it does not materialise
+the log.
 
 ## 2. Blobs: 64KiB chunks in the database, overflow in a CAS
 

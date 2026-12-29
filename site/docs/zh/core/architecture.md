@@ -48,11 +48,11 @@
 同一事务内写入一条队列消息；存储层每租户的监视器跟随它（`cdc.Watch("events")` + `queue.Follow`），
 以合并信号唤醒该会话的 SSE 订阅者（`internal/store/cdc_watch.go:446`）。`cdc.ErrChangesLost` /
 `queue.ErrGap` 会粗粒度唤醒该租户所有订阅者，每个 handler 按游标重读账本
-（`internal/store/cdc_watch.go:25`）。丢一次唤醒只损失一次 30 秒兜底扫描或一个心跳
-（`internal/httpapi/server.go:1292`），永不丢数据。PostgreSQL `pg_notify` 触发器
+（`internal/store/cdc_watch.go:25`、`internal/store/cdc_watch.go:26`）。丢一次唤醒只损失一次 30 秒兜底扫描
+（`internal/httpapi/server.go:1301`）或一个心跳（`internal/httpapi/server.go:1292`），永不丢数据。PostgreSQL `pg_notify` 触发器
 （`internal/store/schema.sql:503`）与 hub 的 LISTEN 路径仍为 PostgreSQL 后端保留，但生产服务已不使用：
 `serve` 只绑定 SQLite（`internal/httpapi/hub.go:216`）。identity SSE 保留 `PRAGMA data_version` 探针
-（`internal/store/tenant_watch.go:15`）。
+（`internal/store/tenant_watch.go:7`）。
 
 ## 2. 内核：四件事，别无其他
 

@@ -53,12 +53,13 @@ table fires the liustack cdc trigger, which writes one queue message in the same
 the store's per-tenant watcher follows it (`cdc.Watch("events")` + `queue.Follow`) and wakes that
 session's SSE subscribers with a coalescing signal (`internal/store/cdc_watch.go:446`). `cdc.ErrChangesLost`
 / `queue.ErrGap` wake every tenant subscriber coarsely, and each handler re-reads the ledger
-after its cursor (`internal/store/cdc_watch.go:25`). A dropped wake costs one 30s fallback scan
-or one heartbeat (`internal/httpapi/server.go:1292`), never data. The PostgreSQL `pg_notify`
+after its cursor (`internal/store/cdc_watch.go:25`, `internal/store/cdc_watch.go:26`). A dropped wake
+costs one 30s fallback scan (`internal/httpapi/server.go:1301`) or one heartbeat
+(`internal/httpapi/server.go:1292`), never data. The PostgreSQL `pg_notify`
 trigger (`internal/store/schema.sql:503`) and the hub's LISTEN path remain for a PostgreSQL
 backend, which production serving no longer uses: `serve` binds only SQLite
 (`internal/httpapi/hub.go:216`). Identity SSE keeps its `PRAGMA data_version` probe
-(`internal/store/tenant_watch.go:15`).
+(`internal/store/tenant_watch.go:7`).
 
 ## 2. The kernel: four jobs, and nothing else
 

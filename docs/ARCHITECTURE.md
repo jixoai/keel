@@ -25,7 +25,7 @@
                     │  └─────────┘ └─────────┘ └────────┘  │
                     └───────┬───────────────┬──────────────┘
                             │               │
-                   SQLite/PG mount         local NVMe CAS
+                   SQLite core mount        local NVMe CAS
                    events/checkpoints/blobs  originals/large blobs
 ```
 

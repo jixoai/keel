@@ -30,7 +30,7 @@ features:
     details: Images stream from storage to base64 to HTTP without ever materialising in memory. Lane pools by request size, a global token bucket and per-write deadlines make bandwidth the explicit ceiling.
     link: /core/storage
   - title: Bounded memory for decades-long sessions
-    details: A run reads only the newest anchored checkpoint summary plus the kept tail, streamed page by page; provider request bodies stream through a pipe, and whole-log facts use indexed bounded queries. A ~190 MiB log yields about 1 MiB of heap growth in one attempt.
+    details: When a usable anchored checkpoint exists, a run reads only that checkpoint summary plus the kept tail, streamed page by page (raw pages released after decoding); provider request bodies stream through a pipe, and whole-log facts use indexed queries. A ~190 MiB log yields ~1.9 MiB peak heap growth in one attempt (ceiling 32 MiB).
     link: /core/storage
   - title: Two extension surfaces
     details: The Core exposes services, loops, providers and external backends as replaceable seams. The Harness on top adds a plugin standard for tools, hooks, triggers and UI.

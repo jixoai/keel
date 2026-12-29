@@ -30,7 +30,7 @@ features:
     details: 图片从存储到 base64 再到 HTTP 全程流式，绝不整图进内存。按尺寸分池、全局令牌桶、逐次写超时，让带宽成为显式上限。
     link: /zh/core/storage
   - title: 数十年长会话的有界内存
-    details: 一次运行只读取最新 anchored checkpoint 摘要与保留尾部并逐页流式解码；provider 请求体经管道流式发出，整日志事实判定走索引有界查询。约 190 MiB 日志在一次 attempt 中只带来约 1 MiB 堆增长。
+    details: 当存在可用的 anchored checkpoint 时，一次运行只读取该 checkpoint 摘要与保留尾部并逐页流式解码（原始页解码后释放）；provider 请求体经管道流式发出，整日志事实判定走索引查询。约 190 MiB 日志在一次 attempt 中峰值堆增长约 1.9 MiB（上限 32 MiB）。
     link: /zh/core/storage
   - title: 两组扩展面
     details: Core 把服务、loop、provider 与外部 backend 做成可替换的接缝；其上的 Harness 再加一套插件标准，覆盖工具、hooks、触发器与 UI。

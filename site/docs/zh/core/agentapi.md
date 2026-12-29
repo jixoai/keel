@@ -227,4 +227,4 @@ durable 审批、webview 桥）、`session.*`（搜索、导出、交付物、�
 | token partial 帧（`partials=1`） | `event: partial`，**不带** `id:`，不落库、不重放 |
 | drain | 先补发未读事件，再发 `event: drain` 带 `{"retry_after_ms":N}`；用 `Last-Event-ID` 重连 |
 | 顺序 | `seq` 严格递增，无缺口、不回退 |
-| 唤醒 | SQLite 内核：liustack `cdc.Watch("events")` + `queue.Follow` 合并唤醒（30 秒兜底扫描），15 秒心跳；丢一次唤醒只损失一次扫描/心跳，永不丢数据（`internal/httpapi/server.go:1292`） |
+| 唤醒 | SQLite 内核：liustack `cdc.Watch("events")` + `queue.Follow` 合并唤醒；30 秒兜底扫描（`internal/httpapi/server.go:1301`），15 秒心跳（`internal/httpapi/server.go:1292`）；丢一次唤醒只损失一次扫描/心跳，永不丢数据 |

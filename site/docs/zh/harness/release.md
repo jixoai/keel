@@ -215,14 +215,17 @@ KEEL_DOWNLOAD_MIRROR='https://mirror.example/fetch?url={url}' ./keel update
 **过渡注意：** 早于 mount 模型的二进制（v0.9.2 及更早）可能仍按旧变体资产名更新。先从
 单一 `keel` 归档重装一次；之后更新跟随 `keel-<ver>-<os>-<arch>`，保持单一二进制。
 
-使用**外部 PostgreSQL mount** 的服务器部署，升级原语是**换班**，不是热拔插：先把旧进程
-排水，再启动新二进制。新旧写者绝不能并存，因为旧写路径不经过 fencing 检查
-（`docs/HANDOFF.md:30`）。默认 **SQLite mount** 没有跨进程租约：停掉旧进程，替换二进制后
-再启动；绝不要让两个写者指向同一组 SQLite 文件。
+对 `cmd/runtime` 部署，升级原语是**换班**，不是热拔插：两个 `cmd/runtime` 进程共享同一个
+**SQLite** 控制库（`cmd/runtime/main.go:232` 从 `st.ControlDB()` 构建 handoff 注册表），协调器
+作为 HTTP 控制面接线（`cmd/runtime/main.go:691`）。先把旧进程排水，再启动新进程。新旧写者绝不能
+并存，因为旧写路径不经过 fencing 检查（`docs/HANDOFF.md:30`）。`keel serve` 从不设置
+`httpapi.Config.Control`（`cmd/keel/serve.go:1994`），因此那里 `/v1/runtime/drain` 与
+`/v1/runtime/status` 答 503：用 `keel serve` 或桌面产品时，停掉旧进程、替换二进制后再启动；
+绝不要让两个写者指向同一组 SQLite 文件。
 
 ```bash
-# 1. 用同一个 DSN 启动新 runtime（KEEL_RUNTIME_ID 必填）
-# 2. 让旧进程进入 handoff 排水
+# 1. 用同一个 SQLite 控制库启动新 cmd/runtime（KEEL_RUNTIME_ID 必填）
+# 2. 让旧进程进入 handoff 排水（cmd/runtime 管理员 key）
 curl -sS -X POST "$OLD/v1/runtime/drain" \
   -H "Authorization: Bearer $KEEL_ADMIN_KEY" \
   -d '{"mode":"handoff","deadlineMs":30000}'

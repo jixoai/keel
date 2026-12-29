@@ -245,16 +245,20 @@ archive.
 its old variant asset name. Reinstall from the single `keel` archive once; later
 updates follow `keel-<ver>-<os>-<arch>` and stay on the one binary.
 
-For a server deployment with an external PostgreSQL mount the upgrade primitive
-is a **shift change**, not a hot swap: drain the old process, then start the new
-binary. New and old writers must never coexist, because the old write path does
-not pass through the fencing check (`docs/HANDOFF.md:30`). With the default
-SQLite mount there is no cross-process lease: stop the old process, replace the
-binary and start it again. Never point two writers at the same SQLite files.
+For a `cmd/runtime` deployment, the upgrade primitive is a **shift change**, not a
+hot swap: two `cmd/runtime` processes share one **SQLite** control database
+(`cmd/runtime/main.go:232` builds the handoff registry from `st.ControlDB()`), and
+the coordinator is wired as the HTTP control surface (`cmd/runtime/main.go:691`).
+Drain the old process, then start the new one. New and old writers must never
+coexist, because the old write path does not pass through the fencing check
+(`docs/HANDOFF.md:30`). `keel serve` never sets `httpapi.Config.Control`
+(`cmd/keel/serve.go:1994`), so `/v1/runtime/drain` and `/v1/runtime/status` answer
+503 there: with `keel serve` or the desktop product, stop the old process, replace
+the binary and start it again. Never point two writers at the same SQLite files.
 
 ```bash
-# 1. start the new runtime against the same DSN (KEEL_RUNTIME_ID required)
-# 2. put the old one into handoff drain
+# 1. start the new cmd/runtime against the same SQLite control DB (KEEL_RUNTIME_ID required)
+# 2. put the old one into handoff drain (cmd/runtime admin key)
 curl -sS -X POST "$OLD/v1/runtime/drain" \
   -H "Authorization: Bearer $KEEL_ADMIN_KEY" \
   -d '{"mode":"handoff","deadlineMs":30000}'

@@ -241,4 +241,4 @@ The full semantics are in [Events and protocol](/core/events); the operational e
 | token partial frames (`partials=1`) | `event: partial`, **no** `id:`, never stored, never replayed |
 | drain | `event: drain` with `{"retry_after_ms":N}` after unread events are flushed; reconnect with `Last-Event-ID` |
 | ordering | strictly increasing `seq`, no gaps, no rollback |
-| wake-up | SQLite core: liustack `cdc.Watch("events")` + `queue.Follow` coalescing wake (30s fallback scan); 15s heartbeat; a missed wake costs a scan/heartbeat, never data (`internal/httpapi/server.go:1292`) |
+| wake-up | SQLite core: liustack `cdc.Watch("events")` + `queue.Follow` coalescing wake; 30s fallback scan (`internal/httpapi/server.go:1301`); 15s heartbeat (`internal/httpapi/server.go:1292`); a missed wake costs a scan/heartbeat, never data |

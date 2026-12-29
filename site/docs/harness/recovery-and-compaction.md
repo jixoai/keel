@@ -29,10 +29,13 @@ draft is **recovery evidence only** — it is never read into the model context,
 the transcript, a checkpoint or SSE replay, and there is no resume-from-draft or
 UI preview. A committed `assistant.message` is the only visible truth; the
 attempt's drafts are deleted on commit, a new attempt discards stale drafts
-(`internal/agent/drafts.go:7`, `internal/kernel/drafts.go:9`). On the run path,
-the transcript is rebuilt from the log by streaming the newest anchored
-checkpoint summary plus the `kept_from_seq..` tail page by page — the run never
-loads the full event log into memory (`internal/agent/stream.go:5`).
+(`internal/agent/drafts.go:7`, `internal/kernel/drafts.go:12`). On the run path, when a usable
+anchored checkpoint exists the transcript is rebuilt from the log by streaming the newest
+checkpoint summary plus the `kept_from_seq..` tail page by page; raw event pages are released
+after decoding, so the run never materialises the full log as a `[]store.Event`
+(`internal/agent/stream.go:5`). The decoded messages are the model context: the kept tail with a
+checkpoint, or the whole decoded transcript when the checkpoint is missing/corrupt and the run
+fails closed to a stream from seq 1 (`internal/agent/stream.go:372`).
 
 Recovery is a normal claim path, not a special mode
 (`internal/agent/worker.go:170`):

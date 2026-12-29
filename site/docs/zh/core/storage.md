@@ -79,11 +79,11 @@ SQLite 在 `internal/store/sqliteadapter` / `internal/kernel/sqlite.go` 的迁�
   liustack cdc 触发器；存储层每租户监视器跟随队列（`cdc.Watch("events")` + `queue.Follow`，
   `internal/store/cdc_watch.go:446`），并按 `(tenant_id, session_id, seq)` 路由成每会话容量 1 的
   合并唤醒。`cdc.ErrChangesLost` / `queue.ErrGap` 粗粒度唤醒整个租户；订阅者按自己的游标重读日志
-  （`internal/store/cdc_watch.go:25`）。SQLite 的兜底扫描为 30 秒（`internal/httpapi/server.go:1301`），
+  （`internal/store/cdc_watch.go:25`、`internal/store/cdc_watch.go:26`）。SQLite 的兜底扫描为 30 秒（`internal/httpapi/server.go:1301`），
   心跳 15 秒（`internal/httpapi/server.go:1292`）。崩溃进程遗留的孤儿监视在 `Store.Open` 时经
   `<tenant-file>.cdc.lock` sidecar flock 清理（`internal/store/cdc_orphan.go:33`、
   `internal/store/sqlite_open.go:75`）。identity SSE 改用每租户的 `PRAGMA data_version` 探针
-  （`internal/store/tenant_watch.go:15`）。PostgreSQL 的 `AFTER INSERT` 触发器（`pg_notify`，
+  （`internal/store/tenant_watch.go:7`）。PostgreSQL 的 `AFTER INSERT` 触发器（`pg_notify`，
   `internal/store/schema.sql:503`）与 hub LISTEN 路径为 PostgreSQL 存储保留；生产服务只绑定 SQLite，
   hub 在该处拒绝 LISTEN 监听器（`internal/httpapi/hub.go:216`）。
 - **就绪检查深入到 schema，并与存活分离**。`GET /v1/ready` 不只 Ping core mount（SQLite
@@ -95,22 +95,30 @@ SQLite 在 `internal/store/sqliteadapter` / `internal/kernel/sqlite.go` 的迁�
 
 ### 数十年长会话的有界内存
 
-内存不能随会话事件日志总字节数增长。运行路径只读最新 anchored checkpoint 之后的尾部并按页
-流式解码，每次整日志事实判定都走索引有界查询（`internal/agent/stream.go:5`、
-`internal/agent/stream.go:379`）。
+当存在可用的 anchored checkpoint 时，一次运行的内存不随会话事件日志总字节数增长：它只读该
+checkpoint 摘要与 `kept_from_seq..` 尾部并按页流式解码（`internal/agent/stream.go:5`、
+`internal/agent/stream.go:379`）。运行从不把原始事件日志物化为 `[]store.Event`，原始页解码后即释放
+（`internal/agent/stream.go:444`）。解码后的消息作为模型上下文保留在内存中：有 checkpoint 时是保留
+尾部，checkpoint 缺失、损坏或未读安全校验失败而 fail closed 回退到 `fromSeq = 1` 时是整份解码后的
+转录（`internal/agent/stream.go:372`）。
 
 | 机制 | 什么被约束 | 锚点 |
 |---|---|---|
-| `streamModelView` 运行路径 | 加载最新 anchored checkpoint，经索引探针校验，只按页解码 `kept_from_seq..` 尾部；不为全量日志构造 `[]store.Event`（`TestRunPathDoesNotLoadFullLog`） | `internal/agent/stream.go:379`、`internal/agent/streaming_memory_test.go:307` |
-| `kernel.BoundedReader` | 每次 attempt 的事实查询（`LatestEventSeq`、`LastEventOfKind`、未读输入、generation 基数、checkpoint 锚点）走索引 SQL，而非线性扫描 | `internal/kernel/bounded.go:47` |
+| `streamModelView` 运行路径 | 加载最新 anchored checkpoint，经索引探针校验，只按页解码 `kept_from_seq..` 尾部；原始页释放，不为全量日志构造 `[]store.Event`（`TestRunPathDoesNotLoadFullLog`）。无可用 checkpoint 时从 seq 1 按页流式读取，解码后的消息作为模型上下文累积 | `internal/agent/stream.go:379`、`internal/agent/streaming_memory_test.go:307` |
+| `kernel.BoundedReader` | 单行查询、索引存在/计数探针与窄事实查询（`LatestEventSeq`、`EventAt`、`LastEventOfKind`、`CountEventsOfKindAfter`、`EventsOfKindAfter`、`ExistsEventKindBetween`、`LatestAssistantAnswerSeq`、`CompactionForRequest`）走 `(tenant, session, seq)` 或部分 kind 索引，而非全量日志切片（`internal/kernel/bounded.go:47`）。`UnreadInputs` 与 `LatestSelection` 是窄查询但并非严格有界内存：`UnreadInputs` 把所有 `user.message` 行扫进 slice，assistant 事实最多翻 200 页后 fail closed（`ErrUnreadInputScanTruncated`）；`LatestSelection` 每次向后翻 100 个候选页 | `internal/kernel/bounded.go:47`、`internal/kernel/sqlite_bounded.go:264` |
 | Provider 请求体流式 | 增量 JSON 编码器写入 `io.Pipe` 分块 body（OpenAI/Anthropic），同一时刻只驻留一条消息 | `internal/provider/requeststream.go:295` |
-| HTTP 事件列表流式 | `streamingEventList` 逐页写出事件页；`writeJSONStream` 逐节点编码 map/slice；`writeJSON` 仍缓冲其（小型）调用方 | `internal/httpapi/streamjson.go:226`、`internal/httpapi/streamjson.go:52` |
+| HTTP 事件列表流式 | `streamingEventList` 逐页写出会话事件列表，既不持有 `[]store.Event` 也不持有整份编码响应；`writeJSONStream` 逐节点编码 map/slice | `internal/httpapi/streamjson.go:226`、`internal/httpapi/streamjson.go:52` |
 | 流式草案持久化 | `assistant_drafts`：≤64KiB 分片（`draftChunkCut`，按 UTF-8 rune 边界切分）、每会话 4MiB 上限（`PruneDrafts`）；提交/新 attempt 时清除，永不读回上下文/转录/checkpoint/SSE | `internal/agent/drafts.go:31`、`internal/kernel/drafts.go:54` |
-| 内存门禁 | `TestRunAttemptHeapBoundedByCheckpointTail`：2,200 轮 / ~190MiB 日志，attempt 堆增长受 checkpoint 尾部 + 单页约束（实测 ~1 MiB） | `internal/agent/streaming_memory_test.go:169` |
+| 内存门禁 | `TestRunAttemptHeapBoundedByCheckpointTail`：2,200 轮 / ~190MiB 日志且有 anchored checkpoint；retained growth ~1.2–1.4 MiB，peak growth ~1.9 MiB（上限 32 MiB） | `internal/agent/streaming_memory_test.go:169` |
 
-10 万事件 range 扫描（20,000 轮 × 5 事件，~28 MB 日志内容）分 5 页吐出 1,500 个事件，本机一次运行堆增长
-近零（门禁 < 8 MB，`TestRangeHundredKEventMemoryBounded`）——读取路径从不物化整份日志
-（`internal/kernel/range_test.go:316`）。
+`writeJSON` 仍编码进缓冲区、在写状态行之前持有完整一份编码响应；它的若干调用方仍可能很大
+（`externalList`、`getTenantUsage`、`pendingInputs`、`media/chat raw`），不是流式路径
+（`internal/httpapi/server.go:1906`）。只有会话事件列表走 `streamingEventList`。
+
+`TestRangeHundredKEventMemoryBounded`（测试名沿用原 10 万事件目标；夹具为 20,000 轮 × 3 事件 + 1 条
+`task.created` 簿记行 = **60,001 个事件**、约 6.2 MiB 日志内容）向后翻 5 页吐出 1,500 个事件；断言比较
+扫描前后的 GC 后 `HeapAlloc` 差值（无 peak 采样器），门禁 < 8 MB（`internal/kernel/range_test.go:399`）。
+range 读取是逐页经回调吐出的有界 keyset 扫描（`internal/kernel/range.go:22`），所以不物化日志。
 
 ## 2. Blob：库内 64KiB 分块 + CAS 溢出
 
