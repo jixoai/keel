@@ -93,12 +93,12 @@
       `openspec/changes/keel-models-json-icons-raster/evidence/` proving:
       builtin picker shows all marks, selecting + saving stores a raster fileId,
       upload goes through 128×128 rasterization, auto-match label appears.
-      Note: `evidence/report.json`/`report.html` were captured before the final
-      commit (they bind `codeCommit` to the base `f73a6f49c` and
-      `workingTreeDirty: true`); re-run
+      Note: `evidence/report.json`/`report.html` were captured on the
+      implementation commit `36f4f5e30` (working tree clean at capture; the
+      evidence files live in its child commit). No browser package screenshots
+      were captured (web package build not attempted). Re-run
       `node openspec/changes/keel-models-json-icons-raster/evidence/capture.mjs`
-      after committing to rebind them to the branch head. No browser package
-      screenshots were captured (web package build not attempted).
+      to regenerate.
 - [ ] 4.4 PR opened with `Refs #710`, green gates, independent reviewer MERGE
       verdict, then merge. (Not done in this lane: the main agent pushes the
       branch and opens/merges the PR; the branch is committed locally only.)
