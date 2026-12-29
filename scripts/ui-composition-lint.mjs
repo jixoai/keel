@@ -416,7 +416,17 @@ function scanWeightFile(rel, rawSource) {
     const sourceNoComments = stripComments(rawSource);
     for (const stmt of importStatements(sourceNoComments)) {
       const clause = stmt.clause.trim();
-      if (clause === "") continue; // side-effect import is a value import
+      if (clause === "") {
+        // A side-effect import executes module code at load: a value import too.
+        findings.push({
+          file: rel,
+          rule: "weight-machine-impure",
+          fingerprint: fingerprint(rel, "weight-machine-impure", `import:${stmt.specifier}`),
+          line: lineAt(rawSource, stmt.index),
+          message: `状态机模块含 side-effect 值导入：${stmt.specifier}`,
+        });
+        continue;
+      }
       if (clause.startsWith("type ")) continue;
       const brace = /^\{([\s\S]*)\}$/.exec(clause);
       const pureNamed =
@@ -966,6 +976,20 @@ export function Reverse() {
     });
     const stale = await scanTree(staleWeb);
     if (!stale.entries.some((f) => f.rule === "weight-registry-stale")) problems.push("stale registry did not fire");
+
+    // --- Machine purity: a side-effect import is a value import and must fail.
+    const sideEffectWeb = path.join(mk({}), "web");
+    tmpDirs.push(path.dirname(sideEffectWeb));
+    writeFixtureTree(path.dirname(sideEffectWeb), {
+      "web/src/weights/sample/manifest.ts": GOOD_MANIFEST,
+      "web/src/weights/sample/ok-card.machine.ts": `import "./side.ts";\n${GOOD_MACHINE}`,
+      "web/src/weights/sample/side.ts": "export const touched = true;\n",
+      "web/src/weights/registry.generated.ts": renderWeightRegistry(["sample"]),
+    });
+    const sideEffect = await scanTree(sideEffectWeb);
+    if (!sideEffect.entries.some((f) => f.rule === "weight-machine-impure" && f.file.endsWith("ok-card.machine.ts"))) {
+      problems.push("side-effect import in a machine module did not fail weight-machine-impure");
+    }
 
     // --- Inline exemptions: reasoned passes, reasonless fails.
     const exemptWeb = path.join(mk({}), "web");

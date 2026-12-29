@@ -5,7 +5,7 @@
 
 ## 0. Doctrine and grammar
 
-- [x] 0.1 `openspec/specs/ui-composition/spec.md`: Weight grammar, state machine
+- [x] 0.1 `openspec/changes/keel-ui-composition/specs/ui-composition/spec.md`: Weight grammar, state machine
       contract, Page-Content assembly, violation rules (strict valid).
 - [x] 0.2 ADR/design note: naming conventions for Weight files/state machines and
       the Weight registry (`docs/UI-COMPOSITION.md`; `web/src/weights/registry.ts` +

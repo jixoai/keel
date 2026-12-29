@@ -96,6 +96,9 @@ export const domainWeights: WeightMeta[] = [
   PreviewStateId 集合，renderer 按 `(variantId, state)` 用真实 fixture 驱动该 Weight
   的状态机到对应 state 并渲染——不做伪造位图/假壳；未声明状态拒绝而非回退默认外观。
 - 机器状态与 meta 不一致时 `weightMetaMissingStates()` 暴露缺失项，预览宿主必须显式报错。
+- `registry.ts` 还导出 `weightMetaUnmapped(meta, machine)`：列出该 `WeightMeta.states`
+  未映射到的机器状态（空数组 = 一致）；预览宿主与契约测试用它把「状态没配预览」变成显式失败，
+  而不是静默丢一个状态。
 
 ## 5. 如何新增一个 Weight
 
