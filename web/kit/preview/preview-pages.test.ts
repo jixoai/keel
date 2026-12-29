@@ -50,8 +50,11 @@ test("pages: the first slice registers Conversation as a page and WorkNavigation
   // Kit entries stay components, including compound kit components.
   expect(byId("Accordion")?.source).toBe("kit");
   expect(byId("Accordion")?.section).toBe("components");
-  expect(pages().map((entry) => entry.id).sort().join(",")).toBe("Conversation");
-  expect(composites().map((entry) => entry.id).sort().join(",")).toBe("ContainerProof,ListPreview,SessionList,ShellPreview,WorkNavigation");
+  // The catalog grew from the first slice to every page/composite surface:
+  // the page group owns the real screens/composites and each new entry is
+  // backed by a preview wrapper + coverage row (see coverage test below).
+  expect(pages().map((entry) => entry.id).sort().join(",")).toBe("AuthGate,BoardPage,Conversation,GonePage,IdentityChapter,PluginsScreen,RecordsChapter,SettingsScreen,TeamsChapter,WorkspacePage");
+  expect(composites().map((entry) => entry.id).sort().join(",")).toBe("AttachmentRow,BooksChapterRoute,ChatViewEmbed,CommandPalette,ContainerProof,DeleteDialog,EmployeeDetailPanel,FreezeDialog,ListPreview,SandboxesSection,SessionList,SessionModelPicker,SessionStatusPane,SettingsFrame,ShareDialog,ShellPreview,SystemBarOverlays,TeamRunPage,WorkNavigation");
 });
 
 test("pages: every page/composite entry declares real variants and an honest support matrix", () => {

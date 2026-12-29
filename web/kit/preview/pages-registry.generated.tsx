@@ -2,13 +2,82 @@
 import { Conversation as pageComponents0 } from "./pages/conversation-preview";
 import { WorkNavigation as pageComponents1 } from "./pages/work-navigation-preview";
 import { SessionList as pageComponents2 } from "./pages/session-list-preview";
+import { SettingsScreen as pageComponents3 } from "./pages/settings-preview";
+import { SettingsFrame as pageComponents4 } from "./pages/settings-preview";
+import { BoardPage as pageComponents5 } from "./pages/app-pages-preview";
+import { GonePage as pageComponents6 } from "./pages/app-pages-preview";
+import { PluginsScreen as pageComponents7 } from "./pages/app-pages-preview";
+import { IdentityChapter as pageComponents8 } from "./pages/app-pages-preview";
+import { RecordsChapter as pageComponents9 } from "./pages/app-pages-preview";
+import { TeamsChapter as pageComponents10 } from "./pages/app-pages-preview";
+import { BooksChapterRoute as pageComponents11 } from "./pages/app-pages-preview";
+import { EmployeeDetailPanel as pageComponents12 } from "./pages/app-pages-preview";
+import { TeamRunPage as pageComponents13 } from "./pages/app-pages-preview";
+import { SessionStatusPane as pageComponents14 } from "./pages/app-pages-preview";
+import { SystemBarOverlays as pageComponents15 } from "./pages/app-pages-preview";
+import { CommandPalette as pageComponents16 } from "./pages/app-pages-preview";
+import { SessionModelPicker as pageComponents17 } from "./pages/app-pages-preview";
+import { ShareDialog as pageComponents18 } from "./pages/app-pages-preview";
+import { FreezeDialog as pageComponents19 } from "./pages/app-pages-preview";
+import { DeleteDialog as pageComponents20 } from "./pages/app-pages-preview";
+import { SandboxesSection as pageComponents21 } from "./pages/app-pages-preview";
+import { AttachmentRow as pageComponents22 } from "./pages/app-pages-preview";
+import { ChatViewEmbed as pageComponents23 } from "./pages/app-pages-preview";
+import { WorkspacePage as pageComponents24 } from "./pages/app-pages-preview";
+import { AuthGate as pageComponents25 } from "./pages/app-pages-preview";
 export const pageComponents: Record<string, unknown> = {
   "Conversation": pageComponents0,
   "WorkNavigation": pageComponents1,
   "SessionList": pageComponents2,
+  "SettingsScreen": pageComponents3,
+  "SettingsFrame": pageComponents4,
+  "BoardPage": pageComponents5,
+  "GonePage": pageComponents6,
+  "PluginsScreen": pageComponents7,
+  "IdentityChapter": pageComponents8,
+  "RecordsChapter": pageComponents9,
+  "TeamsChapter": pageComponents10,
+  "BooksChapterRoute": pageComponents11,
+  "EmployeeDetailPanel": pageComponents12,
+  "TeamRunPage": pageComponents13,
+  "SessionStatusPane": pageComponents14,
+  "SystemBarOverlays": pageComponents15,
+  "CommandPalette": pageComponents16,
+  "SessionModelPicker": pageComponents17,
+  "ShareDialog": pageComponents18,
+  "FreezeDialog": pageComponents19,
+  "DeleteDialog": pageComponents20,
+  "SandboxesSection": pageComponents21,
+  "AttachmentRow": pageComponents22,
+  "ChatViewEmbed": pageComponents23,
+  "WorkspacePage": pageComponents24,
+  "AuthGate": pageComponents25,
 };
 export const pageComponentSources: Record<string, string> = {
   "Conversation": "./pages/conversation-preview",
   "WorkNavigation": "./pages/work-navigation-preview",
   "SessionList": "./pages/session-list-preview",
+  "SettingsScreen": "./pages/settings-preview",
+  "SettingsFrame": "./pages/settings-preview",
+  "BoardPage": "./pages/app-pages-preview",
+  "GonePage": "./pages/app-pages-preview",
+  "PluginsScreen": "./pages/app-pages-preview",
+  "IdentityChapter": "./pages/app-pages-preview",
+  "RecordsChapter": "./pages/app-pages-preview",
+  "TeamsChapter": "./pages/app-pages-preview",
+  "BooksChapterRoute": "./pages/app-pages-preview",
+  "EmployeeDetailPanel": "./pages/app-pages-preview",
+  "TeamRunPage": "./pages/app-pages-preview",
+  "SessionStatusPane": "./pages/app-pages-preview",
+  "SystemBarOverlays": "./pages/app-pages-preview",
+  "CommandPalette": "./pages/app-pages-preview",
+  "SessionModelPicker": "./pages/app-pages-preview",
+  "ShareDialog": "./pages/app-pages-preview",
+  "FreezeDialog": "./pages/app-pages-preview",
+  "DeleteDialog": "./pages/app-pages-preview",
+  "SandboxesSection": "./pages/app-pages-preview",
+  "AttachmentRow": "./pages/app-pages-preview",
+  "ChatViewEmbed": "./pages/app-pages-preview",
+  "WorkspacePage": "./pages/app-pages-preview",
+  "AuthGate": "./pages/app-pages-preview",
 };

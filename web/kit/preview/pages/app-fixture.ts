@@ -1,0 +1,188 @@
+// Preview-only app fixture: the real FixtureClient (web/src/data/fixture.ts)
+// installed into the production store through its public test seams, so page
+// previews mount the real screens against real fixture data — no second fake
+// client, no screenshot, no bitmap.
+//
+// It writes only the signals/transports the production screens already read:
+//   - store.useHTTPForTest(new KeelHttp("", fixtureFetch)) answers the settings
+//     client routes straight from FixtureClient's own methods;
+//   - the identity / board / plugin / skills / command / update transports are
+//     the FixtureClient instance itself;
+//   - identity, effective permissions, auth and deployment capabilities come
+//     from FixtureClient.whoami()/capabilities().
+// Every applier restores the default on cleanup via `resetAppPreview`.
+import { KeelHttp, type FetchLike } from "../../../src/data/http";
+import { FixtureClient } from "../../../src/data/fixture";
+import { fixtureRunSessionId, fixtureTenantId, fixtureCurrentAccountId, fixtureAccountId } from "../../../src/data/fixture-identity";
+import { store } from "../../../src/data/store";
+import { resetCapabilitiesForTest, setClientCapabilities, setDeploymentCapabilities } from "../../../src/data/capabilities";
+import { resetPermissions, setEffectivePermissions } from "../../../src/data/permissions";
+import type { PermissionScope } from "../../../src/data/identity";
+import { identityAccess } from "../../../src/data/identity-access";
+import { botAccess } from "../../../src/data/bots";
+import { boardStore } from "../../../src/data/board";
+import { workNavigation } from "../../../src/data/work-navigation";
+import { resetSharesForTest } from "../../../src/data/shares";
+import { resetSandboxesForTest } from "../../../src/screens/sandbox-tree";
+import { paletteOpen, closePalette } from "../../../src/screens/command-palette";
+import { pickerOpen } from "../../../src/screens/model-picker";
+import { cancelConfirm } from "../../../src/screens/delete-dialog";
+import { resetTeamsUi } from "../../../src/screens/books/teams";
+
+import { resetBotsUi } from "../../../src/screens/books/bots";
+
+export const APP_PREVIEW_SESSION_ID = "demo-chat";
+export const APP_PREVIEW_RUN_ID = fixtureRunSessionId;
+export const APP_PREVIEW_TEAM_ID = fixtureAccountId("team-support");
+
+const json = (status: number, body: unknown): Response =>
+  new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+
+let fixture: FixtureClient | null = null;
+let bootPromise: Promise<FixtureClient> | null = null;
+let installedFetch: FetchLike | null = null;
+/** Per-scenario scripted read failure for the shared SettingsApi fetch: a
+ * real 5xx/403 answer from the server's routes, never a mocked screen signal. */
+let scriptedFailure: { routes: readonly string[]; status: number; error: string } | null = null;
+
+export function setAppFixtureFailure(failure: { routes: readonly string[]; status: number; error: string } | null): void {
+  scriptedFailure = failure;
+}
+
+/** The single FixtureClient of this preview process. */
+export function appFixtureClient(): FixtureClient {
+  fixture ??= new FixtureClient();
+  return fixture;
+}
+
+/** The fetch the settings client shares: one route table over FixtureClient. */
+function fixtureFetch(): FetchLike {
+  return async (input, init) => {
+    const client = appFixtureClient();
+    const raw = String(input);
+    const url = new URL(raw, "http://local");
+    const path = url.pathname;
+    const method = (init?.method ?? "GET").toUpperCase();
+    const body = (): Record<string, unknown> => {
+      try { return JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>; } catch { return {}; }
+    };
+    if (scriptedFailure && scriptedFailure.routes.includes(path)) return json(scriptedFailure.status, { error: scriptedFailure.error });
+    try {
+      if (method === "GET" && path === "/v1/auth/whoami") return json(200, await client.whoami());
+      if (method === "GET" && path === "/v1/capabilities") return json(200, await client.capabilities());
+      if (method === "GET" && path === "/v1/sessions") return json(200, await client.listSessions());
+      if (method === "POST" && path === "/v1/sessions") return json(200, { sessionId: await client.createSession() });
+      if (method === "DELETE" && /^\/v1\/sessions\/[^/]+$/.test(path)) { await client.deleteSession(decodeURIComponent(path.slice("/v1/sessions/".length))); return json(200, { ok: true }); }
+      if (method === "GET" && path === "/v1/settings/models") return json(200, await client.modelsSettings());
+      if (method === "PUT" && path === "/v1/settings/models") {
+        const payload = body();
+        const document = (payload.document ?? payload) as Record<string, unknown>;
+        const revision = typeof payload.expectedRevision === "number" ? payload.expectedRevision : undefined;
+        return json(200, await client.saveModelsSettings(document, revision));
+      }
+      if (method === "DELETE" && path === "/v1/settings/models") {
+        const rev = url.searchParams.get("expectedRevision");
+        return json(200, await client.resetModelsSettings(rev ? Number(rev) : undefined));
+      }
+      if (method === "GET" && path === "/v1/providers") return json(200, await client.providers());
+      if (method === "GET" && path === "/v1/models") return json(200, await client.models());
+      if (method === "GET" && path === "/v1/settings/secrets") return json(200, await client.secrets());
+      if (method === "GET" && path === "/v1/media/capabilities") return json(200, { configured: false, capabilities: [], env: [] });
+      if (method === "GET" && path === "/v1/realtime/status") return json(503, { error: "realtime gateway is not configured" });
+      if (method === "GET" && path === "/v1/settings/update") return json(200, await client.updateStatus());
+      if (method === "GET" && path === "/v1/settings/update/check") return json(200, await client.checkUpdate());
+      const checkpoint = /^\/v1\/sessions\/([^/]+)\/checkpoint-policy$/.exec(path);
+      if (checkpoint && method === "GET") return json(200, await client.checkpointPolicy(decodeURIComponent(checkpoint[1])));
+      return json(404, { error: `not served by the preview fixture: ${method} ${path}` });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      return json(500, { error: message });
+    }
+  };
+}
+
+/** Boot the production store with the real fixture once per preview process. */
+export function bootAppFixture(): Promise<FixtureClient> {
+  if (bootPromise) return bootPromise;
+  bootPromise = (async () => {
+    const client = appFixtureClient();
+    store.skipBootForTest();
+    installedFetch = fixtureFetch();
+    store.useHTTPForTest(new KeelHttp("", installedFetch));
+    store.setIdentityTransport(client);
+    store.setBoardTransport(client);
+    store.setPluginTransport(client);
+    store.setSkillsTransport(client);
+    store.setCommandTransport(client);
+    store.auth.set("ok");
+    store.authError.set(null);
+    store.authDenied.set(false);
+    store.authNotice.set(null);
+    const me = await client.whoami();
+    store.identity.set(me);
+    resetCapabilitiesForTest();
+    setClientCapabilities({
+      board: true,
+      "task.panel": true,
+      "session.search": true,
+      "session.export": true,
+      "session.deliverables": true,
+      "storage.manage": true,
+      "storage.events": false,
+      "mcp.apps": false,
+    });
+    setDeploymentCapabilities(await client.capabilities());
+    setEffectivePermissions(me.permissions as Record<string, PermissionScope>, me.isSuperAdmin);
+    store.mode.set("http");
+    store.sessionsLoading.set(false);
+    await store.refreshSessions();
+    return client;
+  })();
+  return bootPromise;
+}
+
+/** Applies the fixture's base identity/permissions again (a previous state may
+ * have stripped keys). */
+export async function applyFixturePermissions(deny: readonly string[] = []): Promise<void> {
+  const client = await bootAppFixture();
+  const me = await client.whoami();
+  const permissions = { ...(me.permissions as Record<string, PermissionScope>) };
+  for (const key of deny) delete permissions[key];
+  store.identity.set(me);
+  setEffectivePermissions(permissions, me.isSuperAdmin);
+}
+
+/** Forget per-session UI state between preview scenarios (module singletons
+ * outlive a mount in the preview process). */
+export function resetAppPreview(): void {
+  scriptedFailure = null;
+  closePalette();
+  paletteOpen.set(false);
+  pickerOpen.set(false);
+  cancelConfirm();
+  resetSharesForTest();
+  identityAccess.resetForTest();
+  botAccess.resetForTest();
+  resetTeamsUi();
+  resetBotsUi();
+  boardStore.reset();
+  resetSandboxesForTest();
+  workNavigation.clearSession();
+  store.sessionSelection.set(null);
+  store.turnError.set(null);
+  store.notice.set(null);
+  store.routeSettingsSection.set(null);
+  store.routeObjectId.set(null);
+  store.routeRunId.set(null);
+  store.routeBoardView.set("queue");
+  store.routeSection.set("accounts");
+  store.routeSearch.set("");
+  resetPermissions();
+}
+
+export const APP_PREVIEW_IDENTITY = {
+  tenantId: fixtureTenantId,
+  accountId: fixtureCurrentAccountId,
+  displayName: "李娜",
+  username: "lina",
+};
