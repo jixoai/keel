@@ -17,14 +17,14 @@
       "payload": {
         "requestId": "kill-a",
         "text": "mcp-call:fixture/show_dashboard",
-        "timestamp": 1798561382697
+        "timestamp": 1798568434037
       }
     },
     {
       "seq": 2,
       "kind": "task.created",
       "payload": {
-        "taskId": "b2ec6b07-c282-4839-a81d-e499fedbbf1d",
+        "taskId": "381e48fc-0e8b-4aa9-b14e-cf674d9b4a3a",
         "title": "mcp-call:fixture/show_dashboard",
         "status": "open",
         "origin": "session",
@@ -38,12 +38,12 @@
       "kind": "resume.attempt",
       "payload": {
         "actor": "supervisor",
-        "at": "2026-12-29T16:23:04.624602Z",
+        "at": "2026-12-29T18:20:35.984262Z",
         "configHash": "sha256:a43ee8b912ad67993792c3cf619ae632cda551051e5d329b73dd0e0cbc8da859",
         "configRevision": 1,
         "counted": true,
         "epoch": 2,
-        "owner": "gaubee-m6.local-58826",
+        "owner": "gaubee-m6.local-74804",
         "reason": "lease_expired",
         "result": "adopted",
         "statusBefore": "running"
@@ -71,7 +71,7 @@
         ],
         "role": "assistant",
         "stopReason": "tool_use",
-        "timestamp": 1798561384626
+        "timestamp": 1798568435985
       }
     },
     {
@@ -80,8 +80,8 @@
       "payload": {
         "toolCallId": "fake-553b99e3bedc10ed",
         "toolName": "mcp",
-        "attemptId": "ba7920f2-6f84-4b43-bf2e-75299748daba",
-        "startedAt": 1798561384626,
+        "attemptId": "4fe3906b-7703-43a8-ba3f-05a98d2bd76f",
+        "startedAt": 1798568435985,
         "argsSha256": "b17a38638bb28859fd06b75b55824c0903f9def800ab88bb6c4e5c13338fa05b",
         "server": "fixture",
         "tool": "show_dashboard"
@@ -117,8 +117,8 @@
           }
         },
         "isError": false,
-        "durationMs": 5,
-        "timestamp": 1798561384632
+        "durationMs": 15,
+        "timestamp": 1798568436001
       }
     },
     {
@@ -136,7 +136,7 @@
         ],
         "role": "assistant",
         "stopReason": "end_turn",
-        "timestamp": 1798561384637
+        "timestamp": 1798568436006
       }
     },
     {
@@ -153,7 +153,7 @@
         "toolTimings": [
           {
             "tool": "mcp",
-            "durationMs": 5
+            "durationMs": 15
           }
         ],
         "context": {
@@ -161,7 +161,7 @@
           "tokens": 0
         },
         "stopReason": "end_turn",
-        "durationMs": 13,
+        "durationMs": 22,
         "provider": "fake",
         "model": "fake",
         "reasoningLevel": "low",
@@ -179,7 +179,7 @@
   "markers": [
     {
       "event": "start",
-      "pid": 58828,
+      "pid": 74810,
       "name": "",
       "uri": "",
       "n": 0,
@@ -188,7 +188,7 @@
     },
     {
       "event": "tools_list",
-      "pid": 58828,
+      "pid": 74810,
       "name": "",
       "uri": "",
       "n": 0,
@@ -197,7 +197,7 @@
     },
     {
       "event": "resource_read",
-      "pid": 58828,
+      "pid": 74810,
       "name": "",
       "uri": "ui://scenario/dashboard",
       "n": 0,
@@ -206,7 +206,7 @@
     },
     {
       "event": "listen_begin",
-      "pid": 58828,
+      "pid": 74810,
       "name": "",
       "uri": "",
       "n": 1,
@@ -215,7 +215,7 @@
     },
     {
       "event": "listen_ack",
-      "pid": 58828,
+      "pid": 74810,
       "name": "",
       "uri": "",
       "n": 1,
@@ -224,7 +224,7 @@
     },
     {
       "event": "tools_list",
-      "pid": 58828,
+      "pid": 74810,
       "name": "",
       "uri": "",
       "n": 0,
@@ -233,7 +233,7 @@
     },
     {
       "event": "resource_read",
-      "pid": 58828,
+      "pid": 74810,
       "name": "",
       "uri": "ui://scenario/dashboard",
       "n": 0,
@@ -242,7 +242,7 @@
     },
     {
       "event": "tools_call_begin",
-      "pid": 58828,
+      "pid": 74810,
       "name": "show_dashboard",
       "uri": "",
       "n": 0,
@@ -251,7 +251,7 @@
     },
     {
       "event": "tools_call_end",
-      "pid": 58828,
+      "pid": 74810,
       "name": "show_dashboard",
       "uri": "",
       "n": 0,

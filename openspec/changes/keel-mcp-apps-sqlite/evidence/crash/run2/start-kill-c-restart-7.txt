@@ -1,7 +1,7 @@
-pid=59447
-tenant=45b6836c-5645-4507-9458-69fd7155e05d
+pid=75209
+tenant=7b196a98-eff1-417b-a202-279b6d90e44f
 phase=kill-c-restart
 scenario=static
 toolDelayMs=0
-fakeEvents=/var/folders/nr/688p4ygj72z522g_wtr6mv780000gn/T/keel-mcp-apps-e2e-1698483217/fake-events-kill-c-restart-7.jsonl
+fakeEvents=/var/folders/nr/688p4ygj72z522g_wtr6mv780000gn/T/keel-mcp-apps-e2e-3387622187/fake-events-kill-c-restart-7.jsonl
 log=openspec/changes/keel-mcp-apps-sqlite/evidence/crash/run2/keel-kill-c-restart-7.log.txt

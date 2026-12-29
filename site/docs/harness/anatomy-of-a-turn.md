@@ -114,7 +114,7 @@ run's fencing token (`internal/agent/runner.go:1610`):
 | Event | Key | Payload highlights | Citation |
 | --- | --- | --- | --- |
 | `assistant.message` | `generationId` (`u<promptSeq>-a<ordinal>`) | pi `AssistantMessage` + **`inputSeqs`** + usage/stopReason | `internal/agent/runner.go:1610`, `internal/agent/runner.go:1612` |
-| `tool.result` | `toolCallId` | result content/details, `isError` | `internal/agent/runner.go:2644` |
+| `tool.result` | `toolCallId` | result content/details, `isError` | `internal/agent/runner.go:2680` |
 | `compaction` | — | `summary`, `firstKept`, `summarized`, `timestamp` | `internal/agent/runner.go:1479` |
 | `run.finished` | — | the attempt summary (below) | `internal/agent/worker.go:419` |
 

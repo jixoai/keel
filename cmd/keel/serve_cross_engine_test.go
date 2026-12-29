@@ -77,6 +77,7 @@ func dropCrossEngineSchemas(t *testing.T, dsn string, schemas ...string) {
 	for _, schema := range schemas {
 		var exists bool
 		if err := conn.QueryRow(ctx,
+			//sqlplaceholder:allow PostgreSQL-only pg_namespace control query (conn is a pgx connection)
 			`SELECT EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = $1)`, schema).Scan(&exists); err != nil {
 			t.Errorf("cleanup: verify schema %q was dropped: %v", schema, err)
 			continue
@@ -101,6 +102,7 @@ func crossEngineSchemaExists(t *testing.T, dsn string, schemas ...string) []stri
 	for _, schema := range schemas {
 		var exists bool
 		if err := conn.QueryRow(ctx,
+			//sqlplaceholder:allow PostgreSQL-only pg_namespace control query (conn is a pgx connection)
 			`SELECT EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = $1)`, schema).Scan(&exists); err != nil {
 			t.Fatalf("schema existence %q: %v", schema, err)
 		}
@@ -124,6 +126,7 @@ func crossEnginePGTables(t *testing.T, dsn, schema string) map[string]bool {
 	}
 	defer conn.Close(context.Background())
 	rows, err := conn.Query(ctx,
+		//sqlplaceholder:allow PostgreSQL-only information_schema control query (conn is a pgx connection)
 		`SELECT table_name FROM information_schema.tables
 		  WHERE table_schema = $1 AND table_type = 'BASE TABLE'`, schema)
 	if err != nil {
@@ -456,6 +459,7 @@ enabled = true
 	// The per-mount disable_rls released the board configuration namespace: no
 	// tenant_isolation policy was installed by pluginstorage.
 	if policies := crossEnginePGCount(t, dsn,
+		//sqlplaceholder:allow PostgreSQL-only pg_policies control query
 		`SELECT count(*) FROM pg_policies WHERE schemaname = $1 AND tablename = 'board_tenant_sync_entries'`,
 		boardSchema); policies != 0 {
 		t.Fatalf("board config namespace installed %d RLS policies despite the mount's disable_rls", policies)
@@ -501,6 +505,7 @@ enabled = true
 		t.Fatalf("board head after restart = %d, want at least 1", head)
 	}
 	if count := crossEnginePGCount(t, dsn,
+		//sqlplaceholder:allow PostgreSQL-only board_events query
 		`SELECT count(*) FROM `+pgx.Identifier{boardSchema, "board_events"}.Sanitize()+` WHERE tenant_id = $1`,
 		tenant.String()); count < 1 {
 		t.Fatalf("board_events rows after restart = %d, want at least 1", count)

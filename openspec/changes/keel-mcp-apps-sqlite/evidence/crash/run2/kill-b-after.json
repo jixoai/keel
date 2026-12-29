@@ -39,14 +39,14 @@
       "payload": {
         "requestId": "kill-b",
         "text": "hello during listen",
-        "timestamp": 1798561412148
+        "timestamp": 1798568454128
       }
     },
     {
       "seq": 2,
       "kind": "task.created",
       "payload": {
-        "taskId": "8252190d-ec49-467e-bc37-7e8f535c1a7e",
+        "taskId": "4253736d-138a-4013-b6be-1aa0a5dc1ac9",
         "title": "hello during listen",
         "status": "open",
         "origin": "session",
@@ -70,7 +70,7 @@
         ],
         "role": "assistant",
         "stopReason": "end_turn",
-        "timestamp": 1798561412277
+        "timestamp": 1798568454292
       }
     },
     {
@@ -89,7 +89,7 @@
           "tokens": 0
         },
         "stopReason": "end_turn",
-        "durationMs": 5,
+        "durationMs": 7,
         "provider": "fake",
         "model": "fake",
         "reasoningLevel": "low",
@@ -104,11 +104,11 @@
       }
     }
   ],
-  "fakeServerPID": 59342,
+  "fakeServerPID": 75105,
   "markers": [
     {
       "event": "start",
-      "pid": 59342,
+      "pid": 75105,
       "name": "",
       "uri": "",
       "n": 0,
@@ -117,7 +117,7 @@
     },
     {
       "event": "tools_list",
-      "pid": 59342,
+      "pid": 75105,
       "name": "",
       "uri": "",
       "n": 0,
@@ -126,7 +126,7 @@
     },
     {
       "event": "resource_read",
-      "pid": 59342,
+      "pid": 75105,
       "name": "",
       "uri": "ui://scenario/dashboard",
       "n": 0,
@@ -135,7 +135,7 @@
     },
     {
       "event": "listen_begin",
-      "pid": 59342,
+      "pid": 75105,
       "name": "",
       "uri": "",
       "n": 1,
@@ -144,7 +144,7 @@
     },
     {
       "event": "listen_ack",
-      "pid": 59342,
+      "pid": 75105,
       "name": "",
       "uri": "",
       "n": 1,
@@ -153,7 +153,7 @@
     },
     {
       "event": "tools_list",
-      "pid": 59342,
+      "pid": 75105,
       "name": "",
       "uri": "",
       "n": 0,
@@ -162,7 +162,7 @@
     },
     {
       "event": "resource_read",
-      "pid": 59342,
+      "pid": 75105,
       "name": "",
       "uri": "ui://scenario/dashboard",
       "n": 0,

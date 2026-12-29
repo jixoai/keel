@@ -1221,6 +1221,39 @@ func TestGuardianAnswerInTheOpenWindowIsAccepted(t *testing.T) {
 	}
 }
 
+// TestGuardianAnswerBeforeDurableRowIsRequestNotFound pins the ErrDecisionNotFound
+// mapping in Answer: the pending entry is registered before decisions.Open, so
+// an answer that races ahead of the durable write finds the entry, reaches the
+// broker, and must receive ErrRequestNotFound (not an "answer guardian
+// decision" internal error). beforeOpen runs inside that window.
+func TestGuardianAnswerBeforeDurableRowIsRequestNotFound(t *testing.T) {
+	tenant, session, owner, child := uuid.New(), uuid.New(), uuid.New(), uuid.New()
+	request := guardianInterleavingRequest(tenant, owner, child)
+	request.ID = "sandbox-req-before-open"
+	broker := harnessext.NewDecisionBroker(harnessext.DecisionBrokerOptions{
+		Store:  harnessext.NewMemoryDecisionStore(),
+		Logger: testLogger(),
+	})
+	t.Cleanup(broker.Close)
+	transport := New(Options{Sessions: fixedSessionResolver{sessionID: session}, Logger: testLogger()})
+	transport.Bind(broker, nil, testLogger())
+	parentCaller := sandbox.Caller{TenantID: tenant, AccountID: owner, SessionID: session}
+	var answerErr error
+	var answered sandbox.GuardianDecision
+	transport.beforeOpen = func() {
+		answered, answerErr = transport.Answer(context.Background(), parentCaller, request.ID, AllowOption, "too early")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 120*time.Millisecond)
+	defer cancel()
+	_, _ = transport.Decide(ctx, request)
+	if !errors.Is(answerErr, ErrRequestNotFound) {
+		t.Fatalf("answer before the durable row = %v, want ErrRequestNotFound", answerErr)
+	}
+	if answered.Allowed {
+		t.Fatalf("an answer before the durable row was allowed: %+v", answered)
+	}
+}
+
 // TestGuardianOpenFailureDropsPreregisteredPending pins that a failed durable
 // open does not leave the pre-registered pending entry behind. A request id
 // already opened with a different prompt fails Open with a conflict; the

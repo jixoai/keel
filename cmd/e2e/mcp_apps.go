@@ -1838,10 +1838,9 @@ func (e *mcpAppsEnv) loadAuditRows(ctx context.Context, tenant string, includeGl
 		}
 		after = next
 	}
-	// The product API intentionally includes NULL-tenant (process-global)
-	// catalogue rows for every caller. A per-case crash scan must not see the
-	// previous case's catalogue, so drop them unless the caller asked for the
-	// global view.
+	// The product API includes NULL-tenant rows for every caller. A per-case
+	// crash scan must not see the previous case's catalogue, so drop them unless
+	// the caller asked for the global view.
 	if !includeGlobal {
 		filtered := apiRows[:0]
 		for _, row := range apiRows {
@@ -1852,10 +1851,12 @@ func (e *mcpAppsEnv) loadAuditRows(ctx context.Context, tenant string, includeGl
 		}
 		apiRows = filtered
 	}
-	// ... and the durable table, so a row that never reached the API view is
-	// still scanned. The process-global catalogue rows carry a NULL tenant (the
-	// SQLite control file has no tenant scope for them); bridge rows carry the
-	// request tenant. A crash case scans only its own tenant, G3 scans both.
+	// This project serves one tenant, so the catalogue/document rows carry that
+	// tenant too; a NULL-tenant row is only a process-global writer with no
+	// project scope, and is visible only in the global view. Compare against the
+	// durable table instead of falling back: a product reader that returns
+	// zero or truncated rows must fail the scenario, not be masked by a durable
+	// read. A crash case scans only its own tenant, G3 scans both.
 	db, err := e.openAuditDB(ctx)
 	if err != nil {
 		return nil, err
@@ -1885,10 +1886,36 @@ func (e *mcpAppsEnv) loadAuditRows(ctx context.Context, tenant string, includeGl
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	if len(apiRows) < len(dbRows) {
-		apiRows = dbRows
+	if err := compareAuditRows(apiRows, dbRows); err != nil {
+		return nil, err
 	}
-	return apiRows, nil
+	return dbRows, nil
+}
+
+// compareAuditRows pins the product reader to the durable SQLite table: the
+// API and the control file must return the same rows, by audit_id and every
+// field. A broken/truncated /v1/mcp/apps/audit answer fails here instead of
+// being replaced by the durable read.
+func compareAuditRows(apiRows, dbRows []auditRow) error {
+	if len(apiRows) != len(dbRows) {
+		return fmt.Errorf("audit API returned %d rows, durable table has %d for the same scope", len(apiRows), len(dbRows))
+	}
+	for i := range dbRows {
+		api, db := apiRows[i], dbRows[i]
+		if api.AuditID != db.AuditID || api.TS != db.TS || !sameStringPtr(api.TenantID, db.TenantID) ||
+			!sameStringPtr(api.SessionID, db.SessionID) || api.Server != db.Server || api.AppID != db.AppID ||
+			api.Action != db.Action || api.Result != db.Result || api.Detail != db.Detail {
+			return fmt.Errorf("audit API row %d differs from durable row %d: api=%+v db=%+v", i, i, api, db)
+		}
+	}
+	return nil
+}
+
+func sameStringPtr(a, b *string) bool {
+	if a == nil || b == nil {
+		return a == nil && b == nil
+	}
+	return *a == *b
 }
 
 // openAuditDB opens the dedicated SQLite control file (the audit table

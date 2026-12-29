@@ -7,14 +7,14 @@
       "payload": {
         "requestId": "kill-a",
         "text": "mcp-call:fixture/show_dashboard",
-        "timestamp": 1798561382697
+        "timestamp": 1798568434037
       }
     },
     {
       "seq": 2,
       "kind": "task.created",
       "payload": {
-        "taskId": "b2ec6b07-c282-4839-a81d-e499fedbbf1d",
+        "taskId": "381e48fc-0e8b-4aa9-b14e-cf674d9b4a3a",
         "title": "mcp-call:fixture/show_dashboard",
         "status": "open",
         "origin": "session",
@@ -24,11 +24,11 @@
       }
     }
   ],
-  "fakeServerPID": 58754,
+  "fakeServerPID": 74803,
   "markers": [
     {
       "event": "start",
-      "pid": 58754,
+      "pid": 74803,
       "name": "",
       "uri": "",
       "n": 0,
@@ -37,7 +37,7 @@
     },
     {
       "event": "tools_list",
-      "pid": 58754,
+      "pid": 74803,
       "name": "",
       "uri": "",
       "n": 0,
@@ -46,7 +46,7 @@
     },
     {
       "event": "resource_read",
-      "pid": 58754,
+      "pid": 74803,
       "name": "",
       "uri": "ui://scenario/dashboard",
       "n": 0,
@@ -55,7 +55,7 @@
     },
     {
       "event": "listen_begin",
-      "pid": 58754,
+      "pid": 74803,
       "name": "",
       "uri": "",
       "n": 1,
@@ -64,7 +64,7 @@
     },
     {
       "event": "listen_ack",
-      "pid": 58754,
+      "pid": 74803,
       "name": "",
       "uri": "",
       "n": 1,
@@ -73,7 +73,7 @@
     },
     {
       "event": "tools_list",
-      "pid": 58754,
+      "pid": 74803,
       "name": "",
       "uri": "",
       "n": 0,
@@ -82,7 +82,7 @@
     },
     {
       "event": "resource_read",
-      "pid": 58754,
+      "pid": 74803,
       "name": "",
       "uri": "ui://scenario/dashboard",
       "n": 0,

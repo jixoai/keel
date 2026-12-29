@@ -1,9 +1,9 @@
-{"event":"start","pid":59214,"scenario":"static","toolDelay":0,"ts":"2026-12-29T16:23:26.320847Z"}
-{"event":"tools_list","pid":59214,"ts":"2026-12-29T16:23:26.326439Z","version":1}
-{"event":"resource_read","pid":59214,"ts":"2026-12-29T16:23:26.331521Z","uri":"ui://scenario/dashboard"}
-{"event":"listen_begin","id":4,"n":1,"pid":59214,"ts":"2026-12-29T16:23:26.33677Z"}
-{"event":"listen_ack","n":1,"pid":59214,"ts":"2026-12-29T16:23:26.341287Z"}
-{"event":"tools_list","pid":59214,"ts":"2026-12-29T16:23:26.345236Z","version":1}
-{"event":"resource_read","pid":59214,"ts":"2026-12-29T16:23:26.348292Z","uri":"ui://scenario/dashboard"}
-{"event":"tools_call_begin","name":"show_dashboard","pid":59214,"ts":"2026-12-29T16:23:26.947637Z"}
-{"event":"tools_call_end","name":"show_dashboard","pid":59214,"text":"dashboard-ok v1","ts":"2026-12-29T16:23:26.952309Z"}
+{"event":"start","pid":74997,"scenario":"static","toolDelay":0,"ts":"2026-12-29T18:20:53.046327Z"}
+{"event":"tools_list","pid":74997,"ts":"2026-12-29T18:20:53.088624Z","version":1}
+{"event":"resource_read","pid":74997,"ts":"2026-12-29T18:20:53.11246Z","uri":"ui://scenario/dashboard"}
+{"event":"listen_begin","id":4,"n":1,"pid":74997,"ts":"2026-12-29T18:20:53.140856Z"}
+{"event":"listen_ack","n":1,"pid":74997,"ts":"2026-12-29T18:20:53.145163Z"}
+{"event":"tools_list","pid":74997,"ts":"2026-12-29T18:20:53.149248Z","version":1}
+{"event":"resource_read","pid":74997,"ts":"2026-12-29T18:20:53.153468Z","uri":"ui://scenario/dashboard"}
+{"event":"tools_call_begin","name":"show_dashboard","pid":74997,"ts":"2026-12-29T18:20:53.748103Z"}
+{"event":"tools_call_end","name":"show_dashboard","pid":74997,"text":"dashboard-ok v1","ts":"2026-12-29T18:20:53.754291Z"}

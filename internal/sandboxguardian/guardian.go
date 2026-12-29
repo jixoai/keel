@@ -131,6 +131,11 @@ type Transport struct {
 	beforeExpire      func()
 	afterOpen         func()
 	afterOpenReturned func()
+	// beforeOpen, when set, runs BEFORE decisions.Open: an answer (built from
+	// the deterministic decision id) can race ahead of the durable write, which
+	// must be refused as ErrRequestNotFound by the broker path rather than as an
+	// internal error. Production leaves it nil.
+	beforeOpen func()
 }
 
 type pendingRequest struct {
@@ -222,6 +227,9 @@ func (t *Transport) Decide(ctx context.Context, request sandbox.GuardianRequest)
 		if pending != nil {
 			t.forgetPending(request.ID, pending)
 		}
+	}
+	if t.beforeOpen != nil {
+		t.beforeOpen()
 	}
 	runScope, _ := harnessext.RunScopeFromContext(ctx)
 	decision, _, err := decisions.Open(ctx, harnessext.OpenDecisionRequest{

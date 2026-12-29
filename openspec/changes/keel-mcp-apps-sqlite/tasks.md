@@ -51,8 +51,10 @@
   `node site/scripts/check-citations.mjs` 1669 OK;
   `openspec validate keel-mcp-apps-sqlite --type change --strict` valid.
   Evidence: `evidence/gates.md`.
-- [ ] Local commit on `task/keel-712-mcp-apps-sqlite` (explicit paths; no
-  `web/nsh.lock`/`web/nsh.json` changes) and report.
+- [x] Local commit and push on `task/keel-712-mcp-apps-sqlite` (explicit paths;
+  no `web/nsh.lock`/`web/nsh.json` changes); PR #728 review round 1 fixes
+  (P1 test vacuity, audit API/durable equality, lease check before dedupe,
+  beforeOpen ErrDecisionNotFound test, cleanup.json, cmd discovery root).
 
 ## Evidence index (to fill after the crash run)
 
@@ -60,3 +62,14 @@
 - `evidence/crash/run1/` + `run2/` — scenario JSON, logs, kill points,
   audit rows/matrix, assertions.
 - `evidence/gates.md` — final gate commands + outputs.
+
+## Review round 1 (PR #728)
+- [x] P1.1 TestToolStartedRecoveryReplayDedupes asserts recovered result IsError=false,
+  content "echo hi", and no key-conflict payload; fails with Lookup removed.
+- [x] P1.2 compareAuditRows asserts /v1/mcp/apps/audit rows equal durable rows;
+  no fallback masking.
+- [x] P2.1 toolStartRecorder Lookup path verifies current lease (token/live).
+- [x] P2.2 beforeOpen seam + TestGuardianAnswerBeforeDurableRowIsRequestNotFound.
+- [x] P2.3 cleanup.json replaces ignored cleanup.log; gates.md updated.
+- [x] P3 schema comment, base SHA, tasks checkbox, audit comment, cmd discovery root,
+  docs control v5 lines.

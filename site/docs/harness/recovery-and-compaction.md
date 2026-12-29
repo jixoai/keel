@@ -62,7 +62,7 @@ Recovery is a normal claim path, not a special mode
 
 Tool execution across a crash is **at-least-once**: a call committed without
 its result is executed again by the successor, and the kernel keeps exactly one
-result per `toolCallId` (`internal/agent/runner.go:1013`, `internal/agent/runner.go:2644`). This is a
+result per `toolCallId` (`internal/agent/runner.go:1013`, `internal/agent/runner.go:2680`). This is a
 deliberate product contract — the framework never pretends to be exactly-once:
 
 > Idempotent effects: tools must carry their own idempotency keys

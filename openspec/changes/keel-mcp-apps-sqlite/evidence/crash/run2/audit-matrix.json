@@ -1,8 +1,8 @@
 [
   {
     "auditId": 1,
-    "ts": "2026-12-29T16:23:22.639471Z",
-    "tenantId": "003e1e41-629b-4b86-b3a3-7c2d2ea499df",
+    "ts": "2026-12-29T18:20:49.306412Z",
+    "tenantId": "13bc2659-06f5-4d46-a865-4b247dc070b4",
     "server": "fixture",
     "appId": "mcpapp_9695970d06976122",
     "action": "document.fetch",
@@ -11,16 +11,16 @@
   },
   {
     "auditId": 2,
-    "ts": "2026-12-29T16:23:22.639702Z",
-    "tenantId": "003e1e41-629b-4b86-b3a3-7c2d2ea499df",
+    "ts": "2026-12-29T18:20:49.306611Z",
+    "tenantId": "13bc2659-06f5-4d46-a865-4b247dc070b4",
     "action": "catalogue.publish",
     "result": "ok",
     "detail": "generation=1 apps=1 declared=1"
   },
   {
     "auditId": 3,
-    "ts": "2026-12-29T16:23:22.64421Z",
-    "tenantId": "003e1e41-629b-4b86-b3a3-7c2d2ea499df",
+    "ts": "2026-12-29T18:20:49.311256Z",
+    "tenantId": "13bc2659-06f5-4d46-a865-4b247dc070b4",
     "server": "fixture",
     "action": "subscription.listen",
     "result": "ok",
@@ -28,8 +28,8 @@
   },
   {
     "auditId": 4,
-    "ts": "2026-12-29T16:23:22.655172Z",
-    "tenantId": "003e1e41-629b-4b86-b3a3-7c2d2ea499df",
+    "ts": "2026-12-29T18:20:49.325292Z",
+    "tenantId": "13bc2659-06f5-4d46-a865-4b247dc070b4",
     "server": "fixture",
     "appId": "mcpapp_9695970d06976122",
     "action": "document.fetch",
@@ -38,25 +38,25 @@
   },
   {
     "auditId": 5,
-    "ts": "2026-12-29T16:23:22.655276Z",
-    "tenantId": "003e1e41-629b-4b86-b3a3-7c2d2ea499df",
+    "ts": "2026-12-29T18:20:49.325379Z",
+    "tenantId": "13bc2659-06f5-4d46-a865-4b247dc070b4",
     "action": "catalogue.publish",
     "result": "ok",
     "detail": "generation=2 apps=1 declared=1"
   },
   {
     "auditId": 6,
-    "ts": "2026-12-29T16:23:22.657333Z",
-    "tenantId": "003e1e41-629b-4b86-b3a3-7c2d2ea499df",
+    "ts": "2026-12-29T18:20:49.327294Z",
+    "tenantId": "13bc2659-06f5-4d46-a865-4b247dc070b4",
     "action": "catalogue.refresh",
     "result": "ok",
     "detail": "generation=2 servers=[fixture] kinds=[tools prompts resources] added=0 removed=0 err=\u003cnil\u003e"
   },
   {
     "auditId": 7,
-    "ts": "2026-12-29T16:23:22.879388Z",
-    "tenantId": "003e1e41-629b-4b86-b3a3-7c2d2ea499df",
-    "sessionId": "f5d9f2ca-0f15-4aa7-a881-154cc884165f",
+    "ts": "2026-12-29T18:20:49.548336Z",
+    "tenantId": "13bc2659-06f5-4d46-a865-4b247dc070b4",
+    "sessionId": "a0757c75-216c-43a3-a72c-3c49c91ebe8a",
     "server": "fixture",
     "appId": "mcpapp_9695970d06976122",
     "action": "tools/call",
@@ -65,8 +65,8 @@
   },
   {
     "auditId": 8,
-    "ts": "2026-12-29T16:23:23.608634Z",
-    "tenantId": "003e1e41-629b-4b86-b3a3-7c2d2ea499df",
+    "ts": "2026-12-29T18:20:50.278697Z",
+    "tenantId": "13bc2659-06f5-4d46-a865-4b247dc070b4",
     "server": "fixture",
     "appId": "mcpapp_afe2cb547d98dbfc",
     "action": "document.fetch",
@@ -75,25 +75,25 @@
   },
   {
     "auditId": 9,
-    "ts": "2026-12-29T16:23:23.608999Z",
-    "tenantId": "003e1e41-629b-4b86-b3a3-7c2d2ea499df",
+    "ts": "2026-12-29T18:20:50.279466Z",
+    "tenantId": "13bc2659-06f5-4d46-a865-4b247dc070b4",
     "action": "catalogue.publish",
     "result": "ok",
     "detail": "generation=3 apps=1 declared=1"
   },
   {
     "auditId": 10,
-    "ts": "2026-12-29T16:23:23.612894Z",
-    "tenantId": "003e1e41-629b-4b86-b3a3-7c2d2ea499df",
+    "ts": "2026-12-29T18:20:50.288241Z",
+    "tenantId": "13bc2659-06f5-4d46-a865-4b247dc070b4",
     "action": "catalogue.refresh",
     "result": "ok",
     "detail": "generation=3 servers=[fixture] kinds=[tools] added=1 removed=0 err=\u003cnil\u003e"
   },
   {
     "auditId": 11,
-    "ts": "2026-12-29T16:23:23.907382Z",
-    "tenantId": "003e1e41-629b-4b86-b3a3-7c2d2ea499df",
-    "sessionId": "f5d9f2ca-0f15-4aa7-a881-154cc884165f",
+    "ts": "2026-12-29T18:20:50.591402Z",
+    "tenantId": "13bc2659-06f5-4d46-a865-4b247dc070b4",
+    "sessionId": "a0757c75-216c-43a3-a72c-3c49c91ebe8a",
     "server": "fixture",
     "appId": "mcpapp_afe2cb547d98dbfc",
     "action": "resources/read",
@@ -102,20 +102,20 @@
   },
   {
     "auditId": 12,
-    "ts": "2026-12-29T16:23:24.210513Z",
-    "tenantId": "003e1e41-629b-4b86-b3a3-7c2d2ea499df",
-    "sessionId": "f5d9f2ca-0f15-4aa7-a881-154cc884165f",
+    "ts": "2026-12-29T18:20:50.895455Z",
+    "tenantId": "13bc2659-06f5-4d46-a865-4b247dc070b4",
+    "sessionId": "a0757c75-216c-43a3-a72c-3c49c91ebe8a",
     "server": "fixture",
     "appId": "mcpapp_afe2cb547d98dbfc",
     "action": "ui/message",
     "result": "refused",
-    "detail": "session=f5d9f2ca-0f15-4aa7-a881-154cc884165f blocks=1 attachments=0 reason=confirmation_timeout decision=fae88b5b-09b4-5c78-8a3d-14712f16fe67"
+    "detail": "session=a0757c75-216c-43a3-a72c-3c49c91ebe8a blocks=1 attachments=0 reason=confirmation_timeout decision=f56de196-bac0-5a31-8253-958226461e2f"
   },
   {
     "auditId": 13,
-    "ts": "2026-12-29T16:23:24.216304Z",
-    "tenantId": "003e1e41-629b-4b86-b3a3-7c2d2ea499df",
-    "sessionId": "f5d9f2ca-0f15-4aa7-a881-154cc884165f",
+    "ts": "2026-12-29T18:20:50.90392Z",
+    "tenantId": "13bc2659-06f5-4d46-a865-4b247dc070b4",
+    "sessionId": "a0757c75-216c-43a3-a72c-3c49c91ebe8a",
     "server": "fixture",
     "appId": "mcpapp_afe2cb547d98dbfc",
     "action": "tools/call",
@@ -124,8 +124,8 @@
   },
   {
     "auditId": 14,
-    "ts": "2026-12-29T16:23:24.644094Z",
-    "tenantId": "003e1e41-629b-4b86-b3a3-7c2d2ea499df",
+    "ts": "2026-12-29T18:20:51.357895Z",
+    "tenantId": "13bc2659-06f5-4d46-a865-4b247dc070b4",
     "server": "fixture",
     "action": "subscription.listen",
     "result": "closed",
@@ -133,8 +133,8 @@
   },
   {
     "auditId": 15,
-    "ts": "2026-12-29T16:23:24.989334Z",
-    "tenantId": "e4a0d3dc-57e4-4ce4-b27d-504876f8a55e",
+    "ts": "2026-12-29T18:20:51.674301Z",
+    "tenantId": "06262228-d1cd-4309-a9f1-a656bde280aa",
     "server": "fixture",
     "appId": "mcpapp_9695970d06976122",
     "action": "document.fetch",
@@ -143,16 +143,16 @@
   },
   {
     "auditId": 16,
-    "ts": "2026-12-29T16:23:24.989556Z",
-    "tenantId": "e4a0d3dc-57e4-4ce4-b27d-504876f8a55e",
+    "ts": "2026-12-29T18:20:51.674513Z",
+    "tenantId": "06262228-d1cd-4309-a9f1-a656bde280aa",
     "action": "catalogue.publish",
     "result": "ok",
     "detail": "generation=1 apps=1 declared=1"
   },
   {
     "auditId": 17,
-    "ts": "2026-12-29T16:23:24.99439Z",
-    "tenantId": "e4a0d3dc-57e4-4ce4-b27d-504876f8a55e",
+    "ts": "2026-12-29T18:20:51.679366Z",
+    "tenantId": "06262228-d1cd-4309-a9f1-a656bde280aa",
     "server": "fixture",
     "action": "subscription.listen",
     "result": "ok",
@@ -160,8 +160,8 @@
   },
   {
     "auditId": 18,
-    "ts": "2026-12-29T16:23:25.007275Z",
-    "tenantId": "e4a0d3dc-57e4-4ce4-b27d-504876f8a55e",
+    "ts": "2026-12-29T18:20:51.693295Z",
+    "tenantId": "06262228-d1cd-4309-a9f1-a656bde280aa",
     "server": "fixture",
     "appId": "mcpapp_9695970d06976122",
     "action": "document.fetch",
@@ -170,24 +170,24 @@
   },
   {
     "auditId": 19,
-    "ts": "2026-12-29T16:23:25.007387Z",
-    "tenantId": "e4a0d3dc-57e4-4ce4-b27d-504876f8a55e",
+    "ts": "2026-12-29T18:20:51.693372Z",
+    "tenantId": "06262228-d1cd-4309-a9f1-a656bde280aa",
     "action": "catalogue.publish",
     "result": "ok",
     "detail": "generation=2 apps=1 declared=1"
   },
   {
     "auditId": 20,
-    "ts": "2026-12-29T16:23:25.009324Z",
-    "tenantId": "e4a0d3dc-57e4-4ce4-b27d-504876f8a55e",
+    "ts": "2026-12-29T18:20:51.695361Z",
+    "tenantId": "06262228-d1cd-4309-a9f1-a656bde280aa",
     "action": "catalogue.refresh",
     "result": "ok",
     "detail": "generation=2 servers=[fixture] kinds=[tools prompts resources] added=0 removed=0 err=\u003cnil\u003e"
   },
   {
     "auditId": 21,
-    "ts": "2026-12-29T16:23:26.33639Z",
-    "tenantId": "e4a0d3dc-57e4-4ce4-b27d-504876f8a55e",
+    "ts": "2026-12-29T18:20:53.140442Z",
+    "tenantId": "06262228-d1cd-4309-a9f1-a656bde280aa",
     "server": "fixture",
     "appId": "mcpapp_9695970d06976122",
     "action": "document.fetch",
@@ -196,16 +196,16 @@
   },
   {
     "auditId": 22,
-    "ts": "2026-12-29T16:23:26.336595Z",
-    "tenantId": "e4a0d3dc-57e4-4ce4-b27d-504876f8a55e",
+    "ts": "2026-12-29T18:20:53.140691Z",
+    "tenantId": "06262228-d1cd-4309-a9f1-a656bde280aa",
     "action": "catalogue.publish",
     "result": "ok",
     "detail": "generation=1 apps=1 declared=1"
   },
   {
     "auditId": 23,
-    "ts": "2026-12-29T16:23:26.341346Z",
-    "tenantId": "e4a0d3dc-57e4-4ce4-b27d-504876f8a55e",
+    "ts": "2026-12-29T18:20:53.145238Z",
+    "tenantId": "06262228-d1cd-4309-a9f1-a656bde280aa",
     "server": "fixture",
     "action": "subscription.listen",
     "result": "ok",
@@ -213,8 +213,8 @@
   },
   {
     "auditId": 24,
-    "ts": "2026-12-29T16:23:26.352326Z",
-    "tenantId": "e4a0d3dc-57e4-4ce4-b27d-504876f8a55e",
+    "ts": "2026-12-29T18:20:53.158278Z",
+    "tenantId": "06262228-d1cd-4309-a9f1-a656bde280aa",
     "server": "fixture",
     "appId": "mcpapp_9695970d06976122",
     "action": "document.fetch",
@@ -223,24 +223,24 @@
   },
   {
     "auditId": 25,
-    "ts": "2026-12-29T16:23:26.352412Z",
-    "tenantId": "e4a0d3dc-57e4-4ce4-b27d-504876f8a55e",
+    "ts": "2026-12-29T18:20:53.15836Z",
+    "tenantId": "06262228-d1cd-4309-a9f1-a656bde280aa",
     "action": "catalogue.publish",
     "result": "ok",
     "detail": "generation=2 apps=1 declared=1"
   },
   {
     "auditId": 26,
-    "ts": "2026-12-29T16:23:26.354387Z",
-    "tenantId": "e4a0d3dc-57e4-4ce4-b27d-504876f8a55e",
+    "ts": "2026-12-29T18:20:53.16016Z",
+    "tenantId": "06262228-d1cd-4309-a9f1-a656bde280aa",
     "action": "catalogue.refresh",
     "result": "ok",
     "detail": "generation=2 servers=[fixture] kinds=[tools prompts resources] added=0 removed=0 err=\u003cnil\u003e"
   },
   {
     "auditId": 27,
-    "ts": "2026-12-29T16:23:26.988617Z",
-    "tenantId": "e4a0d3dc-57e4-4ce4-b27d-504876f8a55e",
+    "ts": "2026-12-29T18:20:53.797224Z",
+    "tenantId": "06262228-d1cd-4309-a9f1-a656bde280aa",
     "server": "fixture",
     "action": "subscription.listen",
     "result": "closed",
@@ -248,35 +248,35 @@
   },
   {
     "auditId": 28,
-    "ts": "2026-12-29T16:23:27.989228Z",
-    "tenantId": "e4a0d3dc-57e4-4ce4-b27d-504876f8a55e",
+    "ts": "2026-12-29T18:20:54.079508Z",
+    "tenantId": "c6e274c7-5e35-4719-8553-0c6534dfe93b",
     "server": "fixture",
-    "action": "subscription.listen",
-    "result": "error",
-    "detail": "MCP client is closed"
+    "appId": "mcpapp_9695970d06976122",
+    "action": "document.fetch",
+    "result": "ok",
+    "detail": "hash=0d39935081916fb0013733aed1c64c933c1661ad0dc65b84f72ec58cc8626dbf bytes=264"
   },
   {
     "auditId": 29,
-    "ts": "2026-12-29T16:23:28.99069Z",
-    "tenantId": "e4a0d3dc-57e4-4ce4-b27d-504876f8a55e",
-    "server": "fixture",
-    "action": "subscription.listen",
-    "result": "error",
-    "detail": "MCP client is closed"
+    "ts": "2026-12-29T18:20:54.079995Z",
+    "tenantId": "c6e274c7-5e35-4719-8553-0c6534dfe93b",
+    "action": "catalogue.publish",
+    "result": "ok",
+    "detail": "generation=1 apps=1 declared=1"
   },
   {
     "auditId": 30,
-    "ts": "2026-12-29T16:23:30.992574Z",
-    "tenantId": "e4a0d3dc-57e4-4ce4-b27d-504876f8a55e",
+    "ts": "2026-12-29T18:20:58.088384Z",
+    "tenantId": "c6e274c7-5e35-4719-8553-0c6534dfe93b",
     "server": "fixture",
     "action": "subscription.listen",
-    "result": "error",
-    "detail": "MCP client is closed"
+    "result": "ok",
+    "detail": "subscription=n:4"
   },
   {
     "auditId": 31,
-    "ts": "2026-12-29T16:23:32.06651Z",
-    "tenantId": "7947b01e-b519-4168-ae3c-fbc04c0db1f1",
+    "ts": "2026-12-29T18:20:58.125442Z",
+    "tenantId": "c6e274c7-5e35-4719-8553-0c6534dfe93b",
     "server": "fixture",
     "appId": "mcpapp_9695970d06976122",
     "action": "document.fetch",
@@ -285,25 +285,33 @@
   },
   {
     "auditId": 32,
-    "ts": "2026-12-29T16:23:32.066935Z",
-    "tenantId": "7947b01e-b519-4168-ae3c-fbc04c0db1f1",
+    "ts": "2026-12-29T18:20:58.125538Z",
+    "tenantId": "c6e274c7-5e35-4719-8553-0c6534dfe93b",
     "action": "catalogue.publish",
     "result": "ok",
-    "detail": "generation=1 apps=1 declared=1"
+    "detail": "generation=2 apps=1 declared=1"
   },
   {
     "auditId": 33,
-    "ts": "2026-12-29T16:23:36.075102Z",
-    "tenantId": "7947b01e-b519-4168-ae3c-fbc04c0db1f1",
-    "server": "fixture",
-    "action": "subscription.listen",
+    "ts": "2026-12-29T18:20:58.127614Z",
+    "tenantId": "c6e274c7-5e35-4719-8553-0c6534dfe93b",
+    "action": "catalogue.refresh",
     "result": "ok",
-    "detail": "subscription=n:4"
+    "detail": "generation=2 servers=[fixture] kinds=[tools prompts resources] added=0 removed=0 err=\u003cnil\u003e"
   },
   {
     "auditId": 34,
-    "ts": "2026-12-29T16:23:36.103383Z",
-    "tenantId": "7947b01e-b519-4168-ae3c-fbc04c0db1f1",
+    "ts": "2026-12-29T18:20:58.51932Z",
+    "tenantId": "c6e274c7-5e35-4719-8553-0c6534dfe93b",
+    "server": "fixture",
+    "action": "subscription.listen",
+    "result": "closed",
+    "detail": "\u003cnil\u003e"
+  },
+  {
+    "auditId": 35,
+    "ts": "2026-12-29T18:20:59.956389Z",
+    "tenantId": "c6e274c7-5e35-4719-8553-0c6534dfe93b",
     "server": "fixture",
     "appId": "mcpapp_9695970d06976122",
     "action": "document.fetch",
@@ -311,34 +319,26 @@
     "detail": "hash=0d39935081916fb0013733aed1c64c933c1661ad0dc65b84f72ec58cc8626dbf bytes=264"
   },
   {
-    "auditId": 35,
-    "ts": "2026-12-29T16:23:36.103509Z",
-    "tenantId": "7947b01e-b519-4168-ae3c-fbc04c0db1f1",
+    "auditId": 36,
+    "ts": "2026-12-29T18:20:59.956581Z",
+    "tenantId": "c6e274c7-5e35-4719-8553-0c6534dfe93b",
     "action": "catalogue.publish",
     "result": "ok",
-    "detail": "generation=2 apps=1 declared=1"
-  },
-  {
-    "auditId": 36,
-    "ts": "2026-12-29T16:23:36.106252Z",
-    "tenantId": "7947b01e-b519-4168-ae3c-fbc04c0db1f1",
-    "action": "catalogue.refresh",
-    "result": "ok",
-    "detail": "generation=2 servers=[fixture] kinds=[tools prompts resources] added=0 removed=0 err=\u003cnil\u003e"
+    "detail": "generation=1 apps=1 declared=1"
   },
   {
     "auditId": 37,
-    "ts": "2026-12-29T16:23:36.500149Z",
-    "tenantId": "7947b01e-b519-4168-ae3c-fbc04c0db1f1",
+    "ts": "2026-12-29T18:20:59.961308Z",
+    "tenantId": "c6e274c7-5e35-4719-8553-0c6534dfe93b",
     "server": "fixture",
     "action": "subscription.listen",
-    "result": "closed",
-    "detail": "\u003cnil\u003e"
+    "result": "ok",
+    "detail": "subscription=n:4"
   },
   {
     "auditId": 38,
-    "ts": "2026-12-29T16:23:38.019439Z",
-    "tenantId": "7947b01e-b519-4168-ae3c-fbc04c0db1f1",
+    "ts": "2026-12-29T18:20:59.976397Z",
+    "tenantId": "c6e274c7-5e35-4719-8553-0c6534dfe93b",
     "server": "fixture",
     "appId": "mcpapp_9695970d06976122",
     "action": "document.fetch",
@@ -347,60 +347,60 @@
   },
   {
     "auditId": 39,
-    "ts": "2026-12-29T16:23:38.019836Z",
-    "tenantId": "7947b01e-b519-4168-ae3c-fbc04c0db1f1",
-    "action": "catalogue.publish",
-    "result": "ok",
-    "detail": "generation=1 apps=1 declared=1"
-  },
-  {
-    "auditId": 40,
-    "ts": "2026-12-29T16:23:38.030527Z",
-    "tenantId": "7947b01e-b519-4168-ae3c-fbc04c0db1f1",
-    "server": "fixture",
-    "action": "subscription.listen",
-    "result": "ok",
-    "detail": "subscription=n:4"
-  },
-  {
-    "auditId": 41,
-    "ts": "2026-12-29T16:23:38.047512Z",
-    "tenantId": "7947b01e-b519-4168-ae3c-fbc04c0db1f1",
-    "server": "fixture",
-    "appId": "mcpapp_9695970d06976122",
-    "action": "document.fetch",
-    "result": "ok",
-    "detail": "hash=0d39935081916fb0013733aed1c64c933c1661ad0dc65b84f72ec58cc8626dbf bytes=264"
-  },
-  {
-    "auditId": 42,
-    "ts": "2026-12-29T16:23:38.047624Z",
-    "tenantId": "7947b01e-b519-4168-ae3c-fbc04c0db1f1",
+    "ts": "2026-12-29T18:20:59.97671Z",
+    "tenantId": "c6e274c7-5e35-4719-8553-0c6534dfe93b",
     "action": "catalogue.publish",
     "result": "ok",
     "detail": "generation=2 apps=1 declared=1"
   },
   {
-    "auditId": 43,
-    "ts": "2026-12-29T16:23:38.04978Z",
-    "tenantId": "7947b01e-b519-4168-ae3c-fbc04c0db1f1",
+    "auditId": 40,
+    "ts": "2026-12-29T18:20:59.978661Z",
+    "tenantId": "c6e274c7-5e35-4719-8553-0c6534dfe93b",
     "action": "catalogue.refresh",
     "result": "ok",
     "detail": "generation=2 servers=[fixture] kinds=[tools prompts resources] added=0 removed=0 err=\u003cnil\u003e"
   },
   {
-    "auditId": 44,
-    "ts": "2026-12-29T16:23:38.096022Z",
-    "tenantId": "7947b01e-b519-4168-ae3c-fbc04c0db1f1",
+    "auditId": 41,
+    "ts": "2026-12-29T18:21:00.013051Z",
+    "tenantId": "c6e274c7-5e35-4719-8553-0c6534dfe93b",
     "server": "fixture",
     "action": "subscription.listen",
     "result": "closed",
     "detail": "MCP connection closed"
   },
   {
+    "auditId": 42,
+    "ts": "2026-12-29T18:21:01.014446Z",
+    "tenantId": "c6e274c7-5e35-4719-8553-0c6534dfe93b",
+    "server": "fixture",
+    "action": "subscription.listen",
+    "result": "error",
+    "detail": "MCP client is closed"
+  },
+  {
+    "auditId": 43,
+    "ts": "2026-12-29T18:21:02.016976Z",
+    "tenantId": "c6e274c7-5e35-4719-8553-0c6534dfe93b",
+    "server": "fixture",
+    "action": "subscription.listen",
+    "result": "error",
+    "detail": "MCP client is closed"
+  },
+  {
+    "auditId": 44,
+    "ts": "2026-12-29T18:21:04.018467Z",
+    "tenantId": "c6e274c7-5e35-4719-8553-0c6534dfe93b",
+    "server": "fixture",
+    "action": "subscription.listen",
+    "result": "error",
+    "detail": "MCP client is closed"
+  },
+  {
     "auditId": 45,
-    "ts": "2026-12-29T16:23:38.482055Z",
-    "tenantId": "45b6836c-5645-4507-9458-69fd7155e05d",
+    "ts": "2026-12-29T18:21:05.575352Z",
+    "tenantId": "7b196a98-eff1-417b-a202-279b6d90e44f",
     "server": "fixture",
     "appId": "mcpapp_9695970d06976122",
     "action": "document.fetch",
@@ -409,16 +409,16 @@
   },
   {
     "auditId": 46,
-    "ts": "2026-12-29T16:23:38.482654Z",
-    "tenantId": "45b6836c-5645-4507-9458-69fd7155e05d",
+    "ts": "2026-12-29T18:21:05.575562Z",
+    "tenantId": "7b196a98-eff1-417b-a202-279b6d90e44f",
     "action": "catalogue.publish",
     "result": "ok",
     "detail": "generation=1 apps=1 declared=1"
   },
   {
     "auditId": 47,
-    "ts": "2026-12-29T16:23:38.487431Z",
-    "tenantId": "45b6836c-5645-4507-9458-69fd7155e05d",
+    "ts": "2026-12-29T18:21:05.580411Z",
+    "tenantId": "7b196a98-eff1-417b-a202-279b6d90e44f",
     "server": "fixture",
     "action": "subscription.listen",
     "result": "ok",
@@ -426,8 +426,8 @@
   },
   {
     "auditId": 48,
-    "ts": "2026-12-29T16:23:38.499516Z",
-    "tenantId": "45b6836c-5645-4507-9458-69fd7155e05d",
+    "ts": "2026-12-29T18:21:05.595447Z",
+    "tenantId": "7b196a98-eff1-417b-a202-279b6d90e44f",
     "server": "fixture",
     "appId": "mcpapp_9695970d06976122",
     "action": "document.fetch",
@@ -436,25 +436,25 @@
   },
   {
     "auditId": 49,
-    "ts": "2026-12-29T16:23:38.499679Z",
-    "tenantId": "45b6836c-5645-4507-9458-69fd7155e05d",
+    "ts": "2026-12-29T18:21:05.595598Z",
+    "tenantId": "7b196a98-eff1-417b-a202-279b6d90e44f",
     "action": "catalogue.publish",
     "result": "ok",
     "detail": "generation=2 apps=1 declared=1"
   },
   {
     "auditId": 50,
-    "ts": "2026-12-29T16:23:38.501857Z",
-    "tenantId": "45b6836c-5645-4507-9458-69fd7155e05d",
+    "ts": "2026-12-29T18:21:05.597944Z",
+    "tenantId": "7b196a98-eff1-417b-a202-279b6d90e44f",
     "action": "catalogue.refresh",
     "result": "ok",
     "detail": "generation=2 servers=[fixture] kinds=[tools prompts resources] added=0 removed=0 err=\u003cnil\u003e"
   },
   {
     "auditId": 51,
-    "ts": "2026-12-29T16:23:43.578159Z",
-    "tenantId": "45b6836c-5645-4507-9458-69fd7155e05d",
-    "sessionId": "256bac2e-7b45-48bf-9b0b-fe4bd0dd6d08",
+    "ts": "2026-12-29T18:21:10.660665Z",
+    "tenantId": "7b196a98-eff1-417b-a202-279b6d90e44f",
+    "sessionId": "02a1a555-2763-44ec-8c4c-a82a6601d3e3",
     "server": "fixture",
     "appId": "mcpapp_9695970d06976122",
     "action": "tools/call",
@@ -463,8 +463,8 @@
   },
   {
     "auditId": 52,
-    "ts": "2026-12-29T16:23:44.17865Z",
-    "tenantId": "45b6836c-5645-4507-9458-69fd7155e05d",
+    "ts": "2026-12-29T18:21:11.268428Z",
+    "tenantId": "7b196a98-eff1-417b-a202-279b6d90e44f",
     "server": "fixture",
     "appId": "mcpapp_9695970d06976122",
     "action": "document.fetch",
@@ -473,16 +473,16 @@
   },
   {
     "auditId": 53,
-    "ts": "2026-12-29T16:23:44.178941Z",
-    "tenantId": "45b6836c-5645-4507-9458-69fd7155e05d",
+    "ts": "2026-12-29T18:21:11.268622Z",
+    "tenantId": "7b196a98-eff1-417b-a202-279b6d90e44f",
     "action": "catalogue.publish",
     "result": "ok",
     "detail": "generation=1 apps=1 declared=1"
   },
   {
     "auditId": 54,
-    "ts": "2026-12-29T16:23:44.183391Z",
-    "tenantId": "45b6836c-5645-4507-9458-69fd7155e05d",
+    "ts": "2026-12-29T18:21:11.273447Z",
+    "tenantId": "7b196a98-eff1-417b-a202-279b6d90e44f",
     "server": "fixture",
     "action": "subscription.listen",
     "result": "ok",
@@ -490,8 +490,8 @@
   },
   {
     "auditId": 55,
-    "ts": "2026-12-29T16:23:44.197583Z",
-    "tenantId": "45b6836c-5645-4507-9458-69fd7155e05d",
+    "ts": "2026-12-29T18:21:11.287299Z",
+    "tenantId": "7b196a98-eff1-417b-a202-279b6d90e44f",
     "server": "fixture",
     "appId": "mcpapp_9695970d06976122",
     "action": "document.fetch",
@@ -500,16 +500,16 @@
   },
   {
     "auditId": 56,
-    "ts": "2026-12-29T16:23:44.197702Z",
-    "tenantId": "45b6836c-5645-4507-9458-69fd7155e05d",
+    "ts": "2026-12-29T18:21:11.287384Z",
+    "tenantId": "7b196a98-eff1-417b-a202-279b6d90e44f",
     "action": "catalogue.publish",
     "result": "ok",
     "detail": "generation=2 apps=1 declared=1"
   },
   {
     "auditId": 57,
-    "ts": "2026-12-29T16:23:44.199326Z",
-    "tenantId": "45b6836c-5645-4507-9458-69fd7155e05d",
+    "ts": "2026-12-29T18:21:11.28932Z",
+    "tenantId": "7b196a98-eff1-417b-a202-279b6d90e44f",
     "action": "catalogue.refresh",
     "result": "ok",
     "detail": "generation=2 servers=[fixture] kinds=[tools prompts resources] added=0 removed=0 err=\u003cnil\u003e"

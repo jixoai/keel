@@ -2,8 +2,8 @@
   "auditRows": [
     {
       "auditId": 45,
-      "ts": "2026-12-29T16:23:38.482055Z",
-      "tenantId": "45b6836c-5645-4507-9458-69fd7155e05d",
+      "ts": "2026-12-29T18:21:05.575352Z",
+      "tenantId": "7b196a98-eff1-417b-a202-279b6d90e44f",
       "server": "fixture",
       "appId": "mcpapp_9695970d06976122",
       "action": "document.fetch",
@@ -12,16 +12,16 @@
     },
     {
       "auditId": 46,
-      "ts": "2026-12-29T16:23:38.482654Z",
-      "tenantId": "45b6836c-5645-4507-9458-69fd7155e05d",
+      "ts": "2026-12-29T18:21:05.575562Z",
+      "tenantId": "7b196a98-eff1-417b-a202-279b6d90e44f",
       "action": "catalogue.publish",
       "result": "ok",
       "detail": "generation=1 apps=1 declared=1"
     },
     {
       "auditId": 47,
-      "ts": "2026-12-29T16:23:38.487431Z",
-      "tenantId": "45b6836c-5645-4507-9458-69fd7155e05d",
+      "ts": "2026-12-29T18:21:05.580411Z",
+      "tenantId": "7b196a98-eff1-417b-a202-279b6d90e44f",
       "server": "fixture",
       "action": "subscription.listen",
       "result": "ok",
@@ -29,8 +29,8 @@
     },
     {
       "auditId": 48,
-      "ts": "2026-12-29T16:23:38.499516Z",
-      "tenantId": "45b6836c-5645-4507-9458-69fd7155e05d",
+      "ts": "2026-12-29T18:21:05.595447Z",
+      "tenantId": "7b196a98-eff1-417b-a202-279b6d90e44f",
       "server": "fixture",
       "appId": "mcpapp_9695970d06976122",
       "action": "document.fetch",
@@ -39,25 +39,25 @@
     },
     {
       "auditId": 49,
-      "ts": "2026-12-29T16:23:38.499679Z",
-      "tenantId": "45b6836c-5645-4507-9458-69fd7155e05d",
+      "ts": "2026-12-29T18:21:05.595598Z",
+      "tenantId": "7b196a98-eff1-417b-a202-279b6d90e44f",
       "action": "catalogue.publish",
       "result": "ok",
       "detail": "generation=2 apps=1 declared=1"
     },
     {
       "auditId": 50,
-      "ts": "2026-12-29T16:23:38.501857Z",
-      "tenantId": "45b6836c-5645-4507-9458-69fd7155e05d",
+      "ts": "2026-12-29T18:21:05.597944Z",
+      "tenantId": "7b196a98-eff1-417b-a202-279b6d90e44f",
       "action": "catalogue.refresh",
       "result": "ok",
       "detail": "generation=2 servers=[fixture] kinds=[tools prompts resources] added=0 removed=0 err=\u003cnil\u003e"
     },
     {
       "auditId": 51,
-      "ts": "2026-12-29T16:23:43.578159Z",
-      "tenantId": "45b6836c-5645-4507-9458-69fd7155e05d",
-      "sessionId": "256bac2e-7b45-48bf-9b0b-fe4bd0dd6d08",
+      "ts": "2026-12-29T18:21:10.660665Z",
+      "tenantId": "7b196a98-eff1-417b-a202-279b6d90e44f",
+      "sessionId": "02a1a555-2763-44ec-8c4c-a82a6601d3e3",
       "server": "fixture",
       "appId": "mcpapp_9695970d06976122",
       "action": "tools/call",
@@ -66,8 +66,8 @@
     },
     {
       "auditId": 52,
-      "ts": "2026-12-29T16:23:44.17865Z",
-      "tenantId": "45b6836c-5645-4507-9458-69fd7155e05d",
+      "ts": "2026-12-29T18:21:11.268428Z",
+      "tenantId": "7b196a98-eff1-417b-a202-279b6d90e44f",
       "server": "fixture",
       "appId": "mcpapp_9695970d06976122",
       "action": "document.fetch",
@@ -76,16 +76,16 @@
     },
     {
       "auditId": 53,
-      "ts": "2026-12-29T16:23:44.178941Z",
-      "tenantId": "45b6836c-5645-4507-9458-69fd7155e05d",
+      "ts": "2026-12-29T18:21:11.268622Z",
+      "tenantId": "7b196a98-eff1-417b-a202-279b6d90e44f",
       "action": "catalogue.publish",
       "result": "ok",
       "detail": "generation=1 apps=1 declared=1"
     },
     {
       "auditId": 54,
-      "ts": "2026-12-29T16:23:44.183391Z",
-      "tenantId": "45b6836c-5645-4507-9458-69fd7155e05d",
+      "ts": "2026-12-29T18:21:11.273447Z",
+      "tenantId": "7b196a98-eff1-417b-a202-279b6d90e44f",
       "server": "fixture",
       "action": "subscription.listen",
       "result": "ok",
@@ -93,8 +93,8 @@
     },
     {
       "auditId": 55,
-      "ts": "2026-12-29T16:23:44.197583Z",
-      "tenantId": "45b6836c-5645-4507-9458-69fd7155e05d",
+      "ts": "2026-12-29T18:21:11.287299Z",
+      "tenantId": "7b196a98-eff1-417b-a202-279b6d90e44f",
       "server": "fixture",
       "appId": "mcpapp_9695970d06976122",
       "action": "document.fetch",
@@ -103,16 +103,16 @@
     },
     {
       "auditId": 56,
-      "ts": "2026-12-29T16:23:44.197702Z",
-      "tenantId": "45b6836c-5645-4507-9458-69fd7155e05d",
+      "ts": "2026-12-29T18:21:11.287384Z",
+      "tenantId": "7b196a98-eff1-417b-a202-279b6d90e44f",
       "action": "catalogue.publish",
       "result": "ok",
       "detail": "generation=2 apps=1 declared=1"
     },
     {
       "auditId": 57,
-      "ts": "2026-12-29T16:23:44.199326Z",
-      "tenantId": "45b6836c-5645-4507-9458-69fd7155e05d",
+      "ts": "2026-12-29T18:21:11.28932Z",
+      "tenantId": "7b196a98-eff1-417b-a202-279b6d90e44f",
       "action": "catalogue.refresh",
       "result": "ok",
       "detail": "generation=2 servers=[fixture] kinds=[tools prompts resources] added=0 removed=0 err=\u003cnil\u003e"
@@ -135,14 +135,14 @@
       "payload": {
         "requestId": "kill-c",
         "text": "mcp-call:fixture/show_dashboard",
-        "timestamp": 1798561423584
+        "timestamp": 1798568470662
       }
     },
     {
       "seq": 2,
       "kind": "task.created",
       "payload": {
-        "taskId": "c923ccd7-517a-423b-99c8-0d4eb7d32f71",
+        "taskId": "e24717e5-ce4a-4c34-9df3-8b2a8b8bb31b",
         "title": "mcp-call:fixture/show_dashboard",
         "status": "open",
         "origin": "session",
@@ -173,7 +173,7 @@
         ],
         "role": "assistant",
         "stopReason": "tool_use",
-        "timestamp": 1798561423690
+        "timestamp": 1798568470791
       }
     },
     {
@@ -182,8 +182,8 @@
       "payload": {
         "toolCallId": "fake-553b99e3bedc10ed",
         "toolName": "mcp",
-        "attemptId": "caabcb70-5c95-4be0-ad1b-3804f02b89d7",
-        "startedAt": 1798561423691,
+        "attemptId": "a9023eaf-a38e-4d29-a282-6be396b07f64",
+        "startedAt": 1798568470792,
         "argsSha256": "b17a38638bb28859fd06b75b55824c0903f9def800ab88bb6c4e5c13338fa05b",
         "server": "fixture",
         "tool": "show_dashboard"
@@ -194,12 +194,12 @@
       "kind": "resume.attempt",
       "payload": {
         "actor": "supervisor",
-        "at": "2026-12-29T16:23:44.786935Z",
+        "at": "2026-12-29T18:21:11.874147Z",
         "configHash": "sha256:a43ee8b912ad67993792c3cf619ae632cda551051e5d329b73dd0e0cbc8da859",
         "configRevision": 1,
         "counted": true,
         "epoch": 2,
-        "owner": "gaubee-m6.local-59447",
+        "owner": "gaubee-m6.local-75209",
         "reason": "lease_expired",
         "result": "adopted",
         "statusBefore": "running"
@@ -235,8 +235,8 @@
           }
         },
         "isError": false,
-        "durationMs": 6,
-        "timestamp": 1798561424795
+        "durationMs": 5,
+        "timestamp": 1798568471882
       }
     },
     {
@@ -254,7 +254,7 @@
         ],
         "role": "assistant",
         "stopReason": "end_turn",
-        "timestamp": 1798561424797
+        "timestamp": 1798568471893
       }
     },
     {
@@ -273,7 +273,7 @@
           "tokens": 0
         },
         "stopReason": "end_turn",
-        "durationMs": 11,
+        "durationMs": 20,
         "provider": "fake",
         "model": "fake",
         "reasoningLevel": "low",
@@ -291,7 +291,7 @@
   "markers": [
     {
       "event": "start",
-      "pid": 59451,
+      "pid": 75212,
       "name": "",
       "uri": "",
       "n": 0,
@@ -300,7 +300,7 @@
     },
     {
       "event": "tools_list",
-      "pid": 59451,
+      "pid": 75212,
       "name": "",
       "uri": "",
       "n": 0,
@@ -309,7 +309,7 @@
     },
     {
       "event": "resource_read",
-      "pid": 59451,
+      "pid": 75212,
       "name": "",
       "uri": "ui://scenario/dashboard",
       "n": 0,
@@ -318,7 +318,7 @@
     },
     {
       "event": "listen_begin",
-      "pid": 59451,
+      "pid": 75212,
       "name": "",
       "uri": "",
       "n": 1,
@@ -327,7 +327,7 @@
     },
     {
       "event": "listen_ack",
-      "pid": 59451,
+      "pid": 75212,
       "name": "",
       "uri": "",
       "n": 1,
@@ -336,7 +336,7 @@
     },
     {
       "event": "tools_list",
-      "pid": 59451,
+      "pid": 75212,
       "name": "",
       "uri": "",
       "n": 0,
@@ -345,7 +345,7 @@
     },
     {
       "event": "resource_read",
-      "pid": 59451,
+      "pid": 75212,
       "name": "",
       "uri": "ui://scenario/dashboard",
       "n": 0,
@@ -354,7 +354,7 @@
     },
     {
       "event": "tools_call_begin",
-      "pid": 59451,
+      "pid": 75212,
       "name": "show_dashboard",
       "uri": "",
       "n": 0,
@@ -363,7 +363,7 @@
     },
     {
       "event": "tools_call_end",
-      "pid": 59451,
+      "pid": 75212,
       "name": "show_dashboard",
       "uri": "",
       "n": 0,

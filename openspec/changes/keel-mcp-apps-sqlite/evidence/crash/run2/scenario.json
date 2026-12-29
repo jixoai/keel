@@ -1,9 +1,9 @@
 {
   "database": "keel-mcp-apps-e2e.db",
-  "finishedAt": "2026-12-29T16:23:49Z",
-  "keelBin": "/var/folders/nr/688p4ygj72z522g_wtr6mv780000gn/T//keel-mcp-apps-crash.6W7Mc8/keel",
+  "finishedAt": "2026-12-29T18:21:12Z",
+  "keelBin": "/var/folders/nr/688p4ygj72z522g_wtr6mv780000gn/T//keel-mcp-apps-crash.cR3rSH/keel",
   "port": 13686,
   "results": 5,
   "scenario": "mcp-apps",
-  "startedAt": "2026-12-29T16:23:22Z"
+  "startedAt": "2026-12-29T18:20:49Z"
 }

@@ -1,7 +1,7 @@
 package sqliteadapter
 
 // controlSchemaV5 adds the MCP app audit trail to the control file
-// (change keel-mcp-apps-sqlite-audit, issue #712).
+// (change keel-mcp-apps-sqlite, issue #712).
 //
 // PostgreSQL keeps mcp_app_audit in the main schema, scoped per tenant by RLS
 // with nullable tenant_id for process-global catalogue rows. SQLite's control

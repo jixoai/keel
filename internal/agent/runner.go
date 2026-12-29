@@ -2571,17 +2571,53 @@ type toolStartPayload struct {
 // tool call is committed but before its result leaves a start row the
 // successor pairs with tool.result. The commit is keyed by toolCallId in its
 // own idempotency space, so a recovery replay of the same call dedupes.
+// leaseStateVerifier is the optional kernel seam that reads a session's current
+// fencing state. The kernel implements it; a test double without lease state
+// skips the pre-dedupe verification (its commits are still fenced).
+type leaseStateVerifier interface {
+	LeaseState(ctx context.Context, scope kernel.Scope) (kernel.LeaseState, error)
+}
+
+// verifyCurrentLease rejects a stale or expired claim before a deduped start
+// fact can let the executor run a tool under a lost fence. Commit performs the
+// same check inside the session lock; the Lookup fast path skips Commit, so it
+// verifies here.
+func (r *Runner) verifyCurrentLease(ctx context.Context, lease kernel.Lease) error {
+	verifier, ok := r.Committer.(leaseStateVerifier)
+	if !ok {
+		return nil
+	}
+	state, err := verifier.LeaseState(ctx, lease.Scope)
+	if err != nil {
+		return err
+	}
+	if !state.Found {
+		return kernel.ErrLeaseLost
+	}
+	if state.Lease.Token != lease.Token {
+		return kernel.ErrStaleEpoch
+	}
+	if !state.Live {
+		return kernel.ErrLeaseExpired
+	}
+	return nil
+}
+
 func (r *Runner) toolStartRecorder(lease kernel.Lease) func(context.Context, agentcore.AgentToolCall) error {
 	return func(ctx context.Context, call agentcore.AgentToolCall) error {
 		// Recovery re-executes an unresolved call after a crash. If the crashed
 		// attempt already committed the start fact, the replay must dedupe
 		// against it instead of writing a second start with this attempt's
 		// identity (which would trip the kernel's same-key/different-content
-		// conflict rule).
+		// conflict rule). The Lookup fast path bypasses Commit's fence check,
+		// so it verifies the current lease first.
 		key := kernel.KeyRef{Kind: kernel.KeyToolStarted, Value: call.ID}
 		if receipt, found, err := r.Committer.Lookup(ctx, lease.Scope, key); err != nil {
 			return err
 		} else if found {
+			if err := r.verifyCurrentLease(ctx, lease); err != nil {
+				return err
+			}
 			r.Logger.Debug("tool start already committed", "tool_call_id", call.ID, "seq", receipt.Seq)
 			return nil
 		}

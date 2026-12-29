@@ -3,10 +3,10 @@
 go_goroutines 44
 # HELP go_memstats_heap_alloc_bytes Bytes of allocated heap objects.
 # TYPE go_memstats_heap_alloc_bytes gauge
-go_memstats_heap_alloc_bytes 7.257544e+06
+go_memstats_heap_alloc_bytes 9.982912e+06
 # HELP go_memstats_heap_sys_bytes Bytes of heap memory obtained from the OS.
 # TYPE go_memstats_heap_sys_bytes gauge
-go_memstats_heap_sys_bytes 2.2577152e+07
+go_memstats_heap_sys_bytes 1.8448384e+07
 # HELP sqlite_wal_bytes Last measured SQLite WAL size in bytes, by database kind.
 # TYPE sqlite_wal_bytes gauge
 # HELP sqlite_checkpoint_total SQLite checkpoint attempts by database kind and result (ok|busy|error|timeout).
@@ -42,7 +42,7 @@ keel_run_attempt_duration_seconds_bucket{le="60"} 2
 keel_run_attempt_duration_seconds_bucket{le="120"} 2
 keel_run_attempt_duration_seconds_bucket{le="300"} 2
 keel_run_attempt_duration_seconds_bucket{le="+Inf"} 2
-keel_run_attempt_duration_seconds_sum 0.007805417
+keel_run_attempt_duration_seconds_sum 0.013134332
 keel_run_attempt_duration_seconds_count 2
 # HELP keel_runs_active Agent run attempts currently executing in this process.
 # TYPE keel_runs_active gauge

@@ -17,14 +17,14 @@
       "payload": {
         "requestId": "kill-a",
         "text": "mcp-call:fixture/show_dashboard",
-        "timestamp": 1798561405037
+        "timestamp": 1798568451719
       }
     },
     {
       "seq": 2,
       "kind": "task.created",
       "payload": {
-        "taskId": "329df60a-bb50-49b9-82de-db0f7e4bfd00",
+        "taskId": "bec63983-aa3f-4dc8-8699-a601c1246a18",
         "title": "mcp-call:fixture/show_dashboard",
         "status": "open",
         "origin": "session",
@@ -38,12 +38,12 @@
       "kind": "resume.attempt",
       "payload": {
         "actor": "supervisor",
-        "at": "2026-12-29T16:23:26.942585Z",
+        "at": "2026-12-29T18:20:53.74624Z",
         "configHash": "sha256:a43ee8b912ad67993792c3cf619ae632cda551051e5d329b73dd0e0cbc8da859",
         "configRevision": 1,
         "counted": true,
         "epoch": 2,
-        "owner": "gaubee-m6.local-59213",
+        "owner": "gaubee-m6.local-74996",
         "reason": "lease_expired",
         "result": "adopted",
         "statusBefore": "running"
@@ -71,7 +71,7 @@
         ],
         "role": "assistant",
         "stopReason": "tool_use",
-        "timestamp": 1798561406945
+        "timestamp": 1798568453747
       }
     },
     {
@@ -80,8 +80,8 @@
       "payload": {
         "toolCallId": "fake-553b99e3bedc10ed",
         "toolName": "mcp",
-        "attemptId": "3065ea02-90fd-4879-9b67-059dffc29549",
-        "startedAt": 1798561406946,
+        "attemptId": "f35cdb79-ae24-4178-85a9-badb41d9816d",
+        "startedAt": 1798568453747,
         "argsSha256": "b17a38638bb28859fd06b75b55824c0903f9def800ab88bb6c4e5c13338fa05b",
         "server": "fixture",
         "tool": "show_dashboard"
@@ -117,8 +117,8 @@
           }
         },
         "isError": false,
-        "durationMs": 5,
-        "timestamp": 1798561406952
+        "durationMs": 6,
+        "timestamp": 1798568453754
       }
     },
     {
@@ -136,7 +136,7 @@
         ],
         "role": "assistant",
         "stopReason": "end_turn",
-        "timestamp": 1798561406963
+        "timestamp": 1798568453754
       }
     },
     {
@@ -153,7 +153,7 @@
         "toolTimings": [
           {
             "tool": "mcp",
-            "durationMs": 5
+            "durationMs": 6
           }
         ],
         "context": {
@@ -161,7 +161,7 @@
           "tokens": 0
         },
         "stopReason": "end_turn",
-        "durationMs": 21,
+        "durationMs": 8,
         "provider": "fake",
         "model": "fake",
         "reasoningLevel": "low",
@@ -179,7 +179,7 @@
   "markers": [
     {
       "event": "start",
-      "pid": 59214,
+      "pid": 74997,
       "name": "",
       "uri": "",
       "n": 0,
@@ -188,7 +188,7 @@
     },
     {
       "event": "tools_list",
-      "pid": 59214,
+      "pid": 74997,
       "name": "",
       "uri": "",
       "n": 0,
@@ -197,7 +197,7 @@
     },
     {
       "event": "resource_read",
-      "pid": 59214,
+      "pid": 74997,
       "name": "",
       "uri": "ui://scenario/dashboard",
       "n": 0,
@@ -206,7 +206,7 @@
     },
     {
       "event": "listen_begin",
-      "pid": 59214,
+      "pid": 74997,
       "name": "",
       "uri": "",
       "n": 1,
@@ -215,7 +215,7 @@
     },
     {
       "event": "listen_ack",
-      "pid": 59214,
+      "pid": 74997,
       "name": "",
       "uri": "",
       "n": 1,
@@ -224,7 +224,7 @@
     },
     {
       "event": "tools_list",
-      "pid": 59214,
+      "pid": 74997,
       "name": "",
       "uri": "",
       "n": 0,
@@ -233,7 +233,7 @@
     },
     {
       "event": "resource_read",
-      "pid": 59214,
+      "pid": 74997,
       "name": "",
       "uri": "ui://scenario/dashboard",
       "n": 0,
@@ -242,7 +242,7 @@
     },
     {
       "event": "tools_call_begin",
-      "pid": 59214,
+      "pid": 74997,
       "name": "show_dashboard",
       "uri": "",
       "n": 0,
@@ -251,7 +251,7 @@
     },
     {
       "event": "tools_call_end",
-      "pid": 59214,
+      "pid": 74997,
       "name": "show_dashboard",
       "uri": "",
       "n": 0,

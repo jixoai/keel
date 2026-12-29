@@ -6,14 +6,14 @@
       "payload": {
         "requestId": "kill-b",
         "text": "hello during listen",
-        "timestamp": 1798561389751
+        "timestamp": 1798568436417
       }
     },
     {
       "seq": 2,
       "kind": "task.created",
       "payload": {
-        "taskId": "c6be42b0-feb9-4fe9-8151-e425a36913d8",
+        "taskId": "f90e342a-ba3f-4342-9783-3ed2cc2f3540",
         "title": "hello during listen",
         "status": "open",
         "origin": "session",
@@ -37,7 +37,7 @@
         ],
         "role": "assistant",
         "stopReason": "end_turn",
-        "timestamp": 1798561389906
+        "timestamp": 1798568436565
       }
     },
     {
@@ -71,12 +71,12 @@
       }
     }
   ],
-  "fakeServerPID": 58953,
+  "fakeServerPID": 74812,
   "generationAfterAck": 2,
   "markers": [
     {
       "event": "start",
-      "pid": 58953,
+      "pid": 74812,
       "name": "",
       "uri": "",
       "n": 0,
@@ -85,7 +85,7 @@
     },
     {
       "event": "tools_list",
-      "pid": 58953,
+      "pid": 74812,
       "name": "",
       "uri": "",
       "n": 0,
@@ -94,7 +94,7 @@
     },
     {
       "event": "resource_read",
-      "pid": 58953,
+      "pid": 74812,
       "name": "",
       "uri": "ui://scenario/dashboard",
       "n": 0,
@@ -103,7 +103,7 @@
     },
     {
       "event": "listen_begin",
-      "pid": 58953,
+      "pid": 74812,
       "name": "",
       "uri": "",
       "n": 1,
@@ -112,7 +112,7 @@
     },
     {
       "event": "listen_ack",
-      "pid": 58953,
+      "pid": 74812,
       "name": "",
       "uri": "",
       "n": 1,
@@ -121,7 +121,7 @@
     },
     {
       "event": "tools_list",
-      "pid": 58953,
+      "pid": 74812,
       "name": "",
       "uri": "",
       "n": 0,
@@ -130,7 +130,7 @@
     },
     {
       "event": "resource_read",
-      "pid": 58953,
+      "pid": 74812,
       "name": "",
       "uri": "ui://scenario/dashboard",
       "n": 0,
@@ -139,7 +139,7 @@
     },
     {
       "event": "listen_closed",
-      "pid": 58953,
+      "pid": 74812,
       "name": "",
       "uri": "",
       "n": 1,
@@ -148,7 +148,7 @@
     },
     {
       "event": "listen_begin",
-      "pid": 58953,
+      "pid": 74812,
       "name": "",
       "uri": "",
       "n": 2,
@@ -157,7 +157,7 @@
     },
     {
       "event": "listen_stall",
-      "pid": 58953,
+      "pid": 74812,
       "name": "",
       "uri": "",
       "n": 2,

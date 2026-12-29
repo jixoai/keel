@@ -47,7 +47,7 @@ checkpoint 时，转录由最新 checkpoint 摘要 + `kept_from_seq..` 尾部按
 ### 工具是 at-least-once
 
 跨崩溃的工具执行是 **at-least-once**：已提交调用但缺结果时，继任者会再次执行，内核保证每个
-`toolCallId` 恰好一条结果（`internal/agent/runner.go:1013`、`internal/agent/runner.go:2644`）。这是刻意的产品契约——
+`toolCallId` 恰好一条结果（`internal/agent/runner.go:1013`、`internal/agent/runner.go:2680`）。这是刻意的产品契约——
 框架从不假装 exactly-once：
 
 > 幂等效果：工具需自带幂等键（replay-safe ≠ exactly-once，框架不假装保证）。

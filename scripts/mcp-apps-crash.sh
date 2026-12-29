@@ -47,12 +47,14 @@ cleanup() {
   pkill -f "$WORK/keel" >/dev/null 2>&1 || true
   pkill -f "$WORK/e2e fake-mcp-server" >/dev/null 2>&1 || true
   sleep 1
+  local port_free=true
   if lsof -nP -iTCP:"$PORT" -sTCP:LISTEN >/dev/null 2>&1; then
-    printf 'port %s still held after cleanup\n' "$PORT" >>"$EVID_DIR/cleanup.log" 2>/dev/null || true
+    port_free=false
     status=1
-  else
-    printf 'port %s free\n' "$PORT" >>"$EVID_DIR/cleanup.log" 2>/dev/null || true
   fi
+  # A JSON record (not the git-ignored *.log name) so the cleanup custody fact
+  # is committable alongside the run evidence.
+  printf '{"port": %s, "portFree": %s, "at": "%s"}\n' "$PORT" "$port_free" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >"$EVID_DIR/cleanup.json" 2>/dev/null || true
   rm -rf "$WORK"
   exit "$status"
 }
@@ -85,7 +87,6 @@ case "$(printf '%s' "$DB_NAME" | tr 'A-Z' 'a-z')" in
 esac
 
 mkdir -p "$EVID_DIR"
-: >"$EVID_DIR/cleanup.log"
 : >"$EVID_DIR/SUMMARY.txt"
 {
   echo "\$ go build -o <work>/keel ./cmd/keel"

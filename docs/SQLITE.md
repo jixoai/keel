@@ -979,8 +979,10 @@ surface runs on the same SQLite runtime; a PostgreSQL DSN is refused at startup
 with `store.ErrBackendUnsupported` before any pool is opened.
 
 Plugin inventory and lifecycle audit are control schema v4 (`plugins`,
-`plugin_audit`): every row carries `tenant_id`, a lifecycle write never opens a
-tenant file, and a boot read does not initialize one. The manager is wired with
+`plugin_audit`), and `mcp_app_audit` joins them at control schema v5: every row
+carries `tenant_id` (nullable for a process-global catalogue row), a lifecycle
+or audit write never opens a tenant file, and a boot read does not initialize
+one. The manager is wired with
 the store persistence on both dialects, so install/enable/disable/uninstall/update
 state and the audit trail survive a restart. The `/v1/plugins` lifecycle is
 covered end-to-end by a serve-level SQLite test (disable a bundled plugin, read
