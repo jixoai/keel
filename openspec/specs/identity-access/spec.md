@@ -404,7 +404,8 @@ retry on a later boot after model configuration.
 
 The deployment MUST register a product-extra aggregate tool named `owner` whose
 closed actions are `create_bot`, `update_bot`, `archive_bot`, `create_team`,
-`update_team`, `archive_team`, `list_bots`, `list_teams` and `list_permissions`.
+`update_team`, `archive_team`, `list_bots`, `list_teams`, `list_permissions`,
+`configure_cu` and `list_sessions`.
 The tool MUST resolve the caller from the session ownership tuple (never from
 model-supplied tenant/account fields) and MUST gate every action through the
 permission registry: `create_bot` needs the account/Role/Profile/Bot creation
@@ -412,7 +413,8 @@ keys plus `account.permission.grant`; `update_bot`/`archive_bot` need
 `bot.manage` (and `account.permission.grant` when permissions change);
 `create_team`/`update_team`/`archive_team` need `team_bot.manage`;
 `list_bots` needs `bot.read`; `list_teams` needs `team_bot.read`;
-`list_permissions` needs `permission.read`.
+`list_permissions` needs `permission.read`; `configure_cu` needs
+`cu.configure`; `list_sessions` needs `session.read`.
 
 `create_bot` MUST create an independent `kind=bot` Account, Role, Profile and
 Bot, plus the creator's owner relation. All validation and permission checks
@@ -469,6 +471,15 @@ hash compare-and-swap: the stored document is rebuilt and re-sealed so revision
 advances strictly, and a stale `expectedRevision` is a conflict.
 `archive_team` MUST retire a TeamBot one-way.
 
+#### Scenario: list_sessions returns only related sessions
+- **WHEN** the Owner Bot calls `owner` with `action=list_sessions` and a `botId`
+- **THEN** only sessions the caller holds a viewer/editor/owner relation on are returned
+- **AND** invisible session ids and titles are absent
+
+#### Scenario: list_sessions refuses without relation
+- **WHEN** the caller lacks `session.read`, or has no relation on any matching session
+- **THEN** the result is a typed `permission_denied`, not an empty list
+
 #### Scenario: Owner Bot creates a worker Bot
 - **WHEN** the Owner Bot calls `owner` with `action=create_bot`, a name and a
   subset of its own permissions
@@ -517,6 +528,32 @@ advances strictly, and a stale `expectedRevision` is a conflict.
 - **AND** an archived or non-invocable roster member is refused
 - **AND** the answer carries each member's `effectiveTools`/`unusableTools`
 - **AND** a roster whose members are all unusable is refused
+
+### Requirement: Owner Bot 可按 botId 枚举可见 Session
+
+`owner` 工具闭合 action 集 MUST 包含 `configure_cu` 与只读的 `list_sessions`。
+`list_sessions {botId?, limit?, includeArchived?}` MUST 返回调用者可见的会话（按 botId
+过滤时只返回该 bot 的；`includeArchived` 默认 false；`limit` 默认 50、上限 200 并有界）。
+每个候选 MUST 经 `access.Visible(session.read, "session", ids)` 关系过滤，MUST NOT 用
+scope 绕过关系：缺 `session.read` 或对候选无关系 MUST 返回 typed `permission_denied`（不
+是空列表），且 MUST NOT 泄露不可见会话 id 或标题。
+
+#### Scenario: 只返回可见会话
+- **WHEN** Owner Bot 调用 `list_sessions {botId:"<bot>"}`，该 bot 有可见与不可见会话
+- **THEN** 仅可见会话出现在结果中，含 sessionId/title/botId/createdAt/updatedAt
+- **AND** 不可见会话的 id 与标题均不出现
+
+#### Scenario: 缺关系拒绝
+- **WHEN** 调用者持有 `session.read` 但对所有匹配会话都没有 viewer/editor/owner 关系
+- **THEN** 返回 `permission_denied`（`missing_relation`），不是空列表
+
+#### Scenario: 缺权限键拒绝
+- **WHEN** 调用者不持有 `session.read`
+- **THEN** 返回 `permission_denied`，`permission=session.read`，不返回任何会话
+
+#### Scenario: 有界输出
+- **WHEN** 可见会话数超过 `limit`
+- **THEN** 结果按 `limit` 截断并标记 `truncated=true`
 
 ### Requirement: 本机密码恢复适用于项目存储后端
 

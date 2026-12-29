@@ -191,6 +191,22 @@ func ownerErrorFeedback(code, message string, extra map[string]any) toolsurface.
 				"Granting cu.configure or retrying as this Bot cannot change the identity: invoke configure_cu " +
 				"from the Owner Bot session. list_bots shows the stored Owner Bot handle."
 			setNext(ownerNext(toolsurface.ActionListBots, map[string]any{}))
+		case strings.Contains(message, "no session.read relation on any matching session"):
+			// list_sessions: the key may be held (reason missing_relation on every
+			// candidate), but the caller has no relation on any matching session.
+			// This is visibility, not a missing grant: an empty list would be wrong
+			// and granting the key again cannot help.
+			scope := ""
+			if botID != "" {
+				scope = fmt.Sprintf(" for bot %q", botID)
+			}
+			feedback.Hint = fmt.Sprintf(
+				"The caller holds session.read but has no viewer/editor/owner relation on any matching session%s, "+
+					"so list_sessions returns a typed refusal instead of an empty list or invisible rows. A tenant owner "+
+					"must share the session with the calling account (or the caller must be its owner); widening the "+
+					"grant cannot substitute for the relation. list_bots resolves Bot handles for the botId filter.", scope)
+			setNext(ownerNext(toolsurface.ActionListBots, map[string]any{}))
+
 		case reason == string(access.ReasonMissingRelation) || reason == string(access.ReasonUnresolvedSubject):
 			// The key grant is present; the refusal is about a resource
 			// relation. Telling the caller to grant the key again would be

@@ -94,6 +94,10 @@ const (
 	// own held subset: the discoverability entry the model needs before it can
 	// ask for or grant a key.
 	ActionListPermissions = "list_permissions"
+	// ActionListSessions enumerates the caller-visible sessions, optionally
+	// filtered to one Bot handle (issue jixoai/keel#716). Read-only; the
+	// runtime relation filter decides which rows are visible.
+	ActionListSessions = "list_sessions"
 	// ActionConfigureCU initializes the computer-use workspace baseline (Keel
 	// model/team configuration plus the Desk App Profile defaults). It is a
 	// configuration action, never a CU execution path.
