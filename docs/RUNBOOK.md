@@ -1453,3 +1453,14 @@ running/canceling Run、无 queued `session_run_queue` 行、最新 Run 无
 payload 只解析一次并按 seq 二分查找、只统计输入 seq 之后的终答（子串比较
 仍是 O(inputs × finals) 最坏情况，但旧代码「每个输入重新解码全部 assistant
 payload」的开销已去除）。`convergeWaitMs` 永远写入结果 JSON（含 0）。
+
+## SQLite 多进程 orphan 窗口（已知设计限制，issue #696）
+
+崩溃遗留的 cdc watch 清理只在 `Store.Open`（`openSQLite`）时跑一次
+（`internal/store/cdc_orphan.go`）。受支持的 profile 是**每个 SQLite 文件一个进程**：
+进程崩溃后重启，新进程的 `Store.Open` 会清理孤儿 watch。
+**已知限制**：若两个进程共享同一个 SQLite 文件（非受支持 profile），而其中一个在另一个
+长存活 `Store` 已打开、且该租户没有活跃订阅者时崩溃，幸存进程不会再跑清理，该租户的
+cdc 触发器与 `_liustack_queue` 行会留到某个新进程打开该文件时才清掉。此窗口不修代码，
+仅在文档记录；多进程共享一套数据请用外部 `postgres` mount（仅非 core），不要把同一
+SQLite mount 交给多个进程。

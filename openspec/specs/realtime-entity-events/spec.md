@@ -31,12 +31,13 @@ signal MAY only delay a refresh; it MUST NOT lose a durable change.
   back instead of committing
 - **THEN** subscribers receive no wakeup from that attempt
 
-### Requirement: One tenant file has one probe shared by both surfaces
+### Requirement: The identity probe is per tenant file and independent of session SSE
 
 The cross-process identity probe MUST be reference-counted per tenant file for identity
-subscribers only: the first identity subscriber starts at most one probe, and only the last
-identity cancel stops it. The probe MUST hold a tenant-handle reference while it runs so the
-LRU cannot evict the file mid-subscription. Session SSE uses the independent liustack
+subscribers only: the first identity subscriber starts at most one probe, additional
+identity subscribers MUST share it, and only the last identity cancel stops it. The probe
+MUST hold a tenant-handle reference while it runs so the LRU cannot evict the file
+mid-subscription. Session SSE uses the independent liustack
 cdc/queue Follow watcher (`internal/store/cdc_watch.go`) instead of this probe.
 
 #### Scenario: identity and session subscribers overlap

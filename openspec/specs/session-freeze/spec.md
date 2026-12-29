@@ -216,7 +216,7 @@ the existing session event stream (`GET /v1/sessions/{id}/events/stream`) and
 consumed as control facts, never rendered as user/assistant messages. Session
 SSE wakeups MUST flow through the liustack cdc/queue watcher
 (`SubscribeSessionEvents` unchanged). The server MUST also emit
-`IdentityEventSessions` on `/v1/identity/events` so a second client flips to
+`IdentityEventSessions` on `/v1/identity/events` and a second client MUST flip to
 read-only or writable within seconds without a reload.
 
 #### Scenario: second open client flips

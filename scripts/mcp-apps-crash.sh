@@ -1,21 +1,28 @@
 #!/usr/bin/env bash
-# mcp-apps-crash.sh — reproducible G1/G2/G3 acceptance for feat-mcp-apps-events.
+# mcp-apps-crash.sh — historical G1/G2/G3 acceptance for feat-mcp-apps-events.
 #
+# SKIPPED (#696): this lane is PostgreSQL-only. Since #685 the kernel binds only
+# github.com/liustack/sqlite, `keel serve` refuses a PostgreSQL core and its
+# legacy -dsn/-auth/-tenant/-mcp flags are gone, and `mcp_app_audit` has no
+# SQLite schema. The scenario cannot run on current main; the script reports an
+# explicit SKIP instead of failing on a removed flag or an unrunnable DSN.
+# The body below is retained as the historical record of the change it proved.
+#
+# Original contract:
 # Runs cmd/e2e -scenario mcp-apps twice against a real `keel serve` binary and a
 # real stdio MCP server (the e2e binary's fake-mcp-server subcommand). The
 # scenario SIGKILLs the server process group at three provable points, restarts
 # it, and asserts the ledger, app catalogue, metrics and audit trail of the new
 # process.
 #
-# Requirements:
+# Requirements (no longer satisfiable on main):
 #   KEEL_TEST_DSN   PostgreSQL DSN of a DEDICATED database. The name must carry
 #                   e2e or test (the same guard cmd/e2e enforces for -reset);
 #                   this script truncates it and refuses anything else.
 #   port 13686      free (override with KEEL_MCP_APPS_PORT).
 #
 # Usage:
-#   KEEL_TEST_DSN='postgres://…' scripts/mcp-apps-crash.sh
-#   KEEL_EVIDENCE_DIR=/tmp/p6 scripts/mcp-apps-crash.sh
+#   scripts/mcp-apps-crash.sh              # prints SKIP and exits 0
 #
 # The DSN is never printed; the evidence records only the database name.
 set -euo pipefail
@@ -27,6 +34,12 @@ PORT="${KEEL_MCP_APPS_PORT:-13686}"
 
 say() { printf '%s\n' "$*"; }
 fail() { say "FAIL: $*"; exit 1; }
+
+# #696: explicit SKIP for a lane that cannot run on the SQLite-only kernel.
+say "SKIP: mcp-apps-crash.sh is PostgreSQL-only and cannot run on the SQLite-only kernel (#685/#696)"
+say "SKIP: keel serve refuses a PostgreSQL core; its legacy -dsn/-auth/-tenant/-mcp flags are removed and mcp_app_audit has no SQLite schema"
+say "SKIP: retained as the historical G1/G2/G3 evidence script for feat-mcp-apps-events"
+exit 0
 
 # --- DSN + dedicated-database guard ----------------------------------------
 DSN="${KEEL_TEST_DSN:-}"

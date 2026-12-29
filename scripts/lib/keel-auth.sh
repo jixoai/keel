@@ -18,7 +18,12 @@
 #
 # Usage (after the server reports healthy):
 #   source "$ROOT/scripts/lib/keel-auth.sh"
-#   keel_auth_provision "http://127.0.0.1:$PORT" "$KEEL_BIN" "$TEST_DSN" "$TENANT" "$RUN_DIR"
+#   KEEL_E2E_PROJECT="$project" \
+#     keel_auth_provision "http://127.0.0.1:$PORT" "$KEEL_BIN" "$TEST_DSN" "$TENANT" "$RUN_DIR"
+#
+# KEEL_E2E_PROJECT must point at the generated project dir (its global.toml is
+# passed explicitly so the lane never reads the ambient ~/.keel/config.toml).
+# KEEL_HOME is the fallback for callers that only have a global config.
 
 KEEL_AUTH_LIB_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 
@@ -33,14 +38,19 @@ keel_auth_provision() { # BASE BIN DSN TENANT DIR
   # --token-file is the only copy that survives; both streams are discarded so
   # a failure path cannot print the one-time token into a log. `keel admin`
   # reads storage from the layered config: callers pass the generated project
-  # dir (SQLite core) through KEEL_E2E_PROJECT; without it the global config
-  # (KEEL_HOME/config.toml) is used and KEEL_DSN is not read at all.
+  # dir (SQLite core) through KEEL_E2E_PROJECT; its global.toml is passed
+  # explicitly so the lane is independent of ~/.keel/config.toml. Without
+  # either variable, fail instead of silently reading the ambient global config.
   local project_args=()
   if [[ -n "${KEEL_E2E_PROJECT:-}" ]]; then
-    project_args=(--project "$KEEL_E2E_PROJECT")
+    project_args=(--project "$KEEL_E2E_PROJECT" --config "$KEEL_E2E_PROJECT/global.toml")
   elif [[ -n "${KEEL_HOME:-}" ]]; then
     project_args=(--config "$KEEL_HOME/config.toml")
+  else
+    echo "keel-auth: set KEEL_E2E_PROJECT (generated project dir) or KEEL_HOME before keel_auth_provision" >&2
+    return 1
   fi
+  # project_args is never empty here; expanding it directly is bash 3.2 safe.
   if ! KEEL_SERVE_TENANT="$tenant" \
     "$bin" admin bootstrap "${project_args[@]}" --tenant "$tenant" --token-file "$token_file" >/dev/null 2>&1; then
     echo "keel-auth: keel admin bootstrap failed (token file: $token_file)" >&2

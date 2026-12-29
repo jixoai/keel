@@ -205,15 +205,15 @@ func (s *Store) startTenantWatch(tenantID uuid.UUID, w *tenantEventWatch) {
 		// publishes one identity wake: every loaded projection re-reads its
 		// durable rows, closing the window for the first subscription as well as
 		// a replacement. Scoped to the live attempt: an abandoned start has no
-		// subscriber to tell. A recovered probe also needs this wake to cover
-		// writes made while no probe ran.
+		// subscriber to tell. A probe restarted after a failure or death also
+		// needs this wake to cover writes made while no probe ran.
 		s.PublishTenantIdentityEvent(tenantID)
 	}
 	// A probe can die without an explicit stop (a failed PRAGMA read, a closed
 	// pool). Its entry must not stay in the map: new subscribers would share a
 	// watcher that will never fire again. watchTenantExited drops the entry and,
 	// while subscribers are still live, starts a fresh probe for them so their
-	// existing bus channels recover without a reconnect.
+	// existing identity channels recover without a reconnect.
 	go func() {
 		<-done
 		s.watchTenantExited(tenantID, w)
@@ -287,7 +287,8 @@ func (s *Store) watchTenantExited(tenantID uuid.UUID, w *tenantEventWatch) {
 			existing.refs += refs
 			publishExisting = true
 		} else {
-			// A replacement after a death: the start must wake both surfaces.
+			// A replacement after a death: the start publishes the identity wake
+			// (session SSE has its own cdc/queue watcher).
 			next = &tenantEventWatch{refs: refs}
 			s.watchTenants[tenantID] = next
 		}

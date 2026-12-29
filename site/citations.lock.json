@@ -2,7 +2,7 @@
   "version": 1,
   "targets": {
     "cmd/e2e/main.go": {
-      "91": "fbca82343deab259e8cbfb2d842ec9ca8aa63fb023f47ba0e37cf152e6896add"
+      "104": "fbca82343deab259e8cbfb2d842ec9ca8aa63fb023f47ba0e37cf152e6896add"
     },
     "cmd/keel/auth.go": {
       "675": "439e095de54a6fbd44a7857671c094e566bbe5500b25054250461f6cd26d36ae"
@@ -165,7 +165,7 @@
       "130": "dd15a33172bbaec1c894200ab93f9036f64e3fbceb70022e92caadf284af2bc1",
       "134": "dd65c9159a01f428735786e8685b1fa692599f5887864adc0f41eb918f447386",
       "163": "4c08b68922423c4eb1c8c63ed3373feccc8755da94f5b39a773331fb45995fd8",
-      "183": "35b6c7d4077ee3307e3f638ce74e6a822591e62e980eda751cbf3de57bb93a51"
+      "183": "e8ca22100c77e15bf9f43aa0619180162934c121689824f7e5266b3a7d2df414"
     },
     "docs/MATURITY.md": {
       "8": "bea05784feb71b859d2e5abbedad3342f0394ff6b543f941cc84b81f70095928",
@@ -1313,7 +1313,7 @@
       "internal/tasklog/panel.go:41"
     ],
     "docs/core/storage.md": [
-      "cmd/e2e/main.go:91",
+      "cmd/e2e/main.go:104",
       "cmd/runtime/main.go:45",
       "docs/BACKPRESSURE.md:57",
       "docs/BACKPRESSURE.md:76",
@@ -1794,7 +1794,7 @@
       "web/src/screens/plugins.tsx:13"
     ],
     "docs/harness/recovery-and-compaction.md": [
-      "cmd/e2e/main.go:91",
+      "cmd/e2e/main.go:104",
       "internal/agent/drafts.go:7",
       "internal/agent/runner.go:561",
       "internal/agent/runner.go:572",
@@ -2220,7 +2220,7 @@
       "internal/tasklog/panel.go:41"
     ],
     "docs/zh/core/storage.md": [
-      "cmd/e2e/main.go:91",
+      "cmd/e2e/main.go:104",
       "cmd/runtime/main.go:45",
       "docs/ARCHITECTURE.md:161",
       "docs/ARCHITECTURE.md:245",
@@ -2702,7 +2702,7 @@
       "web/src/screens/plugins.tsx:13"
     ],
     "docs/zh/harness/recovery-and-compaction.md": [
-      "cmd/e2e/main.go:91",
+      "cmd/e2e/main.go:104",
       "internal/agent/drafts.go:7",
       "internal/agent/runner.go:561",
       "internal/agent/runner.go:572",
