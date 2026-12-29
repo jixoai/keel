@@ -164,6 +164,10 @@ export class ChatSurfaceEngine implements SurfaceEngine {
   private cancelStream: (() => void) | null = null;
   private sawDisconnect = false;
   private resyncChain: Promise<void> = Promise.resolve();
+  /** Events the projection applied during the current single-event apply
+   * call, including gap-buffer flushes (jixoai/keel#695). Null outside that
+   * call (and during hydrateWindow replay, which rebuilds the cache itself). */
+  private appliedDuringCall: WireEvent[] | null = null;
 
   constructor(options: EngineOptions | string) {
     const opts = typeof options === "string" ? { sessionId: options } : options;
@@ -172,9 +176,12 @@ export class ChatSurfaceEngine implements SurfaceEngine {
       // A committed boundary can land on paths the per-call apply result does
       // not describe: a resync page (applyMany) whose stream copy is later a
       // "duplicate", or an event flushed from the gap buffer. The projection
-      // reports every applied event, so the preview is cleared on all of them.
+      // reports every applied event, so the preview is cleared on all of them
+      // and the windowed engine retains every gap-buffer flushed event
+      // (jixoai/keel#695).
       onApplied: (event) => {
         if (this.endsPartial(event.kind)) this.latestPartial = null;
+        this.appliedDuringCall?.push(event);
       },
     });
   }
@@ -248,9 +255,22 @@ export class ChatSurfaceEngine implements SurfaceEngine {
         return "applied";
       }
     }
-    const result = this.projection.apply(event);
+    const collected: WireEvent[] = [];
+    const previousCollected = this.appliedDuringCall;
+    if (this.windowedAttached) this.appliedDuringCall = collected;
+    let result: ApplyResult;
+    try {
+      result = this.projection.apply(event);
+    } finally {
+      this.appliedDuringCall = previousCollected;
+    }
     if (result === "applied" && this.windowedAttached) {
-      this.rememberEvents([event]);
+      // `collected` covers the trigger event plus every event the projection
+      // flushed out of its gap buffer in seq order (jixoai/keel#695);
+      // rememberEvents dedupes by increasing seq, so the in-order path keeps
+      // the same result. Flushed events passed the projection's insert-time
+      // cut/open-tail guards and stay bounded by truncateRetainedCache.
+      this.rememberEvents(collected.length > 0 ? collected : [event]);
     }
     // The projection's onApplied hook clears the partial for every applied
     // boundary, including the gap-buffer events this call flushes.

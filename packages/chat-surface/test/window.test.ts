@@ -633,6 +633,38 @@ describe("windowed mode", () => {
     engine.disconnect();
   });
 
+  test("gap-buffer flushed live events enter the retained cache and survive loadOlder", async () => {
+    const events = buildTurns(500);
+    const source = new PagedFakeSource(events);
+    const engine = new ChatSurfaceEngine({ sessionId: "s-gap-cache", windowTurns: 300, pageTurns: 100 });
+    await engine.attachWindowed(source, { pageTurns: 100, windowTurns: 300 });
+    const baseline = engine.retainedEventCount();
+    expect(baseline).toBe(500);
+
+    const baseSeq = events[events.length - 1]!.seq;
+    // Out-of-order live delivery: the assistant message is buffered, then the
+    // user.message fills the gap and flushes it out of the projection's gap
+    // buffer (jixoai/keel#695).
+    const user = userMessage(baseSeq + 1, "q501", { requestId: "r501" });
+    const assistant = assistantMessage(baseSeq + 2, { text: "a501", inputSeqs: [baseSeq + 1] });
+    source.events.push(user, assistant);
+    source.emit(assistant);
+    expect(engine.windowState().watermarkSeq).toBe(baseSeq);
+    source.emit(user);
+
+    let tail = engine.view().turns[engine.view().turns.length - 1]!;
+    expect(tail.visibleInputs[0]!.text).toBe("q501");
+    expect(tail.assistantOutput).toBe("a501");
+    // Both the trigger event and the flushed event entered the cache.
+    expect(engine.retainedEventCount()).toBe(baseline + 2);
+
+    await engine.loadOlder();
+    tail = engine.view().turns[engine.view().turns.length - 1]!;
+    expect(tail.visibleInputs[0]!.text).toBe("q501");
+    expect(tail.assistantOutput).toBe("a501");
+    engine.disconnect();
+  });
+
   test("ordinals derive from server metadata (lastOrdinal fallback) for a real-server-shaped page", async () => {
     const source = new PagedFakeSource(buildTurns(500));
     const bare = {
