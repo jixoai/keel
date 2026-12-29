@@ -352,7 +352,7 @@ test("TUI: 会话列表 → 打开会话 → 输入 → 显示回复", async () 
 
   await app.press(TITLE("发布准备周报"));
   await app.waitFor("text:/本周发布准备已基本就绪/");
-  await app.waitFor("text:/完成 ·/");
+  await app.waitFor("text:/完成,/");
 
   await app.type("id:composer-input", "请给我一份发布检查清单");
   await app.press("label:发送");
@@ -651,7 +651,7 @@ test("TUI: 打磨——不落裸 id/等待确认不是思考/错误横幅与重�
   await app.waitFor("text:这次运行失败了");
   expect(app.texts()).toContain("模型服务限流，约 30 秒后可重试。");
   expect(app.texts()).not.toContain("这次运行没有完成；原因与重试见失败横幅。");
-  expect(app.texts().join("\n")).toContain("失败 · 1.2s");
+  expect(app.texts().join("\n")).toContain("失败, 1.2s");
   expect(app.texts().join("\n")).not.toContain("upstream 429: rate limit exceeded (retry-after 30s)");
   // 原始 provider 串只在「详情」里，展开后全屏只出现一次（气泡不再复读）。
   await app.press("label:回合失败 >> label:详情");
