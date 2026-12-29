@@ -199,6 +199,20 @@ jobs:
         run: |
           node scripts/ui-doctrine-lint.mjs --self-test
           node scripts/ui-doctrine-lint.mjs --web web
+      # Issue #717: the Keel-Weight composition gate (Owner 2026-12-29). Node-only
+      # (Node 26 strips TS types, so the lint imports each Weight manifest and
+      # pure machine to validate states/machine/registry). Same shape as the
+      # ui-doctrine gate above: the self-test proves every rule on bad/clean
+      # fixtures and the ratchet negative case, then the product tree scans
+      # against `scripts/ui-composition-baseline.json` (existing 435 bare-signal /
+      # scattered-atoms hits pass, any NEW hit fails; structural rules never
+      # baselined). Also checks the generated registry is current. It rides in
+      # `gates` because it needs no NSH/browser and blocks every PR.
+      - name: ui-composition lint
+        run: |
+          node scripts/gen-weight-registry.mjs --check
+          node scripts/ui-composition-lint.mjs --self-test
+          node scripts/ui-composition-lint.mjs --web web
       # Issue #671: the localization gate. Node-only like the lint above: the
       # self-test proves catalog parity, unknown t() keys, hardcoded zh/en,
       # exemptions and the ratchet on fixtures, then the CLI tests prove each

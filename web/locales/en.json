@@ -3241,5 +3241,16 @@
   "settings.models.catalog.rowApply": "Apply catalog defaults",
   "settings.models.catalog.iconMark": "Creator mark",
   "conversation.window.loadingOlder": "Loading older messages…",
-  "conversation.window.loadingNewer": "Loading newer messages…"
+  "conversation.window.loadingNewer": "Loading newer messages…",
+  "weight.example.ready": "Ready",
+  "weight.example.disabled": "Disabled",
+  "weight.example.submitting": "Submitting",
+  "weight.example.confirmed": "Confirmed",
+  "weight.example.failed": "Failed",
+  "weight.example.submit": "Submit",
+  "weight.example.retry": "Retry",
+  "weight.example.reset": "Reset",
+  "weight.example.disable": "Disable",
+  "weight.example.enable": "Enable",
+  "weight.example.errorDetail": "The last submission failed; the draft is kept."
 }
