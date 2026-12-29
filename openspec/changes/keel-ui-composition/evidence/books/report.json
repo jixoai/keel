@@ -191,5 +191,6 @@
     "accounts/groups/task-panel/plugin-top-panels/sandbox-*/session-freeze/share-dialog/login/embed chat surfaces keep their existing state (baseline entries remain); only the machine-level face states above were wired.",
     "ComponentsPreview catalog/renderer registration is the preview lane's PR."
   ],
-  "generatedAt": "2026-12-30"
+  "generatedAt": "2026-12-30",
+  "codeCommit": "36e01e98a"
 }
