@@ -137,7 +137,7 @@ func (s *Store) CreateOwnedSession(ctx context.Context, ownership SessionOwnersh
 		if _, err := tx.Exec(ctx,
 			`INSERT INTO resource_relations
 			    (tenant_id, resource_type, resource_id, relation, subject_type, subject_id, created_by)
-			 VALUES ($1, 'session', $2, $3, $4, $5, $5)
+			 VALUES ($1, 'session', $2, $3, $4, $5::text, $5::uuid)
 			 ON CONFLICT (tenant_id, resource_type, resource_id, relation, subject_type, subject_id)
 			 DO NOTHING`,
 			ownership.TenantID, ownership.SessionID.String(), RelationEditor,

@@ -264,8 +264,11 @@ func (s *Store) projectLogoText() string {
 // created_by equals its subject id) and is not a share (#715).
 func (s *Store) projectSharedSessionExists(sessionAlias string) string {
 	idExpr := sessionAlias + ".session_id"
+	createdByExpr := "rr.created_by"
 	if s.sqlite == nil {
 		idExpr += "::text"
+		// PostgreSQL stores subject_id as text and created_by as uuid.
+		createdByExpr = "rr.created_by::text"
 	}
 	return `EXISTS (
 		SELECT 1 FROM resource_relations rr
@@ -273,7 +276,7 @@ func (s *Store) projectSharedSessionExists(sessionAlias string) string {
 		   AND rr.resource_type = 'session'
 		   AND rr.resource_id = ` + idExpr + `
 		   AND rr.relation IN ('viewer', 'editor')
-		   AND NOT (rr.relation = 'editor' AND rr.subject_type = 'account' AND rr.subject_id = rr.created_by))`
+		   AND NOT (rr.relation = 'editor' AND rr.subject_type = 'account' AND rr.subject_id = ` + createdByExpr + `))`
 }
 
 func (s *Store) projectQuery(query string) string {
