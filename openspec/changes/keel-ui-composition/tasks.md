@@ -1,0 +1,47 @@
+# Tasks: keel-ui-composition (#717)
+
+> Owner 2026-12-29 要求：不分期，一次多子代理全部做完；openspec 推进。
+> 每个 domain lane 只改动本域文件 + 共享的 `web/kit/preview/*` 注册（由 preview lane 统一合并）。
+
+## 0. Doctrine and grammar
+
+- [ ] 0.1 `openspec/specs/ui-composition/spec.md`: Weight grammar, state machine
+      contract, Page-Content assembly, violation rules (strict valid).
+- [ ] 0.2 ADR/design note: naming conventions for Weight files/state machines and
+      the Weight registry (`web/src/weights/registry.ts` or equivalent).
+- [ ] 0.3 `scripts/ui-composition-lint.mjs` + baseline ratchet + CI wiring
+      (`gates` job), self-test with failing/passing fixtures.
+
+## 1. Weight decomposition — all domains (parallel lanes)
+
+- [ ] 1.1 Workspace navigation: WorkNavigation / WorkDraftPanel / SessionList /
+      session status pane / workspace columns → Weight state machines + components.
+- [ ] 1.2 Workspace chat: Conversation / Messages / TurnRow / Composer /
+      composer completion / commands / approval / attachments → Weight state machines.
+- [ ] 1.3 Settings: SettingsScreen / settings-frame / nav tree / provider editor /
+      about / sections → Weight state machines.
+- [ ] 1.4 Board: queue / task / sync / automation / embed → Weight state machines.
+- [ ] 1.5 Books/identity/teams/records/plugins + system bar/command palette/dialogs:
+      Weight state machines.
+- [ ] 1.6 Each Weight: pure state machine module with table-driven tests (states,
+      events, transitions, denied/error paths) and a real component composed only from
+      sg atoms/child Weights; no stray state machines in screens.
+- [ ] 1.7 Per-domain evidence: state matrix (every declared state rendered from a
+      fixture), tests output, no `ui-composition-lint` regressions.
+
+## 2. ComponentsPreview full state panel
+
+- [ ] 2.1 Preview catalog covers every Keel-Weight: all states from its state machine
+      (mapping PreviewPanel states default/loading/empty/error/disabled/hover/focus to
+      Weight states), simulated data binding via real fixtures.
+- [ ] 2.2 `web/kit/preview/pages-coverage.md` / generated coverage UNCOVERED=0 (or
+      explicit reasons for non-renderable entries).
+- [ ] 2.3 Browser/TUI evidence: 1280/390 dark/light screenshots or TUI output; script
+      generated report.json/report.html bound to head.
+
+## 3. Gates and shipment
+
+- [ ] 3.1 `cd web && nsh check`; targeted `nsh test --target tui`; km lints
+      (`kit-size-lint`, `kit-icon-lint`, `kit-imports`, `preview-boundary`);
+      `ui-composition-lint`; `git diff --check`; `openspec validate --strict`.
+- [ ] 3.2 PR(s) `Refs #717`, independent reviewer VERDICT + CI; archive when all Q done.
