@@ -164,6 +164,10 @@ export class ChatSurfaceEngine implements SurfaceEngine {
   private cancelStream: (() => void) | null = null;
   private sawDisconnect = false;
   private resyncChain: Promise<void> = Promise.resolve();
+  /** Events the projection applied during the current single-event apply
+   * call, including gap-buffer flushes (jixoai/keel#695). Null outside that
+   * call (and during hydrateWindow replay, which rebuilds the cache itself). */
+  private appliedDuringCall: WireEvent[] | null = null;
 
   constructor(options: EngineOptions | string) {
     const opts = typeof options === "string" ? { sessionId: options } : options;
@@ -172,9 +176,12 @@ export class ChatSurfaceEngine implements SurfaceEngine {
       // A committed boundary can land on paths the per-call apply result does
       // not describe: a resync page (applyMany) whose stream copy is later a
       // "duplicate", or an event flushed from the gap buffer. The projection
-      // reports every applied event, so the preview is cleared on all of them.
+      // reports every applied event, so the preview is cleared on all of them
+      // and the windowed engine retains every gap-buffer flushed event
+      // (jixoai/keel#695).
       onApplied: (event) => {
         if (this.endsPartial(event.kind)) this.latestPartial = null;
+        this.appliedDuringCall?.push(event);
       },
     });
   }
@@ -248,9 +255,22 @@ export class ChatSurfaceEngine implements SurfaceEngine {
         return "applied";
       }
     }
-    const result = this.projection.apply(event);
+    const collected: WireEvent[] = [];
+    const previousCollected = this.appliedDuringCall;
+    if (this.windowedAttached) this.appliedDuringCall = collected;
+    let result: ApplyResult;
+    try {
+      result = this.projection.apply(event);
+    } finally {
+      this.appliedDuringCall = previousCollected;
+    }
     if (result === "applied" && this.windowedAttached) {
-      this.rememberEvents([event]);
+      // `collected` covers the trigger event plus every event the projection
+      // flushed out of its gap buffer in seq order (jixoai/keel#695);
+      // rememberEvents dedupes by increasing seq, so the in-order path keeps
+      // the same result. Flushed events passed the projection's insert-time
+      // cut/open-tail guards and stay bounded by truncateRetainedCache.
+      this.rememberEvents(collected.length > 0 ? collected : [event]);
     }
     // The projection's onApplied hook clears the partial for every applied
     // boundary, including the gap-buffer events this call flushes.
@@ -990,7 +1010,6 @@ export class ChatSurfaceEngine implements SurfaceEngine {
   private applyNewerPage(page: EventPage): number {
     if (page.events.length === 0) return 0;
     const cutActive = this.projection.retainedCutExclusive() > 0 || this.gapCursorSeq > 0;
-    let added: number;
     if (cutActive) {
       const oldFirstOrdinal = this.projection.firstOrdinal();
       const oldOldestSeq = this.projection.oldestRetainedSeq();
@@ -1013,15 +1032,14 @@ export class ChatSurfaceEngine implements SurfaceEngine {
       });
       this.retainedEventCache = [];
       this.rememberEvents(merged);
-      added = pageTurnCount;
       this.notify();
-      return added;
+      return pageTurnCount;
     }
-    added = this.projection.applyMany(page.events);
-    if (added > 0) {
-      this.rememberEvents(page.events);
-      this.notify();
-    }
+    // At the live tail the page goes through the engine's windowed applyMany
+    // path (the same per-event path a resync page and a live frame take), so
+    // events flushed out of the projection's gap buffer while applying the
+    // page are retained alongside the page events (jixoai/keel#695).
+    this.applyMany(page.events);
     return countTurnBoundaries(page.events);
   }
 

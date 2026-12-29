@@ -633,6 +633,77 @@ describe("windowed mode", () => {
     engine.disconnect();
   });
 
+  test("gap-buffer flushed live events enter the retained cache and survive loadOlder", async () => {
+    const events = buildTurns(500);
+    const source = new PagedFakeSource(events);
+    const engine = new ChatSurfaceEngine({ sessionId: "s-gap-cache", windowTurns: 300, pageTurns: 100 });
+    await engine.attachWindowed(source, { pageTurns: 100, windowTurns: 300 });
+    const baseline = engine.retainedEventCount();
+    expect(baseline).toBe(500);
+
+    const baseSeq = events[events.length - 1]!.seq;
+    // Out-of-order live delivery: the assistant message is buffered, then the
+    // user.message fills the gap and flushes it out of the projection's gap
+    // buffer (jixoai/keel#695).
+    const user = userMessage(baseSeq + 1, "q501", { requestId: "r501" });
+    const assistant = assistantMessage(baseSeq + 2, { text: "a501", inputSeqs: [baseSeq + 1] });
+    source.events.push(user, assistant);
+    source.emit(assistant);
+    expect(engine.windowState().watermarkSeq).toBe(baseSeq);
+    source.emit(user);
+
+    let tail = engine.view().turns[engine.view().turns.length - 1]!;
+    expect(tail.visibleInputs[0]!.text).toBe("q501");
+    expect(tail.assistantOutput).toBe("a501");
+    // Both the trigger event and the flushed event entered the cache.
+    expect(engine.retainedEventCount()).toBe(baseline + 2);
+
+    await engine.loadOlder();
+    tail = engine.view().turns[engine.view().turns.length - 1]!;
+    expect(tail.visibleInputs[0]!.text).toBe("q501");
+    expect(tail.assistantOutput).toBe("a501");
+    engine.disconnect();
+  });
+
+  test("loadNewer at the live tail retains gap-buffer flushed live events", async () => {
+    const events = buildTurns(500);
+    const source = new PagedFakeSource(events);
+    const engine = new ChatSurfaceEngine({ sessionId: "s-newer-gap-cache", windowTurns: 400, pageTurns: 100 });
+    await engine.attachWindowed(source, { pageTurns: 100, windowTurns: 400 });
+    await engine.loadOlder();
+    // The cap is not reached yet (200 < 400): no cut and no gap cursor, but
+    // the older page reported hasNewer=true so loadNewer runs at the live
+    // tail through the non-cut applyNewerPage path.
+    expect(engine.windowState().loadedTurns).toBe(200);
+    expect(engine.windowState().hasNewer).toBe(true);
+    expect(engine.windowState().tailBoundarySeq).toBe(0);
+    const baseline = engine.retainedEventCount();
+    expect(baseline).toBe(1000);
+
+    // The newer page carries turn 501's user.message (2502). Before the range
+    // response resolves, the live stream delivers a later assistant.message
+    // (2503), which the projection buffers as a gap (jixoai/keel#695).
+    source.events.push(userMessage(2502, "q501", { requestId: "r501" }));
+    const pending = engine.loadNewer();
+    const liveAssistant = assistantMessage(2503, { text: "a501", inputSeqs: [2502] });
+    source.emit(liveAssistant);
+    expect(engine.windowState().watermarkSeq).toBe(2501);
+    await pending;
+
+    let tail = engine.view().turns[engine.view().turns.length - 1]!;
+    expect(tail.visibleInputs[0]!.text).toBe("q501");
+    expect(tail.assistantOutput).toBe("a501");
+    // The page's applyMany flushed the buffered live event; it must enter the
+    // retained cache alongside the page event.
+    expect(engine.retainedEventCount()).toBe(baseline + 2);
+
+    await engine.loadOlder();
+    tail = engine.view().turns[engine.view().turns.length - 1]!;
+    expect(tail.visibleInputs[0]!.text).toBe("q501");
+    expect(tail.assistantOutput).toBe("a501");
+    engine.disconnect();
+  });
+
   test("ordinals derive from server metadata (lastOrdinal fallback) for a real-server-shaped page", async () => {
     const source = new PagedFakeSource(buildTurns(500));
     const bare = {
