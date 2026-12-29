@@ -1,6 +1,7 @@
 {
   "issue": 702,
   "baseline": "4db48e77f",
+  "codeCommit": "7d87d2b0e944b3eac17a0d726cc02fa9ebc2c4ab",
   "tool": "Vitro 0.2.6 (vitro CLI)",
   "icon": "design/app-icon/keel.icon",
   "assets": [
@@ -63,23 +64,35 @@
       "role": "site touch icon (180, full-bleed no-shape)",
       "bytes": 34109,
       "sha256": "8b01a00eb00f5a449a336023f09678cba5c6378d4d21da5342960602b2e6281f"
+    },
+    {
+      "path": "design/app-icon/src/keel-spine.svg",
+      "role": "Spine layer source (1024 pt canvas)",
+      "bytes": 415,
+      "sha256": "2876eb4d5524b75d721b8f6b7ed8cbe668ffd01c03651d4c98f20ad5b23233dd"
+    },
+    {
+      "path": "design/app-icon/src/keel-ribs.svg",
+      "role": "Ribs layer source (1024 pt canvas)",
+      "bytes": 900,
+      "sha256": "7d743c308b6b431f8edf95c9673bbaf87e0049de10246eb3eee768d79f254bb4"
     }
   ],
   "checks": [
     {
-      "name": "web/icon.png is 1024x1024",
+      "name": "web/icon.png is 1024x1024, 8-bit RGBA, sRGB, transparent corners",
       "ok": true,
-      "detail": "1024x1024"
+      "detail": "1024x1024 bd=8 ct=6 sRGB=true corners=[0,0,0,0] centerA=255"
     },
     {
-      "name": "web/icon.png is 8-bit sRGB RGBA with alpha",
+      "name": "Windows syso: 7 icons (DIB 16-64 + PNG 128/256), every corner alpha = 0, center alpha = 255",
       "ok": true,
-      "detail": "/private/tmp/keel-icon-vitro/web/icon.png   bitsPerSample: 8   hasAlpha: yes   profile: sRGB IEC61966-2.1"
+      "detail": "[{\"id\":7,\"size\":16,\"kind\":\"dib\",\"bytes\":1128,\"cornerAlpha\":[0,0,0,0],\"centerAlpha\":255},{\"id\":6,\"size\":24,\"kind\":\"dib\",\"bytes\":2440,\"cornerAlpha\":[0,0,0,0],\"centerAlpha\":255},{\"id\":5,\"size\":32,\"kind\":\"dib\",\"bytes\":4264,\"cornerAlpha\":[0,0,0,0],\"centerAlpha\":255},{\"id\":4,\"size\":48,\"kind\":\"dib\",\"bytes\":9640,\"cornerAlpha\":[0,0,0,0],\"centerAlpha\":255},{\"id\":3,\"size\":64,\"kind\":\"dib\",\"bytes\":16936,\"cornerAlpha\":[0,0,0,0],\"centerAlpha\":255},{\"id\":2,\"size\":128,\"kind\":\"png\",\"bytes\":11232,\"file\":\"windows-icon-128.png\",\"cornerAlpha\":[0,0,0,0],\"centerAlpha\":255},{\"id\":1,\"size\":256,\"kind\":\"png\",\"bytes\":33109,\"file\":\"windows-icon-256.png\",\"cornerAlpha\":[0,0,0,0],\"centerAlpha\":255}]"
     },
     {
-      "name": "Windows syso: 7 icons, every DIB corner alpha = 0 (macOS-squircle shape kept)",
+      "name": "keel.icns roundtrip: 10 reps (16-1024); PNG chunks match size/alpha directly, legacy ARGB reps (16/32) match via iconutil-decoded iconset; 1024 rep pixel-identical to web/icon.png",
       "ok": true,
-      "detail": "[{\"id\":7,\"size\":16,\"kind\":\"dib\",\"bytes\":1128,\"cornerAlpha\":[0,0,0,0]},{\"id\":6,\"size\":24,\"kind\":\"dib\",\"bytes\":2440,\"cornerAlpha\":[0,0,0,0]},{\"id\":5,\"size\":32,\"kind\":\"dib\",\"bytes\":4264,\"cornerAlpha\":[0,0,0,0]},{\"id\":4,\"size\":48,\"kind\":\"dib\",\"bytes\":9640,\"cornerAlpha\":[0,0,0,0]},{\"id\":3,\"size\":64,\"kind\":\"dib\",\"bytes\":16936,\"cornerAlpha\":[0,0,0,0]},{\"id\":2,\"size\":128,\"kind\":\"png\",\"bytes\":11232,\"file\":null},{\"id\":1,\"size\":256,\"kind\":\"png\",\"bytes\":33109,\"file\":\"windows-icon-256.png\"}]"
+      "detail": "{\"reps\":[{\"type\":\"ic12\",\"expected\":64,\"kind\":\"png\",\"size\":64,\"corner\":[0,0,0,0],\"center\":255,\"rt\":[\"icon_32x32@2x.png\",64,[0,0,0,0],255]},{\"type\":\"ic07\",\"expected\":128,\"kind\":\"png\",\"size\":128,\"corner\":[0,0,0,0],\"center\":255,\"rt\":[\"icon_128x128.png\",128,[0,0,0,0],255]},{\"type\":\"ic13\",\"expected\":256,\"kind\":\"png\",\"size\":256,\"corner\":[0,0,0,0],\"center\":255,\"rt\":[\"icon_128x128@2x.png\",256,[0,0,0,0],255]},{\"type\":\"ic08\",\"expected\":256,\"kind\":\"png\",\"size\":256,\"corner\":[0,0,0,0],\"center\":255,\"rt\":[\"icon_256x256.png\",256,[0,0,0,0],255]},{\"type\":\"ic04\",\"expected\":16,\"kind\":\"argb-rle\",\"size\":null,\"corner\":null,\"center\":null,\"rt\":[\"icon_16x16.png\",16,[0,0,0,0],255]},{\"type\":\"ic14\",\"expected\":512,\"kind\":\"png\",\"size\":512,\"corner\":[0,0,0,0],\"center\":255,\"rt\":[\"icon_256x256@2x.png\",512,[0,0,0,0],255]},{\"type\":\"ic09\",\"expected\":512,\"kind\":\"png\",\"size\":512,\"corner\":[0,0,0,0],\"center\":255,\"rt\":[\"icon_512x512.png\",512,[0,0,0,0],255]},{\"type\":\"ic05\",\"expected\":32,\"kind\":\"argb-rle\",\"size\":null,\"corner\":null,\"center\":null,\"rt\":[\"icon_32x32.png\",32,[0,0,0,0],255]},{\"type\":\"ic10\",\"expected\":1024,\"kind\":\"png\",\"size\":1024,\"corner\":[0,0,0,0],\"center\":255,\"rt\":[\"icon_512x512@2x.png\",1024,[0,0,0,0],255]},{\"type\":\"ic11\",\"expected\":32,\"kind\":\"png\",\"size\":32,\"corner\":[0,0,0,0],\"center\":255,\"rt\":[\"icon_16x16@2x.png\",32,[0,0,0,0],255]}],\"roundtrip1024EqualPixels\":true}"
     },
     {
       "name": "before vs after master differ",
@@ -135,8 +148,8 @@
       "label": "OS 26 renderer · all six appearances (no SVG strokes filled)"
     },
     {
-      "file": "tint-amber-overview.png",
-      "label": "Tinted · amber tint (0.6, 0.9) — mono contrast check"
+      "file": "tint-cyan-overview.png",
+      "label": "Tinted · cyan tint (--tint 0.6,0.9; position 0.1 is orange) — mono contrast check"
     },
     {
       "file": "before-icon.png",
@@ -171,6 +184,10 @@
       "label": "After · 16 px (Vitro render)"
     },
     {
+      "file": "windows-icon-128.png",
+      "label": "Windows · 128 px PNG payload extracted from cmd/keel/rsrc_windows_amd64.syso"
+    },
+    {
       "file": "windows-icon-256.png",
       "label": "Windows · 256 px PNG payload extracted from cmd/keel/rsrc_windows_amd64.syso"
     }
@@ -190,7 +207,8 @@
           0,
           0,
           0
-        ]
+        ],
+        "centerAlpha": 255
       },
       {
         "id": 6,
@@ -202,7 +220,8 @@
           0,
           0,
           0
-        ]
+        ],
+        "centerAlpha": 255
       },
       {
         "id": 5,
@@ -214,7 +233,8 @@
           0,
           0,
           0
-        ]
+        ],
+        "centerAlpha": 255
       },
       {
         "id": 4,
@@ -226,7 +246,8 @@
           0,
           0,
           0
-        ]
+        ],
+        "centerAlpha": 255
       },
       {
         "id": 3,
@@ -238,23 +259,342 @@
           0,
           0,
           0
-        ]
+        ],
+        "centerAlpha": 255
       },
       {
         "id": 2,
         "size": 128,
         "kind": "png",
         "bytes": 11232,
-        "file": null
+        "file": "windows-icon-128.png",
+        "cornerAlpha": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "centerAlpha": 255
       },
       {
         "id": 1,
         "size": 256,
         "kind": "png",
         "bytes": 33109,
-        "file": "windows-icon-256.png"
+        "file": "windows-icon-256.png",
+        "cornerAlpha": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "centerAlpha": 255
       }
     ]
+  },
+  "icns": {
+    "path": "web/assets/brand/keel.icns",
+    "bytes": 1302917,
+    "sha256": "e0a2a90c632e0b2b7d6e746cefe07d0dc1e286dbcd3c67f452eff8a6dbc7de98",
+    "reps": [
+      {
+        "type": "ic12",
+        "expected": 64,
+        "width": 64,
+        "height": 64,
+        "kind": "png",
+        "bitDepth": 8,
+        "colorType": 6,
+        "hasSRGB": true,
+        "cornerAlpha": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "centerAlpha": 255,
+        "roundtrip": {
+          "file": "icon_32x32@2x.png",
+          "width": 64,
+          "height": 64,
+          "bitDepth": 8,
+          "colorType": 6,
+          "hasSRGB": true,
+          "cornerAlpha": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "centerAlpha": 255
+        }
+      },
+      {
+        "type": "ic07",
+        "expected": 128,
+        "width": 128,
+        "height": 128,
+        "kind": "png",
+        "bitDepth": 8,
+        "colorType": 6,
+        "hasSRGB": true,
+        "cornerAlpha": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "centerAlpha": 255,
+        "roundtrip": {
+          "file": "icon_128x128.png",
+          "width": 128,
+          "height": 128,
+          "bitDepth": 8,
+          "colorType": 6,
+          "hasSRGB": true,
+          "cornerAlpha": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "centerAlpha": 255
+        }
+      },
+      {
+        "type": "ic13",
+        "expected": 256,
+        "width": 256,
+        "height": 256,
+        "kind": "png",
+        "bitDepth": 8,
+        "colorType": 6,
+        "hasSRGB": true,
+        "cornerAlpha": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "centerAlpha": 255,
+        "roundtrip": {
+          "file": "icon_128x128@2x.png",
+          "width": 256,
+          "height": 256,
+          "bitDepth": 8,
+          "colorType": 6,
+          "hasSRGB": true,
+          "cornerAlpha": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "centerAlpha": 255
+        }
+      },
+      {
+        "type": "ic08",
+        "expected": 256,
+        "width": 256,
+        "height": 256,
+        "kind": "png",
+        "bitDepth": 8,
+        "colorType": 6,
+        "hasSRGB": true,
+        "cornerAlpha": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "centerAlpha": 255,
+        "roundtrip": {
+          "file": "icon_256x256.png",
+          "width": 256,
+          "height": 256,
+          "bitDepth": 8,
+          "colorType": 6,
+          "hasSRGB": true,
+          "cornerAlpha": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "centerAlpha": 255
+        }
+      },
+      {
+        "type": "ic04",
+        "expected": 16,
+        "kind": "argb-rle",
+        "roundtrip": {
+          "file": "icon_16x16.png",
+          "width": 16,
+          "height": 16,
+          "bitDepth": 8,
+          "colorType": 6,
+          "hasSRGB": true,
+          "cornerAlpha": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "centerAlpha": 255
+        }
+      },
+      {
+        "type": "ic14",
+        "expected": 512,
+        "width": 512,
+        "height": 512,
+        "kind": "png",
+        "bitDepth": 8,
+        "colorType": 6,
+        "hasSRGB": true,
+        "cornerAlpha": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "centerAlpha": 255,
+        "roundtrip": {
+          "file": "icon_256x256@2x.png",
+          "width": 512,
+          "height": 512,
+          "bitDepth": 8,
+          "colorType": 6,
+          "hasSRGB": true,
+          "cornerAlpha": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "centerAlpha": 255
+        }
+      },
+      {
+        "type": "ic09",
+        "expected": 512,
+        "width": 512,
+        "height": 512,
+        "kind": "png",
+        "bitDepth": 8,
+        "colorType": 6,
+        "hasSRGB": true,
+        "cornerAlpha": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "centerAlpha": 255,
+        "roundtrip": {
+          "file": "icon_512x512.png",
+          "width": 512,
+          "height": 512,
+          "bitDepth": 8,
+          "colorType": 6,
+          "hasSRGB": true,
+          "cornerAlpha": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "centerAlpha": 255
+        }
+      },
+      {
+        "type": "ic05",
+        "expected": 32,
+        "kind": "argb-rle",
+        "roundtrip": {
+          "file": "icon_32x32.png",
+          "width": 32,
+          "height": 32,
+          "bitDepth": 8,
+          "colorType": 6,
+          "hasSRGB": true,
+          "cornerAlpha": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "centerAlpha": 255
+        }
+      },
+      {
+        "type": "ic10",
+        "expected": 1024,
+        "width": 1024,
+        "height": 1024,
+        "kind": "png",
+        "bitDepth": 8,
+        "colorType": 6,
+        "hasSRGB": true,
+        "cornerAlpha": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "centerAlpha": 255,
+        "roundtrip": {
+          "file": "icon_512x512@2x.png",
+          "width": 1024,
+          "height": 1024,
+          "bitDepth": 8,
+          "colorType": 6,
+          "hasSRGB": true,
+          "cornerAlpha": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "centerAlpha": 255
+        }
+      },
+      {
+        "type": "ic11",
+        "expected": 32,
+        "width": 32,
+        "height": 32,
+        "kind": "png",
+        "bitDepth": 8,
+        "colorType": 6,
+        "hasSRGB": true,
+        "cornerAlpha": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "centerAlpha": 255,
+        "roundtrip": {
+          "file": "icon_16x16@2x.png",
+          "width": 32,
+          "height": 32,
+          "bitDepth": 8,
+          "colorType": 6,
+          "hasSRGB": true,
+          "cornerAlpha": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "centerAlpha": 255
+        }
+      }
+    ],
+    "roundtrip1024EqualPixels": true
   },
   "failed": 0
 }
