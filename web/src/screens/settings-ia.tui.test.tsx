@@ -28,6 +28,7 @@ import type { SettingsSection } from "./settings-nav";
 import { contrastRatio } from "../ui/kit";
 import { setLocale } from "nsh/i18n";
 import appSourceUrl from "../../App.tsx?url";
+import settingsSourceUrl from "./settings.tsx?url";
 
 /** The real shell with no embedding handlers. The TUI host cannot play an
  * embedding app's `host.handlers` (`ERR_NSH_UNSUPPORTED`), so every case
@@ -335,15 +336,16 @@ test("TUI: 1280 全部展开——树列在列内滚动，最末分区（关于�
   await openSettings(app);
   if (!app.shows("id:settings-home")) await backToSettingsHome(app);
   await app.waitFor("id:settings-home");
-  // All six groups are expanded and every section row is in the tree. The
-  // team group and its one section share a label, so read the tree by level
-  // (group rows are level 1, section rows level 2).
+  // All six groups are expanded except the direct team group (its row IS the
+  // destination, so it has no child rows). Read the tree by level: level 1 is
+  // the groups, level 2 the nested sections of the folder groups (#713).
   const treeNode = app.accessibility("id:settings-nav-tree");
   const level1 = (treeNode?.children ?? []).filter((node) => node.role === "treeitem" && node.level === 1);
   const level2 = (treeNode?.children ?? []).filter((node) => node.role === "treeitem" && node.level === 2);
   expect(level1.length).toBe(SETTINGS_GROUPS.length);
-  expect(level1.every((node) => node.expanded === true)).toBe(true);
-  expect(level2.length).toBe(SETTINGS_SECTIONS.length);
+  const folders = level1.filter((node) => node.expanded === true);
+  expect(folders.length).toBe(SETTINGS_GROUPS.length - 1);
+  expect(level2.length).toBe(SETTINGS_SECTIONS.length - 1);
   const card = app.layout("id:native-canvas")!;
   const nav = app.layout("id:settings-nav")!;
   const tree = app.layout("id:settings-nav-tree")!;
@@ -616,4 +618,94 @@ test("TUI: 设置导航静态审计——树自绘、无设置 secondaryNav/页�
   expect(tags.length).toBe(1);
   expect((stripped.match(/<NativeShell\b/g) ?? []).length).toBe(1);
   expect(/^\s*floatingCanvas\s*$/m.test(tags[0] ?? "")).toBe(true);
+});
+
+test("TUI: 1440/1280 设置 chrome——面包屑只有一个返回/首页入口，左栏无重复「设置」标题", async () => {
+  const app = await openShellAt("about", 1280);
+  await app.waitFor("id:settings-about");
+  // The root breadcrumb is the home path; there is no unlabeled `panel` icon
+  // button and no second back-workspace text button in the same row.
+  expect(app.shows("id:settings-home-button")).toBe(true);
+  expect(app.shows("id:settings-back-workspace")).toBe(false);
+  const crumb = app.layout("id:settings-breadcrumb");
+  expect(crumb).not.toBeNull();
+  const texts = app.texts();
+  // Only one visible affordance for home: the root crumb itself.
+  expect(app.accessibility("id:settings-home-button")?.label).toBe("设置首页");
+  // The bar-top repeated title is gone: the word is the top-bar chip, the
+  // breadcrumb root, and the shell's system/设置 entries — the nav column
+  // itself adds no title row.
+  expect(app.layout("id:settings-nav")).not.toBeNull();
+  expect(app.shows("id:settings-nav >> role:header")).toBe(false);
+  // The home (no section) has its one workspace back entry.
+  await app.press("id:settings-home-button");
+  await app.waitFor("id:settings-home");
+  expect(app.shows("id:settings-back-workspace")).toBe(true);
+}, 60_000);
+
+test("TUI: 关于页——品牌块、Key-Value 网格与诚实空态", async () => {
+  const app = await openShellAt("about", 1280);
+  await app.waitFor("id:settings-about");
+  expect(app.shows("id:settings-about-brand")).toBe(true);
+  expect(app.shows("id:settings-about-version")).toBe(true);
+  expect(app.shows("id:settings-about-facts")).toBe(true);
+  const text = app.texts().join("\n");
+  expect(text).toContain("Keel");
+  expect(text).toContain("版本");
+  // No fake build badge ("构建信息未注入") or "—" placeholder rows in the
+  // dev/TUI host: the local development build is named honestly when the
+  // toolchain fact is absent, and missing host rows are hidden.
+  expect(text).not.toContain("宿主未提供运行信息");
+  expect(text).not.toContain("—");
+  // The update card's description no longer leaks mirror details before the
+  // disclosure is opened.
+  expect(app.shows("id:settings-update")).toBe(true);
+  expect(text).not.toContain("镜像地址保存在本机安装目录");
+}, 60_000);
+
+test("TUI: 折叠行——具体动作标题、说明与语义图标（原始配置文档/镜像与自定义清单）", async () => {
+  const app = await openShellAt("models", 1280);
+  await app.waitFor("id:settings-current");
+  await app.scroll("id:settings-content", 4000);
+  await app.waitFor("id:settings-advanced");
+  // The row's accessible name is now the concrete action, not the bare「高级」.
+  expect(app.shows("id:settings-advanced")).toBe(true);
+  const texts = app.texts();
+  expect(texts).toContain("原始配置文档");
+  // The description is passed to the collapsed row itself.
+  expect(texts.join("\n")).toContain("直接编辑整份配置");
+}, 60_000);
+
+test("TUI: 直接目的地分组行在选中时带 aria-selected（团队与权限无同名子项）", async () => {
+  const app = await openShellAt("team", 1280);
+  await app.waitFor("id:settings-chapters");
+  const row = app.accessibility(settingsTreeGroup("team"));
+  expect(row?.role).toBe("treeitem");
+  expect(row?.selected).toBe(true);
+  expect(row?.expanded).toBe(undefined);
+  // No same-name child section row exists under the direct group.
+  expect(app.shows(settingsTreeSectionRow("team"))).toBe(false);
+}, 60_000);
+
+test("TUI: 四个 Card 内折叠行使用 Collapsible variant=bare（Q7 单层边框）", async () => {
+  const response = await fetch(settingsSourceUrl);
+  const source = await response.text();
+  expect(source.length).toBeGreaterThan(1000);
+  // The four Card-hosted disclosures pass `variant="bare"` so the host Card is
+  // the only face; ModelMetadataDialog keeps the framed default.
+  const bare = source.match(/<Collapsible\b[^>]*\bvariant="bare"/g) ?? [];
+  expect(bare.length).toBe(4);
+  const sites = ["settings-advanced", "settings-models-diagnostics", "settings-plugin-diagnostics", "settings-update-advanced"];
+  for (const id of sites) {
+    const at = source.indexOf(`testID="${id}"`);
+    expect(at).toBeGreaterThan(0);
+    const start = source.lastIndexOf("<Collapsible", at);
+    const snippet = start >= 0 ? source.slice(start, at) : "";
+    expect({ id, bare: snippet.includes('variant="bare"') }).toEqual({ id, bare: true });
+  }
+  // ModelMetadataDialog's disclosure (in the dialog FieldGroup, no outer Card)
+  // keeps the default framed face.
+  const modelAt = source.indexOf('testID="model-advanced"');
+  const modelStart = source.lastIndexOf("<Collapsible", modelAt);
+  expect(source.slice(modelStart, modelAt).includes('variant="bare"')).toBe(false);
 });

@@ -12,8 +12,15 @@ import {
 } from "./provider-logos";
 import { PROVIDER_PRESETS } from "./provider-presets";
 import { MODELS_JSON_AGENT_ICONS, MODELS_JSON_ICONS } from "./models-json-icons";
-import { providerLogoBox, providerLogoTerminalView, providerLogoView } from "../ui/provider-logo";
-
+import {
+  providerLogoBox,
+  providerLogoGlyphSize,
+  providerLogoGraphicBox,
+  providerLogoLayout,
+  providerLogoPaddingOf,
+  providerLogoTerminalView,
+  providerLogoView,
+} from "../ui/provider-logo";
 test("logo mapping: every bundled provider preset is branded or explicitly unbranded", () => {
   const presetIds = new Set(PROVIDER_PRESETS.map((preset) => preset.id));
   for (const preset of PROVIDER_PRESETS) {
@@ -204,4 +211,45 @@ test("logo fallback: a failed asset renders the placeholder in the same box (no 
   expect(providerLogoBox("sm")).toBeLessThan(providerLogoBox("md"));
   expect(providerLogoBox("md")).toBeLessThan(providerLogoBox("lg"));
   expect(providerLogoBox("sm")).toBeGreaterThan(0);
+});
+
+test("logo safe-padding (#713): the mark sits inside the rounded box at every size", () => {
+  for (const size of ["sm", "md", "lg"] as const) {
+    const layout = providerLogoLayout(size);
+    const padding = providerLogoPaddingOf(size);
+    // The safe padding is a token, positive, and the graphic bbox stays at
+    // least that far from every box edge (a full-bleed mark fails here).
+    expect(padding).toBeGreaterThan(0);
+    expect(layout.padding).toBe(padding);
+    expect(layout.box).toBe(providerLogoBox(size));
+    expect(layout.graphic).toBe(layout.box - padding * 2);
+    expect(layout.graphic).toBeGreaterThan(0);
+    expect(layout.graphic).toBe(providerLogoGraphicBox(size));
+    // Every state keeps the same footprint: loaded and placeholder views
+    // share box/padding/graphic.
+    for (const scheme of ["light", "dark"] as const) {
+      const loaded = providerLogoView("openai", scheme, size);
+      const placeholder = providerLogoView("unknown-vendor", scheme, size);
+      expect(loaded.box).toBe(placeholder.box);
+      expect(loaded.padding).toBe(padding);
+      expect(loaded.graphic).toBe(placeholder.graphic);
+      // The graphic's inner edge is the box edge inset by the safe padding.
+      expect(loaded.box - loaded.graphic).toBe(padding * 2);
+    }
+  }
+  // The padding grows with the box so the corner arc never clips the mark.
+  expect(providerLogoPaddingOf("sm")).toBeLessThanOrEqual(providerLogoPaddingOf("md"));
+  expect(providerLogoPaddingOf("md")).toBeLessThanOrEqual(providerLogoPaddingOf("lg"));
+});
+
+test("logo placeholder glyph fits inside the safe-padded inner box (#713)", () => {
+  for (const size of ["sm", "md", "lg"] as const) {
+    const glyph = providerLogoGlyphSize(size);
+    const graphic = providerLogoGraphicBox(size);
+    // The placeholder draws inside the inner layer with overflow hidden; a
+    // glyph larger than the inner box would be clipped at sm/md.
+    expect(glyph).toBeGreaterThan(0);
+    expect(glyph).toBeLessThanOrEqual(graphic);
+    expect(glyph).toBeLessThanOrEqual(providerLogoBox(size) - providerLogoPaddingOf(size) * 2);
+  }
 });

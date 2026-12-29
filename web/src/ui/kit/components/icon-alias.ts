@@ -1,7 +1,8 @@
 // Keel icon names → Solid Glass icon names (issue #528 S1).
 //
 // `sg-v1.5.3` carries every Keel name: `filter`, `eye` and `eye-off` joined
-// the table in v1.5.1, so all 56 names resolve to an sg glyph directly. The map
+// the table in v1.5.1, and #713 added the navigation/disclosure glyphs, so
+// all 65 names resolve to an sg glyph directly. The map
 // stays exhaustive (`Record<IconName, GlassIconName>`): a new Keel icon is a
 // type error until it names an sg glyph.
 import type { IconName } from "../../icons";
@@ -64,6 +65,15 @@ const GLASS_ICON: Record<IconName, GlassIconName> = {
   inbox: "inbox",
   "user-plus": "user-plus",
   database: "database",
+  "at-sign": "at-sign",
+  blocks: "blocks",
+  palette: "palette",
+  monitor: "monitor",
+  sparkles: "sparkles",
+  "file-text": "file-text",
+  "sliders-horizontal": "sliders-horizontal",
+  globe: "globe",
+  "list-todo": "list-todo",
 };
 
 /** The Solid Glass name to draw. Every `IconName` resolves directly; there is

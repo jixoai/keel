@@ -59,7 +59,9 @@ test("TUI: 关于——未注入构建标签时明说，版本仍来自 appInfo"
   const versionLabel = texts.indexOf("版本");
   expect(versionLabel).toBeGreaterThanOrEqual(0);
   expect(texts.slice(versionLabel, versionLabel + 3)).toContain(VERSION);
-  expect(texts).toContain("构建信息未注入");
+  // Honest empty state (#713): no fake build badge; a local development build
+  // says so instead of a placeholder pill.
+  expect(texts).toContain("本机开发构建");
   expect(texts.join("\n")).not.toContain("nightly");
   expect(texts.join("\n")).not.toContain("0.1.0");
 });

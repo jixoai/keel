@@ -30,12 +30,52 @@ import {
 } from "../data/provider-logos";
 import { Icon, type IconName } from "./icons";
 import { StoredIcon } from "./stored-icon";
-import { box, color, corners, iconSize, radius } from "./kit";
+import { box, color, corners, iconSize, providerLogoPadding, radius } from "./kit";
 
 /** The one box a size role means. It never depends on an asset's state: the
  * placeholder and the loaded image occupy exactly this square. */
 export function providerLogoBox(size: ProviderLogoSize = "md"): number {
   return size === "sm" ? iconSize.md : size === "lg" ? box.mark : iconSize.xl;
+}
+
+/** The safe padding between the rounded box's edge and the mark's bounding box,
+ * in points, from the token table. */
+export function providerLogoPaddingOf(size: ProviderLogoSize = "md"): number {
+  return providerLogoPadding[size];
+}
+
+/** The square the mark itself occupies: the box minus both safe-padding edges.
+ * The placeholder and every load state keep this same footprint. */
+export function providerLogoGraphicBox(size: ProviderLogoSize = "md"): number {
+  return providerLogoBox(size) - providerLogoPaddingOf(size) * 2;
+}
+
+/** The two-layer geometry both render branches share: the rounded box and the
+ * mark's safe-padded inner layer. */
+export interface ProviderLogoLayout {
+  /** The outer rounded box edge. */
+  box: number;
+  /** The inset on every edge (the safe-padding token). */
+  padding: number;
+  /** The inner mark edge (`box - 2 * padding`). */
+  graphic: number;
+}
+
+export function providerLogoLayout(size: ProviderLogoSize = "md"): ProviderLogoLayout {
+  return { box: providerLogoBox(size), padding: providerLogoPaddingOf(size), graphic: providerLogoGraphicBox(size) };
+}
+
+/** The placeholder glyph never exceeds the safe-padded inner layer: at the
+ * smallest boxes the inner square is smaller than `iconSize.sm`, and the glyph
+ * is capped to it so `overflow: hidden` cannot clip the placeholder. */
+export function providerLogoGlyphSize(size: ProviderLogoSize = "md"): number {
+  const preferred = size === "sm" ? iconSize.xs : size === "md" ? iconSize.sm : iconSize.md;
+  return Math.min(preferred, providerLogoGraphicBox(size));
+}
+
+/** The rounded box radius (the shared compact control radius). */
+function providerLogoRadius(_size: ProviderLogoSize): number {
+  return radius.sm;
 }
 
 export interface ProviderLogoView {
@@ -44,6 +84,10 @@ export interface ProviderLogoView {
   name: string;
   /** The square's edge, in points, from `providerLogoBox`. */
   box: number;
+  /** The safe padding on every edge, from `providerLogoPaddingOf`. */
+  padding: number;
+  /** The inner mark edge, from `providerLogoGraphicBox`. */
+  graphic: number;
   /** Present only for `kind: "logo"`. */
   asset?: ImageAsset;
   /** Present only for `kind: "logo"`; keyed into the failure set. */
@@ -60,14 +104,14 @@ export function providerLogoView(
   failed: (url: string) => boolean = () => false,
 ): ProviderLogoView {
   const resolved = providerLogoAssetOf(providerId, scheme);
-  const square = providerLogoBox(size);
+  const layout = providerLogoLayout(size);
   if (resolved === undefined || failed(resolved.asset.url)) {
-    return { kind: "placeholder", name: resolved?.entry.name ?? "", box: square };
+    return { kind: "placeholder", name: resolved?.entry.name ?? "", ...layout };
   }
   return {
     kind: "logo",
     name: resolved.entry.name,
-    box: square,
+    ...layout,
     asset: resolved.asset,
     url: resolved.asset.url,
   };
@@ -136,45 +180,15 @@ export function ProviderLogo(props: {
       </View>
     );
   }
-  const customLogo = () => (props.logoFileId ?? "").trim();
-  // A custom mark goes through the one identity-image consumer (`StoredIcon`):
-  // it resolves the fileId to a fixture URL or the live blob route and mints
-  // the web ticket. A failed load renders the builtin mark in the same box.
-  if (customLogo() !== "") {
-    const square = providerLogoBox(props.size ?? "md");
-    return (
-      <View
-        testID={props.testID}
-        accessibilityLabel={props.accessibilityLabel}
-        accessibilityElementsHidden={props.accessibilityLabel === undefined}
-        style={[
-          { width: square, height: square, flexShrink: 0, overflow: "hidden" },
-          props.style ?? null,
-        ]}
-      >
-        <StoredIcon
-          fileId={customLogo()}
-          size={square}
-          shape="rounded"
-          testID={props.testID === undefined ? undefined : `${props.testID}-image`}
-          fallback={
-            <ProviderLogo
-              providerId={props.providerId}
-              size={props.size}
-              terminalFallback={props.terminalFallback}
-            />
-          }
-        />
-      </View>
-    );
-  }
+  const size = () => props.size ?? "md";
   const scheme = (): ProviderLogoScheme => (colorScheme() === "dark" ? "dark" : "light");
   const view = () =>
-    providerLogoView(props.providerId, scheme(), props.size ?? "md", (url) => {
+    providerLogoView(props.providerId, scheme(), size(), (url) => {
       const failed = failedAssets();
       return Object.hasOwn(failed, url) && failed[url] === true;
     });
-  /** A terminal draws no image: it keeps the placeholder's glyph. */
+  /** The builtin mark layer (placeholder glyph or vendor SVG), sized to the
+   * safe-padded graphic box so it never touches the rounded box's corner. */
   const showsImage = () => view().kind === "logo";
   const loaded = () => {
     const url = view().url;
@@ -182,29 +196,20 @@ export function ProviderLogo(props: {
     const loadedSet = loadedAssets();
     return Object.hasOwn(loadedSet, url) && loadedSet[url] === true;
   };
-  const glyphSize = () => (props.size === "lg" ? iconSize.md : iconSize.sm);
-  return (
+  const graphic = () => (
     <View
-      testID={props.testID}
-      accessibilityLabel={props.accessibilityLabel}
-      accessibilityElementsHidden={props.accessibilityLabel === undefined}
-      style={[
-        {
-          width: view().box,
-          height: view().box,
-          flexShrink: 0,
-          alignItems: "center",
-          justifyContent: "center",
-          overflow: "hidden",
-          borderRadius: radius.sm,
-          ...corners(),
-          backgroundColor: color.muted,
-        },
-        props.style ?? null,
-      ]}
+      testID={props.testID === undefined ? undefined : `${props.testID}-mark`}
+      style={{
+        width: view().graphic,
+        height: view().graphic,
+        flexShrink: 0,
+        alignItems: "center",
+        justifyContent: "center",
+        overflow: "hidden",
+      }}
     >
       <If when={!showsImage() || !loaded()}>
-        <Icon name="layers" size={glyphSize()} tint={color.mutedForeground} />
+        <Icon name="layers" size={providerLogoGlyphSize(size())} tint={color.mutedForeground} />
       </If>
       <If when={showsImage()}>
         <Image
@@ -222,9 +227,6 @@ export function ProviderLogo(props: {
             if (url !== undefined) markFailed(url);
           }}
           style={{
-            position: "absolute",
-            left: 0,
-            top: 0,
             width: "100%",
             height: "100%",
             objectFit: "contain",
@@ -233,4 +235,76 @@ export function ProviderLogo(props: {
       </If>
     </View>
   );
+  const builtinBox = () => (
+    <View
+      testID={props.testID}
+      accessibilityLabel={props.accessibilityLabel}
+      accessibilityElementsHidden={props.accessibilityLabel === undefined}
+      style={[
+        {
+          width: view().box,
+          height: view().box,
+          flexShrink: 0,
+          alignItems: "center",
+          justifyContent: "center",
+          overflow: "hidden",
+          borderRadius: providerLogoRadius(size()),
+          ...corners(),
+          backgroundColor: color.muted,
+        },
+        props.style ?? null,
+      ]}
+    >
+      {graphic()}
+    </View>
+  );
+  const customLogo = () => (props.logoFileId ?? "").trim();
+  // A custom mark goes through the one identity-image consumer (`StoredIcon`):
+  // it resolves the fileId to a fixture URL or the live blob route and mints
+  // the web ticket. The uploaded raster sits in the same safe-padded inner
+  // layer; a failed load renders the builtin mark in the same box.
+  if (customLogo() !== "") {
+    return (
+      <View
+        testID={props.testID}
+        accessibilityLabel={props.accessibilityLabel}
+        accessibilityElementsHidden={props.accessibilityLabel === undefined}
+        style={[
+          {
+            width: providerLogoBox(size()),
+            height: providerLogoBox(size()),
+            flexShrink: 0,
+            alignItems: "center",
+            justifyContent: "center",
+            overflow: "hidden",
+            borderRadius: providerLogoRadius(size()),
+            ...corners(),
+            backgroundColor: color.muted,
+          },
+          props.style ?? null,
+        ]}
+      >
+        <View
+          testID={props.testID === undefined ? undefined : `${props.testID}-mark`}
+          style={{
+            width: providerLogoGraphicBox(size()),
+            height: providerLogoGraphicBox(size()),
+            flexShrink: 0,
+            alignItems: "center",
+            justifyContent: "center",
+            overflow: "hidden",
+          }}
+        >
+          <StoredIcon
+            fileId={customLogo()}
+            size={providerLogoGraphicBox(size())}
+            shape="rounded"
+            testID={props.testID === undefined ? undefined : `${props.testID}-image`}
+            fallback={graphic()}
+          />
+        </View>
+      </View>
+    );
+  }
+  return builtinBox();
 }

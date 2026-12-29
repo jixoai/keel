@@ -32,7 +32,7 @@ import {
   settingsTreeSection,
   settingsTreeSectionRow,
 } from "./settings-test-helpers";
-import { SETTINGS_GROUPS, SETTINGS_NAV_EXPANDED_STORAGE_KEY } from "./settings-nav";
+import { SETTINGS_GROUPS, SETTINGS_NAV_EXPANDED_STORAGE_KEY, settingsGroupDirectSection } from "./settings-nav";
 
 setLocale("zh-CN");
 
@@ -259,6 +259,9 @@ for (const width of [1024, 768]) {
       // body height and scrolls its own list, so the last section (关于) stays
       // reachable instead of pushing past the sheet (review #678 P1-2).
       for (const group of SETTINGS_GROUPS) {
+        // A direct group (团队与权限) is the destination itself and has no
+        // child rows; pressing it navigates (the #713 IA, not a folder).
+        if (settingsGroupDirectSection(group.id) !== null) continue;
         const row = view.accessibility(settingsTreeGroup(group.id));
         if (row?.expanded !== true) {
           await view.press(settingsTreeGroupRow(group.id));
@@ -373,6 +376,9 @@ for (const width of [360, 390]) {
       // All-expanded at 390×844: the drawer tree caps to the sheet body and
       // scrolls, so the last section (关于) is reachable on a phone too.
       for (const group of SETTINGS_GROUPS) {
+        // A direct group (团队与权限) is the destination itself and has no
+        // child rows; pressing it navigates (the #713 IA, not a folder).
+        if (settingsGroupDirectSection(group.id) !== null) continue;
         const row = view.accessibility(settingsTreeGroup(group.id));
         if (row?.expanded !== true) {
           await view.press(settingsTreeGroupRow(group.id));

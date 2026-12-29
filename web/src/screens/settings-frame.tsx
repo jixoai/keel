@@ -15,8 +15,9 @@
 //           itself (single-column home); a section page opens the same tree
 //           from the breadcrumb band's navigation action in a left `Sheet`.
 //
-// The breadcrumb band keeps its back/home actions and the section-page title;
-// the reading column keeps the h-12 band + max-w-4xl measure. URL deep links
+// The breadcrumb band keeps one back/home entry per row (#713: the root 设置
+// crumb is the home path when a section is open; the home has one workspace
+// back entry); the reading column keeps the h-12 band + max-w-4xl measure. URL deep links
 // (`/settings/<section>`), the device's remembered section, the page-level
 // permission gate and the fixture data paths are unchanged.
 //
@@ -49,6 +50,7 @@ import { Icon, type IconName } from "../ui/icons";
 import {
   defaultSectionOfGroup,
   SETTINGS_GROUPS,
+  settingsGroupDirectSection,
   settingsSectionsOfGroup,
   type SettingsGroup,
   type SettingsSection,
@@ -146,19 +148,6 @@ export function SettingsFrame(props: SettingsFrameProps) {
             borderRightColor: color.border,
           }}
         >
-          <Text
-            role="header"
-            style={{
-              fontSize: typeScale.xs,
-              fontWeight: weight.semibold,
-              color: color.mutedForeground,
-              paddingHorizontal: space.sm,
-              paddingBottom: space.xs,
-              numberOfLines: 1,
-            }}
-          >
-            {t("settings.title")}
-          </Text>
           {tree()}
         </View>
       </If>
@@ -184,25 +173,6 @@ export function SettingsFrame(props: SettingsFrameProps) {
               gap: space.xs,
             }}
           >
-            <If when={!phone() && !compact()}>
-              <Button
-                testID="settings-back-workspace"
-                variant="ghost"
-                size="sm"
-                icon="chevron-left"
-                label={t("settings.backToWorkspace")}
-                onPress={props.onBack}
-              />
-              <View style={{ width: 1, height: space.xl, backgroundColor: color.border, flexShrink: 0 }} />
-            </If>
-            <If when={compact()}>
-              <IconButton
-                testID="settings-back-workspace"
-                icon="chevron-left"
-                label={t("settings.backToWorkspace")}
-                onPress={props.onBack}
-              />
-            </If>
             <If when={phone() && props.activeSection() !== null}>
               <IconButton
                 testID="settings-back-section"
@@ -227,32 +197,48 @@ export function SettingsFrame(props: SettingsFrameProps) {
                       <If when={index() > 0}>
                         <Icon name="chevron-right" size={12} tint={color.mutedForeground} />
                       </If>
-                      <Text
-                        style={{
-                          fontSize: typeScale.sm,
-                          fontWeight: index() === props.breadcrumb().length - 1 ? 600 : 400,
-                          color:
-                            index() === props.breadcrumb().length - 1
-                              ? color.foreground
-                              : color.mutedForeground,
-                          numberOfLines: 1,
-                          flexShrink: 1,
-                          minWidth: 0,
-                        }}
+                      <If
+                        when={index() === 0 && !phone() && props.activeSection() !== null}
+                        else={
+                          <Text
+                            style={{
+                              fontSize: typeScale.sm,
+                              fontWeight: index() === props.breadcrumb().length - 1 ? 600 : 400,
+                              color:
+                                index() === props.breadcrumb().length - 1
+                                  ? color.foreground
+                                  : color.mutedForeground,
+                              numberOfLines: 1,
+                              flexShrink: 1,
+                              minWidth: 0,
+                            }}
+                          >
+                            {crumb()}
+                          </Text>
+                        }
                       >
-                        {crumb()}
-                      </Text>
+                        <Button
+                          testID="settings-home-button"
+                          variant="ghost"
+                          size="sm"
+                          label={crumb()}
+                          accessibilityLabel={t("settings.home")}
+                          onPress={props.onHome}
+                        />
+                      </If>
                     </View>
                   </If>
                 )}
               </Each>
             </View>
-            <If when={!phone() && props.activeSection() !== null}>
-              <IconButton
-                testID="settings-home-button"
-                icon="panel"
-                label={t("settings.home")}
-                onPress={props.onHome}
+            <If when={!phone() && props.activeSection() === null}>
+              <Button
+                testID="settings-back-workspace"
+                variant="ghost"
+                size="sm"
+                icon="chevron-left"
+                label={t("settings.backToWorkspace")}
+                onPress={props.onBack}
               />
             </If>
             <If when={phone() && props.activeSection() === null}>
@@ -369,7 +355,8 @@ export function SettingsHomeGroups(props: {
     <View testID="settings-home" style={{ flexDirection: "column", gap: space.md }}>
       <Each of={SETTINGS_GROUPS} key={(group) => group.id}>
         {(group) => {
-          const sections = settingsSectionsOfGroup(group().id);
+          const direct = settingsGroupDirectSection(group().id);
+          const sections = direct === null ? settingsSectionsOfGroup(group().id) : [];
           return (
             <View
               testID={`settings-group-${group().id}`}
