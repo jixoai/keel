@@ -70,7 +70,7 @@ export const machine: WeightMachine<AttachmentRowState, AttachmentRowEvent> = {
         if (state === "file-forbidden" || state === "forbidden") return { state, error: "denied" };
         return { state, effects: [{ type: "download", detail: event.fileId }] };
       case "open-result":
-        return event.opened ? { state } : { state, effects: [{ type: "note", detail: event.note ?? "open failed" }] };
+        return event.opened ? { state } : { state, effects: [{ type: "note", detail: event.note ?? "open-failed" }] };
       default:
         return { state, error: "unknown-event" };
     }

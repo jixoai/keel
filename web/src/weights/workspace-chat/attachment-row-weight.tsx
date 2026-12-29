@@ -289,7 +289,7 @@ export function AttachmentRow(props: {
     {
       retry: () => reloadPart(),
       download: () => void openDownload(),
-      note: (effect) => setOpenNote(effect.detail ?? "open failed"),
+      note: (effect) => setOpenNote(effect.detail && effect.detail !== "open-failed" ? effect.detail : t("attachment.open.failed")),
     },
   );
   const dispatch = (event: Parameters<typeof attachmentMachine.transition>[1]): AttachmentRowState =>

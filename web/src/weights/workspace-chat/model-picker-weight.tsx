@@ -258,7 +258,7 @@ function PickerModelRow(props: { model: () => ModelView }) {
         </If>
       </View>
       <Text style={{ fontSize: typeScale.xs, lineHeight: Math.round(typeScale.xs * lineHeight.normal), color: color.mutedForeground }}>
-        {`${modelFacts(props.model())} · ${surfaceFact(props.model(), providerOf(props.model()))}`}
+        {`${modelFacts(props.model())}, ${surfaceFact(props.model(), providerOf(props.model()))}`}
       </Text>
       {/* The comparables: context / max output and the price summary, with
           the free marker as a badge (the fact a cheaper row is free, not

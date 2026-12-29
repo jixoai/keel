@@ -12,6 +12,7 @@
 // a form: the rest of the line is that argument (design §7). Chrome is the kit:
 // Card/Field/Input/Select/Switch/Textarea/Badge/Button and tokens only.
 import { Text, View } from "nsh";
+import { t } from "nsh/i18n";
 import type { CommandView } from "../../data/contract";
 import {
   commandAvailabilityText,
@@ -252,7 +253,7 @@ export function CommandMenu(props: {
                         color: command.available ? color.mutedForeground : color.warning,
                       }}
                     >
-                      {`${command.summary}${reason() ? ` · ${reason()}` : ""}`}
+                      {reason() ? t("command.row.summaryUnavailable", { summary: command.summary, reason: reason() }) : command.summary}
                     </Text>
                   </View>
                 );

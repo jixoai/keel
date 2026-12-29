@@ -2107,7 +2107,7 @@
   "approval.sensitive.hide": "Hide input",
   "approval.sensitive.maskedHint": "Input is masked; only the server records it after submit.",
   "approval.sensitive.revealedHint": "Input is visible now; it will not be echoed after submit.",
-  "approval.submit": "Submit",
+  "approval.submit": "Submit answer",
   "approval.submitA11y": "Submit approval answer",
   "approval.submitting": "Submitting…",
   "approval.skip": "Skip",
@@ -3284,5 +3284,7 @@
   "settings.models.advanced.modelDescription": "Reasoning levels, modalities, capability flags and pricing; this model only.",
   "settings.models.diagnostics.description": "Inspect the enforcement gates for tool calls and media capabilities.",
   "settings.plugins.diagnostics.trigger": "Hook pipeline diagnostics",
-  "settings.plugins.diagnostics.description": "Subscription, delivery and drop counters for the hook pipeline."
+  "settings.plugins.diagnostics.description": "Subscription, delivery and drop counters for the hook pipeline.",
+  "command.row.summaryUnavailable": "%{summary} (unavailable: %{reason})",
+  "attachment.open.failed": "Could not open the attachment"
 }

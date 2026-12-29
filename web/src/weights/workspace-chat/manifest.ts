@@ -11,7 +11,7 @@ export const domainWeights: WeightMeta[] = [
   {
     id: "workspace-chat.conversation",
     domain: "workspace-chat",
-    title: "Conversation",
+    title: "ChatConversation",
     states: { "loading": "loading", "empty": "empty", "ready": "default" },
     machine: "./conversation.machine",
   },
@@ -25,7 +25,7 @@ export const domainWeights: WeightMeta[] = [
   {
     id: "workspace-chat.messages",
     domain: "workspace-chat",
-    title: "Messages",
+    title: "ChatMessages",
     states: { "empty": "empty", "loading-older": "loading", "loading-newer": "loading", "streaming": "loading", "ready": "default" },
     machine: "./messages.machine",
   },
@@ -81,7 +81,7 @@ export const domainWeights: WeightMeta[] = [
   {
     id: "workspace-chat.composer",
     domain: "workspace-chat",
-    title: "Composer",
+    title: "ChatComposer",
     states: { "disabled": "disabled", "stopping": "loading", "sending": "loading", "busy-guide": "default", "busy-queue": "default", "idle-ready": "default", "idle-empty": "empty" },
     machine: "./composer.machine",
   },
@@ -172,7 +172,7 @@ export const domainWeights: WeightMeta[] = [
   {
     id: "workspace-chat.fold",
     domain: "workspace-chat",
-    title: "Fold",
+    title: "ChatFold",
     states: { "collapsed": "default", "expanded": "hover" },
     machine: "./fold.machine",
   },

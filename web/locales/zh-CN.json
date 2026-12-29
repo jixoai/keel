@@ -2107,7 +2107,7 @@
   "approval.sensitive.hide": "隐藏输入",
   "approval.sensitive.maskedHint": "输入内容已掩码；仅提交后由服务端记录。",
   "approval.sensitive.revealedHint": "输入内容当前可见，提交后不再回显。",
-  "approval.submit": "提交",
+  "approval.submit": "提交回答",
   "approval.submitA11y": "提交审批回答",
   "approval.submitting": "提交中…",
   "approval.skip": "跳过",
@@ -3284,5 +3284,7 @@
   "settings.models.advanced.modelDescription": "思考档、模态、能力标记与价格；只影响这个模型。",
   "settings.models.diagnostics.description": "查看工具调用与媒体能力的实际执行门。",
   "settings.plugins.diagnostics.trigger": "Hook 管道诊断",
-  "settings.plugins.diagnostics.description": "查看 hook 管道的订阅、投递与丢弃计数。"
+  "settings.plugins.diagnostics.description": "查看 hook 管道的订阅、投递与丢弃计数。",
+  "command.row.summaryUnavailable": "%{summary}（不可用：%{reason}）",
+  "attachment.open.failed": "无法打开附件"
 }

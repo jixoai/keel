@@ -406,7 +406,7 @@ function AssistantText(props: { text: string; streaming: boolean }) {
   );
 }
 
-/** `service=api · timeoutMs=2000` — a call's arguments as one readable line,
+/** `service=api, timeoutMs=2000` — a call's arguments as one readable line,
  * never raw JSON as the main view (C9). */
 function formatArgs(value: unknown, max = 96): string {
   if (value === undefined || value === null) return "";
@@ -419,7 +419,7 @@ function formatArgs(value: unknown, max = 96): string {
       item === null || item === undefined ? "—" : typeof item === "object" ? preview(item, 40) : String(item);
     parts.push(`${key}=${text}`);
   }
-  const joined = parts.join(" · ");
+  const joined = parts.join(", ");
   return joined.length > max ? `${joined.slice(0, max - 1)}…` : joined;
 }
 
@@ -492,7 +492,7 @@ export function ToolRow(props: { call: ToolCallView }) {
         error: t("conversation.tool.status.failed"),
         denied: t("conversation.tool.status.denied"),
       }}
-      description={`${formatArgs(props.call.args, 72)}${duration() ? ` · ${duration()}` : ""}`}
+      description={`${formatArgs(props.call.args, 72)}${duration() ? `, ${duration()}` : ""}`}
       inputLabel={t("conversation.tool.args")}
       outputLabel={t("conversation.tool.result")}
       copyLabel={t("conversation.copy")}
@@ -639,10 +639,10 @@ function RunSummaryRow(props: { status: TurnStatus; summary?: RunSummary }) {
   const summary = props.summary;
   const text = () => {
     if (!summary) return statusLabel(props.status);
-    const duration = summary.durationMs ? ` · ${formatDuration(summary.durationMs)}` : "";
+    const duration = summary.durationMs ? `, ${formatDuration(summary.durationMs)}` : "";
     const tokens =
       summary.tokensIn || summary.tokensOut
-        ? ` · ↑${formatTokens(summary.tokensIn)} ↓${formatTokens(summary.tokensOut)}`
+        ? `, ↑${formatTokens(summary.tokensIn)} ↓${formatTokens(summary.tokensOut)}`
         : "";
     return `${statusLabel(props.status)}${duration}${tokens}`;
   };

@@ -125,7 +125,7 @@ export function FrozenBanner(props: { state: SessionFreezeState; onUnfreeze?: ()
               testID="session-frozen-detail"
               style={{ fontSize: typeScale.sm, color: color.mutedForeground, numberOfLines: 2 }}
             >
-              {`${actor()} · ${reason()}`}
+              {`${actor()}, ${reason()}`}
             </Text>
           </View>
           <If when={!!props.onUnfreeze}>

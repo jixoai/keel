@@ -79,7 +79,7 @@ test("TUI: 对话行使用 sg Message/Bubble 结构并保留可寻址的 testID"
   expect(app.shows("id:tool-call-web")).toBe(true);
   // Tool rows are sg Tool triggers: title = call name, description = args +
   // duration, status word localized (no English default).
-  expect(app.texts()).toContain("service=api · timeoutMs=2000 · 320ms");
+  expect(app.texts()).toContain("service=api, timeoutMs=2000, 320ms");
   expect(app.texts()).toContain("完成");
   expect(app.texts()).toContain("失败");
   expect(app.texts()).not.toContain("Done");

@@ -32,7 +32,7 @@ test("冻结空会话：空态仍在，锁在下方，不出现 composer", async
   await app.waitFor("id:frozen-queue");
   expect(app.shows("id:composer-input")).toBe(false);
   expect(app.shows("id:session-unfreeze")).toBe(true);
-  expect(app.texts().join("\n")).toContain("冻结者 · 等待安全复核");
+  expect(app.texts().join("\n")).toContain("冻结者, 等待安全复核");
   expect(app.texts().join("\n")).toContain("冻结前排队的输入");
 });
 
