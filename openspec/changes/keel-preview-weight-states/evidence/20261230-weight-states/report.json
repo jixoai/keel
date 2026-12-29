@@ -5,7 +5,7 @@
   "runId": "20261230-weight-states",
   "generatedAt": "2026-12-29T18:13:29.604Z",
   "branch": "fix/preview-weight-states",
-  "codeCommit": "HEAD",
+  "codeCommit": "53ac3578454f7fe091ff6819ac8bc4031bec9810",
   "sourceDirty": false,
   "sourceDirtyDetail": null,
   "sourceHashes": {
@@ -355,5 +355,6 @@
     "testsTotal": 7,
     "uncovered": 1,
     "preview": 40
-  }
+  },
+  "evidenceCommitNote": "codeCommit is the branch head commit containing all implementation files + generated registries; this evidence file is committed in the immediately following evidence-only commit (no code changed)."
 }

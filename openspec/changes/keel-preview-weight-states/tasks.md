@@ -20,5 +20,5 @@
   - [x] 6.1 Pure catalog tests (`weight-catalog.test.ts`), live PreviewPanel tests (`WeightPreview.test.tsx`), page wrappers (`pages-render.test.tsx`, `pages-new-preview.test.tsx`, `pages-matrix-preview.test.tsx`), manifest/coverage tests updated.
   - [x] 6.2 Gates: `nsh check` (web + kit), targeted `nsh test --target tui`, `preview-boundary`, kit lints, `ui-composition-lint`, `gen-weight-registry --check`, `gen-weight-renderers --check`, `gen-registry --check`, `pages-coverage --check`, `git diff --check`.
 - [x] 7. Evidence + OpenSpec
-  - [x] 7.1 Script-generated `evidence/20261230-weight-states/report.{json,html}` bound to branch head with computed coverage and real test/gate outputs; honest TUI target (no browser screenshots claimed).
+  - [x] 7.1 Script-generated `evidence/20261230-weight-states/report.{json,html}` bound to codeCommit `53ac3578454f7fe091ff6819ac8bc4031bec9810` (branch head with all implementation; evidence file lands in an evidence-only follow-up commit) with computed coverage and real test/gate outputs; honest TUI target (no browser screenshots claimed).
   - [x] 7.2 Change validates with `openspec validate keel-preview-weight-states --strict`.
