@@ -6048,6 +6048,10 @@ function ModelMetadataDialog() {
           })}`}
         </Text>
 
+        {/* sg-v2.11.0: this disclosure sits in ModelMetadataDialog's
+            FieldGroup (a dialog, not a Card), so it keeps the default
+            `framed` face — the one outer face here is the disclosure's own
+            panel. The four Card-hosted disclosures use `variant="bare"`. */}
         <Collapsible
           open={modelAdvancedOpen()}
           accessibilityLabel="高级模型参数"
@@ -6305,7 +6309,10 @@ function AdvancedCard() {
   const diagnostics = () => [...(store.settings()?.issues ?? []), ...store.providersIssues()];
   return (
     <Card testID="settings-advanced-card">
+      {/* sg-v2.11.0: the Card is the one outer face; a framed disclosure
+          would paint a second card inside it (#713 Q7). */}
       <Collapsible
+        variant="bare"
         open={rawOpen()}
         accessibilityLabel={t("settings.models.advanced")}
         title={t("settings.models.advanced")}
@@ -6403,7 +6410,9 @@ function ModelsDiagnostics() {
   const enforcement = () => store.enforcement();
   return (
     <If when={!!enforcement()}>
+      {/* sg-v2.11.0: nested in AdvancedCard's Card — bare, no second face. */}
       <Collapsible
+        variant="bare"
         open={modelsDiagnosticsOpen()}
         accessibilityLabel={t("settings.models.diagnostics")}
         title={t("settings.models.diagnostics.trigger")}
@@ -6942,7 +6951,10 @@ function PluginDiagnostics() {
   const degraded = () => (hooks()?.dropped ?? 0) > 0 || (hooks()?.failed ?? 0) > 0;
   return (
     <If when={!!hooks()}>
+      {/* sg-v2.11.0: nested in the settings-plugins CardContent — bare, no
+          second face. */}
       <Collapsible
+        variant="bare"
         open={pluginDiagnosticsOpen()}
         accessibilityLabel={t("settings.plugins.diagnostics")}
         title={t("settings.models.diagnostics.trigger")}
@@ -7928,7 +7940,10 @@ function UpdateCard() {
                   </Text>
                 </If>
                 <If when={!updateNative() && canManage()}>
+                  {/* sg-v2.11.0: nested in the settings-update CardContent —
+                      bare, no second face. */}
                   <Collapsible
+                    variant="bare"
                     open={updateAdvancedOpen()}
                     accessibilityLabel="更新镜像设置"
                     title="镜像与自定义清单"

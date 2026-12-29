@@ -30,7 +30,7 @@ test("TUI: vendored Solid Glass renders through the barrel and loads the stock t
   expect([STOCK_BRAND.dark, `${STOCK_BRAND.dark}ff`].some((hex) => brand === `brand=${hex}`)).toBe(true);
   // Solid Glass's own radii (14 card / 11 control).
   expect(texts.find((text) => text.startsWith("radii="))).toBe("radii=14/11");
-  // `sg-v2.10.0` publishes the three layout entries, the generic kit, the
+  // `sg-v2.11.0` publishes the three layout entries, the generic kit, the
   // Batch 1 families (date/time, color, emoji, data collections, toolbar,
   // drawer/scrollbar) and the Batch 2 families (editors; split/dock/nav/title
   // bar; menu): the barrel must forward them; the smoke checks one
@@ -50,7 +50,7 @@ test("TUI: vendored Solid Glass renders through the barrel and loads the stock t
   expect(texts).toContain("scrollbar=function");
   expect(texts).toContain("accordionTrigger=function");
   expect(texts).toContain("accordionPanel=function");
-  expect(texts).toContain("sgVersion=2.10.0");
+  expect(texts).toContain("sgVersion=2.11.0");
   // sg-v2.1.0 additive surface (HUD primitives, HUD material, frameless
   // Windows caption helpers): absent on sg-v1.11.1, so these fail there.
   // sg-v2.1.0 GlassSwitch accessibilityLabel prop: names a bare/visible row by
@@ -98,26 +98,59 @@ test("TUI: vendored Solid Glass renders through the barrel and loads the stock t
   setColorScheme("dark");
 });
 
+test("TUI: sg-v2.11.0 Collapsible faces — framed one panel face, bare adds none", async () => {
+  // sg-v2.11.0 additive optional `variant` (PR #186 `fix-sg-collapsible-bare`;
+  // type `CollapsibleVariant` via the existing `export * from "./kit/navigation"`
+  // — the barrel diff is empty). Rendered through Keel's barrel:
+  // framed (default) root paints one panel() face (14 pt corners + the panel
+  // shadow layers) with the row inset concentric at `concentric(R.card, 6)`
+  // = 8; bare paints no root face (no fill, no shadow, no corners) and the
+  // row takes `R.control` = 11. Non-vacuous: on sg-v2.10.0 `variant` is
+  // ignored (the bare root becomes a framed 14 pt panel and the row 8), so
+  // the bare assertions fail on the previous pin.
+  const app = await open("./solid-glass.collapsible.harness.tsx", { colorScheme: "dark" });
+  const framedRoot = app.viewStyle("id:smoke-collapsible-framed");
+  expect(framedRoot?.cornerRadii).toEqual([14, 14, 14, 14]);
+  expect((framedRoot?.boxShadow ?? []).length).toBe(3);
+  const framedRow = app.viewStyle("id:smoke-collapsible-framed >> role:button[Framed smoke]");
+  expect(framedRow?.cornerRadii).toEqual([8, 8, 8, 8]);
+  expect(framedRow?.boxShadow ?? []).toEqual([]);
+  const bareRoot = app.viewStyle("id:smoke-collapsible-bare");
+  expect(bareRoot?.backgroundColor ?? null).toBe(null);
+  expect(bareRoot?.boxShadow ?? []).toEqual([]);
+  expect(bareRoot?.cornerRadii ?? null).toBe(null);
+  const bareRow = app.viewStyle("id:smoke-collapsible-bare >> role:button[Bare smoke]");
+  expect(bareRow?.cornerRadii).toEqual([11, 11, 11, 11]);
+  expect(bareRow?.boxShadow ?? []).toEqual([]);
+  // The host Card owns the only outer face.
+  const host = app.viewStyle("id:smoke-collapsible-host");
+  expect(host?.cornerRadii).toEqual([14, 14, 14, 14]);
+  expect((host?.boxShadow ?? []).length).toBeGreaterThanOrEqual(1);
+  // Both variants still toggle through their real triggers.
+  expect(app.accessibility("role:button[Bare smoke]")?.expanded).toBe(true);
+  setColorScheme("dark");
+});
+
 test("TUI: the Solid Glass barrel forwards the upstream public export surface", () => {
   // `export *` mirrors the upstream public index, so version metadata, the AI
   // kit and the effects kit are transitively available through Keel's barrel.
   // Assert one representative per group (not an exhaustive name list) so a
   // dropped public re-export fails without tying the test to every upstream
   // symbol.
-  expect(solidGlass.SG_VERSION).toBe("2.10.0");
+  expect(solidGlass.SG_VERSION).toBe("2.11.0");
   expect(solidGlass.SG_RELEASE).toBe(`sg-v${solidGlass.SG_VERSION}`);
   expect(typeof solidGlass.SG_RELEASES_URL).toBe("string");
   expect(typeof solidGlass.Bubble).toBe("function");
   expect(typeof solidGlass.Aurora).toBe("function");
   // Batch 1 families the S3 batches will consume (sg-v1.8.0, pinned here as
-  // sg-v2.10.0): keep one representative per family so a dropped re-export
+  // sg-v2.11.0): keep one representative per family so a dropped re-export
   // fails without freezing every symbol.
   expect(typeof solidGlass.Toolbar).toBe("function");
   expect(typeof solidGlass.DataTable).toBe("function");
   expect(typeof solidGlass.Drawer).toBe("function");
   expect(typeof solidGlass.Scrollbar).toBe("function");
   expect(typeof solidGlass.Calendar).toBe("function");
-  // Batch 2 families (sg-v1.10.0, included in sg-v2.10.0): editors,
+  // Batch 2 families (sg-v1.10.0, included in sg-v2.11.0): editors,
   // layout/navigation wrappers,
   // Accordion parts and Menu.
   expect(typeof solidGlass.Editor).toBe("function");
@@ -134,7 +167,7 @@ test("TUI: the Solid Glass barrel forwards the upstream public export surface", 
   expect(typeof solidGlass.AccordionItem).toBe("function");
   expect(typeof solidGlass.AccordionTrigger).toBe("function");
   expect(typeof solidGlass.AccordionPanel).toBe("function");
-  // sg-v1.11.0 additive exports from page-transition (barrel), kept in sg-v2.10.0: the outgoing
+  // sg-v1.11.0 additive exports from page-transition (barrel), kept in sg-v2.11.0: the outgoing
   // clone scroll anchor helper and the reduced-motion settle rule. Absent on
   // sg-v1.10.1, so these fail on the previous pin.
   expect(typeof solidGlass.cloneTop).toBe("function");
@@ -377,6 +410,26 @@ test("TUI: the Solid Glass barrel forwards the upstream public export surface", 
   // product call site (`web/src` product hits 0), so the accessible-name
   // fallback changes nothing in Keel's product code or tests; the fallback is
   // documented here (component function not rendered in this smoke test).
+  // sg-v2.11.0 is an additive minor on top of sg-v2.10.0: `Collapsible` (PR
+  // #186, `fix-sg-collapsible-bare`) gains optional `variant?: "framed" |
+  // "bare"` (type `CollapsibleVariant`, re-exported through the existing
+  // `export * from "./kit/navigation"` in `src/sg/index.ts`; the barrel diff
+  // is empty because the module was already exported):
+  // `"framed"` (default) draws one `panel()` face with the trigger row inset
+  // 6 pt (`COLLAPSIBLE_FRAME_INSET`) and concentric at `concentric(R.card, 6)`
+  // = 8, icon tile 7; `"bare"` draws no root panel/padding/ring, the row takes
+  // `R.control` = 11 — for embedding in a caller `Card`/dialog that already
+  // provides the outer face (#713 Q7 nested frames). Props/a11y/content
+  // mount/motion unchanged; no theme/motion/runtime change; preview variants
+  // `framed`/`bare`; rule (y) 11 probes + 11 self-test cases → 724
+  // self-checks; 717 tests / 77 files. Keel call-site migration (this bump):
+  // settings.tsx 4 Card-hosted disclosures (`settings-advanced`,
+  // `settings-models-diagnostics`, `settings-plugin-diagnostics`,
+  // `settings-update-advanced`) pass `variant="bare"`; `ModelMetadataDialog`
+  // (`model-advanced`, in a FieldGroup, no outer Card) keeps the default
+  // `framed`. The two rendered smoke disclosures below assert the face
+  // difference (non-vacuous: a framed-only Collapsible fails the bare
+  // assertions, and a bare-default fails the framed assertions).
   // sg-v2.10.0 is an additive minor on top of sg-v2.9.13 with one explicit
   // breaking removal (PR #181 `fix-sg-progressive-blur-regression`, PR #180
   // `fix-sg-small-window-material`, PR #179 `fix-shell-android-back-fallback`,
@@ -445,4 +498,9 @@ test("TUI: the Solid Glass barrel forwards the upstream public export surface", 
   expect(solidGlass.PREVIEW_STATES).toEqual(["default", "hover", "focus", "disabled", "loading", "empty", "error"]);
   expect(typeof solidGlass.resolvePreviewPanelLabels).toBe("function");
   expect(typeof solidGlass.previewGroupEntries).toBe("function");
+  // sg-v2.11.0 additive optional `Collapsible` `variant` (PR #186): the
+  // component is still a function and the variant is a prop only (no new
+  // runtime export — `CollapsibleVariant` is a type, not runtime-inspectable).
+  // The rendered behaviour is asserted in the first test above.
+  expect(typeof solidGlass.Collapsible).toBe("function");
 });
