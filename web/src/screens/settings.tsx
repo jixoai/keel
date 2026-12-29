@@ -3128,7 +3128,7 @@ function ProviderConfigDialog() {
                   icon="search"
                   value={editorLogoPickerQuery()}
                   placeholder={t("settings.provider.logo.pickerSearch")}
-                  size="sm"
+                  size="field"
                   onChange={(value) => editorLogoPickerQuery.set(value)}
                 />
                 <Text
