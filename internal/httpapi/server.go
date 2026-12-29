@@ -1901,11 +1901,11 @@ func writeJSON(w http.ResponseWriter, status int, body any) {
 	// historical json.Marshal path (review P3) and cannot leave a partial body.
 	//
 	// The buffer therefore holds one full copy of the encoded response. The
-	// session event list (the only unbounded response) bypasses writeJSON via
-	// streamingEventList; the remaining writeJSON callers are bounded by their
-	// handler payload, though several (externalList, getTenantUsage,
-	// pendingInputs, media/chat raw) can still be large: those bodies are
-	// buffered whole, same as before #680, and are not a streaming path.
+	// unbounded session event list bypasses writeJSON via streamingEventList;
+	// several remaining writeJSON callers (externalList, getTenantUsage,
+	// pendingInputs, media/chat raw) are unbounded or can stay large: no LIMIT
+	// on ListExternalSessions / full-group SumUsage; bodies are buffered whole,
+	// same as before #680, and are not a streaming path.
 	var buf bytes.Buffer
 	if err := writeJSONStream(&buf, body); err != nil {
 		w.WriteHeader(http.StatusInternalServerError)

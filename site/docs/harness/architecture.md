@@ -253,4 +253,4 @@ This table is the Harness counterpart of the Core's service-graph rule
 (`docs/SERVICE-GRAPH.md` §3): *services may be swapped; services may never
 change the ledger*. When a plugin wants to influence the ledger it must go
 through the kernel's `Commit` like everyone else
-(`internal/kernel/kernel.go:654`).
+(`internal/kernel/kernel.go:797`).

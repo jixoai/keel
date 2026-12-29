@@ -93,7 +93,7 @@ TS spike（pi-durable）已用 7 个 E2E 场景证明以下语义可行（报告
   事件日志总字节数增长。模型上下文只由最新 anchored checkpoint 摘要 + `kept_from_seq`
   之后保留尾部的流式分页解码得到（DB 游标 → `agentcore.Message` → 编码器）；无可用
   checkpoint 时 fail closed 回退到按页流式重建，同样不构造全量 `[]store.Event`。Provider
-  请求体增量编码为管道/分块 body；HTTP 响应仅无界的事件列表逐页流式写回，其余 `writeJSON` 处理器按字段编码后整体缓冲。回归门禁：
+  请求体增量编码为管道/分块 body；HTTP 响应的会话事件列表逐页流式写回，其余 `writeJSON` 处理器按字段编码后整体缓冲，其中若干大型 handler（`externalList`、`getTenantUsage`、`pendingInputs`、`media/chat raw`）仍无界或体量很大（`ListExternalSessions`/`SumUsage` 无 LIMIT，与 #680 前一致）。回归门禁：
   `TestRunAttemptHeapBoundedByCheckpointTail`（~190 MiB 日志 / retained growth ~1.2–1.4 MiB，peak growth ~1.9 MiB，上限 32 MiB）与
   `TestRunPathDoesNotLoadFullLog`。
 

@@ -56,7 +56,7 @@
       "45": "34e0e05a591a88db8eff243640bc614caf8081a340428cb099328d94858e111d",
       "71": "357bba2a614d1748a25c76f25ae6cd1a68189fdb3a55c5a6f997c768661e2d10",
       "172": "c9dcbe1af268d373e264e083d460223f638957214063a93015718a1b26ad1042",
-      "179": "bb477859d634b790ffaf778d4ff77f83154e76f526761e3c4bfac880204af06a",
+      "214": "8156d7f4a43f0fe18f5ccca27b788be7feafc9045d3eaa7ae0f515fadfaa64b5",
       "232": "08021612e09d502430b1394a5130ba4795470b171847b76551ee72d7712ababe",
       "435": "0e210f299e0873e08a12b88d6ee736938034b47f30c994df5b2482c482da4b7b",
       "556": "4685b811180c343e7cfdcf0e0d05153b7f86832a512493b8e68404fe803831e9",
@@ -610,7 +610,7 @@
       "1365": "5e85c7ad10ad74c7c3c9081945088bbe291a1a64e10e8226a8cd511a23d4eb39",
       "1434": "c7bd3b4dafd5cf3605ee14590b736dc713bbbfffc7e40bea1f9f0cc59769ee84",
       "1633": "7fd05adfa7b6a59e79e943d960687639d955fb8d3d85b0eb570b4f9446a17316",
-      "1906": "fe0d6e095d59176f9043dd3df94c5cbe5bff8a30cca44ac8b591aa88d3be1a38"
+      "1906": "a4fdc10b8bc0a24d9ef3b5c6357efca3232de0eed3ad9c272985b7cdbaa48976"
     },
     "internal/httpapi/streamjson.go": {
       "52": "ad55fef1831347d37088f49091626d2496a1e415b6f8f68b4fe80964f30b6625",
@@ -630,8 +630,8 @@
       "330": "e1c77f32cbe91f8a532333f02285220934e46a1042063c0224f98150fac19370",
       "344": "199b9c9a040bbe05e9aeb086eda22d7c3b7f62e8ef9b977dc04aaa0e6fbefb13",
       "393": "e77b8eefb489cc04bd8d9830a32680cc23a35eedb189314027715a8d53ea7658",
-      "647": "5ae3ca40b3c7fec1503e4149ff69ca1a1aad94cd90218db8f76f72d9c5026905",
-      "654": "27487e6f32e1cdd96e910573bd693d2dd61f3b14b1884535ee2968b3e8b73767"
+      "756": "c08143e88ebbded2bb94c19471baefac6ea4173b258aab55aae1e800ed5a2d26",
+      "797": "3e806b4dc93ff492e78effcf1a5e4022889e1af6ab778883bf65e3a61146d2ab"
     },
     "internal/kernel/lease.go": {
       "16": "3accec3f26f0a5f65ba77c8a1d884bc5b4c5485af6fec06689158afc63fc9026",
@@ -1106,10 +1106,10 @@
     "docs/core/extend/embed-runtime.md": [
       "cmd/runtime/main.go:71",
       "cmd/runtime/main.go:172",
-      "cmd/runtime/main.go:179",
+      "cmd/runtime/main.go:214",
       "cmd/runtime/main.go:435",
       "cmd/runtime/main.go:556",
-      "internal/kernel/kernel.go:647",
+      "internal/kernel/kernel.go:756",
       "internal/servicehost/host.go:74",
       "internal/servicehost/host.go:161",
       "internal/servicehost/host.go:254",
@@ -1532,7 +1532,7 @@
       "internal/harnessext/plugin_manager_ops.go:447",
       "internal/harnessext/plugin_manager_ops.go:504",
       "internal/harnessext/streamtee.go:28",
-      "internal/kernel/kernel.go:654",
+      "internal/kernel/kernel.go:797",
       "internal/kernel/validate.go:46",
       "internal/loadout/loadout.go:63",
       "internal/servicegraph/engine.go:270",
@@ -2013,10 +2013,10 @@
     "docs/zh/core/extend/embed-runtime.md": [
       "cmd/runtime/main.go:71",
       "cmd/runtime/main.go:172",
-      "cmd/runtime/main.go:179",
+      "cmd/runtime/main.go:214",
       "cmd/runtime/main.go:435",
       "cmd/runtime/main.go:556",
-      "internal/kernel/kernel.go:647",
+      "internal/kernel/kernel.go:756",
       "internal/servicehost/host.go:74",
       "internal/servicehost/host.go:161",
       "internal/servicehost/host.go:254",
@@ -2437,7 +2437,7 @@
       "internal/harnessext/plugin_manager_ops.go:447",
       "internal/harnessext/plugin_manager_ops.go:504",
       "internal/harnessext/streamtee.go:28",
-      "internal/kernel/kernel.go:654",
+      "internal/kernel/kernel.go:797",
       "internal/kernel/validate.go:46",
       "internal/loadout/loadout.go:63",
       "internal/servicegraph/engine.go:270",
