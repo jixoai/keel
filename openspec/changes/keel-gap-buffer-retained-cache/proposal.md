@@ -29,11 +29,18 @@ so the tail turn loses its assistant text (`assistantOutput` becomes
   `finally` and never set during `hydrateWindow` replay (those paths rebuild
   the cache themselves). Flushed events already passed the projection's
   insert-time cut/open-tail guards and stay bounded by `truncateRetainedCache`.
-- `window.test.ts`: regression test delivering out-of-order live
+  The `applyNewerPage` non-cut branch (loadNewer at the live tail) also calls
+  the engine's windowed `applyMany` per-event path instead of
+  `projection.applyMany` directly, so gap-buffer events flushed while applying
+  a newer page are retained the same way.
+- `window.test.ts`: two regression tests — (1) out-of-order live
   `assistant.message` then `user.message` at the live tail, asserting after
   `loadOlder()` that the tail turn keeps `visibleInputs` and `assistantOutput`
-  and that `retainedEventCount()` includes both events. Fails on base with
-  `assistantOutput: undefined`, passes with the fix.
+  and that `retainedEventCount()` includes both events (fails on base with
+  `assistantOutput: undefined`); (2) `loadNewer()` at the live tail whose
+  page flushes a buffered live event, asserting the flushed event is in the
+  retained cache and survives a following `loadOlder()` (fails on base with
+  the cache missing the flushed event).
 - No projection API change; no behavior change to live slides, resync
   (`applyMany`) or in-order applies.
 

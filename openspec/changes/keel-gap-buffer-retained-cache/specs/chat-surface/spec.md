@@ -23,6 +23,12 @@ tail turn whose assistant event arrived out of order and was flushed.
 - **THEN** the tail turn keeps its visible input and assistant text, and the
   retained event cache contains both the trigger and the flushed event
 
+#### Scenario: a newer page flushes a buffered live event
+- **WHEN** `loadNewer()` runs at the live tail and the page events flush a
+  later live event from the gap buffer
+- **THEN** both the page events and the flushed live event enter the retained
+  cache, and a following `loadOlder()` keeps the tail turn's assistant text
+
 #### Scenario: hydrated window replay is not double-collected
 - **WHEN** an initial page, older page or newer page rebuilds the window
   through `hydrateWindow`

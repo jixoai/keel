@@ -15,6 +15,10 @@
       `onApplied` events per `projection.apply` call while `windowedAttached`
       and call `rememberEvents(collected)` on `"applied"`; never collect during
       `hydrateWindow` replay.
+- [x] 2.3 Fix the `applyNewerPage` non-cut (live tail) branch to use the
+      engine's windowed per-event `applyMany` path, so a newer page that
+      flushes a buffered live event retains the flushed event too; add
+      regression test and prove it fails on head `61b7e736a`.
 - [x] 3.1 Run `bun test packages/chat-surface` (all pass) and
       `git diff --check`.
 - [x] 3.2 Validate the change with `openspec validate --strict`.

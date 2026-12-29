@@ -1010,7 +1010,6 @@ export class ChatSurfaceEngine implements SurfaceEngine {
   private applyNewerPage(page: EventPage): number {
     if (page.events.length === 0) return 0;
     const cutActive = this.projection.retainedCutExclusive() > 0 || this.gapCursorSeq > 0;
-    let added: number;
     if (cutActive) {
       const oldFirstOrdinal = this.projection.firstOrdinal();
       const oldOldestSeq = this.projection.oldestRetainedSeq();
@@ -1033,15 +1032,14 @@ export class ChatSurfaceEngine implements SurfaceEngine {
       });
       this.retainedEventCache = [];
       this.rememberEvents(merged);
-      added = pageTurnCount;
       this.notify();
-      return added;
+      return pageTurnCount;
     }
-    added = this.projection.applyMany(page.events);
-    if (added > 0) {
-      this.rememberEvents(page.events);
-      this.notify();
-    }
+    // At the live tail the page goes through the engine's windowed applyMany
+    // path (the same per-event path a resync page and a live frame take), so
+    // events flushed out of the projection's gap buffer while applying the
+    // page are retained alongside the page events (jixoai/keel#695).
+    this.applyMany(page.events);
     return countTurnBoundaries(page.events);
   }
 
