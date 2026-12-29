@@ -11,8 +11,8 @@ package httpapi
 //     (delegating custom marshalers to json.Marshal as one bounded unit).
 //     writeJSON calls it into a bytes.Buffer so marshal errors still map to
 //     500 before the status line; the buffer holds the whole encoded body for
-//     the handlers that still use writeJSON (several can be large, e.g.
-//     externalList, getTenantUsage, pendingInputs, media/chat raw);
+//     the handlers that still use writeJSON (several can be large or
+//     unbounded, e.g. externalList, getTenantUsage, pendingInputs, media/chat raw);
 //   - streamingEventList streams the events page by page (keyset cursor inside
 //     the requested page budget), marshalling each event individually and
 //     never holding a []store.Event or the whole encoded response.

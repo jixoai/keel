@@ -1,8 +1,8 @@
 package httpapi
 
 // Streamed JSON responses (issue #680): the event list writes events page by
-// page directly to the response writer and writeJSON encodes recursively
-// without materialising the whole document.
+// page directly to the response writer, while writeJSON encodes recursively
+// into a bytes.Buffer and buffers the whole encoded document before writing.
 
 import (
 	"bytes"

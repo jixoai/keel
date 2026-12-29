@@ -219,4 +219,4 @@ queue/guide 状态是事件驱动的，停止只有 `run.finished` 才算确认
 
 这张表是 Core 服务图规则的 Harness 版（`docs/SERVICE-GRAPH.md` §3）：*服务可以换，服务不能
 改账本*。插件若想影响账本，就必须像所有人一样走内核的 `Commit`
-（`internal/kernel/kernel.go:654`）。
+（`internal/kernel/kernel.go:797`）。

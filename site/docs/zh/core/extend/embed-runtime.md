@@ -41,7 +41,7 @@ Go 的 `internal/` 规则意味着这些包只能被模块 `github.com/jixoai/ke
 2. `kernel.NewSQLite(st, ...)` —— 应用租户文件迁移并绑定 SQLite 内核日志存储
    （`cmd/runtime/main.go:172`）。
 3. `kernel.New(kernelLog, kernel.Options{Audit, Limits, OnCommit})` —— 账本对象；`OnCommit` 在不阻塞
-   写路径的前提下喂指标（`cmd/runtime/main.go:179`、`internal/kernel/kernel.go:647`）。
+   写路径的前提下喂指标（`cmd/runtime/main.go:214`、`internal/kernel/kernel.go:756`）。
 4. `servicehost.Boot(ctx, cfg)` —— 从租户文档解析默认 loadout，经服务图引擎应用，断言运行路径服务
    全部 `ACTIVE`，并启动回收过期代际的宿主 ticker（`cmd/runtime/main.go:435`、
    `internal/servicehost/host.go:254`）。
