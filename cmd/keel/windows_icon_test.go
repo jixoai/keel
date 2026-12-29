@@ -5,6 +5,8 @@ import (
 	"debug/pe"
 	"encoding/binary"
 	"fmt"
+	"image/png"
+	"sort"
 	"testing"
 )
 
@@ -89,6 +91,110 @@ func TestWindowsIconResourceObject(t *testing.T) {
 			t.Errorf("icon resource has no %dpx image; sizes = %v", want, sizes)
 		}
 	}
+}
+
+// The icon must be the macOS-style squircle, not a full-bleed Windows square
+// (issue #702). File-level proof: every RT_ICON payload keeps alpha, so each
+// size has transparent corners (alpha 0) and an opaque center (alpha 255):
+// 16/24/32/48/64 are 32-bit DIBs, 128/256 are PNGs. A regenerated syso from a
+// full-bleed square source fails here in `go test ./cmd/keel`.
+func TestWindowsIconAlpha(t *testing.T) {
+	const path = "rsrc_windows_amd64.syso"
+	f, err := pe.Open(path)
+	if err != nil {
+		t.Fatalf("%s: %v (run `go run ./scripts/gen-win-icon`)", path, err)
+	}
+	defer f.Close()
+	raw, err := f.Sections[0].Data()
+	if err != nil {
+		t.Fatal(err)
+	}
+	resources, err := parseIconResourceSection(raw, 0)
+	if err != nil {
+		t.Fatalf("parse .rsrc: %v", err)
+	}
+	icons := map[uint32][]byte{}
+	for _, r := range resources {
+		if r.typ == 3 {
+			icons[r.name] = r.data
+		}
+	}
+	if len(icons) != 7 {
+		t.Fatalf("RT_ICON entries = %d, want 7", len(icons))
+	}
+	sawDIB := map[int]bool{}
+	sawPNG := map[int]bool{}
+	for id, payload := range icons {
+		w, h, kind, err := iconDimensions(payload)
+		if err != nil {
+			t.Fatalf("RT_ICON %d: %v", id, err)
+		}
+		alpha := map[[2]int]uint8{}
+		switch kind {
+		case "dib":
+			// 32-bit BGRA bottom-up rows plus a 1-bit AND mask; row y of the
+			// image lives at byte 40 + (h-1-row)*w*4, alpha is the 4th byte.
+			if len(payload) < 40+w*h*4 {
+				t.Fatalf("RT_ICON %d: DIB payload %d bytes too short for %dx%d", id, len(payload), w, h)
+			}
+			at := func(x, y int) uint8 {
+				return payload[40+((h-y-1)*w+x)*4+3]
+			}
+			alpha[[2]int{0, 0}] = at(0, 0)
+			alpha[[2]int{w - 1, 0}] = at(w-1, 0)
+			alpha[[2]int{0, h - 1}] = at(0, h-1)
+			alpha[[2]int{w - 1, h - 1}] = at(w-1, h-1)
+			alpha[[2]int{w / 2, h / 2}] = at(w/2, h/2)
+			sawDIB[w] = true
+		case "png":
+			img, err := png.Decode(bytes.NewReader(payload))
+			if err != nil {
+				t.Fatalf("RT_ICON %d: decode PNG: %v", id, err)
+			}
+			if img.Bounds().Dx() != w || img.Bounds().Dy() != h {
+				t.Fatalf("RT_ICON %d: PNG decodes to %v, header says %dx%d", id, img.Bounds(), w, h)
+			}
+			at := func(x, y int) uint8 {
+				_, _, _, a := img.At(x, y).RGBA()
+				return uint8(a >> 8)
+			}
+			alpha[[2]int{0, 0}] = at(0, 0)
+			alpha[[2]int{w - 1, 0}] = at(w-1, 0)
+			alpha[[2]int{0, h - 1}] = at(0, h-1)
+			alpha[[2]int{w - 1, h - 1}] = at(w-1, h-1)
+			alpha[[2]int{w / 2, h / 2}] = at(w/2, h/2)
+			sawPNG[w] = true
+		default:
+			t.Fatalf("RT_ICON %d: unexpected payload kind %q", id, kind)
+		}
+		for _, corner := range [][2]int{{0, 0}, {w - 1, 0}, {0, h - 1}, {w - 1, h - 1}} {
+			if got := alpha[corner]; got != 0 {
+				t.Errorf("RT_ICON %d (%dx%d %s): corner %v alpha = %d, want 0 (macOS-style squircle, not full-bleed)", id, w, h, kind, corner, got)
+			}
+		}
+		if got := alpha[[2]int{w / 2, h / 2}]; got != 255 {
+			t.Errorf("RT_ICON %d (%dx%d %s): center alpha = %d, want 255", id, w, h, kind, got)
+		}
+	}
+	for _, want := range []int{16, 24, 32, 48, 64} {
+		if !sawDIB[want] {
+			t.Errorf("no %dpx DIB payload (have DIB sizes %v, PNG sizes %v)", want, keys(sawDIB), keys(sawPNG))
+		}
+	}
+	for _, want := range []int{128, 256} {
+		if !sawPNG[want] {
+			t.Errorf("no %dpx PNG payload (have DIB sizes %v, PNG sizes %v)", want, keys(sawDIB), keys(sawPNG))
+		}
+	}
+}
+
+func keys(m map[int]bool) []int {
+	out := make([]int, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	sort.Ints(out)
+	return out
 }
 
 type iconResource struct {

@@ -16,18 +16,20 @@ Glass material on a deep-sea vertical gradient.
 - **Ribs** (`keel-ribs`): two mirrored pairs of cubic hull frames, 96 pt round
   stroke, `#54d2a4` (the dark brand colour of `web/theme.solid-glass.json`).
   Automatic fill, specular automatic, translucency 20%, neutral shadow 55%.
-  The committed layer is the outlined copy (`vitro fix strokes`), so iOS 26
-  never fills the SVG strokes.
+  The committed ribs layer is the outlined copy (`Assets/keel-ribs-outlined.svg`,
+  produced by `vitro fix strokes`), so iOS 26 never fills the SVG strokes; the
+  spine is a single straight stroke (`Assets/keel-spine.svg`, byte-identical to
+  `src/keel-spine.svg`) and needs no outline.
 - **Background**: `linear:#1B6A56,#07241E` top-to-bottom (deep sea). In Dark the
   system replaces the document background with its own system dark base.
 - Two visible groups in every appearance (the Xcode limit is four); iOS and
   macOS share one design (`squares: shared`).
 
-Directions considered (renders in `/private/tmp/icon-vitro-work/sketch/`):
-straight-stroke glass-upgraded original (A), 2- and 3-pair ribcages (B/D/E/F/H),
-swept wishbone (C), continuous arcs (G), and upward hooks (I/J). J's curve
-(readable as hull frames *and* clean at 16 px) with the deep-sea background was
-chosen.
+Directions considered (throwaway sketches, not committed): straight-stroke
+glass-upgraded original (A), 2- and 3-pair ribcages (B/D/E/F/H), swept wishbone
+(C), continuous arcs (G), and upward hooks (I/J). J's curve (readable as hull
+frames *and* clean at 16 px) with the deep-sea background was chosen; the
+committed result is `keel.icon`.
 
 ## Files
 
@@ -36,8 +38,8 @@ chosen.
 | `src/keel-spine.svg`, `src/keel-ribs.svg` | Layer artwork on the 1024 pt canvas (source strokes; same geometry as the flat marks in `scripts/keel-brand.mjs`) |
 | `keel.icon/` | Committed Icon Composer document (`icon.json` + `Assets/`) |
 | `build.sh` | Reproducible pipeline: `vitro new` → `set` materials/appearances → `fix strokes` → `check --strict` → `export iconset` → `sips` sRGB 8-bit → `iconutil` `.icns` → `node scripts/keel-brand.mjs` |
-| `../app-icon-vitro/` | Generated before/after evidence board (`index.html`, `report.json`, renders) via `node scripts/app-icon-vitro-evidence.mjs` |
-| `scripts/app-icon-vitro-evidence.mjs` | Evidence generator |
+| `../app-icon-vitro/` | Generated before/after evidence board (`index.html`, `report.json`, renders) via `node scripts/app-icon-vitro-evidence.mjs`; `report.json` records `codeCommit` (the product commit it was generated from), the syso RT_ICON alpha table, and the `keel.icns` roundtrip (10 reps, 1024 rep pixel-identical to `web/icon.png`) |
+| `scripts/app-icon-vitro-evidence.mjs` | Evidence generator; `--check` re-verifies report/assets/syso/icns in pure Node (CI `gates` job) |
 
 ## Regenerate
 

@@ -37,8 +37,8 @@
 - [x] 3.1 `design/app-icon/README.md`（概念、文件、重生成命令、各平台消费表）、
   `design/UI-DIRECTION.md`、`docs/RELEASE.md`、`web/README.md`、`NEEDS.md` 更新。
 - [x] 3.2 `scripts/app-icon-vitro-evidence.mjs` 生成 `design/app-icon-vitro/`
-  （before/after 1024/128/32、六外观、真实 16/32 px、OS 26、amber tint、Windows 256
-  payload、`report.json` 4/4 checks）。
+  （before/after 1024/128/32/16、六外观、真实 16/32 px、OS 26、青色 tint、Windows 128/256
+  payload、`keel.icns` 往返、`report.json` 4/4 checks、`codeCommit`）。
 
 ## 4. 门禁
 
@@ -46,6 +46,7 @@
 - [x] 4.2 `go test ./cmd/keel -run 'TestWindowsIconResourceObject|TestEnsureRuntime|TestInstallMacAppStagesLayout|TestInstallInfoPlist' -count=1`。
 - [x] 4.3 `go run ./scripts/verify-pe-icon` 对 `GOOS=windows` 构建产物。
 - [x] 4.4 `node site/scripts/check-citations.mjs`、`node site/scripts/parity.mjs`、`git diff --check`。
+- [x] 4.5 CI 防回退：`cmd/keel/windows_icon_test.go` 的 `TestWindowsIconAlpha` 在 `go test ./...` 的 gates/race job 中默认执行；`scripts/verify-pe-icon` 增加角/中心 alpha 检查；`ci.yml` gates 增加 `node scripts/keel-brand.mjs --self-test` + `--check` 与 `node scripts/app-icon-vitro-evidence.mjs --check`（纯 Node）。
 
 ## 5. 遗留（需真机/发布构建，记入 NEEDS.md）
 

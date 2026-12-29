@@ -4,7 +4,9 @@
 //
 // It reads IMAGE_DIRECTORY_ENTRY_RESOURCE, walks the resource directory, and
 // cross-checks every RT_GROUP_ICON entry against its RT_ICON payload (bytes,
-// dimensions, encoding). Use it after a release build:
+// dimensions, encoding), including the macOS-style squircle alpha contract:
+// every icon size keeps transparent corners (alpha 0) and an opaque center
+// (alpha 255). Use it after a release build:
 //
 //	go run ./scripts/gen-win-icon
 //	GOOS=windows GOARCH=amd64 go build -o /tmp/keel.exe ./cmd/keel
@@ -19,6 +21,7 @@ import (
 	"debug/pe"
 	"encoding/binary"
 	"fmt"
+	"image/png"
 	"os"
 	"sort"
 )
@@ -153,8 +156,11 @@ func verify(path string) error {
 			if w != want || h != want {
 				return fmt.Errorf("RT_ICON %d is %dx%d but the group says %dx%d", e.id, w, h, want, want)
 			}
+			if err := checkAlpha(payload, w, h, kind); err != nil {
+				return fmt.Errorf("RT_ICON %d (%dx%d %s): %w", e.id, w, h, kind, err)
+			}
 			sizes[w] = true
-			fmt.Printf("    RT_ICON %d: %dx%d %s %d bytes\n", e.id, w, h, kind, len(payload))
+			fmt.Printf("    RT_ICON %d: %dx%d %s %d bytes (corners alpha 0, center alpha 255)\n", e.id, w, h, kind, len(payload))
 		}
 	}
 	for _, required := range []int{16, 256} {
@@ -163,6 +169,47 @@ func verify(path string) error {
 		}
 	}
 	fmt.Printf("  ok: %d sizes present, 16..256\n", len(sizes))
+	return nil
+}
+
+// checkAlpha asserts the squircle shape survives the PE resource: every payload
+// keeps alpha, so the four corners are transparent (alpha 0) and the center is
+// opaque (alpha 255). DIBs are 32-bit BGRA bottom-up rows; PNGs are decoded.
+func checkAlpha(payload []byte, w, h int, kind string) error {
+	alphaAt := func(x, y int) (uint8, error) {
+		if kind == "dib" {
+			if len(payload) < 40+w*h*4 {
+				return 0, fmt.Errorf("DIB payload %d bytes too short for %dx%d", len(payload), w, h)
+			}
+			return payload[40+((h-y-1)*w+x)*4+3], nil
+		}
+		img, err := png.Decode(bytes.NewReader(payload))
+		if err != nil {
+			return 0, fmt.Errorf("decode PNG: %w", err)
+		}
+		if img.Bounds().Dx() != w || img.Bounds().Dy() != h {
+			return 0, fmt.Errorf("PNG decodes to %v, header says %dx%d", img.Bounds(), w, h)
+		}
+		_, _, _, a := img.At(x, y).RGBA()
+		return uint8(a >> 8), nil
+	}
+	corners := [][2]int{{0, 0}, {w - 1, 0}, {0, h - 1}, {w - 1, h - 1}}
+	for _, c := range corners {
+		a, err := alphaAt(c[0], c[1])
+		if err != nil {
+			return err
+		}
+		if a != 0 {
+			return fmt.Errorf("corner %v alpha = %d, want 0 (macOS-style squircle, not a full-bleed square)", c, a)
+		}
+	}
+	a, err := alphaAt(w/2, h/2)
+	if err != nil {
+		return err
+	}
+	if a != 255 {
+		return fmt.Errorf("center alpha = %d, want 255", a)
+	}
 	return nil
 }
 

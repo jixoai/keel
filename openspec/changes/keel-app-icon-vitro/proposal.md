@@ -37,7 +37,7 @@ Windows 外层 `keel.exe` `.syso` 的唯一来源。另外 macOS 外层 `~/Appli
   `stageMacApp` 复制到 `Contents/Resources/icon.icns`），`Info.plist` 声明
   `CFBundleIconFile=icon`。
 - 证据：`design/app-icon-vitro/`（`scripts/app-icon-vitro-evidence.mjs` 生成 before/after
-  1024/128/32、六外观、真实 16/32 px 渲染、OS 26、amber tint、Windows 256 payload、
+  1024/128/32/16、六外观、真实 16/32 px 渲染、OS 26、青色 tint（`--tint 0.6,0.9`）、Windows 128/256 payload、`keel.icns` 往返、
   4 项可证伪 checks）。
 
 ## 不在本次范围

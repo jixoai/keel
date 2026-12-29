@@ -36,14 +36,21 @@ the macOS-style squircle, not a full-bleed square. The Windows NSH client
 
 #### Scenario: Windows icon corners stay transparent
 
-- **WHEN** the committed `.syso` is parsed and its DIB corner pixels are read
-- **THEN** every DIB size (16, 24, 32, 48, 64) has alpha 0 at all four corners
-- **AND** the PE built for windows/amd64 passes `go run ./scripts/verify-pe-icon`
-  with all seven sizes present
+- **WHEN** CI runs `go test ./cmd/keel` (`TestWindowsIconAlpha`) on the committed `.syso`
+- **THEN** it parses all seven RT_ICON payloads: every DIB size (16, 24, 32, 48, 64) and
+  PNG size (128, 256) has alpha 0 at all four corners and alpha 255 at its center
+- **AND** `go run ./scripts/verify-pe-icon` on the built windows/amd64 PE applies the
+  same alpha check and requires all seven sizes
+- **AND** `node scripts/app-icon-vitro-evidence.mjs --check` re-verifies the same
+  contract in pure Node, plus the `keel.icns` roundtrip (10 reps, corners alpha 0,
+  1024 rep pixel-identical to `web/icon.png`)
 
 #### Scenario: brand marks keep one glyph geometry
 
-- **WHEN** `node scripts/keel-brand.mjs --check` runs
+- **WHEN** CI runs `node scripts/keel-brand.mjs --self-test` and `--check`
 - **THEN** the flat vector marks, tray template, favicon and manifest match the
   committed files and the manifest records the Vitro app-icon source and the
   sha256 of every brand asset
+- **AND** `node scripts/app-icon-vitro-evidence.mjs --check` confirms `report.json`
+  records a full `codeCommit` equal to the product commit, its asset hashes still
+  match, and no absolute machine path appears in the report or board
