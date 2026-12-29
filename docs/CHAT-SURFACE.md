@@ -459,11 +459,13 @@ engine.disconnect();
   客户端优先用服务端值，缺失时由 `lastOrdinal` 与页内边界数或当前窗口推算；每页的非 guide
   `user.message` 边界 seq 映射到绝对 ordinal（`ordinalsBySeq`），保留 turn 跨重建保持原 ordinal，
   锚定到边界的 turn 取该边界 ordinal，live/resync 新边界从已知会话 turn 数（`knownTurnCount`）
-  递增，窗口滑动或补 gap 不重编号、不重复；`manual_compact` 维护 turn 与未锚定 turn 不是会话
-  边界，不消耗/不推进会话 ordinal，取负数递减的非会话展示值；无 `user.message` 的隐式单段
-  会话保持服务端 ordinal 1。**guide 输入不构成 turn 边界**（服务端 `LoadTurnBoundaries`/
-  `CountTurnBoundaries` 与客户端 `isTurnBoundaryEvent` 一致排除 `delivery="guide"`）。
-  仅展示用。
+  递增，窗口滑动或补 gap 不重编号、不重复；`manual_compact` 维护 turn、未锚定 turn 以及无新
+  `user.message` 的 assistant-only 续跑 turn（`origin=goal_continuation`，如 `POST /run` 重试）
+  不是会话边界，不消耗/不推进会话 ordinal，取负数递减的非会话值；UI 只对正数会话 ordinal 渲染
+  `#N`（`messages.tsx` 的 `ordinalDetail()` 在 `ordinal <= 0` 时省略 header detail，单测钉住），
+  因此不会显示 `#-1`；无 `user.message` 的隐式单段会话保持服务端 ordinal 1。**guide 输入不
+  构成 turn 边界**（服务端 `LoadTurnBoundaries`/`CountTurnBoundaries` 与客户端
+  `isTurnBoundaryEvent` 一致排除 `delivery="guide"`）。仅展示用。
 - live 尾帧在窗口被翻到旧侧时仍会落地：以 `keep="newest"` 滑到最新侧（最旧 turn 离开窗口），
   并在保留前缀与最新 tail 之间留下可补的 gap（`hasNewer=true`、`tailBoundarySeq`、`gapCursor()`），
   `loadNewer` 按缺口游标分段补齐，不会把跨 gap 的事件伪装成连续窗口。

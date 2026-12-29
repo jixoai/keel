@@ -61,10 +61,11 @@ Retained memory MUST scale with the window size, not total session length.
   exists after the tail or inside a gap fill, alongside a live queue turn, or
   a session has no `user.message` (one implicit segment), or a guide input
   merges into the running turn
-- **THEN** the maintenance/unanchored turn takes a non-session negative
-  display value, the implicit turn keeps server ordinal 1, guide inputs are
-  not counted as boundaries (server and client agree), and every real
-  `user.message` turn keeps its true absolute ordinal
+- **THEN** the maintenance/unanchored or assistant-only continuation turn
+  takes a non-session negative display value the UI does not render as `#N`,
+  the implicit turn keeps server ordinal 1, guide inputs are not counted as
+  boundaries (server and client agree), and every real `user.message` turn
+  keeps its true absolute ordinal
 
 ### Requirement: Full hydrate API preserved
 

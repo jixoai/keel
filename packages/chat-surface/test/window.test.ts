@@ -536,6 +536,60 @@ describe("windowed mode", () => {
     engine.disconnect();
   });
 
+  test("assistant-only continuation turn gets a non-session ordinal and does not shift the next live turn", async () => {
+    // A retry/run endpoint can commit assistant.message with no new user.message
+    // (owedTurn): the turn has inputs=[] and is not a server turn boundary.
+    const events: WireEvent[] = [
+      userMessage(1, "question 1", { requestId: "r1" }),
+      assistantMessage(2, { text: "attempt failed", inputSeqs: [1], stopReason: "error" }),
+      runFinished(3, { stopReason: "error" }),
+      assistantMessage(4, { text: "recovered answer", inputSeqs: [1] }),
+      runFinished(5, { stopReason: "done" }),
+    ];
+    const source = new PagedFakeSource(events);
+    const engine = new ChatSurfaceEngine({ sessionId: "s-goal-cont", windowTurns: 100, pageTurns: 100 });
+    await engine.attachWindowed(source, { pageTurns: 100, windowTurns: 100 });
+    const recovery = engine.view().turns.find((t) => t.assistantOutput === "recovered answer");
+    expect(recovery).toBeDefined();
+    expect(recovery!.origin).toBe("goal_continuation");
+    // Non-session value (the UI omits the `#N` header detail for ordinal <= 0).
+    expect(recovery!.ordinal).toBeLessThanOrEqual(0);
+    expect(engine.view().turns[0]!.ordinal).toBe(1);
+    // A live queue turn after the recovery is still server turn 2, not shifted.
+    const live = [
+      userMessage(6, "question 2", { requestId: "r2" }),
+      assistantMessage(7, { text: "answer 2", inputSeqs: [6] }),
+      runFinished(8, { stopReason: "done" }),
+    ];
+    for (const event of live) {
+      source.events.push(event);
+      source.emit(event);
+    }
+    const q2 = engine.view().turns.find((t) => t.visibleInputs.some((input) => input.text === "question 2"));
+    expect(q2?.ordinal).toBe(2);
+    engine.disconnect();
+  });
+
+  test("implicit multi-run session keeps non-session ordinals for later assistant-only runs", async () => {
+    const events: WireEvent[] = [
+      assistantMessage(1, { text: "first implicit", inputSeqs: [] }),
+      runFinished(2, { stopReason: "done" }),
+      assistantMessage(3, { text: "second implicit", inputSeqs: [] }),
+      runFinished(4, { stopReason: "done" }),
+    ];
+    const source = new PagedFakeSource(events);
+    const engine = new ChatSurfaceEngine({ sessionId: "s-implicit-multi", windowTurns: 100, pageTurns: 100 });
+    await engine.attachWindowed(source, { pageTurns: 100, windowTurns: 100 });
+    const turns = engine.view().turns;
+    expect(turns).toHaveLength(2);
+    // The server reports one implicit segment (firstOrdinal=lastOrdinal=1): the
+    // first turn keeps ordinal 1, the second assistant-only run is not a
+    // boundary and takes a non-session value instead of colliding with #1.
+    expect(turns[0]!.ordinal).toBe(1);
+    expect(turns[1]!.ordinal).toBeLessThanOrEqual(0);
+    engine.disconnect();
+  });
+
   test("guide inputs merge into the running turn and do not shift session ordinals", async () => {
     const events: WireEvent[] = [
       userMessage(1, "question 1", { requestId: "r1" }),

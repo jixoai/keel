@@ -230,10 +230,14 @@ export interface WindowState {
   that boundary's absolute ordinal; a live non-guide `user.message` beyond the
   known set gets `floor + 1` as its boundary ordinal (so both an immediate turn
   and a later queue-drain turn read the same value). Turns that are NOT session
-  turn boundaries — `manual_compact` maintenance turns and unanchored turns —
-  never consume or shift a session ordinal; they take a negative,
-  decreasing non-session display value (never rendered; `manual_compact` turns
-  render as a maintenance row, not an assistant header). An implicit
+  turn boundaries — `manual_compact` maintenance turns, unanchored turns and
+  assistant-only continuation turns (`origin=goal_continuation`, no new
+  `user.message`) — never consume or shift a session ordinal; they take a
+  negative, decreasing non-session ordinal. The UI prints `#N` only for a
+  positive session ordinal: `AssistantHeader` omits the detail when
+  `ordinal <= 0` (`ordinalDetail()` in `web/src/screens/messages.tsx`, unit
+  tested), and `manual_compact` turns render as a maintenance row rather than
+  an assistant header. An implicit
   no-boundary session (`Sessions without user.message page as one segment`)
   keeps the server's ordinal 1 for its single turn. Sources without ordinal
   metadata keep the legacy sequential window numbering.

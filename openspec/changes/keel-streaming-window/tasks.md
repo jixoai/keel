@@ -198,3 +198,9 @@
         projection) share the non-guide `user.message` rule.
       - P3: `knownTurnCount` floor path pinned by mutation (disabling it now
         fails the ordinal tests).
+- [x] 7.13 Review round 4 (delta-3, head `85a02b43e`):
+      - P2 assistant-only / `goal_continuation` turns kept internal negative
+        non-session ordinals; UI header detail is `ordinalDetail(ordinal)`
+        which omits `#N` when `ordinal <= 0` (no `#-1`); design.md "never
+        rendered" claim aligned; tests for assistant-only recovery turn (+
+        live q2 stays #2), implicit multi-run, and `ordinalDetail` unit.
