@@ -21,7 +21,11 @@ const sectionFilter = signal<PreviewSection | "all">((() => {
   const requested = params.get("section");
   const entry = COMPONENTS_MANIFEST.find((item) => item.id === params.get("entry"));
   if (entry) return entry.section;
-  return isPreviewSection(requested) ? requested : "all";
+  // A Weight deep link (`?entry=books.run`) is not in COMPONENTS_MANIFEST:
+  // keep it visible in the unfiltered catalog instead of falling back to the
+  // first section when a `?section=` is also present.
+  if (!params.get("entry") && isPreviewSection(requested)) return requested;
+  return "all";
 })());
 const scheme = signal<"dark" | "light">(params.get("theme") === "light" ? "light" : "dark");
 const singleOverlayControl = parseOverlayControl(params.toString());
@@ -85,8 +89,8 @@ function Choice(props: { label: string; value: string; values: string[]; onChang
  * host keeps a section-scoped entry list for a reviewer scanning one group). */
 function SectionEntries(props: { entries: readonly PreviewCatalogEntry[] }) {
   return (
-    <View testID="preview-review-scroll" style={{ flex: 1, minHeight: 0 }}>
-      <Scroll style={{ flex: 1 }} contentStyle={{ padding: space.xl, gap: space.md, paddingBottom: space.xl + DOCK_HEIGHT + DOCK_RAMP_HEIGHT }}>
+    <View style={{ flex: 1, minHeight: 0 }}>
+      <Scroll testID="preview-review-scroll" style={{ flex: 1 }} contentStyle={{ padding: space.xl, gap: space.md, paddingBottom: space.xl + DOCK_HEIGHT + DOCK_RAMP_HEIGHT }}>
         <Text testID="preview-review-count" style={{ fontSize: typeScale.sm, fontWeight: weight.semibold, color: color.foreground }}>
           {`${props.entries.length} 项 · Keel-Weights 每个状态机状态可在面板上方 Variant/State 切换`}
         </Text>

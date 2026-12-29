@@ -3,6 +3,12 @@
 // drives the real sg State/Variant pickers; the generic state face reads the
 // WeightMeta registry at runtime (not a copied list or a static bitmap).
 import { expect, open, test } from "nsh/test";
+import { weightRegistry } from "../src/weights/registry";
+
+/** The registry at this head: books (11) + example (1) = 12. The status dock
+ * asserts the live count, so a sibling domain merging changes it without
+ * editing this test; a stale hardcoded count fails. */
+const WEIGHT_COUNT = weightRegistry().length;
 
 const harness = (width = 1440, height = 900) => open("./WeightPreviewHarness.tsx", { width, height, locale: "zh-CN", localeSettings: { languages: ["zh-CN"] } });
 
@@ -24,7 +30,7 @@ test("TUI: ComponentsPreview mounts the sg PreviewPanel on a registered Weight a
   // Review codemap keeps the coverage count computed from the real registry
   // (not the old static page table).
   expect(app.shows("id:preview-status-coverage")).toBe(true);
-  expect(app.accessibility("id:preview-status-coverage")?.name ?? page).toMatch(/Keel-Weights 1 条/);
+  expect(app.accessibility("id:preview-status-coverage")?.name ?? page).toContain(`Keel-Weights ${WEIGHT_COUNT} 条`);
 });
 
 test("TUI: switching the State picker changes the rendered machine state through the mapping", async () => {

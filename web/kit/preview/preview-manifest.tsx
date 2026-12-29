@@ -928,6 +928,7 @@ export const EXCLUDED_KIT_EXPORTS: Record<string, string> = {
   BreadcrumbItem: "Type alias declared by third_party/nsh-solid-glass/src/sg/kit/navigation.tsx; no runtime value or renderer.",
   BreadcrumbProps: "Type alias declared by third_party/nsh-solid-glass/src/sg/kit/navigation.tsx; no runtime value or renderer.",
   CollapsibleProps: "Type alias declared by third_party/nsh-solid-glass/src/sg/kit/navigation.tsx; no runtime value or renderer.",
+  CollapsibleVariant: "Type alias declared by third_party/nsh-solid-glass/src/sg/kit/navigation.tsx; no runtime value or renderer.",
   ScrollAreaProps: "Type alias declared by third_party/nsh-solid-glass/src/sg/kit/navigation.tsx; no runtime value or renderer.",
   SegmentedProps: "Type alias declared by third_party/nsh-solid-glass/src/sg/kit/navigation.tsx; no runtime value or renderer.",
   TabsProps: "Type alias declared by third_party/nsh-solid-glass/src/sg/kit/navigation.tsx; no runtime value or renderer.",
