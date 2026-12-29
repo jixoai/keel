@@ -66,7 +66,7 @@ type sqliteSubset interface {
 	// watchTenantEvents starts one cross-process PRAGMA data_version probe on
 	// the tenant's file (tenant_watch.go). It holds a tenant-pool reference
 	// until the returned stop runs, so the LRU cannot evict the file while
-	// session subscribers depend on it. signal is invoked after another
+	// identity subscribers depend on it. signal is invoked after another
 	// connection committed a change; it must not block. done closes when the
 	// probe's fanout goroutine exits (explicit stop, canceled context or a
 	// failed query), so the caller can drop a dead probe entry and let a later

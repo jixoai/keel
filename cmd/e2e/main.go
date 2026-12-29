@@ -7,7 +7,9 @@
 // The core scenario drives cmd/runtime, whose kernel binds only
 // github.com/liustack/sqlite: its -dsn is a sqlite:<path> DSN and -reset
 // removes that SQLite control file and its tenant files. The mcp-apps scenario
-// still drives the product shell's PostgreSQL fixture for its audit scan.
+// is PostgreSQL-only (it audits mcp_app_audit, which has no SQLite schema, and
+// its serve invocation used the removed legacy flags); since #685/#696 it
+// reports an explicit SKIP instead of attempting a PostgreSQL core.
 package main
 
 import (
@@ -55,17 +57,28 @@ func main() {
 	}
 	var (
 		bin          = flag.String("bin", "/tmp/keel-runtime", "runtime binary")
-		dsn          = flag.String("dsn", os.Getenv("KEEL_DSN"), "sqlite:<path> DSN for the SQLite runtime (the core scenario); the mcp-apps scenario also accepts a dedicated PostgreSQL DSN")
+		dsn          = flag.String("dsn", os.Getenv("KEEL_DSN"), "sqlite:<path> DSN for the SQLite runtime (the core scenario; mcp-apps is skipped)")
 		port         = flag.Int("port", 13745, "listen port")
 		reset        = flag.Bool("reset", true, "truncate the runtime tables before the run (dedicated test DSN required)")
 		resetConfirm = flag.String("reset-confirm", "", "the database name the -reset truncate is allowed to wipe")
-		scenario     = flag.String("scenario", "core", "acceptance scenario: core | mcp-apps")
-		keelBin      = flag.String("keel-bin", "", "keel serve binary for the mcp-apps scenario (built on demand when empty)")
-		outDir       = flag.String("out", "", "evidence directory for the mcp-apps scenario")
-		mcpAppsPort  = flag.Int("mcp-apps-port", 13686, "listen port for the mcp-apps scenario")
+		scenario     = flag.String("scenario", "core", "acceptance scenario: core (mcp-apps is skipped: PostgreSQL-only)")
+		keelBin      = flag.String("keel-bin", "", "accepted for -scenario mcp-apps (skipped on the SQLite-only kernel)")
+		outDir       = flag.String("out", "", "accepted for -scenario mcp-apps (skipped on the SQLite-only kernel)")
+		mcpAppsPort  = flag.Int("mcp-apps-port", 13686, "accepted for -scenario mcp-apps (skipped on the SQLite-only kernel)")
 		casesRaw     = flag.String("cases", "", "comma-separated core case slugs (empty runs all): idempotent,sse,blob,reply,retry,resume-kill,tool-replay,concurrent-kill")
 	)
 	flag.Parse()
+	// #696: mcp-apps is PostgreSQL-only. The kernel binds only liustack/sqlite,
+	// keel serve refuses a PostgreSQL core, and the scenario's serve flags were
+	// removed; skip before any DSN requirement or reset so it never looks like a
+	// pass or crashes on the old flags.
+	if *scenario == "mcp-apps" {
+		// The flags stay declared so old callers still parse; none of them has an
+		// effect on the skipped path.
+		_, _, _ = *keelBin, *outDir, *mcpAppsPort
+		fmt.Fprintln(os.Stderr, "SKIP: -scenario mcp-apps is PostgreSQL-only (mcp_app_audit has no SQLite schema; the legacy serve flags are removed); use -scenario core")
+		return
+	}
 	if *dsn == "" {
 		log.Fatal("KEEL_DSN is required")
 	}
@@ -116,17 +129,8 @@ func main() {
 				os.Exit(1)
 			}
 		}
-	case "mcp-apps":
-		results := runMCPAppsScenario(*keelBin, *outDir, *dsn, *mcpAppsPort)
-		raw, _ := json.MarshalIndent(results, "", "  ")
-		fmt.Println(string(raw))
-		for _, r := range results {
-			if !r.Pass {
-				os.Exit(1)
-			}
-		}
 	default:
-		log.Fatalf("unknown -scenario %q (want core or mcp-apps)", *scenario)
+		log.Fatalf("unknown -scenario %q (want core; mcp-apps is skipped)", *scenario)
 	}
 }
 

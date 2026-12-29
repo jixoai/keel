@@ -36,15 +36,19 @@ if (!args.control || !args.sql) {
   process.exit(2);
 }
 // A query may touch a control table or a tenant table; pick by the first
-// FROM/JOIN/INTO/UPDATE table name it mentions.
+// FROM/JOIN/INTO/UPDATE table name it mentions. A query with no table (for
+// example `select sqlite_version()`) reads the control file: it names no
+// tenant table, and opening the tenant file would fail for a tenant with no
+// file yet.
 const tableMatch = /\b(?:from|join|update|into)\s+"?([A-Za-z_][A-Za-z0-9_]*)"?/i.exec(args.sql);
 const table = tableMatch ? tableMatch[1].toLowerCase() : '';
 const tenantDir = args.tenantDir || `${args.control}.tenants`;
-const target = CONTROL_TABLES.has(table) || !args.tenant
+const target = !table || CONTROL_TABLES.has(table) || !args.tenant
   ? args.control
   : path.join(tenantDir, `${args.tenant}.db`);
-const db = new DatabaseSync(target, { readOnly: true });
+let db;
 try {
+  db = new DatabaseSync(target, { readOnly: true });
   const stmt = db.prepare(args.sql);
   for (const row of stmt.all()) {
     const values = Object.values(row).map((v) => (v === null || v === undefined ? '' : String(v)));
@@ -54,5 +58,5 @@ try {
   console.error(`sqlite query failed (${target}): ${error.message}`);
   process.exit(1);
 } finally {
-  db.close();
+  db?.close();
 }

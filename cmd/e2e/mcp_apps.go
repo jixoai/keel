@@ -8,6 +8,11 @@
 // this binary's `fake-mcp-server` subcommand, starts keel serve, drives the
 // public HarnessAPI, SIGKILLs the process group at provable points, restarts it,
 // and asserts against the ledger and the HTTP surface of the new process.
+//
+// SKIPPED (#696): the scenario is PostgreSQL-only (mcp_app_audit has no SQLite
+// schema) and its serve invocation uses flags removed by #685. main.go skips
+// -scenario mcp-apps before reaching this code; it is kept as the historical
+// record of the change it proved.
 package main
 
 import (

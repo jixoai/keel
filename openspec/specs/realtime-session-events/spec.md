@@ -11,8 +11,8 @@ commits made by another connection or process on the same tenant database.
 A SQLite-backed process MUST wake session-event subscribers when another
 connection or process commits a change to the same tenant database, using
 `liustack/sqlite` cdc `Watch` on the `events` table and `queue.Follow`. The wakeup
-MUST be a coalescing signal, never the delivery: the SSE handler resumes from its
-cursor and re-reads events. `cdc.ErrChangesLost` and `queue.ErrGap` MUST produce
+MUST be a coalescing signal, never the delivery: the SSE handler MUST resume from its
+own cursor and re-read events. `cdc.ErrChangesLost` and `queue.ErrGap` MUST produce
 a coarse wake for all tenant subscribers. The 30s fallback scan MUST remain for
 missed wakes.
 
@@ -36,7 +36,7 @@ first session subscriber starts at most one cdc/queue watcher per tenant file,
 and the last cancel stops it. While the watcher runs it MUST hold a tenant-handle
 reference so the LRU cannot evict the file mid-subscription. A watcher that
 cannot start (for example, the tenant file cannot be opened) MUST leave the
-subscription working through the 30s fallback scan and retry with bounded backoff.
+subscription working through the 30s fallback scan and MUST retry with bounded backoff.
 
 #### Scenario: first and last subscriber
 

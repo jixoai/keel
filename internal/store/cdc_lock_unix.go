@@ -9,8 +9,6 @@ import (
 	"path/filepath"
 	"syscall"
 	"time"
-
-	"golang.org/x/sys/unix"
 )
 
 // cdcWatchLock is an advisory flock on a sidecar lock file next to a tenant
@@ -88,5 +86,3 @@ func (l *cdcWatchLock) release() {
 	_ = l.file.Close()
 	l.file = nil
 }
-
-var _ = unix.LOCK_SH

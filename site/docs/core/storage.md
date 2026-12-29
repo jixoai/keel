@@ -293,7 +293,7 @@ tool retries per `Retry-After`. `docs/MATURITY.md:23` defines the GA-scale condi
 The stateless E2E suite is **8/8**: `requestId` idempotency across restart, SSE cursor across
 restart, blob wire-offset resume across restart, agent reply, retry append, `SIGKILL` during a model
 call, `SIGKILL` during tool execution, and 100 concurrent sessions × 2000 events with no gap
-(`cmd/e2e/main.go:91`, `docs/LOADOUT.md:183`).
+(`cmd/e2e/main.go:104`, `docs/LOADOUT.md:183`).
 
 ## 6. Operating the runtime
 
