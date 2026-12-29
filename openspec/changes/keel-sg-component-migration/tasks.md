@@ -1630,3 +1630,55 @@ in this change. Historical entries (B0/planning snapshots on `sg-v1.8.1`/
   wording, OpenSpec current-pin text; compatibility inventory `design.md`
   §9.9.18. No component migrated; no new evidence dir. Not merged; independent
   review follows.
+
+- [x] X.29 `sg-v2.11.0` `Collapsible` framed/bare faces minor bump (separate
+  PR `chore/sg-v2.11.0-bump`, 2026-12-29, on base `38d57f63e`): pinned the
+  released tag `sg-v2.11.0` (annotated tag object
+  `d1cde3bec1d0fba44b95d57261a3842a4d49ebfb`, `git cat-file -t` = tag; tagger
+  `Gaubee <GaubeeBangeel@Gmail.com> 1798556002 +0800` = 2026-12-29T14:53:22Z;
+  tag message `sg-v2.11.0 — Collapsible framed/bare faces (PR #186,
+  jixoai/keel#713 Q7): additive optional variant framed|bare, concentric
+  single outer face, bare variant for embedding` -> commit
+  `84603cc74ee7eaf14e57a190e3c4c388d7f6b813`; GitHub release
+  `sg-v2.11.0 — Collapsible framed/bare faces (single outer face + bare
+  variant for embedding)` published 2026-12-29T15:06:30Z with 3 assets:
+  `nsh-solid-glass-macos-arm64.zip` 20751812 sha256
+  `3feaea2b06f740d6e80bed77ac54919c798903f04096d1c9f9cb384cfb3630db`,
+  `nsh-solid-glass-web.zip` 20132840 sha256
+  `26a816d9b16a1d841db55b6764f73437d07e58291fd996a28483eaff90cb0d96`,
+  `SHA256SUMS.txt` 188 sha256
+  `e1442909b19e0622ae08b207758ae7972420ade4f4fb05bee5ae39a34815dd73`) from
+  `sg-v2.10.0` (`33a7d74c…`), landing 1 upstream tag. Upstream delta 11
+  commits / 53 files +884/−154 (PR #186 `fix-sg-collapsible-bare` + upstream
+  archive/docs/screenshots). **Additive (no breaking change):** `Collapsible`
+  gains optional `variant?: "framed" | "bare"` (type `CollapsibleVariant`,
+  barrel-exported via the existing `export * from "./kit/navigation"`; `src/sg
+  /index.ts` diff empty): `framed` (default) one `panel()` face + row inset 6
+  pt (`COLLAPSIBLE_FRAME_INSET`) + concentric `concentric(R.card, 6)` = 8,
+  icon tile 7; `bare` no root panel/padding/ring, row `R.control` = 11 for
+  embedding in a caller `Card`/dialog (fixes the nested-frame #713 Q7);
+  props/a11y/content mount/motion unchanged; preview variants
+  `framed`/`bare`; rule (y) 11 probes + 11 self-test cases → 724
+  self-checks; 717 tests / 77 files. `src/sg/version.ts` `SG_VERSION`
+  `"2.10.0"` → `"2.11.0"`; theme/ and `scripts/lint-solid-glass.mjs` diffs
+  empty; sg dev tree nsh 0.11.1 (`9b9260c`) unchanged. **Keel call-site
+  migration:** `web/src/screens/settings.tsx` 4 Card-hosted disclosures
+  (`settings-advanced` in `AdvancedCard`, `settings-models-diagnostics` in
+  `ModelsDiagnostics`, `settings-plugin-diagnostics` in `PluginDiagnostics`,
+  `settings-update-advanced` in `UpdateCard`'s CardContent) pass
+  `variant="bare"`; `ModelMetadataDialog`'s `model-advanced` (FieldGroup, no
+  outer Card) keeps the default `framed` with a comment; outer `Card`
+  unchanged. Smoke test renders `framed` and `bare` (inside a Card) through
+  Keel's barrel via `web/src/ui/solid-glass.collapsible.harness.tsx` and
+  asserts root/row radii, shadow, corners, host Card face and expanded state;
+  `CollapsibleVariant` re-exported by `web/src/ui/kit/components/collapsible.tsx`.
+  **Keel's own nsh pin is untouched** (`web/nsh.json`/`web/kit/nsh.json`
+  require `nsh-extra ^0.11.0`; both `nsh.lock` files resolve `0.11.0`;
+  CI/release setup-nsh `v0.11.0`). Theme sha unchanged (`e288bd5b…` at Keel);
+  both `nsh.lock` files, `web/nsh.json`/`web/kit/nsh.json`, app version and
+  `docs/releases/*` untouched. Version refs -> `sg-v2.11.0`: NOTICE,
+  PRODUCT-DESIGN, README, smoke, kit comment current-pin wording,
+  `scripts/kit-disposition.mjs` pin wording, OpenSpec current-pin text;
+  compatibility inventory `design.md` §9.9.19. No component migrated (no
+  disposition change); no new evidence dir. Not merged; independent review
+  follows.

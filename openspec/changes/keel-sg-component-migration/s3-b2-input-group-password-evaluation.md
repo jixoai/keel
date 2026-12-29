@@ -3,7 +3,7 @@
 Recorded 2026-12-21 in the B2 worktree (`feat/s3-b2-forms`, base `origin/main`
 `7bcdd846`, pinned `sg-v1.11.1`; the current pin is `sg-v2.9.13` — the
 evaluation's form-component conclusions are unchanged by
-v2.0.0/v2.1.0/v2.1.1/v2.2.0/v2.3.0/v2.4.0/v2.4.1/v2.4.2/v2.4.3/v2.5.0/v2.6.0/v2.7.0/v2.8.0/v2.9.0/v2.9.1/v2.9.2/v2.9.3/v2.9.4/v2.9.5/v2.9.6/v2.9.7/v2.9.8/v2.9.9/v2.9.10/v2.9.11/v2.9.12/v2.9.13/v2.10.0, except that **`sg-v2.2.0` now ships
+v2.0.0/v2.1.0/v2.1.1/v2.2.0/v2.3.0/v2.4.0/v2.4.1/v2.4.2/v2.4.3/v2.5.0/v2.6.0/v2.7.0/v2.8.0/v2.9.0/v2.9.1/v2.9.2/v2.9.3/v2.9.4/v2.9.5/v2.9.6/v2.9.7/v2.9.8/v2.9.9/v2.9.10/v2.9.11/v2.9.12/v2.9.13/v2.10.0/v2.11.0, except that **`sg-v2.2.0` now ships
 `InputGroup` `orientation: "inline"` (single-line form frame) and
 `PasswordInput` (masked `Input` + reveal toggle) — available upstream; the
 separate migration PR evaluates adoption**). B2 evaluates the Keel form `InputGroup` against

@@ -3,7 +3,15 @@
 Applies to every migrated kit component and its tests/harnesses. The B0
 snapshot below was verified against the then-pinned `sg-v1.8.1` (`312ad02`)
 its `src/sg/**` and its TUI a11y tree (no paint added). The current pin is
-**`sg-v2.10.0`** (`33a7d74c…`, annotated tag `f751dba6…`, 1 tag on
+**`sg-v2.11.0`** (`84603cc7…`, annotated tag `d1cde3be…`, 1 tag on
+`sg-v2.10.0`: `Collapsible` framed/bare faces (additive optional `variant`;
+`framed` default one panel face, row 8; `bare` no root face, row 11),
+minor: `SG_VERSION` `"2.10.0"` → `"2.11.0"`; `src/sg/index.ts` diff empty;
+delta 11 commits / 53 files +884/−154; 717 tests / 77 files; catalog 139
+Preview entries / 279 components / 38 modules; state matrix 60/98/158;
+contract gate 724 self-checks; Keel migrates 4 Card-hosted settings.tsx
+disclosures to `variant="bare"`); prior pin `sg-v2.10.0`
+(`33a7d74c…`, annotated tag `f751dba6…`, 1 tag on
 `sg-v2.9.13`: progressive-blur regression fix (removes injected band-base
 Views + breaking `rampBaseStyle` removal; host grounding via internal
 `src/sg/ground.tsx`), SmallWindow floating-canvas material + whole-surface
@@ -150,7 +158,7 @@ Keel in the bump (their selector contracts belong to the migration PR).
 6. **TUI + web parity:** a batch updates its TUI/web tests to the sg contract
    in the same PR; gallery/preview entries use sg's API.
 
-## 2. sg-v1.8.1 selector surface observed by B0 (snapshot; current pin is sg-v2.10.0; Segmented's row changed at sg-v2.9.4)
+## 2. sg-v1.8.1 selector surface observed by B0 (snapshot; current pin is sg-v2.11.0; Segmented's row changed at sg-v2.9.4)
 
 | Component | testID on sg? | role / accessible name | state exposed | Recommended test selector |
 |---|---|---|---|---|

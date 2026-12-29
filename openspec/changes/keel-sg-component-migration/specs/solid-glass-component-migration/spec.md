@@ -8,7 +8,7 @@ keep the retained interfaces explicit (**5 retained** historically; the
 `sg-v1.10.1` bump dropped `nav-stack`; B0's `sg-v1.8.1` snapshot had 6;
 `sg-v2.1.0`/`sg-v2.1.1` added no retained item; **`sg-v2.2.0` shipped all 5
 retained counterparts, issue #135 — migrated in the separate
-`keel-sg-retained-migration` PR #611; on the current `sg-v2.10.0` pin
+`keel-sg-retained-migration` PR #611; on the current `sg-v2.11.0` pin
 disposition is consumed=46/migrating=1/retained=0/waiting=0**; plus
 published/consumable `toolbar`), and record the upstream
 contribution path without changing upstream. Planning rows written against
@@ -174,6 +174,23 @@ removed/changed symbols
 `github` `IconName`); Keel's own nsh pin untouched; theme sha unchanged, lint
 script unchanged; no migration content change; disposition
 consumed=46/migrating=1/retained=0/waiting=0.
+The `sg-v2.11.0` `Collapsible` framed/bare faces minor bump (2026-12-29,
+`design.md` §9.9.19) lands `sg-v2.11.0`: `Collapsible` gains optional
+`variant?: "framed" | "bare"` (type `CollapsibleVariant` via the existing
+`export * from "./kit/navigation"`; `src/sg/index.ts` diff empty) — `framed`
+(default) one `panel()` face + row inset 6 pt at `concentric(R.card, 6)` = 8,
+icon tile 7; `bare` no root panel/padding/ring, row `R.control` = 11 for
+embedding in a caller `Card`/dialog; props/a11y/content mount/motion
+unchanged; PR #186 `fix-sg-collapsible-bare` (jixoai/keel#713 Q7); preview
+variants `framed`/`bare`; `SG_VERSION` `"2.10.0"` → `"2.11.0"`; delta 11
+commits / 53 files +884/−154; 717 tests / 77 files; contract gate 724
+self-checks (rule (y)); catalog 139 Preview entries / 279 components / 38
+modules; state matrix 60/98/158; ai-parity 114 unchanged; contrast gate 85
+unchanged; theme/ and `scripts/lint-solid-glass.mjs` diffs empty; Keel
+migrates `settings.tsx` 4 Card-hosted disclosures to `variant="bare"` and
+keeps `ModelMetadataDialog` `model-advanced` framed; smoke test renders both
+faces; Keel's own nsh pin untouched; no component migrated; disposition
+consumed=46/migrating=1/retained=0/waiting=0.
 The `sg-v2.9.13` SearchField accessible-name fallback patch bump
 (2026-12-28, `design.md` §9.9.17) lands `sg-v2.9.13`: SearchField
 accessible-name fallback for empty label/placeholder (PR #174) — patch:
@@ -233,7 +250,7 @@ Refs #528, #485, #519.
 The change MUST record the 47-component inventory as 8 already consuming sg,
 32 to migrate, 5 retained on the pinned `sg-v2.2.0`, and `toolbar`
 published/consumable. The 5 retained counterparts are available upstream on
-`sg-v2.2.0` (issue #135) and were migrated in PR #611 (current `sg-v2.10.0`
+`sg-v2.2.0` (issue #135) and were migrated in PR #611 (current `sg-v2.11.0`
 disposition: consumed=46/migrating=1/retained=0/waiting=0).
 
 #### Scenario: the 47-module split is verified

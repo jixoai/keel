@@ -1,11 +1,21 @@
 // C3 · Collapsible — issue #528 S3 B3: Solid Glass `Collapsible`
-// re-exported from the pinned `sg-v2.10.0`, consumed as-is.
+// re-exported from the pinned `sg-v2.11.0`, consumed as-is.
 //
 // sg's contract: `Collapsible({ open, onOpenChange(open), title,
-// description?, icon?, disabled?, reveal?, children?, accessibilityLabel?,
+// description?, icon?, disabled?, reveal?, children?, variant?, accessibilityLabel?,
 // testID?, style? })` — one glass disclosure row (title + optional
 // description, optional leading icon, rotating chevron) over a content
 // region the core animates from zero height; the content stays mounted.
+//
+// `variant` (sg-v2.11.0, additive optional, default `"framed"`):
+// `"framed"` draws one `panel()` face with the row inset 6 pt at
+// `concentric(R.card, 6)` = 8 and the icon tile at 7; `"bare"` draws no
+// root panel, padding or ring, and the row takes `R.control` = 11 — for
+// embedding in a caller's `Card`/dialog that already provides the outer
+// face. Keel's 4 Card-hosted settings call sites pass `variant="bare"`;
+// `ModelMetadataDialog`'s FieldGroup keeps the default `framed` (the dialog
+// supplies no outer card face). `CollapsibleVariant` is exported by the
+// upstream barrel (`export * from "./kit/navigation"`).
 //
 // testID contract: sg puts `testID` on the **whole disclosure panel**, not on
 // the trigger. The trigger is an inner `role="button"` View whose accessible
@@ -24,4 +34,4 @@
 // sg's title/description/icon contract — the status text remains in the
 // title, the decorations are accepted deltas.
 export { Collapsible } from "../../solid-glass";
-export type { CollapsibleProps } from "../../solid-glass";
+export type { CollapsibleProps, CollapsibleVariant } from "../../solid-glass";

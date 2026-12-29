@@ -6,24 +6,38 @@ single recipe; nothing below is hand-written per batch.
 
 ## 1. Baseline facts (record before any capture)
 
-- **Pinned sg:** `sg-v2.10.0` (`33a7d74ce9ba83cace8c2d49b66b6fcf8abc482c`,
-  annotated tag `f751dba6…`, published 2026-12-28T20:42:18Z; 1 upstream tag
-  after `sg-v2.9.13`: progressive-blur regression fix (removes injected band-
-  base Views + breaking `rampBaseStyle` removal; host grounding via internal
-  `src/sg/ground.tsx`), SmallWindow floating-canvas material + whole-surface
-  `windowDrag`, Android always blur-less in nsh 0.11.1 (longbridge/nsh#8715) +
-  opaque non-native drawer/overlay fallback + `onBack` on all three shells,
-  public type change `SmallWindowTier` drops `"android"`, demo GitHub link +
-  additive `IconName` `github`; 4 PRs #181/#180/#179/#178 + #177 docs;
-  `SG_VERSION` `"2.9.13"` → `"2.10.0"`; `src/sg/index.ts` diff empty (no new
-  export); delta 22 commits / 113 files +3563/−993; 715 tests / 77 files;
+- **Pinned sg:** `sg-v2.11.0` (`84603cc74ee7eaf14e57a190e3c4c388d7f6b813`,
+  annotated tag `d1cde3be…`, published 2026-12-29T15:06:30Z; 1 upstream tag
+  after `sg-v2.10.0`: `Collapsible` framed/bare faces (`fix-sg-collapsible-bare`
+  PR #186, jixoai/keel#713 Q7) — optional `variant?: "framed" | "bare"`
+  (default `framed`: one `panel()` face + row inset 6 pt at
+  `concentric(R.card, 6)` = 8, icon tile 7; `bare`: no root panel/padding/ring,
+  row `R.control` = 11 for embedding in a caller `Card`/dialog), props/a11y/
+  content mount/motion unchanged; preview variants `framed`/`bare`;
+  `SG_VERSION` `"2.10.0"` → `"2.11.0"`; `src/sg/index.ts` diff empty (no new
+  export; `CollapsibleVariant` via existing kit/navigation barrel); delta 11
+  commits / 53 files +884/−154; 717 tests / 77 files; contract gate 724
+  self-checks (rule (y)); 139 Preview entries / 279 components / 38 modules;
+  state matrix 60/98/158; ai-parity 114 unchanged; contrast gate 85 unchanged;
+  theme/ and `scripts/lint-solid-glass.mjs` diffs empty; Keel migrates
+  settings.tsx 4 Card-hosted disclosures to `variant="bare"`; Keel's own nsh
+  pin untouched),
+  latest released upstream at verification (see
+  `s3-b0-retained-upstream-register.md`). Prior pins: `sg-v2.10.0`
+  (`33a7d74c…`, annotated tag `f751dba6…`, published 2026-12-28T20:42:18Z;
+  1 upstream tag after `sg-v2.9.13`: progressive-blur regression fix (removes
+  injected band-base Views + breaking `rampBaseStyle` removal; host grounding
+  via internal `src/sg/ground.tsx`), SmallWindow floating-canvas material +
+  whole-surface `windowDrag`, Android always blur-less in nsh 0.11.1
+  (longbridge/nsh#8715) + opaque non-native drawer/overlay fallback + `onBack`
+  on all three shells, public type change `SmallWindowTier` drops `"android"`,
+  demo GitHub link + additive `IconName` `github`; 4 PRs #181/#180/#179/#178 +
+  #177 docs; `SG_VERSION` `"2.9.13"` → `"2.10.0"`; `src/sg/index.ts` diff
+  empty; delta 22 commits / 113 files +3563/−993; 715 tests / 77 files;
   contract gate 705 self-checks; 139 Preview entries / 279 components / 38
   modules; state matrix 60/98/158; ai-parity 114 unchanged; contrast gate 85
   unchanged; theme/ and `scripts/lint-solid-glass.mjs` diffs empty; no Keel
-  product call site for removed/changed symbols; Keel's own nsh pin
-  untouched),
-  latest released upstream at verification (see
-  `s3-b0-retained-upstream-register.md`). Prior pins: `sg-v2.9.12`
+  product call site for removed/changed symbols), `sg-v2.9.12`
   (`b3fcc6c1…`, annotated tag `093b77a6…`, 1 upstream tag after `sg-v2.9.11`:
   SearchField + progressive-blur ramps (band masks, scroll-driven reveal,
   opaque bases) patch — new public consumer `SearchField` + progressive-blur
@@ -134,6 +148,16 @@ single recipe; nothing below is hand-written per batch.
   reveal / underlay render through `NativeShell`/`AppShell`/`UnifiedShell`;
   theme unchanged, no component migrated); visual acceptance on native
   macOS/Windows and Keel screenshots is recorded as a follow-up in §9.9.16.
+  The `sg-v2.11.0` minor bump (1 tag from `sg-v2.10.0`: `Collapsible`
+  framed/bare faces — optional `variant?: "framed" | "bare"`, `framed`
+  default one panel face with row 8 / tile 7, `bare` no root face and row 11;
+  props/a11y/motion unchanged; `SG_VERSION` `"2.10.0"` → `"2.11.0"`; delta 11
+  commits / 53 files +884/−154; 717 tests / 77 files; contract gate 724
+  self-checks; 139 Preview entries / 279 components / 38 modules) has no new
+  migration evidence dir; Keel migrates 4 Card-hosted `settings.tsx`
+  disclosures to `variant="bare"` (single outer face) and keeps
+  `ModelMetadataDialog` `model-advanced` framed; theme unchanged, no
+  component migrated; the smoke test renders both faces through the barrel.
   The `sg-v2.10.0` minor bump (1 tag from `sg-v2.9.13`: breaking removal of
   public `rampBaseStyle` + `SidebarBlurBase` with host grounding via internal
   `src/sg/ground.tsx`, SmallWindow floating-canvas material + whole-surface
