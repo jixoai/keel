@@ -1,0 +1,9 @@
+{"event":"start","pid":75212,"scenario":"static","toolDelay":0,"ts":"2026-12-29T18:21:11.252544Z"}
+{"event":"tools_list","pid":75212,"ts":"2026-12-29T18:21:11.258459Z","version":1}
+{"event":"resource_read","pid":75212,"ts":"2026-12-29T18:21:11.263587Z","uri":"ui://scenario/dashboard"}
+{"event":"listen_begin","id":4,"n":1,"pid":75212,"ts":"2026-12-29T18:21:11.268791Z"}
+{"event":"listen_ack","n":1,"pid":75212,"ts":"2026-12-29T18:21:11.27334Z"}
+{"event":"tools_list","pid":75212,"ts":"2026-12-29T18:21:11.277176Z","version":1}
+{"event":"resource_read","pid":75212,"ts":"2026-12-29T18:21:11.282464Z","uri":"ui://scenario/dashboard"}
+{"event":"tools_call_begin","name":"show_dashboard","pid":75212,"ts":"2026-12-29T18:21:11.877084Z"}
+{"event":"tools_call_end","name":"show_dashboard","pid":75212,"text":"dashboard-ok v1","ts":"2026-12-29T18:21:11.882321Z"}

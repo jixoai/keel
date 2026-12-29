@@ -1,0 +1,7 @@
+pid=74715
+tenant=0c301f3d-8c4e-4087-a12c-04d3101e5e0c
+phase=g1
+scenario=evolve
+toolDelayMs=0
+fakeEvents=/var/folders/nr/688p4ygj72z522g_wtr6mv780000gn/T/keel-mcp-apps-e2e-1213303234/fake-events-g1-1.jsonl
+log=openspec/changes/keel-mcp-apps-sqlite/evidence/crash/run1/keel-g1-1.log.txt

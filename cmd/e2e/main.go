@@ -7,9 +7,9 @@
 // The core scenario drives cmd/runtime, whose kernel binds only
 // github.com/liustack/sqlite: its -dsn is a sqlite:<path> DSN and -reset
 // removes that SQLite control file and its tenant files. The mcp-apps scenario
-// is PostgreSQL-only (it audits mcp_app_audit, which has no SQLite schema, and
-// its serve invocation used the removed legacy flags); since #685/#696 it
-// reports an explicit SKIP instead of attempting a PostgreSQL core.
+// drives a real `keel serve --project` on the SQLite-only kernel (its audit
+// trail lives in the control file: mcp_app_audit, control schema v5) and
+// reads the same SQLite file for its durable audit assertions.
 package main
 
 import (
@@ -34,7 +34,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 type env struct {
@@ -57,30 +56,24 @@ func main() {
 	}
 	var (
 		bin          = flag.String("bin", "/tmp/keel-runtime", "runtime binary")
-		dsn          = flag.String("dsn", os.Getenv("KEEL_DSN"), "sqlite:<path> DSN for the SQLite runtime (the core scenario; mcp-apps is skipped)")
+		dsn          = flag.String("dsn", os.Getenv("KEEL_DSN"), "sqlite:<path> DSN for the SQLite runtime (core) or the mcp-apps control file")
 		port         = flag.Int("port", 13745, "listen port")
 		reset        = flag.Bool("reset", true, "truncate the runtime tables before the run (dedicated test DSN required)")
 		resetConfirm = flag.String("reset-confirm", "", "the database name the -reset truncate is allowed to wipe")
-		scenario     = flag.String("scenario", "core", "acceptance scenario: core (mcp-apps is skipped: PostgreSQL-only)")
-		keelBin      = flag.String("keel-bin", "", "accepted for -scenario mcp-apps (skipped on the SQLite-only kernel)")
-		outDir       = flag.String("out", "", "accepted for -scenario mcp-apps (skipped on the SQLite-only kernel)")
-		mcpAppsPort  = flag.Int("mcp-apps-port", 13686, "accepted for -scenario mcp-apps (skipped on the SQLite-only kernel)")
+		scenario     = flag.String("scenario", "core", "acceptance scenario: core | mcp-apps")
+		keelBin      = flag.String("keel-bin", "", "-scenario mcp-apps: keel binary (empty builds ./cmd/keel)")
+		outDir       = flag.String("out", "", "-scenario mcp-apps: directory for the evidence files")
+		mcpAppsPort  = flag.Int("mcp-apps-port", 13686, "-scenario mcp-apps: loopback port for keel serve")
 		casesRaw     = flag.String("cases", "", "comma-separated core case slugs (empty runs all): idempotent,sse,blob,reply,retry,resume-kill,tool-replay,concurrent-kill")
 	)
 	flag.Parse()
-	// #696: mcp-apps is PostgreSQL-only. The kernel binds only liustack/sqlite,
-	// keel serve refuses a PostgreSQL core, and the scenario's serve flags were
-	// removed; skip before any DSN requirement or reset so it never looks like a
-	// pass or crashes on the old flags.
-	if *scenario == "mcp-apps" {
-		// The flags stay declared so old callers still parse; none of them has an
-		// effect on the skipped path.
-		_, _, _ = *keelBin, *outDir, *mcpAppsPort
-		fmt.Fprintln(os.Stderr, "SKIP: -scenario mcp-apps is PostgreSQL-only (mcp_app_audit has no SQLite schema; the legacy serve flags are removed); use -scenario core")
-		return
-	}
 	if *dsn == "" {
 		log.Fatal("KEEL_DSN is required")
+	}
+	if *scenario == "mcp-apps" {
+		if _, ok := sqlitePathFromDSN(*dsn); !ok {
+			log.Fatalf("-scenario mcp-apps requires a sqlite:<path> DSN (got a non-SQLite DSN)")
+		}
 	}
 	e := &env{bin: *bin, dsn: *dsn, base: fmt.Sprintf("http://127.0.0.1:%d", *port)}
 	// Tenant provisioning is admin-guarded. The e2e harness starts the runtime
@@ -122,15 +115,24 @@ func main() {
 		}
 
 		e.stop()
-		raw, _ := json.MarshalIndent(results, "", "  ")
-		fmt.Println(string(raw))
-		for _, r := range results {
-			if !r.Pass {
-				os.Exit(1)
-			}
-		}
+		emitResults(results)
+	case "mcp-apps":
+		results := runMCPAppsScenario(*keelBin, *outDir, *dsn, *mcpAppsPort)
+		emitResults(results)
 	default:
-		log.Fatalf("unknown -scenario %q (want core; mcp-apps is skipped)", *scenario)
+		log.Fatalf("unknown -scenario %q (want core or mcp-apps)", *scenario)
+	}
+}
+
+// emitResults prints the result array as JSON and exits non-zero when any case
+// failed. Both scenarios share this exit contract.
+func emitResults(results []result) {
+	raw, _ := json.MarshalIndent(results, "", "  ")
+	fmt.Println(string(raw))
+	for _, r := range results {
+		if !r.Pass {
+			os.Exit(1)
+		}
 	}
 }
 
@@ -184,57 +186,11 @@ func resetSQLiteRuntime(path, confirm string) error {
 }
 
 func resetRuntimeTables(ctx context.Context, dsn, confirm string) error {
-	if path, ok := sqlitePathFromDSN(dsn); ok {
-		return resetSQLiteRuntime(path, confirm)
+	path, ok := sqlitePathFromDSN(dsn)
+	if !ok {
+		return fmt.Errorf("the kernel binds only SQLite; -reset needs a sqlite:<path> DSN")
 	}
-	cfg, err := pgxpool.ParseConfig(dsn)
-	if err != nil {
-		return fmt.Errorf("parse dsn: %w", err)
-	}
-	name := cfg.ConnConfig.Database
-	lower := strings.ToLower(name)
-	dedicated := strings.Contains(lower, "e2e") || strings.Contains(lower, "test") || (confirm != "" && confirm == name)
-	if !dedicated {
-		return fmt.Errorf("refusing to truncate database %q: it does not look dedicated (pass -reset-confirm %s if this is really a throwaway database)", name, name)
-	}
-	pool, err := pgxpool.New(ctx, dsn)
-	if err != nil {
-		return err
-	}
-	defer pool.Close()
-	log.Printf("resetting runtime tables in database %s", name)
-	_, err = pool.Exec(ctx, `TRUNCATE tenants, sessions, events, checkpoints, submissions,
-		tasks, blobs, blob_chunks, blob_refs, runs, usage_ledger,
-		mcp_oauth_pending, mcp_oauth_credentials,
-		accounts, roles, profiles, bots, team_bots,
-		permission_groups, permission_group_members, permission_group_grants,
-		permission_grants, resource_relations, auth_sessions, auth_events, bot_api_keys,
-		account_api_keys`)
-	if err != nil && strings.Contains(err.Error(), "42P01") {
-		// A brand-new database has no tables yet; the runtime migrates on boot,
-		// so there is nothing to truncate. This keeps `-reset` (the default)
-		// working on an empty database instead of failing before the first start.
-		log.Printf("database %s is empty (42P01): the runtime will migrate on boot", name)
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	// Product-layer tables the MCP app evidence scans. They are truncated one by
-	// one so a database migrated by an older revision (missing one table) still
-	// gets the rest cleaned instead of failing the whole reset.
-	for _, table := range []string{
-		"bash_jobs", "model_settings", "model_settings_history", "tenant_secrets",
-		"mcp_oauth_credentials", "plugins", "plugin_audit", "mcp_app_audit",
-		"mcp_app_contexts", "tenant_usage",
-		"task_cards", "task_events", "approval_provenance", "notifications",
-		"file_manifest", "session_snapshot",
-	} {
-		if _, err := pool.Exec(ctx, "TRUNCATE "+table); err != nil && !strings.Contains(err.Error(), "42P01") {
-			return fmt.Errorf("truncate %s: %w", table, err)
-		}
-	}
-	return nil
+	return resetSQLiteRuntime(path, confirm)
 }
 
 type result struct {

@@ -463,7 +463,7 @@ MRTR 往返上限 **5 轮**（`CallOptions.MRTRMaxRounds`，无环境变量覆�
   per-permission allow 面（tasks P3.6 上游依赖），当前诚实降级为不授予，不假装成功。
 - 桥：未知方法 `-32601`；`ui/download-file` `-32601`；`ui/notifications/request-teardown`
   不实现（通知无 id，按未知通知 → 协议违规销毁）；`tool-input-partial`/`pip` 不实现。
-- 审计：`mcp_app_audit`（FORCE RLS + tenant_isolation）记录文档取回/校验/缓存失败、
+- 审计：`mcp_app_audit`（PostgreSQL FORCE RLS + tenant_isolation；SQLite control schema v5 显式租户谓词 + NULL 租户全局行）记录文档取回/校验/缓存失败、
   `tools/call`（ok/error/refused）、`resources/read`、`ui/message`、`ui/open-link`、
   `ui/update-model-context`、权限授予/拒绝、协议违规、bridge.size/rate/concurrency。
   只存标识、动作、结果与 ≤512 B 摘要，**不存消息正文、凭据、token 或完整 URL query**。

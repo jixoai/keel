@@ -1,0 +1,7 @@
+{"event":"start","pid":75105,"scenario":"static","toolDelay":0,"ts":"2026-12-29T18:20:59.940695Z"}
+{"event":"tools_list","pid":75105,"ts":"2026-12-29T18:20:59.946359Z","version":1}
+{"event":"resource_read","pid":75105,"ts":"2026-12-29T18:20:59.951548Z","uri":"ui://scenario/dashboard"}
+{"event":"listen_begin","id":4,"n":1,"pid":75105,"ts":"2026-12-29T18:20:59.956728Z"}
+{"event":"listen_ack","n":1,"pid":75105,"ts":"2026-12-29T18:20:59.961235Z"}
+{"event":"tools_list","pid":75105,"ts":"2026-12-29T18:20:59.966322Z","version":1}
+{"event":"resource_read","pid":75105,"ts":"2026-12-29T18:20:59.971447Z","uri":"ui://scenario/dashboard"}

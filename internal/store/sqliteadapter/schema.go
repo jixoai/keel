@@ -68,12 +68,13 @@ type schemaSpec struct {
 var controlSpec = schemaSpec{
 	name:          "control",
 	applicationID: 0x4B454C43, // "KELC"
-	version:       4,
+	version:       5,
 	migrations: []migration{
 		{version: 1, statements: controlSchemaV1},
 		{version: 2, statements: controlSchemaV2},
 		{version: 3, statements: controlSchemaV3},
 		{version: 4, statements: controlSchemaV4},
+		{version: 5, statements: controlSchemaV5},
 	},
 	requiredTables: []string{
 		"schema_migrations",
@@ -83,6 +84,7 @@ var controlSpec = schemaSpec{
 		"handoffs",
 		"plugins",
 		"plugin_audit",
+		"mcp_app_audit",
 	},
 }
 

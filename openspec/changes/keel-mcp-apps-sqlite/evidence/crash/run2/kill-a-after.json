@@ -1,0 +1,262 @@
+{
+  "appId": "mcpapp_9695970d06976122",
+  "bindings": [
+    {
+      "appId": "mcpapp_9695970d06976122",
+      "resourceUri": "ui://scenario/dashboard",
+      "visibility": [
+        "model",
+        "app"
+      ]
+    }
+  ],
+  "events": [
+    {
+      "seq": 1,
+      "kind": "user.message",
+      "payload": {
+        "requestId": "kill-a",
+        "text": "mcp-call:fixture/show_dashboard",
+        "timestamp": 1798568451719
+      }
+    },
+    {
+      "seq": 2,
+      "kind": "task.created",
+      "payload": {
+        "taskId": "bec63983-aa3f-4dc8-8699-a601c1246a18",
+        "title": "mcp-call:fixture/show_dashboard",
+        "status": "open",
+        "origin": "session",
+        "originSeq": 0,
+        "parentTaskId": "",
+        "idempotencyKey": ""
+      }
+    },
+    {
+      "seq": 3,
+      "kind": "resume.attempt",
+      "payload": {
+        "actor": "supervisor",
+        "at": "2026-12-29T18:20:53.74624Z",
+        "configHash": "sha256:a43ee8b912ad67993792c3cf619ae632cda551051e5d329b73dd0e0cbc8da859",
+        "configRevision": 1,
+        "counted": true,
+        "epoch": 2,
+        "owner": "gaubee-m6.local-74996",
+        "reason": "lease_expired",
+        "result": "adopted",
+        "statusBefore": "running"
+      }
+    },
+    {
+      "seq": 4,
+      "kind": "assistant.message",
+      "payload": {
+        "content": [
+          {
+            "type": "toolCall",
+            "id": "fake-553b99e3bedc10ed",
+            "name": "mcp",
+            "arguments": {
+              "action": "call",
+              "arguments": {},
+              "server": "fixture",
+              "tool": "show_dashboard"
+            }
+          }
+        ],
+        "inputSeqs": [
+          1
+        ],
+        "role": "assistant",
+        "stopReason": "tool_use",
+        "timestamp": 1798568453747
+      }
+    },
+    {
+      "seq": 5,
+      "kind": "tool.started",
+      "payload": {
+        "toolCallId": "fake-553b99e3bedc10ed",
+        "toolName": "mcp",
+        "attemptId": "f35cdb79-ae24-4178-85a9-badb41d9816d",
+        "startedAt": 1798568453747,
+        "argsSha256": "b17a38638bb28859fd06b75b55824c0903f9def800ab88bb6c4e5c13338fa05b",
+        "server": "fixture",
+        "tool": "show_dashboard"
+      }
+    },
+    {
+      "seq": 6,
+      "kind": "tool.result",
+      "payload": {
+        "role": "toolResult",
+        "toolCallId": "fake-553b99e3bedc10ed",
+        "toolName": "mcp",
+        "content": [
+          {
+            "type": "text",
+            "text": "dashboard-ok v1"
+          }
+        ],
+        "details": {
+          "server": "fixture",
+          "tool": "show_dashboard",
+          "app": {
+            "appId": "mcpapp_9695970d06976122",
+            "resourceUri": "ui://scenario/dashboard",
+            "visibility": [
+              "model",
+              "app"
+            ]
+          },
+          "structuredContent": {
+            "tool": "show_dashboard",
+            "version": "v1"
+          }
+        },
+        "isError": false,
+        "durationMs": 6,
+        "timestamp": 1798568453754
+      }
+    },
+    {
+      "seq": 7,
+      "kind": "assistant.message",
+      "payload": {
+        "content": [
+          {
+            "type": "text",
+            "text": "tool mcp returned: dashboard-ok v1"
+          }
+        ],
+        "inputSeqs": [
+          1
+        ],
+        "role": "assistant",
+        "stopReason": "end_turn",
+        "timestamp": 1798568453754
+      }
+    },
+    {
+      "seq": 8,
+      "kind": "run.finished",
+      "payload": {
+        "status": "done",
+        "turns": 2,
+        "tokens": {
+          "input": 0,
+          "output": 0,
+          "total": 0
+        },
+        "toolTimings": [
+          {
+            "tool": "mcp",
+            "durationMs": 6
+          }
+        ],
+        "context": {
+          "messages": 5,
+          "tokens": 0
+        },
+        "stopReason": "end_turn",
+        "durationMs": 8,
+        "provider": "fake",
+        "model": "fake",
+        "reasoningLevel": "low",
+        "configHashBefore": "sha256:a43ee8b912ad67993792c3cf619ae632cda551051e5d329b73dd0e0cbc8da859",
+        "configHashAfter": "sha256:a43ee8b912ad67993792c3cf619ae632cda551051e5d329b73dd0e0cbc8da859",
+        "anchorEventSeq": 2,
+        "toolManifestHash": "sha256:6dc159ffaf104454d131dca3041f0fea89051c161943ce8d7353a92ced11f52f",
+        "agentId": "mcp-apps-bot",
+        "promptHash": "sha256:77156b33cd235cb62c1a61b3eea064457a10e26f57209fc7ec0c0404d574f0d5",
+        "captureMode": "per-tool-call",
+        "captureSource": "stored-document@1"
+      }
+    }
+  ],
+  "markers": [
+    {
+      "event": "start",
+      "pid": 74997,
+      "name": "",
+      "uri": "",
+      "n": 0,
+      "version": 0,
+      "text": ""
+    },
+    {
+      "event": "tools_list",
+      "pid": 74997,
+      "name": "",
+      "uri": "",
+      "n": 0,
+      "version": 1,
+      "text": ""
+    },
+    {
+      "event": "resource_read",
+      "pid": 74997,
+      "name": "",
+      "uri": "ui://scenario/dashboard",
+      "n": 0,
+      "version": 0,
+      "text": ""
+    },
+    {
+      "event": "listen_begin",
+      "pid": 74997,
+      "name": "",
+      "uri": "",
+      "n": 1,
+      "version": 0,
+      "text": ""
+    },
+    {
+      "event": "listen_ack",
+      "pid": 74997,
+      "name": "",
+      "uri": "",
+      "n": 1,
+      "version": 0,
+      "text": ""
+    },
+    {
+      "event": "tools_list",
+      "pid": 74997,
+      "name": "",
+      "uri": "",
+      "n": 0,
+      "version": 1,
+      "text": ""
+    },
+    {
+      "event": "resource_read",
+      "pid": 74997,
+      "name": "",
+      "uri": "ui://scenario/dashboard",
+      "n": 0,
+      "version": 0,
+      "text": ""
+    },
+    {
+      "event": "tools_call_begin",
+      "pid": 74997,
+      "name": "show_dashboard",
+      "uri": "",
+      "n": 0,
+      "version": 0,
+      "text": ""
+    },
+    {
+      "event": "tools_call_end",
+      "pid": 74997,
+      "name": "show_dashboard",
+      "uri": "",
+      "n": 0,
+      "version": 0,
+      "text": "dashboard-ok v1"
+    }
+  ]
+}

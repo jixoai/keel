@@ -1,0 +1,93 @@
+{
+  "appId": "mcpapp_9695970d06976122",
+  "events": [
+    {
+      "seq": 1,
+      "kind": "user.message",
+      "payload": {
+        "requestId": "kill-a",
+        "text": "mcp-call:fixture/show_dashboard",
+        "timestamp": 1798568451719
+      }
+    },
+    {
+      "seq": 2,
+      "kind": "task.created",
+      "payload": {
+        "taskId": "bec63983-aa3f-4dc8-8699-a601c1246a18",
+        "title": "mcp-call:fixture/show_dashboard",
+        "status": "open",
+        "origin": "session",
+        "originSeq": 0,
+        "parentTaskId": "",
+        "idempotencyKey": ""
+      }
+    }
+  ],
+  "fakeServerPID": 74978,
+  "markers": [
+    {
+      "event": "start",
+      "pid": 74978,
+      "name": "",
+      "uri": "",
+      "n": 0,
+      "version": 0,
+      "text": ""
+    },
+    {
+      "event": "tools_list",
+      "pid": 74978,
+      "name": "",
+      "uri": "",
+      "n": 0,
+      "version": 1,
+      "text": ""
+    },
+    {
+      "event": "resource_read",
+      "pid": 74978,
+      "name": "",
+      "uri": "ui://scenario/dashboard",
+      "n": 0,
+      "version": 0,
+      "text": ""
+    },
+    {
+      "event": "listen_begin",
+      "pid": 74978,
+      "name": "",
+      "uri": "",
+      "n": 1,
+      "version": 0,
+      "text": ""
+    },
+    {
+      "event": "listen_ack",
+      "pid": 74978,
+      "name": "",
+      "uri": "",
+      "n": 1,
+      "version": 0,
+      "text": ""
+    },
+    {
+      "event": "tools_list",
+      "pid": 74978,
+      "name": "",
+      "uri": "",
+      "n": 0,
+      "version": 1,
+      "text": ""
+    },
+    {
+      "event": "resource_read",
+      "pid": 74978,
+      "name": "",
+      "uri": "ui://scenario/dashboard",
+      "n": 0,
+      "version": 0,
+      "text": ""
+    }
+  ]
+}

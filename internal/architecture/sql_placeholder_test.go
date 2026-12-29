@@ -43,9 +43,10 @@ const placeholderAllowMarker = "sqlplaceholder:allow"
 //
 // Three discovery rules cover every way a statement reaches the SQLite engine:
 //
-//  1. NAME: a Go file whose name contains "sqlite", anywhere under internal/.
-//     This is where almost every SQLite statement lives, including the
-//     per-adapter test fixtures.
+//  1. NAME: a Go file whose name contains "sqlite", anywhere under internal/
+//     or cmd/. This is where almost every SQLite statement lives, including
+//     the per-adapter test fixtures; cmd/ is scanned because harnesses such as
+//     cmd/e2e open their own SQLite handle and run SQL directly.
 //  2. ADAPTER SUPPORT: the whole internal/store/sqliteadapter directory, whose
 //     schema.go/tenant_guard.go/authorizer.go run SQL without a sqlite prefix.
 //  3. EXECUTION: any Go file that imports github.com/liustack/sqlite or opens a
@@ -66,6 +67,11 @@ const (
 	sqliteAdapterDir = "internal/store/sqliteadapter"
 	sqliteNameNeedle = "sqlite"
 )
+
+// sqliteDiscoveryRoots are the trees the discovery rules walk. cmd/ is included
+// because command harnesses (cmd/e2e, cmd/chaos) open their own SQLite handles
+// and run SQL against them.
+var sqliteDiscoveryRoots = []string{"internal", "cmd"}
 
 // sqliteExecutionNeedles mark a file that opens or links the SQLite engine
 // itself. A file containing one executes (or directly frames) SQLite SQL.
@@ -108,6 +114,7 @@ var mixedDialectBranchFiles = []string{
 	"internal/store/external.go",
 	"internal/store/file_manifest.go",
 	"internal/store/jobs.go",
+	"internal/store/mcp_app_audit.go",
 	"internal/store/mcp_app_context.go",
 	"internal/store/mcp_oauth.go",
 	"internal/store/model_settings.go",
@@ -261,46 +268,48 @@ func TestSQLiteDiscoveryIsComplete(t *testing.T) {
 	}
 
 	var gaps []string
-	err := filepath.WalkDir(filepath.Join(root, "internal"), func(path string, entry os.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if entry.IsDir() {
-			switch entry.Name() {
-			case "testdata", "node_modules":
-				return filepath.SkipDir
+	for _, dir := range sqliteDiscoveryRoots {
+		err := filepath.WalkDir(filepath.Join(root, dir), func(path string, entry os.DirEntry, err error) error {
+			if err != nil {
+				return err
 			}
+			if entry.IsDir() {
+				switch entry.Name() {
+				case "testdata", "node_modules":
+					return filepath.SkipDir
+				}
+				return nil
+			}
+			if !strings.HasSuffix(entry.Name(), ".go") {
+				return nil
+			}
+			rel, relErr := filepath.Rel(root, path)
+			if relErr != nil {
+				return relErr
+			}
+			rel = filepath.ToSlash(rel)
+			matches := strings.Contains(strings.ToLower(entry.Name()), sqliteNameNeedle) ||
+				rel == sqliteAdapterDir || strings.HasPrefix(rel, sqliteAdapterDir+"/") ||
+				fileExecutesSQLite(t, path)
+			if !matches {
+				return nil
+			}
+			// The guard's own file holds the needles and fixtures as data.
+			if rel == sqliteGateSelf {
+				return nil
+			}
+			if scannedSet[rel] {
+				return nil
+			}
+			if isMixedDialectBranchAt(root, rel) && listedMixedDialectBranch(rel) {
+				return nil
+			}
+			gaps = append(gaps, rel)
 			return nil
+		})
+		if err != nil {
+			t.Fatalf("walk %s: %v", dir, err)
 		}
-		if !strings.HasSuffix(entry.Name(), ".go") {
-			return nil
-		}
-		rel, relErr := filepath.Rel(root, path)
-		if relErr != nil {
-			return relErr
-		}
-		rel = filepath.ToSlash(rel)
-		matches := strings.Contains(strings.ToLower(entry.Name()), sqliteNameNeedle) ||
-			rel == sqliteAdapterDir || strings.HasPrefix(rel, sqliteAdapterDir+"/") ||
-			fileExecutesSQLite(t, path)
-		if !matches {
-			return nil
-		}
-		// The guard's own file holds the needles and fixtures as data.
-		if rel == sqliteGateSelf {
-			return nil
-		}
-		if scannedSet[rel] {
-			return nil
-		}
-		if isMixedDialectBranchAt(root, rel) && listedMixedDialectBranch(rel) {
-			return nil
-		}
-		gaps = append(gaps, rel)
-		return nil
-	})
-	if err != nil {
-		t.Fatalf("walk internal: %v", err)
 	}
 	for _, rel := range gaps {
 		t.Errorf("%s executes or is named for SQLite but is neither scanned nor a listed mixed-dialect branch; "+
@@ -893,6 +902,8 @@ func TestGateCoversEverySQLiteDiscoveryRoot(t *testing.T) {
 		{"named agent test", "internal/agent/sqlite_agent_run_test.go"},
 		{"tenant boundary (placement wiring)", "internal/placement/wiring/wiring.go"},
 		{"tenant boundary (store watch test)", "internal/store/tenant_watch_test.go"},
+		{"executes sqlite (cmd e2e harness)", "cmd/e2e/mcp_apps.go"},
+		{"executes sqlite (cmd chaos harness)", "cmd/chaos/audit_sqlite.go"},
 	}
 	root := repoRoot(t)
 	for _, tc := range cases {
@@ -943,39 +954,41 @@ func sqliteExecutedFiles(t *testing.T, root string) []string {
 		exempt[filepath.ToSlash(rel)] = true
 	}
 	var files []string
-	walkErr := filepath.WalkDir(filepath.Join(root, "internal"), func(path string, entry os.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if entry.IsDir() {
-			switch entry.Name() {
-			case "testdata", "node_modules":
-				return filepath.SkipDir
+	for _, dir := range sqliteDiscoveryRoots {
+		walkErr := filepath.WalkDir(filepath.Join(root, dir), func(path string, entry os.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			if entry.IsDir() {
+				switch entry.Name() {
+				case "testdata", "node_modules":
+					return filepath.SkipDir
+				}
+				return nil
+			}
+			name := entry.Name()
+			if !strings.HasSuffix(name, ".go") {
+				return nil
+			}
+			rel, relErr := filepath.Rel(root, path)
+			if relErr != nil {
+				return relErr
+			}
+			rel = filepath.ToSlash(rel)
+			// The guard's own file holds the needles and fixtures as data.
+			if exempt[rel] || rel == sqliteGateSelf {
+				return nil
+			}
+			named := strings.Contains(strings.ToLower(name), sqliteNameNeedle)
+			inAdapter := rel == sqliteAdapterDir || strings.HasPrefix(rel, sqliteAdapterDir+"/")
+			if named || inAdapter || fileExecutesSQLite(t, path) {
+				files = append(files, path)
 			}
 			return nil
+		})
+		if walkErr != nil {
+			t.Fatalf("walk %s: %v", dir, walkErr)
 		}
-		name := entry.Name()
-		if !strings.HasSuffix(name, ".go") {
-			return nil
-		}
-		rel, relErr := filepath.Rel(root, path)
-		if relErr != nil {
-			return relErr
-		}
-		rel = filepath.ToSlash(rel)
-		// The guard's own file holds the needles and fixtures as data.
-		if exempt[rel] || rel == sqliteGateSelf {
-			return nil
-		}
-		named := strings.Contains(strings.ToLower(name), sqliteNameNeedle)
-		inAdapter := rel == sqliteAdapterDir || strings.HasPrefix(rel, sqliteAdapterDir+"/")
-		if named || inAdapter || fileExecutesSQLite(t, path) {
-			files = append(files, path)
-		}
-		return nil
-	})
-	if walkErr != nil {
-		t.Fatalf("walk internal: %v", walkErr)
 	}
 	for _, rel := range sqliteExtraExecutedFiles {
 		path := filepath.Join(root, filepath.FromSlash(rel))

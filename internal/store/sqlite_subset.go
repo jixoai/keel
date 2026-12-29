@@ -44,6 +44,10 @@ type sqliteSubset interface {
 	deletePlugin(context.Context, uuid.UUID, string) (bool, error)
 	appendPluginAudit(context.Context, PluginAuditEntry) (PluginAuditEntry, error)
 	listPluginAudit(context.Context, uuid.UUID, string, int64, int) ([]PluginAuditEntry, error)
+	// MCP app audit trail on the control file (sqlite_mcp_app_audit.go,
+	// control schema v5): explicit tenant predicate plus NULL-tenant rows.
+	appendMCPAppAudit(context.Context, MCPAppAuditEntry) (MCPAppAuditEntry, error)
+	listMCPAppAudit(context.Context, *uuid.UUID, string, string, int64, int) ([]MCPAppAuditEntry, error)
 	// initializedTenantIDs names the tenants whose file has been opened and
 	// pinned (sqlite_runs.go). Global kernel claims fan out over this catalog
 	// instead of opening every tenant, which would initialize files as a side

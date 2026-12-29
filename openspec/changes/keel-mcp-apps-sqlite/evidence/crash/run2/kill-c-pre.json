@@ -1,0 +1,158 @@
+{
+  "appId": "mcpapp_9695970d06976122",
+  "events": [
+    {
+      "seq": 1,
+      "kind": "user.message",
+      "payload": {
+        "requestId": "kill-c",
+        "text": "mcp-call:fixture/show_dashboard",
+        "timestamp": 1798568470662
+      }
+    },
+    {
+      "seq": 2,
+      "kind": "task.created",
+      "payload": {
+        "taskId": "e24717e5-ce4a-4c34-9df3-8b2a8b8bb31b",
+        "title": "mcp-call:fixture/show_dashboard",
+        "status": "open",
+        "origin": "session",
+        "originSeq": 0,
+        "parentTaskId": "",
+        "idempotencyKey": ""
+      }
+    },
+    {
+      "seq": 3,
+      "kind": "assistant.message",
+      "payload": {
+        "content": [
+          {
+            "type": "toolCall",
+            "id": "fake-553b99e3bedc10ed",
+            "name": "mcp",
+            "arguments": {
+              "action": "call",
+              "arguments": {},
+              "server": "fixture",
+              "tool": "show_dashboard"
+            }
+          }
+        ],
+        "inputSeqs": [
+          1
+        ],
+        "role": "assistant",
+        "stopReason": "tool_use",
+        "timestamp": 1798568470791
+      }
+    },
+    {
+      "seq": 4,
+      "kind": "tool.started",
+      "payload": {
+        "toolCallId": "fake-553b99e3bedc10ed",
+        "toolName": "mcp",
+        "attemptId": "a9023eaf-a38e-4d29-a282-6be396b07f64",
+        "startedAt": 1798568470792,
+        "argsSha256": "b17a38638bb28859fd06b75b55824c0903f9def800ab88bb6c4e5c13338fa05b",
+        "server": "fixture",
+        "tool": "show_dashboard"
+      }
+    }
+  ],
+  "fakeServerPID": 75146,
+  "markers": [
+    {
+      "event": "start",
+      "pid": 75146,
+      "name": "",
+      "uri": "",
+      "n": 0,
+      "version": 0,
+      "text": ""
+    },
+    {
+      "event": "tools_list",
+      "pid": 75146,
+      "name": "",
+      "uri": "",
+      "n": 0,
+      "version": 1,
+      "text": ""
+    },
+    {
+      "event": "resource_read",
+      "pid": 75146,
+      "name": "",
+      "uri": "ui://scenario/dashboard",
+      "n": 0,
+      "version": 0,
+      "text": ""
+    },
+    {
+      "event": "listen_begin",
+      "pid": 75146,
+      "name": "",
+      "uri": "",
+      "n": 1,
+      "version": 0,
+      "text": ""
+    },
+    {
+      "event": "listen_ack",
+      "pid": 75146,
+      "name": "",
+      "uri": "",
+      "n": 1,
+      "version": 0,
+      "text": ""
+    },
+    {
+      "event": "tools_list",
+      "pid": 75146,
+      "name": "",
+      "uri": "",
+      "n": 0,
+      "version": 1,
+      "text": ""
+    },
+    {
+      "event": "resource_read",
+      "pid": 75146,
+      "name": "",
+      "uri": "ui://scenario/dashboard",
+      "n": 0,
+      "version": 0,
+      "text": ""
+    },
+    {
+      "event": "tools_call_begin",
+      "pid": 75146,
+      "name": "refresh",
+      "uri": "",
+      "n": 0,
+      "version": 0,
+      "text": ""
+    },
+    {
+      "event": "tools_call_end",
+      "pid": 75146,
+      "name": "refresh",
+      "uri": "",
+      "n": 0,
+      "version": 0,
+      "text": "refresh-ok v1"
+    },
+    {
+      "event": "tools_call_begin",
+      "pid": 75146,
+      "name": "show_dashboard",
+      "uri": "",
+      "n": 0,
+      "version": 0,
+      "text": ""
+    }
+  ]
+}

@@ -90,7 +90,7 @@ loop 产出的每条事件都通过 `Committer.Commit` 携带 run 的 fencing �
 | 事件 | 幂等键 | 载荷要点 | 出处 |
 | --- | --- | --- | --- |
 | `assistant.message` | `generationId`（`u<promptSeq>-a<ordinal>`） | pi `AssistantMessage` + **`inputSeqs`** + usage/stopReason | `internal/agent/runner.go:1610`、`internal/agent/runner.go:1612` |
-| `tool.result` | `toolCallId` | 结果 content/details、`isError` | `internal/agent/runner.go:2632` |
+| `tool.result` | `toolCallId` | 结果 content/details、`isError` | `internal/agent/runner.go:2680` |
 | `compaction` | — | `summary`、`firstKept`、`summarized`、`timestamp` | `internal/agent/runner.go:1479` |
 | `run.finished` | — | attempt 摘要（见下） | `internal/agent/worker.go:419` |
 

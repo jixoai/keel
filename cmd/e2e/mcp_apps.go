@@ -5,14 +5,12 @@
 // `keel serve` process and a real stdio MCP server.
 //
 // The scenario owns the process lifecycle: it writes an mcp.json pointing at
-// this binary's `fake-mcp-server` subcommand, starts keel serve, drives the
-// public HarnessAPI, SIGKILLs the process group at provable points, restarts it,
-// and asserts against the ledger and the HTTP surface of the new process.
-//
-// SKIPPED (#696): the scenario is PostgreSQL-only (mcp_app_audit has no SQLite
-// schema) and its serve invocation uses flags removed by #685. main.go skips
-// -scenario mcp-apps before reaching this code; it is kept as the historical
-// record of the change it proved.
+// this binary's `fake-mcp-server` subcommand, starts keel serve over a
+// dedicated SQLite project (server/auth/tenant, core mount and MCP document
+// come from the layered keel.toml), drives the public HarnessAPI, SIGKILLs the
+// process group at provable points, restarts it, and asserts against the ledger,
+// the HTTP surface of the new process and the mcp_app_audit table in the
+// SQLite control file.
 package main
 
 import (
@@ -20,6 +18,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"database/sql"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -38,7 +37,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5/pgxpool"
+	_ "github.com/liustack/sqlite"
 )
 
 const (
@@ -48,8 +47,11 @@ const (
 )
 
 type mcpAppsEnv struct {
-	keelBin  string
-	dsn      string
+	keelBin string
+	dsn     string
+	// control is the absolute SQLite control-file path (the audit table
+	// mcp_app_audit lives there, control schema v5).
+	control  string
 	base     string
 	port     int
 	adminKey string
@@ -150,10 +152,15 @@ func newMCPAppsEnv(keelBin, outDir, dsn string, port int) (*mcpAppsEnv, error) {
 	if adminKey == "" {
 		adminKey = "mcp-apps-e2e-admin"
 	}
-	dbName := ""
-	if cfg, err := pgxpool.ParseConfig(dsn); err == nil {
-		dbName = cfg.ConnConfig.Database
+	controlPath, ok := sqlitePathFromDSN(dsn)
+	if !ok {
+		return nil, fmt.Errorf("mcp-apps scenario requires a sqlite:<path> DSN (got a non-SQLite DSN)")
 	}
+	controlPath, err = filepath.Abs(controlPath)
+	if err != nil {
+		return nil, fmt.Errorf("resolve SQLite control path: %w", err)
+	}
+	dbName := filepath.Base(controlPath)
 	jar, err := cookiejar.New(nil)
 	if err != nil {
 		return nil, fmt.Errorf("cookie jar: %w", err)
@@ -161,6 +168,7 @@ func newMCPAppsEnv(keelBin, outDir, dsn string, port int) (*mcpAppsEnv, error) {
 	env := &mcpAppsEnv{
 		keelBin:   keelBin,
 		dsn:       dsn,
+		control:   controlPath,
 		port:      port,
 		base:      fmt.Sprintf("http://127.0.0.1:%d", port),
 		adminKey:  adminKey,
@@ -205,7 +213,7 @@ func envWithoutKeelConfig() []string {
 		"KEEL_AUTH=", "KEEL_INSECURE=", "KEEL_SECRET_KEY=",
 		"KEEL_MCP_CONFIG=", "KEEL_MCP_PROJECT=", "KEEL_MCP_PROTOCOL_ERA=",
 		"KEEL_ADMIN_KEY=", "KEEL_FAKE_DELAY_MS=", "KEEL_TOOL_DELAY_MS=",
-		"KEEL_LEASE_MS=", "KEEL_MODELS_CONFIG=", "KEEL_PROVIDER=", "KEEL_MODEL=",
+		"KEEL_LEASE_MS=", "KEEL_PLACEMENT_LEASE_MS=", "KEEL_PLACEMENT_QUEUE_INTERVAL_MS=", "KEEL_MODELS_CONFIG=", "KEEL_PROVIDER=", "KEEL_MODEL=",
 		"KEEL_BASE_URL=", "KEEL_PROTOCOL=", "KEEL_API_KEY=",
 	}
 	out := make([]string, 0, len(os.Environ()))
@@ -280,23 +288,30 @@ func (e *mcpAppsEnv) start(phase, scenario string, toolDelayMS int, extra ...str
 	// Each case gets its own tenant at process start. local-only maps loopback
 	// requests to the built-in local-admin super admin and strips any client
 	// X-Tenant-ID, so the tenant must be the process tenant rather than a
-	// per-request header (the old no-password boot accepted neither model).
+	// per-request header.
 	if e.tenant == "" {
 		e.tenant = uuid.NewString()
 	}
+	// Topology (listener, auth, tenant, storage, MCP) comes from the layered
+	// project config; `-dsn/-auth/-tenant/-mcp` flags were removed in #685.
+	projectDir := filepath.Join(e.work, fmt.Sprintf("project-%d", e.startCount))
+	if err := os.MkdirAll(projectDir, 0o755); err != nil {
+		logFile.Close()
+		return err
+	}
+	if err := writeMCPAppsProject(projectDir, e.port, e.tenant, e.control, mcpConfigPath); err != nil {
+		logFile.Close()
+		return fmt.Errorf("write project config: %w", err)
+	}
 	cmd := exec.Command(e.keelBin, "serve",
-		"-addr", fmt.Sprintf("127.0.0.1:%d", e.port),
-		"-dsn", e.dsn,
-		"-cas", filepath.Join(e.work, "cas"),
-		"-web-dir", filepath.Join(e.work, "web-missing"),
-		"-plugins-root", filepath.Join(e.work, "plugins"),
-		"-auth", "local-only",
-		"-tenant", e.tenant,
-		"-mcp", mcpConfigPath,
-		"-runs", "8",
+		"--project", projectDir,
+		"--config", filepath.Join(projectDir, "global.toml"),
+		"--cas", filepath.Join(e.work, "cas"),
+		"--web-dir", filepath.Join(e.work, "web-missing"),
+		"--plugins-root", filepath.Join(e.work, "plugins"),
+		"--runs", "8",
 	)
 	cmd.Env = append(envWithoutKeelConfig(),
-		"KEEL_DSN="+e.dsn,
 		"KEEL_ADMIN_KEY="+e.adminKey,
 		"KEEL_MCP_PROTOCOL_ERA=modern",
 	)
@@ -342,6 +357,51 @@ func (e *mcpAppsEnv) start(phase, scenario string, toolDelayMS int, extra ...str
 	tail := e.tailLog(40)
 	e.kill9()
 	return fmt.Errorf("keel %s did not become healthy; log tail:\n%s", phase, tail)
+}
+
+// writeMCPAppsProject writes the layered project document for one keel serve
+// invocation: loopback local-only server with the case tenant, a local SQLite
+// core mount on the dedicated control file, and the scenario's mcp.json.
+// Values are paths, an address and a UUID: none needs TOML escaping beyond
+// quoted strings.
+func writeMCPAppsProject(dir string, port int, tenant, controlPath, mcpConfigPath string) error {
+	document := fmt.Sprintf(`version = 1
+
+[project]
+name = "mcp-apps-e2e"
+
+[server]
+addr = "127.0.0.1:%d"
+auth = "local-only"
+tenant = %q
+
+[storage]
+core_mount = "local"
+
+[[storage.mounts]]
+name = "local"
+engine = "sqlite"
+path = %q
+
+[mcp]
+config = %q
+
+[modules]
+identity = true
+# The crash cases recover a run on the kernel lease (KEEL_LEASE_MS=1000). The
+# placement gate holds a second lease whose lease TTL is not configurable
+# through the layered project document (KEEL_PLACEMENT_LEASE_MS is rejected as
+# a legacy topology variable), so the scenario keeps placement off; this mirrors
+# the original PG crash matrix, whose serve log had no placement gate.
+placement = false
+`, port, tenant, controlPath, mcpConfigPath)
+	// An explicit empty global layer keeps the lane independent of the
+	// developer's ~/.keel/config.toml.
+	global := "version = 1\n"
+	if err := os.WriteFile(filepath.Join(dir, "keel.toml"), []byte(document), 0o644); err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(dir, "global.toml"), []byte(global), 0o644)
 }
 
 // killAndRecord performs the real SIGKILL (process group) and freezes the
@@ -658,21 +718,6 @@ func (e *mcpAppsEnv) postJSON(ctx context.Context, path, tenant string, body, ou
 		}
 	}
 	return code, nil
-}
-
-func (e *mcpAppsEnv) createTenant(ctx context.Context, tenant, name string) (int, error) {
-	raw, _ := json.Marshal(map[string]string{"name": name})
-	req, _ := http.NewRequestWithContext(ctx, http.MethodPost, e.base+"/v1/tenants", bytes.NewReader(raw))
-	req.Header.Set("X-Tenant-ID", tenant)
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Authorization", "Bearer "+e.adminKey)
-	res, err := http.DefaultClient.Do(req)
-	if err != nil {
-		return 0, err
-	}
-	defer res.Body.Close()
-	_, _ = io.Copy(io.Discard, res.Body)
-	return res.StatusCode, nil
 }
 
 func (e *mcpAppsEnv) newSession(ctx context.Context) (string, string, error) {
@@ -1793,10 +1838,9 @@ func (e *mcpAppsEnv) loadAuditRows(ctx context.Context, tenant string, includeGl
 		}
 		after = next
 	}
-	// The product API intentionally includes NULL-tenant (process-global)
-	// catalogue rows for every caller. A per-case crash scan must not see the
-	// previous case's catalogue, so drop them unless the caller asked for the
-	// global view.
+	// The product API includes NULL-tenant rows for every caller. A per-case
+	// crash scan must not see the previous case's catalogue, so drop them unless
+	// the caller asked for the global view.
 	if !includeGlobal {
 		filtered := apiRows[:0]
 		for _, row := range apiRows {
@@ -1807,56 +1851,124 @@ func (e *mcpAppsEnv) loadAuditRows(ctx context.Context, tenant string, includeGl
 		}
 		apiRows = filtered
 	}
-	// ... and the durable table, so a row that never reached the API view is
-	// still scanned. The process-global catalogue rows carry the zero tenant
-	// (the deployment has no tenant scope); bridge rows carry the request
-	// tenant. A crash case scans only its own tenant, G3 scans both.
-	pool, err := pgxpool.New(ctx, e.dsn)
+	// This project serves one tenant, so the catalogue/document rows carry that
+	// tenant too; a NULL-tenant row is only a process-global writer with no
+	// project scope, and is visible only in the global view. Compare against the
+	// durable table instead of falling back: a product reader that returns
+	// zero or truncated rows must fail the scenario, not be masked by a durable
+	// read. A crash case scans only its own tenant, G3 scans both.
+	db, err := e.openAuditDB(ctx)
 	if err != nil {
 		return nil, err
 	}
-	defer pool.Close()
-	query := `SELECT audit_id, ts::text, tenant_id::text, session_id::text, server, app_id, action, result, detail
-		FROM mcp_app_audit WHERE tenant_id = $1 ORDER BY audit_id`
+	defer db.Close()
+	query := `SELECT audit_id, ts, tenant_id, session_id, server, app_id, action, result, detail
+		FROM mcp_app_audit WHERE tenant_id = ?1 ORDER BY audit_id`
 	if includeGlobal {
-		query = `SELECT audit_id, ts::text, tenant_id::text, session_id::text, server, app_id, action, result, detail
+		query = `SELECT audit_id, ts, tenant_id, session_id, server, app_id, action, result, detail
 			FROM mcp_app_audit
-			WHERE tenant_id = $1 OR tenant_id IS NULL
+			WHERE tenant_id = ?1 OR tenant_id IS NULL
 			ORDER BY audit_id`
 	}
-	rows, err := pool.Query(ctx, query, tenant)
+	rows, err := db.QueryContext(ctx, query, tenant)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	var dbRows []auditRow
 	for rows.Next() {
-		var row auditRow
-		if err := rows.Scan(&row.AuditID, &row.TS, &row.TenantID, &row.SessionID, &row.Server, &row.AppID, &row.Action, &row.Result, &row.Detail); err != nil {
-			return nil, err
+		row, scanErr := scanAuditRow(rows)
+		if scanErr != nil {
+			return nil, scanErr
 		}
 		dbRows = append(dbRows, row)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	if len(apiRows) < len(dbRows) {
-		apiRows = dbRows
+	if err := compareAuditRows(apiRows, dbRows); err != nil {
+		return nil, err
 	}
-	return apiRows, nil
+	return dbRows, nil
+}
+
+// compareAuditRows pins the product reader to the durable SQLite table: the
+// API and the control file must return the same rows, by audit_id and every
+// field. A broken/truncated /v1/mcp/apps/audit answer fails here instead of
+// being replaced by the durable read.
+func compareAuditRows(apiRows, dbRows []auditRow) error {
+	if len(apiRows) != len(dbRows) {
+		return fmt.Errorf("audit API returned %d rows, durable table has %d for the same scope", len(apiRows), len(dbRows))
+	}
+	for i := range dbRows {
+		api, db := apiRows[i], dbRows[i]
+		if api.AuditID != db.AuditID || api.TS != db.TS || !sameStringPtr(api.TenantID, db.TenantID) ||
+			!sameStringPtr(api.SessionID, db.SessionID) || api.Server != db.Server || api.AppID != db.AppID ||
+			api.Action != db.Action || api.Result != db.Result || api.Detail != db.Detail {
+			return fmt.Errorf("audit API row %d differs from durable row %d: api=%+v db=%+v", i, i, api, db)
+		}
+	}
+	return nil
+}
+
+func sameStringPtr(a, b *string) bool {
+	if a == nil || b == nil {
+		return a == nil && b == nil
+	}
+	return *a == *b
+}
+
+// openAuditDB opens the dedicated SQLite control file (the audit table
+// mcp_app_audit lives there, control schema v5). The harness reads it after
+// the keel process settled; WAL makes the read see committed rows.
+func (e *mcpAppsEnv) openAuditDB(ctx context.Context) (*sql.DB, error) {
+	db, err := sql.Open("sqlite", e.control)
+	if err != nil {
+		return nil, fmt.Errorf("open audit control file: %w", err)
+	}
+	if err := db.PingContext(ctx); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("ping audit control file: %w", err)
+	}
+	return db, nil
+}
+
+func scanAuditRow(rows *sql.Rows) (auditRow, error) {
+	var (
+		row     auditRow
+		ts      sql.NullInt64
+		tenant  sql.NullString
+		session sql.NullString
+	)
+	if err := rows.Scan(&row.AuditID, &ts, &tenant, &session, &row.Server,
+		&row.AppID, &row.Action, &row.Result, &row.Detail); err != nil {
+		return auditRow{}, err
+	}
+	if ts.Valid {
+		row.TS = time.UnixMicro(ts.Int64).UTC().Format(time.RFC3339Nano)
+	}
+	if tenant.Valid && tenant.String != "" {
+		value := tenant.String
+		row.TenantID = &value
+	}
+	if session.Valid && session.String != "" {
+		value := session.String
+		row.SessionID = &value
+	}
+	return row, nil
 }
 
 // loadAuditTable returns every durable audit row in the dedicated database,
 // across tenants and across the processes the crash matrix started. It is the
 // global "no half line / no orphan app" scan.
 func (e *mcpAppsEnv) loadAuditTable(ctx context.Context) ([]auditRow, error) {
-	pool, err := pgxpool.New(ctx, e.dsn)
+	db, err := e.openAuditDB(ctx)
 	if err != nil {
 		return nil, err
 	}
-	defer pool.Close()
-	rows, err := pool.Query(ctx,
-		`SELECT audit_id, ts::text, tenant_id::text, session_id::text, server, app_id, action, result, detail
+	defer db.Close()
+	rows, err := db.QueryContext(ctx,
+		`SELECT audit_id, ts, tenant_id, session_id, server, app_id, action, result, detail
 		 FROM mcp_app_audit ORDER BY audit_id`)
 	if err != nil {
 		return nil, err
@@ -1864,9 +1976,9 @@ func (e *mcpAppsEnv) loadAuditTable(ctx context.Context) ([]auditRow, error) {
 	defer rows.Close()
 	var out []auditRow
 	for rows.Next() {
-		var row auditRow
-		if err := rows.Scan(&row.AuditID, &row.TS, &row.TenantID, &row.SessionID, &row.Server, &row.AppID, &row.Action, &row.Result, &row.Detail); err != nil {
-			return nil, err
+		row, scanErr := scanAuditRow(rows)
+		if scanErr != nil {
+			return nil, scanErr
 		}
 		out = append(out, row)
 	}

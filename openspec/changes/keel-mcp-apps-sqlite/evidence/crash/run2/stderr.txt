@@ -1,0 +1,1 @@
+2026/12/30 02:20:49 resetting SQLite runtime database /var/folders/nr/688p4ygj72z522g_wtr6mv780000gn/T//keel-mcp-apps-crash.cR3rSH/keel-mcp-apps-e2e.db (control + tenant files removed)

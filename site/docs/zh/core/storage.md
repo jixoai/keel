@@ -49,9 +49,9 @@ PostgreSQL 的 schema 分两处：
 
 SQLite 在 `internal/store/sqliteadapter` / `internal/kernel/sqlite.go` 的迁移中承载同一组逻辑
 表，并维护自己的 ledger；外来或更新的 ledger 一律 fail closed。租户 schema 当前为 v34
-（`internal/store/sqliteadapter/schema.go:92`）：v33 新增 `assistant_drafts` 与四个事件部分索引
+（`internal/store/sqliteadapter/schema.go:94`）：v33 新增 `assistant_drafts` 与四个事件部分索引
 （`internal/store/sqliteadapter/schema_v33.go:17`），v34 新增 `usage_ledger`
-（`internal/store/sqliteadapter/schema_v34.go:13`）；控制 schema 仍为 v4。
+（`internal/store/sqliteadapter/schema_v34.go:13`）；控制 schema 当前为 v5，新增 `mcp_app_audit`（可空 tenant/session，单调 `audit_id`）。
 
 | 表 | 用途 | 关键细节 |
 |---|---|---|
@@ -256,7 +256,7 @@ GA 规模条件（2GB cgroup、1000 SSE、64 并发 run、周期 1MiB 图片、R
 
 无状态 E2E 为 **8/8**：跨重启的 `requestId` 幂等、跨重启的 SSE 游标、跨重启的 blob wire-offset 续传、
 agent 回复、retry 追加、模型调用中 `SIGKILL`、工具执行中 `SIGKILL`、100 并发会话 × 2000 事件无缺口
-（`cmd/e2e/main.go:104`、`docs/LOADOUT.md:183`）。
+（`cmd/e2e/main.go:97`、`docs/LOADOUT.md:183`）。
 
 ## 6. 运行运行时
 

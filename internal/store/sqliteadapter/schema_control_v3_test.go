@@ -77,7 +77,7 @@ func TestControlSchemaUpgradesFromV2ToV3(t *testing.T) {
 	if want := migrationChecksum(controlSpec.migrations[3]); v4checksum != want {
 		t.Fatalf("v4 checksum = %q, want %q", v4checksum, want)
 	}
-	for _, table := range []string{"plugins", "plugin_audit"} {
+	for _, table := range []string{"plugins", "plugin_audit", "mcp_app_audit"} {
 		var count int
 		if err := db.QueryRow(ctx, `SELECT count(*) FROM `+table).Scan(&count); err != nil || count != 0 {
 			t.Fatalf("%s after migration = %d err=%v", table, count, err)
@@ -87,7 +87,7 @@ func TestControlSchemaUpgradesFromV2ToV3(t *testing.T) {
 	if err := db.QueryRow(ctx, `SELECT max(version) FROM schema_migrations`).Scan(&version); err != nil {
 		t.Fatal(err)
 	}
-	if version != 4 {
-		t.Fatalf("control ledger version = %d, want 4", version)
+	if version != controlSpec.version {
+		t.Fatalf("control ledger version = %d, want %d", version, controlSpec.version)
 	}
 }
