@@ -168,6 +168,24 @@ if (!RENDER_ONLY) {
     selector: "CITATIONS OK",
     observed: citations.output.split("\n").pop(),
   }));
+  // The #717 composition lint (landed on main after this lane started): the
+  // provider-logo field's screen-level draft signals carry reasoned inline
+  // exemptions; a new bare-signal must stay at 0.
+  const registryCheck = run(process.execPath, ["scripts/gen-weight-registry.mjs", "--check"]);
+  checks.push(check("gen-weight-registry --check", registryCheck, {
+    selector: "up to date",
+    observed: registryCheck.output.split("\n").pop(),
+  }));
+  const compositionSelf = run(process.execPath, ["scripts/ui-composition-lint.mjs", "--self-test"]);
+  checks.push(check("ui-composition-lint --self-test", compositionSelf, {
+    selector: "self-test PASS",
+    observed: compositionSelf.output.split("\n").pop(),
+  }));
+  const composition = run(process.execPath, ["scripts/ui-composition-lint.mjs", "--web", "web"]);
+  checks.push(check("ui-composition-lint --web web", composition, {
+    selector: "0 新增违例",
+    observed: composition.output.split("\n").pop(),
+  }));
 
   // The TUI run's log names each test case; store them so the HTML shows the
   // selector/state assertions that actually executed.
