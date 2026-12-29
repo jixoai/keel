@@ -10,7 +10,7 @@ import { SettingsHomeGroups } from "../../../src/screens/settings-frame";
 import { ModelsSection, SecretsSection, AccountSection } from "../../../src/screens/settings";
 import { DevicesSection } from "../../../src/screens/settings-devices";
 import { store } from "../../../src/data/store";
-import { applyFixturePermissions, bootAppFixture, resetAppPreview, setAppFixtureFailure } from "./app-fixture";
+import { applyFixturePermissions, bootAppFixture, resetAppPreview, setAppFixtureFailure, setAppFixtureRoutes } from "./app-fixture";
 
 const frameStyle = (): ViewStyle => ({ width: "100%", flex: 1, minHeight: 0, overflow: "hidden", backgroundColor: color.background });
 
@@ -37,12 +37,14 @@ export function SettingsScreen(props: { state?: string; section?: string }) {
         store.models.set([]);
         store.registryLoaded.set(false);
       } else if (current === "empty") {
-        store.settingsLoading.set(false);
-        store.settingsError.set(null);
-        store.providers.set([]);
-        store.models.set([]);
-        store.registryLoaded.set(true);
-        store.settings.set({ revision: 1, source: "deployment", document: { providers: [] }, issues: [] });
+        // A deployment with no configured providers/selection answers the real
+        // routes with empty documents; the screen's own ModelsSection shows
+        // its "还没有默认模型" face (not the fixture's sample providers).
+        setAppFixtureRoutes({
+          "/v1/settings/models": { body: { revision: 1, source: "deployment", document: { providers: [] }, issues: [] } },
+          "/v1/providers": { body: { providers: [], issues: [] } },
+          "/v1/models": { body: { models: [], issues: [], enforcement: { toolCall: false, media: false } } },
+        });
       } else if (current === "error") {
         // The real read path fails: /v1/settings/models + /v1/providers +
         // /v1/models answer a scripted 502 like a broken server would, so the

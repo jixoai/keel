@@ -17,7 +17,7 @@ import process from "node:process";
 import { fileURLToPath } from "node:url";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const DEFAULT_WEB = path.resolve(HERE, "../web");
+const DEFAULT_WEB = path.resolve(HERE, "..");
 const DEFAULT_OUT = path.resolve(HERE, "preview/weight-renderers.generated.tsx");
 
 export function listWeightPreviewDomains(webDir) {
@@ -41,11 +41,8 @@ export function renderWeightRenderers(domains) {
     "// One static import per domain adapter `web/src/weights/<domain>/preview.tsx`.",
     "// Domains without an adapter have no entry: ComponentsPreview renders the",
     "// generic state face from the real WeightMeta metadata.",
-    'import type { JSX } from "nsh";',
-    'import type { PreviewStateId } from "../../src/ui/solid-glass";',
+    'import type { WeightPreviewRenderer } from "./weight-catalog";',
     ...imports,
-    "",
-    "export type WeightPreviewRenderer = (props: { variantId: string; state: PreviewStateId }) => JSX.Element;",
     "",
     "export const weightRendererDomains: readonly string[] = " + JSON.stringify(domains) + ";",
     "",

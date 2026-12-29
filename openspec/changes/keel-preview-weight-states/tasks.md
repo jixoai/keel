@@ -6,18 +6,19 @@
   - [x] 1.3 Per-Domain rail categories `weight:<domain>` + review section categories.
 - [x] 2. Renderer fallback contract
   - [x] 2.1 `web/kit/gen-weight-renderers.mjs` probes `web/src/weights/<domain>/preview.tsx` (`weightRenderers`) and writes `weight-renderers.generated.tsx`; supports `--check`.
-  - [x] 2.2 `GenericWeightFace` renders real `WeightMeta` metadata + honest runtime note when no adapter exists (works on current example-only tree and after sibling merges).
+  - [x] 2.2 `GenericWeightFace` renders real `WeightMeta` metadata + honest runtime note when no adapter exists (books / workspace-chat on this tree); the example domain ships a real adapter (`web/src/weights/example/preview.tsx`) that drives the production `StatusCard` through accepted machine events, proving the adapter path end to end.
+  - [x] 2.3 Adapter freshness (`gen-weight-renderers.mjs --check`) wired into the CI `kit` job (`.github/workflows/ci.yml`).
 - [x] 3. ComponentsPreview on sg `PreviewPanel`
   - [x] 3.1 `web/kit/ComponentsPreview.tsx` mounts sg public `PreviewPanel` inside the float `AppShell`; keeps sections, search, Variant/State pickers, deep links `?entry/?variant/?state/?theme`, theme switch, overlay control, coverage/exports dock.
   - [x] 3.2 `web/preview-app.tsx` host renders pages, composites and Weight ids from the same catalog with manifest support matrix.
 - [x] 4. Real page/composite wrappers (no fake bitmaps)
   - [x] 4.1 `web/kit/preview/pages/app-fixture.ts` installs the real `FixtureClient` through store seams; `setAppFixtureFailure` scripts real 5xx/403 route failures.
-  - [x] 4.2 `settings-preview.tsx` + `app-pages-preview.tsx`: SettingsScreen/Frame, BoardPage, GonePage, PluginsScreen, Identity/Records/Teams/BooksChapterRoute, EmployeeDetailPanel, TeamRunPage, SessionStatusPane, SystemBarOverlays, CommandPalette, SessionModelPicker, Share/Freeze/Delete dialogs, SandboxesSection, AttachmentRow, ChatViewEmbed, WorkspacePage, AuthGate.
+  - [x] 4.2 `settings-preview.tsx` + `app-pages-preview.tsx`: SettingsScreen/Frame, BoardPage, GonePage, PluginsScreen, Identity/Records/Teams/BooksChapterRoute, EmployeeDetailPanel, TeamRunPage, SessionStatusPane, SystemBarOverlays, CommandPalette, SessionModelPicker, Share/Freeze/Delete dialogs, SandboxesSection, AttachmentRow, ChatViewEmbed, WorkspacePage, AuthGate. Every declared state is driven through real store/transport scripts BEFORE the screen mounts (`preview/pages/state-ready.tsx` gate) or moved to an honest `unsupported` reason (TeamRunPage permission-denied, which the run machine degrades to gaps).
   - [x] 4.3 Manifest entries (23 new) with real variants, honest support matrix and state-named explanations; registries regenerated.
 - [x] 5. Coverage from real data
   - [x] 5.1 `pages-coverage.md` rows updated; `pages-coverage.mjs --write/--check` computes `total=41 preview=40 uncovered=1` (`kit` route owned + reasoned).
 - [x] 6. Tests and gates
-  - [x] 6.1 Pure catalog tests (`weight-catalog.test.ts`), live PreviewPanel tests (`WeightPreview.test.tsx`), page wrappers (`pages-render.test.tsx`, `pages-new-preview.test.tsx`, `pages-matrix-preview.test.tsx`), manifest/coverage tests updated.
+  - [x] 6.1 Pure catalog tests (`weight-catalog.test.ts`, incl. real adapter vs generic fallback), live PreviewPanel tests (`WeightPreview.test.tsx`: adapter renders the production StatusCard), page wrappers (`pages-render.test.tsx`, `pages-new-preview.test.tsx`, `pages-matrix-preview.test.tsx`: per-state copy/testID matrix so a look-alike default fails), manifest/coverage tests updated.
   - [x] 6.2 Gates: `nsh check` (web + kit), targeted `nsh test --target tui`, `preview-boundary`, kit lints, `ui-composition-lint`, `gen-weight-registry --check`, `gen-weight-renderers --check`, `gen-registry --check`, `pages-coverage --check`, `git diff --check`.
 - [x] 7. Evidence + OpenSpec
   - [x] 7.1 Script-generated `evidence/20261230-weight-states/report.{json,html}` bound to codeCommit `53ac3578454f7fe091ff6819ac8bc4031bec9810` (branch head with all implementation; evidence file lands in an evidence-only follow-up commit) with computed coverage and real test/gate outputs; honest TUI target (no browser screenshots claimed).

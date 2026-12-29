@@ -1085,6 +1085,13 @@ jobs:
         # `nsh check` generates the kit's typings and type-checks the app; it is
         # the same invocation kit-gate.sh runs for the kit.
         run: cd web/kit && nsh check
+      - name: Weight preview renderers freshness
+        # Issue #717: the generated per-domain Weight preview adapter map
+        # (`web/kit/preview/weight-renderers.generated.tsx`) must match the
+        # `web/src/weights/<domain>/preview.tsx` files on disk; a domain that
+        # lands an adapter without regenerating fails here instead of silently
+        # rendering the generic fallback.
+        run: node web/kit/gen-weight-renderers.mjs --check
       - name: kit test suite
         # The kit's own suite: gallery grid, preview manifest contract, canvas,
         # InputGroup, shell layers. No path, no --filter, no retry.

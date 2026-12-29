@@ -7,7 +7,7 @@
 // `state:<id>` variants.
 import { expect, test } from "nsh/test";
 import { PREVIEW_STATES as PANEL_STATES } from "../../src/ui/solid-glass";
-import { domainWeightRenderers } from "./weight-renderers.generated";
+import { domainWeightRenderers, weightRendererDomains } from "./weight-renderers.generated";
 import {
   GenericWeightFace,
   WEIGHT_CATEGORY_PREFIX,
@@ -69,51 +69,58 @@ test("weight catalog: variants are the machine states and states are their mappe
   }
 });
 
-test("weight catalog: the example domain renders through the generic state face and says so", () => {
+test("weight catalog: unadapted domains render the generic state face and say so", () => {
   const catalog = buildPreviewCatalog();
-  const example = weightRegistry().find((meta) => meta.domain === "example");
-  expect(Boolean(example)).toBe(true);
-  if (!example) return;
-  const entry = catalog.entries.find((candidate) => candidate.id === example.id);
+  const generic = weightRegistry().find((meta) => !domainWeightRenderers[meta.id]);
+  expect(Boolean(generic)).toBe(true);
+  if (!generic) return;
+  const entry = catalog.entries.find((candidate) => candidate.id === generic.id);
   expect(Boolean(entry)).toBe(true);
   if (!entry) return;
-  expect(domainWeightRenderers[example.id] ?? null).toBe(null);
   expect(entry.renderedBy).toContain("generic");
-  expect(entry.runtimeNote ?? "").toContain(`web/src/weights/${example.domain}/preview.tsx`);
+  expect(entry.runtimeNote ?? "").toContain(`web/src/weights/${generic.domain}/preview.tsx`);
   // Rendering is real: the generic face draws metadata from WeightMeta.
-  const app = catalog.renderers[example.id];
-  expect(typeof app).toBe("function");
-  const face = GenericWeightFace({ meta: example, machineState: Object.keys(example.states)[0]!, panelState: "default" });
+  expect(typeof catalog.renderers[generic.id]).toBe("function");
+  const face = GenericWeightFace({ meta: generic, machineState: Object.keys(generic.states)[0]!, panelState: "default" });
   expect(Boolean(face)).toBe(true);
   // The machine-state resolver maps a mapped tab to the machine state, keeps
   // the chosen variant when it already maps to the tab, and falls back to the
   // chosen variant for an unmapped tab.
-  const states = Object.keys(example.states);
+  const states = Object.keys(generic.states);
   const first = states[0]!;
-  const target = example.states[first]!;
-  expect(resolveWeightMachineState(example, first, target)).toBe(first);
-  const other = states.find((state) => example.states[state] === target);
-  if (other) expect(resolveWeightMachineState(example, other, target)).toBe(other);
-  const unmappedTab = PANEL_STATES.find((state) => !Object.values(example.states).includes(state));
-  if (unmappedTab) expect(resolveWeightMachineState(example, first, unmappedTab)).toBe(first);
+  const target = generic.states[first]!;
+  expect(resolveWeightMachineState(generic, first, target)).toBe(first);
+  const other = states.find((state) => generic.states[state] === target);
+  if (other) expect(resolveWeightMachineState(generic, other, target)).toBe(other);
+  const unmappedTab = PANEL_STATES.find((state) => !Object.values(generic.states).includes(state));
+  if (unmappedTab) expect(resolveWeightMachineState(generic, first, unmappedTab)).toBe(first);
 });
 
-test("weight catalog: a domain adapter keyed by Weight id replaces the generic face without touching the catalog shape", () => {
-  const meta: WeightMeta = {
-    id: "probe.only",
-    domain: "probe",
-    title: "Probe Weight",
-    states: { idle: "default", busy: "loading", broken: "error" },
-    machine: "./probe.machine",
-  };
+test("weight catalog: a domain adapter keyed by Weight id replaces the generic face", () => {
   const catalog = buildPreviewCatalog();
-  const entry = catalog.entries.find((candidate) => candidate.id === meta.id);
-  // Not registered: buildPreviewCatalog reads the registry, so an unknown id
-  // gets no entry (the catalog cannot silently invent domains).
-  expect(Boolean(entry)).toBe(false);
-  const weightEntry = buildPreviewCatalog({ previewRegistry: {} }).entries.find((candidate) => candidate.id === weightRegistry()[0]!.id);
-  expect(Boolean(weightEntry)).toBe(true);
-  // A real Weight entry's renderer is a function regardless of adapter presence.
+  // The example domain ships a REAL adapter (`web/src/weights/example/preview.tsx`);
+  // the generated map imports it and the catalog entry is rendered by it, not
+  // by the generic metadata face.
+  const example = weightRegistry().find((meta) => meta.domain === "example");
+  expect(Boolean(example)).toBe(true);
+  if (example) {
+    expect(weightRendererDomains.includes("example")).toBe(true);
+    expect(typeof domainWeightRenderers[example.id]).toBe("function");
+    const entry = catalog.entries.find((candidate) => candidate.id === example.id);
+    expect(entry?.renderedBy).toContain(`web/src/weights/example/preview.tsx`);
+    expect(entry?.runtimeNote).toBeUndefined();
+    // A registered domain without an adapter still gets the generic face and
+    // says so (books / workspace-chat on this tree).
+    const unadapted = weightRegistry().find((meta) => !domainWeightRenderers[meta.id]);
+    if (unadapted) {
+      const generic = catalog.entries.find((candidate) => candidate.id === unadapted.id);
+      expect(generic?.renderedBy).toContain("generic");
+      expect(generic?.runtimeNote ?? "").toContain(`web/src/weights/${unadapted.domain}/preview.tsx`);
+    }
+  }
+  // An unknown id is absent: the catalog cannot silently invent domains.
+  expect(catalog.entries.some((candidate) => candidate.id === "probe.only")).toBe(false);
+  // Every entry has a renderer keyed by its id.
   for (const registered of weightRegistry()) expect(typeof buildPreviewCatalog().renderers[registered.id]).toBe("function");
 });
 

@@ -20,7 +20,7 @@ import {
   type BadgeVariant,
 } from "../../ui/kit";
 import type { WeightPort } from "../types";
-import { createWeightController } from "../runtime";
+import { createWeightController, type WeightController } from "../runtime";
 import { machine, type StatusCardEvent, type StatusCardState } from "./status-card.machine";
 
 const labelOf = (state: StatusCardState): string => {
@@ -59,8 +59,11 @@ export function StatusCard(props: {
   /** The injected effect seam. Production passes the domain's port; tests and
    * the preview host pass a recording port. */
   port?: WeightPort;
+  /** Optional externally driven controller (the preview host / tests drive
+   * accepted events to reach one machine state); omitted in production. */
+  controller?: WeightController<StatusCardState, StatusCardEvent>;
 }) {
-  const controller = createWeightController<StatusCardState, StatusCardEvent>(machine, props.port);
+  const controller = props.controller ?? createWeightController<StatusCardState, StatusCardEvent>(machine, props.port);
   const state = () => controller.state();
   const label = () => labelOf(state());
   const tone = () => toneOf(state());

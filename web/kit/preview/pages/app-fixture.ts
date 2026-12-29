@@ -41,6 +41,7 @@ const json = (status: number, body: unknown): Response =>
 
 let fixture: FixtureClient | null = null;
 let bootPromise: Promise<FixtureClient> | null = null;
+let baseMe: Awaited<ReturnType<FixtureClient["whoami"]>> | null = null;
 let installedFetch: FetchLike | null = null;
 /** Per-scenario scripted read failure for the shared SettingsApi fetch: a
  * real 5xx/403 answer from the server's routes, never a mocked screen signal. */
@@ -100,6 +101,36 @@ function fixtureFetch(): FetchLike {
       if (method === "GET" && path === "/v1/auth/whoami") return json(200, await client.whoami());
       if (method === "GET" && path === "/v1/capabilities") return json(200, await client.capabilities());
       if (method === "GET" && path === "/v1/sessions") return json(200, await client.listSessions());
+      // The chat surface's own routes, answered from the real fixture source:
+      // an empty SSE stream, the event list expressed as the wire rows the
+      // live server sends, the range/list fallbacks, decisions/pending inputs,
+      // and the command writes the fixture accepts as no-ops.
+      const sessionPath = /^\/v1\/sessions\/([^/]+)(\/.*)?$/.exec(path);
+      if (sessionPath) {
+        const sid = decodeURIComponent(sessionPath[1]!);
+        const rest = sessionPath[2] ?? "";
+        if (rest === "/events/stream" && method === "GET") {
+          const body = new ReadableStream<Uint8Array>({ start(controller) { controller.close(); } });
+          return new Response(body, { status: 200, headers: { "content-type": "text/event-stream" } });
+        }
+        if (rest === "/events" && method === "GET") {
+          const after = Number(url.searchParams.get("after") ?? 0);
+          const limit = Number(url.searchParams.get("limit") ?? 500);
+          const events = await client.source(sid).list(after, limit);
+          return json(200, { events: events.map((event) => ({ seq: event.seq, kind: event.kind, payload: event.payload })) });
+        }
+        if (rest === "/events/range" && method === "GET") {
+          return new Response("event: range\ndata: {}\n\n", { status: 200, headers: { "content-type": "text/event-stream" } });
+        }
+        if (rest === "/decisions" && method === "GET") return json(200, { decisions: [] });
+        if (rest === "" && method === "GET") return json(200, { sessionId: sid, pendingInputs: [] });
+        if (rest === "/input" && method === "POST") return json(200, { accepted: true });
+        if (rest === "/stop" && method === "POST") return json(200, { stopped: true });
+        if (rest === "/retry" && method === "POST") return json(200, { accepted: true });
+        if (rest.startsWith("/decisions/") && method === "POST") return json(200, { ok: true });
+        if (rest.startsWith("/commands/") && method === "POST") return json(200, { ok: true });
+        if (sid === "" && method === "DELETE") return json(200, { ok: true });
+      }
       if (method === "POST" && path === "/v1/sessions") return json(200, { sessionId: await client.createSession() });
       if (method === "DELETE" && /^\/v1\/sessions\/[^/]+$/.test(path)) { await client.deleteSession(decodeURIComponent(path.slice("/v1/sessions/".length))); return json(200, { ok: true }); }
       if (method === "GET" && path === "/v1/settings/models") return json(200, await client.modelsSettings());
@@ -148,6 +179,7 @@ export function bootAppFixture(): Promise<FixtureClient> {
     store.authDenied.set(false);
     store.authNotice.set(null);
     const me = await client.whoami();
+    baseMe = me;
     store.identity.set(me);
     resetCapabilitiesForTest();
     setClientCapabilities({
@@ -170,11 +202,12 @@ export function bootAppFixture(): Promise<FixtureClient> {
   return bootPromise;
 }
 
-/** Applies the fixture's base identity/permissions again (a previous state may
- * have stripped keys). */
-export async function applyFixturePermissions(deny: readonly string[] = []): Promise<void> {
-  const client = await bootAppFixture();
-  const me = await client.whoami();
+/** Applies the fixture's base identity/permissions synchronously from the
+ * boot snapshot (a previous state may have stripped keys). Synchronous on
+ * purpose: preview wrappers must install their scripted transport BEFORE the
+ * screen's permission-gated effects run, or the screen reads the fixture. */
+export function applyFixturePermissions(deny: readonly string[] = []): void {
+  const me = baseMe ?? (baseMe = { tenantId: fixtureTenantId, accountId: fixtureCurrentAccountId, username: "lina", displayName: "李娜", kind: "human", disabled: false, isSuperAdmin: false, permissions: {} });
   const permissions = { ...(me.permissions as Record<string, PermissionScope>) };
   for (const key of deny) delete permissions[key];
   store.identity.set(me);

@@ -27,13 +27,26 @@ const OUT_DIR = path.join(HERE, RUN);
 const CHANGE = "keel-preview-weight-states";
 const ISSUE = "jixoai/keel#717";
 
+// Resolve a TypeScript parser without hardcoded machine paths: an explicit
+// NODE_PATH / KEEL_TS_NODE_PATH, then this repo's node_modules, then the
+// workspace's pnpm install if present. Missing parser fails the gate loudly
+// (pages-coverage/gen-registry) rather than silently skipping it.
 const env = { ...process.env };
-const tsDeps = [
+const extraDeps = [
+  process.env.KEEL_TS_NODE_PATH,
   process.env.NODE_PATH,
   path.join(WEB, "node_modules"),
-  "/Users/admin/Development/GitHub/jixoai/fde2e/node_modules",
+  path.join(ROOT, "node_modules"),
 ].filter(Boolean);
-env.NODE_PATH = tsDeps.join(path.delimiter);
+env.NODE_PATH = [...new Set(extraDeps.flatMap((entry) => String(entry).split(path.delimiter).filter(Boolean)))].join(path.delimiter);
+const findOpenSpec = () => {
+  const candidates = [
+    process.env.OPENSPEC_BIN,
+    path.join(ROOT, "node_modules", ".bin", "openspec"),
+    path.join(WEB, "node_modules", ".bin", "openspec"),
+  ].filter(Boolean);
+  return candidates.find((candidate) => fs.existsSync(candidate)) ?? "openspec";
+};
 
 const tail = (text, lines = 14) => {
   const rows = String(text ?? "").trim().split("\n");
@@ -55,7 +68,7 @@ function sh(command, args, cwd = ROOT) {
 }
 
 const NODE = process.execPath;
-const OPENSPEC = "/Users/admin/Development/GitHub/jixoai/fde2e/node_modules/.bin/openspec";
+const OPENSPEC = findOpenSpec();
 
 const gates = [
   ["web-nsh-check", "nsh", ["check"], WEB],
@@ -138,12 +151,22 @@ function catalogSummary() {
 // ---- binding to the branch head --------------------------------------------
 const codeCommit = execFileSync("git", ["rev-parse", "HEAD"], { cwd: ROOT, encoding: "utf8" }).trim();
 const branch = execFileSync("git", ["rev-parse", "--abbrev-ref", "HEAD"], { cwd: ROOT, encoding: "utf8" }).trim();
+const baseCommit = (() => {
+  try {
+    return execFileSync("git", ["merge-base", "HEAD", "origin/main"], { cwd: ROOT, encoding: "utf8" }).trim();
+  } catch {
+    return null;
+  }
+})();
 const trackedDirty = execFileSync("git", ["status", "--porcelain", "--untracked-files=no"], { cwd: ROOT, encoding: "utf8" }).trim();
 const hashedFiles = [
   "web/kit/ComponentsPreview.tsx",
   "web/kit/preview/weight-catalog.tsx",
   "web/kit/preview/weight-renderers.generated.tsx",
   "web/kit/gen-weight-renderers.mjs",
+  "web/kit/preview/pages/state-ready.tsx",
+  "web/src/weights/example/preview.tsx",
+  "web/src/weights/example/status-card.tsx",
   "web/kit/preview/preview-manifest.tsx",
   "web/kit/preview/pages-coverage.md",
   "web/kit/preview/pages-coverage.generated.ts",
@@ -176,6 +199,8 @@ const report = {
   generatedAt,
   branch,
   codeCommit,
+  baseCommit,
+  baseRef: "origin/main",
   sourceDirty: trackedDirty.length > 0,
   sourceDirtyDetail: trackedDirty || null,
   sourceHashes,
@@ -223,7 +248,7 @@ const html = `<!doctype html>
   .note { border-left: 4px solid #b58a3c; padding: 8px 12px; background: #1c1913; }
 </style></head><body>
 <h1>#717 ComponentsPreview — Weight state panel (sg PreviewPanel) + real page/composite coverage</h1>
-<p class="meta">change <code>${esc(CHANGE)}</code> · branch <code>${esc(branch)}</code> · code head <code>${esc(codeCommit)}</code> · tracked dirty <code>${report.sourceDirty}</code> · generated ${esc(generatedAt)} · run <code>${esc(RUN)}</code></p>
+<p class="meta">change <code>${esc(CHANGE)}</code> · branch <code>${esc(branch)}</code> · base <code>${esc(baseCommit ?? "unknown")}</code> · code head <code>${esc(codeCommit)}</code> · tracked dirty <code>${report.sourceDirty}</code> · generated ${esc(generatedAt)} · run <code>${esc(RUN)}</code></p>
 <p class="meta">coverage (computed by pages-coverage.mjs from the real table + manifest + registry + route union): total=${coverage.total} · preview=${coverage.preview} · <strong>UNCOVERED=${coverage.uncovered}</strong> (${coverage.uncoveredIds.map(esc).join(", ")}) · routes=${coverage.routes} · pageEntries=${coverage.pageEntries}</p>
 <p class="meta">catalog (from weightRegistry() + manifest): domains=<code>${esc(catalog.weightDomains.join(","))}</code> · weights=${catalog.weightCount} · manifest entries=${catalog.previewManifestEntries} · page registry=${catalog.pageRegistryEntries} · adapters=<code>${esc(catalog.weightAdapterDomains.join(",") || "(none; generic fallback active)")}</code></p>
 <p>${allPassed ? `<span class="ok">PASS</span>` : `<span class="bad">FAIL</span>`} · gates ${report.summary.gatesPassed}/${report.summary.gatesTotal} · tests ${report.summary.testsPassed}/${report.summary.testsTotal}</p>

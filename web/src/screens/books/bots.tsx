@@ -224,6 +224,12 @@ export function resetBotsUi(): void {
   lastBotId.set(null);
 }
 
+/** Test/preview seam: open one detail tab directly (the same setter the tab
+ * bar calls). */
+export function selectBotSection(section: BotSection): void {
+  botSection.set(section);
+}
+
 /** Open the one create dialog the employee surface keeps (the sprite account
  * entry left with the chapter; 身份 · 账号 still creates 精灵 accounts once). */
 export const openBotCreateDialog = (): void => {

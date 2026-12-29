@@ -7,23 +7,25 @@ import { cleanup, effect, View, type ViewStyle } from "nsh";
 import { color, space } from "../../../src/ui/kit";
 import { store } from "../../../src/data/store";
 import { boardStore } from "../../../src/data/board";
+import { workNavigation } from "../../../src/data/work-navigation";
 import { identityAccess } from "../../../src/data/identity-access";
 import { botAccess } from "../../../src/data/bots";
-import { appFixtureClient, applyFixturePermissions, APP_PREVIEW_RUN_ID, APP_PREVIEW_SESSION_ID, APP_PREVIEW_TEAM_ID, bootAppFixture, resetAppPreview } from "./app-fixture";
-import { paletteOpen, CommandPalette as ProdCommandPalette } from "../../../src/screens/command-palette";
+import { appFixtureClient, applyFixturePermissions, APP_PREVIEW_RUN_ID, APP_PREVIEW_SESSION_ID, APP_PREVIEW_TEAM_ID, bootAppFixture, resetAppPreview, scriptedIdentityClient, setAppFixtureFailure } from "./app-fixture";
+import { PreviewGate, usePreviewReady } from "./state-ready";
+import { paletteOpen, setPaletteQuery, CommandPalette as ProdCommandPalette } from "../../../src/screens/command-palette";
 import { SessionModelPicker as ProdSessionModelPicker, pickerOpen } from "../../../src/screens/model-picker";
 import { openSessionShare, shares } from "../../../src/data/shares";
 import { ShareDialog as ProdShareDialog } from "../../../src/screens/share-dialog";
 import { openSessionFreeze, FreezeDialog as ProdFreezeDialog } from "../../../src/screens/session-freeze";
 import { requestDelete, DeleteDialog as ProdDeleteDialog } from "../../../src/screens/delete-dialog";
-import { SandboxesSection as ProdSandboxesSection } from "../../../src/screens/sandbox-tree";
+import { SandboxesSection as ProdSandboxesSection, loadSandboxTree } from "../../../src/screens/sandbox-tree";
 import { AttachmentRow as ProdAttachmentRow, type AttachmentRowSource } from "../../../src/screens/attachment-row";
 import { KeelHarnessChatView } from "../../../src/embed/chat-view";
 import { PluginsScreen as ProductionPluginsScreen } from "../../../src/screens/plugins";
 import { IdentityChapter as ProdIdentityChapter } from "../../../src/screens/books/identity";
 import { RecordsChapter as ProdRecordsChapter } from "../../../src/screens/books/records";
 import { TeamsChapter as ProdTeamsChapter } from "../../../src/screens/books/teams";
-import { EmployeeDetailPanel as ProdEmployeeDetailPanel } from "../../../src/screens/books/bots";
+import { EmployeeDetailPanel as ProdEmployeeDetailPanel, selectBotSection } from "../../../src/screens/books/bots";
 import { BooksChapterRoute as ProdBooksChapterRoute } from "../../../src/screens/books/chapters";
 import { TeamRunPage as ProdTeamRunPage } from "../../../src/screens/books/run";
 import { GonePage as ProdGonePage, BoardPage as ProdBoardPage } from "../../../src/screens/board/page";
@@ -36,7 +38,7 @@ import { WorkNavigation } from "../../../src/screens/work-navigation";
 import { SessionList } from "../../../src/screens/session-list";
 import { setSandboxFetch } from "../../../src/data/sandboxes";
 import { fixtureAccountId, fixtureBotId } from "../../../src/data/fixture-identity";
-import type { AttachmentPart } from "../../../src/data/contract";
+import type { AttachmentPart, ConversationView, InputView } from "../../../src/data/contract";
 import { setEffectivePermissions } from "../../../src/data/permissions";
 import { KeelApiError } from "../../../src/data/http";
 
@@ -72,7 +74,7 @@ const boardFixture = (state: string) => {
     boardMe: () => client.boardMe(),
     boardChannels: (after?: string, limit?: number) => client.boardChannels(after, limit),
     boardActors: (limit?: number) => client.boardActors(limit),
-    boardStream: () => ({ stop() {} }),
+    boardStream: () => () => {},
   };
   if (state === "loading") return { ...base, boardTasks: () => new Promise<never>(() => {}) };
   if (state === "empty") return { ...base, boardTasks: async () => ({ tasks: [], cursor: "0" }) };
@@ -147,66 +149,56 @@ export function PluginsScreen(props: { state?: string }) {
 }
 
 /** IdentityChapter: real accounts/groups chapter over the fixture identity
- * transport (default / loading / empty / error / permission). */
+ * transport. Each state is driven through the real transport seam BEFORE the
+ * screen mounts (PreviewGate): loading = reads that never settle, empty = an
+ * empty directory, error = a 500 read, permission = stripped account.read. */
 export function IdentityChapter(props: { state?: string; section?: string }) {
   bootAppFixture();
   const state = () => props.state ?? "default";
   const section = () => (props.section === "groups" ? "groups" : "accounts") as "accounts" | "groups";
-  usePreviewState(state, async (current) => {
-    await applyFixturePermissions(current === "permission-denied" ? ["account.read", "permission.read", "account.manage", "permission.manage", "bot.read"] : []);
+  const ready = usePreviewReady(state, (current) => {
+    applyFixturePermissions(current === "permission-denied" ? ["account.read", "permission.read", "account.manage", "permission.manage", "bot.read"] : []);
+    identityAccess.resetForTest();
     store.openIdentitySection(section());
-    if (current === "loading") identityAccess.resetForTest();
-    if (current === "empty") {
-      store.setIdentityTransport({
-        listAccounts: async () => ({ items: [], limit: 100, hasMore: false }),
-        listPermissionGroups: async () => ({ items: [], limit: 100, hasMore: false }),
-        listBots: async () => ({ items: [], limit: 100, hasMore: false }),
-        listAuditEvents: async () => ({ items: [], limit: 100, hasMore: false }),
-      } as never);
+    if (current === "loading") {
+      store.setIdentityTransport(scriptedIdentityClient({ listAccounts: () => new Promise<never>(() => {}), listPermissionGroups: () => new Promise<never>(() => {}), listBots: () => new Promise<never>(() => {}) }));
+    } else if (current === "empty") {
+      store.setIdentityTransport(scriptedIdentityClient({ listAccounts: async () => ({ items: [], limit: 100, hasMore: false }), listPermissionGroups: async () => ({ items: [], limit: 100, hasMore: false }), listBots: async () => ({ items: [], limit: 100, hasMore: false }) }));
     } else if (current === "error") {
-      store.setIdentityTransport({
-        listAccounts: async () => { throw new Error("账号读取失败（示例错误）"); },
-        listPermissionGroups: async () => { throw new Error("权限组读取失败（示例错误）"); },
-        listBots: async () => ({ items: [], limit: 100, hasMore: false }),
-      } as never);
-    } else if (current === "default") {
-      store.setIdentityTransport(appFixtureClient() as never);
+      store.setIdentityTransport(scriptedIdentityClient({ listAccounts: async () => { throw new KeelApiError(500, "账号读取失败（示例错误）"); }, listPermissionGroups: async () => { throw new KeelApiError(500, "权限组读取失败（示例错误）"); } }));
     }
   });
   return (
     <View testID="preview-page-identity" accessibilityLabel={`IdentityChapter 页面预览 · ${section()} · ${state()}`} style={frame()}>
-      <View style={{ flex: 1, minHeight: 0, flexDirection: "row" }}><ProdIdentityChapter /></View>
+      <PreviewGate ready={ready}><View style={{ flex: 1, minHeight: 0, flexDirection: "row" }}><ProdIdentityChapter /></View></PreviewGate>
     </View>
   );
 }
 
 /** RecordsChapter: real audit ledger chapter over the fixture identity
- * transport (default / loading / empty / error / permission / disabled). */
+ * transport. loading/empty/error/permission/disabled are all real faces of the
+ * chapter's RecordsPageMachine: a pending ledger read, an empty ledger, a 500
+ * read, a stripped audit.read, and a 404/405/501 route ("待接入" disabled). */
 export function RecordsChapter(props: { state?: string }) {
   bootAppFixture();
   const state = () => props.state ?? "default";
-  usePreviewState(state, async (current) => {
-    await applyFixturePermissions(current === "permission-denied" ? ["audit.read"] : []);
+  const ready = usePreviewReady(state, (current) => {
+    applyFixturePermissions(current === "permission-denied" ? ["audit.read"] : []);
+    identityAccess.resetForTest();
     store.openChapter("records");
-    if (current === "empty") {
-      store.setIdentityTransport({
-        listAccounts: async () => ({ items: [], limit: 100, hasMore: false }),
-        listAuditEvents: async () => ({ items: [], limit: 100, hasMore: false }),
-      } as never);
+    if (current === "loading") {
+      store.setIdentityTransport(scriptedIdentityClient({ listAuditEvents: () => new Promise<never>(() => {}) }));
+    } else if (current === "empty") {
+      store.setIdentityTransport(scriptedIdentityClient({ listAuditEvents: async () => ({ items: [], limit: 100, hasMore: false }) }));
     } else if (current === "error") {
-      store.setIdentityTransport({
-        listAccounts: async () => ({ items: [], limit: 100, hasMore: false }),
-        listAuditEvents: async () => { throw new Error("审计台账读取失败（示例错误）"); },
-      } as never);
+      store.setIdentityTransport(scriptedIdentityClient({ listAuditEvents: async () => { throw new KeelApiError(500, "审计台账读取失败（示例错误）"); } }));
     } else if (current === "disabled") {
-      store.setIdentityTransport({ listAccounts: async () => ({ items: [], limit: 100, hasMore: false }) } as never);
-    } else if (current === "default") {
-      store.setIdentityTransport(appFixtureClient() as never);
+      store.setIdentityTransport(scriptedIdentityClient({ listAuditEvents: async () => { throw new KeelApiError(404, "the audit route has not landed"); } }));
     }
   });
   return (
     <View testID="preview-page-records" accessibilityLabel={`RecordsChapter 页面预览 · ${state()}`} style={frame()}>
-      <View style={{ flex: 1, minHeight: 0, flexDirection: "column" }}><ProdRecordsChapter /></View>
+      <PreviewGate ready={ready}><View style={{ flex: 1, minHeight: 0, flexDirection: "column" }}><ProdRecordsChapter /></View></PreviewGate>
     </View>
   );
 }
@@ -217,32 +209,30 @@ export function TeamsChapter(props: { state?: string; teamView?: string }) {
   bootAppFixture();
   const state = () => props.state ?? "default";
   const teamView = () => props.teamView ?? "index";
-  usePreviewState(state, async (current) => {
-    await applyFixturePermissions(current === "permission-denied" ? ["team_bot.read", "team_bot.manage", "bot.read"] : []);
+  const ready = usePreviewReady(state, async (current) => {
+    applyFixturePermissions(current === "permission-denied" ? ["team_bot.read", "team_bot.manage", "bot.read"] : []);
     store.openChapter("teams");
     if (teamView() === "team") {
       store.openTeam(APP_PREVIEW_TEAM_ID);
       return;
     }
-    if (current === "empty") {
-      store.setIdentityTransport({
-        listTeamBots: async () => ({ items: [], limit: 100, hasMore: false }),
-        listBots: async () => ({ items: [], limit: 100, hasMore: false }),
-        listAccounts: async () => ({ items: [], limit: 100, hasMore: false }),
-      } as never);
-    } else if (current === "error") {
-      store.setIdentityTransport({
-        listTeamBots: async () => { throw new Error("团队索引读取失败（示例错误）"); },
-        listBots: async () => ({ items: [], limit: 100, hasMore: false }),
-        listAccounts: async () => ({ items: [], limit: 100, hasMore: false }),
-      } as never);
-    } else if (current === "default") {
-      store.setIdentityTransport(appFixtureClient() as never);
+    if (current === "loading") {
+      store.setIdentityTransport(scriptedIdentityClient({ listTeamBots: () => new Promise<never>(() => {}) }));
+      void botAccess.loadTeams();
+      return;
     }
+    if (current === "empty") {
+      store.setIdentityTransport(scriptedIdentityClient({ listTeamBots: async () => ({ items: [], limit: 100, hasMore: false }) }));
+    } else if (current === "error") {
+      store.setIdentityTransport(scriptedIdentityClient({ listTeamBots: async () => { throw new KeelApiError(500, "团队索引读取失败（示例错误）"); } }));
+    } else if (current === "permission-denied") {
+      store.setIdentityTransport(scriptedIdentityClient({ listTeamBots: async () => { throw new KeelApiError(403, "没有权限读取团队", [], undefined, "missing_relation", { requiredKey: "team_bot.read" }); } }));
+    }
+    await botAccess.loadTeams();
   });
   return (
     <View testID="preview-page-teams" accessibilityLabel={`TeamsChapter 页面预览 · ${teamView()} · ${state()}`} style={frame()}>
-      <View style={{ flex: 1, minHeight: 0, flexDirection: "row" }}><ProdTeamsChapter /></View>
+      <PreviewGate ready={ready}><View style={{ flex: 1, minHeight: 0, flexDirection: "row" }}><ProdTeamsChapter /></View></PreviewGate>
     </View>
   );
 }
@@ -266,32 +256,68 @@ export function BooksChapterRoute(props: { state?: string; chapter?: string }) {
 
 /** EmployeeDetailPanel: the Work main-column Bot detail over the fixture
  * identity transport. */
-export function EmployeeDetailPanel(_props: { state?: string }) {
+export function EmployeeDetailPanel(props: { state?: string; variant?: string }) {
   bootAppFixture();
   const botId = fixtureBotId("support");
-  usePreviewState(() => "default", async () => {
+  const state = () => props.state ?? "default";
+  const ready = usePreviewReady(state, (current) => {
+    applyFixturePermissions(current === "permission-denied" ? ["bot.read"] : []);
     store.openBot(botId);
+    if (current === "loading") {
+      store.setIdentityTransport(scriptedIdentityClient({ getBot: () => new Promise<never>(() => {}), listBotKeys: () => new Promise<never>(() => {}) }));
+    } else if (current === "error") {
+      store.setIdentityTransport(scriptedIdentityClient({ getBot: async () => { throw new KeelApiError(500, "Bot 详情读取失败（示例错误）", [], undefined, undefined, {}, "k-bot-1"); } }));
+    } else if (current === "permission-denied") {
+      store.setIdentityTransport(scriptedIdentityClient({ getBot: async () => { throw new KeelApiError(403, "permission denied", [], undefined, "missing_relation", { requiredKey: "bot.read" }); } }));
+    } else {
+      store.setIdentityTransport(appFixtureClient() as never);
+      if (props.variant === "capabilities") selectBotSection("capabilities");
+    }
   });
   return (
-    <View testID="preview-page-bot-detail" accessibilityLabel="EmployeeDetailPanel 预览" style={frame()}>
-      <View style={{ flex: 1, minHeight: 0, flexDirection: "row" }}>
-        <ProdEmployeeDetailPanel botId={botId} onClose={() => {}} onOpenSession={() => {}} />
-      </View>
+    <View testID="preview-page-bot-detail" accessibilityLabel={`EmployeeDetailPanel 预览 · ${state()}`} style={frame()}>
+      <PreviewGate ready={ready}>
+        <View style={{ flex: 1, minHeight: 0, flexDirection: "row" }}>
+          <ProdEmployeeDetailPanel botId={botId} onClose={() => {}} onOpenSession={() => {}} />
+        </View>
+      </PreviewGate>
     </View>
   );
 }
 
-/** TeamRunPage: the team run topology over the fixture run projection. */
+/** TeamRunPage: the team run topology over the fixture run projection.
+ * default = the fixture's live run; loading = a ledger read that never settles;
+ * empty = no summary/events/tasks/subagents; error = a 500 ledger read. The
+ * 403 permission face is an honest UNSUPPORTED tab: the run's own read is
+ * deliberately degraded to gaps on a refused relation, so this wrapper does
+ * not claim a dedicated permission state. */
 export function TeamRunPage(props: { state?: string }) {
   bootAppFixture();
   const state = () => props.state ?? "default";
-  usePreviewState(state, async (current) => {
-    await applyFixturePermissions(current === "permission-denied" ? ["team_bot.read", "team_bot.manage"] : []);
+  const ready = usePreviewReady(state, (current) => {
+    applyFixturePermissions();
     store.openTeamRun(APP_PREVIEW_TEAM_ID, APP_PREVIEW_RUN_ID);
+    if (current === "loading") {
+      store.setIdentityTransport(scriptedIdentityClient({ sessionEvents: () => new Promise<never>(() => {}) }));
+    } else if (current === "empty") {
+      // No projection sources at all: every source read method is absent (not
+      // merely answering []), which is the machine's empty face (nodes <= 1,
+      // no sources, no startedAt).
+      store.sessions.set([]);
+      store.setIdentityTransport(scriptedIdentityClient({
+        listSessions: async () => [],
+        sessionEvents: undefined,
+        teamTasks: undefined,
+        listSubagents: undefined,
+        listSubagentTree: undefined,
+      }));
+    } else if (current === "error") {
+      store.setIdentityTransport(scriptedIdentityClient({ sessionEvents: async () => { throw new KeelApiError(500, "服务暂时没有响应", [], undefined, undefined, {}, "k-run-1"); } }));
+    }
   });
   return (
     <View testID="preview-page-run" accessibilityLabel={`TeamRunPage 预览 · ${state()}`} style={frame()}>
-      <View style={{ flex: 1, minHeight: 0, flexDirection: "row" }}><ProdTeamRunPage teamId={APP_PREVIEW_TEAM_ID} runId={APP_PREVIEW_RUN_ID} /></View>
+      <PreviewGate ready={ready}><View style={{ flex: 1, minHeight: 0, flexDirection: "row" }}><ProdTeamRunPage teamId={APP_PREVIEW_TEAM_ID} runId={APP_PREVIEW_RUN_ID} /></View></PreviewGate>
     </View>
   );
 }
@@ -326,20 +352,30 @@ export function SystemBarOverlays(_props: { state?: string }) {
 }
 
 /** CommandPalette: the real palette opened over the fixture command catalog. */
+/** CommandPalette: the real palette over a scripted command transport.
+ * default = open with a catalog result; loading = a catalog read that never
+ * settles; empty = a catalog with no commands; error = a 500 catalog read;
+ * disabled (清空可输入状态) = closed palette, no dialog mounted (the only
+ * "disabled" face the palette has: an unopened command surface, not a fake
+ * enabled look-alike). */
 export function CommandPalette(props: { state?: string; variant?: string }) {
   bootAppFixture();
   const state = () => props.state ?? "default";
-  usePreviewState(state, async (current) => {
+  const ready = usePreviewReady(state, (current) => {
+    applyFixturePermissions();
+    store.openChapter("workspace");
     store.activeId.set(APP_PREVIEW_SESSION_ID);
+    const commands = current === "empty" ? [] : [{ name: "compact", source: "builtin", summary: "压缩当前会话上下文", argsSchema: { type: "object" }, danger: "write", idempotent: true, targets: ["web", "native", "tui"], requiredPermissions: [], available: true }];
     if (current === "loading") store.setCommandTransport({ commandCatalog: () => new Promise<never>(() => {}), executeCommand: async () => ({ requestId: "noop", command: "compact", source: "builtin", status: "ok" }) });
-    else if (current === "error") store.setCommandTransport({ commandCatalog: async () => { throw new Error("命令目录读取失败（示例错误）"); }, executeCommand: async () => ({ requestId: "noop", command: "compact", source: "builtin", status: "ok" }) });
-    else store.setCommandTransport({ commandCatalog: async () => ({ commands: current === "empty" ? [] : [{ name: "compact", source: "builtin", summary: "压缩当前会话上下文", argsSchema: { type: "object" }, danger: "write", idempotent: true, targets: ["web", "native", "tui"], requiredPermissions: [], available: true }], truncated: false, generation: 1 }), executeCommand: async () => ({ requestId: "noop", command: "compact", source: "builtin", status: "ok" }) });
-    paletteOpen.set(props.variant !== "results");
+    else if (current === "error") store.setCommandTransport({ commandCatalog: async () => { throw new KeelApiError(500, "命令目录读取失败（示例错误）"); }, executeCommand: async () => ({ requestId: "noop", command: "compact", source: "builtin", status: "ok" }) });
+    else store.setCommandTransport({ commandCatalog: async () => ({ commands, truncated: false, generation: 1 }), executeCommand: async () => ({ requestId: "noop", command: "compact", source: "builtin", status: "ok" }) });
+    setPaletteQuery("");
+    paletteOpen.set(current !== "disabled" && props.variant !== "results");
     void store.loadCommands({ force: true });
   });
   return (
     <View testID="preview-page-palette" accessibilityLabel={`CommandPalette 预览 · ${state()}`} style={frame()}>
-      <ProdCommandPalette />
+      <PreviewGate ready={ready}><ProdCommandPalette /></PreviewGate>
     </View>
   );
 }
@@ -370,16 +406,25 @@ export function SessionModelPicker(props: { state?: string }) {
 export function ShareDialog(props: { state?: string }) {
   bootAppFixture();
   const state = () => props.state ?? "default";
-  usePreviewState(state, async (current) => {
-    if (current === "permission-denied") await applyFixturePermissions(["session.share", "bot.manage"]);
-    if (current === "empty") await applyFixturePermissions(["account.read", "permission.read"]);
-    openSessionShare(fixtureBotId("support"), "客服一号");
-    if (current === "empty") shares.shares.set([]);
-    if (current === "error") shares.error.set({ status: 500, message: "共享列表读取失败（示例错误）" });
+  const ready = usePreviewReady(state, async (current) => {
+    applyFixturePermissions(current === "permission-denied" ? ["session.share", "bot.manage"] : []);
+    const botId = fixtureBotId("support");
+    if (current === "loading") {
+      store.setIdentityTransport(scriptedIdentityClient({ listShares: () => new Promise<never>(() => {}) }));
+    } else if (current === "empty") {
+      store.setIdentityTransport(scriptedIdentityClient({ listShares: async () => [] }));
+    } else if (current === "error") {
+      store.setIdentityTransport(scriptedIdentityClient({ listShares: async () => { throw new KeelApiError(500, "共享列表读取失败（示例错误）"); } }));
+    } else if (current === "permission-denied") {
+      store.setIdentityTransport(scriptedIdentityClient({ listShares: async () => { throw new KeelApiError(403, "permission denied", [], undefined, "missing_relation", { requiredKey: "bot.manage" }); } }));
+    } else {
+      store.setIdentityTransport(appFixtureClient() as never);
+    }
+    openSessionShare(botId, "客服一号");
   });
   return (
     <View testID="preview-page-share" accessibilityLabel={`ShareDialog 预览 · ${state()}`} style={frame()}>
-      <ProdShareDialog />
+      <PreviewGate ready={ready}><ProdShareDialog /></PreviewGate>
     </View>
   );
 }
@@ -416,8 +461,8 @@ export function DeleteDialog(_props: { state?: string }) {
 export function SandboxesSection(props: { state?: string }) {
   bootAppFixture();
   const state = () => props.state ?? "default";
-  usePreviewState(state, async (current) => {
-    await applyFixturePermissions(current === "permission-denied" ? ["sandbox.read", "sandbox.manage"] : []);
+  const ready = usePreviewReady(state, async (current) => {
+    applyFixturePermissions(current === "permission-denied" ? ["sandbox.read", "sandbox.manage"] : []);
     const respond = (status: number, body: unknown): Response => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
     setSandboxFetch(async (input) => {
       const path = String(input).split("?")[0];
@@ -427,10 +472,15 @@ export function SandboxesSection(props: { state?: string }) {
       if (current === "empty") return respond(200, { sandboxes: [] });
       return respond(200, { sandboxes: [{ sandboxId: "device://local", deviceId: "local", parentAddress: "", ownerBotId: "owner", access: "read,write,delete", allowPaths: [], denyPaths: [], allowCommands: [], denyCommands: [], createdAt: "", updatedAt: "" }, { sandboxId: "sandbox://local/support", deviceId: "local", parentAddress: "device://local", ownerBotId: "owner", access: "read,write", allowPaths: [], denyPaths: [], allowCommands: [], denyCommands: [], createdAt: "", updatedAt: "" }] });
     });
+    // The production section only mounts its tree under Settings › 设备 ›
+    // Sandbox, whose effect calls loadSandboxTree; this preview mounts the
+    // section directly, so it starts the same read itself. Not awaited: the
+    // loading state's read is deliberately pending.
+    void loadSandboxTree();
   });
   return (
     <View testID="preview-page-sandboxes" accessibilityLabel={`SandboxesSection 预览 · ${state()}`} style={frame()}>
-      <View style={{ padding: space.lg }}><ProdSandboxesSection /></View>
+      <PreviewGate ready={ready}><View style={{ padding: space.lg }}><ProdSandboxesSection /></View></PreviewGate>
     </View>
   );
 }
@@ -464,46 +514,176 @@ export function AttachmentRow(props: { state?: string }) {
   );
 }
 
+/** Real projection shapes for the embed's Conversation, written in the frozen
+ * chat-surface TurnView contract (the shape the fixture transport's core
+ * engine produces): default transcript, an empty session, and a failed turn
+ * whose banner carries the server's error message. */
+const CHAT_INPUT = (seq: number, text: string): InputView => ({ seq, requestId: `req_${seq}`, text, delivery: "queue", consumed: true, createdAt: Date.now() - 600_000 + seq * 1000 });
+const CHAT_DEFAULT_VIEW: ConversationView = {
+  sessionId: APP_PREVIEW_SESSION_ID,
+  turns: [
+    {
+      turnId: "t_1",
+      ordinal: 1,
+      origin: "user_prompt",
+      status: "completed",
+      visibleInputs: [CHAT_INPUT(1, "把本周发布检查清单整理一下，并确认灰度比例。")],
+      workSegments: [
+        {
+          segmentId: "seg_1",
+          triggerInput: CHAT_INPUT(1, "把本周发布检查清单整理一下，并确认灰度比例。"),
+          startedAt: Date.now() - 600_000,
+          endedAt: Date.now() - 570_000,
+          toolCalls: [{ toolCallId: "call-1", name: "list_checks", args: {}, result: { ok: true, checks: 4 }, startedAt: Date.now() - 585_000, finishedAt: Date.now() - 575_000 }],
+          assistantText: "发布检查清单已生成：构建、灰度 5% 先验、回滚预案。共 4 项检查通过；工作区干净。",
+        },
+      ],
+      assistantOutput: "发布检查清单已生成：构建、灰度 5% 先验、回滚预案。共 4 项检查通过；工作区干净。",
+      postTurnEvents: [],
+      runSummary: { turns: 1, tokensIn: 820, tokensOut: 140, stopReason: "done", durationMs: 1800, provider: "s2api", model: "deepseek-v4.1-flash" },
+    },
+  ],
+  decisions: [],
+  queue: [],
+  commands: [],
+  busy: false,
+  stopping: false,
+  connection: { status: "open", lastSeq: 5 },
+};
+const CHAT_ERROR_VIEW: ConversationView = {
+  sessionId: APP_PREVIEW_SESSION_ID,
+  turns: [
+    {
+      turnId: "t_err",
+      ordinal: 1,
+      origin: "user_prompt",
+      status: "failed",
+      visibleInputs: [CHAT_INPUT(1, "把本周发布检查清单整理一下。")],
+      workSegments: [],
+      error: "无法连接 Keel 服务（示例错误）",
+      postTurnEvents: [],
+    },
+  ],
+  decisions: [],
+  queue: [],
+  commands: [],
+  busy: false,
+  stopping: false,
+  connection: { status: "open", lastSeq: 2 },
+};
+const CHAT_EMPTY_VIEW: ConversationView = {
+  sessionId: "demo-empty",
+  turns: [],
+  decisions: [],
+  queue: [],
+  commands: [],
+  busy: false,
+  stopping: false,
+  connection: { status: "open", lastSeq: 0 },
+};
+
 /** ChatViewEmbed: the real KeelHarnessChatView over the fixture session. */
 export function ChatViewEmbed(props: { state?: string; readOnly?: boolean }) {
   bootAppFixture();
   const state = () => props.state ?? "default";
-  usePreviewState(state, async (current) => {
-    if (current === "empty") { store.activeId.set("demo-empty"); return; }
-    if (current === "loading") { store.sessionsLoading.set(true); return; }
+  const ready = usePreviewReady(state, (current) => {
+    applyFixturePermissions();
+    // Empty = the fixture's truly empty session; error = the fixture's
+    // session endpoints answer a scripted 500 and opening the session records
+    // the product's own "打开会话失败" notice; loading = the session list still
+    // in flight; default = the fixture session's real transcript. The fixture
+    // also answers the chat surface's own routes through the shared fetch:
+    // /events/stream (empty SSE), /events (list), /events/range, /decisions,
+    // /input and /stop, so openSession() runs its real attach path with no
+    // live chat server.
+    if (current === "error") setAppFixtureFailure({ routes: ["/v1/sessions/demo-chat", "/v1/sessions/demo-chat/events", "/v1/sessions/demo-chat/events/stream", "/v1/sessions/demo-chat/events/range", "/v1/sessions/demo-chat/decisions", "/v1/sessions/demo-chat/pending-inputs"], status: 500, error: "无法连接 Keel 服务（示例错误）" });
+    if (current === "loading") {
+      // The session's projection has not arrived yet: the embed mounts the
+      // real Conversation loading face (active session, no projection).
+      store.conversation.set(null);
+      store.activeId.set(APP_PREVIEW_SESSION_ID);
+      return;
+    }
+    // The embed's Conversation reads the store's own conversation view; the
+    // fixture chat routes answer empty SSE, so the wrapper seeds the real
+    // projection shapes (default transcript / no turns on an open session =
+    // the real welcome face / server error with the failing turn's banner)
+    // exactly as the fixture transport's core engine does.
+    if (current === "empty") {
+      store.setIdentityTransport(appFixtureClient() as never);
+      store.activeId.set("demo-empty");
+      store.conversation.set(CHAT_EMPTY_VIEW);
+      return;
+    }
     store.activeId.set(APP_PREVIEW_SESSION_ID);
+    if (current === "default" || current === "disabled") store.conversation.set(CHAT_DEFAULT_VIEW);
+    else if (current === "error") {
+      store.conversation.set(CHAT_ERROR_VIEW);
+      store.turnError.set({ sessionId: APP_PREVIEW_SESSION_ID, turnId: "t_err", text: "无法连接 Keel 服务（示例错误）", retryable: true });
+    }
   });
   return (
     <View testID="preview-page-chat-embed" accessibilityLabel={`ChatViewEmbed 预览 · ${state()}`} style={frame()}>
-      <KeelHarnessChatView sessionId={state() === "empty" ? "demo-empty" : APP_PREVIEW_SESSION_ID} layout="wide" readOnly={props.readOnly === true || state() === "disabled"} />
+      <PreviewGate ready={ready}>
+        <KeelHarnessChatView sessionId={state() === "empty" ? "demo-empty" : "demo-chat"} layout="wide" readOnly={props.readOnly === true || state() === "disabled"} />
+      </PreviewGate>
     </View>
   );
 }
 
 /** WorkspacePage: the real WorkspaceColumns (WorkNavigation + Conversation +
- * optional SessionStatusPane) over the fixture store. */
+ * optional SessionStatusPane) over the fixture store. Each declared state is
+ * installed before the screen mounts: default transcript, loading (sessions
+ * still loading, no conversation projection), empty (no sessions / no open
+ * session), error (session read failure + failing turn banner), permission
+ * (session.read stripped: WorkNavigation's real permission face). */
 export function WorkspacePage(props: { state?: string }) {
   bootAppFixture();
   const state = () => props.state ?? "default";
-  usePreviewState(state, async (current) => {
-    await applyFixturePermissions(current === "permission-denied" ? ["session.read", "project.read", "project.manage", "session.pin"] : []);
+  const ready = usePreviewReady(state, (current) => {
+    applyFixturePermissions(current === "permission-denied" ? ["session.read", "project.read", "project.manage", "session.pin"] : []);
     store.openChapter("workspace");
-    if (current === "loading") { store.sessionsLoading.set(true); store.conversation.set(null); return; }
-    if (current === "empty") { store.sessions.set([]); store.activeId.set(null); store.conversation.set(null); return; }
-    if (current === "error") { store.sessionsError.set("无法连接 Keel 服务：示例网络错误。"); store.turnError.set({ sessionId: APP_PREVIEW_SESSION_ID, turnId: "t_1", text: "模型连接超时（示例错误）", retryable: true }); return; }
+    workNavigation.mode.set("sessions");
+    if (current === "loading") {
+      store.sessionsLoading.set(true);
+      store.activeId.set(APP_PREVIEW_SESSION_ID);
+      store.conversation.set(null);
+      return;
+    }
+    if (current === "empty") {
+      store.sessions.set([]);
+      store.activeId.set(null);
+      store.conversation.set(null);
+      return;
+    }
+    if (current === "error") {
+      store.sessionsError.set("无法连接 Keel 服务：示例网络错误。");
+      store.activeId.set(APP_PREVIEW_SESSION_ID);
+      store.conversation.set(CHAT_ERROR_VIEW);
+      store.turnError.set({ sessionId: APP_PREVIEW_SESSION_ID, turnId: "t_err", text: "模型连接超时（示例错误）", retryable: true });
+      return;
+    }
+    if (current === "permission-denied") {
+      store.sessions.set([]);
+      store.activeId.set(null);
+      store.conversation.set(null);
+      return;
+    }
     store.activeId.set(APP_PREVIEW_SESSION_ID);
-    void store.openSession(APP_PREVIEW_SESSION_ID);
+    store.conversation.set(CHAT_DEFAULT_VIEW);
   });
   return (
     <View testID="preview-page-workspace" accessibilityLabel={`WorkspacePage 预览 · ${state()}`} style={frame()}>
-      <WorkspaceColumns
-        testID="workspace-content"
-        sidebar={<WorkNavigation onSelect={(id) => void store.openSession(id)} activeId={store.activeId()} wide />}
-        main={<Conversation wide />}
-        sidePane={<ProdSessionStatusPane />}
-        sidePaneOpen
-        onSidePaneOpenChange={() => {}}
-      />
+      <PreviewGate ready={ready}>
+        <WorkspaceColumns
+          testID="workspace-content"
+          sidebar={<WorkNavigation onSelect={(id) => void store.openSession(id)} activeId={store.activeId()} wide />}
+          main={<Conversation wide />}
+          sidePane={<ProdSessionStatusPane />}
+          sidePaneOpen
+          onSidePaneOpenChange={() => {}}
+        />
+      </PreviewGate>
     </View>
   );
 }

@@ -653,10 +653,11 @@ export const PREVIEW_MANIFEST: PreviewEntry[] = [
       name: "TeamRunPage",
       source: "composite",
       wide: true,
-      note: "真实 TeamRunPage：团队运行拓扑（队长/成员/事件/任务面板）；状态由真实 botAccess + fixture 运行投影驱动。",
+      note: "真实 TeamRunPage：团队运行拓扑（队长/成员/事件/任务面板）；状态由真实 botAccess + fixture 运行投影驱动（loading=账本读取未决，empty=无摘要/事件/任务/子会话，error=500 账本读取）。",
       variants: [{ id: "run", props: {} }, { id: "task", props: {} }],
-      states: [{ id: "default" }, { id: "loading" }, { id: "empty" }, { id: "error" }, { id: "permission-denied" }],
+      states: [{ id: "default" }, { id: "loading" }, { id: "empty" }, { id: "error" }],
       unsupported: {
+        "permission-denied": "permission-denied: 运行页把被拒的关系降级为 gaps（显示已读部分），没有独立的整页权限态；403 权限面由团队/员工章节呈现。",
         disabled: "disabled: 运行页没有整页禁用态。",
         expired: "expired: 无过期场景。",
         success: "success: 运行投影即成功态。",
@@ -1016,6 +1017,7 @@ export const EXCLUDED_KIT_EXPORTS: Record<string, string> = {
   row: "Table layout helper; not a renderable component.", rowHeight: "Table layout token; not renderable.", SETTINGS_BREADCRUMB_HEIGHT_PX: "Layout measurement constant; not a renderable component.",
   SETTINGS_CONTENT_MAX_WIDTH_PX: "Layout measurement constant; not a renderable component.",
   SETTINGS_NAV_WIDTH_PX: "Layout measurement constant; not a renderable component.",
+  providerLogoPadding: "Provider logo safe-padding token map (base #713); not a renderable component.",
 
   space: "Token map; not a renderable component.", stepPaneWidth: "Pane math helper; not a renderable component.", tracking: "Token map; not a renderable component.", touchFloor: "Touch target helper; not a renderable component.", touchHeightProp: "Touch target helper; not a renderable component.", touchStyle: "Touch target helper; not a renderable component.", touchTarget: "Touch target helper; not a renderable component.", touchTargetStyle: "Touch target helper; not a renderable component.", typeScale: "Token map; not a renderable component.", useMotion: "Motion hook; not a renderable component.", weight: "Token map; not a renderable component.", withoutUndefined: "Props helper; not a renderable component.", workshop: "Layout token map; not a renderable component.",
   WORKSPACE_SHELL_HEADER_HEIGHT_PX: "Layout measurement constant; not a renderable component.", WORKSPACE_SHELL_MAIN_MIN_WIDTH_PX: "Layout measurement constant; not a renderable component.", WORKSPACE_SHELL_SINGLE_COLUMN_MAX_PX: "Layout breakpoint; not a renderable component.", zIndex: "Token map; not a renderable component.",

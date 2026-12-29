@@ -4,12 +4,11 @@
 // One static import per domain adapter `web/src/weights/<domain>/preview.tsx`.
 // Domains without an adapter have no entry: ComponentsPreview renders the
 // generic state face from the real WeightMeta metadata.
-import type { JSX } from "nsh";
-import type { PreviewStateId } from "../../src/ui/solid-glass";
+import type { WeightPreviewRenderer } from "./weight-catalog";
+import { weightRenderers as weightRenderers0 } from "../../src/weights/example/preview";
 
-export type WeightPreviewRenderer = (props: { variantId: string; state: PreviewStateId }) => JSX.Element;
-
-export const weightRendererDomains: readonly string[] = [];
+export const weightRendererDomains: readonly string[] = ["example"];
 
 export const domainWeightRenderers: Readonly<Record<string, WeightPreviewRenderer>> = {
+  ...weightRenderers0,
 };
