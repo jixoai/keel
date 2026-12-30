@@ -186,6 +186,7 @@ const hashedFiles = [
   "web/kit/preview/pages-coverage.md",
   "web/kit/preview/pages-coverage.generated.ts",
   "web/kit/preview/preview-registry.generated.tsx",
+  "web/kit/preview/preview-pages.test.ts",
   "web/kit/preview/pages-registry.generated.tsx",
   "web/kit/kit-registry.generated.tsx",
   "web/kit/preview/pages/app-fixture.ts",

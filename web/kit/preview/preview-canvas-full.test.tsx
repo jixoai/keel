@@ -3,6 +3,7 @@
 // global dialogs, Reset returns to the browse overview (not a scrolled focus),
 // and the header counts the Weight roster honestly as a separate panel lane.
 import { expect, open, test } from "nsh/test";
+import { COMPONENTS_MANIFEST } from "./preview-manifest";
 
 type Node = { testID?: string; children?: Node[] };
 const ids = (nodes: Node[] | undefined, out: string[] = []): string[] => {
@@ -41,10 +42,12 @@ test("TUI: ?mode=canvas full host — no default-open dialogs, closed triggers e
   expect(app.shows("id:delete-session-dialog")).toBe(false);
   expect(app.shows("id:session-freeze-dialog")).toBe(false);
   // Honest counts: no "0 blocked" lie while the full host resolves every
-  // composite, and the Weight roster is named separately from the 90 cards.
+  // composite, the component count is the manifest length (never hardcoded),
+  // and the Weight roster is named separately from the cards.
+  const expectedCards = COMPONENTS_MANIFEST.length;
   const summary = app.texts().find((line) => line.includes("个组件")) ?? "";
   expect(summary).toContain("0 blocked");
-  expect(summary).toContain("90 个组件");
+  expect(summary).toContain(`${expectedCards} 个组件`);
   expect(summary).toContain("个 Weight");
   // Reset clears a focused card and returns to the browse overview (the
   // first-paint camera), not a scrolled focus on the first card.

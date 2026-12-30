@@ -123,7 +123,7 @@ const CASES: readonly StateCase[] = [
   { entry: "SessionStatusPane", state: "error", variant: "ready", markers: [{ id: "session-status-plugins-error" }, { text: "插件信息暂不可用" }] },
   { entry: "AttachmentRow", state: "default", variant: "image", markers: [{ id: "preview-page-attachment" }, { id: "attachment-11111111-1111-4111-8111-111111111111" }] },
   { entry: "AttachmentRow", state: "loading", variant: "image", markers: [{ id: "attachment-state-loading" }] },
-  { entry: "AttachmentRow", state: "empty", variant: "image", markers: [{ id: "preview-page-attachment" }, { text: "shot.png" }, { text: "image/png" }, { absentId: "attachment-state-loading" }, { absentText: "缩略图已就绪" }] },
+  { entry: "AttachmentRow", state: "empty", variant: "image", markers: [{ id: "preview-page-attachment" }, { text: "没有缩略图" }, { text: "shot.png" }, { text: "image/png" }, { absentId: "attachment-state-loading" }, { absentText: "缩略图已就绪" }] },
   { entry: "AttachmentRow", state: "error", variant: "image", markers: [{ id: "attachment-state-error" }, { text: "投影读取失败（示例错误）" }] },
   { entry: "AttachmentRow", state: "permission-denied", variant: "image", markers: [{ id: "attachment-state-forbidden" }] },
   { entry: "AttachmentRow", state: "disabled", variant: "image", markers: [{ id: "attachment-state-file-forbidden" }] },
@@ -182,20 +182,29 @@ const CASES: readonly StateCase[] = [
   { entry: "ShellPreview", state: "default", variant: "auto", markers: [{ id: "shell-system-layer" }, { absentText: "BLOCKED" }] },
 ];
 
-test("page matrix: every declared state renders its own real face (copy/testIDs, no look-alike default)", async () => {
-  const failures: string[] = [];
-  for (const item of CASES) {
-    const app = await page(item.entry, item.state, item.variant);
-    await app.waitFor("id:preview-page-host", { timeout: 20_000 }).catch(() => {});
-    const texts = app.texts().join("\n");
-    if (!app.shows("id:preview-page-host")) { failures.push(`${item.entry}.${item.state}: preview host did not mount`); continue; }
-    if (app.shows("id:preview-page-unsupported") || app.shows("id:preview-page-missing")) { failures.push(`${item.entry}.${item.state}: rendered UNSUPPORTED/missing instead of the declared face`); continue; }
-    for (const marker of item.markers) {
-      if (marker.id && !app.shows(`id:${marker.id}`)) failures.push(`${item.entry}.${item.state}: missing id:${marker.id}`);
-      if (marker.absentId && app.shows(`id:${marker.absentId}`)) failures.push(`${item.entry}.${item.state}: id:${marker.absentId} should not render`);
-      if (marker.text && !texts.includes(marker.text)) failures.push(`${item.entry}.${item.state}: missing text ${JSON.stringify(marker.text)} (saw ${texts.slice(0, 140).replace(/\n/g, "|")})`);
-      if (marker.absentText && texts.includes(marker.absentText)) failures.push(`${item.entry}.${item.state}: text ${JSON.stringify(marker.absentText)} should not render`);
+// One `test()` per entry: nsh closes the apps a test opened when that test
+// ends, so the 139 full-host apps (each ~60 MB) never accumulate in one test
+// process (measured 8.3 GB peak in a single test, which stalls a 7 GB CI
+// runner). Every case keeps its own assertion; an entry with a failure fails
+// its own test with the same message format.
+const entries = [...new Set(CASES.map((item) => item.entry))];
+for (const entry of entries) {
+  const cases = CASES.filter((item) => item.entry === entry);
+  test(`page matrix: ${entry} — ${cases.length} declared state/variant face(s) render real output`, async () => {
+    const failures: string[] = [];
+    for (const item of cases) {
+      const app = await page(item.entry, item.state, item.variant);
+      await app.waitFor("id:preview-page-host", { timeout: 20_000 }).catch(() => {});
+      const texts = app.texts().join("\n");
+      if (!app.shows("id:preview-page-host")) { failures.push(`${item.entry}.${item.state}: preview host did not mount`); continue; }
+      if (app.shows("id:preview-page-unsupported") || app.shows("id:preview-page-missing")) { failures.push(`${item.entry}.${item.state}: rendered UNSUPPORTED/missing instead of the declared face`); continue; }
+      for (const marker of item.markers) {
+        if (marker.id && !app.shows(`id:${marker.id}`)) failures.push(`${item.entry}.${item.state}: missing id:${marker.id}`);
+        if (marker.absentId && app.shows(`id:${marker.absentId}`)) failures.push(`${item.entry}.${item.state}: id:${marker.absentId} should not render`);
+        if (marker.text && !texts.includes(marker.text)) failures.push(`${item.entry}.${item.state}: missing text ${JSON.stringify(marker.text)} (saw ${texts.slice(0, 140).replace(/\n/g, "|")})`);
+        if (marker.absentText && texts.includes(marker.absentText)) failures.push(`${item.entry}.${item.state}: text ${JSON.stringify(marker.absentText)} should not render`);
+      }
     }
-  }
-  expect(failures.join("\n")).toBe("");
-}, 480_000);
+    expect(failures.join("\n")).toBe("");
+  }, 120_000);
+}
