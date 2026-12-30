@@ -342,8 +342,8 @@
   "codeCommit": "32165febe347db226fcaf0860eeb49018f24b0ad",
   "cleanup": {
     "change": "keel-ui-composition books remaining pages → Weight machines (stray signals cleanup)",
-    "baseCommit": "779a9bb498caa866ec9df1a4af8e2eb5ac3d7434",
-    "codeCommit": "0fef7515d431fbf19e55528aaaecd2e9555b8dc7",
+    "baseCommit": "8fddb2c8b308ae33f15669a16f151004079eaec5",
+    "codeCommit": "5caa8038378ffb822dbd032e6804fea68e466e27",
     "addedWeights": [
       {
         "id": "books.sheet",
@@ -530,14 +530,15 @@
         "removed": 295,
         "added": 295,
         "note": "path-move parity only: 295 books entries re-homed screens/books -> weights/books; text set identical; i18n-lint.test.mjs 35/35"
-      }
+      },
+      "metadataNote": "composition generatedAt 2026-12-30 scannedFiles 250; doctrine generatedAt 2026-12-30 scannedFiles 461 (entries/counts unchanged 256/570; scannedFiles refreshed after rebase onto 8fddb2c8b)"
     },
     "gates": {
       "nsh check": "No type errors",
       "ui-composition-lint --self-test": "PASS (11 rules; 19 bad findings, 0 clean, ratchet negative case fails a new hit)",
-      "ui-composition-lint --web web": "0 new, baseline 256, 249 files = 69 screens + 180 Weight files, 95 Weights registered, 48 exemptions (47 pre-existing + 1 books ui-state cell)",
+      "ui-composition-lint --web web": "0 new, baseline 256, 250 files = 69 screens + 181 Weight files, 95 Weights registered, 48 exemptions (47 pre-existing + 1 books ui-state cell)",
       "ui-doctrine-lint --self-test": "PASS (11 rules)",
-      "ui-doctrine-lint --web web": "0 new, baseline 570, 457 files, 12 exemptions",
+      "ui-doctrine-lint --web web": "0 new, baseline 570, 461 files, 12 exemptions",
       "i18n-lint --web web": "violations 2881 (baseline 2881, fresh 0, resolved 0, structural 0)",
       "i18n-lint.test.mjs": "35 passed, 0 failed",
       "ui-alignment": "clean (scan surface now includes web/src/weights/**); self-test PASS",
@@ -546,8 +547,12 @@
       "kit-icon-lint": "clean (scan surface now includes web/src/weights/**); self-test PASS",
       "table-columns --web web": "clean; self-test PASS (gate repointed to weights/books components)",
       "gen-weight-registry --check": "up to date (6 domains: board, books, example, settings, workspace-chat, workspace-nav)",
-      "git diff --check 876166eff..HEAD": "clean (exit 0; EOF blank lines removed, trailing spaces fixed)",
-      "baseline metadata": "composition generatedAt 2026-12-30 scannedFiles 249 (entries/counts unchanged 256); doctrine generatedAt 2026-12-30 scannedFiles 457 (entries/counts unchanged 570)"
+      "git diff --check 876166eff..HEAD": "replaced by 8fddb2c8b..HEAD (clean)",
+      "baseline metadata": "composition generatedAt 2026-12-30 scannedFiles 249 (entries/counts unchanged 256); doctrine generatedAt 2026-12-30 scannedFiles 457 (entries/counts unchanged 570)",
+      "ui-composition-lint --web web --self-test": "PASS (11 rules)",
+      "gen-weight-renderers --check": "up to date (1 domain(s): example)",
+      "git diff --check 8fddb2c8b..HEAD": "clean (exit 0)",
+      "rebase": "origin/main 8fddb2c8b (#733 ComponentsPreview); caught up 876166eff -> 8fddb2c8b; conflicts in screens/books/{bots,run}.tsx resolved as shims + seams ported to weights/books/{bots,run}.tsx"
     },
     "tests": {
       "nsh test --target tui src/weights/books/machines.test.ts": "19 passed, 0 failed (+3 machines in manifest/state/event matrix; section machines invalid-select rejection; form-dialog/checks/fold coverage)",
@@ -558,20 +563,29 @@
       "nsh test --target tui src/screens/books/groups-ledger.web.test.tsx src/screens/books/teams.web.test.tsx src/screens/books/table-geometry.tui.test.tsx src/screens/books/plugin-top-panels.test.tsx": "6 passed, 0 failed",
       "nsh test --target tui src/screens/books/nav-model.test.ts": "7 passed, 0 failed",
       "nsh test --target tui src/screens/books/management.test.ts": "1 passed, 0 failed",
-      "nsh test --target tui src/screens/app-shell-s2a.tui.test.tsx src/ui/kit/layout/materials.test.ts": "26 passed, 0 failed"
+      "nsh test --target tui src/screens/app-shell-s2a.tui.test.tsx src/ui/kit/layout/materials.test.ts": "26 passed, 0 failed",
+      "nsh test --target tui kit/preview/pages-matrix-preview.test.tsx kit/preview/pages-new-preview.test.tsx kit/preview/preview-pages.test.ts": "38 passed, 0 failed (main #733 preview page wrappers compile and drive the shimmed books pages/run/bots seams on the rebased branch)"
     },
     "residuals": [
       "weights/books/ui-state.ts createCell is the remaining controller-input signal seam, narrowed to transient input data (draft/query/error-message/dialog-payload/result-payload/cursor) with a reasoned allow-weight-bare-signal exemption; visible faces (open/busy/error/done/notice tone/checklist gate/fold/tab/live badge) are machine states in weights/books/*.machine.ts. Payload content (keyed dialog payload, notice text, error text, result payload) is read only while the owning state says visible.",
       "createFoldRegistry: a domain fold follows the caller's default (open when the domain has grants) until the reader toggles it; the fold.machine records the toggle and the key's synced initial. The undecided default is still computed from draft data, not a machine state.",
       "Page-level face functions (botsStateOf/teamsStateOf/recordsStateOf/runStateOf/identityStateOf/chromeStateOf/pluginsStateOf/commandPaletteStateOf) remain pure helpers called from components, not yet wrapped in per-page Weight components with controllers; sub-components are not each registered as separate Weights (ComponentsPreview catalog/renderer registration is the preview lane's PR).",
       "Doctrine/i18n baselines are parity-only (path-move); the only exemption addition is the domain-local page-surface copy (12 vs 11) due to the weights-reverse-import rule. No non-books entries changed.",
-      "IA/kit docs (design/UI-V3.md, web/kit/preview/shadcn-nsh-coverage.md, scripts/keel-shell-nav-material-evidence.mjs) repointed to weights/books paths; UI-V3 audit line references are annotated with the audit-time commit f72f4caa."
+      "IA/kit docs (design/UI-V3.md, web/kit/preview/shadcn-nsh-coverage.md, scripts/keel-shell-nav-material-evidence.mjs) repointed to weights/books paths; UI-V3 audit line references are annotated with the audit-time commit f72f4caa.",
+      "Rebase onto 8fddb2c8b (#733): conflicts in screens/books/{bots,run}.tsx resolved by keeping the shims and moving main's preview/test seams into weights/books/{bots,run}.tsx; seen by #733 preview page tests 38/38. command-palette/plugins preview seams untouched (owned by #740)."
     ],
-    "generatedAt": "2026-12-30"
+    "generatedAt": "2026-12-30",
+    "rebase": {
+      "rebasedOnto": "8fddb2c8b308ae33f15669a16f151004079eaec5 (origin/main: PR #733 ComponentsPreview Weight state panel)",
+      "originalBase": "779a9bb498caa866ec9df1a4af8e2eb5ac3d7434",
+      "codeCommitBeforeRebase": "0fef7515d431fbf19e55528aaaecd2e9555b8dc7",
+      "codeCommitAfterRebase": "5caa8038378ffb822dbd032e6804fea68e466e27",
+      "note": "Rebased task/weights-books-cleanup from 876166eff onto 8fddb2c8b. Conflicts in web/src/screens/books/bots.tsx and run.tsx resolved by keeping the 4-line compatibility shims and porting main's #733 preview/test seams (selectBotSection/selectBotSectionForBot into weights/books/bots.tsx using botSection/lastBotId; setRunTaskPanelOpen into weights/books/run.tsx using taskPanelOpen/taskPanelSheetOpen) into the moved implementations; shims re-export them via export *. #733 preview page imports from screens/books/* shims (resetBotsUi/resetRunUi/resetTeamsUi/TeamRunPage/EmployeeDetailPanel/selectBotSectionForBot/BooksChapterRoute/IdentityChapter/RecordsChapter/TeamsChapter) remain reachable through the shims; web/kit/preview/pages-preview tests pass (38/38)."
+    }
   },
   "provenance": {
-    "note": "Top-level weights/weightComponents/wiring/tests/gates/uncovered use the pre-cleanup base commit 38d57f63e (PR #720 contract snapshot) and are kept as historical base-commit data; the current cleanup state is the `cleanup` section below (codeCommit 0fef7515d431fbf19e55528aaaecd2e9555b8dc7).",
+    "note": "Top-level weights/weightComponents/wiring/tests/gates/uncovered use the pre-cleanup base commit 38d57f63e (PR #720 contract snapshot) and are kept as historical base-commit data; the current cleanup state is the `cleanup` section below (codeCommit 5caa8038378ffb822dbd032e6804fea68e466e27). Rebase onto 8fddb2c8b: this code commit corresponds to 0fef7515d (review round 2) after rebase.",
     "historicalBase": "38d57f63e4f291c6822254aaa580a6acdf5fde1b",
-    "currentCodeCommit": "0fef7515d431fbf19e55528aaaecd2e9555b8dc7"
+    "currentCodeCommit": "5caa8038378ffb822dbd032e6804fea68e466e27"
   }
 }

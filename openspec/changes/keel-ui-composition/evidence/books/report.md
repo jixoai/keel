@@ -5,8 +5,8 @@ Branch `refactor/weights-books`, base doctrine `38d57f63e` (merged PR #720 contr
 > **Historical base-commit snapshot.** The sections from "Weights" through "Gates" below
 > (11 machines, 15/15 machine tests, 5/5 TUI, composition baseline 435, doctrine 585,
 > i18n 2911, 12 Weights / 2 domains) describe the pre-cleanup base `38d57f63e` and are kept
-> as history. The **current** state is the "Cleanup lane" section (code commit `0fef7515d`,
-> base `779a9bb49`, branch `task/weights-books-cleanup`).
+> as history. The **current** state is the "Cleanup lane" section (code commit `5caa80383`
+> after rebase onto `8fddb2c8b`, branch `task/weights-books-cleanup`).
 
 ## Historical base-commit snapshot (`38d57f63e`, pre-cleanup)
 
@@ -59,9 +59,10 @@ solid-glass `PreviewStateId`.
 
 ## Cleanup lane — remaining books pages → Weight machines (#717 cleanup)
 
-- Base commit: `779a9bb498caa866ec9df1a4af8e2eb5ac3d7434` (board domain Weight decomposition on main)
+- Base commit: `8fddb2c8b308ae33f15669a16f151004079eaec5` (origin/main; PR #733 ComponentsPreview Weight state panel on top of board decomposition `779a9bb49`)
 - Branch: `task/weights-books-cleanup`
-- Code commit: `0fef7515d431fbf19e55528aaaecd2e9555b8dc7` (round-2 review fixes on top of `32165febe`)
+- Code commit: `5caa8038378ffb822dbd032e6804fea68e466e27` (review round-2 code `0fef7515d` rebased onto `8fddb2c8b`)
+- Rebase onto `8fddb2c8b`: conflicts in `web/src/screens/books/bots.tsx` and `run.tsx` resolved by keeping the 4-line compatibility shims and porting main's #733 preview/test seams (`selectBotSection`, `selectBotSectionForBot` into `weights/books/bots.tsx` using `botSection`/`lastBotId`; `setRunTaskPanelOpen` into `weights/books/run.tsx` using `taskPanelOpen`/`taskPanelSheetOpen`); shims re-export them (`export *`). #733 preview page imports from `screens/books/*` shims stay reachable; `pages-matrix-preview` + `pages-new-preview` + `preview-pages` 38/38 pass; `gen-weight-renderers --check` up to date.
 
 ### What moved
 
@@ -116,10 +117,10 @@ solid-glass `PreviewStateId`.
   Removed: 101 `bare-signal` (accounts 31, bots 26, groups 17, run 8, teams 13, records 3,
   nav-state 2, plugin-top-panels 1, common 0) + 3 `scattered-atoms` (accounts, common, groups);
   48 exemptions (47 pre-existing + 1 books `ui-state` cell). Metadata refreshed:
-  `generatedAt` 2026-12-30, `scannedFiles` 249 (entries/counts unchanged).
+  `generatedAt` 2026-12-30, `scannedFiles` 250 after rebase (entries/counts unchanged).
 - `scripts/ui-doctrine-baseline.json`: **570 → 570 parity** (80 books entries path-swapped
   `screens/books → weights/books`; 0 non-books changed; allowlist `run.tsx` DAG `ink()` repointed).
-  Metadata refreshed: `generatedAt` 2026-12-30, `scannedFiles` 457 (entries/counts unchanged).
+  Metadata refreshed: `generatedAt` 2026-12-30, `scannedFiles` 461 after rebase (entries/counts unchanged).
   Parity note: `weights/books/page-surface.ts` is a domain-local copy of `screens/page-surface.ts`
   (a Weight may not import screens), so doctrine exemptions are 12 now vs 11 at base; the copy
   carries the same reasoned `allow-no-decorative-gradient` marker.
@@ -147,14 +148,15 @@ solid-glass `PreviewStateId`.
 - `nsh test --target tui src/screens/books/nav-model.test.ts` → **7 passed, 0 failed**.
 - `nsh test --target tui src/screens/books/management.test.ts` → **1 passed, 0 failed**.
 - `nsh test --target tui src/screens/app-shell-s2a.tui.test.tsx src/ui/kit/layout/materials.test.ts` → **26 passed, 0 failed**.
+- `nsh test --target tui kit/preview/pages-matrix-preview.test.tsx kit/preview/pages-new-preview.test.tsx kit/preview/preview-pages.test.ts` (main #733 preview) → **38 passed, 0 failed**.
 
 ### Gates (real outputs)
 
 - `cd web && nsh check` → `✓ No type errors in .`
 - `node scripts/ui-composition-lint.mjs --self-test` → PASS (11 rules; 19 bad findings, 0 clean, ratchet negative case fails a new hit)
-- `node scripts/ui-composition-lint.mjs --web web` → `0 新增违例（基线 256 条，扫描 249 文件 = 69 屏幕 + 180 Weight 文件；已注册 95 个 Weight；说明豁免 48 条）`
+- `node scripts/ui-composition-lint.mjs --web web` → `0 新增违例（基线 256 条，扫描 250 文件 = 69 屏幕 + 181 Weight 文件；已注册 95 个 Weight；说明豁免 48 条）`
 - `node scripts/ui-doctrine-lint.mjs --self-test` → PASS (11 rules)
-- `node scripts/ui-doctrine-lint.mjs --web web` → `0 新增违例（基线 570 条，扫描 457 文件；说明豁免 12 条）`
+- `node scripts/ui-doctrine-lint.mjs --web web` → `0 新增违例（基线 570 条，扫描 461 文件；说明豁免 12 条）`
 - `node scripts/i18n-lint.mjs --web web` → `violations 2881 (baseline 2881, fresh 0, resolved 0, structural 0)`
 - `node scripts/i18n-lint.test.mjs` → 35 passed, 0 failed
 - `node scripts/ui-alignment.mjs --web web` → clean (`web/src/screens, web/src/weights and web/App.tsx`)
@@ -163,7 +165,8 @@ solid-glass `PreviewStateId`.
 - `node scripts/kit-icon-lint.mjs --web web` → clean (`web/src/screens, web/src/weights and web/App.tsx`)
 - `node scripts/table-columns.mjs --web web` → clean
 - `node scripts/gen-weight-registry.mjs --check` → up to date (6 domains: board, books, example, settings, workspace-chat, workspace-nav)
-- `git diff --check 876166eff..HEAD` → clean (exit 0; EOF blank lines in `groups.tsx`/`task-panel.tsx` removed, trailing spaces in section machine comments fixed)
+- `node web/kit/gen-weight-renderers.mjs --check` → up to date (1 domain(s): example)
+- `git diff --check 8fddb2c8b..HEAD` → clean (exit 0; EOF blank lines in `groups.tsx`/`task-panel.tsx` removed, trailing spaces in section machine comments fixed)
 
 ### Residuals (honest)
 
@@ -189,6 +192,7 @@ solid-glass `PreviewStateId`.
   nav-model/nav-state → `weights/books/`), `web/kit/preview/shadcn-nsh-coverage.md`
   (groups:745, records:610, persona-editor:83, task-panel:257), `design/UI-V3.md` (paths →
   `weights/books/`, audit-time line numbers annotated with commit `f72f4caa`).
+- Rebase onto `8fddb2c8b` (#733): conflicts in `screens/books/{bots,run}.tsx` resolved by keeping the shims and porting main's preview/test seams into `weights/books/{bots,run}.tsx`; #733 preview page tests 38/38. `command-palette.tsx`/`plugins.tsx` preview seams untouched (owned by #740).
 - `books.action`: `createAction`/`createActionTarget` drive the production busy/error faces
   (accounts add-group, groups add-member/create/copy, bots avatar save); `books.plugin-top-band`
   has its controller wired via `plugin-top-panels-state.ts`, while the `LiveBadgeWeight`
