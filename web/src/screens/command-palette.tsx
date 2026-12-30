@@ -31,7 +31,7 @@
 // open (`autoFocus`), and a catalog read shows the busy list plus the spinner
 // in the search bar (`loading` + `searchSuffix`). The JSX `empty` slot remains
 // sg's localized `emptyText`; `header`/`searchable`/`filterable` stay sg-side.
-import { cleanup, effect, keymap, openUrl, platform, signal, windowSize } from "nsh";
+import { cleanup, effect, keymap, openUrl, platform, windowSize } from "nsh";
 import { t } from "nsh/i18n";
 import { isMobile } from "./books/common";
 import type { CommandAction } from "../ui/kit";
@@ -44,30 +44,19 @@ import { pluginPaletteEntries, pluginSlots, type PluginActionHandlers } from "..
 import { openModelPicker } from "./model-picker";
 import { launchCommand } from "./composer-commands";
 import { commandPaletteStateOf } from "../weights/books/command-palette.machine";
+import { closePalette, openPalette, paletteOpen, paletteQuery } from "../weights/books/palette-state";
 
-/** Whether the palette is up. Module-level like the app's other overlay
- * signals (`pickerOpen`, `deleteRequest`), so the shortcut and any future
- * trigger share one flag. */
-export const paletteOpen = signal(false);
+/** Whether the palette is up: the `books.panel` machine through the domain
+ * state seam (`weights/books/palette-state`), shared by the shortcut, the
+ * toolbar action and the harness. The filter text is a controller input (a
+ * value, not a face), so opening always starts from an empty query. */
+export { paletteOpen, openPalette, closePalette };
 
-/** The filter text. Controlled, so opening always starts from an empty query
- * and a reopen never inherits the last search. */
-const paletteQuery = signal("");
-
-/** Test/preview seam: set the search text directly (the same signal the field
- * writes). */
-export const setPaletteQuery = (query: string): void => {
-  paletteQuery.set(query);
-};
-
-/** Open the palette on an empty query (what Mod+K does). */
-export const openPalette = () => {
-  if (paletteOpen()) return;
-  paletteQuery.set("");
-  paletteOpen.set(true);
-};
-
-export const closePalette = () => paletteOpen.set(false);
+/** The filter text lives in `weights/books/palette-state` (one controller
+ * input cell, cleared by `openPalette()`/`closePalette()`).
+ * Test/preview seam (#733): set the visible search text through the same
+ * single cell the field writes. */
+export { setPaletteQuery } from "../weights/books/palette-state";
 
 /** How long a chosen action waits after the palette closes before it runs, on
  * platforms whose modal owns a browser history entry: the runtime's modal exit

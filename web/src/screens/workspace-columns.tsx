@@ -16,7 +16,7 @@
 // kit-imports: allow-layout-primitive — S2-C deleted the WorkspaceShell kit
 // block; this content page owns the split through the kept `resizable.tsx`
 // content utility (no Solid Glass component is styled here).
-import { cleanup, effect, signal, Storage, untracked, View, windowSize, type JSX } from "nsh";
+import { cleanup, effect, Storage, untracked, View, windowSize, type JSX } from "nsh";
 import {
   autoCollapseDecision,
   clampPaneWidth,
@@ -50,6 +50,13 @@ import {
   workspaceColumnsStateOf,
 } from "../weights/workspace-nav/workspace-columns.machine";
 import type { WeightPort } from "../weights/types";
+import {
+  shellWidthPx,
+  sidebarWidthPx,
+  sidePaneWidthPx,
+  sidePaneWidthRestored,
+  workspaceWidthsState,
+} from "../weights/workspace-nav/widths-state";
 
 const SIDE_PANE_MIN_WIDTH_PX = paneWidth.extensionRail.min;
 const SIDE_PANE_MAX_RATIO = paneMaxRatio.extensionRail;
@@ -90,15 +97,12 @@ export function WorkspaceColumns(props: WorkspaceColumnsProps) {
       });
     },
   };
-  // Measured widths are per-page-instance layout facts (a fresh mount starts
-  // unmeasured) and are covered by the composition baseline; the layout phase
-  // (`single-column` / `split` / `split-with-side-pane`) is the
+  // Measured widths are per-page-instance layout facts (controller inputs on
+  // the domain runtime seam, `weights/workspace-nav/widths-state`); the layout
+  // phase (`single-column` / `split` / `split-with-side-pane`) is the
   // WorkspaceColumnsMachine's derived state, and width commits dispatch the
   // machine's `width-sidebar` / `width-side-pane` events (persisted by the port).
-  const shellWidthPx = signal(0);
-  const sidebarWidthPx = signal<number>(paneWidth.secondaryNav.default);
-  const sidePaneWidthPx = signal(0);
-  const sidePaneWidthRestored = signal(false);
+  void workspaceWidthsState();
 
   const singleColumn = () => windowSize().width <= WORKSPACE_SHELL_SINGLE_COLUMN_MAX_PX;
   const splitWidthPx = () => (shellWidthPx() > 0 ? shellWidthPx() : windowSize().width);

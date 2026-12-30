@@ -25,7 +25,7 @@
 //
 // NSH components run once: every reactive read lives in the vnode getters (JSX
 // or an `<If>`), never in a body-level `if` or a local.
-import { effect, mount, platform, signal, Storage, Text, View, windowSize } from "nsh";
+import { effect, mount, platform, Text, View, windowSize } from "nsh";
 import { t } from "nsh/i18n";
 import { Scrollbar } from "nsh/base";
 import { Head } from "nsh/web";
@@ -68,6 +68,24 @@ import { AppHeaderMeta, appRouteTitle, shellLabels } from "./src/screens/app-chr
 import { ShareDialog } from "./src/screens/share-dialog";
 import { FreezeDialog } from "./src/screens/session-freeze";
 import { SystemBarOverlays } from "./src/screens/system-bar";
+import { createWeightInput } from "./src/weights/runtime";
+import {
+  appShellState,
+  chooseSidePane,
+  listVisible,
+  paneOpen,
+  restoreSidePaneChoice,
+  setSidePaneOpenFromPolicy,
+  setWorkspaceSidePaneFits,
+  sidePaneFits as paneFitsMeasured,
+  sidePaneIntentOpen,
+  showSingleColumnChat,
+  showSingleColumnList,
+  singleColumnScreen,
+  syncToastsFacts,
+  toasts,
+  toastsFace,
+} from "./src/weights/workspace-nav/shell-state";
 import { restoreSoundPreferences } from "./src/data/sound";
 import { canShareResource, openSessionShare } from "./src/data/shares";
 import { can, canAny } from "./src/data/permissions";
@@ -195,9 +213,11 @@ const appRoute = (): Route => store.route();
 const singleColumn = () => windowSize().width <= WORKSPACE_SHELL_SINGLE_COLUMN_MAX_PX;
 
 /** Which screen the single column shows: the session list or the conversation.
- * A wide layout shows both at once and never reads it. Module-level, so leaving
- * to the settings page and coming back lands where the reader was. */
-const screen = signal<"list" | "chat">("list");
+ * A wide layout shows both at once and never reads it. The face is
+ * `workspace-nav.single-screen`'s state (`weights/workspace-nav/shell-state`),
+ * module-level so leaving to the settings page and coming back lands where the
+ * reader was. */
+const screen = () => singleColumnScreen();
 
 const selectSession = (sessionId: string) => {
   // A session lives on the conversation face: `store.openSession` itself
@@ -206,11 +226,11 @@ const selectSession = (sessionId: string) => {
   // Set unconditionally: in the wide layout nothing reads it, but shrinking the
   // window to the single-column breakpoint must land on the session the reader
   // was in, not back on the list.
-  screen.set("chat");
+  showSingleColumnChat();
 };
 
 /** Back to the list; the conversation stays open (the list still marks it). */
-const showSessionList = () => screen.set("list");
+const showSessionList = () => showSingleColumnList();
 
 /** The open session's row — what the header's title comes from. */
 const activeRow = (): SessionSummary | undefined => {
@@ -265,59 +285,25 @@ const shellSubtitle = () => {
 
 // ---- the right pane --------------------------------------------------------
 
-/** The key the pane's own choice is kept under. */
-const SIDE_PANE_STORAGE_KEY = "keel:workspace-shell:side-pane-open";
-
 /** The pane starts CLOSED — the reference's rule for the right shared panel
  * (`useAppPanels.ts:200-208`: it must not eat the conversation's room before
  * the reader asks for it) — and only the stored choice or the header's toggle
  * opens it. So a 1280 window gives the conversation the whole pane width the
- * kit's column geometry is keyed on (1280 − 264 = 1016 → the 896/48 band). */
-const sidePaneOpen = signal(false);
-
-/** Can the workspace's floating card hold the right status pane? The gate is
- * the card's MEASURED content width, not the window width (issue #602 slice 3):
- * WorkspaceColumns reports whether its page can hold the resolved session-list
- * column + the 480 px conversation floor + the 240 px pane floor + 2 px
- * separators (1018 px with the 296 px default list; 986 px at the 264 px
- * floor). False until the page has laid out, so the toggle never promises a
- * pane the card cannot hold. The content auto-collapse still closes the pane
- * on a resize below the floor. */
-const workspaceSidePaneFits = signal(false);
-const sidePaneFits = () => !singleColumn() && workspaceSidePaneFits();
-
-/** The pane's effective state: the reader's choice, only while it fits. */
-const paneOpen = () => sidePaneOpen() && sidePaneFits();
-/** The stored choice, once the host answered (`undefined` while it reads). */
-let storedSidePane: string | null | undefined = undefined;
-/** Someone decided: the user's toggle, or the shell's auto-collapse policy. */
-let sidePaneTouched = false;
-/** The stored choice was read (once per launch). */
-let sidePaneRestored = false;
+ * kit's column geometry is keyed on (1280 − 264 = 1016 → the 896/48 band).
+ * The intent, the measured fit and the effective pane face are the
+ * `workspace-nav.side-pane` / `workspace-nav.app-shell` machines' state
+ * (`weights/workspace-nav/shell-state`). */
+/** The pane's effective state comes from the app-shell machine: the reader's
+ * choice, only while the workspace's floating card can hold it (the gate is
+ * the card's MEASURED content width, reported by WorkspaceColumns, not the
+ * window width — issue #602 slice 3). False until the page has laid out, so
+ * the toggle never promises a pane the card cannot hold. The content
+ * auto-collapse still closes the pane on a resize below the floor. */
+const sidePaneFits = () => !singleColumn() && paneFitsMeasured();
 /** The stored appearance was applied. */
 let appearanceApplied = false;
 /** The stored sound preference and the host's sound answer were read. */
 let soundRestored = false;
-
-/** The header's toggle: the user's choice, kept for the next launch. */
-const chooseSidePane = (open: boolean) => {
-  sidePaneTouched = true;
-  sidePaneOpen.set(open);
-  void Storage.setItem(SIDE_PANE_STORAGE_KEY, open ? "1" : "0").catch(() => {
-    /* a host without storage just forgets the choice */
-  });
-};
-
-/** Boot: the stored choice (it is the user's) over the width's own default. */
-const restoreSidePane = async () => {
-  try {
-    storedSidePane = await Storage.getItem(SIDE_PANE_STORAGE_KEY);
-  } catch {
-    /* no storage: the width's own answer stands */
-  }
-  if (sidePaneTouched) return;
-  if (storedSidePane === "1" || storedSidePane === "0") sidePaneOpen.set(storedSidePane === "1");
-};
 
 // ---- the workspace header --------------------------------------------------
 
@@ -465,7 +451,6 @@ const keelChatNavigate = (intent: ChatViewNavigationIntent) => {
  * The conversation is the default. */
 const employeeOpen = (): boolean => appRoute() === "workspace" && store.routeObjectId() !== null;
 const draftOpen = (): boolean => appRoute() === "workspace" && workDraft.botId() !== null;
-const listVisible = () => singleColumn() && screen() === "list";
 const conversationFace = () => !draftOpen() && !employeeOpen();
 
 /** Whether the workspace conversation header (and its shell slots) is shown.
@@ -550,14 +535,9 @@ function Workspace() {
           <SessionStatusPane />
         </If>
       }
-      sidePaneOpen={sidePaneOpen()}
-      onSidePaneFitsChange={(fits) => workspaceSidePaneFits.set(fits)}
-      onSidePaneOpenChange={(open) => {
-        // The content policy reports its own moves too (the auto-collapse after
-        // a resize): the flag follows them, the stored choice does not.
-        sidePaneTouched = true;
-        sidePaneOpen.set(open);
-      }}
+      sidePaneOpen={sidePaneIntentOpen()}
+      onSidePaneFitsChange={(fits) => setWorkspaceSidePaneFits(fits)}
+      onSidePaneOpenChange={(open) => setSidePaneOpenFromPolicy(open)}
     />
   );
 }
@@ -609,7 +589,6 @@ function PluginsRoute() {
  * the kit's own; nothing here offsets a toast). The store keeps one notice at a
  * time, so a toast goes when its notice does — the store's six-second timer or
  * a dismissal. */
-const toasts = signal<ToastItem[]>([]);
 let toastSeq = 0;
 let lastNotice: Notice | null = null;
 
@@ -628,13 +607,15 @@ function NoticeToasts() {
     } else if (previous) {
       toasts.set([]);
     }
+    syncToastsFacts();
   });
   return (
     <ToastViewport
       testID="app-toasts"
-      toasts={toasts()}
+      toasts={toastsFace() === "empty" ? [] : toasts()}
       onDismiss={(id) => {
         toasts.update((list) => list.filter((item) => item.id !== id));
+        syncToastsFacts();
         store.dismissNotice();
       }}
     />
@@ -813,9 +794,7 @@ export function App() {
   // opens it; the kit's own policy then closes it again if the conversation
   // would fall under its 480px floor).
   effect(() => {
-    if (sidePaneRestored) return;
-    sidePaneRestored = true;
-    void restoreSidePane();
+    void restoreSidePaneChoice();
   });
   // The plugin inventory: one read once the session is authenticated. Every
   // slot host reads the registry, so a contribution appears at boot without

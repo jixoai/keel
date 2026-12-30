@@ -21,8 +21,10 @@
 // heights, radii, ink and padding stay the kit's, so the gate cannot drift
 // from the rest of the app. A refused credential is the field's own error; a
 // submit in flight is the Button's loading state.
-import { signal, Text, View } from "nsh";
+import { Text, View } from "nsh";
 import { t } from "nsh/i18n";
+import { createDerivedWeightController, createWeightInput } from "../weights/runtime";
+import { machine as loginMachine, loginStateOf, type LoginEvent, type LoginState } from "../weights/books/login.machine";
 import { Button, Card, CardContent, CardHeader, Empty, Field, Input, Spinner, color, space, typeScale, radius,
   corners,
   overlay,} from "../ui/kit";
@@ -52,106 +54,140 @@ function GateCallout(props: { tone: "success" | "warning" | "danger"; text: stri
 }
 
 export function LoginScreen() {
-  // ---- the login form -----------------------------------------------------
-  const username = signal("");
-  const password = signal("");
-  // ---- the bootstrap form -------------------------------------------------
-  const setupToken = signal("");
-  const setupUsername = signal("");
-  const setupPassword = signal("");
-  const setupConfirm = signal("");
-  // ---- the must-change form ----------------------------------------------
-  const currentPassword = signal("");
-  const newPassword = signal("");
-  const confirmPassword = signal("");
-  // ---- per-form state -----------------------------------------------------
-  const submitting = signal(false);
-  const formError = signal<string | null>(null);
+  // Controller inputs (values, not faces): the credential drafts, the in-flight
+  // flag and the form error. The visible face (checking/offline/local-entry/
+  // required/bootstrap/must-change/submitting/error) is derived by the pure
+  // `books.login` machine; the screen dispatches `submit` through its port.
+  const username = createWeightInput("");
+  const password = createWeightInput("");
+  const setupToken = createWeightInput("");
+  const setupUsername = createWeightInput("");
+  const setupPassword = createWeightInput("");
+  const setupConfirm = createWeightInput("");
+  const currentPassword = createWeightInput("");
+  const newPassword = createWeightInput("");
+  const confirmPassword = createWeightInput("");
+  const submittingValue = createWeightInput(false);
+  const formErrorValue = createWeightInput<string | null>(null);
 
   const stage = () => store.auth();
-  const checking = () => store.mode() === "checking" || (stage() === "unknown" && store.mode() !== "offline");
-  const offline = () => store.mode() === "offline";
-  const busy = () => submitting();
-  const error = () => formError() ?? store.authError();
-  /** The permission callout already says what is missing; a field must not
-   * repeat the same sentence. */
-  const fieldError = () => (store.authDenied() ? formError() : error());
-
-  const reset = () => {
-    formError.set(null);
-  };
-
-  const login = async () => {
-    if (submitting()) return;
-    reset();
-    if (!username().trim() || !password()) {
-      formError.set(t("login.error.credentialsRequired"));
-      return;
-    }
-    submitting.set(true);
+  const localEntry = () => stage() === "required" && store.localEntryAvailable();
+  const loginFacts = () => ({
+    mode: store.mode(),
+    stage: stage(),
+    localEntry: localEntry(),
+    submitting: submittingValue(),
+    error: formErrorValue() !== null,
+  });
+  const runLogin = async () => {
+    submittingValue.set(true);
     await store.login(username(), password());
-    submitting.set(false);
+    submittingValue.set(false);
     if (store.auth() !== "required") password.set("");
   };
-
-  /** Explicit local-administrator entry (change keel-local-admin). It is only
-   * offered where the server advertises it and mints a real session; the
-   * passwordless local admin never renders a credential form. */
-  const enterLocal = async () => {
-    if (submitting()) return;
-    reset();
-    submitting.set(true);
+  const runLocal = async () => {
+    submittingValue.set(true);
     await store.enterLocalAdmin();
-    submitting.set(false);
+    submittingValue.set(false);
   };
-
-  const bootstrap = async () => {
-    if (submitting()) return;
-    reset();
-    if (!setupToken().trim() || !setupUsername().trim() || !setupPassword()) {
-      formError.set(t("login.error.bootstrapRequired"));
-      return;
-    }
-    if (setupPassword() !== setupConfirm()) {
-      formError.set(t("login.error.passwordMismatch"));
-      return;
-    }
-    submitting.set(true);
+  const runBootstrap = async () => {
+    submittingValue.set(true);
     await store.bootstrap(setupToken(), setupUsername(), setupPassword());
-    submitting.set(false);
+    submittingValue.set(false);
     if (store.auth() !== "bootstrap") {
       setupToken.set("");
       setupPassword.set("");
       setupConfirm.set("");
     }
   };
-
-  const changePassword = async () => {
-    if (submitting()) return;
-    reset();
-    if (!currentPassword() || !newPassword() || !confirmPassword()) {
-      formError.set(t("login.error.changeRequired"));
-      return;
-    }
-    if (newPassword() !== confirmPassword()) {
-      formError.set(t("login.error.newPasswordMismatch"));
-      return;
-    }
-    if (newPassword() === currentPassword()) {
-      formError.set(t("login.error.passwordSame"));
-      return;
-    }
-    submitting.set(true);
+  const runChangePassword = async () => {
+    submittingValue.set(true);
     await store.changePassword(currentPassword(), newPassword());
-    submitting.set(false);
+    submittingValue.set(false);
     if (store.auth() !== "must-change") {
       currentPassword.set("");
       newPassword.set("");
       confirmPassword.set("");
     }
   };
+  const port: Record<string, (effect: { detail?: string }) => void> = {
+    "run-submit": (effect) => {
+      if (effect.detail === "required") void runLogin();
+      else if (effect.detail === "local") void runLocal();
+      else if (effect.detail === "bootstrap") void runBootstrap();
+      else if (effect.detail === "must-change") void runChangePassword();
+    },
+  };
+  const controller = createDerivedWeightController<LoginState, LoginEvent>(
+    loginMachine,
+    () => loginStateOf(loginFacts()),
+    port,
+  );
+  const state = () => controller.state();
+  const checking = () => state() === "checking";
+  const offline = () => state() === "offline";
+  const submitting = () => state() === "submitting";
+  const busy = () => submitting();
+  const error = () => formErrorValue() ?? store.authError();
+  /** The permission callout already says what is missing; a field must not
+   * repeat the same sentence. */
+  const fieldError = () => (store.authDenied() ? formErrorValue() : error());
 
-  const localEntry = () => stage() === "required" && store.localEntryAvailable();
+  const reset = () => {
+    formErrorValue.set(null);
+  };
+
+  const login = async () => {
+    if (submittingValue()) return;
+    reset();
+    if (!username().trim() || !password()) {
+      formErrorValue.set(t("login.error.credentialsRequired"));
+      return;
+    }
+    controller.dispatch({ type: "submit", form: "required" });
+  };
+
+  /** Explicit local-administrator entry (change keel-local-admin). It is only
+   * offered where the server advertises it and mints a real session; the
+   * passwordless local admin never renders a credential form. */
+  const enterLocal = async () => {
+    if (submittingValue()) return;
+    reset();
+    controller.dispatch({ type: "submit", form: "local" });
+  };
+
+  const bootstrap = async () => {
+    if (submittingValue()) return;
+    reset();
+    if (!setupToken().trim() || !setupUsername().trim() || !setupPassword()) {
+      formErrorValue.set(t("login.error.bootstrapRequired"));
+      return;
+    }
+    if (setupPassword() !== setupConfirm()) {
+      formErrorValue.set(t("login.error.passwordMismatch"));
+      return;
+    }
+    controller.dispatch({ type: "submit", form: "bootstrap" });
+  };
+
+  const changePassword = async () => {
+    if (submittingValue()) return;
+    reset();
+    if (!currentPassword() || !newPassword() || !confirmPassword()) {
+      formErrorValue.set(t("login.error.changeRequired"));
+      return;
+    }
+    if (newPassword() !== confirmPassword()) {
+      formErrorValue.set(t("login.error.newPasswordMismatch"));
+      return;
+    }
+    if (newPassword() === currentPassword()) {
+      formErrorValue.set(t("login.error.passwordSame"));
+      return;
+    }
+    controller.dispatch({ type: "submit", form: "must-change" });
+  };
+
   const title = () =>
     stage() === "bootstrap"
       ? t("login.title.bootstrap")
