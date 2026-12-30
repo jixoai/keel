@@ -80,7 +80,7 @@ Extraction targets for page-fitted components: `attachment`, `bubble`, `code-blo
 | emoji-picker | Emoji picker | missing | None | P2 | No |
 | empty | Empty | covered | `Empty` — `web/src/ui/kit/components/empty.tsx:26` | — | No |
 | field | Field | covered | `Field` — `web/src/ui/kit/components/field.tsx:25` | — | No |
-| file-input | Provider import file flow | page-fitted | Drop handler `web/src/screens/settings.tsx:5039`; picker button `:5042`; `Picker.pickFiles` `:4002` | Extract to kit | Yes |
+| file-input | Provider import file flow | page-fitted | Drop handler `web/src/weights/settings/screen.tsx:5687`; picker button `:5684`; `Picker.pickFiles` `:4517` (weights/settings screen) | Extract to kit | Yes |
 | hover-card | HoverCard | missing | None | P2 | Yes |
 | image-viewer | ImageViewer | missing | Thumbnails only — `web/src/screens/attachment-row.tsx:349` | P1 | No |
 | input | Input | covered | `Input` — `web/src/ui/kit/components/input.tsx:32` | — | No |

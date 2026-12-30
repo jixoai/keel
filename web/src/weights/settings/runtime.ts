@@ -11,12 +11,15 @@
 // their per-mount/module-level inputs and faces (the same domain runtime seam
 // as board/books): `createCell` (transient input cell), `createWeightInput`,
 // `createSheet` (settings.sheet), `createFold` (settings.fold), `createToggle`
-// (settings.toggle), `createBusy` (settings.action), `createSelection` (the
-// pane/tab/step selection machines) and `createNotice` (settings.notice). Every
-// visible open/closed/fold/tab/step/notice face is the machine's state; only
-// the payload/draft text lives in a controller input cell. `runtime.ts` is the
-// one file in this domain sanctioned to hold the internal signals (the
-// rejection code and the input cells); components declare no `signal(...)`.
+// (settings.toggle), `createSelection` (the pane/tab/step/mode selection
+// machines), `createNotice` (settings.notice) and `createErrorField` (a
+// validation/error face over the notice machine's danger state). The busy face
+// of flows with no rendered error (`createBusy`) is settings.action's idle/busy
+// state. Every visible open/closed/fold/tab/step/notice/action/error face is
+// the machine's state; only the payload/draft/error text lives in a controller
+// input cell read through the owning state gate. `runtime.ts` is the one file
+// in this domain sanctioned to hold the internal signals (the rejection code
+// and the input cells); components declare no `signal(...)`.
 import { signal } from "nsh";
 import type { WeightEffect, WeightMachine, WeightPort, WeightStep } from "../types";
 import { createWeightController, runWeightEffects, stepWeight } from "../runtime";
@@ -127,6 +130,12 @@ export function createKeyed<T>(initial: T | null = null): KeyedStore<T> {
   );
 }
 
+/** A keyed target whose presence is the sheet face (e.g. the device being
+ * removed or the model whose capability panel is open). */
+export function createKeyedTarget<T>(): KeyedStore<T> {
+  return createKeyed<T>();
+}
+
 /** A boolean face backed by `settings.toggle` (draft/dirty/flag switches). */
 export type BooleanStore = ValueStore<boolean> & { readonly update: (fn: (value: boolean) => boolean) => void };
 
@@ -143,13 +152,81 @@ export function createToggle(initial = false): BooleanStore {
   return store;
 }
 
-/** A busy face backed by `settings.action`; true = busy, false = settle. */
+/** A busy face backed by `settings.action` (idle/busy): true begins, false
+ * succeeds an in-flight action (or resets a settled one). Error text is owned
+ * by `createErrorField`/`createNotice` beside it, never by this boolean. */
 export function createBusy(): ValueStore<boolean> {
   const controller = createWeightController<SettingsActionState, SettingsActionEvent>(actionMachine);
   return attachSet(
     () => controller.state() === "busy",
-    (value) => controller.dispatch({ type: "facts", busy: value, error: false }),
+    (value) => {
+      if (value) {
+        if (controller.state() !== "busy") controller.dispatch({ type: "begin" });
+        return;
+      }
+      if (controller.state() === "busy") controller.dispatch({ type: "succeed" });
+      else controller.dispatch({ type: "reset" });
+    },
   );
+}
+
+/** A validation/error face over the notice machine's danger state: reading
+ * returns the error text only while the face is shown; `.set(message)` shows
+ * it, `.set(null)` (or "") hides it. The text is payload, the face is state. */
+export type ErrorFieldStore = (() => string | null) & { readonly set: (value: string | null) => void };
+
+export function createErrorField(): ErrorFieldStore {
+  const notice = createNotice<string>(() => "danger");
+  return attachSet(
+    () => notice(),
+    (value) => {
+      notice.set(value === null || value === "" ? null : value);
+    },
+  );
+}
+
+/** A fold registry backed by `settings.fold`: per-key collapsed/expanded faces
+ * (the settings nav tree's group folders). `openOf(key, initial)` registers the
+ * key's fold machine on first sight with its default face; `set`/`toggle` mark
+ * the key decided and drive its machine, so the visible face is always the
+ * fold state. */
+export type FoldRegistry = {
+  readonly openOf: (key: string, initial: boolean) => boolean;
+  readonly set: (key: string, open: boolean) => void;
+  readonly toggle: (key: string, initial: boolean) => void;
+};
+
+export function createFoldRegistry(): FoldRegistry {
+  const folds = new Map<string, ReturnType<typeof createWeightController<SettingsFoldState, SettingsFoldEvent>>>();
+  const decided = new Set<string>();
+  const controllerOf = (key: string, initial: boolean) => {
+    let controller = folds.get(key);
+    if (!controller) {
+      controller = createWeightController<SettingsFoldState, SettingsFoldEvent>(foldMachine);
+      folds.set(key, controller);
+    }
+    if (!decided.has(key) && (controller.state() === "expanded") !== initial) {
+      controller.dispatch({ type: "set", open: initial });
+    }
+    return controller;
+  };
+  return {
+    openOf: (key, initial) => {
+      const controller = controllerOf(key, initial);
+      void controller.state();
+      return decided.has(key) ? controller.state() === "expanded" : initial;
+    },
+    set: (key, open) => {
+      controllerOf(key, open);
+      decided.add(key);
+      folds.get(key)!.dispatch({ type: "set", open });
+    },
+    toggle: (key, initial) => {
+      controllerOf(key, initial);
+      decided.add(key);
+      folds.get(key)!.dispatch({ type: "toggle" });
+    },
+  };
 }
 
 /** A selection face backed by a pane/tab/step selection machine. */

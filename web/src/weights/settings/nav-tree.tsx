@@ -30,9 +30,7 @@ import { t } from "nsh/i18n";
 import { Tree, type TreeEntry, type TreeItem } from "../../ui/solid-glass";
 import { box, color, corners, iconSize, radius, rowHeight, space, typeScale, weight } from "../../ui/kit";
 import { Icon } from "../../ui/icons";
-import { createCell } from "./runtime";
-import { createWeightController } from "../runtime";
-import { machine as navExpandedMachine, type NavExpandedEvent, type NavExpandedState } from "./nav-expanded.machine";
+import { createCell, createFoldRegistry } from "./runtime";
 import { can, permissionsLoaded } from "../../data/permissions";
 import {
   mergeExpandedGroups,
@@ -40,6 +38,7 @@ import {
   parseSettingsExpandedGroups,
   parseSettingsTreeId,
   serializeSettingsExpandedGroups,
+  SETTINGS_GROUPS,
   SETTINGS_NAV_EXPANDED_STORAGE_KEY,
   settingsGroupDirectSection,
   settingsGroupEntry,
@@ -59,22 +58,23 @@ export const SETTINGS_NAV_ROW_HEIGHT_PX = rowHeight.base;
 /** The padding sg's panel/list puts around the rows (6 + 6 in `data.tsx`). */
 const TREE_FRAME_PADDING_PX = space.lg;
 
-/** The expanded groups (open folders in the tree). `expanded` is the
- * `settings.nav-expanded` machine's off/on state; the group list is the
- * controller input payload beside it. Module-level, so leaving the settings
- * page and returning keeps the tree as the reader left it. */
-const expandedPayload = createCell<SettingsGroup[]>(["models"]);
-const expandedController = createWeightController<NavExpandedState, NavExpandedEvent>(navExpandedMachine);
-expandedController.dispatch({ type: "facts", count: expandedPayload().length });
+/** The expanded groups (open folders in the tree): one `settings.fold` machine
+ * per group through the fold registry, so each folder row's expanded face IS
+ * its fold machine state (`expanded/collapsed`; a group the reader has not
+ * toggled follows the default set). Module-level, so leaving the settings page
+ * and returning keeps the tree as the reader left it. */
+const expandedFolds = createFoldRegistry();
+const DEFAULT_OPEN_GROUPS = new Set<SettingsGroup>(["models"]);
+
 export const settingsExpandedGroups = Object.assign(
-  () => {
-    expandedController.state();
-    return expandedPayload();
-  },
+  () =>
+    SETTINGS_GROUPS.map((entry) => entry.id).filter(
+      (group): group is SettingsGroup => expandedFolds.openOf(group, DEFAULT_OPEN_GROUPS.has(group)),
+    ),
   {
-    set: (groups: SettingsGroup[]) => {
-      expandedPayload.set([...groups]);
-      expandedController.dispatch({ type: "set", count: groups.length });
+    set: (groups: readonly SettingsGroup[]) => {
+      const next = new Set(groups);
+      for (const entry of SETTINGS_GROUPS) expandedFolds.set(entry.id, next.has(entry.id));
     },
   },
 );

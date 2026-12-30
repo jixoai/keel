@@ -6,6 +6,14 @@
 // PreviewStateId (default / hover / focus / disabled / loading / empty / error).
 // The ComponentsPreview lane consumes this list; components resolve separately
 // from `web/src/weights/settings/*-weight.tsx`.
+//
+// Only the 18 production Weight components are listed here (the same count as
+// the base). Runtime helper machines (sheet/fold/toggle/action/notice
+// and the selection/flow machines: skills-pane, devices-tab, provider-add-step,
+// provider-add-mode, provider-import, provider-import-file, device-removal) are
+// store-level machines consumed inside the components; they are not standalone
+// preview components and are documented in machines.test.ts, not inflated into
+// the manifest count.
 import type { WeightMeta } from "../types";
 
 export const domainWeights: WeightMeta[] = [
@@ -199,77 +207,6 @@ export const domainWeights: WeightMeta[] = [
     title: "SettingsPlugins",
     states: { loading: "loading", error: "error", empty: "empty", ready: "default" },
     machine: "./plugins.machine",
-  },
-  {
-    id: "settings.sheet",
-    domain: "settings",
-    title: "SettingsSheet",
-    states: { closed: "default", open: "focus" },
-    machine: "./sheet.machine",
-  },
-  {
-    id: "settings.fold",
-    domain: "settings",
-    title: "SettingsFold",
-    states: { collapsed: "default", expanded: "hover" },
-    machine: "./fold.machine",
-  },
-  {
-    id: "settings.toggle",
-    domain: "settings",
-    title: "SettingsToggle",
-    states: { off: "disabled", on: "default" },
-    machine: "./toggle.machine",
-  },
-  {
-    id: "settings.action",
-    domain: "settings",
-    title: "SettingsAction",
-    states: { idle: "default", busy: "loading", error: "error" },
-    machine: "./action.machine",
-  },
-  {
-    id: "settings.notice",
-    domain: "settings",
-    title: "SettingsNotice",
-    states: { hidden: "disabled", success: "default", danger: "error" },
-    machine: "./notice.machine",
-  },
-  {
-    id: "settings.skills-pane",
-    domain: "settings",
-    title: "SettingsSkillsPane",
-    states: { installed: "default", addable: "hover" },
-    machine: "./skills-pane.machine",
-  },
-  {
-    id: "settings.devices-tab",
-    domain: "settings",
-    title: "SettingsDevicesTab",
-    states: { devices: "default", sandboxes: "hover" },
-    machine: "./devices-tab.machine",
-  },
-  {
-    id: "settings.provider-add-step",
-    domain: "settings",
-    title: "SettingsProviderAddStep",
-    states: {
-      browse: "default",
-      endpoint: "default",
-      credential: "default",
-      discover: "loading",
-      models: "default",
-      import: "default",
-      success: "default",
-    },
-    machine: "./provider-add-step.machine",
-  },
-  {
-    id: "settings.nav-expanded",
-    domain: "settings",
-    title: "SettingsNavExpanded",
-    states: { collapsed: "disabled", expanded: "default" },
-    machine: "./nav-expanded.machine",
   },
 ];
 

@@ -9,7 +9,7 @@
 // before the reader types.
 import type { JSX } from "nsh";
 import { t } from "nsh/i18n";
-import { Text, View, windowSize } from "nsh";
+import { Text, View } from "nsh";
 import {
   Badge,
   Button,
@@ -21,12 +21,11 @@ import {
   type SelectItem,
   corners,
   lineHeight,
-  touchTarget,
 } from "../../ui/kit";
 import { color, font, space, typeScale } from "../../ui/kit";
 import { FIXED_SECRET_MASK, secretPreviewLabel } from "../../data/model-catalog";
 import { createCell } from "./runtime";
-const fieldHeightProp = (): number | undefined => (windowSize().width <= 767 ? touchTarget : undefined);
+import { isMobile, touchHeightProp } from "../shared/atoms";
 
 export type CredentialMode = "service-key" | "reference";
 export type CredentialKind = "env" | "secret";
@@ -285,7 +284,7 @@ export function CredentialField(props: {
             testID={`${testID()}-reference`}
             accessibilityLabel={t("settings.credential.mode.reference")}
             size="field"
-            height={fieldHeightProp()}
+            height={touchHeightProp(isMobile())}
             items={referenceItems()}
             value={props.reference ? [credentialReferenceDisplay(props.reference)] : []}
             query={query()}

@@ -1,15 +1,19 @@
-// Settings Weight atoms — shared state surfaces the settings Weights assemble
-// from kit atoms only (issue #717 cleanup lane). They mirror the small layout
-// helpers the settings screens used from the books shell, without importing a
-// screen module: a Weight is built from sg/kit atoms or child Weights.
+// Shared Weight atoms — the small layout/press surfaces several Weight domains
+// assemble from kit atoms only (issue #717 cleanup lane). They live under
+// `weights/` (never importing a screen module): a Weight is built from sg/kit
+// atoms or child Weights. The settings domain consumes them here; the books
+// lane's own copy can re-export this layer when its cleanup rebases.
 import type { JSX, StyleProp, ViewStyle } from "nsh";
 import { Text, View, windowSize } from "nsh";
+import { t } from "nsh/i18n";
 import {
   Badge,
   Button,
+  PANE_BREAKPOINT_TABLET_PX,
   alpha,
   color,
   space,
+  touchHeightProp,
   touchTarget,
   touchTargetStyle as kitTouchTargetStyle,
   touchStyle as kitTouchStyle,
@@ -18,12 +22,14 @@ import {
 } from "../../ui/kit";
 import { store } from "../../data/store";
 
-export const BOOK_TOUCH_PX = touchTarget;
+export const WEIGHT_TOUCH_PX = touchTarget;
 
-/** ≤767: the single-column phone layout. */
-export const isMobile = (): boolean => windowSize().width <= 767;
+/** ≤767 (the tablet breakpoint minus one): the single-column phone layout. */
+export const WEIGHT_MOBILE_MAX_WINDOW_PX = PANE_BREAKPOINT_TABLET_PX - 1;
+export const isMobile = (): boolean => windowSize().width <= WEIGHT_MOBILE_MAX_WINDOW_PX;
 export const touchStyle = (mobile: boolean = isMobile()): StyleProp<ViewStyle> => kitTouchStyle(mobile);
 export const touchSquare = (mobile: boolean = isMobile()): StyleProp<ViewStyle> => kitTouchTargetStyle(mobile);
+export { touchHeightProp };
 
 const focusStyle = (): StyleProp<ViewStyle> => ({
   outlineStyle: "solid",
@@ -33,14 +39,15 @@ const focusStyle = (): StyleProp<ViewStyle> => ({
 });
 
 /** The live channel's own word (settings sections are static projections: a
- * channel never opened stays 实时; connecting/degrading says 重连中; offline says
- * 离线). */
+ * channel never opened stays live; connecting/degrading says reconnecting;
+ * offline says offline). Copy comes from the shared locale keys, never a
+ * hardcoded sentence. */
 export function LiveBadge(props: { testID?: string }) {
   const offline = () => store.mode() === "offline";
   const status = () => store.connection().status;
   const degraded = () => !offline() && (status() === "connecting" || status() === "reconnecting");
-  // i18n-lint-ignore the settings chrome badge mirrors the books LiveBadge word-for-word; shared chrome badge extraction is a books-lane follow-up, not new copy
-  const label = () => (offline() ? "离线" : degraded() ? "重连中" : "实时");
+  const label = () =>
+    offline() ? t("settings.about.state.offline") : degraded() ? t("board.live.reconnecting") : t("board.live.live");
   const variant = (): BadgeVariant => (offline() ? "destructive" : degraded() ? "warning" : "success");
   const icon = () => (offline() ? "wifi-off" : degraded() ? "refresh" : "wifi");
   return <Badge testID={props.testID ?? "books-live"} variant={variant()} label={label()} icon={icon()} />;
@@ -75,7 +82,7 @@ export function PressRow(props: {
           flexDirection: "row",
           alignItems: "center",
           gap: space.md,
-          minHeight: BOOK_TOUCH_PX,
+          minHeight: WEIGHT_TOUCH_PX,
           paddingHorizontal: space.sm,
           borderBottomWidth: 1,
           borderBottomColor: color.border,

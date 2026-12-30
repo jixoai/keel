@@ -9,7 +9,10 @@ export interface CapabilitiesFacts {
   readonly notice: "auth" | "unsupported" | "unreachable" | null;
 }
 
-export type CapabilitiesEvent = { readonly type: "facts"; readonly facts: CapabilitiesFacts } | { readonly type: "retry" };
+export type CapabilitiesEvent =
+  | { readonly type: "facts"; readonly facts: CapabilitiesFacts }
+  | { readonly type: "retry" }
+  | { readonly type: "load" };
 
 export function resolveCapabilitiesState(facts: CapabilitiesFacts): CapabilitiesState {
   if (facts.notice === "auth") return "auth";
@@ -25,7 +28,7 @@ export const machine: WeightMachine<CapabilitiesState, CapabilitiesEvent> = {
   states: ["loading", "ready", "auth", "unsupported", "unreachable"],
   transition(state, event) {
     if (event.type === "facts") return { state: resolveCapabilitiesState(event.facts) };
-    if (event.type === "retry") return { state: "loading", effects: [{ type: "reload-capabilities" }] };
+    if (event.type === "retry" || event.type === "load") return { state: "loading", effects: [{ type: "reload-capabilities" }] };
     return { state, error: "unknown-event" };
   },
 };

@@ -28,7 +28,7 @@
 // The health/binding reads are re-read while the section is open
 // (`useStorageAutoRefresh`); the orchestrator swaps that schedule for SSE later
 // without touching this page's data layer.
-import { Clipboard, cleanup, effect, Text, View, windowSize } from "nsh";
+import { Clipboard, cleanup, effect, Text, View } from "nsh";
 import {
   Alert,
   AlertDialog,
@@ -63,7 +63,7 @@ import { Icon } from "../../ui/icons";
 // routes' own 403, which the page treats as the read-only face.
 import { can, capabilityIsKnown } from "../../data/capabilities";
 import { store } from "../../data/store";
-import { isMobile, touchStyle } from "./atoms";
+import { isMobile, touchStyle } from "../shared/atoms";
 import { createCell, createNotice, createSheet } from "./runtime";
 import {
   STORAGE_DOCS_PATH,
@@ -927,7 +927,7 @@ export function StorageSection() {
   const writable = () => storageIsWritable(access());
   const mounts = () => store.storageMounts()?.mounts ?? [];
 
-  const narrow = () => windowSize().width <= 767;
+  const narrow = () => isMobile();
   return (
     <View testID="settings-storage" style={{ flexDirection: "column", gap: space.xl }}>
       <Card testID="settings-storage-intro">

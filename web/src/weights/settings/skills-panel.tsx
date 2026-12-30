@@ -58,8 +58,8 @@ import {
   radius,
   column,
   corners,} from "../../ui/kit";
-import { isMobile, touchStyle } from "./atoms";
-import { createCell, createKeyed, createSelection } from "./runtime";
+import { isMobile, touchStyle } from "../shared/atoms";
+import { createCell, createKeyed, createSelection, createToggle } from "./runtime";
 import { machine as skillsPaneMachine, type SkillsPaneState } from "./skills-pane.machine";
 
 // ---- form state (module-level, like the other settings sections) ----------
@@ -69,7 +69,7 @@ const newSkillDescription = createCell("");
 const newSkillBody = createCell("");
 const installSkillName = createCell("");
 const installSourceId = createCell("");
-const installAllowUntrusted = createCell(false);
+const installAllowUntrusted = createToggle(false);
 const newSourceId = createCell("");
 const newSourceURL = createCell("");
 const newSourceTrust = createCell("trusted");

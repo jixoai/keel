@@ -1,6 +1,8 @@
-// Management doors for the settings 团队与权限 section (issue #717 cleanup).
-// A pure display gate over `canAny`: the settings card and the team section
-// read the same keys, so a door cannot disagree with the rail or a deep link.
+// Shared Weight management doors (issue #717 cleanup lane): one pure display
+// table over `canAny` for the management entries the settings page and the
+// daily navigation both gate. Lives under `weights/` so a Weight reads the
+// same vocabulary without importing a screen module; the server remains the
+// authority for every request.
 import { canAny } from "../../data/permissions";
 
 export type ManagementDoor = "identity" | "records" | "bots" | "teams";

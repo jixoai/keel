@@ -52,7 +52,7 @@ import {
   type SelectItem,
   radius,
   corners,} from "../../ui/kit";
-import { isMobile, touchStyle } from "./atoms";
+import { isMobile, touchStyle } from "../shared/atoms";
 import { createCell } from "./runtime";
 
 // ---- the draft (module-level, like every other settings section) ----------

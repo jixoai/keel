@@ -26,15 +26,20 @@ import { machine as pluginsMachine, resolvePluginsState, type PluginsEvent } fro
 import { machine as sheetMachine, type SettingsSheetEvent } from "./sheet.machine";
 import { machine as foldMachine, type SettingsFoldEvent } from "./fold.machine";
 import { machine as toggleMachine, type SettingsToggleEvent } from "./toggle.machine";
-import { machine as actionMachine, settingsActionStateOf, type SettingsActionEvent } from "./action.machine";
+import { machine as actionMachine } from "./action.machine";
 import { machine as noticeMachine, settingsNoticeStateOf, type SettingsNoticeEvent } from "./notice.machine";
 import { machine as skillsPaneMachine } from "./skills-pane.machine";
 import { machine as devicesTabMachine } from "./devices-tab.machine";
 import { machine as providerAddStepMachine } from "./provider-add-step.machine";
-import { machine as navExpandedMachine } from "./nav-expanded.machine";
+import { machine as providerAddModeMachine } from "./provider-add-mode.machine";
+import { machine as providerImportMachine } from "./provider-import.machine";
+import { machine as providerImportFileMachine } from "./provider-import-file.machine";
+import { machine as deviceRemovalMachine } from "./device-removal.machine";
 import type { WeightEffect, WeightMachine } from "../types";
 
-const machines: Array<WeightMachine<string, never>> = [
+/** The 18 production Weight components, each a `domainWeights` manifest entry
+ * with a preview renderer. */
+const componentMachines: Array<WeightMachine<string, never>> = [
   frameMachine as unknown as WeightMachine<string, never>,
   gateMachine as unknown as WeightMachine<string, never>,
   modelsMachine as unknown as WeightMachine<string, never>,
@@ -53,6 +58,13 @@ const machines: Array<WeightMachine<string, never>> = [
   checkpointsMachine as unknown as WeightMachine<string, never>,
   skillsMachine as unknown as WeightMachine<string, never>,
   pluginsMachine as unknown as WeightMachine<string, never>,
+];
+
+/** Store-level helper machines: consumed inside the Weight components through
+ * the domain runtime stores (sheet/fold/toggle/action/notice and
+ * the selection/flow machines), not standalone preview components, so they are
+ * not listed in `domainWeights` (no inflated manifest count). */
+const helperMachines: Array<WeightMachine<string, never>> = [
   sheetMachine as unknown as WeightMachine<string, never>,
   foldMachine as unknown as WeightMachine<string, never>,
   toggleMachine as unknown as WeightMachine<string, never>,
@@ -61,8 +73,13 @@ const machines: Array<WeightMachine<string, never>> = [
   skillsPaneMachine as unknown as WeightMachine<string, never>,
   devicesTabMachine as unknown as WeightMachine<string, never>,
   providerAddStepMachine as unknown as WeightMachine<string, never>,
-  navExpandedMachine as unknown as WeightMachine<string, never>,
+  providerAddModeMachine as unknown as WeightMachine<string, never>,
+  providerImportMachine as unknown as WeightMachine<string, never>,
+  providerImportFileMachine as unknown as WeightMachine<string, never>,
+  deviceRemovalMachine as unknown as WeightMachine<string, never>,
 ];
+
+const machines: Array<WeightMachine<string, never>> = [...componentMachines, ...helperMachines];
 
 test("settings machines: unique ids, non-empty states, initial in states, transitions total", () => {
   const ids = machines.map((machine) => machine.id);
@@ -81,7 +98,9 @@ test("settings machines: unique ids, non-empty states, initial in states, transi
 
 test("settings meta: every WeightMeta maps every machine state to a PreviewStateId", () => {
   const byId = new Map(domainWeights.map((meta) => [meta.id, meta]));
-  expect(domainWeights.length).toBe(machines.length);
+  expect(domainWeights.length).toBe(componentMachines.length);
+  expect(domainWeights.length).toBe(18);
+  for (const helper of helperMachines) expect(byId.has(helper.id)).toBe(false);
   const machineById = new Map(machines.map((machine) => [machine.id, machine]));
   for (const meta of domainWeights) {
     expect(meta.domain).toBe("settings");
@@ -553,20 +572,15 @@ test("generic settings machines: sheet/fold/toggle/action/notice transitions and
   ];
   for (const [state, event, next] of toggleRows) expect(toggleMachine.transition(state, event).state).toBe(next);
 
-  // action: idle/busy/error + effects/rejections.
-  expect(settingsActionStateOf(false, false)).toBe("idle");
-  expect(settingsActionStateOf(true, false)).toBe("busy");
-  expect(settingsActionStateOf(false, true)).toBe("error");
+  // action: idle/busy + effects/rejections (error faces live on the notice
+  // machine through createErrorField, not on a dead action error state).
   const begin = actionMachine.transition("idle", { type: "begin" });
   expect(begin.state).toBe("busy");
   expect(begin.effects?.[0]?.type).toBe("run-action");
   expect(actionMachine.transition("busy", { type: "begin" }).error).toBe("busy");
   expect(actionMachine.transition("busy", { type: "succeed" }).state).toBe("idle");
-  expect(actionMachine.transition("busy", { type: "fail" }).state).toBe("error");
-  expect(actionMachine.transition("idle", { type: "fail" }).error).toBe("not-busy");
-  expect(actionMachine.transition("error", { type: "reset" }).state).toBe("idle");
-  const busyFacts: SettingsActionEvent = { type: "facts", busy: true, error: false };
-  expect(actionMachine.transition("idle", busyFacts).state).toBe("busy");
+  expect(actionMachine.transition("idle", { type: "succeed" }).error).toBe("not-busy");
+  expect(actionMachine.transition("busy", { type: "reset" }).state).toBe("idle");
 
   // notice: hidden/success/danger + hide.
   expect(settingsNoticeStateOf(null)).toBe("hidden");
@@ -594,10 +608,6 @@ test("selection machines: every declared state reachable, reset returns to initi
     expect(machine.transition(machine.initial, { type: "select", value: "not-a-state" }).state).toBe(machine.initial);
     expect(machine.transition(machine.initial, { type: "nope" }).error).toBe("unknown-event");
   }
-  expect(navExpandedMachine.initial).toBe("expanded");
-  expect(navExpandedMachine.transition("expanded", { type: "set", count: 0 }).state).toBe("collapsed");
-  expect(navExpandedMachine.transition("collapsed", { type: "facts", count: 2 }).state).toBe("expanded");
-  expect(navExpandedMachine.transition("expanded", { type: "toggle" }).state).toBe("collapsed");
 });
 
 

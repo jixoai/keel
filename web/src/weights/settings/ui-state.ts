@@ -7,7 +7,13 @@
 // The declarations live inside the scanned `weights/` root (never a `data/`
 // module), and the one cell factory carries the doctrine's reasoned
 // `allow-weight-bare-signal` exemption (docs/UI-COMPOSITION.md §6), same as
-// `weights/board/ui-state.ts` and `weights/books/ui-state.ts`.
+// `weights/board/ui-state.ts` and `weights/books/ui-state.ts`. Faces are
+// never cells: open/closed = settings.sheet, disclosure = settings.fold,
+// boolean flag = settings.toggle, busy = settings.action, notice/error =
+// settings.notice (createErrorField), tabs/steps/modes = selection machines,
+// device list = settings.devices, device removal = settings.device-removal,
+// import preview = settings.provider-import, file intake =
+// settings.provider-import-file, capabilities = settings.capabilities.
 import { signal } from "nsh";
 
 /** Callable controller-input cell: `cell()` reads, `cell.set(value)` writes,
@@ -20,7 +26,7 @@ export type SettingsCell<T> = (() => T) & {
 /** One callable controller-input cell. Per-mount calls create a fresh cell,
  * mirroring the component-local drafts the screens held before the cleanup. */
 export function createCell<T>(initial: T): SettingsCell<T> {
-  // ui-composition: allow-weight-bare-signal per-mount Weight controller input cell; the visible face is the owning settings machine state
+  // ui-composition: allow-weight-bare-signal transient controller input cell only (form draft, query/filter text, keyed payload, row list payload, error text read through an owning machine state); visible faces are machine states in *.machine.ts
   const value = signal<T>(initial);
   const cell = function (): T {
     return value();

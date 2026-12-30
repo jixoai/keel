@@ -71,8 +71,19 @@ import {
 } from "../../ui/kit";
 // ui-composition: allow-weights-reverse-import the sandbox tree panel is still owned by screens/sandbox-tree.tsx (misc cleanup lane); devices Weight composes it until that lane moves it
 import { SandboxDetailPanel, SandboxesSection, loadSandboxTree, resetSandboxesForTest } from "../../screens/sandbox-tree";
-import { createCell, createKeyed, createNotice, createSelection, createSheet } from "./runtime";
+import {
+  createBusy,
+  createCell,
+  createErrorField,
+  createKeyed,
+  createNotice,
+  createSelection,
+  createSheet,
+  createWeightController,
+} from "./runtime";
 import { machine as devicesTabMachine, type DevicesTabState } from "./devices-tab.machine";
+import { machine as devicesMachine, type DevicesEvent, type DevicesState } from "./devices.machine";
+import { machine as deviceRemovalMachine, type DeviceRemovalEvent, type DeviceRemovalState } from "./device-removal.machine";
 
 // ---- transport seam -------------------------------------------------------
 
@@ -93,11 +104,20 @@ const devicesTransport = (): KeelHttp => (devicesClient ??= new KeelHttp(apiBase
 
 type DevicesNotice = "permission" | "error" | null;
 
-export const devicesState = createCell<{ loading: boolean; devices: DeviceView[]; notice: DevicesNotice }>({
-  loading: true,
-  devices: [],
-  notice: null,
-});
+/** The device list's load/permission/error/empty/ready face is the
+ * `settings.devices` machine state; the rows are a controller input payload
+ * read only in the ready/empty faces. */
+const devicesController = createWeightController<DevicesState, DevicesEvent>(devicesMachine);
+const devicesRows = createCell<DeviceView[]>([]);
+
+export const devicesState = (): { loading: boolean; devices: DeviceView[]; notice: DevicesNotice } => {
+  const state = devicesController.state();
+  return {
+    loading: state === "loading",
+    devices: state === "ready" ? devicesRows() : [],
+    notice: state === "permission" ? "permission" : state === "error" ? "error" : null,
+  };
+};
 /** The last successful removal, shown as one success sentence: the
  * hidden/success face is the `settings.notice` machine state. */
 const removedNotice = createNotice<string>();
@@ -114,8 +134,23 @@ interface RemovalState {
   removeError: string | null;
 }
 
-/** The removal dialog's read/plan facts: payload beside the sheet face. */
-const removalState = createCell<RemovalState>({ loading: false, error: false, plan: null, removing: false, removeError: null });
+/** The removal dialog's read/plan/remove face is the `settings.device-removal`
+ * machine state; the server plan and the failure sentence are controller
+ * input payloads read only in the states that show them. */
+const removalController = createWeightController<DeviceRemovalState, DeviceRemovalEvent>(deviceRemovalMachine);
+const removalPlan = createCell<DeviceDependencies | null>(null);
+const removalErrorMessage = createCell<string | null>(null);
+const removalState = (): RemovalState => {
+  const state = removalController.state();
+  return {
+    loading: state === "loading" || state === "reconciling",
+    error: state === "load-error" || state === "reconcile-error",
+    plan: state === "ready" || state === "remove-error" || state === "removing" ? removalPlan() : null,
+    removing: state === "removing",
+    removeError:
+      state === "remove-error" || state === "reconciling" || state === "reconcile-error" ? removalErrorMessage() : null,
+  };
+};
 
 /** The open tab. 设备 is the default: it is what a reader comes to this
  * section for, and the sandbox tree is a drill-in. The selection is the
@@ -127,59 +162,61 @@ const devicesTab = createSelection<DevicesTab>(devicesTabMachine);
  * open/closed face with the device id as payload; a failed probe keeps the row
  * and states the failure inline with a retry (DESIGN §5.5 five states). */
 const probing = createKeyed<string>();
-const probeFailure = createCell<{ deviceId: string; message: string } | null>(null);
+/** A failed probe's row message: presence is the sheet machine's keyed face
+ * (null when closed), the record is payload read only while shown. */
+const probeFailure = createKeyed<{ deviceId: string; message: string }>();
 
 interface AddDeviceDraft {
   name: string;
   sshAddress: string;
   skipProbe: boolean;
-  busy: boolean;
-  error: string | null;
 }
 
-const closedDraft = (): AddDeviceDraft => ({ name: "", sshAddress: "", skipProbe: false, busy: false, error: null });
-/** Add-device dialog: open/closed is `settings.sheet`, the draft is payload. */
+const closedDraft = (): AddDeviceDraft => ({ name: "", sshAddress: "", skipProbe: false });
+/** Add-device dialog: open/closed is `settings.sheet`, fields are the draft
+ * payload; submitting/error are machine states (`settings.action` busy and
+ * `settings.notice` danger). */
 const addDeviceOpen = createSheet(false);
 const addDeviceDraft = createCell<AddDeviceDraft>(closedDraft());
+const addDeviceBusy = createBusy();
+const addDeviceError = createErrorField();
 
 let loadToken = 0;
 
-const blankRemoval = (): RemovalState => ({
-  loading: true,
-  error: false,
-  plan: null,
-  removing: false,
-  removeError: null,
-});
-
 export const loadDeviceSection = async () => {
   const token = ++loadToken;
-  devicesState.set({ loading: true, devices: devicesState().devices, notice: null });
+  devicesController.dispatch({ type: "load" });
   if (permissionsLoaded() && !can("device.read")) {
-    devicesState.set({ loading: false, devices: [], notice: "permission" });
+    devicesRows.set([]);
+    devicesController.dispatch({ type: "permission" });
     return;
   }
   try {
     const devices = await loadDevices(devicesTransport());
     if (token !== loadToken) return;
-    devicesState.set({ loading: false, devices, notice: null });
+    devicesRows.set(devices);
+    devicesController.dispatch({ type: "loaded", deviceCount: devices.length });
   } catch (error) {
     if (token !== loadToken) return;
-    const notice: DevicesNotice =
-      error instanceof KeelApiError && (error.status === 401 || error.status === 403) ? "permission" : "error";
-    devicesState.set({ loading: false, devices: [], notice });
+    devicesRows.set([]);
+    const permission = error instanceof KeelApiError && (error.status === 401 || error.status === 403);
+    devicesController.dispatch({ type: permission ? "permission" : "failed" });
   }
 };
 
 const loadRemovalPlan = async (device: DeviceView) => {
-  removalState.set(blankRemoval());
+  removalPlan.set(null);
+  removalErrorMessage.set(null);
+  removalController.dispatch({ type: "request" });
   try {
     const plan = await loadDeviceDependencies(devicesTransport(), device.deviceId);
     if (removingDevice()?.deviceId !== device.deviceId) return;
-    removalState.set({ loading: false, error: false, plan, removing: false, removeError: null });
+    removalPlan.set(plan);
+    removalController.dispatch({ type: "plan/loaded" });
   } catch {
     if (removingDevice()?.deviceId !== device.deviceId) return;
-    removalState.set({ loading: false, error: true, plan: null, removing: false, removeError: null });
+    removalPlan.set(null);
+    removalController.dispatch({ type: "plan/failed" });
   }
 };
 
@@ -192,33 +229,44 @@ const openRemovalDialog = (device: DeviceView) => {
 const closeRemovalDialog = () => {
   if (removalState().removing) return;
   removingDevice.set(null);
-  removalState.set({ loading: false, error: false, plan: null, removing: false, removeError: null });
+  removalPlan.set(null);
+  removalErrorMessage.set(null);
+  removalController.dispatch({ type: "reset" });
 };
 
 const confirmRemoval = async () => {
   const device = removingDevice();
   const state = removalState();
   if (!device || state.loading || state.removing || state.plan === null) return;
-  removalState.set({ ...state, removing: true, removeError: null });
+  removalErrorMessage.set(null);
+  removalController.dispatch({ type: "remove/start" });
   try {
     // The hash is the list the dialog rendered. The server recomputes the plan
     // inside the delete transaction and refuses a changed list; this call never
     // carries a plan assembled here.
     await removeDevice(devicesTransport(), device.deviceId, true, state.plan.planHash);
     removingDevice.set(null);
-    removalState.set({ loading: false, error: false, plan: null, removing: false, removeError: null });
+    removalPlan.set(null);
+    removalErrorMessage.set(null);
+    removalController.dispatch({ type: "remove/succeeded" });
     removedNotice.set(t("settings.devices.removed", { name: device.name || device.deviceId }));
     await loadDeviceSection();
   } catch (error) {
     if (error instanceof KeelApiError && error.status === 409) {
       // The plan changed under the dialog. Reload the server's list instead of
       // keeping a stale one; the user reviews and confirms again.
-      removalState.set({ loading: true, error: false, plan: null, removing: false, removeError: t("settings.devices.dialog.changed") });
+      removalPlan.set(null);
+      removalErrorMessage.set(t("settings.devices.dialog.changed"));
+      removalController.dispatch({ type: "remove/conflict" });
       try {
         const plan = await loadDeviceDependencies(devicesTransport(), device.deviceId);
-        removalState.set({ loading: false, error: false, plan, removing: false, removeError: t("settings.devices.dialog.changed") });
+        removalPlan.set(plan);
+        removalErrorMessage.set(t("settings.devices.dialog.changed"));
+        removalController.dispatch({ type: "reconcile/loaded" });
       } catch {
-        removalState.set({ loading: false, error: true, plan: null, removing: false, removeError: t("settings.devices.dialog.changed") });
+        removalPlan.set(null);
+        removalErrorMessage.set(t("settings.devices.dialog.changed"));
+        removalController.dispatch({ type: "reconcile/failed" });
       }
       return;
     }
@@ -226,7 +274,8 @@ const confirmRemoval = async () => {
       error instanceof KeelApiError && (error.status === 401 || error.status === 403)
         ? permissionHint("device.manage")
         : t("settings.devices.dialog.removeFailed");
-    removalState.set({ loading: false, error: false, plan: state.plan, removing: false, removeError: message });
+    removalErrorMessage.set(message);
+    removalController.dispatch({ type: "remove/failed" });
   }
 };
 
@@ -238,8 +287,9 @@ const runProbe = async (device: DeviceView) => {
   probing.set(device.deviceId);
   try {
     const updated = await probeDevice(devicesTransport(), device.deviceId);
-    const rows = devicesState().devices.map((row) => (row.deviceId === updated.deviceId ? updated : row));
-    devicesState.set({ loading: false, devices: rows, notice: null });
+    const rows = devicesRows().map((row) => (row.deviceId === updated.deviceId ? updated : row));
+    devicesRows.set(rows);
+    devicesController.dispatch({ type: "loaded", deviceCount: rows.length });
   } catch (error) {
     // The probe failed; the row stays and states the failure inline. A 4xx/5xx
     // with the typed code is the server's sentence; a network failure keeps its
@@ -256,28 +306,33 @@ const runProbe = async (device: DeviceView) => {
 
 const openAddDevice = () => {
   addDeviceDraft.set(closedDraft());
+  addDeviceError.set(null);
+  addDeviceBusy.set(false);
   addDeviceOpen.set(true);
 };
 
 const closeAddDevice = () => {
-  if (addDeviceDraft().busy) return;
+  if (addDeviceBusy()) return;
   addDeviceOpen.set(false);
 };
 
 const submitAddDevice = async () => {
   const draft = addDeviceDraft();
-  if (draft.busy) return;
+  if (addDeviceBusy()) return;
   const name = draft.name.trim();
   const sshAddress = draft.sshAddress.trim();
   if (!name || !sshAddress) {
-    addDeviceDraft.set({ ...draft, error: t("settings.devices.add.required") });
+    addDeviceError.set(t("settings.devices.add.required"));
     return;
   }
-  addDeviceDraft.set({ ...draft, busy: true, error: null });
+  addDeviceError.set(null);
+  addDeviceBusy.set(true);
   try {
     await addDevice(devicesTransport(), { name, sshAddress, skipProbe: draft.skipProbe });
     addDeviceOpen.set(false);
     addDeviceDraft.set(closedDraft());
+    addDeviceError.set(null);
+    addDeviceBusy.set(false);
     await loadDeviceSection();
     await loadSandboxTree();
   } catch (error) {
@@ -287,7 +342,8 @@ const submitAddDevice = async () => {
         : t("settings.devices.add.failed", {
             message: error instanceof Error ? error.message : String(error),
           });
-    addDeviceDraft.set({ ...draft, busy: false, error: message });
+    addDeviceError.set(message);
+    addDeviceBusy.set(false);
   }
 };
 
@@ -335,7 +391,8 @@ const statusText = (status: string): string => {
   return t("settings.devices.status.unverified");
 };
 
-const stacked = (): boolean => windowSize().width < 640;
+const STACKED_MAX_WINDOW_PX = 640;
+const stacked = (): boolean => windowSize().width < STACKED_MAX_WINDOW_PX;
 
 function LoadingRow(props: { text: string; testID?: string }) {
   return (
@@ -660,6 +717,8 @@ function RemovalDialog() {
  * admitted-but-unverified device states that fact on its row afterwards. */
 function AddDeviceDialog() {
   const draft = () => addDeviceDraft();
+  const busy = () => addDeviceBusy();
+  const error = () => addDeviceError();
   return (
     <Dialog
       open={addDeviceOpen()}
@@ -675,15 +734,15 @@ function AddDeviceDialog() {
             variant="outline"
             size="sm"
             label={t("settings.devices.add.cancel")}
-            disabled={draft().busy}
+            disabled={busy()}
             onPress={closeAddDevice}
             testID="settings-devices-add-cancel"
           />
           <Button
             size="sm"
             label={t("settings.devices.add.submit")}
-            loading={draft().busy}
-            disabled={draft().busy}
+            loading={busy()}
+            disabled={busy()}
             onPress={() => void submitAddDevice()}
             testID="settings-devices-add-submit"
           />
@@ -696,7 +755,7 @@ function AddDeviceDialog() {
             value={draft().name}
             onChange={(value) => addDeviceDraft.set({ ...draft(), name: value })}
             placeholder={t("settings.devices.add.namePlaceholder")}
-            disabled={draft().busy}
+            disabled={busy()}
             size="field"
             testID="settings-devices-add-name"
           />
@@ -706,7 +765,7 @@ function AddDeviceDialog() {
             value={draft().sshAddress}
             onChange={(value) => addDeviceDraft.set({ ...draft(), sshAddress: value })}
             placeholder="ssh://user@host:port"
-            disabled={draft().busy}
+            disabled={busy()}
             size="field"
             testID="settings-devices-add-address"
           />
@@ -716,12 +775,12 @@ function AddDeviceDialog() {
           detail={t("settings.devices.add.skipProbeHint")}
           checked={draft().skipProbe}
           onChange={(checked) => addDeviceDraft.set({ ...draft(), skipProbe: checked })}
-          disabled={draft().busy}
+          disabled={busy()}
           testID="settings-devices-add-skip"
         />
-        <If when={draft().error !== null}>
+        <If when={error() !== null}>
           <Text testID="settings-devices-add-error" style={{ fontSize: typeScale.sm, color: color.danger }}>
-            {draft().error ?? ""}
+            {error() ?? ""}
           </Text>
         </If>
       </View>
@@ -877,9 +936,14 @@ export const resetDevicesSectionForTest = (): void => {
   probeFailure.set(null);
   addDeviceOpen.set(false);
   addDeviceDraft.set(closedDraft());
-  devicesState.set({ loading: true, devices: [], notice: null });
+  addDeviceError.set(null);
+  addDeviceBusy.set(false);
+  devicesRows.set([]);
+  devicesController.dispatch({ type: "reset" });
   removedNotice.set(null);
   removingDevice.set(null);
-  removalState.set({ loading: false, error: false, plan: null, removing: false, removeError: null });
+  removalPlan.set(null);
+  removalErrorMessage.set(null);
+  removalController.dispatch({ type: "reset" });
   resetSandboxesForTest();
 };

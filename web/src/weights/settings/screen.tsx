@@ -42,8 +42,31 @@
 import type { JSX } from "nsh";
 import { cleanup, colorScheme, effect, host, openUrl, Picker, platform, Storage, Text, View, windowSize } from "nsh";
 import { t } from "nsh/i18n";
-import { createBusy, createCell, createFold, createSelection, createSheet, createToggle } from "./runtime";
+import {
+  createBusy,
+  createCell,
+  createDerivedWeightController,
+  createErrorField,
+  createFold,
+  createNotice,
+  createSelection,
+  createSheet,
+  createToggle,
+  createWeightController,
+} from "./runtime";
 import { machine as providerAddStepMachine, type ProviderAddStepState } from "./provider-add-step.machine";
+import { machine as providerAddModeMachine, type ProviderAddModeState } from "./provider-add-mode.machine";
+import { machine as capabilitiesMachine, resolveCapabilitiesState, type CapabilitiesEvent, type CapabilitiesState as CapabilityMachineState } from "./capabilities.machine";
+import {
+  providerAddCapabilityOpen,
+  providerAddCleanup,
+  providerAddImportErrors,
+  providerAddImportFile,
+  providerAddImportRows,
+  providerAddSaved,
+  type ProviderAddCleanupPending,
+  type ProviderAddSavedRecord,
+} from "./provider-add-state";
 import { applyLocale, localePreference, tCount, type LocalePreference } from "../../ui/locale";
 import type {
   DeploymentCapabilitiesApi,
@@ -260,8 +283,8 @@ import {
 } from "./nav";
 import { SkillsSection } from "./skills-panel";
 import { StorageSection, loadStorageSection } from "./storage-panel";
-import { BOOK_TOUCH_PX, LiveBadge, PressRow, isMobile, touchSquare, touchStyle } from "./atoms";
-import { managementDoors } from "./doors";
+import { LiveBadge, PressRow, isMobile, touchSquare, touchStyle } from "../shared/atoms";
+import { managementDoors } from "../shared/management";
 import { pluginSlots, runDataAction, type PluginActionHandlers } from "../../plugins";
 import { PluginActionButtons, PluginSettingsSections } from "../../plugins/slots";
 import {
@@ -324,7 +347,7 @@ export type { SettingsSection } from "./nav";
  * machine states (`settings.toggle`, `settings.fold`). */
 const rawDocument = createCell("");
 export const rawDirty = createToggle(false);
-const rawParseError = createCell<string | null>(null);
+const rawParseError = createErrorField();
 /** The「高级」disclosure: closed until the reader opens it (settings.fold). */
 const rawOpen = createFold(false);
 
@@ -372,17 +395,19 @@ const editorCredentialMode = createCell<"service-key" | "reference">("service-ke
 const editorCredentialKind = createCell<"env" | "secret">("env");
 const editorModelIds = createCell<string[]>([]);
 const editorModelInput = createCell("");
-export const editorIdError = createCell<string | null>(null);
-export const editorBaseUrlError = createCell<string | null>(null);
-export const editorCredentialError = createCell<string | null>(null);
-export const editorDocumentError = createCell<string | null>(null);
+export const editorIdError = createErrorField();
+export const editorBaseUrlError = createErrorField();
+export const editorCredentialError = createErrorField();
+export const editorDocumentError = createErrorField();
 export const confirmDeleteProvider = createSheet(false);
 /** The direct-entry field's one-shot draft: cleared the moment the server
  * accepts it, never rendered again and never written into the document. */
 const editorDirectCredential = createCell("");
 /** The preview the server answered for the last direct write (or the stored
- * row's masked form), so the editor can show "已保存：sk-liv…ot-log". */
-const editorCredentialPreview = createCell<string | null>(null);
+ * row's masked form), so the editor can show "已保存：sk-liv…ot-log". The
+ * shown/hidden face is the `settings.notice` state; the preview string is
+ * payload read only while shown. */
+const editorCredentialPreview = createNotice<string>(() => "success");
 /** The logo field's state, shared by the provider editor and the add-provider
  * flow (issue #710 review P2-4: both run the same rasterize → upload →
  * fileId pipeline). The picker's open/closed face is `settings.sheet`; the
@@ -438,13 +463,13 @@ const editorCatalogConfigs = createCell<Record<string, Record<string, unknown>>>
 // before the first probe (see `runProviderAddProbe`) and removes it on cancel.
 
 type ProviderAddStep = ProviderAddStepState;
-type ProviderAddMode = "preset" | "custom" | "copy" | "import";
+type ProviderAddMode = ProviderAddModeState;
 
 /** The add sheet's open/closed face is `settings.sheet`; the seven-step flow
  * is the `settings.provider-add-step` machine's state. */
 const providerAddOpen = createSheet(false);
 const providerAddStep = createSelection<ProviderAddStep>(providerAddStepMachine);
-const providerAddMode = createCell<ProviderAddMode>("preset");
+const providerAddMode = createSelection<ProviderAddMode>(providerAddModeMachine);
 const providerAddQuery = createCell("");
 const providerAddPresetId = createCell("");
 const providerAddRegionId = createCell("");
@@ -456,7 +481,7 @@ const providerAddCredentialMode = createCell<"service-key" | "reference">("servi
 const providerAddCredentialKind = createCell<"env" | "secret">("env");
 const providerAddCredential = createCell("");
 const providerAddDirectCredential = createCell("");
-const providerAddCredentialPreview = createCell<string | null>(null);
+const providerAddCredentialPreview = createNotice<string>(() => "success");
 const providerAddNoKey = createToggle(false);
 const providerAddModelIds = createCell<string[]>([]);
 /** The add flow's logo field (issue #710 review P2-4): same pipeline as the
@@ -466,10 +491,10 @@ const providerAddManualModels = createCell<string[]>([]);
 const providerAddSeedModel = createCell("");
 const providerAddModelInput = createCell("");
 const providerAddModelQuery = createCell("");
-const providerAddIdError = createCell<string | null>(null);
-const providerAddBaseUrlError = createCell<string | null>(null);
-const providerAddCredentialError = createCell<string | null>(null);
-const providerAddError = createCell<string | null>(null);
+const providerAddIdError = createErrorField();
+const providerAddBaseUrlError = createErrorField();
+const providerAddCredentialError = createErrorField();
+const providerAddError = createErrorField();
 const providerAddAllowSameEndpoint = createToggle(false);
 /** The provider id this flow already wrote as a draft (empty before the first
  * probe or after success). */
@@ -482,21 +507,8 @@ const providerAddBusy = createBusy();
 /** A direct key write is in flight: closing the flow is refused until it
  * settles, so its result cannot land on a reset flow. */
 const providerAddKeySaving = createBusy();
-/** A failed cleanup's target. A retry may only delete the row while the
- * document is unchanged and the row is still the exact draft recorded here;
- * a row the reader has since saved/edited is never deleted. */
-interface ProviderAddCleanupPending {
-  draftId: string;
-  secrets: string[];
-  reason: string;
-  /** The settings revision when the flow closed (null: unreadable settings). */
-  revision: number | null;
-  /** Canonical JSON of the draft row at close (empty: no row to delete). */
-  fingerprint: string;
-}
-/** A cleanup that failed (draft row kept): the reader can retry it from the
- * list instead of the flow silently leaving a half-written card. */
-const providerAddCleanup = createCell<ProviderAddCleanupPending | null>(null);
+/** A cleanup that failed (draft row kept): the `settings.notice` danger face
+ * comes from `provider-add-state.ts`; the pending record is payload gated by it. */
 /** A retry of a failed cleanup is in flight. */
 const providerAddCleanupBusy = createBusy();
 /** A flow generation, bumped on open/close: a write that settles after its
@@ -509,23 +521,8 @@ const providerAddProbeFailed = createToggle(false);
  * when the reader touched the row; the seed is always the probe's own row, so
  * a save writes only the groups the reader actually changed. */
 const providerAddCapabilityDrafts = createCell<Record<string, ProbeCapabilityDraft>>({});
-/** The model id whose capability editor is expanded ("" = none). */
-const providerAddCapabilityOpen = createCell("");
+
 const providerAddImportText = createCell("");
-const providerAddImportRows = createCell<ImportedProviderRow[]>([]);
-const providerAddImportErrors = createCell<string[]>([]);
-/** The picked file's name (empty when the reader pasted/typed) and the last
- * file-intake failure (too large, unreadable or picker denied). */
-const providerAddImportFileName = createCell("");
-const providerAddImportFileError = createCell<string | null>(null);
-const providerAddImportFileBusy = createBusy();
-const providerAddSaved = createCell<{
-  kind: "provider" | "import";
-  ids: string[];
-  name?: string;
-  endpoint?: string;
-  modelCount?: number;
-} | null>(null);
 /** A copied provider's raw object (unknown keys preserved); every known field
  * is overridden when the new row is built. */
 const providerAddExtra = createCell<Record<string, unknown>>({});
@@ -556,7 +553,7 @@ const modelEditorCacheRead = createCell("");
 const modelEditorCacheWrite = createCell("");
 const modelEditorFree = createToggle(false);
 const modelEditorNotes = createCell("");
-const modelEditorError = createCell<string | null>(null);
+const modelEditorError = createErrorField();
 /** The facts the form showed when it opened. The save diffs against this seed,
  * so an untouched dialog writes nothing and an edit writes only its section. */
 const modelEditorBaseline = createCell<ModelMetadata>({
@@ -583,11 +580,11 @@ const replaceOpen = createSheet(false);
 const replaceProviderId = createCell<string | null>(null);
 const replaceModelId = createCell<string | null>(null);
 const replaceReasoning = createCell("");
-const replaceError = createCell<string | null>(null);
+const replaceError = createErrorField();
 
 /** A save that the server never acknowledged (a transport failure, not a 400:
  * the 400's field issues have their own place). */
-export const saveFailure = createCell<string | null>(null);
+export const saveFailure = createErrorField();
 /** Feedback belongs to this attempt: a stale rejection from an earlier dialog
  * must not greet the next one (settings.toggle). */
 export const saveAttempted = createToggle(false);
@@ -3653,9 +3650,7 @@ const resetProviderAdd = () => {
   providerAddImportText.set("");
   providerAddImportRows.set([]);
   providerAddImportErrors.set([]);
-  providerAddImportFileName.set("");
-  providerAddImportFileError.set(null);
-  providerAddImportFileBusy.set(false);
+  providerAddImportFile.reset();
   providerAddSaved.set(null);
   providerAddExtra.set({});
   providerAddCopyName.set(null);
@@ -4462,7 +4457,7 @@ const parseProviderAddImport = () => {
   const result = parseProviderImport(providerAddImportText());
   // A manual parse is a deliberate replacement: a stale file-read error no
   // longer describes what the reader is about to import.
-  providerAddImportFileError.set(null);
+  providerAddImportFile.clearError();
   // This flow's own probe draft is replaced by the import, so it is not an
   // "already exists" row; every other provider still blocks a duplicate id.
   const draftId = providerAddDraftId();
@@ -4497,26 +4492,27 @@ const providerImportFilePickerSupported = () => platform.idiom !== "terminal";
 const applyProviderImportFile = async (entry: ProviderImportPickedFile) => {
   const token = providerAddFlowToken;
   const result = await readProviderImportFile(entry);
-  if (token !== providerAddFlowToken || !providerAddOpen() || providerAddStep() !== "import") return;
-  if (result.error) {
-    providerAddImportFileError.set(result.error);
+  if (token !== providerAddFlowToken || !providerAddOpen() || providerAddStep() !== "import") {
+    providerAddImportFile.cancel();
     return;
   }
-  providerAddImportFileError.set(null);
-  providerAddImportFileName.set(entry.name);
+  if (result.error) {
+    providerAddImportFile.failed(result.error);
+    return;
+  }
+  providerAddImportFile.loaded(entry.name);
   providerAddImportText.set(result.text);
   parseProviderAddImport();
 };
 
 const pickProviderAddImportFile = async () => {
-  if (providerAddImportFileBusy() || providerAddFlowBusy()) return;
+  if (providerAddImportFile.reading() || providerAddFlowBusy()) return;
   if (!providerImportFilePickerSupported()) {
-    providerAddImportFileError.set("终端宿主不支持系统文件选择；请把 JSON 粘贴到下方。");
+    providerAddImportFile.reject("终端宿主不支持系统文件选择；请把 JSON 粘贴到下方。");
     return;
   }
   const token = providerAddFlowToken;
-  providerAddImportFileBusy.set(true);
-  providerAddImportFileError.set(null);
+  providerAddImportFile.start();
   try {
     const picked = await Picker.pickFiles({
       multiple: false,
@@ -4525,34 +4521,37 @@ const pickProviderAddImportFile = async () => {
       maxSize: PROVIDER_IMPORT_MAX_BYTES,
     });
     // A cancelled pick is a normal state: no file, no error, nothing changes.
-    if (picked.length === 0) return;
-    if (token !== providerAddFlowToken || !providerAddOpen() || providerAddStep() !== "import") return;
+    if (picked.length === 0) {
+      providerAddImportFile.cancel();
+      return;
+    }
+    if (token !== providerAddFlowToken || !providerAddOpen() || providerAddStep() !== "import") {
+      providerAddImportFile.cancel();
+      return;
+    }
     await applyProviderImportFile(picked[0]!);
   } catch (cause) {
     if (token !== providerAddFlowToken || !providerAddOpen() || providerAddStep() !== "import") return;
-    providerAddImportFileError.set(providerImportPickFailure(cause));
-  } finally {
-    providerAddImportFileBusy.set(false);
+    providerAddImportFile.failed(providerImportPickFailure(cause));
   }
 };
 
 const dropProviderAddImportFile = (event: { files: ProviderImportPickedFile[]; uris: string[] }) => {
-  if (providerAddFlowBusy() || providerAddImportFileBusy() || providerAddStep() !== "import") return;
+  if (providerAddFlowBusy() || providerAddImportFile.reading() || providerAddStep() !== "import") return;
   const first = event.files[0];
   if (!first) {
     // NSH hands file bytes only where the platform can (the web, and promised
     // macOS drags); native desktop drops carry paths only. Never drop that on
     // the floor: name the action that does work.
     if (event.uris.length > 0) {
-      providerAddImportFileError.set(
+      providerAddImportFile.reject(
         "这台宿主的拖放只提供文件路径，不能直接读取；请用「选择 JSON 文件…」读取。",
       );
     }
     return;
   }
-  providerAddImportFileError.set(null);
-  providerAddImportFileBusy.set(true);
-  void applyProviderImportFile(first).finally(() => providerAddImportFileBusy.set(false));
+  providerAddImportFile.start();
+  void applyProviderImportFile(first);
 };
 
 const importProviderAdd = async () => {
@@ -5698,8 +5697,8 @@ function ProviderAddImportStep() {
             icon="download"
             label="选择 JSON 文件…"
             accessibilityLabel="选择 Provider JSON 文件"
-            loading={providerAddImportFileBusy()}
-            disabled={providerAddFlowBusy() || providerAddImportFileBusy()}
+            loading={providerAddImportFile.reading()}
+            disabled={providerAddFlowBusy() || providerAddImportFile.reading()}
             onPress={() => void pickProviderAddImportFile()}
           />
           <Text testID="provider-add-import-file-hint" style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
@@ -5714,15 +5713,15 @@ function ProviderAddImportStep() {
           终端宿主不支持系统文件选择；请把 JSON 粘贴到下方。
         </Text>
       </If>
-      <If when={!!providerAddImportFileName()}>
+      <If when={!!providerAddImportFile.name()}>
         <Text testID="provider-add-import-file-name" style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
-          {`已读取文件：${providerAddImportFileName()}`}
+          {`已读取文件：${providerAddImportFile.name()}`}
         </Text>
       </If>
-      <If when={!!providerAddImportFileError()}>
+      <If when={!!providerAddImportFile.error()}>
         <Notice tone="danger" title="文件导入失败" testID="provider-add-import-file-error">
           <Text style={{ fontSize: typeScale.sm, color: color.foreground }}>
-            {providerAddImportFileError() ?? ""}
+            {providerAddImportFile.error() ?? ""}
           </Text>
         </Notice>
       </If>
@@ -5736,8 +5735,7 @@ function ProviderAddImportStep() {
           providerAddImportText.set(value);
           providerAddImportRows.set([]);
           providerAddImportErrors.set([]);
-          providerAddImportFileName.set("");
-          providerAddImportFileError.set(null);
+          providerAddImportFile.reset();
           providerAddError.set(null);
         }}
       />
@@ -5892,7 +5890,7 @@ function ProviderAddFooter() {
           label="导入并保存"
           accessibilityLabel="导入并保存"
           loading={providerAddBusy()}
-          disabled={providerAddFlowBusy() || providerAddImportFileBusy() || providerAddImportRows().length === 0 || providerAddImportErrors().length > 0}
+          disabled={providerAddFlowBusy() || providerAddImportFile.reading() || providerAddImportRows().length === 0 || providerAddImportErrors().length > 0}
           onPress={() => void importProviderAdd()}
           style={touchStyle()}
         />
@@ -7251,7 +7249,7 @@ interface CapabilityRowView {
   env: string[];
 }
 
-interface CapabilitiesState {
+interface CapabilitiesViewState {
   loading: boolean;
   rows: CapabilityRowView[];
   /** A probe that could not answer, in the order the banner prioritizes. */
@@ -7346,27 +7344,30 @@ const capabilityRowIdOf = (value: string): string => {
   return spec?.id ?? id;
 };
 
-const capabilityLoading = createToggle(true);
-const capabilityRows = createCell<CapabilityRowView[]>(
+/** The capabilities section's face is the `settings.capabilities` machine
+ * state; the row views and the probe-notice token are controller input
+ * payloads read only through the state (loading shows neither; notice shows
+ * its token). */
+const capabilityController = createWeightController<CapabilityMachineState, CapabilitiesEvent>(capabilitiesMachine);
+const capabilityRowPayload = createCell<CapabilityRowView[]>(
   CAPABILITY_ROWS.map((row) => ({ id: row.id, label: "", status: "unknown", env: [] })),
 );
-const capabilityNotice = createCell<CapabilitiesState["notice"]>(null);
-/** The capabilities section's fact bundle: the loading face is the
- * `settings.toggle` state; rows and notice are controller input payload. */
-export const capabilitiesState = Object.assign(
-  (): CapabilitiesState => ({
-    loading: capabilityLoading(),
-    rows: capabilityRows(),
-    notice: capabilityNotice(),
-  }),
-  {
-    set: (next: CapabilitiesState) => {
-      capabilityLoading.set(next.loading);
-      capabilityRows.set(next.rows);
-      capabilityNotice.set(next.notice);
-    },
-  },
-);
+const capabilityNoticeOf = (state: CapabilityMachineState): CapabilitiesViewState["notice"] =>
+  state === "auth" || state === "unsupported" || state === "unreachable" ? state : null;
+export const capabilitiesState = (): CapabilitiesViewState => {
+  const state = capabilityController.state();
+  return {
+    loading: state === "loading",
+    rows: state === "loading" ? [] : capabilityRowPayload(),
+    notice: capabilityNoticeOf(state),
+  };
+};
+/** Test/host seam: load a scripted fact bundle into the machine (the
+ * fixture path); production goes through `loadDeploymentCapabilities`. */
+export const setCapabilitiesState = (next: CapabilitiesViewState): void => {
+  capabilityRowPayload.set(next.rows);
+  capabilityController.dispatch({ type: "facts", facts: { loading: next.loading, notice: next.notice } });
+};
 
 /** The probes' transport. Lazy, so a harness that never opens the section
  * never constructs one. */
@@ -7505,7 +7506,7 @@ const realtimeCapabilityRowView = (
 
 export const loadDeploymentCapabilities = async () => {
   const token = ++capabilityLoadToken;
-  capabilitiesState.set({ ...capabilitiesState(), loading: true, notice: null });
+  capabilityController.dispatch({ type: "load" });
   const [media, realtime] = await Promise.allSettled([
     capabilityTransport().mediaCapabilities(),
     capabilityTransport().realtimeStatus(),
@@ -7527,7 +7528,8 @@ export const loadDeploymentCapabilities = async () => {
       : failures.includes("unsupported")
         ? "unsupported"
         : null;
-  capabilitiesState.set({ loading: false, rows, notice });
+  capabilityRowPayload.set(rows);
+  capabilityController.dispatch({ type: "facts", facts: { loading: false, notice } });
 };
 
 const capabilityBadge = (

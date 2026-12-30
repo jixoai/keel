@@ -51,26 +51,35 @@ test("TUI: negative control — a state marker absent for a wrong state fails", 
   expect(threw).toBe(true);
 });
 
-// Shared helper machines (sheet/fold/toggle/action/notice, pane/tab/step
-// selections, nav expanded): they drive production store controllers for the
-// settings components and have no standalone preview component in the harness.
-// Every component Weight (the 18 production Weights) is covered below.
-const HELPER_WEIGHTS = new Set([
-  "sheet",
-  "fold",
-  "toggle",
-  "action",
-  "notice",
-  "skills-pane",
-  "devices-tab",
-  "provider-add-step",
-  "nav-expanded",
+// Component Weights are the 18 manifest entries (each has a preview component
+// in weights.harness.tsx). The store-level helper machines (sheet/fold/toggle/
+// action/notice and the selection/flow machines) are not manifest entries and
+// are asserted in machines.test.ts.
+const COMPONENT_WEIGHT_IDS = new Set([
+  "frame",
+  "section-gate",
+  "models",
+  "provider-form",
+  "about",
+  "update",
+  "secrets",
+  "account",
+  "appearance",
+  "general",
+  "shortcuts",
+  "team",
+  "capabilities",
+  "devices",
+  "storage",
+  "checkpoints",
+  "skills",
+  "plugins",
 ]);
 
 test("TUI: every declared settings Weight state renders its state marker from the fixture", async () => {
   for (const meta of domainWeights) {
     const weight = meta.id.replace(/^settings\./, "");
-    if (HELPER_WEIGHTS.has(weight)) continue;
+    expect(COMPONENT_WEIGHT_IDS.has(weight)).toBe(true);
     const states = Object.keys(meta.states);
     const app = await openWeight(weight, states);
     await app.waitFor("id:weight-settings-harness", { timeout: 15_000 });
@@ -85,11 +94,10 @@ test("TUI: every declared settings Weight state renders its state marker from th
   }
 }, 300_000);
 
-test("TUI: helper machines are not mistaken for component Weights", () => {
-  const componentIds = domainWeights
-    .map((meta) => meta.id.replace(/^settings\./, ""))
-    .filter((weight) => !HELPER_WEIGHTS.has(weight));
+test("TUI: manifest lists only the 18 component Weights", () => {
+  const componentIds = domainWeights.map((meta) => meta.id.replace(/^settings\./, ""));
   expect(componentIds.length).toBe(18);
+  expect(new Set(componentIds)).toEqual(COMPONENT_WEIGHT_IDS);
 });
 
 test("TUI: SettingsSecretsWeight — delete goes through the machine delete/confirm event and the port", async () => {
