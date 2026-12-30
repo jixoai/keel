@@ -98,6 +98,8 @@ const CASES: readonly StateCase[] = [
   { entry: "ChatViewEmbed", state: "empty", variant: "default", markers: [{ id: "conversation-welcome" }] },
   { entry: "ChatViewEmbed", state: "error", variant: "default", markers: [{ id: "turn-error-banner" }, { text: "无法连接 Keel 服务（示例错误）" }] },
   { entry: "ChatViewEmbed", state: "disabled", variant: "default", markers: [{ id: "conversation-readonly" }, { absentId: "composer-dock" }] },
+  // Variant axis: readonly drives the real harness view read-only (banner, no composer) while the default transcript stays.
+  { entry: "ChatViewEmbed", state: "default", variant: "readonly", markers: [{ id: "conversation-readonly" }, { text: "可以阅读与滚动，不能发送或作答。" }, { id: "conversation-list" }, { absentId: "composer-dock" }] },
   // WorkspacePage
   { entry: "WorkspacePage", state: "default", variant: "workspace", markers: [{ id: "workspace-content" }, { id: "work-navigation-scroll" }, { id: "session-status-pane" }] },
   { entry: "WorkspacePage", state: "loading", variant: "workspace", markers: [{ id: "conversation-loading" }, { absentId: "conversation-list" }, { absentId: "work-load-error" }] },
@@ -121,7 +123,7 @@ const CASES: readonly StateCase[] = [
   { entry: "SessionStatusPane", state: "error", variant: "ready", markers: [{ id: "session-status-plugins-error" }, { text: "插件信息暂不可用" }] },
   { entry: "AttachmentRow", state: "default", variant: "image", markers: [{ id: "preview-page-attachment" }, { id: "attachment-11111111-1111-4111-8111-111111111111" }] },
   { entry: "AttachmentRow", state: "loading", variant: "image", markers: [{ id: "attachment-state-loading" }] },
-  { entry: "AttachmentRow", state: "empty", variant: "image", markers: [{ text: "图片附件 · 没有缩略图" }, { absentId: "attachment-state-loading" }] },
+  { entry: "AttachmentRow", state: "empty", variant: "image", markers: [{ id: "preview-page-attachment" }, { text: "shot.png" }, { text: "image/png" }, { absentId: "attachment-state-loading" }, { absentText: "缩略图已就绪" }] },
   { entry: "AttachmentRow", state: "error", variant: "image", markers: [{ id: "attachment-state-error" }, { text: "投影读取失败（示例错误）" }] },
   { entry: "AttachmentRow", state: "permission-denied", variant: "image", markers: [{ id: "attachment-state-forbidden" }] },
   { entry: "AttachmentRow", state: "disabled", variant: "image", markers: [{ id: "attachment-state-file-forbidden" }] },
@@ -169,8 +171,8 @@ const CASES: readonly StateCase[] = [
   { entry: "DeleteDialog", state: "default", variant: "no-variants", markers: [{ id: "delete-session-dialog" }, { text: "删除会话？" }] },
   { entry: "SandboxesSection", state: "default", variant: "tree", markers: [{ id: "settings-sandboxes-tree" }, { text: "设备 local" }, { absentId: "sandbox-detail-panel" }] },
   { entry: "SandboxesSection", state: "default", variant: "detail", markers: [{ id: "sandbox-detail-panel" }, { id: "sandbox-detail-address" }, { text: "项目授权组 · 1" }] },
-  { entry: "AttachmentRow", state: "default", variant: "image", markers: [{ text: "图片附件 · 缩略图已就绪" }, { absentText: "application/pdf" }] },
-  { entry: "AttachmentRow", state: "default", variant: "file", markers: [{ text: "application/pdf（终端按文本展示）" }, { text: "release-notes.pdf" }, { absentText: "图片附件 · 缩略图已就绪" }] },
+  { entry: "AttachmentRow", state: "default", variant: "image", markers: [{ id: "preview-page-attachment" }, { text: "shot.png" }, { text: "image/png" }, { absentText: "application/pdf" }] },
+  { entry: "AttachmentRow", state: "default", variant: "file", markers: [{ id: "preview-page-attachment" }, { text: "release-notes.pdf" }, { text: "application/pdf" }, { absentText: "shot.png" }] },
   { entry: "WorkspacePage", state: "default", variant: "workspace", markers: [{ id: "work-navigation-scroll" }, { text: "置顶" }, { absentId: "work-projects-list" }] },
   { entry: "WorkspacePage", state: "default", variant: "grouped", markers: [{ id: "work-projects-list" }, { text: "2 Bot" }, { absentText: "置顶" }] },
   { entry: "AuthGate", state: "default", variant: "no-variants", markers: [{ id: "login-submit" }, { text: "登录 Keel" }] },

@@ -817,7 +817,6 @@ export function WorkspacePage(props: { state?: string; variant?: string }) {
 export function AuthGate(props: { state?: string; variant?: string }) {
   bootAppFixture();
   const state = () => props.state ?? "default";
-  const authView = () => (props.variant === "bootstrap" ? "bootstrap" : "login");
   usePreviewState(state, async (current) => {
     store.authNotice.set(null);
     store.authError.set(null);

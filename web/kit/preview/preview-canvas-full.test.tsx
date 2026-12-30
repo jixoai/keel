@@ -10,8 +10,25 @@ const ids = (nodes: Node[] | undefined, out: string[] = []): string[] => {
   return out;
 };
 
+/** The full preview host bundles both generated registries (~5.8 MB); on a
+ * loaded machine its first render can miss nsh's fixed 5 s headless budget
+ * under parallel suite load (`the app rendered nothing in 5 s`). Retry only
+ * that transient first-render timeout, never a real assertion or app error. */
+async function openCanvas() {
+  let lastError: unknown = null;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      return await open("../../preview-canvas.harness.tsx", { width: 1440, height: 900, locale: "zh-CN", localeSettings: { languages: ["zh-CN"] } });
+    } catch (error) {
+      lastError = error;
+      if (!String(error).includes("rendered nothing")) throw error;
+    }
+  }
+  throw lastError;
+}
+
 test("TUI: ?mode=canvas full host — no default-open dialogs, closed triggers exist, Reset returns to browse, counts honest", async () => {
-  const app = await open("../../preview-canvas.harness.tsx", { width: 1440, height: 900, locale: "zh-CN", localeSettings: { languages: ["zh-CN"] } });
+  const app = await openCanvas();
   await app.waitFor("id:canvas-root", { timeout: 30_000 });
   await app.waitFor("id:canvas-card-DeleteDialog", { timeout: 10_000 }).catch(() => {});
   await new Promise((resolve) => setTimeout(resolve, 600));
