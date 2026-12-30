@@ -192,6 +192,9 @@ const hashedFiles = [
   "web/kit/preview/pages-new-preview.test.tsx",
   "web/kit/preview/weight-catalog.test.ts",
   "web/kit/WeightPreview.test.tsx",
+  "web/kit/WeightDeepLinkHarness.tsx",
+  "scripts/kit-gate.sh",
+  ".github/workflows/ci.yml",
   "web/preview-app.tsx",
 ];
 const sourceHashes = Object.fromEntries(

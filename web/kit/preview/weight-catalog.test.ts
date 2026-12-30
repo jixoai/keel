@@ -7,6 +7,7 @@
 // `state:<id>` variants.
 import { expect, test } from "nsh/test";
 import { PREVIEW_STATES as PANEL_STATES } from "../../src/ui/solid-glass";
+import { weightRenderers as exampleWeightRenderers } from "../../src/weights/example/preview";
 import { domainWeightRenderers, weightRendererDomains } from "./weight-renderers.generated";
 import {
   GenericWeightFace,
@@ -105,7 +106,13 @@ test("weight catalog: a domain adapter keyed by Weight id replaces the generic f
   expect(Boolean(example)).toBe(true);
   if (example) {
     expect(weightRendererDomains.includes("example")).toBe(true);
-    expect(typeof domainWeightRenderers[example.id]).toBe("function");
+    // The generated map re-exports the domain's own adapter module (same
+    // function identity), not a copied stub. The live panel test
+    // (`WeightPreview.test.tsx`) mounts that renderer and asserts the
+    // production StatusCard testID while the generic face is absent.
+    const adapter = exampleWeightRenderers[example.id];
+    expect(typeof adapter).toBe("function");
+    expect(domainWeightRenderers[example.id]).toBe(adapter);
     const entry = catalog.entries.find((candidate) => candidate.id === example.id);
     expect(entry?.renderedBy).toContain(`web/src/weights/example/preview.tsx`);
     expect(entry?.runtimeNote).toBeUndefined();

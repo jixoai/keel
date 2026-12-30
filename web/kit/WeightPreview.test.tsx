@@ -33,7 +33,7 @@ test("TUI: ComponentsPreview mounts the sg PreviewPanel on a registered Weight a
   // The production StatusCard's ready face: its own submit and disable actions.
   expect(app.shows("id:weight-example-status-card-submit")).toBe(true);
   expect(app.shows("id:weight-example-status-card-disable")).toBe(true);
-  expect(page).toContain("example.status-card · ready");
+  expect(page).toContain("example.status-card: ready");
   expect(page).toContain("web/src/weights/example/preview.tsx · example.status-card");
   // Review codemap keeps the coverage count computed from the real registry
   // (not the old static page table).
@@ -50,7 +50,7 @@ test("TUI: switching the State picker renders the mapped machine state through t
   await app.press("id:preview-panel-state-picker-select");
   await app.press("text:loading");
   await app.waitUntil(() => app.shows("id:weight-example-status-card-badge"), { timeout: 5000 });
-  await app.waitUntil(() => app.texts().join("\n").includes("example.status-card · submitting"), { timeout: 5000 });
+  await app.waitUntil(() => app.texts().join("\n").includes("example.status-card: submitting"), { timeout: 5000 });
   expect(app.shows("id:weight-example-status-card")).toBe(true);
   // The submitting face has no submit/reset buttons; the real card shows its
   // spinner (aria label from the same state copy) and the submitting key.
@@ -66,7 +66,7 @@ test("TUI: switching the State picker renders the mapped machine state through t
   await app.press("id:preview-panel-state-picker-select");
   await app.press("text:default");
   await app.waitUntil(() => app.shows("id:weight-example-status-card-reset"), { timeout: 5000 });
-  await app.waitUntil(() => app.texts().join("\n").includes("example.status-card · confirmed"), { timeout: 5000 });
+  await app.waitUntil(() => app.texts().join("\n").includes("example.status-card: confirmed"), { timeout: 5000 });
   expect(app.texts().join("\n")).toContain("confirmed → default · default");
   // A failed machine state maps to error: the real StatusCard shows its own
   // failed face (destructive alert + 失败 badge).
@@ -75,13 +75,13 @@ test("TUI: switching the State picker renders the mapped machine state through t
   await app.press("id:preview-panel-state-picker-select");
   await app.press("text:error");
   await app.waitUntil(() => app.shows("id:weight-example-status-card-error"), { timeout: 5000 });
-  expect(app.texts().join("\n")).toContain("example.status-card · failed");
+  expect(app.texts().join("\n")).toContain("example.status-card: failed");
   // The tab mapping still wins for a tab whose mapped state differs from the
   // selected variant: back to loading with the failed variant selected renders
   // the submitting machine state.
   await app.press("id:preview-panel-state-picker-select");
   await app.press("text:loading");
-  await app.waitUntil(() => !app.shows("id:weight-example-status-card-error") && app.texts().join("\n").includes("example.status-card · submitting"), { timeout: 5000 });
+  await app.waitUntil(() => !app.shows("id:weight-example-status-card-error") && app.texts().join("\n").includes("example.status-card: submitting"), { timeout: 5000 });
   expect(app.shows("id:weight-example-status-card-error")).toBe(false);
 });
 
@@ -103,4 +103,19 @@ test("TUI: search narrows the unfiltered review rail including Weight entries (n
   await app.type("label:搜索页面、复合组件、组件或 Weight", "StatusCard");
   await app.waitUntil(() => app.texts().join("\n").includes("StatusCard"), { timeout: 5000 });
   expect(app.shows("id:weight-example-status-card")).toBe(true);
+});
+
+test("TUI: a Weight deep link with ?section keeps the Weight entry selected (never falls back to the first page entry)", async () => {
+  const app = await open("./WeightDeepLinkHarness.tsx", { width: 1440, height: 900, locale: "zh-CN", localeSettings: { languages: ["zh-CN"] } });
+  await app.waitFor("id:preview-panel");
+  await app.waitFor("id:weight-example-status-card", { timeout: 10_000 });
+  expect(app.shows("id:weight-example-status-card")).toBe(true);
+  expect(app.shows("id:weight-generic-example.status-card")).toBe(false);
+  // The Weight selection survived the `?section=pages` query: the bay is the
+  // Weight's real StatusCard, not the first page entry of the pages section.
+  const bay = app.accessibility("id:preview-panel-bay")?.name ?? "";
+  expect(bay).toContain("StatusCard");
+  expect(app.shows("id:preview-panel-rail")).toBe(true);
+  // The review rail still exposes the Weight groups alongside the sections.
+  expect(app.texts().join("\n")).toContain("Weights · example");
 });

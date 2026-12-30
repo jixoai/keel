@@ -19,14 +19,27 @@ const params = new URL(UrlScheme.url() ?? "", "http://local").searchParams;
 /** The review rail: one section filter for the whole manifest + Weight roster. */
 const sectionFilter = signal<PreviewSection | "all">((() => {
   const requested = params.get("section");
-  const entry = COMPONENTS_MANIFEST.find((item) => item.id === params.get("entry"));
-  if (entry) return entry.section;
-  // A Weight deep link (`?entry=books.run`) is not in COMPONENTS_MANIFEST:
-  // keep it visible in the unfiltered catalog instead of falling back to the
-  // first section when a `?section=` is also present.
+  const manifestEntry = COMPONENTS_MANIFEST.find((item) => item.id === params.get("entry"));
+  if (manifestEntry) return manifestEntry.section;
+  // A Weight deep link (`?entry=books.run&section=pages`) asks for a Weight in
+  // a specific section: render the unfiltered catalog (sections + Weight
+  // groups) and seed the Weight selection below, instead of falling back to
+  // the first page entry.
+  const weightLinked = params.get("entry") !== null && weightRegistry().some((meta) => meta.id === params.get("entry"));
+  if (weightLinked && isPreviewSection(requested)) return "all";
   if (!params.get("entry") && isPreviewSection(requested)) return requested;
   return "all";
 })());
+/** The selected entry id from `?entry=` (manifest id or Weight id), if it is
+ * an entry the catalog knows. Used both to scope `?section=` and to seed the
+ * panel/anchor selection on a Weight deep link. */
+const deepLinkedEntry = (() => {
+  const requested = params.get("entry");
+  if (!requested) return undefined;
+  const manifestEntry = COMPONENTS_MANIFEST.find((item) => item.id === requested);
+  if (manifestEntry) return requested;
+  return weightRegistry().some((meta) => meta.id === requested) ? requested : undefined;
+})();
 const scheme = signal<"dark" | "light">(params.get("theme") === "light" ? "light" : "dark");
 const singleOverlayControl = parseOverlayControl(params.toString());
 const buildCatalog = (previewRegistry?: Record<string, unknown>) => buildPreviewCatalog({
@@ -168,8 +181,7 @@ function DefaultReview(props: { previewRegistry?: Record<string, unknown>; previ
   // and a section change resets both the panel and this mirror to the first
   // entry of the new list. A `?entry=` deep link seeds the selection (weight
   // ids included) so the card and bay agree on first paint.
-  const requested = params.get("entry");
-  const initial = entries().find((entry) => entry.id === requested)?.["id"] ?? entries()[0]?.id ?? "";
+  const initial = entries().find((entry) => entry.id === deepLinkedEntry)?.["id"] ?? entries()[0]?.id ?? "";
   const selectedId = signal(initial);
   let lastSection = sectionFilter();
   effect(() => {

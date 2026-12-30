@@ -39,7 +39,7 @@ function StatusCardStatePreview(props: { state: StatusCardState }): JSX.Element 
       controller.dispatch({ type: "fail" });
     }
   });
-  return <StatusCard title="StatusCard" detail={`example.status-card · ${props.state}`} controller={controller} />;
+  return <StatusCard title="StatusCard" detail={`example.status-card: ${props.state}`} controller={controller} />;
 }
 
 export const weightRenderers: Record<string, (props: { variantId: string; state: PreviewStateId }) => JSX.Element> = {

@@ -115,10 +115,16 @@ const CASES: readonly StateCase[] = [
   { entry: "SettingsFrame", state: "default", variant: "home", markers: [{ id: "settings-home" }] },
   { entry: "GonePage", state: "default", variant: "superagent", markers: [{ id: "board-gone" }] },
   { entry: "BooksChapterRoute", state: "default", variant: "identity", markers: [{ id: "identity-chapter" }] },
-  { entry: "SessionStatusPane", state: "default", variant: "ready", markers: [{ id: "session-status-pane" }] },
+  { entry: "SessionStatusPane", state: "default", variant: "ready", markers: [{ id: "session-status-pane" }, { id: "session-status-state" }] },
+  { entry: "SessionStatusPane", state: "loading", variant: "ready", markers: [{ id: "session-status-plugins-loading" }] },
   { entry: "SessionStatusPane", state: "empty", variant: "ready", markers: [{ id: "session-status-pane" }, { text: "还没有打开会话" }, { absentId: "session-status-state" }] },
-  { entry: "AttachmentRow", state: "default", variant: "image", markers: [{ id: "preview-page-attachment" }] },
-  { entry: "AttachmentRow", state: "loading", variant: "image", markers: [{ text: "读取" }] },
+  { entry: "SessionStatusPane", state: "error", variant: "ready", markers: [{ id: "session-status-plugins-error" }, { text: "插件信息暂不可用" }] },
+  { entry: "AttachmentRow", state: "default", variant: "image", markers: [{ id: "preview-page-attachment" }, { id: "attachment-11111111-1111-4111-8111-111111111111" }] },
+  { entry: "AttachmentRow", state: "loading", variant: "image", markers: [{ id: "attachment-state-loading" }] },
+  { entry: "AttachmentRow", state: "empty", variant: "file", markers: [{ id: "attachment-11111111-1111-4111-8111-111111111111" }, { absentId: "attachment-state-loading" }] },
+  { entry: "AttachmentRow", state: "error", variant: "image", markers: [{ id: "attachment-state-error" }, { text: "投影读取失败（示例错误）" }] },
+  { entry: "AttachmentRow", state: "permission-denied", variant: "image", markers: [{ id: "attachment-state-forbidden" }] },
+  { entry: "AttachmentRow", state: "disabled", variant: "image", markers: [{ id: "attachment-state-file-forbidden" }] },
 ];
 
 test("page matrix: every declared state renders its own real face (copy/testIDs, no look-alike default)", async () => {
