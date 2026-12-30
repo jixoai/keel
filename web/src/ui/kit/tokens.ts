@@ -706,7 +706,8 @@ export const typeScale = {
   brand: 16,
   /** 15px — Chinese body copy and session-index titles. */
   base: 15,
-  /** 17px — assistant editorial prose. */
+  /** 17px — editorial column titles / welcome description; the conversation
+   * assistant Markdown body uses `base` (15px, issue #743). */
   prose: 17,
   lg: 18,
   xl: 20,

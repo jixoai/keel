@@ -52,6 +52,43 @@ test("TUI: MessageResponse body uses the 15px standard body scale (issue #743)",
   }
 });
 
+// Issue #743 kept the heading/table/code style block byte-identical to base:
+// measure the rendered heading, inline code and fenced code ranks off the
+// production renderer too, so the spec delta's "Other Markdown block ranks keep
+// their existing scale" rows are actually asserted, not just implied by the
+// token mapping.
+test("TUI: MessageResponse keeps heading, table and code ranks (issue #743)", async () => {
+  const text = [
+    "## 发布检查",
+    "",
+    "正文 `inline` 说明。",
+    "",
+    "```ts",
+    "const ready = true;",
+    "```",
+    "",
+    "| 项目 | 状态 |",
+    "|---|---|",
+    "| 构建 | 通过 |",
+  ].join("\n");
+  const app = await open("../../screens/message-markdown.harness.tsx", {
+    locale: "zh-CN",
+    localeSettings: { languages: ["zh-CN"] },
+    host: { params: { scenario: "response", text } },
+  });
+  await app.waitFor("text:/发布检查/");
+  const heading = app.spanStyle("text:发布检查");
+  const paragraph = app.spanStyle("text:/正文/");
+  const inline = app.spanStyle("text:inline");
+  const fenced = app.spanStyle("text:/const ready/");
+  const cell = app.spanStyle("text:构建");
+  expect(`${heading?.fontSize}/${heading?.lineHeight}`).toBe("20/24");
+  expect(`${paragraph?.fontSize}/${paragraph?.lineHeight}`).toBe("15/24");
+  expect(`${inline?.fontSize}`).toBe("13");
+  expect(`${fenced?.fontSize}/${fenced?.lineHeight}`).toBe("13/21");
+  expect(`${cell?.fontSize}/${cell?.lineHeight}`).toBe("13/21");
+});
+
 test("TUI: TurnRow — completed / failed / waiting / running / interrupted", async () => {
   const completed = await openWeight("turn-row", "completed");
   await completed.waitFor("text:发布检查通过。");

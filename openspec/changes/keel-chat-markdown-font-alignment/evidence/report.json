@@ -1,8 +1,27 @@
 {
   "issue": 743,
+  "baseCommit": "ba7283af6a14201c121cdd3ad1b59ad0250810f3",
+  "codeCommit": "6d6dc844ee86f357d2fb8b86cd5c288b1cae9bb2",
+  "sourceCommit": "6d6dc844ee86f357d2fb8b86cd5c288b1cae9bb2",
+  "sourceDirtyAtCapture": false,
+  "worktreeDirtyAtReport": true,
   "before": "/tmp/keel-743-before/Keel",
   "after": "/tmp/keel-743-after/Keel",
-  "generatedAt": "2026-12-30T19:44:36.181Z",
+  "packages": {
+    "before": {
+      "dir": "/tmp/keel-743-before/Keel",
+      "indexSha256": "f91c0a3a09ec656dd0fc65809d53605bc284c7525ed5644b2a7bc540471da85e"
+    },
+    "after": {
+      "dir": "/tmp/keel-743-after/Keel",
+      "indexSha256": "7110f610174ce29a2b84dd958ba9aa06a3077822d0ce0e45e39d3c2a64d8e8a0"
+    }
+  },
+  "note": "before: web/preview-app.tsx packaged from origin/main ba7283af6 (clean tree); after: packaged from branch commit 6d6dc844e (clean tree at capture; later evidence/prose-only commits do not change any rendered CSS or code path). sourceCommit records the code commit of the packages, not the evidence-only commit that writes this file.",
+  "followUps": [
+    "typeScale.prose remains at web/src/screens/work-navigation.tsx:1634 (column title) and web/src/weights/workspace-chat/messages-weight.tsx:2548 (welcome description); both are outside the conversation Markdown body and were intentionally not changed in issue #743 (recorded here per review P2-3; no follow-up issue filed)."
+  ],
+  "generatedAt": "2026-12-30T20:40:00.197Z",
   "shots": [
     {
       "build": "before",

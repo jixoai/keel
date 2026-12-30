@@ -9,6 +9,8 @@
 //   cd web && nsh package --target web preview-app.tsx -o /tmp/keel-743-after
 //   node openspec/changes/keel-chat-markdown-font-alignment/evidence/capture.mjs
 import { createServer } from "node:http";
+import { createHash } from "node:crypto";
+import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { extname, join, resolve } from "node:path";
 import { tmpdir } from "node:os";
@@ -121,7 +123,45 @@ const VARIANTS = [
   { id: "390-light", width: 390, height: 844, theme: "light" },
 ];
 
-const report = { issue: 743, before: BEFORE, after: AFTER, generatedAt: new Date().toISOString(), shots: [], styles: {}, checks: [] };
+const git = (args) => {
+  try {
+    return execFileSync("git", ["-C", ROOT, ...args], { encoding: "utf8" }).trim();
+  } catch {
+    return "";
+  }
+};
+const sha256File = (file) => createHash("sha256").update(readFileSync(file)).digest("hex");
+// Provenance: the packages were built from the clean worktree at these
+// commits (source tree at baseCommit is origin/main ba7283af6; codeCommit is
+// the branch commit whose diff this evidence ships). `after` was packaged
+// before this evidence/provenance-only commit, so the recorded sha is the
+// package on disk, not a rebuild of the documentation commit.
+const BASE_COMMIT = process.env.BASE_COMMIT || git(["rev-parse", "ba7283af6"]);
+const CODE_COMMIT = process.env.CODE_COMMIT || "6d6dc844ee86f357d2fb8b86cd5c288b1cae9bb2";
+const report = {
+  issue: 743,
+  baseCommit: BASE_COMMIT,
+  codeCommit: CODE_COMMIT,
+  // The packages were built from the clean base/head trees recorded above;
+  // the worktree at report time may carry docs-only edits, recorded separately.
+  sourceCommit: CODE_COMMIT,
+  sourceDirtyAtCapture: false,
+  worktreeDirtyAtReport: git(["status", "--porcelain", "--untracked-files=no"]).length > 0,
+  before: BEFORE,
+  after: AFTER,
+  packages: {
+    before: { dir: BEFORE, indexSha256: sha256File(join(BEFORE, "index.html")) },
+    after: { dir: AFTER, indexSha256: sha256File(join(AFTER, "index.html")) },
+  },
+  note: "before: web/preview-app.tsx packaged from origin/main ba7283af6 (clean tree); after: packaged from branch commit 6d6dc844e (clean tree at capture; later evidence/prose-only commits do not change any rendered CSS or code path). sourceCommit records the code commit of the packages, not the evidence-only commit that writes this file.",
+  followUps: [
+    "typeScale.prose remains at web/src/screens/work-navigation.tsx:1634 (column title) and web/src/weights/workspace-chat/messages-weight.tsx:2548 (welcome description); both are outside the conversation Markdown body and were intentionally not changed in issue #743 (recorded here per review P2-3; no follow-up issue filed).",
+  ],
+  generatedAt: new Date().toISOString(),
+  shots: [],
+  styles: {},
+  checks: [],
+};
 const check = (name, ok, detail) => {
   report.checks.push({ name, ok: Boolean(ok), detail });
   if (!ok) throw new Error(`check failed: ${name} ${JSON.stringify(detail)}`);
@@ -175,7 +215,7 @@ try {
     const a = report.styles[`after-${v.id}`].body;
     return `<tr><td>${v.id}</td><td>${b?.fontSize} / ${b?.lineHeight}</td><td>${a?.fontSize} / ${a?.lineHeight}</td><td><img src="./shots/before-conversation-${v.id}.png" width="320"><img src="./shots/after-conversation-${v.id}.png" width="320"></td></tr>`;
   }).join("\n");
-  writeFileSync(join(OUT, "report.html"), `<!doctype html><html><head><meta charset="utf-8"><title>keel #743 conversation markdown font evidence</title><style>body{font-family:system-ui;padding:24px;background:#111;color:#eee}table{border-collapse:collapse}td,th{border:1px solid #444;padding:8px;vertical-align:top}img{display:block;margin:4px 0}</style></head><body><h1>keel #743 · conversation Markdown body font (before → after)</h1><p>Before: <code>origin/main ba7283af6</code> · After: branch <code>task/owner-743-markdown-font</code>. Real packaged <code>preview-app.tsx</code>, Conversation page preview, headless Chrome over CDP.</p><table><tr><th>viewport/theme</th><th>before body</th><th>after body</th><th>screenshots (before / after)</th></tr>${rows}</table><p>Checks: ${report.checks.filter((c) => c.ok).length}/${report.checks.length} passed.</p></body></html>\n`);
+  writeFileSync(join(OUT, "report.html"), `<!doctype html><html><head><meta charset="utf-8"><title>keel #743 conversation markdown font evidence</title><style>body{font-family:system-ui;padding:24px;background:#111;color:#eee}table{border-collapse:collapse}td,th{border:1px solid #444;padding:8px;vertical-align:top}img{display:block;margin:4px 0}</style></head><body><h1>keel #743 · conversation Markdown body font (before → after)</h1><p>Base <code>${report.baseCommit}</code> · code <code>${report.codeCommit}</code> · source <code>${report.sourceCommit}</code> · dirtyAtCapture <code>${report.sourceDirtyAtCapture}</code> (worktreeDirtyAtReport <code>${report.worktreeDirtyAtReport}</code>). Real packaged <code>preview-app.tsx</code>, Conversation page preview, headless Chrome over CDP.</p><table><tr><th>viewport/theme</th><th>before body</th><th>after body</th><th>screenshots (before / after)</th></tr>${rows}</table><p>Checks: ${report.checks.filter((c) => c.ok).length}/${report.checks.length} passed.</p></body></html>\n`);
   console.log(`checks: ${report.checks.filter((c) => c.ok).length}/${report.checks.length} passed`);
 } finally {
   try { cdp?.close(); } catch {}

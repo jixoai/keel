@@ -26,19 +26,24 @@ conversation body: the conversation markdown MUST align to the standard body
   `typeScale.base` (15px) with `Math.round(15 * lineHeight.normal)` (24px)
   leading — the same pairing as the user message and composer body. `compact`
   (reasoning) stays `typeScale.caption` (13px).
-- The computed body scale/leading moves into an exported pure helper
-  `messageMarkdownTypography(compact)` in the Weight module, consumed by both
-  `root` and `paragraph` styles and asserted by tests (TUI/TUI `spanStyle` and
-  a pure unit test), so a revert to `prose` fails a test.
-- Headings keep the existing scale (h1 2xl 28, h2 xl 20, h3 lg 18, h4/h5 base
-  15, h6 caption 13) which remains a coherent hierarchy above a 15px body; code
-  blocks and table cells stay `caption` 13; inline code stays monospace.
+- The computed body scale/leading lives in an exported pure helper
+  `messageMarkdownTypography(compact)` (`web/src/weights/workspace-chat/message-markdown-typography.ts`),
+  consumed by both `root` and `paragraph` styles and asserted by tests
+  (`spanStyle` in the TUI suite and a pure unit test), so a revert to `prose`
+  fails a test.
+- Other Markdown block styles are untouched: headings keep the existing ladder
+  (h1 2xl 28, h2 xl 20, h3 lg 18, h4/h5 base 15 — equal to the body, h6
+  caption 13 — below the body; hierarchy is carried by h1–h3), table cells and
+  fenced code blocks remain `caption` 13, and inline code stays 13px monospace
+  (nsh `CODE_SIZE`, the weight sets no fontSize). The style block for these is
+  unchanged from `ba7283af6`.
 - `work-navigation.tsx`'s column title and `messages-weight.tsx`'s welcome
   description also read `typeScale.prose` today. They are outside the
-  conversation markdown body; this change records them as follow-up rather than
+  conversation markdown body; this change records the deferral in
+  `evidence/README.md` ("Deferred") and `report.json.followUps` rather than
   altering unrelated surfaces (the issue asks to align the markdown body, and
   changing the welcome description or column header would alter unrelated
-  screens' hierarchy without an Owner ruling).
+  screens' hierarchy without an Owner ruling). No follow-up issue was filed.
 - A `chat-markdown` spec delta pins the conversation Markdown body to
   `typeScale.base` (15) with `lineHeight.normal` (24) on non-compact and
   `typeScale.caption` on compact.
@@ -50,7 +55,9 @@ conversation body: the conversation markdown MUST align to the standard body
 - No change to the streaming parser (`chat-markdown.ts`), code block copy
   bytes, tables, links, or the TUI plain-text row (`typeScale.base` already).
 - No change to `work-navigation.tsx:1634` / `messages-weight.tsx:2548` prose
-  uses in this change (documented as P2 follow-up in evidence/report).
+  uses in this change; the deferral is recorded in
+  `evidence/README.md` ("Deferred") and `report.json.followUps` (no follow-up
+  issue filed).
 - No change to the top veil constant (`conversation-weight.tsx:449`): the
   tallest line box remains h1 34px, so `TRANSCRIPT_MAX_LINE_BOX = 34` still
   bounds every rendered line box (body shrinks, headings unchanged).
@@ -61,5 +68,6 @@ conversation body: the conversation markdown MUST align to the standard body
   size == `typeScale.base` (15) and line height == 24 (rounded
   `typeScale.base * lineHeight.normal`), for both streaming and settled.
 - Reasoning (`compact`) remains `typeScale.caption` 13.
-- Headings remain 28/20/18/15/15/13; table cells and code blocks remain 13.
+- Headings remain 28/20/18/15/15/13 (h4/h5 equal the body, h6 below it); table
+  cells, fenced code blocks and inline code remain 13px.
 - No i18n or layout regression in conversation/message TUI suites.

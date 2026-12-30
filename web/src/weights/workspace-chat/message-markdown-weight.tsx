@@ -19,9 +19,6 @@ import { createDerivedController } from "./runtime";
 import { machine as messageResponseMachine, messageResponseStateOf, type MessageResponseState } from "./message-markdown.machine";
 import { messageMarkdownTypography } from "./message-markdown-typography";
 
-export { messageMarkdownTypography } from "./message-markdown-typography";
-export type { MessageMarkdownTypography } from "./message-markdown-typography";
-
 /** A fenced block's built-in copy action (the label is its accessible name
  * and its visible face on targets without a pointer). */
 const CODE_ACTIONS = [{ id: "copy", label: "复制代码" }];
