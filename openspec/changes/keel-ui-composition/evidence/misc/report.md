@@ -2,7 +2,7 @@
 
 - Branch: `task/weights-misc-cleanup` (PR #740)
 - Base commit: `876166eff` (origin/main; rebased)
-- Code commit: `16ad8de79a3477b0389c555b2b1861ae2807addf`
+- Code commit: `ab736c3e12ce1d45a1ec1e521652cfae99715214`
 - Domains touched: `web/src/weights/books/` (+10 machines) and `web/src/weights/workspace-nav/` (+5 machines); 15 machines, 95 registered weights total (6 domains).
 - Screens: `web/App.tsx`, `web/src/screens/{cli-capability,command-palette,delete-dialog,login,plugins,sandbox-grants,sandbox-tree,system-bar,workspace-columns}.tsx` (+ `command-palette-states.harness.tsx`).
 - Generated: 2026-12-30

@@ -2,7 +2,7 @@
 
 - Branch: `task/weights-misc-cleanup` (PR #740 misc lane; supersedes the base `refactor/weights-workspace-nav` snapshot below which described 12 machines on base `c9b6e552a`)
 - Base commit: `876166eff` (origin/main; rebased)
-- Code commit: `PENDING_HEAD`
+- Code commit: `ab736c3e12ce1d45a1ec1e521652cfae99715214`
 - Domain: `web/src/weights/workspace-nav/` (17 pure machines — the 12 base machines + misc lane `app-shell`, `single-screen`, `side-pane`, `toasts`, `workspace-widths`; manifest, facts-driven kit faces, fixtures, domain runtime seam) + 5 base screens + `workspace-columns.tsx` / `App.tsx` shell consumers.
 - Generated: 2026-12-30
 

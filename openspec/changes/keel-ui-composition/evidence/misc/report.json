@@ -4,7 +4,7 @@
   "issue": 717,
   "pr": 740,
   "branch": "task/weights-misc-cleanup",
-  "codeCommit": "16ad8de79a3477b0389c555b2b1861ae2807addf",
+  "codeCommit": "ab736c3e12ce1d45a1ec1e521652cfae99715214",
   "baseCommit": "876166eff4c5b5cc84452ee9e47fbe8c1288e1e2",
   "weights": {
     "books": [
@@ -17,10 +17,16 @@
           "idle",
           "local-entry",
           "required",
+          "required-submitting",
+          "required-error",
           "bootstrap",
+          "bootstrap-submitting",
+          "bootstrap-error",
           "must-change",
-          "submitting",
-          "error"
+          "must-change-submitting",
+          "must-change-error",
+          "local-submitting",
+          "local-error"
         ]
       },
       {
@@ -188,6 +194,11 @@
       "books": "books/books.tui.test.tsx 39 passed",
       "commands": "commands.tui.test.tsx 8 passed",
       "appShell": "app-shell-s2a.tui.test.tsx 12 passed"
+    },
+    "stateSeam": {
+      "file": "web/src/weights/books/misc-state.test.ts",
+      "cases": 4,
+      "result": "4 passed"
     }
   },
   "gates": {
@@ -231,5 +242,19 @@
     "sandbox-tree.tsx/plugins.tsx keep module-level token counters and fetch/ticket effects unchanged in behavior.",
     "ui-doctrine reports 2 pre-existing resolved entries elsewhere; untouched."
   ],
-  "generatedAt": "2026-12-30"
+  "generatedAt": "2026-12-30",
+  "reviewFixes": [
+    "P1 plugin webview-error face renders (pluginPageFaceOf; webview-error exclusive face)",
+    "P1 palette query single owner in palette-state; open/close clear it",
+    "P2 keyed plugin tickets per plugin id",
+    "P2 workspace widths per mount (createWorkspaceWidthsInputs; fresh unmeasured)",
+    "P2 workspace-widths machine drives mount policy + dispatches measured/restored",
+    "P2 action-outcome tone read from machine state (copyToneOf)",
+    "P2 plugin-builtin face drives badge/disabled/retry/label",
+    "P2 login per-form submitting/error states drive form faces",
+    "P2 sandbox grants faces gate on current target; retry uses current target",
+    "P2 composition lint screen-weight-input rule + login-state/widths-state factories",
+    "P2 evidence books/workspace-nav counts updated (21/17 machines, 95 weights)",
+    "P3 dead code removed"
+  ]
 }
