@@ -16,10 +16,10 @@ console/page 错误 0、横向溢出 0）。截图只作事实记录，不替代
 
 | # | 问题 | 证据（file:line） | 观察 |
 |---|---|---|---|
-| A1 | **同一屏中英混排**：外壳串走 `t()`，工作区/欢迎/输入区硬编码中文；系统为英文时顶栏、侧栏、面板是英文，主区是中文 | `web/src/ui/locale.ts:1-49`（跟随系统）；`web/src/screens/books/shell.tsx:52-53,145`；`web/src/screens/work-navigation.tsx:95,1035-1047,1071-1097`；`web/src/screens/messages.tsx:2344-2368` | `workspace-list-1280-dark.png`、`conversation-390-dark.png`：顶栏 "KEEL Work"，列表标题「工作」、按钮「新建」、标签 "Bots/Projects/Sessions"。英文用户无法获得一致界面 |
+| A1 | **同一屏中英混排**：外壳串走 `t()`，工作区/欢迎/输入区硬编码中文；系统为英文时顶栏、侧栏、面板是英文，主区是中文 | `web/src/ui/locale.ts:1-49`（跟随系统）；`web/src/weights/books/shell.tsx`（审计时 f72f4caa 的 `screens/books/shell.tsx:52-53,145`）；`web/src/screens/work-navigation.tsx:95,1035-1047,1071-1097`；`web/src/screens/messages.tsx:2344-2368` | `workspace-list-1280-dark.png`、`conversation-390-dark.png`：顶栏 "KEEL Work"，列表标题「工作」、按钮「新建」、标签 "Bots/Projects/Sessions"。英文用户无法获得一致界面 |
 | A2 | **390 顶栏面包屑被截成单字**：会话打开时顶栏塞入 `Work > <会话名>`，被右侧四个图标挤成 `Work > 发` | `web/src/screens/system-bar.tsx:236-294`；`padLeft/Right` `:128-150` | `conversation-390-dark.png` 顶部 |
 | A3 | **设置首页 1280 重复导航**：`/settings` 同时渲染分组栏、分组二级栏、以及内容卡里重复的六个分组卡片 | `web/src/screens/settings-frame.tsx:58-60,144-176,371,388-490` | `settings-1280-dark.png`：三列中第二列与第三列语义重复，首屏像三层导航叠在一起 |
-| A4 | **一级导航选中态过弱**：选中仅浅色药丸底（light 下与背景差 < 2% 亮度），无当前位置的纵向标记；caption 极小 | `web/src/screens/books/shell.tsx:56-99,112-180`；`web/theme.json` `sidebar-accent` | `workspace-list-1280-dark.png` / `-light.png`；390 底部栏同理（`shell.tsx:196-275`） |
+| A4 | **一级导航选中态过弱**：选中仅浅色药丸底（light 下与背景差 < 2% 亮度），无当前位置的纵向标记；caption 极小 | `web/src/weights/books/shell.tsx`（审计时 f72f4caa 的 `screens/books/shell.tsx:56-99,112-180`）；`web/theme.json` `sidebar-accent` | `workspace-list-1280-dark.png` / `-light.png`；390 底部栏同理（审计时 f72f4caa 的 `shell.tsx:196-275`） |
 | A5 | **顶栏动作平铺**：桌面端 4 个图标动作（声音/通知/主题/命令）与文字标记、面包屑同权；390 仍保留 4 个图标 | `web/src/screens/system-bar.tsx:300-420` | `workspace-list-390-dark.png` 顶栏 |
 
 ### 0.2 工作区 / 会话索引
@@ -45,7 +45,7 @@ console/page 错误 0、横向溢出 0）。截图只作事实记录，不替代
 | # | 问题 | 证据（file:line） | 观察 |
 |---|---|---|---|
 | D1 | **看板首屏工具层堆叠**：主状态 Tab、子状态 Tab、5 个筛选 Select、归档按钮占满上半屏；1280 头部右侧半屏空 | `web/src/screens/board/queue.tsx:87-140`；`web/src/screens/board/page.tsx` | `board-1280-dark.png`、`board-390-dark.png`：390 列表前有三行筛选，行内元信息换行不齐 |
-| E1 | **员工/团队表信息质量低**：主列展示裸 Bot ID 副行；常驻「最近活动」空列并附解释长句；表头/行分隔弱、大片空画布 | `web/src/screens/books/bots.tsx:470-506`；`teams.tsx` | `bots-1280-dark.png`、`teams-1280-dark.png` |
+| E1 | **员工/团队表信息质量低**：主列展示裸 Bot ID 副行；常驻「最近活动」空列并附解释长句；表头/行分隔弱、大片空画布 | `web/src/weights/books/bots.tsx`（审计时 f72f4caa 的 `screens/books/bots.tsx:470-506`）；`web/src/weights/books/teams.tsx` | `bots-1280-dark.png`、`teams-1280-dark.png` |
 | E2 | **Light 模式平面差不足**：sidebar `#edf1e9` / background `#f7f8f5` / panel `#f0f3ee` 彼此接近，选中底 `#dce9d9` 弱；无边框的输入/导航边界靠猜 | `web/theme.json` light 组 | `workspace-list-1280-light.png`、`conversation-1280-light.png` |
 
 **保留的优点**：语义令牌 + 能力门 `can()`；720px 阅读列；v2 字号体系（15/17/13/40）；

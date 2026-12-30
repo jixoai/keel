@@ -5,7 +5,7 @@
 // fails here instead of shipping an unreadable sidebar.
 import { setColorScheme, token } from "nsh";
 import { expect, test } from "nsh/test";
-import booksShellSourceUrl from "../../../screens/books/shell.tsx?url";
+import booksShellSourceUrl from "../../../weights/books/shell.tsx?url";
 import systemBarSourceUrl from "../../../screens/system-bar.tsx?url";
 import materialsSourceUrl from "./materials.ts?url";
 import {
@@ -171,7 +171,7 @@ test("every resolveShellMaterial call passes the host's version", async () => {
 
 test("the deleted product bar/books shell files no longer resolve Keel shell materials", async () => {
   for (const [name, url] of [
-    ["screens/books/shell.tsx", booksShellSourceUrl],
+    ["weights/books/shell.tsx", booksShellSourceUrl],
     ["screens/system-bar.tsx", systemBarSourceUrl],
   ] as const) {
     const response = await fetch(url);

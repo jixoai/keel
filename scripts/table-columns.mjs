@@ -32,10 +32,10 @@ const DEFAULT_WEB = path.resolve(HERE, "../web");
 const TABLE_LAYOUT = "src/ui/kit/components/table-layout.ts";
 const TABLE = "src/ui/kit/components/table.tsx";
 const SCREENS = [
-  { file: "src/screens/books/teams.tsx", name: "teams" },
-  { file: "src/screens/books/accounts.tsx", name: "accounts" },
-  { file: "src/screens/books/groups.tsx", name: "groups" },
-  { file: "src/screens/books/records.tsx", name: "records" },
+  { file: "src/weights/books/teams.tsx", name: "teams" },
+  { file: "src/weights/books/accounts.tsx", name: "accounts" },
+  { file: "src/weights/books/groups.tsx", name: "groups" },
+  { file: "src/weights/books/records.tsx", name: "records" },
 ];
 const lineOf = (source, index) => source.slice(0, index).split("\n").length;
 

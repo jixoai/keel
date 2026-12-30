@@ -9,6 +9,7 @@ import { store } from "../../data/store";
 import { NativeAdminGateWeight } from "./native-admin-gate";
 import { ConnectionNoticeWeight } from "./connection-notice";
 import { ConfirmDialogWeight } from "./confirm-dialog";
+import { LiveBadgeWeight } from "./live-badge-weight";
 
 void restoreAppearance();
 store.skipBootForTest();
@@ -41,6 +42,23 @@ function Body(props: { weight: string; state: string }) {
       store.connection.set({ status: status as never, lastSeq: 0 });
     });
     return <ConnectionNoticeWeight />;
+  }
+  if (weight() === "live-badge") {
+    // The badge derives from the transport facts; the harness sets the store's
+    // mode/connection the same way a live connection would.
+    effect(() => {
+      if (state() === "offline") {
+        store.mode.set("offline");
+        store.connection.set({ status: "open", lastSeq: 0 });
+      } else if (state() === "degraded") {
+        store.mode.set("http");
+        store.connection.set({ status: "connecting", lastSeq: 0 });
+      } else {
+        store.mode.set("http");
+        store.connection.set({ status: "open", lastSeq: 0 });
+      }
+    });
+    return <LiveBadgeWeight labels={{ live: "实时", degraded: "重连中", offline: "离线" }} />;
   }
   if (weight() === "confirm-dialog") {
     // The harness owns the question store a real screen would: confirming (or

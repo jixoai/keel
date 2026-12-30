@@ -715,17 +715,17 @@ function coverage(report) {
       pointer: afterShots[0] ?? "",
     },
     {
-      file: "web/src/screens/books/shell.tsx",
+      file: "web/src/weights/books/shell.tsx",
       evidence: "after shots: desktop expanded/collapsed, phone bar and 更多 sheet",
       pointer: afterShots.find((file) => file.includes("more-sheet")) ?? "",
     },
     {
-      file: "web/src/screens/books/nav-model.ts",
+      file: "web/src/weights/books/nav-model.ts",
       evidence: "src/screens/books/nav-model.test.ts (7 cases) + phone bar shot",
       pointer: "nav-model.test.ts",
     },
     {
-      file: "web/src/screens/books/nav-state.ts",
+      file: "web/src/weights/books/nav-state.ts",
       evidence: "App.tui.test.tsx: the collapse/restore and persistence case",
       pointer: "App.tui.test.tsx",
     },

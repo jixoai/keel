@@ -66,12 +66,12 @@ Extraction targets for page-fitted components: `attachment`, `bubble`, `code-blo
 | checkbox | Checkbox | covered | `Checkbox` — `web/src/ui/kit/components/checkbox.tsx:25` | — | No |
 | code-block | MessageResponse code block | page-fitted | `TextView` markdown blocks with copy action — `web/src/screens/message-markdown.tsx:76`, `:83` | Extract to kit | Yes |
 | collapsible | Collapsible | covered | `Collapsible` — `web/src/ui/kit/components/collapsible.tsx:33` | — | No |
-| collapsing-header | CollapsingHeader | missing | None; only sticky group headers — `web/src/screens/books/groups.tsx:744` | P1 | No |
+| collapsing-header | CollapsingHeader | missing | None; only sticky group headers — `web/src/weights/books/groups.tsx:745` | P1 | No |
 | color-picker | ColorPicker | missing | None | P2 | No |
 | combobox | Combobox | covered | `Combobox` — `web/src/ui/kit/components/combobox.tsx:36` | — | No |
 | command | Command | covered | `Command` — `web/src/ui/kit/components/command.tsx:119` | — | No |
 | context-menu | ContextMenu | covered | `ContextMenu` — `web/src/ui/kit/components/context-menu.tsx:31` | — | No |
-| data-table | DataTable | missing | `Table` + filter only — `web/src/screens/books/records.tsx:469`; no sortable/resizable columns | P1 | No |
+| data-table | DataTable | missing | `Table` + filter only — `web/src/weights/books/records.tsx:610`; no sortable/resizable columns | P1 | No |
 | date-picker | DatePicker | missing | None | P1 | Yes |
 | dialog | Dialog | covered | `Dialog` — `web/src/ui/kit/components/dialog.tsx:53` | — | No |
 | diff-view | DiffView | missing | None | P1 | No |
@@ -108,7 +108,7 @@ Extraction targets for page-fitted components: `attachment`, `bubble`, `code-blo
 | rating | Rating | missing | None | P2 | Yes |
 | refresh-indicator | RefreshIndicator | missing | Retry button only — `web/src/screens/session-list.tsx:424` | P2 | No |
 | resizable | ResizablePanelGroup | covered | `ResizablePanelGroup` — `web/src/ui/kit/layout/resizable.tsx:177` | — | No |
-| rich-editor | RichEditor | page-fitted | `RichEditor` — `web/src/screens/composer.tsx:825`; `web/src/screens/books/persona-editor.tsx:83` | Extract to kit | No |
+| rich-editor | RichEditor | page-fitted | `RichEditor` — `web/src/screens/composer.tsx:825`; `web/src/weights/books/persona-editor.tsx:83` | Extract to kit | No |
 | scrollbar | ScrollArea | covered | `ScrollArea` — `web/src/ui/kit/components/scroll-area.tsx:23`; native indicator, no standalone themed hover bar | — | No |
 | segmented-control | Segmented | covered | `Segmented` — `web/src/ui/kit/components/segmented.tsx:34` | — | No |
 | select | Select | covered | `Select` — `web/src/ui/kit/components/select.tsx:37` | — | No |
@@ -136,4 +136,4 @@ Extraction targets for page-fitted components: `attachment`, `bubble`, `code-blo
 | toolbar | Toolbar | covered | `Toolbar` / `ToolbarGroup` / `ToolbarOverflow` — `web/src/ui/kit/components/toolbar.tsx:324`, `:353`, `:469`; overflow heading is sg `MenuSectionHeading` | — | Yes |
 | tooltip | Tooltip | covered | `Tooltip` — `web/src/ui/kit/components/tooltip.tsx:28` | — | No |
 | trace | ToolRow | page-fitted | Agent step rows — `web/src/screens/messages.tsx:400`; `ReasoningBlock` at `:256` | Extract to kit | No |
-| tree | SandboxRow | page-fitted | Tree rows — `web/src/screens/sandbox-tree.tsx:187`; `web/src/screens/books/task-panel.tsx:257` | Extract to kit | Yes |
+| tree | SandboxRow | page-fitted | Tree rows — `web/src/screens/sandbox-tree.tsx:187`; `web/src/weights/books/task-panel.tsx:257` | Extract to kit | Yes |

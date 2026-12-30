@@ -639,6 +639,13 @@ function scanWeb(webDir) {
   for (const file of walk(screens)) {
     violations.push(...scanSource(file, path.join(displayRoot, path.relative(screens, file))));
   }
+  const weights = path.join(webDir, "src", "weights");
+  if (fs.existsSync(weights)) {
+    const weightsRoot = path.join(path.basename(webDir), "src", "weights");
+    for (const file of walk(weights)) {
+      violations.push(...scanSource(file, path.join(weightsRoot, path.relative(weights, file))));
+    }
+  }
   const appEntry = path.join(webDir, "App.tsx");
   if (fs.existsSync(appEntry)) {
     violations.push(...scanSource(appEntry, path.join(path.basename(webDir), "App.tsx")));
@@ -880,7 +887,7 @@ function main() {
     console.log(`${violation.file}:${violation.line} ${violation.rule} ${violation.reason}`);
   }
   if (violations.length > 0) {
-    console.log(`ui-alignment: ${violations.length} violation(s) in ${path.join(path.basename(args.web), "src", "screens")} and ${path.join(path.basename(args.web), "App.tsx")}`);
+    console.log(`ui-alignment: ${violations.length} violation(s) in ${path.join(path.basename(args.web), "src", "screens")}, ${path.join(path.basename(args.web), "src", "weights")} and ${path.join(path.basename(args.web), "App.tsx")}`);
     return 1;
   }
   console.log("ui-alignment: clean — field controls derive one height, composites draw one shell, and form fields use size=\"field\"");

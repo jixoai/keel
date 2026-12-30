@@ -17,6 +17,21 @@ import { machine as systemBarMachine, systemBarStateOf } from "./system-bar.mach
 import { machine as dialogMachine, dialogStateOf } from "./dialog.machine";
 import { machine as authGateMachine, authGateStateOf } from "./auth-gate.machine";
 import { PREVIEW_STATES } from "../../ui/solid-glass";
+import { machine as sheetMachine } from "./sheet.machine";
+import { machine as toggleMachine } from "./toggle.machine";
+import { machine as actionMachine, actionStateOf } from "./action.machine";
+import { machine as noticeMachine, noticeStateOf } from "./notice.machine";
+import { machine as accountsSectionMachine } from "./accounts-section.machine";
+import { machine as botsSectionMachine } from "./bots-section.machine";
+import { machine as teamsSectionMachine } from "./teams-section.machine";
+import { machine as inspectorTabMachine } from "./inspector-tab.machine";
+import { machine as recordsFilterMachine } from "./records-filter.machine";
+import { machine as navPrefMachine } from "./nav-pref.machine";
+import { machine as liveBadgeMachine, liveBadgeStateOf } from "./live-badge.machine";
+import { machine as pluginTopBandMachine, pluginTopBandStateOf } from "./plugin-top-band.machine";
+import { machine as formDialogMachine, formDialogStateOf } from "./form-dialog.machine";
+import { machine as checksMachine, checksStateOf } from "./checks.machine";
+import { machine as foldMachine } from "./fold.machine";
 
 const MACHINES: Array<{ id: string; initial: string; states: readonly string[]; transition: (state: any, event: any) => { state: string; error?: string } }> = [
   chromeMachine,
@@ -30,6 +45,21 @@ const MACHINES: Array<{ id: string; initial: string; states: readonly string[]; 
   systemBarMachine,
   dialogMachine,
   authGateMachine,
+  sheetMachine,
+  toggleMachine,
+  actionMachine,
+  noticeMachine,
+  accountsSectionMachine,
+  botsSectionMachine,
+  teamsSectionMachine,
+  inspectorTabMachine,
+  recordsFilterMachine,
+  navPrefMachine,
+  liveBadgeMachine,
+  pluginTopBandMachine,
+  formDialogMachine,
+  checksMachine,
+  foldMachine,
 ];
 
 test("every machine: states non-empty, include initial, and manifest maps each state to a PreviewStateId", () => {
@@ -71,9 +101,24 @@ test("every machine: total transition — every state × event type yields a dec
     "books.system-bar": { type: "facts", facts: { workspace: true, hasActiveSession: true, status: "closed" } },
     "books.dialog": { type: "facts", open: true, busy: false, failed: false },
     "books.auth-gate": { type: "facts", facts: { nativeShell: true, mode: "checking", auth: "unknown" } },
+    "books.sheet": { type: "facts", open: true },
+    "books.toggle": { type: "facts", value: true },
+    "books.action": { type: "facts", busy: true, error: false },
+    "books.notice": { type: "facts", tone: "success" },
+    "books.accounts-section": { type: "select", value: "groups" },
+    "books.bots-section": { type: "select", value: "work" },
+    "books.teams-section": { type: "select", value: "mission" },
+    "books.inspector-tab": { type: "select", value: "tools" },
+    "books.records-filter": { type: "set", value: "kind" },
+    "books.nav-pref": { type: "restored", value: true },
+    "books.live-badge": { type: "facts", facts: { offline: false, status: "open" } },
+    "books.plugin-top-band": { type: "facts", facts: { panelCount: 1, contributionCount: 0, unavailableCount: 0 } },
+    "books.form-dialog": { type: "facts", facts: { open: true, busy: true, error: false, done: false } },
+    "books.checks": { type: "facts", facts: { required: 2, checked: 1 } },
+    "books.fold": { type: "facts", open: true },
   };
   for (const machine of MACHINES) {
-    const events: Array<{ type: string }> = [
+    const events: Array<Record<string, unknown>> = [
       { type: "request" },
       { type: "dismiss" },
       { type: "begin" },
@@ -83,7 +128,17 @@ test("every machine: total transition — every state × event type yields a dec
       { type: "close" },
       { type: "query-change" },
       { type: "retry" },
-      factful[machine.id] as { type: string },
+      { type: "toggle" },
+      { type: "set", value: true },
+      { type: "select", value: "overview" },
+      { type: "reset" },
+      { type: "copy" },
+      { type: "copy-done", ok: true },
+      { type: "restored", value: true },
+      { type: "invalid", detail: "x" },
+      { type: "finish" },
+      { type: "reject", detail: "x" },
+      factful[machine.id] as Record<string, unknown>,
     ];
     for (const state of machine.states) {
       for (const event of events) {
@@ -300,6 +355,121 @@ test("auth gate: web login vs native checking/offline/unavailable, retry effect"
   expect(authGateMachine.transition("native-checking", { type: "facts", facts: { nativeShell: true, mode: "http", auth: "required" } }).state).toBe("native-unavailable");
   expect(authGateMachine.transition("native-checking", { type: "facts", facts: { nativeShell: false, mode: "http", auth: "required" } }).state).toBe("web-login");
   expect(authGateMachine.transition("native-checking", { type: "facts", facts: { nativeShell: true, mode: "checking", auth: "unknown" } }).state).toBe("native-checking");
+});
+
+test("sheet, toggle, action, notice: machine states and rejected paths", () => {
+  expect(sheetMachine.transition("closed", { type: "open" }).state).toBe("open");
+  expect(sheetMachine.transition("open", { type: "open" }).error).toBe("already-open");
+  expect(sheetMachine.transition("open", { type: "close" }).state).toBe("closed");
+  expect(sheetMachine.transition("closed", { type: "close" }).error).toBe("already-closed");
+  expect(sheetMachine.transition("closed", { type: "toggle" }).state).toBe("open");
+  expect(sheetMachine.transition("open", { type: "facts", open: false }).state).toBe("closed");
+  expect(sheetMachine.transition("open", { type: "nope" } as never).error).toBe("unknown-event");
+
+  expect(toggleMachine.transition("off", { type: "toggle" }).state).toBe("on");
+  expect(toggleMachine.transition("on", { type: "toggle" }).state).toBe("off");
+  expect(toggleMachine.transition("off", { type: "set", value: true }).state).toBe("on");
+  expect(toggleMachine.transition("on", { type: "facts", value: false }).state).toBe("off");
+
+  expect(actionStateOf(false, false)).toBe("idle");
+  expect(actionStateOf(true, false)).toBe("busy");
+  expect(actionStateOf(false, true)).toBe("error");
+  expect(actionMachine.transition("idle", { type: "begin" })).toEqual({ state: "busy", effects: [{ type: "run-action" }] });
+  expect(actionMachine.transition("busy", { type: "begin" }).error).toBe("busy");
+  expect(actionMachine.transition("busy", { type: "succeed" }).state).toBe("idle");
+  expect(actionMachine.transition("busy", { type: "fail" }).state).toBe("error");
+  expect(actionMachine.transition("idle", { type: "fail" }).error).toBe("not-busy");
+  // `reject` is the pre-flight refusal (avatar save without an icon/empty text,
+  // group create without a readable preset): idle/error -> error, busy refuses.
+  expect(actionMachine.transition("idle", { type: "reject" })).toEqual({ state: "error" });
+  expect(actionMachine.transition("error", { type: "reject" })).toEqual({ state: "error" });
+  expect(actionMachine.transition("busy", { type: "reject" })).toEqual({ state: "busy", error: "busy" });
+
+  expect(noticeStateOf(null)).toBe("hidden");
+  expect(noticeStateOf("success")).toBe("success");
+  expect(noticeStateOf("danger")).toBe("danger");
+  expect(noticeMachine.transition("hidden", { type: "show-success" }).state).toBe("success");
+  expect(noticeMachine.transition("success", { type: "show-danger" }).state).toBe("danger");
+  expect(noticeMachine.transition("danger", { type: "hide" }).state).toBe("hidden");
+  expect(noticeMachine.transition("hidden", { type: "export" }).effects?.[0]?.type).toBe("copy-export");
+});
+
+test("section/tab/filter/nav-pref machines: every declared state reachable + rejections", () => {
+  const tables: Array<{ machine: any; states: readonly string[]; filter?: boolean }> = [
+    { machine: accountsSectionMachine, states: ["overview", "capabilities", "groups", "bots", "security"] },
+    { machine: botsSectionMachine, states: ["identity", "work", "capabilities", "keys", "sessions"] },
+    { machine: teamsSectionMachine, states: ["mission", "roster", "runs", "records"] },
+    { machine: inspectorTabMachine, states: ["summary", "tools", "permissions"] },
+    { machine: recordsFilterMachine, states: ["closed", "kind", "result"], filter: true },
+  ];
+  for (const { machine, states, filter } of tables) {
+    for (const state of states) {
+      const event = filter
+        ? state === "closed" ? { type: "set", value: null } : { type: "set", value: state }
+        : { type: "select", value: state };
+      const step = machine.transition(machine.initial, event as never);
+      expect(step.state).toBe(state);
+    }
+    const reset = machine.transition(machine.initial, { type: "reset" });
+    expect(reset.state).toBe(filter ? "closed" : machine.initial);
+    expect(machine.transition(machine.initial, { type: "nope" } as never).error).toBe("unknown-event");
+    // An out-of-union selection keeps state and reports a machine code.
+    const bad = filter
+      ? machine.transition(machine.initial, { type: "set", value: "edward" } as never)
+      : machine.transition(machine.initial, { type: "select", value: "edward" } as never);
+    expect(bad.state).toBe(filter ? "closed" : machine.initial);
+    expect(bad.error).toBe(filter ? "unknown-filter" : "invalid-selection");
+  }
+  // nav-pref: pending -> restored, stored collapsed choice survives restore.
+  expect(navPrefMachine.initial).toBe("pending-expanded");
+  expect(navPrefMachine.transition("pending-expanded", { type: "set", stored: true }).state).toBe("pending-collapsed");
+  expect(navPrefMachine.transition("pending-collapsed", { type: "restored", value: true }).state).toBe("restored-collapsed");
+  expect(navPrefMachine.transition("restored-collapsed", { type: "set", stored: null }).state).toBe("restored-expanded");
+});
+
+test("form dialog, checks, fold: facts derive every state; transitions emit effects and reject", () => {
+  expect(formDialogStateOf({ open: false, busy: true, error: true, done: true })).toBe("closed");
+  expect(formDialogStateOf({ open: true, busy: true, error: true, done: true })).toBe("busy");
+  expect(formDialogStateOf({ open: true, busy: false, error: true, done: true })).toBe("error");
+  expect(formDialogStateOf({ open: true, busy: false, error: false, done: true })).toBe("done");
+  expect(formDialogStateOf({ open: true, busy: false, error: false, done: false })).toBe("open");
+  expect(formDialogMachine.transition("closed", { type: "open", fixed: false } as never)).toEqual({ state: "open", effects: [{ type: "clear-inputs" }, { type: "open-dialog" }] });
+  expect(formDialogMachine.transition("open", { type: "open" }).error).toBe("already-open");
+  expect(formDialogMachine.transition("open", { type: "begin" })).toEqual({ state: "busy", effects: [{ type: "run-action" }] });
+  expect(formDialogMachine.transition("busy", { type: "begin" }).error).toBe("busy");
+  expect(formDialogMachine.transition("busy", { type: "close" }).error).toBe("busy");
+  expect(formDialogMachine.transition("busy", { type: "succeed" }).state).toBe("done");
+  expect(formDialogMachine.transition("busy", { type: "fail" }).state).toBe("error");
+  expect(formDialogMachine.transition("error", { type: "begin" }).state).toBe("busy");
+  expect(formDialogMachine.transition("done", { type: "begin" }).error).toBe("not-editable");
+  expect(formDialogMachine.transition("open", { type: "invalid" }).state).toBe("error");
+  expect(formDialogMachine.transition("closed", { type: "invalid" }).error).toBe("closed");
+  expect(formDialogMachine.transition("open", { type: "succeed" }).error).toBe("not-busy");
+  expect(formDialogMachine.transition("done", { type: "close" }).state).toBe("closed");
+
+  expect(checksStateOf({ required: 0, checked: 0 })).toBe("empty");
+  expect(checksStateOf({ required: 2, checked: 0 })).toBe("none");
+  expect(checksStateOf({ required: 2, checked: 1 })).toBe("partial");
+  expect(checksStateOf({ required: 2, checked: 2 })).toBe("all");
+  expect(checksMachine.transition("partial", { type: "reset" })).toEqual({ state: "empty", effects: [{ type: "clear-checks" }] });
+
+  expect(foldMachine.transition("collapsed", { type: "toggle" }).state).toBe("expanded");
+  expect(foldMachine.transition("expanded", { type: "toggle" }).state).toBe("collapsed");
+  expect(foldMachine.transition("collapsed", { type: "set", open: true }).state).toBe("expanded");
+});
+
+test("live badge and plugin top band: fact tables", () => {
+  expect(liveBadgeStateOf({ offline: true, status: "open" })).toBe("offline");
+  expect(liveBadgeStateOf({ offline: false, status: "connecting" })).toBe("degraded");
+  expect(liveBadgeStateOf({ offline: false, status: "reconnecting" })).toBe("degraded");
+  expect(liveBadgeStateOf({ offline: false, status: "open" })).toBe("live");
+  expect(liveBadgeMachine.transition("live", { type: "facts", facts: { offline: false, status: "closed" } }).state).toBe("live");
+
+  expect(pluginTopBandStateOf({ panelCount: 0, contributionCount: 0, unavailableCount: 0 })).toBe("empty");
+  expect(pluginTopBandStateOf({ panelCount: 1, contributionCount: 0, unavailableCount: 0 })).toBe("panels");
+  expect(pluginTopBandStateOf({ panelCount: 0, contributionCount: 1, unavailableCount: 0 })).toBe("slot");
+  expect(pluginTopBandStateOf({ panelCount: 0, contributionCount: 0, unavailableCount: 1 })).toBe("slot");
+  expect(pluginTopBandMachine.transition("empty", { type: "facts", facts: { panelCount: 2, contributionCount: 0, unavailableCount: 0 } }).state).toBe("panels");
 });
 
 test("negative control: a flipped expectation fails", () => {

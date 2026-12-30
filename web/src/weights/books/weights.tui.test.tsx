@@ -62,6 +62,20 @@ test("TUI: ConnectionNotice — connecting / reconnecting / closed / hidden", as
   expect(hidden.shows("id:app-chrome-connection")).toBe(false);
 }, 120_000);
 
+test("TUI: LiveBadge — live / degraded / offline derive from transport facts", async () => {
+  const live = await openWeight("live-badge", "live");
+  await live.waitFor("id:books-live");
+  expect(screenOf(live)).toContain("实时");
+
+  const degraded = await openWeight("live-badge", "degraded");
+  await degraded.waitFor("id:books-live");
+  expect(screenOf(degraded)).toContain("重连中");
+
+  const offline = await openWeight("live-badge", "offline");
+  await offline.waitFor("id:books-live");
+  expect(screenOf(offline)).toContain("离线");
+}, 120_000);
+
 test("TUI: ConfirmDialog — open / busy / failed / closed render distinct faces", async () => {
   const openState = await openWeight("confirm-dialog", "open");
   await openState.waitFor("id:weights-confirm-dialog");

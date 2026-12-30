@@ -213,11 +213,26 @@ function scanKit(webDir, options) {
   return violations;
 }
 
-/** Every consumer surface this gate owns: the screens, the app root and the
- * kit's own sources. */
+/** <web>/src/weights/** — the Keel-Weight components: they are built from the
+ * kit too (or from other Weights), so the same consumer rules apply. */
+function scanWeights(webDir, options) {
+  const root = path.join(webDir, "src", "weights");
+  if (!fs.existsSync(root)) return [];
+  const displayRoot = path.join(path.basename(webDir), "src", "weights");
+  const violations = [];
+  for (const file of walk(root)) {
+    const display = path.join(displayRoot, path.relative(root, file));
+    violations.push(...scanFile(file, display, options));
+  }
+  return violations;
+}
+
+/** Every consumer surface this gate owns: the screens, the weights, the app
+ * root and the kit's own sources. */
 function scanConsumer(webDir, options) {
   return [
     ...scanScreens(webDir, options),
+    ...scanWeights(webDir, options),
     ...scanAppEntry(webDir, options),
     ...scanKit(webDir, options),
   ];
@@ -380,14 +395,15 @@ function main() {
   }
   const webRoot = path.basename(args.web);
   const screens = path.join(webRoot, "src", "screens");
+  const weightsRoot = path.join(webRoot, "src", "weights");
   const appEntry = path.join(webRoot, "App.tsx");
   const kit = path.join(webRoot, "src", "ui", "kit");
   if (violations.length > 0) {
-    console.log(`kit-imports: ${violations.length} violation(s) in ${screens}, ${appEntry} and ${kit}`);
+    console.log(`kit-imports: ${violations.length} violation(s) in ${screens}, ${weightsRoot}, ${appEntry} and ${kit}`);
     return 1;
   }
   console.log(
-    `kit-imports: clean — ${screens} and ${appEntry} import only the kit, write no shell widths and no raw colours; the kit itself writes no raw colour either`,
+    `kit-imports: clean — ${screens}, ${weightsRoot} and ${appEntry} import only the kit, write no shell widths and no raw colours; the kit itself writes no raw colour either`,
   );
   return failed;
 }
