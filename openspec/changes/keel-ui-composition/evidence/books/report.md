@@ -14,7 +14,7 @@ Branch `task/weights-books-cleanup` (rebased onto origin/main `8fddb2c8b`), base
 
 ### Weights (11 machines, 12 registered incl. example)
 
-> **Note (PR #740 misc lane):** on top of PR #739's 26 books machines, this PR
+> **Note (PR #740 misc lane, rebased onto `b34185218`, code commit `3ca91c41b`):** on top of PR #739's 26 books machines, this PR
 > adds 10 books machines (`login`, `action-outcome`, `panel`, `notice-feed`,
 > `confirm-question`, `plugin-view`, `plugin-builtin`, `sandbox-tree`,
 > `sandbox-detail`, `sandbox-grants`), giving the books domain **36 machines /

@@ -4,8 +4,8 @@
   "issue": 717,
   "pr": 740,
   "branch": "task/weights-misc-cleanup",
-  "codeCommit": "14c717bd7b0a47ec60c944de72f0fda77ccb4404",
-  "baseCommit": "8fddb2c8b308ae33f15669a16f151004079eaec5",
+  "codeCommit": "3ca91c41b82e91550fe92e8e79cfdd033c7b4624",
+  "baseCommit": "b34185218218e5424b60db30aad902113bcda926",
   "weights": {
     "books": [
       {
@@ -178,12 +178,13 @@
     "booksMachines": {
       "file": "web/src/weights/books/misc.machines.test.ts",
       "cases": 13,
-      "result": "13 passed (with books/machines.test.ts + workspace-nav/machines.test.ts: 51 passed, 0 failed)"
+      "result": "13 passed (with books/machines.test.ts 19 + workspace-nav/machines.test.ts 23: 55 passed, 0 failed)",
+      "withBooksAndWorkspaceNav": "55 passed"
     },
     "workspaceNavTui": {
       "file": "web/src/weights/workspace-nav/weights.tui.test.tsx",
       "cases": 8,
-      "result": "8 passed, 0 failed; every declared Weight state derives its marker from fixture facts (17 weights incl. 5 new); combined weight+login run 83 passed"
+      "result": "8 passed, 0 failed; every declared Weight state derives its marker from fixture facts (17 weights incl. 5 new); combined weight+login+misc-state run 80 passed"
     },
     "screensTui": {
       "login": "src/screens/login.harness.test.ts 13 passed (incl. local-switched wrong→right password retry)",
@@ -193,7 +194,10 @@
       "sandbox": "sandbox-grants.tui.test.tsx 10 passed + settings-devices.tui.test.tsx 22 passed",
       "books": "books/books.tui.test.tsx 39 passed",
       "commands": "commands.tui.test.tsx 8 passed",
-      "appShell": "app-shell-s2a.tui.test.tsx 12 passed"
+      "appShell": "app-shell-s2a.tui.test.tsx 12 passed",
+      "booksWeights": "src/weights/books/weights.tui.test.tsx 6 passed",
+      "preview": "kit/preview/pages-matrix-preview.test.tsx 26 passed (incl. SystemBarOverlays); kit/WeightPreview.test.tsx + kit/preview/weight-catalog.test.ts 12 passed",
+      "booksScreens": "src/screens/books/*.test.* 122 passed"
     },
     "stateSeam": {
       "file": "web/src/weights/books/misc-state.test.ts",
@@ -203,14 +207,19 @@
   },
   "gates": {
     "nshCheck": "pass — No type errors",
-    "uiCompositionLint": "0 fresh, 0 structural (baseline 360 -> 317; +0 / -43 removed, own entries only; 72 other-lane resolved kept; 95 weights registered; 240 scanned = 69 screens + 171 weight files)",
-    "genWeightRegistryCheck": "up to date (6 domains: board, books, example, settings, workspace-chat, workspace-nav)",
+    "uiCompositionLint": "0 fresh, 0 structural (baseline 256 -> 213 in merged tree; +0 / -43 removed, own entries only; 72 pre-existing other-lane resolved kept; 110 weights registered; 275 scanned = 69 screens + 206 weight files; 48 exemptions)",
+    "genWeightRegistryCheck": "up to date (6 domains; 110 weights: board 14 + books 36 + example 1 + settings 18 + workspace-chat 24 + workspace-nav 17)",
     "i18nLint": "fresh 0, resolved 0, structural 0 (baseline 2881; keys 3288/3288); i18n-lint.test.mjs 35/35",
     "uiDoctrineLint": "0 fresh (baseline 570; 2 pre-existing resolved kept)",
     "uiAlignment": "clean",
     "kitLints": "kit-size-lint clean; kit-icon-lint clean; kit-imports clean",
     "gitDiffCheck": "clean",
-    "previewBoundarySelfTest": "PASS"
+    "previewBoundarySelfTest": "PASS",
+    "genWeightRenderersCheck": "up to date (1 domain: example)",
+    "pagesCoverage": "PASS (0 uncovered)",
+    "tableColumns": "clean",
+    "webTestsShards": "243 files (a=84, b=83, c=76); union matches",
+    "citations": "1669 OK"
   },
   "dataAudit": {
     "note": "findings only; no code moved into web/src/data/",
@@ -254,12 +263,12 @@
     "P2 login per-form submitting/error states drive form faces",
     "P2 sandbox grants faces gate on current target; retry uses current target",
     "P2 composition lint screen-weight-input rule + login-state/widths-state factories",
-    "P2 evidence books/workspace-nav counts updated (21/17 machines, 95 weights)",
     "P3 dead code removed",
     "rebase onto 8fddb2c8b (#733): setPaletteQuery forwards to the single palette query cell; paletteOpen keeps a preview .set; selectPluginPage forwards to the plugin state seam",
     "delta P1 login: local faces accept both local and required submits; local-mode wrong-password retry reaches required-submitting (machine + login.harness TUI test)",
     "delta P2 composition lint: balanced nested generic arguments for screen-weight-input + self-test; docs rule table + comment 3–11",
     "delta P2 runtime: weight cells/controllers read untracked; SystemBarOverlays preview matrix passes (no effect-changes-what-it-reads loop)",
-    "delta P3 dead code: shell-state singleColumnScreen/appShellState, cli-copy-state copyOutcomeState, confirm-question-state setDeleteRequest, plugins.tsx unused state reader removed"
+    "delta P3 dead code: shell-state singleColumnScreen/appShellState, cli-copy-state copyOutcomeState, confirm-question-state setDeleteRequest, plugins.tsx unused state reader removed",
+    "rebase onto b34185218 (#739 books merged): books manifest merged to 36 weights (26 main + 10 PR-only), registry 110 total; baseline main 256 minus own 43 = 213 (+0 / -43, 72 pre-existing resolved kept); books report keeps #739 cleanup section + note updated to 36/110"
   ]
 }

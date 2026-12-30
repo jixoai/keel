@@ -1,8 +1,8 @@
 # workspace-nav Weight decomposition — evidence (#717)
 
 - Branch: `task/weights-misc-cleanup` (PR #740 misc lane; supersedes the base `refactor/weights-workspace-nav` snapshot below which described 12 machines on base `c9b6e552a`)
-- Base commit: `8fddb2c8b308ae33f15669a16f151004079eaec5` (origin/main, #733 merged; rebased)
-- Code commit: `14c717bd7b0a47ec60c944de72f0fda77ccb4404`
+- Base commit: `b34185218218e5424b60db30aad902113bcda926` (origin/main, #739 books merged; rebased)
+- Code commit: `3ca91c41b82e91550fe92e8e79cfdd033c7b4624`
 - Domain: `web/src/weights/workspace-nav/` (17 pure machines — the 12 base machines + misc lane `app-shell`, `single-screen`, `side-pane`, `toasts`, `workspace-widths`; manifest, facts-driven kit faces, fixtures, domain runtime seam) + 5 base screens + `workspace-columns.tsx` / `App.tsx` shell consumers.
 - Generated: 2026-12-30
 
