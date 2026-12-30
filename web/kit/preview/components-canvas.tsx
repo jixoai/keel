@@ -6,6 +6,7 @@ import { alpha, color, radius, space, typeScale, weight } from "../../src/ui/kit
 import { kitComponents } from "../kit-registry.generated";
 import { previewComponents } from "./preview-registry.generated";
 import { COMPONENTS_MANIFEST, PREVIEW_SECTIONS, PREVIEW_SOURCE_LABELS, type PreviewEntry, type PreviewSection } from "./preview-manifest";
+import { weightRegistry } from "../../src/weights/registry";
 import { KIT_GROUPS, PREVIEW_STATES } from "../kit-manifest";
 import { CANVAS_CARD_STEP_KEYS, cardStepIndex } from "./canvas-card-step";
 import {
@@ -403,6 +404,10 @@ export type EntryScenarioOptions = {
   previewRegistry?: Record<string, unknown>;
   /** The preview stage width (world/card/presentation) so layout components respond to their container, not the whole window. */
   stageWidth?: number;
+  /** Canvas stage: page/composite wrappers that open a global modal dialog by
+   * default keep it closed on a canvas card (a grid of all entries must not
+   * stack modals over the window) and expose a trigger instead. */
+  canvasStage?: boolean;
 };
 export function EntryScenario(props: { entry: PreviewEntry; compact?: boolean; options?: EntryScenarioOptions }) {
   const entry = props.entry;
@@ -441,7 +446,17 @@ export function EntryScenario(props: { entry: PreviewEntry; compact?: boolean; o
   }
   const composed = entry.compose?.((child) => kitComponents[child] as (props: Record<string, unknown>) => JSX.Element);
   const state = entry.states?.find((candidate) => candidate.id === stateId())?.props;
-  const scenarioProps = { ...(entry.base ?? {}), ...(composed ?? {}), ...(variant ?? {}), ...(support.props ?? {}), ...(state ?? {}) };
+  // Page/composite wrappers read the selected variant axis (explicit variant
+  // props win; a wrapper that switches on the id still gets it). Kit components
+  // keep their own prop vocabulary and never receive the synthetic id.
+  const scenarioProps = {
+    ...(entry.base ?? {}),
+    ...(composed ?? {}),
+    ...(entry.source === "kit" ? {} : { variant: variantId(), previewStage: props.options?.canvasStage === true ? "canvas" : "panel" }),
+    ...(variant ?? {}),
+    ...(support.props ?? {}),
+    ...(state ?? {}),
+  };
   const overlayOpen = () => props.options?.overlayOpen?.();
   const stageWidth = props.options?.stageWidth;
   if (entry.name === "ConversationColumn" || entry.name === "ComposerDock") return <resolved.Component {...scenarioProps} windowWidthPx={stageWidth ?? 1280} />;
@@ -487,6 +502,7 @@ export function CanvasCard(props: { entry: PreviewEntry; focused?: boolean; onLa
     stageWidth: entry.wide ? 720 : 320,
     stateId: liveStateId,
     variantId: liveVariantId,
+    canvasStage: true,
     overlayOpen: props.overlayOpen,
   };
   const failure = (error: unknown, reset: () => void) => <View testID={`canvas-render-error-${entry.id}`} style={{ padding: space.lg, gap: space.xs, borderWidth: 1, borderColor: color.warning, borderRadius: radius.md, alignItems: "flex-start" }}>
@@ -643,7 +659,10 @@ export function ComponentsCanvas(props: { previewRegistry?: Record<string, unkno
     if (entries.length === 0) return;
     focusEntry(entries[cardStepIndex(entries.findIndex((entry) => entry.id === focusId()), direction, entries.length)].id);
   };
-  const reset = () => { const first = visibleEntries()[0]; if (first) focusEntry(first.id); };
+  // Reset restores the first-paint overview camera (75% at the world origin)
+  // instead of focusing the first card (which on the large world put that card
+  // at the top edge and pushed everything else thousands of points away).
+  const reset = () => { focusOnLayout.set(null); fitOnLayout.set(false); fitMode.set(false); focusId.set(null); focusHint.set(null); query.set(""); camera.set(clampCamera({ scale: 0.75, panX: space["2xl"], panY: space["2xl"] }, world(), viewport(), cameraOrigin())); };
   const fit = () => { focusOnLayout.set(null); fitOnLayout.set(true); fitMode.set(true); focusId.set(null); focusHint.set(null); query.set(""); camera.set(fitCamera(world(), viewport(), cameraOrigin())); };
   // A rail section change filters the world; drop a focus that is no longer
   // mounted and return to the overview instead of keeping a stale inspector.
@@ -749,8 +768,12 @@ export function ComponentsCanvas(props: { previewRegistry?: Record<string, unkno
   const previousControl = <Button testID="canvas-nav-previous" size="sm" variant="ghost" icon="chevron-left" accessibilityLabel="上一张卡" tooltip={<Text style={{ color: color.popoverForeground }}>上一张卡 · 键盘 [</Text>} onPress={() => stepCard(-1)} />;
   const nextControl = <Button testID="canvas-nav-next" size="sm" variant="ghost" icon="chevron-right" accessibilityLabel="下一张卡" tooltip={<Text style={{ color: color.popoverForeground }}>下一张卡 · 键盘 ]</Text>} onPress={() => stepCard(1)} />;
   const totalCount = visibleEntries().length;
+  const weightCount = weightRegistry().length;
   const liveCount = visibleEntries().filter(isLiveEntry).length;
-  const blockedCount = totalCount - liveCount;
+  // A card with no renderer in this host's registry is the honest "blocked"
+  // count (the kit-only bundle resolves only the preview core; the full host
+  // passes both registries).
+  const blockedCount = visibleEntries().filter((entry) => !resolve(entry, props.previewRegistry).Component).length;
   const searching = () => query().trim() !== "";
   const activeGroup = () => { const entry = focusedEntry(); return entry ? entryGroup(entry) : null; };
   return <View testID="canvas-root" accessibilityLabel={`canvas preview-local theme ${theme()}`} style={{ flex: 1, backgroundColor: color.background }}>
@@ -758,7 +781,7 @@ export function ComponentsCanvas(props: { previewRegistry?: Record<string, unkno
       <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, flexWrap: "wrap" }}>
         <View style={{ flex: 1, minWidth: 200, gap: space.xxs }}>
           <Text style={{ fontSize: typeScale.lg, fontWeight: weight.bold, color: color.foreground }}>Components Preview</Text>
-          <Text testID="canvas-summary" style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{`${totalCount} 个组件 · ${visibleGroups().length} 组 · ${liveCount} live · ${blockedCount} blocked`}</Text>
+          <Text testID="canvas-summary" style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{`${totalCount} 个组件 · ${visibleGroups().length} 组 · ${liveCount} live · ${blockedCount} blocked · 另有 ${weightCount} 个 Weight 在面板视图`}</Text>
         </View>
         <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space.xs }}>
           <Button testID="canvas-theme-toggle" size="sm" variant="ghost" label={`主题 ${theme()}`} onPress={toggleTheme} />
@@ -807,7 +830,7 @@ export function ComponentsCanvas(props: { previewRegistry?: Record<string, unkno
       </View>
       <Text testID="canvas-focus-status" style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{status()}</Text>
     </View>
-    <View testID="canvas-viewport" style={{ flex: 1, position: "relative", overflow: "hidden", backgroundColor: color.background }} onLayout={(event) => {
+    <View testID="canvas-viewport" style={{ flex: 1, position: "relative", overflow: "hidden", backgroundColor: color.background }} onWheel={onWheel} onPinch={onPinch} onStartShouldSetResponder={() => false} onStartShouldSetResponderCapture={() => false} onMoveShouldSetResponder={(_event, gesture) => gesture.numberActiveTouches >= 2 || Math.abs(gesture.dx) > 6 || Math.abs(gesture.dy) > 6} onMoveShouldSetResponderCapture={(_event, gesture) => gesture.numberActiveTouches >= 2 || Math.abs(gesture.dx) > 6 || Math.abs(gesture.dy) > 6} onResponderGrant={(event) => { beginGesture(event); return true; }} onResponderMove={moveGesture} onResponderRelease={endGesture} onResponderTerminate={endGesture} onLayout={(event) => {
       const size = { width: event.bounds.size.width, height: event.bounds.size.height };
       const origin = cameraOrigin();
       const previous = viewport();
@@ -818,6 +841,9 @@ export function ComponentsCanvas(props: { previewRegistry?: Record<string, unkno
         initialView.set(false);
         fitOnLayout.set(false);
         camera.set(clampCamera({ scale: 0.75, panX: space["2xl"], panY: space["2xl"] }, world(), size, origin));
+        // The canvas is a keyboard tool surface: give it focus on mount so
+        // + - 0 F Home End work without a preliminary background click.
+        try { surface?.focus(); } catch { /* a host that cannot focus yet */ }
         return;
       }
       if (pendingFit) { fitOnLayout.set(false); camera.set(fitCamera(world(), size, origin)); return; }
@@ -828,7 +854,7 @@ export function ComponentsCanvas(props: { previewRegistry?: Record<string, unkno
       if (fitMode()) { camera.set(fitCamera(world(), size, origin)); return; }
       camera.set(resizeCamera(camera(), previous, size, world(), origin).camera);
     }}>
-      <View testID="canvas-camera-surface" ref={(node) => { surface = node; }} focusable accessibilityLabel="components canvas 背景 · 滚轮平移/缩放，双指捏合缩放，拖拽平移，键盘 + - 0 F Home End Escape" style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, zIndex: 0 }} focusStyle={{ borderWidth: 1, borderColor: color.primary }} onWheel={onWheel} onPinch={onPinch} onStartShouldSetResponder={() => false} onMoveShouldSetResponder={(_event, gesture) => gesture.numberActiveTouches >= 2 || Math.abs(gesture.dx) > 6 || Math.abs(gesture.dy) > 6} onResponderGrant={beginGesture} onResponderMove={moveGesture} onResponderRelease={endGesture} onResponderTerminate={endGesture} onKeyDown={onCameraKey} onKeyUp={(event) => { if (event.key === "Escape") fit(); }} onPress={() => surface?.focus()} onFocus={() => surfaceFocused.set(true)} onBlur={() => surfaceFocused.set(false)} />
+      <View testID="canvas-camera-surface" ref={(node) => { surface = node; }} focusable accessibilityLabel="components canvas 背景 · 滚轮平移/缩放，双指捏合缩放，拖拽平移，键盘 + - 0 F Home End Escape" style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, zIndex: 0 }} focusStyle={{ borderWidth: 1, borderColor: color.primary }} onKeyDown={onCameraKey} onKeyUp={(event) => { if (event.key === "Escape") fit(); }} onPress={() => surface?.focus()} onFocus={() => surfaceFocused.set(true)} onBlur={() => surfaceFocused.set(false)} />
       <View onLayout={(event) => { frames.camera = event.bounds; }} style={{ position: "absolute", top: space.lg, left: space.lg, zIndex: 1, pointerEvents: "box-none", transformOrigin: "top left", transform: [{ translateX: camera().panX }, { translateY: camera().panY }, { scale: camera().scale }] }}>
         <View testID="canvas-world" style={{ width: CANVAS_WORLD_BOUNDS.width, padding: space["2xl"], gap: space["2xl"], pointerEvents: "box-none" }} onLayout={(event) => { frames.world = event.bounds; world.set({ width: event.bounds.size.width, height: event.bounds.size.height }); worldMeasured.set(true); }}>
           {visibleGroups().map((group) => <View onLayout={(event) => { frames.groups[group.id] = event.bounds; }} style={{ gap: space.lg, pointerEvents: "box-none" }}>
@@ -911,6 +937,6 @@ export function ComponentsCanvas(props: { previewRegistry?: Record<string, unkno
         </View>
       </If>
     </View>
-    <View testID="canvas-status-bar" style={{ paddingHorizontal: space.xl, paddingVertical: space.sm, borderTopWidth: 1, borderColor: color.border }}><Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>拖拽空白平移 · 滚轮平移 · Ctrl/⌘ + 滚轮缩放 · Fit 返回总览 · Reset 回到首项</Text></View>
+    <View testID="canvas-status-bar" style={{ paddingHorizontal: space.xl, paddingVertical: space.sm, borderTopWidth: 1, borderColor: color.border }}><Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>拖拽空白平移 · 滚轮平移 · Ctrl/⌘ + 滚轮缩放 · Fit 返回总览 · Reset 回到初始视图</Text></View>
   </View>;
 }

@@ -224,6 +224,21 @@ export function resetBotsUi(): void {
   lastBotId.set(null);
 }
 
+/** Test/preview seam: open one detail tab directly (the same setter the tab
+ * bar calls). */
+export function selectBotSection(section: BotSection): void {
+  botSection.set(section);
+}
+
+/** Test/preview seam: open one detail tab for a given Bot before the detail
+ * mounts. The effect below resets the tab to identity when the Bot id changes,
+ * so recording the Bot id here keeps the requested section after that check
+ * (a plain `selectBotSection` before mount is overwritten on first paint). */
+export function selectBotSectionForBot(botId: string, section: BotSection): void {
+  lastBotId.set(botId);
+  botSection.set(section);
+}
+
 /** Open the one create dialog the employee surface keeps (the sprite account
  * entry left with the chapter; 身份 · 账号 still creates 精灵 accounts once). */
 export const openBotCreateDialog = (): void => {

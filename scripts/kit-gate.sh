@@ -296,6 +296,12 @@ else
   tail -n 15 "$SHOTS/registry.log" | sed 's/^/   /'
 fi
 
+# 1a. Weight preview adapter freshness (#717): the generated per-domain map
+#     (`web/kit/preview/weight-renderers.generated.tsx`) must match the
+#     `web/src/weights/<domain>/preview.tsx` adapters on disk, so a domain that
+#     ships an adapter without regenerating cannot silently fall back.
+step weight-renderers-freshness node "$KIT/gen-weight-renderers.mjs" --check
+
 # 1b. The export-classification negative control: the gate's own fixture must
 #     reject an unclassified renderable export, overlapping classifications and
 #     an empty exclusion rationale, and exit 0 only when every rejection
@@ -414,6 +420,12 @@ step theme-stock-equivalence node "$ROOT/scripts/theme-stock-equivalence.test.mj
 step check-web in_dir "$WEB" nsh check
 step check-kit in_dir "$KIT" nsh check
 step check-apple in_dir "$KIT/preview/canvas/apple" nsh check
+
+# 3b. Registry freshness with the generated typings present: `nsh check`
+#     above wrote `web/.nsh/types`, which the kit registry's type-only audit
+#     reads. Running it here keeps a stale generated registry from shipping
+#     when the early registry step had no typings to audit.
+step gen-registry-freshness node "$KIT/gen-registry.mjs" --check
 
 # 4. The TUI suites. Two different runs, because they answer different questions:
 #

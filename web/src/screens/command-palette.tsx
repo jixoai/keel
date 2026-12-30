@@ -54,6 +54,12 @@ export const paletteOpen = signal(false);
  * and a reopen never inherits the last search. */
 const paletteQuery = signal("");
 
+/** Test/preview seam: set the search text directly (the same signal the field
+ * writes). */
+export const setPaletteQuery = (query: string): void => {
+  paletteQuery.set(query);
+};
+
 /** Open the palette on an empty query (what Mod+K does). */
 export const openPalette = () => {
   if (paletteOpen()) return;
