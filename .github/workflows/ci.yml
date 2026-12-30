@@ -279,6 +279,16 @@ jobs:
           echo "setup-nsh resolved: ${{ steps.nsh.outputs.nsh-version }}"
           test "${{ steps.nsh.outputs.version }}" = "0.11.0"
           cd web && nsh check
+      # Issue #717: the generated kit/preview/pages registry trio must match
+      # the manifests and kit barrel. Needs the typings `nsh check` just
+      # generated plus the TypeScript compiler API, which this job has no
+      # package manager for: install typescript into a temp prefix and point
+      # NODE_PATH at it (the repo tree stays clean).
+      - name: kit registry freshness
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/kit-registry-ts" --no-save typescript@5.9.3
+          NODE_PATH="$RUNNER_TEMP/kit-registry-ts/node_modules" node web/kit/gen-registry.mjs --check
       # The page sizing and icon gates (issues #142/#143): a screen writes no
       # one-off size and draws no icon from a character. Both are Node-only;
       # their self-tests must fail their fixture before the screens scan clean.

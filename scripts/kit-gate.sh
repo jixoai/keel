@@ -421,6 +421,12 @@ step check-web in_dir "$WEB" nsh check
 step check-kit in_dir "$KIT" nsh check
 step check-apple in_dir "$KIT/preview/canvas/apple" nsh check
 
+# 3b. Registry freshness with the generated typings present: `nsh check`
+#     above wrote `web/.nsh/types`, which the kit registry's type-only audit
+#     reads. Running it here keeps a stale generated registry from shipping
+#     when the early registry step had no typings to audit.
+step gen-registry-freshness node "$KIT/gen-registry.mjs" --check
+
 # 4. The TUI suites. Two different runs, because they answer different questions:
 #
 #    4a. the kit-scoped suite — the B4 surface (gallery, preview manifest

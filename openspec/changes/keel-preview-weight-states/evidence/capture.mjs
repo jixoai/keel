@@ -97,6 +97,7 @@ const tests = [
   ["page-wrappers-existing", ["../web/kit/preview/pages-render.test.tsx"]],
   ["page-wrappers-new", ["../web/kit/preview/pages-new-preview.test.tsx"]],
   ["page-wrappers-matrix", ["../web/kit/preview/pages-matrix-preview.test.tsx"]],
+  ["preview-canvas-full", ["../web/kit/preview/preview-canvas-full.test.tsx"]],
 ];
 
 // Snapshot the tracked tree BEFORE running gates/tests: nsh check/test rewrites
@@ -195,9 +196,15 @@ const hashedFiles = [
   "web/kit/preview/weight-catalog.test.ts",
   "web/kit/WeightPreview.test.tsx",
   "web/kit/WeightDeepLinkHarness.tsx",
+  "web/kit/preview/preview-canvas-full.test.tsx",
+  "web/preview-canvas.harness.tsx",
+  "web/preview-canvas-mode.ts",
+  "web/preview-app.tsx",
+  "web/kit/preview/components-canvas.tsx",
+  "web/src/screens/books/run.tsx",
+  "web/src/screens/plugins.tsx",
   "scripts/kit-gate.sh",
   ".github/workflows/ci.yml",
-  "web/preview-app.tsx",
 ];
 const sourceHashes = Object.fromEntries(
   hashedFiles.filter((file) => fs.existsSync(path.join(ROOT, file))).map((file) => [file, crypto.createHash("sha256").update(fs.readFileSync(path.join(ROOT, file))).digest("hex")]),
