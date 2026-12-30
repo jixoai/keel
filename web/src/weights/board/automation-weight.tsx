@@ -37,19 +37,16 @@ import { createDerivedWeightController } from "./runtime";
 import { WeightRoot } from "./faces";
 import type { WeightPort } from "../types";
 import { machine as automationMachine, boardAutomationStateOf, type BoardAutomationFacts, type BoardAutomationState, type BoardAutomationEvent } from "./automation.machine";
-import { BoardPermission } from "./permission-weight";
+import { BoardPermission } from "./permission-face";
+import { newScheduleSheet, newWatcherSheet, scheduleCancelSheet, watcherSheet } from "./overlay-state";
 import {
   newScheduleChannel,
   newScheduleEvery,
-  newScheduleOpen,
   newScheduleText,
   newWatcherChannel,
-  newWatcherOpen,
   newWatcherText,
   newWatcherTypes,
-  scheduleCancelId,
-  watcherSheetId,
-} from "../../data/board-ui-state";
+} from "./ui-state";
 
 /** The automation store's status set (board v0.1.1):
  * pending / disabled / done / canceled / dead. Unknown tokens stay verbatim. */
@@ -101,7 +98,7 @@ const cadence = (schedule: BoardScheduleView): string => {
   return t("board.auto.cadence.seconds", { count: seconds });
 };
 
-function WatcherRow(props: { watcher: BoardWatcherView }) {
+function WatcherRow(props: { watcher: BoardWatcherView; dispatch: (event: BoardAutomationEvent) => void }) {
   const busy = () => boardStore.automationBusy()[props.watcher.id] === true;
   const dead = () => props.watcher.dead ?? 0;
   const stats = () => {
@@ -154,10 +151,7 @@ function WatcherRow(props: { watcher: BoardWatcherView }) {
           icon="activity"
           label={t("board.auto.watcher.viewDeliveries")}
           accessibilityLabel={t("board.auto.watcher.viewDeliveriesA11y", { id: props.watcher.id })}
-          onPress={() => {
-            watcherSheetId.set(props.watcher.id);
-            void boardStore.loadWatcherDeliveries(props.watcher.id);
-          }}
+          onPress={() => props.dispatch({ type: "open-watcher-deliveries", id: props.watcher.id })}
           style={touchStyle(boardViewMobile())}
         />
         <If when={dead() > 0}>
@@ -169,7 +163,7 @@ function WatcherRow(props: { watcher: BoardWatcherView }) {
             label={t("board.auto.watcher.retryDead")}
             accessibilityLabel={t("board.auto.watcher.retryDeadA11y", { id: props.watcher.id })}
             loading={busy()}
-            onPress={() => void boardStore.retryWatcherDead(props.watcher.id)}
+            onPress={() => props.dispatch({ type: "retry-watcher-dead", id: props.watcher.id })}
             style={touchStyle(boardViewMobile())}
           />
         </If>
@@ -179,14 +173,14 @@ function WatcherRow(props: { watcher: BoardWatcherView }) {
           disabled={busy()}
           label={props.watcher.enabled ? t("board.auto.watcher.toggleOff", { id: props.watcher.id }) : t("board.auto.watcher.toggleOn", { id: props.watcher.id })}
           first
-          onChange={(checked) => void boardStore.setWatcherEnabled(props.watcher.id, checked)}
+          onChange={(checked) => props.dispatch({ type: "toggle-watcher", id: props.watcher.id, enabled: checked })}
         />
       </View>
     </View>
   );
 }
 
-function ScheduleRow(props: { schedule: BoardScheduleView }) {
+function ScheduleRow(props: { schedule: BoardScheduleView; dispatch: (event: BoardAutomationEvent) => void }) {
   const busy = () => boardStore.automationBusy()[props.schedule.id] === true;
   const revoked = () => permissionRevoked(props.schedule);
   const canSwitch = () => props.schedule.status === "pending" || props.schedule.status === "disabled";
@@ -240,7 +234,7 @@ function ScheduleRow(props: { schedule: BoardScheduleView }) {
             label={t("board.auto.schedule.clear")}
             accessibilityLabel={t("board.auto.schedule.clearA11y", { id: props.schedule.id })}
             disabled={busy()}
-            onPress={() => scheduleCancelId.set(props.schedule.id)}
+            onPress={() => props.dispatch({ type: "cancel-schedule", id: props.schedule.id })}
             style={touchStyle(boardViewMobile())}
           />
         </If>
@@ -253,7 +247,7 @@ function ScheduleRow(props: { schedule: BoardScheduleView }) {
             label={t("board.auto.schedule.cancel")}
             accessibilityLabel={t("board.auto.schedule.cancelA11y", { id: props.schedule.id })}
             disabled={busy()}
-            onPress={() => scheduleCancelId.set(props.schedule.id)}
+            onPress={() => props.dispatch({ type: "cancel-schedule", id: props.schedule.id })}
             style={touchStyle(boardViewMobile())}
           />
         </If>
@@ -263,7 +257,7 @@ function ScheduleRow(props: { schedule: BoardScheduleView }) {
           disabled={busy() || revoked() || !canSwitch()}
           label={props.schedule.status === "disabled" ? t("board.auto.schedule.resume", { id: props.schedule.id }) : t("board.auto.schedule.pause", { id: props.schedule.id })}
           first
-          onChange={(checked) => void boardStore.setScheduleEnabled(props.schedule.id, checked)}
+          onChange={(checked) => props.dispatch({ type: "toggle-schedule", id: props.schedule.id, enabled: checked })}
         />
       </View>
     </View>
@@ -271,7 +265,7 @@ function ScheduleRow(props: { schedule: BoardScheduleView }) {
 }
 
 function WatcherSheet() {
-  const id = () => watcherSheetId();
+  const id = () => watcherSheet.key();
   const deliveries = () => (id() ? boardStore.watcherDeliveries()[id()!] ?? [] : []);
   const depth = () => (id() ? boardStore.watcherDeliveryDepth()[id()!] : undefined);
   const busy = () => boardStore.watcherDeliveryBusy() === id();
@@ -282,9 +276,9 @@ function WatcherSheet() {
       side="right"
       title={t("board.auto.deliveries.title", { id: id() ?? "" })}
       description={t("board.auto.deliveries.description")}
-      onOpenChange={(open) => !open && watcherSheetId.set(null)}
+      onOpenChange={(open) => !open && watcherSheet.hide()}
 
-      footer={<Button size="field" label={t("common.close")} accessibilityLabel={t("board.auto.deliveries.closeA11y")} onPress={() => watcherSheetId.set(null)} style={touchStyle(boardViewMobile())} />}
+      footer={<Button size="field" label={t("common.close")} accessibilityLabel={t("board.auto.deliveries.closeA11y")} onPress={() => watcherSheet.hide()} style={touchStyle(boardViewMobile())} />}
     >
       <ScrollArea maxHeight={overlayHeight.full}>
         <View style={{ flexDirection: "column", gap: space.sm }}>
@@ -320,8 +314,8 @@ function WatcherSheet() {
   );
 }
 
-function CancelScheduleDialog() {
-  const id = () => scheduleCancelId();
+function CancelScheduleDialog(props: { dispatch: (event: BoardAutomationEvent) => void }) {
+  const id = () => scheduleCancelSheet.key();
   const schedule = () => (id() ? boardStore.automation()?.schedules.find((row) => row.id === id()) : undefined);
   return (
     <AlertDialog
@@ -337,12 +331,13 @@ function CancelScheduleDialog() {
       confirmLabel={schedule()?.status === "dead" ? t("board.auto.cancelDialog.confirmClear") : t("board.auto.cancelDialog.confirmCancel")}
       cancelLabel={t("board.auto.cancelDialog.keep")}
       destructive
-      onCancel={() => scheduleCancelId.set(null)}
+      onCancel={() => scheduleCancelSheet.hide()}
       onConfirm={() => {
         const target = id();
         if (!target) return;
+        props.dispatch({ type: "confirm-cancel" });
         void boardStore.cancelSchedule(target).then((ok) => {
-          if (ok) scheduleCancelId.set(null);
+          if (ok) scheduleCancelSheet.hide();
         });
       }}
     />
@@ -365,22 +360,25 @@ function AutomationSkeleton() {
   );
 }
 
-function NewWatcherSheet() {
+function NewWatcherSheet(props: { dispatch: (event: BoardAutomationEvent) => void }) {
   const channels = () => boardStore.channelChoices();
   const busy = () => boardStore.automationBusy()["new-watcher"] === true;
   const valid = () => !!newWatcherChannel().trim() && !!newWatcherText().trim() && !busy();
+  const close = () => {
+    props.dispatch({ type: "close-sheet" });
+    newWatcherSheet.hide();
+  };
   return (
     <Sheet
       testID="board-watcher-create-sheet"
-      open={newWatcherOpen()}
+      open={newWatcherSheet.open()}
       side={boardViewMobile() ? "bottom" : "right"}
       title={t("board.auto.newWatcher.title")}
       description={t("board.auto.newWatcher.description")}
-      onOpenChange={(open) => !open && newWatcherOpen.set(false)}
-
+      onOpenChange={(open) => !open && close()}
       footer={
         <>
-          <Button variant="ghost" size="field" label={t("common.cancel")} accessibilityLabel={t("board.auto.newWatcher.cancelA11y")} onPress={() => newWatcherOpen.set(false)} style={touchStyle(boardViewMobile())} />
+          <Button variant="ghost" size="field" label={t("common.cancel")} accessibilityLabel={t("board.auto.newWatcher.cancelA11y")} onPress={close} style={touchStyle(boardViewMobile())} />
           <Button
             testID="board-watcher-create-submit"
             size="field"
@@ -390,6 +388,7 @@ function NewWatcherSheet() {
             accessibilityLabel={t("board.auto.newWatcher.create")}
             onPress={() => {
               if (!valid()) return;
+              props.dispatch({ type: "submit-create-watcher" });
               void boardStore
                 .createWatcher({
                   channel: newWatcherChannel(),
@@ -398,7 +397,7 @@ function NewWatcherSheet() {
                 })
                 .then((ok) => {
                   if (!ok) return;
-                  newWatcherOpen.set(false);
+                  newWatcherSheet.hide();
                   newWatcherText.set("");
                 });
             }}
@@ -450,22 +449,25 @@ function NewWatcherSheet() {
   );
 }
 
-function NewScheduleSheet() {
+function NewScheduleSheet(props: { dispatch: (event: BoardAutomationEvent) => void }) {
   const channels = () => boardStore.channelChoices();
   const busy = () => boardStore.automationBusy()["new-schedule"] === true;
   const valid = () => !!newScheduleChannel().trim() && !!newScheduleText().trim() && !busy();
+  const close = () => {
+    props.dispatch({ type: "close-sheet" });
+    newScheduleSheet.hide();
+  };
   return (
     <Sheet
       testID="board-schedule-create-sheet"
-      open={newScheduleOpen()}
+      open={newScheduleSheet.open()}
       side={boardViewMobile() ? "bottom" : "right"}
       title={t("board.auto.newSchedule.title")}
       description={t("board.auto.newSchedule.description")}
-      onOpenChange={(open) => !open && newScheduleOpen.set(false)}
-
+      onOpenChange={(open) => !open && close()}
       footer={
         <>
-          <Button variant="ghost" size="field" label={t("common.cancel")} accessibilityLabel={t("board.auto.newSchedule.cancelA11y")} onPress={() => newScheduleOpen.set(false)} style={touchStyle(boardViewMobile())} />
+          <Button variant="ghost" size="field" label={t("common.cancel")} accessibilityLabel={t("board.auto.newSchedule.cancelA11y")} onPress={close} style={touchStyle(boardViewMobile())} />
           <Button
             testID="board-schedule-create-submit"
             size="field"
@@ -475,6 +477,7 @@ function NewScheduleSheet() {
             accessibilityLabel={t("board.auto.newSchedule.create")}
             onPress={() => {
               if (!valid()) return;
+              props.dispatch({ type: "submit-create-schedule" });
               void boardStore
                 .createSchedule({
                   channel: newScheduleChannel(),
@@ -483,7 +486,7 @@ function NewScheduleSheet() {
                 })
                 .then((ok) => {
                   if (!ok) return;
-                  newScheduleOpen.set(false);
+                  newScheduleSheet.hide();
                   newScheduleText.set("");
                 });
             }}
@@ -534,7 +537,7 @@ function NewScheduleSheet() {
   );
 }
 
-export function BoardAutomation(props: { state?: BoardAutomationState } = {}) {
+export function BoardAutomation(props: { facts?: BoardAutomationFacts } = {}) {
   // The automation panel's one visible state: permission / loading / error /
   // empty / ready / stale / revoked / row-busy / creation sheets.
   const facts = (): BoardAutomationFacts => {
@@ -549,16 +552,16 @@ export function BoardAutomation(props: { state?: BoardAutomationState } = {}) {
       stale: boardStore.automationStale(),
       busyCount: Object.values(boardStore.automationBusy()).filter((busy) => busy).length,
       revoked: schedules.some((schedule) => schedule.cancelReason === "revoked"),
-      creatingWatcher: newWatcherOpen(),
-      creatingSchedule: newScheduleOpen(),
-      canceling: scheduleCancelId() !== null,
+      creatingWatcher: newWatcherSheet.open(),
+      creatingSchedule: newScheduleSheet.open(),
+      canceling: scheduleCancelSheet.key() !== null,
     };
   };
   const port: WeightPort = {
     retry: () => void boardStore.loadAutomation(),
     "open-watcher-deliveries": (effect) => {
       if (!effect.detail) return;
-      watcherSheetId.set(effect.detail);
+      watcherSheet.show(effect.detail);
       void boardStore.loadWatcherDeliveries(effect.detail);
     },
     "toggle-watcher": (effect) => {
@@ -573,30 +576,30 @@ export function BoardAutomation(props: { state?: BoardAutomationState } = {}) {
       if (id) void boardStore.setScheduleEnabled(id, stateName === "on");
     },
     "cancel-schedule": (effect) => {
-      if (effect.detail) scheduleCancelId.set(effect.detail);
+      if (effect.detail) scheduleCancelSheet.show(effect.detail);
     },
     "open-create-watcher": () => {
       newWatcherChannel.set(boardStore.channelChoices()[0]?.path ?? "");
       newWatcherText.set("");
-      newWatcherOpen.set(true);
+      newWatcherSheet.show();
     },
     "open-create-schedule": () => {
       newScheduleChannel.set(boardStore.channelChoices()[0]?.path ?? "");
       newScheduleText.set("");
-      newScheduleOpen.set(true);
+      newScheduleSheet.show();
     },
     "submit-create-watcher": () => {},
     "submit-create-schedule": () => {},
     "confirm-cancel": () => {},
     "close-sheet": () => {
-      newWatcherOpen.set(false);
-      newScheduleOpen.set(false);
-      scheduleCancelId.set(null);
+      newWatcherSheet.hide();
+      newScheduleSheet.hide();
+      scheduleCancelSheet.hide();
     },
   };
   const controller = createDerivedWeightController<BoardAutomationState, BoardAutomationEvent>(
     automationMachine,
-    () => props.state ?? boardAutomationStateOf(facts()),
+    () => boardAutomationStateOf(props.facts ?? facts()),
     port,
   );
   return (
@@ -659,17 +662,9 @@ function AutomationContent(props: { controller: { state: () => BoardAutomationSt
             buttonSize="field"
             mobile={boardViewMobile()}
             primaryTestID="board-schedule-create-open"
-            onPrimary={() => {
-              newScheduleChannel.set(boardStore.channelChoices()[0]?.path ?? "");
-              newScheduleText.set("");
-              newScheduleOpen.set(true);
-            }}
+            onPrimary={() => dispatch({ type: "open-create-schedule" })}
             secondaryLabel={t("board.auto.emptyWatcher")}
-            onSecondary={() => {
-              newWatcherChannel.set(boardStore.channelChoices()[0]?.path ?? "");
-              newWatcherText.set("");
-              newWatcherOpen.set(true);
-            }}
+            onSecondary={() => dispatch({ type: "open-create-watcher" })}
           />
         </If>
         <If when={state() !== "empty"}>
@@ -706,7 +701,7 @@ function AutomationContent(props: { controller: { state: () => BoardAutomationSt
                   <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("board.auto.section.noneWatcher")}</Text>
                 </If>
                 <Each of={data()!.watchers} key={(watcher) => watcher.id}>
-                  {(watcher) => <WatcherRow watcher={watcher()} />}
+                  {(watcher) => <WatcherRow watcher={watcher()} dispatch={dispatch} />}
                 </Each>
               </View>
               <View style={{ flexDirection: "column", gap: space.sm }}>
@@ -718,7 +713,7 @@ function AutomationContent(props: { controller: { state: () => BoardAutomationSt
                   <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("board.auto.section.noneSchedule")}</Text>
                 </If>
                 <Each of={data()!.schedules} key={(schedule) => schedule.id}>
-                  {(schedule) => <ScheduleRow schedule={schedule()} />}
+                  {(schedule) => <ScheduleRow schedule={schedule()} dispatch={dispatch} />}
                 </Each>
               </View>
             </View>
@@ -726,9 +721,9 @@ function AutomationContent(props: { controller: { state: () => BoardAutomationSt
         </If>
       </If>
       <WatcherSheet />
-      <NewWatcherSheet />
-      <NewScheduleSheet />
-      <CancelScheduleDialog />
+      <NewWatcherSheet dispatch={dispatch} />
+      <NewScheduleSheet dispatch={dispatch} />
+      <CancelScheduleDialog dispatch={dispatch} />
     </View>
     </WeightRoot>
   );

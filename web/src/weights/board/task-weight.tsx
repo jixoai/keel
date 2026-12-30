@@ -89,26 +89,34 @@ import { createDerivedWeightController, createWeightController } from "./runtime
 import { WeightRoot } from "./faces";
 import type { WeightPort } from "../types";
 import { machine as taskMachine, boardTaskStateOf, type BoardTaskEvent, type BoardTaskFacts, type BoardTaskState } from "./task.machine";
-import { machine as composerMachine, composerStateOf, type BoardComposerEvent, type BoardComposerState } from "./composer.machine";
+import { machine as composerMachine, composerStateOf, type BoardComposerEvent, type BoardComposerFacts, type BoardComposerState } from "./composer.machine";
 import { machine as taskCardMachine, boardTaskCardStateOf, type BoardTaskCardEvent, type BoardTaskCardFacts, type BoardTaskCardState } from "./task-card.machine";
-import { machine as dialogMachine, boardDialogStateOf, type BoardDialogEvent, type BoardDialogFacts, type BoardDialogState } from "./dialog.machine";
 import { machine as foldMachine, type BoardFoldEvent, type BoardFoldState } from "./fold.machine";
+import type { BoardDialogFacts } from "./dialog.machine";
 import { boardViewMobile, boardViewReadOnly, boardViewTwoPane } from "../../embed/board-runtime";
+import {
+  boardDialog,
+  closeDialog,
+  dialogFailed,
+  dialogState,
+  dialogSubmitted,
+  dialogSyncFacts,
+  dialogUnavailable,
+  openDialog,
+  submitDialog,
+} from "./dialog-state";
 import {
   assignTarget,
   blockKind,
   blockReason,
-  boardDialog,
   cancelReason,
-  closeDialog,
   completeResult,
   failReason,
   needsPicked,
   needsQuery,
-  openDialog,
   replyDraft,
   unblockNote,
-} from "../../data/board-ui-state";
+} from "./ui-state";
 
 const toneVariant = (
   tone: BoardTone,
@@ -488,7 +496,7 @@ export function BoardTaskCard(props: {
   task: BoardTaskView;
   message: BoardMessageView;
   onOpenTask: (id: string) => void;
-  state?: BoardTaskCardState;
+  facts?: BoardTaskCardFacts;
 }) {
   const now = () => boardStore.clock();
   const canWrite = () => can("board.write") && !boardViewReadOnly();
@@ -527,7 +535,7 @@ export function BoardTaskCard(props: {
   };
   const controller = createDerivedWeightController<BoardTaskCardState, BoardTaskCardEvent>(
     taskCardMachine,
-    () => props.state ?? boardTaskCardStateOf(facts()),
+    () => boardTaskCardStateOf(props.facts ?? facts()),
     port,
   );
   const cardMachineState = () => controller.state();
@@ -657,7 +665,7 @@ function ReplyBlock(props: { message: BoardMessageView; pending?: boolean }) {
 const replyAllowed = (task: BoardTaskView): boolean =>
   task.archived !== true && hasMove(task, "reply");
 
-function Composer(props: { taskId: string; task: BoardTaskView; state?: BoardComposerState }) {
+function Composer(props: { taskId: string; task: BoardTaskView; facts?: BoardComposerFacts }) {
   const canReply = () => replyAllowed(props.task) && !boardStore.threadStale();
   const sending = () => boardStore.replySending();
   const error = () => boardStore.replyError();
@@ -675,15 +683,16 @@ function Composer(props: { taskId: string; task: BoardTaskView; state?: BoardCom
   const controller = createDerivedWeightController<BoardComposerState, BoardComposerEvent>(
     composerMachine,
     () =>
-      props.state ??
-      composerStateOf({
-        allowed: replyAllowed(props.task),
-        readOnly: boardViewReadOnly(),
-        stale: boardStore.threadStale(),
-        sending: boardStore.replySending(),
-        error: boardStore.replyError() !== null,
-        draft: replyDraft(),
-      }),
+      composerStateOf(
+        props.facts ?? {
+          allowed: replyAllowed(props.task),
+          readOnly: boardViewReadOnly(),
+          stale: boardStore.threadStale(),
+          sending: boardStore.replySending(),
+          error: boardStore.replyError() !== null,
+          draft: replyDraft(),
+        },
+      ),
     { "reply-send": () => send() },
   );
   const state = () => controller.state();
@@ -751,7 +760,7 @@ function Composer(props: { taskId: string; task: BoardTaskView; state?: BoardCom
   );
 }
 
-export function BoardTaskPage(props: { taskId: string; onBack: () => void; onOpenTask: (id: string) => void; state?: BoardTaskState }) {
+export function BoardTaskPage(props: { taskId: string; onBack: () => void; onOpenTask: (id: string) => void; facts?: BoardTaskFacts }) {
   const cache = () => boardStore.cache();
   const row = () => rowOf(props.taskId);
   const thread = () => cache().threads[props.taskId];
@@ -779,7 +788,7 @@ export function BoardTaskPage(props: { taskId: string; onBack: () => void; onOpe
   };
   const controller = createDerivedWeightController<BoardTaskState, BoardTaskEvent>(
     taskMachine,
-    () => props.state ?? boardTaskStateOf(facts()),
+    () => boardTaskStateOf(props.facts ?? facts()),
     port,
   );
   const state = () => controller.state();
@@ -1001,7 +1010,7 @@ function requiredNote(value: string, label: string) {
   return value.trim() ? "" : t("board.task.requiredNote", { label });
 }
 
-export function TaskDialogs(props: { taskId: string; state?: BoardDialogState }) {
+export function TaskDialogs(props: { taskId: string; facts?: BoardDialogFacts }) {
   const dialog = () => boardDialog();
   const facts = (): BoardDialogFacts => {
     const current = dialog();
@@ -1014,21 +1023,17 @@ export function TaskDialogs(props: { taskId: string; state?: BoardDialogState })
       unavailable: current !== null && task !== undefined && move !== undefined && !["shortcuts", "access"].includes(move) && !hasMove(task, move as BoardMove),
     };
   };
-  const controller = createDerivedWeightController<BoardDialogState, BoardDialogEvent>(
-    dialogMachine,
-    () => props.state ?? boardDialogStateOf(facts()),
-    {
-      open: () => {},
-      close: () => closeDialog(),
-      submit: () => {},
-      "flash-unavailable": () => boardStore.flash(t("board.task.actionUnavailable"), "warning"),
-    },
-  );
-  const dialogState = () => controller.state();
+  // Feed the live facts into the one dialog machine (dialog-state singleton);
+  // every face — including the requesting kind's submitting/error/unavailable
+  // faces — comes from that machine's state.
+  effect(() => {
+    dialogSyncFacts(props.facts ?? facts());
+  });
+  const dialogStateValue = () => dialogState();
   const isOpen = (kind: string) => {
     const current = dialog()?.kind;
     if (current !== kind) return false;
-    const s = dialogState();
+    const s = dialogStateValue();
     return s === kind || s === "submitting" || s === "submit-error" || s === "unavailable";
   };
   const taskId = () => dialog()?.taskId ?? props.taskId;
@@ -1057,12 +1062,18 @@ export function TaskDialogs(props: { taskId: string; state?: BoardDialogState })
     }
   });
   const close = () => closeDialog();
+  const finish = (ok: boolean) => {
+    if (ok) dialogSubmitted();
+    else dialogFailed();
+  };
   const requireMove = (move: BoardMove, run: () => void) => {
     if (!task() || !hasMove(task(), move)) {
-      boardStore.flash(t("board.task.actionUnavailable"), "warning");
+      dialogUnavailable();
       close();
       return;
     }
+    const step = submitDialog();
+    if (step.error !== undefined) return;
     run();
   };
   const number = () => taskId();
@@ -1087,7 +1098,7 @@ export function TaskDialogs(props: { taskId: string; state?: BoardDialogState })
               disabled={boardStore.actionInFlight() !== null}
               onPress={() =>
                 requireMove("complete", () => {
-                  void boardStore.complete(number(), completeResult().trim() || undefined).then((ok) => ok && close());
+                  void boardStore.complete(number(), completeResult().trim() || undefined).then((ok) => finish(ok));
                 })
               }
               style={touchStyle(boardViewMobile())}
@@ -1127,7 +1138,7 @@ export function TaskDialogs(props: { taskId: string; state?: BoardDialogState })
               disabled={!!requiredNote(failReason(), t("board.task.dialog.failReason")) || boardStore.actionInFlight() !== null}
               onPress={() =>
                 requireMove("fail", () => {
-                  void boardStore.fail(number(), failReason().trim()).then((ok) => ok && close());
+                  void boardStore.fail(number(), failReason().trim()).then((ok) => finish(ok));
                 })
               }
               style={touchStyle(boardViewMobile())}
@@ -1168,7 +1179,7 @@ export function TaskDialogs(props: { taskId: string; state?: BoardDialogState })
               disabled={!!requiredNote(blockReason(), t("board.task.dialog.blockNoteA11y")) || boardStore.actionInFlight() !== null}
               onPress={() =>
                 requireMove("block", () => {
-                  void boardStore.block(number(), blockReason().trim(), blockKind()).then((ok) => ok && close());
+                  void boardStore.block(number(), blockReason().trim(), blockKind()).then((ok) => finish(ok));
                 })
               }
               style={touchStyle(boardViewMobile())}
@@ -1216,7 +1227,7 @@ export function TaskDialogs(props: { taskId: string; state?: BoardDialogState })
               disabled={boardStore.actionInFlight() !== null}
               onPress={() =>
                 requireMove("unblock", () => {
-                  void boardStore.unblock(number(), unblockNote().trim() || undefined).then((ok) => ok && close());
+                  void boardStore.unblock(number(), unblockNote().trim() || undefined).then((ok) => finish(ok));
                 })
               }
               style={touchStyle(boardViewMobile())}
@@ -1255,7 +1266,7 @@ export function TaskDialogs(props: { taskId: string; state?: BoardDialogState })
               disabled={boardStore.actionInFlight() !== null}
               onPress={() =>
                 requireMove("assign", () => {
-                  void boardStore.assign(number(), assignTarget()).then((ok) => ok && close());
+                  void boardStore.assign(number(), assignTarget()).then((ok) => finish(ok));
                 })
               }
               style={touchStyle(boardViewMobile())}
@@ -1297,7 +1308,7 @@ export function TaskDialogs(props: { taskId: string; state?: BoardDialogState })
               disabled={!!requiredNote(cancelReason(), t("board.task.dialog.cancelReason")) || boardStore.actionInFlight() !== null}
               onPress={() =>
                 requireMove("cancel", () => {
-                  void boardStore.cancel(number(), cancelReason().trim()).then((ok) => ok && close());
+                  void boardStore.cancel(number(), cancelReason().trim()).then((ok) => finish(ok));
                 })
               }
               style={touchStyle(boardViewMobile())}
@@ -1331,7 +1342,7 @@ export function TaskDialogs(props: { taskId: string; state?: BoardDialogState })
         onCancel={close}
         onConfirm={() =>
           requireMove("release", () => {
-            void boardStore.release(number()).then((ok) => ok && close());
+            void boardStore.release(number()).then((ok) => finish(ok));
           })
         }
       />
@@ -1347,7 +1358,7 @@ export function TaskDialogs(props: { taskId: string; state?: BoardDialogState })
         onCancel={close}
         onConfirm={() =>
           requireMove("reopen", () => {
-            void boardStore.reopen(number()).then((ok) => ok && close());
+            void boardStore.reopen(number()).then((ok) => finish(ok));
           })
         }
       />

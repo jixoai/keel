@@ -76,7 +76,8 @@ export type BoardDialogEvent =
   | { readonly type: "submit" }
   | { readonly type: "submitted" }
   | { readonly type: "failed" }
-  | { readonly type: "unavailable" };
+  | { readonly type: "unavailable" }
+  | { readonly type: "reset" };
 
 export type BoardDialogEffectType = "open" | "close" | "submit" | "flash-unavailable";
 
@@ -119,6 +120,8 @@ export const machine: WeightMachine<BoardDialogState, BoardDialogEvent> = {
       case "unavailable":
         if (state === "closed") return rejected(state, "closed");
         return accepted("unavailable", [{ type: "flash-unavailable" }]);
+      case "reset":
+        return accepted("closed", state === "closed" ? undefined : [{ type: "close" }]);
       default:
         return rejected(state, "unknown-event");
     }

@@ -9,7 +9,7 @@
 // no transition logic of its own, and it is the one file in this domain allowed
 // to hold the internal rejection signal (the runtime seam named by
 // docs/UI-COMPOSITION.md).
-import { signal, type Signal } from "nsh";
+import { signal } from "nsh";
 import { runWeightEffects, stepWeight } from "../runtime";
 import type { WeightEffect, WeightMachine, WeightMeta, WeightPort, WeightStateId, WeightStep } from "../types";
 
@@ -41,9 +41,3 @@ export function createDerivedWeightController<State extends WeightStateId, Event
 
 /** A port that ignores effects (preview/tests that assert render only). */
 export const silentPort = (): WeightPort => ({});
-
-/** Create a reactive binding for a transient layout/input value (a measured
- * view ref, focus self-state) that is a value, not a machine state. */
-export function createLocalSignal<T>(initial: T): Signal<T> {
-  return signal<T>(initial);
-}

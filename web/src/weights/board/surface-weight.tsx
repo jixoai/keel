@@ -48,7 +48,7 @@ import {
   navigateAfterDialogClose,
   touchStyle,
 } from "./atoms";
-import { createDerivedWeightController, createLocalSignal } from "./runtime";
+import { createDerivedWeightController } from "./runtime";
 import { WeightRoot } from "./faces";
 import type { WeightPort } from "../types";
 import { machine as pageMachine, boardPageStateOf, type BoardPageEvent, type BoardPageFacts, type BoardPageState } from "./page.machine";
@@ -70,15 +70,22 @@ import {
   boardViewWorkspace,
 } from "../../embed/board-runtime";
 import type { BoardView } from "../../data/route";
-import { BoardPermission } from "./permission-weight";
+import { BoardPermission } from "./permission-face";
 import { BoardQueue, BoardViewEscape, boardSurfaceFocused, finishFilterSheetClose, setBoardSurfaceFocusEntry } from "./queue-weight";
 import { BoardTaskPage, TaskDialogs, bindTaskKeys } from "./task-weight";
 import { BoardSyncStatus } from "./sync-weight";
 import { BoardAutomation } from "./automation-weight";
+import { boardDialog, openDialog } from "./dialog-state";
 import {
-  boardDialog,
+  channelManageSheet,
+  channelOwnersSheet,
+  channelRenameSheet,
+  filterSheet,
+  newChannelSheet,
+  newTaskSheet,
+} from "./overlay-state";
+import {
   boardQueryNotice,
-  filterSheetOpen,
   setBoardQueryNotice,
   requestFilterSheetClose,
   newTaskChannel,
@@ -86,21 +93,15 @@ import {
   newTaskFor,
   newTaskLabelKey,
   newTaskLabelValue,
-  newChannelOpen,
   newChannelPath,
-  channelManageOpen,
   channelSwitchPending,
-  channelRenamePath,
   channelRenameDraft,
-  channelOwnersPath,
   channelOwnerDraft,
   newTaskLease,
   newTaskNeeds,
-  newTaskOpen,
   newTaskText,
   resetBoardUi,
-  openDialog,
-} from "../../data/board-ui-state";
+} from "./ui-state";
 
 /** The app's route vocabulary: the queue/thread face plus the two management
  * faces. The embed never passes "sync"/"automation"; it maps its task face to
@@ -130,7 +131,7 @@ function normalizeNewTaskChannelChoice(preferred = ""): void {
  * channel creation): the channel is normalized before it is shown. */
 function openNewTaskSheet(preferred = ""): void {
   normalizeNewTaskChannelChoice(preferred);
-  newTaskOpen.set(true);
+  newTaskSheet.show();
 }
 
 // ---- header ---------------------------------------------------------------
@@ -324,7 +325,7 @@ function BoardHeader(props: {
       // of opening a sheet whose channel select cannot be satisfied.
       if (boardStore.canCreateChannel()) {
         newChannelPath.set("");
-        newChannelOpen.set(true);
+        newChannelSheet.show();
       }
       return;
     }
@@ -336,7 +337,7 @@ function BoardHeader(props: {
     newTaskClaim.set(false);
     newTaskLease.set(900);
     newTaskNeeds.set([]);
-    newTaskOpen.set(true);
+    newTaskSheet.show();
   };
   return (
       <SheetHead
@@ -426,7 +427,7 @@ function BoardNotice() {
 
 // ---- new task -------------------------------------------------------------
 
-function NewTaskSheet(props: { onCreated: (id: string) => void; state?: BoardNewTaskState }) {
+function NewTaskSheet(props: { onCreated: (id: string) => void; facts?: BoardNewTaskFacts }) {
   // No per-channel `can` block in board v0.2.1: the select lists readable,
   // non-archived channels and the server re-checks write authority on submit.
   const channels = () => boardStore.channelChoices();
@@ -447,7 +448,7 @@ function NewTaskSheet(props: { onCreated: (id: string) => void; state?: BoardNew
     !labelError() &&
     !boardStore.actionInFlight();
   const facts = (): BoardNewTaskFacts => ({
-    open: newTaskOpen(),
+    open: newTaskSheet.open(),
     channel: newTaskChannel(),
     text: newTaskText(),
     labelKey: newTaskLabelKey(),
@@ -480,11 +481,11 @@ function NewTaskSheet(props: { onCreated: (id: string) => void; state?: BoardNew
           props.onCreated(id);
         });
     },
-    created: () => newTaskOpen.set(false),
+    created: () => newTaskSheet.hide(),
   };
   const controller = createDerivedWeightController<BoardNewTaskState, BoardNewTaskEvent>(
     newTaskMachine,
-    () => props.state ?? boardNewTaskStateOf(facts()),
+    () => boardNewTaskStateOf(props.facts ?? facts()),
     port,
   );
   const state = () => controller.state();
@@ -493,7 +494,7 @@ function NewTaskSheet(props: { onCreated: (id: string) => void; state?: BoardNew
     controller.dispatch({ type: "submit" });
   };
   const close = () => {
-    newTaskOpen.set(false);
+    newTaskSheet.hide();
     controller.dispatch({ type: "close" });
   };
   return (
@@ -669,44 +670,52 @@ function NewTaskSheet(props: { onCreated: (id: string) => void; state?: BoardNew
  * exists. The board authorizer lets board.write/board.manage create a channel
  * that does not exist yet and records the creator as owner, so the next step
  * (new task) needs no extra grant. */
-function ChannelSheet() {
-  const channelFacts = (): BoardChannelFacts => ({
-    manageOpen: channelManageOpen(),
+function channelFacts(): BoardChannelFacts {
+  return {
+    manageOpen: channelManageSheet.open(),
     managePhase: boardStore.channelAdminPhase(),
     rowCount: boardStore.channelAdmin().length,
     manageError: boardStore.channelAdminError() !== null,
-    createOpen: newChannelOpen(),
+    createOpen: newChannelSheet.open(),
     createBusy: boardStore.actionInFlight()?.taskId === "channel",
     createError: boardStore.actionError()?.taskId === "channel",
-    renamePath: channelRenamePath(),
-    renameBusy: !!channelRenamePath() && boardStore.channelAdminBusy()[`${channelRenamePath()}:update`] === true,
-    renameError: boardStore.channelAdminError() !== null && channelRenamePath() !== null,
-    ownersPath: channelOwnersPath(),
-  });
-  const channelController = createDerivedWeightController<BoardChannelState, BoardChannelEvent>(
+    renamePath: channelRenameSheet.key(),
+    renameBusy: !!channelRenameSheet.key() && boardStore.channelAdminBusy()[`${channelRenameSheet.key()}:update`] === true,
+    renameError: boardStore.channelAdminError() !== null && channelRenameSheet.key() !== null,
+    ownersPath: channelOwnersSheet.key(),
+  };
+}
+
+function useChannelController(): { state: () => BoardChannelState; dispatch: (event: BoardChannelEvent) => void } {
+  const controller = createDerivedWeightController<BoardChannelState, BoardChannelEvent>(
     channelMachine,
     () => boardChannelStateOf(channelFacts()),
-    {
-      close: () => {},
-      create: () => {},
-      rename: () => {},
-      "switch-channel": () => {},
-    },
+    { close: () => {}, create: () => {}, rename: () => {}, "switch-channel": () => {} },
   );
-  const channelState = () => channelController.state();
-  const channelDispatch = (event: BoardChannelEvent) => {
-    channelController.dispatch(event);
+  return {
+    state: () => controller.state(),
+    dispatch: (event) => controller.dispatch(event),
   };
+}
+
+function ChannelSheet() {
+  const channel = useChannelController();
+  const channelState = channel.state;
   const canSubmit = () => !!newChannelPath().trim() && !boardStore.actionInFlight();
   const error = () => {
     const failure = boardStore.actionError();
     return failure?.taskId === "channel" ? failure.failure.message : "";
   };
+  const close = () => {
+    channel.dispatch({ type: "close" });
+    newChannelSheet.hide();
+  };
   const submit = () => {
     if (!canSubmit()) return;
+    channel.dispatch({ type: "submit-create" });
     void boardStore.createChannel(newChannelPath()).then((path) => {
       if (!path) return;
-      newChannelOpen.set(false);
+      newChannelSheet.hide();
       newTaskChannel.set(path);
       newTaskText.set("");
       newTaskLabelKey.set("");
@@ -728,8 +737,7 @@ function ChannelSheet() {
       side={boardViewMobile() ? "bottom" : "right"}
       title={t("board.channel.create")}
       description={t("board.channel.createDescription")}
-      onOpenChange={(open) => !open && newChannelOpen.set(false)}
-
+      onOpenChange={(open) => !open && close()}
       footer={
         <>
           <Button
@@ -737,7 +745,7 @@ function ChannelSheet() {
             size="field"
             label={t("common.cancel")}
             accessibilityLabel={t("board.channel.cancelCreateA11y")}
-            onPress={() => newChannelOpen.set(false)}
+            onPress={close}
             style={touchStyle(boardViewMobile())}
           />
           <Button
@@ -833,7 +841,7 @@ function ChannelManageRow(props: { channel: ReturnType<typeof boardStore.channel
             // `history.go(-2)` pop it too (review P1-B). `onClose` below
             // performs the queued switch once the sheet has settled.
             channelSwitchPending.set(props.channel.path);
-            channelManageOpen.set(false);
+            channelManageSheet.hide();
           }}
           style={touchStyle(boardViewMobile())}
         />
@@ -845,8 +853,8 @@ function ChannelManageRow(props: { channel: ReturnType<typeof boardStore.channel
           label={t("board.channelManage.rename")}
           accessibilityLabel={t("board.channelManage.renameA11y", { path: props.channel.path })}
           onPress={() => {
-            channelRenamePath.set(props.channel.path);
             channelRenameDraft.set(props.channel.displayName ?? "");
+            channelRenameSheet.show(props.channel.path);
           }}
           style={touchStyle(boardViewMobile())}
         />
@@ -869,8 +877,8 @@ function ChannelManageRow(props: { channel: ReturnType<typeof boardStore.channel
           label={t("board.channelManage.ownersButton")}
           accessibilityLabel={t("board.channelManage.ownersA11y", { path: props.channel.path })}
           onPress={() => {
-            channelOwnersPath.set(props.channel.path);
             channelOwnerDraft.set("");
+            channelOwnersSheet.show(props.channel.path);
           }}
           style={touchStyle(boardViewMobile())}
         />
@@ -880,36 +888,15 @@ function ChannelManageRow(props: { channel: ReturnType<typeof boardStore.channel
 }
 
 function ChannelManageSheet() {
-  const channelFacts = (): BoardChannelFacts => ({
-    manageOpen: channelManageOpen(),
-    managePhase: boardStore.channelAdminPhase(),
-    rowCount: boardStore.channelAdmin().length,
-    manageError: boardStore.channelAdminError() !== null,
-    createOpen: newChannelOpen(),
-    createBusy: boardStore.actionInFlight()?.taskId === "channel",
-    createError: boardStore.actionError()?.taskId === "channel",
-    renamePath: channelRenamePath(),
-    renameBusy: !!channelRenamePath() && boardStore.channelAdminBusy()[`${channelRenamePath()}:update`] === true,
-    renameError: boardStore.channelAdminError() !== null && channelRenamePath() !== null,
-    ownersPath: channelOwnersPath(),
-  });
-  const channelController = createDerivedWeightController<BoardChannelState, BoardChannelEvent>(
-    channelMachine,
-    () => boardChannelStateOf(channelFacts()),
-    {
-      close: () => {},
-      create: () => {},
-      rename: () => {},
-      "switch-channel": () => {},
-    },
-  );
-  const channelState = () => channelController.state();
-  const channelDispatch = (event: BoardChannelEvent) => {
-    channelController.dispatch(event);
-  };
+  const channel = useChannelController();
+  const channelState = channel.state;
   const rows = () => boardStore.channelAdmin();
   const phase = () => boardStore.channelAdminPhase();
   const error = () => boardStore.channelAdminError();
+  const close = () => {
+    channel.dispatch({ type: "close" });
+    channelManageSheet.hide();
+  };
   return (
     <Sheet
       testID="board-channel-manage-sheet"
@@ -921,7 +908,7 @@ function ChannelManageSheet() {
       // switch navigates after the sheet has gone, as before.
       onOpenChange={(open) => {
         if (open) return;
-        channelManageOpen.set(false);
+        close();
         const pending = channelSwitchPending();
         if (pending !== null) {
           channelSwitchPending.set(null);
@@ -939,14 +926,14 @@ function ChannelManageSheet() {
               label={t("board.channel.create")}
               accessibilityLabel={t("board.channel.create")}
               onPress={() => {
-                channelManageOpen.set(false);
+                channelManageSheet.hide();
                 newChannelPath.set("");
-                newChannelOpen.set(true);
+                newChannelSheet.show();
               }}
               style={touchStyle(boardViewMobile())}
             />
           </If>
-          <Button size="field" label={t("common.close")} accessibilityLabel={t("board.channelManage.closeA11y")} onPress={() => channelManageOpen.set(false)} style={touchStyle(boardViewMobile())} />
+          <Button size="field" label={t("common.close")} accessibilityLabel={t("board.channelManage.closeA11y")} onPress={close} style={touchStyle(boardViewMobile())} />
         </>
       }
     >
@@ -983,9 +970,9 @@ function ChannelManageSheet() {
             buttonSize="field"
             mobile={boardViewMobile()}
             onPrimary={() => {
-              channelManageOpen.set(false);
+              channelManageSheet.hide();
               newChannelPath.set("");
-              newChannelOpen.set(true);
+              newChannelSheet.show();
             }}
           />
         </If>
@@ -1005,35 +992,14 @@ function ChannelManageSheet() {
 }
 
 function ChannelRenameSheet() {
-  const channelFacts = (): BoardChannelFacts => ({
-    manageOpen: channelManageOpen(),
-    managePhase: boardStore.channelAdminPhase(),
-    rowCount: boardStore.channelAdmin().length,
-    manageError: boardStore.channelAdminError() !== null,
-    createOpen: newChannelOpen(),
-    createBusy: boardStore.actionInFlight()?.taskId === "channel",
-    createError: boardStore.actionError()?.taskId === "channel",
-    renamePath: channelRenamePath(),
-    renameBusy: !!channelRenamePath() && boardStore.channelAdminBusy()[`${channelRenamePath()}:update`] === true,
-    renameError: boardStore.channelAdminError() !== null && channelRenamePath() !== null,
-    ownersPath: channelOwnersPath(),
-  });
-  const channelController = createDerivedWeightController<BoardChannelState, BoardChannelEvent>(
-    channelMachine,
-    () => boardChannelStateOf(channelFacts()),
-    {
-      close: () => {},
-      create: () => {},
-      rename: () => {},
-      "switch-channel": () => {},
-    },
-  );
-  const channelState = () => channelController.state();
-  const channelDispatch = (event: BoardChannelEvent) => {
-    channelController.dispatch(event);
-  };
-  const path = () => channelRenamePath();
+  const channel = useChannelController();
+  const channelState = channel.state;
+  const path = () => channelRenameSheet.key();
   const valid = () => !!path() && !boardStore.channelAdminBusy()[`${path()}:update`];
+  const close = () => {
+    channel.dispatch({ type: "close" });
+    channelRenameSheet.hide();
+  };
   return (
     <Sheet
       testID="board-channel-rename-sheet"
@@ -1041,11 +1007,10 @@ function ChannelRenameSheet() {
       side={boardViewMobile() ? "bottom" : "right"}
       title={t("board.channelRename.title")}
       description={t("board.channelRename.description")}
-      onOpenChange={(open) => !open && channelRenamePath.set(null)}
-
+      onOpenChange={(open) => !open && close()}
       footer={
         <>
-          <Button variant="ghost" size="field" label={t("common.cancel")} accessibilityLabel={t("board.channelRename.cancelA11y")} onPress={() => channelRenamePath.set(null)} style={touchStyle(boardViewMobile())} />
+          <Button variant="ghost" size="field" label={t("common.cancel")} accessibilityLabel={t("board.channelRename.cancelA11y")} onPress={close} style={touchStyle(boardViewMobile())} />
           <Button
             testID="board-channel-rename-submit"
             size="field"
@@ -1056,8 +1021,9 @@ function ChannelRenameSheet() {
             onPress={() => {
               const target = path();
               if (!target) return;
+              channel.dispatch({ type: "submit-rename" });
               void boardStore.updateChannel({ path: target, displayName: channelRenameDraft() }).then((ok) => {
-                if (ok) channelRenamePath.set(null);
+                if (ok) close();
               });
             }}
             style={touchStyle(boardViewMobile())}
@@ -1090,39 +1056,14 @@ function ChannelRenameSheet() {
 }
 
 function ChannelOwnersSheet() {
-  const channelFacts = (): BoardChannelFacts => ({
-    manageOpen: channelManageOpen(),
-    managePhase: boardStore.channelAdminPhase(),
-    rowCount: boardStore.channelAdmin().length,
-    manageError: boardStore.channelAdminError() !== null,
-    createOpen: newChannelOpen(),
-    createBusy: boardStore.actionInFlight()?.taskId === "channel",
-    createError: boardStore.actionError()?.taskId === "channel",
-    renamePath: channelRenamePath(),
-    renameBusy: !!channelRenamePath() && boardStore.channelAdminBusy()[`${channelRenamePath()}:update`] === true,
-    renameError: boardStore.channelAdminError() !== null && channelRenamePath() !== null,
-    ownersPath: channelOwnersPath(),
-  });
-  const channelController = createDerivedWeightController<BoardChannelState, BoardChannelEvent>(
-    channelMachine,
-    () => boardChannelStateOf(channelFacts()),
-    {
-      close: () => {},
-      create: () => {},
-      rename: () => {},
-      "switch-channel": () => {},
-    },
-  );
-  const channelState = () => channelController.state();
-  const channelDispatch = (event: BoardChannelEvent) => {
-    channelController.dispatch(event);
-  };
-  const path = () => channelOwnersPath();
-  const channel = () => boardStore.channelAdmin().find((row) => row.path === path());
+  const channel = useChannelController();
+  const channelState = channel.state;
+  const path = () => channelOwnersSheet.key();
+  const channelRow = () => boardStore.channelAdmin().find((row) => row.path === path());
   const busy = () => !!path() && boardStore.channelAdminBusy()[`${path()}:owners`] === true;
   const ownerIds = () =>
     new Set(
-      (channel()?.owners ?? []).flatMap((owner) =>
+      (channelRow()?.owners ?? []).flatMap((owner) =>
         owner.subjectType === "account" && owner.accountId ? [owner.accountId] : [],
       ),
     );
@@ -1158,12 +1099,12 @@ function ChannelOwnersSheet() {
       side={boardViewMobile() ? "bottom" : "right"}
       title={t("board.channelOwners.title", { path: path() ?? "" })}
       description={t("board.channelOwners.description")}
-      onOpenChange={(open) => !open && channelOwnersPath.set(null)}
+      onOpenChange={(open) => !open && channelOwnersSheet.hide()}
 
-      footer={<Button size="field" label={t("common.close")} accessibilityLabel={t("board.channelOwners.closeA11y")} onPress={() => channelOwnersPath.set(null)} style={touchStyle(boardViewMobile())} />}
+      footer={<Button size="field" label={t("common.close")} accessibilityLabel={t("board.channelOwners.closeA11y")} onPress={() => channelOwnersSheet.hide()} style={touchStyle(boardViewMobile())} />}
     >
       <View style={{ flexDirection: "column", gap: space.md }}>
-        <Each of={channel()?.owners ?? []} key={(owner) => `${owner.subjectType}:${owner.subjectId}`}>
+        <Each of={channelRow()?.owners ?? []} key={(owner) => `${owner.subjectType}:${owner.subjectId}`}>
           {(owner) => (
             <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, paddingVertical: space.sm, borderBottomWidth: 1, borderBottomColor: color.border }}>
               <View style={{ flex: 1, minWidth: 0, flexDirection: "column", gap: space.xs }}>
@@ -1290,6 +1231,30 @@ function BoardSurfaceImpl(props: BoardSurfaceProps & { state: () => BoardPageSta
   // every route enter put focus on it, and leaving it (a sibling ChatView, a
   // control outside the board) releases the queue keys. `boardViewRouteKey`
   // tracks view/taskId so entering a task or a management view re-arms focus.
+  // The task view has no Enter/arrow meaning of its own, but a sibling
+  // ChatView's approval card binds those keys globally (a newer binding wins).
+  // While the surface root itself holds the keyboard focus, bind them as
+  // no-ops with `forFocus` so an Enter in the board thread never answers the
+  // chat's open decision (design §11.1 key isolation); leaving the root drops
+  // them and the chat keeps its keys. The root's own focus (onFocus/onBlur) is
+  // the binding lifecycle — a layout seam, not a machine face, so it stays a
+  // plain closure variable instead of a signal.
+  let selfFocusUnbind: (() => void) | null = null;
+  let selfFocusedNow = false;
+  const bindSelfFocusKeys = () => {
+    if (selfFocusUnbind !== null || taskId() === null) return;
+    const remove = ["enter", "up", "down", "left", "right"].map((key) =>
+      keymap.bind(key, () => {}, { when: "notEditing", forFocus: true }),
+    );
+    selfFocusUnbind = () => {
+      for (const fn of remove) fn();
+    };
+  };
+  const dropSelfFocusKeys = () => {
+    selfFocusUnbind?.();
+    selfFocusUnbind = null;
+  };
+  cleanup(dropSelfFocusKeys);
   let lastRouteKey = "";
   effect(() => {
     const routeKey = `${view()}|${taskId() ?? ""}`;
@@ -1298,6 +1263,8 @@ function BoardSurfaceImpl(props: BoardSurfaceProps & { state: () => BoardPageSta
     lastRouteKey = routeKey;
     boardSurfaceFocused.set(true);
     self?.focus();
+    dropSelfFocusKeys();
+    if (selfFocusedNow && taskId() !== null) bindSelfFocusKeys();
   });
   cleanup(() => {
     boardSurfaceFocused.set(false);
@@ -1313,15 +1280,15 @@ function BoardSurfaceImpl(props: BoardSurfaceProps & { state: () => BoardPageSta
   // here: navigation keys stay usable.
   const surfaceEscape = () => {
     if (boardDialog()) return;
-    if (newChannelOpen()) {
-      newChannelOpen.set(false);
+    if (newChannelSheet.open()) {
+      newChannelSheet.hide();
       return;
     }
-    if (newTaskOpen()) {
-      newTaskOpen.set(false);
+    if (newTaskSheet.open()) {
+      newTaskSheet.hide();
       return;
     }
-    if (filterSheetOpen()) {
+    if (filterSheet.open()) {
       requestFilterSheetClose(boardStore.query());
       finishFilterSheetClose();
       return;
@@ -1335,7 +1302,7 @@ function BoardSurfaceImpl(props: BoardSurfaceProps & { state: () => BoardPageSta
     }
   };
   const surfaceShortcuts = () => {
-    if (boardDialog() || newTaskOpen() || newChannelOpen() || filterSheetOpen()) return;
+    if (boardDialog() || newTaskSheet.open() || newChannelSheet.open() || filterSheet.open()) return;
     if (!boardSurfaceFocused()) return;
     openDialog("shortcuts");
   };
@@ -1363,18 +1330,9 @@ function BoardSurfaceImpl(props: BoardSurfaceProps & { state: () => BoardPageSta
   // While the surface root itself holds the keyboard focus, bind them as
   // no-ops with `forFocus` so an Enter in the board thread never answers the
   // chat's open decision (design §11.1 key isolation); leaving the root drops
-  // them and the chat keeps its keys. `selfFocused` is the root's own focus
-  // (onFocus/onBlur), not a descendant button's.
-  const selfFocused = createLocalSignal(false);
-  effect(() => {
-    if (!selfFocused() || taskId() === null) return;
-    const remove = ["enter", "up", "down", "left", "right"].map((key) =>
-      keymap.bind(key, () => {}, { when: "notEditing", forFocus: true }),
-    );
-    cleanup(() => {
-      for (const fn of remove) fn();
-    });
-  });
+  // them and the chat keeps its keys. The root's own focus (onFocus/onBlur) is
+  // the binding lifecycle — a layout seam, not a machine face, so it stays a
+  // plain closure variable instead of a signal.
   // The gates are an <If> chain, not a body-level return: NSH runs a component
   // body once, so a permission/phase read made in a body-level `if` would
   // freeze the first (often unknown) answer.
@@ -1388,8 +1346,14 @@ function BoardSurfaceImpl(props: BoardSurfaceProps & { state: () => BoardPageSta
       }}
       onFocusIn={() => boardSurfaceFocused.set(true)}
       onFocusOut={() => boardSurfaceFocused.set(false)}
-      onFocus={() => selfFocused.set(true)}
-      onBlur={() => selfFocused.set(false)}
+      onFocus={() => {
+        selfFocusedNow = true;
+        bindSelfFocusKeys();
+      }}
+      onBlur={() => {
+        selfFocusedNow = false;
+        dropSelfFocusKeys();
+      }}
       onLayout={(event) => {
         if (!boardViewMeasuresView()) return;
         boardViewSetMeasuredWidth(event.bounds.size.width);
@@ -1404,7 +1368,7 @@ function BoardSurfaceImpl(props: BoardSurfaceProps & { state: () => BoardPageSta
 
 /** The shared board surface: the app route adapter and the embeddable
  * KeelHarnessBoardView both render this one component. */
-export function BoardSurface(props: BoardSurfaceProps & { state?: BoardPageState }) {
+export function BoardSurface(props: BoardSurfaceProps & { facts?: BoardPageFacts }) {
   // The page's one visible face comes from its pure machine: the permission
   // chain, the deployment phase, the route view and the quiet 403 faces.
   const facts = (): BoardPageFacts => ({
@@ -1439,7 +1403,7 @@ export function BoardSurface(props: BoardSurfaceProps & { state?: BoardPageState
   // derived controller; every action dispatches an event.
   const controller = createDerivedWeightController<BoardPageState, BoardPageEvent>(
     pageMachine,
-    () => props.state ?? boardPageStateOf(facts()),
+    () => boardPageStateOf(props.facts ?? facts()),
     port,
   );
   return <BoardSurfaceImpl view={props.view} taskId={props.taskId} state={() => controller.state()} dispatch={(event) => controller.dispatch(event)} />;
@@ -1584,7 +1548,7 @@ function BoardSurfaceContent(props: BoardSurfaceProps & { state: () => BoardPage
             onNewTask={openNewTaskSheet}
             onCreateChannel={() => {
               newChannelPath.set("");
-              newChannelOpen.set(true);
+              newChannelSheet.show();
             }}
           />
         </If>

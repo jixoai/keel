@@ -18,6 +18,7 @@ import { machine as m_dialog, BOARD_DIALOG_STATES } from "./dialog.machine";
 import { machine as m_channel, BOARD_CHANNEL_STATES } from "./channel.machine";
 import { machine as m_embed, BOARD_EMBED_STATES } from "./embed.machine";
 import { machine as m_fold, BOARD_FOLD_STATES } from "./fold.machine";
+import { machine as m_sheet, BOARD_SHEET_STATES } from "./sheet.machine";
 import { weightMetaMissingStates } from "../runtime";
 import type { WeightMachine } from "../types";
 
@@ -41,6 +42,7 @@ const ROWS: Array<{
   { meta: "./channel.machine", machine: m_channel as WeightMachine<string, never>, states: BOARD_CHANNEL_STATES },
   { meta: "./embed.machine", machine: m_embed as WeightMachine<string, never>, states: BOARD_EMBED_STATES },
   { meta: "./fold.machine", machine: m_fold as WeightMachine<string, never>, states: BOARD_FOLD_STATES },
+  { meta: "./sheet.machine", machine: m_sheet as WeightMachine<string, never>, states: BOARD_SHEET_STATES },
 ];
 
 test("manifest: domain, unique ids, and one entry per machine", () => {

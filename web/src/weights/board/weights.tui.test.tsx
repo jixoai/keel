@@ -3,8 +3,9 @@
 // Each case launches the real board harness (`screens/board/harness.tsx`) with
 // a fixture scenario and asserts the Weight state markers the pure machines
 // derive from the real store facts — no state prop bypass: the scenario's
-// transport and route are what drive the state. The negative control proves a
-// forged selector fails.
+// transport and route are what drive the state. The facts-seam cases mount a
+// production Weight with forged fixture facts through its `facts` prop (same
+// derived resolver as production) and prove a mismatched face never renders.
 import { expect, open, test } from "nsh/test";
 import { setLocale } from "nsh/i18n";
 
@@ -18,18 +19,46 @@ const harness = (scenario: string, width = 1440, params: Record<string, unknown>
     host: { params: { scenario, ...params } },
   });
 
-test("TUI: negative control — a forged Weight state marker fails", async () => {
+const weightHarness = (kind: string, face: string) =>
+  open("./weights.harness.tsx", {
+    width: 1280,
+    locale: "zh-CN",
+    localeSettings: { languages: ["zh-CN"] },
+    host: { params: { kind, face } },
+  });
+
+test("TUI: facts seam negative control — forged facts drive the derived face; a mismatched face never renders", async () => {
   zh();
-  const app = await harness("success");
-  expect(app.shows("id:board-queue-state-success")).toBe(true);
+  // Production `BoardQueue` with facts that derive `error`: the machine must
+  // render the error marker and must not show the success marker.
+  const error = await weightHarness("queue", "error");
+  await error.waitFor("id:board-queue-state-error", { timeout: 20_000 });
+  expect(error.shows("id:board-queue-state-success")).toBe(false);
   let threw = false;
   try {
-    await app.waitFor("id:board-queue-state-bogus", { timeout: 300 });
+    await error.waitFor("id:board-queue-state-success", { timeout: 300 });
   } catch {
     threw = true;
   }
   expect(threw).toBe(true);
-}, 60_000);
+  // Same Weight with facts that derive `success`: the error marker must be
+  // gone — a stale/forged face cannot survive a facts transition.
+  const success = await weightHarness("queue", "success");
+  await success.waitFor("id:board-queue-state-success", { timeout: 20_000 });
+  expect(success.shows("id:board-queue-state-error")).toBe(false);
+}, 120_000);
+
+test("TUI: facts seam — sync Weight derives loading/error/permission from forged facts", async () => {
+  zh();
+  const loading = await weightHarness("sync", "loading");
+  await loading.waitFor("id:board-sync-weight-state-loading", { timeout: 20_000 });
+  const error = await weightHarness("sync", "error");
+  await error.waitFor("id:board-sync-weight-state-error", { timeout: 20_000 });
+  expect(error.shows("id:board-sync-weight-state-loading")).toBe(false);
+  const permission = await weightHarness("sync", "permission");
+  await permission.waitFor("id:board-sync-permission", { timeout: 20_000 });
+  expect(permission.shows("id:board-sync-weight-state-loading")).toBe(false);
+}, 120_000);
 
 test("TUI: queue Weight renders loading/empty/error/filtered states from the fixture", async () => {
   zh();

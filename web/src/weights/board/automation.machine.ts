@@ -117,7 +117,6 @@ export const machine: WeightMachine<BoardAutomationState, BoardAutomationEvent> 
         return accepted(state, [{ type: "retry-watcher-dead", detail: event.id }]);
       case "toggle-schedule":
         if (!ROW_STATES.has(state)) return rejected(state, "no-rows");
-        if (state === "schedule-revoked") return rejected(state, "revoked");
         if (state === "row-busy") return rejected(state, "busy");
         return accepted(state, [{ type: "toggle-schedule", detail: `${event.id}:${event.enabled ? "on" : "off"}` }]);
       case "cancel-schedule":

@@ -20,8 +20,8 @@ import {
   setBoardViewRuntime,
 } from "./board-runtime";
 import { BoardSurface } from "../weights/board/surface-weight";
-import { resetBoardUi } from "../data/board-ui-state";
-import { createDerivedWeightController, createLocalSignal } from "../weights/board/runtime";
+import { resetBoardUi } from "../weights/board/ui-state";
+import { createDerivedWeightController } from "../weights/board/runtime";
 import { WeightRoot } from "../weights/board/faces";
 import { machine as embedMachine, boardEmbedStateOf, type BoardEmbedEvent, type BoardEmbedFacts, type BoardEmbedState } from "../weights/board/embed.machine";
 import { defaultBoardQuery, boardStore, type BoardQuery } from "../data/board";
@@ -175,35 +175,14 @@ export function KeelHarnessBoardView(props: KeelHarnessBoardViewProps) {
   const missingTask = () => face() === "task" && !(props.taskId ?? "").trim();
 
   // ---- the host's transport ------------------------------------------------
-  // The view's bootstrap face comes from its pure embed machine; the retry nonce
-  // is a transient input value (not a machine state).
-  const retryNonce = createLocalSignal(0);
-  const embedFacts = (): BoardEmbedFacts => ({
-    phase: store.boardTransportPhase(),
-    face: face() === "task" ? "task" : "queue",
-    taskId: (props.taskId ?? "").trim(),
-    hasTransport: !!props.data?.transport,
-  });
-  const embedController = createDerivedWeightController<BoardEmbedState, BoardEmbedEvent>(
-    embedMachine,
-    () => boardEmbedStateOf(embedFacts()),
-    {
-      retry: () => retryNonce.update((n) => n + 1),
-      "open-task": () => {},
-      back: () => {},
-    },
-  );
-  const embedState = (): BoardEmbedState => embedController.state();
-  const embedDispatch = (event: BoardEmbedEvent) => {
-    embedController.dispatch(event);
-  };
+  // The view's bootstrap face comes from its pure embed machine. Retrying the
+  // failed install is an effect of the machine's `retry` event: the port runs
+  // the install again directly, so no local retry counter signal is needed.
   let installed = false;
   let installedBase: string | undefined;
   let installedFetch: unknown;
-  let lastNonce = 0;
-  effect(() => {
+  const installTransport = (forced = false): void => {
     const transport = props.data?.transport;
-    const nonce = retryNonce();
     if (!transport) {
       // A host that removes the transport mid-mount goes back to the
       // no-transport face: never a stale ready or a host-origin fallback.
@@ -215,13 +194,34 @@ export function KeelHarnessBoardView(props: KeelHarnessBoardViewProps) {
       }
       return;
     }
-    const forced = nonce !== lastNonce;
     if (!forced && installed && installedBase === transport.baseUrl && installedFetch === transport.fetch) return;
-    lastNonce = nonce;
     installed = true;
     installedBase = transport.baseUrl;
     installedFetch = transport.fetch;
     void store.installBoardTransport({ baseUrl: transport.baseUrl, fetch: transport.fetch });
+  };
+  const embedFacts = (): BoardEmbedFacts => ({
+    phase: store.boardTransportPhase(),
+    face: face() === "task" ? "task" : "queue",
+    taskId: (props.taskId ?? "").trim(),
+    hasTransport: !!props.data?.transport,
+  });
+  const embedController = createDerivedWeightController<BoardEmbedState, BoardEmbedEvent>(
+    embedMachine,
+    () => boardEmbedStateOf(embedFacts()),
+    {
+      retry: () => installTransport(true),
+      "open-task": () => {},
+      back: () => {},
+    },
+  );
+  const embedState = (): BoardEmbedState => embedController.state();
+  const embedDispatch = (event: BoardEmbedEvent) => {
+    embedController.dispatch(event);
+  };
+  effect(() => {
+    void store.boardTransportPhase();
+    installTransport();
   });
   cleanup(() => {
     if (installed) {

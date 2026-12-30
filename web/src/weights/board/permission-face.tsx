@@ -1,7 +1,9 @@
 // The board's permission face: PagePermission with the board namespace's
-// labels. The shared component keeps its legacy default copy for screens that
-// have not moved to locale keys; every board surface goes through this wrapper
-// so an English board never falls back to a Chinese permission page.
+// labels. Not a Weight of its own (no machine face): a shared atom wrapper the
+// board Weights compose (the Weight boundary is `board.page` / `board.sync` /
+// `board.automation`, which own the permission states). Every board surface
+// goes through this wrapper so an English board never falls back to a Chinese
+// permission page.
 import { t } from "nsh/i18n";
 import { PagePermission } from "./atoms";
 import { store } from "../../data/store";

@@ -51,7 +51,7 @@ import { AppHeaderMeta, appRouteTitle, shellLabels } from "../app-chrome";
 import { mobilePrimaryMax, navigatePrimaryNav, primaryNavItems } from "../books/nav-model";
 import { seedEvidenceChrome } from "../evidence-chrome";
 import { BoardPage, GonePage } from "./page";
-import { channelManageOpen, newScheduleOpen, newWatcherOpen } from "./state";
+import { channelManageSheet, newScheduleSheet, newWatcherSheet } from "./state";
 
 const scenario = (): string => {
   // Static evidence launches carry the state in the page query; a TUI/test
@@ -714,14 +714,14 @@ function Harness() {
         // The page's route effect preloads; wait for it before opening the
         // sheet so the test starts from the face a user sees after load.
         await boardStore.ensureChannelAdmin();
-        channelManageOpen.set(true);
+        channelManageSheet.show();
       }, 50);
     }
     if (scenario() === "automation-create-schedule") {
-      setTimeout(() => newScheduleOpen.set(true), 50);
+      setTimeout(() => newScheduleSheet.show(), 50);
     }
     if (scenario() === "automation-create-watcher") {
-      setTimeout(() => newWatcherOpen.set(true), 50);
+      setTimeout(() => newWatcherSheet.show(), 50);
     }
   });
   return (

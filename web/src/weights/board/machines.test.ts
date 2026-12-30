@@ -43,6 +43,7 @@ import { boardDialogStateOf, machine as dialogMachine, type BoardDialogFacts } f
 import { boardChannelStateOf, machine as channelMachine, type BoardChannelFacts } from "./channel.machine";
 import { boardEmbedStateOf, machine as embedMachine, type BoardEmbedFacts } from "./embed.machine";
 import { machine as foldMachine } from "./fold.machine";
+import { machine as sheetMachine, type BoardSheetEvent } from "./sheet.machine";
 import { foldWeight, weightMetaMissingStates } from "../runtime";
 import type { WeightMachine, WeightMeta } from "../types";
 
@@ -60,6 +61,7 @@ const MACHINES: Array<{ meta: string; machine: WeightMachine<string, unknown> }>
   { meta: "./channel.machine", machine: channelMachine as WeightMachine<string, unknown> },
   { meta: "./embed.machine", machine: embedMachine as WeightMachine<string, unknown> },
   { meta: "./fold.machine", machine: foldMachine as WeightMachine<string, unknown> },
+  { meta: "./sheet.machine", machine: sheetMachine as WeightMachine<string, unknown> },
 ];
 
 test("machines: unique ids, enumerable states, initial in states, transition is total", () => {
@@ -501,7 +503,12 @@ test("automation: panel faces, row actions, creation sheets and cancel dialog", 
     detail: "w:on",
   });
   expect(automationMachine.transition("ready", { type: "retry-watcher-dead", id: "w" }).effects?.[0]?.type).toBe("retry-watcher-dead");
-  expect(automationMachine.transition("schedule-revoked", { type: "toggle-schedule", id: "s", enabled: true }).error).toBe("revoked");
+  // One revoked schedule is the panel face; another schedule row can still
+  // be toggled (the revoked row itself has no switch in the UI).
+  expect(automationMachine.transition("schedule-revoked", { type: "toggle-schedule", id: "s", enabled: true }).effects?.[0]).toEqual({
+    type: "toggle-schedule",
+    detail: "s:on",
+  });
   expect(automationMachine.transition("ready", { type: "toggle-schedule", id: "s", enabled: false }).effects?.[0]).toEqual({
     type: "toggle-schedule",
     detail: "s:off",
@@ -723,6 +730,28 @@ test("fold: toggle and set drive the collapsed/expanded fold", () => {
     [null, "collapsed"],
     [null, "expanded"],
   ]);
+});
+
+test("sheet: overlay open/close/reopen drive the board.sheet visibility machine", () => {
+  const machine = sheetMachine as WeightMachine<string, BoardSheetEvent>;
+  expect(machine.transition("closed", { type: "open" }).state).toBe("open");
+  expect(machine.transition("open", { type: "open" }).error).toBe("already-open");
+  expect(machine.transition("open", { type: "close" }).state).toBe("closed");
+  expect(machine.transition("closed", { type: "close" }).error).toBe("already-closed");
+  expect(machine.transition("open", { type: "unknown" as never }).error).toBe("unknown-event");
+  expectCoversStates("./sheet.machine", [
+    [null, "closed"],
+    [null, "open"],
+  ]);
+});
+
+test("dialog: reset closes any open face without a rejection; the standalone singleton rejects a stale record", () => {
+  expect(dialogMachine.transition("complete", { type: "reset" }).state).toBe("closed");
+  expect(dialogMachine.transition("submit-error", { type: "reset" }).state).toBe("closed");
+  expect(dialogMachine.transition("closed", { type: "reset" }).error).toBeUndefined();
+  // A reset from a submitting dialog is accepted too: a route leave/writable
+  // transition must never leave a stuck dialog.
+  expect(dialogMachine.transition("submitting", { type: "reset" }).state).toBe("closed");
 });
 
 test("foldWeight: a board queue sequence reaches success with zero rejections; a rejected step is recorded", () => {

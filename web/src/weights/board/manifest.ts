@@ -216,6 +216,16 @@ export const domainWeights: WeightMeta[] = [
     machine: "./channel.machine",
   },
   {
+    id: "board.sheet",
+    domain: "board",
+    title: "BoardSheet",
+    states: {
+      closed: "default",
+      open: "focus",
+    },
+    machine: "./sheet.machine",
+  },
+  {
     id: "board.fold",
     domain: "board",
     title: "BoardFold",

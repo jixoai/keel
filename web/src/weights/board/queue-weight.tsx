@@ -76,23 +76,20 @@ import {
 } from "../../embed/board-runtime";
 import { copyText, PageEmpty, PressRow, StateNote, touchStyle } from "./atoms";
 import { WeightRoot } from "./faces";
-import { createDerivedWeightController, createLocalSignal } from "./runtime";
+import { createDerivedWeightController } from "./runtime";
 import type { WeightPort } from "../types";
 import { machine as queueMachine, boardQueueStateOf, type BoardQueueFacts, type BoardQueueState, type BoardQueueEvent } from "./queue.machine";
+import { boardDialog } from "./dialog-state";
+import { channelManageSheet, filterSheet, newChannelSheet, newTaskSheet } from "./overlay-state";
 import {
-  boardDialog,
-  channelManageOpen,
   filterCloseQuery,
   filterEscapeBindings,
   filterOpenQuery,
-  filterSheetOpen,
   boardQueryNotice,
   boardSurfaceFocused,
   setBoardSurfaceFocusEntry,
   focusBoardSurface,
-  newChannelOpen,
   newChannelPath,
-  newTaskOpen,
   projectFilterRetry,
   queueCursor,
   requestFilterSheetClose,
@@ -100,10 +97,10 @@ import {
   takeFilterCloseQuery,
   takeFilterOpenQuery,
   trackFilterEscape,
-} from "../../data/board-ui-state";
+} from "./ui-state";
 
-// The focus scope's signal + entries live in the data module (the Weight may
-// not declare a bare signal; the surface and the queue share one scope).
+// The focus scope's signal + entries live in ui-state; the surface and the
+// queue share one scope.
 export { boardSurfaceFocused, setBoardSurfaceFocusEntry, focusBoardSurface };
 
 const toneVariant = (tone: BoardTone): BadgeVariant =>
@@ -162,7 +159,12 @@ function StateBadge(props: { state: string; testID?: string }) {
   );
 }
 
-function StateTabs(props: { query: BoardQuery; onOpenFilters?: () => void; filterCount?: number }) {
+function StateTabs(props: {
+  query: BoardQuery;
+  onOpenFilters?: () => void;
+  onSelectState?: (state: BoardStateTab) => void;
+  filterCount?: number;
+}) {
   // A primary tab is selected when the state belongs to it: waiting / ready /
   // claimed / blocked all sit under 打开. The URL keeps the concrete state, so
   // an old deep link still lands on the same list and shows which chip is on.
@@ -194,7 +196,7 @@ function StateTabs(props: { query: BoardQuery; onOpenFilters?: () => void; filte
               label={boardStateSubLabel(state())}
               selected={selected()}
               accessibilityLabel={`${boardStateSubLabel(state())}${selected() ? t("board.view.currentSuffix") : ""}`}
-              onPress={() => applyBoardQuery({ state: state() })}
+              onPress={() => (props.onSelectState ? props.onSelectState(state()) : applyBoardQuery({ state: state() }))}
               style={[{ height: boardViewMobile() ? touchTarget : rowHeight.compact, paddingHorizontal: space.sm }, touchTargetStyle(boardViewMobile())]}
             />
           );
@@ -237,7 +239,7 @@ function StateTabs(props: { query: BoardQuery; onOpenFilters?: () => void; filte
               accessibilityLabel={t("board.queue.stateTabsA11y")}
               testID="board-state-tablist"
               value={primary()}
-              onChange={(id) => applyBoardQuery({ state: id as BoardQuery["state"] })}
+              onChange={(id) => (props.onSelectState ? props.onSelectState(id as BoardStateTab) : applyBoardQuery({ state: id as BoardQuery["state"] }))}
               items={tabItems()}
             />
             <If when={primary() === "open"}>{chips()}</If>
@@ -256,7 +258,7 @@ function StateTabs(props: { query: BoardQuery; onOpenFilters?: () => void; filte
           accessibilityLabel={t("board.queue.stateTabsA11y")}
           testID="board-state-tablist"
           value={primary()}
-          onChange={(id) => applyBoardQuery({ state: id as BoardQuery["state"] })}
+          onChange={(id) => (props.onSelectState ? props.onSelectState(id as BoardStateTab) : applyBoardQuery({ state: id as BoardQuery["state"] }))}
           items={tabItems()}
         />
         <If when={primary() === "open"}>{chips()}</If>
@@ -310,10 +312,10 @@ function ChannelSwitcher() {
               // The route-entry preload already has the list; opening the
               // sheet must not fire a second read (review P3).
               void boardStore.ensureChannelAdmin();
-              channelManageOpen.set(true);
+              channelManageSheet.show();
             } else {
               newChannelPath.set("");
-              newChannelOpen.set(true);
+              newChannelSheet.show();
             }
           }}
           style={touchStyle(boardViewMobile())}
@@ -977,7 +979,7 @@ export const clearFilterRestoreTimers = (): void => {
  * and the page-level Escape call this, so every close path restores the query.
  * A no-op after the first call (the taken query is null). */
 export const finishFilterSheetClose = (): void => {
-  filterSheetOpen.set(false);
+  filterSheet.hide();
   const taken = takeFilterCloseQuery();
   const opened = takeFilterOpenQuery();
   clearFilterRestoreTimers();
@@ -1034,8 +1036,9 @@ export function BoardQueue(props: {
   onOpenTask: (id: string) => void;
   onNewTask: () => void;
   onCreateChannel: () => void;
-  /** Explicit machine state (fixtures/preview); production derives it. */
-  state?: BoardQueueState;
+  /** Fixture/tests seam: facts are derived from the live store when omitted;
+   * the state always comes from the pure machine. */
+  facts?: BoardQueueFacts;
 }) {
   const query = () => boardStore.query();
   const projectBlocked = () => !!query().project && boardStore.projectPhase() !== "ready";
@@ -1087,7 +1090,7 @@ export function BoardQueue(props: {
     "load-more": () => void boardStore.loadMore(),
     retry: () => void boardStore.refresh(),
     "filter-state": (effect) => applyBoardQuery({ state: (effect.detail ?? "open") as BoardStateTab }),
-    "open-filters": () => filterSheetOpen.set(true),
+    "open-filters": () => filterSheet.show(),
     "clear-filters-close": () => {
       requestFilterSheetClose(query());
       finishFilterSheetClose();
@@ -1098,7 +1101,7 @@ export function BoardQueue(props: {
   // through the injected port.
   const controller = createDerivedWeightController<BoardQueueState, BoardQueueEvent>(
     queueMachine,
-    () => props.state ?? boardQueueStateOf(facts()),
+    () => boardQueueStateOf(props.facts ?? facts()),
     port,
   );
   const state = () => controller.state();
@@ -1120,15 +1123,16 @@ export function BoardQueue(props: {
   };
   // Queue keys belong to the board surface's focus only: a sibling ChatView
   // (or any control outside it) keeps its keys and cursor untouched.
-  const guard = () => boardSurfaceFocused() && !boardDialog() && !newTaskOpen() && !filterSheetOpen();
-  const filterSheetFocus = createLocalSignal<ViewRef | null>(null);
+  const guard = () => boardSurfaceFocused() && !boardDialog() && !newTaskSheet.open() && !filterSheet.open();
+  // The focused region's view ref (layout handoff, not state).
+  let filterSheetFocusNode: ViewRef | null = null;
   // Track the chosen query while the sheet is open, and the address it had
   // when the sheet opened. Escape can arrive as the native Dialog layer's own
   // close without an `onOpenChange`, after the overlay's history pop already reverted
   // the address; the tracked values are what the close restores.
   let filtersWereOpen = false;
   effect(() => {
-    const open = filterSheetOpen();
+    const open = filterSheet.open();
     if (open && !filtersWereOpen) filterOpenQuery.set(query());
     filtersWereOpen = open;
     if (open) filterCloseQuery.set(query());
@@ -1146,12 +1150,12 @@ export function BoardQueue(props: {
   // sheet's children: the sg Sheet (on the native Dialog layer since
   // sg-v2.9.10) re-creates its content on each opening, so an effect inside
   // it runs more than once and leaks its binding.
-  // `filterSheetOpen` drives the bind/unbind. The native dialog's Escape, the
+  // `filterSheet.open()` drives the bind/unbind. The native dialog's Escape, the
   // backdrop and the focused region below stay the close paths; both this
   // binding and `onOpenChange(false)` go through the same idempotent close so
   // the chosen query is restored whichever path fires first.
   effect(() => {
-    if (!filterSheetOpen()) return;
+    if (!filterSheet.open()) return;
     const unbind = keymap.bind("escape", closeFilterSheet, { when: "notEditing" });
     trackFilterEscape(1);
     cleanup(() => {
@@ -1178,7 +1182,7 @@ export function BoardQueue(props: {
         () => {
           if (!guard()) return;
           const index = BOARD_PRIMARY_STATE_TABS.indexOf(boardPrimaryStateOf(query().state));
-          applyBoardQuery({ state: BOARD_PRIMARY_STATE_TABS[(index - 1 + BOARD_PRIMARY_STATE_TABS.length) % BOARD_PRIMARY_STATE_TABS.length] });
+          dispatch({ type: "filter-state", state: BOARD_PRIMARY_STATE_TABS[(index - 1 + BOARD_PRIMARY_STATE_TABS.length) % BOARD_PRIMARY_STATE_TABS.length] });
         },
         { when: "notEditing" },
       ),
@@ -1187,7 +1191,7 @@ export function BoardQueue(props: {
         () => {
           if (!guard()) return;
           const index = BOARD_PRIMARY_STATE_TABS.indexOf(boardPrimaryStateOf(query().state));
-          applyBoardQuery({ state: BOARD_PRIMARY_STATE_TABS[(index + 1) % BOARD_PRIMARY_STATE_TABS.length] });
+          dispatch({ type: "filter-state", state: BOARD_PRIMARY_STATE_TABS[(index + 1) % BOARD_PRIMARY_STATE_TABS.length] });
         },
         { when: "notEditing" },
       ),
@@ -1197,12 +1201,12 @@ export function BoardQueue(props: {
           String(index + 1),
           () => {
             if (!guard() || boardPrimaryStateOf(query().state) !== "open") return;
-            applyBoardQuery({ state });
+            dispatch({ type: "filter-state", state });
           },
           { when: "notEditing" },
         ),
       ),
-      keymap.bind("/", () => guard() && boardViewVisibility("filters") && filterSheetOpen.set(true), { when: "notEditing" }),
+      keymap.bind("/", () => guard() && boardViewVisibility("filters") && filterSheet.show(), { when: "notEditing" }),
     ];
     cleanup(() => {
       for (const remove of unbind) remove();
@@ -1212,7 +1216,12 @@ export function BoardQueue(props: {
     <WeightRoot testID="board-queue" title="BoardQueue" state={state()}>
     <View style={{ flexDirection: "column", flex: 1, minHeight: 0 }}>
       <If when={boardViewVisibility("filters")}>
-        <StateTabs query={query()} onOpenFilters={() => filterSheetOpen.set(true)} filterCount={activeFilterCount(query())} />
+        <StateTabs
+          query={query()}
+          onOpenFilters={() => filterSheet.show()}
+          onSelectState={(state) => dispatch({ type: "filter-state", state })}
+          filterCount={activeFilterCount(query())}
+        />
       </If>
       <If when={platform.idiom === "terminal"}>
         {/* The terminal draws no hover and no background on a selected row:
@@ -1244,7 +1253,7 @@ export function BoardQueue(props: {
         // long-standing `board-filter-sheet-body` id, so the sheet root is
         // named apart to avoid a duplicate testID.
         testID="board-filter-overlay"
-        open={filterSheetOpen()}
+        open={filterSheet.open()}
         side={boardViewMobile() ? "bottom" : "right"}
         // A phone bottom sheet sized by its content showed one Select and hid
         // the rest behind a 200px scroll window; 520px keeps the five
@@ -1297,9 +1306,9 @@ export function BoardQueue(props: {
             testID="board-filter-sheet-focus"
             focusable
             ref={(node) => {
-              if (filterSheetFocus() !== node) filterSheetFocus.set(node);
+              filterSheetFocusNode = node;
             }}
-            onLayout={() => filterSheetFocus()?.focus()}
+            onLayout={() => filterSheetFocusNode?.focus()}
             onKeyDown={(event) => {
               if (event.key === "Escape") closeFilterSheet();
             }}

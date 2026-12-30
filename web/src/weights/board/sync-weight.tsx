@@ -48,8 +48,8 @@ import { createDerivedWeightController } from "./runtime";
 import { WeightRoot } from "./faces";
 import type { WeightPort } from "../types";
 import { machine as syncMachine, boardSyncStateOf, type BoardSyncFacts, type BoardSyncState, type BoardSyncEvent } from "./sync.machine";
-import { BoardPermission } from "./permission-weight";
-import { syncInboxOpen, syncSwitchConfirm } from "../../data/board-ui-state";
+import { BoardPermission } from "./permission-face";
+import { syncInboxSheet, syncSwitchConfirmSheet } from "./overlay-state";
 
 function lagAgeText(seconds: number | undefined): string {
   if (seconds === undefined) return t("board.sync.lag.unknown");
@@ -412,7 +412,7 @@ function EntryCard(props: { entry: BoardSyncEntryView; data: BoardSyncData }) {
           accessibilityLabel={t("board.sync.viewInboxA11y", { key: props.entry.key })}
           onPress={() => {
             boardStore.syncInboxKey.set(props.entry.key);
-            syncInboxOpen.set(props.entry.key);
+            syncInboxSheet.show(props.entry.key);
           }}
           style={touchStyle(boardViewMobile())}
         />
@@ -571,8 +571,12 @@ function Failures(props: { failures: BoardSyncFailure[] }) {
 }
 
 function InboxSheet(props: { data: BoardSyncData }) {
-  const key = () => syncInboxOpen();
+  const key = () => syncInboxSheet.key();
   const items = () => props.data.dead.filter((item) => !key() || item.key === key());
+  const close = () => {
+    syncInboxSheet.hide();
+    boardStore.syncInboxKey.set("");
+  };
   return (
     <Sheet
       testID="board-sync-inbox-sheet"
@@ -582,19 +586,14 @@ function InboxSheet(props: { data: BoardSyncData }) {
       description={t("board.sync.inboxDescription")}
       onOpenChange={(open) => {
         if (open) return;
-        syncInboxOpen.set(null);
-        boardStore.syncInboxKey.set("");
+        close();
       }}
-
       footer={
         <Button
           size="field"
           label={t("common.close")}
           accessibilityLabel={t("board.sync.closeInboxA11y")}
-          onPress={() => {
-            syncInboxOpen.set(null);
-            boardStore.syncInboxKey.set("");
-          }}
+          onPress={close}
           style={touchStyle(boardViewMobile())}
         />
       }
@@ -645,7 +644,7 @@ function SyncEnabledSwitch() {
           first
           onChange={(checked) => {
             if (!checked) {
-              syncSwitchConfirm.set(true);
+              syncSwitchConfirmSheet.show();
               return;
             }
             void boardStore.setSyncEnabled(true);
@@ -668,15 +667,15 @@ function SyncEnabledSwitch() {
       <AlertDialog
         testID="board-sync-disable-dialog"
         size="field"
-        open={syncSwitchConfirm()}
+        open={syncSwitchConfirmSheet.open()}
         title={t("board.sync.switch.disableTitle")}
         description={t("board.sync.switch.disableDescription")}
         confirmLabel={t("board.sync.switch.disableConfirm")}
         cancelLabel={t("board.sync.switch.disableCancel")}
         destructive
-        onCancel={() => syncSwitchConfirm.set(false)}
+        onCancel={() => syncSwitchConfirmSheet.hide()}
         onConfirm={() => {
-          syncSwitchConfirm.set(false);
+          syncSwitchConfirmSheet.hide();
           void boardStore.setSyncEnabled(false);
         }}
       />
@@ -705,7 +704,7 @@ function SyncSkeleton() {
   );
 }
 
-export function BoardSyncStatus(props: { state?: BoardSyncState } = {}) {
+export function BoardSyncStatus(props: { facts?: BoardSyncFacts } = {}) {
   // The sync panel's one visible state: permission / loading / error /
   // disabled / empty / ready / stale / switch busies.
   const facts = (): BoardSyncFacts => {
@@ -731,7 +730,7 @@ export function BoardSyncStatus(props: { state?: BoardSyncState } = {}) {
   };
   const controller = createDerivedWeightController<BoardSyncState, BoardSyncEvent>(
     syncMachine,
-    () => props.state ?? boardSyncStateOf(facts()),
+    () => boardSyncStateOf(props.facts ?? facts()),
     port,
   );
   return (
