@@ -1,14 +1,16 @@
 # Books / chrome domain Weight evidence (#717)
 
-Branch `refactor/weights-books`, base doctrine `38d57f63e` (merged PR #720 contract/lint).
+Branch `task/weights-books-cleanup` (rebased onto origin/main `8fddb2c8b`), base doctrine `38d57f63e` (merged PR #720 contract/lint).
 
-> **Historical base-commit snapshot.** The sections from "Weights" through "Gates" below
-> (11 machines, 15/15 machine tests, 5/5 TUI, composition baseline 435, doctrine 585,
-> i18n 2911, 12 Weights / 2 domains) describe the pre-cleanup base `38d57f63e` and are kept
-> as history. The **current** state is the "Cleanup lane" section (code commit `5caa80383`
-> after rebase onto `8fddb2c8b`, branch `task/weights-books-cleanup`).
+> **Historical pre-cleanup snapshot (superseded).** The sections from "Weights" through "Gates"
+> below (11 machines, 15/15 machine tests, 5/5 TUI, composition baseline 435, doctrine 585,
+> i18n 2911, 12 Weights / 2 domains) come from the old branch `refactor/weights-books` at
+> `72fdfd86f` (report codeCommit `36e01e98a`, base doctrine `38d57f63e`; provenance sources in
+> `report.json` → `historicalSnapshot`). They are kept as history only. `38d57f63e` itself has
+> no `web/src/weights/books/manifest.ts` and no books report. The **current** state is the
+> "Cleanup lane" section (code commit `a39f52f21`, rebased onto `8fddb2c8b`).
 
-## Historical base-commit snapshot (`38d57f63e`, pre-cleanup)
+## Historical pre-cleanup snapshot (`72fdfd86f`, old branch `refactor/weights-books`; base doctrine `38d57f63e`)
 
 ### Weights (11 machines, 12 registered incl. example)
 
@@ -61,7 +63,7 @@ solid-glass `PreviewStateId`.
 
 - Base commit: `8fddb2c8b308ae33f15669a16f151004079eaec5` (origin/main; PR #733 ComponentsPreview Weight state panel on top of board decomposition `779a9bb49`)
 - Branch: `task/weights-books-cleanup`
-- Code commit: `5caa8038378ffb822dbd032e6804fea68e466e27` (review round-2 code `0fef7515d` rebased onto `8fddb2c8b`)
+- Code commit: `a39f52f219c09f67797b2ed0560676f312738aa7` (round-3 nits on top of `5caa80383`, which is review round-2 code `0fef7515d` rebased onto `8fddb2c8b`; original round-2 code `0fef7515d` → rebased `5caa80383` → round-3 `a39f52f21`)
 - Rebase onto `8fddb2c8b`: conflicts in `web/src/screens/books/bots.tsx` and `run.tsx` resolved by keeping the 4-line compatibility shims and porting main's #733 preview/test seams (`selectBotSection`, `selectBotSectionForBot` into `weights/books/bots.tsx` using `botSection`/`lastBotId`; `setRunTaskPanelOpen` into `weights/books/run.tsx` using `taskPanelOpen`/`taskPanelSheetOpen`); shims re-export them (`export *`). #733 preview page imports from `screens/books/*` shims stay reachable; `pages-matrix-preview` + `pages-new-preview` + `preview-pages` 38/38 pass; `gen-weight-renderers --check` up to date.
 
 ### What moved
@@ -102,9 +104,9 @@ solid-glass `PreviewStateId`.
   `createNotice`, `createFormDialog`, `createChecks`, `createFoldRegistry`, `createCell`
   re-export), `page-surface.ts` (domain-local copy, same 7 lines as screens),
   `plugin-top-panels-state.ts`.
-- Production wiring of the new stores: `books.action` busy/error via `createAction` in groups
-  create/copy and `createActionTarget` in accounts add-group / groups add-member / bots avatar
-  save; `books.form-dialog` in account create, reset password, bot create; `books.checks` in
+- Production wiring of the new stores: `books.action` busy/error via `createAction` in bots
+  avatar save (begin/reject/succeed/fail) and groups create/copy, and `createActionTarget` in
+  accounts add-group / groups add-member (busy target id + error text); `books.form-dialog` in account create, reset password, bot create; `books.checks` in
   the three ledger sheets (required keys synced in an effect, not render body); `books.fold`
   in the group matrix (undecided keys follow the caller's granted-based default, toggles are
   machine-recorded); `books.notice` in records export and groups saved notice; `books.live-badge`
@@ -138,7 +140,8 @@ solid-glass `PreviewStateId`.
 - `nsh test --target tui src/weights/books/machines.test.ts` → **19 passed, 0 failed**
   (+3 machines in manifest↔state mapping / state×event matrix; out-of-union `select` rejection
   with `invalid-selection` for accounts/bots/teams/inspector; form-dialog/checks/fold coverage;
-  section/tab/filter/nav-pref reachability; live badge + plugin top band fact tables).
+  section/tab/filter/nav-pref reachability; live badge + plugin top band fact tables; action
+  `reject` event in the matrix + idle/error → error and busy → `{state:busy, error:"busy"}`).
 - `nsh test --target tui src/weights/books/weights.tui.test.tsx` → **6 passed, 0 failed**
   (LiveBadge live/degraded/offline harness case).
 - `nsh test --target tui src/screens/books/books.tui.test.tsx` → **39 passed, 0 failed**.
@@ -157,7 +160,7 @@ solid-glass `PreviewStateId`.
 - `node scripts/ui-composition-lint.mjs --web web` → `0 新增违例（基线 256 条，扫描 250 文件 = 69 屏幕 + 181 Weight 文件；已注册 95 个 Weight；说明豁免 48 条）`
 - `node scripts/ui-doctrine-lint.mjs --self-test` → PASS (11 rules)
 - `node scripts/ui-doctrine-lint.mjs --web web` → `0 新增违例（基线 570 条，扫描 461 文件；说明豁免 12 条）`
-- `node scripts/i18n-lint.mjs --web web` → `violations 2881 (baseline 2881, fresh 0, resolved 0, structural 0)`
+- `node scripts/i18n-lint.mjs --web web` → `violations 2881 (baseline 2881, fresh 0, resolved 0, structural 0)`, scanned 450 files; `scripts/i18n-baseline.json` `scannedFiles` refreshed 446 → 450 (entries/maxViolations 2881 unchanged)
 - `node scripts/i18n-lint.test.mjs` → 35 passed, 0 failed
 - `node scripts/ui-alignment.mjs --web web` → clean (`web/src/screens, web/src/weights and web/App.tsx`)
 - `node scripts/kit-imports.mjs --web web` → clean (`web/src/screens, web/src/weights and web/App.tsx`)
@@ -180,6 +183,10 @@ solid-glass `PreviewStateId`.
 - `createFoldRegistry`: an undecided domain fold follows the caller's granted-based default
   until the reader toggles it; the `books.fold` machine records the toggle and its synced
   initial. The undecided default is computed from draft data, not a machine state.
+- `createAccountFixedKind` in `accounts.tsx` is a dead seam on this branch: `openCreateAccount(kind?)`
+  is only called with no argument (all four call sites in accounts.tsx), so the cell stays `null`
+  and `fixedKind` is always null; recorded honestly, not removed (the sprite-account entry that
+  passed a fixed kind left with the bot chapter).
 - Page-level face functions (`botsStateOf`/`teamsStateOf`/`recordsStateOf`/`runStateOf`/
   `identityStateOf`/`chromeStateOf`/`pluginsStateOf`/`commandPaletteStateOf`) remain pure
   helpers called from components, not yet wrapped in per-page Weight components with
@@ -193,7 +200,8 @@ solid-glass `PreviewStateId`.
   (groups:745, records:610, persona-editor:83, task-panel:257), `design/UI-V3.md` (paths →
   `weights/books/`, audit-time line numbers annotated with commit `f72f4caa`).
 - Rebase onto `8fddb2c8b` (#733): conflicts in `screens/books/{bots,run}.tsx` resolved by keeping the shims and porting main's preview/test seams into `weights/books/{bots,run}.tsx`; #733 preview page tests 38/38. `command-palette.tsx`/`plugins.tsx` preview seams untouched (owned by #740).
-- `books.action`: `createAction`/`createActionTarget` drive the production busy/error faces
-  (accounts add-group, groups add-member/create/copy, bots avatar save); `books.plugin-top-band`
+- `books.action`: `createAction` drives bots avatar save (`begin`/`reject`/`succeed`/`fail`) and
+  groups create/copy; `createActionTarget` drives accounts add-group and groups add-member
+  (bots.tsx uses `createAction` only); `books.plugin-top-band`
   has its controller wired via `plugin-top-panels-state.ts`, while the `LiveBadgeWeight`
   component is wired in `common.tsx` (used by `system-bar.tsx` and `settings.tsx`).

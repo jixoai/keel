@@ -1,8 +1,8 @@
 {
   "domain": "books",
   "issue": "#717",
-  "branch": "refactor/weights-books",
-  "base": "38d57f63e4f291c6822254aaa580a6acdf5fde1b",
+  "branch": "task/weights-books-cleanup",
+  "base": "8fddb2c8b308ae33f15669a16f151004079eaec5",
   "weights": [
     {
       "id": "books.chrome",
@@ -291,59 +291,66 @@
     "books/run.tsx": "runStateOf",
     "plugins.tsx": "pluginsStateOf",
     "command-palette.tsx": "commandPaletteStateOf",
-    "web/App.tsx": "<DeleteDialog /> replaces the inline DeleteConfirm AlertDialog"
+    "web/App.tsx": "<DeleteDialog /> replaces the inline DeleteConfirm AlertDialog",
+    "weights/books/bots.tsx (shim screens/books/bots.tsx)": "botsStateOf + botSection (books.bots-section) + form-dialog (bot create) + action (avatar save) + checks (ledger) + sheet/toggle/keyed-target stores; #733 preview seams selectBotSection/selectBotSectionForBot",
+    "weights/books/run.tsx (shim screens/books/run.tsx)": "runStateOf + records-filter/inspector-tab machines + sheet/toggle/keyed stores; #733 preview seam setRunTaskPanelOpen",
+    "weights/books/accounts.tsx (shim screens/books/accounts.tsx)": "account section machine (books.accounts-section) + form-dialog (account create/reset password) + action target (add group) + checks/sheet/toggle/keyed stores",
+    "weights/books/groups.tsx (shim screens/books/groups.tsx)": "books.groups section/fold/checks/action/action-target/notice machines and stores",
+    "weights/books/teams.tsx (shim screens/books/teams.tsx)": "teamsStateOf + books.teams-section + checks (ledger) + sheet stores",
+    "weights/books/records.tsx (shim screens/books/records.tsx)": "recordsStateOf + records-filter machine + notice (export) + cursor cell",
+    "weights/books/common.tsx": "LiveBadge renders LiveBadgeWeight (books.live-badge via liveBadgeStateOf)",
+    "weights/books/plugin-top-panels-state.ts": "books.plugin-top-band controller (pluginTopBandStateOf)",
+    "weights/books/runtime.ts": "createDerivedWeightController + createSelection/createToggle/createSheet/createKeyed/createKeyedTarget/createAction/createActionTarget/createNotice/createFormDialog/createChecks/createFoldRegistry stores; createCell re-export from ui-state.ts"
   },
   "tests": {
-    "machine": {
-      "file": "web/src/weights/books/machines.test.ts",
-      "cases": 15,
-      "passed": 15,
-      "failed": 0,
-      "coverage": "all 11 machines: manifest↔state mapping, unknown-event rejection, total state×event matrix, all fact tables, dialog/palette/auth-gate transition paths, negative control"
-    },
-    "tui": {
-      "file": "web/src/weights/books/weights.tui.test.tsx",
-      "cases": 5,
-      "passed": 5,
-      "failed": 0,
-      "coverage": "negative control; NativeAdminGate 3 states; ConnectionNotice 4 states; ConfirmDialog open/busy/failed/closed distinct faces + confirm-close path"
-    },
-    "targetedScreens": {
-      "system-bar.test.tsx": "2/2",
-      "auth-gate.test.tsx": "4/4",
-      "plugins-403.test.tsx": "2/2",
-      "command-palette-states.test.tsx": "2/2",
-      "work-navigation delete cases": "2/2",
-      "bots-teams detail-permission": "1/1"
-    },
-    "preExistingHeadlessFailures": "the 2 failures in the earlier report only occur on the default headless host (cursor marker platform.idiom==='terminal' / markdown editor); under CI's `nsh test --target tui` both pass (spot-checked at a51478bff: 记录——默认打开首条 1/1, 新建 Bot 提交中 1/1)",
-    "historicalBase": "38d57f63e4f291c6822254aaa580a6acdf5fde1b (pre-cleanup snapshot; current counts are in cleanup.tests)"
+    "nsh test --target tui src/weights/books/machines.test.ts": "19 passed, 0 failed (+3 machines in manifest/state/event matrix; section machines invalid-select rejection; form-dialog/checks/fold coverage; action reject event: idle/error -> error, busy -> rejected with error \"busy\")",
+    "nsh test --target tui src/weights/books/weights.tui.test.tsx": "6 passed, 0 failed",
+    "nsh test --target tui src/screens/books/books.tui.test.tsx": "39 passed, 0 failed",
+    "nsh test --target tui src/screens/books/bots-teams.tui.test.tsx": "41 passed, 0 failed",
+    "nsh test --target tui src/screens/books/run-subagent.tui.test.tsx src/screens/books/task-panel.tui.test.tsx src/screens/books/i18n-english.tui.test.tsx": "28 passed, 0 failed",
+    "nsh test --target tui src/screens/books/groups-ledger.web.test.tsx src/screens/books/teams.web.test.tsx src/screens/books/table-geometry.tui.test.tsx src/screens/books/plugin-top-panels.test.tsx": "6 passed, 0 failed",
+    "nsh test --target tui src/screens/books/nav-model.test.ts": "7 passed, 0 failed",
+    "nsh test --target tui src/screens/books/management.test.ts": "1 passed, 0 failed",
+    "nsh test --target tui src/screens/app-shell-s2a.tui.test.tsx src/ui/kit/layout/materials.test.ts": "26 passed, 0 failed",
+    "nsh test --target tui kit/preview/pages-matrix-preview.test.tsx kit/preview/pages-new-preview.test.tsx kit/preview/preview-pages.test.ts": "38 passed, 0 failed (main #733 preview page wrappers compile and drive the shimmed books pages/run/bots seams on the rebased branch)"
   },
   "gates": {
-    "nshCheck": "pass (No type errors)",
-    "i18nLint": "fresh 0, baseline 2911 unchanged (path moves only in a51478bff; no further baseline edits)",
-    "uiCompositionLint": "pass (0 new, baseline 435, 91 files, 12 Weights)",
-    "uiDoctrineLint": "pass (0 new, baseline 585)",
-    "kitSizeLint": "clean",
-    "kitIconLint": "clean",
-    "kitImports": "clean",
-    "genWeightRegistryCheck": "up to date (2 domains: books, example)",
-    "gitDiffCheck": "clean",
-    "historicalBase": "38d57f63e4f291c6822254aaa580a6acdf5fde1b (pre-cleanup snapshot; current gates are in cleanup.gates)"
+    "nsh check": "No type errors",
+    "ui-composition-lint --self-test": "PASS (11 rules; 19 bad findings, 0 clean, ratchet negative case fails a new hit)",
+    "ui-composition-lint --web web": "0 new, baseline 256, 250 files = 69 screens + 181 Weight files, 95 Weights registered, 48 exemptions (47 pre-existing + 1 books ui-state cell)",
+    "ui-doctrine-lint --self-test": "PASS (11 rules)",
+    "ui-doctrine-lint --web web": "0 new, baseline 570, 461 files, 12 exemptions",
+    "i18n-lint --web web": "violations 2881 (baseline 2881, fresh 0, resolved 0, structural 0), scanned 450 files",
+    "i18n-lint.test.mjs": "35 passed, 0 failed",
+    "ui-alignment": "clean (scan surface now includes web/src/weights/**); self-test PASS",
+    "kit-imports": "clean (scan surface now includes web/src/weights/**); self-test PASS",
+    "kit-size-lint": "clean (scan surface now includes web/src/weights/**); self-test PASS",
+    "kit-icon-lint": "clean (scan surface now includes web/src/weights/**); self-test PASS",
+    "table-columns --web web": "clean; self-test PASS (gate repointed to weights/books components)",
+    "gen-weight-registry --check": "up to date (6 domains: board, books, example, settings, workspace-chat, workspace-nav)",
+    "git diff --check 876166eff..HEAD": "replaced by 8fddb2c8b..HEAD (clean)",
+    "baseline metadata": "composition generatedAt 2026-12-30 scannedFiles 250 (entries/counts unchanged 256); doctrine generatedAt 2026-12-30 scannedFiles 461 (entries/counts unchanged 570); i18n generatedAt 2026-12-30 scannedFiles 450 (entries/maxViolations 2881 unchanged)",
+    "ui-composition-lint --web web --self-test": "PASS (11 rules)",
+    "gen-weight-renderers --check": "up to date (1 domain(s): example)",
+    "git diff --check 8fddb2c8b..HEAD": "clean (exit 0)",
+    "rebase": "origin/main 8fddb2c8b (#733 ComponentsPreview); caught up 876166eff -> 8fddb2c8b; conflicts in screens/books/{bots,run}.tsx resolved as shims + seams ported to weights/books/{bots,run}.tsx"
   },
-  "uncovered": {
-    "historicalBase": "38d57f63e4f291c6822254aaa580a6acdf5fde1b (pre-cleanup snapshot; current residuals are in cleanup.residuals)",
-    "items": [
-      "accounts/groups/task-panel/plugin-top-panels/sandbox-*/session-freeze/share-dialog/login/embed chat surfaces keep their existing state (baseline entries remain); only the machine-level face states above were wired.",
-      "ComponentsPreview catalog/renderer registration is the preview lane's PR."
-    ]
-  },
+  "uncovered": [
+    "weights/books/ui-state.ts createCell is the remaining controller-input signal seam, narrowed to transient input data (draft/query/error-message/dialog-payload/result-payload/cursor) with a reasoned allow-weight-bare-signal exemption; visible faces (open/busy/error/done/notice tone/checklist gate/fold/tab/live badge) are machine states in weights/books/*.machine.ts. Payload content is read only while the owning state says visible. runtime.ts also keeps the internal rejection-code signal in createDerivedWeightController (same seam as settings/board runtime). No component declares a signal.",
+    "createFoldRegistry: a domain fold follows the caller's default (open when the domain has grants) until the reader toggles it; the fold.machine records the toggle and the key's synced initial. The undecided default is still computed from draft data, not a machine state.",
+    "createAccountFixedKind in accounts.tsx is a dead seam on this branch: openCreateAccount(kind?) is only called with no argument from accounts.tsx (all four call sites), so the cell is always null and fixedKind stays null; recorded here not removed (the sprite-account entry that passed a fixed kind left with the bot chapter).",
+    "Page-level face functions (botsStateOf/teamsStateOf/recordsStateOf/runStateOf/identityStateOf/chromeStateOf/pluginsStateOf/commandPaletteStateOf) remain pure helpers called from components, not yet wrapped in per-page Weight components with controllers; sub-components are not each registered as separate Weights (ComponentsPreview catalog/renderer registration is the preview lane's PR).",
+    "Doctrine/i18n baselines are parity-only (path-move); the only exemption addition is the domain-local page-surface copy (12 vs 11) due to the weights-reverse-import rule. No non-books entries changed.",
+    "IA/kit docs (design/UI-V3.md, web/kit/preview/shadcn-nsh-coverage.md, scripts/keel-shell-nav-material-evidence.mjs) repointed to weights/books paths; UI-V3 audit line references are annotated with the audit-time commit f72f4caa.",
+    "Rebase onto 8fddb2c8b (#733): conflicts in screens/books/{bots,run}.tsx resolved by keeping the shims and moving main's preview/test seams into weights/books/{bots,run}.tsx; seen by #733 preview page tests 38/38. command-palette/plugins preview seams untouched (owned by #740).",
+    "books.action wiring: createAction drives the production busy/error faces in bots avatar save (begin/reject/begin/succeed/fail) and groups create/copy (begin/reject/succeed/fail); createActionTarget drives accounts add-group and groups add-member (busy target id + error text). bots avatar save uses createAction, not createActionTarget. books.plugin-top-band has its controller wired via plugin-top-panels-state.ts; LiveBadgeWeight is wired in common.tsx (system-bar.tsx and settings.tsx)."
+  ],
   "generatedAt": "2026-12-30",
-  "codeCommit": "32165febe347db226fcaf0860eeb49018f24b0ad",
+  "codeCommit": "a39f52f219c09f67797b2ed0560676f312738aa7",
   "cleanup": {
     "change": "keel-ui-composition books remaining pages → Weight machines (stray signals cleanup)",
     "baseCommit": "8fddb2c8b308ae33f15669a16f151004079eaec5",
-    "codeCommit": "5caa8038378ffb822dbd032e6804fea68e466e27",
+    "codeCommit": "a39f52f219c09f67797b2ed0560676f312738aa7",
     "addedWeights": [
       {
         "id": "books.sheet",
@@ -531,7 +538,7 @@
         "added": 295,
         "note": "path-move parity only: 295 books entries re-homed screens/books -> weights/books; text set identical; i18n-lint.test.mjs 35/35"
       },
-      "metadataNote": "composition generatedAt 2026-12-30 scannedFiles 250; doctrine generatedAt 2026-12-30 scannedFiles 461 (entries/counts unchanged 256/570; scannedFiles refreshed after rebase onto 8fddb2c8b)"
+      "metadataNote": "composition generatedAt 2026-12-30 scannedFiles 250; doctrine generatedAt 2026-12-30 scannedFiles 461; i18n generatedAt 2026-12-30 scannedFiles 450 (entries/counts unchanged 256/570/2881; scannedFiles refreshed at rebase + round 3)"
     },
     "gates": {
       "nsh check": "No type errors",
@@ -539,7 +546,7 @@
       "ui-composition-lint --web web": "0 new, baseline 256, 250 files = 69 screens + 181 Weight files, 95 Weights registered, 48 exemptions (47 pre-existing + 1 books ui-state cell)",
       "ui-doctrine-lint --self-test": "PASS (11 rules)",
       "ui-doctrine-lint --web web": "0 new, baseline 570, 461 files, 12 exemptions",
-      "i18n-lint --web web": "violations 2881 (baseline 2881, fresh 0, resolved 0, structural 0)",
+      "i18n-lint --web web": "violations 2881 (baseline 2881, fresh 0, resolved 0, structural 0), scanned 450 files",
       "i18n-lint.test.mjs": "35 passed, 0 failed",
       "ui-alignment": "clean (scan surface now includes web/src/weights/**); self-test PASS",
       "kit-imports": "clean (scan surface now includes web/src/weights/**); self-test PASS",
@@ -547,15 +554,15 @@
       "kit-icon-lint": "clean (scan surface now includes web/src/weights/**); self-test PASS",
       "table-columns --web web": "clean; self-test PASS (gate repointed to weights/books components)",
       "gen-weight-registry --check": "up to date (6 domains: board, books, example, settings, workspace-chat, workspace-nav)",
-      "git diff --check 876166eff..HEAD": "replaced by 8fddb2c8b..HEAD (clean)",
-      "baseline metadata": "composition generatedAt 2026-12-30 scannedFiles 249 (entries/counts unchanged 256); doctrine generatedAt 2026-12-30 scannedFiles 457 (entries/counts unchanged 570)",
-      "ui-composition-lint --web web --self-test": "PASS (11 rules)",
+      "baseline metadata": "composition generatedAt 2026-12-30 scannedFiles 250 (entries/counts unchanged 256); doctrine generatedAt 2026-12-30 scannedFiles 461 (entries/counts unchanged 570); i18n generatedAt 2026-12-30 scannedFiles 450 (entries/maxViolations 2881 unchanged)",
       "gen-weight-renderers --check": "up to date (1 domain(s): example)",
       "git diff --check 8fddb2c8b..HEAD": "clean (exit 0)",
-      "rebase": "origin/main 8fddb2c8b (#733 ComponentsPreview); caught up 876166eff -> 8fddb2c8b; conflicts in screens/books/{bots,run}.tsx resolved as shims + seams ported to weights/books/{bots,run}.tsx"
+      "rebase": "origin/main 8fddb2c8b (#733 ComponentsPreview); caught up 876166eff -> 8fddb2c8b; conflicts in screens/books/{bots,run}.tsx resolved as shims + seams ported to weights/books/{bots,run}.tsx",
+      "ui-composition-lint --web web --self-test": "PASS (11 rules; 19 bad findings, 0 clean, ratchet negative case fails a new hit)",
+      "i18n-baseline metadata": "scripts/i18n-baseline.json scannedFiles 446 -> 450 (entries/maxViolations 2881 unchanged)"
     },
     "tests": {
-      "nsh test --target tui src/weights/books/machines.test.ts": "19 passed, 0 failed (+3 machines in manifest/state/event matrix; section machines invalid-select rejection; form-dialog/checks/fold coverage)",
+      "nsh test --target tui src/weights/books/machines.test.ts": "19 passed, 0 failed (+3 machines in manifest/state/event matrix; section machines invalid-select rejection; form-dialog/checks/fold coverage; action reject event: idle/error -> error, busy -> rejected with error \"busy\")",
       "nsh test --target tui src/weights/books/weights.tui.test.tsx": "6 passed, 0 failed",
       "nsh test --target tui src/screens/books/books.tui.test.tsx": "39 passed, 0 failed",
       "nsh test --target tui src/screens/books/bots-teams.tui.test.tsx": "41 passed, 0 failed",
@@ -567,12 +574,14 @@
       "nsh test --target tui kit/preview/pages-matrix-preview.test.tsx kit/preview/pages-new-preview.test.tsx kit/preview/preview-pages.test.ts": "38 passed, 0 failed (main #733 preview page wrappers compile and drive the shimmed books pages/run/bots seams on the rebased branch)"
     },
     "residuals": [
-      "weights/books/ui-state.ts createCell is the remaining controller-input signal seam, narrowed to transient input data (draft/query/error-message/dialog-payload/result-payload/cursor) with a reasoned allow-weight-bare-signal exemption; visible faces (open/busy/error/done/notice tone/checklist gate/fold/tab/live badge) are machine states in weights/books/*.machine.ts. Payload content (keyed dialog payload, notice text, error text, result payload) is read only while the owning state says visible.",
+      "weights/books/ui-state.ts createCell is the remaining controller-input signal seam, narrowed to transient input data (draft/query/error-message/dialog-payload/result-payload/cursor) with a reasoned allow-weight-bare-signal exemption; visible faces (open/busy/error/done/notice tone/checklist gate/fold/tab/live badge) are machine states in weights/books/*.machine.ts. Payload content is read only while the owning state says visible. runtime.ts also keeps the internal rejection-code signal in createDerivedWeightController (same seam as settings/board runtime). No component declares a signal.",
       "createFoldRegistry: a domain fold follows the caller's default (open when the domain has grants) until the reader toggles it; the fold.machine records the toggle and the key's synced initial. The undecided default is still computed from draft data, not a machine state.",
+      "createAccountFixedKind in accounts.tsx is a dead seam on this branch: openCreateAccount(kind?) is only called with no argument from accounts.tsx (all four call sites), so the cell is always null and fixedKind stays null; recorded here not removed (the sprite-account entry that passed a fixed kind left with the bot chapter).",
       "Page-level face functions (botsStateOf/teamsStateOf/recordsStateOf/runStateOf/identityStateOf/chromeStateOf/pluginsStateOf/commandPaletteStateOf) remain pure helpers called from components, not yet wrapped in per-page Weight components with controllers; sub-components are not each registered as separate Weights (ComponentsPreview catalog/renderer registration is the preview lane's PR).",
       "Doctrine/i18n baselines are parity-only (path-move); the only exemption addition is the domain-local page-surface copy (12 vs 11) due to the weights-reverse-import rule. No non-books entries changed.",
       "IA/kit docs (design/UI-V3.md, web/kit/preview/shadcn-nsh-coverage.md, scripts/keel-shell-nav-material-evidence.mjs) repointed to weights/books paths; UI-V3 audit line references are annotated with the audit-time commit f72f4caa.",
-      "Rebase onto 8fddb2c8b (#733): conflicts in screens/books/{bots,run}.tsx resolved by keeping the shims and moving main's preview/test seams into weights/books/{bots,run}.tsx; seen by #733 preview page tests 38/38. command-palette/plugins preview seams untouched (owned by #740)."
+      "Rebase onto 8fddb2c8b (#733): conflicts in screens/books/{bots,run}.tsx resolved by keeping the shims and moving main's preview/test seams into weights/books/{bots,run}.tsx; seen by #733 preview page tests 38/38. command-palette/plugins preview seams untouched (owned by #740).",
+      "books.action wiring: createAction drives the production busy/error faces in bots avatar save (begin/reject/succeed/fail) and groups create/copy (begin/reject/succeed/fail); createActionTarget drives accounts add-group and groups add-member (busy target id + error text). bots avatar save uses createAction, not createActionTarget. books.plugin-top-band has its controller wired via plugin-top-panels-state.ts; LiveBadgeWeight is wired in common.tsx (system-bar.tsx and settings.tsx)."
     ],
     "generatedAt": "2026-12-30",
     "rebase": {
@@ -580,12 +589,223 @@
       "originalBase": "779a9bb498caa866ec9df1a4af8e2eb5ac3d7434",
       "codeCommitBeforeRebase": "0fef7515d431fbf19e55528aaaecd2e9555b8dc7",
       "codeCommitAfterRebase": "5caa8038378ffb822dbd032e6804fea68e466e27",
-      "note": "Rebased task/weights-books-cleanup from 876166eff onto 8fddb2c8b. Conflicts in web/src/screens/books/bots.tsx and run.tsx resolved by keeping the 4-line compatibility shims and porting main's #733 preview/test seams (selectBotSection/selectBotSectionForBot into weights/books/bots.tsx using botSection/lastBotId; setRunTaskPanelOpen into weights/books/run.tsx using taskPanelOpen/taskPanelSheetOpen) into the moved implementations; shims re-export them via export *. #733 preview page imports from screens/books/* shims (resetBotsUi/resetRunUi/resetTeamsUi/TeamRunPage/EmployeeDetailPanel/selectBotSectionForBot/BooksChapterRoute/IdentityChapter/RecordsChapter/TeamsChapter) remain reachable through the shims; web/kit/preview/pages-preview tests pass (38/38)."
+      "note": "Rebased task/weights-books-cleanup from 876166eff onto 8fddb2c8b. Conflicts in web/src/screens/books/bots.tsx and run.tsx resolved by keeping the 4-line compatibility shims and porting main's #733 preview/test seams (selectBotSection/selectBotSectionForBot into weights/books/bots.tsx using botSection/lastBotId; setRunTaskPanelOpen into weights/books/run.tsx using taskPanelOpen/taskPanelSheetOpen) into the moved implementations; shims re-export them via export *. #733 preview page imports from screens/books/* shims (resetBotsUi/resetRunUi/resetTeamsUi/TeamRunPage/EmployeeDetailPanel/selectBotSectionForBot/BooksChapterRoute/IdentityChapter/RecordsChapter/TeamsChapter) remain reachable through the shims; web/kit/preview/pages-preview tests pass (38/38). Round-3 nit commit a39f52f21 sits on top of this rebased code commit."
+    },
+    "round3": {
+      "codeCommit": "a39f52f219c09f67797b2ed0560676f312738aa7",
+      "note": "Round-3 nits on top of 78f386e22: removed unused createActionTarget import in weights/books/bots.tsx; added reject-event coverage to machines.test.ts (matrix + state transitions); refreshed scripts/i18n-baseline.json scannedFiles 446 -> 450 (entries 2881 unchanged); evidence top-level provenance/historicalSnapshot restructured; baseline metadata line corrected to 250/461; createAccountFixedKind recorded as a dead seam."
     }
   },
   "provenance": {
-    "note": "Top-level weights/weightComponents/wiring/tests/gates/uncovered use the pre-cleanup base commit 38d57f63e (PR #720 contract snapshot) and are kept as historical base-commit data; the current cleanup state is the `cleanup` section below (codeCommit 5caa8038378ffb822dbd032e6804fea68e466e27). Rebase onto 8fddb2c8b: this code commit corresponds to 0fef7515d (review round 2) after rebase.",
-    "historicalBase": "38d57f63e4f291c6822254aaa580a6acdf5fde1b",
-    "currentCodeCommit": "5caa8038378ffb822dbd032e6804fea68e466e27"
+    "note": "All top-level data (weights 26, weightComponents 4, wiring, tests, gates, uncovered) and `cleanup` describe the current cleanup branch head codeCommit a39f52f21 (rebased onto origin/main 8fddb2c8b). The pre-cleanup 11-machine snapshot (baseline 435/585/2911) is isolated in `historicalSnapshot` (source 72fdfd86f, code 36e01e98a, base doctrine 38d57f63e); 38d57f63e itself has no books manifest/report.",
+    "currentCodeCommit": "a39f52f219c09f67797b2ed0560676f312738aa7",
+    "currentBaseCommit": "8fddb2c8b308ae33f15669a16f151004079eaec5",
+    "historicalSnapshotSource": "72fdfd86fd2c329a5ae3d07b45f1ed6d8dccc0b1",
+    "historicalCodeCommit": "36e01e98a10563ec5ae81500920d1932451ef850",
+    "historicalBaseDoctrine": "38d57f63e4f291c6822254aaa580a6acdf5fde1b"
+  },
+  "historicalSnapshot": {
+    "note": "Superseded pre-cleanup books snapshot from the old branch refactor/weights-books; kept as history only, NOT current.",
+    "sourceCommit": "72fdfd86fd2c329a5ae3d07b45f1ed6d8dccc0b1",
+    "sourceCommitNote": "docs(evidence): #717 books report codeCommit binding — tip of old branch refactor/weights-books. report.json first added in 8ca9fe6c260cf4007391713f56b550877ea3137e, updated in a51478bff7d0630d17ac7180dd285897f39c0421, 36e01e98a10563ec5ae81500920d1932451ef850, 72fdfd86f. Base doctrine 38d57f63e has no web/src/weights/books/manifest.ts and no books report.json.",
+    "baseDoctrine": "38d57f63e4f291c6822254aaa580a6acdf5fde1b",
+    "codeCommit": "36e01e98a10563ec5ae81500920d1932451ef850",
+    "branch": "refactor/weights-books",
+    "data": {
+      "domain": "books",
+      "issue": "#717",
+      "branch": "refactor/weights-books",
+      "base": "38d57f63e4f291c6822254aaa580a6acdf5fde1b",
+      "weights": [
+        {
+          "id": "books.chrome",
+          "machine": "./chrome.machine",
+          "states": [
+            "identity",
+            "records",
+            "teams",
+            "team-run",
+            "teams-denied",
+            "board",
+            "gone",
+            "fallback"
+          ]
+        },
+        {
+          "id": "books.identity",
+          "machine": "./identity.machine",
+          "states": [
+            "permission",
+            "loading",
+            "error",
+            "empty",
+            "ready"
+          ]
+        },
+        {
+          "id": "books.bots",
+          "machine": "./bots.machine",
+          "states": [
+            "permission",
+            "loading",
+            "error",
+            "empty",
+            "notfound",
+            "success"
+          ]
+        },
+        {
+          "id": "books.teams",
+          "machine": "./teams.machine",
+          "states": [
+            "permission",
+            "loading",
+            "error",
+            "empty",
+            "nomatch",
+            "success"
+          ]
+        },
+        {
+          "id": "books.records",
+          "machine": "./records.machine",
+          "states": [
+            "permission",
+            "loading",
+            "unavailable",
+            "error",
+            "empty",
+            "success"
+          ]
+        },
+        {
+          "id": "books.run",
+          "machine": "./run.machine",
+          "states": [
+            "loading",
+            "permission",
+            "error",
+            "empty",
+            "partial",
+            "success"
+          ]
+        },
+        {
+          "id": "books.plugins",
+          "machine": "./plugins.machine",
+          "states": [
+            "permission",
+            "forbidden",
+            "loading",
+            "error",
+            "empty",
+            "success"
+          ]
+        },
+        {
+          "id": "books.command-palette",
+          "machine": "./command-palette.machine",
+          "states": [
+            "closed",
+            "open-results",
+            "open-loading",
+            "open-empty",
+            "open-error"
+          ]
+        },
+        {
+          "id": "books.system-bar",
+          "machine": "./system-bar.machine",
+          "states": [
+            "hidden",
+            "connecting",
+            "reconnecting",
+            "closed"
+          ]
+        },
+        {
+          "id": "books.dialog",
+          "machine": "./dialog.machine",
+          "states": [
+            "closed",
+            "open",
+            "busy",
+            "failed"
+          ]
+        },
+        {
+          "id": "books.auth-gate",
+          "machine": "./auth-gate.machine",
+          "states": [
+            "web-login",
+            "native-checking",
+            "native-offline",
+            "native-unavailable"
+          ]
+        }
+      ],
+      "weightComponents": [
+        "web/src/weights/books/native-admin-gate.tsx",
+        "web/src/weights/books/connection-notice.tsx",
+        "web/src/weights/books/confirm-dialog.tsx"
+      ],
+      "wiring": {
+        "auth-gate.tsx": "NativeAdminGateWeight (auth-gate machine)",
+        "app-chrome.tsx": "ConnectionNoticeWeight (system-bar machine)",
+        "system-bar.tsx": "systemBarConnectionNotice delegates to connectionNoticeOf",
+        "delete-dialog.tsx": "DeleteDialog mounted at web/App.tsx root replaces DeleteConfirm; renders ConfirmDialogWeight (dialog machine)",
+        "books/chapters.tsx": "chromeStateOf",
+        "books/identity.tsx": "identityStateOf",
+        "books/bots.tsx": "botsStateOf",
+        "books/teams.tsx": "teamsStateOf",
+        "books/records.tsx": "recordsStateOf",
+        "books/run.tsx": "runStateOf",
+        "plugins.tsx": "pluginsStateOf",
+        "command-palette.tsx": "commandPaletteStateOf",
+        "web/App.tsx": "<DeleteDialog /> replaces the inline DeleteConfirm AlertDialog"
+      },
+      "tests": {
+        "machine": {
+          "file": "web/src/weights/books/machines.test.ts",
+          "cases": 15,
+          "passed": 15,
+          "failed": 0,
+          "coverage": "all 11 machines: manifest↔state mapping, unknown-event rejection, total state×event matrix, all fact tables, dialog/palette/auth-gate transition paths, negative control"
+        },
+        "tui": {
+          "file": "web/src/weights/books/weights.tui.test.tsx",
+          "cases": 5,
+          "passed": 5,
+          "failed": 0,
+          "coverage": "negative control; NativeAdminGate 3 states; ConnectionNotice 4 states; ConfirmDialog open/busy/failed/closed distinct faces + confirm-close path"
+        },
+        "targetedScreens": {
+          "system-bar.test.tsx": "2/2",
+          "auth-gate.test.tsx": "4/4",
+          "plugins-403.test.tsx": "2/2",
+          "command-palette-states.test.tsx": "2/2",
+          "work-navigation delete cases": "2/2",
+          "bots-teams detail-permission": "1/1"
+        },
+        "preExistingHeadlessFailures": "the 2 failures in the earlier report only occur on the default headless host (cursor marker platform.idiom==='terminal' / markdown editor); under CI's `nsh test --target tui` both pass (spot-checked at a51478bff: 记录——默认打开首条 1/1, 新建 Bot 提交中 1/1)"
+      },
+      "gates": {
+        "nshCheck": "pass (No type errors)",
+        "i18nLint": "fresh 0, baseline 2911 unchanged (path moves only in a51478bff; no further baseline edits)",
+        "uiCompositionLint": "pass (0 new, baseline 435, 91 files, 12 Weights)",
+        "uiDoctrineLint": "pass (0 new, baseline 585)",
+        "kitSizeLint": "clean",
+        "kitIconLint": "clean",
+        "kitImports": "clean",
+        "genWeightRegistryCheck": "up to date (2 domains: books, example)",
+        "gitDiffCheck": "clean"
+      },
+      "uncovered": [
+        "accounts/groups/task-panel/plugin-top-panels/sandbox-*/session-freeze/share-dialog/login/embed chat surfaces keep their existing state (baseline entries remain); only the machine-level face states above were wired.",
+        "ComponentsPreview catalog/renderer registration is the preview lane's PR."
+      ],
+      "generatedAt": "2026-12-30",
+      "codeCommit": "36e01e98a"
+    }
   }
 }
