@@ -19,9 +19,10 @@ export const openPalette = (): void => {
   controller.dispatch({ type: "open" });
 };
 
+/** Close the palette and clear its filter text (one owner of the query). */
 export const closePalette = (): void => {
-  if (!paletteOpen()) return;
   query.set("");
+  if (!paletteOpen()) return;
   controller.dispatch({ type: "close" });
 };
 
@@ -32,11 +33,4 @@ export const paletteQuery = query;
  * same single cell the field writes. */
 export const setPaletteQuery = (value: string): void => {
   query.set(value);
-};
-
-/** Test seam: open/close without a UI round-trip (harness parity). */
-export const setPaletteOpenForTest = (open: boolean): void => {
-  if (open === paletteOpen()) return;
-  if (open) openPalette();
-  else closePalette();
 };

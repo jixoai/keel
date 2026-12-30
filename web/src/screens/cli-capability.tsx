@@ -18,7 +18,7 @@ import {
   typeScale,
   type BadgeVariant,
 } from "../ui/kit";
-import { copyOutcomeOf, copyOutcomeState, recordCopyOutcome } from "../weights/books/cli-copy-state";
+import { copyOutcomeOf, copyToneOf, recordCopyOutcome } from "../weights/books/cli-copy-state";
 
 const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : typeof error === "string" ? error : "未知错误";
@@ -67,12 +67,9 @@ export function CliCapabilityRow(props: { capability: CliCapabilityView }) {
   // same names the capability catalog serves); the row renders them verbatim
   // rather than translating an open vocabulary into a closed one.
   const permissions = () => props.capability.permissions ?? [];
-  const copy = () => {
-    // The visible success/failure tone is `books.action-outcome`'s state; the
-    // payload is the controller input keyed by the capability command.
-    void copyOutcomeState();
-    return copyOutcomeOf(props.capability.path.join(" "));
-  };
+  const copyKey = () => props.capability.path.join(" ");
+  const copy = () => copyOutcomeOf(copyKey());
+  const copyTone = () => copyToneOf(copyKey());
   return (
     <View
       testID={`cli-capability-${props.capability.path.join("-")}`}
@@ -117,11 +114,11 @@ export function CliCapabilityRow(props: { capability: CliCapabilityView }) {
       >
         {props.capability.summary}
       </Text>
-      <If when={!!copy()}>
+      <If when={copyTone() !== null}>
         <Text
           style={{
             fontSize: typeScale["2xs"],
-            color: copy()?.ok ? color.mutedForeground : color.danger,
+            color: copyTone() === "danger" ? color.danger : color.mutedForeground,
           }}
         >
           {copy()?.text ?? ""}

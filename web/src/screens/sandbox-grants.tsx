@@ -55,15 +55,15 @@ import {
 } from "../data/sandboxes";
 import {
   bindSandboxGrantsReload,
-  botGrantFace,
+  botGrantFaceFor,
   botGrantState,
   botTarget,
-  projectGrantFace,
+  projectGrantFaceFor,
   projectGrantState,
   retryBotGrants,
   retryProjectGrants,
   retrySessionGrants,
-  sessionGrantFace,
+  sessionGrantFaceFor,
   sessionGrantState,
   sessionTarget,
   type BotGrantState,
@@ -321,18 +321,9 @@ const loadProjectGrants = async (projectId: string): Promise<void> => {
 };
 
 bindSandboxGrantsReload({
-  project: () => {
-    const project = projectGrantState();
-    if (project) void loadProjectGrants(project.projectId);
-  },
-  bot: () => {
-    const bot = botGrantState();
-    if (bot) void loadBotGrants(bot.botId);
-  },
-  session: () => {
-    const session = sessionGrantState();
-    if (session) void loadSessionGrants(session.sessionId, session.botId);
-  },
+  project: (target) => void loadProjectGrants(target.projectId),
+  bot: (target) => void loadBotGrants(target.botId),
+  session: (target) => void loadSessionGrants(target.sessionId, target.botId),
 });
 
 const patchProjectGrants = (patch: Partial<ProjectGrantState>): void => {
@@ -391,14 +382,14 @@ export function ProjectSandboxesSection(props: { projectId: string }) {
     cleanup(() => clearTimeout(timer));
   });
   const state = () => (projectGrantState()?.projectId === props.projectId ? projectGrantState() : null);
-  const face = () => (projectGrantFace() === "idle" ? "loading" : projectGrantFace());
+  const face = () => projectGrantFaceFor(props.projectId);
   const manageable = () => can("project.manage");
   return (
     <View testID={`project-sandboxes-${props.projectId}`} style={{ flexDirection: "column", gap: space.md }}>
       <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground, lineHeight: Math.round(typeScale.xs * lineHeight.normal) }}>
         {t("sandbox.project.note")}
       </Text>
-      <If when={face() === "loading"}>
+      <If when={face() === null || face() === "loading"}>
         <PanelLoading testID="project-sandboxes-loading" text={t("sandbox.loading")} />
       </If>
       <If when={face() === "permission"}>
@@ -583,14 +574,14 @@ export function BotSandboxesPanel(props: { botId: string; botName: string }) {
     cleanup(() => clearTimeout(timer));
   });
   const state = () => (botGrantState()?.botId === props.botId ? botGrantState() : null);
-  const face = () => (botGrantFace() === "idle" ? "loading" : botGrantFace());
+  const face = () => botGrantFaceFor(props.botId);
   const manageable = () => can("sandbox.manage");
   return (
     <View testID={`bot-sandboxes-${props.botId}`} style={{ flexDirection: "column", gap: space.md }}>
       <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground, lineHeight: Math.round(typeScale.xs * lineHeight.normal) }}>
         {t("sandbox.bot.note", { bot: props.botName })}
       </Text>
-      <If when={face() === "loading"}>
+      <If when={face() === null || face() === "loading"}>
         <PanelLoading testID="bot-sandboxes-loading" text={t("sandbox.loading")} />
       </If>
       <If when={face() === "permission"}>
@@ -779,14 +770,14 @@ export function SessionSandboxesPanel(props: { sessionId: string; botId: string;
     cleanup(() => clearTimeout(timer));
   });
   const state = () => (sessionGrantState()?.sessionId === props.sessionId ? sessionGrantState() : null);
-  const face = () => (sessionGrantFace() === "idle" ? "loading" : sessionGrantFace());
+  const face = () => sessionGrantFaceFor(props.sessionId);
   const manageable = () => can("sandbox.manage");
   return (
     <View testID={`session-sandboxes-${props.sessionId}`} style={{ flexDirection: "column", gap: space.md }}>
       <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground, lineHeight: Math.round(typeScale.xs * lineHeight.normal) }}>
         {t("sandbox.session.note", { session: props.sessionTitle })}
       </Text>
-      <If when={face() === "loading"}>
+      <If when={face() === null || face() === "loading"}>
         <PanelLoading testID="session-sandboxes-loading" text={t("sandbox.loading")} />
       </If>
       <If when={face() === "permission"}>

@@ -1,11 +1,9 @@
-// LoginScreenMachine — the auth gate's visible face (#717 misc lane).
+// LoginScreenMachine — the auth gate's visible faces (#717 misc lane).
 // Pure (`import type` only): the screen projects the store's auth stage/mode
 // and its own controller inputs (submitting flag, form error) into `facts`.
-// States are the visible faces: checking (boot probe) / offline (no live
-// service) / idle (no credential form, e.g. already authenticated harness) /
-// local-entry (required + the explicit local-admin entry) / required /
-// bootstrap (no accounts yet: the one-time setup form) / must-change (the
-// temporary password must be replaced) / submitting / error.
+// Every visible form face is a state, including per-form submitting and error
+// faces, so the screen renders each form and its in-flight/refused face from
+// `controller.state()` alone.
 import type { WeightEffect, WeightMachine, WeightStep } from "../types";
 
 export const LOGIN_STATES = [
@@ -14,10 +12,16 @@ export const LOGIN_STATES = [
   "idle",
   "local-entry",
   "required",
+  "required-submitting",
+  "required-error",
   "bootstrap",
+  "bootstrap-submitting",
+  "bootstrap-error",
   "must-change",
-  "submitting",
-  "error",
+  "must-change-submitting",
+  "must-change-error",
+  "local-submitting",
+  "local-error",
 ] as const;
 export type LoginState = (typeof LOGIN_STATES)[number];
 
@@ -37,15 +41,50 @@ export type LoginEvent =
 
 export type LoginEffect = "run-submit";
 
-export function loginStateOf(facts: LoginFacts): LoginState {
+const formState = (form: Exclude<LoginForm, "local"> | "local-entry"): LoginState =>
+  form === "local-entry" ? "local-entry" : form;
+const submittingState = (form: LoginForm): LoginState =>
+  form === "bootstrap"
+    ? "bootstrap-submitting"
+    : form === "must-change"
+      ? "must-change-submitting"
+      : form === "local"
+        ? "local-submitting"
+        : "required-submitting";
+const errorState = (form: LoginForm): LoginState =>
+  form === "bootstrap"
+    ? "bootstrap-error"
+    : form === "must-change"
+      ? "must-change-error"
+      : form === "local"
+        ? "local-error"
+        : "required-error";
+
+/** The base form face the facts select, before the submitting/error overlay. */
+export function loginFormOf(facts: LoginFacts): LoginForm | "idle" | "checking" | "offline" {
   if (facts.mode === "checking" || (facts.stage === "unknown" && facts.mode !== "offline")) return "checking";
   if (facts.mode === "offline") return "offline";
-  if (facts.submitting) return "submitting";
-  if (facts.error) return "error";
   if (facts.stage === "bootstrap") return "bootstrap";
   if (facts.stage === "must-change") return "must-change";
-  if (facts.stage === "required") return facts.localEntry ? "local-entry" : "required";
+  if (facts.stage === "required") return facts.localEntry ? "local" : "required";
   return "idle";
+}
+
+export function loginStateOf(facts: LoginFacts): LoginState {
+  const base = loginFormOf(facts);
+  if (base === "checking" || base === "offline" || base === "idle") return base;
+  if (facts.submitting) return submittingState(base);
+  if (facts.error) return errorState(base);
+  return base === "local" ? "local-entry" : formState(base);
+}
+
+/** The form a state renders (null on checking/offline/idle). */
+export function loginStateFormOf(state: LoginState): LoginForm | null {
+  if (state.startsWith("local")) return "local";
+  if (state.startsWith("required")) return "required";
+  if (state.startsWith("bootstrap")) return "bootstrap";
+  if (state.startsWith("must-change")) return "must-change";
+  return null;
 }
 
 const accepted = (state: LoginState, effects?: readonly WeightEffect<LoginEffect>[]): WeightStep<LoginState> =>
@@ -56,12 +95,9 @@ const rejected = (state: LoginState, error: string): WeightStep<LoginState> => (
  * whichever form is visible; the caller passes the form). */
 function submitAllowed(state: LoginState, form: LoginForm): boolean {
   if (state === "checking" || state === "offline" || state === "idle") return false;
-  if (state === "submitting") return false;
-  if (state === "error") return true;
-  if (form === "required") return state === "required" || state === "local-entry";
-  if (form === "local") return state === "local-entry";
-  if (form === "bootstrap") return state === "bootstrap";
-  return state === "must-change";
+  if (state.endsWith("-submitting")) return false;
+  if (state === "local-entry") return form === "local" || form === "required";
+  return state === form || state === errorState(form);
 }
 
 export const machine: WeightMachine<LoginState, LoginEvent> = {
@@ -74,9 +110,9 @@ export const machine: WeightMachine<LoginState, LoginEvent> = {
         return accepted(loginStateOf(event.facts));
       case "submit": {
         if (state === "checking" || state === "offline" || state === "idle") return rejected(state, "not-ready");
-        if (state === "submitting") return rejected(state, "already-submitting");
+        if (state.endsWith("-submitting")) return rejected(state, "already-submitting");
         if (!submitAllowed(state, event.form)) return rejected(state, "wrong-form");
-        return accepted("submitting", [{ type: "run-submit", detail: event.form }]);
+        return accepted(submittingState(event.form), [{ type: "run-submit", detail: event.form }]);
       }
       default:
         return rejected(state, "unknown-event");

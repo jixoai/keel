@@ -68,9 +68,7 @@ import { AppHeaderMeta, appRouteTitle, shellLabels } from "./src/screens/app-chr
 import { ShareDialog } from "./src/screens/share-dialog";
 import { FreezeDialog } from "./src/screens/session-freeze";
 import { SystemBarOverlays } from "./src/screens/system-bar";
-import { createWeightInput } from "./src/weights/runtime";
 import {
-  appShellState,
   chooseSidePane,
   listVisible,
   paneOpen,
@@ -81,7 +79,6 @@ import {
   sidePaneIntentOpen,
   showSingleColumnChat,
   showSingleColumnList,
-  singleColumnScreen,
   syncToastsFacts,
   toasts,
   toastsFace,
@@ -106,7 +103,6 @@ import {
   IconButton,
   space,
   ToastViewport,
-  type ToastItem,
   type ToastTone,
   typeScale,
   touchTargetStyle,
@@ -211,13 +207,6 @@ const appRoute = (): Route => store.route();
 /** The kit's own breakpoint, read only to know which screen the single column
  * shows: the shell decides the layout itself. */
 const singleColumn = () => windowSize().width <= WORKSPACE_SHELL_SINGLE_COLUMN_MAX_PX;
-
-/** Which screen the single column shows: the session list or the conversation.
- * A wide layout shows both at once and never reads it. The face is
- * `workspace-nav.single-screen`'s state (`weights/workspace-nav/shell-state`),
- * module-level so leaving to the settings page and coming back lands where the
- * reader was. */
-const screen = () => singleColumnScreen();
 
 const selectSession = (sessionId: string) => {
   // A session lives on the conversation face: `store.openSession` itself

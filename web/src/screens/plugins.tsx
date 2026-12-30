@@ -93,18 +93,18 @@ import { UPSTREAM } from "../open-intelligent/catalog/inventory";
 import { pluginsStateOf } from "../weights/books/plugins.machine";
 import {
   apiOrigin,
-  pluginTicket,
-  resetPluginTicket,
   bindBuiltinRegistryOps,
   browserOutcome,
   builtinFace,
   builtinState,
   detailShown,
-  flushPluginTestState,
   openId,
   pageProbe,
+  pluginPageFace,
   pluginPageServedBy,
+  pluginTicketOf,
   pluginViewState,
+  setPluginTicket,
   refreshBuiltinState,
   retryBuiltinCard,
   setApiOrigin,
@@ -795,8 +795,7 @@ function Inventory() {
   });
   const builtin = () => builtinState();
   const builtinLabel = (): string => {
-    void builtinFace();
-    switch (builtin().state) {
+    switch (builtinFace()) {
       case "ready":
         return t("plugins.builtin.enabled");
       case "registration-failed":
@@ -844,7 +843,7 @@ function Inventory() {
                 icon="spark"
                 label={t("plugins.openIntelligent.browse")}
                 accessibilityLabel={t("plugins.openIntelligent.browseA11y")}
-                disabled={builtin().state !== "ready"}
+                disabled={builtinFace() !== "ready"}
                 onPress={() => openPlugin(OPEN_INTELLIGENT_PLUGIN_ID)}
               />
             }
@@ -853,13 +852,13 @@ function Inventory() {
             <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" }}>
               <Badge
                 variant={
-                  builtin().state === "ready"
+                  builtinFace() === "ready"
                     ? "success"
-                    : builtin().state === "registration-failed" || builtin().state === "route-failed"
+                    : builtinFace() === "registration-failed" || builtinFace() === "route-failed"
                       ? "destructive"
                       : "warning"
                 }
-                icon={builtin().state === "ready" ? "check" : "alert"}
+                icon={builtinFace() === "ready" ? "check" : "alert"}
                 label={builtinLabel()}
               />
               <Badge variant="secondary" label={`${UPSTREAM.ported} / ${UPSTREAM.addressed} ported`} />
@@ -868,7 +867,7 @@ function Inventory() {
                 {`${UPSTREAM.license} · ${UPSTREAM.commit}`}
               </Text>
             </View>
-            <If when={builtin().state !== "ready"}>
+            <If when={builtinFace() !== "ready"}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" }}>
                 <Text style={{ flexShrink: 1, minWidth: 0, fontSize: typeScale.xs, color: color.warning }}>
                   {`${builtin().code ?? ""} ${builtin().reason ?? ""}`.trim()}
@@ -878,7 +877,7 @@ function Inventory() {
                   variant="outline"
                   size="sm"
                   icon="refresh"
-                  label={builtin().state === "route-failed" ? t("plugins.action.retryLoad") : t("plugins.action.retryRegister")}
+                  label={builtinFace() === "route-failed" ? t("plugins.action.retryLoad") : t("plugins.action.retryRegister")}
                   onPress={retryBuiltin}
                 />
               </View>
@@ -1050,9 +1049,8 @@ function PluginPage(props: { id: string }) {
   // The hosted page's bridge fetches need a credential a WebView cannot
   // attach. Mint the `plugin:<id>` ticket and put it on the page URL; the
   // template's bridge calls carry it as a query parameter.
-  // The ticket is a per-mount controller input (this Weight body owns it; no
-  // component-local signal). The URL is derived from it and the page path.
-  const ticketValue = pluginTicket();
+  // The ticket is keyed by plugin id in `plugins-state`, so an open page for
+  // B never renders A's ticket while B's mint is in flight.
   effect(() => {
     let live = true;
     cleanup(() => {
@@ -1061,15 +1059,16 @@ function PluginPage(props: { id: string }) {
     void store
       .webTicket(`plugin:${props.id}`)
       .then((value) => {
-        if (live) ticketValue.set(value);
+        if (live) setPluginTicket(props.id, value);
       })
       .catch(() => {
         /* local-only refuses the mint; the anonymous bridge is its policy */
       });
   });
-  const ticket = () => ticketValue();
+  const ticket = () => pluginTicketOf(props.id);
   const url = () => appendWebTicket(pluginUrl(props.id), ticket());
   const state = () => pluginViewState();
+  const pageFace = () => pluginPageFace();
   const detail = () => {
     const probe = pageProbe();
     return probe.state === "missing" ? probe.detail : "";
@@ -1106,14 +1105,14 @@ function PluginPage(props: { id: string }) {
           contributes no surface. */}
       <PluginSurfaceSlot pluginId={props.id} />
 
-      <If when={state() === "probing"}>
+      <If when={pageFace() === "loading"}>
         <View style={{ gap: space.md }} accessibilityLabel={t("plugins.page.loading")}>
           <Skeleton width="46%" height={14} />
           <Skeleton lines={3} height={12} />
         </View>
       </If>
 
-      <If when={state() === "page-missing"}>
+      <If when={pageFace() === "missing"}>
         <Card
           testID="plugin-page-missing"
           accessibilityLabel={t("plugins.page.missing")}
@@ -1149,27 +1148,7 @@ function PluginPage(props: { id: string }) {
         </Card>
       </If>
 
-      <If when={state() === "page-ready"}>
-        <If
-          when={pluginViewState() === "webview-error"}
-          else={
-            <WebView
-              testID={`plugin-webview-${props.id}`}
-              src={url()}
-              style={{
-                flex: 1,
-                minHeight: 0,
-                borderRadius: radius.lg, ...corners(),
-                borderWidth: 1,
-                borderColor: color.border,
-                backgroundColor: color.card,
-              }}
-              onError={(error) =>
-                setWebviewError(error.code ? `${error.code}：${error.message}` : error.message)
-              }
-            />
-          }
-        >
+      <If when={pageFace() === "webview-error"}>
           <Card
             testID="plugin-webview-error"
             accessibilityLabel={t("plugins.page.error")}
@@ -1216,7 +1195,24 @@ function PluginPage(props: { id: string }) {
               </Text>
             </View>
           </Card>
-        </If>
+      </If>
+
+      <If when={pageFace() === "webview"}>
+        <WebView
+          testID={`plugin-webview-${props.id}`}
+          src={url()}
+          style={{
+            flex: 1,
+            minHeight: 0,
+            borderRadius: radius.lg, ...corners(),
+            borderWidth: 1,
+            borderColor: color.border,
+            backgroundColor: color.card,
+          }}
+          onError={(error) =>
+            setWebviewError(error.code ? `${error.code}：${error.message}` : error.message)
+          }
+        />
       </If>
     </View>
   );

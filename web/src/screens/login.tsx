@@ -23,8 +23,8 @@
 // submit in flight is the Button's loading state.
 import { Text, View } from "nsh";
 import { t } from "nsh/i18n";
-import { createDerivedWeightController, createWeightInput } from "../weights/runtime";
-import { machine as loginMachine, loginStateOf, type LoginEvent, type LoginState } from "../weights/books/login.machine";
+import { createLoginController, createLoginInputs } from "../weights/books/login-state";
+import { loginStateFormOf } from "../weights/books/login.machine";
 import { Button, Card, CardContent, CardHeader, Empty, Field, Input, Spinner, color, space, typeScale, radius,
   corners,
   overlay,} from "../ui/kit";
@@ -58,17 +58,18 @@ export function LoginScreen() {
   // flag and the form error. The visible face (checking/offline/local-entry/
   // required/bootstrap/must-change/submitting/error) is derived by the pure
   // `books.login` machine; the screen dispatches `submit` through its port.
-  const username = createWeightInput("");
-  const password = createWeightInput("");
-  const setupToken = createWeightInput("");
-  const setupUsername = createWeightInput("");
-  const setupPassword = createWeightInput("");
-  const setupConfirm = createWeightInput("");
-  const currentPassword = createWeightInput("");
-  const newPassword = createWeightInput("");
-  const confirmPassword = createWeightInput("");
-  const submittingValue = createWeightInput(false);
-  const formErrorValue = createWeightInput<string | null>(null);
+  const inputs = createLoginInputs();
+  const username = inputs.username;
+  const password = inputs.password;
+  const setupToken = inputs.setupToken;
+  const setupUsername = inputs.setupUsername;
+  const setupPassword = inputs.setupPassword;
+  const setupConfirm = inputs.setupConfirm;
+  const currentPassword = inputs.currentPassword;
+  const newPassword = inputs.newPassword;
+  const confirmPassword = inputs.confirmPassword;
+  const submittingValue = inputs.submitting;
+  const formErrorValue = inputs.formError;
 
   const stage = () => store.auth();
   const localEntry = () => stage() === "required" && store.localEntryAvailable();
@@ -77,7 +78,7 @@ export function LoginScreen() {
     stage: stage(),
     localEntry: localEntry(),
     submitting: submittingValue(),
-    error: formErrorValue() !== null,
+    error: formErrorValue() !== null || store.authError() !== null,
   });
   const runLogin = async () => {
     submittingValue.set(true);
@@ -118,15 +119,18 @@ export function LoginScreen() {
       else if (effect.detail === "must-change") void runChangePassword();
     },
   };
-  const controller = createDerivedWeightController<LoginState, LoginEvent>(
-    loginMachine,
-    () => loginStateOf(loginFacts()),
-    port,
-  );
+  const controller = createLoginController(loginFacts, port);
   const state = () => controller.state();
+  // Every visible face is the machine's state; the form predicates are pure
+  // readers over that state (no raw stage/localEntry branches in JSX).
+  const form = () => loginStateFormOf(state());
   const checking = () => state() === "checking";
   const offline = () => state() === "offline";
-  const submitting = () => state() === "submitting";
+  const submitting = () => state().endsWith("-submitting");
+  const localVisible = () => form() === "local";
+  const requiredVisible = () => form() === "required" || form() === "local";
+  const bootstrapVisible = () => form() === "bootstrap";
+  const changeVisible = () => form() === "must-change";
   const busy = () => submitting();
   const error = () => formErrorValue() ?? store.authError();
   /** The permission callout already says what is missing; a field must not
@@ -189,19 +193,19 @@ export function LoginScreen() {
   };
 
   const title = () =>
-    stage() === "bootstrap"
+    form() === "bootstrap"
       ? t("login.title.bootstrap")
-      : stage() === "must-change"
+      : form() === "must-change"
         ? t("login.title.mustChange")
-        : localEntry()
+        : form() === "local"
           ? t("login.title.local")
           : t("login.title.required");
   const description = () =>
-    stage() === "bootstrap"
+    form() === "bootstrap"
       ? t("login.description.bootstrap")
-      : stage() === "must-change"
+      : form() === "must-change"
         ? t("login.description.mustChange")
-        : localEntry()
+        : form() === "local"
           ? t("login.description.local")
           : t("login.description.required");
 
@@ -267,7 +271,7 @@ export function LoginScreen() {
             {/* local mode: an explicit, passwordless entry. Only rendered when
                 the server advertises the entry (local-only/off deployments);
                 auth=required never sets it, so the web gate is unchanged. */}
-            <If when={localEntry() && !offline() && !checking()}>
+            <If when={localVisible()}>
               <View style={{ flexDirection: "column", gap: space.sm }}>
                 <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
                   {t("login.local.label")}
@@ -284,7 +288,7 @@ export function LoginScreen() {
             </If>
 
             {/* the login form */}
-            <If when={stage() === "required" && !offline() && !checking()}>
+            <If when={requiredVisible()}>
               <Field label={t("login.field.username")} error={fieldError() ?? undefined}>
                 <Input
                   testID="login-username"
@@ -323,7 +327,7 @@ export function LoginScreen() {
             </If>
 
             {/* the bootstrap form (the "empty" state: no accounts exist yet) */}
-            <If when={stage() === "bootstrap" && !offline()}>
+            <If when={bootstrapVisible()}>
               <GateCallout
                 tone="warning"
                 text={t("login.bootstrap.hint")}
@@ -387,7 +391,7 @@ export function LoginScreen() {
             </If>
 
             {/* the must-change gate */}
-            <If when={stage() === "must-change"}>
+            <If when={changeVisible()}>
               <GateCallout
                 tone="warning"
                 text={t("login.change.hint")}

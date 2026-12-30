@@ -53,7 +53,8 @@ import { closePalette, openPalette, paletteOpen, paletteQuery } from "../weights
 export { paletteOpen, openPalette, closePalette };
 
 /** The filter text lives in `weights/books/palette-state` (one controller
- * input cell, cleared by `openPalette()`/`closePalette()`).
+ * input cell, cleared by `openPalette()`/`closePalette()`), so opening always
+ * starts from an empty query and a reopen never inherits the last search.
  * Test/preview seam (#733): set the visible search text through the same
  * single cell the field writes. */
 export { setPaletteQuery } from "../weights/books/palette-state";

@@ -3,12 +3,12 @@
 // plugin view, plugin builtin, sandbox tree/detail/grants. Pure module tests.
 import { expect, test } from "nsh/test";
 import { domainWeights } from "./manifest";
-import { machine as loginMachine, loginStateOf, LOGIN_STATES, type LoginFacts } from "./login.machine";
+import { machine as loginMachine, loginStateFormOf, loginStateOf, LOGIN_STATES, type LoginFacts } from "./login.machine";
 import { machine as outcomeMachine, actionOutcomeStateOf, ACTION_OUTCOME_STATES } from "./action-outcome.machine";
 import { machine as panelMachine, PANEL_STATES } from "./panel.machine";
 import { machine as feedMachine, noticeFeedStateOf, NOTICE_FEED_STATES } from "./notice-feed.machine";
 import { machine as questionMachine, confirmQuestionStateOf, CONFIRM_QUESTION_STATES } from "./confirm-question.machine";
-import { machine as viewMachine, pluginViewStateOf, PLUGIN_VIEW_STATES } from "./plugin-view.machine";
+import { machine as viewMachine, pluginPageFaceOf, pluginViewStateOf, PLUGIN_VIEW_STATES } from "./plugin-view.machine";
 import { machine as builtinMachine, pluginBuiltinStateOf, PLUGIN_BUILTIN_STATES } from "./plugin-builtin.machine";
 import { machine as treeMachine, sandboxTreeStateOf, SANDBOX_TREE_STATES } from "./sandbox-tree.machine";
 import { machine as detailMachine, sandboxDetailStateOf, SANDBOX_DETAIL_STATES } from "./sandbox-detail.machine";
@@ -56,36 +56,69 @@ test("misc books manifest: every machine state maps to a PreviewStateId (bidirec
   }
 });
 
-test("login: facts derive every face in priority order", () => {
+test("login: facts derive every face in priority order incl. per-form submitting/error", () => {
   const base: LoginFacts = { mode: "http", stage: "required", localEntry: false, submitting: false, error: false };
   const table: Array<[Partial<LoginFacts>, string]> = [
     [{ mode: "checking" }, "checking"],
     [{ stage: "unknown", mode: "http" }, "checking"],
     [{ mode: "offline" }, "offline"],
-    [{ submitting: true }, "submitting"],
-    [{ error: true }, "error"],
+    [{ submitting: true }, "required-submitting"],
+    [{ error: true }, "required-error"],
     [{ stage: "bootstrap" }, "bootstrap"],
+    [{ stage: "bootstrap", submitting: true }, "bootstrap-submitting"],
+    [{ stage: "bootstrap", error: true }, "bootstrap-error"],
     [{ stage: "must-change" }, "must-change"],
+    [{ stage: "must-change", submitting: true }, "must-change-submitting"],
+    [{ stage: "must-change", error: true }, "must-change-error"],
     [{ localEntry: true }, "local-entry"],
+    [{ localEntry: true, submitting: true }, "local-submitting"],
+    [{ localEntry: true, error: true }, "local-error"],
     [{ stage: "ok" }, "idle"],
     [{}, "required"],
   ];
   for (const [patch, expected] of table) {
     expect(`${expected}:${loginStateOf({ ...base, ...patch })}`).toBe(`${expected}:${expected}`);
   }
+  // Every declared state maps to a form face (or none for checking/offline/idle).
+  for (const state of LOGIN_STATES) {
+    const form = loginStateFormOf(state);
+    if (state === "checking" || state === "offline" || state === "idle") expect(form).toBeNull();
+    else expect(form !== null).toBe(true);
+  }
+  expect(loginStateFormOf("local-error")).toBe("local");
+  expect(loginStateFormOf("required-submitting")).toBe("required");
+  expect(loginStateFormOf("bootstrap-error")).toBe("bootstrap");
+  expect(loginStateFormOf("must-change-submitting")).toBe("must-change");
   expect(loginMachine.initial).toBe("checking");
   const submit = loginMachine.transition("required", { type: "submit", form: "required" });
-  expect(submit.state).toBe("submitting");
+  expect(submit.state).toBe("required-submitting");
   expect(submit.effects?.[0]).toEqual({ type: "run-submit", detail: "required" });
-  expect(loginMachine.transition("submitting", { type: "submit", form: "required" }).error).toBe("already-submitting");
+  expect(loginMachine.transition("required-submitting", { type: "submit", form: "required" }).error).toBe("already-submitting");
   expect(loginMachine.transition("checking", { type: "submit", form: "required" }).error).toBe("not-ready");
   expect(loginMachine.transition("offline", { type: "submit", form: "required" }).error).toBe("not-ready");
   expect(loginMachine.transition("idle", { type: "submit", form: "required" }).error).toBe("not-ready");
   expect(loginMachine.transition("bootstrap", { type: "submit", form: "required" }).error).toBe("wrong-form");
   expect(loginMachine.transition("local-entry", { type: "submit", form: "local" }).effects?.[0]?.detail).toBe("local");
+  expect(loginMachine.transition("local-entry", { type: "submit", form: "local" }).state).toBe("local-submitting");
+  expect(loginMachine.transition("bootstrap-error", { type: "submit", form: "bootstrap" }).state).toBe("bootstrap-submitting");
+  expect(loginMachine.transition("must-change-error", { type: "submit", form: "must-change" }).state).toBe("must-change-submitting");
   expect([...LOGIN_STATES].sort()).toEqual([
-    "bootstrap", "checking", "error", "idle", "local-entry", "must-change", "offline", "required", "submitting",
+    "bootstrap", "bootstrap-error", "bootstrap-submitting", "checking", "idle",
+    "local-entry", "local-error", "local-submitting", "must-change", "must-change-error",
+    "must-change-submitting", "offline", "required", "required-error", "required-submitting",
   ]);
+});
+
+test("plugin-view page face: probing/missing/webview/webview-error are distinct exclusive faces", () => {
+  expect(pluginPageFaceOf("probing")).toBe("loading");
+  expect(pluginPageFaceOf("page-missing")).toBe("missing");
+  expect(pluginPageFaceOf("page-ready")).toBe("webview");
+  expect(pluginPageFaceOf("webview-error")).toBe("webview-error");
+  expect(pluginPageFaceOf("inventory")).toBe("none");
+  // webview-error is reachable from page-ready through the webview-error event
+  // and its facts derivation.
+  expect(viewMachine.transition("page-ready", { type: "webview-error" }).state).toBe("webview-error");
+  expect(pluginViewStateOf({ openId: "p", hasRoute: false, pageServed: true, probe: "ready", webviewError: true })).toBe("webview-error");
 });
 
 test("action-outcome: hidden/ok/failed transitions and clear rejection", () => {

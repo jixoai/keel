@@ -6,7 +6,7 @@
 // state. The per-plugin detail fold is a controller input map.
 import { platform } from "nsh";
 import { createDerivedWeightController, createWeightInput } from "../runtime";
-import { machine as viewMachine, pluginViewStateOf, type PluginViewEvent, type PluginViewState } from "./plugin-view.machine";
+import { machine as viewMachine, pluginPageFaceOf, pluginViewStateOf, type PluginPageFace, type PluginViewEvent, type PluginViewState } from "./plugin-view.machine";
 import { machine as builtinMachine, pluginBuiltinStateOf, type PluginBuiltinEvent, type PluginBuiltinState } from "./plugin-builtin.machine";
 
 export interface PluginPageProbe {
@@ -68,6 +68,8 @@ const viewController = createDerivedWeightController<PluginViewState, PluginView
 
 /** The visible plugin view face. */
 export const pluginViewState = (): PluginViewState => viewController.state();
+/** The page body's exclusive face (loading / missing / webview / webview-error / none). */
+export const pluginPageFace = (): PluginPageFace => pluginPageFaceOf(viewController.state());
 
 // ---- terminal browser hand-off --------------------------------------------
 const browserOutcomeInput = createWeightInput<BrowserOutcome | null>(null);
@@ -119,13 +121,16 @@ export const toggleDetail = (id: string): void => {
   detailInput.set(next);
 };
 
-// ---- per-mount page ticket -------------------------------------------------
-const ticketInput = createWeightInput("");
-/** A controller input cell for the plugin page's web ticket; the effect lives
- * in the page component (per mount). */
-export const pluginTicket = () => ticketInput;
-export const resetPluginTicket = (): void => {
-  ticketInput.set("");
+// ---- page ticket, keyed by plugin id ---------------------------------------
+// A ticket belongs to one plugin page (`plugin:<id>`), and an open page for B
+// must never render A's ticket while B's mint is in flight: the map is keyed
+// by the plugin id and `PluginPage` reads/sets only its own id's entry.
+const ticketInput = createWeightInput<Record<string, string>>({});
+/** The minted web ticket for one plugin page ("" until the mint settles). */
+export const pluginTicketOf = (id: string): string => ticketInput()[id] ?? "";
+/** Record the minted web ticket for one plugin page. */
+export const setPluginTicket = (id: string, value: string): void => {
+  ticketInput.update((map) => (map[id] === value ? map : { ...map, [id]: value }));
 };
 
 // ---- page origin -----------------------------------------------------------
@@ -133,12 +138,4 @@ const originInput = createWeightInput("");
 export const apiOrigin = () => originInput();
 export const setApiOrigin = (origin: string): void => {
   originInput.set(origin);
-};
-export const flushPluginTestState = (): void => {
-  openIdInput.set(null);
-  probeInput.set({ state: "checking", detail: "" });
-  webviewErrorInput.set(null);
-  hasRouteInput.set(false);
-  browserOutcomeInput.set(null);
-  detailInput.set({});
 };

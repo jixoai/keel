@@ -46,6 +46,19 @@ export function pluginViewStateOf(facts: PluginViewFacts): PluginViewState {
   return "page-ready";
 }
 
+export type PluginPageFace = "loading" | "missing" | "webview" | "webview-error" | "none";
+
+/** The page body's exclusive face for one view state: probing shows the
+ * loading skeleton, page-missing the missing-route card, page-ready the web
+ * view, webview-error the error card (never both). */
+export function pluginPageFaceOf(state: PluginViewState): PluginPageFace {
+  if (state === "probing") return "loading";
+  if (state === "page-missing") return "missing";
+  if (state === "page-ready") return "webview";
+  if (state === "webview-error") return "webview-error";
+  return "none";
+}
+
 export const machine: WeightMachine<PluginViewState, PluginViewEvent> = {
   id: "books.plugin-view",
   initial: "inventory",

@@ -14,6 +14,17 @@ Branch `task/weights-books-cleanup` (rebased onto origin/main `8fddb2c8b`), base
 
 ### Weights (11 machines, 12 registered incl. example)
 
+> **Note (PR #740 misc lane):** on top of PR #739's 26 books machines, this PR
+> adds 10 books machines (`login`, `action-outcome`, `panel`, `notice-feed`,
+> `confirm-question`, `plugin-view`, `plugin-builtin`, `sandbox-tree`,
+> `sandbox-detail`, `sandbox-grants`), giving the books domain **36 machines /
+> 36 registered books weights** and the whole registry **110 weights across 6
+> domains** (board 14 + books 36 + example 1 + settings 18 + workspace-chat 24
+> + workspace-nav 17). PR #739's cleanup lane owns the remaining books-page
+> machines and its own counts; see `evidence/misc/report.{json,md}` for this
+> lane's full list and tests.
+
+
 `web/src/weights/books/manifest.ts` exports `domainWeights` (plus default `{ domain, weights }`):
 `books.chrome`, `books.identity`, `books.bots`, `books.teams`, `books.records`,
 `books.run`, `books.plugins`, `books.command-palette`, `books.system-bar`,

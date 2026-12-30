@@ -40,6 +40,11 @@
 //      differs from `node scripts/gen-weight-registry.mjs` output).
 //  10. `exemption-without-reason` — `ui-composition: allow-<rule>` marker with
 //      no reason.
+//  11. `screen-weight-input` — a screen surface calls the runtime seam's
+//      `createWeightInput(...)` directly: controller inputs belong to a domain
+//      state module/Weight component, not to a screen (a screen composes
+//      Weights/faces). An inline `ui-composition: allow-screen-weight-input
+//      <reason>` exempts a deliberate migration case.
 //
 // Exemption: an inline `ui-composition: allow-<rule> <reason>` on the
 // violating line or the line above exempts a finding; a reason is mandatory.
@@ -137,6 +142,12 @@ const RULES = [
     id: "weight-registry-stale",
     baselined: false,
     reason: "a domain manifest is not in web/src/weights/registry.generated.ts — run `node scripts/gen-weight-registry.mjs`",
+  },
+  {
+    id: "screen-weight-input",
+    baselined: false,
+    reason:
+      "a screen calls createWeightInput() directly — controller inputs belong to a domain state module or Weight component; render from a Weight face/machine",
   },
   {
     id: "exemption-without-reason",
@@ -357,6 +368,17 @@ function scanScreen(rel, rawSource) {
     const name = decl ? decl[1] : "anonymous";
     const at = decl ? match.index - name.length : match.index;
     push("bare-signal", match.index, `signal:${name}`, `屏幕内裸状态 signal「${name}」不属于任何 Weight 状态机`);
+  }
+
+  // 1b. screen-side weight-runtime input creation bypass.
+  const inputRe = /\bcreateWeightInput\s*(?:<[^<>()]*>)?\s*\(/g;
+  while ((match = inputRe.exec(masked))) {
+    push(
+      "screen-weight-input",
+      match.index,
+      `createWeightInput:${rel}`,
+      "屏幕直接调用 createWeightInput()——控制器输入应归属领域 state 模块或 Weight 组件",
+    );
   }
 
   // 2. scattered atoms without a Weight.
@@ -776,6 +798,7 @@ import { Alert, Badge, Button, Card, CardContent, CardHeader, Empty, Field, Inpu
 
 const open = signal(false);
 const query = signal("");
+const draft = createWeightInput("");
 
 export function BadScreen() {
   return (

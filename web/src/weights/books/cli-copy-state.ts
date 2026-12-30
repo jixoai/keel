@@ -20,10 +20,24 @@ const controller = createDerivedWeightController<ActionOutcomeState, ActionOutco
 /** The visible tone face of the last copy attempt. */
 export const copyOutcomeState = () => controller.state();
 
-/** The last outcome for one capability command key, if it is the latest one. */
+/** The last outcome for one capability command key, if it is the latest one;
+ * the visible tone is the machine state (`ok`/`failed`), never the raw cell. */
 export const copyOutcomeOf = (key: string): CopyOutcome | null => {
   const current = payload();
-  return current !== null && current.key === key ? current : null;
+  if (current === null || current.key !== key) return null;
+  const face = controller.state();
+  if (face === "ok" && current.ok) return current;
+  if (face === "failed" && !current.ok) return current;
+  return null;
+};
+
+/** The tone of the last outcome for one capability command: `muted` success or
+ * `danger` failure, read from the machine state. */
+export const copyToneOf = (key: string): "muted" | "danger" | null => {
+  const current = copyOutcomeOf(key);
+  if (current === null) return null;
+  const face = controller.state();
+  return face === "failed" ? "danger" : face === "ok" ? "muted" : null;
 };
 
 export const recordCopyOutcome = (outcome: CopyOutcome): void => {

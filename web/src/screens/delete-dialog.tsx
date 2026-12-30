@@ -20,7 +20,6 @@ import {
   genericConfirmRequest,
   pendingDeleteId,
   requestConfirm,
-  setDeleteRequest,
   setSessionDeleteTarget,
   type ConfirmRequest,
 } from "../weights/books/confirm-question-state";

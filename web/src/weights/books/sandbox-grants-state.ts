@@ -10,17 +10,21 @@ import { machine as panelMachine, type PanelEvent, type PanelState } from "./pan
 
 export type PanelNotice = "permission" | "error" | null;
 
-const reloadOps: { project: () => void; bot: () => void; session: () => void } = {
+const reloadOps: {
+  project: (target: ProjectGrantState) => void;
+  bot: (target: BotGrantState) => void;
+  session: (target: SessionGrantState) => void;
+} = {
   project: () => {},
   bot: () => {},
   session: () => {},
 };
 /** Bind the panel reloads the machine retry effects run (the screen owns the
- * network loads; each panel's retry reloads only its own target). */
+ * network loads; the target passed is the current one at retry time). */
 export const bindSandboxGrantsReload = (ops: {
-  project: () => void;
-  bot: () => void;
-  session: () => void;
+  project: (target: ProjectGrantState) => void;
+  bot: (target: BotGrantState) => void;
+  session: (target: SessionGrantState) => void;
 }): void => {
   reloadOps.project = ops.project;
   reloadOps.bot = ops.bot;
@@ -80,11 +84,11 @@ export interface SessionSheetTarget {
 function createGrantPanel<T>(
   machine: typeof grantsMachine,
   toFacts: (value: T | null) => { loaded: boolean; loading: boolean; notice: PanelNotice; rowCount: number },
-  reload: () => void,
+  reload: (target: T | null) => void,
 ) {
   const input = createWeightInput<T | null>(null);
   const port: Record<string, () => void> = {
-    "reload-sandbox-grants": () => reload(),
+    "reload-sandbox-grants": () => reload(input()),
   };
   const controller = createDerivedWeightController<SandboxGrantsState, SandboxGrantsEvent>(
     machine,
@@ -106,7 +110,9 @@ const projectPanel = createGrantPanel<ProjectGrantState>(
     notice: value?.notice ?? null,
     rowCount: value?.rows.length ?? 0,
   }),
-  () => reloadOps.project(),
+  (target) => {
+    if (target !== null) reloadOps.project(target);
+  },
 );
 const botPanel = createGrantPanel<BotGrantState>(
   grantsMachine,
@@ -116,7 +122,9 @@ const botPanel = createGrantPanel<BotGrantState>(
     notice: value?.notice ?? null,
     rowCount: value?.rows.length ?? 0,
   }),
-  () => reloadOps.bot(),
+  (target) => {
+    if (target !== null) reloadOps.bot(target);
+  },
 );
 const sessionPanel = createGrantPanel<SessionGrantState>(
   grantsMachine,
@@ -126,7 +134,9 @@ const sessionPanel = createGrantPanel<SessionGrantState>(
     notice: value?.notice ?? null,
     rowCount: value?.rows.length ?? 0,
   }),
-  () => reloadOps.session(),
+  (target) => {
+    if (target !== null) reloadOps.session(target);
+  },
 );
 
 export const projectGrantState = projectPanel.store;
@@ -170,3 +180,22 @@ export const sessionTarget = attachSet(
     }
   },
 );
+
+/** Gate a panel's machine face on the target the component currently shows:
+ * a stale record from another project/Bot/session reads as loading/idle, never
+ * as the previous target's face. */
+export function projectGrantFaceFor(projectId: string): SandboxGrantsState | null {
+  const current = projectGrantState();
+  if (current === null || current.projectId !== projectId) return null;
+  return projectGrantFace() === "idle" ? "loading" : projectGrantFace();
+}
+export function botGrantFaceFor(botId: string): SandboxGrantsState | null {
+  const current = botGrantState();
+  if (current === null || current.botId !== botId) return null;
+  return botGrantFace() === "idle" ? "loading" : botGrantFace();
+}
+export function sessionGrantFaceFor(sessionId: string): SandboxGrantsState | null {
+  const current = sessionGrantState();
+  if (current === null || current.sessionId !== sessionId) return null;
+  return sessionGrantFace() === "idle" ? "loading" : sessionGrantFace();
+}
