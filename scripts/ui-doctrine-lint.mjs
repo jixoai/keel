@@ -218,7 +218,7 @@ const ALLOWLIST = [
       "provider display brand names (Moonshot · Kimi, Zhipu · GLM): a proper name, not a separator joining two UI labels",
   },
   {
-    file: "web/src/screens/books/run.tsx",
+    file: "web/src/weights/books/run.tsx",
     rule: "no-colored-left-border",
     match: /ink\(\)/,
     reason:

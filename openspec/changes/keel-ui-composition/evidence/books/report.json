@@ -129,12 +129,125 @@
         "native-offline",
         "native-unavailable"
       ]
+    },
+    {
+      "id": "books.sheet",
+      "machine": "./sheet.machine",
+      "states": [
+        "closed",
+        "open"
+      ]
+    },
+    {
+      "id": "books.toggle",
+      "machine": "./toggle.machine",
+      "states": [
+        "off",
+        "on"
+      ]
+    },
+    {
+      "id": "books.action",
+      "machine": "./action.machine",
+      "states": [
+        "idle",
+        "busy",
+        "error"
+      ]
+    },
+    {
+      "id": "books.notice",
+      "machine": "./notice.machine",
+      "states": [
+        "hidden",
+        "success",
+        "danger"
+      ]
+    },
+    {
+      "id": "books.accounts-section",
+      "machine": "./accounts-section.machine",
+      "states": [
+        "overview",
+        "capabilities",
+        "groups",
+        "bots",
+        "security"
+      ]
+    },
+    {
+      "id": "books.bots-section",
+      "machine": "./bots-section.machine",
+      "states": [
+        "identity",
+        "work",
+        "capabilities",
+        "keys",
+        "sessions"
+      ]
+    },
+    {
+      "id": "books.teams-section",
+      "machine": "./teams-section.machine",
+      "states": [
+        "mission",
+        "roster",
+        "runs",
+        "records"
+      ]
+    },
+    {
+      "id": "books.inspector-tab",
+      "machine": "./inspector-tab.machine",
+      "states": [
+        "summary",
+        "tools",
+        "permissions"
+      ]
+    },
+    {
+      "id": "books.records-filter",
+      "machine": "./records-filter.machine",
+      "states": [
+        "closed",
+        "kind",
+        "result"
+      ]
+    },
+    {
+      "id": "books.nav-pref",
+      "machine": "./nav-pref.machine",
+      "states": [
+        "pending-expanded",
+        "pending-collapsed",
+        "restored-expanded",
+        "restored-collapsed"
+      ]
+    },
+    {
+      "id": "books.live-badge",
+      "machine": "./live-badge.machine",
+      "states": [
+        "live",
+        "degraded",
+        "offline"
+      ]
+    },
+    {
+      "id": "books.plugin-top-band",
+      "machine": "./plugin-top-band.machine",
+      "states": [
+        "empty",
+        "panels",
+        "slot"
+      ]
     }
   ],
   "weightComponents": [
     "web/src/weights/books/native-admin-gate.tsx",
     "web/src/weights/books/connection-notice.tsx",
-    "web/src/weights/books/confirm-dialog.tsx"
+    "web/src/weights/books/confirm-dialog.tsx",
+    "web/src/weights/books/live-badge-weight.tsx"
   ],
   "wiring": {
     "auth-gate.tsx": "NativeAdminGateWeight (auth-gate machine)",
@@ -192,5 +305,198 @@
     "ComponentsPreview catalog/renderer registration is the preview lane's PR."
   ],
   "generatedAt": "2026-12-30",
-  "codeCommit": "36e01e98a"
+  "codeCommit": "PENDING",
+  "cleanup": {
+    "change": "keel-ui-composition books remaining pages → Weight machines (stray signals cleanup)",
+    "baseCommit": "779a9bb498caa866ec9df1a4af8e2eb5ac3d7434",
+    "codeCommit": "PENDING",
+    "addedWeights": [
+      {
+        "id": "books.sheet",
+        "machine": "./sheet.machine",
+        "states": [
+          "closed",
+          "open"
+        ],
+        "role": "overlay dialog/sheet open-closed face"
+      },
+      {
+        "id": "books.toggle",
+        "machine": "./toggle.machine",
+        "states": [
+          "off",
+          "on"
+        ],
+        "role": "boolean disclosure/copied/busy flag face"
+      },
+      {
+        "id": "books.action",
+        "machine": "./action.machine",
+        "states": [
+          "idle",
+          "busy",
+          "error"
+        ],
+        "role": "async action busy/error face"
+      },
+      {
+        "id": "books.notice",
+        "machine": "./notice.machine",
+        "states": [
+          "hidden",
+          "success",
+          "danger"
+        ],
+        "role": "one-line result notice face"
+      },
+      {
+        "id": "books.accounts-section",
+        "machine": "./accounts-section.machine",
+        "states": [
+          "overview",
+          "capabilities",
+          "groups",
+          "bots",
+          "security"
+        ],
+        "role": "account paper tab selection"
+      },
+      {
+        "id": "books.bots-section",
+        "machine": "./bots-section.machine",
+        "states": [
+          "identity",
+          "work",
+          "capabilities",
+          "keys",
+          "sessions"
+        ],
+        "role": "bot detail tab selection"
+      },
+      {
+        "id": "books.teams-section",
+        "machine": "./teams-section.machine",
+        "states": [
+          "mission",
+          "roster",
+          "runs",
+          "records"
+        ],
+        "role": "team page section selection"
+      },
+      {
+        "id": "books.inspector-tab",
+        "machine": "./inspector-tab.machine",
+        "states": [
+          "summary",
+          "tools",
+          "permissions"
+        ],
+        "role": "run inspector tab selection"
+      },
+      {
+        "id": "books.records-filter",
+        "machine": "./records-filter.machine",
+        "states": [
+          "closed",
+          "kind",
+          "result"
+        ],
+        "role": "phone records filter sheet face"
+      },
+      {
+        "id": "books.nav-pref",
+        "machine": "./nav-pref.machine",
+        "states": [
+          "pending-expanded",
+          "pending-collapsed",
+          "restored-expanded",
+          "restored-collapsed"
+        ],
+        "role": "primary nav collapsed preference + restore gate"
+      },
+      {
+        "id": "books.live-badge",
+        "machine": "./live-badge.machine",
+        "states": [
+          "live",
+          "degraded",
+          "offline"
+        ],
+        "role": "live channel badge face"
+      },
+      {
+        "id": "books.plugin-top-band",
+        "machine": "./plugin-top-band.machine",
+        "states": [
+          "empty",
+          "panels",
+          "slot"
+        ],
+        "role": "system bar plugin slot face"
+      }
+    ],
+    "booksWeightsBefore": 11,
+    "booksWeightsAfter": 23,
+    "movedComponents": [
+      "web/src/screens/books/{accounts,bots,groups,teams,run,records,common,shell,management,nav-model,bot-mark,persona-editor,task-panel}.{ts,tsx} moved to web/src/weights/books/ with compatibility re-export shims left at the screens path",
+      "web/src/screens/books/nav-state.ts and plugin-top-panels.tsx remain thin shims over web/src/weights/books/*"
+    ],
+    "transientInputs": "web/src/weights/books/ui-state.ts (createCell) — per-mount controller input cell signal carries a reasoned `ui-composition: allow-weight-bare-signal` inline exemption; no signals in web/src/data/ or screens",
+    "baseline": {
+      "uiComposition": {
+        "before": 360,
+        "after": 256,
+        "removed": 104,
+        "added": 0,
+        "note": "only the 104 books entries removed (31+26+18+13+8+3+2+1+1 bare-signal + 3 scattered-atoms across accounts/bots/groups/teams/run/records/nav-state/plugin-top-panels/common); the other lanes' 72 resolved entries left untouched"
+      },
+      "uiDoctrine": {
+        "before": 570,
+        "after": 570,
+        "removed": 80,
+        "added": 80,
+        "note": "path-move parity: 80 books entries re-homed screens/books → weights/books (0 non-books changed); allowlist entry for run.tsx DAG ink() repointed; rule totals unchanged"
+      },
+      "i18n": {
+        "before": 2881,
+        "after": 2881,
+        "removed": 295,
+        "added": 295,
+        "note": "path-move parity only: 295 books entries re-homed screens/books → weights/books; text set identical; i18n-lint.test.mjs 35/35"
+      }
+    },
+    "gates": {
+      "nsh check": "No type errors",
+      "ui-composition-lint --self-test": "PASS (11 rules)",
+      "ui-composition-lint --web web": "0 new, baseline 256, 246 files = 69 screens + 177 Weight files, 92 Weights registered, 48 exemptions",
+      "ui-doctrine-lint --self-test": "PASS (11 rules)",
+      "ui-doctrine-lint --web web": "0 new, baseline 570, 454 files, 12 exemptions",
+      "i18n-lint --web web": "violations 2881 (baseline 2881, fresh 0, resolved 0, structural 0)",
+      "i18n-lint.test.mjs": "35 passed, 0 failed",
+      "ui-alignment": "clean",
+      "kit-imports / kit-size-lint / kit-icon-lint": "clean",
+      "table-columns --web web": "clean (gate repointed to weights/books components)",
+      "gen-weight-registry --check": "up to date (6 domains: board, books, example, settings, workspace-chat, workspace-nav)",
+      "git diff --check": "clean"
+    },
+    "tests": {
+      "nsh test --target tui src/weights/books/machines.test.ts": "18 passed, 0 failed",
+      "nsh test --target tui src/weights/books/weights.tui.test.tsx": "6 passed, 0 failed",
+      "nsh test --target tui src/screens/books/books.tui.test.tsx": "39 passed, 0 failed",
+      "nsh test --target tui src/screens/books/bots-teams.tui.test.tsx": "41 passed, 0 failed",
+      "nsh test --target tui src/screens/books/run-subagent.tui.test.tsx src/screens/books/task-panel.tui.test.tsx src/screens/books/i18n-english.tui.test.tsx": "28 passed, 0 failed",
+      "nsh test --target tui src/screens/books/{groups-ledger.web,teams.web,table-geometry.tui,plugin-top-panels}.test.tsx": "6 passed, 0 failed",
+      "nsh test --target tui src/screens/books/{nav-model,management}.test.ts": "9 passed, 0 failed",
+      "nsh test --target tui src/screens/app-shell-s2a.tui.test.tsx src/ui/kit/layout/materials.test.ts": "26 passed, 0 failed"
+    },
+    "residuals": [
+      "createCell in weights/books/ui-state.ts is the one remaining signal seam (controller input cells for form drafts/cursors); visible faces are machine states via sheet/toggle/action/notice/selection machines. Documented inline exemption, same as board/ui-state.ts.",
+      "Bulk of the books page components (accounts/bots/groups/teams/run/records) moved verbatim to weights/books; their internal page-state logic still derives faces via the existing pure state functions (accountsState chains, recordsStateOf, botsStateOf, teamsStateOf, runStateOf) and DOM controls are machine-backed stores. Full sub-component extraction into per-dialog Weight components was not done beyond the machines/store wiring; the Composition lint's screen bare-signal and scattered-atoms budget for books is zero.",
+      "ComponentsPreview catalog/renderer registration is the preview lane's PR.",
+      "Doctrine and i18n baselines are parity-only (path-move) as the lane scope; no non-books entries touched.",
+      "table-columns.mjs and ui-doctrine-lint.mjs allowlist were repointed to the moved weights/books paths (gate metadata, not product behavior)."
+    ],
+    "generatedAt": "2026-12-30"
+  }
 }
