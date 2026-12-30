@@ -16,7 +16,7 @@
 // kit-imports: allow-layout-primitive — S2-C deleted the WorkspaceShell kit
 // block; this content page owns the split through the kept `resizable.tsx`
 // content utility (no Solid Glass component is styled here).
-import { cleanup, effect, signal, Storage, untracked, View, windowSize, type JSX } from "nsh";
+import { cleanup, effect, Storage, untracked, View, windowSize, type JSX } from "nsh";
 import {
   autoCollapseDecision,
   clampPaneWidth,
@@ -50,6 +50,7 @@ import {
   workspaceColumnsStateOf,
 } from "../weights/workspace-nav/workspace-columns.machine";
 import type { WeightPort } from "../weights/types";
+import { createWorkspaceWidthsInputs } from "../weights/workspace-nav/widths-state";
 
 const SIDE_PANE_MIN_WIDTH_PX = paneWidth.extensionRail.min;
 const SIDE_PANE_MAX_RATIO = paneMaxRatio.extensionRail;
@@ -90,15 +91,16 @@ export function WorkspaceColumns(props: WorkspaceColumnsProps) {
       });
     },
   };
-  // Measured widths are per-page-instance layout facts (a fresh mount starts
-  // unmeasured) and are covered by the composition baseline; the layout phase
-  // (`single-column` / `split` / `split-with-side-pane`) is the
-  // WorkspaceColumnsMachine's derived state, and width commits dispatch the
-  // machine's `width-sidebar` / `width-side-pane` events (persisted by the port).
-  const shellWidthPx = signal(0);
-  const sidebarWidthPx = signal<number>(paneWidth.secondaryNav.default);
-  const sidePaneWidthPx = signal(0);
-  const sidePaneWidthRestored = signal(false);
+  // Measured widths are per-page-instance layout facts: one input set per
+  // mount (`createWorkspaceWidthsInputs`), so a remount starts unmeasured
+  // instead of inheriting the previous page's widths/restore flag. The
+  // `workspace-widths.machine` face (`unmeasured`/`measuring`/`restored`)
+  // drives the mount policy; the layout phase (`single-column` / `split` /
+  // `split-with-side-pane`) is WorkspaceColumnsMachine's derived state, and
+  // width commits dispatch its `width-sidebar` / `width-side-pane` events.
+  const widths = createWorkspaceWidthsInputs();
+  const { shellWidthPx, sidebarWidthPx, sidePaneWidthPx, sidePaneWidthRestored } = widths;
+  const widthsFace = () => widths.face();
 
   const singleColumn = () => windowSize().width <= WORKSPACE_SHELL_SINGLE_COLUMN_MAX_PX;
   const splitWidthPx = () => (shellWidthPx() > 0 ? shellWidthPx() : windowSize().width);
@@ -266,8 +268,7 @@ export function WorkspaceColumns(props: WorkspaceColumnsProps) {
   let mountPolicyRan = false;
   effect(() => {
     if (mountPolicyRan) return;
-    if (!(shellWidthPx() > 0)) return;
-    if (!sidePaneWidthRestored()) return;
+    if (widthsFace() !== "restored") return;
     mountPolicyRan = true;
     runAutoCollapse();
   });

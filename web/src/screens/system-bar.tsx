@@ -9,7 +9,7 @@
 // notification panel and the sound dialog remain app-root siblings so they
 // are available on every route (including the unauthenticated face) and are
 // never clipped by the toolbar row.
-import { effect, signal, Text, View } from "nsh";
+import { effect, Text, View } from "nsh";
 import type { ConnectionState } from "../data/contract";
 import { store, type Notice } from "../data/store";
 import type { Route } from "../data/route";
@@ -35,13 +35,14 @@ import {
 import { Icon } from "../ui/icons";
 import { LiveBadge, PressRow, formatWhen } from "./books/common";
 import { connectionNoticeOf, type SystemBarConnectionNotice as NoticeView } from "../weights/books/connection-notice";
+import { notificationPanelOpen, pushRecentNotice, recentNotices, recentNoticesFace, soundSettingsOpen } from "../weights/books/system-bar-state";
 
 /** The notification panel and the sound dialog are module-level, like the
- * app's other overlays, so the toolbar action and the root host share one flag. */
+ * app's other overlays, so the toolbar action and the root host share one flag.
+ * Their open/closed faces and the recent-notice list are machine-backed in
+ * `weights/books/system-bar-state` (`panel.machine`, `notice-feed.machine`). */
 export type { SystemBarConnectionNotice } from "../weights/books/connection-notice";
-
-export const notificationPanelOpen = signal(false);
-export const soundSettingsOpen = signal(false);
+export { notificationPanelOpen, soundSettingsOpen } from "../weights/books/system-bar-state";
 
 /** Project only an actionable connection warning for an open workspace.
  *
@@ -61,14 +62,6 @@ export function systemBarConnectionNotice(
 
 // ---- the notification panel ----------------------------------------------
 
-interface RecentNotice {
-  id: string;
-  tone: Notice["tone"];
-  text: string;
-  at: number;
-}
-
-const recentNotices = signal<RecentNotice[]>([]);
 let lastNotice: Notice | null = null;
 let noticeSeq = 0;
 
@@ -82,7 +75,7 @@ function recordNoticeHistory() {
     lastNotice = notice;
     if (!notice) return;
     noticeSeq += 1;
-    recentNotices.update((list) => [{ id: `notice-${noticeSeq}`, tone: notice.tone, text: notice.text, at: Date.now() }, ...list].slice(0, 8));
+    pushRecentNotice({ id: `notice-${noticeSeq}`, tone: notice.tone, text: notice.text, at: Date.now() });
   });
 }
 
@@ -159,7 +152,7 @@ function NotificationPanel(props: { onOpenSession?: (sessionId: string) => void 
         <View style={{ height: 1, backgroundColor: color.border }} />
         <Text style={{ fontSize: typeScale.sm, fontWeight: weight.medium, color: color.foreground }}>最近提示</Text>
         <If
-          when={recentNotices().length > 0}
+          when={recentNoticesFace() === "items"}
           else={
             <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
               还没有新的提示。保存失败、连接状态和审批到达都会留在这里。

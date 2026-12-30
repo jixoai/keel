@@ -1,0 +1,274 @@
+{
+  "domain": "misc (books + workspace-nav misc screens)",
+  "change": "keel-ui-composition",
+  "issue": 717,
+  "pr": 740,
+  "branch": "task/weights-misc-cleanup",
+  "codeCommit": "3ca91c41b82e91550fe92e8e79cfdd033c7b4624",
+  "baseCommit": "b34185218218e5424b60db30aad902113bcda926",
+  "weights": {
+    "books": [
+      {
+        "id": "books.login",
+        "machine": "./login.machine",
+        "states": [
+          "checking",
+          "offline",
+          "idle",
+          "local-entry",
+          "required",
+          "required-submitting",
+          "required-error",
+          "bootstrap",
+          "bootstrap-submitting",
+          "bootstrap-error",
+          "must-change",
+          "must-change-submitting",
+          "must-change-error",
+          "local-submitting",
+          "local-error"
+        ]
+      },
+      {
+        "id": "books.action-outcome",
+        "machine": "./action-outcome.machine",
+        "states": [
+          "hidden",
+          "ok",
+          "failed"
+        ]
+      },
+      {
+        "id": "books.panel",
+        "machine": "./panel.machine",
+        "states": [
+          "closed",
+          "open"
+        ]
+      },
+      {
+        "id": "books.notice-feed",
+        "machine": "./notice-feed.machine",
+        "states": [
+          "empty",
+          "items"
+        ]
+      },
+      {
+        "id": "books.confirm-question",
+        "machine": "./confirm-question.machine",
+        "states": [
+          "closed",
+          "session",
+          "generic"
+        ]
+      },
+      {
+        "id": "books.plugin-view",
+        "machine": "./plugin-view.machine",
+        "states": [
+          "inventory",
+          "route",
+          "native",
+          "probing",
+          "page-ready",
+          "page-missing",
+          "webview-error"
+        ]
+      },
+      {
+        "id": "books.plugin-builtin",
+        "machine": "./plugin-builtin.machine",
+        "states": [
+          "ready",
+          "registration-failed",
+          "route-failed",
+          "unavailable",
+          "missing"
+        ]
+      },
+      {
+        "id": "books.sandbox-tree",
+        "machine": "./sandbox-tree.machine",
+        "states": [
+          "loading",
+          "permission",
+          "error",
+          "empty",
+          "ready"
+        ]
+      },
+      {
+        "id": "books.sandbox-detail",
+        "machine": "./sandbox-detail.machine",
+        "states": [
+          "closed",
+          "loading",
+          "permission",
+          "error",
+          "notfound",
+          "ready"
+        ]
+      },
+      {
+        "id": "books.sandbox-grants",
+        "machine": "./sandbox-grants.machine",
+        "states": [
+          "idle",
+          "loading",
+          "permission",
+          "error",
+          "empty",
+          "ready"
+        ]
+      }
+    ],
+    "workspace-nav": [
+      {
+        "id": "workspace-nav.app-shell",
+        "machine": "./app-shell.machine",
+        "states": [
+          "wide",
+          "single-list",
+          "single-chat",
+          "wide-side-pane"
+        ]
+      },
+      {
+        "id": "workspace-nav.single-screen",
+        "machine": "./single-screen.machine",
+        "states": [
+          "list",
+          "chat"
+        ]
+      },
+      {
+        "id": "workspace-nav.side-pane",
+        "machine": "./side-pane.machine",
+        "states": [
+          "closed",
+          "open"
+        ]
+      },
+      {
+        "id": "workspace-nav.toasts",
+        "machine": "./toasts.machine",
+        "states": [
+          "empty",
+          "items"
+        ]
+      },
+      {
+        "id": "workspace-nav.workspace-widths",
+        "machine": "./workspace-widths.machine",
+        "states": [
+          "unmeasured",
+          "measuring",
+          "restored"
+        ]
+      }
+    ]
+  },
+  "weightComponents": {
+    "books": "web/src/weights/books/*-state.ts (controller inputs) + screens consuming derived machine states",
+    "workspaceNav": "web/src/weights/workspace-nav/faces.tsx (5 new faces), shell-state.ts, widths-state.ts",
+    "harness": "web/src/weights/workspace-nav/weights.harness.tsx (fixture facts for all 17 workspace-nav weights)"
+  },
+  "tests": {
+    "booksMachines": {
+      "file": "web/src/weights/books/misc.machines.test.ts",
+      "cases": 13,
+      "result": "13 passed (with books/machines.test.ts 19 + workspace-nav/machines.test.ts 23: 55 passed, 0 failed)",
+      "withBooksAndWorkspaceNav": "55 passed"
+    },
+    "workspaceNavTui": {
+      "file": "web/src/weights/workspace-nav/weights.tui.test.tsx",
+      "cases": 8,
+      "result": "8 passed, 0 failed; every declared Weight state derives its marker from fixture facts (17 weights incl. 5 new); combined weight+login+misc-state run 80 passed"
+    },
+    "screensTui": {
+      "login": "src/screens/login.harness.test.ts 13 passed (incl. local-switched wrong→right password retry)",
+      "systemBar": "src/screens/system-bar.test.tsx 2 passed",
+      "commandPalette": "src/screens/command-palette.tui.test.tsx 3 passed + command-palette-states.test.tsx 2 passed",
+      "plugins": "plugins-403.test.tsx 2 passed + plugins-page.test.ts 5 passed + open-intelligent.tui.test.tsx 7 passed",
+      "sandbox": "sandbox-grants.tui.test.tsx 10 passed + settings-devices.tui.test.tsx 22 passed",
+      "books": "books/books.tui.test.tsx 39 passed",
+      "commands": "commands.tui.test.tsx 8 passed",
+      "appShell": "app-shell-s2a.tui.test.tsx 12 passed",
+      "booksWeights": "src/weights/books/weights.tui.test.tsx 6 passed",
+      "preview": "kit/preview/pages-matrix-preview.test.tsx 26 passed (incl. SystemBarOverlays); kit/WeightPreview.test.tsx + kit/preview/weight-catalog.test.ts 12 passed",
+      "booksScreens": "src/screens/books/*.test.* 122 passed"
+    },
+    "stateSeam": {
+      "file": "web/src/weights/books/misc-state.test.ts",
+      "cases": 4,
+      "result": "4 passed"
+    }
+  },
+  "gates": {
+    "nshCheck": "pass — No type errors",
+    "uiCompositionLint": "0 fresh, 0 structural (baseline 256 -> 213 in merged tree; +0 / -43 removed, own entries only; 72 pre-existing other-lane resolved kept; 110 weights registered; 275 scanned = 69 screens + 206 weight files; 48 exemptions)",
+    "genWeightRegistryCheck": "up to date (6 domains; 110 weights: board 14 + books 36 + example 1 + settings 18 + workspace-chat 24 + workspace-nav 17)",
+    "i18nLint": "fresh 0, resolved 0, structural 0 (baseline 2881; keys 3288/3288); i18n-lint.test.mjs 35/35",
+    "uiDoctrineLint": "0 fresh (baseline 570; 2 pre-existing resolved kept)",
+    "uiAlignment": "clean",
+    "kitLints": "kit-size-lint clean; kit-icon-lint clean; kit-imports clean",
+    "gitDiffCheck": "clean",
+    "previewBoundarySelfTest": "PASS",
+    "genWeightRenderersCheck": "up to date (1 domain: example)",
+    "pagesCoverage": "PASS (0 uncovered)",
+    "tableColumns": "clean",
+    "webTestsShards": "243 files (a=84, b=83, c=76); union matches",
+    "citations": "1669 OK"
+  },
+  "dataAudit": {
+    "note": "findings only; no code moved into web/src/data/",
+    "filesWithSignals": 15,
+    "declareCount": 318,
+    "classFieldStores": {
+      "store.ts": 118,
+      "bots.ts": 66,
+      "board.ts": 50,
+      "identity-access.ts": 49,
+      "work-navigation.ts": 27,
+      "shares.ts": 17,
+      "tasks.ts": 17,
+      "deliverables.ts": 9,
+      "session-query.ts": 7,
+      "identity-stream.ts": 2,
+      "work-draft.ts": 2
+    },
+    "moduleLevelCells": {
+      "update.ts": 5,
+      "permissions.ts": 2,
+      "sound.ts": 2,
+      "capabilities.ts": 1
+    }
+  },
+  "uncovered": [
+    "App.tsx keeps plain non-reactive boot bookkeeping flags (appearanceApplied, soundRestored, pluginsRequested, lastPluginView, toastSeq/lastNotice/noticeSeq); out of bare-signal scope.",
+    "workspace-columns.tsx keeps plain per-mount guards (lastSidePaneFits, lastViewportWidthPx, mountPolicyRan); widths are controller inputs.",
+    "sandbox-tree.tsx keeps module-level tree/detail request token counters unchanged in behavior; plugins.tsx tickets are keyed per plugin id in plugins-state.",
+    "ui-doctrine reports 2 pre-existing resolved entries elsewhere; untouched."
+  ],
+  "generatedAt": "2026-12-30",
+  "reviewFixes": [
+    "P1 plugin webview-error face renders (pluginPageFaceOf; webview-error exclusive face)",
+    "P1 palette query single owner in palette-state; open/close clear it",
+    "P2 keyed plugin tickets per plugin id",
+    "P2 workspace widths per mount (createWorkspaceWidthsInputs; fresh unmeasured)",
+    "P2 workspace-widths machine drives mount policy + dispatches measured/restored",
+    "P2 action-outcome tone read from machine state (copyToneOf)",
+    "P2 plugin-builtin face drives badge/disabled/retry/label",
+    "P2 login per-form submitting/error states drive form faces",
+    "P2 sandbox grants faces gate on current target; retry uses current target",
+    "P2 composition lint screen-weight-input rule + login-state/widths-state factories",
+    "P3 dead code removed",
+    "rebase onto 8fddb2c8b (#733): setPaletteQuery forwards to the single palette query cell; paletteOpen keeps a preview .set; selectPluginPage forwards to the plugin state seam",
+    "delta P1 login: local faces accept both local and required submits; local-mode wrong-password retry reaches required-submitting (machine + login.harness TUI test)",
+    "delta P2 composition lint: balanced nested generic arguments for screen-weight-input + self-test; docs rule table + comment 3–11",
+    "delta P2 runtime: weight cells/controllers read untracked; SystemBarOverlays preview matrix passes (no effect-changes-what-it-reads loop)",
+    "delta P3 dead code: shell-state singleColumnScreen/appShellState, cli-copy-state copyOutcomeState, confirm-question-state setDeleteRequest, plugins.tsx unused state reader removed",
+    "rebase onto b34185218 (#739 books merged): books manifest merged to 36 weights (26 main + 10 PR-only), registry 110 total; baseline main 256 minus own 43 = 213 (+0 / -43, 72 pre-existing resolved kept); books report keeps #739 cleanup section + note updated to 36/110"
+  ]
+}

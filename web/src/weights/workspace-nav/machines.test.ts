@@ -15,6 +15,11 @@ import { machine as statusPaneMachine, STATUS_PANE_STATES, statusPaneStateOf, ty
 import { machine as columnsMachine, WORKSPACE_COLUMNS_STATES, workspaceColumnsStateOf } from "./workspace-columns.machine";
 import { machine as rowMachine, ROW_INTERACTION_STATES, rowInteractionStateOf, rowInteractionFactsAfter } from "./row-interaction.machine";
 import { machine as groupMachine, PROJECT_BOT_GROUP_STATES, projectBotGroupStateOf } from "./project-bot-group.machine";
+import { machine as appShellMachine, APP_SHELL_STATES, appShellStateOf } from "./app-shell.machine";
+import { machine as singleScreenMachine, SINGLE_SCREEN_STATES } from "./single-screen.machine";
+import { machine as sidePaneMachine, SIDE_PANE_STATES } from "./side-pane.machine";
+import { machine as toastsMachine, TOASTS_STATES, toastsStateOf } from "./toasts.machine";
+import { machine as widthsMachine, WORKSPACE_WIDTHS_STATES, workspaceWidthsStateOf } from "./workspace-widths.machine";
 import { domainWeights } from "./manifest";
 import { foldWeight, weightMetaPreviewStates } from "../runtime";
 
@@ -32,6 +37,11 @@ const MACHINES: readonly AnyMachine[] = [
   columnsMachine,
   rowMachine,
   groupMachine,
+  appShellMachine,
+  singleScreenMachine,
+  sidePaneMachine,
+  toastsMachine,
+  widthsMachine,
 ] as unknown as AnyMachine[];
 
 test("machines: every machine declares unique states, an initial in states, and a unique id", () => {
@@ -478,4 +488,81 @@ test("runtime: foldWeight records rejected steps and keeps the state on rejectio
   );
   expect(folded.state).toBe("closed");
   expect(folded.rejected.map((entry) => entry.error)).toEqual(["not-open", "already-closed"]);
+});
+
+// ---------------------------------------------------------------------------
+// misc lane machines: app-shell / single-screen / side-pane / toasts / widths
+// ---------------------------------------------------------------------------
+
+test("app-shell: facts derive wide/single-list/single-chat/wide-side-pane", () => {
+  const base: { singleColumn: boolean; screen: "list" | "chat"; sidePaneOpen: boolean; sidePaneFits: boolean } = { singleColumn: false, screen: "list", sidePaneOpen: false, sidePaneFits: false };
+  const table: Array<[Partial<typeof base>, string]> = [
+    [{}, "wide"],
+    [{ sidePaneOpen: true, sidePaneFits: false }, "wide"],
+    [{ sidePaneOpen: true, sidePaneFits: true }, "wide-side-pane"],
+    [{ singleColumn: true }, "single-list"],
+    [{ singleColumn: true, screen: "chat" }, "single-chat"],
+  ];
+  for (const [patch, expected] of table) {
+    expect(`${expected}:${appShellStateOf({ ...base, ...patch })}`).toBe(`${expected}:${expected}`);
+    expect(appShellMachine.transition("wide", { type: "facts", facts: { ...base, ...patch } }).state).toBe(expected);
+  }
+  expect(appShellMachine.transition("single-list", { type: "screen", screen: "chat" }).state).toBe("single-chat");
+  expect(appShellMachine.transition("single-chat", { type: "screen", screen: "list" }).state).toBe("single-list");
+  expect(appShellMachine.transition("wide", { type: "screen", screen: "chat" }).state).toBe("wide");
+  expect(appShellMachine.transition("wide", { type: "screen", screen: "bad" as never }).error).toBe("unknown-screen");
+  expect(appShellMachine.transition("wide", { type: "side-pane", open: true }).effects).toEqual([
+    { type: "persist-side-pane", detail: "1" },
+  ]);
+  expect(appShellMachine.transition("wide", { type: "side-pane", open: false }).effects).toEqual([
+    { type: "persist-side-pane", detail: "0" },
+  ]);
+  expect([...APP_SHELL_STATES].sort()).toEqual(["single-chat", "single-list", "wide", "wide-side-pane"]);
+});
+
+test("single-screen: list/chat select and unknown rejection", () => {
+  expect(singleScreenMachine.initial).toBe("list");
+  expect(singleScreenMachine.transition("list", { type: "select", screen: "chat" }).state).toBe("chat");
+  expect(singleScreenMachine.transition("chat", { type: "select", screen: "list" }).state).toBe("list");
+  expect(singleScreenMachine.transition("list", { type: "select", screen: "bad" as never }).error).toBe("unknown-screen");
+  expect(singleScreenMachine.transition("list", { type: "nope" } as never).error).toBe("unknown-event");
+  expect([...SINGLE_SCREEN_STATES].sort()).toEqual(["chat", "list"]);
+});
+
+test("side-pane: toggle persists, restore/facts do not", () => {
+  expect(sidePaneMachine.initial).toBe("closed");
+  expect(sidePaneMachine.transition("closed", { type: "toggle", open: true })).toEqual({
+    state: "open",
+    effects: [{ type: "persist-side-pane", detail: "1" }],
+  });
+  expect(sidePaneMachine.transition("open", { type: "toggle", open: false })).toEqual({
+    state: "closed",
+    effects: [{ type: "persist-side-pane", detail: "0" }],
+  });
+  expect(sidePaneMachine.transition("closed", { type: "restore", open: true })).toEqual({ state: "open" });
+  expect(sidePaneMachine.transition("open", { type: "facts", open: false })).toEqual({ state: "closed" });
+  expect(sidePaneMachine.transition("closed", { type: "nope" } as never).error).toBe("unknown-event");
+  expect([...SIDE_PANE_STATES].sort()).toEqual(["closed", "open"]);
+});
+
+test("toasts: empty/items facts and unknown rejection", () => {
+  expect(toastsMachine.initial).toBe("empty");
+  expect(toastsStateOf({ count: 0 })).toBe("empty");
+  expect(toastsStateOf({ count: 2 })).toBe("items");
+  expect(toastsMachine.transition("empty", { type: "facts", facts: { count: 1 } }).state).toBe("items");
+  expect(toastsMachine.transition("items", { type: "facts", facts: { count: 0 } }).state).toBe("empty");
+  expect(toastsMachine.transition("empty", { type: "nope" } as never).error).toBe("unknown-event");
+  expect([...TOASTS_STATES].sort()).toEqual(["empty", "items"]);
+});
+
+test("workspace-widths: unmeasured/measuring/restored facts and width validity", () => {
+  expect(workspaceWidthsStateOf({ shellMeasured: false, widthsRestored: false })).toBe("unmeasured");
+  expect(workspaceWidthsStateOf({ shellMeasured: true, widthsRestored: false })).toBe("measuring");
+  expect(workspaceWidthsStateOf({ shellMeasured: true, widthsRestored: true })).toBe("restored");
+  expect(widthsMachine.transition("unmeasured", { type: "measured", width: 900 }).state).toBe("measuring");
+  expect(widthsMachine.transition("measuring", { type: "restored", key: "secondaryNav" }).state).toBe("restored");
+  expect(widthsMachine.transition("measuring", { type: "measured", width: 0 }).error).toBe("invalid-width");
+  expect(widthsMachine.transition("measuring", { type: "restored", key: "bad" as never }).error).toBe("unknown-key");
+  expect(widthsMachine.transition("unmeasured", { type: "nope" } as never).error).toBe("unknown-event");
+  expect([...WORKSPACE_WIDTHS_STATES].sort()).toEqual(["measuring", "restored", "unmeasured"]);
 });

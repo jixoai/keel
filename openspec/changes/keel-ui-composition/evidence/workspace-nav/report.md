@@ -1,23 +1,28 @@
 # workspace-nav Weight decomposition — evidence (#717)
 
-- Branch: `refactor/weights-workspace-nav`
-- Base commit: `c9b6e552a` (rebased main: #720 doctrine + settings + workspace-chat)
-- Code commit: `d5fad0758` (PR #727 review + CI fixes; supersedes `bbf4433f0`/`a39a5318b`; branch rebased onto `c9b6e552a`)
-- Domain: `web/src/weights/workspace-nav/` (12 pure machines, manifest, facts-driven kit faces, fixtures, domain runtime seam) + 5 domain screens consuming the controllers.
+- Branch: `task/weights-misc-cleanup` (PR #740 misc lane; supersedes the base `refactor/weights-workspace-nav` snapshot below which described 12 machines on base `c9b6e552a`)
+- Base commit: `b34185218218e5424b60db30aad902113bcda926` (origin/main, #739 books merged; rebased)
+- Code commit: `3ca91c41b82e91550fe92e8e79cfdd033c7b4624`
+- Domain: `web/src/weights/workspace-nav/` (17 pure machines — the 12 base machines + misc lane `app-shell`, `single-screen`, `side-pane`, `toasts`, `workspace-widths`; manifest, facts-driven kit faces, fixtures, domain runtime seam) + 5 base screens + `workspace-columns.tsx` / `App.tsx` shell consumers.
 - Generated: 2026-12-30
+
+> The "Delivered" section below is the base-snapshot description of the 12
+> original workspace-nav machines (kept as history); the current lane's face
+> coverage is in `evidence/misc/report.{json,md}` (all 17 weights in the
+> harness/FACE_PREFIX gate).
 
 ## Delivered (review fixes)
 
 - **Controllers are the render authority**: every screen branch reads `controller.state()`; controllers are derived from live facts through `createDerivedWeightController` (`web/src/weights/workspace-nav/runtime.ts`, sanctioned domain seam). All `untracked(() => dispatch facts)` effects and duplicate `*StateOf()` calls are gone from screens.
 - **Mutations dispatch events with real ports**: mode select/query/search/clear-search/sandbox open-close (work-navigation); roster toggle/expand/load-more/teams-slow grace (roster); project-create open/close/submit/invalid/failed/success/reset-draft/open-sheet/close-sheet (project-create); row hover/focus/menu (row-interaction, per row key); project-group toggle/located (project-bot-group); columns width-sidebar/width-side-pane persistence; session-list query/search/clear-search/refresh; session-source select; draft abandon-open/cancel/confirm; status-pane session-activated/plugins-retry/refresh-deliverables/preview-open/close.
 - **Faces compose in production**: `WorkNavigationFace`, `WorkModeFace`, `RosterFace`, `RosterEntryFace`, `ProjectCreateFace`, `ProjectBotGroupFace` (work-navigation), `WorkDraftPanelFace` (work-draft-panel), `SessionListFace` + `SessionSourceFace` (session-list), `SessionStatusPaneFace` (session-status-pane), `WorkspaceColumnsFace` (workspace-columns), `RowInteractionFace` (session-list/work-navigation). Faces take facts only; no `state?:` prop bypass anywhere.
-- **Harness/tests drive facts, not state**: `weights.harness.tsx` passes `fixtures.ts` facts; `weights.tui.test.tsx` asserts machine-derived `*-face-<machineState>` markers for every declared state of all 12 Weights and checks a forged sibling-state marker is absent; negative control proves a forged marker fails `waitFor`.
+- **Harness/tests drive facts, not state**: `weights.harness.tsx` passes `fixtures.ts` facts; `weights.tui.test.tsx` asserts machine-derived `*-face-<machineState>` markers for every declared state of all 17 Weights (12 base + 5 misc-lane) and checks a forged sibling-state marker is absent; negative control proves a forged marker fails `waitFor`.
 - **Machine semantics fixed**: `rosterStateOf` puts `empty` before team-index degradation (count 0 → empty even with unreadable/failed/slow teams; tests both orders); `abandon-cancel` returns the pre-dialog state (`resume`, default `open`, never `created-retry`); `session-status-pane` emits `load-plugins`/`ensure-deliverables` only on `session-activated` (facts sync emits no effects — no refetch loop); `workspace-columns` claims no pane-toggle/pane-close event (the intent is the shell's prop); dead events removed across machines.
 - **View seam**: moved from `web/src/data/work-navigation-view.ts` → `web/src/weights/workspace-nav/runtime.ts` (runtime.ts is the sanctioned seam; no hiding in data/); four dead duplicate width signals deleted.
 - **SessionList denied detection** uses the capability gate (`permissionsLoaded() && !can("session.read")`), not a message regex.
 - **CI fix (PR #727)**: `ensure-data` only kicks an unresolved read (`!loading && error === null`), so a failed initial Projects/sessions read stays on its error face until the reader presses retry; App.tui "Projects fixture navigation failure retries successfully" passes.
 - **Review P2/P3 fixes**: one debounced search path (shared by query event + mode effect; sessions mode + searchAvailable guard); per-mount row/group controllers and draft abandon flag (no per-key Map leak, no module-level facts surviving unmount); `ProjectCreateFace` renders the host copy at the sheet (single `project-logo-unavailable`); `WorkDraftPanelFace` denied copy follows `denyReason`; session-list search timer cleanup; unused `rosterPhase`/aliases removed; work-mode test title + roster TUI empty assertions tightened; i18n baseline trimmed 13 entries (2894 → 2881).
-- Manifest: `web/src/weights/workspace-nav/manifest.ts` `domainWeights` (12 entries, every state mapped to a PreviewStateId); registry up to date.
+- Manifest: `web/src/weights/workspace-nav/manifest.ts` `domainWeights` (17 entries, every state mapped to a PreviewStateId); registry up to date.
 
 ## Wired vs not (honest)
 

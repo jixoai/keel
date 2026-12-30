@@ -23,6 +23,11 @@ import { machine as sessionSourceMachine, sessionSourceStateOf, type SessionSour
 import { machine as columnsMachine, workspaceColumnsStateOf, type WorkspaceColumnsFacts } from "./workspace-columns.machine";
 import { machine as rowInteractionMachine, rowInteractionStateOf, type RowInteractionFacts } from "./row-interaction.machine";
 import { machine as projectBotGroupMachine, projectBotGroupStateOf, type ProjectBotGroupFacts } from "./project-bot-group.machine";
+import { machine as appShellMachine, appShellStateOf, type AppShellFacts } from "./app-shell.machine";
+import { machine as singleScreenMachine, singleScreenStateOf, type SingleScreenFacts } from "./single-screen.machine";
+import { machine as sidePaneMachine, sidePaneStateOf, type SidePaneFacts } from "./side-pane.machine";
+import { machine as toastsMachine, toastsStateOf, type ToastsFacts } from "./toasts.machine";
+import { machine as widthsMachine, workspaceWidthsStateOf, type WorkspaceWidthsFacts } from "./workspace-widths.machine";
 
 /** A facts value or a getter over live signals (production passes a getter so
  * the face tracks the same reactive facts the screen reads). */
@@ -420,6 +425,71 @@ export function ProjectBotGroupFace(props: {
       <If when={state() !== "collapsed"}>
         <Skeleton lines={2} />
       </If>
+    </View>
+  );
+}
+
+export function AppShellFace(props: { facts?: FactSource<AppShellFacts>; markerOnly?: boolean; markerTestID?: string }) {
+  const facts = () => resolveFacts<AppShellFacts>(props.facts, { singleColumn: false, screen: "list", sidePaneOpen: false, sidePaneFits: false });
+  const controller = createDerivedWeightController(appShellMachine, () => appShellStateOf(facts()));
+  const state = () => controller.state();
+  if (props.markerOnly) return <StateMarker testID={marker("app-shell-face", state(), props.markerTestID)} state={state()} />;
+  return (
+    <View testID={`app-shell-face-${state()}`}>
+      <StateMarker testID={marker("app-shell-face", state(), props.markerTestID)} state={state()} />
+      <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>{state()}</Text>
+    </View>
+  );
+}
+
+export function SingleScreenFace(props: { facts?: FactSource<SingleScreenFacts>; markerOnly?: boolean; markerTestID?: string }) {
+  const facts = () => resolveFacts(props.facts, { screen: "list" });
+  const controller = createDerivedWeightController(singleScreenMachine, () => singleScreenStateOf(facts()));
+  const state = () => controller.state();
+  if (props.markerOnly) return <StateMarker testID={marker("single-screen-face", state(), props.markerTestID)} state={state()} />;
+  return (
+    <View testID={`single-screen-face-${state()}`}>
+      <StateMarker testID={marker("single-screen-face", state(), props.markerTestID)} state={state()} />
+      <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>{state()}</Text>
+    </View>
+  );
+}
+
+export function SidePaneFace(props: { facts?: FactSource<SidePaneFacts>; markerOnly?: boolean; markerTestID?: string }) {
+  const facts = () => resolveFacts(props.facts, { open: false });
+  const controller = createDerivedWeightController(sidePaneMachine, () => sidePaneStateOf(facts()));
+  const state = () => controller.state();
+  if (props.markerOnly) return <StateMarker testID={marker("side-pane-face", state(), props.markerTestID)} state={state()} />;
+  return (
+    <View testID={`side-pane-face-${state()}`}>
+      <StateMarker testID={marker("side-pane-face", state(), props.markerTestID)} state={state()} />
+      <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>{state()}</Text>
+    </View>
+  );
+}
+
+export function ToastsFace(props: { facts?: FactSource<ToastsFacts>; markerOnly?: boolean; markerTestID?: string }) {
+  const facts = () => resolveFacts(props.facts, { count: 0 });
+  const controller = createDerivedWeightController(toastsMachine, () => toastsStateOf(facts()));
+  const state = () => controller.state();
+  if (props.markerOnly) return <StateMarker testID={marker("toasts-face", state(), props.markerTestID)} state={state()} />;
+  return (
+    <View testID={`toasts-face-${state()}`}>
+      <StateMarker testID={marker("toasts-face", state(), props.markerTestID)} state={state()} />
+      <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>{state()}</Text>
+    </View>
+  );
+}
+
+export function WorkspaceWidthsFace(props: { facts?: FactSource<WorkspaceWidthsFacts>; markerOnly?: boolean; markerTestID?: string }) {
+  const facts = () => resolveFacts(props.facts, { shellMeasured: false, widthsRestored: false });
+  const controller = createDerivedWeightController(widthsMachine, () => workspaceWidthsStateOf(facts()));
+  const state = () => controller.state();
+  if (props.markerOnly) return <StateMarker testID={marker("workspace-widths-face", state(), props.markerTestID)} state={state()} />;
+  return (
+    <View testID={`workspace-widths-face-${state()}`}>
+      <StateMarker testID={marker("workspace-widths-face", state(), props.markerTestID)} state={state()} />
+      <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>{state()}</Text>
     </View>
   );
 }

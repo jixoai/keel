@@ -6,7 +6,7 @@
 // allowed to call it. Nothing here invents a command the plugin does not
 // declare, and nothing the plugin declares is hidden. The copy action reports
 // the platform's own answer next to the command instead of swallowing it.
-import { Clipboard, signal, Text, View } from "nsh";
+import { Clipboard, Text, View } from "nsh";
 import type { CliCapabilityView } from "../data/contract";
 import {
   Badge,
@@ -18,11 +18,7 @@ import {
   typeScale,
   type BadgeVariant,
 } from "../ui/kit";
-
-/** The last clipboard write, per capability command: what `Clipboard.writeText`
- * answered. A platform without a writable clipboard reports it here instead of
- * failing silently; the button stays reachable either way. */
-const copyOutcome = signal<{ key: string; ok: boolean; text: string } | null>(null);
+import { copyOutcomeOf, copyToneOf, recordCopyOutcome } from "../weights/books/cli-copy-state";
 
 const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : typeof error === "string" ? error : "未知错误";
@@ -35,9 +31,9 @@ const messageOf = (error: unknown): string =>
 const copyCommand = async (key: string, command: string) => {
   try {
     await Clipboard.writeText(command);
-    copyOutcome.set({ key, ok: true, text: "已复制到剪贴板" });
+    recordCopyOutcome({ key, ok: true, text: "已复制到剪贴板" });
   } catch (error) {
-    copyOutcome.set({
+    recordCopyOutcome({
       key,
       ok: false,
       text: `复制失败：${messageOf(error)}。命令仍在屏幕上，可手动选择复制。`,
@@ -71,10 +67,9 @@ export function CliCapabilityRow(props: { capability: CliCapabilityView }) {
   // same names the capability catalog serves); the row renders them verbatim
   // rather than translating an open vocabulary into a closed one.
   const permissions = () => props.capability.permissions ?? [];
-  const copy = () => {
-    const outcome = copyOutcome();
-    return outcome && outcome.key === props.capability.path.join(" ") ? outcome : null;
-  };
+  const copyKey = () => props.capability.path.join(" ");
+  const copy = () => copyOutcomeOf(copyKey());
+  const copyTone = () => copyToneOf(copyKey());
   return (
     <View
       testID={`cli-capability-${props.capability.path.join("-")}`}
@@ -119,11 +114,11 @@ export function CliCapabilityRow(props: { capability: CliCapabilityView }) {
       >
         {props.capability.summary}
       </Text>
-      <If when={!!copy()}>
+      <If when={copyTone() !== null}>
         <Text
           style={{
             fontSize: typeScale["2xs"],
-            color: copy()?.ok ? color.mutedForeground : color.danger,
+            color: copyTone() === "danger" ? color.danger : color.mutedForeground,
           }}
         >
           {copy()?.text ?? ""}

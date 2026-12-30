@@ -28,7 +28,7 @@
 // The panels never render a path or a secret: the wire carries addresses,
 // access tokens and Bot/Project/Session ids only.
 import type { JSX } from "nsh";
-import { cleanup, effect, signal, Text, View, windowSize } from "nsh";
+import { cleanup, effect, Text, View, windowSize } from "nsh";
 import { t } from "nsh/i18n";
 import { KeelApiError } from "../data/http";
 import { can, permissionHint, permissionsLoaded } from "../data/permissions";
@@ -51,10 +51,25 @@ import {
   sandboxAccessTokens,
   sandboxTransport,
   type BotSandboxView,
-  type ProjectSandboxGrantView,
   type SandboxView,
-  type SessionSandboxView,
 } from "../data/sandboxes";
+import {
+  bindSandboxGrantsReload,
+  botGrantFaceFor,
+  botGrantState,
+  botTarget,
+  projectGrantFaceFor,
+  projectGrantState,
+  retryBotGrants,
+  retryProjectGrants,
+  retrySessionGrants,
+  sessionGrantFaceFor,
+  sessionGrantState,
+  sessionTarget,
+  type BotGrantState,
+  type ProjectGrantState,
+  type SessionGrantState,
+} from "../weights/books/sandbox-grants-state";
 import {
   Alert,
   Badge,
@@ -256,23 +271,10 @@ function AddRow(props: {
 
 // ---- project sandboxes -----------------------------------------------------
 
-interface ProjectGrantState {
-  projectId: string;
-  loading: boolean;
-  rows: ProjectSandboxGrantView[];
-  candidates: SandboxView[];
-  notice: PanelNotice;
-  /** Whether the account may read the sandbox tree. The candidate list IS that
-   * tree, so without `sandbox.read` the Add row must say so: an empty picker
-   * would claim "no sandboxes exist" instead of "this key is missing". */
-  candidatesReadable: boolean;
-  pick: string;
-  access: string;
-  busy: boolean;
-  actionError: string | null;
-}
-
-const projectGrantState = signal<ProjectGrantState | null>(null);
+// The three grant records and the two sheet targets live in
+// `weights/books/sandbox-grants-state` as controller inputs; each panel's
+// visible face is `books.sandbox-grants`'s state and each sheet's open/closed
+// face is `books.panel`'s state.
 
 const loadProjectGrants = async (projectId: string): Promise<void> => {
   const current = projectGrantState();
@@ -317,6 +319,12 @@ const loadProjectGrants = async (projectId: string): Promise<void> => {
     projectGrantState.set({ ...projectGrantState()!, loading: false, notice });
   }
 };
+
+bindSandboxGrantsReload({
+  project: (target) => void loadProjectGrants(target.projectId),
+  bot: (target) => void loadBotGrants(target.botId),
+  session: (target) => void loadSessionGrants(target.sessionId, target.botId),
+});
 
 const patchProjectGrants = (patch: Partial<ProjectGrantState>): void => {
   const current = projectGrantState();
@@ -374,34 +382,35 @@ export function ProjectSandboxesSection(props: { projectId: string }) {
     cleanup(() => clearTimeout(timer));
   });
   const state = () => (projectGrantState()?.projectId === props.projectId ? projectGrantState() : null);
+  const face = () => projectGrantFaceFor(props.projectId);
   const manageable = () => can("project.manage");
   return (
     <View testID={`project-sandboxes-${props.projectId}`} style={{ flexDirection: "column", gap: space.md }}>
       <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground, lineHeight: Math.round(typeScale.xs * lineHeight.normal) }}>
         {t("sandbox.project.note")}
       </Text>
-      <If when={state()?.loading === true}>
+      <If when={face() === null || face() === "loading"}>
         <PanelLoading testID="project-sandboxes-loading" text={t("sandbox.loading")} />
       </If>
-      <If when={state()?.loading === false && state()?.notice === "permission"}>
+      <If when={face() === "permission"}>
         <PanelNoticeCard tone="warning" testID="project-sandboxes-permission" text={permissionHint("project.read")} />
       </If>
-      <If when={state()?.loading === false && state()?.notice === "error"}>
+      <If when={face() === "error"}>
         <View style={{ flexDirection: "column", gap: space.sm }}>
           <PanelNoticeCard tone="danger" testID="project-sandboxes-error" text={t("sandbox.error")} />
           <Button
             variant="outline"
             size="sm"
             label={t("sandbox.retry")}
-            onPress={() => void loadProjectGrants(props.projectId)}
+            onPress={() => retryProjectGrants()}
             testID="project-sandboxes-retry"
           />
         </View>
       </If>
-      <If when={state()?.loading === false && state()?.notice === null && state()?.rows.length === 0}>
+      <If when={face() === "empty"}>
         <Empty accessibilityLabel={t("sandbox.project.empty.title")} testID="project-sandboxes-empty" icon="layers" title={t("sandbox.project.empty.title")} description={t("sandbox.project.empty.description")} />
       </If>
-      <If when={state()?.loading === false && state()?.notice === null && (state()?.rows.length ?? 0) > 0}>
+      <If when={face() === "ready"}>
         <View testID="project-sandboxes-list" style={{ flexDirection: "column" }}>
           {(state()?.rows ?? []).map((row) => (
             <GrantRow
@@ -454,19 +463,6 @@ export function ProjectSandboxesSection(props: { projectId: string }) {
 
 // ---- Bot sandboxes ---------------------------------------------------------
 
-interface BotGrantState {
-  botId: string;
-  loading: boolean;
-  rows: BotSandboxView[];
-  candidates: SandboxView[];
-  notice: PanelNotice;
-  pick: string;
-  access: string;
-  busy: boolean;
-  actionError: string | null;
-}
-
-const botGrantState = signal<BotGrantState | null>(null);
 
 const loadBotGrants = async (botId: string): Promise<void> => {
   const current = botGrantState();
@@ -578,34 +574,35 @@ export function BotSandboxesPanel(props: { botId: string; botName: string }) {
     cleanup(() => clearTimeout(timer));
   });
   const state = () => (botGrantState()?.botId === props.botId ? botGrantState() : null);
+  const face = () => botGrantFaceFor(props.botId);
   const manageable = () => can("sandbox.manage");
   return (
     <View testID={`bot-sandboxes-${props.botId}`} style={{ flexDirection: "column", gap: space.md }}>
       <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground, lineHeight: Math.round(typeScale.xs * lineHeight.normal) }}>
         {t("sandbox.bot.note", { bot: props.botName })}
       </Text>
-      <If when={state()?.loading === true}>
+      <If when={face() === null || face() === "loading"}>
         <PanelLoading testID="bot-sandboxes-loading" text={t("sandbox.loading")} />
       </If>
-      <If when={state()?.loading === false && state()?.notice === "permission"}>
+      <If when={face() === "permission"}>
         <PanelNoticeCard tone="warning" testID="bot-sandboxes-permission" text={permissionHint("sandbox.read")} />
       </If>
-      <If when={state()?.loading === false && state()?.notice === "error"}>
+      <If when={face() === "error"}>
         <View style={{ flexDirection: "column", gap: space.sm }}>
           <PanelNoticeCard tone="danger" testID="bot-sandboxes-error" text={t("sandbox.error")} />
           <Button
             variant="outline"
             size="sm"
             label={t("sandbox.retry")}
-            onPress={() => void loadBotGrants(props.botId)}
+            onPress={() => retryBotGrants()}
             testID="bot-sandboxes-retry"
           />
         </View>
       </If>
-      <If when={state()?.loading === false && state()?.notice === null && state()?.rows.length === 0}>
+      <If when={face() === "empty"}>
         <Empty accessibilityLabel={t("sandbox.bot.empty.title")} testID="bot-sandboxes-empty" icon="shield" title={t("sandbox.bot.empty.title")} description={t("sandbox.bot.empty.description")} />
       </If>
-      <If when={state()?.loading === false && state()?.notice === null && (state()?.rows.length ?? 0) > 0}>
+      <If when={face() === "ready"}>
         <View testID="bot-sandboxes-list" style={{ flexDirection: "column" }}>
           {(state()?.rows ?? []).map((row) => {
             const own = row.sources.includes(SANDBOX_SOURCE_BOT);
@@ -662,19 +659,6 @@ export function BotSandboxesPanel(props: { botId: string; botName: string }) {
 
 // ---- session Bash sandboxes ------------------------------------------------
 
-interface SessionGrantState {
-  sessionId: string;
-  botId: string;
-  loading: boolean;
-  rows: SessionSandboxView[];
-  candidates: SandboxView[];
-  notice: PanelNotice;
-  pick: string;
-  busy: boolean;
-  actionError: string | null;
-}
-
-const sessionGrantState = signal<SessionGrantState | null>(null);
 
 const loadSessionGrants = async (sessionId: string, botId: string): Promise<void> => {
   const current = sessionGrantState();
@@ -786,34 +770,35 @@ export function SessionSandboxesPanel(props: { sessionId: string; botId: string;
     cleanup(() => clearTimeout(timer));
   });
   const state = () => (sessionGrantState()?.sessionId === props.sessionId ? sessionGrantState() : null);
+  const face = () => sessionGrantFaceFor(props.sessionId);
   const manageable = () => can("sandbox.manage");
   return (
     <View testID={`session-sandboxes-${props.sessionId}`} style={{ flexDirection: "column", gap: space.md }}>
       <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground, lineHeight: Math.round(typeScale.xs * lineHeight.normal) }}>
         {t("sandbox.session.note", { session: props.sessionTitle })}
       </Text>
-      <If when={state()?.loading === true}>
+      <If when={face() === null || face() === "loading"}>
         <PanelLoading testID="session-sandboxes-loading" text={t("sandbox.loading")} />
       </If>
-      <If when={state()?.loading === false && state()?.notice === "permission"}>
+      <If when={face() === "permission"}>
         <PanelNoticeCard tone="warning" testID="session-sandboxes-permission" text={permissionHint("sandbox.read")} />
       </If>
-      <If when={state()?.loading === false && state()?.notice === "error"}>
+      <If when={face() === "error"}>
         <View style={{ flexDirection: "column", gap: space.sm }}>
           <PanelNoticeCard tone="danger" testID="session-sandboxes-error" text={t("sandbox.error")} />
           <Button
             variant="outline"
             size="sm"
             label={t("sandbox.retry")}
-            onPress={() => void loadSessionGrants(props.sessionId, props.botId)}
+            onPress={() => retrySessionGrants()}
             testID="session-sandboxes-retry"
           />
         </View>
       </If>
-      <If when={state()?.loading === false && state()?.notice === null && state()?.rows.length === 0}>
+      <If when={face() === "empty"}>
         <Empty accessibilityLabel={t("sandbox.session.empty.title")} testID="session-sandboxes-empty" icon="terminal" title={t("sandbox.session.empty.title")} description={t("sandbox.session.empty.description")} />
       </If>
-      <If when={state()?.loading === false && state()?.notice === null && (state()?.rows.length ?? 0) > 0}>
+      <If when={face() === "ready"}>
         <View testID="session-sandboxes-list" style={{ flexDirection: "column" }}>
           {(state()?.rows ?? []).map((row) => (
             <GrantRow
@@ -869,10 +854,6 @@ export const resetSandboxPanelsForTest = (): void => {
 
 // ---- overlay host ----------------------------------------------------------
 
-/** The Bot panel's open target (null = closed). */
-const botTarget = signal<{ botId: string; botName: string } | null>(null);
-/** The Session panel's open target (null = closed). */
-const sessionTarget = signal<{ sessionId: string; botId: string; sessionTitle: string } | null>(null);
 
 /** Open the Bot 授权面板 from the Bot menu. */
 export const openBotSandboxes = (botId: string, botName: string): void => {

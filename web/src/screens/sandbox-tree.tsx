@@ -21,7 +21,7 @@
 // and the client must not distinguish, or the panel would confirm existence.
 //
 // NSH: reactive reads stay inside JSX / `<If>` / functions the JSX calls.
-import { signal, Text, View, windowSize } from "nsh";
+import { Text, View, windowSize } from "nsh";
 import { t } from "nsh/i18n";
 import { KeelApiError } from "../data/http";
 import { can, permissionHint, permissionsLoaded } from "../data/permissions";
@@ -36,6 +36,18 @@ import {
   type SandboxDetail,
   type SandboxView,
 } from "../data/sandboxes";
+import {
+  bindSandboxDetailReload,
+  bindSandboxTreeReload,
+  retrySandboxDetail,
+  retrySandboxTree,
+  sandboxDetailFace,
+  sandboxTreeFace,
+  treeState,
+  detailState,
+  type DetailNotice,
+  type SandboxNotice,
+} from "../weights/books/sandbox-tree-state";
 import {
   Alert,
   Badge,
@@ -61,23 +73,9 @@ import {
 
 // ---- state ----------------------------------------------------------------
 
-type SandboxNotice = "permission" | "error" | null;
-
-const treeState = signal<{ loading: boolean; sandboxes: SandboxView[]; notice: SandboxNotice; message: string | null }>({
-  loading: true,
-  sandboxes: [],
-  notice: null,
-  message: null,
-});
-
-type DetailNotice = "permission" | "error" | "notfound" | null;
-
-const detailState = signal<{
-  address: string | null;
-  loading: boolean;
-  detail: SandboxDetail | null;
-  notice: DetailNotice;
-}>({ address: null, loading: false, detail: null, notice: null });
+// The tree and detail read records live in `weights/books/sandbox-tree-state`
+// as controller inputs; their visible faces are `books.sandbox-tree`'s and
+// `books.sandbox-detail`'s machine states.
 
 let treeToken = 0;
 let detailToken = 0;
@@ -101,7 +99,7 @@ const detailFailure = (error: unknown): DetailNotice => {
 
 export const loadSandboxTree = async (): Promise<void> => {
   const token = ++treeToken;
-  treeState.set({ loading: true, sandboxes: treeState().sandboxes, notice: null, message: null });
+  treeState.set({ loading: true, sandboxes: treeState.get().sandboxes, notice: null, message: null });
   if (permissionsLoaded() && !can("sandbox.read")) {
     treeState.set({ loading: false, sandboxes: [], notice: "permission", message: null });
     return;
@@ -116,7 +114,7 @@ export const loadSandboxTree = async (): Promise<void> => {
       error instanceof KeelApiError && (error.status === 401 || error.status === 403) ? "permission" : "error";
     treeState.set({
       loading: false,
-      sandboxes: treeState().sandboxes,
+      sandboxes: treeState.get().sandboxes,
       notice,
       message: error instanceof Error ? error.message : null,
     });
@@ -142,6 +140,14 @@ export const openSandboxDetail = async (address: string): Promise<void> => {
     detailState.set({ address, loading: false, detail: null, notice: detailFailure(error) });
   }
 };
+
+// Machine retry effects call the real reload paths through the state seam's
+// bound ports.
+bindSandboxTreeReload(() => void loadSandboxTree());
+bindSandboxDetailReload(() => {
+  const address = detailState.get().address;
+  if (address) void openSandboxDetail(address);
+});
 
 export const closeSandboxDetail = (): void => {
   detailToken += 1;
@@ -262,31 +268,32 @@ function Notice(props: { tone: "danger" | "warning"; text: string; testID?: stri
  * device tab, and never writes: creating/updating/deleting a sandbox is the
  * CLI's C.3b surface until its own form ships. */
 export function SandboxesSection() {
-  const groups = () => sandboxTree(treeState().sandboxes);
+  const face = () => sandboxTreeFace();
+  const groups = () => sandboxTree(treeState.get().sandboxes);
   return (
     <View testID="settings-sandboxes" style={{ flexDirection: "column", gap: space.md }}>
       <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground, lineHeight: Math.round(typeScale.sm * lineHeight.normal) }}>
         {t("settings.sandboxes.description")}
       </Text>
-      <If when={treeState().loading}>
+      <If when={face() === "loading"}>
         <LoadingRows />
       </If>
-      <If when={!treeState().loading && treeState().notice === "permission"}>
+      <If when={face() === "permission"}>
         <Notice tone="warning" testID="settings-sandboxes-permission" text={permissionHint("sandbox.read")} />
       </If>
-      <If when={!treeState().loading && treeState().notice === "error"}>
+      <If when={face() === "error"}>
         <View style={{ flexDirection: "column", gap: space.sm }}>
           <Notice tone="danger" testID="settings-sandboxes-error" text={t("settings.sandboxes.error")} />
           <Button
             variant="outline"
             size="sm"
             label={t("settings.sandboxes.retry")}
-            onPress={() => void loadSandboxTree()}
+            onPress={() => retrySandboxTree()}
             testID="settings-sandboxes-retry"
           />
         </View>
       </If>
-      <If when={!treeState().loading && treeState().notice === null && treeState().sandboxes.length === 0}>
+      <If when={face() === "empty"}>
         <Empty accessibilityLabel={t("settings.sandboxes.empty.title")} testID="settings-sandboxes-empty" icon="layers" title={t("settings.sandboxes.empty.title")} description={t("settings.sandboxes.empty.description")} children={<><Text
               style={{
                 fontSize: typeScale.xs,
@@ -298,7 +305,7 @@ export function SandboxesSection() {
               {t("settings.sandboxes.empty.command")}
             </Text></>} />
       </If>
-      <If when={!treeState().loading && treeState().notice === null && treeState().sandboxes.length > 0}>
+      <If when={face() === "ready"}>
         <View testID="settings-sandboxes-tree" style={{ flexDirection: "column" }}>
           <Each of={groups()} key={(group) => group.deviceId}>
             {(group) => (
@@ -376,7 +383,7 @@ function GrantsGroup(props: { title: string; testID: string; rows: { key: string
 }
 
 function DetailBody() {
-  const detail = () => detailState().detail;
+  const detail = () => detailState.get().detail;
   return (
     <View testID="sandbox-detail" style={{ flexDirection: "column", gap: space.md }}>
       <DetailLine
@@ -488,9 +495,10 @@ function DetailBody() {
 }
 
 function DetailPanelBody() {
+  const face = () => sandboxDetailFace();
   return (
     <View style={{ flexDirection: "column", gap: space.md }}>
-      <If when={detailState().loading}>
+      <If when={face() === "loading"}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, paddingVertical: space.md }}>
           <Spinner size={iconSize.sm} tint={color.brand} />
           <Text testID="sandbox-detail-loading" style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
@@ -498,7 +506,7 @@ function DetailPanelBody() {
           </Text>
         </View>
       </If>
-      <If when={!detailState().loading && detailState().notice === "notfound"}>
+      <If when={face() === "notfound"}>
         <View testID="sandbox-detail-notfound" style={{ flexDirection: "column", gap: space.xs }}>
           <Text style={{ fontSize: typeScale.sm, fontWeight: weight.semibold, color: color.foreground }}>
             {t("settings.sandboxDetail.notfound.title")}
@@ -508,25 +516,22 @@ function DetailPanelBody() {
           </Text>
         </View>
       </If>
-      <If when={!detailState().loading && detailState().notice === "permission"}>
+      <If when={face() === "permission"}>
         <Notice tone="warning" testID="sandbox-detail-permission" text={permissionHint("sandbox.read")} />
       </If>
-      <If when={!detailState().loading && detailState().notice === "error"}>
+      <If when={face() === "error"}>
         <View style={{ flexDirection: "column", gap: space.sm }}>
           <Notice tone="danger" testID="sandbox-detail-error" text={t("settings.sandboxDetail.error")} />
           <Button
             variant="outline"
             size="sm"
             label={t("settings.sandboxDetail.retry")}
-            onPress={() => {
-              const address = detailState().address;
-              if (address) void openSandboxDetail(address);
-            }}
+            onPress={() => retrySandboxDetail()}
             testID="sandbox-detail-retry"
           />
         </View>
       </If>
-      <If when={!detailState().loading && detailState().notice === null && detailState().detail !== null}>
+      <If when={face() === "ready"}>
         <DetailBody />
       </If>
     </View>
@@ -536,13 +541,14 @@ function DetailPanelBody() {
 /** The detail panel. Mounted once, beside the settings card; the tree and any
  * grant panel open it by address. */
 export function SandboxDetailPanel() {
+  void sandboxDetailFace();
   return (
     <Sheet
-      open={detailState().address !== null}
+      open={detailState.get().address !== null}
       side={compact() ? "bottom" : "right"}
       fullscreen={compact()}
       title={t("settings.sandboxDetail.title")}
-      description={detailState().address ?? undefined}
+      description={detailState.get().address ?? undefined}
       onOpenChange={(open) => {
         if (!open) closeSandboxDetail();
       }}

@@ -35,7 +35,7 @@
 //
 // NSH components run once: every reactive read sits inside JSX, an `<If>` or a
 // function the JSX calls — nothing is copied into a local at the top.
-import { cleanup, effect, host, openUrl, platform, signal, Text, View, WebView } from "nsh";
+import { cleanup, effect, host, openUrl, platform, Text, View, WebView } from "nsh";
 import type { PluginStatusView, TriggerSpecView, TriggerStatusView } from "../data/contract";
 import { appendWebTicket } from "../data/attachments";
 import { withAuth } from "../data/http";
@@ -91,6 +91,42 @@ import { PluginRouteSurface, PluginSurfaceSlot } from "../plugins/slots";
 import { routeCanOpenInApp } from "../plugins/routes";
 import { UPSTREAM } from "../open-intelligent/catalog/inventory";
 import { pluginsStateOf } from "../weights/books/plugins.machine";
+import {
+  apiOrigin,
+  bindBuiltinRegistryOps,
+  browserOutcome,
+  builtinFace,
+  builtinState,
+  detailShown,
+  openId,
+  pageProbe,
+  pluginPageFace,
+  pluginPageServedBy,
+  pluginTicketOf,
+  pluginViewState,
+  setPluginTicket,
+  refreshBuiltinState,
+  retryBuiltinCard,
+  setApiOrigin,
+  setBrowserOutcome,
+  setOpenId,
+  setOpenPluginHasRoute,
+  setPageProbe,
+  setWebviewError,
+  toggleDetail,
+  webviewError,
+} from "../weights/books/plugins-state";
+
+// The builtin card's retry effects call the real registry operations through
+// the state seam's bound ops (the seam itself imports no plugin runtime).
+bindBuiltinRegistryOps({
+  reload: () => {
+    void pluginSlots.reloadPlugin(OPEN_INTELLIGENT_PLUGIN_ID);
+  },
+  register: () => {
+    registerOpenIntelligentPlugin(pluginSlots);
+  },
+});
 
 // ---- where a plugin's page lives -----------------------------------------
 
@@ -107,8 +143,6 @@ import { pluginsStateOf } from "../weights/books/plugins.machine";
  * name: the web view still resolves it against its page, and `openUrl` refuses
  * it — which the card then reports instead of hiding.
  */
-const apiOrigin = signal("");
-
 const originFromEnv = (): string => {
   try {
     const value: string | undefined = process.env.KEEL_AGENT_URL;
@@ -129,7 +163,7 @@ const readOrigin = () => {
     try {
       const info = await host.call<{ origin?: string }>("keel.info", {}, { timeout: 1200 });
       const origin = typeof info?.origin === "string" ? info.origin.replace(/\/+$/, "") : "";
-      if (origin) apiOrigin.set(origin);
+      if (origin) setApiOrigin(origin);
     } catch {
       /* a host that does not answer: the relative path stands */
     }
@@ -200,33 +234,13 @@ const builtinRouteState = (): BuiltinRouteState => {
   return { state: "ready" };
 };
 
-/** Whether this launch serves the plugin's hosted page (`/plugins/<id>`). The
- * route belongs to the web page host; the packaged native app has no page and
- * its fetch refuses relative URLs, so it shows the plugin's own
- * settings/action surface instead of probing a page it cannot load. */
-export const pluginPageServedBy = (platformOs: string): boolean => platformOs === "web";
+export { pluginPageServedBy } from "../weights/books/plugins-state";
 
 // ---- state the page owns --------------------------------------------------
 
-/** The plugin whose page the web view shows; `null` on the inventory. The
- * terminal never sets it — that press goes to the browser instead. */
-const openId = signal<string | null>(null);
-
-/** What the plugin page's address answered before the web view gets it. The
- * route belongs to keel-plugin-core (`proposal.md:35`) and is not served yet,
- * so a missing route is reported here instead of a raw 404 inside the frame. */
-type PageProbe =
-  | { state: "checking" }
-  | { state: "ready" }
-  | { state: "missing"; detail: string };
-
-const pageProbe = signal<PageProbe>({ state: "checking" });
-
-/** The web view's load failure, shown in place of the frame. */
-const webviewError = signal<string | null>(null);
-
-/** The last browser hand-off, per plugin: what `openUrl` answered. */
-const browserOutcome = signal<{ id: string; ok: boolean; text: string } | null>(null);
+/** The open plugin id, page probe, webview error and browser hand-off are
+ * controller inputs in `weights/books/plugins-state`; the visible face is
+ * `books.plugin-view`'s state. */
 
 const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : typeof error === "string" ? error : t("plugins.error.unknown");
@@ -234,8 +248,8 @@ const messageOf = (error: unknown): string =>
 /** Ask the plugin page once, then hand it to the web view. A 2xx means the
  * route exists; any other answer is reported with the server's own status. */
 const probePluginPage = async (id: string) => {
-  pageProbe.set({ state: "checking" });
-  webviewError.set(null);
+  setPageProbe({ state: "checking", detail: "" });
+  setWebviewError(null);
   try {
     const response = await fetch(pluginPath(id), {
       credentials: requestCredentials(),
@@ -243,13 +257,13 @@ const probePluginPage = async (id: string) => {
     });
     if (openId() !== id) return;
     if (response.ok) {
-      pageProbe.set({ state: "ready" });
+      setPageProbe({ state: "ready", detail: "" });
       return;
     }
-    pageProbe.set({ state: "missing", detail: t("plugins.page.httpStatus", { path: pluginPath(id), status: response.status }) });
+    setPageProbe({ state: "missing", detail: t("plugins.page.httpStatus", { path: pluginPath(id), status: response.status }) });
   } catch (error) {
     if (openId() !== id) return;
-    pageProbe.set({ state: "missing", detail: t("plugins.page.fetchFailed", { path: pluginPath(id), message: messageOf(error) }) });
+    setPageProbe({ state: "missing", detail: t("plugins.page.fetchFailed", { path: pluginPath(id), message: messageOf(error) }) });
   }
 };
 
@@ -297,13 +311,13 @@ const pluginStateVariant = (state: string): BadgeVariant => {
 const openInBrowser = async (id: string, url: string) => {
   try {
     const result = await openUrl(url);
-    browserOutcome.set(
+    setBrowserOutcome(
       result.opened
         ? { id, ok: true, text: t("plugins.browser.opened") }
         : { id, ok: false, text: t("plugins.browser.noHandler") },
     );
   } catch (error) {
-    browserOutcome.set({ id, ok: false, text: t("plugins.browser.openFailed", { message: messageOf(error) }) });
+    setBrowserOutcome({ id, ok: false, text: t("plugins.browser.openFailed", { message: messageOf(error) }) });
   }
 };
 
@@ -312,39 +326,43 @@ const openInBrowser = async (id: string, url: string) => {
  * open the plugin's own surface; its page route is not served there, so no
  * probe is sent. */
 const openPlugin = (id: string) => {
-  browserOutcome.set(null);
+  setBrowserOutcome(null);
   // A plugin that contributes a native host-tree route opens in-app on every
   // target: unloaded chunks are not for the terminal, but a builtin route is
   // exactly the surface the terminal can draw. A plugin without one keeps the
   // terminal's browser hand-off below.
   if (pluginHasRoute(id)) {
-    openId.set(id);
-    pageProbe.set({ state: "checking" });
-    webviewError.set(null);
+    setOpenPluginHasRoute(true);
+    setOpenId(id);
+    setPageProbe({ state: "checking", detail: "" });
+    setWebviewError(null);
     return;
   }
   if (platform.idiom === "terminal") {
     void openInBrowser(id, pluginUrl(id));
     return;
   }
-  openId.set(id);
+  setOpenPluginHasRoute(false);
+  setOpenId(id);
   if (pluginPageServedBy(platform.os)) void probePluginPage(id);
 };
 
 const closePlugin = () => {
-  openId.set(null);
-  pageProbe.set({ state: "checking" });
-  webviewError.set(null);
+  setOpenId(null);
+  setOpenPluginHasRoute(false);
+  setPageProbe({ state: "checking", detail: "" });
+  setWebviewError(null);
   navigate("/plugins");
 };
 
 /** Test/preview seam: open one plugin page (or close it with null) directly,
  * the same state the card's open action sets for an in-app route. */
 export function selectPluginPage(id: string | null): void {
-  openId.set(id);
-  pageProbe.set({ state: "checking" });
-  webviewError.set(null);
-  browserOutcome.set(null);
+  setOpenPluginHasRoute(false);
+  setOpenId(id);
+  setPageProbe({ state: "checking", detail: "" });
+  setWebviewError(null);
+  setBrowserOutcome(null);
 }
 
 // ---- creation -------------------------------------------------------------
@@ -552,16 +570,8 @@ function TriggerTable(props: { pluginId: string; triggers: TriggerSpecView[] }) 
 
 // ---- one plugin -----------------------------------------------------------
 
-/** The card's detail fold, per plugin: closed until asked for. */
-const detailOpen = signal<Record<string, boolean>>({});
-
-const detailShown = (id: string): boolean => detailOpen()[id] ?? false;
-
-const toggleDetail = (id: string) => {
-  const next = { ...detailOpen() };
-  next[id] = !(next[id] ?? false);
-  detailOpen.set(next);
-};
+/** The card's detail fold, per plugin: a controller input map in
+ * `weights/books/plugins-state`. */
 
 /** The plugin under a name a reader can say: the id's dotted/dashed segments
  * read as words. The id itself is a detail. */
@@ -777,14 +787,15 @@ function Inventory() {
       count: plugins().length,
     });
   // The builtin's own registry state, not a slogan: a registration or chunk
-  // failure shows its code and a retry instead of "default enabled".
-  const builtin = signal<BuiltinRouteState>(builtinRouteState());
-  const refreshBuiltin = () => builtin.set(builtinRouteState());
+  // failure shows its code and a retry instead of "default enabled". The face
+  // is `books.plugin-builtin`'s state; the registry record is a controller
+  // input refreshed from the facts.
   effect(() => {
-    refreshBuiltin();
+    refreshBuiltinState(builtinRouteState());
   });
+  const builtin = () => builtinState();
   const builtinLabel = (): string => {
-    switch (builtin().state) {
+    switch (builtinFace()) {
       case "ready":
         return t("plugins.builtin.enabled");
       case "registration-failed":
@@ -798,12 +809,8 @@ function Inventory() {
     }
   };
   const retryBuiltin = () => {
-    if (builtin().state === "route-failed") {
-      void pluginSlots.reloadPlugin(OPEN_INTELLIGENT_PLUGIN_ID);
-    } else {
-      registerOpenIntelligentPlugin(pluginSlots);
-    }
-    refreshBuiltin();
+    retryBuiltinCard();
+    refreshBuiltinState(builtinRouteState());
   };
   return (
     <ScrollArea
@@ -836,7 +843,7 @@ function Inventory() {
                 icon="spark"
                 label={t("plugins.openIntelligent.browse")}
                 accessibilityLabel={t("plugins.openIntelligent.browseA11y")}
-                disabled={builtin().state !== "ready"}
+                disabled={builtinFace() !== "ready"}
                 onPress={() => openPlugin(OPEN_INTELLIGENT_PLUGIN_ID)}
               />
             }
@@ -845,13 +852,13 @@ function Inventory() {
             <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" }}>
               <Badge
                 variant={
-                  builtin().state === "ready"
+                  builtinFace() === "ready"
                     ? "success"
-                    : builtin().state === "registration-failed" || builtin().state === "route-failed"
+                    : builtinFace() === "registration-failed" || builtinFace() === "route-failed"
                       ? "destructive"
                       : "warning"
                 }
-                icon={builtin().state === "ready" ? "check" : "alert"}
+                icon={builtinFace() === "ready" ? "check" : "alert"}
                 label={builtinLabel()}
               />
               <Badge variant="secondary" label={`${UPSTREAM.ported} / ${UPSTREAM.addressed} ported`} />
@@ -860,7 +867,7 @@ function Inventory() {
                 {`${UPSTREAM.license} · ${UPSTREAM.commit}`}
               </Text>
             </View>
-            <If when={builtin().state !== "ready"}>
+            <If when={builtinFace() !== "ready"}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" }}>
                 <Text style={{ flexShrink: 1, minWidth: 0, fontSize: typeScale.xs, color: color.warning }}>
                   {`${builtin().code ?? ""} ${builtin().reason ?? ""}`.trim()}
@@ -870,7 +877,7 @@ function Inventory() {
                   variant="outline"
                   size="sm"
                   icon="refresh"
-                  label={builtin().state === "route-failed" ? t("plugins.action.retryLoad") : t("plugins.action.retryRegister")}
+                  label={builtinFace() === "route-failed" ? t("plugins.action.retryLoad") : t("plugins.action.retryRegister")}
                   onPress={retryBuiltin}
                 />
               </View>
@@ -1042,7 +1049,8 @@ function PluginPage(props: { id: string }) {
   // The hosted page's bridge fetches need a credential a WebView cannot
   // attach. Mint the `plugin:<id>` ticket and put it on the page URL; the
   // template's bridge calls carry it as a query parameter.
-  const ticket = signal("");
+  // The ticket is keyed by plugin id in `plugins-state`, so an open page for
+  // B never renders A's ticket while B's mint is in flight.
   effect(() => {
     let live = true;
     cleanup(() => {
@@ -1051,14 +1059,15 @@ function PluginPage(props: { id: string }) {
     void store
       .webTicket(`plugin:${props.id}`)
       .then((value) => {
-        if (live) ticket.set(value);
+        if (live) setPluginTicket(props.id, value);
       })
       .catch(() => {
         /* local-only refuses the mint; the anonymous bridge is its policy */
       });
   });
+  const ticket = () => pluginTicketOf(props.id);
   const url = () => appendWebTicket(pluginUrl(props.id), ticket());
-  const state = () => pageProbe().state;
+  const pageFace = () => pluginPageFace();
   const detail = () => {
     const probe = pageProbe();
     return probe.state === "missing" ? probe.detail : "";
@@ -1095,14 +1104,14 @@ function PluginPage(props: { id: string }) {
           contributes no surface. */}
       <PluginSurfaceSlot pluginId={props.id} />
 
-      <If when={state() === "checking"}>
+      <If when={pageFace() === "loading"}>
         <View style={{ gap: space.md }} accessibilityLabel={t("plugins.page.loading")}>
           <Skeleton width="46%" height={14} />
           <Skeleton lines={3} height={12} />
         </View>
       </If>
 
-      <If when={state() === "missing"}>
+      <If when={pageFace() === "missing"}>
         <Card
           testID="plugin-page-missing"
           accessibilityLabel={t("plugins.page.missing")}
@@ -1138,27 +1147,7 @@ function PluginPage(props: { id: string }) {
         </Card>
       </If>
 
-      <If when={state() === "ready"}>
-        <If
-          when={!!webviewError()}
-          else={
-            <WebView
-              testID={`plugin-webview-${props.id}`}
-              src={url()}
-              style={{
-                flex: 1,
-                minHeight: 0,
-                borderRadius: radius.lg, ...corners(),
-                borderWidth: 1,
-                borderColor: color.border,
-                backgroundColor: color.card,
-              }}
-              onError={(error) =>
-                webviewError.set(error.code ? `${error.code}：${error.message}` : error.message)
-              }
-            />
-          }
-        >
+      <If when={pageFace() === "webview-error"}>
           <Card
             testID="plugin-webview-error"
             accessibilityLabel={t("plugins.page.error")}
@@ -1205,7 +1194,24 @@ function PluginPage(props: { id: string }) {
               </Text>
             </View>
           </Card>
-        </If>
+      </If>
+
+      <If when={pageFace() === "webview"}>
+        <WebView
+          testID={`plugin-webview-${props.id}`}
+          src={url()}
+          style={{
+            flex: 1,
+            minHeight: 0,
+            borderRadius: radius.lg, ...corners(),
+            borderWidth: 1,
+            borderColor: color.border,
+            backgroundColor: color.card,
+          }}
+          onError={(error) =>
+            setWebviewError(error.code ? `${error.code}：${error.message}` : error.message)
+          }
+        />
       </If>
     </View>
   );
@@ -1360,7 +1366,7 @@ export function PluginsScreen() {
         }}
       >
         <If
-          when={!!openId()}
+          when={pluginViewState() !== "inventory"}
           else={
             <Button
               variant="ghost"
@@ -1427,17 +1433,17 @@ export function PluginsScreen() {
           <View style={{ flex: 1 }} />
         </If>
       </View>
-      <If when={openId()} else={<Inventory />}>
+      <If when={openId() ?? ""} else={<Inventory />}>
         {(id) => (
           <If
-            when={pluginHasRoute(id())}
+            when={pluginHasRoute(String(id()))}
             else={
-              <If when={pluginPageServedBy(platform.os)} else={<PluginNativeSurface id={id()} />}>
-                <PluginPage id={id()} />
+              <If when={pluginPageServedBy(platform.os)} else={<PluginNativeSurface id={String(id())} />}>
+                <PluginPage id={String(id())} />
               </If>
             }
           >
-            <PluginRouteSurface pluginId={id()} />
+            <PluginRouteSurface pluginId={String(id())} />
           </If>
         )}
       </If>

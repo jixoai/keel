@@ -16,6 +16,11 @@ import type { WorkDraftPanelFacts, WorkDraftPanelState } from "./work-draft-pane
 import type { WorkModeState } from "./work-mode.machine";
 import type { SessionSourceState } from "./session-source.machine";
 import type { WorkspaceColumnsState } from "./workspace-columns.machine";
+import type { AppShellFacts, AppShellState } from "./app-shell.machine";
+import type { SingleScreenFacts, SingleScreenState } from "./single-screen.machine";
+import type { SidePaneFacts, SidePaneState } from "./side-pane.machine";
+import type { ToastsFacts, ToastsState } from "./toasts.machine";
+import type { WorkspaceWidthsFacts, WorkspaceWidthsState } from "./workspace-widths.machine";
 
 const NO = false;
 
@@ -118,4 +123,32 @@ export const PROJECT_BOT_GROUP_FACTS: Record<ProjectBotGroupState, ProjectBotGro
   collapsed: { expanded: NO, manuallyCollapsed: NO, located: NO },
   expanded: { expanded: true, manuallyCollapsed: NO, located: NO },
   "auto-expanded": { expanded: NO, manuallyCollapsed: NO, located: true },
+};
+
+export const APP_SHELL_FACTS: Record<AppShellState, AppShellFacts> = {
+  wide: { singleColumn: NO, screen: "list", sidePaneOpen: NO, sidePaneFits: NO },
+  "single-list": { singleColumn: true, screen: "list", sidePaneOpen: NO, sidePaneFits: NO },
+  "single-chat": { singleColumn: true, screen: "chat", sidePaneOpen: NO, sidePaneFits: NO },
+  "wide-side-pane": { singleColumn: NO, screen: "list", sidePaneOpen: true, sidePaneFits: true },
+};
+
+export const SINGLE_SCREEN_FACTS: Record<SingleScreenState, SingleScreenFacts> = {
+  list: { screen: "list" },
+  chat: { screen: "chat" },
+};
+
+export const SIDE_PANE_FACTS: Record<SidePaneState, SidePaneFacts> = {
+  closed: { open: NO },
+  open: { open: true },
+};
+
+export const TOASTS_FACTS: Record<ToastsState, ToastsFacts> = {
+  empty: { count: 0 },
+  items: { count: 2 },
+};
+
+export const WORKSPACE_WIDTHS_FACTS: Record<WorkspaceWidthsState, WorkspaceWidthsFacts> = {
+  unmeasured: { shellMeasured: NO, widthsRestored: NO },
+  measuring: { shellMeasured: true, widthsRestored: NO },
+  restored: { shellMeasured: true, widthsRestored: true },
 };

@@ -126,6 +126,22 @@ test("本机模式：退出后登录门提供「以本机管理员继续」，�
   await app.waitFor("id:harness-signed-in");
   expect(app.shows("id:login-username")).toBe(false);
 });
+
+test("本机模式：凭证表单先输错密码显示拒绝，再输对密码按登录仍进入应用", async () => {
+  const app = await openGate("local-switched");
+  await app.waitFor("id:login-local-admin");
+  await signIn(app, "wrong-password");
+  await app.waitFor("text:/用户名或密码不正确/");
+  expect(app.shows("id:login-username")).toBe(true);
+  expect(app.shows("id:harness-signed-in")).toBe(false);
+
+  await app.clear("id:login-password");
+  await app.type("id:login-password", "correct-password-123");
+  await app.press("id:login-submit");
+  await app.waitFor("id:harness-signed-in");
+  expect(app.texts().join("\n")).not.toContain("用户名或密码不正确");
+  expect(app.shows("id:login-username")).toBe(false);
+});
 test("登录页：English — the gate and its refusal are English, no Chinese labels", async () => {
   const app = await open("./login.harness.tsx", {
     locale: "en",

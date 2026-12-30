@@ -7,7 +7,7 @@
 import { effect, host, mount, View } from "nsh";
 import type { CommandApi, CommandCatalogView, CommandExecutionView } from "../data/contract";
 import { store } from "../data/store";
-import { CommandPalette, paletteOpen } from "./command-palette";
+import { CommandPalette, openPalette } from "./command-palette";
 
 const scenario = () => String((host.params as Record<string, unknown> | undefined)?.scenario ?? "loading");
 
@@ -50,7 +50,7 @@ function Harness() {
     booted = true;
     store.activeId.set("palette-states");
     store.setCommandTransport(client());
-    paletteOpen.set(true);
+    openPalette();
   });
   return (
     <View style={{ flex: 1 }}>
