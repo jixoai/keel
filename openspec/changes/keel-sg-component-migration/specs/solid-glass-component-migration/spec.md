@@ -8,7 +8,7 @@ keep the retained interfaces explicit (**5 retained** historically; the
 `sg-v1.10.1` bump dropped `nav-stack`; B0's `sg-v1.8.1` snapshot had 6;
 `sg-v2.1.0`/`sg-v2.1.1` added no retained item; **`sg-v2.2.0` shipped all 5
 retained counterparts, issue #135 — migrated in the separate
-`keel-sg-retained-migration` PR #611; on the current `sg-v2.12.0` pin
+`keel-sg-retained-migration` PR #611; on the current `sg-v2.13.0` pin
 disposition is consumed=46/migrating=1/retained=0/waiting=0**; plus
 published/consumable `toolbar`), and record the upstream
 contribution path without changing upstream. Planning rows written against
@@ -174,6 +174,31 @@ removed/changed symbols
 `github` `IconName`); Keel's own nsh pin untouched; theme sha unchanged, lint
 script unchanged; no migration content change; disposition
 consumed=46/migrating=1/retained=0/waiting=0.
+The `sg-v2.13.0` NativeShell Windows left-sidebar nav + NavPage back contract
+minor bump (2026-12-31, `design.md` §9.9.21, jixoai/keel#746) lands
+`sg-v2.13.0` (PR #199 `fix-native-windows-left-rail` issue #198 + PR #195
+`refactor-navpage-back` issue #194): NativeShell's Windows desktop windows keep
+first-level nav in the LEFT sidebar (`full` / `collapsed` / `drawer`), `ShellMode`
+drops `"horizontal"`, the `native-nav-strip` strip/testID and
+`stripButton`/`navStrip` are removed, and `nativeToolbarBrandShown` narrows its
+public mode union 5→4 (`"full" | "collapsed" | "drawer" | "mobile"`) while
+Windows chrome (frameless caption reserve 138 pt, Mica wash) is unchanged; the
+three shells register their `nsh/mobile` `BackHandler` listener only while their
+drawer is open or `onBack` is passed, and the kit `NavPage` passes the official
+back contract (`popOnBack` / `onBackPress` / `onDismiss` / `popOnSwipe`) through
+to `nsh/base` (no API change); `SG_VERSION` `"2.12.0"` → `"2.13.0"`; `src/sg/index.ts`
+diff empty; delta 6 commits / 38 files +1179/−302; 735 tests / 79 files;
+contract gate 804 self-checks (rule (x) 782→800; rule (ab) 800→804); catalog
+140 Preview entries / 280 components / 39 modules; state matrix 61/99/160;
+ai-parity 114 unchanged; contrast gate 85 unchanged; theme/ and
+`scripts/lint-solid-glass.mjs` diffs empty; Keel impact: no call-site change (no
+Keel code consumes the narrowed union or `native-nav-strip`, no shell `onBack`,
+no product `NavPage`); new Keel TUI test asserts Windows `platform: "windows"`
+→ left sidebar at 1280 (`native-sidebar` x 0/192, no strip, collapse/expand),
+narrow drawer at 700 and phone 390 bottom bar; smoke test asserts
+`SG_VERSION` `"2.13.0"` + the NavPage back contract; Keel's own nsh pin
+untouched; no component migrated; disposition
+consumed=46/migrating=1/retained=0/waiting=0.
 The `sg-v2.12.0` PreviewPanel bay scroll + container-layer modals + ChartStatCard
 minor bump (2026-12-30, `design.md` §9.9.20, jixoai/keel#737) lands
 `sg-v2.12.0` (PR #191 `fix-sg-preview-bay-scroll-and-scoped-dialog` issue #189
@@ -271,7 +296,7 @@ Refs #528, #485, #519.
 The change MUST record the 47-component inventory as 8 already consuming sg,
 32 to migrate, 5 retained on the pinned `sg-v2.2.0`, and `toolbar`
 published/consumable. The 5 retained counterparts are available upstream on
-`sg-v2.2.0` (issue #135) and were migrated in PR #611 (current `sg-v2.12.0`
+`sg-v2.2.0` (issue #135) and were migrated in PR #611 (current `sg-v2.13.0`
 disposition: consumed=46/migrating=1/retained=0/waiting=0).
 
 #### Scenario: the 47-module split is verified

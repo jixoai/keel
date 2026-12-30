@@ -1724,3 +1724,40 @@ in this change. Historical entries (B0/planning snapshots on `sg-v1.8.1`/
   current-pin text, `openspec/specs/app-shell/spec.md`; inventory `design.md`
   §9.9.20. `web/nsh.lock`/`web/kit/nsh.lock` untouched. Not merged;
   independent review follows.
+- [x] X.31 `sg-v2.13.0` NativeShell Windows left-sidebar nav + NavPage back
+  contract minor bump (separate PR `chore/sg-v2.13.0-bump`, 2026-12-31, on base
+  `0a3822eab`): pinned the released tag `sg-v2.13.0` (annotated tag object
+  `6562936b78a30e7f54a09f206c00d97670addba9` → commit
+  `379cf1c6b3700feaf0e67f97bdcc862da8176c7c`; tagger 2026-12-30T21:16:26Z;
+  GitHub release published 2026-12-30T21:23:32Z; assets macos 20766801 sha256
+  `b665bc7c…`, web 20138120 sha256 `2499bc20…`, SHA256SUMS 188 sha256
+  `f84a43d1…`) from `sg-v2.12.0` (`fd32d9d7…`), landing 1 upstream tag: PR #199
+  `fix-native-windows-left-rail` (issue #198 / jixoai/keel#746) — NativeShell's
+  Windows desktop windows keep first-level nav in the LEFT sidebar (`full` /
+  `collapsed` / `drawer`), `ShellMode` drops `"horizontal"`, the
+  `native-nav-strip` strip/testID and `stripButton`/`navStrip` are removed, and
+  `nativeToolbarBrandShown` narrows its public mode union 5→4 (`"full" |
+  "collapsed" | "drawer" | "mobile"`); Windows chrome (frameless caption
+  reserve 138 pt, Mica wash, `chromeWindowsBlur(mica())`) unchanged — and PR
+  #195 `refactor-navpage-back` (issue #194): the three shells register their
+  `nsh/mobile` `BackHandler` listener only while their drawer/overlay is open
+  or `onBack` is passed, and the kit `NavPage` passes the official back contract
+  (`popOnBack` / `onBackPress` / `onDismiss` / `popOnSwipe`) straight through to
+  `nsh/base` (no API change). `SG_VERSION` `"2.12.0"` → `"2.13.0"`;
+  `src/sg/index.ts` diff empty; delta 6 commits / 38 files +1179/−302; 735
+  tests / 79 files; contract gate 804 self-checks (rule (x) 782→800; rule (ab)
+  800→804); catalog 140 Preview entries / 280 components / 39 modules; state
+  matrix 61/99/160; ai-parity 114 unchanged; contrast gate 85 unchanged;
+  theme/ and `scripts/lint-solid-glass.mjs` diffs empty. **Keel impact:** no
+  call-site change (no Keel code consumes the narrowed `nativeToolbarBrandShown`
+  union or `native-nav-strip`, passes a shell `onBack`, or renders a product
+  `NavPage`); new Keel TUI test (`web/src/screens/app-shell-s2a.tui.test.tsx`)
+  proves Windows `platform: "windows"` → left sidebar at 1280 (`native-sidebar`
+  x 0/192, no strip, collapse/expand), narrow drawer at 700 and phone 390
+  bottom bar; smoke test asserts `SG_VERSION` `"2.13.0"` + a new NavPage back
+  contract harness. Version refs -> `sg-v2.13.0`: NOTICE, PRODUCT-DESIGN,
+  web/README, smoke, kit comment pin wording, `scripts/kit-disposition.mjs`,
+  `s3-b0-form-contract.ts`, OpenSpec current-pin text,
+  `openspec/specs/app-shell/spec.md`; inventory `design.md` §9.9.21.
+  `web/nsh.lock`/`web/kit/nsh.lock` untouched. Not merged; independent review
+  follows.

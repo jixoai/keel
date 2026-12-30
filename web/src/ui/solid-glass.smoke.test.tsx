@@ -30,7 +30,7 @@ test("TUI: vendored Solid Glass renders through the barrel and loads the stock t
   expect([STOCK_BRAND.dark, `${STOCK_BRAND.dark}ff`].some((hex) => brand === `brand=${hex}`)).toBe(true);
   // Solid Glass's own radii (14 card / 11 control).
   expect(texts.find((text) => text.startsWith("radii="))).toBe("radii=14/11");
-  // `sg-v2.12.0` publishes the three layout entries, the generic kit, the
+  // `sg-v2.13.0` publishes the three layout entries, the generic kit, the
   // Batch 1 families (date/time, color, emoji, data collections, toolbar,
   // drawer/scrollbar) and the Batch 2 families (editors; split/dock/nav/title
   // bar; menu): the barrel must forward them; the smoke checks one
@@ -50,7 +50,7 @@ test("TUI: vendored Solid Glass renders through the barrel and loads the stock t
   expect(texts).toContain("scrollbar=function");
   expect(texts).toContain("accordionTrigger=function");
   expect(texts).toContain("accordionPanel=function");
-  expect(texts).toContain("sgVersion=2.12.0");
+  expect(texts).toContain("sgVersion=2.13.0");
   // sg-v2.1.0 additive surface (HUD primitives, HUD material, frameless
   // Windows caption helpers): absent on sg-v1.11.1, so these fail there.
   // sg-v2.1.0 GlassSwitch accessibilityLabel prop: names a bare/visible row by
@@ -137,7 +137,7 @@ test("TUI: the Solid Glass barrel forwards the upstream public export surface", 
   // Assert one representative per group (not an exhaustive name list) so a
   // dropped public re-export fails without tying the test to every upstream
   // symbol.
-  expect(solidGlass.SG_VERSION).toBe("2.12.0");
+  expect(solidGlass.SG_VERSION).toBe("2.13.0");
   expect(solidGlass.SG_RELEASE).toBe(`sg-v${solidGlass.SG_VERSION}`);
   expect(typeof solidGlass.SG_RELEASES_URL).toBe("string");
   expect(typeof solidGlass.Bubble).toBe("function");
@@ -552,4 +552,78 @@ test("TUI: the Solid Glass barrel forwards the upstream public export surface", 
   expect(points[0].failed).toBe(1);
   expect(solidGlass.utcDayKey(new Date("2026-12-30T23:59:59Z"))).toBe("2026-12-30");
   expect(solidGlass.utcDayStartMs(new Date("2026-12-30T23:59:59Z"))).toBe(Date.UTC(2026, 11, 30));
+  // sg-v2.13.0 is an additive minor on top of sg-v2.12.0 (PR #200 release;
+  // delta 6 commits / 38 files +1179/−302; no breaking change; no theme/motion/
+  // runtime change; theme/ and scripts/lint-solid-glass.mjs diffs empty;
+  // nsh.json 2.13.0; src/sg/index.ts diff empty — no new export). Two upstream
+  // changes: (a) PR #199 `fix-native-windows-left-rail` (issue #198 /
+  // jixoai/keel#746): NativeShell's Windows desktop windows keep first-level
+  // navigation in the LEFT sidebar (`full`/`collapsed`/`drawer`), `ShellMode`
+  // drops `"horizontal"`, the `native-nav-strip` strip/testID and
+  // `stripButton`/`navStrip` are removed, and `nativeToolbarBrandShown` narrows
+  // its public mode union 5→4 (`"full" | "collapsed" | "drawer" | "mobile"`);
+  // Windows chrome (frameless caption reserve 138 pt, Mica wash,
+  // `chromeWindowsBlur(mica())`) unchanged; (b) PR #195
+  // `refactor-navpage-back` (issue #194): the three shells register their
+  // `nsh/mobile` `BackHandler` listener only while their drawer is open or
+  // `onBack` is passed, and the kit `NavPage` passes the official back contract
+  // (`popOnBack` reactive boolean default true, `onBackPress`, `onDismiss`,
+  // `popOnSwipe`) straight through to `nsh/base` (no API change). Upstream
+  // counts: 735 tests / 79 files, contract gate 804 self-checks (rule (x)
+  // 782→800; rule (ab) 800→804), 140 Preview entries / 280 components / 39
+  // modules, state matrix 61/99/160. Keel call sites: no Keel code consumes the
+  // narrowed `nativeToolbarBrandShown` union or renders `native-nav-strip`
+  // (grep 0); the Windows left-sidebar behaviour is proved in the product
+  // shell test (`app-shell-s2a.tui.test.tsx`); the NavPage back contract is
+  // exercised below through a Keel-kit harness (`navpage-back.harness.tsx`).
+  // Public export still present at the narrowed type; the removed
+  // `"horizontal"` member is a compile error (`nsh check`).
+  expect(typeof solidGlass.nativeToolbarBrandShown).toBe("function");
+  expect(solidGlass.nativeToolbarBrandShown("full", false, false)).toBe(false);
+  expect(solidGlass.nativeToolbarBrandShown("mobile", false, false)).toBe(true);
+  expect(solidGlass.nativeToolbarBrandShown("drawer", false, false)).toBe(true);
+  expect(solidGlass.nativeToolbarBrandShown("drawer", false, true)).toBe(false);
+  expect(solidGlass.nativeToolbarBrandShown("collapsed", false, false)).toBe(false);
+});
+
+test("TUI: sg-v2.13.0 NavPage back contract — default pop, guard, unguard", async () => {
+  // PR #195 `refactor-navpage-back` (issue #194): the kit `NavPage` passes
+  // `popOnBack` / `onBackPress` / `onDismiss` straight through to `nsh/base`.
+  // Consumed through Keel's barrel: a guarded page (`popOnBack={false}`) keeps
+  // its route and reports the blocked press with no dismiss; once unguarded,
+  // back pops the route and fires `onDismiss`. On the previous pin
+  // (`sg-v2.12.0`) the doc/props passed through too, but this harness pins the
+  // contract at the released tag (the same readouts as upstream
+  // `src/sg/kit/navpage-back.test.tsx`).
+  const app = await open("./solid-glass.navpage-back.harness.tsx", { platform: "macos", reducedMotion: true });
+  const routes = () => app.texts("id:navpage-routes").join("");
+  const presses = () => Number(app.texts("id:navpage-presses").join(""));
+  const blocked = () => Number(app.texts("id:navpage-blocked").join(""));
+  const dismisses = () => Number(app.texts("id:navpage-dismisses").join(""));
+
+  expect(routes()).toBe("home,detail");
+  expect(presses()).toBe(0);
+  expect(blocked()).toBe(0);
+  expect(dismisses()).toBe(0);
+
+  // Guarded: popOnBack={false} keeps the route on back, reports the press as
+  // blocked and fires no dismiss.
+  await app.press("id:navpage-guard");
+  await app.back();
+  await app.wait(120);
+  expect(routes()).toBe("home,detail");
+  expect(presses()).toBe(1);
+  expect(blocked()).toBe(1);
+  expect(dismisses()).toBe(0);
+
+  // Unguarded: popOnBack turns true, the next back pops the route and fires
+  // onDismiss; the top page's onBackPress reports the pop too.
+  await app.press("id:navpage-guard");
+  await app.back();
+  await app.waitUntil(() => routes() === "home");
+  expect(presses()).toBe(2);
+  expect(blocked()).toBe(1);
+  expect(dismisses()).toBe(1);
+  expect(app.shows("text:Page home")).toBe(true);
+  expect(app.shows("text:Page detail")).toBe(false);
 });
