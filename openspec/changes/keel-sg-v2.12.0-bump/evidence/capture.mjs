@@ -114,6 +114,11 @@ const checks = [];
 const check = (name, ok, detail) => { checks.push({ name, ok: Boolean(ok), detail }); };
 const errors = [];
 
+/** The full canvas world in the packaged preview host hits nsh's reactive-update
+ * limit only when ALL eight groups mount together (a pre-existing base behavior:
+ * the base package errors the same way). The canvas modal contract is a
+ * component-section contract, so B/E scope the canvas to `section=components`
+ * (the Dialog/AlertDialog/Sheet cards live there) — no page error, same card. */
 async function openPage(url, width, height) {
   const page = await browser.newPage({ viewport: { width, height } });
   page.on("pageerror", (e) => errors.push(`pageerror ${url}: ${e.message}`));
@@ -192,7 +197,7 @@ const canvasOverlayResults = [];
 for (const overlay of ["Dialog", "AlertDialog", "Sheet"]) {
   for (const [w, h] of VIEWPORTS) {
     for (const theme of THEMES) {
-      const page = await openPage(`/?mode=canvas&overlay=${overlay}:open&theme=${theme}`, w, h);
+      const page = await openPage(`/?mode=canvas&section=components&overlay=${overlay}:open&theme=${theme}`, w, h);
       const key = `${overlay}/${w}/${theme}`;
       await page.waitForTimeout(800);
       const d = await page.evaluate((overlay) => {
@@ -309,11 +314,17 @@ if (CANONICAL_DIST && fs.existsSync(path.join(CANONICAL_DIST, "index.html"))) {
       const page = await browser.newPage({ viewport: { width: w, height: h } });
       page.on("pageerror", (e) => errors.push(`pageerror presentation/${key}: ${e.message}`));
       page.on("console", (m) => { if (m.type() === "error") errors.push(`console presentation/${key}: ${m.text()}`); });
-      await page.goto(`http://127.0.0.1:${served.port}/?mode=canvas&theme=dark&overlay=${overlay}:open`, { waitUntil: "load" });
+      await page.goto(`http://127.0.0.1:${served.port}/?mode=canvas&section=components&theme=dark&overlay=${overlay}:open`, { waitUntil: "load" });
       await page.waitForTimeout(2600);
       const d = await page.evaluate((overlay) => {
         const modal = document.querySelector(".nsh-modal");
-        const roles = [...(modal?.querySelectorAll('[role="dialog"],[role="alertdialog"]') ?? [])].map((el) => ({ role: el.getAttribute("role"), name: el.getAttribute("aria-label") }));
+        // The native nsh window layer puts role=dialog/alertdialog ON the
+        // `.nsh-modal` element itself (not a descendant), so include it.
+        const modalNodes = [
+          ...(modal && modal.matches('[role="dialog"],[role="alertdialog"]') ? [modal] : []),
+          ...(modal?.querySelectorAll('[role="dialog"],[role="alertdialog"]') ?? []),
+        ];
+        const roles = modalNodes.map((el) => ({ role: el.getAttribute("role"), name: el.getAttribute("aria-label") }));
         return {
           presLayerOpen: Boolean(document.querySelector("#presentation-layer")?.open),
           presTitle: document.querySelector('[data-testid="presentation-title"]')?.textContent?.trim() ?? null,
