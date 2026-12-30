@@ -73,7 +73,7 @@
 
 - Base commit: `779a9bb498caa866ec9df1a4af8e2eb5ac3d7434` (board domain Weight decomposition on main)
 - Branch: `task/weights-settings-cleanup`
-- Code commit: `7a70d2c4a4b1164a49721236e2861d4d37ea01fe` (rebased onto `779a9bb49`; code + baselines)
+- Code commit: `ca0751d930c8374f86b83899d8ffccf85b53f95b` (rebased onto `876166eff` v0.39.0 release prep; tree base `779a9bb49`)
 - Domain: `settings` now 27 Weights / 27 pure machines (18 before; 9 helper machines added; 89 Weights registered)
 
 ### What moved (compatibility re-export shims stay at the screens path)

@@ -343,7 +343,7 @@
   "cleanup": {
     "branch": "task/weights-settings-cleanup",
     "baseCommit": "779a9bb498caa866ec9df1a4af8e2eb5ac3d7434",
-    "codeCommit": "7a70d2c4a4b1164a49721236e2861d4d37ea01fe",
+    "codeCommit": "ca0751d930c8374f86b83899d8ffccf85b53f95b",
     "movedFiles": [
       {
         "from": "web/src/screens/settings.tsx",
