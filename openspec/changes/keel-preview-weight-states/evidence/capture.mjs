@@ -83,6 +83,8 @@ const gates = [
   ["gen-weight-renderers-check", NODE, ["web/kit/gen-weight-renderers.mjs", "--check"], ROOT],
   ["gen-registry-check", NODE, ["web/kit/gen-registry.mjs", "--check"], ROOT],
   ["pages-coverage-check", NODE, ["scripts/pages-coverage.mjs", "--check"], ROOT],
+  ["ui-doctrine-lint", NODE, ["scripts/ui-doctrine-lint.mjs", "--web", "web"], ROOT],
+  ["i18n-lint", NODE, ["scripts/i18n-lint.mjs", "--web", "web"], ROOT],
   ["openspec-validate-strict", OPENSPEC, ["validate", CHANGE, "--strict"], ROOT],
   ["git-diff-check", "git", ["diff", "--check"], ROOT],
 ];
