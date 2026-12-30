@@ -63,7 +63,7 @@ regressions: under CI's `nsh test --target tui` both pass (spot-checked).
 
 - Base commit: `779a9bb498caa866ec9df1a4af8e2eb5ac3d7434` (board domain Weight decomposition on main)
 - Branch: `task/weights-books-cleanup`
-- Code commit: bound at commit time (see PR head)
+- Code commit: `32165febe347db226fcaf0860eeb49018f24b0ad`
 
 ### What moved
 
