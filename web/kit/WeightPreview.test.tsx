@@ -119,3 +119,25 @@ test("TUI: a Weight deep link with ?section keeps the Weight entry selected (nev
   // The review rail still exposes the Weight groups alongside the sections.
   expect(app.texts().join("\n")).toContain("Weights · example");
 });
+
+test("TUI: Weight default mount aligns the selected variant with the default tab (no loading picker over a provider-editing face)", async () => {
+  const app = await open("./WeightStateSyncHarness.tsx", { width: 1440, height: 900, locale: "zh-CN", localeSettings: { languages: ["zh-CN"] } });
+  await app.waitFor("id:preview-panel", { timeout: 10_000 });
+  await app.waitFor("id:weight-generic-settings.models", { timeout: 10_000 });
+  const page = app.texts().join("\n");
+  // settings.models declares loading first but maps provider-editing to
+  // default; the catalog orders the default-mapped state first, so both the
+  // picker value and the rendered face say provider-editing → default.
+  expect(page).toContain("provider-editing → default");
+  expect(page).not.toContain("loading → loading");
+});
+
+test("TUI: an unknown ?entry= deep link shows a visible notice and falls back to the first entry", async () => {
+  const app = await open("./UnknownEntryHarness.tsx", { width: 1440, height: 900, locale: "zh-CN", localeSettings: { languages: ["zh-CN"] } });
+  await app.waitFor("id:preview-entry-unknown", { timeout: 10_000 });
+  const page = app.texts().join("\n");
+  expect(page).toContain("no.such.entry");
+  expect(page).toContain("未找到对应条目");
+  // The fallback still renders a real entry (Button is the first manifest entry).
+  expect(app.shows("id:preview-panel-bay")).toBe(true);
+});

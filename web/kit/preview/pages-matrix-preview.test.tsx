@@ -174,6 +174,10 @@ const CASES: readonly StateCase[] = [
   { entry: "WorkspacePage", state: "default", variant: "workspace", markers: [{ id: "work-navigation-scroll" }, { text: "置顶" }, { absentId: "work-projects-list" }] },
   { entry: "WorkspacePage", state: "default", variant: "grouped", markers: [{ id: "work-projects-list" }, { text: "2 Bot" }, { absentText: "置顶" }] },
   { entry: "AuthGate", state: "default", variant: "no-variants", markers: [{ id: "login-submit" }, { text: "登录 Keel" }] },
+  // Preview-core composites resolve in the full host (no BLOCKED cards).
+  { entry: "ContainerProof", state: "default", variant: "720", markers: [{ text: "720px 容器 · 2 列" }, { absentText: "BLOCKED" }] },
+  { entry: "ListPreview", state: "default", variant: "comfortable", markers: [{ id: "list-preview" }, { id: "list-preview-rows" }, { absentText: "BLOCKED" }] },
+  { entry: "ShellPreview", state: "default", variant: "auto", markers: [{ id: "shell-system-layer" }, { absentText: "BLOCKED" }] },
 ];
 
 test("page matrix: every declared state renders its own real face (copy/testIDs, no look-alike default)", async () => {
