@@ -51,9 +51,26 @@ test("TUI: negative control — a state marker absent for a wrong state fails", 
   expect(threw).toBe(true);
 });
 
+// Shared helper machines (sheet/fold/toggle/action/notice, pane/tab/step
+// selections, nav expanded): they drive production store controllers for the
+// settings components and have no standalone preview component in the harness.
+// Every component Weight (the 18 production Weights) is covered below.
+const HELPER_WEIGHTS = new Set([
+  "sheet",
+  "fold",
+  "toggle",
+  "action",
+  "notice",
+  "skills-pane",
+  "devices-tab",
+  "provider-add-step",
+  "nav-expanded",
+]);
+
 test("TUI: every declared settings Weight state renders its state marker from the fixture", async () => {
   for (const meta of domainWeights) {
     const weight = meta.id.replace(/^settings\./, "");
+    if (HELPER_WEIGHTS.has(weight)) continue;
     const states = Object.keys(meta.states);
     const app = await openWeight(weight, states);
     await app.waitFor("id:weight-settings-harness", { timeout: 15_000 });
@@ -67,6 +84,13 @@ test("TUI: every declared settings Weight state renders its state marker from th
     }
   }
 }, 300_000);
+
+test("TUI: helper machines are not mistaken for component Weights", () => {
+  const componentIds = domainWeights
+    .map((meta) => meta.id.replace(/^settings\./, ""))
+    .filter((weight) => !HELPER_WEIGHTS.has(weight));
+  expect(componentIds.length).toBe(18);
+});
 
 test("TUI: SettingsSecretsWeight — delete goes through the machine delete/confirm event and the port", async () => {
   // The real production section path (settings-secrets harness): pressing a

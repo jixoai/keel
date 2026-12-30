@@ -2,10 +2,9 @@
 // settings frame Weight and the Page-Content assembly example (issue #717,
 // change keel-ui-composition).
 //
-// The Weight composes the production `SettingsFrame` / `SettingsScreen`
-// through the domain bridge (`./sections.ts`) while the settings screens are
-// being split; it holds no local signal — its state comes from the pure
-// Frame/Gate machines and the store's real facts via
+// The Weight composes the production `SettingsFrame` (`./frame.tsx`) directly
+// inside the settings Weight domain; it holds no local signal — its state
+// comes from the pure Frame/Gate machines and the store's real facts via
 // `createDerivedWeightController`.
 import type { JSX } from "nsh";
 import { windowSize } from "nsh";
@@ -17,13 +16,8 @@ import { machine as frameMachine, resolveFrameState, type FrameEvent, type Frame
 import { machine as gateMachine, resolveGateState, type GateEvent, type GateFacts, type GateState } from "./gate.machine";
 import { StateMarker, WeightRoot } from "./faces";
 import { createDerivedWeightController } from "./runtime";
-import {
-  SettingsFrame,
-  frameSheetOpen,
-  settingsSectionEntry,
-  type SettingsGroup,
-  type SettingsSection,
-} from "./sections";
+import { SettingsFrame, settingsNavSheetOpen as frameSheetOpen } from "./frame";
+import { settingsSectionEntry, type SettingsGroup, type SettingsSection } from "./nav";
 
 export function SettingsFrameWeight(props: {
   activeSection: () => SettingsSection | null;

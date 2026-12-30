@@ -3,6 +3,7 @@
 import { expect, test } from "nsh/test";
 import { PREVIEW_STATES } from "../../ui/solid-glass";
 import { createWeightController, weightMetaMissingStates, foldWeight } from "../runtime";
+import { createBusy, createFold, createKeyed, createNotice, createSelection, createSheet, createToggle } from "./runtime";
 import { domainWeights } from "./manifest";
 import { machine as frameMachine, resolveFrameState, type FrameEvent } from "./frame.machine";
 import { machine as gateMachine, resolveGateState, type GateEvent } from "./gate.machine";
@@ -22,6 +23,15 @@ import { machine as storageMachine, resolveStorageState, type StorageEvent } fro
 import { machine as checkpointsMachine, resolveCheckpointsState, type CheckpointsEvent } from "./checkpoints.machine";
 import { machine as skillsMachine, resolveSkillsState, type SkillsEvent } from "./skills.machine";
 import { machine as pluginsMachine, resolvePluginsState, type PluginsEvent } from "./plugins.machine";
+import { machine as sheetMachine, type SettingsSheetEvent } from "./sheet.machine";
+import { machine as foldMachine, type SettingsFoldEvent } from "./fold.machine";
+import { machine as toggleMachine, type SettingsToggleEvent } from "./toggle.machine";
+import { machine as actionMachine, settingsActionStateOf, type SettingsActionEvent } from "./action.machine";
+import { machine as noticeMachine, settingsNoticeStateOf, type SettingsNoticeEvent } from "./notice.machine";
+import { machine as skillsPaneMachine } from "./skills-pane.machine";
+import { machine as devicesTabMachine } from "./devices-tab.machine";
+import { machine as providerAddStepMachine } from "./provider-add-step.machine";
+import { machine as navExpandedMachine } from "./nav-expanded.machine";
 import type { WeightEffect, WeightMachine } from "../types";
 
 const machines: Array<WeightMachine<string, never>> = [
@@ -43,6 +53,15 @@ const machines: Array<WeightMachine<string, never>> = [
   checkpointsMachine as unknown as WeightMachine<string, never>,
   skillsMachine as unknown as WeightMachine<string, never>,
   pluginsMachine as unknown as WeightMachine<string, never>,
+  sheetMachine as unknown as WeightMachine<string, never>,
+  foldMachine as unknown as WeightMachine<string, never>,
+  toggleMachine as unknown as WeightMachine<string, never>,
+  actionMachine as unknown as WeightMachine<string, never>,
+  noticeMachine as unknown as WeightMachine<string, never>,
+  skillsPaneMachine as unknown as WeightMachine<string, never>,
+  devicesTabMachine as unknown as WeightMachine<string, never>,
+  providerAddStepMachine as unknown as WeightMachine<string, never>,
+  navExpandedMachine as unknown as WeightMachine<string, never>,
 ];
 
 test("settings machines: unique ids, non-empty states, initial in states, transitions total", () => {
@@ -492,4 +511,149 @@ test("runtime: foldWeight records rejected steps deterministically", () => {
   ] as ModelsEvent[]);
   expect(rejected.state).toBe("provider-editing");
   expect(rejected.rejected[0].error).toBe("editor-open");
+});
+
+
+test("generic settings machines: sheet/fold/toggle/action/notice transitions and rejections", () => {
+  // sheet: open/close/toggle/facts + already-open / already-closed / unknown.
+  const sheetRows: Array<[typeof sheetMachine.initial, SettingsSheetEvent, string, string | undefined]> = [
+    ["closed", { type: "open" }, "open", undefined],
+    ["open", { type: "open" }, "open", "already-open"],
+    ["open", { type: "close" }, "closed", undefined],
+    ["closed", { type: "close" }, "closed", "already-closed"],
+    ["closed", { type: "toggle" }, "open", undefined],
+    ["open", { type: "toggle" }, "closed", undefined],
+    ["open", { type: "facts", open: false }, "closed", undefined],
+    ["closed", { type: "facts", open: true }, "open", undefined],
+  ];
+  for (const [state, event, next, error] of sheetRows) {
+    const step = sheetMachine.transition(state, event);
+    expect(step.state).toBe(next);
+    if (error === undefined) expect(step.error).toBeUndefined();
+    else expect(step.error).toBe(error);
+  }
+
+  // fold: collapsed/expanded via set/facts/toggle.
+  const foldRows: Array<[typeof foldMachine.initial, SettingsFoldEvent, string]> = [
+    ["collapsed", { type: "set", open: true }, "expanded"],
+    ["expanded", { type: "set", open: false }, "collapsed"],
+    ["collapsed", { type: "toggle" }, "expanded"],
+    ["expanded", { type: "toggle" }, "collapsed"],
+    ["collapsed", { type: "facts", open: true }, "expanded"],
+  ];
+  for (const [state, event, next] of foldRows) expect(foldMachine.transition(state, event).state).toBe(next);
+
+  // toggle: off/on via set/facts/toggle.
+  const toggleRows: Array<[typeof toggleMachine.initial, SettingsToggleEvent, string]> = [
+    ["off", { type: "set", value: true }, "on"],
+    ["on", { type: "set", value: false }, "off"],
+    ["off", { type: "toggle" }, "on"],
+    ["on", { type: "toggle" }, "off"],
+    ["off", { type: "facts", value: true }, "on"],
+  ];
+  for (const [state, event, next] of toggleRows) expect(toggleMachine.transition(state, event).state).toBe(next);
+
+  // action: idle/busy/error + effects/rejections.
+  expect(settingsActionStateOf(false, false)).toBe("idle");
+  expect(settingsActionStateOf(true, false)).toBe("busy");
+  expect(settingsActionStateOf(false, true)).toBe("error");
+  const begin = actionMachine.transition("idle", { type: "begin" });
+  expect(begin.state).toBe("busy");
+  expect(begin.effects?.[0]?.type).toBe("run-action");
+  expect(actionMachine.transition("busy", { type: "begin" }).error).toBe("busy");
+  expect(actionMachine.transition("busy", { type: "succeed" }).state).toBe("idle");
+  expect(actionMachine.transition("busy", { type: "fail" }).state).toBe("error");
+  expect(actionMachine.transition("idle", { type: "fail" }).error).toBe("not-busy");
+  expect(actionMachine.transition("error", { type: "reset" }).state).toBe("idle");
+  const busyFacts: SettingsActionEvent = { type: "facts", busy: true, error: false };
+  expect(actionMachine.transition("idle", busyFacts).state).toBe("busy");
+
+  // notice: hidden/success/danger + hide.
+  expect(settingsNoticeStateOf(null)).toBe("hidden");
+  expect(settingsNoticeStateOf("success")).toBe("success");
+  expect(settingsNoticeStateOf("danger")).toBe("danger");
+  expect(noticeMachine.transition("hidden", { type: "show", tone: "success" }).state).toBe("success");
+  expect(noticeMachine.transition("success", { type: "show", tone: "danger" }).state).toBe("danger");
+  expect(noticeMachine.transition("danger", { type: "hide" }).state).toBe("hidden");
+  const noticeFacts: SettingsNoticeEvent = { type: "facts", tone: null };
+  expect(noticeMachine.transition("success", noticeFacts).state).toBe("hidden");
+});
+
+test("selection machines: every declared state reachable, reset returns to initial, unknown rejected", () => {
+  const tables: Array<{ machine: WeightMachine<string, { type: string; value?: string }>; states: readonly string[] }> = [
+    { machine: skillsPaneMachine as WeightMachine<string, { type: string; value?: string }>, states: ["installed", "addable"] },
+    { machine: devicesTabMachine as WeightMachine<string, { type: string; value?: string }>, states: ["devices", "sandboxes"] },
+    {
+      machine: providerAddStepMachine as WeightMachine<string, { type: string; value?: string }>,
+      states: ["browse", "endpoint", "credential", "discover", "models", "import", "success"],
+    },
+  ];
+  for (const { machine, states } of tables) {
+    for (const state of states) expect(machine.transition(machine.initial, { type: "select", value: state }).state).toBe(state);
+    expect(machine.transition("browse", { type: "reset" }).state).toBe(machine.initial);
+    expect(machine.transition(machine.initial, { type: "select", value: "not-a-state" }).state).toBe(machine.initial);
+    expect(machine.transition(machine.initial, { type: "nope" }).error).toBe("unknown-event");
+  }
+  expect(navExpandedMachine.initial).toBe("expanded");
+  expect(navExpandedMachine.transition("expanded", { type: "set", count: 0 }).state).toBe("collapsed");
+  expect(navExpandedMachine.transition("collapsed", { type: "facts", count: 2 }).state).toBe("expanded");
+  expect(navExpandedMachine.transition("expanded", { type: "toggle" }).state).toBe("collapsed");
+});
+
+
+test("runtime stores: createSheet/createFold/createToggle/createBusy/createSelection/createNotice drive machines", () => {
+  // Sheet-backed store: set() drives the settings.sheet machine; reading is state.
+  const sheet = createSheet(false);
+  expect(sheet()).toBe(false);
+  sheet.set(true);
+  expect(sheet()).toBe(true);
+  sheet.set(true);
+  expect(sheet()).toBe(true);
+  sheet.set(false);
+  expect(sheet()).toBe(false);
+
+  // Fold-backed store: collapsed until opened; set(false) collapses again.
+  const fold = createFold(false);
+  expect(fold()).toBe(false);
+  fold.set(true);
+  expect(fold()).toBe(true);
+
+  // Toggle-backed store: update maps the current value.
+  const flag = createToggle(false);
+  flag.set(true);
+  expect(flag()).toBe(true);
+  flag.update((v) => !v);
+  expect(flag()).toBe(false);
+
+  // Busy-backed store: true is the action machine's busy state (effects carry).
+  const busy = createBusy();
+  expect(busy()).toBe(false);
+  busy.set(true);
+  expect(busy()).toBe(true);
+  busy.set(false);
+  expect(busy()).toBe(false);
+
+  // Selection store: set selects a known state, unknown stays, reset returns.
+  const pane = createSelection(skillsPaneMachine);
+  expect(pane()).toBe("installed");
+  pane.set("addable");
+  expect(pane()).toBe("addable");
+  pane.reset();
+  expect(pane()).toBe("installed");
+
+  // Keyed store: null = closed (payload dropped); a value = open with payload.
+  const keyed = createKeyed<string>();
+  expect(keyed()).toBeNull();
+  keyed.set("device-a");
+  expect(keyed()).toBe("device-a");
+  keyed.set(null);
+  expect(keyed()).toBeNull();
+
+  // Notice store: the payload is hidden until the settings.notice face shows.
+  const notice = createNotice<string>((value) => (value.startsWith("boom") ? "danger" : "success"));
+  expect(notice()).toBeNull();
+  notice.set("已复制到剪贴板");
+  expect(notice()).toBe("已复制到剪贴板");
+  notice.set(null);
+  expect(notice()).toBeNull();
 });

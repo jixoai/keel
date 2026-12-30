@@ -1,0 +1,33 @@
+// Settings domain transient controller inputs (issue #717 cleanup lane).
+//
+// The visible settings faces are machine states (`weights/settings/*.machine.ts`)
+// read through `createWeightController` / `createDerivedWeightController`. What
+// stays here is *transient input data* the machines derive facts from: a form
+// draft field, a query/picker text, a draft payload object, a guard record.
+// The declarations live inside the scanned `weights/` root (never a `data/`
+// module), and the one cell factory carries the doctrine's reasoned
+// `allow-weight-bare-signal` exemption (docs/UI-COMPOSITION.md §6), same as
+// `weights/board/ui-state.ts` and `weights/books/ui-state.ts`.
+import { signal } from "nsh";
+
+/** Callable controller-input cell: `cell()` reads, `cell.set(value)` writes,
+ * `cell.update(fn)` maps. */
+export type SettingsCell<T> = (() => T) & {
+  readonly set: (value: T) => void;
+  readonly update: (fn: (value: T) => T) => void;
+};
+
+/** One callable controller-input cell. Per-mount calls create a fresh cell,
+ * mirroring the component-local drafts the screens held before the cleanup. */
+export function createCell<T>(initial: T): SettingsCell<T> {
+  // ui-composition: allow-weight-bare-signal per-mount Weight controller input cell; the visible face is the owning settings machine state
+  const value = signal<T>(initial);
+  const cell = function (): T {
+    return value();
+  } as SettingsCell<T>;
+  Object.assign(cell, {
+    set: (next: T) => value.set(next),
+    update: (fn: (value: T) => T) => value.set(fn(value())),
+  });
+  return cell;
+}

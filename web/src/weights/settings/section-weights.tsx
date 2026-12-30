@@ -1,7 +1,8 @@
-// Section Weights — each composes the production settings section through the
-// domain bridge (`./sections.ts`) and projects its pure machine state from the
-// store's real facts (issue #717). No local signal, no copied UI: the machine
-// owns the state derivation, the component only reads `state()`.
+// Section Weights — each composes the production settings section (the moved
+// `./screen.tsx` / `./*-panel.tsx` panels inside this domain) and projects its
+// pure machine state from the store's real facts (issue #717). No local signal,
+// no copied UI: the machine owns the state derivation, the component only
+// reads `state()`.
 import { store } from "../../data/store";
 import { can, canAny, permissionsLoaded } from "../../data/permissions";
 import { botAccess } from "../../data/bots";
@@ -19,19 +20,18 @@ import {
   AccountSection,
   AppearanceSection,
   CapabilitiesSection,
-  CheckpointsSection,
-  DevicesSection,
   GeneralSection,
   PluginsSection,
   ShortcutsSection,
-  SkillsSection,
-  StorageSection,
   TeamAccessSection,
   capabilitiesState,
-  devicesState,
   teamAccessRequestedFor,
   teamPageFailure,
-} from "./sections";
+} from "./screen";
+import { CheckpointsSection } from "./checkpoints-panel";
+import { DevicesSection, devicesState } from "./devices-panel";
+import { SkillsSection } from "./skills-panel";
+import { StorageSection } from "./storage-panel";
 
 const STATE_MARKER = (weight: string, state: string) => (
   <StateMarker testID={`weight-settings-${weight}-state-${state}`} state={state} />
