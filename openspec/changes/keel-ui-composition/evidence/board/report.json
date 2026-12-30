@@ -275,7 +275,10 @@
     "i18n": "violations 2881 (baseline 2881, fresh 0, resolved 0, structural 0)",
     "uiAlignment": "clean",
     "kitLints": "kit-size-lint / kit-icon-lint / kit-imports clean",
-    "gitDiffCheck": "clean"
+    "gitDiffCheck": "clean",
+    "boardWebTarget": "15 passed, 0 failed (incl. WEB: 320 同步 lag wrap)",
+    "appShellS2aTui": "12 passed, 0 failed (CI flake not reproduced locally)",
+    "lagFix": "single board-sync-lag-<key> container wraps all lag lines (no duplicate testID)"
   },
   "uncovered": [],
   "risks": [
@@ -284,5 +287,5 @@
     "Remaining board transients in weights/board/ui-state.ts (draft text, queue cursor, project retry token, focus flag, restore payloads) are input values, not rendered faces; each carries a reasoned allow-weight-bare-signal inline exemption (34 exemptions).",
     "Queue Filters sheet controls (five Selects/archive/reset) and manage-list archive/owner add-remove still call store/query actions directly; the primary tabs/chips/keyboard filter-state and button-level overlays dispatch through the queue/sheet/automation machines."
   ],
-  "codeCommit": "21e8c94f3603efe8a44d6622f4641d260b44fcad"
+  "codeCommit": "d35aa3e5eef9a90b9dcf2d2076107c16aa4ba64f"
 }

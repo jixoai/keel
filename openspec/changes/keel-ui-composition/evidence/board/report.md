@@ -2,7 +2,7 @@
 
 - Branch: `refactor/weights-board`
 - Base commit: `121365683722117f547bbd1f26823a2fc9acd242` (doctrine #720 + #714/#716)
-- Code commit: `21e8c94f3603efe8a44d6622f4641d260b44fcad` (rebased onto `1dcbda10e` #727 workspace-nav)
+- Code commit: `d35aa3e5eef9a90b9dcf2d2076107c16aa4ba64f` (rebased onto `1dcbda10e` #727 workspace-nav)
 - Domain: `board` (14 Weights / 14 pure machines / 128 states)
 - Generated: 2026-12-30
 
@@ -59,6 +59,8 @@
 - `nsh test --target tui src/screens/board/{runtime.test.ts,board.i18n.test.tsx,filter-close.test.ts}` → 14 passed, 0 failed
 - `nsh test --target tui src/embed/{board-view.tui.test.tsx,board-view.store.test.tsx,board-view.smoke.tui.test.tsx,board-runtime.test.ts}` → 72 passed, 0 failed
 - `node scripts/ui-composition-lint.mjs --self-test` → PASS (11 rules)
+- `nsh test --target web src/screens/board/board.web.test.tsx` → 15 passed, 0 failed (incl. 320 sync lag wrap)
+- `nsh test --target tui src/screens/app-shell-s2a.tui.test.tsx` → 12 passed, 0 failed (CI flake not reproduced locally)
 - `node scripts/ui-composition-lint.mjs --web web` → `0 新增违例（基线 360 条，扫描 214 文件 = 69 屏幕 + 145 Weight 文件；已注册 80 个 Weight；说明豁免 47 条）`; board entries 58→0 (baseline 418→360, +0/-58)
 - `node scripts/gen-weight-registry.mjs --check` → `up to date (6 domain(s): board, books, example, settings, workspace-chat, workspace-nav)`
 - `node scripts/ui-doctrine-lint.mjs --web web` → `0 新增违例（基线 570 条，扫描 422 文件；说明豁免 11 条）`; board entries removed 6 (576→570, +0/-6)
