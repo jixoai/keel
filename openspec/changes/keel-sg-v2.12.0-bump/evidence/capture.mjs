@@ -71,7 +71,10 @@ const sha256 = (data) => createHash("sha256").update(data).digest("hex");
 const shaFile = (file) => sha256(fs.readFileSync(file));
 const git = (cmdArgs) => execFileSync("git", ["-C", ROOT, ...cmdArgs], { encoding: "utf8" }).trim();
 const gitHead = git(["rev-parse", "HEAD"]);
-const gitStatus = git(["status", "--porcelain"]).split("\n").filter(Boolean).filter((line) => !line.slice(3).trim().startsWith("openspec/changes/keel-sg-v2.12.0-bump/evidence/"));
+// The evidence output dir is tracked from the previous run (capture rewrites
+// it); exclude that one directory so a clean capture records no dirty tracked
+// source. Every other tracked modification stays in the report.
+const gitStatus = git(["status", "--porcelain"]).split("\n").filter(Boolean).filter((line) => !line.includes("openspec/changes/keel-sg-v2.12.0-bump/evidence/"));
 const MIME = { ".html": "text/html; charset=utf-8", ".js": "application/javascript", ".css": "text/css", ".wasm": "application/wasm", ".json": "application/json", ".png": "image/png", ".svg": "image/svg+xml" };
 const server = createServer((req, res) => {
   try {
