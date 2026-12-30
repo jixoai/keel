@@ -1,52 +1,61 @@
 {
-  "change": "keel-sg-v2.13.0-bump",
+  "change": "keel-sg-v2.13.1-bump",
   "issue": "jixoai/keel#746",
-  "runId": "20261231-sg-v2.13.0",
-  "generatedAt": "2026-12-30T22:16:55.392Z",
-  "sourceCommit": "0f492d75f695b499f369b5fed5a11024e09c4932",
+  "runId": "20261231-sg-v2.13.1",
+  "generatedAt": "2026-12-30T23:14:20.662Z",
+  "sourceCommit": "d455a3e1ab41a82dc401a4bcf65ed48318bf436c",
   "sourceDirty": [],
   "dist": {
     "path": "/tmp/keel-preview-v213/Keel",
     "indexSha256": "d624d7e25554a58e67e4f93b8d10d1a63a41f39677b552211acb8801c0ad4751"
   },
-  "sgPin": "379cf1c6b3700feaf0e67f97bdcc862da8176c7c",
+  "sgPin": "989bed52c954e6d1fd733fc3e087e787440dc866",
   "checks": [
     {
-      "name": "pin: submodule HEAD is 379cf1c6b3700feaf0e67f97bdcc862da8176c7c",
+      "name": "pin: submodule HEAD is 989bed52c954e6d1fd733fc3e087e787440dc866",
       "ok": true,
       "detail": {
-        "sgHead": "379cf1c6b3700feaf0e67f97bdcc862da8176c7c"
+        "sgHead": "989bed52c954e6d1fd733fc3e087e787440dc866"
       }
     },
     {
-      "name": "pin: annotated tag object 6562936b...",
+      "name": "pin: annotated tag object df0bbca7...",
       "ok": true,
       "detail": {
-        "sgTagObject": "6562936b78a30e7f54a09f206c00d97670addba9",
+        "sgTagObject": "df0bbca7f7db6ea6b34206a074eea20312699501",
         "sgTagType": "tag"
       }
     },
     {
-      "name": "pin: SG_VERSION 2.13.0",
+      "name": "pin: SG_VERSION 2.13.1",
       "ok": true,
       "detail": {
-        "sgVersion": "2.13.0"
+        "sgVersion": "2.13.1"
       }
     },
     {
-      "name": "pin: nsh.json version 2.13.0",
+      "name": "pin: nsh.json version 2.13.1",
       "ok": true,
       "detail": {
-        "sgNshVersion": "2.13.0"
+        "sgNshVersion": "2.13.1"
       }
     },
     {
-      "name": "pin: delta 6 commits / 38 files +1179/−302",
+      "name": "pin: cumulative delta 17 commits / 65 files +3296/−558",
       "ok": true,
       "detail": {
-        "deltaCommits": 6,
-        "deltaFiles": 38,
-        "deltaShort": "38 files changed, 1179 insertions(+), 302 deletions(-)"
+        "deltaCommits": 17,
+        "deltaFiles": 65,
+        "deltaShort": "65 files changed, 3296 insertions(+), 558 deletions(-)"
+      }
+    },
+    {
+      "name": "pin: sg-v2.13.0..sg-v2.13.1 src/sg product diff is only version.ts",
+      "ok": true,
+      "detail": {
+        "patchProduct": [
+          "src/sg/version.ts"
+        ]
       }
     },
     {
@@ -68,6 +77,13 @@
       "ok": true,
       "detail": {
         "empty": true
+      }
+    },
+    {
+      "name": "pin: check-test-practice.mjs present at the pin",
+      "ok": true,
+      "detail": {
+        "path": "third_party/nsh-solid-glass/scripts/check-test-practice.mjs"
       }
     },
     {
@@ -97,99 +113,121 @@
       }
     },
     {
-      "name": "NavStack/1280/dark: PreviewPanel renders the pinned specimen",
+      "name": "gate: check-test-practice --self-test passes",
+      "ok": true,
+      "detail": {
+        "code": 0,
+        "tail": [
+          "ok   root: a missing root or a file root is not a directory (exit 2)",
+          "check-test-practice self-test: 31 checks passed"
+        ]
+      }
+    },
+    {
+      "name": "gate: check-test-practice --root . is clean",
+      "ok": true,
+      "detail": {
+        "code": 0,
+        "out": "test practice: clean — 258 test files under /private/tmp/keel-sg-v2.13.0-bump, one app per test (1 sg public-layer copy skipped: third_party/nsh-solid-glass)"
+      }
+    },
+    {
+      "name": "NavStack/1280/dark: PreviewPanel + bounded bay, no missing renderer",
       "ok": true,
       "detail": {
         "panel": true,
         "bay": true,
         "bayHeight": 268,
-        "missing": false,
-        "text": "Components Preview\n真实组件审查 · 单一组件卡\n审查\n全部\nPages · 页面\nComposites · 复合组件\nComponents · 组件\nKeel UI Kit\nComponents Preview\nComponents · 组件 · 61 项 · Keel-Weights 110 条\ndark\n深链 ?entry=&variant=&state=&theme= ·"
+        "missing": false
       }
     },
     {
-      "name": "NavStack/1280/light: PreviewPanel renders the pinned specimen",
+      "name": "NavStack/1280/light: PreviewPanel + bounded bay, no missing renderer",
       "ok": true,
       "detail": {
         "panel": true,
         "bay": true,
         "bayHeight": 268,
-        "missing": false,
-        "text": "Components Preview\n真实组件审查 · 单一组件卡\n审查\n全部\nPages · 页面\nComposites · 复合组件\nComponents · 组件\nKeel UI Kit\nComponents Preview\nComponents · 组件 · 61 项 · Keel-Weights 110 条\nlight\n深链 ?entry=&variant=&state=&theme= "
+        "missing": false
       }
     },
     {
-      "name": "NavStack/390/dark: PreviewPanel renders the pinned specimen",
+      "name": "NavStack/390/dark: PreviewPanel + bounded bay, no missing renderer",
       "ok": true,
       "detail": {
         "panel": true,
         "bay": true,
         "bayHeight": 268,
-        "missing": false,
-        "text": "Components Preview\nComponents · 组件 · 61 项 · Keel-Weights 110 条\ndark\n深链 ?entry=&variant=&state=&theme= · 权重分组 6 个域\n61 / 61 项\n组件\nNavStack\nVARIANT / 变体 (1)\nno-variants\nSTATE / 映射状态 (7)\ndefault\nNavStack\nC"
+        "missing": false
       }
     },
     {
-      "name": "NavStack/390/light: PreviewPanel renders the pinned specimen",
+      "name": "NavStack/390/light: PreviewPanel + bounded bay, no missing renderer",
       "ok": true,
       "detail": {
         "panel": true,
         "bay": true,
         "bayHeight": 268,
-        "missing": false,
-        "text": "Components Preview\nComponents · 组件 · 61 项 · Keel-Weights 110 条\nlight\n深链 ?entry=&variant=&state=&theme= · 权重分组 6 个域\n61 / 61 项\n组件\nNavStack\nVARIANT / 变体 (1)\nno-variants\nSTATE / 映射状态 (7)\ndefault\nNavStack\n"
+        "missing": false
       }
     },
     {
-      "name": "NavPage/1280/dark: PreviewPanel renders the pinned specimen",
+      "name": "NavPage/1280/dark: PreviewPanel + bounded bay, no missing renderer",
       "ok": true,
       "detail": {
         "panel": true,
         "bay": true,
         "bayHeight": 170,
-        "missing": false,
-        "text": "Components Preview\n真实组件审查 · 单一组件卡\n审查\n全部\nPages · 页面\nComposites · 复合组件\nComponents · 组件\nKeel UI Kit\nComponents Preview\nComponents · 组件 · 61 项 · Keel-Weights 110 条\ndark\n深链 ?entry=&variant=&state=&theme= ·"
+        "missing": false
       }
     },
     {
-      "name": "NavPage/1280/light: PreviewPanel renders the pinned specimen",
+      "name": "NavPage/1280/light: PreviewPanel + bounded bay, no missing renderer",
       "ok": true,
       "detail": {
         "panel": true,
         "bay": true,
         "bayHeight": 170,
-        "missing": false,
-        "text": "Components Preview\n真实组件审查 · 单一组件卡\n审查\n全部\nPages · 页面\nComposites · 复合组件\nComponents · 组件\nKeel UI Kit\nComponents Preview\nComponents · 组件 · 61 项 · Keel-Weights 110 条\nlight\n深链 ?entry=&variant=&state=&theme= "
+        "missing": false
       }
     },
     {
-      "name": "NavPage/390/dark: PreviewPanel renders the pinned specimen",
+      "name": "NavPage/390/dark: PreviewPanel + bounded bay, no missing renderer",
       "ok": true,
       "detail": {
         "panel": true,
         "bay": true,
         "bayHeight": 170,
-        "missing": false,
-        "text": "Components Preview\nComponents · 组件 · 61 项 · Keel-Weights 110 条\ndark\n深链 ?entry=&variant=&state=&theme= · 权重分组 6 个域\n61 / 61 项\n组件\nNavPage\nVARIANT / 变体 (1)\nno-variants\nSTATE / 映射状态 (7)\ndefault\nNavPage\nCom"
+        "missing": false
       }
     },
     {
-      "name": "NavPage/390/light: PreviewPanel renders the pinned specimen",
+      "name": "NavPage/390/light: PreviewPanel + bounded bay, no missing renderer",
       "ok": true,
       "detail": {
         "panel": true,
         "bay": true,
         "bayHeight": 170,
-        "missing": false,
-        "text": "Components Preview\nComponents · 组件 · 61 项 · Keel-Weights 110 条\nlight\n深链 ?entry=&variant=&state=&theme= · 权重分组 6 个域\n61 / 61 项\n组件\nNavPage\nVARIANT / 变体 (1)\nno-variants\nSTATE / 映射状态 (7)\ndefault\nNavPage\nCo"
+        "missing": false
       }
     }
   ],
   "summary": {
-    "total": 20,
-    "passed": 20,
+    "total": 24,
+    "passed": 24,
     "failed": 0,
     "errors": []
+  },
+  "testPractice": {
+    "selfTest": {
+      "code": 0,
+      "out": "ok   good: one open per test\nok   good: for loop declares one test per page\nok   good: forEach loop declares one test per page\nok   good: beforeEach opens once per test\nok   good: describe block with one open per test\nok   good: comments, strings, template names and prose mentioning open( are ignored\nok   good: regex literal containing open( does not count\nok   good: member calls named open and non-looping map are ignored\nok   good: a module-level helper that opens is allowed (direct scan boundary)\nok   good: afterEach with no open is allowed\nok   bad: test with two opens\nok   bad: test with a loop of opens\nok   bad: test with .forEach(async ...) open\nok   bad: test with .map(async ...) open\nok   bad: module-scope loop calling open directly\nok   bad: while loop inside a test\nok   bad: do-while loop inside a test\nok   bad: for await loop inside a test\nok   bad: reduce callback with open\nok   bad: helper function looping over opens\nok   bad: beforeAll open\nok   bad: afterAll open\nok   bad: beforeEach with two opens\nok   bad: it with two opens\nok   bad: test.only with two opens\nok   bad: test declaring tests in a loop but with two opens in one test\nok   rules combine and loop-declared tests stay clean\nok   root: a good consumer root passes\nok   root: a multi-open consumer test fails naming file and test\nok   root: an sg public-layer copy and ignored dirs are skipped\nok   root: a missing root or a file root is not a directory (exit 2)\ncheck-test-practice self-test: 31 checks passed"
+    },
+    "root": {
+      "code": 0,
+      "out": "test practice: clean — 258 test files under /private/tmp/keel-sg-v2.13.0-bump, one app per test (1 sg public-layer copy skipped: third_party/nsh-solid-glass)"
+    },
+    "scanned": "258"
   },
   "previewResults": [
     {
@@ -201,7 +239,7 @@
       "bay": true,
       "bayHeight": 268,
       "missing": false,
-      "text": "Components Preview\n真实组件审查 · 单一组件卡\n审查\n全部\nPages · 页面\nComposites · 复合组件\nComponents · 组件\nKeel UI Kit\nComponents Preview\nComponents · 组件 · 61 项 · Keel-Weights 110 条\ndark\n深链 ?entry=&variant=&state=&theme= ·"
+      "bodyText": "Components Preview\n真实组件审查 · 单一组件卡\n审查\n全部\nPages · 页面\nComposites · 复合组件\nComponents · 组件\nKeel UI Kit\nComponents Preview\nComp"
     },
     {
       "entry": "NavStack",
@@ -212,7 +250,7 @@
       "bay": true,
       "bayHeight": 268,
       "missing": false,
-      "text": "Components Preview\n真实组件审查 · 单一组件卡\n审查\n全部\nPages · 页面\nComposites · 复合组件\nComponents · 组件\nKeel UI Kit\nComponents Preview\nComponents · 组件 · 61 项 · Keel-Weights 110 条\nlight\n深链 ?entry=&variant=&state=&theme= "
+      "bodyText": "Components Preview\n真实组件审查 · 单一组件卡\n审查\n全部\nPages · 页面\nComposites · 复合组件\nComponents · 组件\nKeel UI Kit\nComponents Preview\nComp"
     },
     {
       "entry": "NavStack",
@@ -223,7 +261,7 @@
       "bay": true,
       "bayHeight": 268,
       "missing": false,
-      "text": "Components Preview\nComponents · 组件 · 61 项 · Keel-Weights 110 条\ndark\n深链 ?entry=&variant=&state=&theme= · 权重分组 6 个域\n61 / 61 项\n组件\nNavStack\nVARIANT / 变体 (1)\nno-variants\nSTATE / 映射状态 (7)\ndefault\nNavStack\nC"
+      "bodyText": "Components Preview\nComponents · 组件 · 61 项 · Keel-Weights 110 条\ndark\n深链 ?entry=&variant=&state=&theme= · 权重分组 6 个域\n61 / 6"
     },
     {
       "entry": "NavStack",
@@ -234,7 +272,7 @@
       "bay": true,
       "bayHeight": 268,
       "missing": false,
-      "text": "Components Preview\nComponents · 组件 · 61 项 · Keel-Weights 110 条\nlight\n深链 ?entry=&variant=&state=&theme= · 权重分组 6 个域\n61 / 61 项\n组件\nNavStack\nVARIANT / 变体 (1)\nno-variants\nSTATE / 映射状态 (7)\ndefault\nNavStack\n"
+      "bodyText": "Components Preview\nComponents · 组件 · 61 项 · Keel-Weights 110 条\nlight\n深链 ?entry=&variant=&state=&theme= · 权重分组 6 个域\n61 / "
     },
     {
       "entry": "NavPage",
@@ -245,7 +283,7 @@
       "bay": true,
       "bayHeight": 170,
       "missing": false,
-      "text": "Components Preview\n真实组件审查 · 单一组件卡\n审查\n全部\nPages · 页面\nComposites · 复合组件\nComponents · 组件\nKeel UI Kit\nComponents Preview\nComponents · 组件 · 61 项 · Keel-Weights 110 条\ndark\n深链 ?entry=&variant=&state=&theme= ·"
+      "bodyText": "Components Preview\n真实组件审查 · 单一组件卡\n审查\n全部\nPages · 页面\nComposites · 复合组件\nComponents · 组件\nKeel UI Kit\nComponents Preview\nComp"
     },
     {
       "entry": "NavPage",
@@ -256,7 +294,7 @@
       "bay": true,
       "bayHeight": 170,
       "missing": false,
-      "text": "Components Preview\n真实组件审查 · 单一组件卡\n审查\n全部\nPages · 页面\nComposites · 复合组件\nComponents · 组件\nKeel UI Kit\nComponents Preview\nComponents · 组件 · 61 项 · Keel-Weights 110 条\nlight\n深链 ?entry=&variant=&state=&theme= "
+      "bodyText": "Components Preview\n真实组件审查 · 单一组件卡\n审查\n全部\nPages · 页面\nComposites · 复合组件\nComponents · 组件\nKeel UI Kit\nComponents Preview\nComp"
     },
     {
       "entry": "NavPage",
@@ -267,7 +305,7 @@
       "bay": true,
       "bayHeight": 170,
       "missing": false,
-      "text": "Components Preview\nComponents · 组件 · 61 项 · Keel-Weights 110 条\ndark\n深链 ?entry=&variant=&state=&theme= · 权重分组 6 个域\n61 / 61 项\n组件\nNavPage\nVARIANT / 变体 (1)\nno-variants\nSTATE / 映射状态 (7)\ndefault\nNavPage\nCom"
+      "bodyText": "Components Preview\nComponents · 组件 · 61 项 · Keel-Weights 110 条\ndark\n深链 ?entry=&variant=&state=&theme= · 权重分组 6 个域\n61 / 6"
     },
     {
       "entry": "NavPage",
@@ -278,7 +316,7 @@
       "bay": true,
       "bayHeight": 170,
       "missing": false,
-      "text": "Components Preview\nComponents · 组件 · 61 项 · Keel-Weights 110 条\nlight\n深链 ?entry=&variant=&state=&theme= · 权重分组 6 个域\n61 / 61 项\n组件\nNavPage\nVARIANT / 变体 (1)\nno-variants\nSTATE / 映射状态 (7)\ndefault\nNavPage\nCo"
+      "bodyText": "Components Preview\nComponents · 组件 · 61 项 · Keel-Weights 110 条\nlight\n深链 ?entry=&variant=&state=&theme= · 权重分组 6 个域\n61 / "
     }
   ],
   "cleanup": {

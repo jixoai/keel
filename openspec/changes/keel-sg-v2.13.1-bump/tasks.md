@@ -88,9 +88,20 @@
       wording → headless `web-extras` test, upstream "latest release" vs HEAD
       wording, evidence check wording softened (does not overclaim).
 - [x] 4.4 Evidence: `openspec/changes/keel-sg-v2.13.1-bump/evidence/capture.mjs`
-      + `evidence/20261231-sg-v2.13.1/{report.json,report.html,screenshots/}`
-      (pin facts, source audit, test-practice gate result, packaged
-      `web/preview-app.tsx` NavStack/NavPage checks); captured on clean head.
+      + `evidence/20261231-sg-v2.13.1/{report.json,report.html,screenshots/}` —
+      **24/24 checks, 0 page errors, 8 PNGs**, captured on clean head
+      `d455a3e1a` (`sourceDirty: []`): pin facts (HEAD `989bed52…`, tag
+      `df0bbca7…`, SG_VERSION/nsh.json 2.13.1, cumulative delta 17/65/+3296−558,
+      patch src/sg product diff only `version.ts`, theme/lint/barrel diffs empty,
+      `check-test-practice.mjs` present); Keel source audit (no product code
+      consumes the narrowed union, renders `native-nav-strip`, passes shell
+      `onBack`, or renders a product `NavPage`); test-practice gate
+      (`--self-test` 31 checks, `--root .` clean — 258 files, 1 sg copy skipped);
+      packaged `web/preview-app.tsx` NavStack/NavPage entries at 1280/390
+      dark/light (PreviewPanel + bounded bay 170..420, no missing renderer).
+      The 8 preview checks are chrome/bay checks only — the specimen body text
+      is not asserted (packaged-web text layout is a pre-existing upstream
+      observation, not this bump's claim).
 - [x] 4.5 `scripts/web-tests-shards.json` regenerated (+ `windows-nav.tui.test.tsx`
       and two tracked auto-assigned `src/weights/books/misc*.test.ts` files;
       244 → 247 files; the test-practice edits add/remove no test file).
