@@ -73,7 +73,7 @@
       + `evidence/20261230-sg-v2.12.0/{report.json,report.html,screenshots/}`
       re-captured on the clean final head (sourceCommit = HEAD, sourceDirty = [],
       `--world-dist` layer-specimen containment + `--canonical-dist` Presentation
-      World window-layer checks); counts in the PR body.
+      World window-layer checks): 188/188 checks, 0 page errors, 36 screenshots.
 
 ## 4. Pin text, smoke test, OpenSpec migration docs
 

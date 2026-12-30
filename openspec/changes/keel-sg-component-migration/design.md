@@ -3915,9 +3915,13 @@ modals (#189, PR #191); ChartStatCard traceable statistics card (#190, PR
   stage; hand-drawn look-alikes removed); non-modal layer entries keep result
   specimens.
 - Default review keeps the host's `preview-panel-scroll` outer scroll while the
-  sg bay owns specimen overflow; verified on packaged `web/preview-app.tsx` at
-  1280/390 dark/light (`openspec/changes/keel-sg-v2.12.0-bump/evidence/20261230-sg-v2.12.0/`,
-  138/138 checks, 28 screenshots).
+  sg bay owns specimen overflow; verified on packaged `web/preview-app.tsx`,
+  the canonical World player and the canonical five-player page at 1280/390
+  dark/light (`openspec/changes/keel-sg-v2.12.0-bump/evidence/20261230-sg-v2.12.0/`,
+  188/188 checks, 36 screenshots; canvas modal checks scoped to
+  `section=components` because the full eight-group world hits a pre-existing
+  base nsh reactive-update limit; protocol timers replace the previous
+  layoutTick reactive loop).
 - Tests: `web/kit/ComponentsCanvas.test.tsx` (all three contained + close),
   `web/kit/preview/overlay-control.test.ts` (toolbar open → stage grows/panel
   inside), `web/kit/preview/canvas/layer-specimens.test.tsx` +

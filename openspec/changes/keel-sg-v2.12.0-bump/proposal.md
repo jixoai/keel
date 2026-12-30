@@ -80,9 +80,12 @@ outside the canvas viewport/card (jixoai/keel#737).
   - A forced `?overlay=Dialog|AlertDialog|Sheet:open` on first paint (and the
     toolbar 打开 action) focuses the owning card so the contained layer is in
     view: `centerOnCard` gains a modal mode that aligns the card's bottom when
-    the card is taller than the viewport, and re-centers a bounded number of
-    times while the stage grows the card. Manual camera moves are preserved
-    after that.
+    the card is taller than the viewport, and re-centers through a bounded timer
+    schedule (`0/80/200/450/900 ms`, cleared on manual camera moves, pinch,
+    scale, fit and reset) while the stage grows the card. First-paint focus is
+    triggered from the layout callbacks (not a reactive effect) so the camera
+    write cannot feed back into an nsh reactive-update loop. Manual camera moves
+    are preserved after that.
   - `web/kit/preview/canvas/layer-specimens.tsx` (main canvas cards in the
     canonical World player) replaces the hand-drawn `dialogCard` look-alikes
     for Dialog / AlertDialog / Sheet with the real Keel adapters rendered with
@@ -111,11 +114,18 @@ outside the canvas viewport/card (jixoai/keel#737).
 - **OpenSpec current-pin text**: `keel-sg-component-migration` (design header,
   proposal, tasks X.30, s3-b0-* docs, spec), `keel-native-header-actions/design.md`.
 - **Evidence**: `openspec/changes/keel-sg-v2.12.0-bump/evidence/capture.mjs` +
-  `evidence/20261230-sg-v2.12.0/` (report.json/report.html + 28 screenshots):
-  138 checks on the packaged `web/preview-app.tsx` at 1280×800 and 390×844,
-  dark/light — bay bounded/scrollable, outer scroll scrolls, every
-  Dialog/AlertDialog/Sheet role node is inside its canvas card stage and
-  viewport and not in `.nsh-modal`, and canvas card bodies scroll.
+  `evidence/20261230-sg-v2.12.0/` (report.json/report.html + 36 screenshots):
+  188 checks on the packaged `web/preview-app.tsx`, the canonical World player
+  and the canonical five-player page at 1280×800 and 390×844, dark/light —
+  capsule bay bounded/scrollable (tall entries overflow, SettingsScreen natural
+  no-overflow control), outer scroll scrolls, every Dialog/AlertDialog/Sheet
+  role node is inside its canvas card 220 pt stage and viewport and not in
+  `.nsh-modal` (canvas modal checks scoped to `section=components`; the full
+  eight-group world hits a pre-existing base nsh reactive-update limit, not
+  introduced here), the canonical World player layer-specimen stages are 220 pt
+  with role+panel inside (no clipping, no `.nsh-modal`), the Presentation World
+  opens the real `.nsh-modal` window layer with no `canvas-overlay-stage-*`,
+  and canvas card bodies scroll.
 
 ## Known boundaries / residual
 
