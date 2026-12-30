@@ -47,6 +47,30 @@ const openReady = async () => {
   return app;
 };
 
+test("session refresh: opening a session whose snapshot carries a control event keeps rows and issues no list read", async () => {
+  const app = await openReady();
+  const before = stateOf(app);
+  expect(before.rows).toEqual(["s-refresh-work", "s-refresh-other"]);
+  expect(before.kept).toEqual(["s-refresh-work", "s-refresh-other"]);
+  expect(app.texts().join("\n")).toContain("等待确认");
+
+  // `s-refresh-work`'s snapshot carries an open `decision` control event.
+  // Opening it must apply that fact locally without scheduling the 600ms list
+  // refresh, without rewriting the row (its badge was already derived from
+  // the listing tail), and without showing a skeleton.
+  await app.press("id:session-row-s-refresh-work");
+  await waitUntil(() => stateOf(app).activeId === "s-refresh-work", "the decision session to open");
+  await new Promise((resolve) => setTimeout(resolve, 800));
+  await app.host.send("session-refresh:tick");
+  const after = stateOf(app);
+  expect(after.activeId).toBe("s-refresh-work");
+  expect(after.listReads).toBe(before.listReads);
+  expect(after.sessionsWrites).toBe(before.sessionsWrites);
+  expect(after.kept).toEqual(["s-refresh-work", "s-refresh-other"]);
+  expect(app.shows("id:work-navigation-loading")).toBe(false);
+  expect(app.texts().join("\n")).toContain("等待确认");
+}, 60_000);
+
 test("session refresh: clicking a session keeps list identity, issues no list read, no skeleton", async () => {
   const app = await openReady();
   const before = stateOf(app);

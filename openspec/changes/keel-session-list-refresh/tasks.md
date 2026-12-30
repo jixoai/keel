@@ -17,11 +17,16 @@
 
 ## 2. Snapshot replay must not reload the list
 
-- [x] 2.1 `web/src/data/core.ts` tap passes an origin (`snapshot` | `live`) to
-      `onEvent`; snapshot control replay calls it with `snapshot`.
+- [x] 2.1 `web/src/data/core.ts` tap passes an origin (`snapshot` | `live` |
+      `history`) to `onEvent`; cursor-less tail pages replay as `snapshot`,
+      `loadOlder`/`loadNewer` pages (`before`/`after` cursor) as `history`.
 - [x] 2.2 `store.openSession`'s attach callback forwards the origin to
-      `onLiveEvent(event, origin)`; snapshot origin applies local control facts
-      but does not `scheduleRefresh()`. Live origin unchanged.
+      `onLiveEvent(event, origin)`; `history` returns early (no control fact
+      applied), `snapshot` applies local control facts without
+      `scheduleRefresh()`. Live origin unchanged.
+- [x] 2.3 Terminal approval Enter takes the active card over a pointer-focused
+      row (`overFocused: "pointer"` on the card's Enter binding), so stable row
+      identity does not leave Enter pressing the source row.
 
 ## 3. Tests (non-vacuous)
 
@@ -37,11 +42,19 @@
       object identity, issues zero `/v1/sessions` reads, shows no
       `work-navigation-loading`; a negative control shows the baseline fails.
 - [x] 3.5 Unit: `enrich` does not repeat tail reads for an unchanged row.
+- [x] 3.6 P1 regression: `loadOlder` stale `session.frozen` does not freeze an
+      unfrozen session; a historic open `decision` is not applied.
+- [x] 3.7 P2 regressions: empty account writes nothing; return-row re-enrich;
+      frozen snapshot open has no row rebuild; TUI snapshot-control open.
+- [x] 3.8 Terminal approval keyboard: pointer press on a row, then Down/Enter
+      on the open approval card answers (conversation.tui.test.tsx).
 
 ## 4. Verification and evidence
 
 - [x] 4.1 Measure before/after counts (list reads, `sessions` ticks, tail
-      reads, row-object recreation) and record in `evidence/README.md`.
+      reads, row-object recreation) and record in `evidence/README.md`; the
+      baseline is described as independent probes (the new tests import the
+      new helpers).
 - [x] 4.2 Gates: `cd web && nsh check`; targeted `nsh test --target tui`
       (work-navigation, session-list, store data tests, workspace-nav);
       composition/doctrine/alignment/table-columns/i18n lint, weight registry

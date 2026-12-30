@@ -52,9 +52,14 @@ Semantics:
   equal, reuse the current row object; otherwise use the merged object.
 - New rows (unknown ids) are sorted newest first and prepended, as today; a
   current row absent from the listing is dropped (counts as a change).
+- An empty current list folded with an empty listing returns `current`, so an
+  empty account writes nothing (PR #751 P2-1).
 - If no row was replaced or dropped and no row was added, return the **same
   array reference**; the caller then skips `sessions.set`. Otherwise return a
   new array with unchanged rows as the same references.
+- `mergeSessions` prunes the enrichment memo for session ids no longer listed,
+  so a row that returns with the same `lastSeq` is enriched again and the memo
+  stays bounded by the visible row set (PR #751 P2-2).
 
 `mergeSessions` becomes: `const next = mergeSessionRows(this.sessions(), incoming);
 if (next !== this.sessions()) this.commitSessions(next);` then
@@ -93,19 +98,43 @@ other keys → no row re-run; only the patched row's item signal changes.
 `undefined` (never enriched) and `false` are the same "not waiting" fact for
 that write.
 
-### 3. Snapshot control replay must not schedule a list refresh
+### 3. Snapshot control replay: origins and history exclusion
 
-`CoreEngine.attach(source, partials, onEvent)` gives the store no way to tell
-a snapshot-replayed control event from a live stream frame. Change the tap to
-pass an origin discriminator: extend the internal tap callback signature to
-`(event, origin: "snapshot" | "live")`. `SNAPSHOT_CONTROL_KINDS` replay passes
-`"snapshot"`, `stream.onEvent` passes `"live"`. In `store.openSession`, the
-attach callback calls `this.onLiveEvent(event, origin)`: `"snapshot"` applies
-the local control facts (freeze/decision/pendingDecision) but does not call
-`scheduleRefresh()`. Live frames keep the 600ms refresh. The `UiEngine`
-interface is untouched (the `attach` method is on `CoreEngine`, not the frozen
-contract); the `addEventListener`-style public contract `onEvent` is the tap's
-own parameter.
+`CoreEngine.attach(source, partials, onEvent)` gives the store no way to tell a
+snapshot-replayed control event from a live stream frame, nor a tail page from
+a scrolled history page. Change the tap to pass an origin discriminator
+`TapOrigin = "snapshot" | "live" | "history"`:
+
+- `range` with no cursor (`before`/`after` absent) is the newest tail page (the
+  initial attach, and the windowed reconnect catch-up): `"snapshot"` — its
+  control facts are the session's current state and apply locally, without
+  `scheduleRefresh()`.
+- `range` with a `before`/`after` cursor is `loadOlder`/`loadNewer`: `"history"`
+  — its control facts are NOT applied. An older page's `session.frozen` is
+  superseded by the tail's newer `session.unfrozen` (PR #751 P1: replaying the
+  old page as live state froze an unfrozen session until reopen), and a
+  historic open `decision` is already resolved.
+- `list` (the legacy non-paged snapshot, and the paged reconnect/gap catch-up
+  after the watermark) passes `"snapshot"`; stream frames pass `"live"`.
+- `store.onLiveEvent(event, origin)` returns early for `"history"`; `"snapshot"`
+  applies the control facts locally without `scheduleRefresh()`; `"live"` keeps
+  the 600ms refresh.
+- The engine subscribe callback skips its `pendingDecision` patch while the
+  view's connection is `connecting` (the pre-hydrate empty view would flip the
+  row's badge false and back, rebuilding the row twice on open).
+- Latent terminal keyboard bug exposed by stable row identity
+  (`web/src/weights/workspace-chat/messages-weight.tsx`): a pointer press on a
+  session row leaves the row's control holding pointer focus, and a plain
+  Enter presses that focused control instead of reaching the approval card's
+  keymap (`overFocused: "pointer"` docs). Before this change the double row
+  rebuild dropped focus, hiding the bug; with the list kept stable the card's
+  `↑↓ 选择 · Enter 确认` Enter did nothing until a click. The approval card's
+  Enter binding now carries `overFocused: "pointer"` (the arrow bindings stay
+  plain), so Return takes the active approval card over a pointer-focused
+  control while the card is open.
+
+The `UiEngine` interface is untouched (the `attach` method is on `CoreEngine`,
+not the frozen contract); the dropped-in `onEvent` parameter is the tap's own.
 
 Alternative considered: drop `scheduleRefresh()` from `onLiveEvent` entirely
 and rely on identity stream/refresh triggers — rejected because a live
@@ -141,21 +170,36 @@ row. For a non-active row where another client opened a decision, the server
   `of` accessor on signal changes and diffs by key — with stable row objects
   the item signals don't write for kept rows.
 
-### 6. `syncActiveFreezeFromList` equality guard
+### 6. Freeze projection equality and reconciliation
 
-`freezeOfSummary` returns new objects; add `sameFreeze(a, b)` shallow compare
-and skip `sessionFreeze.set` when equal.
+`freezeOfSummary` returns new objects; `sameFreeze(a, b)` shallow compare and
+skip `sessionFreeze.set` when equal.
+
+`reconcileFreeze(existing, incoming)` folds an incoming freeze fact onto the
+existing projection before applying it: an unfreeze clears everything; a freeze
+keeps the existing display name/reason when the incoming fact omits them (the
+event payload has no display name; the listing does); a `frozenAt` naming the
+same instant as the existing one keeps the listing's spelling (the event's
+`at` is RFC3339Nano of the commit clock, the listing's `frozenAt` is the stored
+microsecond column — `sameInstant` compares via `instantOf`, millisecond
+precision). `applySessionFreeze` resolves the existing state from the active
+projection (active session) or the list row (other sessions) and applies the
+reconciled state, so opening an already-frozen session's snapshot freeze fact
+is a no-op: no row rebuild and no projection flip (PR #751 P2-3).
 
 ## liustack/sqlite feature audit (scope-relevant; full adoption in #749)
 
 | Surface today | Mechanism on main | Should use | Disposition |
 |---|---|---|---|
-| Session events SSE wakeup (`internal/store/cdc_watch.go`, `internal/httpapi/hub.go`) | `cdc.Watch("events")` + `queue.Follow` per tenant, dedicated OpenCDC handle, `queue.ErrGap`/`cdc.ErrChangesLost` → coarse wake, startup wake, ref-counted watcher, `cdc.Unwatch` on last cancel; `queue.Follow` retention cleanup via orphan lock (`cdc_orphan.go`) | Already the private engine: `cdc` + `queue.Follow`; could narrow with `cdc.UpdateOf`/`cdc.Columns` so change rows carry `session_id` and `published_at` (already decoded from JSON) | Keep; note #749 may fold identity into the same watcher |
-| Identity invalidation SSE (`internal/harnessapi/identity_events.go`, `internal/store/tenant_watch.go`, `identity_bus.go`) | In-process `IdentityEvents` hub + per-tenant `PRAGMA data_version` 200ms probe → `all` frame (coalesced 1/s); handlers publish coarse kinds after writes | `cdc.Watch` per watched identity table (`accounts`, `bots`, `team_bots`, `permission_groups`, `roles`, `profiles`, `sessions`, …) + `queue.Follow` pushing specific kinds with row keys; optionally `cdc.Columns("id")` for delta facts (`sessionId` + `updatedSeq`) so the client can patch the row instead of reloading `GET /v1/sessions` | **Deferred to #749** (its lane deletes PG and migrates the identity bus/probe + jobqueue to cdc/queue). This change only fixes the client to treat `sessions`/`all` refresh as a structural-sharing merge (no visible reload). |
-| Client `GET /v1/sessions` invalidation (`web/src/data/identity-stream.ts`) | Coarse `sessions`/`all` kind → full `refreshSessions()` (now merge-no-op when unchanged) | Delta frames `{kind:"session", sessionId, updatedSeq, lastMessageAt, runStatus, pendingDecision}` from a cdc-driven identity stream → `store.patchSession` for one row; keep full re-read as reconnect catch-up | **Deferred to #749** (contract change + server). Client-side prerequisite (`applySessionPatch`) is the same `patchSession` improved here. |
-| `workNavigation.refreshForEvent()` on `sessions` fact (`web/src/data/work-navigation.ts`) | Re-reads `listProjects`+details and `listSessionPins` whenever `sessions`/`all` fires, even when only a share/archive/pin changed | Split the fact vocabulary (`sessions` vs `pins`/`projects`) so a session-list change does not re-read Projects; or let `cdc` emit table-specific kinds (`session_pins`, `projects`) | Deferred to #749; listed there. No change here (the work-nav refresh only runs on a `sessions`/`all` fact event, never on a session click). |
+| Session events SSE wakeup (`internal/store/cdc_watch.go`, `internal/httpapi/hub.go`) | `cdc.Watch("events")` + `queue.Follow` per tenant, dedicated OpenCDC handle, `queue.ErrGap`/`cdc.ErrChangesLost` → coarse wake, startup wake, ref-counted watcher, `cdc.Unwatch` on last cancel. Open-time orphan cleanup (`cdc_orphan.go`) calls `cdc.List`/`cdc.Unwatch` when no live watcher holds `<tenant-file>.cdc.lock` — it drops triggers left by a SIGKILLed process so `_liustack_queue` cannot grow unread; retention cleanup itself runs inside `queue.Follow`, not in the orphan path. `routeCDCMessage` decodes only `tenant_id`/`session_id` from the change row (`cdc_watch.go:381-405`). | Already the private engine: `cdc` + `queue.Follow`. A later slice could read `session_id`/change columns from the watch record or narrow the trigger, but the routing today does not call `cdc.UpdateOf`/`cdc.Columns` (the watch is installed with no options on the whole `events` table). | Keep; #749 may fold identity into the same watcher. |
+| Identity invalidation SSE (`internal/harnessapi/identity_events.go`, `internal/store/tenant_watch.go`, `identity_bus.go`) | In-process `IdentityEvents` hub + per-tenant `PRAGMA data_version` 200ms probe → `all` frame (coalesced 1/s); handlers publish coarse kinds after writes | `cdc.Watch` per watched identity table with `cdc.Columns(...)` for the delta fields (`accounts`, `bots`, `team_bots`, `permission_groups`, `roles`, `profiles`, `sessions`, …) + `queue.Follow` pushing specific kinds with row keys, so the client can patch a session row instead of reloading `GET /v1/sessions` | **Deferred to #749** (that lane deletes PG and migrates the identity bus/probe to cdc/queue). This change only makes the client treat the existing `sessions`/`all` refresh as a structural-sharing merge (no visible reload). |
+| Client `GET /v1/sessions` invalidation (`web/src/data/identity-stream.ts`) | Coarse `sessions`/`all` kind → full `refreshSessions()` (now a merge no-op when unchanged) | Delta frames `{kind:"session", sessionId, updatedSeq, lastMessageAt, runStatus, pendingDecision}` from a cdc-driven identity stream → `store.patchSession` for one row; keep the full re-read as reconnect catch-up | **Deferred to #749** (contract + server change). The client seam is `patchSession` improved here. |
+| `workNavigation.refreshForEvent()` on `sessions` fact (`web/src/data/work-navigation.ts`) | Re-reads `listProjects`+details and `listSessionPins` whenever `sessions`/`all` fires, even when only a share/archive/pin changed | Split the fact vocabulary (`sessions` vs `pins`/`projects`) so a session-list change does not re-read Projects; or let cdc emit table-specific kinds (`session_pins`, `projects`) | Deferred to #749; no change here (it runs on an invalidation fact, never on a session click). |
 | `workNavigation.ensureLoaded()` initial reads | `listProjects` + `getProjectDetail` per project + `listSessionPins` — N+1 detail reads | Server could return list with detail summary; separate lane | Not this issue. |
-| Identity/Board/jobqueue other row-watch surfaces (`internal/store/identity_bus.go`, `internal/jobqueue/*`, `board` SSE) | In-process bus / custom persistent queue tables / head-poll | `cdc.Watch` + `queue` (Retain/Dead/Requeue) / `replica` | **Deferred to #749** (its scope). |
+| `internal/jobqueue` (`manager.go`) | The bash background-job manager: an in-process goroutine + gbash session per job, durable rows for registration/limits/output/terminal state; a restart cannot re-attach goroutines so recovery converges rows to `interrupted`. It is not a persistent message queue and is not a drop-in `queue` swap. | Separate design if ever: job-row durability could move onto `queue.PublishTx`/`Consume` with a process-bound carrier, but that is a redesign, not a substitution. | **Deferred to #749** — describe as a redesign, not a swap. |
+| Identity/Board/notification buses and other row-watch surfaces (`identity_bus.go`, `internal/harnessapi/hub.go`, board/plugin buses) | In-process buses + head-poll / SSE resume | `cdc.Watch` + `queue` / `replica` (evaluate per surface) | **Deferred to #749** (its adoption track). |
+
+Owner's backend sync ask (cdc/queue-driven delta facts, retiring the probe/self-built buses) is NOT delivered by this change; this lane is the client-side binding/refresh fix. #749 owns the backend migration.
 
 ## Measurement plan
 

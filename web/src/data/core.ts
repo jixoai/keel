@@ -41,11 +41,17 @@ export interface CoreEngineOptions {
   pageTurns?: number;
 }
 
-/** Where a tapped event came from: a snapshot page replay (`snapshot`) or the
- * live committed stream (`live`). Snapshot replay carries control facts the
- * store must apply, but it is a read of existing history: it must not schedule
- * the background session-list refresh a new commit does. */
-export type TapOrigin = "snapshot" | "live";
+/** Where a tapped event came from:
+ * - `OPEN_SNAPSHOT`: the newest tail page read during the initial attach — its
+ *   control facts are the session's current state and apply locally;
+ * - `LIVE`: a committed frame on the live stream — applies locally and
+ *   schedules the background list refresh a new commit deserves;
+ * - `HISTORY`: an older/newer page read while scrolling (`loadOlder`/
+ *   `loadNewer`) or a reconnect catch-up — controls are NOT applied: an older
+ *   page's `session.frozen` is history superseded by the tail's newer
+ *   `session.unfrozen`, and replaying it as current state would freeze an
+ *   unfrozen session until the next reload. */
+export type TapOrigin = "snapshot" | "live" | "history";
 
 export interface CoreEngine extends UiEngine {
   /** Snapshot then subscribe; the core resyncs after every reconnect.
@@ -157,6 +163,8 @@ export function createCoreEngine(sessionId: string, options: CoreEngineOptions =
       const events = await source.list(after, limit);
       for (const event of events) {
         index(event);
+        // A legacy non-paged full-list snapshot is the session's current
+        // state (the first full read), so it keeps applying control facts.
         if (SNAPSHOT_CONTROL_KINDS.has(event.kind)) onEvent?.(event, "snapshot");
       }
       return events;
@@ -166,12 +174,28 @@ export function createCoreEngine(sessionId: string, options: CoreEngineOptions =
       // source despite a fresh wrapper object (jixoai/keel#687 P2-6).
       const paged: PagedEventSource & { sessionId?: string } = {
         sessionId: sessionId,
-        list: tapList,
+        list: async (after: number, limit?: number) => {
+          const events = await source.list(after, limit);
+          for (const event of events) {
+            index(event);
+            // The paged source's list path is the reconnect/gap catch-up (the
+            // events after the watermark, ascending): they are the tail state,
+            // so their control facts apply locally without a refresh schedule.
+            if (SNAPSHOT_CONTROL_KINDS.has(event.kind)) onEvent?.(event, "snapshot");
+          }
+          return events;
+        },
         range: async (req: EventRangeRequest) => {
+          // A page with no cursor is the newest tail page (the initial attach
+          // and a reconnect catch-up): its control facts are the session's
+          // current state. A page with a cursor (loadOlder/loadNewer) is
+          // history and must not re-apply a superseded freeze or an
+          // already-resolved decision.
+          const origin: TapOrigin = req.before === undefined && req.after === undefined ? "snapshot" : "history";
           const page = await source.range(req);
           for (const event of page.events) {
             index(event);
-            if (SNAPSHOT_CONTROL_KINDS.has(event.kind)) onEvent?.(event, "snapshot");
+            if (origin !== "history" && SNAPSHOT_CONTROL_KINDS.has(event.kind)) onEvent?.(event, origin);
           }
           return page;
         },
