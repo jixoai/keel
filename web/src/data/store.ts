@@ -465,8 +465,9 @@ const sameInstant = (a: string | undefined, b: string | undefined): boolean => {
  * - An unfreeze clears everything (explicit undefined keys clear the actor,
  *   reason and time on the row).
  * - A freeze fact that omits the display name or reason keeps the existing
- *   projection's value while the session stays frozen (the event payload has
- *   no display name; the listing does).
+ *   projection's value ONLY while it names the same actor (or carries no
+ *   actor): the event payload has no display name, but a stale listing frozen
+ *   by A must not lend A's name or reason to a newer freeze by B.
  * - A frozenAt that names the same instant as the existing one keeps the
  *   existing spelling (the listing's microsecond string), so applying the
  *   snapshot fact is a no-op on an already-frozen row. */
@@ -476,8 +477,16 @@ const reconcileFreeze = (existing: SessionFreezeState, incoming: SessionFreezeSt
     ? existing.frozenAt
     : incoming.frozenAt;
   const frozenByAccountId = incoming.frozenByAccountId ?? existing.frozenByAccountId;
-  const frozenByDisplayName = incoming.frozenByDisplayName ?? existing.frozenByDisplayName;
-  const freezeReason = incoming.freezeReason ?? existing.freezeReason;
+  // The event carries the actor but no display name; the listing carries the
+  // name. Inherit the name/reason only from the same actor (or when the fact
+  // names no actor at all), never across an actor change: the stale listing's
+  // actor name must not describe the new actor's freeze.
+  const sameActor =
+    incoming.frozenByAccountId === undefined ||
+    existing.frozenByAccountId === undefined ||
+    incoming.frozenByAccountId === existing.frozenByAccountId;
+  const frozenByDisplayName = incoming.frozenByDisplayName ?? (sameActor ? existing.frozenByDisplayName : undefined);
+  const freezeReason = incoming.freezeReason ?? (sameActor ? existing.freezeReason : undefined);
   return {
     frozen: true,
     ...(frozenAt !== undefined ? { frozenAt } : {}),
@@ -1164,9 +1173,10 @@ class KeelStore {
   /** Bumped when a read starts and on logout: a late answer for a previous
    * account must not merge into the current (or cleared) session list. */
   private sessionsToken = 0;
-  /** Tail enrichments already performed, keyed by `<sessionId>:<lastSeq>`. An
-   * unchanged background refresh must not re-read the same tail. */
-  private enrichedAt = new Map<string, true>();
+  /** Tail enrichment already performed: one entry per session, holding the
+   * `lastSeq` it covered. An unchanged background refresh must not re-read the
+   * same tail; a moved `lastSeq` replaces the entry (never accumulates). */
+  private enrichedSeq = new Map<string, number>();
   /** Count of `sessions` signal writes (test/evidence seam). */
   private sessionsTick = 0;
   /** Count of scheduled background list refreshes (test/evidence seam). */
@@ -1988,7 +1998,7 @@ class KeelStore {
     }
     resetFileTickets();
     this.sessions.set([]);
-    this.enrichedAt.clear();
+    this.enrichedSeq.clear();
     this.sessionsLoaded.set(false);
     this.activeId.set(null);
     this.conversation.set(null);
@@ -4357,17 +4367,23 @@ class KeelStore {
     this.syncActiveFreezeFromList();
   }
 
-  /** Drop memo entries for rows no longer in the listing, so a row that leaves
-   * and later returns with the same lastSeq is enriched again (its preview,
-   * title and badge are client-derived; the listing carries none of them), and
-   * the memo stays bounded by the visible row set. */
+  /** Drop memo entries for rows no longer in the listing or whose `lastSeq`
+   * moved, so a row that leaves and later returns with the same lastSeq is
+   * enriched again (its preview, title and badge are client-derived; the
+   * listing carries none of them), and the memo never holds more than one
+   * entry per listed session. */
   private pruneEnrichedMemo(rows: SessionSummary[]): void {
-    if (this.enrichedAt.size === 0) return;
-    const live = new Set(rows.map((row) => row.sessionId));
-    for (const key of [...this.enrichedAt.keys()]) {
-      const sessionId = key.slice(0, key.lastIndexOf(":"));
-      if (!live.has(sessionId)) this.enrichedAt.delete(key);
+    if (this.enrichedSeq.size === 0) return;
+    const live = new Map(rows.map((row) => [row.sessionId, row.lastSeq]));
+    for (const [sessionId, seq] of [...this.enrichedSeq.entries()]) {
+      if (!live.has(sessionId) || live.get(sessionId) !== seq) this.enrichedSeq.delete(sessionId);
     }
+  }
+
+  /** Test/evidence seam: number of live enrichment memo entries (one per listed
+   * session at most). */
+  enrichedMemoSizeForTest(): number {
+    return this.enrichedSeq.size;
   }
 
   /** Write the sessions signal and count the tick for tests/evidence (the only
@@ -4400,12 +4416,12 @@ class KeelStore {
       // and badge answer is complete: reading its tail again would be a
       // request per refresh for nothing.
       if (row.title && row.lastMessage && row.pendingDecision !== undefined && !runningLike(row.runStatus)) continue;
-      const key = row.lastSeq !== undefined ? `${row.sessionId}:${row.lastSeq}` : null;
-      if (key !== null && this.enrichedAt.get(key)) continue;
+      const memoKey = row.lastSeq !== undefined ? row.sessionId : null;
+      if (memoKey !== null && this.enrichedSeq.get(memoKey) === row.lastSeq) continue;
       try {
         const events = await tail(row.sessionId, row.lastSeq ?? 0, 8);
         if (!live()) return;
-        if (key !== null) this.enrichedAt.set(key, true);
+        if (memoKey !== null && row.lastSeq !== undefined) this.enrichedSeq.set(memoKey, row.lastSeq);
         if (!events.length) continue;
         const firstUser = events.find((event) => event.kind === "user.message");
         const last = [...events].reverse().find((event) => event.kind !== "run.finished") ?? events[events.length - 1];

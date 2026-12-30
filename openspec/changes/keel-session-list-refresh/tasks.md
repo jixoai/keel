@@ -48,6 +48,9 @@
       frozen snapshot open has no row rebuild; TUI snapshot-control open.
 - [x] 3.8 Terminal approval keyboard: pointer press on a row, then Down/Enter
       on the open approval card answers (conversation.tui.test.tsx).
+- [x] 3.9 Reviewer-delta regressions: freeze by a new actor does not inherit
+      the stale listing display name/reason when the open read fails; the
+      enrichment memo keeps one entry per listed session as `lastSeq` moves.
 
 ## 4. Verification and evidence
 

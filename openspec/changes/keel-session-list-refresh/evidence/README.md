@@ -58,6 +58,18 @@ PR #751 review findings fixed at `ec15c78ca`:
   Enter binding carries `overFocused: "pointer"`; the conversation TUI suite
   (pointer press on the row, then Down/Enter answers the approval) passes
   again.
+- Follow-up P2 (reviewer delta on `50bd22ad2`): `reconcileFreeze` inherited
+  `frozenByDisplayName`/`freezeReason` across an actor change, so a stale
+  listing frozen by Alice (`a1`) lent her name to a newer snapshot freeze by
+  `b2` when the open read failed. Fix: inherit name/reason only when the
+  incoming actor is absent or equals the existing actor; test: actor-changed
+  freeze without open read keeps `b2` + the event reason and clears the stale
+  display name (fails without the guard: `expected "Alice" to be undefined`).
+- Follow-up P3: enrichment memo now maps each session id to the `lastSeq` it
+  covered (one entry per listed session; a moved `lastSeq` replaces it,
+  prune drops absent/moved rows). Test: six refreshes with moving `lastSeq`
+  give 6 tail reads and memo size 1; same-seq refresh gives no read. `TapOrigin`
+  comment names the literal type members.
 - P3: baseline wording corrected (below); design liustack audit corrected
   (`cdc_orphan` is cdc `List`/`Unwatch` orphan cleanup, retention cleanup is
   in `queue.Follow`; `internal/jobqueue` is the bash background-job manager,
@@ -94,7 +106,7 @@ Independent probes (not the new tests: they import `mergeSessionRows`/
 ## Commands run on head (rebased on `origin/main` `30438c88f`)
 
 - `cd web && nsh check` — no type errors.
-- `nsh test --target tui src/data/store.merge.test.ts` — 17/17.
+- `nsh test --target tui src/data/store.merge.test.ts` — 19/19.
 - `nsh test --target tui src/screens/session-list-refresh.tui.test.tsx` — 4/4.
 - `nsh test --target tui src/data/store.queue.test.ts src/data/store.freeze.test.ts
   src/data/store.auth.test.ts src/data/store.cards.test.ts

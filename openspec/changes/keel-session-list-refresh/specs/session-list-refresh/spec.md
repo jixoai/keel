@@ -112,10 +112,13 @@ open decision is already resolved.
 #### Scenario: a frozen session's snapshot freeze fact matches the listing
 
 - **WHEN** the session is already frozen in the listing (microsecond
-  `frozenAt`, display name) and the snapshot's `session.frozen` carries the
-  RFC3339Nano `at` and no display name
+  `frozenAt`, display name, actor A) and the snapshot's `session.frozen`
+  carries the RFC3339Nano `at`, actor A and no display name
 - **THEN** the listing's spelling and display name are kept
 - **AND** the row is not rebuilt and `sessionFreeze` is not rewritten
+- **AND** when the snapshot's freeze names a different actor B, the listing's
+  display name/reason from A are NOT inherited (the new actor and the event's
+  own reason are applied; the stale display name is cleared)
 
 ### Requirement: Background refresh does not re-enrich unchanged tails
 
@@ -123,7 +126,8 @@ open decision is already resolved.
 (`lastSeq`/tail-relevant fields) did not move since the last enrichment, and
 MUST re-read a row that left the listing and returned (its memo entry is
 pruned with the row) so its client-derived preview/title/badge are restored.
-The memo MUST stay bounded by the visible row set.
+The memo MUST hold at most one entry per listed session (keyed by session and
+the `lastSeq` it covered; a moved `lastSeq` replaces the entry).
 
 #### Scenario: two refreshes with no committed event
 

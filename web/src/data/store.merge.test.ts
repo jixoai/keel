@@ -158,7 +158,7 @@ test("store patch: a no-op patch writes nothing; a changed patch replaces only t
 function installSessionStub(
   sessionId: string,
   events: WireEvent[],
-  options: { openBody?: Record<string, unknown> } = {},
+  options: { openBody?: Record<string, unknown>; openStatus?: number } = {},
 ) {
   let push: ((event: WireEvent) => void) | null = null;
   let listReads = 0;
@@ -197,6 +197,9 @@ function installSessionStub(
     }
     if (method === "GET" && path === `/v1/sessions/${sessionId}/decisions`) return json(200, { decisions: [] });
     if (method === "GET" && path === `/v1/sessions/${sessionId}`) {
+      if (options.openStatus !== undefined && options.openStatus >= 400) {
+        return json(options.openStatus, { error: "unavailable" });
+      }
       return json(200, { sessionId, pendingInputs: [], frozenRequestIds: [], ...options.openBody });
     }
     return json(404, { error: "not found", path });
@@ -552,3 +555,96 @@ test("enrich: a row that leaves the listing and returns with the same lastSeq is
   store.sessions.set([]);
   store.useHTTPForTest(null);
 }, 10_000);
+
+// PR #751 follow-up P2: a stale listing frozen by A with A's display name must
+// not lend A's name/reason to a newer snapshot freeze by B when the open read
+// fails (the event carries the actor but no display name); the snapshot's
+// actor and reason are applied, and the display name is cleared.
+test("openSession: a snapshot freeze by another actor does not inherit the stale listing actor name", async () => {
+  const sessionId = "s-actor-change";
+  const listingAt = "2026-12-14T10:00:00.000000Z";
+  const eventAt = "2026-12-14T12:00:00.000000000Z";
+  const events: WireEvent[] = [
+    { seq: 1, kind: "user.message", payload: { text: "hi", requestId: "r1" } },
+    {
+      seq: 2,
+      kind: "session.frozen",
+      payload: { sessionId, actorAccountId: "b2", reason: "新原因", at: eventAt },
+    },
+  ];
+  // The open read (GET /v1/sessions/{id}) fails: the only freeze truth is the
+  // stale listing row plus the tail snapshot's newer session.frozen.
+  const stub = installSessionStub(sessionId, events, { openStatus: 503 });
+  resetStoreForTest(
+    sessionId,
+    {
+      sessionId,
+      title: "冻结换人",
+      updatedAt: eventAt,
+      lastSeq: 2,
+      frozen: true,
+      frozenAt: listingAt,
+      frozenByAccountId: "a1",
+      frozenByDisplayName: "Alice",
+      freezeReason: "旧原因",
+    },
+    stub.fetchImpl,
+  );
+  await store.openSession(sessionId);
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  // The newer freeze by b2 won: actor b2, new reason, and A's display name is
+  // NOT carried over to describe b2.
+  const freeze = store.sessionFreeze();
+  expect(freeze.frozen).toBe(true);
+  expect(freeze.frozenByAccountId).toBe("b2");
+  expect(freeze.freezeReason).toBe("新原因");
+  expect(freeze.frozenByDisplayName).toBeUndefined();
+  expect(freeze.frozenAt).toBe(eventAt);
+  expect(rowOf(sessionId)?.frozenByAccountId).toBe("b2");
+  expect(rowOf(sessionId)?.frozenByDisplayName).toBeUndefined();
+  store.closeSession();
+  store.clearRefreshTimerForTest();
+  store.useHTTPForTest(null);
+}, 15_000);
+
+test("enrich: the memo holds one entry per session when lastSeq moves across refreshes", async () => {
+  const sessionId = "s-enrich-bounded";
+  let lastSeq = 5;
+  let tailReads = 0;
+  const fetchImpl: FetchLike = async (input) => {
+    const url = new URL(String(input), "http://stub");
+    const path = url.pathname;
+    if (path === "/v1/sessions") {
+      return json(200, {
+        sessions: [{ sessionId, title: "补全会话", updatedAt: "2026-12-14T08:00:00Z", lastSeq }],
+      });
+    }
+    if (path === `/v1/sessions/${sessionId}/events`) {
+      if (url.searchParams.get("limit") === "8") tailReads += 1;
+      return json(200, {
+        events: [
+          { seq: lastSeq - 1, kind: "user.message", payload: { text: "问题" } },
+          { seq: lastSeq, kind: "assistant.message", payload: { content: [{ type: "text", text: "答案摘要" }], stopReason: "end_turn" } },
+        ],
+      });
+    }
+    return json(404, { error: "not found", path });
+  };
+  store.skipBootForTest();
+  store.clearRefreshTimerForTest();
+  store.useHTTPForTest(new KeelHttp("", fetchImpl));
+  for (let step = 0; step < 6; step += 1) {
+    lastSeq = 5 + step;
+    await store.refreshSessions();
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    expect(tailReads).toBe(step + 1);
+    expect(store.enrichedMemoSizeForTest()).toBe(1);
+  }
+  // A second refresh at the same lastSeq issues no tail read.
+  await store.refreshSessions();
+  await new Promise((resolve) => setTimeout(resolve, 40));
+  expect(tailReads).toBe(6);
+  expect(store.enrichedMemoSizeForTest()).toBe(1);
+  store.sessions.set([]);
+  store.useHTTPForTest(null);
+}, 15_000);

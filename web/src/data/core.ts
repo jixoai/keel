@@ -42,15 +42,16 @@ export interface CoreEngineOptions {
 }
 
 /** Where a tapped event came from:
- * - `OPEN_SNAPSHOT`: the newest tail page read during the initial attach — its
- *   control facts are the session's current state and apply locally;
- * - `LIVE`: a committed frame on the live stream — applies locally and
+ * - `"snapshot"`: the newest tail page read during the initial attach (and a
+ *   reconnect/gap catch-up on the `list` fallback) — its control facts are the
+ *   session's current state and apply locally;
+ * - `"live"`: a committed frame on the live stream — applies locally and
  *   schedules the background list refresh a new commit deserves;
- * - `HISTORY`: an older/newer page read while scrolling (`loadOlder`/
- *   `loadNewer`) or a reconnect catch-up — controls are NOT applied: an older
- *   page's `session.frozen` is history superseded by the tail's newer
- *   `session.unfrozen`, and replaying it as current state would freeze an
- *   unfrozen session until the next reload. */
+ * - `"history"`: an older/newer page read while scrolling (`loadOlder`/
+ *   `loadNewer`) — controls are NOT applied: an older page's `session.frozen`
+ *   is history superseded by the tail's newer `session.unfrozen`, and replaying
+ *   it as current state would freeze an unfrozen session until the next
+ *   reload. */
 export type TapOrigin = "snapshot" | "live" | "history";
 
 export interface CoreEngine extends UiEngine {

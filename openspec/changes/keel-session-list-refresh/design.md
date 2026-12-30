@@ -57,9 +57,10 @@ Semantics:
 - If no row was replaced or dropped and no row was added, return the **same
   array reference**; the caller then skips `sessions.set`. Otherwise return a
   new array with unchanged rows as the same references.
-- `mergeSessions` prunes the enrichment memo for session ids no longer listed,
-  so a row that returns with the same `lastSeq` is enriched again and the memo
-  stays bounded by the visible row set (PR #751 P2-2).
+- `mergeSessions` prunes the enrichment memo for session ids no longer listed
+  or whose `lastSeq` moved, so a row that returns with the same `lastSeq` is
+  enriched again and the memo holds at most one entry per listed session (a
+  moved `lastSeq` replaces the entry; PR #751 P2-2 and follow-up P3).
 
 `mergeSessions` becomes: `const next = mergeSessionRows(this.sessions(), incoming);
 if (next !== this.sessions()) this.commitSessions(next);` then
@@ -177,8 +178,11 @@ skip `sessionFreeze.set` when equal.
 
 `reconcileFreeze(existing, incoming)` folds an incoming freeze fact onto the
 existing projection before applying it: an unfreeze clears everything; a freeze
-keeps the existing display name/reason when the incoming fact omits them (the
-event payload has no display name; the listing does); a `frozenAt` naming the
+keeps the existing display name/reason when the incoming fact omits them ONLY
+while the incoming fact carries no actor or the same `frozenByAccountId` (the
+event payload has no display name; the listing does; a stale listing's actor
+name must not describe a newer freeze by another actor — PR #751 follow-up
+P2); a `frozenAt` naming the
 same instant as the existing one keeps the listing's spelling (the event's
 `at` is RFC3339Nano of the commit clock, the listing's `frozenAt` is the stored
 microsecond column — `sameInstant` compares via `instantOf`, millisecond
