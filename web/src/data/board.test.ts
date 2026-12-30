@@ -565,6 +565,47 @@ test("board HTTP：新建任务只在 claim 时携带 lease（issue #187）", as
   expect(claimed.lease).toBe(30);
 });
 
+test("board：claim token 是 32 字节 base64url（43 字符），与服务器校验一致 (issue #747)", async () => {
+  // The board's protocol validator refuses anything but a 32-byte base64url
+  // token ("token: a claim token is 32 bytes in base64url: 43 characters");
+  // the old generator emitted 32 chars of per-byte modulo alphabet, so every
+  // claim / create-with-claim answered 400 on a real server.
+  class Recording extends FixtureBoard {
+    tokens: string[] = [];
+    override async boardCreateTask(input: Parameters<FixtureBoard["boardCreateTask"]>[0]) {
+      if (input.token) this.tokens.push(input.token);
+      return await super.boardCreateTask(input);
+    }
+    override async boardClaim(id: string, input: { lease?: number; token?: string }) {
+      if (input.token) this.tokens.push(input.token);
+      return await super.boardClaim(id, input);
+    }
+  }
+  const transport = new Recording();
+  setEffectivePermissions({ "board.read": "tenant", "board.write": "tenant", "board.manage": "tenant" }, false);
+  store.setBoardTransport(transport);
+  boardStore.reset();
+  try {
+    await boardStore.open();
+    const id = await boardStore.createTask({ channel: "work", text: "认领创建", claim: true, lease: 900 });
+    expect(id).not.toBeNull();
+    await boardStore.release(id!);
+    // A plain claim from the card also carries a freshly generated token.
+    await boardStore.claim("809");
+    expect(transport.tokens.length).toBeGreaterThanOrEqual(2);
+    for (const token of transport.tokens) {
+      expect(token).toMatch(/^[A-Za-z0-9_-]{43}$/);
+      // Decoding the base64url unpadded string yields exactly 32 bytes.
+      const padded = token.replace(/-/g, "+").replace(/_/g, "/");
+      const binary = globalThis.atob(padded + "=");
+      expect(binary.length).toBe(32);
+    }
+  } finally {
+    boardStore.reset();
+    store.setBoardTransport(null);
+  }
+});
+
 test("board：sync_disabled 是配置态，不是任务不存在 (issue #187)", () => {
   const failure = boardFailureOf(
     new KeelApiError(404, "the board sync is disabled for this tenant", [], undefined, "sync_disabled"),

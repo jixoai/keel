@@ -699,7 +699,15 @@ test("TUI: 五态——loading/empty/error/disabled/404/迁移/只读权限", as
   await noChannels.type("id:board-new-channel-path", "team/tasks");
   await noChannels.press("id:board-new-channel-submit");
   await noChannels.waitFor("id:board-new-task-text", { timeout: 20_000 });
+  // Issue #747: after the first channel exists the queue behind the sheet must
+  // leave the zero-channel empty face (a body-level early return in QueueEmpty
+  // froze the first answer, so it kept saying "no task channels yet").
+  await noChannels.waitUntil(() => noChannels.shows("id:board-queue-empty") && !noChannels.shows("id:board-queue-empty-channels"), { timeout: 20_000 });
+  // Note: the TUI host's `type` sets the value once and the terminal draws no
+  // field text, so this case cannot see the per-keystroke dialog teardown.
+  // The real-browser gate in board.web.test.tsx covers that (issue #747).
   await noChannels.type("id:board-new-task-text", "默认开启后的第一个任务");
+  expect(noChannels.shows("id:board-new-task-text")).toBe(true);
   await noChannels.press("id:board-new-task-submit");
   await noChannels.waitFor("id:board-task-page", { timeout: 20_000 });
   expect(noChannels.texts().join("\n")).toContain("默认开启后的第一个任务");
