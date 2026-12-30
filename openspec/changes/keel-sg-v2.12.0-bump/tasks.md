@@ -34,8 +34,11 @@
       `windowPopupRequest` still reported by the canvas card.
 - [x] 2.3 `web/kit/preview/components-canvas.tsx` canvas first-paint/toolbar
       forced modal: `centerOnCard(..., modal=true)` aligns a taller-than-view
-      modal card's bottom; `layoutTick` + bounded (4) re-centers while the
-      stage grows the card; `applyOverlayState("open")` focuses the modal card.
+      modal card's bottom; a bounded timer schedule (`0/80/200/450/900 ms`,
+      cleared by manual camera/pinch/scale/fit/reset) re-centers while the stage
+      grows the card (no reactive layoutTick loop; avoids the web host's
+      reactive-update limit); `applyOverlayState("open")` focuses the modal
+      card.
 - [x] 2.4 `web/kit/preview/canvas/layer-specimens.tsx`: Dialog / AlertDialog /
       Sheet main-canvas cards now render the real Keel adapters with
       `layer="container"` inside `layer-specimen-{dialog,alert,sheet}-stage`

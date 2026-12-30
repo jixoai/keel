@@ -647,8 +647,6 @@ export function ComponentsCanvas(props: { previewRegistry?: Record<string, unkno
   /** Fit is the whole-board overview; opening at a readable working scale keeps specimens useful on first paint while Fit stays one click away. */
   const fitMode = signal(false);
   const focusOnLayout = signal<string | null>(null);
-  /** Bumps as world/group/row/card layout frames arrive, so first-paint modal centering retries until the geometry is stable. */
-  const layoutTick = signal(0);
   const frames: {
     camera?: LayoutFrame;
     world?: LayoutFrame;
@@ -713,13 +711,12 @@ export function ComponentsCanvas(props: { previewRegistry?: Record<string, unkno
    * sitting in an off-screen card of the 1600 px world. */
   cleanup(() => clearModalTimers());
   let autoFocusedModal: string | null = null;
-  const pendingModalCenter = signal<string | null>(null);
-  let pendingModalLastTick = -1;
-  let pendingModalAttempts = 0;
   let modalTimers: ReturnType<typeof setTimeout>[] = [];
   const clearModalTimers = () => { for (const timer of modalTimers) clearTimeout(timer); modalTimers = []; };
   // Layout on the web host arrives asynchronously; re-center the modal card at a
   // few bounded steps after focusing so the grown stage stays inside the view.
+  // These timers own the retry loop (never a reactive effect), so a camera or
+  // status reflow cannot feed layout back into an unbounded update cycle.
   const scheduleModalRecenters = (target: string) => {
     clearModalTimers();
     for (const delay of [0, 80, 200, 450, 900]) {
@@ -733,9 +730,6 @@ export function ComponentsCanvas(props: { previewRegistry?: Record<string, unkno
   };
   const focusModalCard = (target: string): boolean => {
     if (!focusEntry(target, true)) return false;
-    pendingModalCenter.set(target);
-    pendingModalLastTick = -1;
-    pendingModalAttempts = 0;
     scheduleModalRecenters(target);
     return true;
   };
@@ -747,9 +741,6 @@ export function ComponentsCanvas(props: { previewRegistry?: Record<string, unkno
     if (!worldMeasured() || initialView()) return;
     if (focusEntry(target, true)) {
       autoFocusedModal = target;
-      pendingModalCenter.set(target);
-      pendingModalLastTick = -1;
-      pendingModalAttempts = 0;
       scheduleModalRecenters(target);
     }
   };
@@ -766,26 +757,13 @@ export function ComponentsCanvas(props: { previewRegistry?: Record<string, unkno
     overlayControl();
     worldMeasured();
     initialView();
-    layoutTick();
     focusForcedModalOnce();
-    // The open stage grows the card after the first centering; re-center once
-    // per settled card height so the contained layer lands in the viewport
-    // (not off-screen) and then leave the camera alone.
-    const pending = pendingModalCenter();
-    if (!pending || focusId() !== pending) return;
-    if (!frames.cards[pending]) return;
-    const tick = layoutTick();
-    if (tick === pendingModalLastTick) return;
-    if (pendingModalAttempts >= 4) { pendingModalCenter.set(null); return; }
-    pendingModalLastTick = tick;
-    pendingModalAttempts += 1;
-    centerOnCard(pending, viewport(), true);
   });
   // Reset restores the first-paint overview camera (75% at the world origin)
   // instead of focusing the first card (which on the large world put that card
   // at the top edge and pushed everything else thousands of points away).
-  const reset = () => { clearModalTimers(); pendingModalCenter.set(null); focusOnLayout.set(null); fitOnLayout.set(false); fitMode.set(false); focusId.set(null); focusHint.set(null); query.set(""); camera.set(clampCamera({ scale: 0.75, panX: space["2xl"], panY: space["2xl"] }, world(), viewport(), cameraOrigin())); };
-  const fit = () => { clearModalTimers(); pendingModalCenter.set(null); focusOnLayout.set(null); fitOnLayout.set(true); fitMode.set(true); focusId.set(null); focusHint.set(null); query.set(""); camera.set(fitCamera(world(), viewport(), cameraOrigin())); };
+  const reset = () => { clearModalTimers(); focusOnLayout.set(null); fitOnLayout.set(false); fitMode.set(false); focusId.set(null); focusHint.set(null); query.set(""); camera.set(clampCamera({ scale: 0.75, panX: space["2xl"], panY: space["2xl"] }, world(), viewport(), cameraOrigin())); };
+  const fit = () => { clearModalTimers(); focusOnLayout.set(null); fitOnLayout.set(true); fitMode.set(true); focusId.set(null); focusHint.set(null); query.set(""); camera.set(fitCamera(world(), viewport(), cameraOrigin())); };
   // A rail section change filters the world; drop a focus that is no longer
   // mounted and return to the overview instead of keeping a stale inspector.
   let lastSection = sectionScope();
@@ -801,8 +779,8 @@ export function ComponentsCanvas(props: { previewRegistry?: Record<string, unkno
   const cameraOrigin = () => frames.camera?.origin ?? CANVAS_CAMERA_ORIGIN;
   // Any deliberate camera move leaves Fit mode, so a later resize keeps the user's view rather than silently refitting it.
   const manual = () => { focusOnLayout.set(null); fitOnLayout.set(false); fitMode.set(false); };
-  const moveCamera = (dx: number, dy: number) => { manual(); clearModalTimers(); pendingModalCenter.set(null); camera.set(clampCamera({ ...camera(), panX: camera().panX + dx, panY: camera().panY + dy }, world(), viewport(), cameraOrigin())); };
-  const setScale = (next: number, anchor = { x: viewport().width / 2, y: viewport().height / 2 }) => { manual(); clearModalTimers(); pendingModalCenter.set(null); camera.set(clampCamera(zoomAt(camera(), next, anchor, cameraOrigin(), zoomFloor(world(), viewport())), world(), viewport(), cameraOrigin())); };
+  const moveCamera = (dx: number, dy: number) => { manual(); clearModalTimers(); camera.set(clampCamera({ ...camera(), panX: camera().panX + dx, panY: camera().panY + dy }, world(), viewport(), cameraOrigin())); };
+  const setScale = (next: number, anchor = { x: viewport().width / 2, y: viewport().height / 2 }) => { manual(); clearModalTimers(); camera.set(clampCamera(zoomAt(camera(), next, anchor, cameraOrigin(), zoomFloor(world(), viewport())), world(), viewport(), cameraOrigin())); };
   // KeyEvent/WheelEvent 没有 target；相机监听只挂在不含任何真实控件的兄弟背景面上，键盘/滚轮从控件冒泡到的是其内容祖先，不会进入相机链。
   const onCameraKey = (event: { key: string }) => {
     if (event.key === "+" || event.key === "=") setScale(camera().scale * 1.2);
@@ -831,7 +809,6 @@ export function ComponentsCanvas(props: { previewRegistry?: Record<string, unkno
     if (event.phase !== "move" || capture() !== null) return;
     manual();
     clearModalTimers();
-    pendingModalCenter.set(null);
     camera.set(pinchAt(camera(), event.delta, event.position, world(), viewport(), cameraOrigin()));
   };
   /** Begin a gesture from the responder's own sample: two fingers pinch, anything else pans. */
@@ -854,7 +831,6 @@ export function ComponentsCanvas(props: { previewRegistry?: Record<string, unkno
       const sample = touchSample(fingers);
       manual();
       clearModalTimers();
-      pendingModalCenter.set(null);
       const ratio = sample.distance / held.distance;
       // The centroid is in the surface's untransformed frame, so its motion is a plain viewport translation on top of the zoom about the start centroid.
       camera.set(pinchTouches(held.camera, ratio, held.from, sample.surface, world(), viewport(), cameraOrigin()));
@@ -983,13 +959,13 @@ export function ComponentsCanvas(props: { previewRegistry?: Record<string, unkno
       <View testID="canvas-camera-surface" ref={(node) => { surface = node; }} focusable accessibilityLabel="components canvas 背景 · 滚轮平移/缩放，双指捏合缩放，拖拽平移，键盘 + - 0 F Home End Escape" style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, zIndex: 0 }} focusStyle={{ borderWidth: 1, borderColor: color.primary }} onKeyDown={onCameraKey} onKeyUp={(event) => { if (event.key === "Escape") fit(); }} onPress={() => surface?.focus()} onFocus={() => surfaceFocused.set(true)} onBlur={() => surfaceFocused.set(false)} />
       <View onLayout={(event) => { frames.camera = event.bounds; }} style={{ position: "absolute", top: space.lg, left: space.lg, zIndex: 1, pointerEvents: "box-none", transformOrigin: "top left", transform: [{ translateX: camera().panX }, { translateY: camera().panY }, { scale: camera().scale }] }}>
         <View testID="canvas-world" style={{ width: CANVAS_WORLD_BOUNDS.width, padding: space["2xl"], gap: space["2xl"], pointerEvents: "box-none" }} onLayout={(event) => { frames.world = event.bounds; world.set({ width: event.bounds.size.width, height: event.bounds.size.height }); worldMeasured.set(true); }}>
-          {visibleGroups().map((group) => <View onLayout={(event) => { frames.groups[group.id] = event.bounds; layoutTick.set(layoutTick() + 1); }} style={{ gap: space.lg, pointerEvents: "box-none" }}>
+          {visibleGroups().map((group) => <View onLayout={(event) => { frames.groups[group.id] = event.bounds; }} style={{ gap: space.lg, pointerEvents: "box-none" }}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, paddingHorizontal: space.xs }}>
               <View style={{ width: 3, height: typeScale.lg, borderRadius: radius.pill, backgroundColor: color.primary }} />
               <Text style={{ fontSize: typeScale.xl, fontWeight: weight.bold, color: color.foreground }}>{group.label}</Text>
               <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{`${entriesByGroup(group.id).length} 个组件`}</Text>
             </View>
-            <View onLayout={(event) => { frames.rows[group.id] = event.bounds; layoutTick.set(layoutTick() + 1); }} style={{ flexDirection: "row", flexWrap: "wrap", gap: space.xl, pointerEvents: "box-none" }}>{entriesByGroup(group.id).map((entry) => <CanvasCard entry={entry} focused={focusId() === entry.id} options={{ ...(focusId() === entry.id ? { stateId, variantId } : {}), anchoredPopupRequest: openAnchoredPopupBay, previewRegistry: props.previewRegistry }} overlayOpen={isAnchoredPopupBay(entry.id) ? undefined : () => overlayOpenFor(entry.id)} onFocus={() => focusEntry(entry.id)} onLayout={(event) => { frames.cards[entry.id] = event.bounds; layoutTick.set(layoutTick() + 1); }} />)}</View>
+            <View onLayout={(event) => { frames.rows[group.id] = event.bounds; }} style={{ flexDirection: "row", flexWrap: "wrap", gap: space.xl, pointerEvents: "box-none" }}>{entriesByGroup(group.id).map((entry) => <CanvasCard entry={entry} focused={focusId() === entry.id} options={{ ...(focusId() === entry.id ? { stateId, variantId } : {}), anchoredPopupRequest: openAnchoredPopupBay, previewRegistry: props.previewRegistry }} overlayOpen={isAnchoredPopupBay(entry.id) ? undefined : () => overlayOpenFor(entry.id)} onFocus={() => focusEntry(entry.id)} onLayout={(event) => { frames.cards[entry.id] = event.bounds; }} />)}</View>
           </View>)}
         </View>
       </View>
