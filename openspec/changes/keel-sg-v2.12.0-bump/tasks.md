@@ -36,7 +36,8 @@
       forced modal: `centerOnCard(..., modal=true)` aligns a taller-than-view
       modal card's bottom; a bounded timer schedule (`0/80/200/450/900 ms`,
       cleared by manual camera/pinch/scale/fit/reset) re-centers while the stage
-      grows the card (no reactive layoutTick loop; avoids the web host's
+      grows the card; first-paint focus is triggered from the layout callbacks
+      (no reactive layoutTick/camera loop — avoids the web host's
       reactive-update limit); `applyOverlayState("open")` focuses the modal
       card.
 - [x] 2.4 `web/kit/preview/canvas/layer-specimens.tsx`: Dialog / AlertDialog /
